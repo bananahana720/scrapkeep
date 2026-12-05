@@ -5,7 +5,7 @@ import path from "node:path";
 import test from "node:test";
 import { KINDS, MACHINE_PREFIXES, codeOf, judgedKind, readComments } from "./comment-lines.mjs";
 import { REPO_ROOT, git } from "./git.mjs";
-import { isSolo } from "./godot-test-runner.mjs";
+import { batchable, isSolo } from "./godot-test-runner.mjs";
 
 function texts(source, kind) {
   const judged = readComments(source, kind);
@@ -234,6 +234,11 @@ test("a # smoke: header counts only where the runner reads it: column 0 of the f
     assert.equal(only(source, ".gd").class, "other", JSON.stringify(source));
     assert.equal(isSolo(source), false, JSON.stringify(source));
   }
+  const underQuirk = "# quirk: Godot reads the header first\n# smoke: solo\nextends SceneTree\n";
+  const marker = readComments(underQuirk, ".gd").comments.find((c) => c.text === "# smoke: solo");
+  assert.equal(marker.class, "machine");
+  assert.equal(isSolo(codeOf(underQuirk, ".gd")), true);
+  assert.equal(batchable(underQuirk, "x"), false);
 });
 
 test("// lint: is other in every kind, since no tool reads it", () => {

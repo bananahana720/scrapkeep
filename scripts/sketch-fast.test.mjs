@@ -1452,6 +1452,18 @@ test("a changed test whose code and runner reads match the base is not run for i
     why: "reaches the changed test tests/kest_kit_test.gd",
   });
   assert.equal(skipped.picked.has("tests/other_test.gd"), false);
+  for (const [label, base] of [
+    [
+      "a comment after the header",
+      head.replace("extends SceneTree\n", "extends SceneTree # the batch swaps this line\n"),
+    ],
+    ["a space after the header", head.replace("extends SceneTree\n", "extends SceneTree \n")],
+  ]) {
+    assert.notEqual(base, head, label);
+    const selection = against(base);
+    assert.deepEqual(selection.same, [rel], label);
+    assert.equal(selection.picked.has(rel), false, label);
+  }
 
   const kept = [
     ["a changed # smoke: field", head.replace("timeout=300s", "timeout=200s")],
@@ -1466,6 +1478,14 @@ test("a changed test whose code and runner reads match the base is not run for i
     assert.equal(selection.picked.get(rel)?.why, "changed", label);
     assert.deepEqual(selection.same, [], label);
   }
+  const quirkHead =
+    "# quirk: Godot reads the header first\n# smoke: timeout=300s\nextends SceneTree\n\nfunc _init() -> void:\n\tquit(0)\n";
+  const quirkBase = quirkHead.replace("timeout=300s", "timeout=200s");
+  const underQuirk = selectTests(files(tree(quirkHead)), [rel], {
+    before: new Map([[rel, files(tree(quirkBase)).files.get(rel)]]),
+  });
+  assert.equal(underQuirk.picked.get(rel)?.why, "changed");
+  assert.deepEqual(underQuirk.same, []);
   const unbased = selectTests(index, [rel], { before: new Map() });
   assert.equal(unbased.picked.get(rel)?.why, "changed");
   assert.deepEqual(unbased.same, []);
