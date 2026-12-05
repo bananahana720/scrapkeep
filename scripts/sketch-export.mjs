@@ -6,6 +6,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkPreset } from "./export-include-check.mjs";
 import { STEM_HASHES, stemHashMismatches } from "./audio-gate.mjs";
+import { IMPORT_LIMIT_MS } from "./import-stamp.mjs";
 import { isMain } from "./lib/cli.mjs";
 import { git, gitOptional } from "./lib/git.mjs";
 import {
@@ -458,13 +459,18 @@ export function tarArgs(outDir, sha7, dirty = false, selfPlay = false) {
   ];
 }
 
-function run(command, args, options = {}) {
-  return spawnSync(command, args, {
+export function run(command, args, options = {}) {
+  const settings = {
     encoding: "utf8",
-    maxBuffer: 64 * 1024 * 1024,
+    maxBuffer: 256 * 1024 * 1024,
     timeout: 600_000,
+    killSignal: "SIGKILL",
     ...options,
-  });
+  };
+  const result = spawnSync(command, args, settings);
+  if (result.error?.code === "ETIMEDOUT")
+    result.stderr = `${result.stderr ?? ""}\n${command} ${args.join(" ")} passed its ${settings.timeout / 1000} s limit and was stopped`;
+  return result;
 }
 
 function bossSmoke(crash) {
@@ -521,14 +527,6 @@ function failCloud(message) {
   process.exit(1);
 }
 
-function runCloud(command, args, options = {}) {
-  return spawnSync(command, args, {
-    encoding: "utf8",
-    maxBuffer: 256 * 1024 * 1024,
-    ...options,
-  });
-}
-
 async function copyProofLibraries(projectDir, destDir) {
   const addons = path.join(projectDir, "addons");
   const addonFiles = existsSync(addons)
@@ -555,7 +553,7 @@ export async function runLinuxExport({
   stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\..*/, ""),
   env = process.env,
   platform = process.platform,
-  runCmd = headless ? runCloud : run,
+  runCmd = run,
   exists = existsSync,
   log = console.log,
   failFn = headless ? failCloud : fail,
@@ -675,11 +673,10 @@ export async function runLinuxExport({
   const exe = path.join(outDir, "core-loop.x86_64");
 
   const runPipeline = async (xdgEnv) => {
-    const imported = runCmd(
-      bin,
-      ["--headless", "--path", projectDir, "--editor", "--import"],
-      xdgEnv ? { env: xdgEnv } : {},
-    );
+    const imported = runCmd(bin, ["--headless", "--path", projectDir, "--editor", "--import"], {
+      timeout: IMPORT_LIMIT_MS,
+      ...(xdgEnv ? { env: xdgEnv } : {}),
+    });
     if (headless) {
       checkHeadlessStep("editor import", imported);
     } else if (imported.status !== 0 || errorLine.test(outputOf(imported))) {

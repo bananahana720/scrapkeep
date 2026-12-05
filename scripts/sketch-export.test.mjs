@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -42,10 +42,28 @@ import {
   winProofTimeoutMs,
   withIsolatedXdg,
   proofLibraries,
+  run,
   runLinuxExport,
   selfPlayPresetText,
 } from "./sketch-export.mjs";
 import { runCloudExport } from "./cloud/export-headless.mjs";
+
+test("run stops a hung step at its limit with SIGKILL and names the command in stderr", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "sketch-export-limit-"));
+  try {
+    const fake = path.join(dir, "godot");
+    writeFileSync(fake, "#!/bin/sh\nexec sleep 30\n", { mode: 0o755 });
+    const result = run(fake, ["--headless", "--export-release"], { timeout: 300 });
+    assert.equal(result.status, null);
+    assert.equal(result.signal, "SIGKILL");
+    assert.equal(
+      result.stderr,
+      `\n${fake} --headless --export-release passed its 0.3 s limit and was stopped`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
 
 test("proofLibraries picks each add-on's linux debug library and nothing else", () => {
   const files = [
