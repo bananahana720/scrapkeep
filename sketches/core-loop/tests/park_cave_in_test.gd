@@ -185,7 +185,6 @@ func _prepare_rim(site: Dictionary) -> void:
 				along = Vector2.RIGHT
 			for metre in 3:
 				unique[start + along * metre] = true
-	# Every 1 m point in all four cells incident to the gate's shared corner.
 	for z in range(254, 259):
 		for x in range(-226, -221):
 			unique[Vector2(x, z)] = true

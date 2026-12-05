@@ -1,13 +1,5 @@
 extends SceneTree
 
-# KE4 Ancient machines erupt. Each machine_eruption row in the fixture runs in its own stepped
-# director, because an ancient row holds the one ancient slot until it ends (event_director.gd
-# _park_capacity). Per row: it telegraphs and does nothing live before it lands; it lands within
-# the run; the stage spawner gets one call for its miniboss kind at the site; its swap overlay
-# (effect.swap) is in terrain.overlays and its body is visible after land; the started fact
-# answers its routes. The spawner records calls and validates kinds against combat's own tables.
-# Combat AI and physics are outside this bounded handler test. No natural handler is installed.
-
 const T := preload("res://tests/support/t.gd")
 const Director := preload("res://src/world/event_director.gd")
 const Ancient := preload("res://src/world/events/ancient.gd")
@@ -20,7 +12,6 @@ const BAR := 240.0 / 172.0
 const FAR := Vector3(1000.0, 1.0, 1000.0)
 const MAX_STEPS := 6000
 const ROW_COUNT := 6
-# Fixture, rejecting spawner, ten checks per row, route totals and count guard.
 const EXPECTED_CHECKS := 66
 
 var t := T.new("park_events_ancient_test")
@@ -182,7 +173,6 @@ func _drive(row: Dictionary, park_sites: Array, routes: Array) -> void:
 	t.eq("%s director closes routes after land" % row.id, closed, row.route_change.closes.size())
 	closes_total += closed
 	opens_total += opened
-	# Free every node this run made, so the exit prints no leak lines.
 	director.end_all()
 	t.check("%s end removes its swap without a natural handler" % row.id, not terrain.overlays.has(swap + "_after"))
 	ancient.release()

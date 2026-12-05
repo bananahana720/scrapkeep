@@ -1,18 +1,5 @@
 extends SceneTree
 
-# Gate for the park ground's pylon-bite tint (step 3 of the park ground): a vertex whose 2 m grid
-# normal a pylon can bite (the rule terrain.gd tints the old maps by, now in pylon_bite.gd) wears a
-# colour-map multiplier slot_mult.lerp(tint / D, w), with D the mean albedo the auto-shader draws
-# there; cells with no biting corner keep step 2's slot tint.
-# The expected values are recomputed here from ground.heights with the old formula inline, not by
-# calling park_terrain.gd's bite code. Parks go through make_render, start, finish; the unbaked path
-# is driven by a fake map whose sample() is a ramp.
-# park_pit also skips the tint inside the footprints of its six berm rows (PylonBite.BERM_ROWS, padded 2 m): a LOOK
-# rule. The berm flanks stay bitable (a ball at their foot bites them) but untinted by design, so the tint
-# under-reports them (coordinator 6342820238 item 3, 6345347272 item 4, NEEDS 6350588099). The expected values below
-# apply an independently written copy of that mask; every other park has none. Headless Terrain3D draws nothing, so this reads
-# the colour maps.
-
 const T := preload("res://tests/support/t.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const PylonBite := preload("res://src/world/pylon_bite.gd")
@@ -22,40 +9,34 @@ const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 
 const PARKS := ["park_pit", "park_sinkhole", "park_test"]
-# The parks with no berm mask, loaded only to check the mask stays off.
 const OTHER_PARKS := ["park_dam", "park_flume", "park_sinkhole", "park_crown", "park_islands"]
 const BERM_ROWS := ["dump_berm_east", "dump_berm_west", "rim_road_berm", "haul_ramp_berm", "wash_berm", "bench3_west_berm"]
 const BERM_PAD := 2.0
 const CELLS := 800
-# Cells from another slot or the edge within which the colour map is feathered (park_ground_surface_test.gd).
 const DEEP := 5
 const SIDE := 801
 const REGION := 1024
 const SAMPLES := 150
 const BYTE := 1.0 / 255.0 + 0.0001
 const FACE := 0.866
-# The two textures' mean albedo, as park_terrain.gd's GROUND_STRATA_MEAN and GROUND_FLOOR_MEAN document.
 const STRATA_MEAN := Color(0.731, 0.535, 0.366)
 const FLOOR_MEAN := Color(0.7327, 0.5977, 0.4117)
 
 var t := T.new("park_ground_bite_test")
 
 
-# Terrain3D wants a plain ramp from the unbaked path: a slope of 0.8 (about 38.7 degrees) for 0 < x < 40.
 class Ramp:
 	extends RefCounted
 	func sample(x: float, _z: float) -> Array:
 		return [0.8 * clampf(x, 0.0, 40.0), Color(0.5, 0.4, 0.3)]
 
 
-# A saddle, steep and bent in both x and z, so a cell's b-c and a-d diagonals disagree.
 class Saddle:
 	extends RefCounted
 	func sample(x: float, z: float) -> Array:
 		return [0.03 * clampf(x, -60.0, 60.0) * clampf(z, -60.0, 60.0), Color(0.5, 0.4, 0.3)]
 
 
-# A steep slope along x everywhere (2 m up per metre), so the play square's x edges bite with clamped neighbours.
 class Wall:
 	extends RefCounted
 	func sample(x: float, _z: float) -> Array:
@@ -121,11 +102,9 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# GROUND_STRATA_MEAN is the true mean of the strata texture, recomputed here over every pixel.
 func _pin_strata_mean() -> void:
 	var row: Dictionary = MaterialSlots.row("ground")
-	# A copy: headless, get_image() hands back the texture's own image, and the decompress and
-	# convert below would change the format Terrain3D later reads from it.
+	# quirk: Godot's headless dummy renderer hands back a texture's own image from get_image(), so the decompress and convert run on a copy.
 	var img: Image = PaletteMaterials.look_texture(row.textures.strata_map).get_image().duplicate()
 	if img.is_compressed():
 		img.decompress()
@@ -164,7 +143,6 @@ func _check_rule() -> void:
 	t.check("PylonBite.tint = VERDIGRIS.lerp(CHARCOAL, 0.25)", PylonBite.tint().is_equal_approx(want) and PylonBite.tint() == want, str(PylonBite.tint()))
 
 
-# terrain.gd's mesh colours for a small ramp map, against base.lerp(tint, w) from the heights.
 func _check_old_map() -> void:
 	var holder := Node3D.new()
 	root.add_child(holder)
@@ -194,7 +172,6 @@ func _check_old_map() -> void:
 				bitten += 1
 			else:
 				flat += 1
-			# The mesh keeps its vertex colours as 8-bit channels, so they match to a byte.
 			if not _same(colors[idx], Color(want.r, want.g, want.b, 1.0)):
 				bad += 1
 	t.check("old map: the ramp has biting and flat vertices", bitten > 0 and flat > 0, "%d, %d" % [bitten, flat])
@@ -202,7 +179,6 @@ func _check_old_map() -> void:
 	holder.queue_free()
 
 
-# One grid vertex's n.y and weight from the heights, terrain.gd's rule written out again.
 func _grid(h: PackedFloat32Array, mask := PackedByteArray()) -> Array:
 	var ny := PackedFloat32Array()
 	var w := PackedFloat32Array()
@@ -221,8 +197,6 @@ func _grid(h: PackedFloat32Array, mask := PackedByteArray()) -> Array:
 	return [ny, w]
 
 
-# The berm rows' footprint mask on the 2 m grid, written out again from park_pit.json: along = (sin a, cos a),
-# across = (cos a, -sin a), half length and half width plus BERM_PAD. Empty for every other map.
 func _mask(id: String) -> PackedByteArray:
 	var mask := PackedByteArray()
 	if id != "park_pit":
@@ -249,7 +223,6 @@ func _mask(id: String) -> PackedByteArray:
 	return mask
 
 
-# The height span of the 5 by 5 grid vertices around (i, j) (4 m each way), edges clamped; picks the tall-wall control.
 func _relief(h: PackedFloat32Array, i: int, j: int) -> float:
 	var lo := INF
 	var hi := -INF
@@ -260,7 +233,6 @@ func _relief(h: PackedFloat32Array, i: int, j: int) -> float:
 	return hi - lo
 
 
-# slot_mult.lerp(tint / D, w) with D = STRATA.lerp(FLOOR, clamp(2 n_y - 1)), per channel, clamped.
 func _expect(mult: Color, n_y: float, w: float) -> Color:
 	var d := STRATA_MEAN.lerp(FLOOR_MEAN, clampf(2.0 * n_y - 1.0, 0.0, 1.0))
 	var tint := Palette.VERDIGRIS.lerp(Palette.CHARCOAL, 0.25)
@@ -268,8 +240,6 @@ func _expect(mult: Color, n_y: float, w: float) -> Color:
 			clampf(lerpf(mult.b, tint.b / d.b, w), 0.0, 1.0), 127.0 / 255.0)
 
 
-# The feathered slot multiplier a vertex starts from is a byte-rounded mip average: within 3/255 of the
-# slot's own multiplier where the cells around are all one slot, and the bite error adds no more.
 const TOL := 3.0 / 255.0 + 0.0001
 
 
@@ -277,8 +247,6 @@ func _near(a: Color, b: Color, tol: float) -> bool:
 	return absf(a.r - b.r) <= tol and absf(a.g - b.g) <= tol and absf(a.b - b.b) <= tol and absf(a.a - b.a) <= tol
 
 
-# True when every cell within DEEP cells of (i, j) is the same slot and the window is inside the square,
-# so the feathered colour there is that slot's multiplier.
 func _uniform(surface: PackedByteArray, i: int, j: int) -> bool:
 	if i < DEEP or j < DEEP or i >= CELLS - DEEP or j >= CELLS - DEEP:
 		return false
@@ -300,7 +268,6 @@ func _pixel(render: Node3D, x: int, z: int) -> Color:
 	return region.get_color_map().get_pixel(x - loc.x * REGION, z - loc.y * REGION)
 
 
-# The four 1 m vertices of cell (i, j) against what the grid corners say they should be.
 func _cell_bad(render: Node3D, grid: Array, i: int, j: int, mult: Color) -> int:
 	var ny: PackedFloat32Array = grid[0]
 	var w: PackedFloat32Array = grid[1]
@@ -308,7 +275,6 @@ func _cell_bad(render: Node3D, grid: Array, i: int, j: int, mult: Color) -> int:
 	var b := a + 1
 	var c := a + SIDE
 	var bad := 0
-	# [dx, dz, first corner, second corner]: the corner itself, two edge midpoints, the b-c diagonal's midpoint.
 	var plan := [[0, 0, a, a], [1, 0, a, b], [0, 1, a, c], [1, 1, b, c]]
 	for p in plan:
 		var wp: float = (w[p[2]] + w[p[3]]) * 0.5
@@ -358,8 +324,6 @@ func _check_park(id: String, ground: Node, render: Node3D) -> void:
 		if cells.is_empty():
 			print("%s: no %s cells to sample" % [id, name])
 			continue
-		# Draw seeded cells whose 11 by 11 neighbourhood is one slot (so the feathered slot multiplier is
-		# the slot's own), until SAMPLES are checked or 6000 draws are spent.
 		var bad := 0
 		var n := 0
 		var draws := 0
@@ -372,10 +336,8 @@ func _check_park(id: String, ground: Node, render: Node3D) -> void:
 			bad += _cell_bad(render, grid, k % CELLS, k / CELLS, ParkTerrain.slot_tint(surface[k]))
 		print("%s: %s cells with a one-slot neighbourhood checked: %d of %d draws" % [id, name, n, draws])
 		t.eq("%s %s cells: %d sampled, vertices off the expected multiplier" % [id, name, n], bad, 0)
-		# park_test's concrete is thin stamps with no one-slot neighbourhood among the biting ones.
 		if id != "park_test" or name != "biting slot":
 			t.check("%s %s cells: at least 100 checked" % [id, name], n >= 100, str(n))
-	# A vertex that actually moved: the biting corner differs from the plain slot tint.
 	var moved := 0
 	for s in mini(SAMPLES, biting_cells.size()):
 		var k := biting_cells[rng.randi_range(0, biting_cells.size() - 1)]
@@ -387,7 +349,6 @@ func _check_park(id: String, ground: Node, render: Node3D) -> void:
 		_check_berms_and_walls(ground, render, surface, mask, true)
 
 
-# The unbaked path: a ramp of slope 0.8 for 0 < x < 40 over a flat plain.
 func _check_ramp(ground: Node, render: Node3D) -> void:
 	t.check("ramp park is unbaked", not ground.baked)
 	var slope := 0.8
@@ -396,13 +357,11 @@ func _check_ramp(ground: Node, render: Node3D) -> void:
 	t.check("the ramp is steeper than 30 degrees", steep_y < cos(deg_to_rad(30.0)), str(steep_y))
 	var white := Color(1.0, 1.0, 1.0, 127.0 / 255.0)
 	var w_steep := _old_weight(steep_y)
-	# Interior grid vertex x = 10 (i = 405), z = 0: the whole slope, so a vertex of its own and its midpoints.
 	var want := _expect(white, steep_y, w_steep)
 	t.check("ramp: vertex (10, 0) is the exact multiplier %s" % want, _same(_pixel(render, 10, 0), want), str(_pixel(render, 10, 0)))
 	t.check("ramp: vertex (11, 0), an edge midpoint, is the same", _same(_pixel(render, 11, 0), want), str(_pixel(render, 11, 0)))
 	t.check("ramp: vertex (11, 1), the diagonal midpoint, is the same", _same(_pixel(render, 11, 1), want), str(_pixel(render, 11, 1)))
 	t.check("ramp: the multiplier darkens (tint / D < 1 on red)", want.r < 1.0, str(want))
-	# The foot at x = 0 does not bite itself (its flat side halves the slope); x = 2 does. Cell x 0..2 blends.
 	t.check("ramp: the foot grid vertex (0, 0) has no bite", edge_y >= FACE and _same(_pixel(render, 0, 0), white), str(_pixel(render, 0, 0)))
 	var foot := _expect(white, (edge_y + steep_y) * 0.5, (0.0 + w_steep) * 0.5)
 	t.check("ramp: edge midpoint (1, 0) is the mean of corners x = 0 and x = 2", _same(_pixel(render, 1, 0), foot), "%s vs %s" % [_pixel(render, 1, 0), foot])
@@ -413,7 +372,6 @@ func _check_ramp(ground: Node, render: Node3D) -> void:
 	t.check("ramp: the top (x = 100) is flat", _same(_pixel(render, 100, 0), white), str(_pixel(render, 100, 0)))
 
 
-# A saddle: in cells where b-c and a-d would give different colours, vertex (2i+1, 2j+1) wears the b-c one.
 func _check_saddle(ground: Node, render: Node3D) -> void:
 	var grid := _grid(ground.heights)
 	var ny: PackedFloat32Array = grid[0]
@@ -446,10 +404,8 @@ func _check_saddle(ground: Node, render: Node3D) -> void:
 	t.eq("saddle: vertices of those cells off the expected multiplier", bad_cell, 0)
 
 
-# A wall steep along x: grid x = -800 (i = 0) and x = 800 (i = 800) clamp one neighbour to themselves.
 func _check_wall(ground: Node, render: Node3D) -> void:
 	var white := Color(1.0, 1.0, 1.0, 127.0 / 255.0)
-	# Edge: n = (h(x) - h(x + 2), 4, 0) = (-4, 4, 0); interior: (-8, 4, 0).
 	var y_edge := 4.0 / sqrt(16.0 + 16.0)
 	var y_in := 4.0 / sqrt(64.0 + 16.0)
 	t.check("wall: the edge vertex bites (n.y %.3f < FACE)" % y_edge, y_edge < FACE)
@@ -458,12 +414,10 @@ func _check_wall(ground: Node, render: Node3D) -> void:
 	var edge_mult := _expect(white, y_edge, w_edge)
 	var in_mult := _expect(white, y_in, w_in)
 	t.check("wall: the clamped edge multiplier differs from the interior's (so a missed clamp fails)", not _same(edge_mult, in_mult), "%s vs %s" % [edge_mult, in_mult])
-	# x = -800 is vertex (i = 0): weight and n.y of grid vertex 0 itself.
 	var want0 := _expect(white, y_edge, w_edge)
 	t.check("wall: vertex (-800, 0) (grid i = 0, left neighbour clamped) is the clamped-normal multiplier", _same(_pixel(render, -800, 0), want0), "%s vs %s" % [_pixel(render, -800, 0), want0])
 	var mid0 := _expect(white, (y_edge + y_in) * 0.5, (w_edge + w_in) * 0.5)
 	t.check("wall: vertex (-799, 0) is the mean of grid i = 0 and i = 1", _same(_pixel(render, -799, 0), mid0), "%s vs %s" % [_pixel(render, -799, 0), mid0])
-	# x = +800 is grid i = 800 (right neighbour clamped); the 1 m vertex x = 799 is the mean of i = 799 and 800.
 	var mid800 := _expect(white, (y_edge + y_in) * 0.5, (w_edge + w_in) * 0.5)
 	t.check("wall: vertex (799, 0) is the mean of grid i = 799 and the clamped i = 800", _same(_pixel(render, 799, 0), mid800), "%s vs %s" % [_pixel(render, 799, 0), mid800])
 	var grid := _grid(ground.heights)
@@ -471,8 +425,6 @@ func _check_wall(ground: Node, render: Node3D) -> void:
 	t.eq("wall: edge cell i = 799 matches the recomputed grid", _cell_bad(render, grid, 799, 400, white), 0)
 
 
-# The berm samples: every second vertex inside a berm footprint with a pylon-biting slope (old weight above 0) and a
-# one-slot neighbourhood, so a missing mask would tint it.
 func _berm_samples(h: PackedFloat32Array, surface: PackedByteArray, mask: PackedByteArray) -> Array:
 	var out := []
 	var count := 0
@@ -493,8 +445,6 @@ func _ny(h: PackedFloat32Array, i: int, j: int) -> float:
 	return 4.0 / sqrt(dx * dx + 16.0 + dz * dz)
 
 
-# Tall walls outside the berm footprints: pylon-biting slopes (old weight 0.5 or more) with 10 m or more of relief
-# in their 5 by 5 window.
 func _wall_samples(h: PackedFloat32Array, surface: PackedByteArray, mask: PackedByteArray) -> Array:
 	var out := []
 	var rng := RandomNumberGenerator.new()
@@ -510,9 +460,6 @@ func _wall_samples(h: PackedFloat32Array, surface: PackedByteArray, mask: Packed
 	return out
 
 
-# masked true: the berm samples wear their slot's colour (their old weight is above 0, so this is not vacuous) and
-# the wall samples outside the footprints wear the old-rule tint. masked false (the planted control, berm_rows = {}):
-# the same berm samples are tinted again, so the berm check would fail.
 func _check_berms_and_walls(ground: Node, render: Node3D, surface: PackedByteArray, mask: PackedByteArray, masked: bool) -> void:
 	var h: PackedFloat32Array = ground.heights
 	var label := "mask on" if masked else "mask off (planted control)"
@@ -542,7 +489,6 @@ func _check_berms_and_walls(ground: Node, render: Node3D, surface: PackedByteArr
 	t.eq("park_pit tall walls wear the old-rule tint (%s): samples off it" % label, wall_bad, 0)
 
 
-# The planted control (an empty mask re-tints the berms) and the parks that name no rows (no vertices masked).
 func _check_planted_and_others(holder: Node3D) -> void:
 	var render: Node3D = ParkTerrain.make_render(holder, "Render_pit_off")
 	var ground := ParkTerrain.new()

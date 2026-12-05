@@ -1,40 +1,6 @@
 extends SceneTree
 # smoke: solo timeout=240s (builds the dam and the flume rows headless)
 
-# Owner map point 5, code half (ruling ct, the ten-point map standard; map-audit section G, row "5 code"): landform
-# mass is hard cover, dressing is soft cover. Every placed park row carries an explicit `cover_kind` tag stamped by
-# park_recipes.gd (`tag_cover`):
-#   - "hard": solid world-layer collider >= HARD_M (2.0 m) tall that blocks lobber shells;
-#   - "soft": dressing, sensor-only, stamp-replaced, or empty row carrying zero colliders on Projectile.COVER_MASK;
-#   - "surface": low rideable deck or apron strictly under HARD_M on the world layer (neither tall cover nor soft
-#     dressing — e.g. flume's weir_deck 0.47 m and crew_ledges 1.00 m).
-# Explicit row JSON `"cover"` overrides ("hard" / "soft" / "surface") are validated by park_schema.gd and honored by
-# park_recipes.gd.
-#
-# Per world 1 park, built headless through terrain.gd as the game builds it:
-#   - shell_cover: the stage's hazard.shell_cover_by_stage dial is on, so terrain and landforms stop a lobber shell
-#     (projectile.gd _burst_on_cover) at all; 1 or 0, pass >= 1;
-#   - hard_rows_cover_share: the share of tagged "hard" rows whose solid collider stands >= HARD_M tall and stays on
-#     Projectile.COVER_MASK; pass >= 1.00;
-#   - hard_rows_shell_cast_share: the share of tagged "hard" rows stopped by a real PhysicsRayQueryParameters3D cast
-#     in World3D.direct_space_state on Projectile.COVER_MASK along a descending lobber shell path that hits the row's
-#     own collider more than Projectile.BLAST_RADIUS short of the target and more than Projectile.COVER_SEAT_BAND
-#     above the landing seat (matching projectile.gd _burst_on_cover); pass >= 1.00;
-#   - soft_cover_bodies: bodies under tagged "soft" park rows or GroundScatter on Projectile.COVER_MASK; pass <= 0.
-#
-# The picture half of point 5 (hostile marks never share a look with walls or dressing, safe ground shown, dressing
-# never hides a telegraph) is not read here: tools/danger_read_capture.gd and tools/mark_cover_capture.gd hold it,
-# and the blind "where is safe" read is Andrew's eye.
-#
-# Output: `MAPCHECK <stage> <measure> <value> pass<op><line> PASS|FAIL`, plus `report INFO`.
-#
-# Planted (3 faults):
-#   1. hard_row_off_cover: a tagged hard row's collider taken off COVER_MASK drops hard_rows_cover_share < 1.00;
-#   2. hard_row_shell_miss: a tagged hard row's collider shapes disabled while keeping COVER_MASK drops the real
-#      physics raycast hard_rows_shell_cast_share < 1.00;
-#   3. scatter_body_on_cover: a body put on COVER_MASK under GroundScatter increments soft_cover_bodies > 0 (plus a
-#      check that a body put on COVER_MASK under a tagged soft park row does the same).
-
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
@@ -74,8 +40,6 @@ static func _owns_collider(row_node: Node, collider: Object) -> bool:
 	return collider is Node and (collider == row_node or row_node.is_ancestor_of(collider as Node))
 
 
-# Reads explicit ParkRecipes.cover_kind tags on every placed row under rows_node and GroundScatter:
-# {"hard": [...], "soft_rows": [...], "surface": [...], "untagged": [...], "soft_cover": int, "soft_views": int}
 static func read_rows(rows_node: Node, scatter: Node) -> Dictionary:
 	var hard := []
 	var soft_rows := []
@@ -131,13 +95,9 @@ static func cover_share(hard: Array) -> float:
 	return float(hard.filter(func(r): return r["cover"]).size()) / hard.size()
 
 
-# Performs a real PhysicsRayQueryParameters3D shell-path cast on Projectile.COVER_MASK across a tagged hard row's
-# collider geometry, matching projectile.gd _burst_on_cover (hit owned by this row, > BLAST_RADIUS planar short of
-# target, and > COVER_SEAT_BAND above target seat).
 static func cast_row_cover(space: PhysicsDirectSpaceState3D, row_node: Node3D) -> Dictionary:
 	var all_shapes := ParkRecipes.collider_shapes(row_node).filter(func(s):
 		return s["body"] is StaticBody3D and s["shape"] != null)
-	# Prefer enabled shapes; fall back to disabled shapes so a disabled-collider plant still builds and casts real rays.
 	var solid := all_shapes.filter(func(s): return not s["disabled"])
 	if solid.is_empty():
 		solid = all_shapes
@@ -314,7 +274,6 @@ func _report(stage: String, measure: String, value: float, op: String, line: flo
 
 
 func _planted(rows_node: Node3D, scatter: Node, space: PhysicsDirectSpaceState3D, before: Dictionary) -> void:
-	# Plant 1: a tagged hard row whose collider leaves the cover layer fails hard_rows_cover_share.
 	var victim: Node3D = before["hard"][0]["node"]
 	var bodies: Array = victim.find_children("*", "CollisionObject3D", true, false)
 	var kept := []
@@ -327,8 +286,6 @@ func _planted(rows_node: Node3D, scatter: Node, space: PhysicsDirectSpaceState3D
 	print("PLANTED hard_row_off_cover hard_rows_cover_share %.2f pass>=1.00 %s" % [stripped, "PASS" if stripped >= 1.0 else "FAIL"])
 	t.check("planted: a hard row off the cover layer fails the share", not bodies.is_empty() and stripped < 1.0, "%.2f, %d bodies" % [stripped, bodies.size()])
 
-	# Plant 2: a tagged hard row whose collider shapes are disabled (even while keeping COVER_MASK on its body) fails
-	# the real physics raycast hard_rows_shell_cast_share.
 	var disabled_owners := []
 	for body in bodies:
 		if not body is StaticBody3D:
@@ -350,7 +307,6 @@ func _planted(rows_node: Node3D, scatter: Node, space: PhysicsDirectSpaceState3D
 		and String(victim_res.get("reason", "")) == "no_own_hit" and int(victim_res.get("rays", 0)) > 0,
 		"%.2f, missed=%s, reason=%s, rays=%d" % [cast_share, str(missed_cast["missed"]), String(victim_res.get("reason", "")), int(victim_res.get("rays", 0))])
 
-	# Plant 3: a scatter body on the cover layer counts and fails soft_cover_bodies.
 	var planted_soft := 0
 	if scatter != null:
 		var body := StaticBody3D.new()
@@ -362,7 +318,6 @@ func _planted(rows_node: Node3D, scatter: Node, space: PhysicsDirectSpaceState3D
 	print("PLANTED scatter_body_on_cover soft_cover_bodies %d pass<=0 %s" % [planted_soft, "PASS" if planted_soft <= 0 else "FAIL"])
 	t.check("planted: a scatter body on the cover layer counts and fails", planted_soft == int(before["soft_cover"]) + 1 and planted_soft > 0, "%d" % planted_soft)
 
-	# Also verify a tagged soft park row carrying a COVER_MASK body increments soft_cover_bodies.
 	var soft_row_planted := 0
 	if not before["soft_rows"].is_empty():
 		var soft_node: Node3D = before["soft_rows"][0]["node"]

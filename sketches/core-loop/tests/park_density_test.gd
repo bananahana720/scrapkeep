@@ -1,22 +1,5 @@
 extends SceneTree
 
-# Rule (design-v3/PARK.md section 8, "Two more stage tests"): no open play cell lies more than
-# 80 m from a park row's footprint (start).
-#
-# Every baked park file runs: each src/world/park/<map_id>.json whose assets/park/<map_id>/
-# bake.json and graph.bin exist. The open play cells are the graph's open nodes (graph.bin, the
-# OPEN flag of src/world/park/park_graph.gd), decks included. A node outside the park's play_rect
-# that the spawn cannot reach (no finite d_spawn) is no play cell and is left out, counted in the
-# print: the top of a canyon wall at the square's edge (the dam's, #488; the flume's, #545, whose
-# east wall runs 275 m from x 525 to the edge, past every row). For each, the planar distance to
-# the nearest park row footprint is taken: 0 inside, the rectangle or the inscribed ellipse of
-# src/world/park/park_stamps.gd frame(), turned by yaw. A `ground` element row is the stage's
-# canvas, not a park piece (PARK.md:82, "a plain ground row"); counting it would let the base
-# plain, which covers the whole square, pass every stage, so ground rows are not counted. The map
-# fails when any open node lies farther than DENSITY_M; the worst node is printed.
-#
-# Planted, on park_test: the same graph with only the first half of the counted rows fails.
-
 const T := preload("res://tests/support/t.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
@@ -25,7 +8,7 @@ const PARK_DIR := "res://src/world/park"
 const OUT_DIR := "res://assets/park"
 const FIXTURE := "park_test"
 
-const DENSITY_M := 80.0    # PARK.md:529, "no open play cell lies more than 80 m from a park row's footprint (start)"
+const DENSITY_M := 80.0
 const CANVAS_ELEMENT := "ground"
 const ELLIPSE_SAMPLES := 256
 
@@ -73,7 +56,6 @@ static func baked_maps() -> PackedStringArray:
 	return out
 
 
-# [{id, frame}] for every park row that is not the canvas.
 static func counted_rows(park: Dictionary) -> Array:
 	var out := []
 	for row in park["park_rows"]:
@@ -88,7 +70,6 @@ static func play_rect(park: Dictionary) -> Rect2:
 	return Rect2(float(a[0]), float(a[1]), float(a[2]), float(a[3]))
 
 
-# {open, left_out, worst, node, at, nearest, over} over the graph's open play cells.
 static func measure(graph, rows: Array, rect: Rect2) -> Dictionary:
 	var r := {"open": 0, "left_out": 0, "worst": 0.0, "node": -1, "at": Vector3.ZERO, "nearest": "", "over": 0}
 	for n in graph.node_count():
@@ -118,8 +99,6 @@ static func measure(graph, rows: Array, rect: Rect2) -> Dictionary:
 	return r
 
 
-# Planar distance from (x, z) to the footprint, 0 inside. `beat` skips the ellipse search when
-# the rectangle that holds it is already no nearer.
 static func distance(f: Dictionary, x: float, z: float, beat := INF) -> float:
 	if Stamps.inside(f, x, z):
 		return 0.0
@@ -131,7 +110,6 @@ static func distance(f: Dictionary, x: float, z: float, beat := INF) -> float:
 	var box := Vector2(maxf(absf(u) - hl, 0.0), maxf(absf(v) - hw, 0.0)).length()
 	if not f["ellipse"] or box >= beat:
 		return box
-	# The ellipse's nearest rim point, sampled: never nearer than the true distance.
 	var best := INF
 	for k in ELLIPSE_SAMPLES:
 		var a := TAU * k / ELLIPSE_SAMPLES

@@ -1,27 +1,6 @@
 extends SceneTree
 # smoke: solo timeout=600s
 
-# The flume's butte gap table (park_flume.json gap_table and gap_table_kicker, W1-102): a sheer 14 m table whose one way
-# up is the 14 m kicker set against its -z face, the lip on the face line so it meets the top with no notch. Map standard point 7 counts the climb from the stage graph's kicker edge; this test rides it with the real
-# ball in the real game on the flume, so the count stands for a climb a ball makes.
-#
-#  climbs   a ball starts 2 m short of the kicker's foot heading up it at each of SPEEDS m/s, once holding forward and once
-#           not. Each run records the planar speed as the ball passes the lip line and how it ends: on the table top, or
-#           back on the open floor (at rest, or still rolling out there when the clock ends). No run may end at rest
-#           anywhere but the floor or the top (not in a notch, not wedged on a face).
-#           The pinned reach (measured 17 Nov 2026 on the Mac): every held start reaches the top, from rest up, so the
-#           kicker is no speed gate for a ball holding forward; a free ball needs FREE_REACH_MPS (it tops out from 27 m/s
-#           and rolls back from 22 m/s and under).
-#  off      a ball on the top rolled slowly toward the lip, forward held, leaves over the kicker and reaches the floor
-#           past the kicker's foot under its own drive.
-#  grazes   a cruising ball, forward held, runs along each table face and the kicker's foot 0.3 m clear of contact (a
-#           face's sheer skirt reaches one 2 m bake cell past the footprint, so the lane stands SKIRT_M further out),
-#           and past the table corner nearest the mesa rim road; none stops (lowest speed at least GRAZE_KEEP of cruise).
-#
-# Plant (GAP_TABLE_PLANT=notch moves the kicker NOTCH_M back from the face, reopening a gap the ball's width;
-# GAP_TABLE_PLANT=lip stands a LIP_M wall along the lip on the top): either turns this test red.
-# Evidence limit: headless Jolt on the baked flume ground; no feel, look or camera claim.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -31,7 +10,6 @@ const T := preload("res://tests/support/t.gd")
 
 const PARK := "res://src/world/park/park_flume.json"
 const SPEEDS := [0.0, 8.0, 14.0, 16.0, 22.0, 27.0]
-# The lowest of SPEEDS a ball not holding forward tops out from (measured; see the header).
 const FREE_REACH_MPS := 27.0
 const RUNUP_M := 2.0
 const RUN_S := 10.0
@@ -52,7 +30,6 @@ var table := {}
 var kicker := {}
 var top_y := 0.0
 var floor_y := 0.0
-# The mesa rim road's centre line and heading, read from its park row.
 var road_at := Vector2.ZERO
 var road_yaw_deg := 0.0
 
@@ -104,7 +81,6 @@ func _run() -> void:
 	print("  table x %.0f..%.0f z %.0f..%.0f top %.2f, floor %.2f, kicker foot z %.1f lip z %.1f, cruise %.1f, plant '%s'" % [
 		table.x0, table.x1, table.z0, table.z1, top_y, floor_y, kicker.foot, kicker.lip, cruise, plant])
 	t.check("the table stands at least 10 m over the floor at the kicker's foot", top_y - floor_y >= 10.0, "%.2f m" % (top_y - floor_y))
-	# Climbs.
 	for held in [true, false]:
 		for v: float in SPEEDS:
 			var r := await _climb(v, held)
@@ -115,11 +91,9 @@ func _run() -> void:
 				t.check("%s reaches the table top" % label, r.end == "top", r.end)
 			else:
 				t.check("%s rolls back short of the top to the open floor" % label, r.end == "floor", r.end)
-	# Off the top, back over the lip.
 	var off := await _off_top()
 	print("  off the top: %s at %s" % [off.end, off.at])
 	t.check("a slow ball rolled off the top leaves over the kicker to the floor under its own drive", off.end == "floor", "%s at %s" % [off.end, off.at])
-	# Grazes at cruise.
 	var clear := SKIRT_M + GRAZE_CLEAR_M + Tuning.RADIUS
 	var lanes := {
 		"-x face": [Vector3(table.x0 - clear, 0, kicker.foot - 4.0), Vector3.BACK, table.z1 - kicker.foot + 12.0],
@@ -177,7 +151,6 @@ func _plant(plant: String, node: Node3D) -> void:
 		wall.global_position = Vector3(table.cx, top_y + LIP_M * 0.5, table.z0 + 2.0)
 
 
-# The table corner closest to the mesa rim road's centre line.
 func _road_corner() -> Vector3:
 	var d := Vector2(sin(deg_to_rad(road_yaw_deg)), cos(deg_to_rad(road_yaw_deg)))
 	var best := Vector2.ZERO
@@ -209,9 +182,6 @@ func _drive(dir: Vector3, held: bool) -> void:
 	game.player.grant_immunity(1.0)
 
 
-# One climb from RUNUP_M short of the kicker's foot. end: "top" (on the table and ON_TOP_M past its edge, or at rest on
-# it), "floor" (within 2 m of the floor height and short of the face by NOTCH_ZONE_M, at rest or still rolling out
-# when the clock runs out), "stuck" (at rest anywhere else) or "time".
 func _climb(speed: float, held: bool) -> Dictionary:
 	var player = game.player
 	var start := Vector3(kicker.cx, 0, kicker.foot - RUNUP_M)
@@ -235,19 +205,15 @@ func _climb(speed: float, held: bool) -> Dictionary:
 		if still >= REST_TICKS:
 			break
 	source.hold = {}
-	# Floor height within NOTCH_ZONE_M of the face is down a notch between the kicker and the table, not the open floor.
 	var on_floor: bool = ball.y < floor_y + Tuning.RADIUS + 2.0 and ball.z < kicker.lip - NOTCH_ZONE_M
 	var end := "time"
 	if still >= REST_TICKS:
 		end = "top" if _on_top(ball) else ("floor" if on_floor else "stuck")
 	elif on_floor:
-		# Rolled back down and still running out across the open floor when the clock ran out.
 		end = "floor"
 	return {"lip": lip_speed, "end": end, "at": _fmt(ball)}
 
 
-# A ball on the top 6 m in from the lip, rolling at 2 m/s toward it with forward held: "floor" once it is past the
-# kicker's foot near the floor height, else where it ended.
 func _off_top() -> Dictionary:
 	var player = game.player
 	var start := Vector3(kicker.cx, top_y + Tuning.RADIUS + 0.3, table.z0 + 6.0)

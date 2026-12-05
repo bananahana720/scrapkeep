@@ -1,26 +1,14 @@
 extends SceneTree
 # smoke: timeout=360s
 
-# The flume's canyon walls (park_flume.json canyon_wall_*, mesa_rim ground rows as the dam's, park_dam_rim_roll_test).
-# The line-rider red team (w20 e646632d) found no wall on the flume's west, north and south: the ball rolled to the map
-# edge (+-799) and was snapped 19 m back to the play rect, several times a try. East, the play rect ends at x 520 but
-# the ground ran on, and the ball rolled free to x 756, 236 m past it, with no rescue. The west, north and south walls
-# stand at the square's edge (feet +-785, 5 m past the play rect, as the dam's east and west); the east wall's foot is
-# at x 525, 5 m past the play rect's x 520, and its top runs flat out to the edge.
-#
-# The same shots as the dam's test (press into a corner, escape, launch at each wall at 45 m/s) in the north-east and
-# south-west corners, the crest rise along every wall, and the play rect meeting every foot.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The walls' feet and crests (the face rises 0.3 x 32 m from the foot), from the rows in park_flume.json.
 const FOOT := {"east": 525.0, "west": -785.0, "north": -785.0, "south": 785.0}
 const RISE_M := 9.6
 const RISE_MIN_M := 25.0
-# How far past a foot a held ball's centre may reach: it rests in the crease within its radius.
 const HOLD_M := 2.0
 const CORNERS := [["north", "east"], ["south", "west"]]
 const LEAD_M := 12.0
@@ -29,11 +17,9 @@ const ESCAPE_S := 1.5
 const LEAVE_M := 8.0
 const LAUNCH_MPS := 45.0
 const SETTLE_S := 4.5
-# A ball resting at the foot's crease stands off the foot line by up to its radius (the face starts mid cell).
 const FACE_SLACK_M := Tuning.RADIUS + 0.5
 const SNAP_M := 8.0
 const FLOOR_SLACK_M := 3.0
-# The play rect stands within this of every foot, so a rescue lands at the wall and no ground runs on past it.
 const RECT_GAP_M := 10.0
 
 var t := T.new("park_flume_rim_roll_test")
@@ -112,7 +98,6 @@ func _corner(sides: Array) -> void:
 				"%.1f m over the ground" % (end.y - floor_y))
 
 
-# A point `inset` metres inside the feet of `sides` (negative: past the foot, toward the edge), `s` along the first side.
 func _point(sides: Array, s: float, inset: float) -> Vector2:
 	var p := Vector2.ZERO
 	for side: String in ["east", "west", "north", "south"]:
@@ -139,7 +124,6 @@ func _outward(side: String) -> Vector3:
 	return Vector3.BACK
 
 
-# Whether `at` lies past (outward of) any of `sides`' feet by more than `slack` metres.
 func _past(sides: Array, at: Vector3, slack: float) -> bool:
 	for side: String in sides:
 		if _beyond(side, at) > slack:

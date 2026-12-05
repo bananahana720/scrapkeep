@@ -127,7 +127,6 @@ func _run() -> void:
 			break
 	Engine.time_scale = 1.0
 	t.check("clock_tier flood telegraphs through the game loop", announced.has("plunge_pool_flood") and forms.has("flood_rising"), str(announced))
-	# The announcement carries where the event lands (PF-16), so the edge marker can point there.
 	var flood_at: Vector3 = places.get("plunge_pool_flood", Vector3.INF)
 	t.check("the flood's announcement carries its place", flood_at.is_finite()
 		and game.ctx.terrain.map().play_rect.has_point(Vector2(flood_at.x, flood_at.z)), str(flood_at))

@@ -1,9 +1,5 @@
 extends SceneTree
 
-# KE-FORMS: every authored park event row names a telegraph form with a WORLD_ROWS record,
-# a landed record and a PARK_LAND_FACTS mapping, and the five pending forms run through the
-# director (registered, telegraphed and, for the natural rows, landed).
-
 const Director := preload("res://src/world/event_director.gd")
 const Kinds := preload("res://src/core/event_kinds.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -11,12 +7,10 @@ const H := 0.05
 const FAR := Vector3(1000.0, 1.0, 1000.0)
 const PARK_DIR := "res://src/world/park"
 const FIXTURE := "res://tests/fixtures/park_event_forms_pending.json"
-# A floor, not an exact count (coordinator, 2026-10-13): each stage merge adds park files and rows.
 const MIN_ROWS := 22
 const EXPECTED_STEPPED := 6
 const PENDING_FORMS := ["crust_crack", "drain_gurgle", "trestle_groan", "lightning_mark", "reactor_overload"]
 const PENDING_LANDED := ["crust_crack_landed", "drain_landed", "trestle_landed", "lightning_mark_landed", "reactor_landed"]
-# Hostile telegraphs take the hazard colour; the drain opens a route, so it is a ride in the sandstone colour.
 const FORM_COLOUR := {"crust_crack": Palette.HAZARD, "drain_gurgle": Palette.SANDSTONE,
 	"trestle_groan": Palette.HAZARD, "lightning_mark": Palette.HAZARD, "reactor_overload": Palette.HAZARD}
 
@@ -76,7 +70,6 @@ func _records() -> void:
 
 
 func _grammar() -> void:
-	# Colour from Palette, and sounds drawn only from names the existing WORLD_ROWS already use.
 	var existing_sounds := {}
 	for key in Kinds.WORLD_ROWS:
 		if key in PENDING_FORMS or key in PENDING_LANDED:
@@ -100,7 +93,6 @@ func _stepped() -> void:
 		var route_ids := {}
 		for id in row.route_change.closes + row.route_change.opens:
 			route_ids[id] = true
-		# A base route keeps the landmark reachable; the director holds any row whose route graph is unreachable.
 		route_ids["main"] = true
 		var routes := []
 		for id in route_ids:

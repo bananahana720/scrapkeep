@@ -1,10 +1,5 @@
 extends SceneTree
 
-# W1-129. Read the old and new surfaces together in the built flume. The footing must
-# meet ground and the existing tower, and both its drawn side and physics side must agree.
-# Lift the added shape out of the world for the stock underpass control. A full-width
-# solid planted under that opening must stop the same ball-size sweep.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -12,16 +7,10 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 const Footings := preload("res://src/world/park/footings.gd")
 const FLUME_ROWS := "res://src/world/park/park_flume.json"
-# A tower's legs stand this far in from the ends of its length (flume_works.py), along its own z axis.
 const END_INSET_M := 1.05
-# An end's gap is measured to the lowest ground under the leg: across the tower's width and this far
-# either side of the leg along its length.
 const END_SPAN_M := 1.0
-# A bare end hanging more than this is listed in the gap check's detail for the owner.
 const HANG_NOTE_M := 0.3
-# The count of footed towers in today's rows. A pin on the data, not a rule: a new hanging tower moves it.
 const FOOTED_TODAY := 5
-# A tower is crossed this far either side of its middle, beside its end footings.
 const CROSSING_Z_M := 3.0
 const CROSSING_HALF_M := 3.3
 const CLEAR_M := 0.05
@@ -114,8 +103,6 @@ func _floor(ground: Callable, at: Vector3) -> float:
 	return (ground.call(at.x, at.z, 0.0) as Vector3).y
 
 
-# Each end's gap, from the row and the ground alone: the lowest ground under the leg against the tower's
-# underside, which is the row's own height or, with none, the ground at its spot.
 func _end_gaps(node: Node3D, row: Dictionary, ground: Callable) -> Array[float]:
 	var at := Vector3(float(row["at"][0]), 0.0, float(row["at"][1]))
 	var underside := _floor(ground, at) if row["y"] == null else float(row["y"])
@@ -132,7 +119,6 @@ func _end_gaps(node: Node3D, row: Dictionary, ground: Callable) -> Array[float]:
 	return gaps
 
 
-# Whether the footing mesh has any face at one end of the tower's length: side 0 the -z end, 1 the +z end.
 func _has_end(view: MeshInstance3D, side: int) -> bool:
 	var faces := view.mesh.get_faces()
 	for corner in faces:
@@ -171,7 +157,6 @@ func _check_tower(node: Node3D, space: PhysicsDirectSpaceState3D, ground: Callab
 			var floor: Vector3 = ground.call(at.x, at.z, 0.0)
 			largest_gap = maxf(largest_gap, at.y - floor.y)
 	_t.check(id + " footing reaches the baked ground across its base", largest_gap <= EPS, "highest gap %.3f m" % largest_gap)
-	# This face is exposed on the -X side even where the bank rises in front of +X.
 	var from := node.to_global(Vector3(-3.5, -0.12, mid_z))
 	var to := node.to_global(Vector3(0.0, -0.12, mid_z))
 	var ray := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, to, Augments.WORLD_MASK))
@@ -202,9 +187,6 @@ func _drawn_hit(view: MeshInstance3D, from: Vector3, to: Vector3) -> Vector3:
 	return closest
 
 
-# Crosses the tower on both sides of its middle, beside the end footings, with a ball at every height
-# from the lowest ground across it up to the tower's underside, with the footing off and on. The
-# footing must change none of those crossings. Returns [crossings swept, crossings the terrain leaves open].
 func _check_underpass(tower: Node3D, space: PhysicsDirectSpaceState3D, ground: Callable) -> Array[int]:
 	var footing := tower.get_node("Collider/Footings") as CollisionShape3D
 	var ball := SphereShape3D.new()

@@ -1,26 +1,11 @@
 extends SceneTree
-# Overlapping anchor fields (clip audit, 30 Oct; park_recipes.gd field_posts): two fields authored over the same ground
-# planted two posts in one spot (dam hoodoo_5 and hoodoo_9 at (-489, 449), a saguaro grown through a hoodoo, the
-# colliders merged). field_posts keeps an earlier field's posts and drops a later field's post within
-# ANCHOR_POST_M of one.
-# (a) per park, no two kept posts stand closer than ANCHOR_POST_M, of different fields or of one (anchor_posts drops a
-#     lane-edge post on a kept post: flume hollow_trestles drew two at (-187, -147));
-# (b) every dropped post has a kept post within ANCHOR_POST_M, so the ground it covered stays covered;
-# (c) a field's own posts are untouched: its kept posts are anchor_posts' own, in order, and every one-post field (an
-#     authored anchor such as crown tarn_west_gap_anchor) keeps its post, but for sinkhole cannon_tube_fill_45, authored
-#     on the very spot of cannon_tube_post_2o;
-# (d) the dam drops posts (its pairs exist: the positive control), and the drops are pinned per park;
-# (e) the perch tops are the kept posts: every PerchPoints.derive top stands on one.
-# Evidence limit: placement data only; the look is the clip audit's stills.
 
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const PerchPoints := preload("res://src/world/perch_points.gd")
 const T := preload("res://tests/support/t.gd")
 
 const PARKS := ["dam", "flume", "pit", "sinkhole", "islands", "crown"]
-# Posts dropped per park at the head that added field_posts (counted by this test, printed below).
 const DROPPED := {"dam": 517, "flume": 0, "pit": 0, "sinkhole": 1, "islands": 33, "crown": 598}
-# One-post fields that lose their post: sinkhole cannon_tube_fill_45 and cannon_tube_post_2o share (-24.5, -298.0).
 const LOST_SINGLE := {"sinkhole": 1}
 
 var _t := T.new("park_field_posts_test")
@@ -50,7 +35,6 @@ func _run() -> void:
 				continue
 			var all := ParkRecipes.anchor_posts(rows[i], zones)
 			var mine: PackedVector2Array = kept.get(i, PackedVector2Array())
-			# Kept posts are a subsequence of the field's own posts.
 			var k := 0
 			for p in all:
 				if k < mine.size() and mine[k] == p:

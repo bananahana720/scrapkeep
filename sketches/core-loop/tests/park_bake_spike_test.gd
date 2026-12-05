@@ -1,38 +1,5 @@
 extends SceneTree
 
-# Rule (PARK-WIN PW2, 2026-10-16): no baked park ground holds a one-cell spike or a one-cell wall.
-# For every map under assets/park/ the test reads ground.bin (801 by 801 heights at 2 m) and, at
-# every interior point and on each axis, measures how far the point stands above both of its
-# neighbours beyond the slope those neighbours already carry:
-#
-#   excess = min(v - max(a, b), v - max(a + (a - a2), b + (b - b2)))
-#
-# where a, b are the neighbours and a2, b2 the next points out. A lone spike stands above all four
-# neighbours, so it fails on both axes. A 2 m thick wall is level with its neighbours along its
-# length, so the across-axis comparison sees it. A cone or spire apex rises steeply but its
-# neighbours carry the same slope, so its excess is near zero.
-#
-# Why: at 699fded6 `crown_apron` (plateau) and `crown_exit_bank` (ramp) both claimed the z=660
-# bake row, because a stamp edge counts as inside (src/world/park/park_stamps.gd:127) and the bake
-# adds offsets (tools/park_bake.gd:205). The result was a 30 m wall, one row thick, 10 m before all
-# three gates (52.9 m at z=660 against 21.9 and 22.9 m beside it). This test fails on that bake.
-#
-# Exempt, by name:
-#   narrow rows  points inside the footprint of a stamped row whose shorter side is at most
-#                NARROW_M: park_sinkhole's 4 m greybox posts, pillars and kicker spires stand 20 m
-#                on one or two 2 m points by design.
-#   KNOWN        park_sinkhole z=400: a 100 m wall, one row thick, for |x| beyond the sinkhole,
-#                ground 0 on both sides. Same fault class as the crown (rim_south's plateau edge
-#                shares the row with the ground south of it). Fixing it is a separate card; this
-#                pin fails once the wall is gone, so the exemption gets deleted with the fix.
-#
-# The bar: after PW2 the worst unexempted point per map (printed below) is under 9.1 m; the crown
-# wall's excess was 29.9 m.
-#
-# Planted: one injected spike of RIDGE_BAR_M + 1 m on a flat, unexempted point of a shipped map's
-# ground, and a one-row wall of the same height, must each fail the same scan before a clean scan
-# is trusted.
-
 const T := preload("res://tests/support/t.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 
@@ -44,10 +11,6 @@ const HALF := 800.0
 const RIDGE_BAR_M := 12.0
 const NARROW_M := 4.0
 const KNOWN := {"park_sinkhole": {"axis": "z", "z": 400.0}}
-# Wave-16 card PARK-SINKHOLE-BAKE: park_sinkhole's channel-fill edge leaves ten 20 m one-cell points
-# (a stamp edge counts as inside, so the fill and the ground beside it share a row). Pinned by exact
-# coordinate (x, z) beside the z=400 line; park_stamps.gd edge rules stay untouched this wave. Each
-# pin must still fire, so the card that fixes the bake deletes the pins and this test says so.
 const KNOWN_POINTS := {"park_sinkhole": [
 	Vector2i(52, -384),
 	Vector2i(126, 272), Vector2i(126, 274), Vector2i(126, 276), Vector2i(126, 278), Vector2i(126, 280)]}
@@ -109,7 +72,6 @@ func _ground(path: String) -> PackedFloat32Array:
 	return bytes.to_float32_array()
 
 
-# One byte per grid point, 1 inside the footprint of a stamped row no wider than NARROW_M.
 func _narrow(park_path: String) -> PackedByteArray:
 	var out := PackedByteArray()
 	out.resize(SIDE * SIDE)
@@ -138,7 +100,6 @@ static func excess_at(h: PackedFloat32Array, k: int, d: int) -> float:
 	return minf(rise, v - maxf(a + (a - h[k - 2 * d]), b + (b - h[k + 2 * d])))
 
 
-# The worst unexempted excess, where it is, and how many unexempted points exceed RIDGE_BAR_M.
 static func scan(h: PackedFloat32Array, exempt: PackedByteArray, known: Dictionary, pins: Array = []) -> Dictionary:
 	var worst := {"excess": -INF, "x": 0.0, "z": 0.0, "height": 0.0, "axis": "", "over": 0, "narrow": 0, "known": 0, "pinned": 0, "points": []}
 	var known_j := -1
@@ -182,8 +143,6 @@ func _planted(map_id: String, base: PackedFloat32Array, exempt: PackedByteArray)
 	var known: Dictionary = KNOWN.get(map_id, {})
 	var pins: Array = KNOWN_POINTS.get(map_id, [])
 	var clean := scan(base, exempt, known, pins)
-	# The spike goes on the first interior point, scanning from the map's middle row, whose 5 by 5
-	# neighbourhood is flat within 0.5 m and not exempt, so the slope term cannot hide it.
 	var c := -1
 	for j in range(400, SIDE - 3):
 		for i in range(400, SIDE - 3):
