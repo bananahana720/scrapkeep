@@ -1,7 +1,7 @@
 export const meta = {
   name: 'draft-units',
   description: 'Draft the brief prose of each structure-sweep unit from its scope page and the check of it',
-  whenToUse: 'After scope-to-md.py writes scope-rN-<unit>.md pages and before units-rN.py is assembled. Args: {round, scopesSha, units: [{id, leads, branch}]}.',
+  whenToUse: 'After scope-to-md.py writes scope-rN-<unit>.md pages and before units-rN.py is assembled. Args: {round, scopesSha, units: [{id, leads, branch, note?}]}.',
   phases: [{ title: 'Draft', detail: 'one drafter per unit, read-only' }],
 }
 
@@ -30,7 +30,7 @@ const EXAMPLE = `**Why.** A comment strip makes CI and \`npm run sketch:fast\` r
 
 const prompt = (u) => `You draft the brief of one unit, ${u.id}, for round ${args.round} of the Scrapkeep structure sweep. You write nothing to disk and change no repository: read-only git only, in ${REPO} (run every git command with -C that path after \`git -C ${REPO} fetch -q origin\`).
 
-Read in full: \`git show ${args.scopesSha}:project-guide/handoff/shared/structure-sweep/briefs/scope-r${args.round}-${u.id.toLowerCase()}.md\`. It has the scout's scope and a second agent's check of it. Where the check corrects the scope, the check wins. Also read the pool rows ${u.leads} in \`git show origin/entropy/gate:project-guide/handoff/shared/structure-sweep/pool.tsv\`, and the section "Rules for every writer" of \`git show origin/entropy/gate:project-guide/handoff/STRUCTURE-SWEEP.md\`, which every brief already carries, so do not repeat it.
+Read in full: \`git show ${args.scopesSha}:project-guide/handoff/shared/structure-sweep/briefs/scope-r${args.round}-${u.id.toLowerCase()}.md\`. It has the scout's scope and a second agent's check of it. Where the check corrects the scope, the check wins.${u.note ? ` The Gate has settled these choices, and they win over the scope and the check: ${u.note}` : ""} Also read the pool rows ${u.leads} in \`git show origin/entropy/gate:project-guide/handoff/shared/structure-sweep/pool.tsv\`, and the section "Rules for every writer" of \`git show origin/entropy/gate:project-guide/handoff/STRUCTURE-SWEEP.md\`, which every brief already carries, so do not repeat it.
 
 Return the brief's unit-specific prose. The writer is a strong engineer with no context: every sentence must be concrete (files, functions, exact git grep patterns, counts), in plain words, with no term made up during the work. Settle every choice the check left open: pick one plan and say it; never write "either" or "consider". If the check found a wrong claim or a missed caller, the prose must carry the fix. Include: what to pin first and show failing on the base (for a behaviour-preserving unit: a guard or case that would catch the regression), what to delete, the searches that prove the old form is gone, and what to leave with the reason. When a part replaces a check, name the property the old check proved and one planted fault (a code change in a scratch copy) that turns the old check red, and require the writer to show the new check red on that same fault; a replacement that only checks direction (a value dropped, a count moved) is weaker than one that checks size or count, so say which the old one did. Keep each field tight; the parts field may run to 350 words.
 
