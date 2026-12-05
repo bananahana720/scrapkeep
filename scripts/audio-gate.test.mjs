@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFile, spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -45,6 +45,7 @@ import {
   cueList,
   decode,
   defaultJobs,
+  FFMPEG_LIMIT_MS,
   hasFfmpeg,
   judge,
   measureFilesAsync,
@@ -57,6 +58,7 @@ import {
   resolveJobs,
   run,
   runAsync,
+  runFfmpeg,
   missingCues,
   parseArgs,
   parseEbur128,
@@ -367,7 +369,9 @@ if (isMainThread) {
 
   const hasLibvorbis = () =>
     hasFfmpeg() &&
-    /libvorbis/.test(String(spawnSync("ffmpeg", ["-hide_banner", "-encoders"]).stdout));
+    /libvorbis/.test(
+      String(runFfmpeg("ffmpeg", ["-hide_banner", "-encoders"], "list its encoders").stdout),
+    );
 
   test(
     "the gate flags a stale pack and an unhashed one, and passes the good pack",
@@ -377,22 +381,26 @@ if (isMainThread) {
       const music = path.join(dir, "assets/music_ace/zone");
       mkdirSync(music, { recursive: true });
       const tone = (file, seconds, level) =>
-        execFileAsync("ffmpeg", [
-          "-v",
-          "error",
-          "-y",
-          "-f",
-          "lavfi",
-          "-i",
-          `sine=frequency=440:duration=${seconds}:sample_rate=44100`,
-          "-af",
-          `volume=${level}`,
-          "-ac",
-          "2",
-          "-c:a",
-          "libvorbis",
-          file,
-        ]);
+        execFileAsync(
+          "ffmpeg",
+          [
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            `sine=frequency=440:duration=${seconds}:sample_rate=44100`,
+            "-af",
+            `volume=${level}`,
+            "-ac",
+            "2",
+            "-c:a",
+            "libvorbis",
+            file,
+          ],
+          { timeout: FFMPEG_LIMIT_MS, killSignal: "SIGKILL" },
+        );
       try {
         await Promise.all(
           ["drums", "bass", "other"].map((stem) =>

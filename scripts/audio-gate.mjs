@@ -20,7 +20,7 @@ export const SFX_BANK = "src/presentation/sfx_bank.gd";
 export const MUSIC_DIR = "assets/music_ace";
 export const STEM_HASHES = "STEMS.sha256";
 export const MANIFEST_LUFS_TOL = 0.3;
-const FFMPEG_LIMIT_MS = 60_000;
+export const FFMPEG_LIMIT_MS = 60_000;
 
 export function specialCues(
   source = readFileSync(path.join(root, "sketches/core-loop/src/combat/special_cues.gd"), "utf8"),
@@ -145,7 +145,7 @@ export function parseEbur128(stderr) {
   return { lufs: num(i), truePeak: num(p) };
 }
 
-function runFfmpeg(command, args, what, { timeout = FFMPEG_LIMIT_MS, ...options } = {}) {
+export function runFfmpeg(command, args, what, { timeout = FFMPEG_LIMIT_MS, ...options } = {}) {
   const out = spawnSync(command, args, { ...options, timeout, killSignal: "SIGKILL" });
   if (out.error?.code === "ETIMEDOUT")
     throw new Error(
