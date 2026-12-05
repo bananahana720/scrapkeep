@@ -66,6 +66,11 @@ static var _sync_ring_mesh: ArrayMesh
 static var _sync_ring_material: StandardMaterial3D
 
 
+static func reset_for_tests() -> void:
+	_sync_ring_mesh = null
+	_sync_ring_material = null
+
+
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
 	_setup_common(target_ref, terrain_ref, root_ref, live_ref, spec_ref)
 	kind = "foreman"

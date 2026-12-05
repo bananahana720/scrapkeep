@@ -66,6 +66,10 @@ var _wired := false
 var assists_shown := 0
 
 
+static func reset_for_tests() -> void:
+	_painted_materials.clear()
+
+
 func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	name = "CompanionBody"
