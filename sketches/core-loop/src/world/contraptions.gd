@@ -7,6 +7,7 @@ const SteamCycle := preload("res://src/world/steam_cycle.gd")
 const RideRail := preload("res://src/world/ride_rail.gd")
 const Activities := preload("res://src/world/activities.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
+const MaterialSlots := preload("res://src/world/material_slots.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
@@ -672,12 +673,12 @@ static func _skin_views(spec: Dictionary, recipe: String, parent: Node3D, xform:
 			view.mesh = source.mesh
 			for i in source.mesh.get_surface_count():
 				var original := source.mesh.surface_get_material(i)
-				var material := RecipeProps.slot_material(String(original.resource_name) if original != null else "")
+				var material := MaterialSlots.slot_material(String(original.resource_name) if original != null else "")
 				if material != null:
 					view.set_surface_override_material(i, material)
 			view.set_meta(SKIN_META, recipe)
 			view.set_meta(SKIN_ID_META, String(spec.get("id", "")))
-			view.set_meta(RecipeProps.META_FADE, true)
+			view.set_meta(ModelFile.META_FADE, true)
 			parent.add_child(view)
 			view.transform = xform * ModelFile.relative(source, scene)
 			var shell_index: int = int(entry[1])

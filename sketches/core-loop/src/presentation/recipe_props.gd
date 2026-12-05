@@ -1,8 +1,7 @@
 extends RefCounted
 
-const MaterialSlots := preload("res://src/presentation/material_slots.gd")
+const MaterialSlots := preload("res://src/world/material_slots.gd")
 
-const META_FADE := "recipe_fade"
 const ROWS := {
 	"ore_cart": {"base": ["res://assets/models/ore_cart_body.glb", "res://assets/models/ore_cart_wheel.glb"], "shells": [["res://assets/models/ore_cart_detail1.glb", 40.0, 4.0], ["res://assets/models/ore_cart_detail2.glb", 15.0, 3.0]]},
 	"lantern_beacon": {"base": ["res://assets/models/lantern_beacon_frame.glb", "res://assets/models/lantern_beacon_lens.glb"], "shells": [["res://assets/models/lantern_beacon_detail1.glb", 60.0, 8.0], ["res://assets/models/lantern_beacon_detail2.glb", 35.0, 5.0]]},
@@ -15,17 +14,6 @@ const ROWS := {
 	"fabricator_hoop": {"base": ["res://assets/models/fabricator_hoop.glb"], "shells": [["res://assets/models/fabricator_hoop_detail1.glb", 45.0, 6.0], ["res://assets/models/fabricator_hoop_detail2.glb", 25.0, 4.0]]},
 	"cottonwood": {"base": ["res://assets/models/cottonwood_trunk.glb", "res://assets/models/cottonwood_crown.glb"], "shells": [["res://assets/models/cottonwood_detail1.glb", 50.0, 10.0], ["res://assets/models/cottonwood_detail2.glb", 30.0, 4.0]]},
 }
-
-
-static func slot_material(slot_name: String) -> Material:
-	if not is_slot_role(slot_name):
-		push_error("recipe_props: '%s' is not a material slot role" % slot_name)
-		return null
-	return load(String(MaterialSlots.row(slot_name)["path"])) as Material
-
-
-static func is_slot_role(slot_name: String) -> bool:
-	return MaterialSlots.row(slot_name).get("kind", "") == "resource"
 
 
 static func shell_rows(key: String) -> Array:
@@ -53,13 +41,13 @@ static func shells(key: String, parent: Node3D, xform: Transform3D) -> Array[Geo
 			view.visibility_range_end_margin = shell[2]
 			view.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			view.set_meta(META_FADE, true)
+			view.set_meta(ModelFile.META_FADE, true)
 			out.append(view)
 	return out
 
 
 static func steel_views(views: Array[GeometryInstance3D]) -> Array[GeometryInstance3D]:
-	var steel := slot_material("steel")
+	var steel := MaterialSlots.slot_material("steel")
 	var out: Array[GeometryInstance3D] = []
 	for view in views:
 		var mesh := (view as MeshInstance3D).mesh
@@ -85,7 +73,7 @@ static func _place(path: String, parent: Node3D, xform: Transform3D, prefix: Str
 		view.mesh = source.mesh
 		for i in source.mesh.get_surface_count():
 			var original := source.mesh.surface_get_material(i)
-			var material := slot_material(String(original.resource_name) if original != null else "")
+			var material := MaterialSlots.slot_material(String(original.resource_name) if original != null else "")
 			if material != null:
 				view.set_surface_override_material(i, material)
 		parent.add_child(view)

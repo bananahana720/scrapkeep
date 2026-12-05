@@ -519,7 +519,7 @@ func _check_cottonwoods(stage_root: Node3D, scenery: Node3D) -> Node3D:
 		shells_ok = shells_ok and holder.get_child_count() == rows.size()
 		for k in mini(rows.size(), holder.get_child_count()):
 			var shell := holder.get_child(k) as MeshInstance3D
-			shells_ok = shells_ok and shell != null and shell.has_meta(RecipeProps.META_FADE) and shell.transform == Transform3D.IDENTITY
+			shells_ok = shells_ok and shell != null and shell.has_meta(ModelFile.META_FADE) and shell.transform == Transform3D.IDENTITY
 			shells_ok = shells_ok and shell.visibility_range_end == rows[k][1] and shell.visibility_range_end_margin == rows[k][2]
 			shells_ok = shells_ok and shell.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		size_lo = minf(size_lo, trees[i]["size"])

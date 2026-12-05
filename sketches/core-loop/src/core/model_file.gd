@@ -3,6 +3,7 @@ extends RefCounted
 
 const MISSING := "%s: model file %s is missing"
 const NO_FINISH := "%s: surface has no material; using default finish"
+const META_FADE := "recipe_fade"
 
 static var _held := {}
 static var _warned := {}

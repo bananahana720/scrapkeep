@@ -1,7 +1,7 @@
 extends SceneTree
 
 const Terrain := preload("res://src/world/terrain.gd")
-const MaterialSlots := preload("res://src/presentation/material_slots.gd")
+const MaterialSlots := preload("res://src/world/material_slots.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const T := preload("res://tests/support/t.gd")
 

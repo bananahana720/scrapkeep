@@ -6,7 +6,7 @@ const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
-const RecipeProps := preload("res://src/presentation/recipe_props.gd")
+const MaterialSlots := preload("res://src/world/material_slots.gd")
 const PropMeshes := preload("res://src/presentation/craft_prop_meshes.gd")
 const Comfort := preload("res://src/core/comfort.gd")
 const MODEL := "res://assets/models/world_one/rescue_cage.glb"
@@ -284,8 +284,8 @@ static func _scarf() -> Node3D:
 		for i in source.mesh.get_surface_count():
 			var original := source.mesh.surface_get_material(i)
 			var slot := String(original.resource_name) if original != null else ""
-			if RecipeProps.is_slot_role(slot):
-				view.set_surface_override_material(i, RecipeProps.slot_material(slot))
+			if MaterialSlots.is_slot_role(slot):
+				view.set_surface_override_material(i, MaterialSlots.slot_material(slot))
 		holder.add_child(view)
 	scene.free()
 	return holder

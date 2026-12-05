@@ -48,3 +48,14 @@ static func ancient_roles() -> Array:
 		if SLOTS[role].get("ancient", false):
 			roles.append(role)
 	return roles
+
+
+static func slot_material(slot_name: String) -> Material:
+	if not is_slot_role(slot_name):
+		push_error("material_slots: '%s' is not a material slot role" % slot_name)
+		return null
+	return load(String(row(slot_name)["path"])) as Material
+
+
+static func is_slot_role(slot_name: String) -> bool:
+	return row(slot_name).get("kind", "") == "resource"

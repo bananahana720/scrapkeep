@@ -31,7 +31,7 @@ Written 2026-10-16 from `main` at 77b99de, by reading the sources named in each 
 | Collision | One `<id>-col-col` mesh in Blender, imported as `<id>-col` and never drawn. It holds only the parts a card marks "collides". | `park/caverns.py` header; `park_recipes.gd:44-46` |
 | Empties | `sight_top`, `beam_root` (beam stages), `warden_anchor`, `hp_0` to `hp_2` (static mountings only), plus each card's named extras | this file |
 | Clear volume | No landmark geometry within 8 m of `warden_anchor` except the card's cradle, so the Warden body (radius 2.8 m, `warden.gd:65`) and its kit read clean | this file |
-| Materials | Name surfaces by the runtime slots: `dam`, `concrete`, `steel`, `stone`, `enamel` (vertex colour), `elastomer`, `glass`, `cable`, `ancient_lens` (the green rims) | `src/presentation/material_slots.gd:19-51` |
+| Materials | Name surfaces by the runtime slots: `dam`, `concrete`, `steel`, `stone`, `enamel` (vertex colour), `elastomer`, `glass`, `cable`, `ancient_lens` (the green rims) | `SLOTS` in `src/world/material_slots.gd` |
 | Palette | Southwest and dam-era colours only. Copper `#b77843` for machinery, never brass. Ancient light is uranium-glass green `#9dff3c`. | PARK.md 2.3; family headers |
 | Culture | No landmark is a canal-builder or cliff-builder work. All six are dam-era, mining, natural, ancient or Fleet, so none needs the `ref_` guardrail. | PARK.md section 4 |
 | Registry | One `registry.d` fragment for the 30 GLBs, class `hero_landmark` for the base and `detail` for the shells, no `origin` key (so it stays centred) | `park_recipes.gd:69-71`, `:163-171` |

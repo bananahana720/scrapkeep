@@ -4,7 +4,7 @@ extends RefCounted
 const AppShell := preload("res://src/core/app_shell.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const PhysicsLayers := preload("res://src/core/physics_layers.gd")
-const RecipeProps := preload("res://src/presentation/recipe_props.gd")
+const MaterialSlots := preload("res://src/world/material_slots.gd")
 const Stamps := preload("res://src/world/park/park_stamps.gd")
 const LandmarkProxy := preload("res://src/presentation/landmark_proxy.gd")
 const LandmarkBeam := preload("res://src/presentation/landmark_beam.gd")
@@ -652,7 +652,7 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 	if not footing.is_empty():
 		var footing_view := footing["view"] as MeshInstance3D
 		set_visibility_range(footing_view, 0.0, base_end, float(r.get("base_margin", 0.0)))
-		footing_view.set_meta(RecipeProps.META_FADE, true)
+		footing_view.set_meta(ModelFile.META_FADE, true)
 		node.add_child(footing_view)
 		body.add_child(footing["shape"])
 	var mid_end := float(r.get("mid_end", 0.0))
@@ -764,7 +764,7 @@ static func place_greybox(row: Dictionary, element: String, parent: Node3D, grou
 	material.albedo_color = GREYBOX_TINT
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	view.material_override = material
-	view.set_meta(RecipeProps.META_FADE, true)
+	view.set_meta(ModelFile.META_FADE, true)
 	node.add_child(view)
 	body.add_child(shape)
 	_sensor(node, row, publish)
@@ -846,9 +846,9 @@ static func attach_views(scene: Node, node: Node3D, body: StaticBody3D, at_origi
 		for i in source.mesh.get_surface_count():
 			var original := source.mesh.surface_get_material(i)
 			var slot := String(original.resource_name) if original != null else ""
-			if RecipeProps.is_slot_role(slot):
-				view.set_surface_override_material(i, RecipeProps.slot_material(slot))
-		view.set_meta(RecipeProps.META_FADE, true)
+			if MaterialSlots.is_slot_role(slot):
+				view.set_surface_override_material(i, MaterialSlots.slot_material(slot))
+		view.set_meta(ModelFile.META_FADE, true)
 		node.add_child(view)
 		view.transform = xf
 		out.append(view)
@@ -1424,7 +1424,7 @@ static func _post_view(view_name: String, mesh: Mesh, material: Material, xfs: A
 	view.visibility_range_begin_margin = 0.0
 	view.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	view.set_meta(RecipeProps.META_FADE, true)
+	view.set_meta(ModelFile.META_FADE, true)
 	return view
 
 
@@ -1682,8 +1682,8 @@ static func _anchor_read(scene: Node) -> Array:
 		out[0] = source.mesh
 		var original := source.mesh.surface_get_material(0)
 		var slot := String(original.resource_name) if original != null else ""
-		if RecipeProps.is_slot_role(slot):
-			out[1] = RecipeProps.slot_material(slot)
+		if MaterialSlots.is_slot_role(slot):
+			out[1] = MaterialSlots.slot_material(slot)
 		break
 	return out
 
@@ -1770,7 +1770,6 @@ class Placer extends Node3D:
 	signal built
 
 	const Self := preload("res://src/world/park/park_recipes.gd")
-	const Slots := preload("res://src/presentation/material_slots.gd")
 	const BUILD_BUDGET_USEC := 4000
 
 	enum Phase { IDLE, LOADING, BUILDING, READY }
@@ -1824,8 +1823,8 @@ class Placer extends Node3D:
 				if not wanted.has(path):
 					wanted.append(path)
 		if not wanted.is_empty():
-			for role: String in Slots.SLOTS:
-				var slot: Dictionary = Slots.row(role)
+			for role: String in MaterialSlots.SLOTS:
+				var slot: Dictionary = MaterialSlots.row(role)
 				if String(slot.get("kind", "")) == "resource" and ResourceLoader.exists(String(slot["path"])) and not wanted.has(slot["path"]):
 					wanted.append(String(slot["path"]))
 		# quirk: Godot's headless dummy rasterizer mesh RID owner is not thread-safe ("Attempting to initialize the wrong RID"); load on main thread when headless.

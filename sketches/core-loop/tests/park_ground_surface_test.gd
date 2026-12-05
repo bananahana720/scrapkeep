@@ -3,7 +3,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
-const MaterialSlots := preload("res://src/presentation/material_slots.gd")
+const MaterialSlots := preload("res://src/world/material_slots.gd")
 
 const PARKS := ["park_pit", "park_sinkhole", "park_test"]
 const AUTO_BIT := 1

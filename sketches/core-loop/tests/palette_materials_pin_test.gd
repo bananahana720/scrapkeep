@@ -4,7 +4,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
-const Slots := preload("res://src/presentation/material_slots.gd")
+const Slots := preload("res://src/world/material_slots.gd")
 const Digest := preload("res://tests/support/resource_digest.gd")
 
 const PINS := {
