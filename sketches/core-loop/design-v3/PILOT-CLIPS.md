@@ -12,16 +12,16 @@ Reads with: [SKILL-BAR.md](SKILL-BAR.md), [PILOTS.md](PILOTS.md), [ROSTER-LOOK.m
 - **One-shot**: a clip that plays once and ends. **Loop**: a clip whose last frame equals its first, which Godot repeats.
 - **Base loop**: the loop that plays when nothing else does: `idle_loop` normally, `ult_ride_loop` while an ultimate is in flight.
 - **Anchor**: a named pose a clip starts or ends on. `rest` is the rig's bind pose, the seated driving pose. `ride` is the pilot's own "both hands on the big control" pose: both hands on the copper lap bar that fires the ultimate (`ROSTER-LOOK.md` section 0.7).
-- **Row**: one entry in `PilotReactions.ROWS` (`src/presentation/pilot_reactions.gd:5-18`): a bus signal mapped to a clip, a priority and a cooldown.
+- **Row**: one entry in `PilotReactions.ROWS` (`src/presentation/pilot_reactions.gd`): a bus signal mapped to a clip, a priority and a cooldown.
 - **Pose table**: the per-pilot JSON file that lists each clip's key poses in a small vocabulary (section 4).
 - **Contact frame**: the frame where the pilot's hand meets a cockpit control. The mecha motion code reads it to move that control at the same moment.
 - **End frame E**: the last frame of a clip at 30 fps. Length is (E - 1) / 30 seconds, the convention in `tools/blender/anim_pilot_reactions.py:297`.
 
 ## 0. What exists today
 
-Each fact below was checked in this session.
+Each fact below was checked on 10 October 2026.
 
-**Six GLBs, seven one-shots each.** `hero_assets.gd:29-36` maps the six classes to `assets/models/pilot_<id>_anim.glb`. Every GLB holds the same seven clips at 30 fps, each with 75 channels (25 bones times location, rotation and scale), as `tools/blender/PILOT-RIG.md` "Import" describes. Measured on 2026-10-10 by parsing each GLB's JSON chunk ("animation data" sums the accessors the animations reference):
+**Six GLBs, seven one-shots each.** `PILOTS` in `hero_assets.gd` maps the six classes to `assets/models/pilot_<id>_anim.glb`. Every GLB holds the same seven clips at 30 fps, each with 75 channels (25 bones times location, rotation and scale), as `tools/blender/PILOT-RIG.md` "Import" describes. Measured on 2026-10-10 by parsing each GLB's JSON chunk ("animation data" sums the accessors the animations reference):
 
 | GLB | Bytes | Animation data | `drop_land` | The other six |
 | --- | --- | --- | --- | --- |
@@ -34,13 +34,13 @@ Each fact below was checked in this session.
 
 The shells (`world_one/shell_<id>.glb`) carry no animations (parsed: 0 animation bytes in `shell_tarn`, `shell_cannon`, `shell_sable`).
 
-**The router.** `hero_assets.gd` connects every bus signal that has a row (`:532-542`) and plays the row's clip through `react()` (`:572-595`). A new clip wins only with a strictly higher priority (`:587`). Cooldowns are kept per resolved clip, not per row (`pilot_reactions.gd:4`, `hero_assets.gd:591`). Every clip starts with no blend, on purpose: "the authored recoil must be visible in its first frames" (`:592-593`). A row may name a per-class clip through `class_clips` (`pilot_reactions.gd:21-22`); no row uses it today. The `near_arg` filter (`hero_assets.gd:578`) is unused too.
+**The router.** `hero_assets.gd` connects every bus signal that has a row (`_connect_pilot_events()` in `hero_assets.gd`) and plays the row's clip through `react()`. A new clip wins only with a strictly higher priority (`react()` in `hero_assets.gd`). Cooldowns are kept per resolved clip, not per row (`_react_row()` and `react()` in `hero_assets.gd`). Every clip starts with no blend, on purpose: "the authored recoil must be visible in its first frames" (`react()` in `hero_assets.gd`). A row may name a per-class clip through `class_clips` (`clip_for()` in `pilot_reactions.gd`); no row uses it today. The `near_arg` filter (`react()` in `hero_assets.gd`) is unused too.
 
-**The seated pose is a bone reset.** When a clip finishes, `_pilot_finished` (`hero_assets.gd:598-601`) calls `_seat_pilot` (`:604-609`), which stops the animator and resets every bone to rest. `_fit_pilot` seats the pilot the same way (`:509`), and the class card preview copies it (`src/ui/class_preview.gd:165-175`). Between clips the pilot is a statue.
+**The seated pose is a bone reset.** When a clip finishes, `_pilot_finished` (`hero_assets.gd`) calls `_seat_pilot`, which stops the animator and resets every bone to rest. `_fit_pilot` seats the pilot the same way, and the class card preview copies it (`_fit_pilot()` in `class_preview.gd`). Between clips the pilot is a statue.
 
-**Clips are used in two other places.** The rescue cage plays `slump`, `heave` and `big_cheer` on the caged pilot directly (`src/world/rescue_site.gd:171-174`). The class card seats its preview pilot as above.
+**Clips are used in two other places.** The rescue cage plays `slump`, `heave` and `big_cheer` on the caged pilot directly (`_visual_state()` in `rescue_site.gd`). The class card seats its preview pilot as above.
 
-**Mecha motion is code today.** The Core, which becomes the lattice, rolls with the ball because it sits under the rolling mesh (`hero_assets.gd:401`). The Pod turns to the heading above 1.5 m/s (`:72`, `:474-476`). The Gyro hoop spins about its side axis at speed / 0.98 rad/s (`:477-480`). ROSTER-LOOK section 0.1 turns that hoop into the outer ring of the cockpit gimbal. Kest's vanes open while gliding (`:481-486`). No src code moves the named machinery nodes (`ClawPivot`, `Flywheel`, `MainBarrel` and the rest); only tests read them.
+**Mecha motion is code today.** The Core, which becomes the lattice, rolls with the ball because it sits under the rolling mesh (`fit_shell_into()` in `hero_assets.gd`). The Pod turns to the heading above 1.5 m/s (`POD_TURN_SPEED` and `_steer_pod()` in `hero_assets.gd`). The Gyro hoop spins about its side axis at speed / 0.98 rad/s (`_steer_pod()` in `hero_assets.gd`). ROSTER-LOOK section 0.1 turns that hoop into the outer ring of the cockpit gimbal. Kest's vanes open while gliding (`_steer_pod()` in `hero_assets.gd`). No src code moves the named machinery nodes (`ClawPivot`, `Flywheel`, `MainBarrel` and the rest); only tests read them.
 
 **Four build routes, no shared one.** Section 4.1 lists them. Rivet, Sable and Kest share `anim_pilot_drop.py` and `anim_pilot_reactions.py`; Tarn, Tally and the Cannon each have their own.
 
@@ -48,8 +48,8 @@ The shells (`world_one/shell_<id>.glb`) carry no animations (parsed: 0 animation
 
 **Five traps for the P-E units.**
 
-1. `_fit_pilot` calls `_seat_pilot` even when the GLB has no AnimationPlayer (`hero_assets.gd:507-509`), and `_seat_pilot` calls `rec.animator.stop()` (`:605`). A pilot GLB without animations errors there.
-2. `_connect_pilot_events` picks a handler by argument count from five handlers, for 0 to 4 arguments (`hero_assets.gd:539-540`). `ultimate_started` carries five (SKILL-BAR.md section 7). A row for it indexes past the array.
+1. `_fit_pilot` calls `_seat_pilot` even when the GLB has no AnimationPlayer (`_fit_pilot()` in `hero_assets.gd`), and `_seat_pilot` calls `rec.animator.stop()`. A pilot GLB without animations errors there.
+2. `_connect_pilot_events` picks a handler by argument count from five handlers, for 0 to 4 arguments (`hero_assets.gd`). `ultimate_started` carries five (SKILL-BAR.md section 7). A row for it indexes past the array.
 3. `pilot_cannon.py` exports the Cannon's shell as well as its pilot (`tools/blender/pilot_cannon.py:474-476`, writing `assets/models/world_one/shell_cannon.glb` per `tools/blender/world_one/shell_cannon.py:18`). Rerunning it after P-D replaces the shell overwrites the new mecha shell.
 4. The Rivet, Sable and Kest reaction route reads its inspected references from `<worktree>/artifacts/anim-reactions/` (`anim_pilot_reactions.py:21`, `:213-215`). That folder is not in every worktree; the ledger and editable `.blend` scenes were kept in the main checkout's ignored workspace (`artifacts/local/visual-development/workspace/artifacts/anim-reactions/<pilot>/<pilot>-reactions.blend`).
 5. `verify_pilot_drop.py` asserts the GLB holds only `drop_land` (`tools/blender/verify_pilot_drop.py:48`). It fails on every shipped seven-clip GLB, so it can only verify the intermediate drop export. No verifier checks the shipped clip set.
@@ -75,14 +75,14 @@ Blend in is the `custom_blend` seconds passed to `AnimationPlayer.play()`. Every
 | `heave` (kept) | one-shot | rest to rest | `harpoon_smashed` | 50 | 1.0 s | 0.0 |
 | `idle_loop` | loop | rest to rest | base: no clip playing and no ultimate in flight | base, -1 | none | 0.1 on return |
 | `ult_ride_loop` | loop | ride to ride | base: `set_piece_phase()` returns `flight` (SKILL-BAR section 7, runtime APIs) | base, 64 | none | 0.1 on return |
-| `class_up` | one-shot | rest to rest | `heft_class_changed`, which only fires on a rise (`src/core/run_state.gd:287-290`) | 50 | 4.0 s | 0.08 |
-| `cast_special` | one-shot | rest to rest | `slot_cast` with argument 0 equal to `"special"` (`src/core/ability_state.gd:13`) | 30 | 1.0 s | 0.0 |
+| `class_up` | one-shot | rest to rest | `heft_class_changed`, which only fires on a rise (`_publish_heft_class()` in `run_state.gd`) | 50 | 4.0 s | 0.08 |
+| `cast_special` | one-shot | rest to rest | `slot_cast` with argument 0 equal to `"special"` (`SPECIAL` in `ability_state.gd`) | 30 | 1.0 s | 0.0 |
 | `cast_line` | one-shot | rest to rest | `line_skill_fired` | 32 | 1.0 s | 0.0 |
 | `ult_ready` | one-shot | rest to rest | `ultimate_ready`; **queues** up to 1.0 s behind anything higher | 28 | 10.0 s | 0.08 |
 | `ult_windup` | one-shot | rest to ride | `ultimate_started` (five arguments) | 70 | 0 | 0.0 |
 | `ult_strike` | one-shot | ride to ride | `ultimate_peak` | 68 | 0 | 0.05 |
 | `ult_recover` | one-shot | ride to rest | `ultimate_landed` (69); `ultimate_cancelled` (72) | 69 or 72 | 0 | 0.0 |
-| `smash` | one-shot | rest to rest | `slammed` (`src/core/game_events.gd:50`) | 36 | 1.0 s | 0.0 |
+| `smash` | one-shot | rest to rest | `slammed` (`src/core/game_events.gd`) | 36 | 1.0 s | 0.0 |
 | `unlock` | one-shot | rest to rest, `root` keyed | no row: the surface that shows the unlocked pilot plays it (section 1.4) | none | once per profile | 0.0 |
 
 Blend rule: impact and commitment clips (a hit, a cast, a slam, the wind-up, the landing) start at once, as today. Status clips (cheer, relief, class up, ready) ease in over 0.08 s, because the idle loop now moves the pilot off rest and a hard cut would show.
@@ -159,7 +159,7 @@ Q press      wind-up 0.35 s        flight 1.6 to 3.2 s (beat-rounded)           
 
 The ride base sits at 64, so a hit (60), a harpoon smash (50) or a class up (50) cannot break it; death (100) and boss defeat (80) can. A clip that ends on the ride anchor while the set piece is no longer in flight hands off to `ult_recover`, never to idle (section 3, rule 2).
 
-**The slam.** One slam emits, in this order: `slammed`, then `drop_landed` (a hit) or `missed_drop` (a miss), then the class's flavour signal (`src/movement/player_ball.gd:891-902`). So:
+**The slam.** One slam emits, in this order: `slammed`, then `drop_landed` (a hit) or `missed_drop` (a miss), then the class's flavour signal (`_on_slammed()` in `player_ball.gd`). So:
 
 ```
 slammed ------> smash (36): the pilot's slam gesture (section 5, smash column)
@@ -167,7 +167,7 @@ slammed ------> smash (36): the pilot's slam gesture (section 5, smash column)
   miss: missed_drop (40) cuts in -----> wince at once (the miss reads loud)
 ```
 
-The smash keys on `slammed` for all six pilots. Rend, stamp and rush emit no signal of their own (`player_ball.gd:918-941`; the rush is combat's, `src/combat/combat.gd:1589`), so the per-flavour signals in three sheets (`arc_slammed`, `skid_smashed`, `demo_slammed`) would leave the other three without a trigger. One row covers everyone, and the action-then-outcome order keeps `drop_land` alive as the hit payoff.
+The smash keys on `slammed` for all six pilots. Rend, stamp and rush emit no signal of their own (`_smash_rend()` and `_smash_stamp()` in `player_ball.gd`; the rush is the Cannon kit's, `on_cannon_slammed()` in `cannon_kit.gd`), so the per-flavour signals in three sheets (`arc_slammed`, `skid_smashed`, `demo_slammed`) would leave the other three without a trigger. One row covers everyone, and the action-then-outcome order keeps `drop_land` alive as the hit payoff.
 
 ### 1.4 Who plays `unlock`
 
@@ -175,11 +175,11 @@ The smash keys on `slammed` for all six pilots. Rend, stamp and rush emit no sig
 
 | Surface | When | Pilots |
 | --- | --- | --- |
-| Rescue cage (`src/world/rescue_site.gd:171-174`) | once, when the cage is spent, in place of `big_cheer`; then `idle_loop` | Rivet (`rivet`), Kest (`dig`), per `PILOT_QUESTS` (`:9`) |
-| Class card preview (`src/ui/class_preview.gd:167-175`) | the first time the card is focused after the pilot unlocks, once per profile; then `idle_loop` | all six; Sable on a new profile's first focus |
+| Rescue cage (`_visual_state()` in `rescue_site.gd`) | once, when the cage is spent, in place of `big_cheer`; then `idle_loop` | Rivet (`rivet`), Kest (`dig`), per `PILOT_QUESTS` |
+| Class card preview (`_fit_pilot()` in `class_preview.gd`) | the first time the card is focused after the pilot unlocks, once per profile; then `idle_loop` | all six; Sable on a new profile's first focus |
 | Class card under `--profile=sitting` | first focus per launch | all six |
 
-Once per profile uses the existing seen list: `ui_profile.seen()` and `mark_seen()` (`src/ui/ui_profile.gd:69-76`) with the id `unlock_clip_<class_id>`. No save schema change.
+Once per profile uses the existing seen list: `ui_profile.seen()` and `mark_seen()` (`src/ui/ui_profile.gd`) with the id `unlock_clip_<class_id>`. No save schema change.
 
 ## 2. Naming rules
 
@@ -192,7 +192,7 @@ Once per profile uses the existing seen list: `ui_profile.seen()` and `mark_seen
 
 ## 3. The idle rule
 
-Today the seated pose is a bone reset (`hero_assets.gd:604-609`). An idle loop replaces it, and every clip returns to a base loop, not to a reset.
+On 10 October 2026 the seated pose is a bone reset (`_seat_pilot()` in `hero_assets.gd`). An idle loop replaces it, and every clip returns to a base loop, not to a reset.
 
 1. **`_seat_pilot` becomes `_to_base(rec)`.** It plays the base loop from frame 0 with a 0.1 s blend: `ult_ride_loop` while `ctx.player.set_piece_phase.call()` returns `"flight"` (the callable B3 injects, SKILL-BAR section 7), else `idle_loop`. It clears `rec.reaction` and sets `rec.priority` to the base's priority, -1 or 64.
 2. **The anchor decides the hand-off.** A one-shot that ends on `ride` while the set piece is not in flight hands off to `ult_recover`. A ride pose never snaps to rest.
@@ -200,12 +200,12 @@ Today the seated pose is a bone reset (`hero_assets.gd:604-609`). An idle loop r
 4. **Idle frame 0 equals rest exactly.** Every rest-anchored clip starts and ends on rest, so the hand-off is seamless, and "returns every bone to seated rest" (`tests/pilot_reactions_test.gd:148`) still holds at the hand-off frame.
 5. **Idle amplitude cap.** No bone departs rest by more than 6 degrees on the spine, neck and head, 0.02 m at either hand, or 15 degrees on ears, tail, crest, jaw and curls. A clip that starts with no blend over a moving idle then pops by 1 to 2 px at chase distance (the 0.4 m head at 10.5 m, `ROSTER-LOOK.md` section 3). The verifier enforces the cap.
 6. **The ride loop obeys the same cap around the ride pose.**
-7. **Fallback that works.** A GLB without `idle_loop` keeps today's stop and reset and warns once per pilot through `_warn_once` (`hero_assets.gd:307`). A pilot with no AnimationPlayer skips the seat entirely (trap 1).
+7. **Fallback that works.** A GLB without `idle_loop` keeps today's stop and reset and warns once per pilot through `_warn_once` (`hero_assets.gd`). A pilot with no AnimationPlayer skips the seat entirely (trap 1).
 8. **Base loops never hand back by themselves.** Godot does not emit `animation_finished` for a looping animation (Godot 4.7 docs, AnimationMixer), so `_pilot_finished` only ever runs for one-shots.
 9. **The class card and the rescue cage play `idle_loop` too.** The card shows a living pilot; its first frame is the same still as today.
 10. **Reduced motion keeps the clips.** They carry state (a hit, a cast, a ready meter). The reduced-motion setting drops only the shared fold and full-span extras (section 5).
 
-**Separable extra, off by default: idle on the beat.** When the base is `idle_loop`, play it at `custom_speed = music_engine.bpm() / 171.43` (`src/presentation/music_engine.gd:499`), clamped to 0.8 to 1.25, so the pilot's tap lands near the band's beat. No phase lock in the alpha.
+**Separable extra, off by default: idle on the beat.** When the base is `idle_loop`, play it at `custom_speed = music_engine.bpm() / 171.43` (`src/presentation/music_engine.gd`), clamped to 0.8 to 1.25, so the pilot's tap lands near the band's beat. No phase lock in the alpha.
 
 ## 4. The pose-table route
 
@@ -225,7 +225,7 @@ The pose JSON tables exist only for `drop_land` (`tools/blender/{rivet,sable,kes
 **Reference, pose table, Blender action, export.** The seven stay on their own routes and are never re-posed.
 
 1. **Reference.** The pilot sheet's section 6 pose story is the default source, the way `brace` and `heave` were authored from a written brief (`anim_pilot_reactions.py:256-257`). An image is optional: one motion sheet per pilot, eleven panels, made by the current concept route and pinned by SHA-256 in the table. Images guide gestures, never rig dimensions (`anim_tarn.py:3-4`).
-2. **Pose table.** `src/presentation/clips/<pilot>.json`, one file per pilot, so six units never edit the same file. It lives under `src/` because the game reads it too (the mecha motion code reads contact frames), following `src/world/reach_routes.json` (`src/presentation/set_dressing.gd:10`, `:244`). Format in 4.3.
+2. **Pose table.** `src/presentation/clips/<pilot>.json`, one file per pilot, so six units never edit the same file. It lives under `src/` because the game reads it too (the mecha motion code reads contact frames), following `src/world/reach_routes.json` (`ROUTES` and `load_routes()` in `set_dressing.gd`). Format in 4.3.
 3. **Blender action.** `tools/blender/pilot_clips.py` (new, unit PE-0) opens the pilot's base scene, which already holds the rig, the meshes and the seven actions. It adds one action per table clip, baked every frame, with linear keys. It runs the same checks as the verifier before export.
 4. **Export.** It exports all actions with the exact exporter arguments of that pilot's own route (table below), so the seven re-export from unchanged actions and the mesh bytes keep their attributes. Trap (PE-0b, 2026-10-11): a Rivet, Sable or Kest base scene older than `brace` and `heave` lacks those two kept clips, so the builder resamples them from `--baseline` and prints `PILOT_CLIPS_RESTORE <pilot> <clip> <baseline>`; check 16 still guards their values. Trap (PE round 2, 2026-10-11): Godot's scene importer strips a `_loop` suffix from clip names while name suffixes are on, so `idle_loop` would import as `idle`. The six `assets/models/pilot_<pilot>_anim.glb.import` files are committed (a `.gitignore` negation, like the texture imports) with `nodes/use_name_suffixes=false` and `idle_loop` and `ult_ride_loop` set to loop. A Blender rebuild leaves them alone; `tests/pilot_reactions_test.gd` fails if one loses either setting.
 
@@ -320,16 +320,16 @@ Run from the repo root (`PILOT-RIG.md` "Reproduce"). Blender 5.2.2, two threads,
 
 **Call: code moves every part of the mecha; clips move only pilot bones.** Three reasons:
 
-1. **Continuous motion follows live values** a clip cannot know: roll speed, aim, the glide state. The code already does this (`hero_assets.gd:474-486`).
-2. **Shells are swapped.** `_fit` frees and rebuilds the shell on a class change (`hero_assets.gd:369-374`), and P-D adds heft layers and shell variants on one loader path (`ROSTER-LOOK.md` section 5). Clips inside shells would multiply by variant and layer, and each shell would need its own AnimationPlayer kept in step with the pilot's.
+1. **Continuous motion follows live values** a clip cannot know: roll speed, aim, the glide state. The code already does this (`_steer_pod()` in `hero_assets.gd`).
+2. **Shells are swapped.** `_fit` frees and rebuilds the shell on a class change (`hero_assets.gd`), and P-D adds heft layers and shell variants on one loader path (`ROSTER-LOOK.md` section 5). Clips inside shells would multiply by variant and layer, and each shell would need its own AnimationPlayer kept in step with the pilot's.
 3. **One fact, read twice.** A control moves when the pilot's hand reaches it. The contact frame lives once, in the pose table. `pilot_clips.py` keys the hand to it; the mecha motion code reads the same number from the same JSON and starts the control's throw then. The hands always match the bar (`ROSTER-LOOK.md` section 0.4).
 
 | Motion | Node | Reads | Driver and owner | Starting values |
 | --- | --- | --- | --- | --- |
-| Lattice tumble | Core | the ball's true rotation | parenting under the rolling mesh (`hero_assets.gd:401`); exists | none |
-| Gimbal rings hold the pod level | Pod > Gyro, today's hoop, becomes the outer gimbal ring; a new inner ring sits inside it (`ROSTER-LOOK.md` sections 0.1 and 0.7) | the lattice's tumble around the upright Pod | code in `_steer_pod`, replacing today's speed spin (`:477-480`); P-D base mecha unit | the outer ring pivots left-right, the inner ring front-back |
-| Pod turn to heading | Pod | heading above 1.5 m/s | `_steer_pod` (`:474-476`); exists | rate 10 |
-| Vanes open | VaneL, VaneR | `kit.gliding` | `_steer_pod` (`:481-486`); exists | 90 degrees, rate 8 |
+| Lattice tumble | Core | the ball's true rotation | parenting under the rolling mesh (`fit_shell_into()` in `hero_assets.gd`); exists | none |
+| Gimbal rings counter-tilt | Pod > Gyro is the outer gimbal ring; GyroInner sits inside it (`ROSTER-LOOK.md` sections 0.1 and 0.7) | the lattice's tilt against the upright Pod | `counter_tilt()` in `hero_assets.gd`, called from `_steer_pod` when Gyro has a `GyroInner` child; without one, `_steer_pod` still spins Gyro with speed; exists | Gyro turns about X, GyroInner about Y |
+| Pod turn to heading | Pod | heading above 1.5 m/s | `_steer_pod` in `hero_assets.gd`; exists | rate 10 |
+| Vanes open | VaneL, VaneR | `kit.gliding` | `_steer_pod` in `hero_assets.gd`; exists | 90 degrees, rate 8 |
 | Weapon ring yaw to aim | Pod > WeaponRing | aim direction | code in `_steer_pod`; P-D base mecha unit, HOBERMAN-BASE (`ROSTER-LOOK.md` sections 0.1 and 0.6) | rate 14 |
 | Gap panels slam in and fling out | Pod > `HeftC2`..`HeftC5` panel holders (outer face at radius 0.92, at the rest-pose positions the `Gap.NN` empties mark); the Core part of class III carries only the thicker tread caps (`ROSTER-LOOK.md` sections 0.3 and 5; `CUSTOMIZE.md` section 6) | `heft_class_changed`, `heft_class_dropped` | code tweens; P-D (`ROSTER-LOOK.md` section 0.3, timings in section 5) | in 0.18 s with 1.2 overshoot; out 0.45 s |
 | Machinery glow when ready | `class_accent` emission | `ultimate_ready` until `ultimate_started` | code; P-D (`SKILL-BAR.md` section 4, "Ready cue") | 1 Hz breathe |
@@ -366,7 +366,7 @@ Shared nodes for all six: `Control.Grip.L` and `Control.Grip.R` on the twin yoke
 
 `CardTab.0`, `CardTab.1` and `CardTab.2` sit on `CardBay.0`, `CardBay.1` and `CardBay.2`; Tally's slot 2 control is `CardTab.1` and her slot 3 control is `CardTab.2`.
 
-The pilot hangs directly under Pod (`hero_assets.gd:526`), so hand and control share one frame, Pod space.
+The pilot hangs directly under Pod (`fit_pilot_into()` in `hero_assets.gd`), so hand and control share one frame, Pod space.
 
 ## 6. The reaction-clip verifier
 
@@ -460,7 +460,7 @@ The queue holds card 1's lock for the run and exports `CUDA_VISIBLE_DEVICES` (`t
 ### PE-0: clip framework
 
 - **SCOPE.** `src/presentation/pilot_reactions.gd` (the new rows; row keys `blend`, `arg` as `[index, value]` in place of the unused `near_arg`, and `queue` in seconds; a `BASES` table). `src/presentation/hero_assets.gd` (`_pilot_event_5`; `react()` reads the new keys; `_to_base` replaces `_seat_pilot`; the anchor hand-off; the queue slot; the null-animator guard; calls into the mecha motion code). `src/presentation/mecha_motion.gd` (new). `src/presentation/clips/roster.json` (new). `src/ui/class_preview.gd` (idle and first-focus unlock). `src/world/rescue_site.gd` (unlock when spent). `src/core/run_log.gd` (the `pilot_clips` row). `tools/blender/pilot_clips.py`, `verify_pilot_clips.py`, `render_pilot_clips.py` (new). `tools/blender/pilot_cannon.py` (the `--no-shell` flag only). `tests/support/pilot_clip_trigger.gd`, `tests/pilot_clips_policy_test.gd` (new). `tests/pilot_reactions_test.gd` (re-pin, below).
-- **Rows go live at once.** `react()` already refuses a clip the GLB lacks (`hero_assets.gd:585`), so a pilot without the new clips simply does not react, as today. `pilot_reactions_test.gd:47` is re-pinned with a dated header: a pilot whose `src/presentation/clips/<pilot>.json` exists must carry all 18 clips; a pilot without one must carry the seven. `:52` allows loops only for names ending in `_loop`; `:131` expects `idle_loop` playing after a clip when the GLB has it.
+- **Rows go live at once.** `react()` already refuses a clip the GLB lacks (`_react_row()` in `hero_assets.gd`), so a pilot without the new clips simply does not react, as today. `pilot_reactions_test.gd:47` is re-pinned with a dated header: a pilot whose `src/presentation/clips/<pilot>.json` exists must carry all 18 clips; a pilot without one must carry the seven. `:52` allows loops only for names ending in `_loop`; `:131` expects `idle_loop` playing after a clip when the GLB has it.
 - **ACCEPTANCE.**
   - With today's GLBs every existing test passes, and the base falls back to stop and reset with one warning per pilot.
   - `pilot_clips_policy_test.gd` proves routing on synthetic clips, the way the policy fixture at `pilot_reactions_test.gd:114-123` duplicates `drop_land`: base hand-off, the ride base, the chain priorities, the slam queue, the miss cut-in, the argument filter, and a five-argument signal connecting.
@@ -511,7 +511,7 @@ The queue holds card 1's lock for the run and exports `CUDA_VISIBLE_DEVICES` (`t
 
 The projection scales each pilot's measured rate (Tarn 10.6 KB per second of animation, the Cannon 5.1, likely because its rigid cast keeps every scale constant) by the new seconds in 1.2. Godot's import keeps `animation/remove_immutable_tracks=true` and `animation/fps=30` (`assets/models/pilot_tarn_anim.glb.import`), which drops constant tracks.
 
-**Runtime.** Today the animator stops between clips (`hero_assets.gd:605`). With a base loop, one AnimationPlayer and one 25-bone Skeleton3D update every frame for the player's pilot, plus one on the class card. That is small next to the ball budget in `ROSTER-LOOK.md` sections 5 and 8. PE-INT measures it against the pre-wave base on card 1 under the 1.3x rule; absolute frame times come only from Andrew's display. The mecha motion code adds tweens on a handful of nodes and must not add a light or a per-instance `material_override` (`ROSTER-LOOK.md` section 8).
+**Runtime.** On 10 October 2026 the animator stops between clips (`_seat_pilot()` in `hero_assets.gd`). With a base loop, one AnimationPlayer and one 25-bone Skeleton3D update every frame for the player's pilot, plus one on the class card. That is small next to the ball budget in `ROSTER-LOOK.md` sections 5 and 8. PE-INT measures it against the pre-wave base on card 1 under the 1.3x rule; absolute frame times come only from Andrew's display. The mecha motion code adds tweens on a handful of nodes and must not add a light or a per-instance `material_override` (`ROSTER-LOOK.md` section 8).
 
 **Build cost.** CPU Blender at two threads under a 12 GiB cap, as `PILOT-RIG.md` "Evidence and limits" records. Strips are the only GPU work.
 
@@ -525,7 +525,7 @@ The projection scales each pilot's measured rate (Tarn 10.6 KB per second of ani
 | `drop_land` stops showing because the smash always plays first | the run-log `pilot_clips` row: `drop_land` plays on most hit slams through the queue |
 | The pose table drifts from the bytes | check 2 compares lengths, check 14 compares contact frames, every build |
 | Base scenes for Rivet, Sable and Kest go stale or missing in the main checkout's ignored folder | check 16 fails on a stale base; a missing base stops PE-RIVET, PE-SABLE or PE-KEST with BLOCKED, not a rebuild from guesses |
-| The rescue cage plays `unlock` at scale 1.6 with the root moving (`rescue_site.gd:110-115`) | the unit renders one strip frame in the cage pose |
+| The rescue cage plays `unlock` at scale 1.6 with the root moving (`_build_model()` in `rescue_site.gd`) | the unit renders one strip frame in the cage pose |
 | A pose table under `src/` might not ship in the exported build (`export_presets.cfg` has an empty `include_filter` at `:9` and `:28`), so the mecha motion code would lose its contact frames | PE-INT reads one contact frame in the `sketch:export` build; if the table is absent, `mecha_motion.gd` falls back to 40 percent of the clip length and warns once |
 
 ## 11. Veto list
