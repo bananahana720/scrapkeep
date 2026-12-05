@@ -1,8 +1,4 @@
 extends "res://tests/cannon_ultimate_test.gd"
-# 2026-10-12 (PC-CANNON): the answer must follow a non-zero live music key.
-# 2026-10-12 (PC-CANNON): answer trim derives from mind_adapted's bank sound and priority.
-# 2026-10-12 (PC-CANNON): stepping the quote clock also expires its wall-clock admission gap.
-# 2026-10-11 (PC-CANNON): real Mind death, fallback, arena cleanup, notes and settle-once grants.
 const EXPECTED_QUIET_CHECKS := 50
 const Mind := preload("res://src/boss/mind.gd")
 const QuietGun := preload("res://src/presentation/quiet_gun.gd")

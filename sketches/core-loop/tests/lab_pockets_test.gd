@@ -1,15 +1,4 @@
 extends SceneTree
-# 2026-10-23 (Greybox lane): the five lab pockets Challenge's pocket-against-mobility sweeps load (board #241, Challenge
-# option (a)). Lab-only geometry under tools/lab_pockets/, built by tools/lab_pockets/build.py from mojulo recipes.
-# (a) Each <shape>.glb exists, imports at runtime, stays under 50k triangles, matches build.json, and ships nowhere: the
-#     folder carries .gdignore and no registry file names it.
-# (b) The half pipe's section is half_pipe_concrete's, measured on both models: crest to crest, wall over the floor, and
-#     the floor's 3% fall, so a sweep in the lab and a ride in the park see the same channel.
-# (c) Ride paths: the rail grove's rails keep their underside at least 3.52 m over the walkable floor (DECISIONS, map
-#     design veto pass, 23 Oct). Chokes: the crevice's guide walls are slick (friction 0 in the lab scene).
-# (d) Every proof in tools/lab_pockets/proofs.json: a 0.92 m ball under gravity 26, no damping, launched rolling at the
-#     stated speed. Pass cases must pass and each control must fail, so a proof whose control passes decides nothing.
-# Evidence limit: headless Jolt, a bare rigid ball and the trimesh only; no player controller, enemies, feel or look.
 
 const T := preload("res://tests/support/t.gd")
 const DIR := "res://tools/lab_pockets/"
@@ -40,7 +29,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# mojulo's frame (x along travel, y lateral, z up) to Godot's; build.py keeps mojulo's root node, which does the same.
 func _g(p: Array) -> Vector3:
 	return Vector3(float(p[0]), float(p[2]), -float(p[1]))
 
@@ -94,7 +82,6 @@ func _check_files() -> void:
 	_t.check("(a) no registry file names lab_pockets", named.is_empty(), str(named))
 
 
-# Surface heights across the channel at one station, by ray, in the lab's own frame.
 func _section(space: PhysicsDirectSpaceState3D, x: float, offset: Vector3) -> Dictionary:
 	var heights := {}
 	for i in range(-160, 161):
@@ -216,7 +203,6 @@ func _ball(parent: Node3D, at: Vector3, velocity: Vector3) -> RigidBody3D:
 	parent.add_child(ball)
 	ball.global_position = at
 	ball.linear_velocity = velocity
-	# Launched already rolling, as the game's ball is at speed: spin with no slip at the contact.
 	ball.angular_velocity = Vector3.UP.cross(velocity) / BALL_R
 	return ball
 

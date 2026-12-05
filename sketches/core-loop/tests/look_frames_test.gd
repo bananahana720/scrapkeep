@@ -1,10 +1,4 @@
 extends SceneTree
-# 2026-10-22 (MOTION-SPEC row 217): the frame-strip options of tools/look_harness.gd and
-# tools/look_subjects.gd, headless: --frames/--fps and the pose overrides parse and refuse what they
-# should, each frame's record carries index, time and the overrides, and on a booted game the strip
-# step advances the roll, the gyro and the squash between consecutive frames while the held pose
-# (pod yaw, contact normal, hooked anchor) stays applied. The planted control runs the same measure
-# on a strip whose steps are skipped and requires it to report "not advanced".
 const Subjects := preload("res://tools/look_subjects.gd")
 const Harness := preload("res://tools/look_harness.gd")
 const Game := preload("res://src/game.gd")
@@ -73,7 +67,6 @@ func _parse_checks() -> void:
 	_t.check("rolling forward (-Z) on a floor turns about -X", (turn * Vector3.UP).z < 0.0 and absf(turn.get_euler().x) > 0.0, str(turn * Vector3.UP))
 
 
-# Boots the game as look_harness._boot does, then runs strips through the harness's own step.
 func _game_checks() -> void:
 	seed(280928)
 	_game = Game.new()
@@ -108,7 +101,6 @@ func _game_checks() -> void:
 	_t.check("the anchor is hooked at the offset", player.kit.hooked and player.kit.anchor.is_equal_approx(at + Vector3(0, 6, -8)), str(player.kit.anchor))
 	_t.check("the lattice (core) turns between frames", _varies(live["gyro"]), str(live["gyro"]))
 
-	# Frame 0 matches its row (review finding 1): the rope is drawn and the speed stretch is on.
 	var cable: MeshInstance3D = rig["line_view"].cable
 	_t.check("frame 0 of an anchor strip has a drawn cable", cable.visible and (cable.mesh as ImmediateMesh).get_surface_count() > 0)
 	var fresh := Subjects.frame_options(["--frames=2", "--fps=60", "--speed=40", "--anchor-rel=0,6,-8"])
@@ -123,7 +115,6 @@ func _game_checks() -> void:
 	var jb: Basis = player.juice_node().basis
 	_t.check("frame 0 has the speed stretch applied", not jb.is_equal_approx(rest_basis), "%s vs %s" % [jb, rest_basis])
 	_t.check("frame 0 hooks and draws the cable from the begin pass alone", cable.visible and player.kit.hooked)
-	# Planted control: without the begin pass the same checks fail (begin without its present step).
 	player.kit.hooked = false
 	rig["line_view"].step(0.0)
 	rig["juice"]._process(0.0)
@@ -137,7 +128,6 @@ func _game_checks() -> void:
 	Harness.strip_begin(no_present, fresh, at)
 	_t.check("PLANTED: with the present pass off, frame 0 has no cable", not cable.visible)
 	_t.check("PLANTED: with the present pass off, frame 0 has no stretch", player.juice_node().basis.is_equal_approx(rest_basis))
-	# The gyro solves against the overridden yaw (finding 2).
 	var pod := rig["pod"] as Node3D
 	var gyro := pod.get_node_or_null("Gyro") as Node3D
 	var core = _game.presentation.hero_assets.shell_of(player).get("core")
@@ -149,7 +139,6 @@ func _game_checks() -> void:
 		var got := gyro.rotation
 		_game.presentation.hero_assets.counter_tilt(pod, gyro, core)
 		_t.check("the gyro equals the game's solve for a pod resting at 45 degrees", got.is_equal_approx(gyro.rotation), "%s vs %s" % [got, gyro.rotation])
-		# Planted: solving with the pod at another yaw gives a different gyro, so the check can fail.
 		pod.rotation.y = deg_to_rad(38.1)
 		_game.presentation.hero_assets.counter_tilt(pod, gyro, core)
 		_t.check("PLANTED: a gyro solved at 38.1 degrees differs from the 45 degree one", not got.is_equal_approx(gyro.rotation))
@@ -162,7 +151,6 @@ func _game_checks() -> void:
 	var at_rest := _strip(rig, still_o, at, true)
 	_t.check("no speed is no roll across the strip", not _roll_advances(at_rest["bases"], 0.001))
 
-	# Planted control: the same strip with every step skipped must read as "not advanced".
 	var frozen := _strip(rig, o, at, false)
 	_t.check("PLANTED: a strip whose frames are not stepped fails the roll check", not _roll_advances(frozen["bases"], 30.0 / 60.0 / Tuning.RADIUS))
 	_t.check("PLANTED: a strip whose frames are not stepped fails the squash check", not _varies(frozen["squash"]))
@@ -171,7 +159,6 @@ func _game_checks() -> void:
 	_game.free()
 
 
-# One strip on the harness's own begin and step. step=false is the planted control.
 func _strip(rig: Dictionary, o: Dictionary, at: Vector3, step: bool) -> Dictionary:
 	var out := {"bases": [], "squash": [], "yaws": [], "gyro": [], "turns": []}
 	var core = _game.presentation.hero_assets.shell_of(rig["player"]).get("core")
@@ -189,7 +176,6 @@ func _strip(rig: Dictionary, o: Dictionary, at: Vector3, step: bool) -> Dictiona
 	return out
 
 
-# True when every consecutive pair of frames turned by about `want` radians.
 func _roll_advances(bases: Array, want: float) -> bool:
 	for i in range(1, bases.size()):
 		var a: float = (bases[i] * bases[i - 1].inverse()).get_rotation_quaternion().get_angle()

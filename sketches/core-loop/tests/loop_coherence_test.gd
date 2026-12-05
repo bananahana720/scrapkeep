@@ -8,21 +8,6 @@ const CombatCodex := preload("res://src/combat/codex_entries.gd")
 const WorldCodex := preload("res://src/world/codex_world.gd")
 const BossCodex := preload("res://src/boss/codex_entries.gd")
 
-# The coherence check (DEMO-SPEC, "Design feedback loop", step 4). Every piece of the
-# demo must say what it is for, so the loop can reason about it:
-#   - every part has one or two tags from the vocabulary, and a verb;
-#   - every codex entry has an owner (the module whose data declares it, and whose
-#     category it carries), a clue and a live category;
-#   - every GameEvents signal has an event_kinds row with a sound;
-#   - every live DESIGN-NOTES line in a module section names the stage demand it serves
-#     (Warden, event, vault, boss phase) with a "Demand:" marker.
-#
-# The notes rule arrived with DEMO-SPEC, after most module lines were written. Lines
-# without the marker, and lines whose marker names something outside the four demands,
-# are listed as NOTE lines, not failures, and each section's count is held to the
-# baseline below: a new line without a demand fails, a fixed old one prints a note to
-# lower the baseline. Superseded lines are skipped; "Demand: none" is declared plumbing.
-
 const OWNERS := {
 	"enemy": "A combat (src/combat/codex_entries.gd)",
 	"build": "B build (build.codex_declarations())",
@@ -31,12 +16,7 @@ const OWNERS := {
 }
 const MODULE_SECTION := "\\(writer ([A-Z])\\)"
 const DEMANDS := ["warden", "event", "vault", "boss"]
-# The boss section names its demand by phase ("Demand: phase 2", "the chase", "arena
-# entry"): each is a boss-phase demand in the spec's sense.
 const BOSS_DEMANDS := ["phase", "arena", "brindle", "finale", "chase"]
-# Unmarked and off-list live lines per module section, reset at the merge of
-# proto/core-loop-int 97d46ce (A's review-wave lines and C's audio notes arrived without
-# the marker). Lower these as the backfill lands; never raise them.
 const BASELINE_UNMARKED := {"A": 35, "B": 24, "C": 72, "D": 21, "E": 0, "L": 0}
 const BASELINE_OFF_LIST := {"A": 0, "B": 0, "C": 0, "D": 1, "E": 0, "L": 0}
 const PLAY_TICKS := 6
@@ -72,7 +52,6 @@ func _physics_process(_delta: float) -> bool:
 		_game.flow.press_start()
 		_game.flow.choose_class(0)
 		return false
-	# Build declares its hint cards on the first tick of play, so wait a few.
 	_ticks += 1
 	if _ticks < PLAY_TICKS:
 		return false
@@ -105,16 +84,12 @@ func _check_parts() -> void:
 		"%d catalogue parts, each with 1-2 tags from %s and a verb; failing: %s" % [Parts.CATALOGUE.size(), PartDef.TAGS, bad if not bad.is_empty() else "none"])
 
 
-# Owner = the module whose own data declares the entry; its category must be that
-# owner's. An entry nobody's data declares, or in a reserved category, has no owner.
 func _check_codex() -> void:
 	var declared_by := {}
 	for entry in CombatCodex.ENTRIES:
 		declared_by[entry["id"]] = "enemy"
 	for entry in WorldCodex.ENTRIES:
 		declared_by[entry["id"]] = "world"
-	# Boss tricks are enemy tricks that E declares (BOSS-BRINDLE.md, wave 4 packet); all() spans
-	# the Brindle, Waking and Mind tables since wave 13.
 	var boss_ids := {}
 	for entry in BossCodex.all():
 		declared_by[entry["id"]] = BossCodex.CATEGORY
@@ -207,8 +182,6 @@ func _check_notes() -> void:
 				% [unmarked.size(), off_list.size()])
 
 
-# Writer letter -> the section's live numbered items: {number, title, text}. An item runs
-# from its "N. **Title**" line to the next item or heading; superseded items are dropped.
 func _module_items(text: String) -> Dictionary:
 	var section := RegEx.create_from_string(MODULE_SECTION)
 	var item := RegEx.create_from_string("^(\\d+)\\. \\*\\*(.+?)\\*\\*")

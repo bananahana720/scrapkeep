@@ -3,17 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Moss's sandstone shelter (look pass 4 geometry): a carried, visual-only stone shell.
-# Every vertex stays inside the cabin collider's volume below the cap, or inside the cap
-# envelope (X -19.5..-11.5, Z -6.3..6.3, Y 7.35..9.2) above it; none sits at ground level
-# outside the cabin footprint, so LANDING, PAD, MOSS, the bell, jukebox, practice yard and
-# banked lap get no new geometry. One mesh, one surface, one shared sandstone material,
-# no collision, and it rides the barge's transforms. The cap's front lip is measured as upper
-# minus lower surface at the same X/Z by vertical rays, and the material matches the cliff rock.
-# The visible cheek edge (outer face, either side) must break in broad unequal oblique fractures, not
-# a near-straight line: measured in elevation as the outer front X per Y row.
-# `--mutate=thin-lip|outside|entry|straight-cheek` self-tests must each make the run fail.
-
 const CAP_LOW := 7.35
 const CAP_HIGH := 9.2
 const CAP_X := Vector2(-19.5, -11.5)
@@ -24,9 +13,9 @@ const LIP_TARGET := Vector2(1.30, 1.60)
 const FRONT_X := -13.0
 const CHEEK_TOP := 6.01
 const CHEEK_MIN_PLANES := 3
-const CHEEK_MIN_ANGLE := 20.0  # degrees off vertical, per fracture plane
-const CHEEK_MIN_LENGTH_RATIO := 1.3  # longest over shortest plane
-const CHEEK_MIN_SWING := 1.2  # metres of X across the whole edge
+const CHEEK_MIN_ANGLE := 20.0
+const CHEEK_MIN_LENGTH_RATIO := 1.3
+const CHEEK_MIN_SWING := 1.2
 
 var _game
 var _ticks := 0
@@ -64,7 +53,6 @@ func _run(bay: Node) -> void:
 	_t.check("shelter attached to Barge", shelter != null)
 	if shelter == null:
 		return
-	# One mesh, one surface, one shared material, no collision.
 	var meshes := shelter.find_children("*", "MeshInstance3D", true, false)
 	_t.check("one mesh instance", meshes.size() == 1, str(meshes.size()))
 	_t.check("no collision under shelter", shelter.find_children("*", "CollisionObject3D", true, false).is_empty())
@@ -75,7 +63,6 @@ func _run(bay: Node) -> void:
 			and stone.get_shader_parameter("cliff_only") == true and stone.get_shader_parameter("local_pattern") == true)
 	_t.check("mesh sits at the barge origin", (barge.global_transform.affine_inverse() * mi.global_transform).is_equal_approx(Transform3D.IDENTITY))
 	_t.check("cast shadows unchanged (default)", mi.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_ON)
-	# Envelope, from the live cabin collider (Barge space).
 	var box: BoxShape3D = (cabin.find_child("*", true, false) as CollisionShape3D).shape
 	var lo: Vector3 = cabin.position - box.size * 0.5
 	var hi: Vector3 = cabin.position + box.size * 0.5
@@ -98,7 +85,6 @@ func _run(bay: Node) -> void:
 			above += 1
 			if g.x < CAP_X.x - EPS or g.x > CAP_X.y + EPS or absf(g.z) > CAP_Z + EPS or g.y > CAP_HIGH + EPS:
 				bad += 1
-		# Entry path: nothing ahead of the cabin front below the cap, at any Z.
 		if g.y < CAP_LOW - EPS and g.x > hi.x + EPS:
 			entry += 1
 	_t.check("stone vertices leave the envelope", bad == 0, str(bad))
@@ -108,15 +94,11 @@ func _run(bay: Node) -> void:
 	_t.check("triangle budget", (arrays[Mesh.ARRAY_INDEX] as PackedInt32Array).size() / 3 <= 1600)
 	_check_lip(verts, arrays[Mesh.ARRAY_INDEX])
 	_check_cheek(verts, to_barge)
-	# LANDING (4,0), PAD (14,0) and MOSS (-13,0) all lie ahead of the cabin front (X -14.5), so the
-	# entry check above is also their clearance check.
-	# Rides the barge: move it and the stone follows exactly.
 	var before: Vector3 = mi.global_position
 	var moved := barge.position
 	barge.position += Vector3(3.5, 1.25, -2.0)
 	_t.check("rides the barge", mi.global_position.is_equal_approx(before + Vector3(3.5, 1.25, -2.0)))
 	barge.position = moved
-	# The workshop dressing survives and is a separate sibling; stone never follows the shutter.
 	_t.check("workshop sibling kept", barge.has_node("HeroWorkshop"))
 
 
@@ -141,7 +123,6 @@ func _mutated(verts: PackedVector3Array) -> PackedVector3Array:
 	return out
 
 
-## Vertical rays through the cap triangles (Barge space): upper minus lower surface at the same X/Z.
 func _check_lip(verts: PackedVector3Array, indices: PackedInt32Array) -> void:
 	var tris: Array = []
 	for t in range(0, indices.size(), 3):
@@ -187,7 +168,6 @@ func _check_lip(verts: PackedVector3Array, indices: PackedInt32Array) -> void:
 	_t.check("lip at least 1.10 m elsewhere", thin == 0, str(thin))
 
 
-## Outer cheek face, elevation: max X per Y row for stone at |Z| > 3.9 ahead of the rear skin, Y up to the neck.
 func _check_cheek(verts: PackedVector3Array, to_barge: Transform3D) -> void:
 	for side in [1.0, -1.0]:
 		var rows := {}

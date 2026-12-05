@@ -1,7 +1,5 @@
 extends SceneTree
 
-# Rule: one music table resolves stage/boss packs; overrides win and absent manifests
-# retain a valid synth theme silently. File lookup preserves source-first export sidecars.
 const Rows := preload("res://src/presentation/music_rows.gd")
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const DefaultStages := preload("res://src/core/stage_defs.gd")

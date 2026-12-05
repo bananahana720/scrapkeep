@@ -7,9 +7,6 @@ const Arena := preload("res://src/boss/arena.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Evidence limit: geometry and timing only. A straight run at cruise is assumed; the
-# ball's acceleration, turning and the fight's other bodies are not modelled.
-
 const COMMITS := 200
 const CENTER := Vector3(3.0, 0.0, -2.0)
 

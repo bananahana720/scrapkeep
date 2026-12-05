@@ -1,10 +1,5 @@
 extends SceneTree
 
-# PF-16 (w42 first-timer film, pictures 099-104): Brindle's live slag ring read as floor paint,
-# because a live ring's fill read no time and so never moved. The hazard's descriptor now carries
-# the live age, and the fill's tint swings with it (threat_grammar.gd fill_tint). Only the tint
-# moves: warning seconds, live seconds and the ring's contains() are the committed numbers.
-
 const Hazard := preload("res://src/combat/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const T := preload("res://tests/support/t.gd")
@@ -55,7 +50,6 @@ func _run() -> void:
 		_t.near("%s: and only its colour moves, not its alpha" % look, a.a, b.a)
 		_step_to(h, 2.5 + 0.2 + Threat.LIVE_PULSE_SECONDS)
 		_t.check("%s: one pulse period later it is back" % look, absf(_fill(h).r - a.r) + absf(_fill(h).g - a.g) + absf(_fill(h).b - a.b) < 0.03, "%s vs %s" % [_fill(h), a])
-		# The committed numbers.
 		_t.near("%s: warn_seconds" % look, h.warn_seconds, 2.5)
 		_t.near("%s: live_seconds" % look, h.live_seconds, 6.0)
 		_t.check("%s: contains() in the band" % look, h.contains(Vector3(18.0, 0.0, 0.0)))

@@ -2,7 +2,6 @@ extends SceneTree
 
 const LoreRows := preload("res://src/core/lore_rows.gd")
 
-# The 30 approved lines of design-v3/LORE-TONE-SAMPLE.md, in list order.
 const SAMPLE := [
 	"Packed you a spare seal. The river doesn't take promises.",
 	"We fixed that leak yesterday.",
@@ -36,13 +35,11 @@ const SAMPLE := [
 	"Lookout scrap: island lights blink in order. Count starts before the first light.",
 ]
 
-# Cap edits: sample line index (1-based) to the shortened row text.
 const CAP_EDITS := {
 	19: "Crew notice: borrowed lights go back on the rack. Even found ones.",
 	30: "Lookout scrap: island lights blink in order. Count starts before the first.",
 }
 
-# Lines LORE-REPLACE retired with the old stage 2 cableway (decisions.tsv, 2026-10-16).
 const RETIRED := [7, 8, 9, 10]
 
 var _failures := 0

@@ -7,16 +7,6 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
-# FX-05 follow-ups: the attacks whose hit comes at a moment their warning never reaches still
-# leave the landing (Telegraph.land()), and the mag trapper's discs take the release flash.
-# - land() draws a landing at any progress, once per call, and nothing for a mark that is not
-#   hostile; set_progress still lands once.
-# - In a live game a bola thrower's and a line cutter's throw each leave a landing as the
-#   bola or disc arrives, and a jolt layer's held field leaves one per pulse and none as its
-#   warning ends (it cannot jolt then).
-# - The mag trapper's discs go HAZARD with its body on the strike and settle to white after.
-# Evidence limit: node counts and material state in a headless run, not a rendered still.
-
 class FlatGround:
 	func height(_x: float, _z: float) -> float:
 		return 0.0
@@ -69,7 +59,6 @@ func _run() -> void:
 	for kind in ["bola_thrower", "line_cutter"]:
 		var landed := await _attack(kind, 600, func(unit): return unit.phase == unit.Phase.ROAM and _flashes > 0)
 		t.check("%s lands once" % kind, landed == 1, "%d landings from one throw" % landed)
-	# The mat cannot jolt as its warning ends, so only its pulses land.
 	var pulses := await _attack("jolt_layer", 900, func(unit): return unit.field != null and unit.field.pulses >= 2)
 	t.check("jolt layer lands per pulse only", pulses == 2, "%d landings for two pulses (want 2, none at the warning's end)" % pulses)
 	await _mag_discs()
@@ -97,8 +86,6 @@ func _check_land() -> void:
 	world.free()
 
 
-# One unit of `kind` beside the ball, its attack started by hand and run until done(unit) or
-# `limit` ticks; returns how many landings appeared meanwhile.
 func _attack(kind: String, limit: int, done: Callable) -> int:
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()

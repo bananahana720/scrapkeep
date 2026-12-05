@@ -21,7 +21,6 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 func _run() -> void:
-	# The synth fallback first: an empty stem dir is a checkout with manifests and no Oggs.
 	Rows.stem_dir = "user://ace_stem_none"
 	var bare := _start_game()
 	var bare_audio = bare.presentation.audio
@@ -31,8 +30,6 @@ func _run() -> void:
 	bare.queue_free()
 	await process_frame
 	Rows.stem_dir = ""
-	# Without the gitignored Oggs (a cloud checkout), the stub stem tree stands in so the ACE
-	# parameter path still runs.
 	if not Array(DirAccess.get_files_at("res://assets/music_ace/spillway")).any(func(name): return name.ends_with(".ogg")):
 		AceStub.install()
 		print("ACE stems: stub tone tree (no Oggs in this checkout)")
@@ -71,7 +68,6 @@ func _run() -> void:
 	enemy.add_to_group("enemy")
 	enemy.global_position = game.player.ball_position() + game.ctx.aim_forward() * 0.1
 	var phrase: int = engine.bar_len() * Harmony.PHRASE_BARS
-	# A same-tempo restart can reset the phrase between steps without moving the step grid.
 	var origin: int = engine.grid_origin + ceili(float(engine.bar_origin - engine.grid_origin) / engine.step_len) * engine.step_len
 	var boundary: int = origin + (floori(float(engine.clock - origin) / phrase) + 1) * phrase
 	_pump_to(audio, boundary - 8192)
@@ -103,7 +99,6 @@ func _run() -> void:
 	game.player.reset_to(graph.position(graph.beacon_node))
 	enemy.global_position = game.player.ball_position() + game.ctx.aim_forward() * 0.1
 	_pump_to(audio, boundary + phrase + 8192)
-	# Full approach is the dam's reach: its landmark tune replaces the stage pack.
 	t.check("committed approach swaps in the landmark package on the transport clock", audio.ace != ace and audio._ace_from.contains("landmark_spillway_dam") and audio.ace.clock == engine.clock)
 	ace = audio.ace
 	t.eq("ACE approach uses committed graph feed", float(ace.parameters.get("approach", -1.0)), 1.0)
@@ -122,7 +117,6 @@ func _run() -> void:
 	game.run.mass = 20.0
 	_pump_to(audio, boundary + phrase * 2 - 8192)
 	t.check("ACE armour waits for phrase", _other_target(ace) > 0.0)
-	# Drums ride rolling speed (the frozen ball's is 0), so armour is judged by what it moves.
 	var kit := _targets(ace, ["drums", "bass"])
 	_pump_to(audio, boundary + phrase * 2 + 8192)
 	t.eq("low armour strips ACE other stem", _other_target(ace), 0.0)
@@ -407,6 +401,5 @@ func _seq_to(seq, until: int) -> void:
 		seq.render(mini(4096, until - seq.clock))
 
 
-# The lead's level on a level's shelf for a lift of x: it starts from the floor (ruling bt).
 func _shelf(x: float) -> float:
 	return lerpf(Ace.LEAD_FLOOR, 1.0, clampf(x, 0.0, 1.0))

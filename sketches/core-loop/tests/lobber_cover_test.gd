@@ -8,17 +8,6 @@ const Projectile := preload("res://src/combat/projectile.gd")
 const Director := preload("res://src/world/director.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Ruling cu, call 2: terrain stops enemy shells, paired with lobbers that lead more of them. On the dam and
-# the flume (ChallengeDials hazard.shell_cover_by_stage, mobs.lobber_lead_by_stage, mobs.lobber_share_step_by_stage):
-#   - a shell flown over open ground lands and hurts a ball standing in its ring;
-#   - the same shot with a wall across the arc bursts on the wall, harmlessly, before its flight is over;
-#   - the planted case: that walled shot with the cover dial at zero (the game before this unit) lands and hurts,
-#     or the wall check says nothing about the dial;
-#   - a ball rolling a straight line at 7 m/s is inside the ring when the shell lands at the shipped 0.75 lead and
-#     outside it at the old 0.5 (the planted case); a ball at cruise (14 m/s) is outside either way;
-#   - the tells are as long as they were; the lobber share step is a dial that ships at its old value.
-# The shell's target is the real player, held still at the ring's centre; the lead passes use a roller on rails.
-
 const GAP := 22.0
 const ROLL := 7.0
 const CRUISE := 14.0
@@ -95,9 +84,6 @@ func _drop_wall() -> void:
 	await _frames(2)
 
 
-# One shot from the lobber to a ring GAP metres east of it, the player held at the ring's centre. Returns
-# {"hit", "burst" (exploded with hit false), "ticks" (physics ticks until it burst or landed), "ring_gone",
-# "at"}. `wall` stands midway across the arc.
 func _shot(overrides: Dictionary, wall: bool) -> Dictionary:
 	ChallengeDials.set_overrides(overrides)
 	var p: Vector3 = _game.ctx.terrain.drop_point(-100.0, -90.0, 1.6)
@@ -135,9 +121,6 @@ func _shot(overrides: Dictionary, wall: bool) -> Dictionary:
 	return out
 
 
-# A lobber aiming at a roller on rails that rolls a straight line along +z at `speed`. Returns the flat miss in
-# metres between the committed landing and the roller where it is when the shell lands, and the lead the lobber
-# read.
 func _lead_pass(speed: float, overrides: Dictionary) -> Dictionary:
 	ChallengeDials.set_overrides(overrides)
 	var p: Vector3 = _game.ctx.terrain.drop_point(-100.0, -90.0, 1.6)
@@ -148,7 +131,6 @@ func _lead_pass(speed: float, overrides: Dictionary) -> Dictionary:
 	var dt := 1.0 / float(Engine.physics_ticks_per_second)
 	roller.at = p + Vector3(GAP, 0.0, -10.0)
 	roller.v = Vector3(0.0, 0.0, speed)
-	# Park the player far away so the real shell the fired handler makes hurts nothing.
 	_game.player.reset_to(_game.ctx.terrain.drop_point(p.x - 60.0, p.z, 1.05))
 	_game.player.body().freeze = true
 	var landed := [Vector3.INF]
@@ -211,7 +193,6 @@ func _run() -> void:
 	_t.check("16 the walled shot bursts on the wall before its flight is over", walled.burst and walled.ticks < flight_ticks - 3,
 		"burst %s at tick %d of %d, x %.1f (wall at %.1f)" % [walled.burst, walled.ticks, flight_ticks, walled.at.x, -100.0 + GAP * 0.5])
 	_t.check("17 the burst shell's ring is gone", walled.ring_gone)
-	# The planted case: cover off is the game before this unit; the same walled shot must land and hurt.
 	var planted: Dictionary = await _shot(COVER_OFF, true)
 	_t.check("18 planted: with cover off the walled shot flies through and hurts", planted.hit and not planted.burst, "hit %s, burst %s" % [planted.hit, planted.burst])
 

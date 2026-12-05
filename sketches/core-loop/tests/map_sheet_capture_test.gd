@@ -1,16 +1,5 @@
 extends SceneTree
 
-# tools/map_sheet_capture.gd (map standard points 1 picture and 8b, map-audit.md section G) chooses its poses from each
-# world 1 park's stage graph. Headless, with no game: on the dam and the flume the beam mode gives 8 riding-line poses
-# with finite places and headings, the first at the drop-in, the last two within the tool's NEAR_TOLERANCE_M of 150 m
-# and 50 m from the real beam's foot (the landmark placed through park_recipes), every one apart and with the beam
-# inside MAX_BEARING_DEG of the camera. The dam's lines reach both near reads; the flume's end at its beacon 99 m out,
-# so its 50 m read stands on open sighted ground off the lines and says so (on_line false). The silhouette mode gives
-# one pose a COUNTS row with 2 to 5 machines on ground line nodes, and a control run shows exactly one fewer. Argument
-# parsing, the sheet grid, the bearing helpers and the silhouette compositing are pure; hiding the scene, a machine's
-# drawn box and the fog-proof check run on small built nodes.
-# A headless child run of the tool exits 2 before it builds a game.
-
 const T := preload("res://tests/support/t.gd")
 const Tool := preload("res://tools/map_sheet_capture.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
@@ -113,7 +102,6 @@ func _helpers() -> void:
 	t.eq("every world 1 kind is staged", kinds.size(), Tool.KINDS.size())
 
 
-# Two colours within one 8-bit step a channel.
 static func _same(a: Color, b: Color) -> bool:
 	return absf(a.r - b.r) <= 1.5 / 255.0 and absf(a.g - b.g) <= 1.5 / 255.0 and absf(a.b - b.b) <= 1.5 / 255.0
 
@@ -179,8 +167,6 @@ func _fight_poses(map_id: String, graph, axis: Vector2) -> void:
 	t.check("%s fight poses run along the ride" % map_id, ordered, str(d))
 
 
-# hide_all_but walks through plain Node containers, keeps the kept nodes and their ancestors drawn, and hands back what
-# it hid; box_of counts a multimesh's instances; _fog_off reads a multimesh's own mesh materials (the crew lamp field).
 func _scene_helpers() -> void:
 	var top := Node3D.new()
 	root.add_child(top)
@@ -223,7 +209,6 @@ func _scene_helpers() -> void:
 	var visible_box: AABB = Tool.box_of(machine)
 	t.check("box_of includes a visible multimesh node", visible_box.end.x >= 5.5 - 1e-4, str(visible_box))
 	t.near("box_of keeps the hull", visible_box.position.x, -0.5, 1e-4)
-	# The headless renderer keeps no multimesh transforms, so the instance-offset read runs only where they read back.
 	if boom.multimesh.get_instance_transform(1).origin.is_equal_approx(Vector3(8, 0, 0)):
 		t.near("box_of reaches the multimesh's far instance", visible_box.end.x, 13.5, 1e-4)
 	else:
@@ -250,8 +235,6 @@ func _scene_helpers() -> void:
 	top.free()
 
 
-# The tool on a headless display refuses before it builds anything. The folder it is pointed at sits under the batch
-# driver's per-process test folder, so it is cleaned if it is ever made.
 func _headless_refusal() -> void:
 	var out := []
 	var scratch := ProjectSettings.globalize_path("user://test-%d/map-sheet-refused" % OS.get_process_id())

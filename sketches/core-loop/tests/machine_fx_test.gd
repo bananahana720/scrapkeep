@@ -1,10 +1,6 @@
 # smoke: solo
 extends SceneTree
 
-# Machine effects (presentation/machine_fx.gd): what enemies and bosses throw off. Headless,
-# particles do not simulate (fx_library_test), so this pins what fires, when and in what
-# class: arrival, wind-up and release, hits and their words, deaths, the four specials'
-# moments and sound ids, a boss phase, the fall's timing and its wink, and the governor.
 const T := preload("res://tests/support/t.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
 const SpecialCues := preload("res://src/combat/special_cues.gd")
@@ -62,19 +58,16 @@ func _run() -> void:
 	t.eq("a reactor is ancient", MachineFx.family_of("reactor"), "ancient")
 	t.eq("a chaser is fleet", MachineFx.family_of_kind("chaser"), "fleet")
 
-	# Arrival and death of an ordinary crew unit.
 	var ball: Vector3 = game.player.ball_position()
 	var chaser: Node3D = game.ctx.spawner.spawn_enemy("chaser", ball + Vector3(14, 1, 0))
 	await _frames(2)
 	t.check("a spawned chaser arrives in steam and brass", _moments(fx, "arrive").any(func(m: Array): return m[2] == "fleet"))
 
-	# Wind-up: a follow that builds, then a release puff on the strike.
 	chaser.attack_phase.emit({"phase": "windup", "progress": 0.0, "row": "", "at": chaser.global_position})
 	t.check("a wind-up starts a steam jet on the body", fx._windups.has(chaser.get_instance_id()) and fx.alive_follows() >= 1)
 	chaser.attack_phase.emit({"phase": "strike", "progress": 1.0, "row": "", "at": chaser.global_position})
 	t.check("the strike lets go: jet stopped, release fired", not fx._windups.has(chaser.get_instance_id()) and _moments(fx, "release").size() == 1)
 
-	# Hits: a light one sparks, a heavy one stamps a word; a second hit inside the gap is dropped.
 	var words_before: int = fx.spawned.get("word", 0)
 	game.ctx.events.enemy_struck.emit(chaser, "ram", 50.0)
 	var last_word: Array = _moments(fx, "word").back() if not _moments(fx, "word").is_empty() else [0, "", ""]
@@ -88,7 +81,6 @@ func _run() -> void:
 	await _frames(2)
 	t.check("a dead crew unit sighs steam", _moments(fx, "death").size() >= 1)
 
-	# A special: spawn, presence, a tell with its word and sound, then the break.
 	var foreman := FakeSpecial.new()
 	game.ctx.root.add_child(foreman)
 	foreman.global_position = ball + Vector3(-12, 0, 6)
@@ -127,7 +119,6 @@ func _run() -> void:
 	t.check("the Linker's tell runs an arc down its cable", fx._cables.size() == 1)
 	linker.queue_free()
 
-	# The governor thins body effects but never a tell.
 	Density.live().force(1.0)
 	t.eq("at full density a crew hit's sparks are thinned", fx._thin(10, "P5"), int(round(10 * Density.live().band()["alpha"] / 0.9)))
 	t.eq("a tell is never thinned", fx._thin(10, "P1"), 10)
@@ -135,16 +126,11 @@ func _run() -> void:
 	t.check("forced words still stamp", fx.word("SHIFT OVER", ball, Color.WHITE, true))
 	Density.live().force(0.0)
 
-	# A word fits the view: a panel pickup's three-word pop is stamped at the ball, beside the
-	# camera, and at its size in metres it was wider than the screen. Its room is a share of the
-	# view's height, so its letters stand as tall on a wide screen. A short word far off is left alone.
 	var cam := root.get_camera_3d()
 	var view_h: float = root.get_visible_rect().size.y
 	var near: Vector3 = cam.global_position - cam.global_basis.z * 8.0
 	t.check("the pop stamps", fx.word("COLLAR +6% HARPOON RECOVERY", near, Color.WHITE, true, 1.2, 1.1))
 	t.check("a far word stamps", fx.word("TONK", cam.global_position - cam.global_basis.z * 40.0, Color.WHITE, true))
-	# Past the slam (the first WORD_SLAM seconds draw a word up to 1.6 times its held size), by
-	# the words' own clocks: a frame count is no time on a fast machine.
 	var newest: Dictionary = fx._words[posmod(fx._word_next - 1, fx._words.size())]
 	var settle := 0
 	while float(newest["t"]) <= MachineFx.WORD_SLAM and settle < 600:
@@ -164,15 +150,12 @@ func _run() -> void:
 	t.check("a long pop beside the camera is held to the view", pop[0] <= MachineFx.WORD_FIT + 0.01 and pop[0] > MachineFx.WORD_FIT - 0.05 and pop[1] < 1.1, str(pop))
 	t.check("a short word far off keeps its size", is_equal_approx(far[1], 1.0) and far[0] < MachineFx.WORD_FIT, str(far))
 
-	# A boss phase, then the fall: blasts first, the wink one beat after the last.
 	fx.boss_phase("waking", ball + Vector3(0, 0, 20))
 	t.check("a boss phase fires its word", _moments(fx, "word").back()[2] == "KRAKK")
-	# Brindle's turn is read from his plates and the glance, so no word stands over him (w37 film PF-26).
 	var brindle_words := _moments(fx, "word").size()
 	fx.boss_phase("brindle", ball + Vector3(0, 0, 20))
 	t.eq("Brindle's phase fires its burst and no word", _moments(fx, "word").size(), brindle_words)
 	var start: float = fx._clock
-	# Brindle's rout says its word through the flourish row, so his fall queues no word of its own.
 	fx.boss_fall("brindle", ball + Vector3(0, 0, 30))
 	t.check("Brindle's fall queues its blasts and ring and no word", fx._queue.size() == MachineFx.FALL_BLASTS + 1 and not fx._queue.any(func(item): return item.has("word")))
 	fx._queue.clear()
@@ -186,7 +169,6 @@ func _run() -> void:
 		await process_frame
 	t.check("the fall ends on its wink word", _moments(fx, "word").back()[2] == "BACK TO SLEEP")
 
-	# Pools: twenty wind-ups at once never error; the extras just skip.
 	var bodies: Array = []
 	for i in 20:
 		var body := FakeSpecial.new()

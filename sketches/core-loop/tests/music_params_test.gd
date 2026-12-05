@@ -75,7 +75,6 @@ func _run() -> void:
 	hitch.render(hitch_end - hitch.clock)
 	var expected := ceili(float(hitch_end) / (Harmony.BAR / Music.PARAMETER_SAMPLES_PER_BAR))
 	t.eq("ordinary grid survives a 200 ms hitch", hitch.get("parameter_sample_count"), expected)
-	# A short bar makes one hitch cross several sample deadlines, exposing lost catch-up.
 	var fast_hitch := Music.new()
 	fast_hitch.set_parameter_source(func(): return {"threat": 0.4})
 	fast_hitch._set_grid(1000)
@@ -136,7 +135,6 @@ func _advance(engine, until: int) -> void:
 
 
 func _candidate_cues_fixture() -> void:
-	# Candidate afbd8e6 owns these musical records; only danger metadata may change.
 	var expected := {
 		"drop_collapse": {"family": "natural", "rise": false, "voice": "stage", "notes": [57, 50, 45], "accent": "crash", "trim_sound": "smash_crack"},
 		"drop_cave_in": {"family": "natural", "rise": false, "voice": "stage", "notes": [50, 45, 38], "accent": "kick", "trim_sound": "land_thud"},
@@ -382,7 +380,6 @@ func _warden_snapshot_fixture() -> void:
 	t.eq("Warden pending snapshot commits on phrase", engine.parameter_committed_values, feed)
 
 
-# Scheduling uses the shipped manifest in both configurations; PCM is checked by the Game fixture.
 func _manifest_scheduler():
 	var seq := Ace.new("")
 	seq.manifest = JSON.parse_string(FileAccess.get_file_as_string(Rows.ROWS["1-1"].ace_manifest))

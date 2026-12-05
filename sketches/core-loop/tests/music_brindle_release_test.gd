@@ -6,20 +6,6 @@ const Music := preload("res://src/presentation/music_engine.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The flume Warden's break strips the band's melodic layers until the next stage entry
-# (music_engine parameters_warden_broken). Brindle's arena is entered from the flume and
-# never enters a stage, so before this test his whole fight, retries included, played with
-# pad, arp, choir, lead, echo and counter muted (Codex review of main d561e6eb, top ten #1).
-# Arena entry and arena retry now reset the release like a stage entry does.
-#
-# Driven through the real seams: flow.enter_stage(2), flow._unseal (beacon_unsealed),
-# flow.enter_boss, then Brindle's phases 2 and 3 and an arena retry, pumping the real mix
-# (audio._pump: synth band and ACE stems) two phrases after each step.
-#
-# The "ACE stems follow the release" checks need the gitignored Oggs, so they run on the PC
-# checkout only and print a SKIP line elsewhere; ace_arena_release_test covers the same seam
-# in the cloud with a stub stem pack.
-
 var t := T.new("music_brindle_release_test")
 
 
@@ -71,7 +57,6 @@ func _run() -> void:
 	audio._flush_flow()
 	game.flow.enter_stage(2, Vector3.ZERO, false)
 	audio._flush_flow()
-	# Full plating, so the armour feed (mass over its run peak) never strips the band itself.
 	game.run.mass = 100.0
 	_render_phrases(engine, 1)
 	t.check("parameter feed is live", engine.parameter_source.is_valid())
@@ -95,7 +80,6 @@ func _run() -> void:
 		_render_phrases(engine, 2)
 		_audible(engine, "phase %d" % phase)
 
-	# A Warden-style release inside the arena (any later caller) is cleared by an arena retry too.
 	engine.parameters_warden_broken()
 	game.flow._retry_arena()
 	audio._flush_flow()

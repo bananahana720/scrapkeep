@@ -1,9 +1,4 @@
 extends SceneTree
-# 2026-10-09 (w12 BEACON-CLAMP): every Warden family's weak point clears every surface of the lantern beacon.
-# Measured cause: the RECIPE-CART tripod ran its legs and collar through the weak points (0.58 to 1.16 m from the
-# centres against the 1.3 m sphere, units/swap-fix/REPORT.md), so the game kept the copper mast.
-# The frame, its lens at socket_lens and both detail shells are read as imported GLBs; the Warden sits on the frame's
-# socket_clamp, and each point is the Warden's own family_point_at (the mind's choir lens at all three seats).
 
 const Warden := preload("res://src/combat/warden.gd")
 const WardenKit := preload("res://src/combat/warden_kit.gd")
@@ -23,7 +18,6 @@ var _mast_done := false
 var _ticks := 0
 
 
-# Runs on the first frame: in _initialize nothing is inside the tree yet, so every global transform reads as identity.
 func _process(_delta: float) -> bool:
 	if _done:
 		return false
@@ -114,8 +108,6 @@ func _run() -> void:
 	for part in parts:
 		tris.append_array(triangles(part))
 	_t.check("lantern triangles read", tris.size() > 3 * 2000, "%d triangles" % (tris.size() / 3))
-	# The Warden's seat: the frame's socket, or the game's spawn seat (HALF_HEIGHT over the beacon) when it is missing,
-	# so a frame without the socket still reports what its surfaces do to the weak points.
 	var at: Vector3 = seat.global_position if seat != null else Vector3.UP * Warden.HALF_HEIGHT
 	_t.near("socket_clamp is the Warden's spawn seat", at.distance_to(Vector3.UP * Warden.HALF_HEIGHT), 0.0, 0.001)
 	for row in points(at):
@@ -127,7 +119,6 @@ func _run() -> void:
 		part.free()
 
 
-# Every family's weak point for a Warden standing at `at`, read through Warden.family_point_at.
 func points(at: Vector3) -> Array:
 	var out := []
 	for family: String in Roster.WARDEN_FAMILIES:
@@ -149,7 +140,6 @@ func points(at: Vector3) -> Array:
 	return out
 
 
-# Every triangle under node in world space.
 static func triangles(node: Node3D) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for view: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
@@ -161,7 +151,6 @@ static func triangles(node: Node3D) -> PackedVector3Array:
 	return out
 
 
-# Exact distance from p to the nearest of the triangles (surfaces, not vertices).
 static func surface_clearance(p: Vector3, tris: PackedVector3Array) -> float:
 	var best := INF
 	for i in range(0, tris.size(), 3):
@@ -169,7 +158,6 @@ static func surface_clearance(p: Vector3, tris: PackedVector3Array) -> float:
 	return best
 
 
-# Ericson, Real-Time Collision Detection 5.1.5.
 static func closest_on_triangle(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> Vector3:
 	var ab := b - a
 	var ac := c - a

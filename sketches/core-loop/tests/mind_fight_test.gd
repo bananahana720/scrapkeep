@@ -11,19 +11,6 @@ const MindAttacks := preload("res://src/combat/mind_attacks.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The Mind's fight on the default table, world three, with a seeded 'ram' habit. The
-# module conforms to both BossContract surfaces; it is fought with paced TARGET hits that
-# start after IDLE_FRAMES and come every HIT_EVERY frames, so the fight outlasts the intro
-# plus two attack periods and reaches phase 2. Every attack that lands was announced on
-# boss_attack_telegraphed at least 90% of its warn earlier, and at least one landed; every
-# weak point is the choir Warden's lens; the first stagger braces the top habit's kinds
-# (a braced kind meets plating * CHOIR_BRACE_MULT on the body, an unbraced one the plating);
-# the Mind remembered the habit; every hand it sent is a mind_hand roster enemy, never a
-# boss piece. Victory reaches the summary with one run_ended(true).
-#
-# Evidence limit: hits are TARGET calls, not ball contacts; the ball is the test-mode bot,
-# so which attacks land depends on its path; the world is entered through flow's seams.
-
 const FIGHT_CAP := 90 * 90
 const IDLE_FRAMES := 90 * 5
 const HIT_EVERY := 90
@@ -53,7 +40,6 @@ func _run() -> void:
 func _walk() -> void:
 	var game = _game
 	var flow = game.flow
-	# The Mind's win opens the Q16 ending (fly-over, victory lap, credits); victory_lap_test owns it. This test ends on the summary.
 	flow.victory_lap = false
 	var seen = Harness.counter(game)
 	game.ctx.events.boss_attack_telegraphed.connect(func(id: String, warn: float):
@@ -123,9 +109,6 @@ func _walk() -> void:
 		"%d hand(s), %d attack(s) held" % [mod.hands.size(), mod.attacks.size()])
 
 
-# In the first stagger, with the ball's top habit 'ram': the brace takes its kinds, a braced
-# kind meets plating * CHOIR_BRACE_MULT on the body, an unbraced kind the plating, and the
-# open lens no plating.
 func _brace(warden, fleet) -> void:
 	var top: String = fleet.habits.top()
 	_t.eq("the top habit is ram at the first stagger", top, "ram")

@@ -9,6 +9,7 @@ const HISTORY: Array[String] = [
 	"4-park_sinkhole.md world.gd:505",
 ]
 const CITING: Array[String] = [
+	"res://design-v3/ROSTER-LOOK.md",
 	"res://design-v3/park/stages/1-park_dam.md",
 	"res://design-v3/park/stages/2-park_flume.md",
 	"res://design-v3/park/stages/3-park_pit.md",
@@ -46,8 +47,8 @@ func run(t) -> void:
 		found.append_array(_line_tokens(t, path.get_file(), body))
 		citations.append_array(_citations(t, path.get_file(), body))
 	found.sort()
-	t.eq("park pages and park files cite code by name, apart from the ruled history tokens", found, HISTORY)
-	t.check("symbol citations found on the park pages and park files", citations.size() >= MIN_CITATIONS,
+	t.eq("cited pages cite code by name, apart from the ruled history tokens", found, HISTORY)
+	t.check("symbol citations found on the cited pages", citations.size() >= MIN_CITATIONS,
 		"%d found, want at least %d" % [citations.size(), MIN_CITATIONS])
 	t.eq("every symbol citation names a symbol its file holds", _missing(t, citations, sources), [] as Array[String])
 

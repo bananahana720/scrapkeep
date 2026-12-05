@@ -3,11 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Launch := preload("res://src/world/launch.gd")
 
-# The guide rings sit where the real ball goes. A launch is fired through the real world and the real rigid ball
-# at a 5 m/s entry, straight and turned. The ball's place is read at the start of every physics tick, which is
-# after as many steps as ticks have passed since the launch, and the distance to each ring's centre is taken at
-# the ring's own time (linearly between the two ticks around it).
-
 const ENTRY := 5.0
 const NEAR := 0.1
 const SETTLE := 5
