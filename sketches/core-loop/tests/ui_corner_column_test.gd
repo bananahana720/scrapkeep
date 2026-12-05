@@ -5,17 +5,13 @@ const Intent := preload("res://src/movement/intent.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const T := preload("res://tests/support/t.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 var _t := T.new("ui_corner_column_test")
 
 
 func _initialize() -> void:
 	_run.call_deferred()
-
-
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
 
 
 func _run() -> void:
@@ -28,7 +24,7 @@ func _run() -> void:
 	var screen: Vector2 = root.get_visible_rect().size
 
 	hud.take_found("Lights On, Late Set", "Moss's Back Room", "b-side")
-	await _frames(4)
+	await Frames.wait(process_frame, 4)
 	var menu: Array = hud.corner_rects()
 	_t.check("C3 on a menu the plate is alone in the top slot", menu.size() == 1 and menu[0]["name"] == "plate"
 			and is_equal_approx(menu[0]["rect"].position.y, hud.ACH_TOP), str(menu))
@@ -37,7 +33,7 @@ func _run() -> void:
 	game.flow.press_start()
 	game.flow.choose_class(0)
 	game.player.source = Intent.Scripted.new()
-	await _frames(4)
+	await Frames.wait(process_frame, 4)
 	game.presentation.flourish.stop_all()
 	hud.take_found("Lights On, Late Set", "Moss's Back Room", "b-side")
 	game.codex.lore_found.emit("lore.spillway.note.shift")
@@ -80,10 +76,10 @@ func _run() -> void:
 	_t.check("C5 the pill sits right of the toast column", with_pill.size() == 2 and pill.position.x >= toasts.end.x, "pill starts %.1f, toasts end %.1f" % [pill.position.x, toasts.end.x])
 
 	hud.clear_achievement_toasts()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	game.radio_deck.dial.swell()
 	hud.take_found("Cable Reach", "Moss's Back Room")
-	await _frames(6)
+	await Frames.wait(process_frame, 6)
 	var swollen: Array = hud.corner_rects().map(func(r): return r["name"])
 	_t.check("C6 while the chip is swollen from a station change, a new plate waits", not swollen.has("plate") and hud.tune_waiting().size() == 1,
 		"%s, %d waiting" % [swollen, hud.tune_waiting().size()])

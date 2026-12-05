@@ -6,6 +6,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Push := preload("res://tests/support/push.gd")
 const T := preload("res://tests/support/t.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 var _t := T.new("input_pad_menus_test")
 var _game
@@ -16,11 +17,6 @@ func _initialize() -> void:
 	_game.test_mode = true
 	root.add_child(_game)
 	_run.call_deferred()
-
-
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
 
 
 func _settle(seconds: float) -> void:
@@ -55,7 +51,7 @@ func _kinds(action: String) -> Array:
 func _run() -> void:
 	while _game.flow == null:
 		await process_frame
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	var flow = _game.flow
 	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
@@ -67,24 +63,24 @@ func _run() -> void:
 	_t.eq("S5-3 A with nothing focused is Space", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_SPACE)
 	for page in ["toggle_help", "toggle_achievements"]:
 		_game.screens.call(page)
-		await _frames(2)
+		await Frames.wait(process_frame, 2)
 		_t.check("S5-3 %s opens" % page, _game.screens.overlay_open(), "")
 		_t.eq("S5-3 A with an overlay open maps to no key", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_NONE)
 		Push.pad(root, JOY_BUTTON_A)
-		await _frames(2)
+		await Frames.wait(process_frame, 2)
 		_t.check("S5-3 A with %s open starts nothing" % page, flow.state_name() == "title" and _game.screens.overlay_open(), "state %s" % flow.state_name())
 		Push.pad(root, JOY_BUTTON_B)
-		await _frames(2)
+		await Frames.wait(process_frame, 2)
 		_t.check("S5-3 B closes %s" % page, not _game.screens.overlay_open() and flow.state_name() == "title", "state %s" % flow.state_name())
 	Push.pad(root, JOY_BUTTON_DPAD_DOWN)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var held := _focus()
 	_t.check("S5-3 d-pad down focuses a title button", held != null and held is Button, "focus %s" % held)
 	if held != null:
 		var presses := [0]
 		held.pressed.connect(func(): presses[0] += 1)
 		Push.pad(root, JOY_BUTTON_A)
-		await _frames(2)
+		await Frames.wait(process_frame, 2)
 		_t.eq("S5-3 A presses the focused title button", presses[0], 1)
 	if _focus() != null:
 		_focus().release_focus()
@@ -102,44 +98,44 @@ func _run() -> void:
 	var opened: Array = _game.screens.class_cards()
 	_t.check("S5-4 pilot select opens on the first unlocked card", not opened[0].locked and opened[0].has_focus(), "focus %s" % _focus())
 	Push.pad(root, JOY_BUTTON_DPAD_RIGHT)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("S5-4 and the first d-pad right walks to the next card", opened[1].has_focus(), "focus %s" % _focus())
 	if _focus() != null:
 		_focus().release_focus()
 	Push.pad(root, JOY_BUTTON_DPAD_RIGHT)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var cards: Array = _game.screens.class_cards()
 	var first_id: String = cards[0].def.id
 	var second_id: String = cards[1].def.id
 	_t.check("S5-4 d-pad right lands on card 0", cards[0].has_focus(), "focus %s" % _focus())
 	Push.pad(root, JOY_BUTTON_X)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var profile = _game.ctx.profile
 	_t.eq("S5-4 X cycles the open card's paint", profile.equipped(first_id, "paint"), "paint_any_salt")
 	var reloaded := preload("res://src/core/profile.gd").new(profile.path)
 	reloaded.load_profile()
 	_t.eq("S5-4 and saves it", reloaded.equipped(first_id, "paint"), "paint_any_salt")
 	Push.pad(root, JOY_BUTTON_DPAD_RIGHT)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("S5-4 d-pad right moves to the locked card", cards[1].has_focus(), "focus %s" % _focus())
 	Push.pad(root, JOY_BUTTON_X)
 	Push.pad(root, JOY_BUTTON_A)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("S5-4 A on a locked card starts nothing", flow.state_name() == "class_select" and cards[1]._shake > 0.0, "state %s shake %s locked %s" % [flow.state_name(), cards[1]._shake, cards[1].locked])
 	_t.eq("S5-4 X on a locked card changes no paint", profile.equipped(second_id, "paint"), "")
 	var third: String = cards[2].def.id
 	Push.pad(root, JOY_BUTTON_DPAD_RIGHT)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	Push.pad(root, JOY_BUTTON_A)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.check("S5-4 d-pad right then A starts that pilot", flow.in_play() and _game.run.class_id() == third, "state %s class %s want %s" % [flow.state_name(), _game.run.class_id(), third])
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("S5-2 no focus after class select into play", _focus() == null, "focus %s" % _focus())
 	Push.pad(root, JOY_BUTTON_A)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("S5-2 a pad A in play changes no screen", flow.in_play(), "state %s" % flow.state_name())
 	_game.run.damage(99999.0, "test")
-	await _frames(12)
+	await Frames.wait(process_frame, 12)
 	_t.eq("S5-5 dead", flow.state_name(), "dead")
 	_t.eq("S5-5 A on death is N (the default)", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_N)
 	_t.eq("S5-5 B on death is still N", _game.pad_screen_key(_pad(JOY_BUTTON_B)), KEY_N)
@@ -149,11 +145,11 @@ func _run() -> void:
 	_t.eq("S5-5 Y opens class select", flow.state_name(), "class_select")
 	flow.classes[1] = rivet
 	flow.choose_class(0)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_game.run.damage(99999.0, "test")
-	await _frames(12)
+	await Frames.wait(process_frame, 12)
 	_game.screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_A)))
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.check("S5-2 no focus after a new run from the death screen", flow.in_play() and _focus() == null, "state %s focus %s" % [flow.state_name(), _focus()])
 	flow._set_state(flow.SUMMARY)
 	_game.summary_latched = false
@@ -165,7 +161,7 @@ func _run() -> void:
 	var ws = _game.get_node("Workshop")
 	ws.armed = true
 	_game.run.damage(99999.0, "test")
-	await _frames(12)
+	await Frames.wait(process_frame, 12)
 	await _settle(0.5)
 	flow.new_run()
 	await _settle(0.8)
@@ -177,19 +173,19 @@ func _run() -> void:
 	if ws.pick.is_open():
 		var before: Array = tree.path()
 		Push.pad(root, JOY_BUTTON_A)
-		await _frames(2)
+		await Frames.wait(process_frame, 2)
 		_t.check("S5-6 a first A focuses card 0 and picks nothing", ws.pick.is_open() and picks[0].has_focus() and tree.path() == before, "open %s path %s" % [ws.pick.is_open(), tree.path()])
 		Push.pad(root, JOY_BUTTON_A)
-		await _frames(2)
+		await Frames.wait(process_frame, 2)
 		_t.check("S5-6 a second A picks it", not ws.pick.is_open() and tree.path().size() == before.size() + 1, "path %s" % [tree.path()])
-		await _frames(2)
+		await Frames.wait(process_frame, 2)
 		_t.check("S5-2 no focus after the pick closes", _focus() == null, "focus %s" % _focus())
 	var spare = ws.pick.get_script().new()
 	root.add_child(spare)
 	var chosen := []
 	spare.chosen.connect(func(i): chosen.append(i))
 	spare.open(tree.class_id, 1, offered, [], Color.WHITE)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	spare.step_focus(1)
 	spare.confirm_pad()
 	_t.eq("S5-6 d-pad then A picks the focused card at once", chosen, [1])
@@ -197,13 +193,13 @@ func _run() -> void:
 	var shop = _game.build.shop
 	shop.enter()
 	ws.open_counter()
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	var beat_before: String = ws.bubble.text
 	Push.pad(root, JOY_BUTTON_Y)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("S5-6 Y advances the shopkeeper's talk", ws.bubble.text != "" and ws.bubble.text != beat_before, "bubble \"%s\" was \"%s\"" % [ws.bubble.text, beat_before])
 	ws.close_counter()
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.check("S5-2 no focus after the counter closes", _focus() == null, "focus %s" % _focus())
 	ws.bubble.dismiss_exchange()
 	var beat_closed: String = ws.bubble.text
@@ -212,15 +208,15 @@ func _run() -> void:
 	_t.check("S5-6 Y with the counter closed does not talk", ws.bubble.text == beat_closed, "bubble \"%s\" was \"%s\"" % [ws.bubble.text, beat_closed])
 	_t.check("S5-7 notes start hidden", not _game.notes_held(), "")
 	root.push_input(_pad(JOY_BUTTON_BACK))
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("S5-7 Back held shows the notes", _game.notes_held(), "")
 	var fn = _find_notes()
 	var start_page: int = fn._page if fn != null else -1
 	Push.pad(root, JOY_BUTTON_DPAD_RIGHT)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("S5-7 d-pad right turns a page", fn != null and fn._page == start_page + 1, "page %d to %d" % [start_page, fn._page if fn != null else -1])
 	root.push_input(_pad(JOY_BUTTON_BACK, false))
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("S5-7 releasing Back hides them", not _game.notes_held(), "")
 	_game.queue_free()
 	quit(_t.verdict())

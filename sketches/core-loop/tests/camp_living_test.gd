@@ -7,6 +7,7 @@ const LoreRows := preload("res://src/core/lore_rows.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
 const T := preload("res://tests/support/t.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 var _t := T.new("camp_living_test")
 var _game
@@ -21,20 +22,10 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
-
-
-func _physics(n: int) -> void:
-	for i in n:
-		await physics_frame
-
-
 func _put(at: Vector3) -> void:
 	_game.player.reset_to(at)
 	_game.player.body().global_position = at
-	await _physics(4)
+	await Frames.wait(physics_frame, 4)
 
 
 func _beside(class_id: String) -> void:
@@ -80,7 +71,7 @@ func _not_b_side() -> String:
 func _run() -> void:
 	while _game.flow == null:
 		await process_frame
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
 	_hub = _game.camp_hub
@@ -97,7 +88,7 @@ func _run() -> void:
 	_hub.pilot_quipped.connect(func(speaker: String, row_id: String, words: String): _said.append([speaker, row_id, words]))
 
 	_game.screen_key(KEY_K)
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	_t.check("K enters the walk", _hub.walking and _hub.built, "")
 	var flying = _game.gate_pilot()
 	_t.eq("the gate launches Sable on this profile", String(flying.id), "pylon_engineer")
@@ -127,7 +118,7 @@ func _run() -> void:
 			_t.check("no collider under the crew or the records", false, path)
 
 	await _beside("runner_gunner")
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var rivet := LoreRows.camp_quip("runner_gunner")
 	_t.eq("Rivet's caller id is on the plate", _hub.quip_caller(), "rivet")
 	_t.eq("the plate shows Rivet's line for this walk", _hub.quip_words(), LoreRows.camp_quip_text(rivet, _hub.walks))
@@ -146,7 +137,7 @@ func _run() -> void:
 	_hub._process(30.0)
 	if _hub._quip_tween != null and _hub._quip_tween.is_valid():
 		_hub._quip_tween.custom_step(_hub.QUIP_FADE_S + 0.1)
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.eq("the plate goes after its time", _hub.quip_words(), "")
 
 	_t.eq("the bin holds the found b-sides, in the order found, and no take", _hub.shelved_records(), found)
@@ -165,14 +156,14 @@ func _run() -> void:
 	_t.check("a sleeve's colour is its id's pick of the inks, the same every time", inked, "")
 
 	_game.screen_key(KEY_K)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.check("K leaves the walk", not _hub.walking, "")
 	profile.set_last_pilot("runner_gunner")
 	var fourth: String = _b_sides(1, 3)[0]
 	profile.hear_tune(fourth)
 	var walks_before: int = _hub.walks
 	_game.screen_key(KEY_K)
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	standing = _hub.crew_standing()
 	standing.sort()
 	_t.eq("the next walk stands the crew round the new gate pilot", standing, ["pylon_engineer", "tally"])

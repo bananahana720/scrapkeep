@@ -11,6 +11,7 @@ const WordBudget := preload("res://src/core/word_budget.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Push := preload("res://tests/support/push.gd")
 const T := preload("res://tests/support/t.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 const CALM_BUDGET := 75
 const HINT := "Unlock: Win a run."
@@ -24,11 +25,6 @@ func _initialize() -> void:
 	_game.test_mode = true
 	root.add_child(_game)
 	_run.call_deferred()
-
-
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
 
 
 func _settle(seconds: float) -> void:
@@ -49,7 +45,7 @@ func _text_of(label: String) -> String:
 func _run() -> void:
 	while _game.flow == null:
 		await process_frame
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
 	var rivet: Resource = _game.flow.classes[1]
@@ -97,7 +93,7 @@ func _run() -> void:
 	card.set_locked(true, HINT)
 	await _settle(0.3)
 	Push.click(root, card)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.check("P3-1 a click on the locked card starts nothing", _game.flow.state_name() == "class_select" and not _game.flow.in_play(), "state %s" % _game.flow.state_name())
 	_t.check("P3-1 the click shakes the card", card._shake > 0.0, "shake %s" % card._shake)
 	await _settle(0.4)
@@ -132,12 +128,12 @@ func _run() -> void:
 	_t.check("P3-4 on the open card the swatch takes clicks", sable._swatch.mouse_filter == Control.MOUSE_FILTER_STOP, "filter %s" % sable._swatch.mouse_filter)
 	var picked := []
 	Push.key(root, KEY_P)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	picked.append(profile.equipped(sable.def.id, "paint"))
 	_t.check("P3-4 P on the open card cycles to the first owned paint", picked[0] == "paint_any_salt", "equipped %s" % picked[0])
 	_t.eq("P3-4 the preview wears the equipped paint", sable.preview.paint_id, picked[0])
 	Push.click(root, sable._swatch)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	picked.append(profile.equipped(sable.def.id, "paint"))
 	_t.check("P3-4 a click on the swatch cycles on", picked[1] == "paint_sable_lagoon", "equipped %s" % picked[1])
 	_t.eq("P3-4 the preview follows", sable.preview.paint_id, picked[1])
@@ -147,10 +143,10 @@ func _run() -> void:
 	reloaded.load_profile()
 	_t.eq("P3-4 an equip is saved", reloaded.equipped(sable.def.id, "paint"), "paint_sable_lagoon")
 	Push.key(root, KEY_P)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.eq("P3-4 the owned unlock comes last in the cycle", profile.equipped(sable.def.id, "paint"), "paint_sable_violet")
 	Push.key(root, KEY_P)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.eq("P3-4 after the last owned paint the cycle returns to none", profile.equipped(sable.def.id, "paint"), "")
 	var tarn = null
 	var offered_elsewhere: Array = []

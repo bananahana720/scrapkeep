@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Screens := preload("res://src/ui/screens.gd")
 const T := preload("res://tests/support/t.gd")
 const Comfort := preload("res://src/core/comfort.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 var _t := T.new("ui_main_menu_test")
 
@@ -12,23 +13,18 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-func _frames(count: int) -> void:
-	for i in count:
-		await process_frame
-
-
 func _run() -> void:
 	root.size = Vector2i(1600, 900)
 	var game := Game.new()
 	game.test_mode = true
 	root.add_child(game)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	var screens = game.screens
 	screens.prologue_enabled = false
 	game.ctx.calm = true
 	screens._on_flow_changed("title")
 	_t.check("the name stamps in", screens._stamp_tween != null and screens._stamp_tween.is_valid())
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var order: Array = screens._actions.get_children().map(func(b): return b.action)
 	_t.eq("the fresh menu's buttons, in order", order, ["start", "camp", "settings", "help", "achievements", "quit"])
 	_t.eq("the primary reads Play", screens.button_for("start").text, "Play")
@@ -47,17 +43,17 @@ func _run() -> void:
 		"SCRAPKEEP_MENU_READY ms=1234 profile=default pilots=1/6 stages=6")
 
 	screens._stamp_tween.custom_step(Screens.STAMP_TIME + 0.2)
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.near("the name rests straight", screens._title.rotation, 0.0, 0.001)
 	_t.near("the name rests at full size", screens._title.scale.x, 1.0, 0.001)
 
 	game.flow.press_start()
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.eq("Play opens pilot select", game.flow.state_name(), "class_select")
 
 	Comfort.reduced_motion = true
 	game.flow.show_title()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("reduced motion shows the name at rest at once", screens._title.scale == Vector2.ONE and screens._title.rotation == 0.0,
 		"rotation %s scale %s" % [screens._title.rotation, screens._title.scale])
 	Comfort.reduced_motion = false

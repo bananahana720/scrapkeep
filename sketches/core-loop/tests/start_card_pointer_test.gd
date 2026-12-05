@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Profile := preload("res://src/core/profile.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const T := preload("res://tests/support/t.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 # quirk: headless Godot cannot capture the mouse, so PointerGame keeps the capture flag game.gd asks for and reads it back.
 
@@ -64,18 +65,13 @@ func _begin(won: bool) -> void:
 	game.test_mode = false
 	game.bot_driven = false
 	game.flow.show_start_card()
-	await _frames(2)
-
-
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
+	await Frames.wait(process_frame, 2)
 
 
 func _send(event: InputEvent) -> void:
 	Input.parse_input_event(event)
 	Input.flush_buffered_events()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 
 
 func _key(code: int) -> InputEventKey:
@@ -122,7 +118,7 @@ func _fresh() -> void:
 	t.check("fresh: 1 under the pause menu takes nothing", String(game.run.start_pick.get("taken", "")) == "" and card.showing())
 	if menu != null and menu.is_open():
 		menu.close()
-		await _frames(2)
+		await Frames.wait(process_frame, 2)
 	t.check("fresh: the pause menu closes", menu != null and not menu.is_open())
 	var first: String = String(game.run.start_pick_options()[0])
 	await _send(_key(KEY_1))
@@ -144,12 +140,12 @@ func _counter() -> void:
 	var ws = game.get_node("Workshop")
 	ws.armed = true
 	game.build.shop.enter()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	t.check("counter: the start pick is taken before the counter can open", not card.showing() and not ws.briefing())
 	var menu = game.get_node("PauseMenu")
 	for leave in [["Esc", _key(KEY_ESCAPE)], ["pad B", _pad(JOY_BUTTON_B)]]:
 		ws.open_counter()
-		await _frames(2)
+		await Frames.wait(process_frame, 2)
 		t.check("counter: it opens (%s)" % leave[0], ws.counter.is_open())
 		await _send(_key(KEY_P))
 		t.check("counter: P opens no pause menu (%s)" % leave[0], not menu.is_open() and ws.counter.is_open())
@@ -158,7 +154,7 @@ func _counter() -> void:
 		t.eq("counter: %s quits nothing" % leave[0], game.quits, 0)
 	game.build.shop.leave()
 	ws.armed = false
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 
 
 func _hush() -> void:
@@ -167,28 +163,28 @@ func _hush() -> void:
 	var hud = game.hud
 	ws.armed = true
 	hud.damage_numbers.add("k", 37.0, Vector2(640.0, 400.0), "arc", "player")
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	t.check("b1 the briefing holds the game", ws.briefing() and get_root_paused())
 	t.check("b1 a hit number is hidden while the briefing holds", not hud.damage_numbers.is_visible_in_tree() and hud._quiet)
 	game.flow.take_start_pick(0)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	t.check("b1 after the start tile the HUD is not quiet and the number can show", not hud._quiet and hud.damage_numbers.is_visible_in_tree())
 	await _begin(false)
 	ws.armed = true
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	var tree = game.player.tree
 	tree.open_checkpoint()
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	t.check("b2 the kit pick is up over the start card", ws.pick.is_open() and hud._quiet)
 	ws.close_pick()
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	t.check("b2 quiet holds after the pick closes, while the briefing lasts", ws.briefing() and hud._quiet, "briefing %s, quiet %s" % [ws.briefing(), hud._quiet])
 	game.flow.take_start_pick(0)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	t.check("b2 quiet ends with the briefing", not hud._quiet)
 	ws.armed = false
 	tree.pick(String(tree.offered(tree.class_id, 1)[0]["id"]))
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 
 
 func _freed_briefed() -> void:
@@ -196,10 +192,10 @@ func _freed_briefed() -> void:
 	var ws = game.get_node("Workshop")
 	var hud = game.hud
 	ws.armed = true
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	t.check("b3 setup: briefed", ws.briefing() and hud._quiet)
 	ws.queue_free()
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	t.check("b3 a workshop freed while briefed leaves the HUD not quiet", not hud._quiet, "quiet %s" % hud._quiet)
 
 
@@ -250,12 +246,12 @@ func _rung() -> void:
 		await _send(up)
 		t.eq("rung: a real click on a tier under the pause menu reaches nothing", game.run.selected_run_tier(), 0)
 		tier_button.pressed.emit()
-		await _frames(2)
+		await Frames.wait(process_frame, 2)
 		t.eq("rung: a tier click under the pause menu changes nothing", game.run.selected_run_tier(), 0)
 		await _send(_key(KEY_P))
 		t.check("rung: pause closed again", not menu.is_open())
 	game.flow._engage()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	t.check("rung: engaging stage 1's Warden closes the tier, the card stays", not game.run.run_tier_open() and card.showing() and not card.wants_pointer())
 	t.check("rung: look comes back", game.captured and not game.menu_held())
 	yaw = game.camera.yaw
@@ -268,7 +264,7 @@ func _summary() -> void:
 	await _begin(false)
 	var quits: int = game.quits
 	game.flow._end_run(false)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	t.eq("summary: a lost run ends on the summary", game.flow.state_name(), "summary")
 	game.summary_latched = true
 	await _send(_key(KEY_ESCAPE))

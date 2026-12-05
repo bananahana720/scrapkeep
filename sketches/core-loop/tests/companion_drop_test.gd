@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Companion := preload("res://src/core/companion.gd")
 const T := preload("res://tests/support/t.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 var _t := T.new("companion_drop_test")
 var _game
@@ -15,11 +16,6 @@ func _initialize() -> void:
 	_game.test_mode = true
 	root.add_child(_game)
 	_run.call_deferred()
-
-
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
 
 
 func _pure() -> void:
@@ -50,13 +46,13 @@ func _finish_first() -> void:
 func _run() -> void:
 	while _game.flow == null:
 		await process_frame
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	var flow = _game.flow
 	_game.ctx.calm = false
 	_game.player.source = Intent.Scripted.new()
 	flow.press_start()
 	flow.choose_class(1)
-	await _frames(20)
+	await Frames.wait(process_frame, 20)
 	var acts = _game.world.activities
 	_t.check("the stage builds at least one activity", acts.sites.size() >= 1, "got %d" % acts.sites.size())
 	_t.eq("a fresh profile starts the run owning nothing", _owned(), [])
@@ -67,16 +63,16 @@ func _run() -> void:
 	_finish_first()
 	_t.eq("a second finish in the same entry pays nothing", _owned(), ["escape_vent"])
 	acts._on_stage_entered(_game.run.stage, true)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_finish_first()
 	_t.eq("a retry pays nothing", _owned(), ["escape_vent"])
 	acts._on_stage_entered(_game.run.stage, false)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_finish_first()
 	_t.eq("a new stage entry pays the ram prow", _owned(), ["escape_vent", "ram_prow"])
 	_t.eq("no piece is seated", _game.run.companion["sockets"], [])
 	flow._end_run(false)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.eq("the profile holds both pieces", _game.ctx.profile.companion().get("owned", []), ["escape_vent", "ram_prow"])
 	_game.queue_free()
 	quit(_t.verdict())

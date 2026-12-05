@@ -5,6 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const LaunchTake := preload("res://src/presentation/launch_take.gd")
 const T := preload("res://tests/support/t.gd")
 const Comfort := preload("res://src/core/comfort.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 const STEP := 1.0 / 30.0
 
@@ -20,16 +21,6 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
-
-
-func _physics(n: int) -> void:
-	for i in n:
-		await physics_frame
-
-
 func _step_while(phase: int, max_steps := 200) -> int:
 	var steps := 0
 	while _take.phase == phase and steps < max_steps:
@@ -42,7 +33,7 @@ func _step_while(phase: int, max_steps := 200) -> int:
 func _run() -> void:
 	while _game.flow == null:
 		await process_frame
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
 	_take = _game.launch_take
@@ -58,7 +49,7 @@ func _run() -> void:
 	var at_cover := []
 	_take.covered.connect(func(): at_cover.append([_take.progress(), flow.state_name()]))
 	flow.press_start()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.eq("Play reaches pilot select", flow.state_name(), "class_select")
 	_game.screen_key(KEY_1)
 	_take.set_process(false)
@@ -68,7 +59,7 @@ func _run() -> void:
 	var title_stage = _game.presentation.title_stage
 	var wind_steps: int = await _step_while(LaunchTake.WIND)
 	_t.check("the deck camera rushes in during the wind", title_stage.push > 0.0, str(title_stage.push))
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	var cover_steps: int = await _step_while(LaunchTake.COVER)
 	_t.check("the run starts under the swipe, on a fully covered frame", at_cover.size() == 1 and at_cover[0][0] == 1.0
 		and at_cover[0][1] != "class_select", str(at_cover))
@@ -87,7 +78,7 @@ func _run() -> void:
 		and _game.player.ball_position().distance_to(_game.ctx.terrain.spawn_point(1)) < 30.0, str(_game.player.ball_position()))
 	_t.check("the deck camera rush is cleared once the run is on", title_stage.push == 0.0, str(title_stage.push))
 	flow.show_title()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	title_stage.active = true
 	var rest_fov: float = title_stage.camera.fov
 	title_stage.launch_push(0.05)
@@ -97,11 +88,11 @@ func _run() -> void:
 		await process_frame
 	_t.check("launch_push rushes the deck camera in", title_stage.push >= 1.0 and title_stage.camera.fov > rest_fov + title_stage.PUSH_FOV - 2.0, "%s fov %s from %s" % [title_stage.push, title_stage.camera.fov, rest_fov])
 	flow.show_title()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 
 	_t.eq("the profile remembers the last pilot", _game.ctx.profile.last_pilot(), flow.classes[0].id)
 	_game.screen_key(KEY_K)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	var hub = _game.camp_hub
 	var centre: Vector3 = hub.zone_position("gate")
 	var toward: Vector3 = hub.root.global_position - centre
@@ -110,7 +101,7 @@ func _run() -> void:
 	spot.y = 1.3
 	_game.player.reset_to(spot)
 	_game.player.body().global_position = spot
-	await _physics(4)
+	await Frames.wait(physics_frame, 4)
 	_t.check("the ball is in the gate's zone", hub.inside("gate"), str(hub.inside_ids()))
 	at_cover.clear()
 	_game.screen_key(KEY_SPACE)
@@ -121,7 +112,7 @@ func _run() -> void:
 	esc.pressed = true
 	_game.screens._input(esc)
 	_t.check("Esc under the gate's wind does not leave the camp", _game.screens.walking() and hub.walking, "")
-	await _physics(2)
+	await Frames.wait(physics_frame, 2)
 	_t.check("the gate fires the ball up", _game.player.state.velocity.y > 5.0, str(_game.player.state.velocity))
 	await _step_while(LaunchTake.WIND)
 	await _step_while(LaunchTake.COVER)
@@ -136,30 +127,30 @@ func _run() -> void:
 	_t.check("the camp's line card does not follow the ball into the dam", line_layer != null and line_layer.get_child_count() == 0,
 		str(line_layer.get_child_count()) if line_layer != null else "no layer")
 	flow.show_title()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 
 	_game.screens.prologue_enabled = true
 	_game.hud.profile.callouts_seen.erase("lore.prologue")
 	if _game.screens.prologue_due():
 		_game.screen_key(KEY_K)
-		await _frames(3)
+		await Frames.wait(process_frame, 3)
 		_game.player.reset_to(spot)
 		_game.player.body().global_position = spot
-		await _physics(4)
+		await Frames.wait(physics_frame, 4)
 		_game.screen_key(KEY_SPACE)
-		await _frames(2)
+		await Frames.wait(process_frame, 2)
 		_t.check("a first run at the gate goes to pilot select with the prologue", flow.state_name() == "class_select"
 			and _game.screens.prologue_showing() and not _take.busy(), flow.state_name())
 		_game.screens.end_prologue()
 		flow.show_title()
-		await _frames(2)
+		await Frames.wait(process_frame, 2)
 	else:
 		_t.check("the prologue was due for the fallback check", false, "seen already")
 	_game.screens.prologue_enabled = false
 
 	Comfort.reduced_motion = true
 	flow.press_start()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_game.screen_key(KEY_1)
 	_take.set_process(false)
 	_t.check("reduced motion skips the wind", _take.phase == LaunchTake.COVER, str(_take.phase))
@@ -261,11 +252,11 @@ func _fresh_run() -> void:
 	Comfort.reduced_motion = false
 	_take.force_live = false
 	flow.show_title()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	flow.press_start()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_game.screen_key(KEY_1)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_game.ctx.calm = true
 
 
@@ -318,7 +309,7 @@ func _seam_tests() -> void:
 
 	await _fresh_run()
 	await _seam_run()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var bowl: Dictionary = await _seam_run()
 	_t.check("the second launch reaches the Slag Bowl", flow.state_name() == "boss", flow.state_name())
 	_seam_checks("flume to the Slag Bowl", bowl, false)

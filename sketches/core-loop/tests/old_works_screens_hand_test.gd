@@ -22,6 +22,7 @@ const Roster := preload("res://src/combat/roster.gd")
 const Game := preload("res://src/game.gd")
 const T := preload("res://tests/support/t.gd")
 const Comfort := preload("res://src/core/comfort.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 const RECT := Rect2(Vector2(10.0, 10.0), Vector2(360.0, 80.0))
 const WORKS := UiTokens.Hand.OLD_WORKS
@@ -123,14 +124,9 @@ func _run() -> void:
 	_words()
 	if _game != null:
 		_game.queue_free()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	Comfort.reduced_motion = false
 	quit(_t.verdict())
-
-
-func _frames(count: int) -> void:
-	for i in count:
-		await process_frame
 
 
 func _near(a: Color, b: Color) -> bool:
@@ -218,7 +214,7 @@ func _wardens() -> void:
 		var hits := _seam_hits(plate, box)
 		_t.eq("%s's bar, pips and glyph stand clear of the seam" % label, hits, [])
 		plate.queue_redraw()
-		await _frames(1)
+		await Frames.wait(process_frame, 1)
 		_drop(plate, warden)
 	var hull := FakePosture.new()
 	var fleet = _plate(hull)
@@ -279,7 +275,7 @@ func _launch_card() -> void:
 		str(voices))
 	card.show_card("obj_beacon", StageModifier.CURSE.word, Palette.SAND, StageModifier.CURSE.line)
 	_t.eq("the cursed run's own card has no memo plate", card.memo_size(), Vector2.ZERO)
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	card.queue_free()
 
 
@@ -288,7 +284,7 @@ func _boot() -> void:
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 
 
 func _memo_plates() -> void:
@@ -297,7 +293,7 @@ func _memo_plates() -> void:
 	flow.death_cause = "Scrapped by the Warden."
 	flow.death_tip = String(DeathTips.ROWS["warden"])
 	screens._on_flow_changed("dead")
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var memo := DeathCause.memo(_game.run.run_seed, _game.run.stage)
 	_t.eq("the death screen's memo plate holds the Foreman's memo", screens.memo_text(), memo)
 	var said: PackedStringArray = screens.said_body().split("\n")
@@ -371,7 +367,7 @@ func _shift_board() -> void:
 	_texts(page, texts)
 	_t.check("PAID is Tally's alone: the board never says it", not texts.any(func(s: String): return s.contains("PAID")) and AchievementsPage.HIRED == "HIRED")
 	page.queue_free()
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 
 
 func _texts(node: Node, out: Array) -> void:
@@ -403,7 +399,7 @@ func _chase_plate() -> void:
 	_t.check("with less motion the flap stands settled at once", still_flap.visible_ratio == 1.0 and still._settling == null)
 	still.queue_free()
 	Comfort.reduced_motion = false
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 
 
 func _kindness_sources() -> void:
@@ -448,7 +444,7 @@ func _off_mint() -> void:
 	notes.free()
 	var custom = _game.screens._camp.customize
 	custom.open(_game.ctx.profile)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	var ring: StyleBoxFlat = custom._portraits["pylon_engineer"].get_theme_stylebox("normal")
 	var open_pilot: bool = "pylon_engineer" in custom._pilots
 	_t.check("Sable's camp portrait ring wears her screen colour (or the locked cable)", ring.bg_color == (ClassDef.SABLE_SCREEN if open_pilot else Palette.CABLE),

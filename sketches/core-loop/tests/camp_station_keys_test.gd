@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Radio := preload("res://src/core/radio.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const T := preload("res://tests/support/t.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 var _t := T.new("camp_station_keys_test")
 var _game
@@ -24,13 +25,7 @@ func _put_in(id: String) -> void:
 	at.y = 1.3
 	_game.player.reset_to(at)
 	_game.player.body().global_position = at
-	for i in 4:
-		await physics_frame
-
-
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
+	await Frames.wait(physics_frame, 4)
 
 
 func _played(from: int, kind: String) -> int:
@@ -40,13 +35,13 @@ func _played(from: int, kind: String) -> int:
 
 func _key(label: String, key: int) -> void:
 	_t.check("%s: the page used the key" % label, _game.screen_key(key))
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 
 
 func _run() -> void:
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_game.audio().bake_now()
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	await _radio_keys()
 	await _jukebox_keys()
 	quit(_t.verdict())
@@ -135,20 +130,20 @@ func _radio_keys() -> void:
 	_t.check("and the page stays open", screens.radio_open())
 
 	page.tape_chosen.emit(0)
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.eq("a clicked tape picks it", radio.mixtape, 0)
 	mark = audio.cue_log_total
 	page.track_chosen.emit(b, true)
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.eq("a clicked tape track comes off", radio.current_mixtape()["ids"], taped.filter(func(id): return id != b))
 	_t.eq("with one UI sound", _played(mark, "flow_changed"), 1)
 	page.track_chosen.emit(b, false)
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.eq("a clicked crate track goes on the end", radio.current_mixtape()["ids"], taped.filter(func(id): return id != b) + [b])
 
 	var held: Array = radio.current_mixtape()["ids"].duplicate()
 	root.gui_release_focus()
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	mark = audio.cue_log_total
 	await _key("Space with nothing focused", KEY_SPACE)
 	_t.eq("does nothing", [radio.current_mixtape()["ids"], _played(mark, "flow_changed")], [held, 0])
@@ -219,23 +214,23 @@ func _jukebox_keys() -> void:
 	_t.check("and the page stays open", screens.jukebox_open())
 
 	page.sleeve_chosen.emit("roam-1-1")
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.eq("a clicked found sleeve plays", audio.spinning, "roam-1-1")
 	page.sleeve_chosen.emit("roam-1-1")
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.eq("clicked again it lifts the needle", audio.spinning, "")
 	page.sleeve_chosen.emit("boss-mind")
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	_t.eq("a clicked blank sleeve plays nothing", audio.spinning, "")
 
 	root.gui_release_focus()
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	await _key("Space with nothing focused or spinning", KEY_SPACE)
 	_t.eq("does nothing", audio.spinning, "")
 	page.sleeve("roam-1-1").grab_focus()
 	await _key("Space", KEY_SPACE)
 	root.gui_release_focus()
-	await _frames(1)
+	await Frames.wait(process_frame, 1)
 	await _key("Space with nothing focused while a record spins", KEY_SPACE)
 	_t.eq("lifts the needle", audio.spinning, "")
 

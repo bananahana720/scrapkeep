@@ -16,6 +16,7 @@ const Hud := preload("res://src/ui/hud.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
 const T := preload("res://tests/support/t.gd")
 const PilotBlocks := preload("res://tests/support/pilot_blocks.gd")
+const Frames := preload("res://tests/support/frames.gd")
 
 const ROW_WORDS := 15
 const EARNED_AT := 1790000000.0
@@ -29,11 +30,6 @@ func _initialize() -> void:
 	_game.test_mode = true
 	root.add_child(_game)
 	_run.call_deferred()
-
-
-func _frames(n: int) -> void:
-	for i in n:
-		await process_frame
 
 
 func _settle(seconds: float) -> void:
@@ -58,7 +54,7 @@ func _next_toast(bound: float) -> Array[String]:
 func _run() -> void:
 	while _game.flow == null:
 		await process_frame
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
 	var screens = _game.screens
@@ -70,20 +66,20 @@ func _run() -> void:
 	_game.screen_key(KEY_H)
 	_t.check("P3-3 H does not open Help over it", not screens.help_open(), "help %s" % screens.help_open())
 	Push.key(root, KEY_ESCAPE)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("P3-3 Escape closes it", not screens.achievements_open() and _game.flow.state_name() == "title", "open %s" % screens.achievements_open())
 	Push.click(root, screens.button_for("achievements"))
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("P3-3 the button opens it", screens.achievements_open(), "open %s" % screens.achievements_open())
 	var page = screens.achievements_page()
 	var rows: Dictionary = page.rows
 	_t.eq("P3-3 one row per achievement", rows.keys(), _listed())
 	_t.eq("P3-3 sixty-one rows today", PilotBlocks.shared(_t, rows.keys(), "res://src/core/achievements.gd").size(), 61)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("Back stays visible during page entry", root.get_visible_rect().encloses(page.back.get_global_rect()))
 	await _reach_rows(page)
 	Push.pad(root, JOY_BUTTON_A)
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("pad A activates focused Back", not screens.achievements_open())
 	_game.screen_key(KEY_A)
 	await _settle(0.6)
@@ -107,7 +103,7 @@ func _run() -> void:
 	_t.check("P3-3 an earned row shows its date", _label_texts(rows["first_win"]).has(stamp), "%s want %s" % [_label_texts(rows["first_win"]), stamp])
 	_t.check("P3-3 an earned hidden row shows its name", _label_texts(rows["clean_win"]).has("Clean Run"), "%s" % [_label_texts(rows["clean_win"])])
 	Push.click(root, screens.button_for("back"))
-	await _frames(2)
+	await Frames.wait(process_frame, 2)
 	_t.check("P3-3 Back closes it", not screens.achievements_open(), "open %s" % screens.achievements_open())
 	_game.flow.force_warden = true
 	_game.flow.press_start()
@@ -118,7 +114,7 @@ func _run() -> void:
 	await _settle(0.5)
 	var hud = _game.hud
 	_game.events.achievement_earned.emit("first_win")
-	await _frames(3)
+	await Frames.wait(process_frame, 3)
 	_t.eq("P3-5 an earn shows one toast with the row's name", hud.ach_toasts(), [Achievements.toast_text("first_win")])
 	await _settle(3.4)
 	_t.check("P3-5 the toast ends after about 3 s", hud.ach_toasts().is_empty(), "%s" % [hud.ach_toasts()])
@@ -182,7 +178,7 @@ func _reach_rows(page) -> void:
 	for resolution in [Vector2i(1280, 720), Vector2i(1920, 1080)]:
 		root.size = resolution
 		root.content_scale_size = resolution
-		await _frames(5)
+		await Frames.wait(process_frame, 5)
 		_t.eq("viewport checks actual resolution", Vector2i(root.get_visible_rect().size), resolution)
 		var view := root.get_visible_rect()
 		var plate: Rect2 = page.list_rect()
@@ -194,11 +190,11 @@ func _reach_rows(page) -> void:
 		_t.check("both columns are one width at %s" % resolution, is_equal_approx(first.size.x, second.size.x), "%s against %s" % [first.size.x, second.size.x])
 		for pad in [false, true]:
 			page.rows.values()[0].grab_focus()
-			await _frames(3)
+			await Frames.wait(process_frame, 3)
 			var reached := []
 			for id in _listed():
 				var row: Control = page.rows[id]
-				await _frames(3)
+				await Frames.wait(process_frame, 3)
 				if row.has_focus() and page._scroll.get_global_rect().encloses(row.get_global_rect()):
 					reached.append(id)
 				_t.check("Back visible at %s with %s focused" % [resolution, id], root.get_visible_rect().encloses(page.back.get_global_rect()), "view %s back %s" % [root.get_visible_rect(), page.back.get_global_rect()])
@@ -206,13 +202,13 @@ func _reach_rows(page) -> void:
 					Push.pad(root, JOY_BUTTON_DPAD_DOWN)
 				else:
 					Push.key(root, KEY_DOWN)
-			await _frames(3)
+			await Frames.wait(process_frame, 3)
 			_t.eq("all rows reachable by %s at %s" % ["pad" if pad else "keyboard", resolution], reached, _listed())
 			_t.check("navigation reaches fixed Back at %s" % resolution, page.back.has_focus())
 			_t.check("list scrolls to its final row at %s" % resolution, page._scroll.scroll_vertical > 0)
 	root.size = original
 	root.content_scale_size = original_scale
-	await _frames(5)
+	await Frames.wait(process_frame, 5)
 
 
 func _listed() -> Array:
