@@ -182,7 +182,7 @@ export const PATH_RULES = [
 export const NODE_PATH_RULES = [
   {
     name: "park prop far meshes",
-    match: /(^|\/)park\/props\/|^tools\/model_audit\.py$/,
+    match: /^(?:assets\/models|src\/world|tools\/blender)\/park\/props\/|^tools\/model_audit\.py$/,
     tests: ["scripts/far-faults.test.mjs"],
   },
   {
@@ -216,7 +216,7 @@ export const NODE_PATH_RULES = [
   {
     name: "python meters",
     match:
-      /^tools\/ace\/(?:package_core_packs|package_phase_tracks|package_music|repage)\.py$|^design-v3\/score\/check_mix\.py$/,
+      /^(?:tools\/ace\/[^/]+(?<!_test)|design-v3\/(?:score|sound)\/[^/]+|tools\/blender\/(?:anim_pilot_drop|anim_rivet_drop|render_pilot_trio))\.py$/,
     tests: ["scripts/music/python-meters.test.mjs"],
   },
   {
