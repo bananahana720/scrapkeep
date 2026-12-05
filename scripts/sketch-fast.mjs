@@ -64,6 +64,7 @@ import { checkImportStamp, godotIdentity, writeImportStamp } from "./import-stam
 import { resolveGodotBinary, withScratchGodotEnv } from "./godot-home.mjs";
 import { discoverTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
 import { packDurationShards } from "./ci/shard-plan.mjs";
+import { diffTokenStreams, lexGd } from "./token-diff.mjs";
 import { git, gitOptional } from "./lib/git.mjs";
 import { flagValue, isMain } from "./lib/cli.mjs";
 
@@ -551,6 +552,22 @@ function calledNames(text) {
   return new Set([...text.matchAll(CALLED)].map((match) => match[1]));
 }
 
+function runsAsBefore(before, after) {
+  const lines = (text) =>
+    text
+      .split("\n")
+      .map((line) => line.trimEnd())
+      .filter((line) => line !== "")
+      .join("\n");
+  return (
+    lines(before) === lines(after) &&
+    !diffTokenStreams(lexGd(before), lexGd(after)).changed &&
+    [isBot, isSolo, testTimeoutMs, testFixedFps, batchableText].every(
+      (read) => read(before) === read(after),
+    )
+  );
+}
+
 export function baseTexts(diffBase, rels, options = {}) {
   const texts = new Map();
   if (rels.length === 0) return texts;
@@ -680,6 +697,7 @@ export function selectTests(index, changed, { hub = HUB_TESTS, before = new Map(
   const hubs = [];
   const unmapped = [];
   const shards = new Map();
+  const same = [];
   let guards = null;
   const add = (test, tier, why) => {
     const prior = picked.get(test);
@@ -688,6 +706,16 @@ export function selectTests(index, changed, { hub = HUB_TESTS, before = new Map(
   if (changed.length > 0)
     for (const test of expand(index, ALWAYS)) add(test, 0, "always (content pins)");
   for (const rel of changed) {
+    if (
+      isTopLevelTest(rel) &&
+      before.has(rel) &&
+      index.files.has(rel) &&
+      runsAsBefore(before.get(rel), index.files.get(rel))
+    ) {
+      same.push(rel);
+      for (const test of testsReaching(index, rel)) add(test, 1, `reaches the changed test ${rel}`);
+      continue;
+    }
     for (const rule of PATH_RULES)
       if (rule.match.test(rel))
         for (const test of expand(index, rule.tests)) add(test, 0, `${rule.name}: ${rel}`);
@@ -736,7 +764,7 @@ export function selectTests(index, changed, { hub = HUB_TESTS, before = new Map(
             add(test, 2, `${rel} newly calls ${name}, which the stand-in ${standIn.file} lacks`);
   }
   for (const test of shards.keys()) picked.delete(test);
-  return { picked, hubs, unmapped, shards };
+  return { picked, hubs, unmapped, shards, same };
 }
 
 export function canaries(index, timings, count = CANARY_COUNT) {
@@ -1710,7 +1738,7 @@ async function main() {
     }
     const matched = resolveNamedTests(index.tests, options.tests);
     const picked = new Map(matched.map((test) => [test, { tier: 0, why: "named (--test)" }]));
-    selection = { picked, hubs: [], unmapped: [], shards: new Map() };
+    selection = { picked, hubs: [], unmapped: [], shards: new Map(), same: [] };
     lanePlan = plan({
       picked: selection.picked,
       timings,
@@ -1724,7 +1752,9 @@ async function main() {
     selection = selectTests(index, changed.godot, {
       before: baseTexts(
         diffBase,
-        changed.godot.filter((rel) => SCANNED_SCRIPT.test(rel) && index.files.has(rel)),
+        changed.godot.filter(
+          (rel) => (SCANNED_SCRIPT.test(rel) || isTopLevelTest(rel)) && index.files.has(rel),
+        ),
       ),
     });
     if (changed.godot.length > 0)
@@ -1750,6 +1780,9 @@ async function main() {
   receipt.selection = {
     hubs: selection.hubs,
     unmapped: selection.unmapped,
+    code_unchanged: selection.same.filter(
+      (test) => !selection.picked.has(test) && !selection.shards.has(test),
+    ),
     tests: Object.fromEntries([...selection.picked].map(([test, row]) => [test, row])),
     deferred_to_full_gate: lanePlan.deferred.map((row) => row.test),
     bot_shards: [...new Set([...lanePlan.bots, ...selection.shards.keys()])].sort(),
@@ -1766,6 +1799,10 @@ async function main() {
   if (selection.unmapped.length > 0)
     log(
       `no test names: ${selection.unmapped.slice(0, 8).join(", ")}${selection.unmapped.length > 8 ? ", ..." : ""}`,
+    );
+  if (receipt.selection.code_unchanged.length > 0)
+    log(
+      `${receipt.selection.code_unchanged.length} changed tests run as on the base (same code and smoke header), not run: ${receipt.selection.code_unchanged.join(", ")}`,
     );
   if (options.dryRun) {
     for (const row of [...lanePlan.parallel, ...lanePlan.solo])
