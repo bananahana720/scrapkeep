@@ -3,12 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-# C13 limits. The asset: 1,200 T / 3 D ceiling for the whole moving assembly (body plus the
-# hoop), opaque; the crew inside the 0.8 m collider footprint and the 2.2 m capsule's height, the
-# hoop centred 2.2 m over the origin (the base torus seat) within 1.12 m of its centre. The base
-# contract: the thrower's collider, hitbox, throw timing, damage and projectile constants are the
-# values bola_thrower.gd had before the dressing swap, except the wind-up, raised from 0.5 to TELL_FLOOR 0.6.
-const CEILING_T := 4200  # polished 2026-10-18 (tools/blender/POLISH.md); was 1200
+const CEILING_T := 4200
 const CEILING_D := 3
 const CREW_R := 0.8
 const Y_BOTTOM := -1.1
@@ -152,7 +147,6 @@ func _check_shape(bola: Node3D) -> void:
 		if absf(v.x) > 0.95:
 			ends += 1
 	_check(ends > 0, "the two weighted ends stand proud of the ring")
-	# Nothing crosses the opening: no vertex of the loop lies inside the ring's inner edge (0.65 m).
 	var crossing := 0
 	for v in loop.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX] as PackedVector3Array:
 		if Vector2(v.x, v.z).length() < 0.6:
@@ -160,8 +154,6 @@ func _check_shape(bola: Node3D) -> void:
 	_check(crossing == 0, "nothing crosses the loop's opening (%d vertices inside 0.6 m)" % crossing)
 
 
-# The resting body is Fleet oxide (RUST); the hit flashes through the existing event
-# (enemy.flash() sets _flash, _update_flash lerps _material from _base_color).
 func _check_paint(bola: Node3D) -> void:
 	var body := bola.find_child("BolaThrowerBody", true, false) as MeshInstance3D
 	var found := false
@@ -185,10 +177,7 @@ func _check_paint(bola: Node3D) -> void:
 		"a second thrower's flash leaves this one's body unlit")
 
 
-# Pose: the loop whirls faster through WARN, easing with the existing warning clock, about its
-# own ring axis; that axis stays exposed (horizontal component on both the z and x view lines) at
-# rest, through the wind-up and in flight, so the opening reads from front, side and rear cameras.
-const OPEN_MIN := 0.45  # |axis.x| and |axis.z| at least this: the opening is >= 45% of face-on on each camera line
+const OPEN_MIN := 0.45
 
 
 func _axis(loop: Node3D) -> Vector3:
@@ -226,7 +215,6 @@ func _check_pose(bola: Node3D) -> void:
 			still_open = false
 	_check(still_open, "the ring axis stays exposed through 40 wind-up whirl steps")
 	bola.phase = bola.Phase.ROAM
-	# In flight the loop is top_level and keeps the enemy-frame seat it left with.
 	bola._take_flight()
 	for i in 10:
 		bola._pose()

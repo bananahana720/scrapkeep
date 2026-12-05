@@ -1,17 +1,6 @@
 # smoke: timeout=300s (eight fixed-90-fps children of 20 s, bounded parallel batches)
 extends SceneTree
 
-# The item fuzzer's smoke slice (DESIGN-V2 section 7): 8 seeds x 20 s of tools/item_fuzz.gd
-# at --fixed-fps 90, so it runs faster than real time. Each seed runs in its own isolated child
-# process with bounded concurrency (SMOKE_CHILD_JOBS or up to 4 at a time), its own --out dir,
-# and its own HOME/XDG dirs so seeds stay isolated while finishing in a fraction of serial wall
-# time. The full 200 x 90 s run is the tool's job, not this test's.
-#
-# It fails on a hard invariant (a non-finite number, a bolt over the cap, a slot past its
-# charge ceiling or under the cooldown floor, a trigger firing twice in one pass, damage
-# reduction past its cap). Speed and kill outliers, stalls and slow ticks are anomalies
-# for HAPPY-ACCIDENTS.md, printed but not failed.
-
 const SEEDS: Array[int] = [1, 2, 3, 4, 5, 6, 7, 8]
 const SECONDS := 20
 const DEFAULT_CONCURRENCY := 4
@@ -171,7 +160,6 @@ func _run() -> void:
 				hard.append("seed %d %s %s" % [int(a["seed"]), a["kind"], a["reading"]])
 			else:
 				soft.append("seed %d %s %s" % [int(a["seed"]), a["kind"], a["reading"]])
-	# Mirror item_fuzz.gd cross-seed outlier detection across all 8 seeds.
 	var buckets := {}
 	for r in runs:
 		var key := int(r["size"]) / 3
@@ -198,9 +186,6 @@ func _run() -> void:
 		covered[k] = true
 	for k in injected:
 		covered[k] = true
-	# No wall clock decides this verdict: the seed list and --seconds are fixed, a seed
-	# ends on physics ticks (the tool sets SimClock.ticks), and the tool's one wall-clock
-	# read only feeds the soft frame_time anomaly.
 	var code := 0 if all_ok else (worst_code if worst_code != 0 else 1)
 	_report("fuzz slice ran", code == 0 and runs.size() == SEEDS.size() and not script_error and seconds_ok,
 		"exit %d, %d seed records of %d s each, script error %s, every seed ran its span %s" % [code, runs.size(), SECONDS, script_error, seconds_ok])

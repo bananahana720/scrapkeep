@@ -1,8 +1,5 @@
 extends SceneTree
 
-# GP6: every roster kind idles between attacks and breaks apart when it dies, from one
-# WindupRows row. The idle moves the model pivot only and stops for the wind-up; the
-# scatter outlives the enemy without moving its died tick, and frees itself.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -14,9 +11,6 @@ const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const T := preload("res://tests/support/t.gd")
 const Comfort := preload("res://src/core/comfort.gd")
 const SCENE_KINDS := ["chaser", "mag_trapper", "winch_drone"]
-# Coordinator call 2026-10-18: the death range below (3 to 8 parts, 0.4 to 0.7 s) is for
-# full enemy bodies. These kinds are sub-parts of another enemy, so their death is checked
-# for a valid style only. Each entry names its reason.
 const DEATH_SUB_PARTS := {
 	"splitter_pod": "a Splitter sub-part that pops, not a full enemy body",
 }
@@ -60,14 +54,8 @@ func _spawn(kind: String, index: int):
 	return enemy
 
 
-# Coordinator call 2026-10-18: a closed roster pose may live on the enemy's own body (its
-# `_pose` read, WIRE-OR-CUT.md) instead of in WindupPoses. The body counts only if its
-# behaviour script overrides `_pose` with real work, or names the pose id where it draws it
-# (prop_crew.gd's e31_prop_kicked). An inherited or empty `_pose` does not count, so a row
-# whose pose neither WindupPoses nor its body provides still fails.
 func _body_owns_pose(owner: String, pose: String) -> bool:
 	var path := String(Roster.ROWS.get(owner, {}).get("script", "res://src/combat/%s.gd" % owner))
-	# 2026-10-23: the rogue fleet machines share one script (combat/rogue.gd).
 	if owner.begins_with("rogue_"):
 		path = "res://src/combat/rogue.gd"
 	if not FileAccess.file_exists(path):
@@ -88,9 +76,7 @@ func _body_owns_pose(owner: String, pose: String) -> bool:
 	return false
 
 
-# GP6-1: the ranges are the brief's, written here and not read from EnemyMotion.
 func _rows() -> void:
-	# 2026-10-23: plus one row per rogue fleet machine (combat/rogue.gd ROWS).
 	_t.eq("every roster kind has a row", WindupRows.ROWS.size(), Roster.ROWS.size() + 3)
 	for kind in WindupRows.ROWS:
 		var spec: Dictionary = WindupRows.ROWS[kind]
@@ -106,7 +92,6 @@ func _rows() -> void:
 			and float(death.seconds) >= 0.4 and float(death.seconds) <= 0.7))
 		_t.check("GP6-1 death " + kind, death_ok, str(death) + ("" if not DEATH_SUB_PARTS.has(kind) else " (full-body range exempt: %s)" % DEATH_SUB_PARTS[kind]))
 	_t.check("GP6-1 vault", WindupRows.ROWS.vault.idle.style == "tick" and WindupRows.ROWS.vault.death.style == "collapse", "vault ticks and collapses")
-	# Every concrete roster attack pose has a whole-body pose, and nothing names a pose no row has.
 	var named := {}
 	var missing: Array = []
 	for id in EventKinds.ATTACK_ROWS:
@@ -134,8 +119,6 @@ func _shapes(enemy) -> Array:
 	return out
 
 
-# GP6-2: the idle moves the pivot inside the row's amplitude (beside a walking kind's gait), the colliders never move, and every
-# frame with an open attack has a zero idle offset.
 func _idle_scene() -> void:
 	var enemies: Array = []
 	for i in SCENE_KINDS.size():
@@ -158,7 +141,6 @@ func _idle_scene() -> void:
 			var turned: float = enemy.reaction_pivot.transform.basis.get_rotation_quaternion().angle_to(Quaternion.IDENTITY)
 			if enemy.winding_up():
 				windup_frames += 1
-				# The offset fades over IDLE_FADE_OUT (never up), then holds at zero.
 				var faded: bool = windup_frames > 20
 				windup_zero = windup_zero and (not faded or (origin == Vector3.ZERO and enemy.idle_offset == Vector3.ZERO)) and origin.length() <= float(WindupRows.ROWS[SCENE_KINDS[i]].idle.amplitude) + 0.0001
 				if i == 0:
@@ -166,7 +148,6 @@ func _idle_scene() -> void:
 			elif i == 0 and windup_frames > 0 and turned > 0.01:
 				released = true
 			else:
-				# A walking kind's pivot also carries its gait (enemy_gait_test), so read its idle's own offset.
 				var idle: Vector3 = enemy.idle_offset if enemy._gait != null else origin
 				peaks[i] = maxf(peaks[i], idle.length())
 				inside[i] = inside[i] and idle.length() <= float(WindupRows.ROWS[SCENE_KINDS[i]].idle.amplitude) + 0.0001
@@ -175,7 +156,6 @@ func _idle_scene() -> void:
 		_t.check("GP6-2 idle " + SCENE_KINDS[i], inside[i] and peaks[i] > amp * 0.5, "peak %.4f m within %.3f m" % [peaks[i], amp])
 		_t.check("GP6-2 collider " + SCENE_KINDS[i], _shapes(enemies[i]) == shapes[i], "collision shapes keep their local transforms")
 	_t.check("GP6-2 wind-up holds", windup_zero and windup_frames > 0, "%d open-attack frames, offset faded to zero" % windup_frames)
-	# ATTACK_ROWS E01 e01_brace_back: the chaser leans back into its lunge, then snaps through it.
 	_t.check("GP6-2 wind-up leans into its pose", lean > deg_to_rad(8.0), "peak lean %.1f deg" % rad_to_deg(lean))
 	_t.check("GP6-2 strike snaps through its release", released)
 	_t.check("GP6-2 release settles to rest", enemies[0].reaction_pivot.transform.basis.is_equal_approx(Basis.IDENTITY) or enemies[0].winding_up(),
@@ -188,9 +168,6 @@ func _scatter_of(parent: Node) -> Array:
 	return parent.get_children().filter(func(n): return n.get_script() == EnemyMotion)
 
 
-# GP6-3 and GP6-4: the killing tick emits died and queues the enemy, as before; the
-# scatter has the row's pieces, lands on the floor a grounded body stood on, and is gone within
-# its life (the row's seconds plus the landing rest) plus one frame.
 func _death(kind: String, index: int, label: String) -> void:
 	var enemy = _spawn(kind, index)
 	await _frames(2)
@@ -208,7 +185,6 @@ func _death(kind: String, index: int, label: String) -> void:
 	if scatter == null:
 		return
 	var ref: WeakRef = weakref(scatter)
-	# A grounded body's pieces land and rest before they go (W1-86); life() is the row's seconds plus that rest.
 	var limit := ceili(float(scatter.life()) * Engine.physics_ticks_per_second) + 1
 	var under := 0
 	var frames := 0
@@ -234,7 +210,6 @@ func _death(kind: String, index: int, label: String) -> void:
 	var shrinks := sizes.size() >= 4
 	for i in range(1, sizes.size()):
 		shrinks = shrinks and sizes[i] <= sizes[i - 1] + 0.0001
-	# Full size through the first third of its life (SHRINK starts at the half), nearly gone at the end.
 	var third: float = sizes[sizes.size() / 3] if shrinks else -1.0
 	_t.check(label + " pieces shrink away " + kind, shrinks and sizes[0] > 0.99 and third > 0.99 and sizes[sizes.size() - 1] < 0.2 and faded == 0,
 		"first %.2f, a third in %.2f, last %.2f of full size over %d ticks; %d faded piece samples" % [sizes[0] if not sizes.is_empty() else -1.0, third, sizes[sizes.size() - 1] if not sizes.is_empty() else -1.0, sizes.size(), faded])

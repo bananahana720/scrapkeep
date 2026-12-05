@@ -3,14 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-# C16 limits. The asset: 1,200 T / 3 D ceiling for the whole moving assembly (body plus the
-# runtime net box), opaque except the net plane itself, inside the envelope of the base masts
-# and crew, widened for the outward stays and the mast insulators.
-# The base contract: the netcaster's collider, net geometry, timing and field constants are the
-# values netcaster.gd had before the dressing swap. The net window (the hostile plane, 2.4 x 1.6 m
-# at y 0.8..2.4, z -0.3) stays clear of decorative mesh: masts stand at x +-1.2 with radius
-# <= 0.1, so the clear span is |x| < 1.09 (1.1 less a rounding margin), and the slab is z -0.4..-0.2.
-const CEILING_T := 7600  # polished 2026-10-18 (tools/blender/POLISH.md); was 1200
+const CEILING_T := 7600
 const CEILING_D := 3
 const X_MIN := -1.7
 const X_MAX := 1.7
@@ -50,7 +43,6 @@ func _mat_of(mi: MeshInstance3D, s: int) -> Material:
 	return mat
 
 
-# Tris, draws, and alpha found on any mesh other than `net` (the actual hostile plane).
 func _measure(node: Node, net: Node = null) -> Dictionary:
 	var tris := 0
 	var draws := 0
@@ -86,7 +78,6 @@ func _bounds(node: Node3D, skip: Node = null) -> Dictionary:
 	return {"lo": lo, "hi": hi}
 
 
-# Decorative triangles whose bounding box overlaps the net window (conservative).
 func _window_hits(node: Node3D, net: Node) -> int:
 	var hits := 0
 	for m in node.find_children("*", "MeshInstance3D", true, false):
@@ -184,8 +175,6 @@ func _run() -> void:
 	quit(0 if failures == 0 else 1)
 
 
-# Two separated masts 2.4 m apart: the decor reaches at least 2.5 m at both mast axes (x +-1.2).
-# Intrusion into the gap between them is caught separately, inside the net window, by _window_hits.
 func _check_masts(caster: Node3D) -> void:
 	var left := _decor_top(caster, -1.2)
 	var right := _decor_top(caster, 1.2)
@@ -207,8 +196,6 @@ func _decor_top(caster: Node3D, x: float) -> float:
 	return top
 
 
-# The only pose is the existing one: the net shows while roaming and warning, and hides in the
-# live phase (the raised field is the net). It adds no clock, and the decor never moves.
 func _check_pose(caster: Node3D, net: Node3D) -> void:
 	var body := caster.find_child("Body", true, false) as Node3D
 	var rest: Transform3D = body.transform
@@ -224,7 +211,6 @@ func _check_pose(caster: Node3D, net: Node3D) -> void:
 		"roam: the net shows again and the body never moved")
 
 
-# The resting body is Fleet oxide (RUST); a hit flashes through the existing event.
 func _check_paint(caster: Node3D) -> void:
 	var body := caster.find_child("Body", true, false) as MeshInstance3D
 	var mat: StandardMaterial3D = null

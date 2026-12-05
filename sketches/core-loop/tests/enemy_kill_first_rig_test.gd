@@ -1,10 +1,4 @@
 extends SceneTree
-# Kill-first rigs (tools/blender/world_one/kill_first_rig.py and kill_first_motion.py): each
-# special's GLB carries one skeleton that skins every mesh, and the clips its sounds are timed
-# to (design-v3/sound/specials.py on PR #12). Checks the clip names and lengths the behaviour
-# units will seek by, that each tell starts from rest on its first frame (the sound is full on
-# frame one, so nothing may jump), that each tell and break actually moves the body, and that
-# loop clips close on their first pose.
 
 const T := preload("res://tests/support/t.gd")
 const BEAT := 60.0 / 129.0
@@ -39,7 +33,6 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-# Every bone's posed origin and scale, in skeleton space, after seeking `clip` to `at`.
 func _pose(player: AnimationPlayer, rig: Skeleton3D, clip: String, at: float) -> Array:
 	rig.reset_bone_poses()
 	player.play(clip)
@@ -94,7 +87,6 @@ func _check(path: String, spec: Dictionary) -> void:
 		var ok := player.has_animation(clip)
 		t.check(label + " has " + clip, ok)
 		if ok:
-			# Clips are 30 fps; a length within one frame of the sound's keeps the cue in sync.
 			t.near(label + " " + clip + " length", player.get_animation(clip).length, clips[clip], FRAME + 0.001)
 	var rest := _rest(rig)
 	if spec.tell != "":

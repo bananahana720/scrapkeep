@@ -1,8 +1,5 @@
 extends SceneTree
 
-# PLANT --plant-deployed -> [W1-126 one disc seats at the committed centre]
-# PLANT --plant-floating -> [W1-126 one disc seats at the committed centre]
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -13,13 +10,9 @@ const SPIN := TAU * 1.25
 const FRAMES := 430
 # quirk: Godot stores transforms in float32, so a pose read back is this close to the value written.
 const TOLERANCE := 0.0001
-# The stack's top face and the top disc's thickness, in stack space (enemy_mag_trapper.py).
 const STACK_TOP := 0.6
 const DISC_HALF := 0.1
-# The deployed disc's lowest point rests on the terrain under it to this distance; it is a mesh
-# bound against a terrain height, so neither number comes from the code that places the disc.
 const SEAT_TOLERANCE := 0.05
-# The casing is seated along the slope's normal, which moves its middle sideways a little.
 const CENTRE_TOLERANCE := 0.1
 const FLOAT_PLANT := 0.5
 
@@ -52,8 +45,6 @@ func _boot() -> void:
 	_game.run.set_max_hp(99999.0)
 	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
 	await _frames(3)
-	# Pin the target for exact paired traces; RigidBody contact ordering can vary
-	# between sequential game instances. The enemy still runs real physics and attacks.
 	_game.player.set_frozen(true)
 	for enemy in get_nodes_in_group("enemy"):
 		enemy.free()
@@ -63,14 +54,12 @@ func _spawn(enabled := true):
 	var at: Vector3 = _game.player.ball_position() + Vector3(15.0, 0.0, 0.0)
 	var enemy = _game.combat.spawn_enemy("mag_trapper", _game.ctx.terrain.drop_point(at.x, at.z, 1.8))
 	enemy.hp = 100000.0
-	enemy._strafe = 1.0 # Counter handedness uses instance id, so pin it in both runs.
+	enemy._strafe = 1.0
 	enemy.windup_pose_enabled = enabled
 	enemy._rest = 0.0
 	return enemy
 
 
-# The lowest vertex of a mesh node in world space. A tilted disc's AABB corner hangs below the disc
-# itself, so the box would call a seated disc sunk.
 func _lowest_point(node: MeshInstance3D) -> Vector3:
 	var low := Vector3(0.0, INF, 0.0)
 	for vertex in node.mesh.get_faces():
@@ -121,7 +110,6 @@ func _samples() -> void:
 	_test.check("WG-1 monotonic travel", monotonic, "101 samples of lift, lean and unwrapped spin")
 	var measured: float = (enemy.transform.affine_inverse() * parts[1].global_position - enemy._stack.position - rest).length()
 	_test.check("WG-2 enemy-space travel", measured >= 0.35, "top disc %.6f m from rest" % measured)
-	# Rest must not depend on the last pose, even when the clock goes backwards.
 	enemy.phase = 0
 	enemy._pose()
 	_test.check("WG-1 rest transforms", _rest(enemy), "both nodes at exact rest")
@@ -166,8 +154,6 @@ func _trace(enabled: bool) -> Array:
 		var tele = enemy.telegraph()
 		var tele_data: Array = [] if tele == null else [tele.global_transform, tele.descriptor(), tele.progress, tele.age, tele.warn_seconds, tele.speed, tele._flashed]
 		trace.append([enemy.global_position, enemy.velocity, shape.transform, shape.global_transform, tele_data, enemy.phase, enemy.last_warn])
-		# The base notification can restore the pivot after a bad pose write. Inspect
-		# immediately after re-evaluating this same clock, before that restoration.
 		enemy._pose()
 		if enabled:
 			pivot_identity = pivot_identity and enemy.reaction_pivot.transform == Transform3D.IDENTITY
@@ -204,8 +190,6 @@ func _trace(enabled: bool) -> Array:
 		var delta := 999
 		if not full_frames.is_empty() and not _strike_frames.is_empty():
 			delta = int(full_frames[0]) - int(_strike_frames[0])
-			# The warn tick just before release has a clock a float32 ulp short of warn_seconds, so its pose is
-			# full to within TOLERANCE; any earlier warn tick at full pose is a fault.
 			for i in full_frames.size():
 				if warn_full[i] and int(full_frames[i]) < int(_strike_frames[0]) - 1:
 					pre_release_full = true
@@ -263,7 +247,6 @@ func _invariance() -> void:
 	_game = null
 	var enabled := await _trace(true)
 	var control := await _trace(false)
-	# Compare strike events relative to each trace's first physics frame.
 	var event_a: Array = enabled.pop_back()
 	var event_b: Array = control.pop_back()
 	var attacks_equal := event_a == event_b and not event_a.is_empty()
@@ -298,7 +281,6 @@ func _live_pit():
 func _interruptions() -> void:
 	await _boot()
 	var enemy = await _half_windup()
-	# Real combat ram knocks above Counter.INTERRUPT and drives the existing reaction.
 	var row: Dictionary = EventKinds.impact("ram")
 	_game.combat.deal_hit(enemy, "ram", 1.0, Vector3.RIGHT, row["knock"], "", "", "ram")
 	var pivot_during_warn: Transform3D = enemy.reaction_pivot.transform
@@ -317,14 +299,11 @@ func _interruptions() -> void:
 	enemy = await _half_windup()
 	var ball_rest: Vector3 = _game.player.ball_position()
 	_game.player.body().global_position = enemy.global_position - Vector3.RIGHT * 2.0
-	# Use the actual landing callback, including its shockwave and combat strike route.
 	_game.player._finish_landing(enemy, 30.0)
 	await _frames(27)
 	_test.check("WG-4 harpoon smash", enemy.phase == 0 and _rest(enemy), "within 0.3 s of the real smash landing callback")
 	enemy.free()
 	_game.player.body().global_position = ball_rest
-	# Destruction removes the posed nodes, rather than leaving a detached posed mesh. It must hold
-	# at half wind-up (the disc hoisted) and with the pit live (the disc thrown into it).
 	for phase in ["half wind-up", "live pit"]:
 		for action in ["queue_free", "death", "retry"]:
 			enemy = await _half_windup() if phase == "half wind-up" else await _live_pit()
@@ -365,8 +344,6 @@ func _run() -> void:
 	quit(_test.verdict())
 
 
-# PC-3: the mast between the stack and the lifted disc. Its foot sits in the stack's top disc and
-# its head reaches into the lifted disc, at progress 0.5 and 1.
 func _link(enemy) -> void:
 	var link: MeshInstance3D = enemy.find_child("MagTopLink", true, false)
 	var disc: Node3D = enemy.find_child("MagTopDisc", true, false)

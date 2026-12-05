@@ -7,16 +7,6 @@ const PartOffers := preload("res://src/build/part_offers.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 
-# Seven evolutions: part pairs (Synergies.EVOLUTIONS) that become an Evolved part, the top rung
-# of the ladder. Since the systems audit fold (11 Nov 2026) an evolution is its own rule, apart
-# from the maker tricks. Holding one ingredient does nothing; holding both gains the Evolved part
-# once, announced as part_gained with source "evolution" at rarity evolved; the Evolved effect is
-# measurable; the part list holds it, so a restore keeps it; a missing ingredient puts it
-# dormant; and no pool or roll ever offers an Evolved part. The first four fold numbers, so their
-# effect and dormancy read off the sheet. The three verb evolutions (Parts.VERB_EVOLVED, W45-B2
-# U8) fold nothing; their verbs are proved live in w45_evolutions_test, and here their effect is
-# Synergies.evolved_live, the one call combat reads, which must be off while dormant.
-
 const CASES := [
 	{"into": "breaker_drive", "parts": ["double_feed", "hot_rivets"]},
 	{"into": "bladestorm_rotor", "parts": ["spiral_wave", "loose_trigger"]},
@@ -27,7 +17,6 @@ const CASES := [
 	{"into": "fault_hammer", "parts": ["echo_locator", "brace_frame"]},
 ]
 
-# Every ingredient of every evolution, held on the even seeds of the never-rolls sweep.
 const INGREDIENTS := ["double_feed", "hot_rivets", "spiral_wave", "loose_trigger", "focus_lens", "live_line", "arc_coil",
 	"drop_weight", "cross_split", "pin_setter", "frost_barb", "rime_rounds", "echo_locator", "brace_frame"]
 
@@ -100,16 +89,12 @@ func _check_table() -> void:
 		"shared %s; unknown %s" % [shared_found, unknown_found])
 
 
-# A number evolution must fold something; a verb evolution must fold nothing and add no shot
-# bit, since its rule lives in combat.
 func _row_shape_ok(into: String, d: Resource) -> bool:
 	if into in Parts.VERB_EVOLVED:
 		return d.punch == 0.0 and d.mods.is_empty() and d.patterns.is_empty() and d.elements.is_empty() and int(d.bits) == 0
 	return not d.percentage_only()
 
 
-# The measure of an evolution: the sheet's knob product and spiral level and its punch for a
-# number evolution; whether combat reads it live for a verb evolution.
 func _verb(into: String) -> bool:
 	return into in Parts.VERB_EVOLVED
 
@@ -148,7 +133,6 @@ func _check_case(c: Dictionary) -> void:
 			"knob product plus spiral level %.3f to %.3f, punch %.1f to %.1f" % [before, after, punch_before, _build.punch_bonus()])
 	run.add_part("rivet_plating", "test")
 	_report(into + " not granted twice", run.parts.count(into) == 1 and _evolved_gains(into).size() == 1, "after another part, held %d" % run.parts.count(into))
-	# A restore puts the part list back, and the sheet derived from it with the evolved state.
 	run.snapshot(Vector3.ZERO, Vector3.ZERO, 0.0)
 	var sheet_before: Dictionary = {"mods": _build.sheet.mods.duplicate(), "patterns": _build.sheet.patterns.duplicate(), "punch": _build.sheet.punch}
 	run.add_part("magnet_spool", "test")
@@ -157,15 +141,11 @@ func _check_case(c: Dictionary) -> void:
 	var sheet_after: Dictionary = {"mods": _build.sheet.mods, "patterns": _build.sheet.patterns, "punch": _build.sheet.punch}
 	_report(into + " retry keeps it", run.parts.count(into) == 1 and sheet_before == sheet_after and _evolved_gains(into).size() == 1,
 		"after restore and recompute held %d, sheet equal %s, still one evolution gain" % [run.parts.count(into), sheet_before == sheet_after])
-	# Rule: an Evolved part stays in the list but is dormant while an ingredient is missing;
-	# regaining the ingredient wakes it without a second grant.
 	run.parts.erase(c["parts"][1])
 	_build.recompute()
 	var dormant: bool = _build.sheet.punch < sheet_before["punch"] + 0.01 and into in run.parts
 	var dormant_mods_lower: bool = _build.weapon_mod("weapon_damage") * _build.weapon_mod("weapon_rate") + float(_build.pattern_level("spiral_wave")) < after - 0.01
 	if _verb(into):
-		# A verb evolution's ingredients may fold their own numbers, so the sheet can move either way;
-		# what goes dormant is the one call combat reads.
 		dormant_mods_lower = not Synergies.evolved_live(into, run.parts)
 	run.add_part(c["parts"][1], "test")
 	var woke: bool = Synergies.evolved_live(into, run.parts)

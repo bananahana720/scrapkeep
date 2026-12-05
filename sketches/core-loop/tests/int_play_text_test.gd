@@ -6,19 +6,6 @@ const FieldNotes := preload("res://src/ui/field_notes.gd")
 const StageDefs := preload("res://tests/doubles/two_world_defs.gd").FirstWorld
 const EventView := preload("res://src/world/event_view.gd")
 
-# The words Andrew reads in play (FIXWAVE spine, build and world minors), checked on
-# the real title screen, field notes, HUD and stage-1 world of a non-calm run:
-#   - the title and the notes teach the demo's objective: Wardens and their guard, three
-#     stages, then Admiral Brindle; the notes cover the arena's R and T;
-#   - an undiscovered codex card prints its clue once;
-#   - a lost event toasts as a loss, a passed or won one adds no "over" toast;
-#   - a stage's resting weather (announced with no lead) toasts no "incoming";
-#   - the vault carries a prompt naming its rare part, bonus core and plating, and the
-#     event sign names the bonus core;
-#   - stage 3's hint says when the magnet can be shot.
-
-# Legacy three-stage wording and event signs use the event-enabled double.
-# F6 2026-10-04: the stage 3 hint is the posture line, not the magnet lesson.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -95,7 +82,6 @@ func _check_toasts() -> void:
 	var lost := after_lost.filter(func(t): return String(t).begins_with("Surge Run lost"))
 	_report("lost event toast", after_quiet == before and lost.size() == 1 and not after_lost.any(func(t): return String(t).ends_with(" over")),
 		"passed and won ends added %d toasts; a lost Surge Run toasts %s" % [after_quiet.size() - before.size(), lost])
-	# "incoming" is a warning: the stage's resting weather is announced with no lead and warns of nothing.
 	hud.clear_toasts()
 	_game.events.event_announced.emit("dawn_still", 0.0, Vector3.INF)
 	var resting: Array = hud.toast_texts()

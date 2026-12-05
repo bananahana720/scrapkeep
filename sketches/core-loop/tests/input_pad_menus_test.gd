@@ -59,12 +59,10 @@ func _run() -> void:
 	var flow = _game.flow
 	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
-	# S5-1
 	var want_accept := ["key:%d" % KEY_ENTER, "key:%d" % KEY_KP_ENTER, "key:%d" % KEY_SPACE, "pad:%d" % JOY_BUTTON_A]
 	want_accept.sort()
 	_t.eq("S5-1 ui_accept", _kinds("ui_accept"), want_accept)
 	_t.eq("S5-1 ui_cancel", _kinds("ui_cancel"), ["key:%d" % KEY_ESCAPE, "pad:%d" % JOY_BUTTON_B])
-	# S5-3: overlays first, with the title untouched.
 	_t.eq("S5-3 title", flow.state_name(), "title")
 	_t.eq("S5-3 A with nothing focused is Space", _game.pad_screen_key(_pad(JOY_BUTTON_A)), KEY_SPACE)
 	for page in ["toggle_help", "toggle_achievements"]:
@@ -88,24 +86,19 @@ func _run() -> void:
 		Push.pad(root, JOY_BUTTON_A)
 		await _frames(2)
 		_t.eq("S5-3 A presses the focused title button", presses[0], 1)
-	# Leave the title with nothing focused before class select.
 	if _focus() != null:
 		_focus().release_focus()
-	# S5-4: class select with a locked second pilot.
 	var rivet: Resource = flow.classes[1]
 	var locked_def := ClassDef.make({"id": rivet.id, "display_name": rivet.display_name, "starter": false})
 	for prop in ["role", "species", "pitch", "weapon_id", "movement_id", "special_id", "smash_id", "color", "shape", "motif", "sound", "bible_home", "synergy_hooks"]:
 		locked_def.set(prop, rivet.get(prop))
 	flow.classes[1] = locked_def
-	# Sable is the only starter now: earn every non-starter but the second so only the second card is locked.
 	for i in range(2, flow.classes.size()):
 		_game.ctx.profile.unlock_pilot(flow.classes[i].id)
-	# A card draws its paint row only once the profile owns a paint beyond the starters (wave 36).
 	_game.ctx.profile.unlock_cosmetic("paint_any_night")
 	flow.open_class_select()
 	_game.screens._on_flow_changed("class_select")
 	await _settle(0.7)
-	# PF-40: pilot select opens on the first pilot the profile can take, so its key words are up from the start.
 	var opened: Array = _game.screens.class_cards()
 	_t.check("S5-4 pilot select opens on the first unlocked card", not opened[0].locked and opened[0].has_focus(), "focus %s" % _focus())
 	Push.pad(root, JOY_BUTTON_DPAD_RIGHT)
@@ -140,13 +133,11 @@ func _run() -> void:
 	Push.pad(root, JOY_BUTTON_A)
 	await _frames(3)
 	_t.check("S5-4 d-pad right then A starts that pilot", flow.in_play() and _game.run.class_id() == third, "state %s class %s want %s" % [flow.state_name(), _game.run.class_id(), third])
-	# S5-2: play holds no focus and a pad A in play presses nothing.
 	await _frames(2)
 	_t.check("S5-2 no focus after class select into play", _focus() == null, "focus %s" % _focus())
 	Push.pad(root, JOY_BUTTON_A)
 	await _frames(2)
 	_t.check("S5-2 a pad A in play changes no screen", flow.in_play(), "state %s" % flow.state_name())
-	# S5-5: dead and summary.
 	_game.run.damage(99999.0, "test")
 	await _frames(12)
 	_t.eq("S5-5 dead", flow.state_name(), "dead")
@@ -171,7 +162,6 @@ func _run() -> void:
 	_game.screen_key(_game.pad_screen_key(_pad(JOY_BUTTON_A)))
 	_t.check("S5-5 A on the summary starts a new run", flow.in_play(), "state %s" % flow.state_name())
 	_t.check("S5-2 no focus after a new run", _focus() == null, "focus %s" % _focus())
-	# S5-6: the upgrade pick and the counter's talk.
 	var ws = _game.get_node("Workshop")
 	ws.armed = true
 	_game.run.damage(99999.0, "test")
@@ -186,7 +176,6 @@ func _run() -> void:
 	var offered: Array = tree.offered(tree.class_id, tree.path().size() + 1)
 	if ws.pick.is_open():
 		var before: Array = tree.path()
-		# The pick focuses card 0 as it opens, so the guard must hold with focus already there.
 		Push.pad(root, JOY_BUTTON_A)
 		await _frames(2)
 		_t.check("S5-6 a first A focuses card 0 and picks nothing", ws.pick.is_open() and picks[0].has_focus() and tree.path() == before, "open %s path %s" % [ws.pick.is_open(), tree.path()])
@@ -195,7 +184,6 @@ func _run() -> void:
 		_t.check("S5-6 a second A picks it", not ws.pick.is_open() and tree.path().size() == before.size() + 1, "path %s" % [tree.path()])
 		await _frames(2)
 		_t.check("S5-2 no focus after the pick closes", _focus() == null, "focus %s" % _focus())
-	# Moving focus is a deliberate press, so the A after it picks at once.
 	var spare = ws.pick.get_script().new()
 	root.add_child(spare)
 	var chosen := []
@@ -217,16 +205,11 @@ func _run() -> void:
 	ws.close_counter()
 	await _frames(3)
 	_t.check("S5-2 no focus after the counter closes", _focus() == null, "focus %s" % _focus())
-	# At Moss's hatch with the counter closed, Y is the play verb (interact), so it does not
-	# also talk. The talk key is shown by hand for the ball standing there; the push is
-	# read at once, before the next frame recomputes it.
-	# 2026-10-04: the zone-entry exchange (wave 4, C5) answers interact, so end it first.
 	ws.bubble.dismiss_exchange()
 	var beat_closed: String = ws.bubble.text
 	ws.talk.visible = true
 	Push.pad(root, JOY_BUTTON_Y)
 	_t.check("S5-6 Y with the counter closed does not talk", ws.bubble.text == beat_closed, "bubble \"%s\" was \"%s\"" % [ws.bubble.text, beat_closed])
-	# S5-7: field notes.
 	_t.check("S5-7 notes start hidden", not _game.notes_held(), "")
 	root.push_input(_pad(JOY_BUTTON_BACK))
 	await _frames(2)

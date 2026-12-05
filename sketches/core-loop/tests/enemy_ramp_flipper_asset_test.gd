@@ -1,15 +1,7 @@
-# 2026-10-12, W13 smoke triage: class c re-pin for 5b903a3, bbe53ec, 17429d6.
-# counter.gd SHA256 56b1e9fd180b0c5c06ba67013011c12a26d6f6f1989cb6c140620334b06f0cca -> 5e3d17ed123286ed2c22808f3051a76d450e56697828d7277cef3b8f0af7c554; merged pack stagger, rename and shared-recovery changes.
 extends SceneTree
 
 const Palette := preload("res://src/core/palette.gd")
 const GLB := "res://assets/models/world_one/enemy_ramp_flipper.glb"
-# 2026-10-23 w19 Spillway roster: the sluice flap's speed ride (RIDE_KICK, RIDE_TIER, _ride) and its
-# codex discovery, design-v3/SPILLWAY-ROSTER.md; was f81182dc.
-# 2026-11-24 W46-ANIM-VFX-FLAIR: eased deploy/kick/fold plate pose (DEPLOY_S, KICK_S, FOLD_S, _fold_t)
-# and presentation VFX bursts in _commit/_go_live; gameplay mechanics unchanged; was 494ee927.
-# 2026-11-24 W47-E3: Catapult Double-Snap secondary (0.65 s double-ratchet steeper kicker when
-# approaching >= FAST; Jump on double-snap = +12 m/s forward boost + instant Blazing tier); was 7a672f2f.
 const BASE_MECHANIC_SHA := "6940664f8514936d98b1330839fcf283143385a43d4b817df1701328898a6156"
 const BASE_CONSTS := {"PLATE_RADIUS": 3.6, "LEAD": .9, "TILT": .35, "FLING_UP": 30.0,
 	"FLING_SIDE": 22.0, "RIDE_UP": 9.0, "HP": 45.0}
@@ -59,7 +51,6 @@ func _check(ok: bool, label: String) -> void:
 
 
 func _mat(mi: MeshInstance3D, s: int) -> Material:
-	# Whole-mesh override has priority over surface overrides in Godot.
 	if mi.material_override != null:
 		return mi.material_override
 	var mat := mi.get_surface_override_material(s)
@@ -97,8 +88,6 @@ func _vertices(mi: MeshInstance3D) -> PackedVector3Array:
 
 
 func _mechanic_source(source: String) -> String:
-	# Exclude only the three permitted mesh-wiring functions, the cache and comments. Every other
-	# executable line is pinned to base 38a1526, including literals beneath inherited clamps.
 	var lines := PackedStringArray()
 	var skip := false
 	for line in source.split("\n"):
@@ -113,7 +102,6 @@ func _mechanic_source(source: String) -> String:
 func _base(enemy: Node3D) -> void:
 	var source := FileAccess.get_file_as_string("res://src/combat/ramp_flipper.gd")
 	_check(_mechanic_source(source).sha256_text() == BASE_MECHANIC_SHA, "base source literals and all non-mesh code unchanged")
-	# Shared combat files are not pinned here; the merge-time fence owns shared-file changes (2026-10-13, ENEMY-PINS).
 	var constants: Dictionary = enemy.get_script().get_script_constant_map()
 	for key in BASE_CONSTS:
 		_check(constants.has(key) and is_equal_approx(float(constants[key]), BASE_CONSTS[key]), "base constant %s = %s" % [key, BASE_CONSTS[key]])
@@ -212,7 +200,6 @@ func _pose(enemy: Node3D, plate: MeshInstance3D) -> void:
 			var loaded := Basis(axis, .28) * v
 			var released := Basis(axis, .65) * v
 			rise = maxf(rise, absf(released.y - loaded.y))
-			# Convex base-box support in each rotated axis bounds the entire moving mesh.
 			for angle in [.0, .14, .28, .65]:
 				var rot := Basis(axis, angle)
 				var point := rot * v
@@ -257,7 +244,6 @@ func _run() -> void:
 	var enemy := _spawn(Vector3(0, 30, 0))
 	var live := _measure(enemy)
 	print("live assembly: %d V / %d T / %d D" % [live.vertices, live.tris, live.draws])
-	# A scratch base revert reports the original full assembly before failing the new budget.
 	_check(live.tris > 0 and live.tris <= 4400, "live full assembly <= 4400 triangles (polished; was 1200)")
 	_check(live.draws > 0 and live.draws <= 3, "live full assembly <= 3 colour surfaces/draws")
 	_check(live.opaque and live.lights == 0, "live full assembly opaque with zero lights")

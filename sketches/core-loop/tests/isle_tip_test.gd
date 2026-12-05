@@ -1,16 +1,5 @@
 extends SceneTree
 
-# Rule (ISLE-TIP and PW1-TETHER, Andrew 2026-10-16; LANDMARK-CARDS.md card 5, port note P5): park_islands' Hanging
-# Isle takes the tilt and sink the stage-5 hand's driver publishes (warden_mind.gd), about its pivot. A 10 degree tilt
-# moves the tip by the driver's own swing (about 20.5 m across, away from the ball) and the sink lowers it; with no hand
-# it rests. The tip's collider is an AnimatableBody3D on the world layer that rides the isle, joins the harpoon anchor
-# groups and keeps a bite on the moving point (its anchor_point and anchor_velocity). The tether runs from the tip to the
-# hand's grip in every pose, stretching when the lens drops, and hangs at rest with no hand. The probe: every ground
-# point within the landmark's reach_m that holds the hand inside the rope at a lockable pitch (chase_camera.gd 0.55 rad
-# plus the 10 degree lock cone) keeps a clear sight line to the hand with the tip, the isle and the tether present, at
-# rest, tilted toward eight headings and in the falter; there is at least one such point, and a ray up from the hand
-# hits the tip in every pose (the probe's positive control: the colliders are live). The tether has no collider.
-
 const T := preload("res://tests/support/t.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkGraphTool := preload("res://tools/park_graph.gd")
@@ -34,7 +23,6 @@ class Hand:
 	var mount_driver = WardenMind.new()
 	var home := Vector3.ZERO
 
-	# Where the driver puts the hand for its published pose (warden_mind.gd _island).
 	func follow() -> void:
 		var d = mount_driver
 		var angle := deg_to_rad(float(d.island_tilt_deg))
@@ -89,7 +77,6 @@ func _run() -> void:
 	await physics_frame
 	_tether("at rest: the tether reaches the grip", rig, anchor + IsleRig.GRIP)
 
-	# A tilt away along +x: the tip moves by the driver's swing.
 	driver.tilt_away = Vector3.RIGHT
 	driver.island_tilt_deg = WardenMind.TILT_DEGREES
 	hand.follow()
@@ -101,7 +88,6 @@ func _run() -> void:
 	t.check("the tip swings 20 to 21 m away", across >= SWING_BAND.x and across <= SWING_BAND.y and moved.x > 0.0, "%.2f m" % across)
 	_tether("tilted: the tether reaches the grip", rig, hand.global_position + IsleRig.GRIP)
 
-	# The moving anchor: a bite on the tip rides it.
 	driver.island_tilt_deg = 0.0
 	hand.follow()
 	rig.pose(driver)
@@ -123,7 +109,6 @@ func _run() -> void:
 	t.check("the anchor reports the bite's speed", tip.anchor_velocity().distance_to((ridden - bite) / dt) < 0.01,
 		"%s" % tip.anchor_velocity())
 
-	# The falter: island down 2 m, lens down 10 m, the tether stretches to the grip.
 	driver.island_tilt_deg = 0.0
 	driver.island_sink = WardenMind.ISLAND_SINK
 	driver.lens_drop = WardenMind.LENS_DROP
@@ -149,7 +134,6 @@ func _tether(label: String, rig, grip: Vector3) -> void:
 		"top %s (tip %s), bottom %s (grip %s)" % [top, rig.tip_point(), bottom, grip])
 
 
-# The sight-line probe in ten poses: rest, the tilt toward eight headings, and the falter.
 func _probe(rig, hand: Hand, driver, anchor: Vector3) -> void:
 	var reach := float(_park["landmark"]["reach_m"])
 	var limit := PITCH_MAX + deg_to_rad(LOCK_CONE_DEG)

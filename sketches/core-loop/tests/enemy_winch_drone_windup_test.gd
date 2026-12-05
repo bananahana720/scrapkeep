@@ -5,10 +5,8 @@ const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const T := preload("res://tests/support/t.gd")
 const FRAMES := 360
-# The rotor's idle turn and the spin-up's end rate, as literal numbers: 2 * 3.25 * TAU rad/s at progress 1.
 const IDLE_RATE := 4.0
 const TOLERANCE := 0.0001
-# Literal expectations at progress 0 / 0.5 / 1 (pitch degrees, drum rad, rotor rad). TAU * 2.25 * p^2 and TAU * 3.25 * p^2.
 const WARN_VALUES := [[0.0, 0.0, 0.0], [16.0, 3.534292, 5.105088], [32.0, 14.137167, 20.420352]]
 
 var game
@@ -59,8 +57,6 @@ func _spawn(enabled := true):
 	return drone
 
 
-# At rest the aim and the drum sit at their rest transforms; the rotor is at its rest position and only
-# yawed about its own axis by the idle turn.
 func _rest(drone) -> bool:
 	var yaw: Transform3D = drone._rotor.transform * drone._rotor_rest.affine_inverse()
 	return drone._aim.transform == Transform3D.IDENTITY and drone._drum.transform == drone._drum_rest \
@@ -93,10 +89,8 @@ func _samples() -> void:
 	for i in range(1, values.size()):
 		for component in 3:
 			correct = correct and values[i][component] > values[i - 1][component]
-	# PC-4: the rotor's rate through the wind-up (rad/s) beats the idle rate from progress 0.25 on.
 	var beats := true
 	for progress in [0.25, 0.5, 0.75, 1.0]:
-		# Backward difference over 0.01 of the clock: it measures the rate at progress - 0.005.
 		drone._t = (progress - 0.01) * drone.warn_seconds
 		drone._pose()
 		var before: float = drone._spin.y
@@ -114,7 +108,6 @@ func _samples() -> void:
 	drone.free()
 
 
-# PC-4: a hovering drone's rotor turns at the idle rate, and not at all with the pose off.
 func _idle() -> void:
 	var drone = _spawn()
 	drone.set_physics_process(false)
@@ -156,7 +149,6 @@ func _trace(enabled: bool) -> Dictionary:
 	var settled := false
 	for frame in FRAMES:
 		tick = frame
-		# Keep the real ball in the committed lane without changing the drone's attack clock.
 		game.player.reset_to(ball)
 		game.player.set_velocity_now(Vector3.ZERO)
 		await physics_frame
@@ -165,7 +157,6 @@ func _trace(enabled: bool) -> Dictionary:
 		var geometry: Dictionary = tele.descriptor() if tele != null else {}
 		trace.append([drone.global_position, drone.velocity, shape.transform, shape.global_transform,
 			geometry, tele.progress if tele != null else -1.0, drone.phase, drone._t, drone.caught, drone.warned])
-		# Call the pose directly too: enemy.gd must not mask an illegal pivot write.
 		drone._pose()
 		pivot_identity = pivot_identity and drone.reaction_pivot.transform == Transform3D.IDENTITY
 		saw_warn = saw_warn or drone.phase == drone.Phase.WARN
@@ -259,7 +250,6 @@ func _interruptions() -> void:
 		tipped = tipped or drone.reaction_pivot.transform != Transform3D.IDENTITY
 	t.check("WD-4 stagger and WD-6 ram", tipped and drone.phase == drone.Phase.ROAM and _rest(drone),
 		"real ram tips reaction_pivot; interrupted pose restores all nodes within 0.3 s")
-	# A smash clears a live hold; the kind's next physics tick uses its existing _end route.
 	drone._knock = Vector3.ZERO
 	drone._warn(drone._flat_to_ball())
 	drone._t = 0.5

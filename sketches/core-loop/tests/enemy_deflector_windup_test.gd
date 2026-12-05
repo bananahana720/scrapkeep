@@ -6,8 +6,6 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const T := preload("res://tests/support/t.gd")
 const TeardownNoise := preload("res://tests/support/teardown_noise.gd")
 
-# E10 e10_dish_wall: real slice game, clock samples, live release, cancellation,
-# reaction composition and a seeded per-physics-frame control with the pose disabled.
 var _game
 var _t := T.new("enemy_deflector_windup_test")
 var _release := -1
@@ -70,7 +68,6 @@ func _clock_samples() -> void:
 	var angle := rest.basis.get_rotation_quaternion().angle_to(full.basis.get_rotation_quaternion())
 	var distance := rest.origin.distance_to(full.origin)
 	var exact := true
-	# Literal wall poses at progress 0 / 0.5 / 1: origin metres and rotation quaternion (x, y, z, w), body y and body scale y.
 	var wall_origins := [Vector3(0.6, 0.75, 1.15), Vector3(0.3, 0.475, 1.225), Vector3(0.0, 0.2, 1.3)]
 	var wall_turns := [Quaternion(-0.369254, 0.243469, 0.014104, 0.896758), Quaternion(-0.189585, 0.125004, 0.007241, 0.973848), Quaternion(0.0, 0.0, 0.0, 1.0)]
 	var body_ys := [0.0, -0.0825, -0.165]
@@ -261,7 +258,6 @@ func _invariance() -> void:
 	var attack_frames := []
 	var first_difference := -1
 	for frame in active.size():
-		# Attack instance ids differ between fresh games; compare the committed facts.
 		var a: Array = active[frame]
 		var b: Array = control[frame]
 		a[8].erase("instance")

@@ -1,17 +1,9 @@
 extends SceneTree
 
-# Boom Tender No. 22 asset contract (tools/blender/world_one/enemy_boom_tender.py), static: the
-# loader (src/combat/boom_tender.gd) reads meshes by node name, the fleet_paint surface is the flash
-# surface, vertex colours are the albedo, and it lays the one float five times plus a small buoy.
-# Three meshes of one surface each: the enemy budget class's 3 draws (assets/asset_budgets.json).
-# Godot axes: forward is -Z, the origin is the ground under the hull centre.
-
 const PATH := "res://assets/models/world_one/enemy_boom_tender.glb"
 const CEILING_T := 10000
 const CEILING_D := 3
 const MESHES := ["TenderHull", "TenderReel", "BoomFloat"]
-# Pivots: the reel axle runs across the hull width; the one float sits at float 0's place, 0.9 m
-# long, just past the hull front (boom_tender.gd FLOAT_OUT lays the rest 1.3 m apart).
 const PIVOTS := {"TenderHull": Vector3.ZERO, "TenderReel": Vector3(0, 1.5, 0.5), "BoomFloat": Vector3(0, 0.85, -2.07)}
 var failures := 0
 

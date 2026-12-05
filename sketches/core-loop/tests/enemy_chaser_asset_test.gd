@@ -1,17 +1,11 @@
-# 2026-10-12 FIXTURE-ADAPT: 69db888 moved pack recovery to TelegraphRecord.RECOVERY.
-# 2026-10-12 R6: LEGIBILITY.md:70 requires "a 0.75 s standing tail"; :74 pins chaser recovery to 0.75 s.
 extends SceneTree
 
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const Game := preload("res://src/game.gd")
 
-# C10 limits. The asset: 1,200 T / 5 D ceiling for the whole moving assembly, opaque, inside the
-# 2 x 3 m core (radius 1 m, half-height 1.5 m). The base contract: the chaser's collider and its
-# committed lunge lane, timing and damage are the values chaser.gd had before the dressing swap.
-const CEILING_T := 3400  # polished 2026-10-18 (tools/blender/POLISH.md); was 1200
-# Two extra rubber draws let the fin hinge and claws remain planted independently.
+const CEILING_T := 3400
 const CEILING_D := 5
-const BASE_TRIANGLES := 3176  # polished; was 228
+const BASE_TRIANGLES := 3176
 const PART_SURFACES := {
 	"ChaserBody": ["fleet_paint", "requisition_tag", "rubber"],
 	"ChaserFin": ["rubber"],

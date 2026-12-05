@@ -6,10 +6,6 @@ const Glyphs := preload("res://src/core/glyphs.gd")
 const T := preload("res://tests/support/t.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
 
-# A device's key prompt draws the cap Interact is bound to on the device in use: E on the
-# keyboard by default, Y on the pad, and the new key once Interact is rebound. The prompt
-# is rebuilt every frame the device is live, so a change shows on the next frame.
-
 var _t := T.new("interact_prompt_binding_test")
 var _game
 var _wait := 0
@@ -60,8 +56,6 @@ func _prompts() -> void:
 	_t.eq("restored, E again", device.prompt.keycap, "key_e")
 	device.show_prompt(false)
 	_t.eq("an untargeted device draws no cap", device.prompt.keycap, "")
-	# The sign's text is built in a function that needs a whole site; trade_pockets_test builds
-	# one and reads the sign, so this reads the format string the sign is made from.
 	var source := SourceScan.text(_t, "res://src/world/activities.gd")
 	_t.check("the trade door sign names no fixed key", source.contains("TradePrices") and not source.contains("E at a device"),
 		"the sign line still says E")

@@ -1,15 +1,5 @@
 extends SceneTree
 
-# SR3 (W13-INTEGRATION-3, "Interrupt priority"): ability rows and the Fleet counters' states carry one
-# integer interrupt priority (TADR-008: one integer per row, no tags or framework). A request lands only
-# when it is strictly stronger than the state it would replace, and a tick changes the state at most once.
-# A row also carries a sprint-cancel flag, and an active ability runs its base duration over attack speed.
-#
-# Checks: 2 row contract, 6 ability orderings (run count, weaker accepted, stronger refused, changes per
-# tick, both outcomes seen, planted tie-accepting arbiter caught), 6 duration (value and run at attack
-# speed 0.5, 1 and 2), 3 sprint cancel, 4 counter states (ladder, run count, weaker accepted, stronger
-# refused), 1 check count. The count is fixed below and any other count fails.
-
 const AbilityState := preload("res://src/core/ability_state.gd")
 const Counter := preload("res://src/combat/counter.gd")
 const T := preload("res://tests/support/t.gd")
@@ -19,14 +9,12 @@ const ORDERINGS := 1000
 const TICKS_PER_ORDERING := 6
 const DT := 1.0 / 60.0
 const SPEEDS := [0.5, 1.0, 2.0]
-# Rivet's kit: the movement row has a 2 s duration, the rest run instantly.
 const KIT := {"weapon": "rapid_laser", "movement": "overdrive_sprint", "special": "overdrive_blast",
 	"smash": "shockwave_skid", "line": "line_drive"}
 const ABILITY_API := ["request", "running_priority", "set_attack_speed", "duration_of", "take_sprint_cancel"]
 const COUNTER_API := ["state_priority", "resolve_interrupt"]
 
 var _t := T.new("interrupt_priority_test")
-# Untyped, so a missing member reads as a failed check rather than a parse error.
 var _ab = AbilityState.new()
 
 
@@ -93,8 +81,6 @@ func _rows() -> void:
 	_t.check("a swap copies the row's priority and flag into the slot", copied, "rivet kit")
 
 
-# The oracle: a tick's winner is the first strongest ready request, and it lands only when strictly
-# stronger than the state at the tick's start. Returns [weaker accepted, stronger refused, changes].
 func _judge(before: int, asks: Array, after_name: String, after_priority: int, changed: int,
 		before_name: String) -> Array:
 	var best := -1
@@ -130,7 +116,6 @@ func _orderings() -> void:
 			var n := rng.randi_range(0, 4)
 			for k in n:
 				var name: String = names[rng.randi_range(0, names.size() - 1)]
-				# Now and then a request on a slot with no charge, which never counts.
 				if rng.randf() < 0.1:
 					a.slot(name).charges = 0
 				a.request(name)
@@ -165,7 +150,6 @@ func _orderings() -> void:
 		"%d ticks with a stronger ask, %d with only weaker or equal asks" % [accepted, refused])
 
 
-# Positive control: an arbiter that accepts a tie is caught by the same oracle.
 func _planted() -> void:
 	var caught := _judge(2, [2], "special", 2, 1, "weapon")
 	_t.eq("the oracle flags a tie-accepting arbiter", caught[0], 1)

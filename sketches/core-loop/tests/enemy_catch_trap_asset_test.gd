@@ -190,9 +190,6 @@ func _check_footprint(enemy: Node3D) -> void:
 	_check(lo.y >= -1.101 and hi.y <= 2.001, "carried assembly within base vertical envelope")
 
 
-# Clip a triangle against the eighteen inward half-spaces of the open well.
-# The 6 mm inset excludes the cup skin and floor; a crossing triangle is caught
-# even if all its vertices lie outside the well (a cap or crossbar, for example).
 func _clip(poly: Array, normal: Vector3, limit: float) -> Array:
 	var result := []
 	if poly.is_empty():

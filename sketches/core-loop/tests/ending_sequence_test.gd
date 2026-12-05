@@ -1,6 +1,5 @@
 # smoke: solo (sequence construction wall-clock budget)
 extends SceneTree
-# 2026-10-11 (PC-CANNON): keep the existing ending checks and add the quiet-gun answer.
 
 const Game := preload("res://src/game.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
@@ -39,14 +38,12 @@ func _run() -> void:
 	await _frames(5)
 	_game.bot_driven = false
 	_game.ctx.calm = true
-	# The fly-over is the ending when the crater lap cannot place (flow._begin_ending); victory_lap_test owns the lap.
 	_game.flow.victory_lap = false
 	_game.events.achievement_earned.connect(func(id: String): _earned.append(id))
 	_game.events.run_ended.connect(_before_sequence)
 	_game.flow.press_start()
 	_game.flow.choose_class(1)
 	await _frames(3)
-	# Visit the dressed worlds through the real entry handlers. No ending builds at boot.
 	for world in StageDefs.worlds():
 		_game.flow.enter_stage(StageDefs.first_of(world), Vector3.ZERO, false)
 	_game.flow.enter_stage(StageDefs.COUNT, Vector3.ZERO, false)
@@ -64,7 +61,6 @@ func _run() -> void:
 	_t.eq("END-3 first_win announced once", _earned.count("first_win"), 1)
 	_t.eq("END-3 Mind announced once", _earned.count("mind_quieted"), 1)
 	_t.check("visuals have no bodies, areas or collision shapes", _physics_free(seq.viewport))
-	# KC10 (2026-10-12): the crater_ending bowl is the credits' set, in the ending's own viewport, never a stage.
 	var crater_start = seq.get("crater")
 	_t.check("KC10 crater set is built in the ending viewport", crater_start != null and seq.viewport.is_ancestor_of(crater_start))
 	var crater_outside_stages := crater_start != null
@@ -82,7 +78,6 @@ func _run() -> void:
 	for stage in seq.stages:
 		var holder: Node3D = _game.ctx.terrain.geometry_root(stage)
 		source_roots.append([holder, holder.transform, holder.visible])
-	# Run the real _process clock faster after the run has ended; no manual phase jumps.
 	seq.set_process(true)
 	Engine.time_scale = 12.0
 	var seen_worlds := []
@@ -121,7 +116,6 @@ func _run() -> void:
 		else:
 			var crater = seq.get("crater")
 			crater_seen = crater_seen or (crater != null and crater.visible)
-			# KC10 fix round: the bowl must hold real geometry once placed, and stay collider free after placement.
 			if crater != null and seq._crater_placed:
 				crater_placed_seen = true
 				crater_meshes = maxi(crater_meshes, crater.find_children("*", "MeshInstance3D", true, false).size())
@@ -220,16 +214,11 @@ func _crater_release_checks() -> void:
 
 
 func _skip_checks() -> void:
-	# A second final win skips at elapsed zero with a real Space press (a confirm key).
 	_game.flow.new_run()
 	_game.flow.enter_stage(StageDefs.COUNT, Vector3.ZERO, false)
 	_force_win()
-	# Exercise game._input too, so its summary keys cannot steal or duplicate a skip.
 	_game.test_mode = false
 	_t.check("END-1 second run starts", _game.screens.ending_open())
-	# The skip is a real Space press through Input, so Input reports it held. Since cb67c62d the
-	# summary's latch, not a 0.75 s time lock, keeps the held skip press from starting a run; the
-	# release reopens it for a fresh press (the input latch design, wave 19).
 	_set_space(true)
 	_t.check("END-1 confirm skips immediately", not _game.screens.ending_open() and _game.screens._actions.visible)
 	_t.eq("END-1 confirm leaves summary", _game.flow.state_name(), "summary")

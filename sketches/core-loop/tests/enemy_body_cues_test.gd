@@ -6,12 +6,6 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Unit BC: the chaser, lobber and deflector show on their body the moment your verb works
-# (design-v3/LEGIBILITY.md section 6). For each kind the cue is on only in its window, off at
-# rest and outside it, and wears its STATE_ROWS colour. BC_DISABLE_CUE=chaser|lobber|deflector
-# turns that kind's cue off through its own seam, which is how the red run is shown.
-
-# A ball that answers what the shell asks of its target.
 class Ball extends RefCounted:
 	var at := Vector3.ZERO
 	var heading := Vector3.ZERO
@@ -65,8 +59,6 @@ func _same(a: Color, b: Color) -> bool:
 	return is_equal_approx(a.r, b.r) and is_equal_approx(a.g, b.g) and is_equal_approx(a.b, b.b)
 
 
-# The chaser's back: emission on in the wind-up (will_break) and for a moment after a broken
-# one (interrupted), never at rest, in the lunge or in recovery.
 func _chaser() -> void:
 	var enemy = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(-100.0, -90.0, 1.6))
 	enemy.hp = 100000.0
@@ -90,7 +82,6 @@ func _chaser() -> void:
 	enemy._end_attack(enemy.State.RECOVER)
 	enemy._cue_step(0.016)
 	_t.check("BC-1 chaser recovery is dark again", not mat.emission_enabled, "emission_enabled %s" % mat.emission_enabled)
-	# A knock at INTERRUPT during the wind-up breaks it: the interrupted row, then a flip.
 	enemy.state = enemy.State.CHASE
 	enemy._rest = 0.0
 	enemy._begin_windup(Vector3.FORWARD)
@@ -104,7 +95,6 @@ func _chaser() -> void:
 		"reaction row %s" % [enemy._react_row])
 	enemy._cue_step(enemy.INTERRUPT_SHOWN + 0.1)
 	_t.check("BC-1 chaser interrupted cue ends", not mat.emission_enabled, "emission_enabled %s" % mat.emission_enabled)
-	# A wind-up that ends without a hit (the lunge) shows no interrupted cue.
 	enemy._clock = 0.0
 	enemy.state = enemy.State.LUNGE
 	enemy._cue_step(0.016)
@@ -112,7 +102,6 @@ func _chaser() -> void:
 	enemy.free()
 
 
-# The shell: rim on while the ball could reach the landing point before the shell lands.
 func _lobber() -> void:
 	var ball := Ball.new()
 	var shell := Projectile.new()
@@ -122,8 +111,6 @@ func _lobber() -> void:
 	shell.setup(ball, _game.ctx.terrain, _game.ctx.root, Callable(_game.ctx.flow, "in_play"), from, to, 1.9)
 	shell.set_physics_process(false)
 	shell.rim_cue_enabled = _off != "lobber"
-	# A second shot shares the shell's sphere, glow and rim quad but keeps its own rim
-	# material, because the rim pulses per shot.
 	var twin := Projectile.new()
 	_game.ctx.root.add_child(twin)
 	twin.setup(ball, _game.ctx.terrain, _game.ctx.root, Callable(_game.ctx.flow, "in_play"), from, to, 1.9)
@@ -136,8 +123,6 @@ func _lobber() -> void:
 	_t.check("BC-2 each lobber shot keeps its own rim material", shell._rim.material_override != twin._rim.material_override,
 		"rim materials %s / %s" % [shell._rim.material_override, twin._rim.material_override])
 	twin.free()
-	# Same shell, two balls: 10 m off the landing point at 10 m/s (1.0 s, inside the 1.9 s
-	# flight) and 40 m off at 10 m/s (4.0 s, too late).
 	ball.heading = Vector3(10.0, 0.0, 0.0)
 	ball.at = to + Vector3(-40.0, 0.0, 0.0)
 	shell._step_rim(0.016)
@@ -191,7 +176,6 @@ func _deflector() -> void:
 	var want := EventKinds.state_color("will_break")
 	_t.check("BC-1 deflector vault window wears will_break", enemy.rim_visible() and _same(enemy.vault_rim_color(), want),
 		"rim %s, colour %s, row colour %s" % [enemy.rim_visible(), enemy.vault_rim_color(), want])
-	# The jump prompt: on the dish in the window, at the ball after it.
 	var glyphs = _game.hud.key_glyphs
 	var ball: Vector3 = _game.player.ball_position()
 	var ready := {"harpoon": false, "haul": false, "boost": false, "interact": false, "jump": false}
