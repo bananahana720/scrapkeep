@@ -490,7 +490,7 @@ func _tag_layout(menu: Node, stack: Array, plates: int, seed_value: int) -> Dict
 		count += 1
 		if (tag.global_position - centre).dot(camera.global_position - centre) <= 0.0:
 			continue
-		# The dummy renderer has no glyph bounds. Estimate the outlined billboard in screen space.
+		# quirk: Godot's headless dummy renderer has no glyph bounds, so the test estimates the outlined billboard from the font.
 		var font := tag.font if tag.font != null else ThemeDB.fallback_font
 		var size := font.get_string_size(tag.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tag.font_size)
 		var half := (size + Vector2.ONE * tag.outline_size * 2.0) * tag.pixel_size * 0.5

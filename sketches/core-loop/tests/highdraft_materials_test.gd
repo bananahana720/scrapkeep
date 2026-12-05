@@ -6,10 +6,7 @@ const Scenery := preload("res://src/presentation/highdraft_scenery.gd")
 const Highdraft := preload("res://src/world/map_highdraft.gd")
 const Crown := preload("res://src/world/map_highdraft_crown.gd")
 
-# The Highdraft kit's GLBs keep their colour in vertex colours, and Godot imports their
-# materials white with vertex colour off. GPU captures on 2026-10-07 showed every prop,
-# anchor and sky piece flat white while the mesh-hash tests passed. This test reads the
-# material each built surface actually draws with.
+# quirk: Godot imports the Highdraft GLBs' materials white with vertex colour off.
 
 class ProbeTerrain extends "res://src/world/terrain.gd":
 	func _init(map_script: GDScript) -> void:
