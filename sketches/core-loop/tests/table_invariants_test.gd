@@ -17,6 +17,7 @@ const ShiftBoard := preload("res://src/core/shift_board.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Elements := preload("res://src/build/elements.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
+const DeathCause := preload("res://src/core/death_cause.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const Panels := preload("res://src/build/panels.gd")
 const Nemesis := preload("res://src/combat/nemesis.gd")
@@ -127,6 +128,8 @@ func _shift_board_pilots() -> void:
 func _rogues_are_bosses() -> void:
 	for id in Rogue.ROWS:
 		_t.check("rogue %s counts as a boss for elements" % id, id in Elements.BOSS_KINDS)
+		_t.check("rogue %s has a death-line name" % id, DeathCause.ROGUES.has(id))
+	_t.eq("death-line rogue names match the rogue rows", DeathCause.ROGUES.size(), Rogue.ROWS.size())
 
 
 # The camp's "Spillway secrets: N of 8" counts WORLD_CODEX[1]; each id needs something in world 1
