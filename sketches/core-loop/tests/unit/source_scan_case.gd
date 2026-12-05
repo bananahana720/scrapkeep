@@ -106,6 +106,13 @@ func run(t) -> void:
 	t.eq("sources returns each script's text by path, sorted", texts,
 		{early.path_join("mid.gd"): "func marker_here()\n", late.path_join("alpha.gd"): "func marker_here()\n",
 			late.path_join("zeta.gd"): "func marker_here()\n"})
+	rec = SourceScan.Recorder.new()
+	texts = SourceScan.sources(rec, [no_scripts, good], ["gd", "txt"])
+	t.eq("sources records no failure when given extensions", rec.failed, [])
+	t.eq("sources reads every extension it is given", texts.keys(), [good.path_join("deep.gd"), no_scripts.path_join("notes.txt")])
+	rec = SourceScan.Recorder.new()
+	texts = SourceScan.sources(rec, [good], [])
+	t.eq("sources fails when given no extension", rec.failed, ["source scan finds scripts under " + good])
 
 	rec = SourceScan.Recorder.new()
 	var hits := SourceScan.search(rec, "func a()\nfunc b()\n", "(")

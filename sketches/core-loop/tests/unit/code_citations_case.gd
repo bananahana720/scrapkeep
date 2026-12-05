@@ -29,17 +29,17 @@ const CITING: Array[String] = [
 const ROOTS := ["res://src", "res://tools", "res://tests"]
 const LINE_CITATION := "[\\w/.]*\\.(?:gd|py|mjs|gdshader)(?::|#L)\\d+|`:\\d+|[\\w/.-]*\\.md(?::|#L)\\d+"
 const SHAPES := [
-	{"pattern": "\\(([\\w/]+\\.gd) ([A-Za-z_]\\w*)(?:\\(\\))?[),]", "file": 1, "name": 2},
-	{"pattern": "(?<!\\.gd` )((?:`[A-Za-z_]\\w*(?:\\(\\))?`(?:\\(\\))?(?:,? and |,? or |, | to ))*)`([A-Za-z_]\\w*)(?:\\(\\))?`(?:\\(\\))? in `([\\w/]*\\.gd)`",
+	{"pattern": "\\(([\\w/]+\\.(?:gd|py)) ([A-Za-z_]\\w*)(?:\\(\\))?[),]", "file": 1, "name": 2},
+	{"pattern": "(?<!\\.gd` |\\.py` )((?:`[A-Za-z_]\\w*(?:\\(\\))?`(?:\\(\\))?(?:,? and |,? or |, | to ))*)`([A-Za-z_]\\w*)(?:\\(\\))?`(?:\\(\\))? in `([\\w/]*\\.(?:gd|py))`",
 		"file": 3, "name": 2, "list": 1},
-	{"pattern": "`([\\w/]*\\.gd)` `([A-Za-z_]\\w*)(?:\\(\\))?`(?:\\(\\))?((?:(?:,? and |,? or |, | to )`[A-Za-z_]\\w*(?:\\(\\))?`(?:\\(\\))?+(?! in `))*)",
+	{"pattern": "`([\\w/]*\\.(?:gd|py))` `([A-Za-z_]\\w*)(?:\\(\\))?`(?:\\(\\))?((?:(?:,? and |,? or |, | to )`[A-Za-z_]\\w*(?:\\(\\))?`(?:\\(\\))?+(?! in `))*)",
 		"file": 1, "name": 2, "list": 3},
 ]
 const MIN_CITATIONS := 459
 
 
 func run(t) -> void:
-	var sources := SourceScan.sources(t, ROOTS)
+	var sources := SourceScan.sources(t, ROOTS, ["gd", "py"])
 	_check_plants(t, sources)
 	_check_read_failures(t)
 	var found: Array[String] = []
@@ -67,6 +67,10 @@ func _check_plants(t, sources: Dictionary) -> void:
 	t.eq("symbol rule reports a gone name and a gone file", _missing(t, planted, sources),
 		["plant: burrower.gd _no_such_name (no such symbol)", "plant: no_such_file.gd grid_height (no such file)"] as Array[String])
 	t.eq("symbol rule reports every citation when it reads no source", _missing(t, planted, {}).size(), planted.size())
+	var python := _citations(t, "plant", "`EXPORT_ROUTES` in `pilot_clips.py`, (shell_base.py CONTROLS) and `pilot_clips.py` `NO_SUCH_ROUTE`")
+	t.eq("each symbol shape parses a .py name", python.size(), 3)
+	t.eq("symbol rule reads .py sources and reports a gone .py name", _missing(t, python, sources),
+		["plant: pilot_clips.py NO_SUCH_ROUTE (no such symbol)"] as Array[String])
 	var listed := _citations(t, "plant", "`grid_height`, `_no_such_list_name` and `drop_point()` in `src/world/terrain.gd`")
 	t.eq("a list of names parses one citation per name", listed.size(), 3)
 	t.eq("symbol rule checks every name of a list", _missing(t, listed, sources),
