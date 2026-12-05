@@ -1,0 +1,1 @@
+No extra `sketch:fast` call is needed: `tests/unit_suite_test.gd`, which runs `code_citations_case.gd`, is in `ALWAYS` in `scripts/sketch-fast.mjs`, so the plain call runs it. Run the `-s` probe after each section, plus once over PILOT-CLIPS calling the case's `_citations()` and `_missing()` (scratch only), to show nothing missing. No file a formal model covers changes.
