@@ -135,8 +135,8 @@ func _check_refusals() -> void:
 	for id in cases:
 		var got = hook.paint_tint(SABLE, id)
 		_report("P4-2 " + cases[id], got == null and hook._warned.has("paint:" + id), "no tint and a warning for '%s'" % id)
-	_report("P4-2 starter", hook.paint_tint(SABLE, "paint_sable_lagoon") != null, "a starter needs no unlock")
-	_report("P4-2 any", hook.paint_tint(SABLE, "paint_any_salt") != null, "an any-pilot row applies")
+	_report("P4-2 starter", hook.paint_tint(SABLE, "paint_sable_lagoon") == Color("2fc6b5"), "a starter needs no unlock")
+	_report("P4-2 any", hook.paint_tint(SABLE, "paint_any_salt") == Color("e9ecea"), "an any-pilot row applies")
 	var tarn_tint = hook.paint_tint("tarn", "paint_tarn_ash")
 	_report("P4-2 tarn starter", tarn_tint != null and tarn_tint == Color("5e5a54"), "Tarn's starter applies with its own tint, got %s" % [tarn_tint])
 	_report("P4-2 tarn paint stays Tarn's", hook.paint_tint(SABLE, "paint_tarn_ash") == null, "Sable cannot wear Tarn's paint")
@@ -144,7 +144,7 @@ func _check_refusals() -> void:
 	hook.paint_tint(SABLE, "paint_nope")
 	_report("P4-2 once", hook._warned.size() == before, "one warning per id")
 	hook.profile = null
-	_report("P4-2 no profile", hook.paint_tint(SABLE, "paint_sable_violet") != null, "a painter with no profile leaves ownership to its caller")
+	_report("P4-2 no profile", hook.paint_tint(SABLE, "paint_sable_violet") == Color("8a6bd6"), "a painter with no profile leaves ownership to its caller")
 	hook.free()
 
 
