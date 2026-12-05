@@ -105,11 +105,17 @@ describe("auditFormalSync", () => {
         "Covers `sketches/core-loop/src/core/progress.gd`.\nNo commit hash here.\n",
         "utf8",
       );
+      writeFileSync(
+        path.join(refs, "nofiles.md"),
+        "Covers no source file.\nSynced at `2222222222`.\n",
+        "utf8",
+      );
 
       const mockRows = {
         m_synced: { spec: "A.tla", coverage: "references/synced.md" },
         m_drifted: { spec: "B.tla", coverage: "references/drifted.md" },
         m_nosync: { spec: "C.tla", coverage: "references/nosync.md" },
+        m_nofiles: { spec: "D.tla", coverage: "references/nofiles.md" },
       };
 
       const res = auditFormalSync(tmp, {
@@ -117,13 +123,14 @@ describe("auditFormalSync", () => {
         spawn: (_cmd, args) => {
           assert.ok(args.includes("-z"), args.join(" "));
           const sync = args[args.indexOf("--name-only") + 1];
+          assert.notEqual(sync, "2222222222", "a page with no covered file reached git");
           if (sync === "1111111111") {
             return { status: 0, stdout: "sketches/core-loop/src/combat/bolts.gd\0", stderr: "" };
           }
           return { status: 0, stdout: "", stderr: "" };
         },
       });
-      assert.equal(res.total, 3);
+      assert.equal(res.total, 4);
       assert.equal(res.synced, 1);
       assert.deepEqual(
         res.drifted.map((m) => m.id),
@@ -132,8 +139,10 @@ describe("auditFormalSync", () => {
       assert.deepEqual(res.drifted[0].changed_files, ["sketches/core-loop/src/combat/bolts.gd"]);
       assert.deepEqual(
         res.missing_sync.map((m) => m.id),
-        ["m_nosync"],
+        ["m_nosync", "m_nofiles"],
       );
+      assert.equal(res.missing_sync[1].status, "no_covered_files");
+      assert.equal(res.missing_sync[1].covered_count, 0);
     } finally {
       rmSync(tmp, { recursive: true, force: true });
     }

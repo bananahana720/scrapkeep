@@ -40,44 +40,42 @@ export function auditFormalSync(
     const text = readFileSync(coveragePath, "utf8");
     const sync = syncCommit(text);
     const files = coveredFiles(text);
-    if (!sync) {
+    if (!sync || files.length === 0) {
       const entry = {
         id,
         spec: row.spec,
         coverage: row.coverage,
-        sync: null,
+        sync,
         covered_count: files.length,
         changed_files: [],
-        status: "missing_sync",
+        status: files.length === 0 ? "no_covered_files" : "missing_sync",
       };
       models.push(entry);
       missingSync.push(entry);
       continue;
     }
-    let changed = [];
-    if (files.length > 0) {
-      try {
-        changed = nulSeparated(
-          git(["-C", repoRoot, "diff", "-z", "--name-only", sync, "--", ...files], {
-            spawn,
-            trim: false,
-          }),
-        );
-      } catch (error) {
-        const entry = {
-          id,
-          spec: row.spec,
-          coverage: row.coverage,
-          sync,
-          covered_count: files.length,
-          changed_files: [],
-          status: "git_error",
-          error: String(error?.stderr ?? "").trim() || String(error?.message ?? error),
-        };
-        models.push(entry);
-        drifted.push(entry);
-        continue;
-      }
+    let changed;
+    try {
+      changed = nulSeparated(
+        git(["-C", repoRoot, "diff", "-z", "--name-only", sync, "--", ...files], {
+          spawn,
+          trim: false,
+        }),
+      );
+    } catch (error) {
+      const entry = {
+        id,
+        spec: row.spec,
+        coverage: row.coverage,
+        sync,
+        covered_count: files.length,
+        changed_files: [],
+        status: "git_error",
+        error: String(error?.stderr ?? "").trim() || String(error?.message ?? error),
+      };
+      models.push(entry);
+      drifted.push(entry);
+      continue;
     }
     const status = changed.length > 0 ? "drifted" : "synced";
     const entry = {
