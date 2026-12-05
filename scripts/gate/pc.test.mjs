@@ -903,7 +903,9 @@ test("seedGodotCache copies gitignored .import sidecars and strips stamp if any 
     git(repo, "init", "-q");
     git(repo, "add", ".");
     git(repo, "commit", "-qm", "v1");
-    const head = execFileSync("git", ["-C", repo, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
+    const head = execFileSync("git", ["-C", repo, "rev-parse", "HEAD"], {
+      encoding: "utf8",
+    }).trim();
     const tree = sketchState(repo, "sketches/core-loop").tree;
     git(repo, "worktree", "add", "--detach", wtOk, head);
     git(repo, "worktree", "add", "--detach", wtMissing, head);
