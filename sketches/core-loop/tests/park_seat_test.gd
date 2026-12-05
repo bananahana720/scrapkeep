@@ -1,18 +1,5 @@
 extends SceneTree
 
-# 2026-10-16 (PARK-SEAT, coordinator ruling SE1): a park row that says "fit": "seat" seats its GLB on the ground at
-# both ride ends (park_recipes.gd seat_fit). On a sloped ground and a yawed, stretched canal_lip row:
-# (a) the GLB's authored entry and exit, read back from the placed base view (not the node's meta), sit within EPS_M of
-#     the ground at ride_frame's entry and exit, in plan at those two points;
-# (b) the stretch is along the GLB's length only: width and height axes stay unit, the length axis scales by the row's
-#     length over the GLB's authored length;
-# (c) the collider is the -col trimesh moved by the same transform, vertex for vertex, on an unstretched shape;
-# (d) a fit row whose stretch is outside 0.75 to 1.5 stands in as its element's greybox and says why, and stands_in()
-#     agrees; the same row without fit still places its GLB at the entry-lip offset, byte for byte as before;
-# (e) the schema takes "fit": "seat" on a GLB row and refuses another value or a fit on a greybox row.
-# Red before PARK-SEAT: no row field, so the GLB stays level at the centre and (a) misses by metres.
-# Evidence limit: transforms and collider faces only; no ball rolls the seated piece and no feel claim.
-
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const T := preload("res://tests/support/t.gd")
@@ -47,7 +34,6 @@ func _row(id: String, length: float) -> Dictionary:
 		"ride_fact": "", "recipe": RECIPE, "budget": "landform", "stamp": "", "fit": "seat"}
 
 
-# The GLB-to-node transform the placed base view carries: its transform times its source's place in the scene, undone.
 func _view_fit(node: Node3D, scene: Node) -> Variant:
 	for source: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		if source.mesh == null or String(source.name).ends_with(ParkRecipes.COL_SUFFIX):
@@ -90,7 +76,6 @@ func _check_seat(parent: Node3D, ground: Callable, scene: Node) -> void:
 	_t.check("(b) the width axis is unstretched", b.x.is_equal_approx(Vector3.RIGHT), str(b.x))
 	_t.check("(b) the height axis is unstretched", b.y.is_equal_approx(Vector3.UP), str(b.y))
 	_t.near("(b) the length axis stretches by row over GLB length", b.z.z, 1.25, 0.001)
-	# (c) The collider: every -col face moved by the view's transform, on a shape with no transform of its own.
 	var want := PackedVector3Array()
 	for source: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		if source.mesh != null and String(source.name).ends_with(ParkRecipes.COL_SUFFIX):
@@ -148,9 +133,6 @@ func _check_schema() -> void:
 	_t.check("(e) a fit on a greybox row is refused", out.size() == 1 and str(out[0]).contains("fit"), str(out))
 
 
-# The test's own reading of the GLB's authored ride ends (park_recipes.gd header): its socket_entry, else its origin;
-# its socket_exit, else the far end of its -col box on the centre line. Kept here so the test runs, red, on a loader
-# that has no seat fit.
 func _ends(scene: Node) -> Dictionary:
 	var entry := Vector3.ZERO
 	var exit = null

@@ -1,29 +1,11 @@
 extends SceneTree
 
-# Wave 19 mini-boss sites and risk-line rows (assets/park/<map>/sites.json, src/world/park/risk_sites.gd).
-# Rule: each of the six parks carries 2 to 3 mini-boss discs and 1 to 2 risk rows that hold the
-# RiskSites rules against the park file and its committed graph.bin: the world's ancient kind, a
-# near row within NEAR_MAX_M, radius at least RADIUS_MIN_M, no event row inside the disc, a centre and eight ring points on open
-# ground off the landmark footprint, the drop-in reaching the disc and the disc reaching the
-# landmark within DETOUR_MAX_M of the straight path, and a risk route that has an alternative with
-# the same from and to, hazards and a reward that sit on it. Each check detail prints the numbers.
-#
-# Dam and flume have no main route; their shared path is the waymarks and drop_in/landmark, and a
-# row's reward and a hazard must also sit off every alternative route's via.
-#
-# Planted: a site outside play_rect, one on a node with its OPEN bit cleared, one on the landmark
-# footprint, one whose landmark path is cut, one whose path is stretched past the detour cap, a
-# wrong ancient, a single site, an unknown near row, a radius under the floor, a risk row with no
-# alternative route, an unknown route, a hazard and a reward off the route, a hazard-less row and a
-# missing sites file each turn the validator red; a risk row copied verbatim stays green.
-
 const T := preload("res://tests/support/t.gd")
 const RiskSites := preload("res://src/world/park/risk_sites.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 
 const MAPS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
-# World's survey candidates the rules drop, by park: [site, why the rules reject it].
 const DROPPED := {
 	"park_dam": [{"id": "dam_mb_late", "at": [240, 200], "radius_m": 36, "near": "pipeline_bridge", "third": "late", "miniboss": "reactor_relic"}, "detour"],
 	"park_flume": [{"id": "flume_mb_late", "at": [48, 208], "radius_m": 38, "near": "siphon_span", "third": "late", "miniboss": "reactor_relic"}, "is not OPEN ground"],

@@ -1,11 +1,6 @@
 # smoke: solo
 extends SceneTree
 
-# The park table's six park files read together at Game setup (terrain.gd _read_parks_together): the first on the
-# calling thread, the rest on workers. Each round must give every park, each the same as a read on one thread. ROUNDS
-# reads stress the workers for a shared write the parallel read must not have; the rare cold-line crash it guards
-# against (Godot's untyped operator cache) shows once a process, so no round count here can catch that one.
-
 const Terrain := preload("res://src/world/terrain.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")

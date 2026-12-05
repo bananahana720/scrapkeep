@@ -1,17 +1,6 @@
 extends SceneTree
 # smoke: timeout=360s
 
-# The flume's weir deck keeps a ball's speed (wave 36 snag sweep, flume-merged.json: six ride lanes over
-# Park_weir_deck lost 13.6 m/s down to 2.0 to 6.6 m/s). The deck (park_flume.json weir_deck, recipe weir_apron,
-# tools/blender/park/flume_works.py) was a drop wedge with vertical faces: a 0.5 m back end and sides falling from
-# 0.5 m to 0, which a radius 1 ball meets as a step at its top edge. Its rim is now a 1:6 bevel drawn and collided alike.
-#
-# Four lines at cruise cross the whole deck, one entering over each side (both long sides, the high back end the drop
-# is ridden from, the flush front), and each rim's lowest speed from the ball's touch to 4 m past it must stay at least
-# KEEP of the speed 3 m before it. The deck's place, extent and the cruise speed are read from the running game.
-# Controls on flat open ground beside the deck: the same lane with nothing on it passes, and a planted box of the
-# deck's height with vertical faces fails, so a pass on the deck is the deck's and not a blind measure.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -20,15 +9,11 @@ const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const T := preload("res://tests/support/t.gd")
 
 const KEEP := 0.85
-# Run-up before the first rim and run-out after the last, and where "before" is read.
 const RUN_M := 10.0
 const BEFORE_M := 3.0
 const PAST_M := 4.0
-# Where the lines cross: the long sides at 30% of the length from the high end (a 0.4 m step on the old wedge), the
-# ends at 30% of the width either side of the centre line.
 const SIDE_AT := 0.3
 const END_AT := 0.3
-# The open-ground controls stand this far past the deck's +x side, where the ground is one flat tile.
 const CONTROL_OFF_M := 35.0
 const CONTROL_LEN_M := 10.0
 const FLAT_M := 0.1
@@ -90,7 +75,6 @@ func _run() -> void:
 		var line: Array = lines[name]
 		var roll := await _roll(frame, line[0], line[1], line[2], cruise)
 		_rims(name, roll)
-	# Controls beside the deck: flat open ground, then a planted vertical-faced box of the deck's height on it.
 	var c0 := Vector3(hi.x + CONTROL_OFF_M, 0, -CONTROL_LEN_M * 0.5)
 	var flat := _flatness(frame, c0, Vector3.BACK, CONTROL_LEN_M + RUN_M * 2.0)
 	t.check("control: the open ground beside the deck is flat", flat < FLAT_M, "height span %.2f m" % flat)
@@ -127,7 +111,6 @@ func _rims(name: String, roll: Dictionary) -> void:
 	t.check("%s: the exit rim keeps %.0f%% of the speed" % [name, KEEP * 100.0], roll["exit"] >= KEEP, "kept %.2f" % roll["exit"])
 
 
-# The collider's box in the deck's own frame.
 func _extent(body: CollisionObject3D, deck: Node3D) -> AABB:
 	var out := AABB()
 	var any := false
@@ -158,9 +141,6 @@ func _flatness(frame: Transform3D, rim: Vector3, dir: Vector3, length: float) ->
 	return hi - lo
 
 
-# Rolls from RUN_M before `rim` (deck-local, on the rim the line enters over) along `dir` across `length` and RUN_M past.
-# entry / exit: the lowest planar speed from the ball touching that rim to PAST_M beyond it, over the speed BEFORE_M
-# short of the touch.
 func _roll(frame: Transform3D, rim: Vector3, dir: Vector3, length: float, cruise: float) -> Dictionary:
 	var player = game.player
 	var wdir: Vector3 = (frame.basis * dir).normalized()

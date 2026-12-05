@@ -6,12 +6,6 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Measured by entering every alpha and default-table stage on 560d177 before the fix.
-# Both tables produced these same six rows. The spec omits the fleet's object references.
-# Re-pinned 2026-10-13: stages 3 to 6 carry WT-BANDS's contact-gain posture tuning (907bfef), which the park
-# table mirrors; every other field is unchanged. 2026-10-23: stage 3's hive takes HIVE_HEAVY_RATIO
-# 0.7 (swarm hive option 1, alpha_defs.gd). 2026-11-24 (W46-S1): stage 1 dam warden_plating moved 90 -> 105
-# (alpha_defs.gd and park_defs.gd) to hold posture_bands_reactor_test grown in 25-45 s with ratio >= 2.0.
 const UNCHANGED := [
   {
     "harpoon_anchor": false,
@@ -194,7 +188,6 @@ func _run() -> void:
 		for def in ParkDefs.DEFS:
 			if def["map"] == row["map"]:
 				stage = int(def["stage"])
-		# park_test is the schema fixture, exercised in stage 1's slot on the park table.
 		var fixture: bool = row["map"] == "park_test"
 		if not t.check(file + " has a park stage or is the park fixture", stage > 0 or fixture):
 			continue
@@ -207,8 +200,6 @@ func _run() -> void:
 			if first_path.is_empty():
 				first_path = path
 	t.check("park JSON files present", present > 0, "%d files" % present)
-	# Current stage files may all say 30 m. A test-owned JSON copy separates reach from the
-	# table radius, so falling back to the stage row cannot silently pass.
 	if not first_path.is_empty():
 		var copy: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(first_path))
 		copy["landmark"]["reach_m"] = 47.0
@@ -239,8 +230,6 @@ func _run() -> void:
 		w._step_mounting(1.5)
 		_near3("moving landing %d" % leg, w.global_position, finish)
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(moving_path))
-	# Each copy reinforces with its world's elite pack; the Dig's is dig_elite and the Highdraft's
-	# elite_highdraft (WORLD-ROSTERS.md; world 3's pack list has no plain elite since 3059e90).
 	for fixture in [{"family": "reactor", "map": "park_test", "mounting": "flume", "elite": "elite"},
 		{"family": "swarm", "map": "park_pit", "mounting": "sinkhole", "elite": "dig_elite"},
 		{"family": "mind", "map": "park_crown", "mounting": "spires", "elite": "elite_highdraft"}]:
@@ -310,7 +299,6 @@ func _check_park(game, path: String, stage: int) -> void:
 	var mounting: String = expected.get("mounting", MOUNTINGS.get(family + ":" + variant, ""))
 	t.eq(label + " family", w.family, family)
 	t.eq(label + " mounting", w.mounting, mounting)
-	# A park that names "hardpoint_offsets" (P4: the dam, the flume and the sinkhole) mounts those; the rest take the first n.
 	var want_points: Array = HARDPOINTS.slice(0, int(expected["hardpoints"]))
 	if expected.has("hardpoint_offsets"):
 		want_points = []

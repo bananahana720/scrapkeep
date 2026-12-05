@@ -5,11 +5,6 @@ const BossPosture = preload("res://src/core/boss_posture.gd")
 const T = preload("res://tests/support/t.gd")
 var t = T.new("park_reactor_phase_quarters_test")
 
-# The dam Warden's sheet ram breaks all four chunks in one hit, so its fight phases read the bar's
-# quarters (warden_reactor.gd phase_chunks_left; red team w19 watch 3: powerhouse_boiler, trigger
-# chunk_2, was announced in 0 of 45 dam runs because chunk_2 landed on the break's frame). A Warden
-# on the generic rule keeps reading its real chunks.
-
 class Stub extends RefCounted:
 	var _posture
 	var mount_driver = Reactor.new()
@@ -31,8 +26,6 @@ func _run() -> void:
 	dam._posture.posture = 0.0
 	dam._posture.chunks = 0
 	t.eq("the break reads 0 chunks left, whatever the bar", dam.mount_driver.phase_chunks_left(dam), 0)
-	# A grown ball's sheet rams pay a third of the bar each (MOUNTED_POSTURE sheet_ram_breaks 3), so the
-	# second ram crosses half and pulses chunk_2 before the third breaks it.
 	dam._posture.chunks = BossPosture.CHUNKS
 	dam._posture.posture = 2.0 * BossPosture.FULL / float(Reactor.MOUNTED_POSTURE["sheet_ram_breaks"])
 	t.check("a grown ball's second sheet ram reaches chunk_2", dam.mount_driver.phase_chunks_left(dam) <= 2,

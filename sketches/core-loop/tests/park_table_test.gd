@@ -1,12 +1,4 @@
 extends SceneTree
-# KD0 2026-10-10: `--table=park` plays the six park map ids with the KF0 Warden columns beside the
-# alpha table (PARK.md section 10). Rule: park_defs.gd has alpha's shape and Warden columns with
-# the six park ids; the game resolves "park" to it and no choice stays the default; Terrain builds
-# stage 1 from the park file (a ParkMap that passed the schema) and the other five from the old
-# map of their stage until their park files land; a run on the park table starts on park_dam and
-# the ball is placed at the park file's spawn.
-# KB4: the park ground spans the 1.6 km square, so the stand-in spawn at [-100, -700] is inside
-# the terrain and Terrain.contains(at) is a check.
 
 const Game := preload("res://src/game.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
@@ -63,9 +55,6 @@ func _initialize() -> void:
 	_check("park terrain maps", terrain.maps.size() == 6, "%d maps" % terrain.maps.size())
 	var dam = terrain.maps[0]
 	_check("stage 1 is a park map", dam is ParkMap and dam.ok and dam.title == "park_dam", "title %s" % dam.title)
-	# 2026-10-12 (W13 coordinator): a stage whose park file has landed must build from it as a valid
-	# ParkMap; the rest stand on their old map. Was "stages 2 to 6 stand on their old map", which
-	# every KD stage turned red by design when its file landed (KD2, KD3 gates).
 	for i in range(1, 6):
 		var path := "res://src/world/park/%s.json" % IDS[i]
 		if FileAccess.file_exists(path):

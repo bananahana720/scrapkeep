@@ -1,27 +1,5 @@
 extends SceneTree
 
-# Owner map point 4 (ruling ct, the ten-point map standard; map-audit section G): layouts are hand-built sub-regions
-# whose pockets, sites, modifiers and live routes are drawn per run, repeatable per seed, never random terrain. Per
-# world 1 park, RUNS run seeds each draw the stage's three per-run picks through the game's own code: the pockets
-# (PocketDraw.stage_sites, with the stage's trade pocket and modifier passed as activities.gd passes them), the rogue
-# site (RogueDirector.plan on the park's sites.json) and the stage modifier (StageModifier.pick). The (pockets, rogue
-# site, modifier) sets must number at least SETS_MIN, the audit's pass line, and the same seed must draw the same set.
-# The sets alone are almost all pocket placement, so each drawn part other than the pockets must also show at least
-# PART_MIN values: rogue_sites_drawn and modifiers_drawn. A pocket is told apart by its interior and its exact graph
-# node; the audit's wording gives no rule for when two nearby nodes are one place, so neighbouring nodes count apart.
-#
-# Data only: no scene, no physics. The layout seed is the game's session constant (game.gd SEED, set as ctx.rng.seed
-# and passed by activities.gd to the trade and pocket draws, which mix in the run seed and the stage themselves). The
-# rogue's stage seed is the stage stream's first draw after Flow.seed_stage_stream mixes the run seed and the stage
-# into it, as world.gd draws `_stage_seed` on entry; in the game other draws may come first, so this is a stand-in.
-# Live routes, in the standard's words, are not drawn per run on any map today: no world 1 map swaps a route per run,
-# so nothing about them is read here.
-#
-# Output: `MAPCHECK <stage> <measure> <value> pass>=<line> PASS|FAIL` for layout_sets, rogue_sites_drawn and
-# modifiers_drawn, plus a `report INFO` line naming the pocket count.
-#
-# Planted: modifier chance 0, one rogue site and one fixed pocket draw (every run the same seed) give 1 set and fail.
-
 const T := preload("res://tests/support/t.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
@@ -36,9 +14,7 @@ const WORLD := 1
 const RUNS := 50
 const SETS_MIN := 10
 const PART_MIN := 2
-# game.gd SEED: ctx.rng.seed for the whole session, the layout seed of every draw.
 const LAYOUT_SEED := 20260926
-# The value a set carries for a part the run did not draw; it is never counted as a drawn rogue site or modifier.
 const NONE := "none"
 
 var t := T.new("park_variety_test")
@@ -54,7 +30,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# One run seed's set: {"pockets": "...", "rogue": "...", "modifier": "...", "key": "..."}.
 static func draw_set(g, map, map_id: String, stage: int, run_seed: int, prepared: Dictionary, pool, sites_doc: Dictionary, plant := false) -> Dictionary:
 	var run = RunState.new()
 	run.stage = stage
@@ -71,7 +46,6 @@ static func draw_set(g, map, map_id: String, stage: int, run_seed: int, prepared
 	return out
 
 
-# Flow.seed_stage_stream's mix of the session seed, the run seed and the stage, then world.gd's draw of _stage_seed.
 static func stage_seed(run_seed: int, stage: int) -> int:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = LAYOUT_SEED
@@ -95,7 +69,6 @@ func _stage(map_id: String, stage: int) -> void:
 		var d := draw_set(g, map, map_id, stage, s + 1, prepared, pool, sites_doc)
 		keys[d["key"]] = true
 		for p in parts:
-			# A run that draws no rogue site or no modifier adds a set, not a drawn value.
 			if d[p] != NONE:
 				parts[p][d[p]] = int(parts[p].get(d[p], 0)) + 1
 	var again := draw_set(g, map, map_id, stage, 1, prepared, pool, sites_doc)
@@ -119,12 +92,10 @@ func _planted(g, map, map_id: String, stage: int, prepared: Dictionary, pool, si
 	var keys := {}
 	var modifiers := {}
 	for s in RUNS:
-		# Every run draws its pockets from one seed: the draw ignores the run, as a one-entry library would.
 		var d := draw_set(g, map, map_id, stage, 1, prepared, pool, one, true)
 		keys[d["key"]] = true
 		if d["modifier"] != NONE:
 			modifiers[d["modifier"]] = true
-	# Every planted run draws no modifier: "none" is no drawn value, so modifiers_drawn reads 0 and fails its line.
 	print("PLANTED every_run_no_modifier modifiers_drawn %d pass>=%d %s" % [modifiers.size(), PART_MIN, "PASS" if modifiers.size() >= PART_MIN else "FAIL"])
 	t.check("planted: every run drawing no modifier fails modifiers_drawn", modifiers.size() < PART_MIN, "%d drawn" % modifiers.size())
 	var n := keys.size()

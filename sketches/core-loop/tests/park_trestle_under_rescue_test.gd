@@ -1,12 +1,5 @@
 extends SceneTree
 
-# A ball rolling under the flume's landed trestle ramp is on the floor, not fallen (line-rider red team, w20
-# e646632d). terrain.height() takes the ramp's sheet (the trestle_ramp_after overlay) over the floor beneath it,
-# and where the gap passed RESCUE_DEPTH flow._rescue_if_fallen teleported the completionist line's ball 22 m up
-# onto the ramp at (-25.4, 4, 164.7), on main a4c5b963 too. This boots the real flume stage on the park table,
-# lands hollow_trestle_collapse's swap, rests a ball on the floor under the ramp there for two seconds of the
-# real flow, and checks it is never teleported. A ball dropped well under that floor is still rescued.
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -70,7 +63,6 @@ func _run() -> void:
 	t.check("a ball on the floor under the ramp stays on the floor", highest < floor_y + 4.0,
 		"highest %.1f, floor %.1f, deck %.1f" % [highest, floor_y, deck])
 	t.check("and is never teleported", jump < 2.0, "largest one-tick move %.1f m" % jump)
-	# The rescue still catches a real fall: a ball well under the floor is put back on the map.
 	var under := Vector3(SPOT.x, floor_y - RESCUE_DEPTH - 6.0, SPOT.y)
 	game.player.reset_to(under, Vector3.ZERO)
 	game.player.body().global_position = under

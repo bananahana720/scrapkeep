@@ -1,19 +1,4 @@
 extends SceneTree
-# Surface layers (park_recipes.gd surface_lifts; clip audit, 30 Oct): a wash liner and a grind line's pieces draw
-# conformed to the ground or end to end, so two that overlap drew the same faces twice and z-fought (three flume canal
-# liners at (-287, -250), flume siphon_span into flume_hollow_reach). surface_lifts gives each overlapping surface row
-# the lowest layer no earlier overlapping one holds. Drape-fit rows are no surface rows: dam_dressing.py settles theirs.
-# (a) per park, no two overlapping surface rows share a layer, every lift is a whole number of SURFACE_LAYER_M, and no
-#     row stands more than MAX_LAYERS layers up (a drawn rail that far over the rail the ball rides would show);
-# (b) the named overlap: the flume's three canal liners stand on three layers (the positive control), and no drape-fit
-#     row lifts;
-# (c) a lone surface row and a row that is no surface take no lift;
-# (d) a lifted row's drawn views stand the lift up and its collider faces stay where they were.
-# (e) the three canal liners of the flume junction draw each piece of ground once (flume_works.py flush_cut; clip audit,
-#     9 Nov: their steep bank faces shared planes over 22 m2 whatever the layer, because each sheet drew the whole of a
-#     cell that straddled the other's edge). Their near views are placed and sampled on a 0.25 m plan grid; the cut
-#     must open no slit either: inside a sheet no grid point is bare between two drawn ones 0.25 m to each side.
-# Evidence limit: placement data and placed rows; the look is the clip audit's stills.
 
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const T := preload("res://tests/support/t.gd")
@@ -79,7 +64,6 @@ func _run() -> void:
 				liners[0] != liners[1] and liners[1] != liners[2] and liners[0] != liners[2])
 	var lone := [{"id": "lone", "element": "flow_line", "recipe": "liner_lone", "at": [0, 0], "size": [40, 3, 10], "yaw_deg": 0}]
 	_t.eq("(c) a lone surface row takes no lift", ParkRecipes.surface_lifts(lone), {})
-	# (d) One real grind line (it carries its own collider) placed with and without a lift.
 	var rows := ParkRecipes.placed_rows(_park("flume"))
 	var row: Dictionary = rows[_index(rows, "hollow_intake")]
 	var flat := func(_x: float, _z: float) -> float: return 0.0
@@ -110,18 +94,15 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# (e) Plan grid points under the drawn near view of more than one of the junction's liners, and bare points between
-# two drawn ones inside a liner's sheet (a slit a cut left open; outside every sheet the ground between two outlines is
-# meant to show). `seen` takes a point inside a triangle, `covered` also one on its edge.
 func _check_junction(rows: Array, ground: Callable) -> void:
 	const GRID := 0.25
 	const DOUBLED_MAX_M2 := 0.125
-	const SHEET_MARGIN := 3.0          # flume_works.py MARGIN: a flush sheet reaches this far past its lane
+	const SHEET_MARGIN := 3.0
 	var holder := Node3D.new()
 	root.add_child(holder)
 	var seen := {}
 	var covered := {}
-	var sheets: Array = []            # per liner [world to row, half width, half length] of its sheet, a grid step in
+	var sheets: Array = []
 	var ids := ["main_canal", "butte_gap", "gap_wash"]
 	var found := ids.map(func(id): return _index(rows, id))
 	_t.check("(e) the flume has its three junction liners", found.min() >= 0, str(found))

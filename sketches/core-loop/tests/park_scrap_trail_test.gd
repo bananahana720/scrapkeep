@@ -1,16 +1,6 @@
 extends SceneTree
 # smoke: timeout=360s
 
-# The scrap trail on the real dam and flume (ruling cd; the lay-out rules are scrap_trail_test's). The real Game on the
-# park table, calm, no Warden; each of stages 1 and 2 entered and left to build its park rows, then read:
-#   field     on entry the scrap field holds the pieces the lay-out rule gives and nothing else: no gears, no panels,
-#             and no fabricator hoop stands;
-#   count     80 to 130 pieces (96 on the dam and 106 on the flume when written: 1.38 km and 1.71 km of line);
-#   seated    every piece floats 1.4 m over the surface a ray finds under it (the ground: a kicker ramp built over the
-#             ground is a gap in the trail), and no collider but the ground's own lip reaches into it;
-#   planted   on the flume, the same read on a trail with its gaps taken out finds the pieces a plate kicker buries, so
-#             the gaps are what keeps them out (the dam's kickers are stamped ground and its trail has no gaps).
-
 const Game := preload("res://src/game.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const T := preload("res://tests/support/t.gd")
@@ -44,7 +34,6 @@ func _run() -> void:
 		var title: String = terrain.map_for(stage).title
 		var trail: Dictionary = terrain.scrap_trail(stage)
 		var ground := func(x: float, z: float) -> float: return terrain.height(x, z)
-		# Read on entry, before a tick can take a piece: what the build laid, against the lay-out rule.
 		var laid: Array[Vector3] = field.trail_points()
 		var spots := ScrapField.trail_spots(trail, ground)
 		var same := laid.size() == spots.size()
@@ -77,8 +66,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# The pieces (where each floats) that are not 1.4 m over the surface under them, or that a built collider reaches into:
-# "(x, z) why".
 func _unseated(pieces: Array[Vector3]) -> Array:
 	var space := root.get_world_3d().direct_space_state
 	var ball := SphereShape3D.new()

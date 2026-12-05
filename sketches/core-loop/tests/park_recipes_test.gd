@@ -1,18 +1,4 @@
 extends SceneTree
-# 2026-10-10 (w13 KC0): a park row's recipe places a GLB or a greybox stand-in (design-v3/PARK.md sections 2.2, 4, 9).
-# (a) The registry: park_recipes.ROWS holds every starting recipe id park_schema accepts, each in a park budget class, and
-# assets/asset_budgets.json carries park_large and hero_landmark at the section 9 numbers plus every park class's ranges.
-# (b) The four new ride facts are WORLD_ROWS rows in the ROWS schema.
-# (c) A greybox:<element> id places a primitive of the row's size at its transform with a collider of the same extent;
-# a greybox id naming no element places nothing; a recipe whose GLB is missing falls back to its element's greybox.
-# (d) A GLB recipe: the -col mesh becomes the trimesh and is never drawn, in both shapes Godot 4.7.2 gives (the importer's
-# StaticBody3D child with a ConcavePolygonShape3D, and the raw mesh); base, shell, mid and far views take their visibility
-# ranges from the budget class.
-# (e) A headless roll: a ball dropped onto each greybox element publishes the row's ride fact through the publish callable;
-# together the elements publish ride_bowl, ride_drop, ride_ledge and ride_hop. A row with no ride fact, a fact that is no
-# WORLD_ROWS row (kicker_launch) and a ball beside the footprint publish nothing.
-# Evidence limit: headless physics on primitives; no GLB recipe exists yet (KC1 to KC10), so (d) uses in-memory scenes
-# shaped as the 4.7.2 importer leaves a -col node. No feel or look claim.
 
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
@@ -60,7 +46,6 @@ func _check_registry() -> void:
 	_t.check("(a) every row names a park budget class, landmarks hero_landmark", bad.is_empty(), str(bad))
 	var budgets: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://assets/asset_budgets.json"))
 	var classes: Dictionary = budgets["classes"]
-	# Draws 2 to 3 on 2026-10-18 (coordinator call, b624dc1a): a bevelled detail shell is a second draw by design.
 	_t.check("(a) park_large is 16,000 triangles and 3 draws", classes.has("park_large")
 		and int(classes["park_large"]["tris"]) == 16000 and int(classes["park_large"]["draws"]) == 3, str(classes.get("park_large")))
 	_t.check("(a) hero_landmark is 24,000 / 6 draws / mid 6,000 / far 1,500", classes.has("hero_landmark")
@@ -133,7 +118,6 @@ func _check_greybox() -> void:
 func _check_fallback() -> void:
 	var parent := Node3D.new()
 	root.add_child(parent)
-	# kc0_missing_probe is an id no family builds, so the fallback stays tested as recipes land (KC-INT R4).
 	var row := _row("wash", "half_pipe", Vector2(0, 0), Vector3(60, 12, 30), 0.0, "ride_chute", MISSING_PROBE)
 	_t.check("(c) no %s GLB exists" % MISSING_PROBE, not ResourceLoader.exists(ParkRecipes.paths(MISSING_PROBE, "landform")["base"]))
 	var node := ParkRecipes.place(row, parent)
@@ -142,8 +126,6 @@ func _check_fallback() -> void:
 	parent.free()
 
 
-# The scene a GLB recipe gives after the 4.7.2 import: the drawn mesh, and a -col mesh with the importer's StaticBody3D
-# child holding a ConcavePolygonShape3D (probed 2026-10-10 on a scratch project). raw drops the importer's body.
 func _fake_glb(name: String, raw: bool, col_size: Vector3) -> Node3D:
 	var top := Node3D.new()
 	var view := MeshInstance3D.new()
@@ -188,7 +170,6 @@ func _check_glb() -> void:
 		_t.check("(d) %s: the -col meshes become trimesh shapes" % label, trimesh, "%d shapes" % shapes.size())
 		var base_shape: CollisionShape3D = shapes[0] if not shapes.is_empty() else null
 		var faces: int = (base_shape.shape as ConcavePolygonShape3D).get_faces().size() if base_shape != null and base_shape.shape is ConcavePolygonShape3D else -1
-		# lava_tube_run's registry row says origin entry_lip: the GLB origin sits half the 200 m length behind at (ride_frame).
 		_t.check("(d) %s: the trimesh is the -col mesh, at its place from the entry lip" % label, base_shape != null and faces == 36
 			and base_shape.position.is_equal_approx(Vector3(0, 1, -100)), "faces %d at %s" % [faces, base_shape.position if base_shape != null else null])
 		_t.check("(d) %s: no importer body copied in" % label, node.find_children("*", "StaticBody3D", true, false).size() == 1)
@@ -241,7 +222,6 @@ func _collider_box(node: Node3D) -> AABB:
 	for s: CollisionShape3D in node.find_children("*", "CollisionShape3D", true, false):
 		if not s.get_parent() is StaticBody3D:
 			continue
-		# A convex shape's debug mesh sits inside its margin; its points are the extent the ball meets.
 		var local := s.shape.get_debug_mesh().get_aabb()
 		if s.shape is ConvexPolygonShape3D:
 			var pts: PackedVector3Array = (s.shape as ConvexPolygonShape3D).points

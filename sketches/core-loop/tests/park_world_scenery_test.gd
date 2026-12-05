@@ -1,12 +1,6 @@
 # smoke: solo timeout=300s (enters every park stage)
 extends SceneTree
 
-# Every park stage wears its world's scenery and effects (intent check w16, gap 6): the Spillway's
-# cottonwoods and spill mist on the dam and the flume, the Dig's cut kit, carts and lamp lines with
-# their effects on the pit and the sinkhole, and the Highdraft's thermal vents, wind effects and
-# ball-centred sky on the islands and the crown. Each is built on the entry, stands clear of every
-# built row, collides with nothing, and comes back after its stage is freed and entered again.
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -15,7 +9,6 @@ const Spillway := preload("res://src/presentation/spillway_scenery.gd")
 
 const NODES := {1: "SpillwayScenery", 2: "DigScenery", 3: "HighdraftScenery"}
 
-# A tree this close outside a clear view shows the strip is cut from a planted bank, not an empty one.
 const NEAR_STRIP_M := 25.0
 
 var _t := T.new("park_world_scenery_test")
@@ -93,7 +86,6 @@ func _run() -> void:
 				var sky: Node3D = scenery.get_node("Sky")
 				_t.check("stage %d's sky rides with the ball" % stage, Vector2(sky.global_position.x - ball.x, sky.global_position.z - ball.z).length() < 1.0,
 					"sky %s, ball %s, visible %s, processing %s" % [sky.global_position, ball, presence.is_visible_in_tree(), presence.can_process()])
-	# Stage 1 left memory when the run reached the Highdraft; entering it again builds its scenery again.
 	game.flow.enter_stage(1, Vector3.ZERO, false)
 	await physics_frame
 	_t.check("a freed park stage gets its scenery back", terrain.geometry_root(1).get_node_or_null("SpillwayScenery") != null)
@@ -108,9 +100,6 @@ func _bodies(node: Node) -> int:
 	return node.find_children("*", "CollisionObject3D", true, false).size() + node.find_children("*", "CollisionShape3D", true, false).size()
 
 
-# Every row with a clear_view keeps trees out of its strip, and trees still stand just outside it, so the check cannot
-# pass on an empty bank. The strip is worked out here from the row's own frame: along its run from the rear edge back
-# depth_m, across its centre line half_width_m.
 func _clear_view_checks(trees: Node3D, rows: Array) -> void:
 	var feet: Array[Vector2] = []
 	for shell: Node3D in trees.find_children("Cottonwood*", "Node3D", false, false):

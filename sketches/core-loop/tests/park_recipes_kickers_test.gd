@@ -1,23 +1,4 @@
 extends SceneTree
-# 2026-10-17 (placeholder units C and F, alpha-status/placeholders/BREAKDOWN.md): the sized kickers (tools/blender/park/
-# kickers.py) and the sinkhole's stamped channels and chute (tools/blender/park/lavachannels.py) place through
-# park_recipes.gd and ride.
-# Each GLB is one row size [L, H, W], because the seat fit stretches a GLB along its ride only (PARK-SEAT); its id says
-# that size, and a seat-fit row seats any length from 0.75 to 1.5 L.
-# (a) Each recipe ships its base GLB and two detail shells; the base holds the render mesh and its -col mesh only, and
-#     the folded registry says origin entry_lip.
-# (b) Budgets after import: base and -col within the landform class (8,000 triangles, two draws), each shell one draw
-#     within the detail class.
-# (c) Coverage: every greybox kicker in the flume, pit, crown and islands and every greybox sinkhole half-pipe has a
-#     piece of its width and height (piece_for), and its seat fit is not refused. UNSEATED rows place their piece
-#     with no fit, for the reason given.
-# (d) Placed on a seat-fit row on flat ground, a piece's collider is the row's footprint: width W, its top at H (the
-#     shelf edge's coping 0.06 m; a stamp liner's open ends, y 0, its floor COL_DROP under the stamp's -H; the chained
-#     lava_channel's two end slabs, 6 m under its floor, so nothing in its lane collides), centred on the row's at.
-# (e) A ball runs off plate_kicker_12x2p5x14 on a seat-fit pit row, leaves the ground at the lip (StageMap.near_kicker_lip)
-#     at the angle the row's height and length set, with no dead stop on the way.
-# Evidence limit: headless Jolt physics on a 1 m ball on flat ground; no park bake, so no ride through a stamp liner (the
-# bake's stamp is that ride; the Sinkhole park pass rides it); no feel, look or camera claim.
 
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const StageMap := preload("res://src/world/stage_map.gd")
@@ -32,16 +13,10 @@ const LANDFORM_TRIS := 8000
 const DETAIL_TRIS := 1500
 const PARKS := ["res://src/world/park/park_flume.json", "res://src/world/park/park_pit.json", "res://src/world/park/park_sinkhole.json",
 	"res://src/world/park/park_crown.json", "res://src/world/park/park_islands.json"]
-# Rows that place their piece unseated (no fit), and why.
 const UNSEATED := {
-	# Its lip lands on the terrace edge (x 272, y 0); seated, the exit would sit on the terrace and the ramp would rise
-	# 13 m over it (2-park_flume.md, drum lip kicker moved again 2026-10-25).
 	"drum_lip_kicker": "park_flume.json",
-	# Its lip stands on the gap table's sheer face line so it meets the table top with no notch (W1-102 review, 17 Nov
-	# 2026); seated, the fit would read the face's 2 m skirt of raised ground under its last metres.
 	"gap_table_kicker": "park_flume.json",
 }
-# Each piece: [L, H, W] as authored.
 const PIECES := {
 	"plate_kicker_12x2p5x14": [12, 2.5, 14], "plate_kicker_12x2p5x30": [12, 2.5, 30], "plate_kicker_12x2p5x40": [12, 2.5, 40],
 	"plate_kicker_10x3x8": [10, 3, 8], "plate_kicker_30x8x18": [30, 8, 18], "plate_kicker_28x14x34": [28, 14, 34],
@@ -54,7 +29,6 @@ const PIECES := {
 	"lava_channel": [58, 4, 28], "lava_trench_420x6x40": [420, 6, 40], "dry_wash_1500x4x60": [1500, 4, 60],
 	"lava_chute_3x0p5x8": [3, 0.5, 8],
 }
-# the stamp liners (lavachannels.py): the -col is the stamp's profile COL_DROP under it, meeting the plain at the open ends
 const LINERS := ["lava_trench_420x6x40", "dry_wash_1500x4x60"]
 const SHELF_TOP := 0.06
 const COL_DROP := 0.15
@@ -134,7 +108,6 @@ func _check_budgets() -> void:
 				and s["draws"] == 1, str(s))
 
 
-# The piece a park row takes: the same height and width, and the row's length within the seat's stretch of its own.
 static func piece_for(row: Dictionary) -> String:
 	var size: Array = row["size"]
 	for id: String in PIECES:
@@ -146,9 +119,6 @@ static func piece_for(row: Dictionary) -> String:
 	return ""
 
 
-# The rows these pieces exist for: greybox kickers in the flume, pit, crown and islands, and the sinkhole's half-pipes,
-# whether they still stand in as the greybox or a park pass has already swapped them onto a piece (2026-10-18 Highdraft
-# swap, PR #78).
 static func _target(park: String, row: Dictionary) -> bool:
 	var recipe := String(row.get("recipe", ""))
 	if recipe != "greybox:" + String(row["element"]) and not PIECES.has(recipe):
@@ -191,14 +161,10 @@ func _check_coverage() -> void:
 				continue
 			covered += 1
 		_t.check("(c) %s: every target row has a piece that seats it" % path.get_file(), missing.is_empty(), str(missing))
-	# 78 on stage w17 with #78: the islands' 18 step lips stay greybox and run_step_lip_3 is not split (#78 held them back)
-	# 79 with flume pass two (#432): spill_leap_kicker on the flume's mesa rim seats plate_kicker_10x3x8.
-	# 80 with the flume's butte gap table (W1-102, 17 Nov 2026): gap_table_kicker seats plate_kicker_28x14x34.
 	_t.check("(c) the pieces seat all 80 target rows (20 flume and pit kickers, 24 sinkhole half-pipes, 16 crown kickers, 20 islands kickers)",
 		covered == total and total == 80, "%d of %d" % [covered, total])
 
 
-# The collider's AABB in the node's space.
 func _collider_box(node: Node3D) -> AABB:
 	var box := AABB()
 	var first := true
@@ -247,7 +213,6 @@ func _ball(parent: Node3D, at: Vector3, velocity: Vector3) -> RigidBody3D:
 	ball.set_collision_layer_value(2, true)
 	ball.set_collision_mask_value(1, true)
 	ball.gravity_scale = Tuning.new().f("gravity") / 9.8
-	# the game ball's own damping and surface (rigid_ball.gd), rolling without slip at the start
 	ball.linear_damp_mode = RigidBody3D.DAMP_MODE_REPLACE
 	ball.linear_damp = 0.0
 	ball.angular_damp_mode = RigidBody3D.DAMP_MODE_REPLACE

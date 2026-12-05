@@ -1,13 +1,6 @@
 # smoke: solo (verdict reads wall time: 33 ms main-thread frame cap during park streaming)
 extends SceneTree
 
-# Rule (K-UNITS KB4, PARK.md sections 3 "Streaming" and 9): the next park stage's regions and
-# collider build on worker threads while the current stage plays, with no main-thread frame
-# over 33 ms; the swap applies on the launch landing (terrain.use(), as the flow runs it on
-# stage_entered), and the ball lands on the next stage's collider. Only the active stage and
-# the next one stay resident. Fixture: a three-stage table of park_test; a new run back on stage 1
-# (use(1) with stages 2 and 3 resident) frees stage 3 first so stage 1 gets a render node.
-
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
@@ -28,7 +21,6 @@ func _initialize() -> void:
 func _run() -> void:
 	var holder := Node3D.new()
 	root.add_child(holder)
-	# Terrain3D follows the active camera, as the game's; without one it prints an error each run.
 	var camera := Camera3D.new()
 	holder.add_child(camera)
 	camera.make_current()
@@ -36,16 +28,12 @@ func _run() -> void:
 	if not t.check("terrain has the park streaming API", terrain.has_method("park_ground") and terrain.has_method("is_ready") and terrain.has_method("prepare")):
 		quit(t.verdict())
 		return
-	# Setup (the load screen, not play): stage 1 builds and the two Terrain3D render nodes take
-	# their first frame (about 135 ms each, park_terrain.gd), so setup is not capped.
 	terrain.build(holder)
 	for n in 3:
 		await process_frame
 	t.check("stage 1 is ready at setup", terrain.is_ready(1))
 	t.check("stage 2 is not built at setup", not terrain.is_ready(2) and terrain.park_ground(2) == null)
 
-	# Landing on stage 1 starts stage 2's build. park_terrain.gd times every whole main-thread
-	# frame while it builds (frame_usec_max) and terrain.gd times use() itself (last_use_usec).
 	terrain.use(1)
 	terrain.prepare(2)
 	var use_ms: float = terrain.last_use_usec / 1000.0
@@ -63,13 +51,10 @@ func _run() -> void:
 	t.check("regions and tiles were built off the main thread", next != null and next.worker_pieces == 104, "%d pieces" % (next.worker_pieces if next != null else -1))
 	t.check("the build's frames were timed", worst > 0.0, "%.2f ms" % worst)
 	t.check("no main-thread frame over 33 ms while stage 2 builds", worst < FRAME_CAP_MS and use_ms < FRAME_CAP_MS, "worst %.2f ms, use(1) %.2f ms" % [worst, use_ms])
-	# frame_usec_max never sees the frame of the last attach step (built, then the props, then
-	# processing stops), so the slowest single step, timed around the whole pump, is capped too.
 	t.check("slowest main-thread step under 33 ms", next != null and next.slowest_usec / 1000.0 < FRAME_CAP_MS,
 		"%.2f ms at %s" % [next.slowest_usec / 1000.0 if next != null else -1.0, next.slowest_step if next != null else ""])
 	t.eq("stage 2 is still parked while stage 1 plays", terrain.stage, 1)
 
-	# The launch: the ball leaves stage 1, and the swap applies when it comes down to land.
 	var ball := RigidBody3D.new()
 	var shape := CollisionShape3D.new()
 	var sphere := SphereShape3D.new()
@@ -103,8 +88,6 @@ func _run() -> void:
 	t.check("the frames after the swap were timed", after_worst > 0.0 and after_frames > 60, "%d frames" % after_frames)
 	t.check("no main-thread frame over 33 ms after the swap", after_worst < FRAME_CAP_MS, "worst %.2f ms" % after_worst)
 	t.eq("stage 2 is active", terrain.stage, 2)
-	# Stage 2's scatter (terrain.gd starts it when the ground is done) attached during the flight and the
-	# landing; its own frame meter and the step meter are capped like the ground's (KB5b).
 	var scatter: Node = terrain.geometry_root(2).get_node_or_null("GroundScatter")
 	t.check("stage 2 carries a chunked scatter", scatter != null and scatter.has_method("is_ready"))
 	var scatter_frames := 0
@@ -119,9 +102,6 @@ func _run() -> void:
 		% [scatter_frame_ms, after_worst, scatter_step_ms, scatter.slowest_step if scatter != null else ""])
 	t.check("no main-thread frame over 33 ms with the scatter attaching", scatter_frame_ms < FRAME_CAP_MS, "scatter %.2f ms (ground meter %.2f ms)" % [scatter_frame_ms, after_worst])
 	t.check("no scatter step over 8 ms", scatter_step_ms < 8.0, "%.2f ms" % scatter_step_ms)
-	# Stage 2's park rows (KB9) placed beside the scatter: GLBs and slot materials on the loader thread, then a few rows a
-	# frame on the main thread (a row makes meshes and shapes, which stay off workers); the slowest step is capped like
-	# the scatter's.
 	var rows: Node = terrain.park_rows(2)
 	var row_frames := 0
 	while rows != null and not rows.is_ready() and row_frames < BUILD_FRAMES_MAX:
@@ -133,7 +113,6 @@ func _run() -> void:
 		% [row_frames, rows.get_child_count() if rows != null else -1, rows.threaded_loads if rows != null else -1, rows.build_frames if rows != null else -1, rows.row_usec_max / 1000.0 if rows != null else -1.0,
 		row_frame_ms, row_step_ms, rows.slowest_step if rows != null else ""])
 	t.check("stage 2 places its park rows", rows != null and rows.is_ready() and rows.get_child_count() > 0, "%d extra frames" % row_frames)
-	# Headless (the dummy rasterizer, whose mesh RID owner is not thread-safe) the rows load on the main thread instead.
 	if not AppShell.headless():
 		t.check("stage 2's recipe GLBs and materials load on the loader thread", rows != null and rows.threaded_loads > 0, str(rows.threaded_loads if rows != null else -1))
 	else:
@@ -142,7 +121,6 @@ func _run() -> void:
 	t.check("no main-thread frame over 33 ms with the rows placing", row_frame_ms < FRAME_CAP_MS, "%.2f ms" % row_frame_ms)
 	t.check("no row placement step over 8 ms", row_step_ms < 8.0, "%.2f ms at %s" % [row_step_ms, rows.slowest_step if rows != null else ""])
 	t.check("stage 1 left memory (only the active and next stage stay)", terrain.park_ground(1) == null and holder.get_node_or_null("Stage1") == null)
-	# terrain.gd's Reaper frees a swapped-out stage over frames, under a new name; it must finish.
 	t.check("stage 1's freed nodes are all gone", _freed_left(holder).is_empty(), str(_freed_left(holder)))
 	var at := ball.global_position
 	var floor_y: float = terrain.height(at.x, at.z)
@@ -157,10 +135,6 @@ func _run() -> void:
 	t.check("contains the ball", terrain.contains(at))
 	ball.queue_free()
 
-	# A new run after dying on stage 2 (flow.gd _begin_run reuses the terrain): stages 2 and 3
-	# hold both render nodes, and use(1) must free stage 3 before stage 1 builds, so stage 1
-	# draws instead of standing as a bare collider. Stage 3 started building when stage 2's
-	# Warden woke (world.gd calls prepare on warden_engaged; KB4b), as stage 2 did above.
 	terrain.prepare(3)
 	for n in 3:
 		await process_frame
@@ -180,9 +154,6 @@ func _run() -> void:
 			t.check("the shown render node is stage 1's", terrain._render_owner[terrain._render.find(node)] == 0)
 	t.eq("one render node shows on the new run", shown, 1)
 
-	# The swap while a stage's rows are still placing (KB9): stage 3 builds, and use(3) lands the frame its ground is
-	# ready, before its rows have all attached; the swap stays under the cap and the rows finish on their own. use(3)
-	# frees stages 1 and 2 in the one swap, as a new run's use(1) can, so two freed stages empty at once.
 	terrain.prepare(3)
 	var ground_frames := 0
 	while not terrain.is_ready(3) and ground_frames < BUILD_FRAMES_MAX:
@@ -218,6 +189,5 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# The freed stage roots still under holder (terrain.gd Reaper names them Freed<name> until they are gone).
 func _freed_left(holder: Node) -> Array:
 	return holder.get_children().filter(func(n: Node) -> bool: return String(n.name).begins_with("Freed")).map(func(n: Node) -> String: return String(n.name))
