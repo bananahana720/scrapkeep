@@ -1,5 +1,6 @@
 extends SceneTree
 
+const T := preload("res://tests/support/t.gd")
 const ROOT := "res://assets/models/highdraft"
 const PROP := Vector3i(1100, 800, 1)
 const SCENERY := Vector3i(800, 500, 2)
@@ -29,41 +30,35 @@ const ASSETS := {
 	"travel_vane": {"parts": ["Blade", "Stem", "VaneRig"], "clips": {"turn": 0.6},
 		"sockets": {"mast_foot": Vector3.ZERO, "hinge": Vector3(0, 1.2, 0)}, "bounds": Vector3(2, 1.9, 0.2)}
 }
-var failures := 0
+var _t := T.new("dress_mhl_assets_test")
 
 
 func _initialize() -> void:
 	call_deferred("_run")
 
 
-func _check(ok: bool, message: String) -> void:
-	if not ok:
-		failures += 1
-		print("[%s] -> FAIL" % message)
-
-
 func _glb(path: String) -> Dictionary:
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
 		return {}
-	_check(file.get_32() == 0x46546c67, path + " GLB magic")
-	_check(file.get_32() == 2, path + " GLB version")
-	_check(file.get_32() == file.get_length(), path + " GLB length")
+	_t.check(path + " GLB magic", file.get_32() == 0x46546c67)
+	_t.check(path + " GLB version", file.get_32() == 2)
+	_t.check(path + " GLB length", file.get_32() == file.get_length())
 	var size := file.get_32()
-	_check(file.get_32() == 0x4e4f534a, path + " JSON chunk")
+	_t.check(path + " JSON chunk", file.get_32() == 0x4e4f534a)
 	var parsed = JSON.parse_string(file.get_buffer(size).get_string_from_utf8())
 	if not parsed is Dictionary:
-		_check(false, path + " JSON parses")
+		_t.check(path + " JSON parses", false)
 		return {}
 	var binary_size := file.get_32()
-	_check(file.get_32() == 0x004e4942, path + " binary chunk")
+	_t.check(path + " binary chunk", file.get_32() == 0x004e4942)
 	return {"doc": parsed, "binary": file.get_buffer(binary_size)}
 
 
 func _floats(glb: Dictionary, id: int) -> Array:
 	var doc: Dictionary = glb.doc
 	var acc: Dictionary = doc.accessors[id]
-	_check(int(acc.componentType) == 5126, "float accessor")
+	_t.check("float accessor", int(acc.componentType) == 5126)
 	var view: Dictionary = doc.bufferViews[int(acc.bufferView)]
 	var widths := {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4}
 	var width: int = widths[acc.type]
@@ -91,7 +86,7 @@ func _measure(root: Node) -> Dictionary:
 	var bounds := AABB()
 	var first := true
 	for mi in root.find_children("*", "MeshInstance3D", true, false):
-		_check(mi.mesh != null, "imported mesh exists")
+		_t.check("imported mesh exists", mi.mesh != null)
 		if mi.mesh == null:
 			continue
 		for s in mi.mesh.get_surface_count():
@@ -102,7 +97,7 @@ func _measure(root: Node) -> Dictionary:
 			total.y += vertices.size()
 			total.z += 1
 			var mat: Material = mi.mesh.surface_get_material(s)
-			_check(mat != null, "surface material exists")
+			_t.check("surface material exists", mat != null)
 			if mat != null:
 				materials[mat.get_instance_id()] = true
 			for vertex in vertices:
@@ -121,26 +116,26 @@ func _motion(glb: Dictionary, name: String, contract: Dictionary) -> void:
 	for clip in doc.get("animations", []):
 		clips[clip.name] = clip
 	for required in contract.clips:
-		_check(clips.has(required), name + " clip " + required)
+		_t.check(name + " clip " + required, clips.has(required))
 		if not clips.has(required):
 			continue
 		var clip: Dictionary = clips[required]
-		_check(not clip.channels.is_empty(), name + " clip has channel")
+		_t.check(name + " clip has channel", not clip.channels.is_empty())
 		var times := _floats(glb, int(clip.samplers[0].input))
-		_check(absf(float(times[-1][0]) - float(contract.clips[required])) < 0.00001,
-			name + " " + required + " duration")
+		_t.check(name + " " + required + " duration",
+			absf(float(times[-1][0]) - float(contract.clips[required])) < 0.00001)
 		for channel in clip.channels:
-			_check(doc.nodes[int(channel.target.node)].name != name, name + " no root motion")
+			_t.check(name + " no root motion", doc.nodes[int(channel.target.node)].name != name)
 	if name == "anchor_collar" and clips.has("close"):
 		var values := _floats(glb, int(clips.close.samplers[0].output))
 		var a := Vector3(values[0][0], values[0][1], values[0][2])
 		var b := Vector3(values[-1][0], values[-1][1], values[-1][2])
-		_check(absf(a.distance_to(b) - 0.25) < 0.00001, "collar closes exactly 0.25 m")
-		_check(clips.close.extras.tint == "8bf0d3" and clips.open.extras.tint == "596a7c", "collar state tint data")
+		_t.check("collar closes exactly 0.25 m", absf(a.distance_to(b) - 0.25) < 0.00001)
+		_t.check("collar state tint data", clips.close.extras.tint == "8bf0d3" and clips.open.extras.tint == "596a7c")
 	if name in ["net_tile", "thermal_air"]:
 		var primitive: Dictionary = doc.meshes[0].primitives[0]
 		var expected_targets := 1 if name == "net_tile" else 4
-		_check(primitive.get("targets", []).size() == expected_targets, name + " vertex motion exists")
+		_t.check(name + " vertex motion exists", primitive.get("targets", []).size() == expected_targets)
 		if primitive.get("targets", []).size() == expected_targets:
 			var delta := _floats(glb, int(primitive.targets[0].POSITION))
 			var base := _floats(glb, int(primitive.attributes.POSITION))
@@ -148,86 +143,86 @@ func _motion(glb: Dictionary, name: String, contract: Dictionary) -> void:
 			for i in delta.size():
 				moved = moved or absf(float(delta[i][1])) > 0.001
 				if name == "net_tile":
-					_check(absf(float(delta[i][1])) <= 0.15, "net deflection cap")
-					_check(absf(float(base[i][1]) + float(delta[i][1])) <= 0.15, "net occupied contact plane")
-			_check(moved, name + " motion is nonzero")
+					_t.check("net deflection cap", absf(float(delta[i][1])) <= 0.15)
+					_t.check("net occupied contact plane", absf(float(base[i][1]) + float(delta[i][1])) <= 0.15)
+			_t.check(name + " motion is nonzero", moved)
 		if name == "thermal_air" and clips.has("rise_loop"):
-			_check(float(clips.rise_loop.extras.upward_phase_metres_per_second) > 0, "air phase rises")
+			_t.check("air phase rises", float(clips.rise_loop.extras.upward_phase_metres_per_second) > 0)
 			var weights := _floats(glb, int(clips.rise_loop.samplers[0].output))
-			_check(weights.slice(0, 4) == weights.slice(weights.size() - 4), "air phase loop is continuous")
+			_t.check("air phase loop is continuous", weights.slice(0, 4) == weights.slice(weights.size() - 4))
 	if name == "travel_vane":
-		_check(doc.get("skins", []).size() == 1, "vane has one bone skin")
+		_t.check("vane has one bone skin", doc.get("skins", []).size() == 1)
 		var bone_names: Array = []
 		for n in doc.nodes:
 			bone_names.append(n.get("name", ""))
-		_check("VaneHinge" in bone_names, "vane hinge bone")
+		_t.check("vane hinge bone", "VaneHinge" in bone_names)
 	if name == "anchor_eye" and clips.has("idle"):
-		_check(clips.idle.extras.sleeve_tint == "596a7c", "idle eye is slate")
-		_check(clips.ready.extras.sleeve_tint == "8bf0d3" and clips.attached.extras.sleeve_tint == "8bf0d3", "live eye tint data")
+		_t.check("idle eye is slate", clips.idle.extras.sleeve_tint == "596a7c")
+		_t.check("live eye tint data", clips.ready.extras.sleeve_tint == "8bf0d3" and clips.attached.extras.sleeve_tint == "8bf0d3")
 	if name == "thermal_vent" and clips.has("idle") and clips.has("occupied"):
-		_check(float(clips.occupied.extras.air_opacity) > float(clips.idle.extras.air_opacity), "occupied air is stronger, idle stays available")
+		_t.check("occupied air is stronger, idle stays available", float(clips.occupied.extras.air_opacity) > float(clips.idle.extras.air_opacity))
 
 
 func _playback(scene: Node, name: String, contract: Dictionary) -> void:
 	var players := scene.find_children("*", "AnimationPlayer", true, false)
-	_check(players.size() == 1, name + " imported animation player")
+	_t.check(name + " imported animation player", players.size() == 1)
 	if players.size() != 1:
 		return
 	var player := players[0] as AnimationPlayer
 	for clip in contract.clips:
-		_check(player.has_animation(clip), name + " imported clip " + clip)
+		_t.check(name + " imported clip " + clip, player.has_animation(clip))
 		if player.has_animation(clip):
-			_check(absf(player.get_animation(clip).length - float(contract.clips[clip])) < 0.00001,
-				name + " imported clip duration " + clip)
+			_t.check(name + " imported clip duration " + clip,
+				absf(player.get_animation(clip).length - float(contract.clips[clip])) < 0.00001)
 	if name == "net_tile" and player.has_animation("catch"):
 		var weave := _node(scene, "Weave") as MeshInstance3D
 		player.play("catch")
 		player.advance(0.12)
-		_check(weave.get_blend_shape_value(0) > 0.99, "Godot net catch reaches shallow settle")
+		_t.check("Godot net catch reaches shallow settle", weave.get_blend_shape_value(0) > 0.99)
 		player.advance(0.28)
-		_check(absf(weave.get_blend_shape_value(0)) < 0.0001, "Godot net catch returns without bounce")
+		_t.check("Godot net catch returns without bounce", absf(weave.get_blend_shape_value(0)) < 0.0001)
 	if name == "thermal_air" and player.has_animation("rise_loop"):
 		var column := _node(scene, "AirColumn") as MeshInstance3D
-		_check(column.mesh.get_blend_shape_count() == 4, "Godot air travelling phase targets")
+		_t.check("Godot air travelling phase targets", column.mesh.get_blend_shape_count() == 4)
 		player.play("rise_loop")
 		player.advance(0.5)
-		_check(column.get_blend_shape_value(3) > 0.99, "Godot air advances its upward phase")
+		_t.check("Godot air advances its upward phase", column.get_blend_shape_value(3) > 0.99)
 	if name == "anchor_collar" and player.has_animation("close"):
 		var block := _node(scene, "Block") as MeshInstance3D
 		player.play("close")
 		player.advance(0.1)
-		_check(block.position.length() < 0.0001, "Godot collar reaches closed socket")
-		_check(block.get_blend_shape_value(0) > 0.99, "Godot closed collar displays mint")
+		_t.check("Godot collar reaches closed socket", block.position.length() < 0.0001)
+		_t.check("Godot closed collar displays mint", block.get_blend_shape_value(0) > 0.99)
 		player.play("open")
 		player.advance(0.1)
-		_check(absf(block.position.length() - 0.25) < 0.0001, "Godot collar separates 0.25 m when idle")
-		_check(absf(block.get_blend_shape_value(0)) < 0.0001, "Godot open collar displays slate")
+		_t.check("Godot collar separates 0.25 m when idle", absf(block.position.length() - 0.25) < 0.0001)
+		_t.check("Godot open collar displays slate", absf(block.get_blend_shape_value(0)) < 0.0001)
 	if name == "anchor_eye" and player.has_animation("ready"):
 		var hardware := _node(scene, "Hardware") as MeshInstance3D
 		for clip in ["ready", "attached", "idle"]:
 			player.play(clip)
 			player.advance(0.1)
 			var expected := 0.0 if clip == "idle" else 1.0
-			_check(absf(hardware.get_blend_shape_value(0) - expected) < 0.0001, "Godot eye sleeve state " + clip)
+			_t.check("Godot eye sleeve state " + clip, absf(hardware.get_blend_shape_value(0) - expected) < 0.0001)
 	if name == "travel_vane" and player.has_animation("turn"):
 		var skeletons := scene.find_children("*", "Skeleton3D", true, false)
-		_check(skeletons.size() == 1, "Godot vane skeleton")
+		_t.check("Godot vane skeleton", skeletons.size() == 1)
 		if skeletons.size() == 1:
 			var skeleton := skeletons[0] as Skeleton3D
 			var hinge := skeleton.find_bone("VaneHinge")
-			_check(hinge >= 0, "Godot vane hinge bone")
+			_t.check("Godot vane hinge bone", hinge >= 0)
 			if hinge >= 0:
 				player.play("turn")
 				player.advance(0.3)
 				var pose := skeleton.get_bone_global_pose(hinge)
-				_check(pose.origin.distance_to(Vector3(0, 1.2, 0)) < 0.0001, "Godot vane turns at stem top")
-				_check(pose.basis.is_equal_approx(Basis(Vector3.UP, PI / 2)), "Godot vane example turn is 90 degrees around Y")
-	_check((scene as Node3D).transform.is_equal_approx(Transform3D.IDENTITY), name + " playback preserves root pivot")
+				_t.check("Godot vane turns at stem top", pose.origin.distance_to(Vector3(0, 1.2, 0)) < 0.0001)
+				_t.check("Godot vane example turn is 90 degrees around Y", pose.basis.is_equal_approx(Basis(Vector3.UP, PI / 2)))
+	_t.check(name + " playback preserves root pivot", (scene as Node3D).transform.is_equal_approx(Transform3D.IDENTITY))
 
 
 func _asset(directory: String, name: String, contract: Dictionary) -> void:
 	var path := directory.path_join(name + ".glb")
-	_check(FileAccess.file_exists(path), name + ".glb must exist")
+	_t.check(name + ".glb must exist", FileAccess.file_exists(path))
 	if not FileAccess.file_exists(path):
 		return
 	var glb := _glb(path)
@@ -243,38 +238,38 @@ func _asset(directory: String, name: String, contract: Dictionary) -> void:
 			raw_counts.y += int(doc.accessors[int(primitive.attributes.POSITION)].count)
 			raw_counts.z += 1
 	var cap := SCENERY if name == "thermal_air" else PROP
-	_check(raw_counts.x > 0 and raw_counts.x <= cap.x and raw_counts.y > 0 and raw_counts.y <= cap.y and raw_counts.z <= cap.z,
-		name + " exported budgets T/V/draws " + str(raw_counts))
-	_check(doc.get("materials", []).size() == 1, name + " exactly one material")
-	_check(doc.get("textures", []).is_empty() and doc.get("images", []).is_empty(), name + " no new surface atlas")
+	_t.check(name + " exported budgets T/V/draws " + str(raw_counts),
+		raw_counts.x > 0 and raw_counts.x <= cap.x and raw_counts.y > 0 and raw_counts.y <= cap.y and raw_counts.z <= cap.z)
+	_t.check(name + " exactly one material", doc.get("materials", []).size() == 1)
+	_t.check(name + " no new surface atlas", doc.get("textures", []).is_empty() and doc.get("images", []).is_empty())
 	_motion(glb, name, contract)
 	var importer := GLTFDocument.new()
 	var state := GLTFState.new()
 	var err := importer.append_from_file(path, state)
-	_check(err == OK, name + " Godot GLB import")
+	_t.check(name + " Godot GLB import", err == OK)
 	if err != OK:
 		return
 	var scene := importer.generate_scene(state)
-	_check(scene != null, name + " loaded scene")
+	_t.check(name + " loaded scene", scene != null)
 	if scene == null:
 		return
 	root.add_child(scene)
-	_check(scene is Node3D and scene.transform.is_equal_approx(Transform3D.IDENTITY), name + " identity root pivot")
+	_t.check(name + " identity root pivot", scene is Node3D and scene.transform.is_equal_approx(Transform3D.IDENTITY))
 	for part in contract.parts:
-		_check(_node(scene, part) != null, name + " named part " + part)
+		_t.check(name + " named part " + part, _node(scene, part) != null)
 	for socket in contract.sockets:
 		var node := _node(scene, socket) as Node3D
-		_check(node != null, name + " socket " + socket)
+		_t.check(name + " socket " + socket, node != null)
 		if node != null:
-			_check(node.global_position.distance_to(contract.sockets[socket]) < 0.0001, name + " socket position " + socket)
-	_check(scene.find_children("*", "CollisionObject3D", true, false).is_empty(), name + " collision free")
+			_t.check(name + " socket position " + socket, node.global_position.distance_to(contract.sockets[socket]) < 0.0001)
+	_t.check(name + " collision free", scene.find_children("*", "CollisionObject3D", true, false).is_empty())
 	var measured := _measure(scene)
 	var counts: Vector3i = measured.counts
-	_check(counts.x > 0 and counts.x <= cap.x and counts.y > 0 and counts.y <= cap.y and counts.z <= cap.z,
-		name + " imported budgets T/V/draws " + str(counts))
-	_check(int(measured.materials) == 1, name + " imported material count")
+	_t.check(name + " imported budgets T/V/draws " + str(counts),
+		counts.x > 0 and counts.x <= cap.x and counts.y > 0 and counts.y <= cap.y and counts.z <= cap.z)
+	_t.check(name + " imported material count", int(measured.materials) == 1)
 	var actual: Vector3 = measured.bounds.size
-	_check(actual.distance_to(contract.bounds) < 0.001, name + " metre bounds " + str(actual) + " expected " + str(contract.bounds))
+	_t.check(name + " metre bounds " + str(actual) + " expected " + str(contract.bounds), actual.distance_to(contract.bounds) < 0.001)
 	print("MHL_BUDGET %s T=%d V=%d draws=%d materials=%d" % [name, counts.x, counts.y, counts.z, measured.materials])
 	_playback(scene, name, contract)
 	scene.free()
@@ -286,5 +281,4 @@ func _run() -> void:
 		directory = ROOT
 	for name in ASSETS:
 		_asset(directory, name, ASSETS[name])
-	print("dress_mhl_assets_test: " + ("PASS" if failures == 0 else "FAIL"))
-	quit(0 if failures == 0 else 1)
+	quit(_t.verdict())

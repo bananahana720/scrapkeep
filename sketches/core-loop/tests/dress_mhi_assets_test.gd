@@ -1,5 +1,6 @@
 extends SceneTree
 
+const T := preload("res://tests/support/t.gd")
 const DEFAULT_DIR := "res://assets/models/highdraft"
 const LAND_CAP := [8000, 24000, 1]
 const PROP_CAP := [400, 450, 1]
@@ -23,17 +24,11 @@ const SOCKETS := {
 	"return_ramp_skin": {"bay_n": Vector3(0, 0, -2), "bay_s": Vector3(0, 0, 2), "net_join": Vector3(0, 0, 2)},
 	"barge_skin": {"dock_l": Vector3(-7, 1, 0), "dock_r": Vector3(7, 1, 0), "vane": Vector3(0, 1.2, 5), "fan_l": Vector3(-4, -1, 0), "fan_r": Vector3(4, -1, 0)},
 }
-var failures := 0
+var _t := T.new("dress_mhi_assets_test")
 
 
 func _initialize() -> void:
 	_run.call_deferred()
-
-
-func _check(ok: bool, label: String) -> void:
-	if not ok:
-		failures += 1
-	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
 
 
 func _run() -> void:
@@ -42,57 +37,56 @@ func _run() -> void:
 		directory = ProjectSettings.globalize_path(DEFAULT_DIR)
 	for asset: String in PIECES:
 		_test_asset(directory.path_join(asset + ".glb"), asset)
-	print("dress_mhi_assets_test: %s" % ("PASS" if failures == 0 else "FAIL"))
-	quit(0 if failures == 0 else 1)
+	quit(_t.verdict())
 
 
 func _test_asset(path: String, asset: String) -> void:
-	_check(FileAccess.file_exists(path), "%s GLB exists" % asset)
+	_t.check("%s GLB exists" % asset, FileAccess.file_exists(path))
 	if not FileAccess.file_exists(path):
 		return
 	var state := GLTFState.new()
 	state.handle_binary_image_mode = GLTFState.HANDLE_BINARY_IMAGE_MODE_EMBED_AS_UNCOMPRESSED
 	var document := GLTFDocument.new()
 	var error := document.append_from_file(path, state)
-	_check(error == OK, "%s GLB parses" % asset)
+	_t.check("%s GLB parses" % asset, error == OK)
 	if error != OK:
 		return
 	var land := asset in ["island_small", "island_medium", "island_large"]
 	var cap: Array = LAND_CAP if land else PROP_CAP
 	var family := "stone" if land else "steel"
 	var raw: Dictionary = state.json
-	_check(raw.get("meshes", []).size() == 1, "%s one mesh definition, no hidden variants" % asset)
+	_t.check("%s one mesh definition, no hidden variants" % asset, raw.get("meshes", []).size() == 1)
 	for mesh: Dictionary in raw.get("meshes", []):
 		for primitive: Dictionary in mesh.get("primitives", []):
-			_check(primitive.get("attributes", {}).has("COLOR_0"), "%s GLB carries the shared material tint mask" % asset)
+			_t.check("%s GLB carries the shared material tint mask" % asset, primitive.get("attributes", {}).has("COLOR_0"))
 	var materials: Array = raw.get("materials", [])
-	_check(materials.size() == 1, "%s exactly one material family" % asset)
+	_t.check("%s exactly one material family" % asset, materials.size() == 1)
 	if materials.size() == 1:
-		_check(materials[0].get("name", "") == family, "%s uses %s only" % [asset, family])
-	_check(raw.get("animations", []).is_empty(), "%s static rest, no root motion" % asset)
-	_check(raw.get("skins", []).is_empty() and not raw.get("extensions", {}).has("KHR_lights_punctual"), "%s no skin or exported light" % asset)
+		_t.check("%s uses %s only" % [asset, family], materials[0].get("name", "") == family)
+	_t.check("%s static rest, no root motion" % asset, raw.get("animations", []).is_empty())
+	_t.check("%s no skin or exported light" % asset, raw.get("skins", []).is_empty() and not raw.get("extensions", {}).has("KHR_lights_punctual"))
 	var names := {}
 	for node: Dictionary in raw.get("nodes", []):
 		var name: String = node.get("name", "")
-		_check(not names.has(name), "%s unique node %s" % [asset, name])
+		_t.check("%s unique node %s" % [asset, name], not names.has(name))
 		names[name] = node
-		_check(not node.has("camera"), "%s no exported camera" % asset)
+		_t.check("%s no exported camera" % asset, not node.has("camera"))
 	for required: String in [asset] + PIECES[asset] + SOCKETS[asset].keys():
-		_check(names.has(required), "%s named node %s exists" % [asset, required])
+		_t.check("%s named node %s exists" % [asset, required], names.has(required))
 		if names.has(required):
-			_check(not names[required].has("mesh"), "%s %s preserved as an empty marker" % [asset, required])
+			_t.check("%s %s preserved as an empty marker" % [asset, required], not names[required].has("mesh"))
 	if names.has(asset):
-		_check(not names[asset].has("matrix") and not names[asset].has("translation") and not names[asset].has("rotation") and not names[asset].has("scale"), "%s identity root pivot" % asset)
+		_t.check("%s identity root pivot" % asset, not names[asset].has("matrix") and not names[asset].has("translation") and not names[asset].has("rotation") and not names[asset].has("scale"))
 	var scene := document.generate_scene(state)
-	_check(scene != null, "%s generates a Godot scene" % asset)
+	_t.check("%s generates a Godot scene" % asset, scene != null)
 	if scene == null:
 		return
 	root.add_child(scene)
 	for socket: String in SOCKETS[asset]:
 		var node := scene.find_child(socket, true, false) as Node3D
-		_check(node != null, "%s imported socket %s" % [asset, socket])
+		_t.check("%s imported socket %s" % [asset, socket], node != null)
 		if node != null:
-			_check(node.global_position.distance_to(SOCKETS[asset][socket]) < 0.0001, "%s socket %s exact metre position" % [asset, socket])
+			_t.check("%s socket %s exact metre position" % [asset, socket], node.global_position.distance_to(SOCKETS[asset][socket]) < 0.0001)
 	var meshes := scene.find_children("*", "MeshInstance3D", true, false)
 	var triangles := 0
 	var vertices := 0
@@ -103,7 +97,7 @@ func _test_asset(path: String, asset: String) -> void:
 	var normals_ok := true
 	var triangles_ok := true
 	for mesh_node: MeshInstance3D in meshes:
-		_check(mesh_node.transform.is_equal_approx(Transform3D.IDENTITY), "%s mesh identity transform" % asset)
+		_t.check("%s mesh identity transform" % asset, mesh_node.transform.is_equal_approx(Transform3D.IDENTITY))
 		for surface in mesh_node.mesh.get_surface_count():
 			draws += 1
 			var arrays := mesh_node.mesh.surface_get_arrays(surface)
@@ -114,16 +108,16 @@ func _test_asset(path: String, asset: String) -> void:
 			vertices += positions.size()
 			var count := indices.size() if not indices.is_empty() else positions.size()
 			triangles += count / 3
-			_check(colors.size() == positions.size(), "%s exported vertex tint and wear" % asset)
+			_t.check("%s exported vertex tint and wear" % asset, colors.size() == positions.size())
 			var mat := mesh_node.get_active_material(surface) as StandardMaterial3D
-			_check(mat != null and mat.resource_name == family and not mat.emission_enabled, "%s imported non-emissive %s family" % [asset, family])
+			_t.check("%s imported non-emissive %s family" % [asset, family], mat != null and mat.resource_name == family and not mat.emission_enabled)
 			if mat != null:
 				if not mat.vertex_color_use_as_albedo:
 					print("MHI_INTEGRATION_NOTE %s: shared material must enable vertex_color_use_as_albedo; this Godot import leaves it disabled" % asset)
 				var expected_roughness := 0.95 if land else 0.8
-				_check(absf(mat.roughness - expected_roughness) < 0.001, "%s shared family roughness" % asset)
+				_t.check("%s shared family roughness" % asset, absf(mat.roughness - expected_roughness) < 0.001)
 				var texture := mat.albedo_texture
-				_check(texture != null and texture.get_width() <= 2048 and texture.get_height() <= 2048, "%s reused texture within 2048 px" % asset)
+				_t.check("%s reused texture within 2048 px" % asset, texture != null and texture.get_width() <= 2048 and texture.get_height() <= 2048)
 			for v in positions:
 				var at := mesh_node.global_transform * v
 				all_points.append(at)
@@ -137,12 +131,12 @@ func _test_asset(path: String, asset: String) -> void:
 				var c: Vector3 = positions[indices[i + 2] if not indices.is_empty() else i + 2]
 				triangles_ok = triangles_ok and (b - a).cross(c - a).length() > 0.000001
 	print("MHI_BUDGET %s triangles=%d/%d vertices=%d/%d draws=%d/%d materials=%d/1" % [asset, triangles, cap[0], vertices, cap[1], draws, cap[2], materials.size()])
-	_check(triangles > 0 and triangles <= cap[0], "%s triangle budget" % asset)
-	_check(vertices > 0 and vertices <= cap[1], "%s vertex budget" % asset)
-	_check(draws == 1, "%s single merged surface" % asset)
-	_check(normals_ok and triangles_ok, "%s finite unit normals and nondegenerate triangles" % asset)
-	_check(scene.find_children("*", "CollisionObject3D", true, false).is_empty(), "%s collision-free cosmetic GLB" % asset)
-	_check(scene.find_children("*", "CollisionShape3D", true, false).is_empty(), "%s no collision shapes" % asset)
+	_t.check("%s triangle budget" % asset, triangles > 0 and triangles <= cap[0])
+	_t.check("%s vertex budget" % asset, vertices > 0 and vertices <= cap[1])
+	_t.check("%s single merged surface" % asset, draws == 1)
+	_t.check("%s finite unit normals and nondegenerate triangles" % asset, normals_ok and triangles_ok)
+	_t.check("%s collision-free cosmetic GLB" % asset, scene.find_children("*", "CollisionObject3D", true, false).is_empty())
+	_t.check("%s no collision shapes" % asset, scene.find_children("*", "CollisionShape3D", true, false).is_empty())
 	_geometry(asset, bounds, all_points)
 	scene.free()
 
@@ -151,8 +145,8 @@ func _geometry(asset: String, bounds: AABB, points: Array[Vector3]) -> void:
 	print("MHI_BOUNDS %s min=%s max=%s" % [asset, bounds.position, bounds.end])
 	if asset in ["island_small", "island_medium", "island_large"]:
 		var diameter: float = {"island_small": 28.0, "island_medium": 36.0, "island_large": 44.0}[asset]
-		_check(bounds.size.is_equal_approx(Vector3(diameter, 8, diameter)), "%s exact disk diameter and 8 m keel depth" % asset)
-		_check(absf(bounds.end.y) < 0.0001 and absf(bounds.position.y + 8) < 0.0001, "%s top at Y0 and keel bottom Y-8" % asset)
+		_t.check("%s exact disk diameter and 8 m keel depth" % asset, bounds.size.is_equal_approx(Vector3(diameter, 8, diameter)))
+		_t.check("%s top at Y0 and keel bottom Y-8" % asset, absf(bounds.end.y) < 0.0001 and absf(bounds.position.y + 8) < 0.0001)
 		var disk_ok := true
 		var slab_ring := 0
 		var top_edge := 0
@@ -166,12 +160,12 @@ func _geometry(asset: String, bounds: AABB, points: Array[Vector3]) -> void:
 					slab_ring += 1
 				if absf(point.y) < 0.0001 and absf(Vector2(point.x, point.z).length() - diameter / 2) < 0.002:
 					top_edge += 1
-		_check(disk_ok and top_edge >= 128 and slab_ring >= 128, "%s full circular flat disk with 1.2 m slab, radius=%.6f, top=%d, bottom=%d" % [asset, max_disk_radius, top_edge, slab_ring])
+		_t.check("%s full circular flat disk with 1.2 m slab, radius=%.6f, top=%d, bottom=%d" % [asset, max_disk_radius, top_edge, slab_ring], disk_ok and top_edge >= 128 and slab_ring >= 128)
 	elif asset in ["bridge_skin", "return_ramp_skin"]:
-		_check(bounds.size.is_equal_approx(Vector3(8, 0.15, 4)) and absf(bounds.end.y) < 0.0001, "%s 8 x 0.15 x 4 bay, flush top Y0" % asset)
+		_t.check("%s 8 x 0.15 x 4 bay, flush top Y0" % asset, bounds.size.is_equal_approx(Vector3(8, 0.15, 4)) and absf(bounds.end.y) < 0.0001)
 	elif asset == "barge_skin":
-		_check(bounds.size.is_equal_approx(Vector3(14, 1.95, 14)) and absf(bounds.end.y - 1) < 0.0001, "%s 14 m cradle, top Y1, 1.8 m belt beneath" % asset)
+		_t.check("%s 14 m cradle, top Y1, 1.8 m belt beneath" % asset, bounds.size.is_equal_approx(Vector3(14, 1.95, 14)) and absf(bounds.end.y - 1) < 0.0001)
 	elif asset == "island_rim":
-		_check(absf(bounds.size.x - 4) < 0.0001 and absf(bounds.size.z - 0.7) < 0.0001 and absf(bounds.end.y) < 0.0001, "%s 4 m rim with top-inner-edge origin" % asset)
+		_t.check("%s 4 m rim with top-inner-edge origin" % asset, absf(bounds.size.x - 4) < 0.0001 and absf(bounds.size.z - 0.7) < 0.0001 and absf(bounds.end.y) < 0.0001)
 	elif asset == "island_rib":
-		_check(absf(bounds.position.x) < 0.0001 and absf(bounds.end.x - 4) < 0.0001, "%s 4 m beam from join_a to join_b" % asset)
+		_t.check("%s 4 m beam from join_a to join_b" % asset, absf(bounds.position.x) < 0.0001 and absf(bounds.end.x - 4) < 0.0001)

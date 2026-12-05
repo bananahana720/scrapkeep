@@ -27,7 +27,7 @@ static func captures(t: T, roots: Array, pattern: String) -> Dictionary:
 	return out
 
 
-static func sources(t: T, roots: Array) -> Dictionary:
+static func sources(t: T, roots: Array, extensions: Array = ["gd"]) -> Dictionary:
 	var out := {}
 	if roots.is_empty():
 		t.check("source scan has roots", false, "no root folder")
@@ -35,7 +35,7 @@ static func sources(t: T, roots: Array) -> Dictionary:
 	var paths: Array[String] = []
 	for root in roots:
 		var files: Array[String] = []
-		if not _walk(t, String(root), files):
+		if not _walk(t, String(root), files, extensions):
 			continue
 		if files.is_empty():
 			t.check("source scan finds scripts under " + String(root), false, "no .gd file")
@@ -74,7 +74,7 @@ static func _compile(t: T, pattern: String) -> RegEx:
 	return re
 
 
-static func _walk(t: T, root: String, out: Array[String]) -> bool:
+static func _walk(t: T, root: String, out: Array[String], extensions: Array) -> bool:
 	var dir := DirAccess.open(root)
 	if dir == null:
 		t.check("source scan opens " + root, false, "error %d" % DirAccess.get_open_error())
@@ -85,8 +85,8 @@ static func _walk(t: T, root: String, out: Array[String]) -> bool:
 		if not name.begins_with("."):
 			var full := root.path_join(name)
 			if dir.current_is_dir():
-				_walk(t, full, out)
-			elif name.ends_with(".gd"):
+				_walk(t, full, out, extensions)
+			elif extensions.has(name.get_extension()):
 				out.append(full)
 		name = dir.get_next()
 	dir.list_dir_end()

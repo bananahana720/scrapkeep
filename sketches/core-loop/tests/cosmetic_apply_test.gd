@@ -143,6 +143,8 @@ func _check_refusals() -> void:
 	var before: int = hook._warned.size()
 	hook.paint_tint(SABLE, "paint_nope")
 	_report("P4-2 once", hook._warned.size() == before, "one warning per id")
+	hook.profile = null
+	_report("P4-2 no profile", hook.paint_tint(SABLE, "paint_sable_violet") != null, "a painter with no profile leaves ownership to its caller")
 	hook.free()
 
 
