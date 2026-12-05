@@ -1,26 +1,11 @@
 extends SceneTree
 
-# Gate for the park ground's surface (step 2 of the park ground): every vertex of a park's four
-# Terrain3D regions has the control map's auto bit (hole vertices keep the hole bit too), and the
-# colour map carries each concrete, tailings and basalt cell's multiplier, which is
-# ParkTerrain.board_multiplier() of two raw sRGB patches of one reference board (one rule: the
-# material's hue, a value scaled by material over ground, capped at the floor's own), then for tailings
-# linear_scaled() and for basalt render_corrected() (the 3060 render's corrections); the stored literals
-# are pinned to that. The map is feathered over 8 m texels: a cell 5 or more cells from another
-# slot and from the play edge wears its slot's multiplier, no 1 m step at a real slot border or the
-# square's edge exceeds the full difference over 8 plus 2/255, the region colour map is feather()'s
-# image placed one vertex per pixel (a one-pixel shift would fail), and the apron beyond the margin
-# stays white. Alpha stays at Terrain3D's default 127/255 throughout.
-# The parks are built through the real path (make_render, start, finish). Headless Terrain3D draws
-# nothing, so this reads the maps, not pixels.
-
 const T := preload("res://tests/support/t.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 
 const PARKS := ["park_pit", "park_sinkhole", "park_test"]
-# Terrain3D's control word: bit 0 auto, bit 2 hole (the addon's shader DECODE_AUTO and hole test).
 const AUTO_BIT := 1
 const HOLE_BIT := 4
 const CELLS := 800
@@ -28,21 +13,13 @@ const REGION := 1024
 const SAMPLES := 2500
 const CELL_SAMPLES := 150
 const BYTE := 1.0 / 255.0 + 0.0001
-# A deep cell's colour is a byte-rounded mip average of equal cells, within 2/255 of its multiplier.
 const TOL := 2.0 / 255.0 + 0.0001
-# Cells from any other slot or the edge that count as "deep": the feather's 4 cells plus the bilinear support.
 const DEEP := 5
 const MARGIN := 8
-# The basalt render correction (park_terrain.gd's MULT_BASALT comment): the 3060 render bench of d19c9120
-# (#241 6352984236), crop 600x200 at x 340, y 480, poses 801 and 803 of park_props_audit --map=park_sinkhole.
 const BASALT_RENDERED_LAB := [Vector3(52.49, 7.1, 12.2), Vector3(52.27, 7.2, 12.2)]
 const BASALT_BOARD := Vector3(101, 93, 93)
-# The literal before the correction, board_multiplier() alone: the planted control.
 const BASALT_UNCORRECTED := Color(0.610, 0.685, 1.0, 0.5)
-# L* of the corrected basalt multiplier times the floor mean (the uncorrected one was 45.1).
 const BASALT_CORRECTED_LSTAR := 34.9
-# Tailings, darkened for the noon pit's ground-over-horizon gap: scale 0.65 in linear light, the multiplier
-# before it, and the L* of the scaled multiplier times the floor mean (59.5 before).
 const TAILINGS_SCALE := 0.65
 const TAILINGS_UNSCALED := Color(1.0, 0.861, 0.843, 0.5)
 const TAILINGS_SCALED_LSTAR := 49.7
@@ -51,8 +28,6 @@ var t := T.new("park_ground_surface_test")
 var _mults := {}
 var _floor_mean := Color.WHITE
 var _hole_cells_seen := 0
-# Per cell of the park under test: 1 where a corner of the 2 m grid has a pylon-bite weight above 0.
-# Those vertices move toward the pylon tint (park_ground_bite_test.gd), so they count as borders here.
 var _bite := PackedByteArray()
 
 
@@ -85,7 +60,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# GROUND_FLOOR_MEAN is the true mean of the floor texture's base level, recomputed here over every pixel.
 func _pin_floor_mean() -> void:
 	var row: Dictionary = MaterialSlots.row("ground")
 	# quirk: Godot's headless dummy renderer hands back a texture's own image from get_image(), so the decompress and convert run on a copy.
@@ -107,11 +81,6 @@ func _pin_floor_mean() -> void:
 	_floor_mean = mean
 
 
-# The three multipliers, re-derived here from the reference boards' raw sRGB patch means (park_terrain.gd's
-# comments cite the crops). _derive() duplicates park_terrain.gd's board_multiplier() on purpose: that
-# duplication is what makes this pin independent of the code it checks. The stored literals must match
-# within 0.003, and each target's L* must match: concrete's the value the design was judged at, tailings'
-# and basalt's the L* of the corrected multiplier.
 func _pin_mults() -> void:
 	var fm := _floor_mean
 	var boards := {
@@ -138,11 +107,9 @@ func _pin_mults() -> void:
 		_near_color("slot %d target = multiplier * floor mean" % slot, park_target, Color(got.r * fm.r, got.g * fm.g, got.b * fm.b))
 	t.check("the tailings multiplier darkens red, green and blue and keeps red the largest", ParkTerrain.slot_tint(3).r < 1.0 and ParkTerrain.slot_tint(3).r > ParkTerrain.slot_tint(3).g and ParkTerrain.slot_tint(3).g >= ParkTerrain.slot_tint(3).b)
 	t.check("the tailings target is much lighter than the old charcoal tint", _park_target(3).g > 0.40, str(_park_target(3)))
-	# The cap: at least one channel of concrete's multiplier reaches 1. Tailings and basalt are darkened below it
-# on purpose.
 	for slot in _mults:
 		if slot == 4 or slot == 3:
-			continue  # render-corrected or scaled: darkened below the cap on purpose
+			continue
 		var m := ParkTerrain.slot_tint(slot)
 		t.check("slot %d: some channel of the multiplier is 1 (the cap)" % slot, m.r == 1.0 or m.g == 1.0 or m.b == 1.0, str(m))
 
@@ -151,7 +118,6 @@ func _basalt_rendered() -> Vector3:
 	return (BASALT_RENDERED_LAB[0] + BASALT_RENDERED_LAB[1]) * 0.5
 
 
-# render_corrected(): the basalt pin, the helper's identity and direction, and the planted control.
 func _pin_render_correction() -> void:
 	var fm := _floor_mean
 	var b := _derive(Vector3(101, 92.5, 93), Vector3(153, 126, 111), fm)
@@ -159,7 +125,6 @@ func _pin_render_correction() -> void:
 	var want := ParkTerrain.render_corrected(base, _basalt_rendered(), BASALT_BOARD)
 	var got: Color = ParkTerrain.MULT_BASALT
 	t.check("MULT_BASALT = render_corrected(board_multiplier, mean of the two poses, board patch), within 0.002", _near(got, want, 0.002), "got %s, want %s" % [got, want])
-	# Linear-light multiply (the shader's source_color decode): about (0.426, 0.535, 0.898), not the raw-multiply (0.281, 0.398, 0.783).
 	t.check("the correction lands near the linear-light value (0.426, 0.535, 0.898)", _near(want, Color(0.426, 0.535, 0.898, 0.5), 0.003), str(want))
 	var same := ParkTerrain.render_corrected(base, Vector3(40.2, 2.7, 0.7), Vector3(101, 93, 93))
 	t.check("a render equal to the board returns the multiplier (identity), within 0.01", _near(same, base, 0.01), "got %s, want %s" % [same, base])
@@ -168,20 +133,14 @@ func _pin_render_correction() -> void:
 	var cool := ParkTerrain.render_corrected(mid, Vector3(52.0, 0.0, 0.0), Vector3(101, 93, 93))
 	t.check("a render warmer than the board lowers red relative to blue", warm.r / warm.b < cool.r / cool.b, "%s vs %s" % [warm, cool])
 	t.check("the result is clamped to [0, 1]", ParkTerrain.render_corrected(Color(1, 1, 1, 0.5), Vector3(10, 0, 0), Vector3(200, 200, 200)).b <= 1.0)
-	# Tailings: the literal is the unscaled multiplier scaled by 0.65 in linear light; the unscaled literal fails.
 	var scaled := ParkTerrain.linear_scaled(TAILINGS_UNSCALED, TAILINGS_SCALE)
 	t.check("MULT_TAILINGS = linear_scaled(board_multiplier, 0.65), within 0.002", _near(ParkTerrain.MULT_TAILINGS, scaled, 0.002), "got %s, want %s" % [ParkTerrain.MULT_TAILINGS, scaled])
 	t.near("TAILINGS_NOON_SCALE is the cited 0.65", ParkTerrain.TAILINGS_NOON_SCALE, TAILINGS_SCALE, 0.0001)
 	t.check("planted control: the unscaled tailings literal fails the new pin", not _near(TAILINGS_UNSCALED, scaled, 0.002))
 	t.check("linear_scaled(m, 1) is the identity", _near(ParkTerrain.linear_scaled(Color(0.3, 0.6, 0.9, 0.5), 1.0), Color(0.3, 0.6, 0.9, 0.5), 0.001))
-	# Planted control: the pre-correction literal is not the corrected value.
 	t.check("planted control: the old literal %s fails the new pin" % BASALT_UNCORRECTED, not _near(BASALT_UNCORRECTED, want, 0.002), str(want))
 
 
-# The target colour (sRGB, 0 to 1) of a material patch against the lit ground beside it: the material's
-# g/r and b/r; luminance Y = Y(floor mean) * Y(material) / Y(ground) on sRGB-decoded channels with
-# Y = 0.2126 R + 0.7152 G + 0.0722 B, red found by bisection; then scaled down until no channel exceeds
-# the floor mean's.
 func _derive(material: Vector3, ground: Vector3, floor_mean: Color) -> Vector3:
 	var m := material / 255.0
 	var g := ground / 255.0
@@ -207,13 +166,11 @@ func _luma(srgb: Vector3) -> float:
 	return 0.2126 * _decode(srgb.x) + 0.7152 * _decode(srgb.y) + 0.0722 * _decode(srgb.z)
 
 
-# CIE L* of an sRGB colour (white Y = 1).
 func _lstar(srgb: Vector3) -> float:
 	var y := _luma(srgb)
 	return 116.0 * (pow(y, 1.0 / 3.0) if y > 0.008856 else 7.787 * y + 16.0 / 116.0) - 16.0
 
 
-# park_terrain.gd's target for a slot, or magenta where it declares none (so the check fails, not parses).
 func _park_target(slot: int) -> Color:
 	var script: GDScript = ParkTerrain
 	var has := script.get_script_method_list().any(func(m): return m.name == "slot_target")
@@ -224,7 +181,6 @@ func _near_color(label: String, got: Color, want: Color) -> void:
 	t.check(label, absf(got.r - want.r) <= BYTE and absf(got.g - want.g) <= BYTE and absf(got.b - want.b) <= BYTE, "got %s, want %s" % [got, want])
 
 
-# What the colour map should hold for a surface slot: its multiplier, white where untinted.
 func _tint(slot: int) -> Color:
 	if not _mults.has(slot):
 		return Color(1.0, 1.0, 1.0, 0.5)
@@ -239,14 +195,12 @@ func _same(a: Color, b: Color) -> bool:
 	return absf(a.r - b.r) <= BYTE and absf(a.g - b.g) <= BYTE and absf(a.b - b.b) <= BYTE and absf(a.a - b.a) <= BYTE
 
 
-# The surface slot under a 1 m vertex, or -1 outside the play square's cells (the apron, and the +800 edge).
 func _slot_at(surface: PackedByteArray, x: int, z: int) -> int:
 	if x < -CELLS or x >= CELLS or z < -CELLS or z >= CELLS:
 		return -1
 	return surface[((z + CELLS) >> 1) * CELLS + ((x + CELLS) >> 1)]
 
 
-# Marks every cell with a corner whose normal is steeper than the pylon's face (terrain.gd's rule).
 func _mark_bite(h: PackedFloat32Array) -> void:
 	var side := CELLS + 1
 	var steep := PackedByteArray()
@@ -287,12 +241,10 @@ func _check_park(id: String, render: Node3D, heights: PackedFloat32Array) -> voi
 		var control: Image = region.get_control_map()
 		var color: Image = region.get_color_map()
 		t.eq("%s region %s colour map format RGBA8" % [id, loc], color.get_format(), Image.FORMAT_RGBA8)
-		# Terrain3D's sanitize_maps adds mipmaps to a region's colour map itself; feather()'s own image has none.
 		print("%s region %s colour map mipmaps (added by Terrain3D): %s" % [id, loc, color.has_mipmaps()])
 		var x0 := loc.x * REGION
 		var z0 := loc.y * REGION
 		var points: Array[Vector2i] = [Vector2i(0, 0), Vector2i(REGION - 1, 0), Vector2i(0, REGION - 1), Vector2i(REGION - 1, REGION - 1)]
-		# The play square's edges and the +800 edge.
 		for edge in [-CELLS - 9, -CELLS - 8, -CELLS, -CELLS + 1, CELLS - 2, CELLS - 1, CELLS, CELLS + 1, CELLS + MARGIN - 1, CELLS + MARGIN, CELLS + MARGIN + 1]:
 			for along in [-CELLS, -1, 0, 1, CELLS - 1, CELLS]:
 				points.append(Vector2i(edge - x0, along - z0))
@@ -314,12 +266,10 @@ func _check_park(id: String, render: Node3D, heights: PackedFloat32Array) -> voi
 			var slot := _slot_at(surface, x, z)
 			var want := Color(1.0, 1.0, 1.0, 0.5)
 			if slot >= 0:
-				# Cells near another slot or the edge are feathered: the bound check below covers them.
 				if deep[((z + CELLS) >> 1) * CELLS + ((x + CELLS) >> 1)] == 0:
 					continue
 				want = _tint(slot)
 			elif x > -CELLS - MARGIN and x < CELLS + MARGIN - 1 and z > -CELLS - MARGIN and z < CELLS + MARGIN - 1:
-				# Inside the feathered image's margin (vertices -808 to 807) but past the square: _check_blit.
 				continue
 			seen[slot] = int(seen.get(slot, 0)) + 1
 			if not _near(color.get_pixel(p.x, p.y), want, TOL):
@@ -348,8 +298,6 @@ func _vertex(render: Node3D, x: int, z: int) -> Array:
 	return [region.get_control_map().get_data().decode_u32((pz * REGION + px) * 4), region.get_color_map().get_pixel(px, pz)]
 
 
-# 1 for each cell DEEP or more cells (Chebyshev) from any other slot and from the play edge. A cell is
-# a boundary when a 4-neighbour differs; a window with no boundary cell holds one slot.
 func _deep_cells(surface: PackedByteArray) -> PackedByteArray:
 	var edge := PackedInt32Array()
 	edge.resize(CELLS * CELLS)
@@ -365,7 +313,6 @@ func _deep_cells(surface: PackedByteArray) -> PackedByteArray:
 					edge[k + 1] = 1
 				if j < CELLS - 1 and surface[k + CELLS] != slot:
 					edge[k + CELLS] = 1
-	# Window sums with a horizontal then a vertical running total.
 	var wide := 2 * DEEP + 1
 	var rows := PackedInt32Array()
 	rows.resize(CELLS * CELLS)
@@ -395,7 +342,6 @@ func _deep_cells(surface: PackedByteArray) -> PackedByteArray:
 	return deep
 
 
-# Seeded deep cells of every slot present: all four vertices carry that slot's multiplier.
 func _check_cells(id: String, render: Node3D, surface: PackedByteArray, deep: PackedByteArray, rng: RandomNumberGenerator) -> void:
 	var by_slot := {}
 	for k in surface.size():
@@ -404,7 +350,6 @@ func _check_cells(id: String, render: Node3D, surface: PackedByteArray, deep: Pa
 		by_slot[surface[k]].append(k)
 	var counts := {}
 	for slot in by_slot:
-		# Draw seeded deep cells until CELL_SAMPLES are checked, or the slot has none left to draw.
 		var pool: Array = by_slot[slot].filter(func(k): return deep[k] == 1)
 		var bad := 0
 		var n := mini(CELL_SAMPLES, pool.size())
@@ -420,10 +365,7 @@ func _check_cells(id: String, render: Node3D, surface: PackedByteArray, deep: Pa
 		if n >= 100:
 			t.check("%s slot %d: at least 100 deep cells checked" % [id, slot], true, "%d checked of %d deep" % [n, pool.size()])
 			continue
-		# Thin stamps (the pit's concrete) have too few deep cells: check 100 of the slot's cells against the
-		# hull of all multipliers present (a feathered colour lies between them) and say so.
 		var near_bad := 0
-		# Biting cells move toward the pylon tint, outside the hull: the bite test owns them.
 		var calm: Array = by_slot[slot].filter(func(k): return _bite[k] == 0)
 		var near_n := mini(CELL_SAMPLES, calm.size())
 		var lo := Color(1, 1, 1)
@@ -442,7 +384,6 @@ func _check_cells(id: String, render: Node3D, surface: PackedByteArray, deep: Pa
 	print("%s: deep cells checked per slot: %s" % [id, counts])
 
 
-# The largest per-channel difference between the multipliers of any two slots in a set.
 func _full_diff(slots: Array) -> Array:
 	var diff := [0.0, 0.0, 0.0]
 	for a in slots:
@@ -455,7 +396,6 @@ func _full_diff(slots: Array) -> Array:
 	return diff
 
 
-# The largest 1 m step per channel (horizontal and vertical neighbours) over a window of vertices.
 func _max_step(read: Callable, x0: int, z0: int, w: int, h: int) -> Array:
 	var step := [0.0, 0.0, 0.0]
 	for z in range(z0, z0 + h):
@@ -469,11 +409,7 @@ func _max_step(read: Callable, x0: int, z0: int, w: int, h: int) -> Array:
 	return step
 
 
-# Real slot borders: no step between 1 m neighbours in a window around them exceeds the full multiplier
-# difference over 8 plus 2/255, per channel (the feather spreads a border over 8 m).
 func _check_boundaries(id: String, render: Node3D, surface: PackedByteArray, rng: RandomNumberGenerator) -> void:
-	# The tinted slot the park has that differs most from white; a park whose slots all sit within 0.05
-	# of white has no border worth bounding.
 	var pick := -1
 	var best := 0.0
 	var present_slots := {}
@@ -527,9 +463,6 @@ func _check_boundaries(id: String, render: Node3D, surface: PackedByteArray, rng
 	print("%s: max 1 m step over 3 real borders (r, g, b): %s of full difference %s" % [id, worst, worst_diff])
 
 
-# The region colour map at 1 m vertex m is feather()'s image at pixel m + FEATHER_MARGIN: seeded vertices in
-# all four regions plus the play edges and the apron's first 8 m. A planted control shifts the comparison by
-# one pixel along each axis and must find mismatches, so a one-vertex blit error would fail.
 func _check_blit(id: String, render: Node3D, surface: PackedByteArray, rng: RandomNumberGenerator) -> void:
 	var script: GDScript = ParkTerrain
 	if not script.get_script_method_list().any(func(m): return m.name == "feather"):
@@ -562,7 +495,6 @@ func _check_blit(id: String, render: Node3D, surface: PackedByteArray, rng: Rand
 	var shifted_x := 0
 	var shifted_z := 0
 	for p in points:
-		# A vertex in a biting cell moves toward the pylon tint (park_ground_bite_test.gd).
 		if p.x >= -CELLS and p.x < CELLS and p.y >= -CELLS and p.y < CELLS and _bite[((p.y + CELLS) >> 1) * CELLS + ((p.x + CELLS) >> 1)] == 1:
 			continue
 		counted += 1
@@ -582,7 +514,6 @@ func _check_blit(id: String, render: Node3D, surface: PackedByteArray, rng: Rand
 	t.check("%s blit control: a one-pixel shift in z would mismatch %d vertices" % [id, shifted_z], shifted_z > 0)
 
 
-# feather() on constructed per-cell images: one isolated tinted cell among white ones, and tint up to the edge.
 func _check_planted() -> void:
 	var white := Color(1.0, 1.0, 1.0, 0.5)
 	var tailings := _tint(3)
@@ -597,13 +528,11 @@ func _check_planted() -> void:
 	t.eq("feather() of 800 cells is 1600 plus a margin each side", img.get_width(), CELLS * 2 + 2 * margin)
 	var read := func(x: int, z: int) -> Color: return img.get_pixel(x + CELLS + margin, z + CELLS + margin)
 	var diff := [absf(white.r - tailings.r), absf(white.g - tailings.g), absf(white.b - tailings.b)]
-	# The cell (400, 400) covers vertices 0 and 1 on both axes.
 	var step := _max_step(read, -20, -20, 40, 40)
 	for c in 3:
 		t.check("planted isolated cell channel %d: max step %.4f <= diff %.4f / 8 + 2/255" % [c, step[c], diff[c]], step[c] <= diff[c] / 8.0 + 2.0 / 255.0 + 0.0001)
 		if diff[c] >= 0.01:
 			t.check("planted isolated cell channel %d: no step reaches the full difference %.4f" % [c, diff[c]], step[c] < diff[c])
-	# A 4 by 4 cell block that fills one 8 m texel: the steepest fade, near the bound but under the full difference.
 	cells.fill(Color8(255, 255, 255, 127))
 	for j in range(400, 404):
 		for i in range(400, 404):
@@ -617,7 +546,6 @@ func _check_planted() -> void:
 	cells.fill(Color(tailings.r, tailings.g, tailings.b, 127.0 / 255.0))
 	t.check("planted isolated cell: alpha stays 127", img.get_pixel(CELLS + margin, CELLS + margin).a8 == 127 and img.get_pixel(0, 0).a8 == 127)
 	t.check("planted isolated cell: pixels 20 m away are white", _near(read.call(20, 0), white, TOL) and _near(read.call(0, -20), white, TOL))
-	# Tint up to the square's edge fades to white over the margin, with bounded steps and a white last pixel.
 	var all: Image = script.call("feather", cells)
 	var edge_read := func(x: int, z: int) -> Color: return all.get_pixel(x + CELLS + margin, z + CELLS + margin)
 	for c in 3:

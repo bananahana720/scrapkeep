@@ -4,10 +4,6 @@ const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const T := preload("res://tests/support/t.gd")
 
-# A park cue cell due as it is booked (a riser's first, booked as its event is announced) renders on a worker
-# and starts late, from the frame it would have reached, instead of rendering on the main thread in the beat
-# that plays it (music_engine.gd _warm_park, _late_cell_waits). Stage 6 announces six at once (PR #372).
-
 const LEAD := Harmony.BAR * 5
 const LATE := 100
 

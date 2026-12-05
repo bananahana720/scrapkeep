@@ -1,18 +1,10 @@
 extends SceneTree
-# Natural stands (park_recipes.gd NATURAL_STANDS): a hoodoo field or saguaro stand at least ANCHOR_STAND_MIN_M across
-# draws its posts off the 20 m lattice, so from above it reads as a stand, not rows (4080 park stills, acb55972).
-# (a) every park keeps its post count, the moves aside; (b) most of the dam's stand posts leave their lattice spot;
-# (c) no two lattice posts of a stand stand closer than ANCHOR_STAND_GAP_M (lanes left out, so every post is a
-# lattice post); (d) no 10 m point of a stand field (outside other rows' footprints and outside a post) that the
-# lattice kept within REACH_M of a post centre (so its face too stands inside the 40 m aim band) is left beyond it; (e) a field narrower than
-# ANCHOR_STAND_MIN_M, and every field of another landform, keeps its lattice. Evidence limit: placement data only.
 
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const T := preload("res://tests/support/t.gd")
 
 const PARKS := ["dam", "flume", "pit", "sinkhole", "islands", "crown"]
 const LATTICE_M := 10.0
-# A post centre within 40 m puts the post's face (any of its hull or box points facing the probe) within 40 m too.
 const REACH_M := 40.0
 const MOVED_SHARE := 0.7
 const CELL_M := REACH_M
@@ -86,7 +78,6 @@ func _run() -> void:
 			_t.check("(d) %s: no stand point the lattice kept within %.0f m of a post centre is left beyond it" % [name, REACH_M], lost[0] == 0,
 				"%d of %d points, worst %.1f m at %s" % [lost[0], lost[1], lost[2], lost[3]])
 			print("park_anchor_stand_test: %s reach judged %d points, %d lost, worst moved %.1f m" % [name, lost[1], lost[0], lost[2]])
-	# (e) the boundary: a planted hoodoo field exactly ANCHOR_STAND_MIN_M across moves, a hair under it keeps its lattice.
 	var planted := {"id": "planted_stand", "element": "anchor_field", "landform": "hoodoo_field", "at": [0, 0], "size": [ParkRecipes.ANCHOR_STAND_MIN_M, 2, ParkRecipes.ANCHOR_STAND_MIN_M], "yaw_deg": 0, "recipe": "anchor_hoodoo"}
 	var at_min := ParkRecipes.anchor_posts(planted)
 	_t.check("(e) a stand exactly %.0f m across moves" % ParkRecipes.ANCHOR_STAND_MIN_M, at_min != _lattice(planted, []), str(at_min))
@@ -95,7 +86,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# Posts by CELL_M cell.
 func _cells(posts: PackedVector2Array) -> Dictionary:
 	var out := {}
 	for q: Vector2 in posts:
@@ -106,7 +96,6 @@ func _cells(posts: PackedVector2Array) -> Dictionary:
 	return out
 
 
-# The nearest post centre to p within CELL_M (INF beyond).
 func _nearest(cells: Dictionary, p: Vector2) -> float:
 	var c := Vector2i(floori(p.x / CELL_M), floori(p.y / CELL_M))
 	var best := INF
@@ -117,9 +106,6 @@ func _nearest(cells: Dictionary, p: Vector2) -> float:
 	return best
 
 
-# [points lost, points judged, worst moved distance, worst point] over every 10 m point of the stands: a point inside
-# another row's footprint or its run-out is that row's to anchor and a point inside a post is no floor
-# (park_place_test's judged set); a point is lost when the lattice kept it within REACH_M and the moved posts do not.
 func _lost_reach(stands: Array, moved: Dictionary, grid: Dictionary, footprints: Array) -> Array:
 	var lost := 0
 	var judged := 0

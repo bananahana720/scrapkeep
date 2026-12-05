@@ -1,25 +1,6 @@
 extends SceneTree
 # smoke: timeout=360s (215-218 s alone on the w29 and w31 gate boxes, 278-280 s on w30's, where 240 s killed it)
 
-# Forced-contact probe for the dam's eye_fin_east foot (red team on cf07ff61, random seed 2867 runner_gunner on the park
-# table: the bot sat at (98, 103, 137) on "roll to spillway sheet" from 76 s to the 240 s stall cap; #456 met the same
-# point at (100, 103, 137)). A per-tick contact read there found only the ground heightfield: a floor at 102.1 m and the
-# fin's south face rising from z 138, uniform along x. So the stall was the bot's wall steering (bot_driver.gd
-# _around_walls, now holding its side), and this test proves a player's ball there is not wedged.
-#
-# The real Game on the park table (stage 1, park_dam, calm, no Warden), the real ball and its scripted stick, set in the
-# camera's frame each tick as a person's keys are. Each shot resets the ball at REST, just off the face, and holds one
-# stick heading for SHOT_S:
-#   square   due north, square into the face: the control. The ball meets the face and stays at its foot, so the probe
-#            really is at the wall.
-#   goal     straight at the sheet foot (the bot's goal, (5, 566)), 12 degrees off square: a player holding toward the
-#            dam slides west along the foot toward the Eye's mouth.
-#   east     the goal turned 1.5 rad toward +x, the bot's held east side: rolls along the foot.
-#   west     the goal turned 1.5 rad toward -x, toward the Eye's mouth.
-#   back     straight away from the face.
-# Gate: every shot but square leaves the foot by at least LEAVE_M (planar), and square touches the face (its centre
-# reaches FACE_Z less one radius and CONTACT_SLACK_M) without passing it (z under FACE_Z).
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")

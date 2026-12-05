@@ -1,14 +1,5 @@
 extends SceneTree
 
-# Rule (K-UNITS KB4, PARK.md section 3): a park_* map id with a bake loads as Terrain3D render
-# regions (four regions of 1024 vertices at 1 m spacing, collision mode 0) and our own trimesh
-# collider in 160 m tiles (100 for the 1.6 km park), and the collider and Terrain.height() are
-# one surface: at 10,000 seeded points off the hole cells a downward ray on the collider and
-# height() agree within 1 cm. The fixture is park_test (src/world/park/park_test.json, baked to
-# assets/park/park_test/).
-# 2026-10-11 (w13 KB9 round 3): the rays exclude the bodies under terrain.park_rows(1), so they judge the terrain
-# collider alone.
-
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 
@@ -28,7 +19,6 @@ func _initialize() -> void:
 func _run() -> void:
 	var holder := Node3D.new()
 	root.add_child(holder)
-	# Terrain3D follows the active camera, as the game's; without one it prints an error each run.
 	var camera := Camera3D.new()
 	holder.add_child(camera)
 	camera.make_current()
@@ -64,7 +54,6 @@ func _run() -> void:
 	t.check("contains the park corners", terrain.contains(Vector3(-790.0, 0.0, 790.0)) and terrain.contains(Vector3(790.0, 0.0, -790.0))
 		and not terrain.contains(Vector3(805.0, 0.0, 0.0)), "half 800")
 
-	# height() at grid vertices is the bake's ground.bin, read here with this test's own indexing.
 	var raw := FileAccess.open_compressed(BAKED + "/ground.bin", FileAccess.READ, FileAccess.COMPRESSION_ZSTD)
 	var h := raw.get_buffer(801 * 801 * 4).to_float32_array()
 	raw.close()
@@ -88,7 +77,6 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	var space := holder.get_world_3d().direct_space_state
-	# The placed park rows (KB9) stand on the terrain; this test judges the terrain collider alone.
 	var rows_rids: Array[RID] = []
 	var rows_node: Node = terrain.park_rows(1)
 	if rows_node != null:

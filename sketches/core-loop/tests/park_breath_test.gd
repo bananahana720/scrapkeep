@@ -1,20 +1,5 @@
 extends SceneTree
 
-# Owner map point 2 (10 Nov 2026; map-audit section G): a stage leaves room to breathe between fights. Per world 1
-# park, the share of the baked graph's LINE nodes (the riding lines, every pilot's) that stand more than QUIET_M flat
-# from every fight site (ParkMap.fight_sites(): crew homes, event sites, the Warden's engage ring and the yard lock's
-# ring) must be at least QUIET_SHARE_MIN. The line is a start value, set before calibration.
-#
-# Blind spot: the director's timer packs spawn 60-90 m ahead of the ball anywhere off the pilot corridors, so no line
-# node is quiet from them. This check reads only the authored sites; breather zones (src/world/breather_rows.gd, where
-# the director places no pack of its own, map-audit unit 7) cover the timer packs and are checked in
-# director_breather_test.gd.
-#
-# Output: `MAPCHECK <stage> line_quiet_share <value> pass>=<line> PASS|FAIL|OWED`. OWED lists the stages under the line
-# today; the test fails if an OWED stage now meets it (prune the entry) and if an unlisted stage is under it.
-#
-# Planted: a fight site on every line node reads 0 and fails; a site-free copy reads 1 and passes.
-
 const T := preload("res://tests/support/t.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
@@ -26,7 +11,6 @@ const WORLD1 := ["park_dam", "park_flume"]
 const QUIET_M := 60.0
 const QUIET_SHARE_MIN := 0.25
 
-# {"<stage>": {"value": measured share, "why": "..."}}
 const OWED := {}
 
 var t := T.new("park_breath_test")
@@ -42,7 +26,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# The share of `points` more than QUIET_M from every site.
 static func quiet_share(sites: Array, points: Array) -> float:
 	if points.is_empty():
 		return 0.0
@@ -71,8 +54,6 @@ func _stage(map_id: String) -> void:
 	var points := line_points(g)
 	if not t.check("%s has fight sites and line nodes" % map_id, sites.size() > 0 and points.size() > 0, "%d sites, %d line nodes" % [sites.size(), points.size()]):
 		return
-	# A lightning row is its strike disc, not the landform it sits on, and a fighting activity (a camp, an altar, a
-	# relay) is a fight site of its own (park_map.gd fight_sites).
 	var by_id := {}
 	for s in sites:
 		by_id[String(s["id"])] = s
