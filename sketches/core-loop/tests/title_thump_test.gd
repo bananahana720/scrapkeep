@@ -7,17 +7,11 @@ const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const T := preload("res://tests/support/t.gd")
 const Comfort := preload("res://src/core/comfort.gd")
 
-# W46-09: the title poster (its sun and wordmark) thumps on the bar line the player hears. The stage reads it from
-# audio's bar_since_s(): seconds since the last bar line of the sounding grid (the recorded title pack's, about 127 BPM,
-# when it plays), INF while no music sounds. The title plays its music in IDLE, not PLAY. Until audio.gd offers the
-# call, the poster holds still and the live check is skipped by name.
-
 class Host:
 	extends Node
 	var audio
 
 
-# A bar clock the test sets: the sounding grid's seconds since its last bar line.
 class BarClock:
 	extends RefCounted
 	var at := INF
@@ -35,7 +29,6 @@ class FakeCtx:
 	var spawner = null
 	var calm = false
 
-# A recorded title pack's bar at 127.5 BPM, four beats.
 const PACK_BAR := 4.0 * 60.0 / 127.5
 const FRAME := 1.0 / 60.0
 
@@ -44,7 +37,6 @@ var _t
 
 func _initialize() -> void:
 	_t = T.new("title_thump_test")
-	# Reduced motion is process-wide and a test earlier in the warm batch may leave it on.
 	Comfort.reduced_motion = false
 	var host := Host.new()
 	var stage = TitleStage.new()
@@ -65,7 +57,6 @@ func _without_the_call(host: Host, stage) -> void:
 	_t.eq("an audio without bar_since_s holds the poster still", stage.thump(), 0.0)
 
 
-# One bar of frames through a 127.5 BPM grid: the thump rises on the bar line and is gone by mid-bar.
 func _on_the_bar(host: Host, stage) -> void:
 	var clock := BarClock.new()
 	host.audio = clock
@@ -96,7 +87,6 @@ func _on_the_bar(host: Host, stage) -> void:
 	_t.check("on the bar line, a full thump", stage.thump() > 0.99)
 
 
-# The real Audio on the title: IDLE, and (once audio.gd offers the call) the poster thumps within one bar.
 func _live_idle(host: Host, stage) -> void:
 	var events := GameEvents.new()
 	var ctx := FakeCtx.new()

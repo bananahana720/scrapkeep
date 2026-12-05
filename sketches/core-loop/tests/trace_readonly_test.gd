@@ -35,7 +35,6 @@ func _run() -> void:
 			if mode == "trace":
 				args.append("--trace")
 			jobs.append({"script": "res://tools/traversal_line.gd", "args": args})
-	# Four children at a time keep this fixture check within its shared CPU allocation.
 	var results := []
 	for i in range(0, jobs.size(), 4):
 		results.append_array(ChildRuns.run(jobs.slice(i, i + 4), 85.0))
@@ -101,8 +100,6 @@ class ProbeFlow extends RefCounted:
 		return "travel"
 
 
-# A trace must not draw global randomness even when a capped line has not used it yet.
-# No physics or animation advances between the expected draw and the trace call.
 func _check_observer(t) -> void:
 	var player := ProbePlayer.new()
 	player.body().contact_monitor = true
@@ -129,8 +126,6 @@ func _check_observer(t) -> void:
 	player.body().free()
 
 
-# The real Counter consumes the metadata in setup. Opposite object IDs form the
-# planted control; retaining unrelated objects changes allocation history only.
 func _check_actor_sides(t) -> void:
 	var world := Node3D.new()
 	root.add_child(world)

@@ -5,10 +5,6 @@ const Terrain := preload("res://src/world/terrain.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const T := preload("res://tests/support/t.gd")
 
-# A later world's ground builds on its first read, each world under the budget, and
-# world one's setup builds only world one. Run on the table as it stands and on a copy
-# that already names the second-zone maps. Evidence limit: headless wall time on a shared machine.
-
 const WORLD_BUDGET_MS := 1500.0
 const REPEAT_BUDGET_MS := 50.0
 
@@ -49,8 +45,6 @@ func _table(table, label: String) -> void:
 	var t0 := Time.get_ticks_usec()
 	terrain.build(holder)
 	var build_ms := _ms(t0)
-	# 2026-10-04 (wave 11 review): red against a base that lacks the new map ids, where _init's
-	# assert leaves a short maps array and is_built clamps the stage.
 	_t.check("%s: one map object per row" % label, terrain.maps.size() == table.DEFS.size(),
 		"%d maps for %d rows" % [terrain.maps.size(), table.DEFS.size()])
 	for i in range(table.DEFS.size()):

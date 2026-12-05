@@ -1,10 +1,5 @@
 extends SceneTree
 
-# 2026-10-11 (PC-TARN ruling 1): world-one alone bans knobs/swaps; depths 3/4 require safe picks.
-# 2026-10-11 (PC-TALLY): the same ruling for Tally, with a planted world-one swap.
-# Expected: 60 checks, including a planted world-one knob through Tarn's ruling predicate and a
-# planted world-one swap through Tally's.
-
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Icons := preload("res://src/ui/icons.gd")
@@ -20,14 +15,6 @@ class AbilityFixture extends RefCounted:
 	const ULTIMATE := AbilityState.ULTIMATE
 	const COOLDOWN_FLOOR := AbilityState.COOLDOWN_FLOOR
 	static var ABILITIES := AbilityState.ABILITIES.duplicate(true)
-
-# Rule: four safe growth picks cannot replace an ability, disable it, lower a knob's
-# default, or undo an earlier pick. Validate all 180 distinct nodes (six pilots' own trees).
-# Tarn's nodes and relics are also checked for dead offers (STRATEGY-SPINE.md:175).
-# Existing tradeoffs are findings, not permission to change content.
-# Decision 3 is pending: numerical decreases are conservatively flagged even when
-# they help. These tests prove detection, not that the present trees are all safe.
-# No Game, wall clock, save writes, or runtime/feel claim is needed for this rule.
 
 const UNSAFE := {
 	"pylon_engineer": ["s_face_runner", "s_crater"],
@@ -107,11 +94,6 @@ func _earlier(list: Array, index: int) -> Array:
 	return out
 
 
-# Bus facts every class's own special or slam emits (combat.gd special_used after any gauge release,
-# player_ball.gd slammed for every slam), so a proc on them is live whatever the kit.
-# 2026-10-05 (alpha wave 15 tally-tree): every class movement appends dashed (augments.gd vault,
-# sprint, blink, claw pull, surge) and holds.gd emits hold_broken for any pilot, so Tally's own
-# procs on them no longer make Tarn's read as another pilot's token.
 const KIT_AGNOSTIC_ON := ["special_used", "slammed", "dashed", "hold_broken"]
 
 
@@ -121,7 +103,6 @@ func _class_kit(pilot: String) -> Dictionary:
 		"line": def.line_id, "ultimate": def.ultimate_id}
 
 
-# The class row's six ids with the swaps of every earlier node on the route applied.
 func _kit_before(pilot: String, node_id: String, world_one: bool) -> Dictionary:
 	var kit := _class_kit(pilot)
 	var path := UpgradeTree.path_to(pilot, node_id, world_one)
@@ -131,7 +112,6 @@ func _kit_before(pilot: String, node_id: String, world_one: bool) -> Dictionary:
 	return kit
 
 
-# Other pilots' (slot, class ability) pairs for every node that sets a knob or proc token.
 func _token_pairs(pilot: String, token: String) -> Array:
 	var pairs := []
 	for other in UpgradeTree.TREES:
@@ -178,8 +158,6 @@ func _op_live(pilot: String, n: Dictionary, kit: Dictionary, rows: Dictionary = 
 	return false
 
 
-# A relic's swap, charges or cooldown is live under the class kit; one that also fits Rivet is a
-# stale alias unless Tarn's slot ability is Rivet's. Relic parts are not judged.
 func _relic_live(pilot: String, id: String) -> bool:
 	var r: Dictionary = Relics.row(id)
 	var kit := _class_kit(pilot)
@@ -327,10 +305,6 @@ func _tally_rows() -> void:
 			shared.append_array(UpgradeTree.TREES[other].filter(func(n): return n["id"] in ids).map(func(n): return n["id"]))
 	_report("Tally's own tree", own and profile.size() == 30 and profile[0]["id"] == "tl_petty_cash" and shared.is_empty(),
 		"%d world-one nodes, first %s, shared with other pilots %s" % [profile.size(), profile[0]["id"] if not profile.is_empty() else "-", shared])
-	# 2026-10-11 (PC-TALLY, design-v3/pilots/tally.md section 3): as Tarn's ruling, world one alone
-	# bans knobs and swaps. Depth 3 may swap Q to Audit Trail or Flywheel Throw and depth 4 may turn
-	# one ult_ knob, each a safe pick; 2026-11-24 (W46 E2-09, PILOT-CADENCE §6.1): the two world-one
-	# depth-1 keystones (tl_petty_cash, tl_compound_interest) tune ledger_reader cadence via pattern.
 	var actions := ["blast", "air", "grant_move", "grant_special", "refund_move", "refund_special"]
 	var variants := ["plate_audit", "plate_flywheel"]
 	var knobs := ["ult_encore", "ult_beats", "ult_radius", "ult_volley", "ult_settle"]
@@ -368,9 +342,6 @@ func _tally_rows() -> void:
 
 
 func _cannon_rows() -> void:
-	# 2026-10-12 (PC-CANNON): world-one bans knobs/swaps; later picks use the shared safety rule.
-	# 2026-11-24 (W46 E2-09, PILOT-CADENCE §6.1): world-one depth-1 keystones (c_snap_battery,
-	# c_siege_rail) tune cannon_lane lock cadence fields directly read by the lane driver.
 	var cannon := UpgradeTree.nodes("remembered_cannon")
 	var ids := cannon.map(func(n): return String(n["id"]))
 	var own := ids.all(func(i): return i.begins_with("c_"))
@@ -400,7 +371,6 @@ func _cannon_rows() -> void:
 					if not is_wo_keystone:
 						shapes_bolts = shapes_bolts or String(k) != "rate"
 		if shapes_bolts:
-			# Lane honesty (D3): the lane reads only rate, so a row that shapes bolts needs a volley above it.
 			var above := UpgradeTree.path_to("remembered_cannon", n["id"])
 			above.pop_back()
 			var volley := false

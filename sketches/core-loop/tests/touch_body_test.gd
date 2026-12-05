@@ -3,11 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Contact := preload("res://src/movement/contact.gd")
 
-# player_ball.touch_body is the public contact entry for bodies the RigidBall signal never
-# sees. It must run the same contact as _on_enemy_touched, derive the normal as RigidBall does
-# (body to ball, full 3D) and ignore freed bodies. The fixture body is a plain Node3D with the
-# knock/flash/weight surface the contact reads; the solver's incoming history is staged by hand.
-
 const STUB := """extends Node3D
 var weight := 0.5
 var knocks := 0
@@ -42,7 +37,6 @@ func _report(label: String, ok: bool, detail: String) -> void:
 	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
 
 
-# A fresh body and a ball placed `offset` from it, moving at `velocity` going in.
 func _setup(offset: Vector3, velocity: Vector3) -> Node3D:
 	var body := Node3D.new()
 	body.set_script(_stub_script)
@@ -70,7 +64,6 @@ func _run() -> void:
 	var fall := Vector3(0.0, -(_game.player.STOMP_SPEED + 5.0), 0.0)
 	var roll := Vector3(cruise, 0.0, 0.0)
 
-	# Equivalence: same setup, the public entry against the private handler.
 	var n := Vector3(-1.0, 0.2, 0.0).normalized()
 	var a := _setup(Vector3(-2.0, 0.0, 0.0), roll)
 	_game.player.touch_body(a, n)
@@ -85,7 +78,6 @@ func _run() -> void:
 		"public %s v %s, private %s v %s" % [via_public, v_public, _last(), _game.player.state.velocity])
 	b.free()
 
-	# The same for a stomp, which rewrites the velocity; the derived normal against the helper's.
 	var s1 := _setup(Vector3(0.0, 2.0, 0.0), fall)
 	_game.player.touch_body(s1)
 	var stomp_public: Array = _last()
@@ -99,14 +91,12 @@ func _run() -> void:
 		"public %s v %s, private %s v %s" % [stomp_public, sv_public, _last(), _game.player.state.velocity])
 	s2.free()
 
-	# The shared normal rule itself.
 	var up_n: Vector3 = Contact.normal_between(Vector3(0.0, 2.0, 0.0), Vector3.ZERO)
 	var level_n: Vector3 = Contact.normal_between(Vector3(-2.0, 0.0, 0.0), Vector3.ZERO)
 	var same_n: Vector3 = Contact.normal_between(Vector3(0.004, 0.0, 0.0), Vector3.ZERO)
 	_report("normal_between: above, level, coincident", up_n.y > 0.3 and is_zero_approx(level_n.y) and level_n.x < 0.0
 		and same_n == Vector3.UP, "above %s, level %s, coincident %s" % [up_n, level_n, same_n])
 
-	# Default normal from above: a stomp. The planar normal Challenge used to pass is not.
 	var c := _setup(Vector3(0.0, 2.0, 0.0), fall)
 	_game.player.touch_body(c)
 	_report("default normal from above stomps", _events.size() == 1 and _last()[0] == "stomp", "events %s" % [_events])
@@ -116,19 +106,16 @@ func _run() -> void:
 	_report("planar normal from above does not stomp", not _events.any(func(e): return e[0] == "stomp"), "events %s" % [_events])
 	d.free()
 
-	# Default normal level with the body: a ram at cruise.
 	var e := _setup(Vector3(-2.0, 0.0, 0.0), roll)
 	_game.player.touch_body(e)
 	_report("default normal level rams", _events.size() == 1 and _last()[0] == "ram", "events %s" % [_events])
 	e.free()
 
-	# A short caller normal is still normalized: 0.2 stomps only once it is unit length (the bar is 0.3).
 	var f := _setup(Vector3(0.0, 2.0, 0.0), fall)
 	_game.player.touch_body(f, Vector3(0.0, 0.2, 0.0))
 	_report("short caller normal is normalized", _events.size() == 1 and _last()[0] == "stomp", "events %s" % [_events])
 	f.free()
 
-	# Invalid bodies do nothing.
 	var h := _setup(Vector3(-2.0, 0.0, 0.0), roll)
 	_game.player.touch_body(null)
 	_report("null body does nothing", _events.is_empty(), "events %s" % [_events])

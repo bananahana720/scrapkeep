@@ -10,11 +10,6 @@ const T := preload("res://tests/support/t.gd")
 const Profile := preload("res://src/core/profile.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
 
-# The place-and-moment tunes (tune_moments.gd). Every tunes.json row is wired with a case here
-# or listed unwired with the hook it needs. The decisions are pure; the glue is read from what
-# the level band is asked to play (Rig records _ace_stage with the tune it resolves). A tune
-# whose pack is not on disk must change nothing.
-
 const TUNES_JSON := "res://design-v3/sound/tunes.json"
 
 class FakeBuild:
@@ -111,7 +106,6 @@ func _pure() -> void:
 	_t.eq("a missing pack is passed over", TuneMoments.top(moments, func(id): return id != "event-flood"), "moss-shop")
 	_t.eq("no pack, no moment", TuneMoments.top(moments, func(_id): return false), "")
 	_t.eq("a tie goes to the newest", TuneMoments.top([{"id": "event-flood", "kind": "event", "seq": 1}, {"id": "event-arena", "kind": "event", "seq": 2}], yes), "event-arena")
-	# The rare remixes: a seeded rng rolls the same run twice; the chance holds over many runs.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 41
 	var first := TuneMoments.roll_remixes(rng)
@@ -141,7 +135,6 @@ func _rig(avail: Callable) -> Rig:
 	var events := GameEvents.new()
 	var ctx := FakeCtx.new()
 	ctx.events = events
-	# A won profile: Moss's B-side is a first-win secret (secrets.gd, TuneRows.shut).
 	ctx.profile = Profile.new()
 	ctx.profile.earn("first_win", 0.0)
 	var audio := Rig.new()
@@ -211,7 +204,6 @@ func _process(_delta: float) -> bool:
 	_t.eq("the jukebox finds After Hours", _last(a), "secret-after-hours")
 	a.jukebox_flipped()
 	_t.eq("a second press goes back to the counter", _last(a), "moss-shop")
-	# Before the first win the B-side is shut where secrets.gd exists: the flip keeps the counter.
 	var won = a.ctx.profile
 	a.ctx.profile = Profile.new()
 	a.jukebox_flipped()
@@ -264,7 +256,6 @@ func _process(_delta: float) -> bool:
 	_t.eq("then the fabricator's tune plays again", _last(a), "fabricator")
 	a.end_moment("fabricator")
 
-	# An event still running when the Warden engages gives the band up for the fight too.
 	events.event_started.emit("flood")
 	_t.eq("an event's tune plays before the fight", _last(a), "event-flood")
 	events.warden_engaged.emit(4)
@@ -276,7 +267,6 @@ func _process(_delta: float) -> bool:
 	events.event_ended.emit("flood", "passed")
 	events.beacon_unsealed.emit(4)
 
-	# Rare remixes, read where they play.
 	var zone31 := 0
 	for s in range(1, 13):
 		if MusicRows.zone_id(s) == "3-1":
@@ -297,7 +287,6 @@ func _process(_delta: float) -> bool:
 	p.ctx.build.clock.begin_run({"par": true})
 	_t.eq("a par run's stages play Beat the Par", p.level_tune(4), "modifier-par")
 
-	# No packs on disk: nothing moves.
 	var none := _rig(func(_id): return false)
 	var ev: GameEvents = none.ctx.events
 	ev.event_started.emit("flood")

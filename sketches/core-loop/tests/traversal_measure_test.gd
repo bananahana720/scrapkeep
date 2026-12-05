@@ -11,28 +11,6 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const T := preload("res://tests/support/t.gd")
 
-# One short traversal of the Cable Reach on the slice table (design-v3/TRAVERSAL.md): the
-# measure's JSON carries every field, flow share lies in 0 to 1, and the human-shaped bot
-# keeps its limits (no reaction under 150 ms, no two verbs inside 0.4 s). Then the run log
-# counts what the harpoon's bus signals report, on this same real game.
-#
-# Then the park measure (PARK.md section 8, unit KB7). On the park_test fixture: the six pilot
-# keys name real classes, the fixture's line file passes the schema and resolves through every
-# waymark, the summary names every band and judges its median, the floor line's hands roll and
-# steer only, the fixture rides as the park table's stage 1 and its seed row carries every new
-# field, progress_m is a number read through the fixture's stage graph (park_graph.gd's static
-# read), and a planted missing graph.bin reads null and is said once. On the park only PARK.md
-# section 4's ride facts count toward distinct_ride_facts and end a quiet stretch: the lift,
-# the crater ride and a crumbled wall do not (KB7b).
-#
-# The planted dead stop runs on the fixture: a scratch line file sends Sable from the drop-in
-# through the wash into the 6 m west face of the fixture's bench row (park_test.json "bench",
-# south of the bench ramp), the run reports the dead stop with its place, and the dead-stop band
-# goes red. The control is the same line without the planted point, ridden as long: 0 dead
-# stops. (The committed fixture line meets the kicker's face near (0, -112) at about 18.5 s,
-# so it is not the window's control.) The planted point inside the Cable Reach's satellite
-# tower (TRAVERSAL.md:80) stays as a second control on the slice.
-
 const TICK_LIMIT := 90 * 40
 const FIELDS := ["seed", "flow_share", "dead_stops", "max_anchor_gap_m", "time_to_warden_s", "reached_warden", "path_length_m", "rides", "uphill_m", "outcome", "ticks"]
 const DOCUMENT_FIELDS := ["pilot", "table", "commit", "bar", "runs", "median_flow_share", "worst_seed", "dead_stops_total", "max_anchor_gap_m", "reached_warden", "median_path_length_m", "median_uphill_m", "median_rides"]
@@ -43,27 +21,16 @@ const PILOT_CLASSES := {"sable": "pylon_engineer", "rivet": "runner_gunner", "ke
 const FIXTURE_LINES := "res://assets/park/park_test/lines.json"
 const FIXTURE_PARK := "res://src/world/park/park_test.json"
 const FIXTURE_TICKS := 90 * 2
-# A line point inside the Cable Reach's satellite tower (TRAVERSAL.md:80).
 const PLANT_POINT := [-72, -16]
 const PLANT_TICK_LIMIT := 90 * 30
-# The fixture plant: the bench's west face (bench at [300, 200], 160 by 200, 6 m high), met at
-# about (196, 123), south of the bench ramp's z 180 to 220.
-# 2026-10-11 (w13 KB9 round 3): with the park rows placed, the control's intermediate waypoints move onto the schema
-# lanes (park_recipes.gd clear_zones: the waymarks chain and the routes, which the anchor posts keep out of). Old:
-# [-150, -400], [-40, 0], [60, 100]; [60, 100] lay 40 m off the wash_camp-to-tube lane, and both runs dead-stopped on a
-# grey_c3 post at (38.3, 97.8). New: [-138, -400] on the drop_in-to-wash_camp centreline, [-25, 0] and [25, 120] on the
-# wash_camp-to-tube centreline; [25, 120] is north of grey_c3's footprint (z <= 105), so the planted leg to the bench
-# runs clear of the field's edge posts. The dead-stop rule, the plant point and the checks are unchanged.
 const PARK_ROUTE_HEAD := ["drop_in", [-138, -400], "wash_camp", [-25, 0], [25, 120]]
 const PARK_ROUTE_TAIL := ["tube", "landmark"]
 const PARK_PLANT_POINT := [300, 140]
 const PARK_PLANT_TICK_LIMIT := 90 * 45
 const PARK_CONTROL_MARGIN := 45
-# PARK.md section 4's "Verb and ride fact" column, and the slice's ride facts, unchanged.
 const SECTION4_RIDE_FACTS := ["ride_chute", "ride_grapple_line", "ride_bowl", "ride_drop", "ride_ledge",
 	"kicker_launch", "ride_glide_drop", "thermal_ride", "ride_hop"]
 const SLICE_RIDE_FACTS := ["ride_grapple_line", "ride_chute", "ride_skylight", "ride_glide_drop", "wall_crumbled", "thermal_ride"]
-# A map id with no assets/park/<id>/graph.bin: the planted missing graph.
 const MISSING_GRAPH_MAP := "kb7b_planted_missing_graph"
 
 class FakePlayer:
@@ -92,7 +59,6 @@ var _driver
 var _sampler
 var _ticks := 0
 var _phase := "slice"
-# The clean Cable Reach line's dead stops, the control the planted line is read against.
 var _clean_dead_stops := -1
 
 
@@ -149,8 +115,6 @@ func _new_game(table: String) -> void:
 	root.add_child(_game)
 
 
-# --- The park measure (PARK.md section 8) on the fixture ---
-
 func _start_fixture() -> void:
 	_phase = "fixture"
 	_check_pilots()
@@ -206,8 +170,6 @@ func _fixture_tick(delta: float) -> void:
 	_start_park_plant()
 
 
-# On the park, lift_fired is a contraption, not a ride fact: it neither ends the quiet stretch
-# nor counts toward distinct_ride_facts. A section 4 ride fact (ride_bowl) does both.
 func _check_fixture_ride_facts() -> void:
 	var now: float = _game.run.stage_time
 	var began: bool = _sampler._start != Vector3.INF
@@ -222,8 +184,6 @@ func _check_fixture_ride_facts() -> void:
 		"last event %s s, now %s s, ride facts %s" % [_sampler._last_event, now, _sampler._ride_facts()])
 
 
-# The fixture's graph.bin loads through park_graph.gd's static read: every node has its
-# d_landmark, so no query indexes an empty array.
 func _check_fixture_graph() -> void:
 	var graph = TraversalLine.open_graph("park_test")
 	var nodes: int = graph.node_count() if graph != null else -1
@@ -233,7 +193,6 @@ func _check_fixture_graph() -> void:
 	_t.check("the sampler reads the same graph", _sampler.graph == graph, "sampler graph %s" % [_sampler.graph])
 
 
-# A planted missing graph (a map id with no graph.bin, never the fixture): null, said once.
 func _check_missing_graph() -> void:
 	var file: String = TraversalLine.GRAPH_FILE % MISSING_GRAPH_MAP
 	_t.check("the planted map has no graph.bin", not FileAccess.file_exists(file), file)
@@ -247,8 +206,6 @@ func _check_missing_graph() -> void:
 	TraversalLine.open_graph(MISSING_GRAPH_MAP)
 	_t.eq("a second missing graph is not said again", TraversalLine.graph_notes, 1)
 
-
-# --- The planted dead stop on the fixture, and its control ---
 
 var _park_plant_ticks := -1
 
@@ -347,7 +304,6 @@ func _check_fixture_lines() -> void:
 	_t.eq("the landmark waymark resolves to the engage centre", landmark, Vector2(0, 575))
 
 
-# The summary on made-up rows: each band row is named, and its verdict follows the median.
 func _check_summary() -> void:
 	var runs: Array = []
 	for i in 8:
@@ -378,14 +334,12 @@ func _check_summary() -> void:
 	_check_summary_edges(runs)
 
 
-# Each row's band reads PARK.md section 8's definition, not a nearby measure.
 func _check_summary_edges(base: Array) -> void:
 	var skills := _rows(base, {"distinct_verbs": 3, "verbs": ["jump", "boost", "special"], "distinct_ride_facts": 1})
 	_t.eq("three verbs with one ride fact miss the distinct-verbs band (ride facts only)",
 		_band_of(skills, "distinct_verbs").get("inside"), false)
 	var rides := _rows(base, {"distinct_verbs": 3, "verbs": ["ride_chute", "kicker_launch", "ride_bowl"], "distinct_ride_facts": 3})
 	_t.eq("three ride facts make the distinct-verbs band", _band_of(rides, "distinct_verbs").get("inside"), true)
-	# A row the merged tool wrote (distinct_ride_facts 3) from three world facts PARK.md section 4 does not list.
 	var not_rides := _rows(base, {"distinct_verbs": 3, "verbs": ["lift_fired", "crater_ride", "wall_crumbled"], "distinct_ride_facts": 3})
 	_t.eq("lift_fired, crater_ride and wall_crumbled give 0 distinct ride facts and miss the band",
 		[not_rides.get("medians", {}).get("distinct_ride_facts"), _band_of(not_rides, "distinct_verbs").get("inside")], [0.0, false])
@@ -422,12 +376,10 @@ func _band_of(doc: Dictionary, measure: String) -> Dictionary:
 	return {}
 
 
-# --anchor-contacts on planted geometry: a fitted box turned 90 degrees, a ball a known distance from its vertical-edge corner.
 func _check_anchor_contacts() -> void:
 	var AC = TraversalLine.AnchorContacts
 	var fitted := {"row": "plant", "key": "anchor_basalt_a", "size_y": 2.0, "fitted": true, "over_limit": true}
 	var grey := {"row": "grey", "key": "greybox:anchor_field", "size_y": 14.0, "fitted": false, "over_limit": false}
-	# Size (4, 6, 2) turned a quarter about Y at (10, 3, 20): x 9 to 11, z 18 to 22 (the 2 m depth is now along x, the 4 m along z), one corner at (11, 18).
 	var xf := Transform3D(Basis(Vector3.UP, PI * 0.5), Vector3(10.0, 3.0, 20.0))
 	var list: Array = [AC.box_record(xf, Vector3(4.0, 6.0, 2.0), fitted), AC.box_record(Transform3D(Basis.IDENTITY, Vector3(13.5, 3.0, 18.0)), Vector3(1.0, 6.0, 1.0), grey)]
 	var ball := Vector3(12.2, 3.0, 18.0)
@@ -452,7 +404,6 @@ func _check_anchor_contacts() -> void:
 	var near_limit: Dictionary = AC.describe("stop", "park_plant", 7, 3.6, Vector3(11.8, 3.0, 20.0), list, AC.nearest_surface(Vector3(11.8, 3.0, 20.0), list), mask)
 	_t.check("anchor contacts: a stop 0.8 m from an over_limit box's face is counted under over_limit",
 		(AC.summarise([near_limit])["over_limit_events"] as Dictionary).size() == 1, str(AC.summarise([near_limit])))
-	# Every placed row with an over_limit pair is listed with its near-event count, 0 included, built from the boxes.
 	var quiet := {"row": "quiet", "key": "anchor_basalt_b", "size_y": 2.0, "fitted": true, "over_limit": true}
 	var rec = AC.new("park_plant", 7, {}, [])
 	rec.boxes = [list[0], AC.box_record(Transform3D(Basis.IDENTITY, Vector3(50.0, 1.0, 50.0)), Vector3(2.0, 2.0, 2.0), quiet), list[1]]
@@ -460,7 +411,6 @@ func _check_anchor_contacts() -> void:
 	var listing: Dictionary = AC.summarise([event, far, near_limit], rows)["over_limit_rows"]
 	_t.check("anchor contacts: over_limit rows come from the boxes, the quiet one listed with 0 and the planted one with its 2 near events",
 		rows.size() == 2 and listing.size() == 2 and listing["plant size 2.0 anchor_basalt_a"] == 2 and listing["quiet size 2.0 anchor_basalt_b"] == 0, str(listing))
-	# Closest approach: fitted boxes only, culled by the 8 m cell grid, a 3D distance to the surface and to the corner's vertical edge.
 	var grid: Dictionary = AC.build_grid(list)
 	var close: Dictionary = AC.approach(ball, list, grid)
 	_t.check("anchor contacts: closest approach to the fitted box is 1.2 m from the face and from the corner edge, and the 8 m box is ignored",
@@ -472,7 +422,6 @@ func _check_anchor_contacts() -> void:
 	_t.check("anchor contacts: a ball 40 m from every fitted box reads none", not is_finite(float(AC.approach(Vector3(-40.0, 3.0, 20.0), list, grid)["surface"]["dist"])))
 	_t.check("anchor contacts: --anchor-contacts=0 and =false leave the flag off, a bare flag turns it on",
 		not TraversalLine.contacts_on({"anchor-contacts": "0"}) and not TraversalLine.contacts_on({"anchor-contacts": "false"}) and not TraversalLine.contacts_on({}) and TraversalLine.contacts_on({"anchor-contacts": "1"}))
-	# The recorder on a real fitted row placed by place_row: one record per BoxShape3D, all fitted, and a ball planted 0.9 m from a corner.
 	var row := {"id": "corner_t", "element": "anchor_field", "at": [0, 0], "y": null, "size": [60, 10, 60], "yaw_deg": 30, "ride_fact": "",
 		"recipe": "anchor_hoodoo", "stamp": "", "budget": "detail"}
 	var parent := Node3D.new()
@@ -493,11 +442,6 @@ func _check_anchor_contacts() -> void:
 		_t.check("anchor contacts: a ball planted 0.9 m from a placed box's corner reads at most 0.9 m", float(found["dist"]) <= 0.9001, str(found))
 	parent.free()
 
-
-# --- The bounce and touch path on a real physics step ---
-# A RigidBody3D ball drops 1 m onto the top of a fitted post that place_row built, bouncy, and AnchorContacts.observe reads it
-# each fixed tick: real get_colliding_bodies, real velocity. Then the ball is let settle (no bounce) and observe is fed
-# velocities set by hand while the space still reports the contact, in the two signs.
 
 var _fake
 var _ball: RigidBody3D
@@ -534,7 +478,6 @@ func _start_contact() -> void:
 	_fake.add_child(_ball)
 	var centre: Vector3 = (top["xf"] as Transform3D).origin
 	if top.has("poly"):
-		# A hull record's frame is the post's foot, not the band; aim at the middle of its polygon.
 		centre = Vector3.ZERO
 		for c: Vector2 in top["poly"]:
 			centre += Vector3(c.x, 0.0, c.y) / float((top["poly"] as Array).size())
@@ -566,7 +509,6 @@ func _contact_tick() -> void:
 	_t.check("anchor contacts: the settled ball is in contact with the post's body (%d ticks)" % _contact_ticks, resting)
 	var fresh = TraversalLine.AnchorContacts.new("park_contact", 2, {}, [_contact_row])
 	var at: Vector3 = _ball.global_position
-	# Moving away from the face, then arriving at it: a flipped normal would read these as a bounce.
 	for v in [Vector3(0, 4, 0), Vector3(0, 4, 0), Vector3(0, -2, 0)]:
 		_ball.linear_velocity = v
 		fresh.observe(_fake, at, false)
@@ -581,8 +523,6 @@ func _contact_tick() -> void:
 	_resume_fixture()
 
 
-# A placed row's recorded corners against corners worked out from the park's own data: post centre (anchor_posts) plus the
-# row's turn, the post's anchor_turn and the table box's corners, for the first even-turn post and the first odd-turn one.
 func _check_placed_corners(row: Dictionary, node: Node3D, recorded: Array) -> void:
 	var fit := ParkRecipes.anchor_fit_boxes(row)
 	var posts := ParkRecipes.anchor_posts(row)
@@ -632,13 +572,11 @@ func _check_placed_corners(row: Dictionary, node: Node3D, recorded: Array) -> vo
 				worst = maxf(worst, nearest)
 				rlo = rlo.min(c)
 				rhi = rhi.max(c)
-			# The polygon spans what the independent points span (no extreme vertex dropped).
 			span = maxf(span, maxf(rlo.distance_to(lo), rhi.distance_to(hi)))
 		_t.check("anchor contacts: every recorded vertex of the first %s-turn post (%d) is a point of anchor_hulls or table box turned by anchor_turn (worst %.4f m, extent off %.4f m, %d prism bands)" % [label, k, worst, span, prism_bands],
 			worst < 0.001 and span < 0.001 and prism_bands > 0)
 
 
-# A planted prism (a square hull turned 45 degrees at (10, 3, 20), h span 0 to 2): distances and normals to its edge, vertex and top.
 func _check_planted_prism() -> void:
 	var AC = TraversalLine.AnchorContacts
 	var info := {"row": "prism", "key": "anchor_basalt_a", "size_y": 2.0, "fitted": true, "over_limit": false}
@@ -670,8 +608,6 @@ func _check_floor_hands() -> void:
 	_t.eq("the floor bot keeps only move and brake", [kept["hold"].keys(), kept["press"].keys()], [["move", "brake_held"], []])
 
 
-# --- The planted dead stop, on the stage that rolls ---
-
 var _plant_path := ""
 
 
@@ -686,8 +622,6 @@ func _plant_tick(delta: float) -> void:
 	if _driver == null:
 		var spawn: Vector3 = _game.ctx.terrain.spawn_point(1)
 		var beacon: Vector3 = _game.ctx.terrain.beacon_point(1)
-		# A scratch line file in the park line format; drop_in and landmark resolve through a park
-		# stand-in carrying the slice stage's spawn and engage centre.
 		var lines := {"map": "slice_reach", "stage": 1, "pilots": {"sable": {"waypoints": ["drop_in", PLANT_POINT, "landmark"],
 			"bar": {"band": "PARK.md section 8", "airborne_share": [0.12, 0.45]}}}, "floor": {"waypoints": ["drop_in", "landmark"]}}
 		_plant_path = _game.storage_dir.path_join("planted_line.json")
@@ -753,7 +687,6 @@ func _check_limits() -> void:
 	_t.check("reaction constant is at least 150 ms", BotDriver.TRAVERSE_REACTION >= 0.15, "%s s" % BotDriver.TRAVERSE_REACTION)
 	_t.check("press constant is at least 0.4 s", BotDriver.TRAVERSE_PRESS_GAP >= 0.4, "%s s" % BotDriver.TRAVERSE_PRESS_GAP)
 	_check_reaction()
-	# The gate under a press on every tick: whatever the bot's own pace, the gaps hold.
 	var before: int = _driver.press_ticks.size()
 	for i in tps * 4:
 		_driver.ticks += 1
@@ -768,9 +701,6 @@ func _check_limits() -> void:
 	_t.check("one verb per press", _driver.source.press.size() <= 1, "%s" % [_driver.source.press])
 
 
-# What the bot sends, with the route's point changed on one tick: for 13 ticks neither the
-# camera nor the world direction the stick pushes in answers, and both are out by tick 16.
-# The ball does not move between calls, so only the bot's own delay can separate the two.
 func _check_reaction() -> void:
 	var tps := Engine.physics_ticks_per_second
 	var ball: Vector3 = _game.player.ball_position()

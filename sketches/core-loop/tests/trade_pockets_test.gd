@@ -71,7 +71,6 @@ func _policies(model) -> void:
 					safe_closed = safe_closed and model.odds(mem, stage + 1).safe_share == 0.0
 				if not took and stage < 8 and not mem.risk_taken:
 					refusal = true
-					# Counterfactual keeps stage appearance recency identical; only refusal changes.
 					var counter: Dictionary = mem.duplicate(true)
 					counter.last_refused = -100
 					boost = boost or model.odds(mem, stage + 1).safe_share / model.odds(counter, stage + 1).safe_share >= 1.2
@@ -167,7 +166,6 @@ func _runtime(model) -> void:
 	acts.set_physics_process(false)
 	acts.clear()
 	game.combat._start_attempt()
-	# The park's stage handler appends the seeded trade after authored sites.
 	game.run.trade_memory = model.memory()
 	game.run.run_seed = 0
 	game.run.snapshot(Vector3.ZERO, Vector3.ZERO, 0.0)
@@ -182,8 +180,6 @@ func _runtime(model) -> void:
 		actual = acts.sites.filter(func(site): return not site.trade.is_empty())
 	t.eq("actual park stage has one seeded trade", actual.size(), 1)
 	if not actual.is_empty():
-		# The stage's drawn pockets are planned round the trade, so they follow it (every stage draws since
-		# ruling bu, the dam too); nothing authored does.
 		var trade_at: int = acts.sites.find(actual[0])
 		t.check("trade is appended after authored sites", acts.sites.slice(trade_at + 1).all(func(site): return site.drawn)
 				and not acts.sites.slice(0, trade_at).any(func(site): return site.drawn),
@@ -242,7 +238,6 @@ func _runtime(model) -> void:
 			game.player.set_frozen(true)
 			var before: float = game.run.hp
 			acts.set_physics_process(true)
-			# Two simulated seconds at the active physics rate and time scale (gate note, 2026-10-14).
 			for tick in ceili(2.0 * Engine.physics_ticks_per_second / Engine.time_scale):
 				await physics_frame
 			acts.set_physics_process(false)
@@ -270,9 +265,7 @@ func _runtime(model) -> void:
 					game.world.interact.fire(device)
 				t.check(entry.id + " spent device cannot charge twice", game.run.trade_memory == settled and game.run.hp == after_hp and game.run.cogs == after_cogs)
 		t.check(entry.id + " every price shown before entry", price_ok)
-		# The beam's word is the counter's name alone (the view's own tell); the prices are the door label's.
 		t.check(entry.id + " the beam word is the counter's name", beam_words.keys() == [String(entry.tell.word)], str(beam_words.keys()))
-		# Ruling ci: the door says whose offer it is, in that owner's voice, and never the family's code word.
 		var risky: bool = entry.id in model.FAMILIES.risk
 		var head: String = ("Keeper's gamble: %s / Nobody makes you." if risky else "Foreman's kindness: %s / A small efficiency fee. You're welcome.") % entry.tell.word
 		t.check(entry.id + " the door names whose offer it is", door_heads.keys() == [head], str(door_heads.keys()))
@@ -392,7 +385,6 @@ func _entrance_round_trip(model) -> void:
 	model.appear(run.trade_memory, refused)
 	model.see(run.trade_memory, refused)
 	model.decide(run.trade_memory, refused, false)
-	# A completed stage's cached placement includes native vectors, lost by raw JSON.
 	run.trade_memory.offers["2"] = Library.site_spec(Library.trade("scrap_counter")).merged({"node": 11224, "at": Vector2(128, -32), "id": "trade_risk", "trade": refused})
 	run.enter_stage(3)
 	var prior := {"risk_taken": true, "last_appeared": 2, "last_seen": 2, "last_refused": 2, "seen": [risk, refused], "offers": {"2": Library.site_spec(Library.trade("scrap_counter")).merged({"node": 11224, "at": Vector2(128, -32), "id": "trade_risk", "trade": refused})}, "decisions": {"1": true, "2": false}}
@@ -442,7 +434,6 @@ func _entrance_round_trip(model) -> void:
 	var old = Run.new()
 	t.check("older entrance without trades remains valid", old.from_entrance_doc(legacy))
 	t.eq("older entrance defaults to fresh trade memory", old.trade_memory, {"risk_taken": false, "last_appeared": -100, "last_seen": -100, "last_refused": -100, "seen": [], "offers": {}, "decisions": {}})
-	# Reject malformed optional memory before applying any of the entrance.
 	var valid := {"risk_taken": true, "last_appeared": 2, "last_seen": 2, "last_refused": 2, "seen": [risk, refused], "offers": {}, "decisions": {"1": true, "2": false}}
 	for change in [{"risk_taken": "true"}, {"last_appeared": 2.5}, {"last_refused": 4}, {"seen": [risk, risk]}, {"seen": [risk.merged({"interior_id": "ward_counter"}, true)]}, {"seen": [risk.merged({"recency": "bad"}, true)]}, {"decisions": {"1": "true"}}, {"offers": {"2": {"at": [1], "node": 1, "trade": refused}}}]:
 		var bad: Dictionary = doc.duplicate(true)
@@ -453,10 +444,6 @@ func _entrance_round_trip(model) -> void:
 		t.check("malformed trade entrance is atomic " + str(change.keys()), not untouched.from_entrance_doc(bad) and untouched.run_id == "unchanged")
 
 
-# Ruling ci: purple means the Kindness, and the Mind elsewhere. The Kindness glow (stake_devices.gd glow_material) is
-# hue 300 to 330, lit and unlit; nothing else World 1 draws falls in that band: no other Palette colour, no World 1
-# light (WorldLook's world row, its dawn and morning acts, the camp), no material on a gamble's or a kindness's body
-# but the glow, and no record sleeve in the camp. A grey has no hue, so a colour under KIND_S saturation is not one.
 const KIND_LOW := 300.0
 const KIND_HIGH := 330.0
 const KIND_S := 0.15
@@ -495,7 +482,6 @@ func _kindness_hue(model) -> void:
 		for c in _colours_in(rows, []):
 			if _in_band(c):
 				strays.append("WorldLook.%s %s" % [key, c.to_html()])
-	# World 1's other looks: the Brindle arena, the title, the two parks' fog, the camp's lights.
 	var looks := {"arena_look brindle": WorldLook.arena_look("brindle"), "TITLE": WorldLook.TITLE,
 		"park_fog park_dam": WorldLook.park_fog("park_dam"), "park_fog park_flume": WorldLook.park_fog("park_flume"),
 		"CampHub.LIGHT_KINDS": CampHub.LIGHT_KINDS}
@@ -511,7 +497,6 @@ func _kindness_hue(model) -> void:
 		if _in_band(c):
 			strays.append("camp sleeve %s" % c.to_html())
 	t.check("no other World 1 colour or material is in the Kindness band", strays.is_empty(), str(strays))
-	# The spot's owner rides on its devices: the gamble's two are the gamble's, the kindness's two the kindness's.
 	var risk: Array = model.devices({"family": "risk", "tier": 2})
 	var safe: Array = model.devices({"family": "safe", "tier": 1})
 	t.check("a risky spot's devices are the gamble's, a safe spot's the kindness's",

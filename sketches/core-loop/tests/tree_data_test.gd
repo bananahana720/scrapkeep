@@ -6,20 +6,6 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 
-# The three upgrade trees as data, with no game running: 30 sound nodes each (ids,
-# names of at most 3 words, effects of at most 8, a key, an existing ab_ icon, known ops,
-# procs on real bus facts that cannot loop within a build), 2, 4, 8 and 16 nodes by
-# depth, every one of the 16 leaves reached by four picks through the pick API, the API
-# refusing picks it did not offer, no cooldown or repeat under the 0.4 s floor on any
-# build, and branch_tags read-only.
-#
-# Evidence limit: data and API only. tree_apply_test checks the effects in a live game.
-# Re-pinned 2026-10-10 for the skill bar (design-v3/SKILL-BAR.md sections 1 and 12, wave P-B
-# unit B1): a node's key may be line or ultimate, a swap may name the ultimate, the
-# validators read SWAPPABLE (the five slots plus the ultimate), a swap that replaces the
-# held ultimate with an unrelated row is still refused, and apply_pick puts a swapped
-# ultimate in Q's place without touching a slot.
-
 var _failures := 0
 
 
@@ -67,7 +53,6 @@ func _structure(def) -> void:
 		"nodes that only scale a number: %s" % [number_only])
 
 
-# Every combination of four left-or-right picks, through offered() and pick().
 func _leaves(def) -> void:
 	var reached := {}
 	var off_offer := 0
@@ -94,7 +79,6 @@ func _leaves(def) -> void:
 			% [reached.size(), off_offer, events_ok])
 
 
-# No build takes a cooldown, a timed repeat or a proc gap under the 0.4 s floor.
 func _floors(def) -> void:
 	var lowest := INF
 	var where := ""
@@ -129,7 +113,6 @@ func _skill_bar() -> void:
 	_report("keys gain line and ultimate", UpgradeTree.KEYS.has("line") and UpgradeTree.KEYS.has("ultimate"), str(UpgradeTree.KEYS))
 	_report("SWAPPABLE is the five slots plus the ultimate", AbilityState.SWAPPABLE == AbilityState.SLOTS + ["ultimate"]
 		and AbilityState.SLOTS.size() == 5 and not AbilityState.SLOTS.has("ultimate"), str(AbilityState.SWAPPABLE))
-	# The held ultimate comes from Sable's class row, so the fixture holds after her kit ships one.
 	var held_ult: String = ClassDef.by_id("pylon_engineer").ultimate_id
 	var held := UpgradeTree.safe_pick_problems("pylon_engineer", {"id": "fixture_keep", "swap": {"ultimate": held_ult}})
 	var replaced := UpgradeTree.safe_pick_problems("pylon_engineer", {"id": "fixture_replace", "swap": {"ultimate": "line_reel"}})

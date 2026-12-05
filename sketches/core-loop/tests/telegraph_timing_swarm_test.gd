@@ -1,28 +1,13 @@
 # smoke: timeout=360s fixed-fps=90 (about 250 game seconds of stepped fights)
-# 2026-10-13 RED-COMBAT: WT-BANDS 907bfef changes posture gain, not BRAKE_DROP
-# (merge message; design-v3/wardens/swarm.md section 3). A stronger hit now
-# opens during hit-stop. Measure the row in physics delta seconds, as the
-# hoist does, rather than assuming every observed frame is a full-speed tick.
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-# KF3 telegraph timing for the swarm's own attacks (wardens/swarm.md sections 3 and 5): the
-# pulse on the headframe hive, the hoist's brake-drop and the sinkhole's pool swell. Over 20
-# runs per attack the cue starts within one physics tick of the charge, the charge lasts its
-# row within one tick, and no damage lands outside the live window. Thirty ram hits in 3 s on
-# the moving hive keep the camera shake under the active camera row's cap. Each attack's
-# recovery and cooldown seconds print beside its charge length; they are reported, not gated.
-#
-# Rows: the pulse charges PULSE_TELEGRAPH and lands on its last tick (warden.gd); the drop
-# takes the driver's BRAKE_DROP; the swell telegraphs SWELL_SECONDS before the floor moves.
-
 const DRIVER_PATH := "res://src/combat/warden_swarm.gd"
 const RUNS := 20
 const SHAKE_HITS := 30
 const SHAKE_SECONDS := 3.0
-# The impact shake's own clamp (chase_camera.gd), the cap when no camera row is active.
 const IMPACT_CAP := 1.2
 
 var _game
@@ -142,7 +127,6 @@ func _run() -> void:
 	quit(0 if _failures == 0 else 1)
 
 
-# Thirty rams in 3 s on the hive keep the shake under the cap of the camera rows then active.
 func _shake() -> void:
 	var cam = _game.camera
 	var stand := _ground(_warden.home + _out * 14.0)
@@ -172,9 +156,6 @@ func _shake() -> void:
 		await physics_frame
 
 
-# The pulse: the ball stands inside the core ring while the hoist runs; the ring (the cue)
-# appears on the charge's tick, the charge lasts PULSE_TELEGRAPH, and the core ring's damage
-# lands only on a pulse tick. One pulse per 6 s, as the hoist's two dwells allow.
 func _pulse() -> void:
 	var stand := _ground(_warden.home + _out * 4.5)
 	var charges: Array = []
@@ -219,9 +200,6 @@ func _pulse() -> void:
 		% [_warden.PULSE_TELEGRAPH, _warden.PULSE_CYCLE - _warden.PULSE_TELEGRAPH])
 
 
-# The brake-drop: each run sets the driver's clock into the high dwell (the hive stands 30 m
-# up on the next tick), then staggers it. The stagger opening is the cue, the drop starts on
-# that tick or the next, lasts the driver's BRAKE_DROP, and deals no damage.
 func _hoist_drop() -> void:
 	var driver = _warden.mount_driver
 	var stand := _ground(_warden.home + _out * 14.0)
@@ -238,7 +216,6 @@ func _hoist_drop() -> void:
 			_warden._posture.posture = 0.0
 			await physics_frame
 		var strikes := 0
-		# One ram a frame, as contacts land (the posture rule counts one hit per frame).
 		while strikes < 30:
 			_combat.strike(_warden, "ram", force)
 			strikes += 1
@@ -265,7 +242,6 @@ func _hoist_drop() -> void:
 		while _warden.staggered():
 			_player.reset_to(stand)
 			await physics_frame
-		# The driver restarts its cycle on the first tick after the stagger; set the clock after that.
 		await physics_frame
 	var worst_gap: int = cue_gaps.max()
 	var worst_drop := 0.0
@@ -280,8 +256,6 @@ func _hoist_drop() -> void:
 		% [row, _warden._posture.stagger_seconds - row])
 
 
-# The pool swell: the pool_swell fact is the cue on the chunk-lost tick, the floor starts to
-# move SWELL_SECONDS later, and the pool deals no damage. The ball stands out of reach, off the pool.
 func _pool_swell() -> void:
 	var driver = _warden.mount_driver
 	var stand := _ground(_warden.home + _out * 60.0)

@@ -1,30 +1,6 @@
 # smoke: solo timeout=360s fixed-fps=90 (50 solo spawns of each pack kind, about 1,100 attacks; 260 s wall measured 2026-10-11 on a loaded machine)
 extends SceneTree
 
-# SQ1 pack-kind telegraph timing (W13-INTEGRATION-3.md SQ1; the lab measure of
-# comps/gunfire/enemies-and-bosses.md:89 and comps/roboquest/enemies-and-telegraphs.md:110).
-# The Warden kinds keep their own telegraph_timing_<kind>_test files (decisions.tsv 486c).
-#
-# Each pack kind is spawned alone, 50 times, beside a ball held still on one spot. Per spawn:
-# - telegraph start is the tick its committed geometry first exists: the attack-facts windup
-#   with geometry (counter.gd kinds, the chaser), the shell ring's release (the lobber, whose
-#   wind-up is a charge on its body), or the formation lane's lock (the swarm remnant);
-# - damage onset is the first tick that geometry can hurt: the strike fact, which opens the
-#   live window (a thrown tool still flies after it, so its flight is extra margin), the
-#   shell's landing, or the formation's dive;
-# - lead = onset - start, at least TelegraphRecord.REACTION_FLOOR on every spawn, and within
-#   one tick of the record's pre_shoot; no hit lands on the ball before onset;
-# - overlap = intersection over union, on a ground grid, of the area drawn at telegraph start
-#   (the windup descriptor, the fields the painter reads) and the area the hit test holds at
-#   onset (Telegraph.contains; a wave's front swept over its run); at least OVERLAP_FLOOR;
-# - the marker class read from the committed geometry and the band class read from the attack
-#   type equal the record's, the same on all 50 spawns, and the radius matches the record.
-# LEGIBILITY section 2's pack list must equal this report on every kind.
-#
-# Speed: every physics step stays 1/90 s (time_scale / ticks per second); the test runs
-# SPEED steps per wall tick and checks the step length before it trusts a single number.
-# Presentation, HUD and world props are paused: nothing they own times an attack.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -41,14 +17,11 @@ const SPAWNS := 50
 const SPEED := 8
 const BASE_TICKS := 90
 const OFFSET := Vector3(12.0, 0.0, 0.0)
-# The ballast heavy holds its rim instead of closing on the ball, so it stands in its slam reach.
 const BALLAST_OFFSET := Vector3(3.5, 0.0, 0.0)
 const LOBBER_OFFSET := Vector3(15.0, 0.0, 0.0)
 const FRAME_LIMIT := 600
 const GRID := 16
-# A wave's front is swept over this many evenly spaced ages from leaving to its rim.
 const WAVE_SAMPLES := 9
-# The control: the same drawn area moved this share of its size must fall under the floor.
 const CONTROL_SHIFT := 0.5
 
 var _game
@@ -59,7 +32,6 @@ var _tick := 1.0 / 90.0
 var _facts: Array = []
 var _hits: Array = []
 var _landed := -1
-# The overlap control runs on the first measured spawn of each kind.
 var _control_due := false
 
 
@@ -97,7 +69,6 @@ func _boot() -> bool:
 	Engine.max_physics_steps_per_frame = SPEED * 2
 	Engine.time_scale = float(SPEED)
 	await _frames(2)
-	# The step a node is handed, time scale included.
 	_tick = root.get_physics_process_delta_time()
 	var ctx = _game.ctx
 	_ball_at = ctx.terrain.drop_point(ctx.terrain.spawn_point(1).x, ctx.terrain.spawn_point(1).z, 1.05)
@@ -105,16 +76,12 @@ func _boot() -> bool:
 		"step %.6f s at %d ticks/s and time scale %.1f" % [_tick, Engine.physics_ticks_per_second, Engine.time_scale])
 
 
-# The pack kinds: every roster kind the spawner builds, less the set pieces (the Warden, the
-# vault) and the surge miniboss, which the event director sends as its own beat, and any
-# row with no telegraph (the Linker never attacks).
 func _pack_kinds() -> Array:
 	var kinds: Array = []
 	for id in Roster.ROWS:
 		var kind := String(id)
 		if kind in ["warden", "vault", "miniboss"] or int(Roster.row(kind)["telegraph"]) < 0:
 			continue
-		# A kind whose row has no telegraph never attacks (the Splitter only buds its pods).
 		if int(Roster.row(kind).get("telegraph", 0)) == -1:
 			continue
 		if kind in ["chaser", "lobber"] or _game.combat.fleet.makes(kind):
@@ -122,9 +89,6 @@ func _pack_kinds() -> Array:
 	return kinds
 
 
-# --- Geometry --------------------------------------------------------------------------
-
-# Whether a ground point lies in the area a descriptor draws (the painter's fields).
 func _drawn(d: Dictionary, p: Vector3) -> bool:
 	var c: Vector3 = d["centre"]
 	var flat := Vector3(p.x - c.x, 0.0, p.z - c.z)
@@ -164,8 +128,6 @@ func _ground(x: float, z: float, terrain) -> Vector3:
 	return p
 
 
-# Intersection over union of the drawn area (descriptor at telegraph start) and the hurt area
-# (the live node's hit test at onset; a wave swept over its front's run).
 func _overlap(drawn: Dictionary, tele: Node3D) -> float:
 	var box := _bounds(drawn).merge(_bounds(tele.descriptor())).grow(0.5)
 	var terrain = tele.terrain
@@ -199,8 +161,6 @@ func _overlap(drawn: Dictionary, tele: Node3D) -> float:
 	return float(both) / float(maxi(either, 1))
 
 
-# The drawn area moved sideways by CONTROL_SHIFT of its size: a telegraph that drew here
-# would not mean what it shows, and the overlap measure must say so.
 func _shifted(d: Dictionary) -> Dictionary:
 	var moved := d.duplicate()
 	var size: float = float(d["half_width"]) * 2.0 if String(d["form"]) == "lane" else float(d["r_out"]) * 2.0
@@ -211,8 +171,6 @@ func _shifted(d: Dictionary) -> Dictionary:
 	moved["centre"] = Vector3(d["centre"]) + side * size * CONTROL_SHIFT
 	return moved
 
-
-# --- One spawn ---------------------------------------------------------------------------
 
 func _on_facts(facts: Dictionary) -> void:
 	_facts.append({"frame": Engine.get_physics_frames(), "phase": facts["phase"], "row": facts["row"],
@@ -234,14 +192,12 @@ func _clear_field() -> void:
 func _spawn(kind: String):
 	_game.player.reset_to(_ball_at)
 	var at: Vector3 = _ball_at + (LOBBER_OFFSET if kind == "lobber" else BALLAST_OFFSET if kind == "ballast_heavy" else OFFSET)
-	# The mind hand braces against the ball's top habit; give it one to read.
 	if kind == "mind_hand":
 		_game.combat.fleet.habits.add("ram", 5.0)
 	var enemy = _game.combat.spawn_enemy(kind, _game.ctx.terrain.drop_point(at.x, at.z, 1.8))
 	return enemy
 
 
-# One spawn of a kind, alone on the field: {lead, overlap, drawn, row, early, ...} or {"skip"}.
 func _measure(kind: String) -> Dictionary:
 	_facts.clear()
 	_hits.clear()
@@ -325,9 +281,6 @@ func _measure(kind: String) -> Dictionary:
 	return out
 
 
-# --- LEGIBILITY section 2 ---------------------------------------------------------------
-
-# The pack list rows under section 2: | id | kind | marker | band | pre-shoot | ... |
 func _legibility_rows() -> Dictionary:
 	var rows := {}
 	var text := FileAccess.get_file_as_string(LEGIBILITY_PATH)
@@ -341,13 +294,10 @@ func _legibility_rows() -> Dictionary:
 		var cells: Array = []
 		for cell in line.split("|"):
 			cells.append(cell.strip_edges().replace("`", ""))
-		# cells[0] is empty (the leading pipe).
 		if cells.size() >= 6:
 			rows[cells[1]] = {"kind": cells[2], "marker": cells[3], "band": cells[4], "pre_shoot": cells[5]}
 	return rows
 
-
-# --- Run --------------------------------------------------------------------------------
 
 func _run() -> void:
 	if not ResourceLoader.exists(RECORD_PATH):
@@ -373,8 +323,6 @@ func _run() -> void:
 	for kind in kinds:
 		var id: String = _record.id_of(kind)
 		var rec: Dictionary = _record.ROWS.get(id, {})
-		# A player-started attack never comes from a solo spawn; its own test drives it
-		# (enemy_prop_crew_test: one INSTANT disc the roof's size, landing after its warning).
 		if _record.PLAYER_STARTED.has(id):
 			report[id] = {"kind": kind, "marker": String(rec.get("marker", "")), "band": String(rec.get("band", "")), "pre_shoot": "%.2f" % rec.get("pre_shoot", -1.0)}
 			print("%s | %s | player-started, measured by its own test" % [kind, id])

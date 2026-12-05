@@ -3,11 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-# ST5-4: a saved run the store refuses (a newer schema) leaves the title with the store's
-# sentence under the button row and New run focused; with no saved run the title shows no
-# refusal and focuses nothing. The sentence is game.continue_refusal() when the build has it,
-# else the run store's last_error.
-
 const DIR := "user://title_continue_refusal_test/"
 const PATH := DIR + "run.json"
 

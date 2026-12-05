@@ -1,10 +1,5 @@
 extends "res://tests/tarn_claw_drag_test.gd"
 
-# 2026-11-08 (w31 bands B, w1-expert-40305): a towed enemy freed mid-flight stayed in the claw's
-# tow and failed the typed _movable argument every step (tarn_claw.gd:405, 43 SCRIPT ERROR lines).
-# The claw now drops a held body (tow, hurl, drag target) when it leaves the tree.
-# Expected: 9 checks including the count assertion.
-
 
 func _initialize() -> void:
 	_t = T.new("tarn_claw_freed_tow_test")
@@ -43,7 +38,6 @@ func _run() -> void:
 	_t.check("a freed towed enemy leaves the tow", _claw.tow == [kept])
 	_claw.step(DT)
 	_t.check("the flight step still carries the survivor", _claw.tow == [kept])
-	# Freed with free() between steps, the hook still fires before the instance goes.
 	kept.free()
 	_t.check("an immediate free also leaves the tow", _claw.tow.is_empty())
 	_claw.step(DT)

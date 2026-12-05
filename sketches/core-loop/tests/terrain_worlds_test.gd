@@ -6,9 +6,6 @@ const SliceDefs := preload("res://src/core/slice_defs.gd")
 const TwoWorld := preload("res://tests/doubles/two_world_defs.gd")
 const T := preload("res://tests/support/t.gd")
 
-# A later world's ground is built when it is first read, not at setup. Standalone
-# Terrain, so the game's own boot (which reads every Spillway row) is not in the way.
-
 var _t := T.new("terrain_worlds_test")
 var _errors: Array[String] = []
 
@@ -50,7 +47,6 @@ func _two_world() -> void:
 	_t.check("two worlds: stage 5 root is shown, stage 1 parked", terrain.geometry_root(5).visible and not terrain.geometry_root(1).visible)
 	world.free()
 
-	# A fresh terrain: a stage-5 read from another accessor builds world two too.
 	var other := Terrain.new(TwoWorld)
 	var holder := Node3D.new()
 	root.add_child(holder)

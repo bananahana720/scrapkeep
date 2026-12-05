@@ -3,11 +3,6 @@ extends SceneTree
 const Tuning := preload("res://src/movement/tuning.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-# The launch flags: one table (Tuning.FLAGS) and one parse pass (Tuning.apply_args). Every
-# flag has a valid and an invalid value here; a flag dropped from the table fails the
-# EXPECTED list below, and one added without a row here fails the last check.
-
-# flag -> [tuning key, valid value, invalid value, when]. Numbers have no invalid option.
 const EXPECTED := {
 	"marked-hull": ["marked_hull", "on", "bogus", "launch"],
 	"moss-scale": ["moss_scale", "on", "bogus", "launch"],
@@ -42,7 +37,6 @@ const EXPECTED := {
 	"final-world": ["final_world", "1", "bogus", "launch"],
 }
 
-# The lab's winners are the shipping defaults: a bare Tuning reports each one.
 const DEFAULTS := {"scrap_mode": "armor", "wear": "on", "music": "ace", "warden_form": "form", "discovery": "cards", "telegraph": "tape",
 	"world_one_builds": "on", "hotwire_shell": "on", "hotwire_tread": "on", "grip": "on"}
 

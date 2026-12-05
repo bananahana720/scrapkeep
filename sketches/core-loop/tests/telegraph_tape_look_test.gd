@@ -5,18 +5,6 @@ const Palette := preload("res://src/core/palette.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-# The telegraph row's tape look (UI findings UF-02 and UF-03; Andrew, 13 Nov 2026: keep the
-# colours, add shapes). Danger red and the player's own amber read as one colour under red-green
-# colour blindness, so a hostile floor must differ from the player's own by shape. Tape is the
-# clear look with the hostile stripes back as a faint band of the same red.
-#   - tape is a soft look and a haze look: everything clear changed stays changed;
-#   - a hostile ring's fill layers draw the stripe pattern; the player's own amber ring and a
-#     harmless bone ring draw none;
-#   - the band is the same red, darker, never charcoal: lighter than classic's bar, and narrower;
-#   - clear, edges and haze still draw no stripes, and classic still draws its own;
-#   - planted: a pattern whose band is as light as the rest carries no shape, and the judge
-#     fails it.
-
 var _t := T.new("telegraph_tape_look_test")
 
 
@@ -29,7 +17,6 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-# Which of a ring's layers that hold any geometry draw with the stripe pattern.
 func _striped_layers(world: Node3D, tone: Color) -> Array:
 	var ring: Node3D = Telegraph.ring(world, Flat.new(), Threat.Type.INSTANT, Vector3.ZERO, 3.0, 3.5, tone)
 	var out := []
@@ -45,7 +32,6 @@ func _striped_layers(world: Node3D, tone: Color) -> Array:
 	return out
 
 
-# The pattern's lightest and darkest value and the dark band's share of a period.
 static func _pattern(texture: Texture2D) -> Dictionary:
 	var image := texture.get_image()
 	var light := 0.0
@@ -61,8 +47,6 @@ static func _pattern(texture: Texture2D) -> Dictionary:
 	return {"light": light, "dark": dark, "share": float(dark_px) / image.get_width()}
 
 
-# A pattern carries a shape when its band is clearly darker than the rest, and stays faint when
-# the band keeps at least half the light and less than half the ground.
 static func _faint_but_there(p: Dictionary) -> bool:
 	return p["dark"] <= p["light"] * 0.75 and p["dark"] >= p["light"] * 0.5 and p["share"] > 0.2 and p["share"] < 0.5
 

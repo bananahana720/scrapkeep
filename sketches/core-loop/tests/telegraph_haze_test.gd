@@ -4,11 +4,6 @@ const Game := preload("res://src/game.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-# The telegraph row and the painter agree (every look but classic draws the haze fill). A repeated --telegraph flag resolves to its last
-# value in both (checked in child processes, which see real command-line args); the row
-# takes effect at the next hold-R, as the panel says; Threat.set_haze() still overrides
-# for tests and tools.
-
 var _failures := 0
 
 
