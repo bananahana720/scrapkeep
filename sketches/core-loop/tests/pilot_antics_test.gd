@@ -1,10 +1,5 @@
 extends SceneTree
 
-# Pilots climbing out of their balls (pilot_antics.gd) in the three places they play: the title
-# openings, the title deck and the pilot select cards; plus "look closer" on the deck and the
-# cards, and the bosses' closer card. TTL_CAPTURE_DIR saves stills of each pilot's move in its
-# opening and of the deck look on a rendered display.
-
 const Game := preload("res://src/game.gd")
 const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
 const TitleIntros := preload("res://src/presentation/title_intros.gd")
@@ -69,7 +64,6 @@ func _moves() -> void:
 	_t.eq("six distinct moves", seen.size(), 6)
 
 
-# Each real shell and pilot: out mid-move, back in the pod as it was after.
 func _shells() -> void:
 	var stage := Node3D.new()
 	root.add_child(stage)
@@ -105,31 +99,11 @@ func _shells() -> void:
 	stage.free()
 
 
-# The whole bit sampled at 1/60 s, the way a 60 fps display would see it. One continuous
-# performance means: (a) no frame-to-frame bone rotation jump above what the pilot's own clips
-# move in one frame, (b) no segment asks a clip for time past its end (a hold), (c) the last
-# frame before the pod takes the pilot back is at rest, so seat() snaps nothing.
-#
-# (a) The threshold is per bone: that bone's largest one-frame rotation (angle between frames) in
-# the pilot's own clips as this move plays them (clip time stepped by speed/60), measured by
-# _clip_motion at run time. Measured on 21 Oct 2026 at clip speed 1.0 (Godot 4.7.2): drop_land
-# 0.90 (Sable), 0.48 (Rivet), 0.84 (Kest), 0.06 (Tarn), 0.03 (Tally), 0.05 (Cannon); big_cheer
-# 0.17 to 0.18 (Sable, Rivet, Kest), 0.06 (Tarn), 0.11 (Tally, Cannon); cast_line 1.50 (Tally).
-# (c) REST_TOLERANCE is 0.02 rad: an authored clip's rest key sits 0.0007 rad off the skeleton's
-# bind rest (measured, every pilot), so 0.02 is 28 times that floor and still under a degree.
 const REST_TOLERANCE := 0.02
-# The move is sampled at 1/60 s from t 0, a clip's own motion at 1/60 s from clip time 0, so the
-# frames land in different phases; SLACK 1.1 covers that (Cannon's base run: 0.066 against 0.066).
-# BONE_FLOOR 0.02 rad (1.1 degrees, the same as REST_TOLERANCE) lets a bone that no clip moves absorb rounding (the clips' rest noise is
-# 0.0007 rad); any real pop on such a bone is far above it.
 const BONE_FLOOR := 0.02
 const SLACK := 1.1
 const FRAME := 1.0 / 60.0
-# Chosen: a 25 degree planted pop, 6.6x and 19.9x the per-bone limit on the two control bones.
 const POP := 0.436
-# Chosen: the most new clip samples (cache misses) one apply() may take. Measured 3 at worst on all six bits (fixed grid
-# plus caches); without the grid cache a late frame seeks one sample per grid point already passed,
-# up to the bit's 224 frames.
 const SEEK_CAP := 4
 
 
@@ -159,8 +133,6 @@ func _stream(antic, animator: AnimationPlayer, pilot: Node3D, id: String) -> voi
 	animator.stop()
 	skeleton.reset_bone_poses()
 	_t.check("%s never holds a clip past its end:%s" % [id, past_end], past_end == "")
-	# _lift tells a flipped sign from a real turn by the sign of the dot product between frames,
-	# which is sound for any turn under PI per frame. PI/2 is chosen as half that, for margin.
 	_t.check("%s clips turn no bone PI/2 in a frame (%.3f rad, %s)" % [id, peak, peak_clip], peak < PI / 2.0)
 	var run := _scan(antic, skeleton, limits, rest)
 	_t.check("%s ends the bit at rest (%.3f rad off)" % [id, _step(rest, run.last)], _step(rest, run.last) <= REST_TOLERANCE)
@@ -172,8 +144,6 @@ func _stream(antic, animator: AnimationPlayer, pilot: Node3D, id: String) -> voi
 	_t.check("%s seat() snaps nothing (%.2f of the per-bone limit)" % [id, seat_over], seat_over <= 1.0)
 	_t.check("%s moves no bone faster than its own clips: %s %.3f rad/frame at t %.3f against %.3f (%.2f of limit)" \
 		% [id, run.bone, run.step, run.at, run.limit, run.over], run.over <= 1.0)
-	# Positive control: the same scan must fire on a 25 degree pop planted on one bone for one
-	# frame (Sable's spine mid-bit, Tally's left hand inside the first stamp's fade-in).
 	var plant := {}
 	if id == "pylon_engineer":
 		plant = {"bone": _bone_like(skeleton, "spine"), "frame": int(0.5 * PilotAntics.LENGTH / FRAME)}
@@ -192,8 +162,6 @@ func _stream(antic, animator: AnimationPlayer, pilot: Node3D, id: String) -> voi
 	skeleton.reset_bone_poses()
 
 
-# Walks the bit at 1/60 s. plant: {bone, frame} twists that bone by POP for that one frame after
-# apply(). Returns the worst step as a share of its bone's limit, with where it was.
 func _scan(antic, skeleton: Skeleton3D, limits: Array, rest: Array, plant: Dictionary = {}) -> Dictionary:
 	var run := {"over": 0.0, "step": 0.0, "at": 0.0, "bone": "", "limit": 0.0, "last": rest}
 	var before := rest
@@ -224,9 +192,6 @@ func _bone_like(skeleton: Skeleton3D, part: String) -> int:
 	return 0
 
 
-# Work per apply() at every 1/60 s frame of the bit: the new clip samples it takes (cache misses,
-# new entries in the antic's _memo; the one seek that poses a cached plain-path frame is not counted). Counted, not timed: the sketch lint forbids wall-clock reads in tests, and
-# headless time on this box says nothing about a player's machine (frame cost is NEEDS: gpu).
 func _cost(antic, id: String) -> void:
 	var seeks: Array = []
 	var at: Array = []
@@ -245,11 +210,6 @@ func _cost(antic, id: String) -> void:
 	antic.apply(1.0)
 
 
-# Real process frames: the bit's pose must survive the engine running the animator and the scene
-# between apply() calls, and survive another clip being played on the animator mid-bit (a card's
-# unlock clip ending into its idle loop). Three frames cover both write paths: a plain clip
-# drive (0.45), a fade-out to rest (0.1 s before the end) and, where the second segment fades
-# in, that fade-in.
 func _in_engine(antic, animator: AnimationPlayer, pilot: Node3D, id: String) -> void:
 	var skeleton := pilot.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	var rows: Array = antic.segments()
@@ -357,7 +317,6 @@ func _deck(game, display) -> void:
 	var antics: Array = display.deck_antics
 	_t.eq("each deck pilot has a move", antics.filter(func(a): return a != null).size(), 3)
 	var turn := 1
-	# Whoever the gate pilot is, the bow's hero holds the pose on their turn and the crew take theirs.
 	for bow in ["pylon_engineer", "runner_gunner"]:
 		display.cast_hero(bow)
 		var hero: int = antics.find_custom(func(a): return a != null and a.holder == display._hero)
@@ -408,7 +367,6 @@ func _deck(game, display) -> void:
 	display.frame()
 	_t.check("letting go drifts back to the deck", display.look_weight < 0.01
 		and display.camera.global_position.distance_to(deck_at) < 1.5)
-	# A gate pilot from off the deck stands at the bow as HeroShell, and look closer orbits them too.
 	display.cast_hero("tally")
 	var bow: Node3D = display.stage.get_node_or_null("HeroShell")
 	_t.check("an off-deck gate pilot stands at the bow", bow != null and bow == display._hero)

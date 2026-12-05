@@ -6,13 +6,6 @@ const Synth := preload("res://src/presentation/synth.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 
-# The demo-spec rows through presentation. Every new sound id bakes a non-silent
-# stream; clank is not hit_thwack; a heft class reached mid-bar starts its three-note
-# stinger on a beat boundary; each new fact reaches the cue its row names, now or on
-# the beat; a bonus core warms the band; a discovery gets its fanfare, banner and
-# ring; the outline stays the collider's size at every heft class. Signals the
-# bus does not carry yet are added locally, the way the spine will add them.
-
 const NEW_SOUNDS := ["stinger_unseal", "class_up", "clank", "scrap_rip", "threat_up", "core_socket", "synergy_fanfare",
 	"found_chime", "element_resolved", "ice_form", "zap_hum", "shatter"]
 const SIGNALS := {
@@ -94,7 +87,6 @@ func _process(_delta: float) -> bool:
 			_next(700)
 		1:
 			engine = _audio.engine
-			# Wait for a play head that sits mid-bar, well away from a beat.
 			_beat_origin = engine.grid.origin if engine.grid != null else engine.bar_origin
 			_beat_frames = engine.grid.grid_beat if engine.grid != null else engine.beat_len()
 			var bar: int = engine.grid.grid_bar if engine.grid != null else engine.bar_len()
@@ -150,10 +142,6 @@ func _process(_delta: float) -> bool:
 			var stop: Array = _game.presentation.juice.hit_stops.entries.filter(func(e: Array): return e[2] == "beacon_unsealed")
 			_check("unseal", unseal.size() == 1 and stop.size() == 1 and _game.presentation.vfx.spawned.get("beacon_unsealed", 0) >= 2,
 				"the unseal stinger on the beat, a hit-stop request and a flash over the beacon")
-			# The shell is read at rest. The ball is live: the scrap lost above kicked the shell's
-			# spring (-0.22, still 1.02x 600 ms on, this check's old limit) and every piece of scrap
-			# it rolls over kicks it again (0.05 and up), so the value passed or failed on the frame it
-			# was read. Two seconds of the spring's own frames, with nothing between them, is rest.
 			var springs = _game.presentation.juice
 			for _i in 240:
 				springs._process(1.0 / 120.0)
@@ -169,8 +157,6 @@ func _process(_delta: float) -> bool:
 	return false
 
 
-# 2026-10-13: KE10 merge f725a69, K-UNITS.md:368 strips low armour to drums/bass.
-# Its music_params_test.gd:51-54 guards that phrase mask. The core count survives it.
 func _check_overcharge(engine: MusicEngine) -> void:
 	_audio.set_process(false)
 	var skip := engine.bot_skip_samples
@@ -238,8 +224,6 @@ static func _correlation(a: PackedFloat32Array, b: PackedFloat32Array) -> float:
 	return ab / maxf(sqrt(aa * bb), 0.000001)
 
 
-# The dominant pitch just after the attack: the lag (1-10 ms) with the best
-# normalized autocorrelation.
 static func _pitch(buf: PackedFloat32Array) -> float:
 	var start := 441
 	var n := mini(2048, buf.size() - start - 441)

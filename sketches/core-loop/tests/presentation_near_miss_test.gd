@@ -5,15 +5,6 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const NearMiss := preload("res://src/combat/near_miss.gd")
 
-# The dodge read (v3 W11), on real committed telegraphs in the real game, with a watch
-# whose ball is a scripted point so each case is exact. near_miss fires when the ball
-# was inside a threat while it warned and is outside when it lands, or leaves within the
-# grace unhurt; never when the ball was hit, never when it was never inside, never for a
-# threat withdrawn before it landed. The game's own watch is on the bus too, and juice
-# answers the fact with the dodge tick. Before the landing, standing_in() is the run of the
-# furthest warning the ball stands in, and the HUD's danger mark (ui/danger_mark.gd) shows it
-# over the ball.
-
 var _game
 var _watch
 var _failures := 0
@@ -105,9 +96,6 @@ func _process(_delta: float) -> bool:
 	_tick()
 	_check("withdrawn threat", _watch.fired == 2, "a threat freed before it landed: %d near_miss in total" % _watch.fired)
 
-	# BUGFIX-COMBAT-A F003 (2026-10-09): a WAVE hurts only on its running front, so its
-	# watch reads the front: inside the ring ahead of the front is in, the front running
-	# past the ball (or the wave spent) is the landing. 6 m ring, 6 m/s front, 1 s warn.
 	var waved: int = _watch.fired
 	var dodge := _wave(terrain, far + Vector3(0.0, 0.0, 30.0))
 	_at(dodge, 3.0)
@@ -147,8 +135,6 @@ func _process(_delta: float) -> bool:
 	_check("wave: never inside", _watch.fired == waved, "9 m out the whole wave: %d near_miss" % (_watch.fired - waved))
 	outside.queue_free()
 
-	# Before the landing the same watch says how far the warning the ball stands in has run,
-	# and the HUD's mark over the ball shows it.
 	var stood := _ring(terrain, far + Vector3(0.0, 0.0, 60.0))
 	_at(stood, 9.0)
 	stood.set_progress(0.4)
@@ -190,7 +176,6 @@ func _process(_delta: float) -> bool:
 
 	var hud = _game.hud
 	var ball: Vector3 = _game.player.ball_position()
-	# The ball is still on its drop this frame, so the warning is hung in the air around it.
 	var over := Telegraph.aerial_ring(_game, terrain, Threat.Type.INSTANT, ball - Vector3(0.0, 1.0, 0.0), 3.0, 3.0)
 	over.set_progress(0.5)
 	_game.combat.near_miss.step(1.0 / 60.0)
@@ -214,8 +199,6 @@ func _process(_delta: float) -> bool:
 	var juice = _game.presentation.juice
 	juice.hit_stops.reset()
 	_game.events.near_miss.emit("threat_lane", _game.player.ball_position())
-	# A dodge never freezes time (hit_stop_budget.gd STRIKE_STOP_FACTS; BIBLE: momentum is sacred): the near
-	# miss asks for its stop, and the budget logs it at zero and sends nothing.
 	var refused: bool = juice.hit_stops.entries.any(func(s: Array): return s[2] == "near_miss" and float(s[1]) == 0.0)
 	var froze: bool = juice.hook_log.has(["hit_stop", "near_miss"])
 	var answered: bool = refused and not froze and juice.hook_log.has(["punch_fov", "near_miss"])
@@ -235,7 +218,6 @@ func _wave(terrain, at: Vector3) -> Node3D:
 	return Telegraph.wave(_game, terrain, at, 6.0, 6.0, 1.0)
 
 
-# The wave and the watch step together, 60 ticks a second.
 func _wave_run(wave: Node3D, seconds: float) -> void:
 	for i in int(round(seconds * 60.0)):
 		wave.step(1.0 / 60.0)

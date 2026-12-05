@@ -1,11 +1,5 @@
 extends SceneTree
 
-# Wave 36 unit unslop-pilot (ruling cx, no slop in anything the player meets). For every pilot,
-# on a fresh profile and on a profile that owns paint and has a win, the open pilot card and
-# Moss's start pick draw no word the game has not taught, no repeated sentence, no line over
-# eight words, no typed key letter, and no empty paint row. The checker is run first on the
-# strings the base drew; it must flag every one of them, or its zero below means nothing.
-
 const T := preload("res://tests/support/t.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const ClassCard := preload("res://src/ui/class_card.gd")
@@ -19,12 +13,9 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 
 const LINE_WORDS := 8
-# Lower case; matched as substrings of each drawn text.
 const BANNED := ["set piece", " · ", " + ", "no paint", "boss-mirror", "linked payoff", "crowd control is fuel",
 	"the gauge", "grapple", "rebound"]
-# Key letters that a rebindable key could carry; "A" and "I" are words.
 const KEY_LETTERS := ["Q", "E", "F", "V", "P", "R", "H", "J", "K", "X", "C", "Z"]
-# What the base drew, line for line (card rows and tiles). Every one must be flagged.
 const PLANTED := ["Boss-mirror cannon · rebuilt ancient", "glide + rocket", "set piece", "No paint",
 	"Linked payoff, needs pressure from rolling.", "Unstoppable sprinter. Crowd control is fuel.",
 	"arc discharge from the gauge", "Pull Q to fire"]
@@ -42,7 +33,6 @@ func _initialize() -> void:
 	quit(t.verdict())
 
 
-# The words of one drawn text that a first-time player has not been taught, or a line too long.
 func hits(text: String) -> Array:
 	var out := []
 	var lower := text.to_lower()
@@ -60,10 +50,7 @@ func _planted() -> void:
 	for text in PLANTED:
 		t.check("planted base text is flagged: %s" % text, not hits(text).is_empty(), str(hits(text)))
 	t.check("a plain line is not flagged", hits("Fire faster").is_empty() and hits("A win opens harder runs").is_empty())
-	# Kest's line keeps the name the relics use for it (relics.gd: "Detonation line recharges…",
-	# "Stock a second detonation line"): one name for one thing.
 	t.eq("Kest's line reads as the relics name it", ClassKit.WORDS["detonation_line"], "detonation line")
-	# No tier has been shown to a profile with no win, so the unlock line names none.
 	t.check("the unlock line names no tier", not StartPickCard.UNLOCK_WORDS.to_lower().contains("tier"), StartPickCard.UNLOCK_WORDS)
 
 
@@ -113,7 +100,6 @@ func _pass(won: bool) -> void:
 			var found := hits(String(text))
 			t.check("%s %s card: '%s' is plain" % [tag, def.id, text], found.is_empty(), str(found))
 			t.check("%s %s card: '%s' fits %d words" % [tag, def.id, text, LINE_WORDS], WordBudget.words_in(String(text)) <= LINE_WORDS)
-		# Sentences are the fantasy line's and the tradeoff's; none may stand on two cards.
 		for text in [card.fantasy_label().text, card.tradeoff_text()]:
 			for sentence in String(text).split(". ", false):
 				var bare := sentence.strip_edges().trim_suffix(".")
@@ -150,8 +136,6 @@ func _start_pick(def: Resource, profile: Profile, won: bool, tag: String) -> int
 		var found := hits(String(text))
 		t.check("%s %s start pick: '%s' is plain" % [tag, def.id, text], found.is_empty(), str(found))
 		t.check("%s %s start pick: '%s' fits %d words" % [tag, def.id, text, LINE_WORDS], WordBudget.words_in(String(text)) <= LINE_WORDS)
-	# No screen tells a first win that a tier opened, so the unlock line stays the one carrier of
-	# that fact on a fresh profile (reported to the coordinator; the line is not removed).
 	t.check("%s %s start pick: the unlock line is %s" % [tag, def.id, "gone with the ladder" if won else "the one carrier"],
 		(StartPickCard.UNLOCK_WORDS in card.drawn_words()) == not won)
 	var words := 0

@@ -3,10 +3,6 @@ extends SceneTree
 const Capture := preload("res://tools/press_latency_capture.gd")
 const T := preload("res://tests/support/t.gd")
 
-# UA-08 (principle P5): the timing and first-change arithmetic behind tools/press_latency_capture.gd, on
-# synthetic frame lists and tiny images, no GPU. `--plant=wrong` feeds the press time after the frame that
-# answered it, a wrong input the checks must catch (the run then exits 1).
-
 var _t := T.new("press_latency_measure_test")
 
 
@@ -19,7 +15,6 @@ func _initialize() -> void:
 	var t0 := 10_000_000
 	if wrong:
 		t0 = 10_000_000 + 90_000
-	# A press at t0: two still frames, then a frame 33 ms later with 400 changed pixels.
 	var frames := [_frame(10_016_000, 0), _frame(10_024_000, 3), _frame(10_033_000, 400), _frame(10_050_000, 900)]
 	var hit := Capture.first_change(t0, frames, Capture.MIN_PX)
 	_t.check("the change is found", hit["answered"], str(hit))
@@ -59,7 +54,6 @@ func _initialize() -> void:
 	_t.check("a false change in a control fails the case", not noisy["pass"] and noisy["false_changes"] == 2, str(noisy))
 	_t.check("no presses is not a pass", not Capture.summarize([], [], 100.0)["pass"])
 
-	# The window is timed: a fast machine (5 ms frames) still reads to 125 ms, and a frame count never ends it early.
 	_t.check("a fast machine's 13th frame at 65 ms is still read", Capture.window_open(65_000, 13, Capture.WINDOW_US, 0))
 	_t.check("the window closes at its time", not Capture.window_open(Capture.WINDOW_US, 25, Capture.WINDOW_US, 0))
 	_t.check("a plant's hold extends it", Capture.window_open(Capture.WINDOW_US + 10_000, 30, Capture.WINDOW_US, Capture.PLANT_HOLD_US))
@@ -70,7 +64,6 @@ func _initialize() -> void:
 	var late := Capture.first_change(t0, fast_frames, Capture.MIN_PX)
 	_t.check("an answer at 80 ms on 5 ms frames is found", late["answered"] and late["us"] == 80_000, str(late))
 
-	# Only a "now" row is a sound that started: skips, beat-timed plans and duck rows are not an answer.
 	var rows := [["jump", "hop", "skip", -1, 1.0], ["landed", "drop", "beat", 9000, 1.0], ["k", "hop", "duck", 1, 1, -6.0],
 		["boss", "track", "bar", 9000, 1.0], ["jump", "hop", "now", 100, 1.0, -3.0]]
 	var started := Capture.sounds_started(rows)

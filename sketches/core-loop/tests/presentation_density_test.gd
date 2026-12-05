@@ -5,13 +5,6 @@ const Density := preload("res://src/presentation/density.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-# The density governor through the real presentation (E1-DENSITY.md sections 3 and 4).
-# Sixty kills in 200 ms never pop more than three starbursts, pops or debris bursts in
-# any 250 ms, at density 0 and 1.0; the same kills sent straight to the raw calls do, so
-# the counter sees the difference. Every kill is counted in some pop. At density 1.0 a
-# P2 glyph and a telegraph's lines draw exactly as at 0, while a P5 glyph and the P6 fills
-# are thinned; the bolt tails shed with hysteresis.
-
 const STEP := 0.005
 const KILLS := 60
 const SPREAD_S := 0.2
@@ -65,8 +58,6 @@ func _kill_at(i: int) -> Vector3:
 	return _game.player.ball_position() + Vector3(-12.0 + 24.0 * float(i % 12) / 11.0, 0.0, -6.0 - 2.0 * float(i / 12))
 
 
-# Steps the vfx clock by hand, sends the kills on schedule through `send`, and returns the
-# most of each kill visual that landed in any 250 ms window.
 func _run(send: Callable) -> Dictionary:
 	var kinds := ["enemy_killed", "fx_kill_shards", "burst_debris"]
 	var events: Array = []
@@ -137,9 +128,6 @@ func _check_juice_path() -> void:
 	_vfx.pops.clear()
 
 
-# The global the shader reads, from the renderer. The dummy renderer of a headless run
-# stores no globals, so there it falls back to the last value Density.publish_fill_scale
-# handed the renderer; a native run reads the renderer itself.
 var _fill_source := "renderer"
 
 
@@ -155,9 +143,6 @@ func _check_exemption() -> void:
 	var at: Vector3 = _game.player.ball_position() + Vector3(0.0, 1.0, -4.0)
 	var quiet := {}
 	var loud := {}
-	# A wave and an INSTANT ring, built and stepped the same way at density 0 and 1.0: the
-	# instance uniforms on their line layers (front, chevrons, curtain and their keylines)
-	# must match value for value, and only the fill layers carry the governed flag.
 	for density in [0.0, 1.0]:
 		Density.live().force(density)
 		var drawn := {}
@@ -165,7 +150,6 @@ func _check_exemption() -> void:
 			var slot: Dictionary = _vfx.glyph(kind, at, 0.6, 1.4, 0.35, Vector3.ZERO, "", Color(0, 0, 0, 0), "P2" if kind == "near_miss" else "")
 			drawn[kind] = [slot["alpha"], slot["from"], slot["to"], slot["life"]]
 		_vfx._govern(0.0)
-		# The shader reads the published global, not the VFX field behind it.
 		drawn["fill_scale"] = _published_fill_scale()
 		var wave: Node3D = Telegraph.wave(_game.ctx.root, _game.ctx.terrain, at + Vector3(0.0, 0.0, -20.0), 10.0, 6.0, 0.5)
 		wave.step(1.0)
@@ -177,7 +161,6 @@ func _check_exemption() -> void:
 			var governed := float(instance.material_override.get_shader_parameter("governed"))
 			var set_scale = instance.get_instance_shader_parameter("alpha_scale")
 			var alpha_scale: float = 1.0 if set_scale == null else float(set_scale)
-			# What the shader multiplies the vertex alpha by: ALPHA *= alpha_scale * mix(1, threat_fill_scale, governed).
 			var effective := alpha_scale * lerpf(1.0, float(drawn["fill_scale"]), governed)
 			uniforms.append([pair[1], instance.get_instance_shader_parameter("clip"), governed, effective])
 		drawn["uniforms"] = uniforms
@@ -187,9 +170,6 @@ func _check_exemption() -> void:
 			quiet = drawn
 		else:
 			loud = drawn
-	# The exemption, measured on what the shader would multiply the alpha by: a line layer's
-	# multiplier is identical at density 0 and 1.0 (so it fails if a line layer turns governed),
-	# and each fill layer's falls to the floor (so it fails if a fill stops being governed).
 	var lines_same := true
 	var fills_governed := true
 	for i in loud["uniforms"].size():
@@ -205,8 +185,6 @@ func _check_exemption() -> void:
 			% [loud["near_miss"], quiet["enemy_struck"], loud["enemy_struck"], loud["uniforms"].slice(0, 2).map(func(r): return r[3]), lines_same, loud["uniforms"].slice(2).map(func(r): return r[3]), Density.FILL_FLOOR, fills_governed, quiet["fill_scale"], loud["fill_scale"], _fill_source])
 
 
-# The gate's record of emitted pops is for the tests: it keeps at most EMITTED_KEEP and
-# clear() empties it, so a long run does not grow it.
 func _check_pop_record() -> void:
 	var pops = _vfx.pops
 	pops.clear()

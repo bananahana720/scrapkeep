@@ -6,11 +6,6 @@ const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MusicPrebake := preload("res://src/presentation/music_prebake.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 
-# B's grammar everywhere (C4, MUSIC-GEMS G11). For each track family, game state
-# crossing a threshold lands the lift or the break on a bar line and the payoff on
-# the next beat, and the track's core voices keep playing through it. Then the live
-# key: after a lift, reward cues and on-beat stingers transpose.
-
 var _failures := 0
 var _game
 var _audio
@@ -32,7 +27,6 @@ func _initialize() -> void:
 	root.add_child(_game)
 
 
-# The lift lands on a bar line in the key a half step up; returns the key change.
 func _lift_lands(engine: MusicEngine, fraction_call: Callable) -> bool:
 	var before := engine.key
 	fraction_call.call()
@@ -191,8 +185,6 @@ func _process(_delta: float) -> bool:
 			var ratio := lifted_pitch / maxf(home_pitch, 0.0001)
 			var home: PackedFloat32Array = SfxBank.samples_at("class_up", Harmony.STEP, 0)
 			var up: PackedFloat32Array = SfxBank.samples_at("class_up", Harmony.STEP, 1)
-			# 2026-10-18: synergy_fanfare has been a recorded event-set cue since c4cffb6a (SOUND-INT), so it
-			# no longer quotes each level's motif (the theme arg is ignored); it still follows the live key.
 			var fanfares := [SfxBank.samples_at("synergy_fanfare", Harmony.STEP, 0, 0), SfxBank.samples_at("synergy_fanfare", Harmony.STEP, 1, 0)]
 			engine.schedule_stinger("class_up")
 			engine.render(engine.beat_len() + 64)
@@ -200,7 +192,6 @@ func _process(_delta: float) -> bool:
 			_check("live key", absf(ratio - Harmony.ratio(1.0)) < 0.001 and home != up and fanfares[0] != fanfares[1] and stinger_ok,
 				"after a lift to Eb a scrap chime sounds %.4f higher (a half step is %.4f); the class-up stinger is baked in the lifted key; the recorded synergy fanfare is moved up with the key" % [ratio, Harmony.ratio(1.0)])
 			engine._set_key(0)
-			# R in the arena: stage_content_cleared("arena_retry") restarts Brindle from phase 1.
 			_game.events.boss_arena_entered.emit()
 			for i in 200:
 				if engine.track == "brindle":

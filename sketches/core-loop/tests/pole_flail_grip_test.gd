@@ -5,11 +5,6 @@ const Roster := preload("res://src/combat/roster.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const T := preload("res://tests/support/t.gd")
 
-# PF1 (design-v3/POLES-FLAILS.md section 11): weight decides the grip a held harpoon takes on
-# a bitten enemy. A table of ball heft against roster kinds gives pole, reel or flail, including
-# both band edges; trap ratings stand in for chassis heft; Wardens and bosses never flail; the
-# aim record carries the grip the press would take, and a world aim carries none.
-
 var _t := T.new("pole_flail_grip_test")
 
 

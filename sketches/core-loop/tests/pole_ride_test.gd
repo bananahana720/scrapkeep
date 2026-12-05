@@ -6,12 +6,6 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
-# PF2 (design-v3/POLES-FLAILS.md section 4): a pole line rides a heavy enemy like an anchor.
-# Held, the ball winches in and orbits at pole_rope instead of passing the body; Ctrl stays
-# open; the body braces at POLE_BRACE and snaps the line at POLE_BRACE + POLE_SNAP with an
-# outward kick; no orbit outlasts 2.0 s. The let-go adds POLE_EXIT of the speed across the
-# line, never past the soft cap. A reel line on the same body keeps today's pass-through drop.
-
 const STEP := 1.0 / 60.0
 
 var _t := T.new("pole_ride_test")

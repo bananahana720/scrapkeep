@@ -7,14 +7,9 @@ const RunLog := preload("res://src/core/run_log.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 var t := T.new("pipe_vault_wall_test")
 
-# PARK-PIPEVAULT. A stage-5 floor run (SQ9 round 5) crossed the pipe vault's corner at 20 m/s and
-# the traversal detector counted a dead stop on a terrain block's vertical face. The wall now has
-# no friction and a small bounce: glancing (60) and 22 degree hits keep moving, a head-on hit stays a wall.
-# Each case runs on the real pipe_vault site (its terrain block and its cache's cracked face),
-# rolled 20 m/s at the face, scored with RunLog.Traversal.
 const SPEED := 20.0
 const GLANCING := 60.0
-const STRIKE := 22.0 # the SQ9 round-5 trace: 22 degrees off the face normal, red at the base
+const STRIKE := 22.0
 const HEAD_ON := 10.0
 const WINDOW_S := 0.15
 
@@ -57,7 +52,6 @@ func _run() -> void:
 	acts._activate_interior_collision(site)
 	await physics_frame
 	var block: Dictionary = entry.terrain[0]
-	# The block's local -z face is world +x here; the cracked face's local +z face is world -x.
 	var block_face: Vector3 = site.to_global(Vector3(block.at[0], 1.0, block.at[1] - float(block.size[2]) * 0.5))
 	var block_normal: Vector3 = site.global_basis * Vector3(0, 0, -1)
 	var cache_face: Vector3 = site.to_global(Vector3(0, 1.0, 0.5))
@@ -77,8 +71,6 @@ func _run() -> void:
 	game.free()
 	quit(t.verdict())
 
-# Rolls the ball at the face from `degrees` off its normal. The ball's centre meets the face
-# plane a radius out, at the face point. Scores the 0.15 s after the first contact.
 func _strike(face: Vector3, normal: Vector3, degrees: float) -> Dictionary:
 	var ball = game.player.body()
 	var along := normal.cross(Vector3.UP)

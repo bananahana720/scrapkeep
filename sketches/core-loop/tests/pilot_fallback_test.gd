@@ -11,12 +11,6 @@ const ClassKit := preload("res://src/ui/class_kit.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const T := preload("res://tests/support/t.gd")
 
-# A pilot row the per-pilot tables do not know (T0; the seventh since the six-pilot roster, wave 15). The probe is Rivet's row under a
-# new id, name and motif; it joins flow.classes here and never ClassDef.all(). The run
-# selects it from class select, plays stage 1 to the Warden's break and the reward, and
-# opens the workshop. The ability bar, the tree pick, the class card row, sound and music
-# must run for it with no script error, and each lookup that falls back warns once.
-
 const PROBE_ID := "probe_fourth"
 const PROBE_MOTIF := "probe"
 const SETTLE := 20
@@ -69,8 +63,6 @@ func _run() -> void:
 		"state %s, %d classes" % [flow.state_name(), flow.classes.size()])
 	await _frames(2)
 	flow.choose_class(flow.classes.size() - 1)
-	# The ball fits its kit from ClassDef.by_id on run_started (player_ball.gd), which does
-	# not know the probe; a real pilot is in ClassDef.all(), so the test fits it by hand.
 	_game.player.fit_class(probe)
 	_game.player.tree.open_checkpoint()
 	await _frames(SETTLE)
@@ -78,7 +70,6 @@ func _run() -> void:
 		"run class %s in state %s" % [_game.run.class_id(), flow.state_name()])
 	_game.run.set_max_hp(99999.0)
 
-	# The tree: no table for the id, so an empty tree, warned once.
 	var tree = _game.player.tree
 	_t.check("tree reads the probe's id", tree.class_id == PROBE_ID, "tree class %s" % tree.class_id)
 	var empty: Array = UpgradeTree.nodes(PROBE_ID)
@@ -88,14 +79,9 @@ func _run() -> void:
 	_t.check("tree warns once", UpgradeTree.unknown_warned.keys() == [PROBE_ID],
 		"warned for %s" % [UpgradeTree.unknown_warned.keys()])
 
-	# The ability bar, the class card row, and the tree pick screen.
 	await _frames(5)
 	var slots: Array = AbilitySlots.new().slots(_game)
 	_game.hud.ability_bar.update_slots(slots, probe.color, probe.shape)
-	# Re-pinned 4 -> 5 on 2026-10-10 (wave 13 unit B2): the skill bar publishes three numbered
-	# slots and two chips (design-v3/SKILL-BAR.md section 1).
-	# Re-pinned 5 -> 6 on 2026-10-24 (#445, actives on by default): the racked active's F chip
-	# follows them.
 	_t.check("ability bar takes the probe's slots", slots.size() == 6 and AbilitySlots.valid(slots) and _game.hud.ability_bar.slots.size() == 6
 		and String(slots[5].get("key", "")) == "key_f",
 		"%d published slots, %d on the bar" % [slots.size(), _game.hud.ability_bar.slots.size()])
@@ -105,15 +91,12 @@ func _run() -> void:
 	_ws.open_pick()
 	_t.check("tree pick stays shut without nodes", not _ws.pick.is_open(), "pick open %s" % _ws.pick.is_open())
 
-	# Sound and music: the motif has no row in harmony.gd, so every reader falls back.
 	_t.check("harmony has no probe row", Harmony.motif(PROBE_MOTIF).is_empty(), "motif row %s" % [Harmony.motif(PROBE_MOTIF)])
 	var rendered := {
 		"ready": SfxBank.new()._ready_pulse(PROBE_MOTIF), "free": SfxBank.new()._break_free(PROBE_MOTIF),
 		"whip": SfxBank.new()._near_miss_whip(PROBE_MOTIF)}
 	_t.check("class cues render for an unknown motif", rendered.values().all(func(w): return w.size() > 0),
 		"samples %s" % [rendered.keys().map(func(k): return "%s %d" % [k, rendered[k].size()])])
-	# audio.gd resolves a run's motif through ClassDef.by_id, which cannot see the probe
-	# row, so the engine is handed the class id as its motif; both ids are unknown here.
 	var warned: Array = Harmony.unknown_warned.keys()
 	_t.check("harmony warns for the unknown ids only", PROBE_MOTIF in warned and warned.all(func(k): return k in [PROBE_MOTIF, PROBE_ID]),
 		"warned for %s" % [warned])
@@ -126,7 +109,6 @@ func _run() -> void:
 		_t.check("music engine plays no class counter-line for an unknown motif", counter.is_empty(),
 			"counter-line for %s has %d notes" % [engine.class_motif, counter.size()])
 
-	# Stage 1 to the Warden's break, the reward and the launch out of it.
 	await _frames(SETTLE)
 	var warden = flow.warden
 	_t.check("warden stands", flow.sealed and is_instance_valid(warden), "sealed %s, warden %s" % [flow.sealed, warden])
@@ -141,7 +123,6 @@ func _run() -> void:
 	_t.check("reward taken", _chosen != "" and _game.run.parts.has(_chosen) and flow.state_name() == "launch",
 		"took %s, parts %s, state %s" % [_chosen, _game.run.parts, flow.state_name()])
 
-	# The workshop: the barge's counter opens for the probe.
 	var shop = _game.build.shop
 	shop.enter()
 	_game.run.scrap = 400

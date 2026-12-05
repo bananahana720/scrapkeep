@@ -9,16 +9,6 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
 const T := preload("res://tests/support/t.gd")
 
-# IL-01 stack sweep: every grey panel at 1 to 60 copies, through the real fold and tuning.
-# 1. Each stat is linear and monotonic: every copy adds exactly its row's step.
-# 2. Overflow: louvres past the fire-rate cap convert one for one into the pilot's signature
-#    stat, every pilot has a row, and the capped rate never passes Pattern.MAX_RATE.
-# 3. No cooldown reaches zero: the harpoon rewind and the active recharge stay finite.
-# 4. Heft: a panel weighs PANEL_MASS of scrap in both scrap modes, never 0.2 per part.
-# 5. On the ball: the drawn plates stay inside the hardware envelope at every stack.
-# The table it prints is the sweep's record (stat at 1, 10, 30 and 60 copies).
-# smoke: solo timeout=90s
-
 const MAX_COPIES := 60
 const SLIDER_STATS := ["cruise", "reel_speed", "rope_range"]
 
@@ -82,7 +72,6 @@ func _overflow() -> void:
 		_t.check("overflow row %s" % def.id, Panels.OVERFLOW.has(def.id), "signature %s" % Panels.overflow_of(def.id))
 	for class_id in Panels.OVERFLOW:
 		_t.check("overflow target %s is a panel" % class_id, Panels.ROWS.has(Panels.OVERFLOW[class_id]), Panels.OVERFLOW[class_id])
-	# Rivet's rapid laser: 12 shots a second, so the 14th louvre reaches the 20 cap.
 	var rate := Panels.weapon_rate("rapid_laser", [])
 	var room := Panels.louvre_room(rate, 1.0)
 	_t.eq("rapid laser louvre room", room, 14)
@@ -94,7 +83,6 @@ func _overflow() -> void:
 	_t.near("fire rate holds at the cap", capped, Pattern.MAX_RATE, 0.0001)
 	var below: Dictionary = Panels.effective({"vent_louvre": 13}, "runner_gunner", room)
 	_t.eq("no conversion below the cap", int(below["converted"]), 0)
-	# A part list already at the cap converts every louvre; no cap (room -1) converts none.
 	_t.eq("room at the cap", Panels.louvre_room(rate, 2.0), 0)
 	_t.eq("no cap converts none", int(Panels.effective({"vent_louvre": 60}, "tally", -1)["converted"]), 0)
 	for def in ClassDef.all():

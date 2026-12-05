@@ -1,7 +1,5 @@
 extends SceneTree
 
-# PILOT-CLIPS 7.2 items 1 to 11, using the shipped clips and the real game bus.
-# No synthetic clips: the seven-clip baseline must fail before a rebuild.
 const Game := preload("res://src/game.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Preview := preload("res://src/ui/class_preview.gd")

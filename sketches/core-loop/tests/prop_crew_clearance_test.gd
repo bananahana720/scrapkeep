@@ -1,20 +1,5 @@
 extends SceneTree
 
-# The prop crew leaves the ride line clear (docs/art/reference/GROUNDING.md:269, "Prop crew
-# placement check"). The crew's position is runtime (it walks to put its roof over its pack),
-# so there is no static layout to plan-check; this pins the grounded claim instead:
-# - the roof (ShoredRoof and its canopy), the prop and the falling slab carry no collider
-#   (counter.gd _box and the GLB meshes are bare MeshInstance3D), so the standing frame blocks
-#   no ride line;
-# - the committed RubbleFall (its Hazard child included) carries no collider, frees itself
-#   after its live tick, and nothing collidable is left within the disc once it has gone;
-# - the roof lands only on a ball on the floor (floor_rule.gd): a ball about 2 m up, inside
-#   the hazard's reach so the disc contains it, is still not hit because it is off the floor;
-#   a floor ball from the same setup is the positive control;
-# - both counters (collider walk, stray scan) are run on a planted collider, so the zero
-#   counts are not vacuous.
-# The crew's own body is not checked: enemies are hit by design.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const PropCrew := preload("res://src/combat/prop_crew.gd")
@@ -87,7 +72,6 @@ func _flat(v: Vector3) -> Vector2:
 	return Vector2(v.x, v.z)
 
 
-# Every CollisionObject3D and CollisionShape3D at or under node (the node included).
 static func _colliders_under(node: Node) -> int:
 	if node == null:
 		return 0
@@ -99,14 +83,10 @@ static func _colliders_under(node: Node) -> int:
 	return count
 
 
-# Nodes at or under node, so a zero collider count is known to have walked something.
 static func _nodes_under(node: Node) -> int:
 	return 0 if node == null else 1 + node.find_children("*", "", true, false).size()
 
 
-# CollisionObject3D nodes in the tree that were not in before and sit within radius of centre
-# in xz. Enemies that existed before are already in before, so the enemy group needs no
-# exclusion: anything new the fall leaves, an enemy included, counts.
 func _strays(before: Dictionary, centre: Vector3, radius: float) -> Array:
 	var found_at := []
 	for found in root.find_children("*", "CollisionObject3D", true, false):
@@ -124,8 +104,6 @@ func _all_bodies() -> Dictionary:
 	return ids
 
 
-# Drops a fresh crew's roof on a ball placed under it (air = hovering above the disc).
-# Returns {hit, floored, hp0, hp1, landed}.
 func _drop_on_ball(air: bool) -> Dictionary:
 	game.player.reset_to(ball)
 	await _seconds(1.0)
@@ -143,8 +121,6 @@ func _drop_on_ball(air: bool) -> Dictionary:
 		out.contained = fall.hazard.contains(game.player.ball_position())
 		out.landed = true
 		out.floored = FloorRule.on_floor(game.player.state))
-	# About 2 m up: inside the hazard's reach (REACH_M 3.5), so contains() is true and only
-	# the floor rule keeps the ball clear.
 	var held: Vector3 = Vector3(here.x, game.ctx.terrain.height(here.x, here.z) + 2.0, here.z)
 	var frames: int = 0
 	while not out.landed and frames < 240:
@@ -161,7 +137,6 @@ func _drop_on_ball(air: bool) -> Dictionary:
 func _run() -> void:
 	await _boot()
 
-	# 1. Standing crew: roof, canopy and prop carry no collider.
 	var crew = _spawn("prop_crew", Vector3(30.0, 0.0, 0.0))
 	var mates := [_spawn("drill_crew", Vector3(42.0, 0.0, 8.0)), _spawn("drill_crew", Vector3(44.0, 0.0, -6.0))]
 	await _frames(5)
@@ -178,7 +153,6 @@ func _run() -> void:
 	t.eq("the roof and canopy carry no collider", _colliders_under(roof), 0)
 	t.eq("the prop carries no collider", _colliders_under(prop), 0)
 
-	# 4. Planted control, on the same helper: a collider in a copy of the roof is counted.
 	var copy: Node3D = roof.duplicate()
 	var planted := StaticBody3D.new()
 	planted.add_child(CollisionShape3D.new())
@@ -187,7 +161,6 @@ func _run() -> void:
 	t.check("a collider planted in a roof copy is counted", _colliders_under(copy) >= 2, "%d" % _colliders_under(copy))
 	copy.free()
 
-	# 2. The knock: slab and fall are collider-free, the fall frees itself, nothing is left.
 	for i in mates.size():
 		mates[i].global_position = _at(crew.roof_centre() - ball + Vector3(2.0 * (i * 2 - 1), 0.0, 1.0))
 	var before := _all_bodies()
@@ -201,7 +174,6 @@ func _run() -> void:
 	t.check("the fall carries the slab", slab == roof, "%s" % slab)
 	t.check("the slab walk found its nodes", _nodes_under(slab) > 1, "%d" % _nodes_under(slab))
 	t.eq("the falling slab carries no collider", _colliders_under(slab), 0)
-	# The Hazard is added when the fall commits; walk the whole fall with it present.
 	var committing: int = 0
 	while is_instance_valid(fall) and not fall.committed() and committing < 120:
 		await physics_frame
@@ -220,7 +192,6 @@ func _run() -> void:
 	t.check("the fall freed itself", not is_instance_valid(fall), "%d frames" % waited)
 	var strays := _strays(before, centre, PropCrew.ROOF_RADIUS + 1.0)
 	t.eq("nothing collidable is left within the disc", strays, [])
-	# Control: a collider planted in the disc after the before-set is found by the same scan.
 	var plant := StaticBody3D.new()
 	plant.add_child(CollisionShape3D.new())
 	root.add_child(plant)
@@ -230,7 +201,6 @@ func _run() -> void:
 	_clear()
 	await _frames(2)
 
-	# 3. Air pass, with the floor hit as the positive control from the same setup.
 	var floor_drop: Dictionary = await _drop_on_ball(false)
 	t.check("the control fall landed on a floor ball", floor_drop.landed and floor_drop.floored == true, "%s" % [floor_drop])
 	t.check("the roof hits a ball on the floor (control)", floor_drop.hit == true and floor_drop.hp1 < floor_drop.hp0, "hp %.1f to %.1f" % [floor_drop.hp0, floor_drop.hp1])

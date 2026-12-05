@@ -8,10 +8,6 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The achievement listener on a real Game bus: a row's trigger fact earns it once, the
-# profile on disk holds it, and achievement_earned fires once. Profiles live under the
-# Game's test storage folder, never user://profile.json.
-
 const NOW := 1700000000.0
 
 var _t := T.new("progress_bus_test")
@@ -52,7 +48,6 @@ func _profile(path: String, load_it := true) -> Profile:
 	return profile
 
 
-# A listener on the real bus and a fresh run for a class, over rows.
 func _progress(profile: Profile, rows := {}) -> Progress:
 	var progress := Progress.new()
 	if not rows.is_empty():
@@ -188,8 +183,6 @@ func _p4() -> void:
 	progress.free()
 
 
-# Pilot rewards on the real table: Brindle's kill unlocks Tarn once and it survives a
-# reload; rescue_completed("rivet") earns rivet_rescued once, "dig" only dig_rescued.
 func _p5() -> void:
 	_t.eq("P5 table validates", Achievements.validate(Achievements.ROWS, Achievements.bus_signals(), ClassDef.all().map(func(d): return d.id), Cosmetics.ids()), [])
 	var path := _path()

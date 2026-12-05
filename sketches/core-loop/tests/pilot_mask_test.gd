@@ -1,8 +1,4 @@
 extends SceneTree
-# 2026-10-10 (PD-0b): new. tools/pilot_mask.gd, headless: on the neutral shell with Sable's rig
-# it writes every mask.json field in plausible ranges over 16 roll angles, and a seeded opaque
-# sphere closed over the Pod hides the pilot (under 5% visible), so a mask that sees through
-# everything cannot pass.
 
 const PilotMask := preload("res://tools/pilot_mask.gd")
 const T := preload("res://tests/support/t.gd")

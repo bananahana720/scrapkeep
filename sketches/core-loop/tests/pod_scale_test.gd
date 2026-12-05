@@ -1,7 +1,4 @@
 extends SceneTree
-# MOTION-SPEC rows 204 and 205 (DECISIONS "Fixed outline", 2026-10-22): the cockpit stays out
-# of the juice transform, so the pod's global scale is 1.0 through a squash and at class V, and
-# the juice shell targets 1.0 at every heft class.
 
 const Game := preload("res://src/game.gd")
 

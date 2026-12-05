@@ -5,13 +5,6 @@ const Game := preload("res://src/game.gd")
 const EventJuice := preload("res://src/presentation/event_juice.gd")
 const HitStopBudget := preload("res://src/core/hit_stop_budget.gd")
 
-# The v3 W11 hit-stop policy, through the real game. Every landed hit stops for its
-# damage band (base + per damage point, clamped), a crit or weak point stops longer and
-# a ram longer still, and nothing passes the spine's 60 ms cap. A deflected hit never
-# stops. The hits of one frame coalesce into one stop; rapid fire is spaced at least
-# STOP_GAP_MS apart and spends at most STOP_BUDGET_MS a second (a trimmed stop allowed).
-# A real stop on the spine's Engine.time_scale leaves the rolling ball's velocity as it was.
-
 var _game
 var _juice
 var _failures := 0
@@ -29,8 +22,6 @@ var _full := true
 
 
 func _initialize() -> void:
-	# One physics tick a frame so a slow frame cannot run all slowed ticks of the real hit-stop
-	# before _process() sees Engine.time_scale < 1.0.
 	Engine.max_physics_steps_per_frame = 1
 	_game = Game.new()
 	_game.test_mode = true
@@ -52,10 +43,6 @@ func _process(_delta: float) -> bool:
 		_game.add_child(_target)
 		_phase_t0 = Time.get_ticks_msec()
 		_check_bands()
-		# Step types: "phase" waits ms from _phase_t0 and re-anchors _phase_t0 after running so
-		# stalls in one section cannot collide into the next; "at" waits ms from the current
-		# _phase_t0 without drifting across a timed burst; "clear" also waits until any prior
-		# hit-stop has ended. Only one step runs per _process frame.
 		_plan.append(["phase", 100, func():
 			_juice.hit_stops.reset()
 			_dealt = 10.0
@@ -90,7 +77,6 @@ func _process(_delta: float) -> bool:
 				events.enemy_struck.emit(_target, "sticky", 1.0)
 			_juice.flush()
 			_marks["frame"] = [_sent().size() - before, _last_sent()]])
-		# Stacking: a crit ram, a dodge and a multi-kill beat 100 ms apart share one budget.
 		_plan.append(["phase", 50, func():
 			_juice.hit_stops.reset()
 			_marks["stack_from"] = _juice.hit_stops.entries.size()
@@ -98,7 +84,6 @@ func _process(_delta: float) -> bool:
 		_plan.append(["at", 50, func(): _juice.request_hit_stop(0.045, "near_miss")])
 		_plan.append(["at", 100, func(): _juice.request_hit_stop(0.03, "multi_kill")])
 		_plan.append(["phase", 140, func(): _marks["stack"] = _juice.hit_stops.entries.slice(_marks["stack_from"]).filter(func(e: Array): return e[1] > 0.0)])
-		# Rapid fire: a hit every 33 ms for a second.
 		_plan.append(["phase", 10, func():
 			_juice.hit_stops.reset()
 			_marks["rapid_from"] = _juice.hit_stops.entries.size()])
@@ -108,7 +93,6 @@ func _process(_delta: float) -> bool:
 				events.enemy_struck.emit(_target, "sticky", 1.0)
 				_juice.flush()])
 		_plan.append(["phase", 1050, func(): _marks["rapid"] = _juice.hit_stops.entries.slice(_marks["rapid_from"]).filter(func(e: Array): return e[1] > 0.0)])
-		# Guns never stop time: a burst of gun-kind hits sends nothing.
 		_plan.append(["phase", 50, func():
 			_juice.hit_stops.reset()
 			_dealt = 80.0
@@ -118,7 +102,6 @@ func _process(_delta: float) -> bool:
 					events.enemy_struck.emit(_target, gun, 1.0)
 					_juice.flush()
 			_marks["guns"] = _sent().size() - before])
-		# The harpoon's bite to a body is one stop of 40 ms; a world latch sends none.
 		_plan.append(["phase", 50, func():
 			_juice.hit_stops.reset()
 			var before: int = _sent().size()
@@ -127,7 +110,6 @@ func _process(_delta: float) -> bool:
 			before = _sent().size()
 			events.grapple_fired.emit(Vector3.ZERO)
 			_marks["world_latch"] = _sent().size() - before])
-		# A real stop on the rolling ball.
 		_plan.append(["clear", 150, func():
 			_juice.hit_stops.reset()
 			_game.player.reset_to(_game.ctx.terrain.spawn_point(1) + Vector3.UP * 10.0, Vector3(0.0, 0.0, -18.0))])
@@ -203,7 +185,6 @@ func _process(_delta: float) -> bool:
 	return true
 
 
-# The bands themselves: monotonic in damage, a crit and a ram above a plain hit, all capped.
 func _check_bands() -> void:
 	var bands: Array = []
 	var ok := true

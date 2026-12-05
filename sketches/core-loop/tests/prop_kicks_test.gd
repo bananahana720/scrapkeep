@@ -4,14 +4,6 @@ const T := preload("res://tests/support/t.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const PropKicks := preload("res://src/presentation/prop_kicks.gd")
 
-# The ball meets the dam's dressing (thread "Make collisions feel physical", 13 Nov 2026;
-# src/presentation/prop_kicks.gd). The real park_dam vignette file and kit, built as the game builds
-# them (ParkProps.build_nodes), on the dam's committed ground. Covers: heroes and tall props are not
-# indexed and every indexed prop owns its drawn copies; a ball at 14 m/s through a light prop throws
-# it ahead, where it comes to rest on the ground; a heavier prop
-# slides a little and stands; a plant bends and comes back to where it stood; a ball under KICK_SPEED
-# moves nothing. Evidence limit: transforms in a headless run, not the look, which needs the PC.
-
 const ID := "park_dam"
 const RADIUS := 1.0
 
@@ -53,7 +45,6 @@ func _run() -> void:
 			continue
 		var from: Transform3D = kicks.base_of(id)
 		var at := from.origin
-		# Too slow: rolling through at 3 m/s moves nothing.
 		var slow := kicks.step(1.0 / 90.0, at + Vector3.UP * RADIUS, Vector3(3, 0, 0), RADIUS, height)
 		t.check("%s: a ball under KICK_SPEED moves nothing" % mode, slow.is_empty() and kicks.live_count() == 0, "%d kicks" % slow.size())
 		var got := kicks.step(1.0 / 90.0, at + Vector3.UP * RADIUS, Vector3(14, 0, 0), RADIUS, height)

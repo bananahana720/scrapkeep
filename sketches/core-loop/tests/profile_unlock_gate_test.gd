@@ -6,14 +6,6 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The game owns the player profile and the class-select gate (P2). In a test-mode game:
-# ctx.profile sits under storage_dir, loaded and able to save, and the game's Progress
-# earns a row into it from the bus (P2-1). A key or a card click on a locked pilot starts
-# nothing, an unlocked or starter pilot starts (P2-2); flow.choose_class stays ungated.
-# Sable alone starts open (P-R21); Rivet, Kest, Tarn, Tally and the remembered cannon are each named by exactly one pilot reward (P2-3).
-# The rescue rows earn from rescue_completed and the dig rescue unlocks Kest (P2-4); it runs
-# last, because rivet_rescued unlocks the runner_gunner id the gate steps keep locked.
-
 const STEPS := ["key_locked", "click_locked", "direct", "die_a", "back_a", "key_unlocked", "die_b", "back_b", "key_starter"]
 
 var _t := T.new("profile_unlock_gate_test")

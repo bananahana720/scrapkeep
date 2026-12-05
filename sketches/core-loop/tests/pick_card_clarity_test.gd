@@ -6,17 +6,6 @@ const Cards := preload("res://src/core/trees/world_one_cards.gd")
 const WordFxWord := preload("res://src/presentation/world_fx/world_fx_word.gd")
 const Push := preload("res://tests/support/push.gd")
 
-# The kit pick a first-timer can read (PF-01, PF-10, PF-30):
-#   - copy: no sentence appears on two world-one cards, none of the old jargon lines survives, and
-#     every card's first sentence is within the word budget;
-#   - taking a card marks it with the amber, the edge weight and the pop, and no word, and the kit's
-#     name toasts once, after the screen has left; a skipped depth reopens the screen without
-#     closing it, and its two kits share one toast after the final close;
-#   - while a pick card is up in the middle of a fight, the "Paused" line shows and the hit
-#     word, the synergy callout, the toast row and Moss's line behind it do not; they come back
-#     after the pick;
-#   - pick_quiet.gd reaches the HUD through quiet() alone: no tree walk, no read of a HUD member.
-
 const FIRST_LINE_WORDS := 8
 const OLD_LINES := [
 	"Vault kicks zap what's near.", "Mount walls from twice as far.", "Vaults restore jumps. Heavy fins steer harder.",
@@ -76,7 +65,6 @@ func _copy() -> void:
 	_report("first lines within the budget", long.is_empty(), "over %d words: %s" % [FIRST_LINE_WORDS, long])
 
 
-# pick_quiet.gd calls hud.quiet and the word effects' quiet, and nothing else of the HUD's.
 func _quiet_source() -> void:
 	var text := FileAccess.get_file_as_string("res://src/ui/pick_quiet.gd")
 	var reaches: Array = []
@@ -142,11 +130,9 @@ func _process(_delta: float) -> bool:
 			_next("fight")
 		"fight":
 			if _wait == SETTLE:
-				# A fight in progress: a hit word in the world, a synergy callout and Moss's line up.
 				_word = WordFxWord.stamp(_game, "KA-CHUNK", Vector3.ZERO)
 				_game.events.cause_fired.emit("wrecking_ball", null, _game.player.ball_position())
 				_ws.bubble.beat({"text": "Mind the gap."})
-				# The stage card holds the toast row back; clear it so the row can show.
 				_game.hud.launch_card.visible = false
 				_game.hud.toast("Test toast")
 				_next("fight_up")
@@ -198,7 +184,6 @@ func _process(_delta: float) -> bool:
 				return false
 			_next("skip_open")
 		"skip_open":
-			# A fresh tree owing two picks at once: choosing the first reopens the same screen.
 			if _wait == 3:
 				_game.hud.drop_toast(_game.hud.toast_texts()[0] if not _game.hud.toast_texts().is_empty() else "")
 				_game.hud.launch_card.visible = false
@@ -241,8 +226,6 @@ func _process(_delta: float) -> bool:
 	return false
 
 
-# The HUD's toast lifetime, stepped by hand: the hold for an unseen toast must not freeze one in
-# play, and a toast hushed or held under a card shows for its full life once it can be seen.
 func _toast_life() -> void:
 	var hud = _game.hud
 	hud.drop_toast(hud.toast_texts()[0] if not hud.toast_texts().is_empty() else "")
@@ -278,7 +261,6 @@ func _finish() -> void:
 	quit(0 if _failures == 0 else 1)
 
 
-# No label on the card says "Taken": the colour carries it.
 func _no_taken_label(card: Control) -> bool:
 	for node in card.find_children("*", "Label", true, false):
 		if (node as Label).text == "Taken":

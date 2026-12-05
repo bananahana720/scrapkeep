@@ -1,18 +1,5 @@
 extends SceneTree
 
-# SQ3 pack stagger window (W13-INTEGRATION-3.md, SQ3): every ordinary pack kind built on
-# counter.gd shares one interrupt window, with impact resistance as the per-kind dial.
-# For each built Fleet kind on counter.gd, one at a time, in its warning:
-# - a real ram knock (combat.deal_hit) is logged with the speed it left on the unit; when it
-#   is at or over the unit's interrupt speed the attack breaks and the unit staggers on
-#   that tick, for STAGGER_WINDOW, the same frame count on every kind within one tick;
-# - a knock under the interrupt speed staggers nothing (the negative control);
-# - a kind that cannot be interrupted keeps its attack and never staggers;
-# - the ball, rolling free from one fixed spot, never runs slower through the stagger
-#   window than the same roll with no enemy at all (a stall is any tick more than
-#   STALL_SHARE under that baseline).
-# The Warden keeps its own posture break (boss_posture.gd STAGGER_SECONDS 4.0).
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -103,7 +90,6 @@ func _window_ticks() -> int:
 	return int(ceil(Counter.STAGGER_WINDOW / _tick)) + 10
 
 
-# The same roll with no enemy on the field: the speed per tick a stagger is held to.
 func _roll() -> void:
 	_game.player.reset_to(_ball_at, Vector3(-BALL_SPEED, 0.0, 0.0))
 	await _frames(2)
@@ -117,7 +103,6 @@ func _measure_baseline() -> void:
 		_baseline.append(_ball_speed())
 
 
-# One kind: knock it in its warning with a real ram, log the knock and the stagger.
 func _probe(kind: String) -> Dictionary:
 	var row := {"kind": kind}
 	var enemy = _spawn(kind)
@@ -134,7 +119,6 @@ func _probe(kind: String) -> Dictionary:
 		if is_instance_valid(enemy):
 			enemy.free()
 		return row
-	# The ball rolls free from the fixed spot, away from the unit, as in the baseline.
 	await _roll()
 	var ram: Dictionary = EventKinds.impact("ram")
 	var before := _ball_speed()
@@ -157,7 +141,6 @@ func _probe(kind: String) -> Dictionary:
 	row["ball_worst_tick"] = worst
 	row["ball_at_stagger"] = [before, after]
 	enemy.free()
-	# Negative control: a knock under the interrupt speed staggers nothing.
 	if enemy_interruptible(row):
 		var low = _spawn(kind)
 		low.hp = 100000.0
@@ -173,9 +156,6 @@ func _probe(kind: String) -> Dictionary:
 	return row
 
 
-# combat.gd's Ram Prow shove skips posture fighters by duck type (has_method("staggered")),
-# and the boss contract reads stagger_left() as a method. A pack kind must carry neither
-# name, so a seated Ram Prow still shoves and prow-staggers it.
 func _prow_checks() -> void:
 	var kind := "hooker"
 	var probe = _spawn(kind)

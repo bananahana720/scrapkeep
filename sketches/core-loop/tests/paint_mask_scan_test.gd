@@ -1,11 +1,5 @@
 extends SceneTree
 
-# The paint shader reads vertex alpha as a take mask (step(0.05, alpha)): alpha 0 keeps a part's baked
-# colour under any paint. This scan pins who may carry a mask. On every shipped shell_* and pilot_* GLB a paint
-# vertex with alpha under 0.05 must be exactly 0 and sit in Sable's SpoolKit or Tally's DrumBrackets or Flywheel_R (its brass
-# rims and index slot, wave 46 unit E2-05); every other paint vertex is 1 or one of Tally's window-index alphas. A planted
-# vertex built in code proves the scan flags a stray mask.
-
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const ROOT := "res://assets/models"
 const MASK_BELOW := 0.05
@@ -35,8 +29,6 @@ static func _allowed(a: float, mesh_name: String, path: String) -> bool:
 	return WINDOWS.any(func(w): return absf(a - w) < TOL)
 
 
-# One entry per mesh with paint vertices that break the rule: "<file> <mesh>: <n> stray vertices".
-# seen, when given, accumulates "surfaces" and "vertices" of paint scanned.
 static func scan_mesh(path: String, mesh_name: String, mesh: Mesh, seen: Dictionary = {}) -> Array:
 	var out := []
 	if mesh == null:

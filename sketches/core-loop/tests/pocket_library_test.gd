@@ -95,7 +95,6 @@ func _schema(entries: Array) -> void:
 			t.check(entry.id + " unique assignment", not assignments.has(key))
 			assignments[key] = entry.id
 	t.eq("25 interiors", entries.size(), 25)
-	# The ninth secret is the dam's blazing cache room (W1-76), assigned and so never drawn.
 	t.eq("eight per kind, nine secrets", split, {"arena": 8, "trade": 8, "secret": 9})
 	t.eq("nine live world-one assignments", assignments.size(), 9)
 	var copy: Array = library.rows()
@@ -198,7 +197,6 @@ func _wiring(entries: Array) -> void:
 		game.ctx.terrain.stage = int(definition.stage)
 		acts._on_stage_entered(game.run.stage, false)
 		for i in map.activity_sites.size():
-			# The site this run built: the row, or the alt its seed drew (W1-70), which keeps the row's interior.
 			var spec: Dictionary = acts.drawn(map.activity_sites[i])
 			if not spec.id in ARENAS and spec.id != "cracked_cache":
 				continue
@@ -239,9 +237,6 @@ func _unchanged() -> void:
 	game.ctx.terrain.maps[index] = ParkMap.new("res://src/world/park/park_test.json")
 	acts._on_stage_entered(game.run.stage, false)
 	var s = acts.site("enemy_camp")
-	# 2026-11-09 (ruling bu): the camp rule's own pay is a common roll with no named part, so a row that
-	# names no rarities reads ["common"] where it read ["common", "rare"]. This row still names hot_rivets,
-	# which every table offers, so what the camp pays is the same; the pay table check below holds that.
 	var want := {"starts": "ring", "ring": 8.0, "pack": ["chaser", "chaser", "chaser"], "finishes": "pack_dead", "pay": {"scrap": 180, "named": "hot_rivets", "rarities": ["common"], "source": "activity_camp", "where": "camp"}}
 	t.eq("unassigned wash_camp rule equals c81cec4 but for the rule's own rarities", s.rule, want)
 	t.eq("unassigned wash_camp pays its named part as at c81cec4", acts.pay_table(s), {"named": "hot_rivets", "rarities": ["common"]})

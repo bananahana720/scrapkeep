@@ -4,15 +4,6 @@ const Game := preload("res://src/game.gd")
 const EventJuice := preload("res://src/presentation/event_juice.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 
-# Kills pop and pickups feel greedy (v3 W11), through the real game. Kills inside the
-# chain window climb the kill chain: the pop climbs the pentatonic and a pip per kill
-# shows over the ball; a gap longer than the window starts it over and hides the pips.
-# Three kills in one frame are a multi-kill with its extra beat. Scrap inside its window
-# climbs in pitch piece by piece, and each piece swells the shell. Every kill gets a pop
-# and a debris burst from the pools.
-
-# Audio and juice currently pass wall time to Streak. This adapter replaces only
-# that input; bump/live and the row's window/cap still use the production rule.
 class ClockedStreak extends "res://src/presentation/streak.gd":
 	var now: Callable
 
@@ -60,7 +51,6 @@ func _physics_process(_delta: float) -> bool:
 		_audio = _game.presentation.audio
 		_audio.bake_now()
 		_audio.set_process(false)
-		# Keep production streak rules, with every caller reading the same sim tick.
 		_audio.kill_streak = _clocked_streak("enemy_killed")
 		_audio.scrap_streak = _clocked_streak("scrap_collected")
 		_juice = _game.presentation.juice
@@ -74,7 +64,6 @@ func _physics_process(_delta: float) -> bool:
 		_marks["rungs"] = []
 		for i in 5:
 			_plan.append([100 + i * 150, func():
-				# Simulated gaps expire the voice gate without waiting for the device.
 				_audio.stop("kill_pop")
 				_audio._last_start.erase("kill_pop")
 				events.enemy_killed.emit("chaser", at, 1)
@@ -93,7 +82,6 @@ func _physics_process(_delta: float) -> bool:
 				events.enemy_killed.emit("chaser", at, 1)
 			_juice.flush()
 			_marks["multi"] = _juice.multi_log.slice(before)])
-		# The field's own scrap is cleared so the rolling ball cannot join the streak.
 		_plan.append([850 + window + 700, func():
 			_game.build.scrap.clear()
 			_audio.scrap_streak.reset()
@@ -105,8 +93,6 @@ func _physics_process(_delta: float) -> bool:
 				var before: float = _juice._shell_velocity
 				var logged: int = _audio.cue_log_total
 				events.scrap_collected.emit(1, _game.player.ball_position(), i + 1)
-				# A pickup can also pay off a held part (reward_payoff's bell, or the next card's
-				# reveal), logged after the tick, so read this pickup's own tick, not the last cue.
 				var ticks: Array = _audio.cues_since(logged).filter(func(e: Array): return e[0] == "scrap_collected")
 				_marks["pitches"].append(ticks[0][4] if not ticks.is_empty() else 0.0)
 				_marks["shell_v"].append(_juice._shell_velocity - before)])
@@ -125,8 +111,6 @@ func _physics_process(_delta: float) -> bool:
 		"five kills 150 ms apart climb rungs %s; %d pips over the ball" % [rungs, _marks["pips"]])
 	_check("chain resets", _marks["reset"] == [0, 1] and _marks["reset_pips"] == 0,
 		"a kill after a %d ms gap is rung %d of a run of %d; %d pips shown" % [EventJuice.juice("enemy_killed")["chain_ms"], _marks["reset"][0], _marks["reset"][1], _marks["reset_pips"]])
-	# The chain grows by its tier layer, not by the pop's pitch (SOUND-BIBLE rule 7, PR 947): every pop
-	# keeps its own pitch, and each link past the first adds the next, heavier tier.
 	var kill_pitches: Array = _audio.cue_log.filter(func(e: Array): return e[0] == "enemy_killed" and e[1] == "kill_pop").map(func(e: Array): return snappedf(e[4], 0.001))
 	var tiers: Array = _audio.cue_log.filter(func(e: Array): return e[0] == "enemy_killed" and String(e[1]).begins_with("kill_chain_tier_")).map(func(e: Array): return e[1])
 	_check("chain grows", kill_pitches.size() >= 5 and kill_pitches.slice(0, 5).all(func(p): return p == kill_pitches[0])
@@ -136,7 +120,6 @@ func _physics_process(_delta: float) -> bool:
 	_check("multi-kill beat", multi.size() == 1 and multi[0][0] == 2,
 		"three kills in one frame: extra beats %s" % [multi])
 	var scrap: Array = _marks["pitches"]
-	# A pickup that logged no tick of its own reads 0.0 and fails the climb.
 	var climbing := scrap.size() == 6 and scrap.all(func(p: float): return p > 0.0)
 	for i in range(1, scrap.size()):
 		climbing = climbing and scrap[i] > scrap[i - 1]
@@ -148,7 +131,6 @@ func _physics_process(_delta: float) -> bool:
 	_check("pickup streak climbs", climbing and swelling,
 		"six pieces 60 ms apart tick at %s semitones; each swells the shell by %s" % [steps, swells.map(func(v: float): return snappedf(v, 0.01))])
 	var bursts: Dictionary = _vfx.spawned
-	# FX-01: a kill pops as its own mark (Vfx.kill_look counts it as enemy_killed), shards and debris.
 	_check("kill bursts", bursts.get("enemy_killed", 0) >= 9 and bursts.get("burst_debris", 0) >= 9,
 		"%d kill marks and %d debris bursts for 9 kills" % [bursts.get("enemy_killed", 0), bursts.get("burst_debris", 0)])
 	print("presentation_chain_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))

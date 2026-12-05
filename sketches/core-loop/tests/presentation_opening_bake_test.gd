@@ -6,11 +6,6 @@ const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MusicPrebake := preload("res://src/presentation/music_prebake.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 
-# S1-HITCH: a note the band renders on first use costs 35 to 85 ms in one frame. With the
-# startup bake and the opening bake done, Spillway's band renders no new note through stage
-# 1's arrangements it drives here: three pressures, the Warden's lift and break, the reactor
-# pedal and each pilot's counter-line.
-
 var _t := T.new("presentation_opening_bake_test")
 var _seen := 0
 
@@ -47,7 +42,6 @@ func _initialize() -> void:
 	quit(_t.verdict())
 
 
-# The notes rendered since the last call, named with the arrangement that asked for them.
 func _new_notes(where: String) -> Array:
 	var out: Array = []
 	var keys: Array = Synth._notes.keys()

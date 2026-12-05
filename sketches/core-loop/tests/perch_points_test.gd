@@ -6,12 +6,6 @@ const Terrain := preload("res://src/world/terrain.gd")
 const T := preload("res://tests/support/t.gd")
 const ParkGround := preload("res://tests/support/park_ground.gd")
 
-# The Dispatcher's perch points (src/world/perch_points.gd; ENEMY-PRIORITY.md 4a): tops derived from
-# a park's anchor fields, 6 to 10 m over the ground, within 40 m of the pack, clear of landform
-# colliders, the same for one seed. Planted bad perches (too low, too tall, inside a collider, too
-# far) must be refused and a planted good one must be returned, so a pick that accepts everything
-# or nothing fails here. A park with no post in band answers INF and the Dispatcher builds its mast.
-
 var _t := T.new("perch_points_test")
 
 
@@ -46,7 +40,6 @@ func _initialize() -> void:
 	for i in range(1, tops.size()):
 		sorted = sorted and (tops[i - 1].x < tops[i].x or (tops[i - 1].x == tops[i].x and tops[i - 1].z <= tops[i].z))
 	_t.check("tops are sorted by x then z", sorted)
-	# Planted negative control: a field whose posts are 14 m tall (park_test.json's) is out of band.
 	_t.eq("negative control: 14 m posts are no perch", PerchPoints.derive(_park(14.0), _flat).size(), 0)
 	_t.eq("negative control: 5 m posts are no perch", PerchPoints.derive(_park(5.0), _flat).size(), 0)
 	_t.check("6 m posts are perches", PerchPoints.derive(_park(6.0), _flat).size() > 0)
@@ -66,13 +59,10 @@ func _initialize() -> void:
 	for salt in 24:
 		distinct[PerchPoints.pick(tops, near, _flat, blocked, salt)] = true
 	_t.check("the salt varies the pick", distinct.size() > 1, str(distinct.size()))
-	# Planted negative control: a pick that ignored the salt would collapse to one answer above;
-	# one that ignored the point would give the far pack the same perch.
 	var far_pick := PerchPoints.pick(tops, Vector3(-55.0, 0.0, -50.0), _flat, blocked, 3)
 	_t.check("another pack gets a perch near it", far_pick.is_finite() and Vector2(far_pick.x, far_pick.z).distance_to(Vector2(-55.0, -50.0)) <= PerchPoints.RANGE_M + 0.001)
 	_t.eq("a pack far from every post gets none", PerchPoints.pick(tops, Vector3(400.0, 0.0, 400.0), _flat, blocked, 3), Vector3.INF)
 
-	# Planted bad perches: low, tall, inside the bowl's footprint, out of range. All refused.
 	var bad: Array = [Vector3(5.0, 3.0, 0.0), Vector3(5.0, 14.0, 0.0), Vector3(60.0, 8.0, 60.0), Vector3(100.0, 8.0, 0.0)]
 	_t.eq("planted bad perches are all refused", PerchPoints.pick(bad, Vector3.ZERO, _flat, blocked, 1), Vector3.INF)
 	for top: Vector3 in bad:
@@ -80,28 +70,22 @@ func _initialize() -> void:
 	_t.check("valid() refuses the perch inside the collider", not PerchPoints.valid(Vector3(60.0, 8.0, 60.0), _flat, blocked))
 	_t.check("valid() refuses a top 3 m up", not PerchPoints.valid(Vector3(5.0, 3.0, 0.0), _flat, blocked))
 	_t.check("valid() refuses a top 14 m up", not PerchPoints.valid(Vector3(5.0, 14.0, 0.0), _flat, blocked))
-	# ... and a planted good one among them is the answer, so a refuse-everything pick fails.
 	var good := Vector3(25.0, 8.0, 0.0)
 	_t.eq("a planted good perch among the bad is returned", PerchPoints.pick(bad + [good], Vector3.ZERO, _flat, blocked, 1), good)
 	_t.check("valid() accepts it", PerchPoints.valid(good, _flat, blocked))
-	# The rise is read over the ground under the top, not over zero.
 	var hill := func(_x: float, _z: float) -> float: return 20.0
 	_t.check("a top 8 m over a 20 m hill is in band", PerchPoints.valid(Vector3(0.0, 28.0, 0.0), hill, []))
 	_t.check("the same y over the hill's 20 m is not 8 m up from zero", not PerchPoints.valid(Vector3(0.0, 8.0, 0.0), hill, []))
-	# Pack-adjacent tops lose to tops at the stand-off.
 	var close := Vector3(3.0, 8.0, 0.0)
 	var off := Vector3(20.0, 8.0, 0.0)
 	_t.eq("a top at the stand-off wins over one on the pack", PerchPoints.pick([close, off], Vector3.ZERO, _flat, [], 5), off)
 	_t.eq("a lone close top is still a perch", PerchPoints.pick([close], Vector3.ZERO, _flat, [], 5), close)
 	_t.eq("no tops, no perch", PerchPoints.pick([], Vector3.ZERO, _flat, [], 5), Vector3.INF)
 
-	# A stage that is not a park file has no perch: the Dispatcher brings its mast.
 	var StageDefs := preload("res://src/core/stage_defs.gd")
 	var terrain := Terrain.new(StageDefs)
 	_t.eq("a non-park stage answers INF", terrain.perch_near(Vector3.ZERO, 1), Vector3.INF)
 
-	# Real data: a shipped park's anchor fields give perches, the same on every run. (Islands is
-	# checked below.)
 	for id in ["pit", "crown"]:
 		var park_map := ParkMap.new("res://src/world/park/park_%s.json" % id)
 		_t.check("park_%s loads" % id, park_map.ok)
@@ -120,10 +104,6 @@ func _initialize() -> void:
 	var islands := ParkMap.new("res://src/world/park/park_islands.json")
 	_t.check("park_islands loads", islands.ok)
 	if islands.ok:
-		# Was 0 while the full-width bands cleared every islands post (park_recipes.gd spans_park); the returned hoodoo
-		# posts in the perch band (rise 6 to 10 m) were 120 tops, and are 81 since a post within ANCHOR_POST_M of another is
-		# dropped (field_posts across fields, anchor_posts for lane-edge posts; clip audit, 30 Oct): each dropped top had a
-		# kept post within a footprint.
 		_t.eq("park_islands: the returned posts in the perch band give perch tops", PerchPoints.derive(islands.park, _flat).size(), 81)
 	_landform_tops()
 	_park_coverage()
@@ -138,8 +118,6 @@ func _stage(rows: Array) -> Dictionary:
 	return {"park_rows": rows, "activity_rows": [], "routes": [], "waymarks": [], "play_rect": [-200.0, -200.0, 400.0, 400.0]}
 
 
-# Landform tops (the second source) on synthetic ground: a planted step in band is found, planted steps
-# that are too low, too tall or on a slope are refused, and a ledge box in band offers its top.
 func _landform_tops() -> void:
 	var shelf := func(rise: float) -> Callable:
 		return func(x: float, _z: float) -> float: return rise if x < 0.0 else 0.0
@@ -155,12 +133,10 @@ func _landform_tops() -> void:
 	for i in range(1, found.size()):
 		sorted = sorted and (found[i - 1].x < found[i].x or (found[i - 1].x == found[i].x and found[i - 1].z <= found[i].z))
 	_t.check("landform tops are sorted by x then z", sorted)
-	# Planted negatives: the same rows over a 12 m cliff, a 4 m kerb and a 25 degree slope give no perch.
 	_t.eq("negative control: a 12 m cliff is no perch", PerchPoints.ledges(_stage([_row("shelf", "ground", [-60.0, 0.0], [120.0, 12.0, 120.0], "plateau")]), shelf.call(12.0)).size(), 0)
 	_t.eq("negative control: a 4 m kerb is no perch", PerchPoints.ledges(_stage([_row("shelf", "ground", [-60.0, 0.0], [120.0, 4.0, 120.0], "plateau")]), shelf.call(4.0)).size(), 0)
 	var slope := func(x: float, _z: float) -> float: return maxf(0.0, -x * 0.47)
 	_t.eq("negative control: a slope is no flat deck", PerchPoints.ledges(park, slope).size(), 0)
-	# A route lane through the step keeps its tops off the lane (the ball rolls there).
 	var laned := _stage([_row("shelf", "ground", [-60.0, 0.0], [120.0, 8.0, 120.0], "plateau")])
 	laned["waymarks"] = ["a", "b"]
 	laned["activity_rows"] = [{"id": "a", "at": [-80.0, 0.0]}, {"id": "b", "at": [-10.0, 0.0]}]
@@ -170,30 +146,17 @@ func _landform_tops() -> void:
 		var on_leg := Geometry2D.get_closest_point_to_segment(Vector2(ledge.x, ledge.z), Vector2(-80.0, 0.0), Vector2(-10.0, 0.0))
 		clear = clear and Vector2(ledge.x, ledge.z).distance_to(on_leg) > 20.0 + PerchPoints.DECK_CLEAR - 0.001
 	_t.check("tops stay off a route lane", clear and off_lane.size() < found.size(), "%d vs %d" % [off_lane.size(), found.size()])
-	# A ledge box in band offers its top; one too tall does not.
 	var flat := func(_x: float, _z: float) -> float: return 0.0
 	var boxes := PerchPoints.ledges(_stage([_row("gatehouse", "ledge", [10.0, 10.0], [12.0, 8.0, 12.0])]), flat)
 	_t.eq("an 8 m ledge box offers its top", boxes, [Vector4(10.0, 8.0, 10.0, 0.0)])
 	_t.eq("negative control: a 12 m ledge box offers none", PerchPoints.ledges(_stage([_row("gatehouse", "ledge", [10.0, 10.0], [12.0, 12.0, 12.0])]), flat).size(), 0)
-	# pick(): a planted good landform top among planted bad ones is the answer.
 	var bad_ledges: Array = [Vector4(5.0, 3.0, 0.0, 0.0), Vector4(5.0, 14.0, 0.0, 0.0), Vector4(100.0, 8.0, 0.0, 0.0)]
 	_t.eq("planted bad landform tops are all refused", PerchPoints.pick([], Vector3.ZERO, flat, [], 1, bad_ledges), Vector3.INF)
 	_t.eq("a planted good landform top among them is returned", PerchPoints.pick([], Vector3.ZERO, flat, [], 1, bad_ledges + [Vector4(25.0, 8.0, 0.0, 0.0)]), Vector3(25.0, 8.0, 0.0))
 	_t.check("valid_ledge refuses 3 m and 14 m and accepts 8 m", not PerchPoints.valid_ledge(bad_ledges[0]) and not PerchPoints.valid_ledge(bad_ledges[1]) and PerchPoints.valid_ledge(Vector4(0.0, 18.0, 0.0, 10.0)))
 
 
-# Per-park coverage on the baked ground of the four stages that had no post perch (and the two that
-# had): landform tops exist, each is flat, in band, in the play rect and off lanes and solids; 200
-# seeded pack points drawn as the director's ring draws them (tests/support/park_ground.gd) get a
-# perch within 40 m at least as often as before, and a park whose tops are emptied gets none.
 func _park_coverage() -> void:
-	# Floors are the measured counts less a margin (coordinator target 60 percent is not met: see the report).
-	# Crown's pack-coverage floor is 20: 36 of 200 on a232338f, 23 on cand/alpha-w17-stack. Cause (measured by
-	# reverting only these rows): commit 7f7435c7 (Content, crown greybox stand-ins) moved gauntlet_net
-	# [280,175] -> [302.9,142.2], shrank it to [80,19.5,80] and added gauntlet_net_2 plus lane waypoints, so
-	# the gauntlet and last_net pack points have no landform top within 40 m; the 66 tops are unchanged.
-	# Restore trigger: Dressing's perch anchors on the crown net decks; raise this back to at least 36 in
-	# the perch-reader PR once they land.
 	var floors := {"dam": [20, 10], "flume": [20, 25], "sinkhole": [6, 1], "islands": [20, 45], "pit": [6, 20], "crown": [6, 20]}
 	for id: String in floors:
 		var park_map := ParkMap.new("res://src/world/park/park_%s.json" % id)
@@ -247,7 +210,6 @@ func _park_coverage() -> void:
 				for ledge: Vector4 in ledges:
 					as_ledge = as_ledge or (Vector3(ledge.x, ledge.y, ledge.z) == pick and PerchPoints.valid_ledge(ledge))
 				valid_picks = valid_picks and near_ok and (as_post or as_ledge)
-			# Planted negative: the same park with its tops emptied has no perch.
 			if PerchPoints.pick([], packs[i], ground, blocked, i, []).is_finite():
 				none += 1
 		_t.check("park_%s: the same seed returns the same perch twice" % id, repeatable)
