@@ -923,8 +923,9 @@ export function runCommand(cmd, args, { timeout = COMMAND_LIMIT_MS, ...options }
 }
 
 export function remoteGuarded(opts, command, limitMs) {
-  const lock = `${opts.remoteRoot}/artifacts/local/lyria-work/.remote.lock`;
-  return `flock -n ${JSON.stringify(lock)} timeout -k 30 ${limitMs / 1000 - 60} bash -c '${command.replaceAll("'", "'\\''")}'`;
+  const lock = JSON.stringify(`${opts.remoteRoot}/artifacts/local/lyria-work/.remote.lock`);
+  const limitS = limitMs / 1000 - 60;
+  return `flock -n -E 75 ${lock} timeout -k 30 ${limitS} bash -c '${command.replaceAll("'", "'\\''")}' || { s=$?; [ $s -eq 75 ] && echo ${lock} is held by another lyria run >&2; [ $s -eq 124 ] && echo the remote run passed its ${limitS} s limit and was stopped >&2; exit $s; }`;
 }
 
 function listOggFiles(dir) {
