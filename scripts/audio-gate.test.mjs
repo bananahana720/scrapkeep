@@ -112,6 +112,28 @@ if (isMainThread) {
 
   test("the cue list covers all 17 special WAVs and the boss cues", () => {
     assert.equal(specialCues().length, 17);
+    assert.deepEqual(
+      specialCues().map((c) => c.id),
+      [
+        "foreman_presence",
+        "foreman_tell",
+        "foreman_break",
+        "foreman_spawn",
+        "dispatcher_presence",
+        "dispatcher_tell",
+        "dispatcher_break",
+        "dispatcher_spawn",
+        "splitter_presence",
+        "splitter_tell",
+        "splitter_break_split",
+        "splitter_break_clean",
+        "splitter_spawn",
+        "linker_presence",
+        "linker_tell",
+        "linker_break",
+        "linker_spawn",
+      ],
+    );
     const ids = cueList().map((c) => c.id);
     for (const id of [
       "splitter_break_split",
