@@ -896,7 +896,7 @@ print(json.dumps(report))
 `;
 }
 
-function runCommand(cmd, args, options = {}) {
+export function runCommand(cmd, args, options = {}) {
   const res = spawnSync(cmd, args, {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
