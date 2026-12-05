@@ -1452,6 +1452,18 @@ test("a changed test whose code and runner reads match the base is not run for i
     why: "reaches the changed test tests/kest_kit_test.gd",
   });
   assert.equal(skipped.picked.has("tests/other_test.gd"), false);
+  for (const [label, base] of [
+    [
+      "a comment after the header",
+      head.replace("extends SceneTree\n", "extends SceneTree # the batch swaps this line\n"),
+    ],
+    ["a space after the header", head.replace("extends SceneTree\n", "extends SceneTree \n")],
+  ]) {
+    assert.notEqual(base, head, label);
+    const selection = against(base);
+    assert.deepEqual(selection.same, [rel], label);
+    assert.equal(selection.picked.has(rel), false, label);
+  }
 
   const kept = [
     ["a changed # smoke: field", head.replace("timeout=300s", "timeout=200s")],
