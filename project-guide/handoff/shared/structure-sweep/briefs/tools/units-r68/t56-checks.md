@@ -1,0 +1,1 @@
+`node --test scripts/ci/selection-mutation.test.mjs` checks the `# fast-lane sources:` lines and the list of folder guards. Make one extra call, `npm run sketch:fast -- --base origin/entropy/gate --base-check --test test_tool_owners_test --test every_script_compiles_test --test test_batch_reset_test`. No file that a formal model covers changes.

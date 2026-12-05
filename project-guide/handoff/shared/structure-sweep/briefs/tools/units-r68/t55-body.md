@@ -1,0 +1,22 @@
+**Why.** Two test guards have holes that would let a real regression through (LEAD-393, LEAD-115). In `tests/test_batch_reset_test.gd`, the header loop (lines 617-624) only checks headers that must be swapped. If the lookahead were dropped from `extends_line` in `tools/test_batch_driver.gd:113`, all 8 checks would still pass. Two of the labels also print the same text, because `c_escape()` leaves a trailing space as it is. In `tests/profile_purity_test.gd`, PATTERN only sees a run context under a name that ends in `ctx`. That misses `ctx_ref`, which is the parameter that holds the run context in 37 files under the five DIRS folders (77 lines). The same test's FIELD_PATTERN misses a line that ends in a comment, a right-hand side such as `_game.progress` or `run_context.profile`, and a field that game.gd fills from its bare `var progress` (game.gd:141).
+
+**The parts, as the check settles them.** There are two commits, one per file. The new checks pass on the unchanged src. A planted fault proves each one, and the PR text shows it. Commit 1, in `test_batch_reset_test.gd`: change both labels at lines 621 and 624 to `"... under \"%s\"" % header.c_escape()`. Then, after the loop, add a second loop over `["extends SceneTreeX", "extends SceneTreeTimer"]` that checks `driver.extends_line.search(header + "\n") == null`, labelled `the batch leaves "%s" unswapped`. Do not call `reload()` on these two headers. The old checks proved that 4 valid headers are swapped and reload, and they say nothing about a header that must stay unswapped. Planted fault: change `tools/test_batch_driver.gd:113` to `(?m)^extends SceneTree`. The old file passes all 8 checks and the new file fails twice. Also confirm the tab label prints `\t`.
+
+Commit 2, in `profile_purity_test.gd`: add `const CONTEXT_NAME := "\\w*(?:ctx(?:_ref)?|[Cc]ontext|game)"` and use it in place of both `\\w*ctx` stems in PATTERN. Add `const FIELD_LEFT` holding FIELD_PATTERN's current text up to and including `=\\s*`. Then set FIELD_PATTERN to `FIELD_LEFT + "(?:[A-Za-z_]\\w*\\.)*" + CONTEXT_NAME + "\\.(?:profile|progress|achievements|cosmetics)\\s*(?:#.*)?$"`, and add `GAME_FIELD_PATTERN := FIELD_LEFT + "(?:self\\.)?progress\\s*(?:#.*)?$"`. Scan GAME_FIELD_PATTERN only in game.gd, with `_t.eq(..., _hits(RegEx.create_from_string(GAME_FIELD_PATTERN), SourceScan.text(_t, "res://src/game.gd")), [])`. Do not use `SourceScan.matching`, because it takes folders. Do not scan all of src either: `natural.gd` lines 428, 557 and 566 are float lines of the same shape.
+
+Self-checks to add, each asserting an exact count with `.size() == N`:
+- PATTERN catches each of these lines once: `ctx_ref.profile.has_pilot(id)`, `ctx_ref.get("progress")`, `run_context.profile.has_pilot(id)`, `_game.progress.leaves_returned()` and `state.context.get("achievements")`.
+- Add `var t = context.get("clock_tier")` to the "bare words" negative.
+- FIELD_PATTERN gives 4 hits on `ctx.profile # note`, `_game.progress`, `ctx_ref.profile` and `run_context.profile`.
+- GAME_FIELD_PATTERN gives 2 hits on `hub.camp_progress = progress` and `= self.progress # note`, and 0 on `ctx.progress = progress` and `world.activities.settle = progress.settle`.
+
+The old checks asserted exactly zero hits per file, and the new ones do the same. Planted faults: append each of these lines to the end of the named file, one at a time, and show that the base test passes and the new test fails. In src/world/world.gd: `\tvar p = ctx_ref.profile`, `\tvar p = run_context.profile` and `\t\thub.camp_store = ctx.profile # note`. In src/game.gd: `\thub.camp_progress = progress`. Revert each plant, then confirm that `git diff --exit-code -- sketches/core-loop/src sketches/core-loop/tools` prints nothing.
+
+Proof that the old form is gone: `git grep -n -F 'under %s" %' -- sketches/core-loop/tests/test_batch_reset_test.gd` finds 0 lines, and `git grep -c -F '[Cc]ontext|game' -- sketches/core-loop/tests/profile_purity_test.gd` finds 1.
+
+Leave these alone:
+- `tools/test_batch_driver.gd`, which is already correct.
+- The bound-method handoffs on game.gd lines 269, 284 and 285, which are the injection seam the new negative case pins.
+- The `game.progress` reads in src/ui, which is outside DIRS.
+- Context aliases under any other name: 21 telegraph or float `.progress` hits rule that out.
+- `DESIGN-NOTES.md:2701`, a dated record listed in `scripts/ci/dated-records.json`.
