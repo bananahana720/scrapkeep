@@ -1,0 +1,1 @@
+Run `node --test scripts/audio-gate.test.mjs scripts/gate/sound-receipts.test.mjs` and `node scripts/ci/node-tests.mjs --shuffle` (the shuffle proves the PATH restore holds whatever the test order). No file a formal model covers changes.

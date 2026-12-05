@@ -1,0 +1,1 @@
+combat.gd has one `# quirk:` line directly above `_reenter_space` and is otherwise token-identical; enemy_rogue_asset_test.gd has one `has_all` check in both directions that passes on the base and was shown red on both planted faults in the PR text; no comment added; every check passes.
