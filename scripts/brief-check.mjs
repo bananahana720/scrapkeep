@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -13,7 +13,7 @@ export const PACK_DIR = "sketches/core-loop/assets/music_ace";
 export const STEM_HASHES = "STEMS.sha256";
 export const FFPROBE = process.platform === "linux" ? "/usr/bin/ffprobe" : "ffprobe";
 export const NATIVE_LENGTH_TOL = 0.25;
-const PROBE_LIMIT_MS = 60_000;
+export const PROBE_LIMIT_MS = 60_000;
 export const EPS = 1e-6;
 
 export function defaultRoots() {
@@ -184,6 +184,14 @@ export function checkSpec(rawSpec, options = {}) {
     const full = path.resolve(rootDir, fc.file);
     if (!existsSync(full)) {
       find("FILE_MISSING", fc.field, `${fc.file} not found under ${fc.root}`);
+      continue;
+    }
+    if (!statSync(full).isFile()) {
+      unchecked.push({
+        id,
+        field: fc.field,
+        message: `${fc.file} is not a regular file; not hashed or probed`,
+      });
       continue;
     }
     const actual = sha256File(full);
