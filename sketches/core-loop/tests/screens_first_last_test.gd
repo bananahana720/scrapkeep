@@ -1,4 +1,3 @@
-# 2026-10-12 FIXTURE-ADAPT: bd3e0ed added wrapping Tradeoff text; reserve a fixed-height slot above the keys.
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -6,13 +5,6 @@ const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Sequence := preload("res://src/ui/ending_sequence.gd")
 const T := preload("res://tests/support/t.gd")
-
-# The screens a player sees first and last (wave 11 UI1):
-#   UI1-1 the title's Start is the one filled primary button and the title has no Breath
-#         button; the settings page has one under the ACE music and none under the synth;
-#   UI1-2 class select says how to choose and start, and all six cards share one text baseline;
-#   UI1-3 the ending clears the achievement toasts, its letterbox bars are opaque, the copy is
-#         off the establish frames, and the credits roll never enters the hint band.
 
 var _t := T.new("screens_first_last_test")
 
@@ -68,7 +60,6 @@ func _run() -> void:
 	game.flow.press_start()
 	await _frames(4)
 	var cards: Array = screens.class_cards()
-	# The first unlocked card opens (PF-40); the baselines below are the cards at rest.
 	root.gui_release_focus()
 	for i in 40:
 		await process_frame
@@ -82,17 +73,11 @@ func _run() -> void:
 
 	game.flow.choose_class(1)
 	await _frames(2)
-	# The cold open has the floor first (one voice at a time, ruling cf): a plate waits for its
-	# card, so the run's opening flourish is ended before the plate is asked for.
 	game.presentation.flourish.stop_all()
 	game.events.achievement_earned.emit("first_win")
 	game.hud._step_ach(0.1)
 	_t.check("UI1-3 a toast is up before the ending", not game.hud.ach_toasts().is_empty())
 	game.events.achievement_earned.emit("first_win")
-	# test_mode sets bot_driven, and screens.gd closes a bot's ending after ENDING_HOLD (1 s of
-	# frame time). The credits loop below waits 30 frames: under a second alone, over it on a
-	# loaded box, where the roll was freed mid-loop and the next call on it crashed (signal 11).
-	# This part plays the human, as the ending tests do.
 	game.bot_driven = false
 	screens.start_ending_sequence()
 	var seq = screens.ending_sequence

@@ -1,7 +1,4 @@
-# 2026-10-12 (PC-SABLE round 5): Pin 89 checks including final audio levels and live-key pitch.
 extends SceneTree
-# PC-SABLE: real router, harpoon, combat, grants and immutable world-one fixtures.
-# Expected check count is pinned below; missing cases fail.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -63,7 +60,6 @@ func _fresh(speed := 20.0) -> void:
 	_player.drive_basis = Basis.looking_at(Vector3.FORWARD)
 	_combat._line_load = {}
 	_combat._bite_pending = false
-	# 2026-10-15 SG1 merge: each check starts on an unmarked target, as every attempt does in play.
 	_combat._exposed = {}
 	_loaded.clear()
 	_fired.clear()
@@ -158,7 +154,6 @@ func _run() -> void:
 	enemy._knock = Vector3.ZERO
 	var exit: Dictionary = _player.bank_geometry()
 	_cast()
-	# The chaser is a soaked Spillway crew (design-v3/SPILLWAY-ROSTER.md): arc lands at its wet multiplier.
 	var soaked := DamageFamilies.mult(String(DamageFamilies.ARMOUR_OF.get("chaser", "")), "arc", "")
 	_t.near("body pivot damage scales by chain", hp - enemy.hp, 10.0 * mult * soaked, 0.01)
 	_t.near("body exit", _player.state.velocity.length(), 29.0, 0.01)
@@ -200,7 +195,6 @@ func _run() -> void:
 	_tick({"slot_pick": 1, "fire_pressed": true, "fire_held": true}, 0.0)
 	_tick({"fire_held": true}, 1.0)
 	_tick({"fire_released": true}, 0.0)
-	# Ruling ek (E1-06): Static Discharge speed term 1.4 -> 0.8 per m/s (14 + 40 * 0.8 = 46.0 at full gauge).
 	_t.eq("slot 2 full discharge", [_combat.last_burst["targets"], _combat.last_burst["radius"], _combat.last_burst["damage"]], [8, 30.0, 46.0])
 	_t.eq("gauge returns home", _player.abilities.selected, "weapon")
 	_fresh(30.0)
@@ -225,8 +219,6 @@ func _other_pilot_beats() -> void:
 	for id in ["ult_default", "plate_return"]:
 		var ult := Ultimate.new()
 		ult.ctx = _game.ctx
-		# 2026-10-12, PC-TALLY merge 80634ba: plate_return now has Tally's volley row, which calls
-		# into combat; wire the game's combat as the game does (ultimate.gd:152).
 		ult.combat = _combat
 		ult._id = id
 		ult._beat_len = 1.0
@@ -268,7 +260,6 @@ func _tree() -> void:
 		movement_local = movement_local and n.get("class_id", "") == "pylon_engineer"
 		stack_rules = stack_rules and n.get("stack_rule", "") in PartDef.STACK_RULES
 		for copies in range(1, 21):
-			# Trees select each id once and relics hold one id per slot: capped at one copy.
 			repeat_safe = repeat_safe and PartDef.Stacking.value(n["stack_rule"], 1.0, copies, 1.0) == 1.0
 	_t.check("all changed movement rows are pilot-local", movement_local)
 	_t.check("each changed node declares its stack rule", stack_rules)
@@ -321,7 +312,6 @@ func _grants(enemy: Node3D) -> void:
 	var reload := Profile.new(profile.path)
 	reload.load_profile()
 	_t.check("all three grants survive save", ["trail_sable_cable", "decal_sable_spool", "shell_sable_felt"].all(func(id): return reload.has_cosmetic(id)))
-	# Re-pinned 2026-10-16 (COSMETICS-ART-BRIEFS port note 1): Felt Rig's art merged in wave 13 unit PD.
 	_t.check("Felt Rig is live", not Cosmetics.is_pending("shell_sable_felt") and FileAccess.file_exists("res://assets/models/world_one/shell_sable_felt.glb"))
 	listener.free()
 

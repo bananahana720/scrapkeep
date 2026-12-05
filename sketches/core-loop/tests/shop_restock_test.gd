@@ -6,14 +6,6 @@ const Parts := preload("res://src/build/parts.gd")
 const PartOffers := preload("res://src/build/part_offers.gd")
 const Shop := preload("res://src/build/shop.gd")
 
-# Moss stocks the shelf once per stage (speedrunner red team on stage/alpha-w21 bf3d2722: every
-# bay re-entry restocked, so the cobalt floor's slot 0 was a fresh cobalt each lap and a probe
-# bought 12 for 712 cogs). Re-entering the bay in the same stage finds the same shelf, the same
-# hook, a bought part still sold and the reroll still spent; the paid reroll restocks, and a new
-# stage stocks afresh with its cobalt floor and its reroll back. A retry rewinds the run (cogs and
-# parts), so it rewinds the shop to the stage's first stock, unsold with the reroll back.
-# smoke: timeout=120s
-
 var _t := preload("res://tests/support/t.gd").new("shop_restock_test")
 var _game
 
@@ -82,7 +74,6 @@ func _check() -> void:
 	shop.leave()
 
 
-# The stage retry restores cogs and parts from the stage-start checkpoint; the shop follows.
 func _retry(first: Array, hook_id: String) -> void:
 	var run = _game.ctx.run
 	var shop = _game.ctx.build.shop

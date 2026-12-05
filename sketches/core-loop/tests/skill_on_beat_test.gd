@@ -1,11 +1,5 @@
 extends SceneTree
 
-# A pilot's skill cast on the beat is answered by the band (Andrew, 13 Nov 02:17Z to 02:19Z):
-# through the real game, the skill's own sound plays when it is cast either way; on the beat the
-# pilot's motif joins on the next sixteenths in its own voice, two notes against an ordinary
-# foe, the whole motif and a band double against an elite pack's member. Off the beat, and a
-# second cast on the same beat, add nothing. Sound only, so the cast deals and costs the same.
-# The beat clock is stood in for by audio.beat_offset_hook.
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Audio := preload("res://src/presentation/audio.gd")
@@ -52,14 +46,12 @@ func _run() -> void:
 	var heard := []
 	audio.skill_on_beat.connect(func(kind: String, big: bool): heard.append([kind, big]))
 
-	# Off the beat: the special's own sound, no answer.
 	_offset = 0.3
 	_reset(audio)
 	events.special_used.emit("test", Vector3.ZERO)
 	t.check("off the beat: the special's own sound plays", _count(audio, "special_used") >= 1)
 	t.eq("off the beat: no answer", _answers(audio).size(), 0)
 
-	# On the beat against nothing in particular: two motif notes on consecutive cells.
 	_offset = -0.04
 	_reset(audio)
 	var at: int = audio.engine.clock
@@ -75,18 +67,15 @@ func _run() -> void:
 		t.eq("the second note follows the motif's step", int(notes[1][3]) - int(notes[0][3]), (int(cells[1][0]) - int(cells[0][0])) * unit)
 	t.eq("the fact is told once, not big", heard, [["special_used", false]])
 
-	# A second cast on the same beat stacks nothing.
 	audio.cue_log.clear()
 	events.gauge_released.emit("test", 1.0)
 	t.eq("a second cast on the same beat adds no answer", _answers(audio).size(), 0)
 
-	# One gauge cast tells the gauge release and then the special: one answer between them.
 	_reset(audio)
 	events.gauge_released.emit("test", 1.0)
 	events.special_used.emit("test", Vector3.ZERO)
 	t.eq("a gauge release and its special book one answer", _answers(audio).size(), Audio.SKILL_ANSWER_NOTES)
 
-	# In a live boss fight a skill with no foe still earns the whole answer.
 	_reset(audio)
 	var stand_in := BossStandIn.new()
 	var had_boss = _game.ctx.boss if "boss" in _game.ctx else null
@@ -97,7 +86,6 @@ func _run() -> void:
 	_game.ctx.boss = had_boss
 	stand_in.free()
 
-	# Against an elite: the whole motif and the band's double of its last note.
 	_reset(audio)
 	heard.clear()
 	var elite := _target()
@@ -116,7 +104,6 @@ func _run() -> void:
 	t.check("a missing foe is not big", not audio.big_foe(null))
 	elite.queue_free()
 
-	# No music, no window: a cast is never answered.
 	audio.beat_offset_hook = Callable()
 	_reset(audio)
 	events.special_used.emit("test", Vector3.ZERO)
@@ -135,7 +122,6 @@ func _answers(audio) -> Array:
 	return audio.cue_log.filter(func(cue: Array): return cue[0] == "skill_on_beat")
 
 
-# Cues of kind that started now (not refused or booked later).
 func _count(audio, kind: String) -> int:
 	return audio.cue_log.filter(func(cue: Array): return cue[0] == kind and cue[2] == "now").size()
 

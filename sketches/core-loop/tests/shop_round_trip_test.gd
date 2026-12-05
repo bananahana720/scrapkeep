@@ -6,14 +6,6 @@ const Items := preload("res://src/build/items.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 const SELL_SHARE: float = Fabricators.COG_PRICES["sell_share"]
 
-# A buy at Moss's counter sold straight back never pays (greedy red team, w24). As Rivet, whose
-# sprint and special both recharge, at 0, 7, 10 and 20 parts held:
-#   - five charge-cell buy-and-sell loops on each recharging slot leave the wallet no fuller,
-#     both from no cells and with one cell already fitted (buying and selling the second);
-#   - a cell sells for half the price its last buy cost;
-#   - a shelf part bought and sold back leaves the wallet no fuller.
-# The red team's 20-part read before the fix was +111 cogs over the loops.
-
 const HELD := [0, 7, 10, 20]
 const LOOPS := 5
 

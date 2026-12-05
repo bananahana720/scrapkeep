@@ -14,51 +14,14 @@ const Palette := preload("res://src/core/palette.gd")
 const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Shot bits in live combat (design-v3/ABILITY-MUTATIONS.md B1 to B4, units U1 and U2): the
-# build's held parts make the shot's bits, a player's own weapon press carries them, a proc
-# volley and a weapon that fires no bolts carry none, and all five bits (pierce, bounce,
-# split, pull and heat) do what their TABLE rule says. Each check has a planted failing control.
-#
-# (a) Build.shot_bits() is ShotBits.shot() over the held masks, under the live mask, for
-#     random builds; a retry that restores the part list restores the bits.
-# (b) a four-bit build drops the fourth bit in held order, and the build readout strikes it
-#     out as a chip with no words.
-# (c) a weapon press carries the bits, a child copies bits and spent, a proc volley (tree
-#     volley, Kick Shot) carries 0; planted: a record with no bits fails the carry check.
-# (d) the cannon lane, the sticky charge and rain, and Tally's cards fire no bolts and get 0.
-# (e) pierce: one extra machine, then a stop; it adds to a pattern pierce (helix drill);
-#     planted: a pierce that never spends passes the second machine.
-# (f) heat: the first hit lights, a second inside the glow adds 15% once, a third inside the
-#     same window adds nothing, and the bonus returns after the window; planted: a rule with
-#     no cooldown bonuses the third hit.
-# Unit U2 (bounce, split, pull, the tells and the pair rows), against real walls:
-# (g) bounce: the first wall reflects the bolt about its normal with the range it has left,
-#     the second wall stops it; planted: a bounce that never spends glances twice.
-# (h) bounce+pull+heat: the glance pulls and heats nothing, the body hit after it does both;
-#     planted: a glance treated as a hit on the machine behind the wall reaches it.
-# (i) split: two children at +/- SPLIT_ANGLE_DEG, half damage, never splitting again, so a
-#     family is three bolts; planted: children that clear split from spent breed past three.
-# (j) pierce+split: the children inherit spent minus pierce, so each pierces one machine.
-# (k) pull: lighter comes, heavier holds, the ball never moves; pierce+pull pulls each
-#     machine once, the first hardest; split+pull children pull nothing; planted: a rule that
-#     ignores heft, and children whose spent omits pull.
-# (l) tells: the bolt draws in its first bit's TABLE colour in NAMES order (never HAZARD) and
-#     MULTI_BIT_WIDTH wider with two or three bits; a hit plays one bit sound, in NAMES order;
-#     planted: the weapon colour on a bit bolt, and a tell that plays every acting bit.
-
 const DT := 1.0 / 90.0
 const RANDOM_BUILDS := 60
 const BUILD_SIZE := 6
 const SEED := 45
-# The runtime aborts a check function on a script error without failing the run, so every
-# check must report: fewer than this many verdicts is itself a failure.
 const EXPECTED_REPORTS := 45
-# The pilot heft the pull checks hold (combat.heft_override): a chaser (crawler, 1.4) is
-# lighter, a plated brute (heavy, 4.0) heavier.
 const PILOT_HEFT := 2.0
 const LIGHT := "chaser"
 const HEAVY := "plated_brute"
-# Where the U2 checks stand, clear of each other and of the pierce line at x = 0.
 const WALL_SITE := Vector3(40.0, 0.0, 0.0)
 const OPEN_SITE := Vector3(80.0, 0.0, 0.0)
 const WALL_GAP := 6.0
@@ -92,7 +55,6 @@ func _physics_process(_delta: float) -> bool:
 		Measurement.prepare(_game)
 		_build_walls()
 		return false
-	# The walls join the physics space on a step; the bounce checks wait for it.
 	_frames += 1
 	if _frames < SETTLE_FRAMES:
 		return false
@@ -159,7 +121,6 @@ func _check_default_mask() -> void:
 	_t.check("default live mask", _same(mask, ShotBits.ALL), "shot_bits_live opens at %d: %s" % [mask, ShotBits.names(mask)])
 
 
-# (a) Random builds through the live build, at the full mask and the default one.
 func _check_build_matches_shot() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SEED
@@ -186,7 +147,6 @@ func _check_build_matches_shot() -> void:
 		"bounce+heat, pierce, pull under the default mask carry %s and drop %s" % [ShotBits.names(bits), _build().dropped_shot_bits()])
 
 
-# (b) The fourth bit drops in held order and the readout draws it struck through.
 func _check_drop_and_readout() -> void:
 	var held := ["chain_arc", "hot_rivets", "long_barrel"]
 	_hold(held, ShotBits.ALL)
@@ -223,7 +183,6 @@ func _check_drop_and_readout() -> void:
 	clean.free()
 
 
-# (c) The weapon press carries the bits; procs carry none; children copy bits and spent.
 func _check_carry() -> void:
 	var combat = _combat()
 	var weapon: String = combat.active_weapon()
@@ -266,7 +225,6 @@ func _carry_problems(records: Array, want: int) -> Array:
 	return out
 
 
-# (d) A weapon that fires no bolts gives no bits, whatever is held.
 func _check_no_bolt_weapons() -> void:
 	var abilities = _game.player.abilities
 	var base: String = abilities.id_of(AbilityState.WEAPON)
@@ -285,7 +243,6 @@ func _check_no_bolt_weapons() -> void:
 		"Tarn's claw (no bolts key) carries %s" % [ShotBits.names(claw)])
 
 
-# (e) Pierce in Bolts.step, through four machines in a row on the bolt's line.
 func _check_pierce() -> void:
 	var plain := _run_line(0, 0, false)
 	var bit := _run_line(_pierce, 0, false)
@@ -300,7 +257,6 @@ func _check_pierce() -> void:
 		"refunding the pierce bit after each hit hits %s, past the second machine" % [never_spent])
 
 
-# One bolt down a line of four machines: which were hit. refund clears spent after each hit.
 func _run_line(bits: int, pierce: int, refund: bool) -> Array:
 	var combat = _combat()
 	combat.bolts.clear()
@@ -330,7 +286,6 @@ func _run_line(bits: int, pierce: int, refund: bool) -> Array:
 	return hit
 
 
-# (f) The heat rule on its own state, against the planted rule with no cooldown.
 func _check_heat_rule() -> void:
 	var real := func(state: Dictionary, id: int, now: float) -> Dictionary: return Combat.heat_hit(state, id, now)
 	var planted := func(state: Dictionary, id: int, now: float) -> Dictionary:
@@ -359,7 +314,6 @@ func _heat_problems(rule: Callable) -> Array:
 	return out
 
 
-# (f) Heat through the live hit: the first hit lights, the second deals 15% more, the third not.
 func _check_heat_live() -> void:
 	var combat = _combat()
 	var target: Node3D = Measurement._dummy(_game, Measurement.BALL + Vector3.FORWARD * 5.0)
@@ -390,7 +344,6 @@ func _check_heat_live() -> void:
 		t.free()
 
 
-# (a) A retry that restores the part list restores the bits.
 func _check_retry() -> void:
 	var run = _game.run
 	_hold(["hot_rivets", "arc_coil"], _pierce | _heat)
@@ -406,11 +359,6 @@ func _check_retry() -> void:
 			ShotBits.names(back), run.parts])
 
 
-# --- Unit U2: bounce, split, pull, tells and the pair rows -----------------------------
-
-# Two long walls facing each other across WALL_SITE, WALL_GAP ahead and behind, on the world
-# layer the bolts' ray reads (PhysicsLayers.WORLD_MASK). They hang off the tree root so the disabled
-# game does not take them out of the physics space.
 func _build_walls() -> void:
 	var at: Vector3 = Measurement.BALL + WALL_SITE
 	for side in [Vector3.FORWARD, Vector3.BACK]:
@@ -434,7 +382,6 @@ func _record(at: Vector3, dir: Vector3, bits: int, damage := 10.0) -> Dictionary
 		"wave_amp": 0.0, "wave_hz": 0.0, "phase": 0.0, "pierce": 0, "source": "weapon", "bits": bits}
 
 
-# Fly one bolt (and whatever it throws) among targets until none is left in the air.
 func _fly(bolt: Dictionary, targets: Array) -> void:
 	var bolts = _combat().bolts
 	bolts.fire(bolt)
@@ -468,7 +415,6 @@ func _planar_knock(t: Node3D) -> Vector3:
 	return Vector3(k.x, 0.0, k.z)
 
 
-# Whether the machine's knock points at the ball, and how hard.
 func _pulled_toward_ball(t: Node3D) -> bool:
 	var toward: Vector3 = _game.player.ball_position() - t.global_position
 	toward.y = 0.0
@@ -480,7 +426,6 @@ func _glance_dir() -> Vector3:
 	return Vector3.FORWARD.rotated(Vector3.UP, -deg_to_rad(GLANCE_DEG))
 
 
-# (g) Bounce off the first wall, stop at the second.
 func _check_bounce() -> void:
 	var real := _bounce_run(false)
 	var normal := Vector3.BACK
@@ -519,7 +464,6 @@ func _bounce_run(refund: bool) -> Dictionary:
 	return {"glances": glances, "stops": stops[0]}
 
 
-# (h) The pair rows bounce+pull and bounce+heat: the glance is not a hit.
 func _check_glance_gates() -> void:
 	var real := _glance_run(false)
 	_t.check("glance pulls and heats nothing; the body hit does both", real["hits"] == 1 and real["glances"] == 1
@@ -562,7 +506,6 @@ func _glance_run(as_hit: bool) -> Dictionary:
 	return out
 
 
-# (i) Split: two children at +/- the angle, half damage, and they never split again.
 func _check_split() -> void:
 	var r := _split_run(_split)
 	var half := [r["left"], r["right"]].all(func(d): return is_equal_approx(float(d), float(r["first"]) * Bolts.SPLIT_DAMAGE))
@@ -576,8 +519,6 @@ func _check_split() -> void:
 	_t.check("split throws two half-damage children at +/- %.0f deg" % Bolts.SPLIT_ANGLE_DEG,
 		r["fired"] == 3 and half and r["first"] > 0.0 and not r["beyond"] and reach == [Bolts.SPLIT_REACH, Bolts.SPLIT_REACH, 5.0, 5.0],
 		"%s; children fly %s m (the rest of the range, at most %.0f)" % [r, reach, Bolts.SPLIT_REACH])
-	# Hit-point remaining range: a short claw bolt (5 m) hitting at 2 m gives children 3 m even
-	# if the step already advanced travelled to 5 m; a hit at the very end emits no zero-range kids.
 	var short := _record(Vector3.ZERO, Vector3.FORWARD, _split)
 	short["max_dist"] = 5.0
 	short["travelled"] = 5.0
@@ -587,8 +528,6 @@ func _check_split() -> void:
 		at_hit == [3.0, 3.0] and at_tip.is_empty(), "at 2 m of 5 m: %s; at tip: %d kid(s)" % [at_hit, at_tip.size()])
 
 
-# One split bolt down x = OPEN_SITE at a machine, three machines down each child's line and
-# two down the parent's, spaced past a machine's reach (radius 1) from the other lines.
 func _split_run(bits: int, clear_pull := false) -> Dictionary:
 	var combat = _combat()
 	var bolts = combat.bolts
@@ -622,8 +561,6 @@ func _split_run(bits: int, clear_pull := false) -> Dictionary:
 	return out
 
 
-# (i) The family bound on the rule itself: every bolt a split makes is split again as if it
-# struck a machine, until nothing new is thrown or 64 bolts exist.
 func _check_family_bound() -> void:
 	var real := _family(false)
 	var planted := _family(true)
@@ -649,8 +586,6 @@ func _family(clear_split: bool) -> int:
 	return total
 
 
-# (j) pierce+split: the parent passes its first machine, each child pierces one machine and
-# stops at the next, and nobody splits twice.
 func _check_pierce_split() -> void:
 	var r := _split_run(_pierce | _split)
 	var want := [true, true, false]
@@ -660,7 +595,6 @@ func _check_pierce_split() -> void:
 		and not ShotBits.has(spent, _pierce) and ShotBits.has(spent, _split) and ShotBits.has(spent, _pull), str(r))
 
 
-# (k) Pull on its own rule and through the live hit.
 func _check_pull() -> void:
 	var real := func(pilot: float, body: float, nth: int) -> float: return Combat.pull_force(pilot, body, nth)
 	var planted := func(_pilot: float, _body: float, nth: int) -> float: return Combat.PULL_KNOCK * pow(Combat.PULL_FALLOFF, nth)
@@ -696,7 +630,6 @@ func _pull_problems(rule: Callable) -> Array:
 	return out
 
 
-# (k) The pull pair rows: pierce+pull and split+pull.
 func _check_pull_pairs() -> void:
 	var combat = _combat()
 	var heft: float = combat.heft_override
@@ -709,8 +642,6 @@ func _check_pull_pairs() -> void:
 	_t.check("pierce+pull pulls each pierced machine once, the first hardest", _pulled_toward_ball(row[0]) and _pulled_toward_ball(row[1])
 		and knocks[0] > knocks[1] and knocks[2] < 0.001, "knock per machine %s" % [knocks])
 	_free(row)
-	# Real weapon knock (Arc Caster 5.0, Tarn's claw 8.0): pull replaces the weapon's away-shove
-	# so both the first and second pierced machines still come toward the ball.
 	var real_knock_ok := true
 	var real_knock_detail: Array = []
 	for weapon_knock in [5.0, 8.0]:
@@ -726,8 +657,6 @@ func _check_pull_pairs() -> void:
 		real_knock_detail.append([weapon_knock, p0, p1])
 		_free(pair)
 	_t.check("pull beats weapon away-knock on both pierced machines (arc 5, claw 8)", real_knock_ok, str(real_knock_detail))
-	# Planted control: shoving away with claw knock 8 before calling enemy.knock toward the ball
-	# loses the pull on the second pierced machine because Enemy.knock keeps the stronger shove.
 	var naive := _dummy(at + Vector3.FORWARD * 7.0)
 	naive.knock(Vector3.FORWARD, 8.0)
 	var toward_naive: Vector3 = _game.player.ball_position() - naive.global_position
@@ -743,7 +672,6 @@ func _check_pull_pairs() -> void:
 	_t.check("planted control: children whose spent omits pull", planted["children_pulled"].has(true), str(planted))
 
 
-# (l) The bolt's colour and width, on the rule and in the drawn MultiMesh.
 func _check_tint() -> void:
 	var wrong := _tint_problems(func(bolt: Dictionary) -> Color: return Bolts.tint(bolt))
 	var plain := {"bits": 0, "color": Color.WHITE}
@@ -774,8 +702,6 @@ func _check_tint() -> void:
 		"a tint that ignores the bits gets %d of 31 sets wrong" % planted.size())
 
 
-# The sets 1 to 31 a tint rule draws wrong (not the first bit's colour, or HAZARD), or at the
-# wrong width.
 func _tint_problems(tint_rule: Callable) -> Array:
 	var wrong: Array = []
 	for mask in range(1, ShotBits.ALL + 1):
@@ -789,7 +715,6 @@ func _tint_problems(tint_rule: Callable) -> Array:
 	return wrong
 
 
-# (l) One bit sound a hit, the first acting bit in NAMES order, read off its TABLE row.
 func _check_hit_tell() -> void:
 	var cases := [[_pierce | _split | _heat, "breach_crack"], [_split | _pull, "scrap_rip"], [_pull | _heat, "line_zip"],
 		[_heat, "wear_sputter"], [_bounce, "shell_spring"], [0, ""]]

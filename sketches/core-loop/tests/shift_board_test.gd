@@ -1,11 +1,5 @@
 extends SceneTree
 
-# The shift board (shift_board.gd, design-v3/FIRST-HOUR.md): what a player's first world 1 runs
-# open. Five scripted profiles, at 0 to 4 finished runs, each saved, reloaded and read the way the
-# trophy wall reads them, show the next unlock; every finished run moves one mark (a stamp or a
-# time card hole); a Brindle mark counts only for the pilot flown; the board's items join a listed
-# table's pool only once opened; the rows validate and the validator catches planted defects.
-
 const ShiftBoard := preload("res://src/core/shift_board.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const AchievementsPage := preload("res://src/ui/achievements_page.gd")
@@ -113,8 +107,6 @@ func _validate_controls() -> void:
 	_t.check("the board refuses an item reward no rung reads", not ShiftBoard.validate(ShiftBoard.RUNGS, grants, TuneRows.ids(), Items.TABLE).is_empty(), "")
 
 
-# A first run that does everything at once stamps every kind of rung: the summary says it as one
-# plain sentence, Clocked In first and not listed twice, the deeds in board order, no stamp word.
 func _one_big_first_run() -> void:
 	var store := _fresh(_path())
 	var bus := GameEvents.new()
@@ -134,8 +126,6 @@ func _one_big_first_run() -> void:
 	bus.free()
 
 
-# Runs 1 to 4 of a new player who flies Sable: a death on the dam, a Warden then a death in the
-# flume, a run that finds nothing new, then Rivet's cage and Brindle's rout. Profile n has n runs.
 func _first_runs() -> void:
 	var path := _path()
 	var store := _fresh(path)
@@ -211,7 +201,6 @@ func _pilot_marks() -> void:
 func _time_card() -> void:
 	var path := _path()
 	var store := _fresh(path)
-	# Stamp the always-reachable rungs first, so the runs below find nothing new.
 	store.earn("ach_d7_salt_skip", 1.0)
 	store.earn("warden_broken", 1.0)
 	var bus := GameEvents.new()

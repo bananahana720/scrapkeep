@@ -4,11 +4,6 @@ const Game := preload("res://src/game.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const T := preload("res://tests/support/t.gd")
 
-# --profile=sitting (SKILL-BAR section 10, B7): all six pilots open on the title, the saved
-# profile file is byte-identical after a run started under the flag, and the flag fires no
-# unlock achievement. The flag is a launch row, so it is set through the same table a
-# command line would use.
-
 var _t := T.new("sitting_profile_test")
 var _game
 var _earned: Array = []

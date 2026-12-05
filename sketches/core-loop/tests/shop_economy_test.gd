@@ -7,23 +7,6 @@ const Items := preload("res://src/build/items.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 const REROLL_BASE: int = Fabricators.COG_PRICES["reroll_base"]
 
-# Moss's workshop economy (DESIGN-V2 section 12), as Rivet, whose sprint and special
-# both recharge:
-#   - entering stocks a visible shelf of three and pauses the difficulty clock, and
-#     Moss greets with his first-visit line;
-#   - short of scrap, a buy spends nothing and Moss says so; a buy adds the part, and a
-#     sold slot stays sold;
-#   - one reroll per visit at its price, then no more;
-#   - charge cells raise max_charges one at a time, cost more each time, and stop at
-#     the shop's cap;
-#   - sell-back refunds half and leaves heft where it was (parts add none under armour); a pattern part stays
-#     welded until run_state can take a part back;
-#   - the hook is locked a heft class up; the talk key walks the six beats, restarts,
-#     never repeats a variation inside a visit, and relents once the ball is heavy
-#     enough, which unlocks the hook and writes "Too heavy for you" to the codex;
-#   - leaving says the leaving bark and restarts the clock; dying after leaving
-#     empty-handed with a shelf part's worth of scrap is what Moss notices next visit.
-
 var _game
 var _build
 var _shop

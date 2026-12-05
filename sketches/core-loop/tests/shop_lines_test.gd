@@ -2,10 +2,6 @@ extends SceneTree
 
 const Shop := preload("res://src/build/shop.gd")
 
-# Moss's lines come only from SOUND-STORY section 8 (its W4 must): every line the shop
-# can say appears there word for word, fits the 12-word bubble, and each of the six
-# beats has at least three variations for every class.
-
 const SOURCE := "res://SOUND-STORY.md"
 const BUBBLE_WORDS := 12
 const CLASSES := ["pylon_engineer", "runner_gunner", "demolitions_caster"]

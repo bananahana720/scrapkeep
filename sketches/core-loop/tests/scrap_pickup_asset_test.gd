@@ -7,18 +7,6 @@ const GLB := "res://assets/models/world_one/scrap_pickups.glb"
 const NAMES := ["BentPlate", "GearSegment", "PipeStub", "BoltCluster"]
 const COG := "Cog"
 const PanelShell := preload("res://src/build/panel_shell.gd")
-# Re-pinned 2026-10-13 (IDENTITY-DET): a caught piece's swirl side now comes from the bot's sign or the
-# field's catch serial instead of its object id; layout, magnet, collection, value and timing unchanged.
-# Re-pinned 2026-10-16 (SCRAP-LEAK): drops fold the oldest loose piece past a cap into the newest; layout, magnet, collection, value and timing unchanged.
-# Re-pinned 2026-10-24 (IL-01 grey panels, #398): step() and clear() also take and clear panel pickups and rib caches; layout, magnet, collection, value and timing unchanged.
-# Re-pinned 2026-11-09 (ruling cd, scrap trail, #650): lay_trail and trail_spots lay a map's trail to the beat, and the fold passes over trail pieces; lay_out, magnet, collection, value and timing unchanged.
-# Re-pinned 2026-11-11 (site markers, map audit unit 4): caches() also gives each rib cache's drop ground, kept from drop_panel; lay_out, magnet, collection, value and timing unchanged.
-# Re-pinned 2026-11-12 (W1-21, models for the cog and the dropped panel): drop_panel draws the panel's kit plate and
-# ground_plate builds it; lay_out, magnet, collection, value and timing unchanged.
-# Re-pinned 2026-11-21 (W45 perf unit 1): step() writes no spin to an uncaught pickup past SPIN_RANGE (120 m);
-# lay_out, magnet, collection, value, timing and every near spin unchanged.
-# Re-pinned 2026-11-21 (W45 perf unit 4): step() skips length() sqrt on uncaught pickups past max(reach, SPIN_RANGE, COLLECT);
-# lay_out, magnet, collection, recovery expiry, value, timing and near spins unchanged.
 const LOGIC_SHA := "76454afb6bbaf0444d5a8d9e15300656005df4d89a0e3a68b98b3ba97af8e45e"
 
 var failures: Array[String] = []
@@ -116,8 +104,6 @@ func _draws(field, recovery := false) -> Dictionary:
 	return variants
 
 
-# W1-21: a cog is the kit's Cog model under a bone rim glow, and a dropped panel is its own kit plate lying flat,
-# never a Godot primitive.
 func _cogs_and_panels(field) -> void:
 	field.clear()
 	field.drop_cogs(Vector3.ZERO, 5)

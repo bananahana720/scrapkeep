@@ -4,15 +4,6 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 
-# --self-play (src/game.gd, tools/self_play.gd): the launched main scene is played by a bot with
-# real ticks (a played game, not test_mode or SimClock) and quits by code: 0 the goal was reached,
-# 1 the run ended first or there was nothing to continue, 2 a bad flag or a missing script
-# (--self-play-script= stands in for a pack without tools/; a film asked for with no display; eyes
-# without keys),
-# 3 a stall (planted: --self-play-plant-stall for the exit detector, --self-play-plant-after-exit
-# for an exit that opens no next stage, --self-play-plant-limit for the driver's limit). Evidence limit: one seed, skipper, headless; the gates trigger of the detector
-# is not exercised, only its timing, line and exit code.
-
 func _initialize() -> void:
 	var t := T.new("self_play_launch_test")
 	var bad_policy := _launch(["--self-play-policy=nope"])
@@ -56,8 +47,6 @@ func _initialize() -> void:
 	t.check("stage 1's exit is announced", text.contains("self-play: stage 1 exit taken at "))
 	t.check("stage 2 is announced with seconds since launch", text.contains("self-play: stage 2 entered at "))
 	t.check("the run finishes with done", text.contains("self-play: done at "))
-	# Saves: the child's own profile holds a self-play-<pid> folder, and nothing of the run sits at
-	# the profile's root (run.json, profile.json), where a player's saves live.
 	var userdata := _find_userdata(run["data"])
 	t.check("the child has an app_userdata folder", userdata != "")
 	var root_files := DirAccess.get_files_at(userdata)
@@ -86,7 +75,6 @@ func _find_userdata(data: String) -> String:
 var _serial := 0
 
 
-# Each child gets its own XDG data, config and cache, as sketch-export.mjs does for its proofs.
 func _launch(extra: Array) -> Dictionary:
 	_serial += 1
 	var base := ProjectSettings.globalize_path("user://").path_join("sp-%d-%d" % [OS.get_process_id(), _serial])

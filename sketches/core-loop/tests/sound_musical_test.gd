@@ -8,8 +8,6 @@ const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const Edges := preload("res://tests/sound_edges_test.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Game-wide musical rack, June's expressive answer phrasing, and synth-band pump pocket.
-
 var t := T.new("sound_musical_test")
 
 
@@ -86,8 +84,6 @@ func _rack_voices() -> void:
 	t.check("every enriched live procedural cue is unshadowed, peak-safe and edge-clean", bad_cues.is_empty(), str(bad_cues))
 
 
-# Warm alto sax check: high-frequency harshness (first-difference RMS / signal RMS) stays well
-# below a harsh unfiltered FM buzz, while keeping healthy fundamental warmth.
 func _sax_warmth() -> void:
 	var sax := Synth.note("lead", 74)
 	var sum_sq := 0.0
@@ -139,9 +135,6 @@ func _music_engine_pump_pocket() -> void:
 	t.check("Warden drop sidechain dips into kick pocket and breathes back cleanly",
 		at_0 >= 0.99 and at_pocket <= 0.40 and at_mid > at_pocket + 0.25 and at_end >= 0.99,
 		"start=%.2f pocket=%.2f mid=%.2f end=%.2f" % [at_0, at_pocket, at_mid, at_end])
-	# Verify render() splits at the hold corner so the flat kick pocket reaches the audio mix
-	# even when rendered in large chunks (comparing single-beat render vs 64-frame chunks after
-	# filter warmup, soloed to pumped layers so the pocket is isolated cleanly).
 	var eng_big := MusicEngine.new()
 	var eng_fine := MusicEngine.new()
 	for e in [eng_big, eng_fine]:

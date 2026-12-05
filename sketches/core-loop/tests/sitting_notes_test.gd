@@ -5,24 +5,7 @@ const SittingNotes := preload("res://src/core/sitting_notes.gd")
 const PlayWatch := preload("res://src/core/play_watch.gd")
 const T := preload("res://tests/support/t.gd")
 
-# --sitting-notes (ruling cg): the build writes down what a player would report while they play.
-# Here a test_mode game carries the notes node by hand (the launch flag is for a launched game):
-#   - a game made without the flag has no notes node;
-#   - the file opens with a start row;
-#   - the ball's move from the title to the run's start is not written as a fall;
-#   - a ball held in one place in play for STUCK_S is written as a stuck row, with its place;
-#   - frames at or over the hitch limit close into one row a burst; shorter frames write nothing;
-#   - F8 writes a mark with the place, and both stick clicks together write one mark, not two;
-#   - every row carries both clocks, and closing the game writes the end row.
-#   - slow frames that never let up are written every BURST_MAX_S, not held until they end.
-# Evidence limit: frame lengths are fed in, so the real frame clock and the cost on a GPU are
-# not measured here.
-# A game-booting file of its own (ruling ca): the notes hang off a whole game (its flow, HUD, run
-# and save folder) stepped from the title into play, which no family test builds.
-
 const SABLE := 0
-# The test map's slopes never let a free ball rest, so the test pins it where it is after
-# PIN_AFTER ticks; the stuck row is waited for, up to STUCK_WAIT_TICKS.
 const PIN_AFTER := 90
 const TITLE_TICKS := 30
 const OFF_MAP := Vector3(0.0, 60.0, 90000.0)
@@ -82,8 +65,6 @@ func _physics_process(_delta: float) -> bool:
 				"%s: %s" % [_notes.path.get_file(), start])
 			_step = 1
 		1:
-			# The notes watch from the title, as in a launched game, so the run's start is seen.
-			# The launched game's title holds the ball off the stage's ground; the old maps here do not, so the test does.
 			_ticks += 1
 			_game.player.body().global_position = OFF_MAP
 			if _ticks < TITLE_TICKS:
@@ -105,8 +86,6 @@ func _physics_process(_delta: float) -> bool:
 			if int(_notes._watch.counts.get("stuck", 0)) == 0 and _ticks < STUCK_WAIT_TICKS:
 				return false
 			var stuck: Array = _of("stuck")
-			# The frames below are fed by hand: stop the node's own frame clock and close any burst a
-			# real slow frame left open, so the counts that follow are the test's alone.
 			_notes.set_process(false)
 			_notes.frame(0.0, 1.0e9)
 			var hitches_before: int = _notes.hitches
@@ -131,7 +110,6 @@ func _physics_process(_delta: float) -> bool:
 
 func _hitches() -> void:
 	var before: int = _of("hitch").size()
-	# Three long frames 20 ms apart, a short frame, then quiet: one burst. A second burst a second later.
 	_notes.frame(40.0, 100.00)
 	_notes.frame(26.0, 100.03)
 	_notes.frame(120.0, 100.15)
@@ -147,8 +125,6 @@ func _hitches() -> void:
 	_notes.frame(7.0, 102.10)
 	var two: Array = _of("hitch")
 	_t.check("a frame at the limit a second later is its own row; shorter frames write none", two.size() == before + 2 and int(two[-1]["frames"]) == 1, "%d rows" % two.size())
-	# Slow frames with no let-up (a 40 ms frame every 40 ms for 6 s): a row every BURST_MAX_S, so a
-	# crash in the middle keeps what came before.
 	var at := 110.0
 	while at < 116.0:
 		_notes.frame(40.0, at)

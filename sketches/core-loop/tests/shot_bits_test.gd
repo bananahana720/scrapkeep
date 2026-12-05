@@ -10,29 +10,6 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
 const T := preload("res://tests/support/t.gd")
 
-# SI4 shot bits (W13-INTEGRATION-3.md, SI4; comps/isaac/items-and-synergies.md:89,
-# TADR-008 line 24: a closed table, no framework). Each part adds zero to two bits from
-# a closed set of five (pierce, bounce, split, pull, heat); a shot carries the OR of its
-# parts' bits, capped at three; child bolts copy the set; one table row per bit holds
-# its colour, its sound and its rule, so sight and sound read one record.
-#
-# (a) the closed set: five names, five distinct powers of two.
-# (b) the table: every bit has a palette colour (never HAZARD), a baked sound and a rule;
-#     colours and sounds are distinct; a bit's tell reads colour and sound off one row;
-#     a planted row missing its sound is refused.
-# (c) the pair table: every pair of distinct bits has a declared outcome; removing one
-#     planted pair makes it unspecified.
-# (d) parts: every live part carries 0 to 2 bits; a planted three-bit row is trimmed.
-# (e) the OR and the cap: union, idempotent copies, order of held parts, a fourth bit
-#     dropped and reported.
-# (f) children copy the set (bolts.gd), and a bolt fired with no set carries none.
-# (g) 10,000 random 6-part builds drawn through Parts.roll: zero unspecified pairs, at
-#     least 30% reach 3 bits, at most 3 bits per shot; the same seed gives the same
-#     numbers.
-# (h) the worst build's bit work for a full live pool stays inside the frame budget.
-# (i) set operations only: no equality on a set in shot_bits.gd or bolts.gd, with a
-#     planted control.
-
 const MODULE := "res://src/build/shot_bits.gd"
 const BOLTS := "res://src/combat/bolts.gd"
 const BUILDS := 10000
@@ -40,15 +17,9 @@ const BUILD_SIZE := 6
 const OFFER_SIZE := 2
 const SEED := 1
 const SHARE3_TARGET := 0.30
-# The frame budget as work, not wall time (sketch-lint L1): per live bolt a tick the bit
-# layer reads one tell per bit and one pair row per pair, so a full pool of the worst
-# build reads at most MAX_LIVE * (3 + 3) rows, however many parts are held.
 const READS_PER_BOLT_CAP := 6
 const LONG_BUILD := 20
-# A runtime script error aborts a check function without failing the run, so every
-# check must report: fewer than this many verdicts is itself a failure.
 const EXPECTED_REPORTS := 11
-# An equality or inequality on a set-named value: a line naming bits or mask with == or !=.
 const SET_EQUALITY := "(bits|mask)[A-Za-z_\\]\\)\"]*\\s*[!=]=|[!=]=\\s*[A-Za-z_.]*(bits|mask)"
 
 var _t := T.new("shot_bits_test")
@@ -117,7 +88,6 @@ func _check_table() -> void:
 	_t.check("one table: colour, sound and rule per bit", bad.is_empty() and S.TABLE.size() == 5
 		and colors.size() == 5 and sounds.size() == 5 and S.table_problems(S.TABLE).is_empty(),
 		"%d rows, %d distinct colours, %d distinct sounds, problems %s" % [S.TABLE.size(), colors.size(), sounds.size(), bad])
-	# Sight and sound paired: each tell is read off the one row for its bit.
 	var unpaired: Array = []
 	var tells: Array = S.tells(S.ALL)
 	for tell in tells:
@@ -278,9 +248,6 @@ func _check_compose() -> void:
 
 
 func _check_frame_budget() -> void:
-	# The bit layer's per-tick work for the worst build at a full pool: every live bolt
-	# spawns a child that copies the set, and every child's tells and pairs are read.
-	# A 20-part build of every bit must cost no more than the worst 6-part build.
 	var Bolts: Script = load(BOLTS)
 	var worst: int = get_meta("worst", S.ALL)
 	var long_masks: Array = []
@@ -288,7 +255,6 @@ func _check_frame_budget() -> void:
 		long_masks.append(S.bit(S.NAMES[i % S.NAMES.size()]))
 	var long_bits: int = S.shot(long_masks)["bits"]
 	var reads := {}
-	# The positive control: the raw OR of the long build, uncapped, must overrun the cap.
 	for build in [["worst", worst], ["long", long_bits], ["uncapped", S.ALL]]:
 		var parent := {"origin": Vector3.ZERO, "dir": Vector3.FORWARD, "speed": 40.0, "bits": build[1]}
 		var n := 0

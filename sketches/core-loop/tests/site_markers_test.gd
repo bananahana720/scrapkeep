@@ -1,33 +1,5 @@
 extends SceneTree
 
-# Site markers (map audit unit 4, src/presentation/site_markers.gd): a smoke plume over each waiting rib cache, each
-# caged pilot not yet freed and the rogue site while its machine sleeps.
-#
-# 1. Which sites get a plume: a waiting cache, an unspent cage and an unwoken rogue do; a taken cache, a spent cage and a
-#    woken rogue (its plan emptied) do not. sync puts up and takes down plumes to match; a plume whose site is done
-#    fades out over LEAVE_S (the rogue wakes 63 m out, at full strength) and goes, and a stage change takes every plume
-#    down at once, fading ones too. A cache plume stands on the ground under its panel, a deck if the panel is on one.
-# 2. The distance rule: nothing inside GONE_M (the plume never stands over what it marks) or past FAR_GONE_M (inside the
-#    700 m far plane), full between FULL_M and FAR_FULL_M. Planted: a rule with no near fade fails the 6 m line.
-# 3. The colour law (LEGIBILITY section 1): each smoke shade sits at least COLOUR_GAP (CIE76) from every colour that
-#    means something, so a plume borrows no role. Sand and charcoal are the neutral inks (sand is the rib cache column's
-#    own colour, charcoal a machine's steel); the smoke sits near them on purpose and is told from a pickup's column by
-#    shape and motion, which the PC film judges. Planted: a smoke row tinted amber fails the same function.
-# 4. Sight (map standard point 10a, "sight share per marker top"): on each world 1 park, for each fixed marked site
-#    (both rogue sites and every cage), the open 25 m grid cells between FULL_M and FAR_FULL_M of the site that see
-#    the plume's body (SIGHT_SHARE of its height, below the top where the smoke has thinned out) over the baked ground,
-#    at least SIGHT_MIN. Each prints `MAPCHECK <map> marker_sight <site> ...`.
-#    Planted: a plume sunk 400 m into the ground fails. Rib cache spots are drawn per run, so they are not in this read.
-# 6. The furnace column (hand-overs audit T6): Brindle's bowl stands one on the world's last stage until its launch, and
-#    no other boss, stage or state does. It has no far fade and past PULL_M is drawn pulled in along the eye's ray at the
-#    share that keeps its pixels. Its glow is the bowl melt's colour, held to the melt's hue line. In the game it stands on park_flume, past the exit
-#    gate where the launch lands, and not on park_dam; it leaves while the run is in the boss. A map with no exit row
-#    stands none (the bowl would fall back over the beacon). Its near fade ends before the gate in front of it. Sight:
-#    its body is seen from at least FURNACE_SIGHT_MIN of park_flume's open cells. Planted: drawn as a near kind it shows
-#    nothing from the drop-in; sunk 400 m it fails the sight line.
-# 5. In the game: the park table's stage 1 (park_dam) stands a plume over Rivet's cage and one over the drawn rogue
-#    site, and one over each rib cache the build placed; freeing the cage takes its plume down.
-
 const T := preload("res://tests/support/t.gd")
 const SiteMarkers := preload("res://src/presentation/site_markers.gd")
 const Sight := preload("res://tests/park_landmark_sight_test.gd")
@@ -43,7 +15,6 @@ const SIGHT_MIN := 0.5
 const SIGHT_SHARE := 0.6
 const CELL_M := 25.0
 const BAKE_CELLS := 800
-# The furnace column's sight read: every open cell of park_flume out to this far (the map is 1600 m across).
 const FURNACE_REACH_M := 1600.0
 const FURNACE_SIGHT_MIN := 0.5
 
@@ -126,7 +97,6 @@ func _which_sites() -> void:
 	root.add_child(holder)
 	var item := Node3D.new()
 	holder.add_child(item)
-	# A panel on a deck at 5.0 over ground the terrain reads lower: the deck is what the plume stands on.
 	item.global_position = Vector3(10.0, 6.2, 20.0)
 	var scrap := FakeScrap.new()
 	scrap.items = [item]
@@ -174,7 +144,6 @@ func _which_sites() -> void:
 		and (first.material_override as ShaderMaterial).shader == shared.shader
 		and (first.material_override as ShaderMaterial).get_shader_parameter("puffs") == shared.get_shader_parameter("puffs"))
 
-	# The cache is taken, the cage freed, the rogue wakes: every plume goes.
 	scrap.items = []
 	waiting.spent = true
 	world.rogue_plan = {}
@@ -184,7 +153,6 @@ func _which_sites() -> void:
 	t.eq("sync takes every plume down", markers.views.size(), 0)
 	t.eq("a sync with no fade leaves nothing fading", markers.leaving.size(), 0)
 
-	# Each plume's foot is where it was asked to stand, and a near eye hides it.
 	markers.sync(list)
 	markers.fade_for(Vector3(104.0, 5.0, 100.0))
 	for view: MeshInstance3D in markers.views.values():
@@ -195,7 +163,6 @@ func _which_sites() -> void:
 			t.check("an eye 120 m from the cache shows its plume", view.visible)
 			t.eq("at 120 m a plume keeps its true size", view.scale, Vector3.ONE)
 
-	# The rogue wakes with the eye 63 m out: its plume fades out over LEAVE_S, not in one frame.
 	var eye := Vector3(104.0, 5.0, 159.0)
 	markers.fade_for(eye)
 	var rogue: MeshInstance3D = markers.views["rogue:dam_mb_mid"]
@@ -208,14 +175,12 @@ func _which_sites() -> void:
 	t.check("half way out it shows half its share", is_equal_approx(mid, 0.5 * SiteMarkers.near_alpha(63.0)), "%.3f" % mid)
 	markers.leave(SiteMarkers.LEAVE_S * 0.6)
 	t.check("past LEAVE_S it is gone", not markers.leaving.has(rogue) and rogue.is_queued_for_deletion())
-	# Planted: the same wake with no fade drops the plume in one frame.
 	markers.sync(list)
 	markers.fade_for(eye + Vector3.ONE)
 	world.rogue_plan = {}
 	markers.sync(SiteMarkers.sites(world, scrap, terrain))
 	t.check("planted: a sync with no fade drops the plume at once", markers.leaving.is_empty() and not markers.views.has("rogue:dam_mb_mid"))
 
-	# A new stage takes every plume down at once, fading ones too, and reads its own sites on the next frame.
 	world.rogue_plan = {"kind": "rogue_crane", "site": "dam_mb_mid", "at": Vector2(104.0, 96.0), "radius_m": 38.0, "trigger_m": 63.0}
 	markers.sync(SiteMarkers.sites(world, scrap, terrain))
 	markers.fade_for(eye + Vector3.ONE * 2.0)
@@ -227,7 +192,6 @@ func _which_sites() -> void:
 	t.check("entering a stage also clears visited state", markers.visited_sites().is_empty())
 	t.eq("and reads the new stage's sites on the next frame", markers._clock, 0.0)
 
-	# An eye that has not moved redraws nothing; one that has, does.
 	markers.sync(list)
 	markers.fade_for(eye)
 	var cache_view: MeshInstance3D = null
@@ -277,7 +241,6 @@ const MEANING := {"amber": Palette.AMBER, "hazard": Palette.HAZARD, "slate": Pal
 	"brass": Palette.BRASS, "ancient": Palette.ANCIENT, "cobalt": Palette.COBALT}
 
 
-# [gap, nearest]: the CIE76 distance from tint to the nearest colour that means something (the live colour included).
 static func worst_gap(tint: Color) -> Array:
 	var worst := [INF, ""]
 	var meaning: Dictionary = MEANING.duplicate()
@@ -300,8 +263,6 @@ func _colour_law() -> void:
 	planted["tint"] = Palette.AMBER.lerp(Palette.SAND, 0.2)
 	var pw := worst_gap(planted["tint"])
 	t.check("planted: a cache row tinted near amber fails the colour law", pw[0] < COLOUR_GAP, "%s at %.1f" % [pw[1], pw[0]])
-	# The furnace glow is slag light, held to the bowl melt's own rule (arena_bowl_yard.gd): gold of MELT_MIN_HUE, so it
-	# never takes the live slag's or HAZARD's red-orange. Planted: HAZARD fails it.
 	var hue := SiteMarkers.FURNACE_GLOW.h * 360.0
 	t.check("the furnace glow sits on the gold side of the melt's hue line", hue >= Yard.MELT_MIN_HUE and hue < 60.0, "%.1f" % hue)
 	t.check("planted: HAZARD fails the melt's hue line", Palette.HAZARD.h * 360.0 < Yard.MELT_MIN_HUE)
@@ -345,7 +306,6 @@ func _furnace() -> void:
 	t.eq("no foot on a map with no exit row (the bowl falls back over the beacon)", SiteMarkers.furnace_foot(NoExitTerrain.new(), 2), null)
 
 
-# The fixed marked sites of a park: [{id, kind, at: Vector2}].
 static func fixed_sites(map_id: String, park: Dictionary) -> Array:
 	var out := []
 	for s in RogueDirector.read_sites(map_id).get("miniboss_sites", []):
@@ -355,7 +315,6 @@ static func fixed_sites(map_id: String, park: Dictionary) -> Array:
 	return out
 
 
-# {share, counted}: open cells between FULL_M and FAR_FULL_M of at that see a point height_m over its ground.
 static func marker_sight(ground: PackedFloat32Array, holes: PackedByteArray, at: Vector2, height_m: float,
 		inner := SiteMarkers.FULL_M, reach := SiteMarkers.FAR_FULL_M) -> Dictionary:
 	var top := Vector3(at.x, Sight.height(ground, at.x, at.y) + height_m, at.y)
@@ -402,9 +361,6 @@ func _sight() -> void:
 				t.check("planted: a plume sunk 400 m fails the sight line", sunk["share"] < SIGHT_MIN, "%.4f" % sunk["share"])
 
 
-# The furnace column from across park_flume (transitions audit T6, sight share): the open 25 m cells from its near range
-# out to FURNACE_REACH_M that see its body over the baked ground. The pulled column covers the pixels of the true one,
-# so the ray runs to the true top. Planted: the column sunk 400 m fails.
 func _furnace_sight(foot: Vector2) -> void:
 	var tool: GDScript = load(Sight.GRAPH_TOOL)
 	var bake: Dictionary = tool.load_bake("%s/park_flume" % Sight.OUT_DIR)
@@ -487,7 +443,6 @@ func _in_game() -> void:
 		for i in 30:
 			await physics_frame
 		t.check("and stands again back on the stage", markers.views.has("furnace"))
-	# Leaving the stage for the arena takes every plume down on the same tick, not up to a read later.
 	game.events.stage_content_cleared.emit("test")
 	t.eq("clearing the stage's content takes every plume down at once", markers.views.size(), 0)
 	game.free()

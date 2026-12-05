@@ -6,20 +6,11 @@ const SkillBand := preload("res://tools/skill_band.gd")
 const PostureSweep := preload("res://tools/posture_sweep.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Challenge lane unit C1 (DECISIONS section 5): the skill bands. The unit half checks the table's
-# interpolation, the read roll and the verb gates. The identity half is the calibration claim that
-# existing persona results do not move at Expert: three policies on two seeds run once with no band
-# and once with --band=expert must leave equal rows, bar the fields that are wall time, the run id
-# or the band's own record. The contrast half checks the Novice's hands (no kit casts, no ultimate, no bites)
-# and reports one seed's hull lost per band; one run's hull does not order the bands (ruling bi).
-
 const POLICIES := ["skipper", "completionist", "camper"]
-# Tally's weapon is the card hand; a band must not take her throws away.
 const TALLY := "tally"
 const SEEDS := [1, 2]
 const TICKS := 9000
 const WALL_S := 900.0
-# The fields allowed to differ between a banded and an unbanded row.
 const IGNORED := ["wall_seconds", "run_id", "band", "comic_page"]
 
 
@@ -71,7 +62,6 @@ func _unit(t) -> void:
 		"rate %.3f, chance %.3f" % [rate, learner.read_chance])
 	var again = SkillBand.make("learner", 1, 7)
 	t.check("a tell's answer is stable and the stream replays", again.reads(5) == learner.reads(5) and again.reads(5) == again.reads(5))
-	# A typo plays the Expert; the refusal is recorded quietly here, so no ERROR line reaches the smoke.
 	SkillBand.quiet = true
 	var fallback = SkillBand.make("nonesuch", 1, 7)
 	SkillBand.quiet = false
@@ -118,7 +108,6 @@ func _runs(t) -> void:
 	print("[report] tally seed 1 shots: plain %d, novice %d" % [int(rows["tally-1-plain"].get("shots", 0)), tally_shots])
 	t.check("tally novice still throws cards", rows["tally-1-novice"].get("class") == "tally" and tally_shots > 0,
 		"class %s, shots %d" % [rows["tally-1-novice"].get("class"), tally_shots])
-	# The Novice has no slot casts, no ultimate presses, no active presses and no harpoon or latch bites.
 	for label in ["skipper-1-novice", "tally-1-novice"]:
 		var row: Dictionary = rows[label]
 		var casts: Dictionary = row.get("slot_casts", {})
@@ -143,14 +132,6 @@ func _runs(t) -> void:
 	print("[report] skipper seed 1 evasions: expert %d, novice %d, learner %d; outcomes expert %s, novice %s, learner %s" % [
 		_evasions(rows["skipper-1-expert"]), _evasions(rows["skipper-1-novice"]), _evasions(rows["skipper-1-learner"]), rows["skipper-1-expert"].get("outcome"),
 		rows["skipper-1-novice"].get("outcome"), rows["skipper-1-learner"].get("outcome")])
-	# Evasions count the tells that threatened the ball, which a worse dodger meets more of (it
-	# stands in more of them), so they do not order the bands, and one run's hull does not either.
-	# 2026-11-08 (invariants thread, ruling bi, #619 seed streams): the "novice loses at least as much
-	# hull as expert" check is now a report. Skipper seed 1 expert, same tree, two runs side by side:
-	# 18.0 and 0.0 hull lost, so the order was a coin flip (the owed skill_band flip). Over seeds 1 to 6
-	# novice >= expert held 5 of 6 before #619 and 3 of 6 after; summed hull, novice 51 / expert 25
-	# before and 55 / 66 after. The bands' order is read where it is stable: clear rates over many
-	# seeds in the gate's band reads (W1 Novice <= 42 percent, rulings ab and bk), not one run here.
 	var hull_expert := float(rows["skipper-1-expert"]["max_hp"]) - float(rows["skipper-1-expert"]["min_hp"])
 	var hull_novice := float(rows["skipper-1-novice"]["max_hp"]) - float(rows["skipper-1-novice"]["min_hp"])
 	print("[report] skipper seed 1 hull lost: expert %.1f, novice %.1f" % [hull_expert, hull_novice])

@@ -12,14 +12,6 @@ const StageDefs := preload("res://src/core/stage_defs.gd")
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
 const ActiveOffers := preload("res://src/combat/actives/active_offers.gd")
 
-# The slice table names twelve parts (SliceDefs.PARTS) and every source offers only those:
-# the shop shelf and its reroll, a reward gate, a vault, a fabricator, a cracked cache and an
-# activity. Each source is its real call, drawn 200 times on seeds 1 to 200. The same draws
-# on the default table reach parts outside the twelve, which is the control: the check can
-# fail. Then every kept synergy has both its parts in the twelve for each of the three
-# pilots, and the list is twelve real distinct ids with at least two parts that hit harder
-# and at least two at each rarity a slice source draws.
-
 const DRAWS := 200
 const SOURCES := ["shelf", "reroll", "gate", "vault", "fabricator", "cache", "activity"]
 
@@ -50,7 +42,6 @@ func _physics_process(_delta: float) -> bool:
 	return true
 
 
-# Every part id one source offers over DRAWS seeds, as {source: [ids]}.
 func _draw() -> Dictionary:
 	var shop = _game.ctx.build_module().shop
 	var class_id: String = _game.ctx.run.class_id()
@@ -75,8 +66,6 @@ func _draw() -> Dictionary:
 	return out
 
 
-# Re-pinned 2026-10-24 (#445, actives on by default): the shelf also sells actives (active_offers.gd),
-# which are not parts, so an offer of a known active is not outside the twelve.
 func _outside(ids: Array) -> Array:
 	return ids.filter(func(id): return not id in SliceDefs.PARTS and not _is_active(id))
 
@@ -107,8 +96,6 @@ func _sources() -> void:
 		shop.leave()
 	_t.check("slice top shelf never repeats a shelf part or holds an empty id", repeats == 0 and empty_ids == 0,
 		"%d visits: %d repeats, %d empty ids" % [DRAWS, repeats, empty_ids])
-	# 2026-10-04: the default table takes the alpha ruleset, so it no longer reaches parts outside
-	# the twelve; the control is an unfiltered table (null), which still does.
 	Synergies.set_table(null)
 	var base := _draw()
 	for source in SOURCES:

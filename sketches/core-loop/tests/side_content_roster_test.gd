@@ -1,14 +1,9 @@
 extends SceneTree
 
-# Rule: every alpha zone has a combat challenge, a contraption/cache secret, and
-# exactly one camp paying a real part allowed by the live stage table. Pending
-# zones name their completion unit and may waive only the listed missing category.
 const Game := preload("res://src/game.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Activities := preload("res://src/world/activities.gd")
 
-# 2026-10-04: SC2/SC3 own only Reach. The rescue site another writer adds does not
-# supply Spillway's missing challenge or secret. SC4 is a proposed coordinator assignment.
 const PENDING := {
 	"1-1": {"name": "Spillway: the top shelf", "unit": "SC4 (proposed Spillway challenge and secret)",
 		"missing": ["combat challenge", "contraption or cache secret"]},
@@ -82,7 +77,6 @@ func _run() -> void:
 		var map = _game.ctx.terrain.map_for(stage)
 		var errors := _errors(map)
 		if SIDE_CONTENT_PENDING.has(String(row["map"])):
-			# 2026-10-04 (wave 9): greybox zone, its side content lands in wave 10.
 			print("[skip %s: %s] greybox map %s; side content pending wave 10" % [key, row["name"], row["map"]])
 			continue
 		if String(row["name"]).contains("placeholder"):
@@ -124,8 +118,6 @@ func _negative_cases(map) -> void:
 		if site.id == "enemy_camp":
 			site.pay.named = "not_a_part"
 	_report("unknown camp part fails guard", "camp reward in play" in _errors(map), str(_errors(map)))
-	# 2026-10-16 (wave 14 merge check): the excluded part is the first catalogue row not in play,
-	# not a named one; SQ19b put glide_vane, the old fixture, on the alpha list.
 	var excluded := ""
 	for id in Parts.rows():
 		if not _game.ctx.stages.part_in_play(id):

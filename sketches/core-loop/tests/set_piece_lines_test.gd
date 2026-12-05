@@ -6,10 +6,6 @@ const SourceScan := preload("res://tests/support/source_scan.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const TreeCard := preload("res://src/ui/tree_card.gd")
 
-# The depth-3 and depth-4 card line reader (SKILL-BAR section 12, item 5), wave P-B unit B6
-# fix round, 2026-10-11. The shipped table is empty until the P-C units fill it, so the reader
-# is exercised on a stand-in table. Evidence limit: the lookup, not the tree card drawing it.
-
 const PILOTS := ["Sable", "Rivet", "Kest", "Tarn", "Tally", "Cannon"]
 
 
@@ -34,9 +30,6 @@ func _initialize() -> void:
 	t.eq("7 the shipped table reads empty for an unseeded node", Cards.set_piece_line(by_swap), "")
 	t.eq("8 the reader takes no flag; the node's own effect shows on or off",
 		[Cards.effect_line(by_swap, true, true), Cards.effect_line(by_swap, false, true)], ["own", "own"])
-	# 2026-10-12 (W13 coordinator): framework knob lines are shared and pilot-neutral; a pilot's
-	# "<pilot>:<knob>" line wins for the pilot the card is offered to. Before, every pilot's ult_volley
-	# card read Tarn's rake.
 	var own := {"ult_pins": "Pins last longer.", "x:ult_pins": "Pins hold the whole crew."}
 	t.eq("9 a pilot's own knob line wins over the shared one",
 		[Cards.set_piece_line({"knob": {"ult_pins": 2.0}}, own, "x"), Cards.set_piece_line({"knob": {"ult_pins": 2.0}}, own, "y"), Cards.set_piece_line({"knob": {"ult_pins": 2.0}}, own)],
@@ -52,7 +45,6 @@ func _initialize() -> void:
 				break
 	t.eq("10 shipped ult_volley lines: Tarn rakes, the others read the shared line", volley,
 		{"tarn": "Ultimate rakes wider or grabs more.", "remembered_cannon": "Ultimate strikes one more each beat.", "demolitions_caster": "Ultimate strikes one more each beat."})
-	# The pick screen hands the card its pilot (tree_pick.gd open() passes class_id).
 	var card := TreeCard.new(tarn_node, "key_1", Color.WHITE, 4, false, false, Cards.SET_PIECE_LINES, "tarn")
 	t.eq("11 a Tarn card shows Tarn's own line", card.set_piece_text(), "Ultimate rakes wider or grabs more.")
 	card.free()

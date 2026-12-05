@@ -8,17 +8,6 @@ const Synth := preload("res://src/presentation/synth.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Registry := preload("res://tests/support/content_registry.gd")
 
-# W1-41: every heard sound that two or more player facts share is named here, with its reason, so
-# no new share slips in unnoticed. W1-42: the five fight facts that had no sound of their own now
-# have one no other row hears. Cue choices are read from the row tables, not from a listen.
-#
-# What counts: every row in every event_kinds.gd table that names `sound` or `sound_next`, heard
-# through Rows.heard (so a baked sound_next wins). A row is left out when it is not a player fact:
-# priority 0 (bookkeeping) or a heard sound of "" or none. A row with no priority key (the state and
-# line rows) counts. A share of a hazard-coloured row with an amber one (a risk with a reward) is
-# never allowed, and is not on the list below: it must be split.
-
-# sound -> {count, why}. count is how many counted rows hear it today; a row joining a share raises it.
 const SHARED := {
 	"beacon_hum": {"count": 3, "why": "one rising hum for a charge climbing: the beacon, a weak point opening and a vent venting (the gauge has its own climb since wave 44)"},
 	"found_chime": {"count": 16, "why": "the find chime for a small paid or opened thing (an activity done, a route opened, a lap ended); all rewards"},
@@ -43,7 +32,6 @@ const SHARED := {
 	"threat_tick": {"count": 3, "why": "a small hazard coming: the quiet warning for a ground or ceiling hazard with no grind of its own; all risks"},
 	"threat_whistle": {"count": 2, "why": "an incoming hit's whistle for the hazards with no family tone of their own; all risks"},
 	"slam_boom": {"count": 2, "why": "a heavy landing with no family sound of its own, and the harpoon smash; one heavy impact"},
-	# Wave 44: each hazard family's own warning and landing, heard by every row of that family.
 	"rock_grind_dust_hiss": {"count": 5, "why": "ground or roof about to give (a slump, a crust crack, a trestle, cinders, a cave-in): one grind and dust hiss; all risks"},
 	"rockfall_boom": {"count": 4, "why": "ground or roof coming down (a slump, a crust crack, a trestle, a cave-in): one rockfall; all risks"},
 	"fleet_falling_pure": {"count": 2, "why": "the Fleet's falling warning for its two drops, the barge and the zipline; both risks"},
@@ -86,7 +74,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# {rows: how many rows counted, by: {sound: [{name, color}]}} over every constant table of rows, plus extra rows.
 func _counted(extra: Dictionary) -> Dictionary:
 	var by := {}
 	var rows := 0
@@ -120,7 +107,6 @@ func _is_reward(color) -> bool:
 	return color in [Palette.AMBER, "amber"]
 
 
-# The share failures: a share not on the list, a share bigger than its entry, and a risk shared with a reward.
 func _failures(by: Dictionary) -> Array:
 	var out := []
 	for sound in by:
@@ -150,7 +136,6 @@ func _shares(by: Dictionary) -> void:
 	_t.check("share list: the loop ran over every entry", listed == SHARED.size() and listed >= 30, str(listed))
 
 
-# A test-only copy of a row joins a listed share, and a copy of a hazard row joins an amber row's sound.
 func _planted() -> void:
 	var land: Dictionary = EventKinds.ROWS["landed"].duplicate()
 	var planted := _failures(_counted({"PLANTED:landed_copy": land}).by)
@@ -167,7 +152,6 @@ func _planted() -> void:
 	_t.check("planted: a second row hearing a new sound is named", shared_new.size() == 1 and "drop_thud" in shared_new[0] and "PLANTED:thud_twin" in shared_new[0], str(shared_new))
 
 
-# Each of the five facts and the beacon's two rows hear a sound nothing else hears.
 func _five() -> void:
 	var by: Dictionary = _counted({}).by
 	var looped := 0

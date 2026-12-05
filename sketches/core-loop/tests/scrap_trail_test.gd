@@ -1,21 +1,5 @@
 extends SceneTree
 
-# Scrap on the beat along the floor line of the dam and the flume (ruling cd, Andrew 9 Nov 2026): one piece every 9.8 m
-# of ground rolled, two beats at the 14 m/s cruise at 172 BPM, in eight-piece phrases with four empty beats between,
-# from the drop-in to the Warden's engage ring; no gears and no fabricator hoops.
-#   lay-out   scrap_field.gd trail_spots on made ground: the spacing, the phrases and the rest on the flat; the same
-#             rolled distance up a slope; no piece on a ledge's face and none in a gap, with the beat kept; a phrase the
-#             line ends inside left out; the same answer twice, with no rng to draw.
-#   maps      park_map.gd scrap_trail for the dam and the flume: the line's floor row, from the spawn through the camp to
-#             the engage ring, a gap for each built kicker the line crosses; scrap_lines stays empty (fabricators stand on scrap
-#             lines, and the ruling is no hoops); the other parks and a floor line with no scrap row carry no trail.
-#   schema    park_schema.gd validate_lines takes the scrap row, and a planted bad row turns it red.
-#   fold      drops past the scrap cap fold into each other and leave the trail's pieces where they were laid.
-#   ladder    the real field's magnet and the real scrap streak, stepped at 90 ticks a second with the ball rolling a
-#             flat trail: at cruise (and at 10 m/s) each phrase climbs rungs 0 to 7 and the next starts at 0 again; at a
-#             7 m/s walk nothing climbs (the planted control: the window is what carries the run).
-# The real stages are park_scrap_trail_test's.
-
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
@@ -57,7 +41,6 @@ static func _line(length: float, extra := {}) -> Dictionary:
 
 func _lay_out() -> void:
 	var flat := func(_x: float, _z: float) -> float: return 0.0
-	# 400 m: beats 1 to 40. Phrases on beats 1-8, 13-20 and 25-32; beats 37-40 start a phrase the line ends inside.
 	var spots := ScrapField.trail_spots(_line(400.0), flat)
 	t.eq("400 m of flat line lays three whole phrases", spots.size(), 24)
 	var steps := []
@@ -77,7 +60,6 @@ func _lay_out() -> void:
 	t.near("up a 30% slope the pieces are still 9.8 m of ground apart", spots[0].distance_to(spots[1]), SPACING, 0.01)
 	t.near("and each stands on the ground", spots[3].y, spots[3].z * 0.3, 0.001)
 
-	# A 20 m ledge whose face is the step from z 29 to 30: beat 3 (29.4 m) would stand on it.
 	var ledge := func(_x: float, z: float) -> float: return 0.0 if z < 29.5 else -20.0
 	spots = ScrapField.trail_spots(_line(400.0), ledge)
 	var on_face := spots.filter(func(s: Vector3) -> bool: return s.z > 29.0 and s.z < 30.99)
@@ -105,7 +87,6 @@ func _maps() -> void:
 		t.near("%s: and ends on the engage ring" % id, points[-1].distance_to(map.beacon), map.reach_m, 0.01)
 		var camp: Vector2 = ParkMap.place_of(map.park, WORLD_1[id])
 		t.check("%s: it leads through the camp" % id, camp in points, str(camp))
-		# The dam's kickers are stamped into the ground; the flume's line crosses four plate kickers.
 		var gaps: Array = trail["gaps"]
 		t.check("%s: a gap for each built kicker the line crosses" % id,
 			gaps.size() == GAPS[id] and gaps.all(func(g: Array) -> bool: return g[1] > g[0]), str(gaps))
@@ -130,7 +111,6 @@ func _schema() -> void:
 				errors.any(func(e: Dictionary) -> bool: return e["id"] == "floor.scrap"), str(errors))
 
 
-# The rungs each pickup rang, as the audio's _on_scrap bumps them, over a flat 400 m trail rolled at `speed`.
 func _rungs(speed: float) -> Array:
 	var field = ScrapField.new()
 	root.add_child(field)
@@ -149,7 +129,6 @@ func _rungs(speed: float) -> Array:
 	return rungs
 
 
-# A long fight's drops fold the oldest loose pieces (SCRAP-LEAK); the trail is laid first, so it is the oldest.
 func _fold() -> void:
 	var field = ScrapField.new()
 	root.add_child(field)

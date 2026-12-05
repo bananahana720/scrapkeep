@@ -5,12 +5,6 @@ const RunTier := preload("res://src/core/run_tier.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
-# W1-60 (Andrew 12 Nov 22:06Z): in the sitting launch, beating world 1's boss ends the run won,
-# with its summary, the first win and HARD rung 1, instead of rolling on into the Dig. Without
-# the launch option the run goes on into world 2 as before, which is what bots and bands measure.
-# Driven through the victory card's real timeout (flow.physics_step) on a two-world double, so
-# the check holds for any table whose world 1 is not its last.
-
 const DT := 1.0 / 90.0
 
 
@@ -32,7 +26,6 @@ func _initialize() -> void:
 
 
 func _physics_process(_delta: float) -> bool:
-	# The achievement listener joins the bus on the game's first physics frame (game.gd).
 	if _game.flow == null or not _game._progress_ready or _started:
 		return false
 	_started = true
@@ -50,7 +43,6 @@ func _start_run() -> void:
 	_game.flow.choose_class(0)
 
 
-# World 1's boss falls: the victory card shows, then its timer runs out.
 func _beat_world_one_boss() -> void:
 	var flow = _game.flow
 	_game.ctx.run.stage = _game.ctx.stages.last_of(1)
@@ -72,7 +64,6 @@ func _run() -> void:
 	earned.apply_args(PackedStringArray(["--profile=sitting-earned"]))
 	_t.eq("the earned sitting launch names world 1 too", earned.final_world(), 1)
 	_t.eq("a plain launch names none", Tuning.new().final_world(), 0)
-	# A played game ends at world 1 too while the later worlds are parked; a flag on the line still wins.
 	var played := Tuning.new()
 	played.end_players_run_at_world_one(played.apply_args(PackedStringArray([])))
 	_t.eq("a played plain launch names world 1", played.final_world(), 1)
@@ -80,7 +71,6 @@ func _run() -> void:
 	whole.end_players_run_at_world_one(whole.apply_args(PackedStringArray(["--final-world=last"])))
 	_t.eq("a played launch that asks for the whole table keeps it", whole.final_world(), 0)
 
-	# Flag off: today's run into world 2.
 	_t.check("flag off: world 1's end does not end the run", not flow.run_ends_after(stages.last_of(1)), "")
 	_t.check("flag off: the table's last stage still does", flow.run_ends_after(stages.COUNT), "")
 	_t.eq("flag off: the summary counts the whole table", flow.run_stage_count(), stages.COUNT)
@@ -89,7 +79,6 @@ func _run() -> void:
 	_t.eq("flag off: the run goes on into world 2", stages.world_of(_game.ctx.run.stage), 2)
 	_t.check("flag off: no summary", flow.state != flow.SUMMARY and _ended.is_empty(), "state %d, ended %s" % [flow.state, _ended])
 
-	# Flag on: the sitting's run ends won at world 1's boss.
 	_game.tuning.set_option("final_world", "1")
 	_t.check("flag on: world 1's end ends the run", flow.run_ends_after(stages.last_of(1)), "")
 	_t.check("flag on: a stage before world 1's end does not", not flow.run_ends_after(stages.last_of(1) - 1), "")
