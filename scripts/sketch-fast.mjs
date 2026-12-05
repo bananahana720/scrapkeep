@@ -64,7 +64,6 @@ import { checkImportStamp, godotIdentity, writeImportStamp } from "./import-stam
 import { resolveGodotBinary, withScratchGodotEnv } from "./godot-home.mjs";
 import { discoverTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
 import { packDurationShards } from "./ci/shard-plan.mjs";
-import { diffTokenStreams, lexGd } from "./token-diff.mjs";
 import { git, gitOptional } from "./lib/git.mjs";
 import { flagValue, isMain } from "./lib/cli.mjs";
 
@@ -552,8 +551,14 @@ function calledNames(text) {
 }
 
 function runsAsBefore(before, after) {
+  const lines = (text) =>
+    text
+      .split("\n")
+      .map((line) => line.trimEnd())
+      .filter((line) => line !== "")
+      .join("\n");
   return (
-    !diffTokenStreams(lexGd(before), lexGd(after)).changed &&
+    lines(before) === lines(after) &&
     [isBot, isSolo, testTimeoutMs, testFixedFps, batchableText].every(
       (read) => read(before) === read(after),
     )

@@ -284,11 +284,11 @@ test("selection mutation proof: a changed test whose code runs as on the base is
   const lines = head.split("\n");
   const spaced = [...lines.slice(0, 5), "", ...lines.slice(5)].join("\n");
   assert.notEqual(spaced, head);
-  const same = selectTests(index, [rel], { before: new Map([[rel, spaced]]) });
-  assert.deepEqual(same.same, [rel]);
-  assert.equal(same.picked.has(rel), false);
-  assert.equal(same.picked.get(reader)?.why, `reaches the changed test ${rel}`);
-  assert.deepEqual([...same.shards.keys()], []);
+  const skipped = selectTests(index, [rel], { before: new Map([[rel, spaced]]) });
+  assert.deepEqual(skipped.same, [rel]);
+  assert.equal(skipped.picked.has(rel), false);
+  assert.equal(skipped.picked.get(reader)?.why, `reaches the changed test ${rel}`);
+  assert.deepEqual([...skipped.shards.keys()], []);
 
   assert.match(lines[0], /^# smoke:.*\btimeout=\d+s\b/, `expected a # smoke: timeout in ${rel}`);
   const timed = [lines[0].replace(/\btimeout=\d+s\b/, "timeout=61s"), ...lines.slice(1)].join("\n");

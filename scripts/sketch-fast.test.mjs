@@ -1471,6 +1471,50 @@ test("a changed test whose code and runner reads match the base is not run for i
   assert.deepEqual(unbased.same, []);
 });
 
+test("a changed test whose lambda body moves a line out of an if inside a call is run", () => {
+  const rel = "tests/kest_signal_test.gd";
+  const head = [
+    "extends SceneTree",
+    "",
+    "func _init() -> void:",
+    "\tvar seen := []",
+    "\tchanged.connect(func(fact: Dictionary):",
+    '\t\tif fact.phase == "windup":',
+    "\t\t\tseen.append(fact)",
+    "\t\tseen.append(1))",
+    "\tquit(0)",
+    "",
+  ].join("\n");
+  const base = head.replace("\t\t\tseen.append(fact)", "\t\tseen.append(fact)");
+  assert.notEqual(base, head);
+  const index = files({ [rel]: head });
+  const selection = selectTests(index, [rel], {
+    before: new Map([[rel, files({ [rel]: base }).files.get(rel)]]),
+  });
+  assert.equal(selection.picked.get(rel)?.why, "changed");
+  assert.deepEqual(selection.same, []);
+});
+
+test("a skipped test that another skipped test reaches is picked back and stays on the same list", () => {
+  const kit = "tests/kest_kit_test.gd";
+  const piece = "tests/kest_set_piece_test.gd";
+  const tree = (note) => ({
+    [kit]: `extends SceneTree\n${note}\nfunc _init() -> void:\n\tquit(0)\n`,
+    [piece]: `extends "res://tests/kest_kit_test.gd"\n${note}\n`,
+  });
+  const index = files(tree(""));
+  const based = files(tree("# a note"));
+  const selection = selectTests(index, [kit, piece], {
+    before: new Map([kit, piece].map((test) => [test, based.files.get(test)])),
+  });
+  assert.deepEqual(selection.same, [kit, piece]);
+  assert.equal(selection.picked.has(kit), false);
+  assert.deepEqual(selection.picked.get(piece), {
+    tier: 1,
+    why: "reaches the changed test tests/kest_kit_test.gd",
+  });
+});
+
 test("a changed test picks a test two steps away, and a loop of references ends", () => {
   const index = files({
     "tests/dress_material_test.gd":
