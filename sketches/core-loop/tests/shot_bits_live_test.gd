@@ -756,7 +756,7 @@ func _check_tint() -> void:
 	bolts.fire(_record(at, Vector3.FORWARD, 0))
 	bolts.fire(_record(at + Vector3.RIGHT, Vector3.FORWARD, _heat | _split))
 	bolts.fire(_record(at + Vector3.RIGHT * 2.0, Vector3.FORWARD, _pull | _heat | _bounce))
-	# The headless renderer keeps no MultiMesh instance data, so read what _process writes.
+	# quirk: Godot's headless renderer keeps no MultiMesh instance data, so the test rebuilds each drawn row with Bolts.instance().
 	var drawn: Array = []
 	for bolt in bolts.get("_bolts"):
 		var row: Array = Bolts.instance(bolt, 1.0)
