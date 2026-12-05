@@ -1,0 +1,1 @@
+`tests/table_invariants_test.gd` preloads `DeathCause` and runs 381 checks that pass, and the writer showed in a scratch copy that it fails on a rogue added only to `Rogue.ROWS` (2 checks) and on a rogue added only to `DeathCause.ROGUES` (1 check); no other file changed; no comment added; every check passes.

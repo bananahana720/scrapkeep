@@ -1,0 +1,1 @@
+Run `node --test tests/check-agents.test.js`, `npm run check:agents` and `npm run check:docs` (it runs check-agents as a stage on the real tree), plus `node scripts/ci/node-tests.mjs --shuffle` to confirm the temporary-folder cleanup in `finally` still holds. No formal model covers these files.
