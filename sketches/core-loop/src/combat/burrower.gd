@@ -259,3 +259,7 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float) -> void:
 	if Vector2(at.x - global_position.x, at.z - global_position.z).length() <= MARKER_RADIUS:
 		slam_kills += 1
 		take_damage(hp)
+
+
+func take_slam(at: Vector3) -> void:
+	_on_slammed(at, 1.0, 1.0)

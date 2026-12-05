@@ -420,6 +420,21 @@ func knock(direction: Vector3, force: float) -> void:
 	_knock.y = maxf(_knock.y, maxf(push.y, force * 0.2 / weight))
 
 
+func steer_knock(toward: Vector3, speed: float) -> void:
+	var lift := _knock.y
+	_knock = Vector3(0.0, lift, 0.0)
+	knock(toward - global_position, speed * weight)
+	_knock.y = lift
+
+
+func stop_knock(keep_lift := false) -> void:
+	_knock = Vector3(0.0, _knock.y if keep_lift else 0.0, 0.0)
+
+
+func take_slam(_at: Vector3) -> void:
+	pass
+
+
 func flash() -> void:
 	_flash = 1.0
 

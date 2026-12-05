@@ -260,3 +260,7 @@ func _pose() -> void:
 			part = 1.0
 	_jaw.global_position = _jaw_set + Vector3.UP * JAW_RISE * part
 	_jaw.scale = Vector3(1.0 + JAW_SPREAD * part, 1.0 + JAW_GAPE * part, 1.0 + JAW_SPREAD * part)
+
+
+func take_slam(at: Vector3) -> void:
+	_on_slammed(at, 1.0, 1.0)
