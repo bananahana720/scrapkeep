@@ -1,6 +1,6 @@
 # Customize: the scaffold and the earned items
 
-Status: design spec, wave 13 unit A4, written 2026-10-10 on `cand/alpha-w13`. Nothing here is built or played. Paths without a prefix are under `sketches/core-loop/`. A number marked (start) is a starting value to tune in play.
+Status: design spec, wave 13 unit A4, written 2026-10-10 on `cand/alpha-w13`. Section 1 describes the code as built; the later sections are the design it was built from. Paths without a prefix are under `sketches/core-loop/`. A number marked (start) is a starting value to tune in play.
 
 Reads with: [ROSTER-LOOK.md](ROSTER-LOOK.md) (section 0 is the Hoberman mecha: the rolling lattice with its hubs and gaps, the level weapon ring and the gimballed cockpit; sections 0.3 and 5 set the gap panels by heft class and their budgets), [PILOTS.md](PILOTS.md) and the six sheets in [pilots/](pilots/) (each sheet's section 7 proposes that pilot's items), [SKILL-BAR.md](SKILL-BAR.md) (the signals the grants listen to, section 7, and B5's touch points, section 10), and `adr/TADR-004-persistence.md` (the save rules this schema change follows).
 
@@ -10,17 +10,17 @@ Settled today (session plan, "Decisions settled today"): scaffold the system and
 
 ## 1. What exists today
 
-- Four slots: `paint`, `trail`, `decal`, `companion_paint` (`SLOTS` in `src/core/cosmetics.gd`). A row may carry only `slot`, `pilot`, `name`, `starter`, `tint`, `asset`, `mask` (`ALLOWED` in `cosmetics.gd`), and `validate()` in `cosmetics.gd` refuses any other key. A price or cost key cannot exist, so "nothing bought" is already structural.
-- 38 rows (`ROWS` in `cosmetics.gd`). Every non-starter row is the reward of one achievement row today (`ROWS` in `src/core/achievements.gd`).
+- Eight slots (`SLOTS` in `src/core/cosmetics.gd`). The companion or the bay wears three of them (`OWNERS` in `cosmetics.gd`), and a row of two must name a pilot (`PILOT_ONLY` in `cosmetics.gd`). A row may carry only `slot`, `pilot`, `name`, `starter`, `tint`, `asset`, `mask` (`ALLOWED` in `cosmetics.gd`), and `validate()` in `cosmetics.gd` refuses any other key. A price or cost key cannot exist, so "nothing bought" is already structural.
+- 80 rows, 62 shared plus 18 in the six pilot blocks (`ROWS` in `cosmetics.gd`). Every non-starter row is the reward of one achievement row today (`ROWS` in `src/core/achievements.gd`).
 - Equipped items save as `"<owner>/<slot>"` in one flat string map (the `equipped` key of `SHAPE`, `equipped()` and `equip()` in `src/core/profile.gd`). The companion's owner is `spil9` (`owner_for()` in `cosmetics.gd`).
 - Grants: an achievement row counts a bus fact, earns once, and pays `{"cosmetic": id}` through the settle-once ledger (`_earn()` and `grant_once()` in `src/core/progress.gd`). A row cannot test which pilot is flying: `need: "class"` only checks that a class is chosen (`_need_met()` in `progress.gd`). Every sheet worked round this with pilot-only ids (ability ids, ultimate ids, discovery ids).
 - "Is this item worn?" is decided in `owns()` and `worn()` in `cosmetic_wear.gd`, which `selected()` in `customize_page.gd`, `effective()` in `cosmetic_presentation.gd` and `_equipped_paint()` and `paint_tint()` in `hero_assets.gd` call.
-- The page is a column of six buttons cycled with left and right (`ORDER` and `_step()` in `src/ui/customize_page.gd`). It has no preview. Locked items are invisible; the tooltip only says they unlock through achievements (`refresh()` in `customize_page.gd`).
-- One shell per pilot: `SHELLS` maps class id to one GLB (`SHELLS` in `src/presentation/hero_assets.gd`). `_fit` loads it, splits Core and Pod, paints both, and frees the old pair on a class swap (`_fit()` in `hero_assets.gd`). The class card preview copies that split by hand (`_build_shell()` in `src/ui/class_preview.gd`). No heft layers load anywhere.
+- The page has ten rows cycled with left and right (`ORDER` and `_step()` in `src/ui/customize_page.gd`) beside a preview of the pilot (`_build_preview()` in `customize_page.gd`). Each slot shows its items as cards, locked and hidden ones included (`_build_cards()` in `customize_page.gd`), and a locked card's hover line names its achievement and the progress toward it (`hover_text()` in `customize_page.gd`).
+- `SHELLS` maps class id to its default GLB (`SHELLS` in `src/presentation/hero_assets.gd`). A worn shell row swaps in its variant (`_equipped_variant()` in `hero_assets.gd`), and the heft layers load with the base (`shell_layers()` in `hero_assets.gd`). The ride and the class card preview both build the shell through one call that splits Core and Pod and paints both (`fit_shell_into()` in `hero_assets.gd`), which `_fit()` in `hero_assets.gd` and `_build_shell()` in `src/ui/class_preview.gd` call.
 
 ## 2. Slot kinds
 
-Eight slots. The first four exist; the last four are new.
+Eight slots. The first four predate this spec; it added the last four.
 
 | Slot id | Node it changes | Owner and saved key | How it renders | Budget class |
 | --- | --- | --- | --- | --- |
@@ -133,7 +133,7 @@ AT SETUP (progress.setup)
 
 One field: `seen`, the cosmetic ids the player has looked at on the page. It drives the new marks and the camp count.
 
-| Part of `profile.gd` | Today | Schema 4 |
+| Part of `profile.gd` | Schema 3 | Schema 4 |
 | --- | --- | --- |
 | `SCHEMA` | 3 (`SCHEMA` in `profile.gd`) | 4 |
 | `MIGRATIONS` | `{0, 1, 2}` (`MIGRATIONS` in `profile.gd`) | adds `3: "_migrate_3"` |

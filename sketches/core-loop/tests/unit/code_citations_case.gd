@@ -10,6 +10,7 @@ const HISTORY: Array[String] = [
 ]
 const CITING: Array[String] = [
 	"res://../../docs/art/reference/MOTION-SPEC.md",
+	"res://design-v3/CUSTOMIZE.md",
 	"res://design-v3/PILOT-CLIPS.md",
 	"res://design-v3/ROSTER-LOOK.md",
 	"res://design-v3/park/stages/1-park_dam.md",
@@ -35,7 +36,7 @@ const SHAPES := [
 	{"pattern": "`([\\w/]*\\.(?:gd|py))` `([A-Za-z_]\\w*)(?:\\(\\))?`(?:\\(\\))?((?:(?:,? and |,? or |, | to )`[A-Za-z_]\\w*(?:\\(\\))?`(?:\\(\\))?+(?! in `))*)",
 		"file": 1, "name": 2, "list": 3},
 ]
-const MIN_CITATIONS := 459
+const MIN_CITATIONS := 661
 
 
 func run(t) -> void:
