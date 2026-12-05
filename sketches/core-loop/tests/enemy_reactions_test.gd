@@ -39,7 +39,6 @@ func _boot() -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	_game.run.set_max_hp(99999.0)
-	# The screen's real-time hit stop has separate tests; count simulation frames here.
 	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
 	await _frames(3)
 	for enemy in get_nodes_in_group("enemy"):
@@ -50,8 +49,6 @@ func _spawn(kind: String, index: int, enabled := true):
 	var enemy = _game.combat.spawn_enemy(kind, Vector3(-100.0 + 12.0 * index, 38.0, -90.0))
 	enemy.hp = 100000.0
 	enemy.reactions_enabled = enabled
-	# Counter's handedness comes from instance-id parity, not the run's seed.
-	# Pin the same handedness in both control runs to compare the visual seam alone.
 	if "_strafe" in enemy:
 		enemy._strafe = 1.0
 	return enemy
@@ -108,7 +105,6 @@ func _reaction_checks() -> void:
 			ram_peaks[i] = maxf(ram_peaks[i], _tilt(enemies[i]))
 	for i in enemies.size():
 		_t.check("ER-2 ram " + KINDS[i], ram_peaks[i] > gun_peaks[i] + 0.5 and _rest(enemies[i]), "gun %.3f deg; ram %.3f deg; identity after 90 physics frames" % [gun_peaks[i], ram_peaks[i]])
-	# Read the actual contact route: knock() then strike(), outside _hit().
 	var contact = enemies[0]
 	contact.knock(Vector3.RIGHT, EventKinds.IMPACT["ram"]["knock"])
 	_game.combat.strike(contact, "ram", 1.0)

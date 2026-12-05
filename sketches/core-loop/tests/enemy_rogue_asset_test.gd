@@ -3,13 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Rogue := preload("res://src/combat/rogue.gd")
 
-# The three rogue GLBs (assets/models/rogues, PR #388) as the live game assembles them: each
-# spawn renders its sculpted body in the shared enemy budget with no primitive or stamp left,
-# keeps its row's collider, and its work drives its bones. The hatch plates swing out from
-# their outer hinges in the vented window and close when it stalks; the crane's hook and the
-# tender's harpoon run out along a committed lane; the skip's bucket tips for the dump. A
-# scene that breaks the contract is refused, so the primitive body takes its place.
-
 var failures := 0
 var game
 

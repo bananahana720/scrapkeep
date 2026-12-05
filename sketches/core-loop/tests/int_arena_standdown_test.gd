@@ -6,17 +6,6 @@ const BossDouble := preload("res://tests/doubles/spine_boss_double.gd")
 const FloodCycle := preload("res://src/world/flood_cycle.gd")
 const Parts := preload("res://src/build/parts.gd")
 
-# Integration I1: nothing from the stages reaches the Brindle arena (DESIGN-NOTES
-# spine call 34). A real, non-calm run with the real combat, world and build modules
-# breaks each Warden, takes a gate and launches, through stages 1 and 2 into stage 3.
-# Stage 3 runs until its content is live: director spawns, a flood at full height,
-# scrap and fabricators. Its launch enters the arena through flow, with the spine's
-# boss double standing in for Brindle. For 5 s the arena must hold no stage enemy, no
-# director spawn, no push on the ball, no stage scrap, fabricator or gate, and no
-# collidable or visible stage map, while the weapon keeps firing. Then the player dies,
-# flow's R path retries the arena, and the same holds again. T replaying stage 3 brings
-# the stage back.
-
 const WINDOW := 450
 const STAGE_WAIT := 20
 const LIVE_LIMIT := 90 * 40
@@ -25,19 +14,11 @@ const APPROACH := 16.0
 const APPROACH_SPEED := 20.0
 const DUNK_EVERY := 45
 const DUNK_TICKS := 12
-# E1-06 tap-spark / hold-arc cadence (PILOT-CADENCE.md section 3.2): pulse press, hold past
-# the charge threshold, and release periodically across the 450-tick arena window.
 const FIRE_CYCLE := 45
 const FIRE_HOLD := 33
-# Item effects that push the ball themselves (item_effects.gd _surge and the dash). The run takes
-# a gate offer without one, so the no-push check reads the stages and not the player's own build:
-# since the cobalt floor (#536) the first offer can be Slipstream, whose surge on a speed tier up
-# is the build working as meant.
 const BALL_MOVERS := ["speed", "dash"]
 
 
-# Reads the push the ball has been handed this tick, after every other node's physics
-# step has added to it and before the ball's body spends it.
 class PushProbe:
 	extends Node
 
@@ -53,8 +34,6 @@ class PushProbe:
 		worst = maxf(worst, (player.body().external_accel as Vector3).length())
 
 
-# Preserve the legacy three-stage rule on a double using surviving maps.
-# F6 2026-10-04: the Warden break arms its whole health before the strike, as only a shatter may.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -138,8 +117,6 @@ func _build():
 	return _game.ctx.build
 
 
-# Runs synchronously inside flow's publication, after combat's own handler (combat
-# connected at setup) and before the boss module's enter_arena.
 func _on_cleared(reason: String) -> void:
 	_clears.append({
 		"reason": reason,
@@ -152,7 +129,6 @@ func _on_cleared(reason: String) -> void:
 func _break_warden() -> void:
 	var warden = _game.flow.warden
 	if is_instance_valid(warden):
-		# F6 2026-10-04: a posture Warden loses health only to what a shatter armed; arm it all.
 		warden._armed = warden.max_hp
 		_game.ctx.spawner.strike(warden, "arc", 1000000.0)
 
@@ -238,8 +214,6 @@ func _step() -> void:
 var _window_entry_state := ""
 
 
-# Stage 3 counts as live once the director has put its own enemies in (anything but the
-# Warden and the vault), the flood is up and the scrap field and fabricators stand.
 func _live_content(report: bool) -> bool:
 	var director_enemies := 0
 	for enemy in get_nodes_in_group("enemy"):
@@ -265,8 +239,6 @@ func _place_ball(at: Vector3, velocity: Vector3) -> void:
 	_game.player.body().global_position = at
 
 
-# A metre under the stage flood's full surface, in stage 3's basin. In the stage the
-# probe must see the flood push the ball here, or its zero in the arena proves nothing.
 func _dunk_point() -> Vector3:
 	var world = _world()
 	var basin: Dictionary = world.terrain.map().basin
@@ -289,8 +261,6 @@ func _open_window(which: String) -> void:
 	_probe.armed = true
 	_source.hold = {}
 	_source.press = {}
-	# The stage's flood clock, forced back to full height: if the world still ran it,
-	# the dunks below would be pushed.
 	if _cycle != null:
 		_cycle.phase = FloodCycle.HIGH
 		_cycle.elapsed = 0.0
@@ -370,7 +340,6 @@ func _check_maps(w: Dictionary) -> void:
 		w["maps_solid"] += _in_space(holder)
 	var under: Vector3 = terrain.beacon_point(3)
 	var query := PhysicsRayQueryParameters3D.create(under + Vector3.UP * 60.0, under + Vector3.DOWN * 60.0, 1)
-	# The double's own arena floor is the boss's geometry, not the stage's.
 	if is_instance_valid(_boss.arena_floor):
 		query.exclude = [_boss.arena_floor.get_rid()]
 	var hit: Dictionary = _game.player.body().get_world_3d().direct_space_state.intersect_ray(query)
@@ -378,7 +347,6 @@ func _check_maps(w: Dictionary) -> void:
 		w["ray_hits"] += 1
 
 
-# How many collision objects under this node are in a physics space right now.
 func _in_space(node: Node) -> int:
 	var count := 0
 	if node is PhysicsBody3D:
@@ -390,7 +358,6 @@ func _in_space(node: Node) -> int:
 	return count
 
 
-# Arena leftovers a retry must also sweep: an enemy and a lobber the fight left standing.
 func _leave_arena_debris() -> void:
 	var at: Vector3 = _game.player.ball_position() + Vector3(20.0, 0.0, 0.0)
 	_game.ctx.spawner.spawn_enemy("chaser", at)

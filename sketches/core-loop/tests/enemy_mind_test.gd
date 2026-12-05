@@ -2,16 +2,6 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 
-# The Mind's hands adapt within a run, bounded and telegraphed (DESIGN-V2 sections 10
-# and 15, STORY-THREADS T5):
-# - with ram the habit used most, a hand's first act is the quote: mind_adapted("ram")
-#   on the frame its strike lane commits, the lane voiced as the class motif played
-#   back (mind_sable for Sable), and nothing braced yet;
-# - after the warning it braces: a ram meets 1.6 times its plating, a shot meets the
-#   plating, and its lens is an open weak point at plating 0; the brace ends;
-# - switch verbs and the next adaptation reads the new habit, in the same run;
-# - a new run forgets it all: no habit, no memory, and a fresh hand stays still.
-
 var _game
 var _fleet
 var _failures := 0
@@ -120,7 +110,6 @@ func _spawn_hand() -> Node3D:
 	return hand
 
 
-# The bus facts play publishes when the player uses a verb.
 func _feed(habit: String, times: int) -> void:
 	for i in times:
 		match habit:

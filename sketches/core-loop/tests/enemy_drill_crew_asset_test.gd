@@ -1,5 +1,3 @@
-# 2026-10-12, W13 smoke triage: class c re-pin for 5b903a3, bbe53ec, 17429d6.
-# counter.gd SHA256 56b1e9fd180b0c5c06ba67013011c12a26d6f6f1989cb6c140620334b06f0cca -> 5e3d17ed123286ed2c22808f3051a76d450e56697828d7277cef3b8f0af7c554; merged pack stagger, rename and shared-recovery changes.
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -7,7 +5,6 @@ const Drill := preload("res://src/combat/drill_crew.gd")
 const T := preload("res://tests/support/t.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
 const GLB := "res://assets/models/world_two/enemy_drill_crew.glb"
-# 2026-11-25 (W48-COMBAT): re-pinned _commit and _go_live for Horizontal Core-Jet secondary attack.
 const GAMEPLAY_HASHES := {
 	"_configure": "15276464b7bf2dc3f157684f0ed2225a2139a67e528604e2209cf0fcd4779388",
 	"_commit": "ebd17a45cf6dc5cf5860c891f26abc7cb8b4e3e79f3dfb9f1004955172219a44",
@@ -83,7 +80,6 @@ func _bounds(points: Array[Vector3]) -> AABB:
 	return bounds
 
 
-# Weld normal/colour seams, then measure actual connected shells of the merged body.
 func _shells(mesh: Mesh) -> Array:
 	var points: Array[Vector3] = []
 	var by_pos := {}
@@ -192,7 +188,6 @@ func _baseline() -> void:
 		var match0 := re.search(counter_source if name == "take_damage" else source)
 		t.check("base gameplay function unchanged " + name, match0 != null
 			and match0.get_string().strip_edges().sha256_text() == GAMEPLAY_HASHES[name])
-	# Shared combat files are not pinned here; the merge-time fence owns shared-file changes (2026-10-13, ENEMY-PINS).
 	for pair in [["PLATING", "22.0"], ["HP", "90.0"], ["LEAD", "0.8"], ["BORE_RADIUS", "3.0"],
 		["BORE_DAMAGE", "11.0"], ["BORE_SHOVE", "7.0"]]:
 		t.check("base constant " + pair[0], source.split("\n").has("const %s := %s" % [pair[0], pair[1]]))

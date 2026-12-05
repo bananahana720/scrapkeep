@@ -7,16 +7,6 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Icons := preload("res://src/ui/icons.gd")
 
-# No reskins (DESIGN-V2 section 10, Andrew's rule) and the roster's other promises:
-# - every enemy id owns a mechanic tag no other id has, and says in one line what the
-#   player must do about it;
-# - every warn tag is unique and a real sound; the Fleet's voice and each ancient
-#   family's voice are two timbre families that never cross;
-# - every hold is broken by the player's own action, at least one of boost, jump, smash;
-# - every reinforcement spawns as its own kind in its faction;
-# - a pack spawned in one frame is one pack_arrived per faction, with the faction's
-#   fac_ icon; a chaser alone is not a pack.
-
 const OWN_ACTIONS := ["boost", "jump", "smash"]
 
 var _game
@@ -89,11 +79,7 @@ func _data() -> void:
 			unbreakable.append([id, "no boost, jump or smash"])
 	_report("every hold breaks", unbreakable.is_empty(), "holding rows whose breaks are not the player's own: %s" % [unbreakable])
 
-	# 2026-10-04, alpha wave 8: the world 2 and 3 kinds are declared ahead of their scripts.
-	# 2026-10-17: seven with the pit jaw (design-v3/WORLD-ROSTERS.md); eight with the prop crew (stage/alpha-w16).
-	# 2026-10-18 (w17 fix): ten with 3059e90's Highdraft ballast heavy and gap net; was 8.
 	var declared: Array = Roster.world_kinds(2) + Roster.world_kinds(3)
-	# 2026-10-04: built tracks the script file, so a wave 9 unit that adds one needs no edit here.
 	var mismatched: Array = []
 	var built: Array = []
 	for id in declared:

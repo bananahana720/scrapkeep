@@ -56,7 +56,6 @@ func _spawn(height: float, rest := 0.0):
 	return drone
 
 
-# Parks the ball each frame until the drone reaches the phase, within a frame budget.
 func _until(drone, want: int, budget := 400) -> bool:
 	for frame in budget:
 		if drone.phase == want:
@@ -70,7 +69,6 @@ func _fast_ball(multiple: float) -> void:
 	game.player.set_velocity_now(Vector3(multiple * game.player.tuning.f("cruise"), 0.0, 0.0))
 
 
-# Waits for a live dive that has not landed, with the ball moving at `multiple` of cruise.
 func _mid_dive(drone, multiple: float) -> bool:
 	for frame in 400:
 		if drone.phase == drone.Phase.LIVE and drone._t > 0.2:
@@ -84,7 +82,6 @@ func _mid_dive(drone, multiple: float) -> bool:
 func _run() -> void:
 	await _boot()
 
-	# Hover: from 1 m up it climbs to the ball's height plus HOVER; the settle time is the first frame within 0.5 m.
 	var drone = _spawn(1.0, 1000.0)
 	var settled := -1
 	for frame in 120:
@@ -95,7 +92,6 @@ func _run() -> void:
 	var off := absf(drone.global_position.y - (ball.y + HOVER))
 	t.check("KD-1 hover", settled >= 0 and settled <= 60 and off <= 1.0, "within 0.5 m of ball.y + %.1f after %d frames (%.2f s); %.3f m off after 120 frames" % [HOVER, settled, settled / 60.0, off])
 
-	# The mark: an INSTANT ring at the ball's x,z (ball parked), then a dive that lands on it.
 	game.combat.last_player_hit = {}
 	drone._rest = 0.0
 	var warned: bool = await _until(drone, drone.Phase.WARN)
@@ -115,7 +111,6 @@ func _run() -> void:
 		"dives %d, last_player_hit source '%s', strike fact %s" % [drone.dives, hit.get("source", ""), struck])
 	drone.free()
 
-	# A cruise-speed ball meeting the dive bats the drone back up and takes no hit.
 	game.combat.last_player_hit = {}
 	game.player.reset_to(ball)
 	drone = _spawn(HOVER, 0.0)
@@ -131,7 +126,6 @@ func _run() -> void:
 		"live %s, tier ok %s, batted %d, phase %d next tick, hit %s" % [live, tier_ok, batted_now, drone.phase, game.combat.last_player_hit])
 	drone.free()
 
-	# A slow ball takes the dive: no bat, the dive completes.
 	game.combat.last_player_hit = {}
 	game.player.reset_to(ball)
 	drone = _spawn(HOVER, 0.0)

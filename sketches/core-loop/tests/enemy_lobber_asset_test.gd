@@ -3,15 +3,9 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-# C11 triangle/envelope limits. WL splits the existing tube, raising the draw ceiling
-# from 3 to 5 while retaining 840 triangles and both original material slots.
-# The asset: 1,200 T / 5 D ceiling for the whole moving assembly (body plus loading
-# bulb), opaque, the cart inside the 2.4 x 4 x 2.4 m collider box, the mortar tube inside the base
-# tube's reach (top at most 5.0 m), the bulb the base 0.9 m sphere at y 2.6. The base contract: the
-# lobber's collider, hitbox, aim, timing and damage are the values lobber.gd had before the dressing swap.
-const CEILING_T := 7100  # polished 2026-10-18 (tools/blender/POLISH.md); was 1200
+const CEILING_T := 7100
 const CEILING_D := 5
-const BASE_TRIANGLES := 6720  # polished; was 840
+const BASE_TRIANGLES := 6720
 const HALF_XZ := 1.2
 const Y_BOTTOM := -2.0
 const Y_TOP := 5.0
@@ -176,9 +170,6 @@ func _check_envelope(node: Node3D, label: String) -> void:
 	_check(reach <= BULB_R + 0.001, "%s bulb radius %.3f <= %.1f" % [label, reach, BULB_R])
 
 
-# C11 correction: the resting body is Fleet oxide (the Chaser's RUST); the hit flash and the event
-# colour (_base_color, the only Lobber colour read outside lobber.gd is enemy.gd's flash lerp and
-# _apply_rest_look, which lobber.gd overrides) stay verdigris.
 func _check_paint(lobber: Node3D) -> void:
 	var body := lobber.find_child("LobberBody", true, false)
 	var mat: StandardMaterial3D = null

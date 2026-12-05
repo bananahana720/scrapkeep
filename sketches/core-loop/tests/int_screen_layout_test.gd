@@ -9,17 +9,6 @@ const StageDefs := preload("res://src/core/stage_defs.gd")
 const Hud := preload("res://src/ui/hud.gd")
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
 
-# Integration I2, the screen layout from the first windowed visual QA pass:
-#   - the four bands (top, toasts, prompts, bottom) never overlap at 1600x900 or
-#     1280x720, and every HUD piece sits inside its own band at both sizes;
-#   - on the 1600x900 canvas no two bottom pieces overlap, the cog wallet and the chain counter
-#     included, with every gauge shown, Moss's hook pinned on the wallet and four tubes on the rail;
-#   - three identical toasts show once, and the band holds one (v2: the newest wins);
-#   - a reward gate's name is a plate on its own gate (tests/reward_gate_nameplate_test.gd holds its
-#     rules), and a prompt whose anchor stands high above the camera is placed inside the prompts band;
-#   - the field notes legend shows each shape's glyph, not its key word;
-#   - the two zones carry the world's map titles.
-
 const Parts := preload("res://src/build/parts.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const SIZES := [Vector2(1600.0, 900.0), Vector2(1280.0, 720.0)]
@@ -100,9 +89,6 @@ static func _span(r: Rect2) -> String:
 	return "%d-%d" % [int(r.position.y), int(r.end.y)]
 
 
-# Worst case per band: the stage card over the toast row, then a long toast, each with
-# the restart meter under it; the objective with its punch and plating bars and three
-# cores; every bottom gauge beside the full ability bar.
 func _check_pieces() -> void:
 	_hud.toast("Warden broken: gates open")
 	_hud._process(0.0)
@@ -132,7 +118,6 @@ func _check_pieces() -> void:
 	_hud.layout(_hud._screen_size())
 
 
-# Every bottom piece against every other on the canvas a window draws (stretch keep), quiet and crowded.
 func _check_bottom_apart() -> void:
 	var size := Vector2(1600.0, 900.0)
 	var tubes := []
@@ -199,8 +184,6 @@ func _check_names() -> void:
 		"stage names %s: %d non-placeholder rows match the world's map titles" % [names, compared])
 
 
-# The real gates, opened by flow's gates state, and one prompt whose anchor stands
-# 40 m above the camera's line, which would draw at the very top of the screen.
 func _open_prompts() -> void:
 	_game.events.flow_changed.emit("gates")
 	var cam: Camera3D = _game.camera.cam
@@ -211,7 +194,6 @@ func _open_prompts() -> void:
 	prompt.text = "a prompt anchored high above the view"
 	prompt.attach(_high, Vector3.ZERO, 200.0)
 	_high.add_child(prompt)
-	# Three more band prompts in view, so the cap (MAX_PROMPTS) is reached with one left waiting.
 	for i in 3:
 		var anchor := Node3D.new()
 		_game.ctx.root.add_child(anchor)
@@ -227,7 +209,6 @@ func _check_prompts() -> void:
 	var band := ScreenRegions.rect("prompts", size)
 	var rects: Array = _hud.prompt_rects.values()
 	var gates: Node3D = _game.ctx.build.gates
-	# A reward gate's name is its own prompt, placed by its gate (reward_gates.gd): the HUD places none of them.
 	var gate_prompts: Array = _hud.prompt_rects.keys().filter(func(p): return gates.is_ancestor_of(p))
 	var names: Array = gates.find_children("Name", "Label", true, false)
 	var high: Array = _hud.prompt_rects.keys().filter(func(p): return p.get_parent() == _high)

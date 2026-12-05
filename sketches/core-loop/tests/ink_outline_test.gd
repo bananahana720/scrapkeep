@@ -1,22 +1,5 @@
 extends SceneTree
 
-# W46-INK: the comic ink line round pilots' shells, enemies and Wardens (src/presentation/ink_outline.gd).
-# What it checks:
-#   weld      a hard-edged cube's split normals become one averaged diagonal per corner (no seam), the copy keeps every
-#             other channel, a skinned surface stores its welded normal in its own normal-tangent frame, and the copy
-#             is made once per source mesh, so a second actor reuses it.
-#   weight    Warden over enemy over pilot, each capped in metres, fading to none between FADE_FROM and FADE_TO.
-#   ink       warm charcoal, far from HAZARD, the mint ARC and Kindness's magenta.
-#   lift      a Fleet edge layer is kept: the line chains after a copy, and BakeLook.edge_lift() is never touched.
-#   filter    an opaque body takes the line; glass, see-through, unshaded, glowing, telegraph, cut-away and lens slots do
-#             not; a primitive keeps its mesh; owned and shader materials line in place, shared ones through a twin.
-#   again     apply() twice changes nothing more; strip() and BakeLook.unbaked() give debris no line; the switch and
-#             reset_for_tests().
-#   mounted   Rivet's and Sable's fitted shells, a spawned chaser, a Warden-class miniboss and Brindle all draw it.
-#   cutaway   under the shipped cutaway look every pilot's shell and seated AnimatedPilot draw it, the shell through the
-#             variant that cuts the same window (hero_warden_assets_test checks live clamp and park Wardens).
-#   reset     a twin lives on the view, never the shared welded mesh, so a role after reset_for_tests() draws fresh.
-
 const T := preload("res://tests/support/t.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
@@ -275,7 +258,6 @@ func _again() -> void:
 		and InkOutline.strip(owned) == stripped and owned.next_pass == InkOutline.ink("enemy"))
 	_t.check("death debris borrowing a baked, inked material draws no line", BakeLook.unbaked(twin).next_pass == null)
 	view.free()
-	# BallLooks.light_pilot lights a duplicate of a material that was inked once already.
 	var lit := paint.duplicate() as StandardMaterial3D
 	lit.backlight_enabled = true
 	var seated := _view(_cube(), lit)

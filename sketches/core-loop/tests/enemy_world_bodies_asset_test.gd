@@ -1,9 +1,4 @@
 extends SceneTree
-# World 2 and 3 bodies (WORLD-ROSTERS.md "Who builds what", Bodies): pit jaw, prop crew,
-# gap net (strung, and the mid-gap curtain cut) and ballast heavy. Asset only: their combat scripts land from the roster threads, so
-# this checks the imported files the wiring will read. Enemy budget, opaque vertex-colour
-# surfaces with no baked glow, unit-scale nodes, the named meshes and sockets each recipe
-# promises, the floor, and the one moving part each behaviour poses.
 
 const T := preload("res://tests/support/t.gd")
 const PIT_JAW := "res://assets/models/world_two/enemy_pit_jaw.glb"
@@ -30,7 +25,6 @@ func _load(path: String) -> Node3D:
 	return scene
 
 
-# Vertices in the scene root's space for one named mesh.
 func _points(scene: Node3D, name: String) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var mi := scene.find_child(name, true, false) as MeshInstance3D
@@ -100,15 +94,12 @@ func _pit_jaw() -> void:
 	_named("pit jaw", scene, ["PitJawFrame", "PitJawA", "PitJawB", "press_plate", "catch_centre", "crew_head", "trip_lever"])
 	var all := _all_points(scene, ["PitJawFrame", "PitJawA", "PitJawB"])
 	t.near("pit jaw floor", _bounds(all).position.y, FLOOR, 0.01)
-	# Open, the jaws lie flush: teeth and all within 0.6 m of the floor, an oval 2.6 by 4.1 m
-	# (4.3 m with the latch tabs at the crowns).
 	var jaws := _all_points(scene, ["PitJawA", "PitJawB"])
 	var open := _bounds(jaws)
 	t.check("pit jaw lies flush", open.end.y <= FLOOR + 0.6, str(open))
 	t.check("pit jaw oval", absf(open.size.x - 2.6) < 0.05 and absf(open.size.z - 4.28) < 0.05, str(open.size))
 	t.check("pit jaw A on +Z, B on -Z", _bounds(_points(scene, "PitJawA")).position.z > -0.01
 		and _bounds(_points(scene, "PitJawB")).end.z < 0.01)
-	# Shut (A -90, B +90 about X), they stand up round a ball held at catch_centre.
 	var a := scene.find_child("PitJawA", true, false) as Node3D
 	var b := scene.find_child("PitJawB", true, false) as Node3D
 	a.rotation.x = -PI / 2.0
@@ -150,7 +141,6 @@ func _gap_net() -> void:
 	_named("gap net", scene, ["GapNetPost", "GapNetBatten", "GapNetSpan", "net_high", "net_low", "post_cut", "sign", "crew_head"])
 	var all := _all_points(scene, ["GapNetPost", "GapNetBatten", "GapNetSpan"])
 	t.near("gap net floor", _bounds(all).position.y, FLOOR, 0.01)
-	# The span is one 2 m tile starting at the batten, so the runtime can repeat it along +X.
 	var span := _bounds(_points(scene, "GapNetSpan"))
 	var batten := scene.find_child("GapNetBatten", true, false) as Node3D
 	var tile := scene.find_child("GapNetSpan", true, false) as Node3D
@@ -163,8 +153,6 @@ func _gap_net() -> void:
 	scene.queue_free()
 
 
-# The curtain cut: the same nodes and sockets, for a net the runtime hangs mid-gap from the
-# span tile's mesh bounds alone (gap_net.gd _hang: tiles laid along X, stretched over Y).
 func _gap_net_curtain() -> void:
 	var scene := _load(GAP_NET_CURTAIN)
 	if scene == null:
@@ -181,7 +169,6 @@ func _gap_net_curtain() -> void:
 	t.near("curtain tile is 2 m wide", box.size.x, 2.0, 0.005)
 	t.check("curtain tile drops about 16 m", box.size.y >= 15.5 and box.size.y <= 16.5, str(box.size.y))
 	t.check("curtain tile is pleated, not flat", box.size.z >= 0.4 and box.size.z <= 1.6, str(box.size.z))
-	# Seam: the tile's two edges meet the same pleat, so repeats read as one curtain.
 	var left := PackedFloat32Array()
 	var right := PackedFloat32Array()
 	for v: Vector3 in mi.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]:
@@ -210,7 +197,6 @@ func _ballast() -> void:
 	t.near("ballast floor (castors)", _bounds(body).position.y, FLOOR, 0.01)
 	var footprint := _bounds(body)
 	t.check("ballast is wide and low", footprint.size.x >= 2.6 and footprint.size.z >= 2.0, str(footprint.size))
-	# At rest the claws hang clear of the deck; the brace moves them down 0.3 m to bite.
 	var brakes := scene.find_child("BallastBrakes", true, false) as Node3D
 	var rest := _bounds(_points(scene, "BallastBrakes"))
 	t.check("claws clear the deck at rest", rest.position.y > FLOOR + 0.15, str(rest.position.y))

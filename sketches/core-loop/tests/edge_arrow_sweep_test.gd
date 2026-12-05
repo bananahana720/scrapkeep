@@ -2,16 +2,8 @@ extends SceneTree
 
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 
-# Rule: the off-screen arrow to a reward gate is never hidden by the choice written on an arch (a mark
-# outranks a word). A sign that reaches the arrow's footprint pushes it along the screen edge to the
-# nearest clear spot; it leaves a spot only when a sign touches it (a chasing sign pushes it on, a step at a time) or to go home once clear, so a pixel of camera
-# sway never toggles it. The sign rects come in as `sign_rects`, the way the HUD hands `keep_clear`.
-# The stub game also answers the old per-frame pull (build.gates.keep_clear_rects) with the same rects,
-# so this test fails on code that hides the arrow however it reads them.
-
 var _t := preload("res://tests/support/t.gd").new("edge_arrow_sweep_test")
 var _signs: Array[Rect2] = []
-# Read by name so the test still loads, and fails on what it checks, against code without the constant.
 var _hold: float = float((EdgeMarkers as Script).get_script_constant_map().get("ARROW_HOLD", 12.0))
 
 
@@ -113,7 +105,6 @@ func _run() -> void:
 		_t.eq("%s never hides it" % label, vanished, 0)
 		_t.eq("%s leaves its spot only for a sign touching it (or to go home once clear)" % label, spontaneous, 0)
 		_t.check("%s changes its side at most once" % label, flips <= 1, "%d changes" % flips)
-	# Sway: a sign parked at the edge of the footprint and wobbling one pixel each frame never toggles it.
 	for gap in [-6.0, 0.0, 6.0, 13.0]:
 		_signs = [Rect2(foot.position.x - 30.0, foot.end.y + gap, foot.size.x + 60.0, 40.0)]
 		var first := _arrows(markers, size)
@@ -127,7 +118,6 @@ func _run() -> void:
 				if arrows.size() == 1:
 					settled = arrows[0]["at"]
 		_t.check("a sign %.0f px from the footprint, swaying one pixel, moves the arrow at most once" % gap, moves <= 1, "%d moves" % moves)
-	# No clear spot within the slide: the arrow stays and is drawn over the sign.
 	_signs = [Rect2(foot.position.x - 30.0, EdgeMarkers.view_rect(size).position.y, foot.size.x + 60.0, EdgeMarkers.view_rect(size).size.y)]
 	var blocked := _arrows(markers, size)
 	_t.check("a sign down the whole edge leaves the arrow drawn", blocked.size() == 1)

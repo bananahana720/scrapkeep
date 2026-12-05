@@ -1,10 +1,5 @@
 extends SceneTree
 
-# The Foreman (src/combat/foreman.gd; ENEMY-PRIORITY.md lever 3): it claims its pack as crew (or,
-# with no pack, the enemies in reach), horns one beat before each 5 s wipe with the tell signal on
-# that frame, wipes its crew's plating shred, never takes an attacker slot or lays a warning, and
-# its death clocks the standing crew out for 1.5 s and fires the shift_over trick.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -65,7 +60,6 @@ func _run() -> void:
 	await _boot()
 	t.check("the roster builds the foreman", game.combat.fleet.makes("foreman"))
 
-	# A crew in reach (no pack): claimed on the first tick; one far off is not.
 	var brute = game.combat.spawn_enemy("plated_brute", _at(30.0, 0.0))
 	var chaser = game.combat.spawn_enemy("chaser", _at(30.0, 6.0))
 	var stranger = game.combat.spawn_enemy("chaser", _at(-60.0, 0.0))
@@ -79,7 +73,6 @@ func _run() -> void:
 	t.eq("it claims the two in reach", boss.crew.size(), 2)
 	t.check("not the one far off", stranger not in boss.crew)
 	t.check("the brute has plating to shred", brute.plating > 0.0, str(brute.plating))
-	# Hits keep landing on the brute right up to the wipe, so its shred never rests away.
 	var shred_before := 0.0
 	var slotted := false
 	var warned := false
@@ -104,7 +97,6 @@ func _run() -> void:
 	t.check("it never asks the attacker budget", not slotted)
 	t.check("it never lays a warning", not warned)
 
-	# Killed with its crew standing: they clock out for 1.5 s and the trick fires.
 	game.combat.discovered.erase("shift_over")
 	boss.take_damage(1.0e6)
 	t.check("the brute clocks out", AttackBudget.clocked_out(brute))
@@ -118,7 +110,6 @@ func _run() -> void:
 	t.check("back on after 1.5 s", not AttackBudget.clocked_out(brute))
 	_clear()
 
-	# In a director pack: only its pack mates, wherever they stand.
 	var mate = game.combat.spawn_enemy("chaser", _at(70.0, 0.0))
 	var other = game.combat.spawn_enemy("chaser", _at(31.0, 0.0))
 	var lead = game.combat.spawn_enemy("foreman", _at(30.0, 0.0))
@@ -126,7 +117,6 @@ func _run() -> void:
 		pair[0].set_meta(AttackBudget.PACK_META, pair[1])
 	await _frames(2)
 	t.check("a pack Foreman claims its pack mate only", lead.crew.size() == 1 and lead.crew[0] == mate, str(lead.crew.size()))
-	# No crew left standing: no horn and no wipe.
 	mate.take_damage(1.0e6)
 	var horns: int = lead.horns
 	await _frames(int(ceil((Foreman.WIPE_EVERY + 0.5) * Engine.physics_ticks_per_second)))

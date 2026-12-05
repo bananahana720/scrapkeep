@@ -1,7 +1,5 @@
 extends SceneTree
 
-# Load-time and write-site guards from the invariants pass (2026-11-08): each case plants the bad
-# value the guard exists for and checks the game degrades instead of erroring or freezing.
 const Profile := preload("res://src/core/profile.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const RunStore := preload("res://src/core/run_store.gd")
@@ -131,7 +129,6 @@ func _closed_tallies() -> void:
 	var reread := Profile.new(path)
 	reread.load_profile()
 	_t.check("the closed run is remembered", reread.tallies_closed("run-a"))
-	# The same run, restored from run.json.prev and continued, reports its tallies again.
 	_t.check("a closed run cannot record again", not reread.record_run_tallies("run-a", totals))
 	_t.eq("kills are counted once", reread.stat("kills"), kills)
 
@@ -198,8 +195,6 @@ func _core_and_hull_spends() -> void:
 	_t.near("a hull payment stops at its floor", run.hp, 5.0)
 
 
-# A reward row pays each target once: the same target never twice, a changed target once more,
-# and a profile from before targeted keys (legacy key only) is not paid its current target again.
 func _reward_targets() -> void:
 	var path := DIR.path_join("rewards.json")
 	if FileAccess.file_exists(path):

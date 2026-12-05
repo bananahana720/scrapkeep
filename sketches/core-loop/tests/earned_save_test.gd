@@ -6,17 +6,6 @@ const Game := preload("res://src/game.gd")
 const Items := preload("res://src/build/items.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The earned save (wave 19, "No free retry"): the Spare Frame part leaves a killing hit at 20% health,
-# once a run, in both damage paths, before player_died is emitted.
-#   (a) a death with the part leaves the player alive in the stage at the save's hull and spends it;
-#       the next death ends the run (summary, run_ended, player_died once). Both the plain and the
-#       armour damage path. A control run with no part ends at the first death.
-#   (b) the spent flag is in the run doc: it survives save and Continue (a spent save is not handed
-#       back), a stage retry does not refund it, and a new run starts with it clear.
-#   (c) clean_win reads the flag, not the retry count: a win with the save spent is not clean, a win
-#       with retries but no save spent is.
-#   (d) the part itself: rare_plus, cap 1, in the defense family, with house-voice text.
-
 const DIR := "user://earned_save_test/"
 const PATH := DIR + "run.json"
 
@@ -66,7 +55,6 @@ func _with_save(armour: bool) -> void:
 	_game.build.recompute()
 
 
-# Plants a negative when the environment asks: the earned save is switched off at its hook.
 func _plant() -> void:
 	if OS.get_environment("EARNED_SAVE_NEG") == "hook":
 		_game.run.death_save_hook = Callable()
@@ -99,7 +87,6 @@ func _run() -> void:
 	await _frames(2)
 	_d_part()
 
-	# Control: no part, the first death ends the run.
 	await _start_run()
 	_game.run.damage(9999.0, "test")
 	_t.check("control: no part, the first death ends the run", _game.flow.state_name() == "summary" and not _game.run.death_save_spent,
@@ -112,7 +99,6 @@ func _run() -> void:
 		"spent %s, flow %s" % [_game.run.death_save_spent, _game.flow.state_name()])
 	await _kill_twice_again("armour damage", true)
 
-	# (b) a stage retry does not refund; save and Continue keep the flag.
 	_game.flow.new_run()
 	await _frames(3)
 	_with_save(false)
@@ -134,7 +120,6 @@ func _run() -> void:
 	_game.run.damage(9999.0, "test")
 	_t.check("the resumed run's next death ends it", _game.flow.state_name() == "summary", "flow %s" % _game.flow.state_name())
 
-	# (c) clean_win reads the flag.
 	_game.flow.new_run()
 	await _frames(3)
 	var profile = _game.ctx.profile
@@ -156,7 +141,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# The same two-hit check on a run already begun (a new_run, not press_start).
 func _kill_twice_again(label: String, armour: bool) -> void:
 	_with_save(armour)
 	_plant()

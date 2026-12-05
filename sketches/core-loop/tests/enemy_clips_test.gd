@@ -7,11 +7,6 @@ const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const T := preload("res://tests/support/t.gd")
 const Comfort := preload("res://src/core/comfort.gd")
 
-# The field crew's baked clips (field_motion.py, enemy_clips.gd): every world 1 kind has its six
-# clips, its wind-up is its attack's lead within one 30 fps frame and is sampled by the attack's
-# own progress, the joints leave the parts and their code poses where they were, a death plays
-# its clip and then breaks up, and a headless run seats nothing.
-
 const KINDS := ["chaser", "lobber", "mag_trapper", "plated_brute", "winch_drone", "jolt_layer", "hooker", "ramp_flipper",
 	"boom_tender", "netcaster", "bola_thrower", "swatter", "catch_trap", "deflector", "gyro_jammer"]
 const FRAME := 1.0 / 30.0
@@ -93,7 +88,6 @@ func _lead(kind: String, enemy) -> float:
 	return float(WindupRows.row(kind, enemy, String(spec.attacks.keys()[0])).get("lead_seconds", 0.0))
 
 
-# Seat, part names, windup length and progress sampling, per kind.
 func _per_kind() -> void:
 	for kind in KINDS:
 		var enemy = _spawn(kind)
@@ -138,8 +132,6 @@ func _per_kind() -> void:
 		enemy.free()
 
 
-# A real chaser lunge: every wind-up tick samples the lane's own progress and the strike tick
-# shows attack frame 0; the code pose (the 42 degree rear-up) is untouched under the joint.
 func _chaser_cycle() -> void:
 	var enemy = _spawn("chaser")
 	await _frames(2)
@@ -168,8 +160,6 @@ func _chaser_cycle() -> void:
 	enemy.free()
 
 
-# The bola thrower's reticle is held open all wind-up (its telegraph progress stays 0); its body's
-# wind-up clip still runs on the wind-up's own clock (W1-87 review).
 func _bola_cycle() -> void:
 	var enemy = _spawn("bola_thrower")
 	enemy.global_position = _game.player.ball_position() + Vector3(10.0, 1.6, 0.0)
@@ -194,8 +184,6 @@ func _bola_cycle() -> void:
 	await _frames(2)
 
 
-# The netcaster's net rides its body's joint; a crew killed while its tool is away (a thrown cup)
-# hides the away tool and still plays its baked death clip on the hull before scattering.
 func _carried_parts() -> void:
 	var net = _spawn("netcaster")
 	await _frames(2)
@@ -226,7 +214,6 @@ func _carried_parts() -> void:
 	await _frames(Engine.physics_ticks_per_second)
 
 
-# Death plays its clip on the look, then the usual break-up scatters it and frees the holder.
 func _death() -> void:
 	for kind in ["chaser", "winch_drone"]:
 		var enemy = _spawn(kind)
@@ -242,7 +229,6 @@ func _death() -> void:
 		var pivot: Node3D = enemy.reaction_pivot
 		var pose: Transform3D = pivot.global_transform if pivot != null else Transform3D()
 		await _frames(1)
-		# The dead body's last tick leaves the clip's pivot in the pose it died in (W1-86 review).
 		_t.check("%s death clip keeps the pose it died in" % kind, pivot != null and pivot.global_transform.is_equal_approx(pose), str(pivot.global_transform if pivot != null else null))
 		var driver = holder.find_child("EnemyClips", true, false) if holder != null else null
 		_t.check("%s death clip lands only a standing body" % kind, driver != null and driver._land.is_valid() == standing,
@@ -258,7 +244,6 @@ func _death() -> void:
 		await _frames(Engine.physics_ticks_per_second)
 
 
-# A hit flinches a body at rest but never a committed wind-up.
 func _hits() -> void:
 	var enemy = _spawn("plated_brute")
 	await _frames(2)
@@ -276,7 +261,6 @@ func _hits() -> void:
 	enemy.free()
 
 
-# Reduced motion drops idle and move: every joint holds identity while idle.
 func _reduced_motion() -> void:
 	Comfort.reduced_motion = true
 	var enemy = _spawn("lobber")

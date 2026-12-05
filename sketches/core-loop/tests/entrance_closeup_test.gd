@@ -9,33 +9,6 @@ const Cues := preload("res://src/presentation/flourish_cues.gd")
 const T := preload("res://tests/support/t.gd")
 const Comfort := preload("res://src/core/comfort.gd")
 
-# Ruling cf: Brindle's entrance has a close-up. A comic panel beside his card shows the
-# Requisition from a low camera as it comes over the rim (flourish_inset.gd), and the world
-# drops to slow motion for as long as the panel is up (flourish_cues.gd "slow",
-# game.slow_motion).
-#   R1     the arrival's full form carries one panel and one slow beat over the same seconds,
-#          inside the arrival; the short form carries neither.
-#   G1-G3  game.slow_motion multiplies the scale a tool set and gives it back; a hit stop
-#          inside it lifts back to the slowed speed, and one that outlasts it to full speed; it
-#          leaves the smoothing setting (physics interpolation) alone.
-#   B1     a bot's arrival shows the panel and never slows the world.
-#   M1     reduced motion: the panel shows, the world does not slow.
-#   K1-K3  the skip grace counts wall seconds, so a press cannot end the row at the window's
-#          middle and can before its end; that press gives the speed back at once; a row
-#          stopped any other way gives it back by the next frame.
-#   F1-F2  a screen away from play gives it back, and takes his waiting line with it.
-#   H1-H5  a hand on the controls: full speed before the window; the beat's scale inside it,
-#          with the panel up; a pause gives the speed back and the unpause returns it; full
-#          speed and no panel past it. H6: a hit stop inside the window lifts back to the
-#          slowed speed.
-#   O1-O4  his first second, one voice at a time: the HUD's boss title stays down while his
-#          card says the name; his line in the speech bubble waits for the picture and comes
-#          when the panel has gone; a jukebox record and a field note found meanwhile wait
-#          for the card (O3, O5). An arena retry, which replays no arrival, gets the title, even
-#          with another flourish's card up (O4).
-#   C1     the panel's camera stands low, between the ship's berth and the arena's middle, and
-#          looks at the ship's body.
-
 const DT := 1.0 / 60.0
 
 var _t = T.new("entrance_closeup_test")
@@ -62,7 +35,6 @@ func _arrive(hands_on: bool) -> void:
 	_to_arena()
 
 
-# Moves the row on to `clock` seconds and lets the cues read it, as a frame does.
 func _to(clock: float) -> void:
 	var player = _game.presentation.flourish
 	while player.playing and player.clock < clock:
@@ -211,7 +183,6 @@ func _physics_process(_delta: float) -> bool:
 			"between %s, eye %.1f over the berth, aim %.2f" % [between, stand.y - ship.global_position.y, panel.looks_at().dot(to_ship)])
 	var hud = _game.hud
 	bubble._process(DT)
-	# Any pill an earlier arrival's run left up is cleared, so this one is the note found now.
 	hud._lore_left = 0.0
 	hud._lore_panel.visible = false
 	hud._show_lore()
@@ -236,14 +207,11 @@ func _physics_process(_delta: float) -> bool:
 	_t.check("O2 the panel gone, his line comes up", bubble.visible and bubble.text != "", "bubble '%s'" % bubble.text)
 	_to(player.length() + 0.1)
 	_frame()
-	# The arena is a fight from the moment it is entered (screen_busy.gd), so the record waits past the
-	# card, through the fight, and shows once Brindle is down and the screen has been quiet.
 	_game.ctx.screen_busy.step(2.5)
 	hud._step_ach(DT)
 	var held_in_fight: bool = not hud.corner_rects().any(func(r): return r["name"] == "plate")
 	_game.ctx.screen_busy.fight_over()
 	_game.ctx.screen_busy.step(2.5)
-	# The note was found first, so it takes the screen first (oldest first, one at a time); the record follows it.
 	hud._step_lore(DT)
 	var pill_up: bool = hud._lore_panel.visible
 	hud._step_lore(3.1)

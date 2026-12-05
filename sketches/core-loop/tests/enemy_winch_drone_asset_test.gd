@@ -3,15 +3,8 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-# C18 limits. The asset: 1,200 T / 4 D ceiling for the whole moving assembly (the drone's
-# runtime meshes are only the glb's three), opaque, inside the envelope of the base drone: the rotor
-# radius is 1.6 m at 2.0 m up, the drum hangs 0.45 m round below the crew, the crew stands 0.8 m
-# either way. The base contract: the drone's collider, lane, winch, timing and damage values are
-# what winch_drone.gd had before the dressing swap, pinned both as its source text (the literals
-# in _configure and _live) and as the runtime values counter.gd leaves after clamping.
 const GLB := "res://assets/models/world_one/enemy_winch_drone.glb"
-const CEILING_T := 4600  # polished 2026-10-18 (tools/blender/POLISH.md); was 1200
-# WD: splitting the drum adds one draw; the original triangle ceiling is unchanged.
+const CEILING_T := 4600
 const CEILING_D := 4
 const X_MIN := -1.7
 const X_MAX := 1.7
@@ -27,8 +20,6 @@ const BASE_CONSTS := {
 	"HOVER": 5.5, "CLIMB": 4.0, "LANE_LENGTH": 20.0, "LANE_WIDTH": 2.2, "PULL": 7.0, "WINCH": 1.8,
 	"PACK_REACH": 30.0, "HP": 30.0,
 }
-# Literals of the base source that no constant carries (keep_far 22 clamps to 16.2 at runtime, so
-# the runtime value alone would pass a change to any keep_far above 18).
 const BASE_SOURCE := [
 	"_set_health(HP * threat)", "scrap_value = 4", "weight = 0.8", "walk_speed = 5.0", "keep_near = 8.0",
 	"keep_far = 22.0", "attack_range = 18.0", "warn_seconds = 1.0", "live_seconds = WINCH + 0.1", "rest_seconds = 3.5",
@@ -82,7 +73,6 @@ func _measure(node: Node) -> Dictionary:
 	return {"tris": tris, "draws": draws, "alpha": alpha}
 
 
-# Every vertex of every mesh under `node`, in `node`'s local frame.
 func _points(node: Node3D) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for m in node.find_children("*", "MeshInstance3D", true, false):
@@ -96,7 +86,6 @@ func _points(node: Node3D) -> PackedVector3Array:
 	return out
 
 
-# Every triangle of every mesh under `node`, three points each, in `node`'s local frame.
 func _triangles(node: Node3D) -> Array:
 	var out := []
 	for m in node.find_children("*", "MeshInstance3D", true, false):
@@ -176,7 +165,6 @@ func _run() -> void:
 	quit(0 if failures == 0 else 1)
 
 
-# Collider, timing, mechanic and damage: everything winch_drone.gd did before the swap.
 func _check_base(drone: Node3D) -> void:
 	var shapes := drone.find_children("*", "CollisionShape3D", true, false)
 	_check(shapes.size() == 1, "one collision shape on the drone (%d)" % shapes.size())
@@ -205,8 +193,6 @@ func _check_base(drone: Node3D) -> void:
 	_check(missing.is_empty(), "the source keeps every base literal (keep_far 22.0, timing, lane, catch, pull and hover lines)")
 
 
-# The rotor keeps its envelope and paint. WD replaces the constant 0.6 rad/tick spin with
-# warning-clock acceleration and exact rest after the coast.
 func _check_rotor(drone: Node3D) -> void:
 	var rotor := drone.find_child("WinchRotor", true, false) as MeshInstance3D
 	_check(rotor != null and drone._rotor == rotor, "the pose turns the WinchRotor node")
@@ -225,7 +211,6 @@ func _check_rotor(drone: Node3D) -> void:
 	drone.phase = drone.Phase.WARN
 	drone._t = 0.0
 	drone._pose()
-	# The rotor idles while the drone roams (PC), so the spin-up starts from its idle yaw: same place, turned only about its own axis.
 	var yaw: Transform3D = rotor.transform * drone._rotor_rest.affine_inverse()
 	_check(yaw.origin.is_zero_approx() and yaw.basis.y.is_equal_approx(Vector3.UP), "WD rotor starts in place at warning progress zero, turned only about its own axis")
 	drone._t = 0.5 * drone.warn_seconds
@@ -263,7 +248,6 @@ func _check_blades(rotor: MeshInstance3D) -> void:
 			tip_points.append(v)
 			tip_colors.append(colors[i] if colors.size() == vertices.size() else Color.TRANSPARENT)
 	angles.sort()
-	# Cut the circular list at its largest gap, then group each blade's two tip corners.
 	var start := 0
 	var largest_gap := 0.0
 	for i in angles.size():
@@ -284,8 +268,6 @@ func _check_blades(rotor: MeshInstance3D) -> void:
 	if not sum.is_zero_approx():
 		tips.append(fposmod(atan2(sum.y, sum.x), TAU))
 	_check(tips.size() >= 2 and tips.size() <= 4, "DR-1 rotor has two to four separated blades (%d)" % tips.size())
-	# Any rotational symmetry must carry the first tip to another tip. Test every candidate,
-	# including turns above 90 degrees: the authored silhouette has no rotational symmetry.
 	var symmetric := tips.size() < 2
 	for candidate in range(1, tips.size()):
 		var turn := fposmod(tips[candidate] - tips[0], TAU)
@@ -307,7 +289,7 @@ func _check_blades(rotor: MeshInstance3D) -> void:
 		var angle := atan2(tip_points[i].z, tip_points[i].x)
 		for blade in tips.size():
 			if _angle_distance(angle, tips[blade]) < deg_to_rad(15.0):
-				# Godot stores mesh vertex colours in 8-bit channels after GLB import.
+				# quirk: Godot stores mesh vertex colours in 8-bit channels after GLB import.
 				var c := tip_colors[i]
 				var matches_metal := absf(c.r - metal.r) <= 1.0 / 255.0 and absf(c.g - metal.g) <= 1.0 / 255.0 \
 					and absf(c.b - metal.b) <= 1.0 / 255.0 and is_equal_approx(c.a, 1.0)
@@ -319,8 +301,6 @@ func _check_blades(rotor: MeshInstance3D) -> void:
 		"DR-1 exactly one blade has a distinct bare-metal tip colour (%d marked, %d unmarked)" % [marked.size(), unmarked.size()])
 
 
-# The drum hangs under the crew: a 0.45 m drum centred near y -1.4, with air between the rotor
-# and it, and it is the lowest mass.
 func _check_drum(_drone: Node3D, pts: PackedVector3Array) -> void:
 	var bottom := INF
 	var wide := 0.0
@@ -336,9 +316,6 @@ func _check_drum(_drone: Node3D, pts: PackedVector3Array) -> void:
 	_check(drum_n >= 32, "the 16-sided drum has its vertices (%d)" % drum_n)
 
 
-# The cable pays out of the drum's front-bottom quarter, along (0, -0.707, 0.707) in the drone's
-# frame, on the drum's mid plane. A cylinder of radius 0.12 round that line, from the drum's wrap
-# out to 3 m, holds no triangle: five rays (axis and four offsets) hit nothing.
 func _check_exit(drone: Node3D) -> void:
 	var dir := Vector3(0.0, -0.7071068, 0.7071068)
 	var origin := Vector3(0.0, DRUM_Y, 0.0) + dir * 0.55
@@ -354,7 +331,6 @@ func _check_exit(drone: Node3D) -> void:
 				hits += 1
 	print("cable exit: %d triangle hits over %d triangles" % [hits, tris.size()])
 	_check(hits == 0, "nothing occludes the cable exit line out to 3 m (%d hits)" % hits)
-	# The corridor is real: the same rays into the drum itself must hit it, so the test is not vacuous.
 	var into := 0
 	for t in tris:
 		if Geometry3D.ray_intersects_triangle(Vector3(0.0, DRUM_Y, 0.0) + dir * 1.0, -dir, t[0], t[1], t[2]) != null:
@@ -362,8 +338,6 @@ func _check_exit(drone: Node3D) -> void:
 	_check(into > 0, "the exit line, walked back, meets the drum (%d triangles)" % into)
 
 
-# The resting body is Fleet oxide (RUST) on the fleet_paint surface; a hit flashes it through the
-# existing event.
 func _check_paint(drone: Node3D) -> void:
 	var body := drone.find_child("Body", true, false) as MeshInstance3D
 	var scene := (load(GLB) as PackedScene).instantiate()

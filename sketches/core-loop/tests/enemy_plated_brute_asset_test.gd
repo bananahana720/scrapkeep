@@ -3,18 +3,10 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-# C15 limits. The asset: 1,200 T / 3 D ceiling for the whole intact assembly (body plus the one
-# plate group), opaque. The body stands inside the 0.8 m collider footprint and the 2.2 m
-# capsule's height; the plate group stays within the base pads' reach (1.8 m) and under 1.3 m,
-# above the collider floor. The base contract: the brute's collider, plate count, plate hit
-# points, slam and timing constants are the values plated_brute.gd had before the dressing swap.
-# The three crack strokes (PlateCrack, 12 T each, drawn only in amber) are base gameplay read,
-# not counted, and hide with the plate group.
-const CEILING_T := 5500  # polished 2026-10-18 (tools/blender/POLISH.md); was 1200
+const CEILING_T := 5500
 const CEILING_D := 3
 const LIVE_CEILING_D := 3
-# Plate group share of the 1,200 T ceiling: 416 T with the six trim strips (12 T each) that carry the amber cue.
-const PLATE_T := 1300  # polished plates (bevelled, unsmoothed); was 450
+const PLATE_T := 1300
 const CREW_R := 0.8
 const PLATE_REACH := 1.8
 const Y_BOTTOM := -1.1
@@ -38,7 +30,6 @@ func _check(ok: bool, label: String) -> void:
 	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
 
 
-# Triangles, surfaces (colour-pass draws) and alpha of the meshes that render, the crack skipped.
 func _measure(node: Node, visible_only := false) -> Dictionary:
 	var tris := 0
 	var draws := 0
@@ -131,7 +122,6 @@ func _run() -> void:
 	_check(same, "plating scale, slam radius, range, damage, shove and health constants equal base")
 
 	var live := _measure(brute)
-	# Measured at the Unit LN base b3d0703 with the same crack-excluding counter.
 	print("LN live assembly before: 1044 T, 4 D; after: %d T, %d D" % [live["tris"], live["draws"]])
 	print("live assembly intact: %d T, %d D" % [live["tris"], live["draws"]])
 	_check(live["draws"] > 0 and live["tris"] > 0, "the live measure saw meshes (%d T, %d D)" % [live["tris"], live["draws"]])
@@ -167,11 +157,8 @@ func _check_shape(brute: Node3D) -> void:
 	_check(phi.z > 1.3, "the slab stands proud of the body at the front (z %.2f)" % phi.z)
 
 
-# The resting body is Fleet oxide (RUST); the hit flashes through the existing event
-# (enemy.flash() sets _flash, _update_flash lerps _material from _base_color).
 func _check_paint(brute: Node3D) -> void:
 	var body := brute.find_child("BruteBody", true, false) as MeshInstance3D
-	# Find the glb's fleet_paint slot on its own, so the flashing material is pinned to that surface.
 	var scene := (load("res://assets/models/world_one/enemy_plated_brute.glb") as PackedScene).instantiate()
 	var source := scene.find_child("BruteBody", true, false) as MeshInstance3D
 	var slot := -1
@@ -197,7 +184,6 @@ func _check_paint(brute: Node3D) -> void:
 		"a second brute's flash leaves this one's body unlit")
 
 
-# The armour is one group: it renders while plates > 0 and none of it renders once a full hit pops it.
 func _check_strip(brute: Node3D) -> void:
 	var plates := brute.find_child("BrutePlates", true, false) as MeshInstance3D
 	brute.on_struck("x", "y", {"full": false})
@@ -223,7 +209,6 @@ func _check_strip(brute: Node3D) -> void:
 	_check(is_equal_approx(brute.take_damage(10.0), 0.0), "the popped plate still takes the first hit whole")
 
 
-# Pin names and skin bindings, never file bytes. The rig adds no mesh/surface.
 func _check_rig(scene: Node) -> void:
 	var rig := scene.find_child("Skeleton3D", true, false) as Skeleton3D
 	var body := scene.find_child("BruteBody", true, false) as MeshInstance3D
