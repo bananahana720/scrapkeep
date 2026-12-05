@@ -1429,6 +1429,120 @@ test("a changed test also picks the tests that extend it", () => {
   assert.equal(picked.has("tests/other_test.gd"), false);
 });
 
+test("a changed test whose code and runner reads match the base is not run for itself, and the tests that reach it still are", () => {
+  const rel = "tests/kest_kit_test.gd";
+  const extender = "tests/kest_set_piece_test.gd";
+  const head = "extends SceneTree\n# smoke: timeout=300s\n\nfunc _init() -> void:\n\tquit(0)\n";
+  const tree = (text) => ({
+    [rel]: text,
+    [extender]: 'extends "res://tests/kest_kit_test.gd"\n',
+    "tests/other_test.gd": "extends SceneTree\n",
+  });
+  const index = files(tree(head));
+  const against = (base) =>
+    selectTests(index, [rel], { before: new Map([[rel, files(tree(base)).files.get(rel)]]) });
+
+  const skipped = against(
+    "extends SceneTree\n# smoke: timeout=300s\n\n# quits at once\nfunc _init() -> void:\n\tquit(0)\n",
+  );
+  assert.deepEqual(skipped.same, [rel]);
+  assert.equal(skipped.picked.has(rel), false);
+  assert.deepEqual(skipped.picked.get(extender), {
+    tier: 1,
+    why: "reaches the changed test tests/kest_kit_test.gd",
+  });
+  assert.equal(skipped.picked.has("tests/other_test.gd"), false);
+
+  const kept = [
+    ["a changed # smoke: field", head.replace("timeout=300s", "timeout=200s")],
+    ["a trimmed # smoke: line", head.replace("timeout=300s", "timeout=300s (slow under load)")],
+    ["two spaces in the first code line", head.replace("extends SceneTree", "extends  SceneTree")],
+    ["a changed code token", head.replace("quit(0)", "quit(1)")],
+    ["a base that reads empty", ""],
+  ];
+  for (const [label, base] of kept) {
+    assert.notEqual(base, head, label);
+    const selection = against(base);
+    assert.equal(selection.picked.get(rel)?.why, "changed", label);
+    assert.deepEqual(selection.same, [], label);
+  }
+  const unbased = selectTests(index, [rel], { before: new Map() });
+  assert.equal(unbased.picked.get(rel)?.why, "changed");
+  assert.deepEqual(unbased.same, []);
+});
+
+test("a changed test whose lambda body moves a line out of an if inside a call is run", () => {
+  const rel = "tests/kest_signal_test.gd";
+  const head = [
+    "extends SceneTree",
+    "",
+    "func _init() -> void:",
+    "\tvar seen := []",
+    "\tchanged.connect(func(fact: Dictionary):",
+    '\t\tif fact.phase == "windup":',
+    "\t\t\tseen.append(fact)",
+    "\t\tseen.append(1))",
+    "\tquit(0)",
+    "",
+  ].join("\n");
+  const base = head.replace("\t\t\tseen.append(fact)", "\t\tseen.append(fact)");
+  assert.notEqual(base, head);
+  const index = files({ [rel]: head });
+  const selection = selectTests(index, [rel], {
+    before: new Map([[rel, files({ [rel]: base }).files.get(rel)]]),
+  });
+  assert.equal(selection.picked.get(rel)?.why, "changed");
+  assert.deepEqual(selection.same, []);
+});
+
+for (const [label, edit] of [
+  ["loses a blank line", (text) => text.replace("\tvar seen := at\n\n", "\tvar seen := at\n")],
+  ["gains a trailing space", (text) => text.replace("\tvar seen := at\n", "\tvar seen := at \n")],
+])
+  test(`a changed test whose multi-line string ${label} is run`, () => {
+    const rel = "tests/kest_gameplay_test.gd";
+    const head = [
+      "extends SceneTree",
+      "",
+      'const BASE_GAMEPLAY := """func _commit(at: Vector3) -> void:',
+      "\tvar seen := at",
+      "",
+      "\tif seen.y > 0.0:",
+      '\t\treturn"""',
+      "",
+      "func _init() -> void:",
+      "\tquit(0 if BASE_GAMEPLAY.length() > 0 else 1)",
+      "",
+    ].join("\n");
+    const base = edit(head);
+    assert.notEqual(base, head);
+    const selection = selectTests(files({ [rel]: head }), [rel], {
+      before: new Map([[rel, files({ [rel]: base }).files.get(rel)]]),
+    });
+    assert.equal(selection.picked.get(rel)?.why, "changed");
+    assert.deepEqual(selection.same, []);
+  });
+
+test("a skipped test that another skipped test reaches is picked back and stays on the same list", () => {
+  const kit = "tests/kest_kit_test.gd";
+  const piece = "tests/kest_set_piece_test.gd";
+  const tree = (note) => ({
+    [kit]: `extends SceneTree\n${note}\nfunc _init() -> void:\n\tquit(0)\n`,
+    [piece]: `extends "res://tests/kest_kit_test.gd"\n${note}\n`,
+  });
+  const index = files(tree(""));
+  const based = files(tree("# a note"));
+  const selection = selectTests(index, [kit, piece], {
+    before: new Map([kit, piece].map((test) => [test, based.files.get(test)])),
+  });
+  assert.deepEqual(selection.same, [kit, piece]);
+  assert.equal(selection.picked.has(kit), false);
+  assert.deepEqual(selection.picked.get(piece), {
+    tier: 1,
+    why: "reaches the changed test tests/kest_kit_test.gd",
+  });
+});
+
 test("a changed test picks a test two steps away, and a loop of references ends", () => {
   const index = files({
     "tests/dress_material_test.gd":
