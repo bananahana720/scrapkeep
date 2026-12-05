@@ -423,15 +423,23 @@ export function syncCommit(text) {
   return line.match(/\b[0-9a-f]{7,40}\b/)?.[0] ?? null;
 }
 
+const liveText = (text) => text.split(/^## Sync history[ \t]*$/m)[0];
+
 export function coveredFiles(text) {
-  return [...new Set(text.match(new RegExp(`${SRC}/[A-Za-z0-9_/]+\\.gd`, "g")) ?? [])].sort();
+  return [
+    ...new Set(liveText(text).match(new RegExp(`${SRC}/[A-Za-z0-9_/]+\\.gd`, "g")) ?? []),
+  ].sort();
 }
 
 export function citedNames(text) {
-  const live = text.split(/^## Sync history[ \t]*$/m)[0];
+  const live = liveText(text);
   const cited = live.split("\n").flatMap((line) => {
     const at = line.indexOf(`\`${SRC}/`);
-    return at < 0 ? [] : [...line.slice(at).matchAll(/`([a-z][a-z0-9_]*)`/g)].map((m) => m[1]);
+    return at < 0
+      ? []
+      : [...line.slice(at).matchAll(/`(?:[A-Za-z_]\w*\.)*([a-z][a-z0-9_]*)(?:\(\))?`/g)].map(
+          (m) => m[1],
+        );
   });
   return [...new Set([...(live.match(/(?<![\w\]>])_+[A-Za-z]\w*/g) ?? []), ...cited])].sort();
 }
