@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -15,12 +15,15 @@ import {
   buildGeminiEnv,
   buildStage1Prompt,
   buildUpdatedManifest,
+  COMMAND_LIMIT_MS,
   evaluateEarGate,
   extractJsonObject,
   parseArgs,
+  remoteGuarded,
   runCommand,
   runPipeline,
   sanitizeLyriaPrompt,
+  STAGE3_LIMIT_MS,
   updateStemHashesText,
   validateManifestInvariants,
 } from "../music/lyria-tune.mjs";
@@ -299,6 +302,54 @@ test("runPipeline --dry-run runs offline with zero external calls and mx lyria d
     assert.equal(parsed.results.length, 1);
     assert.equal(parsed.results[0].pack, "roam_highdraft");
     assert.equal(parsed.results[0].dryRun, true);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("remoteGuarded runs a command under the remote lock and a remote limit a minute short of the local one", () => {
+  const lock = '"/r/artifacts/local/lyria-work/.remote.lock"';
+  assert.equal(
+    remoteGuarded({ remoteRoot: "/r" }, "a 'b'\nc", STAGE3_LIMIT_MS),
+    `flock -n ${lock} timeout -k 30 3540 bash -c 'a '\\''b'\\''\nc'`,
+  );
+  assert.equal(
+    remoteGuarded({ remoteRoot: "/r" }, "a 'b'\nc", COMMAND_LIMIT_MS),
+    `flock -n ${lock} timeout -k 30 540 bash -c 'a '\\''b'\\''\nc'`,
+  );
+});
+
+test("stage 3 runs on the PC under the remote lock with a remote limit inside the local one", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "lyria-tune-stage3-"));
+  try {
+    mkdirSync(path.join(tmp, "roam_dig"), { recursive: true });
+    writeFileSync(path.join(tmp, "roam_dig", "stage1_analysis.json"), "{}");
+    writeFileSync(path.join(tmp, "roam_dig", "lyria_raw.wav"), "stub");
+    const opts = parseArgs(["--pack", "roam_dig", "--reuse-raw", "--out-dir", tmp]);
+    const calls = [];
+    assert.throws(
+      () =>
+        runPipeline(opts, {
+          runCommand: (cmd, args, options) => {
+            calls.push({ cmd, args, options });
+            return "not json";
+          },
+        }),
+      SyntaxError,
+    );
+    assert.deepEqual(
+      calls.map((c) => c.cmd),
+      ["ssh", "scp", "scp", "scp", "ssh"],
+    );
+    const stage3 = calls.at(-1);
+    const work = `${opts.remoteRoot}/artifacts/local/lyria-work/roam_dig`;
+    assert.equal(stage3.options.timeout, STAGE3_LIMIT_MS);
+    assert.equal(
+      stage3.args[1],
+      `flock -n "${opts.remoteRoot}/artifacts/local/lyria-work/.remote.lock" timeout -k 30 3540 bash -c '/home/andrew/.local/share/ACE-Step-1.5/.venv/bin/python "${work}/process_lyria.py" "${work}/process_cfg.json"'`,
+    );
+    assert.equal(COMMAND_LIMIT_MS, 600_000);
+    assert.equal(STAGE3_LIMIT_MS, 3_600_000);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

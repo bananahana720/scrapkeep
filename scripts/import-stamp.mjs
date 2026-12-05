@@ -146,7 +146,9 @@ export function isCleanImportPass({ status, signal = null, output = "", uidCache
   return true;
 }
 
-function runGodotImportPass(root, sketch) {
+export const IMPORT_LIMIT_MS = 15 * 60_000;
+
+function runGodotImportPass(root, sketch, _pass, timeout) {
   const godot = resolveGodotBinary({ requireExplicit: true });
   if (!godot || !existsSync(godot))
     throw new Error(`set GODOT_BIN to the Godot ${GODOT_VERSION} editor`);
@@ -158,6 +160,8 @@ function runGodotImportPass(root, sketch) {
       {
         encoding: "utf8",
         maxBuffer: 1 << 28,
+        timeout,
+        killSignal: "SIGKILL",
         env: {
           ...process.env,
           ...scratchHomeEnv(() => scratchDir),
@@ -173,8 +177,16 @@ export function importSketch(root, sketch = DEFAULT_SKETCH, options = {}) {
   const doublePass = Boolean(options.doublePass);
   const runPass = options.runPass ?? runGodotImportPass;
   const checkUid = options.hasUidCache ?? (() => hasValidUidCache(root, sketch));
+  const timeout = options.timeout ?? IMPORT_LIMIT_MS;
+  const stopIfTimedOut = (pass) => {
+    if (pass.error?.code === "ETIMEDOUT")
+      throw new Error(
+        `${pass.error.path} ${pass.error.spawnargs.join(" ")} passed its ${timeout / 1000} s limit and was stopped; no stamp written`,
+      );
+  };
 
-  const first = runPass(root, sketch, 1);
+  const first = runPass(root, sketch, 1, timeout);
+  stopIfTimedOut(first);
   const firstOutput = `${first.stdout ?? ""}${first.stderr ?? ""}`;
   const firstClean = isCleanImportPass({
     status: first.status,
@@ -186,7 +198,8 @@ export function importSketch(root, sketch = DEFAULT_SKETCH, options = {}) {
     return { passes: 1, skippedSecond: true };
   }
 
-  const second = runPass(root, sketch, 2);
+  const second = runPass(root, sketch, 2, timeout);
+  stopIfTimedOut(second);
   const secondOutput = `${second.stdout ?? ""}${second.stderr ?? ""}`;
   if (
     second.status !== 0 ||
