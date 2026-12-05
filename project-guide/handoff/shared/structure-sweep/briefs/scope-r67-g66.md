@@ -1,0 +1,85 @@
+# Scope of unit G66, round 67
+
+A read-only scout scoped this unit and a second read-only agent tried to break the scope. Both read the integration tip named in the unit's brief. Where the check below corrects the scope, the check wins; where either one disagrees with the brief, the brief wins.
+
+## The scout's scope
+
+**Unit.** G66: The model-receipts check reads dotted and called names and ignores the sync history (LEAD-353; LEAD-184 items 2 and 3)
+
+**Why.** At tip aeb4f4105, two holes are real and cheap to close in one helper. First, `citedNames` skips dotted and called names that follow a backticked src path on a coverage-page line, such as `profile.earn`, `dead()`, `ctx.flow.in_play()`, `door.in_pass()` and `flow.new_run()`. Renaming the function behind one of them fails nothing. Second, `coveredFiles` also reads the `## Sync history` section. Because of that, `sketches/core-loop/src/build/scrap_field.gd`, which is named only there (on the deferred page), counts as covered by the deferred-effects model. It was only ever named in sync entries (commits 7d95db7b1, 13f80fc5b, c732fbe0b). DeferredEffects.tla never mentions it, and the deferred checkRow file list does not include it. So any change to scrap_field.gd falsely marks that model drifted, both in the receipt and in ledger-audit. I tried the fix in a scratch copy. With both changes, the citation check finds 9 more names (begin, earn, setup, transact, aim, new_run, dead, in_pass, in_play) and none of them is stale. scrap_field.gd leaves the deferred covered set (9 files become 8). Both new asserts fail on the base and pass on the change, and every model-receipts test passes. The third part, LEAD-184 item 3 (`unhomedNames` should require a declaration), is not worth doing. In the prototype it reports 31 names and none is really stale: 13 signal names declared in the uncovered core/game_events.gd, 14 dictionary keys or string states (boss_won, write_failed, within_m, ahead_m, radius_m, max_s, focus_lens, horizon_optic, long_barrel, dead, idle, launch, menu, radio), 2 Godot built-ins (custom_integrator, auto_accept_quit), 1 property declared outside the covered files (range_m) and 1 lambda parameter (_hit). Honouring it would mean either adding game_events.gd to 5 coverage pages, which makes every signal edit drift those models, or deleting correct citations from the pages. Both make the records worse for no stale name found.
+
+**Files it would change.**
+- scripts/gate/model-receipts.mjs
+- scripts/gate/model-receipts.test.mjs
+
+**Searches it ran.**
+- git grep -n -P 'unhomedNames|citedNames|coveredFiles' aeb4f4105 -> citedNames and coveredFiles are defined in scripts/gate/model-receipts.mjs (lines 426 and 430); unhomedNames is a local in scripts/gate/model-receipts.test.mjs:238, not in the .mjs. coveredFiles callers: model-receipts.mjs:530 (drift diff), scripts/ledger-audit.mjs:42, and test lines 201, 206, 252, 437, 492, 616 and 655. citedNames is called only from the test.
+- git grep -n -P 'model-receipts' aeb4f4105 -- scripts package.json sketches/core-loop/package.json .github -> only ledger-audit.mjs imports it (coveredFiles, ROWS, syncCommit); world1-bands.rows.json names it as the producer string
+- Scratch prototype over all 11 ROWS: the only covered file named solely in the sync history is deferred-effects-safe's sketches/core-loop/src/build/scrap_field.gd (9 files with it, 8 without); the other 10 rows are unchanged
+- git log -S'scrap_field.gd' aeb4f4105 -- deferred-coverage.md -> 3 commits (7d95db7b1, 13f80fc5b, c732fbe0b); every addition is inside a Sync commit line
+- Prototype of dotted/called citation (after a src path), presence test unchanged: 9 names added across 5 rows, 0 missing, 0 lost
+- Prototype of a declaration-only presence test (func/var/const/signal/enum/class): 31 names reported across 7 rows, 0 really stale (breakdown in why)
+- Prototype of dotted/called names anywhere in the live text (wider than the brief): 56 names added, 4 reported (problems from tests/support/tree_problems.gd; TELL_FLOOR, TRANSITION_SECONDS and period_mult homed in uncovered ChallengeDials, FightPhases and run_tier dial keys). All 4 are cross-file citations, not stale, so the wider rule is rejected
+- git grep -n -P '^signal (run_ended|run_started|flow_changed|stage_entered|enemy_struck)\b' -> all in sketches/core-loop/src/core/game_events.gd, which no coverage page covers
+- scripts/ci/dated-records.json: no entry for verify-formal, model-receipts or pool; NODE_PATH_RULES in scripts/sketch-fast.mjs:181 has no model-receipts mapping (LEAD-184 item 1, out of scope)
+
+**Parts.**
+- **One live-text helper for both readers.** scripts/gate/model-receipts.mjs: add a private `const liveText = (text) => text.split(/^## Sync history[ \t]*$/m)[0];` above `coveredFiles`. `coveredFiles` matches on `liveText(text)` instead of `text`, and `citedNames` replaces its inline split with `liveText(text)`. Nothing is exported, so the interface stays the same. syncCommit keeps reading the last line of the whole page, unchanged.
+- **citedNames reads dotted and called names.** Same function: the per-line match after the backticked src path becomes /`(?:[A-Za-z_]\w*\.)*([a-z][a-z0-9_]*)(?:\(\))?`/g, which keeps group 1, the last part of a dotted name, with a trailing `()` stripped. Plain `name` still matches as before. The underscore-name scan of the whole live text is unchanged. Tried at the tip: 9 names added, none stale.
+- **Red-on-base asserts.** scripts/gate/model-receipts.test.mjs. Append to the existing test 'the name check fails on a name no covered file holds, skips the sync history...': assert.deepEqual(citedNames("- `sketches/core-loop/src/core/profile.gd`: `profile.earn`, `dead()`, `ctx.flow.in_play()`\n"), ["dead", "earn", "in_play"]). Append to 'the covered files are every source file the coverage page cites': assert.deepEqual(coveredFiles("`sketches/core-loop/src/core/flow.gd`\n\n## Sync history\n\n`sketches/core-loop/src/build/scrap_field.gd`\n"), ["sketches/core-loop/src/core/flow.gd"]). Both fail on the base in scratch (actual [] and actual with scrap_field) and pass with the change. Optionally add `assert.ok(!page('deferred-effects-safe').includes('sketches/core-loop/src/build/scrap_field.gd'))` to pin the live page. Add no comments.
+- **unhomedNames declaration rule.** Leave it. It reports 31 names at the tip, none stale (see why). Report LEAD-184 item 3 as closed, not worth doing, with that count. LEAD-184 item 1 (the NODE_PATH_RULES mapping) stays open and out of scope.
+- **Coverage pages.** None. The changed check reports no stale name at the tip, so no page under .agents/skills/scrapkeep-verify-formal/references/ changes. The deferred page is not edited either: dropping scrap_field.gd from coverage is the intended result, because the model does not depend on it.
+
+**Left, with reasons.**
+- The declaration-only presence rule for unhomedNames (LEAD-184 item 3): 31 false reports, 0 stale
+- Checking dotted or called names anywhere in the live text, not only after a src path: it adds 56 names and 4 false reports from cross-file classes (ChallengeDials, FightPhases, run_tier, TreeProblems) and would need a skip list
+- NODE_PATH_RULES mapping in scripts/sketch-fast.mjs (LEAD-184 item 1): not in this unit's brief
+- A file-extension guard in the new regex: at the tip no bare `name.gd` token follows a src path. If one appears later it is reported as the name 'gd', which fails loudly rather than passing silently, so it is not worth the extra regex
+
+**Done looks like.** model-receipts.mjs has one private liveText helper used by coveredFiles and citedNames. citedNames returns the last part of backticked dotted and called names after a src path. The two new asserts fail on aeb4f4105 and pass on the branch. `node --test scripts/gate/model-receipts.test.mjs scripts/ledger-audit.test.mjs` passes in the repo. oxfmt (`npm run format:check`) and oxlint (`npm run lint:js`) are clean on the two files. The PR text gives the measured counts: 9 names added, 0 stale; scrap_field.gd leaves the deferred covered set (9 to 8); the declaration rule was declined, 31 false reports and 0 stale. Pool rows LEAD-353 and LEAD-184 (items 2 and 3) are reported as landed or closed for the Gate to record. No coverage page changes.
+
+**Focused tests.**
+- node --test scripts/gate/model-receipts.test.mjs
+- node --test scripts/ledger-audit.test.mjs
+- npm run format:check
+- npm run lint:js
+- npm run sketch:fast -- --base <stage> (rule 4; Node-only diff)
+
+**Risks.**
+- ledger-audit.mjs consumes coveredFiles, so the deferred model's covered_count drops from 9 to 8 and changes to scrap_field.gd stop flagging drift. This is intended, but the PR should say so. The ledger-audit unit fixtures have no Sync history heading, so they are unaffected. In the scratch copy, the live-repository runLedgerAudit test failed on both the base and the change, only because the scratch is not a git repository. It must be run in the real checkout.
+- Interaction with other round-67 units, not file overlap: the widened citation set now holds begin, earn, setup, transact, aim, new_run, dead, in_pass and in_play. If C33 (Enemy kind lists and knock call) or C34 (one audio route for build, combat and world) renames a function a coverage page cites, model-receipts.test fails for that writer, which is the point of the check. Land G66 first, or land it independently: it changes no .gd file and no coverage page, so it cannot conflict with them at the file level.
+- No other round-67 candidate in the list (G65, C32, C33, C34, G67, T53, T54) should need scripts/gate/model-receipts.mjs or its test. If T54's pin or platform helper work or G67's time-limit work reaches into scripts/gate/, the Gate should check that neither touches these two files.
+
+**Not settled.**
+- Whether the Gate accepts declining LEAD-184 item 3. If it wants some version anyway, the narrowest one that held at the tip is: a name cited in called form `x()` must have a `func x` in a covered file (0 reports at the tip). It needs citedNames to return the shape of each name, which widens the interface, so I do not recommend it.
+- I did not run oxfmt on the scratch copy (it has no node_modules). The rewritten coveredFiles line is about 105 characters and the formatter may wrap it, which is harmless.
+- I did not check how the pool.tsv rows for LEAD-353 and LEAD-184 are updated (writer or Gate). This plan leaves pool.tsv to the records step.
+
+## The check of the scope
+
+**Holds:** yes.
+
+**Callers or pins the scope missed.**
+- .agents/skills/scrapkeep-verify-formal/SKILL.md section 1, step 3 (line 16) describes exactly which names the check reads: "any underscore-led name, and any backticked lower-case name (letters, digits and underscores) that follows a backticked `sketches/core-loop/src/` path". After the change, that sentence is wrong because dotted names (last part) and `name()` also count. Step 1 (line 14) says the covered `<files>` come from the coverage page and that model-receipts.mjs 'parses the exact same fields'. After the change, the covered files come only from above `## Sync history`, so step 1 must say that too. No test pins this text, but rule 6 (one home for every fact) makes it part of the same commit. The scout's 'no doc changes' leaves it stale.
+- No code caller is missed. `git grep -n -P 'coveredFiles|citedNames|unhomedNames|liveText|Sync history' aeb4f4105 -- scripts .agents` finds coveredFiles only at model-receipts.mjs:426 (def) and :530 (produce drift diff), at ledger-audit.mjs:42, and at test lines 201, 206, 252, 437, 492, 616 and 655. citedNames is called only from the test. unhomedNames is local to the test (238). `covered_count` appears only in scripts/ledger-audit.mjs (`git grep -l covered_count` returns 1 file), so no snapshot pins the deferred row's 9. sketch-fast.mjs, scripts/ci, .github and package.json never mention model-receipts or ledger-audit.
+- The test at line 437 (destructibles row) asserts that `build/scrap_field.gd` is covered. That still holds: in my scratch run the destructibles page lists it in live text (12 files before and after). Only the deferred page loses it.
+
+**Claims in the scope that are wrong.**
+- None of substance. I re-ran the scout's prototype on a scratch archive of aeb4f4105 and got the same results. Per row, covered files before -> after: run-always-ends 7->7, rewards 7->7, hazards 4->4, flood 1->1, destructibles 12->12, yard-lock 12->12, earned-save 7->7, deferred 9->8 (loses only build/scrap_field.gd), brindle 2->2, sound 5->5, weapon-cadence 5->5. Names added: begin, earn, setup, transact (rewards), aim (destructibles), new_run (earned-save), dead, in_pass (deferred), in_play (weapon-cadence). That is 9 in total, with 0 missing and 0 lost. The LEAD-353 examples weapon_driver.step and flow.physics_step were already cited as plain `step`/`physics_step` and stay cited.
+- A small inaccuracy in the 'leave' list. The scout's regex covers `x()` but not called forms that take arguments, such as `resolve(state)`, `enter_stage(1)`, `tally_kit.run_balance(..., "item_proc")`, `cannon.fire_cannon_lane(..., "item_proc")` and `tuning.mod("weapon_range")`. Those stay unchecked. I tried widening the regex to `(?:\([^`]*\))?`. It adds get_tree (misread from `get_tree().quit()`, since it takes the first part, not the last), add_child, mod and resolve, with 0 missing. Two of those are Godot built-ins and one is a misread, so the scout's narrower `()` form is the right choice. The PR should still say that called-with-arguments names remain unchecked.
+- Formatting. oxfmt (scripts/ci/oxfmt.json) does wrap both changed lines in model-receipts.mjs and both new asserts, so the writer must run `npm run format` before `npm run format:check`. That is harmless. oxlint is clean on both files.
+
+**Overlap with the unit in flight.**
+- No file overlap at the code level. `git grep -n -P 'process\.platform|ffmpeg|ffprobe|\bssh\b|T\.check|_check\('` over model-receipts.mjs, its test and ledger-audit.mjs prints nothing, so G67 (time limits for ffmpeg/ffprobe/ssh) and T53/T54 (T.check, platform helper) have no reason to touch these files.
+- If the brief adds .agents/skills/scrapkeep-verify-formal/SKILL.md (it should), the Gate must check that no other round-67 unit edits that page. C32 (special cues) and C34 (one audio route) touch sound code (audio.gd and ace_sequencer.gd are covered by sound-coverage.md), and if they rename a cited function they may need to edit sound-coverage.md or deferred-coverage.md, not SKILL.md. G66 edits no coverage page.
+- Order: land G66 before C33 and C34. Its widened citation set (dead, in_pass, in_play, earn, transact and others) then catches a rename those units make, and the check passes at tip with no page edits.
+
+**The plan the check recommends.** The scout's plan is already the smallest one: one private `liveText` helper, one regex change in citedNames, and two red-on-base asserts. I applied exactly that in scratch. All 29 model-receipts tests pass. ledger-audit.test passes except the live-repo case, which fails only because the scratch copy is not a git repository. Add one doc edit and nothing else. In .agents/skills/scrapkeep-verify-formal/SKILL.md section 1, step 1 says the covered files are the src paths above `## Sync history`, and step 3 widens the shape sentence to "a backticked lower-case name, or the last part of a dotted name, with a trailing `()` stripped". Keep the decline of the LEAD-184 item 3 declaration rule (31 false reports, none stale) and of called-with-argument names.
+
+**What the brief must carry.**
+- Files owned: scripts/gate/model-receipts.mjs, scripts/gate/model-receipts.test.mjs and .agents/skills/scrapkeep-verify-formal/SKILL.md (section 1, steps 1 and 3 only). Step 1 says the covered `<files>` are the source paths above `## Sync history`. Step 3 says dotted names count by their last part and `name()` counts with the `()` stripped. Run `npm run check:skills` and `npm run check:docs` after the SKILL.md edit.
+- Run `npm run format` (oxfmt wraps the new coveredFiles return, the citedNames matchAll line and both new asserts) before `npm run format:check` and `npm run lint:js`.
+- Run `node --test scripts/ledger-audit.test.mjs` in the real checkout. Its live-repository case cannot pass in a non-git copy.
+- The PR text says the deferred-effects-safe covered set drops from 9 to 8 (build/scrap_field.gd, which was named only in sync entries 7d95db7b1, 13f80fc5b and c732fbe0b), so scrap_field.gd edits stop flagging that model in the receipt and in ledger-audit. It also says that names called with arguments (`resolve(state)`, `enter_stage(1)`, `tally_kit.run_balance(..., "item_proc")`) stay unchecked by choice.
+- Report LEAD-353 as landed. For LEAD-184, item 2 (the sync history) is landed, item 3 (a declaration rule) is closed as not worth doing with the measured 31 false reports and 0 stale, and the NODE_PATH_RULES item stays open. The Gate writes pool.tsv, not the writer.
+- Add no comments. Change no coverage page under references/. Do not edit package.json.
