@@ -62,7 +62,7 @@ The code already has three motion layers (`hero_assets.gd:401-480`). The weapon 
 
 | Part | Node | Moves | Starting size (metres, origin at ball centre) | What it does in play |
 | --- | --- | --- | --- | --- |
-| **Lattice** | Core | Tumbles with the true ball spin | A fully expanded Hoberman sphere at outer radius 0.975, inside the 0.985 core limit (`shell_base.py:15`). Scissor-strut pairs 0.035 m thick, crossing at **pivot hubs**. Start from an icosahedral layout: 30 great-circle scissor chains meeting at 12 five-way hubs and 20 three-way hubs, which leaves 30 large open diamond-shaped **gaps** (32 hubs and 60 links bound 30 faces). Rubber tread caps on the outer face of each hub. | The ball the eye believes. Its spin shows true roll. The open gaps keep the pilot visible (§3 rule 1). |
+| **Lattice** | Core | Tumbles with the true ball spin | A fully expanded Hoberman sphere at outer radius 0.975, inside the 0.985 core limit (`shell_base.CORE_LIMIT`). Scissor-strut pairs 0.035 m thick, crossing at **pivot hubs**. Start from an icosahedral layout: 30 great-circle scissor chains meeting at 12 five-way hubs and 20 three-way hubs, which leaves 30 large open diamond-shaped **gaps** (32 hubs and 60 links bound 30 faces). Rubber tread caps on the outer face of each hub. | The ball the eye believes. Its spin shows true roll. The open gaps keep the pilot visible (§3 rule 1). |
 | **Hubs** | Core > Hub.00 to Hub.31 | With the lattice | 32 named empties at the hub centres, facing outward | Mount points. Heft chunks clamp here. Per-pilot modules sit here in the rest pose, and §0.2 says what carries them in play. |
 | **Gaps** | Core > Gap.00 to Gap.29 | With the lattice | Named empties at each gap centre, facing outward | Panel slots. Heft panels and cosmetic panels fill gaps (§0.3). |
 | **Weapon ring** | Pod > WeaponRing | Stays level (gyro-stabilised); yaws to the **aim** direction, not the heading | A flat horizontal ring just outside the lattice at the equator: radius 1.02 to 1.10, 0.08 m tall, on its own bearing collar | Carries the pilot's weapon. The weapon always points where the shot goes, so aim reads from the ball itself. |
@@ -113,7 +113,7 @@ The plan's skill bar (`design-v3/SKILL-BAR.md`) puts the weapon on slot 1, slot 
 
 ### 0.6 Recipe route
 
-The lattice is procedural, which suits a Blender recipe better than a picture: one function places the 32 hubs on an icosahedral layout, threads scissor-strut pairs along the great circles between them, and emits the Hub and Gap empties. `shell_base.truss_cage()` (`shell_base.py:74-85`) is the starting point, because it already places the 12 icosahedral vertices. The cleaned Astra pictures set each pilot's modules, colours and cockpit; the lattice itself comes from code. Unit HOBERMAN-BASE in §9 builds it.
+The lattice is procedural, which suits a Blender recipe better than a picture: one function places the 32 hubs on an icosahedral layout, threads scissor-strut pairs along the great circles between them, and emits the Hub and Gap empties. `shell_base.truss_cage()` is the starting point, because it already places the 12 icosahedral vertices. The cleaned Astra pictures set each pilot's modules, colours and cockpit; the lattice itself comes from code. Unit HOBERMAN-BASE in §9 builds it.
 
 
 ### 0.7 Concept set rules (2026-10-10 audit of the Astra pictures)
@@ -174,18 +174,18 @@ Two cautions:
 
 ## 1. The problem with today's sphere
 
-Every pilot today rolls in the same clear bubble. `shell_base.spherical()` builds it (`tools/blender/shell_base.py:172-241`):
+Every pilot today rolls in the same clear bubble. `shell_base.spherical()` in `tools/blender/shell_base.py` builds it:
 
-- **A clear glass hull.** A 40 by 24 UV sphere of radius 0.98 m on the `glass` slot (`shell_base.py:175-179`). The glass shader sets alpha to 0.05 face-on, rising to 0.27 at the rim (`src/presentation/hero_assets.gd:188`). On screen it reads as a pale ring around empty space.
-- **Shrunken machinery.** The class kit is scaled to 0.67 and pushed 0.28 m down, "below shoulder height, inside the ball" (`shell_base.py:181-185`). The machinery that should say "this is Rivet" sits small and low behind the glass rim.
-- **One shared base.** Every pilot gets the same petrol band at Z -0.29 (`shell_base.py:186-193`), the same rubber puck and three mint intake rings (`:194-196`), the same seat (`:197-203`) and the same gyro hoop (`:228-233`).
+- **A clear glass hull.** A 40 by 24 UV sphere of radius 0.98 m on the `glass` slot. The glass shader sets alpha to 0.05 face-on, rising to 0.27 at the rim (the `glass` slot's shader in `material()`, `src/presentation/hero_assets.gd`). On screen it reads as a pale ring around empty space.
+- **Shrunken machinery.** The class kit is scaled to 0.67 and pushed 0.28 m down, below shoulder height and inside the ball (`kit_point` in `spherical()`). The machinery that should say "this is Rivet" sits small and low behind the glass rim.
+- **One shared base.** Every pilot gets the same petrol band at Z -0.29, the same rubber puck and three mint intake rings, the same seat and the same gyro hoop.
 - **A decal on glass.** Cosmetic decals print onto the Core's glass or paint at local z 0.35 and up (`src/presentation/cosmetic_presentation.gd:89-112`).
 
-**What the player sees.** The chase camera sits 7.5 m back at rest and 10.5 m at speed (`src/movement/chase_camera.gd:224`). At 7.5 m and a 65 degree lens, the 2 m ball is about 252 px tall at 1080p and the pilot's head is about 51 px. At 10.5 m and 80 degrees the ball is 147 px and the head 29 px. The pilot is the only shape with character. The glass rim and the shared band are the same for all six. That is the Super Monkey Ball read: a creature in a clear ball.
+**What the player sees.** The chase camera sits 7.5 m back at rest and 10.5 m at speed (`speed_arm` in `_process`, `src/movement/chase_camera.gd`). At 7.5 m and a 65 degree lens, the 2 m ball is about 252 px tall at 1080p and the pilot's head is about 51 px. At 10.5 m and 80 degrees the ball is 147 px and the head 29 px. The pilot is the only shape with character. The glass rim and the shared band are the same for all six. That is the Super Monkey Ball read: a creature in a clear ball.
 
 **What the mecha changes.** The lattice outline replaces the glass rim as the "ball" read. Each pilot's machinery moves from behind the glass to the outside of the outline, on the weapon ring and on level carriers (§2, §4), where it shows. The pilot sits at half the ball's height, centred, seen through open gaps and not through glass.
 
-The tests pin the glass too. `tests/hero_assets_test.gd:190-198` requires a radius 0.98 glass hull of more than 500 vertices, so unit HOBERMAN-BASE re-pins it (§9).
+The tests pin the glass too. The `<shell> sphere` check in `_check_models` (`tests/hero_assets_test.gd`) requires a radius 0.98 glass hull of more than 500 vertices on the three VD-01 glass shells, and HOBERMAN-BASE (PD-0) added the `<shell> lattice` and `neutral lattice` checks for Hoberman shells (§9).
 
 ## 2. Build rules
 
@@ -207,12 +207,12 @@ Section 0.1 sets the layers. This section sets what each part is made of, so P-D
 | Part | Node | Moves | Build (starting values, Blender metres, origin at ball centre) |
 | --- | --- | --- | --- |
 | Struts | Core | With the lattice | Two flat bars per X, equal length, crossing at one copper pin. Bar face 0.06 m wide (§3 rule 7, `shell_base.py` default since PD-0b), pair 0.035 m thick (§0.1). About two to three X-pairs per hub-to-hub link to fit the budget (§5). Pins ride vertex colour, not geometry. |
-| Hubs and tread caps | Core > Hub.00 to Hub.31 | With the lattice | Round copper hub body about 0.20 m across. A flat black rubber tread cap 0.10 m across on its outer face (0.14 before PD-0b), with the face at radius 0.985, the core limit (`shell_base.py:15`). Shallow tyre tread. The caps are what the ground touches, so the ball rolls on tyres. |
+| Hubs and tread caps | Core > Hub.00 to Hub.31 | With the lattice | Round copper hub body about 0.20 m across. A flat black rubber tread cap 0.10 m across on its outer face (0.14 before PD-0b), with the face at radius 0.985, the core limit (`shell_base.CORE_LIMIT`). Shallow tyre tread. The caps are what the ground touches, so the ball rolls on tyres. |
 | Gaps | Core > Gap.00 to Gap.29 | With the lattice | Empties at each gap centre. They mark where panels and cosmetic parts sit in the rest pose. They carry no mesh. |
 | Weapon ring | Pod > WeaponRing | Level; yaws to the aim | Band radius 1.02 to 1.10, 0.08 m tall: worn-bone segments joined by charcoal clamp blocks. Directly under it, a full-diameter dark-steel bearing collar with copper studs. The air gap between the lattice's cap faces (0.985) and the band (1.02) stays visible all round. |
 | Gimbal | Pod > Gyro (outer ring) and a new inner ring | The outer ring pivots left-right, the inner front-back, counter-tilting so the pod stays level while the lattice tumbles | Two thin dark-steel rings round the seat with copper pivot bosses at each axis. Both show through the front gap. HOBERMAN-BASE sizes them from the clip envelope: they clear the pilot's kept-clip radius by 0.03 m (start) and stay inside the lattice's inner face at 0.94 m (`PILOT-CLIPS.md` section 10). |
 | Seat | Pod | Upright | Seat at Z -0.30 (`BUILD-SPEC.md` neutral body). The seat back stops at Z -0.10, below the shoulder roots at Z -0.06, so the head and shoulders show from behind. Colour per §6. |
-| Controls | Pod > Control.* | Upright; each throws when its skill fires (§0.4) | Twin yokes, grips at (plus or minus 0.32, 0.40, 0.05), where today's hands rest (`shell_base.py:201-203`). A lever bank beside the right yoke for slots 2 and 3. A copper two-handed lap bar for Q, the largest control. Two pedals for Shift. Node names per `PILOT-CLIPS.md` section 5. |
+| Controls | Pod > Control.* | Upright; each throws when its skill fires (§0.4) | Twin yokes, grips at (plus or minus 0.32, 0.40, 0.05) (`shell_base.CONTROLS`, `Grip.L` and `Grip.R`). A lever bank beside the right yoke for slots 2 and 3. A copper two-handed lap bar for Q, the largest control. Two pedals for Shift. Node names per `PILOT-CLIPS.md` section 5. |
 | Gap panels | Pod, in the heft layers | Upright | Hang from the pod just inside the lattice: outer face at radius 0.92, 0.04 m thick. §5. |
 | Modules and brackets | Pod or WeaponRing | Level | Each pilot's machinery, on the carrier §4 names. |
 | DecalPlate | Pod | Upright | New. A 0.36 by 0.30 m plate on the back of the seat, facing the chase camera (§7). |
@@ -224,7 +224,7 @@ Section 0.1 sets the layers. This section sets what each part is made of, so P-D
 
 ## 3. Silhouette rules at chase distance
 
-**The camera.** At rest the arm is 7.5 m, rising to 10.5 m at speed (`chase_camera.gd:224`). The falling and boss profiles push it to 12 m (`chase_camera.gd:27-29`), and the shoulder view pulls it in to 4.2 m (`:11`). Pitch starts at 0.30 rad, about 17 degrees down (`:36`). The lens is 65 degrees at rest and 80 degrees fast (`:19-20`).
+**The camera.** At rest the arm is 7.5 m, rising to 10.5 m at speed (`speed_arm` in `chase_camera.gd`). The falling and boss profiles push it to 12 m (`PROFILES`), and the shoulder view pulls it in to 4.2 m (`SHOULDER_ARM`). Pitch starts at 0.30 rad, about 17 degrees down (`pitch`). The lens is 65 degrees at rest and 80 degrees fast (`FOV_REST` and `FOV_FAST`).
 
 **On-screen sizes at 1080p** (measured as angle over vertical lens):
 
@@ -248,7 +248,7 @@ Section 0.1 sets the layers. This section sets what each part is made of, so P-D
 3. **Sight cone.** The sight cone is a cone from the pilot's head towards the chase eye, half-angle 35 degrees. Nothing solid on Pod may sit inside it: no panel, no module, no bracket. The weapon ring's 0.08 m band and the two thin gimbal rings may cross it, because rule 1 still counts them. Lattice struts and hub caps may cross it, because they are thin and keep moving. Chunks keep today's tuck rule (`TUCK_FROM` and `TUCK_GONE`, `hero_assets.gd:69-70`).
 4. **Outline break.** The machinery breaks the lattice outline by 0.15 to 0.25 m (11 to 18 px at 10.5 m) at one or more points seen from behind, at the clock positions in §4. The break rides a level carrier, so it holds while the ball rolls. No two pilots share the same break pattern.
 5. **Rear tell.** Each pilot shows one machine face to the chase camera: a drum face, exhaust mouths, a wrench rack, a pull drum.
-6. **Where machinery may reach.** Modules and brackets may stand out to radius 1.25. (Historical P-D spec bound; ruling `en` later raised the cutaway-first heroic weapon reach cap to `1.65–1.75 m` while holding the primary solid cutaway silhouette per ruling `dm`.) The ring reaches 1.10, for looks only. Nothing past radius 1.0 may sit below Z -0.6, so slopes do not swallow it. Core stays inside 0.985. `CORE_LIMIT` is `shell_base.py:15`, but `shell_base.finish()` flags Core only above 1.0 (`shell_base.py:156-157`), so HOBERMAN-BASE tightens that check to `CORE_LIMIT`. Today's accretion budget already lets hardware stand out "about 1.1 m off the collider" (`src/build/accretion.gd:17-19`), so visual reach past the collider is not new.
+6. **Where machinery may reach.** Modules and brackets may stand out to radius 1.25. (Historical P-D spec bound; ruling `en` later raised the cutaway-first heroic weapon reach cap to `1.65–1.75 m` while holding the primary solid cutaway silhouette per ruling `dm`.) The ring reaches 1.10, for looks only. Nothing past radius 1.0 may sit below Z -0.6, so slopes do not swallow it. Core stays inside 0.985: `shell_base.finish()` checks it against `CORE_LIMIT` (its `CORE_RADIUS` line). Today's accretion budget already lets hardware stand out "about 1.1 m off the collider" (`src/build/accretion.gd:17-19`), so visual reach past the collider is not new.
 7. **Thick enough to survive speed.** Strut faces are at least 0.06 m wide (about 6 px at 10.5 m; 0.10 m was the cage-era number, cut to 0.06 by the PD-0b strut rule on 2026-10-10 because every width from 0.10 to 0.05 missed the old rule 1 and 0.06 keeps the strut readable) and hub caps at least 0.10 m across (about 9 px). Today's 0.055 m gyro hoop is 4 px there. The §0.7 audit found crossings and pins merge into one texture at 150 px, so wider struts and fewer crossings fix the read (AD-04, `BIBLE.md:645`).
 8. **No wagon-wheel strobe.** At 30 m/s the lattice turns 0.51 rad (29 degrees) per 60 Hz frame. On the icosahedral layout the nearest hubs sit 37.4 degrees apart (inference: the angle from a five-way hub to its nearest three-way hub, computed from the layout), so a regular pattern can seem to creep backwards. Break the symmetry. Vary each cap's tread rotation and wear the paint differently on each chain. Put a chalk balance mark, a small pale dot like the one on a tyre, on one tread cap so the eye can follow one full turn. Check: record a 1 s strip at 30 m/s and look for reversed motion of the mark.
 9. **Value-opposite seat.** The seat directly around the pilot sits at least 25 L* away from the pilot's main fur or feather value (§6).
@@ -290,7 +290,7 @@ A **detail shell** is an extra GLB layer drawn on top of a base asset, with its 
 | --- | --- | --- | --- | --- | --- |
 | I | Open: a rider | Base mecha only: lattice, weapon ring, gimballed pod, hub modules in their light form | Core, Pod (with Gyro and WeaponRing) | `world_one/shell_<id>.glb` | `shell` class cap: 11,000 tris, 11,600 verts, 10 draws (`asset_budgets.json:39`). Target: 6,600 tris or fewer, 10 draws or fewer. The budget check below says why the target is at risk. |
 | II | Open, first panels | Six panels in the lower gaps, all below Z -0.35 | Pod | `shell_<id>_c2.glb` | `detail` class (1,500 tris, 3,000 verts, 1 draw); target 900 tris |
-| III | Paneled | Panels in the side gaps. Thicker tread caps on the hubs, never past radius 0.985 | Pod (panels), Core (caps) | `shell_<id>_c3.glb` | `detail`; target 900 tris. Two parts cost 2 draws, so the registry row records an exception, as Kest's shell does for draws (`assets/registry.json:2868-2876`). |
+| III | Paneled | Panels in the side gaps. Thicker tread caps on the hubs, never past radius 0.985 | Pod (panels), Core (caps) | `shell_<id>_c3.glb` | `detail`; target 900 tris. Two parts cost 2 draws, so the registry row records an exception, as Kest's shell does for draws (the `world_one/shell_kest.glb` row's `exception`, from `assets/registry.d/shell_kest.json`). |
 | IV | Heavy machine | Panels in most gaps, with only the sight gaps open; collars round the module bases | Pod | `shell_<id>_c4.glb` | `detail`; up to 1,500 tris |
 | V | Heavy machine, full | Every gap paneled except the sight gaps; the modules' heavy parts (Sable's thicker mast, Rivet's big drill cone, Kest's wide vents, Tarn's long claws, Tally's big drums, the Cannon's enlarged ports and rush ring) | Pod | `shell_<id>_c5.glb` | `detail`; up to 1,500 tris |
 
@@ -352,9 +352,9 @@ The slots are the shared table in `hero_assets.gd:84-99`. Materials come from a 
 
 **Dark steel.** The gimbal rings and the bearing collar are dark steel, and no dark-metal slot exists, so they use `rubber`'s charcoal. Separable extra: a `dark_steel` slot, if the metal read is lost at game size.
 
-**The intake coil.** Today's three mint field rings under the seat are not drawn on the mecha (`shell_base.py:194-196`). Section 0.7 allows light only at the working device, and the concept pictures show no coil. Separable extra: a mint coil on the bottom hub, if Andrew misses the magnet read.
+**The intake coil.** Today's three mint field rings under the seat are not drawn on the mecha (the `field` rings in `shell_base.spherical()`). Section 0.7 allows light only at the working device, and the concept pictures show no coil. Separable extra: a mint coil on the bottom hub, if Andrew misses the magnet read.
 
-**Enamel colours against the paint set.** §0.2 gives Rivet charcoal steel and Tally mulberry. Today's paint set is petrol, oxide and bone (`common.PAINT_SET` in `tools/blender/common.py`), and the `paint_set` list in `tests/hero_assets_test.gd` fails any other paint vertex colour. HOBERMAN-BASE re-pins the test to add the two enamels and samples the mulberry from Tally's picture.
+**Enamel colours against the paint set.** §0.2 gives Rivet charcoal steel and Tally mulberry. Today's Blender paint set is petrol, oxide and bone (`common.PAINT_SET` in `tools/blender/common.py`). The `paint_set` list in `_check_models` (`tests/hero_assets_test.gd`) also holds the two enamels, `Palette.CHARCOAL` and the `MULBERRY` sampled from Tally's picture (the PD-0 re-pin of 10 October 2026), and fails any other paint vertex colour.
 
 **Value-opposite seat.** Lightness (L*) values computed from the hex colours:
 
@@ -412,7 +412,7 @@ The lattice enamels are not in this table. The pictures show two weak pairs: Tar
    - **Tracked recipe.** The shipped GLBs come from the recipe in `tools/blender/` on `shell_base.hoberman()`.
    - **Forge shell brief.** `tools/asset-forge` may draft static shell parts from the approved picture with `tools/asset-forge/kinds/model/brief.shell.md`: +Y forward, centre pivot, `Core`, `Pod` and `Dome` nodes. The forge shell profile caps every vertex at 0.985 m and the longest edge at 2.0 m (`tools/asset-forge/packs/core-loop.toml:60, :162`). So a draft can cover the lattice, the pod, the controls and the gap panels. It cannot pass the weapon ring (radius 1.02 to 1.10) or a module that stands past the lattice, so the tracked recipe builds those. The brief still describes the glass ball: a glass `Core`, a `glass` slot and a `Gyro` spun from speed (`brief.shell.md:3, :11, :15, :21`). A Hoberman draft ignores that: its Core is the lattice, it has no `glass` slot, and it swaps `glass` for `copper`. A forge draft is ported into the tracked recipe, never shipped from the forge folder.
    - **Pilot bodies stay on the rig route.** The forge refuses `--category pilot` (`core-loop.toml:166`). Rivet, Sable and Kest bodies come from `rig_pilot.py` (`tools/blender/PILOT-RIG.md`, commands in its "Reproduce" section). Tarn's, Tally's and the Cannon's come from `pilot_tarn.py`, `pilot_tally.py` and `pilot_cannon.py` (`hero_assets.gd:33-36`). A body is rebuilt only when the approved picture changes the pose, such as a Kest perch. It stays within the `pilot` class: 4,600 tris, 3,100 verts, 5 draws.
-4. **Registry fragments and fold.** Each unit writes its fragment under `assets/registry.d/` (`tools/fold_registry.py:70`). The forge writes its own fragments since merge 88a4d17 (`docs/decisions.tsv:421`). Today's shell rows sit in `assets/registry.json` itself (`:2856-2910`, keyed by path), so a unit edits its row in place and adds the layers in a new fragment. `assets/registry.json` is generated. The coordinator folds with `tools/fold_registry.py` and runs `node scripts/fold-registry.test.mjs`.
+4. **Registry fragments and fold.** Each unit writes its fragment under `assets/registry.d/` (`fold()` in `tools/fold_registry.py` reads every `assets/registry.d/*.json`). The forge writes its own fragments since merge 88a4d17 (`docs/decisions.tsv:421`). Each pilot's shell rows sit in `assets/registry.d/shell_<pilot>.json`, with the layers in `shell_<pilot>_layers.json`. `assets/registry.json` is generated. The coordinator folds with `tools/fold_registry.py` and runs `node scripts/fold-registry.test.mjs`.
 5. **Loader.** `SHELLS` stays keyed by class id (`hero_assets.gd:55-62`). B5 adds the layer and variant lookup, which reads `shell_<id>[_<variant>]_c2..c5.glb` and mounts each layer under HeroCore or HeroPod (`CUSTOMIZE.md` section 6). It warns once and skips a missing layer.
 6. **Look subjects.** HOBERMAN-BASE adds three rows per pilot to `tools/look_subjects.gd`: `cge_<pilot>_c1`, `_c3` and `_c5`, kind `actor`. The `cge_` prefix is kept as an id so the P-D briefs and the look harness agree. Eyes sit behind the heading at:
    - close: (0, 1.06, 3.44)
@@ -440,7 +440,7 @@ The full unit briefs, with GOAL, VERIFY counts, TIMEBOX and merge order, are `P-
   - `src/presentation/hero_assets.gd`: the `copper` row in `SLOTS`, and in `_steer_pod` the WeaponRing yaw to the aim and the gimbal counter-tilt.
   - `src/build/accretion.gd`: chunk slot snap and `SHELL_PER_CLASS` for Hoberman shells.
   - `tools/look_subjects.gd`: 18 rows.
-  - `tests/hero_assets_test.gd:180-204`: re-pin the glass-hull check (`:190-198`) to a lattice check (Core outer radius 0.95 to 0.985, no `glass` slot; Pod > Gyro and Pod > Dome > Pilot kept), and widen the paint-colour check (`:172, :205`) for §6's enamels.
+  - `tests/hero_assets_test.gd` (`_check_models`): re-pin the glass-hull check (`<shell> sphere`) to a lattice check (`_lattice_ok`: Core outer radius 0.95 to 0.985, no `glass` slot; Pod > Gyro and Pod > Dome > Pilot kept), and widen `paint_set` for §6's enamels.
   - A new `tests/cage_contract_test.gd`. The name stays so `P-UNITS.md` and `CUSTOMIZE.md` keep their references.
 - **ACCEPTANCE:**
   - The neutral shell built by `hoberman()` passes `asset:inspect` under `shell` (11,000 tris, 10 draws). The REPORT gives its tri count at 2, 3 and the §0.7 density of X-pairs per link, and the pairs per link that fit the 6,600 target (§5 budget check).
@@ -488,7 +488,7 @@ The full unit briefs, with GOAL, VERIFY counts, TIMEBOX and merge order, are `P-
   - The two mortar tubes sit in recoil cradles on the ring, at 11 and 1 o'clock. Satchel bands are horizontal only.
   - If the perch is approved, the pilot body follows the `rig_pilot` route and passes the `pilot` class.
   - Panels are perforated. The seat is petrol.
-  - The registry exception for Kest's 16 draws (`assets/registry.json:2868-2876`) is removed if the shell comes in at 10 draws or fewer.
+  - The registry exception for Kest's 16 draws (the `world_one/shell_kest.glb` row's `exception`, from `assets/registry.d/shell_kest.json`) is removed if the shell comes in at 10 draws or fewer.
   - Rules 1 to 9 pass.
 
 ### Unit PD-TARN

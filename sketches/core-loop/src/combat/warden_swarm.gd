@@ -126,10 +126,10 @@ func step(warden, delta: float) -> void:
 
 func _step_hoist(warden, delta: float) -> void:
 	var lined: bool = warden.lined_hardpoint() >= 0
-	if warden._posture != null:
-		var engaged_in_reach: bool = warden.target != null and is_instance_valid(warden.target) and warden._flat_to_ball().length() <= warden.reach
+	if warden.posture_rules() != null:
+		var engaged_in_reach: bool = warden.target != null and is_instance_valid(warden.target) and warden.flat_to_ball().length() <= warden.reach
 		var out_of_floor_reach := _headframe_out_of_floor_reach(warden)
-		warden._posture.drain_rate_scale = 0.0 if (out_of_floor_reach and not lined and engaged_in_reach) else 1.0
+		warden.posture_rules().drain_rate_scale = 0.0 if (out_of_floor_reach and not lined and engaged_in_reach) else 1.0
 	if dropping:
 		_ride = 0.0
 		return

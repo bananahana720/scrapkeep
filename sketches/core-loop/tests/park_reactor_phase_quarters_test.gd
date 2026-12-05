@@ -14,6 +14,7 @@ class Stub extends RefCounted:
 	var _posture
 	var mount_driver = Reactor.new()
 	func chunks_left() -> int: return _posture.chunks
+	func posture_rules(): return _posture
 
 func _initialize() -> void: _run.call_deferred()
 
