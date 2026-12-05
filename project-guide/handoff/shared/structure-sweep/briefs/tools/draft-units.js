@@ -45,6 +45,7 @@ Fields:
 - owns: one clause listing the files this unit owns, for the in-flight paragraph other briefs carry, in the form "T35 (\`...\`, \`...\`)".
 - gate_notes: anything the Gate must know that does not belong in the brief (order against other units, a delete candidate, a question only Andrew can answer). Empty string if none.`
 
+if (!/^[0-9a-f]{40}$/.test(String(args.scopesSha))) throw new Error(`draft-units: scopesSha must be the full SHA of the pushed commit holding the scope pages, got ${args.scopesSha}`)
 phase('Draft')
 const out = await parallel(args.units.map((u) => () => agent(prompt(u), { label: `draft:${u.id}`, phase: 'Draft', schema: SHAPE })))
 return out
