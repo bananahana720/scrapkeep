@@ -6,13 +6,6 @@ const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
 const BossPosture := preload("res://src/core/boss_posture.gd")
 const BossRules := preload("res://src/boss/boss_rules.gd")
 
-# Overpowered pays (Andrew, 17 Oct 2026): a strong build or a lucky run is never punished.
-#   - A linear or capped part held at its stack cap adds nothing more, so no roll offers it again,
-#     on any pilot's full catalogue; a hyperbolic or uncapped part is never called maxed.
-#   - A bigger hit draws a bigger damage number, up to MEGA_FONT; small hits keep the old sizes.
-# Evidence limit: the rules only. How much faster a strong pilot grows is the bot gate's to
-# measure, and how it feels is Andrew's.
-
 const PILOTS := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon"]
 const DRAWS := 300
 
@@ -27,7 +20,6 @@ func _initialize() -> void:
 	quit(_t.verdict())
 
 
-# The pilot's most-offered linear or capped part, so the maxed check has something to remove.
 func _capped_part(pilot: String) -> String:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 400
@@ -97,7 +89,6 @@ func _numbers() -> void:
 	_t.eq("the biggest hit stops at MEGA_FONT", DamageNumbers.font_size(1.0e9, true), DamageNumbers.MEGA_FONT)
 
 
-# A stacked-out harder hitter swaps for a harder hitter, so every pair still holds one.
 func _harder_kept() -> void:
 	for pilot in PILOTS:
 		var held: Array = []
@@ -120,7 +111,6 @@ func _harder_kept() -> void:
 		_t.check("%s pairs keep a harder hitter with its capped hitters stacked out" % pilot, pairs > 0 and missing == 0, "%d of %d pairs without one" % [missing, pairs])
 
 
-# monster: judged as a monster build; else as the fail-closed default (a rule never told).
 func _gain(numbers: Dictionary, ratio: float, monster := false, frame := 1) -> float:
 	var rule = BossPosture.new(numbers)
 	if monster:
@@ -128,9 +118,6 @@ func _gain(numbers: Dictionary, ratio: float, monster := false, frame := 1) -> f
 	return float(rule.judge({"kind": "ram", "punch": ratio * 100.0, "plating": 100.0, "frame": frame})["gain"])
 
 
-# Andrew's tap "Lift the ceiling" (17 Oct 22:04Z) under coordinator ruling (B) on #222 (21 Oct):
-# a monster build (heft strictly above the fight's library top-bucket maximum) counts a hit up to 3x
-# its plating; an ordinary ram, or a rule never told a class, keeps 1.5; the hull bosses keep 1.5.
 func _ceiling() -> void:
 	var row := {"curve": 2.0}
 	_t.check("a Warden ram at 1.0x plating gains as before", is_equal_approx(_gain(row, 1.0), 30.0), str(_gain(row, 1.0)))
@@ -153,7 +140,6 @@ func _ceiling() -> void:
 	_pilot_class()
 
 
-# Ruling (B): the lift needs a heft strictly above the fight's threshold.
 func _pilot_class() -> void:
 	var Ult := preload("res://src/combat/ultimate.gd")
 	var flat := {"curve": 1.0}
@@ -179,7 +165,6 @@ func _pilot_class() -> void:
 	_warden_class_source()
 
 
-# A fleet-less Warden with no heft or threshold is no monster; a spec heft above its threshold flips it.
 func _warden_class_source() -> void:
 	var Warden := preload("res://src/combat/warden.gd")
 	var Ult := preload("res://src/combat/ultimate.gd")

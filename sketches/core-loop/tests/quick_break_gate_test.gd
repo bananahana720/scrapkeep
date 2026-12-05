@@ -6,15 +6,6 @@ const RunClock := preload("res://src/build/run_clock.gd")
 const T := preload("res://tests/support/t.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 
-# W1-62, a quick Warden break pays: a Warden broken within RunClock.QUICK_BREAK_SECONDS of its
-# engagement adds one part roll to its gate. The clock counts the fight from the attempt's
-# engagement to the first break, and a stage with no limit (0) never pays. In a booted run the
-# gates open with the pair after a fight over the limit, and with the pair and one more arch
-# after a fight under it. With the hot-wired arch beside them, four arches stand on the dam's
-# three-slot row, centred and at the slots' spacing, never off the row. The quick break says so once,
-# at its own arch (events.quick_break, the presentation's cue), and a slow break says nothing.
-# smoke: timeout=120s
-
 var _game
 var _build
 var _ticks := 0
@@ -110,7 +101,6 @@ func _physics_process(_delta: float) -> bool:
 	return true
 
 
-# The arches the gates open with after a stage-1 Warden fight of these seconds.
 func _arches(fight: float) -> int:
 	_build.gates.close()
 	var clock = _build.clock
@@ -127,8 +117,6 @@ func _arches(fight: float) -> int:
 	return count
 
 
-# The dam's three slots (park_dam.json), on flat ground or on an island whose ground falls away
-# past the row.
 class SlotMap:
 	var gate_slots: Array = [{"at": Vector2(-16, 528), "facing": Vector3.FORWARD},
 		{"at": Vector2(0, 528), "facing": Vector3.FORWARD}, {"at": Vector2(16, 528), "facing": Vector3.FORWARD}]

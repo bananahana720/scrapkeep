@@ -23,34 +23,12 @@ const Game := preload("res://src/game.gd")
 const T := preload("res://tests/support/t.gd")
 const Comfort := preload("res://src/core/comfort.gd")
 
-# The old works' hand on the screens it makes (LEGIBILITY.md section 14.3, ruling ek; unit E2-14):
-#   - a Warden's plate (a stage Warden's and a stub boss's) is the old works', with its frame built once and
-#     its name measured in the works' face; Brindle's stays the Fleet's and a rogue's the Rogue's; the bar,
-#     pips and glyph stand clear of the seam;
-#   - the stage card's memo stands on an old-works plate in the works' face, and a cursed run's line, the
-#     crew's, stays off it; the card fades in a straight line;
-#   - the Foreman's loss memo on the death screen and the summary is an old-works plate between the cause
-#     and the crew's note, in the works' face and ink;
-#   - the shift board is the one mixed surface: a cast frame, flap rows in the works' mono face that settle
-#     in a straight line (at once with less motion), the Keepers' chalk over it, and a three-hole timecard
-#     stamped HIRED on a row that signed on a pilot; PAID appears nowhere on it;
-#   - the summary's chase plate is a strip of that board: cast frame, flap, chalk;
-#   - every old-works frame here has no fastener, no tape and no lean, carries the uranium-green seam, and
-#     wears no mint, brass or purple; purple is the Kindness's alone and none of these surfaces is it (the
-#     Kindness's own prompt stands in the world, activities.gd);
-#   - the works' words hold 4.5:1 on the works' fill and sit at the 15 px caption floor or over;
-#   - Sable is off mint on the five screens swept here: the start pick card, the shop counter, the camp's
-#     portraits, the controls diagram and the field notes' keys tab.
-# Evidence limit: frames are read through their parts and controls through their theme overrides; the
-# headless dummy renderer draws no pixels.
-
 const RECT := Rect2(Vector2(10.0, 10.0), Vector2(360.0, 80.0))
 const WORKS := UiTokens.Hand.OLD_WORKS
 const SURFACES := ["launch_card.gd", "chase_plate.gd", "achievements_page.gd", "boss_plate.gd", "screens.gd"]
 const SWEPT := ["start_pick_card.gd", "shop_counter.gd", "customize_page.gd", "controls_diagram.gd", "field_notes.gd"]
 
 var _t := T.new("old_works_screens_hand_test")
-# A hand_plate call that passes kindness = true.
 var _asks_kindness := RegEx.create_from_string("hand_plate\\([^)]*,[^)]*,\\s*true\\s*\\)")
 var _game
 
@@ -164,8 +142,6 @@ func _purple(c: Color) -> bool:
 	return c.a > 0.0 and c.s > 0.25 and hue >= 300.0 and hue <= 330.0
 
 
-# The faults in an old-works frame: not a ScrapFrame, another hand, a fastener, tape or lean, the wrong seam,
-# or a part in a colour the works may not wear (purple only when `kindness`).
 func _faults(box, where: String, kindness := false) -> Array:
 	if box == null or not (box is StyleBox) or box.get_script() != ScrapFrame:
 		return ["%s is not a ScrapFrame" % where]
@@ -257,7 +233,6 @@ func _wardens() -> void:
 	empty.free()
 
 
-# The plate's marks as _draw lays them out, and which of them the seam's strokes cross.
 func _seam_hits(plate, box) -> Array:
 	var mid := BossPlate.SIZE.y * 0.5
 	var marks := {}
@@ -293,7 +268,6 @@ func _launch_card() -> void:
 		is_equal_approx(size.x, _works_width(memo, LaunchCard.LINE_FONT) + LaunchCard.MEMO_PAD.x * 2.0), "%.1f" % size.x)
 	_t.check("the card makes room for the plate", card.custom_minimum_size.y >= LaunchCard.ICON + 8.0 + LaunchCard.LINE_GAP + size.y)
 	_t.check("the memo's words sit at the caption floor or over", LaunchCard.LINE_FONT >= UiTokens.CAPTION)
-	# The fade is a straight line: halfway through the fade-in the card is half up.
 	card.modulate.a = 0.0
 	card.show_card("obj_beacon", "Spillway", Palette.SAND, memo)
 	card._tween.custom_step(LaunchCard.FADE_IN * 0.5)
@@ -371,7 +345,6 @@ func _shift_board() -> void:
 	_t.check("the next rung is the Keepers' chalk over the board", chalk.get_theme_font("font") == UiFonts.face(UiTokens.Hand.KEEPER)
 		and chalk.get_theme_color("font_color") == UiTokens.HANDS[UiTokens.Hand.KEEPER].ink and not chalk.has_theme_stylebox_override("normal"))
 	_t.check("the chalk holds 4.5:1 on the cast fill", UiTokens.contrast(UiTokens.HANDS[UiTokens.Hand.KEEPER].ink, UiTokens.HANDS[WORKS].fill) >= 4.5)
-	# The flaps settle in a straight line: halfway through, the first row shows half its letters.
 	_t.check("with motion on the flaps start unsettled", flaps[0].visible_ratio == 0.0 and page._flaps != null)
 	page._flaps.custom_step(AchievementsPage.FLAP_SECONDS * 0.5)
 	_t.near("halfway through, the first flap row is half settled (a straight line)", flaps[0].visible_ratio, 0.5, 0.05)
@@ -433,7 +406,6 @@ func _chase_plate() -> void:
 	await _frames(1)
 
 
-# None of these surfaces is the Kindness, so none names its purple or asks for its seam.
 func _kindness_sources() -> void:
 	var bad := []
 	for file in SURFACES:

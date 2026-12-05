@@ -8,15 +8,6 @@ const StageDefs := preload("res://src/core/stage_defs.gd")
 const VictoryLap := preload("res://src/world/victory_lap.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Rule (src/world/victory_lap.gd, src/core/flow.gd _begin_ending; Andrew's design answer Q16 "60 s free roll"): after
-# the Mind falls and the crew's fly-over hands over (the bot skips it, as screens.gd lets a bot), a bot-driven ball
-# rolls Meteor Crater with no damage source anywhere (no fight group node, no arena,
-# hit points never fall) and the credits roll over the bowl within 60 s of the lap starting. The run is won and the
-# save cleared before the fly-over; any key skips the credits to the summary.
-#
-# Evidence limit: one seed and one pilot (Rivet, the skipper's seed 1), the bot driver's lap policy, simulated time.
-# It says nothing about feel or frame time on Andrew's 4080.
-
 const SEED := 1
 const FIGHT_SECONDS := 4.0
 const TICK_LIMIT := 120 * 60
@@ -149,7 +140,6 @@ func _credits_tick() -> void:
 	_finish()
 
 
-# The Mind fights on the stub's pad with a choir Warden (stub_boss.gd); a ship boss keeps an arena.
 func _arena_live() -> bool:
 	var boss = _game.ctx.boss
 	return is_instance_valid(boss.get("pad")) or is_instance_valid(boss.get("arena")) or is_instance_valid(boss.get("warden"))

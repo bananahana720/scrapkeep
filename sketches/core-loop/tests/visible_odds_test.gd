@@ -10,24 +10,9 @@ const Parts := preload("res://src/build/parts.gd")
 const PartOffers := preload("res://src/build/part_offers.gd")
 const Shop := preload("res://src/build/shop.gd")
 
-# SG13 visible offer odds. Every part source draws from one pool, and every offer shows the
-# rarities it can contain with their weights, read from the one data row the roll reads
-# (ItemGen.TIER_WEIGHTS):
-#   - the shown weights are that row's, and each table's shares sum to 1;
-#   - 10,000 draws per table land within a stated tolerance of the shown shares, both at the
-#     rarity pick and through Parts.roll (the door every source uses);
-#   - the find, shop, top-shelf and pocket id lists are subsets of one pool;
-#   - the shelf record carries its odds, and the top shelf's own;
-#   - a stand shows its pay table before commit and the part it pays sits inside it, over
-#     20 seeds, for every kind; a named part shows its own tier.
-# Two planted failures prove the matcher and the row count can fail. This does not qualify
-# how the readout looks or reads in play.
-
 const DRAWS := 10000
 const SEEDS := 20
 const KINDS := ["cracked_cache", "ambush_altar", "hauler_bounty", "enemy_camp"]
-# A draw table's observed share must sit within this many standard errors of the shown share
-# (the floor keeps a 3% tier from demanding a hair).
 const TOLERANCE_SD := 4.5
 const TOLERANCE_FLOOR := 0.01
 
@@ -64,7 +49,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# Every table a part source draws from, named by its owner's own constant.
 func _tables() -> Dictionary:
 	return {
 		"shelf": Shop.SHELF_RARITIES, "shelf floor": Shop.FLOOR_RARITIES, "top shelf": Shop.TOP_RARITIES, "pocket pay": Activities.PAY_RARITIES,
@@ -74,7 +58,6 @@ func _tables() -> Dictionary:
 	}
 
 
-# True when `shown` is exactly the table's rows read from the one weight row.
 func _matches_row(shown: Array, table: Array) -> bool:
 	var want := ItemGen.resolve_rarities(table)
 	if shown.size() != want.size() or shown.is_empty():
@@ -107,8 +90,6 @@ func _row() -> void:
 		_t.near("%s: shares sum to one" % name, sum, 1.0, 0.0001)
 
 
-# The table's rarities that hold at least one part for the run's class, derived from the pool
-# itself and not from the code under test.
 func _avail(table: Array) -> Array:
 	var class_id: String = _game.ctx.run.class_id()
 	return ItemGen.resolve_rarities(table).filter(func(r): return not Parts.offer_pool(class_id, [r]).is_empty())
@@ -158,7 +139,6 @@ func _frequencies() -> void:
 			var r := ItemGen.pick_rarity(rng, rarities)
 			picked[r] = int(picked.get(r, 0)) + 1
 		_check_frequencies("%s pick" % name, picked, odds)
-		# The same table through the door every source uses, one slot at a time and nothing held.
 		var rolled := {}
 		for i in DRAWS:
 			var ids: Array = Parts.roll(rng, rarities, class_id, [], 1)
@@ -166,8 +146,6 @@ func _frequencies() -> void:
 				continue
 			var r := _rarity_of_id(String(ids[0]))
 			rolled[r] = int(rolled.get(r, 0)) + 1
-		# What Parts.roll can deliver: the table's rarities that hold a part for this class. A rarity
-		# with no part is not shown; a table with none shows nothing and rolls nothing.
 		var live := _avail(rarities)
 		var shown: Array = Parts.odds_for(rarities, class_id)
 		_t.check("%s: roll table shows what the pool holds %s" % [name, live], live.is_empty() == shown.is_empty() and (live.is_empty() or _matches_row(shown, live)), var_to_str(shown))
@@ -192,7 +170,6 @@ func _one_pool() -> void:
 		var list: Array = Parts.offer_pool(class_id, tables[name])
 		var outside := list.filter(func(key): return not key in pool)
 		_t.check("%s list is a subset of the pool (%d ids)" % [name, list.size()], outside.is_empty(), str(outside))
-	# What a real roll hands out is an id of the pool or a recipe that parses.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 4242
 	var strays: Array = []
@@ -212,7 +189,6 @@ func _shelf() -> void:
 	_t.check("the shelf is stocked", shop.shelf.size() == Shop.SHELF_SIZE, str(shop.shelf.size()))
 	var live := _avail(Shop.SHELF_RARITIES)
 	_t.eq("the shelf table holds both its rarities", live, Shop.SHELF_RARITIES)
-	# The cobalt rung: slot 0 draws from the floor table and shows its odds; the rest the shelf's.
 	var floor_live := _avail(Shop.FLOOR_RARITIES)
 	var tables := func(i: int) -> Array: return floor_live if i == 0 else live
 	for i in shop.shelf.size():
@@ -264,14 +240,12 @@ func _stands() -> void:
 						and String(shown.get("text", "")) == ItemGen.odds_text(shown.get("odds", []))
 				if not ok:
 					_t.check("%s %s seed %d: shown table holds the paid rarity" % [kind, var_to_str(pay), i], false, "paid %s (%s), shown %s" % [part, rarity, var_to_str(shown)])
-				# A named part the table offers is paid as itself, so the stand shows its own tier.
 				if String(shown.get("named", "")) != "":
 					if part != shown["named"] or table != [Parts.rarity_of(part)]:
 						_t.check("%s named stand shows its part's tier" % kind, false, "paid %s, shown %s" % [part, var_to_str(shown)])
 						ok = false
 	_t.check("stand rows were checked (%d)" % rows, rows == KINDS.size() * cases.size() * SEEDS, str(rows))
 	_t.check("every stand's shown table held its paid rarity", _t.failures == 0, "%d rows" % rows)
-	# Without a pay key the stand shows the rule's own table.
 	for kind in ["cracked_cache", "ambush_altar", "hauler_bounty"]:
 		var s = _game.world.activities._build(kind, Vector2.ZERO, {"id": kind, "at": Vector2.ZERO})
 		_t.eq("%s default stand shows the pay rarities" % kind, _game.world.activities.stand_odds(s).get("rarities", []), ItemGen.resolve_rarities(Activities.RULES[kind]["pay"]["rarities"]))
@@ -284,7 +258,6 @@ func _readout() -> void:
 	_t.check("the readout names each rarity and its percent", "FIELD KIT" in text and "FLEET GRADE" in text and "%d%%" % roundi(float(odds[0]["share"]) * 100.0) in text, text)
 	_t.check("a zero-weight rarity is not listed", not "EVOLVED" in ItemGen.odds_text(ItemGen.odds(["common", "evolved"])), ItemGen.odds_text(ItemGen.odds(["common", "evolved"])))
 	_t.eq("an empty table reads empty", ItemGen.odds_text([]), "")
-	# A table whose rarity holds no part shows only the rarities that do (relic holds none here).
 	var class_id: String = _game.ctx.run.class_id()
 	_t.eq("a rarity with no part is not shown", Parts.odds_for(["rare", "relic"], class_id).map(func(row): return row["rarity"]), _avail(["rare", "relic"]))
 	_t.eq("a table with no part shows nothing", Parts.odds_for(["evolved"], class_id), [])
@@ -292,7 +265,6 @@ func _readout() -> void:
 		_t.check("readout row %s has a colour, a label and a percent" % row["rarity"], row.has("color") and String(row["label"]) != "" and int(row["percent"]) > 0, var_to_str(row))
 
 
-# The matcher and the count must be able to fail.
 func _planted() -> void:
 	var odds := ItemGen.odds(Shop.SHELF_RARITIES)
 	var stale: Array = odds.duplicate(true)

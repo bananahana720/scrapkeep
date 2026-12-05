@@ -11,14 +11,8 @@ const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const RunState := preload("res://src/core/run_state.gd")
 
-# World 1's overtime, heat and danger cues: each overtime row has a sound of its own, heat's rise,
-# cooling and hot hit each sound once per crossing, and every sound that warns of a hit sits in the
-# one danger registry (SfxBank.DANGER_SOUNDS). Cue decisions are read from audio.cue_log, so this
-# is the director's choice, not a listen.
-
 const OVERTIME_ROWS := ["overtime_offered", "overtime_rung", "overtime_paid"]
 const NEW_SOUNDS := ["overtime_offer", "overtime_ring", "overtime_pay", "heat_rise", "heat_cool", "heat_hot_hit"]
-# Pressure and charge cues that warn of a hit and are played outside windup_rows.gd.
 const OTHER_WARNINGS := ["flank_call", "boil_rumble"]
 
 class FakePlayer:
@@ -117,7 +111,6 @@ func _rig(redline) -> Dictionary:
 	return {"audio": audio, "events": events}
 
 
-# The sounds one step played: the per-sound gap runs on real time, so it is cleared first.
 func _played(audio, action: Callable) -> Array:
 	audio._last_start.clear()
 	audio.cue_log.clear()
@@ -135,7 +128,6 @@ func _heat(t) -> void:
 	redline.mode = Redline.ON
 	var rig := _rig(redline)
 	var audio = rig["audio"]
-	# Climb in steps of 5: nothing sounds until the value passes HOT_AT, then heat_rise once.
 	var rises := 0
 	var quiet := true
 	for i in 12:
@@ -148,20 +140,16 @@ func _heat(t) -> void:
 	t.eq("heat_rise sounds once for the crossing", rises, 1)
 	t.check("the shell is hot after the climb", redline.hot(), str(redline.value))
 	t.eq("a frame above the hot line adds nothing", _played(audio, func(): redline._set_value(redline.value + 1.0)), [])
-	# A hit while hot.
 	t.eq("a hit while hot plays heat_hot_hit", _played(audio, func(): redline.note_hit()), ["heat_hot_hit"])
 	t.eq("the next frame with no new hit is silent", _played(audio, func(): pass), [])
-	# Cooling back under the line.
 	t.eq("falling under the hot line plays heat_cool", _played(audio, func(): redline._set_value(Redline.HOT_AT - 1.0)), ["heat_cool"])
 	t.eq("staying cool is silent", _played(audio, func(): redline._set_value(Redline.HOT_AT - 6.0)), [])
 	t.eq("a hit while cool plays nothing", _played(audio, func(): redline.note_hit()), [])
-	# A blast empties a redline shell: it has its own crack, so no cooling sound.
 	_played(audio, func(): redline._set_value(Redline.MAX))
 	var blasts: int = redline.detonations
 	var blast := _played(audio, func(): redline.spend("ram", Vector3.ZERO, 5.0))
 	t.eq("the ram blasted the shell", redline.detonations, blasts + 1)
 	t.check("a blast is not a cooling", not blast.has("heat_cool"), str(blast))
-	# A cook-off, a death or a new stage (both clear()) and a mode change each empty a hot shell: none is a cooling.
 	_played(audio, func(): redline._set_value(Redline.MAX))
 	var cooks: int = redline.cook_offs
 	var cook := _played(audio, func(): redline.tick(Redline.COOK_OFF_S + 0.1, 0))
