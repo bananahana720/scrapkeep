@@ -9,7 +9,7 @@ const Radio := preload("res://src/core/radio.gd")
 const Companion := preload("res://src/core/companion.gd")
 const CampRecords := preload("res://src/core/camp_records.gd")
 const DefenceBars := preload("res://tests/support/defence_bars.gd")
-const Parts := preload("res://src/build/parts.gd")
+const RunTier := preload("res://src/core/run_tier.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const T := preload("res://tests/support/t.gd")
@@ -151,7 +151,7 @@ func _parts_binding() -> void:
 	live.begin(null)
 	var bare := RunState.new(null, 2)
 	bare.begin(null)
-	_t.check("a bare run does not take the binding from a live one", Parts._run_ref.get_ref() == live)
+	_t.check("a bare run does not take the binding from a live one", RunTier._run_ref.get_ref() == live)
 	if events is Node:
 		events.free()
 

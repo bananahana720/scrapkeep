@@ -22,6 +22,7 @@ const Palette := preload("res://src/core/palette.gd")
 const Groups := preload("res://src/core/groups.gd")
 const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const DeathCause := preload("res://src/core/death_cause.gd")
 const Ground := preload("res://src/combat/ground.gd")
 const WearTrail := preload("res://src/combat/wear_trail.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
@@ -4510,7 +4511,7 @@ static func spawnable_kinds(world := 0) -> Array[String]:
 
 
 static func kind_label(kind: String) -> String:
-	if Rogue.ROWS.has(kind):
-		return String(Rogue.ROWS[kind].name)
+	if DeathCause.ROGUES.has(kind):
+		return String(DeathCause.ROGUES[kind])
 	var named := Roster.name_of(kind) if Roster.has(kind) else ""
 	return named if named != "" else kind.replace("_", " ")

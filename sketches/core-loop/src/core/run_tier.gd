@@ -39,6 +39,24 @@ const ENHANCED := {
 	"long_barrel": {"mods": {"weapon_range": 1.18}, "text": "+18% weapon range"},
 }
 
+static var _run_ref: WeakRef
+
+
+static func bind_run(run) -> void:
+	var held = _run_ref.get_ref() if _run_ref != null else null
+	if held != null and held != run and held.get("events") != null and (run == null or run.get("events") == null):
+		return
+	_run_ref = weakref(run)
+
+
+static func active_tier() -> int:
+	var run = _run_ref.get_ref() if _run_ref != null else null
+	return run.selected_run_tier() if run != null else 0
+
+
+static func reset_for_tests() -> void:
+	_run_ref = null
+
 static func is_variant_id(id: String) -> bool:
 	return id.contains("@tier")
 

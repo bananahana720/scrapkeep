@@ -284,20 +284,6 @@ const EVOLVED_W50 := {
 const VERB_EVOLVED_W50 := ["gyro_foundry", "arc_prism", "whiplash_spool"]
 
 static var _defs := {}
-static var _run_ref: WeakRef
-
-
-static func bind_run(run) -> void:
-	var held = _run_ref.get_ref() if _run_ref != null else null
-	if held != null and held != run and held.get("events") != null and (run == null or run.get("events") == null):
-		return
-	_run_ref = weakref(run)
-
-
-static func active_tier() -> int:
-	var run = _run_ref.get_ref() if _run_ref != null else null
-	return run.selected_run_tier() if run != null else 0
-
 static var _rows := {}
 static var _all_rows := {}
 static var seams := {}
@@ -314,7 +300,6 @@ static func set_opened_items(next: Dictionary) -> void:
 
 static func reset_for_tests() -> void:
 	PartOffers.reset_for_tests()
-	_run_ref = null
 	seams = {}
 	opened_items = {}
 
@@ -354,7 +339,7 @@ static func rarity_of(part_id: String) -> String:
 
 static func row(part_id: String, tier := -1) -> Dictionary:
 	var base := _base_row(part_id)
-	return RunTier.effective_part(part_id, base, active_tier() if tier < 0 else tier)
+	return RunTier.effective_part(part_id, base, RunTier.active_tier() if tier < 0 else tier)
 
 
 static func _base_row(part_id: String) -> Dictionary:
@@ -453,7 +438,7 @@ static func def_at(part_id: String, level: int) -> Resource:
 	if base == null or base.levels.is_empty():
 		return base
 	level = clampi(level, 1, base.levels.size())
-	var key := "%d@%s:%s" % [active_tier(), level, part_id]
+	var key := "%d@%s:%s" % [RunTier.active_tier(), level, part_id]
 	if not _defs.has(key):
 		var r := row(part_id).duplicate(true)
 		r.merge(base.levels[level - 1], true)
@@ -464,7 +449,7 @@ static func def_at(part_id: String, level: int) -> Resource:
 
 
 static func def(part_id: String) -> Resource:
-	var tier := active_tier()
+	var tier := RunTier.active_tier()
 	var key := "1:" + part_id if tier != RunTier.BASE and RunTier.ENHANCED.has(part_id) else part_id
 	if not _defs.has(key):
 		var r := row(part_id, tier)
@@ -665,7 +650,7 @@ static func offer_ops() -> Dictionary:
 		"is_burden": is_burden,
 		"seam_met": seam_met,
 		"opened_items": opened_items.duplicate(),
-		"active_tier": active_tier,
+		"active_tier": RunTier.active_tier,
 		"maker_of": maker_of,
 		"maker_counts": maker_counts,
 		"maxed": maxed,

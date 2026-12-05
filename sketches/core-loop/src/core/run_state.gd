@@ -190,7 +190,7 @@ func begin(chosen_class: Resource) -> void:
 	start_pick = {}
 	run_tier = 0
 	event_core_grants = 0
-	load("res://src/build/parts.gd").bind_run(self)
+	RunTier.bind_run(self)
 	_stage_entered = false
 	var pick_class := String(chosen_class.get("id")) if chosen_class != null and chosen_class.get("id") != null else ""
 	if pick_class != "":
@@ -1031,7 +1031,7 @@ func restore() -> void:
 	start_pick = _start_pick_from(_snapshot.get("start_pick", {}))
 	run_tier = int(_snapshot.get("run_tier", 0))
 	event_core_grants = int(_snapshot.get("event_core_grants", 0))
-	load("res://src/build/parts.gd").bind_run(self)
+	RunTier.bind_run(self)
 	stage_time = 0.0
 	since_damage = 99.0
 	retries += 1
@@ -1380,7 +1380,7 @@ func from_entrance_doc(doc) -> bool:
 	start_pick = _start_pick_from(doc.get("start_pick", {}))
 	run_tier = int(doc.get("run_tier", 0))
 	event_core_grants = int(doc.get("event_core_grants", 0))
-	load("res://src/build/parts.gd").bind_run(self)
+	RunTier.bind_run(self)
 	extra = {}
 	for key in doc:
 		if not ENTRANCE_KEYS.has(key) and not ENTRANCE_OPTIONAL.has(key):
