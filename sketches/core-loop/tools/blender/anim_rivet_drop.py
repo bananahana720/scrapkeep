@@ -269,7 +269,7 @@ def main():
     subprocess.run(["ffmpeg","-hide_banner","-loglevel","error","-y","-framerate","30",
                     "-start_number","1","-i",str(movie/"%04d.png"),"-frames:v","34",
                     "-c:v","libx264","-crf","18","-pix_fmt","yuv420p","-movflags","+faststart",
-                    str(OUT/"drop_land.mp4")],check=True)
+                    str(OUT/"drop_land.mp4")],check=True,timeout=300)
 
 
 if __name__=="__main__":

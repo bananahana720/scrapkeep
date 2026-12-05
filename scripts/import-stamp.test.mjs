@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import {
   checkImportStamp,
   hasValidUidCache,
+  IMPORT_LIMIT_MS,
   importSketch,
   isCleanImportPass,
   writeImportStamp,
@@ -192,6 +193,26 @@ test("importSketch runs pass 2 when --double is requested or pass 1 has errors, 
     );
     assert.equal(isCleanImportPass({ status: 0, output: "ok", uidCacheValid: false }), false);
   } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a hung import pass is stopped at its limit after one pass and names the command", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "import-stamp-limit-"));
+  const savedBin = process.env.GODOT_BIN;
+  try {
+    const count = path.join(dir, "passes.txt");
+    const fake = path.join(dir, "godot");
+    writeFileSync(fake, `#!/bin/sh\necho x >> "${count}"\nexec sleep 30\n`, { mode: 0o755 });
+    process.env.GODOT_BIN = fake;
+    assert.throws(() => importSketch(dir, "sketch", { timeout: 300, hasUidCache: () => true }), {
+      message: `${fake} --headless --path ${path.join(dir, "sketch")} --editor --import passed its 0.3 s limit and was stopped; no stamp written`,
+    });
+    assert.equal(readFileSync(count, "utf8"), "x\n");
+    assert.equal(IMPORT_LIMIT_MS, 900_000);
+  } finally {
+    if (savedBin === undefined) delete process.env.GODOT_BIN;
+    else process.env.GODOT_BIN = savedBin;
     rmSync(dir, { recursive: true, force: true });
   }
 });

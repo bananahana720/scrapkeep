@@ -12,6 +12,7 @@ import {
   exitCode,
   loadSpecs,
   phraseError,
+  PROBE_LIMIT_MS,
   probeSeconds,
   stretchedSeconds,
 } from "./brief-check.mjs";
@@ -351,6 +352,44 @@ test("gap: true marks a deliberate hole for SPAN_HOLE only", () => {
   assert.equal(checkSpec(s).findings.filter((x) => x.code === "SPAN_HOLE").length, 1);
   s.sources[3].gap = true;
   assert.equal(checkSpec(s).findings.filter((x) => x.code === "SPAN_HOLE").length, 0);
+});
+
+test("a pick that is not a regular file is reported unchecked without hashing or probing it", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "brief-check-fifo-"));
+  try {
+    const mk = spawnSync("mkfifo", [path.join(dir, "stall.wav")], { encoding: "utf8" });
+    assert.equal(mk.status, 0, mk.stderr);
+    const child = [
+      "const [, moduleUrl, cleanDir, repo] = process.argv;",
+      "const { checkSpec, loadSpecs } = await import(moduleUrl);",
+      "const base = JSON.parse(JSON.stringify(loadSpecs(cleanDir)[0]));",
+      "base.edits = [];",
+      'const spec = { ...base, pick: { ...base.pick, root: "repo", file: "stall.wav" } };',
+      "console.log(JSON.stringify(checkSpec(spec, { roots: { repo } })));",
+    ].join("\n");
+    const run = spawnSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        child,
+        new URL("./brief-check.mjs", import.meta.url).href,
+        path.join(fixtures, "clean"),
+        dir,
+      ],
+      { encoding: "utf8", timeout: 20_000, killSignal: "SIGKILL" },
+    );
+    assert.equal(run.status, 0, `child ended ${run.status ?? run.signal}: ${run.stderr}`);
+    const r = JSON.parse(run.stdout);
+    assert.deepEqual(codes(r), []);
+    assert.deepEqual(
+      r.unchecked.map((u) => [u.field, u.message]),
+      [["pick.file", "stall.wav is not a regular file; not hashed or probed"]],
+    );
+    assert.equal(PROBE_LIMIT_MS, 60_000);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("a probe that never returns is stopped at its limit and reads as no length", () => {

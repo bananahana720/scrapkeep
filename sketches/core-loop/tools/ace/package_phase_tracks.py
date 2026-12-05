@@ -134,7 +134,7 @@ def stretch(args):
             measured = narrow
         if abs(measured / bpm - 1) > 0.045:
             raise SystemExit(f'{track_id}: read {measured:.2f}, too far from {bpm}; needs an ear')
-        subprocess.run(['rubberband', '-q', '--fine', '-T', f'{bpm / measured:.6f}', str(src), str(out)], check=True)
+        subprocess.run(['rubberband', '-q', '--fine', '-T', f'{bpm / measured:.6f}', str(src), str(out)], check=True, timeout=600)
         after = mono_tempo(out, bpm)
         note = 'stretched'
         if at_tempo and abs(after / bpm - 1) > 0.01:

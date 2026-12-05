@@ -47,7 +47,7 @@ RNG = np.random.default_rng(1749)
 
 def load(path):
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-ac", "2", "-ar", str(SR),
-                          "-f", "f32le", "-"], capture_output=True, check=True).stdout
+                          "-f", "f32le", "-"], capture_output=True, check=True, timeout=60).stdout
     return np.frombuffer(raw, dtype="<f4").astype(float).reshape(-1, 2)
 
 
@@ -143,7 +143,7 @@ def lufs(x):
     with tempfile.NamedTemporaryFile(suffix=".wav") as f:
         sf.write(f.name, x.astype(np.float32), SR, subtype="FLOAT")
         log = subprocess.run(["ffmpeg", "-nostats", "-i", f.name, "-af", "ebur128=peak=true", "-f", "null", "-"],
-                             capture_output=True, text=True).stderr
+                             capture_output=True, text=True, check=True, timeout=60).stderr
     summary = log[log.rindex("Summary:"):]
     return float(summary.split("I:")[1].split("LUFS")[0])
 
@@ -342,7 +342,7 @@ def master(src, out, loop=False, room_name="neutral", bpm=None, spice=False, lig
 def shift(path, semis, out):
     if semis:
         subprocess.run(["rubberband", "-q", "--fine", "-p", str(semis), str(path), str(out)], check=True,
-                       capture_output=True)
+                       capture_output=True, timeout=600)
     else:
         sf.write(out, load(path).astype(np.float32), SR, subtype="FLOAT")
     return load(out)
