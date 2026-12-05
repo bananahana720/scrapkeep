@@ -14,19 +14,6 @@ const SkillBand := preload("res://tools/skill_band.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
-# World 1 stall replays (W46-01, PF-48, PF-49):
-#   1. PF-48 (seed 40317, Learner rung 1, tarn): after breaking the Flume Warden in
-#      head_house_drum, the leave beat climbs out and reaches launch/boss inside FLUME_CAP_S
-#      instead of sitting in gates until the 600 s stage limit.
-#   2. PF-49 (seed 40366, Learner rung 5, tally): Brindle phase 3 (Scuttle) turns to the
-#      chase and ends in defeat inside SCUTTLE_CAP_S instead of hitting the 420 s boss cap.
-#   3. Live boss.gd stall causes caught on stage 1266fec1:
-#      - take_spill() and floor pickups overrun by Brindle's moving 9 m x 14 m solid hull
-#        must never sit inside the hull's solid footprint (where PICKUP_REACH cannot reach
-#        them for PICKUP_LIFE = 12 s) and must stay on the playable floor/bowl;
-#      - CHARGE_BRACE must recover to CHARGE_REST if its lane hazard finishes or frees early
-#        instead of hanging Scuttle forever.
-
 const DT := 1.0 / 90.0
 const FLUME_SEED := 40317
 const FLUME_START := Vector3(240.0, -12.0, 472.0)
@@ -141,7 +128,6 @@ func _step_scuttle(delta: float) -> void:
 			_boss = _game.ctx.boss
 			_boss.jump_to_phase(3)
 			_check_boss_invariants()
-			# Re-enter a clean phase 3 on the arena entry point for the 40366 Scuttle replay.
 			_game.flow.enter_boss(Vector3(15.0, 0.0, 0.0))
 			_boss = _game.ctx.boss
 			_boss.jump_to_phase(3)
@@ -179,7 +165,6 @@ func _check_boss_invariants() -> void:
 	var centre: Vector3 = boss.arena.global_position
 	var floor_lim := Arena.FLOOR_R - 3.9
 
-	# 1. Armour spill aimed straight into Brindle's solid hull must land clear of the hull and on the floor.
 	var ship_pos: Vector3 = boss.ship.global_position
 	var toward := Vector3(1.0, 0.0, 0.0)
 	var ball_from := ship_pos - toward * Rules.SPILL_AHEAD
@@ -194,7 +179,6 @@ func _check_boss_invariants() -> void:
 			trapped_shed.size(), shed.size(), str(floor_shed),
 			str(shed.map(func(p): return boss.ship.to_local(p["at"])))])
 
-	# 2. A Scuttle hull moving over existing floor pickups must push them clear instead of swallowing them.
 	var ahead_spot: Vector3 = centre + Vector3(0.0, 0.0, 14.0)
 	boss.ship.move_to(Vector3(centre.x, boss.arena.ground(centre), centre.z), Vector3.BACK)
 	boss._spawn_pickup(Vector3(ahead_spot.x, boss.arena.ground(ahead_spot) + 0.9, ahead_spot.z), 10, "spill")
@@ -206,8 +190,6 @@ func _check_boss_invariants() -> void:
 		trapped_after.is_empty(),
 		"%d/%d pickups trapped inside hull after hull moved onto them" % [trapped_after.size(), boss.pickups_left().size()])
 
-	# 3. Even when the hull is buried at the rim (CHARGE_STOP_R), shed/reel pickups pushed clear stay on the floor.
-	# 3 m inside the stop radius, so the floor clamp alone leaves piles inside the hull.
 	var rim_pos: Vector3 = boss.arena.point_at(0.0, Rules.CHARGE_STOP_R - 3.0)
 	boss.ship.move_to(Vector3(rim_pos.x, boss.arena.ground(rim_pos), rim_pos.z), Vector3.RIGHT)
 	var before_rim: int = boss._pickups.size()
@@ -219,7 +201,6 @@ func _check_boss_invariants() -> void:
 		rim_shed.size() == Rules.SPILL_PILES and rim_trapped.is_empty() and rim_floor,
 		"%d/%d trapped; floor_ok=%s" % [rim_trapped.size(), rim_shed.size(), str(rim_floor)])
 
-	# 4. CHARGE_BRACE recovers to CHARGE_REST if its hazard finishes before is_live() is seen.
 	var done_h = Hazard.new()
 	done_h.ground = boss.arena.ground
 	done_h.commit_lane("charge", Hazard.Threat.Type.LANE, centre, Vector3.FORWARD, 7.0, 20.0, 5.5, 5.5, 1.0, 0.5)

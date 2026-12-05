@@ -1,16 +1,5 @@
 extends SceneTree
 
-# W45-B2 U7 (design-v3/ABILITY-MUTATIONS.md sections 7 C3 to C7, 8 and 10): the five verb items.
-# Backwash lays a 4 m committed strip behind a dash or boost (0.4 of a weapon hit, once per machine
-# per dash, the dash itself untouched). Barbed Reel jumps a reel-in impact once to the nearest other
-# machine within 6 m at 0.7 through _chain. Faultline Cap cracks an 8 m lane ahead of a smash landing
-# at 0.5 of the smash's punch and breaks props at three points down it at +1 tier, never +2. Second
-# Bell rings a kit special's release once more 1.0 s later at half strength (Tally's Gather Plate as a
-# half-radius gather that leaves the live plate alone), and never answers an active, an ultimate,
-# Crater Slam or the plant's discharge. Long Leash doubles a line skill's load_seconds. Every
-# follow-up strike is item_proc with no shot bits and starts nothing. Each rule carries a planted
-# control: the naive version the rule exists to refuse, or the same scene without the item.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -37,7 +26,6 @@ const ROWS := {
 	"second_bell": ["mind_glass", "uncommon", "second_bell"],
 	"long_leash": ["moss", "uncommon", "line_leash"],
 }
-# The numbers each card's text must carry, as the player reads them.
 const NUMBERS := {
 	"backwash": ["4 m", "40%"], "barbed_reel": ["70%", "6 m"], "faultline_cap": ["8 m", "50%"],
 	"second_bell": ["1s", "50%"], "long_leash": ["8s", "4s"],
@@ -60,7 +48,6 @@ var _ult_started := 0
 var _active_fired := 0
 
 
-# The module with every blast it is asked for kept, so the crack's three circles can be read.
 class Spy extends Destructibles:
 	var blasts: Array[Dictionary] = []
 
@@ -117,8 +104,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# --- the data: five rows, their words, the admission ----------------------------------------
-
 func _check_rows() -> void:
 	for id in FIVE:
 		var d: Resource = Parts.def(id)
@@ -128,7 +113,6 @@ func _check_rows() -> void:
 		var want: Array = ROWS[id]
 		_t.eq("%s maker, authored rarity, stack and effect" % id, [d.maker, Items.TABLE[id]["rarity"], d.stack_rule, d.stack_cap,
 			String(d.effect.get("do", ""))], [want[0], want[1], "capped", 1.0, want[2]])
-		# An authored uncommon row settles on the green field-kit rung (ItemGen.RARITY_ALIASES); rare is cobalt.
 		_t.eq("%s settles on its rung" % id, d.rarity, ItemGen.resolve_rarity(want[1]))
 		_t.check("%s is green or cobalt, never a relic" % id, d.rarity in ["common", "rare"] and not d.rarity in ["relic", "rare_plus", "evolved"]
 			and not Items.TABLE[id]["rarity"] in ["relic", "rare_plus"], d.rarity)
@@ -148,8 +132,6 @@ func _check_rows() -> void:
 		_t.eq("%s names its bits explicitly empty" % id, Items.TABLE[id].get("bits", null), [])
 	_t.check("barbed reel and long leash say harpoon or line, faultline says smash", "Harpoon" in String(Parts.def("barbed_reel").text)
 		and "line" in String(Parts.def("long_leash").text) and "Smash" in String(Parts.def("faultline_cap").text), "")
-	# Planted controls: a ninth word is clipped with an ellipsis; a made-up effect is not in the table; a
-	# verb row's tags without "bits": [] would carry shot bits.
 	_t.check("planted: a nine-word text is clipped", "..." in ItemGen.clip("one two three four five six seven eight nine"), "")
 	_t.check("planted: a made-up effect id is outside the closed table", not ItemEffects.EFFECTS.has("bell_unleash"), "")
 	var mapped := 0
@@ -171,8 +153,6 @@ func _check_effect_table() -> void:
 	fx.refresh([])
 	_t.eq("dropping the item empties its row", fx.verb_row("line_leash"), {})
 
-
-# --- helpers -----------------------------------------------------------------------------------
 
 func _as(pilot: String) -> void:
 	var def: Resource = ClassDef.by_id(pilot)
@@ -253,8 +233,6 @@ func _special_charges() -> int:
 	return _player.abilities.slot(AbilityState.SPECIAL).charges
 
 
-# --- shot bits: the five add none ----------------------------------------------------------------
-
 func _check_shot_bits() -> void:
 	await _as("pylon_engineer")
 	_game.tuning.set_value("shot_bits_live", ShotBits.ALL)
@@ -270,16 +248,12 @@ func _check_shot_bits() -> void:
 	_t.eq("the five alone carry no bits", build.shot_bits(), 0)
 	_hold(FIVE + ["static_burr", "tracer_round"])
 	_t.eq("held first, they take no bit slot either", build.shot_bits(), base)
-	# Planted control: a part whose tags map (anchor) does move the shot.
 	_hold(["static_burr"])
 	_t.check("planted: an anchor-tagged part without bits: [] moves the shot", build.shot_bits() != base, str(ShotBits.names(build.shot_bits())))
 	_game.tuning.set_value("shot_bits_live", 17)
 	_hold([])
 
 
-# --- Backwash (C3) ----------------------------------------------------------------------------
-
-# One boost from rest with or without Backwash, three machines placed round the start.
 func _boost_run(parts: Array) -> Dictionary:
 	await _as("pylon_engineer")
 	_hold(parts)
@@ -335,14 +309,12 @@ func _check_backwash() -> void:
 		_t.near("its strike force is 0.4 of a weapon hit", float(wake["behind_hits"][0]), 0.4 * weapon_hit, 0.0001)
 	_t.eq("a machine past the strip's end is not struck", wake["far_hits"], [])
 	_t.eq("a machine off its side is not struck", wake["side_hits"], [])
-	# The strip lives 1.5 s; the chaser standing in it is not struck twice.
 	var behind: Node3D = wake["behind"]
 	await _sim(0.6)
 	_t.eq("the chaser is still struck once while it stands in the strip", _hits(behind).size(), 1)
 	_t.eq("and the strip has laid no other strip", _combat._strips.size(), 1)
 	await _sim(0.6)
 	_t.check("after its 1.5 s the strip and its drawing are gone", _combat._strips.is_empty() and not _player.indicator.shapes.has(strip["layer"]), "")
-	# A second dash is a new cause: one more strike, still once.
 	_combat._on_wake_dash(dir)
 	_t.eq("a second dash strikes the chaser once more", _hits(behind).size(), 2)
 	_combat._on_wake_dash(dir)
@@ -350,15 +322,10 @@ func _check_backwash() -> void:
 	_combat._wake_frame = -1
 	_combat._on_wake_dash(dir)
 	_t.eq("planted control: without the one-per-frame guard the same frame lays a second", _combat._strips.size(), 2)
-	# Proc depth 1: a SYNERGY strike never procs an item; a weapon kind would.
 	_t.eq("the strip's strike kind procs no item", float(Triggers.STRIKE_PROC.get(Combat.SYNERGY, -1.0)), 0.0)
 	_t.check("planted control: a weapon-kind strike would proc items", float(Triggers.STRIKE_PROC.get("runner", 0.0)) > 0.0, "")
 
 
-# --- Barbed Reel (C4) ---------------------------------------------------------------------------
-
-# A reel-in impact the way the ball lands one: the landed machine struck while it is the smash
-# landing, then harpoon_smashed on the bus. Returns the landed machine's damage taken.
 func _reel_in(landed: Node3D) -> float:
 	var hp: float = landed.hp
 	_player.smash_landing = landed
@@ -393,17 +360,14 @@ func _check_barbed_reel() -> void:
 	_t.check("the jump's strike is never a reel impact, so nothing is pending", _combat._reel_hits.is_empty(), str(_combat._reel_hits))
 	_t.check("planted control: SYNERGY is no reel impact while a ram on the landing is",
 		not _combat.is_reel_impact(Combat.SYNERGY, true) and _combat.is_reel_impact("ram", true), "")
-	# A second harpoon_smashed with no new reel-in impact jumps nothing.
 	_struck.clear()
 	_game.events.harpoon_smashed.emit(a, _player.ball_position(), 20.0)
 	_t.eq("a smash fact with no reel-in impact this frame jumps nothing", _struck.size(), 0)
-	# Only the far machine left: 8 m is past the reach.
 	b.remove_from_group("enemy")
 	await physics_frame
 	_struck.clear()
 	_reel_in(a)
 	_t.eq("past 6 m nothing is struck", _hits(c), [])
-	# Planted control: without the item the same landing strikes no one else.
 	b.add_to_group("enemy")
 	_hold([])
 	await physics_frame
@@ -411,8 +375,6 @@ func _check_barbed_reel() -> void:
 	_reel_in(a)
 	_t.eq("planted control: without Barbed Reel the neighbour is not struck", _hits(b), [])
 
-
-# --- Faultline Cap (C5) -------------------------------------------------------------------------
 
 func _check_faultline_hits() -> void:
 	await _as("pylon_engineer")
@@ -456,7 +418,6 @@ func _check_faultline_hits() -> void:
 	_t.eq("the crack lays nothing more and emits no smash", _combat._strips.size(), 1)
 	await _sim(0.3)
 	_t.check("after 0.5 s the crack and its drawing are gone", _combat._strips.is_empty() and not _player.indicator.shapes.has(strip.get("layer", "")), "")
-	# A feeble landing (strength under 0.05) cracks nothing, like the slam itself.
 	_struck.clear()
 	_game.events.slammed.emit(_player.ball_position(), 0.01, 0.0)
 	_t.eq("a landing too soft to slam cracks nothing", _combat._strips.size(), 0)
@@ -492,10 +453,8 @@ func _check_faultline_props() -> void:
 	_t.eq("the heft class + 2 piece on the crack holds (no +2)", spy.state_of("heavy"), "intact")
 	_t.eq("a heft class + 1 piece off the crack holds", spy.state_of("aside"), "intact")
 	_t.eq("a piece past the crack holds", spy.state_of("beyond"), "intact")
-	# Planted control: asking the module for +2 still breaks only +1.
 	spy.on_blast(spy.bounds_of("heavy").get_center(), 2.5, "planted", 2, hc)
 	_t.eq("planted control: a +2 ask is clamped to +1", spy.state_of("heavy"), "intact")
-	# Planted control: without the item the same landing fact breaks nothing.
 	var rows2 := [_piece("near2", hc + 1, ball + aim * 4.5)]
 	var spy2 := Spy.new()
 	spy2.build({"destructible_rows": rows2}, {"ctx": _game.ctx, "root": _game.ctx.root, "no_visuals": true})
@@ -514,8 +473,6 @@ func _piece(id: String, tier: int, flat: Vector3) -> Dictionary:
 	var y: float = _game.ctx.terrain.height(flat.x, flat.z) + 1.0
 	return {"id": id, "tier": tier, "at": [flat.x, y, flat.z], "size": [1.0, 2.0, 1.0], "yaw_deg": 0.0}
 
-
-# --- Second Bell (C6) ---------------------------------------------------------------------------
 
 func _release() -> void:
 	_source.hold = {"special_held": true}
@@ -569,7 +526,6 @@ func _check_bell_gauges() -> void:
 		_t.check("%s its drawing is gone" % pilot, not _player.indicator.shapes.has(bell["layer"]), "")
 		await _sim(1.2)
 		_t.eq("%s and it never rings again" % pilot, [_combat._bells.size(), float(_combat.last_bell.get("at", 0.0))], [0, float(bell["at"])])
-	# Planted control: without the item a release queues nothing.
 	await _as("pylon_engineer")
 	_spawn(_ball_flat() + _aim_flat() * 2.5)
 	await _release()
@@ -599,7 +555,6 @@ func _check_bell_gather() -> void:
 	_t.eq("its ring is lit as the committed record", is_same(_player.indicator.shapes.get(bell["layer"], {}), bell["shape"]), true)
 	var charges := _special_charges()
 	_t.eq("the tap spent one charge", charges, charges_before - 1)
-	# Wait to just before the bell, then across it: only the machine inside the half ring gains one extra pull.
 	await _sim(maxf(0.0, float(bell["at"]) - _combat._clock - 0.05))
 	var in_before: int = inside.knocks
 	var out_before: int = outside.knocks
@@ -613,7 +568,6 @@ func _check_bell_gather() -> void:
 	_t.eq("the live plate is never moved, reset or shortened", [_combat.tally_kit.plate.get("at"), _combat.tally_kit.plate.get("until")], [plate["at"], plate["until"]])
 	_t.eq("the repeat spends and refills nothing", _special_charges(), charges)
 	_t.eq("the repeat publishes no second special", _special_used.size(), 1)
-	# Planted control: replaying the gather tap itself would reset the plate's clock.
 	var until: float = float(_combat.tally_kit.plate["until"])
 	_combat.tally_kit._run_gather(p, true)
 	_t.check("planted control: a naive repeat through _run_gather resets the plate", float(_combat.tally_kit.plate["until"]) > until, "")
@@ -643,7 +597,6 @@ func _check_bell_echo() -> void:
 	_t.eq("holding both gives one echo and one bell, neither starting the other", [echoes, tolls, _combat._bells.size(), _combat._echo.is_empty()],
 		[1, 1, 0, true])
 	_player.tree._knobs.erase("special_echo")
-	# Planted control: a repeat that re-entered the release exit would queue another bell.
 	_combat._ring_bell("detonation_gauge", _combat.last_committed["geometry"], {"burst": {}, "breaks": 0})
 	_t.eq("planted control: re-entering the exit from a repeat queues a second bell", _combat._bells.size(), 1)
 	_combat._clear_verb_items()
@@ -663,7 +616,6 @@ func _check_bell_clears() -> void:
 
 
 func _check_bell_never() -> void:
-	# Plant discharge: the free burst on mounting spends nothing through the kit exits.
 	await _as("pylon_engineer")
 	_hold(["second_bell"])
 	_spawn(_ball_flat() + _aim_flat() * 2.5)
@@ -672,7 +624,6 @@ func _check_bell_never() -> void:
 	await _sim(1.2)
 	_t.check("plant discharge never rings the bell", _combat._bells.is_empty() and _combat.last_bell.is_empty(), "")
 	_t.check("the run is still in play", _game.flow.in_play(), _game.flow.state_name())
-	# Crater Slam: a smash that spends the special for a discharge.
 	await _as("pylon_engineer")
 	_hold(["second_bell"])
 	var smash: String = _player.abilities.id_of(AbilityState.SMASH)
@@ -686,7 +637,6 @@ func _check_bell_never() -> void:
 	_t.check("crater slam never rings the bell", _combat._bells.is_empty() and _combat.last_bell.is_empty(), "")
 	_t.check("the run is still in play", _game.flow.in_play(), _game.flow.state_name())
 	_equip(AbilityState.SMASH, smash)
-	# An F-key active.
 	await _as("pylon_engineer")
 	_hold(["second_bell"])
 	_game.tuning.set_option("actives", "on")
@@ -700,14 +650,12 @@ func _check_bell_never() -> void:
 	_t.check("the active fired", _active_fired >= 1, "%d" % _active_fired)
 	_t.check("an F-key active never rings the bell", _combat._bells.is_empty() and _combat.last_bell.is_empty(), "")
 	_t.check("the run is still in play", _game.flow.in_play(), _game.flow.state_name())
-	# Planted control: the same pilot's own special release does ring it.
 	await _as("pylon_engineer")
 	_hold(["second_bell"])
 	_spawn(_ball_flat() + _aim_flat() * 2.5)
 	await _release()
 	_t.eq("planted control: the kit release in the same scene rings it", _combat._bells.size(), 1)
 	_combat._clear_verb_items()
-	# The ultimate.
 	await _as("pylon_engineer")
 	_hold(["second_bell"])
 	_spawn(_ball_flat() + _aim_flat() * 4.0)
@@ -715,7 +663,6 @@ func _check_bell_never() -> void:
 	_special_used.clear()
 	_combat.ultimate.meter.value = 100.0
 	_combat.ultimate.press()
-	# Watch every tick of the ultimate: no bell may be queued at any point, not only at the end.
 	var queued := 0
 	var phases := {}
 	for i in roundi(6.0 * Engine.physics_ticks_per_second):
@@ -724,15 +671,11 @@ func _check_bell_never() -> void:
 		phases[_combat.ultimate.phase()] = true
 		if _ult_started == 1 and not _combat.ultimate.active():
 			break
-	# Reaching recover means the flight landed and struck (ultimate.gd _land).
 	_t.check("the ultimate ran through its landing to recover and back to idle", _ult_started == 1 and phases.has("recover")
 		and not _combat.ultimate.active(), "%d started, %s" % [_ult_started, phases.keys()])
 	_t.check("the ultimate never queues or rings the bell", queued == 0 and _combat.last_bell.is_empty(), str(_combat.last_bell))
 
 
-# --- Long Leash (C7) ----------------------------------------------------------------------------
-
-# One loaded line: cast with no line standing, then held. Returns what the load did.
 func _load_run(pilot: String, line_id: String, leash: bool) -> Dictionary:
 	await _as(pilot)
 	if _player.abilities.id_of(AbilityState.LINE) != line_id:
@@ -751,7 +694,6 @@ func _load_run(pilot: String, line_id: String, leash: bool) -> Dictionary:
 	return out
 
 
-# A loaded line biting the world: what the bite fired with.
 func _bite_run(leash: bool) -> Dictionary:
 	await _as("pylon_engineer")
 	_hold(["long_leash"] if leash else [])

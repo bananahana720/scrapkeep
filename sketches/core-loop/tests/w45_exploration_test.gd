@@ -1,27 +1,6 @@
 extends SceneTree
 # smoke: solo timeout=300s (reads both world 1 graphs, then boots the game into the dam and the flume)
 
-# World 1 exploration (W45 P3): what leaving the route pays.
-#   Shortcuts  each park carries one shortcut destructible row; on the committed graph it has open ground behind it,
-#              and with every piece solid the ride between its faces is at least SHORTCUT_SAVE_S longer at cruise
-#              than straight through. It breaks at its own tier and not one class under, and pays only the light loot
-#              of its tier (never a part, a cache or a codex row). Planted: a camp piece and the shortcut cut to
-#              SHORT_M long each save too little.
-#   Far rung   an authored cache on the pay ladder's far rung pays a cobalt weapon (the pilot's kit first); the
-#              on-line camp and the near rung keep their rolls. Planted: a pool with a relic in it fails the cobalt cap.
-#   Wards      one mend ward a park, in a dead end at least WARD_OFF_LINE_M off every line and reachable from the
-#              drop-in; it mends only after it woke a guard and the ball held its ring for the whole charge, and once.
-#              Planted: a ward with no guard (calm) never mends; a ward at the drop-in fails the dead-end read.
-#   Plates     the game builds one lore plate at every fragment spot secrets.gd lists for the park; rolling over it
-#              files its field note once and puts no word on screen. Planted: a second touch files nothing.
-#              (Where a plate sits and whether a ball reaches it: w45_plate_seat_test.)
-#   Far rolls  the Dam's two far caches roll on their own rows, so over FAR_RUNS run ids they do not always pay the
-#              same part; an empty far pool falls back to the cobalt rung on the row's stream. Planted: two caches on
-#              one stream always pay the same.
-#   Teardown   a retry and the step to the next stage free every ward, its guard and every plate, and the new entry
-#              builds its own.
-# Output: one `EXPLORE <park> <measure> <value>` line per measure, plus PASS or FAIL rows from tests/support/t.gd.
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -68,10 +47,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# ---- shortcuts -----------------------------------------------------------------------------------------------
-
-# Seconds at cruise the shortcut saves between its two faces: the ride with every piece solid less the straight
-# one, on the committed graph, from the nodes DW.shortcut_open reads.
 func saved_s(graph, row: Dictionary, rows: Array) -> float:
 	var at := DW._v3(row["at"])
 	var across: Vector3 = Basis(Vector3.UP, deg_to_rad(float(row.get("yaw_deg", 0.0)))) \
@@ -96,13 +71,11 @@ func _shortcuts(map_id: String, w: Dictionary, graph) -> void:
 		not (row.has("pay") or row.has("cache") or row.has("part") or row.has("codex")), str(row.keys()))
 	var loot: Array = Destructibles.LOOT[int(row["tier"])]
 	print("EXPLORE %s shortcut loot scrap %d cogs %d" % [map_id, loot[0], loot[1]])
-	# The tier: one class under (for tier 1, under the clutter's speed bar) stays solid; at its tier at cruise it breaks.
 	var tier := int(row["tier"])
 	var under := _ram(row, maxi(tier - 1, 1), cruise if tier > 1 else Destructibles.WALL_SPEED * 0.5)
 	var at_tier := _ram(row, tier, cruise)
 	t.check("%s shortcut stands to a ram under its tier" % map_id, under == "intact", under)
 	t.check("%s shortcut breaks to a class %d ram at cruise" % [map_id, tier], at_tier == "shattered", at_tier)
-	# Planted: a camp piece is no shortcut, and the shortcut cut short saves too little.
 	var camp: Dictionary = rows.filter(func(r: Dictionary) -> bool: return not bool(r.get("shortcut", false)))[0]
 	var camp_saved := saved_s(graph, camp, rows)
 	t.check("%s planted: a camp piece (%s) saves under %.1f s" % [map_id, camp["id"], SHORTCUT_SAVE_S], camp_saved < SHORTCUT_SAVE_S, "%.2f s" % camp_saved)
@@ -114,7 +87,6 @@ func _shortcuts(map_id: String, w: Dictionary, graph) -> void:
 	t.check("%s planted: the shortcut cut to %.0f m saves under %.1f s" % [map_id, SHORT_M, SHORTCUT_SAVE_S], short_saved < SHORTCUT_SAVE_S, "%.2f s" % short_saved)
 
 
-# One ball tick at `speed` toward the row's face from 2 m off it, at `heft_class`: the piece's state after.
 func _ram(row: Dictionary, heft_class: int, speed: float) -> String:
 	var pieces := Destructibles.new()
 	pieces.build({"destructible_rows": [row]}, {"root": root, "no_visuals": true, "cruise": cruise})
@@ -128,9 +100,6 @@ func _ram(row: Dictionary, heft_class: int, speed: float) -> String:
 	return state
 
 
-# ---- the far rung --------------------------------------------------------------------------------------------
-
-# Whether every part a pool holds is on the cobalt rung or under it (ruling bn): no relic, no evolved.
 static func cobalt_capped(pool: Array) -> bool:
 	return pool.all(func(key) -> bool: return int(ItemGen.RARITY[Parts.rarity_of(key)]["rung"]) <= int(ItemGen.RARITY["rare"]["rung"]))
 
@@ -158,7 +127,6 @@ func _far_pool() -> void:
 		Activities.far_pool("tarn", held_all).all(func(key) -> bool: return not Parts.maxed(key, held_all)))
 
 
-# The authored caches of a park on each rung, read through the game's own far_rung on a built Site.
 func _far_caches(map_id: String, w: Dictionary) -> void:
 	var acts := Activities.new()
 	var far: Array = []
@@ -179,7 +147,6 @@ func _far_caches(map_id: String, w: Dictionary) -> void:
 		s.free()
 	print("EXPLORE %s far_caches %s" % [map_id, ",".join(far)])
 	t.check("%s has a far-rung cache" % map_id, not far.is_empty())
-	# A field find on the far rung keeps its own roll.
 	var find := Activities.Site.new()
 	find.id = "cracked_cache"
 	find.rule = Activities.RULES["cracked_cache"].duplicate(true)
@@ -189,8 +156,6 @@ func _far_caches(map_id: String, w: Dictionary) -> void:
 	find.free()
 	acts.free()
 
-
-# ---- mend wards ----------------------------------------------------------------------------------------------
 
 func _ward_site(map_id: String, w: Dictionary, graph) -> void:
 	var specs := Secrets.ward_sites(w["park"])
@@ -206,7 +171,6 @@ func _ward_site(map_id: String, w: Dictionary, graph) -> void:
 	t.check("%s planted: a ward at the drop-in fails the dead-end read" % map_id, planted["off_line"] < WARD_OFF_LINE_M, "%.0f" % planted["off_line"])
 
 
-# {off_line, from_spawn}: the walk from the nearest line node to `at`, and from the drop-in.
 static func _dead_end(w: Dictionary, graph, at: Vector2) -> Dictionary:
 	var lines := PackedInt32Array()
 	for n in graph.node_count():
@@ -219,7 +183,6 @@ static func _dead_end(w: Dictionary, graph, at: Vector2) -> Dictionary:
 func _ward_rule() -> void:
 	var dt := 1.0 / 60.0
 	var ticks := int(ceil(Activities.MendWard.CHARGE_S / dt))
-	# With a guard: one wake, no mend before the charge is full, one mend at it, nothing after.
 	var ward := Activities.MendWard.new()
 	var guard := Node.new()
 	t.eq("the ward wakes when the ball first enters", ward.step(dt, true), "wake")
@@ -234,7 +197,6 @@ func _ward_rule() -> void:
 	t.eq("a guarded ward mends once", mends, 1)
 	t.check("a guarded ward mends only once the ring is full (%.0f s)" % Activities.MendWard.CHARGE_S, first * dt >= Activities.MendWard.CHARGE_S - dt, "%.2f s" % (first * dt))
 	ward.free()
-	# Leaving the ring drains it: 6 s in, 4 s out leaves 4 s.
 	var drained := Activities.MendWard.new()
 	drained.step(dt, true)
 	drained.guard.append(guard)
@@ -244,7 +206,6 @@ func _ward_rule() -> void:
 		drained.step(dt, false)
 	t.check("leaving the ring drains it at %.1fx" % Activities.MendWard.DRAIN, absf(drained.charge - 4.0) < 0.05, "%.2f" % drained.charge)
 	drained.free()
-	# Planted: no guard ever stood, so holding the ring three charges long mends nothing.
 	var free_ward := Activities.MendWard.new()
 	free_ward.step(dt, true)
 	var free_mends := 0
@@ -255,8 +216,6 @@ func _ward_rule() -> void:
 	free_ward.free()
 	guard.free()
 
-
-# ---- the live game: wards and plates as a stage entry builds them ---------------------------------------------
 
 func _live() -> void:
 	var game = Game.new()
@@ -304,7 +263,6 @@ func _live() -> void:
 	await process_frame
 
 
-# The entry's wards (one woken with its guard standing) and plates, before a retry or the step to the next stage.
 func _guarded(game) -> Dictionary:
 	var acts = game.world.activities
 	game.ctx.calm = false
@@ -327,7 +285,6 @@ func _freed(when: String, left: Dictionary, game) -> void:
 	t.eq("%s builds its own wards" % when, acts.wards.size(), Secrets.ward_sites(park).size())
 
 
-# The park's far caches, rolled on the live game's own streams over FAR_RUNS run ids.
 func _far_rolls(map_id: String, game) -> void:
 	var acts = game.world.activities
 	var run = game.run
@@ -352,7 +309,6 @@ func _far_rolls(map_id: String, game) -> void:
 	print("EXPLORE %s far_apart %d of %d" % [map_id, apart, FAR_RUNS])
 	t.check("%s two far caches do not always pay the same part" % map_id, apart > 0, "%d of %d" % [apart, FAR_RUNS])
 	t.eq("planted: two far caches on one stream always pay the same part", shared_apart, 0)
-	# A pool with nothing left in it rolls the rung itself, on the row's own stream.
 	var fallback: String = acts._far_pick(a, [])
 	print("EXPLORE %s far_fallback %s" % [map_id, fallback])
 	t.check("%s an empty far pool falls back to a cobalt part" % map_id, fallback != "" and Parts.rarity_of(fallback) == "rare", fallback)
@@ -382,13 +338,11 @@ func _live_wards(map_id: String, game) -> void:
 	var run = game.run
 	var dt := 1.0 / 60.0
 	var ticks := int(ceil(Activities.MendWard.CHARGE_S / dt)) + 2
-	# Planted, calm (the snag roll's world): the ward wakes, raises no guard, and the ring never fills.
 	run.hp = run.max_hp * 0.3
 	for i in ticks * 2:
 		acts._watch_ward(ward, dt, ward.global_position)
 	t.check("%s planted: a calm ward wakes with no guard" % map_id, ward.woke and ward.guard.is_empty())
 	t.check("%s planted: a calm ward mends nothing" % map_id, is_equal_approx(run.hp, run.max_hp * 0.3), "%.1f of %.1f" % [run.hp, run.max_hp])
-	# A pressed ward: a fresh one with the world live wakes its guard, then mends HEAL_SHARE after the full charge.
 	game.ctx.calm = false
 	var live = acts._build_ward(spec)
 	acts.wards.append(live)
@@ -440,7 +394,6 @@ func _live_plates(map_id: String, game) -> void:
 		return
 	var plate = acts.plates[0]
 	var codex = game.codex
-	# The test profile may hold the note from an earlier run: forget it so the first touch is a first.
 	codex._discovered.erase(plate.note)
 	plate.read = false
 	var pulses := [0]

@@ -1,11 +1,5 @@
 extends SceneTree
 
-# W50-PLAYER-SYSTEMS (w50-player-story-spec.md §6.8):
-# Verifies all 8 falsifiable predicates and planted negative controls for WorkOrders,
-# Achievements.MASTERY_ROWS, ShiftBoard.WORLD_RUNGS/WORLD_CARDS/WORLD_SEEDS,
-# MetaOptions.OVERRIDE_CODES/ALT_LOADOUTS, RunTier W1-W3 HARD rungs, Progress atomic
-# settlement & EarnedSave.tla guards, and Codex story hooks.
-
 const WorkOrders := preload("res://src/core/work_orders.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const ShiftBoard := preload("res://src/core/shift_board.gd")
@@ -96,7 +90,6 @@ func _pilots() -> Array:
 	return ClassDef.all().map(func(d): return d.id)
 
 
-# Predicate 1: Static Integrity & Zero-Dangling-IDs Gate.
 func _p1_static_integrity() -> void:
 	var pilots := _pilots()
 	var bus := Achievements.bus_signals()
@@ -121,7 +114,6 @@ func _p1_static_integrity() -> void:
 	_t.eq("P1 ShiftBoard W2/W3 validate_world_rungs clean",
 		ShiftBoard.validate_world_rungs(Achievements.all_rows(), TuneRows.ids(), Items.TABLE), [])
 
-	# Verify every item opened across WorkOrders, LICENSES, and WORLD_CARDS is live & outside ParkDefs.
 	var w50_items: Array = []
 	for id in WorkOrders.CREW_ORDERS:
 		var item := String(WorkOrders.CREW_ORDERS[id]["pays"].get("item", ""))
@@ -151,20 +143,17 @@ func _p1_static_integrity() -> void:
 			_t.check("P1 rung %d key %s exists in ChallengeDials.DEFAULTS" % [tier, key], ChallengeDials.DEFAULTS.has(key), key)
 
 
-# Predicate 2: Planted Negative Controls.
 func _p2_planted_negative_controls() -> void:
 	var pilots := _pilots()
 	var bus := Achievements.bus_signals()
 	var all_grant_ids := Achievements.all_rows().keys()
 	var order_ids := WorkOrders.order_ids()
 
-	# (a) Inject hp_mult into RunTier.LADDER -> MUST fail.
 	var bad_ladder := RunTier.LADDER.duplicate(true)
 	bad_ladder[2]["mobs.hp_mult"] = 1.25
 	var tier_errs := RunTier.validate(bad_ladder)
 	_t.check("P2 RunTier.validate rejects hp_mult", not tier_errs.is_empty(), str(tier_errs))
 
-	# (b) Inject "cost" key and empty "downside" into MetaOptions.OVERRIDE_CODES -> MUST fail.
 	var bad_ov_cost := MetaOptions.OVERRIDE_CODES.duplicate(true)
 	bad_ov_cost["code_glass_rail"]["cost"] = 50
 	_t.check("P2 validate_overrides rejects cost key",
@@ -175,14 +164,12 @@ func _p2_planted_negative_controls() -> void:
 	_t.check("P2 validate_overrides rejects empty downside",
 		not MetaOptions.validate_overrides(order_ids, all_grant_ids, bad_ov_down).is_empty(), "")
 
-	# (c) Point an ALT_LOADOUTS row at cooldown-only relic (quick_fuse) -> MUST fail.
 	var bad_alts := MetaOptions.ALT_LOADOUTS.duplicate(true)
 	bad_alts["alt_sable_crater"]["relic"] = "quick_fuse"
 	bad_alts["alt_sable_crater"]["slot"] = "special"
 	_t.check("P2 validate_alt_loadouts rejects cooldown-only relic",
 		not MetaOptions.validate_alt_loadouts(Relics.ROWS, pilots, order_ids, all_grant_ids, bad_alts).is_empty(), "")
 
-	# (d) Inject count: 15 Work Order and unknown signal -> WorkOrders.validate() MUST fail.
 	var bad_crew_count := WorkOrders.CREW_ORDERS.duplicate(true)
 	bad_crew_count["wo_moss_1"]["objective"] = {"on": "beacon_unsealed", "count": 15}
 	_t.check("P2 WorkOrders.validate rejects count 15",
@@ -194,7 +181,6 @@ func _p2_planted_negative_controls() -> void:
 		not WorkOrders.validate(bus, Items.TABLE, MakerSets.SETS.keys(), TuneRows.ids(), MetaOptions.override_ids(), MetaOptions.alt_loadout_ids(), MetaOptions.ids(), bad_crew_sig).is_empty(), "")
 
 
-# Predicate 3: End-to-End Work Order & Maker License Lifecycle.
 func _p3_work_order_and_license_lifecycle() -> void:
 	var path := _path("wo")
 	var store := _fresh(path)
@@ -213,11 +199,9 @@ func _p3_work_order_and_license_lifecycle() -> void:
 		return [])
 	listener.setup(bus, run, store, func(): return 1700000000.0)
 
-	# Auto-pin on fresh profile.
 	var pinned := WorkOrders.ensure_default_pin(store)
 	_t.eq("P3 fresh profile auto-pins wo_moss_1", pinned, ["wo_moss_1"])
 
-	# Replay real GameEvents sequence.
 	bus.run_started.emit(SABLE)
 	bus.beacon_unsealed.emit(1)
 	_t.check("P3 half-done order not yet settled", not store.is_settled("order:wo_moss_1"), "")
@@ -236,7 +220,6 @@ func _p3_work_order_and_license_lifecycle() -> void:
 		str(wo_events[0]))
 	_t.eq("P3 story_chapter_punched emitted via hook", story_events, [["moss", 1, "moss.ch1"]])
 
-	# Replay identical events: MUST NOT double-pay or re-emit wo_moss_1.
 	bus.run_started.emit(SABLE)
 	bus.beacon_unsealed.emit(1)
 	bus.stage_cleared.emit(1)
@@ -245,19 +228,16 @@ func _p3_work_order_and_license_lifecycle() -> void:
 	_t.eq("P3 replay does not double-pay or re-emit wo_moss_1", moss_completions, 1)
 	_t.eq("P3 Moss license stamps stay 1 on replay", WorkOrders.license_stamps("moss", store), 1)
 
-	# Verify persistence on disk after reload.
 	var reloaded := _fresh(path)
 	_t.check("P3 order & license survive reload",
 		reloaded.is_settled("order:wo_moss_1") and reloaded.is_settled("license:moss:1") and WorkOrders.license_tier("moss", reloaded) == 1, "")
 	_t.check("P3 Patch issuer reads Unsigned before wo_patch_2",
 		WorkOrders.issuer_label("wo_patch_1", reloaded) == "Unsigned", WorkOrders.issuer_label("wo_patch_1", reloaded))
 
-	# Repeatable rotating Shift Order across two consecutive runs:
-	# same-run duplicate pays once; second run pays again and advances Maker License to Tier 2 -> Tier 3.
 	_t.check("P3 pin repeatable Shift Order so_w1_moss_gamble for run 1", WorkOrders.pin(store, "so_w1_moss_gamble"), "")
 	bus.run_started.emit(SABLE)
 	bus.trade_taken.emit("trade_risk", Vector3.ZERO)
-	bus.trade_taken.emit("trade_risk", Vector3.ZERO) # same-run duplicate MUST NOT double-pay
+	bus.trade_taken.emit("trade_risk", Vector3.ZERO)
 	bus.run_ended.emit(true)
 	var shift_completions_r1 := wo_events.filter(func(e): return e[0] == "so_w1_moss_gamble").size()
 	_t.eq("P3 shift order pays once inside run 1", shift_completions_r1, 1)
@@ -280,16 +260,13 @@ func _p3_work_order_and_license_lifecycle() -> void:
 	bus.free()
 
 
-# Predicate 4: RoR2 Alt Loadouts & Foreman Override Codes Toggle + Round-Trip.
 func _p4_alt_loadouts_and_override_codes() -> void:
 	var path := _path("meta_ror2")
 	var store := _fresh(path)
 
-	# Locked refusals.
 	_t.check("P4 locked alt_sable_crater refused", not MetaOptions.equip_alt_loadout(store, "alt_sable_crater"), "")
 	_t.check("P4 locked code_glass_rail refused", not MetaOptions.toggle_override(store, "code_glass_rail"), "")
 
-	# Unlock alt_sable_crater via brindle_mark_sable.
 	store.earn("brindle_mark_sable", 10.0)
 	_t.check("P4 alt_sable_crater unlocks and equips", MetaOptions.equip_alt_loadout(store, "alt_sable_crater"), "")
 	_t.check("P4 profile saves with alt loadout", store.save(), store.last_error)
@@ -300,11 +277,9 @@ func _p4_alt_loadouts_and_override_codes() -> void:
 	var relic_id := String(MetaOptions.alt_loadout("alt_sable_crater")["relic"])
 	_t.eq("P4 alt loadout resolves to live Relics.ROWS swap", Relics.row(relic_id)["swap"], "crater_slam")
 
-	# Clear alt loadout.
 	MetaOptions.clear_alt_loadout(reload_alt, SABLE, "smash")
 	_t.eq("P4 clear_alt_loadout removes equipped slot", MetaOptions.equipped_alt_loadouts(reload_alt, SABLE), {})
 
-	# Unlock code_glass_rail via wo_sable_3 and code_double_shift via wo_patch_3, multi-toggle & persist.
 	reload_alt.settle("order:wo_sable_3")
 	reload_alt.settle("order:wo_patch_3")
 	_t.check("P4 toggle code_glass_rail ON", MetaOptions.toggle_override(reload_alt, "code_glass_rail"), "")
@@ -319,7 +294,6 @@ func _p4_alt_loadouts_and_override_codes() -> void:
 		MetaOptions.toggle_override(reload_ov, "code_glass_rail") and MetaOptions.active_overrides(reload_ov) == ["code_double_shift"],
 		str(MetaOptions.active_overrides(reload_ov)))
 
-	# Sitting-mode read parity: locked overrides/alt loadouts toggled with sitting=true read back with sitting=true.
 	var sit_store := _fresh()
 	_t.check("P4 sitting toggle_override allows locked code", MetaOptions.toggle_override(sit_store, "code_glass_rail", true), "")
 	_t.eq("P4 sitting active_overrides reads back toggled code", MetaOptions.active_overrides(sit_store, false, true), ["code_glass_rail"])
@@ -332,7 +306,6 @@ func _p4_alt_loadouts_and_override_codes() -> void:
 		MetaOptions.equipped_alt_loadouts(sit_store, SABLE, false, false), {})
 
 
-# Predicate 5: Bot Invariance & Fresh Profile Purity.
 func _p5_bot_invariance_and_fresh_purity() -> void:
 	var store := _fresh()
 	store.earn("brindle_mark_sable", 10.0)
@@ -352,7 +325,6 @@ func _p5_bot_invariance_and_fresh_purity() -> void:
 	_t.eq("P5 bot WorkOrders.opened_items returns empty", WorkOrders.opened_items(store, true), [])
 	bus.free()
 
-	# Fresh profile purity.
 	var fresh := _fresh()
 	_t.eq("P5 fresh profile ShiftBoard.opened_items is empty", ShiftBoard.opened_items(fresh), [])
 	_t.check("P5 fresh profile hides W2 WORLD_RUNGS", not ShiftBoard.world_rung_shown("dig_warden", fresh), "")
@@ -362,9 +334,7 @@ func _p5_bot_invariance_and_fresh_purity() -> void:
 		[ShiftBoard.act_rungs(2, fresh).size(), ShiftBoard.act_rungs(3, fresh).size()], [0, 0])
 
 
-# Predicate 6: Schema-4 Save Compatibility & EarnedSave.tla Concurrency.
 func _p6_schema4_and_earned_save_concurrency() -> void:
-	# Legacy v4 profile lacking camp keys.
 	var legacy_path := _path("legacy_v4")
 	var f := FileAccess.open(legacy_path, FileAccess.WRITE)
 	f.store_string(JSON.stringify({"schema": 4, "generation": 3, "pilots": ["tarn"], "achievements": {"first_win": 100}}))
@@ -376,7 +346,6 @@ func _p6_schema4_and_earned_save_concurrency() -> void:
 		[WorkOrders.active_ids(legacy), MetaOptions.active_overrides(legacy), MetaOptions.equipped_alt_loadouts(legacy, SABLE)],
 		[[], [], {}])
 
-	# Concurrent merge of two Profile documents completing distinct Work Orders & license shift stats.
 	var p_a := _path("merge_a")
 	var p_b := _path("merge_b")
 	var a := _fresh(p_a)
@@ -398,7 +367,6 @@ func _p6_schema4_and_earned_save_concurrency() -> void:
 	_t.eq("P6 merge keeps monotonic max license.shift.redjaw", int(merged["stats"]["license.shift.redjaw"]), 2)
 	_t.eq("P6 merge duplicates zero settled keys", merged["settled"].count("order:wo_moss_1"), 1)
 
-	# reconcile_settled() skips order:* and license:* prefixes (EarnedSave.tla) while copying ledger.*.
 	var r_store := _fresh()
 	var r_run := FakeRun.new()
 	r_run.settled = ["reward:warden_broken:cosmetic:paint_any_night", "order:wo_moss_1", "license:moss:1", "ledger.found.1"]
@@ -414,7 +382,6 @@ func _p6_schema4_and_earned_save_concurrency() -> void:
 	r_bus.free()
 
 
-# Predicate 7: Codex Story Hooks & Spoiler Suppression.
 func _p7_codex_story_hooks() -> void:
 	var bus := GameEvents.new()
 	var codex := Codex.new()
@@ -427,11 +394,9 @@ func _p7_codex_story_hooks() -> void:
 		{"id": "pair.rivet_sable.3", "category": "npc", "name": "Cable Wager", "hint": "Bring both pilots past Brindle.", "clue": "", "text": "Rivet kept the tape."},
 	])
 
-	# Unset hooks: all 3 visible, detail returns hint+clue when unknown, text when known.
 	_t.eq("P7 unset hooks expose all declared story entries", codex.entries().size(), 3)
 	_t.eq("P7 unknown entry_detail joins hint and clue", codex.entry_detail("patch.wire.w1"), "Follow the red wire. Powerhouse.")
 
-	# Install visibility & margin hooks.
 	codex.set_story_hooks(
 		func(id: String, known_cb: Callable) -> bool:
 			if id == "patch.wire.w1":
@@ -463,7 +428,6 @@ func _p7_codex_story_hooks() -> void:
 	bus.free()
 
 
-# Predicate 8: Mastery rows, habit stats, ShiftBoard.reading enrichment, and W2/W3 RunTier reads.
 func _p8_mastery_habits_and_world_tier_reads() -> void:
 	var store := _fresh()
 	var bus := GameEvents.new()
@@ -488,13 +452,11 @@ func _p8_mastery_habits_and_world_tier_reads() -> void:
 		[int(store.stat("habit.trade_risk")), int(store.stat("habit.trade_safe")), int(store.stat("habit.pilot_runs." + SABLE))],
 		[1, 1, 1])
 
-	# ShiftBoard.reading preserves W1 keys and adds active_orders, licenses, act_progress.
 	var reading := ShiftBoard.reading(store)
 	_t.check("P8 ShiftBoard.reading has additive keys",
 		reading.has("active_orders") and reading.has("licenses") and reading.has("act_progress") and reading.has("next"),
 		str(reading.keys()))
 
-	# RunTier world-filtered dials keep world boss only and drop foreign bosses.
 	var w2_dials := RunTier.dials_for_world(4, 2)
 	_t.check("P8 dials_for_world(4, 2) includes waking.* and excludes brindle.*/mind.*",
 		w2_dials.has("waking.punish_mult") and not w2_dials.has("brindle.damage_mult") and not w2_dials.has("mind.damage_mult"),

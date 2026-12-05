@@ -1,9 +1,5 @@
 extends SceneTree
 
-# W50-STORY-ARCS falsifiable test suite (spec §5.4 predicates 1-9 + planted negative controls).
-# Pure-data / headless verification of PilotStory, LoreRows W2/W3 additive extensions,
-# CampLines 3rd-arg backward compatibility, and PrologueRows W2/W3 act notes.
-
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const PilotStoryCheck := preload("res://tests/support/pilot_story_check.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
@@ -84,7 +80,6 @@ func _initialize() -> void:
 	quit(_t.verdict())
 
 
-# Predicate 1: Schema, Word-Cap & Rule 8 Gate + live links_to resolution.
 func _test_schema_and_rule8() -> void:
 	var cids := _class_ids()
 	var sigs := _signal_names()
@@ -105,13 +100,11 @@ func _test_schema_and_rule8() -> void:
 	_t.eq("P1 all 15 pair links_to resolve to live Codex/Synergy/Patch IDs", unresolved, [])
 
 
-# Predicate 2: Planted Negative Controls.
 func _test_planted_negative_controls() -> void:
 	var cids := _class_ids()
 	var sigs := _signal_names()
 	var spks := LoreRows.SPEAKERS.keys()
 
-	# (a) 13-word call-in MUST be rejected.
 	var bad_calls: Array = LoreRows.WORLD_CALLS.duplicate(true)
 	bad_calls[0]["text"] = ["One two three four five six seven eight nine ten eleven twelve thirteen."]
 	var res_a := PilotStoryCheck.validate_tables(
@@ -120,7 +113,6 @@ func _test_planted_negative_controls() -> void:
 	)
 	_t.check("P2a 13-word call-in rejected", not res_a.is_empty(), str(res_a))
 
-	# (b) 9-word Foreman stage memo MUST be rejected.
 	var bad_axes: Dictionary = PilotStory.FOREMAN_AXES.duplicate(true)
 	bad_axes["chronic_gambler"]["stage_memos"] = ["One two three four five six seven eight nine."]
 	var res_b := PilotStoryCheck.validate_tables(
@@ -129,7 +121,6 @@ func _test_planted_negative_controls() -> void:
 	)
 	_t.check("P2b 9-word Foreman stage memo rejected", not res_b.is_empty(), str(res_b))
 
-	# (c) Self-pair and missing pair MUST be rejected.
 	var bad_pairs_missing: Dictionary = PilotStory.PAIRS.duplicate(true)
 	bad_pairs_missing.erase("rivet_sable")
 	var res_c1 := PilotStoryCheck.validate_tables(
@@ -146,7 +137,6 @@ func _test_planted_negative_controls() -> void:
 	)
 	_t.check("P2c2 self-pair rejected", not res_c2.is_empty(), str(res_c2))
 
-	# (d) "PAID" in a Tally chapter note MUST be rejected.
 	var bad_chapters: Array = PilotStory.CHAPTERS.duplicate(true)
 	for row in bad_chapters:
 		if String(row["id"]) == "tally.ch2":
@@ -158,7 +148,6 @@ func _test_planted_negative_controls() -> void:
 	_t.check("P2d PAID in Tally chapter note rejected", not res_d.is_empty(), str(res_d))
 
 
-# Predicate 3: Golden-Hash & Existing-Test Safety.
 func _test_golden_hash_and_existing_safety() -> void:
 	_t.eq("P3 LoreRows.call_signals().size() == 7", LoreRows.call_signals().size(), 7)
 	_t.eq("P3 PrologueRows.ROWS.size() == 3", PrologueRows.ROWS.size(), 3)
@@ -173,14 +162,12 @@ func _test_golden_hash_and_existing_safety() -> void:
 	var lore_issues := ContentRegistry.validate_table("lore_rows.ROWS", LoreRows.ROWS, snap, true)
 	_t.eq("P3 LoreRows.ROWS golden hash intact", lore_issues, [])
 
-	# Explicit W1-only mode stays silent for W2/W3; default voice_of now resolves W1-W3 crews.
 	_t.eq("P3 W1-only voice_of Deck crew silent", LoreRows.voice_of({"kind": "exchange", "speaker": "Deck crew", "text": "x"}, false), "")
 	_t.eq("P3 W1-only voice_of 2-1 warden silent", LoreRows.voice_of({"kind": "intro", "zone": "2-1", "subject": "warden", "text": "Pit Warden. x"}, false), "")
 	_t.eq("P3 default voice_of Deck crew resolves roost_crew", LoreRows.voice_of({"kind": "exchange", "speaker": "Deck crew", "text": "x"}), "roost_crew")
 	_t.eq("P3 default voice_of 2-1 warden resolves dig_crew", LoreRows.voice_of({"kind": "intro", "zone": "2-1", "subject": "warden", "text": "Pit Warden. x"}), "dig_crew")
 	_t.eq("P3 default voice_of unlisted crew silent", LoreRows.voice_of({"kind": "exchange", "speaker": "Barge crew", "text": "x"}), "")
 
-	# world_voice_of resolves Dig crew -> dig_crew, Deck crew -> roost_crew, and EVERY non-field_note row in LoreRows.ROWS.
 	_t.eq("P3 world_voice_of Dig crew", LoreRows.world_voice_of({"kind": "exchange", "speaker": "Dig crew", "text": "x"}), "dig_crew")
 	_t.eq("P3 world_voice_of Deck crew", LoreRows.world_voice_of({"kind": "exchange", "speaker": "Deck crew", "text": "x"}), "roost_crew")
 	var missing_voices: Array[String] = []
@@ -193,7 +180,6 @@ func _test_golden_hash_and_existing_safety() -> void:
 	_t.eq("P3 every non-field_note LoreRows.ROWS resolves via world_voice_of", missing_voices, [])
 
 
-# Predicate 4: Independent Punch Mask, Zero-Spoiler Gate, Progress Hook & Overtime Ribbon.
 func _test_punch_mask_and_zero_spoiler() -> void:
 	var profile := _fresh_profile()
 	var codex := MockCodex.new()
@@ -204,30 +190,25 @@ func _test_punch_mask_and_zero_spoiler() -> void:
 	_t.eq("P4 fresh pair.rivet_sable.3 hidden", PilotStory.entry_visible("pair.rivet_sable.3", known), false)
 	_t.eq("P4 fresh patch.wire.w1 hidden", PilotStory.entry_visible("patch.wire.w1", known), false)
 
-	# Punch Ch. 4 without Ch. 1..3 (zero order soft-lock!).
 	profile.earn("ach_sable_cable_runs", 10.0)
 	var mask := PilotStory.punch_mask("pylon_engineer", profile, codex)
 	_t.eq("P4 independent Ch4 punch without Ch1..3", mask, [false, false, false, true, false])
 	_t.eq("P4 punched_count == 1", PilotStory.punched_count("pylon_engineer", profile, codex), 1)
 	_t.eq("P4 next_chase still points to Ch1", String(PilotStory.next_chase("pylon_engineer", profile, false, codex).get("id", "")), "pylon_engineer.ch1")
 
-	# Progress trigger hook resolves matching chapter cleanly with 2 args.
 	profile.earn("brindle_mark_sable", 20.0)
 	var matched := PilotStory.chapters_matching_trigger("brindle_mark_sable", profile)
 	_t.eq("P4 chapters_matching_trigger", matched, [{"cast": "pylon_engineer", "num": 2, "id": "pylon_engineer.ch2"}])
 
-	# Overtime ribbon is orthogonal & monotonic.
 	_t.eq("P4 overtime starts 0", PilotStory.overtime_rung("pylon_engineer", profile), 0)
 	_t.eq("P4 record_overtime rung 3", PilotStory.record_overtime("pylon_engineer", 3, profile), true)
 	_t.eq("P4 record_overtime lower rung ignored", PilotStory.record_overtime("pylon_engineer", 2, profile), false)
 	_t.eq("P4 overtime stays 3", PilotStory.overtime_rung("pylon_engineer", profile), 3)
 
-	# Patch card unlocks when Ch. 1 punches.
 	codex.mark("patch.rogue.w1")
 	_t.eq("P4 patch card visible after rogue_crane", PilotStory.card_visible("patch", profile, false, codex), true)
 
 
-# Predicate 5: 15-Pair Chemistry 3-Beat Flow & Anti-Spam Budgets.
 func _test_pair_chemistry_and_anti_spam() -> void:
 	_t.eq("P5 pair_id symmetric", PilotStory.pair_id("pylon_engineer", "runner_gunner"), "rivet_sable")
 	_t.eq("P5 pair_id reversed", PilotStory.pair_id("runner_gunner", "pylon_engineer"), "rivet_sable")
@@ -239,7 +220,6 @@ func _test_pair_chemistry_and_anti_spam() -> void:
 	var codex := MockCodex.new()
 	var known := Callable(codex, "known")
 
-	# Walk 1: Sable approaches Rivet -> spark plays once.
 	var b1 := PilotStory.pick_camp_beat(
 		"pylon_engineer", "runner_gunner", ["runner_gunner", "demolitions_caster"],
 		profile, codex, [], 1, false
@@ -249,14 +229,12 @@ func _test_pair_chemistry_and_anti_spam() -> void:
 	_t.eq("P5 Beat 1 consumes budget", bool(b1.get("consumes_pair_budget", false)), true)
 	codex.mark("pair.rivet_sable.1")
 
-	# Second pilot same walk (pair_played_this_walk = true) -> solo quip only!
 	var b_solo := PilotStory.pick_camp_beat(
 		"pylon_engineer", "demolitions_caster", ["runner_gunner", "demolitions_caster"],
 		profile, codex, [], 1, true
 	)
 	_t.eq("P5 second pilot same walk returns solo_quip", String(b_solo.get("kind", "")), "solo_quip")
 
-	# In-run drop_landed(3) while flying Sable -> fires Rivet's Beat 2 (NEVER Sable!).
 	var c1 := PilotStory.pick_run_call(
 		"drop_landed", [3], 1, "pylon_engineer", 42,
 		["pylon_engineer", "runner_gunner"], profile, codex, {}, false
@@ -265,14 +243,12 @@ func _test_pair_chemistry_and_anti_spam() -> void:
 	_t.eq("P5 Beat 2 id", String(c1.get("id", "")), "pair.rivet_sable.2")
 	_t.eq("P5 Beat 2 speaker is Rivet (never self)", String(c1.get("speaker", "")), "rivet")
 
-	# Second drop_landed(3) with pair_call_used = true -> returns {} (anti-spam!).
 	var c2 := PilotStory.pick_run_call(
 		"drop_landed", [3], 1, "pylon_engineer", 42,
 		["pylon_engineer", "runner_gunner"], profile, codex, {}, true
 	)
 	_t.eq("P5 second pair call blocked by pair_call_used", c2, {})
 
-	# Record Beat 2, clear boss -> camp Beat 3 payoff fires + synthesis_margin flips on discovery!
 	codex.mark("pair.rivet_sable.2")
 	profile.earn("brindle_routed", 30.0)
 	var b3 := PilotStory.pick_camp_beat(
@@ -291,7 +267,6 @@ func _test_pair_chemistry_and_anti_spam() -> void:
 	_t.eq("P5 margin confirmed after discovery", margin_after, "\nMargin note: confirmed in the field.")
 
 
-# Predicate 6: Patch Trail Determinism & Visibility Flip.
 func _test_patch_trail_determinism() -> void:
 	_t.eq("P6 rogue_crane -> w1", PilotStory.patch_rogue_for_kind("rogue_crane"), "patch.rogue.w1")
 	_t.eq("P6 rogue_skip -> w2", PilotStory.patch_rogue_for_kind("rogue_skip"), "patch.rogue.w2")
@@ -323,9 +298,7 @@ func _test_patch_trail_determinism() -> void:
 	_t.eq("P6 rogue_crane call id", String(patch_call.get("id", "")), "patch.rogue.w1")
 
 
-# Predicate 7: Foreman Habit Ledger Dormancy, Axis Separation & 2-Run Cooldown.
 func _test_foreman_habits_dormancy_and_cooldown() -> void:
-	# Dormant on runs < 3.
 	var p_new := _fresh_profile()
 	p_new.set_stat("habit.trade_risk", 8.0)
 	p_new.set_stat("habit.runs_total", 2.0)
@@ -334,7 +307,6 @@ func _test_foreman_habits_dormancy_and_cooldown() -> void:
 	_t.eq("P7 dormant loss memo empty", PilotStory.foreman_loss_memo(4, "warden", p_new, []), "")
 	_t.eq("P7 dormant crown line empty", PilotStory.foreman_crown_line(4, p_new, []), "")
 
-	# Distinct profiles classify cleanly into distinct axes.
 	var p_gambler := _fresh_profile()
 	p_gambler.set_stat("habit.runs_total", 4.0)
 	p_gambler.set_stat("habit.trade_risk", 6.0)
@@ -349,7 +321,6 @@ func _test_foreman_habits_dormancy_and_cooldown() -> void:
 	_t.eq("P7 kindness axis", String(PilotStory.classify_habits(p_kind, [])["axis"]), "kindness_regular")
 	_t.eq("P7 speed axis", String(PilotStory.classify_habits(p_speed, [])["axis"]), "speed_demon")
 
-	# Find a seed that passes the 50% cadence guard and one that skips it.
 	var fired := 0
 	var skipped := 0
 	var gambler_stage := ""
@@ -379,7 +350,6 @@ func _test_foreman_habits_dormancy_and_cooldown() -> void:
 		and WordBudget.words_in(g_loss) <= 14 and WordBudget.words_in(k_loss) <= 14 and WordBudget.words_in(s_loss) <= 14,
 		"%s | %s | %s" % [g_loss, k_loss, s_loss])
 
-	# Cooldown: firing chronic_gambler on run 4 suppresses it on run 5 and re-enables on run 6.
 	PilotStory.record_foreman_axis("chronic_gambler", 4, p_gambler)
 	p_gambler.set_stat("habit.runs_total", 5.0)
 	var cd_run5 := PilotStory.classify_habits(p_gambler, [])
@@ -390,7 +360,6 @@ func _test_foreman_habits_dormancy_and_cooldown() -> void:
 	_t.eq("P7 axis re-enabled on run N+2", String(cd_run6["axis"]), "chronic_gambler")
 
 
-# Predicate 8: CampLines Backward Compatibility + 3rd-arg Story State.
 func _test_camp_lines_backward_compat() -> void:
 	var pages := [{"run_id": "run-101", "outcome": "won", "world": 1, "pilot": "pylon_engineer", "stage_reached": 2}]
 	var base := CampLines.line_for(pages, {})
@@ -410,7 +379,6 @@ func _test_camp_lines_backward_compat() -> void:
 	_t.check("P8 hard_clear pool", l_hard in CampLines.HARD_CLEAR, l_hard)
 
 
-# Predicate 9: Codex declarations validity & zero-state hygiene.
 func _test_codex_declarations_and_shuffle_hygiene() -> void:
 	var decls := PilotStory.codex_declarations()
 	_t.eq("P9 21 codex declarations (15 pairs + 6 patch)", decls.size(), 21)
