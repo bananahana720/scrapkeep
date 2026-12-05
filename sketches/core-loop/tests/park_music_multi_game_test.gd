@@ -62,7 +62,6 @@ func _two_events(band: String) -> void:
 				origin = int(seq.pending.at) - posmod(int(seq.pending.entry) - int(clip.entry), bar)
 			announcements[id] = {"sample": audio.engine.clock, "due": audio.engine.clock + roundi(seconds * Harmony.RATE),
 				"bar": bar, "origin": origin, "lead": roundi(seconds * Harmony.RATE)})
-	# One output window contains several physics advances, without any intervening render.
 	for tick in 4:
 		var context := {"grounded": true, "ball_radius_m": game.player.Tuning.RADIUS}.merged(
 			audio.park_transport(director.stage_time + 1.0 / 90.0))

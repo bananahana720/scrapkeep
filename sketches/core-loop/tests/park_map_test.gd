@@ -1,9 +1,5 @@
 extends SceneTree
 
-# Rule: park_map.gd fills every stage_map field today's systems read (spawn, heading, beacon,
-# play_rect, contraptions, kickers, gate_slots, activity_sites, landmark, scatter) from the
-# park fixture, in the shapes those readers take, and a park that fails the schema fills
-# nothing (design-v3/PARK.md 2.9, K-UNITS KB2).
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const Activities := preload("res://src/world/activities.gd")
@@ -40,7 +36,6 @@ func _run() -> void:
 func _header(map) -> void:
 	_report("title is the map id", map.title == "park_test", map.title)
 	_report("spawn", map.spawn.is_equal_approx(Vector2(-100.0, -700.0)), str(map.spawn))
-	# heading_deg 30 turns from +z toward +x.
 	_report("heading", map.heading.is_equal_approx(Vector3(0.5, 0.0, sqrt(3.0) * 0.5)), str(map.heading))
 	_report("play_rect", map.play_rect.is_equal_approx(Rect2(-760.0, -780.0, 1520.0, 1480.0)), str(map.play_rect))
 	_report("time of day", map.time_of_day == "dawn", map.time_of_day)
@@ -49,13 +44,11 @@ func _header(map) -> void:
 func _landmark(map) -> void:
 	_report("beacon", map.beacon.is_equal_approx(Vector2(0.0, 575.0)), str(map.beacon))
 	_report("reach", is_equal_approx(map.reach_m, 30.0), str(map.reach_m))
-	# terrain.gd landmark_point reads m.landmark when the field exists.
 	_report("landmark is sight_top", "landmark" in map and map.landmark.is_equal_approx(Vector3(0.0, 141.0, 640.0)),
 		str(map.landmark))
 	_report("bay dock", map.bay_dock["at"].is_equal_approx(Vector2(0.0, 467.0))
 		and map.bay_dock["facing"].is_equal_approx(Vector3(0.0, 0.0, 1.0)), str(map.bay_dock))
 	var slots: Array = map.gate_slots
-	# reward_gates.gd _slot_plan reads slot["at"] as Vector2 and slot["facing"] as Vector3.
 	var shaped := slots.size() == 3 and slots.all(func(s): return s["at"] is Vector2 and s["facing"] is Vector3)
 	_report("three gate slots shaped for reward_gates", shaped, str(slots))
 	if shaped:
@@ -69,7 +62,6 @@ func _kickers(map) -> void:
 	if kickers.size() != 1:
 		return
 	var k: Dictionary = kickers[0]
-	# The lip row: at [0, -100], 20 m long facing +z, 30 m wide; the lip is its far end.
 	_report("kicker lip", k["at"].is_equal_approx(Vector2(0.0, -90.0)) and k["dir"].is_equal_approx(Vector2(0.0, 1.0))
 		and is_equal_approx(k["width"], 30.0), str(k))
 	_report("near_kicker_lip reads it", map.near_kicker_lip(Vector2(0.0, -92.0)) and not map.near_kicker_lip(Vector2(0.0, -60.0)))
@@ -87,7 +79,6 @@ func _contraptions(map) -> void:
 		and by_id["ledge_valve"]["door"]["size"].is_equal_approx(Vector3(12.0, 6.0, 1.0)), str(by_id["ledge_valve"]))
 	_report("barge ends are Vector3", by_id["pool_barge"]["a"] is Vector3 and by_id["pool_barge"]["b"] is Vector3)
 	_report("cable ends are Vector3", by_id["bench_zip"]["from"] is Vector3 and by_id["bench_zip"]["to"] is Vector3)
-	# contraptions.gd builds every kind from the park's specs, unchanged.
 	var stage := Node3D.new()
 	root.add_child(stage)
 	var c = Contraptions.new()
@@ -102,28 +93,24 @@ func _contraptions(map) -> void:
 func _activities(map) -> void:
 	var sites: Array = map.activity_sites
 	_report("three activity sites", sites.size() == 3, str(sites))
-	# activities.gd keys its rule by the site's id, the activity kind.
 	_report("ids are activity kinds", sites.all(func(s): return Activities.RULES.has(s["id"]) and s["at"] is Vector2),
 		str(sites.map(func(s): return s["id"])))
 	var camp: Dictionary = sites.filter(func(s): return s["id"] == "enemy_camp")[0]
 	_report("camp carries its pack and pay", camp["pack"] == ["chaser", "chaser", "chaser"]
 		and camp["pay"] == {"named": "hot_rivets"} and camp["row"] == "wash_camp", str(camp))
 	var cache: Dictionary = sites.filter(func(s): return s["id"] == "cracked_cache")[0]
-	# Re-pinned 2026-10-11 (KB8b): the fixture's cache now carries its PARK.md 2.12 pay.rarities.
 	_report("an empty pack keeps the rule's own and the row's pay passes through",
 		not cache.has("pack") and cache.get("pay") == {"rarities": ["rare"]}, str(cache))
 
 
 func _scatter(map) -> void:
 	var keep: Array = map.scatter.get("keep_out", [])
-	# 37 park rows, three of them ground and two stamped plain slopes (a bank and a drop), plus the landmark.
 	_report("scatter keeps out of 33 footprints", keep.size() == 33, str(keep.size()))
 	_report("scatter keeps today's keys", map.scatter.has("kit") and map.scatter.has("clear") and map.scatter.has("spacing"))
 	var dam: Array = keep.filter(func(f): return f["id"] == "test_dam")
 	_report("landmark footprint", dam.size() == 1 and dam[0]["size"].is_equal_approx(Vector2(120.0, 320.0)), str(dam))
 
 
-# A park with a planted schema error fills nothing.
 func _bad_park() -> void:
 	var data = JSON.parse_string(FileAccess.get_file_as_string(ParkMap.FIXTURE))
 	data["spawn"]["at"] = [300, 300]

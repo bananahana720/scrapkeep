@@ -1,8 +1,5 @@
 extends SceneTree
 
-# Cross-table invariants the game reads without checking (invariants inventory, 2026-11-08).
-# Each check names the consumer that would crash or misread if the row drifted. The content
-# registry (content_registry.gd) pins its own 27 tables; these are the ones it does not reach.
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Director := preload("res://src/world/director.gd")
@@ -57,8 +54,6 @@ func _label(table) -> String:
 	return "park" if table == ParkDefs else "alpha"
 
 
-# combat.gd reads CLIP_CAP[ultimate.heft_index()], rivet_kit.gd CUTTER_WIDTH[class - 1] and
-# warden_reactor.gd HEFT_CLASS_AT[class - 1]: one entry per heft class, or class V crashes.
 func _heft_tables() -> void:
 	var classes: int = RunState.HEFT_CLASS_AT.size()
 	for pair in [["Ultimate.HEFT_MULT", Ultimate.HEFT_MULT], ["Ultimate.ARC_REACH", Ultimate.ARC_REACH],
@@ -67,8 +62,6 @@ func _heft_tables() -> void:
 		_t.eq("%s has one entry per heft class" % pair[0], (pair[1] as Array).size(), classes)
 
 
-# by_stage reads identity past the list's end and by_phase repeats the last entry, so a short
-# list silently drops a stage's or a phase's tuning.
 func _dial_lengths() -> void:
 	for key in ChallengeDials.DEFAULTS:
 		var want := 6 if String(key).ends_with("_by_stage") else 4 if String(key).ends_with("_by_phase") else -1
@@ -78,8 +71,6 @@ func _dial_lengths() -> void:
 		_t.check("%s has %d entries" % [key, want], got is Array and (got as Array).size() == want, str(got))
 
 
-# director.gd divides the spawn interval by threat and multiplies the crowd cap by the
-# pressure row; a missing key reads 1.0 without a word.
 func _stage_rows(table) -> void:
 	var name := _label(table)
 	_t.eq("%s: one pressure row per stage" % name, table.PRESSURE.size(), table.COUNT)
@@ -92,8 +83,6 @@ func _stage_rows(table) -> void:
 			_t.check("%s stage %d pressure %s in [0.5, 2.0]" % [name, stage, key], v >= 0.5 and v <= 2.0, str(pressure.get(key)))
 
 
-# synergies.gd trusts the table's list: an unknown id or a missing part drops the synergy or its
-# evolution from every run on that table without a warning.
 func _synergies(table) -> void:
 	var name := _label(table)
 	for id in table.SYNERGIES:
@@ -105,7 +94,6 @@ func _synergies(table) -> void:
 		_t.check("%s trick %s has two %s parts in the table's parts" % [name, id, maker], pieces.size() >= Synergies.AT, str(pieces))
 
 
-# director.gd interval() and cap() multiply by these weights; zero or less stalls or floods a stage.
 func _run_tiers() -> void:
 	for tier in Cards.RUN_TIERS:
 		var row: Dictionary = Cards.RUN_TIERS[tier]
@@ -113,8 +101,6 @@ func _run_tiers() -> void:
 			_t.check("run tier %s %s is above zero" % [tier, key], float(row.get(key, 1.0)) > 0.0, str(row.get(key)))
 
 
-# shift_board.gd shows a pilot-gated rung only when ClassDef.by_id finds the pilot: a typo hides
-# the rung for good.
 func _shift_board_pilots() -> void:
 	var ids := ClassDef.all().map(func(p): return p.id)
 	for id in ShiftBoard.RUNGS:
@@ -123,8 +109,6 @@ func _shift_board_pilots() -> void:
 			_t.check("shift board %s names a real pilot" % id, String(rung["pilot"]) in ids, String(rung["pilot"]))
 
 
-# elements.gd elite_rules: "elites and bosses never lock"; a rogue missing from BOSS_KINDS can be
-# frost-locked.
 func _rogues_are_bosses() -> void:
 	for id in Rogue.ROWS:
 		_t.check("rogue %s counts as a boss for elements" % id, id in Elements.BOSS_KINDS)
@@ -132,8 +116,6 @@ func _rogues_are_bosses() -> void:
 	_t.eq("death-line rogue names match the rogue rows", DeathCause.ROGUES.size(), Rogue.ROWS.size())
 
 
-# The camp's "Spillway secrets: N of 8" counts WORLD_CODEX[1]; each id needs something in world 1
-# that files it (a field find, the clock door, or a park contraption's codex row).
 func _world_one_secrets() -> void:
 	var filed := {}
 	for id in Secrets.FINDS:
@@ -159,7 +141,6 @@ func _collect_codex(node, where: String, filed: Dictionary) -> void:
 			_collect_codex(item, where, filed)
 
 
-# nemesis.gd compares axis strings plainly; a typo means a panel or pack never leans.
 func _nemesis_axes() -> void:
 	for id in Panels.ROWS:
 		for axis in Panels.ROWS[id].get("answers", []):
@@ -173,7 +154,6 @@ func _nemesis_axes() -> void:
 			_t.check("nemesis kind %s axis %s is an axis" % [kind, axis], axis in Nemesis.AXES)
 
 
-# build.gd undoes a relic by dividing the slot's cooldown scale by the row's cooldown.
 func _relic_cooldowns() -> void:
 	for id in Relics.ROWS:
 		var row: Dictionary = Relics.ROWS[id]
@@ -182,7 +162,6 @@ func _relic_cooldowns() -> void:
 			_t.check("relic %s cooldown in (0, 1]" % id, c > 0.0 and c <= 1.0, str(c))
 
 
-# The launched table's stage rows name their ACE score directly; a typo falls back to synth.
 func _park_scores() -> void:
 	for stage in range(1, ParkDefs.COUNT + 1):
 		var ace := String(ParkDefs.of(stage).get("music", {}).get("ace", ""))
@@ -192,12 +171,9 @@ func _park_scores() -> void:
 			FileAccess.file_exists("res://assets/music_ace/%s/manifest.json" % ace))
 
 
-# palette.gd falls back to a flat painted texture, with one warning, when a look id is missing.
 func _look_textures() -> void:
 	var re := RegEx.create_from_string(LOOK_CALL)
 	var ids := {}
-	# Ids passed through a variable: the hero shells pick a map by slot, and the arena warms its
-	# neutral looks from a list.
 	var held := RegEx.create_from_string("\\bmap = \"([A-Za-z0-9_.-]+)\"")
 	var texts := SourceScan.sources(_t, ["res://src"])
 	for path in texts:
@@ -218,8 +194,6 @@ func _look_textures() -> void:
 			ResourceLoader.exists("res://assets/textures/%s.webp" % id))
 
 
-# panels.gd folds pct and add rows into sheet.mods / sheet.adds under the row's stat key; a key no
-# script reads gives a panel that drops, stacks and does nothing.
 func _panel_readers() -> void:
 	var sources := {}
 	var texts := SourceScan.sources(_t, ["res://src"])
@@ -239,10 +213,6 @@ func _panel_readers() -> void:
 		_t.check("panel %s stat %s has a reader" % [id, row["stat"]], reader != "", reader)
 
 
-# Progress subscribes on the first physics frame, after flow, and flow ends the run inside its own
-# player_died handler: progress closes the shift's time card on run_ended before it hears
-# player_died. A row on player_died would stamp after the card closed; one needs progress to
-# subscribe ahead of flow first.
 func _no_rows_on_player_died() -> void:
 	for id in Achievements.ROWS:
 		_t.check("achievement %s does not listen on player_died" % id, Achievements.ROWS[id].get("on", "") != "player_died")

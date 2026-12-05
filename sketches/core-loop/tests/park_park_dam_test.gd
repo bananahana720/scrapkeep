@@ -1,32 +1,5 @@
 extends SceneTree
 
-# Stage 1, park_dam (Spillway Works), greybox pass 2026-10-11, re-pinned on the KB9 head the same day
-# (K-UNITS KD1). Rule: the committed
-# bake and stage graph of src/world/park/park_dam.json are fresh; the waymarks run drop_in,
-# domes_camp, the_eye, landmark; the four pockets hold their roles in graph.json (domes_camp on
-# the line, rim_cache the reward, bench_altar the risk, gallery_valve the hidden pocket) with no
-# breach; the landmark is the dam with its beacon at [0, 575] and the reactor Warden mounted on the
-# dam face as a harpoon anchor; every waypoint of the six pilot lines and the floor line in
-# assets/park/park_dam/lines.json resolves to a point of the park file, each line starts at drop_in,
-# ends at landmark and passes every waymark in order; KD0's stand-in park_dam_stage1.json is gone.
-# Two runtime facts since KB9 places the rows (park_recipes.gd place_row): every placed greybox row
-# but a kicker wedge or an anchor field carries a stamp, because an unstamped greybox stand-in is a
-# solid box of the row's whole size (slickrock_domes stood as a 24 m wall across every line); and no
-# anchor post (park_recipes.gd anchor_posts) stands within LINE_CLEAR_M of a pilot or floor line.
-#
-# Re-pinned 2026-10-16 for the KD1-DRESS dressing pilot (design-v3/park/stages/1-park_dam.md section 15):
-# exactly the rows in DRESSED name a landform GLB recipe, each GLB's base file exists so the row does not
-# fall back to greybox, and every other park row stays a greybox stand-in. A new swap updates DRESSED and
-# the stage page's swap and keep lists together. A row with recipe "" (a ground row) places nothing.
-#
-# Re-pinned 2026-10-17 for the dam kit (tests/park_recipes_dam_dressing_test.gd owns the recipes themselves): DRESSED now names
-# 44 rows. An anchors kit recipe (ParkRecipes.ANCHOR_KITS) is not a landform dressing and was already outside this table.
-#
-# Planted: a copy of the park with the Warden's family changed, one with two waymarks swapped, a
-# lines copy naming a row the park lacks, a pocket role changed, a stamp dropped from a placed row,
-# a line bent through an anchor field, a dressed row reverted to greybox and a kept row swapped to a
-# GLB each turn the pins red.
-
 const T := preload("res://tests/support/t.gd")
 const ParkBake := preload("res://tools/park_bake.gd")
 const GraphTool := preload("res://tools/park_graph.gd")
@@ -46,13 +19,8 @@ const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon"]
 const ROLES := {"domes_camp": "online", "rim_cache": "reward", "bench_altar": "risk", "gallery_valve": "hidden"}
 const BEACON := [0, 575]
 const SIGHT_SHARE := 0.85
-# A post is 8 m square (park_recipes.gd ANCHOR_POST_M); 15 m from its centre leaves the ball about 10 m
-# of drift either side of a line before it meets a post.
 const LINE_CLEAR_M := 15.0
 const UNSTAMPED_OK := ["kicker", "anchor_field"]
-# KD1-DRESS, 2026-10-16: the rows dressed with a landform recipe GLB, and the recipe each names. 2026-10-17 (dam kit):
-# the 40 ride-lip greybox rows and `eye_mouth` join, each on its own drape recipe `dam_<row id>`
-# (tools/blender/park/dam_dressing.py). The slalom (stage page section 16) adds a survey gate flag on its seven gate domes and the benchmark on dome_11.
 const DRESSED := {"dome_5": "dam_survey_gate_red", "dome_6": "dam_survey_gate_red", "dome_15": "dam_survey_gate_red",
 	"dome_18": "dam_survey_gate_blue", "dome_19": "dam_survey_gate_blue", "dome_24": "dam_survey_gate_blue",
 	"dome_25": "dam_survey_gate_blue", "dome_11": "dam_survey_benchmark",
@@ -99,7 +67,6 @@ func _run() -> void:
 	var misses := pins(park, lines, graph, cells)
 	t.check("stage pins hold", misses.is_empty(), "\n".join(misses))
 
-	# Plants: each change must turn the pins red.
 	var planted: Dictionary = park.duplicate(true)
 	planted["landmark"]["warden"]["family"] = "swarm"
 	t.check("planted Warden family turns the pins red", not pins(planted, lines, graph, cells).is_empty())
@@ -154,7 +121,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# Every stage fact this test pins; [] when all hold, else one line per miss.
 static func pins(park: Dictionary, lines: Dictionary, graph: Dictionary, cells: ParkGraph) -> Array:
 	var out := []
 	if park.get("map") != MAP:
@@ -173,7 +139,6 @@ static func pins(park: Dictionary, lines: Dictionary, graph: Dictionary, cells: 
 	if warden.get("family") != "reactor" or warden.get("mounting") != "dam_face" or warden.get("harpoon_anchor") != true:
 		out.append("warden %s/%s/%s, want reactor/dam_face/true" % [warden.get("family"), warden.get("mounting"), warden.get("harpoon_anchor")])
 
-	# Pocket roles and breaches from the committed graph.json.
 	var roles := {}
 	for row in graph.get("pockets", []):
 		roles[String(row["id"])] = String(row["role"])
@@ -185,7 +150,6 @@ static func pins(park: Dictionary, lines: Dictionary, graph: Dictionary, cells: 
 	if graph.get("map") != MAP:
 		out.append("graph.json map %s" % graph.get("map"))
 
-	# The lines: every waypoint resolves, each starts at drop_in, ends at landmark, passes the waymarks in order.
 	var ids := {"drop_in": true, "landmark": true}
 	for table in ["park_rows", "activity_rows", "contraption_rows"]:
 		for row in park.get(table, []):
@@ -216,17 +180,13 @@ static func pins(park: Dictionary, lines: Dictionary, graph: Dictionary, cells: 
 		if order != WAYMARKS:
 			out.append("%s line passes waymarks %s, want %s" % [key, order, WAYMARKS])
 
-	# KB9 runtime: no unstamped greybox box, and no anchor post near a line.
 	var places := {}
 	for row in park.get("park_rows", []):
-		# Kest seed 4, merged round-5 trace ticks 7580..7583: ground-only wall-tip strike.
 		if row["id"] == "training_wall_east" and ParkMap.footprint_contains(row, Vector2(54.66, 531.65), Tuning.RADIUS, Vector2(54.37, 531.97)):
 			out.append("training_wall_east Kest landing clearance: wall footprint meets the recorded ball-radius approach at [54.66,531.65] to [54.37,531.97]")
 		var recipe := String(row.get("recipe", ""))
 		if recipe.begins_with(ParkRecipes.GREYBOX) and not UNSTAMPED_OK.has(row["element"]) and String(row.get("stamp", "")) == "":
 			out.append("%s is a greybox %s with no stamp: KB9 builds it as a solid box" % [row["id"], row["element"]])
-		# KD1-DRESS: the dressed rows name their GLB and it loads; every other row stays greybox, anchor fields aside
-		# (they wear the anchors kit, park_anchors_test).
 		if DRESSED.has(row["id"]):
 			if recipe != DRESSED[row["id"]]:
 				out.append("dressing: %s names %s, want %s" % [row["id"], recipe, DRESSED[row["id"]]])

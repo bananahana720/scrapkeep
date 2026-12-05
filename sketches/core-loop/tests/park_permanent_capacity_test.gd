@@ -75,7 +75,6 @@ func _run() -> void:
 	for i in live.size():
 		var state: Dictionary = live[i]
 		t.check("unsafe fill wall time exceeds authored duration " + state.row.id, state.live_elapsed_s > fill_s)
-		# The ball hangs over the site, so the water waits PARK_FLOOD_HOLD_CAP_S for it (W1-148) and then rises around it.
 		t.near("unsafe fill delivers only the rise past the wait " + state.row.id, float(state.rise_s), before[i] + fill_s + 1.0 - Director.PARK_FLOOD_HOLD_CAP_S, 0.2)
 		t.eq("unsafe permanent fill remains LIVE " + state.row.id, state.phase, Director.LIVE)
 		t.eq("permanent fill preserves authored lifetime " + state.row.id, state.row.live_s, 0.0)
@@ -91,10 +90,8 @@ func _run() -> void:
 		var natural: Dictionary = game.world.event_families.natural.active[state.row.id]
 		t.near("settled fill actually reaches authored water depth " + state.row.id, float(natural.depth_m), float(template.effect.depth_m))
 	t.check("completed permanent fills release scheduling capacity", game.world.events._park_capacity(candidate))
-	# Capacity is now free; the pending on-bar row lands through the ordinary loop.
 	await _advance_for(live[0], Director.PARK_BAR_S + 1.0)
 	t.eq("pending fill starts only after the original fills settle", started.size(), Director.PARK_GROUND_CAP + 1)
-	# Timed rows retain occupancy after transformation; compare the same completed rows.
 	for state in live:
 		state.row.live_s = float(state.live_elapsed_s) + fill_s
 	t.check("completed timed fills keep ground occupancy", not game.world.events._park_capacity(candidate))

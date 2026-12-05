@@ -1,22 +1,5 @@
 extends SceneTree
 
-# Rule: stage 3, park_pit (world 2, The Dig; design-v3/park/stages/3-park_pit.md), ships as built. The committed bake
-# and stage graph are fresh against park_pit.json; the waymarks run drop_in, canal_lip, switchback_camp, landmark; the
-# four pockets keep their PARK.md 2.12 roles (cache_lip reward, switchback_camp_site on-line, bench3_altar risk,
-# adit_valve hidden) with no breach and the reward's detour longer than the risk's; every route is connected and the
-# spawn lies in the farthest quarter; the landmark is the 120 m headframe over the 100 m pit with the swarm Warden on
-# its headframe mounting, harpoon anchor on; and every waypoint of assets/park/park_pit/lines.json resolves, six
-# pilots and the floor, each line from drop_in through the waymarks in order to landmark, each point on an open
-# graph node with a finite path to the beacon. Three planted controls run first: a moved row turns the bake stale, a
-# swapped waymark order fails the order pin, a waypoint off the play square fails to resolve. K-UNITS KD3,
-# greybox pass, 2026-10-11. Fix round, 2026-10-11: the reward pocket stands at least 150 m in a straight line from
-# every pilot and floor line, and the Kest line crosses dust_devil_floor's column; each has its planted control.
-# Fix round, 2026-10-12: named waypoints receive the numeric-point checks; a moved canal_lip pins the bounds error.
-# Authored pass, 2026-10-17 (one skill per park: the pit tests abilities in close quarters): the beacon sight check
-# passes on the headframe mounting, and a planted park whose tipple deck and hoist house stand in as greybox fails it;
-# assets/park/park_pit/skill_line.json resolves for all six pilots, drop_in through canal_lip to landmark, and passes
-# through every west cut and every drift, with a planted line that skips the barge drift failing that pin.
-
 const T := preload("res://tests/support/t.gd")
 
 const MAP := "park_pit"
@@ -31,7 +14,6 @@ const WAYMARKS := ["drop_in", "canal_lip", "switchback_camp", "landmark"]
 const ROLES := {"cache_lip": "reward", "switchback_camp_site": "online", "bench3_altar": "risk", "adit_valve": "hidden"}
 const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon"]
 const Graph := preload("res://src/world/park/park_graph.gd")
-# The reward's least straight distance from any measured line (KD3 fix round): PARK.md 2.12's detour floor, 150 m.
 const REWARD_CLEAR_M := 150.0
 const SKILL_LINE := "res://assets/park/park_pit/skill_line.json"
 const SKILL_WAYMARKS := ["drop_in", "canal_lip", "landmark"]
@@ -60,7 +42,6 @@ func _run() -> void:
 		quit(t.verdict())
 		return
 
-	# Planted controls: each must go red before its pin's green is trusted.
 	DirAccess.make_dir_recursive_absolute(SCRATCH)
 	var moved := park.duplicate(true)
 	for row in moved["park_rows"]:
@@ -82,14 +63,11 @@ func _run() -> void:
 	t.eq("planted: a named canal_lip off the play square returns the bounds error",
 			_resolve(graph, off_named, {"waypoints": WAYMARKS}), ["canal_lip is off the play square"])
 
-	# Freshness: the committed bake and graph match park_pit.json byte for byte.
 	t.eq("committed bake is fresh", bake.freshness(PARK, BAKED), [])
 	t.eq("committed graph is fresh", tool.freshness(PARK, BAKED, BAKED), [])
 
-	# The waymarks, in order.
 	t.eq("waymark order", park["waymarks"], WAYMARKS)
 
-	# Graph rules: routes, spawn, pockets.
 	t.eq("every route connected", tool.route_breaks(graph, park), [])
 	t.check("spawn in the farthest quarter", tool.spawn_check(graph, park)["ok"])
 	var ruling: Dictionary = tool.pockets(graph, park)
@@ -103,7 +81,6 @@ func _run() -> void:
 	t.eq("no 2.12 breach", ruling["breaches"], [])
 	t.check("reward detour longer than risk", detour.get("reward", 0.0) > detour.get("risk", INF), str(detour))
 
-	# The landmark and its Warden.
 	var mark: Dictionary = park["landmark"]
 	t.eq("landmark kind", mark["kind"], "headframe")
 	t.eq("landmark at", mark["at"], [0.0, 255.0])
@@ -114,7 +91,6 @@ func _run() -> void:
 	t.eq("warden mounting", warden["mounting"], "headframe")
 	t.eq("warden harpoon anchor", warden["harpoon_anchor"], true)
 
-	# The lines file.
 	t.eq("lines map", lines["map"], MAP)
 	t.eq("lines stage", int(lines["stage"]), 3)
 	t.eq("six pilots", lines["pilots"].keys(), PILOTS)
@@ -122,9 +98,6 @@ func _run() -> void:
 		t.eq("%s line resolves" % pilot, _resolve(graph, park, lines["pilots"][pilot]), [])
 	t.eq("floor line resolves", _resolve(graph, park, lines["floor"]), [])
 
-	# Fix round (2026-10-11): the reward is a detour off every pilot line, not a pass on one, and Kest's line rides the
-	# floor thermal. Planted first: the cache back at its greybox place beside the east conveyor, the thermal back at
-	# its draft place off the Kest line.
 	var cache: Array = _activity(park, "cache_lip")["at"]
 	var thermal: Dictionary = _contraption(park, "dust_devil_floor")
 	t.check("planted: the cache at (312, -20) sits within %d m of a pilot line" % REWARD_CLEAR_M,
@@ -137,7 +110,6 @@ func _run() -> void:
 	var kest := _line_distance(park, lines["pilots"]["kest"], Vector2(float(at[0]), float(at[1])))
 	t.check("the kest line crosses dust_devil_floor's column", kest <= float(thermal["radius"]), "%.1f m from its centre" % kest)
 
-	# Authored pass (2026-10-17): the beacon sight check on the headframe mounting, planted first.
 	var greyed := park.duplicate(true)
 	for row in greyed["park_rows"]:
 		if row["id"] in ["tipple_deck", "hoist_house"]:
@@ -146,7 +118,6 @@ func _run() -> void:
 	var beacon: Dictionary = tool.beacon_check(graph, park)
 	t.check("beacon check passes on the headframe mounting", beacon["ok"], str(beacon))
 
-	# The skill line: every pilot rides the west cuts and their drifts, rim to floor.
 	var skill: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SKILL_LINE))
 	t.eq("skill line has six pilots", skill.get("pilots", {}).keys(), PILOTS)
 	for pilot in PILOTS:
@@ -159,7 +130,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# The cuts and drifts whose footprint holds none of the line's numeric waypoints.
 func _missing_cuts(park: Dictionary, line: Dictionary) -> Array:
 	var out := []
 	for id in CUTS:
@@ -168,7 +138,6 @@ func _missing_cuts(park: Dictionary, line: Dictionary) -> Array:
 	return out
 
 
-# Whether point p lies in the named row's footprint (yaw forward (sin, cos), size [length, height, width]).
 func _inside(park: Dictionary, id: String, p: Array) -> bool:
 	for row in park["park_rows"]:
 		if row["id"] != id:
@@ -195,7 +164,6 @@ func _contraption(park: Dictionary, id: String) -> Dictionary:
 	return {}
 
 
-# A line's points on the ground plane: waymark ids resolve to the spawn, a park row's at, or the landmark.
 func _points(park: Dictionary, line: Dictionary) -> Array:
 	var rows := {}
 	for row in park["park_rows"]:
@@ -210,7 +178,6 @@ func _points(park: Dictionary, line: Dictionary) -> Array:
 	return out
 
 
-# The straight distance from p to the nearest segment of one line.
 func _line_distance(park: Dictionary, line: Dictionary, p: Vector2) -> float:
 	var pts := _points(park, line)
 	var best := INF
@@ -219,7 +186,6 @@ func _line_distance(park: Dictionary, line: Dictionary, p: Vector2) -> float:
 	return best
 
 
-# The straight distance from p to the nearest of the six pilot lines and the floor line.
 func _off_lines(park: Dictionary, lines: Dictionary, p: Vector2) -> float:
 	var best := _line_distance(park, lines["floor"], p)
 	for pilot in PILOTS:
@@ -227,8 +193,6 @@ func _off_lines(park: Dictionary, lines: Dictionary, p: Vector2) -> float:
 	return best
 
 
-# Errors for one line: waymark ids in order from drop_in to landmark, every point inside the play square on an open
-# graph node with a finite path to the beacon.
 func _resolve(graph, park: Dictionary, line: Dictionary, waymarks: Array = []) -> Array:
 	if waymarks.is_empty():
 		waymarks = park["waymarks"]

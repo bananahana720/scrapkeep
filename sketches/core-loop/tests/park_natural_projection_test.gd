@@ -91,7 +91,6 @@ func _surface_stats(node: Node3D, site: Dictionary) -> Dictionary:
 	for z in range(ceili(-half.y), floori(half.y) + 1):
 		for x in range(ceili(-half.x), floori(half.x) + 1):
 			probes.append(Vector2(x, z).rotated(-yaw) + centre)
-	# Walk the long outline itself; a rotated strip can fall between integer probes.
 	for z in range(ceili(-half.y), floori(half.y) + 1):
 		for x in [-half.x + 0.1, half.x - 0.1]:
 			probes.append(Vector2(x, z).rotated(-yaw) + centre)
@@ -133,8 +132,6 @@ func _check_surface(label: String, node: Node3D, site: Dictionary, kind := "mark
 		var ys := _heights(stats.bins, point)
 		t.check(label + " reported long-edge point stays above terrain", not ys.is_empty() and ys.all(func(y): return y >= _ground(point.x, point.y) + 0.1499), str(ys))
 
-# A row naming an event in hide_on is found once, by prepare_overlay, and hides with the swap and comes back on revert,
-# driven through set_overlay (the first-owner recapture and the last-owner revert), not a bare apply_swap.
 func _hide_on_controls(handler) -> void:
 	var live = game.world.terrain.map()
 	var park_row: Dictionary = {}
@@ -227,7 +224,6 @@ func _run() -> void:
 			break
 	Engine.time_scale = 1.0
 	t.check("real Game west_wash telegraph and landing both measured", phases.size() == 2, str(phases))
-	# Supplement the reachable loop with every loaded natural row's actual prepared surfaces.
 	for row in game.ctx.terrain.map().park.event_rows:
 		if row.family != "natural":
 			continue

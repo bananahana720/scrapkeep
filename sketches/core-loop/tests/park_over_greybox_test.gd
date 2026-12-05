@@ -1,16 +1,5 @@
 extends SceneTree
 
-# Rule (the islands' collider-locked rows, coordinator on #149, 2026-10-19 02:18Z): park_islands' ore_adit, tram_head,
-# keel_rib_w and keel_rib_e take drawn pieces (isle_adit_portal, isle_tram_head, isle_keel_rib; built by
-# tools/blender/park/isle_pieces.py) while each keeps the collider its greybox row has now, exactly. Only the visual
-# changes. Each row is placed through place_row twice, once as its element's greybox and once as its piece, both built
-# in memory from the park file's row (so the test holds before and after Restart World switches the recipes in
-# park_islands.json, which is that lane's to edit), and the two must agree on the node's place, the Collider (none for
-# the two stamped rows, whose stamp collides; the same box for the ribs), the ride sensor and the stamp_replaces mark.
-# The piece's views must be drawn meshes only, with no grey box left. Only the adit portal adds collision: its posts and
-# side lagging, on a separate PieceCollider body whose every face stands outside the row's 14 m lane, so the pilots'
-# lines through the lane meet nothing new (coordinator ruling pending on #149, 2026-10-19).
-
 const T := preload("res://tests/support/t.gd")
 const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
@@ -20,18 +9,11 @@ const Terrain := preload("res://src/world/terrain.gd")
 const MAP := "park_islands"
 const PIECES := {"ore_adit": "isle_adit_portal", "tram_head": "isle_tram_head", "keel_rib_w": "isle_keel_rib",
 	"keel_rib_e": "isle_keel_rib", "cloud_wash_west": "isle_ride_wash_west", "fin_chute": "isle_ride_fin_chute"}
-# The stamped rows carry no collider of their own today: the stamped ground is their shape (place_row).
 const STAMPED := ["ore_adit", "tram_head", "cloud_wash_west", "fin_chute"]
-# The ride-surface sheet (tools/blender/park/isle_ride_pieces.py): the stamped ground is its whole collider, and every
-# vertex of the drawn sheet must lie between MIN_LIFT and FLUSH over it (ghost solid, #183; no z-fight), measured against
-# the game's own ground, Terrain._park_floor_at. fin_chute lies inside twin_fins, whose collapse drops the ground 8 m, so
-# its row hides on that collapse and parks down with the fins (event_ground.gd hidden_rows).
 const SHEETS := ["cloud_wash_west", "fin_chute"]
 const HIDE_ON := {"fin_chute": "fin_rim_collapse"}
 const FLUSH := 0.12
 const MIN_LIFT := 0.03
-# The piece whose GLB carries its own uprights' collider, and the least |x| any of its faces may reach in the row frame:
-# the inner face of the portal posts (isle_pieces.py ADIT_POST_X - ADIT_POST / 2), outside the 7 m half width.
 const PIECE_COLLIDER := {"ore_adit": 9.225}
 
 var t := T.new("park_over_greybox_test")
@@ -125,8 +107,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# The Collider body as comparable records, its layers and place first, then each shape's kind, size and transform in
-# the row's node space; [] for none.
 func _collider(node: Node3D) -> Array:
 	var body := node.get_node_or_null("Collider") as StaticBody3D
 	if body == null:
@@ -142,7 +122,6 @@ func _collider(node: Node3D) -> Array:
 	return out
 
 
-# The ride sensor as a record: its mask and box; {} for none.
 func _sensor(node: Node3D) -> Dictionary:
 	var area := node.get_node_or_null("Ride") as Area3D
 	if area == null:

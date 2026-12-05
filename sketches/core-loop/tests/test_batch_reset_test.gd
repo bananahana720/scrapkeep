@@ -85,9 +85,6 @@ const TeardownNoise := preload("res://tests/support/teardown_noise.gd")
 const ContentRegistry := preload("res://tests/support/content_registry.gd")
 const T := preload("res://tests/support/t.gd")
 
-# W46-T1: tools/test_batch_driver.gd _reset() clears reduced-motion and other process-wide
-# statics between tests in a warm batch so no test leaks state into a later test.
-
 var _recording_order := false
 var _order_events: Array[String] = []
 
@@ -115,7 +112,6 @@ func _run() -> void:
 	Display.set_motion_statics(true)
 	t.check("Display.set_motion_statics(true) sets Comfort", Comfort.reduced_motion and is_zero_approx(Comfort.motion_scale()))
 
-	# Dirty other single-field process-wide statics that tests in the repo flip.
 	FlashGuard.on = true
 	GraphicsPreset.apply("low")
 	SimClock.ticks = true
@@ -143,7 +139,6 @@ func _run() -> void:
 	root.add_child(fx_root)
 	WorldFx.current = fx_root
 
-	# Dirty module-owned statics (W46-T2) and root viewport state.
 	var start_size := root.size
 	var start_scale_size := root.content_scale_size
 	var start_aspect := root.content_scale_aspect
@@ -216,7 +211,6 @@ func _run() -> void:
 	t.check("AmbientLife, WorkMachines and Projectile hold their caches before reset",
 		not AmbientLife._painted.is_empty() and not WorkMachines._painted.is_empty() and not WorkMachines._rows.is_empty()
 		and Projectile._shell_mesh != null and Projectile._shell_material != null and Projectile._rim_quad != null)
-	# Dirty W46-T3 statics: world, screens, background-task caches, arena ahead builds, warnings and overrides.
 	HazardHits.plants = ["skip_enemies"]
 	ParkTerrain.draw_regions = false
 	ParkTerrain.build_tasks = 1
@@ -419,9 +413,6 @@ func _run() -> void:
 	t.check("VoiceSynth.reset_for_tests waits for a bake in flight before it clears _samples",
 		baked[0] and VoiceSynth._samples.is_empty(), str(VoiceSynth._samples.keys()))
 
-	# Verify _schedule_next() runs only after process_tweens() drains killed tweens and after
-	# NOTIFICATION_PROCESS finishes, so the next test starts with no root children, no dead
-	# tweens, and its first _physics_process() runs before any child _physics_process() or _process().
 	var drain_node := Node3D.new()
 	root.add_child(drain_node)
 	var drain_tween := drain_node.create_tween()
@@ -456,10 +447,6 @@ func _run() -> void:
 	t.check("next() test _physics_process() runs before child _physics_process()",
 		gate_done[0] and i_tree >= 0 and i_child_phys > i_tree, str(_order_events))
 
-	# Stress-test MainTimerSync / delta smoothing: 20 iterations each preceded by 20 fast
-	# process_frames and a killed tween must still hand off on a real physics tick with exact
-	# order ["tree_physics", "child_physics", "tree_process", "child_process"], empty root,
-	# empty processed tweens, and callback invoked once.
 	var want_order: Array[String] = ["tree_physics", "child_physics", "tree_process", "child_process"]
 	var stress_bad: Array[String] = []
 	for iter in 20:
