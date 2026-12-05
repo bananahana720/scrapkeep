@@ -652,7 +652,7 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 	if not footing.is_empty():
 		var footing_view := footing["view"] as MeshInstance3D
 		set_visibility_range(footing_view, 0.0, base_end, float(r.get("base_margin", 0.0)))
-		footing_view.set_meta(RecipeProps.META_FADE, true)
+		footing_view.set_meta(ModelFile.META_FADE, true)
 		node.add_child(footing_view)
 		body.add_child(footing["shape"])
 	var mid_end := float(r.get("mid_end", 0.0))
@@ -764,7 +764,7 @@ static func place_greybox(row: Dictionary, element: String, parent: Node3D, grou
 	material.albedo_color = GREYBOX_TINT
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
 	view.material_override = material
-	view.set_meta(RecipeProps.META_FADE, true)
+	view.set_meta(ModelFile.META_FADE, true)
 	node.add_child(view)
 	body.add_child(shape)
 	_sensor(node, row, publish)
@@ -848,7 +848,7 @@ static func attach_views(scene: Node, node: Node3D, body: StaticBody3D, at_origi
 			var slot := String(original.resource_name) if original != null else ""
 			if RecipeProps.is_slot_role(slot):
 				view.set_surface_override_material(i, RecipeProps.slot_material(slot))
-		view.set_meta(RecipeProps.META_FADE, true)
+		view.set_meta(ModelFile.META_FADE, true)
 		node.add_child(view)
 		view.transform = xf
 		out.append(view)
@@ -1424,7 +1424,7 @@ static func _post_view(view_name: String, mesh: Mesh, material: Material, xfs: A
 	view.visibility_range_begin_margin = 0.0
 	view.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	view.set_meta(RecipeProps.META_FADE, true)
+	view.set_meta(ModelFile.META_FADE, true)
 	return view
 
 

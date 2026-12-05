@@ -2,7 +2,6 @@ extends RefCounted
 
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 
-const META_FADE := "recipe_fade"
 const ROWS := {
 	"ore_cart": {"base": ["res://assets/models/ore_cart_body.glb", "res://assets/models/ore_cart_wheel.glb"], "shells": [["res://assets/models/ore_cart_detail1.glb", 40.0, 4.0], ["res://assets/models/ore_cart_detail2.glb", 15.0, 3.0]]},
 	"lantern_beacon": {"base": ["res://assets/models/lantern_beacon_frame.glb", "res://assets/models/lantern_beacon_lens.glb"], "shells": [["res://assets/models/lantern_beacon_detail1.glb", 60.0, 8.0], ["res://assets/models/lantern_beacon_detail2.glb", 35.0, 5.0]]},
@@ -53,7 +52,7 @@ static func shells(key: String, parent: Node3D, xform: Transform3D) -> Array[Geo
 			view.visibility_range_end_margin = shell[2]
 			view.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			view.set_meta(META_FADE, true)
+			view.set_meta(ModelFile.META_FADE, true)
 			out.append(view)
 	return out
 

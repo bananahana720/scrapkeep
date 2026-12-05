@@ -677,7 +677,7 @@ static func _skin_views(spec: Dictionary, recipe: String, parent: Node3D, xform:
 					view.set_surface_override_material(i, material)
 			view.set_meta(SKIN_META, recipe)
 			view.set_meta(SKIN_ID_META, String(spec.get("id", "")))
-			view.set_meta(RecipeProps.META_FADE, true)
+			view.set_meta(ModelFile.META_FADE, true)
 			parent.add_child(view)
 			view.transform = xform * ModelFile.relative(source, scene)
 			var shell_index: int = int(entry[1])
