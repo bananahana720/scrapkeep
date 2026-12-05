@@ -2,6 +2,7 @@ extends SceneTree
 
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const ArenaWakingDress := preload("res://src/presentation/arena_waking_dress.gd")
+const Hazard := preload("res://src/combat/hazard.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
@@ -11,7 +12,6 @@ const CONSUMED := Color("d24bc0")
 const CONSUMED_HUE := Vector2(300.0, 330.0)
 const CONSUMED_SAT_MIN := 0.6
 const MIN_GAP := 25.0
-const MOLTEN := Color("ff7a2e")
 const EXPECTED_LOOKS := 27
 const EXPECTED_CHECKS := 702
 const EXPECTED_HELD_CHECKS := 565
@@ -253,7 +253,7 @@ static func held_hs(albedo: Color, rig: Dictionary, n: int) -> Vector2:
 static func held_warning_gaps(rig: Dictionary, n: int) -> Dictionary:
 	var lin := {"sample": held_linear(CONSUMED, rig, n)}
 	for name in ["HAZARD", "AMBER", "MOLTEN"]:
-		lin[name] = lit_linear({"HAZARD": Palette.HAZARD, "AMBER": Palette.AMBER, "MOLTEN": MOLTEN}[name], rig, n)
+		lin[name] = lit_linear({"HAZARD": Palette.HAZARD, "AMBER": Palette.AMBER, "MOLTEN": Hazard.MOLTEN}[name], rig, n)
 	var peak := 0.0
 	for name in lin:
 		peak = maxf(peak, _peak(lin[name]))
@@ -296,7 +296,7 @@ static func in_consumed_band(hue: float, sat: float) -> bool:
 
 
 static func lit_group(sample: Color, rig: Dictionary, n: int) -> Dictionary:
-	var named := {"sample": sample, "HAZARD": Palette.HAZARD, "AMBER": Palette.AMBER, "MOLTEN": MOLTEN}
+	var named := {"sample": sample, "HAZARD": Palette.HAZARD, "AMBER": Palette.AMBER, "MOLTEN": Hazard.MOLTEN}
 	var lin := {}
 	var peak := 0.0
 	for name in named:
@@ -315,7 +315,7 @@ static func in_life_region(hue: float, sat: float) -> bool:
 
 static func cell_scale(rig: Dictionary, n: int) -> float:
 	var peak := 0.0
-	for c in [CONSUMED, Palette.HAZARD, Palette.AMBER, MOLTEN]:
+	for c in [CONSUMED, Palette.HAZARD, Palette.AMBER, Hazard.MOLTEN]:
 		peak = maxf(peak, _peak(lit_linear(c, rig, n)))
 	return peak
 
