@@ -403,7 +403,7 @@ func paint_tint(pilot: String, paint_id: String):
 		why = "belongs to another pilot"
 	elif not row.has("tint"):
 		why = "no tint"
-	elif profile != null and not (row.get("starter", false) or profile.has_cosmetic(paint_id)):
+	elif profile != null and not CosmeticWear.owns(profile, paint_id):
 		why = "not owned"
 	if why != "":
 		_warn_once("paint:" + paint_id, "hero_assets: paint '%s' ignored (%s)" % [paint_id, why])

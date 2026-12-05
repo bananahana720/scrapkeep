@@ -14,7 +14,7 @@ Settled today (session plan, "Decisions settled today"): scaffold the system and
 - 38 rows (`ROWS` in `cosmetics.gd`). Every non-starter row is the reward of one achievement row today (`ROWS` in `src/core/achievements.gd`).
 - Equipped items save as `"<owner>/<slot>"` in one flat string map (the `equipped` key of `SHAPE`, `equipped()` and `equip()` in `src/core/profile.gd`). The companion's owner is `spil9` (`owner_for()` in `cosmetics.gd`).
 - Grants: an achievement row counts a bus fact, earns once, and pays `{"cosmetic": id}` through the settle-once ledger (`_earn()` and `grant_once()` in `src/core/progress.gd`). A row cannot test which pilot is flying: `need: "class"` only checks that a class is chosen (`_need_met()` in `progress.gd`). Every sheet worked round this with pilot-only ids (ability ids, ultimate ids, discovery ids).
-- "Is this item worn?" is decided in `owns()` and `worn()` in `cosmetic_wear.gd`, which `selected()` in `customize_page.gd`, `effective()` in `cosmetic_presentation.gd` and `_equipped_paint()` in `hero_assets.gd` call. One copy of the ownership rule remains: `paint_tint()` in `hero_assets.gd` still keeps its own starter-or-owned check.
+- "Is this item worn?" is decided in `owns()` and `worn()` in `cosmetic_wear.gd`, which `selected()` in `customize_page.gd`, `effective()` in `cosmetic_presentation.gd` and `_equipped_paint()` and `paint_tint()` in `hero_assets.gd` call.
 - The page is a column of six buttons cycled with left and right (`ORDER` and `_step()` in `src/ui/customize_page.gd`). It has no preview. Locked items are invisible; the tooltip only says they unlock through achievements (`refresh()` in `customize_page.gd`).
 - One shell per pilot: `SHELLS` maps class id to one GLB (`SHELLS` in `src/presentation/hero_assets.gd`). `_fit` loads it, splits Core and Pod, paints both, and frees the old pair on a class swap (`_fit()` in `hero_assets.gd`). The class card preview copies that split by hand (`_build_shell()` in `src/ui/class_preview.gd`). No heft layers load anywhere.
 
@@ -80,7 +80,7 @@ const PENDING_ART := []
 static func worn(profile, owner: String, slot: String) -> String
 ```
 
-The page, `cosmetic_presentation.gd` and `hero_assets.gd` all call it. `paint_tint` keeps its warn-once reasons (`paint_tint()` in `hero_assets.gd`) and asks `worn` for the id.
+The page, `cosmetic_presentation.gd` and `hero_assets.gd` all call it. `_equipped_paint()` in `hero_assets.gd` asks `worn` for the id, and `paint_tint()` asks `owns()` in `cosmetic_wear.gd` when it holds a profile.
 
 **`resolve` accepts the new slots** (`resolve()` in `cosmetics.gd`): outfit, shell, companion skin and bay decoration resolve to a `PackedScene` with today's trail checks (a `Node3D` root, meshes with materials, no `CollisionObject3D`), plus one new refusal: any `Light3D` node. A shell row resolves its base GLB only; layers are `hero_assets.gd`'s job.
 
