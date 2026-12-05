@@ -4,10 +4,6 @@ const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const PhaseMusic := preload("res://src/presentation/phase_music.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The ten single-loop packs (phase_music.gd): each has a committed flat manifest with one
-# looping clip on a whole-bar grid. Where the gitignored Oggs exist, the sequencer loads the
-# pack, starts the boss on "main" and never schedules a Warden section.
-
 var _t := T.new("flat_pack_test")
 
 

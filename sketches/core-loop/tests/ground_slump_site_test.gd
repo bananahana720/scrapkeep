@@ -38,7 +38,6 @@ func _run() -> void:
 	t.eq("handler uses proposed face center", resolved.at, event.effect.face.at)
 	t.eq("handler uses proposed face size", resolved.size, event.effect.face.size)
 	var bench: Dictionary = park.park_rows.filter(func(row): return row.id == "pit_bench_2")[0]
-	# The authored bench-2 eastern boundary is its centre plus half of its width.
 	var face := Vector2(float(bench.at[0]) + float(bench.size[2]) * 0.5, float(site.at[1]))
 	var lower := face + Vector2.LEFT * 1.0
 	var upper := face + Vector2.RIGHT * 1.0

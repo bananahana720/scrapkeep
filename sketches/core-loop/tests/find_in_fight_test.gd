@@ -10,27 +10,8 @@ const Hud := preload("res://src/ui/hud.gd")
 const CodexBanner := preload("res://src/presentation/codex_banner.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 
-# A find never puts a card up during a fight (alpha R3, unit RV). A live slice game, a posture
-# Warden engaged by a real ram:
-#   - the one gate: the ceremony and the banner both ask ScreenBusy (screen_busy.gd) and test
-#     calm no other way (a source scan);
-#   - a first find in the fight draws no ceremony card and no banner card for 300 physics
-#     frames, the part's name shows at the ball, and no hit-stop is asked for it;
-#   - a repeat find, common or relic, shows no card and no pop in the fight;
-#   - when the Warden dies the held card opens within 60 frames, once, and the part is seen in
-#     both records only then; a repeat out of the fight shows nothing either;
-#   - a second fight: three first finds are held and a fourth shows its name only; in the banner
-#     option a synergy found there draws nothing; a retry drops them, they are still unseen, and
-#     the next first find out of a fight shows its card;
-#   - a reveal card that is up when a Warden fight turns live closes at once, the part stays seen;
-#   - a boss's own reward (source "boss") never waits on the damage clock, only on the calm hold.
-# Frames are counted, never read from the clock.
-
 const SETTLE := 300
 const HOLD_FRAMES := 300
-# Every bound is the source's own constant plus 60 frames. A find's card waits for the screen to be quiet
-# for FIND_HOLD (screen_busy.gd); the first find's two cards (the banner's and the ceremony's) then take turns,
-# so the second comes one card's life after the first; cards the HUD already holds go first, ACH_TOTAL each.
 const FIND_FRAMES := int(ScreenBusy.FIND_HOLD * 90.0)
 const OPEN_WITHIN := FIND_FRAMES + 60
 const NEXT_WITHIN := 90
@@ -141,8 +122,6 @@ func _rare_stops() -> int:
 
 
 func _engage() -> void:
-	# The Warden break's hot-wired part would stand a third gate on the middle slot, where this
-	# test parks the ball, and end the run; the cards here are about finds, so it is spent.
 	_game.ctx.build._hotwire_spent = true
 	var combat = _game.ctx.spawner
 	combat.heft_override = 1.0
@@ -165,10 +144,6 @@ func _physics_process(_delta: float) -> bool:
 	if _game.flow == null:
 		return false
 	_wait += 1
-	# The first fight times the gate, not the crews: a roaming machine that telegraphs at the inputless ball
-	# in the second before the Warden's break holds the card for the gate's own calm (WhyCallout.CALM_SECONDS),
-	# and how soon the first one arrives moves with every crew dial (wave 37: the lead, the chaser speed). So,
-	# as with the bounty brute, no roaming machine stands until the first card has opened.
 	if _phase in FIRST_FIGHT:
 		for enemy in get_nodes_in_group("enemy"):
 			if is_instance_valid(enemy) and enemy != _game.flow.warden and not enemy.is_queued_for_deletion():
@@ -182,8 +157,6 @@ func _physics_process(_delta: float) -> bool:
 			_next("settle")
 		"settle":
 			if _wait == 1:
-				# The inputless ball rolls straight down the spawn launch past the hauler bounty, whose
-				# brute wakes and telegraphs; this test is about the find gate, so no activity stands.
 				for s in _game.world.activities.sites:
 					if s.brute != null and is_instance_valid(s.brute):
 						s.brute.queue_free()
@@ -225,12 +198,9 @@ func _physics_process(_delta: float) -> bool:
 						and _ceremony()._cards.size() == 1 and _ceremony().queued() == 0 and _name_showing()
 						and presented.all(func(p: Array): return p[1] in ["common", "rare"]),
 					"common and relic repeats for %d frames in a fight: no card, no pop; tiers %s" % [QUIET_FRAMES, presented.map(func(p: Array): return p[1])])
-				# A quick break (RunClock) would stand a third arch on the middle slot too: not this fight's.
 				_game.ctx.build.clock.engaged_at = -1.0
 				_game.flow.warden._die()
-				# The Warden's crowd is really removed (not announced away): the screen's quiet clock then runs.
 				_remove_crowd()
-				# The director would spawn the next crowd at once; this flag is how the tests ask it not to.
 				_game.ctx.calm = true
 				_ahead = _hud_ahead()
 				_first_by = OPEN_WITHIN + int(_ahead * Hud.ACH_TOTAL * float(Engine.physics_ticks_per_second))
@@ -250,7 +220,6 @@ func _physics_process(_delta: float) -> bool:
 			if _wait == _both_by or (_wait > _first_by and _seen_both(_first)):
 				_report("seen in both records, each when its own card shows", _seen_both(_first) and _banner().cards_shown == _cards_before + 1,
 					"%s seen in both records by frame %d of %d, banner cards %d (was %d)" % [_first, _wait, _both_by, _banner().cards_shown, _cards_before])
-				# The first find's cards would hide a regressed repeat card behind them: clear both.
 				_ceremony().view.card = {}
 				_banner().dismiss(false)
 				_cards_before = _banner().cards_shown
@@ -313,9 +282,6 @@ func _physics_process(_delta: float) -> bool:
 					unseen = unseen and _unseen_both(id)
 				_report("a retry drops the held cards", dropped and unseen, "after a retry: ceremony holds %d, banner holds %d, every held part still unseen %s" % [_ceremony()._cards.size(), _banner().queued(), unseen])
 				_next("retried_calm")
-		# The retried stage replays its own opening, and a plan that telegraphs early holds the
-		# calm clock for a while; the next find is made once the stage is calm, so the check
-		# reads the card gate and not the stage plan.
 		"retried_calm":
 			if _game.ctx.screen_busy.settled(ScreenBusy.FIND_HOLD):
 				_game.ctx.calm = true
@@ -352,7 +318,6 @@ func _physics_process(_delta: float) -> bool:
 				_game.flow.retry_stage()
 				_next("boss_ready")
 		"boss_ready":
-			# The ball lands first: the ceremony's own calm() needs it on the ground.
 			if _wait == 1:
 				for node in get_nodes_in_group("enemy"):
 					node.queue_free()
@@ -364,8 +329,6 @@ func _physics_process(_delta: float) -> bool:
 				_game.presentation.ceremony.set_process(false)
 				_game.presentation.ceremony.pause_armed = true
 				_game.presentation.ceremony.now_ms = func() -> int: return _clock_ms
-				# A card on screen holds even a boss's crate back (crate_slot_test); this checks the damage clock
-				# alone, so the HUD's cards are cleared as the ending clears them and the screen is free at the find.
 				_game.hud.clear_achievement_toasts()
 				_boss_holder = _game.ctx.screen_busy.showing()
 				_game.events.player_hit.emit(1.0, "test")
@@ -375,7 +338,6 @@ func _physics_process(_delta: float) -> bool:
 				_next("boss_wait")
 		"boss_wait":
 			_clock_ms += int(STEP_S * 1000.0)
-			# Only the damage clock is under test: the ball stays on the ground for the ceremony's own calm().
 			_game.player.state.grounded = true
 			_ceremony()._process(STEP_S)
 			if _ceremony().active():
@@ -389,7 +351,6 @@ func _physics_process(_delta: float) -> bool:
 	return false
 
 
-# One card's life in frames: the longest of the banner's and the ceremony's reveal card.
 func _card_life_frames() -> int:
 	var row := EventKinds.reward_row("reveal")
 	var reveal := float(row["in_s"]) + float(row["hold_s"]) + float(row["out_s"])
@@ -397,13 +358,11 @@ func _card_life_frames() -> int:
 	return int(ceilf(maxf(reveal, banner) * float(Engine.physics_ticks_per_second)))
 
 
-# The HUD's own cards that go before a find's: waiting, or on screen now (the note counts while due or up).
 func _hud_ahead() -> int:
 	var hud = _game.hud
 	return hud.ach_waiting().size() + hud.tune_waiting().size() + (1 if hud._lore_due or hud._lore_left > 0.0 else 0) + (0 if hud._ach_entry.is_empty() else 1)
 
 
-# The Warden's crowd is removed for real, as a stage reset does (the Warden itself stays while it stands).
 func _remove_crowd() -> void:
 	for node in get_nodes_in_group("enemy"):
 		if node != _game.flow.warden:

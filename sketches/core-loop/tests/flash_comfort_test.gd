@@ -27,7 +27,6 @@ func _sim(seconds: float) -> void:
 		await physics_frame
 
 
-# Upward crossings of the series through its midpoint.
 static func _cycles(series: Array) -> int:
 	var lo: float = series.min()
 	var hi: float = series.max()
@@ -41,7 +40,6 @@ static func _cycles(series: Array) -> int:
 
 func _run() -> void:
 	FlashGuard.on = false
-	# --- The runtime part ---------------------------------------------------------------
 	while _game.flow == null:
 		await physics_frame
 	_game.ctx.calm = true
@@ -51,7 +49,6 @@ func _run() -> void:
 	await _sim(0.5)
 	var combat = _game.combat
 
-	# The splitter pod's seam blink: burn held at ~1 by a huge warn_seconds, a second of fuse sampled.
 	var spawn: Vector3 = _game.ctx.terrain.spawn_point(1)
 	var pod = combat.spawn_enemy("splitter_pod", _game.ctx.terrain.drop_point(spawn.x + 6.0, spawn.z, 1.0))
 	pod.set_physics_process(false)
@@ -75,7 +72,6 @@ func _run() -> void:
 		"%s vs %s" % [on.max(), off.max()])
 	_t.check("05c the pod rested at a real glow", rest > 0.0)
 
-	# The gap net's crackle: a live net held mid wind-up, sampled over a second of clock.
 	var gap = combat.spawn_enemy("gap_net", _game.ctx.terrain.drop_point(spawn.x + 10.0, spawn.z, 1.0))
 	await _sim(0.2)
 	gap.set_physics_process(false)
@@ -106,7 +102,6 @@ func _run() -> void:
 	Comfort.reduced_motion = false
 	_t.check("06e Reduced motion: the net holds still through the wind-up", still)
 
-	# The Kest fuse: loaded and not ready, so it blinks; sampled over a second of clock.
 	var ult = combat.ultimate
 	ult.set_physics_process(false)
 	_t.check("06 the ultimate is the Kest kit", ult.has_method("kest_cage_state"))
@@ -121,7 +116,6 @@ func _run() -> void:
 	_t.check("07 off: the fuse blinks between 0 and 1", fuse[false].has(0.0) and fuse[false].has(1.0), str(fuse[false]))
 	_t.check("08 on: the fuse holds steady at 1", fuse[true].all(func(v): return v == 1.0), str(fuse[true]))
 
-	# The two UI shakes follow Reduced motion, and the refusal flash follows Reduce flashes.
 	var bar := AbilityBar.new()
 	bar.refuse("line")
 	bar._clock = 0.01

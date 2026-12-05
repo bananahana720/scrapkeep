@@ -10,10 +10,6 @@ const Palette := preload("res://src/core/palette.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-# W47-GRAPPLE-CODE: Proves G0 (single ChainState + universal HOOK-CHAIN), G1 (4-part hardware
-# rig binding on existing line skills + drive-turn actuation + actuator bone motion), Tally
-# copper alligator-clamp/patch-lead look alongside shell_tally, and TADR-008 committed geometry.
-
 const DT := 1.0 / 60.0
 
 var t := T.new("grapple_rigs_test")
@@ -100,7 +96,6 @@ func _check_g0_single_chain_and_universal_hook_chain() -> void:
 		root.add_child(rig)
 		rig.setup_standalone(stub, ev)
 		t.eq("G0 pilot %s owns strictly one hardware rig" % cid, int(rig.parts()["rig_count"]), 1)
-		# Universal HOOK-CHAIN: anchor pivot + enemy link + enemy link climbs combo & multiplier.
 		stub.chain.link(false, false)
 		stub.chain.link(true, false)
 		stub.chain.link(true, false)
@@ -173,12 +168,10 @@ func _check_drive_turn_payout_and_rewind() -> void:
 	root.add_child(rig)
 	rig.setup_standalone(stub, ev)
 
-	# Rest: line hidden, drive stationary.
 	rig.step(DT)
 	t.check("line hidden at rest", not rig.line_node.visible, "visible=%s" % rig.line_node.visible)
 	t.eq("drive idle at rest", rig.drive_direction, 0)
 
-	# Hook & payout: anchor far away and paying out -> positive +X drive spin.
 	var anchor := Vector3(0.0, 4.0, -14.0)
 	Augments.attach(stub.kit, stub.pos, anchor, Vector3.BACK, null)
 	ev.grapple_fired.emit(anchor)
@@ -191,7 +184,6 @@ func _check_drive_turn_payout_and_rewind() -> void:
 		"before=%.3f after=%.3f dir=%d rot_x=%.3f" % [before_angle, rig.drive_angle, rig.drive_direction, rig.drive_node.rotation.x])
 	t.near("drive_node.rotation.x tracks drive_angle", rig.drive_node.rotation.x, rig.drive_angle, 0.001)
 
-	# Rewind / winch: winching in -> negative -X drive spin.
 	var peak_angle := rig.drive_angle
 	stub.kit.winching = true
 	for _i in 8:
@@ -200,7 +192,6 @@ func _check_drive_turn_payout_and_rewind() -> void:
 	t.check("winch/rewind turns drive negatively about -X", rig.drive_angle < peak_angle and rig.drive_direction == -1,
 		"peak=%.3f after=%.3f dir=%d rot_x=%.3f" % [peak_angle, rig.drive_angle, rig.drive_direction, rig.drive_node.rotation.x])
 
-	# Clean reset returns drive to 0 and hides line.
 	stub.kit.drop_line("let_go")
 	rig.reset()
 	t.near("reset clears drive_angle", rig.drive_angle, 0.0, 0.0001)
@@ -212,33 +203,27 @@ func _check_drive_turn_payout_and_rewind() -> void:
 
 
 func _check_actuator_bones_for_all_pilots() -> void:
-	# 1. Sable: lever bites -18 deg on hook, latch opens on release.
 	var sable_res := _drive_pilot("pylon_engineer")
 	t.near("sable lever bites -18 deg", float(sable_res["hooked"]["lever_deg"]), -18.0, 0.01)
 	t.check("sable latch opens on release", float(sable_res["released"]["latch_deg"]) > 10.0, str(sable_res["released"]))
 
-	# 2. Rivet: toggle flips +90 deg on bite, guide traverses with drum spin.
 	var rivet_res := _drive_pilot("runner_gunner")
 	t.near("rivet toggle flips +90 deg on bite", float(rivet_res["hooked"]["toggle_deg"]), 90.0, 0.01)
 	t.check("rivet guide traverses non-zero on drum turn", absf(float(rivet_res["hooked"]["guide_m"])) > 0.001, str(rivet_res["hooked"]))
 
-	# 3. Kest: flukes fold -50 deg on dry-fire flight, open 0 deg on bite; trolley slides on cable_charge.
 	var kest_res := _drive_pilot("demolitions_caster")
 	t.near("kest flukes fold -50 deg in flight", float(kest_res["dry"]["fluke_deg"]), -50.0, 0.01)
 	t.near("kest flukes open 0 deg on bite", float(kest_res["hooked"]["fluke_deg"]), 0.0, 0.01)
 	t.check("kest trolley slides on cable_charge", float(kest_res["skill"]["trolley_m"]) > 0.01, str(kest_res["skill"]))
 
-	# 4. Tarn: pawl lifts +20 deg while winding, talons clamp +35 deg on bite.
 	var tarn_res := _drive_pilot("tarn")
 	t.near("tarn pawl lifts +20 deg while winding", float(tarn_res["hooked"]["pawl_deg"]), 20.0, 0.01)
 	t.near("tarn talons clamp +35 deg on bite", float(tarn_res["hooked"]["talon_deg"]), 35.0, 0.01)
 
-	# 5. Cannon: lock turns -25 deg while hooked, cap pops +0.25 m on release.
 	var cannon_res := _drive_pilot("remembered_cannon")
 	t.near("cannon lock turns -25 deg while hooked", float(cannon_res["hooked"]["lock_deg"]), -25.0, 0.01)
 	t.check("cannon cap pops on release", float(cannon_res["released"]["cap_m"]) > 0.05, str(cannon_res["released"]))
 
-	# 6. Tally: jaws clamp closed on bite and open wider on release.
 	var tally_res := _drive_pilot("tally")
 	t.check("tally jaws clamp tighter on bite than release",
 		float(tally_res["hooked"]["jaw_deg"]) < float(tally_res["released"]["jaw_deg"]),
@@ -255,12 +240,10 @@ func _drive_pilot(class_id: String) -> Dictionary:
 	root.add_child(rig)
 	rig.setup_standalone(stub, ev)
 
-	# Dry-fire beat
 	ev.line_state_changed.emit("dry_fire", null, stub.pos, "")
 	rig.step(DT)
 	var dry_state := rig.actuator_state()
 
-	# Hooked + payout beat
 	var anchor := Vector3(0.0, 3.0, -12.0)
 	Augments.attach(stub.kit, stub.pos, anchor, Vector3.BACK, null)
 	ev.grapple_fired.emit(anchor)
@@ -268,12 +251,10 @@ func _drive_pilot(class_id: String) -> Dictionary:
 	rig.step(DT)
 	var hooked_state := rig.actuator_state()
 
-	# Line skill fired beat
 	ev.line_skill_fired.emit(String(def.line_id), null, anchor, "world")
 	rig.step(0.1)
 	var skill_state := rig.actuator_state()
 
-	# Release beat
 	stub.kit.drop_line("let_go")
 	ev.grapple_released.emit()
 	ev.line_state_changed.emit("let_go", null, anchor, "")
@@ -287,7 +268,6 @@ func _drive_pilot(class_id: String) -> Dictionary:
 
 
 func _check_actuator_world_space_directions() -> void:
-	# 1. Rivet guide slides horizontally along Godot -Z (Blender +Y), never vertically along Godot Y.
 	var rivet_stub := StubPlayer.new()
 	root.add_child(rivet_stub)
 	rivet_stub.setup_class(_class_by_id("runner_gunner"))
@@ -310,7 +290,6 @@ func _check_actuator_world_space_directions() -> void:
 	rivet_ev.free()
 	rivet_stub.free()
 
-	# 2. Kest trolley slides forward along Godot -Z (zero vertical drift) & flukes fold radially inward.
 	var kest_stub := StubPlayer.new()
 	root.add_child(kest_stub)
 	kest_stub.setup_class(_class_by_id("demolitions_caster"))
@@ -324,7 +303,6 @@ func _check_actuator_world_space_directions() -> void:
 	for k in 3:
 		var f_idx := kest_rig.head_skeleton.find_bone("fluke.%d" % k)
 		var phi := float(GrappleRig.KEST_FLUKE_PHIS[k])
-		# Blender radial (cos(phi), 0, sin(phi)) maps in Godot skeleton space to (cos(phi), sin(phi), 0).
 		var tip_local := Vector3(cos(phi), 0.0, sin(phi)) * 0.25
 		f_rest_dirs.append(kest_rig.head_skeleton.get_bone_global_pose(f_idx) * tip_local)
 	kest_ev.line_state_changed.emit("dry_fire", null, kest_stub.pos, "")
@@ -337,7 +315,6 @@ func _check_actuator_world_space_directions() -> void:
 		var tip_local := Vector3(cos(phi), 0.0, sin(phi)) * 0.25
 		var p_after: Vector3 = kest_rig.head_skeleton.get_bone_global_pose(f_idx) * tip_local
 		var p_before: Vector3 = f_rest_dirs[k]
-		# Folding -50 deg about tg tilts the radial tip inward/backward along shaft (distinct per fluke).
 		f_axes.append(kest_rig.head_skeleton.get_bone_pose_rotation(f_idx))
 		if Vector2(p_after.x, p_after.y).length() >= Vector2(p_before.x, p_before.y).length():
 			flukes_converged = false
@@ -356,7 +333,6 @@ func _check_actuator_world_space_directions() -> void:
 	kest_ev.free()
 	kest_stub.free()
 
-	# 3. Tarn talons clamp radially inward (toward -rad) about 3 distinct tangent axes.
 	var tarn_stub := StubPlayer.new()
 	root.add_child(tarn_stub)
 	tarn_stub.setup_class(_class_by_id("tarn"))
@@ -377,13 +353,11 @@ func _check_actuator_world_space_directions() -> void:
 	for k in 3:
 		var t_idx := tarn_rig.head_skeleton.find_bone("talon.%d" % k)
 		var phi := float(GrappleRig.TARN_TALON_PHIS[k])
-		# Blender radial (cos(phi), 0, sin(phi)) maps in Godot skeleton space to (cos(phi), sin(phi), 0).
 		var rad_godot := Vector3(cos(phi), sin(phi), 0.0)
 		var tip_local := Vector3(0.0, 0.25, 0.0)
 		var p_after: Vector3 = tarn_rig.head_skeleton.get_bone_global_pose(t_idx) * tip_local
 		var p_before: Vector3 = t_before[k]
 		t_axes.append(tarn_rig.head_skeleton.get_bone_pose_rotation(t_idx))
-		# Clamping +35 deg about tg rotates the +Y talon tip strictly inward toward -rad_godot.
 		if (p_after - p_before).dot(rad_godot) >= -0.05:
 			talons_inward = false
 	var talons_distinct := not t_axes[0].is_equal_approx(t_axes[1]) and not t_axes[1].is_equal_approx(t_axes[2]) and not t_axes[0].is_equal_approx(t_axes[2])
@@ -393,7 +367,6 @@ func _check_actuator_world_space_directions() -> void:
 	tarn_ev.free()
 	tarn_stub.free()
 
-	# 4. Sable lever rotates about Godot Z axis (Blender Y).
 	var sab_stub := StubPlayer.new()
 	root.add_child(sab_stub)
 	sab_stub.setup_class(_class_by_id("pylon_engineer"))
@@ -414,7 +387,6 @@ func _check_actuator_world_space_directions() -> void:
 	sab_ev.free()
 	sab_stub.free()
 
-	# 4. Cannon cap pops backward off tail along Godot +Z (Blender -Y) and lock rotates about Godot Z axis.
 	var can_stub := StubPlayer.new()
 	root.add_child(can_stub)
 	can_stub.setup_class(_class_by_id("remembered_cannon"))
@@ -430,7 +402,6 @@ func _check_actuator_world_space_directions() -> void:
 	can_ev.grapple_fired.emit(anchor)
 	can_rig.step(DT)
 	var lock_rel := lock_rest_basis.inverse() * can_rig.mount_skeleton.get_bone_global_pose(lock_idx).basis
-	# Bone-local Y maps to Godot -Z, so global Z column stays invariant (|dot(z, z)| ~ 1) while X/Y roll.
 	t.check("cannon lock rotates about Godot Z axis (Blender Y)",
 		absf(lock_rel.y.y) > 0.999 and absf(lock_rel.x.z) > 0.35,
 		"lock_rel_y=%s lock_rel_x=%s" % [str(lock_rel.y), str(lock_rel.x)])
@@ -487,12 +458,10 @@ func _check_tadr008_committed_geometry_before_hit() -> void:
 	root.add_child(rig)
 	rig.setup_standalone(stub, ev)
 
-	# No aim -> hidden.
 	stub.kit.aim = Augments.no_aim()
 	rig.step(DT)
 	t.eq("no aim hides committed geometry", String(rig.committed_geometry()["phase"]), "none")
 
-	# Aim locked BEFORE hit -> visible committed aim geometry matching kit.aim.point verbatim.
 	var aim_pt := Vector3(3.0, 5.0, -11.0)
 	stub.kit.aim = {"state": Augments.AIM_REACH, "point": aim_pt, "normal": Vector3.BACK}
 	rig.step(DT)
@@ -501,7 +470,6 @@ func _check_tadr008_committed_geometry_before_hit() -> void:
 		bool(pre["visible"]) and String(pre["phase"]) == "aim" and (pre["point"] as Vector3).is_equal_approx(aim_pt),
 		str(pre))
 
-	# Hooked -> latched committed geometry matching kit.anchor verbatim.
 	var anchor := Vector3(3.0, 5.0, -11.0)
 	Augments.attach(stub.kit, stub.pos, anchor, Vector3.BACK, null)
 	rig.step(DT)

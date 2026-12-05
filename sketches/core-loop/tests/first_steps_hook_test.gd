@@ -3,10 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-# The slam lesson (ui/first_steps.gd) at an open core never names a key that would not slam:
-# a standing line owns Ctrl (player_ball._read_ctrl), so with one the lesson shows nothing,
-# does not retire, and returns the moment the line drops.
-
 class OpenCore:
 	extends Node3D
 

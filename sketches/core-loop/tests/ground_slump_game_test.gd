@@ -12,7 +12,6 @@ var announced := []
 var started := []
 var announced_s := -1.0
 var started_s := -1.0
-# Music bar grid the director booked the landing on, read at the announcement (KE8 moved landings onto it).
 var landing_grid := {}
 var warning_samples := []
 var forms := []
@@ -62,7 +61,6 @@ func _run() -> void:
 			"route_change": {"closes": [], "opens": []}, "music_cue": {"telegraph": "riser_natural", "land": "drop_collapse"}}, true)
 		park.event_rows = [row]
 		low_tread = 300.0
-		# Known stepped-bench fixture mirrors KD3's 374..376 face. No authored park data is edited.
 		var site: Dictionary = park.park_rows[0].duplicate(true)
 		site.merge({"id": "bench_fixture", "at": [337.5, 110], "y": null, "size": [140, 0.1, 40], "yaw_deg": 0}, true)
 		park.park_rows.append(site)
@@ -70,7 +68,6 @@ func _run() -> void:
 			for i in range(ceili((340.0 + ParkTerrain.HALF) / ParkTerrain.STEP), floori((390.0 + ParkTerrain.HALF) / ParkTerrain.STEP) + 1):
 				var x := -ParkTerrain.HALF + i * ParkTerrain.STEP
 				terrain._heights[index][j * ParkTerrain.SIDE + i] = low_tread + float(row.effect.depth_m) * clampf((x - 374.0) / 2.0, 0.0, 1.0)
-	# Runtime proposal only. The coordinator owns addition of effect.face to KD3's park row.
 	row.effect.face = {"at": [365.0, 110.0], "size": [140.0, 20.0, 22.0], "yaw_deg": 0.0}
 	fill_s = float(row.effect.fill_s)
 	collapse_depth = float(row.effect.depth_m)
@@ -149,7 +146,6 @@ func _warning(state: Dictionary) -> void:
 
 
 func _sample_geometry(state: Dictionary, label: String, elapsed: float) -> void:
-	# Endpoints specified independently of the handler: (354, low) to (376, low+depth).
 	var points := [Vector2(354, 110), Vector2(360, 110), Vector2(366, 110), Vector2(372, 110), Vector2(376, 110)]
 	var vertices: PackedVector3Array = state.overlay.get_child(0).mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 	var progress := clampf(elapsed / fill_s, 0.0, 1.0)

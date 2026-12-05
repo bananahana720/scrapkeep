@@ -1,4 +1,3 @@
-# 2026-10-09 VX-FX: GPUParticles3D casts (base class settings on the process material); the Underlight is retired (SEEDS:88 no rim glow), the check now pins no light and a sandstone puff.
 extends SceneTree
 
 const Fx := preload("res://src/presentation/dig_fx.gd")

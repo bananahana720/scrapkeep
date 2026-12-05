@@ -1,13 +1,5 @@
 extends SceneTree
 
-# The Dig and Highdraft events' foley (foley_audio.gd, files from PR #12), loaded only if
-# present:
-# - with a file, its stream loads (the presence one loops); without one, it is null and
-#   nothing plays, so the events run silent on their row sounds;
-# - a rubble fall starts its warn sound when it commits and its land sound land_lead before
-#   it lands, each as a one-shot beside the fall.
-# Passes with or without the files; it prints which.
-
 const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
 const RubbleFall := preload("res://src/world/events/rubble_fall.gd")
 const WarningGap := preload("res://src/world/events/warning_gap.gd")

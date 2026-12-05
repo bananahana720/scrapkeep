@@ -3,17 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-# Growth pays on the slice (wave R4, unit GR), on a live game:
-# - a chaser's kill drops 12 scrap and a lobber's 16 on the slice and default alpha
-#   table, and a build sheet kill_scrap of 2.0 doubles both;
-# - taking each activity's gem raises run.mass and run.scrap by exactly 180, once, and still adds
-#   the part; a finished activity whose gem is not yet taken adds nothing; a retry restores the
-#   activity and it pays again;
-# - from mass 0, the three gems alone put the ball in heft class 3 and fire heft_class_changed twice;
-# - the run log's stage row carries the ball's mass, heft and class when the Warden was engaged,
-#   null before, and a retry's engagement replaces them.
-# Every wait is counted in physics frames.
-
 const SEED := 11
 const PAY := 180
 const PICKUP_SPEED := 14.0
@@ -83,10 +72,7 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# ---- Kills ----
-
 func _kills(label: String) -> void:
-	# 2026-10-04: both posture tables pay the alpha kill_scrap multiplier of 4.0.
 	var chaser := 12
 	var lobber := 16
 	_t.eq("a chaser's kill drops %d on %s" % [chaser, label], _drop_count("chaser", 3), chaser)
@@ -100,14 +86,8 @@ func _kills(label: String) -> void:
 	_game.build.scrap.clear()
 
 
-# ---- Activities ----
-
-# Finishes the site at its own ground, then rolls the ball through its gem. Returns the mass,
-# scrap, part count and class-up count before the gem, after the finish alone, and after the take.
 func _take(id: String) -> Dictionary:
 	_quiet()
-	# The Warden leaves at the end of this tick. The ball goes into its ring on the next, so the
-	# ring never wakes a Warden that is on its way out.
 	await physics_frame
 	var acts = _game.world.activities
 	var s = acts.site(id)
@@ -130,8 +110,6 @@ func _take(id: String) -> Dictionary:
 		_game.build.scrap.clear()
 		await physics_frame
 	var after := {"mass": run.mass, "scrap": run.scrap, "parts": run.parts.size(), "ups": _class_ups}
-	# 2026-10-04 (EV1): a gem's part may complete an evolution pair, which grants a second part
-	# through add_part. So the gem's own part is counted by id, not by the parts list length.
 	after["own"] = run.parts.count(s.pickup_part)
 	return {"before": before, "finished": finished, "after": after, "had_gem": s.pickup_part != "", "own_before": own_before}
 
@@ -161,8 +139,6 @@ func _retry() -> void:
 	var gained: float = r["after"]["mass"] - r["before"]["mass"]
 	_t.eq("after a retry the restored altar pays 180 again", gained, float(PAY))
 
-
-# ---- The run log ----
 
 func _run_log() -> void:
 	_game.flow.retry_stage()

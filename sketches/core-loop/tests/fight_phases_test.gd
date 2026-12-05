@@ -7,14 +7,6 @@ const Harness := preload("res://tests/doubles/boss_harness.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Fight phases (fight_phases.gd, Andrew 23 Oct): the counts (bosses three, mini-bosses two),
-# the mini-boss health turn, the phase signal the music swaps on, the transition beat, and the
-# ratchet cue's timing. Then on the real Brindle: the phase signal, the transition beat (no
-# posture, no new attack), and one cued follow-up per later phase with its cue ahead of it.
-#
-# Evidence limit: the boss is driven tick by tick with the ball parked off the hazards; no bot
-# band was run, so how much harder the ratchet makes Brindle is not measured here.
-
 const DT := 1.0 / 90.0
 
 var _t := T.new("fight_phases_test")
@@ -118,7 +110,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# Keeps the ball out by the rim, off the ship, so the fight runs on without hits.
 func _park(game, boss) -> void:
 	var spot: Vector3 = boss.arena.point_at(0.0, 30.0)
 	Harness.put_ball(game, Vector3(spot.x, boss.arena.ground(spot) + 1.0, spot.z))

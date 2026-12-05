@@ -9,24 +9,6 @@ const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
-# S4: the on-screen caps follow the device in use and the keys actually bound.
-#   S4-1 keyboard with the default InputMap: Glyphs.of is the table glyph for all nine verbs;
-#   S4-2 pad: the pad id of each verb, cl_retry on both devices;
-#   S4-3 a rebinding of cl_jump to G reads as key_g, and a live prompt redraws with G;
-#   S4-4 a pad event switches the live prompts and the ability bar to pad caps, a key event back;
-#   S4-5 Keycap.label and Keycap.words give the pad caps' text and leave key_space alone.
-# Re-pinned 2026-10-10 (wave P-B unit B1, design-v3/SKILL-BAR.md sections 1, 4 and 6): F
-# retired, so the special verb has no pad reading and LB is the ultimate's (Q); keys 1, 2, 3
-# pick a slot on the D-pad (input_pad_test pins the buttons); the bar is five slots, 1, Shift,
-# 2, Ctrl, 3. The pad bar's number caps stay key_1..key_3 until wave P-B's HUD unit draws
-# them (B2): Glyphs has no D-pad picture yet.
-# Re-pinned 2026-10-10 (wave 13 unit B2, SKILL-BAR section 5): the HUD draws the bar in its own
-# order, the numbered slots 1, 2, 3 and then the Shift and Ctrl chips. The number caps read the
-# select actions' keys, which stay key_1..key_3 on the pad (no D-pad glyph yet).
-# Re-pinned 2026-10-24 (#445, actives on by default): the racked active's F chip is the sixth
-# cap. Re-pinned 2026-10-24 (D-pad glyphs): Glyphs draws the D-pad, so on the pad the number
-# caps read D-pad left, up and right and the active's chip D-pad down.
-
 var _t := T.new("glyph_device_test")
 var _game
 var _wait := 0
@@ -80,7 +62,6 @@ func _caps() -> void:
 	for pair in [["pad_a", "A"], ["pad_lb", "LB"], ["pad_rt", "RT"], ["pad_ls", "L"], ["key_space", "Space"], ["key_f", "F"]]:
 		_t.eq("S4-5 label %s" % pair[0], Keycap.label(pair[0]), pair[1])
 		_t.eq("S4-5 words %s" % pair[0], Array(Keycap.words(pair[0])), [pair[1]])
-	# A D-pad cap is a picture (a cross with its arm lit): square, and no word on the HUD.
 	for key in ["pad_dl", "pad_du", "pad_dr", "pad_dd"]:
 		_t.check("S4-5 %s is a square picture" % key, Keycap.words(key).is_empty() and Keycap.size_of(key, 24.0) == Vector2(24.0, 24.0),
 			"words %s size %s" % [Keycap.words(key), Keycap.size_of(key, 24.0)])

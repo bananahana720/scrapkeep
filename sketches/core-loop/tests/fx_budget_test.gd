@@ -1,10 +1,5 @@
 extends SceneTree
 
-# One effect budget (BACKLOG.md FX-21): fx_budget.gd reads every effect ceiling from its owner and
-# sums a world's worst case. This test pins that the ceilings are the ones tuned today (the table
-# adds no limit and moves none), that no effect pool sits outside the table, and prints each
-# world's worst case so the number is on every run.
-
 const Budget := preload("res://src/presentation/fx_budget.gd")
 const Specs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
@@ -15,11 +10,7 @@ const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const T := preload("res://tests/support/t.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
 
-# The ceilings on cand/w40 f4e04867 (effects-critique.md "How the effects system scales"), with
-# hits and kills raised from 752 to 800 by FX-01's kill_shards pool (3 x 16) on stage/alpha-w40.
-# A ceiling that moves on purpose moves here in the same change.
 const TODAY := {"world_air": 330, "anchors": 760, "hits_and_kills": 800, "machines": 876}
-# The weapon effects of wave 46 (3D blueprint sections 3.2 and 3.3), every unit each one costs.
 const WEAPON_TODAY := {"sable_charge": {"particles": 12, "draws": 2}, "rivet_fire": {"draws": 2, "nodes": 8}}
 
 var _t := T.new("fx_budget_test")
@@ -54,7 +45,6 @@ func _rows() -> void:
 		_t.eq("%s ceiling unchanged" % id, Budget.ceiling(id), TODAY[id])
 
 
-# Every fx_library owner is a budget row, so a new pool cannot sit outside the table.
 func _every_pool_has_a_row() -> void:
 	var counted := {"vfx": true, "machine": true}
 	for id in Budget.ROWS:
@@ -77,8 +67,6 @@ func _beam() -> void:
 	parent.free()
 
 
-# The weapon rows read what the owners build: a standing ChargeHalo carries SPARKS particles and DRAWS
-# meshes (the halo and the ring MultiMesh, which holds RINGS), and each world's worst case counts them.
 func _weapons() -> void:
 	for id in WEAPON_TODAY:
 		_t.eq("%s ceilings unchanged" % id, Budget.ceilings(id), WEAPON_TODAY[id])
@@ -100,8 +88,6 @@ func _weapons() -> void:
 		and int(worst.draws) == int(without.draws) + 4 and int(worst.nodes) == int(without.nodes) + 8, "%s vs %s" % [worst, without])
 
 
-# The counts the owners build in code: the sparkle cap is the top of vfx.gd's clampi on the scrap
-# sparkle, a thermal builds THERMAL_VIEWS multimeshes, and each scenery build batches one WaterMist.
 func _counted_in_source() -> void:
 	var vfx := SourceScan.text(_t, "res://src/presentation/vfx.gd")
 	_t.check("vfx.gd caps a sparkle at SPARKLE_MAX", vfx.contains("p.amount = clampi(6 + amount * 2, 6, SPARKLE_MAX)") and Vfx.SPARKLE_MAX == 20, str(Vfx.SPARKLE_MAX))
@@ -120,7 +106,6 @@ func _counted_in_source() -> void:
 		most = maxi(most, n)
 		builds += n
 	_t.check("each scenery build batches at most one WaterMist", most == 1 and builds >= 1, "%d batches, at most %d per build" % [builds, most])
-	# Every world_fx burst hook effect is a burst spec, so BURST_POOL covers it.
 	for hook in Specs.HOOKS:
 		for fx_id in Specs.HOOKS[hook].effects:
 			_t.check("hook %s effect %s is a spec" % [hook, fx_id], Specs.SPECS.has(fx_id), fx_id)

@@ -40,7 +40,6 @@ func _run() -> void:
 		and FxLibrary.SPECS["crit_core"]["size"].z > FxLibrary.SPECS["spark_core"]["size"].z)
 	var row := EventJuice.juice("enemy_struck")
 	t.check("one home for sparks: no CPU spark counts left", not row.has("sparks") and not row["crit"].has("sparks"))
-	# FX-FIX: the latch is a ring that closes on the bite, a halo, and a pulse down the cable.
 	var latch := FxLibrary.effects("harpoon_bit")
 	var ring: Dictionary = FxLibrary.spec("latch_ring")
 	var closes: float = float(ring["ring_m"]) / absf(float(ring["radial"][1]))
@@ -49,7 +48,6 @@ func _run() -> void:
 		and FxLibrary.spec("latch_halo")["ring_m"] == ring["ring_m"])
 	var pulse: Dictionary = FxLibrary.spec("latch_pulse")
 	t.check("latch pulse covers a metre of cable in about 9 ticks", pulse["forward"] and float(pulse["speed"][1]) * 9.0 / 90.0 >= 0.9 and float(pulse["life"]) <= 0.15)
-	# FX-FIX: a spent cache reads at range.
 	var ember: Dictionary = FxLibrary.spec("cache_ember")
 	t.check("ember holds 24 live particles and its row asks for them", int(ember["max"]) >= 24 and int(FxLibrary.effects("cache_spent")["cache_ember"]) >= 24 and ember["blend"] == "add")
 	var warm_ember := FxLibrary.build("cache_ember")
@@ -58,9 +56,7 @@ func _run() -> void:
 	warm_ember.free()
 	warm_wisp.free()
 	t.check("ember has a charcoal smoke wisp (sandstone vanishes on the sand)", FxLibrary.effects("cache_spent").has("cache_wisp") and FxLibrary.spec("cache_wisp")["colour"] == "CHARCOAL")
-	# FX-FIX: the net catch puff is reachable from the row highdraft_fx reads.
 	t.check("net_dust is reachable from the net_caught row", FxLibrary.effects("net_caught").has("net_dust") and FxLibrary.spec("net_dust")["owner"] == "highdraft")
-	# FX look pass: matter and light draw as their own shapes, never a flat ball or box.
 	var looks := {}
 	for id in FxLibrary.SPECS:
 		looks[FxLibrary.look(id)] = looks.get(FxLibrary.look(id), []) + [id]
@@ -69,8 +65,6 @@ func _run() -> void:
 			not (e.draw_pass_1 is SphereMesh) and not (e.draw_pass_1 is BoxMesh))
 		e.free()
 	t.check("every look in use: puff, glow, streak, chunk, bead, star", looks.size() == 6, str(looks.keys()))
-	# FX-02: hits and stuns read on sand. The solid hit and crit sparks wear a charcoal rim, the
-	# additive ones stay pure light, and a stun is a ring of solid inked stars twice the old glow's size.
 	t.check("a solid spark wears an ink rim", FxLibrary.look("spark_core") == "streak"
 		and FxLibrary.look_material("streak", "mix").shader.code.contains("ALBEDO = mix(ALBEDO, ink_colour,"))
 	t.check("an additive spark stays pure light", not FxLibrary.look_material("streak", "add").shader.code.contains("ALBEDO = mix(ALBEDO, ink_colour,"))

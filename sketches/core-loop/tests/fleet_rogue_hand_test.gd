@@ -14,23 +14,6 @@ const Harness := preload("res://tests/doubles/boss_harness.gd")
 const T := preload("res://tests/support/t.gd")
 const Comfort := preload("res://src/core/comfort.gd")
 
-# The Fleet's and the Rogues' hands on the boss plate (LEGIBILITY.md section 14.3, ruling ek):
-#   - Brindle's hull is drawn in the Fleet's hand: a brass bezel on iron oxide with one notched corner,
-#     a rubber stamp whole on the 44 px plate and clear of the state glyph, his two-word name in the
-#     Fleet's words face and measured in it, every frame colour lawful for the Fleet; on the real arena
-#     hull too, as the HUD seats it, and a rogue that wakes during the fight does not take his plate;
-#   - a stage Warden and a stub boss's Warden are the old works' (E2-14), with the same name and pips;
-#   - a rogue machine is drawn in a Rogue's hand: stencil ticks on near black, its crew number in the
-#     Rogue face and no words, no pips, its health on the bar, the open glyph only while it is vented;
-#     every rogue row has a crew number;
-#   - neither frame wears mint or purple, no mark the plate draws on either is purple (hue 300 to 330),
-#     their ink holds 4.5:1 on their fill, and their type is at or above the 15 px caption floor;
-#   - with less motion both frames draw the same parts (nothing leans);
-#   - the Keeper's first-run callouts and the threat page stay the Keeper's: no brass, no Fleet or
-#     Rogue frame, no Kindness purple.
-# Evidence limit: the plate is read through its accessors and its frame's parts, not its pixels; the
-# headless dummy renderer draws none. The plate draws once in the tree so its draw path runs.
-
 const RECT := Rect2(Vector2.ZERO, Vector2(420.0, 44.0))
 
 
@@ -263,8 +246,6 @@ func _keeper_stays_keeper() -> void:
 	_t.check("every first-run callout's colour is lawful for the Keeper (no brass, mint or purple)", bad.is_empty(), str(bad))
 
 
-# A Rogue's plate draws once in the tree; then the real arena: the HUD seats the plate on Brindle's
-# hull in the Fleet's hand, and it draws.
 func _run() -> void:
 	var machine := FakeRogue.new()
 	machine.row = Rogue.ROWS["rogue_crane"]
@@ -295,7 +276,6 @@ func _run() -> void:
 		plate.queue_redraw()
 		await process_frame
 		_t.check("the seated hull plate draws in the tree", plate.is_visible_in_tree())
-		# A rogue machine that wakes while Brindle fights does not take the plate from his hull.
 		var rogue: Node3D = _game.ctx.spawner.spawn_enemy("rogue_crane", Vector3(-30.0, 0.0, 0.0))
 		_game.world.rogue = rogue
 		await process_frame

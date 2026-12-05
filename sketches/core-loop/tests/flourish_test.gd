@@ -10,23 +10,6 @@ const T := preload("res://tests/support/t.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const TitleIntros := preload("res://src/presentation/title_intros.gd")
 
-# World 1's stage beats (unit 4) and the shared flourish player.
-#   rows     every row's full form is 6 s or less and its short form 2.5 s or less; piece kinds and
-#            slots are known; every line keeps the word cap and lore lines carry no exclamation mark
-#   seeds    the same seed resolves the same words; across seeds the variant lines do vary
-#   budget   the repeat run's short forms of world 1's rows add to 10 s or less (ledger: 30 s for all)
-#   live     in a park Game: a fresh run's stage 1 entry plays cold_open in full, held at 0 s; it
-#            stays out of the top, toast, prompts and bottom bands; a fresh press before SKIP_GRACE does
-#            nothing, one after ends it and is not consumed; a paused tree hides it and stops its
-#            clock; the run's "flourishes" meta records it; a second run plays the short form
-#   order    a higher row ends a lower one; an equal or lower one waits and plays after
-#   once     Brindle's rout is named once (ruling cx, FX-08): only the rout row's stamp says
-#            ROUTED; the victory heading, the shift log after it and its lines never name the rout or
-#            the Admiral; the arrival card shares no stat with the title reel's card
-#   hooks    rescue_completed("rivet"), the meltdown Warden's engage, world 1's last unseal and
-#            world 2's entry each start their row, and the title screen ends a row and its queue
-# Evidence limit: headless rules and layout rectangles, not how it reads at the sitting.
-
 const SEED := 23
 const WORLD_ONE := ["cold_open", "rivet_freed", "flume_warden_reveal", "bowl_handoff", "spillway_clear", "brindle_chase"]
 
@@ -97,7 +80,6 @@ func _in_piece(piece: Dictionary, line: String) -> bool:
 	return str(piece.get("text", "")).contains(line) or str(piece.get("texts", "")).contains(line) or str(piece.get("card", "")).contains(line)
 
 
-# The stage card owns the stage's name, so the cold open's captions do not open with it.
 func _stage_name_once() -> void:
 	var names: Array = [String(_game.ctx.stages.of(1)["name"]), String(Worlds.ROWS[0]["name"])]
 	var begins: Array = []
@@ -211,8 +193,6 @@ func _live(player) -> void:
 	_t.check("50 it ends on its own after its length", not player.playing and player.played.back().skipped == false, str(player.played.back()))
 
 
-# Every world 1 row in both forms, sampled at each piece's start: no piece over a reserved band,
-# and no two column pieces (cards, captions, panels) on top of each other.
 func _sweep(player) -> void:
 	var size: Vector2 = root.get_visible_rect().size
 	var clashes: Array = []
@@ -285,7 +265,6 @@ func _order(player) -> void:
 	for at in [0.7, 1.5, 4.3]:
 		player.play("cold_open", SEED, {}, "full")
 		player.advance(at)
-		# Let the three-frame overshoot settle; the rectangle is read at rest.
 		await _frames(6)
 		for node in player.live_nodes():
 			if node is Control and node.get_global_rect().intersects(blocker.get_global_rect()):
@@ -349,11 +328,9 @@ func _hooks(player) -> void:
 	_t.check("75b the hand-off plays once per run", not player.playing, player.id)
 	events.world_entered.emit(2)
 	_t.check("76a world 2's entry without Brindle beaten plays nothing (a Continue)", not player.playing, player.id)
-	# The cards earlier checks raised would queue ahead of the shift log; this check is about the world card.
 	_game.hud.clear_achievement_toasts()
 	events.boss_defeated.emit()
 	events.world_entered.emit(2)
-	# The shift log takes its turn behind the world card (screen_busy.gd): it starts when the card is gone.
 	var waited := 0.0
 	while player.id != "spillway_clear" and waited < 20.0:
 		await process_frame
@@ -389,7 +366,6 @@ class VariantStub extends Node3D:
 		variant = value
 
 
-# Sees every key press that reaches the tree's unhandled input, as the ball's input does.
 class Listener extends Node:
 	var heard: Array
 
