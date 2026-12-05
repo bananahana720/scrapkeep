@@ -54,6 +54,7 @@ jobs:
             scripts/lib/cli.mjs
             scripts/lib/git.mjs
             scripts/lib/proc.mjs
+            sketches/core-loop/tests/unit/code_citations_case.gd
           sparse-checkout-cone-mode: false
           persist-credentials: false
 

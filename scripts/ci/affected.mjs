@@ -2,10 +2,12 @@
 
 import { spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { isMain } from "../lib/cli.mjs";
 import { git, nulSeparated } from "../lib/git.mjs";
 
 export const KNOWN_FAILING_LEDGER = "project-guide/handoff/KNOWN-FAILING.tsv";
+export const CITATION_CASE = "sketches/core-loop/tests/unit/code_citations_case.gd";
 const WEB_PATTERN =
   /^(index\.html|orchard\.html|vite\.config\.js|package\.json|package-lock\.json|public\/|src\/|server\/|scripts\/check-build\.mjs|scripts\/verify\.mjs)/;
 const GODOT_PATTERN = /^sketches\/core-loop\//;
@@ -38,7 +40,18 @@ export const isDocsPath = (file, exists = () => true) =>
 export const isNodePath = (file) => NODE_PATTERN.test(file);
 export const isWorkflowPath = (file) => WORKFLOW_PATTERN.test(file);
 
-export function classifyAffected(changedFiles, { full = false, exists } = {}) {
+export function citedPages(
+  text = readFileSync(new URL("../../" + CITATION_CASE, import.meta.url), "utf8"),
+) {
+  const block = text.match(/^const CITING: Array\[String\] = \[\n([^]*?)^\]/m)?.[1] ?? "";
+  const pages = [...block.matchAll(/"res:\/\/([^"]+)"/g)].map(([, rel]) =>
+    path.posix.normalize("sketches/core-loop/" + rel),
+  );
+  if (pages.length === 0) throw new Error(`${CITATION_CASE} has no CITING list`);
+  return pages;
+}
+
+export function classifyAffected(changedFiles, { full = false, exists, cited } = {}) {
   const files = [...new Set(changedFiles.filter(Boolean))];
   if (full || files.length === 0) {
     return {
@@ -55,7 +68,8 @@ export function classifyAffected(changedFiles, { full = false, exists } = {}) {
   }
   const workflowTouched = files.some(isWorkflowPath);
   const web = workflowTouched || files.some(isWebPath);
-  const godotFiles = files.filter(isGodotPath);
+  cited ??= files.every(isGodotPath) ? [] : citedPages();
+  const godotFiles = files.filter((f) => isGodotPath(f) || cited.includes(f));
   const godot = godotFiles.length > 0;
   const godotWide =
     godot &&

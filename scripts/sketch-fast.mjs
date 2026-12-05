@@ -62,6 +62,7 @@ import {
 } from "./known-failing.mjs";
 import { checkImportStamp, godotIdentity, writeImportStamp } from "./import-stamp.mjs";
 import { resolveGodotBinary, withScratchGodotEnv } from "./godot-home.mjs";
+import { citedPages } from "./ci/affected.mjs";
 import { discoverTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
 import { packDurationShards } from "./ci/shard-plan.mjs";
 import { diffTokenStreams, lexGd } from "./token-diff.mjs";
@@ -329,9 +330,15 @@ export function parseArgs(argv) {
 export function classify(paths) {
   const out = { godot: [], node: [], docs: [], other: [] };
   const prefix = SKETCH + "/";
+  let cited = null;
   for (const file of paths) {
-    if (file.startsWith(prefix)) out.godot.push(file.slice(prefix.length).replace(/\.uid$/, ""));
-    else if (/\.(mjs|js)$/.test(file) && /^(scripts|tests|tools|server)\//.test(file))
+    if (file.startsWith(prefix)) {
+      out.godot.push(file.slice(prefix.length).replace(/\.uid$/, ""));
+      continue;
+    }
+    if ((cited ??= new Set(citedPages())).has(file))
+      out.godot.push(path.posix.relative(SKETCH, file));
+    if (/\.(mjs|js)$/.test(file) && /^(scripts|tests|tools|server)\//.test(file))
       out.node.push(file);
     else if (file.endsWith(".md")) out.docs.push(file);
     else out.other.push(file);

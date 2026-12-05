@@ -14,6 +14,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import "./lib/receipt.test.mjs";
+import { citedPages } from "./ci/affected.mjs";
 import { shuffleFiles } from "./ci/node-tests.mjs";
 import { mainRedLedger, parseLedger } from "./known-failing.mjs";
 import {
@@ -99,6 +100,41 @@ test("classify splits sketch, node and docs paths and folds .uid onto its script
   assert.deepEqual(out.node, ["scripts/x.mjs", "tests/y.test.js"]);
   assert.deepEqual(out.docs, ["docs/z.md"]);
   assert.deepEqual(out.other, ["package-lock.json"]);
+});
+
+test("classify gives a cited page outside the sketch the Godot stage under its res:// name and keeps its usual route", () => {
+  const outside = citedPages().filter((page) => !page.startsWith("sketches/core-loop/"));
+  assert.ok(outside.length > 0);
+  for (const page of outside) {
+    const out = classify([page]);
+    assert.deepEqual(out.godot, [path.posix.relative("sketches/core-loop", page)], page);
+    if (page.endsWith(".md")) assert.deepEqual(out.docs, [page], page);
+  }
+  assert.deepEqual(classify(["docs/art/reference/MOTION-SPEC.md"]), {
+    godot: ["../../docs/art/reference/MOTION-SPEC.md"],
+    node: [],
+    docs: ["docs/art/reference/MOTION-SPEC.md"],
+    other: [],
+  });
+  assert.deepEqual(classify(["docs/art/reference/GROUNDING.md", "scripts/x.mjs"]), {
+    godot: [],
+    node: ["scripts/x.mjs"],
+    docs: ["docs/art/reference/GROUNDING.md"],
+    other: [],
+  });
+});
+
+test("a change to the motion spec alone picks unit_suite_test at tier 0", () => {
+  const index = files({
+    "tests/unit_suite_test.gd": "",
+    "tests/unit/code_citations_case.gd":
+      'const CITING: Array[String] = [\n\t"res://../../docs/art/reference/MOTION-SPEC.md",\n]\n',
+  });
+  const { picked } = selectTests(index, classify(["docs/art/reference/MOTION-SPEC.md"]).godot);
+  assert.deepEqual(picked.get("tests/unit_suite_test.gd"), {
+    tier: 0,
+    why: "always (content pins)",
+  });
 });
 
 test("referrers match a whole res:// path, not a longer one", () => {
