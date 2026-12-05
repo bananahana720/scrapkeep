@@ -67,17 +67,17 @@ static func rows() -> Array:
 			["cave_in", "CAVE_WARN", "CAVE_LIVE", "INSTANT", "three holes, each warning GAP after the last"],
 			["bore", "BORE_WARN", "BORE_LIVE", "INSTANT", "the pit adds a spray of lanes"]]:
 		var punish = ["waking", "BORE_JAM"] if family[0] == "bore" else null
-		r.append(["Waking", "%s (%s)" % [family[0], family[4]], {"tight": [["wa", family[1]], ["wa", "PHASE_TIGHTEN"], ["wa", "TIGHTEN_PHASES"], [["hazard", "MIN_WARN"]]]},
-			["wa", family[2]], {"gap": [["waking", "ATTACK_PERIOD"], {"tight": [["wa", family[1]], ["wa", "PHASE_TIGHTEN"], ["wa", "TIGHTEN_PHASES"], [["hazard", "MIN_WARN"]]]}, ["wa", family[2]]]}, punish, ["wa", "DAMAGE", family[0]], {"type": family[3], "event": true},
+		r.append(["Waking", "%s (%s)" % [family[0], family[4]], _hz(["wa", family[1]]),
+			["wa", family[2]], {"gap": [["waking", "ATTACK_PERIOD"], _hz(["wa", family[1]]), ["wa", family[2]]]}, punish, ["wa", "DAMAGE", family[0]], {"type": family[3], "event": true},
 			"Lands once, only on a ball on the floor. Recovery is the cadence gap (ATTACK_PERIOD minus tell minus active); the pit uses PIT_PERIOD, see cadence_gap_pit_s." + (" Punish is the drill jam (BORE_JAM), which cuts the Waking's plating." if punish != null else ""),
-			{"cadence_pit": {"gap": [["waking", "PIT_PERIOD"], {"tight": [["wa", family[1]], ["wa", "PHASE_TIGHTEN"], ["wa", "TIGHTEN_PHASES"], [["hazard", "MIN_WARN"]]]}, ["wa", family[2]]]}}])
+			{"cadence_pit": {"gap": [["waking", "PIT_PERIOD"], _hz(["wa", family[1]]), ["wa", family[2]]]}}])
 	r.append(["Waking", "floor drop", ["waking", "FLOOR_WARN"], null, null, ["waking", "BREACH_WINDOW"], "zero",
 		{"none": "waking.gd _warned publishes the event; no hazard node, so no threat group sound"}, "Sinks a tier; no damage. Punish is the breach-slam window after the drop."])
 	for family in [["lane", "LANE_WARN", "LANE_LIVE", "LANE"], ["split_lane", "SPLIT_WARN", "SPLIT_LIVE", "LANE"],
 			["rush", "RUSH_WARN", "RUSH_LIVE", "INSTANT"], ["plate", "PLATE_WARN", "PLATE_LIVE", "WAVE"]]:
 		var punish = ["ma", "PLATE_WINDOW"] if family[0] == "plate" else null
-		r.append(["Mind", family[0], {"tight": [["ma", family[1]], ["ma", "PHASE_TIGHTEN"], ["ma", "TIGHTEN_PHASES"], [["ma", "WARN_FLOOR"], ["hazard", "MIN_WARN"]]]},
-			["ma", family[2]], {"gap": [["mind", "ATTACK_PERIOD"], {"tight": [["ma", family[1]], ["ma", "PHASE_TIGHTEN"], ["ma", "TIGHTEN_PHASES"], [["ma", "WARN_FLOOR"], ["hazard", "MIN_WARN"]]]}, ["ma", family[2]]]}, punish, ["mind", "ATTACK_DAMAGE"], {"type": family[3], "event": true},
+		r.append(["Mind", family[0], {"tight": [["ma", family[1]], null, null, [["ma", "WARN_FLOOR"], ["hazard", "MIN_WARN"]]]},
+			["ma", family[2]], {"gap": [["mind", "ATTACK_PERIOD"], {"tight": [["ma", family[1]], null, null, [["ma", "WARN_FLOOR"], ["hazard", "MIN_WARN"]]]}, ["ma", family[2]]]}, punish, ["mind", "ATTACK_DAMAGE"], {"type": family[3], "event": true},
 			"Recovery is the cadence gap (ATTACK_PERIOD minus tell minus active)." + (" Punish is the weak window after the plate (PLATE_WINDOW)." if punish != null else "")])
 	r.append(["Mind hand", "strike", ["hand", "WARN"], null, ["rec", "RECOVERY"], null, ["hand", "STRIKE_DAMAGE"], {"id": "E18", "type": "LANE", "voice": "counter"}, "A roster enemy the Mind sends from phase 2."])
 	for w in [["Reactor Warden pulse", "W01", null, "faction"], ["Hive Warden pulse", "W02", null, "faction"], ["Mind Warden pulse", "W04", ["wmind", "ROWS", "pulse", "recovery"], "none"]]:

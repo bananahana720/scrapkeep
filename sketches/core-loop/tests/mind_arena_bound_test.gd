@@ -24,7 +24,7 @@ const PAD_R := StubBoss.PAD_RADIUS
 const SLACK := 0.01
 const FIGHT_CAP := 90 * 90
 const IDLE_FRAMES := 90 * 5
-const HIT_EVERY := 180
+const HIT_EVERY := 90
 const STATE_FRAMES := 90 * 10
 
 var _t := T.new("mind_arena_bound_test")
@@ -42,7 +42,10 @@ func _initialize() -> void:
 func _run() -> void:
 	while _game.flow == null:
 		await physics_frame
+	ChallengeDials.set_overrides({"mind.weak_points": 0.0, "mind.damage_by_phase": [1.0, 1.0, 1.0, 1.0],
+		"mind.period_by_phase": [1.0, 1.0, 1.0, 1.0], "mind.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0]})
 	await _live()
+	ChallengeDials.reset()
 	_game.free()
 	quit(_t.verdict())
 

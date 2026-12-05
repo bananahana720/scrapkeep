@@ -91,7 +91,7 @@ func _suspension(in_bay: bool, aligned := false) -> void:
 	var music_peak := 0.0
 	for block in 80:
 		audio._virtual_usec -= int(8192.0 * 1000000.0 / Harmony.RATE)
-		audio._pump()
+		audio._pump(8192)
 		if audio.engine.clock > announcement[0].sample + 2 * audio.engine.bar_len():
 			for sample in audio.out_music:
 				music_peak = maxf(music_peak, maxf(absf(sample.x), absf(sample.y)))

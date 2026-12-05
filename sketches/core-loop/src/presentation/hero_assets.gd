@@ -8,6 +8,7 @@ const SignalLifetime := preload("res://src/core/signal_lifetime.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const WardenLook := preload("res://src/combat/warden_look.gd")
 const WardenKit := preload("res://src/combat/warden_kit.gd")
+const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
 const WARDEN_BASE := "res://assets/models/warden_clamp_base.glb"
 const WARDEN_KITS := {"reactor": "reactor", "swarm": "hive", "mind": "mind"}
 const WARDEN_MANTLES := {
@@ -1493,9 +1494,9 @@ func _step_weapon_rig(rec: Dictionary, delta: float) -> void:
 		return
 	var driver = _live_weapon_driver()
 	var snap: Dictionary = driver.state_snapshot() if driver != null else {}
-	var reduced := false
+	var reduced := PilotAntics.reduced_motion
 	if profile != null and profile.has_method("get_setting"):
-		reduced = bool(profile.get_setting("reduced_motion", false))
+		reduced = reduced or bool(profile.get_setting("reduced_motion", false))
 	rig.step(delta, snap, reduced)
 
 

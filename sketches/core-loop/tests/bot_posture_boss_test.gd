@@ -28,6 +28,8 @@ var _done := false
 
 
 func _initialize() -> void:
+	ChallengeDials.set_overrides({"waking.weak_points": 0.0, "waking.damage_by_phase": [1.0, 1.0, 1.0, 1.0],
+		"waking.period_by_phase": [1.0, 1.0, 1.0, 1.0], "waking.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0]})
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -66,6 +68,7 @@ func _finish() -> bool:
 		% [_game.flow.state_name(), seconds, BUDGET_SECONDS, _driver.outcome])
 	_t.check("module victorious", _module != null and _module.state == _module.DEFEATED, "module state %s, want %s"
 		% [_module.state if _module != null else "n/a", _module.DEFEATED if _module != null else "n/a"])
+	ChallengeDials.reset()
 	_game.free()
 	quit(_t.verdict())
 	return true

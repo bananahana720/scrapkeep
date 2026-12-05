@@ -70,6 +70,9 @@ class ProbePlayer extends RefCounted:
 	var tuning := ProbeTuning.new()
 	var _rigid: RigidBody3D
 
+	func body() -> RigidBody3D:
+		return _rigid
+
 	func shown_position() -> Vector3:
 		return Vector3.ZERO
 

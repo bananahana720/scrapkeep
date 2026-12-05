@@ -1,4 +1,4 @@
-# smoke: solo timeout=360s (nine stage-5 bot runs in child processes at once; a loaded machine slows them)
+# smoke: solo timeout=600s (twenty-one stage-5 bot runs in child processes, eight at a time)
 # 2026-10-13 WT-BANDS: re-pinned small 0.0 -> 101.5 s, grown 0.0 -> 42.7 s.
 # Three consecutive passing sweeps: small [101.5, 101.9, 96.1], grown [41.0, 42.7, 42.7].
 # Load start/end [18.73/13.18, 13.18/11.72, 5.45/12.19]. Both arms agree within 10 percent.
@@ -12,6 +12,7 @@ const PostureSweep := preload("res://tools/posture_sweep.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const Game := preload("res://src/game.gd")
 const T := preload("res://tests/support/t.gd")
+const PlatformPin := preload("res://tests/support/platform_pin.gd")
 
 # The mind band (design-v3/wardens/mind.md section 7) on stage 5, the Hanging Isle's hand, with
 # the pendulum tilt live. The arms are posture_sweep.gd's: small (no start mass), grown (540)
@@ -31,7 +32,8 @@ const T := preload("res://tests/support/t.gd")
 # the hand is never out of ram reach, so the latch arm only bites in the stagger (the jump beside the open point),
 # and the latch, drag and throw half of under_island is still not in the measured band.
 
-const SEEDS := [0, 1, 2]
+const SEEDS := [0, 1, 2, 3, 4, 5, 6, 7, 8]
+const CAMPER_SEEDS := [0, 1, 2]
 const PILOTS := {0: "pylon_engineer", 1: "runner_gunner", 2: "demolitions_caster"}
 const ARMS := {"small": {"policy": "skipper", "mass": 0}, "grown": {"policy": "skipper", "mass": 540},
 	"camper": {"policy": "camper", "mass": 0}}
@@ -66,8 +68,10 @@ const DRIVER_PATH := "res://src/combat/warden_mind.gd"
 # grown [63.48, 27.16, 19.29] median 27.2 s (inside 25..45 s band; matches base 6d64bb411bff grown
 # median 27.16 s), ratio 3.93x (>= 2.0x), camper 0/3 breaks. Re-pinned both medians per KNOWN-FAILING.tsv
 # with all design bands and 10% tolerance unchanged.
-const EXPECT_SMALL_S := 66.6
-const EXPECT_GROWN_S := 29.6
+const EXPECT_SMALL_S := 74.5
+const EXPECT_SMALL_S_MAC := 65.5
+const EXPECT_GROWN_S := 34.9
+const EXPECT_GROWN_S_MAC := 29.6
 const TOLERANCE := 0.10
 
 var _settings := {}
@@ -103,7 +107,8 @@ func _parent() -> void:
 	var jobs := []
 	var keys := []
 	for arm in ARMS:
-		for run_seed in SEEDS:
+		var arm_seeds: Array = CAMPER_SEEDS if arm == "camper" else SEEDS
+		for run_seed in arm_seeds:
 			var home := folder.path_join("%s-%d" % [arm, run_seed])
 			DirAccess.make_dir_recursive_absolute(home)
 			var args := ["--arm=" + arm, "--run-seed=%d" % run_seed, "--result=" + home.path_join("result.tsv"), "--home=" + home,
@@ -113,7 +118,7 @@ func _parent() -> void:
 				args.append("--start-mass=%d" % int(ARMS[arm]["mass"]))
 			jobs.append({"script": "res://tests/posture_bands_mind_test.gd", "args": args})
 			keys.append([arm, run_seed, home])
-	var results := ChildRuns.run(jobs, 330.0)
+	var results := ChildRuns.run(jobs, 540.0, 8)
 	var fights := {}
 	var broke := {}
 	var tilted := {}
@@ -154,14 +159,16 @@ func _parent() -> void:
 		"small %.1f s, grown %.1f s, ratio %.2f" % [small, grown, small / grown if grown > 0.0 else 0.0])
 	t.eq("the camper never breaks it", broke.get("camper", -1), 0)
 	# The WT-BANDS pins are live after three agreeing sweeps (header).
-	if EXPECT_SMALL_S > 0.0:
-		t.check("small median within 10 percent of the pin", absf(small - EXPECT_SMALL_S) <= TOLERANCE * EXPECT_SMALL_S,
-			"small %.1f s, pin %.1f s" % [small, EXPECT_SMALL_S])
+	var expect_small: float = PlatformPin.pick(EXPECT_SMALL_S, EXPECT_SMALL_S_MAC)
+	var expect_grown: float = PlatformPin.pick(EXPECT_GROWN_S, EXPECT_GROWN_S_MAC)
+	if expect_small > 0.0:
+		t.check("small median within 10 percent of the pin", absf(small - expect_small) <= TOLERANCE * expect_small,
+			"small %.1f s, pin %.1f s" % [small, expect_small])
 	else:
 		print("[report] small median %.1f s (unpinned)" % small)
-	if EXPECT_GROWN_S > 0.0:
-		t.check("grown median within 10 percent of the pin", absf(grown - EXPECT_GROWN_S) <= TOLERANCE * EXPECT_GROWN_S,
-			"grown %.1f s, pin %.1f s" % [grown, EXPECT_GROWN_S])
+	if expect_grown > 0.0:
+		t.check("grown median within 10 percent of the pin", absf(grown - expect_grown) <= TOLERANCE * expect_grown,
+			"grown %.1f s, pin %.1f s" % [grown, expect_grown])
 	else:
 		print("[report] grown median %.1f s (unpinned)" % grown)
 	if t.failures == 0:
@@ -191,7 +198,7 @@ func _physics_process(delta: float) -> bool:
 		_game.codex.storage_dir = home
 		_game.run_log.storage_dir = home
 		_driver = BotDriver.new(_game, String(ARMS[_arm]["policy"]), _run_seed)
-		_driver.class_index = BotDriver.class_index_for(_run_seed, String(PILOTS[_run_seed]))
+		_driver.class_index = BotDriver.class_index_for(_run_seed, String(PILOTS[_run_seed % 3]))
 		_driver.stage_limit = CAP_S * 4.0
 		_driver.fight_limit = CAP_S
 		_game.presentation.audio.bake_now()

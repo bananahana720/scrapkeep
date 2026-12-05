@@ -233,6 +233,10 @@ func _physics_process(delta: float) -> bool:
 		var explore_by := BotOptions.explore_by(_settings)
 		if explore_by > 0.0:
 			_driver.engage_by = explore_by
+		if _settings.has("stage-limit"):
+			_driver.stage_limit = float(_settings["stage-limit"])
+		if _settings.has("fight-limit"):
+			_driver.fight_limit = float(_settings["fight-limit"])
 		_driver.chain_hand_enabled = String(_settings.get("chain-hand", "1")) != "0"
 		if _settings.has("late-offer"):
 			var late := String(_settings["late-offer"])

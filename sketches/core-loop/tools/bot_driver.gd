@@ -1535,7 +1535,7 @@ func _camper(target: Node3D, delta: float) -> void:
 	_camp_backing = false
 	_goal = "camp"
 	_act(ball if in_range else target.global_position, target, delta, target)
-	if in_range and game.player.state.grounded:
+	if in_range and game.player.state.grounded and source.hold.get("move", Vector2.ZERO) == Vector2.ZERO:
 		source.hold["brake_held"] = true
 
 
@@ -2721,7 +2721,7 @@ func _anchor_hung(target: Node3D) -> bool:
 	var at: Vector3 = target.global_position
 	var ball: Vector3 = game.player.ball_position()
 	var floor_y: float = _ground_point(at.x, at.z).y - 1.0
-	var in_pit: bool = _flat(ball, at) <= 55.0 and at.y - ball.y > HUNG_ABOVE
+	var in_pit: bool = target.get("mounting") == "sinkhole" and _flat(ball, at) <= 55.0 and at.y - ball.y > HUNG_ABOVE
 	return _anchor_vy > ANCHOR_MOVING or ((at.y - floor_y > HUNG_ABOVE or in_pit) and _anchor_vy > -ANCHOR_MOVING)
 
 
@@ -2761,7 +2761,7 @@ func _anchor_open(target: Node3D, short: bool, ball: Vector3, delta: float) -> v
 	var grounded: bool = game.player.state.grounded
 	var spent: bool = _drop_jumped and not grounded and game.player.state.air_actions <= 0 and game.player.state.velocity.y < 0.0
 	var beyond_jump := point.y - ball.y > DROP_REACH_UP
-	var high_deck := grounded and ball.y > point.y + LEVEL_BAND
+	var high_deck := grounded and ball.y > maxf(point.y, target.global_position.y) + LEVEL_BAND
 	if high_deck:
 		_act(point, target, delta, target)
 		_goal = "tipple drop"
@@ -3065,7 +3065,7 @@ func _chain_drive(delta: float) -> void:
 
 
 func _ram_laps(target: Node3D, aim, delta: float) -> void:
-	if (not _anchor_warden(target) or (not _sheet_warden(target) and not _anchor_hung(target))) and not _lethal_pulse_soon(target):
+	if not _anchor_warden(target) and not _lethal_pulse_soon(target):
 		_harpoon_hand(target, delta)
 	var ball: Vector3 = game.player.ball_position()
 	var at: Vector3 = target.global_position
@@ -4199,11 +4199,21 @@ func _act(steer: Vector3, aim, delta: float, fight: Node3D = null, evade := true
 			_harpoon_held = false
 			_harpoon_commit = false
 			_off_line = 0.0
+		elif player.kit.hooked and _is_flume_warden(player.kit.anchor_body):
+			var flume_imminent := false
+			for h in threats:
+				if not h.has_method("seconds_until_live") or h.is_live() or h.seconds_until_live() <= 0.55:
+					flume_imminent = true
+					break
+			if flume_imminent:
+				source.press["harpoon_released"] = true
+				_harpoon_held = false
+				_harpoon_commit = false
 		for h in threats:
 			if not _evaded.has(h.get_instance_id()):
 				_evaded[h.get_instance_id()] = true
 				_count("evasions")
-		var escape := _escape(threats, steer, fight if policy == "camper" else null)
+		var escape := _escape(threats, steer, fight if policy == "camper" and fight == game.flow.warden else null)
 		_plant_state = "idle" if _plant_state == "seek" else _plant_state
 		_specials(fight, true)
 		var evade_aim = null if (boss_weak_active and (player.kit.on("blink") or player.kit.on("claw_pull"))) else aim
@@ -4275,6 +4285,8 @@ func _threats() -> Array:
 	var mind_weak := _is_mind_weak_boss()
 	var flow = game.get("flow")
 	var boss_weak: bool = flow != null and flow.state_name() == "boss" and _boss() != null and _boss().get("ship") == null and _boss().get("weak") != null and _boss().weak.active()
+	var run_threats = game.get("run")
+	var high_pulse: bool = run_threats != null and ChallengeDials.stage_mult("warden.pulse_damage", int(run_threats.stage)) >= 10.0
 	for h in _hazards():
 		var id: int = h.get_instance_id()
 		live[id] = true
@@ -4290,7 +4302,7 @@ func _threats() -> Array:
 		if not _read.has(id):
 			_read[id] = true
 			_count("telegraph_reads")
-		var hit_now: bool = h.contains(ball) or h.contains(ahead) or (_kit("harpoon") and not boss_weak and h.contains(far_ahead))
+		var hit_now: bool = h.contains(ball) or h.contains(ahead) or (_kit("harpoon") and high_pulse and not boss_weak and h.contains(far_ahead))
 		if mind_weak and not hit_now:
 			for off in [Vector3(1.2, 0.0, 0.0), Vector3(-1.2, 0.0, 0.0), Vector3(0.0, 0.0, 1.2), Vector3(0.0, 0.0, -1.2)]:
 				if h.contains(ball + off):
@@ -4440,9 +4452,11 @@ func _escape(threats: Array, steer: Vector3, away: Node3D = null) -> Vector3:
 			else:
 				at = Vector3(px, batch_heights[r_idx * ESCAPE_DIRECTIONS + i] + 1.0, pz)
 			var mid := Vector3((ball.x + px) * 0.5, (ball.y + at.y) * 0.5, (ball.z + pz) * 0.5)
+			var run_esc = game.get("run")
+			var high_pulse_esc: bool = run_esc != null and ChallengeDials.stage_mult("warden.pulse_damage", int(run_esc.stage)) >= 10.0
 			var safe := true
 			for h in threats:
-				if h.contains(at) or (_kit("harpoon") and h.contains(mid)):
+				if h.contains(at) or (_kit("harpoon") and high_pulse_esc and h.contains(mid)):
 					safe = false
 					break
 			if not safe:

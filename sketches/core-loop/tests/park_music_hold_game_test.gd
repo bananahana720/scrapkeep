@@ -60,8 +60,7 @@ func _run() -> void:
 	# A queued output block can reach the deadline before the next physics decision.
 	# Exercise the real headless pump with that buffered lead, then enter the site.
 	for block in 64:
-		audio._virtual_usec -= int(8192.0 * 1000000.0 / Harmony.RATE)
-		audio._pump()
+		audio._pump(8192)
 		if audio.engine.clock >= due:
 			break
 	t.check("uncommitted drop blocks rendering at its deadline", audio.engine.clock == due and not audio.engine.park_cue_log.any(func(a): return a.id == flood_drop), str([audio.engine.clock, due]))
@@ -113,8 +112,7 @@ func _warning_through_hold() -> void:
 		return
 	var flood: Dictionary = game.world.events._park_states.filter(func(s): return s.row.id == "plunge_pool_flood")[0]
 	var expected := ParkRiser.pieces(flood_riser, ParkRiser.options(audio), warning[0].lead, warning[0].at)
-	audio._virtual_usec -= int(8192.0 * 1000000.0 / Harmony.RATE)
-	audio._pump()
+	audio._pump(8192)
 	var voices: Array = audio.engine._voices.filter(func(v): return v.park_owned and v.park_owner == "plunge_pool_flood")
 	var warning_voice = voices[0] if not voices.is_empty() else null
 	var warning_end: int = warning_voice.end if warning_voice != null else -1
@@ -186,8 +184,7 @@ func _recovery(before_deadline: bool, direct_live := false) -> void:
 		and (game.world.events.stage_time < announcement[0].stage if before_deadline else flood.holding), str([flood.holding, game.world.events.stage_time]))
 	if before_deadline:
 		for block in 64:
-			audio._virtual_usec -= int(8192.0 * 1000000.0 / Harmony.RATE)
-			audio._pump()
+			audio._pump(8192)
 			if audio.engine.clock >= announcement[0].sample:
 				break
 		t.check(label + " cancelled deadline remains unrendered", audio.engine.clock == announcement[0].sample, str([audio.engine.clock, announcement[0].sample]))

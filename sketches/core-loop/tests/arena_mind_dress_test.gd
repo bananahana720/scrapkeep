@@ -261,10 +261,22 @@ func _sky_clear(view: MultiMeshInstance3D, clouds: bool) -> bool:
 	return true
 
 
+func _is_hidden_stage_descendant(node: Node) -> bool:
+	var stage_root: Node3D = _game.ctx.terrain.geometry_root(_game.ctx.terrain.stage) if _game != null and _game.ctx != null and _game.ctx.terrain != null else null
+	var cur := node
+	while cur != null:
+		if cur == stage_root or String(cur.name).begins_with("ParkRender"):
+			return true
+		cur = cur.get_parent()
+	return false
+
+
 func _colliders(parent: Node) -> Dictionary:
 	var shapes := {}
 	for shape: CollisionShape3D in parent.find_children("*", "CollisionShape3D", true, false):
 		if shape.is_queued_for_deletion() or shape.get_parent().is_queued_for_deletion():
+			continue
+		if _is_hidden_stage_descendant(shape):
 			continue
 		var owner = shape.get_parent()
 		var data := {"transform": shape.global_transform, "local": shape.transform, "disabled": shape.disabled,

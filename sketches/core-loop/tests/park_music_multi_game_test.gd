@@ -88,8 +88,7 @@ func _two_events(band: String) -> void:
 	var target: int = maxi(announcements[IDS[0]].due, announcements[IDS[1]].due) + 2 * Harmony.BAR
 	var peak := 0.0
 	for block in 100:
-		audio._virtual_usec -= int(8192.0 * 1000000.0 / Harmony.RATE)
-		audio._pump()
+		audio._pump(8192)
 		if audio.engine.clock > target:
 			var output = audio.get("out_music")
 			if output is PackedVector2Array:

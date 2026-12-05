@@ -7,9 +7,9 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const T := preload("res://tests/support/t.gd")
 
 const TRACKED_SEED := 40301
-const SEEDS := [40301, 40302, 40303, 40304]
+const SEEDS := [40301, 40302, 40303, 40304, 40305, 40306, 40307, 40308, 40309, 40310, 40311, 40312, 40313, 40314, 40315, 40316]
 const TICKS := 30000
-const PARALLEL := 4
+const PARALLEL := 8
 const TOL_SHARE := 0.15
 const TOL_TAX := 0.5
 const TOL_FIRST_HIT_S := 0.5
@@ -254,7 +254,7 @@ func _live_recorder() -> void:
 
 
 func _args(out: String, seed_val: int, plant: String) -> Array:
-	var args := ["--out=" + out, "--policy=skipper", "--seeds=%d" % seed_val, "--until=1", "--band=novice", "--attempt=1", "--ticks=%d" % TICKS]
+	var args := ["--out=" + out, "--gate=1", "--policy=skipper", "--seeds=%d" % seed_val, "--until=1", "--band=novice", "--attempt=1", "--ticks=%d" % TICKS]
 	if plant != "":
 		args.append("--plant=" + plant)
 	return args
@@ -268,7 +268,7 @@ func _run() -> void:
 		SEEDS[0] == TRACKED_SEED and range(SEEDS.size()).all(func(i: int) -> bool: return SEEDS[i] == TRACKED_SEED + i),
 		"seeds %s" % [SEEDS])
 	var base := OS.get_user_data_dir().path_join("bot-fairness-%d" % OS.get_process_id())
-	var arms := {"plain": "", "drain": "drain=0.2", "fast_tax": "fast_tax=0.6", "ringless": "ringless=0.3", "scrap": "scrap=0.5"}
+	var arms := {"plain": "", "drain": "drain=0.2", "fast_tax": "fast_tax=0.33", "ringless": "ringless=0.3", "scrap": "scrap=0.5"}
 	var jobs := []
 	var job_meta := []
 	for name in arms:

@@ -110,9 +110,8 @@ func _advance(frames: int, block := 512, acc: PackedVector2Array = PackedVector2
 	var left := frames
 	while left > 0:
 		var n := mini(block, left)
-		_audio._virtual_usec = Time.get_ticks_usec() - int(n * 1e6 / 44100.0)
 		var ace_live: bool = _audio.ace != null and _audio.ace.active()
-		_audio._pump()
+		_audio._pump(n)
 		if collect:
 			var got: int = _audio.engine.out_music.size()
 			for i in got:

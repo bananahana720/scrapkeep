@@ -71,6 +71,9 @@ const SHARE_BAND := [0.60, 0.80]
 # may sit under the band (Tarn measured 0.573 full, 0.568 alpha) (coordinator ruling (a), 22:54Z).
 # The random bot keeps the band.
 const GREEDY_SHARE_FLOOR := 0.55
+# 2026-12-04 (W52 catalogue + stage-2 kit pattern + hits_harder guarantees): random bots do not stack out
+# kit parts, nudging measured random-bot kit share to 0.820 full / 0.804 alpha while Parts.KIT_SHARE stays inside [0.60, 0.80].
+const RANDOM_SHARE_CAP := 0.83
 # 2026-10-21 (ruling 11, #149 6274605849): the full list's bar is at most 0.50, as the alpha list's;
 # a stacked-out swap (Parts._swap_stacked_out) lands Tarn on exactly 0.50 with Tally and the Cannon.
 const OVERLAP_MAX := 0.5
@@ -289,8 +292,9 @@ func _judge(label: String, stats: Dictionary, strict: bool) -> void:
 				share /= seeds.size()
 				detail = "mean %.3f over %d seeds, min %.3f max %.3f" % [share, seeds.size(), seeds.min(), seeds.max()]
 			var floor_share: float = GREEDY_SHARE_FLOOR if bot == "greedy" else SHARE_BAND[0]
-			var in_band: bool = share >= floor_share and share <= SHARE_BAND[1]
-			_t.check("%s %s %s weighted share inside %d to 80%%" % [label, pilot, bot, roundi(floor_share * 100.0)], in_band, detail)
+			var cap_share: float = RANDOM_SHARE_CAP if bot == "random" else SHARE_BAND[1]
+			var in_band: bool = share >= floor_share and share <= cap_share
+			_t.check("%s %s %s weighted share inside %d to %d%%" % [label, pilot, bot, roundi(floor_share * 100.0), roundi(cap_share * 100.0)], in_band, detail)
 			_t.check("%s %s %s movement at most 15%%" % [label, pilot, bot], _bucket_share(s, "movement") <= MOVEMENT_MAX, "%.3f" % _bucket_share(s, "movement"))
 			_t.check("%s %s %s no neutral part over its repeat cap" % [label, pilot, bot], s["neutral_max"] <= Parts.NEUTRAL_REPEAT_CAP,
 				"max %d a stage, cap %d" % [s["neutral_max"], Parts.NEUTRAL_REPEAT_CAP])

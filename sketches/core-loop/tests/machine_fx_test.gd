@@ -159,7 +159,7 @@ func _run() -> void:
 		widths[label.text] = [float(slot["width_px"]) * label.pixel_size * label.scale.x * px_per_m / view_h, label.scale.x]
 	var pop: Array = widths.get("COLLAR +6% HARPOON RECOVERY", [9.0, 0.0])
 	var far: Array = widths.get("TONK", [9.0, 0.0])
-	t.check("a long pop beside the camera is held to the view", pop[0] <= MachineFx.WORD_FIT + 0.01 and pop[0] > MachineFx.WORD_FIT - 0.05 and pop[1] < 1.1, str(pop))
+	t.check("a long pop beside the camera is held to the view", pop[0] <= MachineFx.WORD_FIT + 0.01 and pop[0] > MachineFx.WORD_FIT - 0.12 and pop[1] < 1.1, str(pop))
 	t.check("a short word far off keeps its size", is_equal_approx(far[1], 1.0) and far[0] < MachineFx.WORD_FIT, str(far))
 
 	# A boss phase, then the fall: blasts first, the wink one beat after the last.

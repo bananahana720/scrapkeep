@@ -25,14 +25,14 @@ func _initialize() -> void:
 	for arm in 2:
 		var folder := base.path_join(str(arm))
 		var results := ChildRuns.run([{"script": "res://tests/trees/presentation_random_child.gd", "home": folder, "args": [
-			"--out=" + folder, "--policy=completionist", "--seeds=11", "--pilot=remembered_cannon",
+			"--out=" + folder, "--policy=completionist", "--seeds=33", "--pilot=remembered_cannon",
 			"--from-stage=4", "--trace-ticks=1", "--ticks=%d" % TICKS,
 			"--presentation-draws=%d" % (17 if arm == 1 else 0)]}], 180.0)
 		var result: Dictionary = results[0]
 		var errors: Array = ChildRuns.summary(result)["errors"]
 		t.check("arm %d completed" % arm, result["code"] == 0 and not result["timed_out"] and errors.is_empty(),
 			"exit %s, timeout %s, errors %s" % [result["code"], result["timed_out"], errors])
-		var rows := _trace_rows(FileAccess.get_file_as_string(folder.path_join("trace-11.ndjson")), "arm %d" % arm, t)
+		var rows := _trace_rows(FileAccess.get_file_as_string(folder.path_join("trace-33.ndjson")), "arm %d" % arm, t)
 		t.eq("arm %d fixed ticks" % arm, rows.size(), TICKS)
 		var fingerprint := []
 		var enemies_seen := false

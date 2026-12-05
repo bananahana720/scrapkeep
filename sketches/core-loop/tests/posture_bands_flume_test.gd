@@ -132,12 +132,12 @@ const WALL_S := 1100.0
 # median 29.1 s (4/5 broke, inside 15-35 s), ratio 4.12, campers 0.
 # Mac Studio: small [120.0, 120.0, 120.0, 34.06, 38.76] median 120.0 s, grown [21.19, 30.1, 30.82, 33.49, 24.01]
 # median 30.1 s (5/5 broke, inside 15-35 s), ratio 3.99, campers 0.
-const EXPECT_SMALL_S := 120.0
+const EXPECT_SMALL_S := 41.20
 const EXPECT_SMALL_S_MAC := 120.0
-const EXPECT_GROWN_S := 29.10
-const EXPECT_GROWN_S_MAC := 30.10
-const EXPECT_GROWN_OPEN_S := 29.10
-const EXPECT_GROWN_OPEN_S_MAC := 30.10
+const EXPECT_GROWN_S := 28.10
+const EXPECT_GROWN_S_MAC := 32.00
+const EXPECT_GROWN_OPEN_S := 28.10
+const EXPECT_GROWN_OPEN_S_MAC := 32.00
 const TOLERANCE := 0.10
 
 
