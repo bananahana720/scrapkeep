@@ -896,8 +896,8 @@ print(json.dumps(report))
 `;
 }
 
-const COMMAND_LIMIT_MS = 10 * 60_000;
-const STAGE3_LIMIT_MS = 60 * 60_000;
+export const COMMAND_LIMIT_MS = 10 * 60_000;
+export const STAGE3_LIMIT_MS = 60 * 60_000;
 
 export function runCommand(cmd, args, { timeout = COMMAND_LIMIT_MS, ...options } = {}) {
   const res = spawnSync(cmd, args, {
@@ -920,6 +920,11 @@ export function runCommand(cmd, args, { timeout = COMMAND_LIMIT_MS, ...options }
     );
   }
   return res.stdout;
+}
+
+export function remoteGuarded(opts, command, limitMs) {
+  const lock = `${opts.remoteRoot}/artifacts/local/lyria-work/.remote.lock`;
+  return `flock -n ${JSON.stringify(lock)} timeout -k 30 ${limitMs / 1000 - 60} bash -c '${command.replaceAll("'", "'\\''")}'`;
 }
 
 function listOggFiles(dir) {
@@ -1093,7 +1098,11 @@ function regenerateRemoteStemHashes(opts, env) {
     'cp "$TMP/sketches/core-loop/assets/music_ace/STEMS.sha256" artifacts/local/music_ace_staged/STEMS.sha256',
     'cat "$TMP/sketches/core-loop/assets/music_ace/STEMS.sha256"',
   ].join("\n");
-  const freshHashes = runCommand("ssh", [opts.sshHost, cmd], { env });
+  const freshHashes = runCommand(
+    "ssh",
+    [opts.sshHost, remoteGuarded(opts, cmd, COMMAND_LIMIT_MS)],
+    { env },
+  );
   writeFileSync(path.join(MUSIC_ACE_DIR, "STEMS.sha256"), freshHashes);
   return freshHashes.trim().split("\n").length;
 }
@@ -1335,7 +1344,11 @@ export function runPipeline(opts, deps = {}) {
       "ssh",
       [
         opts.sshHost,
-        `${REMOTE_PYTHON} ${JSON.stringify(remoteScript)} ${JSON.stringify(remoteCfg)}`,
+        remoteGuarded(
+          opts,
+          `${REMOTE_PYTHON} ${JSON.stringify(remoteScript)} ${JSON.stringify(remoteCfg)}`,
+          STAGE3_LIMIT_MS,
+        ),
       ],
       { env, timeout: STAGE3_LIMIT_MS },
     );
