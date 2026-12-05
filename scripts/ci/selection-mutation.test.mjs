@@ -321,13 +321,14 @@ test("selection mutation proof: a change to each part the bot driver preloads ru
   assert.deepEqual(missing, []);
 });
 
-test("selection mutation proof: a change to the bot tree picker runs the four tree-pick tests at tier 0", () => {
+test("selection mutation proof: a change to the bot tree picker runs the five tree-pick tests at tier 0", () => {
   const index = buildIndex(sketchDir);
   assert.ok(index.files.has("tools/bot_tree_picks.gd"));
   const { picked } = selectTests(index, ["tools/bot_tree_picks.gd"]);
   const notTierZero = [
     "tests/late_offer_test.gd",
     "tests/tree_bot_test.gd",
+    "tests/tree_bot_later_seeds_test.gd",
     "tests/bot_cadence_band_test.gd",
     "tests/seed_replay_test.gd",
   ].filter((test) => picked.get(test)?.tier !== 0);
