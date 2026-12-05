@@ -161,6 +161,9 @@ func _run() -> void:
 	PartOffers.answer_nudge_on = false
 	Parts.set_seams({"spawner.extend_cloak": true})
 	Parts.set_opened_items({"strike_pocket": true})
+	var held_run := RefCounted.new()
+	Parts.bind_run(held_run)
+	t.check("the tier binding holds the bound run before reset", Parts._run_ref != null and Parts._run_ref.get_ref() == held_run)
 	WarningBound.test_pad_scale = 0.0
 	WarningBound.test_skip_hazard_merge = true
 	DigScenery.stone_dir = "res://missing_stone/"
@@ -287,6 +290,7 @@ func _run() -> void:
 	t.check("PickQuiet clears holds and restores hud", PickQuiet._holds.is_empty() and PickQuiet._total == 0 and not fake_hud.is_quiet)
 	t.check("Parts resets nudges, seams and opened_items", PartOffers.maker_nudge_on and PartOffers.answer_nudge_on
 		and Parts.seams.is_empty() and Parts.opened_items.is_empty())
+	t.check("the tier binding clears on reset", Parts._run_ref == null)
 	t.check("WarningBound resets test overrides", is_equal_approx(WarningBound.test_pad_scale, 1.0) and not WarningBound.test_skip_hazard_merge)
 	t.check("DigScenery resets all three dirs", DigScenery.stone_dir == DigScenery.STONE_DIR
 		and DigScenery.mech_dir == DigScenery.MECH_DIR and DigScenery.cart_dir == DigScenery.CART_DIR)
