@@ -1874,6 +1874,12 @@ test("nodeTestsForPaths: a park prop recipe or file faces the far-mesh fault che
     ["scripts/budget-audit.test.mjs"],
   );
   assert.deepEqual(nodeTestsForPaths(["src/world/park/park_dam.json", "src/game.gd"]), []);
+  for (const file of [
+    "docs/park/props/a.md",
+    "../../docs/park/props/a.md",
+    "x/assets/models/park/props/dam/a_lod2.glb",
+  ])
+    assert.deepEqual(nodeTestsForPaths([file]), [], file);
 });
 
 test("nodeTestsForPaths: a formal model page, a Python meter and the special cue table face the Node test that reads them", () => {
@@ -1886,8 +1892,16 @@ test("nodeTestsForPaths: a formal model page, a Python meter and the special cue
     "tools/ace/package_core_packs.py",
     "tools/ace/package_phase_tracks.py",
     "tools/ace/package_music.py",
+    "tools/ace/package_render_music.py",
     "tools/ace/repage.py",
+    "tools/ace/cut_stingers.py",
     "design-v3/score/check_mix.py",
+    "design-v3/score/check_score.py",
+    "design-v3/sound/evolve.py",
+    "design-v3/sound/cut_loops.py",
+    "tools/blender/anim_pilot_drop.py",
+    "tools/blender/anim_rivet_drop.py",
+    "tools/blender/render_pilot_trio.py",
   ])
     assert.deepEqual(nodeTestsForPaths([file]), ["scripts/music/python-meters.test.mjs"], file);
   assert.deepEqual(nodeTestsForPaths(["src/combat/special_cues.gd"]), [
@@ -1897,10 +1911,13 @@ test("nodeTestsForPaths: a formal model page, a Python meter and the special cue
   for (const file of [
     ".agents/skills/scrapkeep-verify-formal/SKILL.md",
     "sketches/core-loop/.agents/skills/scrapkeep-verify-formal/references/coverage.md",
-    "tools/ace/cut_stingers.py",
+    "tools/ace/repage_test.py",
+    "tools/ace/package_render_music_test.py",
     "tools/ace/repage.py.bak",
     "sketches/core-loop/tools/ace/repage.py",
     "x/design-v3/score/check_mix.py",
+    "design-v3/sound/radio-briefs/build_hybrid.py",
+    "tools/blender/compose_pilot_reactions.py",
     "src/combat/special_cues.gd.uid",
     "x/src/combat/special_cues.gd",
   ])
