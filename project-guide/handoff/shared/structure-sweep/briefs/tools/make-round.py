@@ -117,7 +117,7 @@ NODE_CHECKS = (
 
 GODOT_CHECKS = (
     "Start every shell line with `export PATH=/opt/homebrew/bin:$PATH GODOT_BIN=\"$HOME/Applications/Godot_4.7.2.app/Contents/MacOS/Godot\"`, and run Godot only with `HOME` set to a scratch folder under `artifacts/local/` as the rules page says. "
-    "After your last commit make one call of `npm run sketch:fast -- --base {base}`; it picks tests from the changed files and may wait several minutes for a machine slot before it starts: wait for it, and make one call rather than several. "
+    "After your last commit make one call of `npm run sketch:fast -- --base {base}`; it picks tests from the changed files and may wait several minutes for a machine slot before it starts: wait for it, and make one call rather than several. If you merged a newer gate tip, use that tip's full SHA as `--base` in this call and in every other check instead. "
     "Then `npm run sketch:lint`, `npm test`, `npm run lint:js` and `npm run check:docs`. Known failures that are not yours: `tests/slice1_patch_and_w1_craft_test.gd` and `tests/stage_modifier_test.gd` are red on `main` on this machine; rerun any other red alone before you call it red, and call a red old only when it is red on `main`, not when it is red on the integration branch. "
     "When you change or add a script under `sketches/core-loop/src` or `tools`, the call above also picks every test that scans whole folders through `tests/support/source_scan.gd` (`tests/profile_purity_test.gd` among them), so you need no second call for those."
 )
@@ -151,6 +151,8 @@ for unit, u in UNITS.items():
         assert not ("red on the base" in seg and "same commit" not in seg), f"{unit}: commit {pin.group(1)} is a pin shown red on the base in a commit of its own; a pin that fails on the base goes in the same commit as the change that makes it pass"
     home = re.search(r"/(?:Users|home)/[A-Za-z0-9._-]+/", text)
     assert not home, f"{unit}: names a local home folder ({home.group(0) if home else ''}); briefs are pushed, so name a repo file or say 'your real home folder'"
+    for typed in re.finditer(r"`((?:git|npm|node|sh|python3|npx) [^`]*)`", text):
+        assert "${" not in typed.group(1) and "$(" not in typed.group(1), f"{unit}: `{typed.group(1)}` uses a shell variable or command substitution on the writer's shell line; write the value out or use a script file"
     for typed in re.finditer(r"`([^`]*)`", text):
         cmd = typed.group(1)
         assert not (cmd.startswith(("echo $!", "nohup ")) and not cmd.endswith(".pid")), f"{unit}: `{cmd}` is a background start or a shell variable typed on the writer's shell line; put it in a script file under artifacts/local/ that writes a .pid file"
