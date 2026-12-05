@@ -199,6 +199,11 @@ func _game() -> void:
 			var tell: AudioStreamPlayer3D = s.wall.get_node_or_null("FindTell")
 			var reach: float = Secrets.RADIO_HEAR_M if f["kind"] == "radio" else Secrets.DRIP_HEAR_M
 			_t.check("%s is heard to %.0f m" % [id, reach], tell != null and tell.autoplay and is_equal_approx(tell.max_distance, reach))
+			var sound := "find_radio" if f["kind"] == "radio" else "find_drip"
+			_t.check("%s plays its bank loop on SFX at its trim" % id, tell != null and tell.bus == &"SFX"
+				and is_equal_approx(tell.volume_db, SfxBank.trim_db(sound)) and is_equal_approx(tell.unit_size, reach * 0.25)
+				and tell.stream == SfxBank.loop_stream(sound),
+				str(tell) if tell == null else "bus %s, %.2f dB, unit %.2f" % [tell.bus, tell.volume_db, tell.unit_size])
 			if f["kind"] == "radio":
 				_t.check("%s raises its aerial" % id, s.get_node_or_null("FindAerial") != null)
 			else:

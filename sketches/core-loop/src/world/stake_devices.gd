@@ -4,10 +4,8 @@ const Fabricators := preload("res://src/build/fabricators.gd")
 const HullMark := preload("res://src/core/hull_mark.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 const Parts := preload("res://src/build/parts.gd")
-const EventKinds := preload("res://src/core/event_kinds.gd")
 const PropMeshes := preload("res://src/presentation/craft_prop_meshes.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
-const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 
 
 const KINDS := {
@@ -24,7 +22,6 @@ const WARD_RADIUS_BONUS := 1.5
 
 const OWNERS := ["gamble", "kindness"]
 const KINDNESS_FACT := "kindness_offered"
-const KINDNESS_CHIME := "mind_wrong_"
 const KINDNESS_GLOW := 1.0
 const KINDNESS_PULSE := 2.6
 const PULSE_S := 0.6
@@ -344,12 +341,6 @@ func _offer_made() -> void:
 	var at := reach_point()
 	if ctx != null and ctx.get("events") != null:
 		ctx.events.world_fact.emit(KINDNESS_FACT, at)
-	var motif := ""
-	if ctx != null and ctx.run != null and ctx.run.class_def != null:
-		motif = String(ctx.run.class_def.motif)
-	var audio = ctx.audio() if ctx != null else null
-	if EventKinds.world_row(KINDNESS_FACT).is_empty() and audio != null and SfxBank.has_recipe(KINDNESS_CHIME + motif):
-		audio.play_at("world_fact", at, 0.0, 1.0, "SFX", KINDNESS_CHIME + motif)
 	_swell()
 
 

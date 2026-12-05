@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
+const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const T := preload("res://tests/support/t.gd")
 
 class Ball extends RefCounted:
@@ -142,6 +143,14 @@ func _lobber() -> void:
 	_t.check("BC-2 rim stays off for the ball that cannot", not late,
 		"%.2f s to the landing point against %.2f s of flight left; rim lit %s, pings %d" % [late_ratio, shell.flight - shell._age, late, 0])
 	_t.check("BC-2 one rising ping when the rim first lights", shell.pings == 1, "pings %d, sound %s" % [shell.pings, shell.RIM_PING])
+	var players: Array = shell.find_children("*", "AudioStreamPlayer3D", true, false)
+	var ping: AudioStreamPlayer3D = players[0] if players.size() == 1 else null
+	_t.check("BC-2 the ping is one bank player on SFX at its trim with the engine's reach",
+		ping != null and ping.stream == SfxBank.stream(shell.RIM_PING) and ping.bus == &"SFX"
+		and is_equal_approx(ping.volume_db, SfxBank.trim_db(shell.RIM_PING) + shell.RIM_PING_DB)
+		and is_equal_approx(ping.unit_size, 10.0) and is_zero_approx(ping.max_distance),
+		"players %d" % players.size() if ping == null else "bus %s, %.2f dB, unit %.2f, max %.2f, bank stream %s"
+		% [ping.bus, ping.volume_db, ping.unit_size, ping.max_distance, ping.stream == SfxBank.stream(shell.RIM_PING)])
 	ball.at = to + Vector3(-40.0, 0.0, 0.0)
 	shell._step_rim(0.016)
 	_t.check("BC-1 lobber rim off again once the ball falls behind", not shell.rim_visible(), "rim %s" % shell.rim_visible())
