@@ -36,15 +36,15 @@ The shells (`world_one/shell_<id>.glb`) carry no animations (parsed: 0 animation
 
 **The router.** `_connect_pilot_events()` in `hero_assets.gd` connects every bus signal that has a row through one of six handlers, `_pilot_event_0` to `_pilot_event_5` in `hero_assets.gd`, picked by the signal's argument count, and warns once for a signal with six or more. Each handler feeds `_on_pilot_event()` in `hero_assets.gd`, which calls `react()` in `hero_assets.gd` for every player. `react()` drops rows marked `pending` and rows that fail `arg_matches()` in `pilot_reactions.gd`, which compares one signal argument with the row's `arg` (`slot_cast` plays `cast_special` only for the special slot). A new clip wins only with a strictly higher priority, and cooldowns are kept per resolved clip, not per row (`_react_row()` in `hero_assets.gd`). A row that loses on priority near the end of the current clip may take the one queue slot (`_offer_queue()` in `hero_assets.gd`). Rows may carry a `blend`. A zero blend stays zero unless it cuts a one-shot that is not a base or rest clip; then it rises to 0.05 s (`_play()` and `INTERRUPT_BLEND` in `hero_assets.gd`). A row may name a per-class clip through `class_clips` (`clip_for()` in `pilot_reactions.gd`); no row uses it today.
 
-**The seat is a base loop.** When a clip finishes, `_pilot_finished()` in `hero_assets.gd` hands a clip that ends on the ride pose to `ult_recover` if the set piece is not riding (`ENDS_ON_RIDE` and `RECOVER` in `pilot_reactions.gd`), else plays the queued clip, else seats the pilot. Seating is `_to_base()`: it plays `BASES.flight` while `_riding()`, else `BASES.idle`, at `BASE_BLEND` (`BASES` and `BASE_BLEND` in `pilot_reactions.gd`; `_to_base()` and `_riding()` in `hero_assets.gd`). With neither clip it warns once, then uses `_play_rest()` in `hero_assets.gd` after a finished clip, and otherwise stops the animator and resets the bones. Previews seat with `seat_idle()` in `pilot_reactions.gd`, which serves `fit_worn_into()` in `hero_assets.gd` and `seat_pilot()` in `class_preview.gd`.
+**The seat is a base loop.** When a clip finishes, `_pilot_finished()` in `hero_assets.gd` hands a clip that ends on the ride pose to `ult_recover` if the set piece is not riding (`ENDS_ON_RIDE` and `RECOVER` in `pilot_reactions.gd`), else plays the queued clip, else seats the pilot. Seating is `_to_base()`: it plays `BASES.flight` while `_riding()`, else `BASES.idle`, at `BASE_BLEND` (`BASES` and `BASE_BLEND` in `pilot_reactions.gd`; `_to_base()` and `_riding()` in `hero_assets.gd`). With no usable base clip it warns once, then uses `_play_rest()` in `hero_assets.gd` after a finished clip, and otherwise stops the animator and resets the bones. Previews seat with `seat_idle()` in `pilot_reactions.gd`, which serves `fit_worn_into()` in `hero_assets.gd` and `seat_pilot()` in `class_preview.gd`.
 
 **Clips are used in two other places.** The rescue cage plays `slump`, `heave` and `big_cheer` on the caged pilot directly (`_visual_state()` in `rescue_site.gd`), and once its pilot is freed it plays `unlock`, then `idle_loop` (`UNLOCK_CLIP` and `IDLE_CLIP` in `rescue_site.gd`). The class card seats its preview pilot as above.
 
 **Mecha motion is code.** The Core, the lattice, rolls with the ball because it sits under the rolling mesh (`fit_shell_into()` in `hero_assets.gd`). The Pod turns to the heading above 1.5 m/s (`POD_TURN_SPEED` and `_steer_pod()` in `hero_assets.gd`). When Gyro has a GyroInner child, `counter_tilt()` in `hero_assets.gd` tilts the gimbal against the lattice; without one, the Gyro hoop spins about its side axis at speed / 0.98 rad/s (`_steer_pod()` in `hero_assets.gd`). Kest's vanes open while gliding (`_steer_pod()` in `hero_assets.gd`). Each fitted pilot also gets a `MechaMotion` (`src/presentation/mecha_motion.gd`) that moves the cockpit controls and the machinery rows of the pilot's pose table (section 5).
 
-**Four build routes, no shared one.** Section 4.1 lists them. Rivet, Sable and Kest share `anim_pilot_drop.py` and `anim_pilot_reactions.py`; Tarn, Tally and the Cannon each have their own.
+**One route for new clips.** `tools/blender/pilot_clips.py` builds every new clip from the pilot's pose table (section 4.2), while the seven kept clips stay on the four older routes that section 4.1 lists. Rivet, Sable and Kest share `anim_pilot_drop.py` and `anim_pilot_reactions.py`; Tarn, Tally and the Cannon each have their own.
 
-**Tests that pin the set.** `check_assets()` in `pilot_reactions_test.gd` requires every roster clip in every GLB, a loop only under a `_loop` name, and bone tracks only, and it skips `RESET`. `run_policy()` in `pilot_reactions_test.gd` requires a finished clip to hand back to `idle_loop`, or to stop seated in a GLB without one. `_rig()` in `pilot_tarn_asset_test.gd` pins exactly the seven one-shots plus `idle_loop`. `check_rig()` in `pilot_cannon_asset_test.gd` pins the same eight, and `_pilot()` in `pilot_tally_asset_test.gd` pins the full roster and its `_loop` suffix rule. The Rivet, Sable and Kest shell tests check only for missing clips (`world_one_shell_rivet_test.gd` `_check_rig()`, `world_one_shell_sable_test.gd` `_check_rig()` and `world_one_shell_kest_test.gd` `_check_rig()`), so extra clips pass there.
+**Tests that pin the set.** `check_assets()` in `pilot_reactions_test.gd` requires the seven kept clips plus every new clip the pilot's pose table lists (`required_for()` in `pilot_clip_trigger.gd`): all eleven for Rivet, Kest and Tally, and only `idle_loop` for Sable, Tarn and the Cannon, whose tables set `"partial": true`. It also requires a loop only under a `_loop` name, and bone tracks only, and it skips `RESET`. `run_policy()` in `pilot_reactions_test.gd` requires a finished clip to hand back to `idle_loop`, or to stop seated in a GLB without one. `_rig()` in `pilot_tarn_asset_test.gd` pins exactly the seven one-shots plus `idle_loop`. `check_rig()` in `pilot_cannon_asset_test.gd` pins the same eight, and `_pilot()` in `pilot_tally_asset_test.gd` pins the full roster and its `_loop` suffix rule. The Rivet, Sable and Kest shell tests check only for missing clips (`world_one_shell_rivet_test.gd` `_check_rig()`, `world_one_shell_sable_test.gd` `_check_rig()` and `world_one_shell_kest_test.gd` `_check_rig()`), so extra clips pass there.
 
 **Five traps the P-E units met.**
 
@@ -140,12 +140,12 @@ Pose stories stay in each sheet's section 6. Pilot-specific limits the clip auth
 
 | Pilot | Limit | Source |
 | --- | --- | --- |
-| Sable | One wrench in the right hand; whole-ear hinges; tail through `tail.01` and `tail.02` | `anim_pilot_reactions.py:61`, `:127-128`, `:177-179` |
-| Rivet | Visor flip only in `class_up` and `unlock`; claws through `curl.R/L` | `design-v3/pilots/rivet.md:283` |
-| Kest | Wings are the arm chain (no wing bones); the preen contact check stays | `design-v3/pilots/kest.md:365`, `anim_pilot_drop.py:139-146` |
-| Tarn | The face never snarls; claws carry the aggression | `design-v3/pilots/tarn.md:326` |
-| Tally | The ledger stays on `spine_01`; zero ledger-to-arm intersections | `pilot_tally.py:9`, `:596` |
-| Cannon | Rigid cast: every bone scale stays 1, so no squash; lenses static | `pilot_cannon.py:301-302`, `:384` |
+| Sable | One wrench in the right hand; whole-ear hinges; tail through `tail.01` and `tail.02` | `NOTES` and `pose()` in `anim_pilot_reactions.py` |
+| Rivet | Visor flip only in `class_up` and `unlock`; claws through `curl.R/L` | `design-v3/pilots/rivet.md` section 6 |
+| Kest | Wings are the arm chain (no wing bones); the preen contact check stays | `design-v3/pilots/kest.md` section 6; `check()` in `anim_pilot_drop.py` |
+| Tarn | The face never snarls; claws carry the aggression | `design-v3/pilots/tarn.md` section 6 |
+| Tally | The ledger stays on `spine_01`; zero ledger-to-arm intersections | the docstring and `verify_motion()` of `pilot_tally.py` |
+| Cannon | Rigid cast: every bone scale stays 1, so no squash; lenses static | `pose()`, `check()` and `OBSERVATIONS` in `pilot_cannon.py` |
 
 ### 1.3 How the chains read
 
@@ -213,10 +213,10 @@ Until PE-0 the seated pose was a bone reset. An idle loop replaced it, and every
 
 | Pilots | Scripts | Pose source | Keys | Checks before export |
 | --- | --- | --- | --- | --- |
-| Rivet, Sable, Kest | `anim_pilot_drop.py`, then `anim_pilot_reactions.py` | `drop_land`: `<pilot>-drop-poses.json`, 16 rows of full 25-bone snapshots with an image SHA-256 and an observation each (`anim_pilot_drop.py:86-108`), retimed by `pilot_drop_timing.py`. The six reactions: per-pilot branches in `pose()` (`anim_pilot_reactions.py:89-198`), keys at `:22-29` | Bezier, auto-clamped; `wince` linear (`:270-276`) | pelvis drift, neutral endpoints (`:279-298`) |
-| Tarn | `pilot_tarn.py`, `anim_tarn.py` | a 10-number row per key: torso height and pitch, head nod and yaw, shoulder lift, both wrist targets, ear, tail, jaw (`anim_tarn.py:32-78`) | smoothstep between keys (`:98-99`), baked every frame, linear (`:146-159`) | 0.98 m clearance, pelvis drift, fixed grips, neutral ends (`:161-189`) |
-| Tally | `pilot_tally.py` | `pose()` branches (`:391-467`) | linear; planted hands baked per frame (`:507-533`) | adds zero ledger-to-arm intersections (`:553-602`) |
-| Cannon | `pilot_cannon.py` | `pose()` branches (`:254-302`) | linear; planted hands baked per frame (`:330-351`) | scale stays 1; grip error under 1 mm (`:382-387`) |
+| Rivet, Sable, Kest | `anim_pilot_drop.py`, then `anim_pilot_reactions.py` | `drop_land`: `<pilot>-drop-poses.json`, 16 rows of full 25-bone snapshots with an image SHA-256 and an observation each (`author_table()` in `anim_pilot_drop.py`), retimed by `pilot_drop_timing.py`. The six reactions: per-pilot branches in `pose()` in `anim_pilot_reactions.py`, keys in `KEYS` | Bezier, auto-clamped; `wince` linear (`author()` in `anim_pilot_reactions.py`) | pelvis drift, neutral endpoints (`author()` in `anim_pilot_reactions.py`) |
+| Tarn | `pilot_tarn.py`, `anim_tarn.py` | a 10-number row per key: torso height and pitch, head nod and yaw, shoulder lift, both wrist targets, ear, tail, jaw (`REST` and `POSES` in `anim_tarn.py`) | smoothstep between keys (`lerp_pose()` in `anim_tarn.py`), baked every frame, linear (`animate_and_export()` in `anim_tarn.py`) | 0.98 m clearance, pelvis drift, fixed grips, neutral ends (`animate_and_export()` in `anim_tarn.py`) |
+| Tally | `pilot_tally.py` | branches in `pose()` in `pilot_tally.py` | linear; planted hands baked per frame (`animate()` in `pilot_tally.py`) | adds zero ledger-to-arm intersections (`verify_motion()` in `pilot_tally.py`) |
+| Cannon | `pilot_cannon.py` | branches in `pose()` in `pilot_cannon.py` | linear; planted hands baked per frame (`actions()` in `pilot_cannon.py`) | scale stays 1; grip error under 1 mm (`check()` in `pilot_cannon.py`) |
 
 The pose JSON tables exist only for `drop_land` (`tools/blender/{rivet,sable,kest}-drop-poses.json`, 104 to 128 KB each, 16 rows). Every other clip lives as code.
 
@@ -224,17 +224,17 @@ The pose JSON tables exist only for `drop_land` (`tools/blender/{rivet,sable,kes
 
 **Reference, pose table, Blender action, export.** The seven stay on their own routes and are never re-posed.
 
-1. **Reference.** The pilot sheet's section 6 pose story is the default source, the way `brace` and `heave` were authored from a written brief (`anim_pilot_reactions.py:256-257`). An image is optional: one motion sheet per pilot, eleven panels, made by the current concept route and pinned by SHA-256 in the table. Images guide gestures, never rig dimensions (`anim_tarn.py:3-4`).
+1. **Reference.** The pilot sheet's section 6 pose story is the default source, the way `brace` and `heave` were authored from a written brief (`author()` in `anim_pilot_reactions.py`). An image is optional: one motion sheet per pilot, eleven panels, made by the current concept route and pinned by SHA-256 in the table. Images guide gestures, never rig dimensions (the docstring of `anim_tarn.py`).
 2. **Pose table.** `src/presentation/clips/<pilot>.json`, one file per pilot, so six units never edit the same file. It lives under `src/` because the game reads it too (the mecha motion code reads contact frames), following `src/world/reach_routes.json` (`ROUTES` and `load_routes()` in `set_dressing.gd`). Format in 4.3.
 3. **Blender action.** `tools/blender/pilot_clips.py` (new, unit PE-0) opens the pilot's base scene, which already holds the rig, the meshes and the seven actions. It adds one action per table clip, baked every frame, with linear keys. It runs the same checks as the verifier before export.
 4. **Export.** It exports all actions with the exact exporter arguments of that pilot's own route (table below), so the seven re-export from unchanged actions and the mesh bytes keep their attributes. Trap (PE-0b, 2026-10-11): a Rivet, Sable or Kest base scene older than `brace` and `heave` lacks those two kept clips, so the builder resamples them from `--baseline` and prints `PILOT_CLIPS_RESTORE <pilot> <clip> <baseline>`; check 16 still guards their values. Trap (PE round 2, 2026-10-11): Godot's scene importer strips a `_loop` suffix from clip names while name suffixes are on, so `idle_loop` would import as `idle`. The six `assets/models/pilot_<pilot>_anim.glb.import` files are committed (a `.gitignore` negation, like the texture imports) with `nodes/use_name_suffixes=false` and `idle_loop` and `ult_ride_loop` set to loop. A Blender rebuild leaves them alone; `tests/pilot_reactions_test.gd` fails if one loses either setting.
 
 | Pilot | Base scene | How a unit gets it | Exporter arguments |
 | --- | --- | --- | --- |
-| Rivet, Sable, Kest | `<pilot>-reactions.blend` (saved by `anim_pilot_reactions.py:315`) | copy from the main checkout's workspace (trap 4) into the unit's scratch; read only at the source | `anim_pilot_reactions.py:311-314`; no `canonical_indices` |
-| Tarn | `artifacts/local/dress-preview/PTA/pilot_tarn.blend` (`anim_tarn.py:210`) | run `pilot_tarn.py -- --out <scratch>/pilot_tarn_anim.glb` (`pilot_tarn.py:232-253`) | `anim_tarn.py:197-202`, vertex colour `ACTIVE`, then `canonical_indices` |
-| Tally | `artifacts/local/dress-preview/PTL/tally-rig.blend` (`pilot_tally.py:31`, `:722`) | run `pilot_tally.py -- --out <scratch>/pilot_tally_anim.glb` | `pilot_tally.py:545-550`, `ACTIVE`, `export_extras=False`, then `canonical_indices` |
-| Cannon | `artifacts/local/dress-preview/PCN/pilot_cannon-rig.blend` (`pilot_cannon.py:492`) | run `pilot_cannon.py -- --no-shell` (the flag PE-0 adds; trap 3) | `pilot_cannon.py:403-407`, then `canonical_indices` |
+| Rivet, Sable, Kest | `<pilot>-reactions.blend` (saved by `author()` in `anim_pilot_reactions.py`) | copy from the main checkout's workspace (trap 4) into the unit's scratch; read only at the source | the pilot's row of `EXPORT_ROUTES` in `pilot_clips.py`; `canonical_indices` only on a polished mesh |
+| Tarn | `artifacts/local/dress-preview/PTA/pilot_tarn.blend` (`animate_and_export()` in `anim_tarn.py`) | run `pilot_tarn.py -- --out <scratch>/pilot_tarn_anim.glb` (`main()` in `pilot_tarn.py`) | the `tarn` row of `EXPORT_ROUTES` in `pilot_clips.py`, vertex colour `ACTIVE`, then `canonical_indices` |
+| Tally | `artifacts/local/dress-preview/PTL/tally-rig.blend` (`PREVIEW` and `main()` in `pilot_tally.py`) | run `pilot_tally.py -- --out <scratch>/pilot_tally_anim.glb` | the `tally` row of `EXPORT_ROUTES` in `pilot_clips.py`, `ACTIVE`, `export_extras=False`, then `canonical_indices` |
+| Cannon | `artifacts/local/dress-preview/PCN/pilot_cannon-rig.blend` (`main()` in `pilot_cannon.py`) | run `pilot_cannon.py -- --no-shell` (the flag PE-0 adds; trap 3) | the `cannon` row of `EXPORT_ROUTES` in `pilot_clips.py`, then `canonical_indices` |
 
 ### 4.3 The pose table format
 
@@ -272,31 +272,31 @@ The pose JSON tables exist only for `drop_land` (`tools/blender/{rivet,sable,kes
 }
 ```
 
-**Partial tables (2026-10-18).** A table sets `"partial": true` to ship only the roles listed under `clips`; the verifier and `tests/support/pilot_clip_trigger.gd required_for` then require the seven kept clips plus those roles, not all eleven. Tarn's table lists `idle_loop` only. Sable and Cannon's idle tables wait in `src/presentation/clips/pending/` (a file there is inert: the game, verifier and tests read only `clips/<pilot>.json`) until their GLBs are exported; moving the file up is part of that export.
+**Partial tables (2026-10-18).** A table sets `"partial": true` to ship only the roles listed under `clips`; the verifier and `required_for()` in `pilot_clip_trigger.gd` then require the seven kept clips plus those roles, not all eleven. Tarn's, Sable's and the Cannon's tables are partial and list only `idle_loop`.
 
 **The pose vocabulary.** A field left out of a key means its rest value. Angles in degrees, distances in metres, in Pod space with Blender axes (+Z up, +Y forward, +X anatomical right, `PILOT-RIG.md` "Import").
 
 | Field | Drives | Precedent |
 | --- | --- | --- |
-| `torso.height` | spine scale; 1 is rest. Refused when `torso_scale` is false (the Cannon) | `anim_tarn.py:116-119` |
-| `torso.pitch`, `.yaw`, `.roll` | split 55/45 over `spine_01` and `spine_02` | `anim_tarn.py:114-115` |
+| `torso.height` | spine scale; 1 is rest. Refused when `torso_scale` is false (the Cannon) | `pose()` in `anim_tarn.py` |
+| `torso.pitch`, `.yaw`, `.roll` | split 55/45 over `spine_01` and `spine_02` | `pose()` in `anim_tarn.py` |
 | `pelvis.pitch`, `.roll`, `.yaw` | optional XYZ rotation on `pelvis`, in degrees; head stays fixed | section 1; `pilot_clips.apply` |
-| `head.pitch`, `.yaw`, `.roll` | `head` | `anim_pilot_reactions.py:181` |
-| `neck.drop` | `neck` location z | `anim_pilot_drop.py:50` |
-| `shoulder.lift` | `shoulder.R/L` location z | `anim_tarn.py:125` |
-| `hand.R`, `hand.L` | `{"at": [x, y, z]}` or `{"control": name, "offset": [x, y, z]}`, solved by the pilot's arm solver | `anim_rivet_drop.solve_arm`; Tally's `solve_tally_arm` (`pilot_tally.py:361-390`) |
-| `wrist.R`, `wrist.L` | world hand rotation | `world_hand`, `anim_tarn.py:137` |
-| `curl.R`, `curl.L` | claw or finger curl | `anim_pilot_reactions.py:189-195` |
-| `ears`, `tail`, `jaw`, `crest`, `goggles` | the matching bones; ears mirror their yaw; `tail.02` takes -0.55 of `tail.01` | `anim_tarn.py:121-126` |
-| `tool.R` | Sable's wrench | `anim_pilot_drop.py:82-83` |
-| `root` | `[x, y, z]` location; `unlock` only | `PILOTS.md:67` |
-| `note` | one concrete observation per key, as every route records | `anim_pilot_reactions.py:30-82` |
+| `head.pitch`, `.yaw`, `.roll` | `head` | `pose()` in `anim_pilot_reactions.py` |
+| `neck.drop` | `neck` location z | `body()` in `anim_pilot_drop.py` |
+| `shoulder.lift` | `shoulder.R/L` location z | `pose()` in `anim_tarn.py` |
+| `hand.R`, `hand.L` | `{"at": [x, y, z]}` or `{"control": name, "offset": [x, y, z]}`, solved by the pilot's arm solver | `anim_rivet_drop.solve_arm`; Tally's `solve_tally_arm()` in `pilot_tally.py` |
+| `wrist.R`, `wrist.L` | world hand rotation | `world_hand`, in `pose()` in `anim_tarn.py` |
+| `curl.R`, `curl.L` | claw or finger curl | `pose()` in `anim_pilot_reactions.py` |
+| `ears`, `tail`, `jaw`, `crest`, `goggles` | the matching bones; ears mirror their yaw; `tail.02` takes -0.55 of `tail.01` | `pose()` in `anim_tarn.py` |
+| `tool.R` | Sable's wrench | `sable_pose()` in `anim_pilot_drop.py` |
+| `root` | `[x, y, z]` location; `unlock` only | `PILOTS.md` section 4, "Rig" |
+| `note` | one concrete observation per key, as every route records | `NOTES` in `anim_pilot_reactions.py` |
 
 Clip keys: `end` (end frame), `loop`, `from` and `to` (anchors), `ease` (`smooth` or `linear`; `linear` for impact clips, as `wince` and `brace` are; `spline` for loops that should never dead-stop: a cardinal spline through the keys, tangents from the neighbouring keys, wrapping at a loop's seam, added 2026-10-18 for the Sable, Tarn and Cannon idles), `planted` (hands held at their grip every frame), `contact` (cast and smash clips; frame, hand and control), `preen_frames` (Kest only: the frames where the feather tip meets the beak, measured by check 17), `source`.
 
-`controls` names the shell recipe's `CONTROLS` table: control name to Pod-space position. P-D's shell units write it; PE-0 defines the format. Since PE-0b (2026-10-11) the builder and check 14 read each control from one source, the pilot's shipped shell GLB (`roster.json` `shell`), by walking its `Control.*` and `LapBar.*` nodes up to `Pod` (`tools/blender/pilot_arm.py`). A table's hand-copied `control_points` block is ignored, never trusted. A control the shell lacks resolves to the grips `(±0.32, 0.40, 0.05)` (`anim_tarn.py:19`) and prints `PILOT_CLIPS_STANDIN <pilot> <control>`; the cast clip is re-targeted when P-D ships that control.
+`controls` names the shell recipe's `CONTROLS` table: control name to Pod-space position. P-D's shell units write it; PE-0 defines the format. Since PE-0b (2026-10-11) the builder and check 14 read each control from one source, the pilot's shipped shell GLB (`roster.json` `shell`), by walking its `Control.*` and `LapBar.*` nodes up to `Pod` (`tools/blender/pilot_arm.py`). A table's hand-copied `control_points` block is ignored, never trusted. A control the shell lacks resolves to the grips `(±0.32, 0.40, 0.05)` (`GRIPS` in `anim_tarn.py`) and prints `PILOT_CLIPS_STANDIN <pilot> <control>`; the cast clip is re-targeted when P-D ships that control.
 
-**Baking rules** (in `pilot_clips.py`). Interpolate every field between keys with the clip's ease. Bake every frame and key it linear, so nothing overshoots between inspected keys (the reason `pilot_cannon.py:323` gives). Re-solve planted hands every frame, as `pilot_cannon.py:330-345` and `pilot_tally.py:507-527` do. For a loop, write frame E equal to frame 1. After baking, write a full 25-bone snapshot per key to the evidence folder as `poses.json`, the receipt `anim_pilot_reactions.py:299` keeps.
+**Baking rules** (in `pilot_clips.py`). Interpolate every field between keys with the clip's ease. Bake every frame and key it linear, so nothing overshoots between inspected keys, as `actions()` in `pilot_cannon.py` does. Re-solve planted hands every frame, as `actions()` in `pilot_cannon.py` and `animate()` in `pilot_tally.py` do. For a loop, write frame E equal to frame 1. After baking, write a full 25-bone snapshot per key to the evidence folder as `poses.json`, the receipt that `author()` in `anim_pilot_reactions.py` keeps.
 
 ### 4.4 How a writer adds one clip to one pilot
 
@@ -313,7 +313,7 @@ Run from the repo root (`PILOT-RIG.md` "Reproduce"). Blender 5.2.2, two threads,
    `prlimit --as=12884901888 -- blender --background --threads 2 --python-exit-code 1 --python sketches/core-loop/tools/blender/pilot_clips.py -- <pilot> --base <base.blend> --evidence artifacts/local/alpha/push/w13/clips/<pilot>`
 6. Verify: `prlimit --as=12884901888 -- blender --background --threads 2 --python-exit-code 1 --python sketches/core-loop/tools/blender/verify_pilot_clips.py -- <pilot> --baseline <scratch>/baseline/pilot_<pilot>_anim.glb`. Expect `PILOT_CLIPS: PASS <pilot> 18 clips` and exit 0.
 7. Render its strip on card 1 (section 7.1).
-8. Run the Godot checks: `"$GODOT_BIN" --headless --path sketches/core-loop --script res://tests/pilot_clips_<pilot>_test.gd`, then `pilot_reactions_test.gd` the same way (`GODOT_BIN` or `GODOT` selects your Godot 4.7.2 binary; `tools/coordinator/compile_check.sh:6` defaults `GODOT` to `/home/andrew/.local/share/godot/4.7.2/Godot_v4.7.2-stable_linux.x86_64`).
+8. Run the Godot checks: `"$GODOT_BIN" --headless --path sketches/core-loop --script res://tests/pilot_clips_<pilot>_test.gd`, then `pilot_reactions_test.gd` the same way (`GODOT_BIN` or `GODOT` selects your Godot 4.7.2 binary; `tools/coordinator/compile_check.sh` reads `GODOT`, else asks `scripts/godot-home.mjs --bin` from the repository root).
 9. Fence check: `git diff --name-status` shows only the unit's SCOPE files.
 
 ## 5. Mecha motion: code drives it
@@ -341,7 +341,7 @@ Run from the repo root (`PILOT-RIG.md` "Reproduce"). Blender 5.2.2, two threads,
 | Pedal kick on Shift | Pod > `Control.Pedal.L`, `Control.Pedal.R` | the movement chip's signal | `mecha_motion.gd`, PE-0 | 20 degrees, 0.06 s |
 | Lap bar haul | Pod > `Control.LapBar` | `ultimate_started` to `ultimate_landed` or `ultimate_cancelled` | `mecha_motion.gd`, PE-0 | 25 degrees back |
 
-The weapon gets no pilot clip. At fire rates of 15 to 22 shots a second (Tally, `PILOTS.md:37`) a clip per shot would block every reaction. The yoke trigger squeeze carries it.
+The weapon gets no pilot clip. At fire rates of 15 to 22 shots a second (Tally, `PILOTS.md` section 2) a clip per shot would block every reaction. The yoke trigger squeeze carries it.
 
 **Controls per pilot**, from ROSTER-LOOK's cockpit column (`ROSTER-LOOK.md` section 0.2), its cockpit control rule (section 0.7) and the sheets' pose stories. Section 0.7 sets one layout for all six:
 
@@ -353,7 +353,7 @@ The weapon gets no pilot clip. At fire rates of 15 to 22 shots a second (Tally, 
 
 P-D places the controls and names them `Control.<Name>` in the shell recipe's `CONTROLS`; P-E keys hands to them. Skill names come from `PILOTS.md` section 1.
 
-Shared nodes for all six: `Control.Grip.L` and `Control.Grip.R` on the twin yokes (the forge shell brief's socket names, `tools/asset-forge/kinds/model/brief.shell.md:20`), `Control.LapBar` with hand points `LapBar.L` and `LapBar.R`, and `Control.Pedal.L` and `Control.Pedal.R`.
+Shared nodes for all six: `Control.Grip.L` and `Control.Grip.R` on the twin yokes (`Grip.L` and `Grip.R` in `CONTROLS` in `tools/blender/shell_base.py`), `Control.LapBar` with hand points `LapBar.L` and `LapBar.R`, and `Control.Pedal.L` and `Control.Pedal.R`.
 
 | Pilot | `cast_special`: slot 2, in the bank | `cast_line`: slot 3, in the bank | `ride` anchor: the lap bar | `smash` |
 | --- | --- | --- | --- | --- |
@@ -370,7 +370,7 @@ The pilot hangs directly under Pod (`fit_pilot_into()` in `hero_assets.gd`), so 
 
 ## 6. The reaction-clip verifier
 
-**`tools/blender/verify_pilot_clips.py -- <pilot> --baseline <glb>`**, new in PE-0. It runs on the shipped GLB, not on the Blender scene, so it checks the bytes Godot loads. It reimports the GLB into an empty Blender scene, the way `verify_pilot_drop.py:69-71` does, and samples every clip at half-frame steps.
+**`tools/blender/verify_pilot_clips.py -- <pilot> --baseline <glb>`**, new in PE-0. It runs on the shipped GLB, not on the Blender scene, so it checks the bytes Godot loads. It reimports the GLB into an empty Blender scene, the way `main()` in `verify_pilot_drop.py` does, and samples every clip at half-frame steps.
 
 **Structure, from the GLB's JSON chunk (no Blender needed):**
 
@@ -378,7 +378,7 @@ The pilot hangs directly under Pod (`fit_pilot_into()` in `hero_assets.gd`), so 
 2. Each clip starts at 0 s and lasts the pose table's (E - 1) / 30 s within 1/60 s.
 3. Names ending in `_loop` are exactly the table's loops; no one-shot name starts or ends with `loop` or `cycle` (rule 2.3).
 4. One skin, 25 joints, and the `pilot-v1` hierarchy (`PILOT-RIG.md` "Bone hierarchy").
-5. Tracks target joints only, matching `tests/pilot_reactions_test.gd:53-58`.
+5. Tracks target joints only, matching `check_assets()` in `pilot_reactions_test.gd`.
 6. Mesh primitives keep the baseline's attribute sets (`JOINTS_0`, `WEIGHTS_0`, colour), triangle count and draw count.
 7. Size: GLB at most 1,024 KB; animation data at most 300 KB. (Raised from 640 KB on 18 Oct 2026 for the model polish, tools/blender/POLISH.md: a soft-toy pilot body carries about 6,000 to 7,000 vertices, about 470 KB of mesh.)
 
@@ -387,13 +387,13 @@ The pilot hangs directly under Pod (`fit_pilot_into()` in `hero_assets.gd`), so 
 8. Endpoints match the declared anchors: `rest` is the bind pose within 1e-5 per component; `ride` matches the table's ride pose within 1e-4.
 9. Loops are seamless: frame E equals frame 1 within 1e-5.
 10. Idle and ride amplitude stay inside the caps (section 3, rules 5 and 6), compared with a 1e-5 tolerance for float32 rounding after reimport.
-11. No root motion: the pelvis head stays within 1e-6 of `(0, 0, -0.30)`, as every route checks (`anim_tarn.py:179`). `unlock` alone may move `root`, and it must end at rest.
-12. Clearance: every skinned vertex stays inside 0.98 m, today's limit in all four routes (`anim_pilot_drop.py:129`, `anim_tarn.py:178`, `pilot_tally.py:592`, `pilot_cannon.py:382`). `unlock` is exempt. The receipt also records each clip's maximum radius as the clip envelope (section 10, first risk).
-13. Planted hands stay within 3 mm of their target (Tally's bound, `pilot_tally.py:595`).
+11. No root motion: the pelvis head stays within 1e-6 of `(0, 0, -0.30)`, as every route checks (`animate_and_export()` in `anim_tarn.py`). `unlock` alone may move `root`, and it must end at rest.
+12. Clearance: every skinned vertex stays inside 0.98 m, today's limit in all four routes (`check()` in `anim_pilot_drop.py`, `animate_and_export()` in `anim_tarn.py`, `verify_motion()` in `pilot_tally.py`, `check()` in `pilot_cannon.py`). `unlock` is exempt. The receipt also records each clip's maximum radius as the clip envelope (section 10, first risk).
+13. Planted hands stay within 3 mm of their target (Tally's bound, `verify_motion()` in `pilot_tally.py`).
 14. At each contact frame the named hand is within 10 mm of its control's position, read from the shipped shell GLB through the same lookup the builder uses (`pilot_arm.control`).
-15. Scale: the Cannon keeps every bone scale at 1 within 1e-5 (`pilot_cannon.py:384`); the others stay between 0.7 and 1.4 on any axis.
+15. Scale: the Cannon keeps every bone scale at 1 within 1e-5 (`check()` in `pilot_cannon.py`); the others stay between 0.7 and 1.4 on any axis.
 16. The seven kept clips are unchanged: sampled bone values equal the baseline GLB's within 1e-5.
-17. Pilot extras keep running: Kest's preen contact under 5 mm (`anim_pilot_drop.py:146`) on the retained `drop_land` and at every frame a new clip lists in `preen_frames`, and Tally's zero ledger-to-arm overlaps (`pilot_tally.py:596`) on every half-frame sample of every new clip. The preen is one pose, not a running motion, so a clip without a preen beat lists no `preen_frames` (ruling, 2026-10-11, PE-0b gate).
+17. Pilot extras keep running: Kest's preen contact under 5 mm (`check()` in `anim_pilot_drop.py`) on the retained `drop_land` and at every frame a new clip lists in `preen_frames`, and Tally's zero ledger-to-arm overlaps (`verify_motion()` in `pilot_tally.py`) on every half-frame sample of every new clip. The preen is one pose, not a running motion, so a clip without a preen beat lists no `preen_frames` (ruling, 2026-10-11, PE-0b gate).
 
 **Receipt.** `artifacts/local/alpha/push/w13/clips/<pilot>/verify.json`: the GLB's SHA-256 and bytes, per-clip length, anchors error, loop seam error, amplitude, envelope, grip and contact errors, and a verdict. It prints `PILOT_CLIPS: PASS <pilot> 18 clips` and exits 0, or names the first failure and exits 1.
 
@@ -405,7 +405,7 @@ The pilot hangs directly under Pod (`fit_pilot_into()` in `hero_assets.gd`), so 
 
 ### 7.1 A rendered strip per clip
 
-`tools/blender/render_pilot_clips.py -- <pilot> [--clip <name>]`, new in PE-0. It imports the shipped pilot GLB and the pilot's shell GLB, seats the pilot at identity under Pod (`PILOT-RIG.md` "Import"), and renders from the reimported bytes, as `render_pilot_reactions.py:1` does.
+`tools/blender/render_pilot_clips.py -- <pilot> [--clip <name>]`, new in PE-0. It imports the shipped pilot GLB and the pilot's shell GLB, seats the pilot at identity under Pod (`PILOT-RIG.md` "Import"), and renders from the reimported bytes, as `render_pilot_reactions.py` does.
 
 | Item | Value |
 | --- | --- |
@@ -422,7 +422,7 @@ Run it through the queue:
 
 `sketches/core-loop/tools/coordinator/gpu_queue.sh --gpu 1 --need 3000 --name pe-<pilot>-strips -- blender --background --python-exit-code 1 --python sketches/core-loop/tools/blender/render_pilot_clips.py -- <pilot> --device CUDA`
 
-The queue holds card 1's lock for the run and exports `CUDA_VISIBLE_DEVICES` (`tools/coordinator/README-gpu.md:3-6`). Card 0 stays free for FLUX boards and Terrain3D builds (plan, "How the session runs"). Estimate: 180 strip cells and about 640 video frames per pilot, 10 to 15 minutes on the 3060 (rough estimate, not measured).
+The queue holds card 1's lock for the run and exports `CUDA_VISIBLE_DEVICES` (`tools/coordinator/README-gpu.md`). Card 0 stays free for FLUX boards and Terrain3D builds (plan, "How the session runs"). Estimate: 180 strip cells and about 640 video frames per pilot, 10 to 15 minutes on the 3060 (rough estimate, not measured).
 
 **Blind read.** A fresh verifier sees the eleven new strips of one pilot with the labels cropped and names each clip's role. Two or more wrong names in eleven send the pilot's unit back for one fix round.
 
@@ -434,11 +434,11 @@ The queue holds card 1's lock for the run and exports `CUDA_VISIBLE_DEVICES` (`t
 2. Each new row: emit the real signal with representative arguments (for example `slot_cast.emit("special", <the class's special id>, Vector3.ZERO)`). The playing clip is the row's clip. A filtered-out argument (`slot_cast("line", ...)`) plays nothing.
 3. Every one-shot hands back to `idle_loop`, with every bone at rest on the hand-off frame.
 4. The ultimate chain, with a stub `set_piece_phase`: `ultimate_started` (five arguments) plays `ult_windup`; past 0.34 s in flight the base is `ult_ride_loop`; `player_hit` is refused; `ultimate_peak` plays `ult_strike`, then the ride again; `ultimate_landed` plays `ult_recover`, then `idle_loop`. A strike that ends with the phase idle hands off to `ult_recover`. `ultimate_cancelled("recall")` during the wind-up plays `ult_recover`.
-5. The slam chain through the real `player._on_slammed` (as `tests/pilot_reactions_slam_test.gd:30-31` does): with an enemy in reach, `smash` then `drop_land` then `idle_loop`; with none, `wince` cuts the smash.
+5. The slam chain through the real `player._on_slammed` (as `_run()` in `pilot_reactions_slam_test.gd` does): with an enemy in reach, `smash` then `drop_land` then `idle_loop`; with none, `wince` cuts the smash.
 6. `ult_ready` emitted during `cast_special` waits, then plays when the cast ends.
 7. `heft_class_changed` plays `class_up`; `heft_class_dropped` plays nothing.
 8. On `cast_special`, the shell's `Control.<name>` has moved past half its throw by the contact time plus 0.05 s. A shell without the control prints `SKIP control <name>` and counts it.
-9. Clip playback leaves `body().linear_velocity` and `state.velocity` unchanged (`tests/pilot_reactions_test.gd:149` pattern).
+9. Clip playback leaves `body().linear_velocity` and `state.velocity` unchanged (the pattern of `run_policy()` in `pilot_reactions_test.gd`).
 10. The class card plays `unlock` on the first focus of a fresh profile, then `idle_loop`; a second focus plays only `idle_loop`.
 11. The test states its expected check count and fails on any other count, so an empty run cannot pass.
 
@@ -460,10 +460,10 @@ The queue holds card 1's lock for the run and exports `CUDA_VISIBLE_DEVICES` (`t
 ### PE-0: clip framework
 
 - **SCOPE.** `src/presentation/pilot_reactions.gd` (the new rows; row keys `blend`, `arg` as `[index, value]` in place of the unused `near_arg`, and `queue` in seconds; a `BASES` table). `src/presentation/hero_assets.gd` (`_pilot_event_5`; `react()` reads the new keys; `_to_base` replaces `_seat_pilot`; the anchor hand-off; the queue slot; the null-animator guard; calls into the mecha motion code). `src/presentation/mecha_motion.gd` (new). `src/presentation/clips/roster.json` (new). `src/ui/class_preview.gd` (idle and first-focus unlock). `src/world/rescue_site.gd` (unlock when spent). `src/core/run_log.gd` (the `pilot_clips` row). `tools/blender/pilot_clips.py`, `verify_pilot_clips.py`, `render_pilot_clips.py` (new). `tools/blender/pilot_cannon.py` (the `--no-shell` flag only). `tests/support/pilot_clip_trigger.gd`, `tests/pilot_clips_policy_test.gd` (new). `tests/pilot_reactions_test.gd` (re-pin, below).
-- **Rows go live at once.** `react()` already refuses a clip the GLB lacks (`_react_row()` in `hero_assets.gd`), so a pilot without the new clips simply does not react, as today. `pilot_reactions_test.gd:47` is re-pinned with a dated header: a pilot whose `src/presentation/clips/<pilot>.json` exists must carry all 18 clips; a pilot without one must carry the seven. `:52` allows loops only for names ending in `_loop`; `:131` expects `idle_loop` playing after a clip when the GLB has it.
+- **Rows go live at once.** `react()` already refuses a clip the GLB lacks (`_react_row()` in `hero_assets.gd`), so a pilot without the new clips simply does not react, as today. The clip count in `check_assets()` in `pilot_reactions_test.gd` is re-pinned with a dated header: a pilot whose `src/presentation/clips/<pilot>.json` exists must carry all 18 clips; a pilot without one must carry the seven. Its loop check allows loops only for names ending in `_loop`; `run_policy()` in `pilot_reactions_test.gd` expects `idle_loop` playing after a clip when the GLB has it.
 - **ACCEPTANCE.**
   - With today's GLBs every existing test passes, and the base falls back to stop and reset with one warning per pilot.
-  - `pilot_clips_policy_test.gd` proves routing on synthetic clips, the way the policy fixture at `pilot_reactions_test.gd:114-123` duplicates `drop_land`: base hand-off, the ride base, the chain priorities, the slam queue, the miss cut-in, the argument filter, and a five-argument signal connecting.
+  - `pilot_clips_policy_test.gd` proves routing on synthetic clips, the way the policy fixture in `run_policy()` in `pilot_reactions_test.gd` duplicates `drop_land`: base hand-off, the ride base, the chain priorities, the slam queue, the miss cut-in, the argument filter, and a five-argument signal connecting.
   - `verify_pilot_clips.py --selftest` fails all four seeded defects and passes the clean copy.
   - `pilot_cannon.py --no-shell` leaves `shell_cannon.glb` byte-identical (SHA-256 before and after).
 - **VERIFY.** `tools/coordinator/compile_check.sh`; `node scripts/sketch-lint.mjs --sketch core-loop`; the two tests by `--script`; the self-test; then `npm run sketch:smoke -- --sketch core-loop`.
@@ -472,7 +472,7 @@ The queue holds card 1's lock for the run and exports `CUDA_VISIBLE_DEVICES` (`t
 
 ### PE-SABLE, PE-RIVET, PE-KEST, PE-TARN, PE-TALLY, PE-CANNON: one unit per pilot
 
-- **SCOPE.** `src/presentation/clips/<pilot>.json` (new); `assets/models/pilot_<pilot>_anim.glb` (rebuilt); `tests/pilot_clips_<pilot>_test.gd` (new); the pilot's own asset-test re-pin to 18 clips with loops for `_loop` names (Tarn `tests/pilot_tarn_asset_test.gd:87`, `:110`; Tally `tests/pilot_tally_asset_test.gd:155`, `:164`; Cannon `tests/pilot_cannon_asset_test.gd:123-127`; Rivet, Sable and Kest need none); evidence under `artifacts/local/alpha/push/w13/clips/<pilot>/`.
+- **SCOPE.** `src/presentation/clips/<pilot>.json` (new); `assets/models/pilot_<pilot>_anim.glb` (rebuilt); `tests/pilot_clips_<pilot>_test.gd` (new); the pilot's own asset-test re-pin to 18 clips with loops for `_loop` names (Tarn `_rig()` in `pilot_tarn_asset_test.gd`; Tally `_pilot()` in `pilot_tally_asset_test.gd`; Cannon `CLIPS` and `check_rig()` in `pilot_cannon_asset_test.gd`; Rivet, Sable and Kest need none); evidence under `artifacts/local/alpha/push/w13/clips/<pilot>/`.
 - **ACCEPTANCE.**
   - `verify_pilot_clips.py -- <pilot>` passes with 18 clips and the seven unchanged.
   - 18 strips, 18 videos and the contact sheet exist; the blind read misses at most one of eleven.
@@ -485,7 +485,7 @@ The queue holds card 1's lock for the run and exports `CUDA_VISIBLE_DEVICES` (`t
 
 ### PE-INT: integration
 
-- **SCOPE.** Remove the transitional branch in `tests/pilot_reactions_test.gd:47` (all six must carry 18). Run the roster pass. Hand the envelope to P-D. Serve the six contact sheets as one review page in a tab of Andrew's Chrome.
+- **SCOPE.** Remove the transitional branch in `check_assets()` in `pilot_reactions_test.gd` (all six must carry 18). Run the roster pass. Hand the envelope to P-D. Serve the six contact sheets as one review page in a tab of Andrew's Chrome.
 - **ACCEPTANCE.** Roster pass with no reskin pair. Full smoke green. A world-one bot run whose `pilot_clips` row shows `smash`, `drop_land`, `cast_special` and at least one ultimate chain, with `missing` at 0. A perf ratio under 1.3x against the pre-wave base on card 1.
 - **TIMEBOX.** 1 hour.
 
@@ -507,7 +507,7 @@ The queue holds card 1's lock for the run and exports `CUDA_VISIBLE_DEVICES` (`t
 | Seconds of animation per GLB | 9.17 | 20.9 to 23.4 | none |
 | Animation data per GLB | 46 to 97 KB | about 106 KB (Cannon) to 248 KB (Tarn) | 300 KB |
 | GLB size | 310 to 366 KB | about 370 KB (Cannon) to 503 KB (Tarn) | 1,024 KB (640 KB before the model polish) |
-| Pilot mesh | 4,600 tris, 3,100 verts, 5 draws (`assets/asset_budgets.json:45-49`) | unchanged | unchanged |
+| Pilot mesh | 12,000 tris, 8,100 verts, 5 draws (the `pilot` class in `assets/asset_budgets.json`; 4,600 tris and 3,100 verts before the 18 October 2026 model polish) | unchanged | unchanged |
 
 The projection scales each pilot's measured rate (Tarn 10.6 KB per second of animation, the Cannon 5.1, likely because its rigid cast keeps every scale constant) by the new seconds in 1.2. Godot's import keeps `animation/remove_immutable_tracks=true` and `animation/fps=30` (`assets/models/pilot_tarn_anim.glb.import`), which drops constant tracks.
 
@@ -526,7 +526,7 @@ The projection scales each pilot's measured rate (Tarn 10.6 KB per second of ani
 | The pose table drifts from the bytes | check 2 compares lengths, check 14 compares contact frames, every build |
 | Base scenes for Rivet, Sable and Kest go stale or missing in the main checkout's ignored folder | check 16 fails on a stale base; a missing base stops PE-RIVET, PE-SABLE or PE-KEST with BLOCKED, not a rebuild from guesses |
 | The rescue cage plays `unlock` at scale 1.6 with the root moving (`_build_model()` in `rescue_site.gd`) | the unit renders one strip frame in the cage pose |
-| A pose table under `src/` might not ship in the exported build (`export_presets.cfg` has an empty `include_filter` at `:9` and `:28`), so the mecha motion code would lose its contact frames | PE-INT reads one contact frame in the `sketch:export` build; if the table is absent, `mecha_motion.gd` falls back to 40 percent of the clip length and warns once |
+| Closed: a pose table under `src/` ships in the exported build, because every preset's `include_filter` in `export_presets.cfg` lists `src/presentation/clips/*.json`, so the mecha motion code keeps its contact frames | PE-INT reads one contact frame in the `sketch:export` build; if the table is absent, `mecha_motion.gd` falls back to 40 percent of the clip length and warns once |
 
 ## 11. Veto list
 

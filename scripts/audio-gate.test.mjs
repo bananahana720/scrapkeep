@@ -49,6 +49,7 @@ import {
   judge,
   measureFilesAsync,
   measureGameAsync,
+  meter,
   missingInputs,
   oggLongestPage,
   pageFindings,
@@ -590,4 +591,38 @@ if (isMainThread) {
       }
     },
   );
+
+  test("a decode or meter ffmpeg failure, timeout or kill throws and names why", () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), "audio-gate-ffmpeg-"));
+    const fake = path.join(dir, "ffmpeg");
+    const samples = new Float32Array(96000);
+    const before = process.env.PATH;
+    process.env.PATH = before ? `${dir}${path.delimiter}${before}` : dir;
+    try {
+      writeFileSync(fake, "#!/bin/sh\necho bad input >&2\nexit 1\n", { mode: 0o755 });
+      assert.throws(
+        () => decode("/nowhere.ogg"),
+        /^Error: ffmpeg could not decode \/nowhere\.ogg: bad input/,
+      );
+
+      writeFileSync(fake, "#!/bin/sh\nexec sleep 10\n", { mode: 0o755 });
+      const started = performance.now();
+      assert.throws(
+        () => meter(samples, 48000, { timeout: 300 }),
+        /^Error: ffmpeg passed its 0\.3 s limit/,
+      );
+      const elapsed = performance.now() - started;
+      assert.ok(elapsed < 5000, `expected timeout under 5000 ms, took ${Math.round(elapsed)} ms`);
+
+      writeFileSync(fake, "#!/bin/sh\ncat >/dev/null\nkill -KILL $$\n", { mode: 0o755 });
+      assert.throws(
+        () => meter(samples, 48000),
+        /^Error: ffmpeg could not meter loudness and true peak: killed by SIGKILL/,
+      );
+    } finally {
+      if (before === undefined) delete process.env.PATH;
+      else process.env.PATH = before;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
 }
