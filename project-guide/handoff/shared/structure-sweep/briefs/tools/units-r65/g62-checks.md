@@ -1,0 +1,1 @@
+Besides the plain call, make one extra call: `npm run sketch:fast -- --base origin/entropy/gate --base-check --test kinetic_sheet_capture_test --test every_script_compiles_test`. Also run the test directly once before the change and once after it to report its run time. No formal model covers either file.

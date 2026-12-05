@@ -1,0 +1,1 @@
+The tool has one `SUBJECTS` dictionary. `ENEMY_SCRIPTS`, the category literal and the test's own subject list are gone. `enemy_subject` takes `(asset_id, holder)`. A headless run exits 2 before it makes the out folder, and a test checks that through a child run. The 48-beat pin still holds; no comment added; every check passes.

@@ -1,0 +1,19 @@
+**Why.** `CONTRIBUTING.md` ("Editing conventions") keeps a comment only when it notes an outside quirk or is a header a tool reads, and no check enforces that yet. LEAD-170 strips the test comments one slice at a time, so its final lint rule needs no list of exceptions. At 99e0f421b, the 68 files `sketches/core-loop/tests/s[a-o]*_test.gd` hold 1052 comment lines that the codemod deletes, spread over 57 of those files. `sketches/core-loop/tests/slump_warning_foot_probe.gd` holds 1 more, at line 27. It is the only top-level `.gd` under `tests/` whose name does not end in `_test.gd`, so no slice glob will ever reach it. At the tip, `node scripts/sketch-fast.mjs --comment-readers` reports 3 of 1619 tests, and 2 of those rows are in this slice. In `screens_first_last_test`, the word 'cold' in a comment at line 85 turns its batch result from false to true. In `sitting_played_run_test`, a comment at line 14 names `tools/bot_loops.gd`. Neither row changes how a test is picked or batched today: the picker indexes `codeOfFile` in `scripts/sketch-fast.mjs`, and the batcher reads `codeOf` in `batchable` in `scripts/lib/godot-test-runner.mjs`. The strip only makes the raw text match what both tools already read. After this slice, only `w46_hud_findings_test` remains, and the command still exits 1.
+
+**The parts, as the check settles them.** Base 99e0f421bd3cfa658d5d0936245216476edabfb4. This unit replaces no check. The proof that nothing changed is `npm run check:token-diff -- --base <base>` printing identical.
+
+Pin first. `ls sketches/core-loop/tests/s[a-o]*_test.gd | wc -l` must print 68. On the base, `node scripts/strip-comments.mjs --dry-run sketches/core-loop/tests/s[a-o]*_test.gd sketches/core-loop/tests/slump_warning_foot_probe.gd` must exit 0 with no refused line. The tool prints no grand total, so add up field 5 of its per-file `total` lines: they must come to 1053 lines in 58 of 69 files.
+
+Commit 1 uses the file edit tool only and finds the line by its text. In `shot_bits_live_test.gd`, the line directly above `var drawn: Array = []` reads `# The headless renderer keeps no MultiMesh instance data, so read what _process writes.` Keep its one tab and replace it with one whole line: `# quirk: Godot's headless renderer keeps no MultiMesh instance data, so the test rebuilds each drawn row with Bolts.instance().` Expect 1 file, +1/-1. Tag nothing else. Strip these instead:
+- the 'runtime script error aborts a check function' notes above `EXPECTED_REPORTS` in `shot_bits_test.gd` and `shot_bits_live_test.gd`, because the `every check reported` assertion is the guard;
+- the thread note at `scatter_rows_test.gd` lines 300-302, because `scatter.gd` and `app_shell.gd` already carry that quirk tag;
+- every other candidate in the scope.
+
+Commit 2 runs the same command without `--dry-run`. Expect 1052 deletions in 58 files with 0 refused, `--shortstat` showing 58 files, 0 insertions and 1102 deletions, and a second dry-run deleting 0. The strip removes three `# smoke: timeout=` lines below line 5: `set_banner_test` line 19, `shop_hook_stock_test` line 17 and `shop_restock_test` line 15. The runner never reads them (it reads only the first five lines), and each test runs in 5 to 25 s against the 180 s default. Do not move them up; that would change how the runner treats those tests.
+
+Proof the old form is gone. `git grep -h -P '^\s*#' -- 'sketches/core-loop/tests/s[a-o]*_test.gd' sketches/core-loop/tests/slump_warning_foot_probe.gd` prints 13 lines; it printed 1065 on the base. They are the 11 `# smoke:` headers at line 1 or 2, line 2 of `settings_rows_test.gd`, and the tag. A scratch script under `artifacts/local/` that imports `readComments` counts quirk 1 and machine 12.
+
+Leave as they are:
+- those 12 tool headers, byte for byte;
+- the line cites at `COSMETICS-ART-BRIEFS.md:202` and `tools-tests.md:133`, which are frozen and point at code;
+- every Markdown page.
