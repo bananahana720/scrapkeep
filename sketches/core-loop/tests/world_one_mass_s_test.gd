@@ -5,16 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Items := preload("res://src/build/items.gd")
 
-# Mass-S of the world-one build systems (BUILD-SYSTEMS.md): under --world-one-builds=on,
-# Sable's slingshot, vault kick and Coil Hook release add up to 8 m/s scaled by
-# q = clamp(mass / 990, 0, 1), granted once per second from one shared budget. Incoming
-# speed is kept, 45 m/s bounds generated launch speed only, and steering does not read mass.
-# Flag off, every launch matches base.
-#
-# Evidence limit: the rules run on a stand-in body against a real wall in the real physics
-# space, the hook release on the real player; steering is compared over a scripted airborne
-# run. Nothing here says the larger launch feels good.
-
 const EPS := 0.001
 const RUN := Vector3(5000.0, 60.0, 0.0)
 const TICKS := 45
@@ -89,7 +79,6 @@ func _finish() -> void:
 	quit(0 if _failures == 0 else 1)
 
 
-# Set the run up: flag, whether the picks grant the verb, and the mass the ball carries.
 func _arm(flag: bool, verb: bool, mass: float) -> void:
 	var p = _game.player
 	_game.ctx.tuning.set_option("world_one_builds", "on" if flag else "off")
@@ -148,7 +137,6 @@ func _fling(speed: float) -> float:
 	return p.state.velocity.length()
 
 
-# The three launches, each with the shared budget freshly available.
 func _launches(incoming: float, banked: float, swing: float) -> Array:
 	var k = _game.player.kit
 	var out := [_vault(incoming)]
@@ -167,7 +155,6 @@ func _near(a: float, b: float) -> bool:
 func _static_checks() -> void:
 	var kit = _game.player.kit
 	var tuning = _game.ctx.tuning
-	# Base: the same launches, flag off. Vault 20 in -> 36; swing 20 + 10.
 	_game.ctx.run.mass = 612.0
 	var wired: bool = _game.player.mass_of.is_valid() and is_equal_approx(float(_game.player.mass_of.call()), 612.0)
 	_check("combat wires mass_of to the run's scrap mass", wired, "mass_of valid %s" % _game.player.mass_of.is_valid())
@@ -186,14 +173,12 @@ func _static_checks() -> void:
 	var no_verb := _launches(20.0, 30.0, 20.0)
 	_check("verb not picked is base", _near(no_verb[0], base[0]) and _near(no_verb[1], base[1]) and _near(no_verb[2], base[2]),
 		"flag on, no depth-1 pick, mass 990: %s against base %s" % [no_verb, base])
-	# Heft counts held parts too; the verb reads scrap mass alone, so parts and no scrap add nothing.
 	_arm(true, true, 0.0)
 	_game.player.heft_of = func(): return 2.0
 	_game.player._read_mass()
 	var parts_only := _launches(20.0, 30.0, 20.0)
 	_check("parts are not mass", kit.mass_q == 0.0 and _near(parts_only[0], base[0]) and _near(parts_only[1], base[1]) and _near(parts_only[2], base[2]),
 		"heft 2.0 from parts, mass 0: q %.3f, launches %s against base %s" % [kit.mass_q, parts_only, base])
-	# Flag on: three masses, same input and approach.
 	var results := {}
 	for mass in [0.0, 450.0, 990.0]:
 		_arm(true, true, mass)
@@ -207,7 +192,6 @@ func _static_checks() -> void:
 	_arm(true, true, 3000.0)
 	var sat := _vault(20.0)
 	_check("q saturates at 990", _near(sat - base[0], 8.0), "mass 3000 vault +%.3f" % (sat - base[0]))
-	# Sampling mass never spends it: the run's mass is the same after reading and launching.
 	_arm(true, true, 990.0)
 	_game.ctx.run.mass = 990.0
 	_game.player.mass_of = func() -> float: return _game.ctx.run.mass
@@ -217,7 +201,6 @@ func _static_checks() -> void:
 	_check("sampling spends nothing", _near(_game.ctx.run.mass, 990.0) and _near(kit.mass_q, clampf((_game.ctx.run.heft() - 1.0) * 450.0 / 990.0, 0.0, 1.0)),
 		"run.mass %.1f after five reads and a launch, q %.3f" % [_game.ctx.run.mass, kit.mass_q])
 	_game.ctx.run.mass = 0.0
-	# One shared budget.
 	_arm(true, true, 990.0)
 	var v1 := _vault(20.0)
 	var v2 := _vault(20.0)
@@ -239,7 +222,6 @@ func _static_checks() -> void:
 	var d := _vault(20.0)
 	_check("each launch takes it in turn", _near(a - base[1], 8.0) and _near(c - base[2], 8.0) and _near(d - base[0], 8.0),
 		"slingshot +%.3f, hook +%.3f, vault +%.3f, a second apart" % [a - base[1], c - base[2], d - base[0]])
-	# 45 m/s: incoming above it is kept, nothing is added, the budget stays whole.
 	_arm(true, true, 990.0)
 	var high_v := _vault(50.0)
 	_check("vault above ceiling kept", _near(high_v, 50.0) and kit.mass_gap == 0.0, "incoming 50.0 -> %.3f, budget cooling %.2f s" % [high_v, kit.mass_gap])
@@ -253,7 +235,6 @@ func _static_checks() -> void:
 	_arm(true, true, 990.0)
 	var near_v := _vault(24.0)
 	_check("bonus stops at the ceiling", _near(near_v, 45.0), "incoming 24 -> exit 43.2 plus room 1.8 -> %.3f" % near_v)
-	# Pylon Capacitor's mods raise the slingshot; the bonus resolves with them once.
 	var boost0: float = tuning.f("slingshot_boost")
 	var keep0: float = tuning.f("slingshot_keep")
 	tuning.set_value("slingshot_boost", boost0 * 1.5)
@@ -266,7 +247,6 @@ func _static_checks() -> void:
 		"banked 35: capacitor alone %.3f, with mass %.3f (ceiling 45, not %.3f)" % [cap_off, cap_on, cap_off + 8.0])
 	tuning.set_value("slingshot_boost", boost0)
 	tuning.set_value("slingshot_keep", keep0)
-	# Long Lane and Spring Hull are item surges that already decline at the same ceiling.
 	var lane: Dictionary = Items.TABLE["long_lane"]["effect"]
 	var hull: Dictionary = Items.TABLE["spring_hull"]["effect"]
 	_check("Long Lane and Spring Hull share the ceiling", _near(float(lane["max_speed"]), Augments.LAUNCH_CEILING) and _near(float(hull["max_speed"]), Augments.LAUNCH_CEILING),

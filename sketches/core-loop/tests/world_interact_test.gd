@@ -5,15 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 
-# The interact key (LOOP-REDESIGN section 9) in the running game, as Sable on stage 1 in
-# calm. E takes an interactable in reach over a steep face and mounts at a bare face;
-# a lock farther than the reach yields to the face; a move already under way (the hook
-# in) keeps E. A tap never arms a hold and a held E arms it after HOLD_SECONDS. A lock
-# made at 40 m/s finishes its hold after the ball has passed the device, at speed. A
-# roll-through lane fires at 30 m/s as the ball crosses its mouth without slowing it,
-# and a ball that crosses wide of the mouth fires nothing and loses nothing. Every
-# stage-1 prompt shows at most PROMPT_WORDS words.
-
 
 class Probe:
 	extends "res://src/world/device.gd"
@@ -30,7 +21,6 @@ class Probe:
 
 
 const SABLE := 0
-# Flat top shelf clear of the vault, stampede ring and wave-3 relay mesa (2026-10-03).
 const LANE_START := Vector2(54.0, -104.0)
 const LANE_SPEED := 30.0
 const PASS_SPEED := 40.0
@@ -158,7 +148,6 @@ func _hold_e() -> void:
 	_source.hold["mount_held"] = true
 
 
-# A steep wall right beside the ball (the pylon's face) and a probe `ahead` metres on.
 func _face_with_probe(ahead: float) -> void:
 	_clear_probe()
 	var ball := _ground(-62.0, -160.0)
@@ -222,7 +211,6 @@ func _check_far_yields() -> void:
 	_source.press["mount_pressed"] = true
 
 
-# The hook in the wall beside the ball, a probe 3 m ahead: the grapple is under way.
 func _hooked_at_face() -> void:
 	_face_with_probe(3.0)
 	var ball: Vector3 = _game.player.ball_position()
@@ -238,8 +226,6 @@ func _check_hook_kept() -> void:
 	_source.press["mount_pressed"] = true
 
 
-# 40 m/s along the lane's line, a hold probe PASS_AHEAD metres on and 3 m to the side:
-# E held from the lock, the ball passes the probe before the hold is done.
 func _pass_at_speed() -> void:
 	_clear_probe()
 	if _wall != null:
@@ -284,8 +270,6 @@ func _check_hold() -> void:
 	_probe.queue_free()
 
 
-# A lane pointing east on the top shelf; the ball starts 8 m back at LANE_SPEED, offset
-# across the lane by `wide` metres.
 func _lane_run(wide: float) -> void:
 	for device in _lane.get("devices", []):
 		_interact().devices.erase(device)

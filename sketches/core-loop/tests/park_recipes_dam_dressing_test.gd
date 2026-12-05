@@ -1,24 +1,4 @@
 extends SceneTree
-# 2026-10-17 (dam kit): the drape recipes of park_dam (tools/blender/park/dam_dressing.py; design-v3/park/stages/1-park_dam.md
-# section 15 and its dam-kit follow-up). Every park row whose recipe is `dam_<row id>` (the 40 ride-lip rows and eye_mouth) and the
-# two dome-summit survey gates `dam_survey_gate_red` and `dam_survey_gate_blue`.
-# (a) Each recipe ships its base GLB and the two detail shells park_recipes.gd names; the base with any -col mesh stays inside its
-# class (landform 8,000 triangles, park_large 16,000 for the rows whose registry class says so) and each shell inside the detail
-# class's 1,500 (the builder holds 1,000, three unwelded vertices a triangle inside the class's 3,000 vertices). No GLB carries
-# a -col mesh except the Eye's arch and the spillway portal, and no shell ever does.
-# (c) The node of a dressed row stands at the height of the greybox stand-in it replaces (seat(): ground less the row's own
-# stamp's raise, rounded to 0.01 m), and its ride sensor is the same box at the same place.
-# (d) The Eye's arch clears the ramp floor by 18 m everywhere over the ramp's footprint and stands on the two fins outside the
-# ramp's width; the spillway portal clears the wash floor by 10 m across the full cut and stands outside it.
-# (e) The survey gates stand their cairn's foot at local y 15.85, GATE_SINK under a `dome_N` row's 16 m spire summit, which
-#     rides the shelf's fall: within the gate's 2.2 m reach the summit stays between the foot and GATE_SINK x 2 over it,
-#     so no stone floats and the uphill ones bed into the rock.
-# (f) Overlapping drapes draw each piece of ground once (dam_dressing.py covered_by, outside_of; clip audit, 30-31 Oct:
-#     spillway_tunnel and cliff_rooms_west drew the same 3,570 m2 twice and z-fought): no base-skin triangle of a row has
-#     its centre inside the footprint of a smaller dressed row it overlaps, beyond FRINGE_M2 in all (rounding at the cut
-#     edges), and the dam has such overlaps (the positive control).
-# Planted: a row whose y moved 1 m and a row with every vertex lifted 0.5 m each turn the checks red.
-# Evidence limit: geometry against the baked ground and a headless scene; no look, feel or ride claim.
 
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
@@ -80,8 +60,6 @@ func _run() -> void:
 	for id in GATES:
 		_check_files(id, "landform", false)
 		_check_gate(id)
-	# The slalom gates (stage page section 16): each flag stands on a 16 m spire dome, seated on the dome's base so the
-	# cairn foot authored at 16 m lands on the summit.
 	_t.eq("%d dome rows carry a survey gate or the benchmark" % GATE_ROWS, gated.size(), GATE_ROWS)
 	for row: Dictionary in gated:
 		_t.check("%s: gate on a drape-fit 16 m spire dome with no y" % row["id"], ParkRecipes.fits_drape(row) and row["y"] == null
@@ -98,7 +76,6 @@ func _run() -> void:
 	_check_eye(rows, ground)
 	_check_portal(rows, ground)
 	_check_overlaps(dressed, ground)
-	# Planted stale cases.
 	var plant: Dictionary = (rows["the_eye"] as Dictionary).duplicate(true)
 	plant.erase("fit")
 	var moved := row_misses(plant, ground, 0.0)
@@ -158,9 +135,6 @@ func _check_files(id: String, budget: String, row_recipe: bool) -> void:
 	base.free()
 
 
-# A placed row's misses: node height against the greybox stand-in's seat, the ride sensor, and every sample of every drawn
-# view against the ground. lift raises every sample (a planted stale vertex).
-# The baked ground round the gate at its reach, against the cairn's foot: never under it, at most 2 x GATE_SINK over.
 func _summit_misses(row: Dictionary, ground: Callable) -> Array:
 	var misses: Array = []
 	var holder := Node3D.new()
@@ -236,7 +210,6 @@ func row_misses(row: Dictionary, ground: Callable, lift: float) -> Dictionary:
 	return {"misses": misses, "lo": lo, "hi": hi, "samples": samples}
 
 
-# Whether world (x, z) lies in a row's footprint, as dam_dressing.py footprint_of draws it (a 40-gon for a round stamp).
 func _in_footprint(row: Dictionary, x: float, z: float) -> bool:
 	var yaw := deg_to_rad(float(row["yaw_deg"]))
 	var d := Vector2(x, z) - Vector2(float(row["at"][0]), float(row["at"][1]))
@@ -294,7 +267,6 @@ func _check_overlaps(dressed: Array, ground: Callable) -> void:
 	_t.check("(f) base skins leave a smaller overlapping row's footprint (fringe at most %.1f m2)" % FRINGE_M2, area <= FRINGE_M2, "%d (%.1f m2) in %s" % [doubled, area, str(named)])
 
 
-# The collider faces of a placed row's node, in the holder's space.
 func _faces(node: Node3D) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for cs: CollisionShape3D in node.find_children("*", "CollisionShape3D", true, false):
@@ -304,7 +276,6 @@ func _faces(node: Node3D) -> PackedVector3Array:
 	return out
 
 
-# The smallest height over the ground of the faces straight above (x, z), INF when none is.
 func _under(faces: PackedVector3Array, g: float, x: float, z: float) -> float:
 	var best := INF
 	for k in range(0, faces.size() - 2, 3):

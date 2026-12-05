@@ -10,27 +10,10 @@ const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const T := preload("res://tests/support/t.gd")
 
-# SQ10 Pilot weapon envelope (W13-INTEGRATION-3.md, unit sq10-weapon-envelope). Each pilot
-# weapon is stated as an envelope of shown numbers: clip, reload and spread. The Roboquest
-# note (comps/roboquest/weapons-and-affixes.md, lines 7, 42 and 79) measured the targets:
-# reload barely moves between categories (category medians 1.35 to 1.55 s, 1.15x) while clip
-# (5x) and spread cap (3x) separate them. Scrapkeep's mapping, one weapon per pilot, each
-# its own category:
-#   clip   -> the weapon slot's charges (AbilityState WEAPON max_charges; Tally's pressure)
-#   reload -> the weapon slot's recharge seconds per charge (cooldown_of; Tally's rolling
-#             refill, Weapons.PRESSURE_ROLL_S, because time never refills pressure)
-#   spread -> the bolt radius (shown) and the aim cone: the pattern's spread_deg, and the
-#             full angle one bolt covers at the weapon's range, 2 atan(bolt_radius / range)
-#
-# Reports now. The three target checks are asserted only once PC-PACK flips GATE_ENVELOPE;
-# until then the test asserts the structure (rows exist, numbers finite, PILOTS.md carries
-# an Envelope cell per pilot that quotes the code's bolt radius) and fails loud on that.
-
-# Start values from the note, in one place (comps/roboquest/weapons-and-affixes.md:79, :95).
 const RELOAD_MAX_RATIO := 1.2
 const SPREAD_MIN_RATIO := 3.0
 const CLIP_MIN_RATIO := 3.0
-const GATE_ENVELOPE := false # PC-PACK flips this to true.
+const GATE_ENVELOPE := false
 const PILOTS := ["Sable", "Rivet", "Kest", "Tarn", "Tally", "The Cannon"]
 const WEAPON_IDS := ["arc_caster", "rapid_laser", "sticky_charge", "claw_sweep", "ledger_reader", "cannon_lane"]
 
@@ -44,7 +27,6 @@ static func _median(values: Array) -> float:
 	return float(sorted[n / 2]) if n % 2 == 1 else (float(sorted[n / 2 - 1]) + float(sorted[n / 2])) / 2.0
 
 
-# max over min, or INF when the smallest is zero and the largest is not; 1.0 when all zero.
 static func _ratio(values: Array) -> float:
 	var lo: float = values.min()
 	var hi: float = values.max()
@@ -120,8 +102,6 @@ func _initialize() -> void:
 		t.check("clip medians span at least %sx" % CLIP_MIN_RATIO, clip_ok, str(clip_ratio))
 		t.check("spread medians span at least %sx" % SPREAD_MIN_RATIO, spread_ok, str(spread_ratio))
 
-	# PILOTS.md carries the same table: an Envelope column in the roster, one cell per pilot,
-	# stating clip, reload and spread and quoting the bolt radius the code holds.
 	var text := FileAccess.get_file_as_string("res://design-v3/PILOTS.md")
 	t.check("PILOTS.md is readable", text.length() > 0, "")
 	var header := ""
@@ -160,7 +140,6 @@ func _initialize() -> void:
 	quit(t.verdict())
 
 
-# PILOT-CADENCE.md §1 (Ruling ek, E1-06, E2-01, E2-02): numerical cadence simulation and DPS ceilings.
 const SIM_DT := 0.001
 const SIM_CYCLES := 20
 const TALLY_BURST_KEY := "ledger_reader_burst_1s"
@@ -267,8 +246,6 @@ static func _simulate_sable(weapon_id: String, pattern: Resource, mode: String, 
 	return total_dmg / maxf(total_t, 0.0001)
 
 
-# Rivet with one reload press at `press_at` seconds into every reload and every other press at
-# the floor: the sweep over `press_at` is the arithmetic bound on any press timing (section 3.1).
 static func _simulate_rivet_press_at(pattern: Resource, press_at: float) -> float:
 	var drv := WeaponDriver.new()
 	drv.reset(pattern)
@@ -301,8 +278,6 @@ static func _simulate_rivet_press_at(pattern: Resource, press_at: float) -> floa
 	return total_dmg / maxf(total_t, 0.0001)
 
 
-# Sable pressing on ready and letting go at charge fraction `release_at` (1.0 holds to full;
-# below charge_min the release fires no bolt): the sweep is the bound over every release.
 static func _simulate_sable_release_at(weapon_id: String, pattern: Resource, release_at: float, tier: int) -> float:
 	var drv := WeaponDriver.new()
 	drv.reset(pattern)
@@ -356,15 +331,13 @@ static func _sable_max(weapon_id: String, pattern: Resource) -> float:
 	return best
 
 
-# Kest cook-and-snap simulation (PILOT-CADENCE §3.3): careless throws every floor (no snap),
-# skilled throws every floor and snaps on the window's first frame for 2x damage.
 static func _simulate_kest(pattern: Resource, skilled: bool, press_at := -1.0, hold_s := 0.0) -> float:
 	var drv := WeaponDriver.new()
 	drv.reset(pattern)
 	var total_dmg := 0.0
 	var total_t := 0.0
 	var throws := 0
-	var live_charges: Array = [] # [{token, dmg, snapped}]
+	var live_charges: Array = []
 	var pressed_window := false
 	var holding := false
 	var hold_elapsed := 0.0
@@ -414,7 +387,6 @@ static func _simulate_kest(pattern: Resource, skilled: bool, press_at := -1.0, h
 						c["snapped"] = true
 						if bool(c["counted"]):
 							total_dmg += float(c["dmg"]) * float(s["damage_mult"])
-		# Plain detonation for any unsnapped charge once its window closes (or next throw begins).
 		if throws >= 2:
 			var keep: Array = []
 			for c in live_charges:
@@ -443,8 +415,6 @@ static func _kest_max(pattern: Resource) -> float:
 	return best
 
 
-# Tarn three-beat simulation (PILOT-CADENCE §3.4): careless mashes every 0.05 s (beats 1 & 2,
-# spending the beat-3 window); skilled presses beats 1, 2, then 3 on the window's first frame.
 static func _simulate_tarn(pattern: Resource, skilled: bool, speed_mps := 14.0, press_at := -1.0) -> float:
 	var drv := WeaponDriver.new()
 	drv.reset(pattern)
@@ -502,9 +472,6 @@ static func _tarn_max(pattern: Resource) -> float:
 	return best
 
 
-# Tally stamp simulation (PILOT-CADENCE.md §3.5): fractional pressure (cap 3.0, continuous 0.5/s
-# refill, 1e-4 spend tolerance). Returns {sustained, burst_1s} where burst_1s counts both ends
-# of any 1.0 s closed span [t, t + 1.0].
 static func _simulate_tally(pattern: Resource, mode: String, press_at := -1.0, start_pressure := 3.0) -> Dictionary:
 	var drv := WeaponDriver.new()
 	drv.reset(pattern)
@@ -512,7 +479,7 @@ static func _simulate_tally(pattern: Resource, mode: String, press_at := -1.0, s
 	var max_p := 3.0
 	var refill_per_s := 1.0 / Weapons.PRESSURE_ROLL_S
 	var cost: float = maxf(float(pattern.cast_cost), Pattern.MIN_CAST_COST)
-	var hits: Array = [] # [[time_s, dmg]]
+	var hits: Array = []
 	var t_now := 0.0
 	var sim_s := 35.0
 	var mash_clock := 0.0
@@ -579,14 +546,12 @@ static func _simulate_tally(pattern: Resource, mode: String, press_at := -1.0, s
 			hits.append([t_now, dmg])
 			pressed_win = false
 		t_now += SIM_DT
-	# Sustained DPS over steady-state tail (skip first 7.0 s so initial full bar does not bias upward).
 	var tail_start := 7.0
 	var tail_dmg := 0.0
 	for h in hits:
 		if float(h[0]) >= tail_start:
 			tail_dmg += float(h[1])
 	var sustained := tail_dmg / maxf(sim_s - tail_start, 0.001)
-	# Most damage in any closed 1.0 s span [t_i, t_i + 1.0] (both endpoints included, §3.5).
 	var best_1s := 0.0
 	for i in hits.size():
 		var t0: float = float(hits[i][0])
@@ -600,7 +565,6 @@ static func _simulate_tally(pattern: Resource, mode: String, press_at := -1.0, s
 	return {"sustained": sustained, "burst_1s": best_1s}
 
 
-# Cannon lock simulation (PILOT-CADENCE.md §3.6): release at `release_at` seconds of hold.
 static func _simulate_cannon(pattern: Resource, release_at: float) -> float:
 	var drv := WeaponDriver.new()
 	drv.reset(pattern)
@@ -756,7 +720,6 @@ func _check_cadence_envelopes(t) -> void:
 		and ceiling_passes(TALLY_BURST_KEY, float(tally_careless["burst_1s"]))
 		and ceiling_passes(TALLY_BURST_KEY, tally_max_burst),
 		"sust=%.2f burst=%.1f" % [tally_max_sustained, tally_max_burst])
-	# Direct invariant test: Tally refund can NEVER exceed spend (Pattern clamp + runtime).
 	var bad_refund_pat: Resource = tally_pat.copy()
 	bad_refund_pat.cast_cost = 0.5
 	bad_refund_pat.refund = 1.5
@@ -783,9 +746,6 @@ func _check_cadence_envelopes(t) -> void:
 		ceiling_passes(Weapons.CANNON_LANE, cannon_careless) and ceiling_passes(Weapons.CANNON_LANE, cannon_skilled),
 		"careless=%.2f skilled=%.2f" % [cannon_careless, cannon_skilled])
 
-	# Most by arithmetic (PILOT-CADENCE.md section 1): the best of every reload/snap/beat/lock timing
-	# and every release fraction at every speed tier. Rivet 62.6; Sable 70.0; mounted Sable 75.0;
-	# Kest 36.7; Tarn 78.4; Tally 26.4 sustained / 79.2 in 1s; Cannon 42.0.
 	var rivet_max := _rivet_max(rivet_pat)
 	var sable_max := _sable_max(Weapons.ARC_CASTER, sable_pat)
 	var turret_max := _sable_max(Weapons.PYLON_TURRET, turret_pat)
@@ -807,7 +767,6 @@ func _check_cadence_envelopes(t) -> void:
 	t.check("Tarn most by arithmetic sits within ceiling 80", ceiling_passes(Weapons.CLAW_SWEEP, tarn_max), "%.2f" % tarn_max)
 	t.check("Cannon most by arithmetic sits within ceiling 50", ceiling_passes(Weapons.CANNON_LANE, cannon_max), "%.2f" % cannon_max)
 
-	# Planted over-ceiling failure test (PILOT-CADENCE.md §1): proves the ceiling gate bites.
 	var over_rivet_pat: Resource = rivet_pat.copy()
 	over_rivet_pat.damage = 16.0
 	var over_rivet_dps := _simulate_rivet(over_rivet_pat, true)
@@ -874,10 +833,7 @@ static func _keystone_pattern(t, class_id: String, node_id: String, weapon_id: S
 	return pat
 
 
-# PILOT-CADENCE.md §6.1 (E2-09): all 12 Depth-1 keystones (14 rows including mounted Sable) stay
-# strictly under their pilot ceilings and match the documented careless / skilled / max targets.
 func _check_depth1_keystone_envelopes(t) -> void:
-	# 1-2. Rivet: Fan the Hammer & Big Iron (ceiling 75).
 	var fan_pat := _keystone_pattern(t, "runner_gunner", "r_fan_hammer", Weapons.RAPID_LASER)
 	var fan_careless := _simulate_rivet(fan_pat, false)
 	var fan_skilled := _simulate_rivet(fan_pat, true)
@@ -902,7 +858,6 @@ func _check_depth1_keystone_envelopes(t) -> void:
 		ceiling_passes(Weapons.RAPID_LASER, iron_careless) and ceiling_passes(Weapons.RAPID_LASER, iron_max),
 		"careless=%.2f max=%.2f" % [iron_careless, iron_max])
 
-	# 3-4. Sable: Static Flutter & Rail Lance (ball + mounted, ceiling 80).
 	var flt_pat := _keystone_pattern(t, "pylon_engineer", "s_static_flutter", Weapons.ARC_CASTER)
 	var flt_careless := _simulate_sable(Weapons.ARC_CASTER, flt_pat, "careless", SpeedTier.CRUISE)
 	var flt_blazing := _simulate_sable(Weapons.ARC_CASTER, flt_pat, "skilled", SpeedTier.BLAZING)
@@ -953,7 +908,6 @@ func _check_depth1_keystone_envelopes(t) -> void:
 		ceiling_passes(Weapons.PYLON_TURRET, lance_m_careless) and ceiling_passes(Weapons.PYLON_TURRET, lance_m_max),
 		"careless=%.2f max=%.2f" % [lance_m_careless, lance_m_max])
 
-	# 5-6. Kest: Cluster & Keg (ceiling 44).
 	var clus_pat := _keystone_pattern(t, "demolitions_caster", "k_cluster", Weapons.STICKY_CHARGE)
 	var clus_careless := _simulate_kest(clus_pat, false)
 	var clus_skilled := _simulate_kest(clus_pat, true)
@@ -978,7 +932,6 @@ func _check_depth1_keystone_envelopes(t) -> void:
 		ceiling_passes(Weapons.STICKY_CHARGE, keg_careless) and ceiling_passes(Weapons.STICKY_CHARGE, keg_max),
 		"careless=%.2f max=%.2f" % [keg_careless, keg_max])
 
-	# 7-8. Tarn: Saw Flurry & Guillotine (ceiling 80).
 	var saw_pat := _keystone_pattern(t, "tarn", "t_saw_flurry", Weapons.CLAW_SWEEP)
 	var saw_careless := _simulate_tarn(saw_pat, false, 14.0)
 	var saw_cruise := _simulate_tarn(saw_pat, true, 14.0)
@@ -1007,7 +960,6 @@ func _check_depth1_keystone_envelopes(t) -> void:
 		ceiling_passes(Weapons.CLAW_SWEEP, guil_careless) and ceiling_passes(Weapons.CLAW_SWEEP, guil_max),
 		"careless=%.2f max=%.2f" % [guil_careless, guil_max])
 
-	# 9-10. Tally: Petty Cash & Compound Interest (ceilings 30 sustained / 80 1s burst).
 	var petty_pat := _keystone_pattern(t, "tally", "tl_petty_cash", Weapons.LEDGER_READER)
 	var petty_careless := _simulate_tally(petty_pat, "careless")
 	var petty_open := _simulate_tally(petty_pat, "chain_open")
@@ -1048,7 +1000,6 @@ func _check_depth1_keystone_envelopes(t) -> void:
 		and ceiling_passes(TALLY_BURST_KEY, comp_burst),
 		"sust=%.2f burst=%.1f" % [comp_max_sust, comp_burst])
 
-	# 11-12. Cannon: Snap Battery & Siege Rail (ceiling 50).
 	var snap_pat := _keystone_pattern(t, "remembered_cannon", "c_snap_battery", Weapons.CANNON_LANE)
 	var snap_careless := _simulate_cannon(snap_pat, 0.0)
 	var snap_skilled := _simulate_cannon(snap_pat, 0.15)

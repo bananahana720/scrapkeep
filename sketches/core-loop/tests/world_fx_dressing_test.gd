@@ -1,11 +1,5 @@
 extends SceneTree
 
-# World dressing on the one table (BACKLOG.md FX-22): the Dig's and the Highdraft's own shader and
-# multimesh effects read their quality and colours from WorldFxSpecs.DRESSING through WorldFxKit.
-# This pins that the rows give the values the two files used before the fold (so the look and the
-# quality behaviour do not move), that every row is read by some effect and every id an effect asks
-# for is a row, and that the reduced-motion setting has one store.
-
 const Specs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const Kit := preload("res://src/presentation/world_fx/world_fx_kit.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
@@ -30,7 +24,6 @@ func _initialize() -> void:
 	quit(_t.verdict())
 
 
-# The values dig_fx.gd and highdraft_fx.gd wrote in code on cand/w40 f4e04867.
 func _same_as_before() -> void:
 	_t.eq("Dig spent tint is slate", Kit.dressing_colour("dig_spent"), Palette.SLATE)
 	_t.eq("thermal edge is verdigris", Kit.dressing_colour("hd_thermal_edge"), Palette.VERDIGRIS)
@@ -75,7 +68,6 @@ func _rows_and_readers() -> void:
 		if row.has("colour"):
 			_t.check("%s colour names a palette or kit colour" % id,
 				Specs.KIT.has(row.colour) or (Palette as GDScript).get_script_constant_map().get(row.colour) is Color, row.colour)
-	# No world dressing file reads the preset or the palette on its own any more.
 	for path in READERS:
 		var text := SourceScan.text(_t, path)
 		_t.check("%s reads quality only through the kit" % path, not text.contains(".current ==") and not text.contains("register_dressing_host"), path)

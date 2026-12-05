@@ -10,8 +10,6 @@ const HighdraftTable := preload("res://tests/doubles/highdraft_table_defs.gd")
 const HighdraftWorldThree := preload("res://tests/doubles/highdraft_world_three_defs.gd")
 const RowPacks := preload("res://tests/doubles/row_packs_defs.gd")
 
-# The world helpers on the three tables, and the world and boss rows in worlds.gd.
-
 
 func _initialize() -> void:
 	var t := T.new("world_table_test")

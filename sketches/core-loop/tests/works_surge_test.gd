@@ -19,29 +19,6 @@ const WordBudget := preload("res://src/core/word_budget.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-# W46-04: works sluice valve contraption (W1-142, rulings cu, eh, cx, Q-P22).
-# Proves in headless Godot:
-#   1. A ram at cruise * RAM_MIN_PER_CRUISE, a near slam (note_slam), or a scrap payment
-#      through the real world.interact claim path sets the valve off.
-#   2. Pressing E when a different registered device is claimed nearby does NOT pay or fire the
-#      valve; insufficient scrap refuses cleanly; price <= 0 (or missing) refuses payment and is
-#      ram/slam-only.
-#   3. The lane warning is visible on screen for >= 0.6 s (including a 0.6 s spec recording the
-#      full 0.6 s, not 0.583 s), published via world_telegraphs, with lane_front == -1.0, baked
-#      sound ids, zero new screen words, and works_surge listed in scripts/challenge/fairness.json.
-#   4. Parked stages (not visible in tree or live = false) report no telegraphs and refuse payment;
-#      a stage parked mid-warning or mid-surge drops its surge from Threat.GROUP (near_miss.gd reads it),
-#      and a warning or surging valve shows its pay gauge at 0, never ready.
-#   5. A crew in the lane is thrown down the lane and damaged once; a crew outside is untouched;
-#      a set piece is spared.
-#   6. Destructible props in the lane shatter and pay once (props only, heightfield untouched);
-#      props outside stay intact; a second surge pays nothing twice.
-#   7. A ball below cruise (stopped or slow) in the lane loses hull and is tossed once;
-#      a ball rolling through at cruise speed does not lose hull and is not tossed.
-#   8. The piece fires once per charge, pays nothing twice, recharges cleanly, and resets cleanly.
-#   9. Planted fault: a surge with no warning (test_no_warn = true) fails the warning predicate
-#      without producing NaN in Hazard.descriptor()["progress"].
-
 const CRUISE := 14.0
 const DT := 1.0 / 60.0
 const GRAVITY := 26.0
@@ -192,9 +169,6 @@ func _drop_rig(rig: Dictionary) -> void:
 		rig["events"].free()
 
 
-# Real world.interact + PlayerBall._route_interact() rig mirroring world.gd's setup order:
-# stage_root (with Contraptions) is built under ctx.root BEFORE Interact is added, then reset()
-# registers the valve device via Interact.register() just as world._on_stage_entered does.
 func _make_interact_rig(spec_extra: Dictionary = {}, prop_rows: Array = [], scrap_amount := 100, drop_price := false) -> Dictionary:
 	var game_root := Node3D.new()
 	root.add_child(game_root)
@@ -219,7 +193,6 @@ func _make_interact_rig(spec_extra: Dictionary = {}, prop_rows: Array = [], scra
 	map.contraptions = [spec]
 	var c := Contraptions.new()
 	stage_root.add_child(c)
-	# Built BEFORE Interact exists (mirrors world.gd _setup_gorge -> interact.setup).
 	c.setup(map, Callable(self, "_ground"), CRUISE, GRAVITY)
 	var ctx := Context.new()
 	ctx.root = game_root
@@ -284,7 +257,6 @@ func _make_enemy(parent: Node, at: Vector3, enemy_kind := "chaser") -> FakeEnemy
 	return e
 
 
-# Shared predicate checked against both the live implementation and the planted zero-warning case.
 func _warning_predicate(result: Dictionary) -> bool:
 	return bool(result["saw_warning_visible"]) and float(result["warn_visible_s"]) >= Contraptions.SURGE_MIN_WARN \
 		and bool(result["warn_fact_before_open"]) and bool(result["telegraph_published"])
@@ -300,7 +272,6 @@ func _run_warning_trial(skip_warn: bool, spec_extra: Dictionary = {}) -> Diction
 	var warn_tick := -1
 	var open_tick := -1
 	var warned_ticks := 0
-	# Ram the valve at cruise on tick 0, then move out of the way.
 	for tick in 90:
 		var ball := Vector3(0.0, 1.0, 0.0) if tick == 0 else Vector3(40.0, 1.0, 0.0)
 		var vel := Vector3(CRUISE, 0.0, 0.0)
@@ -363,17 +334,14 @@ func _check_ram_warn_crew_props_and_stopped_ball() -> void:
 	var set_piece := _make_enemy(rig["holder"], Vector3(-0.5, 1.0, 15.0), "warden")
 	var hp_before := run.hp
 	var scrap_before := run.scrap
-	# First try a slow touch at the valve: must NOT trigger a ram.
 	c.step(DT, Vector3(0.0, 1.0, 0.0), Vector3(3.0, 0.0, 0.0), null, false)
 	t.eq("a slow touch does not ram-trigger the valve", c.sluice_state("sluice_a")["state"], "ready")
-	# Now ram at cruise speed to arm the warning.
 	var warn_facts: Array = c.step(DT, Vector3(0.0, 1.0, 0.0), Vector3(CRUISE, 0.0, 0.0), null, false)
 	t.eq("a ram at cruise arms the warning", c.sluice_state("sluice_a")["state"], "warning")
 	t.check("ram emits sluice_warning", warn_facts.any(func(f): return f.get("kind") == "fact" and f.get("fact") == "sluice_warning"), str(warn_facts))
 	t.eq("a ram spends no scrap", run.scrap, scrap_before)
 	t.check("warning is visible immediately on arming", bool(c.sluice_state("sluice_a")["warning_visible"]), "")
 	t.check("world_telegraphs publishes the warning covering the lane", c.telegraphs(Vector3(0.0, 1.0, 10.0)).any(func(r): return bool(r["covers"]) and String(r["cause"]) == Contraptions.SURGE_SOURCE), "")
-	# Park the ball stopped in the lane while the warning counts down and the surge fires.
 	var open_seen := 0
 	var lane_front_while_live := 999.0
 	for _i in 120:
@@ -412,7 +380,6 @@ func _check_ram_warn_crew_props_and_stopped_ball() -> void:
 
 
 func _check_slam_and_minimum_warn_timing() -> void:
-	# Case 1: note_slam trigger (distant slam ignored; near slam arms with zero scrap spent).
 	var rig := _make_rig({}, [], 40)
 	var c: Node3D = rig["c"]
 	var run: RunState = rig["run"]
@@ -426,7 +393,6 @@ func _check_slam_and_minimum_warn_timing() -> void:
 	t.eq("near note_slam spends no scrap", run.scrap, 40)
 	_drop_rig(rig)
 
-	# Case 2: map spec with warn = 0.6 records the full 0.6 s (not 0.583 s off-by-one tick).
 	var min_res := _run_warning_trial(false, {"warn": 0.6})
 	t.check("warn: 0.6 records full 0.6 s visible (not off by one tick)",
 		float(min_res["warn_visible_s"]) >= 0.6 - 0.0001 and _warning_predicate(min_res),
@@ -435,7 +401,6 @@ func _check_slam_and_minimum_warn_timing() -> void:
 
 
 func _check_rolling_ball_spared_and_slow_ball_bitten() -> void:
-	# Case A: ball rolling through the lane at cruise speed -> NO hull loss, NO toss.
 	var cruise_rig := _make_rig()
 	var c1: Node3D = cruise_rig["c"]
 	var run1: RunState = cruise_rig["run"]
@@ -449,7 +414,6 @@ func _check_rolling_ball_spared_and_slow_ball_bitten() -> void:
 	t.eq("surge recorded 0 ball hits for cruise ball", int(c1.sluice_state("sluice_a")["ball_hits"]), 0)
 	_drop_rig(cruise_rig)
 
-	# Case B: ball moving below cruise (0.45 * cruise, below SpeedTier.CRUISE = 0.55 * cruise) -> loses hull and tossed.
 	var slow_speed := CRUISE * 0.45
 	t.check("sanity: test slow speed is below SpeedTier.CRUISE", SpeedTier.of(slow_speed, CRUISE) < SpeedTier.CRUISE, str(slow_speed))
 	var slow_rig := _make_rig()
@@ -477,16 +441,13 @@ func _check_real_interact_claim_conflict_and_recharge() -> void:
 	var dev: Node3D = c.sluice_state("sluice_a")["device"]
 
 	t.check("paid valve registered itself in world.interact.devices", dev != null and dev in interact.devices, str(interact.devices))
-	# Position ball 4 m in front of valve looking at it.
 	_place_player(player, Vector3(0.0, 1.0, 4.0), Vector3(0.0, 0.0, -1.0))
 
-	# Insufficient scrap: interact does not claim it, and direct pay refuses cleanly.
 	t.check("interact does not claim valve when scrap < price", not interact.claims(false), str(interact.find_target()))
 	t.check("direct pay_sluice refuses when scrap < price", not c.pay_sluice("sluice_a", run), "")
 	t.eq("failed payment spends no scrap", run.scrap, 10)
 	t.eq("failed payment leaves valve ready", c.sluice_state("sluice_a")["state"], "ready")
 
-	# Give enough scrap and place ANOTHER registered device closer (2 m away, valve is 4 m away, within 6 m).
 	run.scrap = PRICE * 3
 	var nearby := NearbyDevice.new()
 	rig["holder"].add_child(nearby)
@@ -503,10 +464,8 @@ func _check_real_interact_claim_conflict_and_recharge() -> void:
 	interact.unregister(nearby)
 	nearby.free()
 
-	# Now the valve itself is the claimed target! Verify zero new words on its prompt.
 	t.check("valve device is now the claimed interact target", interact.find_target() == dev, str(interact.find_target()))
 	t.check("interact.claims() returns true for the valve", interact.claims(false), "")
-	# A single tap must not fire a hold-consent scrap device.
 	var routed_tap := _press_e_tick(player, interact, true, true)
 	_press_e_tick(player, interact, false, false)
 	t.check("PlayerBall._route_interact() turned mount_pressed into interact_pressed", routed_tap, "")
@@ -516,7 +475,6 @@ func _check_real_interact_claim_conflict_and_recharge() -> void:
 	t.eq("a tap without holding does not spend scrap or fire valve", c.sluice_state("sluice_a")["state"], "ready")
 	t.eq("a tap spends no scrap", run.scrap, PRICE * 3)
 
-	# Hold E through Interactables.HOLD_SECONDS via the real _route_interact + Interact._physics_process path.
 	var hold_ticks := int(ceil(Interactables.HOLD_SECONDS / DT)) + 2
 	var armed_facts: Array = []
 	for i in hold_ticks:
@@ -527,7 +485,6 @@ func _check_real_interact_claim_conflict_and_recharge() -> void:
 	t.eq("scrap payment charged exact price once", run.scrap, PRICE * 2)
 	t.eq("times_paid is 1", int(c.sluice_state("sluice_a")["times_paid"]), 1)
 
-	# Attempting to pay again or ram while warning/surging/charging does nothing and spends nothing.
 	t.check("second pay during warning is refused", not c.pay_sluice("sluice_a", run), "")
 	t.eq("refused second pay spends nothing", run.scrap, PRICE * 2)
 	for _i in 150:
@@ -537,7 +494,6 @@ func _check_real_interact_claim_conflict_and_recharge() -> void:
 	t.eq("scrap unchanged during charge", run.scrap, PRICE * 2)
 	var loot_after_first: Dictionary = destructibles.loot().duplicate()
 
-	# Finish recharging and fire a second time via direct pay_sluice.
 	for _i in int((CHARGE_S + 0.5) / DT):
 		c.step(DT, Vector3(40.0, 1.0, 0.0), Vector3.ZERO, null, false)
 	t.eq("valve returns to ready after charge time", c.sluice_state("sluice_a")["state"], "ready")
@@ -548,7 +504,6 @@ func _check_real_interact_claim_conflict_and_recharge() -> void:
 	t.eq("charges_fired is now 2 after second charge cycle", int(c.sluice_state("sluice_a")["charges_fired"]), 2)
 	t.eq("already-shattered prop pays nothing twice on a second surge", destructibles.loot(), loot_after_first)
 
-	# Reset restores the valve cleanly.
 	c.reset()
 	t.eq("reset restores valve to ready with 0 fires", c.sluice_state("sluice_a")["state"], "ready")
 	t.eq("reset clears charges_fired", int(c.sluice_state("sluice_a")["charges_fired"]), 0)
@@ -557,7 +512,6 @@ func _check_real_interact_claim_conflict_and_recharge() -> void:
 
 
 func _check_price_zero_and_parked_guards() -> void:
-	# Case A: price == 0 refuses payment, registers no interact device, and fires only via ram or slam.
 	var rig0 := _make_interact_rig({"price": 0}, [], 100)
 	var c0: Node3D = rig0["c"]
 	var run0: RunState = rig0["run"]
@@ -568,12 +522,10 @@ func _check_price_zero_and_parked_guards() -> void:
 	t.check("price 0 valve refuses pay_sluice", not c0.pay_sluice("sluice_a", run0), "")
 	t.eq("price 0 refused pay leaves state ready", c0.sluice_state("sluice_a")["state"], "ready")
 	t.eq("price 0 refused pay leaves times_paid at 0", int(c0.sluice_state("sluice_a")["times_paid"]), 0)
-	# Ram still works on price 0 valve.
 	c0.step(DT, Vector3(0.0, 1.0, 0.0), Vector3(CRUISE, 0.0, 0.0), null, false)
 	t.eq("price 0 valve still triggers on ram", c0.sluice_state("sluice_a")["state"], "warning")
 	_drop_rig(rig0)
 
-	# Case B: missing price behaves identically (ram/slam only, refuses pay_sluice).
 	var rig_missing := _make_interact_rig({}, [], 100, true)
 	var cm: Node3D = rig_missing["c"]
 	var runm: RunState = rig_missing["run"]
@@ -584,19 +536,16 @@ func _check_price_zero_and_parked_guards() -> void:
 	t.eq("missing-price valve still triggers on slam", cm.sluice_state("sluice_a")["state"], "warning")
 	_drop_rig(rig_missing)
 
-	# Case C: parked stage (not visible in tree, or live == false) refuses pay_sluice and hides telegraphs.
 	var rig_parked := _make_interact_rig({}, [], 100)
 	var cp: Node3D = rig_parked["c"]
 	var runp: RunState = rig_parked["run"]
 	var stage_root: Node3D = rig_parked["stage_root"]
 	var interactp: Node = rig_parked["interact"]
 	_place_player(rig_parked["player"], Vector3(0.0, 1.0, 4.0), Vector3(0.0, 0.0, -1.0))
-	# Hidden stage root: refuses payment and interact target is null.
 	stage_root.visible = false
 	t.check("parked (hidden) stage refuses pay_sluice", not cp.pay_sluice("sluice_a", runp), "")
 	t.eq("parked (hidden) stage spends no scrap", runp.scrap, 100)
 	t.check("parked (hidden) stage is ignored by interact", interactp.find_target() == null, str(interactp.find_target()))
-	# Unpark, arm warning, then park again -> telegraphs() must report empty.
 	stage_root.visible = true
 	t.check("active stage accepts pay_sluice", cp.pay_sluice("sluice_a", runp), "")
 	t.check("active warning publishes telegraph", not cp.telegraphs(Vector3(0.0, 1.0, 10.0)).is_empty(), "")
@@ -610,7 +559,6 @@ func _check_price_zero_and_parked_guards() -> void:
 	t.eq("parking mid-warning drops the surge from the threat group", _surge_threats(), 0)
 	t.eq("parking mid-warning sends the valve to its recharge", cp.sluice_state("sluice_a")["state"], "charging")
 	stage_root.visible = true
-	# Parked mid-surge: run a fresh warning into its live surge, then park.
 	for _i in int((CHARGE_S + 0.5) / DT):
 		cp.step(DT, Vector3(40.0, 1.0, 0.0), Vector3.ZERO, null, false)
 	t.check("recharged valve accepts pay_sluice again", cp.pay_sluice("sluice_a", runp), "")

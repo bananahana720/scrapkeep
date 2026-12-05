@@ -7,4 +7,6 @@ func _seeds() -> Array:
 
 
 func _check_world_one_pairs() -> int:
-	return 0
+	var ok := _seeds() == [3, 4, 5]
+	print("[later seeds] %s -> %s" % [_seeds(), "PASS" if ok else "FAIL"])
+	return 0 if ok else 1

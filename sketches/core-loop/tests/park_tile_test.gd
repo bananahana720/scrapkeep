@@ -1,23 +1,5 @@
 extends SceneTree
 
-# 2026-10-16 (PARK-TILE, coordinator ruling TI1): a park row that says "fit": "tile" repeats its shorter GLB end to end,
-# each copy seated on the ground at its own ends (park_recipes.gd tile_fit). On a sloped, rolling ground and a yawed
-# row RATIO times the GLB's authored length:
-# (a) the row draws N = round(RATIO) copies, read back from the placed base views (not the node's meta), each stretched
-#     along its length only by row length / (N x authored length);
-# (b) every copy's authored entry and exit sit within EPS_M of the ground, in plan at the copy's own ends along the row;
-# (c) at every joint copy k's exit is copy k + 1's entry, and their collider cross-sections at the joint step at most
-#     JOINT_M vertically; the chain follows the ground: a joint stands more than BEND_M off the straight entry-to-exit
-#     line somewhere, so one seated piece could not have matched it;
-# (d) the collider is every copy's -col trimesh moved by that copy's transform, vertex for vertex, on unstretched shapes,
-#     and each copy carries the base's visibility range and its detail shells;
-# (e) tileability is measured from the -col cross-sections: an in-memory box tiles, an in-memory taper does not, and a
-#     tile row of a non-tileable recipe or of a stretch outside 0.75 to 1.5 stands in as greybox and says why, with
-#     stands_in() agreeing; the same row without fit still places its one GLB at the entry-lip offset;
-# (f) the schema takes "fit": "tile" on a GLB row and refuses it on a greybox row.
-# Red before PARK-TILE: "tile" is no fit, so the row places one level GLB and (a) finds no copies.
-# Evidence limit: transforms and collider faces only; no ball rolls the chain and no feel claim.
-
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const T := preload("res://tests/support/t.gd")
@@ -68,7 +50,6 @@ func _check_tile(parent: Node3D, ground: Callable, scene: Node) -> void:
 	var node := ParkRecipes.place(row, parent, ground)
 	if not _t.check("the tile row places a node", node != null and not node.has_meta("tile_refused"), str(node.get_meta("tile_refused", "")) if node != null else "null"):
 		return
-	# (a) The copies, from the views: each base mesh drawn once per copy, named <mesh>_tile<k>.
 	var copies := []
 	while true:
 		var fit = _view_fit(node, scene, "_tile%d" % copies.size())
@@ -87,7 +68,6 @@ func _check_tile(parent: Node3D, ground: Callable, scene: Node) -> void:
 		all_stretch = all_stretch and absf(fit.basis.z.z - stretch) < 0.001
 	_t.check("(a) every copy keeps its width and height axes unstretched", all_unit)
 	_t.check("(a) every copy stretches by row / (N x GLB) = %.3f along its length" % stretch, all_stretch)
-	# (b) Each copy's ends on the ground at its own ends along the row.
 	var worst_y := 0.0
 	var worst_plan := 0.0
 	var joints: Array[Vector3] = []
@@ -106,7 +86,6 @@ func _check_tile(parent: Node3D, ground: Callable, scene: Node) -> void:
 	print("park_tile_test: worst end gap to ground %.4f m, worst end off its plan place %.4f m" % [worst_y, worst_plan])
 	_t.check("(b) every copy's entry and exit sit on the ground", worst_y < EPS_M, "%.4f m" % worst_y)
 	_t.check("(b) every copy's ends are at its own ends along the row", worst_plan < EPS_M, "%.4f m" % worst_plan)
-	# (c) The joints meet, and the chain bends with the ground.
 	var worst_meet := 0.0
 	for k in range(1, n):
 		var exit_k: Vector3 = (node.transform * (copies[k - 1] as Transform3D)) * (ends["exit"] as Vector3)
@@ -118,7 +97,6 @@ func _check_tile(parent: Node3D, ground: Callable, scene: Node) -> void:
 		bend = maxf(bend, absf(joints[k].y - lerpf(joints[0].y, joints[n].y, k / float(n))))
 	print("park_tile_test: chain falls %.1f m end to end; worst joint off the straight line %.2f m" % [joints[0].y - joints[n].y, bend])
 	_t.check("(c) the chain follows the rolling ground, not one straight line", bend > BEND_M, "%.2f m" % bend)
-	# (d) The collider: every copy's -col faces moved by its transform, on shapes with no transform of their own.
 	var col := _col_faces(scene)
 	var want := PackedVector3Array()
 	for fit: Transform3D in copies:
@@ -211,8 +189,6 @@ func _check_schema() -> void:
 	_t.check("(f) a tile fit on a greybox row is refused for its recipe", out.size() == 1 and str(out[0]).contains("needs a GLB recipe"), str(out))
 
 
-# The GLB-to-node transform of the placed base view named <mesh><suffix>: its transform times its source's place in the
-# scene, undone; null when no such view.
 func _view_fit(node: Node3D, scene: Node, suffix: String) -> Variant:
 	for source: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		if source.mesh == null or String(source.name).ends_with(ParkRecipes.COL_SUFFIX):
@@ -223,7 +199,6 @@ func _view_fit(node: Node3D, scene: Node, suffix: String) -> Variant:
 	return null
 
 
-# A raw recipe scene: one "<name>-col" mesh, a frustum along +Z from a near cross-section (width, height) to a far one.
 func _raw_scene(near: Vector2, far: Vector2, length: float) -> Node3D:
 	var top := Node3D.new()
 	var corners := func(c: Vector2, z: float) -> Array: return [Vector3(-c.x * 0.5, 0, z), Vector3(c.x * 0.5, 0, z), Vector3(c.x * 0.5, c.y, z), Vector3(-c.x * 0.5, c.y, z)]
@@ -244,8 +219,6 @@ func _raw_scene(near: Vector2, far: Vector2, length: float) -> Node3D:
 	return top
 
 
-# The test's own -col faces and cross-section cut (park_recipes.gd col_faces and cross_section), kept here so the test
-# runs, red, on a loader that has no tile fit. _cut returns [lowest y, highest y] on the plane z = z0, [] when none.
 func _col_faces(scene: Node) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for source: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
@@ -273,7 +246,6 @@ func _cut(faces: PackedVector3Array, z0: float) -> Array:
 	return [] if lo == INF else [lo, hi]
 
 
-# The authored ride ends (park_recipes.gd authored_ends), kept here for the same reason.
 func _ends(scene: Node) -> Dictionary:
 	var entry := Vector3.ZERO
 	var exit = null
@@ -290,7 +262,6 @@ func _ends(scene: Node) -> Dictionary:
 	return {"entry": entry, "exit": exit, "length": (exit as Vector3).z - entry.z}
 
 
-# A park_recipes.gd static by name, null when the loader has none (the red run before PARK-TILE).
 func _call(method: String, args: Array) -> Variant:
 	var script: Script = ParkRecipes
 	if not script.get_script_method_list().any(func(m: Dictionary) -> bool: return m["name"] == method):

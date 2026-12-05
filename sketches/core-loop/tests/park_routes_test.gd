@@ -39,8 +39,6 @@ func _director(park: Dictionary):
 	return Director.new(77731, {}, map, 14.0, func(_x, _z): return 0.0)
 
 
-# Independent route oracle. Edges come from the authored routes, never the director's
-# route predicate. Opened edges start dormant; an active closure beats an opening.
 func _connected(park: Dictionary, live: Dictionary) -> bool:
 	var open := {}
 	for edge in park.routes:
@@ -112,7 +110,6 @@ func _stepped_facts(park: Dictionary) -> void:
 		var phases: Array = ["engaged", "stagger", "chunk_1", "chunk_2", "chunk_3"] if i % 800 == 0 else []
 		if i % 2000 == 200:
 			phases.append("broken")
-		# A row that opens on an activity (the flume's sluice on its surge ring) is rung in as the ring would.
 		if i % 800 == 400:
 			for row in park.event_rows:
 				if row.trigger.get("on") == "activity":
@@ -150,8 +147,6 @@ func _observe(f: Dictionary, park: Dictionary, live: Dictionary, started: Dictio
 
 func _adversarial_route() -> void:
 	var park: Dictionary = Schema.read_file(ROOT + "park_dam.json").data.duplicate(true)
-	# Cutting the sole drop-in edge is independently disconnected. The engine must
-	# defer the row, with no land hook and no started/world landing fact.
 	var cut: Dictionary = park.event_rows[0].duplicate(true)
 	cut.id = "cut"
 	cut.route_change = {"closes": ["shelf"], "opens": []}

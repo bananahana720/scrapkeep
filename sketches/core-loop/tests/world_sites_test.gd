@@ -3,23 +3,12 @@ extends SceneTree
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 
-# GP1 (wave 11): the six alpha maps' side sites. Each site is an activity row, a rescue row or
-# the relic spot. World three carries as much to do as the Dig: Highdraft and its crown each
-# hold at least three activities, Highdraft one rescue, and the Reach a relic spot. Per map
-# every site id is unique and no two sites, the Warden's beacon among them, stand within
-# APART metres. Every site lies within NEAR metres of its stage's line in
-# tools/traversal_lines.json: the pilots' lines on the Reach, the provisional alpha_stages
-# line elsewhere. Evidence limit: map data and polylines only, no bot ride or terrain read.
-
 const LINES := "res://tools/traversal_lines.json"
 const NEAR := 8.0
 const APART := 25.0
 const WARDEN := "warden"
 const REACH_STAGE := 2
 const MIN_ACTIVITIES := {"highdraft": 3, "highdraft_crown": 3}
-# Sites placed off their stage's line before GP1, kept until each map's own unit moves them,
-# and the Reach relic, which ruling 1 puts behind the valve's secret, off every pilot's line.
-# The list must stay exact: a listed site that comes onto its line, or is gone, fails here too.
 const OFF_LINE := [
 	"spillway/enemy_camp", "spillway/rivet_cage",
 	"reach/enemy_camp", "reach/ambush_altar", "reach/hauler_bounty", "reach/relic_spot",
@@ -28,7 +17,6 @@ const OFF_LINE := [
 	"highdraft/enemy_camp", "highdraft/hauler_bounty", "highdraft/relic_spot",
 	"highdraft_crown/enemy_camp", "highdraft_crown/hauler_bounty", "highdraft_crown/relic_spot",
 ]
-# Pairs closer than APART before GP1: the crown's relic stands on the beacon island.
 const CLOSE := ["highdraft_crown/relic_spot~warden"]
 
 var _t := preload("res://tests/support/t.gd").new("world_sites_test")
@@ -60,7 +48,6 @@ func _initialize() -> void:
 	quit(_t.verdict())
 
 
-# [{id, at}] for every activity row, rescue row and the relic spot.
 static func sites_of(map) -> Array:
 	var out := []
 	for row in map.activity_sites:
@@ -73,7 +60,6 @@ static func sites_of(map) -> Array:
 	return out
 
 
-# The stage's polylines: every pilot's on the Reach, the one provisional line elsewhere.
 static func lines_for(routes: Dictionary, stage: int, key: String) -> Array:
 	var raw := []
 	if stage == REACH_STAGE:

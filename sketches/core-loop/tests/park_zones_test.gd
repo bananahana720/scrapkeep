@@ -1,34 +1,6 @@
 # smoke: solo timeout=360s (rebuilds the park_test graph, then bakes and builds one planted park; a loaded machine slows the 20 s builds)
 extends SceneTree
 
-# Rule: the stage graph also bakes landform zones joined by one-move crossings, and ranks the
-# degree-1 zones as pocket anchors by path distance (design-v3/PARK.md 2.11, K-UNITS SQ13,
-# research/comps/pocket-placement.md:62 and isaac/floor-generation.md:107).
-#
-# Committed park_test graph: a rebuild of graph.bin and graph.json is byte-identical to the
-# committed pair, and graph.bin round-trips through the loader. Every node sits in exactly one
-# zone, zones are numbered by their lowest node, every crossing is well formed, and the three
-# fixture ride edges that cross zones are the kicker lip, the cable bench_zip and the lift
-# ledge_lift. Entrances follow the crossings (a walk both ways, a ride or a drop one way) and
-# degree counts them. On the fixture, bench (the ramp is its one way in), service_ledge (a ledge
-# entered by drops from the open ground, its way out a lift) and run_wash are the viable anchors
-# off the route, costliest first; tube and lip are anchors on the route; cliff_rooms and
-# canal_lip are guarded rows with no door_ok node, so they rank nowhere. No ranked anchor holds a
-# line node.
-#
-# SQ13 ACCEPTANCE, measured here and printed by tools/park_graph.gd --jitter: the guaranteed
-# pockets (reward and risk) draw their doors among the door_ok nodes of the two costliest anchors
-# off the route over 1,000 seeded jitters and sit there on at least 95% of seeds, the re-roll rate
-# is at most 20%. The fixture's hidden pocket borders only open ground, so its border gate must
-# report OUT OF TARGET. The fixture has two anchors far apart, so its jitter is robust by
-# construction; the twin-anchor control misses both jitter thresholds. Planted hidden pockets
-# at a three-zone junction pass and mid-zone fail under the coordinator's footprint rule.
-#
-# Planted park (written to user:// and baked there, the fixture file is never edited): a nook of
-# one ramp far from the route is the costliest anchor and takes rank 1, a nook of two ramps is
-# not an anchor, and a diagonal wall across the south-east corner splits the open ground in two,
-# the corner piece unreachable from the spawn.
-
 const T := preload("res://tests/support/t.gd")
 
 const PARK := "res://src/world/park/park_test.json"
@@ -87,7 +59,6 @@ func _api_exists() -> bool:
 	return tool_methods.has("jitter") and tool_methods.has("hidden_border")
 
 
-# Two bakes of the fixture give identical bytes, and the loader re-serializes the file it read.
 func _rebuild(tool: GDScript, graph) -> void:
 	var again: Dictionary = tool.run(PARK, BAKED, SCRATCH + "/again")
 	t.check("rebuild succeeds", again["ok"], str(again["errors"]))
@@ -215,7 +186,6 @@ func _fixture_anchors(graph, loader: GDScript) -> void:
 	t.check("an anchor's cost is its zone's d_spawn", costs)
 
 
-# The SQ13 acceptance numbers, asserted against their thresholds, and the controls.
 func _acceptance(tool: GDScript, graph, park: Dictionary) -> void:
 	var drawn: Dictionary = tool.jitter(graph, 1000)
 	print(tool.jitter_text(drawn))
@@ -224,8 +194,6 @@ func _acceptance(tool: GDScript, graph, park: Dictionary) -> void:
 	t.check("the re-roll rate is at most 20%", drawn["reroll_share"] <= 0.20, "%.1f%%" % (100.0 * drawn["reroll_share"]))
 	t.eq("every seed places the guaranteed pockets", drawn["placed"], 1000)
 	t.eq("the jitter is repeatable", tool.jitter(graph, 1000), drawn)
-	# Control: both guaranteed pockets drawn from the bench, one draw each, so two doors often fall
-	# under 200 m apart.
 	var twins := []
 	for a in graph.anchors():
 		if a["name"] == "bench":
@@ -236,8 +204,6 @@ func _acceptance(tool: GDScript, graph, park: Dictionary) -> void:
 	var forced: Dictionary = tool.jitter(graph, 1000, {"anchors": twins, "draws": 1})
 	t.check("control: two pockets in one anchor miss the top pair on over 5% of seeds", forced["top2_share"] < 0.95, "%.1f%%" % (100.0 * forced["top2_share"]))
 	t.check("control: two pockets in one anchor re-roll on over 20% of seeds", forced["reroll_share"] > 0.20, "%.1f%%" % (100.0 * forced["reroll_share"]))
-	# The pair is measured against the zones table, not against anchors(): the viable off-route
-	# anchors with doors, by d_spawn descending, ties by zone id.
 	var want := []
 	var table: Array = graph.zones()
 	for z in table:
@@ -249,7 +215,6 @@ func _acceptance(tool: GDScript, graph, park: Dictionary) -> void:
 		want_names.append(z["name"])
 	t.eq("the jitter draws from the zones table's costliest anchors, costliest first", drawn["anchors"], want_names)
 	t.check("the anchor ranks agree with the cost order", drawn["order_ok"])
-	# Control: a reversed rank order is caught.
 	var flipped: Array = graph.anchors()
 	var top_rank := 0
 	for a in flipped:
@@ -266,7 +231,6 @@ func _acceptance(tool: GDScript, graph, park: Dictionary) -> void:
 			reported_ids.append(pocket["id"])
 	t.eq("the border measures every hidden pocket in the full pocket report",
 		border.map(func(h): return h["id"]), reported_ids)
-	# The CLI gate, called as the CLI calls it. The fixture remains authored in place.
 	t.eq("the fixture border gate truthfully reports its one-zone pocket", tool.zone_gate(drawn, border),
 		["hidden pocket tube_wall borders 1 zones"])
 	t.check("control: the gate fails a park with no hidden pocket", not tool.zone_gate(drawn, []).is_empty())
@@ -285,8 +249,6 @@ func _acceptance(tool: GDScript, graph, park: Dictionary) -> void:
 		text.contains("hidden pocket tube_wall borders 1 zones (open), at least 3 wanted: OUT OF TARGET"))
 
 
-# One planted park: nook_a (one ramp) far from the route, nook_b (two ramps), and a diagonal wall
-# across the south-east corner.
 func _planted(tool: GDScript, bake: GDScript, loader: GDScript, park: Dictionary) -> void:
 	var planted := park.duplicate(true)
 	var rows: Array = planted["park_rows"]
@@ -300,7 +262,6 @@ func _planted(tool: GDScript, bake: GDScript, loader: GDScript, park: Dictionary
 		_hidden_control("junction_hidden", [-700, 670]),
 		_hidden_control("mid_zone_hidden", [-650, 650]),
 	]
-	# The door and cache stay mid-zone. Only the rotated wall frame reaches the junction.
 	var wall_only: Dictionary = border_controls[1].duplicate(true)
 	wall_only["id"] = "wall_frame_hidden"
 	wall_only["size"] = [48, 6, 120]
@@ -337,8 +298,6 @@ func _planted(tool: GDScript, bake: GDScript, loader: GDScript, park: Dictionary
 	var open_zones := _names_with_kind(zones, "open")
 	t.eq("the diagonal wall splits the open ground in two", open_zones, ["open", "open.2"])
 	t.eq("the corner piece is out of the spawn's reach", by_name["open.2"]["d_spawn"], -1.0)
-	# Measure each planted hidden row using the baked planted graph, with that row as the
-	# park's one hidden pocket. The rows are saved in planted.json under user://.
 	for control in border_controls:
 		var measured_park := planted.duplicate(true)
 		measured_park["contraption_rows"] = measured_park["contraption_rows"].filter(func(c): return not tool.HIDDEN_KINDS.has(c["kind"]))

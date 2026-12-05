@@ -33,9 +33,6 @@ func _fight(heft: float, label: String) -> Dictionary:
 	game.table = "park"
 	root.add_child(game)
 	game.ctx.calm = true
-	# The checks are the sheet's solver publication and its class-scaled gain at a boundary contact. Wall grip's
-	# downforce (#61, on by default) presses the bot's first stomp 6 cm in, inside family-point reach (2.27 m against
-	# 2.30 m), so no boundary contact comes before the stagger; without it the stomp lands at 2.33 m.
 	game.player.tuning.set_option("grip", "off")
 	game.flow.force_warden = true
 	var bot = Hands.new(game, "skipper", 1)
@@ -68,7 +65,6 @@ func _fight(heft: float, label: String) -> Dictionary:
 		var grown_punch: float = (float(strike[0]) + float(hit.force) * float(strike[1])) * Run.HEFT_CLASS_AT[2]
 		var low: float = numbers.get("mult_min", Posture.MULT_MIN)
 		var high: float = numbers.get("mult_max", Posture.MULT_MAX)
-		# 2026-10-15 WT-PARK-BOT merge: the sheet ram uses the mount's own heft curve, not the stage's.
 		var curve: float = Reactor.MOUNTED_POSTURE.heft_curve
 		var plating: float = stage.warden_plating
 		var expected: float = Posture.FULL / float(Reactor.MOUNTED_POSTURE.sheet_ram_breaks) * pow(clampf(punch / plating, low, high), curve) / pow(clampf(grown_punch / plating, low, high), curve)

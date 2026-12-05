@@ -1,25 +1,10 @@
 extends SceneTree
-# 2026-10-10 (w13 KC7): the crater family's two recipes, crater_event and crater_ending, as the section 4 / KC0 contract
-# reads them (design-v3/PARK.md section 4; park_recipes.gd loads <id>.glb, <id>_detail1.glb and <id>_detail2.glb).
-# (a) Files and budget: each id ships its base GLB with exactly one drawn mesh and one "<id>-col" mesh, plus two detail
-# shell GLBs of one draw each; triangles and draws sit inside park_large (base 16,000 / 2 draws) and detail (1,500 / 1);
-# no light nodes; the placed node carries the trimesh and no greybox stand-in.
-# (b) Convention: +Y up, ride direction +Z, origin at the entry lip on the ground. The bowl's lip (where the stamp's inside
-# wall crosses y 0, stamp radius 0.7647, park_stamps.gd "crater") is the origin at y 0; the floor is the recipe's depth below it; the rim crest stands 0.2 of
-# the depth above the ground beside the lip; the far lip is on the ground again; the ejecta blanket ends flush with the
-# ground. Sizes: crater_event crest 40 to 60 m, crater_ending 400 m.
-# (c) The roll: placed through park_recipes.place, a ball dropped in at the lip publishes ride_bowl, and on two lines (down
-# the fall line across the floor, and a tangent entry that carves the wall) its speed never stays under 2 m/s for 0.5 s.
-# (d) The rim is clean: a roll starts inside the rim, nothing blocks the cut lip's width (checked by rays across x).
-# Evidence limit: headless physics with a plain RigidBody3D sphere; no feel claim and no look claim (the blind pairs under
-# artifacts/local/alpha/push/w13/park-recipes/crater carry the look).
 
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
 const IDS := ["crater_event", "crater_ending"]
-# Per recipe: stamp footprint radius F (metres), depth h, and the crest-to-crest diameter the section 4 table names.
 const SPEC := {
 	"crater_event": {"f": 28.0, "h": 8.0, "crest_min": 40.0, "crest_max": 60.0, "enter": 22.0, "seconds": 9.0, "exits": true},
 	"crater_ending": {"f": 235.0, "h": 60.0, "crest_min": 390.0, "crest_max": 410.0, "enter": 40.0, "seconds": 14.0, "exits": false},
@@ -28,7 +13,6 @@ const BASE_TRIS := 16000
 const BASE_DRAWS := 2
 const DETAIL_TRIS := 1500
 const DETAIL_DRAWS := 1
-# The inside wall crosses y 0 here (park_stamps.gd 'crater' solved for zero, tools/blender/park/crater.py solve_lip).
 const LIP := 0.7647098
 const CREST := 0.85
 const BLANKET := 1.5
@@ -67,8 +51,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# The test names where a GLB's entry-lip origin goes; a row's at is its footprint's centre (PARK.md:77), so the row's at is
-# that point moved by the loader's own conversion (park_recipes.gd ride_frame), turned by the row's yaw.
 func _centre(row: Dictionary) -> Dictionary:
 	var o: Vector3 = ParkRecipes.ride_frame(row)["origin"]
 	var yaw := deg_to_rad(float(row["yaw_deg"]))
@@ -88,7 +70,6 @@ func _check_registry(id: String) -> void:
 	_t.check("(a) %s is a crater park_large registry row" % id, row.get("family", "") == "crater" and row.get("budget", "") == "park_large", str(row))
 
 
-# Meshes of a loaded scene: [{name, tris, surfaces, aabb}] for every MeshInstance3D.
 func _meshes(scene: Node) -> Array:
 	var out := []
 	for m: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
@@ -155,7 +136,6 @@ func _check_placed(id: String, node: Node3D) -> void:
 		and views.all(func(v): return not String(v.name).ends_with(ParkRecipes.COL_SUFFIX)), "%d views" % views.size())
 
 
-# Ground height under (x, z) in world space by a ray from above; NAN when nothing is hit.
 func _ground(x: float, z: float) -> float:
 	var space := root.get_world_3d().direct_space_state
 	var q := PhysicsRayQueryParameters3D.create(Vector3(x, 400.0, z), Vector3(x, -400.0, z))
@@ -173,31 +153,24 @@ func _check_shape(id: String, x0: float) -> void:
 	var f: float = spec["f"]
 	var h: float = spec["h"]
 	var centre := LIP * f
-	# The entry lip is the origin on the ground; the floor is h below the bowl's centre.
 	_near_or_fail("(b) %s origin is the entry lip on the ground" % id, _ground(x0, 0.0), 0.0, GROUND_TOL)
 	_near_or_fail("(b) %s floor is %.0f m under the lip at the bowl's centre" % [id, h], _ground(x0, centre), -h, 0.15 * h)
 	_near_or_fail("(b) %s far lip is on the ground" % id, _ground(x0, 2.0 * centre), 0.0, GROUND_TOL)
-	# The rim crest stands 0.2 h above the ground, 0.05 F outside the lip, on both sides (the stamp's rim ring).
 	var crest_back := _ground(x0, -(CREST - LIP) * f)
 	var crest_front := _ground(x0, 2.0 * centre + (CREST - LIP) * f)
 	_near_or_fail("(b) %s near rim crest is 0.2 of the depth up" % id, crest_back, 0.2 * h, 0.1 * h)
 	_near_or_fail("(b) %s far rim crest is 0.2 of the depth up" % id, crest_front, 0.2 * h, 0.1 * h)
-	# The ejecta blanket ends flush with the ground on every side.
 	_near_or_fail("(b) %s blanket ends flush (near side)" % id, _ground(x0, centre - (BLANKET * f - 0.5)), 0.0, 0.6)
 	_near_or_fail("(b) %s blanket ends flush (far side)" % id, _ground(x0, centre + (BLANKET * f - 0.5)), 0.0, 0.6)
 	_near_or_fail("(b) %s blanket ends flush (+x)" % id, _ground(x0 + (BLANKET * f - 0.5), centre), 0.0, 0.6)
 	_near_or_fail("(b) %s blanket ends flush (-x)" % id, _ground(x0 - (BLANKET * f - 0.5), centre), 0.0, 0.6)
-	# The bowl is round: the wall at the same radius reads the same height on the +x and -x sides.
 	var r := 0.5 * LIP * f
 	var left := _ground(x0 - r, centre)
 	var right := _ground(x0 + r, centre)
 	_t.check("(b) %s is symmetric across x" % id, not is_nan(left) and not is_nan(right) and absf(left - right) <= 0.05 * h, "%s vs %s" % [left, right])
-	# Nothing outside the footprint: the blanket stops short of 1.6 F from the centre.
 	_t.check("(b) %s stops inside %.1f F of the centre" % [id, BLANKET + 0.1], is_nan(_ground(x0 + (BLANKET + 0.1) * f, centre)) and is_nan(_ground(x0, centre + (BLANKET + 0.1) * f)))
 	var crest_d := 2.0 * CREST * f
 	_t.check("(b) %s crest diameter %.1f m is in %s to %s m" % [id, crest_d, spec["crest_min"], spec["crest_max"]], crest_d >= spec["crest_min"] and crest_d <= spec["crest_max"])
-	# (d) the lip is clean: all round the ring where the inside wall crosses y 0 the surface stays on the ground, so no
-	# block or step sits on the entry whichever way a row yaws the recipe.
 	var worst := 0.0
 	for k in 24:
 		var phi := TAU * float(k) / 24.0
@@ -207,7 +180,6 @@ func _check_shape(id: String, x0: float) -> void:
 
 
 func _ball(parent: Node3D, at: Vector3, velocity: Vector3) -> RigidBody3D:
-	# The ball's body as rigid_ball.gd sets it (mass, damping, friction, bounce, continuous detection), without the controller.
 	var ball := RigidBody3D.new()
 	ball.can_sleep = false
 	ball.mass = 6.0
@@ -232,7 +204,6 @@ func _ball(parent: Node3D, at: Vector3, velocity: Vector3) -> RigidBody3D:
 	ball.add_child(shape)
 	ball.position = at
 	ball.linear_velocity = velocity
-	# Rolling without slip on a floor (contact velocity zero): spin = up x v / r, so no energy is spent spinning up.
 	ball.angular_velocity = Vector3(velocity.length() / Tuning.RADIUS, 0, 0)
 	parent.add_child(ball)
 	return ball
@@ -245,8 +216,6 @@ func _check_roll(parent: Node3D, rides: Array) -> void:
 		var f: float = spec["f"]
 		var centre := LIP * f
 		var x0: float = ride["x"]
-		# Line A: down the fall line from the lip. Line B: a tangent entry on the wall, 0.72 F from the centre, so it carves.
-		# A drop-in heads along the wall under its feet, so the ball does not ski off the lip and spend its speed on a landing.
 		var slope := _ground(x0, 1.0) - _ground(x0, 0.0)
 		var along := Vector3(0, slope, 1.0).normalized()
 		var up := Vector3(0, 1.0, -slope).normalized()
@@ -271,7 +240,6 @@ func _check_roll(parent: Node3D, rides: Array) -> void:
 			var f_now: float = SPEC[line["id"]]["f"]
 			var off := Vector2(ball_now.position.x - line["x"], ball_now.position.z - LIP * f_now).length()
 			if line["left"] or off > (BLANKET - 0.05) * f_now:
-				# Off the recipe over the far blanket: the roll is done, the rule holds on the recipe.
 				line["left"] = true
 				continue
 			line["far"] = maxf(line["far"], ball_now.position.z)
@@ -287,8 +255,6 @@ func _check_roll(parent: Node3D, rides: Array) -> void:
 		_t.check("(c) %s %s: speed under %.0f m/s for at most %.1f s (longest %.2f s, min %.1f m/s)" % [line["id"], line["name"], SLOW_MPS, SLOW_MAX_S, line["worst"], line["min"]],
 			line["worst"] <= SLOW_MAX_S and line["min"] < INF)
 		if line["name"] == "fall line" and not SPEC[line["id"]]["exits"]:
-			# The 12 m rim of the 400 m bowl is more than a rolled drop-in carries out (the ball's spin caps near 47 rad/s), so
-			# the fall line reverses on the far wall; the rule is that the reversal is a turn, not a stop.
 			_t.check("(c) %s fall line: the ball climbs the far wall (z %.0f of %.0f)" % [line["id"], ball.position.z, 2.0 * LIP * SPEC[line["id"]]["f"]],
 				line["far"] > 1.6 * LIP * SPEC[line["id"]]["f"], "furthest z %.1f" % line["far"])
 		elif line["name"] == "fall line":

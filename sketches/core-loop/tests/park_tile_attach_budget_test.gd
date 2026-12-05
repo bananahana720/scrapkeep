@@ -1,13 +1,5 @@
 extends SceneTree
 
-# Rule (dam f5773-5800 on the 4080, #499 rows): while a stage's terrain attaches during play, a
-# frame starts a second collider tile only when the last tile's cost still fits the attach budget.
-# A cold tile add is Jolt building its mesh shape (about 7 ms on the 4080); two a frame held the dam at
-# 18 ms of _process for 50 frames. The rule is checked on ParkTerrain.tile_fits with set numbers
-# (no wall clock). A played attach builds the shapes on the pool first (rule below). Fixture: a ParkTerrain at its tile step whose first two tiles
-# carry a real tile's 12,800 triangles and the rest one each; the landing's finish (deadline -1)
-# still adds every tile.
-
 const T := preload("res://tests/support/t.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 
@@ -28,10 +20,6 @@ func _run() -> void:
 		ParkTerrain.tile_fits(1, 2000, 1000 + budget, 1000) and not ParkTerrain.tile_fits(1, 2000, 1000 + budget, budget))
 	t.check("never more than TILES_PER_FRAME a frame", not ParkTerrain.tile_fits(ParkTerrain.TILES_PER_FRAME, 0, budget, 0))
 
-	# Rule (#512 4080 probe, w29 seed 3): a played attach adds no body until every tile's Jolt shape is built on the
-	# pool. It makes TILES_PER_FRAME holders a step, starts the build on the step that makes the last, then adds
-	# TILES_PER_FRAME bodies a step, which take the built shapes (no Jolt build on the main thread).
-	# The holder cap is wall-clock (SHAPE_BUDGET_USEC), so a loaded box may make fewer in a step; never more, never none.
 	var steps := 0
 	var odd_steps := 0
 	while ground._next_shape < ParkTerrain.TILE_COUNT and steps < 2 * ParkTerrain.TILE_COUNT:
@@ -57,14 +45,12 @@ func _run() -> void:
 	while ground.phase != ParkTerrain.Phase.READY and tile_steps < 2 * ParkTerrain.TILE_COUNT:
 		ground._attach_step(1 << 62)
 		tile_steps += 1
-	# One more step than the tile frames: the ground reports built on a frame that adds no tile.
 	t.check("frame by frame, the step drains every tile and reports the ground built a frame later",
 		ground.phase == ParkTerrain.Phase.READY and ground.tiles.size() == ParkTerrain.TILE_COUNT and tile_steps == ceili(float(ParkTerrain.TILE_COUNT) / ParkTerrain.TILES_PER_FRAME) + 1,
 		"%d steps, %d tiles" % [tile_steps, ground.tiles.size()])
 	var first: CollisionShape3D = ground.tiles[0].get_child(0)
 	t.check("a prebuilt tile carries its faces as built", (first.shape as ConcavePolygonShape3D).get_faces() == _full_tile(0) and ground._holders.all(func(h): return h == null))
 
-	# The prebuilt tile collides as a cold one: rays down on the wave and across cell diagonals hit the same point and normal.
 	var cold_twin := _ground()
 	cold_twin._add_tile(0)
 	var space := root.get_world_3d().direct_space_state
@@ -83,7 +69,6 @@ func _run() -> void:
 	cold_twin.queue_free()
 	ground.queue_free()
 
-	# A swap that reads the stage mid-make (finish) adds every tile at once: made holders as they are, the rest cold.
 	var mid := _ground()
 	for i in 3:
 		mid._attach_step(1 << 62)
@@ -92,7 +77,6 @@ func _run() -> void:
 		mid.phase == ParkTerrain.Phase.READY and mid.tiles.size() == ParkTerrain.TILE_COUNT and mid._shape_group == -1 and not mid._shape_space.is_valid())
 	mid.queue_free()
 
-	# A stage freed while the pool builds its shapes waits for the build and frees the space (no RID leak at exit).
 	var freed := _ground()
 	while freed._shape_group == -1:
 		freed._attach_step(1 << 62)
@@ -104,8 +88,6 @@ func _run() -> void:
 		landing.phase == ParkTerrain.Phase.READY and landing.tiles.size() == ParkTerrain.TILE_COUNT)
 	landing.queue_free()
 
-	# Rule (flume Warden prebuild on the 4080, #512 probe rows): the region maps rebuild colour
-	# first, each after MAP_GAP_FRAMES of the play attach; the landing's finish waits for none.
 	var maps := _ground()
 	maps._next_map = 0
 	maps.terrain3d = FakeTerrain.new()
@@ -160,7 +142,6 @@ func _ground() -> Node3D:
 	return ground
 
 
-# A tile's worth of the grid's triangles (80 by 80 cells, two each), on a gentle wave.
 func _full_tile(index: int) -> PackedVector3Array:
 	var faces := PackedVector3Array()
 	var cells := ParkTerrain.TILE_CELLS

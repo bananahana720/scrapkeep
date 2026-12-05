@@ -5,17 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const BetCrate := preload("res://src/world/bet_crate.gd")
 const Interact := preload("res://src/world/interact.gd")
 
-# The double-or-nothing crate on stage 1's bowl bank (LOOP-REDESIGN section 9), in the
-# running game as Rivet in calm. With no core it is not ready: the dial shows, the
-# keycap does not, and a held E does nothing. Locked with two cores, the prompt names
-# the stake before the hold. A held E stakes them: the drum roll (armed), the clunk
-# (fired) and the crack or refusal (bet_resolved) land in that order, the cores end
-# doubled or burned, and the crate is spent: a second hold does nothing. A stage
-# restart replays the same roll, so restarting cannot re-roll it. Luck is a pure
-# function of the run seed, run id, stage and crate: the same inputs land the same way,
-# and across run ids both outcomes come up; the burn and the doubling are each played in
-# the game on a run id chosen to land them.
-
 const RIVET := 1
 const RUN_IDS := ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j"]
 
@@ -110,7 +99,6 @@ func _find_crate() -> void:
 	_report("crate placed", _crate != null, "stage 1 carries a bet crate: %s" % (_crate.id if _crate != null else "none"))
 
 
-# Four metres in front of the crate, looking at it.
 func _approach() -> void:
 	var front: Vector3 = _crate.global_position + _crate.global_basis.z * 4.0
 	var ball: Vector3 = _game.ctx.terrain.drop_point(front.x, front.z, 1.05)
@@ -167,8 +155,6 @@ func _check_spent() -> void:
 		"a second hold after the bet landed: beats %s, spent %s" % [_order, _crate.spent])
 
 
-# R: back to the stage start. The crate is fresh, the cores are the stage start's (none),
-# so the test hands back two and bets again.
 func _restart() -> void:
 	_source.hold = {}
 	_game.flow.retry_stage()
@@ -187,8 +173,6 @@ func _check_restart() -> void:
 		"after retry %d the same bet lands %s again (first %s)" % [_game.run.retries, again, _first.get("won", false)])
 
 
-# The burn and the doubling in the game: a run id whose crate lands that way, then a
-# restart.
 func _restart_tails() -> void:
 	_rig(false)
 
@@ -217,7 +201,6 @@ func _check_tails() -> void:
 		"run %s staked %d cores: beats %s, cores now %d" % [_game.run.run_id, _crate.last.get("stake", 0), _order, _game.run.bonus_cores])
 
 
-# What a crate's one roll is for a run seed, run id, stage 1 and crate id.
 func _replay(run_id: String, crate_id: String) -> bool:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = Interact.luck_seed(_game.ctx.rng.seed, run_id, 1, crate_id)

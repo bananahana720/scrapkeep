@@ -34,7 +34,6 @@ func _initialize() -> void:
 	quit(_t.verdict())
 
 
-# One patch over its whole life: rings drawn, the brightest mark and the shortest gap between rings.
 func _patch_life(reduce: bool) -> Dictionary:
 	FlashGuard.on = reduce
 	var fx := Effects.new()

@@ -1,12 +1,5 @@
 extends SceneTree
 
-# One skill per park (Andrew, Q4, 22:12Z 17 Oct; stage pages 5 and 6): each Highdraft park has a skill line,
-# assets/park/<map>/skill_line.json, that tools/traversal_line.gd rides end to end with --lines. This holds what the
-# ride needs without running it: every named waymark resolves, the line passes within reach of each cable it names
-# (a cable hooks the ball within its radius of its start, contraptions.gd), and every cable laid for the skill line
-# alone (own_cables) starts at least CLEAR_M from every pilot and floor line in lines.json. A start on another pilot's
-# line hooked that pilot off it: on 17 Oct four islands pilots stalled 60 to 109 times after a lookout or bench cable.
-
 const TraversalLine := preload("res://tools/traversal_line.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const T := preload("res://tests/support/t.gd")

@@ -1,15 +1,5 @@
 extends SceneTree
 
-# Rule (KE7, K-UNITS.md KE7; PARK.md section 6 "Time of day" and veto items 2 and 8): each stage enters at its
-# time of day, the six picks read dawn at the dam to dusk at the crown. The weather rows run through the real
-# event director, the same one that schedules them in play, with the weather module's hook registered. Each row
-# keeps its lead, live and gap timings, writes its fog when it goes live and restores it when it ends, and changes
-# no ball handling: the ball's motion, its physics material and the movement tuning match with weather on and off,
-# and a planted friction change in the hook is caught. The rows come from the six stage pages' park blocks.
-#
-# Checks: 10 time (six time rows, fields, sun peak, six stage ids, row count), 6 stage look, 6 stage entry,
-# 12 timing, 12 look (fog, sky, music, sound id), 12 handling, 1 planted control, 6 park fog (the stage's loaded park
-# file gives the fog the file read does). The check count is fixed below.
 const Weather := preload("res://src/world/events/weather.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
@@ -121,7 +111,6 @@ func _weather_rows() -> Array:
 	return rows
 
 
-# The stage number and time id from PARK.md's stage table (the Time of day column).
 func _page_times() -> Dictionary:
 	var out := {}
 	for line in FileAccess.get_file_as_string(PARK).split("\n"):
@@ -145,7 +134,6 @@ func _time_rows() -> void:
 		fields = fields and row.get("sun_rotation") is Vector3 and row.get("sun_color") is Color \
 			and row.get("sun_energy") is float and row.get("ambient") is Color and row.get("energy") is float
 	_check("each time row sets sun rotation, colour, energy and ambient", fields, "")
-	# The sun's height is minus its pitch. It peaks at noon and is lowest at dawn and dusk.
 	var height := {}
 	for id in TIME_ORDER:
 		height[id] = -float(rows.get(id, {}).get("sun_rotation", Vector3.ZERO).x)
@@ -163,7 +151,6 @@ func _time_rows() -> void:
 			"world_look says %s" % WorldLook.time_id(stage))
 
 
-# A stage's look is its time row laid over its world row. A dome world keeps its own energy and sun energy.
 func _stage_look(stage: int) -> void:
 	var world := StageDefs.world_of(stage)
 	var base: Dictionary = WorldLook.row(world)
@@ -182,7 +169,6 @@ func _stage_look(stage: int) -> void:
 		"dome %s energy %.3f sun %.3f" % [str(dome), float(look.energy), float(look.sun_energy)])
 
 
-# Stage entry runs the real hook: the environment must hold the stage's look, not the world row.
 func _stage_entry(stage: int) -> void:
 	var env := Environment.new()
 	env.ambient_light_energy = 9.0
@@ -195,7 +181,6 @@ func _stage_entry(stage: int) -> void:
 		"ambient energy %.3f of %.3f" % [env.ambient_light_energy, float(look.energy)])
 
 
-# The fog from the stage's loaded park equals the fog read from its file, each from an empty cache.
 func _park_fog(stage: int) -> void:
 	var map := String(StageDefs.of(stage).get("map", ""))
 	WorldLook._park_fog.clear()
@@ -228,14 +213,10 @@ func _body(body: RigidBody3D) -> Dictionary:
 		"gravity_scale": body.gravity_scale}
 
 
-# A row's run covers its full cycle, and at least TICKS ticks.
 func _ticks(row: Dictionary) -> int:
 	return maxi(TICKS, int(ceil(2.0 * (float(row.lead_s) + float(row.live_s) + float(row.gap_s)) / H)) + 20)
 
 
-# One director run with the ball stepped beside it. With weather on, the row is the only row and the module's
-# hook is registered; the wrapper records the environment fog after each hook call and checks the ball's
-# physics material and movement tuning around it. A control run changes friction in the hook on land.
 func _run(row: Dictionary, weather_on: bool, control: bool) -> Dictionary:
 	var env := Environment.new()
 	env.fog_enabled = false
@@ -289,8 +270,6 @@ func _run(row: Dictionary, weather_on: bool, control: bool) -> Dictionary:
 		"live_ticks": live_ticks, "changed": flags.changed, "tuning_same": tuning_same}
 
 
-# A cycling row announces, goes live after lead_s, ends after live_s, and is announced again after gap_s.
-# An "always" row is live from its first tick and never cycles.
 func _timing(row: Dictionary, run: Dictionary) -> void:
 	var always: bool = row.trigger.get("on") == "always"
 	var events := []
@@ -315,7 +294,6 @@ func _timing(row: Dictionary, run: Dictionary) -> void:
 	_check("%s timings hold" % row.id, ok, detail)
 
 
-# The row's look, and the fog the hook writes at go-live and restores at end, from the director run.
 func _look(row: Dictionary, run: Dictionary) -> void:
 	var look := Weather.look(row)
 	var sky: Dictionary = WorldLook.WEATHER_SKY.get(row.sky, {})
@@ -339,7 +317,6 @@ func _look(row: Dictionary, run: Dictionary) -> void:
 		values_ok and landed and restored, "land %s, %d ends, fog %.4f" % [str(landed), ends, float(look.fog_density)])
 
 
-# Ball motion, its physics material and the movement tuning match with weather on and off.
 func _handling(row: Dictionary, on: Dictionary, off: Dictionary) -> void:
 	var same: bool = off.trace == on.trace and off.velocity == on.velocity and off.position == on.position
 	var ok: bool = same and not bool(on.changed) and bool(on.tuning_same) and row.handling == "none" and int(on.live_ticks) > 0
@@ -347,7 +324,6 @@ func _handling(row: Dictionary, on: Dictionary, off: Dictionary) -> void:
 		"off %s on %s live %d changed %s" % [str(off.velocity), str(on.velocity), int(on.live_ticks), str(on.changed)])
 
 
-# A planted friction change in the hook must be caught, or the handling checks cannot go red.
 func _control(row: Dictionary) -> void:
 	var run := _run(row, true, true)
 	_check("planted friction change in the weather hook is caught", bool(run.changed), "changed %s" % str(run.changed))

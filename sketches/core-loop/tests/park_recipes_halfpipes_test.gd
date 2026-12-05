@@ -1,27 +1,10 @@
 extends SceneTree
-# 2026-10-10 (w13 KC1): the half-pipe family builds the park's channels (design-v3/PARK.md section 4, row 1).
-# Recipes: half_pipe_concrete, slot_canyon_flow (straight, bend15, bend30) and wash_dropin_lip, each a base GLB with a
-# "<id>-col" trimesh and two detail shells (<id>_detail1.glb, <id>_detail2.glb), placed through park_recipes.gd.
-#
-# Convention under test (tools/blender/park/halfpipes.py header): +Y up, the ride direction +Z (the fall line), origin
-# at the entry lip, the channel floor at y 0 there (the drop-in's deck at y 0), a "socket_exit" node where the next
-# piece's origin goes (its yaw is the bend), "gauge_l" and "gauge_r" on the wall crests at the exit end.
-# (a) Every GLB exists, imports as a scene, sits inside its budget class (base landform with the -col counted, shells detail).
-# (b) park_recipes.place() makes a real recipe node: one world collider holding the -col trimesh, the -col mesh never
-# drawn, the base view and two shells on the landform ranges, and no greybox stand-in.
-# (c) The channel is a half-pipe of the table's size: crest to crest 12 to 40 m, walls 6 to 14 m; the exit socket is the
-# bend (0, 15 or 30 degrees) and the floor falls from the entry to the exit.
-# (d) A headless roll: a ball dropped on the floor at the entry, and another off the centre line (the wall's transition),
-# each publishes ride_chute, reaches the exit end, stays in the channel and never sits under 2 m/s for over 0.5 s.
-# Evidence limit: headless Jolt physics, a 1 m ball and the -col mesh only; no feel or look claim. The look is judged in
-# the blind pairs under artifacts/local/alpha/push/w13/park-recipes/halfpipes/.
 
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
-# id -> {bend: yaw of the exit socket in degrees (right turn is +), drop: the deck-to-floor drop-in height, 0 for a channel}.
 const RECIPES := {
 	"half_pipe_concrete": {"bend": 0.0, "drop": 0.0},
 	"slot_canyon_flow": {"bend": 0.0, "drop": 0.0},
@@ -207,7 +190,6 @@ func _ball(parent: Node3D, at: Vector3, velocity: Vector3) -> RigidBody3D:
 	return ball
 
 
-# One run per ball: {id, frame (the GLB's), ball, exit (local), slow_frames, worst_slow, min_x, max_x, lowest}.
 func _check_roll() -> void:
 	var parent := Node3D.new()
 	root.add_child(parent)
@@ -226,13 +208,10 @@ func _check_roll() -> void:
 		var at := Vector2(i * SPACING, 0.0)
 		var row := _row(id, at, Vector3(48, 10, 24))
 		var node := ParkRecipes.place(row, parent, Callable(), publish)
-		# The GLB's own frame: its entry-lip origin sits half a length behind the row's centred at (ride_frame).
 		var frame := node.global_transform * Transform3D(Basis.IDENTITY, ParkRecipes.ride_frame(row)["origin"])
 		var drop := float(RECIPES[id]["drop"])
-		# A channel's ball starts 1.4 m over the entry floor, a drop-in's 6 m back on the deck, 1.4 m over it.
 		var start_z := 2.0 if drop == 0.0 else -6.0
 		for lane in [0.0, 4.5]:
-			# The off-centre ball starts higher in a channel, so it falls onto the wall's transition instead of into it.
 			var local_start := Vector3(lane, 1.4 if (lane == 0.0 or drop > 0.0) else 4.0, start_z)
 			var ball := _ball(parent, frame * local_start, frame.basis * Vector3(0, 0, START_SPEED))
 			runs.append({"id": id, "lane": lane, "frame": frame, "ball": ball, "exit": exit_local, "half": absf(gl.x) + 1.0,

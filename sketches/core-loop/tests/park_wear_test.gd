@@ -1,10 +1,5 @@
 extends SceneTree
 
-# Worn haul lanes: park files carry optional wear_rows (park_schema.gd), and ParkTerrain.paint_wear
-# darkens the ground tint along each polyline whatever its direction, clamped to the map. The park is the
-# test fixture with lanes added in memory. The last check builds the dam's real ground, so a park file's
-# own lanes are shown to reach the painter.
-
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
@@ -15,7 +10,6 @@ const DAM := "res://src/world/park/park_dam.json"
 const WIDTH_M := 6.0
 const WIDE_M := 12.0
 const GREY := 0.6
-# A shade of difference the eye can see on the 0..1 scale; the lane darkens by up to ParkTerrain.WEAR_DARKEN.
 const VISIBLE_STEP := 0.02
 
 var _t := T.new("park_wear_test")
@@ -72,8 +66,6 @@ func _paint_checks(lanes: Array) -> void:
 		_luma(image, -350, 100) < _luma(image, -350, 100 + far) - VISIBLE_STEP, "%.3f" % _luma(image, -350, 100 + far))
 	var diagonal := _luma(image, -250, -250)
 	_t.check("a diagonal lane paints", diagonal < _luma(image, -250 + far, -250 - far) - VISIBLE_STEP, "%.3f" % diagonal)
-	# A diagonal lane keeps its width. Count worn pixels straight across the wide diagonal lane: a painter
-	# that measured width along x alone would wear about half as many.
 	var worn := 0
 	for k in range(-10, 11):
 		worn += int(_luma(image, 250 + k, -250 - k) < GREY - VISIBLE_STEP)
@@ -100,8 +92,6 @@ func _schema_checks(park: Dictionary) -> void:
 		_t.check("a wear row with %s fails validation" % label, errors.any(func(e): return e["id"] == cases[label]["id"]), ParkSchema.describe(errors))
 
 
-# The dam's ground built through the real path (make_render, start), once with its map and once without.
-# The map is the only difference, so a darker pixel on a lane is the park file's own row reaching the painter.
 func _built_ground_check() -> void:
 	var map := ParkMap.new(DAM)
 	var rows: Array = map.park.get("wear_rows", [])

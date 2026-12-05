@@ -3,13 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 
-# The fall-line layout on the legacy double stages, in the real physics world: the beacon's
-# mast top is in clear sight from the 14 m entry drop, the spawn is above the beacon,
-# every scrap line (so every fabricator B stands on one) lies within 25 m of the
-# spawn-to-beacon line, the vault and each event ring sit 40 m or more off it with a
-# way back that never climbs, the beacon bowl banks at 20 degrees or more on at least
-# half of its 30-45 m ring, and the sky never holds more than three pillars.
-
 const DROP := 14.0
 const MAST_TOP := 18.0
 const NEAR_LINE := 25.0
@@ -20,9 +13,6 @@ const BANK_DEG := 20.0
 const BANK_SHARE := 0.5
 const MAX_PILLARS := 3
 
-# The straight fall-line rule predates the Reach's authored routes. Keep it on the
-# double's gorge; reach_gates_test covers the current Reach's fixed gate placement.
-# 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -41,9 +31,6 @@ func _initialize() -> void:
 	root.add_child(_game)
 
 
-# The event view hides all but one event beam in its own _process, so the beams are only
-# settled once a rendered frame has run after the stage was entered. Physics ticks can
-# batch ahead of rendered frames under load, so the pillar count waits on frames too.
 func _process(_delta: float) -> bool:
 	_frames += 1
 	return false
@@ -98,9 +85,6 @@ static func _v2(v: Vector3) -> Vector2:
 	return Vector2(v.x, v.z)
 
 
-# Walks the line from the projection of site toward the beacon until the ground is
-# RETURN_DROP below the site, then checks the straight run back never climbs above
-# the site by more than RETURN_CLIMB.
 func _downhill_return(map, site: Vector2) -> Dictionary:
 	var t = _game.ctx.terrain
 	var h0: float = t.height(site.x, site.y)
