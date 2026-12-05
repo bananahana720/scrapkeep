@@ -11,7 +11,6 @@ const ITEMS := {
 }
 const TRI_CAP := 1500
 const DOME := 0.98
-const MOUNT_PATCHED := true
 
 var _t := T.new("outfit_art_test")
 
@@ -60,10 +59,7 @@ func _item(id: String, spec: Dictionary) -> void:
 						if box.get_endpoint(corner).length() > DOME:
 							outside += 1
 	bones.sort()
-	if MOUNT_PATCHED:
-		_t.eq("%s mounts on bones" % id, bones, spec.bones)
-	else:
-		_t.check("%s mounts on head or Deck" % id, bones.has(spec.bones[0]), "mounted %s of %s" % [bones, spec.bones])
+	_t.eq("%s mounts on bones" % id, bones, spec.bones)
 	_t.check("%s within the detail cap" % id, tris > 0 and tris <= TRI_CAP, "%d triangles, %d surfaces" % [tris, surfaces])
 	_t.eq("%s carries no light or override" % id, [lights, overrides], [0, 0])
 	if spec.kind == "outfit":
@@ -91,9 +87,6 @@ func _hood_clips(mounts: Array) -> void:
 	for i in anim.get_track_count():
 		if base.get_node_or_null(NodePath(String(anim.track_get_path(i)).get_slice(":", 0))) != null:
 			resolved += 1
-	if not MOUNT_PATCHED:
-		print("[hood clip tracks resolve after mount] %d of %d; needs the port note" % [resolved, anim.get_track_count()])
-		return
 	_t.eq("every hood track resolves after the mount", resolved, anim.get_track_count())
 	var shell := base.find_child("HoodShell*", true, false) as Node3D
 	var up := shell.rotation.x
