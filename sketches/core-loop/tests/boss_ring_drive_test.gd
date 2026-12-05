@@ -4,21 +4,12 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 
-# The ball keeps moving in the Slag Bowl. The run reaches the arena the way play does,
-# through a gate and stage 3's launch rail, then the ball is driven around the arena for
-# 30 s on the real rigid ball, weaving between 40 and 52 m out across the floor-to-bank
-# seam, while the fight runs. Every half second it must have moved, and its vertical
-# speed must stay bounded. The failure this guards: a launch rail still setting the
-# ball's velocity in the arena, which pinned it to the floor while v.y fell to -499.
-
 const SECONDS := 30.0
 const WINDOW := 0.5
 const MIN_MOVE := 0.5
 const MAX_VY := 30.0
 const RADII := [40.0, 44.0, 47.0, 50.0, 52.0]
 
-# The legacy final-stage rule runs on a three-stage double using surviving maps.
-# 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld

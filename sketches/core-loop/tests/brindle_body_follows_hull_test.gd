@@ -4,16 +4,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 
-# Brindle's collision bodies move with her visible hull. Every strikeable piece (hull,
-# caps, magnets) is an AnimatableBody3D under the Requisition, which boss.gd moves each
-# tick. The physics server's copy of each body must sit on its visible node while the ship
-# moves, and a probe at the visible hull must reach the body on the enemy layer, so a ram
-# or slam at what the player sees lands (the seed-2 stall: the body stayed near the arena
-# centre while the hull charged around).
-#
-# Evidence limit: the probe is a physics point query on layer 3, the layer the ball's
-# contacts resolve against; no ball is driven into the hull here.
-
 const TOLERANCE := 0.25
 const STOPS := [Vector3(60.0, 0.0, 0.0), Vector3(-45.0, 0.0, 50.0), Vector3(10.0, 0.0, -70.0)]
 
@@ -87,7 +77,6 @@ func _run() -> void:
 				worst_name = String(body.name)
 			if not _probe_hits(body, body.global_position):
 				missed.append(String(body.name))
-	# The live fight: the ship circles in phase 1 and charges in phase 3 under boss.gd's own tick.
 	var live_worst := 0.0
 	var live_name := ""
 	var live_frames := 0

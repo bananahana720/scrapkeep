@@ -6,11 +6,6 @@ const Companion := preload("res://src/core/companion.gd")
 const Profile := preload("res://src/core/profile.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Meta-progression (decision row 177): the pieces found and the assembly carry across runs.
-# With --companion-stub on, a run assembles two pieces on the dead screen and ends; the next
-# run in the same Game starts with them, and a fresh Profile read from disk holds the same
-# dictionary. No clock.
-
 var _t := T.new("companion_persist_test")
 var _game
 
@@ -49,12 +44,10 @@ func _run() -> void:
 	await _frames(20)
 	var stub := ["primer_coil", "ram_prow", "escape_vent"]
 	var want := _doc(stub, ["primer_coil", "ram_prow"])
-	# Two pieces assembled on the dead screen, as the panel writes them.
 	_game.run.damage(99999.0, "test")
 	await _frames(12)
 	_t.eq("dead", flow.state_name(), "dead")
 	_game.run.companion = want
-	# The run ends (flow's own end, as the second death in a world reaches it).
 	flow._end_run(false)
 	await _frames(2)
 	_t.eq("run ended", flow.state_name(), "summary")
@@ -62,7 +55,6 @@ func _run() -> void:
 	var disk := Profile.new(_game.ctx.profile.path)
 	disk.load_profile()
 	_t.eq("a fresh profile from disk holds it", disk.companion(), want)
-	# The next run starts with the owned pieces and the assembly.
 	flow.new_run()
 	await _frames(5)
 	_t.eq("new run carries the pieces and the assembly", _game.run.companion, want)

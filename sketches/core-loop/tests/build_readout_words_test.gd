@@ -1,12 +1,5 @@
 extends SceneTree
 
-# Ruling cx. The build popup shows each part as one plain row, with no internal stacking
-# vocabulary: no layer words, no "Reads:", no stack-rule sentences, no pool words.
-#  - a build with a stacked part, a capped part and an attachment draws none of the banned words;
-#  - every part row is at most 9 words, every pool row is a stat and a signed change;
-#  - a capped part shows its pips full and no "(at cap)" text;
-#  - Esc closes the popup, and the popup has no "Close build" text;
-#  - a planted row in the base's old format must fail the banned-word check.
 const Parts := preload("res://src/build/parts.gd")
 const Attachments := preload("res://src/build/attachments.gd")
 const BuildReadout := preload("res://src/ui/build_readout.gd")
@@ -16,10 +9,8 @@ const Palette := preload("res://src/core/palette.gd")
 const ROW_WORDS := 9
 const BANNED := ["weapon-local", "player-global", "Reads:", "multiplying", "shrinks", "no cap", "hyperbolic",
 	"linear", "spike", " · ", "(at cap)", "stops at", "Close build"]
-# Two Hot Rivets (stacked, levelled), four Cap Relay (capped at three), plus a plain mix.
 const HELD := ["hot_rivets", "hot_rivets", "cap_relay", "cap_relay", "cap_relay", "cap_relay",
 	"rivet_plating", "quick_spool", "magnet_spool", "crush_guard", "crush_guard"]
-# The base's row builder, verbatim in shape: layer word, stack rule, cap and Reads line.
 const BASE_ROW := "Cap Relay x4 · player-global · linear, stops at 3 copies (at cap)\nReads: Special charges"
 
 var _failures := 0
@@ -113,15 +104,12 @@ func _run() -> void:
 	var two_rivets: Array = []
 	for i in 2:
 		two_rivets.append("slag_rounds")
-	# Slag Rounds has no copy cap (stack_cap 0), so its copies read as a count; Cap Relay has a cap of
-	# 3, so its copies are pips and the name carries no count.
 	var slag: String = BuildReadout.describe(two_rivets)["parts"][0]["text"]
 	_report("a part with no copy cap shows its count above one", Parts.def("slag_rounds").stack_cap < 1.0 and "x2" in slag, slag)
 	var relay_text: String = BuildReadout.describe(["cap_relay", "cap_relay"])["parts"][0]["text"]
 	_report("planted control: a capped part does not show a count in its name", Parts.def("cap_relay").stack_cap >= 1.0 and not "x2" in relay_text, relay_text)
 	_report("a hot rivets row names its numbers", not hot.is_empty() and ("%" in hot["text"] or "+" in hot["text"]), hot.get("text", ""))
 
-	# Every authored part, alone and at a heavy stack: 9 words, one line, no banned word.
 	var over: Array = []
 	var dirty: Array = []
 	var rows := Parts.rows().duplicate(true)
@@ -143,7 +131,6 @@ func _run() -> void:
 	_report("every authored part row is 9 words or fewer", over.is_empty(), "%d over: %s" % [over.size(), over.slice(0, 8)])
 	_report("no authored part or pool row carries a banned word", dirty.is_empty(), "%d dirty: %s" % [dirty.size(), dirty.slice(0, 8)])
 
-	# Copies past the cap show as the full pips and a small plus count; at the cap, none.
 	_report("four copies of a cap of three show the plus one", relay.get("over") == 1 and _over_text(view, "cap_relay") == "+1", "over %s, mark %s" % [relay.get("over"), _over_text(view, "cap_relay")])
 	var held_cap: float = Parts.def("cap_relay").stack_cap
 	var three := BuildReadout.new()
@@ -151,7 +138,6 @@ func _run() -> void:
 	three.show_build(["cap_relay", "cap_relay", "cap_relay"])
 	_report("planted control: copies at the cap draw no plus count", held_cap == 3.0 and three.find_children("Over", "Label", true, false).is_empty()
 		and three.snapshot()["parts"][0]["over"] == 0, "three of three")
-	# A part with no pip row that reaches its ceiling shows one filled pip; short of it, nothing.
 	var guards: Array = []
 	for i in 30:
 		guards.append("crush_guard")
@@ -164,7 +150,6 @@ func _run() -> void:
 	_report("a part at its cap with no pip row shows a filled pip", capped.snapshot()["parts"][0]["at_cap"] and capped.snapshot()["parts"][0]["pips"].is_empty()
 		and capped.find_children("CapMark", "Control", true, false).size() == 1, "30 Crush Guard")
 	_report("planted control: a part short of its cap shows no cap mark", not short.snapshot()["parts"][0]["at_cap"] and short.find_children("CapMark", "Control", true, false).is_empty(), "1 Crush Guard")
-	# The icon is the part's own (Parts.icon_of) and wears Icons.tint.
 	var box: Node = view.find_children("Part_cap_relay", "HBoxContainer", true, false)[0]
 	var icon: TextureRect = box.get_child(0)
 	var icon_id := Parts.icon_of("cap_relay")

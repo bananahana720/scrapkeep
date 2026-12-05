@@ -11,20 +11,6 @@ const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-# The reel (W1-61, ruling ed / W1-139d) and Brindle's two visible cue twins (W1-105, W1-106).
-# A chunk broken before its phase floor holds the phase (ruling bs), and for the rest of that
-# floor Brindle reels: he keeps pressing at a slowed cadence across all three hull phases with
-# no gap over 6.0 s without a committed attack (and a planted 7.0 s quiet reel caught), every
-# committed attack keeps a tell >= 0.6 s, each gapped hull hit still sheds Rules.REEL_SCRAP and
-# fills the ultimate, and the phase floors (Rules.PHASE_MIN_SECONDS) still turn the phase.
-# Alongside: the Furnace reprise previews its exact committed band in harmless bone style for
-# the whole sound cue (W1-105) without moving commit time; the Scuttle's hull braces visibly
-# for >= 0.6 s before a hook turn commits (W1-106) without moving commit time, with a no-brace
-# plant caught; and phase turns publish boss_phase_changed and fight_phase_changed on the bus.
-#
-# Evidence limit: combat.strike() stands in for hull contacts, and previews/bracing are checked
-# through their live nodes and accessors rather than pixels (before/after Metal stills prove pixels).
-
 const DT := 1.0 / 90.0
 const RAM_FORCE := 150.0
 const MAX_REEL_GAP_S := 6.0
@@ -77,7 +63,6 @@ func _stagger_by_rams(hull) -> int:
 	return rams
 
 
-# Breaks the live phase's chunk: a crack in one opening, the shatter in the next.
 func _break_chunk(hull) -> void:
 	await _stagger_by_rams(hull)
 	await _hit(hull, "ram", RAM_FORCE)
@@ -101,8 +86,6 @@ func _reel_points() -> float:
 	return float(_game.player.abilities.meter.sources.get("reel", 0.0))
 
 
-# Advances `seconds` while the boss reels (stopping early if the phase turns) and returns the
-# worst gap without a committed attack, the commit timestamps, and the shortest committed tell.
 func _watch_reel(seconds: float, ball_fn: Callable = Callable()) -> Dictionary:
 	var start: float = _boss.clock
 	var commit_start := _commits.size()
@@ -294,21 +277,18 @@ func _run() -> void:
 	var hull = _boss.ship.hull
 	_advance(FightPhases.TRANSITION_SECONDS + 0.05)
 
-	# An open phase: hull hits shed nothing and pay no reel.
 	await _hit(hull, "ram", RAM_FORCE)
 	_advance(Rules.REEL_GAP + 0.1)
 	await _hit(hull, "ram", RAM_FORCE)
 	_report("an open phase does not reel", not _boss.reeling() and _reel_pickups().is_empty() and _reels == 0 and _reel_points() == 0.0,
 		"reeling %s, %d reel pickups, %d reel events, %.1f reel points" % [_boss.reeling(), _reel_pickups().size(), _reels, _reel_points()])
 
-	# Break the Requisition's chunk early: the phase holds and the reel starts.
 	await _break_chunk(hull)
 	var broke_at: float = _boss.phase_clock
 	_report("an early chunk starts the reel", _boss.phase == 1 and _boss.chunks_left() == 3 and broke_at < Rules.PHASE_MIN_SECONDS[0]
 			and _boss.reeling(),
 		"chunk broken %.1f s into a %.0f s floor; reeling %s" % [broke_at, Rules.PHASE_MIN_SECONDS[0], _boss.reeling()])
 
-	# Ruling ed (phase 1): Brindle keeps pressing, slowed, with no gap over 6 s during the reel.
 	var p1 := _watch_reel(10.0)
 	var p1_gap_between := float(p1["times"][1]) - float(p1["times"][0]) if p1["times"].size() >= 2 else 0.0
 	var normal_p1 := ChallengeDials.period("brindle", Rules.CRANE_PERIOD, 1)
@@ -318,7 +298,6 @@ func _run() -> void:
 		"%d commits over %.1f s, worst gap %.2f s (<= %.1f), interval %.2f s vs normal %.2f s, shortest tell %.2f s"
 			% [p1["commits"], p1["span"], p1["worst_gap"], MAX_REEL_GAP_S, p1_gap_between, normal_p1, p1["min_tell"]])
 
-	# A burst of hits inside one gap pays one reel hit; a hit after the gap pays the next.
 	var meter_before: float = _reel_points()
 	for _i in 4:
 		await _hit(hull, "ram", RAM_FORCE)
@@ -337,7 +316,6 @@ func _run() -> void:
 		"four rams in one gap: %d reel event, %d pickups worth %d; a weapon shot after the gap left %d, a ram made %d; meter paid %.1f"
 			% [burst_reels, burst_pickups.size(), burst_scrap, shot_reels, _reels, _reel_points() - meter_before])
 
-	# The pickups lie between the hull and the ball, on the floor, and pay scrap and cogs.
 	var p0: Dictionary = _reel_pickups()[0]
 	var ship_at: Vector3 = _boss.ship.global_position
 	var from_hull := Vector2(p0["at"].x - ship_at.x, p0["at"].z - ship_at.z).length()
@@ -351,14 +329,12 @@ func _run() -> void:
 		"pickup %.1f m from the hull centre; rolling over it took %d scrap of reel pickups and paid %d cogs"
 			% [from_hull, taken, _game.run.cogs - cogs_before])
 
-	# The reel caps its hits.
 	for _i in Rules.REEL_HITS + 3:
 		_advance(Rules.REEL_GAP + 0.02)
 		await _hit(hull, "ram", RAM_FORCE)
 	_report("a reel pays at most REEL_HITS hits", _reels == Rules.REEL_HITS and _boss.phase == 1,
 		"%d reel events after %d gapped hits (cap %d)" % [_reels, Rules.REEL_HITS + 5, Rules.REEL_HITS])
 
-	# The floor still turns the phase, publishes phase-turn facts, and phase 2 opens unreeled.
 	if _boss.phase_clock < Rules.PHASE_MIN_SECONDS[0] - 0.5:
 		_advance(Rules.PHASE_MIN_SECONDS[0] - _boss.phase_clock - 0.5)
 	var still_one: bool = _boss.phase == 1
@@ -370,7 +346,6 @@ func _run() -> void:
 		"phase 1 held %s; phase %d boss_phase %s fight_phase %s; reeling %s with %d hazards"
 			% [still_one, _boss.phase, _boss_phases.back(), _fight_phases.back(), _boss.reeling(), _boss.active_hazards().size()])
 
-	# Ruling ed (phase 2): Furnace reels and keeps committing slag rings within 6 s.
 	await _break_chunk(hull)
 	var p2 := _watch_reel(minf(12.0, Rules.PHASE_MIN_SECONDS[1] - _boss.phase_clock - 0.5))
 	_report("phase 2 reel keeps pressing with no gap over 6 s",
@@ -378,7 +353,6 @@ func _run() -> void:
 		"%d commits over %.1f s, worst gap %.2f s (<= %.1f), shortest tell %.2f s"
 			% [p2["commits"], p2["span"], p2["worst_gap"], MAX_REEL_GAP_S, p2["min_tell"]])
 
-	# Planted fault (7 s with no committed attack during a reel) must fail the 6 s line.
 	_boss.jump_to_phase(2)
 	_advance(FightPhases.TRANSITION_SECONDS + 0.05)
 	await _break_chunk(hull)
@@ -389,10 +363,8 @@ func _run() -> void:
 		planted["commits"] == 0 and planted["worst_gap"] > MAX_REEL_GAP_S,
 		"planted stop: %d commits, worst gap %.2f s (> %.1f s)" % [planted["commits"], planted["worst_gap"], MAX_REEL_GAP_S])
 
-	# W1-105: Furnace reprise shows its harmless preview band for the whole sound cue.
 	_check_reprise_preview()
 
-	# Ruling ed (phase 3): Scuttle reels and keeps committing charges within 6 s.
 	_boss.jump_to_phase(3)
 	_advance(FightPhases.TRANSITION_SECONDS + 0.05)
 	await _break_chunk(hull)
@@ -411,8 +383,6 @@ func _run() -> void:
 		"reeling %s; %d commits over %.1f s, worst gap %.2f s (<= %.1f), shortest tell %.2f s"
 			% [scuttle_reel, p3["commits"], p3["span"], p3["worst_gap"], MAX_REEL_GAP_S, p3["min_tell"]])
 
-	# W1-106: Scuttle's hull braces visibly >= 0.6 s before hook commit without moving commit time,
-	# and removing the brace (plant) fails.
 	var brace := _run_hook_brace_probe("")
 	_report("W1-106 hull braces visibly >= 0.6 s before hook turn commits without moving commit time",
 		brace["before_cue"] and brace["held_through_cue"] and brace["cleared"] and brace["timing_ok"]
@@ -429,8 +399,6 @@ func _run() -> void:
 		float(brace_plant["visible_s"]) < ChallengeDials.TELL_FLOOR and not brace_plant["before_cue"],
 		"planted no_brace: visible %.3f s, before_cue %s" % [brace_plant["visible_s"], brace_plant["before_cue"]])
 
-	# Phase 1 reel entry clamps a pre-existing slow crane timer (e.g. high brindle.period_mult)
-	# so no gap over 6 s opens when the reel begins.
 	ChallengeDials.set_overrides({"brindle.period_mult": 8.0})
 	_boss.jump_to_phase(1)
 	var pre_commits := _commits.size()

@@ -6,21 +6,6 @@ const CodexEntries := preload("res://src/boss/codex_entries.gd")
 const Waking := preload("res://src/boss/waking.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The twelve boss codex rows on the default table. All twelve are declared once the game
-# is ready. The Waking (world two) is struck through the module harness's TARGET hit, one
-# chunk at a time: the first floor drop fires waking_floor_drop; a slam three seconds after
-# a drop fires no breach slam; slams right after the second and third drops fire
-# waking_breach_slam, then waking_floor_chain on the second distinct floor; the kill fires
-# waking_final_floor. The Mind (world three) commits each family the test names with its
-# own clock held: a lane held on the ball lands and fires no mind_lane; lane, split_lane
-# and rush dodged off the ball fire their rows; on a staggered Warden under a plate, a
-# strike with the plate's verb fires no mind_plate and another contact verb does.
-#
-# Evidence limit: slams and strikes are enemy_struck emits, not ball contacts; hits are
-# TARGET calls; the ball is placed by the test, not steered. The plate check still forces a
-# plate so it stays deterministic; the real fight commits one on entering phase 4
-# (mind_plate_reach_test).
-
 const STATE_FRAMES := 90 * 10
 const CHUNK_FRAMES := 90 * 10
 const DROP_FRAMES := int(Waking.FLOOR_WARN * 90.0) + 30
@@ -32,8 +17,6 @@ var _game
 
 
 func _initialize() -> void:
-	# These tests pin mechanics with a smash-per-frame TARGET hit, not the fight's length: the PHASE_MIN_SECONDS
-	# hold (waking.gd, mind.gd; tests/boss_phase_hold_test.gd) is multiplied out.
 	ChallengeDials.set_overrides({"waking.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0], "mind.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0]})
 	_game = Game.new()
 	_game.test_mode = true
@@ -63,8 +46,6 @@ func _declared() -> void:
 	var missing: Array = CodexEntries.all().map(func(e): return e["id"]).filter(func(id): return not listed.has(id))
 	_t.check("all 14 boss rows declared at game ready", CodexEntries.all().size() == 14 and missing.is_empty(), "missing %s" % str(missing))
 
-
-# --- The Waking --------------------------------------------------------------------------
 
 func _waking() -> void:
 	var game = _game
@@ -105,7 +86,6 @@ func _waking() -> void:
 	await _until(func(): return game.flow.state_name() != "boss")
 
 
-# Hit until one chunk breaks, then wait for its floor body to go. Returns whether n floors fell.
 func _drop(mod, n: int) -> bool:
 	var chunks: int = mod.warden.chunks_left()
 	var frames := 0
@@ -124,8 +104,6 @@ func _slam(mod) -> bool:
 	_game.ctx.events.enemy_struck.emit(mod.warden, "slam", 1.0)
 	return true
 
-
-# --- The Mind ----------------------------------------------------------------------------
 
 func _mind() -> void:
 	var game = _game
@@ -160,8 +138,6 @@ func _mind() -> void:
 	_t.check("a %s on the staggered Warden under a %s plate fires mind_plate" % [other, verb], _found(CodexEntries.MIND_PLATE), "verb %s" % verb)
 
 
-# Commits one family with the ball held at home, then holds the ball there (dodge false) or
-# off every hazard (dodge true) until the attack is freed. Returns the attack record.
 func _attack(mod, family: String, home: Vector3, dodge: bool) -> Dictionary:
 	_hold(home)
 	mod._commit_attack(family)
@@ -183,7 +159,6 @@ func _hold(at: Vector3) -> void:
 	_game.ctx.player.body().global_position = at
 
 
-# A point on the pad outside every hazard of the attack.
 func _clear_of(mod, attack: Dictionary) -> Vector3:
 	var center: Vector3 = mod.pad.global_position
 	var y: float = mod._top() + 2.0

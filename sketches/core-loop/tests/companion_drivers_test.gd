@@ -1,15 +1,5 @@
 extends SceneTree
 
-# SR7 (W13-INTEGRATION-3.md, SPIL-9 drivers, leash and chirp). Rules:
-# - Each module family is an ordered list of driver rows (Companion.DRIVERS); pick(state)
-#   returns the first row the state meets. Reordering two rows changes which fires with no
-#   code edit: 100 of 100 sampled ticks on the pure pick, and live in combat.
-# - With no leader (the run not alive) the companion stalls within 1 s and waits at the
-#   last spot its leader held; it clears on respawn. Far past the leash it is recalled.
-# - The body's animation, its chirp and the chirp's motif read one cue row (Companion.CUES):
-#   zero mismatches in 100 sampled events, and at most one chirp per cue in its cooldown.
-# - One chassis, two sockets, no health economy, no revive.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Companion := preload("res://src/core/companion.gd")
@@ -123,8 +113,6 @@ func _doc(pair: Array) -> Dictionary:
 	return c.to_dict()
 
 
-# The real table with the prime row widened to answer contacts too: a data edit that makes
-# the two primer rows overlap. Order `reversed` puts the prime row first.
 func _overlap(reversed: bool) -> Dictionary:
 	var table: Dictionary = _drivers().duplicate(true)
 	var rows: Array = table.get(Companion.CONDUCTIVE_PRIMER, [])
@@ -147,11 +135,9 @@ func _check_table() -> void:
 	_t.eq("driver table is sound", Companion.validate_drivers(), [])
 	for fam in Companion.FAMILIES:
 		_t.check("%s has ordered rows" % fam, (drivers.get(fam, []) as Array).size() >= 2)
-	# Structural defect is caught: a row naming a missing cue.
 	var broken: Dictionary = drivers.duplicate(true)
 	(broken[Companion.RAM_BRACE] as Array)[0]["cue"] = "no_such_cue"
 	_t.check("validate_drivers catches a bad cue", not Companion.validate_drivers(broken).is_empty())
-	# The real rows: a primed contact consumes, a weapon primes, an escape window acts by style.
 	_t.eq("primed contact consumes", _pick({"piece": "primer_coil", "on": "contact", "primed": true}, drivers).get("act"), "consume")
 	_t.eq("weapon primes", _pick({"piece": "primer_mesh", "on": "weapon", "primed": true}, drivers).get("act"), "prime")
 	_t.eq("unprimed contact does nothing", _pick({"piece": "primer_coil", "on": "contact", "primed": false}, drivers), {})
@@ -177,8 +163,6 @@ func _check_reorder_pure() -> void:
 	_t.eq("reordered rows change the pick", "%d of %d" % [changed, SAMPLES], "%d of %d" % [SAMPLES, SAMPLES])
 
 
-# Live: combat's primer act reads its driver table. A contact on a primed foe consumes the
-# prime under the shipped order and re-primes under the reordered overlap table.
 func _check_reorder_live() -> void:
 	var combat = _game.ctx.spawner
 	_t.check("combat holds a driver table", combat.get("drivers") != null, "combat.drivers")
@@ -308,7 +292,6 @@ func _check_cue_events() -> void:
 				usable.append(ev)
 		var audio = body.get_parent().audio
 		for i in SAMPLES / 2:
-			# Each usable row once, then random draws, so coverage never rests on the seed.
 			var ev: String = usable[i] if i < usable.size() else usable[rng.randi_range(0, usable.size() - 1)]
 			covered[ev] = true
 			var row: Dictionary = cues[ev]
@@ -335,7 +318,6 @@ func _check_cue_events() -> void:
 	_t.eq("every cue row sampled", covered.size(), cues.size())
 
 
-# At most one fired chirp per cue inside the cooldown, read from a chirp log.
 func _cooldown_ok(log: Array) -> bool:
 	var last := {}
 	for entry in log:

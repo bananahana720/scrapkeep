@@ -4,20 +4,6 @@ extends SceneTree
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const T := preload("res://tests/support/t.gd")
 
-# bot_run --frame-split=2 (tools/frame_split.gd): the frame log's parts. The 6 s GATES hitch was the bot
-# driver's own climb planner, 60 to 85 ms in one tick, found by timing that tick (bot_ms) and
-# reading the frame without it (net_ms).
-# Pins, on a park stage-2 run of 450 ticks:
-#   keys     every row carries phys_ms, proc_ms, bot_ms and net_ms;
-#   net      net_ms is the row's ms less bot_ms, on every row;
-#   bot      some row has bot_ms over zero (the driver's tick is timed);
-#   events   a frame over 40 ms carries an events list of bracket stamps, each with a name, a time
-#            and an on-CPU time; --inject-ms plants that frame, since the load frame alone (once
-#            the pin) came in at 27-34 ms on a 4 vCPU cloud box by wave 20;
-#   marks    a tick's phys_tail, phys_deferred and phys_deleted come in that order.
-# Evidence limit: the identity and the plumbing, not a timing; the planted --inject-ms cost is read
-# from a windowed GATES frame log.
-
 const KEYS := ["phys_ms", "proc_ms", "bot_ms", "net_ms"]
 
 

@@ -9,32 +9,8 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The Flume's gate 0 on its lip (park_flume gate_slots[0] at (300, 466), facing east; the gate_lip
-# ground row under it). With the arena lock on, completionist seed 10 (tally, heft 3.7) came up the
-# drum lip onto the gate lip beside the gate and swung across its line, side to side between z 450
-# and 473, never inside the 2.5 m _to_gate needs to roll through, for 300 s (99beaf80 seeds 4 and 5
-# the same, at (292, 460)). Nothing on the lip stops the ball: the bot drove its heavy ball at the
-# run-in point at full speed, overshot it, turned and overshot it again. The fix eases up near any
-# gate still untaken after GATE_HOP_SECONDS (GATE_CALM_SPEED), as the bot already did on the
-# islands' beacon tops, and near the run-in point but off the line steers for the line ahead of
-# the ball (GATE_LINE_LEAD) instead of the point. These replays do not hold the whole run (items,
-# kit, director), so judged by reward_gates' take the stage driver also gets through from each of
-# them; the 24-seed sweeps on #437 are the evidence, and this test guards the steering. The legs drive _to_gate against one hand-built offer with the game's
-# tick bookkeeping (ticks, boost clock), not a full gates flow; "through" is reward_gates' own take
-# (step(): the along sign flips inside WIDTH / 2 + 1 of the line and HEIGHT + 4 of the gate's
-# ground, the offer standing on drop_point as _fixed_spots places it). Pins:
-#   clear   from the run-in point, lined up, a straight roll east takes the gate (no collider in
-#           the arch or on its line);
-#   swing   from each of SWING_STARTS (seed 10's own ball on the lip: position, velocity and the
-#           leg's clock), a ball of that run's heft driven by _to_gate itself rolls through the gate
-#           inside THROUGH_S.
-
 const HEAVY_HEFT := 3.7
 const SEED6_HEFT := 4.6
-# [position, velocity, seconds into the gates leg, gate slot]: from a seed 10 debug trace on
-# 26b1e3f4, the north turn, the south turn and mid-swing at gate 0, each a grounded tick of the
-# swing; then completionist seed 6 (pylon_engineer, heft 4.6) parked on gate 1's run-in point 4-5 m
-# off its line, rocking side to side, once the bot eased up near the gate but still steered for the point.
 const SWING_STARTS := [
 	[Vector3(289.92, 1.0, 469.91), Vector3(4.79, 0.0, -17.38), 20.6, 0],
 	[Vector3(295.25, 1.0, 450.58), Vector3(-0.36, 0.0, 1.31), 22.0, 0],

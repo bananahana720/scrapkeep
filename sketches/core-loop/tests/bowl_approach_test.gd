@@ -5,17 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Approach := preload("res://src/world/bowl_approach.gd")
 const Posts := preload("res://src/world/survey_posts.gd")
 
-# The approach to the boss's bowl (BACKLOG W1-104, src/world/bowl_approach.gd).
-# (a) plan(): on a long flat line the bridge stands at the line's end and three racks behind it, each three crates
-#     across the line; all inside the line's last LAST_M; nothing near a site, on a ramp's stretch or on a steep run;
-#     no piece over a ledge; the furnace's stand-in keeps it inside a far eye's far plane; pay() rises with heft
-#     and is capped;
-# (b) in the real game the flag off builds nothing on any stage; on, only the map that names an approach gets one,
-#     standing on its ground beside its floor line, off every grapple anchor; survey posts keep off it; a ball at speed bursts a crate and
-#     scrap lands ahead, all three pay the cluster, a ball at rest or falling bursts nothing; crossing the plate at
-#     speed weighs the ball once and flips the board; the furnace stands where the map says and its smoke is in view from most
-#     of the line from the tally fields on (the measure is printed).
-
 const RUN_SEED := 7
 const EYE_M := 3.0
 const EXPECTED_CHECKS := 39
@@ -65,7 +54,6 @@ func _pure() -> void:
 	var tilted := func(x: float, _z: float) -> float: return x * 0.8
 	var off: Dictionary = Approach.plan(line, [], [], tilted)
 	_t.check("nothing stands on ground that falls away to the side", off["bridge"].is_empty() and off["racks"].is_empty(), "0.8 m a metre across")
-	# A 2.2 m ledge across the line: no piece stands over it.
 	var ledge := func(_x: float, z: float) -> float: return 2.2 if z >= 950.0 else 0.0
 	var stepped: Dictionary = Approach.plan(line, [], [], ledge)
 	var over := false
@@ -73,7 +61,6 @@ func _pure() -> void:
 		over = over or (rack["crates"][0].z < 950.0 and rack["crates"][2].z >= 950.0)
 	over = over or (not stepped["bridge"].is_empty() and absf(stepped["bridge"]["at"].z - 950.0) <= Approach.PLATE_DEEP_M)
 	_t.check("no piece stands over a ledge", not over and stepped["racks"].size() == Approach.RACKS, "%d racks" % stepped["racks"].size())
-	# The furnace's stand-in: its own place for a near eye; for a far eye, on the same ray and inside the far plane.
 	var home := Vector3(900, 0, 480)
 	var near_eye: Transform3D = Approach.stand_in(home, Approach.FURNACE_REACH_M, Vector3(860, 3, 480), 700.0)
 	var eye := Vector3(-242, 5, 65)
@@ -91,7 +78,6 @@ func _frames(count: int) -> void:
 		await physics_frame
 
 
-# The share of the floor line, from the point nearest `from` on, with a clear ray over the ground to `top`.
 func _seen(points: PackedVector2Array, from: Vector2, top: Vector3) -> float:
 	var terrain = _game.ctx.terrain
 	var start := 0
@@ -134,7 +120,6 @@ func _run() -> void:
 	var approach = _game.world.bowl_approach
 	var terrain = _game.ctx.terrain
 	terrain.map_for(6).approach = {}
-	# Find the flume stage (whose approach and tally fields this test measures) and the first stage whose map names none.
 	var named := 0
 	var other := 0
 	for stage in [1, 2, 3, 4, 5, 6]:
@@ -149,7 +134,6 @@ func _run() -> void:
 			var stage_map = terrain.map_for(stage)
 			if "approach" in stage_map and not stage_map.approach.is_empty():
 				named = stage
-	# Flag off: nothing stands on any stage.
 	var flag_off_stages: Array[int] = [1, 2]
 	if other > 0 and not flag_off_stages.has(other):
 		flag_off_stages.append(other)
@@ -199,8 +183,6 @@ func _run() -> void:
 		always += 1 if view.visibility_range_begin <= 0.0 else 0
 	_t.check("the gantry gives way to an eye under it and only its plate stays", views.size() >= 2 and always == 1, "%d of %d views always drawn" % [always, views.size()])
 	_t.check("the bridge is on the line's last stretch", float(planned["bridge"]["along"]) >= total - Approach.LAST_M, "%.0f of %.0f m" % [planned["bridge"]["along"], total])
-	# Survey posts keep off the approach: a run seed whose rows would stand on it is found, then played with both
-	# flags on, and the rows the game stands are off it.
 	var taken: Array = Approach.taken(planned)
 	var ground := func(x: float, z: float) -> float: return terrain.height(x, z)
 	var on_it := func(rows: Array) -> bool:
@@ -225,7 +207,6 @@ func _run() -> void:
 		_game.run.run_seed = RUN_SEED
 		_game.flow.enter_stage(named, Vector3.ZERO, false)
 		await _frames(4)
-	# No grapple anchor post of the map's own fields stands in a piece.
 	var recipes = load("res://src/world/park/park_recipes.gd")
 	var fields: Dictionary = recipes.field_posts(map.park["park_rows"], recipes.clear_zones(map.park))
 	var anchored := 0
@@ -236,7 +217,6 @@ func _run() -> void:
 				for crate in rack["crates"]:
 					anchored += int(Vector2(crate.x, crate.z).distance_to(post) < Approach.ANCHOR_CLEAR_M)
 	_t.eq("no grapple anchor stands in a piece", anchored, 0)
-	# The furnace.
 	var smoke: Vector2 = map.approach["smoke"]
 	var works: Vector3 = approach.furnace_home()
 	_t.check("the furnace stands where the map says", approach.furnace != null and Vector2(works.x, works.z).distance_to(smoke) < 0.1, str(smoke))
@@ -244,7 +224,6 @@ func _run() -> void:
 	var share := _seen(trail["points"], Vector2(-242, 65), works + Vector3.UP * (Approach.STACK_M + Approach.SMOKE_RISE_M))
 	print("bowl_approach_test measure: from the tally fields on, the smoke's top is in view from %.0f%% of the floor line and the stacks' top from %.0f%%" % [share * 100.0, stacks * 100.0])
 	_t.check("the smoke is in view from most of the line from the tally fields on", share >= 0.85, "%.2f" % share)
-	# A ball at rest, then a falling ball, burst nothing.
 	var before: int = approach.get_child_count()
 	var row: Dictionary = approach.racks[0]
 	var first: Vector3 = row["crates"][0].global_position
@@ -256,13 +235,11 @@ func _run() -> void:
 	_game.player.set_velocity_now(Vector3.DOWN * 12.0)
 	await physics_frame
 	_t.eq("a falling ball bursts nothing", row["hit"], 0)
-	# One crate at speed, then the other two.
 	var heading := Vector3(planned["racks"][0]["heading"].x, 0.0, planned["racks"][0]["heading"].y)
 	var scrap_before: int = _game.ctx.build.scrap.count()
 	_game.player.reset_to(first + Vector3.UP * 1.0, Vector3.ZERO)
 	_game.player.set_velocity_now(heading * 14.0)
 	await _frames(2)
-	# Where the piece models are on the stage, the crate breaks into four of them on the hit.
 	var pieces: int = approach.get_child_count() - before
 	_t.check("a burst crate breaks into its four pieces", pieces == (4 if ResourceLoader.exists(Approach.PIECES % "a") else 0), "%d pieces" % pieces)
 	_t.check("a ball at speed bursts one crate and scrap lands ahead", row["hit"] == 1 and approach.clusters_paid == 0
@@ -282,14 +259,12 @@ func _run() -> void:
 			break
 	_t.check("the burst crates are gone", gone, "three crates")
 	var tidy := false
-	# Waited in game time, so a fast host's short frames do not run out before the pieces' tween does.
 	var waited := 0.0
 	while not tidy and waited < 20.0:
 		await process_frame
 		waited += root.get_process_delta_time()
 		tidy = approach.get_child_count() <= before
 	_t.check("and their pieces leave nothing behind", tidy, "%d children against %d" % [approach.get_child_count(), before])
-	# The weighbridge: a slow crossing weighs nothing; a fast one weighs once.
 	var along := Vector3(approach.bridge["heading"].x, 0.0, approach.bridge["heading"].y)
 	var board: Label3D = approach.bridge["board"]
 	_game.player.reset_to(plate - along * 3.0 + Vector3.UP * 1.0, Vector3.ZERO)
@@ -316,7 +291,6 @@ func _run() -> void:
 	_game.player.reset_to(plate + along * 3.0 + Vector3.UP * 1.0, Vector3.ZERO)
 	await _frames(2)
 	_t.check("a second crossing pays nothing", _game.ctx.build.scrap.count() <= scrap_before, "%d pieces against %d" % [_game.ctx.build.scrap.count(), scrap_before])
-	# Leaving the stage clears it.
 	_game.flow.enter_stage(other, Vector3.ZERO, false)
 	await _frames(4)
 	_t.check("the next stage clears it", approach.racks.is_empty() and approach.bridge.is_empty() and approach.furnace == null, "%d racks" % approach.racks.size())

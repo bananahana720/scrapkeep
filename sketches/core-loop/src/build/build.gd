@@ -341,10 +341,6 @@ func register_material(material_id: String, provider: Callable) -> void:
 	field.register_material(material_id, provider)
 
 
-static func resolve(element_id: String, material_id: String) -> Dictionary:
-	return Elements.resolve(element_id, material_id)
-
-
 func offer_mark(part_id: String) -> String:
 	var held: Array = ctx.run.parts
 	var completes := Parts.completed_by(part_id, held)

@@ -10,19 +10,8 @@ const Warden := preload("res://src/combat/warden.gd")
 const RealTuning := preload("res://src/movement/tuning.gd")
 const Comfort := preload("res://src/core/comfort.gd")
 
-# W1-14 / PF-06: with a wall close behind the ball the arm shortens until the ball fills the lens.
-# The camera rises over the ball instead, keeps the player's aim, and goes back down when the wall
-# is gone. Real boxes on layer 1, the rig stepped one physics frame at a time. After snap(FORWARD)
-# the camera sits on the +Z side of the ball, so the wall goes there. T1-T6: a tall wall. L1: a low
-# wall whose top the lifted arm clears (the lift must not read its own result and cycle). R1-R2: a
-# low roof over the wall, where lifting would shorten the arm further, so the camera must not lift
-# and must come back when the wall goes. U1: a rig whose physics never ticked is not lifted. F1: open
-# ground is not a wall. P1-P2: a wall that is there for 9 frames does not throw the lens up.
-
 const DT := 1.0 / 60.0
-# The ball's centre must sit at least this share of the viewport's height above its bottom edge.
 const BALL_BOTTOM_MARGIN := 0.06
-# The arm's rise over the player's pitch that counts as the contact lift being on.
 const LIFT_ON := 0.3
 const BALL_FRAMED_PITCHES := [-0.6, -0.3, 0.0, 0.3, 0.5]
 
@@ -115,8 +104,6 @@ func _tall_wall() -> void:
 	cam.free()
 
 
-# A wall whose top is 0.8 m above the pivot: the lifted arm clears it, so the length it reads would
-# jump to full and drop the lift again unless the lift reads an arm of its own.
 func _low_wall() -> void:
 	var cam := _rig()
 	var wall := _box(Vector3(40.0, 4.0, 1.0), Vector3(0.0, -0.4, 2.75))
@@ -155,8 +142,6 @@ func _roof() -> void:
 	cam.free()
 
 
-# Looking up on open ground the arm points at the floor and shortens, as it always did. A floor is not
-# a wall: no lift, and the arm angle is the player's pitch plus the bias, which is none here.
 func _floor() -> void:
 	var cam := _rig()
 	var ground := _box(Vector3(40.0, 1.0, 40.0), Vector3(0.0, -1.5, 0.0))
@@ -167,9 +152,6 @@ func _floor() -> void:
 	cam.free()
 
 
-# On the west water-sheet approach the rider pitches up 0.5 rad to see the reactor,
-# putting the unadjusted arm on a nearly flat tile. Compare that view to open-ground
-# look-up with the same pitch, then mount and shoot at the same point on both rigs.
 func _fight_floor() -> void:
 	var floor_body := _box(Vector3(80, 1, 80), Vector3(0, -1.5, 0))
 	var subject := Node3D.new()
@@ -186,13 +168,8 @@ func _fight_floor() -> void:
 	var crowded := open.arm.get_hit_length()
 	var clear := fight.arm.get_hit_length()
 	_t.check("F2 the water-sheet view clears the floor", crowded < 4.0 and clear > 7.0, "open %.2f m, fight %.2f m" % [crowded, clear])
-	# Measured with the lift off (set_contact_subject(null)) at pitches 0.3 to 0.8 over this ground: the unlifted
-	# camera keeps the ball in frame at every one, so the frame alone cannot show the lift. What the lift buys at
-	# 0.5 is the lens pulled clear of the floor (F2's arm length) with the ball, the target and the floor ahead still
-	# shown; the floor right behind the ball (z -2 to -8) is the one thing a lifted lens gives up.
 	var ahead := Vector3(0, -1, -12)
 	_t.check("F3 the lifted lens, clear of the floor, still shows the ball, the high target and the floor ahead", fight.arm.get_hit_length() > 7.0 and fight.shows(Vector3.ZERO) and fight.shows(subject.position) and fight.shows(ahead), "arm %.2f m, ball %s, target %s, floor %s" % [fight.arm.get_hit_length(), fight.shows(Vector3.ZERO), fight.shows(subject.position), fight.shows(ahead)])
-	# Close in, the subject would lift the arm: the shoulder view must still win once mounted.
 	subject.position = Vector3(0, 4, -8)
 	await _settle(fight, 120)
 	_t.check("F3b the close subject lifts the arm before mounting", fight.arm.rotation.x < 0.5 - 0.3, "arm %.3f, pitch 0.500" % fight.arm.rotation.x)
@@ -217,8 +194,6 @@ func _fight_floor() -> void:
 	Comfort.reduced_motion = false
 
 
-# The lift moves the arm only. A player who looks up at a high subject keeps that aim while the lift is on, and
-# nothing turns when the lift ends or the player mounts.
 func _aim_kept() -> void:
 	var floor_body := _box(Vector3(80, 1, 80), Vector3(0, -1.5, 0))
 	var subject := Node3D.new()
@@ -247,8 +222,6 @@ func _aim_kept() -> void:
 	Comfort.reduced_motion = false
 
 
-# Pixels between the ball's centre and the bottom edge of the viewport; negative when it is below the frame or the
-# lens has it behind.
 func _ball_margin(cam) -> float:
 	if cam.cam.is_position_behind(Vector3.ZERO):
 		return -INF
@@ -256,9 +229,6 @@ func _ball_margin(cam) -> float:
 	return view.y - cam.cam.unproject_position(Vector3.ZERO).y
 
 
-# The player sees the pilot (ruling dm): with the contact subject inside the hull's reach the lift is fully on,
-# and at every pitch the player can hold the ball's centre must still sit this share of the frame's height above
-# the bottom edge.
 func _ball_stays_framed() -> void:
 	var floor_body := _box(Vector3(80, 1, 80), Vector3(0, -1.5, 0))
 	for distance in [6.0, 9.0]:
@@ -277,7 +247,6 @@ func _ball_stays_framed() -> void:
 			_t.check("H1 the ball stays in frame with the lift on, the subject %.0f m off at pitch %.1f" % [distance, looked], margin >= need and raised > LIFT_ON, "ball %.0f px above the bottom edge, need %.0f; arm %.3f, pitch %.3f" % [margin, need, cam.arm.rotation.x, looked])
 			subject.free()
 			if distance == 6.0 and looked == BALL_FRAMED_PITCHES[1]:
-				# A subject freed without a clear: the camera must drop it and let the arm back down.
 				await _settle(cam, 120)
 				_t.check("H2 a freed subject ends the lift", cam.pitch - cam.arm.rotation.x < LIFT_ON, "raised %.3f rad" % (cam.pitch - cam.arm.rotation.x))
 			cam.free()
@@ -285,8 +254,6 @@ func _ball_stays_framed() -> void:
 	floor_body.free()
 
 
-# The one slot has two owners (Brindle's ship, the dam Warden): clearing a subject that is not the current one
-# leaves the lift on, clearing the current one ends it.
 func _two_owners() -> void:
 	var floor_body := _box(Vector3(80, 1, 80), Vector3(0, -1.5, 0))
 	var mine := Node3D.new()
@@ -317,7 +284,6 @@ func _aim_pitch(cam) -> float:
 	return asin(cam.aim_forward().y)
 
 
-# A pillar pass: a wall behind the ball for 9 frames (0.15 s), then gone. The lens must not lurch.
 func _pillar() -> void:
 	var cam := _rig()
 	await _settle(cam, 90)
@@ -339,15 +305,11 @@ func _pillar() -> void:
 		low = minf(low, cam.cam.global_position.y - open_y)
 		if back < 0 and absf(cam.cam.global_position.y - open_y) < 0.05:
 			back = i + 1
-	# The lens may dip as the arm shortens (the arm's own behaviour, 1.4 m) but must never rise past its
-	# open height by more than 0.3 m: under a third of the ball's 1 m radius, so it reads as the camera
-	# settling, not lurching up as the wall goes. Before the lift dropped at once it rose 1.9 m.
 	_t.check("P1 a pillar pass never lifts the lens over its open height", peak < 0.3, "peak rise %.2f m, lowest %.2f m" % [peak, low])
 	_t.check("P2 the lens is back within 0.05 m of open soon after the wall goes", back > 0 and back <= 40, "back after %d frames" % back)
 	cam.free()
 
 
-# camera_profiles_test never ticks physics; the arm there has read no hit yet and must not lift.
 func _unstepped() -> void:
 	var cam := _rig()
 	for i in 60:
@@ -362,14 +324,11 @@ func _settle(cam, frames: int) -> void:
 		await physics_frame
 
 
-# The lens's elevation angle above the point it follows (the ball plus 0.8 m).
 func _rise(cam) -> float:
 	var from: Vector3 = cam.cam.global_position - cam.global_position
 	return atan2(from.y, Vector2(from.x, from.z).length())
 
 
-# PF-06 (film 124): the lens inside Brindle's hull. The ship is built as boss.gd builds it, 10 m behind
-# the ball, and its drawn boxes (not the hidden 9 x 5 x 14 placeholder) must stop the arm.
 func _ship() -> void:
 	var cam := _rig()
 	await _settle(cam, 90)
@@ -394,8 +353,6 @@ func _ship() -> void:
 	cam.free()
 
 
-# Negative control: a tall enemy-layer (3) wall on the arm's line is a grunt, not a wall. Red if the arm's
-# mask gains layer 3 (the arm would shorten to under 4 m here).
 func _grunt() -> void:
 	var cam := _rig()
 	await _settle(cam, 90)
@@ -468,7 +425,6 @@ func _warden() -> void:
 			contact = child.shape as CylinderShape3D
 	_t.check("G1 the contact collider is still the 2.8 m cylinder", contact != null and absf(contact.radius - Warden.RADIUS) < 0.001 and absf(contact.height - Warden.HALF_HEIGHT * 2.0) < 0.001, "%s" % [contact.radius if contact else null])
 	var cam := _rig()
-	# The drum's centre 4 m behind the pivot.
 	var centre_y: float = shell.global_position.y - warden.global_position.y
 	warden.global_position = Vector3(0.0, 0.8 - centre_y, 4.0)
 	await _settle(cam, 120)
@@ -481,8 +437,6 @@ func _warden() -> void:
 	warden.free()
 
 
-# W2 stands alone, so it cannot hide behind a missing shell. It guards that the arm stays long with the
-# ball inside the drum; it is green with or without any ignore code (Jolt skips a shape a cast starts in).
 func _ball_in_drum() -> void:
 	var warden := _dam()
 	var shell := _shell(warden)
@@ -490,12 +444,10 @@ func _ball_in_drum() -> void:
 	var centre_y := 0.0
 	if shell != null:
 		centre_y = shell.global_position.y - warden.global_position.y
-	# The ball (the origin) inside the drum: the arm must not collapse onto it.
 	warden.global_position = Vector3(0.0, 0.8 - centre_y, 0.0)
 	await _settle(cam, 60)
 	var inside_hit: float = cam.arm.get_hit_length()
 	_t.check("W2 with the ball inside the drum the arm keeps over half its length", inside_hit >= 4.0, "hit length %.2f" % inside_hit)
-	# 0.1 m inside the face the arm points out of: the arm's own shape already overlaps the wall.
 	warden.global_position = Vector3(0.0, 0.8 - centre_y, -3.2)
 	await _settle(cam, 60)
 	var edge_hit: float = cam.arm.get_hit_length()
@@ -508,8 +460,6 @@ func _ball_in_drum() -> void:
 	warden.free()
 
 
-# D1: the lift probe reads get_rest_info at the first contact. With the ball inside a Warden's drum and a world
-# wall behind it, also inside the drum, the lift must be what the same wall gives alone.
 func _lift_in_drum() -> void:
 	var cam := _rig()
 	var wall := _box(Vector3(40.0, 40.0, 1.0), Vector3(0.0, 0.0, 2.75))
@@ -527,11 +477,7 @@ func _lift_in_drum() -> void:
 	cam.free()
 
 
-# T-cases: the ball touching a Warden. The contact cylinder is Warden.RADIUS and the ball RealTuning.RADIUS, so the
-# ball's centre is 3.8 m from the axis, and the camera drum is capped (Warden.camera_shell_reach) so the arm's 0.3 m
-# probe starts clear of it there: a cast that starts inside a shape skips it. Each fitted size below is a Warden
-# kind's drawn drum (radius, height) from hero_warden_assets_test's table; the real fit caps the radius, so the
-# drums here do too.
+# quirk: a Jolt shape cast that starts inside a shape skips it, so the drum stops short of the arm's probe at contact.
 const FITTED := [["primitive look", 3.61, 7.6], ["clamp reactor", 3.85, 8.71], ["clamp swarm", 3.85, 8.45],
 	["park reactor", 3.77, 10.35], ["park swarm", 3.72, 9.33]]
 const TOUCH := Warden.RADIUS + RealTuning.RADIUS
@@ -563,7 +509,6 @@ func _overlaps_probe(at: Vector3) -> bool:
 	return not root.get_world_3d().direct_space_state.intersect_shape(query, 1).is_empty()
 
 
-# 3a, the invariant: a ball touching the contact cylinder from any side starts the arm's probe clear of the drum.
 func _clear_all_round() -> void:
 	for family in ["reactor", "swarm"]:
 		var warden := _dam(family)
@@ -606,7 +551,6 @@ func _touching_drum() -> void:
 			_t.check("T2 touching a Warden (%s) the drum is not between the ball and the lens" % label, not crossed, "hit length %.2f, lens %s" % [cam.arm.get_hit_length(), lens])
 			warden.free()
 			cam.free()
-	# 3c: the arm turned 80 degrees off the radial, along the drum's side: the view is clear, so the arm stays long.
 	for row in FITTED:
 		for side in [-1.0, 1.0]:
 			var cam := _rig()
@@ -618,7 +562,6 @@ func _touching_drum() -> void:
 			_t.check("S1 touching a Warden (%s) the arm 80 degrees off the radial keeps over 4 m" % row[0], cam.arm.get_hit_length() > 4.0, "hit length %.2f, side %.0f, lens %s" % [cam.arm.get_hit_length(), side, cam.cam.global_position])
 			warden.free()
 			cam.free()
-	# The far side: the ball touches the Warden, the lens trails away from it, and keeps its full arm.
 	var cam := _rig()
 	var warden := _dam()
 	var body: Node3D = _shell(warden)
@@ -629,7 +572,6 @@ func _touching_drum() -> void:
 	cam.free()
 
 
-# 3e: the touching radial case settles where a layer-1 cylinder of the same size in the same place settles.
 func _like_a_wall() -> void:
 	var radius := Warden.camera_shell_reach()
 	var height := 8.0
@@ -662,8 +604,6 @@ func _like_a_wall() -> void:
 	cam.free()
 
 
-# T4: the ball touching Brindle's hull (its contact box is the hull's 14 m length, the ball 1 m out), the arm
-# pointing through the ship. No drawn box may hold the lens or sit between the pivot and the lens.
 func _touching_ship() -> void:
 	for pose in [[Vector3(0.0, -1.0, 8.0), Vector3.FORWARD, "end"], [Vector3(0.0, -1.0, 5.5), Vector3.RIGHT, "side"]]:
 		var cam := _rig()
@@ -685,8 +625,6 @@ func _touching_ship() -> void:
 		cam.free()
 
 
-# A normal bow contact leaves all camera boxes solid. During a charge shove
-# the ball can go through the hull: only meshes in its column may yield.
 func _shove_cutaway() -> void:
 	var ship := Requisition.new()
 	root.add_child(ship)
@@ -721,7 +659,6 @@ func _shove_cutaway() -> void:
 	ship.free()
 
 
-# The camera layer must not have changed any contact: the ball, every enemy and the Warden.
 func _layers() -> void:
 	var warden := _dam()
 	_t.check("G1 the Warden is on layer 3 only and masks the world", warden.collision_layer == 4 and warden.collision_mask == 1, "layer %d mask %d" % [warden.collision_layer, warden.collision_mask])

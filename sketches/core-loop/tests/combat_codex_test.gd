@@ -1,5 +1,4 @@
 extends SceneTree
-# F6 2026-10-04: magnet_break and the Warden cap stomp are gone with the plating fight.
 
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Game := preload("res://src/game.gd")
@@ -9,14 +8,8 @@ const PilotBlocks := preload("res://tests/support/pilot_blocks.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Combat's "enemy" codex entries: complete as data (id, category, name, hint, clue,
-# text, owner, participants), and each one detected by combat's own code when the
-# trick is pulled. Each trick is staged directly on the live game.
-
 const REQUIRED := ["id", "category", "name", "hint", "clue", "text", "owner", "participants"]
 
-# 2026-10-04: the default alpha table's stage 2 Warden fights by posture with no lesson,
-# so it has no caps; the cap-stomp trick runs on the legacy table's caps Warden.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -43,11 +36,9 @@ var _t := T.new("combat_codex_test")
 var _step := 0
 var _clock := 0.0
 var _lobber: Node3D
-# The wave 9 units still waiting on the ball's teleport, and where the ball started.
 var _w9_units := {}
 var _w9_home := Vector3.ZERO
 var _roof_fall: Node3D
-# Set by the last case; a script error that aborts a case leaves it false.
 var _last_case_ran := false
 
 
@@ -69,8 +60,6 @@ func _physics_process(delta: float) -> bool:
 			_w9_settle()
 			_step = 1
 		1:
-			# The ball's teleports land on a physics tick: first onto the floor, then off the
-			# lane and the mark at cruise.
 			_clock += delta
 			if _game.player.ball_position().distance_to(_w9_home) < 0.5 or _clock > 1.0:
 				_w9_tricks()
@@ -142,7 +131,6 @@ func _instant_tricks() -> void:
 	_t.check("parting_shot", _combat.discovered.has("parting_shot"), "a laser kill right after a slingshot dismount")
 
 
-# v2 W7: each counter's opportunity, found through the unit's own code path.
 func _w7_tricks() -> void:
 	var ctx = _game.ctx
 	var fleet = _combat.fleet
@@ -184,9 +172,6 @@ func _w7_tricks() -> void:
 			drone.queue_free()
 
 
-# Wave 9: the Dig and Highdraft units, each driven through its own attack. The drill,
-# cutter and anchor finish now; the burrower, kite and lamps finish once the ball has
-# moved off the lane and the mark at cruise speed (_w9_after_move).
 func _w9_settle() -> void:
 	var home: Vector3 = _game.player.ball_position()
 	_w9_home = _game.ctx.terrain.drop_point(home.x, home.z, 1.05)
@@ -204,7 +189,6 @@ func _w9_tricks() -> void:
 	_combat.strike(rig, "slam", 14.0)
 	_t.check("bore_breach", _combat.discovered.has("bore_breach") and rig.stopped == 1,
 		"a slam on a drill crew mid-bore stopped it (stopped %d)" % rig.stopped)
-	# 2026-10-17 (damage families, PR #65): a hit past the rig's plating reads its armour.
 	_combat.strike(rig, "test_bolt", 40.0, "", "weapon")
 	_t.check("armour_plated", _combat.discovered.has("armour_plated"), "a full hit on a plated drill crew reads it")
 
@@ -225,7 +209,6 @@ func _w9_tricks() -> void:
 	fleet.holds.snap(crew, "jump")
 	_t.check("deck_winch", _combat.discovered.has("deck_winch") and hooked and crew.broken_by == "jump",
 		"an anchor crew hooked the ball (%s), then a jump slipped it (%s)" % [hooked, crew.broken_by])
-	# A Foreman knocked out while its crew stands clocks them out.
 	var foreman: Node3D = _w9_spawn("foreman", home + Vector3(-8.0, 0.0, -14.0))
 	var hand: Node3D = _w9_spawn("chaser", home + Vector3(-12.0, 0.0, -14.0))
 	foreman._claimed = true
@@ -238,7 +221,6 @@ func _w9_tricks() -> void:
 	_combat.strike(splitter, "stomp", 30.0)
 	_t.check("split_pop", _combat.discovered.has("split_pop") and splitter.get_meta("split", true) == false,
 		"a stomp killed a Splitter clean (split %s)" % splitter.get_meta("split", null))
-	# A pod whose ring held the ball at its fuse blows up on an empty ring.
 	var pod: Node3D = _w9_spawn("splitter_pod", home + Vector3(-12.0, 0.0, 6.0))
 	pod._warn(_w9_to(pod))
 	pod._ring_had_ball = true
@@ -250,8 +232,6 @@ func _w9_tricks() -> void:
 		if is_instance_valid(node):
 			node.queue_free()
 
-	# A rammed prop drops its roof on the drill crew sheltering under it. The roof lands
-	# after its warning, so it reports beside the shell (step 3).
 	var shoring: Node3D = _w9_spawn("prop_crew", home + Vector3(-16.0, 0.0, -12.0))
 	shoring.set_physics_process(false)
 	var mate: Node3D = _w9_spawn("drill_crew", shoring.roof_centre())
@@ -277,7 +257,6 @@ func _w9_tricks() -> void:
 
 func _w9_after_move() -> void:
 	var burrower: Node3D = _w9_units["burrower"]
-	# The lane is learned by leaving the floor: the ball is off it as the burst lands.
 	_game.player.state.grounded = false
 	burrower.phase = burrower.Phase.LIVE
 	burrower._go_live()
@@ -304,7 +283,6 @@ func _w9_after_move() -> void:
 	_game.player.reset_to(_w9_home)
 
 
-# Wave 10 (ST4): the alpha packs' and elite's Fleet crews, each through its own code.
 func _w10_pack_tricks(home: Vector3) -> void:
 	var fleet = _combat.fleet
 	var trap: Node3D = _w9_spawn("mag_trapper", home + Vector3(6.0, 0.0, -6.0))
@@ -333,29 +311,23 @@ func _w10_pack_tricks(home: Vector3) -> void:
 	_t.check("cable_snap", _combat.discovered.has("cable_snap") and winched and drone.broken_by == "jump",
 		"a winch drone hooked the ball (%s), then a jump snapped the cable (%s)" % [winched, drone.broken_by])
 
-	# 2026-10-17 (world rosters): a slam on a pit jaw's open jaw shuts it.
 	var jaw: Node3D = _w9_spawn("pit_jaw", home + Vector3(10.0, 0.0, -2.0))
 	jaw._warn(_w9_to(jaw))
 	_game.events.slammed.emit(jaw.telegraph().center, 1.0, 1.0)
 	_t.check("jaw_slam", _combat.discovered.has("jaw_slam") and jaw.slam_kills == 1,
 		"a slam on the open jaw shut it (slam_kills %d)" % jaw.slam_kills)
-	# 2026-10-18 (w17 fix): 8cdcd49 gave the Linker its codex row; a bolt on its cable cuts it.
 	var linker: Node3D = _w9_spawn("linker", home + Vector3(12.0, 0.0, 10.0))
 	_combat.strike(linker, "bolt", 5.0, "cable")
 	_t.check("cable_cut", _combat.discovered.has("cable_cut") and linker.cut and linker.cut_by == "struck",
 		"a bolt on a Linker's cable cut it (cut %s by %s)" % [linker.cut, linker.cut_by])
-	# 2026-10-21 (Systems B, wave 18): the catch trap and Dispatcher are reachable now, so their rows open here.
-	# A player break of the cup (a boost, a smash, a hook out) opens cup_break.
 	var cup: Node3D = _w9_spawn("catch_trap", home + Vector3(-12.0, 0.0, 10.0))
 	cup._on_hold_released(cup.get_instance_id(), "cup", "boost")
 	_t.check("cup_break", _combat.discovered.has("cup_break") and cup.broken_by == "boost",
 		"a boost out of a catch trap's cup broke its hold (broken_by %s)" % cup.broken_by)
-	# 2026-10-21: the swatter is reachable (plate_press packs); a boost out of its bat opens paddle_ride.
 	var swatter: Node3D = _w9_spawn("swatter", home + Vector3(-14.0, 0.0, 10.0))
 	swatter._on_hold_released(swatter.get_instance_id(), "paddle_bat", "boost")
 	_t.check("paddle_ride", _combat.discovered.has("paddle_ride") and swatter.broken_by == "boost",
 		"a boost out of a swatter's bat broke its hold (broken_by %s)" % swatter.broken_by)
-	# A Dispatcher killed after at least one drop cuts its stream.
 	var dispatcher: Node3D = _w9_spawn("dispatcher", home + Vector3(14.0, 0.0, 10.0))
 	dispatcher._go_live()
 	var dropped: int = dispatcher.drops
@@ -367,9 +339,6 @@ func _w10_pack_tricks(home: Vector3) -> void:
 			node.queue_free()
 
 
-# 2026-10-24 (Spillway roster, PR #402): the four world 1 crews and the soaked armour, each
-# through its own detector with the ball parked grounded at home. The FAST rows set the tier
-# the unit reads on that one call and put it back after.
 func _spillway_tricks(home: Vector3) -> void:
 	var fleet = _combat.fleet
 	var player = _game.player
@@ -419,8 +388,6 @@ func _spillway_tricks(home: Vector3) -> void:
 	var touched: int = boom.pops
 	_t.check("boom_pop", _combat.discovered.has("boom_pop") and touched >= 1 and boom.pinned == 0,
 		"a FAST ball in a boom tender's lane burst %d float(s), never pinned" % touched)
-	# The ball stands in at each float in turn, the pass a full FAST sweep down the lane makes;
-	# the lane, tier and SWEEP gates are the boom_pop row's above.
 	for i in boom.FLOAT_OUT.size():
 		boom._bowl_through(boom.float_position(i))
 	_t.check("boom_strike", _combat.discovered.has("boom_strike") and boom.strikes == 1,
@@ -475,23 +442,14 @@ func _warden_tricks() -> void:
 	var pending_ok := true
 	var pilot_rows := PilotBlocks.ids(_t, "res://src/combat/codex_entries.gd")
 	for id in CodexEntries.ids():
-		# 2026-10-12 (W13 coordinator): P-C kit rows (marked blocks in codex_entries.gd) need a
-		# pilot's kit, which this staging does not equip; each pilot's kit tests open its own.
 		if id in pilot_rows:
 			continue
-		# 2026-10-10 (wave 13, B6): the five skill bar rows need an ultimate and a loaded bite, which
-		# this staging does not run; tests/discovery_skill_bar_test.gd opens each on its trigger.
 		if id in ["loaded_line", "set_piece", "set_piece_core", "set_piece_cash_in", "set_piece_breakout"]:
 			continue
-		# 2026-10-17 (Highdraft roster): a ring-out needs a rim and a gap sling a gap, which this flat
-		# staging lacks; tests/highdraft_roster_test.gd opens each on the stage 5 islands.
 		if id in ["ring_out", "gap_sling"]:
 			continue
-		# 2026-10-22 (weak points 2c): plate_drop needs a fitter at an open hatch mid-fight, which this staging
-		# never sets up; tests/boss_weak_crew_test.gd opens plate_drop on a reel knock-off.
 		if id == "plate_drop":
 			continue
-		# 2026-10-04 (wave 9): detector-pending entries declare a hint but no enemy fires them yet.
 		if CodexEntries.DETECTOR_PENDING.has(id):
 			pending_ok = pending_ok and not _combat.discovered.has(id)
 			continue
@@ -501,10 +459,7 @@ func _warden_tricks() -> void:
 	_last_case_ran = true
 
 
-# Wave 10 (ST4): the Warden's shared trick and one per variant, unit-level on the stage 2
-# Warden with its variant set in place (a variant's own setup is warden_variants_test's).
 func _w10_warden_tricks(warden: Node3D) -> void:
-	# The stage's ball is still dropping in, so a stand-in ball hops 3 m over the lane.
 	var player = warden.target
 	var hop := BallDouble.new()
 	hop.at = warden.global_position + Vector3(-6.0, 3.0, 0.0)
@@ -529,7 +484,6 @@ func _w10_warden_tricks(warden: Node3D) -> void:
 		warden.on_struck("guard_rack", "", warden.judge_hit("guard_rack", 0.0, false, 0))
 	var braced: Array = warden.braced_kinds
 	var chunks: int = warden.chunks_left()
-	# A core hit lands the frame after the stagger opens; this stands in for that next frame.
 	warden._posture.stagger_frame = -1
 	warden.on_struck("slam", "", warden.judge_hit("slam", 200.0, true, 2))
 	_t.check("choir_switch", _combat.discovered.has("choir_switch") and braced == ["ram"],

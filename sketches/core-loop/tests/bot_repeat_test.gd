@@ -1,16 +1,9 @@
 # smoke: solo timeout=360s (two separate bot children share the harness budget)
-# 2026-10-14 DET-HEFT: full-field traces take 35-37 s directly; the 40 s harness cap
-# cut both isolated children short. Only the wall budget changes, not the 6000-tick comparison.
-# 2026-10-23 (w18 gate): a child now takes about 60 s on an idle 4-core cloud box and about 108 s
-# on a loaded one (child 0 stopped at tick 4992 of 6000 at the old fixed 90 s wall). The wall is a
-# hang guard, not a speed check: each child gets an equal share of what is left of BUDGET_S, so a
-# slow box spends more of the fixed harness cap and a hung child is still killed before it.
 extends SceneTree
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const T := preload("res://tests/support/t.gd")
 const TICKS := 6000
-# The 360 s harness cap less a margin for boot, the trace compare and cleanup.
 const BUDGET_S := 330.0
 
 
@@ -61,7 +54,6 @@ func _initialize() -> void:
 	quit(t.verdict())
 
 
-# The two traces are evidence only when the check fails.
 func _remove(path: String) -> void:
 	for file in DirAccess.get_files_at(path):
 		DirAccess.remove_absolute(path.path_join(file))

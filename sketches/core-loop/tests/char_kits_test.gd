@@ -12,23 +12,11 @@ const Weapons := preload("res://src/combat/weapons.gd")
 const Indicator := preload("res://src/movement/indicator.gd")
 const Icons := preload("res://src/ui/icons.gd")
 
-# The v2 W3 rules as data and pure functions (DESIGN-V2 sections 1 to 6): three class
-# rows that every layer reads, class-gated movement kits with no shared air dash, the
-# ability slots W1's HUD reads, charges that stockpile one at a time, the 0.4 s floor,
-# the gauge's release scaling and cancel, the bowling-ball rebound, the vault's exit and
-# its face lock, and the skill-shot forgiveness living in the hit test.
-# Re-pinned 2026-10-10 (wave P-B unit B1, design-v3/SKILL-BAR.md sections 1 to 3): the bar
-# has five slots on keys 1, Shift, 2, Ctrl, 3, the fifth the line skill; each record gains
-# number, group, selected and select_left. The two shared placeholder rows (line_reel and
-# ult_default) wear the drawn reel picture (Icons.EXTRA) until P-C gives every pilot its own
-# ab_<pilot>_line and ab_<pilot>_ult file; no other row may lack a file.
-
 const FIELDS := ["id", "display_name", "role", "species", "weapon_id", "movement_id", "special_id", "smash_id",
 	"color", "shape", "motif", "sound", "bible_home"]
 const SLOT_FIELDS := ["id", "icon", "key", "cooldown_frac", "charges", "max_charges", "state", "number", "group",
 	"selected", "select_left"]
 const BAR_KEYS := ["1", "Shift", "2", "Ctrl", "3"]
-# The placeholder rows allowed a drawn icon until P-C, and the one picture they may wear.
 const PLACEHOLDER_ICONS := {"line_reel": "ab_sable_reel", "ult_default": "ab_sable_reel"}
 
 var _failures := 0
@@ -46,7 +34,6 @@ func _initialize() -> void:
 	_look()
 
 
-# The hit test reads positions in the tree, so it runs on the first frame.
 func _process(_delta: float) -> bool:
 	_forgiveness()
 	print("char_kits_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
@@ -74,7 +61,6 @@ func _rows() -> void:
 			and AbilityState.ABILITIES.has(def.line_id) and AbilityState.ABILITIES.has(def.ultimate_id)
 		colours[def.color.to_html()] = true
 	var motifs := rows.map(func(d): return d.motif)
-	# The cannon (wave 16 look) has its own motif, shape and colour.
 	_report("six rows", ids == ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon"] \
 			and complete and colours.size() == 6 and motifs == ["sable", "rivet", "kest", "tarn", "tally", "cannon"],
 		"classes %s, every field set, shapes from the event vocabulary, six colours, none HAZARD, motif ids %s" % [ids, motifs])

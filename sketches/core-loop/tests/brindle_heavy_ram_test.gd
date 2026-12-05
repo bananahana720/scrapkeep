@@ -4,14 +4,6 @@ const Combat := preload("res://src/combat/combat.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
 const BossPosture := preload("res://src/core/boss_posture.gd")
 
-# A ram pilot can break Brindle's hull with its own verb (BRINDLE-SCUTTLE, 2026-10-15).
-# A heavy ram at the top roll meets the hull plating and fills the posture bar at a full
-# ram's rate; a cruise ram, or the same top-roll ram on a bare ball, stays under it, so
-# the hull is still plated to everything short of a built, fast ram.
-# Fixtures from the 2026-10-15 skipper trial (scratch/w14/brindle, f0d5cecb): Tally entered
-# the stage-2 arena at heft 2.502 to 2.564 (bots.ndjson boss.entry_heft, seeds 3 and 4),
-# and its trace speed caps at 24.0 m/s; cruise is the movement tuning's 14.
-
 const ENTRY_HEFT := 2.5
 const TOP_ROLL := 24.0
 const CRUISE := 14.0

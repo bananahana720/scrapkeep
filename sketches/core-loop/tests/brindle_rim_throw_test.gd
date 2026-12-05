@@ -9,17 +9,6 @@ const Requisition := preload("res://src/boss/requisition.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Regression test for W46-FIX2: Brindle's Phase 3 Scuttle charge hit (and Furnace slag / crane
-# tug) must never impart a 100+ m/s kinematic/impulse explosion or launch the ball over the Slag
-# Bowl's rim wall, including across Engine.time_scale transitions (hit-stop ending on the frame
-# after a hit, which previously divided dv by 0.05/90 and integrated it over 1/90 for a ~20x
-# ~478 m/s sky launch), near the bowl bank/rim, or with the ball leaning on the hull flank
-# through brace, turn, and live charge run.
-#
-# Evidence limit: scripted unsteered ball on real RigidBody3D physics and real Slag Bowl geometry;
-# proves bounded post-hit kinematics, bowl containment, damage, lateral shove, CC immunity gating,
-# and collision exception clearance.
-
 const HIT_STOP_SCALE := 0.05
 const HIT_STOP_DELTA_MAX := 0.005
 const NORMAL_DELTA_MIN := 0.008
@@ -33,8 +22,6 @@ var _game
 var _boss
 var _hits: Array = []
 var _cc_ignored: Array = []
-# Armed by a test case before a hit so the player_hit signal callback flips Engine.time_scale
-# synchronously inside _charge_hit() / _slag_hit() (before the next tick's _integrate_forces).
 var _on_hit_source := ""
 var _on_hit_ts_next := -1.0
 var _on_hit_delta := -1.0
@@ -88,7 +75,6 @@ func _wait_for_scale(scale: float) -> float:
 	return float(_boss._delta)
 
 
-# Advances past the phase transition and commits a Phase 3 charge aimed from `ship_pos` along `dir`.
 func _stage_charge(ship_pos: Vector3, dir: Vector3, bait_dist: float) -> Node3D:
 	var arena = _boss.arena
 	var ship = _boss.ship
@@ -109,21 +95,17 @@ func _stage_charge(ship_pos: Vector3, dir: Vector3, bait_dist: float) -> Node3D:
 	return null
 
 
-# Runs a real Phase 3 Scuttle charge into a ball placed in its lane, switching Engine.time_scale
-# to `ts_hit` right before the bow reaches the ball and to `ts_next` on the tick after `_charge_hit`.
 func _run_charge_case(label: String, ship_r: float, ball_dist: float, ball_lat: float,
 		incoming_speed: float, ts_hit: float, ts_next: float, immune := false) -> Dictionary:
 	_reset_fight(3)
 	var arena = _boss.arena
 	var ship = _boss.ship
-	# 20 deg is an open radial corridor clear of the 0/180 deck ramps, 45/135/225/315 masts, and 90/270 kickers.
 	var angle := deg_to_rad(20.0)
 	var dir := Arena.dir(angle)
 	var ship_pos: Vector3 = arena.point_at(angle, ship_r)
 	var lane := await _stage_charge(ship_pos, dir, ball_dist)
 	if lane == null:
 		return {"ok": false, "reason": "no lane committed"}
-	# Wait until the tell is almost done so the ship is square in the lane.
 	for _i in 90 * 3:
 		if not is_instance_valid(lane) or lane.age >= lane.warn_seconds - 0.02:
 			break
@@ -157,7 +139,6 @@ func _run_charge_case(label: String, ship_r: float, ball_dist: float, ball_lat: 
 	for tick in 90 * 6:
 		if hit_tick < 0 and not scale_set and is_instance_valid(lane) and lane.is_live():
 			var along: float = lane.lane_along(_game.player.ball_position())
-			# Arm ts_hit early enough that Main::iteration() reads it at least one frame before impact.
 			if along <= lane.lane_front + 2.5:
 				Engine.time_scale = ts_hit
 				scale_set = true
@@ -167,7 +148,6 @@ func _run_charge_case(label: String, ship_r: float, ball_dist: float, ball_lat: 
 			hit_delta = _on_hit_delta
 			exc_on_hit = ship.hull.get_collision_exceptions().has(body)
 		elif hit_tick >= 0 and tick == hit_tick + 3:
-			# After the transition tick has integrated, restore normal scale so the flight plays out.
 			Engine.time_scale = 1.0
 		if hit_tick >= 0:
 			var pos: Vector3 = _game.player.ball_position()
@@ -213,7 +193,6 @@ func _run_charge_case(label: String, ship_r: float, ball_dist: float, ball_lat: 
 	}
 
 
-# Tests a ball leaning on the hull flank through brace, turn, AND the entire live charge run.
 func _check_flank_lean_through_charge() -> void:
 	_reset_fight(3)
 	var arena = _boss.arena
@@ -263,7 +242,6 @@ func _check_flank_lean_through_charge() -> void:
 			% [saw_brace, saw_run, inside, escaped, max_spd, max_y_rel, max_r])
 
 
-# Tests Furnace slag hit across a hit-stop end transition (0.05 -> 1.0): bounded bounce, no rim throw.
 func _check_slag_hitstop_end() -> void:
 	_reset_fight(2)
 	var arena = _boss.arena
@@ -304,18 +282,13 @@ func _check_slag_hitstop_end() -> void:
 			% [hit_tick >= 0, hit_delta, HIT_STOP_DELTA_MAX, cleared_ring, r_end, escaped, max_spd, max_y_rel])
 
 
-# Tests Phase 1 crane tug across a hit-stop end transition (0.05 -> 1.0): bounded external_accel, no launch.
 func _check_tug_hitstop_end() -> void:
 	_reset_fight(1)
 	var arena = _boss.arena
 	var ball: Vector3 = arena.point_at(deg_to_rad(20.0), 20.0, Tuning.RADIUS + 0.02)
 	Harness.put_ball(_game, ball)
 	await process_frame
-	# Wait until Main::iteration() has actually stepped boss._delta under HIT_STOP_SCALE.
 	var tug_delta := await _wait_for_scale(HIT_STOP_SCALE)
-	# At process_frame we sit between the hit-stop tick and the next frame's Main::iteration():
-	# _tug() computes external_accel with _boss._delta == tug_delta, then Engine.time_scale = 1.0
-	# makes the very next physics step integrate external_accel over 1/90.
 	_boss._tug(ball, ball + Vector3(5.0, 3.0, 0.0))
 	Engine.time_scale = 1.0
 	var max_spd := 0.0
@@ -345,9 +318,6 @@ func _run() -> void:
 	Harness.enter(_game, Vector3(18.0, 0.0, 0.0))
 	await physics_frame
 
-	# 1. Exact seed-4 failure mode: head-on incoming ball hit by Scuttle charge on a hit-stop tick
-	#    whose Engine.time_scale returns to 1.0 on the very next physics step. Negative lateral offset
-	#    pushes counter-clockwise into open floor (away from the 0 deg deck ramp).
 	var r_end := await _run_charge_case("hit-stop end (0.05 -> 1.0)", 16.0, 18.0, -1.5, 20.0, HIT_STOP_SCALE, 1.0)
 	_t.check("charge hit across hit-stop end (0.05 -> 1.0) stays bounded and inside the bowl",
 		r_end["ok"] and r_end["delta_ok"] and not r_end["escaped"] and r_end["max_spd"] <= MAX_SPEED
@@ -363,7 +333,6 @@ func _run() -> void:
 			% [r_end["hit_delta"], r_end["dmg"], r_end["post_lat_v"], r_end["post_up_v"], r_end["end_lat"], r_end["lane_half"],
 				r_end["exc_on_hit"], r_end["exc_cleared"]])
 
-	# 2. Hit-stop sustained (0.05 -> 0.05) and hit-stop starting (1.0 -> 0.05): shove must stay full, not 0.05x.
 	var r_cont := await _run_charge_case("hit-stop sustained (0.05 -> 0.05)", 16.0, 14.0, 1.0, 0.0, HIT_STOP_SCALE, HIT_STOP_SCALE)
 	_t.check("charge hit during sustained hit-stop (0.05 -> 0.05) still delivers full crisp shove",
 		r_cont["ok"] and r_cont["delta_ok"] and r_cont["post_lat_v"] >= Rules.CHARGE_SHOVE_SIDE * 0.75
@@ -380,7 +349,6 @@ func _run() -> void:
 		"hit_delta=%.5f lat_v=%.1f up_v=%.1f max_spd=%.1f max_y=%.1f exc_cleared=%s"
 			% [r_start["hit_delta"], r_start["post_lat_v"], r_start["post_up_v"], r_start["max_spd"], r_start["max_y_rel"], r_start["exc_cleared"]])
 
-	# 3. Direct nose/side hit near the bank/rim (r = 55 m) under hit-stop end transition.
 	var r_rim := await _run_charge_case("near rim bank (r=55, 0.05 -> 1.0)", 38.0, 17.0, 0.5, 16.0, HIT_STOP_SCALE, 1.0)
 	_t.check("direct nose hit near the Slag Bowl bank/rim stays inside the bowl and never throws over the rim",
 		r_rim["ok"] and r_rim["delta_ok"] and not r_rim["escaped"] and r_rim["max_spd"] <= MAX_SPEED
@@ -388,7 +356,6 @@ func _run() -> void:
 		"hit=%s hit_delta=%.5f max_spd=%.1f max_y=%.1f max_r=%.1f escaped=%s exc_cleared=%s"
 			% [r_rim["ok"], r_rim["hit_delta"], r_rim["max_spd"], r_rim["max_y_rel"], r_rim["max_r"], r_rim["escaped"], r_rim["exc_cleared"]])
 
-	# 4. CC-immune ball still honours crowd_control gate and ghosts past the hull.
 	var r_imm := await _run_charge_case("cc-immune charge hit", 16.0, 14.0, 0.5, 0.0, 1.0, 1.0, true)
 	_t.check("CC-immune ball refuses the shove impulse while still ghosting clear of the hull",
 		r_imm["ok"] and r_imm["cc_ignored"].has("brindle_charge") and r_imm["post_lat_v"] < 3.0
@@ -396,10 +363,8 @@ func _run() -> void:
 		"cc_ignored=%s lat_v=%.1f exc=%s->cleared=%s max_spd=%.1f"
 			% [str(r_imm["cc_ignored"]), r_imm["post_lat_v"], r_imm["exc_on_hit"], r_imm["exc_cleared"], r_imm["max_spd"]])
 
-	# 5. Ball leaning on the hull flank through brace, turn, and live charge run.
 	await _check_flank_lean_through_charge()
 
-	# 6. Furnace slag hit and Phase 1 crane tug across hit-stop end transitions.
 	await _check_slag_hitstop_end()
 	await _check_tug_hitstop_end()
 

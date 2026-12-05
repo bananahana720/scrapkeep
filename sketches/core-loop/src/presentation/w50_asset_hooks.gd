@@ -1,6 +1,7 @@
 extends Node3D
 
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
+const Consumables := preload("res://src/build/consumables.gd")
 
 const CONSUMABLE_MODELS := {
 	"scrap_dice": "res://assets/models/consumables/cons_scrap_dice.glb",
@@ -42,8 +43,6 @@ const PATCH_ASSETS := {
 	"sticker": "res://assets/models/world_one/patch_husk_sticker.glb",
 }
 
-const VERTEX_COLOR_SLOTS := ["paint", "hydraulic", "pilot", "ancient_enamel"]
-
 static var _orbital_mesh_cache: Mesh = null
 
 var ctx
@@ -79,7 +78,6 @@ static func _load_packed(path: String) -> PackedScene:
 	return ModelFile.kept(path)
 
 
-# quirk: Enables vertex_color_use_as_albedo on vertex-colored slots (Godot 4.7 glTF quirk).
 static func instantiate_prop(path: String, node_name := "PropModel", with_outline := true) -> Node3D:
 	var packed := _load_packed(path)
 	if packed == null:
@@ -88,38 +86,10 @@ static func instantiate_prop(path: String, node_name := "PropModel", with_outlin
 	if inst == null:
 		return null
 	inst.name = node_name
-	_apply_vertex_color_materials(inst)
+	Consumables.apply_vertex_color_materials(inst)
 	if with_outline:
 		InkOutline.apply(inst, "prop")
 	return inst
-
-
-static func _apply_vertex_color_materials(root: Node) -> void:
-	var stack: Array[Node] = [root]
-	while not stack.is_empty():
-		var node: Node = stack.pop_back()
-		stack.append_array(node.get_children())
-		if not (node is MeshInstance3D):
-			continue
-		var mi := node as MeshInstance3D
-		if mi.mesh == null:
-			continue
-		var mesh_copy: Mesh = mi.mesh.duplicate()
-		for i in mesh_copy.get_surface_count():
-			var orig := mesh_copy.surface_get_material(i)
-			var mat: StandardMaterial3D
-			if orig is StandardMaterial3D:
-				mat = (orig as StandardMaterial3D).duplicate() as StandardMaterial3D
-			else:
-				mat = StandardMaterial3D.new()
-			var slot := orig.resource_name if orig != null else ""
-			if slot in VERTEX_COLOR_SLOTS:
-				mat.vertex_color_use_as_albedo = true
-				mat.albedo_color = Color.WHITE
-			if slot == "ancient_enamel":
-				mat.emission_enabled = false
-			mesh_copy.surface_set_material(i, mat)
-		mi.mesh = mesh_copy
 
 
 static func orbital_mesh() -> Mesh:

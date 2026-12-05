@@ -1,12 +1,5 @@
 extends SceneTree
 
-# PF-16 (W1-05): a crew enemy whose body runs its lane after the warning goes live (the chaser's
-# lunge, the miniboss's charge) ended its warning on the live tick: the danger mark and the way-out
-# paint went and the dense live band drew while the body was still on its way. Telegraph.run_body
-# now carries where the body is, the grammar keeps the light fill, and the dodge watch keeps the
-# mark and the way out up until the body's reach covers the ball. The near-miss award is still
-# decided when the warning ends, the committed lane and the damage are unchanged.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
@@ -52,7 +45,6 @@ func _lane() -> Node:
 	return lane
 
 
-# The owner's one call; a base without it leaves the checks below to fail by their own count.
 func _run_body(lane: Node, along: float, reach: float) -> void:
 	if lane.has_method("run_body"):
 		lane.run_body(along, reach)
@@ -76,8 +68,6 @@ func _unit() -> void:
 	_t.check("a lane with no run_body call is still dense (control)", Threat.live_band(plain.descriptor()))
 	_t.check("the committed lane is the same with or without a body", lane.contains(ball) == plain.contains(ball) \
 		and lane.contains(Vector3(0, 0, -10.9)) == plain.contains(Vector3(0, 0, -10.9)) and lane.contains(Vector3(3, 0, -8)) == plain.contains(Vector3(3, 0, -8)))
-	# Hit reach: a ball off the axis is reached later than one on it. Body reach 2.4, ball 1.2 to the
-	# side: it is covered once the along gap is under sqrt(2.4^2 - 1.2^2) = 2.078, not 2.4.
 	var side := Vector3(1.2, 0.0, -8.0)
 	_t.check("an off-axis ball at along gap 2.2 is not yet reached", not _arrived(side, _with_body(lane, 5.8)))
 	_t.check("and is reached at along gap 2.0", _arrived(side, _with_body(lane, 6.0)))
@@ -88,7 +78,6 @@ func _unit() -> void:
 	lane.free()
 
 
-# The dodge watch's reach test, called by name so a base without it fails the counted checks, not the parse.
 func _arrived(at: Vector3, d: Dictionary) -> bool:
 	var script: Variant = NearMiss
 	return script.has_method("_body_arrived") and bool(script.call("_body_arrived", at, d))
@@ -99,8 +88,6 @@ func _with_body(lane: Node, along: float) -> Dictionary:
 	return lane.descriptor()
 
 
-# The dodge watch reads threats in the tree. A plain crew lane and one with a running body are
-# stepped side by side through the same ball track, so the award is compared moment by moment.
 func _watched() -> void:
 	await physics_frame
 	var track: Array = []
@@ -120,8 +107,6 @@ func _watched() -> void:
 	_t.check("planted: the same track on a lane with no body never holds a mark", plain["samples_up"] >= 10 and plain["none_up"])
 
 
-# Ball in the lane, lane goes live, body runs 0 -> past the ball in steps. The ball leaves 0.13 s
-# after the live tick, inside the 0.25 s grace (a dodge), or is hit at once and shoved (a hit).
 func _scenario(with_body: bool, hit_case: bool) -> Dictionary:
 	var at := [Vector3(0.0, 0.0, -8.0)]
 	var bus := _Bus.new()
@@ -161,9 +146,6 @@ func _scenario(with_body: bool, hit_case: bool) -> Dictionary:
 	return {"fired": fired.size(), "fired_at": fired[0] if not fired.is_empty() else -1, "held": held, "way_ok": way_ok}
 
 
-# The ball stays in the lane the whole time and nothing hits it. The body runs 0.25 m a tick, past the
-# grace, from the lane's start to past the ball (8 m down); reach 2.4. The mark must be up while the
-# gap to the ball is above the reach and down from the first tick it is at or below, with the lane live.
 func _arrival(with_body: bool) -> Dictionary:
 	var at := Vector3(0.0, 0.0, -8.0)
 	var watch := NearMiss.new()
@@ -219,19 +201,12 @@ func _boot() -> void:
 		enemy.free()
 
 
-# The hit distance in metres, pinned absolutely by behaviour: a ball 0.05 m inside the enemy's reach
-# is hit and one 0.05 m outside is not, where the reach is computed here from the enemy's own radius
-# (chaser: radius + 1.4, 2.4 m at its radius of 1.0; miniboss: 2.3 + 1.6 = 3.9 m), never from
-# hit_reach() or HIT_REACH. The committed lane's body_reach must equal it too. The hit test is the one
-# the lunge and the charge run each tick (_check_hit, _check_charge).
 func _reach_pin(kind: String, enemy) -> void:
 	enemy.set_physics_process(false)
 	enemy._clear_telegraph()
 	if kind == "chaser":
 		enemy._begin_windup(Vector3.FORWARD)
 	else:
-		# Since MG-11 the charge aims where a still ball is, not along the heading it is handed, so the ball
-		# waits ahead on the line the probes below use.
 		_game.player.reset_to(enemy.global_position + Vector3.FORWARD * (2.3 + 1.6) + Vector3.UP)
 		enemy._next_attack = 1
 		enemy._begin_attack(Vector3.FORWARD)
@@ -253,9 +228,6 @@ func _reach_pin(kind: String, enemy) -> void:
 		"advertised %.2f, hit inside then outside %s" % [advertised, results])
 
 
-# A real enemy, the ball held `ahead` metres down its lane: on the first ticks of its run the
-# descriptor has a body short of the ball, the watch still stands in it with a way out, and the
-# dense band is not drawn; once the enemy's reach covers the ball the mark is gone.
 func _live(kind: String, begin: Callable, ahead: float, run_state: String) -> void:
 	var enemy = _game.combat.spawn_enemy(kind, _game.ctx.terrain.drop_point(-100.0, -90.0, 3.5))
 	enemy.hp = 100000.0
@@ -284,9 +256,6 @@ func _live(kind: String, begin: Callable, ahead: float, run_state: String) -> vo
 			var along := absf(ball_at.z - lane.center.z)
 			early_ok = d.get("live", false) and d.has("body_m") and float(d["body_m"]) < along and not Threat.live_band(d) \
 				and near.standing_in() >= 0.0 and not near.escape().is_empty()
-		# The ball is pinned each frame, so a hit cannot shove it out: the mark must follow the body
-		# alone. The watch reads the body one tick apart from this sample, so a 0.6 m band either side
-		# of the reach (about one tick of the body's 33 m/s) is left out.
 		if lane != null and enemy.state == in_run and lane.descriptor().has("body_m"):
 			reach_samples += 1
 			reach_ok = reach_ok and is_equal_approx(float(lane.descriptor()["body_reach"]), want_reach)

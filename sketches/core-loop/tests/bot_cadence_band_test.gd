@@ -11,11 +11,6 @@ const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const T := preload("res://tests/support/t.gd")
 
-# E1-08 / E3-05: SkillBand.window_share dial, band-driven six-pilot cadence hands across
-# baselines and all 12 Depth-1 opposite-feel keystones, Tarn deaf-bot Beat-3 window without
-# audio/beat reads, Expert-only F active hand across all 6 pilots, and World-1 Depth-1/Depth-2
-# tree pair selection (PILOT-CADENCE.md §§2, 3.1-3.6, 6.1-6.2, 8).
-
 const DT := 1.0 / 90.0
 const TRIALS := 2000
 
@@ -52,7 +47,6 @@ func _check_window_share_dial() -> void:
 		novice.window_share < learner1.window_share and learner1.window_share < learner5.window_share
 		and learner5.window_share < expert.window_share)
 
-	# Determinism and RNG isolation: hits_window must never mutate band._rng.state.
 	var state_before: int = expert._rng.state
 	var same := true
 	var expert_copy = SkillBand.make("expert", 1, 7)
@@ -65,7 +59,6 @@ func _check_window_share_dial() -> void:
 	_t.check("hits_window is deterministic and equals SkillBand.roll_window", same)
 	_t.eq("hits_window leaves band._rng.state untouched", expert._rng.state, state_before)
 
-	# Realized hit rate over TRIALS matches each band's window_share within +-0.03.
 	for entry in [
 		["novice", 1, 0.15],
 		["learner", 1, 0.25],
@@ -178,7 +171,6 @@ func _run_rivet_cycles(band_name: String, attempt: int, seed_val: int, ticks_to_
 
 
 func _check_rivet_cadence_hand() -> void:
-	# 9000 ticks = 100 s -> ~50-70 reload cycles per band.
 	var nov := _run_rivet_cycles("novice", 1, 13, 9000)
 	var lrn := _run_rivet_cycles("learner", 5, 13, 9000)
 	var exp := _run_rivet_cycles("expert", 1, 13, 9000)
@@ -231,7 +223,6 @@ func _run_sable_cycles(wid: String, band_name: String, attempt: int, seed_val: i
 
 
 func _check_sable_cadence_hand(wid: String) -> void:
-	# 9000 ticks = 100 s -> ~100-250 shot cycles per band.
 	var nov := _run_sable_cycles(wid, "novice", 1, 17, 9000)
 	var lrn := _run_sable_cycles(wid, "learner", 5, 17, 9000)
 	var exp := _run_sable_cycles(wid, "expert", 1, 17, 9000)
@@ -262,7 +253,6 @@ func _run_kest_cycles(band_name: String, attempt: int, seed_val: int, ticks_to_r
 	var snaps := 0
 	for _tick in ticks_to_run:
 		var pre: Dictionary = wdrv.state_snapshot()
-		# Mimic _throw_hold releasing immediately when lob_charging is active (tail drop).
 		drv.source.hold = {} if bool(pre.get("lob_charging", false)) else {"fire_held": true}
 		drv.source.press = {}
 		drv._cadence_fire_hand()
@@ -282,7 +272,6 @@ func _run_kest_cycles(band_name: String, attempt: int, seed_val: int, ticks_to_r
 
 
 func _check_kest_cadence_hand() -> void:
-	# 9000 ticks = 100 s -> ~150 throw windows per band.
 	var nov := _run_kest_cycles("novice", 1, 29, 9000)
 	var lrn := _run_kest_cycles("learner", 5, 29, 9000)
 	var exp := _run_kest_cycles("expert", 1, 29, 9000)
@@ -336,7 +325,6 @@ func _run_tarn_cycles(band_name: String, attempt: int, seed_val: int, ticks_to_r
 
 
 func _check_tarn_cadence_hand() -> void:
-	# 9000 ticks = 100 s -> ~75-95 three-beat cycles per band.
 	var nov := _run_tarn_cycles("novice", 1, 31, 9000)
 	var lrn := _run_tarn_cycles("learner", 5, 31, 9000)
 	var exp := _run_tarn_cycles("expert", 1, 31, 9000)
@@ -385,7 +373,6 @@ func _run_tally_cycles(band_name: String, attempt: int, seed_val: int, ticks_to_
 
 
 func _check_tally_cadence_hand() -> void:
-	# 9000 ticks = 100 s -> ~240 stamp windows per band.
 	var nov := _run_tally_cycles("novice", 1, 37, 9000)
 	var lrn := _run_tally_cycles("learner", 5, 37, 9000)
 	var exp := _run_tally_cycles("expert", 1, 37, 9000)
@@ -439,7 +426,6 @@ func _run_cannon_cycles(band_name: String, attempt: int, seed_val: int, ticks_to
 
 
 func _check_cannon_cadence_hand() -> void:
-	# 9000 ticks = 100 s -> ~90-100 lock cycles per band.
 	var nov := _run_cannon_cycles("novice", 1, 41, 9000)
 	var lrn := _run_cannon_cycles("learner", 5, 41, 9000)
 	var exp := _run_cannon_cycles("expert", 1, 41, 9000)
@@ -487,7 +473,6 @@ func _check_active_hand() -> void:
 	_game.ctx.tuning.set_option("actives", "on")
 	rack.rack(ActiveDefs.SCRAP_ROCKET, true)
 
-	# Clear stage enemies so proximity is controlled exclusively by our staged enemy.
 	for node in get_nodes_in_group("enemy"):
 		node.remove_from_group("enemy")
 	var ball: Vector3 = _game.player.ball_position()
@@ -496,7 +481,6 @@ func _check_active_hand() -> void:
 	foe.hp = 5000.0
 	foe.max_hp = 5000.0
 
-	# 1. Novice and Learner never press F.
 	for entry in [["novice", 1], ["learner", 5]]:
 		var drv = _make_driver(String(entry[0]), int(entry[1]), 5)
 		drv.source.press = {}
@@ -505,7 +489,6 @@ func _check_active_hand() -> void:
 			not drv.source.press.has("active_pressed") and int(drv._totals["active_presses"]) == 0,
 			"press %s totals %s" % [drv.source.press, drv._totals])
 
-	# 2. Expert sends active_pressed and fires the racked active through active_rack.
 	var exp = _make_driver("expert", 1, 5)
 	exp.source.press = {}
 	exp._active_hands(foe)
@@ -520,12 +503,10 @@ func _check_active_hand() -> void:
 		rack.fires == fires_before + 1 and rack.charges == charges_before - 1,
 		"fires %d->%d charges %d->%d" % [fires_before, rack.fires, charges_before, rack.charges])
 
-	# 3. Retry cooldown prevents back-to-back spam on the next tick.
 	exp.source.press = {}
 	exp._active_hands(foe)
 	_t.check("active_wait prevents immediate repeat press", not exp.source.press.has("active_pressed"))
 
-	# 4. Unbanded driver also fires F identically to Expert.
 	rack.rack(ActiveDefs.SCRAP_ROCKET, true)
 	var plain = _make_driver("", 1, 5)
 	plain.source.press = {}
@@ -533,7 +514,6 @@ func _check_active_hand() -> void:
 	_t.check("unbanded driver sends active_pressed like Expert",
 		bool(plain.source.press.get("active_pressed", false)) and int(plain._totals["active_presses"]) == 1)
 
-	# 5. Guards: out of range, locked, zero charges, traversal, cast in flight, chain driving.
 	foe.global_position = ball + Vector3(BotDriver.ACTIVE_RANGE + 20.0, 0.0, 0.0)
 	var guarded = _make_driver("expert", 1, 5)
 	guarded._active_hands(null)
@@ -664,7 +644,6 @@ func _check_depth1_keystones_cadence() -> void:
 			_t.check("keystone %s novice misses produce both Pulse and Barrage" % kid,
 				int(nov_k.get(WeaponDriver.SHOT_PULSE, 0)) > 5 and int(nov_k.get(WeaponDriver.SHOT_BARRAGE, 0)) > 5,
 				"nov kinds %s" % [nov_k])
-	# Restore clean tree & patterns.
 	_game.player.tree.reset("pylon_engineer")
 	_game.combat.rebuild_patterns()
 
@@ -723,8 +702,6 @@ func _check_world_one_tree_pair_picks() -> void:
 
 
 func _check_mixed_roster_depth1_coverage() -> void:
-	# Default mixed-roster runs (class_index_for(sd) == sd % 6) across seeds 0..11 must hit
-	# all 12 World-1 Depth-1 opposite-feel keystones exactly once (no parity lock).
 	var roster: Array = ClassDef.all()
 	var counts := {}
 	var tree = _game.player.tree
@@ -757,12 +734,8 @@ func _check_mixed_roster_depth1_coverage() -> void:
 
 
 func _check_world_one_resume_preserves_saved_tree() -> void:
-	# Regression guard for review r1 blocker #1: start(true) must replay saved World-1 Stage 2
-	# entrance tree picks via flow._apply_tree_picks() before connecting tree_offered, preserving
-	# the exact saved build with zero resume_pick warnings across seeds 1..6.
 	var save_path := OS.get_user_data_dir().path_join("e3-05-resume-%d.json" % OS.get_process_id())
 	var want_picks: Array[String] = ["t_saw_flurry", "t_heavy_paw"]
-	# Build a genuine Stage 2 World-1 entrance document via Game/RunState/RunStore.
 	var writer = Game.new()
 	writer.test_mode = true
 	writer.run_store_path = save_path
@@ -810,8 +783,6 @@ func _check_world_one_resume_preserves_saved_tree() -> void:
 			"stage=%d warned=%s tree=%s drv=%s pending=%s" % [rg.run.stage, rg.flow._warned.keys(), tree.path(), drv.tree_picker.picks, tree.pending()])
 		rg.free()
 
-	# Also verify a resumed entrance with an unpaid owed Depth-2 checkpoint preserves Depth 1
-	# and cleanly fills the owed Depth-2 pick once wired.
 	var owed_save_path := OS.get_user_data_dir().path_join("e3-05-resume-owed-%d.json" % OS.get_process_id())
 	var owed_writer = Game.new()
 	owed_writer.test_mode = true
@@ -831,7 +802,7 @@ func _check_world_one_resume_preserves_saved_tree() -> void:
 	owtree.reset("tarn")
 	owtree.open_checkpoint()
 	owtree.pick("t_saw_flurry")
-	owtree.open_checkpoint() # owed Depth 2 left unpicked on save
+	owtree.open_checkpoint()
 	owed_writer.flow.enter_stage(2, Vector3.ZERO, false)
 	for _i in 2:
 		await physics_frame

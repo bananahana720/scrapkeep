@@ -5,18 +5,8 @@ const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The phase-minimum hold (PHASE_MIN_SECONDS in waking.gd and mind.gd times the dial <boss>.phase_min_by_phase, stub_boss.gd hold_active), on the
-# Waking (world 2) and the Mind (world 3). Brindle's PHASE_MIN_SECONDS semantics: a chunk lost before its
-# phase has lasted the minimum holds the phase, and the Warden's bar fills only to its cap (hits still land,
-# none staggers), until the minimum has passed; then the next hit staggers. A zero multiplier holds nothing. Hits are the module harness's TARGET smash, one per HIT_EVERY frames.
-#
-# Evidence limit: TARGET calls, not ball contacts or a graded bot band. The "information-only grading"
-# check is that a held fight still ends in a win and no boss telegraph comes earlier than without the hold.
-
 const FIGHT_CAP := 60 * 240
-# One hit every this many frames, so a fight without a hold lasts long enough to telegraph attacks.
 const HIT_EVERY := 30
-# The planted control stops once it has sat this many frames in a hold, with no hit to fill the bar.
 const IDLE_HELD_FRAMES := 300
 const BOSSES := {2: "waking", 3: "mind"}
 const Waking := preload("res://src/boss/waking.gd")
@@ -38,8 +28,6 @@ func _run() -> void:
 		var runs := {}
 		for name in ["default", "zero", "monster", "rising", "idle"]:
 			ChallengeDials.reset()
-			# Weak points off whatever the Waking ships on: a TARGET smash is no hatch contact, so the rule only
-			# shifts chunk times; the hold with weak points on is boss_weak_points_test's.
 			var dials := {boss + ".weak_points": 0.0}
 			match name:
 				"zero": dials[key] = [0.0, 0.0, 0.0, 0.0]
@@ -56,12 +44,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# Compares later chunk-loss clocks within tol seconds (pair with exact loss_frames equality).
-# Wave 45 P2 (0b3624907) wired posture_changed into Juice hit-stops: breaking chunk 1 earlier in
-# rising adds those slowed 0.05/90 deltas to stub_boss.clock at a different magnitude (~0.67 s vs
-# ~2.00 s), producing a 1-ULP IEEE-754 sum-order mismatch even on identical break frames, and
-# Juice's wall-clock STOP_GAP_MS gate (SimClock.ticks=false, so game.gd keeps tick-counted stops)
-# can admit or skip a 3-tick shatter stop (0.032 s) under load without moving any break frame.
 func _losses_close(a: Array, b: Array, tol: float) -> bool:
 	if a.size() != b.size():
 		return false
@@ -101,7 +83,6 @@ func _check(boss: String, hold: float, runs: Dictionary) -> void:
 	var losses: Array = held["losses"]
 	var ok := losses.size() >= 3
 	for i in range(1, losses.size()):
-		# Chunk i+1 may only be lost once the phase before it has lasted the minimum since it began.
 		ok = ok and losses[i] >= hold * i - 0.1
 	_t.check("%s held: chunk k lost no sooner than k phases of %.0f s" % [boss, hold], ok, str(losses))
 	_t.check("%s held: fight ends later than without the hold" % boss, held["end"] > base["end"], "%.2f vs %.2f" % [held["end"], base["end"]])
@@ -109,8 +90,6 @@ func _check(boss: String, hold: float, runs: Dictionary) -> void:
 	for i in mini(base["telegraphs"].size(), held["telegraphs"].size()):
 		later = later and held["telegraphs"][i] >= base["telegraphs"][i] - 0.001
 	_t.check("%s held: no telegraph comes sooner" % boss, later, "%s vs %s" % [str(held["telegraphs"]), str(base["telegraphs"])])
-	# An ordinary build (threshold out of reach) is held; a monster build (heft above the threshold) is never
-	# held and its posture lands at once.
 	var ordinary: Dictionary = held
 	var monster: Dictionary = runs["monster"]
 	_t.check("%s ordinary fixture is held" % boss, ordinary["held_frames"] > 0 and ordinary["losses"][1] >= hold - 0.1,
@@ -120,7 +99,6 @@ func _check(boss: String, hold: float, runs: Dictionary) -> void:
 			and rising["loss_frames"].slice(1) == ordinary["loss_frames"].slice(1)
 			and _losses_close(rising["losses"].slice(1), ordinary["losses"].slice(1), 0.1),
 			"held frames %d, frames %s vs %s, %s vs %s" % [rising["held_frames"], str(rising["loss_frames"]), str(ordinary["loss_frames"]), str(rising["losses"]), str(ordinary["losses"])])
-	# (The first chunk can fall sooner: the live monster lift on posture gain is #222's and unchanged.)
 	_t.check("%s monster fixture is never held" % boss, monster["held_frames"] == 0 and monster["won"],
 			"held frames %d, won %s" % [monster["held_frames"], monster["won"]])
 	_t.check("%s monster fixture: hold and binding seconds are 0" % boss, monster["hold_s"] == 0.0 and monster["hold_bound_s"] == 0.0,
@@ -148,7 +126,6 @@ func _fight(world: int, threshold := NAN, rising := false, idle := false) -> Dic
 			"lost_while_held": 0, "phase_moved_while_held": 0, "end": 0.0, "capped_frames": 0, "staggered_while_held": 0,
 			"signature_at_cap": -1, "release_checked": false, "release_staggers": false, "auto_stagger": 0, "hold_s": 0.0,
 			"hold_bound_s": 0.0, "capped_text": ""}
-	# Armed when a hold ends with the bar at the cap; the next hit must stagger it.
 	var release_armed := false
 	var was_held := false
 	var was_capped := false
@@ -158,7 +135,6 @@ func _fight(world: int, threshold := NAN, rising := false, idle := false) -> Dic
 	var frames := 0
 	while Harness._alive(Harness.target(mod)) and frames < FIGHT_CAP:
 		if rising and frames == 60:
-			# Heft climbs over the threshold a second into the fight: the live predicate turns true, the latch does not.
 			mod.warden.spec["monster_heft"] = -1.0
 		var held_before: bool = mod.hold_active()
 		var hit_now := frames % HIT_EVERY == 0 and not (idle and held_before)

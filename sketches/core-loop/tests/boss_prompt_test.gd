@@ -7,12 +7,6 @@ const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-# Brindle's internal readout prompt is a WorldPrompt, never a Label3D, anchored to the ship
-# and to the scooter in the chase. Its text and colour still track live plating for telemetry
-# and tests, while owner_placed=true and visible=false keep hud.place_prompts() from drawing
-# truncated "BRINDLE · plating/bow/on" text in the prompts band over the player ball (PF-54;
-# BossPlate owns Brindle's HUD readout).
-
 const SIZES := [Vector2(1600.0, 900.0), Vector2(1280.0, 720.0)]
 
 var _game
@@ -59,7 +53,6 @@ func _run() -> void:
 	await physics_frame
 	var short: Color = _plate().get_theme_color("font_color")
 	_double.punch_override = -1.0
-	# Re-pinned 2026-10-15 (BRINDLE-SCUTTLE merge): hull plating 120 to 110 in boss_rules.gd; punch 130 and 40 still sit either side.
 	_report("colour carries the gap", beats == Palette.AMBER and short != Palette.AMBER and _plate().text.contains("plating 110"),
 		"plate \"%s\": amber at punch 130, %s at punch 40 against plating 110" % [_plate().text, short.to_html(false)])
 	_check_shred()
@@ -78,10 +71,6 @@ func _finish() -> void:
 	quit(0 if _failures == 0 else 1)
 
 
-# Ruling (coordinator, 2026-10-04, veto-listed for Andrew): decision row 107, no shred on
-# a posture body, wins over the 2026-09-27 rule that combat's shred strips the hull's
-# plating. Brindle's hull is a posture body (F2a), so rams through the game's own
-# combat module build no shred and the plate holds at 120, the number the tint uses.
 func _check_shred() -> void:
 	var hull = _boss.ship.hull
 	var real = _game.combat
@@ -97,15 +86,6 @@ func _check_shred() -> void:
 	_game.ctx.spawner = _double
 
 
-# The bow's 150 while charging must drop under shred exactly as the hull's 120 does,
-# and the plate, the objective's clash line and the ram-only tint must all agree on
-# the same shredded number (Andrew's fix wave, 2026-09-27). Enter phase 3, let
-# Brindle's own charge sequence reach "run" (never force the state directly, since its
-# dict carries a live hazard _run_charge depends on), shred the hull fresh right as it
-# starts, then read a ram punch set directly on the ball's state (no teleport, so the
-# charge lane and its decay clock are undisturbed) that sits strictly between the
-# shredded and the raw plating, the one value that tells the old, unfixed comparison
-# "slate" and the fixed one "amber".
 func _check_shred_charging() -> void:
 	_boss.jump_to_phase(3)
 	var charging_now := false
@@ -151,8 +131,6 @@ func _plate():
 	return null
 
 
-# The prompt exists, follows the named anchor, stays owner_placed and hidden, and is never
-# placed in the prompts band at either window size (PF-54).
 func _check_band(when: String, anchor: Node3D) -> void:
 	var plate = _plate()
 	var ok: bool = plate is WorldPrompt and plate.anchor == anchor and plate.text != "" and plate.owner_placed and not plate.visible

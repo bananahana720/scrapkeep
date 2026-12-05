@@ -6,16 +6,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
-# How far over the stage the blocked throw is made from: past the landing ray's 60 m reach down.
 const VOID_HEIGHT := 200.0
-
-# The class specials and Kest's kit through the real game (calm, stage 1): the gauge's
-# release scaling, the drawn geometry being exactly the committed one with the
-# forgiveness in the hit test, a knock mid-charge leaving nothing spent or fired,
-# Rivet's sprint ignoring the knock while the damage lands, pins once per knock, the
-# rocket jump's bounded chain, stickies (three live, fuse), the detonation line's caught
-# charges and cap, and the cloak's sight and crit. The class is swapped in place (run
-# row plus fit_class) so one boot covers all three.
 
 var _game
 var _combat
@@ -148,8 +139,6 @@ func _ball_flat() -> Vector3:
 	return Vector3(b.x, 0.0, b.z)
 
 
-# --- gauge scaling ---------------------------------------------------------------------
-
 func _scale_begin(seconds: float) -> void:
 	if not _record.has("bursts"):
 		_as_class("pylon_engineer")
@@ -181,8 +170,6 @@ func _check_scaling() -> void:
 			% [rows.map(func(r): return [snappedf(r[0], 0.01), snappedf(r[1], 0.1), snappedf(r[2], 0.1)]), Weapons.BURST_RADIUS])
 
 
-# --- drawn equals committed; forgiveness in the hit test ---------------------------------
-
 func _edge_start() -> void:
 	_as_class("runner_gunner")
 	var centre := _ball_flat()
@@ -203,8 +190,6 @@ func _check_edge() -> void:
 	_report("edge forgiven", hit_in and not hit_out,
 		"a chaser whose hull sits 10%% past the drawn edge is hit (%s); one 35%% past is not (%s)" % [hit_in, hit_out])
 
-
-# --- a knock mid-charge -------------------------------------------------------------------
 
 func _cc_start() -> void:
 	_as_class("demolitions_caster")
@@ -240,8 +225,6 @@ func _check_cc() -> void:
 			% [_record["was"], _record["after"], cancelled])
 
 
-# --- a steady pull is crowd control, but it does not wipe a charge -------------------
-
 func _pull_start() -> void:
 	_as_class("pylon_engineer")
 	_source.press = {"special_pressed": true}
@@ -257,8 +240,6 @@ func _check_pull() -> void:
 	_report("pull keeps the charge", landed and charging and knocked and dropped,
 		"the Warden magnet's tug lands and Sable's gauge keeps charging; the Warden pulse's lift drops it")
 
-
-# --- Rivet's sprint: the knock slides off, the damage lands --------------------------
 
 func _sprint_start() -> void:
 	_as_class("runner_gunner")
@@ -302,8 +283,6 @@ func _check_sprint() -> void:
 			% [_record["sprint_dmg"], _record["sprint_drift"], _record["plain_dmg"], plain_drift])
 
 
-# --- pins -----------------------------------------------------------------------------
-
 func _pin_start() -> void:
 	_as_class("runner_gunner")
 	var base := _ball_flat() + Vector3(0.0, 0.0, 30.0)
@@ -324,8 +303,6 @@ func _check_pin() -> void:
 		"a chaser knocked at 12 m/s into another 0.4 m away: %d pin on the victim over 40 ticks, %d pin strike of %.1f (8 + 0.5 x speed)"
 			% [on_victim.size(), strikes.size(), damage])
 
-
-# --- the rocket jump's chain is bounded ---------------------------------------------------
 
 func _rocket_start() -> void:
 	_as_class("demolitions_caster")
@@ -354,8 +331,6 @@ func _check_rocket() -> void:
 			% [_record["plain"], floored])
 
 
-# --- stickies -----------------------------------------------------------------------------
-
 func _sticky_start() -> void:
 	_as_class("demolitions_caster")
 	_player.abilities.set_max_charges(AbilityState.WEAPON, 5)
@@ -380,9 +355,6 @@ func _tap_fire() -> void:
 	_source.press = {"fire_pressed": true}
 
 
-# A throw with no ground under it has nowhere to stick: it draws blocked and throws nothing.
-# The ball is high over the stage, out of the landing ray's reach of the floor. Off the map
-# would not do: the fall rescue puts the ball back on the tick it is placed there.
 func _void_start() -> void:
 	_as_class("demolitions_caster")
 	_player.reset_to(_game.ctx.terrain.spawn_point(1) + Vector3.UP * VOID_HEIGHT)
@@ -398,8 +370,6 @@ func _check_void() -> void:
 		"a tapped throw with no ground under it drew blocked (%s), threw nothing, kept its charge and said %s"
 			% [drawn.get("blocked", false), cancelled])
 
-
-# --- the detonation line -----------------------------------------------------------------
 
 func _line_start() -> void:
 	_as_class("demolitions_caster")
@@ -439,8 +409,6 @@ func _check_line_cap() -> void:
 			% [Weapons.LINE_MAX_CAUGHT, line_hits[0][2] if not line_hits.is_empty() else -1.0, want])
 
 
-# --- the cloak ----------------------------------------------------------------------------
-
 func _cloak_start() -> void:
 	_as_class("demolitions_caster")
 	var aim: Vector3 = _combat.aim_heading()
@@ -449,8 +417,6 @@ func _cloak_start() -> void:
 	_source.hold = {"fire_held": true}
 
 
-# RMB while the throw is charging still blinks: only the special and the slingshot
-# take RMB as a cancel.
 func _cloak_blink() -> void:
 	_record["aiming"] = _player.abilities.gauge(AbilityState.WEAPON).charging
 	_source.press = {"movement_pressed": true}

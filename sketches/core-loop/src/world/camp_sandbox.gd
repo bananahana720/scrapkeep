@@ -102,10 +102,6 @@ static func spawnable(kind: String) -> bool:
 	return kind in BASE_KINDS or Fleet.SCRIPTS.has(kind) or (Roster.row(kind).has("script") and Roster.built(kind))
 
 
-static func name_of(kind: String) -> String:
-	return Roster.name_of(kind)
-
-
 static func line_of(kind: String) -> String:
 	var job := Roster.job_of(kind)
 	var line := String(Roster.row(kind).get("line", ""))

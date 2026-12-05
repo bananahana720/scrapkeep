@@ -4,15 +4,6 @@ const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The explorer (the completionist policy) on the slice table works the standing activities
-# before the Warden (alpha unit EB). One seeded run, at most 60 game seconds: the bot's first
-# target must be one of the map's activity sites (src/world/activities.gd), its goal must read
-# "activity ...", and by the end it must have entered one site and finished at least one, with
-# the Warden not yet engaged. Without the activity targeting the first goal is a scrap line or the
-# Warden and the first check fails.
-#
-# Evidence limit: one seed of the headless bot; it says nothing about the 16-seed band or feel.
-
 const SEED := 1
 const TICK_LIMIT := 90 * 60
 
@@ -58,7 +49,6 @@ func _physics_process(delta: float) -> bool:
 
 func _finish(over: bool) -> void:
 	_done = true
-	# 2026-10-04: the alpha maps add an enemy_camp site beside the slice's three, so four.
 	_t.check("the stage builds its four activity sites", _site_ids.size() == 4 and "enemy_camp" in _site_ids,
 		"sites %s" % [_site_ids])
 	_t.check("the first target is an activity site, not the Warden",

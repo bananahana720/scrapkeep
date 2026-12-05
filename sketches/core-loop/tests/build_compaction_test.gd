@@ -1,17 +1,8 @@
-# 2026-10-12 FIXTURE-ADAPT: eb9cbd7 replaced shell growth with the Hoberman lattice (ROSTER-LOOK section 5).
-# ROSTER-LOOK: "`SHELL_PER_CLASS` goes to 0.0 for Hoberman shells, because the panels now carry the growth read."
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
-
-# Compaction (DEMO-SPEC, reconciled.json owner B): the shell is drawn from mass and
-# parts, not the scrap wallet. After add_scrap(120) and a 40-scrap purchase, the chunk
-# count is not lower and heft is higher. After lose_scrap(30) the chunk count drops and
-# the lost chunks fly off. With mass and parts restored, the shell redraw is
-# idempotent. The Hoberman shell keeps its scale while the collider stays 1 m. A
-# Warden's scrap lands in a line along the ball's heading.
 
 var _game
 var _build
@@ -109,7 +100,6 @@ func _check_idempotent() -> void:
 func _check_shell() -> void:
 	var run = _game.run
 	var small: float = _build.accretion.scale.x
-	# 900 mass is heft 3.0 at 1 + mass/450 (class 3), as 300 was at the old 1/150.
 	run.add_scrap(900, Vector3.ZERO)
 	var big: float = _build.accretion.scale.x
 	var shape: CollisionShape3D = null
@@ -123,7 +113,6 @@ func _check_shell() -> void:
 
 func _check_warden_line() -> void:
 	var scrap = _build.scrap
-	# _items holds gears too (CG1), so slice by the item list, not count().
 	var before: int = scrap._items.size()
 	var cogs_before: int = scrap.cog_count()
 	var at: Vector3 = _game.player.ball_position() + Vector3(0.0, 0.0, 30.0)
@@ -138,8 +127,6 @@ func _check_warden_line() -> void:
 		else:
 			pieces += 1
 			far = maxf(far, reach)
-	# 2026-10-04: the default table is now the alpha's, whose stage rows pay kill_scrap
-	# 4.0 (build.gd scales a kill by it), so a 12-scrap Warden lays 12 x the row's pay.
 	var want := int(round(12 * _build.sheet.kill_scrap * float(_game.flow.stage_def().get("kill_scrap", 1.0))))
 	_report("warden scrap lines out", pieces == want and far >= 15.0 and far <= 23.0,
 		"a Warden worth 12 scrap (%d at the stage's pay) dropped %d pieces reaching %.1f m along the heading" % [want, pieces, far])

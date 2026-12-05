@@ -19,7 +19,6 @@ const PARENT_TRAVERSAL = /(?:^|\/)\.\.(?:\/|$)/;
 const SHELL_EXPANSION = /[{}*$?[\]`\\'"]/;
 const PERCENT_CODE = /%([0-9a-f]{2})/gi;
 const NPM_PUBLISH = /\bnpm\s+publish\b/;
-const GH_REPO_DELETE = /\bgh\s+repo\s+delete\b/;
 const NPM_PKG_MUTATE = /\bnpm\s+(?:install|i|uninstall)(?:\s|$)/;
 const GH_REPO_OR_API = /\bgh\s+(?:repo|api)\b/;
 
@@ -376,8 +375,10 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
     if (NPM_PUBLISH.test(cmd)) {
       return deny("Blocked by Scrapkeep safety policy: npm publish is denied.");
     }
-    if (GH_REPO_DELETE.test(cmd)) {
-      return deny("Blocked by AGENTS.md: deleting a repository is denied.");
+    if (GH_REPO_OR_API.test(cmd)) {
+      return deny(
+        "Blocked by Scrapkeep safety policy: gh api and gh repo are refused in every session, since nobody may be there to confirm. Read CI with gh pr checks <number> or gh run view <run> --log-failed.",
+      );
     }
     if (touchesLiveSavePath(cmd)) {
       return deny(
@@ -472,9 +473,6 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
       return ask(
         "AGENTS.md requires Andrew's go-ahead for dependency changes (npm install/uninstall). Use npm ci for lockfile installs.",
       );
-    }
-    if (GH_REPO_OR_API.test(cmd)) {
-      return ask("Confirm before running GitHub repo/API mutations (gh repo / gh api).");
     }
     return allow();
   }

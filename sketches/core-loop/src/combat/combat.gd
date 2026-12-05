@@ -719,7 +719,7 @@ func _door_announce(hit: Dictionary) -> void:
 	var outer := _pending
 	_pending = {"id": enemy.get_instance_id(), "kind": kind, "force": force, "part": result["part"], "dunk": hit["dunk"],
 		"bonus": hit["bonus"], "result": result}
-	hit["hp_before"] = _hp_of(enemy)
+	hit["hp_before"] = DamageDoor.hp_of(enemy)
 	var outer_impact := last_impact
 	last_impact = {"key": hit["impact"], "enemy": enemy.get_instance_id()} if hit["impact"] != "" else {}
 	ctx.events.enemy_struck.emit(enemy, kind, force)
@@ -1055,10 +1055,6 @@ func spring_armed() -> bool:
 	return _clock < _spring_until
 
 
-func _hp_of(enemy: Node3D) -> float:
-	return DamageDoor.hp_of(enemy)
-
-
 func _record_delivered(enemy: Node3D, kind: String, removed: float, dealt: float, raw_source: String, known_class := "") -> void:
 	if _ledger.is_empty():
 		reset_ledger()
@@ -1077,7 +1073,7 @@ func _record_delivered(enemy: Node3D, kind: String, removed: float, dealt: float
 
 func trail_deal(enemy: Node3D, amount: float, action := "spark", source := "persistent_actor") -> float:
 	var target_class := target_class_of(enemy)
-	var removed := DamageDoor.health(enemy, amount, _hp_of(enemy))
+	var removed := DamageDoor.health(enemy, amount, DamageDoor.hp_of(enemy))
 	_record_delivered(enemy, action, removed, amount, source, target_class)
 	return removed
 

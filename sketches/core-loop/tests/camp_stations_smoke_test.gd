@@ -8,13 +8,8 @@ const Keycap := preload("res://src/ui/keycap.gd")
 const Push := preload("res://tests/support/push.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Every station the hub prompts with a key (the pet pen has a zone but no key).
 const KEYED := ["achieve", "camp_ring", "camp_skee", "camp_trial", "dispatch", "gate", "jukebox", "lockers", "logbook", "moss", "radio", "sandbox_call_box",
 	"scrapbook", "settings"]
-
-# Rule: from the real title, the main menu's Camp button enters the walk, and every station the hub reports opens its
-# page or starts its activity on its own key and gives the walk back; the list comes from the hub (zone_ids), so a
-# station added without an opener fails here. Esc then leaves to the main menu.
 
 var _t := T.new("camp_stations_smoke_test")
 var _game
@@ -50,7 +45,6 @@ func _put_in(id: String) -> void:
 	await _physics(4)
 
 
-# Anything a station may start besides a page: the skee game, the time trial and the ring's stocktake.
 func _activity() -> String:
 	var skee = _hub.root.get_node_or_null("CampSkee")
 	var trial = _hub.root.get_node_or_null("CampTrial")
@@ -102,7 +96,7 @@ func _run() -> void:
 	ids.sort()
 	if ids.has("gate"):
 		ids.erase("gate")
-		ids.append("gate")  # Launch ends the walk, so it goes last.
+		ids.append("gate")
 	var keyed: Array = []
 	for id in ids:
 		var zone: Dictionary = _hub._zones[id]
@@ -134,12 +128,11 @@ func _run() -> void:
 			Push.key(root, KEY_ESCAPE)
 			await _frames(3)
 			var panel = _game.get_node("Workshop").companion_panel
-			if panel.is_open():  # Moss's bench closes from its own Back, not Esc.
+			if panel.is_open():
 				panel.close()
 				await _frames(3)
 		_t.check("%s: closing returns to the walk" % id, _screens.walk_live() and _hub.walking and _activity() == "",
 			"walking %s, live %s" % [_screens.walking(), _screens.walk_live()])
-	# The exact keyed set, so a station dropped by a missing socket (camp_hub._station) fails here too.
 	keyed.sort()
 	var expected := KEYED.duplicate()
 	expected.sort()

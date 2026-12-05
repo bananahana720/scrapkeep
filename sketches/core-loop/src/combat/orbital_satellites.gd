@@ -3,6 +3,7 @@ extends Node3D
 const Palette := preload("res://src/core/palette.gd")
 const Groups := preload("res://src/core/groups.gd")
 const Parts := preload("res://src/build/parts.gd")
+const PartMutations := preload("res://src/build/part_mutations.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
@@ -268,7 +269,7 @@ func _has_micro(part_id: String) -> bool:
 	var fx = _effects()
 	if fx != null and fx.has_method("has_micro_mutation") and fx.has_micro_mutation(part_id):
 		return true
-	return ctx != null and ctx.run != null and Parts.has_micro_mutation(ctx.run.parts, part_id)
+	return ctx != null and ctx.run != null and PartMutations.has_micro_mutation(ctx.run.parts, part_id)
 
 
 func _evolution_live(part_id: String) -> bool:
@@ -615,7 +616,7 @@ func stamp_bolt(record: Dictionary, p: Resource) -> void:
 			if not has_bounce:
 				record["extra_bounces"] = maxi(int(record.get("extra_bounces", 0)), 1)
 	if _has_micro("gatling_heart"):
-		var grow := Parts.micro_mutation("gatling_heart")
+		var grow := PartMutations.micro_mutation("gatling_heart")
 		var every := maxi(1, int(grow.get("every_shots", 12)))
 		_shot_counter += 1
 		if _shot_counter % every == 0:
@@ -728,7 +729,7 @@ func _maybe_prism_refract(bolt: Dictionary, enemy: Node3D, point: Vector3) -> vo
 
 
 func _maybe_horizon_ping(bolt: Dictionary, enemy: Node3D, point: Vector3) -> void:
-	var hrow := Parts.micro_mutation("horizon_optic")
+	var hrow := PartMutations.micro_mutation("horizon_optic")
 	var min_range := float(hrow.get("min_range_m", 22.0))
 	var origin: Vector3 = Vector3(bolt.get("fired_from", bolt.get("origin", point)))
 	var dist := maxf(origin.distance_to(point), float(bolt.get("travelled", 0.0)))
@@ -826,7 +827,7 @@ func _on_scrap_collected(amount: int, _at: Vector3, _total: int) -> void:
 	if amount <= 0 or not _in_play():
 		return
 	if _has_micro("magnet_spool"):
-		var mrow := Parts.micro_mutation("magnet_spool")
+		var mrow := PartMutations.micro_mutation("magnet_spool")
 		var every := maxi(1, int(mrow.get("every_scrap", 5)))
 		_scrap_counter += 1
 		if _scrap_counter % every == 0:
@@ -876,7 +877,7 @@ func _on_carved(at: Vector3, seconds: float, _speed: float) -> void:
 	if not _in_play():
 		return
 	if _has_micro("grip_tread") and seconds >= 0.35:
-		var grow := Parts.micro_mutation("grip_tread")
+		var grow := PartMutations.micro_mutation("grip_tread")
 		if _cd_ready("grip_tread", float(grow.get("cooldown_s", 0.60))):
 			var radius := float(grow.get("radius_m", 2.8))
 			var dmg := float(grow.get("damage_base", 12.0)) * _weapon_damage_scale()
@@ -961,7 +962,7 @@ func _release_storm_capacitor(at: Vector3, trigger_kind: String) -> void:
 func _on_player_hit(amount: float, _source: String) -> void:
 	if amount <= 0.0 or not _in_play() or not _has_micro("rivet_plating"):
 		return
-	var row := Parts.micro_mutation("rivet_plating")
+	var row := PartMutations.micro_mutation("rivet_plating")
 	if not _cd_ready("rivet_plating", float(row.get("cooldown_s", 1.0))):
 		return
 	var ball: Vector3 = ctx.player.ball_position()
@@ -981,7 +982,7 @@ func _on_player_hit(amount: float, _source: String) -> void:
 func _on_boosted_or_dashed(direction: Vector3) -> void:
 	if not _in_play() or not _has_micro("vent_baffle"):
 		return
-	var row := Parts.micro_mutation("vent_baffle")
+	var row := PartMutations.micro_mutation("vent_baffle")
 	if not _cd_ready("vent_baffle", float(row.get("cooldown_s", 0.50))):
 		return
 	var ball: Vector3 = ctx.player.ball_position()
@@ -1005,7 +1006,7 @@ func _on_boosted_or_dashed(direction: Vector3) -> void:
 func _on_jumped(air: bool) -> void:
 	if air or not _in_play() or not _has_micro("spring_shims"):
 		return
-	var row := Parts.micro_mutation("spring_shims")
+	var row := PartMutations.micro_mutation("spring_shims")
 	if not _cd_ready("spring_shims", float(row.get("cooldown_s", 0.50))):
 		return
 	var ball: Vector3 = ctx.player.ball_position()
@@ -1025,7 +1026,7 @@ func _on_jumped(air: bool) -> void:
 func _on_harpoon_bit(enemy: Node3D, at: Vector3) -> void:
 	if not _in_play() or not _has_micro("live_line"):
 		return
-	var row := Parts.micro_mutation("live_line")
+	var row := PartMutations.micro_mutation("live_line")
 	if not _cd_ready("live_line", float(row.get("cooldown_s", 0.50))):
 		return
 	var exclude := [enemy.get_instance_id()] if is_instance_valid(enemy) else []
@@ -1041,7 +1042,7 @@ func _on_harpoon_bit(enemy: Node3D, at: Vector3) -> void:
 func _on_harpoon_smashed(_enemy: Node3D, at: Vector3, _speed: float) -> void:
 	if not _in_play() or not _has_micro("winch_pawl"):
 		return
-	var row := Parts.micro_mutation("winch_pawl")
+	var row := PartMutations.micro_mutation("winch_pawl")
 	if not _cd_ready("winch_pawl", float(row.get("cooldown_s", 0.45))):
 		return
 	var radius := float(row.get("radius_m", 4.5))
@@ -1060,7 +1061,7 @@ func _on_harpoon_smashed(_enemy: Node3D, at: Vector3, _speed: float) -> void:
 func _on_enemy_struck(enemy: Node3D, kind: String, _force: float) -> void:
 	if kind != "ram" or not _in_play() or not _has_micro("ram_plow"):
 		return
-	var row := Parts.micro_mutation("ram_plow")
+	var row := PartMutations.micro_mutation("ram_plow")
 	if _speed_tier() < int(row.get("min_tier", SpeedTier.FAST)) or not is_instance_valid(enemy):
 		return
 	if not _cd_ready("ram_plow", float(row.get("cooldown_s", 0.40))):

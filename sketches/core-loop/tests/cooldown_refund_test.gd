@@ -5,14 +5,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const T := preload("res://tests/support/t.gd")
 
-# SQ6 (W13-INTEGRATION-3.md, "SQ6 Combat cooldown refunds"): hits landed and damage taken
-# shorten each pilot's mobility cooldown by 1 to 2 s, so fighting feeds movement
-# (comps/roboquest/movement-and-feel.md:66). Per pilot, with scripted hits and damage:
-# every refund is 1 to 2 s, no effective cooldown drops under half its base, a per-stage cap
-# holds, mobility never reaches 100% uptime, and no base cooldown moves.
-
 const DT := 0.05
-# Worst-case pressure: a hit every tick and a hit taken every half second.
 const HURT_EVERY := 0.5
 const RUN_SECONDS := 60.0
 
@@ -76,11 +69,9 @@ func _pilot(def) -> Dictionary:
 		_t.check("%s falls back off the movement slot only when it has no cooldown" % name,
 			a.cooldown_of(AbilityState.MOVEMENT) <= 0.0, "movement cd %s" % a.cooldown_of(AbilityState.MOVEMENT))
 
-	# A full slot has nothing to shorten: no grant, no event, nothing off the stage cap.
 	_t.eq("%s full slot takes no refund" % name, [a.combat_refund(AbilityState.HIT_LANDED), a.stage_refunded,
 		a.drain_refunds()], [0.0, 0.0, []])
 
-	# One scripted hit and one hit taken on a fresh cooldown.
 	a.spend(slot)
 	a.tick(DT)
 	var hit := a.combat_refund(AbilityState.HIT_LANDED)
@@ -99,7 +90,6 @@ func _pilot(def) -> Dictionary:
 		"events %s" % [events])
 	_t.eq("%s drain empties the queue" % name, a.drain_refunds(), [])
 
-	# Worst-case pressure, stage cap lifted each tick, the pilot casting whenever ready.
 	var b := AbilityState.new()
 	b.fit(def)
 	var floor_run := _spam(b, slot, true)
@@ -114,7 +104,6 @@ func _pilot(def) -> Dictionary:
 	_t.check("%s mobility stays under 100%% uptime" % name, uptime < 1.0 and floor_run["cooling"] > 0.0,
 		"uptime %.2f, cooling share %.2f" % [uptime, floor_run["cooling"] / RUN_SECONDS])
 
-	# The per-stage cap holds without a reset, and a stage entry (refill) clears it.
 	var c := AbilityState.new()
 	c.fit(def)
 	var cap_run := _spam(c, slot, false)

@@ -2,11 +2,6 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 
-# A build synergy's strike (kind "synergy") is resolved as the damage given: its punch
-# is its force, with no contact row and no second heft, and it always meets body
-# plating, never a weak point, even if a caller names one. The double opens any named
-# part to plating 0, so only the rule keeps a synergy off it.
-
 const BODY := 60.0
 const FORCE := 30.0
 

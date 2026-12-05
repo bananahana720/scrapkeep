@@ -117,12 +117,12 @@ func _last_call_checks() -> void:
 	shop.enter()
 	_t.check("the world's last stage is the last call", shop.last_call(), "")
 	var first: Dictionary = shop.shelf_offers()[0]
-	_t.check("its first slot is a missing piece of that set", MakerSets.maker_of(first["part_id"]) == maker \
+	_t.check("its first slot is a missing piece of that set", Parts.maker_of(first["part_id"]) == maker \
 		and not first["part_id"] in [pool[0], pool[1]] and first.get("set") == maker, str(first))
 	_t.check("the offer carries the set's pips", first.get("set_held") == 2 and first.get("set_pieces") == 3, str(first))
 	run.add_cogs(5000)
 	_t.check("a reroll is made", shop.reroll().get("ok", false), "")
-	_t.check("a reroll keeps the set slot", MakerSets.maker_of(shop.shelf[0]["part_id"]) == maker, str(shop.shelf[0]))
+	_t.check("a reroll keeps the set slot", Parts.maker_of(shop.shelf[0]["part_id"]) == maker, str(shop.shelf[0]))
 
 	# The kettle. The stage's checkpoint is taken before any pour, as a stage entry takes it.
 	run.snapshot(Vector3.ZERO, Vector3.ZERO, 0.0)

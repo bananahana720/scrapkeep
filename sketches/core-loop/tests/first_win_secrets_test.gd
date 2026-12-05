@@ -10,6 +10,7 @@ const Achievements := preload("res://src/core/achievements.gd")
 const AchievementsPage := preload("res://src/ui/achievements_page.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
+const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
 const CustomizePage := preload("res://src/ui/customize_page.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -184,7 +185,7 @@ func _save_round_trip() -> void:
 	for id in Secrets.ROOMS:
 		_t.eq("a fresh profile gets no %s" % id, Secrets.room_sites(String(Secrets.ROOMS[id]["map"]), fresh), [])
 	for pilot in Secrets.PAINTS:
-		_t.check("a fresh profile does not own %s" % Secrets.PAINTS[pilot], not CustomizePage.owns(fresh, Secrets.PAINTS[pilot]))
+		_t.check("a fresh profile does not own %s" % Secrets.PAINTS[pilot], not CosmeticWear.owns(fresh, Secrets.PAINTS[pilot]))
 	bus.run_started.emit()
 	bus.run_ended.emit(false)
 	_t.eq("a lost run opens nothing", Secrets.held(fresh), {"rooms": [], "tunes": [], "paints": []})

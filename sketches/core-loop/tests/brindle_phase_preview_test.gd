@@ -8,15 +8,6 @@ const Arena := preload("res://src/boss/arena.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Palette := preload("res://src/core/palette.gd")
 
-# FX-03: each Brindle phase turn shows the new rule. Through the transition beat that opens the
-# Furnace and the Scuttle, while no attack can commit, the phase's signature mark draws once in
-# the harmless bone style (a dashed outline): the first slag ring where it will stand, then a
-# charge lane from the hull's nose. The preview is never a threat (no threat group, no hazard
-# the boss hit-tests, no telegraph event, no damage) and is gone when the beat ends.
-#
-# Evidence limit: the marks are read from threat_grammar's mark list, not from pixels; the
-# beats and phase stills tools are the visual check.
-
 const DT := 1.0 / 90.0
 
 var _game
@@ -92,7 +83,6 @@ func _run() -> void:
 	_boss = _game.boss
 	_game.events.boss_attack_telegraphed.connect(func(id: String, _s: float): _telegraphs.append(id))
 	_report("the opening phase has no preview", _boss.preview() == null, "preview %s" % _boss.preview())
-	# The ball stands on the first slag ring through the Furnace's beat.
 	var on_ring: Vector3 = Harness.ground_spot(_boss, 0.0, (Arena.RING_A.x + Arena.RING_A.y) * 0.5)
 	_check_beat(2, "radial", "preview_slag", on_ring)
 	_check_beat(3, "lane", "preview_charge", Harness.ground_spot(_boss, PI * 0.5, 20.0))

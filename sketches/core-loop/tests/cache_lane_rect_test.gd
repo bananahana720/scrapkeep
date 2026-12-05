@@ -15,8 +15,6 @@ class CtxStub:
 	var events
 	var run := RunStub.new()
 
-# VX-CACHE-RECT: a non-relic cache's 6 m lane offset is taken only inside the play rect on level ground.
-
 
 func _initialize() -> void:
 	var t := T.new("cache_lane_rect_test")
@@ -27,7 +25,6 @@ func _initialize() -> void:
 	t.check("a lane spot outside the play rect is refused", not Cache.lane_clear(rect, Vector3(60.0, 0.0, 0.0), flat))
 	t.check("a lane spot inside the rim margin is refused", not Cache.lane_clear(rect, Vector3(48.0, 0.0, 0.0), flat))
 	t.check("a lane spot on a steep face is refused", not Cache.lane_clear(rect, Vector3(0.0, 0.0, 0.0), slope))
-	# Taking an offer publishes the spent fact at the cache (VX-FX's ember effect keys on it).
 	var events := GameEvents.new()
 	var heard := []
 	events.world_fact.connect(func(kind: String, at: Vector3) -> void: heard.append([kind, at]))

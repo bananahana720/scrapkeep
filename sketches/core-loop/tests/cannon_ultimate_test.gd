@@ -1,6 +1,4 @@
 extends SceneTree
-# 2026-10-11 (PC-CANNON): landing snapshots must include the zones for roster damage comparison.
-# EXPECTED_CHECKS includes the count guard. Every check must run.
 const EXPECTED_CHECKS := 48
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -111,8 +109,6 @@ func _enemy(at: Vector3, kind := "chaser") -> Node3D:
 	return enemy
 
 
-# Drive the real carrier, calls, containment and strike code with one explicit clock.
-# Physics queries use the fixture floor; bots below prove ordinary frame/input execution.
 func _tick() -> void:
 	_combat._clock += DT
 	_ult.step(DT)

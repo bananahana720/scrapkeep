@@ -10,18 +10,6 @@ const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 
-# Maker tricks (synergies.gd; systems audit pass D fold, 11 Nov 2026): the build's one set rule
-# is the maker. Checks: every trick names a known maker and changes behaviour rather than a
-# number, every maker carries at least one; each trick is off with one piece of its maker and
-# awake with two distinct pieces, and a copy of the same piece is not a second one. Every callout
-# names two parts of the trick's maker that wake it together, and three words. The codex cards
-# say what wakes each trick. The first firing in a run is a discovery (waking discovers nothing),
-# and a retry does not add it to the discovered list twice. Offers carry "* completes X *" once
-# one piece is held. Every awake trick puts a ring on the ball. Every part on the alpha table
-# names the verb it touches and a maker, and each wave 11 part (the ones with a pitch) has a
-# three-word pitch and changes exactly one number.
-
-# 2026-10-04: the default table is the alpha ruleset (twelve parts, five synergies, class pick on); this test checks the full catalogue so it runs on the legacy FirstWorld table.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -72,7 +60,6 @@ func _report(label: String, ok: bool, detail: String) -> void:
 	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
 
 
-# Two distinct class-neutral parts of a maker, for building a test hand; fewer when it has fewer.
 func _pieces(maker: String) -> Array:
 	var out: Array = []
 	for part_id in Parts.ids():
@@ -99,8 +86,6 @@ func _check_table() -> void:
 		"%d tricks over %d makers; problems %s" % [Synergies.ROWS.size(), MakerSets.SETS.size(), bad])
 
 
-# has_callout: a callout names two distinct parts of the trick's maker that wake it together,
-# and exactly three words. Element-only tricks (told when they wake) carry none.
 func _check_callouts() -> void:
 	var bad: Array = []
 	var walked := 0
@@ -124,8 +109,6 @@ func _check_callouts() -> void:
 		"%d callouts walked, each two parts of the trick's maker that wake it and three words; problems %s" % [walked, bad])
 
 
-# The numbers a part changes: tuning knobs, punch, cooldown, health, magnet, scrap, charges,
-# pattern levels. An element trigger alone is not a number.
 func _numbers(part_id: String) -> Array:
 	var d: Resource = Parts.def(part_id)
 	var out: Array = d.mods.keys()
@@ -143,7 +126,6 @@ func _numbers(part_id: String) -> Array:
 		out.append("charges:" + String(slot))
 	for pattern in d.patterns:
 		out.append("pattern:" + String(pattern))
-	# 2026-10-15 PC-POOL re-pin: drop_weight's one number is an effect (pin_bonus), counted as one.
 	if not d.effect.is_empty():
 		out.append("effect:" + String(d.effect.get("do", "")))
 	return out
@@ -173,21 +155,10 @@ func _check_alpha_parts() -> void:
 	var distinct := {}
 	for part_id in AlphaDefs.PARTS:
 		distinct[part_id] = true
-	# 2026-10-11 (alpha wave 13 SG5): load_dividend; was 18 parts and 18 distinct ids.
-	# 2026-10-15 (wave 14 SQ19b): 45 parts (kit commons, four shelf parts, Tally's winch_pawl, the
-	# seventh part with a pitch); was 19 parts, 19 distinct ids and 6 with a pitch.
-	# 2026-10-27 (wave 20 cobalt rung): 49 parts, adding four catalogue rares; was 45 and 45.
-	# 2026-11-21 (wave 45 U6): 66 parts, adding Slag Pike and Halo Rig; was 64 and 64.
-	# 2026-11-21 (wave 45 U7): 71 parts, adding the five verb items (Backwash, Barbed Reel, Faultline Cap,
-	# Second Bell, Long Leash); was 66 and 66.
-	# 2026-11-21 (wave 45 B1): 64 parts, adding Fan Spread, Helix Drill and 13 authored items.gd rows (shared movement rows kept out per BIBLE.md:537; cobalt ceiling per ruling bn); was 49 and 49.
-	# 2026-11-12 (W1-64): Spare Cell gains a kill refill, two numbers, so it leaves the pitch parts; was 7.
 	_report("alpha parts", bad.is_empty() and AlphaDefs.PARTS.size() == 71 and distinct.size() == 71 and added.size() == 6,
 		"%d parts by verb %s, %d with a pitch %s; problems %s" % [AlphaDefs.PARTS.size(), families, added.size(), added, bad])
 
 
-# The trick cards, plus v2 W4's callback cards (Strike, Spare, Turkey and Moss's "Too heavy
-# for you"), which name no maker.
 func _check_cards() -> void:
 	var all: Array = _build.codex_declarations()
 	var cards: Array = all.filter(func(c): return c.has("maker"))
@@ -259,7 +230,6 @@ func _check_marks_and_discovery() -> void:
 	_game.flow.retry_stage()
 
 
-# Storm Lattice's effect resolves at a shot; the first one of an activation is the discovery.
 func _fire_lattice() -> void:
 	var ball: Vector3 = _game.player.ball_position()
 	_game.events.shot_fired.emit("arc_caster", ball, ball + Vector3(5, 0, 0))
@@ -279,11 +249,6 @@ func _check_thermal_shock() -> void:
 			% [before, after, _build.field.shatter_scale, _build.active_synergies()])
 
 
-# The three W45-B2 U8 evolutions (Parts.VERB_EVOLVED) close the makers that had none (Redjaw,
-# Spillway Works, Waking): each pair is two distinct pieces of its trick's maker, so holding it
-# wakes the trick the Evolved card names ("From Shrapnel Bloom."). Bladestorm Rotor's older pair
-# crosses two makers, so the rule is checked on the three. Planted: a pair across two makers wakes
-# nothing.
 func _check_evolution_makers() -> void:
 	var wrong: Array = []
 	var makers := {}

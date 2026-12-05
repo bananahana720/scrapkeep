@@ -4,22 +4,8 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StageDefs := preload("res://tests/doubles/two_world_defs.gd").FirstWorld
 
-# The spine's Warden gate, objective line and crush pass-through, run against the real
-# combat spawner instead of the spine's test double (spine_warden_gate_test,
-# spine_objective_test and spine_crush_test swap one in). Same method as those tests.
-# 1. Gate (F6 2026-10-04: the plating chip and health-charge checks are gone): with force_warden, flow spawns combat's real Warden.
-#    The killing strike, 60 m outside the ring, opens the gates
-#    at once and fires beacon_unsealed once.
-#    enemy_killed(warden) arrives while the Warden is still in the tree, already
-#    colliding with nothing and reading integrity 0: the kill path, not a free.
-# 2. Objective: stage 1 reads its Warden plating (StageDefs) and the real punch_now();
-#    stage 2 reads its own.
-# 3. Crush: at heft 3 the ball rolls through a real chaser at 20 m/s, keeps 95% of its
-#    speed and kills it once; at heft 1 the same approach rams it, knocks it and it lives.
-
 const DT := 1.0 / 90.0
 const OUTSIDE := 60.0
-# Flat top shelf east of the stampede ring; the wave-3 causeway now crosses x -106..-82 (2026-10-03).
 const DRIVE_FROM := Vector2(50.0, -108.0)
 const AHEAD := 14.0
 const SPEED := 20.0
@@ -27,8 +13,6 @@ const HEAVY_MASS := 300
 const KEEP := 0.95
 const WINDOW := 150
 
-# Plating seam coverage uses the legacy table rather than posture rows.
-# 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -46,7 +30,6 @@ var _run := {}
 var _ticks := 0
 var _kills := 0
 var _kill_seen := {}
-# Our own reference: flow's handler clears flow.warden before this test's handler runs.
 var _warden_ref: Node3D
 
 
@@ -90,8 +73,6 @@ func _setup() -> void:
 	_game.flow.choose_class(1)
 
 
-# At the moment enemy_killed arrives for the Warden, the node must still exist (the kill
-# came through the kill path, not a free), collide with nothing, and read integrity 0.
 func _on_killed(kind: String, _at: Vector3, _scrap: int) -> void:
 	if kind != "warden" or _kill_seen.size() > 0:
 		return
@@ -122,7 +103,6 @@ func _gate() -> void:
 	var mast: Vector3 = flow.beacon.global_position
 	var away := mast + Vector3(flow.beacon.radius + OUTSIDE, 0.0, 0.0)
 	_put_ball(_game.ctx.terrain.drop_point(away.x, away.z, 1.0))
-	# A posture Warden loses health only to what a shatter armed; arm the whole bar so one strike runs the real kill path.
 	warden._armed = warden.max_hp
 	_combat.strike(warden, "runner", warden.max_hp)
 	var at_once: String = flow.state_name()

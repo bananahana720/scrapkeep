@@ -5,12 +5,6 @@ const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Context.heading() is the one call simulation code makes for the level direction the player
-# faces. It returns the camera's own -yaw_basis().z bit for bit, so a caller moved onto it plays
-# the same run, and the scan keeps yaw_basis() calls out of the simulation folders.
-
-# The simulation folders, as profile_purity_test lists them, plus core. View code (presentation,
-# ui) and the spine (game.gd) may read the camera; these may not.
 const DIRS := ["src/movement", "src/combat", "src/build", "src/world", "src/boss", "src/core"]
 const ALLOWED := ["res://src/movement/chase_camera.gd", "res://src/core/context.gd"]
 const PATTERN := "\\byaw_basis\\s*\\("
@@ -30,13 +24,10 @@ func _initialize() -> void:
 		_t.check("yaw %s matches the camera bit for bit" % yaw, var_to_bytes(got) == var_to_bytes(want), "got %s, want %s" % [got, want])
 		_t.near("yaw %s is unit length" % yaw, got.length(), 1.0)
 		_t.check("yaw %s is level" % yaw, got.y == 0.0, "y %s" % got.y)
-	# Pitch tilts the view, never the heading.
 	camera.yaw = 0.5
 	var level := ctx.heading()
 	camera.pitch = -1.1
 	_t.eq("pitch leaves the heading alone", ctx.heading(), level)
-	# The read side of snap(heading): face the camera down a direction and it reads back level.
-	# snap() also places the camera, which needs the tree: the root is in it from the first frame.
 	await process_frame
 	camera.target = _Ball.new()
 	get_root().add_child(camera)
@@ -64,7 +55,6 @@ func _initialize() -> void:
 	quit(_t.verdict())
 
 
-# What snap() reads of the ball.
 class _Ball:
 	extends RefCounted
 	var state := {"velocity": Vector3.ZERO}

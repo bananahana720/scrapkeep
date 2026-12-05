@@ -112,7 +112,7 @@ func _pieces_for_maker(maker: String) -> Array:
 	var need: int = int(MakerDefs.SETS[maker]["pieces"])
 	var held: Array = []
 	for part_id in Parts.ids():
-		if MakerSets.maker_of(part_id) == maker:
+		if Parts.maker_of(part_id) == maker:
 			held.append(part_id)
 			if held.size() >= need:
 				break

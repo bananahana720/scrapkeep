@@ -1,7 +1,5 @@
 extends SceneTree
 
-# The SPIL-9 companion data model: acquire, assemble rules, serialization, table check.
-
 const Companion := preload("res://src/core/companion.gd")
 
 var fails := 0

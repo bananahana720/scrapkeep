@@ -1,15 +1,10 @@
 extends SceneTree
 
-# The view on arrival in Brindle's bowl: the ball arrives on the entry heading and the camera
-# looks down it, as the stub boss does. A view turned off the carried heading takes the player's
-# aim (transitions audit: a camera turn is allowed only inside a directed set piece).
-
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const T := preload("res://tests/support/t.gd")
 
 const WORLD := 1
-# Camera yaw and the velocity heading differ by well under a degree when they agree.
 const YAW_TOLERANCE_DEG := 0.5
 
 var _t := T.new("brindle_arrival_view_test")

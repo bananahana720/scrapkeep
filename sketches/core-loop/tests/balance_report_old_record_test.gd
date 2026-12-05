@@ -2,12 +2,6 @@ extends SceneTree
 
 const BalanceReport := preload("res://tools/balance_report.gd")
 
-# A run log written by a build that still had the loop and gun switches carries
-# loop_mode, gun_role and the drop fields (drops_to_break in the delivered-damage ledger,
-# drop and lap notes on the bot's stage). The balance report joins and reads such a
-# record without error, keeps every number the default game still reports, and ignores
-# the fields no build writes now.
-
 var _failures := 0
 
 

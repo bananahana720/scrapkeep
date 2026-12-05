@@ -1,9 +1,5 @@
 extends SceneTree
 
-# The polish bake shows through runtime materials (BakeLook): the UV2 shade lands on the faces
-# outside the vertex-colour slots, owned materials change in place so the hit flash still shows,
-# shared ones get twins, the vertex-colour slots only lose the world grain, and the hazard stripe
-# and unbaked meshes stay as they are. Also pins the grain opt-out that keeps UV1 masks mapped.
 const T := preload("res://tests/support/t.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -23,7 +19,6 @@ func _surface(mesh: ArrayMesh, slot: String, baked: bool, mat: Material) -> void
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3.RIGHT, Vector3.UP])
 	arrays[Mesh.ARRAY_NORMAL] = PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK])
-	# What the importer derives from the polished GLBs' single-point UV1: a tangent along the normal.
 	arrays[Mesh.ARRAY_TANGENT] = PackedFloat32Array([0, 0, 1, 1, 0, 0, 1, 1, 0, 0, 1, 1])
 	arrays[Mesh.ARRAY_TEX_UV] = PackedVector2Array([Vector2.ZERO, Vector2.ZERO, Vector2.ZERO])
 	if baked:
@@ -68,7 +63,6 @@ func _run() -> void:
 	view.mesh = body
 	view.set_surface_override_material(0, flash)
 	root.add_child(view)
-	# A surface with a real UV1 and sound tangents, as an authored normal map needs them.
 	var authored := ArrayMesh.new()
 	var mapped_arrays := []
 	mapped_arrays.resize(Mesh.ARRAY_MAX)
@@ -98,7 +92,6 @@ func _run() -> void:
 		for v in normals.size():
 			var tangent := Vector3(tangents[v * 4], tangents[v * 4 + 1], tangents[v * 4 + 2])
 			var square := absf(tangent.length() - 1.0) < 0.01 and absf(tangent.dot(normals[v])) < 0.01
-			# Vertex-colour slots draw no shade layer, so theirs may stay as imported.
 			good = good and (square or BakeLook.vertex_baked(safe, i))
 		good = good and safe.surface_get_name(i) == body.surface_get_name(i) and (safe.surface_get_format(i) & Mesh.ARRAY_FORMAT_TEX_UV2) != 0
 	t.check("its tangents are square to the normals (the detail layer's NORMAL_MAP drew such quads black); names and UV2 kept", good)

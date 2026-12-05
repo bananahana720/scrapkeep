@@ -8,12 +8,6 @@ const Natural := preload("res://src/world/events/natural.gd")
 const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The bot fairness record on the world path (tools/bot_fairness.gd loss(), the events' telegraphs(ball)): a storm that seeks a
-# parked ball and a flood that taxes one, on the fixture park of hazards_hit_everyone_test.gd, with every theft the run
-# stand-in records handed to the recorder the way the bot driver does from scrap_lost. A sought strike under its full ring and a
-# flood tax under water that has stood read telegraphed; the same storm with the storm_seek no_tell plant (a ring that strikes
-# the moment it is committed) reads untelegraphed. Without telegraphs() the recorder would read none of these.
-
 const DT := 0.1
 
 var _t := T.new("bot_fairness_world_test")
@@ -61,7 +55,6 @@ func _fixture(row: Dictionary) -> Array:
 	return [w, handler]
 
 
-# Plays the fixture for up to `ticks`, the ball at `ball`, handing each new theft to a recorder. mover(clock, w) may move the ball.
 func _play(row: Dictionary, ball: Vector3, ticks: int, mover := Callable(), enemy_at := Vector3.INF) -> Dictionary:
 	var fx := _fixture(row)
 	var w = fx[0]
@@ -83,7 +76,6 @@ func _play(row: Dictionary, ball: Vector3, ticks: int, mover := Callable(), enem
 		var clock := i * DT
 		if mover.is_valid():
 			mover.call(clock, w)
-		# The recorder's tick reads the world before the director steps it, as the driver's does.
 		fair.tick(DT)
 		w.ctx.run.clock = clock
 		handler._physics_process(DT)
@@ -115,7 +107,6 @@ func _storm(label: String, no_tell: bool) -> void:
 	HazardHits.plants.clear()
 	if no_tell:
 		HazardHits.plants.append("no_tell")
-	# The ball parks outside the dome's 6 m circle, so only the sought ring can have told it.
 	var read := _play(H.DOME, Vector3(30, 1.2, 0), 400)
 	HazardHits.plants.clear()
 	var thefts: Array = read.losses.filter(func(l): return l.cause == "lightning")
@@ -131,7 +122,6 @@ func _storm(label: String, no_tell: bool) -> void:
 
 
 func _flood() -> void:
-	# The ball waits outside the basin until the pool is full, then rolls in and sits (as hazards_hit_everyone_test does).
 	var state := {"entered": false, "full_at": -1.0}
 	var mover := func(clock: float, w) -> void:
 		var handler = w.get_children().filter(func(c): return c is Natural)[0]
@@ -149,8 +139,6 @@ func _flood() -> void:
 	_t.check("flood: the tax under water that has stood reads telegraphed", float(scrap.telegraphed) > 0.0 and float(scrap.untelegraphed) == 0.0, str(scrap))
 
 
-# F3: a theft before any pack has been met changes nothing (it must not open the stage as a hit-opened contact and so drop it
-# from the median); a theft after contact is the stage's first hit, so it pulls first_hit_s earlier.
 func _first_hit() -> void:
 	HazardHits.plants.clear()
 	var alone := _play(H.DOME, Vector3(30, 1.2, 0), 400)

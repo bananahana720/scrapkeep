@@ -1,9 +1,5 @@
 extends SceneTree
 
-# Rule: a seated conductive-primer piece lets a weapon hit prime a foe for 3 s; the next
-# ram, slam or special on it consumes the prime. Coil scales that hit by 1.5; Mesh shares
-# 0.4 of it to the two nearest live foes within 6 m without a strike. Items never prime.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Companion := preload("res://src/core/companion.gd")
@@ -58,7 +54,6 @@ func _spawn(offset: Vector3) -> Node3D:
 	return e
 
 
-# Removes every earlier foe at once so neighbour searches see only this check's foes.
 func _clear() -> void:
 	for e in _spawned:
 		if is_instance_valid(e):
@@ -79,7 +74,6 @@ func _base(e: Node3D, kind: String) -> float:
 	return float(_spawner().resolve(e, kind, FORCE)["dealt"])
 
 
-# Strikes and returns the HP the target lost.
 func _hit(e: Node3D, kind: String, source := "") -> float:
 	var before := float(e.hp)
 	_spawner().strike(e, kind, FORCE, "", source)

@@ -8,32 +8,9 @@ const Requisition := preload("res://src/boss/requisition.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Hazard := preload("res://src/combat/hazard.gd")
 
-# The Scuttle's charge wind-up never flings the ball. A charge aims at the ball, and the hull
-# used to take that heading in one tick: a 14 m kinematic box that swings 90 degrees in a
-# ninetieth of a second hits a ball resting beside it at hundreds of metres a second (the
-# speedrunner red team saw 259 to 500 m/s in 4 of 18 runs). The hull now turns to its lane
-# inside the tell, no faster than its own charge moves, and is square in the lane before the
-# lane can hurt.
-#
-# Each case puts the ball beside the hull, on the real rigid ball and physics, lets a charge
-# commit, and reads the whole tell: the ball's speed and its largest one-tick change, the
-# hull's turn per tick, and the hull's heading when the lane goes live. The hook case does
-# the same for the cued follow-up charge, whose tell is the short one, and the last case
-# asks a full reverse inside the shortest tell a dial allows.
-#
-# Evidence limit: the ball is unsteered and the dials are the defaults; a pilot's latch on
-# the hull is not driven here.
-
-# The red team's fling monitor: a one-tick speed change over this is a kick.
 const KICK := 40.0
-# A turning hull may bat the ball about as hard as the charge itself would carry it.
 const SHOVE_CEILING := Rules.CHARGE_SPEED * 1.5
 const SQUARE := 0.01
-# Where the ball waits, in the hull's own frame: x metres to starboard and z metres toward the
-# bow from the ship's centre. The hull is 9 m by 14 m and the ball 1 m in radius. A leaning ball
-# is pressed on the flank the whole time, as a pilot rolling into the hull is: the old snap
-# drove the flank ahead of the centre into it at the hull's one-tick turn rate (the kick). A
-# ball amidships was swallowed whole instead, and sat inside the hull until the charge left.
 const PRESS := 25.0
 const SPOTS := [
 	{"name": "leaning on the starboard flank ahead of the centre", "x": 5.52, "z": 3.5, "lean": true},
@@ -75,10 +52,6 @@ func _yaw_between(a: Vector3, b: Vector3) -> float:
 	return absf(Vector2(a.x, a.z).angle_to(Vector2(b.x, b.z)))
 
 
-# Holds the ball at `spot` while the charge is in its waiting state, then watches the tell of
-# the charge that commits next. A resting ball is set there every tick; a leaning one is set
-# there once and pressed on the flank from then on, through the tell too. `cued` waits for the
-# hook turn's charge instead of the lead.
 func _watch(spot: Dictionary, cued: bool) -> Dictionary:
 	var out := {"committed": false, "turn": 0.0, "speed": 0.0, "kick": 0.0, "step": 0.0, "residual": -1.0,
 		"aimed": -1.0, "ticks": 0, "square_at": -1.0, "warn": 0.0, "inside": false, "cue_step": 0.0}
@@ -113,7 +86,6 @@ func _watch(spot: Dictionary, cued: bool) -> Dictionary:
 				last_v = _game.player.state.velocity
 				continue
 			else:
-				# The hook's cue turns the hull under the ball before its lane commits: watched too.
 				var early: Vector3 = _game.player.state.velocity
 				out["speed"] = maxf(out["speed"], early.length())
 				out["kick"] = maxf(out["kick"], (early - last_v).length())
@@ -137,7 +109,6 @@ func _watch(spot: Dictionary, cued: bool) -> Dictionary:
 	return out
 
 
-# `rate` is the turn rate the case may reach: the rule's, or what a short tell forces.
 func _judge(label: String, r: Dictionary, min_turn: float, rate := Rules.CHARGE_TURN_RATE) -> void:
 	var cap: float = rate / 90.0
 	_report(label, r["committed"] and r["turn"] >= min_turn and r["aimed"] <= 0.02 and r["kick"] <= KICK and r["speed"] <= SHOVE_CEILING
@@ -174,9 +145,6 @@ func _run() -> void:
 	quit(0 if _failures == 0 else 1)
 
 
-# The hook turn: a lead charge that ends short of the rim is answered by a cued charge with the
-# short tell. The ball waits mid-bowl ahead of the hull so the lead overshoots it and stops
-# short, then leans on the stopped hull's flank through the cue.
 func _hook_check() -> void:
 	if not await _reach_hook():
 		return
@@ -187,8 +155,6 @@ func _hook_check() -> void:
 	var cap: float = Rules.CHARGE_TURN_RATE / 90.0
 	_report("the cue turns the hull toward the ball at no more than the rule's rate", r["cue_step"] > 0.0 and r["cue_step"] <= cap * 1.05,
 		"largest turn through the cue %.2f degrees a tick (rate cap %.2f)" % [rad_to_deg(r["cue_step"]), rad_to_deg(cap)])
-	# The most a hook turn can ask: the ball stays dead astern through the cue, so the whole
-	# reverse is still owed inside the short tell.
 	if not await _reach_hook():
 		return
 	var astern: Dictionary = SPOTS[SPOTS.size() - 1]
@@ -197,7 +163,6 @@ func _hook_check() -> void:
 	_judge("a ball %s through the cue forces the fastest hook turn and is still not flung" % astern["name"], r, PI - 0.2, forced)
 
 
-# Runs a lead charge that stops short of the rim, to the tick its hook turn is cued.
 func _reach_hook() -> bool:
 	_game.flow.retry_stage()
 	_game.run.heal(1000.0)
@@ -214,7 +179,6 @@ func _reach_hook() -> bool:
 			Harness.put_ball(_game, bait)
 		elif state == _boss.CHARGE_BRACE:
 			lead = true
-			# Clear of the lane before it runs: the hook turn is the case, not the hit.
 			Harness.put_ball(_game, bait + Vector3.UP * 40.0)
 		elif state == _boss.CHARGE_RUN:
 			Harness.put_ball(_game, bait + Vector3.UP * 40.0)
@@ -227,9 +191,6 @@ func _reach_hook() -> bool:
 	return hooked
 
 
-# The shortest lead tell a dial can ask is Hazard.MIN_WARN. A full reverse does not fit in it
-# at the rule's rate, so the hull turns as much faster as it takes to be square in the lane
-# before it goes live: it is never late, and the ball still only takes a shove.
 func _short_tell_check() -> void:
 	ChallengeDials.set_overrides({"brindle.tell_mult": 0.1})
 	_game.flow.retry_stage()

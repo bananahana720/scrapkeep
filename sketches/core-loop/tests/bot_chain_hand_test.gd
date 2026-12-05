@@ -1,8 +1,4 @@
 # smoke: bots timeout=1200s (four isolated seeded bot children at a time; 352.6 s alone on 2026-10-12 and about 425 s in the w17 cloud gate on 2026-10-18, over the 360 s solo ceiling; moved to the bot tier)
-# 2026-10-12, W13 smoke triage: 352.550 s alone; 1.5x exceeds the ordinary ceiling, so cap at 360 s. The fixed 5/16 band still fails at 4/16.
-# 2026-10-13 RED-COMBAT regression: Sable's Bank Shot removes the old
-# planned-bite reel (9000ca2, PC-SABLE brief-r4.md:3-7). A jump must clear
-# the floor probe before the first bite, so hit-stop cannot end that chain.
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -12,20 +8,8 @@ const Augments := preload("res://src/movement/augments.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Flow := preload("res://src/core/flow.gd")
 
-# Rule: the explorer re-bites a different enemy during airborne grace and pays a
-# two-link chain; the seed repeats and the skipper/camper records are the same with the
-# two-hook hand on and off (an in-tree control, so sibling changes to the record do not
-# read as the hand leaking into other policies).
-# Children use bot_run.gd's Game.new(), test_mode and ordinary scripted input.
-# Only physics frames bound play; this test does not read a wall clock.
-# A separate hand case stages the grounded start, apex and reticle, then sends the
-# driver's inputs through the real player's grammar. It proves the new second press
-# rather than treating combos that the ordinary hand already makes as its evidence.
 const TICKS := 5400
 const EXPLORER_TICKS := 2700
-# 2026-10-04 B2: measured 5/16 in 2700 frames; lower band authorized by the unit.
-# Report separates no-bite seeds from
-# one-link chains that touch ground before another anchor can be locked.
 const MIN_CHAIN_SEEDS := 5
 const PARALLEL := 4
 
@@ -157,7 +141,6 @@ func _check_hand() -> void:
 		"the jump's first airborne flag still waits for visible height")
 	_report("hand takeoff counts no bite", int(driver.noted("harpoon_bites", 0)) == 0,
 		"a jump without a harpoon press records zero bites")
-	# Stage the observed clearance, independently of the pending jump impulse.
 	player.state.grounded = false
 	player.body().global_position += Vector3.UP * Tuning.RADIUS * 2.0
 	player.body().linear_velocity = Vector3.UP * 10.0
@@ -168,7 +151,6 @@ func _check_hand() -> void:
 	_report("hand anchor A", player.kit.hooked and player.kit.anchor_body == first, "first input bites A")
 	_report("hand first bite counted once", int(driver.noted("harpoon_bites", 0)) == 1,
 		"the first airborne harpoon press records one bite")
-	# Staged apex and reticle isolate the hand from terrain, camera and jump physics.
 	player.state.grounded = false
 	player.body().linear_velocity = Vector3.ZERO
 	driver._chain_rose = true
@@ -188,7 +170,6 @@ func _check_hand() -> void:
 	driver.source.poll(player.intent)
 	player._read_grammar()
 	_report("hand smash", player.kit.line_state == Augments.LINE_SMASH, "Ctrl commits the second anchor's smash")
-	# A committed Warden fight finishes its body line instead of detouring to an add.
 	driver._clear_chain_hand()
 	driver.source.press.clear()
 	driver.source.hold.clear()
@@ -288,8 +269,6 @@ func _check() -> void:
 			"all gameplay fields and seeded id match with the two-hook hand off and on, seed 1, %d frames" % TICKS)
 
 
-# RunState names a run with wall seconds plus a seeded suffix. Only that clock prefix
-# is identity rather than behavior; every other field and every logged record is pinned.
 func _stable(rows: Array) -> Array:
 	var stable := rows.duplicate(true)
 	for row in stable:

@@ -5,14 +5,6 @@ const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const T := preload("res://tests/support/t.gd")
 
-# A boss with no ship is the stub's one posture Warden on a flat pad (stub_boss.gd). The bot
-# driver fights it with its stage Warden routine. The run starts normally, then jumps to the
-# last stage of world 2 and enters its arena; the flow must leave the boss state with the
-# module defeated inside the budget.
-#
-# Evidence limit: one seed and one class, entered with a placed ball; it says nothing about
-# Brindle or about feel.
-
 const SEED := 1
 const JUMP_STAGE := 4
 const BUDGET_SECONDS := 120

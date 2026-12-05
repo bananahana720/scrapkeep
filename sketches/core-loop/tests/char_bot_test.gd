@@ -6,18 +6,6 @@ const RunLog := preload("res://src/core/run_log.gd")
 const T := preload("res://tests/support/t.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 
-# loop_bot_test for another class (v2 W3). The feedback loop's bot, end to end
-# (DEMO-SPEC, "Bot runs"): one seeded skipper run
-# through the real game, in play (not calm), breaks stage 1's Warden, takes a gate and
-# launches into stage 2. The run log writes only at a death or a run end, so once stage
-# 2 is entered the test ends the run the way spine_run_log_test does, with a lethal
-# run.damage, and reads back the one line it wrote. The line must carry stage 1 whole.
-#
-# Evidence limit: this proves the bot drives the real flow and the log is readable; it
-# says nothing about feel. Test mode keeps the logs in its per-process folder.
-
-# Seed 2 plays Kest (the bot picks the class by seed modulo the three rows); seed 0,
-# in char_bot_sable_test, plays Sable; loop_bot_test's seed 1 plays Rivet.
 const SEED := 2
 const TICK_LIMIT := 90 * 100
 
@@ -31,9 +19,6 @@ var _done := false
 
 func _initialize() -> void:
 	_t = T.new(get_script().resource_path.get_file().get_basename())
-	# A seeded run replays only on the tick clock with the run named by its seed, as tools/bot_run.gd sets both.
-	# Until 15 Nov 2026 this run kept the wall clock and a clock-made run id, and one seed broke stage 1's
-	# Warden at 4050 to 6438 ticks across five launches of one commit.
 	SimClock.ticks = true
 	_game = Game.new()
 	_game.test_mode = true
@@ -44,8 +29,6 @@ func _seed() -> int:
 	return SEED
 
 
-# Subclasses set the driver up before it starts (tree_bot_run picks a random branch)
-# and add their own checks before the verdict.
 func _configure(_driver_ref) -> void:
 	pass
 
@@ -70,7 +53,6 @@ func _physics_process(delta: float) -> bool:
 		return false
 	_ticks += 1
 	var over: bool = _driver.tick(delta)
-	# stage 2 means "the second stage", whatever the table size, so the literal stays
 	var in_stage_two: bool = _game.run.stage == 2 and _game.flow.state_name() == "stage"
 	if in_stage_two or over or _ticks > TICK_LIMIT:
 		return _finish(in_stage_two)
@@ -109,7 +91,6 @@ func _finish(reached: bool) -> bool:
 		% [ticks_to_break, float(ticks_to_break if ticks_to_break != null else 0) / 90.0, heft, parts,
 			first.get("bonus_cores", "?"), first.get("events_joined", "?")])
 	var second: Dictionary = stages[1] if stages.size() > 1 and stages[1] is Dictionary else {}
-	# the bot ends in the second stage, so the record holds stage 1 and stage 2 whatever the table size; 2 is a count of visited stages, not the table size
 	var death_logged: bool = stages.size() == 2 and int(second.get("stage", 0)) == 2 and second.get("deaths") is Array \
 		and (second["deaths"] as Array).size() == 1
 	_report("death carried", death_logged, "%d stage record(s); stage 2 deaths %s" % [stages.size(), second.get("deaths", "none")])

@@ -10,10 +10,6 @@ const Roster := preload("res://src/combat/roster.gd")
 const TuneRows := preload("res://src/core/tune_rows.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The camp's any-enemy sandbox: the kind list, the picker page, and the yard against a real
-# Game on the title state and the real camp hub (the walk is screens.toggle_camp; features
-# attach by `Sandbox.attach(hub)`, which camp_hub.gd's FEATURES list calls once the hub is built).
-
 var _t := T.new("camp_sandbox_test")
 var _kills := 0
 var _deaths := 0
@@ -32,8 +28,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# --- Pure: the kind list and the words -------------------------------------------------------
-
 func _pure() -> void:
 	var kinds := Sandbox.kinds()
 	_t.check("the list opens with the three first kinds", kinds.slice(0, 3) == ["chaser", "lobber", "miniboss"], str(kinds.slice(0, 3)))
@@ -44,11 +38,11 @@ func _pure() -> void:
 	var banned := RegEx.create_from_string("(?i)placeholder|todo|coming soon|!")
 	var wordy := true
 	for kind in kinds:
-		var words: String = Sandbox.where_met(kind) + Sandbox.name_of(kind)
+		var words: String = Sandbox.where_met(kind) + Roster.name_of(kind)
 		wordy = wordy and Sandbox.where_met(kind).length() > 12 and banned.search(words) == null
 	_t.check("every kind says where it turns up, in plain words", wordy, "where_met")
-	_t.eq("the horn enemy is the Shift Boss on screen, whatever its id", Sandbox.name_of("foreman"), "Shift Boss")
-	_t.eq("a kind with no name of its own reads as its id in words", Sandbox.name_of("boom_tender"), "Boom Tender")
+	_t.eq("the horn enemy is the Shift Boss on screen, whatever its id", Roster.name_of("foreman"), "Shift Boss")
+	_t.eq("a kind with no name of its own reads as its id in words", Roster.name_of("boom_tender"), "Boom Tender")
 	_t.check("a kind with an old job says it before how to beat it", Sandbox.line_of("chaser").begins_with("Was a pipe pig") and Sandbox.line_of("chaser").ends_with(String(Roster.row("chaser")["line"])), Sandbox.line_of("chaser"))
 	_t.eq("a kind with no job yet shows its line alone", Sandbox.line_of("miniboss"), String(Roster.row("miniboss")["line"]))
 	var saved := Profile.new("user://camp_sandbox_test_unsaved.json")
@@ -68,8 +62,6 @@ func _unique(list: Array) -> Dictionary:
 		out[item] = true
 	return out
 
-
-# --- The picker page ----------------------------------------------------------------------------
 
 func _picker_page() -> void:
 	var page := Picker.new()
@@ -94,7 +86,6 @@ func _picker_page() -> void:
 	page.refresh(["chaser", "hooker"], 4)
 	page.row("chaser").pressed.emit()
 	_t.check("a full yard blocks the pick and says so", chosen == ["hooker"] and page.note_text().contains("full"), page.note_text())
-	# The note keeps to the list's width and never changes the page's height under a focus.
 	await process_frame
 	var note: Label = page._note
 	var heights := {}
@@ -120,8 +111,6 @@ func _picker_page() -> void:
 	page.free()
 
 
-# --- The yard -----------------------------------------------------------------------------------
-
 func _yard() -> void:
 	var game := Game.new()
 	game.test_mode = true
@@ -142,10 +131,6 @@ func _yard() -> void:
 	game.events.player_died.connect(func(): _deaths += 1)
 	game.events.player_hit.connect(func(_a, _s): _hits += 1)
 	game.events.synergy_discovered.connect(func(_i, _c, _f): _discovered += 1)
-	# The jukebox files the title's tune, and the radio premieres its late set, once the title
-	# has played long enough, wherever the ball is. That is the title screen's doing and lands
-	# mid-test on a slow machine, so the ear is told it knows every record: the save can then
-	# only change by something the yard did.
 	for id in TuneRows.ids():
 		game.audio().knows_tune(id)
 	var run_before := _run_reading(game)
@@ -165,7 +150,6 @@ func _yard() -> void:
 	_t.eq("a kind not yet met is refused", sandbox.refusal("lobber"), "locked")
 	sandbox.met_override = Sandbox.kinds()
 
-	# Each kind spawns, lives a moment, and clears.
 	for kind in Sandbox.kinds():
 		var enemy: Node3D = sandbox.spawn(kind)
 		if not _t.check("%s spawns" % kind, enemy != null, "spawn"):
@@ -178,7 +162,6 @@ func _yard() -> void:
 		await process_frame
 	_t.eq("clearing leaves no enemy in the tree", get_nodes_in_group("enemy").size(), 0)
 
-	# The cap.
 	var first: Array = []
 	for i in 4:
 		first.append(sandbox.spawn("chaser"))
@@ -191,7 +174,6 @@ func _yard() -> void:
 	_t.check("each takes its own grate", spots.size() == 4, str(spots.keys()))
 	_t.check("four called enemies stand in the enemy group", get_nodes_in_group("enemy").size() == 4, "group")
 
-	# A kill in the yard counts for nothing.
 	var victim: Node3D = first[0]
 	game.combat.strike(victim, "slam", 900.0)
 	_t.check("a slam kills a chaser in the yard", victim.is_dead(), "dead")
@@ -199,7 +181,6 @@ func _yard() -> void:
 	await physics_frame
 	_t.eq("the kill is not a run kill", game.run.kills, run_before["kills"])
 	_t.eq("no enemy_killed went out", _kills, 0)
-	# A ram on a winding-up chaser is the counter_ram trick; in the yard it marks nothing.
 	var winder: Node3D = first[1]
 	winder.state = 1
 	_t.eq("the chaser is winding up", winder.state_name(), "windup")
@@ -211,13 +192,11 @@ func _yard() -> void:
 	_t.eq("a dead enemy frees its grate", sandbox.live_count(), 3)
 	_t.check("a freed grate is called again", sandbox.spawn("lobber") != null and sandbox.live_count() == 4, "recall")
 
-	# Clearing.
 	sandbox.clear()
 	await process_frame
 	await process_frame
 	_t.check("Clear yard despawns them all", sandbox.live_count() == 0 and get_nodes_in_group("enemy").is_empty(), str(get_nodes_in_group("enemy").size()))
 
-	# A wrecked ball is back at the entry, free.
 	await _put(game, yard + Vector3(4.0, 1.5, 0.0))
 	var hp_before: float = game.run.hp
 	sandbox._on_hit(60.0, Vector3.ZERO, "chaser")
@@ -232,7 +211,6 @@ func _yard() -> void:
 	_t.eq("the run's health is untouched", game.run.hp, hp_before)
 	_t.eq("no player_died and no player_hit went out", _deaths + _hits, 0)
 
-	# A fight with the real thing: a chaser's lunge costs hull, never the run.
 	var lunger: Node3D = sandbox.spawn("chaser")
 	_t.check("a chaser is called for the fight", lunger != null, "chaser")
 	await _put(game, lunger.global_position + (yard - lunger.global_position).normalized() * 6.0 + Vector3(0.0, 1.0, 0.0))
@@ -240,7 +218,6 @@ func _yard() -> void:
 		await physics_frame
 	_t.check("the fight changed nothing in the run", _run_reading(game) == run_before, str(_run_reading(game)))
 
-	# The picker through the box, on the sandbox's own layer.
 	sandbox.clear()
 	await process_frame
 	await _put(game, box + Vector3(0.0, 1.0, 0.0))
@@ -264,7 +241,6 @@ func _yard() -> void:
 	_t.check("the camp's caption card is down while the page is read and back with the walk", not under_page and caption.visible, "under the page %s, after %s" % [under_page, caption.visible])
 	caption.queue_free()
 
-	# Leaving the yard despawns.
 	sandbox.spawn("lobber")
 	sandbox.spawn("chaser")
 	await _put(game, hub.spawn_position())
@@ -274,7 +250,6 @@ func _yard() -> void:
 	_t.check("leaving the yard despawns everything", sandbox.live_count() == 0 and get_nodes_in_group("enemy").is_empty(), str(sandbox.live_count()))
 	_t.eq("a ball outside the yard may not call", sandbox.refusal("chaser"), "away")
 
-	# Leaving the walk despawns.
 	await _put(game, yard + Vector3(0.0, 1.5, 5.0))
 	await physics_frame
 	sandbox.spawn("chaser")
@@ -283,13 +258,11 @@ func _yard() -> void:
 	await process_frame
 	_t.check("leaving the walk despawns everything", sandbox.live_count() == 0 and get_nodes_in_group("enemy").is_empty(), "walk_left")
 
-	# A run in progress is not the camp.
 	var state: int = game.flow.state
 	game.flow.state = game.flow.STAGE
 	_t.eq("no spawn during a run", sandbox.refusal("chaser"), "in_run")
 	game.flow.state = state
 
-	# Nothing counted.
 	_t.eq("the run is as it was", _run_reading(game), run_before)
 	_t.eq("the saved stats are as they were", var_to_str(game.ctx.profile._doc), save_before)
 	_t.check("the run log opened no record", game.run_log._record.is_empty(), "run log")

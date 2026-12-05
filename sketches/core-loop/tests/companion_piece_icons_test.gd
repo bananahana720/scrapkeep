@@ -4,11 +4,6 @@ const Icons := preload("res://src/ui/icons.gd")
 const PanelScript := preload("res://src/ui/companion_panel.gd")
 const Companion := preload("res://src/core/companion.gd")
 
-# Every companion piece draws its own generated icon, and the two pieces of one family share
-# one backplate (the family trait: circle, rounded square, hex) so "One of each kind" reads
-# from the marks. The generator's data is Python and not reachable here, so the trait is read
-# from the committed SVG: its first drawn element is the backplate.
-
 var _failures := 0
 
 
@@ -27,7 +22,6 @@ func _plate(id: String) -> String:
 	return svg.substr(start, svg.find("/>", start) + 2 - start)
 
 
-# The problems with a piece-to-icon map; empty when it is sound.
 func _audit(map: Dictionary) -> Array[String]:
 	var out: Array[String] = []
 	var seen := {}
@@ -68,7 +62,6 @@ func _initialize() -> void:
 	for piece in real:
 		from_file = from_file and Icons.from_file(real[piece])
 	_report("each icon loads from its SVG, no fallback glyph", from_file, str(real.values()))
-	# Planted failures: each broken copy must be caught.
 	var missing := real.duplicate()
 	missing["ram_prow"] = "cmp_no_such_file"
 	_report("planted: an id with no file is caught", not _audit(missing).is_empty(), str(_audit(missing)))

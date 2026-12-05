@@ -1,17 +1,5 @@
 extends SceneTree
 
-# SR11 chain mask (wave 13, 2026-10-13). A chain carries a 32-bit mask with one bit per proc
-# type (RoR2 ProcChainMask, design-v3/research/comps/ror2/items-and-stacking.md). A link whose
-# type bit is already set in its chain is refused, so a chain ends instead of repeating. Distinct
-# sources still combine. Today's single chain (Domino Wire) keeps its one-link depth.
-# - Primitive level only: five distinct type bits are each admitted once into one mask, and no
-#   bit already in the mask is admitted again. No live hit path runs more than one chain type
-#   today (CHAIN_TYPES is ["domino"]), so no check here drives five sources through a live hit.
-# - A 32-type mask admits every type once.
-# - The domino read site consults the mask: a second link inside the window is refused before its
-#   roll (no serial draw), and the link fires again once the one-second window has expired.
-# Expected: 17 checks before the final "every check ran" check.
-
 const T := preload("res://tests/support/t.gd")
 const ItemEffects := preload("res://src/build/item_effects.gd")
 const PartDef := preload("res://src/build/part_def.gd")
@@ -47,8 +35,6 @@ class FakeBuild extends RefCounted:
 var _ran := false
 
 
-# The checks run on the first frame, once the scene tree is live, so victims are inside the tree
-# when their global positions are read.
 func _process(_delta: float) -> bool:
 	if _ran:
 		return false
@@ -67,7 +53,6 @@ func _run_checks() -> void:
 	quit(code)
 
 
-# The mask arithmetic on its own, not a live hit: five type bits offered to one mask, then 32.
 func _primitives(t) -> void:
 	t.eq("domino owns bit one", Triggers.chain_bit("domino"), 1)
 	t.eq("a type that cannot chain has no bit", Triggers.chain_bit("pin_chain"), 0)
@@ -100,8 +85,6 @@ func _primitives(t) -> void:
 	t.eq("the full mask sets every bit", full, FULL_MASK)
 
 
-# The domino read site: one link per chain, refused links draw no roll, and a window that has
-# expired clears the chain.
 func _domino_chain(t) -> void:
 	var build := FakeBuild.new()
 	var fx := ItemEffects.new(build)

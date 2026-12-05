@@ -4,14 +4,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Fabricators := preload("res://src/build/fabricators.gd")
 
-# A fabricator is drive-through: roll through its hoop at speed with enough cogs and
-# it grants its part, spends the price in cogs and no mass, and the ball keeps its
-# horizontal speed within 15%. Rolling through short of cogs grants nothing and costs
-# nothing. The rich pass clears the field first, so no gear on the lane moves the wallet. The ball is
-# driven through two hoops on the flat top shelf with ctx.calm set, so the speed checks
-# measure the ball and the fabricator alone. Each pass through a stocked hoop, bought or
-# not, sends one world_fact("fabricator_used") at the hoop (the fabricator tune's cue).
-
 const APPROACH := 16.0
 const APPROACH_SPEED := 20.0
 const TOLERANCE := 0.15
@@ -156,7 +148,6 @@ func _check_rich() -> void:
 
 
 func _start_poor_pass() -> void:
-	# Spend down to nothing so the next hoop is out of reach.
 	_game.run.spend_cogs(_game.run.cogs)
 	_build.fabricators.clear()
 	var at: Vector3 = _game.ctx.terrain.drop_point(POOR_X, HOOP_Z, 0.0)

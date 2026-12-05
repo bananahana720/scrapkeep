@@ -1,13 +1,7 @@
 extends SceneTree
-# F6 2026-10-04: the Warden has no vent caps; the seam is checked on its posture body.
 
 const Game := preload("res://src/game.gd")
 const StageDefs := preload("res://tests/doubles/two_world_defs.gd").FirstWorld
-
-# Presentation gates hit-stop on ctx.spawner.resolve(enemy, kind, force), called from
-# its enemy_struck handler before the damage lands. That query must return the plating
-# the strike actually meets. A body stomp on a Warden II reads its stage plating inside
-# the handler, and the answer matches the same query made before the strike.
 
 const FORCE := 12.0
 

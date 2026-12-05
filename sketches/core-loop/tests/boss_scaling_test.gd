@@ -7,15 +7,6 @@ const Rules := preload("res://src/boss/boss_rules.gd")
 const Hazard := preload("res://src/combat/hazard.gd")
 const CodexEntries := preload("res://src/boss/codex_entries.gd")
 
-# Brindle does not scale: his four chunks are the same for a bare ball and a built one.
-# The hull plate is the posture rule's plating (98 glances short of 110 and moves the bar
-# less than 144; a gun never takes a chunk) and the arena says so at entry. A crane
-# catch takes mass and heft, the spill trail pays it back, and a shot on a magnet that
-# still holds scrap drops the rest and presses the hull's bar. Driven tick by tick.
-# Repointed 2026-10-03 (F2a): HP floors gave way to the posture chunk count.
-# Re-pinned 2026-10-15 (BRINDLE-SCUTTLE): hull plating 120 to 110 in boss_rules.gd; the
-# readout and deflection pins read 110, and 98 and 144 still sit either side of it.
-
 const DT := 1.0 / 90.0
 const TRAIL_WINDOW := 8.0
 
@@ -31,9 +22,6 @@ var _telegraphs: Array = []
 
 
 func _initialize() -> void:
-	# This pins crane mechanics, not cadence: at the tuned 0.6x crane period the other crane's
-	# sweep comes round while the undodging test ball rolls the trail. The band table measures
-	# the tuned fight; here Brindle's period and damage lists sit at identity.
 	ChallengeDials.set_overrides({"brindle.period_by_phase": [1.0, 1.0, 1.0, 1.0], "brindle.damage_by_phase": [1.0, 1.0, 1.0, 1.0]})
 	_game = Game.new()
 	_game.test_mode = true
@@ -66,7 +54,6 @@ func _physics_process(_delta: float) -> bool:
 	return false
 
 
-# Every crane theft must happen inside a live crane sector that was drawn at least 1 s.
 func _on_lost(amount: int, _at: Vector3, _total: int, cause: String) -> void:
 	var ball: Vector3 = _game.player.ball_position()
 	var inside := false
@@ -171,8 +158,6 @@ func _crane_checks() -> void:
 		"%d crane sweeps announced, each at least 1.0 s ahead: %s" % [crane_warns.size(), str(crane_warns.map(func(t): return snappedf(t[1], 0.01)))])
 
 
-# Waits for crane i to commit with the ball 10 m out from its pivot, then holds the ball
-# still in the sector until the sweep passes. Returns whether it caught the ball.
 func _catch_with(i: int) -> bool:
 	for _tick in int(20.0 / DT):
 		var c: Dictionary = _boss._cranes[i]

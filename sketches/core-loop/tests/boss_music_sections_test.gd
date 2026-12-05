@@ -11,7 +11,6 @@ const Flow := preload("res://src/core/flow.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Independent expectations: key offset above D, then samples per sixteenth.
 const EXPECTED := {
 	"brindle": [[0, 5128], [1, 5128], [2, 4410], [0, 3846]],
 	"waking": [[0, 5128], [0, 4410], [1, 3846], [0, 4410]],
@@ -104,7 +103,6 @@ func _director_checks(track: String) -> void:
 	var audio := CountingAudio.new()
 	root.add_child(audio)
 	audio.set_process(false)
-	# Wire the real director and event handlers without starting device output or ACE.
 	audio.ctx = ctx
 	audio.engine = MusicEngine.new()
 	audio.sound_ready = true
@@ -126,7 +124,6 @@ func _director_checks(track: String) -> void:
 		audio.engine.render(audio.engine.beat_len() + 64)
 		_t.eq("%s phase %d drop count" % [track, phase], _drops(audio.engine) - drops, 1 if phase > 1 else 0)
 		_section("%s director phase %d" % [track, phase], audio.engine, track, phase - 1)
-	# A stale query cannot put a later fight phase back into phase 2.
 	boss.phase = 2
 	audio._follow_escalation()
 	audio.engine.render(audio.engine.beat_len() + 64)

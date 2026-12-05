@@ -1,14 +1,5 @@
 extends SceneTree
 
-# The 2D title card (src/boot/boot.gd; Andrew, 18 Oct, launch screen option A). Frame-driven, on a
-# headless display, with the card forced on (force_card). Checked: the card is interactive before
-# the game exists; it loads unpaced (no vsync, LOAD_FPS) and the hand-off puts the project's pacing
-# back before the game is added; the game hands off and the 3D title's MENU_READY follows; a Start picked while
-# loading is honoured once the game is up; a close request mid-load waits for the load; and the
-# synchronous path (what a headless launch, a test or a bot takes) leaves no card and no errors at
-# quit on the main scene's 300-frame boot. A build whose game does not load says so and exits with
-# code 1, with and without the card (tests/support/boot_broken_child.gd, one process a case).
-
 const T := preload("res://tests/support/t.gd")
 const TeardownNoise := preload("res://tests/support/teardown_noise.gd")
 const TitleIntros := preload("res://src/presentation/title_intros.gd")
@@ -45,10 +36,8 @@ func _wait_for_game() -> Node:
 
 
 func _run() -> void:
-	# 1. The card takes input before the game exists; an early Start is held, then honoured.
 	_t.check("the 3D title has not announced itself yet", not Screens._ready_announced)
 	var max_fps := Engine.max_fps
-	# A headless window has no vsync to read, so the checks read the frame cap the card sets with it.
 	var cap_at_game := []
 	var on_added := func(node: Node):
 		if node.name == "Game" and node.get_parent() == root:
@@ -79,7 +68,6 @@ func _run() -> void:
 	game.free()
 	await process_frame
 
-	# 1b. After the hand-off, while the card still fades: it is click-through, and a Play that lands starts.
 	var late_boot = _card()
 	var seen = await _wait_for_game()
 	var fading_game = seen
@@ -101,7 +89,6 @@ func _run() -> void:
 	fading_game.free()
 	await process_frame
 
-	# 2. The synchronous path: headless without the card flag builds the game in place.
 	var plain = _card(false)
 	var printed := _interactive_ms
 	var built = await _wait_for_game()
@@ -112,10 +99,6 @@ func _run() -> void:
 	built.free()
 	await process_frame
 
-	# 5. The opening waits for the card (title_stage.intro_hold, released when the card's fade ends).
-	# A headless display never autoplays, so the stage's autoplay is switched on once the game is up;
-	# the hold itself was set before the game entered the tree (checked at handed_off, which fires
-	# after the stage's own setup and first show_flow).
 	var held_at_handoff := []
 	var hold_boot = _card()
 	hold_boot.handed_off.connect(func(g: Node): held_at_handoff.append(g.presentation.title_stage.intro_hold))
@@ -146,7 +129,6 @@ func _run() -> void:
 	hold_game.free()
 	await process_frame
 
-	# 5d. A card freed before its fade ends leaves the opening untried and nothing marked shown.
 	var early_boot = _card()
 	var early_game = await _wait_for_game()
 	var early_stage = early_game.presentation.title_stage
@@ -163,7 +145,6 @@ func _run() -> void:
 	early_game.free()
 	await process_frame
 
-	# 5a. The ordering trap: a hold set after the autoplay was queued still stops it until released.
 	var late_game = load("res://main.tscn").instantiate()
 	root.add_child(late_game)
 	var late_stage = late_game.presentation.title_stage
@@ -181,7 +162,6 @@ func _run() -> void:
 	late_game.free()
 	await process_frame
 
-	# 5b. A Start pressed during the card: the run starts, no opening plays over it, the hold is released.
 	var start_boot = _card()
 	start_boot._play.pressed.emit()
 	var start_game = await _wait_for_game()
@@ -204,7 +184,6 @@ func _run() -> void:
 	start_game.free()
 	await process_frame
 
-	# 5d. A paused tree under the card (Continue opens the kit pick, which pauses) does not freeze the fade.
 	var paused_boot = _card()
 	var paused_game = await _wait_for_game()
 	paused = true
@@ -217,7 +196,6 @@ func _run() -> void:
 	paused_game.free()
 	await process_frame
 
-	# 5c. The no-card path never holds.
 	var plain_boot = _card(false)
 	var plain_game = await _wait_for_game()
 	var plain_stage = plain_game.presentation.title_stage
@@ -230,26 +208,21 @@ func _run() -> void:
 	plain_game.free()
 	await process_frame
 
-	# 3. No errors at quit: the main scene's 300-frame boot in its own process.
 	var out := []
 	var code := OS.execute(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--quit-after", "300"], out, true)
 	var text := TeardownNoise.strip("\n".join(out))
 	var bad := RegEx.create_from_string("(?m)^(SCRIPT ERROR|ERROR)")
 	_t.check("the 300-frame boot of the main scene exits clean", code == 0 and bad.search(text) == null, "exit %d %s" % [code, text.substr(0, 400)])
 
-	# 6. A build whose game does not load. Each case runs in its own process, because the boot's
-	# answer is an error line and an exit code, and neither belongs in this test's own output.
 	for mode in ["sync", "missing", "play", "close"]:
 		var child_out := []
 		var child_code := OS.execute(OS.get_executable_path(), ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", "res://tests/support/boot_broken_child.gd", "--", mode], child_out, true)
 		var child_text := "\n".join(child_out)
-		# The child's tail goes on one line: its ERROR line at a line start would fail this test's run.
 		var child_tail := child_text.right(400).replace("\n", " | ")
 		_t.check("a game that does not load (%s) ends the boot with code 1 and the failure line" % mode, child_code == 1 and child_text.contains("SCRAPKEEP_BOOT_FAILED"), "exit %d %s" % [child_code, child_tail])
 		if mode in ["play", "close"]:
 			_t.check("the card says so and offers Quit, with no game added (%s)" % mode, child_text.contains("BOOT_CHILD play=Quit disabled=false focus=true game=false status=This build did not load"), child_tail)
 
-	# 4. A close request mid-load waits for the load, a frame at a time.
 	var closes := []
 	var closing = load(BOOT_SCENE).instantiate()
 	closing.force_card = true

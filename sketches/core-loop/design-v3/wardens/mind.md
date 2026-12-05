@@ -156,7 +156,7 @@ The KF7 body exports these clips in the shape of the boss bodies' clip tables (`
 
 ## 7. Posture bands
 
-**Today.** `tests/posture_bands_test.gd` holds the slice Warden's sweep cell (plating 110, curve 2.0, `ram_shatters` false, `PICK` in `tests/posture_bands_test.gd`): over the sweep, grown breaks it in 25 to 45 s and small takes at least `GROWTH` times grown's time; the camper never breaks it; live medians stay within 10 percent of `EXPECT_SMALL_S` and `EXPECT_GROWN_S` in `tests/posture_bands_test.gd`. The world 3 stages sit in `tests/alpha_posture_bands_w23_test.gd`: every pilot's Warden fight inside 0.7 times 35 s to 1.6 times 80 s, so 24.5 to 128 s (`WARDEN_BAND_S` in `tests/alpha_posture_bands_w23_test.gd`).
+**Today.** `tests/posture_bands_test.gd` holds the slice Warden's sweep cell (plating 110, curve 2.0, `ram_shatters` false, `PICK` in `tests/posture_bands_test.gd`): over the sweep, grown breaks it in 25 to 45 s and small takes at least `GROWTH` times grown's time; the camper never breaks it; live medians stay within 10 percent of `EXPECT_GROWN_S` and of `EXPECT_SMALL_S`, or `EXPECT_SMALL_S_MAC` on the Mac, in `tests/posture_bands_test.gd`. The world 3 stages sit in `tests/alpha_posture_bands_w23_test.gd`: each stage's median Warden fight over the six pilots inside 0.7 times 35 s to 1.6 times 80 s, so 24.5 to 128 s (`WARDEN_BAND_S` in `tests/alpha_posture_bands_w23_test.gd`).
 
 **The mind band** that KF4 adds to `posture_bands_test.gd` (PARK.md:548):
 

@@ -1,9 +1,5 @@
 extends SceneTree
 
-# The bot record's worst 60 s window (bot_driver.gd note_worst_window, W1-31): the sums over the hits still inside the
-# window, the peak kept, the max hull noted when the hull peak rises, and old hits leaving as the clock moves on.
-# Record maths only, no game: the clearing on stage and boss entry is two plain assignments in the driver.
-
 const BotDriver := preload("res://tools/bot_driver.gd")
 const T := preload("res://tests/support/t.gd")
 const EXPECTED_CHECKS := 10

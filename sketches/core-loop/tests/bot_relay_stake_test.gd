@@ -9,15 +9,6 @@ const HoldRelay := preload("res://src/world/hold_relay.gd")
 const Cards := preload("res://src/core/director_cards.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The bot's SR10 arm (bot_run --relay-stake=0..4, bot_driver.gd _relay_arm).
-# (a) the setting parses 0 to 4, treats an absent flag as 0, and rejects 5, -1 and non-numbers;
-#     at 0 the driver makes no call at all into the world (a planted spy counts zero);
-# (b) on the park dam, at k = 2 and k = 4, the arm stakes the relay through set_stakes before the
-#     charge, the stake locks once the charge starts, and after the win the relay's credit
-#     is base x (1 + k), rewards 1 + k, minibosses 1 + k and the pickup adds 1 + k parts;
-# (c) planted negative controls: a late set_stakes(0) changes nothing, and the check that reads
-#     the credit fails against base x k (the wrong multiplier).
-
 const SEED := 23
 const CHARGE_SECONDS := 30.0
 const PICKUP_FRAMES := 40
@@ -141,7 +132,6 @@ func _staked_game(k: int) -> void:
 		driver._relay_arm(1.0 / Engine.physics_ticks_per_second)
 		await physics_frame
 		if s.relay.charging() and not locked_ok:
-			# The stake locks once the charge starts: the game refuses a late change.
 			late_ok = not s.relay.set_stakes(0) and not s.relay.set_stakes(Cards.RELAY_STAKE_MAX)
 			locked_ok = s.relay.stakes == k
 		for enemy in s.pack:
@@ -163,7 +153,6 @@ func _staked_game(k: int) -> void:
 	_t.eq("k=%d: minibosses = 1 + k" % k, s.minibosses_sent, 1 + k)
 	_t.eq("k=%d: the game's own staked() agrees" % k, snappedf(Cards.staked(base, k), 0.01), snappedf(float(row.get("credit", -1.0)), 0.01))
 	_t.eq("k=%d: the credit bought waves x (1 + k) packs" % k, seen.size(), int(s.rule["waves"]) * (1 + k) * s.rule["pack"].size())
-	# Planted negative control: the same readout against the wrong multiplier (k) must not match.
 	_t.check("k=%d: planted control: base x k does not match the credit" % k, absf(float(row.get("credit", -1.0)) - base * k) > 0.01, str(row))
 	var pickup_at: Vector3 = s.pickup.global_position if s.pickup != null else Vector3.INF
 	_game.player.reset_to(pickup_at + Vector3(4.0, 1.05, 0.0), Vector3.ZERO)
@@ -174,7 +163,6 @@ func _staked_game(k: int) -> void:
 		if s.pickup_taken:
 			break
 	_t.eq("k=%d: the pickup adds 1 + k parts" % k, _game.run.parts.size() - parts_before, 1 + k)
-	# The arm closes its row once the pay is taken and then leaves the relay alone.
 	var drove := driver._relay_arm(1.0 / 60.0)
 	_t.check("k=%d: the arm closes the row and stops driving" % k, not drove and row.get("outcome") == "won" and int(row.get("parts", -1)) == 1 + k and s.relay.stakes == k,
 		"drove %s row %s" % [drove, row])

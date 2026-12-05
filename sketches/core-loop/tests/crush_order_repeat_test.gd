@@ -6,8 +6,6 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The physics server may report simultaneous overlaps in any order. Record the
-# seeded payouts at the crush boundary while keeping the real bow and its overlap set.
 class Recorder extends PlayerBall:
 	var payouts := {}
 	var order: Array[String] = []

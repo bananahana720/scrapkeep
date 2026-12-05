@@ -1,11 +1,4 @@
 # smoke: bots timeout=720s (two bot children in sequence: stages 1-2 about 170 s wall, then stage 3 about 160 s)
-# 2026-10-17 S3-HAUL: seed 1 skipper pylon_engineer on --table=park stalled at stage 3 every run:
-# the Warden staggered with the posture bar full at least five times with all 4 chunks on, but
-# its stagger drops it onto a floor 7 to 15 m over the ball's ground, and the bot's off-line bite
-# (tools/bot_driver.gd _anchor_open) waited to be over the open point, out of a jump's reach. The
-# stage ended at the stage cap with 1 chunk left. The first child plays stages 1 and 2 and saves
-# the stage-3 entrance; the second resumes it with --from-stage=3 (the resumed stage repeats the
-# stall on 475a12f5) and must break the Warden before the stage cap.
 extends SceneTree
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")

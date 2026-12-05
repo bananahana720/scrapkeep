@@ -10,28 +10,10 @@ const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 
-# SG4 (W13-INTEGRATION-3, comps/gunfire/scrolls-and-synergies.md:86): burden parts are rare,
-# pure stated downsides that only a visible optional pocket pays out, held under a per-world
-# hot-wired cap. Checks:
-#   - each burden row sits in the hot-wired row shape: one cost icon and at most three words,
-#     the words resolved from the part's own numbers, and the part is a pure downside;
-#   - offer_pool for all six pilots and every rarity returns zero burdens, as do rolls and
-#     hotwire_offer; the alpha parts list names the burdens so a pocket's pay.named is in play;
-#   - a pocket row's pay.named pays the burden through the authored-row-or-burden rule;
-#     burdens stay out of rows(), preserving the loot digest pin;
-#   - one hot-wired part in world one, the per-world cap from world 2;
-#   - burden sweep step 1: a dummy build holds 0 to 10 burdens against a fixed target; damage
-#     per second and damage taken print per count, and 5 burdens survive the fixed scripted
-#     encounter at least as often as 0 (reports now, gates from SG5 on the 3x power ceiling).
-# Evidence limit: a headless model of one fixed encounter; it does not judge how a burden feels.
-
 const PILOTS := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon"]
 const RARITIES := [["common"], ["rare"], ["relic"], ["evolved"], ["common", "rare", "relic"]]
 const ENCOUNTER_SEEDS := 40
 
-# The fixed encounter: the dummy target has TARGET_HP; the build deals BASE_DPS x its power;
-# the target hits back ENEMY_DPS for as long as it lives, plus HAZARD_HITS fixed hits at
-# seeded jitter. The pilot survives when the damage taken is under its health ceiling.
 const TARGET_HP := 600.0
 const BASE_DPS := 60.0
 const ENEMY_DPS := 5.0
@@ -69,7 +51,6 @@ func _rows() -> void:
 		_t.eq("%s is rare" % id, Parts.rarity_of(id), "rare")
 		_t.check("%s is known to the build" % id, Parts.has(id) and Parts.def(id) != null, "")
 		var d: Resource = Parts.def(id)
-		# A pure downside: no knob above 1, nothing added, health and scrap never up.
 		var pure: bool = d.punch <= 0.0 and d.patterns.is_empty() and d.elements.is_empty() and d.effect.is_empty() \
 			and d.charges.is_empty() and d.trigger == "" and d.magnet <= 1.0 and d.kill_scrap <= 1.0 \
 			and d.max_hp_bonus <= 0.0 and d.cooldown_scale >= 1.0
@@ -154,7 +135,6 @@ func _sweep() -> void:
 	_t.check("5 burdens survive at least as often as 0", five["survived"] >= zero["survived"], "%d vs %d of %d" % [five["survived"], zero["survived"], ENCOUNTER_SEEDS])
 	var ten := _stats(10)
 	_t.check("10 burdens cost something real", ten["ceiling"] < zero["ceiling"] or ten["dps"] < zero["dps"], "ceiling %.1f vs %.1f" % [ten["ceiling"], zero["ceiling"]])
-	# The check can fail: a harsh stand-in ceiling must drop survival, or the survival bar proves nothing.
 	var harsh_ceiling: float = ClassDef.by_id("pylon_engineer").base_hp - 80.0
 	var harsh := 0
 	for seed_value in ENCOUNTER_SEEDS:

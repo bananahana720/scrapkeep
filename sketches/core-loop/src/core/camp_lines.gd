@@ -114,7 +114,7 @@ static func line_for(pages: Array, stats := {}, story_state := {}) -> String:
 		return _pick(LEDGER if played > 0.0 else FIRST, "stats-%d" % int(played))
 	var last: Dictionary = pages[0]
 	var seed_text := String(last.get("run_id", "")) if String(last.get("run_id", "")) != "" else "%s/%s" % [last.get("pilot", ""), last.get("stage_reached", 0)]
-	var won := is_won(last)
+	var won := ScrapbookStore.is_won(last)
 	var streak := _streak(pages)
 	if not won and streak >= STREAK_LOSSES:
 		return _pick(STREAK_LOSS, seed_text)
@@ -150,15 +150,11 @@ static func _story_line(pages: Array, story_state: Dictionary) -> String:
 	return ""
 
 
-static func is_won(page: Dictionary) -> bool:
-	return ScrapbookStore.is_won(page)
-
-
 static func _streak(pages: Array) -> int:
-	var won := is_won(pages[0])
+	var won := ScrapbookStore.is_won(pages[0])
 	var n := 0
 	for page in pages:
-		if is_won(page) != won:
+		if ScrapbookStore.is_won(page) != won:
 			break
 		n += 1
 	return n

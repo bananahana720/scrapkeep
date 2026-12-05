@@ -5,25 +5,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 
-# One thing to read at a time (moss_bubble.gd _tick_turn): the stage's hello and the Warden's
-# line give the screen to a comic beat's words and take their turn again when the beat has been
-# read. Found on film at the flume: the Warden's reveal card comes up over the crew's hello, in
-# the bubble's place, on the sighting that also brings the Warden's own line.
-#
-#   W0     the story hears a sighting before the bubble does, so the reveal card is already
-#          reading when the bubble asks and the Warden's line never shows for a frame under it
-#   W1-W3  the film's case, by the game's real sighting: the flume Warden's reveal card comes up
-#          over the crew's hello; the hello goes down, the Warden's line waits, and both take
-#          their turns when the card has gone
-#   W4-W5  a Warden's line that is up when a beat starts goes down and comes back whole
-#   H1-H2  a hello never starts under a beat
-#   H3-H6  a hello that is up when a beat starts goes down, keeps its line, leaves the talk key
-#          to the world, and comes back at the same line
-#   H7     cruise speed leaves a held hello behind, as it leaves one that is up
-#   H8-H9  the Warden's engagement and a shot end a held hello
-#   B1     a boss's line is not held by a card (ruling cf: his line follows his picture)
-#   B2     an intro waits behind a hello that is waiting its own turn
-
 const SETTLE_FRAMES := 12
 const DT := 0.1
 const BEAT := "spillway_clear"
@@ -84,7 +65,6 @@ func _physics_process(_delta: float) -> bool:
 			_phase = "flume"
 			_frames = 0
 		"flume":
-			# A calm test game places no Warden; the reveal reads the real one's kind.
 			_game.flow.force_warden = true
 			_game.flow.enter_stage(2, Vector3.ZERO, false)
 			_phase = "checks"
@@ -101,7 +81,6 @@ func _physics_process(_delta: float) -> bool:
 
 func _wardens_line() -> void:
 	var line := _intro("1-2", "warden")
-	# The run's cold open is still reading after the jump to the flume, and the hello waits for it.
 	_beat.stop_all()
 	_bubble._process(DT)
 	var hello: String = _bubble.text
@@ -197,7 +176,6 @@ func _boss_line() -> void:
 	_game.events.boss_arena_entered.emit()
 	_t.check("B1 a boss's line comes up beside a card", _game.presentation.reading() and _showing(line), "bubble '%s'" % _bubble.text)
 	_bubble._end_intro()
-	# The same line again, this time with a hello waiting for the card.
 	_bubble._intros_played.clear()
 	_hello()
 	_game.events.boss_arena_entered.emit()

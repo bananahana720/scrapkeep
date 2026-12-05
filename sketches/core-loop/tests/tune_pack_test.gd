@@ -2,6 +2,7 @@ extends SceneTree
 
 const Ace := preload("res://src/presentation/ace_sequencer.gd")
 const TuneMoments := preload("res://src/presentation/tune_moments.gd")
+const PhaseMusic := preload("res://src/presentation/phase_music.gd")
 const T := preload("res://tests/support/t.gd")
 
 # The 24 place-and-moment packs (tune_moments.gd): each has a committed flat manifest with one
@@ -14,7 +15,7 @@ var _t := T.new("tune_pack_test")
 func _initialize() -> void:
 	var loaded := 0
 	for id in TuneMoments.TUNES.keys():
-		var path: String = TuneMoments.manifest_of(id)
+		var path: String = PhaseMusic.manifest_of(id)
 		_t.check("%s manifest is committed" % id, FileAccess.file_exists(path))
 		if not FileAccess.file_exists(path):
 			continue

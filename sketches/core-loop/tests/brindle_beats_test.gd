@@ -9,14 +9,7 @@ const Flow := preload("res://src/core/flow.gd")
 const T := preload("res://tests/support/t.gd")
 const Comfort := preload("res://src/core/comfort.gd")
 
-# Brindle's beats (world 1 plan, unit 3) through the real flow: the arrival plays inside the
-# no-attack intro and never on an arena retry, each later phase gets its panel inside the
-# 2.0 s transition beat, the rout plays over the world while the victory card waits, Tarn
-# signs on over the card the first time, the victory window grows by at most HOLD_CAP and
-# only on a first full play, and a skip gives the hold back.
-
 const DT := 1.0 / 90.0
-# fight_phases.gd's transition beat (#391): a phase panel must end inside it.
 const TRANSITION_SECONDS := 2.0
 
 class LegacyGame extends "res://src/game.gd":
@@ -71,7 +64,6 @@ func _static_checks() -> void:
 	for id in ["brindle_phase_2", "brindle_phase_3"]:
 		var full := Rows.length(id, false)
 		_t.check("02 %s fits the transition beat" % id, full > 0.0 and full < TRANSITION_SECONDS, "%.2f s" % full)
-		# w37 film PF-26: a stamp or a drawn word over the turn covered Brindle and his target tags; the caption stays.
 		for form in ["full", "short"]:
 			var kinds := (Rows.ROWS[id][form] as Array).map(func(p: Dictionary) -> String: return String(p["kind"]))
 			_t.check("02b %s %s draws no word over the fight, only its caption" % [id, form], not kinds.has("stamp") and not kinds.has("sfx_word") and kinds.has("caption"), str(kinds))
@@ -82,13 +74,11 @@ func _static_checks() -> void:
 	var triggers := {"arrival": Cues.matching("arrival", "brindle"), "rout": Cues.matching("rout", "brindle"),
 		"sign_on": Cues.matching("sign_on", "brindle"), "phase": Cues.matching("phase", "brindle")}
 	_t.check("05 one row per moment, three phase panels (two phases and the chase)", triggers.arrival.size() == 1 and triggers.rout.size() == 1 and triggers.sign_on.size() == 1 and triggers.phase.size() == 3, str(triggers))
-	# FX-03: the chase turn has its own beat, a glance that waits for the scooter to leave the hull.
 	for short in [false, true]:
 		var chase: Array = Cues.world_beats("brindle_chase", short).filter(func(b): return b.get("kind") == "glance")
 		_t.check("06 the chase turn glances along the scooter's arc (%s)" % ("short" if short else "full"),
 			chase.size() == 1 and chase[0]["anchor"] == "scooter" and float(chase[0]["at"]) > 0.0
 				and float(chase[0]["at"]) + float(chase[0]["seconds"]) <= Rules.EJECT_FLIGHT, str(chase))
-		# The glance waits inside the row, so a row that has ended (a death, a skip) drops it.
 		var words := (Rows.ROWS["brindle_chase"]["short" if short else "full"] as Array).map(func(p: Dictionary) -> String: return String(p["kind"]))
 		_t.check("06b the chase row adds no words and outlasts its glance's wait (%s)" % ("short" if short else "full"),
 			not words.has("caption") and not words.has("stamp") and not words.has("sfx_word")
@@ -128,7 +118,6 @@ func _first_run() -> void:
 	boss.jump_to_phase(3)
 	_t.check("15 phase three gets its panel", player.playing and player.id == "brindle_phase_3", player.id)
 
-	# The catch lands while phase three's panel still shows: the rout takes over at once.
 	Harness.defeat(_game)
 	var flow = _game.flow
 	var screens = _game.get("screens")
@@ -192,7 +181,6 @@ func _skip_run() -> void:
 	player.stop_all()
 	_to_arena()
 	player.advance(Rules.INTRO_SECONDS)
-	# A profile that has seen the rout but not yet earned Tarn's grant: the chain and its hold.
 	profile._doc["seen"].erase(Rows.SEEN_PREFIX + "brindle_rout")
 	_game.presentation.flourish_cues._earned_in_fight["brindle_routed"] = true
 	Harness.defeat(_game)

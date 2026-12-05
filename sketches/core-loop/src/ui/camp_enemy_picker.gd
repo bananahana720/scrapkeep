@@ -6,6 +6,7 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const Sandbox := preload("res://src/world/camp_sandbox.gd")
+const Roster := preload("res://src/combat/roster.gd")
 
 
 const ROW_SIZE := Vector2(250.0, 40.0)
@@ -87,7 +88,7 @@ static func attach(camp_hub) -> void:
 static func reading(met: Array) -> Array:
 	var out: Array = []
 	for kind in Sandbox.kinds():
-		out.append({"kind": kind, "name": Sandbox.name_of(kind), "met": kind in met, "where": Sandbox.where_met(kind)})
+		out.append({"kind": kind, "name": Roster.name_of(kind), "met": kind in met, "where": Sandbox.where_met(kind)})
 	return out
 
 
@@ -196,8 +197,8 @@ static func _note_for(kind: String, met: bool, full: bool) -> String:
 	if not met:
 		return "Not met yet. %s" % Sandbox.where_met(kind)
 	if full:
-		return "%s. The yard is full. Clear it, or wait for the floor to thin out." % Sandbox.name_of(kind)
-	return "%s. %s" % [Sandbox.name_of(kind), Sandbox.line_of(kind)]
+		return "%s. The yard is full. Clear it, or wait for the floor to thin out." % Roster.name_of(kind)
+	return "%s. %s" % [Roster.name_of(kind), Sandbox.line_of(kind)]
 
 
 static func _most_note_lines() -> int:
@@ -249,7 +250,7 @@ class Row extends Button:
 	func set_state(is_met: bool, is_full: bool) -> void:
 		met = is_met
 		full = is_full
-		text = Sandbox.name_of(kind)
+		text = Roster.name_of(kind)
 		var edge: Color = Color(Palette.SLATE, 0.5)
 		if met:
 			edge = Palette.COPPER if full else UiTokens.LINE

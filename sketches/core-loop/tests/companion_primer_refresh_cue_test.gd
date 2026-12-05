@@ -32,7 +32,6 @@ func _run() -> void:
 	combat._primer_hit(enemy, "runner", "weapon", result)
 	body._beats()
 	_t.eq("refresh commits a five-second combat deadline", combat._primed[enemy.get_instance_id()], 5.0)
-	# Reproduce the old first-prime wall-clock age without waiting in real time.
 	if "_primed_at" in body:
 		body._primed_at = -3.1
 	combat._clock = 3.1

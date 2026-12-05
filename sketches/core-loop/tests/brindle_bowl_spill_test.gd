@@ -1,14 +1,5 @@
 extends SceneTree
 
-# Ruling aw (Brindle stall tail, park seed 16 and cannon seed 1): in the bowl an armour hit's
-# spill was destroyed, cranes only steal in phase 1, and a stripped ball at heft 1.0 could
-# never rebuild mass for a break. An armour hit in the fight now spills the way a stage hit
-# does: the 75% spill share lands as shed piles ahead of the ball, inside the floor, paying
-# back through recover_mass like a stage cluster (mass only: no wallet scrap, no cogs, no
-# fresh scrap), and an unreached pile counts as expired, so hit loss still balances into
-# destroyed + recovered + expired. With no fight on, the spill is destroyed as before.
-# smoke: timeout=150s
-
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Arena := preload("res://src/boss/arena.gd")
@@ -79,7 +70,6 @@ func _run() -> void:
 	_t.eq("shed piles never mint cogs", run.cogs, cogs_pre)
 	_t.eq("shed piles never fill the wallet", run.scrap, wallet_pre)
 	_t.eq("shed piles count as recovered, not fresh", [run.metrics["recovered"] - recovered_pre, run.metrics["fresh"] - fresh_pre], [float(total), 0.0])
-	# A pile nobody reaches in PICKUP_LIFE is gone, and counts as expired.
 	boss.take_spill(centre, Vector3.FORWARD, 5)
 	var waits := 0
 	while boss._pickups.size() > held and waits < 4000:
@@ -89,13 +79,11 @@ func _run() -> void:
 	_t.check("hit loss balances into destroyed, recovered and expired",
 		is_equal_approx(run.metrics["hit_loss"] - hit_pre, (run.metrics["destroyed"] - destroyed_pre) + (run.metrics["recovered"] - recovered_pre) + (run.metrics["expired"] - expired_pre) - 5.0),
 		"hit loss +%.0f" % (run.metrics["hit_loss"] - hit_pre))
-	# Edge: a ball already at the wall throws its fan back inside the floor.
 	boss.take_spill(centre + Vector3(Arena.FLOOR_R - 1.0, 0.0, 0.0), Vector3.RIGHT, 6)
 	var walled: Array = boss._pickups.slice(held)
 	_t.check("a hit at the wall keeps its piles on the floor", walled.size() == 6
 			and walled.all(func(p): return Vector2(p["at"].x - centre.x, p["at"].z - centre.z).length() <= Arena.FLOOR_R - 3.9),
 		str(walled.map(func(p): return p["at"])))
-	# No fight on: the spill has nowhere to land and is destroyed, as before the ruling.
 	boss.state = boss.DEFEATED
 	var count: int = boss._pickups.size()
 	arena_pre = run.metrics["arena_destroyed"]

@@ -6,7 +6,7 @@ const Bolts := preload("res://src/combat/bolts.gd")
 const Groups := preload("res://src/core/groups.gd")
 const OrbitalSatellites := preload("res://src/combat/orbital_satellites.gd")
 const Palette := preload("res://src/core/palette.gd")
-const Parts := preload("res://src/build/parts.gd")
+const PartMutations := preload("res://src/build/part_mutations.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 
@@ -68,7 +68,7 @@ func has_micro_mutation(part_id: String) -> bool:
 	var fx = build.get("effects") if build != null else null
 	if fx != null and fx.has_method("has_micro_mutation") and fx.has_micro_mutation(part_id):
 		return true
-	return ctx.run != null and Parts.has_micro_mutation(ctx.run.parts, part_id)
+	return ctx.run != null and PartMutations.has_micro_mutation(ctx.run.parts, part_id)
 
 
 func micro_row(part_id: String) -> Dictionary:
@@ -78,7 +78,7 @@ func micro_row(part_id: String) -> Dictionary:
 		var row: Dictionary = fx.micro_mutation(part_id)
 		if not row.is_empty():
 			return row
-	return Parts.micro_mutation(part_id)
+	return PartMutations.micro_mutation(part_id)
 
 
 func has_cross_synergy(id: String, extra := {}) -> bool:

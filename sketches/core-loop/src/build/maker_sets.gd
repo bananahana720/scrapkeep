@@ -12,10 +12,6 @@ static func live_grapple_mutations(parts: Array, extra: Array = []) -> Array:
 	return MakerDefs.live_grapple_mutations_from(counts(parts, extra))
 
 
-static func maker_of(part_id: String) -> String:
-	return Parts.maker_of(part_id)
-
-
 static func relic_maker(relic_id: String) -> String:
 	return String(Relics.row(relic_id).get("maker", ""))
 
@@ -42,7 +38,7 @@ static func _count(out: Dictionary, seen: Dictionary, key: String, maker: String
 static func validate() -> Array:
 	var bad := []
 	for part_id in Parts.rows():
-		var maker := maker_of(part_id)
+		var maker := Parts.maker_of(part_id)
 		if maker == "" or not SETS.has(maker):
 			if _is_item(part_id):
 				bad.append("%s: no known maker" % part_id)
@@ -56,7 +52,7 @@ static func validate() -> Array:
 			var only := String(r.get("class_id", ""))
 			if only != "" and only != pilot:
 				continue
-			var maker := maker_of(part_id)
+			var maker := Parts.maker_of(part_id)
 			if maker != "":
 				reach[maker] = int(reach.get(maker, 0)) + 1
 		for maker in SETS:
