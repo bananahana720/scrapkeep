@@ -64,7 +64,8 @@ for unit in go:
     lead_text = " and ".join(f"`{l}`" for l in leads)
     c = carried.get(unit)
     scope_args = f", {c['round']}, {c['scoped_at']!r}, {c['scopes_at']!r}" if c else ""
-    if row["kind"] == "node":
+    kind = "godot" if "sketches/core-loop/" in row["owns"] else row["kind"]
+    if kind == "node":
         checks = f'NODE_CHECKS.format(node_exception="", base=BASE) + KNOWN_REDS + " " + PROSE("{unit.lower()}-checks") + NODE_ONLY'
     else:
         checks = f'GODOT_CHECKS.format(base=BASE) + SLOTS + KNOWN_REDS + EXTRA + " " + PROSE("{unit.lower()}-checks")'

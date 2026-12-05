@@ -40,7 +40,7 @@ Fields:
 - why: one paragraph starting with "**Why.**", the problem and the lead id.
 - parts: one paragraph starting with "**The parts, as the check settles them.**". Use the house style of this example (shortened): ${EXAMPLE}
 - done: one sentence listing what is true when the unit is done, ending "no comment added; every check passes."
-- kind: "node" if the unit changes no file the game loads (no file under sketches/core-loop except Markdown), else "godot".
+- kind: "node" if the unit changes no file under sketches/core-loop, else "godot". sketch:fast gives every change under sketches/core-loop a Godot stage, Markdown included.
 - extra_checks: one or two sentences naming the focused test commands beyond the standard ones (for godot units: the extra \`npm run sketch:fast -- --base origin/entropy/gate --base-check --test <name> ...\` call for focused tests the plain call may not pick; for node units: the \`node --test <files>\` to run). If a file a formal model covers changes (\`.agents/skills/scrapkeep-verify-formal/SKILL.md\` lists them), name the model run here.
 - owns: one clause listing the files this unit owns, for the in-flight paragraph other briefs carry, in the form "T35 (\`...\`, \`...\`)".
 - gate_notes: anything the Gate must know that does not belong in the brief (order against other units, a delete candidate, a question only Andrew can answer). Empty string if none.`

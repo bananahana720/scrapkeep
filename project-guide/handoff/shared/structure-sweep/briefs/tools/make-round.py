@@ -143,6 +143,11 @@ for unit, u in UNITS.items():
     assert not stale, f"{unit}: the prose names {stale} as its base, but this round's base is {BASE[:9]}; the gate moved after the draft, so point the prose at the new base"
     nobase = re.findall(r"check:token-diff`?(?! -- --base)", text)
     assert not nobase, f"{unit}: `npm run check:token-diff` with no `-- --base` compares against origin/main and cannot print identical; write `npm run check:token-diff -- --base origin/entropy/gate`"
+    assert "$TLA2TOOLS" not in text, f"{unit}: \$TLA2TOOLS is unset on this Mac and the rules forbid shell variables; write --jar /Users/hanabanana/.local/share/tlc/tla2tools-1.7.4.jar and put /opt/homebrew/opt/openjdk/bin on PATH"
+    owned = re.search(rf"\b{unit} \(([^)]*)\)", u["flight"])
+    if "do not run Godot" in text and owned:
+        game = [p for p in re.findall(r"`([^`]+)`", owned.group(1)) if p.startswith("sketches/core-loop/")]
+        assert not game, f"{unit}: the brief says not to run Godot or sketch:fast, but the unit owns {game}, and sketch:fast gives every change under sketches/core-loop a Godot stage; give it GODOT_CHECKS"
     path = OUT / f"r{ROUND}-{unit.lower()}.md"
     if not CHECK_ONLY:
         path.write_text(text)

@@ -58,7 +58,7 @@ UNITS = {
         body=COMMON + "\n\n" + scope('D21') + "\n\n" + PROSE("d21-body") + " " + COMMENT_RULE,
         done=PROSE("d21-done"),
         flight=FLIGHT.replace("{own}", "You own the D21 files named above."),
-        checks=NODE_CHECKS.format(node_exception="", base=BASE) + KNOWN_REDS + " " + PROSE("d21-checks") + NODE_ONLY,
+        checks=GODOT_CHECKS.format(base=BASE) + SLOTS + KNOWN_REDS + EXTRA + " " + PROSE("d21-checks"),
     ),
     'G63': dict(
         branch='entropy/g63-kinetic-selection',
