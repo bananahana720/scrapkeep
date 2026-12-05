@@ -1,0 +1,1 @@
+`run_state.gd` and `death_cause.gd` load nothing above core, `RunTier` owns the tier binding and its batch reset, `DeathCause.ROGUES` holds the three unchanged rogue names, the L20 list holds 247 entries, `run_state.gd` keeps its line count and the formal section 1 review is in the receipt; no comment added; every check passes.

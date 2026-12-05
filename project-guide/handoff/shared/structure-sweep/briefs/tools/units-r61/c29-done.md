@@ -1,0 +1,1 @@
+chain_readout_test sets `flow.DEAD`, consumables_test picks Rivet by `runner_gunner` with the setup guard, consumed_light_test reads `Hazard.MOLTEN`, tools/park_graph.gd has no Parts preload, and all seven graph.json files carry dab784d2...6fba with no other byte changed; no comment added; every check passes.

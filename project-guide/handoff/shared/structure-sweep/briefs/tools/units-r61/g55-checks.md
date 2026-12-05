@@ -1,0 +1,1 @@
+Run `node --test tests/check-agents.test.js` (10 tests, about 1.5 s) and `npm run check:agents` (expect `check:agents pass: 0 findings`). Also run `npm run check:docs`, because a `.claude/settings.json` change triggers the docs surface. No formal model covers these files.

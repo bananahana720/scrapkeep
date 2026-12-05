@@ -1,0 +1,1 @@
+The fixture plants `scripts/sketch-lint.test.mjs` with `--flags` and `--bogus=1` and still expects the same 23 rows; `launchesGame` is `/--flags/`; all five mutants fail the fixture test; `npm run sketch:lint` gives the same 2 L3 rows as the base, with `scripts/sketch-lint.baseline.json` unchanged; no comment added; every check passes.

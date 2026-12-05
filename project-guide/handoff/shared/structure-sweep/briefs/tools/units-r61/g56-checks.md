@@ -1,0 +1,1 @@
+Run `node --test scripts/sketch-lint.test.mjs` on the whole file in the real worktree, after each commit. Run each mutant with `node --test --test-name-pattern='lintSketch reads every file kind' scripts/sketch-lint.test.mjs`, then revert it. Compare the L3 lines of `npm run sketch:lint` with the same run on the base. No formal model covers these files.

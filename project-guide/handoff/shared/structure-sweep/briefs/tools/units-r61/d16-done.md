@@ -1,0 +1,1 @@
+ROSTER-LOOK.md is still 567 lines with headings byte-identical to the base. The cite grep prints 48, and its `src/` filter prints 1 (line 182). Every name the diff adds is found by `git grep -n -w` in its file. Lines 192, 251, 319, 321, 322, 391 and 399 match the code, and no other file changes; no comment added; every check passes.
