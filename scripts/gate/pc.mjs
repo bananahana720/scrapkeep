@@ -710,6 +710,38 @@ function copyDirFast(src, dst, platform = process.platform) {
   cpSync(src, dst, { recursive: true });
 }
 
+const IMPORTED_ASSET = /\.(?:glb|png|ogg|wav|ttf|otf)$/i;
+
+function syncImportSidecars(srcSketch, dstSketch) {
+  let missingSidecar = false;
+  const visit = (dir) => {
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    const names = new Set(entries.map((entry) => entry.name));
+    if (names.has(".gdignore") || (dir !== dstSketch && names.has("project.godot"))) return;
+    for (const entry of entries) {
+      const dstPath = path.join(dir, entry.name);
+      if (entry.isDirectory()) {
+        if (!entry.name.startsWith(".") && entry.name !== "node_modules") visit(dstPath);
+        continue;
+      }
+      if (!entry.isFile() || !IMPORTED_ASSET.test(entry.name)) continue;
+      const dstImport = `${dstPath}.import`;
+      if (existsSync(dstImport)) continue;
+      const rel = path.relative(dstSketch, dstImport);
+      const srcImport = path.join(srcSketch, rel);
+      if (existsSync(srcImport)) copyFileSync(srcImport, dstImport);
+      else missingSidecar = true;
+    }
+  };
+  visit(dstSketch);
+  return { missingSidecar };
+}
+
 export function seedGodotCache({
   targetWt,
   stampedSources = [],
@@ -718,17 +750,21 @@ export function seedGodotCache({
   sketch = SKETCH,
   platform = process.platform,
 }) {
-  const dstGodot = path.join(targetWt, sketch, ".godot");
+  const dstSketch = path.join(targetWt, sketch);
+  const dstGodot = path.join(dstSketch, ".godot");
   if (existsSync(dstGodot)) return { mode: "existing", from: null };
   for (const src of stampedSources) {
     if (!src || path.resolve(src) === path.resolve(targetWt)) continue;
-    const srcGodot = path.join(src, sketch, ".godot");
+    const srcSketch = path.join(src, sketch);
+    const srcGodot = path.join(srcSketch, ".godot");
     if (!existsSync(srcGodot)) continue;
     if (!checkImportStamp(src, sketch).ok) continue;
     if (headSketchTree && sketchState(src, sketch).tree !== headSketchTree) continue;
     try {
       copyDirFast(srcGodot, dstGodot, platform);
-      if (checkImportStamp(targetWt, sketch).ok) return { mode: "stamped", from: src };
+      const { missingSidecar } = syncImportSidecars(srcSketch, dstSketch);
+      if (!missingSidecar && checkImportStamp(targetWt, sketch).ok)
+        return { mode: "stamped", from: src };
       rmSync(stampPath(targetWt, sketch), { force: true });
       return { mode: "seed", from: src };
     } catch {
@@ -737,10 +773,12 @@ export function seedGodotCache({
   }
   for (const src of seedSources) {
     if (!src || path.resolve(src) === path.resolve(targetWt)) continue;
-    const srcGodot = path.join(src, sketch, ".godot");
+    const srcSketch = path.join(src, sketch);
+    const srcGodot = path.join(srcSketch, ".godot");
     if (!existsSync(srcGodot)) continue;
     try {
       copyDirFast(srcGodot, dstGodot, platform);
+      syncImportSidecars(srcSketch, dstSketch);
       rmSync(stampPath(targetWt, sketch), { force: true });
       return { mode: "seed", from: src };
     } catch {

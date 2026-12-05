@@ -316,7 +316,7 @@ test("winProofLine formats a won row", () => {
   };
   assert.equal(
     winProofLine(won, "/x/proof.pck"),
-    "win proof: won at stage 6, 34170 ticks, 86.65 s wall, policy skipper seed 1, pack /x/proof.pck",
+    "win proof: won at stage 6, 34170 ticks, 86.65 s wall, policy skipper seed 13, pack /x/proof.pck",
   );
 });
 
@@ -324,9 +324,9 @@ test("WIN_PROOFS plays Rivet's seed 1 first, then the cannon, Tally and the park
   assert.deepEqual(
     WIN_PROOFS.map((proof) => [proof.label, proof.seed, proof.pilot ?? null]),
     [
-      ["win proof", 1, null],
-      ["win proof (cannon)", 6, "remembered_cannon"],
-      ["win proof (tally)", 1, "tally"],
+      ["win proof", 13, null],
+      ["win proof (cannon)", 2, "remembered_cannon"],
+      ["win proof (tally)", 2, "tally"],
       ["win proof (park)", 2, "pylon_engineer"],
     ],
   );
@@ -355,7 +355,7 @@ test("winProofLine formats the cannon proof with its pilot", () => {
   };
   assert.equal(
     winProofLine(won, "/x/proof.pck", WIN_PROOFS[1]),
-    "win proof (cannon): won at stage 6, 34249 ticks, 180.84 s wall, policy skipper seed 6 pilot remembered_cannon, pack /x/proof.pck",
+    "win proof (cannon): won at stage 6, 34249 ticks, 180.84 s wall, policy skipper seed 2 pilot remembered_cannon, pack /x/proof.pck",
   );
   assert.equal(winProofLine(won, "/x/proof.pck", WIN_PROOFS[0]), winProofLine(won, "/x/proof.pck"));
 });
