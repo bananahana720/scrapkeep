@@ -7,7 +7,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { planHookChecks } from "../hooks/pre-push.mjs";
 import { cwdDecidesRepository, git } from "../lib/git.mjs";
-import { classifyAffected, diffFiles, treeFiles } from "./affected.mjs";
+import { CITATION_CASE, citedPages, classifyAffected, diffFiles, treeFiles } from "./affected.mjs";
 
 const affectedScript = path.join(path.dirname(fileURLToPath(import.meta.url)), "affected.mjs");
 
@@ -95,6 +95,60 @@ test("agent configs, hooks, codex definitions, and check-agents.mjs trigger docs
     assert.equal(res.godot, false, `Expected godot=false for ${file}`);
     assert.equal(res.web, false, `Expected web=false for ${file}`);
   }
+});
+
+test("citedPages reads the repository path of every page the citation case checks, and fails on a case with no list", () => {
+  const pages = citedPages();
+  assert.ok(pages.includes("docs/art/reference/MOTION-SPEC.md"), pages.join(", "));
+  assert.ok(pages.includes("sketches/core-loop/design-v3/PILOT-CLIPS.md"), pages.join(", "));
+  assert.deepEqual(
+    pages.filter((page) => page.includes("res://") || page.includes("..")),
+    [],
+  );
+  assert.deepEqual(
+    citedPages(
+      'const X := 1\nconst CITING: Array[String] = [\n\t"res://../../docs/x.md",\n\t"res://src/a.gd",\n]\nconst Y := ["res://src/b.gd"]\n',
+    ),
+    ["docs/x.md", "sketches/core-loop/src/a.gd"],
+  );
+  for (const text of [
+    "no list",
+    "",
+    "const CITING: Array[String] = [\n]\n",
+    'const CITED: Array[String] = [\n\t"res://src/a.gd",\n]\n',
+  ])
+    assert.throws(
+      () => citedPages(text),
+      new RegExp(`${CITATION_CASE.replaceAll(".", "\\.")} has no CITING list`),
+      JSON.stringify(text),
+    );
+});
+
+test("a cited page outside the sketch runs the godot and node tests that check its citations", () => {
+  const outside = citedPages().filter((page) => !page.startsWith("sketches/core-loop/"));
+  assert.ok(outside.length > 0);
+  for (const page of outside) {
+    const res = classifyAffected([page]);
+    assert.equal(res.godot, true, page);
+    assert.equal(res.node, true, page);
+    assert.equal(res.godot_shards, 1, page);
+  }
+  assert.equal(classifyAffected(["docs/x.md"], { cited: ["docs/x.md"] }).godot, true);
+  assert.equal(classifyAffected(["docs/x.md"], { cited: ["docs/x.md"] }).node, true);
+  assert.equal(classifyAffected(["docs/x.md"], { cited: [] }).godot, false);
+  assert.equal(classifyAffected(["docs/x.md"], { cited: [] }).node, false);
+});
+
+test("a change under .agents/ runs the node tests that read it", () => {
+  for (const file of [
+    ".agents/skills/scrapkeep-verify-formal/references/coverage.md",
+    ".agents/skills/scrapkeep-verify-formal/models/RunFlow.tla",
+    ".agents/hooks/safety-gate.mjs",
+    ".agents/hooks.json",
+  ])
+    assert.equal(classifyAffected([file]).node, true, file);
+  for (const file of ["agents/hooks.json", "docs/.agents/x.md"])
+    assert.equal(classifyAffected([file]).node, false, file);
 });
 
 test("browser proof change triggers web build and node tests without godot", () => {
@@ -235,6 +289,7 @@ test("the selector job's sparse checkout holds every module the selector imports
     "changes",
   );
   assert.ok(listed.includes("scripts/ci"), listed.join(", "));
+  assert.ok(listed.includes(CITATION_CASE), listed.join(", "));
   const reached = new Set();
   const visit = (file) => {
     if (reached.has(file)) return;
