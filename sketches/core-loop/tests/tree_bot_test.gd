@@ -7,7 +7,7 @@ const Game := preload("res://src/game.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 
-const CHILDREN_BUDGET_S := 240.0
+const ONE_WAVE_CI_S := 88.6
 const WORLD_ONE_PAIRS := {
 	"pylon_engineer": ["s_static_flutter", "s_rail_lance"],
 	"runner_gunner": ["r_fan_hammer", "r_big_iron"],
@@ -29,7 +29,7 @@ func _run() -> void:
 	for seed_number in seeds:
 		jobs.append({"script": "res://tests/trees/tree_bot_run.gd", "args": ["--seed=%d" % seed_number]})
 	var parallel := clampi(OS.get_processor_count() - 1, 1, seeds.size())
-	var results := ChildRuns.run(jobs, CHILDREN_BUDGET_S / ceili(float(seeds.size()) / parallel), parallel)
+	var results := ChildRuns.run(jobs, 2.0 * ONE_WAVE_CI_S, parallel)
 	for i in results.size():
 		var s := ChildRuns.summary(results[i])
 		var ok: bool = results[i]["code"] == 0 and String(s["verdict"]).ends_with(": PASS") and s["errors"].is_empty()

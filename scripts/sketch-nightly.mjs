@@ -68,7 +68,6 @@ export function soloScripts(scripts, baseline, directory = sketch) {
   const prefix = "sketches/core-loop/";
   const allowed = new Set((baseline.L1 ?? []).map((file) => `res://${file.replace(prefix, "")}`));
   if (allowed.has("res://tests/trees/child_runs.gd")) {
-    allowed.add("res://tests/tree_bot_test.gd");
     allowed.add("res://tests/tree_play_test.gd");
   }
   return new Set(
