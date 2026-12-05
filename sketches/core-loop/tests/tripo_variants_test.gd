@@ -5,6 +5,7 @@ const EnemyCasting := preload("res://src/combat/enemy_casting.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
+const T := preload("res://tests/support/t.gd")
 
 const PAIRS := {
 	"res://assets/models/world_one/enemy_chaser.glb": {"tris": 3400, "draws": 5},
@@ -37,17 +38,11 @@ const PAIRS := {
 	"res://assets/models/park/props/flume/sluice_shed_a_lod2.glb": {"tris": -1, "draws": -1},
 }
 
-var failures := 0
+var _t := T.new("tripo_variants_test")
 
 
 func _initialize() -> void:
 	call_deferred("_run")
-
-
-func _check(ok: bool, label: String) -> void:
-	if not ok:
-		failures += 1
-	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
 
 
 func _shape(node: Node) -> Dictionary:
@@ -111,15 +106,15 @@ func _cast_tris(parts: Array) -> int:
 func _check_accept(authored: String) -> void:
 	var sibling := authored.get_basename() + "_tripo.glb"
 	ModelVariants.set_rejected({sibling: "test"})
-	_check(ModelVariants.path(authored) == authored, "a rejected sibling stays out with the switch on")
-	_check(ModelVariants.only(sibling) == "", "a rejected part shape stays out with the switch on")
+	_t.check("a rejected sibling stays out with the switch on", ModelVariants.path(authored) == authored)
+	_t.check("a rejected part shape stays out with the switch on", ModelVariants.only(sibling) == "")
 	ModelVariants.set_enabled(true, true)
-	_check(ModelVariants.path(authored) == sibling, "--models=tripo-all loads a rejected sibling")
-	_check(ModelVariants.only(sibling) == sibling, "--models=tripo-all loads a rejected part shape")
+	_t.check("--models=tripo-all loads a rejected sibling", ModelVariants.path(authored) == sibling)
+	_t.check("--models=tripo-all loads a rejected part shape", ModelVariants.only(sibling) == sibling)
 	ModelVariants.set_rejected()
 	ModelVariants.set_enabled(true)
-	_check(ModelVariants._rejected == ModelVariants.REJECTED and ModelVariants.accepted(sibling) == (not ModelVariants.REJECTED.has(sibling)),
-		"the real list is back after the test")
+	_t.check("the real list is back after the test",
+		ModelVariants._rejected == ModelVariants.REJECTED and ModelVariants.accepted(sibling) == (not ModelVariants.REJECTED.has(sibling)))
 	var rows := 0
 	var said := {}
 	var dir := DirAccess.open("res://assets/registry.d")
@@ -132,36 +127,36 @@ func _check_accept(authored: String) -> void:
 			if not path.ends_with("_tripo.glb"):
 				continue
 			rows += 1
-			_check(row.has("accepted") and row["accepted"] is bool, "%s says whether it is accepted" % path.get_file())
+			_t.check("%s says whether it is accepted" % path.get_file(), row.has("accepted") and row["accepted"] is bool)
 			if row.get("accepted") == false:
 				said[path] = String(row.get("accepted_why", ""))
-				_check(said[path] != "", "%s gives the reason it is rejected" % path.get_file())
-	_check(rows >= 74, "%d Tripo rows read from the registry (at least 74)" % rows)
+				_t.check("%s gives the reason it is rejected" % path.get_file(), said[path] != "")
+	_t.check("%d Tripo rows read from the registry (at least 74)" % rows, rows >= 74)
 	var listed: Array = ModelVariants.REJECTED.keys()
 	var from_rows: Array = said.keys()
 	listed.sort()
 	from_rows.sort()
-	_check(listed == from_rows, "ModelVariants.REJECTED %s matches the rejected registry rows %s" % [listed, from_rows])
+	_t.check("ModelVariants.REJECTED %s matches the rejected registry rows %s" % [listed, from_rows], listed == from_rows)
 
 
 func _run() -> void:
 	ModelVariants.set_enabled(false)
 	for authored in PAIRS:
-		_check(ModelVariants.path(authored) == authored, "switch off keeps %s" % authored.get_file())
+		_t.check("switch off keeps %s" % authored.get_file(), ModelVariants.path(authored) == authored)
 	ModelVariants.set_enabled(true)
-	_check(ModelVariants.path("res://assets/models/camp/camp_bench.glb") == "res://assets/models/camp/camp_bench.glb",
-		"switch on keeps a model that has no sibling")
+	_t.check("switch on keeps a model that has no sibling",
+		ModelVariants.path("res://assets/models/camp/camp_bench.glb") == "res://assets/models/camp/camp_bench.glb")
 	for authored in PAIRS:
 		var alt := ModelVariants.path(authored)
 		var sibling: String = authored.get_basename() + "_tripo.glb"
 		if not ModelVariants.accepted(sibling):
-			_check(alt == authored, "switch on keeps the authored %s, its sibling is rejected" % authored.get_file())
+			_t.check("switch on keeps the authored %s, its sibling is rejected" % authored.get_file(), alt == authored)
 			alt = sibling
 		else:
-			_check(alt == sibling, "switch on picks %s" % alt.get_file())
+			_t.check("switch on picks %s" % alt.get_file(), alt == sibling)
 		var a_scene := load(authored) as PackedScene
 		var t_scene := load(alt) as PackedScene
-		_check(a_scene != null and t_scene != null, "%s and its sibling load" % authored.get_file())
+		_t.check("%s and its sibling load" % authored.get_file(), a_scene != null and t_scene != null)
 		if a_scene == null or t_scene == null:
 			continue
 		var a_node := a_scene.instantiate()
@@ -172,35 +167,35 @@ func _run() -> void:
 		for n in a.names:
 			if not t.names.has(n):
 				missing.append(n)
-		_check(missing.is_empty(), "%s sibling keeps every node and socket name (missing %s)" % [authored.get_file(), missing])
+		_t.check("%s sibling keeps every node and socket name (missing %s)" % [authored.get_file(), missing], missing.is_empty())
 		var slot_diff := []
 		for n in a.slots:
 			if t.slots.has(n) and t.slots[n] != a.slots[n]:
 				slot_diff.append("%s %s vs %s" % [n, t.slots[n], a.slots[n]])
-		_check(slot_diff.is_empty(), "%s sibling keeps each part's material slots %s" % [authored.get_file(), slot_diff])
+		_t.check("%s sibling keeps each part's material slots %s" % [authored.get_file(), slot_diff], slot_diff.is_empty())
 		var cap: Dictionary = PAIRS[authored].duplicate()
 		if cap.tris < 0:
 			cap.tris = a.tris
 		if cap.draws < 0:
 			cap.draws = a.draws
-		_check(t.tris <= cap.tris, "%s sibling triangles %d <= %d (authored %d)" % [authored.get_file(), t.tris, cap.tris, a.tris])
-		_check(t.draws <= cap.draws, "%s sibling draws %d <= %d (authored %d)" % [authored.get_file(), t.draws, cap.draws, a.draws])
+		_t.check("%s sibling triangles %d <= %d (authored %d)" % [authored.get_file(), t.tris, cap.tris, a.tris], t.tris <= cap.tris)
+		_t.check("%s sibling draws %d <= %d (authored %d)" % [authored.get_file(), t.draws, cap.draws, a.draws], t.draws <= cap.draws)
 		a_node.free()
 		t_node.free()
-	_check(PAIRS.size() == 28, "28 authored-sibling pairs checked (%d)" % PAIRS.size())
+	_t.check("28 authored-sibling pairs checked (%d)" % PAIRS.size(), PAIRS.size() == 28)
 	var tender := "res://assets/models/world_one/enemy_boom_tender.glb"
-	_check(_cast_tris(EnemyCasting.parts(tender, "tripo_test", true)) == _shape_of(ModelVariants.path(tender)).tris,
-		"EnemyCasting.parts loads the boom tender sibling with the switch on")
+	_t.check("EnemyCasting.parts loads the boom tender sibling with the switch on",
+		_cast_tris(EnemyCasting.parts(tender, "tripo_test", true)) == _shape_of(ModelVariants.path(tender)).tris)
 	var shed := "res://assets/models/park/props/dam/gate_wheelhouse_a.glb"
 	ParkProps.release_shared()
-	_check(_mesh_tris(ParkProps._mesh(shed)) == _shape_of(ModelVariants.path(shed)).tris,
-		"park_props loads the wheelhouse sibling with the switch on")
+	_t.check("park_props loads the wheelhouse sibling with the switch on",
+		_mesh_tris(ParkProps._mesh(shed)) == _shape_of(ModelVariants.path(shed)).tris)
 	ParkProps.release_shared()
 	_check_accept(tender)
 	ModelVariants.set_enabled(false)
-	_check(_cast_tris(EnemyCasting.parts(tender, "tripo_test", true)) == _shape_of(tender).tris,
-		"EnemyCasting.parts loads the authored boom tender with the switch off")
-	_check(_mesh_tris(ParkProps._mesh(shed)) == _shape_of(shed).tris, "park_props loads the authored wheelhouse with the switch off")
+	_t.check("EnemyCasting.parts loads the authored boom tender with the switch off",
+		_cast_tris(EnemyCasting.parts(tender, "tripo_test", true)) == _shape_of(tender).tris)
+	_t.check("park_props loads the authored wheelhouse with the switch off", _mesh_tris(ParkProps._mesh(shed)) == _shape_of(shed).tris)
 	ParkProps.release_shared()
 	_check_parts()
 	_check_pilots()
@@ -209,8 +204,7 @@ func _run() -> void:
 	_check_tells()
 	_check_bodies()
 	_check_stand_ins()
-	print("tripo_variants_test: %s" % ("PASS" if failures == 0 else "FAIL (%d)" % failures))
-	quit(1 if failures > 0 else 0)
+	quit(_t.verdict())
 
 
 func _check_parts() -> void:
@@ -224,7 +218,7 @@ func _check_parts() -> void:
 		ModelVariants.set_enabled(true, true)
 		var piece: Node3D = acc._piece(id)
 		var own := piece.get_node_or_null("Own") as MeshInstance3D
-		_check(own != null and own.material_override != null, "%s shows its own shape with the switch on" % id)
+		_t.check("%s shows its own shape with the switch on" % id, own != null and own.material_override != null)
 		ModelVariants.set_enabled(false)
 		var plain_piece: Node3D = acc._piece(id)
 		ModelVariants.set_enabled(true)
@@ -234,25 +228,25 @@ func _check_parts() -> void:
 				if String(child.name).begins_with("Foot_"):
 					out.append(String(child.name))
 			return out
-		_check(feet.call(piece) == feet.call(plain_piece), "%s stands on the same tier foot as its primitive (%s)" % [id, feet.call(piece)])
+		_t.check("%s stands on the same tier foot as its primitive (%s)" % [id, feet.call(piece)], feet.call(piece) == feet.call(plain_piece))
 		var rarity_mat := own.material_override as StandardMaterial3D if own != null else null
 		var want: Color = Accretion.RARITY_COLORS.get(Accretion.ItemGen.resolve_rarity(Accretion.Parts.def(id).rarity), Color.BLACK)
-		_check(rarity_mat != null and rarity_mat.albedo_color.is_equal_approx(want), "%s shape wears its rarity colour" % id)
+		_t.check("%s shape wears its rarity colour" % id, rarity_mat != null and rarity_mat.albedo_color.is_equal_approx(want))
 		plain_piece.free()
 		if own != null:
 			var box := own.mesh.get_aabb()
-			_check(_mesh_tris(own.mesh) <= 1000, "%s shape is at most 1,000 triangles (%d)" % [id, _mesh_tris(own.mesh)])
-			_check(box.position.y > -0.01 and box.end.y <= 0.66 and maxf(box.size.x, box.size.z) <= 0.61,
-				"%s shape stands on the origin inside the part box (%s)" % [id, box.size])
-			_check(own.mesh.get_surface_count() == 1, "%s shape is one draw" % id)
+			_t.check("%s shape is at most 1,000 triangles (%d)" % [id, _mesh_tris(own.mesh)], _mesh_tris(own.mesh) <= 1000)
+			_t.check("%s shape stands on the origin inside the part box (%s)" % [id, box.size],
+				box.position.y > -0.01 and box.end.y <= 0.66 and maxf(box.size.x, box.size.z) <= 0.61)
+			_t.check("%s shape is one draw" % id, own.mesh.get_surface_count() == 1)
 		piece.free()
 		ModelVariants.set_enabled(false)
 		piece = acc._piece(id)
-		_check(piece.get_node_or_null("Own") == null and piece.get_child_count() > 0, "%s draws its family primitive with the switch off" % id)
+		_t.check("%s draws its family primitive with the switch off" % id, piece.get_node_or_null("Own") == null and piece.get_child_count() > 0)
 		piece.free()
 	ModelVariants.set_enabled(true)
 	var plain: Node3D = acc._piece("admirals_crest")
-	_check(plain.get_node_or_null("Own") == null and plain.get_child_count() > 0, "a part with no Tripo file keeps its family primitive with the switch on")
+	_t.check("a part with no Tripo file keeps its family primitive with the switch on", plain.get_node_or_null("Own") == null and plain.get_child_count() > 0)
 	plain.free()
 	ModelVariants.set_enabled(false)
 	acc.free()
@@ -269,14 +263,14 @@ const PILOT_SIBLINGS := [
 
 
 func _check_pilots() -> void:
-	_check(PILOT_SIBLINGS.size() == 6, "six pilot siblings (%d)" % PILOT_SIBLINGS.size())
+	_t.check("six pilot siblings (%d)" % PILOT_SIBLINGS.size(), PILOT_SIBLINGS.size() == 6)
 	for authored in PILOT_SIBLINGS:
 		var stem := String(authored).get_file()
 		ModelVariants.set_enabled(false)
-		_check(ModelVariants.path(authored) == authored, "switch off keeps %s" % stem)
+		_t.check("switch off keeps %s" % stem, ModelVariants.path(authored) == authored)
 		ModelVariants.set_enabled(true, true)
 		var alt := ModelVariants.path(authored)
-		_check(alt != authored, "switch on swaps %s for its sibling" % stem)
+		_t.check("switch on swaps %s for its sibling" % stem, alt != authored)
 		var old := (load(authored) as PackedScene).instantiate()
 		var new := (load(alt) as PackedScene).instantiate()
 		var bones := func(root: Node) -> Array:
@@ -293,9 +287,9 @@ func _check_pilots() -> void:
 			out.sort()
 			return out
 		var new_bones: Array = bones.call(new)
-		_check(new_bones.size() == 25 and new_bones == bones.call(old), "%s sibling keeps the 25 bones (%d)" % [stem, new_bones.size()])
+		_t.check("%s sibling keeps the 25 bones (%d)" % [stem, new_bones.size()], new_bones.size() == 25 and new_bones == bones.call(old))
 		var new_clips: Array = clips.call(new)
-		_check(not new_clips.is_empty() and new_clips == clips.call(old), "%s sibling keeps every clip (%d)" % [stem, new_clips.size()])
+		_t.check("%s sibling keeps every clip (%d)" % [stem, new_clips.size()], not new_clips.is_empty() and new_clips == clips.call(old))
 		var skinned := []
 		var authored_names := []
 		for mi in old.find_children("*", "MeshInstance3D", true, false):
@@ -316,14 +310,14 @@ func _check_pilots() -> void:
 			box = part.get_aabb() if skinned.is_empty() else box.merge(part.get_aabb())
 			skinned.append(mi)
 		var body := new.find_child("Pilot", true, false) as MeshInstance3D
-		_check(body != null and skinned.has(body) and strangers.is_empty(), "%s sibling has a skinned Pilot mesh and no skinned mesh the authored model lacks (%s)" % [stem, strangers])
+		_t.check("%s sibling has a skinned Pilot mesh and no skinned mesh the authored model lacks (%s)" % [stem, strangers], body != null and skinned.has(body) and strangers.is_empty())
 		if body != null:
-			_check(tris <= 10000, "%s sibling is at most 10,000 triangles (%d)" % [stem, tris])
-			_check(draws_ok, "%s sibling is one draw a mesh (%d)" % [stem, skinned.size()])
+			_t.check("%s sibling is at most 10,000 triangles (%d)" % [stem, tris], tris <= 10000)
+			_t.check("%s sibling is one draw a mesh (%d)" % [stem, skinned.size()], draws_ok)
 			var slot := body.mesh.surface_get_material(0)
-			_check(slot != null and slot.resource_name == "pilot", "%s sibling wears the pilot material slot (%s)" % [stem, slot.resource_name if slot != null else "none"])
-			_check(box.end.y <= 0.575 and box.position.y >= -0.595 and maxf(absf(box.position.x), absf(box.end.x)) <= 0.435 and box.position.z >= -0.585,
-				"%s sibling rests inside the cockpit limits (%s to %s)" % [stem, box.position, box.end])
+			_t.check("%s sibling wears the pilot material slot (%s)" % [stem, slot.resource_name if slot != null else "none"], slot != null and slot.resource_name == "pilot")
+			_t.check("%s sibling rests inside the cockpit limits (%s to %s)" % [stem, box.position, box.end],
+				box.end.y <= 0.575 and box.position.y >= -0.595 and maxf(absf(box.position.x), absf(box.end.x)) <= 0.435 and box.position.z >= -0.585)
 		old.free()
 		new.free()
 	ModelVariants.set_enabled(false)
@@ -347,41 +341,41 @@ func _check_head_outfits() -> void:
 			var mounts := hero.fit_outfit_scene(rig, row.outfit, {})
 			await process_frame
 			var worn := mounts[0].find_child(row.mesh, true, false) as MeshInstance3D if not mounts.is_empty() else null
-			_check(worn != null, "%s%s wears its head outfit" % [row.pilot, suffix])
+			_t.check("%s%s wears its head outfit" % [row.pilot, suffix], worn != null)
 			if worn != null:
 				boxes[suffix] = worn.global_transform * worn.get_aabb()
 			var mark := rig.find_child("MountFit_head", true, false) as Node3D
 			if suffix == "_tripo":
-				_check((mark != null) == bool(row.fit), "%s sibling %s MountFit_head node" % [row.pilot, "carries a" if row.fit else "has no"])
+				_t.check("%s sibling %s MountFit_head node" % [row.pilot, "carries a" if row.fit else "has no"], (mark != null) == bool(row.fit))
 				if mark != null:
 					var sizes := mark.transform.basis.get_scale()
 					scale = sizes.y
-					_check(absf(sizes.x - sizes.y) < 0.005 * sizes.y and absf(sizes.z - sizes.y) < 0.005 * sizes.y, "%s sibling's MountFit_head node is one size on every axis (%s)" % [row.pilot, sizes])
+					_t.check("%s sibling's MountFit_head node is one size on every axis (%s)" % [row.pilot, sizes], absf(sizes.x - sizes.y) < 0.005 * sizes.y and absf(sizes.z - sizes.y) < 0.005 * sizes.y)
 				var cap := rig.find_child("Cap", true, false) as MeshInstance3D
 				if row.pilot == "tarn":
-					_check(cap != null and cap.layers == 0, "the Steady Cap hides the sibling's modelled Cap")
+					_t.check("the Steady Cap hides the sibling's modelled Cap", cap != null and cap.layers == 0)
 					if cap != null and worn != null:
 						var under: AABB = cap.global_transform * cap.get_aabb()
 						var over: AABB = boxes[suffix]
-						_check(over.grow(0.01).encloses(AABB(Vector3(under.position.x, over.position.y, under.position.z), Vector3(under.size.x, 0.0, under.size.z))),
-							"the Steady Cap covers where the modelled Cap sat (cap %s, steady %s)" % [under, over])
-						_check(over.end.y > under.end.y - 0.01 and over.end.y < under.end.y + 0.03,
-							"the Steady Cap's crown sits at the modelled Cap's crown, neither sunk nor floating (cap top %.3f, steady top %.3f)" % [under.end.y, over.end.y])
+						_t.check("the Steady Cap covers where the modelled Cap sat (cap %s, steady %s)" % [under, over],
+							over.grow(0.01).encloses(AABB(Vector3(under.position.x, over.position.y, under.position.z), Vector3(under.size.x, 0.0, under.size.z))))
+						_t.check("the Steady Cap's crown sits at the modelled Cap's crown, neither sunk nor floating (cap top %.3f, steady top %.3f)" % [under.end.y, over.end.y],
+							over.end.y > under.end.y - 0.01 and over.end.y < under.end.y + 0.03)
 				if row.pilot == "tally" and worn != null:
 					var skin := rig.find_child("Pilot", true, false) as MeshInstance3D
 					var body: AABB = skin.global_transform * skin.get_aabb()
 					var shade: AABB = boxes[suffix]
-					_check(shade.position.z < body.position.z + 0.14 and shade.position.y > 0.3,
-						"the Eyeshade's brim reaches the front of the sibling's head, above the glasses (front %.3f, body front %.3f, height %.3f)" % [shade.position.z, body.position.z, shade.position.y])
+					_t.check("the Eyeshade's brim reaches the front of the sibling's head, above the glasses (front %.3f, body front %.3f, height %.3f)" % [shade.position.z, body.position.z, shade.position.y],
+						shade.position.z < body.position.z + 0.14 and shade.position.y > 0.3)
 			hero.remove_outfit(rig)
 			rig.queue_free()
 			hero.free()
 		if boxes.size() == 2:
 			var ratio: float = (boxes["_tripo"] as AABB).size.x / (boxes[""] as AABB).size.x
 			if row.fit:
-				_check(scale > 1.05 and absf(ratio - scale) < 0.05 * scale, "%s's head outfit grows by the node's size (%.2f, node %.2f)" % [row.pilot, ratio, scale])
+				_t.check("%s's head outfit grows by the node's size (%.2f, node %.2f)" % [row.pilot, ratio, scale], scale > 1.05 and absf(ratio - scale) < 0.05 * scale)
 			else:
-				_check((boxes["_tripo"] as AABB).is_equal_approx(boxes[""]), "%s's head outfit mounts as on the authored pilot" % row.pilot)
+				_t.check("%s's head outfit mounts as on the authored pilot" % row.pilot, (boxes["_tripo"] as AABB).is_equal_approx(boxes[""]))
 
 
 const TELLS := [
@@ -411,7 +405,7 @@ func _check_tells() -> void:
 	for row in TELLS:
 		var authored := _part_reach(row[0], row[1])
 		var sibling := _part_reach((row[0] as String).replace(".glb", "_tripo.glb"), row[1])
-		_check(authored > 0.0 and sibling >= 0.98 * authored, "%s on the sibling reaches as far as the authored one (%.3f, authored %.3f)" % [row[1], sibling, authored])
+		_t.check("%s on the sibling reaches as far as the authored one (%.3f, authored %.3f)" % [row[1], sibling, authored], authored > 0.0 and sibling >= 0.98 * authored)
 
 
 const BODIES := [
@@ -496,20 +490,20 @@ func _part_seen(path: String, part: String) -> float:
 
 
 func _check_bodies() -> void:
-	_check(BODIES.size() == 3, "3 crew bodies checked for brightness (%d)" % BODIES.size())
+	_t.check("3 crew bodies checked for brightness (%d)" % BODIES.size(), BODIES.size() == 3)
 	for row in BODIES:
 		var twin := (row[0] as String).replace(".glb", "_tripo.glb")
 		var authored := _part_brightness(row[0], row[1])
 		var sibling := _part_brightness(twin, row[1])
-		_check(authored > 0.0 and sibling >= 0.95 * authored, "%s on the sibling is as bright as the authored one (%.3f, authored %.3f)" % [row[1], sibling, authored])
+		_t.check("%s on the sibling is as bright as the authored one (%.3f, authored %.3f)" % [row[1], sibling, authored], authored > 0.0 and sibling >= 0.95 * authored)
 		var seen_authored := _part_seen(row[0], row[1])
 		var seen := _part_seen(twin, row[1])
-		_check(seen_authored > 0.0 and seen >= SEEN_FLOOR * seen_authored,
-			"%s on the sibling sends the chase camera at least %.2f of the authored body's light from its worst side (%.2f, authored %.2f)" % [row[1], SEEN_FLOOR, seen, seen_authored])
+		_t.check("%s on the sibling sends the chase camera at least %.2f of the authored body's light from its worst side (%.2f, authored %.2f)" % [row[1], SEEN_FLOOR, seen, seen_authored],
+			seen_authored > 0.0 and seen >= SEEN_FLOOR * seen_authored)
 		var lit_authored := _part_bake(row[0], row[1])
 		var lit := _part_bake(twin, row[1])
-		_check(lit_authored > 0.0 and lit >= 0.8 * lit_authored,
-			"%s on the sibling is no deeper in baked shadow than the authored one (worst surface %.2f out of shadow, authored %.2f)" % [row[1], lit, lit_authored])
+		_t.check("%s on the sibling is no deeper in baked shadow than the authored one (worst surface %.2f out of shadow, authored %.2f)" % [row[1], lit, lit_authored],
+			lit_authored > 0.0 and lit >= 0.8 * lit_authored)
 
 
 func _part_bake(path: String, part: String) -> float:
@@ -541,29 +535,29 @@ func _check_stand_ins() -> void:
 	var tent_b: Array = dam["kinds"]["survey_tent"]["variants"]["b"]["lod"]
 	ModelVariants.set_rejected({})
 	ModelVariants.set_enabled(false)
-	_check(ParkProps._lod_paths(flume, {"kind": "sluice_shed", "v": "b"}) == shed_b, "switch off: a variant b sluice shed draws its own model")
+	_t.check("switch off: a variant b sluice shed draws its own model", ParkProps._lod_paths(flume, {"kind": "sluice_shed", "v": "b"}) == shed_b)
 	ParkProps.release_shared()
 	var authored_tris := _mesh_tris(ParkProps._mesh(ParkProps._lod_paths(flume, {"kind": "sluice_shed", "v": "b"})[0]))
 	ModelVariants.set_enabled(true)
 	ParkProps.release_shared()
 	for v in ["a", "b", "c"]:
 		var lods: Array = ParkProps._lod_paths(flume, {"kind": "sluice_shed", "v": v})
-		_check(lods == shed_a, "switch on: a variant %s sluice shed draws variant a's models" % v)
+		_t.check("switch on: a variant %s sluice shed draws variant a's models" % v, lods == shed_a)
 		var tris := _mesh_tris(ParkProps._mesh(lods[0]))
-		_check(tris == _shape_of(ModelVariants.path(shed_a[0])).tris and (v == "a" or tris != authored_tris),
-			"switch on: the variant %s sluice shed's mesh is the generated one (%d triangles, authored b %d)" % [v, tris, authored_tris])
-	_check(ParkProps._lod_paths(dam, {"kind": "survey_tent", "v": "b"}) == tent_b, "switch on: the low survey tent b keeps its own model, variant a is too tall to stand in")
+		_t.check("switch on: the variant %s sluice shed's mesh is the generated one (%d triangles, authored b %d)" % [v, tris, authored_tris],
+			tris == _shape_of(ModelVariants.path(shed_a[0])).tris and (v == "a" or tris != authored_tris))
+	_t.check("switch on: the low survey tent b keeps its own model, variant a is too tall to stand in", ParkProps._lod_paths(dam, {"kind": "survey_tent", "v": "b"}) == tent_b)
 	ModelVariants.set_rejected({ModelVariants.path(shed_a[0]): "test"})
-	_check(ParkProps._lod_paths(flume, {"kind": "sluice_shed", "v": "b"}) == shed_b, "a rejected sibling does not stand in for its sisters")
+	_t.check("a rejected sibling does not stand in for its sisters", ParkProps._lod_paths(flume, {"kind": "sluice_shed", "v": "b"}) == shed_b)
 	ModelVariants.set_rejected({ModelVariants.path(shed_a[2]): "test"})
-	_check(ParkProps._lod_paths(flume, {"kind": "sluice_shed", "v": "b"}) == shed_b and ParkProps._lod_paths(flume, {"kind": "sluice_shed", "v": "a"}) == shed_a,
-		"a sister with one far detail level rejected does not stand in")
+	_t.check("a sister with one far detail level rejected does not stand in",
+		ParkProps._lod_paths(flume, {"kind": "sluice_shed", "v": "b"}) == shed_b and ParkProps._lod_paths(flume, {"kind": "sluice_shed", "v": "a"}) == shed_a)
 	ModelVariants.set_rejected({})
-	_check(ParkProps._lod_paths(flume, {"kind": "sluice_shed", "v": "b"}) == shed_a, "the kept answer is dropped when the rejected list changes back")
+	_t.check("the kept answer is dropped when the rejected list changes back", ParkProps._lod_paths(flume, {"kind": "sluice_shed", "v": "b"}) == shed_a)
 	var wide := {"a": {"lod": shed_a, "radius": 6.0, "height": 5.0}, "b": {"lod": shed_b, "radius": 5.0, "height": 5.0}}
-	_check(ParkProps._find_stand_in(wide, "b") == shed_b, "a sister 1.2 times as wide does not stand in")
+	_t.check("a sister 1.2 times as wide does not stand in", ParkProps._find_stand_in(wide, "b") == shed_b)
 	wide["a"]["radius"] = 5.25
-	_check(ParkProps._find_stand_in(wide, "b") == shed_a, "a sister 1.05 times as wide stands in")
+	_t.check("a sister 1.05 times as wide stands in", ParkProps._find_stand_in(wide, "b") == shed_a)
 	ModelVariants.set_rejected()
 	var shed_rejected := false
 	for lod in shed_a:
@@ -572,7 +566,7 @@ func _check_stand_ins() -> void:
 		var kept := true
 		for v in ["a", "b", "c"]:
 			kept = kept and ParkProps._lod_paths(flume, {"kind": "sluice_shed", "v": v}) == flume["kinds"]["sluice_shed"]["variants"][v]["lod"]
-		_check(kept, "with the shipped rejected list, no sluice shed variant draws another variant's model")
+		_t.check("with the shipped rejected list, no sluice shed variant draws another variant's model", kept)
 	ParkProps.release_shared()
 	ModelVariants.set_enabled(false)
 
@@ -608,28 +602,28 @@ func _check_poi_props() -> void:
 		var tris := []
 		for suffix in (["", "_lod1", "_lod2"] if row[3] else [""]):
 			var scene := load("res://assets/models/world_one/%s%s.glb" % [row[0], suffix]) as PackedScene
-			_check(scene != null, "%s%s loads" % [row[0], suffix])
+			_t.check("%s%s loads" % [row[0], suffix], scene != null)
 			if scene == null:
 				continue
 			var node := scene.instantiate()
 			var meshes := node.find_children("*", "MeshInstance3D", true, false)
-			_check(meshes.size() == 1 and (meshes[0] as MeshInstance3D).mesh.get_surface_count() == 1, "%s%s is one mesh and one draw" % [row[0], suffix])
+			_t.check("%s%s is one mesh and one draw" % [row[0], suffix], meshes.size() == 1 and (meshes[0] as MeshInstance3D).mesh.get_surface_count() == 1)
 			if meshes.size() == 1:
 				var mi := meshes[0] as MeshInstance3D
 				var arrays := mi.mesh.surface_get_arrays(0)
-				_check(arrays[Mesh.ARRAY_COLOR] != null and (arrays[Mesh.ARRAY_COLOR] as PackedColorArray).size() > 0, "%s%s carries vertex colours" % [row[0], suffix])
-				_check(arrays[Mesh.ARRAY_TEX_UV] == null, "%s%s ships no texture coordinates" % [row[0], suffix])
+				_t.check("%s%s carries vertex colours" % [row[0], suffix], arrays[Mesh.ARRAY_COLOR] != null and (arrays[Mesh.ARRAY_COLOR] as PackedColorArray).size() > 0)
+				_t.check("%s%s ships no texture coordinates" % [row[0], suffix], arrays[Mesh.ARRAY_TEX_UV] == null)
 				var box: AABB = _to_root(mi, node) * mi.mesh.get_aabb()
 				tris.append(_mesh_tris(mi.mesh))
 				if suffix == "":
 					var mid := box.get_center()
 					if row.size() > 4 and row[4]:
-						_check(mid.length() < 0.1 and absf(mid.y) < 0.04, "%s turns about its centre (%.3f from its origin)" % [row[0], mid.length()])
+						_t.check("%s turns about its centre (%.3f from its origin)" % [row[0], mid.length()], mid.length() < 0.1 and absf(mid.y) < 0.04)
 					else:
-						_check(absf(box.position.y) < 0.02 and (not row[3] or (absf(mid.x) < 0.05 and absf(mid.z) < 0.05)), "%s stands on its origin (base %.3f, centre %.3f, %.3f)" % [row[0], box.position.y, mid.x, mid.z])
-					_check(absf(box.size.y - row[1]) < 0.1 and absf(maxf(box.size.x, box.size.z) - row[2]) < 0.1,
-						"%s is the planned size (%.2f tall, %.2f across)" % [row[0], box.size.y, maxf(box.size.x, box.size.z)])
+						_t.check("%s stands on its origin (base %.3f, centre %.3f, %.3f)" % [row[0], box.position.y, mid.x, mid.z], absf(box.position.y) < 0.02 and (not row[3] or (absf(mid.x) < 0.05 and absf(mid.z) < 0.05)))
+					_t.check("%s is the planned size (%.2f tall, %.2f across)" % [row[0], box.size.y, maxf(box.size.x, box.size.z)],
+						absf(box.size.y - row[1]) < 0.1 and absf(maxf(box.size.x, box.size.z) - row[2]) < 0.1)
 			node.free()
 		if row[3] and tris.size() == 3:
-			_check(tris[0] > tris[1] and tris[1] > tris[2], "%s LOD files step down (%s)" % [row[0], tris])
+			_t.check("%s LOD files step down (%s)" % [row[0], tris], tris[0] > tris[1] and tris[1] > tris[2])
 

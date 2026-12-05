@@ -6,14 +6,9 @@ const UiProfile := preload("res://src/ui/ui_profile.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
 const SafeStore := preload("res://src/core/safe_store.gd")
 const Ceremony := preload("res://src/presentation/reward_ceremony.gd")
+const T := preload("res://tests/support/t.gd")
 
-var _fails := 0
-
-
-func _check(ok: bool, what: String) -> void:
-	if not ok:
-		_fails += 1
-		print("[%s] -> FAIL" % what)
+var _t := T.new("persistence_truncation_test")
 
 
 func _write(path: String, text: String) -> void:
@@ -32,12 +27,12 @@ func _bad_copies(dir: String, file: String) -> Array:
 
 func _expect_kept(dir: String, file: String, original: String, label: String) -> void:
 	var bad := _bad_copies(dir, file)
-	_check(bad.size() == 1, "%s: one .bad copy kept (got %d)" % [label, bad.size()])
+	_t.check("%s: one .bad copy kept (got %d)" % [label, bad.size()], bad.size() == 1)
 	if bad.size() == 1:
-		_check(FileAccess.get_file_as_string(bad[0]) == original, "%s: .bad holds the original bytes" % label)
-	_check(JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(file))) != null, "%s: rewritten file parses" % label)
+		_t.check("%s: .bad holds the original bytes" % label, FileAccess.get_file_as_string(bad[0]) == original)
+	_t.check("%s: rewritten file parses" % label, JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(file))) != null)
 	for name in DirAccess.get_files_at(dir):
-		_check(not name.ends_with(".tmp"), "%s: no leftover temp file (%s)" % [label, name])
+		_t.check("%s: no leftover temp file (%s)" % [label, name], not name.ends_with(".tmp"))
 
 func _lock_dir(real: String) -> void:
 	OS.execute("chmod", ["555", real])
@@ -119,22 +114,22 @@ func _well_formed_kept() -> void:
 	var events = GameEvents.new()
 	var codex = Codex.new()
 	codex.setup(events, null, null, dir)
-	_check(codex._found == ["x"] and codex._discovered.has("a"), "codex: a well-formed file loads")
+	_t.check("codex: a well-formed file loads", codex._found == ["x"] and codex._discovered.has("a"))
 	codex.mark_discovered("parting_shot")
-	_check(_bad_copies(dir, "codex.json").is_empty(), "codex: a well-formed file is not quarantined")
+	_t.check("codex: a well-formed file is not quarantined", _bad_copies(dir, "codex.json").is_empty())
 	events.free()
 	codex.free()
 
 	var sdir := _fresh_dir("settings.json", '{"volumes": {"music": 0.2, "sfx": 1}, "comfort": {"shake": 0.3}}')
 	var settings = SettingsStore.new(sdir)
-	_check(is_equal_approx(float(settings.volumes.get("sfx", -1)), 1.0) and settings.comfort.has("shake"), "settings: a well-formed file loads")
-	_check(_bad_copies(sdir, "settings.json").is_empty(), "settings: a well-formed file is not quarantined")
+	_t.check("settings: a well-formed file loads", is_equal_approx(float(settings.volumes.get("sfx", -1)), 1.0) and settings.comfort.has("shake"))
+	_t.check("settings: a well-formed file is not quarantined", _bad_copies(sdir, "settings.json").is_empty())
 
 	var udir := _fresh_dir("ui-profile.json", '{"glyph_uses": {"jump": 2}, "callouts_seen": ["a"], "discoveries_seen": ["b"]}')
 	var profile = UiProfile.new(udir)
-	_check(profile.uses("jump") == 2 and profile.seen("a") and profile.discovered("b"), "ui_profile: a well-formed file loads")
+	_t.check("ui_profile: a well-formed file loads", profile.uses("jump") == 2 and profile.seen("a") and profile.discovered("b"))
 	profile.mark_seen("c")
-	_check(_bad_copies(udir, "ui-profile.json").is_empty(), "ui_profile: a well-formed file is not quarantined")
+	_t.check("ui_profile: a well-formed file is not quarantined", _bad_copies(udir, "ui-profile.json").is_empty())
 
 
 func _write_stays_atomic() -> void:
@@ -142,14 +137,14 @@ func _write_stays_atomic() -> void:
 	var path := dir.path_join("keep.json")
 	DirAccess.make_dir_recursive_absolute(SafeStore.tmp_path(path))
 	var err := SafeStore.write_atomic(path, '{"good": false, "padding": "xxxxxxxxxxxxxxxx"}')
-	_check(err != OK, "write_atomic reports an error when the temp file cannot be made")
-	_check(FileAccess.get_file_as_string(path) == '{"good": true}', "write_atomic leaves the target whole when the temp file cannot be made")
+	_t.check("write_atomic reports an error when the temp file cannot be made", err != OK)
+	_t.check("write_atomic leaves the target whole when the temp file cannot be made", FileAccess.get_file_as_string(path) == '{"good": true}')
 	DirAccess.remove_absolute(SafeStore.tmp_path(path))
 
 	var other := dir.path_join("other.json")
-	_check(SafeStore.write_atomic(other, "[1]") == OK and FileAccess.get_file_as_string(other) == "[1]", "write_atomic writes a new file")
-	_check(not FileAccess.file_exists(SafeStore.tmp_path(other)), "write_atomic leaves no temp file after a save")
-	_check(SafeStore.tmp_path(other) != other + ".tmp", "the temp name is per-process")
+	_t.check("write_atomic writes a new file", SafeStore.write_atomic(other, "[1]") == OK and FileAccess.get_file_as_string(other) == "[1]")
+	_t.check("write_atomic leaves no temp file after a save", not FileAccess.file_exists(SafeStore.tmp_path(other)))
+	_t.check("the temp name is per-process", SafeStore.tmp_path(other) != other + ".tmp")
 
 
 func _holds_bytes(dir: String, file: String, original: String) -> bool:
@@ -196,7 +191,7 @@ func _directory_at_bad() -> void:
 		DirAccess.make_dir_recursive_absolute(dir.path_join(c["file"] + ".bad"))
 		var store = c["make"].call(dir)
 		c["save"].call(store)
-		_check(_holds_bytes(dir, c["file"], "{corrupt"), "%s: a directory at .bad does not cost the unreadable file" % c["label"])
+		_t.check("%s: a directory at .bad does not cost the unreadable file" % c["label"], _holds_bytes(dir, c["file"], "{corrupt"))
 		c["free"].call(store)
 
 
@@ -209,8 +204,8 @@ func _unmovable_file_survives() -> void:
 		var store = c["make"].call(dir)
 		_unlock_dir(real)
 		c["save"].call(store)
-		_check(FileAccess.get_file_as_string(path) == "{corrupt", "%s: a file that could not be moved aside is not overwritten" % c["label"])
-		_check(not String(c["error"].call(store)).is_empty(), "%s: the refused save is recorded" % c["label"])
+		_t.check("%s: a file that could not be moved aside is not overwritten" % c["label"], FileAccess.get_file_as_string(path) == "{corrupt")
+		_t.check("%s: the refused save is recorded" % c["label"], not String(c["error"].call(store)).is_empty())
 		c["free"].call(store)
 
 
@@ -242,7 +237,7 @@ func _healthy_reload_unblocks() -> void:
 		_write(path, h["healthy"])
 		h["reload"].call(store)
 		c["save"].call(store)
-		_check(FileAccess.get_file_as_string(path).contains(h["marker"]), "%s: a load that reads a healthy file lifts the save block" % h["label"])
+		_t.check("%s: a load that reads a healthy file lifts the save block" % h["label"], FileAccess.get_file_as_string(path).contains(h["marker"]))
 		c["free"].call(store)
 
 
@@ -256,8 +251,8 @@ func _blocked_save_after_merge() -> void:
 	_lock_dir(real)
 	profile.mark_discovered("x")
 	_unlock_dir(real)
-	_check(FileAccess.get_file_as_string(path) == "{corrupt", "ui_profile: the unreadable file is untouched by a save that finds it mid-merge")
-	_check(profile.last_error.contains("could not be moved aside"), "ui_profile: a save blocked by its merge records the block (got \"%s\")" % profile.last_error)
+	_t.check("ui_profile: the unreadable file is untouched by a save that finds it mid-merge", FileAccess.get_file_as_string(path) == "{corrupt")
+	_t.check("ui_profile: a save blocked by its merge records the block (got \"%s\")" % profile.last_error, profile.last_error.contains("could not be moved aside"))
 
 
 func _save_error_survives_log_error() -> void:
@@ -266,8 +261,8 @@ func _save_error_survives_log_error() -> void:
 	var codex = Codex.new()
 	codex.setup(events, null, null, dir)
 	codex.mark_discovered("parting_shot")
-	_check(codex.last_error.contains("codex.json"), "codex: the save failure stays in last_error after the log append fails (got \"%s\")" % codex.last_error)
-	_check(str(codex.get("log_error")).contains("codex-log.ndjson"), "codex: the log failure is kept as well")
+	_t.check("codex: the save failure stays in last_error after the log append fails (got \"%s\")" % codex.last_error, codex.last_error.contains("codex.json"))
+	_t.check("codex: the log failure is kept as well", str(codex.get("log_error")).contains("codex-log.ndjson"))
 	events.free()
 	codex.free()
 
@@ -314,7 +309,7 @@ func _reload_replaces() -> void:
 		var store = c["make"].call(dir)
 		c["reload"].call(store)
 		c["reload"].call(store)
-		_check(c["state"].call(store) == c["want"], "%s: a reload replaces the in-memory state (got %s)" % [c["label"], str(c["state"].call(store))])
+		_t.check("%s: a reload replaces the in-memory state (got %s)" % [c["label"], str(c["state"].call(store))], c["state"].call(store) == c["want"])
 		c["free"].call(store)
 
 	var dir := _fresh_dir("codex.json", cases[0]["text"])
@@ -322,7 +317,7 @@ func _reload_replaces() -> void:
 	store[0]._load()
 	store[0].mark_discovered("parting_shot")
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join("codex.json")))
-	_check(saved != null and saved["found"] == ["f1"], "codex: the save after a reload writes no duplicate")
+	_t.check("codex: the save after a reload writes no duplicate", saved != null and saved["found"] == ["f1"])
 	cases[0]["free"].call(store)
 
 
@@ -388,5 +383,4 @@ func _initialize() -> void:
 		if d.begins_with("persist-trunc-%d" % OS.get_process_id()):
 			_rm_tree("user://" + d)
 
-	print("persistence_truncation_test: %s (%d fails)" % ["FAIL" if _fails > 0 else "PASS", _fails])
-	quit(1 if _fails > 0 else 0)
+	quit(_t.verdict())

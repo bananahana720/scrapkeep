@@ -6,19 +6,14 @@ const Spillway := preload("res://src/world/map_spillway.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const PinHash := preload("res://tests/support/pin_hash.gd")
-var failures := 0
+const T := preload("res://tests/support/t.gd")
+var _t := T.new("spillway_scenery_test")
 const TERRAIN_PIN := "res://tests/fixtures/pins/spillway_terrain.pin"
 const COLLIDER_PIN := "res://tests/fixtures/pins/spillway_collider.pin"
 
 
 func _initialize() -> void:
 	call_deferred("_run")
-
-
-func _check(ok: bool, label: String) -> void:
-	if not ok:
-		failures += 1
-	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
 
 
 func _run() -> void:
@@ -74,28 +69,27 @@ func _run() -> void:
 				if not outside:
 					print("OVERLAP %s triangle %d %s" % [child.name, i / 3, bounds])
 				bounds_ok = bounds_ok and outside
-	_check(bounds_ok, "all %d triangle AABBs outside stage-1 play rectangle plus 8 m apron" % checked)
-	_check(nodes_ok, "only inert mesh nodes, no collision/navigation/gameplay nodes")
-	_check(materials_ok, "depth-tested materials; only named mist alpha and lantern emission; approved rock/water shaders; shadows disabled")
-	_check(triangles > 0 and triangles <= 25000 and scenery.get_child_count() <= 20,
-		"geometry budget: %d triangles, %d single-surface batches (not measured draw calls)" % [triangles, scenery.get_child_count()])
-	_check(scenery.is_visible_in_tree(), "visible under stage 1")
+	_t.check("all %d triangle AABBs outside stage-1 play rectangle plus 8 m apron" % checked, bounds_ok)
+	_t.check("only inert mesh nodes, no collision/navigation/gameplay nodes", nodes_ok)
+	_t.check("depth-tested materials; only named mist alpha and lantern emission; approved rock/water shaders; shadows disabled", materials_ok)
+	_t.check("geometry budget: %d triangles, %d single-surface batches (not measured draw calls)" % [triangles, scenery.get_child_count()],
+		triangles > 0 and triangles <= 25000 and scenery.get_child_count() <= 20)
+	_t.check("visible under stage 1", scenery.is_visible_in_tree())
 	var trees := _check_cottonwoods(terrain.geometry_root(1), scenery)
 	terrain.use(2)
-	_check(not scenery.is_visible_in_tree() and scenery.global_position.y == -Terrain.PARK_DEPTH, "stage 2 hides and parks scenery")
-	_check(trees != null and not trees.is_visible_in_tree(), "stage 2 hides the cottonwoods with the stage root")
+	_t.check("stage 2 hides and parks scenery", not scenery.is_visible_in_tree() and scenery.global_position.y == -Terrain.PARK_DEPTH)
+	_t.check("stage 2 hides the cottonwoods with the stage root", trees != null and not trees.is_visible_in_tree())
 	terrain.use(1)
-	_check(scenery.is_visible_in_tree() and scenery.global_position == Vector3.ZERO, "stage 1 restores scenery")
+	_t.check("stage 1 restores scenery", scenery.is_visible_in_tree() and scenery.global_position == Vector3.ZERO)
 	terrain.park_all()
-	_check(not scenery.is_visible_in_tree() and not scenery.can_process(), "arena parking hides and disables scenery")
+	_t.check("arena parking hides and disables scenery", not scenery.is_visible_in_tree() and not scenery.can_process())
 	terrain.use(1)
-	_check(scenery.is_visible_in_tree(), "return from arena restores scenery")
+	_t.check("return from arena restores scenery", scenery.is_visible_in_tree())
 	_check_rim()
 	_check_shoulders()
 	_check_frozen(world)
 	world.free()
-	print("spillway_scenery_test: %s" % ("PASS" if failures == 0 else "FAIL"))
-	quit(0 if failures == 0 else 1)
+	quit(_t.verdict())
 
 
 func _check_rim() -> void:
@@ -179,16 +173,16 @@ func _check_rim() -> void:
 		if last_z[side] > -INF:
 			gully_worst = minf(gully_worst, start - last_z[side])
 		last_z[side] = crown["z"] + crown["width"] * 0.5
-	_check(inside == 0, "no rim crown vertex inside the play rectangle plus 8 m apron (%d inside of %d)" % [inside, vertex_total])
-	_check(plan.size() == 18, "18 rim crowns: three 120 m families a side, %d built" % plan.size())
-	_check(table_worst <= 0.10 and peak_worst <= 0.05 and bounds_ok, "upper rings on the crest profile within %.3f m of 0.10, no crest above the old maximum (%.3f m over), rings inside the R2 envelope" % [table_worst, peak_worst])
-	_check(form_bad == 0, "CLIFF-R3 crown form rules on the mesh (plan sections at h0 and half rise: longest run, axis share, rectangle occupancy, three arena-facing runs): %d rule failures" % form_bad)
-	_check(root_worst >= 5.0 - 0.0001 and contact_ok, "root %.2f m under the lowest footprint terrain (5 m), terrain contact continuous at 2 m spacing (%s)" % [root_worst, contact_ok])
-	_check(open_edges == 0, "every crown is a closed shell: %d open edges" % open_edges)
-	_check(step_worst <= 0.05, "flank never steps outward as it rises: worst step %.3f m" % step_worst)
-	_check(lip_worst <= 0.001, "no projecting lip past the base plane: %.3f m" % lip_worst)
-	_check(absf(gully_worst - 6.0) < 0.001, "narrowest gully between crowns %.1f m, 6 m" % gully_worst)
-	_check(budget_ok and vertex_total <= 7128 and triangle_total <= 2376, "crown set budget: %d vertices of 7128, %d triangles of 2376" % [vertex_total, triangle_total])
+	_t.check("no rim crown vertex inside the play rectangle plus 8 m apron (%d inside of %d)" % [inside, vertex_total], inside == 0)
+	_t.check("18 rim crowns: three 120 m families a side, %d built" % plan.size(), plan.size() == 18)
+	_t.check("upper rings on the crest profile within %.3f m of 0.10, no crest above the old maximum (%.3f m over), rings inside the R2 envelope" % [table_worst, peak_worst], table_worst <= 0.10 and peak_worst <= 0.05 and bounds_ok)
+	_t.check("CLIFF-R3 crown form rules on the mesh (plan sections at h0 and half rise: longest run, axis share, rectangle occupancy, three arena-facing runs): %d rule failures" % form_bad, form_bad == 0)
+	_t.check("root %.2f m under the lowest footprint terrain (5 m), terrain contact continuous at 2 m spacing (%s)" % [root_worst, contact_ok], root_worst >= 5.0 - 0.0001 and contact_ok)
+	_t.check("every crown is a closed shell: %d open edges" % open_edges, open_edges == 0)
+	_t.check("flank never steps outward as it rises: worst step %.3f m" % step_worst, step_worst <= 0.05)
+	_t.check("no projecting lip past the base plane: %.3f m" % lip_worst, lip_worst <= 0.001)
+	_t.check("narrowest gully between crowns %.1f m, 6 m" % gully_worst, absf(gully_worst - 6.0) < 0.001)
+	_t.check("crown set budget: %d vertices of 7128, %d triangles of 2376" % [vertex_total, triangle_total], budget_ok and vertex_total <= 7128 and triangle_total <= 2376)
 	var repeats := 0
 	var heights := {}
 	for side in [-1, 1]:
@@ -209,9 +203,9 @@ func _check_rim() -> void:
 					adds[crown["add"]] = true
 			if adds.size() != 3:
 				repeats += 1
-	_check(repeats == 0 and heights.size() == 3, "rim family never repeats equal-height crowns: %d repeats, adds %s" % [repeats, str(heights.keys())])
+	_t.check("rim family never repeats equal-height crowns: %d repeats, adds %s" % [repeats, str(heights.keys())], repeats == 0 and heights.size() == 3)
 	var order_ok: bool = Scenery.RIM_WEST_ORDER[2] == [0, 1, 2] and Scenery.RIM_EAST_ORDER[2] == [0, 1, 2]
-	_check(order_ok, "F2 beside the dam is C/S/H on both sides")
+	_t.check("F2 beside the dam is C/S/H on both sides", order_ok)
 	print("rim counts: crown V %d T %d" % [vertex_total, triangle_total])
 
 
@@ -456,12 +450,12 @@ func _check_shoulders() -> void:
 			for p in rings[level + 1]:
 				if not Geometry2D.is_point_in_polygon(Vector2(p.x, p.z), below_polygon):
 					lip_worst = maxf(lip_worst, _edge_distance(Vector2(p.x, p.z), below_polygon) + 0.001)
-	_check(plan.size() == 16 and triangle_total <= 16 * 96 and vertex_total <= 4608, "16 shoulder hulls replace 64 shelves: %d vertices of 4608, %d triangles of 1536" % [vertex_total, triangle_total])
-	_check(envelope_ok and apron_ok, "hulls stay inside the union of the old shelf bounds and outside the apron")
-	_check(open_edges == 0, "every shoulder hull is a closed shell: %d open edges" % open_edges)
-	_check(roots_ok and support_worst >= 2.0, "every cottonwood root sits in the hull top with %.2f m of plan support (2 m) and 0.15 m of solid" % support_worst)
-	_check(form_bad == 0, "CLIFF-R3 hull form rules on the mesh (plan sections at 35 and 70 percent of height): %d rule failures" % form_bad)
-	_check(lip_worst <= 0.001, "no shoulder level projects past the level under it: %.3f m" % lip_worst)
+	_t.check("16 shoulder hulls replace 64 shelves: %d vertices of 4608, %d triangles of 1536" % [vertex_total, triangle_total], plan.size() == 16 and triangle_total <= 16 * 96 and vertex_total <= 4608)
+	_t.check("hulls stay inside the union of the old shelf bounds and outside the apron", envelope_ok and apron_ok)
+	_t.check("every shoulder hull is a closed shell: %d open edges" % open_edges, open_edges == 0)
+	_t.check("every cottonwood root sits in the hull top with %.2f m of plan support (2 m) and 0.15 m of solid" % support_worst, roots_ok and support_worst >= 2.0)
+	_t.check("CLIFF-R3 hull form rules on the mesh (plan sections at 35 and 70 percent of height): %d rule failures" % form_bad, form_bad == 0)
+	_t.check("no shoulder level projects past the level under it: %.3f m" % lip_worst, lip_worst <= 0.001)
 	print("shoulder counts: V %d T %d" % [vertex_total, triangle_total])
 
 
@@ -476,10 +470,10 @@ func _edge_distance(p: Vector2, polygon: PackedVector2Array) -> float:
 
 
 func _check_cottonwoods(stage_root: Node3D, scenery: Node3D) -> Node3D:
-	_check(scenery.get_node_or_null("CottonwoodTrunks") == null and scenery.get_node_or_null("CottonwoodCrowns") == null,
-		"the greybox trunk and crown batches are gone from the scenery node")
+	_t.check("the greybox trunk and crown batches are gone from the scenery node",
+		scenery.get_node_or_null("CottonwoodTrunks") == null and scenery.get_node_or_null("CottonwoodCrowns") == null)
 	var group := stage_root.get_node_or_null("Cottonwoods") as Node3D
-	_check(group != null and group.get_parent() == stage_root, "the cottonwoods hang under the stage root, not the scenery node")
+	_t.check("the cottonwoods hang under the stage root, not the scenery node", group != null and group.get_parent() == stage_root)
 	if group == null:
 		return null
 	var trees := Scenery.cottonwood_trees()
@@ -509,7 +503,7 @@ func _check_cottonwoods(stage_root: Node3D, scenery: Node3D) -> Node3D:
 		if source.name.ends_with("Crown"):
 			crown_wide_x = box.size.x > box.size.z
 	probe.free()
-	_check(batches_ok, "%d base batches, one per recipe base view, %d instances each at the tree frames, slot materials per surface, shadows on" % [batches.size(), trees.size()])
+	_t.check("%d base batches, one per recipe base view, %d instances each at the tree frames, slot materials per surface, shadows on" % [batches.size(), trees.size()], batches_ok)
 	var holders := 0
 	var shells_ok := true
 	var size_lo := INF
@@ -530,10 +524,10 @@ func _check_cottonwoods(stage_root: Node3D, scenery: Node3D) -> Node3D:
 			shells_ok = shells_ok and shell.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		size_lo = minf(size_lo, trees[i]["size"])
 		size_hi = maxf(size_hi, trees[i]["size"])
-	_check(holders == 64 and shells_ok, "%d cottonwood holders at the tree frames, each with the recipe's fading shells" % holders)
+	_t.check("%d cottonwood holders at the tree frames, each with the recipe's fading shells" % holders, holders == 64 and shells_ok)
 	var ball := 2.0 * Tuning.RADIUS
-	_check(absf(top * size_hi - 13.0) <= 0.65 and top * size_hi >= 6.0 * ball and crown_wide_x,
-		"tree height %.2f m at size %.2f (%.1f ball diameters), %.2f m at size %.2f; crown long side along X" % [top * size_hi, size_hi, top * size_hi / ball, top * size_lo, size_lo])
+	_t.check("tree height %.2f m at size %.2f (%.1f ball diameters), %.2f m at size %.2f; crown long side along X" % [top * size_hi, size_hi, top * size_hi / ball, top * size_lo, size_lo],
+		absf(top * size_hi - 13.0) <= 0.65 and top * size_hi >= 6.0 * ball and crown_wide_x)
 	return group
 
 
@@ -551,7 +545,7 @@ func _check_frozen(world: Node3D) -> void:
 				trunks.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.55, 3, 0.55)), foot + Vector3(0, 3, 0)))
 				leaves.append(Transform3D(Basis.IDENTITY.scaled(Vector3(5, 4, 4) * size), foot + Vector3(-2, 6, 0)))
 				leaves.append(Transform3D(Basis.IDENTITY.scaled(Vector3(4, 5, 4) * size), foot + Vector3(2, 8, 1)))
-	_check(cottonwoods["trunks"] == trunks and cottonwoods["leaves"] == leaves, "cottonwood transforms identical to round 1: %d trunks, %d leaf blobs" % [trunks.size(), leaves.size()])
+	_t.check("cottonwood transforms identical to round 1: %d trunks, %d leaf blobs" % [trunks.size(), leaves.size()], cottonwoods["trunks"] == trunks and cottonwoods["leaves"] == leaves)
 	var map := Spillway.new()
 	var heights := PackedFloat32Array()
 	for xi in range(-260, 261, 4):
@@ -564,4 +558,4 @@ func _check_frozen(world: Node3D) -> void:
 			collider.append_array(shape.get_debug_mesh().surface_get_arrays(0)[Mesh.ARRAY_VERTEX])
 	var pin_error := PinHash.check(TERRAIN_PIN, heights) + PinHash.check(COLLIDER_PIN, collider)
 	print("%d collider vertices; rounding margin terrain %.2f collider %.2f %s" % [collider.size(), PinHash.margin(heights), PinHash.margin(collider), pin_error])
-	_check(pin_error.is_empty(), "terrain samples and collider shapes unchanged from the pinned base")
+	_t.check("terrain samples and collider shapes unchanged from the pinned base", pin_error.is_empty())

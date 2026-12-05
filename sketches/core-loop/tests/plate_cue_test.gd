@@ -9,6 +9,7 @@ class PlatingGame extends "res://src/game.gd":
 
 const Enemy := preload("res://src/combat/enemy.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const T := preload("res://tests/support/t.gd")
 
 const LIT_CEILING := 0.15
 const CAMERAS := {"asset-use6": 6.0, "asset-front30": 30.0}
@@ -16,7 +17,7 @@ const CAM_UP := 3.0
 const CAM_FOV := 65.0
 const FRAME := Vector2(1920.0, 1080.0)
 
-var failures := 0
+var _t := T.new("plate_cue_test")
 var game
 
 
@@ -25,12 +26,6 @@ func _initialize() -> void:
 	game.test_mode = true
 	root.add_child(game)
 	_run.call_deferred()
-
-
-func _check(ok: bool, label: String) -> void:
-	if not ok:
-		failures += 1
-	print("[%s] -> %s" % [label, "PASS" if ok else "FAIL"])
 
 
 func _added(mat: StandardMaterial3D, u: float, v: float) -> float:
@@ -131,31 +126,31 @@ func _run() -> void:
 			dark_rim += 1
 		else:
 			dark_face += 1
-	_check(brute.tint_state == "amber" and mat.emission_enabled, "amber: the plate material emits (state follows tint_state)")
-	_check(lit_rim > 0 and dark_rim == 0, "amber: every rim and bolt vertex is lit (%d lit, %d dark)" % [lit_rim, dark_rim])
-	_check(lit_face == 0 and dark_face > 0, "amber: no plate-face vertex is lit (%d lit, %d dark)" % [lit_face, dark_face])
+	_t.check("amber: the plate material emits (state follows tint_state)", brute.tint_state == "amber" and mat.emission_enabled)
+	_t.check("amber: every rim and bolt vertex is lit (%d lit, %d dark)" % [lit_rim, dark_rim], lit_rim > 0 and dark_rim == 0)
+	_t.check("amber: no plate-face vertex is lit (%d lit, %d dark)" % [lit_face, dark_face], lit_face == 0 and dark_face > 0)
 	var frac := lit_area / total_area
 	print("plate group: lit area %.3f of %.3f m2 = %.1f%% (ceiling %.0f%%)" % [lit_area, total_area, frac * 100.0, LIT_CEILING * 100.0])
-	_check(frac > 0.0 and frac <= LIT_CEILING, "amber: lit area is trim, at most %.0f%% of the plate group's face area (%.1f%%)" % [LIT_CEILING * 100.0, frac * 100.0])
-	_check(mat.albedo_color == slate_albedo and mat.albedo_color == Enemy.PLATE_CLOSED, "plate faces keep the resting albedo in both states")
-	_check(not brute._material.emission_enabled and brute._material.albedo_color == slate_body_albedo and not slate_body_on,
-		"body keeps its resting finish and never glows in either state")
-	_check(slate_rim_sum > 0.0 and is_zero_approx(slate_face_sum), "slate: the rim carries light and no plate face does")
-	_check(slate_color == EventKinds.role_color("slate") and slate_energy > 0.0 and slate_energy < Enemy.PLATE_GLOW_LIVE,
-		"slate: the rim is the slate role colour at energy %.2f, below the live rim's %.2f" % [slate_energy, Enemy.PLATE_GLOW_LIVE])
-	_check(mat.emission == EventKinds.state_color("will_break"), "amber: the rim is the live colour, not the class colour")
-	_check(_draws(brute) == slate_draws and slate_draws == 3, "draws per brute unchanged across states (%d)" % slate_draws)
+	_t.check("amber: lit area is trim, at most %.0f%% of the plate group's face area (%.1f%%)" % [LIT_CEILING * 100.0, frac * 100.0], frac > 0.0 and frac <= LIT_CEILING)
+	_t.check("plate faces keep the resting albedo in both states", mat.albedo_color == slate_albedo and mat.albedo_color == Enemy.PLATE_CLOSED)
+	_t.check("body keeps its resting finish and never glows in either state",
+		not brute._material.emission_enabled and brute._material.albedo_color == slate_body_albedo and not slate_body_on)
+	_t.check("slate: the rim carries light and no plate face does", slate_rim_sum > 0.0 and is_zero_approx(slate_face_sum))
+	_t.check("slate: the rim is the slate role colour at energy %.2f, below the live rim's %.2f" % [slate_energy, Enemy.PLATE_GLOW_LIVE],
+		slate_color == EventKinds.role_color("slate") and slate_energy > 0.0 and slate_energy < Enemy.PLATE_GLOW_LIVE)
+	_t.check("amber: the rim is the live colour, not the class colour", mat.emission == EventKinds.state_color("will_break"))
+	_t.check("draws per brute unchanged across states (%d)" % slate_draws, _draws(brute) == slate_draws and slate_draws == 3)
 	var crack := brute.get_node("ReactionPivot/BrutePlates/PlateCrack") as Node3D
-	_check(crack.visible, "amber: the crack glyph shows")
+	_t.check("amber: the crack glyph shows", crack.visible)
 	var glyph_z: float = crack.global_position.z - brute.global_position.z
-	_check(glyph_z > 1.35 and crack.global_basis.z.dot(brute.global_basis.z) > 0.99, "glyph stands off the slab's front face, on the ball's side (z %.2f > 1.35)" % glyph_z)
+	_t.check("glyph stands off the slab's front face, on the ball's side (z %.2f > 1.35)" % glyph_z, glyph_z > 1.35 and crack.global_basis.z.dot(brute.global_basis.z) > 0.99)
 	for cam_name in CAMERAS:
 		var rect := _glyph_rect(brute, crack, CAMERAS[cam_name])
 		var inside := rect.size != Vector2.ZERO and rect.position.x >= 0.0 and rect.position.y >= 0.0 and rect.end.x <= FRAME.x and rect.end.y <= FRAME.y
-		_check(inside and rect.size.y >= 30.0, "%s: glyph box %.0f x %.0f px at (%.0f, %.0f) inside the frame, at least 30 px tall" % [cam_name, rect.size.x, rect.size.y, rect.position.x, rect.position.y])
+		_t.check("%s: glyph box %.0f x %.0f px at (%.0f, %.0f) inside the frame, at least 30 px tall" % [cam_name, rect.size.x, rect.size.y, rect.position.x, rect.position.y], inside and rect.size.y >= 30.0)
 	brute.set_tint("slate")
-	_check(mat.emission_enabled and mat.emission == EventKinds.role_color("slate") and not crack.visible and brute.tint_state == "slate",
-		"back to slate: the switch follows tint_state, a slate rim, no glyph")
+	_t.check("back to slate: the switch follows tint_state, a slate rim, no glyph",
+		mat.emission_enabled and mat.emission == EventKinds.role_color("slate") and not crack.visible and brute.tint_state == "slate")
 	var combat = game.ctx.spawner
 	brute.set_tint("")
 	brute.plating = 40.0
@@ -166,18 +161,18 @@ func _run() -> void:
 			combat._shred.erase(brute.get_instance_id())
 		combat._tint()
 		var expect: String = "amber" if combat.punch_now() >= combat.plating_of(brute) else "slate"
-		_check(brute.tint_state == expect, "combat _tint writes tint_state (%s, expected %s)" % [brute.tint_state, expect])
+		_t.check("combat _tint writes tint_state (%s, expected %s)" % [brute.tint_state, expect], brute.tint_state == expect)
 		var want := EventKinds.state_color("will_break") if brute.tint_state == "amber" else EventKinds.role_color("slate")
-		_check(mat.emission_enabled and mat.emission == want, "the plate light follows the state combat wrote (%s)" % brute.tint_state)
-	_check(brute.tint_state == "slate" and mat.emission == EventKinds.role_color("slate") and mat.emission_energy_multiplier < Enemy.PLATE_GLOW_LIVE,
-		"combat closed the plate again and the rim went slate")
+		_t.check("the plate light follows the state combat wrote (%s)" % brute.tint_state, mat.emission_enabled and mat.emission == want)
+	_t.check("combat closed the plate again and the rim went slate",
+		brute.tint_state == "slate" and mat.emission == EventKinds.role_color("slate") and mat.emission_energy_multiplier < Enemy.PLATE_GLOW_LIVE)
 
 	var warden: Node3D = game.ctx.spawner.spawn_enemy("warden", Vector3(40, 30, 0))
 	await process_frame
 	var jaw_mat: StandardMaterial3D = warden._look.plate_material
 	warden.set_tint("amber")
 	var edge := _added(jaw_mat, 0.5 / 24.0, 0.25)
-	_check(is_zero_approx(edge), "warden jaw: a posture Warden ignores amber (edge %.2f)" % edge)
+	_t.check("warden jaw: a posture Warden ignores amber (edge %.2f)" % edge, is_zero_approx(edge))
 
 	var hand: Node3D = game.ctx.spawner.spawn_enemy("mind_hand", Vector3(80, 30, 0))
 	await process_frame
@@ -187,9 +182,9 @@ func _run() -> void:
 		if m != null and m.emission_texture != null:
 			found = true
 			hand.set_tint("amber")
-			_check(is_zero_approx(_added(m, 0.5, 0.5)) and is_zero_approx(_added(m, 0.1, 0.9)), "mind hand plate bone: dark mask, no face light in amber")
+			_t.check("mind hand plate bone: dark mask, no face light in amber", is_zero_approx(_added(m, 0.5, 0.5)) and is_zero_approx(_added(m, 0.1, 0.9)))
 			break
-	_check(found, "mind hand plate bone carries a mask material")
+	_t.check("mind hand plate bone carries a mask material", found)
 	for kind in ["miniboss", "vault"]:
 		var boxed: Node3D = game.ctx.spawner.spawn_enemy(kind, Vector3(120, 30, 0))
 		await process_frame
@@ -199,14 +194,13 @@ func _run() -> void:
 			if bm != null and bm.emission_operator == BaseMaterial3D.EMISSION_OP_MULTIPLY:
 				bmat = bm
 				break
-		_check(bmat != null, "%s carries a plate material" % kind)
+		_t.check("%s carries a plate material" % kind, bmat != null)
 		if bmat != null:
 			boxed.set_tint("slate")
 			var b_slate := _added(bmat, 0.5 / 24.0, 0.25)
 			boxed.set_tint("amber")
 			var b_edge := _added(bmat, 0.5 / 24.0, 0.25)
 			var b_face := _added(bmat, 1.0 / 6.0, 0.25)
-			_check(b_slate > 0.0 and b_slate < b_edge and is_zero_approx(b_face) and bmat.albedo_color == Enemy.PLATE_CLOSED,
-				"%s: amber lights the plate rim (%.2f), not the face (%.2f); slate lights the rim lower (%.2f)" % [kind, b_edge, b_face, b_slate])
-	print("plate_cue_test: %s" % ("PASS" if failures == 0 else "FAIL"))
-	quit(0 if failures == 0 else 1)
+			_t.check("%s: amber lights the plate rim (%.2f), not the face (%.2f); slate lights the rim lower (%.2f)" % [kind, b_edge, b_face, b_slate],
+				b_slate > 0.0 and b_slate < b_edge and is_zero_approx(b_face) and bmat.albedo_color == Enemy.PLATE_CLOSED)
+	quit(_t.verdict())
