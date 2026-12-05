@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import childProcess from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import test, { mock } from "node:test";
 import {
   BOSS_SMOKE,
   EXPORT_TEMPLATE_REL,
@@ -62,6 +64,25 @@ test("run stops a hung step at its limit with SIGKILL and names the command in s
     );
   } finally {
     rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("run stops a step at 600 s with SIGKILL when the caller sets no limit", () => {
+  const spawn = mock.method(childProcess, "spawnSync", () => ({
+    status: 0,
+    stdout: "",
+    stderr: "",
+  }));
+  syncBuiltinESMExports();
+  try {
+    run("x", []);
+    assert.deepEqual(
+      spawn.mock.calls.map((call) => [call.arguments[2].timeout, call.arguments[2].killSignal]),
+      [[600_000, "SIGKILL"]],
+    );
+  } finally {
+    spawn.mock.restore();
+    syncBuiltinESMExports();
   }
 });
 
@@ -1122,6 +1143,7 @@ test("runCloudExport with --win-proof exports proof pack, copies addons once, ru
     XDG_CONFIG_HOME: path.join(linux.proofDir, "state", "config"),
     XDG_CACHE_HOME: path.join(linux.proofDir, "state", "cache"),
   });
+  assert.equal(linux.calls[0].options.timeout, 900_000);
   assert.equal(linux.calls[6].options.cwd, linux.proofDir);
   assert.equal(linux.calls[6].options.timeout, 900_000);
   assert.equal(linux.calls[9].options.timeout, 1_800_000);

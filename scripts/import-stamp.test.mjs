@@ -130,12 +130,12 @@ test("importSketch skips pass 2 when pass 1 is clean with a valid uid_cache.bin"
     assert.equal(hasValidUidCache(dir, "sk"), true);
     const calls = [];
     const result = importSketch(dir, "sk", {
-      runPass: (_root, _sketch, pass) => {
-        calls.push(pass);
+      runPass: (_root, _sketch, pass, timeout) => {
+        calls.push([pass, timeout]);
         return { status: 0, signal: null, stdout: "Godot Engine v4.7.2\n", stderr: "" };
       },
     });
-    assert.deepEqual(calls, [1]);
+    assert.deepEqual(calls, [[1, IMPORT_LIMIT_MS]]);
     assert.deepEqual(result, { passes: 1, skippedSecond: true });
   } finally {
     rmSync(dir, { recursive: true, force: true });
