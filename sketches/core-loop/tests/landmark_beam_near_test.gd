@@ -1,8 +1,5 @@
 extends SceneTree
 
-# Wave 36 beam (PF-28): near the landmark the lime beam eases out so it reads as light, never a wall; far away it is
-# exactly as before. The rule is LandmarkBeam.near_alpha, the drawing holds its result in each layer's shader alpha.
-
 const T := preload("res://tests/support/t.gd")
 const LandmarkBeam := preload("res://src/presentation/landmark_beam.gd")
 
@@ -13,7 +10,6 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-# The planted wrong rule: no easing at any distance. It must fail the 50 m line.
 static func _no_ease(layer_alpha: float, _distance_m: float) -> float:
 	return layer_alpha
 
@@ -31,7 +27,7 @@ func _run() -> void:
 	var last := 99.0
 	var rises := 0
 	for i in 20:
-		var d := 20.0 + 15.0 * (19 - i)   # 305 m down to 20 m
+		var d := 20.0 + 15.0 * (19 - i)
 		var a: float = LandmarkBeam.near_alpha(0.85, d)
 		if i > 0 and a > last + 1e-9:
 			rises += 1

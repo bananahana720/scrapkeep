@@ -1,24 +1,4 @@
 extends SceneTree
-# E1-12 (wave 46): mecha_motion.gd's bone rows, every/phase pulses, the step motion, re-triggered
-# throws and the reloading, gauge_fill and idle_still facts, sampled frame by frame against the
-# real shell_rivet.glb with rivet_revolvers.glb mounted (wave 46 3D blueprint section 3.1).
-#
-# What it checks:
-#   rows       Rivet's revolver rows and Sable's rows resolve on the fitted shells: no new skip line.
-#   alternate  odd shots move only the left slide, tool and drum, even shots only the right, also
-#              at boosted fire (0.052 s apart, inside the trigger's 0.12 s throttle) and with two
-#              shots landing in one frame.
-#   drum       six left shots index drum.L 60 degrees each, one full forward turn, never backwards.
-#   retrigger  a throw re-triggered mid-return (0.075 s) or at the boosted 0.104 s carries on from
-#              where it stands, never snapping home first.
-#   swing      the cranes swing the drums out (outboard and down) on reloading and on idle_still
-#              (1.5 s below 0.6 m/s through hero_assets), the drums spin one turn on the swing,
-#              and a shot snaps the cranes shut in 0.05 s.
-#   facts      hero_assets._mecha_facts reads reloading and gauge_fill from the spawner's
-#              WeaponDriver.state_snapshot() and the abilities' slot gauges, defaulting false and 0.
-#   sable      the gauge lever follows gauge_fill.
-#   skips      a missing bone or a bone row with a node-only motion skips once and moves nothing.
-# The run must make EXPECTED_CHECKS checks, so an early return or a skipped loop fails it.
 
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const Mecha := preload("res://src/presentation/mecha_motion.gd")
@@ -88,8 +68,6 @@ func _run() -> void:
 		return
 	var rows := _table_rows("rivet")
 	var motion = Mecha.new(shell.pod, shell.core, "runner_gunner", rows)
-	# The base table's two fin rows name nodes shell_rivet never had; every other row, the twelve
-	# revolver rows among them, resolves. The lines carry the skip token, so they are compared only.
 	var token := "S" + "KIP"
 	_t.check("only the base's two fin rows go unresolved on the fitted shell", motion.skip_lines
 		== [token + " control Fin.L", token + " control Fin.R"], "%d line(s)" % motion.skip_lines.size())
@@ -111,8 +89,6 @@ func _finish(hook: Node, ball: Node) -> void:
 	_t.eq("check count", _t.checks + 1, EXPECTED_CHECKS)
 	quit(_t.verdict())
 
-
-# --- alternation ---------------------------------------------------------------------------------
 
 func _alternate(motion, skel: Skeleton3D) -> void:
 	motion.shot()
@@ -138,7 +114,6 @@ func _alternate(motion, skel: Skeleton3D) -> void:
 		absf(slide_r - KICK_M) < 0.001 and absf(tool_r - BUCK_DEG) < 0.2 and slide_l < 1e-5
 		and absf(_about_y(skel, "drum.R") + 60.0) < 0.05 and absf(_about_y(skel, "drum.L") - 60.0) < 0.05,
 		"R slide %.4f tool %.2f drum %.2f, L drum %.2f" % [slide_r, tool_r, _about_y(skel, "drum.R"), _about_y(skel, "drum.L")])
-	# Boosted fire: 19.2 shots a second, 0.052 s apart, inside the trigger's 0.12 s throttle.
 	motion.shot()
 	_run_for(motion, 0.052)
 	var squeezed: bool = motion.shot()
@@ -152,8 +127,6 @@ func _alternate(motion, skel: Skeleton3D) -> void:
 	_t.check("two shots in one frame kick both tools", _pos(skel, "slide.L").y < -0.03 and _pos(skel, "slide.R").y < -0.03)
 	_run_for(motion, 0.3)
 
-
-# --- drum indexing -------------------------------------------------------------------------------
 
 func _drum(skel: Skeleton3D, shell: Dictionary) -> void:
 	var motion = Mecha.new(shell.pod, shell.core, "runner_gunner", _table_rows("rivet"))
@@ -185,11 +158,7 @@ func _drum(skel: Skeleton3D, shell: Dictionary) -> void:
 	_t.check("drum.R ends a whole turn round too (six mirrored steps)", absf(wrapf(_about_y(skel, "drum.R") - right_start, -180.0, 180.0)) < 0.05)
 
 
-# --- re-trigger -----------------------------------------------------------------------------------
-
 func _retrigger(skel: Skeleton3D, shell: Dictionary) -> void:
-	# Halfway through the slide's return (0.03 s out, 0.045 of 0.09 s back), a new left shot.
-	# The right shot and the next left one land in one frame, so the left re-triggers at 0.076 s.
 	var motion = Mecha.new(shell.pod, shell.core, "runner_gunner", _table_rows("rivet"))
 	motion.shot()
 	_run_for(motion, 0.076)
@@ -211,7 +180,6 @@ func _retrigger(skel: Skeleton3D, shell: Dictionary) -> void:
 		last = now
 	_t.check("the slide keeps kicking back to -0.035 m with no frame toward home", monotonic and absf(last - KICK_M) < 0.002, "%.4f" % last)
 	_run_for(motion, 0.3)
-	# Boosted: the left tool fires every 0.104 s, inside its 0.03 + 0.12 s throw and return.
 	motion = Mecha.new(shell.pod, shell.core, "runner_gunner", _table_rows("rivet"))
 	motion.shot()
 	_run_for(motion, 0.052)
@@ -226,8 +194,6 @@ func _retrigger(skel: Skeleton3D, shell: Dictionary) -> void:
 		"before %.3f next %.3f want %.3f" % [buck, next, buck_want])
 	_run_for(motion, 0.3)
 
-
-# --- swing-out --------------------------------------------------------------------------------------
 
 func _swing(hook: Node, skel: Skeleton3D, shell: Dictionary) -> void:
 	var motion = Mecha.new(shell.pod, shell.core, "runner_gunner", _table_rows("rivet"))
@@ -254,7 +220,6 @@ func _swing(hook: Node, skel: Skeleton3D, shell: Dictionary) -> void:
 		and absf(_about_y(skel, "crane.L")) < 0.01 and absf(_about_y(skel, "crane.R")) < 0.01,
 		"0.025 s %.2f, 0.055 s %.3f" % [half, _about_y(skel, "crane.L")])
 	_run_for(motion, 0.3, {"reloading": false})
-	# idle_still through hero_assets: 1.5 s below GLANCE_STILL_SPEED, with no shot.
 	var player := FakePlayer.new()
 	root.add_child(player)
 	var rec := {"player": player, "pod": shell.pod, "core": shell.core, "class": "runner_gunner",
@@ -276,8 +241,6 @@ func _swing(hook: Node, skel: Skeleton3D, shell: Dictionary) -> void:
 	hook._players.clear()
 	player.free()
 
-
-# --- facts through hero_assets ------------------------------------------------------------------
 
 func _facts(hook: Node, shell: Dictionary) -> void:
 	var player := FakePlayer.new()
@@ -307,8 +270,6 @@ func _facts(hook: Node, shell: Dictionary) -> void:
 	player.free()
 
 
-# --- Sable --------------------------------------------------------------------------------------------
-
 func _sable(hook: Node) -> void:
 	var ball := Node3D.new()
 	root.add_child(ball)
@@ -331,8 +292,6 @@ func _sable(hook: Node) -> void:
 		absf(half - 17.5) < 0.2 and absf(full - 35.0) < 0.2 and absf(lever.rotation_degrees.x - rest) < 0.01, "half %.2f full %.2f" % [half, full])
 	ball.free()
 
-
-# --- skips -----------------------------------------------------------------------------------------
 
 func _skips() -> void:
 	var ball := Node3D.new()
@@ -358,7 +317,6 @@ func _skips() -> void:
 		{"node": "Gun", "bone": "barrel", "fact": "gauge_fill", "motion": "slide", "start": {"axis": "z", "m": 0.1, "rate": 1000.0}},
 	]
 	var motion = Mecha.new(pod, core, "runner_gunner", rows)
-	# The lines carry the harness's skip token, so they are compared, never printed.
 	var token := "S" + "KIP"
 	_t.check("a missing bone skips once, a node-only motion on a bone skips once", motion.skip_lines
 		== [token + " bone Gun nope", token + " machinery Gun barrel: motion 'show' does not move a bone"], "%d line(s)" % motion.skip_lines.size())
@@ -372,8 +330,6 @@ func _skips() -> void:
 	_t.check("a freed skeleton's rows stop without an error", motion._rows.size() == 1 and motion.skip_lines.size() == 2)
 	ball.free()
 
-
-# --- helpers ------------------------------------------------------------------------------------------
 
 func _run_for(motion, seconds: float, facts := {}) -> void:
 	for i in roundi(seconds / DT):
@@ -390,7 +346,6 @@ static func _table_rows(pilot: String) -> Array:
 	return Array(table.get("machinery", [])) if table is Dictionary else []
 
 
-# A bone's pose offset from its rest, in its own rest frame: degrees (YXZ Euler) and metres.
 static func _rot(skel: Skeleton3D, bone: String) -> Vector3:
 	var i := skel.find_bone(bone)
 	var off := skel.get_bone_rest(i).basis.get_rotation_quaternion().inverse() * skel.get_bone_pose_rotation(i)
@@ -403,7 +358,6 @@ static func _pos(skel: Skeleton3D, bone: String) -> Vector3:
 	return rest.basis.orthonormalized().inverse() * (skel.get_bone_pose_position(i) - rest.origin)
 
 
-# The turn about the bone's own Y (the bore), degrees: where its +Z lands in the rest frame.
 static func _about_y(skel: Skeleton3D, bone: String) -> float:
 	var i := skel.find_bone(bone)
 	var off := skel.get_bone_rest(i).basis.get_rotation_quaternion().inverse() * skel.get_bone_pose_rotation(i)
@@ -411,13 +365,11 @@ static func _about_y(skel: Skeleton3D, bone: String) -> float:
 	return rad_to_deg(atan2(up.x, up.z))
 
 
-# Where the bone's bore (+Y) points in its rest frame after its pose.
 static func _bore(skel: Skeleton3D, bone: String) -> Vector3:
 	var i := skel.find_bone(bone)
 	var off := skel.get_bone_rest(i).basis.get_rotation_quaternion().inverse() * skel.get_bone_pose_rotation(i)
 	return off * Vector3(0, 1, 0)
 
 
-# The bone's world position (shell space; the ball sits at the origin): x right, y up.
 static func _bone_global(skel: Skeleton3D, bone: String) -> Vector3:
 	return (skel.global_transform * skel.get_bone_global_pose(skel.find_bone(bone))).origin

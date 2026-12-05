@@ -2,14 +2,6 @@ extends SceneTree
 
 const Launch := preload("res://src/world/launch.gd")
 
-# The guide rings sit where the ball really is at each ring's time. The rail's own flight is stepped at the
-# physics step and the ball's place is read at each ring's time (linearly between the two frames around it);
-# an entry at 5 m/s raised to the floor speed is checked straight and turned, and a launch with no ramp is
-# checked against the plain arc it was drawn on before the ramp was read. The stepped ball moves each tick with the
-# velocity it held when the tick began, less one tick of gravity, and takes the rail's velocity after the move;
-# launch_ring_real_ball_test measured that on the real body. Its first tick holds the ball's own horizontal speed
-# and no lift.
-
 const FLOOR := 14.0
 const ENTRY := 5.0
 const NEAR := 0.1

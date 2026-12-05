@@ -1,15 +1,5 @@
 extends SceneTree
 
-# MENU-READY (measured 2026-10-18 on main f9f58944, exported build, cloud headless): the main menu
-# showed about 6 s after launch, 2 s of it stage 1's park ground and 0.5 s its set dressing, both
-# built synchronously in setup. A played game now builds that ground on worker threads behind the
-# menu, parks the title ball once it is built, and dresses the stage from a worker's plan.
-#
-# Checked with ground_behind_menu on: the menu shows before stage 1's ground is built; once built,
-# the ball sits on its spawn point and the dressing came from a worker and equals a fresh plan.
-# A run started before the ground is built enters stage 1 on it, its ball where it would start
-# on ground built in setup.
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -36,7 +26,6 @@ func _run() -> void:
 	_check_dressing(game)
 	game.free()
 
-	# The same start with stage 1 built in setup, for where its ball should start.
 	var want := await _start(false)
 	var got := await _start(true)
 	_t.check("a run started before the ground is built enters stage 1 on it, rows placed", got.stage == 1 and got.ready and got.rows, str(got))

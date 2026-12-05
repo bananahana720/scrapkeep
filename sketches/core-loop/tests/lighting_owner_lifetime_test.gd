@@ -1,8 +1,5 @@
 extends SceneTree
 # fast-lane sources: res://src/presentation/display.gd
-# 2026-10-09 re-pin (VX-LIGHT): every stage enters its world look row (world_look.gd), owned by the
-# stage root's WorldLook node, so a live game always holds one "world" row; leaving the pit
-# restores the Dig's row (measured: background, ambient, energy and saturation differ from stage 1).
 
 const Probe := preload("res://tests/support/lighting_harness.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")

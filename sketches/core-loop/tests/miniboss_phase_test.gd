@@ -4,14 +4,6 @@ const Game := preload("res://src/game.gd")
 const Miniboss := preload("res://src/combat/miniboss.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 
-# Phase two of the stage miniboss (Andrew 19:02Z and 19:11Z 23 Oct; fight_phases.gd): the hit
-# that takes it under FightPhases.MINI_TURN of its health turns it, once. The turn lasts the
-# transition beat, takes no damage and drops any committed attack, and publishes
-# fight_phase_changed. Then its wind-ups shorten by PHASE_TWO_WIND (the wind-up rows read the
-# shorter leads, above the tell floor); its slam chains into its charge with no weak window,
-# through a CUE_LEAD beat that sounds attack_cued and commits nothing; the cued charge's brace
-# is the cued tell, so cue to hit is CUED_TOTAL; and the charge still vents.
-
 var failures := 0
 var game
 var phases := []
@@ -84,8 +76,6 @@ func _run() -> void:
 	boss._open_weak_window()
 	_check(boss.state == Miniboss.State.WEAK and boss.weak_windows == windows + 1, "the charge still vents")
 	_check(is_equal_approx(boss.charge_brace, Miniboss.CHARGE_BRACE * Miniboss.PHASE_TWO_WIND), "an uncued charge braces at the phase 2 wind-up again")
-	# A second miniboss turned mid-leap and mid-charge: the attack is dropped where it is, and
-	# after a turn that interrupted the slam the next attack is an uncued phase 2 charge.
 	var other = game.ctx.spawner.spawn_enemy("miniboss", Vector3(30, 40, 0))
 	other.set_physics_process(false)
 	other.live = func(): return true

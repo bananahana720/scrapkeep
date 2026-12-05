@@ -2,12 +2,6 @@ extends SceneTree
 
 const Icons := preload("res://src/ui/icons.gd")
 
-# The cog means money and nothing else: in the three UI files that once drew it for mass
-# too, res_scrap stands only where cogs are meant, res_mass stands where mass is meant,
-# and in the run summary (summary_rows.gd, which shows the scrap and not the cogs) no chip
-# shares the cog's or the heap's glyph.
-
-# file: the lines that may name res_scrap (cogs) and the lines that must name res_mass.
 const FILES := {
 	"res://src/ui/hud.gd": {
 		"cog": ['const ICON := "res_scrap"'],
@@ -46,12 +40,10 @@ func _initialize() -> void:
 
 	var screens := FileAccess.get_file_as_string("res://src/ui/summary_rows.gd")
 	var start := screens.find("var out := [")
-	# The whole of rows(): the list and the side-job and save rows a run that earned one adds after it.
 	var block := screens.substr(start, screens.find("return out", start) - start) if start >= 0 else ""
 	var ids: Array[String] = []
 	for m in RegEx.create_from_string("\\[\"([a-z0-9_]+)\",").search_all(block):
 		ids.append(m.get_string(1))
-	# The cog and the heap each stand alone; other chips draw their own SVGs.
 	var apart := [Icons.glyph_of("res_scrap"), Icons.glyph_of("res_mass")]
 	var shared := ids.filter(func(id): return not id in ["res_scrap", "res_mass"] and Icons.glyph_of(id) in apart)
 	var unique := ids.filter(func(id): return ids.count(id) == 1).size() == ids.size()

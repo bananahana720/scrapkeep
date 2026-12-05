@@ -1,16 +1,5 @@
 extends SceneTree
 
-# Rule (LANDMARK-CARDS.md port note P7): from its stage's drop-in (spawn, 1.17 to 1.43 km away) each hero landmark is
-# drawn although the chase camera's far plane is 700 m. For each landmark the test places the landmark node at its row
-# transform and datum, builds src/presentation/landmark_impostor.gd from the landmark's _far.glb and puts the eye EYE_M
-# over the baked ground at spawn, with chase_camera.gd's far plane and field of view. It checks that the stand-in shows,
-# that every stand-in vertex sits inside FAR_SHARE of the far plane, that every one lies on the eye ray of its full-size
-# vertex (so it covers the same pixels), and how many of those pixels clear the baked terrain: the height in pixels at
-# 1080 lines of the vertices whose ray from the eye no baked ground blocks must reach MIN_PX. The sinkhole is a hole in
-# the plateau, under grade from every drop-in, so it only reports its figure (BELOW_GRADE); terrain hides the flume's tower
-# from its spawn (RIDGE_HIDDEN). The ancient beam marks both.
-# Planted: a landmark that stands inside the reach keeps its own views and shows no stand-in.
-
 const T := preload("res://tests/support/t.gd")
 const Recipes := preload("res://src/world/park/park_recipes.gd")
 const Impostor := preload("res://src/presentation/landmark_impostor.gd")
@@ -18,22 +7,18 @@ const Impostor := preload("res://src/presentation/landmark_impostor.gd")
 const PARK_DIR := "res://src/world/park"
 const OUT_DIR := "res://assets/park"
 const GRAPH_TOOL := "res://tools/park_graph.gd"
-const FAR := 700.0          # chase_camera.gd cam.far
-const FOV_DEG := 65.0       # chase_camera.gd cam.fov (vertical)
+const FAR := 700.0
+const FOV_DEG := 65.0
 const LINES := 1080.0
 const EYE_M := 2.0
 const SAMPLE_M := 4.0
 const MIN_PX := 6.0
-const RAY_PX := 0.5         # float32 rounding at a kilometre stays well under a pixel
+const RAY_PX := 0.5
 const HALF_M := 800.0
 const BAKE_SIDE := 801
-# The GLB origins' y datums (landmarks.py FRAMES; PR #28 landmark_datum).
 const DATUM := {"park_dam": 0.0, "park_flume": 0.0, "park_pit": -100.0, "park_sinkhole": 0.0, "park_islands": 200.0,
 	"park_crown": -12.0}
 const BELOW_GRADE := ["park_sinkhole"]
-# Stages whose baked terrain hides the whole landmark from a ground-level eye at spawn: park_flume's spawn (-460, -650,
-# ground 109) looks at the tower top (300, 90, 560) over a ridge near (-209, -251) at 138.8, so an eye needs y 162.8
-# there. The test asserts the ridge still blocks, so a terrain change that opens the view fails here and drops the entry.
 const RIDGE_HIDDEN := ["park_flume"]
 
 var t := T.new("landmark_impostor_test")

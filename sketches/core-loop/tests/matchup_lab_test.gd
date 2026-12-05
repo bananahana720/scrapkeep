@@ -4,9 +4,6 @@ extends SceneTree
 const Lab := preload("res://tools/matchup_lab.gd")
 const PocketArena := preload("res://tools/pocket_arena.gd")
 
-# tools/matchup_lab.gd: the pure table, hard-cell and gate logic on synthetic tables (with a
-# planted control), then a small real table run through the tool itself.
-
 const PILOTS_SMALL := ["tarn", "tally"]
 const KINDS_SMALL := ["chaser", "lobber", "plated_brute"]
 const SEEDS_SMALL := [1, 2]
@@ -35,7 +32,6 @@ func _row(pilot: String, kind: String, seed_value: int, ttk: float) -> Dictionar
 			"ttk_s": ttk, "hull_lost": 0.0 if ttk < 5.0 else 10.0}
 
 
-# Every seed of a cell takes the same ttk, so the cell median is the number given.
 func _table(ttks: Dictionary, pilots: Array, kinds: Array) -> Dictionary:
 	var results := []
 	for key in ttks:
@@ -48,8 +44,6 @@ func _table(ttks: Dictionary, pilots: Array, kinds: Array) -> Dictionary:
 func _synthetic() -> void:
 	var pilots := ["a", "b", "c"]
 	var kinds := ["k1", "k2"]
-	# k1 row medians: a 2, b 2, c 9 -> row median 2, c is over 2 x 2 = 4: hard.
-	# k2 row medians: a 3, b 5, c 4 -> row median 4, nothing over 8.
 	var ttks := {"a|k1": 2.0, "b|k1": 2.0, "c|k1": 9.0, "a|k2": 3.0, "b|k2": 5.0, "c|k2": 4.0}
 	var table := _table(ttks, pilots, kinds)
 	_check("row median is the median across pilots", is_equal_approx(float(table["row_median"]["k1"]), 2.0)
@@ -70,11 +64,8 @@ func _synthetic() -> void:
 		and capped["cells"]["c|k1"]["kills"] == 0)
 	_check("a no_result run is left out", Lab.build_table([{"pilot": "a", "kind": "k1", "outcome": "no_result", "ttk_s": -1.0}], ["a"], ["k1"], 40.0)["cells"]["a|k1"]["runs"] == 0)
 
-	# Gate part one on the table above: a and b have no hard cell, so the gate fails.
 	var gate := Lab.gate_hard(table)
 	_check("gate fails when a pilot has no hard cell", not gate["ok"] and gate["missing"] == ["a", "b"])
-	# Planted control: every pilot gets one hard cell and the gate must flip; strip pilot b's
-	# and it must flip back, naming b.
 	var every := _table({"a|k1": 9.0, "b|k1": 2.0, "c|k1": 2.0, "a|k2": 2.0, "b|k2": 9.0, "c|k2": 2.0, "a|k3": 2.0, "b|k3": 2.0, "c|k3": 9.0}, pilots, ["k1", "k2", "k3"])
 	_check("gate passes when every pilot has a hard cell", Lab.gate_hard(every)["ok"])
 	var planted := _table({"a|k1": 9.0, "b|k1": 2.0, "c|k1": 2.0, "a|k2": 2.0, "b|k2": 2.5, "c|k2": 2.0, "a|k3": 2.0, "b|k3": 2.0, "c|k3": 9.0}, pilots, ["k1", "k2", "k3"])
@@ -82,7 +73,6 @@ func _synthetic() -> void:
 	_check("planted control: no hard cell for one pilot reports FAIL", not planted_gate["ok"] and planted_gate["missing"] == ["b"]
 		and Lab.gate_verdict(planted, {}) == "FAIL")
 
-	# Gate part two: answers pending, won, lost.
 	var pending := Lab.grade_answers(every, [], {}, 40.0, 3)
 	_check("no answer item reports pending, not a failure", pending["a|k1"]["status"] == "pending" and pending["a|k1"]["text"] == Lab.PENDING
 		and Lab.gate_verdict(every, pending) == "INCONCLUSIVE")
@@ -105,8 +95,6 @@ func _synthetic() -> void:
 	_check("the heatmap stars exactly the hard cells", star_count == (every["hard"] as Array).size())
 
 
-# ---- Pocket sweep: pure cell and verdict logic on synthetic rows -----------------------------------------------
-
 func _pocket_row(shape: String, enemy: String, outcome: String, hull_lost: float, max_hull := 100.0) -> Dictionary:
 	return {"kind": Lab.pocket_key(shape, enemy), "pocket": shape, "enemy": enemy, "outcome": outcome, "hull_lost": hull_lost,
 			"real_max_hull": max_hull, "ttk_s": 10.0 if outcome == "killed" else -1.0}
@@ -122,7 +110,6 @@ func _pocket_rows(shape: String, enemy: String, wins: int, losses: int) -> Array
 
 
 func _pocket_pure() -> void:
-	# Winner: killed with the hull under the class's real max hull; every other end is the enemy's; no result is void.
 	var short_pack := _pocket_row("half_pipe", "chaser", "killed", 0.0)
 	short_pack["spawned"] = 2
 	_check("pocket winner: a pack that did not spawn whole is void", Lab.pocket_winner(short_pack) == "void")
@@ -135,7 +122,6 @@ func _pocket_pure() -> void:
 	_check("pocket winner: no_result, a wall timeout, a stage change and a missing real max hull are void", Lab.pocket_winner(_pocket_row("half_pipe", "chaser", "no_result", 0.0)) == "void"
 		and Lab.pocket_winner(_pocket_row("half_pipe", "chaser", "wall_timeout", 0.0)) == "void" and Lab.pocket_winner(_pocket_row("half_pipe", "chaser", "stage_changed", 0.0)) == "void"
 		and Lab.pocket_winner(_pocket_row("half_pipe", "chaser", "killed", 0.0, -1.0)) == "void")
-	# Cell: win rate over runs that measured something; 0% and 100% are flagged, anything between is not.
 	var all_win := Lab.pocket_cell(_pocket_rows("half_pipe", "chaser", 15, 0))
 	var all_lose := Lab.pocket_cell(_pocket_rows("half_pipe", "chaser", 0, 15))
 	var mid := Lab.pocket_cell(_pocket_rows("half_pipe", "chaser", 7, 8))
@@ -151,7 +137,6 @@ func _pocket_pure() -> void:
 	_check("pocket cell: a void run is counted apart and not in n (5 of 5 wins, void 1)", voided["n"] == 5 and voided["void"] == 1 and voided["runs"] == 6 and voided["flag_kind"] == "high")
 	var empty := Lab.pocket_cell([_pocket_row("half_pipe", "chaser", "no_result", 0.0)])
 	_check("pocket cell: all-void has no rate and no flag", empty["n"] == 0 and not empty["flag"] and empty["win_rate"] < 0.0)
-	# Table: 5 shapes by 4 columns, hop an explicit n/a, a flyer column carrying its two sub-rows.
 	var rows := []
 	for shape in PocketArena.SHAPES:
 		rows.append_array(_pocket_rows(shape, "chaser", 8, 7))
@@ -171,7 +156,6 @@ func _pocket_pure() -> void:
 	_check("pocket markdown: a header with the four columns, five shape rows, n/a for hop and the flag text", md.contains("| pocket | ground | flyer | burrower | hop |") and md.contains("| half_pipe |")
 		and md.contains("n/a") and md.contains("FLAG retune (0%)") and md.contains("(n=15)"))
 	_check("pocket table survives JSON", JSON.parse_string(JSON.stringify(table)) is Dictionary)
-	# Jobs: shapes x (1 + 2 + 1) rows x 5 seeds x 3 runs, hop queues nothing; pilots rotate by seed and step by run.
 	var roster: Array = ["p0", "p1", "p2", "p3", "p4", "p5"]
 	var jobs := Lab.pocket_jobs(PocketArena.SHAPES, ["ground", "flyer", "burrower", "hop"], [1, 2, 3, 4, 5], 3, roster)
 	_check("pocket jobs: 5 shapes x 4 enemy rows x 5 seeds x 3 runs = 300", jobs.size() == 300)
@@ -187,8 +171,6 @@ func _pocket_pure() -> void:
 		and Lab.pocket_parts("pocket:nowhere/chaser").is_empty() and Lab.pocket_parts("pack:run_down").is_empty() and Lab.pocket_parts("chaser").is_empty())
 	_check("pocket columns: ground is the chaser, flyer the two drones, burrower the burrower", Lab.pocket_column_of("chaser") == "ground" and Lab.pocket_column_of("winch_drone") == "flyer"
 		and Lab.pocket_column_of("burrower") == "burrower" and Lab.pocket_column_of("lobber") == "")
-	# Plants (the controls): absent is the identity; pilot_helpless drives a cell to 0%, packs_passive to 100%; pack_damage is
-	# a probe with no expectation.
 	var none := Lab.pocket_plant("")
 	var helpless := Lab.pocket_plant("pilot_helpless=1")
 	var damage := Lab.pocket_plant("pack_damage=4")
@@ -198,8 +180,6 @@ func _pocket_pure() -> void:
 	_check("plant: pack_damage=4 multiplies the mobs damage dial and expects nothing", damage["ok"] and damage["dials"] == {Lab.PLANT_DIAL: 4.0} and damage["expect"] == "")
 	_check("plant: packs_passive=1 zeroes the mobs damage dial and expects 100%", passive["ok"] and passive["dials"] == {Lab.PLANT_DIAL: 0.0} and passive["expect"] == "high")
 	_check("plant: bad specs are refused", not Lab.pocket_plant("pack_damage=1")["ok"] and not Lab.pocket_plant("packs_passive=2")["ok"] and not Lab.pocket_plant("pilot_helpless=0")["ok"] and not Lab.pocket_plant("nothing=1")["ok"] and not Lab.pocket_plant("pack_damage")["ok"])
-	# Control expectation, on synthetic planted cells: a helpless pilot loses every run, a passive cell
-	# kills in every run; an unplanted mixed cell reads neither, and each plant fails the other's expectation.
 	var planted_low := []
 	var planted_high := []
 	for i in 15:
@@ -212,7 +192,6 @@ func _pocket_pure() -> void:
 	_check("control: a packs_passive=1 cell with every pack killed reads 100% and the control passes", high_cell["flag_kind"] == "high" and Lab.pocket_control_ok(passive, high_cell))
 	_check("control: planted negative, each plant fails the other's expectation and an unplanted mixed cell fails both", not Lab.pocket_control_ok(helpless, high_cell)
 		and not Lab.pocket_control_ok(passive, low_cell) and not Lab.pocket_control_ok(helpless, mid) and not Lab.pocket_control_ok(passive, mid) and not Lab.pocket_control_ok(none, low_cell))
-	# Child args: a pocket child carries its run index, base seed and plant; every other child's args are untouched.
 	var pocket_args := Lab.child_args(seed1[1], 40.0, {"plant": "pack_damage=4"}, "park", "/h", "/p")
 	_check("child args: a pocket child gets --base-seed, --run and --plant", "--base-seed=1" in pocket_args and "--run=1" in pocket_args and "--plant=pack_damage=4" in pocket_args
 		and "--run-seed=%d" % seed1[1]["seed"] in pocket_args)
@@ -285,8 +264,6 @@ func _real_run() -> void:
 	_check("the table has two runs in every cell", runs_ok)
 
 
-# Planted positive control for damage: an idle pilot (never fights) 6 m from a plated brute and a
-# lobber must be hurt, so a run that reports 0 damage everywhere is a lab that cannot hurt the ball.
 func _damage_control() -> void:
 	_check("planted negative: rows with no hits, damage or hull lost show no damage",
 		not Lab.damage_seen([{"hits": 0.0, "damage_taken": 0.0, "hull_lost": 0.0}, {}]))
@@ -323,12 +300,10 @@ func _packs_pure() -> void:
 		all_known = all_known and not Lab.pack_kinds("park", id).is_empty()
 	_check("every listed pack id resolves to members", all_known)
 	_check("the alpha table has packs too", not Lab.pack_ids("alpha").is_empty())
-	# Axis: most common ANSWER_AXIS; ties by AXES order.
 	_check("run_down answers on fuse (3 chasers beat 1 lobber)", Lab.pack_axis(Lab.pack_kinds("park", "run_down")) == "fuse")
 	_check("an axis tie goes to the earlier AXES entry (lobber range vs mag_trapper cc)", Lab.pack_axis(["mag_trapper", "lobber"]) == "range")
 	_check("a pack row finds its answer item by the pack axis", Lab.answer_item({"p_fuse": {"answers": ["fuse"]}, "p_range": {"answers": ["range"]}}, "tarn", "pack:run_down", ["chaser", "chaser", "chaser", "lobber"]) == "p_fuse")
 	_check("the heatmap label is +id in 9 chars; a kind keeps its name", Lab.row_label("pack:run_down") == "+run_down" and Lab.row_label("pack:elite_highdraft") == "+elite_hi" and Lab.row_label("chaser") == "chaser")
-	# A mixed table: a kind row and two pack rows; the slow pack cell is HARD, the fast one is not.
 	var pilots := ["a", "b", "c"]
 	var kinds := ["chaser", "pack:slow", "pack:fast"]
 	var mixed := _table({"a|chaser": 2.0, "b|chaser": 2.0, "c|chaser": 2.0, "a|pack:slow": 3.0, "b|pack:slow": 3.0, "c|pack:slow": 12.0,
@@ -364,7 +339,6 @@ func _child_args_and_empty() -> void:
 	var changed := Lab.build_table([{"pilot": "a", "kind": "k1", "outcome": "stage_changed", "ttk_s": -1.0, "stage_changed": true}], ["a"], ["k1"], 40.0)
 	_check("a stage_changed run is no result: left out of the table", changed["cells"]["a|k1"]["runs"] == 0 and "stage_changed" in Lab.NO_RESULT)
 	_check("planted negative: a capped run still counts (the skip is only for no-result outcomes)", Lab.build_table([{"pilot": "a", "kind": "k1", "outcome": "capped", "ttk_s": -1.0}], ["a"], ["k1"], 40.0)["cells"]["a|k1"]["runs"] == 1)
-	# A table with a real hard cell (c|k1: 9 s against a 2 s row), then an answer arm with stage_changed rows.
 	var hard_table := _table({"a|k1": 2.0, "b|k1": 2.0, "c|k1": 9.0}, ["a", "b", "c"], ["k1"])
 	var wins := []
 	var junk := []
@@ -379,7 +353,6 @@ func _child_args_and_empty() -> void:
 	_check("an answer arm of only stage_changed rows has no runs (not a win)", only_junk["runs"] == 0 and only_junk["status"] == "lost")
 
 
-# --from merge order: kind rows (default kinds order) first, then pack rows in first-seen order.
 func _merge_from() -> void:
 	var dir := OS.get_user_data_dir().path_join("matchup_lab_test")
 	DirAccess.make_dir_recursive_absolute(dir)
@@ -410,8 +383,6 @@ func _merge_from() -> void:
 		chaser >= 0 and lobber >= 0 and grounded > lobber and grounded > chaser and run_down > grounded)
 
 
-# WALL guard: a row a pilot ran and no pilot killed is marked WALL, fails the gate line and names
-# its id; a row one pilot killed is not. Synthetic saved rows through --from, no duels.
 func _wall_rows() -> void:
 	var dir := OS.get_user_data_dir().path_join("matchup_lab_test")
 	DirAccess.make_dir_recursive_absolute(dir)
@@ -443,8 +414,6 @@ func _wall_rows() -> void:
 	_check("a table with kills has no wall row", (live["wall"] as Array).is_empty())
 
 
-# gate_verdict in isolation: every pilot has a hard cell (gate part one passes), so only the WALL
-# row can move the verdict. k4 is run by every pilot and killed by none.
 func _wall_verdict() -> void:
 	var pilots := ["a", "b", "c"]
 	var kinds := ["k1", "k2", "k3", "k4"]
@@ -471,7 +440,6 @@ func _row_text(text: String, label: String) -> String:
 	return ""
 
 
-# One small real pack duel: run_down (3 chasers + a lobber), one pilot, one seed, a low cap.
 func _pack_duel() -> void:
 	var out := OS.get_user_data_dir().path_join("matchup_lab_test").path_join("pack.ndjson")
 	if FileAccess.file_exists(out):
@@ -502,9 +470,6 @@ func _pack_duel() -> void:
 	_pack_capped()
 
 
-# An idle pilot cannot finish the pack inside a 30 s cap: live members must keep it from reading cleared. The
-# cap is past the ~24 s the calm map's beacon needed to charge and change stage (the regression for the
-# "killed, ttk -1, duel_s -10.61" rows), so the duel must run the whole cap on its own stage.
 func _pack_capped() -> void:
 	var out := OS.get_user_data_dir().path_join("matchup_lab_test").path_join("pack_capped.ndjson")
 	if FileAccess.file_exists(out):
@@ -547,7 +512,6 @@ func _perched_pure() -> void:
 	_check("not_perched is a no-result outcome and build_table drops its row", "not_perched" in Lab.NO_RESULT and with_np["cells"]["a|dispatcher@park"]["runs"] == 2
 		and Lab.build_table([np], ["a"], ["dispatcher@park"], 40.0)["cells"]["a|dispatcher@park"]["runs"] == 0)
 	_check("perched labels stay distinct in 9 chars", Lab.row_label("dispatcher@park") == "disp@park" and Lab.row_label("dispatcher@mast") == "disp@mast")
-	# --from: kind rows, then pack rows, then perched rows, each first-seen.
 	var dir := OS.get_user_data_dir().path_join("matchup_lab_test")
 	DirAccess.make_dir_recursive_absolute(dir)
 	var path := dir.path_join("from_perched.ndjson")
@@ -569,9 +533,6 @@ func _perched_pure() -> void:
 	_check("--from lists kind, pack, then perched rows in first-seen order", code == 0 and lobber >= 0 and pack > lobber and mast > pack and park > mast)
 
 
-# Two real perched duels (1 pilot, seed 4 and a low cap). Seed 4's standoff is both clear and under the top on park_dam with the canyon walls
-# (#488, read at 814a53ad: 15 m out, the Dispatcher 11.5 m over the ball); seed 2, pinned before them, now finds no standoff spot (not_perched). The park row stands the Dispatcher on a real
-# perch top with no mast; the mast row, planted as the negative, builds one.
 func _perched_duel() -> void:
 	var out := OS.get_user_data_dir().path_join("matchup_lab_test").path_join("perched.ndjson")
 	if FileAccess.file_exists(out):
@@ -603,11 +564,9 @@ func _perched_duel() -> void:
 	_check("park: the row records its perch fields", park.has("ball_to_perch_m") and park.has("drops") and park.has("landed_hits")
 		and park.has("escalation") and park.has("relocated") and park.has("dispatcher_down_s"))
 	_check("contrast row: the mast row builds its own mast, 8 m up", mast["mast_built"] == true and is_equal_approx(float(mast["perch_rise_m"]), 8.0))
-	# A relocated ball is held at its standoff until the spawn, level or not (seed 4's is level: standoff_ok true).
 	for row: Dictionary in [park, mast]:
 		_check("%s: a relocated ball was held and stood within 3 m of its standoff at the spawn" % row["kind"], row["relocated"] == true and row["held"] == true
 			and absf(float(row["ball_to_perch_m"]) - float(row["standoff_m"])) <= 3.0)
-	# A not_perched row that found no standoff spot carries no standoff fields: read them with .get so it fails as a check.
 	_check("both rows' standoff spots are clear of landform footprints", park.get("standoff_clear") == true and mast.get("standoff_clear") == true)
 	print("perched park perch_over_ball_m=%s standoff_m=%s standoff_ok=%s b2p=%s" % [park["perch_over_ball_m"], park.get("standoff_m"), park.get("standoff_ok"), park["ball_to_perch_m"]])
 	_check("both rows chose the same top", park["perch"] == mast["perch"])

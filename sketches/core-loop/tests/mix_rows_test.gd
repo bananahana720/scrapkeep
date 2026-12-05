@@ -1,10 +1,5 @@
 extends SceneTree
 
-# Rule: the mix is rows (mix_rows.gd) and the audio director reads them. The buses and the
-# master chain exist with a ceiling under -1 dB, each game state resolves to its snapshot, the
-# levels glide (down fast, up slow), a telegraph pulls the music and the ambience down and is
-# never quieted by the crowd rule, stacked low-priority voices step down per doubling, and the
-# hurt cue makes room: every other effect but a warning steps down while it sounds.
 const Game := preload("res://src/game.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -28,7 +23,6 @@ func _check(label: String, ok: bool, detail := "") -> void:
 
 func _physics_process(_delta: float) -> bool:
 	if _wait_tear != -2:
-		# The hold runs on the wall clock: step frames until the audio says the room is over.
 		_wait_frames += 1
 		if _game.presentation.audio._room_offset("threat_tear") == 0.0:
 			_whoosh_return()
@@ -173,8 +167,6 @@ func _tear() -> int:
 	return -1 if live.is_empty() else int(live[-1])
 
 
-# FX-28: the dodge's whoosh ducks the voices of the lane attack's tear already sounding, only
-# those, only for its short hold, and a tear that starts during the hold keeps its level.
 func _whoosh_room() -> void:
 	var audio = _game.presentation.audio
 	var has_row: bool = MixRows.MAKE_ROOM.has("near_whoosh")
@@ -216,7 +208,6 @@ func _whoosh_room() -> void:
 	_check("the recorder passes the duck row through", not ducks.is_empty() and AceBounce._cue_rows(ducks, 0)[0][3] == "duck" and AceBounce._cue_rows(ducks, 0)[0].size() == 6, str(AceBounce._cue_rows(ducks, 0)))
 	_check("other warnings and rewards keep their level", audio._room_offset("threat_hum") == 0.0 and audio._room_offset("hurt") == 0.0 and audio._room_offset("crit_ping") == 0.0 and audio._room_offset("chain_step") == 0.0)
 	_check("the whoosh keeps its own level", audio._room_offset("near_whoosh") == 0.0)
-	# Whoosh, then a hit inside the hold: the ducked tear is back at its level at once.
 	audio._last_start.clear()
 	audio.play("player_hit")
 	_check("a hit's room gives the ducked tear back", not audio._roomed.has(old_tear) and audio._room_for == "hurt", str(audio._roomed))
@@ -224,8 +215,6 @@ func _whoosh_room() -> void:
 	_check("the hit logs the restore of the ducked tear", restores.size() == 1 and restores[0][1] == "threat_tear" and float(restores[0][5]) == 0.0, str(restores))
 	audio._room_until_ms = 0
 	audio._tend_room()
-	# Whoosh then whoosh: a tear that started at full level between the two is ducked by the second,
-	# and both are given back when the new hold ends, through the real _tend_room.
 	for id in audio._voice_db.keys():
 		audio._sfx.stop_stream(id)
 	audio._voice_db.clear()
@@ -254,7 +243,6 @@ var _wait_frames := 0
 var _wait_player: AudioStreamPlayer
 
 
-# The way back after the hold: _tend_room, called after the real hold has run, gives the voice its level.
 func _whoosh_return() -> void:
 	var audio = _game.presentation.audio
 	var tear := _wait_tear

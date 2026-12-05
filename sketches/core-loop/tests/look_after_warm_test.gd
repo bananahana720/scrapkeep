@@ -31,8 +31,6 @@ func _run() -> void:
 			await _stand(kit, stage, census, true)
 			var news := await _play(kit, stage, census)
 			t.check("%s: nothing new in play after the warm" % kind, news.is_empty(), "; ".join(news.slice(0, 4)))
-	# The control: without glow_warm's frame (the spawn frame and the death debris only, as before
-	# 10 November 2026), the brute's lit plates are a look the warm never drew.
 	EnemyMotion.headless_idle = false
 	var brute: Script = kits.filter(func(kit): return BakeWarm.kind_of(kit) == "plated_brute")[0]
 	var bare := LookCensus.new()
@@ -44,7 +42,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# BakeWarm's two frames for one kind, each absorbed by the census as the renderer would see them.
 func _stand(kit: Script, stage: Node3D, census, glow: bool) -> void:
 	var holder := BakeWarm.spawn_view(kit, stage, null, null)
 	await process_frame
@@ -57,7 +54,6 @@ func _stand(kit: Script, stage: Node3D, census, glow: bool) -> void:
 	holder.free()
 
 
-# A live one of the kind through the states play puts it in; returns each new look as text.
 func _play(kit: Script, stage: Node3D, census) -> Array:
 	var news := []
 	for moment in ["rest", "flash", "amber", "slate", "die_rest", "die_flash", "die_amber"]:

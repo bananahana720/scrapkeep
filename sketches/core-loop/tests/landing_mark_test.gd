@@ -9,20 +9,6 @@ const FlashGuard := preload("res://src/core/flash_guard.gd")
 const T := preload("res://tests/support/t.gd")
 const Comfort := preload("res://src/core/comfort.gd")
 
-# FX-05 (effects critique E5): a hostile mark lands. When a hostile ground mark goes live it
-# leaves an ink crack ring and a dust kick at its edge, drawn from the committed descriptor,
-# and the attacker's body goes HAZARD for STRIKE_FRAMES physics frames on its strike.
-# - INSTANT ring, LANE and PROJECTILE landings each leave one Flash with crack ink; the cracks
-#   start on the committed edge (the radius contains() flips at, or a lane's rails and cap).
-# - A wave, a harmless field, the player's own mark and an air-only net leave no crack (the
-#   net keeps its solid fill flash, as before).
-# - The same descriptor draws the same cracks; an open gap in a ring gets none.
-# - Dust leaves the edge and is thrown DUST_KICK out; Reduced motion keeps it at the edge.
-# - The Flash frees itself once its longest part is done.
-# - The strike tint: HAZARD on the body for STRIKE_FRAMES frames, then the rest look; a hit
-#   flash wins; Reduce flashes keeps the tint at its information share.
-# Evidence limit: headless geometry and material state, not a rendered still or the feel.
-
 const EPS := 0.02
 
 class FlatGround:
@@ -150,7 +136,6 @@ func _check_dust() -> void:
 		"far edge %.2f m with Reduced motion" % still)
 
 
-# On a slope the ink and the dust follow the ground under them, not the centre's height.
 func _check_slope() -> void:
 	var slope := Slope.new()
 	var lane: Node3D = Telegraph.lane(_world, slope, Threat.Type.LANE, Vector3(0.0, 0.0, 600.0), Vector3(1.0, 0.0, 0.0), 14.0, 3.0)

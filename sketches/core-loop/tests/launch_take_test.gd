@@ -6,15 +6,6 @@ const LaunchTake := preload("res://src/presentation/launch_take.gd")
 const T := preload("res://tests/support/t.gd")
 const Comfort := preload("res://src/core/comfort.gd")
 
-# The launch take (launch_take.gd, world 1 unit 17) on the real game:
-#   - not live (tests, bots, headless), a play runs its cover call at once and shows nothing;
-#   - pilot select: the pick waits under the wind, keys are swallowed, the run starts on the first fully covered frame
-#     and the panel never shows the cut, then sweeps off; the deck camera rushes in during the wind;
-#   - the camp gate fires the ball up and out of the gate, then the run starts on stage 1 with the gate's pilot;
-#   - a first run (prologue due) at the gate goes to pilot select instead;
-#   - reduced motion skips the wind and keeps the panel's lines still;
-#   - the whole take stays inside its budget once the dam is drawn.
-
 const STEP := 1.0 / 30.0
 
 var _t := T.new("launch_take_test")
@@ -39,7 +30,6 @@ func _physics(n: int) -> void:
 		await physics_frame
 
 
-# Steps the take by hand, a frame of the tree between steps, until it leaves `phase` (or max_steps). Returns steps taken.
 func _step_while(phase: int, max_steps := 200) -> int:
 	var steps := 0
 	while _take.phase == phase and steps < max_steps:
@@ -59,13 +49,11 @@ func _run() -> void:
 	var flow = _game.flow
 	_t.check("the game has a launch take", _take != null and not _take.busy(), "")
 
-	# Not live: the cover call runs at once.
 	var ran := [false]
 	_take.live = false
 	var played: bool = _take.play(func(): ran[0] = true)
 	_t.check("not live, on_cover runs at once and nothing shows", not played and ran[0] and not _take.busy() and not _take._layer.visible, "")
 
-	# Pilot select, live.
 	_take.force_live = true
 	var at_cover := []
 	_take.covered.connect(func(): at_cover.append([_take.progress(), flow.state_name()]))
@@ -101,7 +89,6 @@ func _run() -> void:
 	flow.show_title()
 	await _frames(2)
 	title_stage.active = true
-	# Each title poster frames at its own fov (W46-09); the rush widens it by the push's full span.
 	var rest_fov: float = title_stage.camera.fov
 	title_stage.launch_push(0.05)
 	for i in 600:
@@ -112,7 +99,6 @@ func _run() -> void:
 	flow.show_title()
 	await _frames(2)
 
-	# The camp gate, live.
 	_t.eq("the profile remembers the last pilot", _game.ctx.profile.last_pilot(), flow.classes[0].id)
 	_game.screen_key(KEY_K)
 	await _frames(3)
@@ -152,7 +138,6 @@ func _run() -> void:
 	flow.show_title()
 	await _frames(2)
 
-	# A first run at the gate goes by pilot select, where the prologue plays.
 	_game.screens.prologue_enabled = true
 	_game.hud.profile.callouts_seen.erase("lore.prologue")
 	if _game.screens.prologue_due():
@@ -172,7 +157,6 @@ func _run() -> void:
 		_t.check("the prologue was due for the fallback check", false, "seen already")
 	_game.screens.prologue_enabled = false
 
-	# Reduced motion: no wind, still lines.
 	Comfort.reduced_motion = true
 	flow.press_start()
 	await _frames(2)
@@ -189,14 +173,10 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# --- The stage seams (flow.gd, dam to flume and flume to the Slag Bowl) ---
-
 const SEAM_LIMIT_S := 2.5
 const SEAM_STEPS := 400
 
 
-# One launch seen frame by frame: a hand on the controls (the take is live), the take stepped by hand beside the
-# physics ticks, every frame noted. `early` plants a cut before the cover is full.
 func _seam_run(early := false) -> Dictionary:
 	var flow = _game.flow
 	var from_stage: int = _game.run.stage
@@ -226,7 +206,6 @@ func _seam_run(early := false) -> Dictionary:
 		"lines": lines, "ended": not _take.busy(), "state": flow.state_name(), "stage": _game.run.stage}
 
 
-# True when no frame shows the new place before the cover is full or the old place once the reveal has started.
 func _seam_clean(run: Dictionary) -> bool:
 	var revealing := false
 	var saw_cut := false
@@ -277,7 +256,6 @@ func _seam_checks(label: String, run: Dictionary, reduced: bool) -> void:
 		full * tick, run["cut_step"] * tick, reveal * tick])
 
 
-# A fresh run on stage 1 with the take not live (the pick starts the run at once).
 func _fresh_run() -> void:
 	var flow = _game.flow
 	Comfort.reduced_motion = false
@@ -296,7 +274,6 @@ func _seam_tests() -> void:
 	await _fresh_run()
 	_t.check("the seam test starts on stage 1", flow.in_stage() and _game.run.stage == 1, flow.state_name())
 
-	# A bot (not live): no take, the cut falls on the flight's last tick, the events fall as they always did.
 	var order := []
 	var on_launched := func(_v): order.append("launched")
 	var on_cleared := func(_s): order.append("cleared")
@@ -325,24 +302,20 @@ func _seam_tests() -> void:
 	_game.events.stage_cleared.disconnect(on_cleared)
 	_game.events.stage_entered.disconnect(on_entered)
 
-	# Dam to flume with a hand on the controls.
 	await _fresh_run()
 	var first: Dictionary = await _seam_run()
 	_seam_checks("dam to flume", first, false)
 	_t.check("dam to flume lands on stage 2", _game.run.stage == 2 and flow.in_stage(), flow.state_name())
 
-	# The planted case: a cut fired four steps in, under a half-closed cover, must be caught by the same check.
 	await _fresh_run()
 	var planted: Dictionary = await _seam_run(true)
 	_t.check("planted: a cut before the cover is full is caught", not _seam_clean(planted), str(planted["cut_step"]))
 
-	# Reduced motion, same seam.
 	await _fresh_run()
 	Comfort.reduced_motion = true
 	var reduced: Dictionary = await _seam_run()
 	_seam_checks("reduced motion", reduced, true)
 
-	# Flume to the Slag Bowl, when the table ends this world with its boss.
 	await _fresh_run()
 	await _seam_run()
 	await _frames(2)

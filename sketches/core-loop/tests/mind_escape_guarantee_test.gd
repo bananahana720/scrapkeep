@@ -6,19 +6,6 @@ const StubBoss := preload("res://src/boss/stub_boss.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
-# SAFE1: MindAttacks.commit_safe, the call the Mind lays every attack through, never returns a
-# set without an escape point. 400 seeds, phases 1 to phase_cap(), every family forced plus
-# the phase's own choice, the ball on rings from the pad centre out past the pad rim. The
-# fallback paths (drop, single, none) stay under 5% of commits, so the guarantee is not hiding
-# a generator that keeps failing. "none" lays nothing and is allowed only off the pad, where
-# the ball cannot reach clear floor before the warn ends whatever is laid.
-#
-# The band case puts the ball off the pad where the short-warn families leave no way back in
-# time: the phase's own choice must still find a set with an escape by recommitting, falling
-# back under 5% of the time.
-#
-# Evidence limit: geometry and timing only, as mind_attack_families_test.
-
 const SEEDS := 400
 const CENTER := Vector3(-4.0, 2.0, 6.0)
 const RINGS := [0.0, 0.3, 0.5, 0.8, 0.9, 0.97, 1.0, 1.1, 1.2, 1.3, 1.4, 1.45]

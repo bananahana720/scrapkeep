@@ -6,11 +6,6 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The setup work taken off the menu-ready path (MENU-READY, cloud exported build): the workshop sky
-# painted on a worker (PaletteMaterials.workshop_sky_later) is the panorama a direct paint makes, and the park
-# table's files read on worker threads together (Terrain._read_parks_together) are the maps a read
-# one after another makes.
-
 var _t := T.new("menu_ready_ahead_test")
 
 

@@ -5,10 +5,6 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const T := preload("res://tests/support/t.gd")
 
-# KD7 launch default: a bare launch (no --table, not a test) plays the park table, so the
-# AppImage's app-menu entry reaches the six parks; test_mode keeps the legacy maps, and a named
-# table still wins either way.
-
 var _t := T.new("launch_table_test")
 
 

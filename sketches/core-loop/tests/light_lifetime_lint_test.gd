@@ -9,9 +9,7 @@ const Preset := preload("res://src/presentation/graphics_preset.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 
 # quirk: Godot 4.7.2 Forward+ segfaults on the next boss entry when a stage change frees a Light3D, on a GPU only, so a headless run never sees the crash.
-# Allowed: lights whose owner is a menu screen that is closed, never a stage or a boss.
 const ALLOWED := {
-	# The class card's preview stage closes with the class select screen, before any stage.
 	"PreviewSun": "class_preview.gd: the class select screen's own directional key",
 	"PreviewRim": "class_preview.gd: the class select screen's own directional rim",
 }
@@ -53,7 +51,6 @@ func _check(label: String) -> Array:
 	return planted
 
 
-# A per-instance light under a node the next transition frees, as the Warden's cool fill was.
 func _plant(parent: Node) -> void:
 	var host := Node3D.new()
 	host.name = PLANTED + "Host"

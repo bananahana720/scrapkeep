@@ -8,24 +8,9 @@ const T := preload("res://tests/support/t.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const Flow := preload("res://src/core/flow.gd")
 
-# The late forced-or-skip offer (W13-INTEGRATION-3 SG8), wave 14 unit SG8, round 5, 2026-10-15.
-# With UpgradeTree.late_offer on, depth 4 opens with one take_or_skip item: one child of the run's
-# own depth-3 pick (coordinator ruling L4). Take it and it is the fourth pick. Skip it (free) and
-# its sibling, the other child of that same depth-3 pick, opens as a single forced pick with no
-# reroll, so the run still makes its fourth pick on one connected path (BIBLE.md "four connected
-# binary picks" and :538, rulings L1 and L4); the skipped item never returns. The skip rides the
-# entrance save beside tree_picks and tree_allowed (L2) and flow's _apply_tree_picks puts it back
-# before the replay (L5). Two named policies, always-take and always-skip, 200 draws per pilot
-# each (L3); a draw's seeded stream only chooses the path to depth 3, never the late decision.
-# Evidence limit: the tree's rules, the card's prompt, the bot driver's handler and the save
-# round trip through flow, headless. Win rates per policy are unmeasured (L6): no bot
-# configuration reaches depth 4 yet.
-
 const DRAWS := 200
 const SEED := 20261014
 const POLICIES := ["always-take", "always-skip"]
-# The API check, 11 shared checks (8 tree and card, 3 bot driver), 6 pilots x (5 path checks + 2 policies x 3 checks + 4 save
-# checks), and the count check itself.
 const EXPECTED_CHECKS := 1 + 11 + 6 * (5 + 2 * 3 + 4) + 1
 
 
@@ -41,7 +26,6 @@ class Bus:
 		tree_picked.connect(func(_c, _n, _d): picked += 1)
 
 
-# Just enough of a game for BotDriver's tree handler: the flag it sets and the player's tree.
 class StubPlayer:
 	extends RefCounted
 	var tree
@@ -53,8 +37,6 @@ class StubGame:
 	var player := StubPlayer.new()
 
 
-# Just enough of flow's ctx for _apply_tree_picks: the live player tree, the loaded run, the
-# stage table's world lookup and the full-tree profile.
 class StubStages:
 	extends RefCounted
 	func world_of(_stage: int) -> int:
@@ -75,7 +57,6 @@ class StubCtx:
 	var tuning := StubTuning.new()
 
 
-# The children of the run's own depth-3 pick, as node ids; [] before depth 3 is picked.
 static func _depth_three_children(tree) -> Array:
 	if tree.picks.size() < 3:
 		return []
@@ -84,7 +65,6 @@ static func _depth_three_children(tree) -> Array:
 		.filter(func(i): return i < list.size()).map(func(i): return list[i]["id"])
 
 
-# A bot driver on a tree walked to its open depth-4 offer, under one --late-offer policy.
 func _driver_at_four(pilot: String, late_policy: String) -> Array:
 	var tree = _fresh(pilot, true, Bus.new())
 	var walk := RandomNumberGenerator.new()
@@ -109,7 +89,6 @@ static func _ids(list: Array) -> Array:
 	return list.map(func(n): return n["id"])
 
 
-# Walk to the open depth-4 offer: four checkpoints, a seeded pick at each of the first three.
 func _to_depth_four(tree, rng: RandomNumberGenerator) -> bool:
 	for depth in range(1, 4):
 		tree.open_checkpoint()
@@ -122,7 +101,6 @@ func _to_depth_four(tree, rng: RandomNumberGenerator) -> bool:
 	return tree.pending() and tree.picks.size() == 3
 
 
-# One draw under one policy. Returns the facts the per-pilot checks count.
 func _draw(pilot: String, policy: String, path_seed: int) -> Dictionary:
 	var out := {"ok_path": false}
 	var bus := Bus.new()
@@ -143,10 +121,8 @@ func _draw(pilot: String, policy: String, path_seed: int) -> Dictionary:
 	var sibling: String = ""
 	if kids.size() == 2 and late_id in kids:
 		sibling = String(kids[1 - kids.find(late_id)])
-	# One item, an unheld depth-4 endpoint, the same on every read.
 	out["single"] = late.size() == 1 and late_id not in tree.picks \
 		and late_index >= 0 and UpgradeTree.depth_of(late_index) == 4 and tree.offer_kind(4) == "take_or_skip"
-	# L4: the late item and its forced sibling are the two children of the run's own depth-3 pick.
 	out["connected"] = kids.size() == 2 and sibling != "" and sibling != late_id and kids == pair
 	out["steady"] = late == _ids(tree.offered(pilot, 4)) and late_id == String(tree.late_item().get("id", "")) \
 		and bus.offers.size() > 0 and bus.offers[-1] == [4, late]
@@ -163,22 +139,17 @@ func _draw(pilot: String, policy: String, path_seed: int) -> Dictionary:
 	var allowed_before: int = tree.allowed
 	var skipped: bool = tree.skip()
 	out["took"] = false
-	# Free: no pick, no charge, the opened count unchanged; the only event is the sibling's offer.
 	out["free"] = skipped and tree.late_skipped() and tree.picks.size() == 3 and tree.allowed == allowed_before \
 		and bus.picked == picked_before and bus.offers.size() == offers_before + 1 and bus.offers[-1] == [4, [sibling]]
-	# The forced sibling alone is open, the late item is gone for good, nothing rerolls.
 	tree.open_checkpoint()
 	var after: Array = _ids(tree.offered(pilot, 4))
 	out["final"] = sibling != "" and after == [sibling] and tree.offer_kind(4) == "forced" and tree.pending() \
 		and not tree.skip() and not tree.pick(late_id) and late_id not in after
-	# ACCEPTANCE 2: a run through a skip still records four picks, the fourth the forced sibling.
 	out["four"] = tree.pick(sibling) and tree.picks.size() == 4 and tree.picks[3] == sibling \
 		and late_id not in tree.picks and not tree.pending()
 	return out
 
 
-# L2 and L5: save after a skip, load into a fresh run, and resume through flow's own
-# _apply_tree_picks onto a fresh live tree with late_offer on.
 func _save_resume(t, pilot: String, path_seed: int) -> void:
 	var tree = _fresh(pilot, true, Bus.new())
 	var rng := RandomNumberGenerator.new()
@@ -208,7 +179,6 @@ func _save_resume(t, pilot: String, path_seed: int) -> void:
 		"offered %s, sibling %s, late %s, last offer %s" % [after, sibling, late_id, bus.offers.back() if not bus.offers.is_empty() else []])
 	t.check("%s save 3 the resumed run reaches its fourth pick" % pilot,
 		resumed.pick(sibling) and resumed.picks.size() == 4 and resumed.picks[3] == sibling, "picks %s" % [resumed.picks])
-	# An old save without the field loads as no skip, so flow's resume offers its late item again.
 	var old: Dictionary = parsed.duplicate(true)
 	old.erase("tree_late_skipped")
 	var old_run := RunState.new(null)
@@ -219,8 +189,6 @@ func _save_resume(t, pilot: String, path_seed: int) -> void:
 		and _ids(old_tree.offered(pilot, 4)) == [late_id], "offered %s" % [_ids(old_tree.offered(pilot, 4))])
 
 
-# Flow's resume step on a stub ctx: a fresh live tree with late_offer on, the loaded run, and
-# flow._apply_tree_picks as resume_run calls it.
 func _resume_through_flow(pilot: String, loaded, bus):
 	var live = _fresh(pilot, true, bus)
 	var ctx := StubCtx.new()
@@ -244,7 +212,6 @@ func _initialize() -> void:
 		print("late_offer_test: FAIL (take_or_skip API missing)")
 		quit(1)
 		return
-	# Shared checks.
 	var kinds_on := []
 	var kinds_off := []
 	for depth in range(1, 5):
@@ -262,7 +229,6 @@ func _initialize() -> void:
 	var idle = _fresh("tarn", true, null)
 	t.check("5 nothing opens without a checkpoint (no elapsed-time offer)",
 		not idle.pending() and not idle.skip() and idle.picks.is_empty(), "pending %s" % idle.pending())
-	# The card's skip prompt.
 	var take_node = UpgradeTree.nodes("tarn")[14]
 	var late_card = TreeCard.new(take_node, "key_1", Color.ORANGE, 4, false, false, TreeCard.WorldOneCards.SET_PIECE_LINES, "tarn", "take_or_skip")
 	root.add_child(late_card)
@@ -291,7 +257,6 @@ func _initialize() -> void:
 	_to_depth_four(skipper, walk)
 	skipper.skip()
 	t.eq("8 after a skip depth 4 is one forced pick (the skip declines the item, not the pick)", skipper.offer_kind(4), "forced")
-	# bot_run --late-offer (L3): the driver answers only the take_or_skip offer by its policy.
 	var dt: Array = _driver_at_four("tarn", "take")
 	var take_late: String = String(dt[1].late_item().get("id", ""))
 	dt[0].tree_picker.on_offered("tarn", 4, [take_late])
@@ -315,7 +280,6 @@ func _initialize() -> void:
 	t.check("11 driver without --late-offer keeps its plain pick and counts nothing",
 		choices.size() == 1 and dd[1].picks.size() == 4 and dd[0].tree_picker.picks == [choices[0]] and not dd[1].late_skipped() \
 		and dd[0].tree_picker.late_offer_counts == {"offered": 0, "taken": 0, "declined": 0}, "picks %s, counts %s" % [dd[1].picks, dd[0].tree_picker.late_offer_counts])
-	# Per pilot: two named policies, 200 draws each, on the same 200 seeded paths.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = SEED
 	for def in ClassDef.all():

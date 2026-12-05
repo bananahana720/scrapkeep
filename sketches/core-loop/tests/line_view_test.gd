@@ -12,12 +12,8 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-# The harpoon line's sights (HLv): the cable's width on screen, lock against latch, the dry
-# fire and the reticle's readiness ring. It steps the view with fixed deltas; no wall clock.
-
 const FRAME := 1.0 / 60.0
 const DEPTH := 45.0
-# The chase camera's widest lens (FOV_CAP), where a cable is thinnest on screen.
 const WIDEST_FOV := 88.0
 const SOURCES := ["res://src/presentation/line_view.gd", "res://src/movement/aim_style.gd"]
 const BLACK_BACKING := "Color(0.0, 0.0, 0.0, 0.55)"
@@ -72,9 +68,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# MOTION-SPEC swing row: the drawn rope leaves the collar fairlead, 1.06 m from the centre on the
-# anchor's planar side, never inside the 1.0 collider; overhead it holds the last yaw.
-# The hero's Fairlead carriage turns RopeExit to the anchor's side, through a yawed pod.
 func _carriage() -> void:
 	var hook := HeroAssets.new()
 	var pod := Node3D.new()
@@ -123,9 +116,6 @@ func _fairlead(view, player) -> void:
 	_settle(view)
 	var west: Vector3 = view.cable_origin - centre
 	_t.check("FL-3 turns with the anchor", west.distance_to(Vector3(-1.06, 0.0, 0.0)) <= 0.001, "first point %s, want (-1.06, 0, 0)" % west)
-	# FL-4: a swing's bottom at 30 m/s under an anchor 8 m up: the anchor's planar side flips from
-	# west to east as the ball passes under it, and the origin turns at a finite rate by the shorter
-	# arc instead of jumping across the collar.
 	var worst := 0.0
 	var prev: Vector3 = view.cable_origin - centre
 	var steps := 0
@@ -136,13 +126,10 @@ func _fairlead(view, player) -> void:
 		worst = maxf(worst, prev.angle_to(now))
 		prev = now
 		steps += 1
-	# Independent of the constant: a half turn must take at least 0.15 s, so under 0.35 rad a step.
 	var limit := PI / (0.15 * 60.0)
 	_t.check("FL-4 turn rate is limited", worst <= limit + 0.0001,
 		"largest per-step arc %.4f rad, limit %.4f rad (jump would be %.2f rad)" % [worst, limit, PI])
 	_t.check("FL-4 arrives", prev.distance_to(Vector3(1.06, 0.0, 0.0)) <= 0.001, "settled at %s after %d steps" % [prev, steps])
-	# FL-6: a new hook on the far side leaves from the anchor's side on its first frame; the rate limit
-	# is for a live rope only, or the fresh line would cross the ball while the collar turned.
 	kit.hooked = false
 	_settle(view, 120)
 	kit.hooked = true
@@ -150,13 +137,10 @@ func _fairlead(view, player) -> void:
 	view.step(FRAME)
 	var fresh: Vector3 = view.cable_origin - centre
 	_t.check("FL-6 a new hook starts on the anchor's side", fresh.distance_to(Vector3(-1.06, 0.0, 0.0)) <= 0.001, "first frame %s, want (-1.06, 0, 0)" % fresh)
-	# FL-7: the hook jumps to an anchor on the far side between two frames (a hand-off): the rope
-	# is drawn throughout, so only the jump marks it fresh.
 	kit.anchor = centre + Vector3(5.0, 2.0, 0.0)
 	view.step(FRAME)
 	var jumped: Vector3 = view.cable_origin - centre
 	_t.check("FL-7 a jump to another anchor starts on its side", jumped.distance_to(Vector3(1.06, 0.0, 0.0)) <= 0.001, "first frame %s, want (1.06, 0, 0)" % jumped)
-	# FL-8: a re-hook during the let-go fade (the cable is still drawn) snaps by the new-hook rule.
 	kit.hooked = false
 	view._on_line_state("let_go", null, centre + Vector3(5.0, 2.0, 0.0), "")
 	view.step(FRAME)
@@ -209,7 +193,6 @@ func _cable(view, player, camera) -> void:
 	view.step(FRAME)
 
 
-# The widest cross-section of the cable's mesh, in pixels at the reference height.
 func _measured_px(view, camera) -> float:
 	var arrays: Array = view.cable.mesh.surface_get_arrays(0)
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
