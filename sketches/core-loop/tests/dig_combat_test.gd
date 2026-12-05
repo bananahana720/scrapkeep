@@ -238,6 +238,8 @@ func _check_prop_crew_secondary(base: Vector3) -> void:
 	_clear_budget_gap()
 	_set_player(base, Vector3.ZERO, true, false, SpeedTier.WALK)
 	var pc = _game.combat.spawn_enemy("prop_crew", base + Vector3(6.0, 0.5, 0.0))
+	var presence: AudioStreamPlayer3D = pc.get_node_or_null("Foley_prop_crew_presence")
+	_t.check("prop_crew carries its creaking presence loop", presence != null and presence.autoplay, str(presence))
 	pc.global_position = base + Vector3(6.0, 0.2, 0.0)
 	pc._rest = 99.0
 	await _settle(pc)

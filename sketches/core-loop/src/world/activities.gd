@@ -26,7 +26,6 @@ const PilotStory := preload("res://src/core/pilot_story.gd")
 const AmbushAltar := preload("res://src/world/ambush_altar.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
-const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
@@ -1138,7 +1137,7 @@ func _seep_tell(s: Site) -> void:
 	glint.name = "FindGlint"
 	glint.position = Vector3(0.0, WALL_HEIGHT * 0.6, 1.2)
 	s.wall.add_child(glint)
-	s.wall.add_child(_find_sound("find_drip", Secrets.DRIP_HEAR_M))
+	_find_sound(s.wall, "find_drip", Secrets.DRIP_HEAR_M)
 
 
 func _dress_door(s: Site) -> void:
@@ -1186,20 +1185,20 @@ func _radio_tell(s: Site) -> void:
 		aerial = _mesh_box(s, Vector3(0.12, FIND_AERIAL_M, 0.12), Vector3(WALL_HALF_W - 1.0, WALL_HEIGHT + FIND_AERIAL_M * 0.5, -1.0),
 			_solid(Palette.BRASS))
 	aerial.name = "FindAerial"
-	s.wall.add_child(_find_sound("find_radio", Secrets.RADIO_HEAR_M))
+	_find_sound(s.wall, "find_radio", Secrets.RADIO_HEAR_M)
 
 
-func _find_sound(id: String, reach: float) -> AudioStreamPlayer3D:
-	var p := AudioStreamPlayer3D.new()
+func _find_sound(wall: Node3D, id: String, reach: float) -> void:
+	var audio = ctx.audio()
+	if audio == null:
+		return
+	var p: AudioStreamPlayer3D = audio.bank_3d(id, 0.0, true)
 	p.name = "FindTell"
-	p.stream = SfxBank.loop_stream(id)
-	p.bus = "SFX"
-	p.volume_db = SfxBank.trim_db(id)
 	p.unit_size = reach * 0.25
 	p.max_distance = reach
 	p.position = Vector3(0.0, 2.0, 0.6)
 	p.autoplay = true
-	return p
+	wall.add_child(p)
 
 
 func _hang_room_log(s: Site, room_id: String) -> void:
