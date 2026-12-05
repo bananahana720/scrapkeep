@@ -4,6 +4,7 @@ const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 const GLB := "res://assets/models/world_one/enemy_ramp_flipper.glb"
 const BASE_MECHANIC_SHA := "6940664f8514936d98b1330839fcf283143385a43d4b817df1701328898a6156"
+const SKIPPED_FUNCS := ["func _build_tool(", "static func reset_for_tests(", "static func parts("]
 const BASE_CONSTS := {"PLATE_RADIUS": 3.6, "LEAD": .9, "TILT": .35, "FLING_UP": 30.0,
 	"FLING_SIDE": 22.0, "RIDE_UP": 9.0, "HP": 45.0}
 const BASE_VALUES := {"radius": .8, "half_height": 1.1, "weight": 1.2, "scrap_value": 4,
@@ -82,12 +83,16 @@ func _vertices(mi: MeshInstance3D) -> PackedVector3Array:
 	return out
 
 
-func _mechanic_source(source: String) -> String:
+func _mechanic_source(source: String, skipped: Array) -> String:
 	var lines := PackedStringArray()
 	var skip := false
 	for line in source.split("\n"):
 		if not line.strip_edges().is_empty() and line == line.lstrip(" \t") and not line.begins_with("#"):
-			skip = line.begins_with("func _build_tool(") or line.begins_with("static func parts(") or line.begins_with("static func reset_for_tests(")
+			skip = false
+			for head in SKIPPED_FUNCS:
+				if line.begins_with(head):
+					skip = true
+					skipped.append(head)
 		if skip or line.begins_with("static var _shared") or line.strip_edges().is_empty() or line.strip_edges().begins_with("#"):
 			continue
 		lines.append(line)
@@ -96,7 +101,9 @@ func _mechanic_source(source: String) -> String:
 
 func _base(enemy: Node3D) -> void:
 	var source := FileAccess.get_file_as_string("res://src/combat/ramp_flipper.gd")
-	_t.check("base source literals and all non-mesh code unchanged", _mechanic_source(source).sha256_text() == BASE_MECHANIC_SHA)
+	var skipped := []
+	_t.check("base source literals and all non-mesh code unchanged", _mechanic_source(source, skipped).sha256_text() == BASE_MECHANIC_SHA)
+	_t.eq("mechanic hash skips each named mesh function once", skipped, SKIPPED_FUNCS)
 	var constants: Dictionary = enemy.get_script().get_script_constant_map()
 	for key in BASE_CONSTS:
 		_t.check("base constant %s = %s" % [key, BASE_CONSTS[key]], constants.has(key) and is_equal_approx(float(constants[key]), BASE_CONSTS[key]))
