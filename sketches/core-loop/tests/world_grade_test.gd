@@ -88,7 +88,7 @@ func _contract() -> void:
 	GraphicsPreset.apply("high")
 	for key in WorldGrade.BASE:
 		var want = WorldGrade.BASE[key]
-		# Environment stores floats at single precision.
+		# quirk: Godot's Environment stores floats at single precision, so a value read back is within 0.0001 of the one written.
 		_t.check("WG-5 BASE %s matches the run's preset" % key, absf(env.get(key) - want) < 0.0001 if want is float else env.get(key) == want, "%s vs %s" % [env.get(key), want])
 	sun.free()
 	var preview := ClassPreview.new(ClassDef.all()[0])

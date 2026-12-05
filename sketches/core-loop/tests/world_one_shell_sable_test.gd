@@ -329,10 +329,7 @@ func _check_crown(shell: Node, ring: MeshInstance3D, el: Node3D, er: Node3D) -> 
 	_report("sable ring closed", edges == Vector2i.ZERO, "WeaponRing welded: %d open, %d non-manifold edges" % [edges.x, edges.y])
 
 
-# Open (one triangle) and non-manifold (three or more) edges of a mesh's triangles over every surface,
-# welded by position (check_manifold.py's rule, POLISH.md "Watertight"). Godot's import compresses each
-# surface's positions on its own, so a seam between two surfaces lands a few hundredths of a millimetre
-# apart: vertices within WELD of an earlier one take its key.
+# quirk: Godot's import compresses each surface's positions on its own, so a seam between two surfaces lands a few hundredths of a millimetre apart.
 const WELD := 0.0002
 const WELD_CELL := 0.001
 
