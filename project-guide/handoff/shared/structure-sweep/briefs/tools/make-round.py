@@ -20,6 +20,8 @@ import sys
 CHECK_ONLY = sys.argv[3:] == ["--check"]
 assert len(sys.argv) in (3, 4) and (len(sys.argv) == 3 or CHECK_ONLY), "usage: make-round.py <round> <base SHA> [--check]"
 ROUND, BASE = sys.argv[1:3]
+parsed = subprocess.run(["node", str(pathlib.Path(__file__).with_name("parse-workflows.mjs"))], capture_output=True, text=True, timeout=60)
+assert parsed.returncode == 0, parsed.stdout
 assert re.fullmatch(r"[0-9]+", ROUND), "pass the round number first"
 assert re.fullmatch(r"[0-9a-f]{40}", BASE), "pass the full 40-character SHA of origin/entropy/gate"
 OUT = pathlib.Path(__file__).resolve().parent.parent
