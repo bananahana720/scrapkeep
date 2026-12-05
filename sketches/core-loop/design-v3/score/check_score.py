@@ -34,7 +34,7 @@ KEY_TIE = 0.05
 
 def load(path, seconds=64):
     raw = subprocess.run(["ffmpeg", "-v", "error", "-i", str(path), "-t", str(seconds), "-ac", "1",
-                          "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True).stdout
+                          "-ar", str(SR), "-f", "f32le", "-"], capture_output=True, check=True, timeout=60).stdout
     return np.frombuffer(raw, dtype="<f4").astype(float)
 
 

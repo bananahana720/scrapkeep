@@ -54,7 +54,7 @@ def main(argv):
                 pass
             elif 0.3 < abs(read - bpm) < 0.06 * bpm:  # a bigger gap is a misread of a sparse take, not drift
                 subprocess.run(["rubberband", "-q", "--fine", "-T", f"{bpm / read:.5f}", audio["path"], str(take)],
-                               check=True, capture_output=True)
+                               check=True, capture_output=True, timeout=600)
             else:
                 sf.write(take, x, sr)
             stems = out / "stems" / "htdemucs_6s" / name

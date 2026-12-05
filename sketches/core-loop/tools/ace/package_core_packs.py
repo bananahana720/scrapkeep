@@ -88,7 +88,7 @@ def stretch(work):
             dst = work / 'stretched' / name
             dst.mkdir(parents=True, exist_ok=True)
             for s in ('drums', 'bass', 'other', 'vocals'):
-                subprocess.run(['rubberband', '-q', '--fine', '-T', f'{ZONE_BPM / native:.8f}', str(src / f'{s}.wav'), str(dst / f'{s}.wav')], check=True)
+                subprocess.run(['rubberband', '-q', '--fine', '-T', f'{ZONE_BPM / native:.8f}', str(src / f'{s}.wav'), str(dst / f'{s}.wav')], check=True, timeout=600)
             print(name, f'native {native:.3f} -> {ZONE_BPM}', flush=True)
 
 

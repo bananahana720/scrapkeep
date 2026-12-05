@@ -60,7 +60,7 @@ def main():
     subprocess.run(['ffmpeg','-hide_banner','-loglevel','error','-y','-threads','2',
         '-framerate','30','-start_number','0','-i',str(frames/'%04d.png'),'-frames:v',str(count),
         '-vf',labels,'-c:v','libx264','-threads','2','-crf','18','-pix_fmt','yuv420p','-movflags','+faststart',
-        str(OUT/'trio_drop_land.mp4')],check=True)
+        str(OUT/'trio_drop_land.mp4')],check=True,timeout=300)
     (OUT/'shared/trio-render.json').write_text(json.dumps({'source_glb_sha256':sources,
         'method':'Blender reimport of final GLBs; six synchronised 34-frame action repeats and one full display rotation',
         'frames':count,'fps':30,'seconds':count/30,'resolution':[1280,540],
