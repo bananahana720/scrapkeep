@@ -9,26 +9,18 @@ const Effects := preload("res://src/build/item_effects.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
-# Authored row review: parts.gd CATALOGUE/EVOLVED, items.gd TABLE/CELLS;
-# alpha_defs.gd PARTS is a subset. This oracle is literal, independent of PartDef.
 const EXPECTED_LAYERS := {
-	# 2026-10-11 SG3 merge: SG5's load_dividend (trigger on_hit, effect burden_payout) is player-global.
 	"load_dividend": "global",
-	# 2026-10-12 SR9 merge: relay_convergence tunes the hold relay's ring and charge, player-global.
 	"relay_convergence": "global",
 	"hot_rivets": "local", "loose_trigger": "local", "long_barrel": "local",
 	"long_spool": "global", "tread_plating": "global", "boost_coil": "global",
 	"dash_vane": "global", "rivet_plating": "global", "magnet_spool": "global",
-	# 2026-10-15 PC-POOL re-pin: live_line was a global reel_speed mod, now a harpoon_lock_deg mod,
-	# which is not a weapon mod, so it stays global (re-pinned again on coordinator ruling P4; round 1 had it local).
 	"grip_tread": "global", "live_line": "global", "vent_baffle": "global",
-	# 2026-10-15 SQ19b: Tally's winch_pawl is a reel_speed mod, not a weapon mod, so global.
 	"winch_pawl": "global",
 	"spring_shims": "global", "drop_weight": "global", "slag_rounds": "local",
 	"double_feed": "local", "focus_lens": "local", "cross_split": "local",
 	"spiral_wave": "local", "chain_arc": "local", "frost_vane": "global",
 	"arc_coil": "global", "pylon_capacitor": "global", "runner_overclock": "global",
-	# 2026-11-12 W1-64: Sunforged Core carries a timed trigger, so global like Overpressure.
 	"sunforged_core": "global", "gatling_heart": "local", "horizon_optic": "local",
 	"rime_rounds": "local", "galvanic_rounds": "local", "ram_plow": "global",
 	"spare_cell": "global", "tempest_core": "local", "rime_heart": "global",
@@ -50,7 +42,6 @@ const EXPECTED_LAYERS := {
 	"rivet_seam": "global", "shock_liner": "global", "crush_guard": "global",
 	"deflect_plate": "global", "brace_frame": "global", "scrap_armor": "global",
 	"rebound_skin": "global", "warden_ward": "global", "magnet_coil": "global",
-	# 2026-10-22 earned save (19fb8d79): spare_frame is a death_save perk on the hull, player-global.
 	"spare_frame": "global",
 	"cache_key": "global", "beacon_lamp": "global", "fast_hands": "global",
 	"echo_locator": "global", "synergy_lens": "global", "salvage_drone": "global",
@@ -58,12 +49,9 @@ const EXPECTED_LAYERS := {
 	"cell_special": "global", "cell_smash": "global",
 	"breaker_drive": "local", "bladestorm_rotor": "local", "storm_mast": "local",
 	"grounding_spike": "local", "grapeshot_press": "local", "hoar_barrel": "local", "fault_hammer": "local",
-	# 2026-11-21 W45-B2 U6: Halo Rig is a pattern row (local); Slag Pike's fuse reads no weapon stat (global).
 	"halo_rig": "local", "slag_pike": "global",
-	# 2026-11-21 W45-B2 U7: the five verb items are effect rows that read no weapon stat (global).
 	"backwash": "global", "barbed_reel": "global", "faultline_cap": "global", "second_bell": "global",
 	"long_leash": "global",
-	# 2026-11-24 W46 E2-09: Brass Drum and Heavy Breech are pure-data pattern items (local).
 	"brass_drum": "local", "heavy_breech": "local",
 }
 const FIXED_CHECKS := 29
@@ -89,7 +77,6 @@ func _initialize() -> void:
 	var unique := {}
 	for id in FITTED_PARTS:
 		unique[id] = true
-	# 26 fixed + one per class + four per authored row + two per expected pool + one per fitted part.
 	EXPECTED_CHECKS = FIXED_CHECKS + ClassDef.all().size() + 4 * _authored_rows().size() \
 		+ 2 * _expected_pools(_held()).size() + unique.size()
 	print("ui_build_readout_test: EXPECTED_CHECKS=%d" % EXPECTED_CHECKS)
@@ -143,9 +130,6 @@ func _process(_delta: float) -> bool:
 	return false
 
 
-# One real Esc over the readout popup, which stands over the workshop pick: the press closes the
-# popup alone, and a second press is the one that reaches the pick. Events go through the engine's
-# own input path (Input.parse_input_event), not a direct call.
 func _esc_setup() -> void:
 	var workshop = _game.get_node("Workshop")
 	workshop.armed = true
@@ -223,8 +207,6 @@ func _expected_pools(held: Array) -> Dictionary:
 	return expected
 
 
-# SG15: a levelled part's row shows its held level's numbers and text, once, never level 1
-# raised to the copy count. Two and three Hot Rivets, against def_at and the sheet.
 func _check_levels() -> void:
 	var wrong: Array = []
 	for n in [2, 3]:
@@ -417,7 +399,6 @@ func _check_tree() -> void:
 	_report("depth table", rows.size() == 3 and rows.map(func(r): return r["depth"]) == [2, 3, 4]
 		and rows.all(func(r): return r["depth"] == UpgradeTree.depth_cap(r["world"]))
 		and "2" in card.depth_text() and "3" in card.depth_text() and "4" in card.depth_text(), card.depth_text())
-	# One parts button on the pick screen (PF-01), not a "Build" button on each card.
 	var views: Array = workshop.pick.find_children("BuildReadout", "", true, false)
 	_report("build screen wired", views.size() == 1 and views[0] == workshop.pick.parts_button() and card.find_children("BuildReadout", "", true, false).is_empty(),
 		"the pick screen carries one clickable parts readout and the card none")

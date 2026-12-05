@@ -3,15 +3,6 @@ extends SceneTree
 const Gauge := preload("res://src/ui/gauge.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The welded stretch of a bar carries its own shape, a cross (UI finding UF-07, principle P2:
-# colour never works alone). Under red-green colour blindness the weld's edge colour and the
-# armour bar beside it read as one, so the cross is what says "welded off".
-#   - a plate wide enough carries a cross, inside the plate and clear of its edge;
-#   - a plate too narrow for a clean cross carries none;
-#   - a weld over a tenth of the HUD's health bar (hud.gd HEALTH_BAR, 190 px) is wide enough
-#     to carry it; a thinner weld is told by the bracket alone;
-#   - planted: a cross as tall as the bar would touch the plate's edge, and the judge says so.
-
 var _t := T.new("ui_gauge_weld_test")
 
 

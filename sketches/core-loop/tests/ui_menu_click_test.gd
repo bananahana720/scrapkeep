@@ -3,13 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-# Menus take the mouse (playtest entry 7). Real mouse events pushed into the viewport:
-#   - hovering the title's start button lights it, and clicking it opens class select;
-#   - class select shows one card per class, and clicking the second starts that class;
-#   - the death screen ignores a click in its first beat (a held fire button), then a
-#     click on retry puts the ball back in the stage;
-#   - the keys still work beside the buttons.
-
 var _game
 var _failures := 0
 var _phase := "boot"

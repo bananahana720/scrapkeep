@@ -6,11 +6,6 @@ const LoreRows := preload("res://src/core/lore_rows.gd")
 const Codex := preload("res://src/core/codex.gd")
 const Push := preload("res://tests/support/push.gd")
 
-# Lore wiring rule: zone-entry exchanges follow row order, wait for advance, end on
-# the interact key (never Escape or jump), dismiss at cruise speed, play once per zone per run; exchanges are silent in Warden fights and the Warden intro row plays once at engagement (wave 10 ST2). Notes show
-# only saved codex discoveries, with locked empty-text rows in lore-table order.
-# This exercises the real game's bus, input dispatch and rendered Notes labels.
-
 const SETTLE_FRAMES := 12
 
 var _game
@@ -73,8 +68,6 @@ func _physics_process(_delta: float) -> bool:
 			_game.flow.choose_class(0)
 			_next("entry")
 		"entry":
-			# A test's run has no opening, so the cold open's card starts with the stage and the
-			# hello waits for it (bubble_gives_way_test). The card is not this test's subject.
 			if _game.presentation.reading():
 				_game.presentation.flourish.stop_all()
 				_next("entry")

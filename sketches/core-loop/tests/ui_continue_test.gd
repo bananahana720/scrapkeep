@@ -4,13 +4,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Push := preload("res://tests/support/push.gd")
 
-# RS6: the title offers Continue only when the run store holds a valid unfinished run.
-#   - no file: no Continue, the start button reads Start, C does nothing;
-#   - a saved run: Continue leads the title's buttons; C resumes it, and so does a pad's
-#     d-pad (focus lands on the first button) then A;
-#   - an unreadable, newer-schema or invalid file: the title names its cause, offers New run
-#     only, and C does nothing.
-
 const DIR := "user://ui_continue_test/"
 const PATH := DIR + "run.json"
 
@@ -60,7 +53,6 @@ func _buttons() -> Array:
 	return out
 
 
-# Boots a game that starts a run and leaves at stage 1's entrance, so the file holds a run.
 func _save_a_run() -> void:
 	await _boot()
 	_game.flow.press_start()
@@ -78,7 +70,6 @@ func _bad_file(label: String, text: String, cause: String) -> void:
 	var no_continue: bool = _game.screens.button_for("continue") == null
 	var start: Button = _game.screens.button_for("start")
 	_game.screen_key(KEY_C)
-	# The title says the run would not load in a sentence; the cause id stays data on the flow (wave 36).
 	_report(label, no_continue and start != null and start.text == "New run" and body.contains("The saved run would not load.")
 			and _game.flow.saved_run_cause == cause and _game.flow.state_name() == "title",
 		"title body \"%s\"; cause %s; buttons %s; after C flow %s" % [body.replace("\n", " | "), _game.flow.saved_run_cause, _buttons(), _game.flow.state_name()])

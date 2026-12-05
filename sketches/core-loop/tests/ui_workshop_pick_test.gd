@@ -8,27 +8,8 @@ const StartPicks := preload("res://src/core/start_picks.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Push := preload("res://tests/support/push.gd")
 
-# The upgrade pick screen (v2 W8) and the run's briefing. A real run, the workshop armed as in play:
-#   - the kit pick opens with the run, pauses the tree and holds the mouse and keys, and the start
-#     pick's card waits behind it;
-#   - its words stay inside the calm-screen budget;
-#   - a mouse click on the second card takes that node, and the briefing turns to the start pick's
-#     page: the tree stays paused, the mouse stays free, the job and the prompt show over the card;
-#   - on that page a confirm with nothing focused takes nothing, D and A move between the tiles,
-#     V rerolls, and Enter takes the focused tile; only then does the screen let go;
-#   - D, A and Enter take the first card of the next pair, and the 2 key the second;
-#   - Esc in the middle of the drop-in closes it with nothing left focused or held, the
-#     pick stays open, and reopening in the middle of the fade-out keeps the screen up;
-#   - a second run: Later (Esc) on the kit pick still turns to the start pick's page; Esc and P there
-#     take nothing and open no pause menu (the page holds the screen as the kit page does), the pad's
-#     first confirm only lands the focus and its second takes the tile;
-#   - a third run: the 1 key takes a kit card, a click on Reroll rerolls, a click on the third tile
-#     takes it.
-
 const CALM_BUDGET := 40
 const SETTLE := 20
-# The start pick's page of the briefing, counted with Moss's bubble off (the bubble is the run
-# start's own voice and is counted on the kit page above).
 const BRIEF_BUDGET := 40
 
 var _game
@@ -92,14 +73,12 @@ func _process(_delta: float) -> bool:
 		"brief":
 			if _wait == SETTLE:
 				var card = _card()
-				# The card reports its tiles and its tier line (drawn_words); Reroll is its one other word-bearer here.
 				var seen: Dictionary = WordBudget.count(_ws.brief)
 				var on_card: Array = Array(card.drawn_words()) + [card.reroll_button.text]
 				var tiles: int = WordBudget.words_in(" ".join(on_card))
 				print("  brief words: " + " | ".join(seen["items"].map(func(i): return "%d \"%s\"" % [i["words"], i["text"]]) + on_card))
 				_report("brief word budget", seen["hud"] + tiles <= BRIEF_BUDGET and seen["hud"] > 0 and tiles > 0,
 					"%d words over the card and %d on it (budget %d)" % [seen["hud"], tiles, BRIEF_BUDGET])
-				# The draw above is one of many; this is every pilot's wordiest three tiles on the same page.
 				var fixed: int = seen["hud"] + WordBudget.words_in(card.UNLOCK_WORDS) + WordBudget.words_in(card.reroll_button.text)
 				var worst := 0
 				var worst_pilot := ""
@@ -135,13 +114,11 @@ func _process(_delta: float) -> bool:
 				Push.key(root, KEY_RIGHT)
 				Push.key(root, KEY_RIGHT)
 				var third: int = card.focused_tile()
-				# Past the last tile the focus walks on to Reroll, so the pad reaches it too.
 				Push.key(root, KEY_RIGHT)
 				var on_reroll: bool = card.reroll_button.has_focus()
 				Push.key(root, KEY_LEFT)
 				_report("D, A and the arrows move the focus", first == 0 and second == 1 and back == 0 and third == 2 and on_reroll and card.focused_tile() == 2 and _taken() == "",
 					"D %d, D %d, A %d, right twice %d, right again on Reroll %s, left %d" % [first, second, back, third, on_reroll, card.focused_tile()])
-				# Tab and the pad's Back open no notes over the page: the notes would let go of the pause.
 				Push.key(root, KEY_TAB)
 				Push.pad(root, JOY_BUTTON_BACK)
 				_report("the notes stay shut over the briefing", not _game.notes_held() and _briefed(), "notes held %s, briefed %s" % [_game.notes_held(), _briefed()])
@@ -228,7 +205,6 @@ func _process(_delta: float) -> bool:
 				_next("second_menu")
 		"second_menu":
 			if _wait == 2:
-				# game.gd reads its own keys only outside test mode, so this case plays as a launched game.
 				var menu = _game.get_node_or_null("PauseMenu")
 				_game.test_mode = false
 				Push.key(root, KEY_ESCAPE)
@@ -285,12 +261,10 @@ func _card():
 	return _game.flow.start_card
 
 
-# The start pick taken this run, "" while it is still owed.
 func _taken() -> String:
 	return String(_game.run.start_pick.get("taken", ""))
 
 
-# The briefing's start pick page is up and holds the game: paused, the mouse free, the veil drawn.
 func _briefed() -> bool:
 	return _ws.briefing() and _card().showing() and _ws.brief.visible and paused \
 		and _game.menu_held() and not _game.mouse_captured()

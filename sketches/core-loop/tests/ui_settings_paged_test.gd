@@ -7,12 +7,6 @@ const SettingsPages := preload("res://src/ui/settings_pages.gd")
 const Push := preload("res://tests/support/push.gd")
 const T := preload("res://tests/support/t.gd")
 
-# IN4: the settings page in four pages (Feel since wave 36). Display (fullscreen, quality), Controls (a key row
-# and a pad row per verb, Reset keys, the fixed verbs) and Look (stick speed, invert Y, dead
-# zone, mouse speed, aim assist). LB and RB, Q and E or a click on a tab switch pages; the
-# d-pad reaches every row; Look rows step by Enter, A, a click and left and right; the page
-# last shown is kept for the session and the pause menu's Settings entry opens on it.
-
 var _t := T.new("ui_settings_paged_test")
 var _game
 var _page
@@ -74,7 +68,6 @@ func _run() -> void:
 	_t.check("the title's page is shown with its first row focused", screens.settings_open() and _page.focused_id() == "fullscreen", "focus %s" % _page.focused_id())
 	_t.check("only the shown page's rows are visible", _page.row("fullscreen").is_visible_in_tree() and not _page.row("jump").is_visible_in_tree() and not _page.row("aim_assist").is_visible_in_tree(), "visibility")
 
-	# E, Q, RB and LB switch pages, wrapping.
 	Push.key(root, KEY_E)
 	_t.eq("E goes to Controls", _page.current_page(), "controls")
 	Push.key(root, KEY_E)
@@ -104,16 +97,12 @@ func _run() -> void:
 	_t.eq("a switch focuses the new page's first row", _page.focused_id(), "jump")
 	_t.eq("the run did not start under the page", _game.flow.state_name(), "title")
 
-	# A click on a tab switches too.
 	await _frames(2)
 	Push.click(root, _page._tabs["look"])
 	_t.eq("a click on the Look tab opens Look", _page.current_page(), "look")
 	Push.click(root, _page._tabs["display"])
 	_t.eq("a click on the Display tab opens Display", _page.current_page(), "display")
 
-	# The d-pad reaches every row of every page, Back included. Re-pinned 2026-10-10 (wave 13 unit
-	# B2, design-v3/SKILL-BAR.md section 6): the special's rows retired; the pick's three keys
-	# (select_1 to select_3) and the ultimate each have a key row and a pad row.
 	var want := {
 		"display": ["fullscreen", "quality", "reduced_motion", "reduce_flashes", "frame_smoothing", "wide_picture", "back"],
 		"controls": ["jump", "pad_jump", "fire", "pad_fire", "harpoon", "pad_harpoon", "haul", "pad_haul", "boost", "pad_boost",
@@ -131,7 +120,6 @@ func _run() -> void:
 		Push.pad(root, JOY_BUTTON_DPAD_DOWN)
 		_t.eq("down from Back wraps on %s" % name, _page.focused_id(), want[name][0])
 
-	# Look rows step by Enter, the d-pad, a click.
 	_page.show_page(2)
 	await _frames(2)
 	_page.focus_first()
@@ -164,7 +152,6 @@ func _run() -> void:
 	_t.near("the camera takes aim assist", camera.aim_assist, 0.75)
 	_t.eq("the row reads 75 percent", _page.read("aim_assist"), {"label": "Aim assist", "value": "75%", "pip": -1})
 
-	# The page is remembered: close from Look, reopen on Look.
 	Push.key(root, KEY_ESCAPE)
 	await _frames(2)
 	_t.check("Esc closes the page", not screens.settings_open(), "open")
@@ -177,7 +164,6 @@ func _run() -> void:
 	Push.key(root, KEY_ESCAPE)
 	await _frames(2)
 
-	# Into play for the pause menu.
 	var workshop = _game.get_node("Workshop")
 	var menu = _game.get_node("PauseMenu")
 	workshop.armed = true

@@ -5,11 +5,6 @@ const Screens := preload("res://src/ui/screens.gd")
 const T := preload("res://tests/support/t.gd")
 const Comfort := preload("res://src/core/comfort.gd")
 
-# The main menu (decisions.tsv 2026-10-16 alpha-scope): a fresh title reads SCRAPKEEP and offers
-# Play, Camp, Settings, Help, Achievements and Quit in that order; Play is the primary button and
-# goes to pilot select; Quit sits on Esc; the name stamps in from a tilt and rests straight;
-# reduced motion shows it at rest at once.
-
 var _t := T.new("ui_main_menu_test")
 
 
@@ -41,7 +36,6 @@ func _run() -> void:
 	var quit: Button = screens.button_for("quit")
 	_t.check("Quit is on Esc", quit != null and quit.key == "key_esc" and quit.text == "Quit")
 	_t.eq("the title reads SCRAPKEEP", screens._title.text, Screens.TITLE)
-	# W1-47: the name is drawn art laid inside the label, which keeps the word for screen readers.
 	_t.check("the title shows the drawn wordmark", screens._wordmark.visible and screens._wordmark.texture != null
 		and screens._wordmark.get_parent() == screens._title)
 	_t.eq("the label draws no glyphs of its own", screens._title.get_theme_color("font_color"), Color.TRANSPARENT)
@@ -52,7 +46,6 @@ func _run() -> void:
 	_t.eq("the ready line names the launch set, the open pilots and the run's stages", screens.ready_line(1234),
 		"SCRAPKEEP_MENU_READY ms=1234 profile=default pilots=1/6 stages=6")
 
-	# Steps the stamp past its end on the tween's own clock, not the wall clock.
 	screens._stamp_tween.custom_step(Screens.STAMP_TIME + 0.2)
 	await _frames(1)
 	_t.near("the name rests straight", screens._title.rotation, 0.0, 0.001)

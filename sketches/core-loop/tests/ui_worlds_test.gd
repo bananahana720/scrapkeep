@@ -8,14 +8,6 @@ const T := preload("res://tests/support/t.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 
-# The HUD and screens on a two-world run (the six-stage double), then on the default and
-# slice tables. Entering world two raises a card titled with the world's name before its
-# first stage's card; the status pips count the current world's stages; the dead screen
-# counts stages within the world and the replay label names the world's last stage; the
-# victory and summary words come from the beaten world's boss row. A one-world table shows
-# no world card. UI_WORLDS_DISABLE_CARD=1 turns the world card off, which is how the red
-# run is shown.
-
 const STAND_IN := {"name": "The Stand-in", "title": "STAND-IN ROUTED", "script": "res://src/boss/boss.gd", "kind": "standin",
 	"music": "brindle", "built": true, "victory": "The stand-in is routed.", "epitaph": "The stand-in, routed in a test."}
 const TICK_LIMIT := 60 * 60
@@ -43,7 +35,6 @@ var _three_entered := false
 var _three_world := 2
 var _three_boss_done := false
 
-# Stages 3 to 6 on the default table, pinned against the terrain's map titles.
 const THREE_TITLES := ["Dig: the upper bench", "Dig: the deep works", "Highdraft", "Highdraft: the crown"]
 
 
@@ -96,7 +87,6 @@ func _start() -> void:
 	_game.ctx.calm = true
 	_game.flow.force_warden = true
 	_game.player.source = Intent.Scripted.new()
-	# The Mind's win opens the Q16 ending (fly-over, victory lap, credits); victory_lap_test owns it. This test ends on the summary.
 	_game.flow.victory_lap = false
 	_game.flow.press_start()
 	_game.flow.choose_class(0)

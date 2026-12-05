@@ -7,20 +7,6 @@ const Icons := preload("res://src/ui/icons.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
-# The caller's plate beside the speech bubble (caller_tile.gd): one glance says who is on the
-# line.
-#   W1  every named caller has a look, and the four kinds of hands are told apart by shape:
-#       Moss is the hatch, a site crew a keeper's plate, Brindle a Fleet plate, the Mind the works.
-#   W2  no two named callers share a colour and a mark.
-#   P1  a pilot's plate wears the pilot's own colour and emblem.
-#   P2  a pilot answers to their name ("sable") as well as their class id; Sable's plate wears her
-#       screen colour, not mint (class_def.gd SABLE_SCREEN).
-#   U1  a caller nobody drew stays down, so the bubble keeps the name in its words.
-#   V1  the plate babbles for as long as the voice lasts and no longer.
-#   S1  keeper and hatch share the rounded plate, the works' is a lozenge, and Brindle's is the Fleet's
-#       scrap_frame hand plate.
-#   C1  clear takes it down.
-
 var _t := T.new("ui_caller_tile_test")
 
 

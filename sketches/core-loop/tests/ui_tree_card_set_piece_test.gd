@@ -5,12 +5,6 @@ const Cards := preload("res://src/core/trees/world_one_cards.gd")
 const T := preload("res://tests/support/t.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 
-# The tree card's set-piece line (SKILL-BAR section 12, item 5), wave 13 unit b6b, 2026-10-11.
-# The shipped SET_PIECE_LINES table is still empty until the P-C units fill it, so the card
-# takes a table argument and this test feeds it a stand-in; one check reads the shipped table
-# so it starts to bite when rows land. Evidence limit: label text, visibility and measured
-# heights headless, not how the card looks on screen.
-
 const TABLE := {
 	"stand_in": "Lands a second shockwave.",
 	"ult_pins": "Pins last longer.",
@@ -44,7 +38,6 @@ func _initialize() -> void:
 	root.add_child(shipped)
 	t.eq("6 default table is the shipped one", shipped.set_piece_text(), Cards.set_piece_line(by_swap))
 	shipped.queue_free()
-	# Fit: the longest line, the table's own when it has rows, else the stand-in.
 	var table: Dictionary = Cards.SET_PIECE_LINES if not Cards.SET_PIECE_LINES.is_empty() else TABLE
 	var longest := ""
 	var longest_id := ""
@@ -68,7 +61,6 @@ func _initialize() -> void:
 	var room: float = TreeCard.HEIGHT - 14.0 - (box.global_position.y - fit.global_position.y)
 	t.check("7 three labels fit the card", sum <= room,
 		"heights %s with separations = %.1f of %.1f px for \"%s\" (box %.1f)" % [parts, sum, room, longest, box.size.y])
-	# The longest world-one effect line on a plain card (the run's first pick has no set piece line).
 	var wordiest := ""
 	var wordiest_id := ""
 	for id in Cards.ROWS:
@@ -90,6 +82,5 @@ func _initialize() -> void:
 	var first_room: float = TreeCard.HEIGHT - 14.0 - (first_box.global_position.y - first.global_position.y)
 	t.check("7b the longest world-one line fits a plain card", first.effect_text() == wordiest and first_sum <= first_room,
 		"heights %s with separations = %.1f of %.1f px for \"%s\"" % [first_parts, first_sum, first_room, wordiest])
-	# The number key that takes the card is its only keycap; the slot's key is not drawn (PF-01).
 	t.check("8 drawn_words counts the pick keycap only", fit.drawn_words() == Keycap.words("key_1"), "got %s" % [fit.drawn_words()])
 	quit(t.verdict())
