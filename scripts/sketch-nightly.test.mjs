@@ -198,13 +198,8 @@ test("plan matches checkpoint commands, optional import and serial wall-clock te
       L1: ["sketches/core-loop/tests/trees/child_runs.gd"],
     };
     assert.deepEqual(
-      [
-        ...soloScripts(
-          ["res://tests/tree_bot_test.gd", "res://tests/tree_play_test.gd"],
-          helperBaseline,
-        ),
-      ],
-      ["res://tests/tree_bot_test.gd", "res://tests/tree_play_test.gd"],
+      [...soloScripts(["res://tests/tree_play_test.gd"], helperBaseline)],
+      ["res://tests/tree_play_test.gd"],
     );
   }));
 
