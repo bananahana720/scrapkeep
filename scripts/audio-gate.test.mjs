@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { execFile, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { execFile } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -45,6 +45,7 @@ import {
   cueList,
   decode,
   defaultJobs,
+  FFMPEG_LIMIT_MS,
   hasFfmpeg,
   judge,
   measureFilesAsync,
@@ -57,6 +58,7 @@ import {
   resolveJobs,
   run,
   runAsync,
+  runFfmpeg,
   missingCues,
   parseArgs,
   parseEbur128,
@@ -112,6 +114,52 @@ if (isMainThread) {
 
   test("the cue list covers all 17 special WAVs and the boss cues", () => {
     assert.equal(specialCues().length, 17);
+    assert.deepEqual(
+      specialCues().map((c) => c.id),
+      [
+        "foreman_presence",
+        "foreman_tell",
+        "foreman_break",
+        "foreman_spawn",
+        "dispatcher_presence",
+        "dispatcher_tell",
+        "dispatcher_break",
+        "dispatcher_spawn",
+        "splitter_presence",
+        "splitter_tell",
+        "splitter_break_split",
+        "splitter_break_clean",
+        "splitter_spawn",
+        "linker_presence",
+        "linker_tell",
+        "linker_break",
+        "linker_spawn",
+      ],
+    );
+    const game = readFileSync(
+      path.join(import.meta.dirname, "../sketches/core-loop/src/combat/special_cues.gd"),
+      "utf8",
+    );
+    const splitterRow = '"splitter": {"breaks": ["break_split", "break_clean"]}';
+    assert.ok(game.includes(splitterRow), "special_cues.gd still holds the Splitter row");
+    const planted = specialCues(
+      game.replace(
+        splitterRow,
+        '"splitter": {"breaks": ["break_split", "break_clean", "break_pop"]}',
+      ),
+    ).map((c) => c.id);
+    assert.equal(planted.length, 18);
+    assert.ok(planted.includes("splitter_break_pop"));
+    assert.throws(
+      () => specialCues(game.replace("const SPECIALS :=", "const SPECIAL_ROWS :=")),
+      /parsed 0 specials/,
+    );
+    assert.throws(() => specialCues(game.replace(/^const TELL .*$/m, "")), /TELL/);
+    assert.throws(
+      () => specialCues(game.replace(splitterRow, '"splitter": {"breaks": [break_split]}')),
+      /cannot read this SPECIALS row/,
+    );
+    assert.throws(() => specialCues(""), /no const PRESENCE/);
     const ids = cueList().map((c) => c.id);
     for (const id of [
       "splitter_break_split",
@@ -321,7 +369,9 @@ if (isMainThread) {
 
   const hasLibvorbis = () =>
     hasFfmpeg() &&
-    /libvorbis/.test(String(spawnSync("ffmpeg", ["-hide_banner", "-encoders"]).stdout));
+    /libvorbis/.test(
+      String(runFfmpeg("ffmpeg", ["-hide_banner", "-encoders"], "list its encoders").stdout),
+    );
 
   test(
     "the gate flags a stale pack and an unhashed one, and passes the good pack",
@@ -331,22 +381,26 @@ if (isMainThread) {
       const music = path.join(dir, "assets/music_ace/zone");
       mkdirSync(music, { recursive: true });
       const tone = (file, seconds, level) =>
-        execFileAsync("ffmpeg", [
-          "-v",
-          "error",
-          "-y",
-          "-f",
-          "lavfi",
-          "-i",
-          `sine=frequency=440:duration=${seconds}:sample_rate=44100`,
-          "-af",
-          `volume=${level}`,
-          "-ac",
-          "2",
-          "-c:a",
-          "libvorbis",
-          file,
-        ]);
+        execFileAsync(
+          "ffmpeg",
+          [
+            "-v",
+            "error",
+            "-y",
+            "-f",
+            "lavfi",
+            "-i",
+            `sine=frequency=440:duration=${seconds}:sample_rate=44100`,
+            "-af",
+            `volume=${level}`,
+            "-ac",
+            "2",
+            "-c:a",
+            "libvorbis",
+            file,
+          ],
+          { timeout: FFMPEG_LIMIT_MS, killSignal: "SIGKILL" },
+        );
       try {
         await Promise.all(
           ["drums", "bass", "other"].map((stem) =>
