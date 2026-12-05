@@ -125,7 +125,7 @@ func _process(_delta: float) -> bool:
 		audio.cue_log.clear()
 		audio.special_broken(sp)
 		var sounded: String = audio.cue_log[0][1] if not audio.cue_log.is_empty() else ""
-		real_agree = real_agree and SpecialCues.rammed(sp) == split and sounded == SpecialCues.sound("splitter", SpecialCues.break_moment(sp))
+		real_agree = real_agree and SpecialCues.rammed(sp) == split and sounded == SpecialCues.sound("splitter", SpecialCues.break_moment("splitter", sp))
 		real_cues.append(sounded)
 		sp.free()
 	_t.eq("a real Splitter breaks by its split meta", real_cues, ["splitter_break_split", "splitter_break_clean"])
