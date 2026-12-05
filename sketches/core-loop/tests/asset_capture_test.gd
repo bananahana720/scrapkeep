@@ -2,7 +2,7 @@ extends SceneTree
 
 const Cap := preload("res://tools/asset_capture.gd")
 const Cams := preload("res://tools/capture_cameras.gd")
-const MaterialSlots := preload("res://src/presentation/material_slots.gd")
+const MaterialSlots := preload("res://src/world/material_slots.gd")
 const TMP := "user://asset_capture_test"
 const T := preload("res://tests/support/t.gd")
 

@@ -7,7 +7,7 @@ const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const PhysicsLayers := preload("res://src/core/physics_layers.gd")
-const RecipeProps := preload("res://src/presentation/recipe_props.gd")
+const MaterialSlots := preload("res://src/world/material_slots.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
@@ -292,7 +292,7 @@ func _instantiate_glb(path: String, label: String, slot_name: String, fallback_c
 	if root == null:
 		root = Node3D.new()
 	root.name = label
-	var slot_mat: Material = RecipeProps.slot_material(slot_name) if RecipeProps.is_slot_role(slot_name) else null
+	var slot_mat: Material = MaterialSlots.slot_material(slot_name) if MaterialSlots.is_slot_role(slot_name) else null
 	if slot_mat == null:
 		slot_mat = PaletteMaterials.solid(fallback_color)
 	for node in root.find_children("*", "MeshInstance3D", true, false):
@@ -302,7 +302,7 @@ func _instantiate_glb(path: String, label: String, slot_name: String, fallback_c
 		for i in mi.mesh.get_surface_count():
 			var orig := mi.mesh.surface_get_material(i)
 			var mat_name := String(orig.resource_name) if orig != null else slot_name
-			var chosen: Material = RecipeProps.slot_material(mat_name) if RecipeProps.is_slot_role(mat_name) else slot_mat
+			var chosen: Material = MaterialSlots.slot_material(mat_name) if MaterialSlots.is_slot_role(mat_name) else slot_mat
 			mi.set_surface_override_material(i, chosen)
 	return root
 

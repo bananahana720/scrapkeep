@@ -29,8 +29,6 @@ func _run() -> void:
 		_check_shells(key, xform)
 		_check_base(key, xform)
 	_check_beacon()
-	_t.check("a name that is no slot role fails loud", not RecipeProps.is_slot_role("not_a_slot"))
-	_t.check("a real role resolves", RecipeProps.slot_material("steel") != null)
 	quit(_t.verdict())
 
 

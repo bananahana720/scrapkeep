@@ -20,7 +20,7 @@ where a part moves (the dam's gate_l and gate_r, origin on their hinges; the isl
 "<id>-col-col" trimesh (Godot strips one -col, so it imports as <id>-col; park_recipes.gd makes it the trimesh and never
 draws it) and the empties sight_top, beam_root, warden_anchor, hp_0..hp_2 and each card's extras. Surfaces are named
 by runtime material slots; the resource slots (enamel, steel, stone, elastomer, glass) take their material from
-src/presentation/material_slots.gd at placement and every vertex carries its colour; ancient_lens keeps its exported
+src/world/material_slots.gd at placement and every vertex carries its colour; ancient_lens keeps its exported
 emissive uranium-glass green #9dff3c. No light nodes. Palette: dam-era concrete, black iron, copper #b77843 for
 machinery (never brass), basalt and limestone, red and cream slickrock, desert varnish.
 
