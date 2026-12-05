@@ -1,26 +1,12 @@
 extends SceneTree
 
-# POCKET-LINES (2026-10-16), generalising DOMES-STOP's domes_camp_line_test. Rule: no interior the
-# pocket library assigns to a park stage row puts a solid block on an authored rolling line.
-# For every park stage, every row an interior is assigned to (PocketLibrary.for_site) is built unrotated
-# (activities.gd rotates only drawn sites), its collision goes live, and a ball of Tuning.RADIUS
-# plus LINE_SPREAD metres is swept along every authored line of the stage (six pilots and the floor
-# line in assets/park/<map>/lines.json) wherever the line comes within the footprint's reach. The
-# sweep covers each leg between consecutive waypoints and the corner the bot cuts from
-# WAYPOINT_REACHED out (tools/bot_driver.gd). Each stage also runs a planted control: a block moved
-# onto the stage's first line leg must turn the sweep red, so a zero is a measured zero. A stage with
-# no assigned interior still runs its control and states the zero. DOMES-STOP's case stays: dome_camp's
-# blocks stood 0.1 m and 1.1 m from Tarn's and Kest's approaches on park_dam.
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Library := preload("res://src/world/pockets/pocket_library.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const STAGES := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
-# Metres beyond the ball's radius; the measured Kest stop rode 1.5 m off its authored line.
 const LINE_SPREAD := 1.5
 const STEP := 0.25
-# tools/bot_driver.gd WAYPOINT_REACHED: the traversal bot takes the next waypoint this close.
 const WAYPOINT_REACHED := 9.0
 var t := T.new("pocket_line_clear_test")
 
@@ -54,7 +40,6 @@ func _run() -> void:
 			continue
 		var legs := _legs(park, lines)
 		t.check("%s resolves its lines to legs" % stage, legs.size() > 40, str(legs.size()))
-		# Every row of the stage that has an assigned interior.
 		var rows := []
 		for row in park.get("activity_rows", []):
 			var entry: Dictionary = Library.for_site(stage, String(row.id))
@@ -62,7 +47,6 @@ func _run() -> void:
 				rows.append({"row": row, "entry": entry})
 		assigned_total += rows.size()
 		var template: Dictionary = rows[0].entry if not rows.is_empty() else Library.for_site("park_dam", "domes_camp")
-		# The planted control: the template's first block on the stage's first leg, 30 m past the spawn.
 		var leg: Dictionary = legs[0]
 		var dir: Vector2 = (leg.to - leg.from).normalized()
 		var spot: Vector2 = leg.from + dir * 30.0
@@ -106,9 +90,6 @@ func _site(acts, entry: Dictionary, at: Vector2):
 	acts._activate_interior_collision(site)
 	return site
 
-# Global-coordinate legs of every line: {"name", "from", "to"}. The drop-in is the spawn, the landmark its
-# beacon, other ids a park row's or activity's at; each leg joins consecutive points, and the
-# bot's cut corner runs from WAYPOINT_REACHED short of a waypoint to the one after it.
 func _legs(park: Dictionary, lines: Dictionary) -> Array:
 	var named: Dictionary = lines.get("pilots", {}).duplicate()
 	named["floor"] = lines.get("floor", {})
@@ -139,8 +120,6 @@ func _place(park: Dictionary, id: String) -> Vector2:
 				return Vector2(float(row.at[0]), float(row.at[1]))
 	return Vector2.INF
 
-# A park point in the site's own frame (x, z): the lab site stands where the park site would stand with
-# the same shift the build applied, so park offsets carry over, then the site's yaw is undone.
 func _local(site: Node3D, p: Vector2, park_at: Vector2, lab_at: Vector2) -> Vector2:
 	var world := lab_at + (p - park_at)
 	var l := site.to_local(Vector3(world.x, site.global_position.y, world.y))
@@ -149,8 +128,6 @@ func _local(site: Node3D, p: Vector2, park_at: Vector2, lab_at: Vector2) -> Vect
 func _reach(entry: Dictionary) -> float:
 	return Library.FOOTPRINTS[entry.footprint] * 0.5 * sqrt(2.0) + 3.0
 
-# Leg name -> the first global point where the swept ball overlaps an interior block, among points
-# within the footprint's reach of the site at `centre`.
 func _sweep(site: Node3D, legs: Array, park_at: Vector2, lab_at: Vector2) -> Dictionary:
 	var interior: Node = site.get_node("Interior_" + String(site.interior.id))
 	var reach := _reach(site.interior)
@@ -170,7 +147,6 @@ func _sweep(site: Node3D, legs: Array, park_at: Vector2, lab_at: Vector2) -> Dic
 			d += STEP
 			var local := _local(site, p, park_at, lab_at)
 			if local.length() > reach:
-				# Skip ahead when far outside the disc.
 				d += maxf(0.0, local.length() - reach - STEP)
 				continue
 			query.transform = Transform3D(Basis(), site.to_global(Vector3(local.x, Tuning.RADIUS, local.y)))
@@ -180,7 +156,6 @@ func _sweep(site: Node3D, legs: Array, park_at: Vector2, lab_at: Vector2) -> Dic
 					break
 	return hits
 
-# Table figure: the shortest gap from any leg (within reach) to any block's footprint rectangle, in metres.
 func _clearance(site: Node3D, legs: Array, park_at: Vector2, lab_at: Vector2) -> float:
 	var entry: Dictionary = site.interior
 	var reach := _reach(entry)
@@ -202,7 +177,6 @@ func _clearance(site: Node3D, legs: Array, park_at: Vector2, lab_at: Vector2) ->
 				best = minf(best, sqrt(dx * dx + dz * dz))
 	return best
 
-# Diagnostic for a red interior: each leg's site-local points inside the reach, every 3 m.
 func _trace(site: Node3D, legs: Array, park_at: Vector2, lab_at: Vector2) -> String:
 	var reach := _reach(site.interior)
 	var out := []

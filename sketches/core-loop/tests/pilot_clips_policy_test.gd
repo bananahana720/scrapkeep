@@ -1,22 +1,5 @@
 extends SceneTree
 
-# PE-0 (design-v3/PILOT-CLIPS.md sections 1.1, 3, 5 and 8): the clip router's policy on
-# synthetic clips, and the mecha motion code on a fixture cockpit.
-#
-# Routing: the test first strips Sable's animator to the seven kept clips, so it does not depend
-# on whether Sable has shipped all 18. The eleven new names are then copies of drop_land cut to
-# Sable's end frames (tests/support/pilot_clip_trigger.gd), the way the policy fixture in
-# pilot_reactions_test duplicates drop_land. It proves the stop-and-reset fallback with
-# one warning, the base hand-off, the ride base, the chain priorities, the one-slot queue, the
-# miss cut-in, the argument filter and a five-argument signal reaching react.
-#
-# Mecha motion: a fixture Pod with the cockpit control empties shows each control's throw at
-# the contact time and its return, the trigger's rate limit, the pedal kick, the lap bar haul,
-# the Cannon's lattice fold, one machinery node per fact kind, one SKIP line per missing node,
-# and no light or material_override anywhere under the Pod.
-#
-# Expected checks: EXPECTED below; any other count fails, so an empty run cannot pass.
-
 const Game := preload("res://src/game.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Reactions := preload("res://src/presentation/pilot_reactions.gd")
@@ -76,14 +59,12 @@ func _playing(rec: Dictionary, clip: String) -> bool:
 	return animator.is_playing() and animator.current_animation == clip
 
 
-# The stripped GLB has no idle_loop: a clip end stops and resets, and warns once for the pilot.
 func _fallback(hero, player, rec: Dictionary) -> void:
 	var animator: AnimationPlayer = rec.animator
 	_t.check("the stripped GLB lacks idle_loop", not animator.has_animation("idle_loop"))
 	_t.check("a clip the GLB lacks (smash) is refused", not hero.react(player, "slammed", [Vector3.ZERO, 30.0, 1.0]))
 	_t.check("near_miss plays phew", hero.react(player, "near_miss"))
 	Trigger.finish(rec)
-	# The clip end now eases to rest over BASE_BLEND through the runtime rest clip, then stops.
 	_t.check("without idle_loop the clip end eases to the rest clip", _playing(rec, "runtime/rest_pose") and rec.reaction == "")
 	Trigger.finish(rec)
 	_t.check("without idle_loop the clip end stops the animator", not animator.is_playing() and rec.reaction == "")
@@ -136,7 +117,6 @@ func _ride(hero, player, rec: Dictionary, events) -> void:
 	_phase = "idle"
 	Trigger.finish(rec)
 	_t.check("ult_recover hands back to idle_loop", _playing(rec, "idle_loop") and int(rec.priority) == -1)
-	# A strike that ends after the set piece went idle hands off to ult_recover, never to idle.
 	_phase = "flight"
 	events.ultimate_peak.emit("ult_default", Vector3.ZERO)
 	_t.check("a second strike plays", _playing(rec, "ult_strike"))
@@ -192,7 +172,6 @@ func _queue(hero, player, rec: Dictionary, events) -> void:
 	Trigger.finish(rec)
 	_t.check("drop_land hands back to idle_loop", _playing(rec, "idle_loop"))
 	hero._process(20.0)
-	# One slot: a second queued clip replaces the first.
 	events.slammed.emit(Vector3.ZERO, 30.0, 1.0)
 	events.ultimate_ready.emit("ult_default")
 	_t.eq("ult_ready queues behind the smash", String(rec.queued.get("clip", "")), "ult_ready")
@@ -202,14 +181,12 @@ func _queue(hero, player, rec: Dictionary, events) -> void:
 	_t.check("the replacing clip plays", _playing(rec, "drop_land"))
 	Trigger.finish(rec)
 	hero._process(20.0)
-	# The miss reads loud: wince (40) cuts the smash at once.
 	events.slammed.emit(Vector3.ZERO, 30.0, 1.0)
 	events.missed_drop.emit()
 	_t.check("a miss cuts the smash with wince", _playing(rec, "wince"))
 	_t.check("the miss queues nothing", rec.queued.is_empty())
 	Trigger.finish(rec)
 	hero._process(20.0)
-	# The queue only takes a clip that would wait at most its row's seconds.
 	events.slot_cast.emit("special", "arc_discharge", Vector3.ZERO)
 	events.ultimate_ready.emit("ult_default")
 	_t.check("ult_ready queues on a short cast", rec.queued.get("clip", "") == "ult_ready")
@@ -229,8 +206,6 @@ func _filter(hero, player, rec: Dictionary, events) -> void:
 	_t.check("slot_cast slot 2 (special) selects cast_special", _playing(rec, "cast_special"))
 	Trigger.finish(rec)
 	hero._process(20.0)
-	# PILOT-CLIPS 7.2 item 2: pressing the line slot only loads the skill, so it plays nothing;
-	# cast_line plays on the bite, line_skill_fired, so the pilot's motion lands with the hit.
 	events.slot_cast.emit("line", "bank_shot", Vector3.ZERO)
 	_t.check("slot_cast slot 3 (line) plays nothing", _playing(rec, "idle_loop") and rec.reaction == "")
 	events.line_skill_fired.emit("bank_shot", null, Vector3.ZERO, "enemy")
@@ -247,8 +222,6 @@ func _filter(hero, player, rec: Dictionary, events) -> void:
 func game_run(hero):
 	return hero.ctx.run
 
-
-# --- mecha motion on a fixture cockpit ---------------------------------------------------
 
 const STEP := 0.005
 
@@ -356,7 +329,6 @@ func _machinery(Mecha) -> void:
 			names.append(row.node)
 	var pod := Trigger.fixture_pod(names)
 	root.add_child(pod.get_parent())
-	# The planted missing node's line stays off stdout; the harness reads the SKIP token as a skip.
 	Mecha.echo = false
 	var motion = Mecha.new(pod, pod.get_parent().get_node("Core"), "pylon_engineer", rows)
 	_run_for(motion, 0.2, facts)
@@ -377,8 +349,6 @@ func _machinery(Mecha) -> void:
 	_t.eq("one machinery node moves per fact kind (14 kinds)", moved, names)
 	_t.eq("facts covered", Mecha.FACTS.size(), 14)
 	_run_for(motion, 1.0, facts)
-	# Fix round 2026-10-11: the label and the printed values no longer carry the SKIP token, which
-	# made the smoke count this test as skipped. Same check, same count.
 	var want_line := "S" + "KIP control Nope"
 	_t.check("a missing node records one skip-control line naming it", motion.skip_lines == [want_line], "%d line(s)" % motion.skip_lines.size())
 	Mecha.echo = true

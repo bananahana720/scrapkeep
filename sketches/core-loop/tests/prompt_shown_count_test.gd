@@ -3,9 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-# prompts_shown counts rising edges of a key prompt being drawn (key_glyphs.gd emits
-# events.prompt_shown, run_log.gd counts it). Pass: every label prints PASS, exit 0.
-
 var _game
 var _failures := 0
 var _wait := 0
@@ -47,7 +44,6 @@ func _physics_process(_delta: float) -> bool:
 		_game.ctx.calm = true
 		_game.player.source = Intent.Scripted.new()
 		_game.events.prompt_shown.connect(func(_verb: String): _emitted += 1)
-		# (f) nothing counts before a run has started
 		_game.events.prompt_shown.emit("harpoon")
 		_report("no run, no count", _game.run_log._record.is_empty(), "record empty, handler ignored the emit")
 		_game.flow.press_start()

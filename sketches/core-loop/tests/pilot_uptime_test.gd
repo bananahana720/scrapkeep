@@ -4,27 +4,12 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const T := preload("res://tests/support/t.gd")
 
-# SQ7 Uptime table (W13-INTEGRATION-3.md, unit sq7-uptime-table). Every timed movement or
-# speed buff states duration over cooldown and whether its cooldown starts at activation or
-# at expiry. The band comes from comps/roboquest/movement-and-feel.md: a Roboquest buff
-# sits at 25% to 75% uptime (stealth about 27%, overdrive 43% to 75%).
-#
-# Reports now. The band is printed for every row and asserted only once PC-PACK flips
-# GATE_BAND; until then the test asserts the structure (rows exist, numbers finite, the
-# start rule measured, every buff row in ability_state.gd tabled) and fails loud on that.
-
 const BAND_LOW := 0.25
 const BAND_HIGH := 0.75
-const GATE_BAND := false # PC-PACK flips this to true.
-# Specials that grant the fire boost through _overdrive_blast with boost left true
-# (combat.gd:2180 default, :2194-2195 grants _boost(OVERDRIVE_SECONDS)): _fire_point_blank
-# (combat.gd:1489-1493) is one. They carry no "duration" key, so the scan below names them.
+const GATE_BAND := false
 const BOOST_SPECIALS := ["overdrive_blast", "point_blank"]
 
 
-# One row per timed buff. duration is read from the source the game reads, never retyped:
-# a row's "duration" (the sprint) or the Weapons constant (blast, cloak). slot is where the
-# ability sits on its pilot's bar.
 func _buffs() -> Array:
 	var rows: Dictionary = AbilityState.ABILITIES
 	return [
@@ -39,9 +24,6 @@ func _buffs() -> Array:
 	]
 
 
-# Reads when the cooldown starts from AbilityState itself: spend the slot, mark it active
-# (the buff running), tick one cooldown. Ready again while still active means the cooldown
-# ran during the buff, so it starts at activation; still cooling means it waits for expiry.
 func _start_rule(b: Dictionary) -> String:
 	var a := AbilityState.new()
 	a.swap(b["slot"], b["id"])
@@ -57,8 +39,6 @@ func _initialize() -> void:
 	var buffs := _buffs()
 	t.check("buff table has rows", buffs.size() >= 3, "%d rows" % buffs.size())
 
-	# Every row in ability_state.gd that is a timed buff must be tabled, so a new buff row
-	# cannot dodge the report.
 	var tabled := {}
 	for b in buffs:
 		tabled[b["id"]] = true
@@ -91,7 +71,6 @@ func _initialize() -> void:
 			continue
 		var start := _start_rule(b)
 		t.check("%s cooldown start rule is measured" % id, start == "activation" or start == "expiry", start)
-		# If the cooldown waits for expiry, the cycle is duration plus cooldown.
 		var uptime := dur / cd if start == "activation" else dur / (dur + cd)
 		var inside := uptime >= BAND_LOW and uptime <= BAND_HIGH
 		print("UPTIME  %s  %s  %.2f s / %.2f s  %.1f%%  %s  %s" % [b["pilot"], id, dur, cd,
@@ -99,7 +78,6 @@ func _initialize() -> void:
 		if GATE_BAND:
 			t.check("%s uptime inside 25%% to 75%%" % id, inside, "%.3f" % uptime)
 
-	# PILOTS.md carries the same table: an uptime column in the roster, one cell per pilot.
 	var text := FileAccess.get_file_as_string("res://design-v3/PILOTS.md")
 	t.check("PILOTS.md is readable", text.length() > 0, "")
 	var header := ""

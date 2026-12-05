@@ -75,7 +75,6 @@ func _run() -> void:
 			t.eq("trade placement and memory unchanged", run.trade_memory, trade_before)
 			t.eq("authored sites unchanged", map.activity_sites, authored)
 			var standing: int = authored.filter(func(s): return s.get("extra", "") != "card_2").size()
-			# Every park stage draws at least MIN_DRAWN while CAP has room (ruling bu + W50 Roboquest authored sites).
 			var room := maxi(0, Modifier.CAP - standing)
 			var expected_slots := clampi(mini(Modifier.CAP, stage + 2) - standing, mini(Modifier.MIN_DRAWN, room), room)
 			t.eq("the draw's slots are the modifier's base slots", Modifier.base_slots(stage, standing), expected_slots)
@@ -192,7 +191,6 @@ func _audit(graph, map, specs: Array, trade: Dictionary, from_line: PackedFloat3
 			for site in RogueDirector.read_sites(map.park.map).get("miniboss_sites", []):
 				var rogue := Vector2(site.at[0], site.at[1])
 				t.check("world 1 pocket outside the rogue site's disc", Vector2(clampf(rogue.x, box.position.x, box.end.x), clampf(rogue.y, box.position.y, box.end.y)).distance_to(rogue) > float(site.radius_m))
-			# Read from the secrets' own rows, not the draw's list of them.
 			var hidden := []
 			for find in Secrets.FINDS.values():
 				hidden.append_array(find.spots.filter(func(_spot): return find.map == map.park.map))
@@ -318,7 +316,6 @@ func _runtime(_specs: Array) -> void:
 		t.eq("drawn cache keeps planned centre", Vector2(built.global_position.x, built.global_position.z), at)
 		t.check("drawn cache keeps planned orientation", is_equal_approx(built.rotation.y, -turn * PI * 0.5))
 		var expected := at + _turned(Vector2(0, -resumed.world.activities.PEDESTAL_BACK), turn)
-		# The model's pedestal stands on its origin (W1-22); the greybox cylinder is centred.
 		var rendered: MeshInstance3D = built.get_node_or_null("CachePedestal")
 		var lift := 0.0
 		if rendered == null:
@@ -357,7 +354,6 @@ func _owned_rewards(acts, model) -> void:
 			t.eq("built drawn camp pays the common roll", acts.pay_table(built), {"named": "", "rarities": ["common"]})
 		t.eq("a drawn pocket rolls apart from the stage's authored site of its kind", acts._luck_id(built), "%s:%s" % [entry.activity, entry.id])
 		built.free()
-	# A save from before the dam drew holds an empty stage 1 draw; a later stage's empty draw is kept.
 	t.eq("an old save's empty dam draw is dropped on load", model.from_doc({"1": {"sites": []}, "2": {"sites": []}}), {"2": {"sites": []}})
 
 func _turned(at: Vector2, turn: int) -> Vector2:
@@ -416,7 +412,6 @@ func _detours(arm: Dictionary) -> void:
 			continue
 		var graph = Graph.read("res://assets/park/%s/graph.bin" % row.map)
 		var distance := _from_line(graph)
-		# Reverse the probe: start at permissive doors, then enumerate possible pay centres.
 		var low := INF
 		var high := 0.0
 		var reach := 0.0
@@ -440,7 +435,6 @@ func _detours(arm: Dictionary) -> void:
 						high = maxf(high, value)
 		var bound := high / low
 		t.check("D10 independent permissive bound: " + row.map, is_equal_approx(row.detour_bound, bound), str(row.detour_bound) + " vs " + str(bound))
-		# Every park reads its floor against the anchors prepare() actually leaves after keep-outs and TIDY.
 		var anchors: Array = load(MODEL).prepare(graph, Map.new("res://src/world/park/%s.json" % row.map)).anchors
 		if not anchors.is_empty():
 			var reach_low := INF

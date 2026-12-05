@@ -13,27 +13,10 @@ const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const StakeDevices := preload("res://src/world/stake_devices.gd")
 const T := preload("res://tests/support/t.gd")
 
-# SG15 three-level parts (W13-INTEGRATION-3.md SG15). A part is picked in three levels and a
-# higher level replaces the lower, as a capped stack of 3 with per-level numbers, not a
-# fourth stack rule; the build rebuilds from current selections.
-# 1. Admission: the levelled rows are clean and on the alpha list; planted bad rows are refused.
-# 2. Replace, never add: n copies fold exactly level min(n, 3)'s numbers, wherever they sit in
-#    the held list, and the cached sheet equals a full recompute; selling a copy drops a level.
-# 3. Offers: 200 draws per pilot per source shape on the alpha list never show a part held at
-#    level 3; the same draws at level 2 do show levelled parts (the control).
-# 4. Stake devices: a trade chest's part win, drawn when every tier-1 part is held (the
-#    fallback to held parts), never names a part at level 3; at level 2 it does (the control).
-# 5. Card builders: the reward gate, fabricator and shop card functions read an offered part
-#    only through Parts.offer_def and offer_headline; a planted Parts.def( is caught.
-# 6. A driven run: two Hot Rivets give level 2's numbers to the tuning, and an offer of a held
-#    part names the level it would reach.
-
 const DRAWS := 200
 const SEED := 15
-# The offer shapes the sources use: a gate pair, a fabricator or vault single, a shop shelf.
 const SHAPES := [["gate", 2], ["single", 1], ["shelf", 3]]
 const EXPECTED_REPORTS := 14
-# Andrew's ruling (2026-10-16): levels stay on these three neutral shelf parts.
 const LEVELLED := ["hot_rivets", "rivet_plating", "magnet_spool"]
 
 var _game
@@ -193,8 +176,6 @@ func _check_offers() -> void:
 		"%d draws holding every levelled part at level 2: shown %s of %s" % [mid["total"], mid["shown"].keys(), levelled()])
 
 
-# The functions that build an offer card, by file: none may read an offered id through
-# Parts.def( or Parts.headline(, which give level 1.
 const CARD_BUILDERS := {
 	"res://src/build/reward_gates.gd": ["_place"],
 	"res://src/build/fabricators.gd": ["_refresh_label"],
@@ -203,7 +184,6 @@ const CARD_BUILDERS := {
 const LEVEL_ONE_READS := ["Parts.def(", "Parts.headline("]
 
 
-# The body of func name in source: from its line to the next top-level line.
 static func _body(source: String, name: String) -> String:
 	var lines := source.split("\n")
 	var out := PackedStringArray()
@@ -218,7 +198,6 @@ static func _body(source: String, name: String) -> String:
 	return "\n".join(out)
 
 
-# One line per card builder that reads level 1, or that is missing; [] is clean.
 static func card_problems(sources: Dictionary) -> Array:
 	var out: Array = []
 	for path in CARD_BUILDERS:

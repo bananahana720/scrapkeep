@@ -5,17 +5,7 @@ const Harmony := preload("res://src/presentation/harmony.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MusicPrebake := preload("res://src/presentation/music_prebake.gd")
 
-# The bass and the layers (Andrew, rounds 2 and 3): a rhythmic bass figure in every
-# theme at every pressure; no wubs in the level themes, a restrained grid-locked
-# wobble only in the Warden's and Brindle's drops; melodic layers that stack with
-# pressure and re-voice every cycle; the launch builds and the landing drops within
-# one beat of touchdown; a slam's womp sounds on the same audio frame as the slam;
-# danger ducks the bass. Engine state and cue decisions on the dummy driver.
-
 const PRESSURES := [0.0, 0.25, 0.5, 0.75, 1.0]
-# The lead alone against the whole mix at full pressure. Measured 10 to 16 dB under on 10 Nov 2026;
-# the floor leaves 6 dB for tuning and is well above a lead nobody can hear (a planted 20 dB cut
-# reads 30 to 36 under). A tripwire for a silent tune, not a statement of the right level.
 const LEAD_UNDER_DB := 22.0
 
 var _game
@@ -64,12 +54,6 @@ func _bass_everywhere() -> void:
 		print("  %s" % line)
 
 
-# Melody first: at full pressure the lead plays notes and can be heard over the mix in every theme.
-# The synth engine only; the PC's recorded stems go through ace_sequencer.gd (ruling bt) and are
-# judged on a PC listen.
-# The engine's groove pick is not seeded, so the whole-mix figure moves between runs: over five
-# runs on 10 Nov 2026 the three themes read 11.4 to 11.7, 10.4 and 15.8 dB under, a 0.3 dB spread
-# against 6 dB of room to the line, and the planted cut (the lead 20 dB down) read 30 to 36.
 func _lead_heard() -> void:
 	var failing: Array = []
 	var lines: Array = []
@@ -105,8 +89,6 @@ func _lead_heard() -> void:
 
 
 func _wubs_reined_in() -> void:
-	# No wobble voice (the growls were wobble voices too) in any level theme or the
-	# miniboss, even at full pressure over eight bars.
 	var loud: Array = []
 	for spec in [["level", 0], ["level", 1], ["level", 2], ["miniboss", 0], ["miniboss", 2]]:
 		var engine := MusicEngine.new()
@@ -119,8 +101,6 @@ func _wubs_reined_in() -> void:
 		if engine.layer_starts[MusicEngine.WOB] > 0 or engine.layer_target(MusicEngine.WOB) > 0.0:
 			loud.append("%s %s" % [spec[0], Harmony.THEMES[spec[1]]])
 	_check("wubs reined in", loud.is_empty(), "no wobble or growl voice starts in the three level themes or the miniboss at full pressure over 8 bars; offenders %s" % [loud])
-	# The Warden's drop is round 2's club again, with no wobble; Brindle's drops keep
-	# a restrained one: half level, slow rates, every cycle on the grid.
 	var warden := MusicEngine.new()
 	warden.force_track("warden", 0, "drop", true)
 	warden.render(warden.bar_len() * 4)
@@ -149,7 +129,6 @@ func _wubs_reined_in() -> void:
 		"the Warden drop has no wobble (%s); Brindle's drop has %d cycles at level %.2f (cap %.2f), rates %s, all on the grid; off %s" % [warden_clean, engine.wob_log.size(), level, MusicEngine.WOB_DROP_GAIN, rates.keys(), bad.slice(0, 4)])
 
 
-# Pyramids-style layering: each pressure step adds melodic layers, never removes one.
 func _layers_rise() -> void:
 	var failing: Array = []
 	var lines: Array = []
@@ -184,7 +163,6 @@ func _layers_rise() -> void:
 	_check("layers rise with pressure", static_ok and failing.is_empty(), "melodic layers sounding over 4 bars at pressure 0, 0.2 .. 1: %s (0 at calm, all %d at full, never fewer as pressure rises)" % [", ".join(lines), MusicEngine.MELODIC.size()])
 
 
-# The texture evolves: at full pressure every 8-bar cycle re-voices the lines.
 func _revoiced() -> void:
 	var failing: Array = []
 	var seen := 0
@@ -207,8 +185,6 @@ func _revoiced() -> void:
 	_check("re-voiced every cycle", failing.is_empty(), "%d re-voicings over 24 bars of each theme at full pressure; every 8-bar cycle has at least one and none repeats the one before; failing %s" % [seen, failing])
 
 
-# Players take the gate inside the Warden's unseal drop: the launch still builds over
-# the drop and the landing drops into the next stage's theme at 172.
 func _launch_from_drop() -> void:
 	var engine := MusicEngine.new()
 	engine.force_track("warden", 0, "drop", true)
@@ -241,7 +217,6 @@ func _process(_delta: float) -> bool:
 		1:
 			var engine: MusicEngine = _audio.engine
 			var playing: bool = engine.mode == MusicEngine.PLAY and engine.track == "level"
-			# The womp: same audio frame as the slam, biggest for the flat full plant.
 			var frame := engine.clock
 			_game.events.slammed.emit(Vector3.ZERO, 1.0, 1.0)
 			var big: Array = _audio.cue_log.filter(func(c: Array): return c[1] == "womp")
@@ -251,11 +226,8 @@ func _process(_delta: float) -> bool:
 			var instant: bool = big.size() == 1 and big[0][2] == "now" and int(big[0][3]) == frame
 			var biggest: bool = womps.size() == 2 and womps[0][4] < womps[1][4]
 			_check("womp on the slam frame", instant and biggest, "the slam at audio frame %d starts its womp at frame %d, unquantized; the flat full plant sits lower (pitch %.2f) than a half-strength tilted one (%.2f)" % [frame, int(big[0][3]) if big.size() > 0 else -1, womps[0][4] if womps.size() > 0 else 0.0, womps[1][4] if womps.size() > 1 else 0.0])
-			# Danger pulls the bass down. Under armour a hit that sheds only mass is a deflect with
-			# no danger cue, so the run takes a hit big enough to pass the scrap layer and reach the hull.
 			_game.ctx.run.damage(_game.ctx.run.mass / _game.ctx.run.scrap_per_hp / (1.0 - _game.ctx.run.mitigation) + 5.0, "test")
 			_check("danger ducks the bass", engine._bass_duck_target < 0.5, "a hit cue drops the bass bus to %.2f while it sounds" % engine._bass_duck_target)
-			# The launch is the build.
 			_game.events.launched.emit(Vector3(0.0, 12.0, 20.0))
 			var built := engine.building()
 			engine.render(Harmony.BEAT * 2 + 1111)
@@ -292,7 +264,6 @@ func _process(_delta: float) -> bool:
 
 func _next(wait_ms: int) -> void:
 	_step += 1
-	# Render the wait in samples; only deferred tree cleanup needs idle frames.
 	if _step < 3:
 		_audio._flush_flow()
 		_audio.engine.render(int(wait_ms * Harmony.RATE / 1000.0))

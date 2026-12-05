@@ -8,14 +8,6 @@ const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 
-# Ruling cx, wave 36 (unslop-parts): a reward card, a shop tile and the shop's detail line say what
-# the thing does in the words shown, and one thing has one name.
-#  - Every part row, item row, evolved row, burden row and relic row: the card line, the name and the
-#    shop detail line (every level) hold none of the retired words (BANNED).
-#  - Every reward-card line is at most 9 words, is not cut by the reveal row's six-word limit, and no
-#    two rows share one.
-#  - The shop detail line carries every number the part's own text holds, and names the part first.
-#  - Each check runs on a planted broken row first and must fail there.
 const BANNED := ["tockpile", " stock", "Stock ", "ebound", "grapple", "scrap mass", "Pure cost", " evolved:", "; ", ": ",
 	"may erupt", "refund", "recharge", "hands back", "give back", "enemies", "foes", "Rope", " mass", "Q becomes"]
 const MAX_CARD_WORDS := 9
@@ -39,8 +31,6 @@ func _report(label: String, ok: bool, detail: String) -> void:
 		print("[%s] %s -> FAIL" % [label, detail])
 
 
-# The detail line for a part at a level: the shop's own line when the build has it, else the label the
-# base used (so the same check runs, and fails, on the base).
 func _has_shop_line() -> bool:
 	var script: Script = Parts
 	for m in script.get_script_method_list():
@@ -56,7 +46,6 @@ func _detail(part_id: String, level: int) -> String:
 	return Parts.headline(part_id, level)
 
 
-# Problems in one row's shown words. `shown` is every string a player reads for it.
 func _banned_in(shown: Array) -> Array:
 	var bad: Array = []
 	for text in shown:
@@ -75,7 +64,6 @@ func _numbers_in(text: String) -> Array:
 	return out
 
 
-# Numbers the part's text holds that its detail line leaves out. Whole numbers: "4" is not found in "14".
 func _hidden_numbers(text: String, line: String) -> Array:
 	var out: Array = []
 	var have := _numbers_in(line)
@@ -87,12 +75,10 @@ func _hidden_numbers(text: String, line: String) -> Array:
 	return out
 
 
-# The generator keeps a row's text whole only up to eight words and no cut mark.
 func _text_whole(text: String) -> bool:
 	return not text.ends_with("...") and ItemGen.word_count(text) <= ItemGen.MAX_WORDS
 
 
-# Problems with a reward-card line for a part whose verb is `verb`.
 func _card_problems(card: String, verb: String) -> Array:
 	var out: Array = []
 	if card == "":
@@ -104,7 +90,6 @@ func _card_problems(card: String, verb: String) -> Array:
 	return out
 
 
-# Problems with what a gate draws for a part: "+N punch" when it has punch, never the old "Punch +".
 func _gate_problems(drawn: String, punch: float) -> Array:
 	var out: Array = []
 	if drawn.contains("Punch +"):
@@ -131,7 +116,6 @@ func _words(line: String) -> int:
 
 
 func _run() -> void:
-	# Planted failures: each check must go red on a broken row, or its green below means nothing.
 	var broken := ["Pure cost: Stockpile; rebound", "Wrecking Ball evolved: grapple the enemies", "Hit the pocket, may refund and recharge"]
 	_report("plant banned words", _banned_in(broken).size() >= 8, "the banned-word scan found %d hits in a planted row" % _banned_in(broken).size())
 	_report("plant hidden number", _hidden_numbers("+4 punch, +12% weapon damage", "Hot Rivets: Hit harder. Punch +4") == ["12"],
@@ -156,8 +140,6 @@ func _run() -> void:
 		ids.append(key)
 	_report("rows", rows.size() >= 100 and ids.size() >= 104, "%d rows walked (catalogue, items, cells, evolved)" % ids.size())
 
-	# An evolved part says which synergy it came from, by that synergy's own name (its first
-	# discovery card is the one screen that draws the whole text).
 	_report("plant origin", not _origin_ok("+8 punch, +35% weapon damage", "Wrecking Ball") and not _origin_ok("From Pinwheel.", "")
 		and _origin_ok("+8 punch. From Wrecking Ball.", "Wrecking Ball"), "the origin checker passes a text with no origin, or fails one that has it")
 	for key in Parts.EVOLVED:
@@ -200,7 +182,6 @@ func _run() -> void:
 		card_lines[card] = id
 	_report("details", checked_details >= ids.size(), "%d detail lines walked" % checked_details)
 
-	# The hot-wired, burden and relic words.
 	for key in Parts.HOTWIRED:
 		var spec: Dictionary = Parts.HOTWIRED[key]
 		var texts: Array = [String(spec.get("label", "")), String(spec.get("name", ""))]
@@ -220,7 +201,6 @@ func _run() -> void:
 		_report(id + " relic unique", not relic_lines.has(key) or String(r["pilots"]) != String(Relics.row(relic_lines[key])["pilots"]),
 			"\"%s\" repeats for the same pilot in %s" % [r["text"], relic_lines.get(key, "")])
 		relic_lines[key] = id
-	# One name per thing, by name: the player's health part is a hull, and nothing on a card calls scrap mass or a stat ballast.
 	_report("rivet hull", Parts.display_name("rivet_plating") == "Rivet Hull" and Parts.rows().has("rivet_plating"),
 		"the health part reads \"%s\" under the unchanged id rivet_plating" % Parts.display_name("rivet_plating"))
 	var names_plating: Array = []

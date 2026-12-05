@@ -7,10 +7,6 @@ const MusicPhrases := preload("res://src/presentation/music_phrases.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 
-# The music gems ledger (src/presentation/MUSIC-GEMS.md): each gem Andrew reacted to
-# keeps its defining features, and the rejected wubs stay out. Engine state on the
-# dummy driver; how it sounds is Andrew's to judge.
-
 var _failures := 0
 
 
@@ -52,7 +48,6 @@ func _g2_rice_cooker() -> void:
 	var climb: Array = score.filter(func(e: Array): return e[3] == "mallet" and e[0] < 8).map(func(e: Array): return e[1])
 	var cadence_ok: bool = Harmony.CADENCE[0]["name"] == "A7b9" and posmod(int(Harmony.CADENCE[1]["root"]), 12) == 2
 	var jingle_ok: bool = int(last[1]) == 86 and climb.slice(0, 4) == [69, 73, 76, 81]
-	# A launch build holds the dominant and the landing drop resolves it to D.
 	var engine := _level(0, 0.6)
 	engine.render(Harmony.BAR + 999)
 	engine.start_build(1.6, true)

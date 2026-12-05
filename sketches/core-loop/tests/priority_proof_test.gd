@@ -2,9 +2,6 @@ extends SceneTree
 
 const Proof := preload("res://tools/priority_proof.gd")
 
-# tools/priority_proof.gd's pure parts: which rows play (built, model, not built) and the
-# verdict over paired runs. No game boots; the runs themselves are the tool's own job.
-
 var _failures := 0
 
 

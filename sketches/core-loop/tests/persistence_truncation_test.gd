@@ -1,8 +1,5 @@
 extends SceneTree
 
-# A user file cut short mid-save must never be replaced by an empty store: the loader
-# keeps the unreadable file as a .bad copy, and saves go through a temp file and rename.
-
 const Codex := preload("res://src/core/codex.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
@@ -42,9 +39,6 @@ func _expect_kept(dir: String, file: String, original: String, label: String) ->
 	for name in DirAccess.get_files_at(dir):
 		_check(not name.ends_with(".tmp"), "%s: no leftover temp file (%s)" % [label, name])
 
-# A directory nothing can be renamed in, so a load cannot move its file aside. Mode 555 does
-# it for a normal user; root ignores the mode, so the immutable flag does it there (chattr
-# refuses for a normal user and the mode stands alone).
 func _lock_dir(real: String) -> void:
 	OS.execute("chmod", ["555", real])
 	OS.execute("chattr", ["+i", real])

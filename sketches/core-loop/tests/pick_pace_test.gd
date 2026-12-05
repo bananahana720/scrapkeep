@@ -5,15 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 
-# Pick pace (BIBLE.md:538): with world_one_builds on, one stage-checkpoint pick opens at the
-# first stage of each world (stage 1, 3, 5 on the alpha and park tables), so a run that clears
-# stage 5 holds its fourth pick before the final boss. Class rises are held (no rise is
-# emitted), so allowed reads 1 at start, then 2, 2, 3, 3, 4, 4 after stages 1 to 6. A retried
-# visit and the bay-plus-clear pair open at most one pick per stage. The legacy profile
-# (flag off, cap DEPTHS) keeps its old schedule: picks at stages 1, 2 and 3, none after.
-# Evidence limit: stage clears and bay boardings are direct _open_pick calls on the real
-# Game with a grounded ball; this does not play a run or qualify how the pace feels.
-
 const WORLD_ONE_ALLOWED := [2, 2, 3, 3, 4, 4]
 const LEGACY_ALLOWED := [2, 3, 4, 4, 4, 4]
 
@@ -66,9 +57,7 @@ func _new_run(on: bool) -> void:
 	_game.player.state.grounded = true
 
 
-# One stage clear, with the bay boarded at the same stage, in the order a run sees them.
 func _visit(stage: int) -> void:
-	# Enter the stage as flow does, so its per-stage marks (pick_opened, SA-F1) start clear.
 	_game.run.enter_stage(stage)
 	_game.world._open_pick(stage)
 	_game.world._open_pick(stage)
@@ -88,7 +77,6 @@ func _schedule(label: String, on: bool, want: Array) -> void:
 		"%d tree_offered events, want %d" % [_offers.size(), int(want[-1])])
 
 
-# A retried visit and the bay-plus-clear pair open at most one pick per stage.
 func _visits(label: String) -> void:
 	_new_run(true)
 	var tree = _game.player.tree
@@ -101,7 +89,6 @@ func _visits(label: String) -> void:
 		_game.flow.retry_stage()
 		_game.run.stage = stage
 		_game.world._open_pick(stage)
-		# A pick queued while the retried ball is airborne lands on the next calm frame.
 		_game.player.state.grounded = true
 		_game.world._physics_process(0.0)
 		var gained: int = tree.allowed - before

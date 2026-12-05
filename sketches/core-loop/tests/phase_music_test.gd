@@ -6,11 +6,6 @@ const MusicRows := preload("res://src/presentation/music_rows.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Boss phase tracks, the hype rule and the champion (INTEGRATION.md section 6, items 5 to 7).
-# The decisions are pure (PhaseMusic); the glue is read from what the director asks the ACE
-# band to start, with the packs stood in by pack_available. A pack that is not on disk must
-# change nothing.
-
 class FakeCtx:
 	extends RefCounted
 	var events: Node
@@ -75,7 +70,6 @@ func _pure() -> void:
 	_t.check("champion third", PhaseMusic.champion_in_final_third(33.0, 100.0) and not PhaseMusic.champion_in_final_third(50.0, 100.0))
 	for id in PhaseMusic.TRACKS:
 		_t.check("%s has a music row" % id, MusicRows.ROWS.has(id) and String(MusicRows.ROWS[id]["ace_manifest"]).ends_with("/%s/manifest.json" % PhaseMusic.theme_of(id)))
-	# available() is kept per stem tree: the same answer as a fresh read, read again when stem_dir moves.
 	var stems := MusicRows.stem_dir
 	MusicRows.stem_dir = "user://no_stems_here"
 	_t.check("a pack with no stems under the stem tree is not available", not PhaseMusic.available("brindle-p1-requisition"))

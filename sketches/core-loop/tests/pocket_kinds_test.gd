@@ -149,10 +149,8 @@ func _kill(pack: Array) -> void:
 func _admitted(stage: String, kind: String, row_index: int, default_pay := false, override := {}) -> Array:
 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % stage))
 	data.activity_rows[row_index].activity = kind
-	# A speed bar (W1-76) belongs to a cracked cache; retyped as another kind, the site drops it.
 	if kind != "cracked_cache":
 		data.activity_rows[row_index].erase("bar")
-	# Alternatives (W1-70) keep their row's kind and role; retyped, the site drops them and builds the new kind.
 	data.activity_rows[row_index].erase("alts")
 	if default_pay:
 		data.activity_rows[row_index].pay = {}
@@ -236,7 +234,6 @@ func _ladder() -> void:
 		var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
 		var count := 0
 		for row in data.activity_rows:
-			# A park's opt-in relay (SR10) is an event beside the pockets, not a pocket site.
 			if row.activity == "hold_the_relay":
 				continue
 			var previous := 0
@@ -260,7 +257,6 @@ func _ladder() -> void:
 					var actual := 1 if bundle.size() == 1 and Parts.rarity_of(bundle[0]) == "common" else bundle.size() + 1
 					equals_paid = equals_paid and bundle.all(func(part): return Parts.rarity_of(part) == expected_rarity and game.ctx.stages.part_in_play(part))
 					equals_paid = equals_paid and actual == tier
-					# Take the real pickup, proving the part in the run, not only the offer.
 					s.inside_pickup = false
 					var before := paid.size()
 					acts._watch_pickup(s, s.global_position)
@@ -600,8 +596,6 @@ func _marks() -> void:
 			for a in marks:
 				far = far and g.d_spawn_node(a) >= far_cutoff
 				if not distance_cache.has(a):
-					# Directed reachability proves each pair has a finite path; bounded
-					# Dijkstra independently detects every pair shorter than 80 m.
 					distance_cache[a] = g.search(PackedInt32Array([a]), false, 80.0)
 					reach_cache[a] = g.reach(PackedInt32Array([a]))
 				for b in marks:

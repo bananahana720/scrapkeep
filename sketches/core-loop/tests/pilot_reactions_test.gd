@@ -1,17 +1,5 @@
 extends SceneTree
 
-# Partial tables allowed 2026-10-18: a partial table lists the new roles its pilot ships (required_for).
-# Re-pinned 2026-10-11 (PE-0b): table existence selects 18 or seven clips for each pilot.
-# Re-pinned 2026-10-11 (PE-0, design-v3/PILOT-CLIPS.md section 8): the rows now name the eleven
-# new clips, which today's GLBs lack, so the asset check follows the roster instead of the rows: a
-# pilot whose src/presentation/clips/<pilot>.json exists carries all 18 roster clips, one without
-# carries the seven kept ones. Fix round 2026-10-11: the table fact is the file's existence (the
-# same file hero_assets.gd reads), not a roster flag; six new checks: the roster carries no flag,
-# and a positive control with a probe table under user:// requires 18 and fails a seven-clip GLB. Loops are allowed only for names ending in _loop. After a one-shot the base
-# loop idle_loop plays when the GLB has it, else the animator is stopped (the transitional branch;
-# PE-INT removes it once all six carry 18). A row may name its bus signal under "signal", so the
-# bus check reads signal_of(). The check count changes with the row and clip counts.
-
 const Trigger := preload("res://tests/support/pilot_clip_trigger.gd")
 const Game := preload("res://src/game.gd")
 const Hero := preload("res://src/presentation/hero_assets.gd")
@@ -47,9 +35,6 @@ func _initialize() -> void:
 	root.add_child(game)
 
 
-
-# The table fact has one source, the file. The roster carries no flag, and a probe table written
-# under user:// (never res://, which parallel tests read) flips the rule for a seven-clip GLB.
 func check_table_rule(animator: AnimationPlayer, stem: String) -> void:
 	var flagged := []
 	for name in Trigger.roster().get("pilots", {}):
@@ -65,8 +50,6 @@ func check_table_rule(animator: AnimationPlayer, stem: String) -> void:
 	var with_table := Trigger.has_table(stem, dir)
 	check("probe: " + stem + " with a pose table file reads as having one", with_table)
 	check("probe: a pose table requires 18 clips", Trigger.required_clips(with_table).size() == 18)
-	# A seven-clip animator built from the GLB's kept clips, so the probe holds after a pilot unit
-	# ships its 18-clip GLB.
 	var seven := AnimationPlayer.new()
 	var library := AnimationLibrary.new()
 	for clip in Trigger.required_clips(false):
@@ -79,9 +62,6 @@ func check_table_rule(animator: AnimationPlayer, stem: String) -> void:
 	check("probe: removing the file removes the table", not Trigger.has_table(stem, dir))
 
 
-# Godot's scene importer strips a "_loop" suffix from animation names when name suffixes are on, so
-# idle_loop would import as idle (PE-RIVET and PE-CANNON round 2, 2026-10-11). Every pilot GLB's
-# import keeps names as exported and sets each roster _loop clip to loop explicitly.
 func check_import_keeps_loop_names(class_id: String) -> void:
 	var settings := ConfigFile.new()
 	var path: String = Hero.PILOTS[class_id] + ".import"
@@ -111,7 +91,6 @@ func check_assets() -> void:
 			check_table_rule(animator, stem)
 		var has_table := Trigger.has_table(stem)
 		var required: Array = Trigger.required_for(stem)
-		# A table with "partial": true ships only the roles it lists; any other table means all 18.
 		check("%s carries %d roster clips (pose table %s)" % [class_id, required.size(), "present" if has_table else "absent"], required.size() >= 8 if has_table else required.size() == 7)
 		for clip in required:
 			check("%s / %s exists" % [class_id, clip], animator.has_animation(clip))
@@ -187,7 +166,6 @@ func run_policy() -> void:
 			for clip in ["big_cheer", "wince", "slump", "phew", "brace", "heave"]:
 				var fixture := animator.get_animation("drop_land").duplicate() as Animation
 				library.add_animation(clip, fixture)
-			# Empty imported library contains drop_land; add fixtures into that library.
 			var imported := animator.get_animation_library("")
 			for clip in library.get_animation_list():
 				if not animator.has_animation(clip):
@@ -202,7 +180,7 @@ func run_policy() -> void:
 		if animator.has_animation("idle_loop"):
 			check(class_id + " clip hands back to idle_loop", rec.reaction == "" and animator.is_playing() and animator.current_animation == "idle_loop")
 		else:
-			finish(rec)  # the clip end eases to the runtime rest clip first
+			finish(rec)
 			check(class_id + " clip finishes seated (no idle_loop yet)", rec.reaction == "" and not animator.is_playing())
 		check(class_id + " shared cooldown blocks hold_broken after near_miss", not hero.react(player, "hold_broken"))
 		hero._process(4.01)
@@ -211,7 +189,6 @@ func run_policy() -> void:
 		hero._process(4.01)
 		check(class_id + " lower priority is dropped", not hero.react(player, "near_miss"))
 		check(class_id + " victory interrupts hit", hero.react(player, "boss_defeated"))
-		# Let the clip cooldown expire without advancing playback, isolating priority.
 		hero._process(4.01)
 		check(class_id + " equal priority is dropped", not hero.react(player, "stage_cleared"))
 		check(class_id + " death interrupts victory", hero.react(player, "player_died"))

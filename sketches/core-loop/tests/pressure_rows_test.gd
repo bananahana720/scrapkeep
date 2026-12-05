@@ -5,12 +5,6 @@ const Director := preload("res://src/world/director.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
-# GP3: the run's pressure curve. One PRESSURE row per alpha stage, pack density and elite rate
-# climbing every stage, every key a multiplier in [0.5, 2.0]; each stage row carries its own
-# pressure row and reads its Warden posture curve from it. The director multiplies its own
-# constants by the row and by the Breath option's row. GP3F 2026-10-08: the rows are the default
-# game, so hard (the default) and raw read 1.0 on every key and gentle eases (later, smaller).
-
 var _t := T.new("pressure_rows_test")
 
 
@@ -40,7 +34,6 @@ func _rows() -> void:
 		for i in range(1, rows.size()):
 			climbs = climbs and float(rows[i][key]) > float(rows[i - 1][key])
 		_t.check("%s climbs every stage" % key, climbs, "%s" % [rows.map(func(r): return r[key])])
-	# The crown's row is the top: the most of every key, and the shortest interval.
 	for key in Director.PRESSURE_KEYS:
 		var top := true
 		var sign := -1.0 if key == "interval_scale" else 1.0
@@ -106,8 +99,6 @@ func _breath() -> void:
 			gentle.scale("elite_rate") < hard.scale("elite_rate"))
 
 
-# Past the scheduled elite, a later arrival is the elite again at the stage's elite rate, never
-# twice in a row: the crown sees more elites than the Spillway.
 func _count_elites(stage: int) -> Dictionary:
 	var d := _at(stage, "raw")
 	var def := AlphaDefs.of(stage)

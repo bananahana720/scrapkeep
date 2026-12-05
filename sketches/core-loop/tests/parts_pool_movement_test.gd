@@ -5,26 +5,9 @@ const PartOffers := preload("res://src/build/part_offers.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 
-# PC-POOL (wave 14, Bible Mobility row, Andrew 2026-10-12): movement that changes how a pilot
-# moves belongs to that pilot. Shared parts may change what a verb does, never how far or fast
-# the ball moves. Checks:
-#   - no part every pilot can be offered carries a movement mod: a tuning knob outside
-#     NOT_MOVEMENT, or a cooldown scale (it feeds the boost cooldown). Class parts are exempt;
-#   - the five wave 11 verb parts keep their ids, tags and touch verbs;
-#   - grip_tread, vent_baffle and spring_shims are class parts of the pilot whose Shift they
-#     deepen (the pilots' PILOTS.md Shift feel); live_line and drop_weight stay shared because
-#     they are the second ingredients of two evolutions, and carry no movement knob;
-#   - both evolutions still have both ingredients in every pilot's pool, at common rarity.
-# Evidence limit: static rows and the offer pool. That each pilot still wins its bot runs is
-# bot_six_pilots_test's claim, and how the new effects feel is Andrew's to play.
-
 const PILOTS := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon"]
 const RARITIES := [["common"], ["rare"], ["relic"], ["evolved"], ["common", "rare", "relic"]]
-# The mod knobs that change what a part does without changing how the ball moves.
-# 2026-10-15 PC-POOL (coordinator ruling P4): harpoon_lock_deg widens the harpoon's targeting
-# cone; it moves the ball neither farther nor faster.
 const NOT_MOVEMENT := ["weapon_damage", "weapon_rate", "weapon_range", "turret_damage", "harpoon_lock_deg"]
-# id: [tags, touch verb, class_id]. A class_id of "" is shared.
 const FIVE := {
 	"grip_tread": [["anchor"], "roll", "runner_gunner"],
 	"live_line": [["arc"], "harpoon", ""],
@@ -97,10 +80,6 @@ func _five_rows() -> void:
 			_t.eq("%s has no movement mod" % id, _movement_mods(id), [])
 
 
-# Round 2 (gate finding) and coordinator ruling P4 (2026-10-15): a shared part's touches field must
-# name a verb its own change acts on. live_line widens the harpoon lock cone (harpoon_lock_deg,
-# which the harpoon reads through tuning); drop_weight acts on the smash itself: its base row
-# was slam_speed 1.15, now on_smash arms the pins it throws.
 func _shared_verbs_act() -> void:
 	var live: Dictionary = Parts.row("live_line")
 	_t.eq("live_line widens the harpoon lock cone and touches harpoon", [live.get("touches", ""), live.get("mods", {}).has("harpoon_lock_deg")], ["harpoon", true])

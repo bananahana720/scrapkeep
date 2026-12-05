@@ -4,12 +4,6 @@ const Game := preload("res://src/game.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 
-# The audio director through the real game, on the dummy audio driver: player actions
-# sound at once, announcements wait for the beat, a flow burst becomes one phrase,
-# rapid pickups climb the pentatonic ladder, a held trigger is voice-limited, pressure
-# reaches the band, and death drops the band to the keys. Cue decisions and the
-# engine's state are checked, not speakers.
-
 var _game
 var _audio
 var _failures := 0
@@ -70,7 +64,6 @@ func _process(_delta: float) -> bool:
 			var shots := _cues("shot_fired")
 			var played := shots.filter(func(c: Array): return c[2] == "now").size()
 			_check("voice limit", played == 1 and shots.size() == 10, "ten shots in one frame play %d; the rest are gated so fire never turns to mush" % played)
-			# A stage's resting weather is announced with no lead and then starts: no alarm.
 			_game.events.event_announced.emit("dawn_still", 0.0, Vector3.INF)
 			_game.events.event_started.emit("dawn_still")
 			_check("calm weather is no alarm", _cues("event_announced").is_empty() and _cues("event_started").is_empty(),
@@ -80,7 +73,6 @@ func _process(_delta: float) -> bool:
 			_check("klaxon on beat", klaxon.size() == 1 and klaxon[0][2] == "beat" and int(klaxon[0][3]) % Harmony.BEAT == 0 and int(klaxon[0][3]) >= engine.clock, "the klaxon waits for the next beat (sample %d, play head %d)" % [int(klaxon[0][3]) if klaxon.size() > 0 else -1, engine.clock])
 			_check_pressure(engine)
 			_audio.cue_log.clear()
-			# A stage clear and the next stage in one frame: jingle, then the stage hits.
 			_game.events.stage_cleared.emit(1)
 			_game.events.stage_entered.emit(2, false)
 			_next(50)
@@ -114,12 +106,10 @@ func _process(_delta: float) -> bool:
 			for frames in 20:
 				engine.render(Harmony.BEAT / 4)
 				dead_mode = dead_mode or engine.mode == MusicEngine.DEAD
-			# The cue on the death's frame, then the fall's three notes booked on the grid from the boom's beat.
 			var cues_now: Array = died.filter(func(c: Array): return c[2] == "now")
 			var fall: Array = died.filter(func(c: Array): return c[2] == "grid")
 			_check("death", cues_now.size() == 1 and fall.size() == died.size() - 1 and fall.size() == 3 and dead_mode, "the death cue plays at once (%d), the fall is booked on the grid (%d notes) and the band drops to the keys on the next beat" % [cues_now.size(), fall.size()])
 			_check("band clock", engine.clock > 0, "the band ran %d samples on the %s driver (live output %s)" % [engine.clock, AudioServer.get_driver_name(), _audio.live_output])
-			# The output path the game uses on a real device: render into a generator.
 			var generator := AudioStreamGenerator.new()
 			generator.mix_rate = Harmony.RATE
 			generator.buffer_length = 0.1
@@ -137,7 +127,6 @@ func _process(_delta: float) -> bool:
 			_game.free()
 			_next(300)
 		4:
-			# Quit after the audio server has released the stopped playbacks.
 			print("presentation_audio_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 			quit(0 if _failures == 0 else 1)
 			return true
@@ -148,8 +137,6 @@ func _cues(kind: String) -> Array:
 	return _audio.cue_log.filter(func(c: Array): return c[0] == kind)
 
 
-# 2026-10-13: KE10 merge f725a69, K-UNITS.md:366 replaces director pressure with live
-# proximity/facing threat; the merge commits that snapshot on phrases, not the next bar.
 func _check_pressure(engine: MusicEngine) -> void:
 	var enemy := ThreatEnemy.new()
 	_game.add_child(enemy)
@@ -185,7 +172,6 @@ func _advance(engine: MusicEngine, at: int) -> void:
 
 func _next(wait_ms: int) -> void:
 	_step += 1
-	# Render the wait in samples; only deferred tree cleanup needs idle frames.
 	if _step < 4:
 		_audio._flush_flow()
 		_audio.engine.render(int(wait_ms * Harmony.RATE / 1000.0))

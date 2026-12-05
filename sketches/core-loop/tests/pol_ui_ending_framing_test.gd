@@ -76,7 +76,6 @@ func _landmark(seq: Control, world: int) -> Vector3:
 		var source: Node = seq.game.ctx.terrain.geometry_root(stage) if seq.game.ctx.terrain.is_built(stage) else seq.worlds[1]
 		var pattern := "intake_throat_*" if String(seq.game.ctx.stages.of(stage).map) == "dig_deep" else "impeller_hub_*"
 		for view in source.find_children(pattern, "MultiMeshInstance3D", true, false):
-			# Headless placements come from metadata, in stage coordinates before parking.
 			var origins: PackedVector3Array = view.get_meta("origins")
 			return origins[0] + view.multimesh.mesh.get_aabb().get_center()
 		_t.check("Dig landmark exists", false)

@@ -17,16 +17,9 @@ const FieldNotes := preload("res://src/ui/field_notes.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Ruling cx (no slop): the pages a player opens from the title, pause or camp say each thing once, show
-# keys as keycaps and are left with Back on the Esc keycap. Each page is built, then every label,
-# button and keycap row on it is read: the Back control wears Esc, no removed string is left, no label
-# types a key hint ("hold E", "F:", "Esc to", "Left / Right"), and a count sits in the heading as n/N or
-# is drawn as pips. A planted page that types "Esc to close" must trip the typed-hint check.
-
 const REMOVED := ["Records found", "Takes found", "THE CRATE", "Takes found:", "In the yard", "Enemies on the manifest",
 	"Hover to try on", "Click to see its items", "Click to wear", "the armour you carry", "Esc to close", "Page 1 of",
 	"HULL NOT RETURNED", "RETURN ENTERED", "Opens ", "in the pools", "Grow", "Jam:", "Cast time", "mats lock"]
-# A typed key hint: a verb and a key letter, a key and a colon, or a typed key list.
 const TYPED_HINT := "hold [A-Z]\\b|\\b[A-Z]: |Esc to |Left / Right|Q / E|Hold E"
 
 var _t := T.new("page_structure_test")
@@ -47,7 +40,6 @@ func _frames(n := 2) -> void:
 		await process_frame
 
 
-# Every string a page reads: labels, buttons, keycap rows, rich text, a control's drawn words.
 static func texts(node: Node) -> PackedStringArray:
 	var out := PackedStringArray()
 	if node is Label:
@@ -57,7 +49,6 @@ static func texts(node: Node) -> PackedStringArray:
 	elif node is RichTextLabel:
 		out.append((node as RichTextLabel).get_parsed_text())
 	elif node is CreditsHint:
-		# Only the words: a part with a cap is drawn as a keycap, not typed.
 		var said := PackedStringArray()
 		for part in (node as CreditsHint).parts:
 			if not part.has("cap"):
@@ -90,7 +81,6 @@ func _typed(said: PackedStringArray) -> String:
 	return ""
 
 
-# The one Back check every page runs; `report` false runs it on a planted copy and only answers.
 func _back_is_esc(label: String, back: Button, report := true) -> bool:
 	var ok: bool = back != null and back.text == "Back" and back.key == "key_esc"
 	if report:
@@ -106,7 +96,6 @@ func _run() -> void:
 	var screens = _game.screens
 	var profile = _game.ctx.profile
 
-	# The check can fail: a page that types its way out must trip it, and a clean one must not.
 	var planted := Label.new()
 	planted.text = "Left / Right or Q / E to turn the page.  Esc to close."
 	root.add_child(planted)
@@ -120,7 +109,6 @@ func _run() -> void:
 	var clean := Label.new()
 	clean.text = "Relay mast: hold to raise the bet"
 	_t.check("a clean line passes", _typed(texts(clean)) == "")
-	# The removed-string check and the Back check each run on a broken copy and must report it.
 	var broken := Label.new()
 	broken.text = "Takes found: 2 of 5"
 	root.add_child(broken)
@@ -141,7 +129,6 @@ func _run() -> void:
 	planted_f.free()
 	clean.free()
 
-	# Help: every page it walks, with actives on so the F rule is built and shown.
 	var help = screens._help
 	_back_is_esc("Help", help.back)
 	_game.tuning.set_option("actives", "on")
@@ -158,13 +145,11 @@ func _run() -> void:
 	_t.check("no rule or caption opens with a Label: colon", MechanicsCaptions.colons(help) == 0, str(MechanicsCaptions.colons(help)))
 	_t.check("no picture caption is Label · sentence", MechanicsCaptions.dotted() == 0)
 
-	# Achievements: the board line is the count.
 	var ach = screens.achievements_page()
 	_back_is_esc("Achievements", ach.back)
 	ach.refresh(profile, null)
 	_clean("Achievements", ach)
 
-	# Jukebox and radio: the count is n/N in the page's heading line.
 	var juke = screens.jukebox_page()
 	_back_is_esc("Jukebox", juke.back)
 	juke.refresh(profile)
@@ -176,7 +161,6 @@ func _run() -> void:
 	_clean("Radio", radio_page)
 	_t.check("Radio count is n/N", radio_page._count.text.contains("/") and not radio_page._count.text.contains(" of "), radio_page._count.text)
 
-	# Camp: Back wears Esc; the walk strip keeps its keys on the first walk and only leave camp after it.
 	var camp = CampMenu.new()
 	root.add_child(camp)
 	_back_is_esc("Camp", camp.back)
@@ -189,7 +173,6 @@ func _run() -> void:
 	_t.eq("the companion toast", CampMenu.NO_PIECES, "No SPIL-9 pieces yet. They turn up in runs.")
 	camp.free()
 
-	# Dispatch box: "Met x of y" and the yard as pips.
 	var picker := Picker.new()
 	root.add_child(picker)
 	await _frames(1)
@@ -200,7 +183,6 @@ func _run() -> void:
 	_t.eq("the yard is two of four pips", picker.yard_pips(), Vector2i(2, 4))
 	picker.free()
 
-	# Scrapbook: keycaps for turn and Esc, n/N for the page.
 	var book := Scrapbook.new()
 	root.add_child(book)
 	book.show_pages([{"run_id": "a", "outcome": "lost", "world_name": "Spillway"}])
@@ -211,7 +193,6 @@ func _run() -> void:
 	_t.eq("Scrapbook counts n / N", book._count.text, "1 / 1")
 	book.free()
 
-	# Customize: no single-row titles, no notice, no tooltip, no word under the drawn "?".
 	var camp_menu = screens.camp_page()
 	var custom = camp_menu.get_node_or_null("CustomizePage")
 	_t.check("the customize page is built on the camp", custom != null)
@@ -230,7 +211,6 @@ func _run() -> void:
 		_t.eq("hover shows the name only", custom.hover_text(owned), "Dusk.")
 		owned.free()
 
-	# Help rules: the caps come from the live bindings and are refreshed as the page opens.
 	var before: Array = help.rules["radio"].parts.filter(func(p): return p.has("cap")).map(func(p): return p["cap"])
 	var action := "cl_radio_next"
 	var saved: Array = InputMap.action_get_events(action).duplicate()
@@ -247,7 +227,6 @@ func _run() -> void:
 		InputMap.action_add_event(action, event)
 	help.visible = false
 
-	# Customize: every row sits under the title of its own group.
 	if custom != null:
 		var order: Array = []
 		for child in custom._slot_list.get_children():
@@ -259,7 +238,6 @@ func _run() -> void:
 				under = under and at >= 0 and order[at + 1 + i] == custom.rows[group[1][i]]
 		_t.check("every customize row sits under its own group's title", under)
 
-	# The comic page: pilot, world and outcome in one plain sentence, even where the loss card is dropped.
 	var lost := {"run_id": "l1", "outcome": "lost", "pilot_name": "Rivet", "world_name": "Spillway"}
 	var won := {"run_id": "w1", "outcome": "won", "pilot_name": "Rivet", "world_name": "Spillway"}
 	_t.eq("a win's subtitle", ComicPage.subtitle_text(won), "Rivet in Spillway.")
@@ -288,7 +266,6 @@ func _run() -> void:
 			_t.check("the subtitle states pilot and world and fits at %d px" % int(w), fits and line.contains("Rivet") and line.contains("Spillway"), line)
 	_t.check("a small page's subtitle still says how the run ended", ComicPage.subtitle_text(lost).contains("Hull not returned"))
 
-	# The run summary's stat words and the board's "pays" line.
 	var stats := {"time": 90.0, "stages": 1, "scrap": 5, "parts": [], "kills": 3, "events_won": 0, "save_used": 0}
 	var stat_words := SummaryRows.rows(stats, 6).map(func(r): return r[2])
 	_t.check("the summary says clocked out, not kills", "clocked out" in stat_words and not "kills" in stat_words, str(stat_words))
@@ -297,7 +274,6 @@ func _run() -> void:
 	var logged := ["mark_sable", "mark_rivet", "mark_tarn", "mark_kest", "mark_tally", "mark_cannon"].all(func(id): return ShiftBoard.RUNGS[id]["stamp"] == "LOGGED")
 	_t.check("the six item marks are stamped LOGGED", logged)
 
-	# The word "class" reaches no player in lanes.gd.
 	var src := FileAccess.get_file_as_string("res://src/build/lanes.gd")
 	var lanes_hit := ""
 	for line in src.split("\n"):
@@ -311,7 +287,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# The picture captions, read from the table the help page draws.
 class MechanicsCaptions:
 	const Diagram := preload("res://src/ui/mechanics_diagram.gd")
 
@@ -329,7 +304,6 @@ class MechanicsCaptions:
 				n += 1
 		return n
 
-	# A "Label: sentence" shape in a caption or a help rule's words.
 	static func colons(help) -> int:
 		var n := 0
 		for id in Diagram.CAPTIONS:

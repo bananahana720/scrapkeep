@@ -3,11 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
 
-# The comfort rows (v3 W11): the pause menu's Screen shake and Hit-stop rows scale every
-# camera shake, kick and punch and every freeze, and settings.json keeps them. Measured
-# on the real camera and juice: the same shake, kick, punch and stop at full, at half
-# (set through the menu row, as a player would) and at zero.
-
 var _game
 var _failures := 0
 var _done := false

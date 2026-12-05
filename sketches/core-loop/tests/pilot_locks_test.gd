@@ -10,15 +10,6 @@ const CampMenu := preload("res://src/ui/camp_menu.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Pilot locks (ruling P-R21). GP5-1: a fresh profile opens Sable only, and each unlock event,
-# sent on the real bus in turn, opens its pilot and no other. GP5-2: the v2 fixture (Rivet and
-# Kest free, Brindle routed) loads with Sable, Rivet, Kest and Tarn open and keeps them through
-# save and reload. GP5-3: every class row's unlock label is 1 to 9 words, its rule names the
-# achievement that rewards that pilot, and a locked pilot's camp line and card show it.
-# GP5-4: the bot's --pilot pick runs a locked pilot on a fresh profile (flow.choose_class).
-# GP5-5 (Andrew's "Either path", 2026-10-17): Tally opens on the sky-islands rescue or on three
-# ledger leaves, whichever comes first; the other path still earns its row and opens no one else.
-
 const NOW := 1700000000.0
 const V2_FIXTURE := "res://tests/fixtures/profile_v2_rivet_kest.json"
 const SABLE := "pylon_engineer"
@@ -131,7 +122,6 @@ func _gp5_2_v2_fixture() -> void:
 	_t.eq("GP5-2 v2 fixture opens Sable, Rivet, Kest and Tarn", _open(profile), want)
 	_t.check("GP5-2 setup saved the opened pilots", FileAccess.file_exists(path + ".v2") and FileAccess.get_file_as_bytes(path + ".v2") == original, "backup %s" % (path + ".v2"))
 	var saved = JSON.parse_string(FileAccess.get_file_as_string(path))
-	# Re-pinned 2026-10-10 (w13 B5, CUSTOMIZE.md section 5): schema 4; the v2 fixture chains v2 to v3 to v4.
 	_t.check("GP5-2 file is schema 4, unknown key and last pilot kept", saved is Dictionary and saved.get("schema") == Profile.SCHEMA and Profile.SCHEMA == 4
 		and saved.get("kept_from_a_tool", {}).get("note") == "unknown keys ride through" and saved.get("last_pilot") == RIVET, str(saved))
 	var again := Profile.new(path)

@@ -4,15 +4,6 @@ const Game := preload("res://src/game.gd")
 const Panels := preload("res://src/build/panels.gd")
 const T := preload("res://tests/support/t.gd")
 
-# IL-01 rib caches on the real Spillway (park table, stage 1, park_dam):
-# 1. Panels.RIB_CACHES panels wait on the ground once the stage is in play, each in an
-#    off-spine dead end (director.off_spine), apart from each other and from the spawn.
-# 2. Each carries its tell: the tall column and the chime loop.
-# 3. A retry puts back the same caches at the same spots, never a second set.
-# 4. Rolling onto one takes it as a panel.
-# 5. A park row tagged off_spine (the dam's lobber ledge, ruling bd) reads off the spine whatever the graph says.
-# smoke: solo timeout=240s
-
 const WAIT_TICKS := 600
 
 var _t := T.new("panels_rib_cache_test")
@@ -41,7 +32,6 @@ func _run() -> void:
 	var caches: Array = scrap.caches()
 	_t.eq("three caches wait", caches.size(), Panels.RIB_CACHES)
 	var director = _game.ctx.root.get_node("World").director
-	# Ruling bd: the lobber ledge is tagged off-spine, so its kills keep the rib rate though the cliff fill opened a drop in.
 	_t.eq("the tagged lobber ledge reads off the spine", director.off_spine(Vector3(-185.0, _game.ctx.terrain.height(-185.0, 455.0), 455.0)), 1)
 	var spawn: Vector3 = _game.player.ball_position()
 	var apart := true
