@@ -517,7 +517,6 @@ func _tree_cases() -> void:
 	_t.eq("the tree has no problems", TreeProblems.problems("tally"), [])
 
 
-# --- stacking and movement (P-UNITS wave P-C common rules, comps rows 7, 8 and 24) ----------------
 # Every depth-3 and depth-4 node this unit rewrote (indices 6 to 29) is capped and Tally's own; a
 # node that touches a movement knob (a movement charge or cooldown, or a surge or air-jump proc)
 # carries class_id "tally"; chains stay at depth 1; 1 to 20 more picks of a held leaf or its

@@ -360,7 +360,7 @@ func _check_shell() -> void:
 		var v: Vector3 = arrays[Mesh.ARRAY_VERTEX][i]
 		var c: Color = arrays[Mesh.ARRAY_COLOR][i]
 		var r := Vector2(v.y, v.z).length()
-		# glTF vertex colours load linear.
+		# quirk: Godot imports GLB vertex colours as linear values.
 		if c.a == 0.0 and _near_colour(c, Palette.BRASS.srgb_to_linear()):
 			brass += 1
 			if r > DRUM_R - 0.001:

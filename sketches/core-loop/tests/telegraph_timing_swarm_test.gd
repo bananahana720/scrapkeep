@@ -190,8 +190,7 @@ func _pulse() -> void:
 		_warden._posture.posture = 0.0
 		await physics_frame
 		guard += 1
-		# physics_frame resumes this loop before the nodes' step on the new frame, so what it
-		# reads happened on the frame before (the frame a hit_player inside the step records).
+		# quirk: Godot emits physics_frame before the nodes step, so this loop reads what happened on the frame before.
 		var frame := Engine.get_physics_frames() - 1
 		if _warden.is_charging() and not charging:
 			charges.append(frame)

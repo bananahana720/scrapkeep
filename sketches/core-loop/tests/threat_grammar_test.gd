@@ -475,8 +475,7 @@ func _stencil(node: Node3D, layer: String) -> int:
 	return int(code.substr(at + 19)) if at >= 0 else 0
 
 
-# What a fill layer draws its alpha at (vertex colours are 8-bit, so within about 0.004): the largest vertex alpha, times alpha_scale where the
-# vertices ask for it (CUSTOM1.y), as the shader does.
+# quirk: Godot stores mesh vertex colours in 8-bit channels, so a fill alpha reads back within one step (1/255) of the value written.
 func _fill_alpha(node: Node3D, layer: String) -> float:
 	var instance: MeshInstance3D = node.painter()._layers[layer]
 	var arrays: Array = (instance.mesh as ArrayMesh).surface_get_arrays(0)
