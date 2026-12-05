@@ -1,7 +1,5 @@
 extends "res://tests/tarn_claw_drag_test.gd"
 
-# 2026-10-11 (PC-TARN): three timing/threshold checks extend the expected count from 50 to 53.
-
 const Enemy := preload("res://src/combat/enemy.gd")
 const Progress := preload("res://src/core/progress.gd")
 const Profile := preload("res://src/core/profile.gd")
@@ -11,14 +9,9 @@ const CosmeticArt := preload("res://tests/support/cosmetic_art.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const Synth := preload("res://src/presentation/synth.gd")
 
-# PC-TARN, 2026-10-11. Expected: 53 checks including the count assertion.
-# Shares the real-game fixture, never the drag test's cases. Rows are called through the
-# framework dispatch; throws use CharacterBody3D collision motion. Grants save/reload.
-
 
 func _initialize() -> void:
 	_t = T.new("tarn_set_piece_test")
-	# 2026-10-16 (pilot paint): Redjaw Teeth is live; the pending check splits into three.
 	_expected_checks = 55
 	super._initialize()
 

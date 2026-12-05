@@ -1,8 +1,4 @@
 extends SceneTree
-# The Tripo-generated siblings (tools/tripo/README.md) load only behind --models=tripo, and each one
-# keeps the contract its authored model has: the same node and socket names, the same material
-# slots, and counts inside the authored model's ceilings. ModelVariants keeps the authored path
-# when the switch is off or a model has no sibling.
 
 const ModelVariants := preload("res://src/presentation/model_variants.gd")
 const EnemyCasting := preload("res://src/combat/enemy_casting.gd")
@@ -10,9 +6,6 @@ const ParkProps := preload("res://src/presentation/park_props.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 
-# authored path -> {tris ceiling, draws ceiling}; -1 holds the sibling to the authored model's own count.
-# The chaser's ceilings are enemy_chaser_asset_test.gd's; the pet's 2,000 is what the fitter targets
-# (its enemy class allows 10,000). Scenery siblings must be no heavier than the authored prop, at every LOD.
 const PAIRS := {
 	"res://assets/models/world_one/enemy_chaser.glb": {"tris": 3400, "draws": 5},
 	"res://assets/models/camp/camp_pet.glb": {"tris": 2000, "draws": 1},
@@ -87,7 +80,6 @@ func _shape_of(path: String) -> Dictionary:
 	return out
 
 
-# A node's transform up to (not including) the scene root, so an offset on a parent node counts.
 func _to_root(n: Node3D, root: Node) -> Transform3D:
 	var xf := Transform3D.IDENTITY
 	var at: Node = n
@@ -116,8 +108,6 @@ func _cast_tris(parts: Array) -> int:
 	return tris
 
 
-# Ruling dr: a rejected sibling stays out under --models=tripo and loads under --models=tripo-all, and the
-# registry rows say the same as ModelVariants.REJECTED.
 func _check_accept(authored: String) -> void:
 	var sibling := authored.get_basename() + "_tripo.glb"
 	ModelVariants.set_rejected({sibling: "test"})
@@ -165,8 +155,6 @@ func _run() -> void:
 		var alt := ModelVariants.path(authored)
 		var sibling: String = authored.get_basename() + "_tripo.glb"
 		if not ModelVariants.accepted(sibling):
-			# a rejected sibling stays out of the game, but its file still ships and --models=tripo-all still loads it,
-			# so it is held to the same contract below (ruling dr)
 			_check(alt == authored, "switch on keeps the authored %s, its sibling is rejected" % authored.get_file())
 			alt = sibling
 		else:
@@ -200,8 +188,6 @@ func _run() -> void:
 		a_node.free()
 		t_node.free()
 	_check(PAIRS.size() == 28, "28 authored-sibling pairs checked (%d)" % PAIRS.size())
-	# The game's own load sites must reach the sibling, not only ModelVariants.path: the shared enemy
-	# caster and the park prop mesh cache, each compared by triangle count with the sibling file.
 	var tender := "res://assets/models/world_one/enemy_boom_tender.glb"
 	_check(_cast_tris(EnemyCasting.parts(tender, "tripo_test", true)) == _shape_of(ModelVariants.path(tender)).tris,
 		"EnemyCasting.parts loads the boom tender sibling with the switch on")
@@ -227,9 +213,6 @@ func _run() -> void:
 	quit(1 if failures > 0 else 0)
 
 
-# A ball part shows its own Tripo shape only with the switch on: one mesh under the cap and inside
-# the part box, in the rarity material, on the tier foot. Off, or for a part with no file, the
-# family primitive is drawn as before.
 func _check_parts() -> void:
 	var acc := Accretion.new()
 	for id in ["slag_rounds", "focus_lens", "gatling_heart", "rime_heart", "sunforged_core", "horizon_optic", "tempest_core", "scrap_gravity",
@@ -238,7 +221,7 @@ func _check_parts() -> void:
 			"grip_tread", "long_spool", "spring_shims", "boost_coil", "slack_coil", "dash_vane", "frost_vane", "live_line",
 			"winch_pawl", "riveted_shell", "cracked_plating", "thin_pickings", "load_dividend", "vent_baffle", "bladestorm_rotor", "spiral_wave",
 			"runner_overclock", "pylon_capacitor", "spare_cell", "chain_arc", "cross_split", "loose_trigger"]:
-		ModelVariants.set_enabled(true, true)  # every file is judged here, rejected or not (ruling dr)
+		ModelVariants.set_enabled(true, true)
 		var piece: Node3D = acc._piece(id)
 		var own := piece.get_node_or_null("Own") as MeshInstance3D
 		_check(own != null and own.material_override != null, "%s shows its own shape with the switch on" % id)
@@ -275,13 +258,6 @@ func _check_parts() -> void:
 	acc.free()
 
 
-# A pilot's Tripo sibling sits on the authored skeleton: the same bones (outfits mount on them and
-# the glance turns three of them), the same clips, a skinned Pilot mesh, at most 10,000 triangles in all, and a
-# rest shape inside the cockpit limits the ball look work measured on 13 November 2026 (head top
-# +0.57, feet -0.59, half width 0.43, nothing forward of 0.58; tools/tripo/README.md, Pilots).
-# Tarn's sibling keeps his cap as its own Cap mesh, as the authored model does, so his Steady Cap outfit's Replace_Cap
-# hides it; a sibling may have no skinned mesh the authored model does not name. A sibling whose head is a different size
-# carries a MountFit_head node that re-seats head outfits (hero_assets.gd, _mount_fit).
 const PILOT_SIBLINGS := [
 	"res://assets/models/pilot_rivet_anim.glb",
 	"res://assets/models/pilot_sable_anim.glb",
@@ -298,7 +274,7 @@ func _check_pilots() -> void:
 		var stem := String(authored).get_file()
 		ModelVariants.set_enabled(false)
 		_check(ModelVariants.path(authored) == authored, "switch off keeps %s" % stem)
-		ModelVariants.set_enabled(true, true)  # every file is judged here, rejected or not (ruling dr)
+		ModelVariants.set_enabled(true, true)
 		var alt := ModelVariants.path(authored)
 		_check(alt != authored, "switch on swaps %s for its sibling" % stem)
 		var old := (load(authored) as PackedScene).instantiate()
@@ -353,10 +329,6 @@ func _check_pilots() -> void:
 	ModelVariants.set_enabled(false)
 
 
-# A head outfit is built for the authored head. On a sibling with a bigger head it was buried (PC check of
-# 14 November 2026: the Steady Cap changed 794 pixels and the Eyeshade 492). The sibling's MountFit_head node
-# re-seats it: bigger by the node's size, and reaching past the skin around it. A sibling with no node (Rivet,
-# whose hood already showed) mounts its outfit exactly as the authored pilot does.
 const HEAD_OUTFITS := [
 	{"pilot": "tarn", "outfit": "res://assets/cosmetics/outfits/outfit_tarn_steady_cap.glb", "mesh": "SteadyCap*", "fit": true},
 	{"pilot": "tally", "outfit": "res://assets/cosmetics/outfits/outfit_tally_eyeshade.glb", "mesh": "Eyeshade*", "fit": true},
@@ -412,8 +384,6 @@ func _check_head_outfits() -> void:
 				_check((boxes["_tripo"] as AABB).is_equal_approx(boxes[""]), "%s's head outfit mounts as on the authored pilot" % row.pilot)
 
 
-# A warning must never read weaker than the one it replaces (the board, 14 November 2026): a part that carries an
-# enemy's tell is at least as large on the sibling as on the authored model. [authored file, part node].
 const TELLS := [
 	["res://assets/models/world_one/enemy_lobber.glb", "LobberBulb"],
 	["res://assets/models/world_one/enemy_swatter.glb", "SwatterPaddle"],
@@ -444,10 +414,6 @@ func _check_tells() -> void:
 		_check(authored > 0.0 and sibling >= 0.98 * authored, "%s on the sibling reaches as far as the authored one (%.3f, authored %.3f)" % [row[1], sibling, authored])
 
 
-# A crew enemy's body must stand out against the dam rock as the authored one does (the board's PC look of the
-# swatter and the hooker, 14 November 2026): the body's mean brightness, weighted by area, is at least 95 percent
-# of the authored body's. Brightness is the slot colour times the vertex colour, as the game paints the crew.
-# [authored file, body node].
 const BODIES := [
 	["res://assets/models/world_one/enemy_swatter.glb", "SwatterBody"],
 	["res://assets/models/world_one/enemy_hooker.glb", "HookerBody"],
@@ -471,14 +437,14 @@ func _part_brightness(path: String, part: String) -> float:
 			var index: PackedInt32Array = arrays[Mesh.ARRAY_INDEX] if arrays[Mesh.ARRAY_INDEX] != null else PackedInt32Array()
 			var mat := mi.mesh.surface_get_material(s) as BaseMaterial3D
 			var base := mat.albedo_color if mat != null else Color.WHITE
-			if cols.size() != verts.size():  # the crew is painted from vertex colour; a body that lost it must not read as bright
+			if cols.size() != verts.size():
 				node.free()
 				return -1.0
 			var count := index.size() if not index.is_empty() else verts.size()
 			for t in range(0, count - 2, 3):
 				var ids := [t, t + 1, t + 2] if index.is_empty() else [index[t], index[t + 1], index[t + 2]]
 				var a := 0.5 * (verts[ids[1]] - verts[ids[0]]).cross(verts[ids[2]] - verts[ids[0]]).length()
-				var c := base.srgb_to_linear()  # glTF vertex colour is linear; the imported slot colour is sRGB
+				var c := base.srgb_to_linear()
 				c = c * ((cols[ids[0]] + cols[ids[1]] + cols[ids[2]]) / 3.0)
 				c = c.linear_to_srgb()
 				total += a * (0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b)
@@ -487,20 +453,6 @@ func _part_brightness(path: String, part: String) -> float:
 	return total / area if area > 0.0 else -1.0
 
 
-# The mean above passed a hooker barrel the PC look of 14 November 2026 showed as a thin dark figure: a mean over the
-# whole node is diluted by the authored mast, and it says nothing about how much of the body faces the camera. This
-# measures the light the body sends to a chase camera instead: over every face turned to the camera, its area as the
-# camera sees it times its painted brightness times a simple light (a key light from over the camera's shoulder and
-# 0.35 of ambient). It is taken from four sides, looking 25 degrees down, and the worst side counts. Nothing hides
-# anything here, so a face inside the body is counted too; it is a floor on a body that is too dark or too thin, not
-# a render. The floor sits between what that PC look failed and passed: the failed hooker barrel sent 0.48 of the
-# authored body's light, the swatter it passed 0.71 and the netcaster it passed 0.81. Three bodies set it, so a new
-# body that lands near the floor still needs the PC look. It is not proof of brightness: the second hooker barrel
-# measured 0.72 here and the PC look still showed it near-black, so that barrel was rejected (ruling dr)
-# and a retry is judged from a lit render, not from this number. That render check is tools/model_render_check.gd;
-# it also failed the netcaster this test had passed at 0.81. The cause was outside what this test reads: the
-# generated faces read as fully in shadow in the second UV set (tools/tripo/README.md, "The bake"). Both bodies
-# were refitted and pass the render check.
 const SEEN_FLOOR := 0.65
 
 
@@ -560,10 +512,6 @@ func _check_bodies() -> void:
 			"%s on the sibling is no deeper in baked shadow than the authored one (worst surface %.2f out of shadow, authored %.2f)" % [row[1], lit, lit_authored])
 
 
-# The share of a body out of baked shadow: the mean x of the second UV set (the polish bake bake_look.gd multiplies
-# the paint by), on the surface where it is lowest. A surface with no second set is not shaded and counts as 1. The
-# hooker barrel and the netcaster torso of 14 November 2026 read 0.00 on their rust paint and rendered near-black
-# while the two checks above passed them.
 func _part_bake(path: String, part: String) -> float:
 	var scene := load(path) as PackedScene
 	if scene == null:
@@ -585,16 +533,13 @@ func _part_bake(path: String, part: String) -> float:
 	return worst
 
 
-# A prop kind's variants are placed at random (park_props.gd expand), and only variant a has a generated sibling, so a
-# same-sized sister stands in for b and c with the switch on (park_props.gd _stand_in). The PC look of 14 November 2026
-# found the nearest sluice shed, a variant b, unchanged by the switch.
 func _check_stand_ins() -> void:
 	var flume := ParkProps.load_json("res://assets/models/park/props/flume/manifest.json")
 	var dam := ParkProps.load_json("res://assets/models/park/props/dam/manifest.json")
 	var shed_a: Array = flume["kinds"]["sluice_shed"]["variants"]["a"]["lod"]
 	var shed_b: Array = flume["kinds"]["sluice_shed"]["variants"]["b"]["lod"]
 	var tent_b: Array = dam["kinds"]["survey_tent"]["variants"]["b"]["lod"]
-	ModelVariants.set_rejected({})  # the rule is tested on the sluice shed whether or not its generated model is accepted today
+	ModelVariants.set_rejected({})
 	ModelVariants.set_enabled(false)
 	_check(ParkProps._lod_paths(flume, {"kind": "sluice_shed", "v": "b"}) == shed_b, "switch off: a variant b sluice shed draws its own model")
 	ParkProps.release_shared()
@@ -615,7 +560,6 @@ func _check_stand_ins() -> void:
 		"a sister with one far detail level rejected does not stand in")
 	ModelVariants.set_rejected({})
 	_check(ParkProps._lod_paths(flume, {"kind": "sluice_shed", "v": "b"}) == shed_a, "the kept answer is dropped when the rejected list changes back")
-	# the width rule, on a made-up kind: a sister 1.2 times as wide stays out, one 1.05 times as wide stands in
 	var wide := {"a": {"lod": shed_a, "radius": 6.0, "height": 5.0}, "b": {"lod": shed_b, "radius": 5.0, "height": 5.0}}
 	_check(ParkProps._find_stand_in(wide, "b") == shed_b, "a sister 1.2 times as wide does not stand in")
 	wide["a"]["radius"] = 5.25
@@ -633,10 +577,6 @@ func _check_stand_ins() -> void:
 	ModelVariants.set_enabled(false)
 
 
-# The world 1 point of interest props have no authored twin (tools/tripo/README.md, "New props"). The loader that places them
-# sets vertex colour as albedo, so each must be one mesh that carries COLOR_0, stands on its origin, and is the size its
-# placement was planned for: [stem, tall in metres, longer ground side in metres, has LOD files]. A fifth true marks a
-# piece that is thrown and spun, so its origin is its centre and not its foot.
 const POI_PROPS := [
 	["poi_tally_stand", 4.0, 3.0, true],
 	["poi_yard_gate", 4.0, 8.0, true],
@@ -683,7 +623,6 @@ func _check_poi_props() -> void:
 				tris.append(_mesh_tris(mi.mesh))
 				if suffix == "":
 					var mid := box.get_center()
-					# the stake's pennant hangs to one side of its foot, so only the fitted props are held to the centre
 					if row.size() > 4 and row[4]:
 						_check(mid.length() < 0.1 and absf(mid.y) < 0.04, "%s turns about its centre (%.3f from its origin)" % [row[0], mid.length()])
 					else:

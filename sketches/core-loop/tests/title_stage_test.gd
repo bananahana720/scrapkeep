@@ -37,7 +37,6 @@ func _run() -> void:
 	_t.check("title stage is shown", display.active and display.stage.visible and display._layer.visible)
 	_t.eq("baseline alpha title body count preserved", _bodies(root), 61)
 	_t.eq("stage has no collision objects", _colliders(display), 0)
-	# W1-47: the deck is the game's finished models, never shapes built in code (the audit counted 20).
 	var built: Array = display.stage.find_children("*", "MeshInstance3D", true, false).filter(
 		func(view): return view.is_visible_in_tree() and view.layers != 0 and view.mesh is PrimitiveMesh)
 	_t.eq("the deck draws no code-built shapes", built.map(func(view): return String(view.name)), [])

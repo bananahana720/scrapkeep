@@ -3,9 +3,6 @@ extends SceneTree
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 
-# A combat telegraph on a slope is drawn on the ground under each mark, so its drawn
-# height band ends where contains() ends, uphill and downhill.
-
 const SLOPE := 0.2
 const TOLERANCE := 0.8
 const T := preload("res://tests/support/t.gd")

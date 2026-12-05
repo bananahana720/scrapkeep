@@ -4,9 +4,6 @@ const Audio := preload("res://src/presentation/audio.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The title opening names its theme (title_intros.gd "A" or "B") and the title plays that
-# theme's take from its next bar (audio.gd title_theme). A theme with no pack keeps the title.
-
 class FakeCtx:
 	extends RefCounted
 	var events: Node

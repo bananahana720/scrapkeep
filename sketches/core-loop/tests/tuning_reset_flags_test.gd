@@ -3,9 +3,6 @@ extends SceneTree
 const Tuning := preload("res://src/movement/tuning.gd")
 const TuningPanel := preload("res://src/ui/tuning_panel.gd")
 
-# Reset defaults in the F1 panel returns to how this launch started: the sliders go back
-# to their defaults, the launch flags keep the value the command line gave them.
-
 var _failures := 0
 
 

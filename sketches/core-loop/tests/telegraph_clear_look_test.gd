@@ -4,12 +4,6 @@ const T := preload("res://tests/support/t.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-# The telegraph row's clear and edges looks (Andrew, 13 Nov 2026: the warnings hid the attack they
-# warn of). Against haze, clear keeps every ground outline and keyline and contains(), and changes
-# only what stood over the play: the fence's air rail has no charcoal keyline and is thin, the fence
-# fades out further from the lens, a live lane's band is lighter, and the driven marks are depth
-# tested so bodies draw over them. Edges also halves every area fill.
-
 var _t := T.new("telegraph_clear_look_test")
 
 
@@ -42,7 +36,6 @@ func _height_span(tris: PackedVector3Array) -> float:
 	return hi - lo
 
 
-# Per layer: whether its material is depth tested, and its lens fade.
 func _materials(painter) -> Dictionary:
 	var out := {}
 	for layer in painter._layers:

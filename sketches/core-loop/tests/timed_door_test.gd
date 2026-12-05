@@ -1,19 +1,5 @@
 extends SceneTree
 
-# World 1 unit 15's timed door (secrets.gd DOOR): rout Brindle with the run clock under 12 minutes and
-# the next run, and only that one, finds the Shift Clock Door by the dam's drop-in.
-#
-#   rule       a slow rout, another boss or no profile marks nothing; a fast rout opens the door for the
-#              run after this one, which outlasts a save and load (a quit and Continue) and closes when
-#              the next run starts; the door survives the save merge with a newer copy on disk.
-#   placement  the spot is reachable, a door_ok node near the drop-in, clear of the dam's activities,
-#              contraptions and finds, and its face looks back toward the drop-in.
-#   game       flow marks the door on a fast Brindle rout and rolls it as a new run starts (a restart
-#              counts, so a restart from the door's run closes it); with the door
-#              open the dam builds it on flat ground, lit, with its clock and board, and its codex row
-#              is declared; breaking it files the row and pays on its own luck stream. A shut door builds
-#              nothing.
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -64,8 +50,6 @@ func _rule() -> void:
 	Secrets.roll_door(again)
 	_t.check("the run after closes it", not Secrets.door_open(again))
 	_t.check("the profile saves again", again.save(), again.last_error)
-	# A second copy saves a newer generation first; the next save merges by max, so the door's
-	# stats come through as this copy wrote them.
 	var other := Profile.new(path)
 	other.load_profile()
 	other.set_stat("door.test_other", 1.0)
@@ -127,7 +111,6 @@ func _game() -> void:
 	game.flow.enter_stage(dam + 1, Vector3.ZERO, false)
 	await physics_frame
 	_t.check("a shut door builds nothing", _door(game) == null)
-	# Flow: a fast rout of world 1's boss marks the door, and the next new run opens it.
 	game.flow.state = game.flow.BOSS
 	game.run.run_time = 600.0
 	game.flow._on_boss_defeated()
@@ -202,7 +185,6 @@ func _door(game):
 	return null
 
 
-# The ground's rise under the room's footprint, face to back wall.
 func _rise(game, s) -> float:
 	var face: Vector2 = s.rule["face"]
 	var side := Vector2(-face.y, face.x)

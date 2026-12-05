@@ -7,13 +7,6 @@ const Hazard := preload("res://src/combat/hazard.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Density := preload("res://src/presentation/density.gd")
 
-# The four attack types draw four different grammars, each from the descriptor its node
-# builds out of the same fields contains() reads. A wave's drawn front is its damage
-# front at every time sampled, and a shell's fill and flight trace end on the landing
-# point it committed, along the path the shell actually flies. Since wave 36 every pending
-# fill grows from the centre and meets the outline's inner face on the hit tick. Hostile areas are
-# striped, the player's own and harmless fields are not, and a boss marks its own.
-
 const DT := 1.0 / 90.0
 const EXPECTED := {
 	Threat.Type.INSTANT: ["area", "band", "band_top", "edge", "fill", "solid"],
@@ -48,9 +41,6 @@ func _process(_delta: float) -> bool:
 	_check_stances()
 	_check_wave()
 	_check_sweep()
-	# The netcaster catches only in the air, so its live ring must not wear the ground scorch
-	# (ruling #241 6347013047 section 4). Built the way netcaster._commit builds it; the planted
-	# control is the same descriptor without "air", which must still get the scorch.
 	var net: Node3D = Telegraph.ring(_world, _ground, Threat.Type.INSTANT, Vector3(0.0, 0.0, 400.0), 6.0)
 	net.air_only = true
 	net.set_progress(1.0)
@@ -178,7 +168,6 @@ func _check_grammars() -> void:
 		meshes += 1
 		if mat is BaseMaterial3D:
 			var base := mat as BaseMaterial3D
-			# A soft look's fence fades out further out (Threat.FENCE_CLEAR, FENCE_FULL), so it clears the lens too.
 			var fence := is_equal_approx(base.distance_fade_min_distance, Threat.FENCE_CLEAR) and is_equal_approx(base.distance_fade_max_distance, Threat.FENCE_FULL)
 			faded += int(base.distance_fade_mode == BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
 				and (fence or (is_equal_approx(base.distance_fade_min_distance, Threat.LENS_CLEAR) and is_equal_approx(base.distance_fade_max_distance, Threat.LENS_FULL))))
@@ -319,8 +308,6 @@ func _check_projectile() -> void:
 	shell.free()
 
 
-# E1: a combat telegraph draws from Threat.drive(d), not marks(d, true). Its numbers must
-# be the ones marks() draws and contains() tests, at a quarter, half and 95% of the warning.
 func _check_driven() -> void:
 	var ring: Node3D = Telegraph.ring(_world, _ground, Threat.Type.INSTANT, Vector3(0.0, 0.0, 200.0), 6.0)
 	var slam: Node3D = Telegraph.lane(_world, _ground, Threat.Type.INSTANT, Vector3(20.0, 0.0, 200.0), Vector3.FORWARD, 12.0, 4.0)
@@ -372,10 +359,6 @@ func _check_driven() -> void:
 		node.free()
 
 
-# E1 fix round (finding 5b): drive() gives each layer one clip. A wave that is not
-# hostile keeps its swept ground on "motion" with its front, so the swept clip would
-# overwrite the front's; such a wave must stay on marks(). The control shows the
-# overwrite is real, so the guard is load-bearing.
 func _check_drive_layers() -> void:
 	var node: Node3D = Telegraph.wave(_world, _ground, Vector3(0.0, 0.0, 250.0), 10.0, 6.0, 0.5)
 	node.age = node.warn_seconds + 0.5 * node.radius / node.speed
@@ -423,7 +406,6 @@ func _descriptor_for(type: int) -> Dictionary:
 	return d
 
 
-# The far edge of a fill's span (fill_span), from a drive layer or a mark; null when absent.
 static func _span_y(from: Dictionary):
 	return (from["span"] as Vector2).y if from.has("span") else null
 
@@ -432,8 +414,6 @@ func _drive(node: Node3D, layer: String) -> Dictionary:
 	return Threat.drive(node.descriptor()).get(layer, {})
 
 
-# E1: after commit a driven telegraph never rebuilds a mesh. The same check on a telegraph
-# forced back onto the per-frame path must see rebuilds, so the check can fail.
 func _check_no_rebuild() -> void:
 	var nodes: Array = [
 		Telegraph.ring(_world, _ground, Threat.Type.INSTANT, Vector3(0.0, 0.0, 300.0), 6.0),
@@ -467,7 +447,6 @@ func _check_no_rebuild() -> void:
 		node.free()
 
 
-# The stencil value a driven layer's material writes and tests ("compare_not_equal, N").
 func _stencil(node: Node3D, layer: String) -> int:
 	var instance: MeshInstance3D = node.painter()._layers[layer]
 	var code: String = (instance.material_override as ShaderMaterial).shader.code
@@ -475,8 +454,7 @@ func _stencil(node: Node3D, layer: String) -> int:
 	return int(code.substr(at + 19)) if at >= 0 else 0
 
 
-# What a fill layer draws its alpha at (vertex colours are 8-bit, so within about 0.004): the largest vertex alpha, times alpha_scale where the
-# vertices ask for it (CUSTOM1.y), as the shader does.
+# quirk: Godot stores mesh vertex colours in 8-bit channels, so a fill alpha reads back within one step (1/255) of the value written.
 func _fill_alpha(node: Node3D, layer: String) -> float:
 	var instance: MeshInstance3D = node.painter()._layers[layer]
 	var arrays: Array = (instance.mesh as ArrayMesh).surface_get_arrays(0)
@@ -489,15 +467,6 @@ func _fill_alpha(node: Node3D, layer: String) -> float:
 	return alpha * (scale if scaled > 0.5 else 1.0)
 
 
-# Fills unioned in one stencil class draw once, so one class must mean one alpha (an
-# overlap shows whichever drew first, which flips with camera depth); and a live lane
-# batches after a pending one, a fill and a swept ring, so its band always wins. Under the
-# default haze every hostile fill alpha is scaled by HAZE_FILL (1.15): 0.4025 pending, 0.92 live. The 8-bit vertex colour
-# truncates the pending alpha by up to one step (1/255), and the live alpha is that stored value times
-# LIVE_ALPHA / RUN_ALPHA, so live may fall short of its target by that step times the ratio (0.0090) and
-# never exceeds it. Measured under haze (Godot 4.7.2 headless): pending 0.4000 and live 0.9143 (0.0025 and 0.0057 short of
-# 0.4025 and 0.92). The pending INSTANT fill measures 0.4000 too, the live slag is a dark scorched core, whose L* step
-# under pending is checked below against ATTACK-READS.md:27 (ruling 6343230462). The classic alphas are not checked here.
 func _check_fill_classes() -> void:
 	var ring: Node3D = Telegraph.ring(_world, _ground, Threat.Type.INSTANT, Vector3(0.0, 0.0, 400.0), 6.0)
 	var wedge: Node3D = Telegraph.wedge(_world, _ground, Threat.Type.LANE, Vector3(20.0, 0.0, 400.0), Vector3.FORWARD, 9.0, 30.0)
@@ -525,7 +494,6 @@ func _check_fill_classes() -> void:
 	for key in alphas:
 		one_alpha = one_alpha and alphas[key].size() == 1
 	var reach_apart: bool = _stencil(shell, "stripe") != _stencil(ring, "stripe")
-	# A pending lane, then the same lane live: the class and the batch move it after the rest.
 	var pending_class := _stencil(lane, "stripe_motion")
 	var pending_sort: float = lane.painter()._layers["stripe_motion"].sorting_offset
 	var pending_alpha := _fill_alpha(lane, "stripe_motion")
@@ -539,9 +507,6 @@ func _check_fill_classes() -> void:
 		and live_priority > Threat.PRIORITY
 	lane.set_progress(0.5)
 	var back_to_run: bool = _stencil(lane, "stripe_motion") == pending_class
-	# The live slag is a dark scorched core over the pending area and fill: a modeled L* step over a
-	# pale floor (L* 67.04, the 3060 stage 2 ground box, #241 6342833117), composed in linear light.
-	# The old tint (HAZARD at HAZE_SOLID 0.61) is the planted miss: it must fail the same bar.
 	var instant_pending := _fill_alpha(ring, "stripe_motion")
 	var live_tint := Threat.fill_tint(_live_desc())
 	var pending_l := _model_lstar(PALE_L, [Color(Palette.HAZARD, Threat.AREA_ALPHA * Threat.HAZE_FILL), Color(Palette.HAZARD, Threat.FILL_ALPHA * Threat.HAZE_FILL)])
@@ -552,8 +517,6 @@ func _check_fill_classes() -> void:
 	_report("live slag over pending fill", Threat.haze() and instant_pending > 0.39 and slag_step >= LIVE_STEP and old_step < LIVE_STEP,
 		"modeled over L* %.2f: pending %.1f, live %.1f, step %.1f (at least %.0f; model; the 3060 sweep measured 13.0 L* in stage 2 and 11.4 in the arena, #241 6345835130; ATTACK-READS.md, Chase-camera scale and timing); the old HAZARD tint at 0.61 gives live %.1f, step %.1f and fails"
 			% [PALE_L, pending_l, live_l, slag_step, LIVE_STEP, old_l, old_step])
-	# The live ring's pulse (hazard.gd live_age) must keep that step at every age of its period, or for
-	# part of each period a live ring looks like a warning that has not landed.
 	var worst_step := INF
 	var swept := 0
 	for i in 33:
@@ -578,10 +541,6 @@ func _check_fill_classes() -> void:
 		node.free()
 
 
-# A P1 line is never covered by a fill (FEEL-READABILITY.md section 1.1), so every hot line
-# layer of every telegraph draws above the live lane's band, and each keyline stays under
-# the fills (lifting it changes the look); and the class
-# sort offsets sit at least 1000 apart, more than the camera far plane's 700 m.
 func _check_line_priority() -> void:
 	var nodes: Array = [
 		Telegraph.ring(_world, _ground, Threat.Type.INSTANT, Vector3(0.0, 0.0, 400.0), 6.0),
@@ -621,9 +580,6 @@ func _check_line_priority() -> void:
 		node.free()
 
 
-# Every mark pipeline is compiled before play: after warm_up the shared material cache
-# holds exactly warm_keys(), and driving every threat type through its states (a live lane,
-# a projectile with a flight, a wave, an owned and a neutral fill) creates no new key.
 func _check_warm_up() -> void:
 	var holder := Threat.Painter.warm_up(_world)
 	var keys := Threat.Painter.warm_keys()
@@ -664,10 +620,6 @@ func _meshes(node: Node3D) -> Dictionary:
 	return out
 
 
-# --telegraph=haze: a hostile fill is a red haze without stripes; every P1 line, the
-# geometry, contains() and the drive are the classic ones. Fails if a fill draws at or above
-# a P1 line's priority, a fill carries stripes or the wrong alpha, a line changes, or a
-# hit test differs between the modes.
 func _haze_nodes() -> Array:
 	var nodes: Array = [
 		Telegraph.ring(_world, _ground, Threat.Type.INSTANT, Vector3(0.0, 0.0, 400.0), 6.0),
@@ -704,7 +656,6 @@ func _live_desc() -> Dictionary:
 	return d
 
 
-# L* of a stack of alpha layers over a grey of L* `ground`, blended in linear light.
 func _model_lstar(ground: float, layers: Array) -> float:
 	var y := pow((ground + 16.0) / 116.0, 3.0)
 	var lin := Color(y, y, y)

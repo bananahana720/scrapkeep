@@ -1,5 +1,3 @@
-# 2026-10-12, W13 smoke triage: class c re-pin for d6e89a9.
-# Tally special-slot icon ab_tally_special -> ab_tally_gather; the gather_plate declaration.
 extends SceneTree
 
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -18,16 +16,6 @@ const Indicator := preload("res://src/movement/indicator.gd")
 const ClassPreview := preload("res://src/ui/class_preview.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Tally's presentation: ledger cream, punched program cards, and a count of four followed by
-# a struck total. Card pitches follow the count intervals.
-# Re-pinned 2026-10-11 for wave P-C unit PC-TALLY (design-v3/pilots/tally.md section 10,
-# A2-CRITIC lore fix): her icons were pinned to brass #d9b44a, Brindle's colour on friendly gear;
-# all nine now carry ledger cream #e6d9b8 and no brass. The special slot reads ab_tally_gather
-# (Gather Plate is slot 2), and ICON_SLOTS gains the line (ab_tally_line) and ult (ab_tally_ult)
-# icons. Measured on 4ae242b plus this unit: 79 checks, registry 70 ids.
-# 2026-11-23 (wave 46 unit E2-05, PILOT-CADENCE.md section 5.3): the flywheel's beat. The shell's
-# budget, satin brass rims, the index notch under the index shoe, and clips/tally.json's beat and
-# stamp rows played frame by frame on the real fitted shell (_check_shell, _check_beat).
 const SHELL := "res://assets/models/world_one/shell_tally.glb"
 const PILOT := "res://assets/models/pilot_tally_anim.glb"
 const SLOTS := ["weapon", "move", "gather", "smash"]
@@ -38,16 +26,9 @@ const CUES := ["tally_balance_due", "tally_ready", "tally_break", "mind_tally"]
 const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 const MechaMotion := preload("res://src/presentation/mecha_motion.gd")
-# E2-05's shell budget: draws in play (registry exception 11; never past 13), triangles under the
-# Hoberman shell band's top (hero_six_pilot_budget_test SHELL_CAP), and the weapon reach Andrew
-# lifted from PILOT-CADENCE section 5.1's 1.35 m to 1.70 m (23 Nov 2026, cutaway-first heroes).
 const MAX_DRAWS := 13
 const MAX_TRIS := 6500
 const MAX_REACH := 1.70
-# The drum (tools/blender/shell_tally.py): its rim radius, the index notch's centre angle measured
-# from forward (-Z) toward up (+Y) about the drum axis, and the notch's half-width; the charcoal
-# timing bands across the tape at quarter turns from the notch, and the ground line no drum
-# vertex may pass, the stamp included.
 const DRUM_R := 0.505
 const DRUM_Z := 0.28
 const DRUM_DEPTH := 0.24
@@ -56,14 +37,11 @@ const NOTCH_HALF := 10.0
 const TIMING_AT := [213.75, 303.75, 33.75]
 const TIMING_HALF := 6.0
 const GROUND := -0.55
-# The beat row: one whole turn forward (negative about X) in 0.40 s; the stamp drops 40 mm in 0.05 s.
 const BEAT_DEG := -360.0
 const BEAT_S := 0.40
 const STAMP_M := -0.04
 const STAMP_S := 0.05
 const FRAME := 1.0 / 60.0
-# No frame may pass the out_quad kick's first frame (29.4 degrees and 22.2 mm at 60 Hz) by more
-# than a hair: anything bigger is a snap.
 const TURN_JUMP := 31.0
 const STAMP_JUMP := 0.0225
 
@@ -108,7 +86,6 @@ class StubPlayer:
 var _done := false
 
 
-# The fit and the indicator need the tree, which is live from the first frame.
 func _process(_delta: float) -> bool:
 	if _done:
 		return true
@@ -170,7 +147,6 @@ func _check_model() -> void:
 		var inside := centre.x >= dbox.position.x and centre.x <= dbox.end.x and centre.z >= dbox.position.z and centre.z <= dbox.end.z
 		var top_ok: bool = pbox.end.y <= dbox.end.y + 0.05
 		if dbox.size == Vector3.ZERO:
-			# The bespoke shell's Dome is an empty seat marker, not a mesh: the pilot sits on its origin.
 			var seat := pod.to_local(dome.global_position)
 			inside = absf(centre.x - seat.x) <= 0.15 and absf(centre.z - seat.z) <= 0.15
 			top_ok = true
@@ -195,8 +171,6 @@ func _check_model() -> void:
 	hook.free()
 
 
-# The merged mesh AABB of a subtree in from's local space. The shell's Dome has no mesh of
-# its own: its geometry is the hidden seat placeholder the shell was modelled around.
 static func _box(from: Node3D, node: Node3D) -> AABB:
 	var box := AABB()
 	var first := true
@@ -273,7 +247,7 @@ func _check_motif() -> void:
 	_t.eq("mind gap", Audio.MIN_GAP_MS.get("mind_tally"), 600)
 	_t.check("class motif listed", "tally" in Harmony.CLASS_MOTIFS, "tally in CLASS_MOTIFS")
 	var quote := Harmony.mind_quote("tally").map(func(cell): return cell[1])
-	_t.eq("mind intervals", quote, [62, 60, 59, 57, 49]) # D C B A C#, inverted around D.
+	_t.eq("mind intervals", quote, [62, 60, 59, 57, 49])
 
 
 func _check_feel() -> void:
@@ -316,8 +290,6 @@ func _check_preview() -> void:
 	preview.free()
 
 
-# --- E2-05: the shell's budget, satin brass and the index notch under the index shoe ---------
-
 func _check_shell() -> void:
 	var shell: Node3D = (load(SHELL) as PackedScene).instantiate()
 	root.add_child(shell)
@@ -347,8 +319,6 @@ func _check_shell() -> void:
 	if wheel == null or brackets == null:
 		shell.free()
 		return
-	# Satin brass: the rims carry Palette.BRASS at alpha 0 (no paint tints them) on the drum's one
-	# paint surface, and the paint material in play is never glossier than the one satin brass finish.
 	var arrays := wheel.mesh.surface_get_arrays(0)
 	var brass := 0
 	var brass_out := 0
@@ -360,14 +330,13 @@ func _check_shell() -> void:
 		var v: Vector3 = arrays[Mesh.ARRAY_VERTEX][i]
 		var c: Color = arrays[Mesh.ARRAY_COLOR][i]
 		var r := Vector2(v.y, v.z).length()
-		# glTF vertex colours load linear.
+		# quirk: Godot imports GLB vertex colours as linear values.
 		if c.a == 0.0 and _near_colour(c, Palette.BRASS.srgb_to_linear()):
 			brass += 1
 			if r > DRUM_R - 0.001:
 				brass_out += 1
 		elif c.a == 0.0 and _near_colour(c, Palette.CHARCOAL.srgb_to_linear()) and v.x > -1.0 \
 				and v.x < DRUM_DEPTH / 2 - 0.02:
-			# On the tape (the face bar stands on the outer face): the index slot or a timing band.
 			var a := _angle(v)
 			var band := TIMING_AT.find_custom(func(t): return absf(angle_difference(deg_to_rad(a), deg_to_rad(t))) <= deg_to_rad(TIMING_HALF))
 			if absf(a - NOTCH_AT) <= NOTCH_HALF:
@@ -386,18 +355,13 @@ func _check_shell() -> void:
 		"paint roughness %.2f >= %.2f, metallic %.2f <= %.2f" % [paint.roughness if paint else -1.0,
 		PaletteMaterials.BRASS_FINISH.roughness, paint.metallic if paint else -1.0, PaletteMaterials.BRASS_FINISH.metallic])
 	hero.free()
-	# The index notch: the charcoal slot in it sits at NOTCH_AT on the right drum; the only other
-	# charcoal on the tape is the three timing bands, a quarter turn apart.
 	var slot_ok := not notch_slot.is_empty() and stray.is_empty()
 	_t.check("index notch", slot_ok, "%d slot vertices at %.1f..%.1f degrees, %d stray at %s" % [notch_slot.size(),
 		notch_slot.min() if not notch_slot.is_empty() else -1.0, notch_slot.max() if not notch_slot.is_empty() else -1.0,
 		stray.size(), stray.slice(0, 4)])
 	_t.check("timing bands", bands.all(func(n): return n > 0), "vertices per band at %s: %s" % [TIMING_AT, bands])
-	# The ground line: the drum's lowest point stays above it at the stamp's full drop.
 	_t.check("drums clear the ground line under the stamp", low + STAMP_M > GROUND,
 		"lowest %.4f m, %.4f m at the stamp, line %.2f m" % [low, low + STAMP_M, GROUND])
-	# The index shoe: the bracket parts beside the right drum (its axial span and a hand inboard of
-	# it, short of the beam's run to the gimbal) past the rim, all at the notch angle and clear of it.
 	var shoe: Array = []
 	var shoe_min := INF
 	var drum_at := wheel.position
@@ -414,7 +378,6 @@ func _check_shell() -> void:
 	shell.free()
 
 
-# The angle about the drum axis from forward (-Z) toward up (+Y), in degrees 0..360.
 static func _angle(v: Vector3) -> float:
 	return fposmod(rad_to_deg(atan2(v.y, -v.z)), 360.0)
 
@@ -422,8 +385,6 @@ static func _angle(v: Vector3) -> float:
 static func _near_colour(a: Color, b: Color) -> bool:
 	return absf(a.r - b.r) < 0.02 and absf(a.g - b.g) < 0.02 and absf(a.b - b.b) < 0.02
 
-
-# --- E2-05: the beat and the stamp, frame by frame on the fitted shell -----------------------
 
 func _check_beat() -> void:
 	var hook := HeroAssets.new()
@@ -443,10 +404,8 @@ func _check_beat() -> void:
 		return
 	var rest := wheel.transform
 	var idle := {"set_piece_phase": "idle"}
-	# Still: no shot, no turn.
 	var still := _play(mecha, wheel, idle, 0.5)
 	_t.check("still drums stay put", is_zero_approx(still.turn) and wheel.transform.is_equal_approx(rest), "turned %.3f" % still.turn)
-	# One shot: one whole turn forward, kicked fast, landed eased, stamped down and sprung back.
 	mecha.shot()
 	var beat := _play(mecha, wheel, idle, 0.70)
 	_t.near("one shot turns one whole turn", beat.turn, BEAT_DEG, 0.01)
@@ -459,20 +418,16 @@ func _check_beat() -> void:
 	_t.check("the stamp springs back without a snap", beat.dy_jump <= STAMP_JUMP and beat.back_at <= 0.26,
 		"largest frame %.4f m, back at %.3f s" % [beat.dy_jump, beat.back_at])
 	_t.check("the drums rest where they began", wheel.transform.is_equal_approx(rest), "%s" % wheel.transform)
-	# A second shot mid-turn chains a second whole turn: the notch still parks under the shoe.
 	mecha.shot()
 	var first := _play(mecha, wheel, idle, 0.2)
 	mecha.shot()
 	var chain := _play(mecha, wheel, idle, 0.8)
 	_t.near("a chained shot adds a whole turn", first.turn + chain.turn, 2.0 * BEAT_DEG, 0.01)
-	# The chained shot kicks the turn left (here 1.25 turns) out_quad from where the drum is: its
-	# first frame is the largest, and nothing jumps past it.
 	var u := FRAME / BEAT_S
 	var kick := absf(2.0 * BEAT_DEG - first.turn) * (1.0 - (1.0 - u) * (1.0 - u)) + 0.01
 	_t.check("the chain never snaps or backs up", first.jump <= TURN_JUMP and chain.jump <= kick and first.backward + chain.backward == 0,
 		"largest frames %.2f and %.2f (kick %.2f), backward frames %d" % [first.jump, chain.jump, kick, first.backward + chain.backward])
 	_t.check("the chain rests where it began", wheel.transform.is_equal_approx(rest), "%s" % wheel.transform)
-	# The set piece's flight takes one whole turn, and shots inside it add none.
 	var flight := {"set_piece_phase": "flight"}
 	var ride := _play(mecha, wheel, flight, 0.1)
 	mecha.shot()
@@ -484,9 +439,6 @@ func _check_beat() -> void:
 	hook.free()
 
 
-# Steps the mecha at 60 Hz for seconds with facts and reads Flywheel_R: the turn about X (unwrapped),
-# frames that turned backward, the largest frame, when it last moved, the last moving frame, and
-# the stamp's lowest Y offset, when, the largest Y frame and when Y came back to rest.
 func _play(mecha, wheel: Node3D, facts: Dictionary, seconds: float) -> Dictionary:
 	var out := {"turn": 0.0, "backward": 0, "jump": 0.0, "settled_at": 0.0, "last_step": 0.0,
 		"drop": 0.0, "drop_at": 0.0, "dy_jump": 0.0, "back_at": 0.0}

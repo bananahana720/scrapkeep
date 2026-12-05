@@ -16,31 +16,6 @@ const Rows := preload("res://src/presentation/rows.gd")
 const Hitscan := preload("res://src/combat/hitscan.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Tally's kit through the real game (calm, stage 1): the class row, pressure that time never
-# refills, the bar, Gather Plate, an invalid aim, a dry slot-1 press, the ledger clip, Balance
-# Due's speed scaling, the pressure restores, no Warden shatter from a card or an arc, the
-# flywheel surge and the stamp landing.
-# Re-pinned 2026-10-10 for the skill bar (design-v3/SKILL-BAR.md section 1, wave P-B unit B1).
-# Re-pinned 2026-10-11 for wave P-C unit PC-TALLY (design-v3/pilots/tally.md sections 2, 9, 10):
-# Gather Plate leaves the pressure pool for its own 6.0 s cooldown, the ledger clip (slot 3)
-# pays 1 pressure per clip on its own 8.0 s cooldown, a dry slot-1 press answers
-# verb_failed("fire", "cooling"), pressing slot 3 with no line only loads (line_skill_loaded
-# once, no line_skill_fired) and the bite fires it exactly once, the bite inside 4.0 s clips and
-# the load expires by 4.01 s, a world latch plants a clip post that clips the first 3 passers
-# within 4 m plus the reel burst, the arc pays the chain multiplier stored at the cast, an arc
-# fills a Warden's posture and never takes a chunk, a boss takes half, and the surge pays 1
-# pressure to the cap (A2-CRITIC). The bay, plate-return and echo cases retired: Plate Return is
-# Q now (tests/tally_set_piece_test.gd). Measured 2026-10-11 on 4ae242b plus this unit:
-# 83 checks including the count assertion (was 59 checks, no count assertion). A gather pick
-# inside its cooldown is refused as verb_failed("select", "cooling") by the router.
-# Re-pinned 2026-10-12 (PC-TALLY fix round): Balance Due now strikes through _ledger_hit, so a
-# boss takes half of it as tally.md:377 asks; one new check. Measured 84 checks (was 83).
-# 2026-10-12 (PC-TALLY round 3): four owned bank recipes and their admitted levels/keys.
-# 2026-10-12 (PC-TALLY round 3): direct notes isolate the background bank transposition.
-# 2026-10-12 (PC-TALLY round 5, coordinator ruling): four real-input plate counts and
-# four event/aim waits raise the measured count from 93 to 101.
-# 2026-10-12 (PC-TALLY round 6): readiness observes without steering, 101 to 102.
-# 2026-10-12 (PC-TALLY round 6): wait begins before setup, 102 to 103.
 const EXPECTED_CHECKS := 103
 
 var _t := T.new("tally_kit_test")
@@ -134,7 +109,6 @@ func _boot() -> void:
 	_game.events.line_skill_expired.connect(func(id: String): _expired.append(id))
 	_check_cues()
 	var tps := Engine.physics_ticks_per_second
-	# Gather Plate casts in 0.3 s (FIELDS-AND-CASTS section 4), so its plate lands that much later.
 	var cast := int(ceil(AbilityState.ABILITIES["gather_plate"]["cast"] * tps))
 	_steps = [
 		[_noop, 1, _check_row],
@@ -146,7 +120,6 @@ func _boot() -> void:
 		[_noop, tps, _check_gather],
 		[_noop, 1, _gather_again_press],
 		[_noop, 2, _check_gather_again],
-		# The camera takes a new pitch on the next tick, so each aimed press waits one step.
 		[_invalid_start, 2, _invalid_press],
 		[_noop, 2, _check_invalid],
 		[_invalid_tap_start, 2, _invalid_tap_press],
@@ -165,8 +138,6 @@ func _boot() -> void:
 		[_balance_fast, _balance_aim_ready, _balance_fast_press, _noop, "moving Balance Due has a ready enemy aim"],
 		[_noop, _balance_shot_arrived, _check_balance, _noop, "moving Balance Due publishes shot_fired once"],
 		[_restore_start, 1, _check_contact_restores],
-		# The spawn slope is not flat: the ball leaves the ground on bumps and the clock
-		# pauses there, so the roll runs 2.6 s, under two restores' worth of time.
 		[_roll_start, int(2.6 * tps), _check_roll, _keep_rolling],
 		[_warden_start, 2, _check_warden],
 		[_surge_start, 4, _noop, _keep_travel],
@@ -248,7 +219,6 @@ func _tough(enemy: Node3D) -> Node3D:
 	return enemy
 
 
-# A scripted body that stands still for direct calls: no AI, no physics.
 func _still(enemy: Node3D) -> Node3D:
 	_tough(enemy)
 	enemy.set_physics_process(false)
@@ -287,20 +257,17 @@ func _arc_force(enemy: Node3D, from: int) -> float:
 	return float(hits[0][2]) if not hits.is_empty() else -1.0
 
 
-# A process frame lets the camera apply pitch; Balance Due also waits for its enemy ray.
 func _stage_pitch(value: float) -> void:
 	_game.camera.pitch = value
 	_aim_frame = Engine.get_process_frames()
 
 
-# Pitch about the spring-arm pivot: rotating the lens moves its old aim origin.
 func _aim_at(point: Vector3) -> void:
 	var origin: Vector3 = _game.camera.global_position
 	var flat := _planar(point - origin).length()
 	_stage_pitch(atan2(point.y - origin.y, flat))
 
 
-# Bar presses: slot 1 is a click at home; slot 2 (index 1) and slot 3 (index 2) pick, then click.
 func _press_slot(index: int) -> void:
 	if index == 0:
 		_source.press = {"fire_pressed": true}
@@ -308,8 +275,6 @@ func _press_slot(index: int) -> void:
 	_source.press = {"slot_pick": index, "fire_pressed": true}
 
 
-# Three still chasers in a row ahead, 2 m apart (the spawn faces a rise, so 3 m steps put the
-# third past LINK_NEIGHBOUR_REACH in 3D), and a fourth outside the clip ring.
 func _clip_row() -> Array:
 	var aim := _aim_flat()
 	var row: Array = []
@@ -317,8 +282,6 @@ func _clip_row() -> Array:
 		row.append(_still(_spawn("chaser", _ball_flat() + aim * (10.0 + 2.0 * i))))
 	return row
 
-
-# --- a. the row --------------------------------------------------------------------------
 
 func _check_row() -> void:
 	var def: Resource = ClassDef.by_id("tally")
@@ -341,8 +304,6 @@ func _check_row() -> void:
 		func(k): return String(k).begins_with("PLATE_RETURN_")))
 
 
-# --- b. pressure ---------------------------------------------------------------------------
-
 func _pressure_start() -> void:
 	_as_class("tally")
 
@@ -358,8 +319,6 @@ func _check_pressure() -> void:
 	_player.abilities.refill()
 	_t.eq("a stage refill fills pressure", _charges(), 3)
 
-
-# --- c. the bar ----------------------------------------------------------------------------
 
 func _bar_start() -> void:
 	_as_class("tally")
@@ -379,7 +338,6 @@ func _check_bar() -> void:
 	_t.eq("2 picks gather and costs no pressure", [ab.selected, _charges()], [AbilityState.SPECIAL, 3])
 
 
-# Gather Plate refuses a pick for 6.0 s after a cast; the ledger clip for 8.0 s.
 func _check_cooldowns() -> void:
 	var ab = _player.abilities
 	_t.eq("cooldowns 6.0 and 8.0", [ab.cooldown_of(AbilityState.SPECIAL), ab.cooldown_of(AbilityState.LINE)], [6.0, 8.0])
@@ -396,8 +354,6 @@ func _check_cooldowns() -> void:
 	_t.eq("neither cast spent pressure", _charges(), 3)
 	ab.refill()
 
-
-# --- d. Gather ---------------------------------------------------------------------------
 
 func _gather_start() -> void:
 	_as_class("tally")
@@ -423,8 +379,6 @@ func _gather_planted() -> void:
 	_record["b_id"] = b.get_instance_id()
 	_record["a_d"] = _planar(a.global_position - at).length()
 	_record["b_d"] = _planar(b.global_position - at).length()
-	# A miniboss takes knocks (enemy.knock counts them) but is never ordinary, so Gather
-	# must leave it alone; a Warden or a vault ignores knock and would prove nothing.
 	var boss := _tough(_spawn("miniboss", _planar(at) + _aim_flat() * 2.5))
 	_record["boss"] = boss
 	_record["boss_knocks"] = int(boss.knocks)
@@ -448,7 +402,6 @@ func _check_gather() -> void:
 		"knocks %d -> %d" % [_record["boss_knocks"], boss.knocks])
 
 
-# A second tap inside the 6 s cooldown: refused, the first plate stays.
 func _gather_again_press() -> void:
 	_record["cue_from"] = _game.presentation.audio.cue_log_total
 	_fails.clear()
@@ -458,13 +411,10 @@ func _gather_again_press() -> void:
 
 func _check_gather_again() -> void:
 	_check_plate_cues("a cooling Gather Plate pick admits no plate cue", 0)
-	# The pick is refused, so the click stays on slot 1 (Balance Due may fire there).
 	_t.eq("a gather pick inside its cooldown is refused (cooling) and keeps the plate",
 		[_fails.has(["select", "cooling"]), _combat.tally_kit.plate.get("until"), _player.abilities.selected],
 		[true, _record["plate"].get("until"), AbilityState.WEAPON])
 
-
-# --- e. an invalid aim -----------------------------------------------------------------
 
 func _invalid_start() -> void:
 	_as_class("tally")
@@ -483,7 +433,6 @@ func _check_invalid() -> void:
 	_stage_pitch(0.0)
 
 
-# A gather tap at the sky: refused, nothing spent, the pick kept.
 func _invalid_tap_start() -> void:
 	_as_class("tally")
 	_stage_pitch(1.2)
@@ -503,8 +452,6 @@ func _check_invalid_tap() -> void:
 		[3, true, AbilityState.SPECIAL, true, true])
 	_stage_pitch(0.0)
 
-
-# --- f. a dry slot-1 press ------------------------------------------------------------------
 
 func _dry_start() -> void:
 	_as_class("tally")
@@ -527,8 +474,6 @@ func _check_dry() -> void:
 		[true, 0, 0])
 
 
-# --- g. the ledger clip through the router ----------------------------------------------------
-
 func _link_start() -> void:
 	_as_class("tally")
 	_record = {}
@@ -547,7 +492,6 @@ func _link_press() -> void:
 	_press_slot(2)
 
 
-# 3 then click with no line loads the clip; the next bite on c0 fires it.
 func _link_bite() -> void:
 	_check_plate_cues("loading Ledger Clip admits no plate cue", 0)
 	_record["loaded"] = _loaded.duplicate()
@@ -576,8 +520,6 @@ func _check_link() -> void:
 	_combat.strike(_record["c0"], "ram", 30.0)
 	_t.eq("a second hit arcs nothing", _struck.slice(from).filter(func(s): return s[1] == "ledger").size(), 0)
 
-
-# --- h. the clip, called directly: the cap and the stored chain multiplier --------------------
 
 func _clip_start() -> void:
 	_as_class("tally")
@@ -614,8 +556,6 @@ func _check_clip_direct() -> void:
 		maxf(Weapons.LINK_ARC_MIN, 30.0 * Weapons.LINK_ARC_SHARE))
 
 
-# --- i. the clip post on a world latch -------------------------------------------------------
-
 func _post_start() -> void:
 	_as_class("tally")
 
@@ -642,7 +582,6 @@ func _check_post() -> void:
 	_t.eq("the post clips the first three passers and pays three", [ids.size(), _charges()], [Weapons.CLIP_POST_MAX, 3])
 	_t.check("the post never clips outside its ring", not ids.has(outside.get_instance_id()))
 	_t.check("a full post closes", _combat.tally_kit.clip_post.is_empty(), str(_combat.tally_kit.clip_post))
-	# A fresh post that runs out its 4 s clips nothing after.
 	_clear_enemies()
 	_combat.tally_kit.link_clips_world(anchor, 1.0, 1.0)
 	_combat._clock += Weapons.CLIP_POST_SECONDS + 0.01
@@ -652,8 +591,6 @@ func _check_post() -> void:
 		and _combat.tally_kit.clip_post.is_empty())
 	_player.kit.drop_line("reset")
 
-
-# --- j. the load: a bite inside 4.0 s clips; the load expires by 4.01 s ----------------------
 
 func _load_start() -> void:
 	_as_class("tally")
@@ -680,8 +617,6 @@ func _check_load_timing() -> void:
 	_combat._step_line(intent, 4.01)
 	_t.eq("the load expires by 4.01 s", [_combat.line_load().is_empty(), _expired, _fired], [true, ["link_clips"], []])
 
-
-# --- k. arcs and a Warden: posture only, never a chunk; a boss takes half ------------------------
 
 func _warden_arc_start() -> void:
 	_as_class("tally")
@@ -716,7 +651,6 @@ func _check_warden_arc() -> void:
 	_combat.strike(c, "ram", 30.0)
 	_t.eq("an arc never takes a chunk from an open core", w.chunks_left(), chunks)
 	_t.check("both arcs reached the warden", _struck_by(w.get_instance_id(), "ledger", from).size() >= 1)
-	# A boss takes half of every Tally source.
 	var boss := _boss(_player.ball_position() + _aim_flat() * 16.0)
 	var d: Node3D = _record["d"]
 	_group([c, d])
@@ -730,7 +664,6 @@ func _check_warden_arc() -> void:
 	var boss_took := hp_before - float(boss.hp)
 	_t.check("an arc on a boss deals half", plain > 0.0 and absf(boss_took - plain * 0.5) <= plain * 0.05,
 		"plain %.2f boss %.2f" % [plain, boss_took])
-	# Balance Due on a boss deals half of its plain damage (tally.md:377).
 	_set_charges(1)
 	hp_before = float(boss.hp)
 	var cast: bool = _combat.tally_kit.run_balance(boss.global_position, true)
@@ -740,7 +673,6 @@ func _check_warden_arc() -> void:
 		"due %.2f boss %.2f" % [due, boss_took])
 
 
-# A boss piece as the set-piece tests build one: a plain enemy whose kind the roster calls a boss.
 func _boss(at: Vector3) -> Node3D:
 	var enemy: Node3D = preload("res://src/combat/enemy.gd").new()
 	enemy.kind = "brindle_hull"
@@ -753,8 +685,6 @@ func _boss(at: Vector3) -> Node3D:
 	enemy.set_physics_process(false)
 	return enemy
 
-
-# --- l. Balance Due -------------------------------------------------------------------
 
 func _balance_start() -> void:
 	_t.eq("Balance Due wait starts before setup", _wait_start_frame, Engine.get_physics_frames())
@@ -805,16 +735,12 @@ func _balance_fast_press() -> void:
 
 
 func _check_balance() -> void:
-	# Re-cut E2-02 (PILOT-CADENCE.md §3.5): Balance Due scales as min(22.0, 8.0 + planar_speed),
-	# reaching full 22.0 weight at 14 m/s cruise (gain 14.0 from standstill 8.0, capped at 22.0).
 	var a: float = _record["a"]
 	var b := _balance_force(_record["from"])
 	var want: float = (Weapons.STAMP_MAX - Weapons.STAMP_BASE) * _combat.damage_mod(Weapons.LEDGER_READER)
 	_t.check("balance due grows with speed", a > 0.0 and b > a and absf((b - a) - want) <= want * 0.1,
 		"at rest %.2f, at %.1f m/s %.2f, gain %.2f, want %.2f" % [a, _record["speed"], b, b - a, want])
 
-
-# --- m. restores ------------------------------------------------------------------------
 
 func _restore_start() -> void:
 	_as_class("tally")
@@ -855,8 +781,6 @@ func _check_roll() -> void:
 	_t.eq("rolling past PRESSURE_ROLL_S at cruise restores one", _charges(), 2)
 
 
-# --- n. no Warden shatter from a card ----------------------------------------------------
-
 func _warden_start() -> void:
 	_as_class("tally")
 	var warden: Node3D = _spawn("warden", _ball_flat() + _aim_flat() * 14.0)
@@ -877,8 +801,6 @@ func _check_warden() -> void:
 	_t.eq("balance due never shatters a chunk", warden.chunks_left(), before)
 	var cruise: float = _game.ctx.tuning.f("cruise")
 	_t.check("balance due reached the warden", not _struck_by(warden.get_instance_id(), "ledger", _record["from"]).is_empty(), "no ledger strike")
-	# The alpha Warden cells turn ram_shatters off (a smash breaks the core there); turn it on
-	# for this one Warden so a plain tier-2 ram proves the harness can break an open core.
 	posture.staggered = true
 	posture.stagger_left = 5.0
 	posture.ram_shatters = true
@@ -886,8 +808,6 @@ func _check_warden() -> void:
 	_t.check("a tier-2 ram on the same open core shatters", warden.chunks_left() < before,
 		"chunks %d -> %d" % [before, warden.chunks_left()])
 
-
-# --- o. the flywheel surge ----------------------------------------------------------------
 
 func _surge_start() -> void:
 	_as_class("tally")
@@ -928,8 +848,6 @@ func _check_surge_cap() -> void:
 	_t.eq("a surge on full pressure stays at the cap", [_dashed, _charges()], [1, 3])
 
 
-# --- Shift from the keyboard path ----------------------------------------------------------
-
 func _check_shift_burst() -> void:
 	for id in ["tarn", "tally"]:
 		_as_class(id)
@@ -941,8 +859,6 @@ func _check_shift_burst() -> void:
 		_t.check("%s: Shift plays no fail cue" % id, _fails.is_empty(), str(_fails))
 		_player.intent.clear()
 
-
-# --- p. the stamp ------------------------------------------------------------------------
 
 func _stamp_start() -> void:
 	_as_class("tally")

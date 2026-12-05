@@ -4,13 +4,6 @@ const T := preload("res://tests/support/t.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 
-# UA-02: the player's own rings (AMBER) tell themselves from a hostile ring by shape alone
-# (Andrew, 13 Nov 2026: keep the colours, add shapes). A hostile edge is solid, a harmless bone
-# field is a dashed ring, so the player's own edge is dashed at its own, tighter rhythm.
-#   - in each of the five looks the own edge has gaps, and its dash period is under the bone ring's;
-#   - a hostile edge has no gaps, and the bone ring's period is DASH;
-#   - the own fill keeps its alpha (AREA_ALPHA, SHELL_AREA_ALPHA; halved by the edges look).
-
 var _t := T.new("telegraph_own_dash_test")
 
 const SAMPLES := 1440
@@ -50,7 +43,6 @@ static func _inside(p: Vector3, a: Vector3, b: Vector3, c: Vector3) -> bool:
 	return not ((d1 < 0 or d2 < 0 or d3 < 0) and (d1 > 0 or d2 > 0 or d3 > 0))
 
 
-# For each sample point, whether the mark's triangles cover it.
 static func _covered(tris: PackedVector3Array, points: Array) -> Array:
 	var out := []
 	for p in points:
@@ -63,7 +55,6 @@ static func _covered(tris: PackedVector3Array, points: Array) -> Array:
 	return out
 
 
-# Dashes counted round a closed ring: covered runs, wrapping.
 static func _runs(covered: Array) -> int:
 	var n := 0
 	for i in covered.size():
@@ -80,7 +71,6 @@ static func _share(covered: Array) -> float:
 	return float(n) / maxf(1.0, covered.size())
 
 
-# Points along the ring's outer edge, mid-width.
 static func _ring_points(d: Dictionary) -> Array:
 	var r: float = float(d["r_out"]) - Threat.outline_width(d) * 0.5
 	var out := []
@@ -90,7 +80,6 @@ static func _ring_points(d: Dictionary) -> Array:
 	return out
 
 
-# Metres of edge per dash round a ring.
 func _period(d: Dictionary, role: String) -> float:
 	var covered := _covered(_mark(d, role)["tris"], _ring_points(d))
 	var runs := _runs(covered)

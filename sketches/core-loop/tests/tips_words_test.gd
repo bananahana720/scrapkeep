@@ -1,14 +1,5 @@
 extends SceneTree
 
-# Wave 36 unit unslop-tips (ruling cx, no slop in anything the player meets). Every first-meet
-# tip, plate objective, death tip, place name, shift-board line, synergy line and bowling entry a
-# player can be shown in world 1 is read through the game's own tables: no typed key letter, no
-# bracketed key, no label colon, no semicolon, no retired name, no word only the code uses.
-# The checker is run first on the strings the base held; it must flag every one of them, or its
-# zero below means nothing. Tips are toasts (a plain Label), so a tip cannot draw a keycap: a
-# tip that needs a key points at the mark that already draws it (the mast's prompt, the bar
-# slot, the notes), and the second check below holds that no tip names a key at all.
-
 const T := preload("res://tests/support/t.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const DeathTips := preload("res://src/core/death_tips.gd")
@@ -21,12 +12,9 @@ const ShiftBoard := preload("res://src/core/shift_board.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 
-# Lower case, matched as whole words or phrases.
 const BANNED := ["stake", "slot", "miniboss", "latch on", "enemy", "enemies", "grow,", "rebound", "pin chain", "foes", "class",
 	"set piece", "grapple", "the gauge", "locked:", "shut:"]
-# Key letters a rebindable key could carry; "A" and "I" are words.
 const KEY_LETTERS := ["Q", "E", "F", "V", "P", "R", "H", "J", "K", "X", "C", "Z", "Tab", "Esc"]
-# What the base held, line for line. Every one must be flagged.
 const PLANTED := ["Wall grip: stay fast and walls hold you.", "Radio: [.] next station, [,] back, [/] skip the track.",
 	"Relay stake: hold E at the mast to raise the fight and the parts.", "F fires your active.",
 	"Dunk: an air slam stores its hit; reel into a hooked body to cash it.", "Yard locked: break the crew",
@@ -74,7 +62,6 @@ func _key_hits(text: String) -> Array:
 	return out
 
 
-# The words of one drawn text that a first-time player has not been taught, or a form that is slop.
 func hits(text: String) -> Array:
 	var out := _key_hits(text)
 	var lower := text.to_lower()
@@ -95,7 +82,6 @@ func _planted(t) -> void:
 		t.check("a plain line is not flagged: %s" % text, hits(text).is_empty(), str(hits(text)))
 
 
-# [where, string] for every line the tables can show in world 1.
 func _strings() -> Array:
 	var out := []
 	for id in FieldTips.TIPS:
@@ -111,8 +97,6 @@ func _strings() -> Array:
 		out.append(["death tip " + id, DeathTips.BY_THREAT[id]])
 	out.append(["death tip drawn", DeathTips.DRAWN])
 	out.append(["death tip gap", DeathTips.GAP % [120, "the Warden", 300]])
-	# The alpha table keeps its names as its maps' titles (alpha_table_test pins them equal, and a map title is a
-	# lookup key for lock rows and the radio cache), so only the park table's names are read here.
 	for d in ParkDefs.DEFS:
 		out.append(["place name stage %d" % d["stage"], d["name"]])
 	for defs in [ParkDefs.DEFS, AlphaDefs.DEFS]:
@@ -151,7 +135,6 @@ func _strings() -> Array:
 	return out
 
 
-# The park table's place names carry no colon: a name and its tagline read "Name, the tagline".
 func _names(t) -> void:
 	for d in ParkDefs.DEFS:
 		t.check("stage %d name '%s' has no colon" % [d["stage"], d["name"]], not String(d["name"]).contains(":"))

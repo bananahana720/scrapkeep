@@ -18,20 +18,6 @@ const Palette := preload("res://src/core/palette.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const T := preload("res://tests/support/t.gd")
 
-# W47-TALLY-B-CODE Ghost Shift end-to-end verification:
-# - Tree placement zero-churn invariants (all 30 tl_* IDs & binary heap unchanged,
-#   effects <= 8 words, TreeProblems.problems empty, tl_corner_plate / tl_plate_rack / tl_return_slip ops).
-# - Raising via gather_plate & link_clips drive-by; 12 s shift; 60% base damage;
-#   seat caps 2 (Heft I), 3 (III), 4 (V), Elites = 2 seats, tl_plate_rack +1 seat.
-# - Kit synergies: stamp_slam refreshes 12 s timers; flywheel_surge overclocks +50% speed/rate for 3 s;
-#   plate_return flight beats raise passed wrecks & landing commands active husks to charge.
-# - Depth-3 upgrades: tl_return_slip Severance Blast (AMBER pop on shift-end & Tally ram)
-#   and ShotBits inheritance (heat, pull, pierce, split at depth 1).
-# - Dedicated Ally Attack Budget isolated from hostile enemy AttackBudget.
-# - Mandatory B6 readability contract: AMBER #E5A044 zones only, zero HAZARD/stripes/enemy telegraphs,
-#   W47-TALLY-B-3D overlays (2x clips, tag, mast, leads) attached cleanly per instance.
-# - Clean _reset() across attempt / retry / death with zero leaks.
-
 const SHELF := Vector3(-45.0, 122.0, 6.0)
 const EXPECTED_TL_IDS := [
 	"tl_audit_stamp", "tl_steam_bank",
@@ -148,8 +134,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# --- 1. Tree invariants (Opus R1 zero churn) ----------------------------------------------
-
 func _check_tree_invariants() -> void:
 	var nodes := UpgradeTree.nodes("tally")
 	var ids: Array = nodes.map(func(n): return String(n["id"]))
@@ -180,8 +164,6 @@ func _check_tree_invariants() -> void:
 		WorldOneCards.ROWS["tl_corner_plate"].to_lower().contains("ghost-shift"), WorldOneCards.ROWS["tl_corner_plate"])
 
 
-# --- 2. Eligibility, 6 s wreck expiry, and zero Spare Shift boss husks --------------------
-
 func _check_eligibility_and_no_spare_shift() -> void:
 	await _fresh()
 	_t.eq("Ghost Shift locked before drafting tl_corner_plate", _combat.ghost_shift_unlocked(), false)
@@ -192,7 +174,6 @@ func _check_eligibility_and_no_spare_shift() -> void:
 	_draft(["tl_steam_bank", "tl_corner_plate"])
 	_t.eq("Ghost Shift unlocked after drafting tl_corner_plate", _combat.ghost_shift_unlocked(), true)
 
-	# Zero "Spare Shift" boss-room fallback husks: empty room beacon raises 0 husks.
 	_combat.tally_kit._run_gather(_player.ball_position() + Vector3(3.0, 0.0, 0.0), true)
 	_t.eq("ZERO Spare Shift fallback husks in empty/boss room", _husks.active_count(), 0)
 
@@ -225,7 +206,6 @@ func _check_eligibility_and_no_spare_shift() -> void:
 	ringed.remove_from_group("enemy")
 	ringed.queue_free()
 
-	# Ordinary Fleet chaser leaves 6 s wreck that expires after 6.01 s.
 	var c := _spawn("chaser", 3.0)
 	_kill_enemy(c)
 	_t.eq("ordinary Fleet chaser leaves 1 wreck", _husks.wrecks.size(), 1)
@@ -236,8 +216,6 @@ func _check_eligibility_and_no_spare_shift() -> void:
 	_t.eq("wreck expires by 6.05 s", _husks.wrecks.size(), 0)
 
 
-# --- 3. Raising, 12 s life, 60% base damage, Heft seat caps, Elites = 2 seats -------------
-
 func _check_raise_caps_and_elites() -> void:
 	await _fresh()
 	_draft(["tl_steam_bank", "tl_corner_plate"])
@@ -245,7 +223,6 @@ func _check_raise_caps_and_elites() -> void:
 	_t.eq("Heft III cap is 3", AllyHusk.seat_cap_for(3), 3)
 	_t.eq("Heft V cap is 4", AllyHusk.seat_cap_for(5), 4)
 
-	# Drop 3 ordinary wrecks near beacon point; Heft I cap holds at 2 seats.
 	var beacon_pt: Vector3 = _player.ball_position() + Vector3(6.0, 0.0, 0.0)
 	for offset in [Vector3(5.0, 0.0, 0.0), Vector3(6.0, 0.0, 1.0), Vector3(7.0, 0.0, -1.0)]:
 		_kill_enemy(_spawn("chaser", offset.x, offset.z))
@@ -255,12 +232,10 @@ func _check_raise_caps_and_elites() -> void:
 	_t.near("raised husk lives 12.0 s", float(_husks.husks[0].shift_left), AllyHusk.SHIFT_SECONDS, 0.05)
 	_t.near("raised chaser deals 60% of base 9.0 = 5.4", float(_husks.husks[0].damage), 5.4, 0.01)
 
-	# Elite wreck costs 2 seats (evicts older husks cleanly at Heft I cap=2).
 	_kill_enemy(_spawn("plated_brute", 6.0, 0.0, true))
 	_combat.tally_kit._run_gather(beacon_pt, true)
 	_t.eq("Elite brute occupies 2 seats within cap 2", [_husks.active_count(), _husks.seats_used(), _husks.husks[0].elite], [1, 2, true])
 
-	# Depth-3 tl_plate_rack adds +1 seat (Heft I -> 3, Heft III -> 4, Heft V -> 5).
 	_draft(["tl_steam_bank", "tl_corner_plate", "tl_plate_rack"])
 	_t.eq("tl_plate_rack gives +1 extra seat", _combat.ghost_shift_extra_seats(), 1)
 	_t.eq("Heft I with tl_plate_rack cap is 3", _husks.seat_cap(), 3)
@@ -268,7 +243,6 @@ func _check_raise_caps_and_elites() -> void:
 	_combat.tally_kit._run_gather(beacon_pt, true)
 	_t.eq("Elite (2) + ordinary (1) fit in 3 seats", [_husks.active_count(), _husks.seats_used()], [2, 3])
 
-	# Heft III -> 3 base + 1 tl_plate_rack = 4 seats; Heft V -> 4 + 1 = 5 seats.
 	_game.run.mass = 0.0
 	while _game.run.heft_class() < 3:
 		_game.run.mass += 25.0
@@ -276,15 +250,12 @@ func _check_raise_caps_and_elites() -> void:
 	_game.run.mass = 1000000.0
 	_t.eq("Heft V with tl_plate_rack cap is 5", [_game.run.heft_class(), _husks.seat_cap()], [5, 5])
 
-	# Drive-by Jumper Splice (link_clips) raises wreck on world latch.
 	_husks._reset()
 	var anchor: Vector3 = _player.ball_position() + Vector3(10.0, 0.0, 0.0)
 	_kill_enemy(_spawn("chaser", 10.5, 0.0))
 	_combat.tally_kit.link_clips_world(anchor, 1.0, 1.0)
 	_t.eq("link_clips world latch drive-by raises husk", _husks.active_count(), 1)
 
-
-# --- 4. Kit synergies: stamp_slam refresh, flywheel_surge overclock, plate_return Q -------
 
 func _check_kit_synergies() -> void:
 	await _fresh()
@@ -295,13 +266,11 @@ func _check_kit_synergies() -> void:
 	_t.eq("1 husk raised for kit synergy test", _husks.active_count(), 1)
 	var h = _husks.husks[0]
 
-	# Tick 5 s -> stamp_slam refreshes back to 12.0 s.
 	_husks.step(5.0, [])
 	_t.near("shift ticks down to 7.0 s", h.shift_left, 7.0, 0.05)
 	_game.events.slammed.emit(_player.ball_position(), 1.0, 1.0)
 	_t.near("stamp_slam refreshes active husk shift timer to 12.0 s", h.shift_left, 12.0, 0.05)
 
-	# flywheel_surge overclocks passed husks (+50% speed & attack rate for 3.0 s).
 	_t.eq("husk starts not overclocked", h.is_overclocked(), false)
 	_game.events.dashed.emit(Vector3.RIGHT)
 	_t.check("flywheel_surge overclocks passed husk (+50% speed & rate for 3 s)",
@@ -309,7 +278,6 @@ func _check_kit_synergies() -> void:
 		and is_equal_approx(h.rate_mult(), 1.5) and is_equal_approx(h.speed_mult(), 1.5),
 		"oc=%.2f rate=%.2f spd=%.2f" % [h.overclock_left, h.rate_mult(), h.speed_mult()])
 
-	# plate_return flight beats raise passed wrecks & landing commands husks to charge landing.
 	_kill_enemy(_spawn("chaser", 4.0, 2.0))
 	_combat.tally_kit.tally_tech("plate_return", 1, _player.ball_position(), Vector3.RIGHT, 1.0)
 	_t.eq("plate_return flight beat auto-raises passed wreck", _husks.active_count(), 2)
@@ -319,15 +287,12 @@ func _check_kit_synergies() -> void:
 		_husks.husks.all(func(u): return u.charge_left > 3.0 and Vector2(u.charge_target.x - landing_pt.x, u.charge_target.z - landing_pt.z).length() < 0.2))
 
 
-# --- 5. Depth-3 Severance Blast (shift-end & Tally ram) + ShotBits inheritance ------------
-
 func _check_depth3_severance_and_shot_bits() -> void:
 	await _fresh()
 	_draft(["tl_steam_bank", "tl_corner_plate", "tl_return_slip"])
 	_t.check("tl_return_slip enables Severance Blast and ShotBits inheritance",
 		_combat.ghost_shift_has_severance() and _combat.ghost_shift_inherits_bits())
 
-	# Severance Blast on shift expiry deals AMBER damage to nearby enemy.
 	_kill_enemy(_spawn("chaser", 3.0, 0.0))
 	_combat.tally_kit._run_gather(_player.ball_position() + Vector3(3.0, 0.0, 0.0), true)
 	var target := _spawn("chaser", 4.5, 0.0)
@@ -343,7 +308,6 @@ func _check_depth3_severance_and_shot_bits() -> void:
 		and _husks.last_severance.get("color") == Palette.AMBER,
 		"hp %.1f->%.1f sev=%s" % [hp_before, target.hp, str(_husks.last_severance)])
 
-	# Severance Blast on Tally high-speed ram-through.
 	_kill_enemy(_spawn("chaser", 1.0, 0.0))
 	_combat.tally_kit._run_gather(_player.ball_position() + Vector3(1.0, 0.0, 0.0), true)
 	var h2 = _husks.husks[0]
@@ -358,7 +322,6 @@ func _check_depth3_severance_and_shot_bits() -> void:
 		"hp %.1f->%.1f sev=%s" % [hp_before, target.hp, str(_husks.last_severance)])
 	_player.state.velocity = Vector3.ZERO
 
-	# ShotBits inheritance: heat + split + pull apply cleanly at depth-1 (no infinite loop).
 	var foe_a := _spawn("chaser", 8.0, 0.0)
 	var foe_b := _spawn("chaser", 10.5, 0.0)
 	foe_a.hp = 500.0
@@ -370,8 +333,6 @@ func _check_depth3_severance_and_shot_bits() -> void:
 	_t.check("inherited heat bit lights target", _combat.heated(foe_a))
 	_t.check("inherited split bit arcs once to neighbor (depth 1)", foe_b.hp < 500.0, "foe_b hp=%.1f" % foe_b.hp)
 
-
-# --- 6. Dedicated Ally Attack Budget & Mandatory B6 Readability Contract ------------------
 
 func _check_ally_attack_budget_and_b6() -> void:
 	await _fresh()
@@ -385,7 +346,6 @@ func _check_ally_attack_budget_and_b6() -> void:
 	_combat.tally_kit._run_gather(pt, true)
 	_t.eq("3 raised husks active for budget test", _husks.active_count(), 3)
 
-	# B6 (c): W47-TALLY-B-3D overlays attached cleanly onto every raised husk.
 	var overlays_ok := true
 	for h in _husks.husks:
 		var look: Dictionary = h.look
@@ -394,7 +354,6 @@ func _check_ally_attack_budget_and_b6() -> void:
 		overlays_ok = overlays_ok and has_parts and not_enemy
 	_t.check("B6(c) every raised husk wears 2 clips, tag, mast, leads and is NOT in enemy group", overlays_ok)
 
-	# Dedicated ally attack budget: separate from hostile AttackBudget.
 	AttackBudget.reset_ally(_game.get_tree())
 	var u0 = _husks.husks[0]
 	var u1 = _husks.husks[1]
@@ -403,7 +362,6 @@ func _check_ally_attack_budget_and_b6() -> void:
 	_t.eq("first ally gets ally budget slot", ok0, true)
 	_t.eq("ally slot does NOT consume hostile enemy attack_budget", AttackBudget.attackers(_game.get_tree()), 0)
 	_t.eq("ally_attackers reports 1", AttackBudget.ally_attackers(_game.get_tree()), 1)
-	# Immediately asking a second ally within MIN_GAP is paced cleanly; advancing past gap grants slot 2.
 	_t.eq("second ally within gap waits", AttackBudget.ask_ally(u1, 1), false)
 	for _i in AttackBudget.ally_gap_frames() + 1:
 		await physics_frame
@@ -416,7 +374,6 @@ func _check_ally_attack_budget_and_b6() -> void:
 	AttackBudget.withdraw_ally(u2)
 	AttackBudget.reset_ally(_game.get_tree())
 
-	# B6 (a) & (b): step husk into WARN against a live foe -> verify AMBER zone, zero HAZARD/stripes/threat group.
 	var foe := _spawn("chaser", 8.0, 0.0)
 	foe.hp = 500.0
 	foe.max_hp = 500.0
@@ -435,14 +392,11 @@ func _check_ally_attack_budget_and_b6() -> void:
 		_t.eq("B6(b) allied zone is NOT in Threat.GROUP", active_zone.is_in_group(Threat.GROUP), false)
 		_t.eq("B6(b) zero hostile Threat.GROUP nodes created by ally husk", _game.get_tree().get_nodes_in_group(Threat.GROUP).size(), 0)
 
-	# Let the attack complete into STRIKE and verify foe takes ~60% base damage.
 	var hp_before: float = foe.hp
 	for _i in 15:
 		_husks.step(0.06, [foe])
 	_t.check("raised husk strikes foe through committed AMBER zone", foe.hp < hp_before, "hp %.1f->%.1f" % [hp_before, foe.hp])
 
-
-# --- 7. Clean reset across attempt / retry / death ----------------------------------------
 
 func _check_clean_reset() -> void:
 	await _fresh()

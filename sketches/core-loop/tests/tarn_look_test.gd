@@ -16,32 +16,21 @@ const Indicator := preload("res://src/movement/indicator.gd")
 const MechaMotion := preload("res://src/presentation/mecha_motion.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Tarn's look (alpha wave 15): every layer reads "this is Tarn, the deliberate Redjaw
-# tiger". The class row's shape, motif and sound; the tinted shell and pilot; the four
-# drawn ability icons; the latch-and-tear motif and its cues; the claw sweep's feel; the
-# claw-slash rim ticks.
-
 const SHELL := "res://assets/models/world_one/shell_tarn.glb"
 const PILOT := "res://assets/models/pilot_tarn_anim.glb"
 const SLOTS := ["weapon", "move", "special", "smash"]
 const CUES := ["tarn_latch_tear", "tarn_ready", "tarn_break", "mind_tarn"]
-# The rig (wave 46 E2-04): Tarn stays at 17 draws, the heaviest pilot, with every part inside
-# the 1.75 m weapon reach cap (lifted from 1.35 for heroic weapons, Andrew 23 Nov 2026).
 const SHELL_DRAWS := 17
 const REACH_CAP := 1.75
 const JAWS := ["ClawUpper_L", "ClawUpper_R", "ClawLower_L", "ClawLower_R"]
 const RIG_NODES := ["ClawUpper_L", "ClawUpper_R", "ClawLower_L", "ClawLower_R", "ClawPivot_L", "ClawPivot_R",
 	"ClawTip_L", "ClawTip_R", "ClawHooks", "WeaponRing"]
-# Each jaw's opening direction about its local X (the hinge pin): the right side opens its upper
-# jaw positive and its lower negative, the left mirrors. The three beats' peaks (clips/tarn.json).
 const OPENS := {"ClawUpper_L": -1.0, "ClawUpper_R": 1.0, "ClawLower_L": 1.0, "ClawLower_R": -1.0}
 const BEATS := [
 	{"ClawUpper_L": 55.0},
 	{"ClawUpper_R": 70.0, "ClawLower_R": 25.0},
 	{"ClawUpper_L": 80.0, "ClawUpper_R": 80.0, "ClawLower_L": 60.0, "ClawLower_R": 60.0},
 ]
-# The upper jaws' rams are built for 0 to RAM_OPEN degrees open (shell_tarn.py): any further and
-# the rod would leave its sleeve, any closing and its tail would leave the sleeve's foot.
 const RAM_OPEN := 85.0
 const DT := 1.0 / 60.0
 
@@ -86,7 +75,6 @@ class StubPlayer:
 var _done := false
 
 
-# The fit and the indicator need the tree, which is live from the first frame.
 func _process(_delta: float) -> bool:
 	if _done:
 		return true
@@ -140,7 +128,6 @@ func _check_model() -> void:
 		var inside := centre.x >= dbox.position.x and centre.x <= dbox.end.x and centre.z >= dbox.position.z and centre.z <= dbox.end.z
 		var top_ok: bool = pbox.end.y <= dbox.end.y + 0.05
 		if dbox.size == Vector3.ZERO:
-			# The bespoke shell's Dome is an empty seat marker, not a mesh: the pilot sits on its origin.
 			var seat := pod.to_local(dome.global_position)
 			inside = absf(centre.x - seat.x) <= 0.15 and absf(centre.z - seat.z) <= 0.15
 			top_ok = true
@@ -161,8 +148,6 @@ func _check_model() -> void:
 	hook.free()
 
 
-# The merged mesh AABB of a subtree in from's local space. The shell's Dome has no mesh of
-# its own: its geometry is the hidden seat placeholder the shell was modelled around.
 static func _box(from: Node3D, node: Node3D) -> AABB:
 	var box := AABB()
 	var first := true
@@ -247,8 +232,6 @@ func _check_ticks() -> void:
 	_t.check("cross ticks draw", counts[0] > counts[1], "vertices with cross ticks %d, without %d" % counts)
 
 
-# The shell as the game loads it: draws, reach, the rig's nodes, each jaw hinged at its pivot,
-# then clips/tarn.json played frame by frame through MechaMotion on the real shell.
 func _check_rig() -> void:
 	var scene: Node3D = (load(SHELL) as PackedScene).instantiate()
 	root.add_child(scene)
@@ -328,7 +311,6 @@ func _check_beats(pod: Node3D, core: Node3D) -> void:
 	_t.check("hinge holds", drift < 1e-4, "jaws turn about their pins only: origin and yaw drift %.6f" % drift)
 	_t.check("rend widest", BEATS[2]["ClawUpper_L"] > BEATS[0]["ClawUpper_L"] and BEATS[2]["ClawUpper_R"] > BEATS[1]["ClawUpper_R"],
 		"beat three flares both upper jaws past beats one and two")
-	# Beat three lands while beat two's hook is still on its way home: it carries on from there.
 	motion.shot()
 	_run(motion, 0.45, facts)
 	motion.shot()
@@ -345,7 +327,6 @@ func _check_beats(pod: Node3D, core: Node3D) -> void:
 	_t.check("re-trigger never snaps", before > 1.0 and rising and last > before,
 		"hook mid-return at %.1f deg, then %.1f after 3 frames of the next rend" % [before, last])
 	_run(motion, 0.5, facts)
-	# A still ball parts the jaws a little in their opening directions; a shot or a roll closes them.
 	_run(motion, 3.0, {"idle_still": true})
 	var tension := []
 	var parted := true
@@ -361,7 +342,6 @@ func _check_beats(pod: Node3D, core: Node3D) -> void:
 	_t.check("idle releases", shut, "jaws back within 0.1 degrees of rest once the ball moves")
 
 
-# How far a jaw stands open from its rest, in its own opening direction (negative is closing).
 static func _open(jaw: Node3D, jaw_name: String) -> float:
 	return jaw.rotation_degrees.x * float(OPENS[jaw_name])
 

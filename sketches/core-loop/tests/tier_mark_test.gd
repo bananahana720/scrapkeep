@@ -9,11 +9,6 @@ const ShopTile := preload("res://src/ui/shop_tile.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PaletteMaterials := preload("res://src/presentation/palette_materials.gd")
 
-# W1-26: an item tier reads by shape as well as colour (VISUAL-LANGUAGE sections 2 and 5).
-# Each rung has its own TierMark shape; a pedestal gem is the rung's upright mark, a ball part
-# piece stands on the rung's foot (none for common), and the shop's four frames differ by
-# shape (lines, corner marks, dashing), never by colour or line width alone.
-
 var _t := T.new("tier_mark_test")
 
 
@@ -35,7 +30,6 @@ func _check_shapes() -> void:
 	_t.eq("an unknown id reads as common", TierMark.shape_of("nope"), TierMark.shape_of("common"))
 
 
-# A mark's silhouette as its mesh kinds, mesh count and bounds, rounded to a centimetre.
 func _signature(node: Node3D) -> String:
 	var kinds := PackedStringArray()
 	var box := AABB()
@@ -85,7 +79,6 @@ func _check_feet() -> void:
 	_t.check("rare, relic and evolved feet differ in shape", sigs.size() == 3, str(sigs))
 
 
-# One part per rung, built as the ball draws it: the foot under it names the rung's shape.
 func _check_pieces() -> void:
 	var by_rarity := {}
 	for id in Parts.rows():
@@ -112,7 +105,6 @@ func _check_pieces() -> void:
 	_t.check("each ball piece stands on its rung's foot", bad.is_empty(), "%s; bad %s" % [by_rarity, bad])
 
 
-# The shape keys only: two frames that match on these differ by colour or width alone.
 func _check_frames() -> void:
 	var shapes := {}
 	for id in ItemGen.RARITIES:

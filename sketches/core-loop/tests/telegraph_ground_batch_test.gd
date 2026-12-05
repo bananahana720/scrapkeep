@@ -8,13 +8,6 @@ const Ground := preload("res://src/combat/ground.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const EventGround := preload("res://src/world/events/event_ground.gd")
 
-# A telegraph reads the ground under all its marks in one ask (terrain.gd heights, Painter.ground_many):
-# a Warden pulse's two rings through height() one point at a time were 20 ms of a flume frame on the
-# cloud. The batch must answer what height() answers point by point, with an overlay down under the
-# ring and one far away (left out of a batch whose bounds miss it, read once they reach it), and a
-# ring painted through it must be the ring painted point by point. In the arena the boss floor reads
-# each point, so the batch stays out.
-
 const TABLE := {"DEFS": [{"stage": 1, "world": 1, "map": "park_flume"}]}
 
 var _t := T.new("telegraph_ground_batch_test")
@@ -43,7 +36,6 @@ func _initialize() -> void:
 func _run() -> void:
 	var holder := Node3D.new()
 	root.add_child(holder)
-	# Terrain3D follows the active camera; without one it prints an ERROR line.
 	var camera := Camera3D.new()
 	holder.add_child(camera)
 	camera.make_current()
@@ -64,15 +56,11 @@ func _run() -> void:
 	for r in [0.0, 1.5, 3.0, 4.5, 6.0, 7.5, 9.0, 11.0]:
 		for k in 72:
 			points.append(Vector2(at.x, at.z) + Vector2.from_angle(TAU * k / 72.0) * r)
-	# The ring alone leaves the far overlay out; with a point just inside the far footprint's corner the
-	# bounds reach it and it is read.
 	var corner := Vector2(at.x + 200.0, at.z + 200.0) + Vector2(4.9, 4.9)
 	var ring_raised := _compare(terrain, points, "the ring alone (bounds miss the far overlay)")
 	var with_far := points.duplicate()
 	with_far.append(corner)
 	_compare(terrain, with_far, "the ring and a point inside the far footprint's corner")
-	# A small ring over the far footprint's corner: its bounds miss the far centre but reach the footprint,
-	# so the skip's disc, not the centre, must keep the overlay in.
 	var corner_ring := PackedVector2Array()
 	for k in 24:
 		corner_ring.append(corner + Vector2.from_angle(TAU * k / 24.0) * 1.0)
@@ -105,7 +93,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# heights() against height() point by point; answers how many points an overlay raised.
 func _compare(terrain, points: PackedVector2Array, label: String) -> int:
 	var batch: PackedFloat64Array = terrain.heights(points)
 	var worst := 0.0
@@ -120,7 +107,6 @@ func _compare(terrain, points: PackedVector2Array, label: String) -> int:
 	return raised
 
 
-# The ring's painter against one painted point by point from the same marks.
 func _same_paint(ring, label: String) -> void:
 	var a = ring._painter
 	var b = Threat.Painter.new()

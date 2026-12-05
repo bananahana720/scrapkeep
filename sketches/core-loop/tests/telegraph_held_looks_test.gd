@@ -5,14 +5,6 @@ const Telegraph := preload("res://src/combat/telegraph.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Projectile := preload("res://src/combat/projectile.gd")
 
-# A lobber volley rebuilt two shader looks on the 4080 every time it came after the last shell had
-# gone (about 5 ms each in the physics tick, #512 probe on a542e400): each mark layer's
-# StandardMaterial3D and each shell's rim material is its own, and Godot frees a look's shader with
-# the last material that uses it. The first material of each look is held for the session, so once
-# every ring and shell is freed a material of each look still stands, and later marks still get
-# materials of their own (tint() and the rim pulse write them). A shell's stripes are driven
-# (shared ShaderMaterials), so its line layers draw the plain look.
-
 var _t := T.new("telegraph_held_looks_test")
 
 
@@ -31,8 +23,6 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	# Held looks are the StandardMaterial3D line layers of the haze and classic looks; the soft looks
-	# draw their lines with the shared, cached mark shaders (telegraph_clear_look_test).
 	Threat.set_look("haze")
 	var world := Node3D.new()
 	root.add_child(world)
@@ -62,7 +52,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# The line layers' own materials by look (the driven layers draw with shared ShaderMaterials).
 func _looks(painter) -> Dictionary:
 	var out := {}
 	for layer in painter._layers:

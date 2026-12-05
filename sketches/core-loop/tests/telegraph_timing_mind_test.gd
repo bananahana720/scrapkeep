@@ -5,16 +5,6 @@ const WardenScript := preload("res://src/combat/warden.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Telegraph timing for the Mind's own attacks (design-v3/LEGIBILITY.md section 2, "Telegraph
-# timing"; wardens/mind.md sections 3 and 8): the pulse and the island tilt under the island,
-# and the knock-down on the spires. Over 20 runs per attack, stepped and counted in physics
-# ticks: the cue (the driver's attack_cue) starts within one tick of the charge (the Warden's
-# charge for the pulse and the tilt, the stagger for the knock-down); the charge, cue to landing,
-# is within one tick of its row (warden_mind.gd ROWS); and no damage lands outside the live
-# window (a pulse tick). Then 30 hits in 3 s on a Warden with the boss camera row live keep the
-# shake at or under that row's cap. The report prints each attack's recovery and cooldown beside
-# its charge; those are reported, not gated.
-
 const DRIVER_PATH := "res://src/combat/warden_mind.gd"
 const RUNS := 20
 const ATTACKS := ["pulse", "tilt", "knock_down"]
@@ -67,7 +57,6 @@ func _run() -> void:
 	for attack in ATTACKS:
 		_cues[attack] = []
 		_landings[attack] = []
-	# Frozen, the ball's teleport lands at once, so the hand-stepped Warden sees it.
 	_player.body().freeze = true
 	var island := _spawn(5, "", Vector3.ZERO)
 	var spires := _spawn(6, "choir", Vector3(0.0, 0.0, 300.0))
@@ -121,8 +110,6 @@ func _step(warden: Node3D, ball: Vector3) -> void:
 	warden._physics_process(_dt)
 
 
-# The pulse and the tilt share the Warden's charge. The ball stands inside the core ring, so
-# every pulse also damages it: the damage must land on pulse ticks and nowhere else.
 func _pulse_runs(warden: Node3D) -> void:
 	var ball: Vector3 = warden.home + Vector3(3.0, 0.0, 0.0)
 	var charges: Array = []
@@ -150,9 +137,6 @@ func _pulse_runs(warden: Node3D) -> void:
 		"%d pulses, %d damage ticks, %d outside a pulse tick" % [pulse_ticks.size(), _damage_ticks.size(), outside])
 
 
-# The knock-down: the perch clock is wound to the takeoff, the hand is staggered 1 s into the
-# flight, the ball waits on the bowl floor under it; the stagger is the charge, the floor the
-# landing. No damage at all may land.
 func _knock_runs(warden: Node3D) -> void:
 	var driver = _driver(warden)
 	var damage_before := _damage_ticks.size()
@@ -176,9 +160,6 @@ func _knock_runs(warden: Node3D) -> void:
 		for i in _ticks(1.0):
 			_step(warden, ball)
 		ball = warden.global_position + Vector3(0.0, float(driver.floor_offset) - (warden.global_position.y - warden.home.y), 0.0)
-		# One contact gain counts per engine frame and the Warden is stepped by hand, so each
-		# stagger waits for a fresh engine frame, the bar is filled to just under full and one
-		# matched ram staggers it. The hand-stepped Warden does not run on that frame.
 		await physics_frame
 		warden._posture.posture = warden._posture.FULL - 1.0
 		_combat.strike(warden, "ram", force)
@@ -192,7 +173,6 @@ func _knock_runs(warden: Node3D) -> void:
 		"%d staggers, %d damage ticks" % [staggers.size(), _damage_ticks.size() - damage_before])
 
 
-# Cue within one tick of each charge, charge length within one tick of the row's.
 func _judge(attack: String, charges: Array, row: Dictionary) -> void:
 	var cues: Array = _cues[attack]
 	var landings: Array = _landings[attack]
@@ -216,8 +196,6 @@ func _report_rows(driver) -> void:
 			float(row["charge"]), float(row["recovery"]), float(row["cooldown"])])
 
 
-# 30 hits in 3 s on a swinging Warden, the boss row live: the shake never passes its cap. The
-# positive control is a shake asked above the cap, which the rig must clamp.
 func _shake() -> void:
 	var warden := _spawn(5, "", Vector3(0.0, 0.0, -300.0))
 	warden.set_physics_process(true)
