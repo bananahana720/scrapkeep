@@ -151,7 +151,7 @@ def stretch(args):
 def lufs_tp(pcm_by_stem):
     mix = sum(pcm_by_stem.values()).astype('<f4')
     out = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-f', 'f32le', '-ar', str(RATE), '-ac', '2', '-i', 'pipe:0',
-                          '-af', 'ebur128=peak=true', '-f', 'null', '-'], input=mix.tobytes(), capture_output=True).stderr.decode()
+                          '-af', 'ebur128=peak=true', '-f', 'null', '-'], input=mix.tobytes(), capture_output=True, check=True, timeout=60).stderr.decode()
     import re
     i = re.findall(r'^\s*I:\s+(-?[\d.]+)\s+LUFS', out, re.M)[-1]
     p = re.findall(r'^\s*Peak:\s+(-?[\d.]+)\s+dBFS', out, re.M)[-1]

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -18,6 +18,7 @@ import {
   evaluateEarGate,
   extractJsonObject,
   parseArgs,
+  runCommand,
   runPipeline,
   sanitizeLyriaPrompt,
   updateStemHashesText,
@@ -300,5 +301,40 @@ test("runPipeline --dry-run runs offline with zero external calls and mx lyria d
     assert.equal(parsed.results[0].dryRun, true);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("runCommand stops a hung child at its limit and reports non-zero exit or signal", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "lyria-tune-limit-"));
+  try {
+    const writeFake = (name, body) => {
+      const file = path.join(dir, name);
+      writeFileSync(file, body, { mode: 0o755 });
+      chmodSync(file, 0o755);
+    };
+    writeFake("ffmpeg", "#!/bin/sh\nexec sleep 30\n");
+    writeFake("ssh", "#!/bin/sh\necho 'no route to host' >&2\nexit 255\n");
+    writeFake("sigkill", "#!/bin/sh\nkill -KILL $$\n");
+    const env = { ...process.env, PATH: `${dir}:${process.env.PATH}` };
+
+    const start = performance.now();
+    assert.throws(() => runCommand("ffmpeg", ["-i", "raw.wav"], { timeout: 300, env }), {
+      message: "ffmpeg -i raw.wav passed its 0.3 s limit and was stopped",
+    });
+    const elapsed = performance.now() - start;
+    assert.ok(
+      elapsed >= 250 && elapsed < 5000,
+      `expected timeout between 250 ms and 5000 ms, got ${elapsed.toFixed(1)} ms`,
+    );
+
+    assert.throws(() => runCommand("ssh", ["pc", "true"], { env }), {
+      message: "ssh pc true failed (exit 255): no route to host",
+    });
+
+    assert.throws(() => runCommand("sigkill", ["job"], { env }), {
+      message: "sigkill job failed (exit SIGKILL): ",
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
   }
 });
