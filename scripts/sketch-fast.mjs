@@ -62,6 +62,7 @@ import {
 } from "./known-failing.mjs";
 import { checkImportStamp, godotIdentity, writeImportStamp } from "./import-stamp.mjs";
 import { resolveGodotBinary, withScratchGodotEnv } from "./godot-home.mjs";
+import { citedPages } from "./ci/affected.mjs";
 import { discoverTestFiles, shuffleFiles } from "./ci/node-tests.mjs";
 import { packDurationShards } from "./ci/shard-plan.mjs";
 import { diffTokenStreams, lexGd } from "./token-diff.mjs";
@@ -207,6 +208,22 @@ export const NODE_PATH_RULES = [
     match: /^tests\/support\/teardown_noise\.gd$/,
     tests: ["scripts/lib/godot-test-runner.test.mjs"],
   },
+  {
+    name: "formal model pages",
+    match: /^\.agents\/skills\/scrapkeep-verify-formal\/(?:references|models)\//,
+    tests: ["scripts/gate/model-receipts.test.mjs"],
+  },
+  {
+    name: "python meters",
+    match:
+      /^tools\/ace\/(?:package_core_packs|package_phase_tracks|package_music|repage)\.py$|^design-v3\/score\/check_mix\.py$/,
+    tests: ["scripts/music/python-meters.test.mjs"],
+  },
+  {
+    name: "special cue table",
+    match: /^src\/combat\/special_cues\.gd$/,
+    tests: ["scripts/audio-gate.test.mjs"],
+  },
 ];
 
 export function nodeTestsForPaths(paths, rules = NODE_PATH_RULES) {
@@ -329,9 +346,15 @@ export function parseArgs(argv) {
 export function classify(paths) {
   const out = { godot: [], node: [], docs: [], other: [] };
   const prefix = SKETCH + "/";
+  let cited = null;
   for (const file of paths) {
-    if (file.startsWith(prefix)) out.godot.push(file.slice(prefix.length).replace(/\.uid$/, ""));
-    else if (/\.(mjs|js)$/.test(file) && /^(scripts|tests|tools|server)\//.test(file))
+    if (file.startsWith(prefix)) {
+      out.godot.push(file.slice(prefix.length).replace(/\.uid$/, ""));
+      continue;
+    }
+    if ((cited ??= new Set(citedPages())).has(file))
+      out.godot.push(path.posix.relative(SKETCH, file));
+    if (/\.(mjs|js)$/.test(file) && /^(scripts|tests|tools|server)\//.test(file))
       out.node.push(file);
     else if (file.endsWith(".md")) out.docs.push(file);
     else out.other.push(file);
@@ -872,7 +895,7 @@ export function nodeTestsFor(changedNode, allNodeTests, readText) {
 
 export function selectStage1NodeTests({
   changedNode,
-  changedGodot,
+  changedPaths,
   allNodeTests,
   readText,
   ciGodotOnly = false,
@@ -880,7 +903,7 @@ export function selectStage1NodeTests({
   isPrimaryShard = true,
 }) {
   if (ciGodotOnly && !isPrimaryShard) return [];
-  const pathNodeTests = nodeTestsForPaths(changedGodot);
+  const pathNodeTests = nodeTestsForPaths(changedPaths);
   if (changedNode.length === 0 && pathNodeTests.length === 0) return [];
   const combined = [
     ...new Set([...nodeTestsFor(changedNode, allNodeTests, readText), ...pathNodeTests]),
@@ -1765,7 +1788,7 @@ async function main() {
   let nodeTests = [];
   if (!namedMode) {
     const isPrimaryShard = !options.shard || options.shard.index === 1;
-    const pathNodeTests = nodeTestsForPaths(changed.godot);
+    const pathNodeTests = nodeTestsForPaths([...changed.godot, ...changed.docs, ...changed.other]);
     if (changed.node.length > 0 || pathNodeTests.length > 0) {
       const all = git(["ls-files", "*.test.mjs", "*.test.js"])
         .split("\n")
@@ -1780,7 +1803,7 @@ async function main() {
       }
       nodeTests = selectStage1NodeTests({
         changedNode: changed.node,
-        changedGodot: changed.godot,
+        changedPaths: [...changed.godot, ...changed.docs, ...changed.other],
         allNodeTests: all,
         readText: (file) => readFileSync(path.join(root, file), "utf8"),
         ciGodotOnly: options.ciGodotOnly,

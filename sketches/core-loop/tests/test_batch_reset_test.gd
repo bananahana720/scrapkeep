@@ -618,10 +618,12 @@ func _run() -> void:
 		var source := header + "\n\nfunc _init() -> void:\n\tquit(0)\n"
 		var text := driver.extends_line.sub(source, Driver.SHIM_EXTENDS, false)
 		text = driver.frame_func.sub(driver.quit_call.sub(text, "_batch_quit(", true), "func _batch_$1process(", true)
-		t.check("the batch swaps the shim in under %s" % header.c_escape(), text.begins_with(Driver.SHIM_EXTENDS))
+		t.check("the batch swaps the shim in under \"%s\"" % header.c_escape(), text.begins_with(Driver.SHIM_EXTENDS))
 		var script := GDScript.new()
 		script.source_code = text
-		t.check("the batch's text reloads under %s" % header.c_escape(), script.reload() == OK)
+		t.check("the batch's text reloads under \"%s\"" % header.c_escape(), script.reload() == OK)
+	for header: String in ["extends SceneTreeX", "extends SceneTreeTimer"]:
+		t.check("the batch leaves \"%s\" unswapped" % header, driver.extends_line.search(header + "\n") == null)
 
 	quit(t.verdict())
 
