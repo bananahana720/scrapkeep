@@ -38,7 +38,7 @@ static func sources(t: T, roots: Array, extensions: Array = ["gd"]) -> Dictionar
 		if not _walk(t, String(root), files, extensions):
 			continue
 		if files.is_empty():
-			t.check("source scan finds scripts under " + String(root), false, "no .gd file")
+			t.check("source scan finds scripts under " + String(root), false, "no file with an extension in %s" % [extensions])
 			continue
 		paths.append_array(files)
 	paths.sort()

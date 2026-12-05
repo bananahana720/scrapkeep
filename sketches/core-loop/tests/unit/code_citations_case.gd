@@ -36,7 +36,7 @@ const SHAPES := [
 	{"pattern": "`([\\w/]*\\.(?:gd|py))` `([A-Za-z_]\\w*)(?:\\(\\))?`(?:\\(\\))?((?:(?:,? and |,? or |, | to )`[A-Za-z_]\\w*(?:\\(\\))?`(?:\\(\\))?+(?! in `))*)",
 		"file": 1, "name": 2, "list": 3},
 ]
-const MIN_CITATIONS := 661
+const MIN_CITATIONS := 684
 
 
 func run(t) -> void:
