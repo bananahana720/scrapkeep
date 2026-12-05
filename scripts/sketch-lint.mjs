@@ -3,7 +3,7 @@ import path from "node:path";
 import { ALPHA_MAPS, PARK_MAPS, PILOT_IDS } from "./lib/game-defs.mjs";
 import { REPO_ROOT, git, nulSeparated } from "./lib/git.mjs";
 import { flagValue, isMain } from "./lib/cli.mjs";
-import { readComments } from "./lib/comment-lines.mjs";
+import { judgedKind, readComments } from "./lib/comment-lines.mjs";
 import { walkSync } from "./lib/walk.mjs";
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
 
@@ -2029,7 +2029,7 @@ export function lintL25(file, text) {
 }
 
 export function lintL28(file, text) {
-  if (text === "") return [];
+  if (text === "" || !judgedKind(file)) return [];
   const { comments, refused } = readComments(text, ".gd");
   if (refused)
     return [finding("L28", file, 1, `the comment judge cannot read this file: ${refused}`)];
@@ -2308,6 +2308,10 @@ export function lintTrackedUids(relative, repoRoot = root) {
 }
 
 function walk(directory) {
+  if (!existsSync(directory))
+    throw new Error(
+      `sketch-lint: ${directory} is missing, so every rule that reads it would check nothing`,
+    );
   return walkSync(directory, { includeDirs: true });
 }
 

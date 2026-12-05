@@ -2550,6 +2550,10 @@ test("L28 flags every comment the judge would delete, passes quirk notes and mac
   assert.deepEqual(lintL28("sketches/core-loop/tests/kept_test.gd", kept), []);
 
   assert.deepEqual(lintL28("sketches/core-loop/tools/empty.gd", ""), []);
+  assert.deepEqual(
+    lintL28("sketches/core-loop/tools/addons/kit/plugin.gd", "# a vendored note\n"),
+    [],
+  );
 
   const refused = lintL28("sketches/core-loop/src/open.gd", 'var a := "open\n');
   assert.deepEqual(
@@ -2634,6 +2638,32 @@ test("lintSketch reads every file kind its rules scan: L25 in src and tools, L17
     ]);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("lintSketch fails when tests or tools is missing instead of checking nothing", () => {
+  for (const [missing, present] of [
+    ["tests", "tools/ok.gd"],
+    ["tools", "tests/ok_test.gd"],
+  ]) {
+    const tmp = mkdtempSync(path.join(os.tmpdir(), `sketch-lint-missing-${missing}-`));
+    try {
+      const put = (rel, text) => {
+        const file = path.join(tmp, "sketches", "fixture", rel);
+        mkdirSync(path.dirname(file), { recursive: true });
+        writeFileSync(file, text);
+      };
+      put(
+        "src/movement/tuning.gd",
+        'const FLAGS := {\n\t"seed": 0,\n}\nconst ROWS := [{"key": "speed"}]\n',
+      );
+      put(present, "extends Node\n");
+      const pattern =
+        missing === "tests" ? /fixture[\\/]tests is missing/ : /fixture[\\/]tools is missing/;
+      assert.throws(() => lintSketch("fixture", tmp), pattern);
+    } finally {
+      rmSync(tmp, { recursive: true, force: true });
+    }
   }
 });
 
