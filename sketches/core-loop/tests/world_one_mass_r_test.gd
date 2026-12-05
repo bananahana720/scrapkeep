@@ -5,15 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const Route := preload("res://tests/doubles/world_one_mass_route.gd")
 
-# Mass-R (BUILD-SYSTEMS.md, Rivet row): at mass 0, 450 and 990, the same speed, a sprint ram
-# and a ground smash deal damage that rises once with heft, the formula already in
-# combat.gd punch_of(), and turning is identical. A second mass multiplier shows as damage
-# above (base + force * k) * heft * knob. The flag changes nothing here: the rows with
-# --world-one-builds on and off must be identical.
-#
-# Evidence limit: contacts are called on the real combat with a bare target, and the turn is
-# 30 physics frames on the spawn terrain; nothing here says a heavy ram feels like weight.
-
 var _game
 var _failures := 0
 var _started := false
@@ -49,13 +40,11 @@ func _rows() -> Array:
 
 func _run() -> void:
 	_game.ctx.calm = true
-	# A hit stop slows Engine.time_scale for wall time and starts only when the previous one has
-	# ended, so which turn windows it lands in depends on CPU speed; measure without stops.
 	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
 	_game.flow.press_start()
 	_game.flow.choose_class(Route.CLASS_INDEX)
 	_game.run.set_max_hp(99999.0)
-	var parts_heft: float = _game.run.heft() - 1.0  # zero parts at run start: guards the formula below
+	var parts_heft: float = _game.run.heft() - 1.0
 	var knob: float = float(_game.player.tree.knob("sprint_punch"))
 	var ram_row: Array = Combat.STRIKE_DAMAGE["ram"]
 	var slam_row: Array = Combat.STRIKE_DAMAGE["slam"]
@@ -96,7 +85,6 @@ func _run() -> void:
 			% [Route.TURN_FRAMES, on_rows[0]["heading"], on_rows[1]["heading"], on_rows[2]["heading"], spread])
 
 	var same := true
-	# 2026-10-04: name the first differing row and key, so a rare gate red carries its cause.
 	var first_diff := ""
 	for i in on_rows.size():
 		for key in ["heft", "ram_dealt", "ram_delivered", "smash_dealt", "heading"]:

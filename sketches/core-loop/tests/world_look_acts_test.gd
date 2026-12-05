@@ -1,32 +1,5 @@
 extends SceneTree
 
-# World 1's three acts of light and the 2010 finish (W46-03; WORLD1-DEMO-CATALYST.md C1, ruling ei).
-#   - The dam (dawn), the flume (morning) and the Slag Bowl (noon's sun, its own gold light) are three looks, not one: every pair's
-#     light colours (sun, ambient, fog lean, sky zenith, horizon and glow) sit ACT_MIN_DE or more apart, mean CIE76.
-#   - The colour law: HAZARD is for live danger only, so no colour in any act's row sits within HAZARD_MIN_DE of it.
-#   - Fleet paint takes the bone edge and rim layer, which glows a cool sky tint in shade; a casting (edge 0 bake, wear 0.5 everywhere) gets no bone;
-#     brass is one satin finish whether a script builds it or a model's brass slot carries it.
-#   - The palette holds the wave's later colours: the Kindness purple inside hue 300 to 330 (ruling ci) and a sodium
-#     floodlight amber apart from AMBER and HAZARD.
-#   - Worlds 2 and 3 are parked (ruling at): every stage look there, bare and with its map, is the one at 1266fec1.
-#   - PF-47: at every distance a park prop or hero has a detail level drawn whole, so no hand-over is see-through, and
-#     never two at once, so no band draws a prop twice.
-#   - The seven code-drawn player marks' colour sites resolve (tools/vertex_colour_probe.gd, the hand-off to W46-13), and
-#     every one of their materials reads its colours as sRGB (W46-13), so none washes out on the PC's renderer.
-#   - Dam Night Shift (W46-13): its row is picked only by its look id, sits ACT_MIN_DE or more from each of the three acts,
-#     keeps clear of HAZARD and of the Kindness purple; every floodlight mast passes the park prop placement rules as a
-#     tall prop; the night's dressing carries no collider, and its lights stay in the tree, dark, when the day returns.
-#   - World 1's districts (E3-03; WAYFINDING.md section 2.2): the Dam's three and the Flume's three grades exist, each
-#     pair of a park's districts sits DISTRICT_MIN_DE or more apart, each stays within ACT_MIN_DE of its own act and keeps
-#     its act's shade, and none uses HAZARD, the live mint or the Kindness purple. district_at reads a park's district
-#     rows; district_look leaves the stage look alone with no district, never changes it, and under the Night Shift moves
-#     only the exposure and saturation. The district node enters the ball's grade, blends to the next, holds under an
-#     arena's row and makes no light.
-# Planted, each must fail its own judge: an act copied from another, a glow set to HAZARD, the old cross-fade ranges,
-# two levels whole over one band, a night copied from the dawn, a mast stood on a ride line, a mark with the switch off,
-# a district copied from another, a district glow set to HAZARD, a district ambient set to the live mint.
-# Evidence limit: headless values. The look is judged from the Mac stills and the sheet on the W46-03 pull request.
-
 const T := preload("res://tests/support/t.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
@@ -38,23 +11,16 @@ const Bars := preload("res://tests/support/defence_bars.gd")
 const Probe := preload("res://tools/vertex_colour_probe.gd")
 const ShiftVariants := preload("res://src/core/shift_variants.gd")
 
-# The camp lamp post the night stands as a floodlight mast (assets/models/camp/camp_lamp_post.glb, its whole aabb at scale 1):
-# 4.5 m tall, its lamp arm reaching 1.2 m off the pole.
 const MAST_HEIGHT_M := 4.5
 const MAST_RADIUS_M := 1.2
-# Mean CIE76 over the act keys between any two acts; 12 is a step two stills side by side show at a glance (ours, inferred).
 const ACT_MIN_DE := 12.0
-# No act colour within this of HAZARD (colour_cvd_test's 20 floor, plus margin).
 const HAZARD_MIN_DE := 25.0
 const ACT_KEYS := ["sun_color", "ambient", "fog_tint"]
 const GRADE_KEYS := ["top", "horizon", "glow"]
-# Mean CIE76 over the district keys between two districts of one park: a step a player sees across a border without
-# reading it as another act (under ACT_MIN_DE; ours, inferred). The live mint keeps colour_cvd_test's 20 floor.
 const DISTRICT_MIN_DE := 8.0
 const LIVE_MIN_DE := 20.0
 const DISTRICT_KEYS := ["ambient", "fog_tint"]
 const DISTRICTS := {"dam": ["dam_intake", "dam_apron", "dam_pump"], "flume": ["flume_weir", "flume_trestle", "flume_headhouse"]}
-# wayfinding_rows_test.gd's district rows for the two parks: abutting rects [x, z, w, h].
 const DAM_ROWS := [
 	{"id": "intake", "name": "Intake Catwalks", "rect": [-760, -780, 1520, 580], "grade": "dam_intake"},
 	{"id": "apron", "name": "Spillway Apron", "rect": [-760, -200, 1520, 400], "grade": "dam_apron"},
@@ -66,8 +32,6 @@ const FLUME_ROWS := [
 	{"id": "headhouse", "name": "Headhouse Overlook", "rect": [-780, 220, 1300, 560], "grade": "flume_headhouse"},
 ]
 const EXPECTED_CHECKS := 83
-# sha256 of var_to_str(WorldLook.stage_look(stage, world, map)) at 1266fec1, the wave's base, for every world 2 and 3
-# stage bare, with its stage map and with the park of its time. Re-pin only with a ruling that unparks the world.
 const PARKED_PINS := {
 	"3 2 ": "b3ac9a2f626b1273f69a206fae4d538e3569fd4fb29e9a7e4f4a5bb50c63f9c1",
 	"3 2 dig": "b3ac9a2f626b1273f69a206fae4d538e3569fd4fb29e9a7e4f4a5bb50c63f9c1",
@@ -133,7 +97,6 @@ static func act_distance(a: Dictionary, b: Dictionary) -> float:
 	return sum / ca.size()
 
 
-# Every Color anywhere in a row (nested fog, grade and air dictionaries included).
 static func colours_in(value, out: Array) -> Array:
 	if value is Color:
 		out.append(value)
@@ -251,7 +214,6 @@ func _palette() -> void:
 	_t.check("no act light is purple", not used)
 
 
-# Worlds 2 and 3 are parked: every stage look there is its 1266fec1 one (the noon row is the open pit's, not the bowl's).
 func _parked() -> void:
 	var moved := []
 	for key: String in PARKED_PINS:
@@ -262,8 +224,6 @@ func _parked() -> void:
 	_t.check("worlds 2 and 3 keep their ruling ep stage looks", moved.is_empty() and PARKED_PINS.size() == 12, str(moved))
 
 
-# Godot's FADE_SELF: a level is hidden past end + end margin and before begin - begin margin, fades over end +- end margin and
-# begin +- begin margin, and is whole between.
 static func level_alpha(level: Array, d: float) -> float:
 	var begin: float = level[0]
 	var end: float = level[1]
@@ -279,7 +239,6 @@ static func level_alpha(level: Array, d: float) -> float:
 	return clampf(a, 0.0, 1.0)
 
 
-# The first distance (0.25 m steps) short of the last level's own fade where no level is whole, or -1.
 static func first_ghost(levels: Array) -> float:
 	var last: Array = levels[levels.size() - 1]
 	var d := 0.0
@@ -293,14 +252,12 @@ static func first_ghost(levels: Array) -> float:
 	return -1.0
 
 
-# Where a level is drawn whole: from its begin plus begin margin (0 when it has no begin) to its end less end margin.
 static func whole_span(level: Array) -> Vector2:
 	var lo: float = float(level[0]) + float(level[2]) if float(level[0]) > 0.0 else 0.0
 	var hi: float = float(level[1]) - float(level[3]) if float(level[1]) > 0.0 else INF
 	return Vector2(lo, hi)
 
 
-# The longest band, in metres, over which two levels are both drawn whole (0 when they only meet at a point).
 static func double_whole(levels: Array) -> float:
 	var widest := 0.0
 	for i in levels.size():
@@ -342,8 +299,6 @@ func _marks() -> void:
 	_t.check("planted: a mark with the switch off fails", not washed_free(planted))
 
 
-# A mark whose material says its written colours are sRGB draws its own colour on the PC's renderer (the probe's
-# --marks=1 measures it on a display).
 static func washed_free(row: Dictionary) -> bool:
 	return not row.has("error") and bool(row.get("srgb", false))
 
@@ -378,7 +333,6 @@ func _night() -> void:
 		and (night.grade.horizon as Color).get_luminance() < (looks.dam.grade.horizon as Color).get_luminance())
 
 
-# A floodlight mast as the park prop rules see it: a tall prop of the mast's own footprint, seated on the ground.
 static func mast_instance(at: Vector2, ground: Callable, floods: Dictionary) -> Dictionary:
 	var radius := MAST_RADIUS_M * float(floods.scale)
 	var y: float = (ground.call(at.x, at.y, 0.0) as Vector3).y
@@ -410,7 +364,6 @@ func _night_masts() -> void:
 		not ParkProps.check_one(mast_instance(on_line, world["ground"], floods), c).is_empty())
 
 
-# A ground at height 0 and a terrain double for the night's dressing.
 class FlatTerrain:
 	var environment := Environment.new()
 	func height(_x: float, _z: float) -> float:
@@ -471,8 +424,6 @@ static func district_distance(a: Dictionary, b: Dictionary) -> float:
 	return sum / ca.size()
 
 
-# Every colour of a look that breaks the colour law: within HAZARD_MIN_DE of HAZARD, within LIVE_MIN_DE of the live mint,
-# or the Kindness purple (hue 300 to 330, or within 20 of KINDNESS).
 static func law_faults(look: Dictionary) -> Array:
 	var out := []
 	for c: Color in colours_in(look, []):
@@ -585,7 +536,6 @@ func _district_api() -> void:
 		and WorldLook.district_at(park_file("park_pit"), Vector3(900.0, 0.0, 0.0)) == "")
 
 
-# A park file as World ships it (read-only).
 static func park_file(map: String) -> Dictionary:
 	var file := FileAccess.open(WorldLook.PARK_DIR + map + ".json", FileAccess.READ)
 	var data = JSON.parse_string(file.get_as_text()) if file != null else null

@@ -10,34 +10,19 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const T := preload("res://tests/support/t.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
 
-# Looping workers (work_machines.gd, BACKLOG W1-93). The placement: every footing stands at least
-# LINE_CLEAR_M off every pilot line and the boom's tip never swings within TIP_CLEAR_M of one, so no
-# fight lands under a machine and no line gains a wall; nothing stands inside a built park row. The
-# cycle: periodic, inside its sweep and drop, and smooth at 60 Hz. The view: the real GLB builds
-# with its named nodes, its footings are one world-layer body that watches nothing, the slew and the
-# hoist move, and the module publishes no event and deals no damage.
-
 const LINE_CLEAR_M := 25.0
 const TIP_CLEAR_M := 20.0
 const ROW_CLEAR_M := 4.0
-# A machine is there to be seen from the ride: of the line within SIGHT_M of it, at least SIGHT_SHARE
-# has a clear sight line over the baked ground from chase height to the machine's middle.
 const HOME_CLEAR_M := 25.0
-# A row this tall (masts, stacks, piers) hides a machine behind it, so none stands within TALL_CLEAR_M.
 const TALL_M := 15.0
 const TALL_CLEAR_M := 30.0
 const RING_CLEAR_M := 40.0
 const SIGHT_M := 160.0
 const SIGHT_SHARE := 0.5
-# Some stretch of line within this sees the machine whole, so it reads at a size, not as a speck (the PC
-# film: a sluice or conveyor seen only from 90 m is a speck; a 26 m derrick still reads there).
 const NEAR_SEEN_M := {"derrick": 100.0, "sluice": 75.0, "conveyor": 75.0}
-# Scatter props this tall or taller block a sightline and may not stand inside a machine's footprint.
 const PROP_BLOCK_M := 1.5
 const EYE_M := 4.0
 const MID_M := 12.0
-# The baked ground under a machine's footings may differ by this much at most: it is seated on the
-# lowest, so the highest footing is buried by the difference and none floats.
 const FOOT_SPREAD_M := 2.5
 const SOURCE := "res://src/presentation/work_machines.gd"
 const BANNED := ["emit_signal", ".emit(", "damage", "add_to_group", "GameEvents", "collision_mask = 1"]
@@ -90,7 +75,6 @@ func _main() -> void:
 	quit(_t.verdict())
 
 
-# The pilot lines as event_director.gd _park_read_lines resolves them.
 func _lines(park: Dictionary) -> Array:
 	var out := []
 	var path := "res://assets/park/%s/lines.json" % park.get("map", "")
@@ -126,8 +110,6 @@ func _line_gap(at: Vector2, lines: Array) -> float:
 	return best
 
 
-# Distance from a point to a built row's footprint (its rotated rectangle); stamps of landform size
-# and plain ground are the terrain itself and do not count.
 func _row_gap(at: Vector2, row: Dictionary) -> float:
 	var yaw := deg_to_rad(float(row.yaw_deg))
 	var d := at - Vector2(float(row.at[0]), float(row.at[1]))
@@ -163,8 +145,6 @@ func _placement(map_id: String) -> void:
 var _scatter: Array = []
 
 
-# The park's scatter props as the game seats them (ParkProps.prepare over the baked ground), those at least
-# PROP_BLOCK_M tall: [{pos: Vector3, radius, height}]. Park props have no colliders, so a physics ray misses them.
 func _scatter_of(map_id: String, map, heights: PackedFloat32Array) -> Array:
 	var ground := func(x: float, z: float, lift: float) -> Vector3: return Vector3(x, Terrain.grid_height(heights, x, z) + lift, z)
 	var ready := ParkProps.prepare(map_id, map, ground, ParkProps.stage_of(map_id), false)
@@ -175,8 +155,6 @@ func _scatter_of(map_id: String, map, heights: PackedFloat32Array) -> Array:
 	return out
 
 
-# Every placement measure for a row: footing ground spread, gaps to the lines, enemy homes and the
-# Warden's beacon, the share of nearby line that sees it, and the built and tall rows it crowds.
 func _judge(row: Dictionary, park: Dictionary, lines: Array, heights: PackedFloat32Array) -> Dictionary:
 	var foot := WorkMachines.footprint(row)
 	var tips := WorkMachines.reach(row)
@@ -230,8 +208,6 @@ func _judge(row: Dictionary, park: Dictionary, lines: Array, heights: PackedFloa
 	return out
 
 
-# (share of line samples within SIGHT_M that see the machine, sample count, distance of the nearest sample
-# that sees it), every 4 m along each line, over the baked ground and the scatter props.
 func _seen_from_lines(row: Dictionary, lines: Array, heights: PackedFloat32Array) -> Vector3:
 	var at: Vector2 = row.at
 	var target := Vector3(at.x, Terrain.grid_height(heights, at.x, at.y) + MID_M, at.y)
@@ -275,7 +251,6 @@ func _sight_clear(eye: Vector3, target: Vector3, heights: PackedFloat32Array, pr
 	return true
 
 
-# A channel's range over a kind's step targets (and its rest).
 func _span(kind: String, channel: String) -> Vector2:
 	var span := Vector2(INF, -INF)
 	var start: Dictionary = WorkMachines.KINDS[kind].get("start", {})
@@ -287,7 +262,6 @@ func _span(kind: String, channel: String) -> Vector2:
 	return span
 
 
-# Per 60 Hz frame, at most this much of a channel: nothing snaps.
 const STEP_MAX := {"slew_deg": 2.0, "drop_m": 0.25, "lift_m": 0.1, "run_m": 0.1}
 
 
@@ -370,7 +344,6 @@ func _view() -> void:
 	_t.check("the boom slews over 20 s", slews.max() - slews.min() > 1.0, str(slews.max() - slews.min()))
 	_t.check("the bucket rises and falls", drops.max() - drops.min() > 4.0, str(drops.max() - drops.min()))
 	_t.check("the hook sways on its rope, never against its stop (%.3f rad)" % sway, sway > 0.005 and sway < WorkMachines.SWAY_MAX * 0.8)
-	# A derrick that starts mid-slew (a phase offset, a stage entry) takes no kick from the boom's rate.
 	m.t = 9.5
 	m.sway = 0.0
 	m.sway_v = 0.0

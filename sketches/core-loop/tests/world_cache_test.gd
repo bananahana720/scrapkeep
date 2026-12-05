@@ -8,13 +8,6 @@ const Parts := preload("res://src/build/parts.gd")
 const Relics := preload("res://src/build/relics.gd")
 const TierMark := preload("res://src/build/tier_mark.gd")
 
-# The cracked wall behind stage 1's vault plinth and the cache in its pocket
-# (LOOP-REDESIGN section 9), in the running game as Kest in calm. Rolled into at
-# 10 m/s the wall holds; at 24 m/s it crumbles the tick before contact and the ball keeps
-# its speed. While sealed its gauge reads the approach speed and E cannot reach the
-# chest. Inside, E opens the chest, three parts rise, and rolling onto one takes it as a
-# cache part.
-
 const KEST := 2
 const SLOW := 10.0
 const FAST := 24.0
@@ -125,8 +118,6 @@ func _check_deep_cache() -> void:
 			deep_cache = device
 	_report("Dig deep relic cache is placed", deep_cache != null, "devices %s" % [_game.world.interact.devices.map(func(d): return d.id)])
 	if deep_cache != null:
-		# GATEFIX (2026-10-08): a relic cache sits on its authored spot (relics_per_world_test pins
-		# it within 0.01 m), so the lane offset is not a shadow proxy here; the wall-gap check below is.
 		var gap := _nearest_external_wall(deep_cache, 4)
 		_report("Dig deep cache clears nearby map wall colliders", gap < 0.0 or gap >= CrackedCache.LANE_OFFSET - 0.01,
 			"nearest external wall %s" % ("none within 30 m" if gap < 0.0 else "%.2f m away" % gap))
@@ -138,8 +129,6 @@ func _find_cache() -> void:
 			_cache = device
 	_report("cache placed", _cache != null, "stage 1 carries a cracked cache: %s" % (_cache.id if _cache != null else "none"))
 	if _cache != null:
-		# A per-cache light freed on a stage change segfaulted Godot 4.7.2 Forward+ at the
-		# next boss entry (GPU only); the rim is an emissive lip instead.
 		_report("cache adds no dynamic light", _cache.find_children("*", "Light3D", true, false).is_empty(),
 			"%d lights under the cache" % _cache.find_children("*", "Light3D", true, false).size())
 		var shell := _cache.find_child("CacheShell", false, false) as GeometryInstance3D
@@ -189,7 +178,6 @@ func _place(at: Vector3, velocity := Vector3.ZERO) -> void:
 	_source.press = {}
 
 
-# Five metres out from the wall's face, rolling straight at it.
 func _run_at_wall(speed: float) -> void:
 	_gauge_seen = 0.0
 	var into: Vector3 = -_cache.global_basis.z
@@ -225,7 +213,6 @@ func _check_breaks() -> void:
 		"rim glow %.2f" % (_cache._rim_glow.emission_energy_multiplier if _cache._rim_glow != null else 0.0))
 
 
-# Inside the pocket, five metres from the chest, facing it.
 func _inside_pocket() -> void:
 	_place(_local_ground(Vector3(0.0, 0.0, 1.2)))
 	_game.camera.snap(-_cache.global_basis.z)
@@ -245,13 +232,10 @@ func _check_open() -> void:
 	_check_gem_colours()
 
 
-# Every pedestal gem takes its colour from the item ladder (a relic is not painted as arc by
-# default, a rare is not brass): the shown gems match their part's rarity rung.
 func _check_gem_colours() -> void:
 	var ok := true
 	var seen := []
 	for i in _cache.offers.size():
-		# A cache may offer a relic (RL2), which is a part on the relic rung.
 		var offer: String = _cache.offers[i]
 		var d: Resource = Parts.def(offer)
 		var rarity: String = d.rarity if d != null else "common"

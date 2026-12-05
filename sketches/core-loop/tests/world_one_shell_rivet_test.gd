@@ -1,51 +1,4 @@
 extends SceneTree
-# 2026-10-10 (PD-RIVET): re-pinned for the Hoberman mecha. The C08 glass pod checks (16,000 T pod
-# ceiling with the rig, one glass surface, base-shell vertices and extents kept) are gone: the
-# approved pictures (concepts/codex/rivet/hero.png, chase.png, sheet.png) replace the visor,
-# optical rail, raked side fins and saddle with the lattice, the drill nose, folded fins, twin
-# stacks and laser pods on the weapon ring. The rig checks are unchanged.
-# 2026-10-10 (PD-RIVET fix round): class V drops the Pod-mounted heavy drill, whose lens turned with
-# the heading while DrillTip yaws with the aim; c5 is one draw and keeps the aimed drill showing.
-# New checks: the lens stays on DrillTip with the ring yawed 30 degrees, the base draws per mesh
-# (pinned here, not read from the registry exception), and panels clear the drill's yaw sweep.
-# 2026-10-10 (PD-RIVET fix round 2): rebuilt on PD-0b's base (struts 0.06 m, caps 0.10 m). The
-# 16-draw Hoberman pilot mecha cap replaces the pending ratification (docs/decisions.tsv w13-PD).
-# Class V is the five-step heavy drill on the layer's WeaponRing (PD-0b's heft-layer route) and
-# its upper panels moved to class IV, since each layer but III is one draw. New checks: c5's
-# drill steps and 0.20 m lens face, the drill inside the sweep band the panels keep out of, and
-# the lens on DrillTip with the fitted shell's ring yawed 30 degrees (hero_assets fit_shell_into).
-# The sweep band grows to the heavy drill.
-# 2026-11-23 (E1-09, wave 46, ruling ek): rebuilt on E1-03's closed-bar base. The laser pods leave
-# the ring for rivet_revolvers.glb (rivet_revolvers_test), which hero_assets mounts under WeaponRing;
-# LaserMuzzle_L/R stay here, on its barrel tips. New checks: no pods left on the ring, and every
-# mesh but the hidden placeholder pilot is closed (no open or non-manifold edge), base and variant.
-# 2026-11-23 (E1-09b, wave 46, ruling en): the revolvers become side-sponson rotary cannons at 3 and
-# 9 o'clock; LaserMuzzle_L/R sit 1 cm past their hub crowns, 1.26 m outboard and 0.91 m forward.
-
-# What it checks (P-UNITS PD-RIVET acceptance; ROSTER-LOOK sections 0 to 8):
-#   budget     shell class tris and verts; draws equal the registry row's exception.
-#   contract   no glass or requisition_tag slot, light or material_override (cage_contract_test).
-#   tree       32 hubs and 30 gaps on Core; Pod > Gyro > GyroInner, WeaponRing, Dome > Pilot;
-#              Drill, DrillTip and the laser muzzles under WeaponRing; Exhaust_L/R under Pod;
-#              no laser pods on the ring (its copper is the collar studs and the drill hanger);
-#              the cockpit controls (Lever, WinchLever, the lap bar and two pedals).
-#   drill      DrillTip faces forward on the centre line the parallel laser muzzles fire along;
-#              the lens sits on DrillTip with the ring yawed 30 degrees; 0.12 m across; three steps.
-#   draws      surfaces per mesh, pinned, within the 16-draw Hoberman pilot mecha cap.
-#   stacks     at 11:30 and 12:30 from behind, rear, 0.18 m past the lattice outline.
-#   accent     class_accent only on the lens (Drill) and the exhaust mouths (Pod).
-#   outline    nothing breaks the outline at 4 or 8 o'clock from behind; fins lie flat on the
-#              lattice in the front lower gaps on both sides, inside the 0.985 core limit.
-#   colour     charcoal lattice enamel, bone seat.
-#   pod        sight cone empty; nothing past radius 1.0 below Y -0.6.
-#   closed     every mesh but the placeholder Pilot: no open or non-manifold edge (POLISH.md).
-#   variant    shell_rivet_calibrated: budget, contract, closed, machinery at the same points.
-#   layers     shell_rivet_c2 to _c4: Core and Pod parts, detail budget and draws, panels inside
-#              the lattice, out of the sight cone and clear of the drill's yaw sweep; II all
-#              below Y -0.35. c5: Pod > WeaponRing heavy drill, one draw, five steps, a lens face
-#              0.20 m across, inside the sweep band, on DrillTip at a 30 degree ring yaw (fitted).
-#   rig        pilot_rivet_anim.glb: 25 ordered bones, meshes, triangles, seven clips.
-# The run must make EXPECTED_CHECKS checks, so an early return or a skipped loop fails it.
 
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -71,11 +24,7 @@ const DRAW_CAP := 16
 const HEAVY_STEPS := 5
 const HEAVY_LENS := 0.20
 const DRILL_Y := -0.22
-# Surfaces per mesh in shell_rivet.glb: PD-0's base (Core 3, Pod 3, Gyro 1, GyroInner 1, WeaponRing 2)
-# plus the exhaust mouths on Pod, copper on WeaponRing, the Drill and the placeholder Pilot.
 const BASE_DRAWS := {"Core": 3, "Pod": 4, "Gyro": 1, "GyroInner": 1, "WeaponRing": 3, "Drill": 2, "Pilot": 1}
-# The band the drill sweeps as the ring yaws (Godot axes): horizontal radius past 0.85 m, height
-# from -0.45 to 0.01 m, sized to the class V heavy drill (shell_rivet_plates.py SWEEP_R, SWEEP_Z).
 const SWEEP_R := 0.85
 const SWEEP_Y := Vector2(-0.45, 0.01)
 const CONTROLS := ["Control_Grip_L", "Control_Grip_R", "Control_Trigger", "Control_Lever", "Control_WinchLever",
@@ -87,7 +36,6 @@ const RIG_BONES := [
 	"goggles", "jaw", "snout", "shoulder.L", "upper_arm.L", "lower_arm.L", "hand.L", "curl.L",
 	"shoulder.R", "upper_arm.R", "lower_arm.R", "hand.R", "curl.R", "tool.R", "tail.01", "tail.02",
 ]
-# The triangle range allows one percent of export variation.
 const RIG_TRIS := Vector2i(10351, 10561)
 const RIG_MESHES := {"Claws_L": ["pilot"], "Claws_R": ["pilot"], "Pilot": ["pilot"]}
 
@@ -129,8 +77,6 @@ func _finish() -> void:
 	quit(_t.verdict())
 
 
-# --- helpers -------------------------------------------------------------------------------------
-
 static func _load(path: String) -> Node3D:
 	var packed := load(path) as PackedScene
 	return packed.instantiate() as Node3D if packed != null else null
@@ -145,7 +91,6 @@ static func slot_of(mesh: Mesh, surface: int) -> String:
 	return mat.resource_name if mat != null else ""
 
 
-# Vertices of one mesh in the scene root's space (the shell's own frame), optionally one slot.
 static func points(mi: MeshInstance3D, top: Node3D, slot := "") -> PackedVector3Array:
 	var xf := top.global_transform.affine_inverse() * mi.global_transform
 	var out := PackedVector3Array()
@@ -203,8 +148,6 @@ func _draws(shell: Node3D) -> void:
 	_t.check("shell draws per mesh", got == BASE_DRAWS and total <= DRAW_CAP, "%s (%d), want %s within %d" % [got, total, BASE_DRAWS, DRAW_CAP])
 
 
-# --- the base mecha --------------------------------------------------------------------------------
-
 func _tree(shell: Node3D) -> void:
 	var core := at(shell, "Core")
 	var pod := at(shell, "Pod")
@@ -221,8 +164,6 @@ func _tree(shell: Node3D) -> void:
 	var ring := pod.get_node_or_null("WeaponRing") if pod != null else null
 	var on_ring := ["Drill", "DrillTip", "LaserMuzzle_L", "LaserMuzzle_R"].filter(func(n): return ring == null or ring.get_node_or_null(n) == null)
 	_t.check("drill and laser muzzles ride WeaponRing", on_ring.is_empty() and ring.get_node("Drill") is MeshInstance3D, "missing %s" % [on_ring])
-	# The laser pods sat on the band at 11 and 1 o'clock; the ring's copper is now the collar studs
-	# (under the band) and the drill hanger (on the centre line).
 	var pods := 0
 	if ring is MeshInstance3D:
 		for v in points(ring as MeshInstance3D, shell, "copper"):
@@ -254,7 +195,6 @@ func _drill(shell: Node3D) -> void:
 	for v in points(drill, shell, "class_accent"):
 		lens = maxf(lens, Vector2(v.x - tp.x, v.y - tp.y).length())
 	_t.near("lens is 0.12 m across", lens * 2.0, LENS, 0.004)
-	# The lens rides the aimed carrier: yaw the ring 30 degrees off the heading and it stays on DrillTip.
 	var ring := at(shell, "WeaponRing")
 	ring.rotation.y = deg_to_rad(30.0)
 	var lens_pts := points(drill, shell, "class_accent")
@@ -313,7 +253,6 @@ func _outline(shell: Node3D) -> void:
 	for v in points(core, shell):
 		far = maxf(far, v.length())
 	for v in points(core, shell, "copper"):
-		# Above the pins (0.977) and hub drums (0.975): only a fin's top face (0.983).
 		if v.length() > 0.981 and v.y < -0.35 and v.z < -0.5:
 			fins["left" if v.x < 0.0 else "right"] += 1
 	_t.check("fins lie flat in the front lower gaps", fins.left >= 6 and fins.right >= 6 and far <= CORE_LIMIT + 0.0001,
@@ -363,8 +302,6 @@ func _closed(label: String, scene: Node3D) -> void:
 	_t.check(label + " closed: no open or non-manifold edge", open.is_empty(), "open, non-manifold per mesh %s" % [open])
 
 
-# --- the Calibrated variant ----------------------------------------------------------------------
-
 func _variant(shell: Node3D) -> void:
 	var variant := _load(VARIANT)
 	_t.check("variant loads", variant != null, VARIANT)
@@ -386,8 +323,6 @@ func _variant(shell: Node3D) -> void:
 	_t.check("variant keeps the machinery where it was", moved.is_empty(), "moved or missing %s" % [moved])
 	variant.queue_free()
 
-
-# --- heft layers -----------------------------------------------------------------------------------
 
 func _layers() -> void:
 	for n in [2, 3, 4]:
@@ -432,8 +367,6 @@ func _layers() -> void:
 	_heavy_drill()
 
 
-# Class V: the heavy drill rides the layer's Pod > WeaponRing, which hero_assets reparents under
-# the base ring, so it yaws with the aim and its lens face stays on DrillTip.
 func _heavy_drill() -> void:
 	var path := LAYER % 5
 	var layer := _load(path)
@@ -467,7 +400,6 @@ func _heavy_drill() -> void:
 		"%d shoulder planes (want %d), lens face %.3f m across" % [levels.size(), HEAVY_STEPS + 1, across])
 	_t.check("c5 drill inside the sweep band the panels keep out of", outside == 0, "%d vertices outside the band" % outside)
 	layer.queue_free()
-	# Fitted as the game fits it: class V, the ring yawed 30 degrees to the aim.
 	var hook := HeroAssets.new()
 	root.add_child(hook)
 	var ball := Node3D.new()
@@ -506,8 +438,6 @@ func _heavy_drill() -> void:
 	ball.free()
 	hook.free()
 
-
-# --- the rig (unchanged) ---------------------------------------------------------------------------
 
 func _check_rig() -> void:
 	var rig := _load(RIG)

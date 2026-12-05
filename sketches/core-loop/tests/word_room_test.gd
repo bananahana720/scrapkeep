@@ -1,18 +1,5 @@
 extends SceneTree
 
-# Sound words and damage numbers keep off what the player must read (PF-26). One module owns the
-# list, player_fx; the HUD, the flourish player and the screens join the group word_keep_clear and
-# answer keep_clear_rects(). Checks:
-#   a  a player word aimed at the screen centre, ball still, is held or clear of the reticle
-#   b  a machine KLANG over the centre is refused or drawn clear of the reticle
-#   c  a node in the group around (0.70, 0.32): bowl_handoff's HONK is not visible over it
-#   d  a flourish word aimed at the victory title is not drawn over it
-#   e  a stamped word then a paused tree: after 2 frames no player_fx word shows
-#   f  three damage numbers on one point: their start rects meet neither each other, nor the
-#      reticle, nor a planted tag rect
-#   g  two player words alive, 0.35 s apart: a machine candy word is refused (budget 2)
-#   h  positive control: the same calls aimed at clear screen all draw
-# Evidence limit: headless rules and rectangles, not how a fight reads.
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
@@ -29,7 +16,6 @@ var _cam: Camera3D
 var _view := Vector2.ZERO
 
 
-# A stand-in for a gate sign, a tag or any other member of the group.
 class Plate extends Node:
 	var rects: Array[Rect2] = []
 
@@ -50,7 +36,6 @@ func _frames(n: int) -> void:
 		await process_frame
 
 
-# Every word pool empty and the gaps open, so a check starts from nothing.
 func _reset() -> void:
 	_fx._last_word = -1.0e9
 	_fx._word_seen.clear()
@@ -64,7 +49,6 @@ func _reset() -> void:
 	_fl.stop_all()
 
 
-# Runs `pieces` as a row so several start in one frame (the rows' own times are fixed constants).
 func _force_row(pieces: Array, anchors := {}) -> void:
 	_fl.play("bowl_handoff", 1, {}, "short")
 	_fl.stop_all()
@@ -99,7 +83,6 @@ func _reticle() -> Rect2:
 	return Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
 
 
-# The screen rects of the player_fx words showing now (the layout _word_rect gives the placement rule).
 func _player_rects() -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	for w in _fx._words:
@@ -108,7 +91,6 @@ func _player_rects() -> Array[Rect2]:
 	return out
 
 
-# The screen rect a machine word's label covers.
 func _machine_rect(slot: Dictionary) -> Rect2:
 	var label: Label3D = slot["node"]
 	var at := label.global_position
@@ -133,7 +115,6 @@ func _any_meets(rects: Array[Rect2], r: Rect2) -> bool:
 	return false
 
 
-# The rect each live damage number starts from, read off path_rects (the bottom line of each).
 func _starts(layer) -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	var shown: Array = layer.shown()
@@ -161,7 +142,6 @@ func _run() -> void:
 	await _frames(3)
 	t.check("setup: a camera, a viewport and three stampers", _cam != null and _view.x > 0.0 and _fx != null and _mfx != null and _fl != null)
 
-	# a: a player word at the centre, ball still
 	_reset()
 	var held_before: int = _fx.spawned.get("held_keep", 0)
 	var stamped: bool = _fx.word("smash", _world(Vector2(0.5, 0.5) + Vector2(10.0, 0.0) / _view))
@@ -170,7 +150,6 @@ func _run() -> void:
 	t.check("a: a player word at the centre is drawn clear of the reticle, or held because the keep list covers it (stamped %s, %d on screen, %d held by keep)" % [stamped, rects.size(), held_keep],
 		(stamped and rects.size() == 1 and not _any_meets(rects, _reticle())) or (not stamped and rects.is_empty() and held_keep == 1))
 
-	# b: a machine KLANG at the centre
 	_reset()
 	var centre_at := _world(Vector2(0.5, 0.5))
 	var no_spot: bool = _mfx._free_spot(_fx, 100.0, centre_at, 1.0) == null
@@ -179,7 +158,6 @@ func _run() -> void:
 	t.check("b: a machine KLANG at the centre is drawn clear of the reticle, or refused because no spot is free (stamped %s, no free spot %s, %d on screen)" % [klang, no_spot, machine.size()],
 		(klang and machine.size() == 1 and not _any_meets(machine, _reticle())) or (not klang and no_spot and machine.is_empty()))
 
-	# b2: a member without keep_clear_rects() cannot break the list (a bad member, not a crash)
 	_reset()
 	var odd := Node.new()
 	odd.add_to_group("word_keep_clear")
@@ -188,7 +166,6 @@ func _run() -> void:
 	t.check("b: a group member without keep_clear_rects() leaves a word on clear screen drawn", _fx.word("smash", _world(Vector2(0.2, 0.45))) and _player_rects().size() == 1)
 	odd.remove_from_group("word_keep_clear")
 	odd.queue_free()
-	# b3: the list is read again when a member says its rects changed within the frame
 	_reset()
 	var late := Plate.new()
 	late.add_to_group("word_keep_clear")
@@ -206,7 +183,6 @@ func _run() -> void:
 	late.queue_free()
 	await _frames(1)
 
-	# c: a member of the group around (0.70, 0.32)
 	_reset()
 	var plate := Plate.new()
 	plate.rects = [Rect2(_view * Vector2(0.58, 0.26), _view * Vector2(0.24, 0.12))]
@@ -227,7 +203,6 @@ func _run() -> void:
 	plate.queue_free()
 	_reset()
 
-	# d: a flourish word aimed over the victory title
 	_game.flow.victory_veil = 0.0
 	_game.screens._on_flow_changed("victory")
 	await _frames(40)
@@ -254,7 +229,6 @@ func _run() -> void:
 	bare.queue_free()
 	await _frames(3)
 
-	# e: pause hides the words only
 	_reset()
 	var spot := _world(Vector2(0.2, 0.45))
 	t.check("e: a word stamps before the pause", _fx.word("heft_up", spot))
@@ -277,7 +251,6 @@ func _run() -> void:
 	t.check("e: the word shows again with its remaining life, not restarted, not gone (t %f from %f, visible %s)" % [live_word["t"], life_before, live_word["node"].is_visible_in_tree()],
 		live_word["node"].is_visible_in_tree() and live_word["t"] >= life_before and live_word["t"] < 1.0)
 
-	# f: three numbers on one point
 	var layer = _game.hud.damage_numbers
 	var real_off: Callable = layer.get("keep_off")
 	layer.clear()
@@ -297,7 +270,6 @@ func _run() -> void:
 				clash += 1
 	t.check("f: three numbers on one point show three start rects (%d)" % starts.size(), starts.size() == 3)
 	t.check("f: their start rects meet no other number, the reticle or the planted tag (%d meetings: %s)" % [clash, starts], clash == 0)
-	# f2: the ball beside the ring: a number pushed off the reticle does not land on the ball
 	layer.clear()
 	var ball := Rect2(_reticle().end + Vector2(0.0, -30.0), Vector2(120.0, 120.0))
 	layer.set("keep_off", func() -> Dictionary: return {"ring": [_reticle(), ball], "tags": []})
@@ -305,7 +277,6 @@ func _run() -> void:
 	var on_ball := _starts(layer)
 	t.check("f: a number at the reticle is pushed clear of the ring and of the ball beside it (%s)" % [on_ball],
 		on_ball.size() == 1 and not on_ball[0].intersects(_reticle()) and not on_ball[0].intersects(ball))
-	# f3: a tag above the number is not crossed by its rise
 	layer.clear()
 	var high_tag := Rect2(_view * Vector2(0.3, 0.3), Vector2(100.0, 24.0))
 	layer.set("keep_off", func() -> Dictionary: return {"ring": [], "tags": [high_tag]})
@@ -313,7 +284,6 @@ func _run() -> void:
 	var low := _starts(layer)
 	var rise := Rect2(low[0].position - Vector2(0.0, DamageNumbers.RISE), low[0].size + Vector2(0.0, DamageNumbers.RISE)) if low.size() == 1 else Rect2()
 	t.check("f: a number's whole rise misses the tag above it (rise %s, tag %s)" % [rise, high_tag], low.size() == 1 and not rise.intersects(high_tag))
-	# f4: the push is bounded: a wall of rects cannot move a number past MAX_PUSHES widths
 	layer.clear()
 	var wall: Array = []
 	for i in 8:
@@ -339,7 +309,6 @@ func _run() -> void:
 	var kept: Array = layer.shown().map(func(n): return n["key"])
 	t.check("f: one big number and four small ones, the big one survives (%s)" % [kept], layer.visible_count() == 4 and "big" in kept)
 	layer.clear()
-	# f6: the cap, a new number always shows; damage dealt and taken count apart
 	layer.set("keep_off", Callable())
 	layer.clear()
 	for i in 4:
@@ -354,7 +323,6 @@ func _run() -> void:
 	layer.add("hurt", 1.0, Vector2(1200.0, 500.0), "kinetic", "monster")
 	t.check("f: four dealt numbers and a taken one all show (%d)" % layer.visible_count(), layer.visible_count() == 5)
 	layer.clear()
-	# f7: a tag close on the reticle's right: three numbers on the centre, none ends inside the ring
 	var side_ball := Rect2(_reticle().end - Vector2(0.0, 40.0), Vector2(60.0, 120.0))
 	var near_tag := Rect2(side_ball.end.x, side_ball.position.y - 30.0, 50.0, 180.0)
 	layer.set("keep_off", func() -> Dictionary: return {"ring": [_reticle(), side_ball], "tags": [near_tag]})
@@ -367,7 +335,6 @@ func _run() -> void:
 			inside += 1
 	t.check("f: with a tag close on the reticle's right no number of three ends inside the ring or the ball (%d inside of %d)" % [inside, layer.visible_count()], layer.visible_count() == 3 and inside == 0)
 	layer.clear()
-	# f8: through the HUD's own keep-off hook, a real reticle and a real ball
 	layer.set("keep_off", real_off)
 	var real_ring: Rect2 = _game.hud.reticle.rect()
 	var real_ball: Rect2 = _game.hud._ball_rect()
@@ -377,7 +344,6 @@ func _run() -> void:
 	t.check("f: through the HUD's real hook a number at the centre misses the real reticle and ball (%s)" % [real_start],
 		real_start.size() == 1 and not real_start[0].intersects(real_ring) and not real_start[0].intersects(real_ball))
 	layer.clear()
-	# f5: a hidden reticle has no rect
 	var ret = _game.hud.reticle
 	var was_visible: bool = ret.visible
 	ret.visible = false
@@ -385,7 +351,6 @@ func _run() -> void:
 	ret.visible = was_visible
 	t.check("f: a hidden reticle reports an empty rect (%s)" % hidden_rect, not hidden_rect.has_area())
 
-	# g: the budget
 	_reset()
 	var one: bool = _fx.word("smash", _world(Vector2(0.2, 0.45)))
 	_fx._last_word -= 0.5
@@ -412,7 +377,6 @@ func _run() -> void:
 	var freed: bool = _fx.word("heft_up", _world(Vector2(0.2, 0.62)))
 	t.check("g: control, the same player word draws once the machine word is gone (stamped %s)" % freed, freed and _fx.words_alive() == 2)
 
-	# h: positive control
 	_reset()
 	var pa: bool = _fx.word("smash", _world(Vector2(0.2, 0.45)))
 	var ma: bool = _mfx.word("KLANG", _world(Vector2(0.8, 0.45)), Palette.BRASS)
@@ -428,7 +392,6 @@ func _run() -> void:
 	t.check("h: a lone number is not moved (start rect centred on its point)", lone.size() == 1 and absf(lone[0].get_center().x - _view.x * 0.8) < 1.0)
 
 	await _frames(1)
-	# i: a word that starts with a stamp of its own row, in the same frame or after it
 	_reset()
 	var word_piece := {"kind": "sfx_word", "at": 0.0, "for": 0.8, "text": "FWOOMP", "at_share": Vector2(0.5, 0.40)}
 	var stamp_piece := {"kind": "stamp", "at": 0.0, "for": 0.9, "text": "ROUTED", "colour": "AMBER", "slot": "centre"}
@@ -442,14 +405,12 @@ func _run() -> void:
 			meets += 1
 	t.check("i: the row's stamp is live (%d)" % ss.size(), ss.size() == 1)
 	t.check("i: a word starting in the same frame as its stamp is clear of it or was refused for it (%d words, %d over)" % [sw.size(), meets], meets == 0)
-	# Control: the same word with no stamp is placed, so the check above did not pass on an empty list.
 	_fl.stop_all()
 	_force_row([word_piece.duplicate()])
 	_fl.advance(0.0)
 	var lone_word := _kind_nodes("sfx_word")
 	t.check("i: control, the same word with no stamp is placed (%d)" % lone_word.size(), lone_word.size() == 1)
 	_fl.stop_all()
-	# The real brindle_rout row: FWOOMP at 0.0, ROUTED later; the stamp carries the fact, so the word yields.
 	var real: Array = Rows.resolve("brindle_rout", true, 1)
 	var stamp_at: float = real.filter(func(pc): return pc["kind"] == "stamp")[0]["at"]
 	var scooter := Node3D.new()
@@ -469,7 +430,6 @@ func _run() -> void:
 			yielded = false
 	t.check("i: the real row's stamp starts and no visible word meets it (%d stamps, %d words)" % [stamp_now.size(), word_now.size()], stamp_now.size() == 1 and yielded)
 	_fl.stop_all()
-	# The real row with both at 0.0.
 	var both: Array = real.duplicate(true)
 	for pc in both:
 		pc["at"] = 0.0
@@ -484,7 +444,6 @@ func _run() -> void:
 	t.check("i: the real row with both at 0.0 puts the stamp up and no word over it (%d stamps, %d words, %d over)" % [b_stamp.size(), b_word.size(), b_meets], b_stamp.size() == 1 and b_meets == 0)
 	_fl.stop_all()
 	scooter.queue_free()
-	# A word forced to meet a later stamp is hidden at once, whatever the real row's spots allow.
 	_force_row([{"kind": "sfx_word", "at": 0.0, "for": 2.0, "text": "FWOOMP", "at_share": Vector2(0.5, 0.40)},
 		{"kind": "stamp", "at": 0.5, "for": 1.0, "text": "ROUTED", "colour": "AMBER", "slot": "centre"}])
 	_fl.advance(0.0)
@@ -497,7 +456,6 @@ func _run() -> void:
 		pre.size() == 1 and overlapped and (post_word.is_empty() or not post_word[0].visible))
 	_fl.stop_all()
 
-	# Cost: rect tests per placement
 	_reset()
 	var before: int = _tests()
 	_fx.word("smash", _world(Vector2(0.2, 0.45)))

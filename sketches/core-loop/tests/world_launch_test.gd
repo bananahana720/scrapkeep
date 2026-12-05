@@ -4,15 +4,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Launch := preload("res://src/world/launch.gd")
 
-# The stage exit through the real flow, once: roll through a gate, ride the launch
-# rail, enter the next stage from above and land on its hill. The ball's horizontal
-# speed is measured before the gate, all through the flight, at the stage entry, at
-# touchdown and half a second after. It may lose no more than 15% anywhere; a gain is
-# a gift (the rail pushing a slow ball up to cruise, the landing hill), but the flight
-# never runs faster than the launch it was given. The landing pad must mark where the
-# ball actually comes down. The measurement ends at boss entry: a launch into the boss
-# is no stage-to-stage launch, and a gun-only ball never ends a posture fight.
-
 const BEACON_SECONDS := 0.6
 const APPROACH := 16.0
 const APPROACH_SPEED := 21.0
@@ -20,7 +11,6 @@ const TOLERANCE := 0.15
 const ROLL_ON := 45
 const PAD_TOLERANCE := 6.0
 const TICK_LIMIT := 90 * 60
-# a wide table is sampled twice, a narrow one at every stage-to-stage launch it has
 const LAUNCH_SAMPLE := 2
 
 var _game

@@ -7,22 +7,8 @@ const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const TreeProblems := preload("res://tests/support/tree_problems.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
-# Unit G of the world-one build systems (BUILD-SYSTEMS.md): --world-one-builds=on gives every
-# pilot a two-depth tree. A scripted run through Brindle (stage 1 clear, stage 2, stage 3, the
-# bay skipped, the bay boarded twice, stage retries) receives exactly two offers, none while
-# the ball is airborne, and the second pair is always the children of the first pick. Flag off
-# the same script gets the base four offers, delivered at once even in the air. The hot-wired
-# flags are registered and independent, and their effects are not built here.
-#
-# Evidence limit: the run is a fixture on the real Game, its stage clears are bus emissions
-# and the airborne ball is a state flag; nothing here says the pick screen feels calm in play.
-
-# What base game.gd offers for this script (measured on the base commit): the start, stage 1 and
-# stage 2 each open a pair; stage 3 re-offers the still-unpicked depth 3.
 const BASE_OFFER_DEPTHS := [1, 2, 3, 3]
 
-# Preserve the legacy three-stage rule on a double using surviving maps.
-# 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -111,8 +97,6 @@ func _pair(tree) -> Array:
 	return tree.offered(tree.class_id, depth).map(func(n): return n["id"])
 
 
-# The whole of world one for one pilot, calm: depth 1 at the start, stage 1's clear with the
-# bay skipped, a retry and a bay boarded twice, then stages 2 and 3 with more retries.
 func _brindle_run(index: int, on: bool) -> void:
 	var def = ClassDef.all()[index]
 	_new_run(index, on)
@@ -130,7 +114,6 @@ func _brindle_run(index: int, on: bool) -> void:
 		"stage 1 clear (bay skipped) offers depth 2: %s" % [second])
 	var expected: Array = UpgradeTree.children_of(UpgradeTree.index_of(def.id, first[0], on)).map(func(i): return UpgradeTree.nodes(def.id, on)[i]["id"])
 	_check(label + " parents stable", second == expected, "depth-2 pair %s are the children of %s" % [second, first[0]])
-	# Boarding the bay after a skipped clear, and a retry, must not offer again or change the pair.
 	world._open_pick(1)
 	_game.flow.retry_stage()
 	world._open_pick(1)
@@ -141,7 +124,6 @@ func _brindle_run(index: int, on: bool) -> void:
 		_game.events.stage_cleared.emit(stage)
 		world._open_pick(stage)
 		_game.flow.retry_stage()
-	# Land the ball so anything queued while airborne would be delivered before the count.
 	_game.player.state.grounded = true
 	world._physics_process(0.0)
 	if on:
@@ -154,8 +136,6 @@ func _brindle_run(index: int, on: bool) -> void:
 		print("TRACE %s offers %s" % [label, depths])
 
 
-# A pick that falls due while the ball is airborne is held until it lands (flag on) and opens
-# at once as before (flag off).
 func _air_delivery(on: bool) -> void:
 	_new_run(0, on)
 	var tree = _game.player.tree
@@ -176,8 +156,6 @@ func _air_delivery(on: bool) -> void:
 		print("TRACE airborne off during %d" % during)
 
 
-# The tree itself holds the allowance at two however often a checkpoint is asked for, so a
-# caller other than world.gd cannot open a third pick.
 func _allowance() -> void:
 	var def = ClassDef.all()[0]
 	var tree := UpgradeTree.new()

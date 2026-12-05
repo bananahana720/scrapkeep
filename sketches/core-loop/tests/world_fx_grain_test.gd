@@ -1,10 +1,5 @@
 extends SceneTree
 
-# Run grain and the ball's wake (WORLD-FX.md, Specs.GRAIN, world_fx_grain.gd; unit 14, principle 21):
-# a run's seed rolls each effect's dials, the same seed gives the same look, another seed a different
-# one, no roll ever raises a particle count, and re-rolling a kept emitter never compounds. The wake
-# throws spray only while the ball rolls through water, splashes once on a fast entry, and rests on
-# menus. Headless simulates no particles, so this pins configuration and the emitting flags.
 const T := preload("res://tests/support/t.gd")
 const Specs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const Kit := preload("res://src/presentation/world_fx/world_fx_kit.gd")
@@ -165,13 +160,10 @@ func _wake() -> void:
 
 
 class FakeSurface:
-	# A wash falling 0.1 m per metre east, with nothing west of x = -60.
 	func height(p: Vector2) -> float:
 		return -INF if p.x < -60.0 else -0.1 * p.x
 
 
-# Flood foam (natural.gd): pieces along the footprint's long axis, each on its own surface height,
-# fitted to its piece, thick while the water climbs, hidden over no surface and on drained water.
 func _foam() -> void:
 	var natural: Node3D = Natural.new()
 	root.add_child(natural)

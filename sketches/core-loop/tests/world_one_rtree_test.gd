@@ -11,26 +11,6 @@ const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const WearTrail := preload("res://src/combat/wear_trail.gd")
 const WorldOneCards := preload("res://src/core/trees/world_one_cards.gd")
 
-# Rivet's world-one kit (BUILD-SYSTEMS.md, ### Rivet), R1 to R6, and Run and Gun's wear trail.
-#   - Flag on: Rivet is offered R1 and R2 at depth 1 and the right children at depth 2; the cards
-#     show Codex's lines for R1 to R5; R6 keeps its own effect line because Codex's line promises
-#     the Riveted Shell cancellation, which needs hot-wired part H1 (not built).
-#   - Each retained effect: R1 two bolts at 0.6 with at least 3 degrees of spread; R2 the
-#     half-scale sprint-start blast with its 1 s gap; R3 one 6 m chain at 0.9; R4 half sprint
-#     drain while firing (driven through the real sprint step); R5 sprint punch 1.5, no enemy
-#     rebound, walls still colliding; R6 one extra sprint charge.
-#   - The trail (--world-one-builds=on, --wear=on, R4): one patch per whole unit of wear, at 14
-#     damage, 1 m radius (from the hull), 2 s life, six live, one hit per enemy per 0.5 s across
-#     all patches, only on ground the ball is on, no enemy_struck (so no item), no patch from a
-#     patch. Wear off, or the flag off, or a build without R4: no patches.
-#   - Flag off: Rivet's tree, drain and cards match base.
-#   - The three identities: running gunner R1 to R3 or R4, bowling bruiser R2 to R5, hit-and-run
-#     bruiser R2 to R6.
-#
-# Evidence limit: a fixture on the real Game; nothing here says the trail reads well on screen or
-# that the paths feel different. The trail's visuals and sputter are not asserted beyond the
-# signal that carries them.
-
 const BASE_EFFECT := {
 	"r_gunline": "The laser fires twin bolts",
 	"r_juggernaut": "Starting a sprint blasts machines back",
@@ -125,7 +105,6 @@ func _rivet() -> void:
 	_game.events.enemy_killed.connect(func(_k, _a, _s): _kills += 1)
 
 
-# A fresh Rivet tree holding exactly these picks (two depths, as the profile allows).
 func _take(picks: Array) -> bool:
 	var tree = _player.tree
 	tree.reset(CLASS)
@@ -139,7 +118,6 @@ func _take(picks: Array) -> bool:
 	return ok
 
 
-# Like _take without the world-one depth cap, for a node the pilot's two depths never reach.
 func _take_deep(picks: Array) -> void:
 	var tree = _player.tree
 	tree.reset(CLASS)
@@ -189,34 +167,27 @@ func _retained() -> void:
 	_take([])
 	var base := _pattern()
 	var base_charges: int = _player.abilities.slot(AbilityState.MOVEMENT).max_charges
-	# Depth 1 left (r_fan_hammer): 12 light rounds, 0.10 s floor, fan = true.
 	_take(["r_fan_hammer"])
 	var p := _pattern()
 	_check("Fan the Hammer pattern", p.mag == base.mag * 2 and p.fan and is_equal_approx(p.damage, base.damage * 0.5) and is_equal_approx(p.floor_s, base.floor_s * 0.5),
 		"mag %d (base %d), fan %s, damage %.2f, floor %.2f" % [p.mag, base.mag, p.fan, p.damage, p.floor_s])
-	# Depth 1 right (r_big_iron): 2 piercing shells, 3x knock, breaks props.
 	_take(["r_big_iron"])
 	p = _pattern()
 	_check("Big Iron pattern", p.mag == 2 and p.pierce == base.pierce + 1 and p.breaks_props and is_equal_approx(p.damage, base.damage * 2.4) and is_equal_approx(p.floor_s, base.floor_s * 3.0),
 		"mag %d, pierce %d, breaks_props %s, damage %.2f, floor %.2f" % [p.mag, p.pierce, p.breaks_props, p.damage, p.floor_s])
-	# Moved Depth 2 under Fan the Hammer: R1 twin bolts at 0.6 of Fan's damage, at least 3 degrees spread.
 	_take(["r_fan_hammer", "r_gunline"])
 	p = _pattern()
 	_check("R1 moved under Fan the Hammer: twin bolts", p.count == base.count + 1 and p.count == 2 and is_equal_approx(p.damage, base.damage * 0.5 * 0.6) and p.spread_deg >= 3.0,
 		"count %d (base %d), damage %.2f (base %.2f), spread %.1f" % [p.count, base.count, p.damage, base.damage, p.spread_deg])
-	# Moved Depth 2 under Big Iron: R2 half-scale start blast, 1 s gap.
 	_take(["r_big_iron", "r_juggernaut"])
 	var blast := _procs_of("blast")
 	_check("R2 moved under Big Iron: start blast", blast.size() == 1 and blast[0]["on"] == "sprint_started" and is_equal_approx(blast[0]["scale"], 0.5) and is_equal_approx(blast[0]["gap"], 1.0),
 		"%s" % [blast])
-	# R4 under Fan the Hammer: half drain knob.
 	_take(["r_fan_hammer", "r_run_gun"])
 	_check("R4 half drain knob", is_equal_approx(_player.tree.knob("sprint_fire_drain"), 0.5), "knob %s" % _player.tree.knob("sprint_fire_drain"))
-	# R6 under Big Iron: one extra sprint charge.
 	_take(["r_big_iron", "r_second_wind"])
 	var charges: int = _player.abilities.slot(AbilityState.MOVEMENT).max_charges
 	_check("R6 one extra sprint charge", charges == base_charges + 1, "%d charges, base %d" % [charges, base_charges])
-	# Gunline/Run and Gun and Juggernaut/Second Wind are exclusive.
 	_take(["r_fan_hammer", "r_gunline"])
 	var third: bool = _player.tree.pick("r_run_gun")
 	_take(["r_big_iron", "r_juggernaut"])
@@ -228,7 +199,6 @@ func _procs_of(action: String) -> Array:
 	return _player.tree.procs().filter(func(r): return r["do"] == action)
 
 
-# Sprint drain through the real sprint step: firing halves it, not firing does not.
 func _drain_of(fire: bool) -> float:
 	var kit = _player.kit
 	kit.set_on(Augments.SPRINT, true)
@@ -238,8 +208,6 @@ func _drain_of(fire: bool) -> float:
 	intent.fire_held = fire
 	intent.movement_held = true
 	var b := Body.new()
-	# 2026-10-09 BUGFIX-MOVEMENT F001 gave _sprint an aim basis (the kick follows the roll, the aim when still);
-	# this drain check measures stamina, not direction, so the identity aim keeps the old reading.
 	Augments._sprint(kit, _player.state, _game.ctx.tuning, intent, Basis.IDENTITY, b, 0.5)
 	var used: float = 2.0 - kit.sprint_left
 	kit.sprinting = false
@@ -257,8 +225,6 @@ func _drain() -> void:
 		"firing %.3f (base %.3f), not firing %.3f" % [fire, base_fire, still])
 
 
-# R5 through the real rebound test (base tree, flag off): a heavy enemy rebounds a sprinting ball
-# at base and not with Ram Fins; walls are not read by the knob (one reader, the enemy test).
 func _ram() -> void:
 	_flag(false)
 	var enemy: Node3D = _combat.spawn_enemy("chaser", _player.ball_position() + Vector3(4.0, 0.0, 4.0))
@@ -277,8 +243,6 @@ func _ram() -> void:
 	enemy.queue_free()
 
 
-# --- The trail ----------------------------------------------------------------------
-
 func _armed(picks: Array, wear: bool, flag := true) -> void:
 	_flag(flag)
 	_game.ctx.tuning.set_option("scrap_mode", "armor")
@@ -293,7 +257,6 @@ func _armed(picks: Array, wear: bool, flag := true) -> void:
 	_player.state.grounded = true
 
 
-# Wear `units` whole units off the ball through the real wear step.
 func _wear(units: int) -> void:
 	var cruise: float = _game.ctx.tuning.f("cruise")
 	_game.run.wear_step(units / (_game.run.WEAR_PER_MINUTE / 60.0) + 0.001, cruise, cruise, true)
@@ -313,7 +276,6 @@ func _drop(e: Node3D) -> void:
 
 func _trail_checks() -> void:
 	var r4 := ["r_fan_hammer", "r_run_gun"]
-	# One patch per whole unit of wear, on the ball's own ground.
 	_armed(r4, true)
 	var heard := []
 	_trail.patched.connect(func(at): heard.append(at))
@@ -326,16 +288,13 @@ func _trail_checks() -> void:
 		on_path = on_path and patch["at"].is_equal_approx(_combat.floor_at(ball)) and ball.y - patch["at"].y <= WearTrail.FLOOR_REACH and patch["at"].y < ball.y
 	_check("one patch per unit of wear, one sputter each", lost == 3.0 and _trail.patches.size() == 3 and heard.size() == 3 and on_path,
 		"%.0f units worn, %d patches, %d sputters, on the ball's ground %s" % [lost, _trail.patches.size(), heard.size(), on_path])
-	# Cap of six, oldest retired.
 	_armed(r4, true)
 	_wear(9)
 	_check("at most six live", _trail.patches.size() == 6 and WearTrail.MAX_LIVE == 6, "%d live after nine units" % _trail.patches.size())
-	# Airborne wear leaves nothing; ground far below leaves nothing.
 	_armed(r4, true)
 	_player.state.grounded = false
 	_wear(2)
 	_check("airborne wear makes no patch", _trail.patches.is_empty(), "%d patches" % _trail.patches.size())
-	# Ground more than FLOOR_REACH below the ball: nothing.
 	_player.state.grounded = true
 	var real_floor: Callable = _trail._floor_at
 	_trail._floor_at = func(at: Vector3) -> Vector3: return Vector3(at.x, at.y - WearTrail.FLOOR_REACH - 1.0, at.z)
@@ -343,7 +302,6 @@ func _trail_checks() -> void:
 	_check("ground far below makes no patch", _trail.patches.is_empty(), "%d patches with the floor %.1f m below" % [_trail.patches.size(), WearTrail.FLOOR_REACH + 1.0])
 	_trail._floor_at = real_floor
 	_player.state.grounded = true
-	# Damage and radius: 14 inside the hull reach, nothing outside it.
 	_armed(r4, true)
 	_wear(1)
 	var near := _foe(0.6)
@@ -360,14 +318,12 @@ func _trail_checks() -> void:
 	_check("no item proc, no patch from a patch, no water", _struck == 0 and _trail.patches.size() == live_before and _game.run.metrics["wear_loss"] == wear_before and not _trail_source_touches_procs(),
 		"%d enemy_struck, %d patches (was %d), wear unchanged" % [_struck, _trail.patches.size(), live_before])
 	_check("no kill event from a trail hit", _kills == 0, "%d enemy_killed" % _kills)
-	# A patch deals its full 14 to a 30 hp enemy.
 	_armed(r4, true)
 	_wear(1)
 	var mid := _foe(0.6, 30.0)
 	_trail.step(0.05, [mid])
 	_check("a patch deals 14 to a 30 hp enemy", is_equal_approx(mid.hp, 16.0) and is_instance_valid(mid) and mid.last_damage_source == "", "hp %.1f, source '%s'" % [mid.hp, mid.last_damage_source])
 	_drop(mid)
-	# A patch kills a 10 hp enemy: scrap and run.kills count it, no item, shrapnel or Rampage sees it.
 	var build = _game.ctx.get_meta("build")
 	var refunds := [0]
 	_combat._actions["refund_move"] = func(_s: float): refunds[0] += 1
@@ -395,7 +351,6 @@ func _trail_checks() -> void:
 	_check("spark kill posts no ON_KILL", build.bus.pending.size() == pending_before, "%d pending (was %d)" % [build.bus.pending.size(), pending_before])
 	_check("spark kill records no shrapnel_bloom kill", build._kills.size() == bloom_before, "%d kills recorded (was %d)" % [build._kills.size(), bloom_before])
 	_check("flag clear after the emit", not _game.run.last_kill_triggerless, "last_kill_triggerless %s" % _game.run.last_kill_triggerless)
-	# A hazard kill (HazardHits.strike) is credited the same way: it counts and drops, and runs no on-kill effect.
 	var hazard_foe := _foe(0.6, 10.0)
 	_kills = 0
 	kills_before = _game.run.kills
@@ -410,13 +365,11 @@ func _trail_checks() -> void:
 	_check("hazard kill posts no ON_KILL", build.bus.pending.size() == pending_before, "%d pending (was %d)" % [build.bus.pending.size(), pending_before])
 	if is_instance_valid(hazard_foe):
 		_drop(hazard_foe)
-	# Rampage's refund rides the same gate: the patch kill above gave none, an ordinary kill does.
 	_check("spark kill gives no Rampage refund", refunds[0] == 0 and not _procs_of("refund_move").is_empty(), "%d refunds, %d rampage procs" % [refunds[0], _procs_of("refund_move").size()])
 	var refunds_spark: int = refunds[0]
 	_combat._proc_ready.clear()
 	_game.run.record_kill("chaser", _player.ball_position(), 3)
 	_check("ordinary kill gives the Rampage refund", refunds[0] == refunds_spark + 1, "%d refunds" % (refunds[0] - refunds_spark))
-	# M0 ledger: the kill above removed 10 of a 14 patch; the ledger counts the HP removed, not 14.
 	var led: Dictionary = _combat.delivered_damage()
 	var spark_gain: float = float(led["by_action"].get("spark", 0.0)) - spark_before
 	_check("trail damage lands in the delivered-damage ledger with the HP removed", is_equal_approx(spark_gain, 10.0) and is_equal_approx(float(led["overkill"]) - over_before, 4.0) and float(led["by_source"].get("persistent_actor", 0.0)) >= 10.0,
@@ -428,7 +381,6 @@ func _trail_checks() -> void:
 	_trail.step(0.05, [ledger_foe])
 	_check("a patch adds one ledger hit of 14", is_equal_approx(float(led["total"]) - total_before, 14.0) and int(led["hits"]) == hits_before + 1, "total +%.1f, hits +%d" % [float(led["total"]) - total_before, int(led["hits"]) - hits_before])
 	_drop(ledger_foe)
-	# A strike-sourced kill of a 10 hp enemy does the item, bloom, scrap and count.
 	_armed(r4, true)
 	var normal := _foe(0.6, 10.0)
 	build._last_strike_kind = "ram"
@@ -440,7 +392,6 @@ func _trail_checks() -> void:
 	_check("strike kill posts ON_KILL, bloom record, scrap and counts", build.bus.pending.size() > pending_before and build._kills.size() == bloom_before + 1 and build.scrap.count() > scrap_before and _game.run.kills == kills_before + 1,
 		"pending %d (was %d), bloom %d (was %d), scrap %d (was %d), run.kills +%d" % [build.bus.pending.size(), pending_before, build._kills.size(), bloom_before, build.scrap.count(), scrap_before, _game.run.kills - kills_before])
 	build.sheet.transformers.erase("shrapnel_bloom")
-	# One hit per enemy per 0.5 s across every patch.
 	_armed(r4, true)
 	_wear(3)
 	near.hp = 500.0
@@ -455,19 +406,16 @@ func _trail_checks() -> void:
 	_trail.step(0.1, [near])
 	_check("one hit per enemy per 0.5 s across patches", early == 1 and _trail.hits == 2 and is_equal_approx(500.0 - near.hp, 28.0),
 		"%d hit by 0.45 s, %d by 0.65 s with three patches on it, lost %.0f" % [early, _trail.hits, 500.0 - near.hp])
-	# Two seconds of life.
 	_armed(r4, true)
 	_wear(1)
 	_trail.step(1.9, [])
 	var alive_19: int = _trail.patches.size()
 	_trail.step(0.2, [])
 	_check("patch lives two seconds", alive_19 == 1 and _trail.patches.is_empty() and WearTrail.LIFE == 2.0, "%d at 1.9 s, %d at 2.1 s" % [alive_19, _trail.patches.size()])
-	# Wear off: the durability prototype's own gate, R4 makes no patches.
 	_armed(r4, false)
 	var worn: float = _game.run.metrics["wear_loss"]
 	_wear(3)
 	_check("wear off, no patches", _trail.patches.is_empty() and _game.run.metrics["wear_loss"] == worn, "%d patches, wear %s" % [_trail.patches.size(), _game.run.metrics["wear_loss"] - worn])
-	# A build without R4 makes none.
 	_armed(["r_fan_hammer", "r_gunline"], true)
 	_wear(3)
 	_check("no R4, no patches", _trail.patches.is_empty() and _game.run.metrics["wear_loss"] >= 3.0, "%d patches, wear %s" % [_trail.patches.size(), _game.run.metrics["wear_loss"]])
@@ -485,7 +433,6 @@ func _trail_source_touches_procs() -> bool:
 
 
 func _flag_off() -> void:
-	# Flag off, wear on, R4: no patches, base drain, base cards.
 	_armed(["r_gunline", "r_run_gun"], true, false)
 	_wear(4)
 	_check("flag off makes no patches", _trail.patches.is_empty() and _game.run.metrics["wear_loss"] >= 4.0, "%d patches, wear %s" % [_trail.patches.size(), _game.run.metrics["wear_loss"]])
@@ -511,23 +458,19 @@ func _flag_off() -> void:
 func _identities() -> void:
 	_armed([], true)
 	var base_charges: int = _player.abilities.slot(AbilityState.MOVEMENT).max_charges
-	# Fan the Hammer + Gunline: 12-round fan firing twin bolts.
 	_armed(["r_fan_hammer", "r_gunline"], true)
 	var p := _pattern()
 	_check("identity fan gunline", p.fan and p.mag == 12 and p.count == 2 and _player.tree.path() == ["r_fan_hammer", "r_gunline"],
 		"fan %s, mag %d, count %d" % [p.fan, p.mag, p.count])
-	# Fan the Hammer + Run and Gun: 12-round fan, half drain, and a trail that appears with wear.
 	_armed(["r_fan_hammer", "r_run_gun"], true)
 	p = _pattern()
 	_wear(2)
 	_check("identity fan run and gun", p.fan and p.mag == 12 and is_equal_approx(_drain_of(true), 0.25) and _trail.patches.size() == 2,
 		"fan %s, mag %d, %d patches" % [p.fan, p.mag, _trail.patches.size()])
-	# Big Iron + Juggernaut: 2 piercing prop-breaking shells, blast on sprint start.
 	_armed(["r_big_iron", "r_juggernaut"], true)
 	p = _pattern()
 	_check("identity big iron juggernaut", p.mag == 2 and p.breaks_props and _procs_of("blast").size() == 1 and _player.tree.path() == ["r_big_iron", "r_juggernaut"],
 		"mag %d, breaks_props %s, blast procs %d" % [p.mag, p.breaks_props, _procs_of("blast").size()])
-	# Big Iron + Second Wind: 2 piercing prop-breaking shells, a second sprint charge.
 	_armed(["r_big_iron", "r_second_wind"], true)
 	p = _pattern()
 	var charges: int = _player.abilities.slot(AbilityState.MOVEMENT).max_charges

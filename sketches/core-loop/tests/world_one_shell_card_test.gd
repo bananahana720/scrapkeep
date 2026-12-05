@@ -5,10 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 
-# The S4, K5 and R6 pick cards under --world-one-builds=on. Their rows name the Riveted Shell
-# inversion, which build.gd's shell_air_factor() applies only with --hotwire-shell=on, so with
-# the shell unfitted a card must describe what the pick does alone and say nothing of fins.
-
 const CASES := [
 	["pylon_engineer", "s_static_flutter", "s_cannonball", "s_face_runner", "Kick off a wall to jump again.", "Kick off a wall to jump again. Steer sharper after each kick."],
 	["demolitions_caster", "k_keg", "k_ghost", "k_smoke_trail", "Glide cloaked.", "Glide cloaked. Steer sharper while you glide."],

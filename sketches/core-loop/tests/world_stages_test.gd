@@ -3,12 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Launch := preload("res://src/world/launch.gd")
 
-# Every default zone as built in the real scene: each spawn and beacon stands on solid,
-# level ground that the physics world agrees with; the Reach has different
-# ground from the Spillway; each opens on a landing hill that falls
-# away along its entry heading; each carries the momentum kit (pylon faces, grapple
-# posts); and every event ring sits on ground inside the playable floor.
-
 const PROBE_UP := 40.0
 const GRID := 20.0
 const DISTINCT_METRES := 5.0
@@ -86,12 +80,7 @@ func _check_stage(stage: int) -> void:
 			falls = false
 		last = h
 	var drop: float = terrain.height(spawn.x, spawn.z) - last
-	# The Spillway is the opening map: it has no landing hill and no momentum kit wherever its row sits.
 	var opening: bool = String(_game.ctx.stages.of(stage)["map"]) == String(_game.ctx.stages.of(1)["map"])
-	# 2026-10-04 (wave 9): the landing hill, momentum kit and event-ring checks are world one's
-	# grammar (gorge and reach). The Dig and the Highdraft have their own: breach plates, floor
-	# drops, barges and thermals, pinned by dig_zone_test, highdraft_zone_test and
-	# highdraft_lift_test. Here they get the spawn, beacon and heading checks only.
 	var world_one: bool = int(_game.ctx.stages.of(stage).get("world", 1)) == 1
 	if not world_one:
 		print("[skip] stage %d is a world %d map (%s): world-one hill, kit and ring checks do not apply" % [stage, int(_game.ctx.stages.of(stage).get("world", 1)), map.title])
@@ -156,8 +145,6 @@ func _check_stage(stage: int) -> void:
 
 
 func _check_distinct() -> void:
-	# World one's two zones. The Reach extends the Gorge's heightmap, so a gorge row next to a
-	# reach row differs by under a metre on this grid and is not compared here.
 	var pairs := [[1, 2]]
 	var detail := []
 	var ok := true

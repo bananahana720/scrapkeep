@@ -15,10 +15,6 @@ const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const T := preload("res://tests/support/t.gd")
 
-# E1-06 Rivet (Iron Sixes) & Sable (Tap-Spark / Hold-Arc) cadence, interruptions, proc
-# isolation, hold_auto data rollback, _sync_pattern mid-run refresh, pierce chip, Static
-# Discharge speed term, and BuffLedger combat rows (PILOT-CADENCE.md §§2–4, Ruling ek).
-
 const DT := 1.0 / 60.0
 
 var _t := T.new("weapon_cadence_test")
@@ -69,7 +65,6 @@ func _check_rivet_iron_sixes() -> void:
 	var drv := WeaponDriver.new()
 	drv.reset(pat)
 
-	# 1. Press acts on the next physics tick (< 100 ms); holding does not repeat.
 	var first: Array = drv.step(DT, _press_intent(true), Weapons.RAPID_LASER, pat, pat.rate)
 	_t.eq("Rivet press fires immediately on next physics tick", first.size(), 1)
 	_t.check("Rivet press latency is well under 100 ms", DT < 0.10, "%.4f s" % DT)
@@ -79,7 +74,6 @@ func _check_rivet_iron_sixes() -> void:
 		held_shots += drv.step(DT, _hold_intent(), Weapons.RAPID_LASER, pat, pat.rate).size()
 	_t.eq("Rivet held button fires once and waits", held_shots, 0)
 
-	# 2. Fire remaining 5 rounds (total 6) -> 6th starts 0.95 s reload immediately.
 	drv.reset(pat)
 	var fired := 0
 	for shot_i in 6:
@@ -94,32 +88,27 @@ func _check_rivet_iron_sixes() -> void:
 		bool(snap["reloading"]) and int(snap["chamber"]) == 0 and String(snap["window"]) == WeaponDriver.WINDOW_WAITING,
 		str(snap))
 
-	# 3. Single-press timing rule: pressing before 0.38 s spends the notch -> reloads plain at 0.95 s.
 	for _i in 12:
 		drv.step(DT, Intent.new(), Weapons.RAPID_LASER, pat, pat.rate)
 	var early: Array = drv.step(DT, _press_intent(), Weapons.RAPID_LASER, pat, pat.rate)
 	_t.eq("early press during reload fires nothing", early.size(), 0)
 	_t.eq("early press spends the reload notch", String(drv.state_snapshot()["window"]), WeaponDriver.WINDOW_SPENT)
-	# Advance into [0.38, 0.54] and press again: spent window cannot pay!
 	for _i in 14:
 		drv.step(DT, Intent.new(), Weapons.RAPID_LASER, pat, pat.rate)
 	var second_try: Array = drv.step(DT, _press_intent(), Weapons.RAPID_LASER, pat, pat.rate)
 	_t.eq("second press inside spent notch cannot pay", second_try.size(), 0)
 	_t.check("still reloading after spent notch", bool(drv.state_snapshot()["reloading"]), "")
-	# Finish 0.95 s reload -> plain cylinder restored.
 	for _i in 40:
 		drv.step(DT, Intent.new(), Weapons.RAPID_LASER, pat, pat.rate)
 	snap = drv.state_snapshot()
 	_t.check("plain reload finishes at 0.95 s with 6 plain rounds",
 		not bool(snap["reloading"]) and int(snap["chamber"]) == 6 and int(snap["hot"]) == 0, str(snap))
 
-	# 4. Sweet-spot notch hit: shuts cylinder, loads 6 hot rounds (1.2x), fires 1st immediately, 6th pierces.
 	for shot_i in 6:
 		drv.step(DT, _press_intent(), Weapons.RAPID_LASER, pat, pat.rate)
 		if shot_i < 5:
 			for _w in 12:
 				drv.step(DT, Intent.new(), Weapons.RAPID_LASER, pat, pat.rate)
-	# Step to ~0.42 s (inside [0.38, 0.54]).
 	for _i in 25:
 		drv.step(DT, Intent.new(), Weapons.RAPID_LASER, pat, pat.rate)
 	_t.check("notch is open at ~0.42 s", bool(drv.state_snapshot()["window_open"]), str(drv.state_snapshot()["reload_t"]))
@@ -136,10 +125,9 @@ func _check_rivet_iron_sixes() -> void:
 		pierce_flags.append(bool(out[0]["pierce"]) if not out.is_empty() else false)
 	_t.eq("only the 6th hot round pierces", pierce_flags, [false, false, false, false, false, true])
 
-	# 5. Input buffer (0.10 s): pressing 0.05 s before floor ends fires automatically on ready tick.
 	drv.reset(pat)
 	drv.step(DT, _press_intent(), Weapons.RAPID_LASER, pat, pat.rate)
-	for _i in 9: # 0.15 s elapsed, 0.05 s remaining (<= 0.10 s buffer)
+	for _i in 9:
 		drv.step(DT, Intent.new(), Weapons.RAPID_LASER, pat, pat.rate)
 	var early_buf: Array = drv.step(DT, _press_intent(), Weapons.RAPID_LASER, pat, pat.rate)
 	_t.eq("buffered press waits for floor", early_buf.size(), 0)
@@ -154,7 +142,6 @@ func _check_rivet_top_up_and_sprint_fan() -> void:
 	var pat: Resource = Weapons.base(Weapons.RAPID_LASER)
 	var drv := WeaponDriver.new()
 	drv.reset(pat)
-	# Empty cylinder -> reloading -> Skid/Line Drive ends reload immediately with plain rounds.
 	for shot_i in 6:
 		drv.step(DT, _press_intent(), Weapons.RAPID_LASER, pat, pat.rate)
 		if shot_i < 5:
@@ -166,8 +153,6 @@ func _check_rivet_top_up_and_sprint_fan() -> void:
 	_t.check("top_up_cylinder loads 6 plain rounds and clears reload",
 		not bool(snap["reloading"]) and int(snap["chamber"]) == 6 and int(snap["hot"]) == 0, str(snap))
 
-	# Hit notch (6 hot rounds, 1st fires -> 5 hot left), fire 3 more (2 hot left), then top up ->
-	# remaining 2 hot rounds fire FIRST (with 6th hot piercing), followed by 4 plain rounds!
 	for shot_i in 6:
 		drv.step(DT, _press_intent(), Weapons.RAPID_LASER, pat, pat.rate)
 		if shot_i < 5:
@@ -175,11 +160,11 @@ func _check_rivet_top_up_and_sprint_fan() -> void:
 				drv.step(DT, Intent.new(), Weapons.RAPID_LASER, pat, pat.rate)
 	for _i in 25:
 		drv.step(DT, Intent.new(), Weapons.RAPID_LASER, pat, pat.rate)
-	drv.step(DT, _press_intent(), Weapons.RAPID_LASER, pat, pat.rate) # hot #1
+	drv.step(DT, _press_intent(), Weapons.RAPID_LASER, pat, pat.rate)
 	for _i in 3:
 		for _w in 12:
 			drv.step(DT, Intent.new(), Weapons.RAPID_LASER, pat, pat.rate)
-		drv.step(DT, _press_intent(), Weapons.RAPID_LASER, pat, pat.rate) # hot #2, #3, #4
+		drv.step(DT, _press_intent(), Weapons.RAPID_LASER, pat, pat.rate)
 	_t.eq("before mid-cylinder top-up: 2 chamber, 2 hot", [int(drv.state_snapshot()["chamber"]), int(drv.state_snapshot()["hot"])], [2, 2])
 	drv.top_up_cylinder()
 	_t.eq("after mid-cylinder top-up: 6 chamber, 2 hot ahead of 4 plain", [int(drv.state_snapshot()["chamber"]), int(drv.state_snapshot()["hot"])], [6, 2])
@@ -194,12 +179,11 @@ func _check_rivet_top_up_and_sprint_fan() -> void:
 	_t.eq("hot rounds fire ahead of topped-up plain rounds", hot_seq, [true, true, false, false, false, false])
 	_t.eq("6th hot round still pierces ahead of topped-up plain rounds", pierce_seq, [false, true, false, false, false, false])
 
-	# Overdrive Sprint fan: holding button while sprinting fans remaining rounds at 0.10 s, 0.5x dmg, 5 deg spread, never trying notch.
 	drv.reset(pat)
 	var fan_shots: Array = []
 	var s1: Array = drv.step(DT, _press_intent(true), Weapons.RAPID_LASER, pat, pat.rate, {"sprinting": true})
 	fan_shots.append_array(s1)
-	for _i in 45: # 0.75 s held while sprinting -> fans remaining 5 rounds, enters reload, hold never tries notch
+	for _i in 45:
 		var out: Array = drv.step(DT, _hold_intent(), Weapons.RAPID_LASER, pat, pat.rate, {"sprinting": true})
 		fan_shots.append_array(out)
 	_t.eq("sprint fan empties 6-round cylinder", fan_shots.size(), 6)
@@ -216,33 +200,30 @@ func _check_sable_tap_spark_hold_arc() -> void:
 	var drv := WeaponDriver.new()
 	drv.reset(pat)
 
-	# 1. Press fires spark immediately (< 100 ms); short tap (< 0.16 s) releases with no bolt.
 	var tap: Array = drv.step(DT, _press_intent(true), Weapons.ARC_CASTER, pat, pat.rate, {"charge_rate": 1.0})
 	_t.eq("Sable press fires spark immediately", tap.size(), 1)
 	_t.eq("Sable tap kind is spark at 1.0x", [String(tap[0]["kind"]), float(tap[0]["damage_mult"])], [WeaponDriver.SHOT_SPARK, 1.0])
-	for _i in 5: # ~0.08 s hold (< 0.16 s threshold)
+	for _i in 5:
 		_t.eq("no extra spark while holding", drv.step(DT, _hold_intent(), Weapons.ARC_CASTER, pat, pat.rate, {"charge_rate": 1.0}).size(), 0)
 	var short_rel: Array = drv.step(DT, _release_intent(), Weapons.ARC_CASTER, pat, pat.rate, {"charge_rate": 1.0})
 	_t.eq("short tap under 0.16 s fires no bolt", short_rel.size(), 0)
 
-	# 2. Release under 0.25 charge fires no bolt.
 	drv.reset(pat)
 	drv.step(DT, _press_intent(true), Weapons.ARC_CASTER, pat, pat.rate, {"charge_rate": 1.0})
-	for _i in 15: # 0.25 s total = 0.09 s past 0.16 s -> charge ~0.14 (< 0.25)
+	for _i in 15:
 		drv.step(DT, _hold_intent(), Weapons.ARC_CASTER, pat, pat.rate, {"charge_rate": 1.0})
 	var low_charge := float(drv.state_snapshot()["charge"])
 	var under_rel: Array = drv.step(DT, _release_intent(), Weapons.ARC_CASTER, pat, pat.rate, {"charge_rate": 1.0})
 	_t.check("release under 0.25 charge fires no bolt", low_charge > 0.0 and low_charge < 0.25 and under_rel.is_empty(),
 		"charge=%.3f shots=%d" % [low_charge, under_rel.size()])
 
-	# 3. Full charge at BLAZING (2.0x -> 0.16 + 0.32 = 0.48 s) holds without decay or auto-fire, then releases 34 dmg bolt + 0.12 s recover.
 	drv.reset(pat)
 	drv.step(DT, _press_intent(true), Weapons.ARC_CASTER, pat, pat.rate, {"charge_rate": 2.0})
-	for _i in 29: # ~0.483 s
+	for _i in 29:
 		drv.step(DT, _hold_intent(), Weapons.ARC_CASTER, pat, pat.rate, {"charge_rate": 2.0})
 	_t.near("blazing charge reaches 1.0 by 0.48 s", float(drv.state_snapshot()["charge"]), 1.0, 0.01)
 	var auto_fired := 0
-	for _i in 30: # hold 0.5 s longer at full: must NOT decay or auto-fire
+	for _i in 30:
 		auto_fired += drv.step(DT, _hold_intent(), Weapons.ARC_CASTER, pat, pat.rate, {"charge_rate": 2.0}).size()
 	_t.check("full charge holds indefinitely without decay or auto-fire",
 		auto_fired == 0 and is_equal_approx(float(drv.state_snapshot()["charge"]), 1.0),
@@ -252,7 +233,6 @@ func _check_sable_tap_spark_hold_arc() -> void:
 	_t.near("full unmounted bolt deals 34 damage", pat.damage * float(rel[0]["damage_mult"]), 34.0, 0.01)
 	_t.near("bolt applies 0.12 s recover", float(drv.state_snapshot()["recover"]), 0.12, 0.001)
 
-	# 4. Mounted pylon_turret full bolt deals 36 damage; Static Discharge speed term is 0.8 (46.0 at 40 m/s).
 	var turret: Resource = Weapons.base(Weapons.PYLON_TURRET)
 	drv.reset(turret)
 	drv.step(DT, _press_intent(true), Weapons.PYLON_TURRET, turret, turret.rate, {"charge_rate": 2.0})
@@ -269,10 +249,9 @@ func _check_kest_lob_snap() -> void:
 	var drv := WeaponDriver.new()
 	drv.reset(pat)
 
-	# 1. Press opens lob gauge immediately (< 100 ms); release < 0.10 s is tail drop, >= 0.10 s is lob.
 	drv.step(DT, _press_intent(true), Weapons.STICKY_CHARGE, pat, pat.rate)
 	_t.check("Kest press opens lob gauge immediately", bool(drv.state_snapshot()["lob_charging"]), str(drv.state_snapshot()))
-	for _i in 3: # ~0.05 s (< 0.10 s)
+	for _i in 3:
 		drv.step(DT, _hold_intent(), Weapons.STICKY_CHARGE, pat, pat.rate)
 	var tail_shots: Array = drv.step(DT, _release_intent(), Weapons.STICKY_CHARGE, pat, pat.rate)
 	_t.eq("short release < 0.10 s emits 1 tail drop throw", tail_shots.size(), 1)
@@ -281,28 +260,25 @@ func _check_kest_lob_snap() -> void:
 	_t.eq("throw opens waiting snap window inside 0.60 s floor", String(drv.state_snapshot()["window"]), WeaponDriver.WINDOW_WAITING)
 	_t.near("throw sets 0.60 s floor cooldown", float(drv.state_snapshot()["cooldown"]), 0.60, 0.01)
 
-	# 2. Early press before 0.30 s spends the window -> second press inside [0.30, 0.55] cannot pay.
-	for _i in 10: # ~0.167 s (< 0.30 s)
+	for _i in 10:
 		drv.step(DT, Intent.new(), Weapons.STICKY_CHARGE, pat, pat.rate)
 	var early_snap: Array = drv.step(DT, _press_intent(), Weapons.STICKY_CHARGE, pat, pat.rate)
 	_t.eq("early snap press fires nothing", early_snap.size(), 0)
 	_t.eq("early snap press spends the window", String(drv.state_snapshot()["window"]), WeaponDriver.WINDOW_SPENT)
-	for _i in 12: # ~0.367 s (inside [0.30, 0.55])
+	for _i in 12:
 		drv.step(DT, Intent.new(), Weapons.STICKY_CHARGE, pat, pat.rate)
 	var second_try: Array = drv.step(DT, _press_intent(), Weapons.STICKY_CHARGE, pat, pat.rate)
 	_t.eq("second press after spent window cannot snap", second_try.size(), 0)
 
-	# 3. Lob (>= 0.10 s) + sweet-spot snap inside [0.30, 0.55] bursts 2x dmg, 1.35x radius, 1.5x knock,
-	#    and holding the snap press never opens the next lob gauge.
 	drv.reset(pat)
 	drv.step(DT, _press_intent(true), Weapons.STICKY_CHARGE, pat, pat.rate)
-	for _i in 12: # ~0.20 s (>= 0.10 s)
+	for _i in 12:
 		drv.step(DT, _hold_intent(), Weapons.STICKY_CHARGE, pat, pat.rate)
 	var lob_shots: Array = drv.step(DT, _release_intent(), Weapons.STICKY_CHARGE, pat, pat.rate)
 	_t.check("hold >= 0.10 s releases a lob (tail_drop = false)",
 		lob_shots.size() == 1 and not bool(lob_shots[0]["tail_drop"]) and float(lob_shots[0]["fraction"]) >= 0.25,
 		str(lob_shots))
-	for _i in 20: # ~0.333 s (inside [0.30, 0.55])
+	for _i in 20:
 		drv.step(DT, Intent.new(), Weapons.STICKY_CHARGE, pat, pat.rate)
 	_t.check("Kest snap window is open at ~0.33 s", bool(drv.state_snapshot()["window_open"]), str(drv.state_snapshot()))
 	var snap_shots: Array = drv.step(DT, _press_intent(true), Weapons.STICKY_CHARGE, pat, pat.rate)
@@ -312,22 +288,20 @@ func _check_kest_lob_snap() -> void:
 		and is_equal_approx(float(snap_shots[0]["damage_mult"]), 2.0)
 		and is_equal_approx(float(snap_shots[0]["radius_mult"]), 1.35)
 		and is_equal_approx(float(snap_shots[0]["knock_mult"]), 1.5), str(snap_shots[0]))
-	for _i in 30: # hold well past the 0.60 s floor: snap press must NEVER open lob gauge while still held
+	for _i in 30:
 		var held_out: Array = drv.step(DT, _hold_intent(), Weapons.STICKY_CHARGE, pat, pat.rate)
 		_t.eq("holding snap press never throws", held_out.size(), 0)
 	_t.check("holding snap press never opens lob gauge even after floor clears",
 		not bool(drv.state_snapshot()["lob_charging"]) and bool(drv.state_snapshot()["snap_locked"]),
 		str(drv.state_snapshot()))
-	# Releasing unlocks the next press.
 	drv.step(DT, _release_intent(), Weapons.STICKY_CHARGE, pat, pat.rate)
 	_t.eq("releasing snap button clears snap_locked", bool(drv.state_snapshot()["snap_locked"]), false)
 	drv.step(DT, _press_intent(true), Weapons.STICKY_CHARGE, pat, pat.rate)
 	_t.eq("fresh press after release opens lob gauge cleanly", bool(drv.state_snapshot()["lob_charging"]), true)
 
-	# 4. Snap window expires at 0.55 s (inside 0.60 s floor) so starting next throw at 0.60 s never eats the window.
 	drv.reset(pat)
 	drv.step(DT, _press_intent(false), Weapons.STICKY_CHARGE, pat, pat.rate)
-	for _i in 34: # 0.567 s > 0.55 s
+	for _i in 34:
 		drv.step(DT, Intent.new(), Weapons.STICKY_CHARGE, pat, pat.rate)
 	_t.eq("snap window closes before 0.60 s floor", String(drv.state_snapshot()["window"]), WeaponDriver.WINDOW_SPENT)
 
@@ -337,7 +311,6 @@ func _check_tarn_three_beats() -> void:
 	var drv := WeaponDriver.new()
 	drv.reset(pat)
 
-	# 1. Press swings immediately (< 100 ms); holding swings once and waits.
 	var b1: Array = drv.step(DT, _press_intent(true), Weapons.CLAW_SWEEP, pat, pat.rate, {"planar_speed": 14.0})
 	_t.eq("Tarn Beat 1 fires immediately on press", b1.size(), 1)
 	_t.check("Tarn Beat 1 is 18.0 dmg, 1.0x knock, beat 1",
@@ -349,12 +322,10 @@ func _check_tarn_three_beats() -> void:
 		held_swings += drv.step(DT, _hold_intent(), Weapons.CLAW_SWEEP, pat, pat.rate, {"planar_speed": 14.0}).size()
 	_t.eq("Tarn held button swings once and waits", held_swings, 0)
 
-	# 2. Waiting > 0.75 s after Beat 1 resets to Beat 1 (not Beat 2).
 	var b1_again: Array = drv.step(DT, _press_intent(), Weapons.CLAW_SWEEP, pat, pat.rate, {"planar_speed": 14.0})
 	_t.eq("pressing > 0.75 s after Beat 1 resets to Beat 1", int(b1_again[0]["beat"]), 1)
 
-	# 3. Pressing within [0.45, 0.75] fires Beat 2 (22.0 dmg) and opens [0.30, 0.54] Beat 3 window.
-	for _i in 28: # ~0.467 s (past 0.45 s floor, inside 0.75 s beat window)
+	for _i in 28:
 		drv.step(DT, Intent.new(), Weapons.CLAW_SWEEP, pat, pat.rate, {"planar_speed": 14.0})
 	var b2: Array = drv.step(DT, _press_intent(), Weapons.CLAW_SWEEP, pat, pat.rate, {"planar_speed": 14.0})
 	_t.check("Tarn Beat 2 deals 22.0 dmg, beat 2, opens waiting window",
@@ -362,7 +333,6 @@ func _check_tarn_three_beats() -> void:
 		and is_equal_approx(pat.damage * float(b2[0]["damage_mult"]), 22.0)
 		and String(drv.state_snapshot()["window"]) == WeaponDriver.WINDOW_WAITING, str(b2))
 
-	# 4. Pressing inside [0.30, 0.54] fires Beat 3 with speed bonus (43 still / 50 cruise / 58 cap) & 2.0x knock + 0.50 s recover.
 	for spd_case in [[0.0, 43.0], [14.0, 50.0], [30.0, 58.0], [50.0, 58.0]]:
 		var spd: float = float(spd_case[0])
 		var want_dmg: float = float(spd_case[1])
@@ -371,7 +341,7 @@ func _check_tarn_three_beats() -> void:
 		for _i in 28:
 			drv.step(DT, Intent.new(), Weapons.CLAW_SWEEP, pat, pat.rate, {"planar_speed": spd})
 		drv.step(DT, _press_intent(), Weapons.CLAW_SWEEP, pat, pat.rate, {"planar_speed": spd})
-		for _i in 20: # ~0.333 s (inside [0.30, 0.54])
+		for _i in 20:
 			drv.step(DT, Intent.new(), Weapons.CLAW_SWEEP, pat, pat.rate, {"planar_speed": spd})
 		_t.check("Beat 3 window open at ~0.33 s (speed=%.0f)" % spd, bool(drv.state_snapshot()["window_open"]), str(drv.state_snapshot()))
 		var b3: Array = drv.step(DT, _press_intent(), Weapons.CLAW_SWEEP, pat, pat.rate, {"planar_speed": spd})
@@ -381,18 +351,17 @@ func _check_tarn_three_beats() -> void:
 		_t.near("Beat 3 applies 0.50 s recovery (speed=%.0f)" % spd, float(drv.state_snapshot()["recover"]), 0.50, 0.005)
 		_t.eq("Beat 3 resets beat to 0 (speed=%.0f)" % spd, int(drv.state_snapshot()["beat"]), 0)
 
-	# 5. Early press (< 0.30 s after Beat 2) spends the window with no lockout; 0.10 s buffer before 0.55 s fires Beat 1.
 	drv.reset(pat)
 	drv.step(DT, _press_intent(), Weapons.CLAW_SWEEP, pat, pat.rate)
 	for _i in 28:
 		drv.step(DT, Intent.new(), Weapons.CLAW_SWEEP, pat, pat.rate)
-	drv.step(DT, _press_intent(), Weapons.CLAW_SWEEP, pat, pat.rate) # Beat 2
-	for _i in 10: # ~0.167 s (< 0.30 s)
+	drv.step(DT, _press_intent(), Weapons.CLAW_SWEEP, pat, pat.rate)
+	for _i in 10:
 		drv.step(DT, Intent.new(), Weapons.CLAW_SWEEP, pat, pat.rate)
 	var early_b3: Array = drv.step(DT, _press_intent(), Weapons.CLAW_SWEEP, pat, pat.rate)
 	_t.eq("early press after Beat 2 fires nothing", early_b3.size(), 0)
 	_t.eq("early press after Beat 2 spends Beat 3 window", String(drv.state_snapshot()["window"]), WeaponDriver.WINDOW_SPENT)
-	for _i in 19: # now ~0.483 s (~0.067 s left before 0.55 s floor -> within 0.10 s buffer)
+	for _i in 19:
 		drv.step(DT, Intent.new(), Weapons.CLAW_SWEEP, pat, pat.rate)
 	drv.step(DT, _press_intent(), Weapons.CLAW_SWEEP, pat, pat.rate)
 	_t.eq("press within 0.10 s of Beat 2 floor buffers Beat 1 (no lockout)", bool(drv.state_snapshot()["buffered"]), true)
@@ -402,25 +371,23 @@ func _check_tarn_three_beats() -> void:
 			next_beats.append(int(s["beat"]))
 	_t.eq("spent Beat 3 window flows cleanly into Beat 1 at 0.55 s", next_beats, [1])
 
-	# 6. Missed Beat 3 window (no press in [0.30, 0.54]) resets to Beat 1 at 0.55 s.
 	drv.reset(pat)
 	drv.step(DT, _press_intent(), Weapons.CLAW_SWEEP, pat, pat.rate)
 	for _i in 28:
 		drv.step(DT, Intent.new(), Weapons.CLAW_SWEEP, pat, pat.rate)
-	drv.step(DT, _press_intent(), Weapons.CLAW_SWEEP, pat, pat.rate) # Beat 2
-	for _i in 35: # > 0.55 s
+	drv.step(DT, _press_intent(), Weapons.CLAW_SWEEP, pat, pat.rate)
+	for _i in 35:
 		drv.step(DT, Intent.new(), Weapons.CLAW_SWEEP, pat, pat.rate)
 	var after_miss: Array = drv.step(DT, _press_intent(), Weapons.CLAW_SWEEP, pat, pat.rate)
 	_t.eq("missed Beat 3 window resets to Beat 1", int(after_miss[0]["beat"]), 1)
 
-	# 7. Data extensibility: future Depth-1 keystones t_saw_flurry & t_guillotine work purely by Pattern data.
 	var saw_pat: Resource = pat.copy()
 	saw_pat.beat_floors_s = [0.35, 0.35]
 	saw_pat.window_s = Vector2(0.0, 0.0)
 	saw_pat.beat_mults = [1.0, 1.0, 1.0]
 	drv.reset(saw_pat)
 	drv.step(DT, _press_intent(), Weapons.CLAW_SWEEP, saw_pat, saw_pat.rate)
-	for _i in 22: # ~0.367 s
+	for _i in 22:
 		drv.step(DT, Intent.new(), Weapons.CLAW_SWEEP, saw_pat, saw_pat.rate)
 	var saw_b2: Array = drv.step(DT, _press_intent(), Weapons.CLAW_SWEEP, saw_pat, saw_pat.rate)
 	_t.check("t_saw_flurry data pattern runs flat beats with no Beat 3 window",
@@ -450,7 +417,6 @@ func _check_tally_stamp() -> void:
 	var drv := WeaponDriver.new()
 	drv.reset(pat)
 
-	# 1. Press fires immediately (< 100 ms), sets 0.40 s floor and opens waiting [0.40, 0.60] window.
 	var first: Array = drv.step(DT, _press_intent(true), Weapons.LEDGER_READER, pat, 0.0)
 	_t.eq("Tally press fires immediately on next physics tick", first.size(), 1)
 	_t.check("Tally opener is plain, cost 1.0, refund 0.0, opens waiting window",
@@ -463,10 +429,9 @@ func _check_tally_stamp() -> void:
 		held_shots += drv.step(DT, _hold_intent(), Weapons.LEDGER_READER, pat, 0.0).size()
 	_t.eq("Tally held button never auto-repeats", held_shots, 0)
 
-	# 2. Press inside [0.40, 0.60] s stamps PAID (1.2x, 0.5 refund <= cast_cost) and opens next window.
 	drv.reset(pat)
 	drv.step(DT, _press_intent(), Weapons.LEDGER_READER, pat, 0.0)
-	for _i in 24: # 24/60 = 0.40 s -> window opens on this tick
+	for _i in 24:
 		drv.step(DT, Intent.new(), Weapons.LEDGER_READER, pat, 0.0)
 	_t.check("Tally PAID window is open at 0.40 s", bool(drv.state_snapshot()["window_open"]), str(drv.state_snapshot()))
 	var paid_shots: Array = drv.step(DT, _press_intent(), Weapons.LEDGER_READER, pat, 0.0)
@@ -477,25 +442,23 @@ func _check_tally_stamp() -> void:
 		and float(paid_shots[0]["refund"]) <= float(paid_shots[0]["cast_cost"])
 		and String(drv.state_snapshot()["window"]) == WeaponDriver.WINDOW_WAITING, str(paid_shots))
 
-	# 3. Early press (< 0.40 s) spends window; 0.10 s buffer before 0.40 s fires plain right at 0.40 s.
 	drv.reset(pat)
 	drv.step(DT, _press_intent(), Weapons.LEDGER_READER, pat, 0.0)
-	for _i in 12: # 0.20 s
+	for _i in 12:
 		drv.step(DT, Intent.new(), Weapons.LEDGER_READER, pat, 0.0)
 	var early: Array = drv.step(DT, _press_intent(), Weapons.LEDGER_READER, pat, 0.0)
 	_t.eq("Tally early press before 0.40 s fires nothing", early.size(), 0)
 	_t.eq("Tally early press spends the window", String(drv.state_snapshot()["window"]), WeaponDriver.WINDOW_SPENT)
-	for _i in 12: # reaches 0.40 s
+	for _i in 12:
 		drv.step(DT, Intent.new(), Weapons.LEDGER_READER, pat, 0.0)
 	var after_spent: Array = drv.step(DT, _press_intent(), Weapons.LEDGER_READER, pat, 0.0)
 	_t.check("Tally press after spent window fires plain with no refund",
 		after_spent.size() == 1 and String(after_spent[0]["kind"]) == WeaponDriver.SHOT_PLAIN
 		and not bool(after_spent[0]["paid"]) and is_zero_approx(float(after_spent[0]["refund"])), str(after_spent))
 
-	# Buffer inside 0.10 s before 0.40 s floor: spends window and fires plain automatically at 0.40 s.
 	drv.reset(pat)
 	drv.step(DT, _press_intent(), Weapons.LEDGER_READER, pat, 0.0)
-	for _i in 20: # 20/60 = 0.333 s (~0.067 s left <= 0.10 s buffer)
+	for _i in 20:
 		drv.step(DT, Intent.new(), Weapons.LEDGER_READER, pat, 0.0)
 	var buf_early: Array = drv.step(DT, _press_intent(), Weapons.LEDGER_READER, pat, 0.0)
 	_t.check("Tally press 0.05 s before floor spends window and latches buffer",
@@ -508,7 +471,6 @@ func _check_tally_stamp() -> void:
 		buf_shots.size() == 1 and String(buf_shots[0]["kind"]) == WeaponDriver.SHOT_PLAIN and not bool(buf_shots[0]["paid"]),
 		str(buf_shots))
 
-	# 4. Runtime safety: refund NEVER exceeds cast_cost even on an unclamped Pattern mutation.
 	var naughty: Resource = pat.copy()
 	naughty.cast_cost = 0.5
 	naughty.refund = 1.5
@@ -521,7 +483,6 @@ func _check_tally_stamp() -> void:
 		clamped_paid.size() == 1 and float(clamped_paid[0]["refund"]) <= float(clamped_paid[0]["cast_cost"])
 		and is_equal_approx(float(clamped_paid[0]["refund"]), 0.5), str(clamped_paid))
 
-	# 5. Data extensibility for future E2-09 keystones: tl_petty_cash & tl_compound_interest.
 	var petty: Resource = pat.copy()
 	petty.damage = 11.0
 	petty.cast_cost = 0.5
@@ -530,7 +491,7 @@ func _check_tally_stamp() -> void:
 	petty.refund = 0.25
 	drv.reset(petty)
 	drv.step(DT, _press_intent(), Weapons.LEDGER_READER, petty, 0.0)
-	for _i in 15: # 15/60 = 0.25 s
+	for _i in 15:
 		drv.step(DT, Intent.new(), Weapons.LEDGER_READER, petty, 0.0)
 	var petty_paid: Array = drv.step(DT, _press_intent(), Weapons.LEDGER_READER, petty, 0.0)
 	_t.check("tl_petty_cash data pattern stamps at 0.25 s with cost 0.5 and refund 0.25",
@@ -549,7 +510,7 @@ func _check_tally_stamp() -> void:
 	drv.step(DT, _press_intent(), Weapons.LEDGER_READER, compound, 0.0)
 	var seq: Array = []
 	for _k in 3:
-		for _i in 34: # 34/60 = 0.567 s inside [0.55, 0.75]
+		for _i in 34:
 			drv.step(DT, Intent.new(), Weapons.LEDGER_READER, compound, 0.0)
 		var out: Array = drv.step(DT, _press_intent(), Weapons.LEDGER_READER, compound, 0.0)
 		var raw: float = minf(compound.damage * float(out[0]["damage_mult"]) + float(out[0]["streak_bonus"]), float(out[0]["streak_cap"]))
@@ -562,12 +523,11 @@ func _check_cannon_lock() -> void:
 	var drv := WeaponDriver.new()
 	drv.reset(pat)
 
-	# 1. Press paints immediately (< 100 ms); release < 0.30 s fires Pulse (16, 16 m, 1.5x width) + 0.70 s recover.
 	var paint_tick: Array = drv.step(DT, _press_intent(true), Weapons.CANNON_LANE, pat, pat.rate)
 	var snap: Dictionary = drv.state_snapshot()
 	_t.check("Cannon press paints lane immediately with no shot until release",
 		paint_tick.is_empty() and bool(snap["painted"]) and String(snap["lock_stage"]) == WeaponDriver.SHOT_PULSE, str(snap))
-	for _i in 9: # 0.15 s (< 0.30 s)
+	for _i in 9:
 		drv.step(DT, _hold_intent(), Weapons.CANNON_LANE, pat, pat.rate)
 	var pulse: Array = drv.step(DT, _release_intent(), Weapons.CANNON_LANE, pat, pat.rate)
 	_t.check("Cannon release < 0.30 s fires Pulse (16 dmg, 16 m, 1.5x width, no pierce) and starts 0.70 s recover",
@@ -578,10 +538,9 @@ func _check_cannon_lock() -> void:
 		and not bool(pulse[0]["pierce"]) and not bool(drv.state_snapshot()["painted"])
 		and is_equal_approx(float(drv.state_snapshot()["recover"]), 0.70), str(pulse))
 
-	# 2. Release inside [0.30, 0.46] s fires Rail (42 dmg, 26 m, 1.0x width, pierces) with flush brackets.
 	drv.reset(pat)
 	drv.step(DT, _press_intent(true), Weapons.CANNON_LANE, pat, pat.rate)
-	for _i in 20: # 20/60 = 0.333 s inside [0.30, 0.46]
+	for _i in 20:
 		drv.step(DT, _hold_intent(), Weapons.CANNON_LANE, pat, pat.rate)
 	var lock_snap: Dictionary = drv.state_snapshot()
 	_t.check("Cannon brackets close flush (0.0) and lock window opens in [0.30, 0.46] s",
@@ -596,10 +555,9 @@ func _check_cannon_lock() -> void:
 		and is_equal_approx(float(rail[0]["width_mult"]), 1.0)
 		and bool(rail[0]["pierce"]), str(rail))
 
-	# 3. Release > 0.46 s fires Barrage (26 dmg, 26 m, 2.0x width, no pierce) with reopened brackets.
 	drv.reset(pat)
 	drv.step(DT, _press_intent(true), Weapons.CANNON_LANE, pat, pat.rate)
-	for _i in 32: # 32/60 = 0.533 s > 0.46 s
+	for _i in 32:
 		drv.step(DT, _hold_intent(), Weapons.CANNON_LANE, pat, pat.rate)
 	var over_snap: Dictionary = drv.state_snapshot()
 	_t.check("Cannon brackets reopen and window goes spent/slate past 0.46 s",
@@ -614,10 +572,9 @@ func _check_cannon_lock() -> void:
 		and is_equal_approx(float(barrage[0]["width_mult"]), 2.0)
 		and not bool(barrage[0]["pierce"]), str(barrage))
 
-	# 4. 0.10 s buffer before 0.70 s recovery ends starts painting immediately when ready; mashing never locks out.
 	drv.reset(pat)
-	drv.step(DT, _press_intent(false), Weapons.CANNON_LANE, pat, pat.rate) # single-tick tap fires Pulse, recover = 0.70
-	for _i in 38: # 38/60 = 0.633 s -> 0.067 s remaining (<= 0.10 s buffer)
+	drv.step(DT, _press_intent(false), Weapons.CANNON_LANE, pat, pat.rate)
+	for _i in 38:
 		drv.step(DT, Intent.new(), Weapons.CANNON_LANE, pat, pat.rate)
 	drv.step(DT, _press_intent(true), Weapons.CANNON_LANE, pat, pat.rate)
 	_t.check("Cannon press within 0.10 s of recovery end latches buffer", bool(drv.state_snapshot()["buffered"]), "")
@@ -625,14 +582,12 @@ func _check_cannon_lock() -> void:
 		drv.step(DT, _hold_intent(), Weapons.CANNON_LANE, pat, pat.rate)
 	_t.check("Cannon buffered hold starts painting immediately on ready tick", bool(drv.state_snapshot()["painted"]), str(drv.state_snapshot()))
 
-	# 5. Interrupts (ultimate, attempt, swap) clear painted lane with zero shot fired and zero stuck hold.
 	drv.interrupt(WeaponDriver.INTERRUPT_ULTIMATE)
 	var after_ult: Dictionary = drv.state_snapshot()
 	var after_ult_rel: Array = drv.step(DT, _release_intent(), Weapons.CANNON_LANE, pat, pat.rate)
 	_t.check("Cannon ultimate interrupt clears painted lane and fires nothing on release",
 		not bool(after_ult["painted"]) and after_ult_rel.is_empty() and bool(drv.state_snapshot()["ready"]), str(after_ult))
 
-	# 6. Data extensibility for future E2-09 keystones: c_snap_battery & c_siege_rail.
 	var snap_bat: Resource = pat.copy()
 	snap_bat.window_s = Vector2(0.15, 0.31)
 	snap_bat.recover_s = 0.40
@@ -641,7 +596,7 @@ func _check_cannon_lock() -> void:
 	snap_bat.lock_barrage_damage = 16.0
 	drv.reset(snap_bat)
 	drv.step(DT, _press_intent(true), Weapons.CANNON_LANE, snap_bat, snap_bat.rate)
-	for _i in 12: # 0.20 s inside [0.15, 0.31]
+	for _i in 12:
 		drv.step(DT, _hold_intent(), Weapons.CANNON_LANE, snap_bat, snap_bat.rate)
 	var sb_rail: Array = drv.step(DT, _release_intent(), Weapons.CANNON_LANE, snap_bat, snap_bat.rate)
 	_t.check("c_snap_battery data pattern fires 26 Rail in [0.15, 0.31] with 0.40 s recover",
@@ -660,7 +615,7 @@ func _check_cannon_lock() -> void:
 	siege.lock_rail_breaks_props = true
 	drv.reset(siege)
 	drv.step(DT, _press_intent(true), Weapons.CANNON_LANE, siege, siege.rate)
-	for _i in 40: # 0.667 s inside [0.60, 0.76]
+	for _i in 40:
 		drv.step(DT, _hold_intent(), Weapons.CANNON_LANE, siege, siege.rate)
 	var sg_rail: Array = drv.step(DT, _release_intent(), Weapons.CANNON_LANE, siege, siege.rate)
 	_t.check("c_siege_rail data pattern fires 66 Rail (0.5x width, 40 m, breaks_props) with 1.00 s recover",
@@ -678,21 +633,19 @@ func _check_buffer_boundaries() -> void:
 	var caster: Resource = Weapons.base(Weapons.ARC_CASTER)
 	var drv := WeaponDriver.new()
 
-	# 1. Rivet press floor at wait = BUFFER_S (0.10 s, 90 Hz) fires on the exact ready tick.
 	drv.reset(rivet)
 	drv.step(dt90, _press_intent(), Weapons.RAPID_LASER, rivet, rivet.rate)
-	for _i in 8: # 8/90 s elapsed
+	for _i in 8:
 		drv.step(dt90, Intent.new(), Weapons.RAPID_LASER, rivet, rivet.rate)
-	var r90_press: Array = drv.step(dt90, _press_intent(), Weapons.RAPID_LASER, rivet, rivet.rate) # 9/90 = 0.10 s left
+	var r90_press: Array = drv.step(dt90, _press_intent(), Weapons.RAPID_LASER, rivet, rivet.rate)
 	_t.check("Rivet 90 Hz press at wait=BUFFER_S latches without firing early",
 		r90_press.is_empty() and bool(drv.state_snapshot()["buffered"]), str(drv.state_snapshot()))
 	var r90_early := 0
-	for _i in 8: # ticks 10..17
+	for _i in 8:
 		r90_early += drv.step(dt90, Intent.new(), Weapons.RAPID_LASER, rivet, rivet.rate).size()
-	var r90_ready: Array = drv.step(dt90, Intent.new(), Weapons.RAPID_LASER, rivet, rivet.rate) # tick 18
+	var r90_ready: Array = drv.step(dt90, Intent.new(), Weapons.RAPID_LASER, rivet, rivet.rate)
 	_t.eq("Rivet 90 Hz wait=BUFFER_S fires on the exact ready tick", [r90_early, r90_ready.size()], [0, 1])
 
-	# 2. Rivet press floor at wait = 0.09 s (60 Hz) fires on the exact ready tick.
 	drv.reset(rivet)
 	drv.step(DT, _press_intent(), Weapons.RAPID_LASER, rivet, rivet.rate)
 	drv.set_cooldown_s(0.09 + DT)
@@ -705,13 +658,12 @@ func _check_buffer_boundaries() -> void:
 	var r60_ready: Array = drv.step(DT, Intent.new(), Weapons.RAPID_LASER, rivet, rivet.rate)
 	_t.eq("Rivet 60 Hz wait=0.09 s fires on the exact ready tick", [r60_early, r60_ready.size()], [0, 1])
 
-	# 3. Buffered press expires after BUFFER_S if trigger does not become ready in time.
 	drv.reset(rivet)
 	drv.step(DT, _press_intent(), Weapons.RAPID_LASER, rivet, rivet.rate)
 	drv.set_cooldown_s(0.09 + DT)
 	drv.step(DT, _press_intent(), Weapons.RAPID_LASER, rivet, rivet.rate)
-	drv.set_cooldown_s(0.20) # pushed past BUFFER_S
-	for _i in 6: # 0.10 s elapsed -> buffer must expire
+	drv.set_cooldown_s(0.20)
+	for _i in 6:
 		drv.step(DT, Intent.new(), Weapons.RAPID_LASER, rivet, rivet.rate)
 	_t.eq("buffered press expires once BUFFER_S elapses without becoming ready", bool(drv.state_snapshot()["buffered"]), false)
 	var expired_shots := 0
@@ -719,8 +671,6 @@ func _check_buffer_boundaries() -> void:
 		expired_shots += drv.step(DT, Intent.new(), Weapons.RAPID_LASER, rivet, rivet.rate).size()
 	_t.eq("expired buffer never fires later", expired_shots, 0)
 
-	# 4. Rivet reload-end buffering at ~0.09 s real remaining time under reload_rate_mult = 1.5 and 1.0.
-	# At 90 Hz and 1.5x, 0.95 s reload finishes at tick 57 (57 * 1.5 / 90 = 0.95); tick 49 has 8/90 = 0.0889 s real left.
 	drv.reset(rivet)
 	for shot_i in 6:
 		drv.step(dt90, _press_intent(), Weapons.RAPID_LASER, rivet, rivet.rate)
@@ -733,12 +683,11 @@ func _check_buffer_boundaries() -> void:
 	_t.check("Rivet reload-end at 1.5x (0.089 s real left) latches buffer",
 		rel15_press.is_empty() and bool(drv.state_snapshot()["buffered"]), str(drv.state_snapshot()))
 	var rel15_early := 0
-	for _i in 7: # ticks 50..56
+	for _i in 7:
 		rel15_early += drv.step(dt90, Intent.new(), Weapons.RAPID_LASER, rivet, rivet.rate, {"reload_rate_mult": 1.5}).size()
-	var rel15_ready: Array = drv.step(dt90, Intent.new(), Weapons.RAPID_LASER, rivet, rivet.rate, {"reload_rate_mult": 1.5}) # tick 57
+	var rel15_ready: Array = drv.step(dt90, Intent.new(), Weapons.RAPID_LASER, rivet, rivet.rate, {"reload_rate_mult": 1.5})
 	_t.eq("Rivet reload-end at 1.5x fires on the reload-complete tick", [rel15_early, rel15_ready.size()], [0, 1])
 
-	# At 90 Hz and 1.0x, 0.95 s reload finishes at tick 86 (86/90 = 0.9556 s); tick 77 has 0.0944 s real left (9 ticks).
 	drv.reset(rivet)
 	for shot_i in 6:
 		drv.step(dt90, _press_intent(), Weapons.RAPID_LASER, rivet, rivet.rate)
@@ -751,20 +700,18 @@ func _check_buffer_boundaries() -> void:
 	_t.check("Rivet reload-end at 1.0x (0.094 s real left) latches buffer",
 		rel10_press.is_empty() and bool(drv.state_snapshot()["buffered"]), str(drv.state_snapshot()))
 	var rel10_early := 0
-	for _i in 8: # ticks 78..85
+	for _i in 8:
 		rel10_early += drv.step(dt90, Intent.new(), Weapons.RAPID_LASER, rivet, rivet.rate, {"reload_rate_mult": 1.0}).size()
-	var rel10_ready: Array = drv.step(dt90, Intent.new(), Weapons.RAPID_LASER, rivet, rivet.rate, {"reload_rate_mult": 1.0}) # tick 86
+	var rel10_ready: Array = drv.step(dt90, Intent.new(), Weapons.RAPID_LASER, rivet, rivet.rate, {"reload_rate_mult": 1.0})
 	_t.eq("Rivet reload-end at 1.0x fires on the reload-complete tick", [rel10_early, rel10_ready.size()], [0, 1])
 
-	# 5. Rivet sprint fan respects rate_mult < 1.0 (no 1.0 floor clamp).
 	drv.reset(rivet)
 	drv.step(DT, _press_intent(true), Weapons.RAPID_LASER, rivet, rivet.rate, {"sprinting": true, "rate_mult": 0.5})
-	for _i in 24: # wait out 0.20 / 0.5 = 0.40 s first-shot floor
+	for _i in 24:
 		drv.step(DT, _hold_intent(), Weapons.RAPID_LASER, rivet, rivet.rate, {"sprinting": true, "rate_mult": 0.5})
 	_t.near("sprint fan scales floor by rate_mult < 1.0 (0.10 / 0.5 = 0.20 s)",
 		float(drv.state_snapshot()["cooldown"]), Weapons.RIVET_FAN_FLOOR_S / 0.5, 0.02)
 
-	# 6. Sable spark floor at 0.09 s (60 Hz) and 0.10 s (90 Hz) fires on the exact ready tick.
 	drv.reset(caster)
 	drv.step(DT, _press_intent(), Weapons.ARC_CASTER, caster, caster.rate)
 	drv.set_cooldown_s(0.09 + DT)
@@ -779,9 +726,9 @@ func _check_buffer_boundaries() -> void:
 
 	drv.reset(caster)
 	drv.step(dt90, _press_intent(), Weapons.ARC_CASTER, caster, caster.rate)
-	for _i in 17: # 17/90 s elapsed on 0.30 s floor
+	for _i in 17:
 		drv.step(dt90, Intent.new(), Weapons.ARC_CASTER, caster, caster.rate)
-	var s90_press: Array = drv.step(dt90, _press_intent(), Weapons.ARC_CASTER, caster, caster.rate) # 0.10 s left
+	var s90_press: Array = drv.step(dt90, _press_intent(), Weapons.ARC_CASTER, caster, caster.rate)
 	_t.check("Sable spark 90 Hz at wait=0.10 s latches buffer",
 		s90_press.is_empty() and bool(drv.state_snapshot()["buffered"]), str(drv.state_snapshot()))
 	var s90_early := 0
@@ -790,40 +737,38 @@ func _check_buffer_boundaries() -> void:
 	var s90_ready: Array = drv.step(dt90, Intent.new(), Weapons.ARC_CASTER, caster, caster.rate)
 	_t.eq("Sable spark 90 Hz wait=0.10 s fires on the exact ready tick", [s90_early, s90_ready.size()], [0, 1])
 
-	# 7. Sable recover floor (0.12 s after bolt) at ~0.09 s (60 Hz) and ~0.10 s (90 Hz) fires on the ready tick.
 	drv.reset(caster)
 	drv.step(DT, _press_intent(true), Weapons.ARC_CASTER, caster, caster.rate, {"charge_rate": 2.0})
 	for _i in 30:
 		drv.step(DT, _hold_intent(), Weapons.ARC_CASTER, caster, caster.rate, {"charge_rate": 2.0})
-	drv.step(DT, _release_intent(), Weapons.ARC_CASTER, caster, caster.rate, {"charge_rate": 2.0}) # recover_s = 0.12
-	drv.step(DT, Intent.new(), Weapons.ARC_CASTER, caster, caster.rate) # tick 1: 0.1033 s left
-	var rec60_press: Array = drv.step(DT, _press_intent(), Weapons.ARC_CASTER, caster, caster.rate) # tick 2: 0.0867 s left
+	drv.step(DT, _release_intent(), Weapons.ARC_CASTER, caster, caster.rate, {"charge_rate": 2.0})
+	drv.step(DT, Intent.new(), Weapons.ARC_CASTER, caster, caster.rate)
+	var rec60_press: Array = drv.step(DT, _press_intent(), Weapons.ARC_CASTER, caster, caster.rate)
 	_t.check("Sable recover 60 Hz (~0.09 s left) latches buffer",
 		rec60_press.is_empty() and bool(drv.state_snapshot()["buffered"]), str(drv.state_snapshot()))
 	var rec60_early := 0
-	for _i in 5: # ticks 3..7
+	for _i in 5:
 		rec60_early += drv.step(DT, Intent.new(), Weapons.ARC_CASTER, caster, caster.rate).size()
-	var rec60_ready: Array = drv.step(DT, Intent.new(), Weapons.ARC_CASTER, caster, caster.rate) # tick 8
+	var rec60_ready: Array = drv.step(DT, Intent.new(), Weapons.ARC_CASTER, caster, caster.rate)
 	_t.eq("Sable recover 60 Hz fires on the exact ready tick", [rec60_early, rec60_ready.size()], [0, 1])
 
 	drv.reset(caster)
 	drv.step(dt90, _press_intent(true), Weapons.ARC_CASTER, caster, caster.rate, {"charge_rate": 2.0})
 	for _i in 45:
 		drv.step(dt90, _hold_intent(), Weapons.ARC_CASTER, caster, caster.rate, {"charge_rate": 2.0})
-	drv.step(dt90, _release_intent(), Weapons.ARC_CASTER, caster, caster.rate, {"charge_rate": 2.0}) # recover_s = 0.12
-	drv.step(dt90, Intent.new(), Weapons.ARC_CASTER, caster, caster.rate) # tick 1: 0.1089 s left
-	var rec90_press: Array = drv.step(dt90, _press_intent(), Weapons.ARC_CASTER, caster, caster.rate) # tick 2: 0.0978 s left
+	drv.step(dt90, _release_intent(), Weapons.ARC_CASTER, caster, caster.rate, {"charge_rate": 2.0})
+	drv.step(dt90, Intent.new(), Weapons.ARC_CASTER, caster, caster.rate)
+	var rec90_press: Array = drv.step(dt90, _press_intent(), Weapons.ARC_CASTER, caster, caster.rate)
 	_t.check("Sable recover 90 Hz (~0.10 s left) latches buffer",
 		rec90_press.is_empty() and bool(drv.state_snapshot()["buffered"]), str(drv.state_snapshot()))
 	var rec90_early := 0
-	for _i in 8: # ticks 3..10
+	for _i in 8:
 		rec90_early += drv.step(dt90, Intent.new(), Weapons.ARC_CASTER, caster, caster.rate).size()
-	var rec90_ready: Array = drv.step(dt90, Intent.new(), Weapons.ARC_CASTER, caster, caster.rate) # tick 11
+	var rec90_ready: Array = drv.step(dt90, Intent.new(), Weapons.ARC_CASTER, caster, caster.rate)
 	_t.eq("Sable recover 90 Hz fires on the exact ready tick", [rec90_early, rec90_ready.size()], [0, 1])
 
 
 func _check_interruptions_and_sync_pattern() -> void:
-	# Mount interrupt drops Sable's charge with no bolt and preserves spark floor cooldown.
 	var caster: Resource = Weapons.base(Weapons.ARC_CASTER)
 	var turret: Resource = Weapons.base(Weapons.PYLON_TURRET)
 	var drv := WeaponDriver.new()
@@ -838,12 +783,10 @@ func _check_interruptions_and_sync_pattern() -> void:
 	_t.check("mount interrupt drops charge and preserves spark floor",
 		not bool(after_mount["charging"]) and is_zero_approx(float(after_mount["charge"])) and is_equal_approx(drv.cooldown_s(), cd_before),
 		str(after_mount))
-	# Switching weapon arc_caster -> pylon_turret keeps spark floor and fires no bolt on release.
 	var post_swap: Array = drv.step(DT, _release_intent(), Weapons.PYLON_TURRET, turret, turret.rate, {"charge_rate": 2.0})
 	_t.eq("mount swap drops charge with no bolt", post_swap.size(), 0)
 	_t.check("mount swap preserves spark floor cooldown", drv.cooldown_s() > 0.0, "%.3f" % drv.cooldown_s())
 
-	# Ultimate interrupt spends open reload notch but keeps reload running!
 	var rivet: Resource = Weapons.base(Weapons.RAPID_LASER)
 	drv.reset(rivet)
 	for shot_i in 6:
@@ -859,9 +802,8 @@ func _check_interruptions_and_sync_pattern() -> void:
 	_t.check("ultimate spends open notch and keeps reload running",
 		bool(after_ult["reloading"]) and String(after_ult["window"]) == WeaponDriver.WINDOW_SPENT, str(after_ult))
 
-	# Mid-run _sync_pattern refresh updates mag, reload_s and window_s even when weapon & trigger stay the same.
 	drv.reset(rivet)
-	drv.step(DT, _press_intent(), Weapons.RAPID_LASER, rivet, rivet.rate) # chamber = 5
+	drv.step(DT, _press_intent(), Weapons.RAPID_LASER, rivet, rivet.rate)
 	var modded: Resource = rivet.copy()
 	modded.mag = 3
 	modded.reload_s = 0.60
@@ -874,7 +816,6 @@ func _check_interruptions_and_sync_pattern() -> void:
 
 
 func _check_hold_auto_data_rollback() -> void:
-	# PILOT-CADENCE.md section 4: the BASE row with `trigger` alone set to hold_auto is today's gun.
 	var legacy_rows := {
 		Weapons.RAPID_LASER: [7.0, 12.0, 84.0],
 		Weapons.ARC_CASTER: [12.0, 5.0, 60.0],
@@ -896,13 +837,12 @@ func _check_hold_auto_data_rollback() -> void:
 		var drv := WeaponDriver.new()
 		drv.reset(legacy)
 		var shots := 0
-		for _i in 60: # 1.0 s held
+		for _i in 60:
 			shots += drv.step(DT, _hold_intent(), wid, legacy, legacy.rate).size()
 		_t.check("%s hold_auto data row restores continuous hold fire" % wid,
 			shots >= int(legacy.rate) - 1 and shots <= int(legacy.rate) + 1,
 			"shots=%d rate=%.1f" % [shots, legacy.rate])
 
-	# Kest sticky_charge hold_auto rollback: 16.0 damage, no snap window (rate stays 0.0 slot-driven).
 	var k_flip: Dictionary = Weapons.BASE[Weapons.STICKY_CHARGE].duplicate()
 	k_flip["trigger"] = Pattern.TRIGGER_HOLD_AUTO
 	var k_legacy: Resource = Pattern.make(Weapons.resolve_row(Weapons.STICKY_CHARGE, k_flip))
@@ -913,7 +853,6 @@ func _check_hold_auto_data_rollback() -> void:
 		[Weapons.hold_auto_base(Weapons.STICKY_CHARGE).damage, Weapons.hold_auto_base(Weapons.STICKY_CHARGE).window_s],
 		[16.0, Vector2.ZERO])
 
-	# Tally ledger_reader hold_auto rollback: 26.8 at cruise (13.4/s sustained), no window, refund 0.
 	var tl_flip: Dictionary = Weapons.BASE[Weapons.LEDGER_READER].duplicate()
 	tl_flip["trigger"] = Pattern.TRIGGER_HOLD_AUTO
 	var tl_legacy: Resource = Pattern.make(Weapons.resolve_row(Weapons.LEDGER_READER, tl_flip))
@@ -925,7 +864,6 @@ func _check_hold_auto_data_rollback() -> void:
 
 
 func _check_ultimate_and_swap() -> void:
-	# The ultimate drops Sable's charge with no bolt (PILOT-CADENCE.md section 2.3).
 	var caster: Resource = Weapons.base(Weapons.ARC_CASTER)
 	var drv := WeaponDriver.new()
 	drv.reset(caster)
@@ -944,7 +882,6 @@ func _check_ultimate_and_swap() -> void:
 		ready_ticks += 1
 	_t.check("the trigger is ready again in bounded steps after the ultimate", ready_ticks < 60, "%d ticks" % ready_ticks)
 
-	# A weapon swap drops the old weapon's reload and starts the new one at rest.
 	var rivet: Resource = Weapons.base(Weapons.RAPID_LASER)
 	drv.reset(rivet)
 	for shot_i in 6:
@@ -959,7 +896,6 @@ func _check_ultimate_and_swap() -> void:
 		and String(snap["trigger"]) == Pattern.TRIGGER_TAP_CHARGE and bool(snap["ready"])
 		and String(snap["window"]) == WeaponDriver.WINDOW_IDLE, str(snap))
 
-	# A press weapon with no cylinder (mag 0) never runs dry.
 	var bare: Resource = rivet.copy()
 	bare.mag = 0
 	drv.reset(bare)
@@ -970,7 +906,6 @@ func _check_ultimate_and_swap() -> void:
 			drv.step(DT, Intent.new(), Weapons.RAPID_LASER, bare, bare.rate)
 	_t.eq("a cylinder-less press weapon fires every press", fired, 20)
 
-	# Kest ultimate interrupt drops lob charging, clears snap_locked and spends an open/waiting window.
 	var kest: Resource = Weapons.base(Weapons.STICKY_CHARGE)
 	drv.reset(kest)
 	drv.step(DT, _press_intent(true), Weapons.STICKY_CHARGE, kest, kest.rate)
@@ -989,7 +924,6 @@ func _check_ultimate_and_swap() -> void:
 	drv.interrupt(WeaponDriver.INTERRUPT_ULTIMATE)
 	_t.eq("Kest ultimate spends open snap window", String(drv.state_snapshot()["window"]), WeaponDriver.WINDOW_SPENT)
 
-	# Tarn ultimate interrupt resets beat to 0 and spends an open Beat 3 window.
 	var tarn: Resource = Weapons.base(Weapons.CLAW_SWEEP)
 	drv.reset(tarn)
 	drv.step(DT, _press_intent(), Weapons.CLAW_SWEEP, tarn, tarn.rate)
@@ -1030,13 +964,12 @@ func _run_live() -> void:
 	var source := Intent.Scripted.new()
 	_game.player.source = source
 	_game.flow.press_start()
-	_game.flow.choose_class(1) # Rivet
+	_game.flow.choose_class(1)
 	await physics_frame
 	var combat = _game.ctx.spawner
 	combat.set_physics_process(false)
 	_game.player.set_physics_process(false)
 
-	# 0. A press acts on the physics tick it arrives (well inside 100 ms), through combat's own tick.
 	var rivet_pat: Resource = combat._patterns[Weapons.RAPID_LASER]
 	combat.weapon_driver.reset(rivet_pat)
 	var press_volleys: int = combat.volleys
@@ -1049,7 +982,6 @@ func _run_live() -> void:
 	_game.player.intent.clear()
 	combat._physics_process(DT)
 
-	# 0b. An attempt boundary takes a reload in flight back to rest.
 	combat.weapon_driver.reset(rivet_pat)
 	for _shot in 6:
 		combat.weapon_driver.step(DT, _press_intent(), Weapons.RAPID_LASER, rivet_pat, rivet_pat.rate)
@@ -1062,7 +994,6 @@ func _run_live() -> void:
 		not bool(rest["reloading"]) and int(rest["chamber"]) == 6 and int(rest["hot"]) == 0
 		and String(rest["window"]) == WeaponDriver.WINDOW_IDLE and bool(rest["ready"]), str(rest))
 
-	# 1. Proc isolation: item_proc never spends a chamber, never mutates WeaponDriver, fires plain damage.
 	combat.weapon_driver.reset(combat._patterns[Weapons.RAPID_LASER])
 	combat.weapon_driver.step(DT, _press_intent(), Weapons.RAPID_LASER, combat._patterns[Weapons.RAPID_LASER], combat._rate(Weapons.RAPID_LASER))
 	var before_proc: Dictionary = combat.weapon_driver.state_snapshot()
@@ -1072,7 +1003,6 @@ func _run_live() -> void:
 	_t.eq("proc shot fires without mutating WeaponDriver state", after_proc, before_proc)
 	_t.eq("proc shot still fired one volley", combat.volleys, volleys_before + 1)
 
-	# 2. Rivet's 6th hot round pierces plating at 50% chip vs 20% normal (PILOT-CADENCE §2.5).
 	var brute: Node3D = combat.spawn_enemy("plated_brute", _game.player.ball_position() + Vector3.FORWARD * 8.0)
 	brute.set_physics_process(false)
 	var plain_res: Dictionary = combat.resolve(brute, "runner", 14.4)
@@ -1083,7 +1013,6 @@ func _run_live() -> void:
 		and is_equal_approx(float(pierce_res["dealt"]), 14.4 * Weapons.PIERCE_CHIP),
 		"plain=%.2f pierce=%.2f" % [float(plain_res["dealt"]), float(pierce_res["dealt"])])
 
-	# 3. Overdrive shortens Rivet floor to 0.125 s (0.20 / 1.6) and posts Overdrive row to BuffLedger.
 	combat.add_overdrive(Weapons.OVERDRIVE_SECONDS)
 	var od_ctx: Dictionary = combat._weapon_step_context(Weapons.RAPID_LASER, combat._patterns[Weapons.RAPID_LASER], combat._rate(Weapons.RAPID_LASER))
 	_t.near("Overdrive rate_mult is 1.6 (0.125 s floor)", float(od_ctx["rate_mult"]), 1.6, 0.001)
@@ -1091,7 +1020,6 @@ func _run_live() -> void:
 	_t.check("Overdrive posts visible timer row to BuffLedger with lawful tone",
 		not od_row.is_empty() and _lawful_tone(od_row["tone"]), str(od_row))
 
-	# 4. Spring, cloak, and Slag Pike rows post to BuffLedger with lawful tones and clear on attempt boundary.
 	combat._spring_until = combat._clock + combat.SPRING_WINDOW
 	combat.post_buff("spring", {"icon": "spring", "tone": Palette.AMBER, "kind": BuffLedger.KIND_TIMER,
 		"duration_s": combat.SPRING_WINDOW, "left_s": combat.SPRING_WINDOW})
@@ -1099,7 +1027,6 @@ func _run_live() -> void:
 	_t.check("Spring posts visible timer row to BuffLedger with lawful tone",
 		not spring_row.is_empty() and _lawful_tone(spring_row["tone"]), str(spring_row))
 
-	# Cloak: Kest's 1.5 s cloak is filtered below the 3 s rail minimum, and becomes visible when >= 3 s.
 	combat.post_buff("cloak", {"icon": "cloak", "tone": Palette.STEEL, "kind": BuffLedger.KIND_TIMER,
 		"duration_s": Weapons.CLOAK_SECONDS, "left_s": Weapons.CLOAK_SECONDS})
 	_t.check("Cloak 1.5 s row is filtered below 3 s rail minimum",
@@ -1110,20 +1037,17 @@ func _run_live() -> void:
 	_t.check("Extended Cloak posts visible row with lawful tone",
 		not cloak_row.is_empty() and _lawful_tone(cloak_row["tone"]), str(cloak_row))
 
-	# Slag Pike counter row.
 	combat.post_buff("pike", {"icon": "pike", "tone": Palette.AMBER, "kind": BuffLedger.KIND_COUNT, "stacks": 3, "max_stacks": 5})
 	var pike_row: Dictionary = _find_buff(_game.ctx.buffs.active_rows(), "pike")
 	_t.check("Slag Pike posts counter row with stacks=3 and lawful tone",
 		not pike_row.is_empty() and int(pike_row["stacks"]) == 3 and _lawful_tone(pike_row["tone"]), str(pike_row))
 
-	# Attempt boundary clears all combat buffs and resets WeaponDriver.
 	combat._start_attempt()
 	_t.check("attempt boundary clears Overdrive, spring, cloak and pike rows",
 		_game.ctx.buffs.active_rows().is_empty(),
 		str(_game.ctx.buffs.active_rows()))
 
-	# 5. Sable mounted 3 s blazing-plant boost -> walk rate after 3 s.
-	_game.flow.choose_class(0) # Sable
+	_game.flow.choose_class(0)
 	await physics_frame
 	combat.set_physics_process(false)
 	_game.player.set_physics_process(false)
@@ -1144,7 +1068,7 @@ func _run_live() -> void:
 		not bool(sable_rest["charging"]) and not bool(sable_rest["charge_armed"]) and is_zero_approx(float(sable_rest["charge"])),
 		str(sable_rest))
 	_game.player.kit.mounted = true
-	_game.player.kit.mount_banked = 32.0 # blazing tier (>= 26.6)
+	_game.player.kit.mount_banked = 32.0
 	_game.events.mounted.emit(_game.player.ball_position(), 32.0)
 	var mctx_now: Dictionary = combat._weapon_step_context(Weapons.PYLON_TURRET, combat._patterns[Weapons.PYLON_TURRET], combat._rate(Weapons.PYLON_TURRET))
 	_t.near("mounted Sable reads blazing banked charge rate (2.0x) right after plant", float(mctx_now["charge_rate"]), 2.0, 0.001)
@@ -1152,8 +1076,6 @@ func _run_live() -> void:
 	var mctx_later: Dictionary = combat._weapon_step_context(Weapons.PYLON_TURRET, combat._patterns[Weapons.PYLON_TURRET], combat._rate(Weapons.PYLON_TURRET))
 	_t.near("mounted Sable drops to walk charge rate (1.0x) after 3 s", float(mctx_later["charge_rate"]), 1.0, 0.001)
 
-	# 6. WC-1 (RestAfterBoundary): run_ended and summary/title transitions return WeaponDriver to rest.
-	# 6a. Rivet mid-reload + buffered -> run_ended(true) returns to rest.
 	combat.weapon_driver.reset(rivet_pat)
 	combat.weapon_driver.step(DT, _press_intent(), Weapons.RAPID_LASER, rivet_pat, rivet_pat.rate)
 	for _shot in 5:
@@ -1165,7 +1087,6 @@ func _run_live() -> void:
 	var after_end_rivet: Dictionary = combat.weapon_driver.state_snapshot()
 	_t.check("WC-1: run_ended returns reloading Rivet to rest", _is_at_rest(after_end_rivet, 6), str(after_end_rivet))
 
-	# 6b. Rivet partial hot cylinder + cooldown + buffer -> flow_changed("summary") (Victory Lap close) returns to rest.
 	combat.weapon_driver.reset(rivet_pat)
 	for _shot in 6:
 		combat.weapon_driver.step(DT, _press_intent(), Weapons.RAPID_LASER, rivet_pat, rivet_pat.rate)
@@ -1174,9 +1095,9 @@ func _run_live() -> void:
 				combat.weapon_driver.step(DT, Intent.new(), Weapons.RAPID_LASER, rivet_pat, rivet_pat.rate)
 	for _i in 25:
 		combat.weapon_driver.step(DT, Intent.new(), Weapons.RAPID_LASER, rivet_pat, rivet_pat.rate)
-	combat.weapon_driver.step(DT, _press_intent(), Weapons.RAPID_LASER, rivet_pat, rivet_pat.rate) # hot #1
+	combat.weapon_driver.step(DT, _press_intent(), Weapons.RAPID_LASER, rivet_pat, rivet_pat.rate)
 	combat.weapon_driver.set_cooldown_s(0.05 + DT)
-	combat.weapon_driver.step(DT, _press_intent(), Weapons.RAPID_LASER, rivet_pat, rivet_pat.rate) # buffered
+	combat.weapon_driver.step(DT, _press_intent(), Weapons.RAPID_LASER, rivet_pat, rivet_pat.rate)
 	var pre_summary: Dictionary = combat.weapon_driver.state_snapshot()
 	_t.check("WC-1 setup: Rivet has hot rounds, cooldown and buffer before summary",
 		int(pre_summary["hot"]) > 0 and float(pre_summary["cooldown"]) > 0.0 and bool(pre_summary["buffered"]),
@@ -1185,7 +1106,6 @@ func _run_live() -> void:
 	var after_summary: Dictionary = combat.weapon_driver.state_snapshot()
 	_t.check("WC-1: summary transition (Victory Lap close) returns Rivet to rest", _is_at_rest(after_summary, 6), str(after_summary))
 
-	# 6c. Sable mid-charge -> run_ended(false) returns to rest; mid-charge -> flow_changed("title") returns to rest.
 	combat.weapon_driver.reset(caster_pat)
 	combat.weapon_driver.step(DT, _press_intent(true), Weapons.ARC_CASTER, caster_pat, caster_pat.rate, {"charge_rate": 1.0})
 	for _i in 25:
@@ -1202,16 +1122,12 @@ func _run_live() -> void:
 	var after_title_sable: Dictionary = combat.weapon_driver.state_snapshot()
 	_t.check("WC-1: title transition returns charging Sable to rest", _is_at_rest(after_title_sable, 0), str(after_title_sable))
 
-	# 7. Live Kest cook-and-snap: tail drop, world fuse ring cue, snap burst (2x dmg, 1.35x radius,
-	#    1.5x knock), rocket jump non-refresh, snap hold lock, Detonation Line snap, proc isolation,
-	#    ultimate interrupt and WC-1 boundary reset.
-	_game.flow._begin_run(ClassDef.by_id("demolitions_caster")) # Kest
+	_game.flow._begin_run(ClassDef.by_id("demolitions_caster"))
 	await physics_frame
 	combat.set_physics_process(false)
 	_game.player.set_physics_process(false)
 	var kest_origin: Vector3 = _game.player.ball_position()
 
-	# 7a. Short press & release (< 0.10 s) -> tail drop at player's tail, waiting amber fuse ring.
 	combat._start_attempt()
 	var kest_dummy: Node3D = combat.spawn_enemy("chaser", kest_origin + Vector3(0.0, 0.0, -3.4))
 	kest_dummy.set_physics_process(false)
@@ -1231,20 +1147,17 @@ func _run_live() -> void:
 	_t.near("live Kest tail drop starts stuck (flight == 0)", float(c0["flight"]), 0.0, 0.001)
 	_t.check("live Kest waiting fuse ring is amber",
 		combat.sticky.fuse_ring_color(c0).is_equal_approx(Palette.AMBER), str(combat.sticky.fuse_ring_color(c0)))
-	# Position dummy right at 3.6 m from charge: inside 4.05 m snapped radius, outside 3.0 m plain radius.
 	var c0_pos: Vector3 = c0["pos"]
 	kest_dummy.global_position = c0_pos + Vector3(3.6, 0.0, 0.0)
 
-	# 7b. Advance into [0.30, 0.55] -> fuse ring turns mint; snap press bursts 22 dmg at 3.6 m (4.05 m radius),
-	#     does NOT refresh _rocket_left, and holding snap never opens lob gauge.
 	_game.player.intent.clear()
-	for _i in 21: # 0.35 s
+	for _i in 21:
 		combat._physics_process(DT)
 	_t.check("live Kest snap window opens at 0.35 s and fuse ring turns mint",
 		bool(combat.weapon_driver.state_snapshot()["window_open"])
 		and combat.sticky.fuse_ring_color(c0).is_equal_approx(Palette.ARC),
 		"open=%s col=%s" % [str(combat.weapon_driver.state_snapshot()["window_open"]), str(combat.sticky.fuse_ring_color(c0))])
-	combat._rocket_left = 1.0 # simulate rocket cooldown mid-flight
+	combat._rocket_left = 1.0
 	var hp_before_snap: float = kest_dummy.hp
 	_game.player.intent.clear()
 	_game.player.intent.fire_pressed = true
@@ -1253,7 +1166,7 @@ func _run_live() -> void:
 	_t.eq("live Kest snap consumes the sticky charge", combat.sticky.live().size(), 0)
 	_t.near("live Kest snap hits target at 3.6 m (4.05 m radius) for 22.0 damage", hp_before_snap - kest_dummy.hp, 22.0, 0.2)
 	_t.check("live Kest snap does NOT refresh rocket cooldown", combat._rocket_left > 0.5, "%.3f" % combat._rocket_left)
-	for _i in 45: # hold 0.75 s past 0.60 s floor
+	for _i in 45:
 		_game.player.abilities.tick(DT)
 		_game.player.intent.clear()
 		_game.player.intent.fire_held = true
@@ -1265,7 +1178,6 @@ func _run_live() -> void:
 	_game.player.intent.fire_released = true
 	combat._physics_process(DT)
 
-	# 7c. Detonation Line snaps an open-window charge and consumes the window.
 	combat._start_attempt()
 	_game.player.abilities.tick(1.0)
 	var line_dummy: Node3D = combat.spawn_enemy("chaser", kest_origin + Vector3(0.0, 0.0, -2.5))
@@ -1288,9 +1200,9 @@ func _run_live() -> void:
 		line_dir.y = 0.0
 		line_dir = line_dir.normalized() if line_dir.length_squared() > 0.0001 else Vector3.FORWARD
 		var line_perp := Vector3(-line_dir.z, 0.0, line_dir.x).normalized()
-		line_dummy.global_position = lc_pos + line_perp * 3.5 # outside beam & 3.0 m plain blast, inside 4.05 m snapped blast
+		line_dummy.global_position = lc_pos + line_perp * 3.5
 		_game.player.intent.clear()
-		for _i in 21: # 0.35 s -> open window
+		for _i in 21:
 			combat._physics_process(DT)
 		var hp_before_line: float = line_dummy.hp
 		var line_shape := {"from": line_from, "to": line_from + line_dir * 12.0, "width": Weapons.LINE_WIDTH}
@@ -1300,7 +1212,6 @@ func _run_live() -> void:
 			[0, WeaponDriver.WINDOW_HIT])
 		_t.near("Detonation Line snap deals 22.0 damage at 3.5 m", hp_before_line - line_dummy.hp, 22.0, 0.2)
 
-	# 7d. Kest proc detonation stays plain (11.0 dmg, 3.0 m) and never touches weapon_driver.
 	var proc_before: Dictionary = combat.weapon_driver.state_snapshot()
 	var proc_dummy: Node3D = combat.spawn_enemy("chaser", combat.floor_at(_game.player.ball_position()) + Vector3(1.5, 0.0, 0.0))
 	proc_dummy.set_physics_process(false)
@@ -1310,7 +1221,6 @@ func _run_live() -> void:
 	_t.near("Kest proc detonation deals plain 11.0 damage", 200.0 - proc_dummy.hp, 11.0, 0.2)
 	_t.eq("Kest proc detonation never mutates weapon_driver", combat.weapon_driver.state_snapshot(), proc_before)
 
-	# 7e. Kest WC-1 boundary reset on run_ended.
 	_game.player.intent.clear()
 	_game.player.intent.fire_pressed = true
 	_game.player.intent.fire_held = true
@@ -1321,9 +1231,7 @@ func _run_live() -> void:
 		_is_at_rest(after_end_kest, 0) and not bool(after_end_kest["lob_charging"]) and not bool(after_end_kest["snap_locked"]),
 		str(after_end_kest))
 
-	# 8. Live Tarn three-beat cadence: Beat 1 (18), Beat 2 (22), Beat 3 (43+speed, 2.0x knock),
-	#    Clamp 1.5x across all three beats, proc isolation, and WC-1 boundary reset.
-	_game.flow._begin_run(ClassDef.by_id("tarn")) # Tarn
+	_game.flow._begin_run(ClassDef.by_id("tarn"))
 	await physics_frame
 	combat.set_physics_process(false)
 	_game.player.set_physics_process(false)
@@ -1345,7 +1253,6 @@ func _run_live() -> void:
 	_t.check("live Tarn Beat 1 applies positive knock speed", knock_b1 > 1.0, "%.2f" % knock_b1)
 	_t.eq("live Tarn last_shot records beat 1", int(combat.last_shot.get("beat", 0)), 1)
 
-	# Wait 0.467 s -> Beat 2
 	tarn_dummy.velocity = Vector3.ZERO
 	tarn_dummy.global_position = tarn_spot
 	_game.player.intent.clear()
@@ -1358,21 +1265,19 @@ func _run_live() -> void:
 	_t.near("live Tarn Beat 2 deals 22.0 damage", d_b2, 22.0, 0.2)
 	_t.eq("live Tarn last_shot records beat 2", int(combat.last_shot.get("beat", 0)), 2)
 
-	# Proc mid-combo (while Beat 3 window is open) fires plain Beat 1 (18.0) without mutating weapon_driver!
 	tarn_dummy.velocity = Vector3.ZERO
 	tarn_dummy.global_position = tarn_spot
 	_game.player.intent.clear()
-	for _i in 20: # 0.333 s -> Beat 3 window open
+	for _i in 20:
 		combat._physics_process(DT)
 	var pre_tarn_proc: Dictionary = combat.weapon_driver.state_snapshot()
 	var hp_pre_proc: float = tarn_dummy.hp
 	combat._fire(Weapons.CLAW_SWEEP, "item_proc")
-	combat.bolts.step(DT, _game.get_world_3d().direct_space_state, [tarn_dummy]) # resolve proc bolt without ticking weapon_driver
+	combat.bolts.step(DT, _game.get_world_3d().direct_space_state, [tarn_dummy])
 	_t.near("live Tarn item_proc deals plain 18.0 damage", hp_pre_proc - tarn_dummy.hp, 18.0, 0.2)
 	_t.eq("live Tarn item_proc leaves beat and open Beat 3 window untouched",
 		combat.weapon_driver.state_snapshot(), pre_tarn_proc)
 
-	# Beat 3 at standstill deals 43.0 damage and 2.0x knock impulse (enough to throw into a pin)!
 	tarn_dummy.velocity = Vector3.ZERO
 	tarn_dummy.global_position = tarn_spot
 	var pin_victim: Node3D = combat.spawn_enemy("chaser", tarn_spot + combat.aim_heading() * 1.4)
@@ -1388,7 +1293,7 @@ func _run_live() -> void:
 	var knock_b3: float = tarn_dummy.knocked_speed()
 	tarn_dummy._physics_process(DT)
 	_game.player.intent.clear()
-	combat._physics_process(DT) # allow _pin_step to resolve the Beat 3 knock throw into pin_victim
+	combat._physics_process(DT)
 	_t.near("live Tarn Beat 3 at standstill deals 43.0 damage", d_b3, 43.0, 0.2)
 	_t.near("live Tarn Beat 3 applies 2.0x knock impulse vs Beat 1", knock_b3, knock_b1 * 2.0, maxf(knock_b1 * 0.15, 0.5))
 	_t.check("live Tarn Beat 3 2.0x knock exceeds pin threshold and pins neighbor",
@@ -1399,7 +1304,6 @@ func _run_live() -> void:
 		[3, true])
 	pin_victim.queue_free()
 
-	# Clamp 1.5x applies cleanly across all three beats (27.0, 33.0, 64.5 at standstill).
 	combat._start_attempt()
 	var clamp_dummy: Node3D = combat.spawn_enemy("chaser", tarn_spot)
 	clamp_dummy.set_physics_process(false)
@@ -1433,14 +1337,11 @@ func _run_live() -> void:
 	_t.near("Clamp 1.5x multiplies Beat 2 (33.0)", c_b2, 33.0, 0.3)
 	_t.near("Clamp 1.5x multiplies Beat 3 standstill (64.5)", c_b3, 64.5, 0.4)
 
-	# Tarn WC-1 boundary reset on run_ended.
 	_game.events.run_ended.emit(true)
 	var after_end_tarn: Dictionary = combat.weapon_driver.state_snapshot()
 	_t.check("WC-1: run_ended returns Tarn to rest (beat 0)",
 		_is_at_rest(after_end_tarn, 0) and int(after_end_tarn["beat"]) == 0, str(after_end_tarn))
 
-	# 9. Live Tally: fractional pressure continuous 0.5/s cruise refill, PAID stamp (26.4 at cruise,
-	#    0.5 refund, Link Clips copy, ledger-cream cue never mint), proc isolation, WC-1 reset.
 	_game.flow._begin_run(ClassDef.by_id("tally"))
 	await physics_frame
 	combat.set_physics_process(false)
@@ -1465,7 +1366,6 @@ func _run_live() -> void:
 	_game.camera.pitch = atan2(delta_a.y, Vector2(delta_a.x, delta_a.z).length())
 	await process_frame
 	await process_frame
-	# Continuous 0.5/s cruise refill on floor (and paused when slow).
 	tally_ab.slot(tally_ab.WEAPON).charges = 0
 	_game.player.state.grounded = true
 	_game.player.state.velocity = tally_aim_dir * 14.0
@@ -1475,10 +1375,8 @@ func _run_live() -> void:
 	combat.tally_kit._step_roll_restore(1.0)
 	_t.near("live Tally slow ball refills 0.0 pressure", tally_ab.pressure_of(tally_ab.WEAPON), 0.5, 0.01)
 
-	# Opener (plain 22.0 at cruise, spends 1.0 -> 2.0), then PAID stamp at 0.40 s (26.4, refunds 0.5 -> 1.5),
-	# copies to Link Clips as a direct hit, and draws ledger-cream cue (never mint).
 	tally_ab.refill()
-	_game.player.state.grounded = false # pause roll restore so pressure math is exact
+	_game.player.state.grounded = false
 	_game.player.state.velocity = tally_aim_dir * 14.0
 	_game.player.body().linear_velocity = tally_aim_dir * 14.0
 	var hp_a0: float = t_dummy_a.hp
@@ -1490,7 +1388,7 @@ func _run_live() -> void:
 	combat.tally_kit.link_group = {"ids": [t_dummy_a.get_instance_id(), t_dummy_b.get_instance_id()],
 		"until": combat._clock + 4.0, "spent": false, "mult": 1.0, "jumped": false, "double": false}
 	_game.player.intent.clear()
-	for _i in 24: # 0.40 s -> window opens
+	for _i in 24:
 		combat._physics_process(DT)
 	var hp_a1: float = t_dummy_a.hp
 	var hp_b1: float = t_dummy_b.hp
@@ -1503,7 +1401,6 @@ func _run_live() -> void:
 	var stamp_col: Color = combat.tally_kit.last_card.get("stamp_color", Color.BLACK)
 	_t.check("live Tally PAID stamp cue is ledger cream and never mint",
 		stamp_col.is_equal_approx(Palette.LEDGER_CREAM) and not stamp_col.is_equal_approx(Palette.ARC), str(stamp_col))
-	# Tally proc isolation: _proc_volley fires plain Balance Due without touching pressure or weapon_driver.
 	var tally_snap_pre: Dictionary = combat.weapon_driver.state_snapshot()
 	var tally_pres_pre: float = tally_ab.pressure_of(tally_ab.WEAPON)
 	var hp_a_proc: float = t_dummy_a.hp
@@ -1516,9 +1413,6 @@ func _run_live() -> void:
 	_t.check("WC-1: run_ended returns Tally to rest", _is_at_rest(combat.weapon_driver.state_snapshot(), 0),
 		str(combat.weapon_driver.state_snapshot()))
 
-	# 10. Live Cannon: ground painted lane & closing brackets (Cannon -> mint -> slate), exact
-	#     geometry match between preview and committed Hazard, Rail pierce 50% chip with zero recoil,
-	#     proc isolation, ultimate & WC-1 interrupts clearing painted lane.
 	_game.flow._begin_run(ClassDef.by_id("remembered_cannon"))
 	await physics_frame
 	combat.set_physics_process(false)
@@ -1538,7 +1432,7 @@ func _run_live() -> void:
 		and _game.player.indicator.shapes.has("cannon_paint"), str(paint_pulse))
 	_game.player.intent.clear()
 	_game.player.intent.fire_held = true
-	for _i in 20: # 0.333 s -> lock window open
+	for _i in 20:
 		combat._physics_process(DT)
 	var paint_rail: Dictionary = combat.cannon.last_cannon_paint.duplicate()
 	_t.check("live Cannon brackets close flush (0.0) and turn mint inside lock window",
@@ -1558,7 +1452,6 @@ func _run_live() -> void:
 		and bool(rail_entry["options"].get("pierce_chip", false))
 		and not _game.player.indicator.shapes.has("cannon_paint")
 		and _game.player.state.velocity == vel_before_rail, str(paint_rail))
-	# Rail pierce chip against plated_brute: 50% chip vs 20% normal, outer plate still holds (full == false).
 	var c_brute: Node3D = combat.spawn_enemy("plated_brute", _game.player.ball_position() + combat.aim_heading() * 8.0)
 	c_brute.set_physics_process(false)
 	c_brute.hp = 500.0
@@ -1570,7 +1463,6 @@ func _run_live() -> void:
 		and is_equal_approx(float(c_plain_res["dealt"]), 42.0 * combat.CHIP)
 		and is_equal_approx(float(c_rail_res["dealt"]), 42.0 * Weapons.PIERCE_CHIP),
 		"plain=%.2f rail=%.2f" % [float(c_plain_res["dealt"]), float(c_rail_res["dealt"])])
-	# Barrage paint past 0.46 s turns slate and reopens brackets; ultimate interrupt clears paint cleanly.
 	combat._start_attempt()
 	_game.player.intent.clear()
 	_game.player.intent.fire_pressed = true
@@ -1578,14 +1470,13 @@ func _run_live() -> void:
 	combat._physics_process(DT)
 	_game.player.intent.clear()
 	_game.player.intent.fire_held = true
-	for _i in 32: # 0.533 s -> Barrage
+	for _i in 32:
 		combat._physics_process(DT)
 	var paint_barrage: Dictionary = combat.cannon.last_cannon_paint.duplicate()
 	_t.check("live Cannon paint past 0.46 s turns slate with reopened brackets",
 		String(paint_barrage["stage"]) == WeaponDriver.SHOT_BARRAGE
 		and (paint_barrage["color"] as Color).is_equal_approx(Palette.SLATE)
 		and float(paint_barrage["bracket_gap"]) > 0.0, str(paint_barrage))
-	# Proc mid-paint fires plain Pulse (16.0) without touching painted lane or weapon_driver.
 	var c_snap_pre: Dictionary = combat.weapon_driver.state_snapshot()
 	var c_count_pre: int = combat.cannon._cannon.size()
 	combat._proc_volley(1.0)
@@ -1594,7 +1485,6 @@ func _run_live() -> void:
 		combat.cannon._cannon.size() == c_count_pre + 1 and is_equal_approx(float(proc_lane["damage"]), 16.0)
 		and not bool(proc_lane["options"].get("pierce_chip", false))
 		and combat.weapon_driver.state_snapshot() == c_snap_pre, str(proc_lane))
-	# Ultimate interrupt clears painted lane and indicator with zero shot fired.
 	var c_count_ult: int = combat.cannon._cannon.size()
 	_game.events.ultimate_started.emit("cannon_fire_mission", "arc", _game.player.ball_position(), _game.player.ball_position(), 1.0)
 	_game.player.intent.clear()
@@ -1660,7 +1550,6 @@ func _wo_keystone_pattern(class_id: String, node_id: String, weapon_id: String) 
 
 
 func _check_depth1_keystones_and_items() -> void:
-	# 1. Rivet Fan the Hammer: 12 rounds of 6, hold fans at 0.10 s in 5 deg cone without halving damage again.
 	var fan_pat := _wo_keystone_pattern("runner_gunner", "r_fan_hammer", Weapons.RAPID_LASER)
 	var drv := WeaponDriver.new()
 	drv.reset(fan_pat)
@@ -1672,7 +1561,6 @@ func _check_depth1_keystones_and_items() -> void:
 		and is_equal_approx(float(fan_out[1]["spread_deg"]), 5.0) and bool(drv.state_snapshot()["reloading"]),
 		"shots=%d dmg=%.2f spread=%.1f" % [fan_out.size(), fan_pat.damage * float(fan_out[1]["damage_mult"]), float(fan_out[1]["spread_deg"])])
 
-	# 2. Rivet Big Iron: 2 piercing shells of 28.8, 0.60 s floor, 3x knock, breaks props.
 	var iron_pat := _wo_keystone_pattern("runner_gunner", "r_big_iron", Weapons.RAPID_LASER)
 	drv.reset(iron_pat)
 	var iron_1: Array = drv.step(DT, _press_intent(), Weapons.RAPID_LASER, iron_pat, iron_pat.rate)
@@ -1684,7 +1572,6 @@ func _check_depth1_keystones_and_items() -> void:
 		and iron_pat.pierce == 1 and is_equal_approx(iron_pat.damage, 28.8) and bool(drv.state_snapshot()["reloading"]),
 		"mag=%d pierce=%d breaks=%s dmg=%.2f" % [iron_pat.mag, iron_pat.pierce, iron_pat.breaks_props, iron_pat.damage])
 
-	# 3. Sable Static Flutter: 3 sparks on press, 6 pulses over 0.5 s on full release, ready at 0.12 s, interrupt clears pulses.
 	var flt_pat := _wo_keystone_pattern("pylon_engineer", "s_static_flutter", Weapons.ARC_CASTER)
 	drv.reset(flt_pat)
 	var flt_tap: Array = drv.step(DT, _press_intent(true), Weapons.ARC_CASTER, flt_pat, flt_pat.rate, {"charge_rate": 2.0})
@@ -1700,7 +1587,6 @@ func _check_depth1_keystones_and_items() -> void:
 		pulse_total += flt_pat.damage * float(s["damage_mult"])
 	_t.check("s_static_flutter release emits 6 pulses totaling 24.0 over 0.5 s",
 		flt_pulses.size() == 6 and is_equal_approx(pulse_total, 24.0), "pulses=%d total=%.2f" % [flt_pulses.size(), pulse_total])
-	# Interrupt mid-flutter clears pending pulses immediately.
 	drv.reset(flt_pat)
 	drv.step(DT, _press_intent(true), Weapons.ARC_CASTER, flt_pat, flt_pat.rate, {"charge_rate": 2.0})
 	for _i in 24:
@@ -1712,7 +1598,6 @@ func _check_depth1_keystones_and_items() -> void:
 		after_int += drv.step(DT, Intent.new(), Weapons.ARC_CASTER, flt_pat, flt_pat.rate, {"charge_rate": 2.0}).size()
 	_t.eq("s_static_flutter interrupt clears remaining pending pulses", [int(drv.state_snapshot()["pending_pulses"]), after_int], [0, 0])
 
-	# 4. Sable Rail Lance: 1.00 s charge, 42 unmounted / 45 mounted, 2 pierce, no chain.
 	var lance_pat := _wo_keystone_pattern("pylon_engineer", "s_rail_lance", Weapons.ARC_CASTER)
 	drv.reset(lance_pat)
 	drv.step(DT, _press_intent(true), Weapons.ARC_CASTER, lance_pat, lance_pat.rate, {"charge_rate": 2.0})
@@ -1723,34 +1608,32 @@ func _check_depth1_keystones_and_items() -> void:
 		lance_out.size() == 1 and is_equal_approx(lance_pat.damage * float(lance_out[0]["damage_mult"]), 42.0)
 		and int(lance_out[0]["pierce_pass"]) == 2 and bool(lance_out[0]["no_chain"]), str(lance_out))
 
-	# 5. Tarn Saw Flurry: Beat 3 window [0.20, 0.44] stays open past 0.275 s floor2; every 5th hit pierces.
 	var saw_pat := _wo_keystone_pattern("tarn", "t_saw_flurry", Weapons.CLAW_SWEEP)
 	drv.reset(saw_pat)
 	var saw_pierces: Array = []
 	for _cyc in 2:
 		var s1: Array = drv.step(DT, _press_intent(), Weapons.CLAW_SWEEP, saw_pat, saw_pat.rate, {"planar_speed": 14.0})
 		saw_pierces.append(bool(s1[0]["pierce"]))
-		for _w in 14: # 0.233 s > 0.225 s floor1
+		for _w in 14:
 			drv.step(DT, Intent.new(), Weapons.CLAW_SWEEP, saw_pat, saw_pat.rate, {"planar_speed": 14.0})
 		var s2: Array = drv.step(DT, _press_intent(), Weapons.CLAW_SWEEP, saw_pat, saw_pat.rate, {"planar_speed": 14.0})
 		saw_pierces.append(bool(s2[0]["pierce"]))
-		for _w in 20: # 0.333 s: past 0.275 s floor2, STILL inside [0.20, 0.44] Beat 3 window!
+		for _w in 20:
 			drv.step(DT, Intent.new(), Weapons.CLAW_SWEEP, saw_pat, saw_pat.rate, {"planar_speed": 14.0})
 		var s3: Array = drv.step(DT, _press_intent(), Weapons.CLAW_SWEEP, saw_pat, saw_pat.rate, {"planar_speed": 14.0})
 		saw_pierces.append(bool(s3[0]["pierce"]) if not s3.is_empty() else false)
-		for _w in 16: # past 0.25 s recover
+		for _w in 16:
 			drv.step(DT, Intent.new(), Weapons.CLAW_SWEEP, saw_pat, saw_pat.rate, {"planar_speed": 14.0})
 	_t.eq("t_saw_flurry Beat 3 fires inside [0.20, 0.44] past 0.275 s floor2 and every 5th hit pierces",
 		saw_pierces, [false, false, false, false, true, false])
 
-	# 6. Tarn Guillotine: Beat 3 deals 60 + 0.8*speed in 7 m cone (1.4x), 3x knock, breaks props.
 	var guil_pat := _wo_keystone_pattern("tarn", "t_guillotine", Weapons.CLAW_SWEEP)
 	drv.reset(guil_pat)
 	drv.step(DT, _press_intent(), Weapons.CLAW_SWEEP, guil_pat, guil_pat.rate, {"planar_speed": 30.0})
-	for _w in 37: # 0.617 s > 0.60 s
+	for _w in 37:
 		drv.step(DT, Intent.new(), Weapons.CLAW_SWEEP, guil_pat, guil_pat.rate, {"planar_speed": 30.0})
 	drv.step(DT, _press_intent(), Weapons.CLAW_SWEEP, guil_pat, guil_pat.rate, {"planar_speed": 30.0})
-	for _w in 26: # 0.433 s inside [0.40, 0.64]
+	for _w in 26:
 		drv.step(DT, Intent.new(), Weapons.CLAW_SWEEP, guil_pat, guil_pat.rate, {"planar_speed": 30.0})
 	var guil_b3: Array = drv.step(DT, _press_intent(), Weapons.CLAW_SWEEP, guil_pat, guil_pat.rate, {"planar_speed": 30.0})
 	_t.check("t_guillotine Beat 3 deals 84 at 30 m/s, 1.4x range (7 m), 3x knock, breaks props",
@@ -1758,7 +1641,6 @@ func _check_depth1_keystones_and_items() -> void:
 		and is_equal_approx(float(guil_b3[0]["range_mult"]), 1.4)
 		and is_equal_approx(float(guil_b3[0]["knock_mult"]), 3.0) and bool(guil_b3[0]["breaks_props"]), str(guil_b3))
 
-	# 7. Pure-data items: brass_drum & heavy_breech exist in Parts/Items and transform Patterns cleanly.
 	_t.check("brass_drum and heavy_breech are registered pure-data pattern items",
 		Items.TABLE.has("brass_drum") and Items.TABLE.has("heavy_breech")
 		and Parts.has("brass_drum") and Parts.has("heavy_breech")
