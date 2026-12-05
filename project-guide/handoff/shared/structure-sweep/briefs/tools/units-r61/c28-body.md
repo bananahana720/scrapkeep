@@ -4,3 +4,5 @@
 
 
 Do not edit `tools/park_graph.gd`, `src/world/park/park_graph.gd` or `src/world/park/park_placement.gd`: the park graph `tool_sha256` pins hash them, and C29 owns that recompute.
+
+The new reset pin in `test_batch_reset_test.gd` also checks, before `driver._reset()`, that the bind took (`Parts._run_ref != null` and its `get_ref()` is the held run), so it cannot pass having bound nothing. If Godot rejects `"active_tier": RunTier.active_tier` as a Callable at parse, write `func(): return RunTier.active_tier()`. `npm run sketch:lint` stays red between your commits until the commit that rewrites the baseline; that is expected. Make one extra `sketch:fast` call, started from the same script as the plain call so the two queue side by side, with a `--test` for each focused test from the scope check's list that the plain call does not pick (`flow_sequence_pin_test` and `run_tier_test` among them). Because you change `scripts/sketch-lint.baseline.json`, also run `node scripts/ci/format-changed.mjs --base origin/entropy/gate`.
