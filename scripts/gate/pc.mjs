@@ -18,6 +18,7 @@ import { isDeepStrictEqual } from "node:util";
 
 import { chunks, gateLists, namedPool, testName } from "./shard.mjs";
 import { checkImportStamp, sketchState, stampPath, writeImportStamp } from "../import-stamp.mjs";
+import { IMPORTED_ASSET } from "../worktree-sandbox.mjs";
 import { defaultChallengeJobs } from "../challenge/lib.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "../lib/cli.mjs";
 import { gitExec } from "../lib/git.mjs";
@@ -710,11 +711,9 @@ function copyDirFast(src, dst, platform = process.platform) {
   cpSync(src, dst, { recursive: true });
 }
 
-const IMPORTED_ASSET = /\.(?:glb|png|ogg|wav|ttf|otf)$/i;
-
 function syncImportSidecars(srcSketch, dstSketch) {
   let missingSidecar = false;
-  const visit = (dir) => {
+  const walk = (rootDir, dir, onFile) => {
     let entries;
     try {
       entries = readdirSync(dir, { withFileTypes: true });
@@ -722,23 +721,29 @@ function syncImportSidecars(srcSketch, dstSketch) {
       return;
     }
     const names = new Set(entries.map((entry) => entry.name));
-    if (names.has(".gdignore") || (dir !== dstSketch && names.has("project.godot"))) return;
+    if (names.has(".gdignore") || (dir !== rootDir && names.has("project.godot"))) return;
     for (const entry of entries) {
-      const dstPath = path.join(dir, entry.name);
+      const fullPath = path.join(dir, entry.name);
       if (entry.isDirectory()) {
-        if (!entry.name.startsWith(".") && entry.name !== "node_modules") visit(dstPath);
+        if (!entry.name.startsWith(".") && entry.name !== "node_modules")
+          walk(rootDir, fullPath, onFile);
         continue;
       }
-      if (!entry.isFile() || !IMPORTED_ASSET.test(entry.name)) continue;
-      const dstImport = `${dstPath}.import`;
-      if (existsSync(dstImport)) continue;
-      const rel = path.relative(dstSketch, dstImport);
-      const srcImport = path.join(srcSketch, rel);
-      if (existsSync(srcImport)) copyFileSync(srcImport, dstImport);
-      else missingSidecar = true;
+      if (entry.isFile()) onFile(fullPath, entry.name);
     }
   };
-  visit(dstSketch);
+  walk(srcSketch, srcSketch, (srcPath, name) => {
+    if (!name.endsWith(".import")) return;
+    const rel = path.relative(srcSketch, srcPath);
+    const dstImport = path.join(dstSketch, rel);
+    if (existsSync(dstImport)) return;
+    const dstAsset = dstImport.slice(0, -".import".length);
+    if (existsSync(dstAsset)) copyFileSync(srcPath, dstImport);
+  });
+  walk(dstSketch, dstSketch, (dstPath, name) => {
+    if (!IMPORTED_ASSET.test(name)) return;
+    if (!existsSync(`${dstPath}.import`)) missingSidecar = true;
+  });
   return { missingSidecar };
 }
 

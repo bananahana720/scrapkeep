@@ -897,9 +897,10 @@ test("seedGodotCache copies gitignored .import sidecars and strips stamp if any 
     const repo = path.join(tmp, "repo");
     const wtOk = path.join(tmp, "wt-ok");
     const wtMissing = path.join(tmp, "wt-missing");
-    mkdirSync(path.join(repo, "sketches/core-loop/assets"), { recursive: true });
+    mkdirSync(path.join(repo, "sketches/core-loop/assets/sky"), { recursive: true });
     writeFileSync(path.join(repo, ".gitignore"), ".godot/\n*.import\n");
     writeFileSync(path.join(repo, "sketches/core-loop/assets/mesh.glb"), "glb");
+    writeFileSync(path.join(repo, "sketches/core-loop/assets/sky/sky.hdr"), "hdr");
     git(repo, "init", "-q");
     git(repo, "add", ".");
     git(repo, "commit", "-qm", "v1");
@@ -911,11 +912,13 @@ test("seedGodotCache copies gitignored .import sidecars and strips stamp if any 
     git(repo, "worktree", "add", "--detach", wtMissing, head);
     mkdirSync(path.join(repo, "sketches/core-loop/.godot"), { recursive: true });
     writeFileSync(path.join(repo, "sketches/core-loop/assets/mesh.glb.import"), "[remap]\n");
+    writeFileSync(path.join(repo, "sketches/core-loop/assets/sky/sky.hdr.import"), "[remap]\n");
     writeImportStamp(repo, "sketches/core-loop");
     const ok = seedGodotCache({ targetWt: wtOk, stampedSources: [repo], headSketchTree: tree });
     assert.equal(ok.mode, "stamped");
     assert.equal(existsSync(path.join(wtOk, "sketches/core-loop/assets/mesh.glb.import")), true);
-    rmSync(path.join(repo, "sketches/core-loop/assets/mesh.glb.import"));
+    assert.equal(existsSync(path.join(wtOk, "sketches/core-loop/assets/sky/sky.hdr.import")), true);
+    rmSync(path.join(repo, "sketches/core-loop/assets/sky/sky.hdr.import"));
     const miss = seedGodotCache({
       targetWt: wtMissing,
       stampedSources: [repo],
