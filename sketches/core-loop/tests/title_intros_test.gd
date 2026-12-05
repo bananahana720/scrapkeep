@@ -1,23 +1,16 @@
 extends SceneTree
 
-# The rotating title openings: the pick per profile state (title_intros.gd) and one playback on
-# the real title stage (title_intro_player.gd). TTL_CAPTURE_DIR saves a still of every shot of
-# the given rows (TTL_INTRO_ROWS, comma separated; default sable) on a rendered display.
-
 const Game := preload("res://src/game.gd")
 const TitleIntros := preload("res://src/presentation/title_intros.gd")
 const T := preload("res://tests/support/t.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 
-# The subject shows as a speck under the pointer's arrow; it must still be a measurable share of the frame.
 const MIN_SUBJECT_SCREEN_FRACTION := 0.01
-# How far under the subject's feet the set's surface may lie.
 const SUPPORT_GAP_M := 1.0
 
 var _t := T.new("title_intros_test")
 
 
-# The profile surface the pick reads, in memory.
 class FakeProfile:
 	var seen: Array[String] = []
 	var stats := {}
@@ -155,7 +148,6 @@ func _playback(capture: String) -> void:
 	await process_frame
 
 
-# intro_hold keeps the autoplay off until release_intro(); released twice it still starts once.
 func _hold(game: Node, display) -> void:
 	display.intro_autoplay = true
 	display.intro_hold = true
@@ -174,14 +166,12 @@ func _hold(game: Node, display) -> void:
 	display.release_intro()
 	await process_frame
 	_t.check("a second release starts nothing", not display.intro_playing())
-	# Off the title a release leaves the opening untried.
 	display.intro_hold = true
 	display._intro_tried = false
 	game.flow.press_start()
 	display.release_intro()
 	await process_frame
 	_t.check("release off the title starts nothing", not display.intro_playing() and not display._intro_tried)
-	# Planted control: a hold that is never released shows no opening on the title.
 	display.intro_hold = true
 	game.flow.show_title()
 	await process_frame
@@ -207,15 +197,12 @@ func _play_row(game: Node, display, id: String, capture: String) -> void:
 		player.advance(middle - player.clock)
 		kinds.append(player.shot_kind())
 		if String(shots[i].kind) == "postcard":
-			# The label over the tiny subject is a whole sentence with an arrow under its middle:
-			# one word read as a caption that had lost its words, and a box as a speech bubble.
 			await process_frame
 			var pointer: Control = display.find_child("Pointer", true, false)
 			var words: Label = pointer.get_node_or_null("Words") if pointer != null else null
 			var arrow: Control = pointer.get_node_or_null("Arrow") if pointer != null else null
 			_t.check(id + " pointer shows the row's line", words != null and words.text == TitleIntros.pointer_line(id) and words.text != "")
 			_t.check(id + " pointer has no box", pointer != null and not (pointer is PanelContainer))
-			# The arrow is drawn from its own left edge, so it must be no wider than a line.
 			_t.check(id + " pointer's arrow hangs under the middle of its words", arrow != null and pointer.size.x > 0.0
 				and arrow.size.x < 2.0 and absf(arrow.position.x - pointer.size.x * 0.5) < 2.0)
 			if TitleIntros.row(id).has("postcard"):
@@ -244,7 +231,6 @@ func _play_row(game: Node, display, id: String, capture: String) -> void:
 	press.physical_keycode = KEY_ENTER
 	press.pressed = true
 	var state: String = game.flow.state_name()
-	# A human's press: test_mode off, so game._input would start a run if the press got through.
 	game.test_mode = false
 	Input.parse_input_event(press)
 	await process_frame
@@ -282,7 +268,6 @@ func _check_postcard(display: Node) -> void:
 	_t.check("the postcard looks up at its set from just over the water", camera_height > 0.0 and camera_height < 10.0)
 
 
-# The world-space box of every mesh under a node.
 func _world_box(node: Node3D) -> AABB:
 	var box := AABB()
 	var first := true
@@ -293,8 +278,6 @@ func _world_box(node: Node3D) -> AABB:
 	return box
 
 
-# The height of the highest set surface straight below a point, -INF where there is none. The tailwater is the water
-# plane, not the set a subject stands on.
 func _floor_below(postcard: Node3D, from: Vector3) -> float:
 	var best := -INF
 	for view: MeshInstance3D in postcard.find_children("*", "MeshInstance3D", true, false):
@@ -308,8 +291,6 @@ func _floor_below(postcard: Node3D, from: Vector3) -> float:
 	return best
 
 
-# The workshop's companion key (M) runs before the title stage in tree order; the opening must
-# still take it as a skip and the panel must stay shut.
 func _workshop_key(game: Node, display) -> void:
 	_t.check("plays again for the workshop key", display.play_intro("spillway"))
 	var key := InputEventKey.new()
@@ -356,8 +337,6 @@ func _colliders(node: Node) -> int:
 	return count
 
 
-# The rows the main walk never reaches: Tarn and Tally once flyable, the Highdraft once reached,
-# the Mind once its arena is entered (mark_met, as the title stage does on boss_arena_entered).
 func _late_unlocks() -> void:
 	var profile := FakeProfile.new()
 	var pilots: Array[String] = ["pylon_engineer", "runner_gunner", "demolitions_caster"]

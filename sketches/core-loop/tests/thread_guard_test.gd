@@ -1,14 +1,5 @@
 extends SceneTree
 
-# The worker-race fixes (scrapkeep#241, 6343074031) keep meshes and Terrain3D regions on the main thread, behind
-# ThreadGuard. Checked: on the main thread the guarded paths build and count nothing. The planted control runs this
-# script again in a child with --planted, where a worker calls the park props mesh read (which instantiates a GLB)
-# and the region maker: each must fail the guard's assert, count a violation and make nothing. The region's color map,
-# made on the worker, must equal the one sanitize_maps would make on the main thread, and the worker's height range the one
-# calc_height_range works out (on park_test's baked maps, holes included), since set_data keeps it as given, and on park_test's
-# tinted ground the worker's color map must equal the setter path's, byte for byte (_tinted_color_maps). The child is its own
-# process because the assert prints a SCRIPT ERROR, which fails any test that prints it.
-
 const T := preload("res://tests/support/t.gd")
 const ThreadGuard := preload("res://src/core/thread_guard.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
@@ -40,11 +31,9 @@ func _main_thread() -> void:
 	var maps := _maps()
 	var region := ParkTerrain._make_region(maps)
 	_t.check("the region maker builds on the main thread", region != null and region.get_location() == Vector2i(1, -1))
-	# Without a range the setters work it out (set_height_map runs calc_height_range).
 	_t.eq("the setters' region works out the height range of its height map", ParkTerrain._make_region(maps.slice(0, 4)).get_height_range(), Vector2(LOW_M, HIGH_M))
 	_worker_ranges()
 	_tinted_color_maps()
-	# The worker's color map is the one sanitize_maps makes for a region without one, so the main thread's sanitize keeps it.
 	var bare := ParkTerrain._make_region(_maps().slice(0, 3))
 	bare.sanitize_maps()
 	var given: Image = region.get_color_map() if region != null else null
@@ -55,13 +44,11 @@ func _main_thread() -> void:
 	_t.check("the worker's color map equals the one sanitize_maps makes (format, mipmaps, every byte)", given != null and made != null
 		and given.get_format() == made.get_format() and given.has_mipmaps() == made.has_mipmaps() and given_data == made.get_data(),
 		"%s / %s" % [str(given), str(made)])
-	# Made in the form the region keeps: one without mipmaps gets them from set_color_map, on the main thread (45 ms on the cloud).
 	var fresh := ParkTerrain.color_map()
 	_t.check("the worker makes the color map with its mipmaps, in the region's format", fresh.has_mipmaps() and made != null
 		and fresh.get_format() == made.get_format(), "mipmaps %s, format %d" % [fresh.has_mipmaps(), fresh.get_format()])
 	_t.check("the region keeps the worker's color map as given, and the sanitize keeps it", region != null and given == maps[3]
 		and region.get_color_map() == given)
-	# set_data leaves the region as the setters do: every field the same, the maps the very images the worker made.
 	var setters := ParkTerrain._make_region(maps.slice(0, 4))
 	setters.sanitize_maps()
 	var differ := []
@@ -83,8 +70,6 @@ func _main_thread() -> void:
 	ParkProps.release_shared()
 
 
-# park_test's baked ground, built region by region as the worker builds it: each range it hands set_data must be the one
-# calc_height_range works out from the same height map, or the region's bounds are wrong and nothing says so.
 func _worker_ranges() -> void:
 	var park = ParkTerrain.new()
 	park.map_id = PARK
@@ -106,10 +91,6 @@ func _worker_ranges() -> void:
 	_t.check("the worker's height range is calc_height_range's, on every region of park_test", misses.is_empty(), "; ".join(misses))
 
 
-# park_test's tinted ground (surface.bin slots and the pylon-bite slopes, feathered into _tints): each region's color map
-# made on the worker, as _attach_step keeps it after its sanitize, must equal byte for byte the one the setter path makes
-# (the white map with the tints blitted, set_color_map, sanitize_maps). The planted control is the worker's map without
-# the blit, which must differ.
 func _tinted_color_maps() -> void:
 	var park = ParkTerrain.new()
 	park.map_id = PARK
@@ -144,8 +125,6 @@ func _tinted_color_maps() -> void:
 		and tinted > 0, "%d of %d tinted regions differ" % [planted_misses, tinted])
 
 
-# The setter path's color map for a region: white at the default alpha with the feathered tints blitted, no mipmaps
-# (sanitize_maps makes them), as park_terrain.gd's _build_region made it on the stage before the worker took it.
 static func _blitted(tints: Image, location: Vector2i) -> Image:
 	var size := ParkTerrain.REGION_SIZE
 	var inner := int(ParkTerrain.HALF)

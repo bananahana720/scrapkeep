@@ -7,24 +7,8 @@ const WardenScript := preload("res://src/combat/warden.gd")
 const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Telegraph timing for the reactor relic's own attacks (design-v3/LEGIBILITY.md section 2,
-# "Telegraph timing"; K-UNITS wave K-F, KF2), stepped through real physics on the alpha table
-# and counted in physics frames, 20 runs per attack:
-#   W01 pulse      the cue (the reach ring and vent_charging) starts on the charge's tick, the
-#                  pulse lands PULSE_TELEGRAPH later to one tick, and damage lands only on the
-#                  pulse's tick;
-#   gates_open     the dam_face sheet (warden_reactor.gd) shares the pulse's charge: the gates
-#                  open PULSE_TELEGRAPH after the cue to one tick, and the sheet deals nothing;
-#   W01 slag lane  (flume, meltdown) the lane's windup starts on the pulse's tick, it strikes
-#                  SLAG_WARN later to one tick, and its burn lands only while a lane strikes.
-# Then 30 hits in 3 s keep the camera's shake under the active row's shake_cap. The report
-# prints each attack's recovery and cooldown seconds beside its charge length, and every pack
-# kind's warn seconds as its script sets them (both reported, not gated).
-
 const RUNS := 20
 const AWAY := Vector3(70.0, 0.0, 70.0)
-# The ball sits inside the 6 m core ring but clear of the body (2.8 m plus the ball's 1 m), so a
-# pulse's lift never drops it onto the Warden; a contact would stagger it and stop the clock.
 const CORE_OUT := 5.3
 const LANE_OUT := 12.0
 const HITS := 30
@@ -97,8 +81,6 @@ func _spawn(extra: Dictionary, offset: Vector3) -> Node3D:
 	return warden
 
 
-# The ball's seat `out` metres from the Warden, on the heading of eight whose ground is nearest
-# the Warden's own, so the rings' vertical reach holds it on the stage's slopes.
 func _spot(warden: Node3D, out: float) -> Vector3:
 	var floor_y: float = warden.global_position.y - warden.HALF_HEIGHT
 	var best := Vector3.ZERO
@@ -125,8 +107,6 @@ func _driver(warden: Node3D):
 	return driver
 
 
-# The pulse and the dam_face sheet, one charge per run: the ball sits in the core ring, so the
-# pulse's damage is the one hit each run may take.
 func _pulse_and_sheet() -> void:
 	var warden := _spawn({}, AWAY)
 	var driver = _driver(warden)
@@ -139,7 +119,6 @@ func _pulse_and_sheet() -> void:
 	_damage.clear()
 	var sheet_ticks: Array = []
 	for run in RUNS:
-		# Let any sheet run out, then start the next charge.
 		for i in _seconds(0.2):
 			_hold(spot)
 			if not warden.is_charging():
@@ -170,7 +149,6 @@ func _pulse_and_sheet() -> void:
 			if row["pulse"] >= 0 and (driver == null or row["gates"] >= 0):
 				break
 		row["vent"] = vents[0] if not vents.is_empty() else -1
-		# The sheet's life, counted while nothing else charges.
 		var live := 0
 		while driver != null and driver.sheet_live() and live < _seconds(10.0):
 			warden.set_pulse_clock(0.0)
@@ -182,8 +160,6 @@ func _pulse_and_sheet() -> void:
 	var telegraph := _seconds(warden.PULSE_TELEGRAPH)
 	var cue_ok := runs.all(func(r): return r["charge"] >= 0 and absi(r["ring"] - r["charge"]) <= 1 and absi(r["vent"] - r["charge"]) <= 1)
 	var len_ok := runs.all(func(r): return r["pulse"] >= 0 and absi(r["pulse"] - r["charge"] - telegraph) <= 1)
-	# A pulse's damage lands inside its tick, so it is matched to vent_erupted's frame, read in
-	# the signal handler like the hit's; the polled frames above are one later, all alike.
 	var pulse_frames := runs.map(func(r): return r.get("erupted", -1))
 	var stray := _damage.filter(func(d): return not pulse_frames.has(d[0]))
 	_t.check("W01 pulse: the cue starts on the charge's tick (%d runs)" % RUNS, runs.size() == RUNS and cue_ok,
@@ -206,12 +182,8 @@ func _pulse_and_sheet() -> void:
 	await _frames(2)
 
 
-# The flume's slag lanes: windup on the pulse's tick, strike SLAG_WARN later, burn only while
-# a lane strikes. The ball sits in the lane's path, outside the core ring.
 func _slag() -> void:
 	var warden := _spawn({"variant": "meltdown"}, AWAY + Vector3(0.0, 0.0, 60.0))
-	# The lanes pour from the flume's channel (warden_reactor.gd pour_point), so the ball sits
-	# LANE_OUT out from the relic on the channel's side, inside every lane's 14 m.
 	var spot := _spot(warden, LANE_OUT)
 	if warden.mount_driver != null and warden.mount_driver.has_method("pour_point"):
 		var pour: Vector3 = warden.mount_driver.pour_point(warden) - warden.global_position
@@ -257,9 +229,6 @@ func _slag() -> void:
 	await _frames(2)
 
 
-# Thirty hits on the Warden in three seconds through the game's own strike path (combat.strike,
-# enemy_struck, juice): the camera's shake never passes the active row's cap, and it does shake
-# (so the check can fail).
 func _shake() -> void:
 	var warden := _spawn({"posture": {"ram_shatters": false}}, AWAY)
 	_game.ctx.calm = false
@@ -295,8 +264,6 @@ func _shake() -> void:
 	await _frames(2)
 
 
-# Every pack kind's warn seconds as its script sets them (reported, not gated): a counter's
-# warn_seconds assignment, else the script's WINDUP or WARN constant.
 func _pack_warns() -> void:
 	var assign := RegEx.create_from_string("\\n\\s*warn_seconds\\s*=\\s*([A-Za-z0-9_.]+)")
 	var rows: Array = []

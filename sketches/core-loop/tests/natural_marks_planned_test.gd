@@ -1,23 +1,6 @@
 # smoke: solo timeout=300s (waits on the marks workers)
 extends SceneTree
 
-# MARK-HITCH (measured 2026-10-18 on stage/alpha-w16 8768fb6b, cloud headless, park table): a
-# natural row's telegraph and landing marks were projected onto the ground on the main thread when
-# the row fired, about 1 s each for the Spillway's west wash flash flood and 0.2 s for the plunge
-# pool fill, so play froze mid-stage. A worker now projects every stage's marks from a snapshot of
-# its ground as entered, started by the natural setup, so the entry itself does not grow.
-#
-# Checked on stage 1, stage 2, whose span collapse sits on its overlay's marker surface, and stage 5,
-# whose impact lands on its own crater overlay: every natural row has planned telegraph and landing marks;
-# each planned surface equals a live projection on the stage's ground vertex for vertex (a
-# collapse's landing mark on its overlay's target surface); a telegraph mark built while the
-# ground is as planned uses the planned meshes instead of projecting them. With an overlay down on
-# the stage's map, the marks near it go back to live projection, and every mark it leaves as
-# planned equals a live projection with it down (dense fights, wave 18: once any overlay was down,
-# every later mark of the stage was projected live). A collapse landing with its own overlay down
-# uses its planned landing mark, which equals a live projection then (the flume's hollow trestle
-# projected it live on its landing tick, 437 ms on the cloud), and so does an impact landing.
-
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -29,7 +12,6 @@ const SETTLE_TICKS := 30
 const WAIT_TICKS_MAX := 3600
 
 var _game
-# Collapse and impact rows whose landing mark _check_stage built with their own overlay down, by kind.
 var _landings_checked := {}
 var _t := T.new("natural_marks_planned_test")
 
@@ -62,7 +44,6 @@ func _run() -> void:
 	while not terrain.is_ready(2) and waited < WAIT_TICKS_MAX:
 		await physics_frame
 		waited += 1
-	# The natural plan for stage 2 starts on a later poll once its ground is ready.
 	await _ticks(SETTLE_TICKS)
 	Natural.settle_plans()
 	var key := Natural._root_key(terrain, 2)
@@ -78,8 +59,6 @@ func _run() -> void:
 	await _until_marks()
 	_check_stage("stage 2")
 	_t.check("stage 2's collapse landing was checked with its own overlay down", _landings_checked.get("collapse", 0) > 0, str(_landings_checked))
-	# Stage 5, the islands, holds the table's one impact (isle_shed): its landing mark projected live on
-	# its landing tick, 1.18 s on the cloud (scrapkeep#241).
 	_game.flow.enter_stage(5, Vector3.ZERO, false)
 	await _ticks(SETTLE_TICKS)
 	_t.check("the jump entered park stage 5", _game.flow.stage() == 5 and _natural() != null, "stage %d" % _game.flow.stage())
@@ -91,9 +70,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# Stage 2 planned ahead (STAGE-ENTRY, scrapkeep#241): its worker copied the cave roofs off the
-# main thread and planned the flume trestle's deck and dropped deck, 85 ms and 69 ms of the cloud's
-# stage 2 entry before.
 func _check_ahead(terrain, ahead: Dictionary) -> void:
 	var snapshot = ahead.get("snapshot")
 	var live: Array = terrain._cave_roofs.get(1, {}).values().map(func(roof): return roof.surface)
@@ -146,7 +122,6 @@ func _check_stage(label: String) -> void:
 		_t.check("%s %s: planned telegraph mark" % [label, row.id], marks.has("telegraph"), str(marks.keys()))
 		_t.check("%s %s: planned landing mark" % [label, row.id], marks.has("land"), str(marks.keys()))
 		for phase in marks:
-			# An impact's landing mark is planned on its own overlay down; it is checked below with it down.
 			if phase == "land" and row.kind == "impact":
 				continue
 			var live: Dictionary = _live(natural, row, phase == "land")
@@ -202,8 +177,6 @@ func _check_stage(label: String) -> void:
 		_t.check("%s %s: the landing mark with its own overlay down uses the planned mesh" % [label, fall.id],
 			own_down and landed_mesh != null and not landing.is_empty() and landed_mesh == landing.Style.mesh, "down %s, planned %s" % [own_down, landing.keys()])
 		_t.check("%s %s: the planned landing mark equals a live projection with its own overlay down" % [label, fall.id], same_landing, str(landing.keys()))
-	# Overlay colliders come from their surfaces' own vertices (EventGround.trimesh), not from a mesh read
-	# back from the renderer: each equals the collider the surface's mesh gives.
 	if live_map is Natural.OverlayMap and not live_map.swaps.is_empty():
 		var compared := []
 		var unequal := []
@@ -222,7 +195,6 @@ func _check_stage(label: String) -> void:
 			"compared %s, unequal %s" % [compared, unequal])
 
 
-# A live projection of row's mark, as natural._mark makes one: a landed collapse's on its target.
 func _live(natural, row: Dictionary, landed: bool) -> Dictionary:
 	var geometry: Dictionary = natural._prepared[row.id].geometry
 	if landed and row.kind == "collapse":

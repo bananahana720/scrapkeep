@@ -7,16 +7,6 @@ const Overtime := preload("res://src/world/overtime.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Reservoir on the dam yard (src/world/overtime.gd, docs/design/loops.md Spec 2), on the real
-# park_dam: the flag is off by default and a won yard then offers nothing; with --overtime=on a won
-# yard (stage_locks.gd _unlock) offers the bell, the pot and the sluice; each ring lands the row's
-# last wave plus a plated brute as yard crew, three at most; a ram at speed rings the bell and a
-# slow touch does not; the pot pays by rings and ends the overtime; the sluice warns, floods for its
-# rung length, soaks the machines (wet armour) and carries the ball along the flow; an arc hit on a
-# soaked machine jumps once to the soaked machines near it; leaving the stage clears it all.
-# Evidence limit: the rules and the wiring, not a played yard; whether the gamble pulls a player
-# back is the sitting's question.
-
 var _t := T.new("overtime_test")
 var _facts: Array = []
 
@@ -69,8 +59,6 @@ func _rows() -> void:
 		{"panels": 1, "rares": 1, "cores": 0}, {"panels": 1, "rares": 2, "cores": 1}])
 
 
-# Wins the dam yard for real: the ball grounds inside the lock circle, the yard shuts, and each
-# wave is struck down as it lands until the last crew down opens it (stage_locks.gd).
 func _win_yard(game) -> void:
 	var locks = game.flow.gate
 	var row: Dictionary = LockRows.row("park_dam")["lock"]
@@ -106,7 +94,6 @@ func _on() -> void:
 		[ot.prop_at("bell"), ot.prop_at("pot"), ot.prop_at("sluice")].all(func(p: Vector3): return p != Vector3.INF))
 	_t.check("an empty pot has nothing to cash", not ot.cash() and ot.state == "offered")
 
-	# A slow touch does not ring the bell; a ram at speed does.
 	var at: Vector3 = ot.prop_at("bell")
 	game.player.reset_to(at + Vector3.UP * 0.5, Vector3(2.0, 0.0, 0.0))
 	await _sim(0.1)
@@ -129,7 +116,6 @@ func _on() -> void:
 	_t.check("three rings at most", not ot.ring() and ot.rings == Overtime.MAX_RINGS, "rings %d" % ot.rings)
 	_t.eq("each ring is heard", _count("overtime_rung"), 3)
 
-	# The sluice: warning, then a flood as long as the third rung, soaking the yard.
 	game.player.reset_to(ot.centre + Vector3.UP * 0.5, Vector3.ZERO)
 	_t.check("the sluice opens", ot.open_sluice() and ot.sluice == "warning")
 	_t.check("one sluice a yard", not ot.open_sluice())
@@ -147,8 +133,6 @@ func _on() -> void:
 	_t.check("a soaked lobber reads wet", not lobbers.is_empty() and lobbers[0].armour_class() == "wet")
 	var carried := await _along(game, ot)
 
-	# Arc on a soaked machine jumps once to the soaked machines near it. Pick two the crew still
-	# has: the harder crew can lose a member to the ball while it rolls along the flow.
 	var standing: Array = soaked.filter(func(e): return is_instance_valid(e) and not e.is_dead())
 	_t.check("two soaked machines still stand", standing.size() >= 2, "%d standing" % standing.size())
 	if standing.size() < 2:
@@ -167,7 +151,6 @@ func _on() -> void:
 	game.ctx.spawner.strike(a, "arc", 20.0)
 	_t.check("arc jumps to a soaked neighbour", b.hp < b_before, "neighbour lost %.1f" % (b_before - b.hp))
 
-	# The pot pays by rings and ends the overtime.
 	var parts: int = game.ctx.run.parts.size()
 	var cores: int = game.ctx.run.bonus_cores
 	_t.check("the pot pays", ot.cash() and ot.state == "spent")
@@ -192,7 +175,6 @@ func _on() -> void:
 	await process_frame
 
 
-# Along-flow speed a ball dropped at rest in the yard's centre has after a quarter second.
 func _along(game, ot) -> float:
 	game.player.reset_to(ot.centre + Vector3.UP * 0.5, Vector3.ZERO)
 	await _sim(0.25)

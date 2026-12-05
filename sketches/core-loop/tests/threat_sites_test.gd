@@ -1,5 +1,4 @@
 extends SceneTree
-# F6 2026-10-04: the Warden magnet ring is gone; the pulse and core rings stay.
 
 const Game := preload("res://src/game.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -13,33 +12,20 @@ const Synth := preload("res://src/presentation/synth.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Every telegraph and hazard is created with an explicit attack type: the source names
-# one at each creation site, no factory defaults it, and the live game tags each attack
-# with the type its audit row in DESIGN-NOTES (v2 W2) gives it. Each type's warn sound
-# has its own recipe.
-
 const DT := 1.0 / 90.0
 const CREATION := "(Telegraph\\.(ring|lane|wedge|wave)|_commit_ring|_commit_lane|\\.commit_(sector|annulus|lane))\\("
 const NAMED := "Type\\.(INSTANT|WAVE|PROJECTILE|LANE)|\\bthreat_type\\b"
 const FOLDERS := ["res://src/combat", "res://src/boss"]
-# The audit: file -> the type each creation site in it passes, in source order.
 const AUDIT := {
 	"res://src/combat/enemy.gd": ["threat_type", "threat_type"],
 	"res://src/combat/chaser.gd": ["LANE"],
 	"res://src/combat/miniboss.gd": ["PROJECTILE", "LANE"],
-	# 2026-10-04 (wave 9): the scanner now finds a third (LANE) site. 2026-10-19 (Challenge): the
-	# counter-pulse ring is a fourth, INSTANT like the core ring it shares. 2026-11-25 (W46-S1):
-	# mounted World 1 reactor splashes add overheat ring (INSTANT), flume jet lane (LANE), and dam
-	# vent ring (INSTANT) before the slag lane and pulse/counter rings.
 	"res://src/combat/warden.gd": ["INSTANT", "LANE", "INSTANT", "LANE", "INSTANT", "INSTANT", "INSTANT"],
 	"res://src/combat/projectile.gd": ["PROJECTILE", "PROJECTILE"],
-	# 2026-11-12 (FX-03): the phase beat's harmless previews come first in source order, a bone slag ring and a bone charge lane.
 	"res://src/boss/boss.gd": ["INSTANT", "LANE", "WAVE", "INSTANT", "INSTANT", "LANE", "INSTANT"],
-	# v2 W7 counter units and ancients: one telegraph each, in its threat type.
-	# 2026-11-24 W47-E3: mag_trapper adds Polarity Repulse Ring (INSTANT) alongside its primary pit ring.
 	"res://src/combat/mag_trapper.gd": ["INSTANT", "INSTANT"],
 	"res://src/combat/netcaster.gd": ["INSTANT"],
-	"res://src/combat/plated_brute.gd": ["INSTANT", "LANE", "INSTANT", "INSTANT"],  # 2026-10-15 (w13 close): SG6's stamp, rail and rear-blast sites, then the slam.
+	"res://src/combat/plated_brute.gd": ["INSTANT", "LANE", "INSTANT", "INSTANT"],
 	"res://src/combat/gyro_jammer.gd": ["INSTANT"],
 	"res://src/combat/swatter.gd": ["INSTANT"],
 	"res://src/combat/ramp_flipper.gd": ["INSTANT"],
@@ -51,8 +37,6 @@ const AUDIT := {
 	"res://src/combat/swarm_remnant.gd": ["LANE"],
 	"res://src/combat/mind_hand.gd": ["LANE"],
 	"res://src/combat/bola_thrower.gd": ["PROJECTILE"],
-	# 2026-10-04 (wave 9): six new enemies, one telegraph each.
-	# 2026-11-25 (W48-COMBAT): 5 Dig 2-attack kits add secondary LANE/INSTANT/PROJECTILE sites.
 	"res://src/combat/anchor_crew.gd": ["LANE"],
 	"res://src/combat/burrower.gd": ["LANE", "INSTANT"],
 	"res://src/combat/drill_crew.gd": ["LANE", "INSTANT"],
@@ -62,25 +46,16 @@ const AUDIT := {
 	"res://src/combat/pit_jaw.gd": ["PROJECTILE", "INSTANT"],
 	"res://src/combat/prop_crew.gd": ["INSTANT"],
 	"res://src/combat/boom_tender.gd": ["LANE"],
-	# 2026-10-17 (wave 18): the Splitter's fuse blast.
 	"res://src/combat/splitter_pod.gd": ["INSTANT"],
-	# 2026-10-24 (pack pressure E, flag only): the silt boil ring.
 	"res://src/combat/silt_boil.gd": ["INSTANT"],
-	# 2026-10-17 (stage/alpha-w16): the Dispatcher's tube drop (#59) and the jolt layer's mat (#65).
 	"res://src/combat/dispatcher.gd": ["PROJECTILE"],
-	# 2026-11-24 W47-E3: Foreman's Overtime Sync Whistle commits an INSTANT HAZARD ring.
 	"res://src/combat/foreman.gd": ["INSTANT"],
-	"res://src/combat/jolt_layer.gd": ["LANE", "INSTANT"],  # 2026-11-25 (W47-E2): Cable Whip Overload lane + primary mat ring.
-	# 2026-10-17 Highdraft roster: the ballast heavy and the gap net.
-	# 2026-11-25 (W49-COMBAT): Highdraft 2-attack kits add secondary LANE sites.
+	"res://src/combat/jolt_layer.gd": ["LANE", "INSTANT"],
 	"res://src/combat/ballast_heavy.gd": ["LANE", "INSTANT"],
 	"res://src/combat/gap_net.gd": ["LANE"],
-	# 2026-10-23 rogue fleet mini-bosses (#385): sweep, haul and harpoon lanes; drop and dump rings; the whip ring.
-	# 2026-11-17 MG-11: the sweep's lane leads a held line, so it commits apart from haul and harpoon.
 	"res://src/combat/rogue.gd": ["LANE", "LANE", "PROJECTILE", "PROJECTILE", "INSTANT"],
 	"res://src/combat/hazard.gd": ["descriptor", "descriptor", "descriptor"],
 }
-# Descriptor-built hazards: file -> the type each _base( descriptor names, in source order.
 const DESCRIPTORS := {
 	"res://src/combat/mind_attacks.gd": ["INSTANT", "WAVE", "LANE"],
 }
@@ -90,8 +65,6 @@ const FACTORIES := {
 	"res://src/combat/enemy.gd": ["_commit_ring", "_commit_lane"],
 }
 
-# Preserve the legacy three-stage rule on a double using surviving maps.
-# 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld

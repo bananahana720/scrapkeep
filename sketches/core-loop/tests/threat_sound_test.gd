@@ -7,10 +7,6 @@ const Hazard := preload("res://src/combat/hazard.gd")
 const Palette := preload("res://src/core/palette.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 
-# A committed threat of each type plays exactly one warn sound, its row's, on the game
-# frame it was declared and not on the beat. An owner voice layers on top of it. The
-# player's own ring and a harmless field stay silent.
-
 var _game
 var _audio
 var _failures := 0

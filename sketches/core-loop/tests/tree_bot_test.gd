@@ -76,7 +76,6 @@ func _check_world_one_pairs() -> int:
 				and tree.picks == drv.tree_picker.picks and drv.tree_picker.picks[0] in WORLD_ONE_PAIRS[pilot]
 			if d1_ok:
 				seen_d1[drv.tree_picker.picks[0]] = true
-			# Simulate workshop checkpoint after Stage 1 -> Depth-2 moved perk offer.
 			tree.open_checkpoint()
 			drv.tick(1.0 / 90.0)
 			await physics_frame

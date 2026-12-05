@@ -5,16 +5,6 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const TreeProblems := preload("res://tests/support/tree_problems.gd")
 
-# Rule: the default tree profile caps worlds 1, 2 and 3+ at depths 2, 3 and 4.
-# Both world pick openers read the world index, not the global stage. Walk every
-# left/right route through each world's offers, including repeated checkpoints
-# and an attempted pick beyond the cap. All pilots retain 30 nodes and 16 full
-# endpoints; world one's Sable duplicate stays below its offered depths.
-# Evidence limit: independent per-world paths and the live cap-setting calls;
-# this does not qualify saved-path migration. The across-world pick schedule lives in
-# pick_pace_test. _open_pick(99) stays a cap-only sentinel: 99 is never the first stage
-# of a world, so it sets the cap and table and opens no pick.
-
 var _game
 var _done := false
 var _failures := 0
@@ -101,7 +91,6 @@ func _world(def, world_index: int) -> void:
 			"cap %d, want %d; world-one table %s" % [live.max_depth, cap, live.world_one])
 	var world_one: bool = live.world_one
 	var observed_cap: int = live.max_depth
-	# The class-growth opener must replace stale cap/table state too.
 	live.max_depth = 1
 	live.world_one = world_index != 1
 	_game.world._class_picks_owed = 1
@@ -122,7 +111,6 @@ func _walk(class_id: String, label: String, observed_cap: int, world_one: bool, 
 		tree.max_depth = observed_cap
 		tree.world_one = world_one
 		tree.reset(class_id)
-		# Open every possible checkpoint before picking to cover catch-up offers.
 		for _i in 8:
 			tree.open_checkpoint()
 		for depth in range(1, expected_cap + 1):
@@ -155,9 +143,6 @@ func _walk(class_id: String, label: String, observed_cap: int, world_one: bool, 
 			% [offered_ids.size(), reached.size(), valid, bounded])
 
 
-# A world-one Face Runner id is at depth 3 in the full table. Its children are
-# depth 4, so they must never masquerade as the run's next depth-3 offer, and the
-# retry pair must not hold an id the run already has.
 func _retained_path_guard() -> void:
 	var tree := UpgradeTree.new()
 	tree.world_one = true

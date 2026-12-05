@@ -6,11 +6,6 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Deck := preload("res://tests/doubles/map_net_deck_double.gd")
 const T := preload("res://tests/support/t.gd")
 
-# A fall below a declared net deck puts the ball on the deck with half its horizontal speed
-# and costs nothing: no player_died, no hp lost, the flow still in its stage. The control
-# puts the stage's own map back and drops the ball under the ground: today's rescue_point
-# rule still answers. Counted in physics frames; none reads the wall clock.
-
 var _t := T.new("net_deck_fall_test")
 var _game
 var _deaths := 0
@@ -37,8 +32,7 @@ func _run() -> void:
 	var hp: int = _game.run.hp
 	var spawn: Vector3 = _game.ctx.terrain.spawn_point(1)
 
-	# Align with a physics_frame boundary before placing the ball so the next physics tick's
-	# flow._physics_process() always runs before the following await physics_frame resumes.
+	# quirk: Godot emits physics_frame before the tick's _physics_process calls, so the test starts on a tick boundary before it places the ball.
 	await physics_frame
 	_game.ctx.terrain.maps[_game.run.stage - 1] = Deck.new()
 	Harness.put_ball(_game, Vector3(spawn.x, Deck.NET_H - 10.0, spawn.z), Vector3(8.0, -20.0, 0.0))

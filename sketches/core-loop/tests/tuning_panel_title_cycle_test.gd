@@ -3,10 +3,6 @@ extends SceneTree
 const Tuning := preload("res://src/movement/tuning.gd")
 const TuningPanel := preload("res://src/ui/tuning_panel.gd")
 
-# The title's B key changes the tuning without telling
-# the F1 panel; the panel shows the live row whenever it is visible, so a later drag
-# never writes from a stale slider.
-
 var _failures := 0
 
 

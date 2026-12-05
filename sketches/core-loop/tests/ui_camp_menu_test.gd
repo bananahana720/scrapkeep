@@ -13,18 +13,6 @@ const Push := preload("res://tests/support/push.gd")
 const T := preload("res://tests/support/t.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 
-# The camp page (C7), now the key-hint strip over the walkable camp (camp_hub.gd; camp_hub_test.gd walks it), on K
-# and the summary's Camp action, on the real title:
-#   - built synchronously; K, Escape and pad B leave the walk; A, S and Space act only in their station's zone,
-#     where A and S open their page, whose Back returns to the walk, and Space leaves for class select;
-#   - it reads ready and locked pilots, companion pieces found and seated, and achievements;
-#   - its Companion button shows only with a piece and opens the companion panel;
-#   - the summary's Camp (K, pad Y) lands on the title with the camp open;
-#   - every camp label is 15 words or fewer;
-#   - the title row never drops a button: the worst case (Continue, New run, Help, Achievements,
-#     Settings, Companion, Camp) wraps onto two centred rows, every button inside
-#     1280 - 2*SIDE, none overlapping, in their order; Camp still opens the camp by focus and K.
-
 const LABEL_WORDS := 15
 const EARNED_AT := 1790000000.0
 const STORE_DIR := "user://ui_camp_menu_test/"
@@ -52,7 +40,6 @@ func _settle(seconds: float) -> void:
 		left -= _game.get_process_delta_time()
 
 
-# The ball set down in a camp station's zone (2 m toward the plaza from its centre), as camp_hub_test.gd does.
 func _put_in(id: String) -> void:
 	var hub = _game.camp_hub
 	var toward: Vector3 = hub.root.global_position - hub.zone_position(id)
@@ -86,8 +73,6 @@ func _row_dump(screens) -> String:
 	return str(out)
 
 
-# Every title button inside the centred room, no two overlapping, read left to right and row
-# by row in the order they were added. Returns "" or the first fault.
 func _row_fault(screens, room: float) -> String:
 	var mid: float = screens._screen().x / 2.0
 	var buttons: Array = screens._actions.get_children()
@@ -99,7 +84,6 @@ func _row_fault(screens, room: float) -> String:
 			var q: Rect2 = buttons[j].get_global_rect()
 			if r.intersects(q):
 				return "%s overlaps %s" % [buttons[i].action, buttons[j].action]
-			# Rows by centre line: the primary button stands taller than its neighbours (ui_tokens).
 			if q.get_center().y < r.get_center().y - 0.5 or (absf(q.get_center().y - r.get_center().y) <= 0.5 and q.position.x < r.position.x):
 				return "%s reads before %s" % [buttons[j].action, buttons[i].action]
 	return ""
@@ -115,7 +99,6 @@ func _rows(screens) -> int:
 func _run() -> void:
 	while _game.flow == null:
 		await process_frame
-	# Checked in the call that built the screens, before another frame: no deferred add_child.
 	var page = _game.screens.camp_page() if _game.screens != null else null
 	_t.check("the camp page is built synchronously", page != null and page.is_inside_tree(), "")
 	await _frames(5)
@@ -136,7 +119,6 @@ func _run() -> void:
 	var first = screens._actions.get_child(0)
 	_t.check("Continue or Start stays first on the title", first.action == "continue" or first.action == "start", first.action)
 
-	# K opens and closes.
 	_game.screen_key(KEY_K)
 	await _frames(1)
 	_t.check("K opens the camp", screens.camp_open() and screens.overlay_open(), "")
@@ -157,7 +139,6 @@ func _run() -> void:
 	_t.eq("the title body comes back", screens.said_body(), FieldNotes.OBJECTIVE)
 	_t.check("nothing keeps focus after closing", root.gui_get_focus_owner() == null, str(root.gui_get_focus_owner()))
 
-	# Escape and pad Start close (pad B is the boost); pad A presses the focused button.
 	_game.screen_key(KEY_K)
 	Push.key(root, KEY_ESCAPE)
 	await _frames(1)
@@ -182,7 +163,6 @@ func _run() -> void:
 	flow.show_title()
 	await _frames(1)
 
-	# Pilots.
 	var starters := 0
 	var locked_def = null
 	for def in flow.classes:
@@ -224,7 +204,6 @@ func _run() -> void:
 		var line := _line_with(read["lines"], "%s is " % still_locked.display_name)
 		_t.check("a still-locked pilot names its unlock", line.contains(h if h != "" else "locked"), line)
 
-	# Companion.
 	_t.check("a fresh profile reads no pieces", camp.labels().has(CampMenu.NO_PIECES), "")
 	_t.check("no Companion button without pieces", camp.button_for("companion") == null, "")
 	profile.set_companion(Companion.with_piece({}, "escape_vent"))
@@ -244,12 +223,10 @@ func _run() -> void:
 	await _frames(1)
 	_t.check("closing the panel returns to the walk", screens.walk_live(), "")
 
-	# Achievements count.
 	profile.earn(Achievements.ids()[0], EARNED_AT)
 	_reopen(screens)
 	_t.check("an earn shows in the count", camp.labels().has("1 / %d achievements earned" % Achievements.ids().filter(func(id): return not Secrets.shut_row(id, profile)).size()), "")
 
-	# Pages from the camp: each opens from its station's zone and its Back returns to the walk.
 	_game.screen_key(KEY_A)
 	_t.check("A outside the trophy wall's zone opens nothing", not screens.achievements_open(), "")
 	await _put_in("achieve")
@@ -275,7 +252,6 @@ func _run() -> void:
 	flow.show_title()
 	await _frames(1)
 
-	# Labels.
 	_game.screen_key(KEY_K)
 	var longest := 0
 	for line in camp.labels():
@@ -283,7 +259,6 @@ func _run() -> void:
 	_t.check("every camp label is %d words or fewer" % LABEL_WORDS, longest <= LABEL_WORDS, "%d words" % longest)
 	_game.screen_key(KEY_K)
 
-	# Summary.
 	flow._set_state(flow.SUMMARY)
 	await _frames(1)
 	var summary_camp = screens.button_for("camp")
@@ -302,7 +277,6 @@ func _run() -> void:
 	_t.check("no Continue after a finished run", screens.button_for("continue") == null, "")
 	_game.screen_key(KEY_K)
 
-	# Crowded title rows wrap; no button leaves.
 	profile.set_companion(Companion.with_piece({}, "escape_vent"))
 	flow.show_title()
 	await _frames(2)

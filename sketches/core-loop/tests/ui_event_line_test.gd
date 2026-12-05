@@ -1,9 +1,5 @@
 extends SceneTree
 
-# W1-110: a world event's warning line reads as that event and nothing else. It wears the colour
-# its edge marker wears (never the hazard red, which is for what hurts the ball now), it stays up
-# for the event's lead (capped), and the marker is up while the line is.
-
 const Game := preload("res://src/game.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -22,7 +18,6 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-# Seconds of stepping until the line is gone, up to a limit; -1 if it never goes.
 func _life(hud, limit: float) -> float:
 	var spent := 0.0
 	var dt := 1.0 / 60.0
@@ -107,7 +102,6 @@ func _run() -> void:
 	_announce(hud, "dome_lightning", 9.0)
 	_step(hud, 1.0)
 	_game.events.event_started.emit("powerhouse_boiler")
-	# Past the fade out, so a wrong cut would already have taken the line.
 	_step(hud, 0.3)
 	_t.check("another event's start leaves the line up", hud.toast_on_screen() != "", hud.toast_on_screen())
 	_game.events.event_started.emit("dome_lightning")

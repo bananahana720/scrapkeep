@@ -7,23 +7,6 @@ const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 const Comfort := preload("res://src/core/comfort.gd")
 
-# E1-04, the tube rail (ruling ek; OPUS-3D-UI-BLUEPRINT section 4; Fable's calls D, E, H and L):
-#   - with no row, or only rows under 3 s with no count, the rail is hidden and has no rectangle;
-#   - 1, 2 and 4 tubes sit in the bottom band's right end (right edge at the margin, x no further in
-#     than four sockets, 84 px tall on its floor) on the 1600x900 canvas that 1280x720, 1920x1080 and
-#     2560x1440 windows draw, and on raw layouts of those sizes, with no overlap against any other
-#     bottom piece, the cog wallet and the chain counter included; a fifth row never widens it;
-#   - the lit numeral is 2.5% of the window height or more at each size, and the cathode stack shows
-#     only where the glass is 45 px or taller on screen;
-#   - a numeral lights for a count and only in a timer's last 9 s, and steps 100/80/60% over the last 3 s;
-#   - the buff ledger's own rows (buff_ledger.gd _to_row) read right: a lone timer has no numeral until
-#     its last 9 s, a count shows its stacks, a timed count shows both numeral and drain, icons and ids
-#     map onto filaments, and a row's tone (mint here) is never drawn;
-#   - every filament has its own topology, and no ink the rail draws is mint, hazard red, brass or purple;
-#   - new tubes join at the inner end, a gone row retracts and the rail hides after the last;
-#   - reduced motion keeps the needle steady and skips the slide and the rise;
-#   - at rest a count-only rail stops redrawing; the test leaves reduced motion as it found it.
-
 const WINDOWS := [Vector2(1280.0, 720.0), Vector2(1920.0, 1080.0), Vector2(2560.0, 1440.0)]
 const CANVAS := Vector2(1600.0, 900.0)
 const FORBIDDEN := {"mint": Palette.ARC, "hazard": Palette.HAZARD, "brass": Palette.BRASS, "kindness": Palette.KINDNESS}
@@ -138,8 +121,6 @@ func _shapes_and_inks() -> void:
 		NixieRail.FILAMENTS["frost"]["ink"] == Palette.ICE and NixieRail.FILAMENTS["heat"]["ink"] == Palette.AMBER
 			and NixieRail.FILAMENTS["overdrive"]["ink"] == Palette.COPPER and NixieRail.FILAMENTS["chain"]["ink"] == Palette.STEEL
 			and NixieRail.FILAMENTS["chain"]["core"] == NixieRail.BONE and NixieRail.filament_of({"filament": "arc"}) == "chain", "")
-	# Brass is held to the separation the palette already keeps between AMBER (the relic, the lit
-	# numeral) and BRASS (Brindle); every other forbidden colour to 0.2 in RGB.
 	var bad := []
 	for ink in NixieRail.inks():
 		for name in FORBIDDEN:
@@ -162,7 +143,6 @@ static func _rgb(a: Color, b: Color) -> float:
 	return Vector3(a.r - b.r, a.g - b.g, a.b - b.b).length()
 
 
-# Rows exactly as BuffLedger._to_row() writes them, each with a mint tone the rail must not draw.
 static func _ledger_row(id: String, icon: String, kind: String, left: float, duration: float, stacks: int, show_digit: bool) -> Dictionary:
 	return {"id": id, "icon": icon, "tone": Palette.ARC, "kind": kind, "left_s": left, "duration_s": duration,
 		"frac": clampf(left / duration, 0.0, 1.0) if duration > 0.0 else 1.0, "stacks": stacks, "max_stacks": maxi(stacks, 3),
@@ -260,7 +240,6 @@ func _reduced_motion() -> void:
 	rail.free()
 
 
-# Every bottom piece against every other, at the canvas the window draws and at the raw window size.
 func _hud_geometry() -> void:
 	var rail = _hud.nixie_rail
 	Comfort.reduced_motion = true
@@ -277,8 +256,6 @@ func _hud_geometry() -> void:
 				var in_reach: bool = r.position.x >= size.x - 18.0 - NixieRail.PITCH * 4 - 0.5 and is_equal_approx(r.size.x, NixieRail.PITCH * n)
 				_t.check("rail placed, " + tag, pieces.has(r) and band.grow(0.5).encloses(r) and at_edge and in_reach and is_equal_approx(r.size.y, 84.0),
 					"rail %s in band %s" % [r, band])
-				# The canvas is the only layout a window draws (stretch keep): there every pair must part. A raw
-				# window-sized layout is checked for the rail against its neighbours only.
 				var clash := []
 				for i in pieces.size():
 					for j in range(i + 1, pieces.size()):
@@ -305,7 +282,6 @@ var _draws := 0
 var _draws_settled := -1
 
 
-# A count-only rail, settled by hand; the frames of the "rest" phase then show whether it still draws.
 func _redraw_at_rest() -> void:
 	_rest_rail = NixieRail.new()
 	root.add_child(_rest_rail)

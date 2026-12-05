@@ -1,4 +1,3 @@
-# 2026-10-11 (PC-TARN): 507 to 511 checks; cover registry ultimate swaps and preserve cooldown/charge slot limits.
 extends SceneTree
 
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
@@ -12,8 +11,6 @@ const Triggers := preload("res://src/build/triggers.gd")
 const Registry := preload("res://tests/support/content_registry.gd")
 const T := preload("res://tests/support/t.gd")
 
-# PC-TARN, 2026-10-11. Expected: 511 checks. Tree nodes are one-copy capped picks;
-# sweep 1..20 attempts per leaf through pick(), not just their metadata. No new loot/proc.
 const EXPECTED_CHECKS := 511
 
 

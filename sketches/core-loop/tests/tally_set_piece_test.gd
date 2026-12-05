@@ -18,19 +18,6 @@ const PartDef := preload("res://src/build/part_def.gd")
 const Triggers := preload("res://src/build/triggers.gd")
 const T := preload("res://tests/support/t.gd")
 
-# PC-TALLY, 2026-10-11 (design-v3/pilots/tally.md sections 3, 7, 8, 9). Plate Return and its two
-# depth-3 variants through the real game on a calm shelf: the plate target in plan(), the
-# volleys and the clip cap, the peak plate, the landing's strike and settles, Wardens and
-# bosses, Audit Trail, Flywheel Throw, each depth-4 knob, the tree swaps and the world-2 offer,
-# and the three grants. Rows are called through ultimate.gd's _ult_rows, as the framework does.
-# Measured 2026-10-11 on 4ae242b plus this unit: 63 checks including the count assertion.
-# Re-pinned 2026-10-12 (PC-TALLY fix round): the P-C stacking and movement rules (P-UNITS.md
-# wave P-C, comps rows 7, 8 and 24) gain their own checks: 30 nodes, MAX_CHAIN_DEPTH 1, no
-# unsafe growth, nodes 6 to 29 capped with class_id tally (24), every movement node Tally's
-# own (11 movers), and a 20-copy sweep per depth-4 leaf (16). Measured 107 checks (was 63).
-# 2026-10-12 (PC-TALLY round 3): live unspent three-clip settle pays once, no arc.
-# 2026-10-12 (PC-TALLY round 3): Flywheel peak pull ring includes its landing bonus.
-# 2026-10-16 (pilot paint): Abacus Lattice is live; the pending check splits into three.
 const EXPECTED_CHECKS := 111
 const DT := 1.0 / 60.0
 const SHELF := Vector3(-45.0, 122.0, 6.0)
@@ -145,7 +132,6 @@ func _boss(dx: float, dz := 0.0) -> Node3D:
 	return enemy
 
 
-# A ride in flight toward `to`, as ultimate.start leaves it, with the started fact published.
 func _piece(id: String, from: Vector3, to: Vector3) -> void:
 	_player.abilities.ultimate_id = id
 	_ult._id = id
@@ -209,8 +195,6 @@ func _run() -> void:
 	_finish()
 
 
-# --- plan: her plate first, then the framework order --------------------------------------
-
 func _plan_cases() -> void:
 	await _fresh()
 	var plate := _plate_at(20.0)
@@ -240,8 +224,6 @@ func _flat(v: Vector3) -> Vector3:
 	return Vector3(v.x, 0.0, v.z)
 
 
-# --- volleys: 3 per beat, nearest the reticle first, up to the class cap ----------------------
-
 func _volley_cases() -> void:
 	await _fresh()
 	var ball: Vector3 = _player.ball_position()
@@ -268,8 +250,6 @@ func _volley_cases() -> void:
 		_tech("plate_return", ball)
 	_t.eq("class V caps the ride at 10 clips", [_ult.heft_index(), _combat.tally_kit.ride_clips.size()], [4, 10])
 
-
-# --- the peak and the landing --------------------------------------------------------------
 
 func _peak_and_landing_cases() -> void:
 	await _fresh()
@@ -307,7 +287,6 @@ func _peak_and_landing_cases() -> void:
 	_t.eq("an unclipped enemy inside takes the strike only", [_hits(inside, "ultimate").size(), _hits(inside, "ledger").size()], [1, 0])
 	_t.eq("the landing refills pressure to full", _player.abilities.slot(AbilityState.WEAPON).charges, 3)
 	_t.eq("the settle record", [_combat.tally_kit.tally_last_settle.get("hits"), _combat.tally_kit.tally_last_settle.get("settles")], [2, 3])
-	# Through the framework strike: ultimate_landed carries the settles and the chain ends.
 	await _fresh()
 	ball = _player.ball_position()
 	_piece("plate_return", ball, ball)
@@ -318,7 +297,6 @@ func _peak_and_landing_cases() -> void:
 	_ult._strike(ball)
 	_t.eq("ultimate_landed's hits counts the settled clips", _landed, [["plate_return", 2]])
 	_t.eq("the landing ends the chain", _player.chain.combo, 0)
-	# Clips from the ledger clip line skill settle too, once.
 	await _fresh()
 	ball = _player.ball_position()
 	_piece("plate_return", ball, ball)
@@ -340,8 +318,6 @@ func _peak_and_landing_cases() -> void:
 	_t.eq("a live unspent three-clip group takes one settle each and no arc", linked.map(func(e): return _forces(e, "ledger")), [[24.0], [24.0], [24.0]])
 
 
-# --- Wardens and bosses ----------------------------------------------------------------------
-
 func _warden_and_boss_cases() -> void:
 	await _fresh()
 	var ball: Vector3 = _player.ball_position()
@@ -359,13 +335,11 @@ func _warden_and_boss_cases() -> void:
 	_combat.tally_kit.ride_clips.clear()
 	_tech("plate_return", ball)
 	_t.eq("a volley never takes a chunk from an open core", warden.chunks_left(), chunks)
-	# Settle: the Warden is a clip outside the radius.
 	warden.global_position = ball + Vector3(0.0, 0.0, 14.0)
 	posture.staggered = true
 	posture.stagger_left = 5.0
 	_land("plate_return", ball)
 	_t.eq("a settle never takes a chunk from an open core", warden.chunks_left(), chunks)
-	# The landing on the open core shatters it.
 	await _fresh()
 	ball = _player.ball_position()
 	_piece("plate_return", ball, ball)
@@ -377,7 +351,6 @@ func _warden_and_boss_cases() -> void:
 	chunks = warden.chunks_left()
 	_land("plate_return", ball)
 	_t.check("the landing on an open core shatters it", warden.chunks_left() < chunks, "chunks %d -> %d" % [chunks, warden.chunks_left()])
-	# A boss takes half from the volley, the settle and the landing.
 	await _fresh()
 	ball = _player.ball_position()
 	_piece("plate_return", ball, ball)
@@ -396,8 +369,6 @@ func _warden_and_boss_cases() -> void:
 	_land("plate_return", ball)
 	_t.near("the landing on a boss deals half", hp - float(boss.hp), Ultimate.LANDING_DAMAGE * 0.5, 0.01)
 
-
-# --- Audit Trail and Flywheel Throw ----------------------------------------------------------
 
 func _variant_cases() -> void:
 	await _fresh()
@@ -433,8 +404,6 @@ func _variant_cases() -> void:
 	_land("plate_flywheel", ball)
 	_t.check("Flywheel Throw lands 2 m wider", _hits(edge, "ultimate").size() == 1 and int(base_hit[0]) >= 0)
 
-
-# --- each depth-4 knob changes its number ------------------------------------------------------
 
 func _knob_cases() -> void:
 	await _fresh()
@@ -487,8 +456,6 @@ func _knob_cases() -> void:
 	_t.check("ult_encore finds a second landing", _ult._encore_target(ball) != null)
 
 
-# --- the tree: swaps and the world-2 offer -----------------------------------------------------
-
 func _tree_cases() -> void:
 	var abilities := AbilityState.new()
 	abilities.fit(ClassDef.by_id("tally"))
@@ -516,12 +483,6 @@ func _tree_cases() -> void:
 	_t.check("every world-2 offer is one Audit Trail and one Flywheel Throw", pairs_ok and seen == 4, "routes %d" % seen)
 	_t.eq("the tree has no problems", TreeProblems.problems("tally"), [])
 
-
-# --- stacking and movement (P-UNITS wave P-C common rules, comps rows 7, 8 and 24) ----------------
-# Every depth-3 and depth-4 node this unit rewrote (indices 6 to 29) is capped and Tally's own; a
-# node that touches a movement knob (a movement charge or cooldown, or a surge or air-jump proc)
-# carries class_id "tally"; chains stay at depth 1; 1 to 20 more picks of a held leaf or its
-# depth-3 parent change nothing.
 
 const MOVE_PROCS := ["refund_move", "grant_move", "air"]
 
@@ -570,8 +531,6 @@ func _stack_cases() -> void:
 			"live %s route %d refused %d" % [live, route.size(), refused])
 
 
-# --- the three grants and her codex rows --------------------------------------------------------
-
 func _grants() -> void:
 	await _fresh()
 	var store := Profile.new("user://tally-grants-%d.json" % OS.get_process_id())
@@ -606,7 +565,6 @@ func _grants() -> void:
 	await physics_frame
 	_combat.tally_kit._step_tally_cards()
 	_t.eq("ten ledger clips in a stage fire the tape discovery", found.count("tally_punch_tape"), 1)
-	# One landing settling five clips does not balance the books; six does.
 	for settles in [5, 6, 6, 6]:
 		_piece("plate_return", ball, ball)
 		var clips: Array = []
@@ -629,7 +587,6 @@ func _grants() -> void:
 		_combat.tally_kit._step_tally_cards()
 	_t.eq("six settles in one landing balance the books, once", found.count("tally_books_balanced"), 1)
 	_t.eq("twenty settles in a run fire the eyeshade, once", found.count("tally_eyeshade"), 1)
-	# A real three-clip ledger clip opens the skim card.
 	var row: Array = [_enemy("chaser", 4.0), _enemy("chaser", 5.0, 1.0), _enemy("chaser", 6.0)]
 	_combat.tally_kit._link_from(row[0])
 	await physics_frame

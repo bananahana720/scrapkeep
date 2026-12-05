@@ -8,24 +8,6 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 
-# Every node of the three trees in the real game (calm, stage 1): a fresh run offers
-# depth 1 on the bus, the path to the node is picked through the ball's tree with
-# tree_offered and tree_picked published, and then the node's own effect is live
-# where the game reads it (the slot's ability id and stockpile, the knob readers in the
-# kit and combat, combat's weapon pattern, the branch tags). Each proc is fired through
-# its real bus signal and must do its action once, then hold for its gap. A new run
-# reverts all of it. Then the three swaps are played (Crater Slam spends F on a slam,
-# Point Blank draws half the blast, Sticky Rain throws three), and a charge upgrade an
-# item gave survives a swap and a stockpile pick.
-#
-# Evidence limit: effects are read where the game reads them and procs are driven
-# through the bus, not played; tree_play_test plays every build, and nothing here says
-# anything about feel or balance.
-# Re-pinned 2026-10-10 (wave P-B unit B1, design-v3/SKILL-BAR.md section 10): the bar's
-# fifth slot, the line skill, is restored and compared like the other four, and the
-# ultimate id, which apply_pick can now swap, must come back to the pilot's row. A special
-# proc is measured on the slot that pays for the special (Tally's pooled pressure).
-
 var _game
 var _player
 var _combat
@@ -112,8 +94,6 @@ func _spawn_ring(count: int) -> Array:
 	return out
 
 
-# Picks the path to a node as the game offers it: depth 1 at the run's start, then one
-# checkpoint per depth. Returns "" or what went wrong.
 func _pick_path(def, node_id: String) -> String:
 	var tree = _player.tree
 	var path := UpgradeTree.path_to(def.id, node_id)
@@ -148,7 +128,6 @@ func _node_applies_and_reverts(def, n: Dictionary) -> String:
 	var path := UpgradeTree.path_to(def.id, n["id"])
 	var abilities = _player.abilities
 	for slot in n.get("swap", {}):
-		# Q's ultimate is not a bar slot: apply_pick writes it to ultimate_id, as _is_plain reads it.
 		var held: String = abilities.ultimate_id if slot == AbilityState.ULTIMATE else abilities.id_of(slot)
 		if held != n["swap"][slot]:
 			return "slot %s holds %s" % [slot, held]
@@ -188,7 +167,6 @@ func _node_applies_and_reverts(def, n: Dictionary) -> String:
 	return _is_plain(def)
 
 
-# The untouched kit, as a fresh run must leave it.
 func _is_plain(def) -> String:
 	var tree = _player.tree
 	var abilities = _player.abilities
@@ -202,8 +180,6 @@ func _is_plain(def) -> String:
 	if abilities.ultimate_id != def.ultimate_id:
 		return "new run kept ultimate %s" % abilities.ultimate_id
 	for slot in AbilityState.SLOTS:
-		# A plain slot holds one charge, except a pressure weapon (Tally's reader), whose row
-		# names its own cap (wave 15, 2026-10-05).
 		var plain_cap: int = int(AbilityState.ABILITIES.get(ids[slot], {}).get("pressure", 1))
 		if abilities.id_of(slot) != ids[slot] or abilities.slot(slot).max_charges != plain_cap:
 			return "new run slot %s is %s with %d charges" % [slot, abilities.id_of(slot), abilities.slot(slot).max_charges]
@@ -217,7 +193,6 @@ func _is_plain(def) -> String:
 	return ""
 
 
-# Emits the proc's real bus fact twice in one tick: the action must happen once.
 func _proc_fires(p: Dictionary) -> String:
 	var enemies := _spawn_ring(3)
 	var abilities = _player.abilities
@@ -247,9 +222,6 @@ func _proc_fires(p: Dictionary) -> String:
 			"overdrive": return _combat._overdrive
 			"air": return float(_player.state.air_actions)
 		return 0.0
-	# Tally's special pays from slot 1's pressure, which a smash also refills on its own
-	# (the Tally kit's grant_pressure), so a pooled special primes two charges down and is judged
-	# by the step: the first emit must gain more than the second, inside the gap.
 	var pooled: bool = p["do"] in ["grant_special", "refund_special"] and abilities.pool_of(AbilityState.SPECIAL) != AbilityState.SPECIAL
 	var prime := func() -> void:
 		match p["do"]:

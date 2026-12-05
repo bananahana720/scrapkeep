@@ -8,21 +8,7 @@ const ClassKit := preload("res://src/ui/class_kit.gd")
 const ControlsDiagram := preload("res://src/ui/controls_diagram.gd")
 const Push := preload("res://tests/support/push.gd")
 
-# Tab's field notes as pictures (v3 W12, playtest entry 8: "a whole essay of text").
-# For each class, in a real run with Tab held:
-#   - the Keys page reads in 45 words or fewer, What hurts and Growth in 40;
-#   - the controls diagram lights exactly the pilot's own keys (class_kit.gd, from the
-#     class row) in the row's colour, and nothing else;
-#   - Q and E turn pages, the mouse wheel and buttons turn them too, hovering a page
-#     icon opens it, and E past Growth reaches the codex.
-# The title's Help page draws the same diagram, with no pilot lit.
-
 const CALM_BUDGET := 40
-# The Keys page reads in 45 words or fewer since the skill bar (re-pinned 40 -> 45 on 2026-10-10,
-# wave 13 unit B2, design-v3/SKILL-BAR.md section 5): the diagram gains the pick keys 1 and 2 and
-# Q, each lit with the pilot's ability words (the weapon now on 1, the ultimate on Q), and LMB
-# reads "fire"; F and its word go. Sable, with vault kick and wall mount, is the most at 45.
-# What hurts and Growth keep CALM_BUDGET.
 const KEYS_BUDGET := 45
 const SETTLE := 0.4
 const PICTURES := ["keys", "hurts", "grow"]
@@ -107,7 +93,6 @@ func _check_pages(notes) -> void:
 	own.sort()
 	var got: Array = lit.keys()
 	got.sort()
-	# A screen draws the pilot's screen colour: Sable's is off mint (LEGIBILITY 14.3, E2-14).
 	var tone := ClassDef.screen_color(def.color)
 	var colours_ok: bool = lit.values().all(func(c): return c == tone)
 	_report("%s lights its keys" % def.display_name, got == own and colours_ok and not lit.has("key_w") and not lit.has("key_tab"),

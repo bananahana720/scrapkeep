@@ -7,8 +7,6 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const Claw := preload("res://src/combat/tarn_claw.gd")
 const T := preload("res://tests/support/t.gd")
 
-# PC-TARN, 2026-10-11. Expected: 32 checks, including the count assertion.
-# Real game, router and CharacterBody3D collision motion; scripted calm shelf, no AI attacks.
 const DT := 1.0 / 60.0
 const SHELF := Vector3(-45.0, 122.0, 6.0)
 var _t := T.new("tarn_claw_drag_test")

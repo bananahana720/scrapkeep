@@ -5,10 +5,6 @@ const RunState := preload("res://src/core/run_state.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The base-tier one-shot guard (RunState.ONE_SHOT_GUARD, the 19 Oct ruling): a hit that would kill
-# a pilot at full health leaves 1.0, in the plain path and on the hull step of armour mode. From
-# anything under full a lethal hit still kills, and a non-lethal hit subtracts as before.
-
 var _t := T.new("one_shot_guard_test")
 var _events: Array = []
 
@@ -49,7 +45,6 @@ func _cases(armored: bool) -> void:
 	run.hp = run.max_hp - 0.5
 	run.damage(run.max_hp * 3.0, "test")
 	_t.check("%s: just under full, lethal hit kills" % tag, not run.alive())
-	# A scripted death (SCRIPTED_KILL or more: the tests' 9999 and 99999 kills) is never an attack.
 	for amount in [RunState.SCRIPTED_KILL, 99999.0]:
 		run = _run(armored)
 		run.mass = 400.0
@@ -58,7 +53,6 @@ func _cases(armored: bool) -> void:
 	run = _run(armored)
 	run.damage(RunState.SCRIPTED_KILL - 1.0, "test")
 	_t.near("%s: full hp, the largest guarded hit leaves 1.0" % tag, run.hp, 1.0)
-	# The ladder's top step may thin the guard (02:29Z ruling).
 	run = _run(armored)
 	run.one_shot_guard = false
 	run.damage(run.max_hp * 3.0, "test")

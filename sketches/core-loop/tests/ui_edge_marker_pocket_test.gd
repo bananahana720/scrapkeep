@@ -5,15 +5,6 @@ const Terrain := preload("res://src/world/terrain.gd")
 const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 
-# Rule: a discovered hidden-pocket door (a valve door or a cracked wall) shows one amber edge
-# marker while the ball is inside POCKET_RANGE (240 m, PARK.md:265's sight_ok range, never the
-# comps note's 60 m) of it and the ball has a clear ray to it over the ground (sight_ok). On all
-# six stages, each door of the stage's map: present with both, absent past the range, absent
-# behind a planted ridge, absent while undiscovered, and the range edge is inclusive. A door
-# the player has already opened (a valve open, a wall broken) needs no marker. The marker takes
-# the amber role colour and the activity glyph; it is no new meaning colour. A live check on
-# stage 1 runs the same rule through targets().
-
 var _t := preload("res://tests/support/t.gd").new("ui_edge_marker_pocket_test")
 var _game
 
@@ -22,7 +13,6 @@ func _initialize() -> void:
 	_run.call_deferred()
 
 
-# A flat ground, and a ground with a 60 m ridge one third of the way along the ball-to-door ray.
 static func _flat(_x: float, _z: float) -> float:
 	return 0.0
 
@@ -36,7 +26,6 @@ func _ridge(ball: Vector3, door: Vector3) -> Callable:
 		return 60.0 if absf(along - span / 3.0) < 6.0 else 0.0
 
 
-# A map with only a contraptions list.
 class _Stub:
 	var contraptions: Array
 
@@ -57,8 +46,6 @@ func _run() -> void:
 		var doors: Array = EdgeMarkers.pocket_doors(map)
 		var label := "stage %d %s" % [row["stage"], row["map"]]
 		if doors.is_empty():
-			# This stage's map carries no hidden-pocket door yet (only the stage 1 park file does). The rule still
-			# runs on the stage: one planted valve door 120 m from its spawn toward its beacon.
 			var toward: Vector2 = (map.beacon - map.spawn).normalized()
 			var planted := {"kind": "valve", "id": "planted_valve", "at": map.spawn + toward * 100.0,
 				"door": {"at": map.spawn + toward * 120.0}}
@@ -105,8 +92,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# Stage 1 through the live HUD markers: targets() carries exactly the pocket targets the
-# static rule gives for the ball's real position and the real terrain.
 func _live() -> void:
 	var Game = load("res://src/game.gd")
 	_game = Game.new()
@@ -131,7 +116,6 @@ func _live() -> void:
 	var ball: Vector3 = _game.player.ball_position()
 	var want := EdgeMarkers.pocket_targets(doors, markers.discovered, ball, ground)
 	_t.eq("live: targets() carries the rule's pocket targets", pockets.call().size(), want.size())
-	# Put the ball beside the first door on the real terrain: that door must show.
 	if not doors.is_empty():
 		var at: Vector2 = doors[0]["at"]
 		_game.player.reset_to(Vector3(at.x + 30.0, _game.world.terrain.height(at.x + 30.0, at.y) + 2.0, at.y))
@@ -140,13 +124,10 @@ func _live() -> void:
 		var shown: Array = pockets.call()
 		_t.check("live: the door beside the ball shows", shown.any(func(t): return t["pocket"] == doors[0]["id"]),
 			"%d shown, ball %s, door %s" % [shown.size(), _game.player.ball_position(), at])
-		# Far from the door (past 240 m) the live target is gone.
 		_game.player.reset_to(Vector3(at.x + 300.0, _game.world.terrain.height(at.x + 300.0, at.y) + 2.0, at.y))
 		for i in 5:
 			await physics_frame
 		_t.check("live: the door 300 m away does not show", not pockets.call().any(func(t): return t["pocket"] == doors[0]["id"]))
-		# A new run forgets what the last run found: door keys repeat across runs, so a door found
-		# in run 1 must not show in run 2 until the player sees it again.
 		_t.check("live: run 1 latched the doors", not markers.discovered.is_empty())
 		_game.player.reset_to(Vector3(at.x + 30.0, _game.world.terrain.height(at.x + 30.0, at.y) + 2.0, at.y))
 		_game.flow.new_run()

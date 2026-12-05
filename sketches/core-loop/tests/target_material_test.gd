@@ -1,6 +1,4 @@
 extends SceneTree
-# Re-pinned 2026-10-09 (w12 VX-LIGHT): the shipped high is the target look, surface swap included, so the established originals are snapshotted on low and high must bind the same slots as target; measured cause: high now carries material_ground/rock/dam true (graphics_preset.gd HIGH).
-# Re-pinned 2026-10-09 (w12 VX-SURF): ground and rock now ship as the sandstone slot materials (src/presentation/material_slots.gd), so the target_ground and target_rock shaders are retired and their uniform checks moved to the dam; measured cause: target_surface_material no longer wraps those two roles.
 
 const Game := preload("res://src/game.gd")
 const Preset := preload("res://src/presentation/graphics_preset.gd")

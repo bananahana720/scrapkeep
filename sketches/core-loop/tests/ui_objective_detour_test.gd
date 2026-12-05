@@ -7,13 +7,6 @@ const RescueSites := preload("res://src/world/rescue_site.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
-# The plate's detour row on the park dam (gameplay critique finding 8, W1-69): from the drop the
-# goal row is "Find the Warden" and under it a quieter row names Rivet's cage by its own prompt, with
-# its metres, while the cage has an edge target in its ally colour. Once the cage is freed the row
-# names the nearest side site not yet started, by what finishes it and in its marker's colour; a
-# started site steps aside for the next. Engaging the Warden takes the row and the cage's target
-# away, so a fight keeps its word budget; on the road the row costs at most the plate's cap and its metres. Every wait is counted physics frames.
-
 var _t := preload("res://tests/support/t.gd").new("ui_objective_detour_test")
 var _game
 
@@ -41,7 +34,6 @@ func _run() -> void:
 		await physics_frame
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
-	# Calm keeps packs and events off the road; the Warden is forced in so the road has its goal.
 	_game.ctx.calm = true
 	_game.flow.force_warden = true
 	_game.flow.enter_stage(1, Vector3.ZERO, false)
@@ -49,7 +41,6 @@ func _run() -> void:
 	var hud = _game.hud
 	var view = hud._objective
 	var acts = _game.world.activities
-	# Sites are started by hand below, so their own watch stands still meanwhile.
 	acts.set_physics_process(false)
 	for site in acts.sites:
 		site.started = false
@@ -76,12 +67,9 @@ func _run() -> void:
 	var targets := _cage_targets()
 	_t.check("the cage has an edge target at its foot in its ally colour", targets.size() == 1 \
 		and targets[0]["at"].is_equal_approx(cage.global_position) and targets[0]["color"] == Interactables.color("ally"), str(targets))
-	# The 25-word budget is a fight's (LEGIBILITY.md; ui_word_budget_test, engaged, where the row is
-	# gone): on the road the row costs at most the plate's cap and its metres.
 	var cost := WordBudget.words_in("%s %dm" % [detour["words"], detour["distance"]])
 	_t.check("the detour row costs at most the plate's cap and its metres", cost <= Objectives.MAX_WORDS + 1, "%d words" % cost)
 
-	# Freed: the row turns to the nearest site not yet started.
 	cage.fire()
 	await _frames(int(ceil(RescueSites.BREAK_SECONDS * Engine.physics_ticks_per_second)) + 10)
 	_t.check("the cage is freed", cage.spent)
@@ -106,7 +94,6 @@ func _run() -> void:
 	_t.eq("a started site steps aside for the next", detour.get("what", ""), String(sites[1].id) if sites.size() > 1 else "")
 	first.started = false
 
-	# Engaged: the fight reads alone.
 	hud._engaged = true
 	hud._process(0.0)
 	_t.eq("engaged, the detour row is gone", hud.detour_reading(hud.objective_reading()), {})

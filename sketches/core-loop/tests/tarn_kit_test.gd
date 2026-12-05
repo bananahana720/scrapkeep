@@ -1,8 +1,5 @@
 extends SceneTree
 
-# 2026-10-11 (PC-TARN): case a reads six kit ids after Claw Drag and Redjaw Rend replace the placeholders.
-# 2026-10-11 (PC-TARN ruling 3): loaded casts wait for a bite before line_skill_fired; expected 33 checks.
-
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -12,10 +9,6 @@ const Augments := preload("res://src/movement/augments.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const T := preload("res://tests/support/t.gd")
-
-# Tarn's claw kit through the real game (calm, stage 1): the class row, the fitted
-# movement kit, the claw sweep's short reach, the claw pull, the clamp ring and its
-# bonus on claw sweeps, and the rend landing's inward pull; a clamp that kills leaves no entry, and a new attempt clears the clamp and exposure maps.
 
 var _t := T.new("tarn_kit_test")
 var _game
@@ -76,7 +69,6 @@ func _boot() -> void:
 		[_reach_start, 54, _reach_release],
 		[_noop, 20, _check_reach],
 		[_noop, 1, _check_top_hit],
-		# The press is set at the start of the step's first frame and the check runs at the start of the next, one game physics tick later.
 		[_pull_start, 2, _pull_check],
 		[_pull_again, 2, _check_pull_again],
 		[_clamp_start, 81, _clamp_release],
@@ -138,8 +130,6 @@ func _planar(v: Vector3) -> Vector3:
 	return Vector3(v.x, 0.0, v.z)
 
 
-# Planar knock the enemy is carrying right now, pointed at `toward`: > 0 means inward.
-# Read instead of velocity, which a chaser already points at the ball on its own.
 func _knock_toward(enemy: Node3D, toward: Vector3) -> float:
 	var knock: Vector3 = _planar(enemy.get("_knock"))
 	var inward := _planar(toward - enemy.global_position)
@@ -151,8 +141,6 @@ func _knock_toward(enemy: Node3D, toward: Vector3) -> float:
 func _struck_by(id: int, kind: String, from := 0) -> Array:
 	return _struck.slice(from).filter(func(s): return s[0] == id and s[1] == kind)
 
-
-# --- a. the row --------------------------------------------------------------------
 
 func _check_row() -> void:
 	var def: Resource = ClassDef.by_id("tarn")
@@ -167,8 +155,6 @@ func _check_row() -> void:
 	_t.eq("brindle_routed unlocks tarn", Achievements.ROWS["brindle_routed"]["reward"].get("pilot", ""), "tarn")
 
 
-# --- b. the fitted movement kit --------------------------------------------------------
-
 func _check_kit() -> void:
 	var kit := AugmentKit.new()
 	kit.fit("claw_pull", "rend_slam")
@@ -180,8 +166,6 @@ func _check_kit() -> void:
 	_t.eq("claw pull kit fits exactly", on, ["claw_pull", "grapple", "slam"])
 	_t.eq("rend flavour", kit.smash_flavour, "rend")
 
-
-# --- c. the sweep's reach ------------------------------------------------------------------
 
 func _reach_start() -> void:
 	_as_class("tarn")
@@ -212,11 +196,7 @@ func _check_reach() -> void:
 		"the 9 m chaser kept %.1f of %.1f" % [far_hp, _record["far_hp"]])
 
 
-# --- d. per-hit damage ---------------------------------------------------------------
-
 func _check_top_hit() -> void:
-	# Re-cut E2-01 (PILOT-CADENCE §1 & §3.4): Tarn's beat 3 standstill (43.0) keeps the
-	# heaviest single baseline hit across Weapons.ALL (exceeding Cannon's 42.0 rail).
 	var claw := Weapons.max_base_hit(Weapons.CLAW_SWEEP)
 	var top := claw > 42.0
 	for id in Weapons.ALL:
@@ -225,8 +205,6 @@ func _check_top_hit() -> void:
 	_t.check("claw_sweep has the highest per-hit damage of all weapons in Weapons.ALL", top,
 		"claw %.1f vs %s" % [claw, Weapons.ALL.map(func(id): return Weapons.max_base_hit(id))])
 
-
-# --- e. the claw pull ---------------------------------------------------------------------
 
 func _pull_start() -> void:
 	_as_class("tarn")
@@ -253,8 +231,6 @@ func _check_pull_again() -> void:
 		"dashed %d" % _dashed)
 
 
-# --- f. the clamp -----------------------------------------------------------------------
-
 func _clamp_start() -> void:
 	_as_class("tarn")
 	var aim := _aim_flat()
@@ -279,7 +255,6 @@ func _check_clamp() -> void:
 	var far = _record["far"]
 	var special_gain := float(_combat._ledger["by_source"].get("special", 0.0)) - float(_record["special_before"])
 	var near_lost: float = float(_record["near_hp"]) - float(near.hp)
-	# The special ledger's gain is exactly the near chaser's loss: the clamp's damage, as source special, landed on it.
 	_t.check("clamp catches the near chaser", not _struck_by(_record["near_id"], "claw").is_empty() and special_gain > 0.0
 			and absf(special_gain - near_lost) < 0.01 and _combat.last_burst.get("kind", "") == "clamp",
 		"claw strikes %d, special ledger gain %.2f, near chaser lost %.2f, last burst %s" % [_struck_by(_record["near_id"], "claw").size(),
@@ -290,8 +265,6 @@ func _check_clamp() -> void:
 		"far strikes %d, hp %.1f" % [_struck_by(_record["far_id"], "claw").size(), float(far.hp)])
 	_t.check("clamp state holds the near chaser", _combat._clamped.has(near.get_instance_id()), str(_combat._clamped.keys()))
 
-
-# --- g. the clamp bonus on sweeps -----------------------------------------------------
 
 func _bonus_start() -> void:
 	_as_class("tarn")
@@ -334,8 +307,6 @@ func _check_bonus() -> void:
 	print("  sweep unclamped %.2f, clamped %.2f" % [a, b])
 
 
-# --- h. the rend landing -------------------------------------------------------------
-
 func _rend_start() -> void:
 	_as_class("tarn")
 	var aim := _aim_flat()
@@ -360,8 +331,6 @@ func _check_rend() -> void:
 			and _struck.slice(_record["c_from"]).all(func(s): return s[0] != _record["c_id"]),
 		"knock %s, hp %.1f" % [c.get("_knock"), float(c.hp)])
 
-
-# --- i. a clamp that kills, and the attempt reset ---------------------------------------
 
 func _clamp_kill_start() -> void:
 	_as_class("tarn")
@@ -434,7 +403,6 @@ func _check_line_event() -> void:
 	_game.events.line_skill_fired.disconnect(fire_listener)
 
 
-# Strikes are kept by instance id, so a chaser the sweep kills can still be counted.
 func _note_ids() -> void:
 	for key in _record.keys():
 		if _record[key] is Node3D:
