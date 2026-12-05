@@ -923,8 +923,9 @@ export function runCommand(cmd, args, { timeout = COMMAND_LIMIT_MS, ...options }
 }
 
 export function remoteGuarded(opts, command, limitMs) {
-  const lock = `${opts.remoteRoot}/artifacts/local/lyria-work/.remote.lock`;
-  return `flock -n ${JSON.stringify(lock)} timeout -k 30 ${limitMs / 1000 - 60} bash -c '${command.replaceAll("'", "'\\''")}'`;
+  const lock = JSON.stringify(`${opts.remoteRoot}/artifacts/local/lyria-work/.remote.lock`);
+  const limitS = limitMs / 1000 - 60;
+  return `flock -n -E 75 ${lock} timeout -k 30 ${limitS} bash -c '${command.replaceAll("'", "'\\''")}' || { s=$?; [ $s -eq 75 ] && echo ${lock} is held by another lyria run >&2; [ $s -eq 124 ] && echo the remote run passed its ${limitS} s limit and was stopped >&2; exit $s; }`;
 }
 
 function listOggFiles(dir) {
@@ -1071,12 +1072,12 @@ export function buildUpdatedManifest(existingManifest, packSpec, stage1, stage3)
   return next;
 }
 
-function regenerateRemoteStemHashes(opts, env) {
+export function regenerateRemoteStemHashes(opts, env, exec) {
   const remoteStageManifests = `${opts.remoteRoot}/artifacts/local/lyria-work/_manifests`;
-  runCommand("ssh", [opts.sshHost, `mkdir -p ${JSON.stringify(remoteStageManifests)}`], { env });
+  exec("ssh", [opts.sshHost, `mkdir -p ${JSON.stringify(remoteStageManifests)}`], { env });
   for (const packId of opts.packs) {
     const localManifest = path.join(MUSIC_ACE_DIR, packId, "manifest.json");
-    runCommand(
+    exec(
       "scp",
       ["-q", localManifest, `${opts.sshHost}:${remoteStageManifests}/${packId}.manifest.json`],
       { env },
@@ -1098,11 +1099,9 @@ function regenerateRemoteStemHashes(opts, env) {
     'cp "$TMP/sketches/core-loop/assets/music_ace/STEMS.sha256" artifacts/local/music_ace_staged/STEMS.sha256',
     'cat "$TMP/sketches/core-loop/assets/music_ace/STEMS.sha256"',
   ].join("\n");
-  const freshHashes = runCommand(
-    "ssh",
-    [opts.sshHost, remoteGuarded(opts, cmd, COMMAND_LIMIT_MS)],
-    { env },
-  );
+  const freshHashes = exec("ssh", [opts.sshHost, remoteGuarded(opts, cmd, COMMAND_LIMIT_MS)], {
+    env,
+  });
   writeFileSync(path.join(MUSIC_ACE_DIR, "STEMS.sha256"), freshHashes);
   return freshHashes.trim().split("\n").length;
 }
@@ -1389,7 +1388,7 @@ export function runPipeline(opts, deps = {}) {
 
   let totalStemHashes = null;
   if (!opts.dryRun && !opts.analyzeOnly && results.length > 0) {
-    totalStemHashes = regenerateRemoteStemHashes(opts, env);
+    totalStemHashes = regenerateRemoteStemHashes(opts, env, exec);
   }
   return { results, totalStemHashes };
 }

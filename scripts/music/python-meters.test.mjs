@@ -26,7 +26,7 @@ const HARNESS = [
   "real_run = subprocess.run",
   "def wrapped_run(*args, **kwargs):",
   '    assert kwargs.get("timeout") == 60, f"expected timeout=60, got {kwargs.get(\'timeout\')!r}"',
-  '    kwargs["timeout"] = kwargs["timeout"] / 200',
+  '    kwargs["timeout"] = kwargs["timeout"] / float(sys.argv[2])',
   "    return real_run(*args, **kwargs)",
   "subprocess.run = wrapped_run",
   "class FakePcm:",
@@ -52,13 +52,13 @@ const HARNESS = [
   '        raise AssertionError(f"{name} returned without raising")',
 ].join("\n");
 
-function runHarness(fakeBody) {
+function runHarness(fakeBody, scale) {
   const dir = mkdtempSync(path.join(os.tmpdir(), "python-meters-"));
   try {
     const fake = path.join(dir, "ffmpeg");
     writeFileSync(fake, fakeBody, { mode: 0o755 });
     chmodSync(fake, 0o755);
-    const res = spawnSync("python3", ["-I", "-c", HARNESS, SKETCH_DIR], {
+    const res = spawnSync("python3", ["-I", "-c", HARNESS, SKETCH_DIR, String(scale)], {
       encoding: "utf8",
       timeout: 30_000,
       killSignal: "SIGKILL",
@@ -73,7 +73,7 @@ function runHarness(fakeBody) {
 }
 
 test("Python ffmpeg meters enforce a 60 s timeout and stop a hung ffmpeg", () => {
-  const lines = runHarness("#!/bin/sh\nexec sleep 30\n");
+  const lines = runHarness("#!/bin/sh\nexec sleep 30\n", 200);
   assert.deepEqual(lines, [
     "TimeoutExpired ffmpeg",
     "TimeoutExpired ffmpeg",
@@ -83,7 +83,7 @@ test("Python ffmpeg meters enforce a 60 s timeout and stop a hung ffmpeg", () =>
 });
 
 test("Python ffmpeg meters raise CalledProcessError naming ffmpeg on non-zero exit", () => {
-  const lines = runHarness("#!/bin/sh\ncat >/dev/null\nexit 1\n");
+  const lines = runHarness("#!/bin/sh\ncat >/dev/null\nexit 1\n", 1);
   assert.deepEqual(lines, [
     "CalledProcessError ffmpeg",
     "CalledProcessError ffmpeg",

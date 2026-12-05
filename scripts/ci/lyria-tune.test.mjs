@@ -19,6 +19,7 @@ import {
   evaluateEarGate,
   extractJsonObject,
   parseArgs,
+  regenerateRemoteStemHashes,
   remoteGuarded,
   runCommand,
   runPipeline,
@@ -311,12 +312,36 @@ test("remoteGuarded runs a command under the remote lock and a remote limit a mi
   const lock = '"/r/artifacts/local/lyria-work/.remote.lock"';
   assert.equal(
     remoteGuarded({ remoteRoot: "/r" }, "a 'b'\nc", STAGE3_LIMIT_MS),
-    `flock -n ${lock} timeout -k 30 3540 bash -c 'a '\\''b'\\''\nc'`,
+    `flock -n -E 75 ${lock} timeout -k 30 3540 bash -c 'a '\\''b'\\''\nc' || { s=$?; [ $s -eq 75 ] && echo ${lock} is held by another lyria run >&2; [ $s -eq 124 ] && echo the remote run passed its 3540 s limit and was stopped >&2; exit $s; }`,
   );
   assert.equal(
     remoteGuarded({ remoteRoot: "/r" }, "a 'b'\nc", COMMAND_LIMIT_MS),
-    `flock -n ${lock} timeout -k 30 540 bash -c 'a '\\''b'\\''\nc'`,
+    `flock -n -E 75 ${lock} timeout -k 30 540 bash -c 'a '\\''b'\\''\nc' || { s=$?; [ $s -eq 75 ] && echo ${lock} is held by another lyria run >&2; [ $s -eq 124 ] && echo the remote run passed its 540 s limit and was stopped >&2; exit $s; }`,
   );
+});
+
+test("remoteGuarded names a held lock and a remote timeout on stderr and keeps every exit code", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "lyria-tune-flock-"));
+  try {
+    writeFileSync(path.join(dir, "flock"), '#!/bin/sh\nexit "$FAKE_EXIT"\n', { mode: 0o755 });
+    chmodSync(path.join(dir, "flock"), 0o755);
+    const cmd = remoteGuarded({ remoteRoot: "/r w" }, "true", COMMAND_LIMIT_MS);
+    const outcome = (code) => {
+      const res = spawnSync("sh", ["-c", cmd], {
+        encoding: "utf8",
+        env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, FAKE_EXIT: String(code) },
+      });
+      return [res.status, res.stdout, res.stderr];
+    };
+    assert.deepEqual([0, 1, 75, 124].map(outcome), [
+      [0, "", ""],
+      [1, "", ""],
+      [75, "", "/r w/artifacts/local/lyria-work/.remote.lock is held by another lyria run\n"],
+      [124, "", "the remote run passed its 540 s limit and was stopped\n"],
+    ]);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("stage 3 runs on the PC under the remote lock with a remote limit inside the local one", () => {
@@ -346,13 +371,37 @@ test("stage 3 runs on the PC under the remote lock with a remote limit inside th
     assert.equal(stage3.options.timeout, STAGE3_LIMIT_MS);
     assert.equal(
       stage3.args[1],
-      `flock -n "${opts.remoteRoot}/artifacts/local/lyria-work/.remote.lock" timeout -k 30 3540 bash -c '/home/andrew/.local/share/ACE-Step-1.5/.venv/bin/python "${work}/process_lyria.py" "${work}/process_cfg.json"'`,
+      `flock -n -E 75 "${opts.remoteRoot}/artifacts/local/lyria-work/.remote.lock" timeout -k 30 3540 bash -c '/home/andrew/.local/share/ACE-Step-1.5/.venv/bin/python "${work}/process_lyria.py" "${work}/process_cfg.json"' || { s=$?; [ $s -eq 75 ] && echo "${opts.remoteRoot}/artifacts/local/lyria-work/.remote.lock" is held by another lyria run >&2; [ $s -eq 124 ] && echo the remote run passed its 3540 s limit and was stopped >&2; exit $s; }`,
     );
     assert.equal(COMMAND_LIMIT_MS, 600_000);
     assert.equal(STAGE3_LIMIT_MS, 3_600_000);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("the stem-hash rebuild runs its ssh and scp through the caller's runner, the rebuild under the remote lock", () => {
+  const opts = parseArgs([
+    "--pack",
+    "roam_dig",
+    "--remote-root",
+    "/r",
+    "--ssh-host",
+    "nohost.invalid",
+  ]);
+  const calls = [];
+  const exec = (cmd, args) => {
+    calls.push({ cmd, args });
+    if (cmd === "ssh" && calls.length > 1) throw new Error("stopped before the hash write");
+    return "";
+  };
+  assert.throws(() => regenerateRemoteStemHashes(opts, {}, exec), /stopped before the hash write/);
+  assert.deepEqual(
+    calls.map((c) => c.cmd),
+    ["ssh", "scp", "ssh"],
+  );
+  const guarded = `flock -n -E 75 "/r/artifacts/local/lyria-work/.remote.lock" timeout -k 30 540 bash -c 'set -euo pipefail\n`;
+  assert.equal(calls.at(-1).args[1].slice(0, guarded.length), guarded);
 });
 
 test("runCommand stops a hung child at its limit and reports non-zero exit or signal", () => {

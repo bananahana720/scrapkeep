@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import childProcess from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { syncBuiltinESMExports } from "node:module";
 import os from "node:os";
 import path from "node:path";
-import { describe, it } from "node:test";
+import { describe, it, mock } from "node:test";
 
-import { godotIdentity } from "./import-stamp.mjs";
+import { godotIdentity, IMPORT_LIMIT_MS } from "./import-stamp.mjs";
 import {
   acquireSlotLock,
   applyDevOverlay,
@@ -491,6 +493,44 @@ describe("worktree-sandbox import completeness", () => {
       );
       assert.equal(existsSync(box.stampFile), false);
     } finally {
+      rmSync(box.worktreeDir, { recursive: true, force: true });
+    }
+  });
+
+  it("stops each Godot import pass at the import limit with SIGKILL", () => {
+    const box = sandboxWith((sketchDir) => {
+      writeAsset(sketchDir, "assets/models/a.glb", { sidecar: false, imported: false });
+    });
+    const spawn = mock.method(childProcess, "spawnSync", () => ({
+      status: 0,
+      stdout: "",
+      stderr: "",
+    }));
+    syncBuiltinESMExports();
+    try {
+      assert.throws(
+        () =>
+          ensureSandboxImport({
+            worktreeDir: box.worktreeDir,
+            godotBin: process.execPath,
+            sha: SHA,
+            homeDir: path.join(box.worktreeDir, "home"),
+            sketch: SKETCH,
+          }),
+        /not imported/,
+      );
+      assert.deepEqual(
+        spawn.mock.calls
+          .filter((call) => call.arguments[1].includes("--import"))
+          .map((call) => [call.arguments[2].timeout, call.arguments[2].killSignal]),
+        [
+          [IMPORT_LIMIT_MS, "SIGKILL"],
+          [IMPORT_LIMIT_MS, "SIGKILL"],
+        ],
+      );
+    } finally {
+      spawn.mock.restore();
+      syncBuiltinESMExports();
       rmSync(box.worktreeDir, { recursive: true, force: true });
     }
   });
