@@ -1,7 +1,6 @@
 extends "res://src/combat/counter.gd"
 
 const RubbleFall := preload("res://src/world/events/rubble_fall.gd")
-const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
@@ -13,6 +12,7 @@ const ROOF_RADIUS := 3.3
 const ROOF_HEIGHT := 3.3
 const CANOPY_CENTRE := Vector3(0.0, 0.0, -1.3)
 const ROOF_WARN := 1.0
+const COLLAPSE_LAND := 0.12
 const ROOF_DAMAGE := 120.0
 const ROOF_BALL_DAMAGE := 12.0
 const ROOF_SHOVE := Vector3(0.0, 4.0, 0.0)
@@ -61,7 +61,9 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
-	var presence := FoleyAudio.player("prop_crew_presence", self)
+	var ctx = fleet.ctx if fleet != null else null
+	var audio = ctx.audio() if ctx != null else null
+	var presence = audio.foley_player("prop_crew_presence", self) if audio != null else null
 	if presence != null:
 		presence.autoplay = true
 	var parts := parts()
@@ -277,7 +279,7 @@ func knock_prop(collapse_mult := 1.0) -> Node3D:
 	fall.on_crush = _crush_discovery(fleet)
 	fall.warn_sound = "prop_crew_strain"
 	fall.land_sound = "prop_crew_collapse"
-	fall.land_lead = FoleyAudio.COLLAPSE_LAND
+	fall.land_lead = COLLAPSE_LAND
 	fall.spare_id = get_instance_id()
 	world_root.add_child(fall)
 	slab.global_position = at
