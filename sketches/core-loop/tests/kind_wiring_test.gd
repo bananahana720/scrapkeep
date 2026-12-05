@@ -1,16 +1,5 @@
 extends SceneTree
 
-# A new enemy kind is wired in several tables beside its roster row. This test names what a
-# kind is missing, so adding one is a list to finish, not a hunt (BACKLOG.md "World 1 and
-# scaling backlog", SG-05). Every director kind (Director.KIND_NAMES) must be a built roster
-# row with a chassis row, a director card and a windup row, and a telegraph record unless its
-# roster row says it never attacks (telegraph -1; a row with no telegraph field needs a record).
-# Every built roster kind must be a director kind, apart from the kinds that never arrive in a pack.
-#
-# KIND_NAMES stays a hand-kept list for now: the director's kind enum (CHASER, LOBBER) and
-# tests/director_rows_test.gd read positions in it, so a list derived from the roster would have
-# to keep today's order.
-
 const T := preload("res://tests/support/t.gd")
 const Director := preload("res://src/world/director.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -18,13 +7,8 @@ const DirectorCards := preload("res://src/core/director_cards.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
-# Built roster kinds that never arrive in a pack, so the director does not list them.
 const NOT_PACK_KINDS := ["miniboss", "vault", "warden", "splitter_pod"]
-# Known gaps, each "kind/table". The list must stay exact: a gap that is filled fails here
-# until its line is removed.
 const KNOWN_GAPS := [
-	# World 3 kinds (Highdraft) with no chassis row yet; world 3 is parked until after the
-	# world 1 sitting (ruling at).
 	"ballast_heavy/chassis", "gap_net/chassis",
 ]
 

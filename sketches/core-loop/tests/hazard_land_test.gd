@@ -9,13 +9,6 @@ const Roster := preload("res://src/combat/roster.gd")
 const WarningBound := preload("res://src/combat/warning_bound.gd")
 const T := preload("res://tests/support/t.gd")
 
-# FX-27: a boss or Warden ground hazard lands like a crew mark. On the step Brindle's slag ring
-# or charge lane goes live, one Threat.Flash (the FX-05 crack ring and dust kick) appears under
-# the arena, drawn over the hazard's committed footprint; a crane sweep leaves none. The Warden's
-# slag lane and core ring each leave one landing at their strike and the body wears the release
-# flash (strike_flashing). Evidence limit: node counts, bounds and material state in a headless
-# run, not a rendered still.
-
 const DT := 1.0 / 90.0
 
 class WardenFlow extends RefCounted:
@@ -54,8 +47,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# The landing's footprint must cover the hazard's committed area: the flash's own marks span
-# at least the reach the descriptor names, and lie over its centre.
 func _covers(flash: Node, d: Dictionary) -> bool:
 	var box: AABB = WarningBound.mesh_box(flash)
 	if box.size == Vector3.ZERO:
@@ -92,7 +83,6 @@ func _brindle() -> void:
 				if not h.is_live() or seen.has(h.get_instance_id()):
 					continue
 				seen[h.get_instance_id()] = true
-				# advance() already ran the live step: the landing is the newest flash this tick.
 				var mine := _flashes.filter(func(f): return is_equal_approx(float(f[1]), boss.clock) or float(f[1]) >= boss.clock - DT * 1.5)
 				if h.type == Threat.Type.WAVE:
 					waves_with_flash += mine.size()

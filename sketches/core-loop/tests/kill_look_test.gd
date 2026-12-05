@@ -1,10 +1,5 @@
 extends SceneTree
 
-# FX-01: a kill has its own punctuation, so it never reads as a bigger hit. The kill mark is a
-# filled inked burst in the pilot's colour (kill_mark.gd), thrown with the body's shards and
-# ink debris; the hit keeps its thin copper star.
-# Andrew picked this look on 12 Nov 2026, with the elite's clock-out card. Headless: this pins the
-# composition and the timing curve, not the pixels (tools/fx_capture.gd measures those).
 const T := preload("res://tests/support/t.gd")
 const Vfx := preload("res://src/presentation/vfx.gd")
 const KillMark := preload("res://src/presentation/kill_mark.gd")

@@ -3,20 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const T := preload("res://tests/support/t.gd")
-# The dressing cabinet's footprint in Barge space (GLB vertex probe: x -6.99..-4.85, y 0..3.22, z 7.91..9.29), kept
-# clear of the teal apron, whose corners sit at x -7.25/-4.75 and z 5.75/8.25.
 const CABINET := AABB(Vector3(-7.2, -0.05, 7.85), Vector3(2.4, 3.4, 1.5))
-
-# 2026-10-09 JUKEBOX-SHOW (wave 12-F follow-up): the recipe jukebox is the one the player sees at the bay (Andrew,
-# task #7, "B: show the recipe jukebox"). moss_workshop.glb is one mesh (CabinDress) whose triangles include its own
-# domed jukebox cabinet at the teal pad, and that cabinet enclosed the recipe jukebox. _dress_bay now draws CabinDress
-# without the triangles inside that cabinet's footprint. Checked here, all in Barge space:
-# Visibility is read up to the Barge, which parks hidden until a dock.
-# - A1: no visible workshop triangle lies wholly inside the cabinet footprint, while the workshop keeps its node count,
-#   surface count and every triangle outside the footprint (counted against a fresh instance of the GLB).
-# - A2: the moss_jukebox_ base views and its two Detail shells are present and visible, and above the pad top no other
-#   visible mesh under the Barge has a vertex in the pad and cabinet column.
-# `--mutate=keep-cabinet` restores the original CabinDress mesh and must make the run fail.
 
 const WORKSHOP := "res://assets/models/moss_workshop.glb"
 const PAD_TOP := 0.135
@@ -58,7 +45,6 @@ func _run(bay: Node) -> void:
 		return
 	var fresh: Node3D = (load(WORKSHOP) as PackedScene).instantiate()
 	var cut := CABINET
-	# A1. Same nodes; per surface, the same triangles outside the cut and none inside it.
 	var live_nodes := workshop.find_children("*", "", true, false)
 	var fresh_nodes := fresh.find_children("*", "", true, false)
 	_t.check("workshop node count unchanged", live_nodes.size() == fresh_nodes.size(), "%d vs %d" % [live_nodes.size(), fresh_nodes.size()])
@@ -85,7 +71,6 @@ func _run(bay: Node) -> void:
 	_t.check("dressing cabinet absent", inside_total == 0, str(inside_total))
 	_t.check("dressing cabinet exists in the GLB", fresh_total > 300, str(fresh_total))
 	fresh.free()
-	# A2. The recipe jukebox is present and visible, and nothing else stands in the pad and cabinet column.
 	var column := AABB(Vector3(-7.25, PAD_TOP, 5.75), Vector3(2.5, 6.0, 3.6))
 	var shell_meshes: Array[Mesh] = []
 	for row: Array in RecipeProps.shell_rows("moss_jukebox"):
@@ -122,7 +107,6 @@ func _run(bay: Node) -> void:
 	_t.check("jukebox views are the only meshes above the pad", intruders.is_empty(), str(intruders))
 
 
-## Drawn when the Barge is shown: visible up to the Barge (which parks hidden between docks) and on a render layer.
 func _shown(mi: MeshInstance3D, barge: Node3D) -> bool:
 	if mi.layers == 0:
 		return false
@@ -134,7 +118,6 @@ func _shown(mi: MeshInstance3D, barge: Node3D) -> bool:
 	return node == barge
 
 
-## [triangles wholly inside cut, triangles not wholly inside] of one surface, in Barge space.
 func _split(mesh: Mesh, surface: int, xform: Transform3D, cut: AABB) -> Array:
 	var arrays := mesh.surface_get_arrays(surface)
 	var verts: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -149,7 +132,6 @@ func _split(mesh: Mesh, surface: int, xform: Transform3D, cut: AABB) -> Array:
 	return [inside, outside]
 
 
-## Drawn vertices (those an index references) inside box, in Barge space.
 func _vertices_in(mesh: Mesh, xform: Transform3D, box: AABB) -> int:
 	var n := 0
 	for s in mesh.get_surface_count():

@@ -5,13 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const ChainState := preload("res://src/combat/chain.gd")
 
-# The harpoon chain (design-v3/HOOK-CHAIN.md): fourteen scripted sequences through a real
-# Game's player and ChainState. Bites go through grapple_to, let-gos through the line's own
-# end publication, the ground through state.grounded, and the clock through the chain's tick;
-# every step runs synchronously, so physics never moves the ball between steps.
-# Evidence limit: the rule and the multiplier a landing derives, not a played fight; how the
-# chain feels is unjudged.
-
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
 
 var _failures := 0
@@ -104,7 +97,6 @@ func _chain() -> ChainState:
 
 
 func _paid_ratio_for(links: int) -> float:
-	# links total links on the chain at the landing.
 	var enemy := _enemy(0.0)
 	_fresh()
 	for i in links - 1:

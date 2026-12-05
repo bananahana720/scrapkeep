@@ -9,10 +9,6 @@ const ChaseCamera := preload("res://src/movement/chase_camera.gd")
 const PhysicsLayers := preload("res://src/core/physics_layers.gd")
 const Clearance := preload("res://tests/lantern_beacon_clearance_test.gd")
 
-# F6 2026-10-04: caps, magnet, brace, tint and shred checks are gone; the weak point opens on a stagger.
-# 2026-10-09 (w12 BEACON-CLAMP): the beacon is the authored lantern, so the mast checks become lantern checks when
-# the frame loads: the Warden sits on socket_clamp and owns the clamp with nothing cut, added or lit, and its weak
-# point clears the frame. Measured cause: with the lantern in, "active mast owner" failed (no mast to split).
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -128,7 +124,6 @@ func check_family() -> void:
 	check_stroke_surfaces(rec)
 	check_ink(rec, "clamp " + warden.family)
 	var authored: Node3D = hook._warden_scene(WardenDress.BASE)
-	# The dressed jaw draws the ink line's welded copy of the authored mesh, one copy every Warden shares.
 	check("jaw meshes and hinges unchanged", InkOutline.hull(authored.get_node("JawL").mesh) == rec.base.get_node("JawL").mesh
 		and authored.get_node("JawR").transform == rec.base.get_node("JawR").transform)
 	var tower: MeshInstance3D = rec.base.get_node("Tower")
@@ -226,12 +221,10 @@ func check_stroke_surfaces(rec: Dictionary) -> void:
 			continue
 		var to_jaw := jaw.global_transform.affine_inverse() * stroke.global_transform
 		var probes := PackedVector3Array()
-		# Both endpoints and centre of every cross-section, including stroke centre.
 		for row in 17:
 			probes.append(to_jaw * vertices[row * 2])
 			probes.append(to_jaw * vertices[row * 2 + 1])
 			probes.append(to_jaw * ((vertices[row * 2] + vertices[row * 2 + 1]) * 0.5))
-		# Interior triangle samples catch a chord bridging across a tapered surface.
 		var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 		for i in range(0, indices.size(), 3):
 			probes.append(to_jaw * ((vertices[indices[i]] + vertices[indices[i + 1]] + vertices[indices[i + 2]]) / 3.0))
@@ -285,7 +278,6 @@ func check_mast(hook, warden) -> void:
 		if visual.mesh is BoxMesh:
 			rails += 1
 			var half: Vector3 = visual.mesh.size * 0.5
-			# Exact distance to the solid oriented box bounds covers faces and interiors.
 			var closest := centre.clamp(-half, half)
 			minimum = minf(minimum, centre.distance_to(closest))
 			check("narrow support rail", is_equal_approx(visual.mesh.size.x, 0.12) and is_equal_approx(visual.mesh.size.z, 0.12))
@@ -317,8 +309,6 @@ func check_lantern(hook, warden) -> void:
 	check("lamp and ring retained", beacon.look._core.is_inside_tree() and beacon.look._core.layers != 0 and beacon.look._ring.is_inside_tree() and beacon.look._ring.layers != 0)
 
 
-# Every node under the lantern frame with its mesh, material, transform, layers and shadow: a runtime cut or
-# added part changes it.
 func frame_snapshot() -> Array:
 	var out := []
 	for node in game.flow.beacon.get_node("LanternFrame").find_children("*", "", true, false):
@@ -350,8 +340,6 @@ func check_chunk_asset(hook) -> void:
 		check("named armour segment %d" % i, segment != null and segment.mesh.get_aabb().size.y > 1.0)
 	var core := base.get_node_or_null("CoreAssembly")
 	check("named caged heart with one emissive surface", core != null and core.get_child_count() == 2 and core.get_node("HeartSurface").mesh.get_surface_count() == 1 and (core.get_node("HeartSurface").global_basis.get_scale() * core.get_node("HeartSurface").mesh.get_aabb().size).is_equal_approx(Vector3.ONE))
-	# Exact triangle union projected from the facing gap. Each missing half removes area
-	# above both the fixed jaws and the inner structure, where only armour can occlude.
 	var silhouettes: Array = []
 	for lost in 5:
 		var mask := PackedByteArray()
@@ -381,13 +369,10 @@ func check_chunk_asset(hook) -> void:
 	base.free()
 
 
-# A body only the chase camera sees: its layer is the camera bit and it masks nothing.
 func _camera_only(body) -> bool:
 	return body is PhysicsBody3D and body.collision_layer == PhysicsLayers.CAMERA_MASK and body.collision_mask == 0
 
 
-# The camera drum follows what is drawn: its radius and height are within 0.3 m of the dressed body's own
-# meshes (the ones still on a render layer), measured in the Warden's frame.
 func check_shell(warden, body: Node3D, label: String) -> void:
 	var shell = null
 	for child in warden.get_children():
@@ -416,7 +401,6 @@ func check_shell(warden, body: Node3D, label: String) -> void:
 		radius = maxf(radius, maxf(absf(point.x), absf(point.z)))
 	var capped := minf(radius, Warden.camera_shell_reach())
 	print("shell %s %s: fitted r %.2f, capped r %.2f (drum r %.2f), height %.2f (drum %.2f)" % [label, warden.family, radius, capped, drum.radius, box.size.y, drum.height])
-	# The primitive look alone is 3.61 m by 7.6 m, so a shell that kept that size was never refitted to the body.
 	check("%s: the shell was refitted to the dressed body, not left at the primitive look" % label, drum.height > 7.6 + 0.3)
 	check("%s: the camera shell is the drawn body's capped radius and fitted height" % label, any and absf(drum.radius - capped) < 0.01 and absf(drum.height - box.size.y) < 0.3)
 	var overlaps := 0
@@ -434,7 +418,6 @@ func check_shell(warden, body: Node3D, label: String) -> void:
 	check("%s: a ball touching the contact cylinder starts the arm's probe clear of the shell, all 16 sides" % label, overlaps == 0)
 
 
-# A park Warden of each family (the harpoon-anchor spec) wears its own model; its shell is that model's size.
 func check_park_shell() -> void:
 	var hook = game.presentation.hero_assets
 	var base = game.flow.warden
@@ -454,8 +437,6 @@ func check_park_shell() -> void:
 			check_ink(rec, "park " + family)
 
 
-# W46-INK: a dressed Warden body draws the Warden's ink line on every surface that takes one, and its own enamel and
-# lights stay the very materials its updates brighten (the enamel lined in place, the lights unlined).
 func check_ink(rec: Dictionary, label: String) -> void:
 	var lined := 0
 	var missed := 0
@@ -466,7 +447,6 @@ func check_ink(rec: Dictionary, label: String) -> void:
 		if key == "ancient_enamel" or String(key).begins_with("ancient_light"):
 			own.append(rec.materials[key])
 	for view: MeshInstance3D in rec.base.find_children("*", "MeshInstance3D", true, false):
-		# The cool rim draws its own additive shell over a part's mesh.
 		if view.mesh == null or view.name == "CoolFill":
 			continue
 		for i in view.mesh.get_surface_count():
@@ -480,7 +460,6 @@ func check_ink(rec: Dictionary, label: String) -> void:
 			elif InkOutline.drawable(view.mesh, i, InkOutline.strip(mat)):
 				missed += 1
 			var slot := hook_slot(view.mesh, i)
-			# A jaw's inner face wears fixed paint of its own (_paint_warden_inner), never the Warden's enamel.
 			if slot == "ancient_enamel" and rec.materials.has("ancient_enamel") and not String(view.name).begins_with("Inner"):
 				own_ok = own_ok and mat == rec.materials.ancient_enamel and inked
 			elif slot.begins_with("ancient_light"):

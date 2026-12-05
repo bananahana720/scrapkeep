@@ -8,17 +8,9 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const ZoneSchema := preload("res://src/world/zone_schema.gd")
 const Highdraft := preload("res://src/world/map_highdraft.gd")
 
-# Highdraft's Lift as data: harpoon posts on island rims, three thermal columns on the
-# deck, two barges cycling between islands, each held to contraptions.gd's and
-# augments.gd's own facts. Evidence limit: headless, the ball is a point the test moves;
-# the thermal ride assumes the ball glides throughout, which augments.gd's glide rule
-# (glides only while falling) does not yet allow. No camera, feel or full-ride claim.
-
 const GRAVITY := 26.0
 const BARGE := 1
 const LANE_TOLERANCE := 0.01
-# barge_isle's smoothstep peak is 1.5 x 24.3 m / 8 s = 4.6 m/s; a rider is carried at
-# speeds like that, a jump between ends is not one.
 const MAX_BARGE_SPEED := 5.0
 const RIDE_START := 5.0
 const RIDE_SECONDS := 3.0
@@ -29,7 +21,6 @@ const DECK_POINTS := [Vector2(-35.0, 10.0), Vector2(40.0, 80.0), Vector2(-40.0, 
 	Vector2(60.0, -60.0), Vector2(-90.0, 40.0), Vector2(100.0, 0.0)]
 
 
-# Terrain takes only maps it builds itself (terrain.gd _init), so this one fills its own row.
 class ProbeTerrain extends "res://src/world/terrain.gd":
 	func _init() -> void:
 		super({"DEFS": []})
@@ -86,7 +77,6 @@ func _island_of(p: Vector2) -> Dictionary:
 	return best
 
 
-# (a) The posts fill ZoneSchema's hard_points and each stands on an island top.
 func _check_posts() -> void:
 	var issues: Array = ZoneSchema.validate(_map)
 	_t.check("(a) ZoneSchema.validate", issues.is_empty(), str(issues))
@@ -102,7 +92,6 @@ func _check_posts() -> void:
 	_t.check("(a) every post on an island top, inside its radius", bad.is_empty(), str(bad))
 
 
-# (f) The deck under the columns and at open points is the net, so a fall reset lands there.
 func _check_deck() -> void:
 	var points: Array = DECK_POINTS.duplicate()
 	for spec in _map.contraptions:
@@ -116,7 +105,6 @@ func _check_deck() -> void:
 	_t.check("(f) terrain.height at %d deck points == NET_H" % points.size(), bad.is_empty(), str(bad))
 
 
-# (b) The specs build, every column stands on the deck and tops out above every island.
 func _check_built() -> void:
 	_t.eq("(b) thermals built", _contraptions.thermals.size(), 3)
 	_t.eq("(b) barges built", _contraptions.barges.size(), 2)
@@ -132,8 +120,6 @@ func _check_built() -> void:
 	_check_barge_clear()
 
 
-# (c) part: each barge, docked at either end, sits over ground no higher than its own
-# underside, so its lane is clear of island tops and bridges.
 func _check_barge_clear() -> void:
 	var bad := []
 	for spec in _map.contraptions:
@@ -153,7 +139,6 @@ func _check_barge_clear() -> void:
 	_t.check("(c) barge footprints clear of island tops and bridges", bad.is_empty(), str(bad.slice(0, 4)))
 
 
-# (e) A harpoon aimed at each post from 12 m inward at mid-height bites the post.
 func _check_harpoon() -> void:
 	var space := _scene.get_world_3d().direct_space_state
 	var reach: float = Tuning.new().f("rope_range")
@@ -175,8 +160,6 @@ func _check_harpoon() -> void:
 	_t.check("(e) harpoon bites every post (rope_range %.0f)" % reach, bad.is_empty(), str(bad))
 
 
-# (c) Barge BARGE steps once per physics frame over one period, read the way world.gd
-# steps it; the body shows a placement a physics tick after it is made.
 func _step_barge() -> void:
 	_barge_ticks -= 1
 	var spec: Dictionary = _contraptions.barges[BARGE]["spec"]
@@ -212,7 +195,6 @@ func _accel(facts: Array) -> float:
 	return up
 
 
-# (d) thermal_c lifts only a gliding ball inside its column, at contraptions' THERMAL_LIFT.
 func _check_thermal() -> void:
 	var column: Dictionary = {}
 	for t in _contraptions.thermals:
@@ -244,7 +226,6 @@ func _check_thermal() -> void:
 
 func _physics_process(_delta: float) -> bool:
 	_ticks += 1
-	# Contraptions read global positions, which exist once the scene is in the tree.
 	if _ticks == 1:
 		_contraptions = Contraptions.new()
 		_terrain.geometry_root(1).add_child(_contraptions)

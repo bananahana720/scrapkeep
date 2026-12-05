@@ -9,21 +9,6 @@ const RunState := preload("res://src/core/run_state.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const T := preload("res://tests/support/t.gd")
 
-# W44, hazards hit everyone (ruling cu). The Spillway's storm (the dam's dome lightning row as authored: a 3 s tell,
-# 20 s live, a 6 m strike, 8 damage) and its rising flood, on a fixture park named park_dam, with stand-in enemies:
-#   stalled  a ball parked away from the dome: every sought strike tells for at least 0.6 s on one spot, lands there,
-#            costs the ball the row's damage and strikes the enemy beside it; the first comes within the bound
-#            (the stall window, then a tick); the dome itself strikes the enemy standing in its circle.
-#   escape   a ball that rolls off as the tell starts: the strike lands on the old spot and misses it.
-#   rolling  a ball orbiting tight at twice cruise: never sought (ruling cu: rolling and turning stays free).
-#   cruise   a tight orbit just above 0.55 of cruise (the walk/cruise line, speed_tier.gd) is never sought; just below it is.
-#   exempt   a ball stopped under the storm at the reward gates, in the launch, inside an engaged Warden's ring or in
-#            the calm bay is never sought or struck (SiltBoil.exempt and the bay: the silt's own exemptions).
-#   kill     a kill a hazard lands is credited as a hazard's: it counts, and no on-kill effect runs.
-#   flood    the enemy in the risen water is swept; a ball sitting slow in it pays no tax for 3 s, then pays.
-# Too little data is a miss: each scenario must see the strikes or taxes it reads, or the check fails.
-# Plants: SCRAPKEEP_PLANT_HAZARD=skip_enemies, no_tell or seek_rolling (comma-separated) must each turn this test
-# red. Only this test reads that variable; it hands the names to HazardHits.plants, so the game reads none.
 const PLANT_ENV := "SCRAPKEEP_PLANT_HAZARD"
 
 const DT := 0.1
@@ -38,7 +23,6 @@ const POOL := {"id": "plunge_pool_flood", "kind": "flood_fill", "family": "natur
 	"telegraph": {"lead_s": 6.0, "form": "flood_rising", "on_bar": false}, "live_s": 35.0,
 	"effect": {"depth_m": 1.2, "fill_s": 10.0, "material": "water"}, "route_change": {"closes": [], "opens": []},
 	"hold_clear_m": 0.0, "cooldown_s": 90.0, "once": true, "music_cue": {"telegraph": "riser_natural", "land": "drop_flood_horn"}}
-# Pinned from the first green run on this branch (Mac, Godot 4.7.2): sought strikes on the parked ball in one storm.
 const STALLED_STRIKES := 2
 
 
@@ -181,7 +165,6 @@ func _enemy(w: Node3D, at: Vector3) -> Enemy:
 	return e
 
 
-# One tick: the ball's read (natural.gd _physics_process), then the director.
 func _tick(w, handler, clock: float, grounded := true) -> void:
 	w.ctx.run.clock = clock
 	handler._physics_process(DT)
@@ -207,7 +190,6 @@ func _run() -> void:
 	quit(t.verdict())
 
 
-# Ticks until the storm ends; returns each strike as {tell_s, told_at, at, t} and the first tell's time.
 func _storm(w, handler, mover := Callable()) -> Dictionary:
 	var strikes := []
 	var first_tell := -1.0
@@ -299,7 +281,6 @@ func _rolling() -> void:
 	w.free()
 
 
-# A tight orbit (8 m radius, so the stall test holds) at a multiple of cruise. SpeedTier.MULTIPLES[CRUISE] is 0.55.
 func _orbit(multiple: float) -> Dictionary:
 	var fx := _fixture(DOME)
 	var w = fx[0]
@@ -326,7 +307,6 @@ func _cruise_line() -> void:
 	t.check("cruise: an orbit just below 0.55 of cruise is sought (none is a miss)", below.tells >= 1, str(below))
 
 
-# A ball parked at 30 m under the storm with the world in the given shape; nothing may seek or strike it, unless sought is set (the control).
 func _parked(label: String, shape: Callable, sought := false) -> void:
 	var fx := _fixture(DOME)
 	var w = fx[0]
@@ -362,8 +342,6 @@ func _exempt() -> void:
 		w.ctx.flow.warden = warden)
 
 
-# A ball that stops on the stage is sought; the moment the world turns exempt the tell in flight is dropped and the
-# read starts over, so going back to the stage does not seek it again for a stall window.
 func _stand_down() -> void:
 	var fx := _fixture(DOME)
 	var w = fx[0]
@@ -417,8 +395,6 @@ func _kill() -> void:
 	w.free()
 
 
-# W1-148: a ball parked in the basin from the flood's landing no longer holds the water off. The director waits
-# PARK_FLOOD_HOLD_CAP_S for it, then the water rises around it and the deep-water tax reads it before the flood ends.
 func _flood_parked(grounded: bool) -> void:
 	var label := "parked flood" if grounded else "hopping flood"
 	var fx := _fixture(POOL)
@@ -430,7 +406,6 @@ func _flood_parked(grounded: bool) -> void:
 	var ended_at := -1.0
 	for i in 900:
 		var clock := i * DT
-		# The hopping ball never touches down after the landing, so the cap has to count airborne time in the basin.
 		_tick(w, handler, clock, grounded or (landed_at < 0.0 and i % 2 == 0))
 		var state = handler.active.get("plunge_pool_flood")
 		if landed_at < 0.0 and state != null and state.phase != "telegraph":
@@ -452,8 +427,6 @@ func _flood() -> void:
 	var fx := _fixture(POOL)
 	var w = fx[0]
 	var handler = fx[1]
-	# The water holds its rise while the ball is in the basin (event_director.gd _park_step_live), so the ball
-	# waits outside, then rolls in once the pool is full and sits there.
 	w.ctx.player.at = Vector3(40, 1.2, 0)
 	var wader := _enemy(w, Vector3(4, 0, 2))
 	var entered_at := -1.0
@@ -466,7 +439,6 @@ func _flood() -> void:
 		seen = seen or state != null
 		if full_at < 0.0 and state != null and float(state.depth_m) >= float(POOL.effect.depth_m) - 0.001:
 			full_at = clock
-		# A second after full, so the director's rise clock has reached fill_s too (it reads the last tick's sum).
 		if entered_at < 0.0 and full_at >= 0.0 and clock >= full_at + 1.0:
 			entered_at = clock
 			w.ctx.player.at = Vector3(0, 1.2, 0)

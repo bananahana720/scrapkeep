@@ -1,4 +1,3 @@
-# 2026-10-09 VX-FX: thermal motes at half density (thermal_ride JUICE row: idle 9, occupied 27, low idle 3), SEEDS:88; streaks unchanged.
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
@@ -51,8 +50,6 @@ func _run() -> void:
 	presence._process(1.0 / 60.0)
 	t.check("leaving thermal returns to idle", not column.occupied)
 	t.eq("idle motes", column.views[0].multimesh.visible_instance_count, 9)
-	# A real ball falls onto the actual net point under the vent. Read its body's position,
-	# not the unmoving PlayerBall parent. Also exercise the rescue crossing from below.
 	var contact := base + Vector3.UP
 	game.ctx.player.reset_to(contact + Vector3.UP * 4.0)
 	presence._process(1.0 / 60.0)
@@ -115,8 +112,6 @@ func _run() -> void:
 			if sail != null:
 				var animation: AnimationPlayer = sail.find_children("*", "AnimationPlayer", true, false)[0]
 				t.eq("%s loops" % marker, animation.get_animation(animation.current_animation).loop_mode, Animation.LOOP_LINEAR)
-	# Drop the actual unfrozen physics ball. Disable render polling to prove the existing
-	# landing signal carries the catch even when no rendered frame samples the contact.
 	presence.set_process(false)
 	game.process_mode = Node.PROCESS_MODE_INHERIT
 	game.ctx.player.body().freeze = false

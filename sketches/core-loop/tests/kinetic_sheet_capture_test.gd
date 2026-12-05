@@ -1,12 +1,5 @@
 extends SceneTree
 
-# Unit test for tools/kinetic_sheet_capture.gd (W46-ANIM-VFX-FLAIR):
-#   1. CLI option parsing & validation (rejects bad category, missing assets, missing out);
-#   2. box_of() merges visible child meshes and skips StageFloor;
-#   3. image_metrics() + judge_metrics() pass on a crisp changed frame and catch planted failures
-#      (blank frame, frozen non-idle frame, near-black crush, floating idle foot, cancelled death);
-#   4. stitch_strip() produces an exact (TILE_W * N) x (TILE_H + HEADER_H) RGBA8 sheet with headers.
-
 const T := preload("res://tests/support/t.gd")
 const Capture := preload("res://tools/kinetic_sheet_capture.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -174,13 +167,11 @@ func _test_metrics_and_gates() -> void:
 	var idle := bg.duplicate()
 	var attack := bg.duplicate()
 	var black := bg.duplicate()
-	# Paint a solid brass subject block in idle (40x40 = 1600 px)
 	for y in range(25, 65):
 		for x in range(40, 80):
 			idle.set_pixel(x, y, Palette.BRASS)
 			attack.set_pixel(x, y, Palette.BRASS)
 			black.set_pixel(x, y, Color(0.01, 0.01, 0.01, 1.0))
-	# Shift an arm/burst in attack (20x20 = 400 px changed)
 	for y in range(15, 35):
 		for x in range(75, 95):
 			attack.set_pixel(x, y, Palette.HAZARD)
@@ -193,7 +184,6 @@ func _test_metrics_and_gates() -> void:
 	var v_atk := Capture.judge_metrics("attack", m_atk, 0.0)
 	_t.check("healthy attack with motion delta passes gate", bool(v_atk["pass"]), str(v_atk["reasons"]))
 
-	# Planted failures:
 	var v_blank := Capture.judge_metrics("idle", Capture.image_metrics(bg, bg, bg), 0.0)
 	_t.check("planted blank frame fails drawn_px", not bool(v_blank["pass"]))
 

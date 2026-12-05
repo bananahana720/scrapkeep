@@ -146,7 +146,6 @@ func _check_line_cutter_boomerang() -> void:
 		"tele=%s warn=%.2f" % [str(tele), cutter.warn_seconds])
 	_t.eq("line_cutter boomerang uses Palette.HAZARD", Threat.row(tele.type)["color"] if tele != null else Color.BLACK, Palette.HAZARD)
 
-	# Outbound over a gap cuts hooked line and grants <= 0.5 s re-hook kick.
 	var air := Vector3(-24.0, _ground(-13.0, 120.0) + 2.0, 120.0)
 	_game.player.reset_to(air, Vector3(-10.0, 0.0, 0.0))
 	await physics_frame
@@ -154,11 +153,9 @@ func _check_line_cutter_boomerang() -> void:
 	_game.player.kit.gliding = false
 	cutter._t = cutter.warn_seconds
 	cutter._physics_process(DT)
-	# Force lane check along outbound flight.
 	cutter._boom_apex = air + Vector3(-4.0, 0.0, 0.0)
 	cutter._t = 0.3
 	cutter._live(DT)
-	# Move ball out of auto-bat radius to assert returning_disc phase, then bat it cleanly.
 	_game.player.reset_to(air + Vector3(0.0, 0.0, 20.0), Vector3.ZERO)
 	await physics_frame
 	cutter._t = cutter.BOOMERANG_OUT + 0.25
@@ -194,7 +191,6 @@ func _check_kite_drone_slipstream() -> void:
 	_step_node(kite, kite.warn_seconds + 0.1)
 	_t.check("kite_drone slipstream spawns active updraft wake", kite.slipstream_active and kite.swoops == 1,
 		"active=%s swoops=%d" % [str(kite.slipstream_active), kite.swoops])
-	# Park kite out of ball collision path while its wake stays active, then ride airborne across chasm.
 	kite.global_position = kite.slipstream_origin + Vector3(0.0, 12.0, 0.0)
 	var ride_pos: Vector3 = kite.slipstream_origin + kite.slipstream_dir * 3.0 + Vector3.UP * 1.0
 	_game.player.reset_to(ride_pos, kite.slipstream_dir * 16.0)
@@ -236,7 +232,6 @@ func _check_ballast_heavy_counter_tug() -> void:
 		"tele=%s warn=%.2f stake=%s" % [str(tele), heavy.warn_seconds, str(heavy.stake)])
 	_t.eq("ballast_heavy counter_tug uses Palette.HAZARD", Threat.row(tele.type)["color"], Palette.HAZARD)
 
-	# Roll over stake during tug -> snaps stake and catapults Heavy off its cliff to ring-out!
 	var stake_pos: Vector3 = heavy.stake.global_position
 	var died := [false]
 	var cause := [""]
@@ -281,7 +276,6 @@ func _check_gap_net_shock_net() -> void:
 		"tele=%s warn=%.2f dual=%s nets=%d" % [str(tele), net.warn_seconds, str(net.shock_layer_active), net.nets.size()])
 	_t.eq("gap_net shock_net uses Palette.HAZARD", Threat.row(tele.type)["color"] if tele != null else Color.BLACK, Palette.HAZARD)
 
-	# Rip at Blazing -> grants 3.0 s electric aura that survives net death onto next island.
 	var n: Dictionary = net.nets[0]
 	var c: Vector3 = (n["center"] as Vector3) + Vector3.UP * 4.0
 	var normal: Vector3 = n["normal"]
@@ -371,7 +365,6 @@ func _check_mind_husk_counter_hack() -> void:
 	var at := Vector3(0.0, _ground(0.0, 120.0), 120.0)
 	_park_ball(at + Vector3(18.0, 0.0, 0.0))
 	await physics_frame
-	# Raise a Highdraft kite_drone husk.
 	var src_node := CharacterBody3D.new()
 	src_node.set_script(preload("res://src/combat/kite_drone.gd"))
 	_game.add_child(src_node)
@@ -385,7 +378,6 @@ func _check_mind_husk_counter_hack() -> void:
 	var husk: AllyHusk.HuskUnit = raised[0]
 	var base_dmg: float = husk.damage
 
-	# 1. Mind's Hand attempts re-possession -> 1.0 s Palette.HAZARD #FF5A3C telegraph (NEVER purple).
 	var hand = _game.combat.spawn_enemy("mind_hand", at + Vector3(8.0, 1.2, 0.0))
 	hand.set_physics_process(false)
 	var started: bool = hand.attempt_husk_takeover(husk)
@@ -398,7 +390,6 @@ func _check_mind_husk_counter_hack() -> void:
 	var has_node := wps.any(func(wp): return String(wp.get("id", "")) == "takeover_node")
 	_t.check("mind_hand exposes shootable takeover_node weak point", has_node and is_equal_approx(hand.plating_for("bolt", "takeover_node"), 0.0))
 
-	# Shooting the takeover node interrupts mind_hand and overcharges the husk!
 	var node_pos: Vector3 = husk.takeover_node_pos
 	_game.events.shot_fired.emit("rivet_gun", node_pos + Vector3(10.0, 0.0, 0.0), node_pos - Vector3(2.0, 0.0, 0.0))
 	_t.check("shooting takeover node interrupts Mind Hand and overcharges husk",
@@ -406,7 +397,6 @@ func _check_mind_husk_counter_hack() -> void:
 		and hand.takeovers_interrupted == 1 and hand.stunned(),
 		"active=%s overcharged=%s dmg=%.1f>%.1f hand_int=%d stun=%s" % [str(husk.takeover_active), str(husk.is_overcharged()), husk.effective_damage(), base_dmg, hand.takeovers_interrupted, str(hand.stunned())])
 
-	# 2. Tapping the takeover node with the ball interrupts a Mind takeover too!
 	var mind_stub := Node3D.new()
 	mind_stub.set_script(preload("res://src/boss/mind.gd"))
 	mind_stub.ctx = _game.ctx
@@ -421,7 +411,6 @@ func _check_mind_husk_counter_hack() -> void:
 		not husk.takeover_active and husk.is_overcharged() and mind_stub.takeovers_interrupted == 1,
 		"active=%s overcharged=%s mind_int=%d" % [str(husk.takeover_active), str(husk.is_overcharged()), mind_stub.takeovers_interrupted])
 
-	# 3. Uninterrupted 1.0 s takeover completes and re-possesses (removes) the husk.
 	var started3: bool = mind_stub.attempt_husk_takeover(husk)
 	_t.check("uninterrupted takeover starts cleanly", started3 and husk.takeover_active)
 	var completed := false
@@ -483,7 +472,6 @@ func _check_mind_3phase_anthems() -> void:
 
 
 func _check_full_alpha_and_brindle_cobalt() -> void:
-	# Full-alpha unlock: ruling du automatic stop is removed from game.gd, --final-world stays clean.
 	var game_src := FileAccess.get_file_as_string("res://src/game.gd")
 	_t.check("ruling du automatic World-1 stop removed from game.gd",
 		not game_src.contains("end_players_run_at_world_one(") and Tuning.FULL_ALPHA_UNLOCKED and Worlds.FULL_ALPHA)
@@ -494,7 +482,6 @@ func _check_full_alpha_and_brindle_cobalt() -> void:
 	capped.apply_args(PackedStringArray(["--final-world=1"]), "launch")
 	_t.eq("--final-world=1 CLI override stays intact", capped.final_world(), 1)
 
-	# Brindle's cobalt pick (ruling ap): rolls 2 rare/cobalt parts and preserves admirals_crest.
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 42
 	var picks := RewardGates.roll_cobalt_boss_picks(rng, "pylon_engineer", [], 2)
@@ -502,7 +489,6 @@ func _check_full_alpha_and_brindle_cobalt() -> void:
 	_t.check("RewardGates.roll_cobalt_boss_picks returns 2 guaranteed rare/cobalt parts",
 		all_rare, "picks=%s" % [str(picks)])
 
-	# Simulate Brindle rout when continuing into World 2: keeps admirals_crest + offers cobalt pick.
 	_game.ctx.run.enter_stage(_game.ctx.stages.last_of(1))
 	_game.ctx.run.extra.erase("brindle_cobalt_pending")
 	_game.ctx.run.extra.erase("brindle_cobalt_picked")
@@ -515,7 +501,6 @@ func _check_full_alpha_and_brindle_cobalt() -> void:
 	_t.check("Brindle defeat on full-alpha run keeps admirals_crest and opens cobalt pick",
 		has_crest and has_offers and pending_id != "" and PartOffers.rung_of(pending_id, Parts.def) >= PartOffers.RUNG_FLOOR,
 		"crest=%s offers=%s pending=%s" % [str(has_crest), str(_game.boss.brindle_cobalt_offers), pending_id])
-	# Fallback settle grants the cobalt pick exactly once (idempotent on second call / Continue).
 	var count_before: int = _game.ctx.run.parts.size()
 	_game.flow._settle_brindle_cobalt_pick()
 	var count_after: int = _game.ctx.run.parts.size()

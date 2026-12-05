@@ -10,27 +10,6 @@ const WordBudget := preload("res://src/core/word_budget.gd")
 const T := preload("res://tests/support/t.gd")
 const AceSequencer := preload("res://src/presentation/ace_sequencer.gd")
 
-# Moss's jukebox (TUNE-JUKEBOX, Andrew 2026-10-17: "finding and discovering these different
-# tunes ... having ways to come back to them"):
-#   - every row has a unique id, a shelf, a known source and short words, and key_of reads
-#     each row's own source back as that row (one row per tune the band can tell apart);
-#   - the ear finds a tune only after it holds 4 s, once, and never one the profile holds;
-#   - the profile keeps tunes across a save and a reload, a file without the list reads as
-#     none, and two writers keep the union;
-#   - on the real game, the title theme heard at the title is filed, saved and announced
-#     on the HUD's record plate, once;
-#   - J on the camp opens the jukebox, which counts found records, shows a blank sleeve's
-#     hint, plays a found record (the band cuts to its track), refuses a blank one, sets
-#     the dial on 1 to 3, hears nothing new while it spins, and J lifts the needle and
-#     returns to the camp with the title theme queued;
-#   - every source kind plays its own track: menu, level, warden, boss, lounge and miniboss;
-#     a recorded-only pack wins over the synth track under it, and its boss stands in on
-#     the synth when the pack is not on disk;
-#   - the 23 place-and-moment tunes the music thread wired (tunes.json ids and names) are
-#     records, found while their pack plays; the camp course, still unwired, is not; each hidden one is rare and its hint says where to listen;
-#     on the deck a place tune with no pack on disk plays its zone's roam on the synth;
-#   - leaving the title while a record spins hands the music back to the game.
-
 const STORE_DIR := "user://jukebox_tunes_test/"
 
 var _t := T.new("jukebox_tunes_test")
@@ -180,7 +159,6 @@ func _profile() -> void:
 	_t.eq("and holds no tunes", e.tune_ids(), [])
 
 
-# The ball set down in a camp station's zone, 2 m toward the plaza from its centre (camp_hub_test.gd walks them all).
 func _put_in(id: String) -> void:
 	var hub = _game.camp_hub
 	var toward: Vector3 = hub.root.global_position - hub.zone_position(id)
@@ -209,8 +187,6 @@ func _render(audio, frames := 8192) -> void:
 	audio.engine.render(frames)
 
 
-# The game's own audio path (no device): _pump hands the band over before each block,
-# which a bare engine.render never does.
 func _pump_for(audio, frames: int) -> void:
 	var until: int = audio.engine.clock + frames
 	while audio.engine.clock < until:
@@ -235,8 +211,6 @@ func _oggs_in(dir: String) -> int:
 	return n
 
 
-# With the recorded music on disk (Andrew's PC; the Oggs are gitignored), a record plays the
-# ACE take and the synth band hands over to it. Without the Oggs this part is skipped.
 func _ace(audio) -> void:
 	if _oggs_in("res://assets/music_ace") == 0:
 		print("jukebox_tunes_test: ACE part skipped (no Oggs under res://assets/music_ace)")
@@ -245,8 +219,6 @@ func _ace(audio) -> void:
 	_t.check("ACE: roam-1-1 spins", audio.spin("roam-1-1"))
 	_pump_for(audio, 44100 * 2)
 	_t.check("ACE: the recorded take plays", audio.ace_playing() and audio.ace.mode == "level", audio.ace_missing)
-	# Two seconds is well past sound_from + STOP_RAMP: the synth band is muted and silent
-	# under the take, and the take itself sounds, so the hand-over leaves no hole.
 	var band_rms := _rms(audio.engine.out_music, audio.engine.out_landmark)
 	var heard_rms := _rms(audio.out_music)
 	_t.check("ACE: the synth band hands over", audio.engine.band_muted and audio._band_fade_start >= 0 and audio.engine.clock >= audio._band_fade_start + AceSequencer.STOP_RAMP, "muted=%s fade_start=%d clock=%d" % [audio.engine.band_muted, audio._band_fade_start, audio.engine.clock])
@@ -274,7 +246,6 @@ func _run() -> void:
 	var screens = _game.screens
 	var hud = _game.hud
 
-	# The title theme heard at the title: filed, saved, announced once.
 	_render(audio, 4096)
 	_t.eq("the band plays the title at the title", audio.engine.track, "title")
 	await _settle(TuneEar.HOLD + 1.0)
@@ -285,15 +256,12 @@ func _run() -> void:
 	var plate: Array = hud.tune_waiting() + hud.ach_toasts()
 	_t.check("and announced on the record plate", plate.any(func(t): return String(t).begins_with("Lights On")), str(plate))
 	await _settle(1.0)
-	# The radio's b-side earned by hearing the title shares the name's opening; it has its own plate.
 	var count: int = (hud.tune_waiting() + hud.ach_toasts()).filter(func(t): return String(t).begins_with("Lights On") and not String(t).contains("On the radio")).size()
 	_t.eq("once", count, 1)
 
-	# Seed two more records so the crate has a pick.
 	profile.hear_tune("roam-1-1")
 	profile.hear_tune("boss-brindle")
 
-	# Camp, then J.
 	_game.screen_key(KEY_K)
 	_t.check("K opens the camp", screens.camp_open())
 	_game.screen_key(KEY_J)
@@ -351,7 +319,6 @@ func _run() -> void:
 	_t.eq("the title theme comes back", [audio.engine.track, audio.engine.mode], ["title", MusicEngine.IDLE])
 	_t.check("the run parameters come back", audio.engine.parameter_source == Callable(audio, "sample_run_parameters"))
 
-	# Every source kind plays its own track.
 	for id in ["summary-loss", "warden-2-2", "lounge", "roam-3-2", "boss-mind", "miniboss"]:
 		_t.check("%s spins" % id, audio.spin(id))
 		_render(audio, 44100 * 2)
@@ -376,8 +343,6 @@ func _run() -> void:
 	_t.check("stopping it never leaves the mask on", not audio.engine.lounge and audio.engine.track == "title")
 	_ace(audio)
 
-	# Moss's B-side is a first-win secret (secrets.gd, PR #97): shut, it has no sleeve, no count
-	# and no flip; open, it is an ordinary hidden record. With no secrets.gd nothing is shut.
 	var b_side := "secret-after-hours"
 	var fresh := Profile.new()
 	if not ResourceLoader.exists(TuneRows.SECRETS):
@@ -408,7 +373,6 @@ func _run() -> void:
 		_t.eq("and flipping it back ends it", audio._moments.size(), opened)
 		_t.check("open, its sleeve shows", page.sleeve(b_side).visible)
 
-	# A run taking the title while a record spins gets the music back.
 	_game.screen_key(KEY_J)
 	_t.check("the jukebox reopens", screens.jukebox_open())
 	page.sleeve("roam-1-1").grab_focus()

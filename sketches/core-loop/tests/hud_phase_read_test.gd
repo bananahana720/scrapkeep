@@ -14,33 +14,7 @@ const StageDefs := preload("res://src/core/stage_defs.gd")
 const T := preload("res://tests/support/t.gd")
 const Comfort := preload("res://src/core/comfort.gd")
 
-# Unit 20, the phase read and the panel read (world 1 plan, 23 Oct):
-#   P1  a plate bound without phases sets no diamonds and keeps its size, so a stage
-#       Warden's plate is unchanged;
-#   P2  a three-phase fight sets three diamonds in the rim (live, ahead, ahead) and the
-#       plate grows by the drop; the first phase lighting at the fight's start is no crack;
-#   P3  each turn cracks the spent diamond for CRACK_SECONDS of stepped time, then it rests
-#       cracked; the last phase reads spent, spent, live;
-#   P4  in the real Slag Bowl the HUD binds Brindle's own FightPhases: the plate follows
-#       jump_to_phase with a crack, and at 1280x720 and 1920x1080 it sits top-centre inside
-#       the top band, the diamonds clear of the objective plate under it;
-#   P5  the objective plate under it names each phase's loop, one row a phase: the crane magnets
-#       then the cockpit, the vent caps then the cockpit, the baited charge, and the scooter on the
-#       eject. An open cockpit (a stagger, or a stun in the Scuttle) keeps the row's words, turns
-#       its glyph to the cockpit's and makes the row's second step the live one; while a Scuttle
-#       charge is committed the cockpit is not open, even through a stagger;
-#   P6  the markers point at the next move: each crane magnet, each vent cap, the cockpit while it
-#       is open, the scooter, and nothing while the row is the baited charge; a target in view
-#       wears brackets and, where there is room, its tag; one out of view goes to the edge;
-#   P7  a thing behind a wall or Brindle's wreck keeps faint brackets and no tag; a comic panel over a thing takes no mark;
-#   R1  the pause build read with all twelve panels held (a long list) sits on screen, left of
-#       the pause column and clear of it, at 1280x720 and 1920x1080, and so does the empty read;
-#       on a short screen the turning view shrinks (to VIEW_MIN at least) and the read stays on screen.
-#   R2  the read's turning view wears the pilot's own shell, not the grey stand-in sphere (W1-46).
-# The plate's clock is stepped by hand, never read from the wall.
-
 const SIZES := [Vector2(1280.0, 720.0), Vector2(1920.0, 1080.0)]
-# A short screen the twelve-panel list cannot fit at full view height, so the view shrinks.
 const SHORT := Vector2(1280.0, 560.0)
 const TAG_SEEDS := [203, 1, 7, 31, 99, 4242]
 
@@ -177,7 +151,6 @@ func _arena_checks() -> void:
 	_t.eq("P5 phase two: the vent caps, then the cockpit", _plate_row(), ["slam_caps", "Slam caps, then cockpit", Objectives.glyph("slam_caps")])
 	_t.eq("P6 phase two: a marker for each vent cap, tagged", [_marks(), boss.ship.caps.size()],
 		[[boss.ship.caps.map(func(c): return c.global_position), "VENT CAP", Objectives.glyph("slam_caps")], 3])
-	# A stagger opens the cockpit in any phase, and the weak points pay nothing through it.
 	boss._posture.staggered = true
 	_t.eq("P5 a stagger in phase two keeps the row's words and turns its glyph", [boss.staggered(), _plate_row()],
 		[true, ["slam_caps", "Slam caps, then cockpit", Objectives.COCKPIT_GLYPH]])
@@ -202,9 +175,6 @@ func _plate_row() -> Array:
 	return [reading["id"], reading["words"], reading["icon"]]
 
 
-# What the markers point at for the row the plate shows now: the places, the tag they wear and the
-# glyph they carry to the view's edge ("" when there is none or they differ). The HUD hands the
-# markers the row and its glyph each frame; here they are handed over.
 func _marks() -> Array:
 	var markers = _game.hud.edge_markers
 	var row := _plate_row()
@@ -215,9 +185,6 @@ func _marks() -> Array:
 	return [targets.map(func(t): return t["at"]), targets[0]["tag"] if same and not targets.is_empty() else "", targets[0]["icon"] if same and not targets.is_empty() else ""]
 
 
-# One target looked at from 20 m wears brackets round it, big enough to see, and the target nearest
-# the middle of the view wears the tag, all of it inside the play view; with the camera turned away
-# the same target goes to the edge of the play view as any marker does.
 func _marker_checks(at: Vector3) -> void:
 	var markers = _game.hud.edge_markers
 	var cam: Camera3D = _game.camera.cam
@@ -236,8 +203,6 @@ func _marker_checks(at: Vector3) -> void:
 		_t.eq("P6 the target in the middle of the view wears the tag", on[0]["tag"], "MAGNET")
 		_t.check("P6 and brackets and tag sit between the top and bottom bands", EdgeMarkers.mark_view(size).encloses(EdgeMarkers.mark_rect(box, on[0]["tag"])),
 			"mark %s room %s" % [EdgeMarkers.mark_rect(box, on[0]["tag"]), EdgeMarkers.mark_view(size)])
-	# Every pair of brackets wears the tag where it has room (three blind readers could not tell
-	# whether brackets with no tag were a magnet too), and no tag covers another mark.
 	var taken: Array = marks.map(func(m): return EdgeMarkers.mark_rect(m["box"], m["tag"], m["under"]))
 	var covered := false
 	for i in taken.size():
@@ -257,19 +222,15 @@ func _marker_checks(at: Vector3) -> void:
 	var crowd: Array[Rect2] = [Rect2(100, 100, 80, 40)]
 	_t.eq("P6 a tag has no room over another mark", [EdgeMarkers._free(Rect2(150, 120, 40, 20), Rect2(0, 0, 400, 400), crowd), EdgeMarkers._free(Rect2(200, 200, 40, 20), Rect2(0, 0, 400, 400), crowd),
 		EdgeMarkers._free(Rect2(380, 200, 40, 20), Rect2(0, 0, 400, 400), crowd)], [false, true, false])
-	# Two targets close together on the screen share one pair of brackets.
 	var boxes: Array[Dictionary] = []
 	for box in [Rect2(100, 100, 60, 60), Rect2(150, 110, 60, 60), Rect2(400, 100, 60, 60)]:
 		EdgeMarkers._group(boxes, {"box": box, "color": Color.WHITE, "tag": "VENT CAP", "targets": [box]})
 	_t.eq("P6 boxes that touch share one pair of brackets", boxes.map(func(g): return [g["box"], g["targets"].size()]),
 		[[Rect2(100, 100, 110, 70), 2], [Rect2(400, 100, 60, 60), 1]])
-	# A box that bridges two groups takes both, and then a third that only the grown box touches.
 	var chain: Array[Dictionary] = []
 	for box in [Rect2(0, 0, 40, 40), Rect2(100, 0, 40, 40), Rect2(60, 60, 30, 30), Rect2(35, 30, 70, 35)]:
 		EdgeMarkers._group(chain, {"box": box, "color": Color.WHITE, "tag": "VENT CAP", "targets": [box]})
 	_t.eq("P6 a box that joins groups takes every group the joined box touches", chain.map(func(g): return [g["box"], g["targets"].size()]), [[Rect2(0, 0, 140, 90), 4]])
-	# A thing at the room's rim keeps its brackets: they move the least it takes to stand in the
-	# room while its middle stays inside them, and the tag goes under when there is no room over.
 	var room: Rect2 = EdgeMarkers.mark_view(size)
 	var rim := Rect2(room.get_center().x - 30.0, room.position.y - 10.0, 60.0, 60.0)
 	var slid: Rect2 = EdgeMarkers._slid(rim, room)
@@ -279,7 +240,6 @@ func _marker_checks(at: Vector3) -> void:
 			and EdgeMarkers.tag_rect(slid, "SCOOTER", true).position.y > slid.end.y)
 	var out_of_room := Rect2(room.get_center().x - 30.0, room.position.y - 45.0, 60.0, 60.0)
 	_t.eq("P6 brackets whose thing is out of the room are left where they are", EdgeMarkers._slid(out_of_room, room), out_of_room)
-	# Under the top band a mark would cover the plate: the target goes to the edge instead.
 	var high := Vector2.ZERO
 	for drop in 80:
 		cam.look_at_from_position(at + Vector3(0.0, 0.0, 20.0), at + Vector3.DOWN * (4.0 + drop * 0.5))
@@ -296,8 +256,6 @@ func _marker_checks(at: Vector3) -> void:
 	cam.global_transform = was
 
 
-# A mark is only as true as the picture under it (PC film of PR 729): a wall between the camera and
-# the thing leaves faint brackets and no tag, and a comic panel over the thing takes no mark.
 func _sight_checks(at: Vector3) -> void:
 	var markers = _game.hud.edge_markers
 	var cam: Camera3D = _game.camera.cam
@@ -347,7 +305,6 @@ static func _on_rim(view: Rect2, at: Vector2) -> bool:
 	return view.grow(1.0).has_point(at) and (on_side or on_end)
 
 
-# Last, since the stun and the eject leave the fight where no other check wants it.
 func _late_phase_rows() -> void:
 	var boss = _game.boss
 	if not _t.check("P5 the fight is still live", boss.active(), "state %s" % boss.state):
@@ -357,8 +314,6 @@ func _late_phase_rows() -> void:
 	_t.eq("P6 a baited charge names no one place, so nothing is marked", _marks(), [[], "", ""])
 	boss._posture.staggered = true
 	_t.eq("P5 a stagger between charges keeps the row and turns its glyph", [boss.charge_coming(), _plate_row()], [false, ["bait_charge", "Bait into walls, then cockpit", Objectives.COCKPIT_GLYPH]])
-	# A stagger does not hold a Scuttle charge back. From the commit (the lane's tell) to the end of
-	# the run the plate keeps the charge's row, and no marker sends the player at the cockpit.
 	boss._commit_charge()
 	_t.eq("P5 a charge committed through the stagger keeps the charge's row", [boss.staggered(), boss.charge_coming(), _plate_row()],
 		[true, true, ["bait_charge", "Bait into walls, then cockpit", Objectives.glyph("bait_charge")]])
@@ -374,8 +329,6 @@ func _late_phase_rows() -> void:
 	boss._begin_eject()
 	_t.eq("P5 the eject names the scooter", _plate_row(), ["ram_scooter", "Ram the Admiral's scooter", Objectives.glyph("ram_scooter")])
 	_t.eq("P6 and the marker follows the scooter", _marks(), [[boss.scooter.global_position], "SCOOTER", Objectives.glyph("ram_scooter")])
-	# The scooter lands across the arena from the ball, often with the wreck between: the wreck is
-	# world from the eject on and hides what is behind it like any wall.
 	await _frames(2)
 	var cam: Camera3D = _game.camera.cam
 	var was := cam.global_transform
@@ -388,7 +341,6 @@ func _late_phase_rows() -> void:
 func _pause_checks() -> void:
 	var menu = _game.get_node("PauseMenu")
 	var read = menu.build_read
-	# Stop the preview's turn first, so the facing check reads the opening pose however slow the run.
 	read.set_process(false)
 	for held in [[], Panels.ROWS.keys()]:
 		_game.run.panels.clear()
@@ -397,7 +349,6 @@ func _pause_checks() -> void:
 				_game.run.panels.append(String(id))
 		menu._show_build()
 		var label := "all twelve panels" if held.size() > 0 else "no panels"
-		# W1-46: the pilot's own shell turns in the view, never the grey stand-in sphere.
 		_t.check("R2 %s: the view wears the pilot's shell" % label, not read._worn.is_empty() and read._worn.core.is_inside_tree() and read._ball == null, str(read._worn.keys()))
 		var pilot: Node3D = read._worn.pod.get_node_or_null("AnimatedPilot")
 		_t.check("R2 %s: the pilot's model is in the shell" % label, pilot != null and pilot.scene_file_path.contains("pilot_"))
@@ -433,15 +384,12 @@ func _opening_tags(menu: Node) -> void:
 	var prior_panels := Array(_game.run.panels).duplicate()
 	var read = menu.build_read
 	read.set_process(false)
-	# The hard check: seed 203 puts the spool near the top edge when the pilot faces the player.
 	var eight := ["punch_rivet", "fin_plate", "splash_skirt", "ram_bumper",
 		"vent_louvre", "winch_drum", "hull_tile", "rope_spool"]
 	var first: Dictionary = await _tag_layout(menu, eight, 24, 203)
 	_t.check("R2 all eight opening tag bounds fit the 720p preview", first.count == eight.size() and first.room >= 0.0,
 		"%d boxes, %.2f px" % [first.count, first.room])
 	_t.check("R2 the opening tag bounds have at most one overlapping pair", first.overlaps.size() <= 1, str(first.overlaps))
-	# The wide read: every panel type at several seeds, because a seed moves where each part sits on
-	# the shell. Only tags on the near side of the shell count; the shell hides the rest in the game.
 	var every: Array = Panels.ROWS.keys()
 	var overlaps := []
 	var tight := []
@@ -465,9 +413,6 @@ func _opening_tags(menu: Node) -> void:
 	read.set_process(true)
 
 
-
-# Lays the Build preview for one ball and measures its tags on screen: how many there are, the least
-# room any near-side tag has inside the view, and which near-side pairs overlap.
 func _tag_layout(menu: Node, stack: Array, plates: int, seed_value: int) -> Dictionary:
 	var read = menu.build_read
 	_game.run.run_seed = seed_value
@@ -490,7 +435,7 @@ func _tag_layout(menu: Node, stack: Array, plates: int, seed_value: int) -> Dict
 		count += 1
 		if (tag.global_position - centre).dot(camera.global_position - centre) <= 0.0:
 			continue
-		# The dummy renderer has no glyph bounds. Estimate the outlined billboard in screen space.
+		# quirk: Godot's headless dummy renderer has no glyph bounds, so the test estimates the outlined billboard from the font.
 		var font := tag.font if tag.font != null else ThemeDB.fallback_font
 		var size := font.get_string_size(tag.text, HORIZONTAL_ALIGNMENT_LEFT, -1, tag.font_size)
 		var half := (size + Vector2.ONE * tag.outline_size * 2.0) * tag.pixel_size * 0.5

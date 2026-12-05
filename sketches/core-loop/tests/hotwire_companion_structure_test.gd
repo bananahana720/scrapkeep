@@ -10,13 +10,6 @@ const Push := preload("res://tests/support/push.gd")
 const T := preload("res://tests/support/t.gd")
 const Icons := preload("res://src/ui/icons.gd")
 
-# Ruling cx on the hot-wire offer and the companion panel: they say what they are by how they
-# look. The offer wears an amber stamp and no "HOT-WIRED" eyebrow, its Recycle choice is the
-# cog icon and the number ("Recycle +N", no colon, no word "cogs"). The companion panel has
-# no title, draws its two sockets as marks holding the piece icons (an empty ring when empty),
-# shows the empty key as a cap and refuses a
-# repeat kind with "One of each kind.".
-
 const HOTWIRE_BANNED := ["HOT-WIRED", "Recycle:", "cogs"]
 const PANEL_BANNED := ["COMPANION", "Socket 1", "Socket 2", "U empties", "Esc leaves", "family"]
 
@@ -37,7 +30,6 @@ func _frames(n: int) -> void:
 		await process_frame
 
 
-# Every string a Label or Button under `node` draws.
 func _texts(node: Node) -> Array[String]:
 	var out: Array[String] = []
 	if node is Label:
@@ -49,7 +41,6 @@ func _texts(node: Node) -> Array[String]:
 	return out
 
 
-# The banned strings found in `texts`.
 func _hits(texts: Array[String], banned: Array) -> Array:
 	var found := []
 	for text in texts:
@@ -80,7 +71,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# The planted case: the scanner must flag a broken copy that still has the old labels.
 func _scanner_control() -> void:
 	var broken: Array[String] = ["HOT-WIRED", "Recycle: +4 cogs", "COMPANION", "Socket 1: empty", "Socket 2: Ram Prow", "U empties. Esc leaves.", "Two of one family will not fit."]
 	_t.check("planted: the scanner flags the old hot-wire labels", _hits(broken, HOTWIRE_BANNED).size() == 3, str(_hits(broken, HOTWIRE_BANNED)))
@@ -88,8 +78,6 @@ func _scanner_control() -> void:
 	_t.check("the scanner passes clean text", _hits(["Riveted Shell", "Recycle +4", "One of each kind."] as Array[String], HOTWIRE_BANNED + PANEL_BANNED).is_empty(), "")
 
 
-# Since the pass D fold the hot-wired part is a rare gate part: its card line is the row's verb,
-# and the Fit / Recycle screen (with its stamp and Recycle price) is gone.
 func _hotwire() -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
@@ -131,7 +119,6 @@ func _companion() -> void:
 	Push.key(root, KEY_U)
 	await _frames(2)
 	_t.eq("U empties both sockets", panel.socket_icons(), ["", ""] as Array[String])
-	# Back stays on Esc.
 	var back := InputEventAction.new()
 	back.action = "ui_cancel"
 	back.pressed = true

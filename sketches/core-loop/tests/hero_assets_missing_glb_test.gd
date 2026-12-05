@@ -9,11 +9,6 @@ const MISSING_PILOT := "res://assets/models/c1_missing_pilot.glb"
 const MISSING_PREVIEW := "res://assets/models/c1_missing_preview.glb"
 const MISSING_PREVIEW_PILOT := "res://assets/models/c1_missing_preview_pilot.glb"
 
-# Rule: an unavailable GLB warns once per path on the loader, returns null without
-# script errors, and leaves the primitive player, pilot and live preview visible.
-# Repeated requests and frame steps must add no warning. Switching from a dressed
-# class to an unavailable shell must restore the original primitive's render state.
-
 
 class CapturedLog:
 	extends Logger

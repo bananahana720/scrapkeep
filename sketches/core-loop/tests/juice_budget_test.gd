@@ -4,14 +4,6 @@ const Game := preload("res://src/game.gd")
 const Juice := preload("res://src/presentation/juice.gd")
 const HitStopBudget := preload("res://src/core/hit_stop_budget.gd")
 
-# SR5 juice budget (W13-INTEGRATION-3). Stacked hits cannot shake the camera past
-# Juice.SHAKE_CAP on any frame, and hit-stop belongs to the attacker's own strike: the
-# ball's motion, a roll or a dodge asks for none, so the player's movement is never held
-# by it. The comfort rows (Screen shake, Hit-stop) still scale both. The damage bands,
-# spacing and budget are presentation_hitstop_test's; this file adds the gate and the cap.
-# Comps note: ror2/characters-and-feel (hitstop on melee only, shake capped per frame).
-
-# Facts a stop must never carry: the ball's own motion, a roll, a dodge past an attack.
 const BALL_FACTS := ["near_miss", "rolling", "roll", "dashed", "landed", "launched"]
 const STRESS_HITS := 30
 
@@ -30,7 +22,6 @@ var _shake_events := 0
 
 
 func _initialize() -> void:
-	# One physics tick a frame so a loaded box does not pack ticks during settle or stress.
 	Engine.max_physics_steps_per_frame = 1
 	_game = Game.new()
 	_game.test_mode = true
@@ -49,8 +40,6 @@ func _process(_delta: float) -> bool:
 		_game.ctx.calm = true
 		_game.flow.press_start()
 		_game.flow.choose_class(0)
-		# Place the ball gently on the deck instead of letting Flow.ENTRY_LIFT (14 m) land mid-stress
-		# under load and push chase_camera's landing-impact shake (~0.886) past Juice.SHAKE_CAP.
 		var spawn: Vector3 = _game.ctx.terrain.spawn_point(1)
 		_game.player.reset_to(_game.ctx.terrain.drop_point(spawn.x, spawn.z, 1.05))
 		_enemy = Node3D.new()
@@ -62,7 +51,6 @@ func _process(_delta: float) -> bool:
 		return false
 	_frame += 1
 	if _frame < 30:
-		# Let the spawn settle, then start from a still camera.
 		return false
 	if _frame == 30:
 		_game.player.state.impact = 0.0
@@ -79,8 +67,6 @@ func _process(_delta: float) -> bool:
 	return true
 
 
-# One frame of the 30-hit stress: a crit ram or a bomb hit, a blast every fifth frame, and
-# every third frame a request far over the cap (a future row, a boss, a stack of rows).
 func _stress_step(n: int, camera) -> void:
 	_game.events.enemy_struck.emit(_enemy, "ram" if n % 2 == 0 else "sticky", 30.0)
 	if n % 5 == 0:
@@ -100,14 +86,12 @@ func _finish(camera) -> void:
 		"%d frames of hits, peak shake after a frame's hits %.3f (a zero here means nothing was measured)" % [_shake_events, _peak_after_emit])
 	_check("peak under the cap", peak <= _cap + 0.0001,
 		"peak shake %.3f on any frame against the cap %.3f (a stack of requests at 0.9 included)" % [peak, _cap])
-	# Positive control: the camera alone passes the cap, so the measure can see an overshoot.
 	camera._shake = 0.0
 	camera.shake(0.9, 0.3)
 	_check("control sees overshoot", camera.shake_amplitude() > _cap + 0.01,
 		"the camera taking 0.9 straight reads %.3f, over the cap %.3f" % [camera.shake_amplitude(), _cap])
 	camera._shake = 0.0
 
-	# Hit-stop belongs to the strike. A roll, the ball's motion and a dodge send none.
 	_game.player.body().set_velocity_now(Vector3(0.0, 0.0, -18.0))
 	var velocity_before: Vector3 = _game.player.body().linear_velocity
 	var calls_before := _sink_calls.size()
@@ -125,8 +109,6 @@ func _finish(camera) -> void:
 	_game.events.near_miss.emit("threat_lane", _game.player.ball_position())
 	_check("no stop on a roll", freezes == 0 and _sink_calls.size() == calls_before,
 		"%d ball-motion facts (%s) at 18 m/s send %d stops; the sink saw %d calls" % [rolled, ", ".join(BALL_FACTS), freezes, _sink_calls.size() - calls_before])
-	# The list of strike facts is closed: a reward card, a beacon and a fact nobody listed
-	# send no stop either, and each is still logged at zero.
 	var closed := {}
 	for fact in ["reward_rare", "beacon_unsealed", "unlisted_ball_motion"]:
 		_juice.hit_stops.reset()
@@ -145,7 +127,6 @@ func _finish(camera) -> void:
 	var velocity_after: Vector3 = _game.player.body().linear_velocity
 	_check("movement not frozen", Vector2(velocity_after.x - velocity_before.x, velocity_after.z - velocity_before.z).length() < 0.5 and Engine.time_scale == 1.0,
 		"planar velocity %s before, %s after; Engine.time_scale %.2f" % [velocity_before, velocity_after, Engine.time_scale])
-	# Positive control: the attacker's own strike, rolling, still stops.
 	_juice.hit_stops.reset()
 	var logged: int = _juice.hit_stops.entries.size()
 	_game.events.enemy_struck.emit(_enemy, "ram", 40.0)
@@ -154,7 +135,6 @@ func _finish(camera) -> void:
 	_check("strike still stops", melee_sent.size() == 1 and melee_sent[0][2] == "enemy_struck" and melee_sent[0][1] <= HitStopBudget.SPINE_CAP_MS / 1000.0 + 0.0001,
 		"a ram at speed sends %d stop of %.0f ms under the spine's %.0f ms" % [melee_sent.size(), melee_sent[0][1] * 1000.0 if not melee_sent.is_empty() else 0.0, HitStopBudget.SPINE_CAP_MS])
 
-	# The comfort rows scale both.
 	var shake_full := _shake_for(camera, 1.0)
 	var shake_half := _shake_for(camera, 0.5)
 	var shake_none := _shake_for(camera, 0.0)

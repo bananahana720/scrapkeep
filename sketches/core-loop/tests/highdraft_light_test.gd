@@ -4,12 +4,6 @@ const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Highdraft := preload("res://src/world/map_highdraft.gd")
 
-# The Highdraft's own light (VX1): the editor-like grid floor is hidden, a cream cloud deck lies
-# under the islands, the key follows the stage's time of day, the net draws its woven bone
-# surface inside an amber edge, and weather sails stand in the stage after ten simulated
-# seconds. Colours are derived here from the D2 sheet's hexes, not read from the code's table.
-# Evidence limit: headless structure and values; no render, no capture, no feel claim.
-
 const SHEET_CREAM := Color("ece7da")
 const SHEET_AMBER := Color("e5a044")
 const SHEET_BONE := Color("d2c5a5")
@@ -85,8 +79,6 @@ func _run() -> void:
 			fill = light
 		elif key == null:
 			key = light
-	# 2026-10-13: KE7 merge 4cb6571, PARK.md:629 replaces Highdraft morning with golden/dusk.
-	# Pin the merged TIME_ROWS values independently; the sheet still owns cloud, fill and net.
 	_t.eq("the stage 5 key is golden-hour amber", key.light_color if key != null else null, Color("ffa35c"))
 	_t.check("the key is low and casts shadows", key != null and key.shadow_enabled
 		and key.rotation_degrees.is_equal_approx(Vector3(-16.0, 20.0, 0.0)), "rotation %s" % (key.rotation_degrees if key != null else Vector3.ZERO))
@@ -106,8 +98,6 @@ func _run() -> void:
 	_t.check("every net bowl chunk draws the woven bone material", woven, "%d chunks" % tiles.size())
 	var edges := scenery.get_node_or_null("NetDeck/NetEdges") as MultiMeshInstance3D
 	var edge := edges.material_override as StandardMaterial3D if edges != null else null
-	# 2026-10-09 (wave 12 vx-ground): the edge wears Palette.nosing_material(), amber and charcoal 45 degree
-	# bands from the slot table, so the amber is the stripe at pixel (0, 0), not the albedo colour.
 	var band: Color = edge.albedo_texture.get_image().get_pixel(0, 0) if edge != null and edge.albedo_texture != null else Color.BLACK
 	_t.check("the net edge is the catch amber", edge != null and _near(band, SHEET_AMBER),
 		"edge band %s" % band)

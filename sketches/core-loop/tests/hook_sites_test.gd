@@ -9,8 +9,6 @@ const HookSites := preload("res://tools/hook_sites.gd")
 func _initialize() -> void:
 	var t := T.new("hook_sites_test")
 	var output := []
-	# The smoke runner gives this process a fresh scratch home. The headless child
-	# inherits it and runs one physics tick per frame regardless of rendering load.
 	var code := OS.execute(OS.get_executable_path(), ["--headless", "--fixed-fps", "90",
 		"--path", ProjectSettings.globalize_path("res://"), "--script", "res://tools/hook_sites.gd"], output, true)
 	var rows := []
@@ -25,7 +23,6 @@ func _initialize() -> void:
 		quit(t.verdict())
 		return
 	var stations: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(HookSites.STATIONS))
-	# The exceptional passive release at one tick cannot buy energy on another.
 	t.near("an unchanged stock excess adds nothing", HookSites.added_excess({"3": 3.0}, {"3": 3.0}), 0.0)
 	t.near("the same tick catches an extra unit", HookSites.added_excess({"3": 4.0}, {"3": 3.0}), 1.0)
 	t.near("another tick cannot borrow that excess", HookSites.added_excess({"4": 3.0}, {"3": 3.0}), 3.0)
@@ -42,8 +39,6 @@ func _initialize() -> void:
 		sampled[row.site] = true
 		var station: Dictionary = stations[row.site]
 		var baseline = station.round0_early_landing_mps
-		# null is the recorded absence of a bite in round 0. Its first real
-		# release in c has no earlier speed to preserve; all other checks apply.
 		if baseline != null:
 			usable_at_round0.append(row.site)
 			t.eq("%s round-0 anchor still takes the line" % row.site, row.status, "measured")
@@ -74,8 +69,6 @@ func _initialize() -> void:
 			"usable_at_round0": usable_at_round0, "usable_sites_passing": usable_passing}}))
 	quit(t.verdict())
 
-# Every anchor_field or grapple ride assigned to a route in the shared file
-# needs a trial. Before W1-132a is stacked use its three route ids.
 func _check_station_list(t, stations: Dictionary) -> void:
 	for id in ["dam_viga_span", "flume_hollow_trestles", "bowl_mast"]:
 		t.check("required station %s" % id, stations.has(id))

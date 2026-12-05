@@ -5,10 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const T := preload("res://tests/support/t.gd")
 
-# 2026-10-18 (w17 hook out): the real path. A live Game, a real hold from a hook-listing roster
-# row, and player.grapple_to as the harpoon calls it: a bite on world geometry hooks out
-# (hold_broken with "hook"), a bite on an enemy body does not.
-
 const FLAT_SHELF := Vector3(-45.0, 15.0, 6.0)
 
 var _t := T.new("holds_hook_out_live_test")
@@ -58,7 +54,6 @@ func _run() -> void:
 		_player.grapple_to(wall, Vector3(1, 0, 0), null)
 		_t.eq("%s: world bite hooks out" % row_id, [held, holds.holding(), _broken], [true, false, [[hookers[row_id], "hook"]]])
 		src.free()
-	# An enemy body bitten through the same call keeps the hold.
 	var enemy: Node3D = combat.spawn_enemy("chaser", ball + Vector3(0, 0, -10))
 	enemy.live = func(): return false
 	var src2 := Node3D.new()

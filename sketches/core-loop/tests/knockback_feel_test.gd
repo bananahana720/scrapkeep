@@ -6,37 +6,6 @@ const Augments := preload("res://src/movement/augments.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const CombatRules := preload("res://src/combat/combat.gd")
 
-# Knockback feel (KNOCKBACK-FEEL, 2026-10-17). Drives the real ball into real chasers,
-# prints one JSON line per case prefixed "KNOCKLAB " (and appends them to the ndjson file
-# KNOCKLAB_OUT names, when set) for before/after tables, then holds the targets:
-#   speed   a blazing ram throws at least 1.8x as hard as a cruise bump (heft I)
-#   growth  the same ram at heft IV (a grown depth-4 build) flies 1.9x to 2.6x as far as at
-#           heft I, and heft V no more than 3x (Andrew's
-#           "Clearly mightier", 16:36Z 17 Oct: late-run knockback about 2x the first fight)
-#   cap     speed past Contact.SOFT_CAP_SPEED adds no throw; no ram passes KNOCK_CEILING
-#   bowling a ram at fast speed or more into a six-pin rack topples all six and lands at
-#           least 3 pins at every heft (the hulk: a killed body bowls on)
-#   roll-up at heft V the rack is wiped: a grown ball's pins kill what they scatter, so
-#           bowling never knocks fodder clear of the Katamari roll-up (hive clear rule)
-#   keystone a haul from 10 m at heft V throws the chaser at least 1.9x as far as at heft I
-#   posture a hulk never pins a Warden, so stagger timing is untouched
-#   impact  hit-stop and shake follow the throw: a blazing heft V ram stops 15 ms longer and
-#           shakes harder than a cruise bump, inside the 60 ms and 0.5 caps
-#   damage  the ram's and the slam's strike force do not change with the new throw
-# The cases:
-#   ram:   one chaser, ball speed x heft; the knock speed, how far it flies in 1.2 s,
-#          the hit-stop juice asked for and whether the hit killed it.
-#   rack:  five chasers racked 1-2-2 like bowling pins; how many topple, pins, kills
-#          and the mean scatter.
-#   haul:  the keystone, for real: bite a chaser from HAUL_FROM m away and haul in; the
-#          closing speed, the landed chaser's throw and a chaser 4 m behind it.
-#   smash: the harpoon haul's landing (the shockwave the smash lands) at a closing
-#          speed x heft over a ring of six chasers 2 to 7 m out.
-# Chasers take hp 1000 in the ram and smash cases so the knock is measured, not the
-# kill; the rack runs at real chaser health so the Katamari pass shows.
-# Evidence limit: placed starts on one flat stretch of the Spillway, chasers on calm; not a
-# player's run and not feel.
-
 const SPEEDS := [8.0, 16.0, 27.0, 45.0, 60.0]
 const HEFTS := [1.0, 2.2, 4.6]
 const SMASH_SPEEDS := [12.0, 30.0, 48.0]
@@ -75,7 +44,6 @@ func _run() -> void:
 	var juice = _game.presentation.juice
 	juice.hit_stop_sink = func(seconds: float) -> void: _stops.append(seconds * 1000.0)
 	_game.run.set_max_hp(99999.0)
-	# Kills here would roll grey panel drops (IL-01), and a Ram Bumper scales the punch: no drops.
 	_game.build.dropper.scale = 0.0
 	_game.events.harpoon_smashed.connect(func(_e: Node3D, _at: Vector3, speed: float): _closing = speed)
 	_base = _game.ctx.terrain.spawn_point(1) + Vector3(20.0, 0.0, 40.0)
@@ -144,7 +112,6 @@ func _judge() -> void:
 	for row in _rows:
 		if row["case"] == "ram":
 			top = maxf(top, float(row["knock"]))
-	# Read by name, so this file still runs (and fails) on a build without the ceiling.
 	var contact: GDScript = load("res://src/movement/contact.gd")
 	var ceiling := float(contact.get_script_constant_map().get("KNOCK_CEILING", 0.0))
 	var at60 := float(contact.call("ram_knock", Augments.RAM_KNOCK, 60.0, 2.2)) if ceiling > 0.0 else -1.0
@@ -169,7 +136,6 @@ func _judge() -> void:
 		"a haul from 10 m throws the chaser %.1f m at heft I and %.1f m at heft V" % [light["fly_m"], heavy["fly_m"]])
 
 
-# A hulk aimed straight through a Warden passes it by and still pins the chaser beyond.
 func _posture_case() -> void:
 	_clear()
 	await physics_frame
@@ -177,9 +143,6 @@ func _posture_case() -> void:
 	if not combat.has_method("bowl_hulk"):
 		_check("posture", false, "combat has no bowl_hulk: killed bodies do not bowl")
 		return
-	# This case's half-metre gaps were set with chasers at their own run speed. At the dam's 9 m/s (wave 37 unit
-	# D2) the chaser beside the Warden has run 0.9 m by the time the hulk arrives and the Warden's posture moves
-	# 0.1, so the case spawns its chasers at the old speed: it measures the hulk, not the chase.
 	ChallengeDials.set_overrides({"mobs.chaser_speed_by_stage": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0]})
 	var warden: Node3D = combat.spawn_enemy("warden", _drop(_base.x + 3.0, _base.z))
 	var beyond := _spawn(_drop(_base.x + 3.0, _base.z + 0.5), 1000.0)
@@ -189,8 +152,6 @@ func _posture_case() -> void:
 	combat.bowl_hulk(dead, Vector3.RIGHT, 30.0)
 	await _sim(0.4)
 	var posture1: float = warden.posture()
-	# Control: the same pin, laid on the Warden directly, does move its posture, so an
-	# unchanged posture above means the hulk passed it by.
 	combat._pin(warden, Vector3.RIGHT, 30.0, 4.6)
 	var posture2: float = warden.posture()
 	_check("posture", is_equal_approx(posture1, posture0) and not is_equal_approx(posture2, posture1) and beyond.knocks > 0,
@@ -200,8 +161,6 @@ func _posture_case() -> void:
 	warden.queue_free()
 
 
-# The throw changed; the damage did not. The ram's punch is the old row and the slam's
-# strike carries SLAM_KNOCK x strength x falloff whatever the heft.
 func _damage_case() -> void:
 	var combat = _game.combat
 	combat.heft_override = 3.2
@@ -249,8 +208,6 @@ func _spawn(at: Vector3, hp: float) -> Node3D:
 	return enemy
 
 
-# Rolls the ball along +x into whatever stands 7 m ahead, holding the speed until the
-# first contact lands (or 1 s passes), then lets the ball run on.
 func _roll_in(speed: float, watch: Array) -> void:
 	var start: Vector3 = _drop(_base.x - 7.0, _base.z) + Vector3.UP * 0.2
 	_game.player.reset_to(start, Vector3(speed, 0.0, 0.0))
@@ -393,8 +350,6 @@ func _smash_case(closing: float, heft: float) -> void:
 		"stop_ms": snappedf(_stops.max() if not _stops.is_empty() else 0.0, 0.1)})
 
 
-# The shake juice asks for at this throw. Read from juice's own rows: the live camera also
-# shakes for landings and drops in the same window, so its amplitude cannot isolate the hit.
 func _shake_for(throw: float) -> float:
 	var juice: GDScript = load("res://src/presentation/juice.gd")
 	if not juice.get_script_constant_map().has("THROW_SHAKE"):
