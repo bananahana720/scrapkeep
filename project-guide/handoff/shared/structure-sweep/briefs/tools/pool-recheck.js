@@ -1,7 +1,7 @@
 export const meta = {
   name: 'sweep-pool-recheck',
   description: 'Check every open structure-sweep pool row against the current integration tip, then propose the next units',
-  whenToUse: 'Before writing the next round of structure-sweep work orders',
+  whenToUse: 'Before writing the next round of structure-sweep work orders. Args: {tip, batches: [[ids]], flight?: text naming the units in flight and their files}',
   phases: [
     { title: 'Check', detail: 'eight readers, each checking about fourteen open rows against the tree' },
     { title: 'Plan', detail: 'one planner groups the confirmed rows into the next units' },
@@ -12,7 +12,7 @@ const WORKER = 'Read /Users/hanabanana/.claude/plugins/cache/cursor-plugins/psta
 const OVERRIDE = 'This kickoff overrides worker.md in so many words on one point: you write nothing, open no pull request and post nothing; you read with read-only git and read-only shell commands only.'
 const TIP = args.tip
 const POOL = `git show ${TIP}:project-guide/handoff/shared/structure-sweep/pool.tsv`
-const FLIGHT = `Units already in flight, whose files a new unit must not take: F3 (src/core/flow.gd and the files that hand things to it; the seven loads from src/core named in LEAD-155), K2 (raw group and layer strings on single lines of about twenty scripts under src/, gravity constants in presentation/prop_kicks.gd and combat/ultimate.gd, basis lines in presentation/juice.gd, presentation/vfx.gd, combat/dispatcher.gd, presentation/craft/enemy_boss_craft.gd), U5 (the loads of src/ui/ui_fonts.gd, icons.gd, screen_regions.gd and ui_tokens.gd from lower layers; boss/mind_dress.gd, world/camp_hub.gd, world/victory_lap.gd), G19 (lint rules L14 and L21 in scripts/sketch-lint.mjs, src/core/model_file.gd reset, tests/unit/model_loads_case.gd, unused reset_for_tests functions under src/), G20 (new scripts/lib/comment-lines.mjs and scripts/strip-comments.mjs; comment lines of .mjs files under scripts/), N4 (comment lines in eight files, src/movement/player_ball.gd shove_planar, tests/hold_play_test.gd). Later and planned: a tree-wide comment removal in slices with the G20 codemod, and a formal-model sync unit run on the Linux PC that collects every "formal-model sync" row.`
+const FLIGHT = args.flight ?? `Units already in flight, whose files a new unit must not take: F3 (src/core/flow.gd and the files that hand things to it; the seven loads from src/core named in LEAD-155), K2 (raw group and layer strings on single lines of about twenty scripts under src/, gravity constants in presentation/prop_kicks.gd and combat/ultimate.gd, basis lines in presentation/juice.gd, presentation/vfx.gd, combat/dispatcher.gd, presentation/craft/enemy_boss_craft.gd), U5 (the loads of src/ui/ui_fonts.gd, icons.gd, screen_regions.gd and ui_tokens.gd from lower layers; boss/mind_dress.gd, world/camp_hub.gd, world/victory_lap.gd), G19 (lint rules L14 and L21 in scripts/sketch-lint.mjs, src/core/model_file.gd reset, tests/unit/model_loads_case.gd, unused reset_for_tests functions under src/), G20 (new scripts/lib/comment-lines.mjs and scripts/strip-comments.mjs; comment lines of .mjs files under scripts/), N4 (comment lines in eight files, src/movement/player_ball.gd shove_planar, tests/hold_play_test.gd). Later and planned: a tree-wide comment removal in slices with the G20 codemod, and a formal-model sync unit run on the Linux PC that collects every "formal-model sync" row.`
 
 const ROW = {
   type: 'object',
