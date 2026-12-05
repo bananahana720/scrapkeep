@@ -6,7 +6,8 @@ const MAX_WHITE_SURFACES := 0
 const MAX_GREYBOX_SURFACES := 0
 # Warnings that match a dress word but are not dress faults, one per line with its reason.
 const IGNORED_WARNINGS: Array[String] = [
-	"audio fallback", # headless runs have no audio device and the mixer says so
+	# quirk: headless Godot has no audio device, so the mixer warns of an audio fallback.
+	"audio fallback",
 ]
 const DressWarning := preload("res://src/presentation/dress_warning.gd")
 const Game := preload("res://src/game.gd")

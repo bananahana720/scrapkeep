@@ -200,8 +200,7 @@ func check_kit(scene: Node3D, animator: AnimationPlayer) -> void:
 		var library := AnimationLibrary.new()
 		var pulse_animation := animator.get_animation("pulse_warn").duplicate() as Animation
 		var imported_rest_only := true
-		# Godot fills absent glTF channels with immutable rest tracks. A concurrent
-		# playback layer filters those tracks, as an AnimationTree filter would.
+		# quirk: Godot's glTF importer fills absent channels with immutable rest tracks, so a playback layer filters them as an AnimationTree filter would.
 		for track in range(pulse_animation.get_track_count() - 1, -1, -1):
 			if not String(pulse_animation.track_get_path(track)).ends_with("/PulseLip"):
 				for key in range(1, pulse_animation.track_get_key_count(track)):

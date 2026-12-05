@@ -120,6 +120,6 @@ func _devices(c) -> Array:
 		c.thermals.size(), c.cinders.size(), c.glazes.size()]
 
 
-# Every node under a Contraptions as its class and place; unnamed nodes take engine names that differ per build.
+# quirk: Godot gives unnamed nodes generated names that differ from build to build, so nodes are compared by class and place.
 func _nodes(c: Node) -> Array:
 	return c.find_children("*", "", true, false).map(func(n): return [n.get_class(), n.global_transform if n is Node3D else null])

@@ -160,7 +160,7 @@ func _geometry(asset: String, bounds: AABB, points: Array[Vector3]) -> void:
 		for point in points:
 			if point.y >= -1.2001:
 				max_disk_radius = maxf(max_disk_radius, Vector2(point.x, point.z).length())
-				# Godot's imported vertex compression moves the rim by less than 1 mm.
+				# quirk: Godot's imported vertex compression moves the rim by less than 1 mm.
 				disk_ok = disk_ok and Vector2(point.x, point.z).length() <= diameter / 2 + 0.002 and point.y <= 0.0001
 				if absf(point.y + 1.2) < 0.0001:
 					slab_ring += 1

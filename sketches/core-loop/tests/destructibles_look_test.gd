@@ -568,8 +568,7 @@ func _gpu_frame() -> void:
 	t.check("F: the windowed break frame stays inside one 60 Hz frame (%.3f ms)" % worst, _frame_ok(worst), "%.3f ms" % worst)
 	mod.queue_free()
 	await process_frame
-	# Planted alpha-fade variant: the same break on a shard material the renderer has not drawn yet. Printed, not
-	# asserted: a shader stall depends on the driver, and the opaque material is what the module ships.
+	# quirk: a shader compile stall depends on the GPU driver, so the alpha-fade variant is printed, not asserted.
 	var stalled := _make(_rows(20, func(i: int) -> int: return (i % 5) + 1))
 	var fade := Kit.material()
 	fade.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

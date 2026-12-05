@@ -87,8 +87,7 @@ func _check_tyres(scenery: Node) -> void:
 		sockets.append(ModelFile.relative(socket, body_scene))
 	body_scene.free()
 	t.eq("(1) ore cart body carries four wheel sockets", sockets.size(), 4)
-	# A headless renderer keeps no instance buffer, so placements come from the batch's origins:
-	# each tyre stands the socket's distance (at the cart's 2.2 scale) from its nearest body.
+	# quirk: Godot's headless renderer keeps no MultiMesh instance buffer, so placements come from the batch's origins.
 	var body_sigs := _signatures(CART + "ore_cart_body.glb")
 	var tyre_sigs := _signatures(CART + "ore_cart_wheel.glb")
 	var bodies: Array = []

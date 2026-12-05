@@ -121,7 +121,7 @@ func _check_asset(spec: Dictionary) -> void:
 						horn_seen[lane] = true
 						if mat != null and mat.resource_name == "mantle_tool":
 							working_horns[lane] = true
-	# Count actual exported accessors as well: Godot may weld identical vertices.
+	# quirk: Godot's importer may weld identical vertices, so the exported accessors are counted too.
 	var bytes := FileAccess.get_file_as_bytes(path)
 	var gltf: Dictionary = JSON.parse_string(bytes.slice(20, 20 + bytes.decode_u32(12)).get_string_from_utf8())
 	var exported := [0, 0, 0]

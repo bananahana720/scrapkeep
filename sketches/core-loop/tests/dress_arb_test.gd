@@ -180,7 +180,7 @@ func _check_yard(dressing: Node3D) -> void:
 		t.check("melt glows on the shared phase material: " + part, view.material_override == yard.melt_material
 			and yard.melt_material.emission_enabled and view.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 	var seated := 0
-	# The dummy renderer keeps no MultiMesh transforms, so the seats are read from the yard's own rest rows.
+	# quirk: Godot's headless dummy renderer keeps no MultiMesh transforms, so the seats are read from the yard's own rest rows.
 	for c in Dress.CREW_PARTS.size():
 		var kind: String = Dress.CREW_PARTS[c]
 		var crowd := yard.get_node_or_null(kind + "s") as MultiMeshInstance3D
