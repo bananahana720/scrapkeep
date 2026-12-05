@@ -70,7 +70,7 @@ func _run() -> void:
 
 	counter.step(0.016, 3)
 	var was_state: int = _game.flow.state
-	_game.flow.state = 7
+	_game.flow.state = _game.flow.DEAD
 	_game.hud._process(0.016)
 	_t.check("a counter hidden while not playing", not _game.hud.chain_counter.visible, "visible %s, in_play %s" % [counter.visible, _game.flow.in_play()])
 	_game.flow.state = was_state

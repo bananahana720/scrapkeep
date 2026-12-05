@@ -2558,6 +2558,7 @@ test("lintSketch reads every file kind its rules scan: L25 in src and tools, L17
     for (const [name, text] of [
       ["launch.mjs", 'const args = ["--flags", "--bogus=1"];\n'],
       ["sketch-lint.mjs", 'const args = ["--flags", "--bogus=1"];\n'],
+      ["sketch-lint.test.mjs", 'const args = ["--flags", "--bogus=1"];\n'],
       ["other.mjs", 'const args = ["--bogus=1"];\n'],
     ]) {
       writeFileSync(path.join(tmp, "scripts", name), text);

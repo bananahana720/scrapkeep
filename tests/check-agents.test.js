@@ -245,7 +245,13 @@ test("catches hardcoded flash/pro model pins in .agents/skills/*/scripts/*.py", 
   }
 });
 
-test("enforces pstack@cursor-plugins registration when .claude/settings.json exists", async () => {
+test("enforces pstack@cursor-plugins registration and the four gh deny rules when .claude/settings.json exists", async () => {
+  const GH_DENY = [
+    "Bash(gh repo *)",
+    "Bash(gh api *)",
+    "Bash(/opt/homebrew/bin/gh repo *)",
+    "Bash(/opt/homebrew/bin/gh api *)",
+  ];
   const tmp = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-agents-"));
   try {
     const repo = await buildCleanRepo(tmp);
@@ -263,6 +269,14 @@ test("enforces pstack@cursor-plugins registration when .claude/settings.json exi
     assert.ok(
       failRun.findings.some((f) => f.check === "settings" && f.message.includes("cursor-plugins")),
     );
+    for (const rule of GH_DENY) {
+      assert.ok(
+        failRun.findings.some(
+          (f) => f.check === "settings" && f.message === `permissions.deny lacks ${rule}`,
+        ),
+        rule,
+      );
+    }
 
     await writeFile(
       path.join(repo, ".claude/settings.json"),
@@ -271,6 +285,7 @@ test("enforces pstack@cursor-plugins registration when .claude/settings.json exi
           "cursor-plugins": { source: { source: "github", repo: "cursor/plugins" } },
         },
         enabledPlugins: { "pstack@cursor-plugins": true },
+        permissions: { deny: GH_DENY },
       }),
     );
     const passRun = runCheck(repo);

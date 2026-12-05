@@ -94,7 +94,11 @@ func _run() -> void:
 	_player = _game.player
 	_player.source = _source
 	_game.flow.press_start()
-	_game.flow.choose_class(1)
+	var pilot_index: int = _game.flow.classes.map(func(def): return def.id).find("runner_gunner")
+	if not _t.check("setup: Rivet is explicitly selected", pilot_index >= 0):
+		quit(_t.verdict())
+		return
+	_game.flow.choose_class(pilot_index)
 	await _sim(6)
 	_combat = _game.ctx.spawner
 	_build = _game.ctx.build

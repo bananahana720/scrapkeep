@@ -49,7 +49,7 @@ const UID_FOLDERS = ["addons", "src", "tests", "tools"];
 const MAX_QUARANTINE = 0;
 const QUARANTINE_HEADER = "test\towner\treason\tadded\tdeadline";
 const TEST_FOLDERS = new Set(["unit", "support", "doubles", "fixtures", "trees"]);
-const launchesGame = /SMOKE_FLAGS|--flags|tuning\.gd/;
+const launchesGame = /--flags/;
 const SOURCE_EXTENSIONS = new Set([".gd", ".mjs", ".js", ".sh", ".py"]);
 const HOME_SCRIPT_EXTENSIONS = new Set([".py", ".sh", ".gd"]);
 
