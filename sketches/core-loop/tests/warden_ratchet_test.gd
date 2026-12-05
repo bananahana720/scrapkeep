@@ -6,15 +6,6 @@ const BossPosture := preload("res://src/core/boss_posture.gd")
 const T := preload("res://tests/support/t.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 
-# W1-67, the Wardens escalate (gameplay critique finding 5). The pulse cycle shrinks by the stage's
-# ratchet (challenge dial warden.pulse_ratchet_by_stage) for each chunk lost, the tell never shrinks,
-# the rest never drops under REST_FLOOR, and a drained bar never relaxes the fight. On the dam, once a
-# quarter is lost, each charge opens one half of the sheet, shown faint through the charge, and only
-# that half carries the ride.
-#
-# Evidence limit: the Warden's chunk count and the sheet's mount are stand-ins stepped by hand; the
-# fight's length on the park is the posture bands' and the band read's to judge.
-
 class Held extends "res://src/combat/warden.gd":
 	var left := 4
 	func phase_chunks_left() -> int:
@@ -167,5 +158,3 @@ func _cancelled(d, m, root) -> bool:
 	m.charging = false
 	d.step(m, 1.0 / 90.0)
 	return not is_instance_valid(d._sheet_view)
-
-# smoke: solo timeout=60s

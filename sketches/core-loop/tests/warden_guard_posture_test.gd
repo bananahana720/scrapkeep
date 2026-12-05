@@ -6,12 +6,6 @@ const SliceDefs := preload("res://src/core/slice_defs.gd")
 const BossPosture := preload("res://src/core/boss_posture.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 
-# Reach's posture guard rack pays one fixed quarter-bar burst for the ram that
-# scatters it at cruise or above. Guns and later hits on following drones pay nothing;
-# reform permits another burst. The burst publishes posture and cannot hit the core.
-# Scene fixtures use the real rack, knock-before-strike contact order and combat bus.
-# Reform advances the formation's simulated clock; no wall-clock waits or player verdict.
-
 var _game
 var _combat
 var _warden
@@ -108,7 +102,6 @@ func _run() -> void:
 	await physics_frame
 	_hit("ram", cruise)
 	_report("later ram on gun-scattered rack pays nothing", _warden.posture() == before, "posture %.1f" % _warden.posture())
-	# Replenish a rack whose drones were killed, using the Warden's existing respawn.
 	for drone in _warden.guard.alive():
 		drone.free()
 	_rack()
@@ -121,7 +114,6 @@ func _run() -> void:
 	await physics_frame
 	var hp_before: float = _warden.hp
 	_hit("runner", 9999.0)
-	# 2026-10-04: the swarm's open point is "queen" (warden.gd FAMILY_POINTS), so strike family_point().
 	_combat.strike(_warden, "runner", 9999.0, _warden.family_point())
 	_report("guns cannot crack an open core through the rack", _warden.staggered() and not _warden.chunk_cracked()
 		and _warden.hp == hp_before and _warden.chunks_left() == 4, "hp %.1f, chunks %d, cracked %s" % [_warden.hp, _warden.chunks_left(), _warden.chunk_cracked()])
@@ -134,7 +126,6 @@ func _run() -> void:
 	var contact: Node3D = _warden.guard.alive()[0]
 	_game.player.reset_to(contact.global_position - Vector3(2.0, 0.0, 0.0))
 	_game.player.set_velocity_now(Vector3(cruise, 0.0, 0.0))
-	# The contact handler reads the solver's incoming history, before the bounce.
 	_game.player.body().recent_velocities.assign([Vector3(cruise, 0.0, 0.0)])
 	_game.player._on_enemy_touched(contact, Vector3.LEFT)
 	_report("player ram contact earns the burst", _warden.guard.following()

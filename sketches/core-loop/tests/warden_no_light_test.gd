@@ -3,10 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const T := preload("res://tests/support/t.gd")
 
-# LIGHT-WARDEN (w13): a dressed Warden carries no Light3D. flow._place_beacon frees the Warden on
-# every stage, and a light freed with it is the stage-freed light crash class (light_lifetime_lint_test).
-# The cool fill reads as an additive rim on its own CoolFill shells over Tower and Housing instead.
-# Two stages, so two Wardens are dressed and the first one's free is crossed.
 const MAX_WAIT := 120
 
 var _t := T.new("warden_no_light_test")

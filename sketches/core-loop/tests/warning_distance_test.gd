@@ -3,19 +3,6 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 
-# The five hazard families' falling warnings (wave 44) must each be told apart from every other danger sound
-# in the bank (SfxBank.DANGER_SOUNDS), and from each other, by measurement, not by reading the recipes.
-#
-# What is measured, per sound: the pitch where its pitched part starts, the pitch where it ends (in midi
-# semitones), and how long the pitched part lasts. Pitch is read by autocorrelation on 23 ms windows of the
-# bake taken down to a quarter of the rate; a window counts as pitched when its best period repeats with a
-# clarity of at least 0.8. The pitched part is the longest unbroken run of pitched windows that glides (under 1.5 semitones a window).
-#
-# The distance rule, in plain words: two warnings are apart when their starting pitches are at least 4
-# semitones apart, or their ending pitches are at least 4 semitones apart, or one's pitched part lasts at
-# least half as long again as the other's. A danger sound with no clear pitch anywhere (a noise, a drum,
-# a ratchet) is apart from a pure tone by its texture and is listed, not measured.
-
 const WARNINGS := ["flood_falling_pure", "fleet_falling_pure", "boiler_falling_pure", "lightning_falling_pure", "ancient_falling_pure"]
 const MIN_SEMITONES := 4.0
 const MIN_LENGTH_RATIO := 1.5
@@ -58,7 +45,6 @@ func _initialize() -> void:
 	quit(_t.verdict())
 
 
-# {start, end (midi), seconds} of a bake's pitched part, or {} when no window is pitched.
 static func contour(buf: PackedFloat32Array) -> Dictionary:
 	var small := PackedFloat32Array()
 	small.resize(buf.size() / DOWN)
@@ -68,8 +54,6 @@ static func contour(buf: PackedFloat32Array) -> Dictionary:
 			s += buf[i * DOWN + k]
 		small[i] = s / DOWN
 	var rate := float(SfxBank.RATE) / DOWN
-	# The pitched part is the longest run of pitched windows in a row whose pitch glides (under 1.5 semitones
-	# from one window to the next), so a drum head or a held sub under the tail is not read as the tone.
 	var best: Array = []
 	var run: Array = []
 	var at := 0
@@ -88,7 +72,6 @@ static func contour(buf: PackedFloat32Array) -> Dictionary:
 		"seconds": snappedf(float(int(best[-1][0]) - int(best[0][0]) + WINDOW) / rate, 0.01)}
 
 
-# The midi pitch of one window by normalized autocorrelation, or 0 when its clarity is under CLARITY or it is near silent.
 static func _pitch(x: PackedFloat32Array, at: int, rate: float) -> float:
 	var energy := 0.0
 	for i in WINDOW:
@@ -118,7 +101,6 @@ static func _pitch(x: PackedFloat32Array, at: int, rate: float) -> float:
 			best_lag = lag
 	if best < CLARITY or best_lag == 0:
 		return 0.0
-	# The period is the first peak within 10% of the best, not a multiple of it (which would read an octave low).
 	var lo := maxi(2, min_lag)
 	for k in range(lo + 1, max_lag - 1):
 		var v: float = values[k]

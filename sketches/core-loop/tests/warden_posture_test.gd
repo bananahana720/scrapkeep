@@ -4,21 +4,11 @@ const Game := preload("res://src/game.gd")
 const BossPosture := preload("res://src/core/boss_posture.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
-# The posture fight on the slice table, through combat.strike() and real contacts
-# (LEGIBILITY section 4): rams fill the bar and posture_changed goes out; a full bar
-# staggers the Warden, opens its core once and stops the pulse; a charge in flight is
-# cancelled; health falls only through a shatter, and a harpoon smash on the open core
-# removes exactly one chunk; four chunks kill it and the stage unseals.
-# Contacts are real physics from placed starts, not a
-# player's run; every wait is counted in physics frames.
-
 const OUT := 58.0
 const NEAR := 5.0
 const SliceDefs := preload("res://src/core/slice_defs.gd")
 const PLATING: float = SliceDefs.DEFS[0]["warden_plating"]
 const HP := 800.0
-
-# F6 2026-10-04: the local plating regression is gone; every Warden fights on posture.
 
 var _game
 var _combat
@@ -66,7 +56,6 @@ func _top() -> Vector3:
 	return _warden.global_position + Vector3.UP * _warden.HALF_HEIGHT
 
 
-# The ram force whose punch matches the plating at heft 1.
 func _matched_force() -> float:
 	var force := 1.0
 	while _combat.punch_of("ram", force) < PLATING:
@@ -153,7 +142,6 @@ func _direct_damage() -> void:
 		"fight %s, %d chunks, posture %.1f" % [_warden.fight(), _warden.chunks_left(), _warden.posture()])
 
 
-# Player within the core ring, pulse clock set so a charge starts on the next tick.
 func _prime_charge() -> void:
 	_player.reset_to(_ground(NEAR))
 	_warden.set_pulse_clock(_warden.PULSE_CYCLE - _warden.PULSE_TELEGRAPH)
@@ -236,8 +224,6 @@ func _bar_and_stagger() -> void:
 	_report("it closes when the stagger runs out", not _warden.staggered() and _warden.posture() == 0.0, "staggered %s, posture %.1f" % [_warden.staggered(), _warden.posture()])
 
 
-# A real smash that fills the bar opens the Warden and removes nothing: the landing's own
-# shockwave arrives on the stagger's frame and is not a core hit.
 func _filling_smash() -> void:
 	_player.reset_to(_ground(OUT))
 	await _seconds(0.3)

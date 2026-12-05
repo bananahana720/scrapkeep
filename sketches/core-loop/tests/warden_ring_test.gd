@@ -8,18 +8,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The posture Warden's health ring on the ground (LEGIBILITY section 4), on the slice table
-# with a real fight driven through combat.strike() and a real harpoon smash: lit arcs equal
-# chunks_left() after each shatter; the crack sits on the next arc to go exactly when
-# chunk_cracked(); lit arcs take the open colour exactly while staggered(); every arc colour
-# equals the plate's own reader for that state; the ring is freed with its Warden.
-
-# 2026-10-13 RED-COMBAT: WT-BANDS 907bfef tunes the slice's ram gain
-# (src/core/slice_defs.gd:50-51). Fill against the live 110 plating, not the
-# obsolete 45-plating fixture; chunk counts below remain exact.
-
 var _t := T.new("warden_ring_test")
-# F6 2026-10-04: the plating Warden case is gone; every Warden fights on posture and wears a ring.
 
 var _game
 var _combat
@@ -109,7 +98,6 @@ func _start(table: String) -> bool:
 	return table != ""
 
 
-# The ring against the warden's facts and the plate's readers, after the ring has run a frame.
 func _state(label: String, want_left: int, want_crack: int) -> void:
 	await process_frame
 	await process_frame
@@ -148,7 +136,6 @@ func _whitish(c: Color) -> bool:
 	return c.r > 0.9 and c.g > 0.9 and c.b > 0.9
 
 
-# The angles (degrees, 0 to 360) and radii of a mesh's vertices about the ring's origin.
 func _polar(mesh: Mesh) -> Dictionary:
 	var out := {"a0": 1000.0, "a1": -1000.0, "r0": 1000.0, "r1": -1000.0}
 	if mesh == null or mesh.get_surface_count() == 0:
@@ -163,9 +150,6 @@ func _polar(mesh: Mesh) -> Dictionary:
 	return out
 
 
-# The ring's geometry, read from its meshes: four gaps of 20 degrees centred on the camera's
-# axes, a dark backing wider than the band under every arc and every outline, and an inner edge
-# that clears the Warden's own core telegraph by at least 0.6 m.
 func _geometry(ring: Node3D) -> void:
 	var arcs: Array = []
 	for i in BossPosture.CHUNKS:

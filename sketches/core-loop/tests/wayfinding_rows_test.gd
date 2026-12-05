@@ -1,14 +1,5 @@
 extends SceneTree
 
-# Wayfinding data keys, visited state and pack read (design-v3/WAYFINDING.md sections 3, 4, 6, 7;
-# ruling ek, unit E1-14):
-# - ParkSchema optional keys: cable_rows, district_rows, approach (with optional far_card outside play_rect).
-# - StageLocks read-only pips_lit() / packs_wanted() matching cable-dead order (pip_index < pips_lit()),
-#   including enemy_camp and 75 s clock clamp openings, and clean reset on stage entry / retry.
-# - SiteMarkers per-kind visited state: flips once, idempotent, resets on entry / retry / clear,
-#   furnace never flips, bone/copper colour law (never mint #8BF0D3), zero static var leaks.
-# - The Flume's own rows on disk (E3-01): its cable and district rows, and its cable drawn on its baked ground.
-
 const T := preload("res://tests/support/t.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
@@ -23,10 +14,8 @@ const ConduitCable := preload("res://src/presentation/conduit_cable.gd")
 const ParkProps := preload("res://src/presentation/park_props.gd")
 
 const PARK_DIR := "res://src/world/park/"
-# The Flume's districts in ride order (NAMES.md "Places in world 1"), and how near its home a cable's crew end stands.
 const FLUME_DISTRICTS := ["Weir Bobsled", "Trestle Span", "Headhouse Overlook"]
 const CABLE_HOME_M := 30.0
-# As conduit_cable_test: a casting stands CASTING.y - CAST_BURY_M over the ground; nothing of a cable stands higher.
 const CABLE_FLOAT_MAX_M := 2.0
 
 var _t := T.new("wayfinding_rows_test")
@@ -63,7 +52,6 @@ class FakePlayer extends RefCounted:
 		return Vector3.ZERO
 
 
-# The three plume sources SiteMarkers.sites() reads, so the test drives real plume keys, not hand-written ones.
 class FakeScrap extends RefCounted:
 	var rows := []
 
@@ -100,7 +88,6 @@ class FakeCtx extends RefCounted:
 	var events: GameEvents
 
 
-# The Flume's own park file and baked ground under the cable drawing, and a gate whose pips the test lights.
 class GroundTerrain extends RefCounted:
 	var current
 	var ground: Callable
@@ -164,19 +151,15 @@ func _schema_existing_parks() -> void:
 		_t.check("%s validates cleanly as-is" % map_id, read["errors"].is_empty(), ParkSchema.describe(read["errors"]))
 
 
-# WAYFINDING.md §6 line 122 (W46 E3-06): park_test.json carries all three wayfinding keys on disk,
-# loads cleanly through ParkSchema.load_park() and ParkMap, and exercises SiteMarkers visited state.
 func _fixture_park_wayfinding() -> void:
 	var path := PARK_DIR + "park_test.json"
 	var read := ParkSchema.load_park(path)
 	_t.check("park_test.json loads via ParkSchema.load_park with 0 errors", read["errors"].is_empty(), ParkSchema.describe(read["errors"]))
 	var park: Dictionary = read["data"]
 
-	# 1. cable_rows: explicitly present and empty (LockRows.row("park_test") asks for 0 gate packs).
 	_t.check("park_test.json carries cable_rows", park.has("cable_rows") and park["cable_rows"] is Array)
 	_t.eq("park_test.json cable_rows is empty for 0-pack fixture", park.get("cable_rows", null), [])
 
-	# 2. district_rows: 3 non-overlapping, uniquely named abutting districts covering play_rect.
 	_t.check("park_test.json carries district_rows", park.has("district_rows") and park["district_rows"] is Array)
 	var districts: Array = park.get("district_rows", [])
 	_t.eq("park_test.json has 3 district_rows", districts.size(), 3)
@@ -211,7 +194,6 @@ func _fixture_park_wayfinding() -> void:
 	_t.check("fixture districts stay inside play_rect", all_inside, str(play_box))
 	_t.near("fixture districts cover play_rect cleanly", covered_area, play_box.get_area(), 0.01)
 
-	# 3. approach: valid to, smoke, and far_card standing strictly outside play_rect.
 	_t.check("park_test.json carries approach", park.has("approach") and park["approach"] is Dictionary)
 	var approach: Dictionary = park.get("approach", {})
 	_t.check("fixture approach has non-empty to", String(approach.get("to", "")).strip_edges() != "")
@@ -225,13 +207,11 @@ func _fixture_park_wayfinding() -> void:
 	var inside_play := px >= play_box.position.x and px <= play_box.end.x and pz >= play_box.position.y and pz <= play_box.end.y
 	_t.check("fixture far_card stands strictly outside play_rect", not inside_play, "%s vs %s" % [str(at), str(pr)])
 
-	# 4. ParkMap loads park_test.json cleanly with approach populated.
 	var map := ParkMap.new(path)
 	_t.check("ParkMap loads park_test.json cleanly", map.ok and map.errors.is_empty(), ParkSchema.describe(map.errors))
 	_t.eq("ParkMap carries fixture approach.to", map.approach.get("to", ""), String(approach["to"]))
 	_t.eq("ParkMap carries fixture approach.smoke", map.approach.get("smoke", Vector2.ZERO), Vector2(float(approach["smoke"][0]), float(approach["smoke"][1])))
 
-	# 5. SiteMarkers visited state flips and resets cleanly against park_test.json's own home_rows.
 	var holder := Node3D.new()
 	root.add_child(holder)
 	var events := GameEvents.new()
@@ -256,10 +236,6 @@ func _fixture_park_wayfinding() -> void:
 	holder.free()
 
 
-# E3-01 (WAYFINDING.md sections 2.2, 3 and 6): park_flume.json carries its own cable and district rows on disk. One cable
-# per pack the Flume's gate asks for, in pip order, each to a home row and ending beside it, every point inside play_rect;
-# three districts named in ride order, each on a grade world_look.gd owns, that do not overlap and cover play_rect, so the
-# drop-in, the siphon camp and the Warden's beacon fall in the first, second and third.
 func _flume_rows_on_disk() -> void:
 	var path := PARK_DIR + "park_flume.json"
 	var read := ParkSchema.load_park(path)
@@ -333,9 +309,6 @@ func _flume_rows_on_disk() -> void:
 	_t.eq("ParkMap carries the Flume's district rows", map.park.get("district_rows", []).size(), 3)
 
 
-# The Flume's cable drawn by conduit_cable.gd on the Flume's own baked ground: built alive on entry, one draw with no
-# shadow and no collider, laid on the ground end to end (no point floats over it or sinks past its ends), dead and marked
-# visited once its pip lights, alive again on retry.
 func _flume_cable_on_ground() -> void:
 	var world := ParkProps.world_for("park_flume")
 	var ctx := CableCtx.new()
@@ -432,7 +405,6 @@ func _schema_cable_rows() -> void:
 	errs = ParkSchema.validate(two_test, ctx_two)
 	_t.check("park_test with ctx gate_packs=2 and 2 cables passes", errs.is_empty(), ParkSchema.describe(errs))
 
-	# Planted cable_rows errors.
 	_plant(valid_dam, "cable_rows not an array", "cable_rows", "type", func(p): p["cable_rows"] = {})
 	_plant(valid_dam, "cable to unknown home", "dam_cable_1", "reference", func(p): p["cable_rows"][0]["to"] = "no_home")
 	_plant(valid_dam, "cable via bad point", "dam_cable_2", "type", func(p): p["cable_rows"][1]["via"] = [[0, 1, 2]])
@@ -449,7 +421,6 @@ func _schema_cable_rows() -> void:
 func _schema_district_rows() -> void:
 	var dam := _load_json("park_dam")
 	var valid_dam := dam.duplicate(true)
-	# Adjacent districts sharing an exact border edge (z = -200, z = 200) must not count as overlapping.
 	valid_dam["district_rows"] = [
 		{"id": "intake", "name": "Intake Catwalks", "rect": [-760, -780, 1520, 580], "grade": "dam_intake"},
 		{"id": "apron", "name": "Spillway Apron", "rect": [-760, -200, 1520, 400], "grade": "dam_apron"},
@@ -468,8 +439,6 @@ func _schema_district_rows() -> void:
 	errs = ParkSchema.validate(valid_flume)
 	_t.check("flume with 3 valid NAMES.md districts passes", errs.is_empty(), ParkSchema.describe(errs))
 
-	# World 2/3 extensibility (WAYFINDING.md §7): parks outside World 1 accept unique non-empty district names
-	# with no code change while still checking non-empty name, uniqueness, non-overlap and non-empty grade.
 	var pit := _load_json("park_pit")
 	var valid_pit := pit.duplicate(true)
 	valid_pit["district_rows"] = [
@@ -483,7 +452,6 @@ func _schema_district_rows() -> void:
 	_plant(valid_pit, "world 2 duplicate district name", "pit_floor", "duplicate", func(p): p["district_rows"][1]["name"] = "Upper Haul Bench")
 	_plant(valid_pit, "world 2 overlapping districts", "pit_floor", "district", func(p): p["district_rows"][1]["rect"] = [-780, -300, 1560, 570])
 
-	# Planted district_rows errors on World 1.
 	_plant(valid_dam, "district_rows not an array", "district_rows", "type", func(p): p["district_rows"] = "intake")
 	_plant(valid_dam, "district name not in NAMES.md", "intake", "enum", func(p): p["district_rows"][0]["name"] = "The Sump")
 	_plant(valid_dam, "world 1 blank district name", "intake", "district", func(p): p["district_rows"][0]["name"] = "  ")
@@ -496,7 +464,6 @@ func _schema_district_rows() -> void:
 func _schema_approach() -> void:
 	var dam := _load_json("park_dam")
 	var valid_dam := dam.duplicate(true)
-	# play_rect on park_dam is [-760, -780, 1520, 1540] -> x in [-760, 760], z in [-780, 760].
 	valid_dam["approach"] = {
 		"to": "slag_bowl",
 		"smoke": [460, 2080],
@@ -505,7 +472,6 @@ func _schema_approach() -> void:
 	var errs := ParkSchema.validate(valid_dam)
 	_t.check("dam approach with smoke and far_card outside play_rect passes", errs.is_empty(), ParkSchema.describe(errs))
 
-	# Planted approach errors.
 	_plant(valid_dam, "approach empty to", "approach", "missing", func(p): p["approach"]["to"] = "")
 	_plant(valid_dam, "approach missing smoke", "approach", "missing", func(p): p["approach"].erase("smoke"))
 	_plant(valid_dam, "far_card inside play_rect", "approach", "approach", func(p): p["approach"]["far_card"]["at"] = [0, 500])
@@ -535,7 +501,6 @@ func _locks_pips_lit() -> void:
 	holder.add_child(locks)
 	locks.setup(ctx)
 
-	# Dam: 5 packs -> 5 pips/cables in fixed order.
 	ctx.terrain.current_map = FakeMap.new("park_dam")
 	ctx.events.stage_entered.emit(1, false)
 	_t.eq("dam wants 5 packs", locks.packs_wanted(), 5)
@@ -551,7 +516,6 @@ func _locks_pips_lit() -> void:
 			expect.append(i < k)
 		_t.eq("cable-dead order matches pip_index < %d" % k, dead, expect)
 
-	# Enemy camp opens clamp early -> every remaining pip lights and kills every remaining cable.
 	locks.cleared = 2
 	_t.eq("at 2 cleared before camp, pips_lit is 2", locks.pips_lit(), 2)
 	ctx.events.activity_done.emit("enemy_camp", Vector3.ZERO)
@@ -560,13 +524,11 @@ func _locks_pips_lit() -> void:
 	_t.eq("enemy_camp lights all 5 pips", locks.pips_lit(), 5)
 	_t.eq("all 5 cables dead once enemy_camp opens clamp", _dead_cables(locks), [true, true, true, true, true])
 
-	# Retry resets pips_lit back to 0 and revives every cable.
 	ctx.events.stage_entered.emit(1, true)
 	_t.check("retry re-shuts dam clamp", locks.locked())
 	_t.eq("retry resets pips_lit to 0", locks.pips_lit(), 0)
 	_t.eq("all 5 cables alive after retry", _dead_cables(locks), [false, false, false, false, false])
 
-	# 75 s engaged clock opens clamp -> every remaining pip lights and kills every remaining cable.
 	ctx.events.warden_engaged.emit(1)
 	locks._engaged_s = float(LockRows.row("park_dam")["gate"]["max_s"])
 	locks._step_gate()
@@ -574,7 +536,6 @@ func _locks_pips_lit() -> void:
 	_t.eq("75 s clock lights all 5 pips", locks.pips_lit(), 5)
 	_t.eq("all 5 cables dead once clock opens clamp", _dead_cables(locks), [true, true, true, true, true])
 
-	# Stage 2 (park_flume): 1 pack -> 1 pip/cable.
 	ctx.terrain.current_map = FakeMap.new("park_flume")
 	ctx.events.stage_entered.emit(2, false)
 	_t.eq("flume wants 1 pack", locks.packs_wanted(), 1)
@@ -584,7 +545,6 @@ func _locks_pips_lit() -> void:
 	_t.eq("flume pack lights pip 1", locks.pips_lit(), 1)
 	_t.eq("flume cable dead", _dead_cables(locks), [true])
 
-	# Park with no gate row (park_pit): 0 wanted, 0 lit.
 	ctx.terrain.current_map = FakeMap.new("park_pit")
 	ctx.events.stage_entered.emit(3, false)
 	_t.eq("park_pit wants 0 packs", locks.packs_wanted(), 0)
@@ -629,7 +589,6 @@ func _site_markers_visited() -> void:
 	holder.add_child(other)
 	markers.setup({"events": events})
 
-	# Every flipping kind flips once and is idempotent on repeat calls.
 	for i in flipping_kinds.size():
 		var kind: String = flipping_kinds[i]
 		var key := "%s:site_%d" % [kind, i]
@@ -641,20 +600,16 @@ func _site_markers_visited() -> void:
 		var state := markers.visited_state(key)
 		_t.eq("%s keeps first flip position" % kind, state["at"], at)
 		_t.eq("%s state carries kind mark" % kind, state["mark"], SiteMarkers.visited_spec(kind)["mark"])
-		# Defensive copy: mutating returned dict does not mutate internal state.
 		state["mark"] = "tampered"
 		_t.eq("%s internal state is unaffected by caller mutation" % kind, markers.visited_state(key)["mark"], SiteMarkers.visited_spec(kind)["mark"])
 
-	# Zero static var leaks: sibling instance has its own clean visited table.
 	_t.eq("sibling SiteMarkers instance shares no static visited state", other.visited_sites(), [])
 
-	# Furnace never flips; unknown kind and empty key never flip.
 	_t.check("furnace never flips", not markers.mark_visited("furnace", "furnace", Vector3(900, 0, 480)))
 	_t.check("furnace stays unvisited", not markers.is_visited("furnace"))
 	_t.check("unknown kind never flips", not markers.mark_visited("x:1", "mystery", Vector3.ZERO))
 	_t.check("empty key never flips", not markers.mark_visited("", "cache", Vector3.ZERO))
 
-	# Stage entry, retry and clear all reset visited state completely.
 	_t.eq("six flipping kinds recorded", markers.visited_sites().size(), flipping_kinds.size())
 	events.stage_entered.emit(1, false)
 	_t.eq("stage_entered resets visited state", markers.visited_sites(), [])
@@ -669,8 +624,6 @@ func _site_markers_visited() -> void:
 
 	_plume_keyed_flips(markers, events, holder)
 
-	# sync(..., true) flips disappeared sites even when player is within GONE_M (view.visible == false),
-	# while furnace leaving sync(..., true) does not flip, and sync(..., false) does not flip.
 	markers.reset_visited()
 	markers.sync([
 		{"key": "cache:50:60", "kind": "cache", "at": Vector3(5.0, 1.0, 6.0)},
@@ -678,15 +631,12 @@ func _site_markers_visited() -> void:
 		{"key": "rogue:dam_mb_mid", "kind": "rogue", "at": Vector3(104.0, 5.0, 96.0)},
 	], false)
 	_t.check("sync without fade leaves sites unvisited", markers.visited_sites().is_empty())
-	# Leave view.visible == false (as when eye is inside GONE_M) and drop all three with fade=true.
-	# Waking a rogue drops its sleeping smoke plume WITHOUT marking it visited.
 	markers.sync([], true)
 	_t.check("cache disappearing in live sync flips to visited even while plume hidden", markers.is_visited("cache:50:60"))
 	_t.check("furnace disappearing in live sync never flips to visited", not markers.is_visited("furnace"))
 	_t.check("waking a rogue removes its plume without marking it visited",
 		not markers.views.has("rogue:dam_mb_mid") and not markers.is_visited("rogue:dam_mb_mid"))
 
-	# Non-rogue kills never flip the rogue; defeating a Rogue.ROWS kind flips it once at its death spot.
 	events.enemy_killed.emit("chaser", Vector3(110.0, 5.0, 100.0), 4)
 	_t.check("plain enemy kill does not mark rogue visited", not markers.is_visited("rogue:dam_mb_mid"))
 	var death_at := Vector3(142.0, 4.0, 128.0)
@@ -704,13 +654,8 @@ func _site_markers_visited() -> void:
 	events.free()
 
 
-# Crew and cache plumes flip only by their plume keys (crew:<home id> from director.live_homes(), cache:<foot> from
-# scrap_field.caches()) through sync's fade. An activity's activity_done is no plume site and flips no plume; the one
-# activity with a visited mark of its own is a spent cracked cache's pocket (E1-15: its keeper flag, keyed
-# cracked_cache:<x>,<z> at the pedestal), which never flips a plume either.
 func _plume_keyed_flips(markers: SiteMarkers, events: GameEvents, holder: Node3D) -> void:
 	markers.reset_visited()
-	# The Dam's enemy_camp (domes_camp) keeps no visited row; its cracked caches (rim_cache, incline_cache) raise flags.
 	events.activity_done.emit("enemy_camp", Vector3(-51.0, 2.0, -396.0))
 	events.activity_done.emit("cracked_cache", Vector3(-210.0, 0.0, 400.0))
 	events.activity_done.emit("cracked_cache", Vector3(-44.0, 0.0, 255.0))
@@ -742,19 +687,16 @@ func _plume_keyed_flips(markers: SiteMarkers, events: GameEvents, holder: Node3D
 	_t.check("the cache plume is keyed by its foot", keys.has(cache_key), str(keys))
 	markers.sync(list, true)
 	_t.eq("standing plumes flip nothing", markers.visited_sites(), [])
-	# Activity events while the plumes stand still flip neither of them (a cracked pocket marks only its own key).
 	events.activity_done.emit("enemy_camp", Vector3(home_at.x, 0.0, home_at.y))
 	events.activity_done.emit("cracked_cache", foot)
 	var beside: Array = markers.visited_sites().map(func(row): return String(row["key"]))
 	_t.eq("activity_done beside standing plumes flips no plume", beside, ["cracked_cache:33,-71"])
 
-	# A rescue whose cage never stood a plume has no site; one whose plume stands flips at the plume's foot.
 	events.rescue_completed.emit("ghost")
 	_t.check("a rescue with no cage plume adds no visited row", not markers.is_visited("cage:ghost") and markers.visited_sites().size() == 1)
 	events.rescue_completed.emit("rivet")
 	_t.eq("rescue_completed flips the cage at its plume's foot", markers.visited_state("cage:rivet").get("at"), Vector3(8.0, 1.0, 9.0))
 
-	# The home breaks and the cache is taken: the next live sync drops both plumes and flips them by their plume keys.
 	world.director.homes = []
 	scrap.rows = []
 	markers.sync(SiteMarkers.sites(world, scrap, null), true)

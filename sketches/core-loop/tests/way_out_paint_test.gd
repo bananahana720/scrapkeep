@@ -1,12 +1,5 @@
 extends SceneTree
 
-# W1-05 (PF-16, the telegraph half): a warning showed where the hit lands and not where to go. While
-# the ball stands in a warning the dodge watch publishes the way out of it (near_miss.gd escape:
-# the flat way to the nearest edge and how far it is), and the floor paint (way_out_paint.gd) lays
-# bone chevrons from the ball to that edge, marching outward, and a bone bar just past it on the
-# safe side. Brindle's ram keeps it up while the hull is still on its way (its lane is live before
-# the nose arrives), and an air-only mark raises none, since its answer is to stay down.
-
 const Hazard := preload("res://src/combat/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const NearMiss := preload("res://src/combat/near_miss.gd")
@@ -44,8 +37,6 @@ func _reach() -> void:
 	var band := {"form": "radial", "centre": Vector3.ZERO, "r_in": 4.0, "r_out": 10.0, "a0": 0.0, "a1": TAU}
 	way = NearMiss.way_out_reach(band, Vector3(0.0, 0.0, 5.0))
 	_t.near("a band, nearer its hole: 1 m in", way["metres"], 1.0)
-	# The swatter's sweep (swatter.gd: 55 degrees each side, 7.5 m): on its centre line 4 m out the
-	# nearer side is 3.28 m away straight across, and the way ends on that side's edge line.
 	var half := deg_to_rad(55.0)
 	var sweep := {"form": "radial", "centre": Vector3.ZERO, "r_in": 0.0, "r_out": 7.5, "a0": -half, "a1": half}
 	var at := Vector3(4.0, 0.0, 0.0)
@@ -102,7 +93,6 @@ static func _tips(strokes: Array, at: Vector3) -> Array:
 	return out
 
 
-# The dodge watch reads threats in the tree, which takes them only once _initialize returns.
 func _watched() -> void:
 	var at := [Vector3(1.0, 0.0, -20.0)]
 	var bus := _Bus.new()

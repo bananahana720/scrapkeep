@@ -1,7 +1,4 @@
 extends SceneTree
-# F6 2026-10-04: rewritten for the posture grammar. Each family Warden fights on posture; its
-# family point opens only on a stagger (never after a pulse); the swarm keeps its guard rack
-# (its burst is in warden_guard_posture_test); the others have no rack; mind_adapted never fires.
 
 const Warden := preload("res://src/combat/warden.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -56,8 +53,6 @@ func _physics_process(_delta: float) -> bool:
 
 func _check(warden: Node3D) -> void:
 	var family: String = warden.family
-	# KF0 2026-10-10: Roster.warden_family is the by-world fallback; the double's rows name
-	# their family, so the expected value is the running row's.
 	var want := String(_game.flow.stage_def().get("warden_family", Roster.warden_family(_stage)))
 	_report("stage %d family" % _stage, family == want and warden.fight() == "posture",
 		"stage %d Warden is the %s family on %s" % [_stage, family, warden.fight()])
@@ -67,7 +62,6 @@ func _check(warden: Node3D) -> void:
 		"family_open %s, weak points %d" % [warden.family_open(), warden.weak_points().size()])
 	if family == Roster.SWARM:
 		var rack: bool = warden.guard != null and not warden.guard.alive().is_empty()
-		# The rack's posture burst needs a real ram contact; warden_guard_posture_test covers it.
 		_report("swarm keeps its rack", rack, "rack %s" % rack)
 	else:
 		_report("stage %d has no rack" % _stage, warden.guard == null, "guard %s" % [warden.guard])

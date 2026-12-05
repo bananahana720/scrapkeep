@@ -10,20 +10,6 @@ const Threat := preload("res://src/combat/threat_grammar.gd")
 const CodexEntries := preload("res://src/boss/codex_entries.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The Waking's own attacks in world two's arena, on the real rigid ball.
-#   bank   the ball is set rolling round the rim bank at 28 m/s and must carve it (waking.gd
-#          carving_now). A ring laid over the whole bank goes live on it and lands nothing:
-#          the Dig floor rule spares a carving ball.
-#   floor  the same ring over a ball parked on the floor lands once, for its family's damage.
-#   fight  the Waking's own clock: the ball waits on each floor until that floor's new family
-#          is telegraphed (burrow on the Spoil, cave-in on the Seam, bore on Bedrock), and on
-#          Bedrock until the bore jams the drill and halves the plating; then the chunk is
-#          struck through the harness until it shatters. No two warnings in the fight, floor
-#          drops included, start within the warning gap, and the fight ends in victory.
-#
-# Evidence limit: the carve is one launch on one bank; fight hits are TARGET calls, not ball
-# contacts; the ball sits still through the fight, so it says nothing about dodging or feel.
-
 const FLOOR_WAIT := 90 * 20
 const CHUNK_CAP := 90 * 20
 const REST_FRAMES := int(Waking.FLOOR_WARN * 90.0) + 30
@@ -62,7 +48,6 @@ func _walk() -> void:
 	var player = game.ctx.player
 	_t.check("each floor carries a rim bank", mod._floor_bodies.values().all(func(b): return b.has_node("RimBank")) and mod.pad.has_node("RimBank"))
 
-	# --- bank: a real carve under a live ring ---
 	mod._attack_clock = 1.0e9
 	var center: Vector3 = Vector3(mod._center.x, mod._top(), mod._center.z)
 	var out := Vector3(1.0, 0.0, 0.0)
@@ -88,7 +73,6 @@ func _walk() -> void:
 	_t.check("a carving ball is spared", not ring["landed"] and _hits.is_empty(), str(_hits))
 	_t.check("the ride counts toward The Wall Is Home", mod._banked.has("burrow"), str(mod._banked))
 
-	# --- floor: the same ring over a parked ball lands once ---
 	_hits.clear()
 	var parked := center + Vector3(0.0, 1.2, 18.0)
 	player.reset_to(parked, Vector3.ZERO)
@@ -104,7 +88,6 @@ func _walk() -> void:
 	mod._clear_attacks()
 	mod._attack_clock = 0.0
 
-	# --- fight: the Waking's own clock, floor by floor ---
 	var seen: Array = []
 	game.ctx.events.boss_attack_telegraphed.connect(func(id: String, _s: float): seen.append([id, mod.clock]))
 	var base: float = mod._base_plating
@@ -144,7 +127,6 @@ func _walk() -> void:
 	_t.check("the run ledger counts all three families", ledger.has("burrow") and ledger.has("cave_in") and ledger.has("bore"), str(ledger))
 
 
-# Strikes the Warden until one chunk falls, then rests through the floor drop.
 func _shatter(mod) -> void:
 	var before: int = mod.warden.chunks_left() if is_instance_valid(mod.warden) else 0
 	var frames := 0
@@ -156,7 +138,6 @@ func _shatter(mod) -> void:
 		await physics_frame
 
 
-# A test ring laid through the module's own attack list, so it lands by the module's rule.
 func _ring(mod, family: String, center: Vector3, band: Vector2, height: float) -> Dictionary:
 	var d := {"family": family, "family_index": 1, "id": "waking_test_ring", "shape": "annulus", "type": Threat.Type.INSTANT,
 		"warn": 1.0, "live": 1.0, "height": height, "at": center, "band": band, "delay": 0.0}

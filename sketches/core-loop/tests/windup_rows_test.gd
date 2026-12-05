@@ -1,8 +1,5 @@
 extends SceneTree
-# F6 2026-10-04: the W05 magnet row is gone; the Warden warns once.
 
-# Rule: every roster kind has a valid wind-up row whose lead is its own attack's
-# phase length. Presentation reads that row from the real phase publication/state.
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -39,7 +36,6 @@ func _expected(enemy, attack: String) -> float:
 
 
 func _walk() -> void:
-	# 2026-10-23: the three rogue fleet machines (combat/rogue.gd) carry rows beside the roster's.
 	var kinds: Array = Roster.ROWS.keys() + Rogue.ROWS.keys()
 	_report("total roster", WindupRows.ROWS.size() == kinds.size(), "%d roster and rogue kinds, %d rows" % [kinds.size(), WindupRows.ROWS.size()])
 	for kind in kinds:
@@ -50,7 +46,6 @@ func _walk() -> void:
 		var spec: Dictionary = WindupRows.ROWS[kind]
 		_report("vocab " + kind, spec.color_role in EventKinds.COLOR_ROLES and spec.shape in EventKinds.SHAPES
 			and (spec.sound == EventKinds.NONE or SfxBank.has_recipe(spec.sound)), "colour, shape and sound use the existing vocabularies")
-		# A declared kind without its script yet cannot spawn; its attacks are reserved ids.
 		if not Roster.built(kind):
 			_reserved(kind, spec)
 			continue
@@ -81,7 +76,6 @@ func _walk() -> void:
 		if kind == "swarm_remnant":
 			for drone in enemy.swarm.alive():
 				drone.set_physics_process(false)
-		# Leave the rack intact until all its checks have finished, then remove it.
 		if kind == "swarm_remnant":
 			for drone in enemy.swarm.alive():
 				drone.free()
@@ -89,9 +83,6 @@ func _walk() -> void:
 			enemy.free()
 
 
-# An unbuilt kind's reserved attack ids: each is its own, its ATTACK_ROWS row is owned by
-# this kind (2026-10-04, alpha wave 8: the rows are declared ahead of the scripts), and the
-# row's glyph is the wind-up shape the built kind will draw.
 func _reserved(kind: String, spec: Dictionary) -> void:
 	for attack in spec.attacks:
 		var holders: Array = []

@@ -7,26 +7,6 @@ const WardenKit := preload("res://src/combat/warden_kit.gd")
 const WardenDress := preload("res://src/presentation/warden_dress.gd")
 const T := preload("res://tests/support/t.gd")
 
-# KF8a (wave 13): a park Warden of each kind (spec "harpoon_anchor": true) wears its recipe body
-# (warden_reactor.glb, warden_swarm.glb plus warden_swarm_kit_drones.glb, warden_mind.glb) in
-# place of the clamp base and kit, through warden_dress.gd's BODIES. A stepped headless
-# fight on the alpha table checks, per kind and mounting:
-#   body      HeroWarden at y -HALF_HEIGHT, the swarm's drone kit under it, no clamp or HeroKit;
-#   point     the body's WeakPoint within 0.05 m of warden.family_point_at(), and the point where
-#             the rows put it from the Warden's centre (reactor 5.2 = 6.8 in the body, swarm 5.1 =
-#             6.7, mind hang -8, mind perch 6.086 with the perch clip held);
-#   draws     mesh surfaces under HeroWarden equal the authored GLBs' and fit the class budget;
-#   clips     a recorder on every AnimationPlayer sees, in order: pulse_warn on the charge (the
-#             swarm's 2.4 s pulse is its charge), pulse then the mounting's extra (gates_open,
-#             pour) then active on the pulse, hoist_ride on a ride, takeoff then land on a flight,
-#             stagger_open or grip_falter on a stagger (the reactor's open seam lit), each chunk's
-#             own clip, and final_quiet or break on the last chunk;
-#   held      a lost chunk stays lost 2 s after its clip and again after a whole idle loop
-#             (reactor jacket hidden, swarm shed ring at zero scale, mind finger at its end pose);
-#   mind      the Pose node yaws to face the ball, the Lens bone looks at the ball, and on the
-#             spires Pose carries PosePerch's transform with the perch pose under idle.
-# A non-anchor Warden keeps the clamp (hero_warden_assets_test covers that path in full).
-
 const AWAY := Vector3(70.0, 0.0, 70.0)
 const BALL_OUT := Vector3(10.0, 1.2, 0.0)
 const CASES := [
@@ -132,7 +112,6 @@ func _record(name: StringName, player: AnimationPlayer) -> void:
 	_seen.append([String(name), player.name, Engine.get_physics_frames()])
 
 
-# The non-idle clip names seen since `from`, in order, once per name per run of repeats.
 func _names(from: int) -> Array:
 	var out: Array = []
 	for i in range(from, _seen.size()):
@@ -268,13 +247,11 @@ func _check_mind_pose(label: String, case: Dictionary, warden: Node3D, rec: Dict
 		var held := _end_pose(player.get_animation("perch"), "Finger1_2")
 		var bone := skel.find_bone("Finger1_2")
 		var err := rad_to_deg(skel.get_bone_pose_rotation(bone).angle_to(held))
-		# Positive control: idle alone keys that bone far from the perch grip, so the hold is what holds.
 		var idle_gap := rad_to_deg(_end_pose(player.get_animation("idle"), "Finger1_2", 0.0).angle_to(held))
 		_t.check(label + ": the perch grip holds under %s" % player.current_animation, err <= 1.0 and idle_gap >= 5.0,
 				"%.2f degrees off; idle alone %.1f degrees away" % [err, idle_gap])
 
 
-# The rotation a clip leaves on `bone` at its last frame (or at `at` seconds).
 func _end_pose(anim: Animation, bone: String, at := -1.0) -> Quaternion:
 	for t in anim.get_track_count():
 		var path := anim.track_get_path(t)
@@ -363,7 +340,6 @@ func _fight(label: String, case: Dictionary, warden: Node3D, rec: Dictionary) ->
 		_t.check(label + ": chunk %d plays %s" % [n, clip], await _wait_clip(clip, from, 0.5), str(_names(from)))
 		var waited := 0.0
 		if case.family == "swarm" and n < 4:
-			# Only the lost ring falls: the rings still on keep their rest place and size.
 			var length: float = rec.body.find_child("AnimationPlayer", true, false).get_animation(clip).length
 			await _frames(_ticks(0.5))
 			_check_unlost(label + ": chunk %d mid-clip, the other rings stay on" % n, rec, n)
@@ -421,14 +397,12 @@ func _check_held(label: String, case: Dictionary, rec: Dictionary, lost: int) ->
 				var bone := "Finger%s_2" % digit
 				var held := _end_pose(player.get_animation(finger.clip), bone)
 				var err := rad_to_deg(skel.get_bone_pose_rotation(skel.find_bone(bone)).angle_to(held))
-				# Positive control: idle's own key for the bone is far from the curled end pose.
 				var idle_gap := rad_to_deg(_end_pose(player.get_animation("idle"), bone, 0.0).angle_to(held))
 				ok = ok and err <= 1.0 and idle_gap >= 5.0
 				detail += "%s %.2f deg (idle %.1f away) " % [bone, err, idle_gap]
 	_t.check(label, ok, detail)
 
 
-# The shed rings not yet lost (shed_rings[lost ..]) sit at their rest place at full size.
 func _check_unlost(label: String, rec: Dictionary, lost: int) -> void:
 	var skel := (rec.body as Node3D).find_child("Skeleton3D", true, false) as Skeleton3D
 	var rings: Array = WardenDress.BODIES.swarm.shed_rings
@@ -443,7 +417,6 @@ func _check_unlost(label: String, rec: Dictionary, lost: int) -> void:
 	_t.check(label, ok, detail)
 
 
-# A Warden that is no harpoon anchor keeps the clamp base and kit.
 func _clamp_stays() -> void:
 	var warden := _spawn({"family": "mind", "stage": 5, "mounting": "under_island"}, false)
 	await _frames(3)

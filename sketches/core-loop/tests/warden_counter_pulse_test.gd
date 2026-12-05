@@ -6,13 +6,6 @@ const Warden := preload("res://src/combat/warden.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const T := preload("res://tests/support/t.gd")
 
-# warden.counter_damage_by_stage / counter_telegraph_by_stage / counter_delay_by_stage: at the default
-# (damage 0) a stagger builds nothing and hits nothing; with damage set, one core ring is committed
-# counter_delay seconds in, charges for the floored telegraph and hits a ball inside it once; a
-# stagger that ends first cancels it; the stagger, the posture and the chunks are unchanged.
-#
-# Evidence limit: the Warden is stepped by hand with a parked ball, as challenge_dials_warden_test does.
-
 class FlowDouble extends RefCounted:
 	var row := {"warden_variant": ""}
 
@@ -23,7 +16,6 @@ class FlowDouble extends RefCounted:
 class CtxDouble extends RefCounted:
 	var events
 	var flow := FlowDouble.new()
-	# The Warden reads the run's heft off its fleet's ctx; this fight has no run.
 	var run = null
 
 
@@ -112,7 +104,6 @@ func _place_ball(at: Vector3) -> void:
 	_game.player.state.grounded = true
 
 
-# One stagger on a fresh Warden, stepped like _physics_process does. Returns what happened.
 func _stagger(dials: Dictionary, at_core: bool, seconds := 4.0) -> Dictionary:
 	ChallengeDials.set_overrides(dials)
 	var warden = _make()

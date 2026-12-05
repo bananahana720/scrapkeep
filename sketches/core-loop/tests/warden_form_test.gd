@@ -8,14 +8,6 @@ const T := preload("res://tests/support/t.gd")
 const AceStub := preload("res://tests/support/ace_stub.gd")
 const TuneMoments := preload("res://src/presentation/tune_moments.gd")
 
-# The Warden's fight plays the recorded band as a form, not one loop (audio.gd
-# _follow_warden_form, ace_sequencer.gd follow_guard): the guard near breaking is the tight build, a stagger the held
-# breath, and the hit that shatters a chunk lands the drop. The real Game with the stage's
-# recorded band (the stub tone tree in a checkout with no Oggs) and a stand-in for the
-# Warden so each guard reading is exact, handed to the director's own posture listener
-# (warden_posture_sound_test covers the real Warden reaching it). Sections are read from
-# the sequencer, not from speakers.
-
 class Guard extends Node3D:
 	var chunks := 4
 
@@ -23,9 +15,6 @@ class Guard extends Node3D:
 		return chunks
 
 
-# The dam's Warden: every chunk breaks on the last ram, so the real count stays at four until
-# the break, and the fight's phases read the bar's quarters instead (warden_reactor.gd
-# phase_chunks_left).
 class DamGuard extends Guard:
 	var bar := 0.0
 
@@ -89,9 +78,6 @@ func _run() -> void:
 	root.add_child(_guard)
 	_bars(2)
 	_on_the_shelf()
-	# The worst start for the fight: an event's tune (its own recording, with no fight sections)
-	# is playing as the Warden engages. The fight takes the band from it, and enters on the pivot
-	# without opening the roaming take first.
 	var flood := TuneMoments.event_tune("flood")
 	var tuned: bool = _audio.tune_available.call(flood)
 	if tuned:
@@ -106,7 +92,6 @@ func _run() -> void:
 	_ace = _audio.ace
 	t.check("engaging the Warden reaches the build", _ace.mode == "warden" and _ace.section == "build", "mode=%s section=%s" % [_ace.mode, _ace.section])
 	if tuned:
-		# The stage's recording was loaded again for the fight, so its count starts at nothing.
 		t.eq("the entrance opens the pivot and the build and nothing else", _ace.opened, _ace.stems.size() * 2)
 	_tight_build()
 	_breath_and_drop()
@@ -131,8 +116,6 @@ func _table() -> void:
 	t.eq("the end of a stagger is the build", Ace.guard_state("open", 0.0, false), "closed")
 
 
-# Before the Warden is engaged the band is on the shelf: a guard reading changes nothing,
-# and a shatter must not pull the shelf into the fight's sections.
 func _on_the_shelf() -> void:
 	_game.flow.warden = _guard
 	_guard_reads(100.0, true)
@@ -159,7 +142,6 @@ func _tight_build() -> void:
 	t.check("a guard left to drain goes back to the build", _ace.section == "build" and _ace.warden_state == "closed" and _drops().is_empty(), "section=%s state=%s drops=%s" % [_ace.section, _ace.warden_state, _drops()])
 
 
-# The lead's level in the section sounding, or -1 with no lead voice.
 func _lead() -> float:
 	for v in _ace.voices:
 		if v.stem == "other":
@@ -169,8 +151,6 @@ func _lead() -> float:
 
 func _breath_and_drop() -> void:
 	_audio.cue_log.clear()
-	# The worst feed for the lead: no threat, no fight floor and armour nearly gone. The build
-	# loses its lead to it; the breath (the lead alone) and the drop must not.
 	var fed: Dictionary = _ace.parameters.duplicate()
 	var floor_was: float = _ace.fight_floor
 	_ace.parameters = {"threat": 0.0, "armour": 0.1}
@@ -190,18 +170,14 @@ func _breath_and_drop() -> void:
 	_guard_reads(0.0, false, 3)
 	var at: int = _drops()[0] if _drops().size() == 1 else -1
 	t.check("the shattering hit books the drop on a coming beat", at > asked and at == _ace.next_beat(at), "asked=%d drop=%d" % [asked, at])
-	# One section's stems on the hit's frame: the build is not opened only to be thrown away.
 	t.eq("the hit opens the drop's stems and nothing else", _ace.opened - opened, _ace.stems.size())
 	_pump(at - _ace.clock + 4096)
 	t.check("the drop plays", _ace.section == "drop", "section=%s" % _ace.section)
 	t.check("the drop carries the lead", _lead() > 0.0, "lead=%s" % _lead())
-	# The drop is four bars, and the build waits for its end.
 	_bars(6)
 	t.check("the build comes back after the drop", _ace.section == "build" and _ace.mode == "warden", "section=%s mode=%s" % [_ace.section, _ace.mode])
 
 
-# Room for the drop (tuning drop_room, off by default): the candidates hold their offsets from
-# just before the drop's beat for two bars of the band's grid, and the default makes none.
 func _drop_room() -> void:
 	t.check("with the switch off the drop makes no room", _audio._drop_room_now().is_empty(), "room=%s" % [_audio._drop_room])
 	_game.tuning.set_option(Tuning.DROP_ROOM_KEY, "duck")
@@ -233,7 +209,6 @@ func _drop_room() -> void:
 	_game.tuning.set_option(Tuning.DROP_ROOM_KEY, "off")
 	_audio._make_drop_room(_ace.clock + 100)
 	t.check("off clears it", _audio._drop_room_now().is_empty(), "room=%s" % [_audio._drop_room])
-	# A new band (a pack change) ends the room it did not book.
 	_game.tuning.set_option(Tuning.DROP_ROOM_KEY, "duck")
 	_audio._make_drop_room(_ace.clock + 100)
 	var booked = _audio.ace
@@ -263,7 +238,6 @@ func _others_and_switch() -> void:
 	_audio._on_posture_changed(other, 0.0, false)
 	t.check("another posture enemy does not move the band", _ace.warden_state == "closed" and _drops().is_empty(), "state=%s drops=%s" % [_ace.warden_state, _drops()])
 	other.queue_free()
-	# The switch thrown in the middle of a held breath lets the band go at the next reading.
 	_guard_reads(100.0, true)
 	_bars(1)
 	_game.tuning.set_option(Tuning.WARDEN_FORM_KEY, "loop")
@@ -278,7 +252,6 @@ func _others_and_switch() -> void:
 	_game.tuning.set_option(Tuning.WARDEN_FORM_KEY, "form")
 
 
-# The chunk that breaks the Warden lands no drop: the break and the kill cadence answer it.
 func _last_chunk() -> void:
 	_guard_reads(0.0, false, 1)
 	_bars(6)
@@ -288,15 +261,12 @@ func _last_chunk() -> void:
 	var opened: int = _ace.opened
 	_guard_reads(0.0, false, 0)
 	t.check("the last chunk books no drop", _drops().is_empty(), "drops=%s state=%s" % [_drops(), _ace.warden_state])
-	# The break is a frame away: a build asked for here would be opened and thrown away.
 	t.eq("and opens nothing before the break", _ace.opened - opened, 0)
 	_ace.warden_broken()
 	_bars(2)
 	t.check("the break answers it", _ace.mode == "piece" and _ace.section == "break", "mode=%s section=%s" % [_ace.mode, _ace.section])
 
 
-# The dam: each paid ram takes about a third of the bar and no chunk; the fourth breaks all
-# four at once. The drop lands on each ram that takes a quarter, and on nothing else.
 func _dam() -> void:
 	var dam := DamGuard.new()
 	root.add_child(dam)
@@ -314,7 +284,6 @@ func _dam() -> void:
 	t.eq("the first ram lands a drop", _drops().size(), 1)
 	_bars(2)
 	t.check("and the drop plays", _ace.section == "drop", "section=%s" % _ace.section)
-	# The ball leaves, the bar drains a quarter and fills again: the same quarter lands nothing.
 	ram.call(20.0)
 	ram.call(33.0)
 	t.eq("a bar that drained and filled lands no drop twice", _drops().size(), 1)
@@ -324,8 +293,6 @@ func _dam() -> void:
 	t.eq("the third ram lands a drop", _drops().size(), 3)
 	_bars(7)
 	t.check("and past three quarters the tight build follows it", _ace.section == "telegraph", "section=%s state=%s" % [_ace.section, _ace.warden_state])
-	# A hit off the water fills the bar and opens a stagger with no break; when it ends the bar
-	# is wiped. The climb after it lands its drops again.
 	ram.call(100.0, true)
 	_bars(1)
 	t.check("a stagger on the dam is the held breath", _ace.section == "open", "section=%s" % _ace.section)
@@ -334,8 +301,6 @@ func _dam() -> void:
 	t.check("the wiped bar goes back to the build with no drop", _ace.section == "build" and _drops().size() == 3, "section=%s drops=%d" % [_ace.section, _drops().size()])
 	ram.call(31.0)
 	t.eq("the climb after the stagger lands its drops again", _drops().size(), 4)
-	# A hit off the water from low on the bar fills it in one go: it passes two quarters and
-	# opens a stagger on the same reading, and the held breath answers it.
 	_bars(6)
 	ram.call(100.0, true)
 	_bars(1)
@@ -344,8 +309,6 @@ func _dam() -> void:
 	_bars(2)
 	ram.call(31.0)
 	t.eq("and the climb after it lands its drop", _drops().size(), 5)
-	# A smash that lands inside the dam's stagger takes a real chunk: the stagger ends on that
-	# reading with the bar wiped, and the drop answers the smash as it does on any Warden.
 	_bars(6)
 	ram.call(100.0, true)
 	_bars(1)
@@ -353,7 +316,6 @@ func _dam() -> void:
 	ram.call(0.0)
 	t.eq("a smash inside the dam's stagger lands the drop", _drops().size(), 6)
 	_bars(6)
-	# The last ram: every chunk at once, and no drop; the break answers it.
 	_bars(6)
 	dam.chunks = 0
 	var opened: int = _ace.opened

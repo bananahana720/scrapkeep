@@ -6,15 +6,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
-# A posture Warden's body shows the fight (LEGIBILITY section 4), on the slice table and
-# driven through combat.strike():
-#   B3-2  the seam cracks light at guard 25, 50 and 75 and seal as it drains, on the look and
-#         on the model's copied strokes; staggered, the jaws stand 25 degrees or more further
-#         apart and the core wears the live colour, steady; both return after; the health
-#         ring is not drawn and the badge stays; no material on the Warden is ever amber, and
-#         the live colour is on it only while it is open.
-# Every wait is counted in physics frames; the look and the model are stepped by hand.
-
 const SliceDefs := preload("res://src/core/slice_defs.gd")
 const PLATING: float = SliceDefs.DEFS[0]["warden_plating"]
 const CURVE: float = SliceDefs.DEFS[0]["posture"]["curve"]
@@ -52,7 +43,6 @@ func _ground(out: float) -> Vector3:
 	return _game.ctx.terrain.drop_point(_warden.global_position.x + out, _warden.global_position.z, 1.5)
 
 
-# The ram force whose gain is `share` of a full hit at heft 1, under the row's curve.
 func _force_for(share: float) -> float:
 	var force := 1.0
 	while _combat.punch_of("ram", force) < PLATING * pow(share, 1.0 / CURVE):
@@ -72,14 +62,11 @@ func _fill() -> void:
 		guard += 1
 
 
-# Steps the look and the model once, as the frame would.
 func _step(delta := 1.0) -> void:
 	_look.update(delta)
 	_hook._update_warden(_hook.warden_of(_warden))
 
 
-# The game's process order: the hero model copies the body material before the look
-# rewrites it, so a flash's amber reaches the model first.
 func _step_game_order(delta := 1.0) -> void:
 	_hook._update_warden(_hook.warden_of(_warden))
 	_look.update(delta)
@@ -93,8 +80,6 @@ func _look_levels() -> int:
 	return count
 
 
-# The seam levels lit on the model's copied strokes: a level counts when all its strokes
-# on both jaws are lit, and -1 when a level is half lit.
 func _model_levels() -> int:
 	var seams: Array = _hook.warden_of(_warden).seams
 	var count := 0

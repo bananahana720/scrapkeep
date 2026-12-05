@@ -6,30 +6,13 @@ const WardenScript := preload("res://src/combat/warden.gd")
 const BossPosture := preload("res://src/core/boss_posture.gd")
 const T := preload("res://tests/support/t.gd")
 
-# KF2, the reactor relic's mountings (design-v3/wardens/reactor.md sections 3 and 4), in a
-# stepped headless fight on the alpha table's stage 1, counted in physics frames. A park-style
-# reactor Warden (spec "harpoon_anchor": true) loads src/combat/warden_reactor.gd as its driver.
-# dam_face: every pulse opens the gates and a water sheet lives SHEET_SECONDS, dying with the
-# next charge at the latest; a ball entering it at cruise toward the relic reaches the core's
-# height with its planar speed within 5 percent of its entry and publishes ride_sheet; a ball
-# that misses it loses no speed against the same run with the sheet dry. flume (meltdown):
-# every lane starts at the pour channel, slag_hop still fires over a burning lane, and the
-# core window is MELTDOWN_WINDOW times the posture rule's stagger. The relic never moves on
-# either mounting: mount_offset is zero and anchor_velocity stays zero on every tick.
-# KF2b/KF2c: the flume lays the lane from the pour channel (the driver's lane_origin) instead of moving the body, so a
-# wrapping recorder installed as the step hook (it forwards every call to the real driver) samples
-# the body and anchor_velocity inside every tick, including a run that opens a stagger on the
-# charge's landing tick, after the driver's step and before the pulse.
-
 const DRIVER_PATH := "res://src/combat/warden_reactor.gd"
 const AWAY := Vector3(70.0, 0.0, 70.0)
 const BALL_OUT := Vector3(10.0, 1.2, 0.0)
-# The sheet's three numbers in the kind sheet (section 3.1): 3 s, 24 m wide.
 const SHEET_SECONDS := 3.0
 const SHEET_WIDTH := 24.0
 const KEPT := 0.05
 const MISS_SAME := 0.01
-# The meltdown numbers this unit must not change (warden.gd, the W01 slag lane).
 const SLAG := {"SLAG_LENGTH": 14.0, "SLAG_WIDTH": 4.0, "SLAG_SECONDS": 6.0, "SLAG_WARN": 1.0, "SLAG_DAMAGE": 4.0, "MELTDOWN_WINDOW": 1.5}
 
 var _t := T.new("warden_reactor_test")
@@ -64,8 +47,6 @@ func _run() -> void:
 	_player = _game.player
 	_player.source = _source
 	_combat = _game.ctx.spawner
-	# A hit stop slows Engine.time_scale for wall time, so how many physics ticks a timed window
-	# lasts would depend on CPU speed; tick-counting checks need the stops off.
 	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
 	_game.flow.press_start()
 	_game.flow.choose_class(1)
@@ -116,13 +97,11 @@ func _velocity() -> Vector3:
 	return _player.body().linear_velocity
 
 
-# Hold the pulse clock at zero while no charge runs, so a long run sees no new charge.
 func _quiet(warden: Node3D) -> void:
 	if not warden.is_charging():
 		warden.set_pulse_clock(0.0)
 
 
-# Start a charge on the next tick and wait for its pulse; true when it came.
 func _pulse_now(warden: Node3D) -> bool:
 	var before: int = warden.pulses
 	warden.set_pulse_clock(warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH)
@@ -133,8 +112,6 @@ func _pulse_now(warden: Node3D) -> bool:
 			return true
 	return false
 
-
-# --- dam_face ----------------------------------------------------------------------------
 
 func _dam_face() -> void:
 	var warden := _spawn({}, AWAY)
@@ -153,8 +130,6 @@ func _dam_face() -> void:
 	await _frames(2)
 
 
-# Three natural cycles: the gates open on the pulse's own tick, the sheet lives SHEET_SECONDS
-# (to one tick) and is never live when a charge starts; the relic stands at home throughout.
 func _cycles(warden: Node3D, driver) -> void:
 	var spot := _ground(warden.global_position + BALL_OUT)
 	_player.reset_to(spot)
@@ -205,7 +180,6 @@ func _cycles(warden: Node3D, driver) -> void:
 		"moved %.4f m from home, anchor speed %.4f m/s" % [moved, carried])
 
 
-# A charge that comes while the sheet still runs ends it on the charge's tick.
 func _sheet_dies_with_charge(warden: Node3D, driver) -> void:
 	var pulsed := await _pulse_now(warden)
 	var live_after: bool = driver.sheet_live()
@@ -222,8 +196,6 @@ func _sheet_dies_with_charge(warden: Node3D, driver) -> void:
 		await physics_frame
 
 
-# Enter the sheet's foot at cruise toward the relic: the ball rides to the core's height and
-# keeps its planar speed; the ride publishes ride_sheet.
 func _ride(warden: Node3D, driver) -> void:
 	var cruise: float = _player.tuning.f("cruise")
 	if not await _pulse_now(warden):
@@ -259,8 +231,6 @@ func _ride(warden: Node3D, driver) -> void:
 		await physics_frame
 
 
-# The same roll past the sheet's edge, once with the sheet live and once dry: same speed, no
-# ride, never inside the sheet.
 func _miss(warden: Node3D, driver) -> void:
 	var cruise: float = _player.tuning.f("cruise")
 	var live := await _roll_past(warden, driver, true, cruise)
@@ -293,8 +263,6 @@ func _roll_past(warden: Node3D, driver, sheet: bool, cruise: float) -> Dictionar
 	return {"speed": _planar(_velocity()), "inside": inside, "sheet": on,
 		"rides": _facts.filter(func(f): return f[0] == "ride_sheet").size()}
 
-
-# --- flume (meltdown) --------------------------------------------------------------------
 
 func _flume() -> void:
 	var warden := _spawn({"variant": "meltdown"}, AWAY + Vector3(0.0, 0.0, 60.0))
@@ -336,7 +304,6 @@ func _flume() -> void:
 		"lane starts %s m from the pour channel, which is %.1f m from the relic" % [starts, pour_off])
 	_t.check("flume: the lanes stay the W01 attack", not phases.is_empty() and phases.all(func(p): return p[0] == "W01"),
 		"phases %s" % [phases.slice(0, 6)])
-	# slag_hop: a ball in the air over a burning lane earns the codex fact.
 	_combat.discovered.erase("slag_hop")
 	var hop := false
 	for i in _seconds(1.5):
@@ -351,7 +318,6 @@ func _flume() -> void:
 			hop = true
 			break
 	_t.check("flume: slag_hop still fires over a burning lane", hop, "discovered %s" % [_combat.discovery_log.slice(-4)])
-	# The core window: MELTDOWN_WINDOW times the rule's stagger, counted in ticks.
 	var ticks := 0
 	var guard := 0
 	while not warden.staggered() and guard < 30:
@@ -377,11 +343,6 @@ func _flume() -> void:
 	await _frames(2)
 
 
-# The hook's view of the body, tick by tick: a wrapper installed as the Warden's mount driver
-# forwards every hook call to the real driver and samples the body's distance from home and
-# anchor_velocity before and after the driver's step, after each pulse and after each stagger
-# change. With stagger_on_landing, it opens a stagger (rams until the bar fills) inside the
-# hook on the tick the charge will land, after the driver's step and before _step_pulse.
 class Recorder:
 	var inner
 	var home: Vector3
@@ -447,9 +408,6 @@ class Recorder:
 			inner.on_chunk_lost(warden, left)
 
 
-# Opens the stagger inside one tick: contact gains in one frame do not stack (boss_posture.gd
-# judge), so the bar is set one point short of full and a plating-level ram fills it through the
-# real strike path (on_struck, _apply_posture, _begin_stagger, on_stagger).
 func _open_stagger(warden) -> void:
 	warden._posture.posture = BossPosture.FULL - 1.0
 	var guard := 0
@@ -461,13 +419,10 @@ func _open_stagger(warden) -> void:
 		guard += 1
 
 
-# One full meltdown cycle sampled inside every tick, then a cycle whose stagger opens on the
-# landing tick: the body stays home and anchor_velocity stays zero throughout both.
 func _per_tick(warden: Node3D, driver) -> void:
 	var home: Vector3 = warden.home
 	var recorder := Recorder.new(driver, home, Callable(self, "_open_stagger"))
 	warden.mount_driver = recorder
-	# A full cycle: charge, pulse, the lane laid from the pour channel, the lane's fill.
 	var pulses: int = warden.pulses
 	var lanes: int = warden.slag_lanes.size()
 	warden.set_pulse_clock(warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH)
@@ -486,7 +441,6 @@ func _per_tick(warden: Node3D, driver) -> void:
 			and from_pour <= 0.1 and recorder.ticks >= _seconds(warden.PULSE_TELEGRAPH) and recorder.moved == 0.0 and recorder.carried == 0.0,
 		"pulsed and laid %s, lane %.2f m from the pour channel, %d hook ticks, moved %.4f m, anchor speed %.4f m/s"
 			% [laid, from_pour, recorder.ticks, recorder.moved, recorder.carried])
-	# Let the lane age out, then the same cycle with a stagger opened on the landing tick.
 	for i in _seconds(6.5):
 		_quiet(warden)
 		await physics_frame

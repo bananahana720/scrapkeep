@@ -6,11 +6,6 @@ const Harness := preload("res://tests/doubles/boss_harness.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The Warden's name through the real wiring (alpha_defs.gd warden_variant -> fleet.dress ->
-# warden.gd variant -> the plate): the flow spawns each world 1 stage's Warden and the plate bound
-# to it reads the dam's as "Reactor Warden" and the flume's as "Meltdown Warden" (its card's name).
-# Evidence limit: names and wiring, not how the plate looks.
-
 var _game
 var _t := T.new("warden_names_stage_test")
 var _started := false

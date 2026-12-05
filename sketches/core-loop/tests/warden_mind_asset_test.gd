@@ -1,28 +1,5 @@
 extends SceneTree
 
-# KF7, the Mind's hand body (design-v3/wardens/mind.md sections 1 and 5; tools/blender/warden_mind.py).
-# Loads warden_mind.glb through the import and checks:
-#   clips     every section 5 row by name, its length within 0.05 s (plus the per-finger chunk_lost
-#             and per-knuckle shrug variants the loader picks from).
-#   collider  warden.gd RADIUS 2.8 and HALF_HEIGHT 1.6 at the Warden's centre, 1.6 m above the
-#             GLB origin (the stalk root). Below 2 m above the stalk root nothing passes r = 2.8;
-#             no finger or thumb vertex passes 1 m beyond the collider's silhouette in the approach
-#             view (|x| <= 3.8, -1.0 <= y <= 4.2). Both poses: the rest (the island hang) and the
-#             rest moved by the PosePerch marker's transform (the perch: palm down, a half turn
-#             about Z through the Palm bone at y 2.9).
-#   held      the poses that stay on screen: the end frame of every chunk_lost clip (a lost finger
-#             stays folded) in both poses, and the held perch clip in the perch, skinned from the
-#             imported skeleton, keep every finger and thumb vertex inside the same band. A
-#             positive control first: the lost finger's tip really moved.
-#   point     the lens (the open weak point) 8 m under the Warden's centre in the hang (lens at 72 m
-#             under an 80 m anchor, mind.md section 3.1); in the perch, with the perch clip held,
-#             6 m above the grip (the fingers' palm-side face on the perch top, mind.md section 1)
-#             and PERCH_LENS_OFFSET_Y above the Warden's centre; WeakPoint and Hardpoint0..2 present.
-#   seams     four finger seam materials the loader can put out one at a time, plus the thumb's.
-#   budget    tris, verts and draws within the registry row's class in assets/asset_budgets.json.
-#   no light  no Light3D anywhere in the imported scene.
-# A missing GLB fails loud.
-
 const GLB := "res://assets/models/warden_mind.glb"
 const REGISTRY := "res://assets/registry.json"
 const BUDGETS := "res://assets/asset_budgets.json"
@@ -42,7 +19,6 @@ const CLIPS := {
 	"chunk_lost_ring": 1.0, "chunk_lost_middle": 1.0, "chunk_lost_index": 1.0, "shrug_1": 0.4, "shrug_2": 0.4,
 	"perch": 1.0,
 }
-# The chunk_lost clips by the finger they fold (Finger0 index .. Finger3 little).
 const LOST := {"chunk_lost": 3, "chunk_lost_ring": 2, "chunk_lost_middle": 1, "chunk_lost_index": 0}
 const SEAMS := ["ancient_light_seam0", "ancient_light_seam1", "ancient_light_seam2", "ancient_light_seam3",
 	"ancient_light_thumb"]
@@ -57,7 +33,6 @@ func _check(ok: bool, label: String) -> void:
 
 
 func _initialize() -> void:
-	# Deferred so the tree is live: the held poses need the AnimationPlayer inside it.
 	call_deferred("_run")
 
 
@@ -125,7 +100,6 @@ func _bone_name(mi: MeshInstance3D, bind: int) -> String:
 	return ""
 
 
-# Every vertex in the GLB frame, whether it rides a finger or the thumb, and per-surface counts.
 func _measure(scene: Node3D) -> Dictionary:
 	var out := {"tris": 0, "verts": 0, "draws": 0, "points": PackedVector3Array(), "finger": [], "slots": [],
 		"local": PackedVector3Array(), "bind": PackedInt32Array(), "bone": [], "mesh": []}
@@ -200,7 +174,6 @@ func _rule(points: PackedVector3Array, finger: Array, base_y: float, label: Stri
 			fx = maxf(fx, absf(p.x))
 			fy0 = minf(fy0, p.y)
 			fy1 = maxf(fy1, p.y)
-	# The silhouette band is relative to the collider's centre, 1.6 m above the GLB origin.
 	_check(fingers > 0, "%s: finger and thumb vertices found by bone (%d)" % [label, fingers])
 	_check(low_r <= RADIUS + 0.001, "%s: below 2 m above the stalk root, radius %.3f within %.1f" % [label, low_r, RADIUS])
 	_check(fx <= RADIUS + REACH + 0.001, "%s: fingers reach |x| %.3f within %.1f" % [label, fx, RADIUS + REACH])
@@ -247,7 +220,6 @@ func _point(scene: Node3D) -> void:
 		_check(not scene.find_children(name, "Node3D", true, false).is_empty(), "socket %s present" % name)
 
 
-# Every vertex skinned by the skeleton's current pose, in the GLB frame (rigid skin: its one bone).
 func _skinned(scene: Node3D, skel: Skeleton3D, m: Dictionary) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var to_scene := _xf_to(skel, scene)
@@ -301,7 +273,6 @@ func _held(scene: Node3D, m: Dictionary) -> void:
 		return
 	var skel := skels[0] as Skeleton3D
 	var player := players[0] as AnimationPlayer
-	# The mixer applies a seek only inside the tree.
 	root.add_child(scene)
 	var rest := _skinned(scene, skel, m)
 	var drift := 0.0

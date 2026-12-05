@@ -1,8 +1,5 @@
 extends SceneTree
 
-# VX3-2: the Waking's CoreKey keeps a shadow on every preset. Low trims it to a tighter
-# cone instead of switching it off (P-R20), so the core still drops a shadow on low.
-
 const Probe := preload("res://tests/support/lighting_harness.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 const Preset := preload("res://src/presentation/graphics_preset.gd")
