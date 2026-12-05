@@ -1,0 +1,1 @@
+Run `node --test scripts/gate/pc.test.mjs scripts/checkpoint.test.mjs scripts/godot-home.test.mjs scripts/import-stamp.test.mjs` on the Mac, and run it under `node scripts/ci/node-tests.mjs --shuffle` too, because the `runPerf` case changes `process.env.PATH`. Nothing runs on the Linux PC, and no formal model covers these files.

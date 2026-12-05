@@ -1,0 +1,1 @@
+Run `node --test scripts/import-stamp.test.mjs scripts/worktree-sandbox.test.mjs scripts/sketch-export.test.mjs scripts/ci/lyria-tune.test.mjs scripts/music/python-meters.test.mjs`, then `node scripts/ci/node-tests.mjs --shuffle` to show that both spawnSync spies are restored and leak into no other test. No formal model covers these files.
