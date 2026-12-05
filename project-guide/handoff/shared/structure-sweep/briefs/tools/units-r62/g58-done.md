@@ -1,0 +1,1 @@
+`.claude/settings.json` denies `gh repo` and `gh api` both by bare name and through `*/gh`, `REQUIRED_CLAUDE_DENY` and the renamed test's `DENY` literal hold the same 10 rules so deleting any rule makes `npm run check:agents` exit 1, the hook test has an absolute-path `gh` case, and `CONTRIBUTING.md` line 38 names `.claude/settings.json`; no comment added; every check passes.

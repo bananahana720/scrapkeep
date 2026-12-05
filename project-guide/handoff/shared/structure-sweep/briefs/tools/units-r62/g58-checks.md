@@ -1,0 +1,1 @@
+Run `node --test tests/check-agents.test.js tests/antigravity-hooks.test.js` (the renamed test must fail on the unchanged `scripts/check-agents.mjs` and pass after part 3), then `npm run check:agents` and `node scripts/ci/node-tests.mjs --shuffle`. The plain `npm run sketch:fast -- --base origin/entropy/gate` call should pick no Godot tests. No file a formal model covers changes.

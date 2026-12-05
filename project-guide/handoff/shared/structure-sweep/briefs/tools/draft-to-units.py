@@ -22,6 +22,14 @@ for row in rows:
     else:
         assert unit in cfg["units"], unit
     drafts[unit] = row
+carried = {u: c["carry"] for u, c in cfg["units"].items() if "carry" in c}
+for unit, c in carried.items():
+    assert unit not in drafts, f"{unit} is carried from round {c['round']} and drafted again"
+    for part in ("body", "done", "checks"):
+        src_md = tools / f"units-r{c['round']}" / f"{unit.lower()}-{part}.md"
+        (prose / src_md.name).write_text(src_md.read_text(encoding="utf-8"), encoding="utf-8")
+    drafts[unit] = dict(unit=unit, go=True, go_why="", kind=c["kind"], owns=c["owns"], gate_notes="")
+    print(f"{unit}: carried from round {c['round']}, scope page scope-r{c['round']}-{unit.lower()}.md")
 missing = sorted(set(cfg["units"]) - set(drafts))
 assert not missing, f"no draft for {missing}"
 
@@ -31,6 +39,8 @@ for unit, row in drafts.items():
         print(f"{unit}: dropped by its drafter: {row['go_why']}")
     if row["gate_notes"].strip():
         print(f"{unit} gate notes: {row['gate_notes']}")
+    if unit in carried:
+        continue
     (prose / f"{unit.lower()}-body.md").write_text(row["why"].strip() + "\n\n" + row["parts"].strip() + "\n", encoding="utf-8")
     (prose / f"{unit.lower()}-done.md").write_text(row["done"].strip() + "\n", encoding="utf-8")
     (prose / f"{unit.lower()}-checks.md").write_text(row["extra_checks"].strip() + "\n", encoding="utf-8")
@@ -52,6 +62,8 @@ for unit in go:
     leads = u["leads"]
     rows_word = "The row" if len(leads) == 1 else "The rows"
     lead_text = " and ".join(f"`{l}`" for l in leads)
+    c = carried.get(unit)
+    scope_args = f", {c['round']}, {c['scoped_at']!r}, {c['scopes_at']!r}" if c else ""
     if row["kind"] == "node":
         checks = f'NODE_CHECKS.format(node_exception="", base=BASE) + KNOWN_REDS + " " + PROSE("{unit.lower()}-checks") + NODE_ONLY'
     else:
@@ -60,7 +72,7 @@ for unit in go:
         f'    {unit!r}: dict(\n'
         f'        branch={u["branch"]!r},\n'
         f'        findings={rows_word + " " + lead_text + " of "!r} + POOL + ".",\n'
-        f'        body=COMMON + "\\n\\n" + scope({unit!r}) + "\\n\\n" + PROSE("{unit.lower()}-body") + " " + COMMENT_RULE,\n'
+        f'        body=COMMON + "\\n\\n" + scope({unit!r}{scope_args}) + "\\n\\n" + PROSE("{unit.lower()}-body") + " " + COMMENT_RULE,\n'
         f'        done=PROSE("{unit.lower()}-done"),\n'
         f'        flight=FLIGHT.replace("{{own}}", "You own the {unit} files named above."),\n'
         f'        checks={checks},\n'
@@ -83,12 +95,12 @@ SCOPES_AT = {cfg["scopes_at"]!r}
 SCOPED_AT = {cfg["scoped_at"]!r}
 
 
-def scope(unit):
+def scope(unit, rnd={rnd}, scoped_at=SCOPED_AT, scopes_at=SCOPES_AT):
     return (
-        f"**Your scope page.** A read-only scout scoped this unit at `{{SCOPED_AT}}`, and a second read-only agent tried to break the scope. Read both in full: "
-        f"`git show {{SCOPES_AT}}:project-guide/handoff/shared/structure-sweep/briefs/scope-r{rnd}-{{unit.lower()}}.md` (it is long; read it in parts if your tool cuts it off). "
+        f"**Your scope page.** A read-only scout scoped this unit at `{{scoped_at}}`, and a second read-only agent tried to break the scope. Read both in full: "
+        f"`git show {{scopes_at}}:project-guide/handoff/shared/structure-sweep/briefs/scope-r{{rnd}}-{{unit.lower()}}.md` (it is long; read it in parts if your tool cuts it off). "
         "It names the lines, the callers, the pins and the expected figures. Where the check corrects the scope, the check wins, and the check's list of what the brief must carry binds you as if it were written here; where this brief differs from either, this brief wins. "
-        f"Its line numbers are at `{{SCOPED_AT}}`, which is close to your base; find a line by its text, not its number. Treat every caller list in the scope as a floor: after each change, rerun the search and move every hit. "
+        f"Its line numbers are at `{{scoped_at}}`, which is close to your base; find a line by its text, not its number. Treat every caller list in the scope as a floor: after each change, rerun the search and move every hit. "
         "The scope names scratch folders under a temporary directory; they are the scouts' own and may be gone, so rebuild what you need instead of reading them." + ZSH
     )
 
