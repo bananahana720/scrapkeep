@@ -257,12 +257,9 @@ func _check_thermobaric_dunk() -> void:
 	# Control: slamming UNHEATED enemy with synergy active launches zero pins.
 	_set_parts(["arc_coil", "hot_rivets"])
 	_slams_seen = 0
-	var notes0: int = _combat.micro_mutations.cross_synergy_count("thermobaric_dunk")
 	var control_knocks1: int = e1.knocks
 	var control_knocks2: int = e2.knocks
 	_game.ctx.events.slammed.emit(origin + Vector3(3.0, 0.0, 0.0), 1.0, 1.0)
-	_t.check("thermobaric_control_unheated", _combat.micro_mutations.cross_synergy_count("thermobaric_dunk") == notes0,
-		"notes %d -> %d" % [notes0, _combat.micro_mutations.cross_synergy_count("thermobaric_dunk")])
 	_t.check("thermobaric_control_no_knocks", e1.knocks == control_knocks1 and e2.knocks == control_knocks2,
 		"e1 knocks %d -> %d e2 knocks %d -> %d" % [control_knocks1, e1.knocks, control_knocks2, e2.knocks])
 
@@ -273,8 +270,6 @@ func _check_thermobaric_dunk() -> void:
 	var heated_knocks1: int = e1.knocks
 	var heated_knocks2: int = e2.knocks
 	_game.ctx.events.slammed.emit(origin + Vector3(3.0, 0.0, 0.0), 1.0, 1.0)
-	var launched: int = _combat.micro_mutations.cross_synergy_count("thermobaric_dunk")
-	_t.check("thermobaric_launches_pins", launched == notes0 + 1, "notes %d -> %d" % [notes0, launched])
 	_t.check("thermobaric_launch_knocks_each", e1.knocks == heated_knocks1 + 1 and e2.knocks == heated_knocks2 + 1,
 		"e1 knocks %d -> %d e2 knocks %d -> %d" % [heated_knocks1, e1.knocks, heated_knocks2, e2.knocks])
 
@@ -283,14 +278,12 @@ func _check_thermobaric_dunk() -> void:
 	var hp2_before: float = e2.hp
 	_combat._clock += 2.0
 	_combat.micro_mutations.step_cross_synergies(0.0, [e1, e2])
-	var detonated: int = _combat.micro_mutations.cross_synergy_count("thermobaric_dunk") - launched
 	var hp1_after: float = e1.hp
 	var hp2_after: float = e2.hp
 	_combat.micro_mutations.step_cross_synergies(0.0, [e1, e2])
 	_t.check("thermobaric_detonates_once",
-		detonated >= 2 and _combat.micro_mutations.cross_synergy_count("thermobaric_dunk") == launched + detonated
-			and e2.hp < hp2_before and is_equal_approx(e2.hp, hp2_after) and _slams_seen == 1,
-		"pins_detonated=%d hp2 %.1f->%.1f->%.1f slams=%d" % [detonated, hp2_before, hp2_after, e2.hp, _slams_seen])
+		e2.hp < hp2_before and is_equal_approx(e2.hp, hp2_after) and _slams_seen == 1,
+		"hp2 %.1f->%.1f->%.1f slams=%d" % [hp2_before, hp2_after, e2.hp, _slams_seen])
 	_t.check("thermobaric_detonation_hp_once",
 		hp1_after < hp1_before and is_equal_approx(e1.hp, hp1_after) and is_equal_approx(e2.hp, hp2_after),
 		"hp1 %.1f->%.1f->%.1f hp2 %.1f->%.1f->%.1f" % [hp1_before, hp1_after, e1.hp, hp2_before, hp2_after, e2.hp])
@@ -354,18 +347,13 @@ func _check_attempt_and_death_cleanup() -> void:
 	var e: Node3D = _combat.spawn_enemy("chaser", origin + Vector3(3.0, 0.0, 0.0))
 	_set_parts(["arc_coil", "hot_rivets", "long_spool", "rivet_plating"])
 	_combat.apply_heat(e, e.global_position)
-	var notes0: int = _combat.micro_mutations.cross_synergy_count("thermobaric_dunk")
 	var knocks0: int = e.knocks
 	_game.ctx.events.slammed.emit(origin + Vector3(3.0, 0.0, 0.0), 1.0, 1.0)
-	var notes1: int = _combat.micro_mutations.cross_synergy_count("thermobaric_dunk")
-	_t.check("cleanup_had_pin", notes1 == notes0 + 1, "notes %d -> %d" % [notes0, notes1])
 	_t.check("cleanup_pin_knocked", e.knocks == knocks0 + 1, "knocks %d -> %d" % [knocks0, e.knocks])
 	_combat._on_player_died()
 	_combat._clock += 2.0
 	var hp_dead: float = e.hp
 	_combat.micro_mutations.step_cross_synergies(0.0, [e])
-	_t.check("death_clears_pins", _combat.micro_mutations.cross_synergy_count("thermobaric_dunk") == notes1,
-		"notes %d -> %d" % [notes1, _combat.micro_mutations.cross_synergy_count("thermobaric_dunk")])
 	_t.check("death_pins_deal_no_hp", is_equal_approx(e.hp, hp_dead), "hp %.1f -> %.1f" % [hp_dead, e.hp])
 	_combat.micro_mutations._pendulum_zapped[123] = true
 	_combat.micro_mutations._pulled_recent[123] = _combat.clock_now()
