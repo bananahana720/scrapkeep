@@ -256,7 +256,7 @@ def limit(pcm, ceiling_db=CEILING):
 def lufs_tp(pcm):
     mix = sum(pcm.values()).astype('<f4')
     out = subprocess.run(['ffmpeg', '-hide_banner', '-nostats', '-f', 'f32le', '-ar', str(RATE), '-ac', '2', '-i', 'pipe:0',
-                          '-af', 'ebur128=peak=true', '-f', 'null', '-'], input=mix.tobytes(), capture_output=True).stderr.decode()
+                          '-af', 'ebur128=peak=true', '-f', 'null', '-'], input=mix.tobytes(), capture_output=True, check=True, timeout=60).stderr.decode()
     i = re.findall(r'^\s*I:\s+(-?[\d.]+)\s+LUFS', out, re.M)[-1]
     p = re.findall(r'^\s*Peak:\s+(-?[\d.]+)\s+dBFS', out, re.M)[-1]
     return float(i), float(p)

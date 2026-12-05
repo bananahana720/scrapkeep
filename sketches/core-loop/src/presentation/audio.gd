@@ -3013,10 +3013,7 @@ func special_broken(enemy: Node3D) -> bool:
 	var player = row["player"]
 	if player != null and is_instance_valid(player):
 		player.stop()
-	var moment := "break"
-	if row["name"] == "splitter":
-		moment = "break_split" if SpecialCues.rammed(enemy) else "break_clean"
-	return play("special_break", 0.0, 1.0, "SFX", SpecialCues.sound(row["name"], moment))
+	return play("special_break", 0.0, 1.0, "SFX", SpecialCues.sound(row["name"], SpecialCues.break_moment(row["name"], enemy)))
 
 
 func _special_gone(id: int) -> void:

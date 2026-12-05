@@ -371,17 +371,13 @@ function codeOfFile(rel, text) {
   return kind ? codeOf(text, kind, rel) : text;
 }
 
-function indexOf(files) {
+export function indexFromFiles(files) {
   return {
-    files,
+    files: new Map([...files].map(([rel, text]) => [rel, codeOfFile(rel, text)])),
     tests: [...files.keys()].filter(isTopLevelTest).sort(),
     names: null,
     standIns: null,
   };
-}
-
-export function indexFromFiles(files) {
-  return indexOf(new Map([...files].map(([rel, text]) => [rel, codeOfFile(rel, text)])));
 }
 
 function holders(map, key, file) {
@@ -624,59 +620,6 @@ export function baseTexts(diffBase, rels, options = {}) {
   }
   close();
   return texts;
-}
-
-export function commentReaders(files) {
-  const tests = [...files.keys()].filter((rel) => /^tests\/.+\.gd$/.test(rel)).sort();
-  if (tests.length === 0) throw new Error("the tree holds no tests/*.gd file to measure");
-  const known = { paths: new Set(), quoted: new Set(), tails: new Set() };
-  for (const rel of files.keys()) {
-    const dir = `res://${path.posix.dirname(rel)}`;
-    known.paths.add(`res://${rel}`);
-    known.quoted.add(path.posix.basename(rel)).add(dir).add(`${dir}/`);
-    known.tails.add(path.posix.basename(rel));
-  }
-  const own = (file, name) => name === `res://${file}` || name === path.posix.basename(file);
-  const read = (index) => {
-    const named = new Map(tests.map((test) => [test, new Set()]));
-    for (const [kind, map] of Object.entries(namesOf(index)))
-      for (const [name, holders] of map)
-        if (known[kind].has(name))
-          for (const file of holders) if (!own(file, name)) named.get(file)?.add(name);
-    return { named, guards: new Set(folderGuards(index)) };
-  };
-  const asIs = read(indexOf(files));
-  const code = read(indexFromFiles(files));
-  return tests.map((test) => {
-    const before = asIs.named.get(test);
-    const after = code.named.get(test);
-    return {
-      test,
-      lost: [...before].filter((name) => !after.has(name)).sort(),
-      gained: [...after].filter((name) => !before.has(name)).sort(),
-      batch: [batchableText(files.get(test)), batchable(files.get(test), test)],
-      guard: [asIs.guards.has(test), code.guards.has(test)],
-    };
-  });
-}
-
-export function commentReadersReport(rows) {
-  const lines = [];
-  let differ = 0;
-  for (const row of rows) {
-    const names = row.lost.length + row.gained.length === 0;
-    const same = names && row.batch[0] === row.batch[1] && row.guard[0] === row.guard[1];
-    if (!same) differ++;
-    lines.push(
-      `${same ? "same" : "DIFFERS"} ${row.test} names ${names ? "same" : "differ"} batch ${row.batch.join("/")} guard ${row.guard.join("/")}`,
-      ...row.lost.map((name) => `  - ${name}`),
-      ...row.gained.map((name) => `  + ${name}`),
-    );
-  }
-  lines.push(
-    `comment readers: ${differ} of ${rows.length} tests read differently once their comments are gone`,
-  );
-  return { lines, differ };
 }
 
 function testsReaching(index, test) {
@@ -2370,15 +2313,5 @@ if (isMain(import.meta.url)) {
     console.log(
       `sketch:fast timings: ${Object.keys(tests).length} tests after ${files.length} receipt${files.length === 1 ? "" : "s"}`,
     );
-  } else if (process.argv[2] === "--comment-readers") {
-    try {
-      if (process.argv.length > 3) throw new Error("it takes no other argument");
-      const report = commentReadersReport(commentReaders(sketchFiles(path.join(root, SKETCH))));
-      for (const line of report.lines) console.log(line);
-      process.exitCode = report.differ === 0 ? 0 : 1;
-    } catch (error) {
-      console.error(`sketch:fast --comment-readers: ${error.message}`);
-      process.exitCode = 2;
-    }
   } else main();
 }

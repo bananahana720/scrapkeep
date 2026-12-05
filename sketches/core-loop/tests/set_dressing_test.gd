@@ -8,18 +8,15 @@ const Reach := preload("res://src/world/map_reach.gd")
 const Features := preload("res://src/world/features.gd")
 const TraversalLine := preload("res://tools/traversal_line.gd")
 const Intent := preload("res://src/movement/intent.gd")
-var failed := false
-
-func check(ok: bool, what: String) -> void:
-	failed = failed or not ok
-	print("[%s] -> %s" % [what, "PASS" if ok else "FAIL"])
+const T := preload("res://tests/support/t.gd")
+var _t := T.new("set_dressing_test")
 
 func _initialize() -> void:
 	_run.call_deferred()
 
 func _baked_tuft_checks() -> void:
 	var source := FileAccess.get_file_as_string("res://src/presentation/set_dressing.gd")
-	check(not source.contains("_dry_grass") and not source.contains("Mesh.ARRAY_COLOR"), "KC-4 set dressing has no runtime tuft recolour")
+	_t.check("KC-4 set dressing has no runtime tuft recolour", not source.contains("_dry_grass") and not source.contains("Mesh.ARRAY_COLOR"))
 	var dressing := Dressing.new()
 	var meshes := dressing._kit_meshes()
 	var scene := (load(Dressing.KIT_PATH) as PackedScene).instantiate()
@@ -47,9 +44,9 @@ func _baked_tuft_checks() -> void:
 				elif points[i].y > mesh.get_aabb().size.y * 0.75:
 					tips += colours[i].get_luminance()
 					tip_count += 1
-		check(same, "KC-4 %s placed vertex colours exactly equal the baked colours" % view.name)
-		check(root_count > 0 and tip_count > 0 and tips / maxf(tip_count, 1) > roots / maxf(root_count, 1) + 0.01, "KC-4 %s baked straw has darker roots" % view.name)
-	check(tufts == 2, "KC-4 both baked tufts checked")
+		_t.check("KC-4 %s placed vertex colours exactly equal the baked colours" % view.name, same)
+		_t.check("KC-4 %s baked straw has darker roots" % view.name, root_count > 0 and tip_count > 0 and tips / maxf(tip_count, 1) > roots / maxf(root_count, 1) + 0.01)
+	_t.check("KC-4 both baked tufts checked", tufts == 2)
 	scene.free()
 	dressing.free()
 
@@ -71,32 +68,32 @@ func _run() -> void:
 		await physics_frame
 	paused = true
 	var high_nodes := _node_count(game)
-	check(not game.find_children("TargetSetDressing", "", true, false).is_empty(), "shipped high carries the dressing and air nodes")
+	_t.check("shipped high carries the dressing and air nodes", not game.find_children("TargetSetDressing", "", true, false).is_empty())
 	Preset.apply("low")
 	var original_nodes := _node_count(game)
-	check(original_nodes < high_nodes and game.find_children("TargetSetDressing", "", true, false).is_empty(), "low has fewer nodes and zero dressing/air")
+	_t.check("low has fewer nodes and zero dressing/air", original_nodes < high_nodes and game.find_children("TargetSetDressing", "", true, false).is_empty())
 	Preset.apply("target")
 	var dressing = game.presentation.set_dressing
-	check(dressing != null and dressing.map_id == "spillway" and dressing.seed_value == "spillway".hash(), "target dressing seeded from map id")
-	check(dressing.find_children("*", "MultiMeshInstance3D", true, false).size() == 13, "target has ten clutter batches, broken rock and two air batches")
-	check(dressing.find_children("*", "CollisionObject3D", true, false).is_empty() and dressing.find_children("*", "CollisionShape3D", true, false).is_empty(), "all dressing and air have no collision")
+	_t.check("target dressing seeded from map id", dressing != null and dressing.map_id == "spillway" and dressing.seed_value == "spillway".hash())
+	_t.check("target has ten clutter batches, broken rock and two air batches", dressing.find_children("*", "MultiMeshInstance3D", true, false).size() == 13)
+	_t.check("all dressing and air have no collision", dressing.find_children("*", "CollisionObject3D", true, false).is_empty() and dressing.find_children("*", "CollisionShape3D", true, false).is_empty())
 	var snapshot := _snapshot(dressing)
 	var clutter := _clutter_checks(game, dressing, 1)
-	check(clutter.count > 300, "spillway clutter stands: " + str(clutter.count) + " pieces")
+	_t.check("spillway clutter stands: " + str(clutter.count) + " pieces", clutter.count > 300)
 	var large_count := 0
 	var ground: Callable = game.ctx.terrain.ground_callable(1)
 	for batch: MultiMeshInstance3D in dressing.batches:
 		var multi := batch.multimesh
-		check(batch.get_meta("instance_buffer").size() == multi.instance_count * (12 if batch.has_meta("clutter") else 16), "exact submitted instance buffer covers every placement")
-		check(batch.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "dressing, clutter and air cannot change gameplay shadows: " + String(batch.name))
+		_t.check("exact submitted instance buffer covers every placement", batch.get_meta("instance_buffer").size() == multi.instance_count * (12 if batch.has_meta("clutter") else 16))
+		_t.check("dressing, clutter and air cannot change gameplay shadows: " + String(batch.name), batch.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
 		if batch.has_meta("clutter"):
 			continue
-		check(batch.material_override.shader.get_shader_uniform_list().any(func(row): return row.name == "protected_count"), "engine parses dressing/air shader and protection include")
+		_t.check("engine parses dressing/air shader and protection include", batch.material_override.shader.get_shader_uniform_list().any(func(row): return row.name == "protected_count"))
 		if batch.name == "BrokenRock":
 			for i in multi.instance_count:
 				var tr := _instance(batch, i)
 				var at := Vector2(tr.origin.x, tr.origin.z)
-				check(not game.ctx.terrain.map().play_rect.grow(8.0).has_point(at) and _normal(ground, at).y < Tuning.MAX_SLOPE_DOT, "large rock on unclimbable ground outside playable apron")
+				_t.check("large rock on unclimbable ground outside playable apron", not game.ctx.terrain.map().play_rect.grow(8.0).has_point(at) and _normal(ground, at).y < Tuning.MAX_SLOPE_DOT)
 				var low := Vector3(INF, INF, INF)
 				var high := Vector3(-INF, -INF, -INF)
 				for vertex in multi.mesh.get_faces():
@@ -104,28 +101,28 @@ func _run() -> void:
 					low = low.min(point)
 					high = high.max(point)
 				var size := maxf(high.x - low.x, high.z - low.z)
-				check(size >= 0.5 and size <= 2.0, "placed broken-rock extent in 0.5 to 2 m range")
+				_t.check("placed broken-rock extent in 0.5 to 2 m range", size >= 0.5 and size <= 2.0)
 				large_count += 1
 		elif batch.name == "DustMotes":
-			check(multi.instance_count == 160, "160 sparse motes")
+			_t.check("160 sparse motes", multi.instance_count == 160)
 			for i in multi.instance_count:
-				check(-_instance(batch, i).origin.z < 30.0, "mote seeded in first 30 m ahead of camera")
+				_t.check("mote seeded in first 30 m ahead of camera", -_instance(batch, i).origin.z < 30.0)
 		elif batch.name == "SandStreaks":
-			check(multi.instance_count > 0, "open-ground sand streaks placed")
+			_t.check("open-ground sand streaks placed", multi.instance_count > 0)
 			for i in multi.instance_count:
 				var tr := _instance(batch, i)
-				check(tr.basis.x.normalized().dot(Vector3(Dressing.WIND.x, 0.0, Dressing.WIND.y).normalized()) > 0.999, "all streaks follow one wind direction")
-	check(large_count > 0, "broken rocks exist on steep slopes")
+				_t.check("all streaks follow one wind direction", tr.basis.x.normalized().dot(Vector3(Dressing.WIND.x, 0.0, Dressing.WIND.y).normalized()) > 0.999)
+	_t.check("broken rocks exist on steep slopes", large_count > 0)
 	var spill_rows := _surfaces(game.ctx.terrain.map_for(1), false)
 	var spill_near := _nearest(dressing, spill_rows)
-	check(spill_near.size() == spill_rows.size() and spill_rows.size() >= 4, "every spillway place is measured independently: " + str(spill_rows.size()))
+	_t.check("every spillway place is measured independently: " + str(spill_rows.size()), spill_near.size() == spill_rows.size() and spill_rows.size() >= 4)
 	for key in spill_near:
-		check(spill_near[key] >= CLEAR, "no spillway clutter within 3 m of the " + key + ": nearest " + str(snappedf(spill_near[key], 0.1)) + " m")
+		_t.check("no spillway clutter within 3 m of the " + key + ": nearest " + str(snappedf(spill_near[key], 0.1)) + " m", spill_near[key] >= CLEAR)
 	_route_checks()
 	print("Placed ", clutter.count, " clutter pieces on the Spillway; ", large_count, " broken rocks")
 	Preset.apply("target")
 	dressing = game.presentation.set_dressing
-	check(_snapshot(dressing) == snapshot, "repeated preset produces identical seeded transforms, shades and phases")
+	_t.check("repeated preset produces identical seeded transforms, shades and phases", _snapshot(dressing) == snapshot)
 	var cam: Camera3D = game.camera.cam
 	cam.global_position = game.ctx.terrain.drop_point(-80, -101, 6.0)
 	cam.look_at(game.ctx.terrain.drop_point(-80, -80, 1.0))
@@ -133,21 +130,21 @@ func _run() -> void:
 	dressing._update_protection(cam)
 	var protected: Array = dressing._materials[0].get_shader_parameter("protected_rects")
 	var point := cam.unproject_position(enemy.global_position) / cam.get_viewport().get_visible_rect().size
-	check(protected.any(func(rect): return point.x >= rect.x and point.y >= rect.y and point.x <= rect.z and point.y <= rect.w), "enemy feet are inside dressing/air screen exclusion")
+	_t.check("enemy feet are inside dressing/air screen exclusion", protected.any(func(rect): return point.x >= rect.x and point.y >= rect.y and point.x <= rect.z and point.y <= rect.w))
 	for batch in dressing.batches:
 		if batch.has_meta("clutter"):
 			var live := false
 			for surface in batch.multimesh.mesh.get_surface_count():
 				var mat := batch.multimesh.mesh.surface_get_material(surface) as ShaderMaterial
 				live = mat != null and mat.get_shader_parameter("protected_count") > 0
-				check(live, "every clutter surface shares live gameplay exclusion: " + String(batch.name) + " " + str(surface))
+				_t.check("every clutter surface shares live gameplay exclusion: " + String(batch.name) + " " + str(surface), live)
 		else:
-			check(batch.material_override.get_shader_parameter("protected_count") > 0, "every shader batch shares live gameplay exclusion")
+			_t.check("every shader batch shares live gameplay exclusion", batch.material_override.get_shader_parameter("protected_count") > 0)
 	var shot_camera := Camera3D.new()
 	game.add_child(shot_camera)
 	shot_camera.global_transform = cam.global_transform.translated(Vector3(10, 3, 5))
 	dressing.sync_camera(shot_camera)
-	check(dressing._dust.global_transform == shot_camera.global_transform, "frozen capture camera refresh places motes at the active view")
+	_t.check("frozen capture camera refresh places motes at the active view", dressing._dust.global_transform == shot_camera.global_transform)
 	shot_camera.free()
 	var crowd := []
 	for i in 65:
@@ -157,34 +154,33 @@ func _run() -> void:
 		actor.add_to_group("enemy")
 		crowd.append(actor)
 	dressing.sync_camera(cam)
-	check(not dressing.visible, "protection overflow hides all dressing and air")
+	_t.check("protection overflow hides all dressing and air", not dressing.visible)
 	for actor in crowd:
 		actor.free()
 	dressing.sync_camera(cam)
-	check(dressing.visible, "frozen camera refresh restores dressing after protection overflow clears")
+	_t.check("frozen camera refresh restores dressing after protection overflow clears", dressing.visible)
 	var tiny := Dressing.protection_rect(cam, cam.global_position + -cam.global_basis.z, 2.5)
-	check(tiny == Vector4(0, 0, 1, 1), "near-camera overlap protects the entire screen")
+	_t.check("near-camera overlap protects the entire screen", tiny == Vector4(0, 0, 1, 1))
 	var straddle := Dressing.protection_rect(cam, cam.global_position + cam.global_basis.x * 150.0 - cam.global_basis.z * 1.0, 2.5)
-	check(straddle.z < 0.0, "a box straddling the camera plane wholly outside the frame protects nothing: " + str(straddle))
+	_t.check("a box straddling the camera plane wholly outside the frame protects nothing: " + str(straddle), straddle.z < 0.0)
 	var wide := Camera3D.new()
 	wide.fov = 88.0
 	game.add_child(wide)
 	wide.global_transform = Transform3D(Basis.IDENTITY, Vector3(0, 500, 0))
 	var edge := Dressing.protection_rect(wide, wide.global_position + Vector3(9.76, 0.0, -2.4), 2.5)
-	check(edge.z >= 1.0 and edge.x < 1.0 and edge.x >= 0.0 and edge.y >= 0.0 and edge.w <= 1.0,
-		"a box straddling the camera plane that enters the frame's edge is protected out to that edge: " + str(edge))
+	_t.check("a box straddling the camera plane that enters the frame's edge is protected out to that edge: " + str(edge),
+		edge.z >= 1.0 and edge.x < 1.0 and edge.x >= 0.0 and edge.y >= 0.0 and edge.w <= 1.0)
 	wide.free()
 	Preset.apply("high")
 	enemy.free()
-	check(not game.find_children("TargetSetDressing", "", true, false).is_empty() and _node_count(game) == high_nodes, "target to high restores the high node count")
+	_t.check("target to high restores the high node count", not game.find_children("TargetSetDressing", "", true, false).is_empty() and _node_count(game) == high_nodes)
 	Preset.apply("target")
 	Preset.apply("low")
-	check(game.find_children("TargetSetDressing", "", true, false).is_empty() and _node_count(game) == original_nodes, "target to low restores the low node count")
+	_t.check("target to low restores the low node count", game.find_children("TargetSetDressing", "", true, false).is_empty() and _node_count(game) == original_nodes)
 	game.free()
 	Preset.apply("high")
 	await _reach_checks()
-	print("set_dressing_test: ", "FAIL" if failed else "PASS")
-	quit(1 if failed else 0)
+	quit(_t.verdict())
 
 func _node_count(node: Node) -> int:
 	var count := 1
@@ -244,10 +240,10 @@ func _clutter_checks(game, dressing, stage: int) -> Dictionary:
 			tall += 1 if standing > 1.0 else 0
 			tallest = maxf(tallest, standing)
 			floating = maxf(floating, tr.origin.y - (ground.call(at.x, at.y, 0.0) as Vector3).y)
-	check(worst.is_empty(), "no clutter inside a keepout row (" + str(rows.size()) + " rows): " + str(worst))
-	check(stand and names.size() == 10, "every kit mesh is placed and uses the clutter shader with the screen-space protection")
-	check(floating <= 0.0, "no clutter floats above the ground under its centre: " + str(floating))
-	check(tall >= 3 and tallest > 2.0, "pieces vary: " + str(tall) + " over 1 m, tallest " + str(tallest) + " m")
+	_t.check("no clutter inside a keepout row (" + str(rows.size()) + " rows): " + str(worst), worst.is_empty())
+	_t.check("every kit mesh is placed and uses the clutter shader with the screen-space protection", stand and names.size() == 10)
+	_t.check("no clutter floats above the ground under its centre: " + str(floating), floating <= 0.0)
+	_t.check("pieces vary: " + str(tall) + " over 1 m, tallest " + str(tallest) + " m", tall >= 3 and tallest > 2.0)
 	return {"count": count}
 
 const CLEAR := 3.0
@@ -269,17 +265,17 @@ func _reach_checks() -> void:
 	Preset.apply("target")
 	var dressing = game.presentation.set_dressing
 	var map = game.ctx.terrain.map()
-	check(dressing != null and dressing.map_id == "reach" and map.get_script() == Reach, "target dressing seeded on the Cable Reach")
-	check(dressing.find_children("*", "CollisionObject3D", true, false).is_empty(), "reach clutter has no collision")
+	_t.check("target dressing seeded on the Cable Reach", dressing != null and dressing.map_id == "reach" and map.get_script() == Reach)
+	_t.check("reach clutter has no collision", dressing.find_children("*", "CollisionObject3D", true, false).is_empty())
 	var result := _clutter_checks(game, dressing, 1)
-	check(result.count > 300, "reach clutter stands: " + str(result.count) + " pieces")
+	_t.check("reach clutter stands: " + str(result.count) + " pieces", result.count > 300)
 	var surfaces := _surfaces(map, true)
 	var expected: int = TraversalLine.PILOTS.size() + Reach.TUNNELS.size() + 1 + map.kickers.size() + 2 + 3
-	check(surfaces.size() == expected, "every ramp, kicker, tunnel and route is measured: " + str(surfaces.size()) + " of " + str(expected))
+	_t.check("every ramp, kicker, tunnel and route is measured: " + str(surfaces.size()) + " of " + str(expected), surfaces.size() == expected)
 	var nearest := _nearest(dressing, surfaces)
 	for key in nearest:
-		check(nearest[key] >= CLEAR, "no reach clutter within 3 m of the " + key + ": nearest " + str(snappedf(nearest[key], 0.1)) + " m")
-	check(nearest.size() == expected, "every measured surface met a piece: " + str(nearest.size()))
+		_t.check("no reach clutter within 3 m of the " + key + ": nearest " + str(snappedf(nearest[key], 0.1)) + " m", nearest[key] >= CLEAR)
+	_t.check("every measured surface met a piece: " + str(nearest.size()), nearest.size() == expected)
 	game.free()
 	Preset.apply("high")
 
@@ -362,16 +358,16 @@ func _to_arc(at: Vector2, centre: Vector2, radius: float, band: float, from_deg:
 func _route_checks() -> void:
 	var local = JSON.parse_string(FileAccess.get_file_as_string(Dressing.ROUTES))
 	var tools := TraversalLine.load_routes()
-	check(local is Dictionary and local.get("pilots") is Dictionary, "the reach route file is a Dictionary of pilots: " + Dressing.ROUTES)
+	_t.check("the reach route file is a Dictionary of pilots: " + Dressing.ROUTES, local is Dictionary and local.get("pilots") is Dictionary)
 	if not local is Dictionary:
 		return
-	check(not Dressing.ROUTES.begins_with("res://tools/"), "the runtime route file is not under tools/")
+	_t.check("the runtime route file is not under tools/", not Dressing.ROUTES.begins_with("res://tools/"))
 	var same: bool = local.get("pilots", {}).size() == TraversalLine.PILOTS.size()
 	for pilot in TraversalLine.PILOTS:
 		same = same and local.get("pilots", {}).get(pilot, {}).get("waypoints") == tools.get("pilots", {}).get(pilot, {}).get("waypoints") \
 			and tools.get("pilots", {}).get(pilot, {}).get("waypoints", []).size() > 1
-	check(same, "reach_routes.json rows equal the matching rows of tools/traversal_lines.json")
+	_t.check("reach_routes.json rows equal the matching rows of tools/traversal_lines.json", same)
 	Dressing._route_warned = false
-	check(Dressing.pilot_rows(null).is_empty() and Dressing.pilot_rows("x").is_empty() and Dressing.pilot_rows([]).is_empty(), "a missing or non-Dictionary route file places no pilot keep-outs")
-	check(Dressing._route_warned, "and warns")
-	check(Dressing.pilot_rows(local).size() == TraversalLine.PILOTS.size(), "a good route file gives one keep-out row per pilot")
+	_t.check("a missing or non-Dictionary route file places no pilot keep-outs", Dressing.pilot_rows(null).is_empty() and Dressing.pilot_rows("x").is_empty() and Dressing.pilot_rows([]).is_empty())
+	_t.check("and warns", Dressing._route_warned)
+	_t.check("a good route file gives one keep-out row per pilot", Dressing.pilot_rows(local).size() == TraversalLine.PILOTS.size())

@@ -486,7 +486,7 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 func _on_died(at: Vector3, _scrap: int, enemy: Node3D, kind: String, family: String) -> void:
 	var special := SpecialCues.special_of(enemy)
 	if special != "":
-		special_moment(special, SpecialCues.break_moment(enemy), enemy, at)
+		special_moment(special, SpecialCues.break_moment(special, enemy), enemy, at)
 		return
 	var lifted := at + Vector3.UP * 0.8
 	fire(MOMENTS[family]["death"], lifted)

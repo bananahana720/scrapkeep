@@ -12,6 +12,7 @@ import {
   exitCode,
   loadSpecs,
   phraseError,
+  probeSeconds,
   stretchedSeconds,
 } from "./brief-check.mjs";
 
@@ -350,4 +351,23 @@ test("gap: true marks a deliberate hole for SPAN_HOLE only", () => {
   assert.equal(checkSpec(s).findings.filter((x) => x.code === "SPAN_HOLE").length, 1);
   s.sources[3].gap = true;
   assert.equal(checkSpec(s).findings.filter((x) => x.code === "SPAN_HOLE").length, 0);
+});
+
+test("a probe that never returns is stopped at its limit and reads as no length", () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), "brief-check-probe-"));
+  try {
+    const fifo = path.join(dir, "stall.wav");
+    const mk = spawnSync("mkfifo", [fifo], { encoding: "utf8" });
+    assert.equal(mk.status, 0, mk.stderr);
+    const start = performance.now();
+    const len = probeSeconds(fifo, { timeout: 300 });
+    const elapsed = performance.now() - start;
+    assert.equal(len, null);
+    assert.ok(
+      elapsed >= 250 && elapsed < 5000,
+      `expected probe timeout between 250 ms and 5000 ms, got ${elapsed.toFixed(1)} ms`,
+    );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

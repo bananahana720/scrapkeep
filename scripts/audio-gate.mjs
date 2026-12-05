@@ -20,16 +20,30 @@ export const SFX_BANK = "src/presentation/sfx_bank.gd";
 export const MUSIC_DIR = "assets/music_ace";
 export const STEM_HASHES = "STEMS.sha256";
 export const MANIFEST_LUFS_TOL = 0.3;
-const FFMPEG_LIMIT_MS = 60_000;
+export const FFMPEG_LIMIT_MS = 60_000;
 
-export const SPECIALS = ["foreman", "dispatcher", "splitter", "linker"];
-export function specialCues() {
-  return SPECIALS.flatMap((name) =>
-    (name === "splitter"
-      ? ["presence", "tell", "break_split", "break_clean", "spawn"]
-      : ["presence", "tell", "break", "spawn"]
-    ).map((part) => ({ id: `${name}_${part}`, type: "sound", group: "special" })),
-  );
+export function specialCues(
+  source = readFileSync(path.join(root, "sketches/core-loop/src/combat/special_cues.gd"), "utf8"),
+) {
+  const [presence, tell, spawn] = ["PRESENCE", "TELL", "SPAWN"].map((name) => {
+    const found = new RegExp(`^const ${name} := "([a-z_]+)"$`, "m").exec(source);
+    if (!found) throw new Error(`audio-gate: no const ${name} in special_cues.gd`);
+    return found[1];
+  });
+  const table = /^const SPECIALS := \{\n([\s\S]*?)\n\}$/m.exec(source)?.[1] ?? "";
+  const rows = table.split("\n").filter((line) => line.trim() !== "");
+  if (rows.length === 0) throw new Error("audio-gate: parsed 0 specials from special_cues.gd");
+  return rows.flatMap((line) => {
+    const row = /^\t"([a-z_]+)": \{"breaks": \[((?:"[a-z_]+"(?:, )?)+)\]\},?$/.exec(line);
+    if (!row)
+      throw new Error(`audio-gate: cannot read this SPECIALS row in special_cues.gd: ${line}`);
+    const breaks = [...row[2].matchAll(/"([a-z_]+)"/g)].map((m) => m[1]);
+    return [presence, tell, ...breaks, spawn].map((part) => ({
+      id: `${row[1]}_${part}`,
+      type: "sound",
+      group: "special",
+    }));
+  });
 }
 
 export const BOSS_SOUNDS = ["boss_arena_in", "boss_phase", "stinger_boss_defeated", "hype_drop"];
@@ -131,7 +145,7 @@ export function parseEbur128(stderr) {
   return { lufs: num(i), truePeak: num(p) };
 }
 
-function runFfmpeg(command, args, what, { timeout = FFMPEG_LIMIT_MS, ...options } = {}) {
+export function runFfmpeg(command, args, what, { timeout = FFMPEG_LIMIT_MS, ...options } = {}) {
   const out = spawnSync(command, args, { ...options, timeout, killSignal: "SIGKILL" });
   if (out.error?.code === "ETIMEDOUT")
     throw new Error(

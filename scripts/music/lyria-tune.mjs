@@ -896,16 +896,28 @@ print(json.dumps(report))
 `;
 }
 
-function runCommand(cmd, args, options = {}) {
+const COMMAND_LIMIT_MS = 10 * 60_000;
+const STAGE3_LIMIT_MS = 60 * 60_000;
+
+export function runCommand(cmd, args, { timeout = COMMAND_LIMIT_MS, ...options } = {}) {
   const res = spawnSync(cmd, args, {
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,
     ...options,
+    timeout,
+    killSignal: "SIGKILL",
   });
+  if (res.error?.code === "ETIMEDOUT") {
+    throw new Error(
+      `${cmd} ${args.join(" ")} passed its ${timeout / 1000} s limit and was stopped`,
+    );
+  }
   if (res.error) throw res.error;
   if (res.status !== 0) {
     const detail = [res.stderr, res.stdout].filter(Boolean).join("\n").trim();
-    throw new Error(`${cmd} ${args.join(" ")} failed (exit ${res.status}): ${detail}`);
+    throw new Error(
+      `${cmd} ${args.join(" ")} failed (exit ${res.status ?? res.signal}): ${detail}`,
+    );
   }
   return res.stdout;
 }
@@ -1325,7 +1337,7 @@ export function runPipeline(opts, deps = {}) {
         opts.sshHost,
         `${REMOTE_PYTHON} ${JSON.stringify(remoteScript)} ${JSON.stringify(remoteCfg)}`,
       ],
-      { env },
+      { env, timeout: STAGE3_LIMIT_MS },
     );
     const stage3 = JSON.parse(stage3Out.trim().split("\n").pop());
     writeFileSync(

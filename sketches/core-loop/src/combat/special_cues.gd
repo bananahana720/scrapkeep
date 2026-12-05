@@ -34,11 +34,12 @@ static func sound(special: String, moment: String) -> String:
 	return ""
 
 
-static func break_moment(enemy: Node) -> String:
-	var special := special_of(enemy)
+static func break_moment(special: String, enemy: Object) -> String:
+	if not SPECIALS.has(special):
+		return ""
 	if special == "splitter":
 		return "break_split" if rammed(enemy) else "break_clean"
-	return "break" if special != "" else ""
+	return "break"
 
 
 static func rammed(enemy: Object) -> bool:
