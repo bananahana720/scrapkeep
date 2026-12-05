@@ -5,11 +5,6 @@ const Warden := preload("res://src/combat/warden.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const ReactorDriver := preload("res://src/combat/warden_reactor.gd")
 
-# The meltdown Warden's slag lane is telegraphed: it appears at progress 0 on the pulse,
-# fills over SLAG_WARN before it burns, publishes windup then strike through
-# attack_phase, and the burn reads the lane node's contains(). Before SLAG_WARN passes a
-# ball standing in the lane takes nothing; a ball outside the lane never does.
-
 
 class FlowDouble extends RefCounted:
 	var row := {"warden_variant": "meltdown"}
@@ -134,7 +129,6 @@ func _check() -> void:
 	var home_at: Vector3 = _facts[0]["at"] if not _facts.is_empty() else Vector3(INF, INF, INF)
 	_report("no hook: windup is published at home", home_at.distance_to(warden.global_position) <= 0.05
 		and lane["from"].distance_to(warden.global_position) <= 0.05, "windup at %s, home %s" % [home_at, warden.global_position])
-	# A ball outside the lane takes nothing while it burns.
 	_place_ball(outside)
 	_hits.clear()
 	for i in 90:
@@ -146,8 +140,6 @@ func _check() -> void:
 	_check_flume_origin()
 
 
-# A flume reactor with its driver mounted: the lane origin is the pour channel from the first tick, so
-# the windup fact and its geometry read the pour channel, not home.
 func _check_flume_origin() -> void:
 	var fleet := preload("res://src/combat/fleet.gd").new()
 	var ctx := CtxDouble.new()

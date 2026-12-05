@@ -4,11 +4,6 @@ const Game := preload("res://src/game.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Roster := preload("res://src/combat/roster.gd")
 
-# Every family Warden names its own weak point (reactor core, swarm queen, mind lens) in
-# each place the open point is published or judged: family_point(), plating_for and
-# weak_points in a stagger, the judge's part for a contact in a stagger, and the
-# weak_point_opened a real stagger publishes on the bus.
-
 const WANT := {Roster.REACTOR: "core", Roster.SWARM: "queen", Roster.MIND: "lens"}
 
 var _game
@@ -48,7 +43,6 @@ func _run() -> void:
 	quit(0 if _failures == 0 else 1)
 
 
-# A Warden of one family on the fleet's bus, held out of play so only the test moves it.
 func _spawn(family: String, x: float) -> Node3D:
 	var warden := Warden.new()
 	_game.add_child(warden)
@@ -59,7 +53,6 @@ func _spawn(family: String, x: float) -> Node3D:
 
 
 func _check(family: String, warden: Node3D) -> void:
-	# Every check holds the Warden to the family's name, not to its own answer.
 	var point: String = WANT[family]
 	_report("%s point" % family, warden.family == family and warden.family_point() == point, "family %s names %s" % [warden.family, warden.family_point()])
 	warden._posture.staggered = true
@@ -86,7 +79,6 @@ func _check(family: String, warden: Node3D) -> void:
 	warden.queue_free()
 
 
-# BossContract.TARGET, as alpha_flow_run_test drives it: judged, applied, a shatter's damage taken.
 func _target_hit(warden) -> void:
 	var result: Dictionary = warden.judge_hit("slam", 9999.0, true, 3)
 	warden.on_struck("slam", String(result.get("part", "")), result)

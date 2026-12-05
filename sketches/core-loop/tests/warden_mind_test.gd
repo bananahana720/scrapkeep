@@ -6,22 +6,6 @@ const Habits := preload("res://src/combat/habits.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
-# KF4, the Mind's mechanisms (design-v3/wardens/mind.md sections 3, 4 and 8). A park Warden of
-# the mind kind ("harpoon_anchor": true, no "mount_driver") loads src/combat/warden_mind.gd
-# through warden.gd's per-kind hook, and the driver gives each mounting its one mechanism:
-# - under_island (stage 5): each pulse tilts the island 10 degrees toward the ball, so the hand
-#   swings 20 to 21 m away within 1.2 s and is home within 4 s of the pulse; a ball latched to a
-#   knuckle at the pulse is dragged and leaves the line when the swing stops (warden.gd's 1.2 s
-#   shrug delay) at 20 m/s or more across the ground; a stagger drops the lens 10 m (the
-#   knuckles ride the island, which sinks 2 m) and raises it when the stagger ends.
-# - spires (stage 6, choir): the hand leaves its perch every 8 s, at most 2 s late when a charge
-#   is in flight, and flies 3 s to the next perch; no charge starts in flight; the open seat is
-#   the current perch; a stagger in flight puts it on the bowl floor within 1 s and on a perch
-#   2 s after the stagger ends; the choir brace and choir_switch still fire.
-# Everything is counted in physics ticks. The Warden is stepped by hand (its _physics_process
-# called with the tick's delta) except for the latched throw, which needs the ball's real
-# physics and the real harpoon press.
-
 const DRIVER_PATH := "res://src/combat/warden_mind.gd"
 const TILT_DEGREES := 10.0
 const SWING_BAND := Vector2(20.0, 21.0)
@@ -35,9 +19,6 @@ const LATE_MAX := 2.0
 const FLIGHT_S := 3.0
 const KNOCK_S := 1.0
 const CLIMB_S := 2.0
-# Knuckle hardpoints off the shared clamp's collider, as a mounting row places them (KF8 owns
-# the real offsets): a ball hanging 6 m under one must not touch the body, since any touch
-# rebounds the ball and cuts the line (warden_anchor_test.gd does the same with its piers).
 const KNUCKLES := [Vector3(14.0, 10.0, 0.0), Vector3(-14.0, 10.0, 0.0), Vector3(0.0, 10.0, -14.0)]
 
 var t := T.new("warden_mind_test")
@@ -87,7 +68,6 @@ func _run() -> void:
 			_ends.append(cause))
 	_clear_enemies()
 	await _throw()
-	# Frozen, the ball's teleport lands at once, so the hand-stepped Warden sees it.
 	_player.body().freeze = true
 	_hook()
 	_tilt()
@@ -106,7 +86,6 @@ func _clear_enemies() -> void:
 			enemy.queue_free()
 
 
-# A park-style mind Warden, as the park loader builds one: an anchor with no named driver.
 func _spawn(stage: int, variant: String, offset: Vector3, extra := {}) -> Node3D:
 	var at: Vector3 = _site() + offset
 	var warden = WardenScript.new()
@@ -125,7 +104,6 @@ func _site() -> Vector3:
 	return Vector3(spawn.x + 60.0, 0.0, spawn.z + 60.0)
 
 
-# One physics tick of the Warden, by hand.
 func _step(warden: Node3D, count := 1, ball_at = null) -> void:
 	for i in count:
 		if ball_at is Callable:
@@ -147,8 +125,6 @@ func _matched_force(warden: Node3D) -> float:
 	return force
 
 
-# The bar is filled to just under full (the stepped Warden shares one engine frame, and the
-# posture rule counts one contact gain per frame), then one matched ram staggers it.
 func _stagger(warden: Node3D) -> bool:
 	if not warden.staggered():
 		warden._posture.posture = warden._posture.FULL - 1.0
@@ -164,8 +140,6 @@ func _driver_ok(warden: Node3D, label: String) -> bool:
 	return ok
 
 
-# The hook: a park mind Warden of either mounting gets the kind's driver; one that is not an
-# anchor (the authored arenas' kind) gets none.
 func _hook() -> void:
 	var island := _spawn(5, "", Vector3.ZERO)
 	var spires := _spawn(6, "choir", Vector3(200.0, 0.0, 0.0))
@@ -186,7 +160,6 @@ func _hook() -> void:
 	arena.queue_free()
 
 
-# The pendulum tilt: one pulse, then the swing out and back.
 func _tilt() -> void:
 	var warden := _spawn(5, "", Vector3.ZERO)
 	if not _driver_ok(warden, "under_island: the tilt"):
@@ -234,15 +207,12 @@ func _tilt() -> void:
 	warden.queue_free()
 
 
-# The grip falters on a stagger: the lens drops 10 m, the knuckles ride the island down 2 m,
-# and both return when the stagger ends.
 func _falter() -> void:
 	var warden := _spawn(5, "", Vector3(0.0, 0.0, 120.0))
 	if not _driver_ok(warden, "under_island: the grip falter"):
 		warden.queue_free()
 		return
 	var driver = warden.mount_driver
-	# Mounted: the hand hangs 20 m over its floor, as under the island (28 m in the park).
 	warden.home += Vector3.UP * 20.0
 	var far := func(): return warden.home + Vector3(80.0, 0.0, 0.0)
 	_step(warden, 5, far)
@@ -268,8 +238,6 @@ func _falter() -> void:
 		"stagger closed after %d ticks, lens %.3f m off, knuckle %.3f m off" % [guard, back,
 			warden.hardpoint_at(0).distance_to(knuckle0)])
 	warden.queue_free()
-	# A hand still standing on the ground (the alpha table before KD5 hangs it) keeps its open
-	# lens above the ground, in reach.
 	var grounded := _spawn(5, "", Vector3(0.0, 0.0, 160.0))
 	var near := func(): return grounded.home + Vector3(80.0, 0.0, 0.0)
 	_step(grounded, 5, near)
@@ -295,8 +263,6 @@ func _held(warden: Node3D) -> bool:
 	return kit.hooked and kit.on_body and kit.anchor_body == warden
 
 
-# A ball latched to a knuckle at the pulse rides the swing and is thrown when it stops. Real
-# physics, the real harpoon press (the lock bites the knuckle facing the ball), the key held.
 func _throw() -> void:
 	var warden := _spawn(5, "", Vector3(0.0, 0.0, 40.0))
 	if not _driver_ok(warden, "under_island: the throw"):
@@ -371,8 +337,6 @@ func _perch_of(driver, offset: Vector3) -> int:
 	return best if best_d < 0.05 else -1
 
 
-# The choir flight over 34 s: takeoffs, flights, charges, and one charge forced to straddle the
-# perch clock so the takeoff waits for its pulse.
 func _flight() -> void:
 	var warden := _spawn(6, "choir", Vector3(0.0, 0.0, 300.0))
 	if not _driver_ok(warden, "spires: the flight"):
@@ -399,8 +363,6 @@ func _flight() -> void:
 			warden.set_pulse_clock(warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH)
 			forced = true
 		_step(warden, 1, under)
-		# The mounting steps before the pulse in a tick, so the phase after the tick is the one
-		# the charge was allowed or refused in.
 		if warden.is_charging() and not was_charging:
 			charges += 1
 			if driver.flying():
@@ -448,8 +410,6 @@ func _flight() -> void:
 	warden.queue_free()
 
 
-# A stagger on a perch: the hand stays, the open seat is that perch, the brace reads the habit,
-# and a strike of another kind is the choir_switch.
 func _perch_stagger() -> void:
 	var warden := _spawn(6, "choir", Vector3(300.0, 0.0, 300.0))
 	if not _driver_ok(warden, "spires: the perch stagger"):
@@ -458,7 +418,6 @@ func _perch_stagger() -> void:
 	var driver = warden.mount_driver
 	warden.home += Vector3.UP * 80.0
 	var under := func(): return warden.global_position + Vector3(60.0, 0.0, 0.0)
-	# Fly once, so the seat is checked on a perch other than the first.
 	var guard := 0
 	while (int(driver.perch) == 0 or driver.phase != "perched") and guard < _ticks(14.0):
 		_step(warden, 1, under)
@@ -495,14 +454,11 @@ func _perch_stagger() -> void:
 	warden.queue_free()
 
 
-# A stagger in flight knocks the hand onto the bowl floor within 1 s; it climbs back onto a
-# perch 2 s after the stagger ends.
 func _knock_down() -> void:
 	var warden := _spawn(6, "choir", Vector3(-300.0, 0.0, 300.0))
 	if not _driver_ok(warden, "spires: the knock-down"):
 		warden.queue_free()
 		return
-	# Mounted high over its bowl, so the 30 m fall to the floor stays above the ground.
 	warden.home += Vector3.UP * 80.0
 	var driver = warden.mount_driver
 	var far := func(): return warden.home + Vector3(0.0, 0.0, 200.0)

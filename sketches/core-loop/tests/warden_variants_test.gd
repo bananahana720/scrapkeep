@@ -4,13 +4,6 @@ const Game := preload("res://src/game.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const Roster := preload("res://src/combat/roster.gd")
 
-# A stage row's "warden_variant" reaches the Warden through fleet.dress and changes one
-# thing per family: meltdown leaves slag lanes and a longer core window, brood racks a
-# lamp_swarm when one is built, choir moves the open lens and braces in a stagger. An
-# empty variant changes nothing. Every Warden is built from the spec fleet.dress returns
-# for a stage row carrying the variant, so a dress that drops the key fails every
-# variant check.
-
 
 class FlowDouble extends RefCounted:
 	var row := {}
@@ -83,7 +76,6 @@ func _fleet(variant: String) -> FleetDouble:
 	return fleet
 
 
-# A Warden held out of play, set up with the spec the fleet dresses for this row.
 func _spawn(family: String, fleet: FleetDouble) -> Node3D:
 	var warden := Warden.new()
 	_game.add_child(warden)

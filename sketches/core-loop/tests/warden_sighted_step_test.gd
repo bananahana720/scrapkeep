@@ -4,11 +4,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
-# warden_sighted through flow's real physics_step (follow-up from #438, whose tests call
-# _read_sighting directly): with the ball held beyond SIGHT_SHARE ring radii nothing fires; at
-# 2.5 radii, outside the ring, the game's own frames fire warden_sighted once for the stage and
-# never warden_engaged; staying there does not fire it again.
-
 var _t := T.new("warden_sighted_step_test")
 var _game
 var _player

@@ -1,5 +1,4 @@
 extends SceneTree
-# KF0 2026-10-10: the striped mantles (meltdown, brood) now sit on stages 2 and 4.
 
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const WardenDress := preload("res://src/presentation/warden_dress.gd")

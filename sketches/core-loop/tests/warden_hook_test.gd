@@ -5,17 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const WardenScript := preload("res://src/combat/warden.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The per-kind hook (warden.gd header, "The per-kind hook"; KF1, widened for KF2 to KF4 on
-# 28fe659). A recording driver rides a park-style Warden (spec "harpoon_anchor": true and a
-# "mount_driver") in a stepped headless fight on the alpha table's stage 1, through real
-# physics: step runs every physics tick; charge_allowed false lets the pulse clock run and
-# starts no charge until it answers true; on_charge and on_pulse fire once per cycle, the
-# pulse reporting lifted while the ball sits in the reach ring; on_stagger fires open, then
-# closed; on_chunk_lost fires with the chunks left when the drop finisher (a haul onto the
-# staggered Warden) shatters one. A driver with mount_offset alone still fights, and a
-# Warden that is no harpoon anchor loads no kind driver file.
-
-# Where the test's Wardens stand from the stage's own Warden, so their rings never overlap.
 const AWAY := Vector3(70.0, 0.0, 70.0)
 const BALL_OUT := Vector3(10.0, 1.2, 0.0)
 const PIER_UP := Vector3(0.0, 12.0, 0.0)
@@ -52,7 +41,6 @@ class Recorder:
 		chunks.append(left)
 
 
-# The least a driver may answer.
 class Bare:
 	func mount_offset(_warden, _clock: float) -> Vector3:
 		return Vector3.ZERO
@@ -130,7 +118,6 @@ func _sit_ball(warden: Node3D) -> void:
 	_player.reset_to(_ball_spot(warden))
 
 
-# The stage's ground slopes, so a resting ball can roll out of reach: put it back once it strays.
 func _hold_ball(warden: Node3D) -> void:
 	var ball: Vector3 = _player.ball_position()
 	var spot := _ball_spot(warden)
@@ -160,11 +147,9 @@ func _recorded() -> void:
 	_t.check("a park Warden keeps the spec's driver", warden.mount_driver == rec, "driver %s" % warden.mount_driver)
 	_sit_ball(warden)
 	await _frames(2)
-	# step, every physics tick.
 	var before := rec.steps
 	await _frames(90)
 	_t.eq("step runs every physics tick (90 frames)", rec.steps - before, 90)
-	# charge_allowed false: the pulse clock runs, no charge starts.
 	rec.allow = false
 	warden.set_pulse_clock(0.0)
 	rec.charges.clear()
@@ -180,10 +165,8 @@ func _recorded() -> void:
 	_t.check("the charge starts on the first tick charge_allowed answers true", rec.charges.size() == 1
 			and int(rec.charges[0][0]) - gated_at <= 1 and is_equal_approx(float(rec.charges[0][1]), warden.PULSE_TELEGRAPH),
 		"charges %s, released at frame %d" % [rec.charges, gated_at])
-	# Two full cycles: one charge and one pulse each, lifted while the ball is in the reach ring.
 	rec.charges.clear()
 	rec.pulses.clear()
-	# From the charge's start: a pulse 2 s in and one a stage cycle later (world 1 runs its Wardens 0.85 fast).
 	for i in _seconds(2.0 * warden.pulse_cycle(warden.stage) + 0.5):
 		_hold_ball(warden)
 		await physics_frame
@@ -191,7 +174,6 @@ func _recorded() -> void:
 	_t.check("on_pulse fires once per pulse, lifted in the reach ring", rec.pulses.size() == 2 and lifted,
 		"pulses %s, ball %s from the Warden" % [rec.pulses, _player.ball_position() - warden.global_position])
 	_t.check("on_charge fires once per cycle", rec.charges.size() == 2, "charges %s" % [rec.charges])
-	# The stagger opens, then closes.
 	rec.staggers.clear()
 	var opened := await _stagger(warden)
 	await _frames(1)
@@ -199,7 +181,6 @@ func _recorded() -> void:
 	await _frames(_seconds(warden.stagger_left() + 0.3))
 	_t.check("on_stagger fires open then closed", opened and open_seen == [true] and rec.staggers == [true, false],
 		"staggered %s, at the open %s, after %s" % [opened, open_seen, rec.staggers])
-	# The drop finisher: a haul onto the staggered Warden shatters a chunk.
 	rec.chunks.clear()
 	var chunks_before: int = warden.chunks_left()
 	var dropped := await _drop(warden)
@@ -218,8 +199,6 @@ func _aim_at(point: Vector3) -> void:
 	cam.pitch = clampf(asin(d.y), -1.25, 0.55)
 
 
-# warden_anchor_test's finisher: latch above the open core from a pier-hung hardpoint, hold,
-# then Ctrl hauls; the smash removes a chunk.
 func _drop(warden: Node3D) -> bool:
 	if not await _stagger(warden):
 		return false
@@ -250,7 +229,6 @@ func _drop(warden: Node3D) -> bool:
 	return _smashed == 1
 
 
-# A driver that answers mount_offset alone: the Warden charges, pulses, staggers and closes.
 func _bare() -> void:
 	var warden := _spawn({"harpoon_anchor": true, "mount_driver": Bare.new()}, AWAY)
 	_sit_ball(warden)
@@ -266,8 +244,6 @@ func _bare() -> void:
 	await _frames(2)
 
 
-# No harpoon_anchor flag, no kind file: the authored arenas' Wardens keep no driver. With the
-# flag and no mount_driver, the reactor Warden loads warden_reactor.gd when it exists.
 func _no_anchor() -> void:
 	var plain := _spawn({}, AWAY)
 	var anchored := _spawn({"harpoon_anchor": true}, AWAY + Vector3(40.0, 0.0, 0.0))

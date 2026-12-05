@@ -5,13 +5,6 @@ const Display := preload("res://src/presentation/display.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Wide picture (Andrew approved option B, 10 Nov 2026): on a screen wider than 16:9 the picture fills
-# it, on by default, with a Display row "Wide picture: on / off" that brings back today's bars.
-# Checked here: the default, the row, the save round trip; that only a played game's window fills
-# (a headless window is not 16:9, so filling there would move every test's HUD and widen every
-# bot's view) and that --wide beats both; and what "fill" does on the ultrawide's shape (a
-# 3440x1440 window shows a 2150x900 picture, against 1600x900 with bars).
-
 var _t := T.new("wide_picture_test")
 var _game
 var _step := 0
@@ -61,9 +54,6 @@ func _run() -> void:
 	_t.check("WP-3 a test or headless window never fills on the wish", not Display.wide_fills(true, false, [], ultra), "")
 	_t.check("WP-3 --wide=1 fills anywhere, --wide=0 keeps the bars", Display.wide_fills(false, false, ["--wide=1"], ultra) and not Display.wide_fills(true, true, ["--wide=0"], ultra), "")
 	_t.check("WP-3 a 16:9 or 16:10 window keeps (expand there would narrow the view)", not Display.wide_fills(true, true, [], Vector2i(2560, 1440)) and not Display.wide_fills(true, true, ["--wide=1"], Vector2i(1280, 800)), "")
-	# The root itself, under --wide's override path: the game's own call sets the window's aspect,
-	# and a resize to 16:9 is read again.
-	# The game reads every resize (its own call is checked last): these raw window checks go unheard.
 	if root.size_changed.is_connected(_game.display._fit_picture):
 		root.size_changed.disconnect(_game.display._fit_picture)
 	var was := root.size
@@ -73,7 +63,6 @@ func _run() -> void:
 	_t.check("WP-3 the root fills on the ultrawide", root.content_scale_aspect == Window.CONTENT_SCALE_ASPECT_EXPAND, "")
 	root.size = was
 
-	# The ultrawide's shape: a 3440x1440 window over the 1600x900 base picture.
 	root.size = Vector2i(3440, 1440)
 	root.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
 	var kept := root.get_visible_rect().size

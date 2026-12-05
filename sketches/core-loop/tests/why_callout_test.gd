@@ -11,16 +11,6 @@ const Icons := preload("res://src/ui/icons.gd")
 const Parts := preload("res://src/build/parts.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 
-# The callout that shows why a synergy fired, through the real game on the slice table. Every
-# CAUSE_ROWS id is fired and must draw a callout in its row's shape and colour with its two
-# callout parts' icons and a name; it runs 0.9 s; the name shows on a profile's first three
-# firings, the callout's three words after; a wave 11 callout (Tesla Pylon's Live Line) draws
-# two registered icons that resolve to textures;
-# one callout per row per 4 s, one on screen in a fight and two when calm, and a firing over
-# a limit still pulses the body; arming links two glyphs at the ball with no banner and
-# the discovery burst and ring are gone; a discovery card raised in a fight waits for 3 s of
-# calm; and the callout takes every colour from EventKinds. Clocks are stepped by hand.
-
 const DT := 1.0 / 60.0
 const AT := Vector3(0.0, 5.0, -8.0)
 const SCREEN := Vector2(1600.0, 900.0)
@@ -64,14 +54,11 @@ func _fresh() -> void:
 	_why._calm_left = 0.0
 
 
-# The card's gate is the screen's quiet clock (screen_busy.gd, wave 36): it is stepped by hand with the
-# banner, so "3 s of calm" is counted on the same clock as before.
 func _card_step() -> void:
 	_game.ctx.screen_busy.step(DT)
 	_banner._process(DT)
 
 
-# The quiet clock already past the finds' hold, as the old banner clock set to zero was.
 func _card_calm() -> void:
 	_game.ctx.screen_busy.step(ScreenBusy.FIND_HOLD)
 
@@ -178,7 +165,6 @@ func _run() -> void:
 	_check("WY2-4 damage is a fight", _why.fight() and _why.callouts().size() == 1, "after a hit two rows drew %d callout" % _why.callouts().size())
 
 	_fresh()
-	# Let the cleared callouts leave the tree, so the counted one keeps the node name "Callout".
 	await process_frame
 	_why.profile.glyph_uses.erase(WhyCallout.USE_PREFIX + "pinwheel")
 	events.cause_fired.emit("pinwheel", null, AT)
@@ -276,7 +262,6 @@ func _run() -> void:
 	_banner.dismiss(true)
 	_check("WY2-6 screens clear it", held_for_screen and _banner.queued() == 0 and not _banner.held(), "a held card (%s) is dropped by dismiss: %d queued" % [held_for_screen, _banner.queued()])
 
-	# A retry rewinds the stage: a held card goes without being marked seen.
 	_banner.dismiss(true)
 	_card_calm()
 	events.player_hit.emit(1.0, "test")
@@ -298,7 +283,6 @@ func _run() -> void:
 	_check("WY2 a new stage is not a retry", _banner.held(), "a first entry to a stage left the held card (%s)" % _banner.held())
 	_banner.dismiss(true)
 
-	# A held card never shows while the tree is paused.
 	_card_calm()
 	paused = true
 	_banner.show_discovery("Paused one", "build", "line", "New synergy", "wy2_pause")
@@ -311,7 +295,6 @@ func _run() -> void:
 		"after 4 s of paused calm the card was held and unseen (%s); one frame after unpausing it showed (%s)" % [held_paused, _banner.showing()])
 	_banner.dismiss(true)
 
-	# One definition of calm: the callout's fight and the card's calm read the same fact.
 	_card_calm()
 	_fresh()
 	var live_threat := _threat()

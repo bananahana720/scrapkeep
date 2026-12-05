@@ -10,20 +10,12 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 const T := preload("res://tests/support/t.gd")
 
-# A posture Warden is heard (LEGIBILITY section 4), on the slice table and driven through
-# combat.strike(); the cue log, not speakers:
-#   B3-3  four hits that cross the guard's marks play four rising pitches, the phrase's
-#         notes in the live key; the stagger plays the chord once; a shatter plays its sound
-#         and the low hit once each; two seconds of drain play nothing; a charge cue playing
-#         when the stagger begins is stopped on that tick, and another enemy's charge cue is not. A glance keeps its clank.
-
 const SliceDefs := preload("res://src/core/slice_defs.gd")
 const PLATING: float = SliceDefs.DEFS[0]["warden_plating"]
 const CURVE: float = SliceDefs.DEFS[0]["posture"]["curve"]
 const FIGHT_SOUNDS := ["hit_thwack", "boss_weak_hit", "shatter", "chunk_low", "clank"]
 
 var _t := T.new("warden_posture_sound_test")
-# F6 2026-10-04: the plating Warden case is gone; every hit sound here is posture.
 
 var _game
 var _audio
@@ -69,7 +61,6 @@ func _fast_force() -> float:
 	return force
 
 
-# A strike with the cue gaps cleared, so the wall-clock gap never decides what plays.
 func _hit(kind: String, force: float) -> void:
 	_audio._last_start.clear()
 	_combat.strike(_warden, kind, force)
@@ -134,7 +125,6 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-# Hits at guard 0, 30, 55 and 80 cross the marks at 25, 50 and 75.
 func _climb() -> void:
 	_audio.cue_log.clear()
 	var guards: Array = []
@@ -165,13 +155,11 @@ func _glance() -> void:
 	_audio._last_start.clear()
 	_combat.strike(_warden, "runner", 5.0)
 	var clanks := _pitches("clank")
-	# The base formula at full integrity (ladder rung 0), not the ladder the code computes.
 	_t.check("the Warden is at full integrity", is_equal_approx(float(_game.ctx.spawner.integrity_of(_warden)), 1.0))
 	var want: float = Harmony.ratio(lerpf(-7.0, 0.0, 5.0 / PLATING)) * Harmony.ratio(Harmony.pentatonic_step(0)) * _key()
 	_t.check("a glance keeps today's clank", clanks.size() == 1 and is_equal_approx(clanks[0], want), "clanks %s, want %.3f" % [clanks, want])
 
 
-# The guard drains for two seconds and nothing sounds.
 func _drain() -> void:
 	await _seconds(BossPosture.DRAIN_DELAY + 0.3)
 	var before: float = _warden.posture()
@@ -181,7 +169,6 @@ func _drain() -> void:
 	_t.eq("two seconds of drain play nothing", _fight_cues().size(), 0)
 
 
-# A charge cue playing when the stagger begins is stopped on that tick.
 func _stagger() -> void:
 	_player.reset_to(_ground(58.0))
 	await _seconds(0.5)
@@ -212,12 +199,9 @@ func _stagger() -> void:
 	_t.eq("the chord does not repeat while it stands open", _entries(String(EventKinds.state_row("open")["sound"])).size(), 1)
 
 
-# A fast ram into the open core shatters the chunk: its row's sound over the low hit, once each.
 func _shatter() -> void:
 	_audio.cue_log.clear()
 	_audio._last_start.clear()
-	# The slice row's rams do not shatter; this check is about the shatter's sound, so the rule
-	# on this Warden is told they do, as the default rule has it.
 	_warden._posture.ram_shatters = true
 	_combat.strike(_warden, "ram", _fast_force())
 	await _frames(2)
@@ -230,7 +214,6 @@ func _shatter() -> void:
 	_t.eq("nothing repeats", _entries(row).size() + _entries("chunk_low").size(), 2)
 
 
-# Another enemy's charge cue survives a Warden stagger: only a charge the Warden owns is cut.
 func _foreign_charge() -> void:
 	await _seconds(BossPosture.STAGGER_SECONDS + 0.5)
 	_player.reset_to(_ground(58.0))
@@ -248,7 +231,6 @@ func _foreign_charge() -> void:
 	_t.eq("the other enemy's charge cue was not stopped", _entries(charge, "stop").size(), 0)
 
 
-# Another enemy's eruption does not end the Warden's own charge: the next stagger still cuts it.
 func _foreign_eruption() -> void:
 	await _seconds(BossPosture.STAGGER_SECONDS + 0.5)
 	_player.reset_to(_ground(58.0))

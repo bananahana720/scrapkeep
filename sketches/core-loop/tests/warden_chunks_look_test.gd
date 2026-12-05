@@ -7,11 +7,6 @@ const Palette := preload("res://src/core/palette.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
-# WM: real harpoon contacts on a live slice Warden remove its four armour segments.
-# All waits are physics frames. The fourth copy must survive the Warden's own deletion.
-# The default table, retries, stages and a fresh run are exercised through real flow.
-
-# F6 2026-10-04: the legacy plating cases are gone; the double table still runs posture.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		if table.is_empty():
@@ -162,7 +157,6 @@ func _flight(rec: Dictionary, index: int) -> void:
 	_t.check("freed copy leaves no physics callback", not physics_frame.is_connected(_hook._step_warden_fragments))
 
 
-# Two segments broken inside one flight: each copy flies and frees by itself.
 func _two_at_once() -> void:
 	var rec: Dictionary = _hook.warden_of(_warden)
 	_hook._throw_warden_segment(rec, 0)
@@ -208,7 +202,6 @@ func _shatters() -> void:
 		await _fill()
 		_core(rec, true, "before shatter %d" % (i + 1))
 		await _smash()
-		# The final Warden may already be gone; the record and detached copy remain measurable.
 		if is_instance_valid(_warden):
 			_t.eq("real contact removed exactly one chunk", _warden.chunks_left(), 3 - i)
 			_segments(rec, _warden.chunks_left(), "shatter %d" % (i + 1))

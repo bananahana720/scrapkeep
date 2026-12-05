@@ -5,14 +5,6 @@ const MindHand := preload("res://src/combat/mind_hand.gd")
 const Hazard := preload("res://src/combat/hazard.gd")
 const Habits := preload("res://src/combat/habits.gd")
 
-# The Mind hand's brace is a bounded counter (DESIGN-V2 section 10): the warn is at least
-# Hazard.MIN_WARN and shorter than the brace it precedes; the lens opens once per commit,
-# only when the brace goes live; a braced verb meets plating * BRACE_MULT, so it still
-# deals 1/BRACE_MULT of its damage, never nothing; any other verb meets the plating; the
-# habit is one verb, cleared when the brace ends. Two commits in one run.
-
-# Pinned at 1.6, the as-built value. The plan named 1.4; which one ships is an open owner
-# question, so a change here is a decision, not a tune.
 const PINNED_BRACE_MULT := 1.6
 const COMMITS := 2
 
@@ -141,7 +133,6 @@ func _spawn_hand() -> Node3D:
 	return hand
 
 
-# The bus facts play publishes when the player rams.
 func _feed(times: int) -> void:
 	for i in times:
 		_game.events.enemy_struck.emit(null, "ram", 20.0)

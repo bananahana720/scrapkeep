@@ -13,19 +13,8 @@ const SpeedTier := preload("res://src/core/speed_tier.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The Waking fought floor by floor on the default table: world two's arena entered through
-# flow's seams, its Warden struck through the module harness's TARGET hit, paced so each
-# shattered chunk's floor drop finishes before the next hit. Each floor is telegraphed, then
-# drops, highest first; the ground under the Warden falls a tier per drop and ends at the pit,
-# the Warden is re-seated each time, the music's phase climbs, the objective names each
-# floor, and the fourth chunk is the win.
-#
-# Evidence limit: hits are TARGET calls, not ball contacts, and the pacing is the test's own:
-# it stops hitting for one floor drop after every shatter.
-
 const FIGHT_CAP := 90 * 60
 const STATE_FRAMES := 90 * 10
-# Frames the test holds its hits after a shatter: the drop's warning plus a margin.
 const REST_FRAMES := int(Waking.FLOOR_WARN * 90.0) + 30
 const LEAD_FRAMES := Waking.FLOOR_WARN * 90.0 * 0.9
 
@@ -41,9 +30,6 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	# This test pins the floor drops, not the fight's length. The fight's PHASE_MIN_SECONDS hold
-	# (waking.gd, tests/boss_phase_hold_test.gd) stretches a smash-every-frame fight past the 90 s cap and
-	# an idle pilot dies in it, so the hold is multiplied out here.
 	ChallengeDials.set_overrides({"waking.phase_min_by_phase": [0.0, 0.0, 0.0, 0.0]})
 	while _game.flow == null:
 		await physics_frame
@@ -117,7 +103,6 @@ func _walk() -> void:
 	_t.check("defeated within the cap", seen.defeated == 1 and not Harness._alive(Harness.target(mod)),
 			"%d frames of %d, boss_defeated %d" % [frames, FIGHT_CAP, seen.defeated])
 
-	# The Waking's own attacks telegraph on the same signal (waking_attacks.gd); the floors are these.
 	telegraphs = telegraphs.filter(func(t): return String(t[0]).begins_with("waking_floor_"))
 	var ids: Array = telegraphs.map(func(t): return t[0])
 	_t.eq("floors dropped in order", ids, ["waking_floor_1", "waking_floor_2", "waking_floor_3"])

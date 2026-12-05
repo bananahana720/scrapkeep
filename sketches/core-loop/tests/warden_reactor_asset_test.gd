@@ -1,14 +1,5 @@
 extends SceneTree
 
-# KF5 (wave 13): the reactor relic's own body, warden_reactor.glb, built by
-# tools/blender/warden_reactor.py from design-v3/wardens/reactor.md sections 1 and 5.
-# Loads the GLB through the import and fails loud when it is missing. Checks every
-# section 5 clip by name and length (within 0.05 s) and that each clip moves the nodes
-# its row names; final_quiet darkens the seams one by one; the collider rule on the
-# rest-pose mesh (below 2 m nothing passes the 2.8 m radius, above it nothing passes
-# 3.8 m, the collider plus 1 m); the weak point (the core) where warden_kit.gd's
-# point_offset puts it; the budget row read from the folded registry; no light node.
-
 const WardenKit := preload("res://src/combat/warden_kit.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
@@ -19,7 +10,6 @@ const ID := "warden_reactor"
 const LOW := 2.0
 const REACH := 1.0
 const EPS := 0.001
-# design-v3/wardens/reactor.md section 5: clip -> [length s, nodes it must move].
 const CLIPS := {
 	"idle": [4.0, ["Stack0", "Stack1", "Stack2", "SeamV0", "SeamV1", "SeamV2", "SeamV3"]],
 	"pulse_warn": [2.0, ["Stack0", "Stack1", "Stack2", "SeamV0", "CageL", "CageR"]],
@@ -81,7 +71,6 @@ func check_lights(body: Node3D) -> void:
 
 
 func check_ram_materials(body: Node3D) -> void:
-	# KF7d round 4: six checks cover the runtime paint and the shipped ram slots.
 	var hero := HeroAssets.new()
 	var hydraulic: StandardMaterial3D = hero.material("hydraulic") if HeroAssets.SLOTS.has("hydraulic") else null
 	check("hydraulic runtime material exists", hydraulic != null)

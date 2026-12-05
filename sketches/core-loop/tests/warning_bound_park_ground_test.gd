@@ -1,13 +1,5 @@
 extends SceneTree
 
-# The cached warning box on the REAL park ground (lighting L7, #297). The box takes its y range
-# from the meshes the painter built (WarningBound), so marks that draw later on ground the build
-# did not sample (a fill ring's inner edge, a sweep's spoke, chevrons, a lane's run strip) must
-# still land inside it where the ground is steep. This builds the park table's terrain
-# (Terrain.new(ParkDefs), what the game launches), picks spots on each stage by relief, places
-# every telegraph and hazard form there, steps them through progress and age, and holds the box
-# to the merged meshes (a hazard's box grows with its repaints; only a driven telegraph is built whole). Spots: the steepest by local relief (separated), a few fixed-stride
-# ones and the spawn. Prints the worst slack per form. No wall-clock reads.
 const T := preload("res://tests/support/t.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
@@ -19,10 +11,7 @@ const ParkDefs := preload("res://src/core/park_defs.gd")
 
 const TOLERANCE := 1.0e-3
 const STAGES := [2, 4, 5, 6]
-# The planted control runs the hazards on these stages with the read-time merge switched off.
 const CONTROL_STAGES := [2, 4]
-# A spot's relief is the height range over its 3 x 3 neighbourhood at SCAN_STEP_M, the heightfield's
-# cell (terrain.gd STEP) doubled, so a spot with a cliff in reach scores high.
 const SCAN_STEP_M := 4.0
 const SCAN_HALF_M := 180.0
 const STEEPEST := 3
@@ -34,7 +23,6 @@ var _world: Node3D
 var _terrain
 var _worst := {}
 var _cases := 0
-# The control pass: hazards only, WarningBound.test_skip_hazard_merge on, misses counted not failed.
 var _control := false
 var _misses := 0
 
@@ -44,7 +32,6 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	# The terrain's Terrain3D nodes look for an active camera and log an error without one.
 	var camera := Camera3D.new()
 	root.add_child(camera)
 	camera.current = true
@@ -54,8 +41,6 @@ func _run() -> void:
 	_terrain.build(holder)
 	_world = Node3D.new()
 	root.add_child(_world)
-	# Control: with the hazards' read-time merge off, the same real-ground hazards must miss
-	# somewhere, or the pass below proves nothing (the merge reads the meshes it is compared to).
 	_control = true
 	WarningBound.test_skip_hazard_merge = true
 	for stage in CONTROL_STAGES:
@@ -86,8 +71,6 @@ func _height(x: float, z: float) -> float:
 	return _terrain.height(x, z)
 
 
-# [x, z, relief, label] spots: the steepest by relief at least SPACING_M apart, fixed-stride
-# ones, and the stage spawn.
 func _spots(stage: int) -> Array:
 	var scored: Array = []
 	var x := -SCAN_HALF_M
