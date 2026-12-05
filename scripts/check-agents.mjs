@@ -567,7 +567,15 @@ async function checkScriptTokens(findings, root) {
 async function checkClaudeSettings(findings, root) {
   const rel = ".claude/settings.json";
   const abs = path.join(root, rel);
-  if (!(await exists(abs))) return;
+  if (!(await exists(abs))) {
+    findings.fail(
+      "settings",
+      rel,
+      0,
+      "missing; it registers pstack@cursor-plugins and holds the permissions.deny rules (ruling er)",
+    );
+    return;
+  }
   let parsed;
   try {
     parsed = JSON.parse(await readNormalized(abs));

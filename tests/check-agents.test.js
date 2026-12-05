@@ -9,6 +9,27 @@ import { fileURLToPath } from "node:url";
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const script = path.join(root, "scripts/check-agents.mjs");
 
+const DENY = [
+  "Bash(git push --force*)",
+  "Bash(git push -f*)",
+  "Bash(git push * --force*)",
+  "Bash(git push * -f*)",
+  "Bash(git push * +*)",
+  "Bash(npm publish*)",
+  "Bash(gh repo *)",
+  "Bash(gh api *)",
+  "Bash(*/gh repo *)",
+  "Bash(*/gh api *)",
+];
+
+const VALID_SETTINGS = {
+  extraKnownMarketplaces: {
+    "cursor-plugins": { source: { source: "github", repo: "cursor/plugins" } },
+  },
+  enabledPlugins: { "pstack@cursor-plugins": true },
+  permissions: { deny: DENY },
+};
+
 async function buildCleanRepo(tmp) {
   const repo = path.join(tmp, "repo");
   await mkdir(path.join(repo, ".agents/agents"), { recursive: true });
@@ -50,6 +71,7 @@ async function buildCleanRepo(tmp) {
     path.join(repo, ".agents/skills/demo/scripts/flow.py"),
     "res = await agent('hi', schema={'type': 'string'})\n",
   );
+  await writeFile(path.join(repo, ".claude/settings.json"), JSON.stringify(VALID_SETTINGS));
   return repo;
 }
 
@@ -245,22 +267,19 @@ test("catches hardcoded flash/pro model pins in .agents/skills/*/scripts/*.py", 
   }
 });
 
-test("enforces pstack@cursor-plugins registration and every deny rule when .claude/settings.json exists", async () => {
-  const DENY = [
-    "Bash(git push --force*)",
-    "Bash(git push -f*)",
-    "Bash(git push * --force*)",
-    "Bash(git push * -f*)",
-    "Bash(git push * +*)",
-    "Bash(npm publish*)",
-    "Bash(gh repo *)",
-    "Bash(gh api *)",
-    "Bash(*/gh repo *)",
-    "Bash(*/gh api *)",
-  ];
+test("enforces pstack@cursor-plugins registration and every deny rule", async () => {
   const tmp = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-agents-"));
   try {
     const repo = await buildCleanRepo(tmp);
+    await rm(path.join(repo, ".claude/settings.json"));
+    const missingRun = runCheck(repo);
+    assert.equal(missingRun.status, 1);
+    assert.deepEqual(
+      missingRun.findings.map((f) => [f.check, f.file]),
+      [["settings", ".claude/settings.json"]],
+    );
+    assert.match(missingRun.findings[0].message, /^missing\b/);
+
     await writeFile(
       path.join(repo, ".claude/settings.json"),
       JSON.stringify({ model: "opus[1m]" }),
@@ -284,16 +303,7 @@ test("enforces pstack@cursor-plugins registration and every deny rule when .clau
       );
     }
 
-    await writeFile(
-      path.join(repo, ".claude/settings.json"),
-      JSON.stringify({
-        extraKnownMarketplaces: {
-          "cursor-plugins": { source: { source: "github", repo: "cursor/plugins" } },
-        },
-        enabledPlugins: { "pstack@cursor-plugins": true },
-        permissions: { deny: DENY },
-      }),
-    );
+    await writeFile(path.join(repo, ".claude/settings.json"), JSON.stringify(VALID_SETTINGS));
     const passRun = runCheck(repo);
     assert.equal(passRun.status, 0, JSON.stringify(passRun.findings));
   } finally {
