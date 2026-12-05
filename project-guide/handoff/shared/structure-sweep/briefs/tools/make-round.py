@@ -1,6 +1,8 @@
 """Write the writer briefs of one round of the structure sweep.
 
-Usage: python3 -I make-round.py <round number> <full SHA of the pushed tip of origin/entropy/gate>
+Usage: python3 -I make-round.py <round number> <full SHA of the pushed tip of origin/entropy/gate> [--check]
+With --check it builds every brief and runs every refusal but writes nothing: use it to test a
+change to this tool on earlier rounds, whose briefs were already delivered and must not change.
 The units of round N are the dict UNITS in units-rN.py beside this file; that file may use
 BASE, DELETE, NODE_CHECKS and GODOT_CHECKS from here. Each unit has: branch, findings, body,
 done, flight, checks.
@@ -15,6 +17,8 @@ import runpy
 import subprocess
 import sys
 
+CHECK_ONLY = sys.argv[3:] == ["--check"]
+assert len(sys.argv) in (3, 4) and (len(sys.argv) == 3 or CHECK_ONLY), "usage: make-round.py <round> <base SHA> [--check]"
 ROUND, BASE = sys.argv[1:3]
 assert re.fullmatch(r"[0-9]+", ROUND), "pass the round number first"
 assert re.fullmatch(r"[0-9a-f]{40}", BASE), "pass the full 40-character SHA of origin/entropy/gate"
@@ -136,5 +140,6 @@ for unit, u in UNITS.items():
     bare = re.findall(r"--test [\w*.-]+ (?!--)[a-z][\w*.-]*_test\b", text)
     assert not bare, f"{unit}: sketch:fast takes one name per --test (mistake 7); write --test before each of {bare}"
     path = OUT / f"r{ROUND}-{unit.lower()}.md"
-    path.write_text(text)
-    print(path.name, len(text.split()), "words")
+    if not CHECK_ONLY:
+        path.write_text(text)
+    print(path.name, len(text.split()), "words", "(checked, not written)" if CHECK_ONLY else "")
