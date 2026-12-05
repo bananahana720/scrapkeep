@@ -1,9 +1,5 @@
 extends SceneTree
 
-# The world effects' sounds (FX-09, Specs.SOUNDS, world_fx_sound.gd): every row names a real set or
-# hook and a file in the ambience register, a set's one voice goes to its nearest emitting anchor, a
-# pulsed set sounds once per puff, the splash sounds once per hook, the wake follows the ball through
-# water, resting silences everything, and each start reaches the cue log at its heard level.
 const T := preload("res://tests/support/t.gd")
 const Specs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
@@ -12,21 +8,17 @@ const WorldSound := preload("res://src/presentation/world_fx/world_fx_sound.gd")
 const Grain := preload("res://src/presentation/world_fx/world_fx_grain.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
 
-# The ambience register (tools/ace/world_sfx.py): one-shots peak at -6.1 dBFS like the ambient life,
-# loops sit at -26 dBFS RMS. A little slack for 16-bit rounding.
 const ONE_SHOT_PEAK_DB := -6.0
 const LOOP_RMS_DB := -25.5
 
 var t := T.new("world_fx_sound_test")
 
 
-# Stands in for audio.gd: the bus offsets it glides and the cue log line.
 class FakeAudio:
 	extends RefCounted
 	var mix_db := {"Ambient": -5.0, "SFX": 0.0}
 	var rows: Array = []
 
-	# As audio.gd note_cue: the voice's level plus its bus against the effects bus.
 	func note_cue(kind: String, sound: String, volume: float, bus := "SFX") -> void:
 		rows.append([kind, sound, volume + float(MixRows.BUS_DB.get(bus, 0.0)) + float(mix_db.get(bus, 0.0))
 			- float(MixRows.BUS_DB["SFX"]) - float(mix_db["SFX"]), bus])
@@ -59,7 +51,6 @@ func _table() -> void:
 		if r["play"] == "pulse":
 			var of := String(r.get("pulse_of", ""))
 			t.check("%s puffs with a pulsed spec of its own set" % key, Specs.SETS[key].has(of) and Specs.SPECS[of].has("pulse"), of)
-	# The critique's named gaps (E10) and the two found beside them.
 	for key in ["ball_splash", "spill_falls", "spill_powerhouse", "landmark_penstock_tower", "spill_flood", "landmark_dam", "spill_wake"]:
 		t.check("%s has a sound" % key, Specs.SOUNDS.has(key))
 
@@ -87,7 +78,6 @@ func _files() -> void:
 		else:
 			t.check("%s one-shot peaks under the ambience ceiling" % key, peak_db <= ONE_SHOT_PEAK_DB, "peak %.1f" % peak_db)
 		if r["play"] == "pulse":
-			# A puff must end before the next can start, so voices never stack on one roof.
 			var beat: Array = Specs.SPECS[r["pulse_of"]]["pulse"]
 			var fastest := float(beat[0]) * float(Specs.GRAIN.get(r["pulse_of"], {}).get("pulse", [1.0, 1.0])[0])
 			t.check("%s puff is shorter than its fastest pulse" % key, s.get_length() < fastest, "%.2f s vs %.2f s" % [s.get_length(), fastest])
@@ -106,7 +96,6 @@ func _runtime() -> void:
 	var cam := Camera3D.new()
 	stage.add_child(cam)
 	cam.current = true
-	# The game installs WorldFx before audio.gd makes its buses: the wake still names Ambient.
 	var fx := WorldFx.install(stage, 1)
 	fx.audio = fake
 	fx.bind(cam, cam)
@@ -114,11 +103,9 @@ func _runtime() -> void:
 		if AudioServer.get_bus_index(bus) < 0:
 			AudioServer.add_bus()
 			AudioServer.set_bus_name(AudioServer.bus_count - 1, bus)
-	# Godot reads a missing bus back as Master; the name it was given stands once the bus exists.
 	t.eq("the wake made before the buses rides Ambient once they exist", fx.wake_sound.bus, &"Ambient")
 	await process_frame
 
-	# One flood in two foam pieces, and the weir's falls: two sets, two voices.
 	var near_foam := Anchor.make("spill_flood")
 	var far_foam := Anchor.make("spill_flood")
 	var falls := Anchor.make("spill_falls")
@@ -141,7 +128,6 @@ func _runtime() -> void:
 		+ float(MixRows.BUS_DB["Ambient"]) - 5.0 - float(MixRows.BUS_DB["SFX"])
 	t.near("a world cue logs its heard level against the effects bus", float(logged[2]), want, 0.05)
 
-	# Calm water is quieter than a climbing flood.
 	near_foam.set_level(1.0)
 	await process_frame
 	var loud: float = near_foam.sound.volume_db
@@ -149,7 +135,6 @@ func _runtime() -> void:
 	await process_frame
 	t.check("a calming flood's foam drops toward its quiet trim", near_foam.sound.volume_db < loud - 5.0, "%.1f -> %.1f" % [loud, near_foam.sound.volume_db])
 
-	# The voice stays put while the other piece is only a little nearer, and moves once it is clearly nearer.
 	far_foam.position = Vector3(0, 0, -9)
 	fx._rank()
 	t.check("a piece a little nearer does not take the voice", near_foam.voiced and not far_foam.voiced)
@@ -161,7 +146,6 @@ func _runtime() -> void:
 	fx._rank()
 	t.check("the voice comes back when it is clearly nearer again", near_foam.voiced and not far_foam.voiced)
 
-	# Drained water hides its foam: the voice moves to the next piece.
 	near_foam.visible = false
 	fx._rank()
 	await process_frame
@@ -169,7 +153,6 @@ func _runtime() -> void:
 	t.check("the next piece takes the flood's voice", far_foam.voiced and far_foam.sound.playing)
 	near_foam.visible = true
 
-	# Resting (title, summary, death) silences the world.
 	fx.set_resting(true)
 	await process_frame
 	t.check("resting silences every anchor", not near_foam.sound.playing and not far_foam.sound.playing and not falls.sound.playing)
@@ -180,7 +163,6 @@ func _runtime() -> void:
 		a.queue_free()
 	await process_frame
 
-	# The powerhouse breathes once per puff of its steam.
 	Grain.run_seed = 0
 	var house := Anchor.make("spill_powerhouse")
 	stage.add_child(house)
@@ -190,7 +172,6 @@ func _runtime() -> void:
 	var steam: GPUParticles3D = house.emitters.filter(func(p): return p.get_meta("world_fx") == "spill_powerhouse_steam")[0]
 	var beat := Grain.pulse(steam)
 	var before := fake.count("steam_breath")
-	# Two and a half pulse periods, stepped like frames: two puffs start in them.
 	var step := 1.0 / 30.0
 	var steps := int(2.5 * float(beat[0]) / step)
 	house._clock = 0.0
@@ -205,7 +186,6 @@ func _runtime() -> void:
 	t.eq("a roof without the set's voice stays silent", fake.count("steam_breath"), muted)
 	house.queue_free()
 
-	# The splash sounds once per hook, louder for a harder entry; resting skips it.
 	var splashes := fake.count("spill_splash")
 	fx.play("ball_splash", Vector3(0, 0, -6), Color.TRANSPARENT, 1.3)
 	var voice := fx.get_node_or_null("WorldSound_ball_splash")
@@ -216,7 +196,6 @@ func _runtime() -> void:
 	t.eq("a resting world plays no splash", fake.count("spill_splash") - splashes, 1)
 	fx.set_resting(false)
 
-	# The wake churns while the ball rolls through water and stops on dry ground.
 	fx.steer_wake(Vector3(0, 0.5, -5), 0.0, Vector3(12, 0, 0))
 	t.check("rolling through water churns", fx.wake_sound.playing and fake.count("spill_wake") >= 1)
 	var fast: float = fx.wake_sound.volume_db

@@ -4,12 +4,6 @@ const Game := preload("res://src/game.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Interactable devices belong to a map, not to a stage number:
-# - the default table's stage 1 is the Spillway and gets the Spillway's three devices;
-# - the slice's stage 1 is another map and gets none of them, so no Spillway cache stands on its
-#   spawn apron; its Reach map's own relic cache (map_reach.gd relic_spot) is the one device it has;
-# - every placement key names a map some stage table uses.
-
 var _t := T.new("world_devices_by_map_test")
 
 
@@ -44,7 +38,6 @@ func _stage_one(table: String) -> Dictionary:
 func _run() -> void:
 	var first: Dictionary = await _stage_one("")
 	_t.eq("the default table's stage 1 is the Spillway", first["map"], "spillway")
-	# META-3 (2026-10-04): the Rivet rescue cage registers as a fourth device beside the three placements.
 	_t.eq("it gets the Spillway's devices plus the rescue cage", first["count"], (Interactables.PLACEMENTS["spillway"] as Array).size() + 1)
 	_t.check("four of them", first["count"] == 4, "devices %s" % [first["ids"]])
 	var slice: Dictionary = await _stage_one("slice")

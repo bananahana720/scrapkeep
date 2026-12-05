@@ -12,19 +12,6 @@ const SpeedTier := preload("res://src/core/speed_tier.gd")
 const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
 const T := preload("res://tests/support/t.gd")
 
-# World 1 items and progression (Codex world 1 review on main d561e6eb, 24 Oct; design #2, #3,
-# #5, #6 and feel #2). On the park table, the one a launched game and --profile=sitting play:
-# 1. Every alpha part drops, and every maker set completes for every pilot from what the
-#    table's sources offer (it was an eighteen-part list: 27 parts never dropped, three sets
-#    could not complete).
-# 2. Spare Frame, the earned save, has a source: the relic tier, for every pilot.
-# 3. Actives are on by default, and a run opens racked.
-# 4. Punch Rivet panels add their flat damage to a weapon hit and a ball contact, not to procs.
-# 5. The damage a hit's listeners read (the damage number, crit flash and hit-stop) is what
-#    the hit removed, armour multiplier included.
-# 6. The ram preview reads base cruise: a cruise up never drops it below CRUISE.
-# smoke: timeout=180s
-
 const RIVETS := 5
 const PUNCH := 30.0
 
@@ -135,12 +122,9 @@ func _check_punch_rivet() -> void:
 	_t.check("rivets add to a weapon hit", bolt_r - bolt >= RIVETS - 0.001, "%.2f -> %.2f" % [bolt, bolt_r])
 	_t.check("rivets add to a ram", ram_r - ram >= RIVETS - 0.001, "%.2f -> %.2f" % [ram, ram_r])
 	_t.near("rivets leave a proc alone", proc_r, proc, 0.001)
-	# A special striking as "ram" keeps the panels' heft (their mass) but not their punch.
 	var special_r := _loss("ram", 20.0, "special")
 	_t.near("rivets leave a special's ram alone", special_r, ram_r - RIVETS, 0.001)
 	_set_rivets(0)
-	# would_crush asks the same punch the strike lands: a chaser between the bare ram and the
-	# riveted ram is crushed, so the ball rolls through the kill instead of bouncing off it.
 	_set_rivets(RIVETS)
 	var enemy := _chaser(-8.0)
 	enemy.hp = ram + RIVETS * 0.5
@@ -173,8 +157,6 @@ func _check_shown_damage() -> void:
 	_t.check("a weak armour read alone is no crit", results.size() == 1 and not DamageNumbers.is_crit(results[0], 0.0),
 		"%s" % [results])
 	enemy.queue_free()
-	# A drill crew's plate takes the first breaking hit whole: the hit is marked absorbed, so no
-	# number rises for the 0 it removes.
 	results.clear()
 	_game.ctx.events.enemy_struck.connect(listen)
 	var terrain = _game.ctx.terrain

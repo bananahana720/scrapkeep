@@ -4,14 +4,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 
-# The event layer wired into the real game. Stage 1: the Scrap Stampede is armed and
-# ignored, and the beacon, gate and launch still take the ball to stage 2. Stage 2:
-# roll into the Surge Run ring and thread its gates at blazing speed; the bus carries
-# the announcement, the start, the win and milestone_won, in that order, the win grants
-# an event core, and the codex records Surge Slingshot. Stage 3: hold the relay with a
-# combat module that has no miniboss; the world asks for one at a seeded spot near the
-# relay, falls back to a chaser there, and nothing breaks.
-
 const BEACON_SECONDS := 0.6
 const APPROACH := 16.0
 const APPROACH_SPEED := 20.0
@@ -32,8 +24,6 @@ class FakeSpawner extends Node:
 		pass
 
 
-# Preserve the legacy three-stage rule on a double using surviving maps.
-# 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld

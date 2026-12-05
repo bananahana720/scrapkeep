@@ -5,14 +5,6 @@ const BossContract := preload("res://src/boss/boss_contract.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The Waking and the Mind have their own module files (waking.gd, mind.gd), so flow's
-# per-path module cache holds two distinct instances: flow._module_for(2) and (3) are not
-# the same object, each conforms to BossContract.MODULE, and each, entered directly, names
-# its plate, its objective and its music id from its own Worlds.BOSSES row.
-#
-# Evidence limit: the modules still run the stub's fight; this checks identity and the
-# surface, not either boss's own fight.
-
 const TICK_LIMIT := 60 * 10
 
 var _t := T.new("world_boss_files_test")

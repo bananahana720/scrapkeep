@@ -2,10 +2,6 @@ extends SceneTree
 
 const CodexWorld := preload("res://src/world/codex_world.gd")
 
-# The world's codex entries as data and their detector, stepped headless: every entry
-# is complete (category world, name, hint, clue, text), each trick fires on its own
-# recipe exactly once per stage attempt, and a near miss does not fire.
-
 const FIELDS := ["id", "category", "name", "hint", "clue", "text"]
 const H := 1.0 / 90.0
 
@@ -76,8 +72,6 @@ func _check_recipes() -> void:
 		"fired %s in order; near misses that fired %s; a repeat fired %d more" % [got, misses, again.size()])
 
 
-# The three Highdraft rows, from the footing and thermal notes world.gd sends, each with
-# the near miss that must not fire it.
 func _check_highdraft() -> void:
 	var d = CodexWorld.new()
 	var got: Array[String] = []
@@ -86,7 +80,6 @@ func _check_highdraft() -> void:
 	var top := Vector3(0.0, 29.0, 120.0)
 	var deck := Vector3(0.0, 11.0, 90.0)
 
-	# The net deck: rolling down to the deck is not a fall; leaving the stone, then the deck, is.
 	d.note("footing", {"at": top, "on": "island"})
 	if not d.note("footing", {"at": deck, "on": "deck"}).is_empty():
 		misses.append("net deck fired on a roll down without a fall")
@@ -95,7 +88,6 @@ func _check_highdraft() -> void:
 	_wait(d, 1.5)
 	collect.call(d.note("footing", {"at": deck, "on": "deck"}))
 
-	# The thermal: a ride that ends no higher than it began is not a lift; one that rises to stone is.
 	var base := Vector3(-40.0, 12.0, 60.0)
 	d.note("airborne", {"at": deck, "off_kicker": false})
 	d.note("thermal", {"at": base})
@@ -108,7 +100,6 @@ func _check_highdraft() -> void:
 	_wait(d, 3.0)
 	collect.call(d.note("footing", {"at": Vector3(-30.0, 27.0, 40.0), "on": "island"}))
 
-	# The barge: stepping back off where you boarded is not a crossing; riding it 24 m is.
 	var dock := Vector3(24.0, 27.0, 40.0)
 	d.note("footing", {"at": dock, "on": "barge"})
 	_wait(d, 1.0)

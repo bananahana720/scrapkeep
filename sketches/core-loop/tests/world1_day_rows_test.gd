@@ -1,12 +1,5 @@
 extends SceneTree
 
-# World 1 day-cycle rows (world 1 unit 12): every world 1 scene the sitting walks through (title,
-# camp, dam, flume, Brindle's Slag Bowl) has a complete light row, the daylit ones carry a time of
-# day and a sky grade, and the run's scenes walk the day forward: dawn dam, morning flume, noon bowl.
-# Then the real fight entry: the bowl's arena row (noon's sun, its own gold) covers the flume's look on the arena slot and
-# leaves with the arena. Evidence limit: headless values; the look is judged from rendered stills
-# (tools/day_arc_capture.gd) and frame times on the 4080.
-
 const Game := preload("res://src/game.gd")
 const Harness := preload("res://tests/doubles/boss_harness.gd")
 const T := preload("res://tests/support/t.gd")
@@ -58,7 +51,6 @@ func _rows() -> void:
 	_t.check("the run walks the day forward", order[0] < order[1] and order[1] < order[2], str(order))
 	_t.check("the bowl's sun is the noon sun, higher than the flume's", scenes.bowl.sun_rotation == WorldLook.TIME_ROWS.noon.sun_rotation
 		and -scenes.bowl.sun_rotation.x > -scenes.flume.sun_rotation.x)
-	# The bowl's gold rides in its arena row; noon itself is world 2's open pit (parked, ruling at) and keeps its light.
 	var pit := WorldLook.stage_look(3, 2, "park_pit")
 	var noon: Dictionary = WorldLook.TIME_ROWS.noon
 	_t.check("the park pit keeps the noon row's light", ["sun_color", "ambient", "fog_tint", "grade"].all(func(key): return pit[key] == noon[key])
@@ -66,7 +58,6 @@ func _rows() -> void:
 	_t.check("the camp's grade is warm at the horizon", (scenes.camp.grade.horizon as Color).r > (scenes.camp.grade.horizon as Color).b)
 
 
-# The real fight entry through the spine's seam, and the arena's exit.
 func _fight() -> void:
 	game = Game.new()
 	game.test_mode = true

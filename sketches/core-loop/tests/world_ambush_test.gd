@@ -4,11 +4,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const AmbushAltar := preload("res://src/world/ambush_altar.gd")
 
-# The ambush altar on stage 1's east line (LOOP-REDESIGN section 9), in the running
-# game as Rivet. Held E brings its pack at once, round the ring; while it runs the prompt
-# shows the time left and no keycap; clearing the pack inside 30 s pays one bonus core
-# and publishes ambush_ended won. A second run whose clock runs out pays nothing.
-
 const RIVET := 1
 
 var _game
@@ -89,7 +84,6 @@ func _find_altar() -> void:
 	_report("altar placed", _altar != null, "stage 1 carries an ambush altar: %s" % (_altar.id if _altar != null else "none"))
 
 
-# Four metres west of the altar, looking at it.
 func _approach() -> void:
 	var at: Vector3 = _altar.global_position
 	var ball: Vector3 = _game.ctx.terrain.drop_point(at.x - 4.0, at.z, 1.05)
@@ -125,7 +119,6 @@ func _check_paid() -> void:
 		"pack cleared with %.1f s left: +%d core, ended %s, spent %s" % [_altar.left, paid, _ended, _altar.spent])
 
 
-# The same altar again, fired directly, with its clock run down to the last tick.
 func _rerun() -> void:
 	_altar.spent = false
 	_cores_before = _game.run.bonus_cores

@@ -1,54 +1,4 @@
 extends SceneTree
-# 2026-11-23 (E2-03, wave 46, ruling en): the launchers become two heroic mortar pods flanking the
-# cutaway ball (heroic-cutaway concept 05): olive housings, flared steel bells forward, brass
-# canisters, hazard stripes, the glow on the fuse caps and in the bell throats. They ride Mortar
-# under WeaponRing (the carrier bank tilts them off walls), pivoting on a trunnion line under the
-# pods (MORTAR_PIVOT moves). Mortar answers to its own reach (MORTAR_REACH, 1.70) and the Pod
-# subtree keeps REACH; each pose (rest, the throw kick, ready, riding) stays outside the plating,
-# above Y -0.55 and clear of the open vents. The vents become hinges carrying their slats as
-# VaneL_Blade / VaneR_Blade, so a throw can flick the blade while hero_assets steers the hinge.
-# Paint gains the Mortar's olive, steel, brass and stripe; the lattice pins go (the cutaway hides
-# them), and every mesh is closed. EXPECTED_CHECKS 67 -> 70.
-# 2026-10-10 (PD-KEST fix round): the gate's findings. Mortar is its own mesh under WeaponRing
-# with its origin on the cradle line, so the tubes and fuse tips pitch and recoil (pilots/kest.md
-# section 5): surfaces 14 -> 15, the one glow moves from WeaponRing to Mortar, and a new check
-# turns Mortar and watches the tubes move. The satchel bands are ochre (kest/hero.png) and carry
-# their index in UV2.x (1 to 3; 4 on the class IV satchel, whose faces carry UV2.y = 4); the class
-# IV satchel moved from the c4 layer (it hung on the Pod, which does not follow the ring's aim)
-# into the ring at 7:30, so the c4 check now wants no satchel in any layer. Two new checks: the
-# band indices and the band colour. EXPECTED_CHECKS 64 -> 67.
-# 2026-10-10 (PD-KEST): rewritten for the Hoberman mecha. The C09 glass-pod checks (one glass
-# surface, the old pod bounds, the kept satchel, mortar and vane vertices against the old
-# shell) no longer describe Kest's shell: shell_kest.py now builds on shell_base.hoberman() from
-# the approved concept set (concepts/codex/kest/). The new checks follow P-UNITS PD-KEST and
-# ROSTER-LOOK sections 0 to 6: node tree and controls, budget and the 14-surface draw count, the
-# vents at 2 and 10 o'clock (0.10 m past the lattice folded, 0.25 m open, clear of the sight
-# cone and the weapon band), the twin launchers at 11 and 1 o'clock with the only glow, the
-# satchels flat on the ring, the petrol seat, the four heft layers and the Roost Frame variant.
-# The pilot rig checks are unchanged (the body stays this wave, C9).
-#
-# What it checks, in order:
-#   budget    shell surfaces 15; tris without the pilot 3,000 to 6,500; verts within the shell
-#             class; shell plus rig under the 19,000 T / 18,000 V / 21 draw pod ceiling.
-#   tree      named nodes and parents, no FlightStick, exactly two pedals.
-#   materials section 9 slots only, no glass or requisition_tag, paint colours petrol, oxide,
-#             bone or charcoal (the Mortar adds olive, steel, brass and stripe), one class_accent
-#             surface (Mortar, on both fuse caps and in both bell throats), the petrol seat.
-#   lattice   Core radius 0.95 to 0.985 with Hub_00..Hub_31 and Gap_00..Gap_29.
-#   pod       sight cone empty (Gyro, WeaponRing and Dome skipped), no reach past 1.0 below -0.6,
-#             nothing but the Mortar past 1.25.
-#   vents     per vent (the hinge turns, its blade carries the slats): hinge radius, folded and open reach, folded clock, open band clearance and
-#             open sight cone.
-#   ring      pod mouths outboard of the plating and forward, satchels at 3, 6 and 9 hanging flat,
-#             the band indices in UV2 and the ochre band colour, Mortar pitching about the trunnion
-#             line, and in every pose within MORTAR_REACH, above Y -0.55, outside the plating and
-#             out of the open vents at any ring yaw.
-#   closed    every mesh, base and Roost Frame: no open or non-manifold edge.
-#   layers    c2..c5: Core and Pod nodes, surface count, bone and charcoal paint, panels inside
-#             0.92 m, sight cone and low reach; c3's rims on Core; no satchel (it rides the ring).
-#   variant   the Roost Frame keeps the machinery and node tree, with its own lattice.
-#   rig       the 25-bone rig, its meshes, triangles and the seven clips.
-# The run must make EXPECTED_CHECKS checks, so an early return or a skipped loop fails it.
 
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const Revolvers := preload("res://tests/rivet_revolvers_test.gd")
@@ -63,40 +13,26 @@ const RIG := "res://assets/models/pilot_kest_anim.glb"
 const SURFACES := 15
 const SHELL_TRIS := Vector2i(3000, 6500)
 const SHELL_VERTS := 11600
-# 2026-10-18 coordinator call: polish raises the pod ceiling from 16,000 T / 15,000 V to
-# 19,000 T / 18,000 V, pending the 4080 densest-fight frame check; if it misses budget,
-# Kest returns unpolished.
 const MAX_V := 18000
 const MAX_T := 19000
 const MAX_DRAWS := 21
 const LATTICE_OUTER := 0.975
 const CORE_LIMIT := 0.985
 const REACH := 1.25
-# Ruling en: the Mortar's pods reach at most 1.70 m, keep outside the 0.985 m plating (1.0 with
-# margin) and above Y -0.55 (shell_kest.REACH, PLATING, LOW_Z).
 const MORTAR_REACH := 1.70
 const PLATING := 1.0
 const MORTAR_LOW := -0.55
 const PANEL_OUT := 0.92
 const BAND_TOP := 0.04
-# The satchel band stripe: shell_kest_plates.BAND_COLOR, amber mixed 0.3 toward oxide in sRGB.
 const OCHRE := Color(206.8 / 255.0, 136.3 / 255.0, 65.0 / 255.0)
-# Mortar pivots on the trunnion line under the pods (shell_kest.MORTAR_PIVOT, Blender (0, 0.33, -0.17)).
 const MORTAR_PIVOT := Vector3(0.0, -0.17, -0.33)
-# The Mortar's poses (shell_kest.POSES): rotation.x degrees and recoil along +Z (back): rest, the
-# throw kick (clips/kest.json, 0.09 m from any stance), ready and riding (kest_kit.kest_cage_state:
-# -pitch, its 0.08 m ride-beat recoil inside the kick's 0.09).
 const POSES := {"rest": [0.0, 0.0], "kick": [0.0, 0.09], "ready": [-20.0, 0.0], "ready kick": [-20.0, 0.09],
 	"riding": [-45.0, 0.09]}
-# The Mortar's extra paint (shell_kest.OLIVE, STEEL, brass, STRIPE: sRGB mixes).
 const OLIVE := Color("365754") * 0.6 + Color("d9b44a") * 0.4
 const STRIPE := Color("e5a044") * 0.5 + Color("d9b44a") * 0.5
 const MORTAR_PAINT := [OLIVE, STRIPE, Palette.STEEL, Palette.BRASS]
-# The fuse caps sit on the housing tops (shell_kest POD_Z + HOUSING half height, 0.18 m); the
-# throats lie within 0.2 m of a bell mouth.
 const CAP_Y := 0.175
 const THROAT := 0.2
-# Godot axes: the head and the chase eyes (cage_contract_test.gd, ROSTER-LOOK section 3 rule 3).
 const HEAD := Vector3(0.0, 0.20, -0.02)
 const EYES := [Vector3(0.0, 1.06, 3.44), Vector3(0.0, 2.22, 7.17), Vector3(0.0, 3.55, 11.46)]
 const SIGHT_HALF_ANGLE := 35.0
@@ -122,8 +58,6 @@ var _t := T.new("world_one_shell_kest_test")
 func _initialize() -> void:
 	_run.call_deferred()
 
-
-# --- helpers -----------------------------------------------------------------------------
 
 static func meshes(node: Node, out: Array = []) -> Array:
 	if node is MeshInstance3D:
@@ -152,7 +86,6 @@ static func under_any(node: Node, names: Array, stop: Node) -> bool:
 	return false
 
 
-# Vertices of a mesh in root space, optionally one slot's surfaces only.
 static func points(mi: MeshInstance3D, root: Node, slot := "") -> Array:
 	var t := to_root(mi, root)
 	var out := []
@@ -209,7 +142,6 @@ static func in_cone(p: Vector3) -> bool:
 	return false
 
 
-# Solid Pod vertices in the sight cone, skipping the Gyro, WeaponRing and Dome subtrees.
 static func cone_hits(scene: Node, pod: Node) -> int:
 	var n := 0
 	for mi in meshes(pod):
@@ -242,8 +174,6 @@ func _load(path: String) -> Node:
 	_t.check("loads " + path.get_file(), packed != null, path)
 	return packed.instantiate() if packed != null else null
 
-
-# --- checks ------------------------------------------------------------------------------
 
 func _run() -> void:
 	var shell := _load(SHELL)
@@ -446,9 +376,6 @@ func _ring(shell: Node) -> void:
 	_mortar(shell)
 
 
-# The satchel bands: UV2.x is the band index on the ochre band faces, UV2.y the heft class a face
-# shows from. Ungated bands are exactly {1, 2, 3}; the class IV satchel carries band 4, gated to 4,
-# at 7:30 on the ring row.
 func _bands(shell: Node, ring: MeshInstance3D) -> void:
 	var open := {}
 	var gated := {}
@@ -487,7 +414,6 @@ func _bands(shell: Node, ring: MeshInstance3D) -> void:
 	_t.check("band colour", band_n > 0 and band_off == 0, "%d band vertices, %d not ochre" % [band_n, band_off])
 
 
-# Mortar pitches about its cradle line: turning it moves the tubes.
 func _mortar(shell: Node) -> void:
 	var mortar := shell.find_child("Mortar", true, false) as MeshInstance3D
 	if mortar == null:
@@ -506,8 +432,6 @@ func _mortar(shell: Node) -> void:
 	_poses(shell, mortar)
 
 
-# Every Mortar pose stays inside ruling en's reach, above the slope line and outside the plating,
-# and no Mortar vertex enters an open vent's (radius, height) hull, so no ring yaw meets a vent.
 func _poses(shell: Node, mortar: MeshInstance3D) -> void:
 	var rest := mortar.position
 	var hulls := []

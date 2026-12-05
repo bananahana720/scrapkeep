@@ -7,16 +7,6 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const Augments := preload("res://src/movement/augments.gd")
 
-# Mass-K of the world-one build systems (BUILD-SYSTEMS.md): under --world-one-builds=on a
-# thrown or slammed charge's blast radius is multiplied by 1 + 0.25q, q = clamp(mass / 990, 0, 1),
-# committed once when the charge is made. At mass 0, 450 and 990 the same throw and slam commit
-# r, about 1.114r and 1.25r; the aim ring and the blast's hit test read that same number; blast
-# damage, blink distance and glide speed do not change; a charge committed small stays small
-# when mass later grows; flag off, radii equal base.
-#
-# Evidence limit: the throw, the slam and the blink run through the real Game; the glide is
-# the real Augments._glide on stand-in state. Nothing here says a wider blast is fun to place.
-
 const MASSES := [0.0, 450.0, 990.0]
 const LANDING := Vector3(6.0, 0.0, 6.0)
 
@@ -73,7 +63,6 @@ func _physics_process(_delta: float) -> bool:
 		_player = _game.player
 		_game.events.enemy_struck.connect(func(enemy: Node3D, kind: String, _force: float): _struck.append([enemy, kind]))
 		return false
-	# Steps 0..2: the blink at each mass, one tick to arm, three to move. Then the rest at once.
 	if _step < MASSES.size():
 		if _ticks == 0:
 			_blink_begin(MASSES[_step])
@@ -177,8 +166,6 @@ func _radii(on: bool) -> void:
 			"throw %s slam %s, base %.2f and %.2f" % [throws, slams, _combat._lob_pattern().bolt_radius, Weapons.MINI_RADIUS])
 
 
-# The blast's hit test reads the committed radius: one chaser just inside and one just outside
-# its reach (radius x forgiveness plus the hull), at each mass, and the damage equals across them.
 func _hit_tests() -> void:
 	_kest()
 	_flag(true)

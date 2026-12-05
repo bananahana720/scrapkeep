@@ -5,13 +5,6 @@ const EventDirector := preload("res://src/world/event_director.gd")
 const Spillway := preload("res://src/world/map_spillway.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
 
-# The legacy three-stage event rule uses the multiworld double on surviving maps.
-# The event director stepped headless at a fixed h with no wall clock (TADR-010):
-# every stage's events announce with their lead before they go live, a player who
-# opts in can win each participatory event and it publishes a milestone, a player
-# who ignores them never starts one, the miniboss spot follows the seed, and no
-# world push brakes the ball.
-
 const H := 1.0 / 90.0
 const SECONDS := 300.0
 const CRUISE := 14.0
@@ -28,7 +21,6 @@ var _maps := [Spillway.new(), Gorge.new(), Spillway.new()]
 
 
 func _initialize() -> void:
-	# The merged Spillway keeps the relay; the gorge supplies a surviving surge route.
 	_maps[2].sites["surge_run"] = _maps[1].sites["surge_run"].duplicate(true)
 	for stage in [1, 2, 3]:
 		_check_stage(stage)
@@ -48,8 +40,6 @@ func _director(stage: int, seed_value: int) -> RefCounted:
 	return EventDirector.new(seed_value, row, map, CRUISE, height)
 
 
-# Plays the opted-in player: into a ring once it is armed, then onto whatever the live
-# event asks for (the next gate, the hauler, the relay).
 static func _autopilot(director, map) -> Vector3:
 	for offer in director.offers:
 		if offer["phase"] != EventDirector.LIVE:
@@ -184,7 +174,6 @@ func _check_miniboss_seeds() -> void:
 			% [SEEDS.size(), distinct, spots.map(func(v): return "(%.0f, %.0f)" % [v.x, v.y]), in_zone, SEEDS[0], again.distance_to(spots[0])])
 
 
-# The squall and the surge may steer and help; neither may oppose the ball's motion.
 func _check_pushes() -> void:
 	var director = _director(3, 5)
 	var squall = director.squall

@@ -5,52 +5,14 @@ const T := preload("res://tests/support/t.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const QaWatch := preload("res://tools/qa_watch.gd")
 
-# The world 1 run, on the game a player launches: the main scene, the six parks (not the legacy
-# maps a test_mode game plays), real ticks, the workshop's pauses, its own save folder. A bot plays
-# each pilot from the title through the dam and its Warden, the flume, and Brindle, and stops as
-# stage 3 opens (tools/self_play.gd, --self-play-watch=1). Per pilot:
-#   - the run gets there: the dam's exit, the flume, Brindle's arena, Brindle down, stage 3;
-#   - nothing a player would report: no script error or engine ERROR line, the ball never wedged
-#     against a wall at rest and never fell through the floor (tools/qa_watch.gd);
-#   - the objective plate is never empty in play for PLATE_BLANK_S or more, and the hull bar never
-#     stands off the hull for BAR_OFF_S or more;
-#   - the pilot's skill slots 2 and 3 are each cast at least once (the guard the old-map
-#     bot_six_<pilot> proofs carried, which now run weekly);
-#   - the run saved into its own folder.
-# Stuck and hung counts are printed, not judged: a camper's stall and a mounted special rest by design.
-# A second go: a pilot whose run ended because the pilot died (quit 1 with "run ended 'lost'",
-# the launched game's name for a death: its save ends the run for good) plays once more on AGAIN_SEED inside the same budget. The game is hard and its ticks are real,
-# so a death is play, not a fault: on 10 Nov 2026 the test failed 5 of 22 runs of builds with
-# nothing wrong, mostly a pilot scrapped on the dam (the plant measurement). Every other ending
-# stands as it is and gets no second go: a stall (quit 3), a bad flag (quit 2), a crash, a kill at
-# the wall. The milestones, the skill slots, the stage order and the save are judged on the
-# pilot's last go; an error line, a wedge, a fall, an empty plate and a bar off the hull are judged
-# on every go, so a second go never hides one. A fault that stops every run (a Brindle that
-# cannot die) fails both goes, and more than AGAIN_MAX pilots dying on their first go is a red of
-# its own: one death is the game being hard, half the roster dying is a build that got harder.
-# What this gives up: a fault that kills one or two pilots some of the time now reads green
-# with a "needed a second go" line; the band runs are where a death rate is measured.
-# Evidence limit: one seed a go, the skipper, headless; real ticks, so a seed does not replay
-# exactly. Menus are not pressed: the run starts
-# by code (flow.press_start); session_test presses the title, the prologue and the pilot select as keys. Each go
-# has to beat Brindle without dying (a death ends it), and the run stops a second into stage 3,
-# so stage 3's park has to build. What the watch's quiet rows are worth is play_watch_test's to
-# prove (each row made to fire); the control here proves the milestone and exit-code lines.
-
 const PILOTS := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon"]
 const PARALLEL := 3
 const CHILD_S := 1500.0
-# All seven children share this wall, under the marker's 1800 s: a pilot that hangs in the second
-# three is killed here and named in its own row, not left running when the runner kills this test.
 const BUDGET_S := 1650.0
 const PLATE_BLANK_S := 10.0
 const BAR_OFF_S := 3.0
 const AGAIN_SEED := 2
 const AGAIN_MAX := 2
-# How the self-play tool names a pilot's death on the launched game: flow ends the run for good
-# before the bot hears of the death, so the bot's ending is 'lost' (measured 10 Nov 2026 with the
-# damage turned up). 'died' is not a death here: the bot only gets to say it when the hull ran
-# out and the game did not end the run (out of play, or on the lap), which is a fault to read.
 const DIED := "self-play: run ended 'lost' "
 const NEEDS := [
 	["the dam's exit is taken", "self-play: stage 1 exit taken at "],
@@ -66,10 +28,8 @@ func _initialize() -> void:
 	var jobs := []
 	for pilot in PILOTS:
 		jobs.append({"name": pilot, "pilot": pilot, "args": _pilot_args(pilot, 1)})
-	# The control: a run planted to end at once must read red on the same lines a pilot is judged by.
 	jobs.append({"name": "planted_end", "args": ["--self-play", "--self-play-until=3", "--self-play-watch=1", "--self-play-plant-end"]})
 	var base := ProjectSettings.globalize_path("user://").path_join("world1-run-%d" % OS.get_process_id())
-	# A pilot that died plays once more in what is left of the budget; no other ending does, nor the control.
 	var both := ChildRuns.run_launched_twice(jobs, base, CHILD_S, PARALLEL, BUDGET_S, _settled, _second_go)
 	var runs: Array = both["first"]
 	var again := {}
@@ -88,7 +48,6 @@ func _initialize() -> void:
 		"exit %d; %s" % [planted["code"], _last_line(planted["text"])])
 	t.check("control: and shows none of the run's milestones", NEEDS.all(func(need): return _line(planted["text"], need[1]) == ""),
 		"%d of %d lines present" % [NEEDS.filter(func(need): return _line(planted["text"], need[1]) != "").size(), NEEDS.size()])
-	# Which endings earn a second go: a death and nothing else.
 	var ended := {"code": 1, "timed_out": false, "text": "self-play: stage 1 entered at 9.10 s\n" + DIED + "at stage 1 before the goal at 61.20 s\n"}
 	t.check("control: a pilot that died gets a second go", not _settled(ended))
 	var others := {
@@ -102,8 +61,6 @@ func _initialize() -> void:
 	}
 	var wrongly: Array = others.keys().filter(func(what): return not _settled(others[what]))
 	t.check("control: no other ending does", wrongly.is_empty(), "%d endings read; given a second go: %s" % [others.size(), wrongly])
-	# The second go's rules, on goes made from this run's own logs (no extra child). The stand-in
-	# for a good run is the first pilot's last go, so these only speak when that pilot passed.
 	var good: Dictionary = again.get(PILOTS[0], runs[0])
 	if _judge(PILOTS[0], [good]).all(func(row): return row[1]):
 		t.check("control: a first go that died is made good by a second go that gets there", _judge(PILOTS[0], [ended, good]).all(func(row): return row[1]))
@@ -124,15 +81,11 @@ func _initialize() -> void:
 	else:
 		print("world1_run_test: the second go's controls did not run (%s did not pass)" % PILOTS[0])
 	var code := t.verdict()
-	# A green run leaves nothing behind; a red one keeps each child's log and save for reading.
 	if code == 0:
 		OS.execute("rm", ["-rf", base])
 	quit(code)
 
 
-# One pilot's rows, [what, ok, detail] each, from its goes in order (one, or two when the pilot
-# died on the first). Milestones, skills, stage order and the save read the last go; an error line
-# and the watch's findings read every go.
 func _judge(pilot: String, goes: Array) -> Array:
 	var rows := []
 	var run: Dictionary = goes[-1]
@@ -148,7 +101,6 @@ func _judge(pilot: String, goes: Array) -> Array:
 	rows.append(["no script error or ERROR line", errors.is_empty(), "%d lines%s" % [errors.size(), "" if errors.is_empty() else ": " + errors[0]]])
 	var watch := _pairs(text, "self-play: watch ")
 	rows.append(["the watch reported", not watch.is_empty(), _line(text, "self-play: watch ")])
-	# Every go that got as far as its watch line: a go killed at the wall has none, and the last go must have one.
 	var watches: Array = goes.map(func(go): return _pairs(go["text"], "self-play: watch ")).filter(func(w): return not w.is_empty())
 	rows.append(["the ball never wedged at rest and never fell through",
 		not watches.is_empty() and watches.all(func(w): return int(w.get("wedged", -1)) == 0 and int(w.get("fell", -1)) == 0),
@@ -159,8 +111,6 @@ func _judge(pilot: String, goes: Array) -> Array:
 	rows.append(["the hull bar never stands off the hull for %d s of play" % int(BAR_OFF_S),
 		not watches.is_empty() and watches.all(func(w): return float(w.get("bar_off_max", INF)) < BAR_OFF_S),
 		"longest stretch off %s s" % _each(watches, "bar_off_max")])
-	# The skill bar's hands (SKILL-BAR section 10, B4): the pilot's slot 2 and slot 3 are each cast
-	# at least once on the way. Set pieces fired are printed, not judged: world 1 may end first.
 	var skills := _pairs(text, "self-play: skills ")
 	rows.append(["skill slots 2 and 3 are each cast", int(skills.get("slot2", 0)) >= 1 and int(skills.get("slot3", 0)) >= 1,
 		"slot 2 %s casts, slot 3 %s casts, %s set pieces" % [skills.get("slot2", "?"), skills.get("slot3", "?"), skills.get("set_pieces", "?")]])
@@ -169,12 +119,10 @@ func _judge(pilot: String, goes: Array) -> Array:
 	return rows
 
 
-# The names of the rows that are not ok.
 func _failed(rows: Array) -> Array:
 	return rows.filter(func(row): return not row[1]).map(func(row): return row[0])
 
 
-# The second go's job for a pilot's job; null for the control, which gets none whatever its ending.
 func _second_go(job: Dictionary):
 	if not job.has("pilot"):
 		return null
@@ -186,8 +134,6 @@ func _pilot_args(pilot: String, run_seed: int) -> Array:
 		"--self-play-hold=1", "--self-play-watch=1"]
 
 
-# One watch value from every go, in order: "0" for one go, "0, 1" for two.
-# Where the watch saw each fall and wedge, from the rows the run printed (tools/qa_watch.gd).
 func _where(goes: Array) -> String:
 	var rows := []
 	for go in goes:
@@ -205,13 +151,10 @@ func _reached(run: Dictionary) -> bool:
 	return run["code"] == 0 and not run["timed_out"]
 
 
-# A result that stands as it is: every ending but a pilot's death (the self-play tool's quit 1
-# with its DIED line). If that line's wording moves, no go is repeated: red, not green.
 func _settled(run: Dictionary) -> bool:
 	return not (run["code"] == 1 and not run["timed_out"] and _line(run["text"], DIED) != "")
 
 
-# A line's name=value pairs.
 func _pairs(text: String, prefix: String) -> Dictionary:
 	var out := {}
 	for pair in _line(text, prefix).trim_prefix(prefix).split(" ", false):
@@ -228,7 +171,6 @@ func _line(text: String, prefix: String) -> String:
 	return ""
 
 
-# The run's last three self-play lines: how it ended (a stall names the stage, the fight and the spot).
 func _last_line(text: String) -> String:
 	var lines := []
 	for line in text.split("\n"):

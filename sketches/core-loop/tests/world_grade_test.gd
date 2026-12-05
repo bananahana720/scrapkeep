@@ -1,21 +1,5 @@
 extends SceneTree
 # fast-lane sources: res://src/presentation/display.gd
-# The post grade's contract (Grading lane, wave 18). The grade probe (tools/grade_probe.gd) measures
-# what each look does to the meaning colours on the render bench; this test pins what holds
-# without a display:
-#   WG-1 the probe covers every launch-table stage at its time of day, each world's arena and the camp.
-#   WG-2 its gaps are DefenceBars' CIE76 at threat_grammar's alphas: edge pairs on the keyline band
-#        (beacon_colour_test's pairs plus HAZARD against AMBER and BRASS) gated at that test's 20,
-#        the hostile fill of the live telegraph look over the Bible grounds reported.
-#   WG-3 threat_grammar's marks never bloom: they are unshaded and at most bright() of their tone,
-#        so every preset with glow keeps its HDR threshold above 1.0 and no bloom term
-#        (VISUAL-LANGUAGE checklist item 14, for threat_grammar marks only; emissive wind-up bodies
-#        are not covered here).
-#   WG-4 reduce flashes (DECISIONS section 10) leaves the grade alone: turning it on and off
-#        changes no tonemap, adjustment or glow field on the run's environment.
-#   WG-5 WorldGrade.BASE is what graphics_preset.gd writes: after bind and apply("high") every BASE key
-#        equals the bound environment's value, so the menus' grade cannot drift from the run's.
-#   WG-6 the class preview and the customize bench take AgX at BASE's contrast through WorldGrade.menu.
 const Game := preload("res://src/game.gd")
 const Probe := preload("res://tools/grade_probe.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
@@ -56,8 +40,6 @@ func _contract() -> void:
 		_t.check("WG-1 world %d's arena is probed" % world, ids.has("arena-w%d" % world), str(ids))
 	_t.check("WG-1 the camp is probed", ids.has("camp"), str(ids))
 	var raw: Dictionary = Probe.raw()
-	# The painter's own alphas: the keyline band over sandstone, an edge over the band, and a hostile
-	# fill under the live telegraph look (haze by default: HAZARD at FILL_ALPHA * HAZE_FILL).
 	var fill_alpha := ThreatGrammar.FILL_ALPHA * (ThreatGrammar.HAZE_FILL if ThreatGrammar.haze() else 1.0)
 	_t.near("WG-2 the probe's fill is the painter's hostile fill", Probe.fill().a, fill_alpha)
 	var keyline := Palette.SANDSTONE.lerp(Palette.CHARCOAL, ThreatGrammar.UNDERLAY_ALPHA)
@@ -88,7 +70,7 @@ func _contract() -> void:
 	GraphicsPreset.apply("high")
 	for key in WorldGrade.BASE:
 		var want = WorldGrade.BASE[key]
-		# Environment stores floats at single precision.
+		# quirk: Godot's Environment stores floats at single precision, so a value read back is within 0.0001 of the one written.
 		_t.check("WG-5 BASE %s matches the run's preset" % key, absf(env.get(key) - want) < 0.0001 if want is float else env.get(key) == want, "%s vs %s" % [env.get(key), want])
 	sun.free()
 	var preview := ClassPreview.new(ClassDef.all()[0])

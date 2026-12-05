@@ -3,10 +3,6 @@ extends SceneTree
 const WeakPoints := preload("res://src/boss/weak_points.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The weak-point rule as pure logic: the off identity, the chip on everything but a reel impact on
-# an open point, the seal wearing and breaking, the re-seal clock, the crew's fit, and the numbers
-# override. Evidence limit: rule only, no boss scene is wired to it yet.
-
 var _t := T.new("weak_points_test")
 
 
@@ -30,7 +26,6 @@ func _land(rule, hit: Dictionary, now: float) -> Dictionary:
 
 
 func _run() -> void:
-	# Identity: off, and enabled with no parts.
 	for rule in [WeakPoints.off(), WeakPoints.new([]), WeakPoints.new(_parts(), {}, false)]:
 		var scales := []
 		for hit in [_hit("", false), _hit("", true), _hit("vent", true), _hit("vent", false)]:
@@ -44,7 +39,6 @@ func _run() -> void:
 		_t.check("identity: no state moves", rule.open_points().is_empty() and rule.removed_families().is_empty()
 				and rule.state("vent") == WeakPoints.SHUT and rule.fitters("vent") == 0, "state %d" % rule.state("vent"))
 
-	# Chip: body, non-reel on an open point, any hit on a shut point.
 	var rule := WeakPoints.new(_parts())
 	_t.near("chip: a body hit", _land(rule, _hit("", true), 0.0)["gain_scale"], WeakPoints.CHIP)
 	_t.near("chip: a reel impact on a shut point", _land(rule, _hit("vent", true), 0.0)["gain_scale"], WeakPoints.CHIP)
@@ -56,7 +50,6 @@ func _run() -> void:
 	_t.check("judge changes nothing", not rule.judge(_hit("vent", true, 99.0))["removes"].is_empty() and rule.state("vent") == WeakPoints.OPEN
 			and rule.seal_hp("vent") == 10.0, "state %d, hp %.1f" % [rule.state("vent"), rule.seal_hp("vent")])
 
-	# A reel impact on an open point: full gain, wears the seal, breaks, removes the family.
 	var wear := _land(rule, _hit("vent", true, 3.0), 1.0)
 	_t.check("reel on open: full gain and the punch off the seal", wear["gain_scale"] == 1.0 and wear["damage"] == 3.0 and not wear["broke"]
 			and is_equal_approx(rule.seal_hp("vent"), 7.0) and rule.removed_families().is_empty(), "hp %.1f" % rule.seal_hp("vent"))
@@ -67,7 +60,6 @@ func _run() -> void:
 	rule.step(100.0)
 	_t.eq("a broken point stays broken", rule.state("vent"), WeakPoints.BROKEN)
 
-	# Bare only with no point open: a break while another point stands open keeps the body chipped.
 	rule = WeakPoints.new(_parts())
 	rule.open("vent", 0.0)
 	rule.open("eye", 0.0)
@@ -78,7 +70,6 @@ func _run() -> void:
 	_t.check("that point re-seals: the body stands bare and pays full", bare_open and rule.open_points().is_empty()
 			and is_equal_approx(_land(rule, _hit("", true), 7.5)["gain_scale"], 1.0), "open %s" % [rule.open_points()])
 
-	# Re-seal clock.
 	rule = WeakPoints.new(_parts())
 	rule.open("vent", 0.0)
 	rule.open("eye", 0.0)
@@ -95,7 +86,6 @@ func _run() -> void:
 	rule.step(21.0)
 	_t.eq("re-seal: and it then runs out", rule.state("vent"), WeakPoints.SHUT)
 
-	# Fit.
 	rule = WeakPoints.new(_parts())
 	rule.open("vent", 0.0)
 	rule.begin_fit("vent", 0.0)
@@ -124,11 +114,9 @@ func _run() -> void:
 	rule.step(53.5)
 	_t.check("fit: the clock starts when the second fitter arrives", late_held and rule.state("vent") == WeakPoints.SHUT, "state %d" % rule.state("vent"))
 
-	# Numbers override.
 	rule = WeakPoints.new(_parts(), {"chip": 0.5})
 	_t.near("numbers: a chip override", _land(rule, _hit("", true), 0.0)["gain_scale"], 0.5)
 
-	# Planted control: the wrong expectation (a body hit at full gain) must read as a failure.
 	rule = WeakPoints.new(_parts())
 	var wrong: bool = _land(rule, _hit("", true), 0.0)["gain_scale"] == 1.0
 	_t.check("planted control: an enabled body hit at 1.0 is caught wrong", not wrong, "body hit scaled %.2f" % rule.judge(_hit("", true))["gain_scale"])

@@ -1,8 +1,5 @@
 extends SceneTree
 
-# World and event effects (WORLD-FX.md): the table resolves, every ambient effect obeys the
-# readability rule, the budgets hold, and the runtime's hooks, anchors and cables behave. Headless
-# simulates no particles, so this pins configuration and the synchronous emitting flags.
 const T := preload("res://tests/support/t.gd")
 const Specs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const Kit := preload("res://src/presentation/world_fx/world_fx_kit.gd")
@@ -64,8 +61,6 @@ func _table() -> void:
 		e.free()
 
 
-# Air never reads as play: every following effect joins the clear zone, stays translucent and wears
-# no colour that means a threat, a live target or the ancients.
 func _readability() -> void:
 	for id in Specs.SPECS:
 		var s: Dictionary = Specs.SPECS[id]
@@ -94,7 +89,6 @@ func _readability() -> void:
 
 func _ambient_cost(world: int, low: bool, reduced := false) -> int:
 	var total := 0
-	# The ball's wake rides beside the air in the worlds whose water throws it.
 	for id in Specs.SETS[Specs.WORLD_SETS[world]] + (Specs.SETS[WorldFx.WAKE_SET] if WorldFx.WAKE_WORLDS.has(world) else []):
 		total += Kit.cost(id, low, reduced)
 	var worst := 0
@@ -197,8 +191,6 @@ class FakeTerrain:
 		return 5.0
 
 
-# The game's ball: the node itself never leaves the origin, and shown_position() is where the ball
-# is drawn this frame.
 class FakeBall extends Node3D:
 	var at := Vector3(40, 6, -25)
 	func shown_position() -> Vector3:
@@ -214,8 +206,6 @@ class FakeStages:
 		return [1, 1, 2, 2, 3, 3][stage - 1]
 
 
-# The game's wiring (game.gd calls WorldFx.hook): the air follows the stage's world, weather lays its
-# overlay, and menus rest it.
 func _wiring() -> void:
 	for d in load("res://src/core/park_defs.gd").DEFS:
 		t.check("park world %s has air" % d["world"], Specs.WORLD_SETS.has(int(d["world"])))
@@ -236,7 +226,6 @@ func _wiring() -> void:
 	ctx.terrain = FakeTerrain.new()
 	var fx := WorldFx.hook(ctx)
 	t.check("hook installs one WorldFx under the game", fx.get_parent() == game and WorldFx.current == fx)
-	# The air around the ball goes where the ball is drawn, not to the PlayerBall node's own origin.
 	events.stage_entered.emit(1, false)
 	var midges: GPUParticles3D = fx.ambient[Specs.SETS["spillway"].find("spill_midges")]
 	var lift: Vector3 = Specs.SPECS["spill_midges"]["offset"]
@@ -311,8 +300,6 @@ func _anchors() -> void:
 	stage.add_child(head)
 	head.set_quality(false, true)
 	t.check("reduced motion silences the sheave sparks", head.emitters[1].amount_ratio == 0.0)
-	# The terrain's Reaper empties a freed stage a few nodes a frame, deepest first, so an anchor can
-	# stand for a frame with some emitters gone; WorldFx still reaches it through Anchor.live.
 	var parts: int = dam.emitters.size() + dam.impostors.size()
 	dam.emitters[0].free()
 	dam.impostors[0].free()

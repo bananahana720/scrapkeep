@@ -2,12 +2,6 @@ extends SceneTree
 
 const Director := preload("res://src/world/director.gd")
 
-# The spawn director's honesty rules, stepped headless at a fixed h: the clock never
-# toughens an enemy, its tier is clamped, every rise is announced and none is silent,
-# 60% of spawns land ahead of a rolling ball and none near it, every body is preceded
-# by its arrival ring for a full second, and a heavier ball earns a bigger crowd up to
-# a hard cap without tougher enemies.
-
 const H := 1.0 / 90.0
 const SPEED := 20.0
 const SPAWNS := 200
@@ -90,8 +84,6 @@ func _check_spots() -> void:
 			% [ahead, SPAWNS, int(SPEED), share * 100.0, closest, near])
 
 
-# A ball weaving across the stage at 20 m/s: every spawn must show its ring for at
-# least a second before its body, and never land within 25 m of the ball.
 func _check_arrivals() -> void:
 	var d := Director.new(4)
 	d.threat = 2.1

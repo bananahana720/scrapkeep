@@ -8,14 +8,6 @@ const Weapons := preload("res://src/combat/weapons.gd")
 const SourceScan := preload("res://tests/support/source_scan.gd")
 const T := preload("res://tests/support/t.gd")
 
-# E1-01 WeaponDriver extraction & Pattern cadence fields:
-# 1. Pattern cadence fields default cleanly to hold_auto and clamp out-of-range inputs.
-# 2. WeaponDriver hold_auto firing matches legacy cooldown arithmetic tick-for-tick.
-# 3. Attempt boundaries reset trigger state; mount/ultimate interrupts preserve hold_auto
-#    cooldown; state_snapshot() is read-only; no static var leaks across instances or runs.
-# 4. Live Combat uses WeaponDriver with zero private reach-ins, resets on retry, and keeps
-#    item_proc volleys completely isolated from WeaponDriver state.
-
 const DT := 1.0 / 60.0
 
 var _t := T.new("weapon_driver_test")
@@ -166,7 +158,6 @@ func _check_hold_auto_equivalence() -> void:
 		var max_cd_diff := 0.0
 		for tick in 120:
 			var intent := Intent.new()
-			# Hold for 50 ticks, release for 20 ticks, hold again for 50 ticks.
 			intent.fire_held = tick < 50 or tick >= 70
 			intent.fire_pressed = tick == 0 or tick == 70
 			intent.fire_released = tick == 50
@@ -253,7 +244,6 @@ func _check_warm_batch_repeatability() -> void:
 			seq_a.append(tick)
 		if tick % 2 == 0 and not b.step(DT, hold, Weapons.RAPID_LASER, p, p.rate).is_empty():
 			seq_b.append(tick)
-	# A fresh instance run after both must match a's exact sequence (no static leaks).
 	var c := WeaponDriver.new()
 	var seq_c: Array = []
 	for tick in 40:
@@ -300,7 +290,6 @@ func _physics_process(_delta: float) -> bool:
 			_t.eq("live snapshot names active weapon and trigger",
 				[snap["weapon"], snap["trigger"], snap["held"]],
 				[Weapons.RAPID_LASER, Pattern.TRIGGER_PRESS, true])
-			# Release fire, hold a known cooldown, and prove a proc volley bypasses WeaponDriver.
 			_source.hold = {}
 			combat.weapon_driver.set_cooldown_s(0.42)
 			var snap_before_proc: Dictionary = combat.weapon_driver.state_snapshot()
@@ -310,7 +299,6 @@ func _physics_process(_delta: float) -> bool:
 			_t.eq("proc volley fires without touching WeaponDriver",
 				[combat.volleys, combat.weapon_driver.cooldown_s(), combat.weapon_driver.state_snapshot()],
 				[volleys_pre_proc + 1, cd_before_proc, snap_before_proc])
-			# Attempt boundary (stage retry) resets WeaponDriver to rest.
 			_game.flow.retry_stage()
 			_step = 2
 		2:

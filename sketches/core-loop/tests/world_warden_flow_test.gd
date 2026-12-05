@@ -5,14 +5,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 const BossDouble := preload("res://tests/doubles/spine_boss_double.gd")
 
-# The full run through the real flow with the Warden gate on, on the world's three
-# maps: each stage's Warden stands on its bowl's floor, in sight from the entry drop;
-# rolling into the bowl spikes the director and threat_rose announces it; breaking the
-# Warden unseals the beacon, a gate launches the ball, and the run ends on the summary.
-# Uses the spine's spawner double, so it tests the world's side of the seam only, and
-# the spine's boss double, whose defeat() ends the arena whether or not the real boss
-# module is present.
-
 const APPROACH := 16.0
 const APPROACH_SPEED := 20.0
 const DROP := 14.0
@@ -21,8 +13,6 @@ const FLOOR_FLAT := 0.35
 const TICK_LIMIT := 90 * 90
 const RAM := 400.0
 
-# The legacy final-stage rule runs on a three-stage double using surviving maps.
-# 2026-10-04: retire with F6 the local plating cases; keep the flow regression.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld

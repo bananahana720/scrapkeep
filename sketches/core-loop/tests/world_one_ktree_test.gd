@@ -8,21 +8,6 @@ const Weapons := preload("res://src/combat/weapons.gd")
 const Sticky := preload("res://src/combat/sticky.gd")
 const WorldOneCards := preload("res://src/core/trees/world_one_cards.gd")
 
-# Kest's world-one kit (BUILD-SYSTEMS.md, ### Kest), K1 to K6, and the shared card table.
-#   - Flag on: the pick screen shows the six Codex lines and the offers match the tree
-#     (root pair, then the children of the first pick). Flag off: every card of all three
-#     classes shows the node's own effect, compared with the base strings copied below from
-#     b2897d3. Under the flag, a node with no row (Sable, Rivet) still shows its own effect.
-#   - Each retained effect, through the real combat: K1 five live charges on 2.5 s fuses;
-#     K2 sight share 0.3; K3 charges carry the 2 m knob as their reach and spring at a hull
-#     gap of 1.9 m, not 2.1 m; K4 a slam scatters five; K5 gliding keeps the cloak; K6 a
-#     throw keeps it. K5 and K6 are exclusive.
-#   - The four identities, each producing its named behaviour: route trapper K1 to K3,
-#     dive bomber K1 to K4, gliding infiltrator K2 to K5, ambusher K2 to K6.
-#
-# Evidence limit: a fixture on the real Game; nothing here says the paths feel different.
-# K5's Riveted Shell inversion is built, so the K5 card shows its Codex line like the rest.
-
 const BASE_EFFECT := {
 	"k_trapper": "Charges wait longer; five can be live",
 	"k_ghost": "Cloaked, machines only spot you up close",
@@ -104,7 +89,6 @@ func _kest() -> void:
 	_player.body().global_position = at
 
 
-# A fresh Kest tree holding exactly these picks (two depths, as the profile allows).
 func _take(picks: Array) -> void:
 	var tree = _player.tree
 	tree.reset("demolitions_caster")
@@ -153,7 +137,6 @@ func _cards() -> void:
 		_check("codex lines (flag on, after %s)" % (parent if parent != "" else "start"), same, "%s" % [lines])
 		seen += lines.size()
 	_check("all six Kest cards seen", seen == 6, "%d cards" % seen)
-	# A node with no row keeps its own copy under the flag.
 	var other_ok := true
 	var other := ""
 	for class_id in ["runner_gunner"]:
@@ -165,7 +148,6 @@ func _cards() -> void:
 					other_ok = false
 					other = "%s: %s vs %s" % [l[0], l[1], own]
 	_check("no row, own effect (flag on, Rivet)", other_ok and not WorldOneCards.has_row("s_none"), other if other != "" else "every Rivet card reads its row or node effect")
-	# Flag off: every card of every class is the node's own effect; Kest's equal the base strings.
 	_flag(false)
 	var off_ok := true
 	var off_bad := ""
@@ -179,7 +161,6 @@ func _cards() -> void:
 				if l[1] != want:
 					off_ok = false
 					off_bad = "%s: %s vs %s" % [l[0], l[1], want]
-	# 2026-10-05: six cards per pilot tree, six pilots, the remembered cannon on its own tree.
 	_check("flag off, base effects exactly", off_ok and count == 6 * UpgradeTree.TREES.size(), "%d cards%s" % [count, "" if off_ok else "; " + off_bad])
 	var node_ok := true
 	for id in BASE_EFFECT:
@@ -188,13 +169,11 @@ func _cards() -> void:
 	_ws.close_pick()
 
 
-# Throws one real charge and returns it.
 func _throw() -> Dictionary:
 	_combat._throw_sticky(LANDING)
 	return _combat.sticky.live().back()
 
 
-# Springs a charge with an enemy's hull `gap` metres from it. True when it goes off.
 func _springs(charge: Dictionary, gap: float) -> bool:
 	var probe: Node3D = _combat.spawn_enemy("chaser", Vector3(300.0, 20.0, 300.0))
 	var hull: float = _combat.hull_radius(probe)
@@ -211,26 +190,22 @@ func _springs(charge: Dictionary, gap: float) -> bool:
 
 func _retained() -> void:
 	_flag(true)
-	# Base, no picks: the numbers the picks change.
 	_take([])
 	var base_reach: float = _combat._knob("sticky_reach")
 	var base_fuse: float = _combat._knob("sticky_fuse")
 	var base_live: int = int(_combat._knob("sticky_max_live"))
 	var base_sight: float = _combat.cloak_sight()
-	# Depth 1 left (k_cluster): scatters 3 charges per throw, 0.60 s floor, 0.7x radius.
 	_take(["k_cluster"])
 	_combat._throw_sticky(LANDING)
 	var cluster_p: Resource = _combat.pattern(Weapons.STICKY_CHARGE)
 	_check("k_cluster scatters 3 charges", _combat.sticky.live().size() == 3 and cluster_p.count == 3 and is_equal_approx(cluster_p.floor_s, 0.60),
 		"live %d, count %d, floor %.2f" % [_combat.sticky.live().size(), cluster_p.count, cluster_p.floor_s])
-	# Depth 1 right (k_keg): 1 live charge at a time, 1.40 s floor, 2x radius, breaks props.
 	_take(["k_keg"])
 	var keg_p: Resource = _combat.pattern(Weapons.STICKY_CHARGE)
 	_throw()
 	_throw()
 	_check("k_keg holds 1 live charge and breaks props", _combat.sticky.live().size() == 1 and keg_p.max_live == 1 and keg_p.breaks_props and is_equal_approx(keg_p.floor_s, 1.40),
 		"live %d, max_live %d, breaks_props %s, floor %.2f" % [_combat.sticky.live().size(), keg_p.max_live, keg_p.breaks_props, keg_p.floor_s])
-	# Moved Depth 2 under Cluster (k_trapper): fuse 2.5, five live throws (15 sub-charges at count=3).
 	_take(["k_cluster", "k_trapper"])
 	var first := _throw()
 	for i in 6:
@@ -238,10 +213,8 @@ func _retained() -> void:
 	var live: int = _combat.sticky.live().size()
 	_check("K1 moved under Cluster: fuse", is_equal_approx(float(first["fuse"]), 2.5) and not is_equal_approx(base_fuse, 2.5), "fuse %.2f, base %.2f" % [float(first["fuse"]), base_fuse])
 	_check("K1 moved under Cluster: five live volleys (15 sub-charges)", live == 15 and base_live != 5, "%d live after throws, base cap %d" % [live, base_live])
-	# Moved Depth 2 under Keg (k_ghost): sight share 0.3.
 	_take(["k_keg", "k_ghost"])
 	_check("K2 moved under Keg: cloak sight", is_equal_approx(_combat.cloak_sight(), 0.3) and not is_equal_approx(base_sight, 0.3), "sight %.2f, base %.2f" % [_combat.cloak_sight(), base_sight])
-	# K3 under Cluster: reach knob carried by the charge; 1.9 m springs, 2.1 m does not; base reach does neither.
 	_take(["k_cluster", "k_tripwire"])
 	var wired := _throw()
 	_check("K3 combat passes the knob as reach", is_equal_approx(float(wired["reach"]), 2.0) and is_equal_approx(base_reach, Sticky.CONTACT_REACH), "charge reach %.2f, knob %.2f, base %.2f" % [float(wired["reach"]), _combat._knob("sticky_reach"), base_reach])
@@ -252,13 +225,11 @@ func _retained() -> void:
 	_take(["k_cluster", "k_trapper"])
 	var plain_19 := _springs(_throw(), 1.9)
 	_check("K3 control: without it 1.9 m does not spring", not plain_19, "Cluster+Trapper only, gap 1.9 m fired %s" % plain_19)
-	# K5 under Keg: gliding keeps the cloak.
 	_take(["k_keg", "k_smoke_trail"])
 	var glide := _glide_cloak()
 	_take(["k_keg", "k_ghost"])
 	var glide_without := _glide_cloak()
 	_check("K5 glide keeps the cloak", glide and not glide_without, "K5 gliding cloaked %s, Ghost path gliding cloaked %s" % [glide, glide_without])
-	# Flag off: base K4 and K6 still work untouched.
 	_flag(false)
 	_take([])
 	var base_minis := _slam_count()
@@ -299,26 +270,22 @@ func _shot_keeps_cloak() -> bool:
 
 func _identities() -> void:
 	_flag(true)
-	# Cluster + Tripwire: scattered charges that spring from 2 m.
 	_take(["k_cluster", "k_tripwire"])
 	_throw()
 	var trap_live: Array = _combat.sticky.live()
 	var trap_fires := _springs(trap_live.back(), 1.9)
 	_check("identity cluster tripwire", trap_live.size() == 3 and trap_fires and _player.tree.path() == ["k_cluster", "k_tripwire"],
 		"path %s, %d live, fires at 1.9 m %s" % [_player.tree.path(), trap_live.size(), trap_fires])
-	# Cluster + Trapper: scattered charges with 5-volley live cap (15 sub-charges) and 2.5 s fuse.
 	_take(["k_cluster", "k_trapper"])
 	for i in 6:
 		_throw()
 	var dive_live: int = _combat.sticky.live().size()
 	_check("identity cluster trapper", dive_live == 15 and _player.tree.path() == ["k_cluster", "k_trapper"],
 		"path %s, %d live" % [_player.tree.path(), dive_live])
-	# Keg + Smoke Trail: prop-breaking keg, gliding keeps the cloak.
 	_take(["k_keg", "k_smoke_trail"])
 	var inf := _glide_cloak()
 	_check("identity keg smoke trail", inf and _combat.pattern(Weapons.STICKY_CHARGE).breaks_props and _player.tree.path() == ["k_keg", "k_smoke_trail"],
 		"path %s, glide cloaked %s, breaks_props %s" % [_player.tree.path(), inf, _combat.pattern(Weapons.STICKY_CHARGE).breaks_props])
-	# Keg + Ghost: prop-breaking keg, seen only close while cloaked.
 	_take(["k_keg", "k_ghost"])
 	_check("identity keg ghost", is_equal_approx(_combat.cloak_sight(), 0.3) and _combat.pattern(Weapons.STICKY_CHARGE).breaks_props and _player.tree.path() == ["k_keg", "k_ghost"],
 		"path %s, sight %.2f, breaks_props %s" % [_player.tree.path(), _combat.cloak_sight(), _combat.pattern(Weapons.STICKY_CHARGE).breaks_props])

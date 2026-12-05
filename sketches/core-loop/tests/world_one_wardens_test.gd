@@ -1,8 +1,4 @@
 extends SceneTree
-# F6 2026-10-04: the family step is now _step_guard; the plating fight is gone.
-# KF0 2026-10-10: one Warden kind per world, so world one's pair is the Spillway reactor and
-# the Reach reactor meltdown; the swarm rack case and its --mutant control moved to stage 3,
-# the swarm on the Dig.
 
 const Game := preload("res://src/game.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
@@ -11,17 +7,6 @@ const BossPosture := preload("res://src/core/boss_posture.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SpeedTier := preload("res://src/core/speed_tier.gd")
 const Warden := preload("res://src/combat/warden.gd")
-
-# The two world-one zone Wardens on the alpha table, through the real spawn path
-# (flow.enter_stage, then combat.spawn_enemy("warden")): the Spillway reactor and the Cable
-# Reach reactor meltdown both fight by posture. Each row builds a Warden that conforms to the
-# boss contract's TARGET, takes real contacts to a stagger, cracks then shatters one chunk, and
-# four chunks unseal the stage with the plate and the ring mounted for it. Neither has a rack;
-# the Reach carries the meltdown's 6 s core window. The Dig's swarm (stage 3, world two) keeps
-# the rack case: one fixed quarter bar per scatter on a cruise-or-faster ram, once, until it
-# reforms. Contacts are real physics from placed starts, not a player's run; every wait is
-# counted in physics frames. Run with --mutant to read the Dig row as a reactor (the rack
-# check must then fail).
 
 const OUT := 58.0
 const NEAR := 5.0
@@ -42,7 +27,6 @@ var _unsealed := 0
 var _mutant := false
 
 
-# The alpha table with the Dig row (stage 3) read as a reactor, for the mutant run only.
 class MutantTable extends RefCounted:
 	const BOSS := AlphaDefs.BOSS
 	const COUNT := AlphaDefs.COUNT
@@ -137,7 +121,6 @@ func _hp() -> float:
 	return float(_row["warden_hp"])
 
 
-# The ram force whose punch matches the plating at heft 1.
 func _matched_force() -> float:
 	var force := 1.0
 	while _combat.punch_of("ram", force) < _plating():
@@ -171,7 +154,6 @@ func _smash(at: Vector3) -> void:
 	_source.hold = {}
 
 
-# A fresh game on the alpha table, entered at the stage, with the real Warden spawned by the flow.
 func _start(stage: int) -> bool:
 	_stage = stage
 	_row = AlphaDefs.of(stage)
@@ -242,8 +224,6 @@ func _contract(stage: int) -> void:
 			_warden.max_hp, _warden.chunks_left(), _warden.posture()])
 
 
-# Rams fill the bar to a stagger, a smash on the open core cracks then shatters one chunk, four
-# chunks kill it, the stage unseals, and the plate and the ring are mounted for the fight.
 func _contacts(stage: int) -> void:
 	if not is_instance_valid(_warden):
 		return
@@ -292,7 +272,6 @@ func _contacts(stage: int) -> void:
 		"kills %s, beacon_unsealed %d" % [_kills, _unsealed])
 
 
-# One bowled rack pays 25 posture, a second ram before it reforms pays nothing.
 func _rack_case(stage: int) -> void:
 	if not await _start(stage):
 		return

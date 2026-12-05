@@ -1,25 +1,4 @@
 extends SceneTree
-# 2026-10-10 (PD-SABLE): re-pinned for the Hoberman mecha. The C07 glass-pod checks (one glass
-# surface, the pod-silhouette bounds, the petrol band patches and ring wear islands) described the
-# retired glass ball and are gone; the shell is now shell_base.hoberman() plus Sable's machinery
-# (P-UNITS PD-SABLE, ROSTER-LOOK sections 0 to 6, pilots/sable.md section 5). The pod ceiling
-# keeps 16,000 T / 15,000 V; draws rise from 15 to 19 (shell 14 by its registry exception, rig 5).
-# The rig checks are unchanged. The run must make EXPECTED_CHECKS checks.
-# Fix round 2 (PD-0b base, docs/decisions.tsv 2026-10-10): shell cap 16 draws, class III layer 2,
-# every other layer 1, checked per layer. Class V is the doubled coil alone (one copper surface,
-# no Replace_ node, the base mint tip stays); its three top panels moved into c4.
-# 2026-10-22: shell 16 after the SpoolKit split and rubber fold (baked-bracket card; docs/decisions.tsv 2026-10-22T18:42).
-# 2026-11-23 (E1-10, ruling ek, wave 46 blueprint 2.3): the twin coils at 11 and 1 became one twin-prong emitter
-# at twelve o'clock under the ring band, on E1-03's closed lattice. Emitter_L and Emitter_R sit on the prong
-# points, mirrored, inside the 1.35 m weapon reach; the ring is closed; the heft layers stay clear of it; draws
-# in play stay within 16 and shell triangles under 6,500.
-# 2026-11-23 (E1-10b, ruling en): the cutaway hero pass. The emitter became a crown arc on the WeaponRing:
-# two yoke arms carry two emitter heads over the ball, Emitter_L and Emitter_R in their fork mouths, and the
-# ChargeHalo's volume between them stays clear; the ring reaches at most 1.70 m. Two ribbed coil masts stand
-# on the upper flanks at 11 and 1 o'clock as SpoolKit geometry (banked with the ring), the left one under the
-# CoilMast tip, and every crown vertex stays clear of them in (horizontal radius, height), so no aim clips
-# them; nothing outboard is baked into the level Pod mesh. Class V's doubled coil is a banked CoilMast node
-# wound round the left mast.
 
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const ChargeHalo := preload("res://src/presentation/charge_halo.gd")
@@ -32,31 +11,21 @@ const RIG := "res://assets/models/pilot_sable_anim.glb"
 const EXPECTED_CHECKS := 79
 const MAX_V := 15000
 const MAX_T := 16000
-# 2026-10-22: SpoolKit (the winch spool, copper and paint, its rubber folded into paint in charcoal) is its
-# own mesh so the carrier bank tilts it (baked-bracket bank split): shell 16 by its registry exception,
-# inside the 16-draw Hoberman pilot mecha cap (docs/decisions.tsv w13-PD).
 const MAX_DRAWS := 21
 const SHELL_DRAWS := 16
-# SpoolKit's charcoal paint vertices: the spool's 4 parts (rod, bracket beam, hatch box, fairlead beam) x 24
-# loops each, and each mast's boot (6 sides and its bottom cap) x 2 masts.
 const SPOOL_DARK_LOOPS := 96 + 2 * 30
-const SHELL_TRIS := 6500        # hero_assets_test's world-one shell band, pilot excluded
+const SHELL_TRIS := 6500
 const LAYER_TRIS := 1500
 const CORE_LIMIT := 0.985
 const LATTICE_OUT := 0.975
 const SPOOL_PAST := 0.12
 const TOL := 0.01
-# The masts: vertical columns on X -/+MAST_X (Z 0) from inside the plating; the tips top out at MAST_TOP.
 const MAST_X := 0.48
 const MAST_TOP := 1.18
 const MAST_WIDE := 0.115
-# The visual reach cap (ruling en): no weapon part past 1.70 m from the ball's centre. The crown stays bold:
-# it reaches CROWN_BOLD or more, and its fork mouths sit CROWN_ABOVE or more over the centre.
 const CROWN_REACH := 1.70
 const CROWN_BOLD := 1.60
 const CROWN_ABOVE := 1.30
-# Crown vertices are the ring's above the band (Godot Y CROWN_FROM); they keep CROWN_CLEAR from the masts,
-# the heft layers and the halo, and stay outside the plating (CORE_LIMIT).
 const CROWN_FROM := 0.12
 const CROWN_CLEAR := 0.03
 const CLIPS := {"drop_land": 2.1666667, "big_cheer": 2.8, "wince": 0.5, "slump": 1.5, "phew": 0.8, "brace": 0.6, "heave": 0.8}
@@ -65,10 +34,8 @@ const RIG_BONES := [
 	"goggles", "jaw", "snout", "shoulder.L", "upper_arm.L", "lower_arm.L", "hand.L", "curl.L",
 	"shoulder.R", "upper_arm.R", "lower_arm.R", "hand.R", "curl.R", "tool.R", "tail.01", "tail.02",
 ]
-# The triangle range allows one percent of export variation; pod ceilings above stay fixed.
 const RIG_TRIS := Vector2i(9714, 9910)
 const RIG_MESHES := {"Pilot": ["pilot"], "TailBase": ["pilot"], "TailTip": ["pilot"], "Tool": ["bare_metal", "class_accent"]}
-# Godot names of the nodes the kit, the clips and the loader read (Blender dots become underscores).
 const POD_NODES := ["Gyro", "WeaponRing", "Dome", "CoilMast", "WrenchRack", "RopeExit", "DecalPlate",
 	"Control_Grip_L", "Control_Grip_R", "Control_Trigger", "Control_GaugeLever", "Control_SpoolBrake",
 	"Control_LapBar", "Control_Pedal_L", "Control_Pedal_R"]
@@ -112,7 +79,6 @@ static func under(node: Node, name: String) -> bool:
 	return false
 
 
-# Vertex, triangle and surface counts; skip names meshes left out.
 static func counts(scene: Node, skip: Array = []) -> Dictionary:
 	var out := {"v": 0, "t": 0, "s": 0}
 	for mi in meshes(scene):
@@ -127,7 +93,6 @@ static func counts(scene: Node, skip: Array = []) -> Dictionary:
 	return out
 
 
-# Shell-space points of every surface of mi in the given slot ("" for all).
 static func points(mi: MeshInstance3D, root: Node, slot := "") -> PackedVector3Array:
 	var t := to_root(mi, root)
 	var out := PackedVector3Array()
@@ -146,7 +111,6 @@ static func far(pts: PackedVector3Array) -> float:
 	return r
 
 
-# Clock position seen from the chase camera behind the ball: 12 up, 3 to the right (+X).
 static func clock(p: Vector3) -> float:
 	return fposmod(rad_to_deg(atan2(p.x, p.y)) / 30.0, 12.0)
 
@@ -159,7 +123,6 @@ static func near_any(c: Color, set: Array) -> bool:
 	return false
 
 
-# Glass, Fleet or requisition slots, lights and material overrides anywhere under root.
 static func problems(root: Node) -> Array:
 	var out := []
 	for n in root.find_children("*", "Light3D", true, false):
@@ -257,7 +220,6 @@ func _check_tree(shell: Node) -> void:
 	_report("sable ring slots", slots == ["copper", "paint", "rubber"], "WeaponRing surfaces %s: bone band and collars, dark collar and shoe, copper winding, prongs and studs" % [slots])
 
 
-# Points of every mesh under node (node included) above min_y, in root's frame.
 static func points_above(node: Node, root: Node, min_y: float) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for mi in meshes(node):
@@ -267,8 +229,6 @@ static func points_above(node: Node, root: Node, min_y: float) -> PackedVector3A
 	return out
 
 
-# Nearest pair of points in (horizontal radius, height): the ring yaws about Y against the banked masts and
-# layers, so two parts can meet only where both coordinates agree.
 static func yaw_gap(a: PackedVector3Array, b: PackedVector3Array) -> float:
 	var gap := INF
 	for p in a:
@@ -278,10 +238,6 @@ static func yaw_gap(a: PackedVector3Array, b: PackedVector3Array) -> float:
 	return gap
 
 
-# The crown: each fork has copper prong points above and below its marker; no ring vertex enters the
-# ChargeHalo's volume at the markers' midpoint (its widest hoop, the hoops' and sleeve's run along +Z);
-# the ring reaches between CROWN_BOLD and CROWN_REACH, stays off the plating above the band, clears the
-# masts in (horizontal radius, height), and is closed.
 func _check_crown(shell: Node, ring: MeshInstance3D, el: Node3D, er: Node3D) -> void:
 	var prongs := {"L": [0, 0], "R": [0, 0]}
 	var pts := PackedVector3Array()
@@ -329,10 +285,7 @@ func _check_crown(shell: Node, ring: MeshInstance3D, el: Node3D, er: Node3D) -> 
 	_report("sable ring closed", edges == Vector2i.ZERO, "WeaponRing welded: %d open, %d non-manifold edges" % [edges.x, edges.y])
 
 
-# Open (one triangle) and non-manifold (three or more) edges of a mesh's triangles over every surface,
-# welded by position (check_manifold.py's rule, POLISH.md "Watertight"). Godot's import compresses each
-# surface's positions on its own, so a seam between two surfaces lands a few hundredths of a millimetre
-# apart: vertices within WELD of an earlier one take its key.
+# quirk: Godot's import compresses each surface's positions on its own, so a seam between two surfaces lands a few hundredths of a millimetre apart.
 const WELD := 0.0002
 const WELD_CELL := 0.001
 
@@ -396,10 +349,8 @@ func _check_machinery(shell: Node) -> void:
 	_report("sable mast height", absf(top.y - MAST_TOP) <= TOL and Vector2(top.x + MAST_X, top.z).length() <= 0.015,
 		"mint tip's point at %s, want X %.2f Y %.2f on the left mast" % [top, -MAST_X, MAST_TOP])
 	_report("sable mast clock", clock(top) >= 10.5 and clock(top) <= 11.5, "mast at %.2f o'clock from behind, want 11" % clock(top))
-	# Nothing outboard stands level: the Pod mesh stays inside the plating, everything past it banks.
 	var baked := far(points(pod, shell))
 	_report("sable pod inside", baked <= CORE_LIMIT, "the level Pod mesh reaches %.4f m, plating %.3f" % [baked, CORE_LIMIT])
-	# Accent surfaces: the mast tip and the rack, nothing else on the shell.
 	var accents := []
 	for mi in meshes(shell):
 		for i in mi.mesh.get_surface_count():
@@ -409,13 +360,11 @@ func _check_machinery(shell: Node) -> void:
 	_report("sable accent surfaces", accents == ["CoilMast", "WrenchRack"], "class_accent only on the mast tip and the rack: %s" % [accents])
 	_report("sable mast surface", mast.mesh.get_surface_count() == 1 and HeroAssets.slot_of(mast.mesh, 0) == "class_accent",
 		"the mint tip is the CoilMast node's one class_accent surface")
-	# Spool: the Pod's reach at 3 o'clock; the masts mirrored at 11 and 1.
 	var spool_r := 0.0
 	var one_r := 0.0
 	var eleven_r := 0.0
 	var all_pod := points(pod, shell)
 	all_pod.append_array(tip)
-	# The spool is its own mesh under the Pod (SpoolKit, so the carrier bank tilts it), still part of the Pod's reach.
 	var spool := shell.find_child("SpoolKit", true, false) as MeshInstance3D
 	_report("sable spool kit parent", spool != null and spool.get_parent() == pod, "SpoolKit is a direct child of the Pod")
 	if spool != null:
@@ -444,8 +393,6 @@ func _check_machinery(shell: Node) -> void:
 				stray += 1
 	_report("sable mast columns", column > 0 and stray == 0,
 		"%d SpoolKit vertices above Y 0.75 within %.3f m of the X -/+%.2f axes, %d outside" % [column, MAST_WIDE, MAST_X, stray])
-	# Rope: the fairlead carriage (MOTION-SPEC swing row) carries RopeExit round the collar at 1.06,
-	# outside the 1.0 collider, so the rope never leaves the centre. Fitted on a fresh load.
 	var fitted := _load(SHELL)
 	var fitted_pod := fitted.find_child("Pod", true, false) as Node3D
 	HeroAssets.add_fairlead(fitted_pod)
@@ -454,7 +401,6 @@ func _check_machinery(shell: Node) -> void:
 	_report("sable rope exit", rope != null and rope.get_parent().name == "Fairlead" and absf(rope_at.length() - 1.06) <= 0.001
 		and absf(rope_at.y) <= 0.001, "RopeExit rides the Fairlead carriage at radius 1.06 on the flat, %s" % rope_at)
 	fitted.free()
-	# Rack: one mesh, one class_accent surface, five index bands in COLOR.r (rail, four wrenches).
 	_report("sable rack surface", rack.mesh.get_surface_count() == 1 and HeroAssets.slot_of(rack.mesh, 0) == "class_accent",
 		"WrenchRack is one class_accent surface")
 	var bands := {}
@@ -490,14 +436,12 @@ func _check_materials(shell: Node) -> void:
 					seat_off += 1
 	_report("sable paint", off == 0, "paint vertex colours are section 6 enamels (%d off)" % off)
 	_report_mask("sable", shell)
-	# A string check on the shader source, not a render: the mask is step(0.05, alpha) on paint_take, fed from COLOR.a.
 	var src: String = HeroAssets.PAINT_SHADER
 	_report("sable paint shader mask", src.contains("paint_take * step(0.05, mask)"),
 		"PAINT_SHADER masks paint_take with step(0.05, COLOR.a) (string check)")
 	_report("sable seat bone", seat_off == 0, "every Pod paint face (seat, decal plate, rope drum) is bone (%d off)" % seat_off)
 
 
-# SpoolKit's charcoal paint vertices carry alpha 0 (no paint takes them); every other paint vertex has alpha 1.
 func _report_mask(label: String, root: Node) -> void:
 	var dark := 0
 	var spool_off := 0
@@ -520,7 +464,6 @@ func _report_mask(label: String, root: Node) -> void:
 
 
 func _check_layers(shell: Node) -> void:
-	# The crown: ring vertices above the band.
 	var crown := PackedVector3Array()
 	var ring := shell.find_child("WeaponRing", true, false) as MeshInstance3D
 	if ring != null:
@@ -549,7 +492,6 @@ func _check_layers(shell: Node) -> void:
 				_report("sable c2 low", top < -0.35, "class II panels top out at Y %.3f, below -0.35" % top)
 			_report("sable c%d panels" % n, pod_slots == ["paint"] and out_r <= 0.93, "one paint surface inside the lattice (%s, reach %.3f)" % [pod_slots, out_r])
 		elif n == 5:
-			# The doubled coil is a banked bracket part (CoilMast) under the layer's empty Pod, wound round the left mast.
 			var coil := pod.get_node_or_null("CoilMast") as MeshInstance3D if pod != null else null
 			var coil_slots := []
 			var off_axis := Vector2(INF, 0.0)
@@ -574,7 +516,6 @@ func _check_layers(shell: Node) -> void:
 			var caps := far(points(core as MeshInstance3D, layer)) if core is MeshInstance3D else INF
 			_report("sable c3 caps", caps <= CORE_LIMIT + 0.0001, "thicker tread caps reach %.4f, limit %.3f" % [caps, CORE_LIMIT])
 		if n == 5:
-			# The winding replaces nothing: the base CoilMast mint tip stays the mast's class_accent.
 			var replaces := layer.find_children("Replace_*", "", true, false)
 			_report("sable c5 keeps the tip", replaces.is_empty(), "no Replace_ node in c5 (%d), so the base mint tip shows" % replaces.size())
 		layer.free()
