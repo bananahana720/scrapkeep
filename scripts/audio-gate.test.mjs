@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFile, spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -134,6 +134,30 @@ if (isMainThread) {
         "linker_spawn",
       ],
     );
+    const game = readFileSync(
+      path.join(import.meta.dirname, "../sketches/core-loop/src/combat/special_cues.gd"),
+      "utf8",
+    );
+    const splitterRow = '"splitter": {"breaks": ["break_split", "break_clean"]}';
+    assert.ok(game.includes(splitterRow), "special_cues.gd still holds the Splitter row");
+    const planted = specialCues(
+      game.replace(
+        splitterRow,
+        '"splitter": {"breaks": ["break_split", "break_clean", "break_pop"]}',
+      ),
+    ).map((c) => c.id);
+    assert.equal(planted.length, 18);
+    assert.ok(planted.includes("splitter_break_pop"));
+    assert.throws(
+      () => specialCues(game.replace("const SPECIALS :=", "const SPECIAL_ROWS :=")),
+      /parsed 0 specials/,
+    );
+    assert.throws(() => specialCues(game.replace(/^const TELL .*$/m, "")), /TELL/);
+    assert.throws(
+      () => specialCues(game.replace(splitterRow, '"splitter": {"breaks": [break_split]}')),
+      /cannot read this SPECIALS row/,
+    );
+    assert.throws(() => specialCues(""), /no const PRESENCE/);
     const ids = cueList().map((c) => c.id);
     for (const id of [
       "splitter_break_split",
