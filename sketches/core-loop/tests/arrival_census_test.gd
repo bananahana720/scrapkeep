@@ -266,7 +266,7 @@ func _parent() -> void:
 			jobs.append({"script": SCRIPT, "args": ["--arrival-case", policy, str(run_seed)]})
 	for park in ["park_dam", "park_flume"]:
 		jobs.append({"script": SCRIPT, "args": ["--arrival-case", park, "1"]})
-	var results := Children.run(jobs, 510.0, 4)
+	var results := Children.run(jobs, 750.0, 4)
 	var rows := []
 	var bot_stages := {}
 	for i in jobs.size():

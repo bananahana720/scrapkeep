@@ -54,7 +54,9 @@ func _fight(heft: float, label: String) -> Dictionary:
 		if enemy != w or kind not in ["ram", "stomp", "slam"]: return
 		var distance: float = game.player.ball_position().distance_to(w.family_point_at())
 		if distance <= w.FAMILY_POINT_RADIUS + game.player.tuning.RADIUS or not sheet.sheet_live() or sheet.entered_sheet_cycle != sheet.gates_opened: return
-		boundary.append({"kind": kind, "force": force, "before": w.posture(), "heft": game.run.heft(), "colliding": game.player.body().get_colliding_bodies().has(w), "distance": distance, "entry": sheet.entered_sheet_cycle, "cycle": sheet.gates_opened, "live": sheet.sheet_live()}))
+		var pm = w.posture_model()
+		var prior: float = float(pm.gain_in_frame) if Engine.get_physics_frames() == int(pm.gain_frame) else (float(sheet.paid_gain) if sheet.paid_cycle == sheet.gates_opened else 0.0)
+		boundary.append({"kind": kind, "force": force, "before": w.posture(), "prior": prior, "heft": game.run.heft(), "colliding": game.player.body().get_colliding_bodies().has(w), "distance": distance, "entry": sheet.entered_sheet_cycle, "cycle": sheet.gates_opened, "live": sheet.sheet_live()}))
 	for i in ceili(1.5 * Arena.EXPECT_GROWN_S * Engine.physics_ticks_per_second):
 		bot.tick(1.0 / Engine.physics_ticks_per_second)
 		await physics_frame
@@ -73,7 +75,9 @@ func _fight(heft: float, label: String) -> Dictionary:
 		# 2026-10-15 WT-PARK-BOT merge: the sheet ram uses the mount's own heft curve, not the stage's.
 		var curve: float = Reactor.MOUNTED_POSTURE.heft_curve
 		var plating: float = stage.warden_plating
-		var expected: float = Posture.FULL / float(Reactor.MOUNTED_POSTURE.sheet_ram_breaks) * pow(clampf(punch / plating, low, high), curve) / pow(clampf(grown_punch / plating, low, high), curve)
+		var full_expected: float = Posture.FULL / float(Reactor.MOUNTED_POSTURE.sheet_ram_breaks) * pow(clampf(punch / plating, low, high), curve) / pow(clampf(grown_punch / plating, low, high), curve)
+		var expected: float = maxf(0.0, full_expected - float(hit.prior))
+		t.check(label + " boundary solver contact has positive unpaid sheet gain", expected > 0.0, str(hit))
 		t.near(label + " boundary solver contact receives class-scaled sheet gain", w.posture() - float(hit.before), expected)
 	game.free()
 	await physics_frame

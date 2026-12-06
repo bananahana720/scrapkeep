@@ -1,3 +1,4 @@
+# smoke: solo timeout=360s
 extends SceneTree
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")

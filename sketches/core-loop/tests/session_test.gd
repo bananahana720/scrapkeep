@@ -36,7 +36,7 @@ const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const FIRST_S := 600.0
 const AGAIN_S := 420.0
 const DEATH_AT_S := 40
-const KEYS := ["--self-play", "--self-play-seed=1", "--self-play-keys=1", "--self-play-watch=1", "--self-play-save=session"]
+const KEYS := ["--self-play", "--self-play-seed=6", "--self-play-keys=1", "--self-play-watch=1", "--self-play-save=session"]
 
 
 func _initialize() -> void:

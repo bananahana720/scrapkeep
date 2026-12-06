@@ -326,20 +326,20 @@ test("WIN_PROOFS plays Rivet's seed 1 first, then the cannon, Tally and the park
     [
       ["win proof", 13, null],
       ["win proof (cannon)", 2, "remembered_cannon"],
-      ["win proof (tally)", 2, "tally"],
+      ["win proof (tally)", 4, "tally"],
       ["win proof (park)", 2, "pylon_engineer"],
     ],
   );
   assert.equal(new Set(WIN_PROOFS.map((proof) => proof.dir)).size, WIN_PROOFS.length);
 });
 
-test("each world proof gets 900 s and the park proof, twice as long a run, gets 1800 s", () => {
+test("each world proof gets 900 s and the longer completionist cannon and park proofs get 1800 s", () => {
   assert.equal(WIN_PROOF_TIMEOUT_S, 900);
   assert.deepEqual(
     WIN_PROOFS.map((proof) => [proof.dir, winProofTimeoutMs(proof)]),
     [
       ["", 900_000],
-      ["cannon", 900_000],
+      ["cannon", 1_800_000],
       ["tally", 900_000],
       ["park", 1_800_000],
     ],

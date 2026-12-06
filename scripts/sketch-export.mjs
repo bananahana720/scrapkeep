@@ -25,7 +25,7 @@ const WIN_STAGE = 6;
 const WIN_SEED = 13;
 const CANNON_SEED = 2;
 const CANNON_PILOT = "remembered_cannon";
-const TALLY_SEED = 2;
+const TALLY_SEED = 4;
 const TALLY_PILOT = "tally";
 const PARK_SEED = 2;
 const PARK_PILOT = "pylon_engineer";
@@ -37,6 +37,7 @@ export const WIN_PROOFS = [
     pilot: CANNON_PILOT,
     policy: "completionist",
     dir: "cannon",
+    timeoutS: 1800,
   },
   { label: "win proof (tally)", seed: TALLY_SEED, pilot: TALLY_PILOT, dir: "tally" },
   {

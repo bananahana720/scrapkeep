@@ -137,7 +137,7 @@ export function smokeWidth({
   env = process.env,
   jobs = jobCount(env),
 } = {}) {
-  if (bots) return 1;
+  if (bots) return Math.max(1, Number(env.SMOKE_BOT_JOBS) || 1);
   if (env.SMOKE_JOBS) return jobs;
   if (named && testCount <= NAMED_WIDTH) return Math.min(NAMED_WIDTH, jobs);
   return jobs;
