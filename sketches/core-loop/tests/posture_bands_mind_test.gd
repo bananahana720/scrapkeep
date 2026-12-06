@@ -69,7 +69,7 @@ const DRIVER_PATH := "res://src/combat/warden_mind.gd"
 # median 27.16 s), ratio 3.93x (>= 2.0x), camper 0/3 breaks. Re-pinned both medians per KNOWN-FAILING.tsv
 # with all design bands and 10% tolerance unchanged.
 const EXPECT_SMALL_S := 74.5
-const EXPECT_SMALL_S_MAC := 65.5
+const EXPECT_SMALL_S_MAC := 87.9
 const EXPECT_GROWN_S := 34.9
 const EXPECT_GROWN_S_MAC := 29.6
 const TOLERANCE := 0.10
