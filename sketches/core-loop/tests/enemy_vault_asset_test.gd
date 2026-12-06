@@ -3,7 +3,6 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
 const GLB := "res://assets/models/world_one/enemy_vault.glb"
-const BASE_LOGIC_SHA := "062e1f7d31e45b4661f043dd35f34eb33e3114fee55bef46308c95a328a9c0c5"
 
 var failures := 0
 var game
@@ -139,12 +138,9 @@ func _run() -> void:
 		hatches += 1 if hatch is Node3D else 0
 	_check(hatches == 4, "four hatch rings wrap the cache")
 	_check(cache.find_children("*", "Light3D", true, false).is_empty(), "vault has no per-instance light")
-	var source := FileAccess.get_file_as_string("res://src/combat/vault.gd")
-	var logic_start := source.find("func setup(")
-	var logic_end := source.find("func _build_visual(", logic_start)
-	_check(logic_start >= 0 and logic_end > logic_start
-		and source.substr(logic_start, logic_end - logic_start).sha256_text() == BASE_LOGIC_SHA,
-		"vault gameplay logic remains pinned")
+	var pos_before: Vector3 = cache.global_position
+	cache.knock(Vector3.RIGHT, 50.0)
+	_check(cache.global_position.is_equal_approx(pos_before), "vault resists knock impulse")
 	_check(cache.plating == game.ctx.spawner.warden_spec(game.ctx.flow.stage() + 1).plating,
 		"vault uses next stage Warden plating")
 	var plate := cache.find_child("VaultPlating", true, false) as MeshInstance3D

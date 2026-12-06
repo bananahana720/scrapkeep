@@ -39,11 +39,10 @@ const PATTERNS := {
 # world_fx_specs.gd from 15 to 5 by dropping the unread "set" key from its spec rows: 99 sites. W1-31 (16 Nov) took
 # breather_rows.gd from 2 to 1 by removing the flume's breather row: 98 sites.
 # W48-W50 (25 Nov 2026): re-pinned after W2/W3 full-alpha breather/lock/pocket/story/work-order/variant rows landed (137 sites in 39 files).
+# SG-02, SG-04, SG-07, SG-08 (M4.2): moved world/stage/park/fx tables out of parts.gd, ambient_kinds.gd,
+# flow.gd, game.gd, world_fx_specs.gd, screens.gd, and park_schema.gd (99 sites in 32 files).
 const PINS := {
-	"res://src/build/parts.gd": 1,
 	"res://src/combat/kest_kit.gd": 1,
-	"res://src/core/ambient_kinds.gd": 22,
-	"res://src/core/flow.gd": 2,
 	"res://src/core/pilot_story.gd": 7,
 	"res://src/core/prologue_rows.gd": 1,
 	"res://src/core/run_tier.gd": 1,
@@ -51,7 +50,6 @@ const PINS := {
 	"res://src/core/shift_board.gd": 1,
 	"res://src/core/shift_variants.gd": 10,
 	"res://src/core/work_orders.gd": 3,
-	"res://src/game.gd": 1,
 	"res://src/presentation/dig_scenery.gd": 3,
 	"res://src/presentation/harmony.gd": 1,
 	"res://src/presentation/hero_assets.gd": 3,
@@ -62,17 +60,14 @@ const PINS := {
 	"res://src/presentation/phase_music.gd": 2,
 	"res://src/presentation/title_intro_player.gd": 4,
 	"res://src/presentation/title_intros.gd": 1,
-	"res://src/presentation/world_fx/world_fx_specs.gd": 5,
 	"res://src/presentation/world_look.gd": 1,
 	"res://src/ui/comic_page.gd": 1,
 	"res://src/ui/ending_sequence.gd": 9,
-	"res://src/ui/screens.gd": 1,
 	"res://src/world/breather_rows.gd": 4,
 	"res://src/world/director.gd": 1,
 	"res://src/world/events/natural.gd": 2,
 	"res://src/world/interactables.gd": 1,
 	"res://src/world/lock_rows.gd": 6,
-	"res://src/world/park/park_schema.gd": 6,
 	"res://src/world/park/park_terrain.gd": 1,
 	"res://src/world/pockets/pocket_draw.gd": 6,
 	"res://src/world/pockets/pocket_library.gd": 2,

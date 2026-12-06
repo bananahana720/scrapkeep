@@ -8,6 +8,9 @@ const SHOWN_SECONDS := 0.5
 const STOP_SCREENS := ["title", "class_select", "dead", "summary"]
 const STINGS := {"cold_open": "sting_cold_open", "rivet_freed": "sting_rivet_cage", "flume_warden_reveal": "sting_warden_reveal",
 	"bowl_handoff": "sting_bowl_handoff", "spillway_clear": "sting_spillway_clear"}
+const WORLD_STINGS := {"dig_cold_open": "sting_cold_open", "kest_freed": "sting_rivet_cage", "swarm_warden_reveal": "sting_warden_reveal",
+	"waking_handoff": "sting_bowl_handoff", "highdraft_cold_open": "sting_cold_open", "tally_freed": "sting_rivet_cage",
+	"hand_warden_reveal": "sting_warden_reveal", "crown_handoff": "sting_bowl_handoff"}
 const ROWS := ["cold_open", "rivet_freed", "flume_warden_reveal", "bowl_handoff", "spillway_clear"]
 
 var ctx
@@ -182,8 +185,9 @@ func _drop_clear() -> void:
 func _on_started(id: String) -> void:
 	var host = get_parent()
 	var audio = host.get("audio") if host != null else null
-	if STINGS.has(id) and audio != null and audio.has_method("story_sting"):
-		audio.story_sting(STINGS[id])
+	var sting := String(STINGS.get(id, WORLD_STINGS.get(id, "")))
+	if sting != "" and audio != null and audio.has_method("story_sting"):
+		audio.story_sting(sting)
 
 
 func _on_finished(id: String, _skipped: bool) -> void:

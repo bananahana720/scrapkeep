@@ -1,0 +1,214 @@
+{
+  "kind": "workbench",
+  "title": "W2 Dig Bore Thumper",
+  "spec": {
+    "units": "cm",
+    "extrudes": [
+      {
+        "id": "pad_fl",
+        "profile": { "rect": { "w": 42, "h": 42 } },
+        "axisFrom": { "x": -72, "y": -62, "z": 0 },
+        "axisTo": { "x": -72, "y": -62, "z": 18 },
+        "tint": "#242a28",
+        "material": "matte"
+      },
+      {
+        "id": "pad_fr",
+        "profile": { "rect": { "w": 42, "h": 42 } },
+        "axisFrom": { "x": 72, "y": -62, "z": 0 },
+        "axisTo": { "x": 72, "y": -62, "z": 18 },
+        "tint": "#242a28",
+        "material": "matte"
+      },
+      {
+        "id": "pad_bl",
+        "profile": { "rect": { "w": 42, "h": 42 } },
+        "axisFrom": { "x": -72, "y": 62, "z": 0 },
+        "axisTo": { "x": -72, "y": 62, "z": 18 },
+        "tint": "#242a28",
+        "material": "matte"
+      },
+      {
+        "id": "pad_br",
+        "profile": { "rect": { "w": 42, "h": 42 } },
+        "axisFrom": { "x": 72, "y": 62, "z": 0 },
+        "axisTo": { "x": 72, "y": 62, "z": 18 },
+        "tint": "#242a28",
+        "material": "matte"
+      },
+      {
+        "id": "crown_housing",
+        "profile": { "rect": { "w": 116, "h": 88 } },
+        "axisFrom": { "x": 0, "y": 0, "z": 208 },
+        "axisTo": { "x": 0, "y": 0, "z": 244 },
+        "tint": "#9b513a",
+        "material": "matte"
+      },
+      {
+        "id": "crown_cap",
+        "profile": { "rect": { "w": 92, "h": 68 } },
+        "axisFrom": { "x": 0, "y": 0, "z": 244 },
+        "axisTo": { "x": 0, "y": 0, "z": 256 },
+        "tint": "#242a28",
+        "material": "matte"
+      }
+    ],
+    "lathes": [
+      {
+        "id": "anvil_shoe",
+        "axisFrom": { "x": 0, "y": 0, "z": 0 },
+        "axisTo": { "x": 0, "y": 0, "z": 44 },
+        "samples": 12,
+        "profile": [
+          { "t": 0.0, "radius": 46 },
+          { "t": 0.35, "radius": 44 },
+          { "t": 0.75, "radius": 30 },
+          { "t": 1.0, "radius": 26 }
+        ],
+        "tint": "#242a28",
+        "material": "matte"
+      },
+      {
+        "id": "bore_piston",
+        "axisFrom": { "x": 0, "y": 0, "z": 42 },
+        "axisTo": { "x": 0, "y": 0, "z": 116 },
+        "samples": 10,
+        "profile": [
+          { "t": 0.0, "radius": 18 },
+          { "t": 1.0, "radius": 18 }
+        ],
+        "tint": "#9aa0a0",
+        "material": "steel"
+      },
+      {
+        "id": "ram_jacket",
+        "axisFrom": { "x": 0, "y": 0, "z": 108 },
+        "axisTo": { "x": 0, "y": 0, "z": 212 },
+        "samples": 12,
+        "profile": [
+          { "t": 0.0, "radius": 34 },
+          { "t": 0.18, "radius": 38 },
+          { "t": 0.82, "radius": 38 },
+          { "t": 1.0, "radius": 34 }
+        ],
+        "tint": "#365754",
+        "material": "satin"
+      },
+      {
+        "id": "fin_ring_1",
+        "axisFrom": { "x": 0, "y": 0, "z": 134 },
+        "axisTo": { "x": 0, "y": 0, "z": 146 },
+        "samples": 12,
+        "profile": [
+          { "t": 0.0, "radius": 44 },
+          { "t": 1.0, "radius": 44 }
+        ],
+        "tint": "#b77843",
+        "material": "copper"
+      },
+      {
+        "id": "fin_ring_2",
+        "axisFrom": { "x": 0, "y": 0, "z": 168 },
+        "axisTo": { "x": 0, "y": 0, "z": 180 },
+        "samples": 12,
+        "profile": [
+          { "t": 0.0, "radius": 44 },
+          { "t": 1.0, "radius": 44 }
+        ],
+        "tint": "#b77843",
+        "material": "copper"
+      },
+      {
+        "id": "tank_left",
+        "axisFrom": { "x": -62, "y": 0, "z": 86 },
+        "axisTo": { "x": -62, "y": 0, "z": 188 },
+        "samples": 10,
+        "profile": [
+          { "t": 0.0, "radius": 6 },
+          { "t": 0.12, "radius": 18 },
+          { "t": 0.88, "radius": 18 },
+          { "t": 1.0, "radius": 6 }
+        ],
+        "tint": "#d9b44a",
+        "material": "brass"
+      },
+      {
+        "id": "tank_right",
+        "axisFrom": { "x": 62, "y": 0, "z": 86 },
+        "axisTo": { "x": 62, "y": 0, "z": 188 },
+        "samples": 10,
+        "profile": [
+          { "t": 0.0, "radius": 6 },
+          { "t": 0.12, "radius": 18 },
+          { "t": 0.88, "radius": 18 },
+          { "t": 1.0, "radius": 6 }
+        ],
+        "tint": "#d9b44a",
+        "material": "brass"
+      },
+      {
+        "id": "beacon_amber",
+        "axisFrom": { "x": 0, "y": 0, "z": 256 },
+        "axisTo": { "x": 0, "y": 0, "z": 276 },
+        "samples": 10,
+        "profile": [
+          { "t": 0.0, "radius": 16 },
+          { "t": 0.65, "radius": 16 },
+          { "t": 1.0, "radius": 6 }
+        ],
+        "tint": "#e5a044",
+        "material": "satin"
+      }
+    ],
+    "sweeps": [
+      {
+        "id": "leg_fl",
+        "path": [[-72, -62, 16], [-44, -34, 214]],
+        "radius": 9.5,
+        "sides": 6,
+        "tint": "#9b513a",
+        "material": "matte"
+      },
+      {
+        "id": "leg_fr",
+        "path": [[72, -62, 16], [44, -34, 214]],
+        "radius": 9.5,
+        "sides": 6,
+        "tint": "#9b513a",
+        "material": "matte"
+      },
+      {
+        "id": "leg_bl",
+        "path": [[-72, 62, 16], [-44, 34, 214]],
+        "radius": 9.5,
+        "sides": 6,
+        "tint": "#9b513a",
+        "material": "matte"
+      },
+      {
+        "id": "leg_br",
+        "path": [[72, 62, 16], [44, 34, 214]],
+        "radius": 9.5,
+        "sides": 6,
+        "tint": "#9b513a",
+        "material": "matte"
+      },
+      {
+        "id": "hose_left",
+        "path": [[-62, 0, 186], [-62, 0, 224], [-40, 0, 224]],
+        "radius": 5.5,
+        "sides": 6,
+        "tint": "#b77843",
+        "material": "copper"
+      },
+      {
+        "id": "hose_right",
+        "path": [[62, 0, 186], [62, 0, 224], [40, 0, 224]],
+        "radius": 5.5,
+        "sides": 6,
+        "tint": "#b77843",
+        "material": "copper"
+      }
+    ]
+  }
+}

@@ -92,6 +92,61 @@ func _physics_process(_delta: float) -> bool:
 	_check("the lesson returns when the line drops", Array(lessons.drawn_words()) == ["Ctrl", "SLAM"],
 		"words %s" % [Array(lessons.drawn_words())])
 
+	# W1-161 follow-up 1: harpoon smash landing does NOT retire "slam", while real Ctrl slam does.
+	var smash_uses_before: int = profile.uses("slam")
+	var smashed := []
+	_game.events.harpoon_smashed.connect(func(_on, _at, _c): smashed.append(true))
+	player.reset_to(core.global_position + lessons.CORE_LIFT)
+	player._finish_landing(core, 30.0)
+	_check("W1-161: harpoon smash does not retire slam lesson",
+		not smashed.is_empty() and profile.uses("slam") == smash_uses_before,
+		"smashed=%s uses=%d" % [smashed, profile.uses("slam")])
+	player._on_rigid_slammed(core.global_position, 30.0, 1.0)
+	_check("W1-161: real rigid slam retires toward slam lesson",
+		profile.uses("slam") == smash_uses_before + 1, "uses=%d" % profile.uses("slam"))
+
+	# W1-161 follow-up 2: mounted Ctrl hides lesson, emits haul/busy, disables winching, and does not slam on dismount.
+	var fails: Array = []
+	_game.events.verb_failed.connect(func(v: String, r: String, _at: Vector3): fails.append([v, r]))
+	var source = player.source
+	player.kit.brake_from_ground = false
+	player.kit.mounted = true
+	player.kit.hooked = true
+	player.kit.on_body = false
+	player.state.grounded = false
+	source.hold = {"brake_held": true}
+	player.intent.brake_held = true
+	player._read_ctrl(0.016)
+	lessons.step(0.016)
+	_check("W1-161: mounted Ctrl hides slam lesson, emits busy, and keeps winching off",
+		Array(lessons.drawn_words()).is_empty() and fails.has(["haul", "busy"]) and not player.kit.winching,
+		"words=%s fails=%s winching=%s" % [Array(lessons.drawn_words()), fails, player.kit.winching])
+
+	# W1-161 follow-up 3: held Ctrl across mount/line drop keeps Ctrl claimed and slam lesson hidden until released.
+	player.kit.slam_buffer = 0.0
+	player.kit.mounted = false
+	player.kit.hooked = false
+	player.intent.brake_held = true
+	player._read_ctrl(0.016)
+	lessons.step(0.016)
+	_check("W1-161: held Ctrl past mount drop keeps slam lesson hidden until released",
+		player.slam_key_busy() and Array(lessons.drawn_words()).is_empty() and not player.intent.brake_held,
+		"busy=%s words=%s brake_held=%s" % [player.slam_key_busy(), Array(lessons.drawn_words()), player.intent.brake_held])
+	source.hold = {}
+	player.intent.brake_held = false
+	player._read_ctrl(0.016)
+	lessons.step(0.016)
+	_check("W1-161: releasing Ctrl restores slam lesson",
+		not player.slam_key_busy() and Array(lessons.drawn_words()) == ["Ctrl", "SLAM"],
+		"busy=%s words=%s" % [player.slam_key_busy(), Array(lessons.drawn_words())])
+	player.state.grounded = true
+	player.kit.brake_from_ground = true
+	lessons.step(0.016)
+	_check("W1-161: Ctrl held from ground keeps slam lesson hidden",
+		player.slam_key_busy() and Array(lessons.drawn_words()).is_empty(),
+		"busy=%s words=%s" % [player.slam_key_busy(), Array(lessons.drawn_words())])
+	player.kit.brake_from_ground = false
+
 	player.kit.on_body = false
 	_game.flow.warden = null
 	core.queue_free()

@@ -76,6 +76,9 @@ const AUDIT := {
 	"res://src/combat/rogue.gd": ["LANE", "LANE", "PROJECTILE", "PROJECTILE", "INSTANT"],
 	# alpha w7 Mind: build() lays each descriptor's own type; DESCRIPTORS audits where it is named.
 	"res://src/boss/arena_attacks.gd": ["descriptor", "descriptor", "descriptor"],
+	# 2026-12-03 (FX-24): Waking and Mind phase-transition beat harmless previews (sand annulus / lane).
+	"res://src/boss/waking.gd": ["INSTANT"],
+	"res://src/boss/mind.gd": ["LANE", "INSTANT"],
 }
 # Descriptor-built hazards: file -> the type each _base( descriptor names, in source order.
 const DESCRIPTORS := {

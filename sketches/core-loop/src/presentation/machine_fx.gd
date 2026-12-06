@@ -85,7 +85,8 @@ const WORD_HEIGHT := 3.2
 const WORD_FIT := 0.9
 const HIT_GAP := 0.12
 const HITS_PER_TENTH := 8
-const DAZE_SPIN := 4.0
+const DAZE_SPIN := 4.5
+const DAZE_STUN_LIFT := 0.75
 const SAMPLE_SECONDS := 0.1
 const SPOT_STEPS := [Vector2(0, 0), Vector2(0, -1), Vector2(0, 1), Vector2(0, -2), Vector2(0, 2), Vector2(-1, 0), Vector2(1, 0),
 		Vector2(0, -3), Vector2(0, 3), Vector2(-2, 0), Vector2(2, 0), Vector2(-3, 0), Vector2(3, 0), Vector2(0, -4), Vector2(0, 4)]
@@ -103,6 +104,7 @@ var _busy := {}
 var _follows: Array = []
 var _windups := {}
 var _dazes := {}
+var _status_emitters := {}
 var _arrivals := {}
 var _chunks := {}
 var _last_hit := {}
@@ -202,6 +204,7 @@ func clear() -> void:
 	_follows.clear()
 	_windups.clear()
 	_dazes.clear()
+	_status_emitters.clear()
 	_arrivals.clear()
 	_chunks.clear()
 	_last_hit.clear()
@@ -256,7 +259,9 @@ func follow(id: String, node: Node3D, count: int, lift: float, seconds := INF, t
 		_busy[p] = true
 		p.amount_ratio = clampf(float(count) / float(p.amount), 0.0, 1.0)
 		p.global_transform = Transform3D(Basis.IDENTITY, node.global_position + Vector3.UP * lift)
-		p.set_instance_shader_parameter("tint", tint if tint.a > 0.0 else FxLibrary.colour(id, "enemy_struck"))
+		var pass_mat: Material = p.material_override if p.material_override != null else (p.draw_pass_1.surface_get_material(0) if p.draw_pass_1 != null and p.draw_pass_1.get_surface_count() > 0 else null)
+		if pass_mat is ShaderMaterial:
+			p.set_instance_shader_parameter("tint", tint if tint.a > 0.0 else FxLibrary.colour(id, "enemy_struck"))
 		FxLibrary.set_heat(p, FxLibrary.look(id))
 		p.emitting = true
 		_follows.append({"emitter": p, "node": node, "lift": lift, "until": _clock + seconds, "spin": spin})
@@ -312,7 +317,7 @@ static func warm_views(glyphs: String) -> Array[Node3D]:
 func word(text: String, at: Vector3, tint: Color, force := false, life := WORD_LIFE, size := 1.0) -> bool:
 	if root == null or not root.is_inside_tree() or text == "":
 		return false
-	if not force and (_clock - _last_word < WORD_GAP or Density.live().value >= 0.7):
+	if not force and _clock - _last_word < WORD_GAP:
 		return false
 	var font: Font = ThemeDB.fallback_font
 	var probe: Label3D = _words[0]["node"]
@@ -323,12 +328,17 @@ func word(text: String, at: Vector3, tint: Color, force := false, life := WORD_L
 		_room = get_tree().get_first_node_in_group(PlayerFx.ROOM_GROUP)
 	var room = _room
 	if room != null:
-		if not force and not room.candy_room():
+		var gate_ok: bool = room.word_gate_open(force) if room.has_method("word_gate_open") else (force or (room.candy_room() and Density.live().band()["max"] <= 0.7))
+		if not gate_ok:
 			return false
 		var spot = _free_spot(room, width_px, at, size)
 		if spot == null:
-			return false
-		at = spot
+			if not force:
+				return false
+		else:
+			at = spot
+	elif not force and Density.live().band()["max"] > 0.7:
+		return false
 	_last_word = _clock
 	var slot: Dictionary = _words[_word_next]
 	_word_next = (_word_next + 1) % _words.size()
@@ -345,6 +355,25 @@ func word(text: String, at: Vector3, tint: Color, force := false, life := WORD_L
 	_draw_word(slot)
 	_note("word", text, at)
 	return true
+
+
+func word_rects(cam: Camera3D) -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if cam == null:
+		return out
+	for slot in _words:
+		if slot["t"] >= slot["life"] or not slot["node"].visible:
+			continue
+		var label: Label3D = slot["node"]
+		var at := label.global_position
+		if cam.is_position_behind(at):
+			continue
+		var px := cam.unproject_position(at + cam.global_basis.y).distance_to(cam.unproject_position(at))
+		var half := Vector2(float(slot["width_px"]) * label.pixel_size * label.scale.x, label.font_size * label.pixel_size * label.scale.y) * px * 0.5
+		var r := Rect2(cam.unproject_position(at) - half, half * 2.0)
+		if r.has_area():
+			out.append(r.grow(PlayerFx.WORD_WARNING_GAP * 0.5))
+	return out
 
 
 func candy_alive() -> int:
@@ -367,9 +396,11 @@ func _free_spot(room, width_px: float, at: Vector3, size: float):
 	var px_per_m := cam.unproject_position(at + cam.global_basis.y).distance_to(cam.unproject_position(at))
 	var half := Vector2(width_px * label.pixel_size * fitted * px_per_m, label.font_size * label.pixel_size * fitted * px_per_m) * 0.5
 	var centre := cam.unproject_position(shown)
+	var avoid: Array[Rect2] = room.fight_avoid_rects(cam) if room != null and room.has_method("fight_avoid_rects") else ([] as Array[Rect2])
 	for step in SPOT_STEPS:
 		var move: Vector2 = step * half * 2.0
-		if room.spot_free(Rect2(centre + move - half, half * 2.0)):
+		var rect := Rect2(centre + move - half, half * 2.0)
+		if room.spot_free(rect) and not avoid.any(func(r: Rect2): return r.intersects(rect)):
 			if move == Vector2.ZERO:
 				return at
 			return cam.project_position(cam.unproject_position(at) + move, maxf(depth, cam.near + 0.1))
@@ -456,6 +487,10 @@ func _forget(enemy: Node3D) -> void:
 	var id := enemy.get_instance_id()
 	_windups.erase(id)
 	_dazes.erase(id)
+	if _status_emitters.has(id):
+		for key in (_status_emitters[id] as Dictionary):
+			stop_follow(_status_emitters[id][key])
+		_status_emitters.erase(id)
 	_last_hit.erase(id)
 	_chunks.erase(id)
 
@@ -573,10 +608,60 @@ func _sample_stuns() -> void:
 		var id: int = enemy.get_instance_id()
 		if _dazes.has(id):
 			continue
-		var halo := follow("daze_halo", enemy, 6, _lift(enemy) * 2.0 + 0.6, float(stun), Color.TRANSPARENT, DAZE_SPIN)
+		var halo := follow("daze_halo", enemy, 6, _lift(enemy) * 2.0 + DAZE_STUN_LIFT, float(stun), Color.TRANSPARENT, DAZE_SPIN)
 		if halo != null:
 			_dazes[id] = {"until": _clock + float(stun), "emitters": [halo]}
 			_note("daze", String(enemy.get("kind")), enemy.global_position)
+
+
+func _sample_statuses() -> void:
+	if Density.live().value >= 0.7 or reduced_motion:
+		for id in _status_emitters.keys():
+			for key in (_status_emitters[id] as Dictionary):
+				stop_follow(_status_emitters[id][key])
+		_status_emitters.clear()
+		return
+	var seen := {}
+	for node in get_tree().get_nodes_in_group("enemy"):
+		if not (node is Node3D) or not is_instance_valid(node) or not node.has_method("diegetic_status_active"):
+			continue
+		var enemy := node as Node3D
+		if enemy.has_method("is_dead") and enemy.is_dead():
+			continue
+		var id := enemy.get_instance_id()
+		seen[id] = true
+		var want := {}
+		if bool(enemy.diegetic_status_active("slag")):
+			want["slag"] = ["steam_jet", 4, _lift(enemy) + 0.5, Palette.AMBER]
+		if bool(enemy.diegetic_status_active("arc")):
+			want["arc"] = ["arc_crawl", 5, _lift(enemy) * 0.8, Palette.COBALT]
+		var held: Dictionary = _status_emitters.get(id, {})
+		for key in held.keys():
+			if not want.has(key):
+				stop_follow(held[key])
+				held.erase(key)
+		for key in want:
+			if held.has(key):
+				continue
+			var spec: Array = want[key]
+			var count := _thin(int(spec[1]), "P7")
+			if count <= 0:
+				continue
+			var tint: Color = spec[3]
+			if FlashGuard.on:
+				tint = Color(tint.r, tint.g, tint.b, FlashGuard.info(tint.a))
+			var emitter := follow(String(spec[0]), enemy, count, float(spec[2]), INF, tint)
+			if emitter != null:
+				held[key] = emitter
+		if held.is_empty():
+			_status_emitters.erase(id)
+		else:
+			_status_emitters[id] = held
+	for id in _status_emitters.keys():
+		if not seen.has(id):
+			for key in (_status_emitters[id] as Dictionary):
+				stop_follow(_status_emitters[id][key])
+			_status_emitters.erase(id)
 
 
 func _sample_arrivals() -> void:
@@ -799,6 +884,7 @@ func _process(delta: float) -> void:
 	if _sample <= 0.0:
 		_sample = SAMPLE_SECONDS
 		_sample_stuns()
+		_sample_statuses()
 		_sample_arrivals()
 	var kept: Array = []
 	for f in _follows:

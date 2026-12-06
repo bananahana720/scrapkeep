@@ -30,6 +30,8 @@ const FEEL := [
 	{"id": "shake", "comfort": "shake", "words": "Screen shake", "glyph": "shake"},
 	{"id": "hitstop", "comfort": "hitstop", "words": "Hit-stop", "glyph": "hitstop"},
 ]
+const PUNCH_ROW := SettingsStore.PUNCH
+const PUNCH_LABELS := {"comic": "Comic", "snap": "Snap", "overdrive": "Overdrive"}
 const CARDS_ROW := "ceremony"
 const TOGGLE_WORDS := {"fullscreen": "Fullscreen", "quality": "Quality", "reduced_motion": "Less motion",
 	"reduce_flashes": "Fewer flashes", "frame_smoothing": "Frame smoothing", "wide_picture": "Wide picture"}
@@ -216,6 +218,7 @@ func _build_feel() -> void:
 		rows[spec["id"]] = row
 		_page_ids["feel"].append(spec["id"])
 		_boxes["feel"].add_child(row)
+	_add_plain(PUNCH_ROW, "feel")
 	_add_plain(CARDS_ROW, "feel")
 
 
@@ -271,8 +274,30 @@ func _show_feel() -> void:
 			if juice != null and juice.has_method("comfort"):
 				level = juice.comfort(spec["comfort"])
 		rows[spec["id"]].show_level(level)
+	var punch_level: float = _store().punch_level()
+	if juice != null and juice.has_method("comfort"):
+		punch_level = juice.comfort(PUNCH_ROW)
+	var mode := SettingsStore.punch_mode_of(punch_level)
+	rows[PUNCH_ROW].show_row("Feel preset", String(PUNCH_LABELS.get(mode, "Snap")))
 	var ceremony = _game.presentation.get("ceremony") if _game.presentation != null else null
 	rows[CARDS_ROW].show_row("Find cards", "short" if ceremony != null and ceremony.short else "full")
+
+
+func _step_punch(direction: int, wrap: bool) -> void:
+	var steps := SettingsStore.PUNCH_LEVELS
+	var level: float = _store().punch_level()
+	var at := 0
+	for i in steps.size():
+		if absf(float(steps[i]) - level) < absf(float(steps[at]) - level):
+			at = i
+	at = posmod(at + direction, steps.size()) if wrap else clampi(at + direction, 0, steps.size() - 1)
+	var next_level := float(steps[at])
+	_set_comfort(_game, PUNCH_ROW, next_level)
+	_store().set_comfort(PUNCH_ROW, next_level)
+	var audio = _game.audio()
+	if audio != null and audio.has_method("play"):
+		audio.play("flow_changed", 0.0, Harmony.ratio(Harmony.pentatonic_step(int(next_level * 8.0))), "UI")
+	_show_feel()
 
 
 func _toggle_cards() -> void:
@@ -588,6 +613,8 @@ func press(id: String) -> void:
 		"reset":
 			_game.reset_bindings()
 			refresh()
+		PUNCH_ROW:
+			_step_punch(1, true)
 		CARDS_ROW:
 			_toggle_cards()
 		"back":
@@ -843,7 +870,9 @@ func _move(direction: int) -> void:
 
 func _nudge(direction: int) -> void:
 	var id := focused_id()
-	if not _look_spec(id).is_empty():
+	if id == PUNCH_ROW:
+		_step_punch(direction, false)
+	elif not _look_spec(id).is_empty():
 		_step_look(id, direction, false)
 	elif rows.get(id) is VolumeRow:
 		rows[id].step(direction)

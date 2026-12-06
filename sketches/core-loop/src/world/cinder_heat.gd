@@ -50,3 +50,11 @@ func step(delta: float, on_cinder: bool, hp: float) -> Dictionary:
 		out["damage"] = amount
 		burned += amount
 	return out
+
+
+func visual_state() -> String:
+	if dwell >= GRACE_S:
+		return "active"
+	if _glowing or dwell >= GLOW_FROM_S:
+		return "armed"
+	return "cooling"

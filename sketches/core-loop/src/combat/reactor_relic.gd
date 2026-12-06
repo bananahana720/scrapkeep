@@ -40,6 +40,20 @@ var _vent_mesh: MultiMeshInstance3D
 var _vent_material: ShaderMaterial
 
 
+static func reset_for_tests() -> void:
+	_warned_asset = false
+	_shared.clear()
+
+
+static func _reactor_dome_mesh() -> ArrayMesh:
+	var r := BODY_RADIUS * 0.95
+	var h := BODY_RADIUS * 0.6
+	return _build_lathe_mesh([
+		[-h, 0.0], [-h * 0.8, r * 0.92], [0.0, r],
+		[h * 0.65, r * 0.72], [h, 0.0],
+	], 12)
+
+
 class VentAssembly extends Node3D:
 	var _stacks: Array = []
 
@@ -134,20 +148,13 @@ func _build_primitive_crew() -> void:
 	radius = BODY_RADIUS
 	half_height = BODY_HALF
 	_add_capsule(BODY_RADIUS, BODY_HALF * 2.0, Roster.ANCIENT_ENAMEL)
-	var waist := CylinderMesh.new()
-	waist.top_radius = BODY_RADIUS * 0.7
-	waist.bottom_radius = BODY_RADIUS * 1.15
-	waist.height = BODY_HALF * 1.2
 	var skirt := MeshInstance3D.new()
-	skirt.mesh = waist
+	skirt.mesh = CraftGeo.bevel_cyl(BODY_RADIUS * 1.15, BODY_RADIUS * 0.7, BODY_HALF * 1.2, 12)
 	skirt.material_override = _enamel()
 	skirt.position = Vector3(0.0, -BODY_HALF * 0.4, 0.0)
 	_visual_parent().add_child(skirt)
-	var dome := SphereMesh.new()
-	dome.radius = BODY_RADIUS * 0.95
-	dome.height = BODY_RADIUS * 1.2
 	var cap := MeshInstance3D.new()
-	cap.mesh = dome
+	cap.mesh = _reactor_dome_mesh()
 	cap.material_override = _enamel()
 	cap.position = Vector3(0.0, BODY_HALF * 0.5, 0.0)
 	_visual_parent().add_child(cap)
@@ -155,11 +162,7 @@ func _build_primitive_crew() -> void:
 		var angle := TAU * i / 3.0
 		var at := Vector3(cos(angle) * BODY_RADIUS * 0.75, BODY_HALF + 0.4, sin(angle) * BODY_RADIUS * 0.75)
 		var stack := MeshInstance3D.new()
-		var tube := CylinderMesh.new()
-		tube.top_radius = 0.28
-		tube.bottom_radius = 0.34
-		tube.height = 1.2
-		stack.mesh = tube
+		stack.mesh = CraftGeo.bevel_cyl(0.34, 0.28, 1.2, 10)
 		stack.material_override = _enamel()
 		stack.position = at
 		_visual_parent().add_child(stack)

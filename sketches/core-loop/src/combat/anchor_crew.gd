@@ -12,6 +12,7 @@ const HP := 60.0
 var winched := 0
 var _windup_rig: Skeleton3D
 var _reel: MeshInstance3D
+var _pose_clock := 0.0
 
 
 func _configure(threat: float) -> void:
@@ -66,17 +67,48 @@ func _pose() -> void:
 		return
 	var holding := _holding()
 	var progress := clampf(_t / warn_seconds, 0.0, 1.0) if phase == Phase.WARN else (1.0 if holding else 0.0)
+	var motion := EnemyMotion.motion_scale if EnemyMotion.active() else 0.0
+	var dt := get_physics_process_delta_time()
+	if motion > 0.0:
+		_pose_clock += dt
 	var brace := _windup_rig.find_bone("CrewBrace")
 	var rest := _windup_rig.get_bone_rest(brace)
-	_windup_rig.set_bone_pose_rotation(brace, (Basis(Vector3.RIGHT, deg_to_rad(8.0) * progress) * rest.basis).get_rotation_quaternion())
-	_windup_rig.set_bone_pose_position(brace, rest.origin + Vector3(0.0, -0.08 * progress, 0.0))
+	var brace_deg := 8.0 * progress
+	var brace_y := -0.08 * progress
+	if motion > 0.0:
+		if phase == Phase.ROAM:
+			brace_deg += 2.2 * sin(_pose_clock * 2.5) * motion
+			brace_y += 0.02 * sin(_pose_clock * 2.5) * motion
+		elif phase == Phase.WARN and progress > 0.65:
+			brace_deg += 2.0 * progress * sin(_pose_clock * 28.0) * motion
+		elif phase == Phase.LIVE and not holding:
+			var lunge := 1.0 - clampf(_t / 0.24, 0.0, 1.0)
+			brace_deg -= 10.0 * lunge * motion
+	_windup_rig.set_bone_pose_rotation(brace, (Basis(Vector3.RIGHT, deg_to_rad(brace_deg)) * rest.basis).get_rotation_quaternion())
+	_windup_rig.set_bone_pose_position(brace, rest.origin + Vector3(0.0, brace_y, 0.0))
+	var tab_jitter := 0.014 * progress * sin(_pose_clock * 32.0) * motion if motion > 0.0 and phase == Phase.WARN and progress > 0.6 else 0.0
 	for i in 3:
 		var tab := _windup_rig.find_bone("ClutchTab" + str(i))
 		var angle := TAU * i / 3.0
-		_windup_rig.set_bone_pose_position(tab, _windup_rig.get_bone_rest(tab).origin + Vector3(0.0, cos(angle), sin(angle)) * 0.09 * progress)
+		_windup_rig.set_bone_pose_position(tab, _windup_rig.get_bone_rest(tab).origin + Vector3(0.0, cos(angle), sin(angle)) * (0.09 * progress + tab_jitter))
 	var hook := _windup_rig.find_bone("HostileHook")
-	_windup_rig.set_bone_pose_position(hook, _windup_rig.get_bone_rest(hook).origin + Vector3(0.0, 0.0, -0.20 * progress))
-	_reel.rotation.x = _t * TAU if holding else 0.0
+	var hook_z := -0.20 * progress
+	if motion > 0.0 and phase == Phase.LIVE and not holding:
+		hook_z = 0.24 * (1.0 - clampf(_t / 0.22, 0.0, 1.0)) * motion
+	_windup_rig.set_bone_pose_position(hook, _windup_rig.get_bone_rest(hook).origin + Vector3(0.0, 0.0, hook_z))
+	if holding:
+		_reel.rotation.x = _t * TAU * (1.35 if motion > 0.0 else 1.0)
+	elif motion > 0.0 and phase == Phase.WARN:
+		_reel.rotation.x = -0.35 * progress * motion
+	elif motion > 0.0 and phase == Phase.ROAM:
+		_reel.rotation.x = 0.06 * sin(_pose_clock * 3.0) * motion
+	else:
+		_reel.rotation.x = 0.0
+
+
+func on_struck(_kind_hit: String, _part: String, _result: Dictionary) -> void:
+	if _gait != null:
+		_gait.flinch(_react_direction, 0.9)
 
 
 func anchor() -> Vector3:

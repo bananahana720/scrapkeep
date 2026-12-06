@@ -1,5 +1,6 @@
 extends SceneTree
 
+# PLANT --plant=wrong -> [the time is the frame's stamp minus the press]
 const Capture := preload("res://tools/press_latency_capture.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -84,6 +85,7 @@ func _initialize() -> void:
 	_t.check("a user folder under artifacts/local is scratch", Capture.scratch_user_dir("/r/artifacts/local/ua08/home/Library/x", "/r"))
 	_t.check("the real saves folder is not", not Capture.scratch_user_dir("/Users/a/Library/Application Support/Godot/app_userdata/core-loop", "/r"))
 	_t.check("a sibling folder named like it is not", not Capture.scratch_user_dir("/r/artifacts/local-other/x", "/r"))
+	_check_symlink_guard()
 
 	var a := Image.create(64, 36, false, Image.FORMAT_RGB8)
 	a.fill(Color8(50, 50, 50))
@@ -94,4 +96,43 @@ func _initialize() -> void:
 	var faint := a.duplicate() as Image
 	faint.fill_rect(Rect2i(0, 0, 64, 36), Color8(53, 50, 50))
 	_t.eq("a 3-level drift is under the threshold", Capture.differing_pixels(a, faint, Capture.DIFFER), 0)
+
+	_t.check("cards_settled accepts settled opennesses", Capture.cards_settled([0.0, 1.0, 0.0005, 0.9995]))
+	_t.check("cards_settled rejects mid-tween openness", not Capture.cards_settled([0.0, 0.42, 1.0]))
+	_t.check("ball_settled requires grounded and low linear/angular speed", Capture.ball_settled(true, 0.01, 0.02))
+	_t.check("ball_settled rejects airborne ball", not Capture.ball_settled(false, 0.0, 0.0))
+	_t.check("ball_settled rejects moving or spinning ball",
+		not Capture.ball_settled(true, 0.2, 0.0) and not Capture.ball_settled(true, 0.0, 0.2))
 	quit(_t.verdict())
+
+
+func _check_symlink_guard() -> void:
+	var base := OS.get_user_data_dir().path_join("press-latency-link-%d" % OS.get_process_id())
+	var fake_repo := base.path_join("repo")
+	var scratch_dir := fake_repo.path_join("artifacts/local")
+	var outside := base.path_join("outside")
+	DirAccess.make_dir_recursive_absolute(scratch_dir)
+	DirAccess.make_dir_recursive_absolute(outside)
+	var real_sub := scratch_dir.path_join("real_home")
+	DirAccess.make_dir_recursive_absolute(real_sub)
+	_t.check("real subdir under artifacts/local is accepted", Capture.scratch_user_dir(real_sub.path_join("saves"), fake_repo))
+	var link := scratch_dir.path_join("escape_link")
+	var ln_out := []
+	var ln_rc := OS.execute("ln", ["-s", outside, link], ln_out, true)
+	if ln_rc == 0:
+		_t.check("symlink inside artifacts/local pointing outside is rejected",
+			not Capture.scratch_user_dir(link.path_join("home"), fake_repo), link)
+		DirAccess.remove_absolute(link)
+	else:
+		_t.skip("symlink scratch guard check", "ln -s returned %d" % ln_rc)
+	_rm_tree(base, OS.get_user_data_dir())
+
+
+func _rm_tree(path: String, guard_root: String) -> void:
+	if path == "" or not path.begins_with(guard_root) or path.contains("..") or not DirAccess.dir_exists_absolute(path):
+		return
+	for sub in DirAccess.get_directories_at(path):
+		_rm_tree(path.path_join(sub), guard_root)
+	for file in DirAccess.get_files_at(path):
+		DirAccess.remove_absolute(path.path_join(file))
+	DirAccess.remove_absolute(path)

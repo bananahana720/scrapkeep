@@ -3,6 +3,8 @@ extends Node3D
 const Palette := preload("res://src/core/palette.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const DamageDoor := preload("res://src/combat/damage_door.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const GRAVITY := 26.0
 const CONTACT_REACH := 0.6
@@ -13,6 +15,10 @@ const FLIGHT_MIN := 0.35
 const FLIGHT_MAX := 1.1
 const RING_SEGMENTS := 32
 const RING_MIN_RADIUS := 0.45
+const SATCHEL_MODEL_PATH := "res://assets/models/vfx/ordnance_sticky_satchel.glb"
+
+static var _satchel_glb_mesh: ArrayMesh
+static var _led_collar_meshes := {}
 
 var charges: Array = []
 var ledger = null
@@ -21,6 +27,130 @@ var _ring_mesh: ImmediateMesh
 var _ring_view: MeshInstance3D
 
 signal stuck(at: Vector3)
+
+
+static func reset_for_tests() -> void:
+	_satchel_glb_mesh = null
+	_led_collar_meshes.clear()
+
+
+static func load_satchel_glb_mesh() -> ArrayMesh:
+	if _satchel_glb_mesh != null:
+		return _satchel_glb_mesh
+	if not ResourceLoader.exists(SATCHEL_MODEL_PATH):
+		return null
+	var packed := ResourceLoader.load(SATCHEL_MODEL_PATH) as PackedScene
+	if packed == null:
+		return null
+	var inst := packed.instantiate()
+	for node in inst.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi.mesh is ArrayMesh:
+			_satchel_glb_mesh = mi.mesh as ArrayMesh
+			break
+	inst.free()
+	return _satchel_glb_mesh
+
+
+static func _st_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
+	st.set_color(col)
+	st.add_vertex(a)
+	st.set_color(col)
+	st.add_vertex(b)
+	st.set_color(col)
+	st.add_vertex(c)
+
+
+static func _st_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, col: Color) -> void:
+	_st_tri(st, a, b, c, col)
+	_st_tri(st, a, c, d, col)
+
+
+static func build_satchel_puck_mesh(mini: bool) -> ArrayMesh:
+	var r := 0.28 if mini else 0.42
+	var h := 0.16 if mini else 0.24
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var hull_col := Palette.CHARCOAL.lerp(Palette.STEEL, 0.25)
+	var bevel_col := Palette.STEEL.lerp(Palette.COPPER, 0.35)
+	var clamp_col := Palette.COPPER
+	var cap_col := Palette.BRASS
+	var sides := 8
+	var r_top := r * 0.78
+	var y_top := h * 0.5
+	var y_mid := h * 0.18
+	var y_bot := -h * 0.5
+	for i in sides:
+		var a0 := TAU * float(i) / float(sides)
+		var a1 := TAU * float(i + 1) / float(sides)
+		var d0 := Vector3(cos(a0), 0.0, sin(a0))
+		var d1 := Vector3(cos(a1), 0.0, sin(a1))
+		var t0 := d0 * r_top + Vector3(0.0, y_top, 0.0)
+		var t1 := d1 * r_top + Vector3(0.0, y_top, 0.0)
+		var m0 := d0 * r + Vector3(0.0, y_mid, 0.0)
+		var m1 := d1 * r + Vector3(0.0, y_mid, 0.0)
+		var b0 := d0 * r + Vector3(0.0, y_bot, 0.0)
+		var b1 := d1 * r + Vector3(0.0, y_bot, 0.0)
+		_st_tri(st, Vector3(0.0, y_top, 0.0), t1, t0, hull_col)
+		_st_quad(st, t0, t1, m1, m0, bevel_col)
+		_st_quad(st, m0, m1, b1, b0, hull_col)
+		_st_tri(st, Vector3(0.0, y_bot, 0.0), b0, b1, hull_col)
+	for j in 4:
+		var ang := TAU * float(j) / 4.0 + PI * 0.25
+		var dir := Vector3(cos(ang), 0.0, sin(ang))
+		var side := Vector3(-dir.z, 0.0, dir.x)
+		var jaw_w := r * 0.22
+		var inner := dir * (r * 0.68)
+		var outer := dir * (r * 1.14)
+		var top_y := Vector3(0.0, y_top + h * 0.16, 0.0)
+		var bot_y := Vector3(0.0, y_bot - h * 0.04, 0.0)
+		_st_quad(st, inner - side * jaw_w + top_y, inner + side * jaw_w + top_y,
+			outer + side * jaw_w + top_y * 0.6, outer - side * jaw_w + top_y * 0.6, clamp_col)
+		_st_quad(st, outer - side * jaw_w + top_y * 0.6, outer + side * jaw_w + top_y * 0.6,
+			outer + side * jaw_w + bot_y, outer - side * jaw_w + bot_y, clamp_col)
+	var cap_r := r * 0.34
+	var cap_h := y_top + h * 0.34
+	for i in 6:
+		var a0 := TAU * float(i) / 6.0
+		var a1 := TAU * float(i + 1) / 6.0
+		var d0 := Vector3(cos(a0), 0.0, sin(a0))
+		var d1 := Vector3(cos(a1), 0.0, sin(a1))
+		var c0 := d0 * cap_r + Vector3(0.0, y_top, 0.0)
+		var c1 := d1 * cap_r + Vector3(0.0, y_top, 0.0)
+		var u0 := d0 * (cap_r * 0.72) + Vector3(0.0, cap_h, 0.0)
+		var u1 := d1 * (cap_r * 0.72) + Vector3(0.0, cap_h, 0.0)
+		_st_quad(st, c0, c1, u1, u0, cap_col)
+		_st_tri(st, Vector3(0.0, cap_h, 0.0), u1, u0, cap_col)
+	st.generate_normals()
+	return st.commit()
+
+
+static func build_led_collar_mesh(mini: bool) -> ArrayMesh:
+	if _led_collar_meshes.has(mini):
+		return _led_collar_meshes[mini]
+	var r := 0.28 if mini else 0.42
+	var h := 0.16 if mini else 0.24
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r_in := r * 0.36
+	var r_out := r * 0.70
+	var y_lo := h * 0.54
+	var y_hi := h * 0.72
+	var segs := 12
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var d0 := Vector3(cos(a0), 0.0, sin(a0))
+		var d1 := Vector3(cos(a1), 0.0, sin(a1))
+		var i0 := d0 * r_in + Vector3(0.0, y_hi, 0.0)
+		var i1 := d1 * r_in + Vector3(0.0, y_hi, 0.0)
+		var o0 := d0 * r_out + Vector3(0.0, y_lo, 0.0)
+		var o1 := d1 * r_out + Vector3(0.0, y_lo, 0.0)
+		_st_quad(st, i0, i1, o1, o0, Color.WHITE)
+	st.generate_normals()
+	var mesh := st.commit()
+	_led_collar_meshes[mini] = mesh
+	return mesh
 
 
 static func flight_time(origin: Vector3, landing: Vector3) -> float:
@@ -52,7 +182,7 @@ func throw(origin: Vector3, landing: Vector3, damage: float, radius: float, fuse
 	var start := landing if tail_drop else origin
 	var charge := _add({"origin": start, "velocity": vel, "t": 0.0,
 		"flight": flight, "pos": start, "landing": landing, "stuck": tail_drop, "fuse": fuse, "fuse_max": fuse,
-		"age": 0.0, "arm": 0.0, "damage": damage, "radius": radius, "crit": crit, "mini": false,
+		"age": 0.0, "led_phase": 0.0, "arm": 0.0, "damage": damage, "radius": radius, "crit": crit, "mini": false,
 		"reach": reach, "born": born, "ride": ride, "rider": null,
 		"snap_token": 0, "snap_window": Vector2.ZERO, "snap_state": ""})
 	if tail_drop:
@@ -62,7 +192,7 @@ func throw(origin: Vector3, landing: Vector3, damage: float, radius: float, fuse
 
 func drop(at: Vector3, damage: float, radius: float, fuse: float, arm: float, reach := CONTACT_REACH, born := 0.0) -> Dictionary:
 	return _add({"origin": at, "velocity": Vector3.ZERO, "t": 0.0, "flight": 0.0, "pos": at, "landing": at,
-		"stuck": true, "fuse": fuse, "fuse_max": fuse, "age": 0.0, "arm": arm, "damage": damage, "radius": radius,
+		"stuck": true, "fuse": fuse, "fuse_max": fuse, "age": 0.0, "led_phase": 0.0, "arm": arm, "damage": damage, "radius": radius,
 		"crit": false, "mini": true, "reach": reach, "born": born, "ride": false, "rider": null,
 		"snap_token": 0, "snap_window": Vector2.ZERO, "snap_state": ""})
 
@@ -126,7 +256,13 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies: Array) -> Arr
 			charge["pos"] = rider.global_position + Vector3.UP * 0.6
 		elif not charge["stuck"]:
 			_fly(charge, delta, space)
-		(charge["node"] as Node3D).global_position = charge["pos"]
+		var cnode := charge.get("node") as Node3D
+		if is_instance_valid(cnode):
+			if cnode.is_inside_tree():
+				cnode.global_position = charge["pos"]
+			else:
+				cnode.position = charge["pos"]
+		_update_led_collar(charge, delta)
 		if ledger != null:
 			ledger.move(int(charge.get("device_id", 0)), charge["pos"])
 		if charge["fuse"] <= 0.0:
@@ -229,18 +365,67 @@ func _add(charge: Dictionary) -> Dictionary:
 			return charge
 		charge["device_id"] = int(placed["id"])
 	var node := MeshInstance3D.new()
-	var ball := SphereMesh.new()
-	ball.radius = 0.28 if charge["mini"] else 0.4
-	ball.height = ball.radius * 2.0
-	node.mesh = ball
-	node.material_override = Palette.solid(ClassDef.KEST_COLOR, 2.2)
+	node.name = "SatchelMini" if charge["mini"] else "SatchelPuck"
+	var glb_mesh := load_satchel_glb_mesh()
+	if glb_mesh != null:
+		node.mesh = glb_mesh
+		if glb_mesh.get_surface_count() > 0:
+			var mat0 := glb_mesh.surface_get_material(0) as StandardMaterial3D
+			if mat0 != null:
+				mat0.vertex_color_use_as_albedo = true
+				mat0.metallic = 0.45
+				mat0.roughness = 0.40
+		if charge["mini"]:
+			node.scale = Vector3.ONE * 0.68
+	else:
+		node.mesh = build_satchel_puck_mesh(bool(charge["mini"]))
+		var body_mat := StandardMaterial3D.new()
+		body_mat.vertex_color_use_as_albedo = true
+		body_mat.vertex_color_is_srgb = true
+		body_mat.metallic = 0.45
+		body_mat.roughness = 0.42
+		node.material_override = body_mat
+	var collar := MeshInstance3D.new()
+	collar.name = "LedCollar"
+	collar.mesh = build_led_collar_mesh(false if glb_mesh != null else bool(charge["mini"]))
+	var led_mat := Palette.solid(ClassDef.KEST_COLOR, 2.2, false)
+	collar.material_override = led_mat
+	node.add_child(collar)
 	add_child(node)
-	node.global_position = charge["pos"]
+	if node.is_inside_tree():
+		node.global_position = charge["pos"]
+	else:
+		node.position = charge["pos"]
 	charge["node"] = node
+	charge["led_mat"] = led_mat
 	charges.append(charge)
 	if ledger != null:
 		node.tree_exiting.connect(func(): _forget(charge))
 	return charge
+
+
+func _update_led_collar(charge: Dictionary, delta := 0.0) -> void:
+	var led_mat = charge.get("led_mat")
+	if not (led_mat is StandardMaterial3D):
+		return
+	var mat := led_mat as StandardMaterial3D
+	var col := fuse_ring_color(charge)
+	var fuse_max := float(charge.get("fuse_max", 1.2))
+	var fuse_left := float(charge.get("fuse", fuse_max))
+	var urgency := 0.0
+	if is_finite(fuse_max) and fuse_max > 0.001 and is_finite(fuse_left):
+		urgency = clampf(1.0 - fuse_left / fuse_max, 0.0, 1.0)
+	var calm := MotionPrefs.reduced_motion
+	var hz := FlashGuard.rate(lerpf(1.2, 2.5, urgency))
+	if not calm and delta > 0.0:
+		charge["led_phase"] = fposmod(float(charge.get("led_phase", 0.0)) + delta * hz, 1.0)
+	var osc := 0.0 if calm else sin(float(charge.get("led_phase", 0.0)) * TAU)
+	var wave := 0.62 + 0.38 * osc
+	var base_e := lerpf(1.4, 2.6, urgency)
+	var rest_e := base_e * 0.62
+	mat.albedo_color = col
+	mat.emission = col
+	mat.emission_energy_multiplier = FlashGuard.spike(rest_e, base_e * wave)
 
 
 func _ensure_ring_view() -> void:

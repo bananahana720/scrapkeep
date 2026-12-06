@@ -12,6 +12,15 @@ const REDUCED_FLASH := 0.25
 const REDUCE_FLASHES := "reduce_flashes"
 const FRAME_SMOOTHING := "frame_smoothing"
 const WIDE_PICTURE := "wide_picture"
+const PUNCH := "punch"
+const PUNCH_DEFAULT := 0.5
+const PUNCH_LEVELS := [0.0, 0.5, 1.0]
+const PUNCH_MODES := ["comic", "snap", "overdrive"]
+const DEFAULTS := {
+	"comfort": {
+		PUNCH: PUNCH_DEFAULT,
+	},
+}
 const HELPERS := {
 	FRAME_SMOOTHING: "Smoother motion, about 11 ms added input lag",
 	WIDE_PICTURE: "Fills ultrawide screens; off keeps black bars",
@@ -141,6 +150,22 @@ func wide_picture() -> bool:
 
 func quality() -> int:
 	return 1 if float(comfort.get(QUALITY, 0.0)) >= 0.5 else 0
+
+
+func punch_level() -> float:
+	return clampf(float(comfort.get(PUNCH, DEFAULTS["comfort"][PUNCH])), 0.0, 1.0)
+
+
+static func punch_mode_of(level: float) -> String:
+	if level < 0.25:
+		return "comic"
+	if level > 0.75:
+		return "overdrive"
+	return "snap"
+
+
+func punch_mode() -> String:
+	return punch_mode_of(punch_level())
 
 
 func binding(action: String) -> String:

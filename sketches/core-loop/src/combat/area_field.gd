@@ -1,6 +1,7 @@
 extends RefCounted
 
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const Telegraph := preload("res://src/combat/telegraph.gd")
 
 const ROWS := {
 	"static_jam": {"target": "player", "effect": "jam", "anchor": "laid", "radius": 6.0, "height": 3.0,
@@ -20,14 +21,16 @@ var outcomes: Array = []
 
 var _source: WeakRef = null
 var _clock := 0.0
+var terrain = null
 
 
-func _init(row_id: String, at: Vector3, source: Node3D = null) -> void:
+func _init(row_id: String, at: Vector3, source: Node3D = null, terrain_ref = null) -> void:
 	id = row_id
 	row = ROWS.get(row_id, {})
 	centre = at
 	if source != null:
 		_source = weakref(source)
+	terrain = terrain_ref
 
 
 func radius() -> float:
@@ -47,7 +50,8 @@ func centre_now() -> Vector3:
 func contains(point: Vector3) -> bool:
 	var c := centre_now()
 	var flat := Vector2(point.x - c.x, point.z - c.z)
-	return flat.length() <= radius() and absf(point.y - c.y) <= float(row.get("height", 3.0))
+	var base_y: float = Telegraph.ground_under(terrain, point) if (terrain != null and String(row.get("anchor", LAID)) == LAID) else c.y
+	return flat.length() <= radius() and absf(point.y - base_y) <= float(row.get("height", 3.0))
 
 
 func lead_fraction() -> float:

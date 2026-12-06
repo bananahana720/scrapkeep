@@ -8,10 +8,12 @@ const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const Radio := preload("res://src/core/radio.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const RadioDial := preload("res://src/ui/radio_dial.gd")
+const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
 
 
 const CRATE := Vector2(470.0, 380.0)
 const ROW := Vector2(440.0, 36.0)
+const OPEN_FADE := 0.12
 
 signal track_chosen(id: String, on_tape: bool)
 signal tape_chosen(index: int)
@@ -20,6 +22,9 @@ var back: Button
 var tune_button: Button
 var shuffle_button: Button
 var new_button: Button
+var on_air: OnAirMeter
+var audio = null
+var last_audio_cue := ""
 
 var _count: Label
 var _note: Label
@@ -30,6 +35,9 @@ var _tape_name: Label
 var _rows := {}
 var _tape_rows := {}
 var _tape_buttons: Array[Button] = []
+var _menu_sounds := MenuSounds.new()
+var _open_tween: Tween
+var _suppress_focus_audio := false
 
 
 func _init() -> void:
@@ -50,7 +58,17 @@ func _init() -> void:
 	_crate = _column(body)
 	_count = _crate.get_parent().get_parent().get_child(0)
 	_tape = _column(body)
-	_tape_name = _tape.get_parent().get_parent().get_child(0)
+	var tape_col := _tape.get_parent().get_parent()
+	_tape_name = tape_col.get_child(0)
+	var tape_head := HBoxContainer.new()
+	tape_head.add_theme_constant_override("separation", 10)
+	tape_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tape_col.remove_child(_tape_name)
+	tape_head.add_child(_tape_name)
+	on_air = OnAirMeter.new()
+	tape_head.add_child(on_air)
+	tape_col.add_child(tape_head)
+	tape_col.move_child(tape_head, 0)
 	_note = UiDraw.label(UiTokens.BODY, Palette.SAND)
 	_note.custom_minimum_size = Vector2(0.0, 28.0)
 	add_child(_note)
@@ -63,9 +81,59 @@ func _init() -> void:
 	shuffle_button = ChoiceButton.new("shuffle", "key_x", "Shuffle")
 	tune_button = ChoiceButton.new("tune", "key_t", "Play on the radio")
 	back = ChoiceButton.new("back", "key_esc", "Back")
+	new_button.pressed.connect(func(): _play_ui("menu_confirm"))
+	shuffle_button.pressed.connect(func(): _play_ui("menu_confirm"))
+	tune_button.pressed.connect(func(): _play_ui("menu_confirm"))
+	back.pressed.connect(func(): _play_ui("menu_back"))
 	for b in [new_button, shuffle_button, tune_button, back]:
 		b.focus_mode = Control.FOCUS_NONE if b != back else Control.FOCUS_ALL
 		buttons.add_child(b)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and visible and is_inside_tree():
+		_play_open_transition()
+
+
+func _play_open_transition() -> void:
+	if _open_tween != null:
+		_open_tween.kill()
+		_open_tween = null
+	if UiTokens.reduced_motion:
+		modulate.a = 1.0
+		return
+	modulate.a = 0.78
+	_open_tween = create_tween()
+	_open_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_open_tween.tween_property(self, "modulate:a", 1.0, OPEN_FADE)
+
+
+func _resolve_audio():
+	if audio != null and audio.has_method("play"):
+		return audio
+	var node := get_parent()
+	while node != null:
+		var g = node.get("game")
+		if g != null and g.has_method("audio"):
+			var a = g.audio()
+			if a != null and a.has_method("play"):
+				audio = a
+				return audio
+		var direct = node.get("audio")
+		if direct != null and direct.has_method("play"):
+			audio = direct
+			return audio
+		node = node.get_parent()
+	return null
+
+
+func _play_ui(cue: String) -> void:
+	last_audio_cue = cue
+	var target = _resolve_audio()
+	if target == null:
+		return
+	var pitch := _menu_sounds.tactile_pitch(cue)
+	target.play(cue, 0.0, pitch, "UI", cue, 0 if cue == "menu_move" else 1)
 
 
 func _column(parent: Control) -> VBoxContainer:
@@ -119,27 +187,39 @@ func refresh(profile, radio) -> void:
 		b.toggle_mode = true
 		b.focus_mode = Control.FOCUS_NONE
 		b.set_pressed_no_signal(i == radio.mixtape)
-		b.pressed.connect(func(): tape_chosen.emit(i))
+		b.pressed.connect(func():
+			_play_ui("menu_confirm")
+			tape_chosen.emit(i))
 		_tapes.add_child(b)
 		_tape_buttons.append(b)
 	new_button.disabled = radio.mixtapes.size() >= Radio.MAX_MIXTAPES
 	_tape_name.text = String(radio.current_mixtape()["name"]).to_upper() + "  %d / %d" % [read["ids"].size(), Radio.MAX_TRACKS]
+	var tape_live: bool = radio.station == Radio.MIXTAPE
+	var active_track: String = String(radio.track) if tape_live else ""
+	on_air.set_live(tape_live, active_track)
 	var focused := focused_id()
-	_fill(_crate, _rows, read["found"], false, read["ids"])
-	_fill(_tape, _tape_rows, read["ids"], true, read["ids"])
-	tune_button.text = "On the radio" if radio.station == Radio.MIXTAPE else "Play on the radio"
+	_suppress_focus_audio = true
+	_fill(_crate, _rows, read["found"], false, read["ids"], active_track)
+	_fill(_tape, _tape_rows, read["ids"], true, read["ids"], active_track)
+	tune_button.text = "On the radio" if tape_live else "Play on the radio"
 	if focused != "":
 		focus(focused[0] == "t", focused.substr(2))
+	_suppress_focus_audio = false
 
 
-func _fill(list: VBoxContainer, rows: Dictionary, ids: Array, on_tape: bool, taped: Array) -> void:
+func _fill(list: VBoxContainer, rows: Dictionary, ids: Array, on_tape: bool, taped: Array, active_track := "") -> void:
 	for id in rows:
 		rows[id].queue_free()
 	rows.clear()
 	for id in ids:
-		var row := TrackRow.new(id, id in taped and not on_tape)
-		row.pressed.connect(func(): track_chosen.emit(id, on_tape))
-		row.focus_entered.connect(_show_note.bind(id))
+		var row := TrackRow.new(id, id in taped and not on_tape, active_track != "" and id == active_track)
+		row.pressed.connect(func():
+			_play_ui("menu_confirm")
+			track_chosen.emit(id, on_tape))
+		row.focus_entered.connect(func():
+			_show_note(id)
+			if not _suppress_focus_audio:
+				_play_ui("menu_move"))
 		list.add_child(row)
 		rows[id] = row
 
@@ -187,13 +267,64 @@ func note_text() -> String:
 	return _note.text
 
 
+class OnAirMeter extends Control:
+	const BAR_COUNT := 3
+	const BAR_W := 4.0
+	const BAR_GAP := 3.0
+	const BAR_H := 16.0
+	var live := false
+	var track_id := ""
+	var phase := 0.0
+
+	func _init() -> void:
+		name = "OnAirMeter"
+		mouse_filter = Control.MOUSE_FILTER_IGNORE
+		custom_minimum_size = Vector2(36.0, 22.0)
+		size_flags_vertical = Control.SIZE_SHRINK_CENTER
+
+	func set_live(is_live: bool, active_track := "") -> void:
+		live = is_live
+		track_id = active_track
+		set_process(live and not UiTokens.reduced_motion)
+		queue_redraw()
+
+	func _process(delta: float) -> void:
+		if not live or not is_visible_in_tree():
+			return
+		if UiTokens.reduced_motion:
+			set_process(false)
+			queue_redraw()
+			return
+		phase = fmod(phase + delta * 5.0, TAU)
+		queue_redraw()
+
+	func _draw() -> void:
+		var cy := size.y * 0.5
+		var dot_color := Palette.ARC if live else Color(Palette.SLATE, 0.5)
+		draw_circle(Vector2(6.0, cy), 4.0, dot_color)
+		var base_x := 14.0
+		var bottom_y := cy + BAR_H * 0.5
+		for i in BAR_COUNT:
+			var frac := 0.25
+			if live:
+				if UiTokens.reduced_motion:
+					frac = 0.55 + 0.15 * float(i % 2)
+				else:
+					frac = 0.35 + 0.65 * (0.5 + 0.5 * sin(phase + float(i) * 1.4))
+			var h := maxf(3.0, BAR_H * frac)
+			var rect := Rect2(Vector2(base_x + float(i) * (BAR_W + BAR_GAP), bottom_y - h), Vector2(BAR_W, h))
+			draw_rect(rect, Palette.ARC if live else Color(Palette.SLATE, 0.4))
+
+
 class TrackRow extends Button:
 	var id := ""
 	var taped := false
+	var playing := false
 
-	func _init(track_id: String, on_tape: bool) -> void:
+	func _init(track_id: String, on_tape: bool, is_playing := false) -> void:
 		id = track_id
 		taped = on_tape
+		playing = is_playing
 		var t := RadioTakes.track(id)
 		var station := String(t.get("station", ""))
 		var color := RadioDial.tint(String(RadioTakes.station(station).get("color", "SLATE")))
@@ -205,14 +336,14 @@ class TrackRow extends Button:
 		text = "%s   %s" % [Radio.call_sign(station) if station != "" else "----", t.get("name", id)]
 		add_theme_font_override("font", UiFonts.bold())
 		add_theme_font_size_override("font_size", UiTokens.BODY)
-		var edge: Color = Palette.BRASS if t.get("tier", "") == "legend" else Color(color, 0.7)
+		var edge: Color = Palette.ARC if playing else (Palette.BRASS if t.get("tier", "") == "legend" else Color(color, 0.7))
 		for state in ["normal", "hover", "pressed", "disabled"]:
-			var box := ChoiceButton.plate(edge.lightened(0.25) if state == "hover" else edge, 2, 14.0)
+			var box := ChoiceButton.plate(edge.lightened(0.25) if state == "hover" else edge, 3 if playing else 2, 14.0)
 			box.content_margin_top = 4.0
 			box.content_margin_bottom = 4.0
 			add_theme_stylebox_override(state, box)
-		add_theme_stylebox_override("focus", ChoiceButton.plate(UiTokens.TEXT, 4, 14.0, false))
-		var words: Color = UiTokens.quiet() if taped else Palette.SAND
+		add_theme_stylebox_override("focus", ChoiceButton.plate(Palette.ARC if playing else UiTokens.TEXT, 4, 14.0, false))
+		var words: Color = Palette.ARC if playing else (UiTokens.quiet() if taped else Palette.SAND)
 		add_theme_color_override("font_color", words)
 		for key in ["font_hover_color", "font_pressed_color", "font_focus_color"]:
 			add_theme_color_override(key, UiTokens.TEXT)

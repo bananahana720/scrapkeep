@@ -758,6 +758,8 @@ func interrupt_takeover(h: HuskUnit, by := "tap") -> bool:
 	}
 	if is_instance_valid(source) and source.has_method("on_takeover_interrupted"):
 		source.on_takeover_interrupted(h)
+	if ctx != null and ctx.root != null:
+		AllyHuskLook.spawn_clamp_burst(ctx.root, h.global_position, h.body_radius, h.half_height)
 	if combat != null and combat.effects != null:
 		combat.effects.ring(h.global_position, maxf(2.4, h.body_radius * 2.2), Palette.AMBER)
 		combat.effects.spark(node_pos, Palette.AMBER)
@@ -769,55 +771,19 @@ func _takeover_node_at(h: HuskUnit) -> Vector3:
 
 
 func _build_takeover_visual(h: HuskUnit, source: Node) -> Node3D:
-	var root_vis := Node3D.new()
-	root_vis.name = "MindTakeoverTelegraph"
-	root_vis.set_meta("color", TAKEOVER_COLOR)
-	root_vis.set_meta("warn_seconds", h.takeover_duration)
-	var ring := MeshInstance3D.new()
-	ring.name = "TakeoverRing"
-	var torus := TorusMesh.new()
-	torus.inner_radius = maxf(1.2, h.body_radius * 1.4)
-	torus.outer_radius = torus.inner_radius + 0.22
-	ring.mesh = torus
-	ring.material_override = Palette.unshaded(TAKEOVER_COLOR)
-	ring.position = Vector3(0.0, 0.2, 0.0)
-	root_vis.add_child(ring)
-
-	var node_orb := MeshInstance3D.new()
-	node_orb.name = "TakeoverNode"
-	var sphere := SphereMesh.new()
-	sphere.radius = 0.55
-	sphere.height = 1.1
-	node_orb.mesh = sphere
-	node_orb.material_override = Palette.solid(TAKEOVER_COLOR, 2.2)
-	node_orb.position = Vector3(0.0, h.half_height + 1.4, 0.0)
-	root_vis.add_child(node_orb)
-
-	var tether := MeshInstance3D.new()
-	tether.name = "TakeoverTether"
-	var beam := BoxMesh.new()
-	beam.size = Vector3(0.14, 0.14, 1.0)
-	tether.mesh = beam
-	tether.material_override = Palette.unshaded(TAKEOVER_COLOR)
-	tether.top_level = true
-	root_vis.add_child(tether)
-
-	h.add_child(root_vis)
+	var root_vis := AllyHuskLook.build_takeover_shackle(h, h.body_radius, h.half_height, TAKEOVER_COLOR, h.takeover_duration)
 	_sync_takeover_tether(h, root_vis, source, 0.0)
 	return root_vis
 
 
-func _sync_takeover_tether(h: HuskUnit, root_vis: Node3D, source: Node, progress: float) -> void:
+func _sync_takeover_tether(h: HuskUnit, root_vis: Node3D, source: Node, progress: float, ball_pos := Vector3.INF) -> void:
 	if root_vis == null or not is_instance_valid(root_vis):
 		return
-	var ring := root_vis.get_node_or_null("TakeoverRing") as MeshInstance3D
-	if ring != null:
-		var s := lerpf(1.45, 0.72, clampf(progress, 0.0, 1.0))
-		ring.scale = Vector3(s, 1.0, s)
-	var orb := root_vis.get_node_or_null("TakeoverNode") as MeshInstance3D
-	if orb != null:
-		var pulse := 1.0 + 0.25 * clampf(progress, 0.0, 1.0)
-		orb.scale = Vector3.ONE * pulse
+	var strain := 0.0
+	if ball_pos.is_finite():
+		var dist := Vector2(ball_pos.x - h.global_position.x, ball_pos.z - h.global_position.z).length()
+		strain = clampf(1.0 - (dist - TAKEOVER_NODE_RADIUS) / 10.0, 0.0, 1.0)
+	AllyHuskLook.update_takeover_shackle(root_vis, progress, strain, h.takeover_elapsed)
 	var tether := root_vis.get_node_or_null("TakeoverTether") as MeshInstance3D
 	if tether != null and is_instance_valid(source):
 		var from_pt: Vector3 = source.lens_point() if source.has_method("lens_point") else (
@@ -846,7 +812,7 @@ func _step_takeover(h: HuskUnit, delta: float, ball_pos: Vector3) -> bool:
 			return false
 	h.takeover_elapsed += delta
 	var progress := clampf(h.takeover_elapsed / maxf(0.1, h.takeover_duration), 0.0, 1.0)
-	_sync_takeover_tether(h, h.takeover_visual, h.takeover_source, progress)
+	_sync_takeover_tether(h, h.takeover_visual, h.takeover_source, progress, ball_pos)
 	if h.takeover_elapsed >= h.takeover_duration:
 		var source := h.takeover_source
 		h.clear_takeover()

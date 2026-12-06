@@ -70,6 +70,14 @@ func drawn_words() -> PackedStringArray:
 	return PackedStringArray([text]) if left > 0.0 else PackedStringArray()
 
 
+func word_colors() -> Array[Color]:
+	if left <= 0.0:
+		return []
+	var c := EventKinds.role_color("amber")
+	var alpha := clampf(left / FADE, 0.0, 1.0)
+	return [Color(c, 1.0) if alpha >= 0.99 else Color.BLACK.lerp(c, alpha)]
+
+
 func _draw() -> void:
 	if left <= 0.0:
 		return

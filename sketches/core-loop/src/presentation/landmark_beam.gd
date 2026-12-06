@@ -1,6 +1,9 @@
 extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 const CORE_RADIUS_M := 3.0
 const CORE_ALPHA := 0.85
@@ -20,6 +23,7 @@ var top_y := 0.0
 var column: Node3D
 var _layers: Array[ShaderMaterial] = []
 var _alphas: Array[float] = []
+var _clock := 0.0
 
 
 static func make(parent: Node3D, from: Vector3, sight_top_y: float, anchor_y: float) -> Node3D:
@@ -43,17 +47,9 @@ func _build() -> void:
 	add_child(column)
 	column.global_transform = Transform3D(Basis.IDENTITY, bottom)
 	for layer: Array in [["Core", CORE_RADIUS_M, CORE_ALPHA], ["Veil", VEIL_RADIUS_M, VEIL_ALPHA]]:
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = layer[1]
-		mesh.bottom_radius = layer[1]
-		mesh.height = height()
-		mesh.radial_segments = SIDES
-		mesh.rings = 1
-		mesh.cap_top = false
-		mesh.cap_bottom = false
 		var view := MeshInstance3D.new()
 		view.name = layer[0]
-		view.mesh = mesh
+		view.mesh = PropMeshes.beam_cylinder_shell(float(layer[1]), height(), SIDES)
 		var material := ShaderMaterial.new()
 		material.shader = Shade
 		material.set_shader_parameter("tint", Color(Palette.ANCIENT, 1.0))
@@ -66,13 +62,18 @@ func _build() -> void:
 		column.add_child(view)
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_clock += delta
 	var viewport := get_viewport()
 	var camera := viewport.get_camera_3d() if viewport != null else null
 	if camera == null or column == null:
 		return
 	column.global_transform = impostor(camera.global_position, camera.far)
 	fade_for(camera.global_position)
+	if not MotionPrefs.reduced_motion and not FlashGuard.on and _layers.size() >= 2:
+		var shimmer := 0.94 + 0.06 * sin(_clock * 1.8)
+		var base_veil := float(_layers[1].get_shader_parameter("layer_alpha"))
+		_layers[1].set_shader_parameter("layer_alpha", base_veil * shimmer)
 
 
 static func near_alpha(layer_alpha: float, distance_m: float) -> float:

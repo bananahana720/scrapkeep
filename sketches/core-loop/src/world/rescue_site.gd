@@ -9,6 +9,7 @@ const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const FlashGuard := preload("res://src/core/flash_guard.gd")
 const MODEL := "res://assets/models/world_one/rescue_cage.glb"
 const SCARF := "res://assets/models/world_one/rescue_keeper_scarf.glb"
 const SCARF_AT := Vector3(1.4, 2.55, 1.4)
@@ -197,7 +198,7 @@ class Cage extends "res://src/world/device.gd":
 		_signal.albedo_color = Palette.ARC if spent else (Palette.SAND if breaking else Palette.SLATE)
 		_signal.emission_enabled = true
 		_signal.emission = Palette.ARC if spent else Interactables.color(family)
-		_signal.emission_energy_multiplier = 1.0 if spent else (1.2 + fill * 2.0 if breaking else 0.6)
+		_signal.emission_energy_multiplier = 1.0 if spent else (FlashGuard.spike(0.6, 1.2 + fill * 2.0) if breaking else 0.6)
 		if _pilot != null:
 			_place_pilot(fill)
 		if breaking:

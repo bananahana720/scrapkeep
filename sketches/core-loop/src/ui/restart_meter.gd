@@ -33,6 +33,10 @@ func drawn_words() -> PackedStringArray:
 	return Keycap.words(_glyph()) if fraction > 0.0 else PackedStringArray()
 
 
+func word_colors() -> Array[Color]:
+	return [UiTokens.ACCENT] if fraction > 0.0 else []
+
+
 func _draw() -> void:
 	if fraction <= 0.0:
 		return

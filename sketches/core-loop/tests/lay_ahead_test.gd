@@ -65,14 +65,16 @@ func _run() -> void:
 		_t.eq("%s: a target with no velocity is aimed at as it stands" % name, enemy._ahead(1.0, 12.0), Vector3(1.0, 0.0, 1.0))
 		enemy.free()
 	# The commits themselves (review, 16 Nov): a revert of either kind to the ball's own spot fails here.
-	ball.v = Vector3(6.0, 0.0, 0.0)
+	ball.v = Vector3(4.0, 0.0, 0.0)
 	var mat = Mat.new()
 	root.add_child(mat)
 	mat.global_position = ball.at + Vector3(0.0, 0.0, 8.0)
 	mat.target = ball
 	mat._commit(ball.at - mat.global_position)
 	var laid: Vector3 = mat.field.centre if mat.field != null else Vector3.INF
-	_t.check("the mat is laid where a rolling ball is when it goes live", laid.is_equal_approx(ball.at + ball.v * mat.warn_seconds), str(laid))
+	var pulse_lead: float = mat.warn_seconds + float(preload("res://src/combat/area_field.gd").ROWS[mat.FIELD]["pulse"])
+	_t.check("the mat is laid where a rolling ball is when it goes live", laid.is_equal_approx(ball.at + ball.v * pulse_lead), str(laid))
+	ball.v = Vector3(6.0, 0.0, 0.0)
 	var boom = Boom.new()
 	root.add_child(boom)
 	boom.global_position = ball.at + Vector3(0.0, 0.0, 8.0)

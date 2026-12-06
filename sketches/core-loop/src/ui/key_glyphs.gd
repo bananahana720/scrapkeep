@@ -339,6 +339,32 @@ func drawn_words() -> PackedStringArray:
 	return out
 
 
+func word_colors() -> Array[Color]:
+	if not visible or drawn_words().is_empty():
+		return []
+	return [EventKinds.UI_ROWS["key_glyph"]["color"], EventKinds.role_color("live")]
+
+
+func word_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if not visible or shown.is_empty():
+		return out
+	var placed := _placed if not _placed.is_empty() else _placements()
+	var h := maxf(KEY_H, float(WORD_SIZE))
+	for item in placed:
+		var at: Vector2 = item["at"]
+		var cap_sz := Keycap.size_of(item["glyph"], KEY_H)
+		var left := at.x - cap_sz.x * 0.5
+		var right := at.x + cap_sz.x * 0.5
+		if item["verb"] == LETGO or item["icon"] != "":
+			right += 5.0 + KEY_H * 0.9
+		var word: String = item["word"]
+		if word != "":
+			right += 5.0 + UiDraw.width(word, WORD_SIZE)
+		out.append(Rect2(Vector2(left, at.y - h * 0.5), Vector2(right - left, h)))
+	return out
+
+
 func _physics_process(delta: float) -> void:
 	if game == null:
 		return

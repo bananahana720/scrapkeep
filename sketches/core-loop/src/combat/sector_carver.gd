@@ -460,27 +460,48 @@ static func collider_faces(shape: Shape3D) -> Array:
 		var key: Vector3 = shape.size
 		if _box_faces.has(key):
 			return _box_faces[key]
-		var mesh := BoxMesh.new()
-		mesh.size = key
-		var tris := mesh.get_faces()
-		var out: Array = []
-		for i in range(0, tris.size(), 3):
-			out.append([tris[i], tris[i + 1], tris[i + 2]])
+		var h: Vector3 = key * 0.5
+		var v000 := Vector3(-h.x, -h.y, -h.z)
+		var v001 := Vector3(-h.x, -h.y, h.z)
+		var v010 := Vector3(-h.x, h.y, -h.z)
+		var v011 := Vector3(-h.x, h.y, h.z)
+		var v100 := Vector3(h.x, -h.y, -h.z)
+		var v101 := Vector3(h.x, -h.y, h.z)
+		var v110 := Vector3(h.x, h.y, -h.z)
+		var v111 := Vector3(h.x, h.y, h.z)
+		var out: Array = [
+			[v001, v111, v101], [v001, v011, v111],
+			[v100, v010, v000], [v100, v110, v010],
+			[v101, v110, v100], [v101, v111, v110],
+			[v000, v011, v001], [v000, v010, v011],
+			[v011, v110, v111], [v011, v010, v110],
+			[v000, v101, v100], [v000, v001, v101],
+		]
 		_box_faces[key] = out
 		return out
 	if shape is CylinderShape3D:
 		var key := Vector2(shape.radius, shape.height)
 		if _cyl_faces.has(key):
 			return _cyl_faces[key]
-		var mesh := CylinderMesh.new()
-		mesh.top_radius = shape.radius
-		mesh.bottom_radius = shape.radius
-		mesh.height = shape.height
-		mesh.radial_segments = Indicator.SEGMENTS
-		var tris := mesh.get_faces()
+		var r: float = shape.radius
+		var hh: float = shape.height * 0.5
+		var segs: int = maxi(3, Indicator.SEGMENTS)
+		var rim_t: Array = []
+		var rim_b: Array = []
+		for i in segs:
+			var a := TAU * float(i) / float(segs)
+			var x := cos(a) * r
+			var z := sin(a) * r
+			rim_t.append(Vector3(x, hh, z))
+			rim_b.append(Vector3(x, -hh, z))
 		var out: Array = []
-		for i in range(0, tris.size(), 3):
-			out.append([tris[i], tris[i + 1], tris[i + 2]])
+		for i in segs:
+			var j: int = (i + 1) % segs
+			out.append([rim_b[i], rim_b[j], rim_t[j]])
+			out.append([rim_b[i], rim_t[j], rim_t[i]])
+		for i in range(1, segs - 1):
+			out.append([rim_t[0], rim_t[i], rim_t[i + 1]])
+			out.append([rim_b[0], rim_b[i + 1], rim_b[i]])
 		_cyl_faces[key] = out
 		return out
 	var triangles := PackedVector3Array()

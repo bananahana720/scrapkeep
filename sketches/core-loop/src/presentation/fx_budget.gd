@@ -107,7 +107,7 @@ static func in_world(id: String, world: int) -> bool:
 			return true
 		"water":
 			return world in WorldFx.WAKE_WORLDS
-	return String(Specs.WORLD_SETS.get(world, "")) == scope
+	return String(Specs.world_sets().get(world, "")) == scope
 
 
 static func worst_case(world: int) -> Dictionary:

@@ -12,6 +12,7 @@ const PilotStory := preload("res://src/core/pilot_story.gd")
 const WorkOrders := preload("res://src/core/work_orders.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
 
 
 const STATUS_TEXT := {"none": "", "unencountered": "Unencountered", "new": "New", "available": "Available"}
@@ -19,6 +20,8 @@ const TABS := ["entries", "arcs", "pairs", "trail", "foreman"]
 const TAB_WORDS := {"entries": "Entries", "arcs": "Crew arcs", "pairs": "Chemistry", "trail": "Wire trail", "foreman": "Foreman"}
 const WIDTH := 1020.0
 const SERIAL := 81
+const OPEN_FADE := 0.12
+const DETAIL_FADE := 0.10
 const AXIS_NAMES := {
 	"chronic_gambler": "Risk taker",
 	"kindness_regular": "Kindness regular",
@@ -49,6 +52,8 @@ var tab_buttons := {}
 var active_tab := "entries"
 var detail: Label
 var back: Button
+var audio = null
+var last_audio_cue := ""
 
 var _list: VBoxContainer
 var _scroll: ScrollContainer
@@ -59,6 +64,10 @@ var _profile
 var _sitting := false
 var _pages: Array = []
 var _focus_ring: Array[Control] = []
+var _menu_sounds := MenuSounds.new()
+var _open_tween: Tween
+var _detail_tween: Tween
+var _suppress_focus_audio := false
 
 
 func _init() -> void:
@@ -170,12 +179,72 @@ func _init() -> void:
 
 	back = ChoiceButton.new("back", "key_esc", "Back")
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	back.pressed.connect(func(): _play_ui("menu_back"))
 	foot.add_child(back)
 
 	var bottom_pad := Control.new()
 	bottom_pad.custom_minimum_size.y = UiTokens.GAP_L
 	bottom_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bottom_pad)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and visible and is_inside_tree():
+		_play_open_transition()
+
+
+func _play_open_transition() -> void:
+	if _open_tween != null:
+		_open_tween.kill()
+		_open_tween = null
+	if UiTokens.reduced_motion:
+		modulate.a = 1.0
+		return
+	modulate.a = 0.78
+	_open_tween = create_tween()
+	_open_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_open_tween.tween_property(self, "modulate:a", 1.0, OPEN_FADE)
+
+
+func _pulse_detail() -> void:
+	if _detail_tween != null:
+		_detail_tween.kill()
+		_detail_tween = null
+	if not is_inside_tree() or UiTokens.reduced_motion:
+		_detail_panel.modulate.a = 1.0
+		return
+	_detail_panel.modulate.a = 0.84
+	_detail_tween = create_tween()
+	_detail_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_detail_tween.tween_property(_detail_panel, "modulate:a", 1.0, DETAIL_FADE)
+
+
+func _resolve_audio():
+	if audio != null and audio.has_method("play"):
+		return audio
+	var node := get_parent()
+	while node != null:
+		var g = node.get("game")
+		if g != null and g.has_method("audio"):
+			var a = g.audio()
+			if a != null and a.has_method("play"):
+				audio = a
+				return audio
+		var direct = node.get("audio")
+		if direct != null and direct.has_method("play"):
+			audio = direct
+			return audio
+		node = node.get_parent()
+	return null
+
+
+func _play_ui(cue: String) -> void:
+	last_audio_cue = cue
+	var target = _resolve_audio()
+	if target == null:
+		return
+	var pitch := _menu_sounds.tactile_pitch(cue)
+	target.play(cue, 0.0, pitch, "UI", cue, 0 if cue == "menu_move" else 1)
 
 
 func refresh(codex, profile, sitting := false, pages: Array = []) -> void:
@@ -190,9 +259,12 @@ func refresh(codex, profile, sitting := false, pages: Array = []) -> void:
 func show_tab(tab_id: String) -> void:
 	if not tab_id in TABS:
 		return
+	var changed := tab_id != active_tab
 	active_tab = tab_id
 	_rebuild()
 	focus_first()
+	if changed:
+		_play_ui("menu_move")
 
 
 func step_tab(delta: int) -> void:
@@ -200,7 +272,9 @@ func step_tab(delta: int) -> void:
 
 
 func focus_first() -> void:
+	_suppress_focus_audio = true
 	PageShell.focus_first(self, _focus_ring, back)
+	_suppress_focus_audio = false
 
 
 func open_entry(id: String) -> void:
@@ -348,7 +422,10 @@ func _build_entries() -> void:
 		rows[id] = button
 		_focus_ring.append(button)
 		_read_row(id, entry)
-		button.pressed.connect(func(): open_entry(id))
+		button.pressed.connect(func():
+			_play_ui("menu_confirm")
+			open_entry(id)
+			_pulse_detail())
 
 
 func _build_arcs() -> void:
@@ -368,7 +445,10 @@ func _build_arcs() -> void:
 		var btn := _row_button("arc_" + cast_id)
 		btn.text = "%s   %s" % [_cast_label(cast_id), holes]
 		btn.add_theme_color_override("font_color", Palette.AMBER if count >= 5 else Palette.SAND)
-		btn.pressed.connect(func(): open_arc(cast_id))
+		btn.pressed.connect(func():
+			_play_ui("menu_confirm")
+			open_arc(cast_id)
+			_pulse_detail())
 		_list.add_child(btn)
 		arc_rows[cast_id] = btn
 		_focus_ring.append(btn)
@@ -396,7 +476,10 @@ func _build_pairs() -> void:
 		var btn := _row_button("pair_" + pid)
 		btn.text = "%s   %s" % [_pair_title(pair), pips]
 		btn.add_theme_color_override("font_color", Palette.AMBER if stage >= 3 else (Palette.SAND if stage > 0 else UiTokens.quiet()))
-		btn.pressed.connect(func(): open_pair(pid))
+		btn.pressed.connect(func():
+			_play_ui("menu_confirm")
+			open_pair(pid)
+			_pulse_detail())
 		_list.add_child(btn)
 		pair_rows[pid] = btn
 		_focus_ring.append(btn)
@@ -423,7 +506,10 @@ func _build_trail() -> void:
 		var btn := _row_button("trail_" + nid)
 		btn.text = "%s   %s" % [String(row.get("name", nid)), "Logged" if is_known else "Open lead"]
 		btn.add_theme_color_override("font_color", Palette.AMBER if is_known else Palette.SAND)
-		btn.pressed.connect(func(): open_trail_node(nid))
+		btn.pressed.connect(func():
+			_play_ui("menu_confirm")
+			open_trail_node(nid)
+			_pulse_detail())
 		_list.add_child(btn)
 		trail_rows[nid] = btn
 		_focus_ring.append(btn)
@@ -451,7 +537,10 @@ func _build_foreman() -> void:
 		btn.disabled = dormant
 		btn.add_theme_color_override("font_color", Palette.AMBER if axis == active_axis else UiTokens.HANDS[UiTokens.Hand.OLD_WORKS].ink)
 		btn.add_theme_color_override("font_disabled_color", UiTokens.HANDS[UiTokens.Hand.OLD_WORKS].quiet)
-		btn.pressed.connect(func(): _show_foreman_axis(axis, habits))
+		btn.pressed.connect(func():
+			_play_ui("menu_confirm")
+			_show_foreman_axis(axis, habits)
+			_pulse_detail())
 		_list.add_child(btn)
 		if not dormant:
 			_focus_ring.append(btn)
@@ -570,6 +659,9 @@ func _row_button(id: String) -> Button:
 	button.add_theme_font_override("font", UiFonts.bold())
 	button.add_theme_font_size_override("font_size", UiTokens.BODY)
 	PageShell.dress_hand_button(button, UiTokens.Hand.KEEPER, id.hash(), UiTokens.LINE, UiTokens.GAP_XS, 1.5)
+	button.focus_entered.connect(func():
+		if not _suppress_focus_audio:
+			_play_ui("menu_move"))
 	return button
 
 

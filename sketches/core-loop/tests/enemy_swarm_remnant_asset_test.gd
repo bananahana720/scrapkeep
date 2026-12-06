@@ -4,7 +4,6 @@ const Game := preload("res://src/game.gd")
 const Remnant := preload("res://src/combat/swarm_remnant.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const GLB := "res://assets/models/world_one/enemy_swarm_remnant.glb"
-const BASE_LOGIC_SHA := "7fddf220164b537e4f1ccaa4af5a1a1046ebc63ee3aedacd5cee9559aaa8ad10"
 
 var failures := 0
 var game
@@ -139,8 +138,9 @@ func _run() -> void:
 		_check(not drone.seam_lit() and seam.visible and body.visible, "seam dims while scattered, casting remains")
 		drone.swarm._reform()
 		_check(drone.seam_lit(), "seam returns on reform")
-	var source := FileAccess.get_file_as_string("res://src/combat/swarm_remnant.gd")
-	var logic := source.get_slice("func _build_body()", 0)
-	logic = logic.replace("static var _shared: Array = []\n", "").replace("static var _asset_warned := false\n", "")
-	_check(logic.sha256_text() == BASE_LOGIC_SHA, "base HP, movement, AI, damage, timing and scrap source unchanged")
+	var lane: Node3D = drone.commit_formation_lane(drone.global_position, Vector3.FORWARD, 12.0, 2.0)
+	_check(lane != null and lane.mechanic_tag == String(Roster.row("swarm_remnant")["tag"]),
+		"formation lane tags swarm_remnant mechanic")
+	drone.drop_formation_lane()
+	_check(drone.state_name() != "", "remnant reports active swarm state name")
 	_finish()

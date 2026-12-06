@@ -161,7 +161,23 @@ func _run() -> void:
 				unready.append("%s/%s" % [path.get_file(), mi.name])
 		model.free()
 	t.check("a spawn's own load of a rig scene finds its meshes readied", unready.is_empty() and BakeWarm._held.size() == rigs.size(), str(unready))
+
+	events.stage_entered.emit(2, false)
+	var w2_rigs: Array = BakeWarm.WORLD_RIGS[2]
+	var vent_path := "res://assets/models/vfx/boss_shutter_vent.glb"
+	t.check("on screen, a world 2 entry queues un-warmed world 2 rigs", node._queue == [vent_path], str(node._queue))
+	while not node._queue.is_empty():
+		await process_frame
+	var w2_unready := []
+	for path in w2_rigs:
+		var model := (load(path) as PackedScene).instantiate()
+		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			if mi.mesh is ArrayMesh and not (mi.mesh.has_meta("bake_safe") or mi.mesh.get_meta("bake_tangents_ok", false)):
+				w2_unready.append("%s/%s" % [path.get_file(), mi.name])
+		model.free()
+	t.check("world 2 boss shutter vent rig is held and readied", w2_unready.is_empty() and BakeWarm._held.has(vent_path), str(w2_unready))
 	EnemyMotion.headless_idle = false
+	BakeWarm.reset_for_tests()
 
 	holder.queue_free()
 	events.queue_free()

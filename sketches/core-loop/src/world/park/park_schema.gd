@@ -1,7 +1,7 @@
 extends RefCounted
 
 
-const AlphaDefs := preload("res://src/core/alpha_defs.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Director := preload("res://src/world/director.gd")
@@ -100,10 +100,6 @@ const MOUNTINGS := {
 	"swarm": ["headframe", "sinkhole"],
 	"mind": ["under_island", "spires"],
 }
-const MAP_STAGE := {
-	"park_dam": 1, "park_flume": 2, "park_pit": 3, "park_sinkhole": 4, "park_islands": 5, "park_crown": 6,
-	"park_test": 1,
-}
 
 const DROP_IN := "drop_in"
 const LANDMARK := "landmark"
@@ -180,13 +176,21 @@ static var _registry_read := false
 static var _registry_lock := Mutex.new()
 
 
-static func stage_context(map_id: String) -> Dictionary:
-	var stage := int(MAP_STAGE.get(map_id, 0))
+static func map_stage(stages = ParkDefs) -> Dictionary:
+	var out := {}
+	for row in stages.DEFS:
+		out[String(row["map"])] = int(row["stage"])
+	out["park_test"] = 1
+	return out
+
+
+static func stage_context(map_id: String, stages = ParkDefs) -> Dictionary:
+	var stage := int(map_stage(stages).get(map_id, 0))
 	if stage == 0:
 		return {}
-	var world := int(AlphaDefs.of(stage)["world"])
+	var world := int(stages.of(stage)["world"])
 	var packs := []
-	for row in AlphaDefs.DEFS:
+	for row in stages.DEFS:
 		if int(row["world"]) != world:
 			continue
 		for pack in row["packs"]:

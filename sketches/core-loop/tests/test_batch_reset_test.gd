@@ -21,7 +21,11 @@ const WorldFxWord := preload("res://src/presentation/world_fx/world_fx_word.gd")
 const WorldFxGrain := preload("res://src/presentation/world_fx/world_fx_grain.gd")
 const WorldFxSound := preload("res://src/presentation/world_fx/world_fx_sound.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
+const WorldFxSpecs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
+const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const CoreFlashGuard := preload("res://src/core/flash_guard.gd")
+const Sticky := preload("res://src/combat/sticky.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const Density := preload("res://src/presentation/density.gd")
 const PickQuiet := preload("res://src/ui/pick_quiet.gd")
@@ -329,8 +333,8 @@ func _run() -> void:
 		and ScrapField._pickup_mesh_cache.is_empty() and ScrapField._recovery_mesh_cache.is_empty()
 		and ScrapField._cog_model == null and ScrapField._pickup_assets.is_empty()
 		and ScrapField._ground_plates.is_empty())
-	t.check("ModelVariants resets _on, _rejected and _stamp", ModelVariants._on == -1
-		and ModelVariants._rejected == ModelVariants.REJECTED and ModelVariants._stamp == 0)
+	t.check("ModelVariants resets _on, _rejected and _stamp", ModelVariantPaths._on == -1
+		and ModelVariantPaths._rejected == ModelVariants.REJECTED and ModelVariantPaths._stamp == 0)
 	t.check("Palette sky cache and task reset cleanly", Palette._sky_task == -1 and Palette._sky_texture == null
 		and Palette._sky_waiting.is_empty() and Palette._sky_out.is_empty() and Palette._hdri_sky == null)
 	t.check("processed tweens are killed on reset", get_processed_tweens().all(func(tw): return not tw.is_valid()))
@@ -473,10 +477,23 @@ func _run() -> void:
 	BossModel._scenes["__probe__"] = PackedScene.new()
 	BossModel._coloured[1] = StandardMaterial3D.new()
 	var _camp_probe := CampCraftMeshes.guide_pip_mesh()
+	var _collar_probe := Sticky.build_led_collar_mesh(false)
+	CoreFlashGuard.on = true
 	t.check("BossModel holds cached scenes before reset", not BossModel._scenes.is_empty() and not BossModel._coloured.is_empty())
+	t.check("Sticky caches led collar mesh before reset", _collar_probe != null and not Sticky._led_collar_meshes.is_empty())
 	driver._reset()
 	t.check("BossModel.reset_for_tests clears _scenes and _coloured", BossModel._scenes.is_empty() and BossModel._coloured.is_empty())
 	t.check("CampCraftMeshes.reset_for_tests clears cached meshes", CampCraftMeshes._mesh_cache.is_empty())
+	t.check("Sticky.reset_for_tests clears collar mesh cache", Sticky._led_collar_meshes.is_empty())
+	t.check("CoreFlashGuard.reset_for_tests clears on", not CoreFlashGuard.on and not FlashGuard.on)
+
+	AmbientKinds.for_park("park_dam")
+	WorldFxSpecs.for_park("park_dam")
+	t.check("AmbientKinds and WorldFxSpecs populate caches before reset",
+		not AmbientKinds._by_park.is_empty() and not WorldFxSpecs._park_fx.is_empty())
+	driver._reset()
+	t.check("AmbientKinds and WorldFxSpecs reset_for_tests clear caches",
+		AmbientKinds._by_park.is_empty() and WorldFxSpecs._park_fx.is_empty())
 
 	quit(t.verdict())
 

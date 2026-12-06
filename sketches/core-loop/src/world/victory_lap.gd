@@ -4,10 +4,15 @@ const EndingSequence := preload("res://src/ui/ending_sequence.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 
 
 signal finished
+
+
+static func reset_for_tests() -> void:
+	PropMeshes.reset_for_tests()
 
 const SECONDS := 60.0
 const F := 235.0
@@ -269,22 +274,93 @@ func _build_vent() -> void:
 	add_child(vent)
 	vent.position = Vector3(0.0, -DEPTH + 0.4, 0.0)
 	var ring := MeshInstance3D.new()
-	var torus := TorusMesh.new()
-	torus.inner_radius = VENT_R - 2.0
-	torus.outer_radius = VENT_R
-	ring.mesh = torus
+	ring.name = "VentExhaustRing"
+	ring.mesh = _vent_ring_mesh()
 	ring.material_override = _glow(Palette.AMBER, 3.0, 1.0)
 	vent.add_child(ring)
 	var column := MeshInstance3D.new()
-	var cylinder := CylinderMesh.new()
-	cylinder.top_radius = VENT_R * 0.7
-	cylinder.bottom_radius = VENT_R * 0.9
-	cylinder.height = DEPTH * 1.6
-	column.mesh = cylinder
+	column.name = "VentPlume"
+	column.mesh = _vent_plume_mesh()
 	column.material_override = _glow(Palette.AMBER, 1.2, 0.16)
 	column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	column.position.y = cylinder.height * 0.5
+	column.position.y = DEPTH * 0.8
 	vent.add_child(column)
+
+
+static func _vent_ring_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 24
+	var r_mid := VENT_R - 0.9
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var am := (a0 + a1) * 0.5
+		var arc_len := (a1 - a0) * r_mid
+		var xf := Transform3D(Basis(Vector3.UP, -am), Vector3(cos(am) * r_mid, 0.0, sin(am) * r_mid))
+		PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(1.85, 0.95, arc_len * 0.92), 0.16, 0.25, xf)
+		var inner_r := VENT_R - 3.0
+		var inner_xf := Transform3D(Basis(Vector3.UP, -am), Vector3(cos(am) * inner_r, 0.55, sin(am) * inner_r))
+		PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.75, 0.48, (a1 - a0) * inner_r * 0.86), 0.08, 0.25, inner_xf)
+	for k in 16:
+		var a := TAU * float(k) / 16.0
+		var vane_r := VENT_R - 1.95
+		var xf := Transform3D(Basis(Vector3.UP, -a) * Basis(Vector3.FORWARD, 0.35), Vector3(cos(a) * vane_r, 0.38, sin(a) * vane_r))
+		PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(2.1, 0.22, 0.52), 0.04, 0.3, xf)
+	st.generate_tangents()
+	return st.commit()
+
+
+static func _vent_plume_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var h := DEPTH * 1.6
+	var hh := h * 0.5
+	for k in 12:
+		var a := TAU * float(k) / 12.0
+		var r_mid := VENT_R * 0.8
+		var xf := Transform3D(Basis(Vector3.UP, -a) * Basis(Vector3.FORWARD, 0.08), Vector3(cos(a) * r_mid, 0.0, sin(a) * r_mid))
+		PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.42, h, 1.35), 0.06, 0.15, xf)
+	for band in [-0.65, -0.2, 0.25, 0.7]:
+		var y := hh * float(band)
+		var r := lerpf(VENT_R * 0.9, VENT_R * 0.7, (float(band) + 1.0) * 0.5)
+		var segs := 16
+		for i in segs:
+			var a0 := TAU * float(i) / float(segs)
+			var a1 := TAU * float(i + 1) / float(segs)
+			var am := (a0 + a1) * 0.5
+			var xf := Transform3D(Basis(Vector3.UP, -am), Vector3(cos(am) * r, y, sin(am) * r))
+			PropMeshes.bevel_box(st, Vector3.ZERO, Vector3(0.6, 0.55, (a1 - a0) * r * 0.88), 0.08, 0.2, xf)
+	st.generate_tangents()
+	return st.commit()
+
+
+static func _add_star_spike(st: SurfaceTool, dir: Vector3, length: float, base_r: float) -> void:
+	var n_dir := dir.normalized()
+	var up := Vector3.UP if absf(n_dir.dot(Vector3.UP)) < 0.9 else Vector3.RIGHT
+	var u := n_dir.cross(up).normalized()
+	var v := n_dir.cross(u).normalized()
+	var tip := n_dir * length
+	var ring := [u * base_r, v * base_r, -u * base_r, -v * base_r]
+	for k in 4:
+		var a: Vector3 = ring[k]
+		var b: Vector3 = ring[(k + 1) % 4]
+		var fn := (a - tip).cross(b - tip).normalized()
+		for p in [tip, a, b]:
+			st.set_normal(fn)
+			st.add_vertex(p)
+
+
+static func _star_flare_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for axis in [Vector3.UP, Vector3.DOWN, Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+		_add_star_spike(st, axis, 3.2, 0.68)
+	for sx in [-1.0, 1.0]:
+		for sy in [-1.0, 1.0]:
+			for sz in [-1.0, 1.0]:
+				_add_star_spike(st, Vector3(sx, sy, sz), 2.15, 0.38)
+	return st.commit()
 
 
 func _glow(color: Color, energy: float, alpha: float) -> StandardMaterial3D:
@@ -302,10 +378,8 @@ func _glow(color: Color, energy: float, alpha: float) -> StandardMaterial3D:
 
 func _flare(color: Color, at: Vector3) -> void:
 	var mesh := MeshInstance3D.new()
-	var sphere := SphereMesh.new()
-	sphere.radius = 2.4
-	sphere.height = 4.8
-	mesh.mesh = sphere
+	mesh.name = "StarBurstFlare"
+	mesh.mesh = _star_flare_mesh()
 	var material := _glow(color, FlashGuard.spike(1.0, 6.0), 0.99)
 	mesh.material_override = material
 	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -325,5 +399,7 @@ func _step_flares(delta: float) -> void:
 			continue
 		var p: float = float(flare["left"]) / FLARE_SECONDS
 		node.position.y += 18.0 * delta
+		if not FlashGuard.on:
+			node.rotation.y += 1.6 * delta
 		node.scale = Vector3.ONE * (1.0 + (1.0 - p) * 2.0)
 		flare["material"].albedo_color.a = p

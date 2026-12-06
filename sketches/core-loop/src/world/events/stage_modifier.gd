@@ -130,7 +130,12 @@ static func card_line(run, terrain, stage: int, profile = null, pages: Array = [
 		lines.append(caption(row))
 	if run != null and _park_map(terrain, stage) != null:
 		var row := for_stage(run, terrain, stage)
-		var adaptive := PilotStory.foreman_stage_memo(int(run.run_seed), stage, profile, pages, run) if row.is_empty() and profile != null else ""
+		var adaptive := ""
+		if row.is_empty() and profile != null:
+			if stage == 6:
+				adaptive = PilotStory.foreman_crown_line(int(run.run_seed), profile, pages, run)
+			if adaptive == "":
+				adaptive = PilotStory.foreman_stage_memo(int(run.run_seed), stage, profile, pages, run)
 		lines.append(adaptive if adaptive != "" else memo(int(run.run_seed), stage, row))
 	return "  /  ".join(lines)
 

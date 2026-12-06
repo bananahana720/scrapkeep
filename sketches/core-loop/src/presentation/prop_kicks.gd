@@ -16,24 +16,36 @@ const SHOVE_PER_SPEED := 0.07
 const SHOVE_MAX_M := 1.4
 const SHOVE_S := 1.1
 const BEND_S := 0.9
+const WAKE_SPEED := 9.0
+const WAKE_RADIUS_M := 3.6
+const WAKE_S := 0.55
 
 var _props: Array = []
 var _grid := {}
 var _live := {}
+var _wakes := {}
 var _rng := RandomNumberGenerator.new()
 var indexed := false
 var kicks := 0
+var wakes := 0
+var reduced_motion := false
 
 
 func clear() -> void:
 	_props.clear()
 	_grid.clear()
 	_live.clear()
+	_wakes.clear()
 	indexed = false
+	wakes = 0
 
 
 func live_count() -> int:
 	return _live.size()
+
+
+func wake_count() -> int:
+	return _wakes.size()
 
 
 static func mode_of(inst: Dictionary) -> String:
@@ -99,15 +111,48 @@ func step(delta: float, ball_at: Vector3, velocity: Vector3, radius: float, heig
 					var prop: Dictionary = _props[id]
 					var at: Vector3 = prop["base"].origin
 					var gap := Vector2(ball_at.x - at.x, ball_at.z - at.z).length()
-					if gap > radius + float(prop["reach"]) or ball_at.y - radius > at.y + float(prop["height"]):
+					if ball_at.y - radius > at.y + float(prop["height"]):
 						continue
-					_start(id, flat, speed)
-					kicks += 1
-					out.append({"at": at + Vector3.UP * minf(float(prop["height"]) * 0.5, 1.0), "mode": prop["mode"], "speed": speed, "tags": prop["tags"]})
+					var hit_reach := radius + float(prop["reach"])
+					if gap <= hit_reach:
+						_wakes.erase(id)
+						_start(id, flat, speed)
+						kicks += 1
+						out.append({"at": at + Vector3.UP * minf(float(prop["height"]) * 0.5, 1.0), "mode": prop["mode"], "speed": speed, "tags": prop["tags"]})
+					elif not reduced_motion and speed >= WAKE_SPEED and gap <= hit_reach + WAKE_RADIUS_M and not _wakes.has(id) and _live.size() + _wakes.size() < LIVE_CAP:
+						_start_wake(id, flat, speed, gap - hit_reach)
+						wakes += 1
 	for id in _live.keys():
 		if _run(id, delta, height):
 			_live.erase(id)
+	for id in _wakes.keys():
+		if _run_wake(id, delta):
+			_wakes.erase(id)
 	return out
+
+
+func _start_wake(id: int, flat: Vector3, speed: float, excess_gap: float) -> void:
+	var prop: Dictionary = _props[id]
+	var push := flat / maxf(speed, 0.001)
+	var axis := Vector3.UP.cross(push).normalized()
+	var falloff := clampf(1.0 - excess_gap / WAKE_RADIUS_M, 0.15, 1.0)
+	var max_deg := 22.0 if String(prop["mode"]) == "bend" else 11.0
+	var rock := deg_to_rad(clampf(speed * 0.65 * falloff, 3.0, max_deg))
+	_wakes[id] = {"t": 0.0, "axis": axis, "rock": rock, "from": prop["base"]}
+
+
+func _run_wake(id: int, delta: float) -> bool:
+	var wake: Dictionary = _wakes[id]
+	wake["t"] = float(wake["t"]) + delta
+	var t: float = wake["t"]
+	var from: Transform3D = wake["from"]
+	if reduced_motion or t >= WAKE_S:
+		_place(id, from)
+		return true
+	var sway := float(wake["rock"]) * exp(-t * 6.5) * sin(t * 17.0)
+	var xf := Transform3D(Basis(wake["axis"] as Vector3, sway) * from.basis, from.origin)
+	_place(id, xf)
+	return false
 
 
 func _start(id: int, flat: Vector3, speed: float) -> void:
@@ -184,8 +229,13 @@ func _run(id: int, delta: float, height: Callable) -> bool:
 
 
 func _place(id: int, xf: Transform3D) -> void:
+	_props[id]["current"] = xf
 	for slot: Array in _props[id]["slots"]:
 		(slot[0] as MultiMesh).set_instance_transform(int(slot[1]), xf)
+
+
+func current_of(id: int) -> Transform3D:
+	return _props[id].get("current", _props[id]["base"])
 
 
 func _settle(id: int, xf: Transform3D) -> void:

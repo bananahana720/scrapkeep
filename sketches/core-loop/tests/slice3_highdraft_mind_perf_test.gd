@@ -202,7 +202,9 @@ func _check_w3_assets_and_enemies() -> void:
 	mh._build_crew()
 	MindHand.model_path = saved_mh
 	var mh_prims := mh.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.mesh is PrimitiveMesh and m.layers != 0 and m.visible)
-	_t.check("MindHand missing-GLB fallback preserves primitive body", mh_prims.size() >= 8)
+	var mh_sculpted := mh.find_children("*", "MeshInstance3D", true, false).filter(func(m: MeshInstance3D) -> bool: return m.mesh is ArrayMesh and m.layers != 0 and m.visible)
+	_t.check("MindHand missing-GLB fallback preserves sculpted ArrayMesh body", mh_prims.size() == 1 and mh_sculpted.size() >= 12,
+		"prims=%d sculpted=%d" % [mh_prims.size(), mh_sculpted.size()])
 	mh.free()
 
 	var defl := Deflector.new()

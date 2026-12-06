@@ -20,6 +20,14 @@ static func is_pad() -> bool:
 	return device == "pad"
 
 
+static func consumable() -> String:
+	return of_action(Bindings.CONSUMABLE_ACTION, PAD_BUTTONS.get(Bindings.CONSUMABLE_PAD, "key_l3") if is_pad() else "key_c")
+
+
+static func notes() -> String:
+	return "pad_back" if is_pad() else "key_tab"
+
+
 static func of(verb: String) -> String:
 	if not Bindings.VERBS.has(verb):
 		return ""

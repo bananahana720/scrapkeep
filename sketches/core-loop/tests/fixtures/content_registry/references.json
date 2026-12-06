@@ -172,6 +172,48 @@
       "table": "item_gen.RARITY",
       "op": "rename",
       "value": "missing_rarity"
+    },
+    {
+      "table": "worlds.ROWS",
+      "op": "set",
+      "field": "boss",
+      "value": "missing_boss"
+    },
+    {
+      "table": "worlds.BOSSES",
+      "op": "set",
+      "field": "music",
+      "value": "missing_music"
+    },
+    {
+      "table": "alpha_defs.DEFS",
+      "op": "set",
+      "field": "world",
+      "value": 999
+    },
+    {
+      "table": "park_defs.DEFS",
+      "op": "set",
+      "field": "world",
+      "value": 999
+    },
+    {
+      "table": "slice_defs.DEFS",
+      "op": "set",
+      "field": "world",
+      "value": 999
+    },
+    {
+      "table": "roster.ROWS",
+      "op": "set",
+      "field": "faction",
+      "value": "missing_faction"
+    },
+    {
+      "table": "pockets.ROWS",
+      "op": "set",
+      "field": "kind",
+      "value": "missing_kind"
     }
   ]
 }

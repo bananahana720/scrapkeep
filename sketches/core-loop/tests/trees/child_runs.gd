@@ -32,7 +32,10 @@ static func run(jobs: Array, timeout_s: float, parallel := 0) -> Array:
 			if not r["live"]:
 				r["seconds"] = (Time.get_ticks_msec() - r["start"]) / 1000.0
 		while next < jobs.size() and running.filter(func(r): return r["live"]).size() < limit:
-			running.append(_start(jobs[next], dir.path_join("child-%d.log" % next), project))
+			var run_job: Dictionary = jobs[next].duplicate()
+			if String(run_job.get("home", "")) == "" and not bool(run_job.get("inherit_home", false)):
+				run_job["home"] = dir.path_join("home-%d" % next)
+			running.append(_start(run_job, dir.path_join("child-%d.log" % next), project))
 			next += 1
 		OS.delay_msec(200)
 	var out := []
@@ -40,9 +43,43 @@ static func run(jobs: Array, timeout_s: float, parallel := 0) -> Array:
 		var timed_out: bool = r["timed_out"]
 		out.append({"code": -1 if timed_out or r["pid"] <= 0 else OS.get_process_exit_code(r["pid"]),
 			"log": FileAccess.get_file_as_string(r["log"]), "timed_out": timed_out, "seconds": r.get("seconds", 0.0)})
-		DirAccess.remove_absolute(r["log"])
-	DirAccess.remove_absolute(dir)
+	remove_tree(dir)
 	return out
+
+
+static func _is_link(path: String) -> bool:
+	var clean := path.rstrip("/")
+	if clean == "" or clean == "/":
+		return false
+	var da := DirAccess.open(clean.get_base_dir())
+	return da != null and da.is_link(clean.get_file())
+
+
+static func remove_tree(path: String) -> void:
+	var root_dir := OS.get_user_data_dir().simplify_path().rstrip("/")
+	var root_prefix := root_dir + "/"
+	var norm := path.simplify_path().rstrip("/")
+	if path == "" or norm == "" or path.contains("..") or norm.contains("..") or not norm.begins_with(root_prefix):
+		return
+	var cur := root_dir
+	for seg in norm.trim_prefix(root_prefix).split("/", false):
+		cur = cur.path_join(seg)
+		if _is_link(cur):
+			if cur == norm:
+				DirAccess.remove_absolute(norm)
+			return
+	if not DirAccess.dir_exists_absolute(norm):
+		return
+	var da := DirAccess.open(norm)
+	for sub in DirAccess.get_directories_at(norm):
+		var sub_path := norm.path_join(sub)
+		if da != null and da.is_link(sub):
+			DirAccess.remove_absolute(sub_path)
+		else:
+			remove_tree(sub_path)
+	for file in DirAccess.get_files_at(norm):
+		DirAccess.remove_absolute(norm.path_join(file))
+	DirAccess.remove_absolute(norm)
 
 
 static func ensure_home_dirs(home: String) -> void:

@@ -107,7 +107,7 @@ export const ROWS = {
     ],
     coverage: "references/flood-coverage.md",
     gaps: [
-      "the wait is counted in ticks (HoldTicks 1 against the real 2 s); the wait for a ball near the basin but outside it (hold_clear_m, 12 to 20 m on real flood rows) is not capped and not modelled, so such a ball still holds the water off (finding PF-3)",
+      "the wait is counted in ticks (HoldTicks 1 against the real 2 s); hold_clear_m (12 to 20 m on real flood rows) still gates ANNOUNCED -> LIVE landing and collapses via _park_clear, while W1-162 closed PF-3 so live flood rising and ending match the 0 m footprint model",
       "collapses and cave-ins are not modelled; their clock shares the rise's helper and park_events_test.gd sweeps it",
     ],
   },
@@ -420,6 +420,23 @@ export function syncCommit(text) {
       .filter(Boolean)
       .pop() ?? "";
   return line.match(/\b[0-9a-f]{7,40}\b/)?.[0] ?? null;
+}
+
+export function syncMovesWithoutFixtures({ changedPaths, readBase, readHead, rows = ROWS }) {
+  const hasFixtureChange = changedPaths.some(
+    (file) => file.startsWith("scripts/gate/fixtures/tlc/") && file.endsWith(".out"),
+  );
+  const unbacked = [];
+  for (const row of Object.values(rows)) {
+    const rel = `${SKILL}/${row.coverage}`;
+    if (!changedPaths.includes(rel)) continue;
+    const baseSync = syncCommit(readBase(rel) ?? "");
+    const headSync = syncCommit(readHead(rel) ?? "");
+    if (headSync !== baseSync && !hasFixtureChange) {
+      unbacked.push(rel);
+    }
+  }
+  return { ok: unbacked.length === 0, unbacked, hasFixtureChange };
 }
 
 export function coveredFiles(text) {

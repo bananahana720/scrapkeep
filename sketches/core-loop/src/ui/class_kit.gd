@@ -3,6 +3,7 @@ extends RefCounted
 const AbilityState := preload("res://src/core/ability_state.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const Bindings := preload("res://src/core/bindings.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
 const MetaOptions := preload("res://src/core/meta_options.gd")
 const Relics := preload("res://src/build/relics.gd")
 
@@ -96,28 +97,40 @@ const DIFFICULTY := {"pylon_engineer": 3, "runner_gunner": 1, "demolitions_caste
 const DIFFICULTY_MAX := 3
 
 
-static func keys(def) -> Array[Dictionary]:
+static func _verb_key(verb: String, live: bool) -> String:
+	return Glyphs.of(verb) if live else Bindings.glyph(verb)
+
+
+static func _slot_key(slot: String, def, live: bool) -> String:
+	if AbilityState.NUMBER.has(slot):
+		var n := int(AbilityState.NUMBER[slot])
+		var fallback := "key_%d" % n
+		return Glyphs.of_action("cl_bay_%d" % n, fallback) if live else fallback
+	return _verb_key(slot_verb(slot, def), live)
+
+
+static func keys(def, live := false) -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	if def == null:
 		return out
 	for slot in BAR_ROW:
 		var ability := String(def.get("%s_id" % slot))
-		var key := "key_%d" % AbilityState.NUMBER[slot] if AbilityState.NUMBER.has(slot) else Bindings.glyph(slot_verb(slot, def))
+		var key := _slot_key(slot, def, live)
 		out.append(_record(def, slot, ability, key, "bar"))
 	var movement_id := String(def.movement_id)
 	var movement: Dictionary = AbilityState.ABILITIES.get(movement_id, {})
 	var grapple: bool = "grapple" in movement.get("augments", [])
 	if grapple:
-		out.append(_record(def, AbilityState.MOVEMENT, movement_id, Bindings.glyph("harpoon"), "chip"))
-		out.append(_shared(def, "boost", "chip"))
+		out.append(_record(def, AbilityState.MOVEMENT, movement_id, _verb_key("harpoon", live), "chip"))
+		out.append(_shared(def, "boost", "chip", live))
 	else:
-		out.append(_shared(def, "harpoon", "chip"))
-		out.append(_record(def, AbilityState.MOVEMENT, movement_id, Bindings.glyph("boost"), "chip"))
-	out.append(_record(def, AbilityState.SMASH, String(def.smash_id), Bindings.glyph("haul"), "chip"))
+		out.append(_shared(def, "harpoon", "chip", live))
+		out.append(_record(def, AbilityState.MOVEMENT, movement_id, _verb_key("boost", live), "chip"))
+	out.append(_record(def, AbilityState.SMASH, String(def.smash_id), _verb_key("haul", live), "chip"))
 	for grant in movement.get("augments", []):
 		if EXTRAS.has(grant):
 			var extra: Dictionary = EXTRAS[grant]
-			out.append({"slot": "extra", "ability": grant, "icon": extra["icon"], "key": Bindings.glyph(extra["verb"]),
+			out.append({"slot": "extra", "ability": grant, "icon": extra["icon"], "key": _verb_key(extra["verb"], live),
 				"words": extra["words"], "card": extra["card"], "row": "extra"})
 	return out
 
@@ -129,8 +142,8 @@ static func _record(def, slot: String, ability: String, key: String, row_name: S
 		"key": key, "words": WORDS.get(ability, ability.replace("_", " ")), "card": true, "row": row_name}
 
 
-static func _shared(_def, verb: String, row_name: String) -> Dictionary:
-	return {"slot": verb, "ability": verb, "icon": Bindings.icon(verb), "key": Bindings.glyph(verb),
+static func _shared(_def, verb: String, row_name: String, live := false) -> Dictionary:
+	return {"slot": verb, "ability": verb, "icon": Bindings.icon(verb), "key": _verb_key(verb, live),
 		"words": WORDS.get(verb, verb), "card": true, "row": row_name}
 
 
@@ -142,7 +155,7 @@ static func slot_verb(slot: String, def) -> String:
 
 
 static func card_keys(def) -> Array[Dictionary]:
-	return keys(def).filter(func(k): return k["card"])
+	return keys(def, true).filter(func(k): return k["card"])
 
 
 static func card_keys_for(def, profile = null, sitting := false) -> Array[Dictionary]:

@@ -1,5 +1,7 @@
 extends "res://src/combat/enemy.gd"
 
+const CraftGeo := preload("res://src/combat/elite_affixes.gd")
+
 const HALF_HEIGHT := 1.3
 const RADIUS := 1.7
 const SIZE := Vector3(3.2, 2.6, 3.2)
@@ -9,6 +11,45 @@ var _lamp_material: StandardMaterial3D
 var _hatches: Array[Node3D] = []
 var _hatch_model: MeshInstance3D
 var _opened := false
+
+
+static func reset_for_tests() -> void:
+	_shared.clear()
+	_asset_warned = false
+
+
+static func _beacon_mesh() -> ArrayMesh:
+	return CraftGeo.lathe_mesh([
+		[-0.58, 0.0], [-0.50, 0.36], [-0.22, 0.58], [0.18, 0.62],
+		[0.46, 0.42], [0.60, 0.0],
+	], 10)
+
+
+static func _hatch_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r_in := 0.42
+	var r_out := 0.54
+	var hh := 0.06
+	var segs := 8
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var c0 := cos(a0)
+		var s0 := sin(a0)
+		var c1 := cos(a1)
+		var s1 := sin(a1)
+		var n_out := Vector3(cos((a0 + a1) * 0.5), 0.0, sin((a0 + a1) * 0.5))
+		for p in [Vector3(c0 * r_out, -hh, s0 * r_out), Vector3(c1 * r_out, -hh, s1 * r_out), Vector3(c1 * r_out, hh, s1 * r_out),
+				Vector3(c0 * r_out, -hh, s0 * r_out), Vector3(c1 * r_out, hh, s1 * r_out), Vector3(c0 * r_out, hh, s0 * r_out)]:
+			st.set_normal(n_out)
+			st.add_vertex(p)
+		for p in [Vector3(c0 * r_in, hh, s0 * r_in), Vector3(c0 * r_out, hh, s0 * r_out), Vector3(c1 * r_out, hh, s1 * r_out),
+				Vector3(c0 * r_in, hh, s0 * r_in), Vector3(c1 * r_out, hh, s1 * r_out), Vector3(c1 * r_in, hh, s1 * r_in)]:
+			st.set_normal(Vector3.UP)
+			st.add_vertex(p)
+	st.index()
+	return st.commit()
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, _threat: float, spec_ref := {}) -> void:
@@ -56,39 +97,24 @@ func _build_visual() -> void:
 		_add_hatches()
 		return
 	var body := MeshInstance3D.new()
-	var mesh := BoxMesh.new()
-	mesh.size = SIZE * 0.9
-	body.mesh = mesh
+	body.mesh = CraftGeo.bevel_box(SIZE * 0.9, 0.12)
 	body.material_override = _material
 	_visual_parent().add_child(body)
 	var band_mat := _plate_material()
 	for y in [-0.6, 0.6]:
 		var band := MeshInstance3D.new()
-		var ring := BoxMesh.new()
-		ring.size = Vector3(SIZE.x, 0.35, SIZE.z)
-		band.mesh = ring
+		band.mesh = CraftGeo.bevel_box(Vector3(SIZE.x, 0.35, SIZE.z), 0.06)
 		band.material_override = band_mat
 		band.position = Vector3.UP * y
 		_visual_parent().add_child(band)
-	var post := CylinderMesh.new()
-	post.top_radius = 0.12
-	post.bottom_radius = 0.16
-	post.height = 1.8
-	_accent(post, Palette.CHARCOAL, 0.0, Vector3.UP * (HALF_HEIGHT + 0.9))
-	var lamp := SphereMesh.new()
-	lamp.radius = 0.6
-	lamp.height = 1.2
-	var lamp_view := _accent(lamp, Palette.AMBER, 1.4, Vector3.UP * (HALF_HEIGHT + 2.0))
+	_accent(CraftGeo.bevel_cyl(0.16, 0.12, 1.8), Palette.CHARCOAL, 0.0, Vector3.UP * (HALF_HEIGHT + 0.9))
+	var lamp_view := _accent(_beacon_mesh(), Palette.AMBER, 1.4, Vector3.UP * (HALF_HEIGHT + 2.0))
 	_lamp_material = lamp_view.material_override as StandardMaterial3D
 	_add_hatches()
 
 
 func _add_hatches() -> void:
-	var torus := TorusMesh.new()
-	torus.rings = 8
-	torus.ring_segments = 6
-	torus.inner_radius = 0.42
-	torus.outer_radius = 0.54
+	var hatch_band := _hatch_mesh()
 	var surface := SurfaceTool.new()
 	surface.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for side in 4:
@@ -107,7 +133,7 @@ func _add_hatches() -> void:
 			3:
 				ring.position = Vector3(SIZE.x * 0.46, 0.0, 0.0)
 				ring.rotation.z = PI * 0.5
-		surface.append_from(torus, 0, Transform3D(ring.basis, ring.position))
+		surface.append_from(hatch_band, 0, Transform3D(ring.basis, ring.position))
 		_visual_parent().add_child(ring)
 		_hatches.append(ring)
 	_hatch_model = MeshInstance3D.new()

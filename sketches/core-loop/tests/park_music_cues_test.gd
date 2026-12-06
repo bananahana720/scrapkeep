@@ -226,7 +226,10 @@ func _physics_process(_delta: float) -> bool:
 		# The real director's public tier input unlocks unchanged park_dam rows.
 		_game.world.director.stage_time = _game.world.director.TIER_SECONDS
 	_ticks += 1
-	if _ticks < 760:
+	var due_clock := int(_sample_due.get("plunge_pool_flood", -1))
+	if due_clock >= 0:
+		due_clock = maxi(due_clock, int(_grid_due.get("plunge_pool_flood", due_clock)))
+	if _ticks < 760 or (due_clock >= 0 and audio.engine.clock <= due_clock and _ticks < 2400):
 		return false
 	_check("real Game park_dam", _game.ctx.terrain.map().title == "park_dam", _game.ctx.terrain.map().title)
 	var heard: Array = audio.engine.get("park_cue_log")

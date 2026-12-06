@@ -587,11 +587,12 @@ func _park_step_live(state: Dictionary, delta: float, ball: Vector3, velocity: V
 	var dt := delta if expired or live_s <= 0.0 else minf(delta, maxf(0.0, live_s - float(state.live_elapsed_s)))
 	if not expired:
 		state.live_elapsed_s += dt
-	if not state.weather and (_park_rising(state) or _park_collapsing(state)) and not _park_clear(state, ball, velocity, ctx):
-		var inside := _park_in_footprint(state, ball)
-		if not (inside and _park_hold_spent(state)):
-			if inside:
+	if not state.weather:
+		if _park_rising(state):
+			if _park_in_footprint(state, ball) and not _park_hold_spent(state):
 				state.waited_s += dt
+				return
+		elif _park_collapsing(state) and not _park_clear(state, ball, velocity, ctx):
 			return
 	var step_ctx := ctx.duplicate(true)
 	step_ctx.delta_s = dt
@@ -618,8 +619,12 @@ static func _park_collapsing(state: Dictionary) -> bool:
 	return state.row.kind in ["collapse", "cave_in"] and state.collapse_s < float(state.row.effect.get("fill_s", 0.0))
 
 
+static func _park_is_flood(row: Dictionary) -> bool:
+	return row.kind != "drain" and (row.kind in ["flood_fill", "flash_flood"] or row.effect.get("material") == "water")
+
+
 static func _park_rising(state: Dictionary) -> bool:
-	return state.row.kind != "drain" and (state.row.kind in ["flood_fill", "flash_flood"] or state.row.effect.get("material") == "water") and state.rise_s < float(state.row.effect.get("fill_s", 0.0))
+	return _park_is_flood(state.row) and state.rise_s < float(state.row.effect.get("fill_s", 0.0))
 
 
 func _park_half(state: Dictionary, site: Dictionary) -> Vector2:
@@ -631,7 +636,7 @@ func _park_half(state: Dictionary, site: Dictionary) -> Vector2:
 
 
 func _park_in_footprint(state: Dictionary, ball: Vector3) -> bool:
-	if state.weather or not _park_rising(state):
+	if state.weather or not _park_is_flood(state.row):
 		return false
 	var site: Dictionary = NaturalFootprint.resolve(state.row, _park_sites[state.row.site])
 	return ParkMap.footprint_contains(site, Vector2(ball.x, ball.z), 0.0, Vector2.INF, _park_half(state, site))
@@ -642,6 +647,8 @@ static func _park_hold_spent(state: Dictionary) -> bool:
 
 
 func _park_can_end(state: Dictionary) -> bool:
+	if not state.weather and state.phase == LIVE and _park_is_flood(state.row):
+		return not _park_in_footprint(state, state.context.ball) and _park_route_safe(state, true)
 	return _park_clear(state, state.context.ball, state.context.velocity, state.context) and _park_route_safe(state, true)
 
 

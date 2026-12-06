@@ -146,6 +146,31 @@ func apply_impulse(direction_world: Vector3, strength := 1.0, target_label := ""
 			p.sway_vel += Vector2(local_dir.z, -local_dir.x) * (strength * 1.8)
 
 
+func apply_wake(ball_world_pos: Vector3, ball_world_vel: Vector3, wake_radius := 5.5, min_speed := 7.0) -> int:
+	if _calm() or wake_radius <= 0.0:
+		return 0
+	var flat := Vector3(ball_world_vel.x, 0.0, ball_world_vel.z)
+	var speed := flat.length()
+	if speed < min_speed:
+		return 0
+	var push := flat / speed
+	var hit := 0
+	for p in _parts:
+		if not is_instance_valid(p.node):
+			continue
+		var pos := p.node.global_position if p.node.is_inside_tree() else p.node.position
+		var dist := Vector2(pos.x - ball_world_pos.x, pos.z - ball_world_pos.z).length()
+		if dist > wake_radius:
+			continue
+		var falloff := clampf(1.0 - dist / wake_radius, 0.1, 1.0)
+		var strength := clampf((speed - min_speed) / 14.0, 0.2, 1.4) * falloff
+		var away := Vector3(pos.x - ball_world_pos.x, 0.0, pos.z - ball_world_pos.z)
+		var dir := (push * 0.7 + (away.normalized() if away.length_squared() > 0.001 else Vector3.ZERO) * 0.3).normalized()
+		apply_impulse(dir, strength, p.name)
+		hit += 1
+	return hit
+
+
 func reset() -> void:
 	clock = 0.0
 	for p in _parts:

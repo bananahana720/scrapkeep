@@ -1,5 +1,6 @@
 extends SceneTree
 
+# PLANT --plant-dock -> [dock deck is clear at an allowed lift]
 # Stage 2, park_flume (design-v3/park/stages/2-park_flume.md, K-UNITS KD2): the stage's own pins.
 #
 # Pinned on the committed file (greybox continuation, 2026-10-12; includes dock level and clearance):

@@ -120,7 +120,7 @@ func _run() -> void:
 			"select_1", "pad_select_1", "select_2", "pad_select_2", "select_3", "pad_select_3", "ultimate", "pad_ultimate",
 			"active", "pad_active", "interact", "pad_interact", "reset", "back"],
 		"look": ["stick_sensitivity", "invert_y", "stick_deadzone", "mouse_sensitivity", "aim_assist", "back"],
-		"feel": ["music", "effects", "shake", "hitstop", "ceremony", "back"],
+		"feel": ["music", "effects", "shake", "hitstop", "punch", "ceremony", "back"],
 	}
 	for index in SettingsPages.PAGES.size():
 		var name: String = SettingsPages.PAGES[index]

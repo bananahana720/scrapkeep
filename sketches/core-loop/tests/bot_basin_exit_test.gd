@@ -42,11 +42,13 @@ var _done := false
 
 func _initialize() -> void:
 	if not OS.get_cmdline_user_args().has("--child"):
-		var results := ChildRuns.run([{"script": "res://tests/bot_basin_exit_test.gd", "args": ["--child"]}], 120.0)
+		var home_base := OS.get_user_data_dir().path_join("bot-basin-exit-%d" % OS.get_process_id())
+		var results := ChildRuns.run([{"script": "res://tests/bot_basin_exit_test.gd", "home": home_base.path_join("child"), "args": ["--child"]}], 120.0)
 		var result: Dictionary = results[0]
 		print(result["log"])
 		_t.check("child ran clean", result["code"] == 0 and not result["timed_out"] and ChildRuns.summary(result)["errors"].is_empty(),
 			"exit %s, timed out %s" % [result["code"], result["timed_out"]])
+		ChildRuns.remove_tree(home_base)
 		quit(_t.verdict())
 		return
 	SimClock.ticks = true

@@ -79,13 +79,13 @@ test("the desktop entry names the game, its icon, main/sitting loop parity and t
   assert.match(entry, /^Actions=sitting-earned;sitting;sitting-alpha-earned;sitting-alpha;$/m);
   assert.ok(
     entry.includes(
-      "\n[Desktop Action sitting-earned]\nName=Scrapkeep World 1 sitting (fresh profile, unlocks earned)\nExec=scrapkeep -- --profile=sitting-earned\n",
+      "\n[Desktop Action sitting-earned]\nName=Scrapkeep World 1 sitting (fresh profile, unlocks earned)\nExec=scrapkeep -- --profile=sitting-earned --final-world=1\n",
     ),
     entry,
   );
   assert.ok(
     entry.includes(
-      "\n[Desktop Action sitting]\nName=Scrapkeep World 1 sitting (all pilots, save untouched)\nExec=scrapkeep -- --profile=sitting\n",
+      "\n[Desktop Action sitting]\nName=Scrapkeep World 1 sitting (all pilots, save untouched)\nExec=scrapkeep -- --profile=sitting --final-world=1\n",
     ),
     entry,
   );

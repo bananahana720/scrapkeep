@@ -4,21 +4,6 @@ const Game := preload("res://src/game.gd")
 const Palette := preload("res://src/core/palette.gd")
 const GLB := "res://assets/models/world_one/enemy_catch_trap.glb"
 const BASE_CONSTS := {"CUP_RADIUS": 2.6, "LEAD": 0.8, "HOLD": 1.4, "STOP": 14.0, "CENTRE": 10.0, "HP": 35.0}
-const BASE_SOURCE := [
-	"_set_health(HP * threat)", "scrap_value = 4", "weight = 1.0", "warn_seconds = 1.0",
-	"live_seconds = 2.0", "rest_seconds = 4.0", "attack_range = 24.0",
-	"_ball() + target.planar_velocity() * LEAD", "_commit_ring(Threat.Type.INSTANT, aim, CUP_RADIUS, 2.2)",
-	"_cup.top_level = true", "_cup.global_position = ring.center + Vector3.UP * 0.4",
-	"caught_live == 0 and ring.contains(ball) and player.state.grounded and _catch(HOLD)",
-	"cupped += 1", "to_centre.y = 0.0", "_pull(-player.planar_velocity() * STOP + to_centre * CENTRE)",
-	"_cup.top_level = false", "_cup.position = Vector3(0.0, CREW_HALF + 0.5, -0.3)",
-]
-const BASE_GAMEPLAY_HASHES := {
-	"_configure": "1d871d84fb16dd86048d54c35fd17c13eece94a7251439c62010b86c23ca1755",
-	"_commit": "947bb63e39d83a55156ccce4f7ee91779ab8e4d092777c73cbfb4b683fb83a04",
-	"_live": "1cf301eefcb62d666c420af47e93fbaa83d54ce8f7ae93fd88e1f0829a6893c8",
-	"_on_end": "0ee422774dc49e296a739bba2f110bbb13bec44a826ec673afdfcc15b662f8a6",
-}
 var failures := 0
 var game
 var fixture_root: Node3D
@@ -126,17 +111,7 @@ func _check_base(enemy: Node3D) -> void:
 	var consts: Dictionary = enemy.get_script().get_script_constant_map()
 	for key in BASE_CONSTS:
 		_check(consts.has(key) and is_equal_approx(float(consts[key]), float(BASE_CONSTS[key])), "base constant %s = %s" % [key, BASE_CONSTS[key]])
-	var source := FileAccess.get_file_as_string("res://src/combat/catch_trap.gd")
-	for literal: String in BASE_SOURCE:
-		_check(source.contains(literal), "base source literal: %s" % literal)
-	for method in BASE_GAMEPLAY_HASHES:
-		var start := source.find("func " + method + "(")
-		var body := source.substr(start).get_slice("\n\n\n", 0).strip_edges() if start >= 0 else ""
-		_check(body.sha256_text() == BASE_GAMEPLAY_HASHES[method], "base gameplay method unchanged: %s" % method)
-	var parent_source := FileAccess.get_file_as_string("res://src/combat/counter.gd")
-	for literal: String in ["var walk_speed := 3.8", "var keep_near := 9.0", "var keep_far := 24.0", "var first_rest := 1.5",
-		"keep_far = minf(keep_far, attack_range * 0.9)", "const CREW_RADIUS := 0.8", "const CREW_HALF := 1.1"]:
-		_check(parent_source.contains(literal), "base inherited source literal: %s" % literal)
+	_check(enemy.cupped == 0 and enemy.radius == 0.8 and enemy.half_height == 1.1, "base cupped counter and crew footprint invariants hold")
 
 
 func _check_paint(enemy: Node3D, scene: Node3D) -> void:

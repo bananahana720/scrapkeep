@@ -42,6 +42,8 @@ var _skim_base_y := 0.0
 var _skim_hit := false
 var _marker: MeshInstance3D
 var _marker_lip := -1
+var _pose_clock := 0.0
+var _burst_release := -1.0
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
@@ -113,9 +115,47 @@ static func _parts() -> Array:
 
 
 func _pose() -> void:
+	var progress := clampf(_warn_progress(), 0.0, 1.0) if phase == Phase.WARN else 0.0
 	if _marker != null and _marker_lip >= 0:
-		var progress := clampf(_warn_progress(), 0.0, 1.0) if phase == Phase.WARN else 0.0
 		_marker.set_blend_shape_value(_marker_lip, progress)
+	var motion := EnemyMotion.motion_scale if EnemyMotion.active() else 0.0
+	var dt := get_physics_process_delta_time()
+	if motion <= 0.0:
+		if _marker != null:
+			_marker.scale = Vector3.ONE
+			_marker.rotation.y = 0.0
+		if _crew != null:
+			_crew.rotation = Vector3.ZERO
+			_crew.scale = Vector3.ONE
+		return
+	_pose_clock += dt
+	if _marker != null and _marker.visible:
+		var pulse := 1.0 + (0.04 * sin(_pose_clock * 4.5) + 0.10 * progress * progress) * motion
+		var churn := (0.35 + 1.8 * progress) * dt * motion
+		_marker.rotation.y = wrapf(_marker.rotation.y + churn, -PI, PI)
+		_marker.scale = Vector3(pulse, 1.0 + 0.25 * progress * motion, pulse)
+	if _crew != null and not hidden:
+		if _burst_release >= 0.0:
+			_burst_release += dt
+			var u := clampf(_burst_release / 0.28, 0.0, 1.0)
+			var stretch := 1.0 + (0.22 * sin(u * PI) - 0.10 * sin(u * TAU) * (1.0 - u)) * motion
+			var inv := 1.0 / sqrt(maxf(stretch, 0.5))
+			_crew.scale = Vector3(inv, stretch, inv)
+			if _burst_release >= 0.28:
+				_burst_release = -1.0
+				_crew.scale = Vector3.ONE
+		else:
+			_crew.scale = Vector3.ONE
+		if airborne_skim:
+			var frac := clampf(_t / maxf(WALL_SKIM_LIVE, 0.05), 0.0, 1.0)
+			_crew.rotation.x = deg_to_rad(lerpf(-28.0, 28.0, frac)) * motion
+			_crew.rotation.z = deg_to_rad(10.0 * sin(_pose_clock * 14.0)) * motion
+		else:
+			_crew.rotation.x = deg_to_rad(-8.0 * sin(_pose_clock * 6.0)) * motion
+			_crew.rotation.z = 0.0
+	elif _crew != null:
+		_crew.rotation = Vector3.ZERO
+		_crew.scale = Vector3.ONE
 
 
 func _set_hidden(value: bool) -> void:
@@ -174,6 +214,7 @@ func _commit(to_ball: Vector3) -> Node3D:
 # It tunnelled to the ring during the wind-up and breaks the floor there; on Wall-Skim
 # Eruption it vaults airborne down its committed lane, exposed to an airborne slam pin.
 func _go_live() -> void:
+	_burst_release = 0.0
 	if _wall_skim:
 		_set_hidden(false)
 		airborne_skim = true
@@ -250,6 +291,8 @@ func _pin_airborne(at: Vector3) -> void:
 
 
 func on_struck(kind_hit: String, _part: String, _result: Dictionary) -> void:
+	if _gait != null:
+		_gait.flinch(_react_direction, 1.0)
 	if kind_hit == "slam" and airborne_skim and not is_dead():
 		_pin_airborne(global_position)
 

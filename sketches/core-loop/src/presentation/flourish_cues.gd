@@ -4,9 +4,12 @@ const FlourishRows := preload("res://src/presentation/flourish_rows.gd")
 const Requisition := preload("res://src/boss/requisition.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const Palette := preload("res://src/core/palette.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 
 
 const HOLD_CAP := 2.0
+const SHOWN_SECONDS := 0.5
+const STOP_ON_ENGAGE := ["world_clear", "stage_clear", "cold_open", "warden_reveal", "handoff"]
 const RISE_OUT := 16.0
 const RISE_UP := 12.0
 const EJECT_UP := 11.0
@@ -19,6 +22,10 @@ var player
 var _played_this_run := {}
 var _earned_in_fight := {}
 var _world_beaten := {}
+var _revealed_worlds := {}
+var _asked_reveals := {}
+var _after_fight: Array = []
+var _after_clear := ""
 var _clear_due := ""
 var _chain: Array[String] = []
 var _victory_ids := {}
@@ -38,6 +45,10 @@ func setup(ctx_ref, player_ref) -> void:
 	events.run_started.connect(func(_class_id: String):
 		_played_this_run.clear()
 		_world_beaten.clear()
+		_revealed_worlds.clear()
+		_asked_reveals.clear()
+		_after_fight.clear()
+		_after_clear = ""
 		_drop_clear()
 		_chain.clear())
 	events.boss_arena_entered.connect(_on_arena_entered)
@@ -46,6 +57,8 @@ func setup(ctx_ref, player_ref) -> void:
 	events.world_entered.connect(_on_world_entered)
 	events.beacon_unsealed.connect(_on_beacon_unsealed)
 	events.stage_entered.connect(_on_stage_entered)
+	events.rescue_completed.connect(_on_rescue_completed)
+	events.warden_sighted.connect(_on_warden_sighted)
 	events.warden_engaged.connect(_on_warden_engaged)
 	events.achievement_earned.connect(func(id: String): _earned_in_fight[id] = true)
 	events.flow_changed.connect(_on_flow_changed)
@@ -144,9 +157,12 @@ func _short(id: String) -> bool:
 	return profile != null and profile.is_seen(FlourishRows.SEEN_PREFIX + id)
 
 
-func _play(id: String, held := 0.0) -> void:
+func _play(id: String, held := 0.0, extra_anchors := {}) -> void:
 	var full := not _short(id)
-	if player == null or not player.play(id, _seed(), _anchors()):
+	var anchors := _anchors()
+	for k in extra_anchors:
+		anchors[k] = extra_anchors[k]
+	if player == null or not player.play(id, _seed(), anchors):
 		return
 	_playing[id] = {"held": held, "full": full}
 	for beat in world_beats(id, not full):
@@ -202,6 +218,9 @@ func _on_world_entered(world: int) -> void:
 
 
 func _on_beacon_unsealed(stage: int) -> void:
+	for held in _after_fight:
+		_play(held[0], 0.0, held[1])
+	_after_fight.clear()
 	if ctx.stages == null or not ctx.stages.is_world_last(stage):
 		return
 	var world: int = ctx.stages.world_of(stage)
@@ -210,20 +229,108 @@ func _on_beacon_unsealed(stage: int) -> void:
 			continue
 		_played_this_run[id] = true
 		_play(id)
+	if _boss_built(world):
+		for id in matching_world("handoff", world):
+			if _played_this_run.has(id):
+				continue
+			_played_this_run[id] = true
+			_play(id)
 
 
-func _on_stage_entered(_stage: int, retry: bool) -> void:
+func _on_stage_entered(stage: int, retry: bool) -> void:
+	_after_fight.clear()
 	if retry:
 		_drop_clear()
+		_after_clear = ""
+		if player != null and player.playing and String(FlourishRows.row(player.id).get("on", "")) in STOP_ON_ENGAGE:
+			player.stop_all()
+		return
+	if ctx.stages == null:
+		return
+	var world: int = ctx.stages.world_of(stage)
+	if stage != ctx.stages.first_of(world):
+		return
+	var rows := matching_world("cold_open", world)
+	if rows.is_empty() or _played_this_run.has(rows[0]):
+		return
+	var id := rows[0]
+	if _clear_pending():
+		_after_clear = id
+	else:
+		_played_this_run[id] = true
+		_play(id)
+
+
+func _on_warden_sighted(stage: int) -> void:
+	if ctx.stages == null or ctx.flow == null:
+		return
+	var world: int = ctx.stages.world_of(stage)
+	if _revealed_worlds.has(world):
+		return
+	var rows := matching_world("warden_reveal", world)
+	if rows.is_empty():
+		return
+	var id := rows[0]
+	if player != null and player.has(id):
+		return
+	var warden = ctx.flow.warden
+	var extra := {"warden": warden} if is_instance_valid(warden) and warden is Node3D else {}
+	_asked_reveals[id] = world
+	_play(id, 0.0, extra)
+
+
+func _on_rescue_completed(quest: String) -> void:
+	if ctx.run == null or ctx.stages == null:
+		return
+	var world: int = ctx.stages.world_of(int(ctx.run.stage))
+	var matched := ""
+	for id in matching_world("rescue", world):
+		if quest in FlourishRows.row(id).get("quests", []):
+			matched = id
+			break
+	if matched == "":
+		return
+	var extra := {}
+	var world_node = ctx.root.get("world") if ctx.root != null else null
+	var rescue = world_node.get("rescue") if world_node != null else null
+	if rescue != null and rescue.has_method("cage"):
+		var cage = rescue.cage(quest)
+		if cage is Node3D:
+			extra["cage"] = cage
+	if _fight_live():
+		_after_fight.append([matched, extra])
+	else:
+		_play(matched, 0.0, extra)
+
+
+func _fight_live() -> bool:
+	return ctx.flow != null and ctx.flow.engaged() and ctx.flow.sealed
+
+
+func _clear_pending() -> bool:
+	if _clear_due != "":
+		return true
+	if player != null and player.playing and player.id in ["spillway_clear", "dig_clear"]:
+		return true
+	var host = get_parent()
+	var story = host.get("spillway_story") if host != null else null
+	return story != null and bool(story.get("_clear_due"))
+
+
+func _boss_built(world: int) -> bool:
+	var row: Dictionary = Worlds.boss_of(world)
+	return bool(row.get("built", false))
 
 
 func _on_warden_engaged(_stage: int) -> void:
 	if _clear_due != "":
 		_drop_clear()
-	if player != null and player.playing:
-		var on := String(FlourishRows.row(player.id).get("on", ""))
-		if on in ["world_clear", "stage_clear"]:
-			player.stop_all()
+	_after_clear = ""
+	if player != null and (
+		(player.playing and String(FlourishRows.row(player.id).get("on", "")) in STOP_ON_ENGAGE)
+		or player.queued().any(func(q): return String(FlourishRows.row(q).get("on", "")) in STOP_ON_ENGAGE)
+	):
+		player.stop_all()
 
 
 func _ask_clear() -> void:
@@ -262,6 +369,19 @@ func _drop_clear() -> void:
 
 
 func _on_finished(id: String, skipped: bool) -> void:
+	if (id == "spillway_clear" or id == "dig_clear") and _after_clear != "":
+		var next_open := _after_clear
+		_after_clear = ""
+		if not skipped and not _played_this_run.has(next_open) and not _fight_live():
+			_played_this_run[next_open] = true
+			_play(next_open)
+	if _asked_reveals.has(id):
+		var world := int(_asked_reveals[id])
+		_asked_reveals.erase(id)
+		var record: Dictionary = player.played.back() if player != null and not player.played.is_empty() else {}
+		var cut := String(record.get("cut", ""))
+		if cut != "expired" and not (cut == "stopped" and float(record.get("s", 0.0)) < SHOWN_SECONDS):
+			_revealed_worlds[world] = true
 	if not _playing.has(id):
 		return
 	var info: Dictionary = _playing.get(id, {})
@@ -294,6 +414,9 @@ func _on_finished(id: String, skipped: bool) -> void:
 func _on_flow_changed(state: String) -> void:
 	if state in ["title", "class_select", "summary", "dead"]:
 		_drop_clear()
+		_after_clear = ""
+		_after_fight.clear()
+		_asked_reveals.clear()
 		_chain.clear()
 		_victory_ids.clear()
 		_chain_from = ""

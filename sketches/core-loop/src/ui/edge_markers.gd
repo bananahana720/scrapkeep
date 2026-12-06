@@ -122,6 +122,10 @@ func step_incoming(delta: float) -> void:
 			_incoming.erase(id)
 
 
+static func is_participatory(event_id: String) -> bool:
+	return event_id in EventDirector.PARTICIPATORY
+
+
 func held_ids() -> Array:
 	return _incoming.keys().filter(func(id): return not _incoming[id].has("offer_left"))
 
@@ -576,6 +580,20 @@ func drawn_words() -> PackedStringArray:
 	for marker in _shown:
 		if marker.get("tag", "") != "":
 			out.append(marker["tag"])
+	return out
+
+
+func word_rects() -> Array[Rect2]:
+	return tag_rects()
+
+
+func word_colors() -> Array[Color]:
+	var out: Array[Color] = []
+	for marker in _shown:
+		if String(marker.get("tag", "")) != "":
+			var c := Color(marker["color"], 1.0)
+			if not out.any(func(x: Color): return x.is_equal_approx(c)):
+				out.append(c)
 	return out
 
 

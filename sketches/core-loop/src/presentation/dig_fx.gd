@@ -26,6 +26,9 @@ var card_colours := {}
 var ruptures: Array = []
 var bursts: Array = []
 var grit: Array[GPUParticles3D] = []
+var subterranean_motes: MultiMeshInstance3D
+var mote_transforms: Array[Transform3D] = []
+var _mote_seeds: Array[Dictionary] = []
 var warning_count := 0
 var active := true
 var _stage_root: Node3D
@@ -72,7 +75,67 @@ func finish_build() -> void:
 			p.emitting = false
 			add_child(p)
 			grit.append(p)
+	_build_subterranean_motes()
 	Kit.follow_quality(self)
+
+
+func _build_subterranean_motes() -> void:
+	if is_instance_valid(subterranean_motes):
+		return
+	var count := 28
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = true
+	mm.instance_count = count
+	mm.mesh = _mote_box_mesh(Vector3(0.18, 0.18, 0.18))
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	var view := MultiMeshInstance3D.new()
+	view.name = "DigSubterraneanMotes"
+	view.multimesh = mm
+	view.material_override = mat
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 0xD16F
+	_mote_seeds.clear()
+	mote_transforms.clear()
+	for i in count:
+		var origin := Vector3(rng.randf_range(-42.0, 42.0), rng.randf_range(2.0, 24.0), rng.randf_range(-42.0, 42.0))
+		var spark := (i % 4) == 0
+		var col := Color(0.95, 0.56, 0.22, 0.72) if spark else Color(0.76, 0.72, 0.62, 0.36)
+		var speed := rng.randf_range(0.65, 1.5) if spark else rng.randf_range(0.25, 0.6)
+		var phase := rng.randf_range(0.0, TAU)
+		_mote_seeds.append({"origin": origin, "speed": speed, "phase": phase, "spark": spark})
+		var xf := Transform3D(Basis.IDENTITY, origin)
+		mote_transforms.append(xf)
+		mm.set_instance_transform(i, xf)
+		mm.set_instance_color(i, col)
+	add_child(view)
+	subterranean_motes = view
+
+
+static func _mote_box_mesh(size: Vector3) -> ArrayMesh:
+	var h := size * 0.5
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var box_faces := [
+		[Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0)], [Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0)],
+		[Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)], [Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1)],
+		[Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0)], [Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, 1, 0)],
+	]
+	for f: Array in box_faces:
+		var n: Vector3 = f[0]
+		var u: Vector3 = f[1]
+		var v: Vector3 = f[2]
+		var corners: Array[Vector3] = []
+		for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
+			corners.append((n + u * s.x + v * s.y) * h)
+		for idx in [0, 2, 1, 0, 3, 2]:
+			st.set_normal(n)
+			st.add_vertex(corners[idx])
+	return st.commit()
 
 
 func bind_context(ctx, stage: int) -> void:
@@ -307,6 +370,25 @@ func _tick_wayfinding_fx() -> void:
 			(node.material_override as ShaderMaterial).set_shader_parameter("alpha_scale", float(row["base_alpha"]) * shimmer)
 		elif node.material_override is StandardMaterial3D:
 			(node.material_override as StandardMaterial3D).albedo_color.a = float(row["base_alpha"]) * shimmer
+	if is_instance_valid(subterranean_motes) and subterranean_motes.multimesh != null:
+		var mm := subterranean_motes.multimesh
+		for i in _mote_seeds.size():
+			var seed_row: Dictionary = _mote_seeds[i]
+			var origin: Vector3 = seed_row["origin"]
+			if calm:
+				var rest_xf := Transform3D(Basis.IDENTITY, origin)
+				mote_transforms[i] = rest_xf
+				mm.set_instance_transform(i, rest_xf)
+				continue
+			var phase: float = float(seed_row["phase"])
+			var speed: float = float(seed_row["speed"])
+			var rise := fposmod(_clock * speed + phase, 14.0)
+			var sway_x := sin(_clock * 0.9 + phase) * 0.9
+			var sway_z := cos(_clock * 0.75 + phase) * 0.9
+			var scale_f := 1.0 + (0.35 * sin(_clock * 5.0 + phase) if bool(seed_row["spark"]) else 0.0)
+			var next_xf := Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * scale_f), origin + Vector3(sway_x, rise, sway_z))
+			mote_transforms[i] = next_xf
+			mm.set_instance_transform(i, next_xf)
 
 
 func _spawn_strut_dust(at: Vector3) -> void:

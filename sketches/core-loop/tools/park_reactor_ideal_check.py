@@ -28,7 +28,7 @@ def owners():
         "full": constant(posture, "FULL"),
         "mult_min": constant(posture, "MULT_MIN"),
         "mult_max": constant(posture, "ORDINARY_RATIO"),
-        "curve": constant("src/core/park_defs.gd", "POSTURE_CURVE") * pressure,
+        "curve": constant("src/core/stage_table.gd", "POSTURE_CURVE") * pressure,
         "hefts": constant("src/core/run_state.gd", "HEFT_CLASS_AT"),
         "core_radius": constant("src/combat/warden.gd", "FAMILY_POINT_RADIUS"),
         "ball_radius": constant("src/movement/tuning.gd", "RADIUS"),

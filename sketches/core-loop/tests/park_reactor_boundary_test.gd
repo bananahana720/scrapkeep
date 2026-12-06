@@ -76,7 +76,7 @@ func _fight(heft: float, label: String) -> Dictionary:
 		var curve: float = Reactor.MOUNTED_POSTURE.heft_curve
 		var plating: float = stage.warden_plating
 		var full_expected: float = Posture.FULL / float(Reactor.MOUNTED_POSTURE.sheet_ram_breaks) * pow(clampf(punch / plating, low, high), curve) / pow(clampf(grown_punch / plating, low, high), curve)
-		var expected: float = maxf(0.0, full_expected - float(hit.prior))
+		var expected: float = minf(maxf(0.0, full_expected - float(hit.prior)), maxf(0.0, Posture.FULL - float(hit.before)))
 		t.check(label + " boundary solver contact has positive unpaid sheet gain", expected > 0.0, str(hit))
 		t.near(label + " boundary solver contact receives class-scaled sheet gain", w.posture() - float(hit.before), expected)
 	game.free()

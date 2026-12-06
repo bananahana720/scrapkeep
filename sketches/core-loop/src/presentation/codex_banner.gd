@@ -5,6 +5,7 @@ const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 
@@ -33,8 +34,10 @@ var cards := false
 var profile = null
 var storage_dir := ""
 var last_style := ""
+var last_audio_cue := ""
 var cards_shown := 0
 var now_ms: Callable = Callable(Time, "get_ticks_msec")
+var audio = null
 
 signal came_up(key: String)
 
@@ -117,13 +120,48 @@ func _init() -> void:
 
 func _ready() -> void:
 	var node := get_parent()
-	while node != null and _events == null:
-		var ctx = node.get("ctx")
-		if ctx != null and ctx.get("events") != null:
-			_flow = ctx.get("flow")
-			_busy = ctx.get("screen_busy")
-			watch(ctx.events)
+	while node != null and (_events == null or audio == null):
+		if audio == null:
+			var found_audio = node.get("audio")
+			if found_audio != null and found_audio.has_method("play"):
+				audio = found_audio
+			elif node.has_method("audio"):
+				var via_fn = node.audio()
+				if via_fn != null and via_fn.has_method("play"):
+					audio = via_fn
+		if _events == null:
+			var ctx = node.get("ctx")
+			if ctx != null and ctx.get("events") != null:
+				_flow = ctx.get("flow")
+				_busy = ctx.get("screen_busy")
+				watch(ctx.events)
 		node = node.get_parent()
+
+
+func _resolve_audio():
+	if audio != null and audio.has_method("play"):
+		return audio
+	var node := get_parent()
+	while node != null:
+		var found_audio = node.get("audio")
+		if found_audio != null and found_audio.has_method("play"):
+			audio = found_audio
+			return audio
+		if node.has_method("audio"):
+			var via_fn = node.audio()
+			if via_fn != null and via_fn.has_method("play"):
+				audio = via_fn
+				return audio
+		node = node.get_parent()
+	return null
+
+
+func _play_discovery_cue(style: String, kind: String) -> void:
+	var cue := "lore_found" if style == "card" else "found_chime"
+	last_audio_cue = cue
+	var target = _resolve_audio()
+	if target != null:
+		target.play(kind if kind != "" else DEFAULT_KIND, 0.0, 1.0, "UI", cue, 1)
 
 
 func watch(events) -> void:
@@ -294,11 +332,12 @@ func show_next() -> void:
 	last_title = item[0]
 	_started_ms = int(now_ms.call())
 	visible = true
-	_place(0.0)
+	_place(1.0 if MotionPrefs.reduced_motion else 0.0)
+	_play_discovery_cue(_style_name, String(item[5]))
 	came_up.emit(item[6])
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if _started_ms < 0:
 		show_next()
 		return
@@ -312,13 +351,14 @@ func _process(delta: float) -> void:
 		show_next()
 		return
 	var slide := 1.0
-	if t < _in_time:
-		var x := t / _in_time
-		slide = 1.0 + 0.08 * sin(x * PI) if x > 0.6 else x / 0.6
-	elif t > _in_time + _hold:
-		slide = 1.0 - (t - _in_time - _hold) / _out_time
+	if not MotionPrefs.reduced_motion:
+		if t < _in_time:
+			var x := t / _in_time
+			slide = 1.0 + 0.08 * sin(x * PI) if x > 0.6 else x / 0.6
+		elif t > _in_time + _hold:
+			slide = 1.0 - (t - _in_time - _hold) / _out_time
 	_place(slide)
-	if _glyph.visible:
+	if _glyph.visible and not MotionPrefs.reduced_motion:
 		_glyph.queue_redraw()
 
 
@@ -349,8 +389,8 @@ func _draw_glyph() -> void:
 	var c := Vector2(side, _glyph.size.y) * 0.5
 	var r := minf(side, _glyph.size.y) * 0.32
 	var t := (int(now_ms.call()) - _started_ms) / 1000.0
-	var ph := fmod(t / GLYPH_PERIOD, 1.0)
-	var pulse := 1.0 + 0.1 * sin(ph * TAU)
+	var ph := 0.25 if MotionPrefs.reduced_motion else fmod(t / GLYPH_PERIOD, 1.0)
+	var pulse := 1.0 if MotionPrefs.reduced_motion else 1.0 + 0.1 * sin(ph * TAU)
 	var col := _glyph_color
 	_glyph.draw_circle(c, minf(side, _glyph.size.y) * 0.48, Color(0.05, 0.06, 0.06, 0.55))
 	_glyph.draw_arc(c, r * (1.0 + 0.55 * ph), 0.0, TAU, 40, Color(col, 1.0 - ph), 2.0)

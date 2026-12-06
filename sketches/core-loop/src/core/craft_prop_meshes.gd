@@ -1456,3 +1456,89 @@ static func cantilever_gusset_bracket() -> ArrayMesh:
 		_bevel_box_masked(st, Vector3.ZERO, Vector3(3.1, 0.30, 0.34), 0.04, hull, wear, 0.5, brace_xf)
 	)
 
+
+static func beacon_cap_dome(r_bot: float, r_top: float, height: float) -> ArrayMesh:
+	var key := "beacon_cap_dome:%.3f:%.3f:%.3f" % [r_bot, r_top, height]
+	return _cached(key, func(st: SurfaceTool):
+		_bevel_cyl(st, Vector3.ZERO, r_bot, r_top, height, 12, minf(0.035, minf(r_top * 0.3, height * 0.2)), 1.0)
+		_bevel_ring(st, Vector3(0.0, -height * 0.34, 0.0), r_bot * 0.72, r_bot * 1.12, height * 0.24, 12, minf(0.02, height * 0.08), 1.2)
+		_bevel_cyl(st, Vector3(0.0, height * 0.38, 0.0), r_top * 0.88, r_top * 0.45, height * 0.24, 12, minf(0.02, r_top * 0.2), 1.2)
+	)
+
+
+static func spillway_mist_veil() -> ArrayMesh:
+	return _cached("spillway_mist_veil", func(st: SurfaceTool):
+		var segs := 16
+		var rings := 8
+		for r in rings:
+			var v0 := float(r) / float(rings)
+			var v1 := float(r + 1) / float(rings)
+			var lat0 := PI * v0
+			var lat1 := PI * v1
+			var y0 := cos(lat0)
+			var sr0 := sin(lat0)
+			var y1 := cos(lat1)
+			var sr1 := sin(lat1)
+			for i in segs:
+				var u0 := float(i) / float(segs)
+				var u1 := float(i + 1) / float(segs)
+				var lon0 := TAU * u0
+				var lon1 := TAU * u1
+				var p00 := Vector3(sr0 * cos(lon0), y0, sr0 * sin(lon0))
+				var p10 := Vector3(sr0 * cos(lon1), y0, sr0 * sin(lon1))
+				var p11 := Vector3(sr1 * cos(lon1), y1, sr1 * sin(lon1))
+				var p01 := Vector3(sr1 * cos(lon0), y1, sr1 * sin(lon0))
+				if r > 0:
+					for vert in [[p00, Vector2(u0, v0)], [p11, Vector2(u1, v1)], [p10, Vector2(u1, v0)]]:
+						var pos: Vector3 = vert[0]
+						st.set_normal(pos.normalized())
+						st.set_uv(vert[1])
+						st.add_vertex(pos)
+				if r < rings - 1:
+					for vert in [[p00, Vector2(u0, v0)], [p01, Vector2(u0, v1)], [p11, Vector2(u1, v1)]]:
+						var pos: Vector3 = vert[0]
+						st.set_normal(pos.normalized())
+						st.set_uv(vert[1])
+						st.add_vertex(pos)
+	)
+
+
+static func relay_beacon_collar() -> ArrayMesh:
+	return _cached("relay_beacon_collar", func(st: SurfaceTool):
+		_bevel_ring(st, Vector3.ZERO, 1.35, 1.65, 0.28, 24, 0.04, 0.8)
+	)
+
+
+static func surge_gate_ring(radius: float) -> ArrayMesh:
+	var key := "surge_gate_ring:%.2f" % radius
+	return _cached(key, func(st: SurfaceTool):
+		_bevel_ring(st, Vector3.ZERO, maxf(0.1, radius - 0.5), radius, 0.45, 24, 0.06, 0.3)
+	)
+
+
+static func beam_cylinder_shell(radius: float, height: float, segs := 16) -> ArrayMesh:
+	var key := "beam_cylinder_shell:%.3f:%.3f:%d" % [radius, height, segs]
+	return _cached(key, func(st: SurfaceTool):
+		var hh := height * 0.5
+		for i in segs:
+			var u0 := float(i) / float(segs)
+			var u1 := float(i + 1) / float(segs)
+			var a0 := TAU * u0
+			var a1 := TAU * u1
+			var n0 := Vector3(cos(a0), 0.0, sin(a0))
+			var n1 := Vector3(cos(a1), 0.0, sin(a1))
+			var t0 := Vector3(n0.x * radius, hh, n0.z * radius)
+			var b0 := Vector3(n0.x * radius, -hh, n0.z * radius)
+			var b1 := Vector3(n1.x * radius, -hh, n1.z * radius)
+			var t1 := Vector3(n1.x * radius, hh, n1.z * radius)
+			for vert in [[t0, n0, Vector2(u0, 0.0)], [b0, n0, Vector2(u0, 1.0)], [b1, n1, Vector2(u1, 1.0)]]:
+				st.set_normal(vert[1])
+				st.set_uv(vert[2])
+				st.add_vertex(vert[0])
+			for vert in [[t0, n0, Vector2(u0, 0.0)], [b1, n1, Vector2(u1, 1.0)], [t1, n1, Vector2(u1, 0.0)]]:
+				st.set_normal(vert[1])
+				st.set_uv(vert[2])
+				st.add_vertex(vert[0])
+	)
+
+

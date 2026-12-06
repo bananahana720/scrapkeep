@@ -3,6 +3,7 @@ extends Node
 const Panels := preload("res://src/build/panels.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const Palette := preload("res://src/core/palette.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 
 signal popped(words: String, tint: Color, row: int, life: float)
@@ -14,6 +15,19 @@ const MIXED_NOUN := "PANELS"
 const STREAK_MS := 2000
 const PHRASE_LENGTH := 8
 const PHRASE_STEPS := [-1, 1, 1, 2, -2, 1]
+const SNAP_S := 0.105
+
+
+static func settle_s() -> float:
+	return 0.0 if MotionPrefs.reduced_motion else SNAP_S
+
+
+static func confirm_pitch(step_index: int) -> float:
+	return Harmony.ratio(Harmony.pentatonic_step(clampi(step_index, 0, 7)))
+
+
+func streak_intensity() -> float:
+	return clampf(float(streak) / float(PHRASE_LENGTH), 0.0, 1.0)
 
 var ctx
 var audio

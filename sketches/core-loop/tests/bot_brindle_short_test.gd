@@ -51,7 +51,8 @@ func _initialize() -> void:
 	# The phases run in a fixed-90-fps child with hit-stop on the tick count, as bot_run.gd plays:
 	# on the wall clock the phase 2 peak heft moved with CPU load (1.12 to 1.30 on one commit).
 	if not OS.get_cmdline_user_args().has("--child"):
-		var jobs: Array = SEEDS.map(func(s): return {"script": "res://tests/bot_brindle_short_test.gd", "args": ["--child", "--seed=%d" % s]})
+		var home_base := OS.get_user_data_dir().path_join("bot-brindle-short-%d" % OS.get_process_id())
+		var jobs: Array = SEEDS.map(func(s): return {"script": "res://tests/bot_brindle_short_test.gd", "home": home_base.path_join("seed-%d" % s), "args": ["--child", "--seed=%d" % s]})
 		var results := ChildRuns.run(jobs, 300.0)
 		var took := {}
 		for i in results.size():
@@ -67,6 +68,7 @@ func _initialize() -> void:
 			var key := "phase%d" % c["phase"]
 			_t.check("phase %d %s takes the chunk on some seed" % [c["phase"], c["pilot"]], int(took.get(key, 0)) > 0,
 				"%d of %d seeds" % [int(took.get(key, 0)), SEEDS.size()])
+		ChildRuns.remove_tree(home_base)
 		quit(_t.verdict())
 		return
 	for arg in OS.get_cmdline_user_args():

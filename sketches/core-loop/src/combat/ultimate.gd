@@ -511,13 +511,24 @@ func start(p: Dictionary) -> void:
 	_draw_path(p)
 
 
+func _hero_fx():
+	var pres = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
+	var vfx_node = pres.get("vfx") if pres != null else null
+	return vfx_node.get("hero_fx") if vfx_node != null else null
+
+
 func _draw_path(p: Dictionary) -> void:
 	if combat == null or combat.effects == null:
 		return
 	var from: Vector3 = p["from"]
-	for leg in p["legs"]:
-		combat.effects.arc(from + Vector3.UP * 0.5, (leg["to"] as Vector3) + Vector3.UP * 0.5, Palette.ARC)
-		from = leg["to"]
+	var legs: Array = p.get("legs", [])
+	combat.effects.ring(from + Vector3.UP * 0.25, 1.4, Palette.ARC)
+	for leg in legs:
+		var to: Vector3 = leg["to"]
+		combat.effects.arc(from + Vector3.UP * 0.5, to + Vector3.UP * 0.5, Palette.ARC)
+		if bool(leg.get("strike", true)):
+			combat.effects.ring(to + Vector3.UP * 0.15, landing_radius(), Palette.ARC)
+		from = to
 
 
 func windup_seconds() -> float:
@@ -1102,6 +1113,9 @@ func _cannon_peak(_at: Vector3) -> void:
 	_cannon_peak_done = true
 	var heft: float = HEFT_MULT[_heft_index()]
 	var at: Vector3 = _plan["legs"][_leg]["to"]
+	var hfx = _hero_fx()
+	if hfx != null and hfx.has_method("add_cannon_breech_blast"):
+		hfx.add_cannon_breech_blast(at, ctx.aim_forward(), landing_radius() * 0.75, false)
 	if _cannon_id == "cannon_fire_mission":
 		for family in preload("res://src/boss/mind_attacks.gd").FAMILIES:
 			_cannon_call(family, at, _cannon_target(at, ctx.aim_forward(), Weapons.ZONE_REACH), _cannon_due, heft)
@@ -1122,6 +1136,10 @@ func _cannon_landing(at: Vector3, heft: float, chain: float) -> Array:
 	var damage := 0.0
 	var scale := 0.5 if _cannon_encore else 1.0
 	combat.effects.ring(at, landing_radius(), Palette.ANCIENT)
+	var hfx = _hero_fx()
+	if hfx != null and hfx.has_method("add_cannon_breech_blast"):
+		var heading: Vector3 = _ride.heading if _ride != null else ctx.aim_forward()
+		hfx.add_cannon_breech_blast(at, heading, landing_radius(), true)
 	ctx.break_props(at, landing_radius(), "ultimate")
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()) or enemy.global_position.distance_to(at) > landing_radius():

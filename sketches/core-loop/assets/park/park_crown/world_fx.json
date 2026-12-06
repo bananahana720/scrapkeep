@@ -1,0 +1,13 @@
+{
+  "map": "park_crown",
+  "world": 3,
+  "air_set": "highdraft",
+  "sets": {
+    "highdraft": [
+      "hd_wind_streaks",
+      "hd_cloud_wisps",
+      "hd_ice_glints"
+    ]
+  },
+  "places": []
+}

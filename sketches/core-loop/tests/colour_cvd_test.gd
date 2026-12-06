@@ -99,11 +99,15 @@ func _initialize() -> void:
 	Threat.reset_for_tests()
 	world.free()
 	var shapes := {}
+	var heights := {}
 	for rung in ["common", "rare", "relic"]:
 		var topper: MeshInstance3D = RewardGates._topper(rung, null)
-		shapes[rung] = topper.mesh.get_class()
+		shapes[rung] = topper.mesh.get_meta("topper_shape", topper.mesh.get_class())
+		heights[rung] = topper.mesh.get_aabb().size.y
 		topper.free()
-	_t.eq("the gate topper is a slab for common and a prism for rare and relic", shapes, {"common": "BoxMesh", "rare": "PrismMesh", "relic": "PrismMesh"})
+	_t.check("the gate topper is a slab for common and a prism for rare and relic",
+		shapes == {"common": "slab", "rare": "prism", "relic": "prism"} and float(heights["rare"]) > float(heights["common"]) + 0.5 and float(heights["relic"]) > float(heights["rare"]) + 0.3,
+		"shapes %s heights %s" % [shapes, heights])
 	var twins := {"a": {"color": Color.RED, "width": 2.0, "double": false, "notches": "", "dashed": false},
 		"b": {"color": Color.BLUE, "width": 2.0, "double": false, "notches": "", "dashed": false}}
 	_t.eq("planted: two frames that differ only by colour are named", frame_faults(["a", "b", "c"], twins), ["a and b differ by colour alone", "c has no frame"])

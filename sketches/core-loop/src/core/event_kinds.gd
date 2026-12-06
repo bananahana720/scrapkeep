@@ -809,7 +809,7 @@ const UI_ROWS := {
 	"callout_gates": {"group": "economy", "color": Palette.AMBER, "shape": "diamond", "sound": "callout_chime", "hud": "Roll through", "objective": "", "priority": 2},
 	"callout_notes": {"group": "flow", "color": Palette.SAND, "shape": "square", "sound": "callout_chime", "hud": "Hold {key_tab} for notes", "objective": "", "priority": 2},
 	"hint_wall_bait": {"group": "flow", "color": Palette.BRASS, "shape": "chevron", "sound": "callout_chime", "hud": "Make him hit walls", "objective": "", "priority": 3},
-	"companion_ready": {"group": "combat", "color": Palette.VERDIGRIS, "shape": "diamond", "sound": "companion_chirp_ready", "hud": "", "objective": "", "priority": 1},
+	"companion_ready": {"group": "combat", "color": Palette.OLD_VERDIGRIS, "shape": "diamond", "sound": "companion_chirp_ready", "hud": "", "objective": "", "priority": 1},
 	"companion_spent": {"group": "combat", "color": Palette.SANDSTONE, "shape": "ring", "sound": "companion_chirp_spent", "hud": "", "objective": "", "priority": 1},
 	"escape_acted": {"group": "combat", "color": Palette.VERDIGRIS, "shape": "arrow", "sound": "companion_chirp_ready", "sound_next": "companion_chirp_escape", "hud": "", "objective": "", "priority": 1},
 	"cadence_rivet_notch_open": {"group": "combat", "color": Palette.SAND, "shape": "ring", "sound": "cadence_rivet_notch_open", "hud": "", "objective": "", "priority": 1},

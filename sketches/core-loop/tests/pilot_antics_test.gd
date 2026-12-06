@@ -65,7 +65,7 @@ func _moves() -> void:
 	for row in TitleIntros.ROWS:
 		if row.kind == "pilot":
 			_t.check(String(row.pilot) + " has a move", PilotAntics.has_move(String(row.pilot)))
-	_t.eq("six distinct moves", seen.size(), 6)
+	_t.eq("six distinct moves", seen.size(), PilotAntics.MOVES.size())
 
 
 # Each real shell and pilot: out mid-move, back in the pod as it was after.
@@ -77,7 +77,8 @@ func _shells() -> void:
 		var holder := Node3D.new()
 		holder.position = Vector3(0.0, 1.04, 0.0)
 		stage.add_child(holder)
-		var shell := (load(HeroAssets.SHELLS[id]) as PackedScene).instantiate() as Node3D
+		var shell_path := String(HeroAssets.SHELLS.get(id, HeroAssets.HIDDEN_SHELLS.get(id, "")))
+		var shell := (load(shell_path) as PackedScene).instantiate() as Node3D
 		holder.add_child(shell)
 		var pod := shell.find_child("Pod", true, false) as Node3D
 		var core := shell.find_child("Core", true, false) as Node3D

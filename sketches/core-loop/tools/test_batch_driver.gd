@@ -3,6 +3,7 @@ extends RefCounted
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
 const Game := preload("res://src/game.gd")
+const CoreFlashGuard := preload("res://src/core/flash_guard.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const Density := preload("res://src/presentation/density.gd")
@@ -63,6 +64,8 @@ const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const ModelVariants := preload("res://src/presentation/model_variants.gd")
+const ModelVariantPaths := preload("res://src/core/model_variant_paths.gd")
+const Foreman := preload("res://src/combat/foreman.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
@@ -95,6 +98,22 @@ const CraftShowcaseAssembly := preload("res://src/presentation/craft/craft_showc
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const ControlsDiagram := preload("res://src/ui/controls_diagram.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const WeakPart := preload("res://src/boss/weak_part.gd")
+const CuttingTorch := preload("res://src/combat/actives/cutting_torch.gd")
+const GlassLance := preload("res://src/combat/actives/glass_lance.gd")
+const LiftPulse := preload("res://src/combat/actives/lift_pulse.gd")
+const QuakeKnock := preload("res://src/combat/actives/quake_knock.gd")
+const ScrapRockets := preload("res://src/combat/actives/scrap_rockets.gd")
+const SiloBattery := preload("res://src/combat/actives/silo_battery.gd")
+const Sticky := preload("res://src/combat/sticky.gd")
+const AllyHuskLook := preload("res://src/presentation/ally_husk_look.gd")
+const Contraptions := preload("res://src/world/contraptions.gd")
+const Beacon := preload("res://src/core/beacon.gd")
+const Dispatcher := preload("res://src/combat/dispatcher.gd")
+const BakeWarm := preload("res://src/presentation/bake_warm.gd")
+const WorldFxKit := preload("res://src/presentation/world_fx/world_fx_kit.gd")
+const WorldFxSpecs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
+const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const SHIM_EXTENDS := 'extends "res://tools/test_batch_shim.gd"'
 
 var tree: SceneTree
@@ -191,6 +210,7 @@ func _reset() -> void:
 	ChallengeDials.reset()
 	BuffLedger.reset_for_tests()
 	Game.set_motion_statics(false)
+	CoreFlashGuard.reset_for_tests()
 	FlashGuard.on = false
 	Bolts.reduce_flashes = false
 	GraphicsPreset.reset_for_tests()
@@ -218,6 +238,8 @@ func _reset() -> void:
 	ThreadGuard.reset_for_tests()
 	PlayerFx.reset_for_tests()
 	ModelVariants.reset_for_tests()
+	ModelVariantPaths.reset_for_tests()
+	Foreman.reset_for_tests()
 	ParkProps.reset_for_tests()
 	Threat.reset_for_tests()
 	Projectile.reset_for_tests()
@@ -280,7 +302,23 @@ func _reset() -> void:
 	SettingsPages.last_page = 0
 	StageLocks.active = true
 	EnemyMotion.headless_idle = false
-	EnemyClips.headless = false
+	EnemyClips.reset_for_tests()
+	WeakPart.reset_for_tests()
+	CuttingTorch.reset_for_tests()
+	GlassLance.reset_for_tests()
+	LiftPulse.reset_for_tests()
+	QuakeKnock.reset_for_tests()
+	ScrapRockets.reset_for_tests()
+	SiloBattery.reset_for_tests()
+	Sticky.reset_for_tests()
+	AllyHuskLook.reset_for_tests()
+	Contraptions.reset_for_tests()
+	Beacon.reset_for_tests()
+	Dispatcher.reset_for_tests()
+	BakeWarm.reset_for_tests()
+	WorldFxKit.reset_for_tests()
+	WorldFxSpecs.reset_for_tests()
+	AmbientKinds.reset_for_tests()
 	Enemy.rim_color = Palette.ARC
 	WorldFx.current = null
 	WorldFxWord.quiet(false)

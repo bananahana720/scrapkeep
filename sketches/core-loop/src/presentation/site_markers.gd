@@ -62,6 +62,11 @@ static var _materials := {}
 static var _meshes := {}
 
 
+static func reset_for_tests() -> void:
+	_materials.clear()
+	_meshes.clear()
+
+
 func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	name = "SiteMarkers"

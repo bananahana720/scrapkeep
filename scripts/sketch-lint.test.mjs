@@ -28,10 +28,13 @@ import {
   lintL13,
   lintL14,
   lintL15,
+  lintL16,
+  lintL17,
   lintSketch,
   parseBatchDriverRefs,
   parseBatchDriverVars,
   parseTuning,
+  stripGdLineComment,
   syncBaseline,
 } from "./sketch-lint.mjs";
 import {
@@ -1285,4 +1288,158 @@ test("L15 blocks hardcoded 60 Hz physics frame math and passes Engine.physics_ti
   assert.equal(ratcheted.length, 3);
   assert.match(ratcheted[0].message, /Engine\.physics_ticks_per_second/);
   assert.match(ratcheted[0].message, /L15_HZ_BASELINE allows 2/);
+});
+
+test("L16 blocks FileAccess.get_file_as_string/get_sha256 res://src/ SHA-pinning and allows behavioral and asset hashes", () => {
+  const file = "sketches/core-loop/tests/planted_sha_pin_test.gd";
+  const badReadSha = [
+    "extends SceneTree",
+    'const PIN := "deadbeef"',
+    "func _run() -> void:",
+    '\tvar source := FileAccess.get_file_as_string("res://src/boss/boss.gd")',
+    '\tassert(source.get_slice("a", 0).sha256_text() == PIN)',
+    "",
+  ].join("\n");
+  const bad1 = lintL16(file, badReadSha);
+  assert.equal(bad1.length, 1);
+  assert.equal(bad1[0].rule, "L16");
+  assert.equal(bad1[0].line, 5);
+  assert.match(bad1[0].message, /SHA-pinning/);
+
+  const badDirectSha = [
+    "extends SceneTree",
+    "func _run() -> void:",
+    '\tassert(FileAccess.get_sha256("res://src/world/device.gd") == "abc")',
+    "",
+  ].join("\n");
+  const bad2 = lintL16(file, badDirectSha);
+  assert.equal(bad2.length, 1);
+  assert.equal(bad2[0].rule, "L16");
+  assert.equal(bad2[0].line, 3);
+
+  const assetHash = [
+    "extends SceneTree",
+    "func _run() -> void:",
+    '\tvar d := FileAccess.get_sha256("res://assets/models/props.glb")',
+    "\tvar trace := JSON.stringify([1, 2]).sha256_text()",
+    "",
+  ].join("\n");
+  assert.deepEqual(lintL16(file, assetHash), []);
+
+  const telemetryWithSrcTokenCheck = [
+    "extends SceneTree",
+    "func _run() -> void:",
+    '\tvar src := FileAccess.get_file_as_string("res://src/combat/enemy.gd")',
+    '\tassert(not src.contains("_muzzle"))',
+    '\tvar line := "|".join(["a", "b"])',
+    '\tassert(line.md5_text() == "abc")',
+    "",
+  ].join("\n");
+  assert.deepEqual(lintL16(file, telemetryWithSrcTokenCheck), []);
+
+  assert.deepEqual(
+    lintSketch("core-loop").filter((item) => item.rule === "L16"),
+    [],
+  );
+});
+
+test("L17 blocks edit-watcher/session-residue comments, allows present-tense invariants and wrapped prose, and passes core-loop", () => {
+  const file = "sketches/core-loop/src/combat/planted_residue.gd";
+  const badSrc = [
+    "extends RefCounted",
+    "# removed old fallback timer",
+    "var x := 1 # deleted legacy path",
+    "# used to live in combat.gd",
+    "# previously this called reset_all()",
+    "# formerly named old_bar",
+    "# no longer needed after wave 4",
+    "# replaced old loop with sim clock",
+    "# old logic was removed",
+    "",
+  ].join("\n");
+  const bad = lintL17(file, badSrc);
+  assert.deepEqual(
+    bad.map((item) => `${item.rule} ${item.line}`),
+    ["L17 2", "L17 3", "L17 4", "L17 5", "L17 6", "L17 7", "L17 8", "L17 9"],
+  );
+  assert.match(bad[0].message, /session-residue/);
+
+  const goodSrc = [
+    "extends RefCounted",
+    "# Posture drains at 12 per second after 3 s without a hit.",
+    "# Parts are",
+    "# removed from the pool once taken by the player.",
+    "# Keep the speed cap above cruise so a ram",
+    "# used to break plates stays reachable.",
+    'var note := "# removed old string literal is not a comment"',
+    "func step() -> void:",
+    "\t# Clamp dt to one sim frame so physics stays deterministic.",
+    "\tpass",
+    "",
+  ].join("\n");
+  assert.deepEqual(lintL17(file, goodSrc), []);
+
+  assert.deepEqual(
+    lintSketch("core-loop").filter((item) => item.rule === "L17"),
+    [],
+  );
+});
+
+test("stripGdLineComment preserves # inside quotes and triple quotes, and L14/L15 respect string literals", () => {
+  assert.equal(stripGdLineComment('var s := "# keep" # drop'), 'var s := "# keep" ');
+  assert.equal(stripGdLineComment("var s := '# keep' # drop"), "var s := '# keep' ");
+  assert.equal(stripGdLineComment('var s := "a\\"b#c" # tail'), 'var s := "a\\"b#c" ');
+  assert.equal(
+    stripGdLineComment('var s := """has "inner" and # keep""" # tail'),
+    'var s := """has "inner" and # keep""" ',
+  );
+  assert.equal(
+    stripGdLineComment("var s := '''has 'inner' and # keep''' # tail"),
+    "var s := '''has 'inner' and # keep''' ",
+  );
+
+  const l14File = "sketches/core-loop/src/combat/planted_l14_hash.gd";
+  const l14Rel = "src/combat/planted_l14_hash.gd";
+  const l14Driver = new Set([l14Rel]);
+  const l14Good = [
+    "extends RefCounted",
+    "static var _cache := {}",
+    "static func reset_for_tests() -> void:",
+    '\tvar tag := "#"; _cache.clear()',
+    "",
+  ].join("\n");
+  assert.deepEqual(lintL14(l14File, l14Rel, l14Good, l14Driver, new Set()), []);
+
+  const l14CommentOnly = [
+    "extends RefCounted",
+    "static var _cache := {}",
+    "static func reset_for_tests() -> void:",
+    "\t# _cache.clear()",
+    "\tpass",
+    "",
+  ].join("\n");
+  assert.equal(lintL14(l14File, l14Rel, l14CommentOnly, l14Driver, new Set()).length, 1);
+
+  const l15File = "sketches/core-loop/tests/planted_l15_hash_test.gd";
+  const l15Rel = "tests/planted_l15_hash_test.gd";
+  const l15BadAfterHash = [
+    "extends SceneTree",
+    "func _run() -> void:",
+    "\tawait physics_frame",
+    '\tvar tag := "#"; var dt := 1.0 / 60.0',
+    "",
+  ].join("\n");
+  const l15Bad = lintL15(l15File, l15Rel, l15BadAfterHash, {});
+  assert.equal(l15Bad.length, 1);
+  assert.equal(l15Bad[0].rule, "L15");
+  assert.equal(l15Bad[0].line, 4);
+
+  const l15GoodInComment = [
+    "extends SceneTree",
+    "func _run() -> void:",
+    "\tawait physics_frame",
+    "\tvar dt := 1.0 / float(Engine.physics_ticks_per_second) # not 1.0 / 60.0",
+    "",
+  ].join("\n");
+  assert.deepEqual(lintL15(l15File, l15Rel, l15GoodInComment, {}), []);
 });

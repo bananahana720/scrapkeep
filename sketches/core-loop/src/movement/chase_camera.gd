@@ -46,6 +46,11 @@ const PROFILES := {
 	"locked": {"arm": 12.0, "pitch_bias": -0.21, "fov_add": 3.0, "shake_cap": 1.2},
 	"boss": {"arm": 12.0, "pitch_bias": 0.07, "fov_add": 0.0, "shake_cap": 0.6},
 }
+const FEEL_PRESETS := {
+	"comic": {"kick_return": 11.0, "kick_spring": 240.0, "kick_damp": 15.0, "roll_gain": 0.0030, "roll_cap": 0.17, "fov_fast_add": 0.0, "bank_return": 10.0},
+	"snap": {"kick_return": 18.0, "kick_spring": 0.0, "kick_damp": 0.0, "roll_gain": 0.0026, "roll_cap": 0.15, "fov_fast_add": 0.0, "bank_return": 14.0},
+	"overdrive": {"kick_return": 22.0, "kick_spring": 0.0, "kick_damp": 0.0, "roll_gain": 0.0034, "roll_cap": 0.19, "fov_fast_add": 4.0, "bank_return": 16.0},
+}
 
 var target
 var tuning
@@ -60,11 +65,13 @@ var shoulder_target := 0.0
 var shoulder_blend := 0.0
 var motion_scale := 1.0
 var reduced_motion := false
+var feel_mode := "snap"
 
 var arm: SpringArm3D
 var cam: Camera3D
 
 var _roll := 0.0
+var _bank_kick := 0.0
 var _previous_velocity := Vector3.ZERO
 var _shake := 0.0
 var _shake_rng := _seeded_shake_rng()
@@ -72,6 +79,7 @@ var _shake_decay := 2.4
 var _punch := 0.0
 var _punch_decay := 0.0
 var _kick := Vector3.ZERO
+var _kick_vel := Vector3.ZERO
 var _base_fov := FOV_REST
 var _locked := false
 var _boss_reach := false
@@ -172,6 +180,8 @@ func snap(heading: Vector3, pitch_value := -0.30) -> void:
 	global_position = target.shown_position() + Vector3.UP * 0.8
 	_previous_velocity = target.state.velocity
 	_kick = Vector3.ZERO
+	_kick_vel = Vector3.ZERO
+	_bank_kick = 0.0
 	_tight = 0.0
 	_contact_lift = 0.0
 	_glance_subject = null
@@ -333,6 +343,29 @@ func _comfort_scale() -> float:
 	return 0.0 if reduced_motion else motion_scale
 
 
+func set_feel_mode(mode: String) -> void:
+	feel_mode = mode if FEEL_PRESETS.has(mode) else "snap"
+	if float(FEEL_PRESETS[feel_mode]["kick_spring"]) <= 0.0:
+		_kick_vel = Vector3.ZERO
+
+
+func kick_offset() -> Vector3:
+	return _kick
+
+
+func fov_punch() -> float:
+	return _punch
+
+
+func roll_angle() -> float:
+	return _roll + _bank_kick
+
+
+func bank_kick(amount: float) -> void:
+	var cap: float = float(FEEL_PRESETS[feel_mode]["roll_cap"])
+	_bank_kick = clampf(_bank_kick + amount * _comfort_scale(), -cap, cap)
+
+
 func shake_amplitude() -> float:
 	return _shake
 
@@ -343,7 +376,10 @@ func punch_fov(amount: float, time: float) -> void:
 
 
 func kick(direction: Vector3, amount: float) -> void:
-	_kick += direction.normalized() * amount * _comfort_scale() if direction.length_squared() > 0.0001 else Vector3.ZERO
+	var impulse := direction.normalized() * amount * _comfort_scale() if direction.length_squared() > 0.0001 else Vector3.ZERO
+	_kick += impulse
+	if float(FEEL_PRESETS[feel_mode]["kick_spring"]) > 0.0:
+		_kick_vel += impulse * 4.5
 
 
 func shake(amount: float, time := 0.4) -> void:
@@ -386,7 +422,9 @@ func _process(delta: float) -> void:
 	var lift := maxf(-TIGHT_LIFT * _tight, MAX_ARM_PITCH - (pitch + _pitch_bias))
 	arm.spring_length = lerpf(arm.spring_length, lerpf(speed_arm, SHOULDER_ARM, shoulder_blend), maxf(ease, shoulder_blend * 0.25))
 	_punch = move_toward(_punch, 0.0, _punch_decay * delta)
-	_base_fov = lerpf(_base_fov, lerpf(FOV_REST, FOV_FAST, fraction), ease)
+	var feel: Dictionary = FEEL_PRESETS[feel_mode]
+	var fast_fov := FOV_FAST + float(feel["fov_fast_add"]) * _comfort_scale()
+	_base_fov = lerpf(_base_fov, lerpf(FOV_REST, fast_fov, fraction), ease)
 
 	rotation = Vector3(0.0, yaw, 0.0)
 	var arm_pitch := pitch + _pitch_bias + lift
@@ -401,14 +439,26 @@ func _process(delta: float) -> void:
 	var accel := (velocity - _previous_velocity) / maxf(delta, 0.0001)
 	_previous_velocity = velocity
 	var lateral := accel.dot(yaw_basis().x)
-	_roll = lerpf(_roll, clampf(-lateral * 0.0022, -0.13, 0.13), 1.0 - exp(-8.0 * delta))
+	var roll_cap := float(feel["roll_cap"])
+	_roll = lerpf(_roll, clampf(-lateral * float(feel["roll_gain"]), -roll_cap, roll_cap), 1.0 - exp(-8.0 * delta))
+	_bank_kick = lerpf(_bank_kick, 0.0, 1.0 - exp(-float(feel["bank_return"]) * delta))
 
 	_shake = maxf(_shake, clampf(target.state.impact / 30.0, 0.0, 1.2) * _comfort_scale())
 	_shake = minf(maxf(0.0, _shake - delta * maxf(_shake_decay, 2.4)), shake_cap)
-	_kick = _kick.lerp(Vector3.ZERO, 1.0 - exp(-KICK_RETURN * delta))
+	var kick_spring := float(feel["kick_spring"])
+	if kick_spring > 0.0:
+		var kick_damp := float(feel["kick_damp"])
+		var h := minf(delta, 0.05)
+		_kick_vel += (-kick_spring * _kick - kick_damp * _kick_vel) * h
+		_kick += _kick_vel * h
+		if _kick.length_squared() < 0.00001 and _kick_vel.length_squared() < 0.0001:
+			_kick = Vector3.ZERO
+			_kick_vel = Vector3.ZERO
+	else:
+		_kick = _kick.lerp(Vector3.ZERO, 1.0 - exp(-float(feel["kick_return"]) * delta))
 	var jitter := Vector3(_shake_rng.randf_range(-1.0, 1.0), _shake_rng.randf_range(-1.0, 1.0), 0.0) * _shake * 0.22
 	cam.position = jitter + cam.get_parent().global_basis.inverse() * _kick
-	cam.rotation = Vector3(pitch - arm.rotation.x, 0.0, _roll + jitter.x * 0.1)
+	cam.rotation = Vector3(pitch - arm.rotation.x, 0.0, clampf(_roll + _bank_kick, -roll_cap, roll_cap) + jitter.x * 0.1)
 	cam.fov = minf(_base_fov + _fov_add + _punch, FOV_CAP)
 
 

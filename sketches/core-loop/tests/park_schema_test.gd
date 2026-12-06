@@ -7,6 +7,7 @@ extends SceneTree
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const Activities := preload("res://src/world/activities.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
 
 const FIXTURE := "res://src/world/park/park_test.json"
 const PAGES := "res://design-v3/park/stages"
@@ -30,6 +31,7 @@ func _initialize() -> void:
 		_planted_rows()
 		_planted_lines()
 	_stage_pages()
+	_stage_table_injection()
 	print("park_schema_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	quit(0 if _failures == 0 else 1)
 
@@ -249,3 +251,27 @@ func _json_blocks(text: String) -> Array:
 	for i in range(1, parts.size(), 2):
 		blocks.append(parts[i].trim_prefix("json"))
 	return blocks
+
+
+class _CustomStages extends RefCounted:
+	const COUNT := 1
+	const DEFS := [
+		{"stage": 1, "world": 2, "map": "park_probe", "packs": [{"id": "probe_pack"}], "elite": {"id": "probe_elite"}},
+	]
+
+	static func of(_stage: int) -> Dictionary:
+		return DEFS[0]
+
+	static func world_of(_stage: int) -> int:
+		return 2
+
+
+func _stage_table_injection() -> void:
+	var mapping := ParkSchema.map_stage(_CustomStages)
+	_report("map_stage derives map->stage from injected stages", mapping.get("park_probe", 0) == 1 and mapping.get("park_test", 0) == 1 and not mapping.has("park_flume"), str(mapping))
+	var ctx := ParkSchema.stage_context("park_probe", _CustomStages)
+	_report("stage_context derives world and packs from injected stages", int(ctx.get("world", 0)) == 2 and "probe_pack" in ctx.get("packs", []) and "probe_elite" in ctx.get("packs", []), str(ctx))
+	_report("PocketDraw.validate_doc honors injected stages COUNT", PocketDraw.validate_doc({"2": {"sites": []}}, 2, _CustomStages) == "invalid pocket draw stage", "")
+	var fake_map := {"park": {"map": "park_flume"}, "activity_sites": []}
+	var drawn := PocketDraw.draw({"anchors": [], "fits": {}, "from_line": PackedFloat32Array()}, fake_map, 1, RandomNumberGenerator.new(), {}, [], {}, 0, _CustomStages)
+	_report("PocketDraw.draw checks injected stages.of(stage).map", drawn["sites"].is_empty(), str(drawn["sites"]))

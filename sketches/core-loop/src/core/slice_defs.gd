@@ -14,15 +14,11 @@ const PARTS := [
 	"sunforged_core", "gatling_heart",
 ]
 
-const PICK_ON_CLASS_UP := true
-
 const PACKS := [
 	{"id": "run_down", "kinds": ["chaser", "chaser", "chaser", "lobber"]},
 	{"id": "grounded", "kinds": ["mag_trapper", "lobber", "lobber"]},
 	{"id": "rebound", "kinds": ["deflector", "chaser", "chaser"]},
 ]
-const ELITE := {"id": "elite", "kinds": ["plated_brute", "winch_drone"]}
-const ELITE_ARRIVAL := 3
 
 const DEFS := [
 	{"stage": 1, "world": 1, "music": {"theme": 0, "ace": "spillway"}, "warden_family": "reactor", "name": "The Cable Reach", "map": "reach", "threat": 1.0,
@@ -71,16 +67,12 @@ static func is_run_last(stage: int) -> bool:
 
 
 static func synergy_in_play(synergy_id: String) -> bool:
-	return synergy_id in SYNERGIES
+	return _in_lists(synergy_id, [SYNERGIES])
 
 
 static func part_in_play(part_id: String) -> bool:
-	return part_id in PARTS
+	return _in_lists(part_id, [PARTS])
 
 
 static func packs() -> Array:
 	return PACKS
-
-
-static func elite() -> Dictionary:
-	return ELITE

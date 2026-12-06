@@ -162,7 +162,7 @@ func _check_missing_preview() -> void:
 	var preview := MissingPreview.new(ClassDef.all()[2])
 	root.add_child(preview)
 	var core := preview.ball.get_node_or_null("Core") as MeshInstance3D if preview.ball != null else null
-	_report("preview fallback", core != null and core.mesh is SphereMesh and core.layers != 0
+	_report("preview fallback", core != null and (core.mesh is SphereMesh or core.mesh is ArrayMesh) and core.layers != 0
 			and preview.ball.has_node("Pod") and _log.warnings_for(MISSING_PREVIEW) == 1,
 		"missing preview GLB retains a visible sphere and upright Pod, with one warning")
 	preview.paint_id = ""

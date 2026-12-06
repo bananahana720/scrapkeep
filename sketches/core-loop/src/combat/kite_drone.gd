@@ -70,6 +70,7 @@ var _windup_rig: Skeleton3D
 var _wing_bones: Array[int] = []
 var _paw_bones: Array[int] = []
 var _chin: MeshInstance3D
+var _pose_clock := 0.0
 
 
 func _configure(threat: float) -> void:
@@ -132,10 +133,24 @@ func _pose() -> void:
 		tension = clampf(_warn_progress(), 0.0, 1.0)
 	elif phase == Phase.LIVE:
 		tension = 1.0
+	var motion := EnemyMotion.motion_scale if EnemyMotion.active() else 0.0
+	if motion > 0.0:
+		_pose_clock += get_physics_process_delta_time()
+	var flap := 0.0
+	var fold_extra := 0.0
+	if motion > 0.0:
+		if phase == Phase.ROAM:
+			flap = 6.5 * sin(_pose_clock * 4.2) * motion
+		elif phase == Phase.WARN:
+			fold_extra = 19.0 * tension * motion
+		elif phase == Phase.LIVE:
+			fold_extra = (22.0 + 2.5 * sin(_pose_clock * 26.0)) * motion
 	for i in _wing_bones.size():
 		var rest := _windup_rig.get_bone_rest(_wing_bones[i])
 		var axis := _windup_rig.basis.inverse() * Vector3.BACK
-		var tilt := Basis(axis, deg_to_rad((-5.0 if i == 0 else 5.0) * tension))
+		var side := -1.0 if i == 0 else 1.0
+		var wing_deg := side * (5.0 * tension + fold_extra + flap)
+		var tilt := Basis(axis, deg_to_rad(wing_deg))
 		_windup_rig.set_bone_pose_rotation(_wing_bones[i],
 			(tilt * rest.basis).get_rotation_quaternion())
 	for bone in _paw_bones:
@@ -143,7 +158,10 @@ func _pose() -> void:
 		_windup_rig.set_bone_pose_position(bone,
 			rest.origin + _windup_rig.basis.inverse() * Vector3(0.0, 0.08, -0.08) * tension)
 	if _chin != null:
-		_chin.rotation.x = deg_to_rad(12.0 * tension)
+		var chin_deg := 12.0 * tension
+		if motion > 0.0 and phase == Phase.LIVE:
+			chin_deg += 8.0 * motion
+		_chin.rotation.x = deg_to_rad(chin_deg)
 
 
 func _wants_attack(to_ball: Vector3) -> bool:
@@ -435,6 +453,8 @@ func _watch_air_ram() -> void:
 
 
 func on_struck(kind: String, _part: String, _result: Dictionary) -> void:
+	if _gait != null:
+		_gait.flinch(_react_direction, 1.1)
 	if kind == "ram" and _diving() and _player().speed_tier() >= SpeedTier.CRUISE:
 		batted += 1
 		broken_by = "batted"

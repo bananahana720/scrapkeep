@@ -44,7 +44,7 @@ func _main() -> void:
 
 
 func _run() -> void:
-	for map_id in ParkSchema.MAP_STAGE:
+	for map_id in ParkSchema.map_stage():
 		if map_id == "park_test":
 			continue
 		var loaded := ParkSchema.load_park("res://src/world/park/%s.json" % map_id)

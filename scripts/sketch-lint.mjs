@@ -7,7 +7,9 @@ import {
   ARCH_LIST_RULES,
   isSccSubsetOfAny,
   lintArch,
+  stripGdLineComment,
 } from "./sketch-lint-arch.mjs";
+export { stripGdLineComment };
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
 
 const root = REPO_ROOT;
@@ -471,7 +473,6 @@ export const ID_COMPARE_LEGACY = {
   "src/combat/rivet_kit.gd": { sites: 1, why: "pre-MG-16 pilot branch" },
   "src/combat/tarn_claw.gd": { sites: 1, why: "pre-MG-16 pilot branch" },
   "src/core/pilot_story.gd": { sites: 7, why: "pre-MG-16 pilot story branches" },
-  "src/game.gd": { sites: 1, why: "pre-MG-16 pilot check" },
   "src/movement/player_ball.gd": { sites: 4, why: "pre-MG-16 pilot/map branches" },
   "src/presentation/audio.gd": { sites: 1, why: "pre-MG-16 park prefix check" },
   "src/presentation/dig_scenery.gd": { sites: 3, why: "pre-MG-16 dig map checks" },
@@ -1232,7 +1233,7 @@ function resetMethodText(text) {
   let inReset = false;
   const kept = [];
   for (const raw of text.split("\n")) {
-    const code = raw.replace(/#.*$/, "");
+    const code = stripGdLineComment(raw);
     const fn = code.match(gdFuncDecl);
     if (fn) {
       inReset = resetFuncName.test(fn[1]);
@@ -1365,7 +1366,7 @@ export function lintL15(file, rel, text, baseline = L15_HZ_BASELINE) {
   const lines = codeLines(text);
   if (!lines.some((line) => physicsTestSignal.test(line.raw))) return [];
   const sites = lines.flatMap((line) =>
-    (line.raw.replace(/#.*$/, "").match(hardcoded60Hz) ?? []).map(() => line),
+    (stripGdLineComment(line.raw).match(hardcoded60Hz) ?? []).map(() => line),
   );
   const listed = baseline[rel] ?? 0;
   if (sites.length <= listed) return [];
@@ -1374,6 +1375,92 @@ export function lintL15(file, rel, text, baseline = L15_HZ_BASELINE) {
       ? "hardcoded 60 Hz physics frame literal in a 90 Hz physics test; derive ticks from Engine.physics_ticks_per_second instead"
       : `${sites.length} hardcoded 60 Hz physics frame literals, L15_HZ_BASELINE allows ${listed}; derive ticks from Engine.physics_ticks_per_second instead`;
   return sites.map((line) => finding("L15", file, line.number, message));
+}
+
+const directSrcSha = /FileAccess\.get_sha256\s*\([^)\n]*["']res:\/\/src\//;
+const readsSrcString = /FileAccess\.get_file_as_string\s*\([^)\n]*(?:["']res:\/\/src\/|\bSOURCE\b)/;
+const preloadLine = /^(?:const|var)\s+\w+\s*:?=\s*preload\(/;
+const srcGdConst = /["']res:\/\/src\/[^"'\n]+\.gd["']/;
+const sha256TextCall = /\.sha256_text\s*\(/;
+const sourceSliceHashCall =
+  /\b(?:source|src|logic|body|body_source|tail|text)\s*\.\s*(?:sha256|md5)_text\s*\(|\b(?:get_slice|substr|_source_function|_mechanic_source)\s*\([^)\n]*\)\s*(?:\.[^.\n]+)*\.(?:sha256|md5)_text\s*\(/;
+const L16_MESSAGE =
+  "source-text SHA-pinning of res://src/ in tests creates hidden diff coupling; assert behavioral invariants instead";
+
+export function lintL16(file, text) {
+  const lines = codeLines(text);
+  const results = [];
+  const seenLines = new Set();
+  for (const line of lines) {
+    if (directSrcSha.test(line.raw)) {
+      seenLines.add(line.number);
+      results.push(finding("L16", file, line.number, L16_MESSAGE));
+    }
+  }
+  const hasSrcRead =
+    lines.some((line) =>
+      /FileAccess\.get_file_as_string\s*\([^)\n]*["']res:\/\/src\//.test(line.raw),
+    ) ||
+    (lines.some((line) => readsSrcString.test(line.raw)) &&
+      lines.some((line) => !preloadLine.test(line.code) && srcGdConst.test(line.raw)));
+  if (hasSrcRead) {
+    for (const line of lines) {
+      if (seenLines.has(line.number)) continue;
+      if (sha256TextCall.test(line.raw) || sourceSliceHashCall.test(line.raw)) {
+        seenLines.add(line.number);
+        results.push(finding("L16", file, line.number, L16_MESSAGE));
+      }
+    }
+  }
+  return results;
+}
+
+const sessionResidueComment =
+  /^(?:(?:removed|deleted|dropped|stripped)\s+(?:old|legacy|former|unused|dead|previous|redundant|obsolete|the\s+old)\b|(?:removed|deleted)\b(?!\s+(?:from|by|at|on|in|when|after|before|if|while|parts?\b|items?\b|enemies\b|nodes?\b))|used\s+to\s+(?:be|do|have|call|check|live|hold|run|take|return|set|store|use|share|read|write)\b|previously\s+(?:this|it|we|held|used|called|lived|was|had)\b|formerly\s+(?:called|known|named|used|was)\b|no\s+longer\s+(?:exists?|needed|used|here|present|required)\b|replaced\s+(?:old|the\s+old|legacy|former)\b|old\s+(?:code|logic|impl|implementation|behavior|version|path|helper)\s+(?:was|removed|deleted|lived|used)\b)/i;
+const L17_MESSAGE =
+  "edit-watcher or session-residue comment narrates deleted or former code; describe how the code works now and keep change history in commits";
+
+function extractGdComment(line) {
+  let quote = null;
+  for (let i = 0; i < line.length; i++) {
+    const ch = line[i];
+    if (quote) {
+      if (ch === "\\") i++;
+      else if (ch === quote) quote = null;
+    } else if (ch === '"' || ch === "'") {
+      quote = ch;
+    } else if (ch === "#") {
+      return { text: line.slice(i + 1).trim(), fullLine: line.slice(0, i).trim() === "" };
+    }
+  }
+  return null;
+}
+
+export function lintL17(file, text) {
+  if (!text.includes("#")) return [];
+  const lines = text.split("\n");
+  const results = [];
+  let prevFullComment = null;
+  for (let i = 0; i < lines.length; i++) {
+    const comment = extractGdComment(lines[i]);
+    if (!comment || !comment.text) {
+      prevFullComment = null;
+      continue;
+    }
+    const isWrappedContinuation =
+      comment.fullLine &&
+      prevFullComment !== null &&
+      prevFullComment.length > 0 &&
+      !/[.!?:;]$/.test(prevFullComment) &&
+      /^[a-z]/.test(comment.text);
+    if (!isWrappedContinuation && sessionResidueComment.test(comment.text)) {
+      results.push(finding("L17", file, i + 1, L17_MESSAGE));
+      prevFullComment = null;
+      continue;
+    }
+    prevFullComment = comment.fullLine ? comment.text : null;
+  }
+  return results;
 }
 
 function sources(directory, extensions) {
@@ -1395,8 +1482,11 @@ export function lintSketch(sketch) {
   const testFiles = sources(path.join(directory, "tests"), new Set([".gd"]));
   for (const file of testFiles) {
     findings.push(...lintL1(file.path, file.text));
-    if (sketch === "core-loop")
+    if (sketch === "core-loop") {
       findings.push(...lintL15(file.path, file.path.slice(relative.length + 1), file.text));
+      findings.push(...lintL16(file.path, file.text));
+      findings.push(...lintL17(file.path, file.text));
+    }
   }
   const lit = new Set();
   const srcFiles = sources(path.join(directory, "src"), new Set([".gd"]));
@@ -1424,6 +1514,7 @@ export function lintSketch(sketch) {
     findings.push(
       ...lintL14(file.path, rel, file.text, driverRefs, L14_STATIC_VAR_BASELINE, driverVars),
     );
+    findings.push(...lintL17(file.path, file.text));
   }
   const toolFiles = sources(path.join(directory, "tools"), SOURCE_EXTENSIONS);
   if (sketch === "core-loop") findings.push(...lintL6Owners(lit, relative));

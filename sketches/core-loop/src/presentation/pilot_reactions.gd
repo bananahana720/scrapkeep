@@ -67,7 +67,9 @@ static func rows_for(event: String) -> Array:
 
 
 const REACTION_IMPULSES := {
-	"shot_fired": {"recoil": 2.2, "bounce": -0.25, "lean": -0.35, "secondary": -1.5},
+	"shot_fired": {"recoil": 2.6, "bounce": -0.32, "lean": -0.42, "secondary": -1.75},
+	"enemy_killed": {"recoil": -0.45, "bounce": 0.95, "lean": -0.25, "secondary": 1.15},
+	"strike_deflected": {"recoil": 1.4, "bounce": -0.55, "lean": 0.65, "secondary": -0.9},
 	"player_hit": {"recoil": 3.4, "bounce": -1.4, "lean": -1.2, "secondary": -2.4},
 	"wince": {"recoil": 3.0, "bounce": -1.2, "lean": -1.0, "secondary": -2.0},
 	"harpoon_bit": {"recoil": 1.8, "bounce": -0.6, "lean": 1.4, "secondary": 1.6},

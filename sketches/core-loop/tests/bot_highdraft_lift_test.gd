@@ -34,15 +34,17 @@ func _initialize() -> void:
 			_pilot = arg.trim_prefix("--pilot=")
 	if _pilot.is_empty():
 		var started := _wall_msec()
+		var home_base := OS.get_user_data_dir().path_join("bot-highdraft-lift-%d" % OS.get_process_id())
 		var results := ChildRuns.run([
-			{"script": "res://tests/bot_highdraft_lift_test.gd", "args": ["--pilot=Kest"]},
-			{"script": "res://tests/bot_highdraft_lift_test.gd", "args": ["--pilot=Sable"]}], 100.0)
+			{"script": "res://tests/bot_highdraft_lift_test.gd", "home": home_base.path_join("kest"), "args": ["--pilot=Kest"]},
+			{"script": "res://tests/bot_highdraft_lift_test.gd", "home": home_base.path_join("sable"), "args": ["--pilot=Sable"]}], 100.0)
 		for i in results.size():
 			var result: Dictionary = results[i]
 			print(result["log"])
 			_t.check("isolated pilot %d" % i, result["code"] == 0 and not result["timed_out"]
 				and ChildRuns.summary(result)["errors"].is_empty())
 		print("bot_highdraft_lift_test wall: %.3f s" % ((_wall_msec() - started) / 1000.0))
+		ChildRuns.remove_tree(home_base)
 		_done = true
 		quit(_t.verdict())
 		return

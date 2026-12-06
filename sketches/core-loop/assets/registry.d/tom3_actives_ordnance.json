@@ -1,0 +1,103 @@
+{
+ "assets": [
+  {
+   "id": "act_cutting_torch_nozzle",
+   "path": "res://assets/models/actives/act_cutting_torch_nozzle.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/w50_asset_hooks.gd (Cutting Torch active skill nozzle)",
+   "provenance": {
+    "recipe": "tools/blender/tom3_actives_ordnance.py",
+    "note": "Redjaw Workshops plate-cutting torch nozzle: charcoal mounting sled, twin copper fuel manifolds, ribbed thermal shroud, bone ceramic collar, and glowing AMBER #e5a044 bore/pilot vents (zero HAZARD). Watertight UV2-baked bmesh."
+   }
+  },
+  {
+   "id": "act_glass_lance_spear",
+   "path": "res://assets/models/actives/act_glass_lance_spear.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/w50_asset_hooks.gd (Glass Lance active skill piercing spear)",
+   "provenance": {
+    "recipe": "tools/blender/tom3_actives_ordnance.py",
+    "note": "Mind Glass piercing lance spear: faceted glowing MINT #8bf0d3 crystal spearhead, charcoal/brass magnetic sabot collar, fluted verdigris shaft, and three swept copper tail vanes (zero HAZARD). Watertight UV2-baked bmesh."
+   }
+  },
+  {
+   "id": "act_lift_pulse_coil",
+   "path": "res://assets/models/actives/act_lift_pulse_coil.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/w50_asset_hooks.gd (Lift Pulse active skill turbine coil)",
+   "provenance": {
+    "recipe": "tools/blender/tom3_actives_ordnance.py",
+    "note": "Highdraft Roosts turbine lift-fan pulse coil: circular verdigris intake shroud, four steel deck feet, six pitched bone impeller blades, twin charcoal arch guards, and glowing MINT #8bf0d3 updraft coil ring & dome (zero HAZARD). Watertight UV2-baked bmesh."
+   }
+  },
+  {
+   "id": "act_quake_knock_hammer",
+   "path": "res://assets/models/actives/act_quake_knock_hammer.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/w50_asset_hooks.gd (Quake Knock active skill seismic hammer)",
+   "provenance": {
+    "recipe": "tools/blender/tom3_actives_ordnance.py",
+    "note": "Waking seismic pneumatic pile-driver knock hammer: wide ribbed charcoal anvil foot, twin copper hydraulic columns with brass collars, faceted rust drop-hammer head, and glowing AMBER #e5a044 charge core & shock slits (zero HAZARD). Watertight UV2-baked bmesh."
+   }
+  },
+  {
+   "id": "act_scrap_rocket_pod",
+   "path": "res://assets/models/actives/act_scrap_rocket_pod.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/w50_asset_hooks.gd (Scrap Rocket Rack active skill quad launcher pod)",
+   "provenance": {
+    "recipe": "tools/blender/tom3_actives_ordnance.py",
+    "note": "Spillway Works 2x2 quad homing scrap rocket rack pod: bolted charcoal rail sled, four angled verdigris launch tubes bound in copper straps, brass side vane, and four bone-and-AMBER seeker rocket noses (zero HAZARD). Watertight UV2-baked bmesh."
+   }
+  },
+  {
+   "id": "act_silo_battery_missile",
+   "path": "res://assets/models/actives/act_silo_battery_missile.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/w50_asset_hooks.gd (Silo Battery active skill barrage missile)",
+   "provenance": {
+    "recipe": "tools/blender/tom3_actives_ordnance.py",
+    "note": "Fleet Surplus orbital barrage silo missile: upright verdigris/bone fuselage, four swept steel tail fins around glowing AMBER thruster bell, copper umbilical bands, brass requisition collar, and glowing AMBER seeker nose (zero HAZARD). Watertight UV2-baked bmesh."
+   }
+  },
+  {
+   "id": "ordnance_lobber_mortar",
+   "path": "res://assets/models/vfx/ordnance_lobber_mortar.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/combat/projectile.gd (Hostile Lobber ribbed finned mortar shell)",
+   "provenance": {
+    "recipe": "tools/blender/tom3_actives_ordnance.py",
+    "note": "Hostile Lobber ribbed finned mortar shell (~0.75 m radius, centered at origin): charcoal/rust cast-iron hull with six longitudinal steel ribs, shrouded cruciform tail fins, copper drive band, and glowing HAZARD #ff5a3c fuze nose & side charge vents. Watertight UV2-baked bmesh."
+   }
+  },
+  {
+   "id": "ordnance_sticky_satchel",
+   "path": "res://assets/models/vfx/ordnance_sticky_satchel.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/combat/sticky.gd (Friendly Kest clamped demolition satchel puck)",
+   "provenance": {
+    "recipe": "tools/blender/tom3_actives_ordnance.py",
+    "note": "Friendly Kest clamped demolition satchel puck (centered at origin, zero HAZARD): octagonal charcoal/rust casing, four angled steel magnetic grip-claws, crossed copper clamp straps, brass timer bezel, and glowing AMBER #e5a044 detonator dome & charge pips. Watertight UV2-baked bmesh."
+   }
+  },
+  {
+   "id": "boss_shutter_vent",
+   "path": "res://assets/models/vfx/boss_shutter_vent.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/presentation/hero_assets.gd (Boss shuttered reactor-vent weak-point housing)",
+   "provenance": {
+    "recipe": "tools/blender/tom3_actives_ordnance.py",
+    "note": "Boss shuttered reactor-vent weak-point housing (grounded): charcoal/rust cast-iron bulkhead collar with corner hex bolts, side copper coolant manifolds, twin splayed hinged steel blast shutters, and recessed ribbed glowing HAZARD #ff5a3c reactor core grille. Watertight UV2-baked bmesh."
+   }
+  }
+ ]
+}

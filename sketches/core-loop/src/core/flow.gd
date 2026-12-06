@@ -241,7 +241,7 @@ func won_final() -> bool:
 
 func _final_world_cleared() -> bool:
 	var world: int = ctx.stages.world_of(ctx.run.stage)
-	var boss_table: bool = ctx.stages.BOSS != "" or world == int(Worlds.ROWS.back()["id"])
+	var boss_table: bool = ctx.stages.BOSS != "" or Worlds.is_final(world)
 	return ctx.stages.is_run_last(ctx.run.stage) and bool(boss_row(world).get("built", false)) and boss_table
 
 
@@ -259,7 +259,7 @@ func run_stage_count() -> int:
 
 
 func _ending_due() -> bool:
-	return _final_world_cleared() and String(boss_row(ctx.stages.world_of(ctx.run.stage)).get("music", "")) == "mind"
+	return _final_world_cleared() and Worlds.is_final(ctx.stages.world_of(ctx.run.stage))
 
 func _world_boss(world: int) -> Node:
 	if ctx.stages.BOSS == "":
@@ -531,7 +531,7 @@ func _apply_tree_picks() -> void:
 	if tree == null:
 		return
 	var world: int = ctx.stages.world_of(ctx.run.stage)
-	var final_world_one: bool = ctx.tuning.world_one() and world == 1
+	var final_world_one: bool = ctx.tuning.world_one() and Worlds.uses_world_one_rules(world)
 	tree.max_depth = UpgradeTree.depth_cap(world) if ctx.tuning.world_one() else UpgradeTree.DEPTHS
 	tree.world_one = final_world_one
 	var saved: Array[String] = ctx.run.tree_picks.duplicate()

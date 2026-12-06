@@ -3,6 +3,7 @@ extends Button
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Icons := preload("res://src/ui/icons.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const KeycapView := preload("res://src/ui/keycap_view.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -102,6 +103,7 @@ var _paint_row: HBoxContainer
 var _swatch
 var _paint_label: Label
 var _alt_row: HBoxContainer
+var _alt_cap: KeycapView
 var _alt_button: Button
 var _profile
 var _sitting := false
@@ -325,9 +327,9 @@ func _build_alt_row(parent: HBoxContainer, color: Color) -> void:
 	_alt_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_alt_row.visible = false
 	parent.add_child(_alt_row)
-	var alt_cap := KeycapView.new("key_l", Palette.SAND, 20.0)
-	alt_cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_alt_row.add_child(alt_cap)
+	_alt_cap = KeycapView.new("pad_y" if Glyphs.is_pad() else "key_l", Palette.SAND, 20.0)
+	_alt_cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_alt_row.add_child(_alt_cap)
 	_alt_button = Button.new()
 	_alt_button.name = "AltLoadoutButton"
 	_alt_button.focus_mode = Control.FOCUS_ALL
@@ -661,7 +663,7 @@ func _chip(record: Dictionary, color: Color, _cap_scale: float) -> VBoxContainer
 	cap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	cell.add_child(cap)
 	_details.append(cap)
-	_cells.append({"key": record["key"], "icon": record["icon"], "words": "", "icon_node": icon, "color": color})
+	_cells.append({"key": record["key"], "icon": record["icon"], "words": "", "icon_node": icon, "cap_node": cap, "chip": true, "cap_scale": 1.0, "color": color})
 	return cell
 
 
@@ -727,7 +729,7 @@ func _cell(record: Dictionary, color: Color, width: float, cap_scale := 1.0, wor
 	label.max_lines_visible = 2
 	cell.add_child(label)
 	_details.append(label)
-	_cells.append({"key": record["key"], "icon": record["icon"], "words": words, "icon_node": icon, "label_node": label, "color": color})
+	_cells.append({"key": record["key"], "icon": record["icon"], "words": words, "icon_node": icon, "label_node": label, "cap_node": cap, "chip": false, "cap_scale": cap_scale, "color": color})
 	return cell
 
 
@@ -837,10 +839,43 @@ func _rival_open() -> bool:
 	return false
 
 
+func sync_glyphs() -> void:
+	if _alt_cap != null:
+		_alt_cap.set_key("pad_y" if Glyphs.is_pad() else "key_l")
+	if def != null:
+		var records := ClassKit.card_keys(def)
+		var bar := records.filter(func(r): return r.get("row", "bar") == "bar")
+		var chips := records.filter(func(r): return r.get("row", "bar") != "bar")
+		var ordered: Array = []
+		ordered.append_array(bar)
+		ordered.append_array(chips)
+		for i in mini(ordered.size(), _cells.size()):
+			var rec: Dictionary = ordered[i]
+			var cell: Dictionary = _cells[i]
+			var key_id: String = rec["key"]
+			cell["key"] = key_id
+			var cap = cell.get("cap_node")
+			if cap != null:
+				cap.color = ScrapFrame.wear(cell["color"], _serial + key_id.hash())
+				var is_chip := bool(cell.get("chip", false))
+				var cap_scale := float(cell.get("cap_scale", 1.0))
+				var h: float = CHIP_CAP if is_chip else _cap_height(key_id) * cap_scale
+				cap.set_key(key_id, h)
+				if not is_chip:
+					cap.custom_minimum_size.y = maxf(cap.custom_minimum_size.y, MOUSE_CAP * cap_scale)
+		_rows_shown = []
+		for row_records in [bar, chips]:
+			if not row_records.is_empty():
+				_rows_shown.append(row_records.map(func(r): return r["key"]))
+	queue_redraw()
+
+
 func _draw() -> void:
 	var tint: Color = ClassDef.screen_color(def.color) if def != null else Palette.SAND
-	Keycap.draw(self, Vector2(PAD + Keycap.size_of(key, KEY_H).x * 0.5, PAD + KEY_H * 0.5), key,
-		Color.WHITE if is_open() else Palette.SAND, KEY_H)
+	var draw_key := ("pad_a" if is_open() else "") if Glyphs.is_pad() else key
+	if draw_key != "":
+		Keycap.draw(self, Vector2(PAD + Keycap.size_of(draw_key, KEY_H).x * 0.5, PAD + KEY_H * 0.5), draw_key,
+			Color.WHITE if is_open() else Palette.SAND, KEY_H)
 	if def == null:
 		return
 	_backdrop(tint)

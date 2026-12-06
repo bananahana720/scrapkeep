@@ -233,6 +233,10 @@ func piece_rect() -> Rect2:
 	return Rect2(position, size) if visible else Rect2()
 
 
+func drawn_marks() -> bool:
+	return visible and not _tubes.is_empty()
+
+
 func full_rect() -> Rect2:
 	var full := Vector2(PITCH * MAX_TUBES, HEIGHT)
 	return Rect2(_anchor - full, full)

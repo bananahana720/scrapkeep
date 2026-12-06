@@ -2,6 +2,33 @@ extends "res://src/combat/enemy.gd"
 
 const Roster := preload("res://src/combat/roster.gd")
 const SwarmRemnant := preload("res://src/combat/swarm_remnant.gd")
+const CraftGeo := preload("res://src/combat/elite_affixes.gd")
+
+
+static func reset_for_tests() -> void:
+	pass
+
+
+static func _weld_spark_mesh() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := SPARK_SIZE * 0.72
+	var w := SPARK_SIZE * 0.24
+	var dirs := [Vector3.RIGHT, Vector3.LEFT, Vector3.UP, Vector3.DOWN, Vector3.FORWARD, Vector3.BACK]
+	for d in dirs:
+		var tip: Vector3 = d * r
+		var up: Vector3 = Vector3.UP if absf(d.y) < 0.9 else Vector3.RIGHT
+		var u: Vector3 = d.cross(up).normalized() * w
+		var v: Vector3 = d.cross(u).normalized() * w
+		var ring := [u, v, -u, -v]
+		for i in 4:
+			var a: Vector3 = ring[i]
+			var b: Vector3 = ring[(i + 1) % 4]
+			var n := (b - a).cross(tip - a).normalized()
+			for p in [a, b, tip]:
+				st.set_normal(n)
+				st.add_vertex(p)
+	return st.commit()
 
 const MODEL := "res://assets/models/world_one/enemy_swarm_remnant.glb"
 const HP := 12.0
@@ -186,17 +213,15 @@ func _update_cue(delta: float) -> void:
 	if sparking and _spark == null:
 		_build_spark()
 	if _spark != null:
-		_spark.visible = sparking and fposmod(_cue_clock * SPARK_HZ, 1.0) < 0.6
+		_spark.visible = sparking and FlashGuard.blink(fposmod(_cue_clock * FlashGuard.rate(SPARK_HZ), 1.0) < 0.6)
 		if _contact != Vector3.INF:
 			_spark.global_position = _contact
 
 
 func _build_spark() -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3.ONE * SPARK_SIZE
 	_spark = MeshInstance3D.new()
 	_spark.name = "WeldSpark"
-	_spark.mesh = mesh
+	_spark.mesh = _weld_spark_mesh()
 	_spark.material_override = Palette.solid(Roster.ANCIENT_LIGHT, SEAM_SEALING, false)
 	_spark.top_level = true
 	add_child(_spark)
@@ -239,31 +264,19 @@ func _build_body() -> void:
 	else:
 		_base_color = Roster.ANCIENT_ENAMEL
 		_material = Palette.solid(Roster.ANCIENT_ENAMEL)
-		var prism := CylinderMesh.new()
-		prism.radial_segments = 3
-		prism.top_radius = SIZE
-		prism.bottom_radius = SIZE
-		prism.height = 0.22
 		_body = MeshInstance3D.new()
-		_body.mesh = prism
+		_body.mesh = CraftGeo.bevel_cyl(SIZE, SIZE, 0.22, 3)
 		_body.material_override = _material
 		_slab.add_child(_body)
-		var edge := CylinderMesh.new()
-		edge.radial_segments = 3
-		edge.top_radius = SIZE * 0.55
-		edge.bottom_radius = SIZE * 0.55
-		edge.height = 0.24
 		_seam = MeshInstance3D.new()
-		_seam.mesh = edge
+		_seam.mesh = CraftGeo.bevel_cyl(SIZE * 0.55, SIZE * 0.55, 0.24, 3)
 		_seam_material = Palette.solid(Roster.ANCIENT_LIGHT, SEAM_LIT)
 		_seam.material_override = _seam_material
 		_seam.position = Vector3.UP * 0.02
 		_slab.add_child(_seam)
-	var plate := BoxMesh.new()
-	plate.size = PLATE_SIZE
 	_plate = MeshInstance3D.new()
 	_plate.name = "SeamPlate"
-	_plate.mesh = plate
+	_plate.mesh = CraftGeo.bevel_box(PLATE_SIZE, 0.03)
 	_plate.material_override = Palette.solid(PLATE_COLOR)
 	_plate.position = Vector3(0.0, 0.5, 0.0)
 	_slab.add_child(_plate)

@@ -17,7 +17,7 @@ const T := preload("res://tests/support/t.gd")
 # A planted heading must fail the heading check, so a zero from the scan is not a blind scan.
 
 const PAUSE_COLUMN := ["resume", "restart", "notes", "radio", "settings", "quit"]
-const FEEL_ROWS := ["music", "effects", "shake", "hitstop", "ceremony"]
+const FEEL_ROWS := ["music", "effects", "shake", "hitstop", "punch", "ceremony"]
 const HEADINGS := ["SETTINGS", "Choose your pilot", "HOW TO PLAY", "ACHIEVEMENTS", "CAMP"]
 # The camp-walk path sets screens._walking directly (the 3D camp is not built here), as camp_hub_test's
 # feature page does, then opens a page through the real open_walk_page and toggle_achievements.

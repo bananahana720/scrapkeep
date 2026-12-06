@@ -52,6 +52,7 @@ var _boom_cut_done := false
 var _boom_batted := false
 var _body: MeshInstance3D
 var _throw_arm: MeshInstance3D
+var _pose_clock := 0.0
 
 
 func _configure(threat: float) -> void:
@@ -97,11 +98,31 @@ func _pose() -> void:
 	if _body == null or _throw_arm == null:
 		return
 	var cock := clampf(_t / warn_seconds, 0.0, 1.0) if phase == Phase.WARN else 0.0
+	var motion := EnemyMotion.motion_scale if EnemyMotion.active() else 0.0
+	var dt := get_physics_process_delta_time()
+	if phase == Phase.LIVE and motion > 0.0:
+		var follow := 1.0 - clampf(_t / 0.28, 0.0, 1.0)
+		var ease_f := follow * follow * (3.0 - 2.0 * follow)
+		_body.rotation.x = -0.16 * ease_f * motion
+		_body.rotation.y = -0.28 * ease_f * motion
+		_throw_arm.position = _body.basis * Vector3(-0.48, 0.7, 0.0)
+		_throw_arm.rotation.x = 0.68 * ease_f * motion
+		return
 	_body.rotation.x = 0.08 * cock
+	_body.rotation.y = 0.0
 	_throw_arm.position = _body.basis * Vector3(-0.48, 0.7, 0.0)
 	_throw_arm.rotation.x = -0.52 * cock
 	if phase == Phase.WARN and not _disc.top_level:
 		_disc.position = _throw_arm.transform * Vector3(0.48, 1.4, 0.0)
+		if motion > 0.0:
+			_disc.rotation.y = TAU * 4.5 * cock * cock * motion
+	elif phase == Phase.ROAM and motion > 0.0:
+		_pose_clock += dt
+		_body.rotation.z = deg_to_rad(3.0 * sin(_pose_clock * 2.8)) * motion
+		if _disc != null and not _disc.top_level:
+			_disc.rotation.y = wrapf(_disc.rotation.y + 3.2 * dt * motion, -PI, PI)
+	else:
+		_body.rotation.z = 0.0
 
 
 func _wants_attack(to_ball: Vector3) -> bool:
@@ -275,6 +296,8 @@ func bat_return_disc() -> bool:
 
 
 func on_struck(hit_kind: String, _part: String, _result: Dictionary) -> void:
+	if _gait != null:
+		_gait.flinch(_react_direction, 1.0)
 	if returning_disc and hit_kind in ["ram", "slam", "stomp"]:
 		bat_return_disc()
 

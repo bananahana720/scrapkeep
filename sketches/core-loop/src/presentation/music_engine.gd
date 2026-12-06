@@ -615,6 +615,7 @@ func parameters_stage_entered() -> void:
 func parameters_run_started() -> void:
 	parameters_stage_entered()
 	parameter_committed_released = false
+	parameter_committed_danger_floor = 0.0
 	parameter_committed_values.erase("armour")
 	parameters.erase("armour")
 

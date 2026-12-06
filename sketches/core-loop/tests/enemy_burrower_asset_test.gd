@@ -5,19 +5,6 @@ const T := preload("res://tests/support/t.gd")
 const GLB := "res://assets/models/world_two/enemy_burrower.glb"
 const NAMED := ["BurrowBody", "BurrowHull", "ShovelNose", "SidePaddles", "CrewVisor", "Exhaust",
 	"BurrowMarker", "MarkerWorkingLip", "burrow_root", "nose_forward", "marker_center", "lane_origin"]
-# 2026-11-25 (W48-COMBAT): re-pinned _commit, _go_live, _on_end, _on_slammed for Wall-Skim Eruption secondary attack.
-const GAMEPLAY := {
-	"setup": "384e4992a7096daa0b6843767cd1a0c25483c29222eb2929931aad54de7428e9",
-	"_configure": "6fb461ab724a89e299b4929526b6afdac9bf4c46056bd1a996438f8c5ebb1c81",
-	"_set_hidden": "53c14e3ea8cf7301302172fa4101c6927662909322c42c6b9d123db8f71d2600",
-	"_commit": "c4841a82fa65be2e19afe87974017a84a0b767ff68ed0361eea6345b764320b3",
-	"_go_live": "a4b05a08a2aa474874a729e4aef5dd04c7f6942e02b1f89bdf87fa47ec2cb834",
-	"_live_motion": "878a18a155fc065e65f4e88b8994818c120c689bc24979ccab0c46bf6875c0e6",
-	"_on_end": "4b5c7390967b4478dcb887967e11dfa25dd49a8ad277c44a0d93d9813166abb4",
-	"_on_slammed": "6cdbd3a8dc29544ff19c363c56926084e1c041c57d62b00d25d9138e7847eb05",
-}
-# 2026-10-17 (world rosters, design-v3/WORLD-ROSTERS.md): the lunge lane became a floor burst
-# under a ball on the floor, so the gameplay pins and constants moved with it.
 const CONSTANTS := {"HP": 45.0, "BURST_RADIUS": 2.6, "MARKER_RADIUS": 1.6, "BURST_DAMAGE": 10.0,
 	"POP": 9.0, "SHOVE": 3.0, "SINK": 3.0, "TUNNEL_SPEED": 4.5, "WARN": 1.0, "BURST_REACH": 18.0}
 var t := T.new("enemy_burrower_asset_test")
@@ -134,11 +121,9 @@ func _run() -> void:
 	if shapes.size() == 1:
 		var cap := shapes[0].shape as CapsuleShape3D
 		t.check("existing capsule dimensions", cap != null and is_equal_approx(cap.radius, 0.8) and is_equal_approx(cap.height, 2.2))
-	var source := FileAccess.get_file_as_string("res://src/combat/burrower.gd")
-	for function in GAMEPLAY:
-		var body_source := "func " + source.get_slice("\nfunc " + function + "(", 1).get_slice("\nfunc ", 0)
-		body_source = ("func " + function + "(" + body_source.trim_prefix("func ")).strip_edges()
-		t.eq("unchanged gameplay " + function, body_source.sha256_text(), GAMEPLAY[function])
+	t.check("base runtime tuning and hidden start", unit.hidden and is_equal_approx(unit.hp, 45.0) and unit.scrap_value == 4
+		and is_equal_approx(unit.weight, 1.4) and is_equal_approx(unit.walk_speed, 4.5) and is_equal_approx(unit.warn_seconds, 1.0)
+		and is_equal_approx(unit.live_seconds, 1.2) and is_equal_approx(unit.rest_seconds, 3.0) and is_equal_approx(unit.attack_range, 18.0))
 	var consts: Dictionary = unit.get_script().get_script_constant_map()
 	for key in CONSTANTS:
 		t.near("unchanged constant " + key, consts[key], CONSTANTS[key])

@@ -35,6 +35,7 @@ var _ticks := 0
 
 func _initialize() -> void:
 	_check_parts()
+	_check_offer_pools()
 	_check_spare_frame()
 	_game = Game.new()
 	_game.test_mode = true
@@ -56,6 +57,65 @@ func _check_parts() -> void:
 				short.append("%s for %s (%s)" % [maker, def.id, offered])
 	Synergies.table = before
 	_t.check("every maker set completes for every pilot from park offers", short.is_empty(), "short: %s" % [short])
+
+
+func _check_offer_pools() -> void:
+	var seen := {}
+	var bad_alpha := []
+	var rows := Parts.rows()
+	var all_rows := Parts.all_rows()
+	for id in AlphaDefs.PARTS:
+		if seen.has(id) or not rows.has(id):
+			bad_alpha.append(id)
+			continue
+		seen[id] = true
+		var r: Dictionary = rows[id]
+		if bool(r.get("milestone_only", false)) or bool(r.get("shop_only", false)) or Parts.is_burden(id) or String(r.get("rarity", "")) == "relic":
+			bad_alpha.append(id)
+	_t.check("AlphaDefs.PARTS has 71 valid unique non-burden non-relic non-special entries",
+		seen.size() == 71 and bad_alpha.is_empty(), "size=%d bad=%s" % [seen.size(), bad_alpha])
+	var before = Synergies.table
+	var mismatch := []
+	for table in [ParkDefs, AlphaDefs]:
+		Synergies.table = table
+		var allowed := {}
+		for id in table.PARTS:
+			allowed[id] = true
+		if table == ParkDefs:
+			for id in ParkDefs.EARNED_PARTS:
+				allowed[id] = true
+		else:
+			for id in AlphaDefs.EXPANSION_PARTS:
+				allowed[id] = true
+		for stage in range(1, table.COUNT + 1):
+			for def in ClassDef.all():
+				var sources := []
+				for src in ["fabricator", "vault", "milestone"]:
+					sources.append(Parts.source_rarities(src, stage))
+				for tier in 3:
+					sources.append(Parts.gate_rarities(tier, stage))
+				for rarities in sources:
+					var resolved: Array = ItemGen.resolve_rarities(rarities)
+					var got := Parts.offer_pool(def.id, rarities)
+					var want := []
+					for id in all_rows:
+						if not allowed.has(id) or Parts.is_burden(id):
+							continue
+						var r: Dictionary = all_rows[id]
+						if not (r["rarity"] in resolved) or bool(r.get("shop_only", false)):
+							continue
+						if not Parts.seam_met(String(r.get("needs", ""))):
+							continue
+						var only := String(r.get("class_id", ""))
+						if only != "" and only != def.id:
+							continue
+						want.append(id)
+					got.sort()
+					want.sort()
+					if got != want:
+						mismatch.append("%s s%d %s %s" % [def.id, stage, rarities, got])
+	Synergies.table = before
+	_t.eq("offer_pool per stage and pilot matches curated whitelist", mismatch, [])
 
 
 func _check_spare_frame() -> void:

@@ -1,0 +1,12 @@
+{
+  "map": "park_pit",
+  "world": 2,
+  "air_set": "dig",
+  "sets": {
+    "dig": [
+      "dig_haze",
+      "dig_lamp_specks"
+    ]
+  },
+  "places": []
+}

@@ -6,6 +6,8 @@ const Game := preload("res://src/game.gd")
 const Cache := preload("res://src/world/cracked_cache.gd")
 const Bet := preload("res://src/world/bet_crate.gd")
 const Altar := preload("res://src/world/ambush_altar.gd")
+const Device := preload("res://src/world/device.gd")
+const Interactables := preload("res://src/world/interactables.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
 const Palette := preload("res://src/core/palette.gd")
 const ASSETS := [
@@ -238,34 +240,53 @@ func _check_altar(device) -> void:
 
 
 func _check_gameplay_sources() -> void:
-	for stem in SOURCE_PINS:
-		var source := FileAccess.get_file_as_string("res://src/world/%s.gd" % stem)
-		var tail := "func " + source.get_slice("func " + SOURCE_PINS[stem][0], 1)
-		tail = tail.get_slice("\n\nstatic func _slot_material", 0).get_slice("\n\nfunc _collision_box", 0)
-		tail = tail.strip_edges()
-		_check(tail.sha256_text() == SOURCE_PINS[stem][1], stem + " interaction, timing, reward and state logic unchanged")
-	for path in INHERITED_PINS:
-		_check(FileAccess.get_sha256("res://src/world/" + path + ".gd") == INHERITED_PINS[path], path + " unchanged source")
+	var cache := _device(Cache, "behavior_cache")
+	var local_reach: Vector3 = cache.global_transform.affine_inverse() * cache.reach_point()
+	_check(is_equal_approx(local_reach.x, 0.0) and is_equal_approx(local_reach.z, -Cache.HALF_D + 1.2),
+		"cache reach_point anchors at front doorway")
+	_check(not cache.ready_now(), "sealed cache is not ready before crumbling")
+	cache.crumble()
+	_check(cache.ready_now() and cache.broken(), "crumbled cache becomes ready and broken")
+	cache.relic_chance = 1.0
+	cache.fire()
+	_check(cache.offers.size() == Cache.PICKS and cache.offers.size() >= 1, "cache fire populates offer count")
+	var chosen: String = String(cache.offers[0])
+	cache.take(0)
+	_check(cache.spent and not cache.ready_now() and game.run.parts.has(chosen), "cache take grants part and spends device")
+	_dispose(cache)
 
+	var bet := _device(Bet, "behavior_bet")
+	game.run.bonus_cores = 0
+	_check(not bet.ready_now(), "bet not ready with 0 bonus cores")
+	game.run.bonus_cores = 2
+	_check(bet.ready_now() and bet.terms() == "2 cores or none", "bet ready and formats stake terms")
+	bet.fire()
+	bet.outcome = false
+	bet.tick(Bet.SPIN + Bet.LAND)
+	_check(bet.spent and game.run.bonus_cores == 0, "bet tails burns staked cores")
+	_dispose(bet)
 
-const SOURCE_PINS := {
-	# 2026-10-08: re-pinned for crumble()'s fired light becoming an emission change (Forward+ crash fix).
-	# 2026-10-09: re-pinned for take() publishing the cache_spent world fact (wave 12 vx-ground, VX-FX's ember keys on it).
-	# 2026-11-11: re-pinned for the relic offer becoming a relic-rung part (systems audit pass D fold).
-	# 2026-11-12: re-pinned for the pedestal gem becoming its rung's TierMark shape (W1-26).
-	# 2026-11-24: re-pinned for fire() lid hinge tween, staggered pedestal rise and brass glint burst (W46-ANIM-VFX-FLAIR).
-	# 2026-11-25: re-pinned for _relic_offer() passing include_alt = true so all 12 W50 swap relics can drop in-run.
-	"cracked_cache": ["stand_down()", "aaf96c816d49040ac55ca6b4560139f36458c09e0abda73162a86efddc6322b0"],
-	"bet_crate": ["reach_point()", "dc1b7b8203b6c2018894e88689885c366ed5edd5d928cae60f6370082acb2e16"],
-	"ambush_altar": ["reach_point()", "7a1a73f6c7f2d8fc8645eb7565f763f0fb95d0d7701598998f46905bc9aa6db3"],
-}
-const INHERITED_PINS := {
-	# 2026-11-19: device and interactables re-pinned for the prompt drawing Interact's bound key or
-	# button in place of a fixed E (Wave 44 audit).
-	"device": "df8c6c95e0c30134840d77dd9070190071c9325f377d1ec29c5ab5458b96ba36",
-	"interactables": "693003acc330eaffb583edf65056f45c13b09918795409fb3b2e7e7fa86b8713",
-	"interact": "4211c0ccb3631e6fd9dff62b929527f38a1bf1a99ae9dea7217e9f75470a0708",
-}
+	var altar := _device(Altar, "behavior_altar")
+	_check(not altar.ready_now(), "altar stays unready while calm")
+	game.ctx.calm = false
+	_check(altar.ready_now() and altar.terms() == "core in 30 s", "altar ready when combat active")
+	var cores_before: int = game.run.bonus_cores
+	altar._end(true)
+	_check(altar.spent and altar.won and game.run.bonus_cores == cores_before + 1, "altar win grants bonus core")
+	game.ctx.calm = true
+	_dispose(altar)
+
+	_check(Interactables.prompt("secret", "pick one of three parts here").split(" ", false).size() <= Interactables.PROMPT_WORDS,
+		"interactable prompt stays within PROMPT_WORDS")
+	for fam in Interactables.FAMILIES:
+		_check(Interactables.color(fam) == Interactables.row(fam)["color"], "family color resolves cleanly: " + fam)
+	var dev := Device.new()
+	root.add_child(dev)
+	dev.position = Vector3(0, 0, -5)
+	_check(dev.acquirable(Vector3.ZERO, Vector3.FORWARD) and dev.holds_lock(Vector3.ZERO), "device locks within reach and facing")
+	_check(not dev.acquirable(Vector3.ZERO, Vector3.BACK) and not dev.acquirable(Vector3(0, 0, 100), Vector3.FORWARD),
+		"device rejects behind-camera or out-of-range lock")
+	dev.free()
 
 
 func _check_loader_fixture() -> void:

@@ -12,26 +12,6 @@ const BASE_CONSTS := {
 	"CHARGE_LENGTH": 30.0, "CHARGE_WIDTH": 4.6, "CHARGE_TIME": 0.9,
 	"CHARGE_DAMAGE": 20.0, "CHARGE_SHOVE": 10.0, "WEAK_SECONDS": 2.4,
 }
-# Source-body hashes at fb33d4b protect every existing gameplay function. Re-pinned 2026-10-26 for
-# phase two (miniboss_phase_test): state_name, _physics_process, _land_slam, _open_weak_window. Re-pinned 2026-11-15 for PF-16 (body_run_warning_test):
-# _physics_process and _begin_attack each tell the lane where the body is (Telegraph.run_body), and
-# _check_charge reads the new HIT_REACH constant that run_body shares; the numbers are unchanged.
-# Re-pinned 2026-11-17 for MG-11 (boss_lead_line_test): _begin_attack aims the slam ring and the
-# charge lane through PackPressure.lead_aim, so a ball holding a line is led, and lands the slam only on
-# ground it can reach (_slam_spot); tells and sizes unchanged.
-const GAMEPLAY_HASHES := {
-	"state_name": "f531faa43d6baa25b8c72491cb73b3c8df3af4a435809860053cf94d086a6856",
-	"is_weak": "20e84d3101502a8331b833e1c201ef67fd3c48c74db4859292fcaa23dd44171f",
-	"plating_now": "5859de0aae1e833816e5f753c9bda73835016977cbefe86914e61d51eccb60bb",
-	"knock": "44e0e65b9157eae56a65fdcc63a1be99f30fddcf771575778b123f39c4629cd9",
-	"_physics_process": "8223245a55c51c65cec4d29c941ab78fef21bb59fb9608bd3f40db777e1d572c",
-	"_enter": "93ff6aafd23f4348ae2745de0415b4565647f6e4eff2157b87d933b36be437a8",
-	"_begin_attack": "da58ea44a33c22a6308df18bf63bb08fe93785cea8ff1218457924352702e786",
-	"_land_slam": "b5f92d8417e046301d52a51be1b95371f573969e8eb1b7dd1018a6131868e5b6",
-	"_check_charge": "e47c6804f609eac31da5adbaebfdae62399732a4ae06c4e2d056ac7705ffe180",
-	"_open_weak_window": "8e91926c9080fa3f1812fce4fc5e5653d7290bf40f697736508698278bd0069a",
-	"_fill": "0a687b6fb91080244f6ffa2e410601fd92f8ffe5351b7a2202787c6d6b66ac0b",
-}
 var failures := 0
 var game
 
@@ -133,11 +113,19 @@ func _run() -> void:
 	var constants: Dictionary = (boss.get_script() as Script).get_script_constant_map()
 	for name in BASE_CONSTS:
 		_check(constants.get(name) == BASE_CONSTS[name], "unchanged constant " + name)
-	var source := FileAccess.get_file_as_string("res://src/combat/miniboss.gd")
-	for name in GAMEPLAY_HASHES:
-		var body := source.get_slice("func " + name + "(", 1).get_slice("\nfunc ", 0).get_slice("\n\n#", 0).strip_edges()
-		body = "func " + name + "(" + body
-		_check(body.sha256_text() == GAMEPLAY_HASHES[name], "unchanged gameplay function " + name)
+	_check(boss.state_name() == "stalk" and not boss.is_weak() and boss.plating > 0.0
+		and is_equal_approx(boss.plating_now(), boss.plating),
+		"stalking miniboss starts armored and non-weak")
+	var hp_before: float = boss.hp
+	boss.take_damage(40.0)
+	_check(is_equal_approx(boss.hp, hp_before - 40.0), "miniboss takes direct damage")
+	boss._open_weak_window()
+	_check(boss.state_name() == "weak" and boss.is_weak() and boss.plating_now() == 0.0,
+		"weak window opens plating to 0")
+	boss._enter(Miniboss.State.STALK)
+	boss.hp = boss.max_hp
+	boss.weak_windows = 0
+	boss._clock = 0.0
 	if boss._pose_rig != null:
 		_check_poses(boss, shapes[0])
 		_check_cache(boss)

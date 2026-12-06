@@ -11,11 +11,14 @@ const ShotBits := preload("res://src/build/shot_bits.gd")
 const NODE_NAME := "WeaponRigFx"
 const MOD_IDS := ["pierce", "chain_arc", "frost", "split", "spiral_bounce"]
 
-const RECOIL_KICK := 0.18
-const RECOIL_STIFFNESS := 195.0
-const RECOIL_DAMPING := 19.0
+const RECOIL_KICK := 0.19
+const RECOIL_STIFFNESS := 230.0
+const RECOIL_DAMPING := 20.5
 const RECOIL_MAX := 0.22
 const REDUCED_RECOIL_SCALE := 0.35
+const RECOIL_MULT := 1.0
+
+var recoil_mult := RECOIL_MULT
 
 const SPIN_IDLE := 0.55
 const SPIN_KICK := 10.5
@@ -171,11 +174,11 @@ func set_build_mods(shot_bits_mask: int, tags: Array) -> void:
 
 
 func on_shot_fired(shot_kind := "plain", strength := 1.0) -> void:
-	var mult := clampf(strength, 0.5, 1.8)
+	var mult := clampf(strength, 0.5, 1.8) * clampf(recoil_mult, 0.5, 1.45)
 	if shot_kind in ["charged", "rail", "barrage", "hot", "beat_3"]:
 		mult *= 1.35
 	_recoil = minf(RECOIL_MAX, _recoil + RECOIL_KICK * mult)
-	_recoil_vel = maxf(_recoil_vel, 1.2 * mult)
+	_recoil_vel = maxf(_recoil_vel, 1.45 * mult)
 	_spin_rate = minf(SPIN_MAX, _spin_rate + SPIN_KICK * mult)
 	_heat = minf(1.0, _heat + HEAT_KICK * mult)
 
@@ -222,7 +225,7 @@ func _apply_kinematics(motion_scale: float) -> void:
 			if not weapon.has_meta("rig_fx_rest_pos"):
 				weapon.set_meta("rig_fx_rest_pos", weapon.position)
 			var rest: Vector3 = weapon.get_meta("rig_fx_rest_pos")
-			weapon.position = rest + Vector3(0.0, 0.0, kick * 0.45)
+			weapon.position = rest + Vector3(0.0, 0.0, kick * 0.56)
 			_weapon_ref = weapon
 	for i in _spinners.size():
 		var spinner := _spinners[i]

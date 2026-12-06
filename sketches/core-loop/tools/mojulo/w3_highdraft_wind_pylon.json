@@ -1,0 +1,211 @@
+{
+  "kind": "workbench",
+  "title": "W3 Highdraft Wind Pylon",
+  "spec": {
+    "units": "cm",
+    "extrudes": [
+      {
+        "id": "pedestal_hex",
+        "profile": { "points": [[62,0],[31,54],[-31,54],[-62,0],[-31,-54],[31,-54]] },
+        "axisFrom": { "x": 0, "y": 0, "z": 0 },
+        "axisTo": { "x": 0, "y": 0, "z": 28 },
+        "tint": "#242a28",
+        "material": "matte"
+      },
+      {
+        "id": "ballast_hex",
+        "profile": { "points": [[46,0],[23,40],[-23,40],[-46,0],[-23,-40],[23,-40]] },
+        "axisFrom": { "x": 0, "y": 0, "z": 28 },
+        "axisTo": { "x": 0, "y": 0, "z": 52 },
+        "tint": "#c6a274",
+        "material": "matte"
+      },
+      {
+        "id": "vane_fin",
+        "profile": { "points": [[0,-20],[68,-32],[68,32],[0,14]] },
+        "axisFrom": { "x": 10, "y": -4, "z": 244 },
+        "axisTo": { "x": 10, "y": 4, "z": 244 },
+        "tint": "#d9b44a",
+        "material": "brass"
+      },
+      {
+        "id": "tether_lug_0",
+        "profile": { "rect": { "w": 22, "h": 14 } },
+        "axisFrom": { "x": 58, "y": 0, "z": 16 },
+        "axisTo": { "x": 58, "y": 0, "z": 36 },
+        "tint": "#b77843",
+        "material": "copper"
+      },
+      {
+        "id": "tether_lug_1",
+        "profile": { "rect": { "w": 18, "h": 18 } },
+        "axisFrom": { "x": -30, "y": 50, "z": 16 },
+        "axisTo": { "x": -30, "y": 50, "z": 36 },
+        "tint": "#b77843",
+        "material": "copper"
+      },
+      {
+        "id": "tether_lug_2",
+        "profile": { "rect": { "w": 18, "h": 18 } },
+        "axisFrom": { "x": -30, "y": -50, "z": 16 },
+        "axisTo": { "x": -30, "y": -50, "z": 36 },
+        "tint": "#b77843",
+        "material": "copper"
+      }
+    ],
+    "lathes": [
+      {
+        "id": "mast_shaft",
+        "axisFrom": { "x": 0, "y": 0, "z": 48 },
+        "axisTo": { "x": 0, "y": 0, "z": 350 },
+        "samples": 10,
+        "profile": [
+          { "t": 0.0, "radius": 22 },
+          { "t": 0.45, "radius": 16 },
+          { "t": 0.9, "radius": 11 },
+          { "t": 1.0, "radius": 13 }
+        ],
+        "tint": "#b7b6a3",
+        "material": "steel"
+      },
+      {
+        "id": "collar_lower",
+        "axisFrom": { "x": 0, "y": 0, "z": 116 },
+        "axisTo": { "x": 0, "y": 0, "z": 134 },
+        "samples": 10,
+        "profile": [
+          { "t": 0.0, "radius": 24 },
+          { "t": 1.0, "radius": 24 }
+        ],
+        "tint": "#365754",
+        "material": "satin"
+      },
+      {
+        "id": "collar_mid",
+        "axisFrom": { "x": 0, "y": 0, "z": 234 },
+        "axisTo": { "x": 0, "y": 0, "z": 254 },
+        "samples": 10,
+        "profile": [
+          { "t": 0.0, "radius": 20 },
+          { "t": 1.0, "radius": 20 }
+        ],
+        "tint": "#365754",
+        "material": "satin"
+      },
+      {
+        "id": "anemometer_hub",
+        "axisFrom": { "x": 0, "y": 0, "z": 314 },
+        "axisTo": { "x": 0, "y": 0, "z": 334 },
+        "samples": 10,
+        "profile": [
+          { "t": 0.0, "radius": 18 },
+          { "t": 1.0, "radius": 18 }
+        ],
+        "tint": "#242a28",
+        "material": "matte"
+      },
+      {
+        "id": "cup_0",
+        "axisFrom": { "x": 66, "y": -10, "z": 324 },
+        "axisTo": { "x": 66, "y": 14, "z": 324 },
+        "samples": 8,
+        "profile": [
+          { "t": 0.0, "radius": 2 },
+          { "t": 0.5, "radius": 15 },
+          { "t": 1.0, "radius": 16 }
+        ],
+        "tint": "#d9b44a",
+        "material": "brass"
+      },
+      {
+        "id": "cup_1",
+        "axisFrom": { "x": -25, "y": 62, "z": 324 },
+        "axisTo": { "x": -45, "y": 50, "z": 324 },
+        "samples": 8,
+        "profile": [
+          { "t": 0.0, "radius": 2 },
+          { "t": 0.5, "radius": 15 },
+          { "t": 1.0, "radius": 16 }
+        ],
+        "tint": "#d9b44a",
+        "material": "brass"
+      },
+      {
+        "id": "cup_2",
+        "axisFrom": { "x": -42, "y": -52, "z": 324 },
+        "axisTo": { "x": -22, "y": -64, "z": 324 },
+        "samples": 8,
+        "profile": [
+          { "t": 0.0, "radius": 2 },
+          { "t": 0.5, "radius": 15 },
+          { "t": 1.0, "radius": 16 }
+        ],
+        "tint": "#d9b44a",
+        "material": "brass"
+      },
+      {
+        "id": "beacon_amber",
+        "axisFrom": { "x": 0, "y": 0, "z": 350 },
+        "axisTo": { "x": 0, "y": 0, "z": 374 },
+        "samples": 10,
+        "profile": [
+          { "t": 0.0, "radius": 14 },
+          { "t": 0.7, "radius": 15 },
+          { "t": 1.0, "radius": 4 }
+        ],
+        "tint": "#e5a044",
+        "material": "satin"
+      }
+    ],
+    "sweeps": [
+      {
+        "id": "strut_0",
+        "path": [[52, 0, 26], [18, 0, 124]],
+        "radius": 4.8,
+        "sides": 6,
+        "tint": "#b77843",
+        "material": "copper"
+      },
+      {
+        "id": "strut_1",
+        "path": [[-26, 45, 26], [-9, 16, 124]],
+        "radius": 4.8,
+        "sides": 6,
+        "tint": "#b77843",
+        "material": "copper"
+      },
+      {
+        "id": "strut_2",
+        "path": [[-26, -45, 26], [-9, -16, 124]],
+        "radius": 4.8,
+        "sides": 6,
+        "tint": "#b77843",
+        "material": "copper"
+      },
+      {
+        "id": "arm_0",
+        "path": [[0, 0, 324], [66, 0, 324]],
+        "radius": 3.4,
+        "sides": 6,
+        "tint": "#9aa0a0",
+        "material": "steel"
+      },
+      {
+        "id": "arm_1",
+        "path": [[0, 0, 324], [-33, 57, 324]],
+        "radius": 3.4,
+        "sides": 6,
+        "tint": "#9aa0a0",
+        "material": "steel"
+      },
+      {
+        "id": "arm_2",
+        "path": [[0, 0, 324], [-33, -57, 324]],
+        "radius": 3.4,
+        "sides": 6,
+        "tint": "#9aa0a0",
+        "material": "steel"
+      }
+    ]
+  }
+}

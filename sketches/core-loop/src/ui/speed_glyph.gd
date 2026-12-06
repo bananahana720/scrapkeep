@@ -25,6 +25,10 @@ func set_tier(value: int) -> void:
 		queue_redraw()
 
 
+func drawn_marks() -> bool:
+	return visible
+
+
 func _draw() -> void:
 	var lit: Color = SpeedTier.COLORS[clampi(tier, 0, SpeedTier.COLORS.size() - 1)]
 	for i in SLOTS:

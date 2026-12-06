@@ -9,10 +9,11 @@ const MOUSE := ["key_lmb", "key_rmb"]
 const LABELS := {"key_ctrl": "Ctrl", "key_space": "Space", "key_shift": "Shift", "key_tab": "Tab",
 	"pad_a": "A", "pad_b": "B", "pad_x": "X", "pad_y": "Y", "pad_lb": "LB", "pad_rb": "RB",
 	"pad_lt": "LT", "pad_rt": "RT", "pad_ls": "L", "pad_rs": "R", "pad_start": "Start", "pad_back": "Back",
+	"key_l3": "L3", "key_r3": "R3",
 	"pad_btn": "Pad", "key_mmb": "MMB", "key_mb4": "MB4", "key_mb5": "MB5", "key_bind": "Bind",
 	"key_comma": ",", "key_period": ".", "key_slash": "/", "key_semicolon": ";",
 	"pad_dl": "D-pad left", "pad_du": "D-pad up", "pad_dr": "D-pad right", "pad_dd": "D-pad down"}
-const PAD_ROUND := ["pad_a", "pad_b", "pad_x", "pad_y", "pad_ls", "pad_rs"]
+const PAD_ROUND := ["pad_a", "pad_b", "pad_x", "pad_y", "pad_ls", "pad_rs", "key_l3", "key_r3"]
 const PAD := 7.0
 const DPAD := {"pad_dl": Vector2.LEFT, "pad_du": Vector2.UP, "pad_dr": Vector2.RIGHT, "pad_dd": Vector2.DOWN}
 
@@ -53,7 +54,8 @@ static func size_of(key: String, height := 24.0) -> Vector2:
 	return Vector2(maxf(height, w + PAD * 2.0), height)
 
 
-static func draw(canvas: CanvasItem, at: Vector2, key: String, color: Color, height := 24.0) -> Rect2:
+static func draw(canvas: CanvasItem, at: Vector2, key: String, color: Color, height := 24.0,
+		fill_color := Color(-1.0, 0.0, 0.0), border_color := Color(-1.0, 0.0, 0.0)) -> Rect2:
 	var size := size_of(key, height)
 	var rect := Rect2(at - size * 0.5, size)
 	if not is_mouse(key) and not DPAD.has(key):
@@ -64,8 +66,8 @@ static func draw(canvas: CanvasItem, at: Vector2, key: String, color: Color, hei
 		canvas.draw_texture_rect(Icons.texture(key), Rect2(at - Vector2(side, height) * 0.5, Vector2(side, height)), false, Icons.tint(key, color))
 		return rect
 	var box := StyleBoxFlat.new()
-	box.bg_color = Color(UiTokens.INK, UiTokens.PLATE_ALPHA)
-	box.border_color = color
+	box.bg_color = fill_color if fill_color.r >= 0.0 else Color(UiTokens.INK, UiTokens.PLATE_ALPHA)
+	box.border_color = border_color if border_color.r >= 0.0 else color
 	box.set_border_width_all(2)
 	box.border_width_bottom = 4
 	box.set_corner_radius_all(int(height * 0.5) if key in PAD_ROUND else int(height * 0.2))

@@ -35,7 +35,8 @@ func _initialize() -> void:
 	_id = settings.get("id", "")
 	_seconds = maxf(float(settings.get("seconds", "20")), 2.0)
 	_near = settings.get("near", "0") == "1"
-	if not ParkSchema.MAP_STAGE.has(_park):
+	var map_stages := ParkSchema.map_stage()
+	if not map_stages.has(_park):
 		printerr("work_machines_capture: unknown park ", _park)
 		quit(2)
 		return
@@ -64,7 +65,7 @@ func _main() -> void:
 	_game.player.source = Intent.Scripted.new()
 	for i in 60:
 		await process_frame
-	var stage: int = ParkSchema.MAP_STAGE[_park]
+	var stage: int = ParkSchema.map_stage()[_park]
 	if stage != 1:
 		_game.flow.enter_stage(stage, Vector3.ZERO, false)
 	var works = null

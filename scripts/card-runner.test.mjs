@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import {
+  agentJson,
   BUDGETS,
-  claudeJson,
   liveBoard,
   openStage,
+  parseArgs,
   parseCards,
   plan,
   refusal,
@@ -31,6 +32,8 @@ const BACKLOG = `# Backlog
 | W1-62 | Break pays | gates.gd | S | gate test; band read unchanged for the Novice | z |
 | FX-05 | Path | fx.gd | S | fx test | Build after W1-05 lands |
 | FX-09 | Boss | boss.gd (board-owned) | S | test | not built here |
+| W1-120 | Design call: armour before damage? | run_state.gd | S | contact_orders_all_test unpinned | F-C |
+| W1-999 | Wait call | foo.gd | S | foo_test | waiting on Andrew |
 
 ### Elsewhere
 
@@ -61,6 +64,8 @@ test("parses card rows under their section with header keys", () => {
       "W1-62",
       "FX-05",
       "FX-09",
+      "W1-120",
+      "W1-999",
       "SC-01",
       "SC-04",
       "SC-05",
@@ -71,7 +76,7 @@ test("parses card rows under their section with header keys", () => {
   );
   assert.equal(cards[1].section, "World 1 now: ready to build");
   assert.equal(cards[1]["what the player gets"], "Pop-ups wait");
-  assert.equal(cards[10].section, "Elsewhere");
+  assert.equal(cards[12].section, "Elsewhere");
 });
 
 test("refuses built, PC-only, feel-proof and oversize cards", () => {
@@ -86,6 +91,8 @@ test("refuses built, PC-only, feel-proof and oversize cards", () => {
   assert.match(refusal(byId["W1-62"]), /band read/);
   assert.match(refusal(byId["FX-05"]), /waits on another/);
   assert.match(refusal(byId["FX-09"]), /owned/);
+  assert.match(refusal(byId["W1-120"]), /design call/i);
+  assert.match(refusal(byId["W1-999"]), /waiting on Andrew/i);
   assert.match(refusal(byId["SC-02"]), /built/);
   assert.match(refusal(byId["SC-03"]), /film/);
   assert.equal(refusal(byId["SC-01"]), null);
@@ -106,8 +113,11 @@ test("plans a capped writer, the fast lane, and a push only when green", () => {
   assert.deepEqual(card.budget, BUDGETS.S);
   const steps = Object.fromEntries(card.steps.map(({ step, run }) => [step, run]));
   assert.match(steps.base, /git worktree add -b card\/w1-07 .* origin\/stage\/alpha-w39/);
-  assert.match(steps.write, /timeout -k 60 30m claude -p /);
+  assert.match(steps.write, /timeout -k 60 30m gemini -p /);
   assert.match(steps.write, /--max-budget-usd 4 /);
+  assert.doesNotMatch(steps.write, /claude/i);
+  assert.match(steps.review, /gemini -p /);
+  assert.doesNotMatch(steps.review, /claude/i);
   assert.match(steps.gate, /sketch:fast -- --base origin\/stage\/alpha-w39 --budget 600/);
   assert.match(steps["land if green"], /draft PR/);
   assert.doesNotMatch(JSON.stringify(card), /stack/i);
@@ -125,8 +135,9 @@ test("the limit counts runnable cards, after the skips", () => {
 });
 
 test("a run cut off with no JSON is charged its whole cap", () => {
-  assert.equal(claudeJson("", 4).cost, 4);
-  assert.equal(claudeJson('{"total_cost_usd":0.42,"result":"ok"}', 4).cost, 0.42);
+  assert.equal(agentJson("", 4).cost, 4);
+  assert.equal(agentJson('{"total_cost_usd":0.42,"result":"ok"}', 4).cost, 0.42);
+  assert.equal(agentJson('{"cost_usd":0.18,"response":"done"}', 4).text, "done");
 });
 
 test("cards named in pull requests or board comments are skipped", () => {
@@ -155,4 +166,37 @@ test("flat main with no live board returns stage main, board null, and emits zer
   assert.doesNotMatch(serialized, /\bnull\b/);
   assert.match(serialized, /origin\/main/);
   assert.doesNotMatch(render(result), /#null|board null/);
+});
+
+test("--base overrides origin/stage without forcing git fetch for local branches", () => {
+  const flatState = "| Open stage | main |\n| Live board | none |\n";
+  const result = plan({
+    backlog: BACKLOG,
+    state: flatState,
+    ids: ["W1-07"],
+    base: "cand/full-alpha-rc",
+  });
+  assert.equal(result.stage, "main");
+  assert.equal(result.board, null);
+  const steps = Object.fromEntries(result.cards[0].steps.map(({ step, run }) => [step, run]));
+  assert.doesNotMatch(steps.base, /git fetch/);
+  assert.match(steps.base, /git worktree add -b card\/w1-07 .* cand\/full-alpha-rc$/);
+  assert.match(steps.gate, /sketch:fast -- --base cand\/full-alpha-rc --budget 600/);
+  assert.match(render(result), /from cand\/full-alpha-rc/);
+});
+
+test("parseArgs rejects trailing value flags cleanly", () => {
+  assert.throws(() => parseArgs(["--cards", "W1-115", "--base"]), /--base takes a non-empty ref/);
+  assert.throws(() => parseArgs(["--cards"]), /--cards takes a value/);
+  assert.throws(() => parseArgs(["--cards", "W1-115", "--section"]), /--section takes a value/);
+  assert.throws(() => parseArgs(["--cards", "W1-115", "--limit"]), /--limit takes a value/);
+  assert.throws(() => parseArgs(["--cards", "W1-115", "--taken"]), /--taken takes a value/);
+  assert.throws(
+    () => parseArgs(["--cards", "W1-115", "--max-total-usd"]),
+    /--max-total-usd takes a value/,
+  );
+  assert.throws(
+    () => parseArgs(["--cards", "W1-115", "--cards-root"]),
+    /--cards-root takes a value/,
+  );
 });

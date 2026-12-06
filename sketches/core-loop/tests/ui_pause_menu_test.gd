@@ -5,6 +5,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
 const HelpPage := preload("res://src/ui/help_page.gd")
+const PauseMenu := preload("res://src/ui/pause_menu.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Push := preload("res://tests/workshop/push.gd")
 

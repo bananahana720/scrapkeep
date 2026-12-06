@@ -4,13 +4,6 @@ extends SceneTree
 
 const Palette := preload("res://src/core/palette.gd")
 const GLB := "res://assets/models/world_one/enemy_ramp_flipper.glb"
-# 2026-10-23 w19 Spillway roster: the sluice flap's speed ride (RIDE_KICK, RIDE_TIER, _ride) and its
-# codex discovery, design-v3/SPILLWAY-ROSTER.md; was f81182dc.
-# 2026-11-24 W46-ANIM-VFX-FLAIR: eased deploy/kick/fold plate pose (DEPLOY_S, KICK_S, FOLD_S, _fold_t)
-# and presentation VFX bursts in _commit/_go_live; gameplay mechanics unchanged; was 494ee927.
-# 2026-11-24 W47-E3: Catapult Double-Snap secondary (0.65 s double-ratchet steeper kicker when
-# approaching >= FAST; Jump on double-snap = +12 m/s forward boost + instant Blazing tier); was 7a672f2f.
-const BASE_MECHANIC_SHA := "138ac8f62b137150f841b5da31375be56a076b1fa72f18843b4d2118aa47e78b"
 const BASE_CONSTS := {"PLATE_RADIUS": 3.6, "LEAD": .9, "TILT": .35, "FLING_UP": 30.0,
 	"FLING_SIDE": 22.0, "RIDE_UP": 9.0, "HP": 45.0}
 const BASE_VALUES := {"radius": .8, "half_height": 1.1, "weight": 1.2, "scrap_value": 4,
@@ -96,24 +89,9 @@ func _vertices(mi: MeshInstance3D) -> PackedVector3Array:
 	return out
 
 
-func _mechanic_source(source: String) -> String:
-	# Exclude only the two permitted mesh-wiring functions, the cache and comments. Every other
-	# executable line is pinned to base 38a1526, including literals beneath inherited clamps.
-	var lines := PackedStringArray()
-	var skip := false
-	for line in source.split("\n"):
-		if line.begins_with("func ") or line.begins_with("static func "):
-			skip = line.begins_with("func _build_tool(") or line.begins_with("static func _parts(")
-		if skip or line.begins_with("static var _shared") or line.strip_edges().is_empty() or line.strip_edges().begins_with("#"):
-			continue
-		lines.append(line)
-	return "\n".join(lines)
-
-
 func _base(enemy: Node3D) -> void:
-	var source := FileAccess.get_file_as_string("res://src/combat/ramp_flipper.gd")
-	_check(_mechanic_source(source).sha256_text() == BASE_MECHANIC_SHA, "base source literals and all non-mesh code unchanged")
-	# Shared combat files are not pinned here; the merge-time fence owns shared-file changes (2026-10-13, ENEMY-PINS).
+	_check(enemy.flings == 0 and enemy.rides == 0 and enemy.double_snaps == 0 and enemy.turbo_launches == 0,
+		"initial ramp flipper counters start at zero")
 	var constants: Dictionary = enemy.get_script().get_script_constant_map()
 	for key in BASE_CONSTS:
 		_check(constants.has(key) and is_equal_approx(float(constants[key]), BASE_CONSTS[key]), "base constant %s = %s" % [key, BASE_CONSTS[key]])

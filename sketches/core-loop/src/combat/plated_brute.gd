@@ -4,6 +4,7 @@ const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const SwingArc := preload("res://src/combat/swing_arc.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const PLATING_SCALE := 0.6
 const SLAM_RADIUS := 6.0
@@ -105,11 +106,13 @@ func apply_elite_affix(affix_id: String, affix_world := 1) -> bool:
 	set_meta("elite_stat", {"id": affix.stat, "value": get(affix.stat), "world": step + 1})
 	if _crew != null and is_instance_valid(_crew):
 		apply_elite_cue(affix_id, EliteAffixes.cue_color(affix_id))
+		_affix_rig = EliteAffixes.attach_affix_rig(_visual_parent(), affix_id, step + 1, radius, half_height, FlashGuard.on)
 	return true
 
 
 static var _warned_asset := false
 static var _shared: Dictionary = {}
+var _affix_rig: Node3D
 
 const GLYPH_AT := Vector3(0.0, -0.05, 1.42)
 const GLYPH_SIZE := 1.5
@@ -138,7 +141,10 @@ func _build_tool() -> void:
 	_add_crack(_plate, GLYPH_AT, GLYPH_SIZE).name = "PlateCrack"
 	if has_meta("elite_affix"):
 		var affix_id := String(get_meta("elite_affix"))
+		var stat_meta: Dictionary = get_meta("elite_stat", {})
+		var tier := int(stat_meta.get("world", 1))
 		apply_elite_cue(affix_id, EliteAffixes.cue_color(affix_id))
+		_affix_rig = EliteAffixes.attach_affix_rig(_visual_parent(), affix_id, tier, radius, half_height, FlashGuard.on)
 
 
 static func _parts() -> Dictionary:
@@ -247,9 +253,7 @@ func carry_bounty(home: Vector3, color: Color) -> void:
 		lid.material_override = glow
 	else:
 		_crate = MeshInstance3D.new()
-		var bm := BoxMesh.new()
-		bm.size = Vector3(1.4, 1.1, 1.4)
-		_crate.mesh = bm
+		_crate.mesh = EliteAffixes.bevel_box(Vector3(1.4, 1.1, 1.4), 0.08)
 		_crate.position = Vector3(0.0, 2.9, -0.5)
 		add_child(_crate)
 	_crate.name = "BountyCrate"
@@ -612,3 +616,6 @@ func _pose() -> void:
 	var rear_rest := _windup_rig.get_bone_rest(_rear_bone)
 	var tilt := Basis(Vector3.RIGHT, deg_to_rad(lean_deg) * rear)
 	_windup_rig.set_bone_pose_rotation(_rear_bone, (tilt * rear_rest.basis).get_rotation_quaternion())
+	if _affix_rig != null and is_instance_valid(_affix_rig):
+		var warn_u := clampf(_warn_progress(), 0.0, 1.0) if phase == Phase.WARN else (1.0 if phase == Phase.LIVE else 0.0)
+		EliteAffixes.step_affix_rig(_affix_rig, get_physics_process_delta_time(), warn_u, MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0, FlashGuard.on)

@@ -40,6 +40,8 @@ var _jaw: MeshInstance3D
 var _jaw_rest := Vector3.ZERO
 var _jaw_set := Vector3.ZERO
 var _jaw_rig: PropMotionRig
+var _pose_clock := 0.0
+var _bite_snap := -1.0
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
 	super(target_ref, terrain_ref, root_ref, live_ref, threat, spec_ref)
@@ -149,6 +151,7 @@ func _commit(_to_ball: Vector3) -> Node3D:
 
 
 func _go_live() -> void:
+	_bite_snap = 0.0
 	if not _spring_spit:
 		return
 	spits += 1
@@ -206,6 +209,8 @@ func _fire_bench_skip_cannon(at: Vector3) -> void:
 
 
 func on_struck(kind_hit: String, _part: String, _result: Dictionary) -> void:
+	if _gait != null:
+		_gait.flinch(_react_direction, 1.0)
 	if kind_hit == "slam" and clenched and _spring_spit and not is_dead():
 		_fire_bench_skip_cannon(global_position)
 
@@ -233,27 +238,39 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float) -> void:
 func _on_end() -> void:
 	clenched = false
 	_spring_spit = false
+	_bite_snap = -1.0
 	warn_seconds = PRIMARY_WARN
 	live_seconds = PRIMARY_LIVE
 	if _jaw != null:
 		_jaw.top_level = false
 		_jaw.position = _jaw_rest
+		_jaw.rotation = Vector3.ZERO
 		_jaw.scale = Vector3.ONE
 
 
 func _pose() -> void:
 	if _jaw == null:
 		return
+	var dt := get_physics_process_delta_time()
+	var motion := EnemyMotion.motion_scale if EnemyMotion.active() else 0.0
+	_pose_clock += dt
 	if not _jaw.top_level:
 		if _jaw_rig != null:
 			_jaw_rig.reduced_motion = MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0
-			_jaw_rig.step(get_physics_process_delta_time(), Vector3.ZERO)
+			_jaw_rig.step(dt, Vector3.ZERO)
+		if motion > 0.0:
+			var chatter := 0.04 * absf(sin(_pose_clock * 3.8)) * motion
+			_jaw.scale = Vector3(1.0 + chatter * 0.5, 1.0 + chatter, 1.0 + chatter * 0.5)
+		else:
+			_jaw.scale = Vector3.ONE
 		return
 	if _jaw_rig != null:
 		_jaw_rig.reset()
 	if clenched and _spring_spit:
 		var coil := clampf(_warn_progress(), 0.0, 1.0) if phase == Phase.WARN else 0.0
+		var rattle := deg_to_rad(6.0 * coil * sin(_pose_clock * 30.0)) * motion if coil > 0.5 else 0.0
 		_jaw.global_position = _jaw_set + Vector3.UP * (0.04 * (1.0 - coil))
+		_jaw.rotation.y = rattle
 		_jaw.scale = Vector3(1.0 - 0.15 * coil, 1.0 + 0.35 * coil, 1.0 - 0.15 * coil)
 		return
 	var part := 0.0
@@ -263,5 +280,15 @@ func _pose() -> void:
 			part = t * t * (3.0 - 2.0 * t)
 		elif phase == Phase.LIVE and caught_live == 0:
 			part = 1.0
+	var snap_squash := 0.0
+	if _bite_snap >= 0.0 and motion > 0.0:
+		_bite_snap += dt
+		var u := clampf(_bite_snap / 0.22, 0.0, 1.0)
+		snap_squash = sin(u * PI) * 0.24 * motion
+		if _bite_snap >= 0.22:
+			_bite_snap = -1.0
+	var tremor := deg_to_rad(7.0 * part * sin(_pose_clock * 28.0)) * motion if phase == Phase.WARN and part > 0.5 else 0.0
 	_jaw.global_position = _jaw_set + Vector3.UP * JAW_RISE * part
-	_jaw.scale = Vector3(1.0 + JAW_SPREAD * part, 1.0 + JAW_GAPE * part, 1.0 + JAW_SPREAD * part)
+	_jaw.rotation.y = tremor
+	_jaw.scale = Vector3(1.0 + JAW_SPREAD * part + snap_squash * 0.5, maxf(0.55, 1.0 + JAW_GAPE * part - snap_squash),
+		1.0 + JAW_SPREAD * part + snap_squash * 0.5)

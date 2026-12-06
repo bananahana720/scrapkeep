@@ -87,6 +87,9 @@ func _run_children() -> void:
 			var key: String = "XDG_%s_HOME" % kind
 			previous[key] = {"present": OS.has_environment(key), "value": OS.get_environment(key)}
 			OS.set_environment(key, child_out.path_join("state/" + kind.to_lower()))
+		if OS.get_name() == "macOS":
+			previous["HOME"] = {"present": OS.has_environment("HOME"), "value": OS.get_environment("HOME")}
+			OS.set_environment("HOME", child_out.path_join("state/data"))
 		var args := PackedStringArray(["--signal=KILL", "%ss" % _settings.get("child-timeout", "600"),
 			OS.get_executable_path(), "--headless", "--fixed-fps", "90", "--path",
 			ProjectSettings.globalize_path("res://"), "--script", "res://tools/item_fuzz.gd", "--",

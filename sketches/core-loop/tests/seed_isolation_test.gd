@@ -109,7 +109,7 @@ func _check_failed_trace(t, out: String) -> void:
 		var file := FileAccess.open(path, FileAccess.WRITE)
 		file.store_string('{"pilot":"sable","seed":8,"ticks":[{"stale":true}]}')
 		file.close()
-	var result: Dictionary = ChildRuns.run([{"script": "res://tools/traversal_line.gd", "args": [
+	var result: Dictionary = ChildRuns.run([{"script": "res://tools/traversal_line.gd", "home": out.path_join("home"), "args": [
 		"--table=park", "--stage=0", "--pilot=sable", "--seeds=8", "--trace",
 		"--ticks=1000000000", "--child-timeout=0.001", "--out=" + out]}], 15.0)[0]
 	t.check("failed traced rerun exits 3 within its bound", result["code"] == 3 and not result["timed_out"])

@@ -71,6 +71,76 @@ func says() -> bool:
 	return swollen() or teaching() or _peek > 0.0
 
 
+func drawn_marks() -> bool:
+	return visible and not says() and not _read.is_empty()
+
+
+func contrast_words() -> PackedStringArray:
+	var out := PackedStringArray()
+	if not visible or not says() or _read.is_empty():
+		return out
+	var line_w := size.x - 46.0 - 28.0 - 18.0
+	if line_w >= UiFonts.width("MMM", UiTokens.CAPTION):
+		var pin_w := UiFonts.width("PIN", UiTokens.CAPTION) + 8.0 if _read.get("pinned", false) else 0.0
+		var call := fit(String(_read.get("call", "")), line_w - pin_w, UiTokens.BODY)
+		if call != "":
+			out.append(call)
+		var dial_x := 46.0 + UiFonts.width(call, UiTokens.BODY) + 8.0
+		var dial_words := fit(String(_read.get("dial", "")), 46.0 + line_w - pin_w - dial_x, UiTokens.CAPTION)
+		if dial_words != "":
+			out.append(dial_words)
+		var line := fit(String(_read.get("line", "")), line_w, UiTokens.CAPTION)
+		if line != "":
+			out.append(line)
+		if pin_w > 0.0:
+			out.append("PIN")
+	if swollen() and size.y > 70.0:
+		var name_text := fit(String(_read.get("name", "")), size.x - 24.0, UiTokens.BODY)
+		if name_text != "":
+			out.append(name_text)
+		var blurb := String(RadioTakes.station(String(_read.get("station", ""))).get("blurb", ""))
+		if blurb != "":
+			out.append(blurb)
+	if teaching():
+		for row in TEACH_KEYS:
+			out.append_array(Keycap.words(Glyphs.of_action(String(row[0]), String(row[1]))))
+	if _stamp > 0.0:
+		out.append(WORD)
+	return out
+
+
+func word_colors() -> Array[Color]:
+	var out: Array[Color] = []
+	if not visible or not says() or _read.is_empty():
+		return out
+	var append_unique := func(c: Color) -> void:
+		var solid := Color(c, 1.0)
+		if not out.any(func(x: Color): return x.is_equal_approx(solid)):
+			out.append(solid)
+	var color := tint(String(_read.get("color", "")))
+	var off: bool = _read.get("off", false)
+	var edge := Palette.SLATE if off else color
+	var line_w := size.x - 46.0 - 28.0 - 18.0
+	if line_w >= UiFonts.width("MMM", UiTokens.CAPTION):
+		append_unique.call(edge)
+		append_unique.call(Palette.CHARCOAL.lerp(Palette.SAND, UiTokens.QUIET_ALPHA))
+		if not off:
+			append_unique.call(Palette.SAND)
+		if _read.get("pinned", false):
+			append_unique.call(Palette.BRASS)
+	if swollen() and size.y > 70.0:
+		var a := clampf(_swell / 0.4, 0.0, 1.0)
+		append_unique.call(Palette.CHARCOAL.lerp(color, a))
+		append_unique.call(Palette.CHARCOAL.lerp(Palette.SAND, 0.75 * a))
+	if teaching():
+		var a := clampf(_teach / 0.5, 0.0, 1.0)
+		append_unique.call(UiTokens.INK.lerp(Palette.SAND, a))
+	if _stamp > 0.0:
+		var s := clampf(_stamp / STAMP * 1.6, 0.0, 1.0)
+		append_unique.call(Palette.CHARCOAL.lerp(Palette.AMBER, s))
+	return out
+
+
 func target_size() -> Vector2:
 	if swollen():
 		return SWOLLEN

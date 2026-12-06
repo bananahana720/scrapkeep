@@ -1,0 +1,207 @@
+{
+  "kind": "workbench",
+  "title": "W1 Sluice Gauge Tower",
+  "spec": {
+    "units": "cm",
+    "extrudes": [
+      {
+        "id": "plinth_base",
+        "profile": { "points": [[-68,-52],[-52,-68],[52,-68],[68,-52],[68,52],[52,68],[-52,68],[-68,52]] },
+        "axisFrom": { "x": 0, "y": 0, "z": 0 },
+        "axisTo": { "x": 0, "y": 0, "z": 24 },
+        "tint": "#242a28",
+        "material": "matte"
+      },
+      {
+        "id": "plinth_step",
+        "profile": { "points": [[-54,-42],[-42,-54],[42,-54],[54,-42],[54,42],[42,54],[-42,54],[-54,42]] },
+        "axisFrom": { "x": 0, "y": 0, "z": 24 },
+        "axisTo": { "x": 0, "y": 0, "z": 42 },
+        "tint": "#9aa0a0",
+        "material": "steel"
+      },
+      {
+        "id": "fin_left",
+        "profile": { "rect": { "w": 14, "h": 34 } },
+        "axisFrom": { "x": -44, "y": 0, "z": 40 },
+        "axisTo": { "x": -34, "y": 0, "z": 168 },
+        "tint": "#9b513a",
+        "material": "matte"
+      },
+      {
+        "id": "fin_right",
+        "profile": { "rect": { "w": 14, "h": 34 } },
+        "axisFrom": { "x": 44, "y": 0, "z": 40 },
+        "axisTo": { "x": 34, "y": 0, "z": 168 },
+        "tint": "#9b513a",
+        "material": "matte"
+      },
+      {
+        "id": "fin_back",
+        "profile": { "rect": { "w": 32, "h": 14 } },
+        "axisFrom": { "x": 0, "y": 44, "z": 40 },
+        "axisTo": { "x": 0, "y": 34, "z": 168 },
+        "tint": "#9b513a",
+        "material": "matte"
+      },
+      {
+        "id": "gauge_visor",
+        "profile": { "rect": { "w": 78, "h": 28 } },
+        "axisFrom": { "x": 0, "y": -26, "z": 288 },
+        "axisTo": { "x": 0, "y": -26, "z": 298 },
+        "tint": "#242a28",
+        "material": "matte"
+      },
+      {
+        "id": "dial_needle",
+        "profile": { "rect": { "w": 6, "h": 34 } },
+        "axisFrom": { "x": 6, "y": -37, "z": 244 },
+        "axisTo": { "x": 6, "y": -41, "z": 244 },
+        "tint": "#242a28",
+        "material": "matte"
+      }
+    ],
+    "lathes": [
+      {
+        "id": "standpipe_column",
+        "axisFrom": { "x": 0, "y": 0, "z": 40 },
+        "axisTo": { "x": 0, "y": 0, "z": 212 },
+        "samples": 12,
+        "profile": [
+          { "t": 0.0, "radius": 38 },
+          { "t": 0.12, "radius": 34 },
+          { "t": 0.88, "radius": 32 },
+          { "t": 1.0, "radius": 36 }
+        ],
+        "tint": "#365754",
+        "material": "satin"
+      },
+      {
+        "id": "collar_low",
+        "axisFrom": { "x": 0, "y": 0, "z": 86 },
+        "axisTo": { "x": 0, "y": 0, "z": 100 },
+        "samples": 12,
+        "profile": [
+          { "t": 0.0, "radius": 40 },
+          { "t": 1.0, "radius": 40 }
+        ],
+        "tint": "#b77843",
+        "material": "copper"
+      },
+      {
+        "id": "collar_high",
+        "axisFrom": { "x": 0, "y": 0, "z": 168 },
+        "axisTo": { "x": 0, "y": 0, "z": 182 },
+        "samples": 12,
+        "profile": [
+          { "t": 0.0, "radius": 39 },
+          { "t": 1.0, "radius": 39 }
+        ],
+        "tint": "#b77843",
+        "material": "copper"
+      },
+      {
+        "id": "gauge_drum",
+        "axisFrom": { "x": 0, "y": 24, "z": 244 },
+        "axisTo": { "x": 0, "y": -32, "z": 244 },
+        "samples": 14,
+        "profile": [
+          { "t": 0.0, "radius": 42 },
+          { "t": 0.15, "radius": 48 },
+          { "t": 0.85, "radius": 48 },
+          { "t": 1.0, "radius": 44 }
+        ],
+        "tint": "#d9b44a",
+        "material": "brass"
+      },
+      {
+        "id": "gauge_dial_face",
+        "axisFrom": { "x": 0, "y": -31, "z": 244 },
+        "axisTo": { "x": 0, "y": -36, "z": 244 },
+        "samples": 12,
+        "profile": [
+          { "t": 0.0, "radius": 36 },
+          { "t": 1.0, "radius": 36 }
+        ],
+        "tint": "#d2c5a5",
+        "material": "matte"
+      },
+      {
+        "id": "valve_stem",
+        "axisFrom": { "x": 32, "y": 0, "z": 128 },
+        "axisTo": { "x": 68, "y": 0, "z": 128 },
+        "samples": 8,
+        "profile": [
+          { "t": 0.0, "radius": 10 },
+          { "t": 0.7, "radius": 7 },
+          { "t": 1.0, "radius": 11 }
+        ],
+        "tint": "#9aa0a0",
+        "material": "steel"
+      },
+      {
+        "id": "beacon_pedestal",
+        "axisFrom": { "x": 0, "y": 0, "z": 290 },
+        "axisTo": { "x": 0, "y": 0, "z": 304 },
+        "samples": 10,
+        "profile": [
+          { "t": 0.0, "radius": 20 },
+          { "t": 1.0, "radius": 16 }
+        ],
+        "tint": "#242a28",
+        "material": "matte"
+      },
+      {
+        "id": "beacon_amber",
+        "axisFrom": { "x": 0, "y": 0, "z": 304 },
+        "axisTo": { "x": 0, "y": 0, "z": 326 },
+        "samples": 10,
+        "profile": [
+          { "t": 0.0, "radius": 14 },
+          { "t": 0.6, "radius": 15 },
+          { "t": 1.0, "radius": 4 }
+        ],
+        "tint": "#e5a044",
+        "material": "satin"
+      }
+    ],
+    "sweeps": [
+      {
+        "id": "bypass_pipe",
+        "path": [[-34, 0, 74], [-58, 0, 74], [-58, 0, 206], [-34, 0, 224]],
+        "radius": 6.5,
+        "sides": 8,
+        "tint": "#b77843",
+        "material": "copper"
+      },
+      {
+        "id": "valve_rim",
+        "path": [
+          [66, 28, 128], [66, 20, 148], [66, 0, 156], [66, -20, 148],
+          [66, -28, 128], [66, -20, 108], [66, 0, 100], [66, 20, 108],
+          [66, 28, 128]
+        ],
+        "radius": 4.2,
+        "sides": 6,
+        "tint": "#b77843",
+        "material": "copper"
+      },
+      {
+        "id": "valve_spoke_v",
+        "path": [[66, 0, 102], [66, 0, 154]],
+        "radius": 3.0,
+        "sides": 6,
+        "tint": "#d9b44a",
+        "material": "brass"
+      },
+      {
+        "id": "valve_spoke_h",
+        "path": [[66, -26, 128], [66, 26, 128]],
+        "radius": 3.0,
+        "sides": 6,
+        "tint": "#d9b44a",
+        "material": "brass"
+      }
+    ]
+  }
+}

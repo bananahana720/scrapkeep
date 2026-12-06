@@ -3,6 +3,7 @@ extends RefCounted
 const Nemesis := preload("res://src/combat/nemesis.gd")
 const Pattern := preload("res://src/combat/pattern.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 
 
 const ROWS := {
@@ -45,11 +46,6 @@ const OVERFLOW := {
 const OVERFLOW_DEFAULT := "hull_tile"
 
 const DROP := {"chance": 0.07, "pity": 0.015, "elite": 1.0, "rib": 2.5, "jackpot": 2.0, "lean": 1.5}
-const DROP_BY_WORLD := {
-	1: {"chance": 0.32, "pity": 0.06},
-	2: {"chance": DROP["chance"], "pity": DROP["pity"]},
-	3: {"chance": DROP["chance"], "pity": DROP["pity"]},
-}
 const RIB_CACHES := 3
 const NO_DROP_KINDS := ["warden", "vault", "brindle", "waking", "mind"]
 
@@ -178,7 +174,8 @@ class Dropper:
 		dry = 0
 
 	static func drop_row(w: int) -> Dictionary:
-		return DROP_BY_WORLD.get(w, DROP)
+		var from_world: Dictionary = Worlds.panel_drop(w)
+		return from_world if not from_world.is_empty() else DROP
 
 	func chance(elite: bool, rib: float, jackpot: bool) -> float:
 		if elite:

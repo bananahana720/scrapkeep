@@ -38,7 +38,7 @@ static func make(id: String, tint := Color.TRANSPARENT) -> Node3D:
 
 func _ready() -> void:
 	child_exiting_tree.connect(_on_child_exiting)
-	for id in Specs.SETS.get(set_id, []):
+	for id in Specs.all_sets().get(set_id, []):
 		var p := Kit.build(id)
 		if has_meta("tint"):
 			p.set_meta("tint", get_meta("tint"))

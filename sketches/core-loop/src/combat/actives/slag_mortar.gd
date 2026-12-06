@@ -41,6 +41,8 @@ func clear() -> void:
 	for z in zones:
 		if is_instance_valid(z.get("ring")):
 			z["ring"].queue_free()
+		if is_instance_valid(z.get("pool_node")):
+			z["pool_node"].queue_free()
 	zones.clear()
 
 
@@ -114,8 +116,10 @@ func _launch(rack, row: Dictionary, bonus: int, scale: float, source_tag: String
 	for enemy in combat.get_tree().get_nodes_in_group("enemy"):
 		if is_instance_valid(enemy) and not enemy.is_dead() and ring.contains(enemy.global_position):
 			combat.deal_proc_hit(enemy, KIND, dmg, enemy.global_position - at, KNOCK, "", source_tag, IMPACT)
+	var pool_node := _spawn_slag_pool(at, r)
 	zones.append({
 		"ring": ring,
+		"pool_node": pool_node,
 		"at": at,
 		"radius": r,
 		"left": ZONE_SECONDS,
@@ -124,6 +128,61 @@ func _launch(rack, row: Dictionary, bonus: int, scale: float, source_tag: String
 		"source": PROC_SOURCE,
 	})
 	return 1
+
+
+static func build_slag_pool_mesh(radius: float) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 20
+	var crust := Color(Palette.CHARCOAL.lerp(Palette.RUST, 0.4), 0.88)
+	var molten := ActiveFx.peak(Color(COLOR.r, COLOR.g, COLOR.b, 0.9))
+	var core := ActiveFx.peak(Color(Palette.AMBER.r, Palette.AMBER.g, Palette.AMBER.b, 0.95))
+	var mid_r := radius * 0.78
+	var inner_r := radius * 0.42
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var d0 := Vector3(cos(a0), 0.0, sin(a0))
+		var d1 := Vector3(cos(a1), 0.0, sin(a1))
+		var rim_h0 := 0.16 if i % 2 == 0 else 0.08
+		var rim_h1 := 0.16 if (i + 1) % 2 == 0 else 0.08
+		st.set_color(core); st.add_vertex(Vector3(0.0, 0.06, 0.0))
+		st.set_color(molten); st.add_vertex(d0 * inner_r + Vector3(0.0, 0.05, 0.0))
+		st.set_color(molten); st.add_vertex(d1 * inner_r + Vector3(0.0, 0.05, 0.0))
+		st.set_color(molten); st.add_vertex(d0 * inner_r + Vector3(0.0, 0.05, 0.0))
+		st.set_color(molten); st.add_vertex(d0 * mid_r + Vector3(0.0, 0.08, 0.0))
+		st.set_color(molten); st.add_vertex(d1 * mid_r + Vector3(0.0, 0.08, 0.0))
+		st.set_color(molten); st.add_vertex(d0 * inner_r + Vector3(0.0, 0.05, 0.0))
+		st.set_color(molten); st.add_vertex(d1 * mid_r + Vector3(0.0, 0.08, 0.0))
+		st.set_color(molten); st.add_vertex(d1 * inner_r + Vector3(0.0, 0.05, 0.0))
+		st.set_color(molten); st.add_vertex(d0 * mid_r + Vector3(0.0, 0.08, 0.0))
+		st.set_color(crust); st.add_vertex(d0 * radius + Vector3(0.0, rim_h0, 0.0))
+		st.set_color(crust); st.add_vertex(d1 * radius + Vector3(0.0, rim_h1, 0.0))
+		st.set_color(molten); st.add_vertex(d0 * mid_r + Vector3(0.0, 0.08, 0.0))
+		st.set_color(crust); st.add_vertex(d1 * radius + Vector3(0.0, rim_h1, 0.0))
+		st.set_color(molten); st.add_vertex(d1 * mid_r + Vector3(0.0, 0.08, 0.0))
+	st.generate_normals()
+	return st.commit()
+
+
+func _spawn_slag_pool(at: Vector3, radius: float) -> MeshInstance3D:
+	if combat == null or not combat.is_inside_tree():
+		return null
+	var node := MeshInstance3D.new()
+	node.name = "SlagMortarPool"
+	node.mesh = build_slag_pool_mesh(radius)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.render_priority = 1
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	combat.add_child(node)
+	node.global_position = at + Vector3.UP * 0.04
+	return node
 
 
 func step(delta: float) -> void:
@@ -157,4 +216,6 @@ func step(delta: float) -> void:
 			kept.append(z)
 		else:
 			ring.queue_free()
+			if is_instance_valid(z.get("pool_node")):
+				z["pool_node"].queue_free()
 	zones = kept

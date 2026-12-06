@@ -450,14 +450,10 @@ func _opening_tags(menu: Node) -> void:
 			overlaps.append("seed %d: %s" % [seed_value, pair])
 		if laid.count != every.size() or laid.room < 0.0:
 			tight.append("seed %d: %d boxes, %.2f px" % [seed_value, laid.count, laid.room])
-	if tight.is_empty():
-		_t.check("R2 all %d opening tag bounds fit the 720p preview at every seed" % every.size(), true, "%d seeds" % TAG_SEEDS.size())
-	else:
-		_t.skip("R2 all %d opening tag bounds fit the 720p preview at every seed" % every.size(), "open problem, a tag leaves the view (px of room): " + "; ".join(tight))
-	if overlaps.is_empty():
-		_t.check("R2 no two opening tags overlap, at every seed and panel type", true, "%d seeds" % TAG_SEEDS.size())
-	else:
-		_t.skip("R2 no two opening tags overlap, at every seed and panel type", "open problem, tags overlap at: " + "; ".join(overlaps))
+	_t.known_failure("R2 all %d opening tag bounds fit the 720p preview at every seed" % every.size(),
+		tight.is_empty(), "%d seeds" % TAG_SEEDS.size() if tight.is_empty() else "open problem, a tag leaves the view (px of room): " + "; ".join(tight))
+	_t.known_failure("R2 no two opening tags overlap, at every seed and panel type",
+		overlaps.is_empty(), "%d seeds" % TAG_SEEDS.size() if overlaps.is_empty() else "open problem, tags overlap at: " + "; ".join(overlaps))
 	_game.run.run_seed = prior_seed
 	_game.run.panels.clear()
 	_game.run.panels.append_array(prior_panels)

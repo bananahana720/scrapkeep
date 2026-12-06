@@ -4,8 +4,11 @@ const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const AmbientHomes := preload("res://src/presentation/ambient_homes.gd")
 const AmbientPool := preload("res://src/presentation/ambient_pool.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const TICK_S := 0.1
+const SPEED_STARTLE_MPS := 18.0
+const SPEED_STARTLE_LEAD_M := 6.0
 const VIEW_END_M := 140.0
 const ROOF_REACH_M := 14.0
 const ROOF_MIN_M := 1.5
@@ -39,6 +42,12 @@ var _fade_now := {}
 var _plan_stage := -1
 var _plan_wait := 0
 var _planner: AmbientHomes.Planner
+var _last_player_speed := 0.0
+var _startle_pulse := {}
+
+
+static func reset_for_tests() -> void:
+	_painted.clear()
 
 
 func setup(context) -> void:
@@ -222,10 +231,18 @@ func _gather() -> Dictionary:
 			var at: Vector3 = g.center if "center" in g else g.global_position
 			telegraphs.append(at)
 			threats.append(at)
+	var player_pos: Vector3 = ctx.player.shown_position()
+	var player_vel: Vector3 = ctx.player.planar_velocity() if ctx.player != null and ctx.player.has_method("planar_velocity") else Vector3.ZERO
+	_last_player_speed = player_vel.length()
+	if _last_player_speed >= SPEED_STARTLE_MPS:
+		threats.append(player_pos)
+		if player_vel.length_squared() > 0.01:
+			threats.append(player_pos + player_vel.normalized() * SPEED_STARTLE_LEAD_M)
 	var ground := _ground
 	return {
-		"player": ctx.player.shown_position(), "threats": threats, "telegraphs": telegraphs,
-		"boss": _latched or ctx.flow.boss_active or not _active, "reduced": EnemyMotion.motion_scale == 0.0,
+		"player": player_pos, "threats": threats, "telegraphs": telegraphs,
+		"boss": _latched or ctx.flow.boss_active or not _active,
+		"reduced": EnemyMotion.motion_scale == 0.0 or MotionPrefs.reduced_motion,
 		"ground": func(x: float, z: float) -> float: return (ground.call(x, z, 0.0) as Vector3).y,
 	}
 
@@ -358,11 +375,22 @@ func _pose(node: Node3D, m: AmbientPool.Member) -> void:
 		_fade_now[m.id] = m.fade
 		for view: GeometryInstance3D in node.get_meta("views"):
 			view.transparency = 1.0 - m.fade
+	var motion_on := EnemyMotion.motion_scale > 0.0 and not MotionPrefs.reduced_motion
+	var startled := m.state == "flee" or m.state == "react"
+	if motion_on and startled:
+		var pulse := minf(1.0, float(_startle_pulse.get(m.id, 0.0)) + 0.16)
+		_startle_pulse[m.id] = pulse
+		var hop := sin(pool.clock * 14.0 + float(m.id)) * 0.08 * pulse * EnemyMotion.motion_scale
+		node.scale = Vector3(1.0 - hop * 0.5, 1.0 + hop, 1.0 - hop * 0.5)
+	else:
+		_startle_pulse.erase(m.id)
+		node.scale = Vector3.ONE
 	var players: Array = node.get_meta("players")
 	if players.is_empty():
 		return
 	var player: AnimationPlayer = players[0]
-	player.speed_scale = m.loop_speed
+	var speed_boost := (1.0 + clampf(_last_player_speed / 36.0, 0.0, 0.45)) if (motion_on and startled) else 1.0
+	player.speed_scale = m.loop_speed * speed_boost
 	if _loop_now.get(m.id, "") != m.loop:
 		_loop_now[m.id] = m.loop
 		var clip := _clip(player, String(AmbientKinds.LOOPS[m.loop]))

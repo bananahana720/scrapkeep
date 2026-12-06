@@ -28,7 +28,9 @@ static func dress_props(parent: Node, keep: Node = null) -> void:
 		var original := view.material_override as StandardMaterial3D
 		if keep != null and keep.is_ancestor_of(view):
 			continue
-		if not view.mesh is PrimitiveMesh or original == null or original.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+		if original == null or original.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED:
+			continue
+		if not view.mesh is PrimitiveMesh and not original.get_meta("greybox_checker", false):
 			continue
 		if original.shading_mode != BaseMaterial3D.SHADING_MODE_PER_PIXEL:
 			continue
@@ -250,6 +252,10 @@ static func build(stage_root: Node3D) -> Node3D:
 
 
 static func hook(ctx) -> void:
+	for row in ctx.stages.DEFS:
+		var stage_id := int(row["stage"])
+		if ctx.terrain.map_for(stage_id) is Spillway:
+			build(ctx.terrain.geometry_root(stage_id))
 	ctx.events.stage_entered.connect(_on_stage_entered.bind(ctx))
 	ctx.terrain.stage_built.connect(_on_stage_built_weak.bind(weakref(ctx)))
 

@@ -8,8 +8,33 @@ const TRIM_DB := {"lift_cage_arrive": -4.0, "zipline_whine": -6.0, "zipline_snap
 	"cave_in_debris": -4.0, "prop_crew_presence": -14.0, "prop_crew_strain": -4.0, "prop_crew_collapse": -3.0}
 const UNIT_SIZE := 12.0
 const MAX_DISTANCE := 80.0
+const WORLD_FOLEY_KINDS := ["valve", "gate", "contraption"]
 
 static var _streams := {}
+
+
+static func reset_for_tests() -> void:
+	_streams.clear()
+
+
+static func world_foley_id(world: int, kind: String) -> String:
+	var w := clampi(world, 1, 3)
+	var k := kind if kind in WORLD_FOLEY_KINDS else "contraption"
+	return "foley_w%d_%s" % [w, k]
+
+
+static func world_foley_stream(world: int, kind: String) -> AudioStreamWAV:
+	var sfx_bank := preload("res://src/presentation/sfx_bank.gd")
+	return sfx_bank.stream(world_foley_id(world, kind))
+
+
+static func play_world_foley(world: int, kind: String, parent: Node, at: Vector3) -> bool:
+	var id := world_foley_id(world, kind)
+	var sfx_bank := preload("res://src/presentation/sfx_bank.gd")
+	var s: AudioStreamWAV = sfx_bank.stream(id)
+	if s == null:
+		return false
+	return play_one_shot_at(parent, at, func(anchor): return spatial_player("Foley_" + id, s, sfx_bus(), sfx_bank.trim_db(id), UNIT_SIZE, MAX_DISTANCE, anchor)) != null
 
 
 static func path(id: String) -> String:

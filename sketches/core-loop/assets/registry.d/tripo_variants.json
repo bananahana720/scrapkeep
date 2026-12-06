@@ -967,6 +967,58 @@
     "note": "Tripo Studio HD Model (H3.1, text to 3D, 45 Pro credits) on Andrew's paid Pro account (Tripo terms 5.2: the outputs belong to the account holder); fitted onto the authored Cannon skeleton and clips by tools/tripo/pilot_fit.py and tools/tripo/pilot_touch.py, skin weights worked out on the new mesh (refit 14 November 2026); one skinned mesh of 8,199 triangles, texture baked to vertex colour; the prompt was typed in Studio and is in the account's history, not in the repository; the counts are in the README's pilot table. sha256 e2e14c86cd76110cc3bab95d2471a0de7b74584785461e5a76fedd95656ffe5b"
    },
    "accepted": true
+  },
+  {
+   "id": "pilot_patch_anim_tripo",
+   "path": "res://assets/models/pilot_patch_anim_tripo.glb",
+   "class": "pilot",
+   "ships": true,
+   "loader": "src/presentation/hero_assets.gd (HIDDEN_PILOTS['line_splicer']) through src/presentation/model_variants.gd (--models=tripo)",
+   "provenance": {
+    "recipe": "tools/tripo/README.md",
+    "note": "Tripo Studio HD Model (H3.1, Geometry & Texture, Private, T-Pose OFF, 55 Pro credits; Studio asset/task id 03f9b659-f023-41c7-b5d8-59813eda9b2c, display name 'stylized possum hacker 3d model') from tools/tripo/prompts/pilot_patch.txt on Andrew's paid Pro account andrewhana720 (Tripo terms 5.2: the outputs belong to the account holder); fitted onto the authored Patch skeleton and 8 clips by tools/tripo/pilot_fit.py (--head-scale 1.35 --neck 0.5 --tris 8200) and tools/tripo/pilot_touch.py (--head 1.0 --fwd 0.57 --tail 0); pilot_pose_check.py measured 1.74% doubled edges in worst clip big_cheer (0.06% heave, < 4% cap); one skinned mesh of 8,200 triangles / 7,766 vertices, texture baked to vertex colour. sha256 d9a8f58d5d732fb9b5b2e015401466e6c831046e083992f28c20d75683552be4"
+   },
+   "accepted": true
+  },
+  {
+   "id": "enemy_bola_thrower_tripo",
+   "path": "res://assets/models/world_one/enemy_bola_thrower_tripo.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/combat/bola_thrower.gd through src/presentation/model_variants.gd (--models=tripo)",
+   "provenance": {
+    "recipe": "tools/tripo/README.md",
+    "note": "Generated in Tripo Studio (Smart Mesh P2.0 + Texture, Private, Candidate 1 of 4; Studio asset/task id ab0c8004-7595-401c-9cae-493cf9c17b4e, display name 'dam-crew bola thrower robot 3d model') from tools/tripo/prompts/enemy_bola_thrower_body.txt on Andrew's paid Pro account andrewhana720 (Tripo terms 5.2: the outputs belong to the account holder); tools/tripo/tripo_swap.py replaced BolaThrowerBody only (--yaw 90 --fit fill --max-tris 2390 --bright match) keeping authored BolaLoop tell intact, then finished by tools/tripo/tripo_finish.py (UV2 polish bake, 3,990 total tris); no texture ships. sha256 74f3a344aafaa8db97d02b3a2785e16b81283f43a91e68bf48afb5f6f0c95552"
+   },
+   "accepted": true
+  },
+  {
+   "id": "enemy_mag_trapper_tripo",
+   "path": "res://assets/models/world_one/enemy_mag_trapper_tripo.glb",
+   "class": "enemy",
+   "ships": true,
+   "loader": "src/combat/mag_trapper.gd through src/presentation/model_variants.gd (--models=tripo)",
+   "exception": {
+    "draws": 6
+   },
+   "exception_why": "mag trapper test ceiling 6 draws (independent top disc adds two surfaces), as enemy_mag_trapper.glb",
+   "provenance": {
+    "recipe": "tools/tripo/README.md",
+    "note": "Generated in Tripo Studio (Smart Mesh P2.0 + Texture, Private, Candidate 4 of 4; Studio asset/task id e6992b56-840f-43a7-8d06-9ee9b032415b, display name 'magnet trapper robot cart 3d model') from tools/tripo/prompts/enemy_mag_trapper_body.txt on Andrew's paid Pro account andrewhana720 (Tripo terms 5.2: the outputs belong to the account holder); tools/tripo/tripo_swap.py replaced the rear MagTrapperBody chassis only (--region -1.4,-0.9,-1.2,1.4,0.82,1.95 --yaw 90 --fit fill --max-tris 4400 --bright match) keeping the authored front wheeled cart tray and MagDiscs/MagTopDisc tells unobstructed, then finished by tools/tripo/tripo_finish.py (--lift MagTrapperBody=1.35, 4,976 total tris); no texture ships. sha256 13762c7df8607860a07bf5a68b11811f222593cd5ce43da8ac81a0737d5ab585"
+   },
+   "accepted": true
+  },
+  {
+   "id": "foreman_kindness_pillar_tripo",
+   "path": "res://assets/models/props/foreman_kindness_pillar_tripo.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/stake_devices.gd (_build_kindness when kind == 'healing_ward') through src/presentation/model_variants.gd (--models=tripo)",
+   "provenance": {
+    "recipe": "tools/tripo/README.md",
+    "note": "Generated in Tripo Studio (Smart Mesh P2.0 + Texture, Private, Candidate 2 of 4; Studio asset/task id 5a8a7a44-880e-4fc1-9fc2-d97246f5c4ea, display name 'octagonal shrine pillar 3d model') from tools/tripo/prompts/foreman_kindness_pillar.txt on Andrew's paid Pro account andrewhana720 (Tripo terms 5.2: the outputs belong to the account holder); fitted to authored foreman_kindness_pillar.glb (KindnessBody, 2.98 m height) by tools/tripo/tripo_fit.py (--yaw 0 --fit height --max-tris 1900 --name KindnessBody) and finished by tools/tripo/tripo_finish.py (UV2 polish bake, 1,900 tris, 956 verts, 1 draw); no texture ships. sha256 0fb8c3a14096e02ed2c49207dff803cfcd4000c79420f0e544da3f1ac8b9acd2"
+   },
+   "accepted": true
   }
  ]
 }

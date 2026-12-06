@@ -367,8 +367,19 @@ static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Cal
 			piece.mesh = box
 			piece.material_override = BakeLook.unbaked(material)
 			piece.position = out * 0.4 + Vector3.UP * 0.6
-		node._pieces.append({"node": piece, "velocity": _throw(node.style, out, throw), "spin": out.cross(Vector3.UP) * 6.0, "turn": piece.basis})
+		node._pieces.append({"node": piece, "velocity": _throw(node.style, out, throw), "spin": _spin_for(node.style, out), "turn": piece.basis})
 	return node
+
+
+static func _spin_for(death_style: String, out: Vector3) -> Vector3:
+	match death_style:
+		"collapse":
+			return out.cross(Vector3.UP) * 3.8 + Vector3(0.0, 1.2, 0.0)
+		"spin_down":
+			return Vector3(0.0, 9.5, 0.0) + out.cross(Vector3.UP) * 4.0
+		"pop":
+			return out.cross(Vector3.UP) * 8.5 + Vector3(0.0, 3.0, 0.0)
+	return out.cross(Vector3.UP) * 6.0
 
 
 static func _parts_of(enemy: Node3D) -> Array:

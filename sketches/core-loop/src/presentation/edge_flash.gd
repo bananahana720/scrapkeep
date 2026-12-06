@@ -5,6 +5,7 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 
 const BAND := 0.16
+const ACCENT_BAND := 0.11
 const SIDE_FLOOR := 0.15
 const NOTCH_S := 0.4
 const NOTCH_WIDE := UiTokens.GAP_XXXL
@@ -15,6 +16,7 @@ var direction := Vector2.ZERO
 var color := Color.RED
 var alpha := 0.0
 var flash_scale := 1.0
+var _band := BAND
 var _peak := 0.0
 var _left := 0.0
 var _life := 0.4
@@ -30,12 +32,39 @@ func _init() -> void:
 func flash(toward: Vector2, tint: Color, strength: float, seconds: float) -> void:
 	direction = toward.normalized() if toward.length() > 0.01 else Vector2.ZERO
 	color = tint
+	_band = BAND
 	_peak = clampf(strength * minf(flash_scale, FlashGuard.info(1.0)), 0.0, 1.0)
 	_life = maxf(0.05, seconds)
 	_left = _life
 	alpha = _peak
 	_notch_left = NOTCH_S if direction != Vector2.ZERO else 0.0
 	queue_redraw()
+
+
+func pulse_rim(tint: Color, strength: float, seconds: float, band := ACCENT_BAND) -> void:
+	var next_peak := clampf(strength * minf(flash_scale, FlashGuard.info(1.0)), 0.0, 1.0)
+	if next_peak <= 0.001:
+		return
+	if _left > 0.0 and _notch_left > 0.0 and _peak >= next_peak:
+		return
+	direction = Vector2.ZERO
+	color = tint
+	_band = clampf(band, 0.04, BAND)
+	_peak = next_peak
+	_life = maxf(0.05, seconds)
+	_left = _life
+	alpha = _peak
+	_notch_left = 0.0
+	queue_redraw()
+
+
+func band_fraction() -> float:
+	return _band
+
+
+func center_clear_rect() -> Rect2:
+	var band := minf(size.x, size.y) * _band
+	return Rect2(Vector2(band, band), Vector2(maxf(0.0, size.x - band * 2.0), maxf(0.0, size.y - band * 2.0)))
 
 
 func notch_shown() -> bool:
@@ -88,7 +117,7 @@ func _draw() -> void:
 func _draw_bands() -> void:
 	var w := size.x
 	var h := size.y
-	var band := minf(w, h) * BAND
+	var band := minf(w, h) * _band
 	var clear := Color(color, 0.0)
 	var edges := [
 		[Vector2.LEFT, [Vector2(0, 0), Vector2(band, 0), Vector2(band, h), Vector2(0, h)], [1, 0, 0, 1]],

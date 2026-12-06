@@ -70,16 +70,17 @@ const KEYED_SOUNDS := ["panel_note", "panel_jackpot", "line_claw_drag", "armor_r
 	"rivet_line_punch", "rivet_line_arrive",
 	"grapple_clink", "grapple_release", "pylon_plant", "beacon_hum", 
 	"enemy_arrive", "element_resolved", "ice_form", "vault_rise", "synergy_hit",
-	"sable_arpeggio", "rivet_hihat_roll", "kest_low_thump", "tarn_latch_tear", "tally_balance_due", "cannon_recall", "sable_ready", "rivet_ready", "kest_ready", "tarn_ready", "tally_ready", "cannon_ready",
-	"sable_break", "rivet_break", "kest_break", "tarn_break", "tally_break", "cannon_break", "fleet_motif", "reactor_erupt", "swarm_buzz", "swarm_lock",
-	"swarm_scatter", "mind_sable", "mind_rivet", "mind_kest", "mind_tarn", "mind_tally", "mind_cannon", "hold_pit", "hold_bola", "hold_tether", "hold_net",
+	"sable_arpeggio", "rivet_hihat_roll", "kest_low_thump", "tarn_latch_tear", "tally_balance_due", "cannon_recall", "patch_splice_snap", "sable_ready", "rivet_ready", "kest_ready", "tarn_ready", "tally_ready", "cannon_ready", "patch_ready",
+	"sable_break", "rivet_break", "kest_break", "tarn_break", "tally_break", "cannon_break", "patch_break", "fleet_motif", "reactor_erupt", "swarm_buzz", "swarm_lock",
+	"swarm_scatter", "mind_sable", "mind_rivet", "mind_kest", "mind_tarn", "mind_tally", "mind_cannon", "mind_patch", "hold_pit", "hold_bola", "hold_tether", "hold_net",
 	"hold_riser", "callout_chime", "shop_bell", "rarity_tick", "rarity_bell", "rung_coil", "reveal_clank", "ceremony_build",
 	"ceremony_resolve", "line_bite", "smash_crack", "achievement_chime", "rescue_fanfare",
 	"bet_clunk", "bet_crack", "bet_refusal", "sunken_bell", "ally_hum_sable", "ally_hum_rivet", "ally_hum_kest",
-	"ally_wake", "fight_arm_stamp", "near_miss_whip_sable", "near_miss_whip_rivet", "near_miss_whip_kest",
+	"ally_wake", "fight_arm_stamp", "near_miss_whip_sable", "near_miss_whip_rivet", "near_miss_whip_kest", "near_miss_whip_patch",
 	"drop_landing", "return_launch_arpeggio", "crater_hold", "shell_spring",
 	"core_slam", "ultimate_land", "kest_demo_knock", "rivet_skid_plate",
-	"active_cutting_torch",
+	"active_cutting_torch", "active_magnet_sling", "bat_return_clang",
+	"foley_w3_valve", "foley_w3_gate", "foley_w3_contraption",
 	"sluice_siren_two_tone", "ride_cable_clink", "steam_whistle_rise", "reactor_vent_sine_plume",
 	"lounge_flip", "bay_bell_ring", "marble_tick_ladder", "bay_lounge_in", "menu_move", "menu_confirm", "menu_back",
 	"ultimate_ready", "found_twinkle", "beacon_open_chime", "callout_warden_chime",
@@ -87,9 +88,9 @@ const KEYED_SOUNDS := ["panel_note", "panel_jackpot", "line_claw_drag", "armor_r
 	"fleet_anvil_brass_drop", "steam_whistle_percussion_drop", "ancient_family_drop", "companion_chirp_escape",
 	"kest_falling_triad", "kest_muffled_thump", "line_load", "motif_accumulate", "motif_line", "motif_stinger",
 	"pin_double_thwack", "rebound_spring_snap", "sable_root_fifth", "rivet_snare_flam",
-	"motif_accumulate_sable", "motif_accumulate_rivet", "motif_accumulate_kest", "motif_accumulate_tarn", "motif_accumulate_tally", "motif_accumulate_cannon",
-	"motif_line_sable", "motif_line_rivet", "motif_line_kest", "motif_line_tarn", "motif_line_tally", "motif_line_cannon",
-	"motif_stinger_sable", "motif_stinger_rivet", "motif_stinger_kest", "motif_stinger_tarn", "motif_stinger_tally", "motif_stinger_cannon",
+	"motif_accumulate_sable", "motif_accumulate_rivet", "motif_accumulate_kest", "motif_accumulate_tarn", "motif_accumulate_tally", "motif_accumulate_cannon", "motif_accumulate_patch",
+	"motif_line_sable", "motif_line_rivet", "motif_line_kest", "motif_line_tarn", "motif_line_tally", "motif_line_cannon", "motif_line_patch",
+	"motif_stinger_sable", "motif_stinger_rivet", "motif_stinger_kest", "motif_stinger_tarn", "motif_stinger_tally", "motif_stinger_cannon", "motif_stinger_patch",
 	"plate_tally", "clip_tally", "stroke_tally", "settle_tally",
 	"kindness_chime", "sluice_valve_warning", "quick_sync_horn",
 	"cadence_tarn_window", "cadence_cannon_lock", "site_flip",
@@ -111,7 +112,7 @@ const TRIM_DB := {
 	"music_pressure": -9.0,
 	"stinger_unseal": -3.0, "class_up": -3.0, "clank": -6.0, "scrap_rip": -4.0, "threat_up": -6.0,
 	"core_socket": -3.0, "synergy_fanfare": 0.0, "found_chime": -6.0, "achievement_chime": -6.0, "rescue_fanfare": -3.0, "element_resolved": -8.0,
-	"ice_form": -7.0, "zap_hum": -8.0, "shatter": -5.0, "warden_theme_in": -6.0, "class_down": -6.0,
+	"ice_form": -7.0, "zap_hum": -8.0, "shatter": -5.0, "slag_sizzle": -6.0, "armor_crack": -5.0, "bat_return_clang": -4.0, "warden_theme_in": -6.0, "class_down": -6.0,
 	"boss_arena_in": -3.0, "boss_phase": -4.0, "boss_telegraph": -4.0, "ratchet_cue": -4.0, "boss_weak_hit": -7.0,
 	"stinger_boss_defeated": -1.0,
 	"womp": -8.0, "build_riser": -4.0, "stage_fade": -12.0,
@@ -123,14 +124,14 @@ const TRIM_DB := {
 	"warn_tether": -7.0, "warn_flap": -7.0, "warn_reel": -7.0,
 	"flank_call": -6.0, "boil_rumble": -5.0,
 	"breach_crack": -4.0,
-	"sable_arpeggio": -3.0, "rivet_hihat_roll": -3.0, "kest_low_thump": -2.0, "tarn_latch_tear": -3.0, "tally_balance_due": -3.0, "cannon_recall": -3.0,
-	"sable_ready": -5.0, "rivet_ready": -5.0, "kest_ready": -4.0, "tarn_ready": -5.0, "tally_ready": -5.0, "cannon_ready": -5.0,
-	"sable_break": -3.0, "rivet_break": -3.0, "kest_break": -3.0, "tarn_break": -3.0, "tally_break": -3.0, "cannon_break": -3.0,
+	"sable_arpeggio": -3.0, "rivet_hihat_roll": -3.0, "kest_low_thump": -2.0, "tarn_latch_tear": -3.0, "tally_balance_due": -3.0, "cannon_recall": -3.0, "patch_splice_snap": -3.0,
+	"sable_ready": -5.0, "rivet_ready": -5.0, "kest_ready": -4.0, "tarn_ready": -5.0, "tally_ready": -5.0, "cannon_ready": -5.0, "patch_ready": -5.0,
+	"sable_break": -3.0, "rivet_break": -3.0, "kest_break": -3.0, "tarn_break": -3.0, "tally_break": -3.0, "cannon_break": -3.0, "patch_break": -3.0,
 	"fleet_motif": -4.0, "reactor_tick": -6.0, "reactor_erupt": -2.0, "swarm_buzz": -9.0, "swarm_lock": -6.0, "swarm_scatter": -8.0,
-	"mind_sable": -5.0, "mind_rivet": -5.0, "mind_kest": -5.0, "mind_tarn": -5.0, "mind_tally": -5.0, "mind_cannon": -5.0,
+	"mind_sable": -5.0, "mind_rivet": -5.0, "mind_kest": -5.0, "mind_tarn": -5.0, "mind_tally": -5.0, "mind_cannon": -5.0, "mind_patch": -5.0,
 	"fleet_anvil": -3.0, "boiler_burst": -3.0,
-	"mind_wrong_sable": -5.0, "mind_wrong_rivet": -5.0, "mind_wrong_kest": -5.0, "mind_wrong_tarn": -5.0, "mind_wrong_tally": -5.0, "mind_wrong_cannon": -5.0,
-	"active_glass_lance": -7.0,
+	"mind_wrong_sable": -5.0, "mind_wrong_rivet": -5.0, "mind_wrong_kest": -5.0, "mind_wrong_tarn": -5.0, "mind_wrong_tally": -5.0, "mind_wrong_cannon": -5.0, "mind_wrong_patch": -5.0,
+	"active_glass_lance": -7.0, "active_magnet_sling": -7.0, "active_slag_mortar": -6.0,
 	"hold_pit": -13.0, "hold_bola": -14.5, "hold_tether": -13.0, "hold_net": -9.0, "hold_riser": -9.0, "tenacity_choke": -4.0,
 	"callout_chime": -8.0, "shop_bell": -6.0, "bench_clank": -7.0, "babble": -8.0,
 	"near_whoosh": -6.0, "crit_ping": -5.0, "kest_kick_thump": 0.0,
@@ -141,10 +142,10 @@ const TRIM_DB := {
 	"sunken_bell": -6.0, "ally_hum_sable": -14.0, "ally_hum_rivet": -14.0, "ally_hum_kest": -14.0,
 	"ally_wake": -6.0, "fight_arm_stamp": -4.0,
 	"near_miss_whip_sable": -6.0, "near_miss_whip_rivet": -6.0, "near_miss_whip_kest": -6.0,
-	"near_miss_whip_tarn": -6.0, "near_miss_whip_tally": -6.0, "near_miss_whip_cannon": -6.0,
+	"near_miss_whip_tarn": -6.0, "near_miss_whip_tally": -6.0, "near_miss_whip_cannon": -6.0, "near_miss_whip_patch": -6.0,
 	"pickup_fountain": -8.0, "synergy_fired": -6.0, "evolution_fired": -5.0, "lore_found": -10.0,
 	"pilot_unlocked": -9.0, "pilot_unlocked_sable": -9.0, "pilot_unlocked_rivet": -9.0, "pilot_unlocked_kest": -9.0,
-	"pilot_unlocked_tarn": -9.0, "pilot_unlocked_tally": -9.0, "pilot_unlocked_cannon": -9.0,
+	"pilot_unlocked_tarn": -9.0, "pilot_unlocked_tally": -9.0, "pilot_unlocked_cannon": -9.0, "pilot_unlocked_patch": -9.0,
 	"kill_chain_tier": 0.0, "chain_crash": -12.0, "drop_landing": -3.0, "door_tick": -9.0,
 	"return_launch_arpeggio": -4.0, "lift_hiss": -9.0, "crater_hold": -12.0,
 	"arena_lock_slam": -2.0, "arena_wave_whistle": -6.0, "arena_unlock_bells": -4.0, "warden_gate_pip": -7.0,
@@ -218,6 +219,9 @@ const TRIM_DB := {
 	"cadence_cannon_lock": -7.0, "cadence_cannon_rail": -4.0, "cadence_cannon_barrage": -5.0,
 	"rail_rise": -10.0, "rail_sink": -11.0,
 	"site_flip": -7.0,
+	"foley_w1_valve": -6.0, "foley_w1_gate": -5.0, "foley_w1_contraption": -7.0,
+	"foley_w2_valve": -6.0, "foley_w2_gate": -5.0, "foley_w2_contraption": -7.0,
+	"foley_w3_valve": -6.0, "foley_w3_gate": -5.0, "foley_w3_contraption": -7.0,
 }
 const BREAK_PHRASES := [
 	{"notes": ["D4", "F4", "A4", "D5"], "gaps": [0.16, 0.16, 0.16], "chord_gap": 0.3},
@@ -463,8 +467,57 @@ static func pilot_quote_id(class_id: String) -> String:
 	return PILOT_QUOTE + class_id
 
 
+const EXTRA_MOTIFS := {
+	"patch": {"family": "class", "cells": [[0, 65, 1], [1, 69, 1], [2, 67, 1], [3, 72, 1], [4, 74, 2]], "voice": "clav", "band": "mallet", "band_octave": 12},
+}
+const EXTRA_CALLERS := {
+	"patch": {"motif": "patch", "voice": "clav", "lift": 12, "pace": 0.9, "bend": 1.2, "mouth": 1.25, "drop": -12, "db": 2.5},
+}
+const PILOT_ALIASES := {"line_splicer": "patch"}
+
+
+static func reset_for_tests() -> void:
+	unknown_callers.clear()
+	_shift = 0
+	_theme = 0
+	bake_cancel = false
+
+
+static func _pilot_key(class_id: String) -> String:
+	return String(PILOT_ALIASES.get(class_id, class_id))
+
+
+static func _motif_row(id: String) -> Dictionary:
+	var key := _pilot_key(id)
+	if EXTRA_MOTIFS.has(key):
+		return EXTRA_MOTIFS[key]
+	return Harmony.motif_or_first(key)
+
+
+static func _motif_cells(id: String) -> Array:
+	var key := _pilot_key(id)
+	if EXTRA_MOTIFS.has(key):
+		return EXTRA_MOTIFS[key].get("cells", [])
+	return Harmony.motif(key).get("cells", [])
+
+
+static func _mind_quote_cells(class_id: String) -> Array:
+	var key := _pilot_key(class_id)
+	if not EXTRA_MOTIFS.has(key):
+		return Harmony.mind_quote(key)
+	var cells: Array = EXTRA_MOTIFS[key].get("cells", [])
+	if cells.is_empty():
+		return []
+	var pivot: int = int(cells[0][1])
+	var quote: Array = []
+	for cell in cells:
+		quote.append([cell[0], 2 * pivot - int(cell[1]), cell[2]])
+	quote[quote.size() - 1][1] -= 1
+	return quote
+
+
 static func pilot_quote_score(class_id: String) -> Array:
-	var cells: Array = Harmony.motif_or_first(class_id)["cells"]
+	var cells: Array = _motif_row(class_id)["cells"]
 	var top := 0
 	for cell in cells:
 		top = maxi(top, int(cell[1]))
@@ -481,9 +534,10 @@ static func pilot_quote_score(class_id: String) -> Array:
 
 
 static func whip_notes(class_id: String) -> Array:
-	var row := Harmony.motif_or_first(class_id)
+	var key := _pilot_key(class_id)
+	var row := _motif_row(key)
 	var cells: Array = row["cells"]
-	return [String(row["voice"]), int(cells[0][1]) + 12, int(cells[WHIP_SECOND.get(class_id, 1)][1]) + 12]
+	return [String(row["voice"]), int(cells[0][1]) + 12, int(cells[WHIP_SECOND.get(key, 1)][1]) + 12]
 
 
 const SFX_DIR := "res://assets/audio/"
@@ -952,6 +1006,12 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _zap_hum()
 		"shatter":
 			return _shatter()
+		"slag_sizzle":
+			return _slag_sizzle()
+		"armor_crack":
+			return _armor_crack()
+		"bat_return_clang":
+			return _bat_return_clang()
 		"destructible_wood", "destructible_scrap", "destructible_masonry", "destructible_steel":
 			return _destructible(id.trim_prefix("destructible_"))
 		"chunk_low":
@@ -1040,9 +1100,11 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _tally_release()
 		"cannon_recall":
 			return _cannon_release()
-		"sable_ready", "rivet_ready", "kest_ready", "tarn_ready", "tally_ready", "cannon_ready":
+		"patch_splice_snap":
+			return _patch_release()
+		"sable_ready", "rivet_ready", "kest_ready", "tarn_ready", "tally_ready", "cannon_ready", "patch_ready":
 			return _ready_pulse(id.get_slice("_", 0))
-		"sable_break", "rivet_break", "kest_break", "tarn_break", "tally_break", "cannon_break":
+		"sable_break", "rivet_break", "kest_break", "tarn_break", "tally_break", "cannon_break", "patch_break":
 			return _break_free(id.get_slice("_", 0))
 		"fleet_motif":
 			return _fleet_motif()
@@ -1056,9 +1118,9 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _swarm_lock()
 		"swarm_scatter":
 			return _swarm_scatter()
-		"mind_sable", "mind_rivet", "mind_kest", "mind_tarn", "mind_tally", "mind_cannon":
+		"mind_sable", "mind_rivet", "mind_kest", "mind_tarn", "mind_tally", "mind_cannon", "mind_patch":
 			return _mind_quote(id.get_slice("_", 1))
-		"mind_wrong_sable", "mind_wrong_rivet", "mind_wrong_kest", "mind_wrong_tarn", "mind_wrong_tally", "mind_wrong_cannon":
+		"mind_wrong_sable", "mind_wrong_rivet", "mind_wrong_kest", "mind_wrong_tarn", "mind_wrong_tally", "mind_wrong_cannon", "mind_wrong_patch":
 			return _mind_wrong(id.get_slice("_", 2))
 		"fleet_anvil":
 			return _fleet_anvil()
@@ -1066,6 +1128,10 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _boiler_burst()
 		"active_glass_lance":
 			return _glass_lance()
+		"active_magnet_sling":
+			return _magnet_sling()
+		"active_slag_mortar":
+			return _slag_mortar()
 		"hold_pit", "hold_bola", "hold_tether", "hold_net", "hold_riser":
 			return hold(id.get_slice("_", 1), Synth.score_step * Harmony.STEPS_PER_BEAT * 2)
 		"tenacity_choke":
@@ -1112,7 +1178,7 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _ally_wake()
 		"fight_arm_stamp":
 			return _fight_arm_stamp()
-		"near_miss_whip_sable", "near_miss_whip_rivet", "near_miss_whip_kest", "near_miss_whip_tarn", "near_miss_whip_tally", "near_miss_whip_cannon":
+		"near_miss_whip_sable", "near_miss_whip_rivet", "near_miss_whip_kest", "near_miss_whip_tarn", "near_miss_whip_tally", "near_miss_whip_cannon", "near_miss_whip_patch":
 			return _near_miss_whip(id.get_slice("_", 3))
 		"pickup_fountain":
 			return _pickup_fountain()
@@ -1124,7 +1190,7 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _lore_found()
 		"pilot_unlocked":
 			return _pilot_unlocked("sable")
-		"pilot_unlocked_sable", "pilot_unlocked_rivet", "pilot_unlocked_kest", "pilot_unlocked_tarn", "pilot_unlocked_tally", "pilot_unlocked_cannon":
+		"pilot_unlocked_sable", "pilot_unlocked_rivet", "pilot_unlocked_kest", "pilot_unlocked_tarn", "pilot_unlocked_tally", "pilot_unlocked_cannon", "pilot_unlocked_patch":
 			return _pilot_unlocked(id.get_slice("_", 2))
 		"kill_chain_tier":
 			return _kill_chain_tier()
@@ -1240,6 +1306,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _beacon_open_chime()
 		"callout_warden_chime":
 			return _callout_warden_chime()
+		"foley_w1_valve", "foley_w1_gate", "foley_w1_contraption", "foley_w2_valve", "foley_w2_gate", "foley_w2_contraption", "foley_w3_valve", "foley_w3_gate", "foley_w3_contraption":
+			return _world_foley_recipe(id)
 	var cadence := _cadence_rail_flip(id)
 	if not cadence.is_empty():
 		return cadence
@@ -1756,7 +1824,7 @@ static func _ice() -> PackedFloat32Array:
 
 
 static func _zap_hum() -> PackedFloat32Array:
-	var n := Synth.seconds(0.6)
+	var n := Synth.seconds(0.56)
 	var buf := Synth.buffer(n)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 404
@@ -1766,9 +1834,50 @@ static func _zap_hum() -> PackedFloat32Array:
 		var t := i * Synth.INV_RATE
 		phase = fposmod(phase + _hz(45) * Synth.INV_RATE, 1.0)
 		low += ((2.0 * phase - 1.0) - low) * 0.25
-		var crackle := rng.randf_range(-1.0, 1.0) if rng.randf() < 0.02 else 0.0
-		buf[i] = (low * (0.6 + 0.4 * sin(TAU * 60.0 * t)) + crackle * 0.8) * minf(1.0, t * 80.0) * exp(-t * 4.0)
-	return Synth.declick(buf, 16, 600)
+		var crackle := rng.randf_range(-1.0, 1.0) if rng.randf() < 0.03 else 0.0
+		buf[i] = (low * (0.6 + 0.4 * sin(TAU * 60.0 * t)) + crackle * 0.85) * minf(1.0, t * 140.0) * exp(-t * 4.4)
+	return _mix([
+		[_noise(0.032, 5400.0, 2200.0, 95.0, 0.0005), 0, 1.0],
+		[_fm_sweep(0.09, 2400.0, 620.0, 3.6, 26.0), 0, 0.85],
+		[Synth.declick(buf, 8, 500), Synth.seconds(0.012), 0.72],
+	])
+
+
+static func _slag_sizzle() -> PackedFloat32Array:
+	var n := Synth.seconds(0.62)
+	var sizzle := _noise(0.62, 4200.0, 6000.0, 2.8, 0.004)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 918
+	for i in n:
+		var t := i * Synth.INV_RATE
+		var bubble := 0.62 + 0.38 * sin(TAU * 19.0 * t + 1.4 * sin(TAU * 6.5 * t))
+		var spit := 1.45 if rng.randf() < 0.006 else 1.0
+		sizzle[i] *= bubble * spit
+	return _mix([
+		[sizzle, 0, 0.92],
+		[_noise(0.42, 1400.0, 480.0, 4.5, 0.01), 0, 0.52],
+		[_tone(0.36, 108.0, 58.0, "saw_dark", 6.5), 0, 0.48],
+	], true)
+
+
+static func _armor_crack() -> PackedFloat32Array:
+	return _mix([
+		[_noise(0.04, 3400.0, 1100.0, 75.0, 0.0005), 0, 0.95],
+		[_tone(0.14, 155.0, 62.0, "sine", 22.0), 0, 0.9],
+		[_fm(0.24, _hz(57), 2.76, 4.2, 15.0, -3.0), Synth.seconds(0.01), 0.88],
+		[_fm(0.18, _hz(64), 1.41, 2.8, 19.0), Synth.seconds(0.045), 0.62],
+		[_noise(0.12, 2200.0, 750.0, 24.0, 0.002), Synth.seconds(0.06), 0.45],
+	], true)
+
+
+static func _bat_return_clang() -> PackedFloat32Array:
+	return _mix([
+		[_noise(0.022, 5800.0, 2600.0, 140.0, 0.0005), 0, 0.9],
+		[_tone(0.075, 220.0, 110.0, "sine", 36.0), 0, 0.68],
+		[_fm(0.36, _hz(86), 1.41, 3.2, 9.5, 2.0), 0, 1.0],
+		[_fm(0.3, _hz(93), 2.76, 2.2, 11.5), Synth.seconds(0.008), 0.72],
+		[_fm(0.24, _hz(98), 3.92, 1.4, 14.0), Synth.seconds(0.018), 0.46],
+	])
 
 
 static func _destructible(family: String) -> PackedFloat32Array:
@@ -1864,8 +1973,12 @@ static func _threat_whoosh() -> PackedFloat32Array:
 
 
 static func _threat_whistle() -> PackedFloat32Array:
-	return _mix([[_tone(0.1, 110.0, 50.0, "sine", 28.0), 0, 1.0], [_noise(0.06, 900.0, 300.0, 40.0), 0, 0.5],
-		[_tone(0.65, _hz(82), _hz(75), "sine", 1.2), Synth.seconds(0.08), 0.8], [_noise(0.65, 2200.0, 1300.0, 2.5, 0.05), Synth.seconds(0.08), 0.15]])
+	return _mix([
+		[_tone(0.09, 125.0, 52.0, "sine", 30.0), 0, 0.92],
+		[_noise(0.055, 1100.0, 360.0, 42.0), 0, 0.45],
+		[_tone(0.64, _hz(88), _hz(74), "sine", 1.35), Synth.seconds(0.065), 0.88],
+		[_noise(0.62, 2600.0, 1150.0, 2.4, 0.045), Synth.seconds(0.065), 0.22],
+	])
 
 
 const THREAT_HUM_HOLD := 3.0
@@ -1961,7 +2074,7 @@ static func _boil_rumble() -> PackedFloat32Array:
 
 static func _motif_score(id: String, at: int, instrument: String, gain: float, octave := 0) -> Array:
 	var score: Array = []
-	for cell in Harmony.motif(id).get("cells", []):
+	for cell in _motif_cells(id):
 		score.append([at + int(cell[0]), int(cell[1]) + octave, int(cell[2]), instrument, gain])
 	return score
 
@@ -2071,9 +2184,22 @@ static func _cannon_release() -> PackedFloat32Array:
 	return _mix(parts)
 
 
+static func _patch_release() -> PackedFloat32Array:
+	var step := Synth.score_step
+	var score := _motif_score("patch", 0, "clav", 0.82)
+	score.append_array(_motif_score("patch", 0, "mallet", 0.42, 12))
+	score.append_array([[4, 50, 6, "fbass", 0.65], [4, 0, 2, "kick", 0.55]])
+	var parts: Array = [[Synth.render_score(score, 0.9), 0, 1.0]]
+	parts.append([_noise(0.018, 4600.0, 2600.0, 190.0, 0.001), int(0.5 * step), 0.55])
+	parts.append([_noise(0.018, 5200.0, 3000.0, 190.0, 0.001), int(2.5 * step), 0.6])
+	parts.append([_fm(0.28, _hz(74), 2.5, 3.2, 13.0, 5.0), int(4 * step), 0.72])
+	return _mix(parts)
+
+
 static func _ready_pulse(id: String) -> PackedFloat32Array:
-	var first: int = int(Harmony.motif_or_first(id)["cells"][0][1])
-	match id:
+	var key := _pilot_key(id)
+	var first: int = int(_motif_row(key)["cells"][0][1])
+	match key:
 		"rivet":
 			return _mix([[Synth.drum("hat"), 0, 0.8], [_cut(_n("clav", first + 12), 0.08), 0, 0.7]])
 		"kest":
@@ -2084,18 +2210,28 @@ static func _ready_pulse(id: String) -> PackedFloat32Array:
 			return _mix([[Synth.drum("clap"), 0, 0.6], [_cut(_n("keys", first + 12), 0.1), 0, 0.8]])
 		"cannon":
 			return _mix([[Synth.drum("ride"), 0, 0.5], [_cut(_n("chime", first + 12), 0.12), 0, 0.9]])
+		"patch":
+			return _mix([
+				[_noise(0.014, 4800.0, 2800.0, 210.0, 0.001), 0, 0.62],
+				[_cut(_n("clav", first + 12), 0.09), 0, 0.78],
+				[_fm(0.13, _hz(first + 19), 2.5, 1.8, 28.0, 2.0), Synth.seconds(0.032), 0.76],
+			])
 	return _mix([[_cut(_n("mallet", first + 12), 0.12), 0, 1.0], [_cut(_n("bell", first + 24), 0.12), 0, 0.3]])
 
 
 static func _break_free(id: String) -> PackedFloat32Array:
-	var row := Harmony.motif_or_first(id)
+	var key := _pilot_key(id)
+	var row := _motif_row(key)
 	var cells: Array = row["cells"]
 	var a: int = int(cells[0][1]) + 12
-	var b: int = int(cells[cells.size() - 1][1] if id in ["rivet", "tarn", "tally"] else cells[1][1]) + 12
+	var b: int = int(cells[cells.size() - 1][1] if key in ["rivet", "tarn", "tally", "patch"] else cells[1][1]) + 12
 	var voice: String = row["voice"]
 	var gap := Synth.score_step
-	return _mix([[_noise(0.18, 5200.0, 2600.0, 14.0, 0.001), 0, 0.55], [_cut(_n(voice, a), 0.2), 0, 0.85],
-		[_cut(_n(voice, b), 0.35), gap, 0.9], [_cut(_n("bell", b + 12), 0.4), gap, 0.3]])
+	var parts: Array = [[_noise(0.18, 5200.0, 2600.0, 14.0, 0.001), 0, 0.55], [_cut(_n(voice, a), 0.2), 0, 0.85],
+		[_cut(_n(voice, b), 0.35), gap, 0.9], [_cut(_n("bell", b + 12), 0.4), gap, 0.3]]
+	if key == "patch":
+		parts.append([_fm(0.22, _hz(b + 5), 2.5, 2.6, 18.0, 4.0), Synth.seconds(0.03), 0.65])
+	return _mix(parts)
 
 
 static func _fleet_motif() -> PackedFloat32Array:
@@ -2133,13 +2269,13 @@ static func _swarm_scatter() -> PackedFloat32Array:
 
 static func _mind_quote(class_id: String) -> PackedFloat32Array:
 	var score: Array = []
-	for cell in Harmony.mind_quote(class_id):
+	for cell in _mind_quote_cells(class_id):
 		score.append([int(cell[0]), int(cell[1]) + 12, int(cell[2]) + 2, "chime", 0.7])
 	return Synth.render_score(score, 2.4)
 
 
 static func _mind_wrong(class_id: String) -> PackedFloat32Array:
-	var quote: Array = Harmony.mind_quote(class_id)
+	var quote: Array = _mind_quote_cells(class_id)
 	var wrong: int = (int(quote[-1][1]) if not quote.is_empty() else 61) + 12
 	return _mix([[_cut(_n("bell", wrong), 1.6), 0, 0.8], [_fm(1.6, _hz(wrong - 6), 1.0, 0.4, 1.6, -1.0), 0, 0.5],
 		[_tone(1.2, _hz(wrong - 18), _hz(wrong - 19), "sine", 2.0), Synth.seconds(0.1), 0.6], [Synth.drum("crash"), 0, 0.25]])
@@ -2165,6 +2301,40 @@ static func _glass_lance() -> PackedFloat32Array:
 	var wrong := int(quote[quote.size() - 1][1]) + 36
 	parts.append([_tone(0.9, _hz(wrong), _hz(wrong), "sine", 4.5), Synth.seconds(0.15), 0.55])
 	return _mix(parts)
+
+
+static func _magnet_sling() -> PackedFloat32Array:
+	var n := Synth.seconds(0.46)
+	var coil := Synth.buffer(n)
+	var phase := 0.0
+	for i in n:
+		var t := i * Synth.INV_RATE
+		var x := float(i) / n
+		var f := lerpf(130.0, 460.0, x * x)
+		phase += TAU * f * Synth.INV_RATE
+		var buzz := 0.72 + 0.28 * sin(TAU * 42.0 * t)
+		coil[i] = (sin(phase) + 0.35 * sin(phase * 3.0)) * buzz * minf(1.0, t * 45.0) * exp(-maxf(0.0, t - 0.18) * 7.0)
+	return _mix([
+		[Synth.declick(coil, 16, 300), 0, 0.75],
+		[_noise(0.025, 4200.0, 1900.0, 120.0, 0.0005), Synth.seconds(0.16), 0.82],
+		[_fm(0.16, _hz(79), 2.76, 3.4, 20.0, 3.0), Synth.seconds(0.16), 0.92],
+		[_fm_sweep(0.24, 340.0, 1520.0, 1.8, 7.5), Synth.seconds(0.2), 0.76],
+	])
+
+
+static func _slag_mortar() -> PackedFloat32Array:
+	var n := Synth.seconds(0.54)
+	var hiss := _noise(0.54, 1500.0, 3900.0, 3.6, 0.015)
+	for i in n:
+		var t := i * Synth.INV_RATE
+		hiss[i] *= 0.65 + 0.35 * sin(TAU * 17.0 * t)
+	return _mix([
+		[_tone(0.24, 142.0, 44.0, "sine", 11.0), 0, 1.0],
+		[_tone(0.16, 118.0, 56.0, "square_dark", 15.0), 0, 0.55],
+		[_noise(0.06, 1200.0, 320.0, 36.0, 0.001), 0, 0.78],
+		[hiss, Synth.seconds(0.05), 0.62],
+		[_tone(0.42, 320.0, 150.0, "saw_dark", 4.5), Synth.seconds(0.08), 0.42],
+	], true)
 
 
 static func hold(kind: String, n: int, strain := 0.0) -> PackedFloat32Array:
@@ -2350,7 +2520,7 @@ static func _lore_found() -> PackedFloat32Array:
 
 
 static func _pilot_unlocked(class_id: String) -> PackedFloat32Array:
-	var row := Harmony.motif_or_first(class_id)
+	var row := _motif_row(class_id)
 	var score := _motif_score(class_id, 0, row["voice"], 0.8)
 	score.append_array(_motif_score(class_id, 0, "bell", 0.25, 12))
 	return _cut(Synth.render_score(score, 0.4), 0.85, Synth.seconds(0.12))
@@ -2787,7 +2957,8 @@ static func _grumble(midi: int) -> PackedFloat32Array:
 
 
 static func say_id(speaker: String, text: String) -> String:
-	if not CALLERS.has(speaker) and not unknown_callers.has(speaker):
+	var key := _pilot_key(speaker)
+	if not CALLERS.has(key) and not EXTRA_CALLERS.has(key) and not unknown_callers.has(speaker):
 		unknown_callers[speaker] = true
 		push_warning("sfx_bank: no caller row for '%s'; the line uses Moss's voice" % speaker)
 	return "%s%s|%s" % [SAY, speaker, text]
@@ -2807,7 +2978,10 @@ static func keep_said(id: String) -> void:
 
 
 static func _caller(speaker: String) -> Dictionary:
-	return CALLERS.get(speaker, CALLERS[MOSS])
+	var key := _pilot_key(speaker)
+	if EXTRA_CALLERS.has(key):
+		return EXTRA_CALLERS[key]
+	return CALLERS.get(key, CALLERS[MOSS])
 
 
 static func caller_on_grid(speaker: String) -> bool:
@@ -2817,7 +2991,12 @@ static func caller_on_grid(speaker: String) -> bool:
 static func _caller_notes(speaker: String) -> Array:
 	var row := _caller(speaker)
 	var notes: Array = []
-	for midi in Harmony.motif_notes(row.get("motif", "")):
+	var motif_id := String(row.get("motif", ""))
+	var raw_notes: Array = []
+	if motif_id != "":
+		for cell in _motif_cells(motif_id):
+			raw_notes.append(int(cell[1]))
+	for midi in raw_notes:
 		if not (midi + int(row.get("lift", 0))) in notes:
 			notes.append(midi + int(row.get("lift", 0)))
 	if notes.is_empty():
@@ -2828,7 +3007,9 @@ static func _caller_notes(speaker: String) -> Array:
 
 static func _caller_voice(speaker: String) -> String:
 	var row := _caller(speaker)
-	return row.get("voice", Harmony.motif(row.get("motif", "")).get("voice", ""))
+	var motif_id := String(row.get("motif", ""))
+	var fallback := String(EXTRA_MOTIFS[motif_id].get("voice", "")) if EXTRA_MOTIFS.has(motif_id) else String(Harmony.motif(motif_id).get("voice", ""))
+	return row.get("voice", fallback)
 
 
 static func say_seconds(speaker: String, text: String, step := Harmony.STEP) -> float:
@@ -3087,7 +3268,7 @@ const NEUTRAL_MOTIF := {"cells": [[0, 62, 1], [1, 69, 1], [2, 74, 2]], "voice": 
 
 
 static func motif_cue_id(cue: String, motif: String) -> String:
-	return "%s_%s" % [cue, motif]
+	return "%s_%s" % [cue, _pilot_key(motif)]
 
 
 static func motif_cue_ids() -> Array:
@@ -3100,19 +3281,22 @@ static func motif_cue_ids() -> Array:
 
 static func _motif_cue_parts(id: String) -> Array:
 	for cue in MOTIF_CUES:
-		var motif := id.trim_prefix(String(cue) + "_")
-		if id.begins_with(String(cue) + "_") and motif in Harmony.CLASS_MOTIFS:
+		var raw := id.trim_prefix(String(cue) + "_")
+		var motif := _pilot_key(raw)
+		if id.begins_with(String(cue) + "_") and (motif in Harmony.CLASS_MOTIFS or EXTRA_MOTIFS.has(motif)):
 			return [cue, motif]
 	return []
 
 
 static func motif_cue_notes(motif: String) -> Array:
-	var row: Dictionary = Harmony.MOTIFS.get(motif, NEUTRAL_MOTIF)
+	var key := _pilot_key(motif)
+	var row: Dictionary = EXTRA_MOTIFS[key] if EXTRA_MOTIFS.has(key) else Harmony.MOTIFS.get(key, NEUTRAL_MOTIF)
 	return (row["cells"] as Array).map(func(cell): return int(cell[1]))
 
 
 static func _motif_cue(cue: String, motif: String) -> PackedFloat32Array:
-	var row: Dictionary = Harmony.MOTIFS.get(motif, NEUTRAL_MOTIF)
+	var key := _pilot_key(motif)
+	var row: Dictionary = EXTRA_MOTIFS[key] if EXTRA_MOTIFS.has(key) else Harmony.MOTIFS.get(key, NEUTRAL_MOTIF)
 	var voice := String(row["voice"])
 	var notes := motif_cue_notes(motif)
 	var unique: Array = []
@@ -3404,5 +3588,69 @@ static func _cadence_rail_flip(id: String) -> PackedFloat32Array:
 				[_fm(0.14, _hz(74), 2.0, 0.9, 20.0), 0, 0.72],
 				[_fm(0.15, _hz(77), 2.0, 0.85, 18.0), Synth.seconds(0.055), 0.78],
 				[_fm(0.165, _hz(81), 2.0, 0.75, 15.0), Synth.seconds(0.11), 0.88],
+			])
+	return PackedFloat32Array()
+
+
+static func _world_foley_recipe(id: String) -> PackedFloat32Array:
+	match id:
+		"foley_w1_valve":
+			return _mix([
+				[_noise(0.02, 3400.0, 1900.0, 130.0, 0.001), 0, 0.72],
+				[_noise(0.02, 3800.0, 2100.0, 130.0, 0.001), Synth.seconds(0.075), 0.72],
+				[_fm(0.16, 460.0, 2.1, 1.8, 16.0), Synth.seconds(0.02), 0.6],
+				[_noise(0.42, 1600.0, 3200.0, 4.2, 0.03), Synth.seconds(0.09), 0.85],
+			])
+		"foley_w1_gate":
+			return _mix([
+				[_tone(0.28, 118.0, 52.0, "sine", 9.0), 0, 0.92],
+				[_noise(0.48, 950.0, 2400.0, 3.6, 0.02), Synth.seconds(0.03), 0.88],
+				[_fm(0.22, 310.0, 1.41, 2.4, 12.0), Synth.seconds(0.06), 0.62],
+			], true)
+		"foley_w1_contraption":
+			return _mix([
+				[_noise(0.018, 2800.0, 1400.0, 150.0, 0.001), 0, 0.7],
+				[_noise(0.018, 3100.0, 1500.0, 150.0, 0.001), Synth.seconds(0.065), 0.7],
+				[_fm(0.24, 520.0, 2.76, 1.5, 13.0), Synth.seconds(0.04), 0.72],
+				[_noise(0.28, 1100.0, 2200.0, 6.0, 0.02), Synth.seconds(0.08), 0.48],
+			])
+		"foley_w2_valve":
+			return _mix([
+				[_fm_sweep(0.24, 920.0, 1880.0, 2.6, 9.0), 0, 0.78],
+				[_noise(0.38, 3800.0, 5600.0, 4.8, 0.006), Synth.seconds(0.06), 0.92],
+				[_fm(0.18, 240.0, 2.76, 3.2, 18.0), Synth.seconds(0.02), 0.68],
+			], true)
+		"foley_w2_gate":
+			return _mix([
+				[_noise(0.04, 4200.0, 2200.0, 80.0, 0.001), 0, 0.78],
+				[_noise(0.04, 3600.0, 1800.0, 80.0, 0.001), Synth.seconds(0.07), 0.72],
+				[Synth.drum("anvil"), Synth.seconds(0.12), 0.88],
+				[_tone(0.36, 78.0, 34.0, "sine", 7.5), Synth.seconds(0.12), 0.96],
+				[_noise(0.38, 1200.0, 260.0, 5.5, 0.01), Synth.seconds(0.14), 0.65],
+			], true)
+		"foley_w2_contraption":
+			return _mix([
+				[_tone(0.14, 150.0, 68.0, "square_dark", 18.0), 0, 0.85],
+				[_noise(0.2, 2600.0, 900.0, 11.0, 0.004), Synth.seconds(0.04), 0.76],
+				[_fm(0.16, 196.0, 1.41, 3.6, 16.0), Synth.seconds(0.14), 0.88],
+			], true)
+		"foley_w3_valve":
+			return _mix([
+				[_cut(_n("chime", 74), 0.36), 0, 0.78],
+				[_cut(_n("chime", 81), 0.36), Synth.seconds(0.05), 0.68],
+				[_tone(0.38, _hz(69), _hz(76), "sine", 5.5), 0, 0.62],
+			])
+		"foley_w3_gate":
+			return _mix([
+				[_tone(0.46, _hz(38), _hz(36), "sine", 4.5), 0, 0.86],
+				[_cut(_n("chime", 74), 0.45), Synth.seconds(0.05), 0.75],
+				[_cut(_n("chime", 81), 0.45), Synth.seconds(0.11), 0.72],
+				[_cut(_n("chime", 88), 0.45), Synth.seconds(0.17), 0.65],
+			])
+		"foley_w3_contraption":
+			return _mix([
+				[_fm(0.28, _hz(76), 2.0, 1.1, 10.0), 0, 0.8],
+				[_cut(_n("chime", 83), 0.32), Synth.seconds(0.06), 0.72],
+				[_tone(0.3, _hz(50), _hz(52), "sine", 7.0), 0, 0.55],
 			])
 	return PackedFloat32Array()

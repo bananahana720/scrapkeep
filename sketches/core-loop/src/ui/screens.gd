@@ -10,6 +10,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const FieldNotes := preload("res://src/ui/field_notes.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Wordmark := preload("res://src/ui/wordmark.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
@@ -135,6 +136,7 @@ var _deck_for := ""
 var _deck_lock := {}
 var _deal_wait := 0.0
 const DEAL_AFTER := 0.6
+var _glyph_device := ""
 
 
 func setup(game_ref) -> void:
@@ -442,7 +444,7 @@ func _on_flow_changed(state: String) -> void:
 				card.bind_profile(game.ctx.profile, game.tuning != null and game.tuning.sitting())
 				_lock_card(card)
 			_queue_level()
-			_footer.setup([{"cap": "key_enter", "say": "Enter"}, {"say": "start"}])
+			_sync_class_select_glyphs()
 			_footer.visible = true
 			if _prologue_due():
 				_begin_prologue()
@@ -600,7 +602,7 @@ func _show_prologue_line() -> void:
 		_actions.remove_child(child)
 		child.queue_free()
 	var last := _prologue_line == PrologueRows.ROWS.size() - 1
-	var next := ChoiceButton.new("prologue_next", "key_e", "Clock in" if last else "Next")
+	var next := ChoiceButton.new("prologue_next", Glyphs.of("interact"), "Clock in" if last else "Next")
 	next.pressed.connect(advance_prologue)
 	_actions.add_child(next)
 	_fade(true)
@@ -1234,8 +1236,8 @@ func _open_ending() -> void:
 	_ending_title.text = String(Worlds.ENDING["title"])
 	_ending_title.add_theme_color_override("font_color", EventKinds.color("run_ended"))
 	var ending_lines := PackedStringArray()
-	for world_id in [1, 2, 3]:
-		ending_lines.append_array(PackedStringArray(Worlds.ENDING["log"][world_id]))
+	for row in Worlds.ROWS:
+		ending_lines.append_array(PackedStringArray(row.get("ending_log", [])))
 	ending_lines.append_array(PackedStringArray(Worlds.ENDING["close"]))
 	_ending_body.text = "\n".join(ending_lines) + "\n\n" + String(Worlds.ENDING["sign"])
 	_ending.visible = true
@@ -1760,6 +1762,8 @@ func _process(delta: float) -> void:
 				_close_ending()
 	_step_latch_cue(delta)
 	_deal_cards(delta)
+	if _glyph_device != Glyphs.device:
+		_sync_class_select_glyphs()
 	_thump_name()
 	_update_enabled()
 
@@ -1777,6 +1781,18 @@ func _update_enabled() -> void:
 		for child in row.get_children():
 			(child as BaseButton).disabled = not live
 	_refusal.visible = _state == "title" and _actions.visible and _refusal.text != ""
+
+
+func _sync_class_select_glyphs() -> void:
+	_glyph_device = Glyphs.device
+	for card in _deck:
+		if card != null and card.has_method("sync_glyphs"):
+			card.sync_glyphs()
+	if _state == "class_select" and _footer != null:
+		_footer.setup([{"cap": "pad_a", "say": "A"}, {"say": "start"}] if Glyphs.is_pad() else [{"cap": "key_enter", "say": "Enter"}, {"say": "start"}])
+	var next := button_for("prologue_next")
+	if next != null and next.has_method("set_key"):
+		next.set_key(Glyphs.of("interact"))
 
 
 func _step_latch_cue(delta: float) -> void:

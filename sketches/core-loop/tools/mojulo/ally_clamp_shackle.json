@@ -1,0 +1,119 @@
+{
+  "kind": "workbench",
+  "title": "Ally Clamp Shackle",
+  "spec": {
+    "units": "cm",
+    "extrudes": [
+      {
+        "id": "ear_left",
+        "profile": { "rect": { "w": 18, "h": 30, "r": 5 } },
+        "axisFrom": { "x": -26, "y": 0, "z": 0 },
+        "axisTo": { "x": -26, "y": 0, "z": 36 },
+        "tint": "#b77843",
+        "material": "copper"
+      },
+      {
+        "id": "ear_right",
+        "profile": { "rect": { "w": 18, "h": 30, "r": 5 } },
+        "axisFrom": { "x": 26, "y": 0, "z": 0 },
+        "axisTo": { "x": 26, "y": 0, "z": 36 },
+        "tint": "#b77843",
+        "material": "copper"
+      },
+      {
+        "id": "clamp_saddle",
+        "profile": { "rect": { "w": 42, "h": 26, "r": 4 } },
+        "axisFrom": { "x": 0, "y": 0, "z": 72 },
+        "axisTo": { "x": 0, "y": 0, "z": 88 },
+        "tint": "#365754",
+        "material": "satin"
+      },
+      {
+        "id": "clamp_jaw_l",
+        "profile": { "rect": { "w": 12, "h": 28 } },
+        "axisFrom": { "x": -22, "y": 0, "z": 66 },
+        "axisTo": { "x": -22, "y": 0, "z": 86 },
+        "tint": "#242a28",
+        "material": "matte"
+      },
+      {
+        "id": "clamp_jaw_r",
+        "profile": { "rect": { "w": 12, "h": 28 } },
+        "axisFrom": { "x": 22, "y": 0, "z": 66 },
+        "axisTo": { "x": 22, "y": 0, "z": 86 },
+        "tint": "#242a28",
+        "material": "matte"
+      },
+      {
+        "id": "amber_spark_bar",
+        "profile": { "rect": { "w": 30, "h": 14 } },
+        "axisFrom": { "x": 0, "y": 0, "z": 88 },
+        "axisTo": { "x": 0, "y": 0, "z": 96 },
+        "tint": "#e5a044",
+        "material": "satin"
+      }
+    ],
+    "lathes": [
+      {
+        "id": "clevis_pin",
+        "axisFrom": { "x": -46, "y": 0, "z": 18 },
+        "axisTo": { "x": 46, "y": 0, "z": 18 },
+        "samples": 10,
+        "profile": [
+          { "t": 0.0, "radius": 13 },
+          { "t": 0.14, "radius": 13 },
+          { "t": 0.16, "radius": 8.5 },
+          { "t": 0.84, "radius": 8.5 },
+          { "t": 0.86, "radius": 13 },
+          { "t": 1.0, "radius": 13 }
+        ],
+        "tint": "#d9b44a",
+        "material": "brass"
+      },
+      {
+        "id": "pin_collar_l",
+        "axisFrom": { "x": -37, "y": 0, "z": 18 },
+        "axisTo": { "x": -33, "y": 0, "z": 18 },
+        "samples": 8,
+        "profile": [
+          { "t": 0.0, "radius": 12 },
+          { "t": 1.0, "radius": 12 }
+        ],
+        "tint": "#242a28",
+        "material": "matte"
+      },
+      {
+        "id": "pin_collar_r",
+        "axisFrom": { "x": 33, "y": 0, "z": 18 },
+        "axisTo": { "x": 37, "y": 0, "z": 18 },
+        "samples": 8,
+        "profile": [
+          { "t": 0.0, "radius": 12 },
+          { "t": 1.0, "radius": 12 }
+        ],
+        "tint": "#242a28",
+        "material": "matte"
+      }
+    ],
+    "sweeps": [
+      {
+        "id": "shackle_bow",
+        "path": [
+          [-26, 0, 28],
+          [-34, 0, 44],
+          [-30, 0, 62],
+          [-16, 0, 75],
+          [0, 0, 79],
+          [16, 0, 75],
+          [30, 0, 62],
+          [34, 0, 44],
+          [26, 0, 28]
+        ],
+        "radius": 8.5,
+        "sides": 10,
+        "tint": "#9aa0a0",
+        "material": "steel"
+      }
+    ]
+  }
+}

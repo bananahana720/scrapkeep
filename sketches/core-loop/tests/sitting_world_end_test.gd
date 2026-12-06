@@ -5,9 +5,9 @@ const RunTier := preload("res://src/core/run_tier.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const T := preload("res://tests/support/t.gd")
 
-# W1-60 (Andrew 12 Nov 22:06Z): in the sitting launch, beating world 1's boss ends the run won,
-# with its summary, the first win and HARD rung 1, instead of rolling on into the Dig. Without
-# the launch option the run goes on into world 2 as before, which is what bots and bands measure.
+# W1-60 & ruling es: under --final-world=1 (explicit World 1 diagnostic), beating world 1's boss
+# ends the run won with summary, first win, and HARD rung 1; under consolidated Full-Alpha
+# (ruling es), both plain launch and --profile=sitting* default to final_world == 0 (all 3 worlds).
 # Driven through the victory card's real timeout (flow.physics_step) on a two-world double, so
 # the check holds for any table whose world 1 is not its last.
 
@@ -67,10 +67,13 @@ func _run() -> void:
 
 	var sitting := Tuning.new()
 	sitting.apply_args(PackedStringArray(["--profile=sitting"]))
-	_t.eq("the sitting launch names world 1 as final", sitting.final_world(), 1)
+	_t.eq("full-alpha sitting launch runs through all worlds (ruling es)", sitting.final_world(), 0)
 	var earned := Tuning.new()
 	earned.apply_args(PackedStringArray(["--profile=sitting-earned"]))
-	_t.eq("the earned sitting launch names world 1 too", earned.final_world(), 1)
+	_t.eq("earned full-alpha sitting launch runs through all worlds too", earned.final_world(), 0)
+	var world1_only := Tuning.new()
+	world1_only.apply_args(PackedStringArray(["--profile=sitting", "--final-world=1"]))
+	_t.eq("explicit --final-world=1 caps sitting launch at world 1", world1_only.final_world(), 1)
 	_t.eq("a plain launch names none", Tuning.new().final_world(), 0)
 	# A played game ends at world 1 too while the later worlds are parked; a flag on the line still wins.
 	var played := Tuning.new()

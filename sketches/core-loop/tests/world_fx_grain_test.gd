@@ -122,7 +122,7 @@ func _wake() -> void:
 	root.add_child(stage)
 	var fx := WorldFx.install(stage, 1)
 	await process_frame
-	t.eq("the wake is the Spillway wake set", fx.wake.map(func(p): return p.get_meta("world_fx")), Specs.SETS[WorldFx.WAKE_SET])
+	t.eq("the wake is the Spillway wake set", fx.wake.map(func(p): return p.get_meta("world_fx")), Specs.all_sets()[WorldFx.WAKE_SET])
 	fx.steer_wake(Vector3(0, 1, 0), NAN, Vector3(12, 0, 0))
 	t.check("dry ground throws no spray", fx.wake.all(func(p): return not p.emitting) and not fx.wet)
 	fx.world = 2

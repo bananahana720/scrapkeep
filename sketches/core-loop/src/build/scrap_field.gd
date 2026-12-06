@@ -5,6 +5,7 @@ const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Panels := preload("res://src/build/panels.gd")
 const PanelShell := preload("res://src/build/panel_shell.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const PICKUP_GLB := "res://assets/models/world_one/scrap_pickups.glb"
 const PICKUP_VARIANTS := ["BentPlate", "GearSegment", "PipeStub", "BoltCluster"]
 const COG_PART := "Cog"
@@ -121,6 +122,8 @@ var _cluster_material: Material
 var _cluster_mesh: Mesh
 var _items: Array[MeshInstance3D] = []
 var _caught := {}
+var _phase := {}
+var _base_y := {}
 var _catch_serial := 0
 var _material: Material
 var _mesh: BoxMesh
@@ -364,6 +367,8 @@ func clear() -> void:
 		item.queue_free()
 	_items.clear()
 	_caught.clear()
+	_phase.clear()
+	_base_y.clear()
 	_catch_serial = 0
 	_value.clear()
 	_age.clear()
@@ -566,7 +571,9 @@ func drop_line(at: Vector3, heading: Vector3, length: float, amount: int, rng: R
 
 # Returns where each piece was taken this tick; the run state owns the total.
 func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
-	_spin += delta * 2.4
+	var motion_on := not MotionPrefs.reduced_motion
+	if motion_on:
+		_spin += delta * 2.4
 	recovered_values.clear()
 	expired_values.clear()
 	cog_values.clear()
@@ -614,15 +621,38 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 			if distance < reach and not is_caught:
 				_caught[item] = _catch_side(item)
 				is_caught = true
+			var phase := float(_phase.get(item, 0.0))
+			var is_panel := _panels.has(item)
 			if is_caught:
 				var far := clampf(distance / reach, 0.0, 1.0)
 				var side := offset.cross(Vector3.UP)
 				side = side.normalized() * float(_caught[item]) if side.length() > 0.01 else Vector3.ZERO
 				item.global_position += (offset / distance + side * ARC_SIDE * far + Vector3.UP * ARC_LIFT * far) * home * delta
 				item.scale = Vector3.ONE * clampf(distance / reach, 0.45, 1.0)
+			elif motion_on and distance <= SPIN_RANGE and _base_y.has(item):
+				var hum_bob := sin(_spin * 1.45 + phase) * 0.11
+				item.position.y = float(_base_y[item]) + hum_bob
+			elif not motion_on and _base_y.has(item):
+				item.position.y = float(_base_y[item])
 			# A panel turns upright so its light column stays a column.
 			if distance <= SPIN_RANGE or is_caught:
-				item.rotation = Vector3(0.0 if _panels.has(item) else _spin * 0.7, _spin, 0.0)
+				if motion_on:
+					var aware_reach := reach * 1.65
+					var lean_t := 1.0 if is_caught else clampf(1.0 - (distance - reach) / maxf(1.0, aware_reach - reach), 0.0, 1.0)
+					var spin_now := _spin * (1.0 + 0.85 * lean_t) + phase
+					if is_panel:
+						item.rotation = Vector3(0.0, spin_now, 0.0)
+					else:
+						var flat_off := Vector3(offset.x, 0.0, offset.z)
+						var lean_pitch := 0.0
+						var lean_roll := 0.0
+						if lean_t > 0.01 and flat_off.length_squared() > 0.001:
+							var dir := flat_off.normalized()
+							lean_pitch = dir.z * 0.36 * lean_t
+							lean_roll = -dir.x * 0.36 * lean_t
+						item.rotation = Vector3(spin_now * 0.7 + lean_pitch, spin_now, lean_roll)
+				else:
+					item.rotation = Vector3.ZERO
 		i -= 1
 	return taken
 
@@ -645,6 +675,8 @@ func _forget(item: MeshInstance3D) -> void:
 	_panels.erase(item)
 	_caches.erase(item)
 	_trail.erase(item)
+	_phase.erase(item)
+	_base_y.erase(item)
 
 
 # Loose scrap pieces: no recovery cluster, no gear.
@@ -719,6 +751,9 @@ func _add(at: Vector3, mesh: Mesh = null, material: Material = null) -> MeshInst
 		item.mesh = _recovery_mesh_cache[variant] if mesh == _cluster_mesh else _pickup_mesh_cache[variant]
 		item.set_meta("scrap_variant", PICKUP_VARIANTS[variant])
 	item.position = at
+	var phase_key := "%d:%d:%d" % [roundi(at.x * 100.0), roundi(at.y * 100.0), roundi(at.z * 100.0)]
+	_phase[item] = float(absi(phase_key.hash()) % 628) * 0.01
+	_base_y[item] = at.y
 	add_child(item)
 	_items.append(item)
 	return item

@@ -44,6 +44,9 @@ var _stall_s := 0.0
 var _prop: Node3D
 var _roof: Node3D
 var _prop_from_glb := false
+var _prop_rest := Vector3.ZERO
+var _roof_rest := Vector3.ZERO
+var _pose_clock := 0.0
 
 
 func _configure(threat: float) -> void:
@@ -68,7 +71,9 @@ func _build_tool() -> void:
 		_build_body(parts)
 		return
 	_prop = _cylinder(0.22, ROOF_HEIGHT, Palette.SANDSTONE, PROP_OFFSET + Vector3(0.0, ROOF_HEIGHT * 0.5 - CREW_HALF, 0.0))
+	_prop_rest = _prop.position
 	_roof = _build_roof()
+	_roof_rest = _roof.position
 	add_child(_roof)
 
 
@@ -82,6 +87,7 @@ func _build_body(parts: Dictionary) -> void:
 	_roof = Node3D.new()
 	_roof.name = "ShoredRoof"
 	_roof.position = Vector3(centre.x, centre.y + ROOF_HEIGHT, centre.z)
+	_roof_rest = _roof.position
 	add_child(_roof)
 	for part in parts.meshes:
 		var mi := MeshInstance3D.new()
@@ -97,6 +103,7 @@ func _build_body(parts: Dictionary) -> void:
 		_visual_parent().add_child(mi)
 		if part.name == "PropShore":
 			_prop = mi
+			_prop_rest = mi.position
 			_prop_from_glb = true
 
 
@@ -166,6 +173,46 @@ func _go_live() -> void:
 
 func _on_end() -> void:
 	warn_seconds = ROOF_WARN
+	if _prop != null and prop_up:
+		_prop.position = _prop_rest
+		_prop.rotation = Vector3.ZERO
+	if _roof != null and is_instance_valid(_roof) and prop_up:
+		_roof.position = _roof_rest
+		_roof.rotation = Vector3.ZERO
+
+
+func _pose() -> void:
+	var motion := EnemyMotion.motion_scale if EnemyMotion.active() else 0.0
+	if motion <= 0.0 or not prop_up:
+		if prop_up and _prop != null:
+			_prop.position = _prop_rest
+			_prop.rotation = Vector3.ZERO
+		if prop_up and _roof != null and is_instance_valid(_roof):
+			_roof.position = _roof_rest
+			_roof.rotation = Vector3.ZERO
+		return
+	var dt := get_physics_process_delta_time()
+	_pose_clock += dt
+	var heave := 0.0
+	var tilt := 0.0
+	if phase == Phase.WARN:
+		var p := clampf(_warn_progress(), 0.0, 1.0)
+		var tremor := 0.025 * p * sin(_pose_clock * 32.0) if p > 0.6 else 0.0
+		heave = 0.24 * p + tremor
+		tilt = deg_to_rad(-8.0 * p)
+	elif phase == Phase.LIVE:
+		var u := clampf(_t / maxf(JACK_LIVE, 0.05), 0.0, 1.0)
+		heave = -0.18 * (1.0 - u)
+		tilt = deg_to_rad(10.0 * (1.0 - u))
+	else:
+		heave = 0.04 * sin(_pose_clock * 2.4)
+		tilt = deg_to_rad(2.5 * sin(_pose_clock * 1.8))
+	if _prop != null:
+		_prop.position = _prop_rest + Vector3(0.0, heave * 0.65 * motion, 0.0)
+		_prop.rotation.z = tilt * motion
+	if _roof != null and is_instance_valid(_roof):
+		_roof.position = _roof_rest + Vector3(0.0, heave * motion, 0.0)
+		_roof.rotation.z = -tilt * 0.55 * motion
 
 
 func _roam(to_ball: Vector3) -> Vector3:
@@ -223,6 +270,8 @@ func _is_wall_ram(kind_hit: String) -> bool:
 
 
 func on_struck(kind_hit: String, _part: String, _result: Dictionary) -> void:
+	if _gait != null:
+		_gait.flinch(_react_direction, 1.0)
 	if kind_hit in ["ram", "stomp", "slam"]:
 		var mult := WALL_RAM_COLLAPSE_MULT if _is_wall_ram(kind_hit) else 1.0
 		if phase == Phase.WARN or phase == Phase.LIVE:

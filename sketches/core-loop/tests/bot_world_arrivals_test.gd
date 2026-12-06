@@ -61,10 +61,12 @@ func _initialize() -> void:
 
 
 func _parent() -> void:
+	var home_base := OS.get_user_data_dir().path_join("bot-world-arrivals-%d" % OS.get_process_id())
 	var jobs := []
 	for stage in STAGES:
 		for seed_value in SEEDS:
 			jobs.append({"script": "res://tests/bot_world_arrivals_test.gd",
+				"home": home_base.path_join("s%d-%d" % [stage, seed_value]),
 				"args": ["--child", "--table=park", "--stage=%d" % stage, "--seed=%d" % seed_value]})
 	var results := ChildRuns.run(jobs, WALL_BUDGET)
 	var by_kind := {"lift_cage": {"announced": 0, "landed": 0}, "zipline_drop": {"announced": 0, "landed": 0}}
@@ -101,6 +103,7 @@ func _parent() -> void:
 		_t.check("%s landed in some bot stage" % kind, by_kind[kind].landed > 0, str(by_kind[kind]))
 	_t.check("burrowers caved the roof in under bot play", caves > 0, "%d cave-ins" % caves)
 	print("prop crew roofs dropped by bot play: %d" % drops)
+	ChildRuns.remove_tree(home_base)
 	_done = true
 	quit(_t.verdict())
 

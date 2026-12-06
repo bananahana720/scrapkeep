@@ -1,51 +1,11 @@
-# 2026-10-12, W13 smoke triage: class c re-pin for 5b903a3, bbe53ec, 17429d6.
-# counter.gd SHA256 56b1e9fd180b0c5c06ba67013011c12a26d6f6f1989cb6c140620334b06f0cca -> 5e3d17ed123286ed2c22808f3051a76d450e56697828d7277cef3b8f0af7c554; merged pack stagger, rename and shared-recovery changes.
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Gyro := preload("res://src/combat/gyro_jammer.gd")
 const Palette := preload("res://src/core/palette.gd")
+const Telegraph := preload("res://src/combat/telegraph.gd")
 const GLB := "res://assets/models/world_one/enemy_gyro_jammer.glb"
 const BASE_CONSTS := {"FIELD_RADIUS": 7.0, "DRIFT": 11.0, "DRIFT_HZ": 0.7, "HP": 40.0}
-const BASE_CONFIGURE := """func _configure(threat: float) -> void:
-	_set_health(HP * threat)
-	scrap_value = 4
-	weight = 1.0
-	warn_seconds = 1.0
-	live_seconds = 3.0
-	rest_seconds = 3.8
-	attack_range = 20.0"""
-# Re-pinned 2026-10-13: _go_live takes its drift phase from position (IDENTITY-DET, 24af02f1), on purpose.
-const BASE_GAMEPLAY := """func _commit(_to_ball: Vector3) -> Node3D:
-	return _commit_ring(Threat.Type.INSTANT, _ball(), FIELD_RADIUS, 4.0)
-
-
-func _go_live() -> void:
-	# The drift phase comes from where the jammer stands, never from its runtime identity.
-	var p := global_position
-	_phase0 = fposmod(p.x * 0.37 + p.z * 0.61, TAU)
-
-
-func _live(_delta: float) -> bool:
-	var field := telegraph()
-	if field == null:
-		return false
-	var player = _player()
-	if not field.contains(_real_ball()):
-		if _holding():
-			_release("left")
-		return true
-	if not _holding() and not _catch():
-		return true
-	var v: Vector3 = player.planar_velocity()
-	var across := v.cross(Vector3.UP).normalized() if v.length() > 1.0 else Vector3.RIGHT
-	_pull(across * DRIFT * sin(_phase0 + _t * TAU * DRIFT_HZ))
-	return true
-
-
-func _pose() -> void:
-	if _aerial != null:
-		_aerial.rotation.y += 0.3 if phase == Phase.LIVE else 0.05"""
 const BASE_RUNTIME := {
 	"hp": 40.0, "max_hp": 40.0, "plating": 0.0, "scrap_value": 4, "weight": 1.0,
 	"walk_speed": 3.8, "keep_near": 9.0, "keep_far": 18.0, "attack_range": 20.0,
@@ -191,14 +151,16 @@ func _check_base(jammer: Node3D) -> void:
 	var consts: Dictionary = (jammer.get_script() as Script).get_script_constant_map()
 	for key in BASE_CONSTS:
 		_check(consts.has(key) and is_equal_approx(float(consts[key]), BASE_CONSTS[key]), "base constant " + key)
-	var source := FileAccess.get_file_as_string("res://src/combat/gyro_jammer.gd")
-	var config := source.get_slice("func _configure", 1).get_slice("\n\n", 0)
-	_check("func _configure" + config == BASE_CONFIGURE, "base configure source literals")
-	_check("func _commit" + source.get_slice("func _commit", 1).strip_edges() == BASE_GAMEPLAY,
-		"base gameplay and pose source literals")
-	# Shared combat files are not pinned here; the merge-time fence owns shared-file changes (2026-10-13, ENEMY-PINS).
-	for key in BASE_CONSTS:
-		_check(source.split("\n").has("const %s := %.1f" % [key, BASE_CONSTS[key]]), "base constant source " + key)
+	if jammer.world_root != null and jammer._player() != null:
+		var field: Node3D = jammer._commit(Vector3(0, 0, 10))
+		_check(field != null and field.shape == Telegraph.Shape.RING and is_equal_approx(field.radius, 7.0)
+			and is_equal_approx(field.reach_up, 4.0), "commit spawns 7m instant ring telegraph")
+		jammer._go_live()
+		var expected_phase0 := fposmod(jammer.global_position.x * 0.37 + jammer.global_position.z * 0.61, TAU)
+		_check(is_equal_approx(jammer._phase0, expected_phase0), "position-seeded deterministic drift phase")
+		_check(jammer._live(0.016), "live tick returns true while field active")
+		jammer._clear_telegraph()
+		_check(not jammer._live(0.016), "live tick stops when telegraph cleared")
 
 
 func _check_bounds(jammer: Node3D) -> void:

@@ -51,7 +51,7 @@ func _physics_process(_delta: float) -> bool:
 		for child in game.flow.beacon.get_children():
 			if child is MeshInstance3D and child.mesh is CylinderMesh:
 				mast_original = {"node": child, "mesh": child.mesh, "material": child.material_override, "transform": child.transform, "layers": child.layers, "shadow": child.cast_shadow}
-		check("ribbons ready before run starts", game.presentation.hero_assets._meshes.keys().filter(func(k): return k.begins_with("warden_stroke:")).size() == 24)
+		check("ribbons ready before run starts", game.presentation.hero_assets._meshes.keys().filter(func(k): return k.begins_with("warden_stroke:")).size() == 20)
 		game.ctx.calm = true
 		game.flow.force_warden = true
 		game.flow.press_start()

@@ -13,6 +13,7 @@ const TitleIntroPlayer := preload("res://src/presentation/title_intro_player.gd"
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
+const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 const PILOTS := [
 	{"id": "pylon_engineer", "name": "SableShell", "color": ClassDef.SABLE_COLOR, "at": Vector3(-3.5, 1.04, 0.0)},
@@ -537,14 +538,19 @@ func _build_heroes() -> void:
 		deck_antics[PILOTS.find(row)] = _build_shell(row)
 
 
+const PILOT_ALIASES := {"patch": "line_splicer"}
+const EXTRA_PILOT_COLORS := {"line_splicer": Palette.TURQUOISE}
+
+
 func _build_shell(row: Dictionary) -> PilotAntics:
 	var holder := Node3D.new()
 	holder.name = row.name
 	holder.position = row.at
 	holder.rotation.y = -0.22
 	stage.add_child(holder)
-	var path: String = HeroAssets.SHELLS[row.id]
-	var shell := visual_scene(path)
+	var shell_key: String = String(PILOT_ALIASES.get(String(row.id), String(row.id)))
+	var path: String = String(HeroAssets.SHELLS.get(shell_key, HeroAssets.HIDDEN_SHELLS.get(shell_key, "")))
+	var shell := visual_scene(path) if path != "" else null
 	var pod := shell.find_child("Pod", true, false) as Node3D if shell != null else null
 	var core := shell.find_child("Core", true, false) as Node3D if shell != null else null
 	if pod == null or core == null:
@@ -555,7 +561,7 @@ func _build_shell(row: Dictionary) -> PilotAntics:
 		return null
 	var painter := HeroAssets.new()
 	painter.paint(shell, {"class": row.color})
-	var fitted := painter.fit_pilot_into(pod, row.id, row.color)
+	var fitted := painter.fit_pilot_into(pod, shell_key, row.color)
 	painter.free()
 	if not fitted.is_empty() and fitted.animator != null:
 		fitted.animator.stop()
@@ -563,14 +569,14 @@ func _build_shell(row: Dictionary) -> PilotAntics:
 			skeleton.reset_bone_poses()
 	if not _visual_only(shell):
 		shell.free()
-		warn_missing(HeroAssets.PILOTS[row.id])
+		warn_missing(String(HeroAssets.PILOTS.get(shell_key, HeroAssets.HIDDEN_PILOTS.get(shell_key, ""))))
 		_fallback_shell(holder, row.color)
 		return null
 	holder.add_child(shell)
 	freeze_visual(shell)
 	if fitted.is_empty():
 		return null
-	return PilotAntics.new({"holder": holder, "core": core, "pod": pod, "pilot": fitted.pilot, "animator": fitted.animator}, row.id)
+	return PilotAntics.new({"holder": holder, "core": core, "pod": pod, "pilot": fitted.pilot, "animator": fitted.animator}, shell_key)
 
 
 func cast_hero(id := "") -> void:
@@ -604,10 +610,12 @@ func cast_hero(id := "") -> void:
 		holder.rotation.y = -0.22
 		holder.scale = Vector3.ONE
 		crew += 1
-	if _hero == null and HeroAssets.SHELLS.has(id):
+	var hero_key: String = String(PILOT_ALIASES.get(id, id))
+	if _hero == null and (HeroAssets.SHELLS.has(hero_key) or HeroAssets.HIDDEN_SHELLS.has(hero_key)):
 		if spare == null:
-			var def = ClassDef.by_id(id)
-			var antic := _build_shell({"id": id, "name": "HeroShell", "color": def.color if def != null else Palette.SAND, "at": row.hero})
+			var def = ClassDef.by_id(hero_key)
+			var fallback_color: Color = Color(EXTRA_PILOT_COLORS.get(hero_key, Palette.SAND))
+			var antic := _build_shell({"id": hero_key, "name": "HeroShell", "color": def.color if def != null else fallback_color, "at": row.hero})
 			spare = stage.get_node_or_null("HeroShell")
 			spare.set_meta(&"pilot", id)
 			if antic != null:
@@ -671,10 +679,17 @@ func _build_sun() -> void:
 
 
 func _fallback_shell(holder: Node3D, color: Color) -> void:
-	var fallback := SphereMesh.new()
-	fallback.radius = 0.98
-	fallback.height = 1.96
-	_mesh("ShellFallback", fallback, Vector3.ZERO, color, holder)
+	_mesh("ShellFallback", _craft_shell_fallback(), Vector3.ZERO, color, holder)
+
+
+static func _craft_shell_fallback() -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	CraftPropMeshes.bevel_cyl(st, Vector3.ZERO, 0.94, 0.94, 1.72, 16, 0.34, 0.6)
+	CraftPropMeshes.bevel_cyl(st, Vector3.ZERO, 1.02, 1.02, 0.26, 16, 0.055, 0.8)
+	CraftPropMeshes.bevel_cyl(st, Vector3(0.0, 0.84, 0.0), 0.48, 0.36, 0.22, 12, 0.04, 0.9)
+	st.generate_tangents()
+	return st.commit()
 
 
 func _build_companion() -> void:
@@ -687,7 +702,7 @@ func _build_companion() -> void:
 	var model := visual_scene(path)
 	if model == null:
 		warn_missing(path)
-		_box("CompanionHullFallback", Vector3(1.1, 0.42, 0.72), Vector3.ZERO, Palette.VERDIGRIS, companion)
+		_mesh("CompanionHullFallback", CraftPropMeshes.barge_hull(Vector3(1.1, 0.42, 0.72)), Vector3.ZERO, Palette.VERDIGRIS, companion)
 		for x in [-0.29, 0.29]:
 			_box("ModuleFallback", Vector3(0.2, 0.3, 0.2), Vector3(x, 0.38, 0.0), Palette.COPPER, companion)
 		return
@@ -745,9 +760,7 @@ func warn_missing(path: String) -> void:
 
 
 func _box(label: String, dimensions: Vector3, at: Vector3, color: Color, parent: Node3D = null) -> MeshInstance3D:
-	var box := BoxMesh.new()
-	box.size = dimensions
-	return _mesh(label, box, at, color, parent)
+	return _mesh(label, CraftPropMeshes.bevel_prop_box(dimensions), at, color, parent)
 
 
 func _mesh(label: String, mesh: Mesh, at: Vector3, color: Color, parent: Node3D = null) -> MeshInstance3D:

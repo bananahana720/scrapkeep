@@ -5,6 +5,7 @@ const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
 const Palette := preload("res://src/core/palette.gd")
 const EventGround := preload("res://src/world/events/event_ground.gd")
 const CaveIns := preload("res://src/world/events/cave_ins.gd")
+const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const HULL_HEIGHT_M := 2.0
 const KINDS := ["fleet_landing", "lift_cage", "zipline_drop"]
 const CAGE_HEIGHT_M := 3.6
@@ -25,6 +26,10 @@ var cave_ins
 var cages_dropped := 0
 var lines_cut := 0
 var _sites := {}
+
+
+static func reset_for_tests() -> void:
+	CraftPropMeshes.reset_for_tests()
 
 
 func setup(world_ref) -> void:
@@ -89,7 +94,7 @@ func _set_down(row: Dictionary) -> void:
 	var state: Dictionary = active[row.id]
 	var mesh: MeshInstance3D = state.mark.get_node("Vessel")
 	mesh.mesh = _hull(mesh.mesh)
-	mesh.material_override = Palette.unshaded(Palette.SLATE)
+	mesh.material_override = CraftPropMeshes.weathered_material(Palette.SLATE, 0.72, 0.36, 0.0, "fleet_vessel")
 
 
 func _hull(floor_mesh: ArrayMesh) -> ArrayMesh:
@@ -146,7 +151,7 @@ func _lift(action: String, row: Dictionary, _ctx: Dictionary) -> void:
 			var state: Dictionary = active[row.id]
 			state.landed = true
 			state.cage.position = Vector3.ZERO
-			state.mark.get_node("Vessel").material_override = Palette.unshaded(Palette.SLATE)
+			state.mark.get_node("Vessel").material_override = CraftPropMeshes.weathered_material(Palette.SLATE, 0.72, 0.36, 0.0, "fleet_vessel")
 			world.director.activate_home(row.effect.home)
 			FoleyAudio.one_shot("lift_cage_arrive", self, state.mark.global_position if state.mark.is_inside_tree() else Vector3.ZERO)
 		"end":
@@ -162,30 +167,34 @@ func _cage(row: Dictionary) -> Node3D:
 	var at := Vector2(float(site.at[0]), float(site.at[1]))
 	cage.set_meta("centre", at)
 	var holder := Node3D.new()
+	holder.name = "GantryTruss"
 	holder.position = Vector3(at.x, 0.0, at.y)
 	holder.rotation.y = deg_to_rad(float(site.yaw_deg))
 	cage.add_child(holder)
-	var steel := Palette.solid(Palette.CHARCOAL.lightened(0.15))
+
+	var steel := CraftPropMeshes.weathered_material(Palette.CHARCOAL.lightened(0.16), 0.66, 0.48, 0.0, "fleet_cage_steel")
+	var hazard_mat := CraftPropMeshes.weathered_material(Palette.HAZARD, 0.62, 0.22, 0.35, "fleet_cage_deck")
+
+	var truss := MeshInstance3D.new()
+	truss.name = "CageTrussFrame"
+	truss.mesh = _cage_truss_mesh(half)
+	truss.material_override = steel
+	holder.add_child(truss)
+
+	var deck := MeshInstance3D.new()
+	deck.name = "CageDeckPlate"
+	deck.mesh = _cage_deck_mesh(half)
+	deck.material_override = hazard_mat
+	holder.add_child(deck)
+
 	for sx in [-1.0, 1.0]:
 		for sz in [-1.0, 1.0]:
-			_bar(holder, Vector3(0.35, CAGE_HEIGHT_M, 0.35), Vector3(sx * half.x, CAGE_HEIGHT_M * 0.5, sz * half.y), steel)
-	for y in [0.1, CAGE_HEIGHT_M]:
-		_bar(holder, Vector3(half.x * 2.0, 0.2, 0.3), Vector3(0.0, y, -half.y), steel)
-		_bar(holder, Vector3(half.x * 2.0, 0.2, 0.3), Vector3(0.0, y, half.y), steel)
-		_bar(holder, Vector3(0.3, 0.2, half.y * 2.0), Vector3(-half.x, y, 0.0), steel)
-		_bar(holder, Vector3(0.3, 0.2, half.y * 2.0), Vector3(half.x, y, 0.0), steel)
-	_bar(holder, Vector3(half.x * 1.6, 0.12, half.y * 1.6), Vector3(0.0, 0.05, 0.0), Palette.solid(Palette.HAZARD, 0.4))
+			var col := MeshInstance3D.new()
+			col.mesh = CraftPropMeshes.gantry_column_mesh(0.38, CAGE_HEIGHT_M, 0.38)
+			col.material_override = steel
+			col.position = Vector3(sx * half.x, CAGE_HEIGHT_M * 0.5, sz * half.y)
+			holder.add_child(col)
 	return cage
-
-
-func _bar(parent: Node3D, size: Vector3, at: Vector3, material: Material) -> void:
-	var mesh := BoxMesh.new()
-	mesh.size = size
-	var bar := MeshInstance3D.new()
-	bar.mesh = mesh
-	bar.material_override = material
-	bar.position = at
-	parent.add_child(bar)
 
 
 func _physics_process(delta: float) -> void:
@@ -252,7 +261,7 @@ func _zipline(action: String, row: Dictionary, _ctx: Dictionary) -> void:
 				return
 			state.line.get_node("Trolley").position = state.to - Vector3.UP * state.mark.position.y
 			FoleyAudio.one_shot("zipline_snap", self, state.to)
-			state.mark.get_node("Vessel").material_override = Palette.unshaded(Palette.SLATE)
+			state.mark.get_node("Vessel").material_override = CraftPropMeshes.weathered_material(Palette.SLATE, 0.72, 0.36, 0.0, "fleet_vessel")
 			world.director.activate_home(row.effect.home)
 			state.knocked = _impact(row, state.to)
 		"end":
@@ -274,24 +283,53 @@ func _cable(from: Vector3, to: Vector3, base: float) -> Node3D:
 	var line := Node3D.new()
 	line.name = "Zipline"
 	var span := to - from
+	var dir := span.normalized()
+	var up_ref := Vector3.UP if absf(dir.y) < 0.99 else Vector3.RIGHT
+	var line_basis := Basis.looking_at(dir, up_ref)
+
 	var cable := MeshInstance3D.new()
 	cable.name = "Cable"
-	var mesh := BoxMesh.new()
-	mesh.size = Vector3(0.12, 0.12, span.length())
-	cable.mesh = mesh
-	cable.material_override = Palette.unshaded(Palette.HAZARD)
+	cable.mesh = _zipline_cable_mesh(span.length())
+	cable.material_override = CraftPropMeshes.weathered_material(Palette.HAZARD.lerp(Palette.COPPER, 0.35), 0.56, 0.45, 0.4, "zipline_cable")
 	cable.position = (from + to) * 0.5 - Vector3.UP * base
-	cable.basis = Basis.looking_at(span.normalized(), Vector3.UP if absf(span.normalized().y) < 0.99 else Vector3.RIGHT)
+	cable.basis = line_basis
 	line.add_child(cable)
-	var trolley := MeshInstance3D.new()
-	trolley.name = "Trolley"
-	var box := BoxMesh.new()
-	box.size = Vector3(2.4, 1.6, 2.4)
-	trolley.mesh = box
-	trolley.material_override = Palette.solid(Palette.RUST)
+
+	var trolley := build_trolley_rig()
 	trolley.position = from - Vector3.UP * base
+	trolley.basis = line_basis
 	line.add_child(trolley)
 	return line
+
+
+static func build_trolley_rig() -> Node3D:
+	var trolley := Node3D.new()
+	trolley.name = "Trolley"
+
+	var bogie := MeshInstance3D.new()
+	bogie.name = "TrolleyBogie"
+	bogie.mesh = _trolley_bogie_mesh()
+	bogie.material_override = CraftPropMeshes.weathered_material(Palette.CHARCOAL.lightened(0.14), 0.64, 0.52, 0.0, "trolley_bogie")
+	trolley.add_child(bogie)
+
+	var pod := MeshInstance3D.new()
+	pod.name = "TrolleyPod"
+	pod.mesh = _trolley_pod_mesh()
+	pod.material_override = CraftPropMeshes.weathered_material(Palette.RUST.lerp(Palette.COPPER, 0.25), 0.72, 0.34, 0.0, "trolley_pod")
+	trolley.add_child(pod)
+
+	var trim := MeshInstance3D.new()
+	trim.name = "TrolleyTrim"
+	trim.mesh = _trolley_trim_mesh()
+	trim.material_override = CraftPropMeshes.weathered_material(Palette.BRASS, 0.52, 0.48, 0.0, "trolley_trim")
+	trolley.add_child(trim)
+
+	var beacon := MeshInstance3D.new()
+	beacon.name = "TrolleyBeaconLens"
+	beacon.mesh = _trolley_beacon_mesh()
+	beacon.material_override = Palette.solid(Palette.AMBER, 2.2)
+	trolley.add_child(beacon)
+	return trolley
 
 
 func _step_line(state: Dictionary, delta: float) -> void:
@@ -363,3 +401,94 @@ func release() -> void:
 		bus.slammed.disconnect(on_slammed)
 	_sites.clear()
 	world = null
+
+
+static func _cached_mesh(_key: String, builder: Callable) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	builder.call(st)
+	st.generate_tangents()
+	return st.commit()
+
+
+static func _cage_truss_mesh(half: Vector2) -> ArrayMesh:
+	var key := "cage_truss:%.2f:%.2f" % [half.x, half.y]
+	return _cached_mesh(key, func(st: SurfaceTool) -> void:
+		for y in [0.12, CAGE_HEIGHT_M * 0.5, CAGE_HEIGHT_M]:
+			var rail_h := 0.24 if y != CAGE_HEIGHT_M * 0.5 else 0.14
+			CraftPropMeshes.bevel_box(st, Vector3(0.0, y, -half.y), Vector3(half.x * 2.0, rail_h, 0.28), 0.03, 0.5)
+			CraftPropMeshes.bevel_box(st, Vector3(0.0, y, half.y), Vector3(half.x * 2.0, rail_h, 0.28), 0.03, 0.5)
+			CraftPropMeshes.bevel_box(st, Vector3(-half.x, y, 0.0), Vector3(0.28, rail_h, half.y * 2.0), 0.03, 0.5)
+			CraftPropMeshes.bevel_box(st, Vector3(half.x, y, 0.0), Vector3(0.28, rail_h, half.y * 2.0), 0.03, 0.5)
+		var diag_len := Vector2(half.x * 2.0, CAGE_HEIGHT_M).length() * 0.48
+		var tilt_x := atan2(CAGE_HEIGHT_M * 0.5, half.x)
+		for sz in [-1.0, 1.0]:
+			var xf_a := Transform3D(Basis(Vector3.BACK, tilt_x), Vector3(-half.x * 0.5, CAGE_HEIGHT_M * 0.5, sz * half.y))
+			CraftPropMeshes.bevel_box(st, Vector3.ZERO, Vector3(diag_len, 0.12, 0.14), 0.02, 0.5, xf_a)
+			var xf_b := Transform3D(Basis(Vector3.BACK, -tilt_x), Vector3(half.x * 0.5, CAGE_HEIGHT_M * 0.5, sz * half.y))
+			CraftPropMeshes.bevel_box(st, Vector3.ZERO, Vector3(diag_len, 0.12, 0.14), 0.02, 0.5, xf_b)
+		CraftPropMeshes.bevel_cyl(st, Vector3(0.0, CAGE_HEIGHT_M + 0.35, 0.0), 0.42, 0.34, 0.48, 8, 0.04, 0.5)
+	)
+
+
+static func _cage_deck_mesh(half: Vector2) -> ArrayMesh:
+	var key := "cage_deck:%.2f:%.2f" % [half.x, half.y]
+	return _cached_mesh(key, func(st: SurfaceTool) -> void:
+		CraftPropMeshes.bevel_box(st, Vector3(0.0, 0.06, 0.0), Vector3(half.x * 1.72, 0.14, half.y * 1.72), 0.04, 0.5)
+		for k in [-0.45, 0.0, 0.45]:
+			CraftPropMeshes.bevel_box(st, Vector3(0.0, 0.15, k * half.y), Vector3(half.x * 1.56, 0.05, 0.18), 0.015, 0.5)
+	)
+
+
+static func _zipline_cable_mesh(length: float) -> ArrayMesh:
+	var q_len := maxf(2.0, roundf(length * 2.0) * 0.5)
+	var key := "zipline_cable:%.1f" % q_len
+	return _cached_mesh(key, func(st: SurfaceTool) -> void:
+		var rot := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3.ZERO)
+		CraftPropMeshes.bevel_cyl(st, Vector3.ZERO, 0.075, 0.075, q_len, 8, 0.01, 0.6, rot)
+		var clamps := maxi(2, int(q_len / 12.0))
+		for i in range(1, clamps):
+			var z := lerpf(-q_len * 0.45, q_len * 0.45, float(i) / float(clamps))
+			var c_xf := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.0, z))
+			CraftPropMeshes.bevel_cyl(st, Vector3.ZERO, 0.15, 0.15, 0.32, 8, 0.02, 0.6, c_xf)
+		for sz in [-1.0, 1.0]:
+			var end_xf := Transform3D(Basis(Vector3.RIGHT, PI * 0.5), Vector3(0.0, 0.0, sz * q_len * 0.49))
+			CraftPropMeshes.bevel_cyl(st, Vector3.ZERO, 0.24, 0.24, 0.42, 8, 0.03, 0.6, end_xf)
+	)
+
+
+static func _trolley_bogie_mesh() -> ArrayMesh:
+	return _cached_mesh("trolley_bogie", func(st: SurfaceTool) -> void:
+		CraftPropMeshes.bevel_box(st, Vector3(0.0, 1.05, 0.0), Vector3(0.82, 0.34, 2.35), 0.05, 0.5)
+		for sz in [-0.72, 0.72]:
+			var wheel_xf := Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3(0.0, 1.38, sz))
+			CraftPropMeshes.bevel_cyl(st, Vector3.ZERO, 0.34, 0.34, 0.28, 10, 0.04, 0.6, wheel_xf)
+		for sx in [-0.78, 0.78]:
+			for sz in [-0.82, 0.82]:
+				CraftPropMeshes.bevel_box(st, Vector3(sx, 0.48, sz), Vector3(0.16, 0.92, 0.18), 0.03, 0.5)
+		CraftPropMeshes.bevel_box(st, Vector3(0.0, -0.96, 0.0), Vector3(0.68, 0.18, 0.68), 0.03, 0.5)
+	)
+
+
+static func _trolley_pod_mesh() -> ArrayMesh:
+	return _cached_mesh("trolley_pod", func(st: SurfaceTool) -> void:
+		CraftPropMeshes.bevel_box(st, Vector3(0.0, -0.1, 0.0), Vector3(2.25, 1.35, 2.3), 0.14, 0.45)
+		for sx in [-1.14, 1.14]:
+			for sz in [-0.65, 0.0, 0.65]:
+				CraftPropMeshes.bevel_box(st, Vector3(sx, -0.1, sz), Vector3(0.14, 1.12, 0.22), 0.03, 0.5)
+		CraftPropMeshes.bevel_box(st, Vector3(0.0, -0.78, 0.0), Vector3(1.95, 0.24, 1.98), 0.06, 0.5)
+	)
+
+
+static func _trolley_trim_mesh() -> ArrayMesh:
+	return _cached_mesh("trolley_trim", func(st: SurfaceTool) -> void:
+		for sz in [-1.18, 1.18]:
+			CraftPropMeshes.bevel_box(st, Vector3(0.0, -0.1, sz), Vector3(2.38, 0.32, 0.16), 0.04, 0.5)
+		CraftPropMeshes.bevel_box(st, Vector3(0.0, 0.62, 0.0), Vector3(2.05, 0.14, 2.1), 0.03, 0.5)
+	)
+
+
+static func _trolley_beacon_mesh() -> ArrayMesh:
+	return _cached_mesh("trolley_beacon", func(st: SurfaceTool) -> void:
+		CraftPropMeshes.bevel_cyl(st, Vector3(0.0, -1.16, 0.0), 0.24, 0.3, 0.32, 8, 0.04, 0.6)
+	)

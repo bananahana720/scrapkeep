@@ -24,7 +24,7 @@ const KEYS := ["phys_ms", "proc_ms", "bot_ms", "net_ms"]
 func _initialize() -> void:
 	var t := T.new("bot_frame_split_test")
 	var out := OS.get_user_data_dir().path_join("bot-frame-split-%d" % OS.get_process_id())
-	var results := ChildRuns.run([{"script": "res://tools/bot_run.gd", "args": ["--out=" + out, "--policy=skipper", "--seeds=1",
+	var results := ChildRuns.run([{"script": "res://tools/bot_run.gd", "home": out.path_join("home"), "args": ["--out=" + out, "--policy=skipper", "--seeds=1",
 		"--table=park", "--from-stage=2", "--ticks=450", "--frame-log=1", "--frame-split=2", "--inject-ms=60"]}], 110.0)
 	var result: Dictionary = results[0]
 	t.check("child ran clean", result["code"] == 0 and not result["timed_out"] and ChildRuns.summary(result)["errors"].is_empty(),

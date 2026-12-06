@@ -11,6 +11,10 @@ const MAX_DISTANCE := 70.0
 static var _streams := {}
 
 
+static func reset_for_tests() -> void:
+	_streams.clear()
+
+
 static func path(part: String) -> String:
 	return DIR + part + ".wav"
 

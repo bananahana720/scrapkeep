@@ -5,6 +5,8 @@ const GraphicsPreset := preload("res://src/presentation/graphics_preset.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const DIR := "res://assets/models/highdraft/"
 const NODE_NAME := "MindArenaDress"
 const PARTS := {
@@ -36,6 +38,16 @@ static var _kit_ahead := {}
 
 var _saved := {}
 var _greybox: Array[Dictionary] = []
+var _module
+var _edge_posts: MultiMeshInstance3D
+var _post_base_xfs: Array[Transform3D] = []
+var _ribs: MultiMeshInstance3D
+var _rib_base_xfs: Array[Transform3D] = []
+var _phase := 1
+var _staggered := false
+var _clock := 0.0
+var _pylon_lift := 0.0
+var _rib_flare := 0.0
 
 
 # Godot headless Dummy rasterizer mesh RIDs are not thread-safe; load on main thread when headless.
@@ -95,6 +107,7 @@ static func attach(module):
 		push_warning("arena_mind_dress: kit missing or malformed; keeping the greybox arena")
 		return null
 	dress.name = NODE_NAME
+	dress._module = module
 	module.pad.add_child(dress)
 	dress.position.y = module.PAD_THICK * 0.5
 	dress._build(meshes, module.PAD_RADIUS)
@@ -217,6 +230,8 @@ func _build(meshes: Dictionary, radius: float) -> void:
 		var basis := Basis(Vector3.UP, -angle).scaled(Vector3(1.65, 1.85, 1.65))
 		ribs.append(Transform3D(basis, Vector3(cos(angle) * (radius - 6.0), -2.5, sin(angle) * (radius - 6.0))))
 	_multi("UndersideRibs", meshes["Rib"], ribs)
+	_ribs = get_node_or_null("UndersideRibs") as MultiMeshInstance3D
+	_rib_base_xfs = ribs.duplicate()
 	_wet_deck(island)
 	_inlays(radius)
 	var posts: Array[Transform3D] = []
@@ -227,7 +242,58 @@ func _build(meshes: Dictionary, radius: float) -> void:
 		var scale_post := Vector3(1.18, 1.55, 1.18) if pylon else Vector3(0.95, 1.0, 0.95)
 		posts.append(Transform3D(Basis(Vector3.UP, PI * 0.5 - angle).scaled(scale_post), Vector3(cos(angle) * at, -0.55, sin(angle) * at)))
 	_multi("EdgePosts", meshes["Post"], posts)
+	_edge_posts = get_node_or_null("EdgePosts") as MultiMeshInstance3D
+	_post_base_xfs = posts.duplicate()
 	_sky_pieces(meshes)
+
+
+func phase_visual_state() -> Dictionary:
+	return {
+		"phase": _phase,
+		"staggered": _staggered,
+		"pylon_lift": _pylon_lift,
+		"rib_flare": _rib_flare,
+	}
+
+
+func _process(delta: float) -> void:
+	if _module == null or not is_instance_valid(_module):
+		return
+	var phase_val := clampi(int(_module.phase), 1, 4) if _module.get("phase") != null else 1
+	var warden = _module.get("warden")
+	var stag: bool = is_instance_valid(warden) and warden.has_method("staggered") and bool(warden.staggered())
+	if phase_val == 1 and not stag and _phase == 1 and not _staggered:
+		return
+	_phase = phase_val
+	_staggered = stag
+	var calm := MotionPrefs.reduced_motion
+	if not calm:
+		_clock += delta * (0.5 if stag else (1.0 + 0.35 * float(phase_val - 1)))
+	var wave := 0.0 if calm else sin(_clock * TAU * 1.25)
+	var lift_target := -0.55 if stag else (0.0 if phase_val == 1 else (1.4 if phase_val == 2 else 2.55))
+	var cant_rad := 0.0 if phase_val == 1 else (0.09 if phase_val == 2 else 0.18)
+	_pylon_lift = lift_target
+	if _edge_posts != null and _edge_posts.multimesh != null:
+		var mm := _edge_posts.multimesh
+		for k in mini(mm.instance_count, _post_base_xfs.size()):
+			var base_xf: Transform3D = _post_base_xfs[k]
+			var pylon := k % 4 == 0
+			var dy := lift_target if pylon else (lift_target * 0.35 if lift_target > 0.0 else 0.0)
+			var xf := base_xf
+			xf.origin.y += dy + (0.0 if calm or not pylon else 0.10 * wave)
+			if cant_rad > 0.001 and pylon:
+				var out_dir := Vector3(base_xf.origin.x, 0.0, base_xf.origin.z).normalized()
+				var tangent := Vector3.UP.cross(out_dir).normalized()
+				xf.basis = Basis(tangent, cant_rad) * base_xf.basis
+			mm.set_instance_transform(k, xf)
+	_rib_flare = -0.14 if stag else (0.0 if phase_val == 1 else (0.14 if phase_val == 2 else 0.28))
+	if _ribs != null and _ribs.multimesh != null:
+		var rmm := _ribs.multimesh
+		for k in mini(rmm.instance_count, _rib_base_xfs.size()):
+			var rbase: Transform3D = _rib_base_xfs[k]
+			var rxf := rbase
+			rxf.origin.y += _rib_flare * 2.0
+			rmm.set_instance_transform(k, rxf)
 
 
 func _wet_deck(island: MeshInstance3D) -> void:

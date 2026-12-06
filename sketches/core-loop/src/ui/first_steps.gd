@@ -49,7 +49,7 @@ func setup(game_ref, profile_ref) -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	game.events.run_started.connect(func(_class_id: String): new_run())
 	game.events.slammed.connect(func(at: Vector3, _strength: float, _flatness: float):
-		if game.flow.in_play() and core_open() and at.distance_to(game.flow.warden.global_position) <= SLAM_REACH:
+		if game.flow.in_play() and core_open() and not game.player.harpoon_landing() and at.distance_to(game.flow.warden.global_position) <= SLAM_REACH:
 			profile.add_use("slam"))
 	game.events.strike_deflected.connect(_on_glanced)
 	game.events.enemy_struck.connect(_on_struck)
@@ -86,7 +86,7 @@ func step(delta: float) -> void:
 			profile.add_use("roll")
 		else:
 			_add("roll", player.shown_position(), BALL_OFFSET, "end", _drive_parts())
-	if core_open() and not retired("slam") and not player.line_stands():
+	if core_open() and not retired("slam") and not player.slam_key_busy():
 		var parts: Array = [{"key": Glyphs.of("haul")}, {"word": SLAM_WORD}]
 		if player.state.grounded:
 			parts.push_front({"key": Glyphs.of("jump")})
@@ -200,6 +200,26 @@ func drawn_words() -> PackedStringArray:
 	for lesson in shown:
 		for part in lesson["parts"]:
 			out.append_array(Keycap.words(part["key"]) if part.has("key") else PackedStringArray([part["word"]]))
+	return out
+
+
+func word_colors() -> Array[Color]:
+	if not visible or drawn_words().is_empty():
+		return []
+	return [EventKinds.UI_ROWS["key_glyph"]["color"], EventKinds.role_color("live")]
+
+
+func word_rects() -> Array[Rect2]:
+	var out: Array[Rect2] = []
+	if not visible or shown.is_empty():
+		return out
+	var placed := _placed if not _placed.is_empty() else _placements()
+	for lesson in placed:
+		if lesson.has("dir") or lesson["parts"].is_empty():
+			continue
+		var w := row_width(lesson["parts"])
+		var h := maxf(KEY_H, float(WORD_SIZE))
+		out.append(Rect2(Vector2(float(lesson["at"].x), float(lesson["at"].y) - h * 0.5), Vector2(w, h)))
 	return out
 
 

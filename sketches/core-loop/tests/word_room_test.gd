@@ -16,6 +16,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
+const Density := preload("res://src/presentation/density.gd")
 const DamageNumbers := preload("res://src/presentation/damage_numbers.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Rows := preload("res://src/presentation/flourish_rows.gd")
@@ -501,4 +502,44 @@ func _run() -> void:
 	print("cost: one player word in a crowd of %d group rects and 4 numbers made %d rect tests (stamped %s)" % [crowd.rects.size(), _tests() - before, dense])
 	crowd.remove_from_group("word_keep_clear")
 	crowd.queue_free()
+
+	# j (FX-23): cross-stamper non-overlap and unified Density band > 0.7 gate across player_fx, machine_fx, flourish_player.
+	_reset()
+	var spot_j := _world(Vector2(0.25, 0.45))
+	var p_ok: bool = _fx.word("smash", spot_j)
+	var m_ok: bool = _mfx.word("KLANG", spot_j, Palette.BRASS)
+	var p_rects := _player_rects()
+	var m_rects := _machine_rects()
+	var cross_overlap := false
+	for pr in p_rects:
+		for mr in m_rects:
+			if pr.intersects(mr):
+				cross_overlap = true
+	t.check("j: machine_fx avoids live player_fx word rects", p_ok and (not m_ok or not cross_overlap),
+		"p=%s m=%s overlap=%s" % [p_ok, m_ok, cross_overlap])
+	_reset()
+	var m_only: bool = _mfx.word("KLANG", _world(Vector2(0.70, 0.32)), Palette.BRASS)
+	var fl_ok: bool = _fl.play("bowl_handoff", 1, {}, "short")
+	_fl.advance(0.7)
+	var fl_words: Array = _fl.live_nodes().filter(func(n): return n.name == "FlourishWord")
+	var m_rects2 := _machine_rects()
+	var fl_overlap := false
+	for fw_node in fl_words:
+		if fw_node.is_visible_in_tree() and _any_meets(m_rects2, fw_node.get_global_rect()):
+			fl_overlap = true
+	t.check("j: flourish sfx_word avoids live machine_fx 3D word rects", m_only and fl_ok and not fl_overlap,
+		"m=%s fl=%s overlap=%s" % [m_only, fl_ok, fl_overlap])
+	_reset()
+	Density.live().hold = false
+	Density.live().update(1.0, 1.0)
+	Density.live().hold = true
+	var p_dense: bool = _fx.word("smash", _world(Vector2(0.2, 0.45)))
+	var m_dense: bool = _mfx.word("KLANG", _world(Vector2(0.8, 0.45)), Palette.BRASS)
+	var fl_dense: bool = _fl.play("bowl_handoff", 1, {}, "short")
+	_fl.advance(0.7)
+	var fw_dense: Array = _fl.live_nodes().filter(func(n): return n.name == "FlourishWord" and n.is_visible_in_tree())
+	Density.reset_for_tests()
+	t.check("j: player_fx, machine_fx and flourish_player all obey Density > 0.7 band cap",
+		not p_dense and not m_dense and (not fl_dense or fw_dense.is_empty()),
+		"p=%s m=%s fl=%s fw=%d" % [p_dense, m_dense, fl_dense, fw_dense.size()])
 	quit(t.verdict())

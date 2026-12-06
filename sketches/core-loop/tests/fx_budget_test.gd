@@ -46,7 +46,7 @@ func _rows() -> void:
 			_t.check("%s reads its %s from %s" % [id, unit, row.more[unit]], unit in ["particles", "nodes", "draws"] and unit != row.unit
 				and consts.has(row.more[unit]), row.owner)
 		var scope := String(row.worlds)
-		_t.check("%s names a known world scope" % id, scope in ["all", "water"] or scope in Specs.WORLD_SETS.values(), scope)
+		_t.check("%s names a known world scope" % id, scope in ["all", "water"] or scope in Specs.world_sets().values(), scope)
 	for id in TODAY:
 		_t.eq("%s ceiling unchanged" % id, Budget.ceiling(id), TODAY[id])
 
@@ -122,7 +122,8 @@ func _counted_in_source() -> void:
 
 
 func _worlds() -> void:
-	for world in Specs.WORLD_SETS:
+	var world_sets := Specs.world_sets()
+	for world in world_sets:
 		var worst: Dictionary = Budget.worst_case(world)
 		var rows := []
 		for id in Budget.ROWS:
@@ -133,6 +134,6 @@ func _worlds() -> void:
 	var shared := 0
 	for id in ["world_air", "anchors", "hits_and_kills", "machines", "player_layer", "kill_bursts"]:
 		shared += Budget.ceiling(id)
-	for world in Specs.WORLD_SETS:
+	for world in world_sets:
 		_t.check("world %d particles at least the shared ceilings" % world, int(Budget.worst_case(world).particles) >= shared,
 			"%d of %d" % [Budget.worst_case(world).particles, shared])

@@ -27,7 +27,7 @@ window.SITTING = {
         "Fire with left mouse; press right mouse to bite a foe, hold to keep it, release to fling it.",
         "Slam with Ctrl in the air, test a slam-plant cancel into roll, and reel into a hooked body within 3 s to cash the dunk.",
         "Hold Ctrl with no line out while facing a Warden to trigger a Called Shot (braking is the call price).",
-        "Skim past attacks at cruise+ to build Redline heat (--heat=on) and feel the high-risk payoff without losing handling.",
+        "Skim past attacks at cruise+ to build Redline heat and feel the high-risk payoff without losing handling.",
         "Ride a half-pipe wall in the Flume and carve the glazed Sinkhole tube walls above cruise speed.",
       ],
       where: [
@@ -35,7 +35,7 @@ window.SITTING = {
         "Any Spillway, Dig, or Highdraft pack",
         "Any fight with ordinary or elite crews",
         "Any Warden beacon circle",
-        "Any run with --heat=on",
+        "Any run from the Scrapkeep launcher (Redline active)",
         "Stage 2 (Flume) and Stage 4 (Sinkhole)",
       ],
       rulings: [
@@ -128,7 +128,7 @@ window.SITTING = {
       try: [
         "Collect parts across Stages 1-6 and build toward a Kinetic, Summon, or Overheat compounding synergy.",
         "Equip an ability mutation or kit-swap relic (ruling eg) and trigger Molten Slag or Steam element chains.",
-        "Trigger Redline (--heat=on), push an Overtime yard wave (--overtime=on), and cash a Called Shot (--called-shot=on) for elevated gate cards.",
+        "Trigger Redline heat, push an Overtime yard wave, and cash a Called Shot for elevated gate cards (all active in sitting launches).",
         "Watch item panels climb from mint to cobalt FLEET GRADE and seat modules on SPIL-9 until its signature assist fires.",
         "Open Field Notes (Tab) to inspect synergies, shop at Moss's counter, and open rib caches.",
       ],
@@ -179,7 +179,7 @@ window.SITTING = {
         "Accept: unlocks, secrets, hidden 7th pilot Patch, 18 cosmetics, scrapbook comics, and the 5-rung HARD ladder carry over, save cleanly across crashes, and pull you back in.",
       try: [
         "Open Camp and Achievements from the main menu; equip a cosmetic and a pilot paint and confirm they appear in-run.",
-        "Follow the hidden unlock trail for 7th pilot Patch (HIDDEN_PILOTS/HIDDEN_SHELLS) and verify Patch unlocks and saves.",
+        "Follow the hidden unlock trail across Worlds 1-3 for 7th pilot Patch and verify Patch unlocks and saves.",
         "Win a run, inspect the comic page in the camp scrapbook, check Brindle/Waking/Mind marks, and pick a rung on the 5-rung HARD ladder (Crowd, Hits, Regen, Pay).",
         "Quit and relaunch to confirm unlocks, cosmetics, scrapbook pages, and Patch state persist cleanly.",
       ],
@@ -261,7 +261,7 @@ window.SITTING = {
       question:
         "Accept: all six parks across Spillway, Dig, and Highdraft ride as one continuous dawn-to-dusk journey with 5-tier destructibles, neutral Old Works haulers, behavioral elites, and cross-faction hazards.",
       try: [
-        "Ride World 1 Spillway (Dam -> Flume -> Slag Bowl): test eye_fin_east, the Flume pre-gate ledge, breakable shortcuts, and Mend Ward (clear 3 guards, rest 8 s).",
+        "Ride World 1 Spillway (Dam -> Flume -> Slag Bowl): test the Dam east fin jump, the Flume pre-gate ledge, breakable shortcuts, and Mend Ward (clear 3 guards, rest 8 s).",
         "Ride World 2 Dig (Pit -> Sinkhole -> Waking): test Cutting Torch heavy plates, Sinkhole glazed wall carving vs non-lethal lava floor (1.5 s free, 4 hull/s), and burrow lanes.",
         "Ride World 3 Highdraft (Islands -> Crown -> Mind): ride mesa lips, chain grapple lines, check Stage 6 Crown exit gates, and enjoy the 60 s Meteor Crater ending free roll.",
         "Ram 5-tier heft-scaled destructibles (ruling eh) as your heft grows, interact with neutral Old Works haulers, and lure enemies into cross-faction hazards.",
@@ -311,8 +311,8 @@ window.SITTING = {
         "Accept: graphic-novel ink outlines, Four-Hand ScrapFrame UI, cutaway hero proportions, CVD-safe palette, and soft-toy 3D world assets read cleanly across Worlds 1-3 with zero placeholders.",
       try: [
         "Inspect the graphic-novel ink outlines, halftone shading, boss plates, flourishes, and Four-Hand ScrapFrame HUD with Nixie buff rail.",
-        "Compare default vs cutaway ball (--ball-look=cutaway, OI-04) and authored vs accepted Tripo models (--models=tripo, OI-04).",
-        "Check Foreman's Kindness purple (Palette.KINDNESS #D936B0, OI-02) at golden hour and in the Mind arena against hostile warnings and lilac life cues.",
+        "Inspect the cutaway hero ball geometry in Pilot Select and compare authored crew silhouettes in motion.",
+        "Check Foreman's Kindness magenta (#D936B0) at golden hour and in the Mind arena against hostile warnings and lilac life cues.",
         "Hunt across all six parks (Dam, Flume, Pit, Sinkhole, Islands, Crown) and three boss arenas for any plain sphere, grey post, or placeholder box.",
         "Check dawn-to-dusk lighting shifts, uranium-glass ancient light (#9dff3c), and late-run hit presence.",
       ],
@@ -355,13 +355,13 @@ window.SITTING = {
         "Accept: Sound V4 arbiter, 3-stem AceSequencer across Worlds 1-3, Anthem Jukebox takes, --set-director DJ transitions, and paired hit/enemy cues are seamless and musical.",
       try: [
         "Listen to the 3-stem AceSequencer (drums/bass/lead) ramp with speed and combo across Spillway, Dig, and Highdraft.",
-        "Compare default score vs Arlo & June's bar-reactive DJ set (--set-director=on, OI-03) across stage roams and Warden hand-overs.",
+        "Listen to the default adaptive score across stage roams and Warden hand-overs (and compare the bar-reactive DJ director if toggled).",
         "Listen to Warden reactive form (3/4-broken build, stagger drop-out, next-beat shatter) and Eurodance final phases on Brindle, Waking, and Mind.",
         "Cycle the in-game radio (period key), listen to cute mouth-babble voices (Moss, callers), and check loop seams on titles A/B, Theme C, and camp.",
       ],
       where: [
         "Stages 1-6 roaming",
-        "Any run with and without --set-director=on",
+        "Stages 1-6 roaming and Warden transitions",
         "All six Wardens and three bosses",
         "Main menu, camp, run summary, and radio",
       ],
@@ -446,7 +446,7 @@ window.SITTING = {
       try: [
         "Play through Spillway (Dam, Flume, Brindle) and compare your pace against bot medians (7.2 min skipper, 20.8 min completionist).",
         "Play a full Stages 1-6 run through Dig and Highdraft and note total wall time (target 30-45 min), Spare Frame usage, and difficulty curve.",
-        "Fight Normal-mode behavioral elites (EliteAffixes) across Worlds 1-3 and confirm they change tactics rather than inflating health bars.",
+        "Fight Normal-mode behavioral elites across Worlds 1-3 and confirm they change tactics rather than inflating health bars.",
         "Leave a Dispatcher unanswered briefly and judge whether its drop escalation (chaser 8 s -> hooker 4.5 s -> brute 3 s) feels fair.",
         "Test HARD ladder rungs after a win and verify pressure punishes stalling without stopping a rolling, turning ball.",
       ],
@@ -492,10 +492,10 @@ window.SITTING = {
       question:
         "Accept: zero crashes or blockers, 11/11 TLA+ formal models green, RTX 4080 holds <= 16.7 ms p99 across all 6 parks and 3 boss arenas, and the AppImage launches cleanly.",
       try: [
-        "Launch the packed Linux Scrapkeep.AppImage via the 4-action .desktop app-menu entry and time cold boot to the interactive 2D title (~2 s).",
+        "Launch the packed Linux Scrapkeep.AppImage via the desktop app-menu entry and time cold boot to the interactive 2D title (~2 s).",
         "Watch every stage hand-over across Stages 1-6 (Dam -> Flume -> Slag Bowl -> Pit -> Sinkhole -> Waking -> Islands -> Crown -> Mind) for hitches > 33 ms.",
         "Pause (P/Esc), resume, hold R to restart, unplug/replug gamepad if used, and switch Hyprland workspaces to confirm clean auto-pause.",
-        "Quit from main menu, relaunch with the saved profile, and log any bug against BUG-BAR.md (blocker / major / minor).",
+        "Quit from main menu, relaunch with the saved profile, and log any crash, soft-lock, or visual bug in your sitting notes.",
       ],
       where: [
         "Desktop app menu (.desktop launcher)",

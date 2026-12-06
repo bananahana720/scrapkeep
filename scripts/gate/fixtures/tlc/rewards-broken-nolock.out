@@ -1,0 +1,513 @@
+TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
+Running breadth-first search Model-Checking with fp 80 and seed -5824092132914637100 with 8 workers on 18 cores with 8192MB heap and 64MB offheap memory [pid: <pid>] (<host>).
+Parsing file <tmp>/Rewards.tla
+Parsing file /private/var/folders/y5/5nrsv2997s92gwq9rh_l0lp40000gn/T/Naturals.tla
+Parsing file /private/var/folders/y5/5nrsv2997s92gwq9rh_l0lp40000gn/T/Sequences.tla
+Parsing file /private/var/folders/y5/5nrsv2997s92gwq9rh_l0lp40000gn/T/FiniteSets.tla
+Semantic processing of module Naturals
+Semantic processing of module Sequences
+Semantic processing of module FiniteSets
+Semantic processing of module Rewards
+Starting... (2026-12-03 23:06:44)
+Computing initial states...
+Computed 2 initial states...
+Finished computing initial states: 3 distinct states generated at 2026-12-03 23:06:44.
+Error: Invariant AtMostOnce is violated.
+Error: The behavior up to this point is:
+State 1: <Initial predicate>
+/\ mK = (p1 :> FALSE @@ p2 :> FALSE)
+/\ lk = "none"
+/\ mL = (p1 :> FALSE @@ p2 :> FALSE)
+/\ landed = 0
+/\ rDoc = "live"
+/\ nx = ( p1 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] @@
+  p2 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] )
+/\ fails = 0
+/\ rGenD = 1
+/\ dK = FALSE
+/\ dL = FALSE
+/\ pend = (p1 :> FALSE @@ p2 :> FALSE)
+/\ pGen = (p1 :> 0 @@ p2 :> 0)
+/\ rK = FALSE
+/\ rL = TRUE
+/\ dEarned = FALSE
+/\ mRunK = (p1 :> FALSE @@ p2 :> FALSE)
+/\ mRunL = (p1 :> FALSE @@ p2 :> FALSE)
+/\ continued = FALSE
+/\ crashes = 0
+/\ todo = (p1 :> <<>> @@ p2 :> <<>>)
+/\ dUnlock = FALSE
+/\ up = (p1 :> "down" @@ p2 :> "down")
+/\ mEarned = (p1 :> FALSE @@ p2 :> FALSE)
+/\ rGen = (p1 :> 0 @@ p2 :> 0)
+/\ dGen = 0
+/\ mUnlock = (p1 :> FALSE @@ p2 :> FALSE)
+
+State 2: <Launch line 106, col 3 to line 114, col 39 of module Rewards>
+/\ mK = (p1 :> FALSE @@ p2 :> FALSE)
+/\ lk = "none"
+/\ mL = (p1 :> FALSE @@ p2 :> FALSE)
+/\ landed = 0
+/\ rDoc = "live"
+/\ nx = ( p1 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] @@
+  p2 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] )
+/\ fails = 0
+/\ rGenD = 1
+/\ dK = FALSE
+/\ dL = FALSE
+/\ pend = (p1 :> FALSE @@ p2 :> FALSE)
+/\ pGen = (p1 :> 0 @@ p2 :> 0)
+/\ rK = FALSE
+/\ rL = TRUE
+/\ dEarned = FALSE
+/\ mRunK = (p1 :> FALSE @@ p2 :> FALSE)
+/\ mRunL = (p1 :> FALSE @@ p2 :> FALSE)
+/\ continued = FALSE
+/\ crashes = 0
+/\ todo = (p1 :> <<>> @@ p2 :> <<"B">>)
+/\ dUnlock = FALSE
+/\ up = (p1 :> "down" @@ p2 :> "title")
+/\ mEarned = (p1 :> FALSE @@ p2 :> FALSE)
+/\ rGen = (p1 :> 0 @@ p2 :> 1)
+/\ dGen = 0
+/\ mUnlock = (p1 :> FALSE @@ p2 :> FALSE)
+
+State 3: <Launch line 106, col 3 to line 114, col 39 of module Rewards>
+/\ mK = (p1 :> FALSE @@ p2 :> FALSE)
+/\ lk = "none"
+/\ mL = (p1 :> FALSE @@ p2 :> FALSE)
+/\ landed = 0
+/\ rDoc = "live"
+/\ nx = ( p1 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] @@
+  p2 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] )
+/\ fails = 0
+/\ rGenD = 1
+/\ dK = FALSE
+/\ dL = FALSE
+/\ pend = (p1 :> FALSE @@ p2 :> FALSE)
+/\ pGen = (p1 :> 0 @@ p2 :> 0)
+/\ rK = FALSE
+/\ rL = TRUE
+/\ dEarned = FALSE
+/\ mRunK = (p1 :> FALSE @@ p2 :> FALSE)
+/\ mRunL = (p1 :> FALSE @@ p2 :> FALSE)
+/\ continued = FALSE
+/\ crashes = 0
+/\ todo = (p1 :> <<"B">> @@ p2 :> <<"B">>)
+/\ dUnlock = FALSE
+/\ up = (p1 :> "title" @@ p2 :> "title")
+/\ mEarned = (p1 :> FALSE @@ p2 :> FALSE)
+/\ rGen = (p1 :> 1 @@ p2 :> 1)
+/\ dGen = 0
+/\ mUnlock = (p1 :> FALSE @@ p2 :> FALSE)
+
+State 4: <StepB line 211, col 3 to line 213, col 68 of module Rewards>
+/\ mK = (p1 :> FALSE @@ p2 :> FALSE)
+/\ lk = "none"
+/\ mL = (p1 :> FALSE @@ p2 :> FALSE)
+/\ landed = 0
+/\ rDoc = "live"
+/\ nx = ( p1 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] @@
+  p2 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] )
+/\ fails = 0
+/\ rGenD = 1
+/\ dK = FALSE
+/\ dL = FALSE
+/\ pend = (p1 :> FALSE @@ p2 :> FALSE)
+/\ pGen = (p1 :> 0 @@ p2 :> 0)
+/\ rK = FALSE
+/\ rL = TRUE
+/\ dEarned = FALSE
+/\ mRunK = (p1 :> FALSE @@ p2 :> FALSE)
+/\ mRunL = (p1 :> FALSE @@ p2 :> FALSE)
+/\ continued = FALSE
+/\ crashes = 0
+/\ todo = (p1 :> <<>> @@ p2 :> <<"B">>)
+/\ dUnlock = FALSE
+/\ up = (p1 :> "title" @@ p2 :> "title")
+/\ mEarned = (p1 :> FALSE @@ p2 :> FALSE)
+/\ rGen = (p1 :> 1 @@ p2 :> 1)
+/\ dGen = 0
+/\ mUnlock = (p1 :> FALSE @@ p2 :> FALSE)
+
+State 5: <Continue line 165, col 3 to line 177, col 85 of module Rewards>
+/\ mK = (p1 :> FALSE @@ p2 :> FALSE)
+/\ lk = "none"
+/\ mL = (p1 :> FALSE @@ p2 :> FALSE)
+/\ landed = 0
+/\ rDoc = "live"
+/\ nx = ( p1 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] @@
+  p2 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] )
+/\ fails = 0
+/\ rGenD = 1
+/\ dK = FALSE
+/\ dL = FALSE
+/\ pend = (p1 :> FALSE @@ p2 :> FALSE)
+/\ pGen = (p1 :> 0 @@ p2 :> 0)
+/\ rK = FALSE
+/\ rL = TRUE
+/\ dEarned = FALSE
+/\ mRunK = (p1 :> FALSE @@ p2 :> FALSE)
+/\ mRunL = (p1 :> TRUE @@ p2 :> FALSE)
+/\ continued = TRUE
+/\ crashes = 0
+/\ todo = (p1 :> <<"R">> @@ p2 :> <<"B">>)
+/\ dUnlock = FALSE
+/\ up = (p1 :> "run" @@ p2 :> "title")
+/\ mEarned = (p1 :> FALSE @@ p2 :> FALSE)
+/\ rGen = (p1 :> 1 @@ p2 :> 1)
+/\ dGen = 0
+/\ mUnlock = (p1 :> FALSE @@ p2 :> FALSE)
+
+State 6: <StepR line 306, col 3 to line 316, col 88 of module Rewards>
+/\ mK = (p1 :> FALSE @@ p2 :> FALSE)
+/\ lk = "none"
+/\ mL = (p1 :> FALSE @@ p2 :> FALSE)
+/\ landed = 0
+/\ rDoc = "live"
+/\ nx = ( p1 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] @@
+  p2 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] )
+/\ fails = 0
+/\ rGenD = 2
+/\ dK = FALSE
+/\ dL = FALSE
+/\ pend = (p1 :> FALSE @@ p2 :> FALSE)
+/\ pGen = (p1 :> 0 @@ p2 :> 0)
+/\ rK = FALSE
+/\ rL = TRUE
+/\ dEarned = FALSE
+/\ mRunK = (p1 :> FALSE @@ p2 :> FALSE)
+/\ mRunL = (p1 :> TRUE @@ p2 :> FALSE)
+/\ continued = TRUE
+/\ crashes = 0
+/\ todo = (p1 :> <<>> @@ p2 :> <<"B">>)
+/\ dUnlock = FALSE
+/\ up = (p1 :> "run" @@ p2 :> "title")
+/\ mEarned = (p1 :> FALSE @@ p2 :> FALSE)
+/\ rGen = (p1 :> 2 @@ p2 :> 1)
+/\ dGen = 0
+/\ mUnlock = (p1 :> FALSE @@ p2 :> FALSE)
+
+State 7: <Earn line 130, col 3 to line 143, col 59 of module Rewards>
+/\ mK = (p1 :> FALSE @@ p2 :> FALSE)
+/\ lk = "none"
+/\ mL = (p1 :> FALSE @@ p2 :> FALSE)
+/\ landed = 0
+/\ rDoc = "live"
+/\ nx = ( p1 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] @@
+  p2 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] )
+/\ fails = 0
+/\ rGenD = 2
+/\ dK = FALSE
+/\ dL = FALSE
+/\ pend = (p1 :> FALSE @@ p2 :> FALSE)
+/\ pGen = (p1 :> 0 @@ p2 :> 0)
+/\ rK = FALSE
+/\ rL = TRUE
+/\ dEarned = FALSE
+/\ mRunK = (p1 :> FALSE @@ p2 :> FALSE)
+/\ mRunL = (p1 :> TRUE @@ p2 :> FALSE)
+/\ continued = TRUE
+/\ crashes = 0
+/\ todo = (p1 :> <<"G", "P">> @@ p2 :> <<"B">>)
+/\ dUnlock = FALSE
+/\ up = (p1 :> "run" @@ p2 :> "title")
+/\ mEarned = (p1 :> TRUE @@ p2 :> FALSE)
+/\ rGen = (p1 :> 2 @@ p2 :> 1)
+/\ dGen = 0
+/\ mUnlock = (p1 :> FALSE @@ p2 :> FALSE)
+
+State 8: <StepG line 222, col 3 to line 254, col 72 of module Rewards>
+/\ mK = (p1 :> TRUE @@ p2 :> FALSE)
+/\ lk = "none"
+/\ mL = (p1 :> TRUE @@ p2 :> FALSE)
+/\ landed = 0
+/\ rDoc = "live"
+/\ nx = ( p1 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] @@
+  p2 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] )
+/\ fails = 0
+/\ rGenD = 2
+/\ dK = FALSE
+/\ dL = FALSE
+/\ pend = (p1 :> TRUE @@ p2 :> FALSE)
+/\ pGen = (p1 :> 0 @@ p2 :> 0)
+/\ rK = FALSE
+/\ rL = TRUE
+/\ dEarned = FALSE
+/\ mRunK = (p1 :> TRUE @@ p2 :> FALSE)
+/\ mRunL = (p1 :> TRUE @@ p2 :> FALSE)
+/\ continued = TRUE
+/\ crashes = 0
+/\ todo = (p1 :> <<"P", "P">> @@ p2 :> <<"B">>)
+/\ dUnlock = FALSE
+/\ up = (p1 :> "run" @@ p2 :> "title")
+/\ mEarned = (p1 :> TRUE @@ p2 :> FALSE)
+/\ rGen = (p1 :> 2 @@ p2 :> 1)
+/\ dGen = 0
+/\ mUnlock = (p1 :> TRUE @@ p2 :> FALSE)
+
+State 9: <StepP line 267, col 3 to line 273, col 60 of module Rewards>
+/\ mK = (p1 :> TRUE @@ p2 :> FALSE)
+/\ lk = "none"
+/\ mL = (p1 :> TRUE @@ p2 :> FALSE)
+/\ landed = 0
+/\ rDoc = "live"
+/\ nx = ( p1 :> [e |-> TRUE, k |-> TRUE, l |-> TRUE, u |-> TRUE, g |-> 0] @@
+  p2 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] )
+/\ fails = 0
+/\ rGenD = 2
+/\ dK = FALSE
+/\ dL = FALSE
+/\ pend = (p1 :> TRUE @@ p2 :> FALSE)
+/\ pGen = (p1 :> 0 @@ p2 :> 0)
+/\ rK = FALSE
+/\ rL = TRUE
+/\ dEarned = FALSE
+/\ mRunK = (p1 :> TRUE @@ p2 :> FALSE)
+/\ mRunL = (p1 :> TRUE @@ p2 :> FALSE)
+/\ continued = TRUE
+/\ crashes = 0
+/\ todo = (p1 :> <<"W", "P">> @@ p2 :> <<"B">>)
+/\ dUnlock = FALSE
+/\ up = (p1 :> "run" @@ p2 :> "title")
+/\ mEarned = (p1 :> TRUE @@ p2 :> FALSE)
+/\ rGen = (p1 :> 2 @@ p2 :> 1)
+/\ dGen = 0
+/\ mUnlock = (p1 :> TRUE @@ p2 :> FALSE)
+
+State 10: <StepB line 211, col 3 to line 213, col 68 of module Rewards>
+/\ mK = (p1 :> TRUE @@ p2 :> FALSE)
+/\ lk = "none"
+/\ mL = (p1 :> TRUE @@ p2 :> FALSE)
+/\ landed = 0
+/\ rDoc = "live"
+/\ nx = ( p1 :> [e |-> TRUE, k |-> TRUE, l |-> TRUE, u |-> TRUE, g |-> 0] @@
+  p2 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] )
+/\ fails = 0
+/\ rGenD = 2
+/\ dK = FALSE
+/\ dL = FALSE
+/\ pend = (p1 :> TRUE @@ p2 :> FALSE)
+/\ pGen = (p1 :> 0 @@ p2 :> 0)
+/\ rK = FALSE
+/\ rL = TRUE
+/\ dEarned = FALSE
+/\ mRunK = (p1 :> TRUE @@ p2 :> FALSE)
+/\ mRunL = (p1 :> TRUE @@ p2 :> FALSE)
+/\ continued = TRUE
+/\ crashes = 0
+/\ todo = (p1 :> <<"W", "P">> @@ p2 :> <<>>)
+/\ dUnlock = FALSE
+/\ up = (p1 :> "run" @@ p2 :> "title")
+/\ mEarned = (p1 :> TRUE @@ p2 :> FALSE)
+/\ rGen = (p1 :> 2 @@ p2 :> 1)
+/\ dGen = 0
+/\ mUnlock = (p1 :> TRUE @@ p2 :> FALSE)
+
+State 11: <Continue line 165, col 3 to line 177, col 85 of module Rewards>
+/\ mK = (p1 :> TRUE @@ p2 :> FALSE)
+/\ lk = "none"
+/\ mL = (p1 :> TRUE @@ p2 :> FALSE)
+/\ landed = 0
+/\ rDoc = "live"
+/\ nx = ( p1 :> [e |-> TRUE, k |-> TRUE, l |-> TRUE, u |-> TRUE, g |-> 0] @@
+  p2 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] )
+/\ fails = 0
+/\ rGenD = 2
+/\ dK = FALSE
+/\ dL = FALSE
+/\ pend = (p1 :> TRUE @@ p2 :> FALSE)
+/\ pGen = (p1 :> 0 @@ p2 :> 0)
+/\ rK = FALSE
+/\ rL = TRUE
+/\ dEarned = FALSE
+/\ mRunK = (p1 :> TRUE @@ p2 :> FALSE)
+/\ mRunL = (p1 :> TRUE @@ p2 :> TRUE)
+/\ continued = TRUE
+/\ crashes = 0
+/\ todo = (p1 :> <<"W", "P">> @@ p2 :> <<"R">>)
+/\ dUnlock = FALSE
+/\ up = (p1 :> "run" @@ p2 :> "run")
+/\ mEarned = (p1 :> TRUE @@ p2 :> FALSE)
+/\ rGen = (p1 :> 2 @@ p2 :> 2)
+/\ dGen = 0
+/\ mUnlock = (p1 :> TRUE @@ p2 :> FALSE)
+
+State 12: <StepR line 306, col 3 to line 316, col 88 of module Rewards>
+/\ mK = (p1 :> TRUE @@ p2 :> FALSE)
+/\ lk = "none"
+/\ mL = (p1 :> TRUE @@ p2 :> FALSE)
+/\ landed = 0
+/\ rDoc = "live"
+/\ nx = ( p1 :> [e |-> TRUE, k |-> TRUE, l |-> TRUE, u |-> TRUE, g |-> 0] @@
+  p2 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] )
+/\ fails = 0
+/\ rGenD = 3
+/\ dK = FALSE
+/\ dL = FALSE
+/\ pend = (p1 :> TRUE @@ p2 :> FALSE)
+/\ pGen = (p1 :> 0 @@ p2 :> 0)
+/\ rK = FALSE
+/\ rL = TRUE
+/\ dEarned = FALSE
+/\ mRunK = (p1 :> TRUE @@ p2 :> FALSE)
+/\ mRunL = (p1 :> TRUE @@ p2 :> TRUE)
+/\ continued = TRUE
+/\ crashes = 0
+/\ todo = (p1 :> <<"W", "P">> @@ p2 :> <<>>)
+/\ dUnlock = FALSE
+/\ up = (p1 :> "run" @@ p2 :> "run")
+/\ mEarned = (p1 :> TRUE @@ p2 :> FALSE)
+/\ rGen = (p1 :> 2 @@ p2 :> 3)
+/\ dGen = 0
+/\ mUnlock = (p1 :> TRUE @@ p2 :> FALSE)
+
+State 13: <Earn line 130, col 3 to line 143, col 59 of module Rewards>
+/\ mK = (p1 :> TRUE @@ p2 :> FALSE)
+/\ lk = "none"
+/\ mL = (p1 :> TRUE @@ p2 :> FALSE)
+/\ landed = 0
+/\ rDoc = "live"
+/\ nx = ( p1 :> [e |-> TRUE, k |-> TRUE, l |-> TRUE, u |-> TRUE, g |-> 0] @@
+  p2 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] )
+/\ fails = 0
+/\ rGenD = 3
+/\ dK = FALSE
+/\ dL = FALSE
+/\ pend = (p1 :> TRUE @@ p2 :> FALSE)
+/\ pGen = (p1 :> 0 @@ p2 :> 0)
+/\ rK = FALSE
+/\ rL = TRUE
+/\ dEarned = FALSE
+/\ mRunK = (p1 :> TRUE @@ p2 :> FALSE)
+/\ mRunL = (p1 :> TRUE @@ p2 :> TRUE)
+/\ continued = TRUE
+/\ crashes = 0
+/\ todo = (p1 :> <<"W", "P">> @@ p2 :> <<"G", "P">>)
+/\ dUnlock = FALSE
+/\ up = (p1 :> "run" @@ p2 :> "run")
+/\ mEarned = (p1 :> TRUE @@ p2 :> TRUE)
+/\ rGen = (p1 :> 2 @@ p2 :> 3)
+/\ dGen = 0
+/\ mUnlock = (p1 :> TRUE @@ p2 :> FALSE)
+
+State 14: <StepG line 222, col 3 to line 254, col 72 of module Rewards>
+/\ mK = (p1 :> TRUE @@ p2 :> TRUE)
+/\ lk = "none"
+/\ mL = (p1 :> TRUE @@ p2 :> TRUE)
+/\ landed = 0
+/\ rDoc = "live"
+/\ nx = ( p1 :> [e |-> TRUE, k |-> TRUE, l |-> TRUE, u |-> TRUE, g |-> 0] @@
+  p2 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] )
+/\ fails = 0
+/\ rGenD = 3
+/\ dK = FALSE
+/\ dL = FALSE
+/\ pend = (p1 :> TRUE @@ p2 :> TRUE)
+/\ pGen = (p1 :> 0 @@ p2 :> 0)
+/\ rK = FALSE
+/\ rL = TRUE
+/\ dEarned = FALSE
+/\ mRunK = (p1 :> TRUE @@ p2 :> TRUE)
+/\ mRunL = (p1 :> TRUE @@ p2 :> TRUE)
+/\ continued = TRUE
+/\ crashes = 0
+/\ todo = (p1 :> <<"W", "P">> @@ p2 :> <<"P", "P">>)
+/\ dUnlock = FALSE
+/\ up = (p1 :> "run" @@ p2 :> "run")
+/\ mEarned = (p1 :> TRUE @@ p2 :> TRUE)
+/\ rGen = (p1 :> 2 @@ p2 :> 3)
+/\ dGen = 0
+/\ mUnlock = (p1 :> TRUE @@ p2 :> TRUE)
+
+State 15: <StepW line 277, col 3 to line 286, col 78 of module Rewards>
+/\ mK = (p1 :> TRUE @@ p2 :> TRUE)
+/\ lk = "none"
+/\ mL = (p1 :> TRUE @@ p2 :> TRUE)
+/\ landed = 1
+/\ rDoc = "live"
+/\ nx = ( p1 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] @@
+  p2 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] )
+/\ fails = 0
+/\ rGenD = 3
+/\ dK = TRUE
+/\ dL = TRUE
+/\ pend = (p1 :> FALSE @@ p2 :> TRUE)
+/\ pGen = (p1 :> 1 @@ p2 :> 0)
+/\ rK = FALSE
+/\ rL = TRUE
+/\ dEarned = TRUE
+/\ mRunK = (p1 :> TRUE @@ p2 :> TRUE)
+/\ mRunL = (p1 :> TRUE @@ p2 :> TRUE)
+/\ continued = TRUE
+/\ crashes = 0
+/\ todo = (p1 :> <<"P">> @@ p2 :> <<"P", "P">>)
+/\ dUnlock = TRUE
+/\ up = (p1 :> "run" @@ p2 :> "run")
+/\ mEarned = (p1 :> TRUE @@ p2 :> TRUE)
+/\ rGen = (p1 :> 2 @@ p2 :> 3)
+/\ dGen = 1
+/\ mUnlock = (p1 :> TRUE @@ p2 :> TRUE)
+
+State 16: <StepP line 267, col 3 to line 273, col 60 of module Rewards>
+/\ mK = (p1 :> TRUE @@ p2 :> TRUE)
+/\ lk = "none"
+/\ mL = (p1 :> TRUE @@ p2 :> TRUE)
+/\ landed = 1
+/\ rDoc = "live"
+/\ nx = ( p1 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] @@
+  p2 :> [e |-> TRUE, k |-> TRUE, l |-> TRUE, u |-> TRUE, g |-> 1] )
+/\ fails = 0
+/\ rGenD = 3
+/\ dK = TRUE
+/\ dL = TRUE
+/\ pend = (p1 :> FALSE @@ p2 :> TRUE)
+/\ pGen = (p1 :> 1 @@ p2 :> 0)
+/\ rK = FALSE
+/\ rL = TRUE
+/\ dEarned = TRUE
+/\ mRunK = (p1 :> TRUE @@ p2 :> TRUE)
+/\ mRunL = (p1 :> TRUE @@ p2 :> TRUE)
+/\ continued = TRUE
+/\ crashes = 0
+/\ todo = (p1 :> <<"P">> @@ p2 :> <<"W", "P">>)
+/\ dUnlock = TRUE
+/\ up = (p1 :> "run" @@ p2 :> "run")
+/\ mEarned = (p1 :> TRUE @@ p2 :> TRUE)
+/\ rGen = (p1 :> 2 @@ p2 :> 3)
+/\ dGen = 1
+/\ mUnlock = (p1 :> TRUE @@ p2 :> TRUE)
+
+State 17: <StepW line 277, col 3 to line 286, col 78 of module Rewards>
+/\ mK = (p1 :> TRUE @@ p2 :> TRUE)
+/\ lk = "none"
+/\ mL = (p1 :> TRUE @@ p2 :> TRUE)
+/\ landed = 2
+/\ rDoc = "live"
+/\ nx = ( p1 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] @@
+  p2 :> [e |-> FALSE, k |-> FALSE, l |-> FALSE, u |-> FALSE, g |-> 0] )
+/\ fails = 0
+/\ rGenD = 3
+/\ dK = TRUE
+/\ dL = TRUE
+/\ pend = (p1 :> FALSE @@ p2 :> FALSE)
+/\ pGen = (p1 :> 1 @@ p2 :> 2)
+/\ rK = FALSE
+/\ rL = TRUE
+/\ dEarned = TRUE
+/\ mRunK = (p1 :> TRUE @@ p2 :> TRUE)
+/\ mRunL = (p1 :> TRUE @@ p2 :> TRUE)
+/\ continued = TRUE
+/\ crashes = 0
+/\ todo = (p1 :> <<"P">> @@ p2 :> <<"P">>)
+/\ dUnlock = TRUE
+/\ up = (p1 :> "run" @@ p2 :> "run")
+/\ mEarned = (p1 :> TRUE @@ p2 :> TRUE)
+/\ rGen = (p1 :> 2 @@ p2 :> 3)
+/\ dGen = 2
+/\ mUnlock = (p1 :> TRUE @@ p2 :> TRUE)
+
+286137 states generated, 99552 distinct states found, 37655 states left on queue.
+The depth of the complete state graph search is 18.
+The average outdegree of the complete state graph is 2 (minimum is 0, the maximum 10 and the 95th percentile is 4).
+Finished in 00s at (2026-12-03 23:06:45)

@@ -110,6 +110,34 @@
       "op": "empty"
     },
     {
+      "table": "worlds.ROWS",
+      "op": "empty"
+    },
+    {
+      "table": "worlds.BOSSES",
+      "op": "empty"
+    },
+    {
+      "table": "alpha_defs.DEFS",
+      "op": "empty"
+    },
+    {
+      "table": "park_defs.DEFS",
+      "op": "empty"
+    },
+    {
+      "table": "slice_defs.DEFS",
+      "op": "empty"
+    },
+    {
+      "table": "roster.ROWS",
+      "op": "empty"
+    },
+    {
+      "table": "pockets.ROWS",
+      "op": "empty"
+    },
+    {
       "table": "upgrade_tree.TREES",
       "op": "empty_tree"
     },

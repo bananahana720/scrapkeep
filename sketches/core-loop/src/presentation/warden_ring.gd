@@ -3,6 +3,9 @@ extends Node3D
 const BossPlate := preload("res://src/ui/boss_plate.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const WardenBody := preload("res://src/combat/warden.gd")
+const Palette := preload("res://src/core/palette.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 
 
 const ARCS := BossPosture.CHUNKS
@@ -23,6 +26,7 @@ const PRIORITY := -3
 const REBUILD_FRAMES := 6
 const REBUILD_M := 0.5
 const FIRST_FIT_FRAMES := 2
+const CHEVRON_OUTER_OFFSET := 0.85
 
 var _warden: Node3D
 var _arc_meshes: Array[MeshInstance3D] = []
@@ -34,11 +38,15 @@ var _crack_back: MeshInstance3D
 var _crack_mark: MeshInstance3D
 var _back_material: StandardMaterial3D
 var _mark_material: StandardMaterial3D
+var _chevron_color := Color.BLACK
+var _chevron_scale := 1.0
 var _built_at := Vector3.INF
 var _crack_index := -1
 var _points := {}
 var _since_build := 0
 var _fit_wait := 0
+var _phase := 1
+var _clock := 0.0
 
 
 func bind(warden: Node3D) -> void:
@@ -139,7 +147,19 @@ func crack_visible() -> bool:
 	return _crack_mark.visible and _crack_back.visible
 
 
-func _process(_delta: float) -> void:
+func phase_visual_state() -> Dictionary:
+	return {
+		"phase": _phase,
+		"open": open_now(),
+		"chevron_count": ARCS,
+		"chevron_color": _chevron_color,
+		"chevron_scale": _chevron_scale,
+	}
+
+
+func _process(delta: float) -> void:
+	if not MotionPrefs.reduced_motion:
+		_clock += delta
 	if _fit_wait > 0:
 		_fit_wait -= 1
 		return
@@ -180,6 +200,27 @@ func _sync() -> void:
 	_crack_mark.visible = cracked >= 0
 	_back_material.albedo_color = crack_backing()
 	_mark_material.albedo_color = crack_color()
+	_sync_phase_chevrons()
+
+
+func _sync_phase_chevrons() -> void:
+	_phase = clampi(1 + BossPosture.CHUNKS - _warden.chunks_left(), 1, 3)
+	var is_open := open_now()
+	var calm := MotionPrefs.reduced_motion
+	var pulse := 0.0 if calm else sin(_clock * TAU * (1.2 if is_open else (0.9 + 0.55 * float(_phase - 1))))
+	var amp := 0.04 if FlashGuard.on else 0.14
+	var chev_col: Color
+	if is_open:
+		chev_col = BossPlate.bar_color_for(true)
+		chev_col.a = clampf(0.90 + amp * pulse, 0.55, 1.0)
+	elif _phase == 1:
+		chev_col = Color(Palette.SAND, 0.42)
+	elif _phase == 2:
+		chev_col = Color(Palette.AMBER, clampf(0.76 + amp * 0.7 * pulse, 0.50, 0.96))
+	else:
+		chev_col = Color(Palette.HAZARD.lerp(Palette.AMBER, 0.35), clampf(0.88 + amp * pulse, 0.60, 1.0))
+	_chevron_color = chev_col
+	_chevron_scale = 0.92 if is_open else (1.0 + 0.05 * float(_phase - 1))
 
 
 func _centre() -> Vector3:
@@ -258,6 +299,21 @@ func _build(foot: Vector3) -> void:
 	_crack_index = -2
 
 
+func _append_chevron(tool: SurfaceTool, foot: Vector3, angle: float, r_base: float) -> void:
+	var half_a := 0.085
+	var tip := _point(foot, angle, r_base + 0.58)
+	var left := _point(foot, angle - half_a, r_base)
+	var right := _point(foot, angle + half_a, r_base)
+	var pts: Array[Vector3] = [left, tip, right]
+	for idx in pts.size() - 1:
+		var a: Vector3 = pts[idx] + Vector3.UP * 0.03
+		var b: Vector3 = pts[idx + 1] + Vector3.UP * 0.03
+		var along := b - a
+		var side := Vector3(-along.z, 0.0, along.x).normalized() * 0.12
+		for v in [a - side, a + side, b + side, a - side, b + side, b - side]:
+			tool.add_vertex(v)
+
+
 func _backing(foot: Vector3, span: Vector2, mid: float) -> ArrayMesh:
 	var tool := SurfaceTool.new()
 	tool.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -274,6 +330,7 @@ func _backing(foot: Vector3, span: Vector2, mid: float) -> ArrayMesh:
 		var q1 := _point(foot, a1, mid + BAND * 0.5 + pad)
 		for v in [p0, p1, q1, p0, q1, q0]:
 			tool.add_vertex(v)
+	_append_chevron(tool, foot, (span.x + span.y) * 0.5, mid + BAND * 0.5 + BACKING * 0.5 + CHEVRON_OUTER_OFFSET)
 	return tool.commit()
 
 

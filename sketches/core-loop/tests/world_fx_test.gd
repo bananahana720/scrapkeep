@@ -10,6 +10,7 @@ const WorldFx := preload("res://src/presentation/world_fx/world_fx.gd")
 const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const Cable := preload("res://src/presentation/world_fx/world_fx_cable.gd")
 const Word := preload("res://src/presentation/world_fx/world_fx_word.gd")
+const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 
 var t := T.new("world_fx_test")
 
@@ -20,6 +21,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_table()
+	_park_sidecars()
 	_readability()
 	_budgets()
 	await _runtime()
@@ -30,9 +32,11 @@ func _run() -> void:
 
 
 func _table() -> void:
+	var all_sets := Specs.all_sets()
+	var world_sets := Specs.world_sets()
 	var used := {}
-	for set_id in Specs.SETS:
-		for id in Specs.SETS[set_id]:
+	for set_id in all_sets:
+		for id in all_sets[set_id]:
 			t.check("set %s names a spec: %s" % [set_id, id], Specs.SPECS.has(id))
 			used[id] = true
 	for kind in Specs.OVERLAYS:
@@ -43,8 +47,8 @@ func _table() -> void:
 		for id in Specs.HOOKS[hook]["effects"]:
 			t.check("hook %s names a burst spec: %s" % [hook, id], Specs.SPECS.has(id) and Specs.SPECS[id]["attach"] == "burst")
 			used[id] = true
-	for w in Specs.WORLD_SETS:
-		t.check("world %d has an ambient set" % w, Specs.SETS.has(Specs.WORLD_SETS[w]))
+	for w in world_sets:
+		t.check("world %d has an ambient set" % w, all_sets.has(world_sets[w]))
 	for id in Specs.SPECS:
 		var s: Dictionary = Specs.SPECS[id]
 		t.check("%s is played by a set, overlay or hook" % id, used.has(id))
@@ -92,8 +96,10 @@ func _readability() -> void:
 
 func _ambient_cost(world: int, low: bool, reduced := false) -> int:
 	var total := 0
+	var all_sets := Specs.all_sets()
+	var world_sets := Specs.world_sets()
 	# The ball's wake rides beside the air in the worlds whose water throws it.
-	for id in Specs.SETS[Specs.WORLD_SETS[world]] + (Specs.SETS[WorldFx.WAKE_SET] if WorldFx.WAKE_WORLDS.has(world) else []):
+	for id in all_sets[world_sets[world]] + (all_sets[WorldFx.WAKE_SET] if WorldFx.WAKE_WORLDS.has(world) else []):
 		total += Kit.cost(id, low, reduced)
 	var worst := 0
 	for kind in Specs.OVERLAYS:
@@ -105,17 +111,19 @@ func _ambient_cost(world: int, low: bool, reduced := false) -> int:
 
 
 func _budgets() -> void:
-	for w in Specs.WORLD_SETS:
+	var all_sets := Specs.all_sets()
+	var world_sets := Specs.world_sets()
+	for w in world_sets:
 		var high := _ambient_cost(w, false)
 		var low := _ambient_cost(w, true)
 		t.check("world %d air plus its worst overlay within %d" % [w, Specs.AMBIENT_CEILING], high <= Specs.AMBIENT_CEILING, str(high))
 		t.check("world %d low preset at most half its high air" % w, low * 2 <= high, "%d of %d" % [low, high])
 		t.check("world %d reduced motion lighter than full" % w, _ambient_cost(w, false, true) < high)
 	var anchor_sets: Array = []
-	for set_id in Specs.SETS:
+	for set_id in all_sets:
 		var c := 0
 		var anchored := true
-		for id in Specs.SETS[set_id]:
+		for id in all_sets[set_id]:
 			anchored = anchored and Specs.SPECS[id]["attach"] == "anchor"
 			c += Kit.cost(id)
 		if anchored:
@@ -138,7 +146,7 @@ func _runtime() -> void:
 	root.add_child(stage)
 	var fx := WorldFx.install(stage, 3)
 	t.check("install makes it current", WorldFx.current == fx)
-	t.eq("the Highdraft's air installs", fx.ambient.map(func(p): return p.get_meta("world_fx")), Specs.SETS["highdraft"])
+	t.eq("the Highdraft's air installs", fx.ambient.map(func(p): return p.get_meta("world_fx")), Specs.all_sets()["highdraft"])
 	t.check("ambient emits at the high preset", fx.ambient.all(func(p): return p.emitting and is_equal_approx(p.amount_ratio, 1.0)))
 	var cam := Camera3D.new()
 	stage.add_child(cam)
@@ -223,8 +231,10 @@ class FakeStages:
 # The game's wiring (game.gd calls WorldFx.hook): the air follows the stage's world, weather lays its
 # overlay, and menus rest it.
 func _wiring() -> void:
+	var all_sets := Specs.all_sets()
+	var world_sets := Specs.world_sets()
 	for d in load("res://src/core/park_defs.gd").DEFS:
-		t.check("park world %s has air" % d["world"], Specs.WORLD_SETS.has(int(d["world"])))
+		t.check("park world %s has air" % d["world"], world_sets.has(int(d["world"])))
 	var game := FakeGame.new()
 	root.add_child(game)
 	var events := FakeEvents.new()
@@ -238,7 +248,7 @@ func _wiring() -> void:
 	t.check("hook installs one WorldFx under the game", fx.get_parent() == game and WorldFx.current == fx)
 	# The air around the ball goes where the ball is drawn, not to the PlayerBall node's own origin.
 	events.stage_entered.emit(1, false)
-	var midges: GPUParticles3D = fx.ambient[Specs.SETS["spillway"].find("spill_midges")]
+	var midges: GPUParticles3D = fx.ambient[all_sets["spillway"].find("spill_midges")]
 	var lift: Vector3 = Specs.SPECS["spill_midges"]["offset"]
 	t.check("the Spillway's midges sit on the game's ball", midges.global_position.is_equal_approx(ball.at + lift), "midges at %s" % midges.global_position)
 	t.check("the clear zone is centred on the game's ball", Kit.ambient_materials().all(
@@ -248,7 +258,7 @@ func _wiring() -> void:
 	t.check("and both follow it each frame", midges.global_position.is_equal_approx(ball.at + lift)
 		and Kit.ambient_materials().all(func(m): return m.get_shader_parameter("clear_center") == ball.at), "midges at %s" % midges.global_position)
 	events.stage_entered.emit(3, false)
-	t.eq("stage 3 breathes the Dig's air", fx.ambient.map(func(p): return p.get_meta("world_fx")), Specs.SETS["dig"])
+	t.eq("stage 3 breathes the Dig's air", fx.ambient.map(func(p): return p.get_meta("world_fx")), all_sets["dig"])
 	var first: GPUParticles3D = fx.ambient[0]
 	events.stage_entered.emit(4, true)
 	t.check("a stage in the same world keeps its emitters", fx.ambient[0] == first)
@@ -342,3 +352,43 @@ func _cable() -> void:
 	c.set_motion(false)
 	t.check("reduced motion stills the cable", (c.material_override as ShaderMaterial).get_shader_parameter("motion_enabled") == false)
 	c.free()
+
+
+func _park_sidecars() -> void:
+	var want_ambient := {
+		"park_dam": ["dam_swift", "dusk_quail", "puddle_toad", "weir_keeper"],
+		"park_flume": ["dam_swift", "dusk_quail", "puddle_toad", "weir_keeper"],
+		"park_pit": ["horned_lizard", "pit_burro", "prospector", "tube_bat"],
+		"park_sinkhole": ["horned_lizard", "pit_burro", "prospector", "tube_bat"],
+		"park_islands": ["bighorn_lamb", "canyon_wren", "net_weaver"],
+		"park_crown": ["bighorn_lamb", "canyon_wren", "net_weaver"],
+	}
+	var want_air := {
+		"park_dam": "spillway",
+		"park_flume": "spillway",
+		"park_pit": "dig",
+		"park_sinkhole": "dig",
+		"park_islands": "highdraft",
+		"park_crown": "highdraft",
+	}
+	for map_id in want_ambient:
+		t.eq("ambient sidecar %s" % map_id, AmbientKinds.for_park(map_id), want_ambient[map_id])
+		t.eq("world_fx air_set %s" % map_id, Specs.air_set_for_park(map_id), want_air[map_id])
+		t.eq("world_fx world %s" % map_id, int(Specs.for_park(map_id).get("world", 0)),
+			1 if want_air[map_id] == "spillway" else (2 if want_air[map_id] == "dig" else 3))
+	t.eq("world_sets matches pre-migration map", Specs.world_sets(), {1: "spillway", 2: "dig", 3: "highdraft"})
+	t.eq("all_sets spillway matches pre-migration", Specs.all_sets().get("spillway", []), ["spill_mist", "spill_midges"])
+	var dam_places := Specs.places_for_park("park_dam")
+	t.eq("park_dam places count", dam_places.size(), 2)
+	t.check("park_dam landmark_dam Vector3 hydration",
+		dam_places[1]["set"] == "landmark_dam"
+		and dam_places[1]["local"] is Vector3 and dam_places[1]["local"] == Vector3(0, 44, -8)
+		and dam_places[1]["offset"] is Vector3 and dam_places[1]["offset"] == Vector3(0, -3, 5))
+	var flume_places := Specs.places_for_park("park_flume")
+	t.eq("park_flume places count", flume_places.size(), 3)
+	t.check("park_flume landmark_penstock_tower Vector3 hydration",
+		flume_places[2]["set"] == "landmark_penstock_tower"
+		and flume_places[2]["local"] is Vector3 and flume_places[2]["local"] == Vector3(0, 74, 58)
+		and flume_places[2]["offset"] is Vector3 and flume_places[2]["offset"] == Vector3.ZERO)
+	for map_id in ["park_pit", "park_sinkhole", "park_islands", "park_crown"]:
+		t.eq("%s has no spill places" % map_id, Specs.places_for_park(map_id), [])

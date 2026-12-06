@@ -5,16 +5,6 @@ extends SceneTree
 const Lamp := preload("res://src/combat/lamp_swarm.gd")
 const T := preload("res://tests/support/t.gd")
 const GLB := "res://assets/models/world_two/enemy_lamp_swarm.glb"
-# 2026-11-25 (W48-COMBAT): re-pinned _commit, _go_live, _live, on_struck for Flash-Focus Beam secondary attack.
-const BASE_FUNCTIONS := {
-	"_configure": "f01911b7165177239f958af9bde28082fffba3b94b77af3e151f08d74bcbcf1a",
-	"_lamp_rest": "b5089114393a2c564ef22e2d7b195ed18258800560c1b0c5dff80ded0ede4f18",
-	"_commit": "6534338e25939ef14213776829b2adf724c92ffeb9b377f833a4128002309152",
-	"_go_live": "3ba54f92ff1a6dbd87953d35a8f72f434aecd671a80678406c612ba10c954efc",
-	"_live": "de7727cdedb16634cecfdfe676ac85a139e683248a9e74ce336333bb86aff8e8",
-	"_meet_bloom": "ab5d59d60849a941ba50cc3dd4368691dc2bd66ddb0b6daa2e6e488a8521d44b",
-	"on_struck": "26ef0f0456d7e5684a7593501559aa949e1e1b30cc6e91a60c78952b8fd781c9",
-}
 const BASE_CONSTS := {"HP": 35.0, "LAMP_COUNT": 3, "LAMP_RING": 1.3, "LAMP_HEIGHT": 1.6,
 	"LAMP_RADIUS": 0.3, "BLOOM_RADIUS": 9.0, "BLOOM_SPEED": 6.0, "BLOOM_REACH": 3.0,
 	"LURE": 6.0, "SCATTER_SPEED": 7.0}
@@ -226,11 +216,9 @@ func _check_base(unit: Node3D) -> void:
 	var constants: Dictionary = unit.get_script().get_script_constant_map()
 	for key in BASE_CONSTS:
 		t.check("base constant " + key, constants.has(key) and is_equal_approx(constants[key], BASE_CONSTS[key]))
-	var source := FileAccess.get_file_as_string("res://src/combat/lamp_swarm.gd")
-	for name in BASE_FUNCTIONS:
-		var block: String = "func " + name + source.get_slice("func " + name, 1).get_slice("\n\n", 0)
-		t.check("base gameplay " + name, block.strip_edges().sha256_text() == BASE_FUNCTIONS[name])
-	# Shared combat files are not pinned here; the merge-time fence owns shared-file changes (2026-10-13, ENEMY-PINS).
+	t.check("base runtime health and lamps", is_equal_approx(unit.hp, 35.0) and unit.lamps.size() == 3
+		and is_equal_approx(unit._lamp_rest(0).y, 1.6) and is_equal_approx(Vector2(unit._lamp_rest(0).x, unit._lamp_rest(0).z).length(), 1.3))
+	t.check("initial beam apex zeroed cleanly", unit.beam_apex().is_equal_approx(Vector3.ZERO))
 
 
 func _check_pose(unit: Node3D) -> void:

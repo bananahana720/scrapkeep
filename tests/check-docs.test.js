@@ -234,3 +234,41 @@ test("GitHub line-range anchors (#L10-L20) pass on existing markdown while #miss
   );
   assert.ok(hit, failRun.stdout);
 });
+
+test("sitting-kit areas.js try/where prompts reject raw CLI flags, .gd files, and code symbols", async () => {
+  const passRun = await runCustomRepo({
+    "project-guide/handoff/sitting-kit/areas.js": [
+      "window.SITTING = {",
+      "  areas: [{",
+      '    id: "core-feel",',
+      '    try: ["Skim past attacks at cruise speed to build Redline heat."],',
+      '    where: ["Stage 1 (Dam) through Stage 6 (Crown)"],',
+      "  }],",
+      "};",
+      "",
+    ].join("\n"),
+  });
+  assert.equal(passRun.status, 0, passRun.stdout);
+
+  const failRun = await runCustomRepo({
+    "project-guide/handoff/sitting-kit/areas.js": [
+      "window.SITTING = {",
+      "  areas: [{",
+      '    id: "core-feel",',
+      '    try: ["Trigger Redline (--heat=on) near WorldLook.consumed_material in danger_mark.gd."],',
+      '    where: ["Any run with --called-shot=on"],',
+      "  }],",
+      "};",
+      "",
+    ].join("\n"),
+  });
+  assert.equal(failRun.status, 1, failRun.stdout);
+  const skFailures = failRun.report.findings.filter(
+    (entry) => entry.level === "failure" && entry.check === "sitting-kit",
+  );
+  assert.equal(skFailures.length, 4, failRun.stdout);
+  assert.ok(skFailures.some((f) => f.message.includes("--heat=on")));
+  assert.ok(skFailures.some((f) => f.message.includes("danger_mark.gd")));
+  assert.ok(skFailures.some((f) => f.message.includes("WorldLook.consumed_material")));
+  assert.ok(skFailures.some((f) => f.message.includes("--called-shot=on")));
+});

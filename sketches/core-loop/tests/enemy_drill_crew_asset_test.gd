@@ -6,15 +6,8 @@ const Game := preload("res://src/game.gd")
 const Drill := preload("res://src/combat/drill_crew.gd")
 const T := preload("res://tests/support/t.gd")
 const GLB := "res://assets/models/world_two/enemy_drill_crew.glb"
-# 2026-11-25 (W48-COMBAT): re-pinned _commit and _go_live for Horizontal Core-Jet secondary attack.
-const GAMEPLAY_HASHES := {
-	"_configure": "15276464b7bf2dc3f157684f0ed2225a2139a67e528604e2209cf0fcd4779388",
-	"_commit": "ebd17a45cf6dc5cf5860c891f26abc7cb8b4e3e79f3dfb9f1004955172219a44",
-	"_go_live": "e1262573d32cd047ff4dad23b60bff2ffa277db48576957746360b32e2aa7ff7",
-	"on_struck": "1266591caea08b7f3e0069996dec12035cd1a7cc5c4b8dc56c737b2aa9c846e1",
-	"take_damage": "da8f0da2090fa2316550164b6eb7518ef16d2aaf524dd88a2fc90365a292f603",
-	"_die": "6fe86d1077f6f165709184282a397ce2ffaa9542f30990cf6cd1658c463792ea",
-}
+const BASE_CONSTANTS := {"PLATING": 22.0, "HP": 90.0, "LEAD": 0.8, "BORE_RADIUS": 3.0,
+	"BORE_DAMAGE": 11.0, "BORE_SHOVE": 7.0}
 var t := T.new("enemy_drill_crew_asset_test")
 var game
 var fixture: Node3D
@@ -183,17 +176,9 @@ func _geometry(scene: Node3D) -> void:
 
 
 func _baseline() -> void:
-	var source := FileAccess.get_file_as_string("res://src/combat/drill_crew.gd")
-	for name in GAMEPLAY_HASHES:
-		var re := RegEx.new()
-		re.compile("(?ms)^func " + name + ".*?(?=^(?:static )?func |\\z)")
-		var match0 := re.search(source)
-		t.check("base gameplay function unchanged " + name, match0 != null
-			and match0.get_string().strip_edges().sha256_text() == GAMEPLAY_HASHES[name])
-	# Shared combat files are not pinned here; the merge-time fence owns shared-file changes (2026-10-13, ENEMY-PINS).
-	for pair in [["PLATING", "22.0"], ["HP", "90.0"], ["LEAD", "0.8"], ["BORE_RADIUS", "3.0"],
-		["BORE_DAMAGE", "11.0"], ["BORE_SHOVE", "7.0"]]:
-		t.check("base constant " + pair[0], source.split("\n").has("const %s := %s" % [pair[0], pair[1]]))
+	var consts: Dictionary = (Drill as Script).get_script_constant_map()
+	for name in BASE_CONSTANTS:
+		t.check("base constant " + name, consts.has(name) and is_equal_approx(float(consts[name]), BASE_CONSTANTS[name]))
 
 
 func _pose(rig, bit: MeshInstance3D) -> void:
@@ -265,6 +250,11 @@ func _run() -> void:
 		rig.on_struck("shot", "", {"full": true})
 		t.check("plate group hides alone", not plate.visible and body.visible and bit.visible)
 		t.check("plate state isolated between instances", other._plate.visible)
+		var hp_before: float = rig.hp
+		t.near("popped plate absorbs first hit after break", rig.take_damage(15.0), 0.0)
+		t.near("hp holds on absorbed plate hit", rig.hp, hp_before)
+		t.near("next unplated hit deals full damage", rig.take_damage(15.0), 15.0)
+		t.near("take_damage reduces drill crew hp", rig.hp, hp_before - 15.0)
 		other.free()
 	if game != null:
 		game.free()

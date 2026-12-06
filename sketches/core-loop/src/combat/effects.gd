@@ -24,6 +24,8 @@ const FROST_POINTS := 6
 const FROST_REACH := 0.8
 const QUAKE_SEGMENTS := 32
 const PRESS_POP := 0.4
+const STATUS_ARC_CAP := 18
+const STATUS_ARC_LIFE := 0.14
 
 var _arcs: Array = []
 var _rings: Array = []
@@ -58,6 +60,24 @@ func setup() -> void:
 
 func arc(from: Vector3, to: Vector3, color: Color) -> void:
 	_arcs.append({"from": from, "to": to, "color": color, "life": ARC_LIFE})
+	set_process(true)
+
+
+func hull_filaments(center: Vector3, hull_radius: float, hull_half_height: float, primary := Palette.COBALT, accent := Palette.ANCIENT) -> void:
+	var governed: Vector3 = Density.live().apply(FLAIR_CLASS, 1.0, 1.0, STATUS_ARC_LIFE)
+	var strands := 1 if Density.live().value >= 0.7 else 2
+	var r := maxf(hull_radius, 0.7) * 1.15
+	var h := maxf(hull_half_height, 0.9) * 0.75
+	for i in strands:
+		if _arcs.size() >= STATUS_ARC_CAP:
+			_arcs.pop_front()
+		var a0 := _arc_rng.randf_range(0.0, TAU)
+		var a1 := a0 + _arc_rng.randf_range(PI * 0.45, PI * 0.95)
+		var from := center + Vector3(cos(a0) * r, _arc_rng.randf_range(-h * 0.4, h * 0.5), sin(a0) * r)
+		var to := center + Vector3(cos(a1) * r, _arc_rng.randf_range(-h * 0.4, h * 0.5), sin(a1) * r)
+		var base := primary if i % 2 == 0 else accent
+		var tint := Color(base.r, base.g, base.b, FlashGuard.info(governed.x))
+		_arcs.append({"from": from, "to": to, "color": tint, "life": governed.z})
 	set_process(true)
 
 

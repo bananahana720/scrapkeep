@@ -15,6 +15,7 @@ Each directory in `.agents/skills/` is loaded natively by Antigravity and reache
 | `scrapkeep-gemini-workflows` | project | orchestrate Antigravity `run_workflow` pipelines, tier routing, and card batches |
 | `scrapkeep-visual-review` | project | run multimodal UI audits, blind `eye.mjs` film reads, and reference sheets |
 | `scrapkeep-dev-console` | project | drive the dev console CLI lever, warm mailbox sessions, recipes, and offscreen sheets |
+| `theory-of-mind` | project | verify cold-consumer self-containment across UI glyphs/transitions, Sitting Kit docs, and test/ledger hygiene |
 | `reactive-model-loop` | portable | design and evaluate a fast model that decides inside a running system |
 
 `reactive-model-loop` is canonical and strictly portable (`ruling er`; enforced by `scripts/check-skills.mjs`). Feature-map skills (`scrapkeep-verify-game`, `scrapkeep-verify-build`, `scrapkeep-verify-web`) maintain `features/` via `/pstack:maintain-verification-skill`; `scrapkeep-verify-formal` via `/pstack:maintain-formal-verification-skill`.

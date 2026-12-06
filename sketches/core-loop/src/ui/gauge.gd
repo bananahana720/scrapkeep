@@ -104,6 +104,10 @@ func drawn_words() -> PackedStringArray:
 	return words
 
 
+func word_colors() -> Array[Color]:
+	return [color]
+
+
 func _process(delta: float) -> void:
 	_clock += delta
 	var draining := _lost_left > 0.0

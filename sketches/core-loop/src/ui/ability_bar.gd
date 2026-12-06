@@ -4,6 +4,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Icons := preload("res://src/ui/icons.gd")
+const Glyphs := preload("res://src/ui/glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
@@ -75,7 +76,6 @@ var _sb_back := StyleBoxFlat.new()
 var _sb_wash := StyleBoxFlat.new()
 var _sb_frame := StyleBoxFlat.new()
 var _sb_outer := StyleBoxFlat.new()
-var _sb_cap := StyleBoxFlat.new()
 
 
 func _init() -> void:
@@ -380,11 +380,41 @@ func _process(delta: float) -> void:
 	step(delta)
 
 
+func _fire_key() -> String:
+	return Glyphs.of("fire")
+
+
 func drawn_words() -> PackedStringArray:
 	var out := PackedStringArray()
 	for entry in slots:
 		if not key_hidden(entry):
 			out.append_array(Keycap.words(entry["key"]))
+	if not slots.is_empty():
+		var fire_key := _fire_key()
+		if fire_key != "":
+			out.append_array(Keycap.words(fire_key))
+	return out
+
+
+func word_colors() -> Array[Color]:
+	var out: Array[Color] = []
+	var append_unique := func(c: Color) -> void:
+		var solid := Color(c, 1.0)
+		if not out.any(func(x: Color): return x.is_equal_approx(solid)):
+			out.append(solid)
+	for entry in slots:
+		if key_hidden(entry) or Keycap.words(entry["key"]).is_empty():
+			continue
+		var look := slot_look(entry)
+		var ink: Color = look["cap_ink"]
+		if bool(look["glyph"]):
+			append_unique.call(ink)
+		else:
+			append_unique.call(UiTokens.INK.lerp(ink, ink.a) if ink.a < 0.99 else ink)
+	if not slots.is_empty():
+		var fire_key := _fire_key()
+		if fire_key != "" and not Keycap.words(fire_key).is_empty():
+			append_unique.call(UiTokens.TEXT)
 	return out
 
 
@@ -425,14 +455,15 @@ func _draw_slot(entry: Dictionary, rect: Rect2, scale: float) -> void:
 		rect = rect.grow(2.0)
 	rect.position.y -= look["lift"]
 	var radius := int(UiTokens.RADIUS * scale)
-	_sb_back.bg_color = Color(UiTokens.INK, UiTokens.PLATE_ALPHA) if state != "unavailable" else Color(Palette.VERDIGRIS, 0.5)
+	var reason := slot_reason(entry)
+	var bg_alpha := 0.35 if reason == "empty" else UiTokens.PLATE_ALPHA
+	_sb_back.bg_color = Color(UiTokens.INK, bg_alpha) if state != "unavailable" else Color(Palette.VERDIGRIS, 0.5)
 	_sb_back.set_corner_radius_all(radius)
 	draw_style_box(_sb_back, rect)
 
-	var reason := slot_reason(entry)
 	if reason == "clock":
 		_draw_sweep(rect, float(entry["cooldown_frac"]))
-	var icon_alpha: float = {"ready": 1.0, "active": 1.0, "cooling": 0.6 if reason == "clock" else 0.4, "unavailable": 0.28}[state]
+	var icon_alpha: float = {"ready": 1.0, "active": 1.0, "cooling": 0.6 if reason == "clock" else 0.28, "unavailable": 0.28}[state]
 	var icon: String = entry["icon"]
 	draw_texture_rect(Icons.texture(icon), rect.grow(-rect.size.x * 0.17), false, Icons.tint(icon, Color(tint, icon_alpha)))
 	if reason == "clock":
@@ -448,7 +479,7 @@ func _draw_slot(entry: Dictionary, rect: Rect2, scale: float) -> void:
 
 	var frame_color: Color = tint if left > 0.0 else (Color(flash, 1.0) if flash.a > 0.0 else color)
 	if reason == "empty":
-		_draw_dashed(rect, frame_color)
+		_draw_dashed(rect, frame_color if flash.a > 0.0 or left > 0.0 else frame_color.lightened(0.25))
 	else:
 		_sb_frame.draw_center = false
 		_sb_frame.border_color = frame_color
@@ -504,30 +535,20 @@ func _draw_cap(at: Vector2, key: String, look: Dictionary, height: float) -> voi
 	if not look["glyph"] or Keycap.is_mouse(key):
 		Keycap.draw(self, at, key, look["cap_ink"], height)
 		return
-	var cap := Keycap.size_of(key, height)
-	_sb_cap.bg_color = look["cap_fill"]
-	_sb_cap.border_color = look["cap_fill"]
-	_sb_cap.set_border_width_all(2)
-	_sb_cap.border_width_bottom = 4
-	_sb_cap.set_corner_radius_all(int(cap.y * 0.2))
-	draw_style_box(_sb_cap, Rect2(at - cap * 0.5, cap))
-	var fs := Keycap.font_size(height)
-	var text := Keycap.label(key)
-	var font := UiFonts.bold()
-	var baseline := at.y + (font.get_ascent(fs) - font.get_descent(fs)) * 0.5 - 1.0
-	draw_string(font, Vector2(at.x - UiFonts.width(text, fs) * 0.5, baseline), text, HORIZONTAL_ALIGNMENT_LEFT, -1, fs, look["cap_ink"])
+	Keycap.draw(self, at, key, look["cap_ink"], height, look["cap_fill"], look["cap_fill"])
 
 
 func _draw_glyph() -> void:
+	var fire_key := _fire_key()
+	if fire_key == "":
+		return
 	var x := glyph_x if glyph_x >= 0.0 else glyph_target()
-	var w := GLYPH_H * 0.8
 	var top := -GLYPH_GAP - GLYPH_H - UNDERLINE - 2.0
-	var rect := Rect2(Vector2(x - w * 0.5, top), Vector2(w, GLYPH_H))
-	draw_texture_rect(Icons.texture("key_lmb"), rect, false, Icons.tint("key_lmb", UiTokens.TEXT))
+	var rect := Keycap.draw(self, Vector2(x, top + GLYPH_H * 0.5), fire_key, UiTokens.TEXT, GLYPH_H)
 	var share := underline_share()
 	if share > 0.0:
 		var y := rect.end.y + 2.0 + UNDERLINE * 0.5
-		draw_line(Vector2(x - w * 0.5, y), Vector2(x - w * 0.5 + w * share, y), UiTokens.TEXT, UNDERLINE)
+		draw_line(Vector2(rect.position.x, y), Vector2(rect.end.x, y), UiTokens.TEXT, UNDERLINE)
 
 
 func _draw_sweep(rect: Rect2, frac: float) -> void:
@@ -568,7 +589,7 @@ func _draw_dashed(rect: Rect2, color: Color) -> void:
 		for d in DASHES:
 			var t0 := (d + 0.2) / DASHES
 			var t1 := (d + 0.8) / DASHES
-			draw_line(a.lerp(b, t0), a.lerp(b, t1), color, 2.0)
+			draw_line(a.lerp(b, t0), a.lerp(b, t1), color, 2.5)
 
 
 static func _edge(centre: Vector2, half: Vector2, angle: float) -> Vector2:

@@ -105,6 +105,22 @@ func drawn_words() -> PackedStringArray:
 	return out
 
 
+func word_colors() -> Array[Color]:
+	var out: Array[Color] = []
+	if not visible:
+		return out
+	for line in lines:
+		var age := float(line[3])
+		var life := float(line[4])
+		var leave := clampf((age - (life - FADE)) / FADE, 0.0, 1.0)
+		var alpha := FlashGuard.info(1.0 - leave)
+		var tint: Color = line[1]
+		var effective := tint if alpha >= 0.99 else UiTokens.INK.lerp(tint, alpha)
+		if not out.any(func(c: Color): return c.is_equal_approx(effective)):
+			out.append(effective)
+	return out
+
+
 func _draw() -> void:
 	var font := UiFonts.bold()
 	for line in lines:

@@ -256,6 +256,12 @@ func _spend_card(card: String, at: Vector3, cost := 1.0) -> bool:
 	return true
 
 
+func _hero_fx():
+	var pres = ctx.root.get("presentation") if ctx != null and ctx.root != null else null
+	var vfx_node = pres.get("vfx") if pres != null else null
+	return vfx_node.get("hero_fx") if vfx_node != null else null
+
+
 func run_gather(point: Vector3, valid: bool) -> bool:
 	if not valid:
 		return false
@@ -264,6 +270,9 @@ func run_gather(point: Vector3, valid: bool) -> bool:
 	plate = {"at": at, "until": combat.sim_clock() + Weapons.GATHER_SECONDS}
 	_gather_tick = 0.0
 	combat.effects.ring(at, Weapons.GATHER_RADIUS, Palette.COPPER)
+	var hfx = _hero_fx()
+	if hfx != null and hfx.has_method("add_tally_ledger_lock"):
+		hfx.add_tally_ledger_lock(at, Weapons.GATHER_RADIUS, false)
 	if combat.ally_husks != null and combat.ghost_shift_unlocked():
 		combat.ally_husks.raise_in_radius(at, Weapons.GATHER_RADIUS)
 	return true
@@ -309,6 +318,9 @@ func run_balance_result(point: Vector3, valid: bool, shot_desc := {}, source := 
 		if not is_proc:
 			_settle_ink(enemy)
 	var cue_color: Color = Palette.LEDGER_CREAM if paid else Palette.COPPER
+	var hfx = _hero_fx()
+	if hfx != null and hfx.has_method("add_tally_ledger_lock"):
+		hfx.add_tally_ledger_lock(point, Weapons.BALANCE_RADIUS, paid)
 	if not is_proc:
 		last_card["hits"] = hits
 		last_card["damage"] = damage
@@ -714,6 +726,7 @@ func landing(id: String, at: Vector3, heft: float, chain: float) -> Array:
 			if not debts.has(cid):
 				debts.append(cid)
 	var settled: Array = []
+	var settled_pts: Array = []
 	for cid in debts:
 		if struck.has(cid):
 			continue
@@ -721,8 +734,12 @@ func landing(id: String, at: Vector3, heft: float, chain: float) -> Array:
 		if DamageDoor.dead(enemy):
 			continue
 		combat.effects.arc(at + Vector3.UP * 0.5, enemy.global_position + Vector3.UP * 0.5, Palette.AMBER)
+		settled_pts.append(enemy.global_position)
 		dealt += _piece_hit(enemy, amount * share, at, Weapons.LEDGER_KNOCK)
 		settled.append(cid)
+	var hfx = _hero_fx()
+	if hfx != null and hfx.has_method("add_tally_ledger_lock"):
+		hfx.add_tally_ledger_lock(at, radius, true, settled_pts)
 	grant_pressure(ctx.player.abilities.slot(AbilityState.WEAPON).max_charges)
 	if combat.ally_husks != null and combat.ghost_shift_unlocked():
 		combat.ally_husks.command_charge(at)

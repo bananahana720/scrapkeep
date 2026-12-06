@@ -1,0 +1,38 @@
+{
+  "map": "park_dam",
+  "world": 1,
+  "air_set": "spillway",
+  "sets": {
+    "spillway": [
+      "spill_mist",
+      "spill_midges"
+    ]
+  },
+  "places": [
+    {
+      "set": "spill_powerhouse",
+      "rows": [
+        "powerhouse"
+      ],
+      "lift": 0.5
+    },
+    {
+      "set": "landmark_dam",
+      "landmark": "dam",
+      "nodes": [
+        "gate_l",
+        "gate_r"
+      ],
+      "local": [
+        0,
+        44,
+        -8
+      ],
+      "offset": [
+        0,
+        -3,
+        5
+      ]
+    }
+  ]
+}

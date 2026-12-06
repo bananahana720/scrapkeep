@@ -14,6 +14,7 @@ const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
+const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
 
 
 signal back_requested
@@ -23,6 +24,7 @@ const TAB_WORDS := {"orders": "Orders", "licenses": "Licenses", "overrides": "Ov
 const WIDTH := 980.0
 const HEADER_SERIAL := 57
 const OVERRIDE_SERIAL := 71
+const OPEN_FADE := 0.12
 const HINT_PARTS_TOGGLE := [
 	{"cap": "key_q", "say": "Q"},
 	{"cap": "key_e", "say": "E"},
@@ -43,6 +45,8 @@ var license_cards := {}
 var override_rows := {}
 var head_start_rows := {}
 var tab_buttons := {}
+var audio = null
+var last_audio_cue := ""
 
 var _profile
 var _sitting := false
@@ -53,6 +57,9 @@ var _scroll: ScrollContainer
 var _body: VBoxContainer
 var _hints: CreditsHint
 var _focus_ring: Array[Control] = []
+var _menu_sounds := MenuSounds.new()
+var _open_tween: Tween
+var _suppress_focus_audio := false
 
 
 func _init() -> void:
@@ -154,13 +161,61 @@ func _init() -> void:
 
 	back = ChoiceButton.new("back", "key_esc", "Back")
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	back.pressed.connect(func(): back_requested.emit())
+	back.pressed.connect(func():
+		_play_ui("menu_back")
+		back_requested.emit())
 	foot.add_child(back)
 
 	var bottom_pad := Control.new()
 	bottom_pad.custom_minimum_size.y = UiTokens.GAP_L
 	bottom_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(bottom_pad)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_VISIBILITY_CHANGED and visible and is_inside_tree():
+		_play_open_transition()
+
+
+func _play_open_transition() -> void:
+	if _open_tween != null:
+		_open_tween.kill()
+		_open_tween = null
+	if UiTokens.reduced_motion:
+		modulate.a = 1.0
+		return
+	modulate.a = 0.78
+	_open_tween = create_tween()
+	_open_tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_open_tween.tween_property(self, "modulate:a", 1.0, OPEN_FADE)
+
+
+func _resolve_audio():
+	if audio != null and audio.has_method("play"):
+		return audio
+	var node := get_parent()
+	while node != null:
+		var g = node.get("game")
+		if g != null and g.has_method("audio"):
+			var a = g.audio()
+			if a != null and a.has_method("play"):
+				audio = a
+				return audio
+		var direct = node.get("audio")
+		if direct != null and direct.has_method("play"):
+			audio = direct
+			return audio
+		node = node.get_parent()
+	return null
+
+
+func _play_ui(cue: String) -> void:
+	last_audio_cue = cue
+	var target = _resolve_audio()
+	if target == null:
+		return
+	var pitch := _menu_sounds.tactile_pitch(cue)
+	target.play(cue, 0.0, pitch, "UI", cue, 0 if cue == "menu_move" else 1)
 
 
 func refresh(profile, sitting := false) -> void:
@@ -174,9 +229,12 @@ func refresh(profile, sitting := false) -> void:
 func show_tab(tab_id: String) -> void:
 	if not tab_id in TABS:
 		return
+	var changed := tab_id != active_tab
 	active_tab = tab_id
 	_rebuild()
 	focus_first()
+	if changed:
+		_play_ui("menu_move")
 
 
 func step_tab(delta: int) -> void:
@@ -184,7 +242,9 @@ func step_tab(delta: int) -> void:
 
 
 func focus_first() -> void:
+	_suppress_focus_audio = true
 	PageShell.focus_first(self, _focus_ring, back)
+	_suppress_focus_audio = false
 
 
 func pinned_summary() -> Array[String]:
@@ -210,7 +270,10 @@ func press_order(order_id: String) -> bool:
 	var focus_id := order_id
 	_rebuild()
 	if order_rows.has(focus_id) and is_instance_valid(order_rows[focus_id]):
+		_suppress_focus_audio = true
 		order_rows[focus_id].grab_focus()
+		_suppress_focus_audio = false
+	_play_ui("menu_confirm" if changed else "menu_back")
 	return changed
 
 
@@ -222,7 +285,10 @@ func press_override(code_id: String) -> bool:
 		_profile.save()
 	_rebuild()
 	if override_rows.has(code_id) and is_instance_valid(override_rows[code_id]):
+		_suppress_focus_audio = true
 		override_rows[code_id].grab_focus()
+		_suppress_focus_audio = false
+	_play_ui("menu_confirm" if ok else "menu_back")
 	return ok
 
 
@@ -357,6 +423,9 @@ func _order_button(oid: String, pinned: bool, completed: bool, locked: bool) -> 
 	btn.add_theme_color_override("font_disabled_color", Palette.AMBER if completed else UiTokens.quiet())
 	PageShell.dress_hand_button(btn, UiTokens.Hand.KEEPER, oid.hash(), Palette.AMBER if pinned or completed else UiTokens.LINE)
 	btn.pressed.connect(func(): press_order(oid))
+	btn.focus_entered.connect(func():
+		if not _suppress_focus_audio:
+			_play_ui("menu_move"))
 	return btn
 
 
@@ -464,6 +533,9 @@ func _build_overrides_body() -> void:
 		btn.add_theme_color_override("font_disabled_color", works.quiet)
 		PageShell.dress_hand_button(btn, UiTokens.Hand.OLD_WORKS, OVERRIDE_SERIAL + cid.hash(), Palette.AMBER if on else works.edge)
 		btn.pressed.connect(func(): press_override(cid))
+		btn.focus_entered.connect(func():
+			if not _suppress_focus_audio:
+				_play_ui("menu_move"))
 		_body.add_child(btn)
 		override_rows[cid] = btn
 		_focus_ring.append(btn)

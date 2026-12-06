@@ -2,6 +2,16 @@ extends RefCounted
 
 const Worlds := preload("res://src/core/worlds.gd")
 
+const PICK_ON_CLASS_UP := true
+const ELITE := {"id": "elite", "kinds": ["plated_brute", "winch_drone"]}
+const ELITE_ARRIVAL := 3
+const POSTURE_CURVE := 2.0
+const HIVE_HEAVY_RATIO := 0.7
+const COMMON_PACKS := [
+	{"id": "run_down", "kinds": ["chaser", "chaser", "chaser", "lobber"]},
+	{"id": "grounded", "kinds": ["mag_trapper", "lobber", "lobber"]},
+]
+
 
 static func _of_defs(defs: Array, stage: int) -> Dictionary:
 	return defs[clampi(stage, 1, defs.size()) - 1]
@@ -28,3 +38,7 @@ static func elite_arrival() -> int:
 
 static func has_vault() -> bool:
 	return false
+
+
+static func elite() -> Dictionary:
+	return ELITE

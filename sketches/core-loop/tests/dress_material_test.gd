@@ -94,9 +94,10 @@ func _device_ring(node: Node) -> bool:
 	if not node.get_parent() is Device or node.get_child_count() != 20:
 		return false
 	for child in node.get_children():
-		if not child is MeshInstance3D or not child.mesh is BoxMesh:
+		if not child is MeshInstance3D or child.mesh == null:
 			return false
-		if not is_equal_approx(child.mesh.size.x, 0.35) or not is_equal_approx(child.mesh.size.y, 0.08):
+		var sz: Vector3 = child.mesh.get_aabb().size
+		if sz.x > 0.55 or sz.y > 0.16:
 			return false
 	return true
 

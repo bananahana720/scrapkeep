@@ -7,6 +7,29 @@ const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const CrewLamp := preload("res://src/presentation/crew_lamp.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const CraftGeo := preload("res://src/combat/elite_affixes.gd")
+
+
+static func reset_for_tests() -> void:
+	pass
+
+
+static func _build_lathe_mesh(rings: Array, segs := 12) -> ArrayMesh:
+	return CraftGeo.lathe_mesh(rings, segs)
+
+
+static func _head_mesh() -> ArrayMesh:
+	var r := HEAD_RADIUS
+	return CraftGeo.lathe_mesh([
+		[-r, 0.0], [-r * 0.72, r * 0.76], [0.0, r * 1.04],
+		[r * 0.68, r * 0.78], [r, 0.0],
+	], 10)
+
+
+static func _ear_mesh() -> ArrayMesh:
+	return CraftGeo.lathe_mesh([
+		[-0.17, 0.0], [-0.17, 0.13], [0.04, 0.075], [0.17, 0.0],
+	], 6)
 
 enum Phase { ROAM, WARN, LIVE }
 
@@ -428,19 +451,10 @@ func _build_crew() -> void:
 	radius = CREW_RADIUS
 	half_height = CREW_HALF
 	_crew = _add_capsule(CREW_RADIUS, CREW_HALF * 2.0, Palette.RUST)
-	var head := SphereMesh.new()
-	head.radius = HEAD_RADIUS
-	head.height = HEAD_RADIUS * 2.0
-	_accent(head, Palette.RUST.darkened(0.15), 0.0, Vector3(0.0, CREW_HALF + 0.2, 0.0), _crew)
+	_accent(_head_mesh(), Palette.RUST.darkened(0.15), 0.0, Vector3(0.0, CREW_HALF + 0.2, 0.0), _crew)
 	for side in [-1.0, 1.0]:
-		var ear := CylinderMesh.new()
-		ear.top_radius = 0.0
-		ear.bottom_radius = 0.13
-		ear.height = 0.34
-		_accent(ear, Palette.CHARCOAL, 0.0, Vector3(side * 0.2, CREW_HALF + 0.55, 0.0), _crew)
-	var tag := BoxMesh.new()
-	tag.size = TAG_SIZE
-	_accent(tag, Palette.BRASS, 0.8, Vector3(0.0, 0.3, CREW_RADIUS + 0.02), _crew)
+		_accent(_ear_mesh(), Palette.CHARCOAL, 0.0, Vector3(side * 0.2, CREW_HALF + 0.55, 0.0), _crew)
+	_accent(CraftGeo.bevel_box(TAG_SIZE, 0.02), Palette.BRASS, 0.8, Vector3(0.0, 0.3, CREW_RADIUS + 0.02), _crew)
 
 
 func _tool_material(color := Palette.CHARCOAL, energy := 0.0) -> StandardMaterial3D:
@@ -448,17 +462,11 @@ func _tool_material(color := Palette.CHARCOAL, energy := 0.0) -> StandardMateria
 
 
 func _box(size: Vector3, color: Color, at: Vector3, energy := 0.0, parent: Node3D = self) -> MeshInstance3D:
-	var box := BoxMesh.new()
-	box.size = size
-	return _accent(box, color, energy, at, parent)
+	return _accent(CraftGeo.bevel_box(size), color, energy, at, parent)
 
 
 func _cylinder(r: float, h: float, color: Color, at: Vector3, energy := 0.0, parent: Node3D = self) -> MeshInstance3D:
-	var cyl := CylinderMesh.new()
-	cyl.top_radius = r
-	cyl.bottom_radius = r
-	cyl.height = h
-	return _accent(cyl, color, energy, at, parent)
+	return _accent(CraftGeo.bevel_cyl(r, r, h), color, energy, at, parent)
 
 
 func _facing(to_ball: Vector3) -> void:
