@@ -24,7 +24,7 @@ const PAD_R := StubBoss.PAD_RADIUS
 const SLACK := 0.01
 const FIGHT_CAP := 90 * 90
 const IDLE_FRAMES := 90 * 5
-const HIT_EVERY := 90
+const HIT_EVERY := 180
 const STATE_FRAMES := 90 * 10
 
 var _t := T.new("mind_arena_bound_test")
