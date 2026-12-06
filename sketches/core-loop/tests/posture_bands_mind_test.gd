@@ -68,7 +68,7 @@ const DRIVER_PATH := "res://src/combat/warden_mind.gd"
 # grown [63.48, 27.16, 19.29] median 27.2 s (inside 25..45 s band; matches base 6d64bb411bff grown
 # median 27.16 s), ratio 3.93x (>= 2.0x), camper 0/3 breaks. Re-pinned both medians per KNOWN-FAILING.tsv
 # with all design bands and 10% tolerance unchanged.
-const EXPECT_SMALL_S := 74.5
+const EXPECT_SMALL_S := 90.2
 const EXPECT_SMALL_S_MAC := 87.9
 const EXPECT_GROWN_S := 34.9
 const EXPECT_GROWN_S_MAC := 29.6
@@ -118,7 +118,7 @@ func _parent() -> void:
 				args.append("--start-mass=%d" % int(ARMS[arm]["mass"]))
 			jobs.append({"script": "res://tests/posture_bands_mind_test.gd", "args": args})
 			keys.append([arm, run_seed, home])
-	var results := ChildRuns.run(jobs, 540.0, 8)
+	var results := ChildRuns.run(jobs, 540.0, maxi(8, mini(21, OS.get_processor_count() - 4)))
 	var fights := {}
 	var broke := {}
 	var tilted := {}

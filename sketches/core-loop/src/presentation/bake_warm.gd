@@ -159,6 +159,12 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 				if not _first_queue.has(world_shader) and not _warm.has(world_shader):
 					_first_queue.push_front(world_shader)
 			if not AppShell.headless() and not SimClock.ticks:
+				for kind_name in _to_stand:
+					var sp := "res://src/combat/%s.gd" % String(kind_name)
+					if ResourceLoader.exists(sp):
+						var kit = load(sp)
+						if kit is Script and not _queue.has(kit):
+							_queue.append(kit)
 				_warm_stage_extras()
 			return
 
@@ -174,12 +180,52 @@ func _warm_stage_extras() -> void:
 			CraftedGear.part_mesh(kind, kind)
 		for id in Parts.ids():
 			Accretion.warm_part_mesh(String(id))
+	if not _warm.has("tom_gpu_warm"):
+		_warm["tom_gpu_warm"] = true
+		var ec := load("res://src/presentation/enemy_clips.gd") as GDScript
+		if ec != null:
+			for k in ec.ROWS.keys():
+				ec.library(String(k))
+		for glb_path in [
+			"res://assets/models/vfx/boss_shutter_vent.glb",
+			"res://assets/models/world_props/w1_sluice_gauge_tower.glb",
+			"res://assets/models/world_props/w2_dig_bore_thumper.glb",
+			"res://assets/models/world_props/w3_highdraft_wind_pylon.glb",
+			"res://assets/models/world_one/enemy_linker.glb",
+			"res://assets/models/world_one/enemy_miniboss.glb",
+			"res://assets/models/world_one/enemy_reactor.glb",
+			"res://assets/models/world_one/enemy_swarm_remnant.glb",
+			"res://assets/models/world_one/enemy_vault.glb",
+			"res://assets/models/world_two/enemy_burrower.glb",
+			"res://assets/models/world_two/enemy_drill_crew.glb",
+			"res://assets/models/world_two/enemy_lamp_swarm.glb",
+			"res://assets/models/world_two/enemy_pit_jaw.glb",
+			"res://assets/models/world_two/enemy_prop_crew.glb",
+			"res://assets/models/world_three/enemy_anchor_crew.glb",
+			"res://assets/models/world_three/enemy_ballast_heavy.glb",
+			"res://assets/models/world_three/enemy_gap_net.glb",
+			"res://assets/models/world_three/enemy_gap_net_curtain.glb",
+			"res://assets/models/world_three/enemy_kite_drone.glb",
+			"res://assets/models/world_three/enemy_line_cutter.glb",
+		]:
+			warm(glb_path)
 	Threat.Painter.warm_env(self)
 	var holder := Node3D.new()
 	holder.name = "StageExtraWarm"
 	holder.process_mode = Node.PROCESS_MODE_DISABLED
 	holder.position = OUT_OF_SIGHT
 	add_child(holder)
+	var wp := load("res://src/boss/weak_part.gd") as GDScript
+	if wp != null:
+		var vent = wp.instantiate_vent_model()
+		if vent != null:
+			holder.add_child(vent)
+	var ct := load("res://src/world/contraptions.gd") as GDScript
+	if ct != null:
+		for lid in ["sluice_gauge_tower", "dig_bore_thumper", "highdraft_wind_pylon"]:
+			var lm = ct.instantiate_landmark(lid)
+			if lm != null:
+				holder.add_child(lm)
 	var beacon := MeshInstance3D.new()
 	beacon.mesh = PropMeshes.scrap_beacon_column(0.16, 0.06, ScrapField.PANEL_COLUMN)
 	beacon.material_override = ScrapField.beacon_material()

@@ -2721,7 +2721,7 @@ func _anchor_hung(target: Node3D) -> bool:
 	var at: Vector3 = target.global_position
 	var ball: Vector3 = game.player.ball_position()
 	var floor_y: float = _ground_point(at.x, at.z).y - 1.0
-	var in_pit: bool = target.get("mounting") == "sinkhole" and _flat(ball, at) <= 55.0 and at.y - ball.y > HUNG_ABOVE
+	var in_pit: bool = target.get("mounting") in ["sinkhole", "spires"] and _flat(ball, at) <= 55.0 and at.y - ball.y > HUNG_ABOVE
 	return _anchor_vy > ANCHOR_MOVING or ((at.y - floor_y > HUNG_ABOVE or in_pit) and _anchor_vy > -ANCHOR_MOVING)
 
 
