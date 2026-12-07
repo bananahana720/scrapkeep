@@ -433,7 +433,7 @@ export function syncMovesWithoutFixtures({ changedPaths, readBase, readHead, row
     if (!changedPaths.includes(rel)) continue;
     const baseSync = syncCommit(readBase(rel) ?? "");
     const headSync = syncCommit(readHead(rel) ?? "");
-    if (headSync !== baseSync && !hasFixtureChange) {
+    if (headSync !== null && headSync !== baseSync && !hasFixtureChange) {
       unbacked.push(rel);
     }
   }
