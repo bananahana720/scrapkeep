@@ -13,6 +13,7 @@ extends SceneTree
 const Weather := preload("res://src/world/events/weather.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const StageDefs := preload("res://src/core/stage_defs.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const Director := preload("res://src/world/event_director.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
@@ -123,7 +124,7 @@ func _weather_rows() -> Array:
 			rows.append_array(park.get("weather_rows", []))
 		return rows
 	for stage in range(1, 7):
-		var map := String(StageDefs.of(stage).get("map", ""))
+		var map := String(ParkDefs.DEFS[stage - 1].get("map", ""))
 		var park := ParkMap.new(WorldLook.PARK_DIR + map + ".json").park
 		rows.append_array(park.get("weather_rows", []))
 	return rows
