@@ -676,7 +676,7 @@ func _continue_card() -> void:
 		t.eq("Continue fixture saved three options stage %d" % stage_value, saved.start_pick.options, game.run.start_pick_options())
 		var modes := ["interactive", "bot", "headless"] if stage_value == 1 else ["interactive"]
 		for mode in modes:
-			jobs.append({"script": "res://tests/run_tier_test.gd", "args": ["--section=continue-replay", "--continue-path=" + path, "--continue-mode=" + mode]})
+			jobs.append({"script": "res://tests/run_tier_test.gd", "inherit_home": true, "args": ["--section=continue-replay", "--continue-path=" + path, "--continue-mode=" + mode]})
 	game.flow.store = null
 	var results := ChildRuns.run(jobs, 70.0)
 	for i in results.size():

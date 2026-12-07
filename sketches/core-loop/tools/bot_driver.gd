@@ -4918,7 +4918,7 @@ func _drive(steer: Vector3, aim, delta: float) -> void:
 	var kest_drop_hang: bool = class_id() == "demolitions_caster" and not player.state.grounded \
 			and not flume_stage and is_instance_valid(_fight_target) and _anchor_warden(_fight_target) \
 			and (_fight_target.staggered() or (player.kit.hooked and player.kit.on_body and player.kit.anchor_body == _fight_target))
-	if ((haul_commit and not flume_stage) or kest_drop_hang) and _cast_phase == "":
+	if ((haul_commit and not chain_hand and not flume_stage) or kest_drop_hang) and _cast_phase == "":
 		hold.erase("fire_held")
 	if not chain_hand and haul_commit:
 		source.press.erase("jump_pressed")

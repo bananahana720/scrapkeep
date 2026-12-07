@@ -181,6 +181,8 @@ func _strip(record: Dictionary) -> Dictionary:
 	var out := record.duplicate(true)
 	for key in IGNORED:
 		out.erase(key)
+	if out.has("comic_page"):
+		out["comic_page"] = String(out["comic_page"]).get_file()
 	return out
 
 

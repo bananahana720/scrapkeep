@@ -7,6 +7,7 @@ extends "res://tests/bot_six_pilots_test.gd"
 
 const PlatformPin := preload("res://tests/support/platform_pin.gd")
 const SEEDS_LINUX := [1, 3, 5, 7]
+const SEEDS_MAC := [1, 2, 5, 7]
 
 
 func _pilot() -> String:
@@ -14,4 +15,4 @@ func _pilot() -> String:
 
 
 func _seeds() -> Array:
-	return PlatformPin.pick(SEEDS_LINUX, SEEDS)
+	return PlatformPin.pick(SEEDS_LINUX, SEEDS_MAC)

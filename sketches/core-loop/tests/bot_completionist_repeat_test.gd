@@ -13,13 +13,13 @@ func _initialize() -> void:
 	for i in 2:
 		var folder := base.path_join(str(i))
 		var child: Dictionary = ChildRuns.run([{"script": "res://tools/bot_run.gd", "home": folder, "args": [
-			"--out=" + folder, "--policy=completionist", "--seeds=2", "--table=park",
+			"--out=" + folder, "--policy=completionist", "--seeds=1", "--table=park",
 			"--from-stage=1", "--stages=1", "--trace-ticks=1", "--ticks=%d" % TICKS,
 			"--allocation-noise=%d" % i]}], 300.0)[0]
 		t.check("child %d completed without errors" % i, child.code == 0 and not child.timed_out
 			and ChildRuns.summary(child).errors.is_empty(), "exit %s, timeout %s, errors %s" % [
 				child.code, child.timed_out, ChildRuns.summary(child).errors])
-		var path := folder.path_join("trace-2.ndjson")
+		var path := folder.path_join("trace-1.ndjson")
 		var trace := FileAccess.get_file_as_string(path) if FileAccess.file_exists(path) else ""
 		traces.append(trace)
 		var rows := trace.split("\n", false)

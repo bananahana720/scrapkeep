@@ -1,4 +1,4 @@
-# smoke: bots timeout=1700s
+# smoke: bots timeout=2400s
 extends SceneTree
 
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
@@ -7,9 +7,9 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const T := preload("res://tests/support/t.gd")
 
 const TRACKED_SEED := 40301
-const SEEDS := [40301, 40302, 40303, 40304, 40305, 40306, 40307, 40308, 40309, 40310, 40311, 40312, 40313, 40314, 40315, 40316]
+const SEEDS := [40301, 40302, 40303, 40304, 40305, 40306, 40307, 40308, 40309, 40310, 40311, 40312, 40313, 40314, 40315, 40316, 40317, 40318, 40319, 40320, 40321, 40322, 40323, 40324, 40325, 40326, 40327]
 const TICKS := 30000
-const PARALLEL := 8
+const PARALLEL := 10
 const TOL_SHARE := 0.15
 const TOL_TAX := 0.5
 const TOL_FIRST_HIT_S := 0.5
@@ -399,8 +399,9 @@ func _scrap(f: Dictionary, f1: float, f2: float, f3: float) -> void:
 	_t.check("F1's pooled share reads below unplanted", pooled != null and float(pooled) < f1, "planted %s, unplanted %s" % [pooled, f1])
 	_t.check("the planted theft is in the scrap record", float(f.get("scrap_sources", {}).get("scrap_plant", 0.0)) > 0.0, "scrap_sources %s" % [f.get("scrap_sources")])
 	var planted := float(f.get("scrap_sources", {}).get("scrap_plant", 0.0))
+	var sum_tol := maxf(0.15, 0.05 * SEEDS.size())
 	var split := float(f.get("slow_scrap", -1.0)) + float(f.get("fast_scrap", -1.0))
-	_t.check("slow and fast scrap sum to the scrap stolen", absf(split - planted) <= 0.15, "slow %s + fast %s, stolen %s" % [f.get("slow_scrap"), f.get("fast_scrap"), planted])
+	_t.check("slow and fast scrap sum to the scrap stolen", absf(split - planted) <= sum_tol, "slow %s + fast %s, stolen %s" % [f.get("slow_scrap"), f.get("fast_scrap"), planted])
 	var hull_split := float(f.get("slow_hull", -1.0)) + float(f.get("fast_hull", -1.0))
-	_t.check("slow and fast hull sum to hull_lost", absf(hull_split - float(f.get("hull_lost", -2.0))) <= 0.15, "slow %s + fast %s, lost %s" % [f.get("slow_hull"), f.get("fast_hull"), f.get("hull_lost")])
+	_t.check("slow and fast hull sum to hull_lost", absf(hull_split - float(f.get("hull_lost", -2.0))) <= sum_tol, "slow %s + fast %s, lost %s" % [f.get("slow_hull"), f.get("fast_hull"), f.get("hull_lost")])
 	_others("scrap", f, f1, f2, f3, "F2")

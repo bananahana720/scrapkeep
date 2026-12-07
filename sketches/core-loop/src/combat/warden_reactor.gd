@@ -67,7 +67,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 static var _line_reference := -1.0
 const LINE_REFERENCE_HEFT := 1.5
 const LINE_REFERENCE_WEAPON := "rapid_laser"
-const LINE_PAY := 0.60
+const LINE_PAY := 0.48
 
 var gates_opened := 0
 var rides := 0
@@ -499,7 +499,7 @@ func judge_line_bolt(warden, posture, hit: Dictionary, result: Dictionary) -> vo
 	var target = warden.target
 	if target != null and target.has_method("heft"):
 		heft = sheet_heft(warden, target.heft())
-	var share := pow(minf(heft, Run.HEFT_CLASS_AT[2]) / LINE_REFERENCE_HEFT, posture.curve)
+	var share := pow(minf(heft, Run.HEFT_CLASS_AT[4]) / LINE_REFERENCE_HEFT, posture.curve)
 	var reference_dps := base_dps(LINE_REFERENCE_WEAPON)
 	var fleet = warden.get("fleet")
 	var run = fleet.ctx.run if fleet != null and fleet.ctx != null else null

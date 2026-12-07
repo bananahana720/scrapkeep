@@ -518,7 +518,8 @@ func lip_drop() -> bool:
 
 
 func plating_scale() -> float:
-	return (EXPOSED_SCALE if jammed() else 1.0) * (LIP_SCALE if lip_drop() else 1.0)
+	var stripped: bool = weak != null and weak.active() and weak.state("override") == WeakPoints.BROKEN
+	return (EXPOSED_SCALE if jammed() or stripped else 1.0) * (LIP_SCALE if lip_drop() else 1.0)
 
 
 func _set_plating() -> void:

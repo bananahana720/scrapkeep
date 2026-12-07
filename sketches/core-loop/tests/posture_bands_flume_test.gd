@@ -132,12 +132,15 @@ const WALL_S := 1100.0
 # median 29.1 s (4/5 broke, inside 15-35 s), ratio 4.12, campers 0.
 # Mac Studio: small [120.0, 120.0, 120.0, 34.06, 38.76] median 120.0 s, grown [21.19, 30.1, 30.82, 33.49, 24.01]
 # median 30.1 s (5/5 broke, inside 15-35 s), ratio 3.99, campers 0.
-const EXPECT_SMALL_S := 41.20
-const EXPECT_SMALL_S_MAC := 120.0
-const EXPECT_GROWN_S := 28.10
-const EXPECT_GROWN_S_MAC := 32.00
-const EXPECT_GROWN_OPEN_S := 28.10
-const EXPECT_GROWN_OPEN_S_MAC := 32.00
+# 2026-12-07 (post-ToM RC, ruling cu & eb; warden_reactor.gd HEFT_CLASS_AT[4] cap + LINE_PAY 0.48):
+# Linux (ahana): small [120.0, 34.76, 35.11, 23.95, 32.03] median 34.8 s, grown [21.41, 120.0, 34.17, 32.35, 120.0] median 34.2 s, ratio 1.02, campers 0.
+# Mac Studio: small [31.29, 29.84, 120.0, 60.55, 120.0] median 60.5 s, grown [22.76, 30.36, 26.02, 23.17, 25.0] median 25.0 s (5/5 broke), ratio 2.42, campers 0.
+const EXPECT_SMALL_S := 34.80
+const EXPECT_SMALL_S_MAC := 60.55
+const EXPECT_GROWN_S := 34.17
+const EXPECT_GROWN_S_MAC := 25.00
+const EXPECT_GROWN_OPEN_S := 34.17
+const EXPECT_GROWN_OPEN_S_MAC := 25.00
 const TOLERANCE := 0.10
 
 
