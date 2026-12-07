@@ -754,6 +754,17 @@ func _warm_pickup_views() -> void:
 	band.material_override = EnemyBossCraft.reward_bone_band_material()
 	band.position.y = 0.12
 	canister.add_child(band)
+	if ship != null and is_instance_valid(ship) and ship.has_method("flash_warm_materials"):
+		for base_mat in ship.flash_warm_materials():
+			if base_mat is StandardMaterial3D:
+				var glow_mat := (base_mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+				glow_mat.emission_enabled = true
+				glow_mat.emission = Palette.HAZARD
+				glow_mat.emission_energy_multiplier = 1.0
+				var sample := MeshInstance3D.new()
+				sample.mesh = BoxMesh.new()
+				sample.material_override = glow_mat
+				holder.add_child(sample)
 	arena.add_child(holder)
 	for geo in holder.find_children("*", "GeometryInstance3D", true, false):
 		(geo as GeometryInstance3D).extra_cull_margin = 16384.0
@@ -783,34 +794,16 @@ func _spawn_pickup(at: Vector3, value: int, source: String) -> void:
 	core.position.y = 0.12
 	core.material_override = reward_material
 	node.add_child(core)
-	var canister_mesh := CylinderMesh.new()
-	canister_mesh.top_radius = 0.38
-	canister_mesh.bottom_radius = 0.38
-	canister_mesh.height = 0.72
-	canister_mesh.radial_segments = 12
-	var mesh_arrays := canister_mesh.get_mesh_arrays()
-	var vertices := mesh_arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
-	var colors := PackedColorArray()
-	colors.resize(vertices.size())
-	colors.fill(Palette.AMBER)
-	mesh_arrays[Mesh.ARRAY_COLOR] = colors
-	var painted_mesh := ArrayMesh.new()
-	painted_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh_arrays)
 	var canister := MeshInstance3D.new()
 	canister.name = "RewardCanister"
-	canister.mesh = painted_mesh
+	canister.mesh = EnemyBossCraft.reward_canister_shell(0.38, 0.72)
 	canister.material_override = reward_material
-	canister.position.y = canister_mesh.height * 0.5
+	canister.position.y = 0.36
 	node.add_child(canister)
 	var band := MeshInstance3D.new()
 	band.name = "BoneBand"
-	var band_mesh := CylinderMesh.new()
-	band_mesh.top_radius = 0.405
-	band_mesh.bottom_radius = 0.405
-	band_mesh.height = 0.12
-	band_mesh.radial_segments = 12
-	band.mesh = band_mesh
-	band.material_override = Palette.solid(Palette.SAND)
+	band.mesh = EnemyBossCraft.reward_canister_band(0.405, 0.12)
+	band.material_override = EnemyBossCraft.reward_bone_band_material()
 	band.position.y = 0.12
 	canister.add_child(band)
 	arena.add_child(node)

@@ -396,7 +396,7 @@ class OutlinedIcon:
 		box.bg_color = Color(Palette.CHARCOAL.darkened(0.60), 0.98)
 		box.border_color = Color(0.0, 0.0, 0.0, 0.90)
 		box.set_border_width_all(1)
-		box.set_corner_radius_all(4)
+		box.set_corner_radius_all(UiTokens.RADIUS)
 		box.corner_detail = 1
 		_plate.add_theme_stylebox_override("panel", box)
 		add_child(_plate)

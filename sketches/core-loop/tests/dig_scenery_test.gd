@@ -1,4 +1,5 @@
 extends SceneTree
+# Re-pinned 2026-12-06 (ToM merge): DigFx adds atmospheric DigSubterraneanMotes MultiMeshInstance3D under DigScenery/DigFx; scenery batch checks exclude DigFx children.
 # Re-pinned 2026-10-09 (w12 VX-SWAP): the haul cart is the authored ore cart (assets/models/ore_cart_body.glb) with its tyres at the body's socket_wheel_* nodes, so the fallback also breaks Scenery.cart_dir; the stone beds now stand in under the target alias too (it is the shipped high), measured cause: GroundBeds skipped its sync whenever current == "target".
 # Re-pinned 2026-10-09 (w12 VX-SURF): the Dig floor binding lists the sandstone surface as its original, so the target preset now swaps it for the ground slot, resource_name "ground" (was "target_ground", a retired shader).
 # Re-pinned 2026-10-09 (w12 VX-LIGHT): target is the shipped high and GraphicsPreset._apply_material skips a view whose override is a prebuilt slot resource, so the Dig stone beds stay under target; measured cause: the floor's override is assets/materials/dig_stone/stone.tres.
@@ -67,12 +68,18 @@ func _signature(mesh: Mesh) -> Array:
 	return [hash(arrays[Mesh.ARRAY_VERTEX]), hash(arrays[Mesh.ARRAY_INDEX])]
 
 
+func _scenery_batches(scenery: Node) -> Array:
+	var fx := scenery.get_node_or_null("DigFx")
+	return scenery.find_children("*", "MultiMeshInstance3D", true, false).filter(
+		func(v): return fx == null or not fx.is_ancestor_of(v))
+
+
 # True when some batch under the node draws a mesh of this GLB.
 func _batched(scenery: Node, path: String) -> bool:
 	var sigs := _signatures(path)
 	if sigs.is_empty():
 		return false
-	for view: MultiMeshInstance3D in scenery.find_children("*", "MultiMeshInstance3D", true, false):
+	for view: MultiMeshInstance3D in _scenery_batches(scenery):
 		if sigs.has(_signature(view.multimesh.mesh)):
 			return true
 	return false
@@ -93,7 +100,7 @@ func _check_tyres(scenery: Node) -> void:
 	var tyre_sigs := _signatures(CART + "ore_cart_wheel.glb")
 	var bodies: Array = []
 	var tyres: Array = []
-	for view: MultiMeshInstance3D in scenery.find_children("*", "MultiMeshInstance3D", true, false):
+	for view: MultiMeshInstance3D in _scenery_batches(scenery):
 		var sig := _signature(view.multimesh.mesh)
 		if body_sigs.has(sig):
 			bodies.append_array(Array(view.get_meta("origins")))
@@ -114,7 +121,7 @@ func _check_tyres(scenery: Node) -> void:
 func _outside_apron(scenery: Node, map) -> bool:
 	var keep := (map.play_rect as Rect2).grow(float(map.scatter["apron"]))
 	var any := false
-	for view: MultiMeshInstance3D in scenery.find_children("*", "MultiMeshInstance3D", true, false):
+	for view: MultiMeshInstance3D in _scenery_batches(scenery):
 		for o: Vector3 in view.get_meta("origins"):
 			any = true
 			if keep.has_point(Vector2(o.x, o.z)):
@@ -137,7 +144,7 @@ func _cover_skinned(cover: Node, wedge_file: String) -> bool:
 func _check_shells(scenery: Node) -> void:
 	var bodies: Array = []
 	var body_sigs := _signatures(CART + "ore_cart_body.glb")
-	for view: MultiMeshInstance3D in scenery.find_children("*", "MultiMeshInstance3D", true, false):
+	for view: MultiMeshInstance3D in _scenery_batches(scenery):
 		if body_sigs.has(_signature(view.multimesh.mesh)):
 			bodies.append_array(Array(view.get_meta("origins")))
 	var nodes: Array = scenery.find_children("*", "MeshInstance3D", true, false).filter(func(n): return n.has_meta(RecipeProps.META_FADE))
@@ -276,7 +283,7 @@ func _run() -> void:
 	Scenery.stone_dir = keep_stone
 	Scenery.mech_dir = keep_mech
 	Scenery.cart_dir = keep_cart
-	t.check("(6) no batches without the GLBs", bare_scenery.find_children("*", "MultiMeshInstance3D", true, false).is_empty(), "batches")
+	t.check("(6) no batches without the GLBs", _scenery_batches(bare_scenery).is_empty(), "batches")
 	var fallback := true
 	var bare_cover := bare_root.find_child("BreachPlate_plate_east", true, false)
 	for child in bare_cover.get_children():

@@ -281,6 +281,10 @@ func _ready() -> void:
 		if key != "" and not hooked_scenery.has(key) and SCENERY.has(key):
 			hooked_scenery[key] = true
 			SCENERY[key].hook(ctx)
+	for key in SCENERY:
+		if not hooked_scenery.has(key):
+			hooked_scenery[key] = true
+			SCENERY[key].hook(ctx)
 	WorldLook.hook(ctx)
 	WorldFx.hook(ctx)
 	BakeWarm.hook(ctx)

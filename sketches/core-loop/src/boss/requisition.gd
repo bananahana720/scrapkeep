@@ -107,6 +107,9 @@ func build(boss) -> void:
 	add_child(hull)
 	hull.body_boxes = drawn_boxes
 	_hull_prim_mat = Palette.solid(Palette.RUST)
+	_hull_prim_mat.emission_enabled = true
+	_hull_prim_mat.emission = Palette.HAZARD
+	_hull_prim_mat.emission_energy_multiplier = 0.0
 	if legacy_box_seam:
 		_box(hull, HULL, _hull_prim_mat, Vector3.ZERO)
 	else:
@@ -150,6 +153,9 @@ func build(boss) -> void:
 		magnet.setup(boss, "magnet", "magnet_%s" % ["port", "starboard"][i], Vector3.ZERO, Vector2(1.5, 1.5))
 		add_child(magnet)
 		var mat := Palette.solid(Palette.VERDIGRIS)
+		mat.emission_enabled = true
+		mat.emission = Palette.HAZARD
+		mat.emission_energy_multiplier = 0.0
 		_magnet_mats.append(mat)
 		var mag_visual: MeshInstance3D
 		if legacy_box_seam:
@@ -413,9 +419,9 @@ func magnet_rest(i: int) -> Vector3:
 func set_magnet(i: int, at: Vector3, glow: float) -> void:
 	magnets[i].global_position = at
 	var mat: StandardMaterial3D = _magnet_mats[i]
-	mat.emission_enabled = glow > 0.0
+	mat.emission_enabled = true
 	mat.emission = Palette.HAZARD
-	mat.emission_energy_multiplier = 2.5 * glow
+	mat.emission_energy_multiplier = maxf(0.0, 2.5 * glow)
 	if model != null:
 		(_model_magnets[i] as Node3D).global_position = at
 		BossModel.signal_glow(_model_magnet_meshes[i], Palette.HAZARD, 2.5 * glow)
@@ -601,9 +607,9 @@ func _apply_strike_flash(frac: float) -> void:
 			BossModel.signal_glow(_model_bow_ram, _strike_flash_color if frac > 0.0 else Palette.HAZARD, ram_energy)
 	if _hull_prim_mat != null:
 		var prim_energy := maxf(1.6 if _bracing else 0.0, 1.5 * frac * scale)
-		_hull_prim_mat.emission_enabled = prim_energy > 0.001
+		_hull_prim_mat.emission_enabled = true
 		_hull_prim_mat.emission = _strike_flash_color if frac > 0.0 else Palette.HAZARD
-		_hull_prim_mat.emission_energy_multiplier = maxf(1.6 if _bracing else 0.0, 1.5 * frac * (0.45 if FlashGuard.on else 1.0))
+		_hull_prim_mat.emission_energy_multiplier = maxf(0.0, prim_energy)
 
 
 func _cue(clip: String, token: int, tag := "") -> void:
@@ -626,6 +632,15 @@ func cue_phase(phase: int) -> void:
 	_phase = clampi(phase, 1, 3)
 	_cue(["idle_roll", "enter_furnace", "enter_scuttle"][_phase - 1], phase)
 	_apply_phase_visuals(0.0)
+
+
+func flash_warm_materials() -> Array:
+	var out: Array = []
+	if not _plate_mats.is_empty():
+		out.append(_plate_mats[0])
+	if not _cap_mats.is_empty():
+		out.append(_cap_mats[0])
+	return out
 
 
 func phase_visual_state() -> Dictionary:

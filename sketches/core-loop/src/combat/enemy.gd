@@ -1458,12 +1458,15 @@ func _sync_diegetic_statuses(dt: float) -> void:
 	for k in _own_status_flags():
 		merged[k] = true
 	_status_active = merged
-	var want_droop := 1.0 if bool(_status_active.get("stagger", false)) else 0.0
-	if dt > 0.0:
+	var line_held := not is_zero_approx(_line_lean)
+	var want_droop := 1.0 if (bool(_status_active.get("stagger", false)) and not line_held) else 0.0
+	if line_held or dt <= 0.0:
+		_status_droop = want_droop
+		if dt > 0.0:
+			_status_clock += dt
+	else:
 		_status_droop = move_toward(_status_droop, want_droop, dt * STATUS_DROOP_RATE)
 		_status_clock += dt
-	else:
-		_status_droop = want_droop
 	if _status_active.is_empty():
 		if is_instance_valid(_status_rig):
 			_status_rig.visible = false

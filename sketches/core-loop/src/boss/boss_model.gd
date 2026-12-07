@@ -203,6 +203,6 @@ static func signal_glow(mesh: MeshInstance3D, color: Color, energy: float) -> vo
 	if surface < 0:
 		return
 	var own := mesh.get_surface_override_material(surface) as StandardMaterial3D
-	own.emission_enabled = energy > 0.0
+	own.emission_enabled = true
 	own.emission = color
 	own.emission_energy_multiplier = energy

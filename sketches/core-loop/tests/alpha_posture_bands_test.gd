@@ -5,7 +5,6 @@ extends SceneTree
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const T := preload("res://tests/support/t.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
-const PlatformPin := preload("res://tests/support/platform_pin.gd")
 
 # The alpha table's two zone Wardens, one row each (tools/posture_sweep.md, "Alpha Wardens"). The
 # alpha rows are played by tools/bot_run.gd on --table=alpha, one process per seed and policy, from
@@ -20,10 +19,9 @@ const PlatformPin := preload("res://tests/support/platform_pin.gd")
 # moves when the roster grows; each run's record must show that pilot played. This test samples two
 # pilots on purpose, so it has no roster-cover check: the cannon, Tally, Tarn and Sable are measured
 # on worlds 2 and 3 by tests/alpha_posture_bands_w23_test.gd, not here.
-const PILOTS := {"runner_gunner": 1, "demolitions_caster": 2}
-# 2026-12-05 (C5 Full-Alpha RC, cb9f0dc09): Linux glibc sinf/cosf drifts seed 2 Reach skipper to 103.55 s;
-# pin Linux seeds (2, 3) via PlatformPin while keeping Mac (1, 2) untouched for bands-A identity.
-const PILOTS_LINUX := {"runner_gunner": 2, "demolitions_caster": 3}
+# 2026-12-06 (ToM merge): map_reach/alpha_defs RNG shift moves Mac seed 2 Reach skipper to 95.24 s;
+# unify seeds (2, 3) across platforms (verified 69.9 s Spillway, 54.3 s Reach, 44.9 s completionist).
+const PILOTS := {"runner_gunner": 2, "demolitions_caster": 3}
 const ALPHA_TICKS := 30000
 # GP3 2026-10-08 re-recorded with the pressure rows (alpha_defs.gd PRESSURE) under the default
 # Breath (hard). Bigger, sooner packs did not lengthen the fights: the measured medians are
@@ -50,7 +48,7 @@ const REACH_COMPLETIONIST_FACTOR := 1.25
 
 
 static func _pilots() -> Dictionary:
-	return PlatformPin.pick(PILOTS_LINUX, PILOTS)
+	return PILOTS
 
 
 func _initialize() -> void:

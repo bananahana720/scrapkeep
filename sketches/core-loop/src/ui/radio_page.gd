@@ -61,7 +61,7 @@ func _init() -> void:
 	var tape_col := _tape.get_parent().get_parent()
 	_tape_name = tape_col.get_child(0)
 	var tape_head := HBoxContainer.new()
-	tape_head.add_theme_constant_override("separation", 10)
+	tape_head.add_theme_constant_override("separation", UiTokens.GAP_S)
 	tape_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	tape_col.remove_child(_tape_name)
 	tape_head.add_child(_tape_name)

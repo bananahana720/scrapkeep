@@ -12,6 +12,7 @@ const CodexStyle := preload("res://src/presentation/codex_style.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
+const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
 const MachineFx := preload("res://src/presentation/machine_fx.gd")
 const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
@@ -379,6 +380,19 @@ static func first_view(first: String, parent: Node) -> Node3D:
 					_held[path] = load(path)
 				elif ResourceLoader.load_threaded_request(path) == OK:
 					_loading.append(path)
+			if not AppShell.headless():
+				if ResourceLoader.exists(path):
+					var ha := HeroAssets.new()
+					var chunk_mesh := ha.mesh_named(path, "chunk_small_0")
+					if chunk_mesh != null:
+						var hero := MeshInstance3D.new()
+						hero.name = "HeroChunkWarm"
+						hero.mesh = chunk_mesh
+						ha.paint(hero, {})
+						views.append(hero)
+					ha.free()
+				views.append_array(Accretion.warm_views())
+				views.append(HarpoonPhysicsRig.make_head())
 		_ when first.begins_with("machine_words:"):
 			views = MachineFx.warm_views(MachineFx.WARM_GLYPHS.substr(int(first.get_slice(":", 1)) * GLYPHS_A_FRAME, GLYPHS_A_FRAME))
 		_ when first.begins_with("codex_icon:"):
