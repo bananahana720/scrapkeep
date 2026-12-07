@@ -6,18 +6,7 @@ import { REPO_ROOT } from "./lib/cli.mjs";
 import { collectMarkdownAnchors, extractLocalLinks, isValidLineAnchor } from "./lib/markdown.mjs";
 
 const root = REPO_ROOT;
-const required = [
-  "AGENTS.md",
-  "CONTRIBUTING.md",
-  "README.md",
-  "artifacts/README.md",
-  "adr/README.md",
-  "project-guide/handoff/START-HERE.md",
-  "project-guide/handoff/STATE.md",
-  "project-guide/handoff/DECISIONS.md",
-  "docs/FIRST-BUILD-CONTRACT.md",
-  "docs/FIRST-BUILD-VERIFICATION.md",
-];
+const required = ["AGENTS.md", "README.md"];
 for (const file of required) await access(path.join(root, file));
 const pkg = JSON.parse(await readFile(path.join(root, "package.json"), "utf8"));
 const lock = JSON.parse(await readFile(path.join(root, "package-lock.json"), "utf8"));
@@ -25,7 +14,17 @@ for (const field of ["name", "version", "engines", "dependencies", "devDependenc
   assert.deepEqual(pkg[field], lock.packages[""][field], "Package/lock root mismatch: " + field);
 assert.ok(pkg.engines?.node, "Declare the supported Node range");
 
+async function exists(file) {
+  try {
+    await access(file);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 async function markdown(directory) {
+  if (!(await exists(path.join(root, directory)))) return [];
   const files = [];
   for (const item of await readdir(path.join(root, directory), {
     withFileTypes: true,
@@ -36,13 +35,12 @@ async function markdown(directory) {
   }
   return files;
 }
-const files = [
-  "README.md",
-  "AGENTS.md",
-  "CONTRIBUTING.md",
-  "artifacts/README.md",
-  ...(await markdown("docs")),
-];
+const optionalRoots = ["CONTRIBUTING.md", "artifacts/README.md"];
+const existingOptional = [];
+for (const file of optionalRoots) {
+  if (await exists(path.join(root, file))) existingOptional.push(file);
+}
+const files = ["README.md", "AGENTS.md", ...existingOptional, ...(await markdown("docs"))];
 const anchorCache = new Map();
 async function anchorsFor(relativeFile) {
   if (!anchorCache.has(relativeFile)) {

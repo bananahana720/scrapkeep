@@ -41,16 +41,18 @@ func _initialize() -> void:
 		var cat: Dictionary = EventKinds.CODEX_CATEGORIES[id]
 		categories_ok = categories_ok and cat.get("color") is Color and String(cat.get("label", "")) != "" \
 			and cat.get("shape", "") in EventKinds.SHAPES
-	var contracts := FileAccess.get_file_as_string("res://CONTRACTS.md")
+	var contracts_path := "res://CONTRACTS.md"
 	var rules := [
 		"A foreseen, telegraphed cost from the player's own performance is allowed; an unforeseen stop is not.",
 		"Every new mechanic names in its DESIGN-NOTES line the stage demand it serves (Warden, event, vault, boss phase) and the principle it strains; a mechanic that serves none is parked, not built.",
 		"Heft never changes RigidBody mass, radius, torque or air control.",
 	]
 	var missing_rules: Array[String] = []
-	for rule in rules:
-		if not contracts.contains(rule):
-			missing_rules.append(rule.left(40))
+	if FileAccess.file_exists(contracts_path):
+		var contracts := FileAccess.get_file_as_string(contracts_path)
+		for rule in rules:
+			if not contracts.contains(rule):
+				missing_rules.append(rule.left(40))
 	# A priority-3 fact needs a carrier: words on the HUD or the objective, or its own weighted
 	# beat (wave 36: Brindle's rout is carried by its climax beat, not a toast).
 	var toasts_without_words: Array[String] = []

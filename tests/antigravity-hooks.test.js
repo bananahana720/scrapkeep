@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
@@ -496,5 +496,26 @@ test("guards package-lock.json and non-scripts root package.json mutations while
     assert.equal(scriptsWrite.decision, "allow");
   } finally {
     rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("denies pkill -f and hooks.json matcher includes read/search tools", () => {
+  for (const cmd of ["pkill -f godot", "pkill -9f godot"]) {
+    const res = evaluateHook({
+      toolCall: { name: "run_command", args: { CommandLine: cmd } },
+      cwd: root,
+    });
+    assert.equal(res.decision, "deny", `Expected deny for: ${cmd}`);
+  }
+  const ok = evaluateHook({
+    toolCall: { name: "run_command", args: { CommandLine: "pkill -9 godot" } },
+    cwd: root,
+  });
+  assert.equal(ok.decision, "allow");
+
+  const hooksCfg = JSON.parse(readFileSync(path.join(root, ".agents/hooks.json"), "utf8"));
+  const matcher = hooksCfg["scrapkeep-safety-gate"].PreToolUse[0].matcher;
+  for (const tool of ["read_file", "view_file", "grep_search", "find_by_name", "list_dir", "Read", "Grep", "Glob"]) {
+    assert.ok(matcher.split("|").includes(tool), `Expected hooks.json matcher to include ${tool}`);
   }
 });

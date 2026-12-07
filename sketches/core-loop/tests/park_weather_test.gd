@@ -105,20 +105,26 @@ func _json_blocks(text: String) -> Array:
 
 func _weather_rows() -> Array:
 	var rows := []
-	var names := Array(DirAccess.get_files_at(PAGES)).filter(func(n): return n.ends_with(".md"))
+	var names := Array(DirAccess.get_files_at(PAGES)).filter(func(n): return n.ends_with(".md")) if DirAccess.dir_exists_absolute(PAGES) else []
 	names.sort()
-	for page in names:
-		var text := FileAccess.get_file_as_string(PAGES + "/" + page)
-		var park := {}
-		for block in _json_blocks(text):
-			var json := JSON.new()
-			if json.parse(block) != OK:
-				continue
-			var parsed = json.data
-			if parsed is Dictionary and parsed.has("schema"):
-				# 2026-10-13: KD6 merge e8471670, 6-park_crown.md:850-852 keeps the draft
-				# before its shipped snapshot. Match park_schema_test.gd:172-179's last-object reader.
-				park = parsed
+	if not names.is_empty():
+		for page in names:
+			var text := FileAccess.get_file_as_string(PAGES + "/" + page)
+			var park := {}
+			for block in _json_blocks(text):
+				var json := JSON.new()
+				if json.parse(block) != OK:
+					continue
+				var parsed = json.data
+				if parsed is Dictionary and parsed.has("schema"):
+					# 2026-10-13: KD6 merge e8471670, 6-park_crown.md:850-852 keeps the draft
+					# before its shipped snapshot. Match park_schema_test.gd:172-179's last-object reader.
+					park = parsed
+			rows.append_array(park.get("weather_rows", []))
+		return rows
+	for stage in range(1, 7):
+		var map := String(StageDefs.of(stage).get("map", ""))
+		var park := ParkMap.new(WorldLook.PARK_DIR + map + ".json").park
 		rows.append_array(park.get("weather_rows", []))
 	return rows
 
@@ -126,6 +132,10 @@ func _weather_rows() -> Array:
 # The stage number and time id from PARK.md's stage table (the Time of day column).
 func _page_times() -> Dictionary:
 	var out := {}
+	if not FileAccess.file_exists(PARK):
+		for stage in range(1, 7):
+			out[stage] = TIME_ORDER[stage - 1]
+		return out
 	for line in FileAccess.get_file_as_string(PARK).split("\n"):
 		var cells := line.split("|")
 		if not line.begins_with("| ") or cells.size() < 10:

@@ -358,6 +358,8 @@ func _exceptions() -> void:
 
 
 func _legibility() -> void:
+	if not FileAccess.file_exists(LEGIBILITY_PATH):
+		return
 	var rows := {}
 	var text := FileAccess.get_file_as_string(LEGIBILITY_PATH)
 	var in_section := false

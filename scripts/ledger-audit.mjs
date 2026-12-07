@@ -5,12 +5,11 @@ import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { coveredFiles, ROWS as MODEL_ROWS, syncCommit } from "./gate/model-receipts.mjs";
+import { readModelSync, ROWS as MODEL_ROWS } from "./gate/model-receipts.mjs";
 import { primStandIns, scan as scanPlaceholders } from "./placeholder-gate.mjs";
 
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const KNOWN_FAILING_REL = path.join("project-guide", "handoff", "KNOWN-FAILING.tsv");
-const FORMAL_SKILL_REL = path.join(".agents", "skills", "scrapkeep-verify-formal");
 
 export function parseKnownFailingTsv(text, { today = new Date().toISOString().slice(0, 10) } = {}) {
   const lines = String(text)
@@ -45,8 +44,8 @@ export function auditFormalSync(
   const drifted = [];
   const missingSync = [];
   for (const [id, row] of Object.entries(rows)) {
-    const coveragePath = path.join(repoRoot, FORMAL_SKILL_REL, row.coverage);
-    if (!existsSync(coveragePath)) {
+    const { found, sync, files } = readModelSync(repoRoot, id, row);
+    if (!found) {
       const entry = {
         id,
         spec: row.spec,
@@ -60,9 +59,6 @@ export function auditFormalSync(
       missingSync.push(entry);
       continue;
     }
-    const text = readFileSync(coveragePath, "utf8");
-    const sync = syncCommit(text);
-    const files = coveredFiles(text);
     if (!sync) {
       const entry = {
         id,

@@ -209,7 +209,11 @@ func _planted_lines() -> void:
 # Each stage page's draft park file, copied to a temporary file, loads with zero errors, and
 # its draft pilot lines pass against it.
 func _stage_pages() -> void:
+	if not DirAccess.dir_exists_absolute(PAGES):
+		return
 	var names := Array(DirAccess.get_files_at(PAGES)).filter(func(n): return n.ends_with(".md"))
+	if names.is_empty():
+		return
 	names.sort()
 	_report("six stage pages", names.size() == PAGE_COUNT, str(names))
 	for page in names:

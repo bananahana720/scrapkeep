@@ -24,7 +24,35 @@ export const ORCHARD_LAYER_ORDER = Object.freeze({
 
 const ARCH_CHECKER_SELF = "scripts/check-node-arch.mjs";
 const ENV_REGISTRY_PATH = "scripts/lib/env-registry.mjs";
-const ALL_RULES = ["N1", "N2", "N3", "N4", "N5"];
+const ALL_RULES = ["N1", "N2", "N3", "N4", "N5", "N6", "N7"];
+
+export const N6_TEMP_CLEANUP_BASELINE = new Set([
+  "scripts/crash-harvest.test.mjs",
+  "scripts/far-faults.test.mjs",
+  "scripts/first-timer.test.mjs",
+  "scripts/fold-registry.test.mjs",
+  "scripts/gate/display-run.test.mjs",
+  "scripts/gate/feel-receipts.test.mjs",
+  "scripts/gate/look-receipts.test.mjs",
+  "scripts/model-audit.test.mjs",
+  "scripts/pacing-check.test.mjs",
+  "scripts/palette-gd.test.mjs",
+  "scripts/play.args.test.mjs",
+  "scripts/play.resolve.test.mjs",
+  "scripts/run-summary.test.mjs",
+  "scripts/sketch-appimage.test.mjs",
+  "scripts/sketch-export-mac.test.mjs",
+  "tests/asset-inspect.test.js",
+  "tests/sprint-close.test.js",
+]);
+
+const N7_PKILL_EXCLUDED = new Set([
+  "scripts/check-node-arch.mjs",
+  ".agents/hooks/safety-gate.mjs",
+]);
+const N7_SCRIPT_EXTENSIONS = new Set([".js", ".mjs", ".cjs", ".sh", ".py"]);
+const N7_PKILL_F_RE = /\bpkill\b[^\n;|&]*\s-[a-zA-Z0-9]*f\b/;
+const N7_BLENDER_CPU_RE = /\bcycles\.device\s*=\s*["']CPU["']/;
 
 const NON_TEST_SCAN_DIRS = [
   "scripts",
@@ -375,6 +403,93 @@ export function scanRuleN5(root = REPO_ROOT, files = collectAllJsFiles(root)) {
   return findings;
 }
 
+export function scanRuleN6Source(source, relPath, baseline = N6_TEMP_CLEANUP_BASELINE) {
+  const normalized = relPath.split(path.sep).join("/");
+  if (!isTestFileName(normalized) || baseline.has(normalized)) return [];
+  const mkdtempMatch = /\bmkdtemp(?:Sync)?\s*\(/.exec(source);
+  if (!mkdtempMatch) return [];
+  if (/\bfinally\s*\{/.test(source)) return [];
+  const line = source.slice(0, mkdtempMatch.index).split("\n").length;
+  return [
+    {
+      rule: "N6",
+      file: normalized,
+      line,
+      token: mkdtempMatch[0].replace(/\s*\($/, ""),
+      detail:
+        "Node test calls mkdtemp/mkdtempSync without a finally block to clean up temp dirs",
+    },
+  ];
+}
+
+export function scanRuleN7Source(source, relPath) {
+  const normalized = relPath.split(path.sep).join("/");
+  const findings = [];
+  if (
+    (normalized.startsWith("scripts/") || normalized.startsWith(".agents/")) &&
+    !N7_PKILL_EXCLUDED.has(normalized) &&
+    !isTestFileName(normalized)
+  ) {
+    const lines = source.split("\n");
+    for (let i = 0; i < lines.length; i++) {
+      if (N7_PKILL_F_RE.test(lines[i])) {
+        findings.push({
+          rule: "N7",
+          file: normalized,
+          line: i + 1,
+          token: "pkill -f",
+          detail: "pkill -f is banned in scripts/ and .agents/ (can kill unrelated processes)",
+        });
+      }
+    }
+  }
+  if (normalized.startsWith("tools/blender/") && normalized.endsWith(".py")) {
+    const lines = source.split("\n");
+    for (let i = 0; i < lines.length; i++) {
+      const code = lines[i].replace(/#.*$/, "");
+      if (N7_BLENDER_CPU_RE.test(code)) {
+        findings.push({
+          rule: "N7",
+          file: normalized,
+          line: i + 1,
+          token: 'cycles.device = "CPU"',
+          detail:
+            'hardcoded cycles.device = "CPU" is banned in tools/blender/**/*.py; configure GPU/device dynamically',
+        });
+      }
+    }
+  }
+  return findings;
+}
+
+export function scanRuleN7(root = REPO_ROOT) {
+  const findings = [];
+  for (const relDir of ["scripts", ".agents"]) {
+    const absDir = path.join(root, relDir);
+    if (!existsSync(absDir)) continue;
+    for (const entry of walkFiles(absDir, {
+      baseDir: root,
+      extensions: N7_SCRIPT_EXTENSIONS,
+      skipDir: (_rel, name) => SKIP_DIRS.has(name),
+    })) {
+      const source = readFileSync(path.join(root, entry.rel), "utf8");
+      findings.push(...scanRuleN7Source(source, entry.rel));
+    }
+  }
+  const blenderDir = path.join(root, "tools", "blender");
+  if (existsSync(blenderDir)) {
+    for (const entry of walkFiles(blenderDir, {
+      baseDir: root,
+      extensions: new Set([".py"]),
+      skipDir: (_rel, name) => SKIP_DIRS.has(name),
+    })) {
+      const source = readFileSync(path.join(root, entry.rel), "utf8");
+      findings.push(...scanRuleN7Source(source, entry.rel));
+    }
+  }
+  return findings;
+}
+
 export function checkNodeArch(root = REPO_ROOT, { rules = ALL_RULES } = {}) {
   const ruleSet = new Set(rules);
   const findings = [];
@@ -435,6 +550,18 @@ export function checkNodeArch(root = REPO_ROOT, { rules = ALL_RULES } = {}) {
     findings.push(...scanRuleN5(root, allJsFiles));
   }
 
+  if (ruleSet.has("N6")) {
+    for (const relPath of allJsFiles) {
+      if (!isTestFileName(relPath)) continue;
+      const source = readFileSync(path.join(root, relPath), "utf8");
+      findings.push(...scanRuleN6Source(source, relPath));
+    }
+  }
+
+  if (ruleSet.has("N7")) {
+    findings.push(...scanRuleN7(root));
+  }
+
   return { findings, checkedFiles: allJsFiles.length };
 }
 
@@ -452,7 +579,7 @@ if (isMain(import.meta.url)) {
     process.exitCode = 1;
   } else {
     console.log(
-      `Node architecture checks passed: ${checkedFiles} JS/MJS files (N1, N2, N3, N4, N5).`,
+      `Node architecture checks passed: ${checkedFiles} JS/MJS files (N1, N2, N3, N4, N5, N6, N7).`,
     );
   }
 }

@@ -11,6 +11,8 @@ import {
   scanRuleN3Source,
   scanRuleN4Source,
   scanRuleN5,
+  scanRuleN6Source,
+  scanRuleN7Source,
 } from "./check-node-arch.mjs";
 import { REPO_ROOT } from "./lib/cli.mjs";
 
@@ -185,4 +187,38 @@ test("checkNodeArch flags orphaned tests (N1) and unallowlisted runtime env read
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("Rule N6 flags Node tests calling mkdtemp/mkdtempSync without finally cleanup", () => {
+  const bad = [
+    'import { mkdtempSync } from "node:fs";',
+    'const dir = mkdtempSync("/tmp/planted-");',
+  ].join("\n");
+  const hits = scanRuleN6Source(bad, "scripts/planted.test.mjs", new Set());
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].rule, "N6");
+
+  const clean = [
+    'import { mkdtempSync, rmSync } from "node:fs";',
+    'const dir = mkdtempSync("/tmp/planted-");',
+    "try { console.log(dir); } finally { rmSync(dir, { recursive: true, force: true }); }",
+  ].join("\n");
+  assert.deepEqual(scanRuleN6Source(clean, "scripts/planted.test.mjs", new Set()), []);
+  assert.deepEqual(scanRuleN6Source(bad, "scripts/non-test.mjs", new Set()), []);
+});
+
+test("Rule N7 bans pkill -f in scripts/.agents and hardcoded cycles.device CPU in tools/blender", () => {
+  const badShell = "pkill -f godot\n";
+  assert.equal(scanRuleN7Source(badShell, "scripts/planted.sh").length, 1);
+  assert.equal(scanRuleN7Source(badShell, ".agents/hooks/other.mjs").length, 1);
+  assert.deepEqual(scanRuleN7Source("pkill -9 godot\n", "scripts/planted.sh"), []);
+  assert.deepEqual(scanRuleN7Source(badShell, "scripts/planted.test.mjs"), []);
+
+  const badBlender = 'bpy.context.scene.cycles.device = "CPU"\n';
+  const blenderHits = scanRuleN7Source(badBlender, "tools/blender/render.py");
+  assert.equal(blenderHits.length, 1);
+  assert.equal(blenderHits[0].rule, "N7");
+
+  const goodBlender = 'bpy.context.scene.cycles.device = "GPU"\n# cycles.device = "CPU"\n';
+  assert.deepEqual(scanRuleN7Source(goodBlender, "tools/blender/render.py"), []);
 });

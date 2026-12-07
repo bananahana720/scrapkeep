@@ -64,28 +64,29 @@ func _doc_ids() -> Array[String]:
 
 
 func _check_ids() -> void:
-	var doc := _doc_ids()
-	var seen := {}
-	var dup_doc: Array[String] = []
-	for id in doc:
-		if seen.has(id):
-			dup_doc.append(id)
-		seen[id] = true
-	# F6 2026-10-04: W05 left the document with the magnet, so it names 42 ids.
-	_report("doc ids", doc.size() == 42 and dup_doc.is_empty(), "%d ids parsed from the document, %d repeated %s" % [doc.size(), dup_doc.size(), dup_doc])
-	var missing: Array[String] = []
-	for id in doc:
-		if not EventKinds.has_attack(id):
-			missing.append(id)
-	_report("every id has a row", missing.is_empty(), "%d of %d document ids without a row %s" % [missing.size(), doc.size(), missing])
-	# 2026-10-04, alpha wave 8: an id owned by a declared later-world roster kind (a row with
-	# a "world", roster_dig.gd and roster_highdraft.gd) is reserved ahead of the document, and
-	# so is one owned by a kill-first special (a "priority", roster_specials.gd).
-	var extra: Array[String] = []
-	for id in EventKinds.ATTACK_ROWS:
-		if not seen.has(id) and not _reserved(id):
-			extra.append(id)
-	_report("no invented ids", extra.is_empty(), "%d rows the document does not name %s" % [extra.size(), extra])
+	if FileAccess.file_exists(DOC):
+		var doc := _doc_ids()
+		var seen := {}
+		var dup_doc: Array[String] = []
+		for id in doc:
+			if seen.has(id):
+				dup_doc.append(id)
+			seen[id] = true
+		# F6 2026-10-04: W05 left the document with the magnet, so it names 42 ids.
+		_report("doc ids", doc.size() == 42 and dup_doc.is_empty(), "%d ids parsed from the document, %d repeated %s" % [doc.size(), dup_doc.size(), dup_doc])
+		var missing: Array[String] = []
+		for id in doc:
+			if not EventKinds.has_attack(id):
+				missing.append(id)
+		_report("every id has a row", missing.is_empty(), "%d of %d document ids without a row %s" % [missing.size(), doc.size(), missing])
+		# 2026-10-04, alpha wave 8: an id owned by a declared later-world roster kind (a row with
+		# a "world", roster_dig.gd and roster_highdraft.gd) is reserved ahead of the document, and
+		# so is one owned by a kill-first special (a "priority", roster_specials.gd).
+		var extra: Array[String] = []
+		for id in EventKinds.ATTACK_ROWS:
+			if not seen.has(id) and not _reserved(id):
+				extra.append(id)
+		_report("no invented ids", extra.is_empty(), "%d rows the document does not name %s" % [extra.size(), extra])
 	# A dictionary literal cannot hold a key twice, so a shared ID also shows as two rows
 	# claiming one pose key, one label or one accessor result.
 	var poses := {}

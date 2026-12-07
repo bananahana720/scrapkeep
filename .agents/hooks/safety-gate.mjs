@@ -10,6 +10,7 @@ const PARENT_TRAVERSAL = /(?:^|\/)\.\.(?:\/|$)/;
 const SHELL_EXPANSION = /[{}*$?[\]`\\'"]/;
 const NPM_PUBLISH = /\bnpm\s+publish\b/;
 const GH_REPO_DELETE = /\bgh\s+repo\s+delete\b/;
+const PKILL_F = /\bpkill\b[^\n;|&]*\s-[a-zA-Z0-9]*f\b/;
 const NPM_PKG_MUTATE =
   /\bnpm\s+(?:install|i|uninstall|remove|rm|add|update|up|pkg\s+(?:set|delete))(?:\s|$)/;
 const GH_REPO_OR_API = /\bgh\s+(?:repo|api)\b/;
@@ -441,6 +442,11 @@ export function evaluateHook(payload, { inspectProjectGodot = defaultInspectProj
     }
     if (GH_REPO_DELETE.test(cmd)) {
       return deny("Blocked by AGENTS.md: deleting a repository is denied.");
+    }
+    if (PKILL_F.test(cmd)) {
+      return deny(
+        "Blocked by Scrapkeep safety policy: pkill -f is denied because it can kill unrelated processes.",
+      );
     }
     if (touchesLiveSavePath(cmd)) {
       return deny(

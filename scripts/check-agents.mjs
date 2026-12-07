@@ -26,6 +26,7 @@ const VALID_HOOK_EVENTS = new Set([
   "Stop",
 ]);
 const ASTACK_PATTERN = /\bastack\b|\bA[- ]stack\b|\/home\/andrew\/\.config\/astack/i;
+const LOCAL_PATH_PATTERN = /\/(?:Users|home)\/[A-Za-z0-9._-]+/;
 const RETIRED_SCRIPT_TOKENS = [
   {
     pattern: /\bastack\b/i,
@@ -397,6 +398,14 @@ async function checkEntrypointsAndAstack(findings, root) {
           rel,
           i + 1,
           "dead astack reference in live configuration/skill/doc",
+        );
+      }
+      if (LOCAL_PATH_PATTERN.test(lines[i])) {
+        findings.fail(
+          "local-path",
+          rel,
+          i + 1,
+          "hardcoded local home path (/Users/ or /home/) in active agent doc",
         );
       }
     }

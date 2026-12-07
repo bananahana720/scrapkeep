@@ -279,3 +279,23 @@ test("enforces pstack@cursor-plugins registration when .claude/settings.json exi
     await rm(tmp, { recursive: true, force: true });
   }
 });
+
+test("bans /Users/ and /home/ local paths in active agent docs and allows absent .agents/skills and .agents/rules", async () => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-agents-"));
+  try {
+    const repo = await buildCleanRepo(tmp);
+    await rm(path.join(repo, ".agents/skills"), { recursive: true, force: true });
+    await rm(path.join(repo, ".agents/rules"), { recursive: true, force: true });
+    const cleanRun = runCheck(repo);
+    assert.equal(cleanRun.status, 0, JSON.stringify(cleanRun.findings));
+
+    await writeFile(path.join(repo, "AGENTS.md"), "# Agents\nSee /Users/alice/notes.md\n");
+    await writeFile(path.join(repo, "GEMINI.md"), "# Gemini\nSee /home/bob/notes.md\n");
+    const badRun = runCheck(repo);
+    assert.equal(badRun.status, 1);
+    assert.ok(badRun.findings.some((f) => f.check === "local-path" && f.file === "AGENTS.md"));
+    assert.ok(badRun.findings.some((f) => f.check === "local-path" && f.file === "GEMINI.md"));
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});

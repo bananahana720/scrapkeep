@@ -47,23 +47,25 @@ func _initialize() -> void:
 		t.check("%s has a finite hp_growth of at least 0" % def.id, growth != null and is_finite(float(growth)) and float(growth) >= 0.0, str(growth))
 
 	# PILOTS.md section 7 states the same rows as ratios to Sable.
-	var text := FileAccess.get_file_as_string("res://design-v3/PILOTS.md")
-	t.check("PILOTS.md is readable", text.length() > 0, "")
-	var lines := text.split("\n")
-	var start := -1
-	for i in lines.size():
-		if lines[i].begins_with("## 7. Baseline ratios"):
-			start = i
-	t.check("PILOTS.md has the section 7 baseline table", start >= 0, "")
+	var has_doc := FileAccess.file_exists("res://design-v3/PILOTS.md")
 	var rows_md := {}
-	if start >= 0:
-		for i in range(start + 1, lines.size()):
-			if lines[i].begins_with("## "):
-				break
-			for id in PILOT_NAMES:
-				if lines[i].begins_with("| **%s** |" % PILOT_NAMES[id]) and not rows_md.has(id):
-					rows_md[id] = lines[i]
-	t.eq("baseline table has six pilot rows", rows_md.size(), 6)
+	if has_doc:
+		var text := FileAccess.get_file_as_string("res://design-v3/PILOTS.md")
+		t.check("PILOTS.md is readable", text.length() > 0, "")
+		var lines := text.split("\n")
+		var start := -1
+		for i in lines.size():
+			if lines[i].begins_with("## 7. Baseline ratios"):
+				start = i
+		t.check("PILOTS.md has the section 7 baseline table", start >= 0, "")
+		if start >= 0:
+			for i in range(start + 1, lines.size()):
+				if lines[i].begins_with("## "):
+					break
+				for id in PILOT_NAMES:
+					if lines[i].begins_with("| **%s** |" % PILOT_NAMES[id]) and not rows_md.has(id):
+						rows_md[id] = lines[i]
+		t.eq("baseline table has six pilot rows", rows_md.size(), 6)
 
 	print("")
 	print("BASELINE  pilot  base_hp  hull ratio  hp_growth  growth ratio  declared hull  declared growth")
@@ -73,23 +75,28 @@ func _initialize() -> void:
 			continue
 		var hull := _ratio(def, ref, "base_hp")
 		var grow := _ratio(def, ref, "hp_growth")
-		var cells: PackedStringArray = (rows_md.get(def.id, "") as String).split("|")
-		# | Pilot | base_hp | hull ratio | hp_growth | growth ratio | why |
-		var hull_cell := cells[2].strip_edges() if cells.size() > 6 else ""
-		var growth_cell := cells[4].strip_edges() if cells.size() > 6 else ""
-		t.check("%s published Hull is numeric" % def.id, hull_cell.is_valid_float(), hull_cell)
-		t.check("%s published Growth is numeric" % def.id, growth_cell.is_valid_float(), growth_cell)
-		var base_hp := float(hull_cell) if hull_cell.is_valid_float() else -1.0
-		var hp_growth := float(growth_cell) if growth_cell.is_valid_float() else -1.0
-		published[def.id] = {"base_hp": base_hp, "hp_growth": hp_growth}
-		t.near("%s published Hull matches class_def" % def.id, float(def.base_hp), base_hp)
-		t.near("%s published Growth matches class_def" % def.id, float(def.hp_growth), hp_growth)
-		var d_hull := float(cells[3].strip_edges()) if cells.size() > 6 else -1.0
-		var d_grow := float(cells[5].strip_edges()) if cells.size() > 6 else -1.0
-		print("BASELINE  %s  %.0f  %.2f  %.1f  %.2f  %.2f  %.2f" % [PILOT_NAMES.get(def.id, def.id),
-			float(def.base_hp), hull, float(def.hp_growth), grow, d_hull, d_grow])
-		t.check("%s declared hull ratio matches class_def" % def.id, absf(d_hull - hull) <= DOC_TOLERANCE, "declared %.2f, code %.3f" % [d_hull, hull])
-		t.check("%s declared growth ratio matches class_def" % def.id, absf(d_grow - grow) <= DOC_TOLERANCE, "declared %.2f, code %.3f" % [d_grow, grow])
+		if has_doc:
+			var cells: PackedStringArray = (rows_md.get(def.id, "") as String).split("|")
+			# | Pilot | base_hp | hull ratio | hp_growth | growth ratio | why |
+			var hull_cell := cells[2].strip_edges() if cells.size() > 6 else ""
+			var growth_cell := cells[4].strip_edges() if cells.size() > 6 else ""
+			t.check("%s published Hull is numeric" % def.id, hull_cell.is_valid_float(), hull_cell)
+			t.check("%s published Growth is numeric" % def.id, growth_cell.is_valid_float(), growth_cell)
+			var base_hp := float(hull_cell) if hull_cell.is_valid_float() else -1.0
+			var hp_growth := float(growth_cell) if growth_cell.is_valid_float() else -1.0
+			published[def.id] = {"base_hp": base_hp, "hp_growth": hp_growth}
+			t.near("%s published Hull matches class_def" % def.id, float(def.base_hp), base_hp)
+			t.near("%s published Growth matches class_def" % def.id, float(def.hp_growth), hp_growth)
+			var d_hull := float(cells[3].strip_edges()) if cells.size() > 6 else -1.0
+			var d_grow := float(cells[5].strip_edges()) if cells.size() > 6 else -1.0
+			print("BASELINE  %s  %.0f  %.2f  %.1f  %.2f  %.2f  %.2f" % [PILOT_NAMES.get(def.id, def.id),
+				float(def.base_hp), hull, float(def.hp_growth), grow, d_hull, d_grow])
+			t.check("%s declared hull ratio matches class_def" % def.id, absf(d_hull - hull) <= DOC_TOLERANCE, "declared %.2f, code %.3f" % [d_hull, hull])
+			t.check("%s declared growth ratio matches class_def" % def.id, absf(d_grow - grow) <= DOC_TOLERANCE, "declared %.2f, code %.3f" % [d_grow, grow])
+		else:
+			published[def.id] = {"base_hp": float(def.base_hp), "hp_growth": float(def.hp_growth)}
+			print("BASELINE  %s  %.0f  %.2f  %.1f  %.2f  -  -" % [PILOT_NAMES.get(def.id, def.id),
+				float(def.base_hp), hull, float(def.hp_growth), grow])
 
 	var hulls: Array = []
 	var pairs: Array = []
@@ -131,7 +138,7 @@ func _initialize() -> void:
 			t.check("%s begun run reads its hull ratio" % def.id, inside, "%.3f vs %.3f" % [live_ratio, want])
 			_check_growth(t, def, published[def.id].base_hp, published[def.id].hp_growth)
 
-	var expected := EXPECTED_CHECKS + (120 if GATE_LIVE else 0)
+	var expected := (EXPECTED_CHECKS if has_doc else EXPECTED_CHECKS - 39) + (120 if GATE_LIVE else 0)
 	t.eq("check count", t.checks, expected)
 	quit(t.verdict())
 

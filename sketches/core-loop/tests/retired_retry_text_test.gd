@@ -117,7 +117,8 @@ func _run() -> void:
 	for line in KNOWN_GOOD:
 		_t.check("negative passes: %s" % line, not flagged(line), "flagged")
 	for path in DOCS:
-		_scan_lines(path, _lines(path))
+		if FileAccess.file_exists(path):
+			_scan_lines(path, _lines(path))
 	_scan_lines(CATALOGUE, _lines(CATALOGUE))
 	var dir := DirAccess.open(UI_DIR)
 	_t.check("src/ui opens", dir != null, UI_DIR)

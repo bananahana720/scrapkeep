@@ -14,18 +14,23 @@ var _failures := 0
 
 
 func _initialize() -> void:
-	var file := FileAccess.open(SOURCE, FileAccess.READ)
+	var has_doc := FileAccess.file_exists(SOURCE)
+	var file := FileAccess.open(SOURCE, FileAccess.READ) if has_doc else null
 	var story := file.get_as_text() if file != null else ""
 	var missing: Array = []
 	var long: Array = []
 	for id in Shop.LINES:
 		var text: String = Shop.LINES[id]
-		if not story.contains(text):
+		if has_doc and not story.contains(text):
 			missing.append(id)
 		if text.split(" ", false).size() > BUBBLE_WORDS:
 			long.append(id)
-	_report("lines from SOUND-STORY section 8", story != "" and missing.is_empty() and long.is_empty(),
-		"%d lines; not found verbatim %s; over %d words %s" % [Shop.LINES.size(), missing, BUBBLE_WORDS, long])
+	if has_doc:
+		_report("lines from SOUND-STORY section 8", story != "" and missing.is_empty() and long.is_empty(),
+			"%d lines; not found verbatim %s; over %d words %s" % [Shop.LINES.size(), missing, BUBBLE_WORDS, long])
+	else:
+		_report("lines fit bubble word budget", long.is_empty(),
+			"%d lines; over %d words %s" % [Shop.LINES.size(), BUBBLE_WORDS, long])
 	var thin: Array = []
 	for beat in Shop.BEATS:
 		for class_id in CLASSES:

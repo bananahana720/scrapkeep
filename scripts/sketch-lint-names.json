@@ -1,0 +1,134 @@
+{
+  "bans": [
+    {
+      "ban": "salvage",
+      "thing": "What the ball rolls up",
+      "use": "scrap"
+    },
+    {
+      "ban": "scrap mass",
+      "thing": "How much scrap the ball carries",
+      "use": "heft"
+    },
+    {
+      "ban": "set piece",
+      "thing": "The Q ability",
+      "use": "ultimate. On a card: \"Ultimate becomes <name>.\" Never a typed key letter in a sentence, because keys can be rebound; draw the keycap where a mark fits"
+    },
+    {
+      "ban": "Q becomes",
+      "thing": "The Q ability",
+      "use": "ultimate. On a card: \"Ultimate becomes <name>.\" Never a typed key letter in a sentence, because keys can be rebound; draw the keycap where a mark fits"
+    },
+    {
+      "ban": "stockpile",
+      "thing": "Storing a charge",
+      "use": "bank"
+    },
+    {
+      "ban": "stockpiles",
+      "thing": "Storing a charge",
+      "use": "bank"
+    },
+    {
+      "ban": "stockpiled",
+      "thing": "Storing a charge",
+      "use": "bank"
+    },
+    {
+      "ban": "hands back",
+      "thing": "Getting a charge back",
+      "use": "refill"
+    },
+    {
+      "ban": "give back",
+      "thing": "Getting a charge back",
+      "use": "refill"
+    },
+    {
+      "ban": "gives back",
+      "thing": "Getting a charge back",
+      "use": "refill"
+    },
+    {
+      "ban": "rebound",
+      "thing": "Coming off a wall or body",
+      "use": "bounce"
+    },
+    {
+      "ban": "rebounds",
+      "thing": "Coming off a wall or body",
+      "use": "bounce"
+    },
+    {
+      "ban": "grapple",
+      "thing": "The rope",
+      "use": "harpoon"
+    },
+    {
+      "ban": "latch on",
+      "thing": "Attaching the harpoon",
+      "use": "hook"
+    },
+    {
+      "ban": "foes",
+      "thing": "The things you fight",
+      "use": "machines"
+    },
+    {
+      "ban": "miniboss",
+      "thing": "The things you fight",
+      "use": "machines"
+    },
+    {
+      "ban": "Restart run",
+      "thing": "Starting over",
+      "use": "New run"
+    },
+    {
+      "ban": "Run again",
+      "thing": "Starting over",
+      "use": "New run"
+    },
+    {
+      "ban": "mats",
+      "thing": "What jams picks 2 and 3",
+      "use": "pulse"
+    },
+    {
+      "ban": "the gauge",
+      "thing": "Sable's special",
+      "use": "discharge"
+    },
+    {
+      "ban": "Mixtapes",
+      "thing": "The music pages",
+      "use": "Radio for the page, record for the jukebox, take for the radio"
+    },
+    {
+      "ban": "tunes",
+      "thing": "The music pages",
+      "use": "Radio for the page, record for the jukebox, take for the radio"
+    },
+    {
+      "ban": "badge",
+      "thing": "A thing earned and listed on the Achievements page",
+      "use": "achievement"
+    },
+    {
+      "ban": "badges",
+      "thing": "A thing earned and listed on the Achievements page",
+      "use": "achievement"
+    },
+    {
+      "ban": "remix",
+      "thing": "A record's second version",
+      "use": "B-side"
+    },
+    {
+      "ban": "radio song",
+      "thing": "A record's second version",
+      "use": "B-side"
+    }
+  ]
+}

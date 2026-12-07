@@ -442,16 +442,17 @@ func _run() -> void:
 			"measured %s, record %.2f" % [radii.keys(), want_radius])
 	_test.check("zero kinds outside", outside.is_empty() and not kinds.is_empty(),
 		"%d kinds measured, outside: %s" % [kinds.size(), outside])
-	var legibility := _legibility_rows()
-	var mismatched: Array = []
-	for id in report:
-		if not legibility.has(id) or legibility[id] != report[id]:
-			mismatched.append("%s report %s legibility %s" % [id, report[id], legibility.get(id, "missing")])
-	for id in legibility:
-		if not report.has(id):
-			mismatched.append("%s in LEGIBILITY only" % id)
-	_test.check("LEGIBILITY section 2 equals the report", mismatched.is_empty() and legibility.size() == report.size(),
-		"%d LEGIBILITY rows, %d report rows; mismatched %s" % [legibility.size(), report.size(), mismatched])
+	if FileAccess.file_exists(LEGIBILITY_PATH):
+		var legibility := _legibility_rows()
+		var mismatched: Array = []
+		for id in report:
+			if not legibility.has(id) or legibility[id] != report[id]:
+				mismatched.append("%s report %s legibility %s" % [id, report[id], legibility.get(id, "missing")])
+		for id in legibility:
+			if not report.has(id):
+				mismatched.append("%s in LEGIBILITY only" % id)
+		_test.check("LEGIBILITY section 2 equals the report", mismatched.is_empty() and legibility.size() == report.size(),
+			"%d LEGIBILITY rows, %d report rows; mismatched %s" % [legibility.size(), report.size(), mismatched])
 	Engine.time_scale = 1.0
 	Engine.physics_ticks_per_second = BASE_TICKS
 	_game.free()

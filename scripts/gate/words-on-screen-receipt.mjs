@@ -78,7 +78,11 @@ export function gradeBudgetLog(
 
 export function runPlantedWordLint(cwd = root) {
   const sketchDir = path.join(cwd, "sketches", "core-loop");
-  const names = readFileSync(path.join(sketchDir, "design-v3", "NAMES.md"), "utf8");
+  const namesJson = path.join(cwd, "scripts", "sketch-lint-names.json");
+  const names = readFileSync(
+    existsSync(namesJson) ? namesJson : path.join(sketchDir, "design-v3", "NAMES.md"),
+    "utf8",
+  );
   const bindings = readFileSync(path.join(sketchDir, "src", "core", "bindings.gd"), "utf8");
   const baselineFile = path.join(cwd, "scripts", "sketch-lint.baseline.json");
   const baseline = existsSync(baselineFile) ? JSON.parse(readFileSync(baselineFile, "utf8")) : {};

@@ -296,8 +296,17 @@ export function readUi(text) {
 }
 
 export function parseNames(text) {
+  if (Array.isArray(text)) return text;
+  if (text && typeof text === "object" && Array.isArray(text.bans)) return text.bans;
+  const raw = String(text ?? "");
+  const trimmed = raw.trim();
+  if (trimmed.startsWith("{") || trimmed.startsWith("[")) {
+    const parsed = JSON.parse(trimmed);
+    if (Array.isArray(parsed)) return parsed;
+    if (parsed && typeof parsed === "object" && Array.isArray(parsed.bans)) return parsed.bans;
+  }
   const bans = [];
-  for (const row of text.split("\n")) {
+  for (const row of raw.split("\n")) {
     const cells = row.split("|").map((cell) => cell.trim());
     if (cells.length < 6 || cells[1] === "Thing" || /^-+$/.test(cells[1])) continue;
     for (const match of cells[4].matchAll(/`([^`]+)`/g))

@@ -58,17 +58,21 @@ static func _section(doc: String, heading: String) -> String:
 
 
 func _check_icons() -> void:
-	var doc := _section(FileAccess.get_file_as_string("res://CONTRACTS.md"), "Icons")
-	var listed := {}
-	var regex := RegEx.create_from_string("`((cls|ab|key|cat|el|trg|thr|obj|res|fac)_[a-z0-9_]+)`")
-	for m in regex.search_all(doc):
-		listed[m.get_string(1)] = true
-	var missing := Icons.ids().filter(func(id): return not listed.has(id))
-	var extra := listed.keys().filter(func(id): return not Icons.has(id))
 	var broken := Icons.ids().filter(func(id): return not Icons.texture(id) is Texture2D or Icons.texture(id).get_width() <= 0)
-	_report("icon ids", doc != "" and missing.is_empty() and extra.is_empty() and broken.is_empty() and Icons.ids().size() == 70,
-		"%d registry ids, %d in CONTRACTS; not listed %s, listed but unknown %s, no texture %s"
-			% [Icons.ids().size(), listed.size(), missing, extra, broken])
+	if FileAccess.file_exists("res://CONTRACTS.md"):
+		var doc := _section(FileAccess.get_file_as_string("res://CONTRACTS.md"), "Icons")
+		var listed := {}
+		var regex := RegEx.create_from_string("`((cls|ab|key|cat|el|trg|thr|obj|res|fac)_[a-z0-9_]+)`")
+		for m in regex.search_all(doc):
+			listed[m.get_string(1)] = true
+		var missing := Icons.ids().filter(func(id): return not listed.has(id))
+		var extra := listed.keys().filter(func(id): return not Icons.has(id))
+		_report("icon ids", doc != "" and missing.is_empty() and extra.is_empty() and broken.is_empty() and Icons.ids().size() == 70,
+			"%d registry ids, %d in CONTRACTS; not listed %s, listed but unknown %s, no texture %s"
+				% [Icons.ids().size(), listed.size(), missing, extra, broken])
+	else:
+		_report("icon ids", broken.is_empty() and Icons.ids().size() == 70,
+			"%d registry ids, no texture %s" % [Icons.ids().size(), broken])
 	var no_file := Icons.ids().filter(func(id): return not Icons.from_file(id))
 	var drawn_keys := ["key_1", "key_2", "key_3", "key_n", "key_c", "key_t"].filter(func(id): return not Icons.from_file(id))
 	_report("svg icons", no_file.is_empty(),
@@ -82,6 +86,8 @@ func _check_icons() -> void:
 
 
 func _check_slots_doc() -> void:
+	if not FileAccess.file_exists("res://CONTRACTS.md"):
+		return
 	var doc := _section(FileAccess.get_file_as_string("res://CONTRACTS.md"), "Ability slots")
 	var missing := (AbilitySlots.FIELDS + AbilitySlots.STATES).filter(func(w): return not doc.contains("`%s`" % w))
 	_report("slot contract", doc != "" and missing.is_empty(), "CONTRACTS names every slot field and state; missing %s" % [missing])

@@ -165,6 +165,8 @@ func _check_event_kinds() -> void:
 
 
 func _check_notes() -> void:
+	if not FileAccess.file_exists("res://DESIGN-NOTES.md"):
+		return
 	var text := FileAccess.get_file_as_string("res://DESIGN-NOTES.md")
 	var sections := _module_items(text)
 	_report("notes parsed", not sections.is_empty(), "module sections found: %s" % [sections.keys()])

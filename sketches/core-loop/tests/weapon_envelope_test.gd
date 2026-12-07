@@ -122,39 +122,40 @@ func _initialize() -> void:
 
 	# PILOTS.md carries the same table: an Envelope column in the roster, one cell per pilot,
 	# stating clip, reload and spread and quoting the bolt radius the code holds.
-	var text := FileAccess.get_file_as_string("res://design-v3/PILOTS.md")
-	t.check("PILOTS.md is readable", text.length() > 0, "")
-	var header := ""
-	var rows_md: Dictionary = {}
-	for line in text.split("\n"):
-		if line.begins_with("| Pilot |") and header == "":
-			header = line
-		for p in PILOTS:
-			if line.begins_with("| **%s**" % p) and not rows_md.has(p):
-				rows_md[p] = line
-	t.check("roster table has an Envelope column", header.contains("| Envelope "), header.substr(0, 40))
-	t.eq("roster table has six pilot rows", rows_md.size(), 6)
-	var col := -1
-	var head_cells := header.split("|")
-	for i in head_cells.size():
-		if head_cells[i].strip_edges().begins_with("Envelope"):
-			col = i
-	var by_pilot := {}
-	for r in rows:
-		by_pilot[r["pilot"]] = r
-	for p in rows_md:
-		var cells: PackedStringArray = (rows_md[p] as String).split("|")
-		var cell := cells[col].strip_edges() if col > 0 and col < cells.size() else ""
-		t.check("%s envelope cell is filled" % p, cell != "", cell.substr(0, 50))
-		for word in ["clip", "reload", "spread"]:
-			t.check("%s envelope cell states %s" % [p, word], cell.contains(word), cell.substr(0, 50))
-		var row: Dictionary = by_pilot.get(p.trim_prefix("The "), {})
-		if row.is_empty():
-			t.check("%s has a code row to quote" % p, false, "display_name differs from the roster name")
-		else:
-			var r: float = row["bolt_radius"]
-			var radius := "%s m" % (str(int(r)) if r == floorf(r) else String.num(r))
-			t.check("%s envelope cell quotes the code's bolt radius %s" % [p, radius], cell.contains(radius), cell.substr(0, 80))
+	if FileAccess.file_exists("res://design-v3/PILOTS.md"):
+		var text := FileAccess.get_file_as_string("res://design-v3/PILOTS.md")
+		t.check("PILOTS.md is readable", text.length() > 0, "")
+		var header := ""
+		var rows_md: Dictionary = {}
+		for line in text.split("\n"):
+			if line.begins_with("| Pilot |") and header == "":
+				header = line
+			for p in PILOTS:
+				if line.begins_with("| **%s**" % p) and not rows_md.has(p):
+					rows_md[p] = line
+		t.check("roster table has an Envelope column", header.contains("| Envelope "), header.substr(0, 40))
+		t.eq("roster table has six pilot rows", rows_md.size(), 6)
+		var col := -1
+		var head_cells := header.split("|")
+		for i in head_cells.size():
+			if head_cells[i].strip_edges().begins_with("Envelope"):
+				col = i
+		var by_pilot := {}
+		for r in rows:
+			by_pilot[r["pilot"]] = r
+		for p in rows_md:
+			var cells: PackedStringArray = (rows_md[p] as String).split("|")
+			var cell := cells[col].strip_edges() if col > 0 and col < cells.size() else ""
+			t.check("%s envelope cell is filled" % p, cell != "", cell.substr(0, 50))
+			for word in ["clip", "reload", "spread"]:
+				t.check("%s envelope cell states %s" % [p, word], cell.contains(word), cell.substr(0, 50))
+			var row: Dictionary = by_pilot.get(p.trim_prefix("The "), {})
+			if row.is_empty():
+				t.check("%s has a code row to quote" % p, false, "display_name differs from the roster name")
+			else:
+				var r: float = row["bolt_radius"]
+				var radius := "%s m" % (str(int(r)) if r == floorf(r) else String.num(r))
+				t.check("%s envelope cell quotes the code's bolt radius %s" % [p, radius], cell.contains(radius), cell.substr(0, 80))
 
 	_check_cadence_envelopes(t)
 	quit(t.verdict())

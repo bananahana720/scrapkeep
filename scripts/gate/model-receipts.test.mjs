@@ -21,6 +21,7 @@ import {
   coveredFiles,
   findJar,
   parseTlc,
+  readModelSync,
   syncCommit,
   syncMovesWithoutFixtures,
   timedOut,
@@ -30,8 +31,8 @@ import { gitLines, gitOptional, gitRun } from "../lib/git.mjs";
 import { receiptRow } from "../world1-bands.mjs";
 
 const HEAD = "3adc2fd0e8563b13c87f921b2ae85763467fec03";
-const SKILL = new URL("../../.agents/skills/scrapkeep-verify-formal/", import.meta.url);
-const cfg = (name) => cfgRules(readFileSync(new URL(`models/${name}`, SKILL), "utf8"));
+const FORMAL = new URL("../../sketches/core-loop/formal/", import.meta.url);
+const cfg = (name) => cfgRules(readFileSync(new URL(`models/${name}`, FORMAL), "utf8"));
 
 const fixture = (name) =>
   readFileSync(new URL(`fixtures/tlc/${name}.out`, import.meta.url), "utf8");
@@ -115,11 +116,8 @@ test("every config the producer runs exists and checks the rule it is read for",
 });
 
 test("each model's coverage page names a sync commit", () => {
-  for (const row of Object.values(ROWS))
-    assert.match(
-      syncCommit(readFileSync(new URL(row.coverage, SKILL), "utf8")),
-      /^[0-9a-f]{7,40}$/,
-    );
+  for (const [id, row] of Object.entries(ROWS))
+    assert.match(readModelSync(REPO_ROOT, id, row).sync ?? "", /^[0-9a-f]{7,40}$/);
   assert.equal(
     syncCommit("text\n\n`bbd157f44` (branch w43/x; before it, `3adc2fd0e`)\n"),
     "bbd157f44",
@@ -205,7 +203,7 @@ test("the covered files are every source file the coverage page cites", () => {
     ),
     ["sketches/core-loop/src/build/build.gd", "sketches/core-loop/src/core/flow.gd"],
   );
-  const page = (row) => coveredFiles(readFileSync(new URL(ROWS[row].coverage, SKILL), "utf8"));
+  const page = (row) => readModelSync(REPO_ROOT, row, ROWS[row]).files;
   for (const f of [
     "core/flow.gd",
     "core/run_state.gd",
@@ -367,7 +365,7 @@ test("the destructibles row's pin and plants match captured TLC output, and its 
       true,
       `${p.cfg} breaks ${p.rule}`,
     );
-  const covered = coveredFiles(readFileSync(new URL(ds.coverage, SKILL), "utf8"));
+  const covered = readModelSync(REPO_ROOT, "destructibles-safe", ds).files;
   for (const f of [
     "world/destructibles.gd",
     "world/world.gd",
@@ -421,7 +419,7 @@ function checkRow(id, { rules, files }) {
     gaps: row.gaps,
   });
   assert.equal(broken.pass, false);
-  const covered = coveredFiles(readFileSync(new URL(row.coverage, SKILL), "utf8"));
+  const covered = readModelSync(REPO_ROOT, id, row).files;
   for (const f of files) assert.ok(covered.includes(`sketches/core-loop/src/${f}`), f);
   return { row, held };
 }
@@ -538,7 +536,7 @@ test("the sound arbiter row's pin and plants match captured TLC output, and its 
       true,
       `${p.cfg} breaks ${p.rule}`,
     );
-  const covered = coveredFiles(readFileSync(new URL(sa.coverage, SKILL), "utf8"));
+  const covered = readModelSync(REPO_ROOT, "sound-arbiter-safe", sa).files;
   for (const f of [
     "presentation/music_arbiter.gd",
     "presentation/melody_lease.gd",
@@ -577,7 +575,7 @@ test("the weapon cadence row covers all six pilots, pins 12,415 states, and wire
       name,
     );
   assert.ok(wc.gaps.every((g) => !/phase E2 modes/.test(g)));
-  const covered = coveredFiles(readFileSync(new URL(wc.coverage, SKILL), "utf8"));
+  const covered = readModelSync(REPO_ROOT, "weapon-cadence-safe", wc).files;
   assert.deepEqual(covered, [
     "sketches/core-loop/src/combat/combat.gd",
     "sketches/core-loop/src/combat/weapon_driver.gd",
@@ -625,7 +623,7 @@ function plantCompletenessGaps(modelsDir, rows) {
 }
 
 test("every *-broken-*.cfg plant on disk matches ROWS.plants (zero unregistered, zero missing)", () => {
-  const modelsDir = fileURLToPath(new URL("models/", SKILL));
+  const modelsDir = fileURLToPath(new URL("models/", FORMAL));
   const live = plantCompletenessGaps(modelsDir, ROWS);
   assert.deepEqual(
     live.unregistered,
@@ -656,7 +654,7 @@ const SPEC_GENERATORS = {
 };
 
 test("every .tla spec has an executable make-*-configs.sh generator", () => {
-  const modelsDir = fileURLToPath(new URL("models/", SKILL));
+  const modelsDir = fileURLToPath(new URL("models/", FORMAL));
   const specs = readdirSync(modelsDir)
     .filter((name) => name.endsWith(".tla"))
     .sort();

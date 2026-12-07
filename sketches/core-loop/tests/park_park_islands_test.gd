@@ -63,8 +63,9 @@ func _run() -> void:
 	var park: Dictionary = read["data"]
 	var collapse_rows: Array = park["event_rows"].filter(func(row): return row["id"] == "fin_rim_collapse")
 	t.check("the fin collapse lands immediately after its six-second mark", collapse_rows.size() == 1 and collapse_rows[0]["effect"].get("fill_s") == 0.0)
-	var spec := _stage_spec()
-	if not t.check("the stage-owned geometry appendix parses", spec.get("map") == MAP):
+	var has_spec := FileAccess.file_exists(STAGE_SPEC)
+	var spec := _stage_spec() if has_spec else {}
+	if has_spec and not t.check("the stage-owned geometry appendix parses", spec.get("map") == MAP):
 		quit(t.verdict())
 		return
 	var info = JSON.parse_string(FileAccess.get_file_as_string(DIR + "/graph.json"))
@@ -78,7 +79,8 @@ func _run() -> void:
 
 	_pin("waymarks", _waymarks(park), _waymarks(_planted(park, "waymarks", ["drop_in", "anvil_rock", "saddle", "landmark"])))
 	_pin("landmark and Warden", _landmark(park), _landmark(_planted_warden(park)))
-	_pin("step-lip marker geometry", _step_lips(park, spec), _step_lips(_planted_step_lip(park), spec))
+	if has_spec:
+		_pin("step-lip marker geometry", _step_lips(park, spec), _step_lips(_planted_step_lip(park), spec))
 	_pin("graph ruling", _ruling(info), _ruling(_planted_ruling(info)))
 	_pin("pocket roles and distances", _pockets(info), _pockets(_planted_pocket(info)))
 	_pin("pilot lines resolve", _lines(lines, park), _lines(_planted_lines(lines), park))

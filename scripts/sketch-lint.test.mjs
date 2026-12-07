@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
@@ -30,6 +31,13 @@ import {
   lintL15,
   lintL16,
   lintL17,
+  lintL18,
+  lintL19,
+  lintL20,
+  lintL21,
+  lintL22,
+  lintL23,
+  lintL24,
   lintSketch,
   parseBatchDriverRefs,
   parseBatchDriverVars,
@@ -662,6 +670,9 @@ test("the baseline silences listed offenders and shrinks only", () => {
     S8: {},
     L11b: {},
     L12: {},
+    L18: {},
+    L19: {},
+    L20: {},
   });
 });
 
@@ -727,7 +738,10 @@ const sketchDir = path.join(
   "sketches",
   "core-loop",
 );
-const realNames = readFileSync(path.join(sketchDir, "design-v3", "NAMES.md"), "utf8");
+const realNames = readFileSync(
+  path.join(path.dirname(fileURLToPath(import.meta.url)), "sketch-lint-names.json"),
+  "utf8",
+);
 const wordCtx = {
   bans: parseNames(realNames),
   keys: parseBoundKeys(readFileSync(path.join(sketchDir, "src", "core", "bindings.gd"), "utf8")),
@@ -1442,4 +1456,188 @@ test("stripGdLineComment preserves # inside quotes and triple quotes, and L14/L1
     "",
   ].join("\n");
   assert.deepEqual(lintL15(l15File, l15Rel, l15GoodInComment, {}), []);
+});
+
+test("L18: flags GeometryInstance3D.transparency writes and allows BaseMaterial3D.TRANSPARENCY_*", () => {
+  const bad = [
+    "extends Node3D",
+    "func _fade(mesh: MeshInstance3D) -> void:",
+    "\tmesh.transparency = 0.5",
+  ].join("\n");
+  const hits = lintL18("sketches/core-loop/src/world/planted_l18.gd", bad);
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].rule, "L18");
+  assert.equal(hits[0].line, 3);
+
+  const clean = [
+    "extends Node3D",
+    "func _mat(mat: StandardMaterial3D) -> void:",
+    "\tmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA",
+    "\tif mat.transparency == 0:",
+    "\t\tpass",
+  ].join("\n");
+  assert.deepEqual(lintL18("sketches/core-loop/src/world/planted_l18_ok.gd", clean), []);
+});
+
+test("L19: flags non-static Node methods or lambdas bound to WorkerThreadPool and allows static funcs", () => {
+  const badLambda = [
+    "extends Node3D",
+    "func _start() -> void:",
+    "\tWorkerThreadPool.add_task(func(): pass)",
+  ].join("\n");
+  assert.equal(lintL19("sketches/core-loop/src/world/planted_l19_a.gd", badLambda).length, 1);
+
+  const badMethod = [
+    "extends Node",
+    "func _work() -> void:",
+    "\tpass",
+    "func _start() -> void:",
+    "\tWorkerThreadPool.add_group_task(_work, 4)",
+  ].join("\n");
+  const hits = lintL19("sketches/core-loop/src/world/planted_l19_b.gd", badMethod);
+  assert.equal(hits.length, 1);
+  assert.equal(hits[0].rule, "L19");
+
+  const cleanStatic = [
+    "extends Node",
+    "static func _work() -> void:",
+    "\tpass",
+    "func _start() -> void:",
+    "\tWorkerThreadPool.add_task(_work)",
+  ].join("\n");
+  assert.deepEqual(lintL19("sketches/core-loop/src/world/planted_l19_ok.gd", cleanStatic), []);
+});
+
+test("L20: enforces strict static typing on worker-shared audio/math files", () => {
+  const bad = [
+    "extends RefCounted",
+    "var loose = 1",
+    "static func bad_fn(a, b: int) -> int:",
+    "\treturn b",
+    "static func no_ret(a: int):",
+    "\treturn a",
+  ].join("\n");
+  const hits = lintL20(
+    "sketches/core-loop/src/presentation/synth.gd",
+    "src/presentation/synth.gd",
+    bad,
+  );
+  assert.equal(hits.length, 3);
+  assert.ok(hits.every((h) => h.rule === "L20"));
+
+  const clean = [
+    "extends RefCounted",
+    "var typed: int = 1",
+    "var inferred := 2",
+    "static func good_fn(a: int, b := 3) -> int:",
+    "\treturn a + b",
+  ].join("\n");
+  assert.deepEqual(
+    lintL20("sketches/core-loop/src/presentation/harmony.gd", "src/presentation/harmony.gd", clean),
+    [],
+  );
+  assert.deepEqual(
+    lintL20("sketches/core-loop/src/world/other.gd", "src/world/other.gd", bad),
+    [],
+  );
+});
+
+test("L21: verifies export_presets.cfg include_filter coverage for raw res:// assets", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "sketch-lint-l21-"));
+  try {
+    mkdirSync(path.join(tmp, "src"), { recursive: true });
+    mkdirSync(path.join(tmp, "assets"), { recursive: true });
+    writeFileSync(path.join(tmp, "assets", "data.bin"), "ok");
+    writeFileSync(
+      path.join(tmp, "src", "loader.gd"),
+      'const DATA := "res://assets/data.bin"\n',
+    );
+    const badPreset = [
+      "[preset.0]",
+      'name="Linux x64"',
+      'include_filter=""',
+      'exclude_filter=""',
+      "[preset.0.options]",
+    ].join("\n");
+    writeFileSync(path.join(tmp, "export_presets.cfg"), badPreset);
+    const badHits = lintL21(tmp, "sketches/planted", ["Linux x64"]);
+    assert.ok(badHits.length > 0);
+    assert.equal(badHits[0].rule, "L21");
+
+    const goodPreset = badPreset.replace('include_filter=""', 'include_filter="*.bin"');
+    writeFileSync(path.join(tmp, "export_presets.cfg"), goodPreset);
+    assert.deepEqual(lintL21(tmp, "sketches/planted", ["Linux x64"]), []);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("L22: enforces WordBudget.CAPTION_MIN_PX (>= 15px) floor in src/ui/", () => {
+  const bad = [
+    "extends Control",
+    "const TINY_FONT := 12",
+    "func _ready() -> void:",
+    '\tadd_theme_font_size_override("font_size", 11)',
+  ].join("\n");
+  const hits = lintL22("sketches/core-loop/src/ui/planted_l22.gd", "src/ui/planted_l22.gd", bad);
+  assert.equal(hits.length, 2);
+  assert.ok(hits.every((h) => h.rule === "L22"));
+
+  const clean = [
+    "extends Control",
+    "const GOOD_FONT := 15",
+    "func _ready() -> void:",
+    '\tadd_theme_font_size_override("font_size", 18)',
+  ].join("\n");
+  assert.deepEqual(
+    lintL22("sketches/core-loop/src/ui/planted_l22_ok.gd", "src/ui/planted_l22_ok.gd", clean),
+    [],
+  );
+});
+
+test("L23: guards tests against call_deferred targeting typed Node callbacks", () => {
+  const bad = [
+    "extends SceneTree",
+    "func _check(target: Node3D) -> void:",
+    "\tpass",
+    "func _run(node: Node3D) -> void:",
+    '\tcall_deferred("_check", node)',
+    "\t_check.call_deferred(node)",
+  ].join("\n");
+  const hits = lintL23("sketches/core-loop/tests/planted_l23_test.gd", bad);
+  assert.equal(hits.length, 2);
+  assert.ok(hits.every((h) => h.rule === "L23"));
+
+  const clean = [
+    "extends SceneTree",
+    "func _run() -> void:",
+    "\tpass",
+    "func _check(target) -> void:",
+    "\tpass",
+    "func _init() -> void:",
+    "\t_run.call_deferred()",
+    '\tcall_deferred("_check", null)',
+  ].join("\n");
+  assert.deepEqual(lintL23("sketches/core-loop/tests/planted_l23_ok_test.gd", clean), []);
+});
+
+test("L24: bans networking classes in sketches/core-loop/src/", () => {
+  const bad = [
+    "extends Node",
+    "var http := HTTPRequest.new()",
+    "var ws := WebSocketPeer.new()",
+    "var peer := ENetMultiplayerPeer.new()",
+    "var api: MultiplayerAPI",
+  ].join("\n");
+  const hits = lintL24("sketches/core-loop/src/core/planted_l24.gd", bad);
+  assert.equal(hits.length, 4);
+  assert.ok(hits.every((h) => h.rule === "L24"));
+
+  const clean = [
+    "extends Node",
+    "func _ready() -> void:",
+    "\t# HTTPRequest is never used offline",
+    "\tpass",
+  ].join("\n");
+  assert.deepEqual(lintL24("sketches/core-loop/src/core/planted_l24_ok.gd", clean), []);
 });

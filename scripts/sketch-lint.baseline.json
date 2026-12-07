@@ -298,5 +298,30 @@
     "sketches/core-loop/tools/warden_states_capture.gd": 3,
     "sketches/core-loop/tools/work_machines_capture.gd": 4,
     "sketches/core-loop/tools/work_machines_scan.gd": 1
+  },
+  "L18": {
+    "sketches/core-loop/src/boss/requisition.gd": 2,
+    "sketches/core-loop/src/build/tier_mark.gd": 1,
+    "sketches/core-loop/src/core/beacon.gd": 1,
+    "sketches/core-loop/src/presentation/ambient_life.gd": 1,
+    "sketches/core-loop/src/presentation/bake_warm.gd": 1,
+    "sketches/core-loop/src/presentation/cosmetic_presentation.gd": 2,
+    "sketches/core-loop/src/world/contraptions.gd": 1,
+    "sketches/core-loop/src/world/radio_cache.gd": 2
+  },
+  "L19": {
+    "sketches/core-loop/src/core/run_moments.gd": 1,
+    "sketches/core-loop/src/presentation/arena_mind_dress.gd": 1,
+    "sketches/core-loop/src/presentation/audio.gd": 1,
+    "sketches/core-loop/src/presentation/park_props.gd": 2,
+    "sketches/core-loop/src/presentation/set_dressing.gd": 1,
+    "sketches/core-loop/src/world/activities.gd": 1,
+    "sketches/core-loop/src/world/events/natural.gd": 1,
+    "sketches/core-loop/src/world/park/park_terrain.gd": 4
+  },
+  "L20": {
+    "sketches/core-loop/src/presentation/music_engine.gd": 3,
+    "sketches/core-loop/src/presentation/sfx_bank.gd": 3,
+    "sketches/core-loop/src/presentation/synth.gd": 8
   }
 }

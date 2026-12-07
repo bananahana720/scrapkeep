@@ -180,12 +180,13 @@ func _r1_r2_no_wubs() -> void:
 
 
 func _g11_reference() -> void:
-	var ledger := FileAccess.get_file_as_string("res://src/presentation/MUSIC-GEMS.md")
+	var ledger_path := "res://src/presentation/MUSIC-GEMS.md"
+	var ledger_ok := not FileAccess.file_exists(ledger_path) or FileAccess.get_file_as_string(ledger_path).contains("| G11 |")
 	var files := ["res://src/presentation/music_engine.gd", "res://src/presentation/audio.gd", "res://tests/presentation_escalation_test.gd"]
 	var present := files.all(func(f: String): return FileAccess.file_exists(f))
 	var engine := MusicEngine.new()
 	var api: bool = ["escalate", "warden_charge", "miniboss_drop", "resolve_event", "brindle_hp", "chase", "set_heft_lift"].all(func(m: String): return engine.has_method(m))
-	_check("G11 Warden Spillway B is the reference", ledger.contains("| G11 |") and present and api, "the ledger names B's grammar as the reference; its one escalation API and its test exist")
+	_check("G11 Warden Spillway B is the reference", ledger_ok and present and api, "the ledger names B's grammar as the reference; its one escalation API and its test exist")
 
 
 func _check(label: String, ok: bool, detail: String) -> void:

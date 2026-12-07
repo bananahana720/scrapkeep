@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
+import { checkPreset } from "./export-include-check.mjs";
 import { REPO_ROOT, isMain, writeJsonAtomic } from "./lib/cli.mjs";
 import { walkEntries } from "./lib/fs-walk.mjs";
 import {
@@ -14,9 +15,10 @@ import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
 
 const root = REPO_ROOT;
 const BASELINE_FILE = path.join(root, "scripts", "sketch-lint.baseline.json");
+const NAMES_DATA_FILE = path.join(root, "scripts", "sketch-lint-names.json");
 const BASELINED_RULES = ["L1", "L2", "L3", "L4"];
 const LIST_BASELINED_RULES = [...BASELINED_RULES, ...ARCH_LIST_RULES];
-const COUNT_BASELINED_RULES = [...WORD_RULES, ...ARCH_COUNT_RULES];
+const COUNT_BASELINED_RULES = [...WORD_RULES, ...ARCH_COUNT_RULES, "L18", "L19", "L20"];
 const MAX_QUARANTINE = 0;
 const QUARANTINE_HEADER = "test\towner\treason\tadded\tdeadline";
 const TEST_FOLDERS = new Set(["unit", "support", "doubles", "fixtures", "trees", "workshop"]);
@@ -1463,6 +1465,212 @@ export function lintL17(file, text) {
   return results;
 }
 
+const transparencyAssign = /\.transparency\s*=[^=]/;
+const materialTransparencyEnum = /BaseMaterial3D\.TRANSPARENCY_/;
+
+export function lintL18(file, text) {
+  if (!text.includes(".transparency")) return [];
+  return codeLines(text)
+    .filter((line) => {
+      const code = stripGdLineComment(line.raw);
+      return transparencyAssign.test(code) && !materialTransparencyEnum.test(code);
+    })
+    .map((line) =>
+      finding(
+        "L18",
+        file,
+        line.number,
+        "GeometryInstance3D.transparency write triggers a Forward+ blended-pass shader compile hitch; use material/shader fade or visibility instead",
+      ),
+    );
+}
+
+const nodeSubclassExtends =
+  /^extends\s+(?:Node(?:2D|3D)?|Control|CanvasItem|CharacterBody3D|RigidBody3D|StaticBody3D|Area3D|MeshInstance3D|Camera3D|PanelContainer|VBoxContainer|HBoxContainer|MarginContainer|ColorRect|Label|Button)\b/m;
+const workerPoolTaskCall = /WorkerThreadPool\.add_(?:group_)?task\s*\(\s*([^,\)]+)/;
+
+export function lintL19(file, text) {
+  if (!text.includes("WorkerThreadPool.") || !nodeSubclassExtends.test(text)) return [];
+  const nonStaticMethods = new Set();
+  for (const match of text.matchAll(/^func\s+([A-Za-z_]\w*)\s*\(/gm)) {
+    nonStaticMethods.add(match[1]);
+  }
+  const results = [];
+  for (const line of codeLines(text)) {
+    const code = stripGdLineComment(line.raw);
+    const match = code.match(workerPoolTaskCall);
+    if (!match) continue;
+    const arg = match[1].trim();
+    const isLambda = /^func\s*\(/.test(arg);
+    const isCallableSelf = /^Callable\s*\(\s*self\b/.test(arg);
+    const localMethod = arg.match(/^(?:self\.)?([A-Za-z_]\w*)(?:\.bind\b|\s*$)/)?.[1];
+    if (isLambda || isCallableSelf || (localMethod && nonStaticMethods.has(localMethod))) {
+      results.push(
+        finding(
+          "L19",
+          file,
+          line.number,
+          "WorkerThreadPool task on a Node subclass binds a non-static method or lambda capturing self, which can deadlock free(); pass a static func instead",
+        ),
+      );
+    }
+  }
+  return results;
+}
+
+export const L20_STRICT_TYPED_FILES = new Set([
+  "src/presentation/synth.gd",
+  "src/presentation/harmony.gd",
+  "src/presentation/sfx_bank.gd",
+  "src/presentation/music_engine.gd",
+]);
+const untypedVarDecl = /^(?:static\s+)?var\s+([A-Za-z_]\w*)\s*=/;
+const funcSignature = /^(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(([^)]*)\)\s*(->\s*\S+)?\s*:/;
+
+export function lintL20(file, rel, text) {
+  if (!L20_STRICT_TYPED_FILES.has(rel)) return [];
+  const results = [];
+  for (const line of codeLines(text)) {
+    const code = stripGdLineComment(line.raw).trim();
+    const varMatch = code.match(untypedVarDecl);
+    if (varMatch) {
+      results.push(
+        finding(
+          "L20",
+          file,
+          line.number,
+          `untyped var ${varMatch[1]} in worker-shared audio/math file; add an explicit type or := inference`,
+        ),
+      );
+      continue;
+    }
+    const fnMatch = code.match(funcSignature);
+    if (fnMatch) {
+      const params = fnMatch[2].trim();
+      const untypedParam =
+        params.length > 0 &&
+        params
+          .split(",")
+          .some((part) => {
+            const p = part.trim();
+            return p.length > 0 && !p.includes(":");
+          });
+      if (!fnMatch[3] || untypedParam) {
+        results.push(
+          finding(
+            "L20",
+            file,
+            line.number,
+            `untyped parameter or return type on func ${fnMatch[1]} in worker-shared audio/math file`,
+          ),
+        );
+      }
+    }
+  }
+  return results;
+}
+
+export function lintL21(sketchDir, relative, presets = ["Linux x64", "Linux x64 proof"]) {
+  const presetPath = path.join(sketchDir, "export_presets.cfg");
+  if (!existsSync(presetPath)) return [];
+  const presetText = readFileSync(presetPath, "utf8");
+  const results = [];
+  for (const presetName of presets) {
+    const { problems } = checkPreset({ sketch: sketchDir, presetText, presetName });
+    for (const problem of problems) {
+      results.push(
+        finding(
+          "L21",
+          `${relative}/export_presets.cfg`,
+          1,
+          `[${presetName}] ${problem}`,
+        ),
+      );
+    }
+  }
+  return results;
+}
+
+export const L22_CAPTION_MIN_PX = 15;
+const uiFontSizeLiteral =
+  /add_theme_font_size_override\s*\([^,]+,\s*(\d+)\s*\)|(?:font_size|FONT(?:_SIZE)?)\s*:?=\s*(\d+)\b/;
+
+export function lintL22(file, rel, text) {
+  if (!rel.startsWith("src/ui/")) return [];
+  const results = [];
+  for (const line of codeLines(text)) {
+    const code = stripGdLineComment(line.raw);
+    const match = code.match(uiFontSizeLiteral);
+    if (!match) continue;
+    const px = Number(match[1] ?? match[2]);
+    if (px > 0 && px < L22_CAPTION_MIN_PX) {
+      results.push(
+        finding(
+          "L22",
+          file,
+          line.number,
+          `hardcoded UI font size ${px}px is below WordBudget.CAPTION_MIN_PX (${L22_CAPTION_MIN_PX}px); use UiTokens or >= ${L22_CAPTION_MIN_PX}px`,
+        ),
+      );
+    }
+  }
+  return results;
+}
+
+const typedNodeParam =
+  /:\s*(?:Node(?:2D|3D)?|Control|CanvasItem|MeshInstance3D|RigidBody3D|CharacterBody3D|Area3D|StaticBody3D|Camera3D|SubViewport|Window|SceneTree)\b/;
+
+export function lintL23(file, text) {
+  if (!text.includes("call_deferred")) return [];
+  const typedNodeFuncs = new Set();
+  for (const match of text.matchAll(/^(?:static\s+)?func\s+([A-Za-z_]\w*)\s*\(([^)]+)\)/gm)) {
+    if (typedNodeParam.test(match[2])) typedNodeFuncs.add(match[1]);
+  }
+  if (typedNodeFuncs.size === 0) return [];
+  const results = [];
+  for (const line of codeLines(text)) {
+    const code = stripGdLineComment(line.raw);
+    if (!code.includes("call_deferred")) continue;
+    for (const fn of typedNodeFuncs) {
+      if (
+        new RegExp(
+          `call_deferred\\s*\\(\\s*["']${fn}["']|\\b${fn}\\s*\\.\\s*call_deferred\\s*\\(`,
+        ).test(code)
+      ) {
+        results.push(
+          finding(
+            "L23",
+            file,
+            line.number,
+            `call_deferred targets ${fn}() which has a typed Node parameter; untype the parameter or guard against freed objects`,
+          ),
+        );
+      }
+    }
+  }
+  return results;
+}
+
+const bannedNetworkClass = /\b(?:HTTPRequest|WebSocketPeer|ENetMultiplayerPeer|MultiplayerAPI)\b/;
+
+export function lintL24(file, text) {
+  const results = [];
+  for (const line of codeLines(text)) {
+    const code = stripGdLineComment(line.raw);
+    const match = code.match(bannedNetworkClass);
+    if (!match) continue;
+    results.push(
+      finding(
+        "L24",
+        file,
+        line.number,
+        `networking class ${match[0]} is banned in sketches/core-loop/src/ (offline-only contract)`,
+      ),
+    );
+  }
+  return results;
+}
+
 function sources(directory, extensions) {
   return walkEntries(directory)
     .filter((entry) => !entry.dir && extensions.has(path.extname(entry.rel)))
@@ -1486,6 +1694,7 @@ export function lintSketch(sketch) {
       findings.push(...lintL15(file.path, file.path.slice(relative.length + 1), file.text));
       findings.push(...lintL16(file.path, file.text));
       findings.push(...lintL17(file.path, file.text));
+      findings.push(...lintL23(file.path, file.text));
     }
   }
   const lit = new Set();
@@ -1515,7 +1724,13 @@ export function lintSketch(sketch) {
       ...lintL14(file.path, rel, file.text, driverRefs, L14_STATIC_VAR_BASELINE, driverVars),
     );
     findings.push(...lintL17(file.path, file.text));
+    findings.push(...lintL18(file.path, file.text));
+    findings.push(...lintL19(file.path, file.text));
+    findings.push(...lintL20(file.path, rel, file.text));
+    findings.push(...lintL22(file.path, rel, file.text));
+    findings.push(...lintL24(file.path, file.text));
   }
+  if (sketch === "core-loop") findings.push(...lintL21(directory, relative));
   const toolFiles = sources(path.join(directory, "tools"), SOURCE_EXTENSIONS);
   if (sketch === "core-loop") findings.push(...lintL6Owners(lit, relative));
   if (sketch === "core-loop") {
@@ -1541,10 +1756,13 @@ export function lintSketch(sketch) {
     findings.push(...arch.findings);
   }
   if (sketch === "core-loop") {
+    const namesPath = existsSync(NAMES_DATA_FILE)
+      ? NAMES_DATA_FILE
+      : path.join(directory, "design-v3", "NAMES.md");
     const words = lintWords({
       sketchDir: directory,
       prefix: relative,
-      names: readFileSync(path.join(directory, "design-v3", "NAMES.md"), "utf8"),
+      names: readFileSync(namesPath, "utf8"),
       bindings: readFileSync(path.join(directory, "src", "core", "bindings.gd"), "utf8"),
     });
     findings.push(...words.findings);

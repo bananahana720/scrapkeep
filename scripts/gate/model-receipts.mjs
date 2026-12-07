@@ -7,6 +7,7 @@ import { isMain, parseKeyValueFlags, writeJsonAtomic } from "../lib/cli.mjs";
 import { gitExec } from "../lib/git.mjs";
 import { xdgDataHome } from "../lib/godot-runtime.mjs";
 
+export const FORMAL_DIR = "sketches/core-loop/formal";
 const SKILL = ".agents/skills/scrapkeep-verify-formal";
 const SRC = "sketches/core-loop/src";
 export const TLC_PIN = "1.7.4";
@@ -529,15 +530,43 @@ function runTlc({ java, jar, workers, minutes, models, spec, cfg }) {
   }
 }
 
+export function readModelSync(root, id, row = ROWS[id]) {
+  const manifestPath = join(root, FORMAL_DIR, "sync-manifest.json");
+  if (existsSync(manifestPath)) {
+    const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+    const entry = manifest?.[id];
+    if (entry) {
+      return {
+        found: true,
+        sync: typeof entry.sync === "string" && entry.sync.length > 0 ? entry.sync : null,
+        files: Array.isArray(entry.files) ? entry.files : [],
+      };
+    }
+  }
+  if (row?.coverage) {
+    const legacyPath = join(root, SKILL, row.coverage);
+    if (existsSync(legacyPath)) {
+      const text = readFileSync(legacyPath, "utf8");
+      return { found: true, sync: syncCommit(text), files: coveredFiles(text) };
+    }
+  }
+  return { found: false, sync: null, files: [] };
+}
+
+export function resolveModelsDir(root) {
+  const relocated = join(root, FORMAL_DIR, "models");
+  if (existsSync(relocated)) return relocated;
+  return join(root, SKILL, "models");
+}
+
 export function produce(id, { root, head, java, jar, workers, minutes, log = () => {} }) {
   const row = ROWS[id];
-  const models = join(root, SKILL, "models");
-  const page = readFileSync(join(root, SKILL, row.coverage), "utf8");
-  const sync = syncCommit(page);
+  const models = resolveModelsDir(root);
+  const { sync, files: covered } = readModelSync(root, id, row);
   const files =
-    sync === null
+    sync === null || covered.length === 0
       ? []
-      : git(root, ["diff", "--name-only", sync, "--", ...coveredFiles(page)])
+      : git(root, ["diff", "--name-only", sync, "--", ...covered])
           .split("\n")
           .filter(Boolean);
   const check = (cfg) => {
@@ -597,10 +626,10 @@ function main(argv) {
     return 2;
   }
   const root = git(process.cwd(), ["rev-parse", "--show-toplevel"]);
-  const dirty = git(root, ["status", "--porcelain", "--untracked-files=all", "--", SKILL, SRC]);
+  const dirty = git(root, ["status", "--porcelain", "--untracked-files=all", "--", FORMAL_DIR, SRC]);
   if (dirty) {
     console.error(
-      `model-receipts: uncommitted changes under ${SKILL} or ${SRC}; commit them first, the receipt names a commit:\n${dirty}`,
+      `model-receipts: uncommitted changes under ${FORMAL_DIR} or ${SRC}; commit them first, the receipt names a commit:\n${dirty}`,
     );
     return 2;
   }

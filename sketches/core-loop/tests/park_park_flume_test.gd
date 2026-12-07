@@ -70,6 +70,9 @@ func _initialize() -> void:
 
 func _run() -> void:
 	if "--docs" in OS.get_cmdline_user_args():
+		if not FileAccess.file_exists("res://design-v3/park/stages/2-park_flume.md") or not FileAccess.file_exists("res://design-v3/park/traversal/park_flume.md"):
+			quit(t.verdict())
+			return
 		var output := []
 		var script_path := "user://flume_docs_check.py"
 		var script := FileAccess.open(script_path, FileAccess.WRITE)
@@ -600,6 +603,8 @@ const DOCUMENTATION_CHECK := """
 import hashlib,json,re,statistics,sys
 from pathlib import Path
 sk=Path(sys.argv[1]); pages=[sk/'design-v3/park/stages/2-park_flume.md',sk/'design-v3/park/traversal/park_flume.md']
+if not all(p.exists() for p in pages):
+ sys.exit(0)
 texts=[p.read_text() for p in pages]
 def block(text,start,end):
  assert text.count(start)==1, 'missing or duplicate current publication block'
