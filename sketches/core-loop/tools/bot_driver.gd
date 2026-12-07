@@ -1241,6 +1241,14 @@ func _on_boss_entered() -> void:
 		"weak_opened": null, "weak_sealed": null, "weak_timed_out": null, "weak_broken": null, "weak_open_at_end": null,
 		"crew_waves": null,
 		"charge_reads": 0, "charge_sidesteps": 0, "charge_hits": 0, "clash_tries": 0}
+	if DisplayServer.get_name() != "headless" and game != null and game.ctx != null and game.ctx.terrain != null \
+			and game.ctx.terrain.has_method("map") and game.ctx.terrain.has_method("height"):
+		var live_boss = _boss()
+		var live_arena = live_boss.get("arena") if live_boss != null else null
+		if live_arena is Node3D and is_instance_valid(live_arena):
+			var centre: Vector3 = (live_arena as Node3D).global_position
+			_climb_cache.clear()
+			_ensure_climb_cache(centre - Vector3(100.0, 0.0, 100.0), centre + Vector3(100.0, 0.0, 100.0))
 
 
 func _boss_hold_note() -> void:

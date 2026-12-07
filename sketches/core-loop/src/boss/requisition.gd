@@ -202,6 +202,7 @@ func _warm_cutaway_views() -> void:
 	holder.process_mode = Node.PROCESS_MODE_DISABLED
 	holder.position = Vector3(0.0, -10000.0, 0.0)
 	var seen := {}
+	var pairs := []
 	for row in _camera_bodies:
 		for mesh in row[4]:
 			if not (mesh is MeshInstance3D):
@@ -223,11 +224,16 @@ func _warm_cutaway_views() -> void:
 					copy.set_surface_override_material(s, ov)
 			copy.cast_shadow = mi.cast_shadow
 			copy.extra_cull_margin = 16384.0
+			var skel: Node = mi.get_node_or_null(mi.skeleton) if mi.skeleton != NodePath() else null
 			holder.add_child(copy)
+			if skel is Skeleton3D:
+				pairs.append([copy, skel])
 	if holder.get_child_count() == 0:
 		holder.free()
 		return
 	add_child(holder)
+	for pair in pairs:
+		(pair[0] as MeshInstance3D).skeleton = (pair[0] as MeshInstance3D).get_path_to(pair[1] as Node)
 	_drop_cutaway_warm_later(holder)
 
 
@@ -594,6 +600,13 @@ func _dress() -> void:
 	(model.find_child("CableSpans", true, false) as Node3D).visible = false
 	_model_magnets = [model.find_child("MagnetSocketPort", true, false), model.find_child("MagnetSocketStarboard", true, false)]
 	_model_magnet_meshes = [model.find_child("MagnetPort", true, false), model.find_child("MagnetStarboard", true, false)]
+	if _model_hull != null:
+		BossModel.signal_glow(_model_hull, Palette.HAZARD, 0.0)
+	if _model_bow_ram != null:
+		BossModel.signal_glow(_model_bow_ram, Palette.HAZARD, 0.0)
+	for mag_mesh in _model_magnet_meshes:
+		if mag_mesh is MeshInstance3D:
+			BossModel.signal_glow(mag_mesh as MeshInstance3D, Palette.HAZARD, 0.0)
 	for i in _plate_mats.size():
 		var panel := model.find_child("Armour%d" % i, true, false) as MeshInstance3D
 		panel.set_surface_override_material(0, _plate_mats[i])

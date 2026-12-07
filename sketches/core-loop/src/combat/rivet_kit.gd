@@ -1183,8 +1183,15 @@ func _warm_volume_materials() -> void:
 	for aim in [false, true]:
 		var iv := MeshInstance3D.new()
 		iv.mesh = tri
+		iv.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		iv.extra_cull_margin = 16384.0
 		iv.material_override = Indicator.material(aim)
 		holder.add_child(iv)
+	var raw_iv := MeshInstance3D.new()
+	raw_iv.mesh = tri
+	raw_iv.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	raw_iv.extra_cull_margin = 16384.0
+	holder.add_child(raw_iv)
 	ctx.root.add_child(holder)
 	_warm_volume = holder
 	if ctx.player != null:
@@ -1196,8 +1203,8 @@ func _drop_warm_volume_later(holder: Node3D) -> void:
 	var tree := get_tree()
 	if tree == null:
 		return
-	await tree.process_frame
-	await tree.process_frame
+	for _i in 3:
+		await tree.process_frame
 	if is_instance_valid(holder):
 		holder.queue_free()
 	if _warm_volume == holder:
