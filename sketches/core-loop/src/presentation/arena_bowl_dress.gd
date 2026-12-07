@@ -373,6 +373,34 @@ class SlagBowlPhaseRim extends Node3D:
 	var _shutter_deg := 6.0
 	var _vent_mat: StandardMaterial3D
 	var _shutters: Array[Node3D] = []
+	var _core_mesh: ArrayMesh
+
+	func _ready() -> void:
+		if AppShell.headless() or _vent_mat == null or _core_mesh == null:
+			return
+		var warm_mat := _vent_mat.duplicate() as StandardMaterial3D
+		warm_mat.emission_enabled = true
+		warm_mat.emission = Palette.AMBER
+		warm_mat.emission_energy_multiplier = 1.0
+		var warm := MeshInstance3D.new()
+		warm.name = "RimVentGlowWarm"
+		warm.process_mode = Node.PROCESS_MODE_DISABLED
+		warm.position = Vector3(0.0, -10000.0, 0.0)
+		warm.mesh = _core_mesh
+		warm.material_override = warm_mat
+		warm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		warm.extra_cull_margin = 16384.0
+		add_child(warm)
+		_drop_warm_later(warm)
+
+	func _drop_warm_later(node: Node3D) -> void:
+		var tree := get_tree()
+		if tree == null:
+			return
+		for _i in 3:
+			await tree.process_frame
+		if is_instance_valid(node):
+			node.queue_free()
 
 	func build(mesh_cache: Dictionary) -> void:
 		var housing_mat := Palette.solid(Palette.CHARCOAL.lightened(0.06))
@@ -389,6 +417,7 @@ class SlagBowlPhaseRim extends Node3D:
 		var core_mesh := _cached(mesh_cache, "bowl_crucible_core", func(st: SurfaceTool):
 			_box(st, Vector3.ZERO, Vector3(2.4, 1.1, 0.45), 0.06))
 		core_mesh.surface_set_material(0, _vent_mat)
+		_core_mesh = core_mesh
 		var shutter_mesh := _cached(mesh_cache, "bowl_crucible_shutter", func(st: SurfaceTool):
 			_box(st, Vector3.ZERO, Vector3(2.5, 0.56, 0.18), 0.04))
 		shutter_mesh.surface_set_material(0, housing_mat)

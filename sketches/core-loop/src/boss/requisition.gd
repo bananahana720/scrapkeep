@@ -187,6 +187,57 @@ func build(boss) -> void:
 	_apply_phase_visuals(0.0)
 
 
+func _ready() -> void:
+	_warm_cutaway_views()
+
+
+func _warm_cutaway_views() -> void:
+	if AppShell.headless() or _camera_bodies.is_empty():
+		return
+	var holder := Node3D.new()
+	holder.name = "BrindleCutawayWarm"
+	holder.process_mode = Node.PROCESS_MODE_DISABLED
+	holder.position = Vector3(0.0, -10000.0, 0.0)
+	var seen := {}
+	for row in _camera_bodies:
+		for mesh in row[4]:
+			if not (mesh is MeshInstance3D):
+				continue
+			var mi := mesh as MeshInstance3D
+			var id := mi.get_instance_id()
+			if seen.has(id) or mi.mesh == null:
+				continue
+			seen[id] = true
+			var copy := MeshInstance3D.new()
+			copy.mesh = mi.mesh
+			copy.skin = mi.skin
+			copy.transparency = CUTAWAY_TRANSPARENCY
+			copy.material_override = mi.material_override
+			copy.material_overlay = mi.material_overlay
+			for s in mi.mesh.get_surface_count():
+				var ov := mi.get_surface_override_material(s)
+				if ov != null:
+					copy.set_surface_override_material(s, ov)
+			copy.cast_shadow = mi.cast_shadow
+			copy.extra_cull_margin = 16384.0
+			holder.add_child(copy)
+	if holder.get_child_count() == 0:
+		holder.free()
+		return
+	add_child(holder)
+	_drop_cutaway_warm_later(holder)
+
+
+func _drop_cutaway_warm_later(holder: Node3D) -> void:
+	var tree := get_tree()
+	if tree == null:
+		return
+	for _i in 3:
+		await tree.process_frame
+	if is_instance_valid(holder):
+		holder.queue_free()
+
+
 func _build_camera_bodies() -> void:
 	drawn_boxes()
 	for part in _drawn_parts:
@@ -566,7 +617,7 @@ func set_hook_brace(on: bool, token := 0) -> void:
 		model.rotation.x = BRACE_PITCH if on else 0.0
 		BossModel.signal_glow(_model_bow_ram, Palette.HAZARD, BRACE_GLOW if on else 0.0)
 	if _hull_prim_mat != null:
-		_hull_prim_mat.emission_enabled = on
+		_hull_prim_mat.emission_enabled = true
 		_hull_prim_mat.emission = Palette.HAZARD
 		_hull_prim_mat.emission_energy_multiplier = 1.6 if on else 0.0
 	if on and changed:

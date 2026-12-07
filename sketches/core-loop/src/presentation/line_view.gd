@@ -118,6 +118,8 @@ func setup(player_ref, camera_ref: Camera3D, events_ref) -> void:
 	name = "LineView"
 	cable_solver = HarpoonPhysicsRig.CableSolver.new(SEGMENTS)
 	_cable_material = _material()
+	_cable_material.emission_enabled = true
+	_cable_material.emission_energy_multiplier = 0.0
 	_cable_material.render_priority = 1
 	cable = _node("Cable", _cable_material)
 	cable.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -359,9 +361,9 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 			cable_solver.step(delta, ball, kit.anchor, taut)
 		var shimmer := 0.0 if MotionPrefs.reduced_motion else (0.14 * sin(_clock * TAU * FlashGuard.rate(6.0)) * cable_tension)
 		_cable_material.albedo_color = color.lightened(clampf(0.18 * cable_tension + shimmer, 0.0, 0.5))
-		_cable_material.emission_enabled = cable_tension > 0.5
+		_cable_material.emission_enabled = true
 		_cable_material.emission = color
-		_cable_material.emission_energy_multiplier = FlashGuard.spike(0.8, 1.8 * cable_tension)
+		_cable_material.emission_energy_multiplier = FlashGuard.spike(0.8, 1.8 * cable_tension) if cable_tension > 0.5 else 0.0
 		var pts := _solve_points(ball, kit.anchor, sag, taut)
 		_ribbon_points(mesh, pts, cable_radius)
 		if ink_mesh != null:
@@ -375,7 +377,8 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 			flight_live = true
 	elif _broke_age >= 0.0:
 		cable_tension = 0.0
-		_cable_material.emission_enabled = false
+		_cable_material.emission_enabled = true
+		_cable_material.emission_energy_multiplier = 0.0
 		var t := _broke_age / BROKE_TIME
 		cable_radius = TAUT_RADIUS
 		_cable_material.albedo_color = Color(EventKinds.line_color("broke"), 1.0 - t * 0.5)
@@ -395,6 +398,7 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		cable_radius = SLACK_RADIUS
 		cable_taut = false
 		_cable_material.albedo_color = live
+		_cable_material.emission_energy_multiplier = 0.0
 		var tip := _gone_anchor.lerp(ball, t)
 		if cable_solver != null:
 			cable_solver.step(delta, ball, tip, false)
@@ -411,6 +415,7 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		cable_radius = SLACK_RADIUS
 		cable_taut = false
 		_cable_material.albedo_color = Color(EventKinds.line_color("dry_fire"), 1.0 - slack * 0.6)
+		_cable_material.emission_energy_multiplier = 0.0
 		var tip := ball + _dry_dir * reach
 		if cable_solver != null:
 			cable_solver.step(delta, ball, tip, false)
