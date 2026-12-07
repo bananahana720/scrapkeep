@@ -1,7 +1,7 @@
 TLC2 Version 2.19 of 08 August 2024 (rev: 5a47802)
 Running breadth-first search Model-Checking with fp 15 and seed -5665834209023642452 with 4 workers on 18 cores with 8192MB heap and 64MB offheap memory [pid: <pid>] (<host>).
-Parsing file /private<tmp>/BrindleReel.tla
-Parsing file /private/var/folders/y5/5nrsv2997s92gwq9rh_l0lp40000gn/T/Naturals.tla
+Parsing file <tmp>/BrindleReel.tla
+Parsing file <tmp>/Naturals.tla
 Semantic processing of module Naturals
 Semantic processing of module BrindleReel
 Starting... (2026-12-06 20:28:14)

@@ -95,6 +95,7 @@ var _exposed_petals: Array[Node3D] = []
 var _exposed_core_mat: StandardMaterial3D
 var _shutter_deg := 8.0
 var _cadence_scale := 1.0
+var _cutaway_warmed := false
 
 
 func build(boss) -> void:
@@ -185,6 +186,7 @@ func build(boss) -> void:
 	add_child(plate)
 	_build_camera_bodies()
 	_apply_phase_visuals(0.0)
+	_warm_cutaway_views()
 
 
 func _ready() -> void:
@@ -192,8 +194,9 @@ func _ready() -> void:
 
 
 func _warm_cutaway_views() -> void:
-	if AppShell.headless() or _camera_bodies.is_empty():
+	if _cutaway_warmed or AppShell.headless() or not is_inside_tree() or _camera_bodies.is_empty():
 		return
+	_cutaway_warmed = true
 	var holder := Node3D.new()
 	holder.name = "BrindleCutawayWarm"
 	holder.process_mode = Node.PROCESS_MODE_DISABLED
