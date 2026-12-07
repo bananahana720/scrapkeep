@@ -279,6 +279,7 @@ var _ear := TuneEar.new()
 var spinning := ""
 var spin_detent := 2
 var _spin_restore := Callable()
+var _spin_replaced := false
 var radio_hold := ""
 var radio_pinned := false
 var radio_silenced := false
@@ -1243,11 +1244,16 @@ func spin(id: String, live := false, row: Dictionary = {}) -> bool:
 		row = TuneRows.row(id)
 	if row.is_empty() or not sound_ready:
 		return false
-	if spinning == "":
-		_spin_restore = engine.parameter_source
-	spinning = id
 	if not live:
+		if not _spin_replaced:
+			_spin_restore = engine.parameter_source
+			_spin_replaced = true
 		engine.set_parameter_source(func(): return {"threat": SPIN_ENERGY[spin_detent]})
+	elif _spin_replaced:
+		engine.set_parameter_source(_spin_restore)
+		_spin_restore = Callable()
+		_spin_replaced = false
+	spinning = id
 	engine.cancel_pending()
 	if ace_playing():
 		ace.set_bay(false)
@@ -1309,8 +1315,10 @@ func _release_spin() -> void:
 	if spinning == "":
 		return
 	spinning = ""
-	engine.set_parameter_source(_spin_restore)
-	_spin_restore = Callable()
+	if _spin_replaced:
+		engine.set_parameter_source(_spin_restore)
+		_spin_restore = Callable()
+		_spin_replaced = false
 	if ace_playing():
 		ace.set_bay(false)
 
