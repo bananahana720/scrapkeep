@@ -725,6 +725,30 @@ func _ensure_pickup_assets() -> void:
 		var made: ShaderMaterial = Field._pickup_material(Palette.AMBER)
 		made.resource_name = "field"
 		_pickup_materials["reward"] = made
+	if not _pickup_materials.has("canister_mesh"):
+		var canister_mesh := CylinderMesh.new()
+		canister_mesh.top_radius = 0.38
+		canister_mesh.bottom_radius = 0.38
+		canister_mesh.height = 0.72
+		canister_mesh.radial_segments = 12
+		var mesh_arrays := canister_mesh.get_mesh_arrays()
+		var vertices := mesh_arrays[Mesh.ARRAY_VERTEX] as PackedVector3Array
+		var colors := PackedColorArray()
+		colors.resize(vertices.size())
+		colors.fill(Palette.AMBER)
+		mesh_arrays[Mesh.ARRAY_COLOR] = colors
+		var painted_mesh := ArrayMesh.new()
+		painted_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, mesh_arrays)
+		_pickup_materials["canister_mesh"] = painted_mesh
+	if not _pickup_materials.has("band_mesh"):
+		var band_mesh := CylinderMesh.new()
+		band_mesh.top_radius = 0.405
+		band_mesh.bottom_radius = 0.405
+		band_mesh.height = 0.12
+		band_mesh.radial_segments = 12
+		_pickup_materials["band_mesh"] = band_mesh
+	if not _pickup_materials.has("band_material"):
+		_pickup_materials["band_material"] = Palette.solid(Palette.SAND)
 
 
 func _warm_pickup_views() -> void:
@@ -796,14 +820,14 @@ func _spawn_pickup(at: Vector3, value: int, source: String) -> void:
 	node.add_child(core)
 	var canister := MeshInstance3D.new()
 	canister.name = "RewardCanister"
-	canister.mesh = EnemyBossCraft.reward_canister_shell(0.38, 0.72)
+	canister.mesh = _pickup_materials["canister_mesh"]
 	canister.material_override = reward_material
 	canister.position.y = 0.36
 	node.add_child(canister)
 	var band := MeshInstance3D.new()
 	band.name = "BoneBand"
-	band.mesh = EnemyBossCraft.reward_canister_band(0.405, 0.12)
-	band.material_override = EnemyBossCraft.reward_bone_band_material()
+	band.mesh = _pickup_materials["band_mesh"]
+	band.material_override = _pickup_materials["band_material"]
 	band.position.y = 0.12
 	canister.add_child(band)
 	arena.add_child(node)
