@@ -1,4 +1,4 @@
-# smoke: solo timeout=600s (twenty-one stage-5 bot runs in child processes, eight at a time)
+# smoke: solo timeout=600s (twenty-one stage-5 bot runs in child processes, scaled to processor count)
 # 2026-10-13 WT-BANDS: re-pinned small 0.0 -> 101.5 s, grown 0.0 -> 42.7 s.
 # Three consecutive passing sweeps: small [101.5, 101.9, 96.1], grown [41.0, 42.7, 42.7].
 # Load start/end [18.73/13.18, 13.18/11.72, 5.45/12.19]. Both arms agree within 10 percent.

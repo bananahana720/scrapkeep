@@ -508,14 +508,22 @@ static func kind_of(kit: Script) -> String:
 	return kit.resource_path.get_file().get_basename()
 
 
+static func _has_parts_fn(kit: Script) -> bool:
+	for method in kit.get_script_method_list():
+		if String(method.get("name", "")) == "_parts":
+			return true
+	return false
+
+
 static func warm(item) -> void:
 	BakeLook.ramp()
 	if _warm.has(item):
 		return
 	_warm[item] = true
 	if item is Script:
-		for mesh in meshes(item.call("_parts")):
-			BakeLook.tangent_safe(mesh)
+		if _has_parts_fn(item):
+			for mesh in meshes(item.call("_parts")):
+				BakeLook.tangent_safe(mesh)
 	elif ResourceLoader.exists(item):
 		var scene := load(item) as PackedScene
 		_held[item] = scene

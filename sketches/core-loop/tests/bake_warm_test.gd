@@ -176,6 +176,12 @@ func _run() -> void:
 				w2_unready.append("%s/%s" % [path.get_file(), mi.name])
 		model.free()
 	t.check("world 2 boss shutter vent rig is held and readied", w2_unready.is_empty() and BakeWarm._held.has(vent_path), str(w2_unready))
+	var splitter_script := load("res://src/combat/splitter.gd") as Script
+	var linker_script := load("res://src/combat/linker.gd") as Script
+	BakeWarm.warm(splitter_script)
+	BakeWarm.warm(linker_script)
+	t.check("warm handles scripts without static _parts() (splitter/linker) cleanly",
+		BakeWarm._warm.has(splitter_script) and BakeWarm._warm.has(linker_script))
 	EnemyMotion.headless_idle = false
 	BakeWarm.reset_for_tests()
 
