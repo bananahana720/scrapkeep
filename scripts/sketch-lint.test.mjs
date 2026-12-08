@@ -744,6 +744,11 @@ const sketchDir = path.join(
   "sketches",
   "core-loop",
 );
+let cachedCoreLoopFindings = null;
+function coreLoopFindings() {
+  if (!cachedCoreLoopFindings) cachedCoreLoopFindings = lintSketch("core-loop");
+  return cachedCoreLoopFindings;
+}
 const realNames = readFileSync(
   path.join(path.dirname(fileURLToPath(import.meta.url)), "sketch-lint-names.json"),
   "utf8",
@@ -1184,7 +1189,7 @@ test("L14 passes the checked-out core-loop src tree and parses test_batch_driver
   assert.ok(refs.has("src/build/parts.gd"));
   assert.ok(refs.has("src/core/challenge_dials.gd"));
   assert.ok(L14_STATIC_VAR_BASELINE.size > 0);
-  const findings = lintSketch("core-loop").filter((item) => item.rule === "L14");
+  const findings = coreLoopFindings().filter((item) => item.rule === "L14");
   assert.deepEqual(findings, []);
 });
 
@@ -1259,7 +1264,7 @@ test("L14 blocks a new unwired static var and fails when a registered file adds 
 
 test("L15 passes the checked-out core-loop tests tree and blocks a 60 Hz literal in find_in_fight_test.gd", () => {
   assert.ok(Object.keys(L15_HZ_BASELINE).length > 0);
-  const findings = lintSketch("core-loop").filter((item) => item.rule === "L15");
+  const findings = coreLoopFindings().filter((item) => item.rule === "L15");
   assert.deepEqual(findings, []);
   const findRel = "tests/find_in_fight_test.gd";
   const findText = readFileSync(path.join(sketchDir, findRel), "utf8");
@@ -1358,7 +1363,7 @@ test("L16 blocks FileAccess.get_file_as_string/get_sha256 res://src/ SHA-pinning
   assert.deepEqual(lintL16(file, telemetryWithSrcTokenCheck), []);
 
   assert.deepEqual(
-    lintSketch("core-loop").filter((item) => item.rule === "L16"),
+    coreLoopFindings().filter((item) => item.rule === "L16"),
     [],
   );
 });
@@ -1400,7 +1405,7 @@ test("L17 blocks edit-watcher/session-residue comments, allows present-tense inv
   assert.deepEqual(lintL17(file, goodSrc), []);
 
   assert.deepEqual(
-    lintSketch("core-loop").filter((item) => item.rule === "L17"),
+    coreLoopFindings().filter((item) => item.rule === "L17"),
     [],
   );
 });
