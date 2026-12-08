@@ -62,6 +62,11 @@ test("godot sketch change triggers godot and node tests without web build", () =
   assert.equal(hub.godot_shards, 2);
   assert.equal(hub.godot_matrix, "[1, 2]");
 
+  const supportHub = classifyAffected(["sketches/core-loop/tests/support/source_scan.gd"]);
+  assert.equal(supportHub.godot, true);
+  assert.equal(supportHub.godot_shards, 2);
+  assert.equal(supportHub.godot_matrix, "[1, 2]");
+
   const park = classifyAffected(["sketches/core-loop/assets/park/park_dam/lines.json"]);
   assert.equal(park.godot, true);
   assert.equal(park.godot_shards, 2);
