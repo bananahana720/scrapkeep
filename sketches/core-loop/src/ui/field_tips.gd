@@ -14,7 +14,7 @@ const TIPS := {
 	"stake": "Hold at the relay mast for a bigger fight and more part rolls.",
 	"companion": "SPIL-9 is full. Your next ram calls it in.",
 	"active": "Your active waits on the bar. Press the key under it to fire.",
-	"ultimate": "Your ultimate is full. Press the key under it on the bar.",
+	"ultimate": "Your ultimate is full. Press the key under the aim ring.",
 	"dunk": "Slam in the air, then reel into what you hooked to land the slam on it.",
 }
 const WAIT_FOR_PICK := ["radio", "active"]
@@ -85,8 +85,10 @@ func _physics_process(delta: float) -> void:
 	if not seen("stake") and stake_near(player.shown_position()):
 		meet("stake")
 	var combat = game.get("combat")
-	if combat != null and not picking and _fought and not seen("active") and combat.get("actives") != null \
-			and combat.actives.enabled() and combat.actives.active_id != "":
+	var actives = combat.get("actives") if combat != null else null
+	if actives != null and not actives.ready():
+		pending.erase("active")
+	if actives != null and not picking and _fought and not seen("active") and actives.ready():
 		meet("active")
 	if abilities.casting != AbilityState.UNSTARTED:
 		meet("cast")

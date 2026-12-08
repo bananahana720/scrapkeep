@@ -15,6 +15,8 @@ const Parts := preload("res://src/build/parts.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
+const Palette := preload("res://src/core/palette.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
 # Every kind the HUD toasts (ruling cx: a Warden break, a rout and a core toast no longer all fire).
 const EXPECTED_TOASTS: Array[String] = ["run_ended", "player_died", "milestone_won", "scrap_lost", "core_gained", "event_announced", "event_ended", "boss_phase_changed"]
 
@@ -37,6 +39,7 @@ func _initialize() -> void:
 	_check_icons()
 	_check_slots_doc()
 	_check_wording()
+	_check_toast_contrast()
 	_check_prompt_parse()
 	_check_gate_prompts_fit()
 	print("ui_contract_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
@@ -130,6 +133,22 @@ func _check_wording() -> void:
 	_report("wording", long_toasts.is_empty() and long_objectives.is_empty() and bad_rows.is_empty() and Hud.toast_kinds() == EXPECTED_TOASTS,
 		"%s toast kinds with part \"%s\" and event \"%s\"; over 4 words %s; objectives over 5 %s; malformed UI rows %s"
 			% [Hud.toast_kinds(), longest_part, longest_event, long_toasts, long_objectives, bad_rows])
+
+
+func _check_toast_contrast() -> void:
+	var raw_rust := EventKinds.color("scrap_lost")
+	var raw_contrast := UiTokens.contrast(raw_rust, UiTokens.INK)
+	var low := []
+	for kind in EXPECTED_TOASTS:
+		var lifted := Hud.toast_color(EventKinds.color(kind))
+		var ratio := UiTokens.contrast(lifted, UiTokens.INK)
+		if ratio < Hud.TOAST_MIN_CONTRAST:
+			low.append("%s:%.2f" % [kind, ratio])
+	var kept := true
+	for tint in [Palette.SAND, Palette.ARC, Palette.AMBER, Palette.BRASS]:
+		kept = kept and Hud.toast_color(tint) == tint
+	_report("toast contrast", raw_contrast < 4.5 and low.is_empty() and kept,
+		"raw rust %.2f (<4.5); low lifted %s; bright tints preserved %s" % [raw_contrast, low, kept])
 
 
 func _check_prompt_parse() -> void:

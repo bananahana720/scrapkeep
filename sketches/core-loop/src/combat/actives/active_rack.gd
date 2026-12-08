@@ -52,6 +52,10 @@ func enabled() -> bool:
 	return ctx != null and ctx.tuning != null and ctx.tuning.option("actives") == "on"
 
 
+func ready() -> bool:
+	return enabled() and active_id != "" and charges > 0 and not locked() and winding <= 0.0
+
+
 func reset() -> void:
 	active_id = ""
 	charges = 0

@@ -6,6 +6,8 @@ const FieldTips := preload("res://src/ui/field_tips.gd")
 const FieldNotes := preload("res://src/ui/field_notes.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 const Palette := preload("res://src/core/palette.gd")
+const EventKinds := preload("res://src/core/event_kinds.gd")
+const Hud := preload("res://src/ui/hud.gd")
 
 # The first-meet tips (ui/field_tips.gd, HELP-REFRESH): each of grip, jam, cast, radio, stake,
 # companion, active and dunk toasts its words once on a fresh profile when first met, one tip per toast
@@ -36,14 +38,18 @@ class Post:
 		return global_position
 
 
-# A rack stand-in: the tip reads enabled() (the actives option) and active_id.
+# A rack stand-in: the tip reads ready().
 class Rack:
 	extends RefCounted
 	var active_id := ""
 	var on := true
+	var charges := 1
 
 	func enabled() -> bool:
 		return on
+
+	func ready() -> bool:
+		return on and active_id != "" and charges > 0
 
 
 var _game
@@ -324,6 +330,23 @@ func _run() -> void:
 	_report("a rack before a fight tells nothing", calm.count("active") == 0 and not tips.seen("active"), "pending %s" % [tips.pending])
 	rack.active_id = ""
 	_game.events.enemy_killed.emit("grunt", Vector3.ZERO, 1)
+	rack.active_id = "torch"
+	rack.charges = 0
+	_advance(3.0)
+	_report("an uncharged active tells nothing", not tips.seen("active") and not tips.pending.has("active") and tips.showing != "active",
+		"pending %s, showing %s" % [tips.pending, tips.showing])
+	_fight(true)
+	rack.charges = 1
+	_advance(0.2)
+	var active_queued: bool = tips.pending.has("active")
+	rack.charges = 0
+	_fight(false)
+	_advance(2.0)
+	_report("a queued active spent before calm drops its tip", active_queued and not tips.seen("active")
+		and not tips.pending.has("active") and tips.showing != "active",
+		"queued %s, pending %s, showing %s" % [active_queued, tips.pending, tips.showing])
+	rack.active_id = ""
+	rack.charges = 1
 	_tip("active", func(): rack.active_id = "torch")
 	_game.combat.actives = real_rack
 	_ultimate_tip()
@@ -425,3 +448,12 @@ func _ultimate_tip() -> void:
 	_report("the ultimate tip tells once", again.count("ultimate") == 0 and _prompts.count("tip_ultimate") == 1,
 		"frames %d, prompts %s" % [again.count("ultimate"), _prompts])
 	meter.spend()
+	_report("ultimate tip points to the aim ring", FieldTips.TIPS["ultimate"] == "Your ultimate is full. Press the key under the aim ring."
+		and not FieldTips.TIPS["ultimate"].contains("on the bar"), FieldTips.TIPS["ultimate"])
+	var rust := EventKinds.color("scrap_lost")
+	var shown := Hud.toast_color(rust)
+	_game.hud.toast("Chase your scrap", rust, "cross", 3)
+	var tints: Dictionary = _game.hud.toast_icon_tints()
+	_report("toast icon tints self_modulate without tinting its dark plate", tints["modulate"] == Color.WHITE
+		and tints["self_modulate"] == shown,
+		"tints %s, expected %s" % [tints, shown])

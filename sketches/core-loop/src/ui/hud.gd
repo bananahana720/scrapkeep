@@ -97,6 +97,7 @@ class CogChip extends Control:
 const TOAST_IN := 0.12
 const TOAST_OUT := 0.2
 const TOAST_HOLD := {3: 2.4, 2: 1.6}
+const TOAST_MIN_CONTRAST := 5.5
 const GLANCE_TOAST_COOL := 4.0
 const EVENT_LINE_CAP := 12.0
 const TOAST_FONT := {3: UiTokens.LABEL, 2: UiTokens.BODY}
@@ -1071,15 +1072,37 @@ func toast(text: String, color := Palette.SAND, shape := "diamond", priority := 
 	_show_toast(entry)
 
 
+static func toast_color(tint: Color) -> Color:
+	var base := Color(tint.r, tint.g, tint.b, 1.0)
+	if UiTokens.contrast(base, UiTokens.INK) >= TOAST_MIN_CONTRAST:
+		return tint
+	var lo := 0.0
+	var hi := 1.0
+	for _i in 10:
+		var mid := (lo + hi) * 0.5
+		if UiTokens.contrast(base.lerp(Palette.LEDGER_CREAM, mid), UiTokens.INK) >= TOAST_MIN_CONTRAST:
+			hi = mid
+		else:
+			lo = mid
+	var lifted := base.lerp(Palette.LEDGER_CREAM, hi)
+	return Color(lifted.r, lifted.g, lifted.b, tint.a)
+
+
 func _show_toast(entry: Dictionary) -> void:
 	_toast = entry
+	var shown_color := toast_color(entry["color"])
 	_toast_label.text = entry["text"]
-	_toast_label.add_theme_color_override("font_color", entry["color"])
+	_toast_label.add_theme_color_override("font_color", shown_color)
 	_toast_label.add_theme_font_size_override("font_size", TOAST_FONT.get(entry["priority"], TOAST_FONT[2]))
 	_toast_icon.texture = Icons.shape(entry["shape"])
-	_toast_icon.modulate = entry["color"]
+	_toast_icon.modulate = Color.WHITE
+	_toast_icon.self_modulate = shown_color
 	_toast_row.visible = true
 	_toast_row.modulate.a = 0.0
+
+
+func toast_icon_tints() -> Dictionary:
+	return {"modulate": _toast_icon.modulate, "self_modulate": _toast_icon.self_modulate}
 
 
 static func companion_state_of(doc: Dictionary) -> String:
@@ -1508,7 +1531,7 @@ func _held_detour(running: bool) -> Dictionary:
 	if running or (_done.showing() and _done.words == _detour_done.words):
 		return {}
 	var row := _site_row(_detour_site, -1, _detour_done.words) if is_instance_valid(_detour_site) else {"what": "", "icon": "", "words": _detour_done.words, "color": Color.WHITE, "distance": -1}
-	row["color"] = EventKinds.color("activity_done") if _detour_done.won else Palette.RUST
+	row["color"] = EventKinds.color("activity_done") if _detour_done.won else toast_color(Palette.RUST)
 	row["done"] = "won" if _detour_done.won else "lost"
 	return row
 
@@ -1527,7 +1550,7 @@ func plate_shown(reading := {}) -> Dictionary:
 		reading = objective_reading()
 	if not _done.showing() or reading["id"] == "":
 		return reading
-	return {"id": reading["id"], "icon": "", "words": _done.words, "color": EventKinds.color("activity_done") if _done.won else Palette.RUST,
+	return {"id": reading["id"], "icon": "", "words": _done.words, "color": EventKinds.color("activity_done") if _done.won else toast_color(Palette.RUST),
 		"progress": -1.0, "distance": -1, "step": 0, "done": "won" if _done.won else "lost"}
 
 
