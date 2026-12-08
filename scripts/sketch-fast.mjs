@@ -747,6 +747,13 @@ async function placeholderRowsAsync(sketchDir) {
   }
 }
 
+export async function placeholderGrowthAsync(readHeadRows, readBaseRows) {
+  const headRows = await readHeadRows();
+  if (headRows.every((row) => (row.count ?? 1) <= 0)) return [];
+  const baseRows = await readBaseRows();
+  return placeholderIncrease(baseRows, headRows);
+}
+
 export function seedBaseGodot(headSketchDir, baseSketchDir, platform = process.platform) {
   const src = path.join(headSketchDir, ".godot");
   const dst = path.join(baseSketchDir, ".godot");
@@ -1409,10 +1416,7 @@ async function main() {
         isPrimaryShard,
       });
     }
-    const baseSketchForPlaceholders =
-      changed.godot.length > 0 && (!options.ciGodotOnly || isPrimaryShard)
-        ? path.join(baseDir(), SKETCH)
-        : null;
+    const checkPlaceholders = changed.godot.length > 0 && (!options.ciGodotOnly || isPrimaryShard);
     [lint, placeholderPair, docs, node] = await Promise.all([
       options.ciGodotOnly
         ? Promise.resolve(null)
@@ -1421,11 +1425,11 @@ async function main() {
             "--sketch",
             "core-loop",
           ]),
-      baseSketchForPlaceholders
-        ? Promise.all([
-            placeholderRowsAsync(baseSketchForPlaceholders),
-            placeholderRowsAsync(sketchDir),
-          ])
+      checkPlaceholders
+        ? placeholderGrowthAsync(
+            () => placeholderRowsAsync(sketchDir),
+            () => placeholderRowsAsync(path.join(baseDir(), SKETCH)),
+          )
         : Promise.resolve(null),
       !options.ciGodotOnly && changed.docs.length > 0
         ? spawnText(process.execPath, [path.join(root, "scripts", "check-docs.mjs")])
@@ -1443,7 +1447,7 @@ async function main() {
     finish();
   }
   if (placeholderPair) {
-    const grew = placeholderIncrease(placeholderPair[0], placeholderPair[1]);
+    const grew = placeholderPair;
     if (
       !stage("placeholders no higher than base", grew.length === 0, {
         note: grew.length ? grew.slice(0, 5).join("; ") : "no group grew",
