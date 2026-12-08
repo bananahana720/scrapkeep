@@ -70,15 +70,6 @@ const bounds = () => ({
   min: [Infinity, Infinity, Infinity],
   max: [-Infinity, -Infinity, -Infinity],
 });
-function extend(box, p) {
-  check(p.every(Number.isFinite), "Non-finite position or transformed bounds");
-  for (let i = 0; i < 3; i++) {
-    box.min[i] = Math.min(box.min[i], p[i]);
-    box.max[i] = Math.max(box.max[i], p[i]);
-  }
-}
-const point = (m, p) =>
-  [0, 1, 2].map((i) => m[i] * p[0] + m[i + 4] * p[1] + m[i + 8] * p[2] + m[i + 12]);
 const irrelevant = new Set([
   "KHR_materials_unlit",
   "KHR_materials_clearcoat",
@@ -283,6 +274,8 @@ export function inspectGlb(bytes, selection = {}) {
     return {
       ...a,
       width,
+      compSize: c[0],
+      elementBytes: c[0] * width,
       stride,
       offset: (v.byteOffset ?? 0) + offset,
       read: (i, j = 0) => bin[c[1]]((v.byteOffset ?? 0) + offset + i * stride + j * c[0]),
@@ -347,25 +340,73 @@ export function inspectGlb(bytes, selection = {}) {
         );
         count = index.count;
         const restartIndex = { 5121: 255, 5123: 65535, 5125: 4294967295 }[index.componentType];
-        for (let i = 0; i < count; i++) {
-          const value = index.read(i);
-          check(value !== restartIndex, "Reserved primitive-restart index value");
-          check(value < pos.count, "Index value outside POSITION range");
+        const idxOff = index.offset;
+        if (index.componentType === 5121) {
+          for (let i = 0; i < count; i++) {
+            const value = bin[idxOff + i];
+            check(value !== restartIndex, "Reserved primitive-restart index value");
+            check(value < pos.count, "Index value outside POSITION range");
+          }
+        } else if (index.componentType === 5123) {
+          for (let i = 0; i < count; i++) {
+            const value = bin.readUInt16LE(idxOff + i * 2);
+            check(value !== restartIndex, "Reserved primitive-restart index value");
+            check(value < pos.count, "Index value outside POSITION range");
+          }
+        } else {
+          for (let i = 0; i < count; i++) {
+            const value = bin.readUInt32LE(idxOff + i * 4);
+            check(value !== restartIndex, "Reserved primitive-restart index value");
+            check(value < pos.count, "Index value outside POSITION range");
+          }
         }
       }
       check(count % 3 === 0, "TRIANGLES element count must be divisible by three");
-      for (let i = 0; i < pos.count; i++)
-        extend(box, [pos.read(i, 0), pos.read(i, 1), pos.read(i, 2)]);
+      const posOff = pos.offset;
+      const posStride = pos.stride;
+      for (let i = 0; i < pos.count; i++) {
+        const o = posOff + i * posStride;
+        const x = bin.readFloatLE(o);
+        const y = bin.readFloatLE(o + 4);
+        const z = bin.readFloatLE(o + 8);
+        check(
+          Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z),
+          "Non-finite position or transformed bounds",
+        );
+        if (x < box.min[0]) box.min[0] = x;
+        if (x > box.max[0]) box.max[0] = x;
+        if (y < box.min[1]) box.min[1] = y;
+        if (y > box.max[1]) box.max[1] = y;
+        if (z < box.min[2]) box.min[2] = z;
+        if (z > box.max[2]) box.max[2] = z;
+      }
       triangles += count / 3;
       vertices += pos.count;
       const accessorsOf = Object.values(p.attributes).map((a) => parsed[a]);
+      let keyBytes = 0;
+      for (const a of accessorsOf) keyBytes += a.elementBytes;
+      const keyBuf = Buffer.allocUnsafe(keyBytes);
       const seen = new Set();
-      for (let i = 0; i < pos.count; i++)
-        seen.add(
-          accessorsOf
-            .map((a) => Array.from({ length: a.width }, (_, j) => a.read(i, j)).join(","))
-            .join("|"),
-        );
+      for (let i = 0; i < pos.count; i++) {
+        let dst = 0;
+        for (let k = 0; k < accessorsOf.length; k++) {
+          const a = accessorsOf[k];
+          const src = a.offset + i * a.stride;
+          if (a.componentType === 5126) {
+            for (let j = 0; j < a.width; j++) {
+              let bits = bin.readUInt32LE(src + j * 4);
+              if (bits === 0x80000000) bits = 0;
+              else if ((bits & 0x7fffffff) > 0x7f800000) bits = 0x7fc00000;
+              keyBuf.writeUInt32LE(bits, dst);
+              dst += 4;
+            }
+          } else {
+            bin.copy(keyBuf, dst, src, src + a.elementBytes);
+            dst += a.elementBytes;
+          }
+        }
+        seen.add(keyBuf.toString("latin1"));
+      }
       welded += seen.size;
       return { pos, morph: !!p.targets?.length };
     });
@@ -457,9 +498,42 @@ export function inspectGlb(bytes, selection = {}) {
       else draws += mesh.primitives;
       instances++;
       unknownBounds ||= n.skin !== undefined || mesh.geometry.some((p) => p.morph);
-      for (const { pos } of mesh.geometry)
-        for (let i = 0; i < pos.count; i++)
-          extend(worldBounds, point(world(id), [pos.read(i, 0), pos.read(i, 1), pos.read(i, 2)]));
+      const m = world(id);
+      const m0 = m[0],
+        m1 = m[1],
+        m2 = m[2],
+        m4 = m[4],
+        m5 = m[5],
+        m6 = m[6],
+        m8 = m[8],
+        m9 = m[9],
+        m10 = m[10],
+        m12 = m[12],
+        m13 = m[13],
+        m14 = m[14];
+      for (const { pos } of mesh.geometry) {
+        const posOff = pos.offset;
+        const posStride = pos.stride;
+        for (let i = 0; i < pos.count; i++) {
+          const o = posOff + i * posStride;
+          const x = bin.readFloatLE(o);
+          const y = bin.readFloatLE(o + 4);
+          const z = bin.readFloatLE(o + 8);
+          const wx = m0 * x + m4 * y + m8 * z + m12;
+          const wy = m1 * x + m5 * y + m9 * z + m13;
+          const wz = m2 * x + m6 * y + m10 * z + m14;
+          check(
+            Number.isFinite(wx) && Number.isFinite(wy) && Number.isFinite(wz),
+            "Non-finite position or transformed bounds",
+          );
+          if (wx < worldBounds.min[0]) worldBounds.min[0] = wx;
+          if (wx > worldBounds.max[0]) worldBounds.max[0] = wx;
+          if (wy < worldBounds.min[1]) worldBounds.min[1] = wy;
+          if (wy > worldBounds.max[1]) worldBounds.max[1] = wy;
+          if (wz < worldBounds.min[2]) worldBounds.min[2] = wz;
+          if (wz > worldBounds.max[2]) worldBounds.max[2] = wz;
+        }
+      }
     }
     for (const child of n.children ?? []) collect(child);
   }
