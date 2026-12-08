@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -10,7 +11,8 @@ import { requireGodotBinary, resolveGodotBinary, scratchHomeEnv } from "./lib/go
 export const DEFAULT_SKETCH = "sketches/core-loop";
 const STAMP = "scrapkeep-import.json";
 const GODOT_ASSET_FILE =
-  /(?:^|\/)project\.godot$|\.(?:gd|tscn|tres|glb|png|ogg|wav|ttf|otf|gdshader|json|bin|import)$/i;
+  /(?:^|\/)project\.godot$|\.(?:gd|tscn|tres|glb|png|ogg|wav|ttf|otf|gdshader|json|bin|import|uid)$/i;
+const GD_CACHE_HEADER_RE = /^\s*(?:@tool\b|@abstract\b|@icon\b|class_name\b|extends\b)/;
 
 export function godotIdentity(godotBin = resolveGodotBinary()) {
   if (!godotBin || !existsSync(godotBin)) return null;
@@ -28,6 +30,57 @@ export function isUntrackedGodotAsset(porcelainLine) {
   return GODOT_ASSET_FILE.test(file);
 }
 
+export function extractGdImportHeaders(text) {
+  const headers = [];
+  const lines = text.split(/\r?\n/);
+  for (let i = 0; i < lines.length; i++) {
+    const trimmed = lines[i].trim();
+    if (!GD_CACHE_HEADER_RE.test(trimmed)) continue;
+    let entry = trimmed;
+    if (/^@icon\s*\(/.test(trimmed) && !trimmed.includes(")")) {
+      while (i + 1 < lines.length && !entry.includes(")")) {
+        i++;
+        entry += " " + lines[i].trim();
+      }
+    }
+    headers.push(entry);
+  }
+  return headers.join("\n");
+}
+
+export function computeImportDigest(root, sketch = DEFAULT_SKETCH) {
+  const listing = gitOptional(["ls-tree", "-r", "-z", "HEAD", "--", sketch], {
+    cwd: root,
+    trim: false,
+  });
+  if (!listing) return null;
+  const entries = listing.split("\0").filter(Boolean);
+  if (entries.length === 0) return null;
+  const hash = createHash("sha256");
+  hash.update("v1\0");
+  for (const entry of entries) {
+    const tab = entry.indexOf("\t");
+    if (tab < 0) return null;
+    const meta = entry.slice(0, tab).split(" ");
+    if (meta.length !== 3) return null;
+    const [mode, , oid] = meta;
+    const filePath = entry.slice(tab + 1);
+    if (filePath.toLowerCase().endsWith(".gd")) {
+      const fullPath = path.join(root, filePath);
+      let text;
+      try {
+        text = readFileSync(fullPath, "utf8");
+      } catch {
+        return null;
+      }
+      hash.update(`gd\0${mode}\0${filePath}\0${extractGdImportHeaders(text)}\0`);
+    } else {
+      hash.update(`blob\0${mode}\0${oid}\0${filePath}\0`);
+    }
+  }
+  return hash.digest("hex");
+}
+
 export function sketchState(root, sketch = DEFAULT_SKETCH) {
   const status = gitOptional(["status", "--porcelain", "--untracked-files=all", "--", sketch], {
     cwd: root,
@@ -43,6 +96,7 @@ export function sketchState(root, sketch = DEFAULT_SKETCH) {
   return {
     tree: gitOptional(["rev-parse", `HEAD:${sketch}`], { cwd: root }),
     head: gitOptional(["rev-parse", "HEAD"], { cwd: root }),
+    importDigest: computeImportDigest(root, sketch),
     dirty,
   };
 }
@@ -60,6 +114,7 @@ export function writeImportStamp(root, sketch = DEFAULT_SKETCH, nowOrOptions = n
   writeJsonAtomic(stampPath(root, sketch), {
     tree: state.tree,
     head: state.head,
+    ...(state.importDigest ? { importDigest: state.importDigest } : {}),
     dirty: state.dirty,
     ...(godot ? { godot } : {}),
     at: now.toISOString(),
@@ -89,7 +144,14 @@ export function checkImportStamp(root, sketch = DEFAULT_SKETCH, options = {}) {
     return { ok: false, reason: `${sketch}/.godot was imported with uncommitted sketch edits` };
   if (now.dirty)
     return { ok: false, reason: `${sketch} has uncommitted edits that no import stamp covers` };
-  if (stamp.tree !== now.tree)
+  const exactTree = stamp.tree === now.tree;
+  const matchingImportDigest =
+    !exactTree &&
+    typeof stamp.importDigest === "string" &&
+    stamp.importDigest.length > 0 &&
+    stamp.importDigest === now.importDigest &&
+    hasValidUidCache(root, sketch);
+  if (!exactTree && !matchingImportDigest)
     return {
       ok: false,
       reason: `${sketch}/.godot was imported at commit ${String(stamp.head).slice(0, 9)}, whose sketch differs from HEAD ${String(now.head).slice(0, 9)}`,
