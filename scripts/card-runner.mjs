@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -520,6 +520,17 @@ export function parseArgs(argv) {
 
 function main() {
   const options = parseArgs(process.argv.slice(2));
+  const missingFiles = [BACKLOG_FILE, STATE_FILE].filter((file) => !existsSync(file));
+  if (missingFiles.length > 0) {
+    const restore = missingFiles
+      .map((file) => `git show archive/pre-ablation-docs:${file}`)
+      .join(" and ");
+    process.stderr.write(
+      `card-runner: missing ${missingFiles.join(", ")}; restore with ${restore}\n`,
+    );
+    process.exitCode = 1;
+    return;
+  }
   const backlog = readFileSync(BACKLOG_FILE, "utf8");
   const state = readFileSync(STATE_FILE, "utf8");
   if (options.base === undefined && openStage(state) === "main") {

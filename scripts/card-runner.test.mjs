@@ -1,8 +1,14 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import {
   agentJson,
+  BACKLOG_FILE,
   BUDGETS,
   liveBoard,
   openStage,
@@ -13,8 +19,11 @@ import {
   render,
   reviewPrompt,
   reviewVerdict,
+  STATE_FILE,
   takenIds,
 } from "./card-runner.mjs";
+
+const SCRIPT_PATH = fileURLToPath(new URL("./card-runner.mjs", import.meta.url));
 
 const BACKLOG = `# Backlog
 
@@ -199,4 +208,50 @@ test("parseArgs rejects trailing value flags cleanly", () => {
     () => parseArgs(["--cards", "W1-115", "--cards-root"]),
     /--cards-root takes a value/,
   );
+});
+
+test("CLI exits 1 with archive/pre-ablation-docs guidance when pruned files are missing", () => {
+  const dir = mkdtempSync(path.join(tmpdir(), "card-runner-missing-"));
+  try {
+    const bothMissing = spawnSync(process.execPath, [SCRIPT_PATH, "--cards", "W1-07"], {
+      cwd: dir,
+      encoding: "utf8",
+    });
+    assert.equal(bothMissing.status, 1);
+    assert.equal(bothMissing.stdout, "");
+    assert.equal(bothMissing.stderr.trim().split("\n").length, 1);
+    assert.match(bothMissing.stderr, /git show archive\/pre-ablation-docs:BACKLOG\.md/);
+    assert.match(
+      bothMissing.stderr,
+      /git show archive\/pre-ablation-docs:project-guide\/handoff\/STATE\.md/,
+    );
+    assert.doesNotMatch(bothMissing.stderr, /ENOENT|Error:|^\s+at\s+/m);
+
+    writeFileSync(path.join(dir, BACKLOG_FILE), BACKLOG);
+    const stateMissing = spawnSync(process.execPath, [SCRIPT_PATH, "--cards", "W1-07"], {
+      cwd: dir,
+      encoding: "utf8",
+    });
+    assert.equal(stateMissing.status, 1);
+    assert.equal(stateMissing.stdout, "");
+    assert.equal(stateMissing.stderr.trim().split("\n").length, 1);
+    assert.match(
+      stateMissing.stderr,
+      /git show archive\/pre-ablation-docs:project-guide\/handoff\/STATE\.md/,
+    );
+    assert.doesNotMatch(stateMissing.stderr, /BACKLOG\.md/);
+    assert.doesNotMatch(stateMissing.stderr, /ENOENT|Error:|^\s+at\s+/m);
+
+    mkdirSync(path.join(dir, path.dirname(STATE_FILE)), { recursive: true });
+    writeFileSync(path.join(dir, STATE_FILE), STATE);
+    const bothPresent = spawnSync(process.execPath, [SCRIPT_PATH, "--cards", "W1-07"], {
+      cwd: dir,
+      encoding: "utf8",
+    });
+    assert.equal(bothPresent.status, 0);
+    assert.equal(bothPresent.stderr, "");
+    assert.match(bothPresent.stdout, /Dry run on stage\/alpha-w39/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
