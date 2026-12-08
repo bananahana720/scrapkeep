@@ -1389,6 +1389,7 @@ func _ball_readouts() -> Array[Rect2]:
 	var out: Array[Rect2] = []
 	for rect in prompt_rects.values():
 		out.append(rect)
+	out.append_array(first_steps.word_rects())
 	var ball := _ball_rect()
 	if not ball.has_area():
 		return out

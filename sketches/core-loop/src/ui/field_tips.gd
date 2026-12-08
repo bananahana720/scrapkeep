@@ -88,6 +88,8 @@ func _physics_process(delta: float) -> void:
 	var actives = combat.get("actives") if combat != null else null
 	if actives != null and not actives.ready():
 		pending.erase("active")
+		if showing == "active":
+			_dismiss_showing()
 	if actives != null and not picking and _fought and not seen("active") and actives.ready():
 		meet("active")
 	if abilities.casting != AbilityState.UNSTARTED:
@@ -95,7 +97,12 @@ func _physics_process(delta: float) -> void:
 	if fight_live(game.flow) or game.flow.calm():
 		_withdraw()
 		return
-	if not seen("ultimate") and AbilitySlots.ultimate_of(game)["state"] == AbilityState.READY:
+	var ult_ready: bool = AbilitySlots.ultimate_of(game)["state"] == AbilityState.READY
+	if not ult_ready:
+		pending.erase("ultimate")
+		if showing == "ultimate":
+			_dismiss_showing()
+	elif not seen("ultimate"):
 		meet("ultimate")
 	_step_showing(delta)
 	if showing == "" and not pending.is_empty() and hud.toast_texts().is_empty() and not game.opening.waits("tip") \
@@ -186,6 +193,15 @@ func _withdraw() -> void:
 		return
 	hud.drop_toast(TIPS[showing])
 	_release()
+
+
+func _dismiss_showing() -> void:
+	if showing == "":
+		return
+	hud.drop_toast(TIPS[showing])
+	showing = ""
+	_told = false
+	_shown_for = 0.0
 
 
 func _release() -> void:

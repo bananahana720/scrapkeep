@@ -345,6 +345,16 @@ func _run() -> void:
 	_report("a queued active spent before calm drops its tip", active_queued and not tips.seen("active")
 		and not tips.pending.has("active") and tips.showing != "active",
 		"queued %s, pending %s, showing %s" % [active_queued, tips.pending, tips.showing])
+	rack.active_id = "torch"
+	rack.charges = 1
+	_advance(0.1)
+	var active_up: bool = tips.showing == "active"
+	rack.charges = 0
+	_advance(0.5)
+	_report("spending an active takes its tip down unseen", active_up and tips.showing == ""
+		and not _game.hud.toast_texts().has(FieldTips.TIPS["active"]) and not tips.seen("active")
+		and not tips.pending.has("active"),
+		"was up %s, showing %s, pending %s, seen %s" % [active_up, tips.showing, tips.pending, tips.seen("active")])
 	rack.active_id = ""
 	rack.charges = 1
 	_tip("active", func(): rack.active_id = "torch")
@@ -438,6 +448,15 @@ func _ultimate_tip() -> void:
 	_report("a full meter in a fight tells nothing", in_fight.count("ultimate") == 0 and not tips.seen("ultimate")
 		and _prompts.count("tip_ultimate") == 0, "frames %d, prompts %s" % [in_fight.count("ultimate"), _prompts])
 	_fight(false)
+	_advance(0.1)
+	var ult_up: bool = tips.showing == "ultimate"
+	meter.spend()
+	_advance(0.5)
+	_report("spending the ultimate takes its tip down unseen", ult_up and tips.showing == ""
+		and not _game.hud.toast_texts().has(FieldTips.TIPS["ultimate"]) and not tips.seen("ultimate")
+		and not tips.pending.has("ultimate"),
+		"was up %s, showing %s, pending %s, seen %s" % [ult_up, tips.showing, tips.pending, tips.seen("ultimate")])
+	meter.value = meter.CAP
 	var calm := _advance(3.0)
 	_report("the meter full outside a fight tells the ultimate", calm.count("ultimate") > 0 and tips.seen("ultimate")
 		and _prompts.count("tip_ultimate") == 1, "frames %d, prompts %s" % [calm.count("ultimate"), _prompts])
