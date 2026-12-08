@@ -39,6 +39,7 @@ var _bump_wait := 0.0
 var _touching := {}
 var _met: Array = []
 var _told := {}
+var _held_landing: Node3D = null
 
 
 func setup(tuning_ref, state_ref) -> void:
@@ -76,6 +77,9 @@ func setup(tuning_ref, state_ref) -> void:
 func set_active(active: bool) -> void:
 	_active = active
 	_carve_s = 0.0
+	_held_landing = null
+	if not active:
+		_touching.clear()
 	freeze = not active
 	set_collision_layer_value(2, active)
 	_probe.enabled = active
@@ -96,6 +100,7 @@ func set_velocity_now(new_velocity: Vector3) -> void:
 func teleport(to: Vector3, new_velocity: Vector3) -> void:
 	teleporting.emit()
 	_carve_s = 0.0
+	_held_landing = null
 	new_velocity = _finite(new_velocity)
 	_pending_velocity = new_velocity
 	state.velocity = new_velocity
@@ -203,6 +208,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	if not body_state.linear_velocity.is_finite():
 		body_state.linear_velocity = Vector3.ZERO
 	_publish_kit(body_state)
+	_land_held(body_state)
 
 	if Augments.holding(kit):
 		_last_fall_speed = 0.0
@@ -290,8 +296,10 @@ func _publish_kit(body_state: PhysicsDirectBodyState3D) -> void:
 # PhysicsServer3D reports contacts and body_entered in worker-thread order; sort deterministically.
 func _note_enemies(body_state: PhysicsDirectBodyState3D) -> void:
 	var now := {}
+	var landing = Augments.landing_body(kit)
 	_met.clear()
 	_told.clear()
+	_held_landing = null
 	for i in body_state.get_contact_count():
 		var body = body_state.get_contact_collider_object(i)
 		if not (body is Node3D and body.is_in_group("enemy")) or now.has(body.get_instance_id()):
@@ -299,9 +307,24 @@ func _note_enemies(body_state: PhysicsDirectBodyState3D) -> void:
 		now[body.get_instance_id()] = true
 		if not _touching.has(body.get_instance_id()):
 			_met.append(body)
+		elif body == landing:
+			_held_landing = body
 	_touching = now
 	if _met.size() > 1:
-		_met.sort_custom(Contact.meets_first.bind(body_state.transform.origin, Augments.landing_body(kit)))
+		_met.sort_custom(Contact.meets_first.bind(body_state.transform.origin, landing))
+
+
+func _land_held(body_state: PhysicsDirectBodyState3D) -> void:
+	var enemy := _held_landing
+	_held_landing = null
+	if not _active or enemy == null or not is_instance_valid(enemy) or Augments.landing_body(kit) != enemy:
+		return
+	var id := enemy.get_instance_id()
+	if _told.has(id):
+		return
+	_remember(body_state.linear_velocity)
+	_told[id] = true
+	enemy_touched.emit(enemy, Contact.normal_between(body_state.transform.origin, enemy.global_position))
 
 
 func _on_body_entered(body: Node) -> void:

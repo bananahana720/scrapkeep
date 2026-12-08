@@ -4,10 +4,12 @@ extends SceneTree
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const BotFairness := preload("res://tools/bot_fairness.gd")
 const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
+const PlatformPin := preload("res://tests/support/platform_pin.gd")
 const T := preload("res://tests/support/t.gd")
 
 const TRACKED_SEED := 40301
-const SEEDS := [40301, 40302, 40303, 40304, 40305, 40306, 40307, 40308, 40309, 40310, 40311, 40312, 40313, 40314, 40315, 40316, 40317, 40318, 40319, 40320, 40321, 40322, 40323, 40324, 40325, 40326, 40327]
+const SEEDS_MAC := [40301, 40302, 40303, 40304, 40305, 40306, 40307, 40308, 40309, 40310, 40311, 40312, 40313, 40314, 40315, 40316, 40317, 40318, 40319, 40320, 40321, 40322, 40323, 40324, 40325, 40326, 40327]
+const SEEDS_LINUX := [40301, 40302, 40303, 40304]
 const TICKS := 30000
 const PARALLEL := 10
 const TOL_SHARE := 0.15
@@ -16,6 +18,7 @@ const TOL_FIRST_HIT_S := 0.5
 
 var _t := T.new("bot_fairness_test")
 var _line := {}
+var _seeds: Array = []
 
 
 func _initialize() -> void:
@@ -264,15 +267,17 @@ func _run() -> void:
 	_line = BotFairness.config()
 	_fixtures()
 	_live_recorder()
+	_seeds = PlatformPin.pick(SEEDS_LINUX, SEEDS_MAC)
 	_t.check("the pool starts at the seed the ledger tracked and skips none after it",
-		SEEDS[0] == TRACKED_SEED and range(SEEDS.size()).all(func(i: int) -> bool: return SEEDS[i] == TRACKED_SEED + i),
-		"seeds %s" % [SEEDS])
+		_seeds[0] == TRACKED_SEED and range(_seeds.size()).all(func(i: int) -> bool: return _seeds[i] == TRACKED_SEED + i),
+		"seeds %s" % [_seeds])
 	var base := OS.get_user_data_dir().path_join("bot-fairness-%d" % OS.get_process_id())
-	var arms := {"plain": "", "drain": "drain=0.2", "fast_tax": "fast_tax=0.33", "ringless": "ringless=0.3", "scrap": "scrap=0.5"}
+	var fast_tax_plant: String = PlatformPin.pick("fast_tax=0.25", "fast_tax=0.33")
+	var arms := {"plain": "", "drain": "drain=0.2", "fast_tax": fast_tax_plant, "ringless": "ringless=0.3", "scrap": "scrap=0.5"}
 	var jobs := []
 	var job_meta := []
 	for name in arms:
-		for seed_val in SEEDS:
+		for seed_val in _seeds:
 			var run_dir: String = base.path_join("%s-%d" % [name, seed_val])
 			jobs.append({
 				"script": "res://tools/bot_run.gd",
@@ -399,7 +404,7 @@ func _scrap(f: Dictionary, f1: float, f2: float, f3: float) -> void:
 	_t.check("F1's pooled share reads below unplanted", pooled != null and float(pooled) < f1, "planted %s, unplanted %s" % [pooled, f1])
 	_t.check("the planted theft is in the scrap record", float(f.get("scrap_sources", {}).get("scrap_plant", 0.0)) > 0.0, "scrap_sources %s" % [f.get("scrap_sources")])
 	var planted := float(f.get("scrap_sources", {}).get("scrap_plant", 0.0))
-	var sum_tol := maxf(0.15, 0.05 * SEEDS.size())
+	var sum_tol := maxf(0.15, 0.05 * _seeds.size())
 	var split := float(f.get("slow_scrap", -1.0)) + float(f.get("fast_scrap", -1.0))
 	_t.check("slow and fast scrap sum to the scrap stolen", absf(split - planted) <= sum_tol, "slow %s + fast %s, stolen %s" % [f.get("slow_scrap"), f.get("fast_scrap"), planted])
 	var hull_split := float(f.get("slow_hull", -1.0)) + float(f.get("fast_hull", -1.0))

@@ -63,9 +63,10 @@ import {
   testTimeoutMs,
 } from "./sketch-smoke.mjs";
 
-test("a bot head marker has its own timeout bounded at 1800 s", () => {
+test("a bot head marker has its own timeout bounded at 2400 s", () => {
   assert.equal(testTimeoutMs("# smoke: bots timeout=1500s\nextends SceneTree\n"), 1_500_000);
-  assert.equal(testTimeoutMs("# smoke: bots timeout=9999s\n"), 1_800_000);
+  assert.equal(testTimeoutMs("# smoke: bots timeout=2400s\n"), 2_400_000);
+  assert.equal(testTimeoutMs("# smoke: bots timeout=9999s\n"), 2_400_000);
   assert.equal(testTimeoutMs("# smoke: bots timeout=600s\n"), 600_000);
 });
 

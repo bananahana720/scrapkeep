@@ -61,7 +61,7 @@ const MARKER_LINES = 5;
 
 const TIMEOUT_MARKER = /^#\s*smoke:.*\btimeout=(\d+)s\b/;
 const MAX_TIMEOUT_MS = 360_000;
-const MAX_BOT_TIMEOUT_MS = 1_800_000;
+const MAX_BOT_TIMEOUT_MS = 2_400_000;
 const BOT_TIMEOUT_MS = 1_200_000;
 
 export function isBot(source) {

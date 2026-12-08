@@ -327,6 +327,8 @@ func _bot(stage: int, family: String, hang: float) -> void:
 		await _shrug(family, hoist)
 		await _rebite(family)
 	await _drop(family)
+	if family == "reactor":
+		await _held_contact_haul(family)
 	_source.hold = {}
 	_game.free()
 	_game = null
@@ -675,6 +677,32 @@ func _drop(family: String) -> void:
 	_report("%s: every hardpoint holds in the stagger" % family, latched and held, "latched %s, held %s (%s)" % [latched, held, _latch_note])
 	_report("%s: the drop finisher removes a chunk" % family, _smashed == 1 and left == chunks - 1,
 		"staggered %s, smashes %d, chunks %d to %d" % [_warden.staggered() if is_instance_valid(_warden) else false, _smashed, chunks, left])
+
+
+func _held_contact_haul(family: String) -> void:
+	var guard := 0
+	while is_instance_valid(_warden) and not _warden.staggered() and guard < 20:
+		_combat.strike(_warden, "ram", _matched_force())
+		await physics_frame
+		guard += 1
+	var chunks: int = _warden.chunks_left()
+	var touch_at: Vector3 = _warden.global_position + _out * (_warden.RADIUS + 0.45)
+	_player.reset_to(touch_at, -_out * 1.5)
+	await _frames(4)
+	_player.grapple_to(_warden.global_position, _out, _warden)
+	_smashed = 0
+	_ends.clear()
+	_line_hold({"brake_held": true})
+	for tick in _seconds(0.35):
+		await physics_frame
+		if _smashed > 0:
+			break
+	_source.hold = {}
+	await _frames(2)
+	var left: int = _warden.chunks_left() if is_instance_valid(_warden) else 0
+	_report("%s: a haul committed while already touching lands and removes a chunk" % family,
+		_smashed == 1 and left == chunks - 1,
+		"smashes %d, chunks %d to %d, ends %s" % [_smashed, chunks, left, _ends])
 
 
 func _matched_force() -> float:

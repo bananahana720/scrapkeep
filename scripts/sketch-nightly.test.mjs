@@ -69,7 +69,7 @@ test("nightly launches bot-tier tests with their smoke marker caps", async () =>
     "ordinary.gd": "extends SceneTree\n",
     "solo.gd": "# smoke: solo timeout=300s\n",
     "bots.gd": "# smoke: bots timeout=900s\n",
-    "bots_max.gd": "# smoke: bots timeout=2400s\n",
+    "bots_max.gd": "# smoke: bots timeout=3000s\n",
     "bots_default.gd": "# smoke: bots\n",
   };
   try {
@@ -103,7 +103,7 @@ test("nightly launches bot-tier tests with their smoke marker caps", async () =>
       "ordinary.gd": 180_000,
       "solo.gd": 300_000,
       "bots.gd": 900_000,
-      "bots_max.gd": 1_800_000,
+      "bots_max.gd": 2_400_000,
       "bots_default.gd": 1_200_000,
     });
   } finally {

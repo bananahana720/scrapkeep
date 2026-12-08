@@ -27,6 +27,7 @@ var _driver
 var _seconds := 0.0
 var _done := false
 var _broke := false
+var _island_gates_seen := false
 var _scrap_serial := 0
 var _counter_serial := 0
 
@@ -62,6 +63,8 @@ func _physics_process(delta: float) -> bool:
 	_seconds += delta
 	var over: bool = _driver.tick(delta)
 	_broke = _broke or _driver.warden_broken()
+	if _broke and _driver.island_gates_active():
+		_island_gates_seen = true
 	if over or _game.flow.state_name() == "launch" or _game.run.stage > JUMP_STAGE:
 		_finish()
 	return false
@@ -88,6 +91,7 @@ func _finish() -> void:
 		% [_seconds, state, _game.run.stage, _driver.outcome, _driver._goal, ball.x, ball.y, ball.z]
 	print("gate taken at stage time %.2f s" % _seconds if state == "launch" or _game.run.stage > JUMP_STAGE else "no gate: " + detail)
 	_t.check("Warden broken", _broke, detail)
+	_t.check("Highdraft island gates detected", _island_gates_seen, detail)
 	_t.check("a gate taken within the %d s stage limit" % int(BotDriver.STAGE_LIMIT),
 		state == "launch" or _game.run.stage > JUMP_STAGE, detail)
 	_t.check("no stall", _driver.outcome != "stalled", detail)

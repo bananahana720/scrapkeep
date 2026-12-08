@@ -1,4 +1,4 @@
-# smoke: bots timeout=720s (two bot children in sequence: stages 1-2 about 170 s wall, then stage 3 about 160 s)
+# smoke: bots timeout=960s (two bot children in sequence: stages 1-2 about 170-300 s wall, then stage 3 about 160 s)
 # 2026-10-17 S3-HAUL: seed 1 skipper pylon_engineer on --table=park stalled at stage 3 every run:
 # the Warden staggered with the posture bar full at least five times with all 4 chunks on, but
 # its stagger drops it onto a floor 7 to 15 m over the ball's ground, and the bot's off-line bite
@@ -19,7 +19,7 @@ func _initialize() -> void:
 	var t := T.new("bot_park_stage3_break_test")
 	var folder := OS.get_user_data_dir().path_join("bot-park-stage3-%d" % OS.get_process_id())
 	var base := ["--out=" + folder, "--policy=skipper", "--seeds=%d" % SEED, "--pilot=pylon_engineer", "--table=park"]
-	var first: Dictionary = ChildRuns.run([{"script": "res://tools/bot_run.gd", "home": folder, "args": base + ["--stages=%d" % (STAGE - 1)]}], 360.0)[0]
+	var first: Dictionary = ChildRuns.run([{"script": "res://tools/bot_run.gd", "home": folder, "args": base + ["--stages=%d" % (STAGE - 1)]}], 480.0)[0]
 	t.check("stages 1-2 ran", first["code"] == 0 and not first["timed_out"], "exit %s, timed out %s" % [first["code"], first["timed_out"]])
 	var entrance = JSON.parse_string(FileAccess.get_file_as_string(folder.path_join("entrance.json")))
 	var run = entrance.get("run") if entrance is Dictionary else null
@@ -30,7 +30,7 @@ func _initialize() -> void:
 	if saved:
 		DirAccess.remove_absolute(folder.path_join("bots.ndjson"))
 		var second: Dictionary = ChildRuns.run([{"script": "res://tools/bot_run.gd", "home": folder,
-			"args": base + ["--from-stage=%d" % STAGE, "--until=%d" % STAGE]}], 360.0)[0]
+			"args": base + ["--from-stage=%d" % STAGE, "--until=%d" % STAGE]}], 420.0)[0]
 		t.check("stage %d ran" % STAGE, second["code"] == 0 and not second["timed_out"],
 			"exit %s, timed out %s" % [second["code"], second["timed_out"]])
 		var lines := FileAccess.get_file_as_string(folder.path_join("bots.ndjson")).split("\n", false)

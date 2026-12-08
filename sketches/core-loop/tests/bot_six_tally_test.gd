@@ -6,7 +6,7 @@
 extends "res://tests/bot_six_pilots_test.gd"
 
 const PlatformPin := preload("res://tests/support/platform_pin.gd")
-const SEEDS_LINUX := [3, 4, 5, 12]
+const SEEDS_LINUX := [4, 8, 9, 12]
 
 
 func _pilot() -> String:

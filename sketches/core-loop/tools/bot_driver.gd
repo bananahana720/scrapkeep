@@ -3945,10 +3945,14 @@ func _on_offers(offers: Array) -> void:
 	_gate_on_top = false
 	_gate_falls = 0
 	var map = game.ctx.terrain.map_for(game.run.stage)
-	_island_gates = map != null and (map.has_method("_islands") or game.run.stage == 6)
+	_island_gates = map != null and (map.has_method("islands") or game.run.stage == 6)
 	if _island_gates:
 		_fight_climb.clear()
 		_fight_climb_clock = 0.0
+
+
+func island_gates_active() -> bool:
+	return _island_gates
 
 
 func _choose_gate(offers: Array) -> int:

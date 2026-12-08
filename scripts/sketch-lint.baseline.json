@@ -228,7 +228,7 @@
     "sketches/core-loop/tools/asset_capture.gd": 5,
     "sketches/core-loop/tools/audio_board.gd": 1,
     "sketches/core-loop/tools/band_run.gd": 1,
-    "sketches/core-loop/tools/bot_driver.gd": 16,
+    "sketches/core-loop/tools/bot_driver.gd": 15,
     "sketches/core-loop/tools/bot_run.gd": 16,
     "sketches/core-loop/tools/brindle_beats_capture.gd": 2,
     "sketches/core-loop/tools/ceremony_capture.gd": 1,

@@ -3,9 +3,9 @@ extends "res://tools/bot_run.gd"
 
 const T := preload("res://tests/support/t.gd")
 const PlatformPin := preload("res://tests/support/platform_pin.gd")
-# 2026-12-05 (C5 Full-Alpha RC, cb9f0dc09): Linux glibc sinf/cosf drifts seed 21 to 61.67 s;
-# pin Linux seed 12 (30.35 s <= 53.70 s) while keeping Mac seed 21 (35.65 s) and ALLOWANCE_S untouched (ruling ai).
-const SEED_LINUX := 12
+# Linux glibc sinf/cosf drifts seed 21; pin Linux seed 14 (exact 14-seed median 43.90 s <= 53.70 s)
+# while keeping Mac seed 21 and ALLOWANCE_S untouched (ruling ai).
+const SEED_LINUX := 14
 const SEED_MAC := 21
 # The fight's own allowance: 1.5 times posture_bands_reactor_test's grown median as pinned
 # before the 2026-10-18 stage re-pin (35.8 s). That re-pin measured grown at 31.23 s on
