@@ -5,11 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import "./lib/cli.test.mjs";
 import { git } from "./lib/git.mjs";
-import "./lib/game-defs.test.mjs";
-import "./lib/git.test.mjs";
-import "./lib/walk.test.mjs";
 import {
   BASELINE_RULES,
   FAULT_SWITCHES,
@@ -868,6 +864,11 @@ const sketchDir = path.join(
   "sketches",
   "core-loop",
 );
+let cachedCoreLoopFindings = null;
+function coreLoopFindings() {
+  if (!cachedCoreLoopFindings) cachedCoreLoopFindings = lintSketch("core-loop");
+  return cachedCoreLoopFindings;
+}
 const realNames = readFileSync(path.join(sketchDir, "design-v3", "NAMES.md"), "utf8");
 const wordCtx = {
   bans: parseNames(realNames),
@@ -1097,7 +1098,7 @@ test("L14 passes the checked-out core-loop src tree against baseline and parses 
     readFileSync(new URL("./sketch-lint.baseline.json", import.meta.url), "utf8"),
   );
   assert.ok(baseline.L14.length > 0);
-  const raw = lintSketch("core-loop").filter((item) => item.rule === "L14" || item.rule === "L21");
+  const raw = coreLoopFindings().filter((item) => item.rule === "L14" || item.rule === "L21");
   assert.deepEqual(
     applyBaseline(raw, { L14: baseline.L14, L21: baseline.L21 }, () => true),
     [],
@@ -1449,7 +1450,7 @@ test("L14 covers tools/ and tests/support/ libraries preloaded by tests (clean, 
       `expected _reset() to reset ${rel}`,
     );
   }
-  const raw = lintSketch("core-loop").filter((item) => item.rule === "L14");
+  const raw = coreLoopFindings().filter((item) => item.rule === "L14");
   const toolOrSupport = raw
     .map((item) => item.key)
     .filter(
@@ -1467,7 +1468,7 @@ test("L15 passes the checked-out core-loop tests tree against baseline and block
   );
   assert.ok(Object.keys(baseline.L15).length > 0);
   assert.equal(baseline.L15["sketches/core-loop/tests/find_in_fight_test.gd"], 1);
-  const raw = lintSketch("core-loop").filter((item) => item.rule === "L15");
+  const raw = coreLoopFindings().filter((item) => item.rule === "L15");
   assert.deepEqual(
     applyBaseline(raw, { L15: baseline.L15 }, () => true),
     [],
@@ -1924,7 +1925,7 @@ test("L20 passes the checked-out tree against its list, which the write command 
     "ui",
     "world",
   ]);
-  const raw = lintSketch("core-loop").filter((item) => item.rule === "L20");
+  const raw = coreLoopFindings().filter((item) => item.rule === "L20");
   assert.ok(raw.length > 0);
   assert.deepEqual(baselineFrom(raw).L20, baseline.L20);
   assert.deepEqual(
@@ -2064,7 +2065,7 @@ test("L23 passes the checked-out tree against its list, which holds the two core
   const baseline = JSON.parse(
     readFileSync(new URL("./sketch-lint.baseline.json", import.meta.url), "utf8"),
   );
-  const raw = lintSketch("core-loop").filter((item) => item.rule === "L23");
+  const raw = coreLoopFindings().filter((item) => item.rule === "L23");
   assert.deepEqual(baselineFrom(raw).L23, [`${l23Core}/beacon.gd`, `${l23Core}/word_budget.gd`]);
   assert.deepEqual(baseline.L23, baselineFrom(raw).L23);
   assert.deepEqual(
@@ -2106,7 +2107,7 @@ test("L17 flags hardcoded /home/andrew paths in scripts and passes HOME-based pa
   );
   assert.match(hits[0].message, /hardcoded \/home\/andrew path/);
 
-  const realL17 = lintSketch("core-loop").filter((item) => item.rule === "L17");
+  const realL17 = coreLoopFindings().filter((item) => item.rule === "L17");
   assert.deepEqual(realL17, []);
 });
 
@@ -2966,9 +2967,9 @@ test("L19 passes the checked-out core-loop tests against its list, and its list 
   const baseline = JSON.parse(
     readFileSync(new URL("./sketch-lint.baseline.json", import.meta.url), "utf8"),
   );
-  const raw = lintSketch("core-loop").filter((item) => item.rule === "L19");
+  const raw = coreLoopFindings().filter((item) => item.rule === "L19");
   assert.ok(raw.length > 0);
-  const strict = lintSketch("core-loop").filter((item) => item.rule === "L22");
+  const strict = coreLoopFindings().filter((item) => item.rule === "L22");
   assert.deepEqual(
     applyBaseline([...raw, ...strict], { L19: baseline.L19, L22: baseline.L22 }, () => true),
     [],
