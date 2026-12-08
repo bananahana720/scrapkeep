@@ -515,7 +515,16 @@ test("denies pkill -f and hooks.json matcher includes read/search tools", () => 
 
   const hooksCfg = JSON.parse(readFileSync(path.join(root, ".agents/hooks.json"), "utf8"));
   const matcher = hooksCfg["scrapkeep-safety-gate"].PreToolUse[0].matcher;
-  for (const tool of ["read_file", "view_file", "grep_search", "find_by_name", "list_dir", "Read", "Grep", "Glob"]) {
+  for (const tool of [
+    "read_file",
+    "view_file",
+    "grep_search",
+    "find_by_name",
+    "list_dir",
+    "Read",
+    "Grep",
+    "Glob",
+  ]) {
     assert.ok(matcher.split("|").includes(tool), `Expected hooks.json matcher to include ${tool}`);
   }
 });

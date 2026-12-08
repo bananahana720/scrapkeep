@@ -3,7 +3,7 @@ import path from "node:path";
 import { walkEntries } from "./lib/fs-walk.mjs";
 
 export const ARCH_LIST_RULES = ["L11a"];
-export const ARCH_COUNT_RULES = ["L11b", "L12"];
+export const ARCH_COUNT_RULES = ["L11b", "L12", "L25"];
 
 export const GODOT_VIRTUALS = new Set([
   "_init",
@@ -427,11 +427,16 @@ const DOT_PRIVATE_RE = /([A-Za-z_][A-Za-z0-9_]*|\)|\]|\})\s*\.\s*(_[A-Za-z][A-Za
 const REFLECT_PRIVATE_RE =
   /([A-Za-z_][A-Za-z0-9_]*|\)|\]|\})\s*\.\s*(get|set|call|call_deferred|has_method)\s*\(\s*["'](_[A-Za-z][A-Za-z0-9_]*)["']/g;
 
-export function lintL12File(filePath, text) {
+function lintPrivateReachIn(filePath, text, rule) {
   if (!text.includes("_")) return [];
   const ownPrivates = collectOwnPrivateMembers(text);
   const findings = [];
   const lines = text.split("\n");
+  const scopePrefix = rule === "L25" ? "test " : "";
+  const fixAdvice =
+    rule === "L25"
+      ? "assert via public API instead"
+      : "add a narrow public method on the owning module";
 
   for (let index = 0; index < lines.length; index += 1) {
     const rawLine = lines[index];
@@ -451,10 +456,10 @@ export function lintL12File(filePath, text) {
           receiver === ")" || receiver === "]" || receiver === "}" ? `...${receiver}` : receiver;
         findings.push(
           finding(
-            "L12",
+            rule,
             filePath,
             lineNumber,
-            `cross-file private reach-in (${label}.${member}); add a narrow public method on the owning module`,
+            `${scopePrefix}cross-file private reach-in (${label}.${member}); ${fixAdvice}`,
           ),
         );
       }
@@ -471,16 +476,24 @@ export function lintL12File(filePath, text) {
           receiver === ")" || receiver === "]" || receiver === "}" ? `...${receiver}` : receiver;
         findings.push(
           finding(
-            "L12",
+            rule,
             filePath,
             lineNumber,
-            `cross-file reflected private reach-in (${label}.${method}("${member}")); add a narrow public method on the owning module`,
+            `${scopePrefix}cross-file reflected private reach-in (${label}.${method}("${member}")); ${fixAdvice}`,
           ),
         );
       }
     }
   }
   return findings;
+}
+
+export function lintL12File(filePath, text) {
+  return lintPrivateReachIn(filePath, text, "L12");
+}
+
+export function lintL25File(filePath, text) {
+  return lintPrivateReachIn(filePath, text, "L25");
 }
 
 export function lintArch({ sketchDir, prefix = "sketches/core-loop", preloadedFiles = null }) {

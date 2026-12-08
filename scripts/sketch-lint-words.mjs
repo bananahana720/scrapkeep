@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { globToRegExp, walkFiles } from "./lib/fs-walk.mjs";
 
-export const WORD_RULES = ["W1", "W2", "W4", "W6", "W7", "S8"];
+export const WORD_RULES = ["W1", "W2", "W4", "W6", "W7", "W8", "S8"];
 
 export const SOURCES = [
   {
@@ -443,6 +443,76 @@ export function lintS8Text(file, line, value) {
     : [];
 }
 
+const overtimeWord = /\bovertime\b/i;
+
+export function lintW8(file, text) {
+  const { tokens, masked } = tokenize(text);
+  const findings = [];
+  const blockRe = /^const\s+(?:SEEDS|WORLD_SEEDS)\b[^\n]*\{/gm;
+  for (const blockMatch of masked.matchAll(blockRe)) {
+    const outerOpen = blockMatch.index + blockMatch[0].lastIndexOf("{");
+    let depth = 0;
+    let outerClose = masked.length;
+    for (let i = outerOpen; i < masked.length; i++) {
+      if (masked[i] === "{") depth++;
+      else if (masked[i] === "}") {
+        depth--;
+        if (depth === 0) {
+          outerClose = i;
+          break;
+        }
+      }
+    }
+    let pos = outerOpen + 1;
+    while (pos < outerClose) {
+      const rowOpen = masked.indexOf("{", pos);
+      if (rowOpen < 0 || rowOpen >= outerClose) break;
+      let rowDepth = 0;
+      let rowClose = outerClose;
+      for (let i = rowOpen; i < outerClose; i++) {
+        if (masked[i] === "{") rowDepth++;
+        else if (masked[i] === "}") {
+          rowDepth--;
+          if (rowDepth === 0) {
+            rowClose = i;
+            break;
+          }
+        }
+      }
+      const rowTokens = tokens.filter((t) => t.start > rowOpen && t.end <= rowClose);
+      let kind = "";
+      const copyFields = [];
+      for (let j = 0; j < rowTokens.length - 1; j++) {
+        const keyTok = rowTokens[j];
+        const valTok = rowTokens[j + 1];
+        if (keyTok.kind !== "string" || valTok.kind !== "string") continue;
+        if (!/^\s*:\s*$/.test(masked.slice(keyTok.end, valTok.start))) continue;
+        if (keyTok.value === "kind") kind = valTok.value;
+        else if (keyTok.value === "name" || keyTok.value === "text") {
+          copyFields.push({ field: keyTok.value, token: valTok });
+        }
+      }
+      if (kind === "run_modifier") {
+        for (const { field, token } of copyFields) {
+          if (overtimeWord.test(token.value)) {
+            findings.push(
+              finding(
+                "W8",
+                file,
+                token.line,
+                token.value,
+                `run_modifier ${field} collides with "Overtime" copy; pick a distinct player-facing modifier name/line`,
+              ),
+            );
+          }
+        }
+      }
+      pos = rowClose + 1;
+    }
+  }
+  return findings;
+}
+
 export function lintFile(file, text, source, { bans, keys }) {
   const strings = source.read === "ui" ? readUi(text) : readRows(text, source);
   const findings = [];
@@ -488,14 +558,13 @@ export function lintWords({
     }
     let count = 0;
     for (const rel of matched) {
-      const result = lintFile(
-        `${prefix}/${rel}`,
-        readFileSync(path.join(sketchDir, rel), "utf8"),
-        source,
-        { bans, keys },
-      );
+      const fileText = readFileSync(path.join(sketchDir, rel), "utf8");
+      const result = lintFile(`${prefix}/${rel}`, fileText, source, { bans, keys });
       count += result.read;
       findings.push(...result.findings);
+      if (rel === "src/core/shift_board.gd") {
+        findings.push(...lintW8(`${prefix}/${rel}`, fileText));
+      }
     }
     read.push({
       source: `${source.path} ${source.read}${source.voice ? " voice" : ""}${source.fields?.length ? ` ${source.fields.join(",")}` : ""}`,

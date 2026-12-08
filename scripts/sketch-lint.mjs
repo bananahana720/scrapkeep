@@ -8,9 +8,10 @@ import {
   ARCH_LIST_RULES,
   isSccSubsetOfAny,
   lintArch,
+  lintL25File,
   stripGdLineComment,
 } from "./sketch-lint-arch.mjs";
-export { stripGdLineComment };
+export { lintL25File, stripGdLineComment };
 import { WORD_RULES, lintWords } from "./sketch-lint-words.mjs";
 
 const root = REPO_ROOT;
@@ -18,7 +19,7 @@ const BASELINE_FILE = path.join(root, "scripts", "sketch-lint.baseline.json");
 const NAMES_DATA_FILE = path.join(root, "scripts", "sketch-lint-names.json");
 const BASELINED_RULES = ["L1", "L2", "L3", "L4"];
 const LIST_BASELINED_RULES = [...BASELINED_RULES, ...ARCH_LIST_RULES];
-const COUNT_BASELINED_RULES = [...WORD_RULES, ...ARCH_COUNT_RULES, "L18", "L19", "L20"];
+const COUNT_BASELINED_RULES = [...WORD_RULES, ...ARCH_COUNT_RULES, "L18", "L19", "L20", "L26"];
 const MAX_QUARANTINE = 0;
 const QUARANTINE_HEADER = "test\towner\treason\tadded\tdeadline";
 const TEST_FOLDERS = new Set(["unit", "support", "doubles", "fixtures", "trees", "workshop"]);
@@ -1549,12 +1550,10 @@ export function lintL20(file, rel, text) {
       const params = fnMatch[2].trim();
       const untypedParam =
         params.length > 0 &&
-        params
-          .split(",")
-          .some((part) => {
-            const p = part.trim();
-            return p.length > 0 && !p.includes(":");
-          });
+        params.split(",").some((part) => {
+          const p = part.trim();
+          return p.length > 0 && !p.includes(":");
+        });
       if (!fnMatch[3] || untypedParam) {
         results.push(
           finding(
@@ -1579,12 +1578,7 @@ export function lintL21(sketchDir, relative, presets = ["Linux x64", "Linux x64 
     const { problems } = checkPreset({ sketch: sketchDir, presetText, presetName });
     for (const problem of problems) {
       results.push(
-        finding(
-          "L21",
-          `${relative}/export_presets.cfg`,
-          1,
-          `[${presetName}] ${problem}`,
-        ),
+        finding("L21", `${relative}/export_presets.cfg`, 1, `[${presetName}] ${problem}`),
       );
     }
   }
@@ -1671,6 +1665,26 @@ export function lintL24(file, text) {
   return results;
 }
 
+const testSubclassesTest = /^\s*extends\s+["']res:\/\/tests\/[^"']+_test\.gd["']/;
+const testAssertionOrVerdict =
+  /\b(?:assert\s*\(|\.(?:check|eq|near|ne|gt|lt|ge|le|ok|fail|verdict|expect|assert_\w+)\s*\(|_report\s*\(|push_error\s*\(|quit\s*\(\s*(?:1\b|_?failures\b|errors\.size\s*\(|verdict\b|code\b|exit_code\b|rc\b|status\b|0\s+if\b|1\s+if\b))/;
+
+export function lintL26(file, text) {
+  if (!file.endsWith("_test.gd")) return [];
+  for (const line of codeLines(text)) {
+    const code = stripGdLineComment(line.raw);
+    if (testSubclassesTest.test(code) || testAssertionOrVerdict.test(code)) return [];
+  }
+  return [
+    finding(
+      "L26",
+      file,
+      1,
+      "test script has no assertion or verdict call; add real assertions (_t.check/_t.eq/assert/verdict) so faults cannot pass silently",
+    ),
+  ];
+}
+
 function sources(directory, extensions) {
   return walkEntries(directory)
     .filter((entry) => !entry.dir && extensions.has(path.extname(entry.rel)))
@@ -1695,6 +1709,8 @@ export function lintSketch(sketch) {
       findings.push(...lintL16(file.path, file.text));
       findings.push(...lintL17(file.path, file.text));
       findings.push(...lintL23(file.path, file.text));
+      findings.push(...lintL25File(file.path, file.text));
+      findings.push(...lintL26(file.path, file.text));
     }
   }
   const lit = new Set();

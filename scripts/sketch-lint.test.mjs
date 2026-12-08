@@ -38,6 +38,7 @@ import {
   lintL22,
   lintL23,
   lintL24,
+  lintL26,
   lintSketch,
   parseBatchDriverRefs,
   parseBatchDriverVars,
@@ -51,6 +52,7 @@ import {
   lintL11a,
   lintL11b,
   lintL12File,
+  lintL25File,
 } from "./sketch-lint-arch.mjs";
 import {
   SOURCES,
@@ -58,6 +60,7 @@ import {
   lintS8,
   lintS8Text,
   lintString,
+  lintW8,
   lintWords,
   parseBoundKeys,
   parseNames,
@@ -667,12 +670,15 @@ test("the baseline silences listed offenders and shrinks only", () => {
     W4: {},
     W6: {},
     W7: {},
+    W8: {},
     S8: {},
     L11b: {},
     L12: {},
+    L25: {},
     L18: {},
     L19: {},
     L20: {},
+    L26: {},
   });
 });
 
@@ -1536,10 +1542,7 @@ test("L20: enforces strict static typing on worker-shared audio/math files", () 
     lintL20("sketches/core-loop/src/presentation/harmony.gd", "src/presentation/harmony.gd", clean),
     [],
   );
-  assert.deepEqual(
-    lintL20("sketches/core-loop/src/world/other.gd", "src/world/other.gd", bad),
-    [],
-  );
+  assert.deepEqual(lintL20("sketches/core-loop/src/world/other.gd", "src/world/other.gd", bad), []);
 });
 
 test("L21: verifies export_presets.cfg include_filter coverage for raw res:// assets", () => {
@@ -1548,10 +1551,7 @@ test("L21: verifies export_presets.cfg include_filter coverage for raw res:// as
     mkdirSync(path.join(tmp, "src"), { recursive: true });
     mkdirSync(path.join(tmp, "assets"), { recursive: true });
     writeFileSync(path.join(tmp, "assets", "data.bin"), "ok");
-    writeFileSync(
-      path.join(tmp, "src", "loader.gd"),
-      'const DATA := "res://assets/data.bin"\n',
-    );
+    writeFileSync(path.join(tmp, "src", "loader.gd"), 'const DATA := "res://assets/data.bin"\n');
     const badPreset = [
       "[preset.0]",
       'name="Linux x64"',
@@ -1640,4 +1640,78 @@ test("L24: bans networking classes in sketches/core-loop/src/", () => {
     "\tpass",
   ].join("\n");
   assert.deepEqual(lintL24("sketches/core-loop/src/core/planted_l24_ok.gd", clean), []);
+});
+
+test("W8: catches overtime copy collisions in shift_board.gd SEEDS run_modifier rows", () => {
+  const planted = [
+    "extends RefCounted",
+    "const SEEDS := {",
+    '\t"overtime": {"kind": "run_modifier", "gate": "first_warden",',
+    '\t\t"text": "Overtime wakes Wardens one tick early and pays one more panel."},',
+    '\t"shift_bonus": {"kind": "run_modifier", "gate": "mark_sable", "name": "Overtime Shift",',
+    '\t\t"text": "Extra scrap in overtime."},',
+    '\t"dam_night": {"kind": "stage_variant", "gate": "brindle_routed",',
+    '\t\t"text": "Night overtime lights stay on."},',
+    '\t"crew_short": {"kind": "run_modifier", "gate": "mark_sable",',
+    '\t\t"text": "Short crew means no dam shop and a cache instead."},',
+    "}",
+  ].join("\n");
+  const hits = lintW8("sketches/core-loop/src/core/shift_board.gd", planted);
+  assert.equal(hits.length, 3);
+  assert.ok(hits.every((h) => h.rule === "W8"));
+  assert.deepEqual(
+    hits.map((h) => h.line),
+    [4, 5, 6],
+  );
+});
+
+test("L25: flags cross-file private ._ reach-ins in tests and allows own privates and public API", () => {
+  const planted = [
+    "extends SceneTree",
+    'var _t := T.new("planted")',
+    "func _helper() -> void:",
+    "\tpass",
+    "func _initialize() -> void:",
+    "\tvar done := _fresh()",
+    '\t_t.check("bad dot", done._doc.has("pilots"))',
+    '\t_t.check("bad reflect", done.get("_hidden") == null)',
+    "\tself._helper()",
+    '\t_t.eq("ok public", done.has_pilot("tarn"), true)',
+  ].join("\n");
+  const hits = lintL25File("sketches/core-loop/tests/planted_l25_test.gd", planted);
+  assert.equal(hits.length, 2);
+  assert.ok(hits.every((h) => h.rule === "L25"));
+  assert.deepEqual(
+    hits.map((h) => h.line),
+    [7, 8],
+  );
+});
+
+test("L26: flags *_test.gd files with no real assertion or verdict call", () => {
+  const emptyTest = [
+    "extends SceneTree",
+    "func _initialize() -> void:",
+    "\t# assert(true) in comment does not count",
+    '\tprint("PASS")',
+    "\tquit(0)",
+  ].join("\n");
+  const badHits = lintL26("sketches/core-loop/tests/planted_l26_test.gd", emptyTest);
+  assert.equal(badHits.length, 1);
+  assert.equal(badHits[0].rule, "L26");
+
+  const realTest = [
+    "extends SceneTree",
+    "func _initialize() -> void:",
+    '\t_t.eq("real check", 1, 1)',
+    "\tquit(_t.verdict())",
+  ].join("\n");
+  assert.deepEqual(lintL26("sketches/core-loop/tests/planted_l26_ok_test.gd", realTest), []);
+
+  const subclassTest = [
+    'extends "res://tests/bot_six_pilots_test.gd"',
+    "func _pilot() -> String:",
+    '\treturn "tarn"',
+  ].join("\n");
+  assert.deepEqual(lintL26("sketches/core-loop/tests/planted_l26_sub_test.gd", subclassTest), []);
+  assert.deepEqual(lintL26("sketches/core-loop/tests/support/helper.gd", emptyTest), []);
 });

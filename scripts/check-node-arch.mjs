@@ -46,10 +46,7 @@ export const N6_TEMP_CLEANUP_BASELINE = new Set([
   "tests/sprint-close.test.js",
 ]);
 
-const N7_PKILL_EXCLUDED = new Set([
-  "scripts/check-node-arch.mjs",
-  ".agents/hooks/safety-gate.mjs",
-]);
+const N7_PKILL_EXCLUDED = new Set(["scripts/check-node-arch.mjs", ".agents/hooks/safety-gate.mjs"]);
 const N7_SCRIPT_EXTENSIONS = new Set([".js", ".mjs", ".cjs", ".sh", ".py"]);
 const N7_PKILL_F_RE = /\bpkill\b[^\n;|&]*\s-[a-zA-Z0-9]*f\b/;
 const N7_BLENDER_CPU_RE = /\bcycles\.device\s*=\s*["']CPU["']/;
@@ -416,8 +413,7 @@ export function scanRuleN6Source(source, relPath, baseline = N6_TEMP_CLEANUP_BAS
       file: normalized,
       line,
       token: mkdtempMatch[0].replace(/\s*\($/, ""),
-      detail:
-        "Node test calls mkdtemp/mkdtempSync without a finally block to clean up temp dirs",
+      detail: "Node test calls mkdtemp/mkdtempSync without a finally block to clean up temp dirs",
     },
   ];
 }

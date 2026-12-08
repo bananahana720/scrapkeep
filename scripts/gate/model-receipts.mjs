@@ -626,7 +626,14 @@ function main(argv) {
     return 2;
   }
   const root = git(process.cwd(), ["rev-parse", "--show-toplevel"]);
-  const dirty = git(root, ["status", "--porcelain", "--untracked-files=all", "--", FORMAL_DIR, SRC]);
+  const dirty = git(root, [
+    "status",
+    "--porcelain",
+    "--untracked-files=all",
+    "--",
+    FORMAL_DIR,
+    SRC,
+  ]);
   if (dirty) {
     console.error(
       `model-receipts: uncommitted changes under ${FORMAL_DIR} or ${SRC}; commit them first, the receipt names a commit:\n${dirty}`,
