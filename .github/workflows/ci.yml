@@ -73,8 +73,6 @@ jobs:
 
   lint:
     name: Lint & project checks
-    needs: changes
-    if: needs.changes.outputs.lint == 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 3
     steps:
