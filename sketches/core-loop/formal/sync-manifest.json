@@ -112,7 +112,7 @@
   },
   "sound-arbiter-safe": {
     "spec": "SoundArbiter.tla",
-    "sync": "96c5cdbf14d1189ea68c95b7f87309322890cc90",
+    "sync": "1fea7017c19d7111eb24d05f5033e64940208307",
     "files": [
       "sketches/core-loop/src/presentation/ace_sequencer.gd",
       "sketches/core-loop/src/presentation/audio.gd",

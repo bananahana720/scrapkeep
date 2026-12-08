@@ -17,8 +17,8 @@ const Push := preload("res://tests/workshop/push.gd")
 #     warden_engaged pivots, beacon_unsealed starts the set piece;
 #   - stage 2 leaves the set piece for its own track (Cable Reach), even from
 #     inside the set piece; back on stage 1 the ACE band returns;
-#   - a death stops the ACE band and unmutes the synth band in the same frame, so the
-#     death boom is not dropped.
+#   - a death stops the ACE band on the death beat and unmutes the synth band there,
+#     so the death boom is not dropped.
 # Without the packaged Oggs (tools/ace/package_music.py) the ACE checks SKIP.
 
 const CALM_BUDGET := 40
@@ -174,8 +174,15 @@ func _process(delta: float) -> bool:
 			var back_ok: bool = ace.mode == "level" and ace.section in ["calm", "travel"] and _audio.engine.band_muted
 			_audio._flow_queue.append(["dead"])
 			_audio._flush_flow()
-			_report("stage 1 again, then a death unmutes the synth at once", back_ok and ace.mode == "off" and not _audio.engine.band_muted and _audio.engine.grid == null,
-				"back on stage 1: %s; after the death flush: ACE mode %s, synth band muted %s" % [back_ok, ace.mode, _audio.engine.band_muted])
+			var stop_at: int = _audio._handover_at
+			var scheduled: bool = stop_at >= _audio.engine.clock
+			var cap := 0
+			while stop_at >= 0 and _audio.engine.clock < stop_at + 512 and cap < 256:
+				_audio._pump(256)
+				cap += 1
+			_audio._pump(256)
+			_report("stage 1 again, then a death hands back to the synth on the beat", back_ok and scheduled and ace.mode == "off" and not _audio.engine.band_muted and _audio.engine.grid == null,
+				"back on stage 1: %s; scheduled handover %d; after the death beat: ACE mode %s, synth band muted %s" % [back_ok, stop_at, ace.mode, _audio.engine.band_muted])
 			_next("synth")
 		"synth":
 			_game.tuning.set_option(Tuning.MUSIC_KEY, "synth")

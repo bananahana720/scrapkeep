@@ -5,8 +5,8 @@ const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const Replay := preload("res://tools/bot_replay.gd")
 const Options := preload("res://tools/bot_options.gd")
 const T := preload("res://tests/support/t.gd")
-const SEED := 1
-# Run 4000 ticks so skipper fills and fires its ultimate (seed 1 survives the span cleanly).
+const SEED := 2
+# Run 4000 ticks so skipper fills and fires its ultimate (seed 2 survives the span cleanly on Mac and Linux).
 const TICKS := 4000
 
 

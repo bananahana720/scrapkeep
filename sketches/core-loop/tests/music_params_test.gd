@@ -119,6 +119,7 @@ func _run() -> void:
 	_ace_legacy_ultimate_fixture()
 	_stopped_ultimate_fixture()
 	_handback_hum_fixture()
+	_live_radio_spin_fixture()
 	if OS.get_environment("KE10_UNIT_ONLY") == "1":
 		quit(t.verdict())
 		return
@@ -239,6 +240,29 @@ func _handback_hum_fixture() -> void:
 	audio._fade_in_band(half_sample, 1, audio.engine.out_landmark)
 	var expected := 0.25 + 0.5 * half_sample / audio.UNMUTE_RAMP
 	t.eq("handback fades only the synth contribution", audio.engine.out_music[0], Vector2(expected, expected))
+	audio.free()
+
+
+func _live_radio_spin_fixture() -> void:
+	var audio := Audio.new()
+	audio.ctx = {}
+	audio.sound_ready = true
+	audio.engine = Music.new()
+	var live_feed := func(): return {"threat": 0.4, "armour": 1.0}
+	audio.engine.set_parameter_source(live_feed)
+	audio.engine.schedule_restart(0, Music.PLAY, 0)
+	_advance(audio.engine, Harmony.BAR + 1)
+	var step_before: int = audio.engine._parameter_step
+	t.check("live radio fixture advances parameter sampler", step_before > 0)
+	t.check("live radio starts track without swapping feed", audio.radio_play("roam-1-1", "roam-1-1"))
+	audio._radio_drop("flow")
+	t.eq("live radio drop preserves parameter step", audio.engine._parameter_step, step_before)
+	t.eq("live radio drop preserves parameter source", audio.engine.parameter_source, live_feed)
+	t.near("live radio drop preserves sampled threat", float(audio.engine.parameters.get("threat", -1.0)), 0.4)
+	t.check("jukebox preview spins with detent feed", audio.spin("roam-1-1", false))
+	t.check("jukebox preview swaps parameter source", audio.engine.parameter_source != live_feed)
+	audio.stop_spin()
+	t.eq("jukebox stop restores live parameter source", audio.engine.parameter_source, live_feed)
 	audio.free()
 
 

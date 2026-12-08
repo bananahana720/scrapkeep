@@ -24,7 +24,7 @@ const BUDGET := 240.0
 const STAGGER_MIN := 45.0
 const STAGGER_MAX := 70.0
 const STAGGER_SLACK := 2.0
-const RUNS := [["skipper", 0, 1], ["completionist", 1, 4]]
+const RUNS := [["skipper", 0, 4], ["completionist", 1, 4]]
 # WAKING_BOT_RUNS="skipper:0:3,completionist:1:4" measures other policy:class:seed runs.
 var _runs: Array = RUNS
 

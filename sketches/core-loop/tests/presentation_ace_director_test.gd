@@ -17,7 +17,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 #   - a launch out of a level or Warden mode (an unsealed stage's gate) hands to the synth
 #     at once, so the launch riser sounds;
 #   - the synth band fades in when it un-mutes instead of stepping;
-#   - engine.grid is released in the same call that ends the band;
+#   - engine.grid is released when the band ends on the death beat;
 #   - the ring deepens by a step per skip, and only when the ring is deep enough.
 # Transport truth and measured levels only; the feel is Andrew's to judge in play.
 
@@ -253,8 +253,13 @@ func _grid_release() -> void:
 	var was: bool = engine.grid != null
 	_audio._flow_queue.append(["dead"])
 	_flush()
-	_check("engine.grid released with the band", was and engine.grid == null and _audio.ace.mode == "off",
-		"grid held during stage 1 %s; after the death burst %s" % [was, "released" if engine.grid == null else "still the ACE band"])
+	var at: int = _audio._handover_at
+	var scheduled: bool = at >= engine.clock and at - engine.clock <= BEAT * 2
+	while at >= 0 and engine.clock < at + 512:
+		_advance(256, 256)
+	_advance(256, 256)
+	_check("engine.grid released with the band", was and scheduled and engine.grid == null and _audio.ace.mode == "off",
+		"grid held during stage 1 %s; handover scheduled %d; after the death beat %s" % [was, at, "released" if engine.grid == null else "still the ACE band"])
 
 
 func _deepen() -> void:
