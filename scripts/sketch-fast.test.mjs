@@ -53,6 +53,7 @@ import {
   shouldRunBoot,
   splitBatch,
   takeBatchPacked,
+  placeholderGrowthAsync,
   placeholderIncrease,
   plan,
   referrers,
@@ -707,6 +708,43 @@ test("placeholder increase is per kind and place, so a fix elsewhere cannot hide
     ]),
     ["attack E40: 0 -> 1"],
   );
+});
+
+test("placeholderGrowthAsync skips base lookup when head has zero placeholders and checks base otherwise", async () => {
+  let baseCalls = 0;
+  const readBase = async () => {
+    baseCalls++;
+    return [{ kind: "park", where: "park_dam", count: 2 }];
+  };
+  assert.deepEqual(await placeholderGrowthAsync(async () => [], readBase), []);
+  assert.equal(baseCalls, 0);
+  assert.deepEqual(
+    await placeholderGrowthAsync(
+      async () => [{ kind: "park", where: "park_dam", count: 0 }],
+      readBase,
+    ),
+    [],
+  );
+  assert.equal(baseCalls, 0);
+  assert.deepEqual(
+    await placeholderGrowthAsync(
+      async () => [{ kind: "park", where: "park_dam", count: 2 }],
+      readBase,
+    ),
+    [],
+  );
+  assert.equal(baseCalls, 1);
+  assert.deepEqual(
+    await placeholderGrowthAsync(
+      async () => [
+        { kind: "park", where: "park_dam", count: 2 },
+        { kind: "attack", where: "E40", count: 1 },
+      ],
+      readBase,
+    ),
+    ["attack E40: 0 -> 1"],
+  );
+  assert.equal(baseCalls, 2);
 });
 
 test("timings fold only passing test rows from a smoke receipt", () => {
