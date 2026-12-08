@@ -381,7 +381,7 @@ static func _cache_has(cache: Dictionary, key: String) -> bool:
 
 static func _cache_get(cache: Dictionary, key: String) -> Variant:
 	_cache_lock.lock()
-	var value = cache.get(key)
+	var value: Variant = cache.get(key)
 	_cache_lock.unlock()
 	return value
 
@@ -390,7 +390,7 @@ static func _cache_put(cache: Dictionary, key: String, value: Variant) -> Varian
 	_cache_lock.lock()
 	if not cache.has(key):
 		cache[key] = value
-	var held = cache[key]
+	var held: Variant = cache[key]
 	_cache_lock.unlock()
 	return held
 
@@ -595,9 +595,11 @@ static func file_samples(id: String, shift := 0) -> PackedFloat32Array:
 	var path := file_path(id)
 	var out := PackedFloat32Array()
 	# Uncached on worker: Godot cached loads on a worker leave resources alive at exit.
-	var res = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) if ResourceLoader.exists(path) else null
-	if res is AudioStreamWAV and (res as AudioStreamWAV).format == AudioStreamWAV.FORMAT_16_BITS:
-		return _pcm16(res.data, res.stereo)
+	var res: Resource = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) if ResourceLoader.exists(path) else null
+	if res is AudioStreamWAV:
+		var wav := res as AudioStreamWAV
+		if wav.format == AudioStreamWAV.FORMAT_16_BITS:
+			return _pcm16(wav.data, wav.stereo)
 	var bytes := FileAccess.get_file_as_bytes(path)
 	var at := 12
 	while at + 8 <= bytes.size():

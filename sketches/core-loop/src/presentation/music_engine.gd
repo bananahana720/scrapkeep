@@ -130,6 +130,8 @@ const CLASS_ROTATION := 2
 const CLASS_COUNTER_GAIN := 2.8
 const LOUNGE_GAINS := [0.5, 0.32, 0.0, 0.0, 0.7, 0.45, 0.9, 0.0, -1.0, 0.0, 0.7, 0.0, 0.0, 0.0, 0.0]
 const LOUNGE_FLOOR := 0.15
+const LEAD_ANSWERS := [0, 1, 2]
+const LOUNGE_ANSWERS := [0, 1]
 
 
 class Voice:
@@ -727,7 +729,7 @@ static func settle_stingers() -> void:
 	_stinger_tasks.clear()
 
 
-static func stage_theme(stage = "default") -> int:
+static func stage_theme(stage: Variant = "default") -> int:
 	return int(MusicRows.resolve(stage)["synth_theme"])
 
 
@@ -2889,7 +2891,7 @@ static func _soft(x: float) -> float:
 	return signf(x) * (0.75 + 0.25 * tanh((a - 0.75) * 4.0))
 
 
-static func make_lead(index: int, motif := MOTIF, progression := Harmony.PROGRESSION, ending := 73, answers := [0, 1, 2]) -> Array:
+static func make_lead(index: int, motif: Array = MOTIF, progression: Array = Harmony.PROGRESSION, ending: int = 73, answers: Array = LEAD_ANSWERS) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20260926 + index * 7919
 	var shift: int = [0, 1, 2, -1][rng.randi() % 4]
@@ -2931,7 +2933,7 @@ static func make_lead(index: int, motif := MOTIF, progression := Harmony.PROGRES
 	return ornamented
 
 
-static func make_lounge_lead(index: int, motif: Array, progression: Array, answers := [0, 1]) -> Array:
+static func make_lounge_lead(index: int, motif: Array, progression: Array, answers: Array = LOUNGE_ANSWERS) -> Array:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20260927 + index * 7919
 	var slow: Array = []

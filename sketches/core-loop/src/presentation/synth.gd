@@ -15,7 +15,7 @@ const HOLD := 90000
 
 static func _cached(key: String) -> Variant:
 	_lock.lock()
-	var hit = _notes.get(key)
+	var hit: Variant = _notes.get(key)
 	_lock.unlock()
 	return hit
 
@@ -229,7 +229,7 @@ static func crash() -> PackedFloat32Array:
 
 static func note(instrument: String, midi: int) -> PackedFloat32Array:
 	var key := "%s:%d" % [instrument, midi]
-	var hit = _cached(key)
+	var hit: Variant = _cached(key)
 	if hit != null:
 		return hit
 	var buf: PackedFloat32Array
@@ -280,7 +280,7 @@ static func note(instrument: String, midi: int) -> PackedFloat32Array:
 
 static func chord(voicing: Array) -> PackedFloat32Array:
 	var key := "chord:%s" % str(voicing)
-	var hit = _cached(key)
+	var hit: Variant = _cached(key)
 	if hit != null:
 		return hit
 	var buf := buffer(Harmony.BAR)
@@ -294,7 +294,7 @@ static func chord(voicing: Array) -> PackedFloat32Array:
 
 static func pad_chord(voicing: Array) -> PackedFloat32Array:
 	var key := "pad:%s" % str(voicing)
-	var hit = _cached(key)
+	var hit: Variant = _cached(key)
 	if hit != null:
 		return hit
 	var n := HOLD
@@ -583,7 +583,7 @@ static func fbass(midi: int, n: int) -> PackedFloat32Array:
 
 static func organ_chord(voicing: Array) -> PackedFloat32Array:
 	var key := "organ:%s" % str(voicing)
-	var hit = _cached(key)
+	var hit: Variant = _cached(key)
 	if hit != null:
 		return hit
 	var n := HOLD
@@ -613,7 +613,7 @@ static func organ_chord(voicing: Array) -> PackedFloat32Array:
 
 static func stab_chord(voicing: Array, bright: bool) -> PackedFloat32Array:
 	var key := "stab%s:%s" % ["B" if bright else "D", str(voicing)]
-	var hit = _cached(key)
+	var hit: Variant = _cached(key)
 	if hit != null:
 		return hit
 	var n := seconds(0.6)
@@ -764,7 +764,7 @@ static func chime(midi: int, n: int) -> PackedFloat32Array:
 static func wob(midi: int, period: int, vowel := "wub") -> PackedFloat32Array:
 	var n := maxi(256, int(ceil(period / 128.0)) * 128)
 	var key := "wob:%d:%d:%s" % [midi, n, vowel]
-	var hit = _cached(key)
+	var hit: Variant = _cached(key)
 	if hit != null:
 		return hit
 	var buf := buffer(n)
@@ -837,7 +837,7 @@ static func choir(midi: int, vowel: String, n: int) -> PackedFloat32Array:
 
 static func drum(instrument: String) -> PackedFloat32Array:
 	var key := "drum:" + instrument
-	var hit = _cached(key)
+	var hit: Variant = _cached(key)
 	if hit != null:
 		return hit
 	var buf: PackedFloat32Array

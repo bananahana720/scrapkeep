@@ -39,9 +39,7 @@
   "W7": {
     "sketches/core-loop/src/core/class_def.gd": 1
   },
-  "W8": {
-    "sketches/core-loop/src/core/shift_board.gd": 1
-  },
+  "W8": {},
   "S8": {},
   "L11b": {
     "sketches/core-loop/src/boss/arena.gd": 4,
@@ -1272,11 +1270,7 @@
     "sketches/core-loop/src/world/events/natural.gd": 1,
     "sketches/core-loop/src/world/park/park_terrain.gd": 4
   },
-  "L20": {
-    "sketches/core-loop/src/presentation/music_engine.gd": 3,
-    "sketches/core-loop/src/presentation/sfx_bank.gd": 3,
-    "sketches/core-loop/src/presentation/synth.gd": 8
-  },
+  "L20": {},
   "L26": {
     "sketches/core-loop/tests/ui_word_budget_first_find_test.gd": 1,
     "sketches/core-loop/tests/ui_word_budget_test.gd": 1

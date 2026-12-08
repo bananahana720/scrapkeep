@@ -55,7 +55,7 @@ const SEEDS := {
 	"flume_backwash": {"kind": "stage_variant", "gate": "mark_rivet",
 		"text": "The flume runs backwards, and the weir becomes the drop-in."},
 	"overtime": {"kind": "run_modifier", "gate": "first_warden",
-		"text": "Overtime wakes Wardens one tick early and pays one more panel."},
+		"text": "Double shift wakes Wardens one tick early and pays one more panel."},
 	"crew_short": {"kind": "run_modifier", "gate": "mark_sable",
 		"text": "Short crew means no dam shop and a cache instead."},
 }
