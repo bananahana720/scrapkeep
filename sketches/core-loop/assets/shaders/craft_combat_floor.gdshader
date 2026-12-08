@@ -92,9 +92,9 @@ void fragment() {
 		vec3 s = craft_stochastic_sample(detail_tex, xz / max(detail_tile_metres, 0.25), uv_warp_strength, 0).rgb;
 		float mean_l = max(craft_luminance(textureLod(detail_tex, vec2(0.5), 9.0).rgb), 0.08);
 		float sl = craft_luminance(s);
-		float ratio = clamp(sl / mean_l, 0.72, 1.28);
+		float ratio = clamp(sl / mean_l, 0.58, 1.40);
 		tex_lum = mix(tex_lum, ratio, detail_tex_strength);
-		micro_h = mix(proc_grain, clamp(sl, 0.0, 1.0), detail_tex_strength * 0.75);
+		micro_h = mix(proc_grain, clamp(sl, 0.0, 1.0), detail_tex_strength * 0.85);
 	}
 
 	// 3. Subtle hairline expansion joints + subtle spalled joint wear (zero iso-contour loops on slab interiors).
@@ -125,24 +125,25 @@ void fragment() {
 	v_grime *= (1.0 - is_uncolored_white);
 
 	// 6. Combine and strictly compress into clean mid-tone combat-lane discipline.
+	float ink_crack = has_detail_tex ? (1.0 - smoothstep(0.68, 0.88, tex_lum)) * detail_tex_strength : 0.0;
 	vec3 col = mix(floor_albedo, floor_secondary_albedo, smoothstep(0.25, 0.75, macro_broad));
-	col *= mix(1.0, tex_lum, 0.48);
+	col *= mix(1.0, tex_lum, 0.72) * (1.0 - ink_crack * 0.22);
 	col = mix(col, oil_tint, oil_mask * 0.24);
 	col = mix(col, crack_albedo, groove * joint_darkening);
 	col = mix(col, crack_albedo, v_grime * 0.32);
 	col = compress_combat_lane_color(col, value_clamp_min, value_clamp_max, saturation_cap);
 
 	// 7. Roughness & normal relief (rich specular micro-contrast on a visually calm floor).
-	float rough = dry_roughness + (0.5 - micro_h) * 0.18 + groove * 0.08 + v_grime * 0.06;
+	float rough = dry_roughness + (0.5 - micro_h) * 0.22 + (groove + ink_crack * 0.5) * 0.08 + v_grime * 0.06;
 	rough = mix(rough, oil_roughness, oil_mask);
 	float fp_fade = craft_footprint_fade(p, 0.025, 0.22);
-	float relief_h = (micro_h - 0.5) * 0.024 - joint_mask * 0.030 - hairline * 0.016;
+	float relief_h = (micro_h - 0.5) * 0.036 - ink_crack * 0.016 - joint_mask * 0.034 - hairline * 0.018;
 	NORMAL = craft_bump_normal(VERTEX, NORMAL, relief_h, normal_relief * fp_fade);
 
 	ALBEDO = col;
 	ROUGHNESS = clamp(rough, 0.22, 0.96);
 	METALLIC = clamp(base_metallic + oil_mask * 0.08, 0.0, 0.25);
 	SPECULAR = base_specular;
-	AO = clamp(1.0 - groove * 0.18 - v_grime * 0.28, 0.55, 1.0);
+	AO = clamp(1.0 - groove * 0.22 - ink_crack * 0.16 - v_grime * 0.28, 0.50, 1.0);
 	AO_LIGHT_AFFECT = 0.35;
 }

@@ -85,6 +85,42 @@ static func painted_texture(size := 256, ground := false) -> ImageTexture:
 
 
 static var _look_textures := {}
+static var _look_normals := {}
+static var _look_roughness := {}
+
+
+static func look_normal(id: String) -> Texture2D:
+	if _look_normals.has(id):
+		return _look_normals[id]
+	var path := "res://assets/textures/pbr/nb3_%s_normal.png" % id.replace("-", "_")
+	var tex: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	_look_normals[id] = tex
+	return tex
+
+
+static func look_roughness(id: String) -> Texture2D:
+	if _look_roughness.has(id):
+		return _look_roughness[id]
+	var path := "res://assets/textures/pbr/nb3_%s_roughness.png" % id.replace("-", "_")
+	var tex: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	_look_roughness[id] = tex
+	return tex
+
+
+static func apply_look_pbr(mat: StandardMaterial3D, id: String, metres := 1.5, normal_scale := 0.72, neutral := true) -> void:
+	mat.albedo_texture = look_texture(id, neutral)
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE / metres
+	var n_tex := look_normal(id)
+	if n_tex != null:
+		mat.normal_enabled = true
+		mat.normal_texture = n_tex
+		mat.normal_scale = normal_scale
+	var r_tex := look_roughness(id)
+	if r_tex != null:
+		mat.roughness_texture = r_tex
+		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 
 static func look_texture(id: String, neutral := false) -> Texture2D:
 	var key := id + (":neutral" if neutral else "")
@@ -383,6 +419,8 @@ static func reset_for_tests(drop_textures := false) -> void:
 	if drop_textures:
 		_painted_textures.clear()
 		_look_textures.clear()
+		_look_normals.clear()
+		_look_roughness.clear()
 		_wear = null
 		_oxide = null
 		_grain_normal = null

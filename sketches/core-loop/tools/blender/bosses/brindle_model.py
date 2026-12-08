@@ -156,6 +156,13 @@ def hull(root):
         beam(p, (side * 4.0, 4.93, -5.5), (side * 4.0, 4.93, 5.7), .1, "bone")
         for z in (-5.5, 0, 5.7):
             beam(p, (side * 4., 4.5, z), (side * 4., 4.98, z), .1, "bone")
+    with p.region(bevel=0, detail=1):
+        for side in (-1, 1):
+            for z_end in (-6.15, 6.15):
+                box(p, (.26, 2.30, .48), (side * 4.08, 3.05, z_end), "copper")
+            beam(p, (side * 4.30, 4.94, -5.2), (side * 4.30, 4.94, 5.2), .12, "charcoal", JOINT, .10)
+            for z_louver in (-.9, 0.0, .9):
+                box(p, (.14, .22, .54), (side * 4.26, 3.92, z_louver), "charcoal", JOINT)
     body = finish(p, (0, 2.5, 0), root)
     p = Part("CraneMasts")
     for x, y, z in PIVOTS:
@@ -173,6 +180,11 @@ def hull(root):
     for x in (-3, 3):
         for z in (-5.9, -5.65, -5.4, 5.4, 5.65, 5.9):
             box(p, (.24, .04, .12), (x, 5, z), "copper")
+    with p.region(bevel=0, detail=1):
+        for x in (-1.9, 1.9):
+            cyl(p, .27, .16, (x, 5.08, 5.8), "charcoal", JOINT, 6)
+        for x in (-1.06, 1.06):
+            box(p, (.12, .08, 1.48), (x, 5.03, 2.6), "copper")
     worn(p)
     finish(p, (0, 5, 0), root)
     return body
@@ -245,6 +257,10 @@ def cockpit(root):
     p.ring(STEEL, 1.35, 1.5, .15, 12, loc=xyz((0, 5.12, 4.8)), color="bone")
     for side in (-1, 1):
         beam(p, (side * 1.3, 5.1, 5.3), (side * .65, 6.96, 5.5), .09, "copper")
+    with p.region(bevel=0, detail=1):
+        p.ring(STEEL, 1.41, 1.495, .14, 12, loc=xyz((0, 6.12, 4.8)), color="copper")
+        for side in (-1, 1):
+            beam(p, (side * 1.34, 5.14, 4.48), (side * .72, 6.90, 4.65), .08, "charcoal", STEEL)
     finish(p, (0, 5, 6.3), root)
 
 
@@ -296,6 +312,8 @@ def cranes(root):
         rod(p, (x, y - .18, z), (b[0], b[1] - .25, z), .09, "copper")
         cyl(p, .32, .66, a, "charcoal", STEEL, 10, True)
         cyl(p, .3, .56, b, "copper", STEEL, 10, True)
+        with p.region(bevel=0, detail=1):
+            beam(p, (x + side * reach * .45, y + .62, z), (b[0] + side * .35, b[1] - .42, z), .16, "copper", STEEL, .18)
         worn(p)
         finish(p, pivot, crane)
         at = (side * 6, 3.5, z)
@@ -343,8 +361,16 @@ def build_ship():
     drums(h)
     armour(h)
     p = Part("BowRam")
-    box(p, (9, 3.2, .35), (0, 2.5, -6.625), "bone")
-    stripe_rectangle(p, 7.6, .8, (0, 1.6, -6.801))
+    box(p, (8.6, 3.04, .25), (0, 2.5, -6.575), "bone")
+    with p.region(bevel=0, detail=1):
+        for side in (-1, 1):
+            box(p, (.34, 3.20, .31), (side * 4.33, 2.5, -6.605), "charcoal", STEEL)
+        box(p, (8.5, .24, .32), (0, 3.98, -6.64), "charcoal", STEEL)
+        box(p, (8.5, .26, .32), (0, 1.03, -6.64), "charcoal", STEEL)
+        box(p, (7.7, .84, .09), (0, 1.6, -6.745), "charcoal", STEEL)
+        for rx in (-3.45, -1.15, 1.15, 3.45):
+            box(p, (.26, 1.74, .14), (rx, 2.99, -6.73), "copper", STEEL)
+    stripe_rectangle(p, 7.6, .8, (0, 1.6, -6.795))
     for x in (-4.35, 4.35):
         for y in (1.0, 4.0):
             bolt(p, (x, y, -6.76), (0, 0, -1))

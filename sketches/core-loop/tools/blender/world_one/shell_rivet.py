@@ -144,6 +144,11 @@ def stacks(p, variant):
         if variant:
             for z in (STACK_BASE + 0.13, STACK_BASE + 0.19):
                 p.cyl("paint", STACK_R + 0.004, STACK_R + 0.004, 0.016, 8, loc=(x, STACK_Y, z), color="bone")
+        else:
+            # Segmented exhaust heat-shield sleeves and flared collar bands.
+            for z in (STACK_BASE + 0.07, STACK_BASE + 0.15):
+                p.cyl("rubber", STACK_R + 0.011, STACK_R + 0.011, 0.026, 6, loc=(x, STACK_Y, z))
+            p.cyl("copper", STACK_R + 0.014, STACK_R + 0.008, 0.022, 6, loc=(x, STACK_Y, STACK_TOP - 0.002))
         fx, fy, fz = BRACKET_FOOT
         p.rod("rubber", (side * fx, fy, fz), (x, STACK_Y, STACK_BASE + 0.02), BRACKET_R, 6)
 
@@ -190,7 +195,7 @@ def studs_to_copper(r):
     return len(faces) // 4 if len(faces) % 4 == 0 else -1
 
 
-def make_ring():
+def make_ring(variant=False):
     base = sb.weapon_ring
 
     def weapon_ring(enamel_band="bone"):
@@ -200,6 +205,15 @@ def make_ring():
         if studs != 12:
             raise SystemExit("expected 12 collar studs, found %d" % studs)
         r.box("copper", (0.07, 0.04, 0.035), loc=(0, (sb.RING_COLLAR[0] + sb.RING_COLLAR[1]) / 2, -0.0875))
+        if not variant:
+            b_out = sb.RING_BAND[1]
+            b_h = sb.RING_BAND[2]
+            b_z = sb.RING_BAND[3]
+            for k in range(4):
+                a = math.radians(45.0 + 90.0 * k)
+                r.box("copper", (0.068, 0.024, b_h + 0.024),
+                      loc=((b_out + 0.006) * math.cos(a), (b_out + 0.006) * math.sin(a), b_z),
+                      rot=(0, 0, a + math.pi / 2))
         sb._sharpen(r)
         return r
     return weapon_ring
@@ -261,7 +275,7 @@ def pilot():
 def build(variant=False):
     """Builds Rivet's mecha under a new root and returns the hoberman() dict plus drill."""
     saved = (sb.lattice, sb.cockpit, sb.weapon_ring)
-    sb.lattice, sb.cockpit, sb.weapon_ring = make_lattice(variant), make_cockpit(variant), make_ring()
+    sb.lattice, sb.cockpit, sb.weapon_ring = make_lattice(variant), make_cockpit(variant), make_ring(variant)
     try:
         name = "RivetCalibrated" if variant else "Rivet"
         shell = sb.hoberman(name, enamel=ENAMEL, seat=SEAT, pairs=2, bank=BANK, pilot=pilot(),

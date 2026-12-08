@@ -293,6 +293,9 @@ static func ground_assets() -> Object:
 		var asset: Object = ClassDB.instantiate("Terrain3DTextureAsset")
 		asset.name = ids[i]
 		asset.albedo_texture = Palette.look_texture(ids[i])
+		var n_tex := Palette.look_normal(ids[i])
+		if n_tex != null:
+			asset.normal_texture = n_tex
 		asset.uv_scale = 2.0 / float(metres[i])
 		assets.set_texture(i, asset)
 	return assets

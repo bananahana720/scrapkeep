@@ -54,12 +54,13 @@ void fragment() {
 	vec3 rock_far = triplanar(strata_map, p + vec3(13.1, 7.7, 3.3), weights, strata_metres * 2.7);
 	vec3 rock_mean = textureLod(strata_map, vec2(0.5), 10.0).rgb;
 	vec3 rock = mix(rock_near, rock_far, swap);
-	rock = mix(rock_mean, rock, 0.78) * (vec3(0.54, 0.37, 0.22) / max(rock_mean, vec3(0.02)));
-	// Alternate iron-oxide beds, ochre ledges, and pale mineral bands; deepen recessed undercut seams.
-	vec3 bed_tint = mix(vec3(0.84, 0.80, 0.78), vec3(1.14, 1.02, 0.90), course);
-	rock *= bed_tint * (0.85 + macro * 0.20 + (lamina - 0.5) * 0.10 + micro * 0.07 - bed_seam * 0.32 - cliff_streaks * 0.08);
-	rock = env_top_dust(rock, world_normal.y, 0.45);
-	rock = env_compress_midtone(rock, value_desat, 0.27, value_compress);
+	rock = mix(rock_mean, rock, 0.88) * (vec3(0.56, 0.38, 0.22) / max(rock_mean, vec3(0.02)));
+	// Alternate iron-oxide beds, ochre ledges, and pale mineral bands; crisp inked undercut seams.
+	vec3 bed_tint = mix(vec3(0.80, 0.76, 0.74), vec3(1.18, 1.04, 0.90), course);
+	float rock_ink = 1.0 - smoothstep(0.16, 0.36, dot(rock_near, vec3(0.3, 0.59, 0.11)));
+	rock *= bed_tint * (0.85 + macro * 0.20 + (lamina - 0.5) * 0.12 + micro * 0.07 - bed_seam * 0.40 - rock_ink * 0.22 - cliff_streaks * 0.09);
+	rock = env_top_dust(rock, world_normal.y, 0.42);
+	rock = env_compress_midtone(rock, value_desat * 0.85, 0.27, value_compress * 0.85);
 
 	float strata = cliff_only ? 1.0 : 1.0 - smoothstep(0.58, 0.93, abs(world_normal.y));
 	// Concave slope-to-floor talus transition band: grounds cliffs cleanly into flat sand.
@@ -85,8 +86,8 @@ void fragment() {
 	// Normal relief only: vertex positions and physics stay identical.
 	vec3 dx = dFdx(VERTEX);
 	vec3 dy = dFdy(VERTEX);
-	float rock_relief = dot(rock_near, vec3(0.3, 0.59, 0.11)) * 0.055 - bed_seam * 0.024 + lamina * 0.007;
-	float floor_relief = ruts * worn * 0.009 + micro * 0.003;
+	float rock_relief = dot(rock_near, vec3(0.3, 0.59, 0.11)) * 0.078 - bed_seam * 0.032 + lamina * 0.009;
+	float floor_relief = dot(floor_near, vec3(0.3, 0.59, 0.11)) * 0.018 + ruts * worn * 0.011 + micro * 0.004;
 	float relief = mix(floor_relief, rock_relief, strata);
-	NORMAL = normalize(NORMAL - normalize(dx) * dFdx(relief) * 3.0 - normalize(dy) * dFdy(relief) * 3.0);
+	NORMAL = normalize(NORMAL - normalize(dx) * dFdx(relief) * 3.8 - normalize(dy) * dFdy(relief) * 3.8);
 }

@@ -20,7 +20,7 @@ LATTICE_PAIRS = 1
 HUB_SIDES = 3
 CAP_SIDES = 3
 FELT_CAP_SIDES = 8
-RING_SEGMENTS = 32
+RING_SEGMENTS = 24
 
 HUBS, _, GAPS = sb.lattice_layout()
 MAST_HUB = 14
@@ -186,6 +186,12 @@ def crown_side(r, side):
     mid = a.lerp(b, t)
     d = (b - a).normalized() * (length / 2)
     r.rod("paint", mid - d, mid + d, cr, 6, color="bone")
+    # Secondary cable clamp sleeve and flanged copper insulator cup.
+    a2, b2 = Vector((side * ARM[3][0], 0, ARM[3][1])), Vector((side * ARM[4][0], 0, ARM[4][1]))
+    mid2 = a2.lerp(b2, 0.5)
+    d2 = (b2 - a2).normalized() * 0.032
+    r.rod("paint", mid2 - d2, mid2 + d2, 0.082, 6, color="charcoal", alpha=0)
+    r.box("copper", (0.045, 0.19, 0.19), loc=(side * 0.725, 0.0, CROWN_Z))
     tube(r, [(side * x, y, z) for x, y, z in CABLE], CABLE_R, CABLE_SIDES, RUBBER)
     lathe(r, HEAD_PROFILE, HEAD_BANDS, HEAD_CAPS, HEAD_SIDES,
           lambda x, a, rad: Vector((side * x, rad * math.cos(a), CROWN_Z + rad * math.sin(a))))
@@ -210,6 +216,12 @@ def sable_ring():
         a = k * math.tau / 12 + 0.13
         n = Vector((math.cos(a), math.sin(a), 0))
         sb._stud(r, n * (c_out + 0.002) + Vector((0, 0, c_z)), n, 0.012, 0.006, "copper")
+    # Segmented beveled copper clamp plates around the equatorial bumper band.
+    for k in range(5):
+        a = k * math.tau / 5 + 0.31
+        r.box("copper", (0.055, 0.022, b_h + 0.020),
+              loc=((b_out + 0.004) * math.cos(a), (b_out + 0.004) * math.sin(a), b_z),
+              rot=(0, 0, a + math.pi / 2))
     for side in (-1, 1):
         crown_side(r, side)
     sb._sharpen(r)

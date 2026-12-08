@@ -118,6 +118,14 @@ def gate(s):
     for sx in (-1, 1):
         cx = sx * PCX
         bx(s, (3.2, 0.9, 3.2), (sx * 7.4, 0.45, 0), T["iron_hi"], True)
+        # Stepped concrete plinth skirt, bolted foot gussets, and launch pad curb rails.
+        bx(s, (3.65, 0.34, 3.65), (sx * 7.4, 0.17, 0), T["concrete"], True)
+        pk.strut(s, (sx * 9.05, 0.32, 0.0), (sx * 8.45, 2.35, 0.0), 0.32, 0.42, T["iron"])
+        bx(s, (0.34, 0.24, PAD - 0.2), (sx * 6.08, 0.12, 0.0), T["iron_hi"], True)
+        bx(s, (0.20, 0.07, PAD - 0.3), (sx * 6.08, 0.275, 0.0), T["copper"], True)
+        for sz in (-1, 1):
+            pk.frustum(s, 0.22, 0.18, 0.0, 0.58, 8, T["iron"], at=(sx * 6.08, sz * (h - 0.35)))
+            pk.frustum(s, 0.24, 0.24, 0.54, 0.64, 8, T["copper"], at=(sx * 6.08, sz * (h - 0.35)))
         bx(s, (PW, Y_HDR0 - 0.9, PD), (cx, 0.9 + (Y_HDR0 - 0.9) / 2, 0), T["petrol"])
         for ax in (-1, 1):
             for az in (-1, 1):
@@ -238,6 +246,13 @@ def gate_detail1(s):
         stud(s, (-1.4 + 0.93 * k, 0.65, RAIL_Z0 - RAIL_LEN - 0.5), (0, 0, 1), 0.08, 0.06, T["copper_dk"])
     for sx in (-1, 1):
         pk.strut(s, (sx * 0.6, 0.12, RAIL_Z0 - 0.2), (sx * 0.6, 0.12, RAIL_Z0 - 1.6), 0.1, 0.06, T["iron"])
+        # External pylon steam conduit risers with wall-clamps and upper corner knee-braces.
+        px_front = sx * (PCX + 0.95)
+        pk.tube(s, (px_front, 0.95, PD / 2 + 0.16), (px_front, 8.95, PD / 2 + 0.16), 0.09, 0.09, 6, T["copper"])
+        for cy in (2.2, 5.2, 8.2):
+            bx(s, (0.32, 0.16, 0.24), (px_front, cy, PD / 2 + 0.14), T["iron_hi"])
+        pk.disc_z(s, 0.12, 0.28, PD / 2 + 0.24, PD / 2 + 0.30, 8, T["copper"], at=(px_front, 3.6))
+        pk.strut(s, (sx * 8.68, 7.65, 0.0), (sx * 8.85, 9.45, 0.0), 0.22, 0.26, T["iron"])
 
 
 def gate_detail2(s):
@@ -260,6 +275,15 @@ def gate_detail2(s):
     for y in TREE_Y:
         for sx in (-1, 1):
             bx(s, (0.06, 0.5, 0.5), (sx * 0.57, y, 1.0), T["iron"])
+        # Protective wire-cage hoop ribs framing each top start-tree signal lamp.
+        for dz in (0.72, 1.18):
+            bx(s, (1.16, 0.06, 0.06), (0.0, y - 0.42, dz), T["copper_dk"])
+    # Raised beveled copper frames around the header diamond recesses.
+    for sx in (-1, 1):
+        for k in range(3):
+            dx = sx * (3.6 + 1.6 * k)
+            cp.obox(s, (0.66, 0.06, 0.09), (dx, 11.49, Z_FRONT + 0.13), T["copper_dk"])
+            cp.obox(s, (0.66, 0.06, 0.09), (dx, 10.81, Z_FRONT + 0.13), T["copper_dk"])
     for sx in (-1, 1):
         bx(s, (0.04, 0.012, 11.0), (sx * 4.6, PAD_TOP + 0.006, 0), T["iron_hi"], True)
 

@@ -36,6 +36,10 @@ def counter(s):
     cp.obox(s, (8.86, 0.12, 0.08), (-1.4, 1.07, COUNTER_Z + 0.86), T["copper"])
     for k in range(6):
         cp.obox(s, (1.34, 0.86, 0.06), (-5.0 + k * 1.44, 0.5, COUNTER_Z + 0.73), cp.jitter_tone("timber", k, 0.12))
+        # Vertical counter pilasters and iron drawer pull bars.
+        cp.obox(s, (0.10, 0.96, 0.10), (-5.68 + k * 1.44, 0.5, COUNTER_Z + 0.75), T["iron"])
+        cp.obox(s, (0.42, 0.05, 0.07), (-5.0 + k * 1.44, 0.74, COUNTER_Z + 0.79), T["copper"])
+    cp.obox(s, (0.10, 0.96, 0.10), (2.96, 0.5, COUNTER_Z + 0.75), T["iron"])
     cp.obox(s, (0.9, 0.5, 0.6), (-4.6, 1.39, COUNTER_Z - 0.2), T["iron"])
     cp.pk.tube(s, (-4.12, 1.45, COUNTER_Z - 0.2), (-3.85, 1.45, COUNTER_Z - 0.2), 0.05, 0.05, 6, T["copper"])
     cp.obox(s, (1.0, 0.06, 0.7), (-2.6, 1.17, COUNTER_Z - 0.1), T["ledger"], yaw=0.12)
@@ -68,6 +72,7 @@ def crates(s):
     for k, ((x, y, z), size, yaw) in enumerate(stack):
         cp.obox(s, (size, size, size), (x, y + size / 2, z), cp.jitter_tone("timber_lt", k, 0.14), yaw=yaw)
         cp.obox(s, (size + 0.04, 0.14, size + 0.04), (x, y + size * 0.82, z), T["iron"], yaw=yaw)
+        cp.obox(s, (size + 0.04, 0.12, size + 0.04), (x, y + size * 0.18, z), T["iron"], yaw=yaw)
     cp.obox(s, (0.4, 0.26, 0.04), (-6.4, 0.9, -1.58), T["brass"], yaw=0.1)
 
 
@@ -102,6 +107,13 @@ def canopy(s):
     cp.pk.disc_z(s, 0.1, 0.24, 1.46, 1.52, 8, T["bone"], at=(0.33, sy + 0.33))
     cp.obox(s, (W + 1.0, 0.25, 0.25), (0, CANOPY_Y - 0.2, 1.4), T["iron"])
     cp.obox(s, (W + 1.0, 0.25, 0.25), (0, CANOPY_Y + 0.55, BACK_Z - 0.4), T["iron"])
+    # Structural iron knee-braces on canopy posts plus front copper rain gutter and downspout.
+    for sx in (-1, 1):
+        px = sx * (W / 2)
+        cp.pk.strut(s, (px, CANOPY_Y - 1.35, 0.6), (px - sx * 1.15, CANOPY_Y - 0.22, 0.6), 0.12, 0.12, T["iron"])
+        cp.pk.strut(s, (px, CANOPY_Y - 1.25, 0.6), (px, CANOPY_Y - 0.22, 1.38), 0.11, 0.11, T["iron"])
+    cp.obox(s, (W + 1.1, 0.14, 0.18), (0.0, CANOPY_Y - 0.34, 1.50), T["copper_dk"])
+    cp.pk.tube(s, (W / 2 + 0.18, CANOPY_Y - 0.36, 1.42), (W / 2 + 0.18, 0.25, 0.74), 0.075, 0.075, 6, T["copper"])
     for x, y, z in LAMPS:
         cp.pk.tube(s, (x, CANOPY_Y - 0.05, z), (x, y + 0.35, z), 0.03, 0.03, 4, T["iron"])
         cp.pk.frustum(s, 0.45, 0.12, y + 0.05, y + 0.4, 10, T["copper"], at=(x, z))
@@ -131,6 +143,10 @@ def base(s):
     companion_bench(s)
     cp.obox(s, (7.0, 0.03, 2.8), (-1.4, 0.015, 1.6), T["oxide"])
     cp.obox(s, (7.1, 0.025, 0.2), (-1.4, 0.018, 3.0), T["mint"])
+    # Grounded beveled rubber border framing the front work mat.
+    cp.obox(s, (7.28, 0.04, 0.14), (-1.4, 0.02, 0.18), T["iron"])
+    for sx in (-1, 1):
+        cp.obox(s, (0.14, 0.04, 2.94), (-1.4 + sx * 3.57, 0.02, 1.62), T["iron"])
 
 
 def col(s):
@@ -156,6 +172,13 @@ def detail1(s):
     cp.pk.tube(s, (5.8, 3.75, BACK_Z + 0.25), (5.8, 0.3, BACK_Z + 0.25), 0.09, 0.09, 6, T["copper"])
     for x in (-5.2, -1.4, 2.4):
         cp.obox(s, (0.1, 0.5, 0.5), (x, 0.82, COUNTER_Z + 0.55), T["iron_hi"])
+    # Framed pegboard trim + shallow parts shelf stocked with coils and canisters on the back wall.
+    cp.obox(s, (W - 0.5, 0.10, 0.14), (0.0, 3.52, BACK_Z + 0.22), T["iron"])
+    cp.obox(s, (W - 0.5, 0.10, 0.14), (0.0, 1.12, BACK_Z + 0.22), T["iron"])
+    cp.obox(s, (4.8, 0.08, 0.42), (-2.4, 1.56, BACK_Z + 0.36), T["timber_lt"])
+    for k, sx in enumerate((-4.2, -3.3, -2.5, -1.6, -0.7)):
+        cp.pk.frustum(s, 0.14, 0.13, 1.60, 1.98 + (k % 2) * 0.12, 8, cp.jitter_tone("copper" if k % 2 else "bone", k),
+                      at=(sx, BACK_Z + 0.38))
 
 
 def detail2(s):

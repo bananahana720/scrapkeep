@@ -143,14 +143,20 @@ void vertex() {
 	local_pos = VERTEX;
 	local_normal = NORMAL;
 }
-vec3 painted(vec3 vertex_color, float mask, vec3 pos, vec3 normal) {
+vec3 plate_sample(vec3 pos, vec3 normal) {
 	vec3 weights = abs(normalize(normal));
 	weights /= max(weights.x + weights.y + weights.z, 0.001);
 	vec3 p = pos / 1.5;
-	vec3 plate = texture(plate_texture, p.yz).rgb * weights.x
+	return texture(plate_texture, p.yz).rgb * weights.x
 		+ texture(plate_texture, p.xz).rgb * weights.y
 		+ texture(plate_texture, p.xy).rgb * weights.z;
-	return mix(vertex_color * lift.rgb, paint_tint.rgb, paint_take * step(0.05, mask)) * plate;
+}
+vec3 painted(vec3 vertex_color, float mask, vec3 pos, vec3 normal) {
+	vec3 plate = plate_sample(pos, normal);
+	float lum = dot(plate, vec3(0.299, 0.587, 0.114));
+	float ink_seam = smoothstep(0.28, 0.56, lum);
+	vec3 base = mix(vertex_color * lift.rgb, paint_tint.rgb, paint_take * step(0.05, mask));
+	return base * plate * mix(0.76, 1.04, ink_seam);
 }
 """
 
@@ -284,8 +290,14 @@ void fragment() {
 	if slot == "paint" and tint != Color.WHITE:
 		var painted := ShaderMaterial.new()
 		painted.shader = _paint_shader("paint", PAINT_SHADER + """void fragment() {
+	vec3 plate = plate_sample(local_pos, local_normal);
+	float lum = dot(plate, vec3(0.299, 0.587, 0.114));
 	ALBEDO = painted(COLOR.rgb, COLOR.a, local_pos, local_normal);
-	ROUGHNESS = 0.8;
+	ROUGHNESS = clamp(mix(0.92, 0.48, smoothstep(0.35, 0.85, lum)), 0.42, 0.94);
+	METALLIC = smoothstep(0.76, 0.96, lum) * 0.28;
+	vec3 dx = dFdx(VERTEX);
+	vec3 dy = dFdy(VERTEX);
+	NORMAL = normalize(NORMAL - normalize(dx) * dFdx(lum) * 0.14 - normalize(dy) * dFdy(lum) * 0.14);
 }
 """)
 		painted.resource_name = slot
@@ -302,32 +314,35 @@ void fragment() {
 	mat.roughness = spec.get("rough", 0.8)
 	mat.metallic = spec.get("metal", 0.0)
 	if slot == "ancient_enamel":
-		mat.albedo_texture = Palette.painted_texture(128)
-		mat.uv1_triplanar = true
-		mat.uv1_scale = Vector3.ONE * 2.0
+		Palette.apply_look_pbr(mat, "ancient-enamel-ceramic", 1.6, 0.78, true)
 		Palette.enamel_wear(mat)
-	if slot in ["paint", "pilot", "bare_metal", "fleet_paint"]:
+	if slot in ["paint", "pilot", "bare_metal", "fleet_paint", "copper", "requisition_tag"]:
 		var map := ""
 		var metres := 1.5
+		var n_scale := 0.72
 		match slot:
 			"paint":
 				map = "rusted-salvaged-plate"
+				n_scale = 0.78
 			"fleet_paint":
 				map = "rusted-salvaged-plate-worn"
+				n_scale = 0.88
 			"bare_metal":
 				map = "riveted-gyro-metal"
-				metres = 0.8
+				metres = 0.85
+				n_scale = 0.82
+			"copper", "requisition_tag":
+				map = "riveted-gyro-metal"
+				metres = 0.75
+				n_scale = 0.56
+			"pilot":
+				map = "pilot-illustrated-fabric"
+				metres = 0.65
+				n_scale = 0.48
 		if map != "":
-			mat.albedo_texture = Palette.look_texture(map, true)
-			mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
-			mat.uv1_triplanar = true
-			mat.uv1_scale = Vector3.ONE / metres
+			Palette.apply_look_pbr(mat, map, metres, n_scale, true)
 			if slot == "paint":
 				mat.albedo_color = Color(PAINT_LIFT, PAINT_LIFT, PAINT_LIFT, mat.albedo_color.a)
-		else:
-			mat.albedo_texture = Palette.painted_texture(128)
-			mat.uv1_triplanar = true
-			mat.uv1_scale = Vector3.ONE * 2.0
 	if spec.has("alpha"):
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.metallic_specular = 0.65

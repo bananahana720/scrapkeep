@@ -2,6 +2,7 @@ extends RefCounted
 
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
+const Palette := preload("res://src/core/palette.gd")
 
 
 static var _scenes := {}
@@ -47,12 +48,32 @@ static func _vertex_coloured(source: Material) -> Material:
 	if not (source is BaseMaterial3D):
 		return source
 	var base := source as BaseMaterial3D
-	if base.vertex_color_use_as_albedo or base.albedo_texture != null:
+	if base.albedo_texture != null:
+		return source
+	var slot := String(base.resource_name)
+	var look := ""
+	var metres := 2.2
+	var n_scale := 0.82
+	if slot == "M0_workshop_steel":
+		look = "rusted-salvaged-plate-worn"
+		metres = 2.6
+		n_scale = 0.88
+	elif slot == "M2_dark_joint":
+		look = "riveted-gyro-metal"
+		metres = 1.6
+		n_scale = 0.84
+	elif slot == "M1_ancient_enamel":
+		look = "ancient-enamel-ceramic"
+		metres = 2.4
+		n_scale = 0.78
+	if base.vertex_color_use_as_albedo and look == "":
 		return source
 	var key := base.get_instance_id()
 	if not _coloured.has(key):
 		var copy := base.duplicate() as BaseMaterial3D
 		copy.vertex_color_use_as_albedo = true
+		if look != "" and copy is StandardMaterial3D:
+			Palette.apply_look_pbr(copy as StandardMaterial3D, look, metres, n_scale, true)
 		_coloured[key] = copy
 	return _coloured[key]
 

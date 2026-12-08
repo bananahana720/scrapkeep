@@ -111,18 +111,19 @@ void fragment() {
 		vec3 tex_sample = craft_triplanar_stochastic(detail_tex, p, weights, detail_tile_metres, uv_warp_strength, stochastic_rotation_mode);
 		float tex_mean = max(craft_luminance(textureLod(detail_tex, vec2(0.5), 9.0).rgb), 0.08);
 		float tex_l = craft_luminance(tex_sample);
-		float norm_l = clamp(tex_l / tex_mean, 0.45, 1.55);
+		float norm_l = clamp(tex_l / tex_mean, 0.35, 1.65);
 		vec3 tinted_tex = mix(vec3(norm_l), tex_sample / tex_mean, detail_chroma_keep);
 		detail_rgb = mix(vec3(detail_lum), tinted_tex, detail_tex_strength);
 		detail_lum = mix(detail_lum, norm_l, detail_tex_strength);
-		micro_height = mix(proc_detail, clamp(tex_l, 0.0, 1.0), detail_tex_strength * 0.8);
+		micro_height = mix(proc_detail, clamp(tex_l, 0.0, 1.0), detail_tex_strength * 0.85);
 	}
 
-	// 3. Base PBR layer with broad macro colour modulation and optional oil-slick sheen contrast.
+	// 3. Base PBR layer with broad macro colour modulation, graphic ink-seam punch, and optional oil-slick sheen contrast.
 	float macro_blend = smoothstep(0.28, 0.74, macro_a) * macro_color_mix;
-	vec3 col = mix(base_albedo, secondary_albedo, macro_blend) * mix(vec3(1.0), detail_rgb, 0.78);
+	float graphic_ink = has_detail_tex ? (1.0 - smoothstep(0.56, 0.86, detail_lum)) * detail_tex_strength : 0.0;
+	vec3 col = mix(base_albedo, secondary_albedo, macro_blend) * mix(vec3(1.0), detail_rgb, 0.95) * (1.0 - graphic_ink * 0.36);
 	col *= 0.90 + macro_b * 0.20;
-	float rough = clamp(base_roughness + (0.5 - micro_height) * roughness_variation * 2.0 + (macro_b - 0.5) * 0.12, 0.08, 0.98);
+	float rough = clamp(base_roughness + (0.5 - micro_height) * roughness_variation * 2.4 + graphic_ink * 0.14 + (macro_b - 0.5) * 0.12, 0.08, 0.98);
 	float metal = base_metallic;
 
 	float oil_mask = 0.0;
@@ -213,14 +214,14 @@ void fragment() {
 	// 9. Micro-normal relief (shading only; attenuated cleanly by pixel footprint).
 	float fp_fade = craft_footprint_fade(craft_world_pos, 0.025, 0.22);
 	float pit_detail = (micro_chip - 0.5) * (1.0 - edge_mask) * 0.006;
-	float relief_h = (micro_height - 0.5) * 0.026 + pit_detail - cavity_pitted * 0.022 + edge_mask * 0.006;
+	float relief_h = (micro_height - 0.5) * 0.042 - graphic_ink * 0.018 + pit_detail - cavity_pitted * 0.024 + edge_mask * 0.008;
 	NORMAL = craft_bump_normal(VERTEX, NORMAL, relief_h, normal_relief * fp_fade);
 
 	ALBEDO = col;
 	ROUGHNESS = clamp(rough, 0.24, 0.98);
 	METALLIC = clamp(metal, 0.0, 1.0);
 	SPECULAR = base_specular;
-	AO = clamp(1.0 - cavity_pitted * cavity_ao_strength - foot_skirt * 0.28, 0.14, 1.0);
+	AO = clamp(1.0 - cavity_pitted * cavity_ao_strength - foot_skirt * 0.28 - graphic_ink * 0.22, 0.14, 1.0);
 	AO_LIGHT_AFFECT = 0.65;
 	EMISSION = live_col * capped_energy * pulse * core_hot * emissive_mask;
 }

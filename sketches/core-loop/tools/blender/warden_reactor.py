@@ -687,6 +687,10 @@ def drum(root):
     for z in (DRUM_Z[0] + 0.02, DRUM_Z[1] - 0.02):
         p.ring("rubber", BAND_R[0], BAND_R[1], 0.14, 16, loc=(0, 0, z))
     p.ring("rubber", 0.85, 1.25, 0.24, 16, loc=(0, 0, DRUM_Z[1] + 0.68))
+    with p.region(bevel=0, detail=1):
+        p.ring("ancient_enamel", PED_R[0] - 0.04, PED_R[0] + 0.22, 0.18, 10, loc=(0, 0, 0.48), color=IRON)
+        p.ring("ancient_enamel", PED_R[0] + 0.02, PED_R[1] + 0.16, 0.16, 10, loc=(0, 0, 0.96), color=ENAMEL)
+        p.ring("ancient_enamel", 1.94, 2.18, 0.14, 12, loc=(0, 0, DRUM_Z[1] + 0.56), color=IRON)
     return finish(p, (0, 0, 0), root)
 
 
@@ -732,6 +736,13 @@ def stack(root, k):
     p.cyl("ancient_enamel", 0.32, 0.3, top - glow1 - 0.45, 10, loc=c + Vector((0, 0, (glow1 + 0.17 + top - 0.28) / 2)),
           color=ENAMEL)
     p.cyl("ancient_enamel", 0.36, 0.32, 0.28, 10, loc=c + Vector((0, 0, top - 0.14)), color=IRON)
+    with p.region(bevel=0, detail=1):
+        for j in range(4):
+            a = math.radians(deg + 45 + 90 * j)
+            off = Vector((0.37 * math.cos(a), 0.37 * math.sin(a), 0))
+            p.beam("ancient_enamel", c + off + Vector((0, 0, STACK_BASE + 0.52)),
+                   c + off + Vector((0, 0, glow0 - 0.18)), 0.075, 0.12, color=IRON, roll=a)
+        p.ring("ancient_enamel", 0.32, 0.42, 0.10, 6, loc=c + Vector((0, 0, top - 0.28)), color=COPPER)
     obj = finish(p, c + Vector((0, 0, STACK_BASE)), root)
     g = Part("StackGlow%d" % k)
     smooth(g.cyl("ancient_light", 0.29, 0.29, glow1 - glow0, 10, loc=c + Vector((0, 0, (glow0 + glow1) / 2)),

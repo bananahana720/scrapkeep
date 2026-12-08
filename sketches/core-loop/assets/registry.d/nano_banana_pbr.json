@@ -1,0 +1,191 @@
+{
+ "assets": [
+  {
+   "id": "nb3_rusted_salvaged_plate_normal.png",
+   "path": "res://assets/textures/pbr/nb3_rusted_salvaged_plate_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/palette.gd look_normal()",
+   "provenance": {
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_rusted_salvaged_plate_roughness.png",
+   "path": "res://assets/textures/pbr/nb3_rusted_salvaged_plate_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/palette.gd look_roughness()",
+   "provenance": {
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_rusted_salvaged_plate_worn_normal.png",
+   "path": "res://assets/textures/pbr/nb3_rusted_salvaged_plate_worn_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/palette.gd look_normal()",
+   "provenance": {
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_rusted_salvaged_plate_worn_roughness.png",
+   "path": "res://assets/textures/pbr/nb3_rusted_salvaged_plate_worn_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/palette.gd look_roughness()",
+   "provenance": {
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_riveted_gyro_metal_normal.png",
+   "path": "res://assets/textures/pbr/nb3_riveted_gyro_metal_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/palette.gd look_normal()",
+   "provenance": {
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_riveted_gyro_metal_roughness.png",
+   "path": "res://assets/textures/pbr/nb3_riveted_gyro_metal_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/palette.gd look_roughness()",
+   "provenance": {
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "ancient-enamel-ceramic.webp",
+   "path": "res://assets/textures/ancient-enamel-ceramic.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/hero_assets.gd (ancient_enamel)",
+   "provenance": {
+    "recipe": "tools/nano_banana/generate_pbr_suite.py + process_pbr_suite.py",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_ancient_enamel_ceramic_normal.png",
+   "path": "res://assets/textures/pbr/nb3_ancient_enamel_ceramic_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/palette.gd look_normal()",
+   "provenance": {
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_ancient_enamel_ceramic_roughness.png",
+   "path": "res://assets/textures/pbr/nb3_ancient_enamel_ceramic_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/palette.gd look_roughness()",
+   "provenance": {
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "pilot-illustrated-fabric.webp",
+   "path": "res://assets/textures/pilot-illustrated-fabric.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/hero_assets.gd (pilot)",
+   "provenance": {
+    "recipe": "tools/nano_banana/generate_pbr_suite.py + process_pbr_suite.py",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_pilot_illustrated_fabric_normal.png",
+   "path": "res://assets/textures/pbr/nb3_pilot_illustrated_fabric_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/palette.gd look_normal()",
+   "provenance": {
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "workshop-enamel-painted.webp",
+   "path": "res://assets/textures/workshop-enamel-painted.webp",
+   "class": "texture",
+   "ships": true,
+   "loader": "assets/materials/dig_mechanical/enamel.tres (Camp Hub and Dig enamel)",
+   "provenance": {
+    "recipe": "tools/nano_banana/generate_pbr_suite.py + process_pbr_suite.py",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_workshop_enamel_painted_normal.png",
+   "path": "res://assets/textures/pbr/nb3_workshop_enamel_painted_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/palette.gd look_normal()",
+   "provenance": {
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_workshop_enamel_painted_roughness.png",
+   "path": "res://assets/textures/pbr/nb3_workshop_enamel_painted_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/palette.gd look_roughness()",
+   "provenance": {
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_sandstone_strata_normal.png",
+   "path": "res://assets/textures/pbr/nb3_sandstone_strata_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/palette.gd look_normal()",
+   "provenance": {
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_packed_sand_floor_normal.png",
+   "path": "res://assets/textures/pbr/nb3_packed_sand_floor_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/palette.gd look_normal()",
+   "provenance": {
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_wet_spill_stone_normal.png",
+   "path": "res://assets/textures/pbr/nb3_wet_spill_stone_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/core/palette.gd look_normal()",
+   "provenance": {
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  }
+ ]
+}

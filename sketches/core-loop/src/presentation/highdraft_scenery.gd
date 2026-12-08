@@ -577,7 +577,7 @@ static func _relief(scenery: Node3D, stage_root: Node3D, map) -> void:
 static func _catch_material() -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://assets/materials/highdraft/catch_floor.gdshader")
-	material.set_shader_parameter("floor_map", Palette.painted_texture(256, true))
+	material.set_shader_parameter("floor_map", Palette.look_texture("packed-sand-floor", true))
 	material.set_shader_parameter("stone_tint", LOOK["pillar"])
 	material.set_shader_parameter("cord_tint", LOOK["bone"])
 	material.set_shader_parameter("deck_tint", (LOOK["bone"] as Color).lerp(LOOK["charcoal"], 0.45))
