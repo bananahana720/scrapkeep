@@ -211,7 +211,7 @@ def make_ring(variant=False):
             b_z = sb.RING_BAND[3]
             for k in range(4):
                 a = math.radians(45.0 + 90.0 * k)
-                r.box("copper", (0.068, 0.024, b_h + 0.024),
+                r.box("rubber", (0.068, 0.024, b_h + 0.024),
                       loc=((b_out + 0.006) * math.cos(a), (b_out + 0.006) * math.sin(a), b_z),
                       rot=(0, 0, a + math.pi / 2))
         sb._sharpen(r)

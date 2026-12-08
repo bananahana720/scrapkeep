@@ -190,7 +190,7 @@ def crown_side(r, side):
     a2, b2 = Vector((side * ARM[3][0], 0, ARM[3][1])), Vector((side * ARM[4][0], 0, ARM[4][1]))
     mid2 = a2.lerp(b2, 0.5)
     d2 = (b2 - a2).normalized() * 0.032
-    r.rod("paint", mid2 - d2, mid2 + d2, 0.082, 6, color="charcoal", alpha=0)
+    r.rod("rubber", mid2 - d2, mid2 + d2, 0.082, 6)
     r.box("copper", (0.045, 0.19, 0.19), loc=(side * 0.725, 0.0, CROWN_Z))
     tube(r, [(side * x, y, z) for x, y, z in CABLE], CABLE_R, CABLE_SIDES, RUBBER)
     lathe(r, HEAD_PROFILE, HEAD_BANDS, HEAD_CAPS, HEAD_SIDES,
