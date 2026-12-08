@@ -5,9 +5,12 @@ import path from "node:path";
 import test from "node:test";
 import {
   checkImportStamp,
+  computeImportDigest,
+  extractGdImportHeaders,
   hasValidUidCache,
   importSketch,
   isCleanImportPass,
+  stampPath,
   writeImportStamp,
 } from "./import-stamp.mjs";
 import { git as runGit } from "./lib/git.mjs";
@@ -91,6 +94,7 @@ test("untracked Godot project and asset files invalidate the stamp while temp ou
       "data.json",
       "cache.bin",
       "tex.png.import",
+      "a.gd.uid",
       "project.godot",
     ]) {
       const full = path.join(dir, "sk", file);
@@ -191,6 +195,75 @@ test("importSketch runs pass 2 when --double is requested or pass 1 has errors, 
       /second import was not clean/,
     );
     assert.equal(isCleanImportPass({ status: 0, output: "ok", uidCacheValid: false }), false);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("importDigest preserves a valid stamp across pure GDScript body edits and busts on headers, paths, assets, or missing uid_cache", () => {
+  const { dir, commit } = repo();
+  try {
+    commit("sk/a.gd", "extends RefCounted\nclass_name Alpha\nfunc f() -> int:\n\treturn 1\n");
+    commit("sk/a.gd.uid", "uid://alpha1\n");
+    commit("sk/project.godot", "[application]\n");
+    mkdirSync(path.join(dir, "sk", ".godot"), { recursive: true });
+    writeFileSync(path.join(dir, "sk", ".godot", "uid_cache.bin"), "uid-cache");
+    writeImportStamp(dir, "sk");
+
+    const before = computeImportDigest(dir, "sk");
+    assert.equal(typeof before, "string");
+    assert.equal(before.length, 64);
+
+    commit("sk/a.gd", "extends RefCounted\nclass_name Alpha\nfunc f() -> int:\n\treturn 42\n");
+    assert.equal(computeImportDigest(dir, "sk"), before);
+    assert.equal(checkImportStamp(dir, "sk").ok, true);
+
+    rmSync(path.join(dir, "sk", ".godot", "uid_cache.bin"));
+    assert.equal(checkImportStamp(dir, "sk").ok, false);
+    writeFileSync(path.join(dir, "sk", ".godot", "uid_cache.bin"), "uid-cache");
+    assert.equal(checkImportStamp(dir, "sk").ok, true);
+
+    for (const [label, file, content] of [
+      [
+        "class_name",
+        "sk/a.gd",
+        "extends RefCounted\nclass_name Beta\nfunc f() -> int:\n\treturn 42\n",
+      ],
+      ["extends", "sk/a.gd", "extends Node\nclass_name Beta\nfunc f() -> int:\n\treturn 42\n"],
+      ["@tool", "sk/a.gd", "@tool\nextends Node\nclass_name Beta\nfunc f() -> int:\n\treturn 42\n"],
+      [
+        "@abstract",
+        "sk/a.gd",
+        "@tool\n@abstract\nextends Node\nclass_name Beta\nfunc f() -> int:\n\treturn 42\n",
+      ],
+      [
+        "@icon",
+        "sk/a.gd",
+        '@tool\n@abstract\n@icon("res://a.svg")\nextends Node\nclass_name Beta\nfunc f() -> int:\n\treturn 42\n',
+      ],
+      ["uid", "sk/a.gd.uid", "uid://alpha2\n"],
+      ["project.godot", "sk/project.godot", '[application]\nconfig/name="x"\n'],
+      ["new script", "sk/c.gd", "extends RefCounted\n"],
+    ]) {
+      commit(file, content);
+      const res = checkImportStamp(dir, "sk");
+      assert.equal(res.ok, false, `${label} edit must invalidate stamp`);
+      writeImportStamp(dir, "sk");
+      assert.equal(checkImportStamp(dir, "sk").ok, true);
+    }
+
+    const legacy = JSON.parse(
+      `{"tree":"deadbeef","head":"deadbeef","dirty":false,"at":"2026-01-01T00:00:00.000Z"}`,
+    );
+    writeFileSync(stampPath(dir, "sk"), JSON.stringify(legacy));
+    assert.equal(checkImportStamp(dir, "sk").ok, false);
+
+    assert.equal(
+      extractGdImportHeaders(
+        '@icon(\n  "res://x.svg"\n)\nextends Node\nclass_name X\nvar y := 1\n',
+      ),
+      '@icon( "res://x.svg" )\nextends Node\nclass_name X',
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
