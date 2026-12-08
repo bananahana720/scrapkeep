@@ -15,6 +15,7 @@ export const TOOLING_ENV_KEYS = Object.freeze([
   "CHROMIUM_PATH",
   "CI",
   "CLAUDE_OPEN_WAIT",
+  "CODEX_HOME",
   "DISPLAY",
   "FRAMETIME_NO_QUIET",
   "GAME_URL",
