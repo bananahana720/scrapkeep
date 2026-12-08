@@ -169,7 +169,7 @@ func _gate() -> void:
 	var plate: Dictionary = game.hud.objective_reading()
 	_t.eq("the plate says the clamp is shut while it holds", [plate["id"], plate["words"]], ["break_clamp_crews", "Break the clamp crews"])
 	_t.eq("its ring starts empty", plate["progress"], 0.0)
-	_t.eq("in slate, a locked thing", plate["color"], Palette.SLATE)
+	_t.eq("in slate, a locked thing", plate["color"], Palette.SLATE_INK)
 	# Crews land by the ball, as the director lands them: one left LEAVE_M behind is dismissed (world.gd).
 	var at: Vector3 = game.ctx.player.ball_position()
 	# A lone arrival is no pack; a pack with a member gone alive is spoiled.

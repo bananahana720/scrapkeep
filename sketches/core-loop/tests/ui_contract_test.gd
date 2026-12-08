@@ -8,6 +8,7 @@ const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const WordBudget := preload("res://src/ui/word_budget.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const Hud := preload("res://src/ui/hud.gd")
+const ObjectiveView := preload("res://src/ui/objective_view.gd")
 const Callouts := preload("res://src/ui/callouts.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -40,6 +41,7 @@ func _initialize() -> void:
 	_check_slots_doc()
 	_check_wording()
 	_check_toast_contrast()
+	_check_objective_contrast()
 	_check_prompt_parse()
 	_check_gate_prompts_fit()
 	print("ui_contract_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
@@ -149,6 +151,22 @@ func _check_toast_contrast() -> void:
 		kept = kept and Hud.toast_color(tint) == tint
 	_report("toast contrast", raw_contrast < 4.5 and low.is_empty() and kept,
 		"raw rust %.2f (<4.5); low lifted %s; bright tints preserved %s" % [raw_contrast, low, kept])
+
+
+func _check_objective_contrast() -> void:
+	var low_rows := []
+	for id in Objectives.ROWS:
+		var ratio := UiTokens.contrast(Hud.row_color(id), UiTokens.INK)
+		if ratio < 4.5:
+			low_rows.append("%s:%.2f" % [id, ratio])
+	var bad_past := []
+	for tint in [Palette.BRASS, Palette.HAZARD, Palette.ANCIENT, Palette.ARC]:
+		var past := ObjectiveView.past_step_ink(tint)
+		var ratio := UiTokens.contrast(past, UiTokens.INK)
+		if not is_equal_approx(past.a, 1.0) or ratio < 4.5 or past.is_equal_approx(tint):
+			bad_past.append("%s:%.2f(a=%.2f)" % [tint.to_html(false), ratio, past.a])
+	_report("objective contrast", low_rows.is_empty() and bad_past.is_empty(),
+		"low objective rows %s; bad past-step inks %s" % [low_rows, bad_past])
 
 
 func _check_prompt_parse() -> void:

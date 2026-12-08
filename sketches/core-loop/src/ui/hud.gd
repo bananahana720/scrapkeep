@@ -97,7 +97,7 @@ class CogChip extends Control:
 const TOAST_IN := 0.12
 const TOAST_OUT := 0.2
 const TOAST_HOLD := {3: 2.4, 2: 1.6}
-const TOAST_MIN_CONTRAST := 5.5
+const TOAST_MIN_CONTRAST := 6.5
 const GLANCE_TOAST_COOL := 4.0
 const EVENT_LINE_CAP := 12.0
 const TOAST_FONT := {3: UiTokens.LABEL, 2: UiTokens.BODY}
@@ -177,6 +177,7 @@ var _objective: Control
 var _status: Control
 var _toasts: VBoxContainer
 var _toast_row: HBoxContainer
+var _toast_plate: PanelContainer
 var _toast_icon: TextureRect
 var _toast_label: Label
 var _toast := {}
@@ -464,14 +465,28 @@ func setup(game_ref) -> void:
 	_toast_row = HBoxContainer.new()
 	_toast_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_toast_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_toast_row.add_theme_constant_override("separation", 8)
 	_toast_row.visible = false
 	_toasts.add_child(_toast_row)
+	_toast_plate = PanelContainer.new()
+	_toast_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var toast_style := UiTokens.plate(UiTokens.LINE)
+	toast_style.content_margin_left = UiTokens.GAP_M
+	toast_style.content_margin_right = UiTokens.GAP_M
+	toast_style.content_margin_top = UiTokens.GAP_S
+	toast_style.content_margin_bottom = UiTokens.GAP_S
+	_toast_plate.add_theme_stylebox_override("panel", toast_style)
+	_toast_row.add_child(_toast_plate)
+	var toast_line := HBoxContainer.new()
+	toast_line.alignment = BoxContainer.ALIGNMENT_CENTER
+	toast_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	toast_line.add_theme_constant_override("separation", 8)
+	_toast_plate.add_child(toast_line)
 	_toast_icon = OutlinedIcon.new()
 	_toast_icon.custom_minimum_size = Vector2(TOAST_ICON, TOAST_ICON)
-	_toast_row.add_child(_toast_icon)
+	_toast_icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	toast_line.add_child(_toast_icon)
 	_toast_label = _label(TOAST_FONT[3])
-	_toast_row.add_child(_toast_label)
+	toast_line.add_child(_toast_label)
 	_build_called_shot_cue()
 	_lower = Control.new()
 	_lower.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1097,12 +1112,20 @@ func _show_toast(entry: Dictionary) -> void:
 	_toast_icon.texture = Icons.shape(entry["shape"])
 	_toast_icon.modulate = Color.WHITE
 	_toast_icon.self_modulate = shown_color
+	if _toast_plate != null:
+		var plate_style := _toast_plate.get_theme_stylebox("panel") as StyleBoxFlat
+		if plate_style != null:
+			plate_style.border_color = shown_color
 	_toast_row.visible = true
 	_toast_row.modulate.a = 0.0
 
 
 func toast_icon_tints() -> Dictionary:
 	return {"modulate": _toast_icon.modulate, "self_modulate": _toast_icon.self_modulate}
+
+
+func toast_plate_style() -> StyleBoxFlat:
+	return _toast_plate.get_theme_stylebox("panel") as StyleBoxFlat if _toast_plate != null else null
 
 
 static func companion_state_of(doc: Dictionary) -> String:
@@ -1344,7 +1367,7 @@ static func row_color(id: String) -> Color:
 	if id == "charge_beacon":
 		return EventKinds.state_color("beacon_open")
 	if id in ["break_yard_crew", "break_clamp_crews"]:
-		return EventKinds.state_color("glancing")
+		return Palette.SLATE_INK
 	return EventKinds.color(ROW_COLOR[id])
 
 

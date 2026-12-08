@@ -1,6 +1,7 @@
 extends Control
 
 const Icons := preload("res://src/ui/icons.gd")
+const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 
@@ -9,7 +10,7 @@ const ICON := 34.0
 const FONT := UiTokens.BODY
 const GAP := 12.0
 const PLATE_PAD := 6.0
-const PAST_STEP := 0.4
+const PAST_STEP_MIX := 0.75
 const DETOUR_ICON := 24.0
 const DETOUR_GAP := float(UiTokens.GAP_S)
 
@@ -102,10 +103,18 @@ func drawn_words() -> PackedStringArray:
 	return out
 
 
+static func past_step_ink(tint: Color) -> Color:
+	return Color(tint.lerp(Palette.STEEL, PAST_STEP_MIX), 1.0)
+
+
 func word_colors() -> Array[Color]:
 	if words == "":
 		return []
 	var out: Array[Color] = [color]
+	if step > 0:
+		var past := past_step_ink(color)
+		if not out.any(func(c: Color): return c.is_equal_approx(past)):
+			out.append(past)
 	if _detour_shown():
 		var q := detour_ink()
 		var blended := Color(UiTokens.INK.lerp(q, q.a), 1.0)
@@ -136,7 +145,7 @@ func _draw() -> void:
 	x += ICON + GAP
 	var parts := words.split(", ")
 	for i in parts.size():
-		x += UiDraw.text(self, x, mid, parts[i] + (", " if i < parts.size() - 1 else ""), FONT, Color(color, PAST_STEP) if i < step else color)
+		x += UiDraw.text(self, x, mid, parts[i] + (", " if i < parts.size() - 1 else ""), FONT, past_step_ink(color) if i < step else color)
 	x += GAP
 	if metres >= 0:
 		UiDraw.text(self, x, mid, distance_text(), FONT, color, true)

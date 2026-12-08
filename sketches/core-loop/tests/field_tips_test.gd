@@ -6,6 +6,7 @@ const FieldTips := preload("res://src/ui/field_tips.gd")
 const FieldNotes := preload("res://src/ui/field_notes.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 const Palette := preload("res://src/core/palette.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Hud := preload("res://src/ui/hud.gd")
 
@@ -476,3 +477,11 @@ func _ultimate_tip() -> void:
 	_report("toast icon tints self_modulate without tinting its dark plate", tints["modulate"] == Color.WHITE
 		and tints["self_modulate"] == shown,
 		"tints %s, expected %s" % [tints, shown])
+	var plate: StyleBoxFlat = _game.hud.toast_plate_style()
+	var plate_bg := Color(plate.bg_color.r, plate.bg_color.g, plate.bg_color.b, 1.0) if plate != null else Color.WHITE
+	_report("toast row draws a dark backing plate tinted to the shown colour", plate != null and plate.draw_center
+		and plate.bg_color.a >= 0.85 and UiTokens.contrast(shown, plate_bg) >= Hud.TOAST_MIN_CONTRAST
+		and plate.border_color == shown,
+		"plate %s" % [plate])
+	_report("jam tip names slots 2 and 3 rather than picks", FieldTips.TIPS["jam"].contains("slots 2 and 3")
+		and not FieldTips.TIPS["jam"].contains("picks 2 and 3"), FieldTips.TIPS["jam"])
