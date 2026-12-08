@@ -44,6 +44,9 @@ const RETIRED_SCRIPT_TOKENS = [
 const HARDCODED_PY_MODEL_PIN = /\bmodel\s*=\s*["'](?:flash|flash_lite|pro)["']/;
 const SCRIPT_EXTS = new Set([".mjs", ".js", ".sh", ".py"]);
 const MAX_RULE_BYTES = 24_000;
+const ENTRYPOINT_FILES = ["AGENTS.md", "CLAUDE.md", "GEMINI.md"];
+const MAX_ENTRYPOINT_BYTES = 4_096;
+const MAX_ENTRYPOINT_LINES = 60;
 
 function parseArguments(argv) {
   const options = { root: scriptRoot, json: false };
@@ -335,30 +338,33 @@ async function checkHooksFile(findings, root) {
 }
 
 async function checkEntrypointsAndAstack(findings, root) {
-  for (const entry of ["AGENTS.md", "GEMINI.md"]) {
+  for (const entry of ENTRYPOINT_FILES) {
     const abs = path.join(root, entry);
     if (!(await exists(abs))) continue;
     const raw = await readFile(abs);
-    if (raw.byteLength > MAX_RULE_BYTES) {
+    if (raw.byteLength > MAX_ENTRYPOINT_BYTES) {
       findings.fail(
         "entrypoints",
         entry,
         0,
-        `${entry} exceeds ${MAX_RULE_BYTES} bytes (${raw.byteLength})`,
+        `${entry} exceeds ${MAX_ENTRYPOINT_BYTES} bytes (${raw.byteLength})`,
       );
     }
-    if (entry === "GEMINI.md") {
-      const lines = raw.toString("utf8").replace(/\r\n/g, "\n").split("\n").length;
-      if (lines > 100) {
-        findings.warn("entrypoints", entry, lines, `GEMINI.md is ${lines} lines (target <= 100)`);
-      }
+    const lines = raw.toString("utf8").replace(/\r\n/g, "\n").split("\n");
+    if (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
+    const lineCount = lines.length;
+    if (lineCount > MAX_ENTRYPOINT_LINES) {
+      findings.fail(
+        "entrypoints",
+        entry,
+        lineCount,
+        `${entry} exceeds ${MAX_ENTRYPOINT_LINES} lines (${lineCount})`,
+      );
     }
   }
 
   const liveFiles = [
-    "AGENTS.md",
-    "CLAUDE.md",
-    "GEMINI.md",
+    ...ENTRYPOINT_FILES,
     ".agents/skills/README.md",
     "docs/project/AI-WORKFLOW.md",
     "project-guide/handoff/START-HERE.md",

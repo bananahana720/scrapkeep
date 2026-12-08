@@ -18,6 +18,7 @@ async function buildCleanRepo(tmp) {
   await mkdir(path.join(repo, ".claude/agents"), { recursive: true });
 
   await writeFile(path.join(repo, "AGENTS.md"), "# Agents\n");
+  await writeFile(path.join(repo, "CLAUDE.md"), "@AGENTS.md\n");
   await writeFile(path.join(repo, "GEMINI.md"), "# Gemini\n");
 
   const explorerBody = `---\nname: demo-explorer\ndescription: Read-only lookup.\nsubagent: true\nmainAgent: false\nmodel: flash\ntools:\n  - read_file\n---\n\nInspect read-only.\n`;
@@ -295,6 +296,147 @@ test("bans /Users/ and /home/ local paths in active agent docs and allows absent
     assert.equal(badRun.status, 1);
     assert.ok(badRun.findings.some((f) => f.check === "local-path" && f.file === "AGENTS.md"));
     assert.ok(badRun.findings.some((f) => f.check === "local-path" && f.file === "GEMINI.md"));
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});
+
+test("entrypoint budget allows root agent files at or under 4,096 bytes and 60 lines", async () => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-agents-"));
+  try {
+    const repo = await buildCleanRepo(tmp);
+    const exactBoth = `${Array.from({ length: 59 }, () => "a".repeat(67)).join("\n")}\n${"a".repeat(83)}\n`;
+    const exactLinesCrlf = `${Array.from({ length: 60 }, (_, i) => `line ${i + 1}`).join("\r\n")}\r\n`;
+    const exactBytes = `${"g".repeat(4095)}\n`;
+    assert.equal(Buffer.byteLength(exactBoth), 4096);
+    assert.equal(Buffer.byteLength(exactBytes), 4096);
+
+    await writeFile(path.join(repo, "AGENTS.md"), exactBoth);
+    await writeFile(path.join(repo, "CLAUDE.md"), exactLinesCrlf);
+    await writeFile(path.join(repo, "GEMINI.md"), exactBytes);
+
+    const { status, findings } = runCheck(repo);
+    assert.equal(status, 0, JSON.stringify(findings));
+    assert.equal(findings.length, 0);
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});
+
+test("entrypoint budget fails when AGENTS.md exceeds 4,096 bytes", async () => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-agents-"));
+  try {
+    const repo = await buildCleanRepo(tmp);
+    await writeFile(path.join(repo, "AGENTS.md"), `${"a".repeat(4096)}\n`);
+
+    const { status, findings } = runCheck(repo);
+    assert.equal(status, 1);
+    assert.ok(
+      findings.some(
+        (f) =>
+          f.check === "entrypoints" &&
+          f.level === "failure" &&
+          f.file === "AGENTS.md" &&
+          f.message.includes("4096") &&
+          f.message.includes("4097"),
+      ),
+    );
+    assert.ok(
+      !findings.some(
+        (f) => f.check === "entrypoints" && f.file === "AGENTS.md" && f.message.includes("lines"),
+      ),
+    );
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});
+
+test("entrypoint budget fails when AGENTS.md exceeds 60 lines under 4,096 bytes", async () => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-agents-"));
+  try {
+    const repo = await buildCleanRepo(tmp);
+    const overLines = `${Array.from({ length: 61 }, (_, i) => `line ${i + 1}`).join("\n")}\n`;
+    await writeFile(path.join(repo, "AGENTS.md"), overLines);
+
+    const { status, findings } = runCheck(repo);
+    assert.equal(status, 1);
+    assert.ok(
+      findings.some(
+        (f) =>
+          f.check === "entrypoints" &&
+          f.level === "failure" &&
+          f.file === "AGENTS.md" &&
+          f.message.includes("60") &&
+          f.message.includes("61"),
+      ),
+    );
+    assert.ok(
+      !findings.some(
+        (f) => f.check === "entrypoints" && f.file === "AGENTS.md" && f.message.includes("bytes"),
+      ),
+    );
+  } finally {
+    await rm(tmp, { recursive: true, force: true });
+  }
+});
+
+test("entrypoint budget fails when CLAUDE.md or GEMINI.md exceeds byte or line limits", async () => {
+  const tmp = await mkdtemp(path.join(os.tmpdir(), "scrapkeep-agents-"));
+  try {
+    const repo = await buildCleanRepo(tmp);
+    const overBytes = `${"x".repeat(4096)}\n`;
+    const overLines = `${Array.from({ length: 61 }, (_, i) => `line ${i + 1}`).join("\n")}\n`;
+
+    await writeFile(path.join(repo, "CLAUDE.md"), overBytes);
+    await writeFile(path.join(repo, "GEMINI.md"), overLines);
+    const first = runCheck(repo);
+    assert.equal(first.status, 1);
+    assert.ok(
+      first.findings.some(
+        (f) =>
+          f.check === "entrypoints" &&
+          f.level === "failure" &&
+          f.file === "CLAUDE.md" &&
+          f.message.includes("4096") &&
+          f.message.includes("4097"),
+      ),
+    );
+    assert.ok(
+      first.findings.some(
+        (f) =>
+          f.check === "entrypoints" &&
+          f.level === "failure" &&
+          f.file === "GEMINI.md" &&
+          f.message.includes("60") &&
+          f.message.includes("61"),
+      ),
+    );
+    assert.ok(first.findings.every((f) => f.level === "failure"));
+
+    await writeFile(path.join(repo, "CLAUDE.md"), overLines);
+    await writeFile(path.join(repo, "GEMINI.md"), overBytes);
+    const second = runCheck(repo);
+    assert.equal(second.status, 1);
+    assert.ok(
+      second.findings.some(
+        (f) =>
+          f.check === "entrypoints" &&
+          f.level === "failure" &&
+          f.file === "CLAUDE.md" &&
+          f.message.includes("60") &&
+          f.message.includes("61"),
+      ),
+    );
+    assert.ok(
+      second.findings.some(
+        (f) =>
+          f.check === "entrypoints" &&
+          f.level === "failure" &&
+          f.file === "GEMINI.md" &&
+          f.message.includes("4096") &&
+          f.message.includes("4097"),
+      ),
+    );
   } finally {
     await rm(tmp, { recursive: true, force: true });
   }
