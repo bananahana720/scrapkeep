@@ -71,7 +71,7 @@ PAINT_DK = "2a4543"
 COPPER = "b77843"
 BONE = "d2c5a5"
 STENCIL = "2b2724"
-HAZARD = "c8553a"
+HAZARD = "e5a044"
 STONE = "8a7a68"
 
 
@@ -158,6 +158,16 @@ def keel_rib(root, rng):
         z = -RIB_HZ + k * RIB_BAY
         z0, z1 = max(-RIB_HZ, z - RIB_STIFF / 2), min(RIB_HZ, z + RIB_STIFF / 2)
         block(rib, (-RIB_HX, RIB_FLANGE, z0), (RIB_HX, RIB_TOP - RIB_FLANGE, z1), shade(RUST_DK if k % 2 else RUST, rng))
+        # Structural steel corner gusset knees tying each vertical stiffener into top and bottom flanges
+        for dir_z in (-1, 1):
+            gz0, gz1 = sorted((z + dir_z * (RIB_STIFF / 2), z + dir_z * (RIB_STIFF / 2 + 0.72)))
+            if gz0 >= -RIB_HZ + 0.05 and gz1 <= RIB_HZ - 0.05:
+                block(rib, (-RIB_HX + 0.03, RIB_FLANGE, gz0), (RIB_HX - 0.03, RIB_FLANGE + 0.65, gz1), shade(IRON_HI, rng))
+                block(rib, (-RIB_HX + 0.03, RIB_TOP - RIB_FLANGE - 0.65, gz0), (RIB_HX - 0.03, RIB_TOP - RIB_FLANGE, gz1), shade(IRON_HI, rng))
+    # Bolted steel chord splice plates along the top flange for crisp silhouette contrast
+    for k in range(n):
+        zm = -RIB_HZ + (k + 0.5) * RIB_BAY
+        block(rib, (-RIB_HX + 0.02, RIB_TOP - RIB_FLANGE - 0.02, zm - 0.45), (RIB_HX - 0.02, RIB_TOP, zm + 0.45), shade(IRON, rng))
     with rib.region(bevel=0):
         for side in (-1, 1):
             x0, x1 = sorted((side * RIB_HX, side * (RIB_HX + 0.04)))
@@ -198,6 +208,15 @@ def tram_head(root, rng):
     with deck.region(bevel=0.01):
         for x in (-TRAM_GAUGE, TRAM_GAUGE):
             sloped(deck, x - 0.08, x + 0.08, TRAM_Z[0] + 0.3, TRAM_Z[1] - 0.2, tram_top, 0.0, FLUSH, IRON)
+            # Riveted iron fishplates / track tie-plates along both rails (strictly <= FLUSH)
+            zt = TRAM_Z[0] + 1.4
+            while zt < TRAM_Z[1] - 0.8:
+                sloped(deck, x - 0.22, x + 0.22, zt - 0.16, zt + 0.16, tram_top, 0.0, 0.065, IRON_HI)
+                zt += 2.6
+    # High-contrast sunlit bone/amber deck edge trim bands (<= 0.05m proud, crisp launch-edge read)
+    for sx in (-1, 1):
+        xa, xb = sorted((sx * (TRAM_HX - 0.95), sx * (TRAM_HX - 0.55)))
+        sloped(deck, xa, xb, TRAM_Z[0] + 0.4, TRAM_Z[1] - 0.4, tram_top, 0.0, 0.052, BONE)
     zb = TRAM_Z[0] + 0.15
     sloped(deck, -TRAM_GAUGE - 0.7, TRAM_GAUGE + 0.7, zb, zb + 0.5, tram_top, 0.0, FLUSH, shade(TIMBER_DK, rng))
     for x in (-TRAM_GAUGE, TRAM_GAUGE):
@@ -206,8 +225,9 @@ def tram_head(root, rng):
         x = -TRAM_GAUGE - 1.6 + k * 0.4
         sloped(deck, x, x + 0.2, zb + 0.7, zb + 1.3, tram_top, 0.0, 0.045, HAZARD if k % 2 == 0 else BONE)
     wx, wz = -5.5, TRAM_Z[0] + 1.4
-    sloped(deck, wx - 0.9, wx + 0.9, wz - 0.7, wz + 0.7, tram_top, 0.0, 0.07, IRON)
-    deck.ring(SLOT, 0.3, 0.55, 0.05, segs=12, loc=g(wx, tram_top(wz) + 0.06, wz), color=RUST)
+    sloped(deck, wx - 1.05, wx + 1.05, wz - 0.85, wz + 0.85, tram_top, 0.0, 0.075, IRON)
+    sloped(deck, wx - 0.82, wx + 0.82, wz - 0.65, wz + 0.65, tram_top, 0.04, 0.10, IRON_HI)
+    deck.ring(SLOT, 0.32, 0.58, 0.055, segs=12, loc=g(wx, tram_top(wz) + 0.06, wz), color=COPPER)
     deck.to_object(parent=root)
 
 
@@ -246,6 +266,12 @@ def adit_portal(root, rng):
             post = s * (ADIT_POST_X - ADIT_POST / 2)
             adit.beam(SLOT, g(post, base + ADIT_CAP[0] - 1.8, z), g(post - s * 1.8, base + ADIT_CAP[0], z), 0.3, 0.3,
                       color=shade(TIMBER_DK, rng))
+            # Bolted iron gusset collar straps wrapping post-to-cap head and post foot (strictly outside 14m lane)
+            px0, px1 = sorted((s * (ADIT_POST_X - ADIT_POST / 2 - 0.06), s * (ADIT_POST_X + ADIT_POST / 2 + 0.06)))
+            block(adit, (px0, base + ADIT_CAP[0] - 0.35, z - ADIT_POST / 2 - 0.05),
+                  (px1, base + ADIT_CAP[1] + 0.06, z + ADIT_POST / 2 + 0.05), IRON)
+            block(adit, (px0, base - 0.12, z - ADIT_POST / 2 - 0.06),
+                  (px1, base + 0.45, z + ADIT_POST / 2 + 0.06), IRON_HI)
     for s in (-1, 1):
         xo = s * (ADIT_POST_X + ADIT_POST / 2)
         x0, x1 = sorted((xo, xo + s * 0.12))
@@ -275,13 +301,16 @@ def adit_portal(root, rng):
     with adit.region(bevel=0):
         for j in range(2):
             block(adit, (-0.04, ly - 0.25 * (j + 1), zf - 0.36), (0.04, ly - 0.25 * j - 0.03, zf - 0.28), IRON)
-    adit.cyl(SLOT, 0.22, 0.28, 0.5, segs=10, loc=g(0.0, ly - 0.75, zf - 0.32), color=COPPER)
-    adit.cyl(SLOT, 0.16, 0.16, 0.3, segs=10, loc=g(0.0, ly - 1.1, zf - 0.32), color="e5a044")
+    adit.cyl(SLOT, 0.38, 0.22, 0.24, segs=10, loc=g(0.0, ly - 0.56, zf - 0.32), color=IRON_HI)
+    adit.cyl(SLOT, 0.22, 0.28, 0.5, segs=10, loc=g(0.0, ly - 0.78, zf - 0.32), color=COPPER)
+    adit.cyl(SLOT, 0.16, 0.16, 0.3, segs=10, loc=g(0.0, ly - 1.12, zf - 0.32), color="e5a044")
     adit_collider(root)
     z = -ADIT_HZ + 0.4
     while z < ADIT_HZ - 0.3:
         sloped(adit, -ADIT_TRACK - 0.9, ADIT_TRACK + 0.9, z - 0.11, z + 0.11, adit_floor, -0.09, 0.05,
                shade(TIMBER_DK, rng, 0.1))
+        for xr in (-ADIT_TRACK, ADIT_TRACK):
+            sloped(adit, xr - 0.18, xr + 0.18, z - 0.13, z + 0.13, adit_floor, 0.02, 0.07, IRON_HI)
         z += 1.4
     with adit.region(bevel=0.01):
         for xr in (-ADIT_TRACK, ADIT_TRACK):

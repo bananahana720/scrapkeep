@@ -79,6 +79,7 @@ func _run() -> void:
 
 	_pin("waymarks", _waymarks(park), _waymarks(_planted(park, "waymarks", ["drop_in", "anvil_rock", "saddle", "landmark"])))
 	_pin("landmark and Warden", _landmark(park), _landmark(_planted_warden(park)))
+	_pin("zero greybox rows", _zero_greybox(park), _zero_greybox(_planted_greybox(park)))
 	if has_spec:
 		_pin("step-lip marker geometry", _step_lips(park, spec), _step_lips(_planted_step_lip(park), spec))
 	_pin("graph ruling", _ruling(info), _ruling(_planted_ruling(info)))
@@ -219,6 +220,21 @@ func _lines(lines: Dictionary, park: Dictionary) -> Array:
 		if named != WAYMARKS:
 			out.append("%s waymarks %s" % [key, named])
 	return out
+
+
+func _zero_greybox(park: Dictionary) -> Array:
+	var out := []
+	for row in park["park_rows"]:
+		var rec := String(row.get("recipe", ""))
+		if rec.begins_with(ParkSchema.GREYBOX):
+			out.append("%s carries greybox recipe %s" % [row["id"], rec])
+	return out
+
+
+func _planted_greybox(park: Dictionary) -> Dictionary:
+	var copy := park.duplicate(true)
+	copy["park_rows"][0]["recipe"] = ParkSchema.GREYBOX + "sky_island"
+	return copy
 
 
 func _planted(park: Dictionary, key: String, value) -> Dictionary:

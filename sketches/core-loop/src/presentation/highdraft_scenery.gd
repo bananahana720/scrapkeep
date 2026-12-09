@@ -48,6 +48,7 @@ static func reset_for_tests() -> void:
 	_cloud_image = null
 	_warned.clear()
 	_coloured.clear()
+	Finishes.reset_for_tests()
 
 
 static func is_highdraft(map) -> bool:
@@ -202,6 +203,7 @@ static func build(stage_root: Node3D, map, contraptions = null, ground := Callab
 	_sky_pieces(scenery)
 	_relief(scenery, stage_root, map)
 	state.fx = HighdraftFx.install(scenery, state, map)
+	Finishes.bind_fx_textures(state.fx)
 	return scenery
 
 
@@ -225,6 +227,7 @@ static func build_park(stage_root: Node3D, map, contraptions = null, ground := C
 	state.sky = scenery.get_node("Sky")
 	_valley(scenery, state, map, ground)
 	state.fx = HighdraftFx.install(scenery, state, map)
+	Finishes.bind_fx_textures(state.fx)
 	return scenery
 
 
@@ -411,7 +414,7 @@ static func _island_mesh(file: String, isle: Dictionary, map, ground: Callable) 
 	built[Mesh.ARRAY_INDEX] = out_indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, built)
-	mesh.surface_set_material(0, material)
+	mesh.surface_set_material(0, Finishes.island_material())
 	return mesh
 
 
@@ -577,10 +580,11 @@ static func _relief(scenery: Node3D, stage_root: Node3D, map) -> void:
 static func _catch_material() -> ShaderMaterial:
 	var material := ShaderMaterial.new()
 	material.shader = preload("res://assets/materials/highdraft/catch_floor.gdshader")
-	material.set_shader_parameter("floor_map", Palette.look_texture("packed-sand-floor", true))
-	material.set_shader_parameter("stone_tint", LOOK["pillar"])
+	var floor_tex := Finishes.tex_cloud_stone_albedo()
+	material.set_shader_parameter("floor_map", floor_tex if floor_tex != null else Palette.look_texture("packed-sand-floor", true))
+	material.set_shader_parameter("stone_tint", Color("c8bda5"))
 	material.set_shader_parameter("cord_tint", LOOK["bone"])
-	material.set_shader_parameter("deck_tint", (LOOK["bone"] as Color).lerp(LOOK["charcoal"], 0.45))
+	material.set_shader_parameter("deck_tint", Color("455862"))
 	material.set_shader_parameter("net_height", HighdraftMap.NET_H)
 	material.set_shader_parameter("net_pitch", 4.0)
 	return material
@@ -772,6 +776,25 @@ static func _props(parent: Node3D, map) -> void:
 				parent.add_child(sail)
 				_loop(sail, ["wind", "wind_loop"])
 				_sail_capture(parent, sail)
+			# Add a second weathered sailcloth awning on large sky islands to match NB3 vista silhouettes
+			if radius >= 20.0:
+				for k2 in 32:
+					var alt_at := centre + Vector2.from_angle(rng.randf() * TAU) * (radius - rng.randf_range(2.6, 5.2))
+					if SetDressing.blocked(rows, alt_at, 1.5) == "" and alt_at.distance_to(sail_at) >= 8.0:
+						var clear2 := true
+						for other in placed:
+							clear2 = clear2 and other.distance_to(alt_at) >= 4.0
+						if clear2:
+							var awning := _scene("prop_sail.glb")
+							if awning != null:
+								awning.name = "SailAwning_%s" % id
+								awning.position = Vector3(alt_at.x, top, alt_at.y)
+								awning.rotation.y = rng.randf() * TAU
+								awning.scale = Vector3(1.15, 1.05, 1.15)
+								parent.add_child(awning)
+								_loop(awning, ["wind", "wind_loop"])
+								placed.append(alt_at)
+							break
 		if radius >= 15.0:
 			var taken := placed.duplicate()
 			if found:

@@ -204,10 +204,19 @@ def inside(x, z, box):
 
 
 def cell_colour(spec, wx, wz, steep, i, j):
+    ax = float(row_of(spec["row"])["at"][0])
+    dx = abs(wx - ax)
+    hw = max(float(row_of(spec["row"])["size"][2]) * 0.5, 1.0)
+    edge_t = min(1.0, dx / hw)
     if steep:
         return tone(spec["cliff"][int(hh(i, j, 1) * len(spec["cliff"]))], spec["cliff"][0], 0.35 * hh(i, j, 2))
+    # Bold high-speed sunlit bone flow lane down the center + carved ochre/varnish canyon wall framing
+    if edge_t < 0.22 and (int((wz + 4000.0) / 8.0) % 2 == 0 or hh(i, j, 7) < 0.45):
+        return tone(spec["stroke"], spec["flat"][0], 0.22 + 0.25 * hh(i, j, 4))
+    if edge_t > 0.78:
+        return tone(spec["cliff"][0], spec["flat"][2], 0.45 + 0.25 * hh(i, j, 6))
     h = hh(i, j, 3)
-    if h < 0.06:
+    if h < 0.07:
         return tone(spec["stroke"], spec["flat"][0], 0.35 + 0.3 * hh(i, j, 4))
     band = (int((wz + 4000.0) / 6.0) + (i // 5)) % 3
     return tone(spec["flat"][band], spec["flat"][(band + 1) % 3], 0.5 * hh(i, j, 5))

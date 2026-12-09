@@ -375,7 +375,13 @@ def cliff_dwelling_row(base, col, d1, d2):
     for i in range(ROOMS):
         z0 = room_z(i)
         base.box((-hx - 1.5, SHELF_Y, z0), (ROOM_FRONT, SHELF_Y + ROOM_H, z0 + ROOM_W), MASONRY, mottle=.08)
+        # Stepped carved stone coping cornice + dark shadow reveal band under roofline (zero bolts/machinery)
         base.box((-hx, SHELF_Y + ROOM_H, z0 - .12), (ROOM_FRONT + .2, SHELF_Y + ROOM_H + .3, z0 + ROOM_W + .12), ADOBE, mottle=.06)
+        base.box((-hx, SHELF_Y + ROOM_H + .3, z0 - .16), (ROOM_FRONT + .28, SHELF_Y + ROOM_H + .44, z0 + ROOM_W + .16), CREAM, mottle=.06)
+        base.box((ROOM_FRONT - .04, SHELF_Y + ROOM_H - .12, z0), (ROOM_FRONT + .03, SHELF_Y + ROOM_H, z0 + ROOM_W), VARNISH, mottle=.04)
+        # Stepped sandstone buttress pilasters framing each dwelling room bay
+        for zp in (z0 + .05, z0 + ROOM_W - .35):
+            base.box((ROOM_FRONT - .1, SHELF_Y, zp), (ROOM_FRONT + .24, SHELF_Y + ROOM_H * .68, zp + .3), SANDTOP, mottle=.08)
         col.box((-hx, SHELF_Y, z0), (ROOM_FRONT, SHELF_Y + ROOM_H, z0 + ROOM_W))
         col.box((-hx, SHELF_Y + ROOM_H, z0 - .12), (ROOM_FRONT + .2, SHELF_Y + ROOM_H + .3, z0 + ROOM_W + .12))
         zc = z0 + ROOM_W / 2
@@ -466,6 +472,10 @@ def mesa_rim_ledge(base, col, d1, d2):
     lip_faces = [(0, 1, 3, 2), (1, 3, 5, 4), (0, 2, 5, 4), (0, 1, 4), (2, 3, 5)]
     base.add(lip_pts, lip_faces, CREAM)
     col.add(lip_pts, lip_faces, CREAM)
+    # High-contrast launch lip crest rib & recessed dark sandstone shadow groove along open edge
+    base.box((hx - .35, SHELF_Y + .76, lip_b), (hx + .04, SHELF_Y + .84, lip_c), CREAMS[1], mottle=.04)
+    base.box((hx - .02, SHELF_Y - .28, lip_a), (hx + .14, SHELF_Y - .04, lip_d), VARNISH, mottle=.06)
+    base.box((hx - 2.15, SHELF_Y, lip_a), (hx - 1.85, SHELF_Y + .03, lip_d), VARNISH, mottle=.05)
     benches = []
     for za, zb in segments(r, 0.0, B_LEN, 3.5, 8.0):
         f1 = -hx + r.uniform(0.0, 1.2)
@@ -527,6 +537,9 @@ def viga_pivot(base, col, d1, d2):
     col.box((-hx, SHELF_Y, C_BEAM_ZS[0] - 3.0), (C_WALL_FRONT, SHELF_Y + 6.85, C_BEAM_ZS[-1] + 3.0))
     for z in C_BEAM_ZS:
         base.box((C_WALL_FRONT - .5, C_BEAM_Y - C_BEAM_R - .45, z - .4), (C_WALL_FRONT, C_BEAM_Y - C_BEAM_R, z + .4), CREAM)
+        # Stepped carved sandstone corbel brackets supporting each cantilevered viga pivot beam (outside clearance height)
+        base.box((C_WALL_FRONT - .2, C_BEAM_Y - C_BEAM_R - .95, z - .32), (C_WALL_FRONT + .45, C_BEAM_Y - C_BEAM_R - .42, z + .32), SANDTOP, mottle=.07)
+        base.box((C_WALL_FRONT - .1, C_BEAM_Y - C_BEAM_R - .45, z - .38), (C_WALL_FRONT + .85, C_BEAM_Y - C_BEAM_R - .02, z + .38), CREAM, mottle=.06)
         base.rod_x(C_BEAM_Y, z, C_WALL_FRONT - .05, C_BEAM_TIP, C_BEAM_R, LOG)
         base.rod_x(C_BEAM_Y, z, C_BEAM_TIP - .06, C_BEAM_TIP + .02, C_BEAM_R * .9, LOGEND)
         base.rod_x(C_BEAM_Y, z, C_BEAM_TIP - 1.4, C_BEAM_TIP - .9, C_BEAM_R * 1.12, LOGEND)

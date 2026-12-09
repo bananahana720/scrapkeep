@@ -1,0 +1,147 @@
+{
+ "assets": [
+  {
+   "id": "nb3_w3_cloud_stone_albedo.png",
+   "path": "res://assets/textures/pbr/nb3_w3_cloud_stone_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/highdraft_finishes.gd (island_material, aerial_mesh, cloud stone)",
+   "provenance": {
+    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w3_cloud_stone_normal.png",
+   "path": "res://assets/textures/pbr/nb3_w3_cloud_stone_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/highdraft_finishes.gd (island_material, aerial_mesh, cloud stone)",
+   "provenance": {
+    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived tangent-space normal)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w3_cloud_stone_roughness.png",
+   "path": "res://assets/textures/pbr/nb3_w3_cloud_stone_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/highdraft_finishes.gd (island_material, aerial_mesh, cloud stone)",
+   "provenance": {
+    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived calibrated roughness)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w3_aerial_deck_albedo.png",
+   "path": "res://assets/textures/pbr/nb3_w3_aerial_deck_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/highdraft_finishes.gd (aerial deck bridges, vents, steel props)",
+   "provenance": {
+    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w3_aerial_deck_normal.png",
+   "path": "res://assets/textures/pbr/nb3_w3_aerial_deck_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/highdraft_finishes.gd (aerial deck bridges, vents, steel props)",
+   "provenance": {
+    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived tangent-space normal)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w3_aerial_deck_roughness.png",
+   "path": "res://assets/textures/pbr/nb3_w3_aerial_deck_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/highdraft_finishes.gd (aerial deck bridges, vents, steel props)",
+   "provenance": {
+    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived calibrated roughness)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w3_sailcloth_canopy_albedo.png",
+   "path": "res://assets/textures/pbr/nb3_w3_sailcloth_canopy_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/highdraft_finishes.gd (prop_sail.glb canopy)",
+   "provenance": {
+    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w3_sailcloth_canopy_normal.png",
+   "path": "res://assets/textures/pbr/nb3_w3_sailcloth_canopy_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/highdraft_finishes.gd (prop_sail.glb canopy)",
+   "provenance": {
+    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived tangent-space normal)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w3_sailcloth_canopy_roughness.png",
+   "path": "res://assets/textures/pbr/nb3_w3_sailcloth_canopy_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/highdraft_finishes.gd (prop_sail.glb canopy)",
+   "provenance": {
+    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived calibrated roughness)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w3_braided_net_albedo.png",
+   "path": "res://assets/textures/pbr/nb3_w3_braided_net_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/highdraft_finishes.gd + assets/materials/highdraft/net_catch.gdshader",
+   "provenance": {
+    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w3_braided_net_normal.png",
+   "path": "res://assets/textures/pbr/nb3_w3_braided_net_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/highdraft_finishes.gd + assets/materials/highdraft/net_catch.gdshader",
+   "provenance": {
+    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived tangent-space normal)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w3_braided_net_roughness.png",
+   "path": "res://assets/textures/pbr/nb3_w3_braided_net_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/highdraft_finishes.gd + assets/materials/highdraft/net_catch.gdshader",
+   "provenance": {
+    "recipe": "PR-05 World 3 Highdraft NB3 PBR suite (derived calibrated roughness)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w3_wind_ribbon_mask.png",
+   "path": "res://assets/textures/pbr/nb3_w3_wind_ribbon_mask.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/highdraft_finishes.gd + assets/materials/highdraft/thermal_rise.gdshader",
+   "provenance": {
+    "recipe": "PR-05 World 3 Highdraft NB3 wind-ribbon streak mask",
+    "model": "gemini-nano-banana-3"
+   }
+  }
+ ]
+}
