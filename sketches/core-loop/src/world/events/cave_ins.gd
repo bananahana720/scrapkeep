@@ -23,12 +23,17 @@ var last_at := Vector3.INF
 var _seen := {}
 var _live: Array = []
 var _plume_materials: Array[ShaderMaterial] = []
-var _plume_shader: Shader
+static var _plume_shader: Shader
 var _since_last := INF
 
 
 static func reset_for_tests() -> void:
 	CraftPropMeshes.reset_for_tests()
+	_plume_shader = null
+
+
+static func warm_materials() -> Array[Material]:
+	return [_build_plume_material()]
 
 
 func setup(world_ref) -> void:
@@ -288,6 +293,10 @@ static func _lobe_pt(center: Vector3, radii: Vector3, phi: float, th: float, see
 
 
 func _make_plume_material() -> ShaderMaterial:
+	return _build_plume_material()
+
+
+static func _build_plume_material() -> ShaderMaterial:
 	if _plume_shader == null:
 		_plume_shader = Shader.new()
 		_plume_shader.code = """shader_type spatial;

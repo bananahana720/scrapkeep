@@ -103,7 +103,7 @@ func step(delta: float) -> void:
 	for node in get_tree().get_nodes_in_group(Threat.GROUP):
 		var id := node.get_instance_id()
 		if not _watch.has(id) and node.has_method("contains") and node.has_method("descriptor"):
-			_watch[id] = {"node": node, "entered": false, "resolved": -1.0, "done": false}
+			_watch[id] = {"node": node, "entered": false, "resolved": -1.0, "done": false, "has_run_body": node.has_method("run_body")}
 			node.tree_exiting.connect(_on_exiting.bind(id), CONNECT_ONE_SHOT)
 	for id in _watch.keys():
 		var w: Dictionary = _watch[id]
@@ -111,32 +111,38 @@ func step(delta: float) -> void:
 		if not is_instance_valid(node):
 			_watch.erase(id)
 			continue
-		if w["done"]:
-			continue
 		var inside: bool = node.contains(at)
-		if w["resolved"] < 0.0:
-			var d: Dictionary = node.descriptor()
-			if _landed(node, at, d):
-				_resolve(id, inside, at)
-			elif inside or _ahead_of_front(node, at, d):
-				if not w["entered"]:
-					w["entered_at"] = _clock
-				w["entered"] = true
-				if not bool(d.get("air", false)):
-					var ran := _run_of(node, at, d)
-					if ran >= _standing:
-						_standing = ran
-						_escape = way_out_reach(d, at)
-						_escape["run"] = ran
-						_escape["source"] = source_of(d)
-			continue
-		if _last_hit >= w["resolved"]:
-			w["done"] = true
-		elif not inside:
-			_fire(id, at)
-		elif _clock - w["resolved"] > grace:
-			w["done"] = true
-	_hold_body_runs(at)
+		var d := {}
+		if not w["done"]:
+			if w["resolved"] < 0.0:
+				d = node.descriptor()
+				if _landed(node, at, d):
+					_resolve(id, inside, at)
+				elif inside or _ahead_of_front(node, at, d):
+					if not w["entered"]:
+						w["entered_at"] = _clock
+					w["entered"] = true
+					if not bool(d.get("air", false)):
+						var ran := _run_of(node, at, d)
+						if ran >= _standing:
+							_standing = ran
+							_escape = way_out_reach(d, at)
+							_escape["run"] = ran
+							_escape["source"] = source_of(d)
+			elif _last_hit >= w["resolved"]:
+				w["done"] = true
+			elif not inside:
+				_fire(id, at)
+			elif _clock - w["resolved"] > grace:
+				w["done"] = true
+		if inside and w["has_run_body"]:
+			if d.is_empty():
+				d = node.descriptor()
+			if d.has("body_m") and bool(d.get("live", false)) and not _body_arrived(at, d):
+				_standing = maxf(_standing, 1.0)
+				_escape = way_out_reach(d, at)
+				_escape["run"] = 1.0
+				_escape["source"] = source_of(d)
 
 
 func _hold_body_runs(at: Vector3) -> void:

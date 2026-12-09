@@ -32,12 +32,18 @@ var _klaxon_housing: MeshInstance3D
 var _klaxon_beam: MeshInstance3D
 var _beam_material: ShaderMaterial
 var _water_material: ShaderMaterial
-var _water_shader: Shader
-var _beam_shader: Shader
+static var _water_shader: Shader
+static var _beam_shader: Shader
 
 
 static func reset_for_tests() -> void:
 	CraftPropMeshes.reset_for_tests()
+	_water_shader = null
+	_beam_shader = null
+
+
+static func warm_materials() -> Array[Material]:
+	return [_build_water_material(), _build_beam_material()]
 
 
 func setup() -> void:
@@ -238,6 +244,10 @@ static func _klaxon_beam_mesh() -> ArrayMesh:
 
 
 func _make_water_material() -> ShaderMaterial:
+	return _build_water_material()
+
+
+static func _build_water_material() -> ShaderMaterial:
 	if _water_shader == null:
 		_water_shader = Shader.new()
 		_water_shader.code = """shader_type spatial;
@@ -286,6 +296,10 @@ void fragment() {
 
 
 func _make_beam_material() -> ShaderMaterial:
+	return _build_beam_material()
+
+
+static func _build_beam_material() -> ShaderMaterial:
 	if _beam_shader == null:
 		_beam_shader = Shader.new()
 		_beam_shader.code = """shader_type spatial;

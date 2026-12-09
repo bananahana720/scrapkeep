@@ -56,6 +56,15 @@ var micro_mutations := {}
 var grapple_mutations := {}
 var grapple_mutation_ids := {}
 var _held_parts: Array = []
+var _refresh_rev := 0
+var _live_size := -1
+var _live_hash := 0
+var _live_parts_set := {}
+var _live_sys_count := {}
+var _live_sys_only := {}
+var _live_micro_set := {}
+var _live_burden_count := 0
+var _live_evolved := {}
 var procs := {}
 
 var _clock := 0.0
@@ -126,6 +135,8 @@ func refresh(held: Array) -> void:
 		var gm: Dictionary = grapple_mutations[slot]
 		grapple_mutation_ids[String(gm["id"])] = gm
 	_held_parts = held.duplicate()
+	_refresh_rev += 1
+	_rebuild_live_index(held)
 	var index := 0
 	for part_id in order:
 		if Parts.MICRO_MUTATIONS.has(part_id) or Parts.FLAT_MICRO_MUTATIONS.has(part_id):
@@ -182,12 +193,82 @@ func verb_row(effect_id: String) -> Dictionary:
 	return (verbs.get(effect_id, {}) as Dictionary).duplicate(true)
 
 
+func _rebuild_live_index(held: Array) -> void:
+	_live_size = held.size()
+	_live_hash = held.hash()
+	_live_parts_set.clear()
+	_live_sys_count.clear()
+	_live_sys_only.clear()
+	_live_micro_set.clear()
+	_live_evolved.clear()
+	_live_burden_count = 0
+	for raw_id in held:
+		var part_id := String(raw_id)
+		if part_id in ["load_dividend", "debt_collector", "cracked_plating", "thin_pickings", "slack_coil"]:
+			_live_burden_count += 1
+		if _live_parts_set.has(part_id):
+			continue
+		_live_parts_set[part_id] = true
+		if Parts.MICRO_MUTATIONS.has(part_id) or Parts.FLAT_MICRO_MUTATIONS.has(part_id):
+			_live_micro_set[part_id] = true
+		var d: Resource = Parts.def(part_id)
+		var tags: Array = d.tags if d != null else []
+		var bits: int = int(d.bits) if d != null else 0
+		for sys in Synergies.CROSS_SYSTEM_NAMES:
+			if Synergies.part_matches_system(sys, part_id, tags, bits):
+				var n := int(_live_sys_count.get(sys, 0)) + 1
+				_live_sys_count[sys] = n
+				if n == 1:
+					_live_sys_only[sys] = part_id
+
+
+func sync_held(held: Array) -> void:
+	if held.size() == _live_size and held.hash() == _live_hash:
+		return
+	_rebuild_live_index(held)
+
+
+func refresh_rev() -> int:
+	return _refresh_rev
+
+
+func grapple_mutations_read() -> Dictionary:
+	return grapple_mutations
+
+
 func has_micro_mutation(part_id: String) -> bool:
 	return micro_mutations.has(part_id)
 
 
+func has_micro_mutation_for(part_id: String, held: Array) -> bool:
+	sync_held(held)
+	return _live_micro_set.has(part_id)
+
+
 func micro_mutation(part_id: String) -> Dictionary:
 	return (micro_mutations.get(part_id, {}) as Dictionary).duplicate(true)
+
+
+func evolved_live_for(part_id: String, held: Array) -> bool:
+	sync_held(held)
+	if _live_evolved.has(part_id):
+		return bool(_live_evolved[part_id])
+	var ok := false
+	if _live_parts_set.has(part_id):
+		var pair := Synergies.evolution_pair(part_id)
+		if not pair.is_empty():
+			ok = true
+			for need in pair:
+				if not _live_parts_set.has(String(need)):
+					ok = false
+					break
+	_live_evolved[part_id] = ok
+	return ok
+
+
+func burden_count_for(held: Array) -> int:
+	sync_held(held)
+	return _live_burden_count
 
 
 func active_micro_mutations() -> Array:
@@ -219,11 +300,20 @@ static func part_synergy_info(part_id: String) -> Dictionary:
 
 
 func cross_synergies(context := {}) -> Array:
-	return Synergies.cross_system_active(_held_parts, Callable(self, "part_synergy_info"), context)
+	var out: Array = []
+	for id in Synergies.cross_system_ids(true):
+		if Synergies.pair_awake_indexed(id, _live_sys_count, _live_sys_only, context):
+			out.append(id)
+	return out
 
 
 func has_cross_synergy(id: String, context := {}) -> bool:
-	return Synergies.cross_system_awake(id, _held_parts, Callable(self, "part_synergy_info"), context)
+	return Synergies.pair_awake_indexed(id, _live_sys_count, _live_sys_only, context)
+
+
+func has_cross_synergy_for(id: String, held: Array, context := {}) -> bool:
+	sync_held(held)
+	return Synergies.pair_awake_indexed(id, _live_sys_count, _live_sys_only, context)
 
 
 func cross_synergy_row(id: String) -> Dictionary:

@@ -65,6 +65,8 @@ var _glyphs: Array = []
 var _meshes := {}
 var _sparkles: Array = []
 var _sparkle_next := 0
+var _scrap_sparkle_frame := -1
+var _scrap_sparkle_in_frame := 0
 var _trail: MeshInstance3D
 var _trail_points: Array = []
 var _lines: MeshInstance3D
@@ -781,13 +783,20 @@ func _make_sparkle() -> CPUParticles3D:
 
 
 func _on_scrap(amount: int, at: Vector3, _total: int) -> void:
+	spawned["scrap_collected"] = spawned.get("scrap_collected", 0) + 1
+	var frame := Engine.get_physics_frames()
+	if frame != _scrap_sparkle_frame:
+		_scrap_sparkle_frame = frame
+		_scrap_sparkle_in_frame = 0
+	if _scrap_sparkle_in_frame >= 2:
+		return
+	_scrap_sparkle_in_frame += 1
 	var p: CPUParticles3D = _sparkles[_sparkle_next]
 	_sparkle_next = (_sparkle_next + 1) % _sparkles.size()
 	p.global_position = at
 	p.amount = clampi(6 + amount * 2, 6, 20)
 	p.restart()
 	p.emitting = true
-	spawned["scrap_collected"] = spawned.get("scrap_collected", 0) + 1
 
 
 func _build_trail() -> void:

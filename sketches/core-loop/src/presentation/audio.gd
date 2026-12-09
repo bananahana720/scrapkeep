@@ -924,7 +924,7 @@ func _pump(virtual_frames := -1) -> void:
 		_ace_pumped_usec = now
 		var target := _ring_capacity if _launch_armed else queue_target
 		frames = mini(ace.frames_to_pump(_music_pb, _ring_capacity, target), _stinger_pb.get_frames_available())
-	var wanted := mini(frames, 8192)
+	var wanted := mini(frames, 8192 if ace_live else 1024)
 	frames = _park_render_limit(wanted)
 	if frames > 0:
 		_render_music(frames, ace_live)

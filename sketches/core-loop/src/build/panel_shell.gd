@@ -66,9 +66,15 @@ static func extent(held: int) -> float:
 func show_panels(held: Array, run_seed: int) -> void:
 	if run_seed != _seed or _order.is_empty():
 		_reseed(run_seed)
+	if held.size() == _shown.size():
+		var same := true
+		for i in held.size():
+			if held[i] != _shown[i]:
+				same = false
+				break
+		if same:
+			return
 	var list := Array(held).duplicate()
-	if list == _shown:
-		return
 	var grew: bool = list.size() == _shown.size() + 1 and list.slice(0, _shown.size()) == _shown
 	_shown = list
 	var by_silhouette := {}

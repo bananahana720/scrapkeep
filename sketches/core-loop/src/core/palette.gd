@@ -557,13 +557,13 @@ static func enamel_wear(mat: StandardMaterial3D) -> void:
 	if _wear == null:
 		var mask := Image.create_empty(128, 128, false, Image.FORMAT_RGB8)
 		var oxide := Image.create_empty(8, 8, false, Image.FORMAT_RGB8)
-		oxide.fill(COPPER.lerp(RUST, 0.55))
+		oxide.fill(COPPER.lerp(RUST, 0.35).lerp(VERDIGRIS, 0.25))
 		var noise := FastNoiseLite.new()
 		noise.seed = 81
 		noise.frequency = 0.13
 		for y in 128:
 			for x in 128:
-				var amount := smoothstep(0.18, 0.32, noise.get_noise_2d(x, y)) * 0.85
+				var amount := smoothstep(0.24, 0.42, noise.get_noise_2d(x, y)) * 0.42
 				mask.set_pixel(x, y, Color(amount, amount, amount))
 		mask.generate_mipmaps()
 		oxide.generate_mipmaps()

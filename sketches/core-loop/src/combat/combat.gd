@@ -246,6 +246,9 @@ var _tether_slam_armed := {}
 var _grapple_mut_counts := {}
 var last_grapple_mut := {}
 var _active_grapple_slots := {}
+var _grapple_sync_rev := -1
+var _grapple_sync_size := -1
+var _grapple_sync_hash := 0
 const SLAG_VENT_RADIUS := 7.0
 const FURNACE_VENT_RADIUS := 9.0
 const SLAG_SHATTER_RADIUS := 9.0
@@ -275,6 +278,8 @@ var last_w52_proc := {}
 var _slag_vent_ready_at := -INF
 var _pack_relay_ready_at := -INF
 var _w52_parts_snapshot: Array = []
+var _w52_parts_size := -1
+var _w52_parts_hash := 0
 var _w52_synergy_cache := {}
 var _w52_evo_cache := {}
 const HEAT_GLOW := 2.0
@@ -5264,23 +5269,17 @@ func _reset_w47_c2_state(clear_counts := false) -> void:
 
 
 func _has_micro_mutation(part_id: String) -> bool:
-	if ctx == null:
+	if ctx == null or ctx.run == null:
 		return false
 	var build = ctx.build
 	var fx = build.get("effects") if build != null else null
-	if fx != null and fx.has_method("has_micro_mutation") and fx.has_micro_mutation(part_id):
-		return true
-	return ctx.run != null and Parts.has_micro_mutation(ctx.run.parts, part_id)
+	if fx != null and fx.has_method("has_micro_mutation_for"):
+		return fx.has_micro_mutation_for(part_id, ctx.run.parts)
+	return Parts.has_micro_mutation(ctx.run.parts, part_id)
 
 
 func _micro_row(part_id: String) -> Dictionary:
-	var build = ctx.build if ctx != null else null
-	var fx = build.get("effects") if build != null else null
-	if fx != null and fx.has_method("micro_mutation"):
-		var row: Dictionary = fx.micro_mutation(part_id)
-		if not row.is_empty():
-			return row
-	return Parts.micro_mutation(part_id)
+	return Parts.micro_mutation_read(part_id)
 
 
 func _synergy_context(extra := {}) -> Dictionary:
@@ -5301,15 +5300,13 @@ func _synergy_context(extra := {}) -> Dictionary:
 
 
 func _has_cross_synergy(id: String, extra := {}) -> bool:
-	if ctx == null:
+	if ctx == null or ctx.run == null:
 		return false
-	var context := _synergy_context(extra)
+	var context: Dictionary = {} if (extra.is_empty() and not Synergies.pair_uses_context(id)) else _synergy_context(extra)
 	var build = ctx.build
 	var fx = build.get("effects") if build != null else null
-	if fx != null and fx.has_method("has_cross_synergy") and fx.has_cross_synergy(id, context):
-		return true
-	if ctx.run == null:
-		return false
+	if fx != null and fx.has_method("has_cross_synergy_for"):
+		return fx.has_cross_synergy_for(id, ctx.run.parts, context)
 	return Synergies.cross_system_awake(id, ctx.run.parts, Callable(self, "_part_synergy_info"), context)
 
 
@@ -5734,15 +5731,25 @@ func _reset_grapple_muts_state(clear_counts := false) -> void:
 func _sync_grapple_mutations() -> void:
 	if ctx == null:
 		return
-	var slots := {}
+	var held: Array = ctx.run.parts if ctx.run != null else []
+	var h_size := held.size()
+	var h_hash := held.hash()
 	var build_mod = ctx.build
 	var fx = build_mod.get("effects") if build_mod != null else null
-	if fx != null and fx.has_method("active_grapple_mutations") and ctx.run != null:
-		if fx.get("_held_parts") != ctx.run.parts:
-			fx.refresh(ctx.run.parts)
-		slots = fx.active_grapple_mutations()
+	var rev: int = int(fx.refresh_rev()) if fx != null and fx.has_method("refresh_rev") else -1
+	if rev == _grapple_sync_rev and h_size == _grapple_sync_size and h_hash == _grapple_sync_hash:
+		return
+	var slots := {}
+	if fx != null and fx.has_method("grapple_mutations_read") and ctx.run != null:
+		if fx.get("_held_parts") != held:
+			fx.refresh(held)
+			rev = int(fx.refresh_rev())
+		slots = fx.grapple_mutations_read()
 	elif ctx.run != null:
-		slots = Parts.active_grapple_mutations(ctx.run.parts)
+		slots = Parts.active_grapple_mutations(held)
+	_grapple_sync_rev = rev
+	_grapple_sync_size = h_size
+	_grapple_sync_hash = h_hash
 	_active_grapple_slots = slots
 	if ctx.player != null and ctx.player.get("chain") != null and ctx.player.chain.has_method("set_mutations"):
 		ctx.player.chain.set_mutations(slots)
@@ -6872,12 +6879,18 @@ func _detonate_cannon_piton() -> Dictionary:
 func _sync_w52_cache() -> void:
 	if ctx == null or ctx.run == null:
 		_w52_parts_snapshot = []
+		_w52_parts_size = -1
+		_w52_parts_hash = 0
 		_w52_synergy_cache.clear()
 		_w52_evo_cache.clear()
 		return
 	var held: Array = ctx.run.parts
-	if held == _w52_parts_snapshot:
+	var h_size := held.size()
+	var h_hash := held.hash()
+	if h_size == _w52_parts_size and h_hash == _w52_parts_hash:
 		return
+	_w52_parts_size = h_size
+	_w52_parts_hash = h_hash
 	_w52_parts_snapshot = held.duplicate()
 	_w52_synergy_cache.clear()
 	_w52_evo_cache.clear()
@@ -6916,6 +6929,11 @@ func _reset_w52_state(clear_counts := false) -> void:
 	_slag_vent_ready_at = -INF
 	_pack_relay_ready_at = -INF
 	_w52_parts_snapshot = []
+	_w52_parts_size = -1
+	_w52_parts_hash = 0
+	_grapple_sync_rev = -1
+	_grapple_sync_size = -1
+	_grapple_sync_hash = 0
 	_w52_synergy_cache.clear()
 	_w52_evo_cache.clear()
 	if clear_counts:

@@ -71,6 +71,7 @@ var _satellite_view: MultiMeshInstance3D
 var slag_zones: Array[Dictionary] = []
 var _slag_mesh: ImmediateMesh
 var _slag_view: MeshInstance3D
+var _slag_redraw_left := 0.0
 
 var storm_charges := 0
 var _kill_counter := 0
@@ -344,14 +345,21 @@ func _has_part(part_id: String) -> bool:
 
 
 func _has_micro(part_id: String) -> bool:
+	if ctx == null or ctx.run == null:
+		return false
 	var fx = _effects()
-	if fx != null and fx.has_method("has_micro_mutation") and fx.has_micro_mutation(part_id):
-		return true
-	return ctx != null and ctx.run != null and Parts.has_micro_mutation(ctx.run.parts, part_id)
+	if fx != null and fx.has_method("has_micro_mutation_for"):
+		return fx.has_micro_mutation_for(part_id, ctx.run.parts)
+	return Parts.has_micro_mutation(ctx.run.parts, part_id)
 
 
 func _evolution_live(part_id: String) -> bool:
-	return ctx != null and ctx.run != null and Synergies.evolved_live(part_id, ctx.run.parts)
+	if ctx == null or ctx.run == null:
+		return false
+	var fx = _effects()
+	if fx != null and fx.has_method("evolved_live_for"):
+		return fx.evolved_live_for(part_id, ctx.run.parts)
+	return Synergies.evolved_live(part_id, ctx.run.parts)
 
 
 func _speed_tier() -> int:
@@ -369,6 +377,9 @@ func _speed_tier() -> int:
 func _burden_count() -> int:
 	if ctx == null or ctx.run == null:
 		return 0
+	var fx = _effects()
+	if fx != null and fx.has_method("burden_count_for"):
+		return fx.burden_count_for(ctx.run.parts)
 	var count := 0
 	for held_id in ctx.run.parts:
 		if String(held_id) in BURDEN_PARTS:
@@ -387,7 +398,10 @@ func w50_synergy_context(extra := {}) -> Dictionary:
 func has_w50_cross_synergy(id: String, extra := {}) -> bool:
 	if ctx == null or ctx.run == null:
 		return false
-	var context := w50_synergy_context(extra)
+	var context: Dictionary = {} if (extra.is_empty() and not Synergies.pair_uses_context(id)) else w50_synergy_context(extra)
+	var fx = _effects()
+	if fx != null and fx.has_method("has_cross_synergy_for"):
+		return fx.has_cross_synergy_for(id, ctx.run.parts, context)
 	return Synergies.cross_system_awake(id, ctx.run.parts, Callable(self, "_part_info"), context)
 
 
@@ -511,7 +525,7 @@ func _step_orbitals(delta: float, enemies: Array) -> void:
 	_orbit_angle = wrapf(_orbit_angle + speed * delta, 0.0, TAU)
 	var centre: Vector3 = ctx.player.ball_position()
 	var furnace := has_w50_cross_synergy("orbital_furnace")
-	var furnace_row := Synergies.cross_system_row("orbital_furnace") if furnace else {}
+	var furnace_row := Synergies.cross_system_row_read("orbital_furnace") if furnace else {}
 	var gyro := _evolution_live("gyro_foundry")
 	var dmg := ORBIT_BASE_DAMAGE * _weapon_damage_scale() * (1.0 + 0.20 * float(tier))
 	if furnace:
@@ -535,13 +549,19 @@ func _step_orbitals(delta: float, enemies: Array) -> void:
 			_satellite_mm.set_instance_color(i, col)
 		for enemy in enemies:
 			var e := enemy as Node3D
+			var epos := e.global_position
+			var dx := epos.x - pos.x
+			var dz := epos.z - pos.z
+			var d2 := dx * dx + dz * dz
+			if d2 > 25.0:
+				continue
 			var eid := e.get_instance_id()
 			if float(_satellite_hit_cd.get(eid, -INF)) > _clock:
 				continue
-			var hull := float(e.get("radius")) if e.get("radius") != null else 0.9
-			var flat := e.global_position - pos
-			flat.y = 0.0
-			if flat.length() > ORBIT_HIT_RADIUS + hull:
+			var r_val = e.get("radius")
+			var hull := float(r_val) if r_val != null else 0.9
+			var reach := ORBIT_HIT_RADIUS + hull
+			if d2 > reach * reach:
 				continue
 			_satellite_hit_cd[eid] = _clock + ORBIT_HIT_COOLDOWN
 			var tangent := Vector3(-sin(a), 0.0, cos(a))
@@ -575,7 +595,7 @@ func _trigger_gyro_foundry(at: Vector3, primary: Node3D, enemies: Array) -> void
 func _spawn_slag_zone(at: Vector3) -> void:
 	var fx = _effects()
 	var furnace := has_w50_cross_synergy("orbital_furnace")
-	var furnace_row := Synergies.cross_system_row("orbital_furnace") if furnace else {}
+	var furnace_row := Synergies.cross_system_row_read("orbital_furnace") if furnace else {}
 	var extra := float(furnace_row.get("slag_radius_bonus", ORBITAL_FURNACE_SLAG_BONUS)) if furnace else 0.0
 	var radius := float(fx.slag_radius(extra)) if fx != null and fx.has_method("slag_radius") else (3.5 + extra)
 	if radius <= 0.0:
@@ -617,8 +637,12 @@ func _step_slag_zones(delta: float, enemies: Array) -> void:
 					if combat != null and combat.has_method("apply_heat"):
 						combat.apply_heat(e, e.global_position)
 		kept.append(zone)
+	var before_n := slag_zones.size()
 	slag_zones = kept
-	_redraw_slag_zones()
+	_slag_redraw_left -= delta
+	if kept.size() != before_n or _slag_redraw_left <= 0.0:
+		_slag_redraw_left = 0.05
+		_redraw_slag_zones()
 
 
 func _redraw_slag_zones() -> void:
@@ -684,7 +708,7 @@ func _step_ghost_conductor(enemies: Array) -> void:
 		return
 	if not has_w50_cross_synergy("ghost_conductor", {"has_husk": true}):
 		return
-	var row := Synergies.cross_system_row("ghost_conductor")
+	var row := Synergies.cross_system_row_read("ghost_conductor")
 	var width := float(row.get("link_width_m", 1.8))
 	var cd := float(row.get("tick_cooldown_s", 0.50))
 	var max_links := int(row.get("max_links", 4))
@@ -728,7 +752,7 @@ func stamp_bolt(record: Dictionary, p: Resource) -> void:
 		var has_bounce := ShotBits.has(bits, ShotBits.bit("bounce")) or int(record.get("extra_bounces", 0)) > 0
 		var has_pierce := int(record.get("pierce", 0)) > 0 or ShotBits.has(bits, ShotBits.bit("pierce")) or (p != null and int(p.get("pierce")) > 0)
 		if has_bounce or has_pierce:
-			var rrow := Synergies.cross_system_row("railgun_ricochet")
+			var rrow := Synergies.cross_system_row_read("railgun_ricochet")
 			record["railgun_ricochet"] = true
 			record["railgun_speed_mult"] = float(rrow.get("speed_mult", 1.40))
 			record["railgun_damage_mult"] = float(rrow.get("damage_mult", 1.35))
@@ -736,7 +760,7 @@ func stamp_bolt(record: Dictionary, p: Resource) -> void:
 			if not has_bounce:
 				record["extra_bounces"] = maxi(int(record.get("extra_bounces", 0)), 1)
 	if _has_micro("gatling_heart"):
-		var grow := Parts.micro_mutation("gatling_heart")
+		var grow := Parts.micro_mutation_read("gatling_heart")
 		var every := maxi(1, int(grow.get("every_shots", 12)))
 		_shot_counter += 1
 		if _shot_counter % every == 0:
@@ -849,7 +873,7 @@ func _maybe_prism_refract(bolt: Dictionary, enemy: Node3D, point: Vector3) -> vo
 
 
 func _maybe_horizon_ping(bolt: Dictionary, enemy: Node3D, point: Vector3) -> void:
-	var hrow := Parts.micro_mutation("horizon_optic")
+	var hrow := Parts.micro_mutation_read("horizon_optic")
 	var min_range := float(hrow.get("min_range_m", 22.0))
 	var origin: Vector3 = Vector3(bolt.get("fired_from", bolt.get("origin", point)))
 	var dist := maxf(origin.distance_to(point), float(bolt.get("travelled", 0.0)))
@@ -876,7 +900,7 @@ func _maybe_charge_storm() -> void:
 
 
 func _maybe_overclocked_circuit(at: Vector3, primary: Node3D) -> void:
-	var row := Synergies.cross_system_row("overclocked_circuit")
+	var row := Synergies.cross_system_row_read("overclocked_circuit")
 	var tier := _speed_tier()
 	if tier < int(row.get("min_tier", SpeedTier.FAST)):
 		return
@@ -919,7 +943,7 @@ func strike_mult(_enemy: Node3D, _kind: String, cls: String) -> float:
 		if bonus > 0.0:
 			mult *= 1.0 + bonus
 	if has_w50_cross_synergy("heavy_dividend"):
-		var row := Synergies.cross_system_row("heavy_dividend")
+		var row := Synergies.cross_system_row_read("heavy_dividend")
 		var per := float(row.get("per_burden", 0.12))
 		var cap := float(row.get("cap_bonus", 0.60))
 		var burdens := maxi(1, _burden_count())
@@ -947,7 +971,7 @@ func _on_scrap_collected(amount: int, _at: Vector3, _total: int) -> void:
 	if amount <= 0 or not _in_play():
 		return
 	if _has_micro("magnet_spool"):
-		var mrow := Parts.micro_mutation("magnet_spool")
+		var mrow := Parts.micro_mutation_read("magnet_spool")
 		var every := maxi(1, int(mrow.get("every_scrap", 5)))
 		_scrap_counter += 1
 		if _scrap_counter % every == 0:
@@ -964,7 +988,7 @@ func _on_scrap_collected(amount: int, _at: Vector3, _total: int) -> void:
 func _tick_scrap_magnetron() -> void:
 	if not has_w50_cross_synergy("scrap_magnetron"):
 		return
-	var row := Synergies.cross_system_row("scrap_magnetron")
+	var row := Synergies.cross_system_row_read("scrap_magnetron")
 	var every := int(row.get("pickup_threshold", 4))
 	_pickup_counter += 1
 	if _pickup_counter % maxi(1, every) != 0:

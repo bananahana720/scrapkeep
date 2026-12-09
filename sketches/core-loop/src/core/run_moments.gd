@@ -65,6 +65,7 @@ var _boss_down := {}
 var _opening_due := false
 var _shot_wait := 0.0
 var _grabs_pending := 0
+var _crop_jobs: Array[Dictionary] = []
 var _top_speed := 0.0
 
 
@@ -103,6 +104,7 @@ func _reset() -> void:
 
 
 func _physics_process(delta: float) -> void:
+	_reap_crops()
 	if _save_task >= 0 and WorkerThreadPool.is_task_completed(_save_task):
 		saved_path()
 	_shot_wait = maxf(0.0, _shot_wait - delta)
@@ -178,8 +180,11 @@ func _on_boss_defeated() -> void:
 
 
 func _on_run_ended(won: bool) -> void:
-	if _grabs_pending > 0:
+	var waited := 0
+	while _grabs_pending > _crop_jobs.size() and waited < 8 and is_inside_tree():
 		await RenderingServer.frame_post_draw
+		waited += 1
+	_wait_crops()
 	var finale: Dictionary
 	if won:
 		finale = _boss_down if not _boss_down.is_empty() else _moment("finale", 1.0, {})
@@ -276,7 +281,58 @@ func _save_later(page: Dictionary) -> void:
 
 
 func _exit_tree() -> void:
+	_wait_crops()
 	saved_path()
+
+
+func _reap_crops() -> void:
+	if _crop_jobs.is_empty():
+		return
+	var kept: Array[Dictionary] = []
+	for job in _crop_jobs:
+		var tid := int(job["task"])
+		if WorkerThreadPool.is_task_completed(tid):
+			WorkerThreadPool.wait_for_task_completion(tid)
+			var img: Variant = (job["out"] as Dictionary).get("shot")
+			var row: Dictionary = job["row"]
+			if img != null:
+				row["shot"] = img
+			row.erase("grabbing")
+			_grabs_pending = maxi(0, _grabs_pending - 1)
+		else:
+			kept.append(job)
+	_crop_jobs = kept
+
+
+func _wait_crops() -> void:
+	for job in _crop_jobs:
+		WorkerThreadPool.wait_for_task_completion(int(job["task"]))
+		var img: Variant = (job["out"] as Dictionary).get("shot")
+		var row: Dictionary = job["row"]
+		if img != null:
+			row["shot"] = img
+		row.erase("grabbing")
+		_grabs_pending = maxi(0, _grabs_pending - 1)
+	_crop_jobs.clear()
+
+
+static func _crop_bytes_task(w: int, h: int, bytes: PackedByteArray, out: Dictionary) -> void:
+	var raw := Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, bytes)
+	out["shot"] = _crop_and_resize(raw)
+
+
+static func _crop_image_task(image: Image, out: Dictionary) -> void:
+	out["shot"] = _crop_and_resize(image)
+
+
+static func _crop_and_resize(image: Image) -> Image:
+	if image == null or image.is_empty():
+		return null
+	var size := Vector2(image.get_size())
+	var cropped := image.get_region(Rect2i(Vector2i(size * SHOT_CROP.position), Vector2i(size * SHOT_CROP.size)))
+	var h := maxi(1, roundi(float(SHOT_WIDTH) * cropped.get_height() / maxf(1.0, cropped.get_width())))
+	cropped.resize(SHOT_WIDTH, h, Image.INTERPOLATE_BILINEAR)
+	return cropped
 
 
 func save(page: Dictionary, store = null) -> String:
@@ -316,19 +372,39 @@ func _grab_into(row: Dictionary, rare := false) -> void:
 	_grabs_pending += 1
 	row["grabbing"] = true
 	RenderingServer.frame_post_draw.connect(func():
-		_grabs_pending = maxi(0, _grabs_pending - 1)
-		row.erase("grabbing")
 		if not is_inside_tree():
+			_grabs_pending = maxi(0, _grabs_pending - 1)
+			row.erase("grabbing")
 			return
-		var image := get_viewport().get_texture().get_image()
+		var vp_tex := get_viewport().get_texture()
+		var rd := RenderingServer.get_rendering_device()
+		var rd_tex := RenderingServer.texture_get_rd_texture(vp_tex.get_rid()) if (rd != null and vp_tex != null) else RID()
+		if rd != null and rd_tex.is_valid():
+			var fmt := rd.texture_get_format(rd_tex)
+			if fmt != null and (fmt.format == RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM or fmt.format == RenderingDevice.DATA_FORMAT_R8G8B8A8_SRGB):
+				var w := int(fmt.width)
+				var h := int(fmt.height)
+				var err := rd.texture_get_data_async(rd_tex, 0, func(bytes: PackedByteArray) -> void:
+					if not is_instance_valid(self) or bytes.is_empty():
+						if is_instance_valid(self):
+							_grabs_pending = maxi(0, _grabs_pending - 1)
+						row.erase("grabbing")
+						return
+					shots_taken += 1
+					var out := {}
+					var tid := WorkerThreadPool.add_task(_crop_bytes_task.bind(w, h, bytes, out), false, "run_moments crop")
+					_crop_jobs.append({"task": tid, "row": row, "out": out}))
+				if err == OK:
+					return
+		var image := vp_tex.get_image() if vp_tex != null else null
 		shots_taken += 1
 		if image == null or image.is_empty():
+			_grabs_pending = maxi(0, _grabs_pending - 1)
+			row.erase("grabbing")
 			return
-		var size := Vector2(image.get_size())
-		image = image.get_region(Rect2i(Vector2i(size * SHOT_CROP.position), Vector2i(size * SHOT_CROP.size)))
-		var h := maxi(1, roundi(float(SHOT_WIDTH) * image.get_height() / maxf(1.0, image.get_width())))
-		image.resize(SHOT_WIDTH, h, Image.INTERPOLATE_BILINEAR)
-		row["shot"] = image, CONNECT_ONE_SHOT)
+		var out := {}
+		var tid := WorkerThreadPool.add_task(_crop_image_task.bind(image, out), false, "run_moments crop")
+		_crop_jobs.append({"task": tid, "row": row, "out": out}), CONNECT_ONE_SHOT)
 
 
 func _caption(said: String, row: Dictionary) -> String:

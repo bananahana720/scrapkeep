@@ -280,14 +280,24 @@ static func evolutions_ready(held: Array) -> Array:
 	return all.keys().filter(func(into): return not into in held and _holds_all(held, all[into]))
 
 
+static func evolution_pair(part_id: String) -> Array:
+	if EVOLUTIONS.has(part_id):
+		return EVOLUTIONS[part_id]
+	if EVOLUTIONS_W50.has(part_id):
+		return EVOLUTIONS_W50[part_id]
+	if EVOLUTIONS_W52.has(part_id):
+		return EVOLUTIONS_W52[part_id]
+	return []
+
+
 static func evolution_live(part_id: String, held: Array) -> bool:
-	var all := all_evolutions_w52()
-	return not all.has(part_id) or _holds_all(held, all[part_id])
+	var pair := evolution_pair(part_id)
+	return pair.is_empty() or _holds_all(held, pair)
 
 
 static func evolved_live(part_id: String, held: Array) -> bool:
-	var all := all_evolutions_w52()
-	return all.has(part_id) and part_id in held and _holds_all(held, all[part_id])
+	var pair := evolution_pair(part_id)
+	return not pair.is_empty() and part_id in held and _holds_all(held, pair)
 
 
 static func evolution_of(part_id: String) -> String:
@@ -325,7 +335,10 @@ static func evolution_problems(table: Dictionary, grew_from: Dictionary, known: 
 
 
 static func _holds_all(held: Array, parts: Array) -> bool:
-	return parts.all(func(part_id): return part_id in held)
+	for part_id in parts:
+		if not part_id in held:
+			return false
+	return true
 
 
 const CROSS_SYSTEM := {
@@ -469,24 +482,97 @@ static func cross_system_ids(include_w50 := true) -> Array:
 	return (CROSS_SYSTEM.keys() + CROSS_SYSTEM_W50.keys()) if include_w50 else CROSS_SYSTEM.keys()
 
 
-static func cross_system_row(id: String) -> Dictionary:
+const CROSS_SYSTEM_NAMES: Array[String] = [
+	"mass", "speed", "anchor", "arc", "bounce", "split", "heat", "kinetic",
+	"pull", "consumable", "active", "orbital", "magnet", "pierce", "husk", "burden",
+]
+
+
+static func cross_system_row_read(id: String) -> Dictionary:
 	if CROSS_SYSTEM.has(id):
-		return (CROSS_SYSTEM[id] as Dictionary).duplicate(true)
+		return CROSS_SYSTEM[id] as Dictionary
 	if CROSS_SYSTEM_W50.has(id):
-		return (CROSS_SYSTEM_W50[id] as Dictionary).duplicate(true)
+		return CROSS_SYSTEM_W50[id] as Dictionary
 	return {}
 
 
+static func cross_system_row(id: String) -> Dictionary:
+	var row := cross_system_row_read(id)
+	return row.duplicate(true) if not row.is_empty() else {}
+
+
+static func system_uses_context(system: String) -> bool:
+	return system in ["mass", "pull", "consumable", "active", "husk", "burden"]
+
+
+static func pair_uses_context(id: String) -> bool:
+	var row := cross_system_row_read(id)
+	if row.is_empty():
+		return false
+	var systems: Array = row.get("systems", [])
+	if systems.size() != 2:
+		return false
+	return system_uses_context(String(systems[0])) or system_uses_context(String(systems[1]))
+
+
+static func index_part_systems(held: Array, part_info: Callable) -> Dictionary:
+	var sys_count := {}
+	var sys_only := {}
+	var seen := {}
+	for raw_id in held:
+		var part_id := String(raw_id)
+		if seen.has(part_id):
+			continue
+		seen[part_id] = true
+		var info: Dictionary = part_info.call(part_id) if part_info.is_valid() else {}
+		var tags: Array = info.get("tags", [])
+		var bits: int = int(info.get("bits", 0))
+		for sys in CROSS_SYSTEM_NAMES:
+			if part_matches_system(sys, part_id, tags, bits):
+				var n := int(sys_count.get(sys, 0)) + 1
+				sys_count[sys] = n
+				if n == 1:
+					sys_only[sys] = part_id
+	return {"count": sys_count, "only": sys_only}
+
+
+static func pair_awake_indexed(id: String, sys_count: Dictionary, sys_only: Dictionary, context := {}) -> bool:
+	var row := cross_system_row_read(id)
+	if row.is_empty():
+		return false
+	var systems: Array = row.get("systems", [])
+	if systems.size() != 2:
+		return false
+	var sys_a := String(systems[0])
+	var sys_b := String(systems[1])
+	var ctx_a := _context_has_system(sys_a, context)
+	var ctx_b := _context_has_system(sys_b, context)
+	if ctx_a and ctx_b:
+		return true
+	var count_a := int(sys_count.get(sys_a, 0))
+	var count_b := int(sys_count.get(sys_b, 0))
+	if ctx_a and count_b > 0:
+		return true
+	if ctx_b and count_a > 0:
+		return true
+	if count_a == 0 or count_b == 0:
+		return false
+	return count_a >= 2 or count_b >= 2 or String(sys_only.get(sys_a, "")) != String(sys_only.get(sys_b, ""))
+
+
 static func cross_system_active(held: Array, part_info: Callable, context := {}) -> Array:
+	var idx := index_part_systems(held, part_info)
+	var sys_count: Dictionary = idx["count"]
+	var sys_only: Dictionary = idx["only"]
 	var out: Array = []
 	for id in cross_system_ids(true):
-		if cross_system_awake(id, held, part_info, context):
+		if pair_awake_indexed(id, sys_count, sys_only, context):
 			out.append(id)
 	return out
 
 
 static func cross_system_awake(id: String, held: Array, part_info: Callable, context := {}) -> bool:
-	var row: Dictionary = cross_system_row(id)
+	var row: Dictionary = cross_system_row_read(id)
 	if row.is_empty():
 		return false
 	var systems: Array = row.get("systems", [])
@@ -558,9 +644,9 @@ static func _pair_awake(sys_a: String, sys_b: String, held: Array, part_info: Ca
 		var info: Dictionary = part_info.call(part_id) if part_info.is_valid() else {}
 		var tags: Array = info.get("tags", [])
 		var bits: int = int(info.get("bits", 0))
-		if _part_matches_system(sys_a, part_id, tags, bits):
+		if part_matches_system(sys_a, part_id, tags, bits):
 			parts_a[part_id] = true
-		if _part_matches_system(sys_b, part_id, tags, bits):
+		if part_matches_system(sys_b, part_id, tags, bits):
 			parts_b[part_id] = true
 	if ctx_a and not parts_b.is_empty():
 		return true
@@ -573,7 +659,7 @@ static func _pair_awake(sys_a: String, sys_b: String, held: Array, part_info: Ca
 	return false
 
 
-static func _part_matches_system(system: String, part_id: String, tags: Array, bits: int) -> bool:
+static func part_matches_system(system: String, part_id: String, tags: Array, bits: int) -> bool:
 	match system:
 		"mass":
 			return "mass" in tags

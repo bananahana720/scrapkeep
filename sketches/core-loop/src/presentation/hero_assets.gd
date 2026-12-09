@@ -647,7 +647,7 @@ func _steer_pod(rec: Dictionary, player, delta: float) -> void:
 	if BallLooks.PLATED.has(ball_look()):
 		var acc_node: Node = player.roll_node().get_node_or_null("Accretion")
 		if acc_node != null:
-			_ensure_cutaway_rider_ink(acc_node)
+			_ensure_cutaway_rider_ink(acc_node, rec)
 	var glance = rec.get("glance")
 	if glance != null and is_instance_valid(glance) and ctx != null and ctx.get("camera") != null:
 		glance.observe(_at_rest(rec, v.length()), ctx.camera.global_position, delta)
@@ -656,11 +656,17 @@ func _steer_pod(rec: Dictionary, player, delta: float) -> void:
 	if rec["class"] == "demolitions_caster" and ctx != null and ctx.spawner != null and ctx.spawner.get("ultimate") != null:
 		kest = ctx.spawner.ultimate.kest_cage_state()
 		open = float(kest["vent_angle"]) / (PI * 0.5)
-	for vane_name in ["VaneL", "VaneR"]:
-		var vane := pod.find_child(vane_name, true, false) as Node3D
-		if vane != null:
-			var side := -1.0 if vane_name == "VaneL" else 1.0
-			vane.rotation.z = lerpf(vane.rotation.z, -side * open * PI * 0.5, 1.0 - exp(-VANE_RATE * delta))
+	if rec.get("vanes_pod") != pod:
+		rec["vanes_pod"] = pod
+		rec["vane_l"] = pod.find_child("VaneL", true, false) as Node3D
+		rec["vane_r"] = pod.find_child("VaneR", true, false) as Node3D
+	var vane_rate := 1.0 - exp(-VANE_RATE * delta)
+	var vane_l: Node3D = rec.get("vane_l")
+	if is_instance_valid(vane_l):
+		vane_l.rotation.z = lerpf(vane_l.rotation.z, open * PI * 0.5, vane_rate)
+	var vane_r: Node3D = rec.get("vane_r")
+	if is_instance_valid(vane_r):
+		vane_r.rotation.z = lerpf(vane_r.rotation.z, -open * PI * 0.5, vane_rate)
 	if not kest.is_empty():
 		var paint_tint: Color = rec.get("shell", {}).get("tints", {}).get("paint", Color.WHITE)
 		apply_kest_state(pod, kest, paint_tint)
@@ -905,14 +911,24 @@ static func _bank_hull(pod: Node3D, visible_only := true) -> Dictionary:
 	return hull
 
 
+static func _mesh_hull_points(mesh: Mesh) -> PackedVector3Array:
+	if mesh.has_meta("_bank_hull_pts"):
+		return mesh.get_meta("_bank_hull_pts")
+	var raw := PackedVector3Array()
+	for i in mesh.get_surface_count():
+		var arrays := mesh.surface_get_arrays(i)
+		if arrays.size() > Mesh.ARRAY_VERTEX and arrays[Mesh.ARRAY_VERTEX] is PackedVector3Array:
+			raw.append_array(arrays[Mesh.ARRAY_VERTEX])
+	var pts: PackedVector3Array = CarrierBank.hull(raw)
+	mesh.set_meta("_bank_hull_pts", pts)
+	return pts
+
+
 static func _points_under(node: Node3D, top: Node3D, origins: bool, visible_only := true, to := Transform3D.IDENTITY) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	var here := to if node == top else to * _rest_transform(node)
 	if node is MeshInstance3D and (node as MeshInstance3D).mesh != null:
-		var mesh: Mesh = (node as MeshInstance3D).mesh
-		for i in mesh.get_surface_count():
-			for v in mesh.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]:
-				out.append(here * v)
+		out.append_array(here * _mesh_hull_points((node as MeshInstance3D).mesh))
 	elif origins and node != top:
 		out.append(here.origin)
 	for child in node.get_children():
@@ -1259,6 +1275,7 @@ func fit_shell_into(ball: Node3D, pilot: String, variant: String, heft_class: in
 	BallLooks.dress(ball_look(), rec)
 	InkOutline.apply(core, "pilot")
 	InkOutline.apply(pod, "pilot")
+	_bank_hull(pod, false)
 	if _ready_glow:
 		_glow_rec(rec, true)
 	return rec
@@ -1505,8 +1522,30 @@ func _step_weapon_rig(rec: Dictionary, delta: float) -> void:
 	var pod: Node3D = rec.get("pod")
 	if pod == null or not is_instance_valid(pod):
 		return
-	var rig := sync_weapon_rig(pod, _live_shot_bits(), _live_parts())
-	if rig == null:
+	var bits := _live_shot_bits()
+	var parts := _live_parts()
+	var look := ball_look()
+	var rig: Node3D = rec.get("rig_ref")
+	var need_sync: bool = rec.get("rig_pod") != pod or int(rec.get("rig_bits", -1)) != bits or String(rec.get("rig_look", "")) != look
+	if not need_sync:
+		var prev_parts: Array = rec.get("rig_parts", [])
+		if prev_parts.size() != parts.size():
+			need_sync = true
+		else:
+			for i in parts.size():
+				if prev_parts[i] != parts[i]:
+					need_sync = true
+					break
+	if not need_sync and rig != null and not is_instance_valid(rig):
+		need_sync = true
+	if need_sync:
+		rig = sync_weapon_rig(pod, bits, parts)
+		rec["rig_pod"] = pod
+		rec["rig_bits"] = bits
+		rec["rig_look"] = look
+		rec["rig_parts"] = parts.duplicate()
+		rec["rig_ref"] = rig
+	if rig == null or not is_instance_valid(rig):
 		return
 	var driver = _live_weapon_driver()
 	var snap: Dictionary = driver.state_snapshot() if driver != null else {}
@@ -2074,6 +2113,7 @@ func dress_chunk(chunk: MeshInstance3D) -> void:
 	paint(hero, {})
 	chunk.add_child(hero)
 	_tucked.append(hero)
+	_cutaway_rev += 1
 
 
 func _tuck_chunks() -> void:
@@ -3093,15 +3133,19 @@ func _update_warden_chunks(rec: Dictionary) -> void:
 	for i in range(seen, lost):
 		_throw_warden_segment(rec, i)
 	rec.chunks_seen = warden.chunks_left()
+	var staggered_now: bool = warden.staggered()
+	var color := EventKinds.state_color("chunk_shatter") if staggered_now else EventKinds.role_color("neutral")
 	for i in 4:
 		rec.segments[i].visible = i >= lost
 		var mark: Node3D = rec.chunk_marks[i]
-		mark.visible = i == lost and warden.chunk_cracked()
-		var color := EventKinds.state_color("chunk_shatter") if warden.staggered() else EventKinds.role_color("neutral")
-		for stroke in mark.get_children():
-			var mat: StandardMaterial3D = stroke.material_override
-			mat.albedo_color = color
-			mat.emission = color
+		var show_mark: bool = i == lost and warden.chunk_cracked()
+		mark.visible = show_mark
+		if show_mark:
+			for stroke in mark.get_children():
+				var mat: StandardMaterial3D = stroke.material_override
+				if mat.albedo_color != color:
+					mat.albedo_color = color
+					mat.emission = color
 
 
 func _throw_warden_segment(rec: Dictionary, index: int) -> void:
@@ -3394,8 +3438,24 @@ void fragment() {
 	barge.add_child(upper)
 
 
-func _ensure_cutaway_rider_ink(acc_node: Node) -> void:
-	for mi: MeshInstance3D in acc_node.find_children("*", "MeshInstance3D", true, false):
+var _cutaway_rev := 0
+
+
+func _ensure_cutaway_rider_ink(acc_node: Node, rec := {}) -> void:
+	var meshes: Array = []
+	var child_count := acc_node.get_child_count()
+	if rec.get("cutaway_acc") == acc_node and int(rec.get("cutaway_n", -1)) == child_count and int(rec.get("cutaway_rev", -1)) == _cutaway_rev:
+		meshes = rec.get("cutaway_meshes", [])
+	else:
+		meshes = acc_node.find_children("*", "MeshInstance3D", true, false)
+		rec["cutaway_acc"] = acc_node
+		rec["cutaway_n"] = child_count
+		rec["cutaway_rev"] = _cutaway_rev
+		rec["cutaway_meshes"] = meshes
+	for node in meshes:
+		if not is_instance_valid(node):
+			continue
+		var mi := node as MeshInstance3D
 		var sm := mi.material_override as ShaderMaterial
 		if sm != null and sm.next_pass == null:
 			InkOutline.apply(mi, "pilot")

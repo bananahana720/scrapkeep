@@ -61,6 +61,55 @@ var _fusions: Array[Dictionary] = []
 var _held := {}
 var _preview_mesh: ArrayMesh
 var _next_slab := 0
+static var _rime_slab_meshes := {}
+static var _arc_zone_meshes := {}
+static var _steam_vent_meshes := {}
+static var _rime_base_mat: StandardMaterial3D
+static var _arc_zone_mat: StandardMaterial3D
+static var _steam_vent_mat: StandardMaterial3D
+
+
+static func reset_for_tests() -> void:
+	_rime_slab_meshes.clear()
+	_arc_zone_meshes.clear()
+	_steam_vent_meshes.clear()
+	_rime_base_mat = null
+	_arc_zone_mat = null
+	_steam_vent_mat = null
+
+
+static func warm_views() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	var slab_row: Dictionary = Elements.SURFACES.get("ice", {"radius": 3.5, "thickness": 0.45})
+	if _rime_base_mat == null:
+		_rime_base_mat = Palette.solid(ICE, 0.6)
+		_rime_base_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_rime_base_mat.vertex_color_use_as_albedo = true
+		_rime_base_mat.albedo_color = Color(ICE.r, ICE.g, ICE.b, 0.85)
+		_rime_base_mat.roughness = 0.15
+	var slab := MeshInstance3D.new()
+	slab.mesh = build_rime_slab_mesh(float(slab_row.get("radius", 3.5)), float(slab_row.get("thickness", 0.45)))
+	slab.material_override = _rime_base_mat
+	slab.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.append(slab)
+	if _arc_zone_mat == null:
+		_arc_zone_mat = Palette.unshaded(Color(Palette.ARC.r, Palette.ARC.g, Palette.ARC.b, 0.55))
+		_arc_zone_mat.vertex_color_use_as_albedo = true
+	var arc := MeshInstance3D.new()
+	arc.mesh = build_arc_zone_mesh(float(Elements.ROWS.get("arc:water", {}).get("radius", 5.0)))
+	arc.material_override = _arc_zone_mat
+	arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.append(arc)
+	if _steam_vent_mat == null:
+		_steam_vent_mat = Palette.unshaded(Color(STEAM.r, STEAM.g, STEAM.b, 0.55))
+		_steam_vent_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_steam_vent_mat.vertex_color_use_as_albedo = true
+	var steam := MeshInstance3D.new()
+	steam.mesh = build_steam_vent_mesh(float(Elements.ROWS.get("heat:water", {}).get("radius", 5.5)))
+	steam.material_override = _steam_vent_mat
+	steam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.append(steam)
+	return out
 
 
 static func _st_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
@@ -126,6 +175,9 @@ static func build_frost_cluster_mesh() -> ArrayMesh:
 
 
 static func build_rime_slab_mesh(radius: float, thickness: float) -> ArrayMesh:
+	var key := "%.3f:%.3f" % [radius, thickness]
+	if _rime_slab_meshes.has(key):
+		return _rime_slab_meshes[key]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var sides := 6
@@ -156,10 +208,15 @@ static func build_rime_slab_mesh(radius: float, thickness: float) -> ArrayMesh:
 			_st_tri(st, spire_base - perp, spire_base + perp, spire_tip, top_col)
 			_st_tri(st, spire_base + perp, spire_base - perp, spire_tip, bevel_col)
 	st.generate_normals()
-	return st.commit()
+	var built := st.commit()
+	_rime_slab_meshes[key] = built
+	return built
 
 
 static func build_arc_zone_mesh(radius: float) -> ArrayMesh:
+	var key := "%.3f" % radius
+	if _arc_zone_meshes.has(key):
+		return _arc_zone_meshes[key]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var segs := 18
@@ -178,10 +235,15 @@ static func build_arc_zone_mesh(radius: float) -> ArrayMesh:
 			var perp := Vector3(-d0.z, 0.0, d0.x) * 0.08
 			_st_quad(st, d0 * mid_r - perp, d0 * mid_r + perp, d0 * inner_r + perp + Vector3(0.0, 0.04, 0.0), d0 * inner_r - perp + Vector3(0.0, 0.04, 0.0), outer_col)
 	st.generate_normals()
-	return st.commit()
+	var built := st.commit()
+	_arc_zone_meshes[key] = built
+	return built
 
 
 static func build_steam_vent_mesh(radius: float) -> ArrayMesh:
+	var key := "%.3f" % radius
+	if _steam_vent_meshes.has(key):
+		return _steam_vent_meshes[key]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var segs := 16
@@ -198,7 +260,9 @@ static func build_steam_vent_mesh(radius: float) -> ArrayMesh:
 			_st_quad(st, d0 * r_in + Vector3(0.0, ly, 0.0), d1 * r_in + Vector3(0.0, ly, 0.0),
 				d1 * r_out + Vector3(0.0, ly + 0.12, 0.0), d0 * r_out + Vector3(0.0, ly + 0.12, 0.0), col)
 	st.generate_normals()
-	return st.commit()
+	var built := st.commit()
+	_steam_vent_meshes[key] = built
+	return built
 
 
 func setup(ctx_ref) -> void:
@@ -394,11 +458,13 @@ func _create_surface(surface: Dictionary, result: Dictionary) -> void:
 	var mesh := MeshInstance3D.new()
 	mesh.name = "RimeSlabMesh"
 	mesh.mesh = build_rime_slab_mesh(radius, thickness)
-	var mat := Palette.solid(ICE, 0.6)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.vertex_color_use_as_albedo = true
-	mat.albedo_color = Color(ICE.r, ICE.g, ICE.b, 0.85)
-	mat.roughness = 0.15
+	if _rime_base_mat == null:
+		_rime_base_mat = Palette.solid(ICE, 0.6)
+		_rime_base_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		_rime_base_mat.vertex_color_use_as_albedo = true
+		_rime_base_mat.albedo_color = Color(ICE.r, ICE.g, ICE.b, 0.85)
+		_rime_base_mat.roughness = 0.15
+	var mat := _rime_base_mat.duplicate() as StandardMaterial3D
 	mesh.material_override = mat
 	body.add_child(mesh)
 	add_child(body)
@@ -428,9 +494,10 @@ func _electrify(row: Dictionary, result: Dictionary) -> void:
 	var node := MeshInstance3D.new()
 	node.name = "ArcZoneMesh"
 	node.mesh = build_arc_zone_mesh(float(row["radius"]))
-	var arc_mat := Palette.unshaded(Color(Palette.ARC.r, Palette.ARC.g, Palette.ARC.b, 0.55))
-	arc_mat.vertex_color_use_as_albedo = true
-	node.material_override = arc_mat
+	if _arc_zone_mat == null:
+		_arc_zone_mat = Palette.unshaded(Color(Palette.ARC.r, Palette.ARC.g, Palette.ARC.b, 0.55))
+		_arc_zone_mat.vertex_color_use_as_albedo = true
+	node.material_override = _arc_zone_mat
 	add_child(node)
 	node.global_position = at + Vector3.UP * 0.08
 	var zone := {
@@ -474,8 +541,11 @@ func _steam_cloud(row: Dictionary, result: Dictionary) -> void:
 	var node := MeshInstance3D.new()
 	node.name = "SteamCloud"
 	node.mesh = build_steam_vent_mesh(radius)
-	var steam_mat := _unshaded_material(Color(STEAM.r, STEAM.g, STEAM.b, 0.55), true)
-	node.material_override = steam_mat
+	if _steam_vent_mat == null:
+		_steam_vent_mat = Palette.unshaded(Color(STEAM.r, STEAM.g, STEAM.b, 0.55))
+		_steam_vent_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		_steam_vent_mat.vertex_color_use_as_albedo = true
+	node.material_override = _steam_vent_mat
 	add_child(node)
 	node.global_position = at + Vector3.UP * 0.08
 	flash_ring(at + Vector3.UP * 0.12, radius, HEAT.lerp(STEAM, 0.5))

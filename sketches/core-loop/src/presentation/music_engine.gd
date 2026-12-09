@@ -45,6 +45,7 @@ const MODE_MASK := [
 	[0.6, 0.3, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0],
 ]
 const BASS_LAYERS := [SUB, REESE, WOB]
+const BASS_MASK := (1 << SUB) | (1 << REESE) | (1 << WOB)
 const DRY := -2
 const TONE_CALM_HZ := 2800.0
 const TONE_OPEN_HZ := 16000.0
@@ -66,6 +67,7 @@ const PHASE3_STEP := 4410
 const PUMP_ATTACK := 220
 const PUMP_HOLD_FRAC := 0.07
 const PUMPED := [KEYS, SUB, REESE, LEAD, ARP, WARM, WOB, PAD, CHOIR, ECHO, COUNTER]
+const PUMPED_MASK := (1 << KEYS) | (1 << SUB) | (1 << REESE) | (1 << LEAD) | (1 << ARP) | (1 << WARM) | (1 << WOB) | (1 << PAD) | (1 << CHOIR) | (1 << ECHO) | (1 << COUNTER)
 const PRESSURE_FLOOR := {"level": 0.0, "miniboss": 0.8, "warden:build": 0.55, "warden:open": 0.55, "warden:lift": 0.7, "warden:break": 0.85, "warden:drop": 1.0,
 	"brindle:1": 0.8, "brindle:2": 0.9, "brindle:3": 1.0, "brindle:chase": 1.0, "brindle:victory": 1.0}
 const LEAD_VOICE := ["lead", "brass", "talk"]
@@ -272,6 +274,9 @@ var _hr := PackedFloat32Array()
 var out_landmark := PackedVector2Array()
 var _rng := RandomNumberGenerator.new()
 var _stingers_live := false
+var _landmark_live := false
+var _dry_live := false
+var _start_gains := PackedFloat32Array()
 var class_motif := ""
 var fleet_ticks := 0
 var reactor_pedal := false
@@ -287,6 +292,7 @@ var grid: Object = null
 
 func _init() -> void:
 	_gains.resize(LAYER_NAMES.size())
+	_start_gains.resize(LAYER_NAMES.size())
 	_targets.resize(LAYER_NAMES.size())
 	layer_starts.resize(LAYER_NAMES.size())
 	_retarget()
@@ -1358,6 +1364,8 @@ func render(frames: int) -> void:
 	_hl.resize(frames)
 	_hr.resize(frames)
 	_stingers_live = false
+	_landmark_live = false
+	_dry_live = false
 	_mid.fill(0.0)
 	_left.fill(0.0)
 	_right.fill(0.0)
@@ -2728,18 +2736,20 @@ func _pump_at(sample: int) -> float:
 
 
 func _mix(offset: int, n: int) -> void:
-	var start_gains := _gains.duplicate()
 	var step := float(n) / Harmony.BEAT
 	for layer in _gains.size():
+		_start_gains[layer] = _gains[layer]
 		_gains[layer] = move_toward(_gains[layer], _targets[layer], step)
 	var inv_n := 1.0 / n
 	var pump0 := _pump_at(clock)
 	var pump1 := _pump_at(clock + n)
+	var pump_active := pump0 < 1.0 or pump1 < 1.0
 	if clock >= _bass_duck_until:
 		_bass_duck_target = 1.0
 	var bd0 := _bass_duck
 	_bass_duck = move_toward(_bass_duck, _bass_duck_target, float(n) / (DUCK_RELEASE if _bass_duck_target > _bass_duck else 300.0))
 	var bass_ducked := bd0 < 1.0 or _bass_duck < 1.0
+	var solo_active := not solo.is_empty()
 	var finished: Array = []
 	for voice: Voice in _voices:
 		var count := mini(n, voice.end - voice.pos)
@@ -2748,19 +2758,21 @@ func _mix(offset: int, n: int) -> void:
 			continue
 		var g0 := 1.0
 		var g1 := 1.0
-		if voice.layer >= 0:
-			g0 = start_gains[voice.layer]
-			g1 = _gains[voice.layer]
-			if (pump0 < 1.0 or pump1 < 1.0) and voice.layer in PUMPED:
+		var vlayer := voice.layer
+		if vlayer >= 0:
+			g0 = _start_gains[vlayer]
+			g1 = _gains[vlayer]
+			var bit := 1 << vlayer
+			if pump_active and (PUMPED_MASK & bit) != 0:
 				g0 *= pump0
 				g1 *= pump1
-			if bass_ducked and voice.layer in BASS_LAYERS:
+			if bass_ducked and (BASS_MASK & bit) != 0:
 				g0 *= bd0
 				g1 *= _bass_duck
-			if not solo.is_empty() and not voice.layer in solo:
+			if solo_active and not (vlayer in solo):
 				g0 = 0.0
 				g1 = 0.0
-		elif not solo.is_empty():
+		elif solo_active:
 			g0 = 0.0
 			g1 = 0.0
 		if g0 <= 0.0001 and g1 <= 0.0001:
@@ -2779,35 +2791,47 @@ func _mix(offset: int, n: int) -> void:
 		var gl := voice.gl
 		var gr := voice.gr
 		var flat := g0 == g1 and pos + count <= release_at
-		if voice.mono and not voice.to_stinger and voice.layer not in [DRY, LANDMARK_HUM]:
+		if voice.mono and not voice.to_stinger and vlayer != DRY and vlayer != LANDMARK_HUM:
 			if flat:
 				var m := gl * g0
 				for i in count:
 					_mid[offset + i] += buf[pos + i] * m
 			else:
+				var dg := (g1 - g0) * inv_n
 				for i in count:
 					var k := pos + i
-					var g := g0 + (g1 - g0) * i * inv_n
+					var g := g0 + dg * i
 					if k >= release_at:
 						g *= float(voice.end - k) / RELEASE
 					_mid[offset + i] += buf[k] * g * gl
 		else:
 			if voice.to_stinger:
 				_stingers_live = true
-			var left := _sl if voice.to_stinger else (_hl if voice.layer == LANDMARK_HUM else (_dl if voice.layer == DRY else _left))
-			var right := _sr if voice.to_stinger else (_hr if voice.layer == LANDMARK_HUM else (_dr if voice.layer == DRY else _right))
+			elif vlayer == LANDMARK_HUM:
+				_landmark_live = true
+			elif vlayer == DRY:
+				_dry_live = true
+			var left := _sl if voice.to_stinger else (_hl if vlayer == LANDMARK_HUM else (_dl if vlayer == DRY else _left))
+			var right := _sr if voice.to_stinger else (_hr if vlayer == LANDMARK_HUM else (_dr if vlayer == DRY else _right))
 			if voice.mono:
 				gr = gl
-			for i in count:
-				var k := pos + i
-				var g := g0
-				if not flat:
-					g = g0 + (g1 - g0) * i * inv_n
+			if flat:
+				var ml := gl * g0
+				var mr := gr * g0
+				for i in count:
+					var x := buf[pos + i]
+					left[offset + i] += x * ml
+					right[offset + i] += x * mr
+			else:
+				var dg := (g1 - g0) * inv_n
+				for i in count:
+					var k := pos + i
+					var g := g0 + dg * i
 					if k >= release_at:
 						g *= float(voice.end - k) / RELEASE
-				var x := buf[k] * g
-				left[offset + i] += x * gl
-				right[offset + i] += x * gr
+					var x := buf[k] * g
+					left[offset + i] += x * gl
+					right[offset + i] += x * gr
 		voice.pos += count
 		if voice.pos >= voice.end:
 			finished.append(voice)
@@ -2834,6 +2858,7 @@ func _mix(offset: int, n: int) -> void:
 	_cutoff = lerpf(_cutoff, target, minf(1.0, float(n) / 2048.0))
 	if bot_skip_samples:
 		return
+	var const_d := duck_from == _duck and gate_from == _gate
 	if _cutoff < TONE_OPEN_HZ * 0.95:
 		var a := 1.0 - exp(-TAU * _cutoff / Harmony.RATE)
 		var h := _lp
@@ -2843,39 +2868,113 @@ func _mix(offset: int, n: int) -> void:
 			h[1] = h[0]
 			h[2] = _right[offset] + _mid[offset]
 			h[3] = h[2]
-		for i in n:
-			var d := (duck_from + (_duck - duck_from) * i * inv_n) * level * (gate_from + (_gate - gate_from) * i * inv_n)
-			var m := _mid[offset + i]
-			h[0] += a * (_left[offset + i] + m - h[0])
-			h[1] += a * (h[0] - h[1])
-			h[2] += a * (_right[offset + i] + m - h[2])
-			h[3] += a * (h[2] - h[3])
-			_left[offset + i] = (h[1] + _dl[offset + i]) * d
-			_right[offset + i] = (h[3] + _dr[offset + i]) * d
+		var h0: float = h[0]
+		var h1: float = h[1]
+		var h2: float = h[2]
+		var h3: float = h[3]
+		if const_d:
+			var d := _duck * level * _gate
+			if _dry_live:
+				for i in n:
+					var idx := offset + i
+					var m := _mid[idx]
+					h0 += a * (_left[idx] + m - h0)
+					h1 += a * (h0 - h1)
+					h2 += a * (_right[idx] + m - h2)
+					h3 += a * (h2 - h3)
+					_left[idx] = (h1 + _dl[idx]) * d
+					_right[idx] = (h3 + _dr[idx]) * d
+			else:
+				for i in n:
+					var idx := offset + i
+					var m := _mid[idx]
+					h0 += a * (_left[idx] + m - h0)
+					h1 += a * (h0 - h1)
+					h2 += a * (_right[idx] + m - h2)
+					h3 += a * (h2 - h3)
+					_left[idx] = h1 * d
+					_right[idx] = h3 * d
+		else:
+			var d_duck := (_duck - duck_from) * inv_n
+			var d_gate := (_gate - gate_from) * inv_n
+			for i in n:
+				var idx := offset + i
+				var d := (duck_from + d_duck * i) * level * (gate_from + d_gate * i)
+				var m := _mid[idx]
+				h0 += a * (_left[idx] + m - h0)
+				h1 += a * (h0 - h1)
+				h2 += a * (_right[idx] + m - h2)
+				h3 += a * (h2 - h3)
+				_left[idx] = (h1 + _dl[idx]) * d
+				_right[idx] = (h3 + _dr[idx]) * d
+		h[0] = h0
+		h[1] = h1
+		h[2] = h2
+		h[3] = h3
 	else:
 		_lp_on = false
-		for i in n:
-			var d := (duck_from + (_duck - duck_from) * i * inv_n) * level * (gate_from + (_gate - gate_from) * i * inv_n)
-			var m := _mid[offset + i]
-			_left[offset + i] = (_left[offset + i] + m + _dl[offset + i]) * d
-			_right[offset + i] = (_right[offset + i] + m + _dr[offset + i]) * d
+		if const_d:
+			var d := _duck * level * _gate
+			if _dry_live:
+				for i in n:
+					var idx := offset + i
+					var m := _mid[idx]
+					_left[idx] = (_left[idx] + m + _dl[idx]) * d
+					_right[idx] = (_right[idx] + m + _dr[idx]) * d
+			else:
+				for i in n:
+					var idx := offset + i
+					var m := _mid[idx]
+					_left[idx] = (_left[idx] + m) * d
+					_right[idx] = (_right[idx] + m) * d
+		else:
+			var d_duck := (_duck - duck_from) * inv_n
+			var d_gate := (_gate - gate_from) * inv_n
+			for i in n:
+				var idx := offset + i
+				var d := (duck_from + d_duck * i) * level * (gate_from + d_gate * i)
+				var m := _mid[idx]
+				_left[idx] = (_left[idx] + m + _dl[idx]) * d
+				_right[idx] = (_right[idx] + m + _dr[idx]) * d
 
 
 func _finish(frames: int) -> void:
 	if bot_skip_samples:
 		return
-	for i in frames:
-		out_landmark[i] = Vector2(_hl[i], _hr[i]) * master * pause_gain
+	if _landmark_live:
+		var lm_gain := master * pause_gain
+		for i in frames:
+			out_landmark[i] = Vector2(_hl[i] * lm_gain, _hr[i] * lm_gain)
+	else:
+		out_landmark.fill(Vector2.ZERO)
 	if band_muted:
 		out_music.fill(Vector2.ZERO)
+	elif _landmark_live:
+		for i in frames:
+			var lm := out_landmark[i]
+			var l := _left[i] + lm.x
+			var r := _right[i] + lm.y
+			if l > 0.75:
+				l = 0.75 + 0.25 * tanh((l - 0.75) * 4.0)
+			elif l < -0.75:
+				l = -(0.75 + 0.25 * tanh((-l - 0.75) * 4.0))
+			if r > 0.75:
+				r = 0.75 + 0.25 * tanh((r - 0.75) * 4.0)
+			elif r < -0.75:
+				r = -(0.75 + 0.25 * tanh((-r - 0.75) * 4.0))
+			out_music[i] = Vector2(l, r)
 	else:
 		for i in frames:
-			var l := _left[i] + out_landmark[i].x
-			var r := _right[i] + out_landmark[i].y
-			if l > 0.75 or l < -0.75:
-				l = _soft(l)
-			if r > 0.75 or r < -0.75:
-				r = _soft(r)
+			var l := _left[i]
+			var r := _right[i]
+			if l > 0.75:
+				l = 0.75 + 0.25 * tanh((l - 0.75) * 4.0)
+			elif l < -0.75:
+				l = -(0.75 + 0.25 * tanh((-l - 0.75) * 4.0))
+			if r > 0.75:
+				r = 0.75 + 0.25 * tanh((r - 0.75) * 4.0)
+			elif r < -0.75:
+				r = -(0.75 + 0.25 * tanh((-r - 0.75) * 4.0))
 			out_music[i] = Vector2(l, r)
 	if _stingers_live:
 		for i in frames:

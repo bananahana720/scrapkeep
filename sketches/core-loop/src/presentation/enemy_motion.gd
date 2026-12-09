@@ -56,6 +56,7 @@ static var _shard_material: StandardMaterial3D
 static var _scatter_materials := {}
 static var _live_tags: Array = []
 static var _enemy_script: GDScript
+static var _roster_script: GDScript
 
 
 static func reset_for_tests() -> void:
@@ -65,6 +66,7 @@ static func reset_for_tests() -> void:
 	_shard_material = null
 	_scatter_materials.clear()
 	_live_tags.clear()
+	_roster_script = null
 
 
 class ShiftOverTag extends Node3D:
@@ -106,7 +108,7 @@ class ShiftOverTag extends Node3D:
 		var size := clampf((total - t) / (TAG_LIFE * SHRINK), SPECK, 1.0)
 		if not landed and spin_scale > 0.0 and spin.length_squared() > 0.0:
 			turn = turn.rotated(spin.normalized(), spin.length() * spin_scale * delta)
-		if _visual != null:
+		if _visual != null and (not landed or size < 1.0):
 			_visual.basis = turn * size
 		if not landed:
 			velocity.y -= TAG_GRAVITY * delta
@@ -279,8 +281,17 @@ static func _styled_scatter_material(mat: Material) -> Material:
 	if copy.emission_texture == null:
 		copy.uv1_triplanar = true
 		copy.uv1_scale = Vector3.ONE / 1.4
+	copy.set_meta("scatter_source", std)
 	_scatter_materials[std] = copy
 	return copy
+
+
+static func scatter_source(mat: Material) -> Material:
+	if mat != null and mat.has_meta("scatter_source"):
+		var src = mat.get_meta("scatter_source")
+		if src is Material:
+			return src as Material
+	return null
 
 
 static func pop_shift_tag(enemy: Node3D, kind: String, direction: Vector3, land := Callable()) -> Node3D:
@@ -389,7 +400,9 @@ static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Cal
 	parent.add_child(node)
 	var at := enemy.global_position
 	node.global_transform = Transform3D(Basis.IDENTITY, at)
-	if land.is_valid() and motion_scale > 0.0 and active() and (load("res://src/combat/roster.gd") as GDScript).CHASSIS.get(kind, {}).get("move_class", "") != "airborne":
+	if _roster_script == null:
+		_roster_script = load("res://src/combat/roster.gd") as GDScript
+	if land.is_valid() and motion_scale > 0.0 and active() and _roster_script.CHASSIS.get(kind, {}).get("move_class", "") != "airborne":
 		node.ground = land
 		node.rest = LAND_REST
 	var material: Material = null
@@ -426,7 +439,8 @@ static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Cal
 			var unbaked := BakeLook.unbaked(material)
 			piece.material_override = _styled_scatter_material(unbaked) if unbaked != null else _build_shard_material()
 			piece.position = out * 0.4 + Vector3.UP * 0.6
-		node._pieces.append({"node": piece, "velocity": _throw(node.style, out, throw), "spin": _spin_for(node.style, out), "turn": piece.basis})
+		var aabb: AABB = piece.mesh.get_aabb() if piece.mesh != null else AABB()
+		node._pieces.append({"node": piece, "velocity": _throw(node.style, out, throw), "spin": _spin_for(node.style, out), "turn": piece.basis, "aabb": aabb, "landed": false})
 	return node
 
 
@@ -495,9 +509,15 @@ func _physics_process(delta: float) -> void:
 	t += delta
 	var size := clampf((1.0 - t / life()) / SHRINK, SPECK, 1.0) if rest == 0.0 \
 		else clampf((life() - t) / (seconds * SHRINK), SPECK, 1.0)
+	var spin_mult := 3.0 if style == "spin_down" else 1.0
+	var has_ground := ground.is_valid()
 	for piece in _pieces:
 		var mi: MeshInstance3D = piece.node
-		var spin: Vector3 = piece.spin * (3.0 if style == "spin_down" else 1.0)
+		if piece.landed:
+			if size < 1.0:
+				mi.basis = (piece.turn as Basis) * size
+			continue
+		var spin: Vector3 = (piece.spin as Vector3) * spin_mult
 		var turn: Basis = piece.turn
 		if spin.length_squared() > 0.0:
 			turn = turn.rotated(spin.normalized(), spin.length() * delta)
@@ -506,13 +526,20 @@ func _physics_process(delta: float) -> void:
 		var v: Vector3 = piece.velocity
 		v.y -= GRAVITY * delta
 		mi.position += v * delta
-		var floor_y := floor_at(mi)
-		if mi.position.y < floor_y and v.y <= 0.0:
-			mi.position.y = floor_y
-			v.y = -v.y * BOUNCE if v.y < -SETTLE_SPEED else 0.0
-			v.x *= SKID
-			v.z *= SKID
-			piece.spin = piece.spin * SKID if piece.spin.length() * SKID > SPIN_STILL else Vector3.ZERO
+		if has_ground and v.y <= 0.0:
+			var at := global_transform * mi.position
+			var low := maxf(0.0, -(Transform3D(mi.basis, Vector3.ZERO) * (piece.aabb as AABB)).position.y) if mi.mesh != null else 0.0
+			var floor_y := float(ground.call(at.x, at.z)) - global_position.y + low
+			if mi.position.y < floor_y:
+				mi.position.y = floor_y
+				v.y = -v.y * BOUNCE if v.y < -SETTLE_SPEED else 0.0
+				v.x *= SKID
+				v.z *= SKID
+				var next_spin: Vector3 = piece.spin * SKID
+				piece.spin = next_spin if next_spin.length() > SPIN_STILL else Vector3.ZERO
+				if v.y == 0.0 and v.x * v.x + v.z * v.z < 0.02 and piece.spin == Vector3.ZERO:
+					v = Vector3.ZERO
+					piece.landed = true
 		piece.velocity = v
 	if t >= life():
 		queue_free()

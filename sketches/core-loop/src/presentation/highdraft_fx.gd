@@ -76,8 +76,23 @@ var _beats := 0
 var _strike_wait := 0.0
 var _strike_next := 0
 var _bolt_material: Material
-var _shear_shader: Shader
-var _thermal_shader: Shader
+static var _shear_shader: Shader
+static var _thermal_shader: Shader
+
+
+static func reset_for_tests() -> void:
+	_shear_shader = null
+	_thermal_shader = null
+
+
+static func warm_materials() -> Array[Material]:
+	var shear := _build_shear_material()
+	var thermal := ShaderMaterial.new()
+	thermal.shader = _build_thermal_shader()
+	var wind := FxLibrary.wind_ribbon()
+	if wind != null:
+		thermal.set_shader_parameter("wind_ribbon_map", wind)
+	return [shear, thermal]
 var _card_layer: CanvasLayer
 var _card_title: Label
 var _card_line: Label
@@ -202,6 +217,10 @@ static func _shear_ribbon_mesh(length: float, max_width: float) -> ArrayMesh:
 
 
 func _make_shear_material() -> ShaderMaterial:
+	return _build_shear_material()
+
+
+static func _build_shear_material() -> ShaderMaterial:
 	if _shear_shader == null:
 		_shear_shader = Shader.new()
 		_shear_shader.code = """shader_type spatial;
@@ -240,6 +259,10 @@ void fragment() {
 
 
 func _make_thermal_shader() -> Shader:
+	return _build_thermal_shader()
+
+
+static func _build_thermal_shader() -> Shader:
 	if _thermal_shader == null:
 		_thermal_shader = Shader.new()
 		_thermal_shader.code = """shader_type spatial;

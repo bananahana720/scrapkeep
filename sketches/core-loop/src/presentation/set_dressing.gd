@@ -6,6 +6,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const Features := preload("res://src/world/features.gd")
 const Reach := preload("res://src/world/map_reach.gd")
+const TARGET_AIR_SHADER := preload("res://assets/shaders/target_air.gdshader")
 const KIT_PATH := "res://assets/models/world_one/clutter_kit.glb"
 const ROUTES := "res://src/world/reach_routes.json"
 const KIT_ORDER := ["rock_a", "rock_b", "rock_c", "slab_a", "slab_b", "plate_a", "plate_b", "stub_a", "tuft_a", "tuft_b"]
@@ -553,7 +554,7 @@ func _work(delta: float) -> void:
 		return
 	_clock += delta
 	for material in _materials:
-		if material.shader == preload("res://assets/shaders/target_air.gdshader"):
+		if material.shader == TARGET_AIR_SHADER:
 			material.set_shader_parameter("effect_clock", _clock)
 	sync_camera(_active_camera())
 
@@ -568,27 +569,42 @@ func sync_camera(camera: Camera3D) -> void:
 	_update_protection(camera)
 
 func _update_protection(camera: Camera3D = null) -> void:
+	if _materials.is_empty():
+		return
 	if camera == null:
 		camera = _active_camera()
+	var vp_size := camera.get_viewport().get_visible_rect().size
+	var inv_vp := Vector2(1.0 / maxf(vp_size.x, 1.0), 1.0 / maxf(vp_size.y, 1.0))
+	var cam_inv := camera.global_transform.affine_inverse()
+	var eye := camera.global_position
+	var cam_fwd := -camera.global_basis.z
 	var rects: Array[Vector4] = []
-	var objects := get_tree().get_nodes_in_group("enemy")
-	objects.append_array(get_tree().get_nodes_in_group("telegraph"))
-	objects.append(ctx.player.body())
-	var scrap := []
-	if ctx.build != null and ctx.build.get("scrap") != null:
-		scrap = ctx.build.scrap.get_children()
-	for object in objects:
-		_add_rect(rects, camera, object)
+	for enemy in get_tree().get_nodes_in_group("enemy"):
+		_add_rect(rects, camera, enemy, inv_vp, cam_inv, eye, cam_fwd)
+		if rects.size() > 64:
+			visible = false
+			return
+	for tele in get_tree().get_nodes_in_group("telegraph"):
+		_add_rect(rects, camera, tele, inv_vp, cam_inv, eye, cam_fwd)
+		if rects.size() > 64:
+			visible = false
+			return
+	_add_rect(rects, camera, ctx.player.body(), inv_vp, cam_inv, eye, cam_fwd)
 	if rects.size() > 64:
 		visible = false
 		return
-	var eye := camera.global_position
+	var scrap := []
+	if ctx.build != null and ctx.build.get("scrap") != null:
+		scrap = ctx.build.scrap.get_children()
 	var pieces: Array[Node3D] = []
 	var distances := PackedFloat64Array()
 	for piece in scrap:
 		if piece is Node3D and piece.is_visible_in_tree():
+			var pos: Vector3 = (piece as Node3D).global_position
+			if (pos - eye).dot(cam_fwd) <= 0.0:
+				continue
 			pieces.append(piece)
-			distances.append(piece.global_position.distance_squared_to(eye))
+			distances.append(pos.distance_squared_to(eye))
 	var ranked := distances.duplicate()
 	if pieces.size() > 64 - rects.size():
 		ranked.sort()
@@ -602,7 +618,7 @@ func _update_protection(camera: Camera3D = null) -> void:
 			if rects.size() >= 64:
 				break
 			if distances[k] > taken_upto and distances[k] <= upto:
-				_add_rect(rects, camera, pieces[k])
+				_add_rect(rects, camera, pieces[k], inv_vp, cam_inv, eye, cam_fwd)
 		taken_upto = upto
 		r = ranked.bsearch(upto, false)
 	var count := rects.size()
@@ -617,31 +633,68 @@ func _update_protection(camera: Camera3D = null) -> void:
 		material.set_shader_parameter("protected_count", count)
 		material.set_shader_parameter("protected_rects", rects)
 
-func _add_rect(rects: Array[Vector4], camera: Camera3D, object: Node) -> void:
+func _add_rect(rects: Array[Vector4], camera: Camera3D, object: Node, inv_vp: Vector2, cam_inv: Transform3D, eye: Vector3, cam_fwd: Vector3) -> void:
 	if not object is Node3D or not object.is_visible_in_tree():
 		return
 	if object.is_in_group("telegraph"):
-		_add_telegraph(rects, camera, object)
+		_add_telegraph(rects, camera, object, inv_vp, cam_inv, eye, cam_fwd)
 		return
-	var area := protection_rect(camera, object.global_position, 2.5)
+	var area := _protection_rect_fast(camera, (object as Node3D).global_position, 2.5, inv_vp, cam_inv, eye, cam_fwd)
 	if area.z >= 0.0:
 		rects.append(area)
 
-func _add_telegraph(rects: Array[Vector4], camera: Camera3D, object: Node) -> void:
+func _add_telegraph(rects: Array[Vector4], camera: Camera3D, object: Node, inv_vp: Vector2, cam_inv: Transform3D, eye: Vector3, cam_fwd: Vector3) -> void:
 	var middle: Vector3 = object.center
 	var reach := 3.0
-	var points: Array[Vector3] = []
 	if object.is_hostile() or object.shape != 0:
 		reach = maxf(3.0, maxf(object.radius, object.length + object.width))
-		points.append(middle)
-	else:
-		var steps := clampi(int(TAU * object.radius / 5.0), 8, 20)
-		for k in steps:
-			points.append(middle + Vector3(cos(k * TAU / steps), 0.0, sin(k * TAU / steps)) * object.radius)
-	for point in points:
-		var area := protection_rect(camera, point, reach)
+		var area := _protection_rect_fast(camera, middle, reach, inv_vp, cam_inv, eye, cam_fwd)
 		if area.z >= 0.0:
 			rects.append(area)
+		return
+	var steps := clampi(int(TAU * object.radius / 5.0), 8, 20)
+	var inv_steps := TAU / float(steps)
+	for k in steps:
+		var a := float(k) * inv_steps
+		var area := _protection_rect_fast(camera, middle + Vector3(cos(a), 0.0, sin(a)) * object.radius, reach, inv_vp, cam_inv, eye, cam_fwd)
+		if area.z >= 0.0:
+			rects.append(area)
+			if rects.size() > 64:
+				return
+
+static func _protection_rect_fast(camera: Camera3D, at: Vector3, reach: float, inv_vp: Vector2, cam_inv: Transform3D, eye: Vector3, cam_fwd: Vector3) -> Vector4:
+	if (at - eye).dot(cam_fwd) <= 0.0:
+		return Vector4(-1.0, -1.0, -1.0, -1.0)
+	var low := camera.unproject_position(at) * inv_vp
+	var high := low
+	var straddles := false
+	var y_top := reach * 2.0
+	for sx in [-reach, reach]:
+		for sy in [-0.5, y_top]:
+			for sz in [-reach, reach]:
+				var corner := Vector3(at.x + sx, at.y + sy, at.z + sz)
+				if (corner - eye).dot(cam_fwd) <= 0.0:
+					var side := cam_inv * corner
+					straddles = true
+					if side.x < 0.0:
+						low.x = 0.0
+					else:
+						high.x = 1.0
+					if side.y > 0.0:
+						low.y = 0.0
+					else:
+						high.y = 1.0
+					continue
+				var point := camera.unproject_position(corner) * inv_vp
+				low = low.min(point)
+				high = high.max(point)
+	low -= Vector2(0.015, 0.015)
+	high += Vector2(0.015, 0.015)
+	if high.x < 0.0 or high.y < 0.0 or low.x > 1.0 or low.y > 1.0:
+		return Vector4(-1.0, -1.0, -1.0, -1.0)
+	if straddles:
+		return Vector4(maxf(low.x, 0.0), maxf(low.y, 0.0), minf(high.x, 1.0), minf(high.y, 1.0))
+	return Vector4(low.x, low.y, high.x, high.y)
 
 static func protection_rect(camera: Camera3D, at: Vector3, reach: float) -> Vector4:
 	if camera.is_position_behind(at):

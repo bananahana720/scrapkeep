@@ -29,6 +29,16 @@ const TierMark := preload("res://src/build/tier_mark.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
+const PocketFog := preload("res://src/world/events/pocket_fog.gd")
+const CaveIns := preload("res://src/world/events/cave_ins.gd")
+const Flood := preload("res://src/world/flood.gd")
+const Enemy := preload("res://src/combat/enemy.gd")
+const ElementField := preload("res://src/build/element_field.gd")
+const WOG_SIGNAL_SHADER := preload("res://assets/materials/wog_signal.gdshader")
+const CINDER_SHADER := preload("res://assets/materials/dig_stone/cinder.gdshader")
+const CATCH_FLOOR_SHADER := preload("res://assets/materials/highdraft/catch_floor.gdshader")
 
 const WORLD_KITS := {
 	1: [
@@ -111,6 +121,7 @@ static var _loading: Array[String] = []
 static var _firsts_done := false
 static var _kept: Array[Material] = []
 static var _glows: Array[Material] = []
+static var _stage_kept: Array[Material] = []
 
 var ctx
 var _queue: Array = []
@@ -129,6 +140,7 @@ static func reset_for_tests() -> void:
 	_firsts_done = false
 	_kept.clear()
 	_glows.clear()
+	_stage_kept.clear()
 
 
 static func hook(ctx_ref) -> void:
@@ -262,8 +274,70 @@ func _warm_stage_extras() -> void:
 		var foot := TierMark.foot(rarity, piece_mat)
 		if foot != null:
 			holder.add_child(foot)
+	if not _warm.has("wave_shaders"):
+		_warm["wave_shaders"] = true
+		warm_wave_shaders(holder)
+	if not _warm.has("combat_extras"):
+		_warm["combat_extras"] = true
+		for view in Enemy.warm_status_views():
+			holder.add_child(view)
+		for view in ElementField.warm_views():
+			holder.add_child(view)
+		for ci in 4:
+			var cmesh := CraftedGear.chunk_mesh(ci)
+			if cmesh != null:
+				InkOutline.hull(cmesh)
+		if ResourceLoader.exists(HeroAssets.CHUNKS_PATH):
+			var packed := load(HeroAssets.CHUNKS_PATH) as PackedScene
+			if packed != null:
+				var scene := packed.instantiate()
+				for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
+					if mi.mesh != null:
+						InkOutline.hull(mi.mesh)
+				scene.free()
 	_uncull(holder)
 	_drop_stage_extra_later(holder)
+
+
+static func warm_wave_shaders(holder: Node3D) -> int:
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.25, 0.25)
+	var box := BoxMesh.new()
+	box.size = Vector3(0.25, 0.25, 0.25)
+	var mats: Array[Material] = []
+	var lifted := Palette.solid(Palette.SAND, 0.0)
+	lifted.next_pass = BakeLook.edge_lift()
+	mats.append(lifted)
+	for mode in [0, 1, 2]:
+		var gm := ShaderMaterial.new()
+		gm.shader = Vfx.GLYPH_SHADER
+		gm.set_shader_parameter("mode", mode)
+		mats.append(gm)
+	for look_spec in [["puff", "mix"], ["glow", "mix"], ["streak", "mix"], ["streak", "add"], ["chunk", "mix"], ["star", "mix"], ["bead", "mix"]]:
+		var lm := FxLibrary.look_material(String(look_spec[0]), String(look_spec[1]))
+		if lm != null:
+			mats.append(lm)
+	for sh in [WOG_SIGNAL_SHADER, CINDER_SHADER, CATCH_FLOOR_SHADER]:
+		var sm := ShaderMaterial.new()
+		sm.shader = sh
+		mats.append(sm)
+	mats.append_array(HighdraftFx.warm_materials())
+	mats.append_array(PocketFog.warm_materials())
+	mats.append_array(CaveIns.warm_materials())
+	mats.append_array(Flood.warm_materials())
+	var count := 0
+	for mat in mats:
+		if mat == null:
+			continue
+		if not _stage_kept.has(mat):
+			_stage_kept.append(mat)
+		var mi := MeshInstance3D.new()
+		mi.mesh = box if mat == lifted else quad
+		mi.material_override = mat
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(mi)
+		count += 1
+	return count
 
 
 func _drop_stage_extra_later(holder: Node3D) -> void:
@@ -489,7 +563,8 @@ static func glow_warm(holder: Node3D) -> int:
 			continue
 		var wears := false
 		for i in view.mesh.get_surface_count():
-			wears = wears or view.get_active_material(i) in owned
+			var m: Material = view.get_active_material(i)
+			wears = wears or m in owned or EnemyMotion.scatter_source(m) in owned
 		if not wears:
 			continue
 		var copy := MeshInstance3D.new()
@@ -505,7 +580,7 @@ static func glow_warm(holder: Node3D) -> int:
 		copy.skeleton = view.skeleton
 		for i in view.mesh.get_surface_count():
 			var mat: Material = view.get_active_material(i)
-			if mat in owned and mat is StandardMaterial3D:
+			if (mat in owned or EnemyMotion.scatter_source(mat) in owned) and mat is StandardMaterial3D:
 				if not flipped.has(mat):
 					var glow := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
 					glow.emission_enabled = not glow.emission_enabled

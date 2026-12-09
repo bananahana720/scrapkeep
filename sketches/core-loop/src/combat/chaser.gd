@@ -73,6 +73,10 @@ var _mesh: Node3D
 var windup_pose_enabled := true
 var _pose_parts: Dictionary = {}
 var _parts_off_rest := false
+static var _vault_ground_frame := -1
+static var _vault_ground_terrain_id := 0
+static var _vault_ground_ball := Vector3.INF
+static var _vault_ground_y := 0.0
 const INTERRUPT_SHOWN := 0.9
 var body_cue_enabled := true
 var _interrupted_left := 0.0
@@ -122,6 +126,10 @@ static func _dress_painted(mat: StandardMaterial3D, tile := 2.0) -> StandardMate
 static func reset_for_tests() -> void:
 	_shared.clear()
 	_warned_asset = false
+	_vault_ground_frame = -1
+	_vault_ground_terrain_id = 0
+	_vault_ground_ball = Vector3.INF
+	_vault_ground_y = 0.0
 
 
 static func _reset() -> void:
@@ -300,14 +308,26 @@ func _led_aim(lead: float) -> Vector3:
 
 func _intercept(lead: float) -> Vector3:
 	var steps := 10
-	var best := PackPressure.predict(target, PackPressure.MAX_LEAD_S * lead)
+	var max_t := clampf(PackPressure.MAX_LEAD_S * lead, 0.0, PackPressure.MAX_LEAD_S)
+	var ball_at := _ball()
+	var ball_v: Vector3 = target.planar_velocity()
+	var pace := _pace()
+	var my_pos := global_position
+	var reach := LUNGE_RANGE * 0.8
+	var w := PackPressure.turn_rate()
+	var straight := absf(w) < 0.05
+	var best: Vector3 = ball_at + ball_v * max_t if straight else PackPressure.predict_from(ball_at, ball_v, max_t)
+	var dt_step := max_t / float(steps)
 	for i in range(steps + 1):
-		var t := PackPressure.MAX_LEAD_S * lead * float(i) / steps
-		var at := PackPressure.predict(target, t)
-		if _flat(at - global_position).length() - _pace() * t <= LUNGE_RANGE * 0.8:
+		var t := dt_step * float(i)
+		var at: Vector3 = ball_at + ball_v * t if straight else PackPressure.predict_from(ball_at, ball_v, t)
+		var dx := at.x - my_pos.x
+		var dz := at.z - my_pos.z
+		var limit := reach + pace * t
+		if dx * dx + dz * dz <= limit * limit:
 			best = at
 			break
-	return _flat(best - global_position)
+	return Vector3(best.x - my_pos.x, 0.0, best.z - my_pos.z)
 
 
 static func _flat(v: Vector3) -> Vector3:
@@ -331,14 +351,26 @@ func _wants_vault(to_ball: Vector3) -> bool:
 	if dist > VAULT_RANGE or dist < 0.5:
 		return false
 	var ball := _ball()
-	var ground_y: float = Telegraph.ground_under(terrain, ball) if terrain != null else 0.0
+	var rise := ball.y - global_position.y
+	var up_bank := (dist > VAULT_BANK_DIST and rise >= VAULT_BANK_RISE) or rise > VAULT_BANK_DIST
+	if up_bank:
+		return true
+	var ground_y := 0.0
+	if terrain != null:
+		var frame := Engine.get_physics_frames()
+		var tid: int = terrain.get_instance_id()
+		if frame == _vault_ground_frame and tid == _vault_ground_terrain_id and ball == _vault_ground_ball:
+			ground_y = _vault_ground_y
+		else:
+			ground_y = Telegraph.ground_under(terrain, ball)
+			_vault_ground_frame = frame
+			_vault_ground_terrain_id = tid
+			_vault_ground_ball = ball
+			_vault_ground_y = ground_y
 	var player = _real_player()
 	var grounded: bool = player != null and player.get("state") != null and bool(player.state.grounded)
 	var clearance := (ball.y - ground_y) - VAULT_BALL_RADIUS
-	var airborne := (not grounded or clearance > VAULT_AIR_MIN + 1.0) and clearance > VAULT_AIR_MIN
-	var rise := ball.y - global_position.y
-	var up_bank := (dist > VAULT_BANK_DIST and rise >= VAULT_BANK_RISE) or rise > VAULT_BANK_DIST
-	return airborne or up_bank
+	return (not grounded or clearance > VAULT_AIR_MIN + 1.0) and clearance > VAULT_AIR_MIN
 
 
 func _begin_windup(to_ball: Vector3) -> void:

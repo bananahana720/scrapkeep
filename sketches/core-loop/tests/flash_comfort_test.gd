@@ -143,7 +143,7 @@ const EXEMPT := {
 		"a slow meter of warden charge (0.0 to 2.0), no clock term, so it cannot strobe"],
 	"crew_fitter.gd:_seam_material.emission_energy_multiplier": ["_seam_material.emission_energy_multiplier = energy", "combat/crew_fitter.gd",
 		"lerpf(SEAM_LIT, SEAM_SEALING", "a slow meter of fitting progress, no clock term, so it cannot strobe"],
-	"elite_affixes.gd:cmat.emission_energy_multiplier": ["_spike(1.0, rank_energy(tier)", "combat/elite_affixes.gd",
+	"elite_affixes.gd:cmat.emission_energy_multiplier": ["_spike(rest_e * 0.65, rest_e + rank_energy(tier)", "combat/elite_affixes.gd",
 		"static func _spike(", "delegates to _spike(), which applies FLASH_SPIKE_SHARE when flash_guarded is passed from PlatedBrute"],
 }
 

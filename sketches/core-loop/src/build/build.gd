@@ -118,6 +118,8 @@ var _own_strikes := 0
 var _last_strike_kind := ""
 var _last_smash_frame := -1
 var _speed_tier := 0
+var _redraw_defer := false
+var _redraw_dirty := false
 var _mass_hp := 0.0
 
 var _trail := 0.0
@@ -737,6 +739,10 @@ func _apply_shell() -> void:
 
 
 func _redraw() -> void:
+	if _redraw_defer:
+		_redraw_dirty = true
+		return
+	_redraw_dirty = false
 	accretion.show_build(ctx.run.mass, ctx.run.parts, sheet.synergies, ctx.run.heft_class())
 	panel_shell.show_panels(ctx.run.panels, ctx.run.run_seed)
 
@@ -864,6 +870,8 @@ func _on_scrap_collected(_amount: int, _at: Vector3, _total: int) -> void:
 
 
 func _on_run_started(_class_id_value: String) -> void:
+	_redraw_defer = false
+	_redraw_dirty = false
 	_relic_fx.clear()
 	_live = []
 	_armed.clear()
@@ -1385,6 +1393,7 @@ func _physics_process(delta: float) -> void:
 		if _caches_pending:
 			_place_rib_caches()
 		if not scrapless():
+			_redraw_defer = true
 			for at in scrap.step(ball, speed, delta):
 				ctx.run.add_scrap(1, at)
 				_post(Triggers.Kind.ON_PICKUP, "scrap", Triggers.DISCRETE_PROC, at)
@@ -1395,6 +1404,9 @@ func _physics_process(delta: float) -> void:
 				ctx.events.cogs_collected.emit(value, ctx.run.cogs)
 			for take in scrap.panel_takes:
 				ctx.run.add_panel(String(take["id"]), take["at"], bool(take["jackpot"]))
+			_redraw_defer = false
+			if _redraw_dirty:
+				_redraw()
 			_step_fabricators(ball, delta)
 		if ctx.run.armor_mode:
 			_step_armor(ball, delta)
@@ -1487,7 +1499,9 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 		if not wrecked:
 			_fire("wrecking_ball", null, at)
 	_rams.clear()
-	for at in _kills:
+	var kills := _kills
+	_kills = []
+	for at in kills:
 		if _shrapnel_budget < 1.0:
 			break
 		_shrapnel_budget -= 1.0
@@ -1497,7 +1511,6 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 			_synergy_hit(enemy, SHRAPNEL_FORCE, "shrapnel_bloom")
 		if burst_targets.is_empty():
 			_fire("shrapnel_bloom", null, at)
-	_kills.clear()
 	for impact in _landings:
 		field.flash_ring(ball + Vector3.DOWN * 0.8, GLACIER_RADIUS, ElementField.ICE)
 		var ring_targets := _enemies_near(ball, GLACIER_RADIUS, 99)
@@ -1548,13 +1561,16 @@ func _lightning_rod(ball: Vector3) -> void:
 
 func _enemies_near(at: Vector3, radius: float, count: int) -> Array[Node3D]:
 	var near: Array[Node3D] = []
+	var radius_sq := radius * radius
 	for node in get_tree().get_nodes_in_group("enemy"):
 		var enemy := node as Node3D
-		if enemy != null and is_instance_valid(enemy) and enemy.global_position.distance_to(at) <= radius:
+		if enemy != null and is_instance_valid(enemy) and enemy.global_position.distance_squared_to(at) <= radius_sq:
 			near.append(enemy)
-	near.sort_custom(func(a: Node3D, b: Node3D): return a.global_position.distance_to(at) < b.global_position.distance_to(at))
-	if near.size() > count:
+	if near.size() > 1 and near.size() > count:
+		near.sort_custom(func(a: Node3D, b: Node3D): return a.global_position.distance_squared_to(at) < b.global_position.distance_squared_to(at))
 		near.resize(count)
+	elif near.size() > 1:
+		near.sort_custom(func(a: Node3D, b: Node3D): return a.global_position.distance_squared_to(at) < b.global_position.distance_squared_to(at))
 	return near
 
 
