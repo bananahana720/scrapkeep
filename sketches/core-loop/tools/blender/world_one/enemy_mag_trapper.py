@@ -54,6 +54,47 @@ def lathe_z(part, slot, profile, segs=18, color=None):
     return part.paint(faces, slot, color)
 
 
+def profile_r(profile, z):
+    pts = [(pz, pr) for pz, pr in profile if pr > 0.0]
+    if z <= pts[0][0]:
+        return pts[0][1]
+    if z >= pts[-1][0]:
+        return pts[-1][1]
+    for (z0, r0), (z1, r1) in zip(pts, pts[1:]):
+        if z0 <= z <= z1:
+            t = (z - z0) / max(z1 - z0, 1e-6)
+            return r0 + (r1 - r0) * t
+    return pts[-1][1]
+
+
+def add_contoured_stave(part, profile, ang, half_w, embed, proud, z_lo, z_hi, color, centre_xy=(0.0, 0.0)):
+    """Watertight 4-sided iron stave rib contoured tightly along profile r(z) with zero overhang."""
+    cx, cy = centre_xy
+    nx, ny = math.cos(ang), math.sin(ang)
+    tx, ty = -ny, nx
+    zs = [z_lo] + [pz for pz, pr in profile if pr > 0.0 and z_lo < pz < z_hi] + [z_hi]
+    rings = []
+    for z in zs:
+        r = profile_r(profile, z)
+        ri, ro = r - embed, r + proud
+        rings.append([
+            part.bm.verts.new(Vector((cx + nx * ri - tx * half_w, cy + ny * ri - ty * half_w, z))),
+            part.bm.verts.new(Vector((cx + nx * ro - tx * half_w, cy + ny * ro - ty * half_w, z))),
+            part.bm.verts.new(Vector((cx + nx * ro + tx * half_w, cy + ny * ro + ty * half_w, z))),
+            part.bm.verts.new(Vector((cx + nx * ri + tx * half_w, cy + ny * ri + ty * half_w, z))),
+        ])
+    faces = [
+        part.bm.faces.new((rings[0][3], rings[0][2], rings[0][1], rings[0][0])),
+        part.bm.faces.new((rings[-1][0], rings[-1][1], rings[-1][2], rings[-1][3])),
+    ]
+    for r0, r1 in zip(rings, rings[1:]):
+        for k in range(4):
+            kn = (k + 1) % 4
+            faces.append(part.bm.faces.new((r0[k], r0[kn], r1[kn], r1[k])))
+    bmesh.ops.recalc_face_normals(part.bm, faces=faces)
+    return part.paint(faces, "paint", color)
+
+
 # ---------------------------------------------------------------------------
 # 1. MAG TRAPPER BODY (riveted boiler operator + pressure-gauge head + spoked magnet wagon)
 # Bounds contract: |x| <= 1.4, y in [-0.9, 3.2], z in [-1.1, 1.9]
@@ -80,7 +121,10 @@ with b.region(bevel=0.0, subsurf=0):
     b.ring("paint", 0.60, 0.70, 0.09, segs=16, loc=(0, 0, GROUND + 0.045), color=CHAR)
     b.ring("paint", 0.70, 0.75, 0.07, segs=16, loc=(0, 0, -0.66), color=DARK_IRON)
     b.ring("paint", 0.76, 0.815, 0.11, segs=16, loc=(0, 0, 0.08), color=CHAR)
-    b.ring("paint", 0.68, 0.73, 0.07, segs=16, loc=(0, 0, 0.78), color=DARK_IRON)
+    b.ring("paint", 0.635, 0.69, 0.07, segs=16, loc=(0, 0, 0.96), color=DARK_IRON)
+    # Profile-contoured vertical riveted armor stave seams hugging the barrel curve (zero shoulder spikes!)
+    for k in range(6):
+        add_contoured_stave(b, BARREL_PROFILE, k * math.tau / 6.0, 0.023, 0.025, 0.018, -0.66, 0.96, DARK_IRON)
 
 # Upgraded Rated-Load Pressure-Gauge Head (matches NB3 turnaround brass-bezel dial head, z_max <= 1.88!)
 with b.region(bevel=0.0, subsurf=0):
@@ -107,11 +151,6 @@ with b.region(bevel=0.0, subsurf=0):
 # Crisp hard-surface wagon bed, bolted frame rails, tow hitch yoke, vertical staves & nameplate
 cy = PIVOT[1]
 with b.region(bevel=0.012, subsurf=0):
-    # Vertical riveted armor stave seams on boiler barrel (framing front '18' / 'HIRED' cleanly)
-    for k in range(6):
-        ang = k * math.tau / 6.0
-        nx, ny = math.cos(ang), math.sin(ang)
-        b.box("paint", (0.038, 0.05, 1.66), loc=(nx * 0.76, ny * 0.76, 0.0), rot=(0, 0, ang), color=DARK_IRON)
     # Front riveted brass nameplate + dark iron frame
     b.box("paint", (0.38, 0.055, 0.24), loc=(0, -0.78, 0.28), color=CHAR)
     b.box("paint", (0.31, 0.05, 0.18), loc=(0, -0.80, 0.28), color=BRASS)
@@ -160,8 +199,8 @@ with b.region(bevel=0.0, subsurf=0):
         for ry in (-0.65, 0.0, 0.65):
             b.paint(b.bolt((sx * 1.10, cy + ry, PIVOT[2] + 0.04), (sx, 0, 0),
                            r=0.022, h=0.018, segs=5, slot="paint"), "paint", CHAR)
-    crew.cast_number(b, "paint", "18", (0, -0.715, 0.72), (0, -1, 0), 0.25)
-    crew.hired(b, "paint", (0, -0.755, -0.32), (0, -1, 0), 0.11)
+    crew.cast_number(b, "paint", "18", (0, -0.742, 0.64), (0, -1, 0), 0.25)
+    crew.hired(b, "paint", (0, -0.765, -0.32), (0, -1, 0), 0.11)
 
 body = b.to_object(parent=root)
 

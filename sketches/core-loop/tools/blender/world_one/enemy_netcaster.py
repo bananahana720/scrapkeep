@@ -59,6 +59,47 @@ def lathe_z(part, slot, profile, centre_xy=(0.0, 0.0), segs=18, color=None):
     return part.paint(faces, slot, color)
 
 
+def profile_r(profile, z):
+    pts = [(pz, pr) for pz, pr in profile if pr > 0.0]
+    if z <= pts[0][0]:
+        return pts[0][1]
+    if z >= pts[-1][0]:
+        return pts[-1][1]
+    for (z0, r0), (z1, r1) in zip(pts, pts[1:]):
+        if z0 <= z <= z1:
+            t = (z - z0) / max(z1 - z0, 1e-6)
+            return r0 + (r1 - r0) * t
+    return pts[-1][1]
+
+
+def add_contoured_stave(part, profile, ang, half_w, embed, proud, z_lo, z_hi, color, centre_xy=(0.0, 0.0)):
+    """Watertight 4-sided iron stave rib contoured tightly along profile r(z) with zero overhang."""
+    cx, cy = centre_xy
+    nx, ny = math.cos(ang), math.sin(ang)
+    tx, ty = -ny, nx
+    zs = [z_lo] + [pz for pz, pr in profile if pr > 0.0 and z_lo < pz < z_hi] + [z_hi]
+    rings = []
+    for z in zs:
+        r = profile_r(profile, z)
+        ri, ro = r - embed, r + proud
+        rings.append([
+            part.bm.verts.new(Vector((cx + nx * ri - tx * half_w, cy + ny * ri - ty * half_w, z))),
+            part.bm.verts.new(Vector((cx + nx * ro - tx * half_w, cy + ny * ro - ty * half_w, z))),
+            part.bm.verts.new(Vector((cx + nx * ro + tx * half_w, cy + ny * ro + ty * half_w, z))),
+            part.bm.verts.new(Vector((cx + nx * ri + tx * half_w, cy + ny * ri + ty * half_w, z))),
+        ])
+    faces = [
+        part.bm.faces.new((rings[0][3], rings[0][2], rings[0][1], rings[0][0])),
+        part.bm.faces.new((rings[-1][0], rings[-1][1], rings[-1][2], rings[-1][3])),
+    ]
+    for r0, r1 in zip(rings, rings[1:]):
+        for k in range(4):
+            kn = (k + 1) % 4
+            faces.append(part.bm.faces.new((r0[k], r0[kn], r1[kn], r1[k])))
+    bmesh.ops.recalc_face_normals(part.bm, faces=faces)
+    return part.paint(faces, "paint", color)
+
+
 b = Part("NetcasterBody")
 
 # ---------------------------------------------------------------------------
@@ -83,17 +124,15 @@ with b.region(bevel=0.0, subsurf=0):
     b.ring("paint", 0.43, 0.47, 0.065, segs=18, loc=(0, CREW_Y, -0.62), color=DARK_IRON)
     b.ring("paint", 0.45, 0.495, 0.09, segs=18, loc=(0, CREW_Y, -0.05), color=CHAR)
     b.ring("paint", 0.38, 0.42, 0.065, segs=18, loc=(0, CREW_Y, 0.68), color=DARK_IRON)
+    # Profile-contoured vertical boiler stave ribs hugging CREW_PROFILE between lower & upper hoops (zero shoulder spikes!)
+    for k in range(6):
+        add_contoured_stave(b, CREW_PROFILE, k * math.tau / 6.0, 0.019, 0.022, 0.016, -0.62, 0.68, DARK_IRON, centre_xy=(0.0, CREW_Y))
 
 # Upgraded Intake-Screen Grille Head (at y = -0.35, well clear of net window y in [0.2, 0.4]!)
 crew.screen_head(b, (0, CREW_Y, 1.00), 0.32)
 
 with b.region(bevel=0.010, subsurf=0):
-    # Vertical riveted boiler seams framing front '19' & rear 'HIRED', brass nameplate, and compact rear power-drum pack (z <= 0.36)
-    for k in range(6):
-        ang = k * math.tau / 6.0
-        nx, ny = math.cos(ang), math.sin(ang)
-        b.box("paint", (0.03, 0.038, 1.48), loc=(nx * 0.455, CREW_Y + ny * 0.455, -0.10),
-              rot=(0, 0, ang), color=DARK_IRON)
+    # Brass chest nameplate and compact rear power-drum pack (z <= 0.36)
     b.box("paint", (0.32, 0.048, 0.21), loc=(0, CREW_Y - 0.46, 0.06), color=CHAR)
     b.box("paint", (0.26, 0.045, 0.15), loc=(0, CREW_Y - 0.48, 0.06), color=BRASS)
     b.cyl("paint", 0.20, 0.20, 0.28, segs=12, loc=(0, CREW_Y + 0.48, 0.08), rot=(0, HALF_PI, 0), color=DARK_IRON)
@@ -130,11 +169,12 @@ with b.region(bevel=0.010, subsurf=0):
             b.rod("paint", (x, MAST_Y + sy * 0.04, GROUND + 1.60), (x, MAST_Y + sy * 0.46, GROUND + 0.09),
                   0.040, segs=6, color=CHAR)
             b.box("paint", (0.18, 0.16, 0.065), loc=(x, MAST_Y + sy * 0.46, GROUND + 0.035), color=CHAR)
-        # Top corner mast-to-girder gusset brackets (z_min = 2.43 > 2.40 -> strictly clear of net window!)
+        # Top corner mast-to-girder gusset brackets & corner pulley sheaves (z_min >= 2.43 > 2.40 -> strictly clear of net window!)
         b.box("paint", (0.16, 0.18, 0.18), loc=(x, MAST_Y, TOP + 0.08), color=CHAR)
-        # Overhead cable winch pulley wheel tucked at top corner girder (z_min = 2.43 > 2.40!)
-        b.cyl("paint", 0.075, 0.075, 0.07, segs=12, loc=(sx * 1.18, MAST_Y, TOP + 0.08),
+        b.cyl("paint", 0.085, 0.085, 0.075, segs=12, loc=(sx * 1.13, MAST_Y, TOP + 0.07),
               rot=(HALF_PI, 0, 0), color=BRASS)
+        b.cyl("paint", 0.042, 0.042, 0.11, segs=8, loc=(sx * 1.13, MAST_Y, TOP + 0.07),
+              rot=(HALF_PI, 0, 0), color=CHAR)
 
     # Overhead riveted steel truss crossbeam girder (z in [2.43, 2.66] -> bottom strictly > 2.40!)
     b.box("paint", (2.64, 0.13, 0.055), loc=(0, MAST_Y, TOP + 0.01), color=CHAR)

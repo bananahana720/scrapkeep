@@ -226,15 +226,18 @@ for k in range(SECT):
     b_out = on_dish(DISH_R * 0.92 * ca, DISH_R * 0.92 * sa, bowl(DISH_R * 0.92) - SKIN - 0.03)
     dish.beam("working_tool", b_in, b_out, 0.055, 0.055, color=DARK_IRON)
 
-# Front focal emitter feed-horn cap & rear steel mounting hub + twin hinge struts
+# Front focal emitter feed-horn cap & rear steel mounting hub + twin hinge struts (strictly behind bowl(r) - SKIN!)
 dish.cyl("working_tool", 0.24, 0.14, 0.14, segs=10, loc=on_dish(0, 0, bowl(0) + 0.05), color=STEEL, rot=n_rot)
 dish.cyl("working_tool", 0.10, 0.07, 0.16, segs=8, loc=on_dish(0, 0, bowl(0) + 0.16), color=BRASS, rot=n_rot)
-hub = C - N * (SKIN + 0.14)
-dish.cyl("working_tool", 0.26, 0.19, 0.22, segs=10, loc=G(hub), color=STEEL, rot=n_rot)
-dish.beam("working_tool", G(hub), G(HINGE), 0.13, 0.13, color=CHAR)
-dish.beam("working_tool", G(C + V * 1.0 - N * SKIN), G(HINGE), 0.085, 0.085, color=CHAR)
+hub = C + N * (bowl(0.0) - SKIN - 0.14)
+dish.cyl("working_tool", 0.26, 0.19, 0.18, segs=10, loc=G(hub), color=STEEL, rot=n_rot)
+dish.beam("working_tool", G(hub), G(HINGE), 0.12, 0.12, color=CHAR)
+top_back = C + V * 0.92 + N * (bowl(0.92) - SKIN - 0.07)
+dish.beam("working_tool", G(top_back), G(HINGE), 0.08, 0.08, color=CHAR)
 for sx in (-0.42, 0.42):
-    dish.beam("working_tool", G(C + U * sx + V * 0.55 - N * (SKIN + 0.04)), G(HINGE), 0.06, 0.06, color=DARK_IRON)
+    r_st = math.hypot(sx, 0.55)
+    strut_back = C + U * sx + V * 0.55 + N * (bowl(r_st) - SKIN - 0.08)
+    dish.beam("working_tool", G(strut_back), G(HINGE), 0.058, 0.058, color=DARK_IRON)
 dish.cyl("working_tool", 0.13, 0.13, 0.40, segs=10, loc=g(*HINGE), rot=(0, HALF_PI, 0), color=STEEL)
 dish.cyl("working_tool", 0.065, 0.065, 0.46, segs=8, loc=g(*HINGE), rot=(0, HALF_PI, 0), color=BRASS)
 bmesh.ops.recalc_face_normals(dish.bm, faces=dish.bm.faces[:])
@@ -248,7 +251,7 @@ cable = Part("LinkerCable")
 cable.subsurf = 0
 cable.bevel = 0.0
 start = Vector((DRUM[0] + 0.05, DRUM[1] + 0.22, DRUM[2] + 0.1))
-end = C - V * 0.95 - N * (SKIN + 0.05)
+end = C - V * 0.95 + N * (bowl(0.95) - SKIN - 0.06)
 SAG = 0.75
 SEGS_C = 12
 pts = []

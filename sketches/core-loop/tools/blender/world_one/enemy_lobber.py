@@ -177,9 +177,9 @@ b = Part("LobberBulb")
 b.subsurf = 0
 b.bevel = 0.0
 b.ico("requisition_tag", 0.84, subdiv=2, loc=(0.0, 0.0, BULB_Z))
-# Equatorial riveted pressure seam belt + top/bottom flange collars (strictly <= 0.892 radius)
+# Equatorial riveted pressure seam belt + breech-aligned top flange + bottom collar (strictly <= 0.892 radius)
 b.ring("requisition_tag", 0.80, 0.875, 0.12, segs=16, loc=(0.0, 0.0, BULB_Z))
-b.ring("requisition_tag", 0.38, 0.48, 0.08, segs=12, loc=(0.0, 0.0, BULB_Z + 0.68))
+b.ring("requisition_tag", 0.36, 0.46, 0.08, segs=12, loc=tuple(Vector((0.0, 0.0, BULB_Z)) + d * 0.68), rot=tuple(muzzle_rot))
 b.ring("requisition_tag", 0.38, 0.48, 0.08, segs=12, loc=(0.0, 0.0, BULB_Z - 0.68))
 for k in range(12):
     ang = k * math.tau / 12.0

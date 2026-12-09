@@ -54,6 +54,48 @@ def lathe_z(part, slot, profile, segs=20, color=None):
     return part.paint(faces, slot, color)
 
 
+def profile_r(profile, z):
+    """Piecewise-linear outer radius r(z) from sorted profile [(z, r)] (excluding r=0 caps)."""
+    pts = [(pz, pr) for pz, pr in profile if pr > 0.0]
+    if z <= pts[0][0]:
+        return pts[0][1]
+    if z >= pts[-1][0]:
+        return pts[-1][1]
+    for (z0, r0), (z1, r1) in zip(pts, pts[1:]):
+        if z0 <= z <= z1:
+            t = (z - z0) / max(z1 - z0, 1e-6)
+            return r0 + (r1 - r0) * t
+    return pts[-1][1]
+
+
+def add_contoured_stave(part, profile, ang, half_w, embed, proud, z_lo, z_hi, color, centre_xy=(0.0, 0.0)):
+    """Watertight 4-sided iron stave rib contoured tightly along profile r(z) with zero overhang."""
+    cx, cy = centre_xy
+    nx, ny = math.cos(ang), math.sin(ang)
+    tx, ty = -ny, nx
+    zs = [z_lo] + [pz for pz, pr in profile if pr > 0.0 and z_lo < pz < z_hi] + [z_hi]
+    rings = []
+    for z in zs:
+        r = profile_r(profile, z)
+        ri, ro = r - embed, r + proud
+        rings.append([
+            part.bm.verts.new(Vector((cx + nx * ri - tx * half_w, cy + ny * ri - ty * half_w, z))),
+            part.bm.verts.new(Vector((cx + nx * ro - tx * half_w, cy + ny * ro - ty * half_w, z))),
+            part.bm.verts.new(Vector((cx + nx * ro + tx * half_w, cy + ny * ro + ty * half_w, z))),
+            part.bm.verts.new(Vector((cx + nx * ri + tx * half_w, cy + ny * ri + ty * half_w, z))),
+        ])
+    faces = [
+        part.bm.faces.new((rings[0][3], rings[0][2], rings[0][1], rings[0][0])),
+        part.bm.faces.new((rings[-1][0], rings[-1][1], rings[-1][2], rings[-1][3])),
+    ]
+    for r0, r1 in zip(rings, rings[1:]):
+        for k in range(4):
+            kn = (k + 1) % 4
+            faces.append(part.bm.faces.new((r0[k], r0[kn], r1[kn], r1[k])))
+    bmesh.ops.recalc_face_normals(part.bm, faces=faces)
+    return part.paint(faces, "paint", color)
+
+
 b = Part("BolaThrowerBody")
 
 # Coopered riveted iron boiler-barrel torso (smooth lathed silhouette matching NB3 turnaround!)
@@ -76,32 +118,30 @@ with b.region(bevel=0.0, subsurf=0):
     b.ring("paint", 0.65, 0.70, 0.075, segs=16, loc=(0, 0, -0.66), color=DARK_IRON)
     b.ring("paint", 0.70, 0.755, 0.11, segs=16, loc=(0, 0, 0.0), color=CHAR)
     b.ring("paint", 0.53, 0.58, 0.07, segs=16, loc=(0, 0, 0.78), color=DARK_IRON)
+    # Profile-contoured vertical riveted armor stave ribs hugging the barrel curve (zero shoulder spikes!)
+    for k in range(6):
+        add_contoured_stave(b, BARREL_PROFILE, k * math.tau / 6.0, 0.022, 0.024, 0.018, -0.66, 0.78, DARK_IRON)
 
-# Signal-lantern head: oxide housing, warm bone glowing core, 4 guard bars, vented cowl & carry ring
+# Signal-lantern head: oxide neck collar below, exposed glowing bone glass lantern drum, 4 guard bars, vented cowl & bail
 with b.region(bevel=0.0, subsurf=0):
     c = Vector((0.0, 0.0, 1.15))
     r = 0.36
-    b.cyl("fleet_paint", r * 0.86, r * 0.76, r * 1.45, segs=14, loc=tuple(c + Vector((0, 0, -r * 0.30))))
-    b.cyl("paint", r * 0.64, r * 0.64, r * 0.76, segs=12, loc=tuple(c + Vector((0, -r * 0.08, 0.05))), color="bone")
-    b.ring("paint", r * 0.66, r * 0.86, 0.06, segs=14, loc=tuple(c + Vector((0, 0, -r * 0.36))), color=CHAR)
-    b.ring("paint", r * 0.66, r * 0.88, 0.06, segs=14, loc=tuple(c + Vector((0, 0, r * 0.42))), color=CHAR)
-    b.cyl("paint", r * 1.02, r * 0.42, r * 0.46, segs=14, loc=tuple(c + Vector((0, 0, r * 0.70))), color=CHAR)
-    b.cyl("paint", r * 0.46, r * 0.36, r * 0.22, segs=10, loc=tuple(c + Vector((0, 0, r * 0.96))), color=DARK_IRON)
-    b.ring("paint", r * 0.18, r * 0.32, 0.075, segs=10, loc=tuple(c + Vector((0, 0, r * 1.24))),
+    # Oxide neck pedestal stopping cleanly beneath the lower lantern bezel (z = 0.84..1.02)
+    b.cyl("fleet_paint", r * 0.90, r * 0.80, 0.20, segs=14, loc=tuple(c + Vector((0, 0, -0.23))))
+    # Exposed warm cream/bone lantern glass drum (r = 0.255, z = 1.01..1.31) visible across all 4 angles!
+    b.cyl("paint", r * 0.71, r * 0.71, 0.30, segs=14, loc=tuple(c + Vector((0, 0, 0.01))), color="bone")
+    b.ring("paint", r * 0.66, r * 0.86, 0.06, segs=14, loc=tuple(c + Vector((0, 0, -0.14))), color=CHAR)
+    b.ring("paint", r * 0.66, r * 0.88, 0.06, segs=14, loc=tuple(c + Vector((0, 0, 0.16))), color=CHAR)
+    b.cyl("paint", r * 1.02, r * 0.42, r * 0.46, segs=14, loc=tuple(c + Vector((0, 0, 0.25))), color=CHAR)
+    b.cyl("paint", r * 0.46, r * 0.36, r * 0.22, segs=10, loc=tuple(c + Vector((0, 0, 0.35))), color=DARK_IRON)
+    b.ring("paint", r * 0.18, r * 0.32, 0.075, segs=10, loc=tuple(c + Vector((0, 0, 0.45))),
            rot=(HALF_PI, 0, 0), color=CHAR)
 
 with b.region(bevel=0.010, subsurf=0):
-    # Four lantern guard bars around the glowing lens
-    for a in (-0.95, -0.32, 0.32, 0.95):
-        x, y = 0.30 * math.sin(a), -0.30 * math.cos(a)
-        b.box("paint", (0.042, 0.042, 0.34), loc=(x, y, 1.18), color=CHAR)
-
-    # Vertical riveted armor stave ribs around the boiler barrel (framing front '08' and rear 'HIRED' cleanly)
-    for k in range(6):
-        ang = k * math.tau / 6.0
-        nx, ny = math.cos(ang), math.sin(ang)
-        b.box("paint", (0.036, 0.048, 1.54), loc=(nx * 0.69, ny * 0.69, -0.06),
-              rot=(0, 0, ang), color=DARK_IRON)
+    # Four lantern guard mullions framing the exposed glowing glass window
+    for a in (-2.35, -0.78, 0.78, 2.35):
+        x, y = 0.29 * math.sin(a), -0.29 * math.cos(a)
+        b.box("paint", (0.04, 0.04, 0.34), loc=(x, y, 1.16), rot=(0, 0, a), color=CHAR)
 
     # Front riveted brass nameplate + charcoal frame
     b.box("paint", (0.38, 0.055, 0.24), loc=(0, -0.715, 0.26), color=CHAR)
@@ -111,22 +151,22 @@ with b.region(bevel=0.010, subsurf=0):
     b.box("paint", (0.14, 0.24, 0.28), loc=(0.62, 0.0, 0.36), color=DARK_IRON)
 
 with b.region(bevel=0.0, subsurf=0):
-    # Articulated right-flank mechanical throwing arm (shoulder clevis -> elbow drum -> rotor hub, reach <= 0.77!)
+    # Articulated right-flank mechanical throwing arm routed strictly clear of the tilted runtime BolaLoop (SEAT_AXIS)
     b.cyl("paint", 0.125, 0.125, 0.17, segs=10, loc=(0.64, 0.0, 0.44), rot=(HALF_PI, 0, 0), color=CHAR)
     b.cyl("paint", 0.06, 0.06, 0.21, segs=8, loc=(0.64, 0.0, 0.44), rot=(HALF_PI, 0, 0), color=BRASS)
-    # Lower throwing arm segment (shoulder -> elbow)
-    b.rod("fleet_paint", (0.62, 0.0, 0.46), (0.48, 0.0, 1.16), 0.095, segs=10, r2=0.085)
+    # Lower throwing arm segment (shoulder -> compact elbow tucked below tilted BolaLoop sweep)
+    b.rod("fleet_paint", (0.62, 0.0, 0.46), (0.42, 0.0, 0.98), 0.095, segs=10, r2=0.085)
     # Parallel hydraulic damper rod beside lower arm
-    b.rod("paint", (0.52, 0.09, 0.36), (0.41, 0.08, 1.04), 0.036, segs=6, color=WORN)
+    b.rod("paint", (0.52, 0.09, 0.36), (0.36, 0.08, 0.88), 0.036, segs=6, color=WORN)
     # Elbow hinge drum & brass pivot bolt
-    b.cyl("paint", 0.13, 0.13, 0.21, segs=10, loc=(0.48, 0.0, 1.18), rot=(HALF_PI, 0, 0), color=CHAR)
-    b.cyl("paint", 0.055, 0.055, 0.25, segs=8, loc=(0.48, 0.0, 1.18), rot=(HALF_PI, 0, 0), color=BRASS)
-    # Upper throwing arm segment (elbow -> rotor spindle hub)
-    b.rod("fleet_paint", (0.46, 0.0, 1.22), (0.15, 0.0, 1.94), 0.085, segs=10, r2=0.072)
-    # Upper collar & cast-iron rotor head cap gripping the bola spindle
-    b.cyl("paint", 0.125, 0.105, 0.13, segs=10, loc=(0.24, 0.0, 1.76), rot=(0, -0.40, 0), color=DARK_IRON)
-    b.cyl("paint", 0.165, 0.145, 0.19, segs=12, loc=(0.14, 0.0, 2.02), color=CHAR)
-    b.cyl("paint", 0.085, 0.085, 0.16, segs=10, loc=(0.14, 0.0, 2.15), color=WORN)
+    b.cyl("paint", 0.125, 0.125, 0.20, segs=10, loc=(0.42, 0.0, 1.00), rot=(HALF_PI, 0, 0), color=CHAR)
+    b.cyl("paint", 0.055, 0.055, 0.24, segs=8, loc=(0.42, 0.0, 1.00), rot=(HALF_PI, 0, 0), color=BRASS)
+    # Upper arm rises steeply inside the open inner radius (r < 0.50) of the tilted BolaLoop so zero clipping occurs!
+    b.rod("fleet_paint", (0.40, 0.0, 1.04), (0.06, 0.0, 1.78), 0.082, segs=10, r2=0.070)
+    b.cyl("paint", 0.115, 0.095, 0.12, segs=10, loc=(0.18, 0.0, 1.52), rot=(0, -0.42, 0), color=DARK_IRON)
+    # Central vertical rotor spindle hub centered neatly inside BolaLoop's open hole
+    b.cyl("paint", 0.15, 0.135, 0.18, segs=12, loc=(0.04, 0.0, 1.88), color=CHAR)
+    b.cyl("paint", 0.08, 0.08, 0.16, segs=10, loc=(0.04, 0.0, 2.02), color=WORN)
 
     # Rivet studs along the waist, lower, and upper iron hoops + brass nameplate bolts
     for k in range(12):
@@ -139,8 +179,8 @@ with b.region(bevel=0.0, subsurf=0):
     for sx in (-0.12, 0.12):
         for sz in (0.19, 0.33):
             b.paint(b.bolt((sx, -0.755, sz), (0, -1, 0), r=0.015, h=0.015, segs=5, slot="paint"), "paint", CHAR)
-    crew.cast_number(b, "paint", "08", (0, -0.615, 0.56), (0, -1, 0), 0.19)
-    crew.hired(b, "paint", (0, 0.675, -0.36), (0, 1, 0), 0.10)
+    crew.cast_number(b, "paint", "08", (0, -0.668, 0.56), (0, -1, 0), 0.19)
+    crew.hired(b, "paint", (0, 0.705, -0.36), (0, 1, 0), 0.10)
 
 body = b.to_object(parent=root)
 

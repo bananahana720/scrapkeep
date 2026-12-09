@@ -56,6 +56,48 @@ def lathe_z(part, slot, profile, segs=24, color=None):
     return part.paint(faces, slot, color)
 
 
+def profile_r(profile, z):
+    """Piecewise-linear outer radius r(z) from sorted profile [(z, r)] (excluding r=0 caps)."""
+    pts = [(pz, pr) for pz, pr in profile if pr > 0.0]
+    if z <= pts[0][0]:
+        return pts[0][1]
+    if z >= pts[-1][0]:
+        return pts[-1][1]
+    for (z0, r0), (z1, r1) in zip(pts, pts[1:]):
+        if z0 <= z <= z1:
+            t = (z - z0) / max(z1 - z0, 1e-6)
+            return r0 + (r1 - r0) * t
+    return pts[-1][1]
+
+
+def add_contoured_stave(part, profile, ang, half_w, embed, proud, z_lo, z_hi, color, centre_xy=(0.0, 0.0)):
+    """Watertight 4-sided iron stave rib contoured tightly along profile r(z) with zero overhang."""
+    cx, cy = centre_xy
+    nx, ny = math.cos(ang), math.sin(ang)
+    tx, ty = -ny, nx
+    zs = [z_lo] + [pz for pz, pr in profile if pr > 0.0 and z_lo < pz < z_hi] + [z_hi]
+    rings = []
+    for z in zs:
+        r = profile_r(profile, z)
+        ri, ro = r - embed, r + proud
+        rings.append([
+            part.bm.verts.new(Vector((cx + nx * ri - tx * half_w, cy + ny * ri - ty * half_w, z))),
+            part.bm.verts.new(Vector((cx + nx * ro - tx * half_w, cy + ny * ro - ty * half_w, z))),
+            part.bm.verts.new(Vector((cx + nx * ro + tx * half_w, cy + ny * ro + ty * half_w, z))),
+            part.bm.verts.new(Vector((cx + nx * ri + tx * half_w, cy + ny * ri + ty * half_w, z))),
+        ])
+    faces = [
+        part.bm.faces.new((rings[0][3], rings[0][2], rings[0][1], rings[0][0])),
+        part.bm.faces.new((rings[-1][0], rings[-1][1], rings[-1][2], rings[-1][3])),
+    ]
+    for r0, r1 in zip(rings, rings[1:]):
+        for k in range(4):
+            kn = (k + 1) % 4
+            faces.append(part.bm.faces.new((r0[k], r0[kn], r1[kn], r1[k])))
+    bmesh.ops.recalc_face_normals(part.bm, faces=faces)
+    return part.paint(faces, "paint", color)
+
+
 b = Part("HookerBody")
 
 # Single seamless curved coopered boiler-drum chassis (zero buried interior caps!)
@@ -74,10 +116,15 @@ BARREL_PROFILE = [
 with b.region(bevel=0.0, subsurf=0):
     lathe_z(b, "fleet_paint", BARREL_PROFILE, segs=20)
     # Heavy cast-iron base foot skirt & three riveted iron barrel hoops (hugging barrel profile)
-    b.ring("paint", 0.60, 0.72, 0.11, segs=20, loc=(0, 0, GROUND + 0.055), color=CHAR)
-    b.ring("paint", 0.72, 0.77, 0.08, segs=20, loc=(0, 0, -0.70), color=DARK_IRON)
-    b.ring("paint", 0.76, 0.815, 0.11, segs=20, loc=(0, 0, 0.05), color=CHAR)
-    b.ring("paint", 0.70, 0.75, 0.08, segs=20, loc=(0, 0, 0.74), color=DARK_IRON)
+    b.ring("paint", 0.60, 0.72, 0.11, segs=18, loc=(0, 0, GROUND + 0.055), color=CHAR)
+    b.ring("paint", 0.72, 0.77, 0.08, segs=18, loc=(0, 0, -0.70), color=DARK_IRON)
+    b.ring("paint", 0.76, 0.815, 0.11, segs=18, loc=(0, 0, 0.05), color=CHAR)
+    b.ring("paint", 0.65, 0.71, 0.075, segs=18, loc=(0, 0, 0.94), color=DARK_IRON)
+    # Profile-contoured vertical riveted armor stave ribs hugging barrel curve from lower to upper hoop
+    for k in range(6):
+        add_contoured_stave(b, BARREL_PROFILE, k * math.tau / 6.0, 0.026, 0.026, 0.020, -0.70, 0.94, DARK_IRON)
+    # Compact beveled ground-contact anchor shoe directly beneath the crane mast (keeps flat-slope sink <= 0.08m!)
+    b.cyl("paint", 0.34, 0.42, 0.065, segs=8, loc=(POST_X, 0, GROUND + 0.0325), color=CHAR)
     for cz, cr in ((-0.75, 0.23), (1.15, 0.20), (2.25, 0.175)):
         b.ring("paint", cr - 0.055, cr, 0.14, segs=12, loc=(POST_X, 0, cz), color=DARK_IRON)
 
@@ -86,13 +133,6 @@ crew.bollard_head(b, (0, 0, 1.30), 0.38)
 
 # Crisp hard-surface riveted dieselpunk trim, stepped mast, spoked cable winch, harpoon breech, anchor crown
 with b.region(bevel=0.012, subsurf=0):
-    # Vertical riveted armor stave ribs around barrel (offset off +/-Y so front '12' and rear 'HIRED' stencils stay unobstructed)
-    for k in range(6):
-        ang = k * math.tau / 6.0
-        nx, ny = math.cos(ang), math.sin(ang)
-        b.box("paint", (0.04, 0.055, 1.72), loc=(nx * 0.755, ny * 0.755, 0.0),
-              rot=(0, 0, ang), color=DARK_IRON)
-
     # Beveled brass nameplate & iron frame on front (-Y)
     b.box("paint", (0.40, 0.06, 0.27), loc=(0, -0.77, 0.30), color=CHAR)
     b.box("paint", (0.32, 0.055, 0.20), loc=(0, -0.795, 0.30), color=BRASS)
@@ -101,15 +141,15 @@ with b.region(bevel=0.012, subsurf=0):
     b.box("paint", (0.44, 0.24, 0.18), loc=(0.64, 0.0, 0.84), color=DARK_IRON)
     b.box("paint", (0.42, 0.22, 0.16), loc=(0.64, 0.0, -0.52), color=DARK_IRON)
 
-    # Vertical crane mast: bolted cast-iron baseplate, tapered iron mast, gusset struts, collar clamps
-    b.box("paint", (0.94, 0.94, 0.11), loc=(POST_X, 0, GROUND + 0.055), color=CHAR)
-    b.box("paint", (0.56, 0.56, 0.09), loc=(POST_X, 0, GROUND + 0.145), color=DARK_IRON)
-    b.cyl("paint", 0.20, 0.125, 4.18, segs=12, loc=(POST_X, 0, HEAD_Z - 2.09), color=CHAR)
+    # Vertical crane mast: stepped bolted flange atop the beveled ground shoe, tapered mast, gusset struts
+    b.box("paint", (0.86, 0.86, 0.095), loc=(POST_X, 0, GROUND + 0.105), color=CHAR)
+    b.box("paint", (0.56, 0.56, 0.09), loc=(POST_X, 0, GROUND + 0.185), color=DARK_IRON)
+    b.cyl("paint", 0.20, 0.125, 4.16, segs=10, loc=(POST_X, 0, HEAD_Z - 2.08), color=CHAR)
 
     # Base gusset struts anchoring mast to baseplate (offset slightly so zero coincident edges)
     for sy in (-1, 1):
-        b.rod("paint", (POST_X, sy * 0.40, GROUND + 0.11), (POST_X, sy * 0.10, GROUND + 1.46), 0.052, segs=6, color=DARK_IRON)
-    b.rod("paint", (POST_X + 0.40, 0.0, GROUND + 0.11), (POST_X + 0.10, 0.0, GROUND + 1.42), 0.052, segs=6, color=DARK_IRON)
+        b.rod("paint", (POST_X, sy * 0.36, GROUND + 0.15), (POST_X, sy * 0.10, GROUND + 1.46), 0.052, segs=6, color=DARK_IRON)
+    b.rod("paint", (POST_X + 0.36, 0.0, GROUND + 0.15), (POST_X + 0.10, 0.0, GROUND + 1.42), 0.052, segs=6, color=DARK_IRON)
 
     # Side-mounted cable winch drum (single clean wound drum + spoked flanges + gear ring + crank)
     b.cyl("paint", 0.31, 0.31, 0.30, segs=14, loc=(POST_X, 0, 0.46), rot=(HALF_PI, 0, 0), color=CABLE)
@@ -148,7 +188,7 @@ with b.region(bevel=0.0, subsurf=0):
         b.paint(b.bolt((nx * 0.81, ny * 0.81, 0.05), (nx, ny, 0.0), r=0.022, h=0.02, segs=5, slot="paint"), "paint", CHAR)
         if k % 2 == 0:
             b.paint(b.bolt((nx * 0.765, ny * 0.765, -0.70), (nx, ny, 0.0), r=0.02, h=0.018, segs=5, slot="paint"), "paint", CHAR)
-            b.paint(b.bolt((nx * 0.745, ny * 0.745, 0.74), (nx, ny, 0.0), r=0.02, h=0.018, segs=5, slot="paint"), "paint", CHAR)
+            b.paint(b.bolt((nx * 0.705, ny * 0.705, 0.94), (nx, ny, 0.0), r=0.02, h=0.018, segs=5, slot="paint"), "paint", CHAR)
     # Winch outer ratchet gear teeth (12 teeth per side!)
     for sy in (-1, 1):
         for k in range(12):
@@ -157,9 +197,9 @@ with b.region(bevel=0.0, subsurf=0):
                   loc=(POST_X + 0.44 * math.cos(ang), sy * 0.185, 0.46 + 0.44 * math.sin(ang)),
                   rot=(0, -ang, 0), color=CHAR)
     # Baseplate anchor hex bolts & mast collar rivets
-    for sx in (-0.36, 0.36):
-        for sy in (-0.36, 0.36):
-            b.paint(b.bolt((POST_X + sx, sy, GROUND + 0.11), (0, 0, 1), r=0.042, h=0.036, segs=6, slot="paint"), "paint", CHAR)
+    for sx in (-0.33, 0.33):
+        for sy in (-0.33, 0.33):
+            b.paint(b.bolt((POST_X + sx, sy, GROUND + 0.152), (0, 0, 1), r=0.042, h=0.036, segs=6, slot="paint"), "paint", CHAR)
     for cz, cr in ((-0.75, 0.23), (1.15, 0.20), (2.25, 0.175)):
         for k in range(4):
             a = k * math.tau / 4.0
@@ -168,8 +208,8 @@ with b.region(bevel=0.0, subsurf=0):
     for sx in (-0.13, 0.13):
         for sz in (0.22, 0.38):
             b.paint(b.bolt((sx, -0.82, sz), (0, -1, 0), r=0.017, h=0.017, segs=5, slot="paint"), "paint", CHAR)
-    crew.cast_number(b, "paint", "12", (0, -0.715, 0.74), (0, -1, 0), 0.24)
-    crew.hired(b, "paint", (0, 0.745, -0.3), (0, 1, 0), 0.10)
+    crew.cast_number(b, "paint", "12", (0, -0.745, 0.62), (0, -1, 0), 0.24)
+    crew.hired(b, "paint", (0, 0.76, -0.32), (0, 1, 0), 0.10)
 
 body = b.to_object(parent=root)
 
