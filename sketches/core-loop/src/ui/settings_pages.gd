@@ -83,7 +83,7 @@ func setup(game_ref, back_key := "key_esc") -> void:
 	_back_key = back_key
 	var strip := HBoxContainer.new()
 	strip.alignment = BoxContainer.ALIGNMENT_CENTER
-	strip.add_theme_constant_override("separation", 4)
+	strip.add_theme_constant_override("separation", UiTokens.GAP_S)
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(strip)
 	for i in PAGES.size():
@@ -317,8 +317,8 @@ func _tab_button(page: String) -> Button:
 	button.text = PAGE_WORDS[page]
 	button.add_theme_font_override("font", UiFonts.bold())
 	button.add_theme_font_size_override("font_size", UiTokens.BODY)
-	PageShell.dress_hand_button(button, UiTokens.Hand.ROGUE, 40 + page.hash(), UiTokens.HANDS[UiTokens.Hand.ROGUE].edge, UiTokens.GAP_XS)
-	button.custom_minimum_size = Vector2(WIDTH / PAGES.size() - 3.0, UiTokens.TARGET)
+	PageShell.dress_hand_button(button, UiTokens.Hand.ROGUE, 40 + page.hash(), UiTokens.HANDS[UiTokens.Hand.ROGUE].edge, UiTokens.GAP_XS, 2.0, UiTokens.GAP_L, UiTokens.GAP_L)
+	button.custom_minimum_size = Vector2((WIDTH - float(UiTokens.GAP_S) * float(PAGES.size() - 1)) / float(PAGES.size()), UiTokens.TARGET)
 	return button
 
 

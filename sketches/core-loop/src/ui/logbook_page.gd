@@ -86,7 +86,7 @@ func _init() -> void:
 	header.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	header.custom_minimum_size = Vector2(WIDTH, 0.0)
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	PageShell.dress_hand_panel(header, UiTokens.Hand.KEEPER, UiTokens.GAP_L, UiTokens.GAP_M)
+	PageShell.dress_hand_panel(header, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_L)
 	add_child(header)
 
 	var hcol := VBoxContainer.new()
@@ -121,7 +121,7 @@ func _init() -> void:
 	list_plate.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	list_plate.custom_minimum_size = Vector2(440.0, 0.0)
 	list_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	PageShell.dress_hand_panel(list_plate, UiTokens.Hand.KEEPER, UiTokens.GAP_M, UiTokens.GAP_M)
+	PageShell.dress_hand_panel(list_plate, UiTokens.Hand.KEEPER, UiTokens.GAP_L, UiTokens.GAP_L)
 	split.add_child(list_plate)
 
 	_scroll = ScrollContainer.new()
@@ -651,7 +651,6 @@ func _row_button(id: String) -> Button:
 	button.add_theme_font_override("font", UiFonts.bold())
 	button.add_theme_font_size_override("font_size", UiTokens.BODY)
 	PageShell.dress_hand_button(button, UiTokens.Hand.KEEPER, id.hash(), UiTokens.LINE, UiTokens.GAP_S, 1.5)
-	PageShell.focus_ring_overlay(button, Palette.AMBER, 2)
 	button.focus_entered.connect(func():
 		if not _suppress_focus_audio:
 			_play_ui("menu_move"))

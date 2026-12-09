@@ -141,7 +141,7 @@ func _play_ui(cue: String) -> void:
 func _column(parent: Control) -> Dictionary:
 	var frame := PanelContainer.new()
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	PageShell.dress_hand_panel(frame, UiTokens.Hand.KEEPER, UiTokens.GAP_M, UiTokens.GAP_M)
+	PageShell.dress_hand_panel(frame, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_L)
 	parent.add_child(frame)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
@@ -343,10 +343,7 @@ class TrackRow extends Button:
 		add_theme_font_override("font", UiFonts.bold())
 		add_theme_font_size_override("font_size", UiTokens.BODY)
 		var hand := UiTokens.Hand.FLEET if t.get("tier", "") == "legend" else UiTokens.Hand.KEEPER
-		for state in ["normal", "hover", "pressed", "disabled"]:
-			var use_state: String = "active" if (playing and state == "normal") else state
-			add_theme_stylebox_override(state, PageShell.button_nine_patch(hand, use_state, UiTokens.GAP_M, UiTokens.GAP_M, UiTokens.GAP_XS, UiTokens.GAP_XS))
-		add_theme_stylebox_override("focus", UiTokens.focus_ring(UiTokens.GAP_M))
+		PageShell.dress_hand_button(self, hand, id.hash(), Palette.AMBER if playing else UiTokens.LINE, UiTokens.GAP_XS, 1.5, UiTokens.GAP_XL, UiTokens.GAP_XL)
 		var words: Color = Palette.AMBER if playing else (UiTokens.quiet() if taped else Palette.SAND)
 		add_theme_color_override("font_color", words)
 		for key in ["font_hover_color", "font_pressed_color", "font_focus_color"]:

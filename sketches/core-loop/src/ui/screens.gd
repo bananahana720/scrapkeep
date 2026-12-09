@@ -323,6 +323,7 @@ func _build_memo() -> void:
 	_content.add_child(_memo_stack)
 	var plate = ScrapFrame.hand_plate(UiTokens.Hand.OLD_WORKS, MEMO_SERIAL)
 	plate.bg_color = Color(plate.bg_color, 0.0)
+	plate.fade = 0.0
 	plate.content_margin_left = UiTokens.GAP_L
 	plate.content_margin_right = UiTokens.GAP_L
 	plate.content_margin_top = UiTokens.GAP_S
@@ -1523,6 +1524,7 @@ func _show_tip(tip: String) -> void:
 	var plate = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, TIP_SERIAL)
 	plate.tape = 0.5
 	plate.bg_color = Color(plate.bg_color, 0.0)
+	plate.fade = 0.0
 	plate.content_margin_left = 16.0
 	plate.content_margin_right = 16.0
 	plate.content_margin_top = 16.0
@@ -1564,6 +1566,8 @@ func _show_chase() -> void:
 		var chase_style = _chase.get_theme_stylebox("panel")
 		if chase_style != null and "bg_color" in chase_style:
 			chase_style.bg_color = Color(chase_style.bg_color, 0.0)
+		if chase_style != null and "fade" in chase_style:
+			chase_style.fade = 0.0
 		PageShell.attach_plate_backing(_chase, UiTokens.Hand.OLD_WORKS)
 		_comic_row.add_child(_chase)
 		_comic_row.move_child(_chase, 0)

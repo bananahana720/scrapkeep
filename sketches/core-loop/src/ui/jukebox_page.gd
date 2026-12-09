@@ -262,18 +262,15 @@ class Sleeve extends Button:
 		playing = is_playing
 		text = String(row["name"]) if found else "???"
 		var hand := UiTokens.Hand.FLEET if found and row["rare"] else UiTokens.Hand.KEEPER
-		for state in ["normal", "hover", "pressed", "disabled"]:
-			var use_state: String = "active" if (playing and state == "normal") else ("disabled" if not found and state == "normal" else state)
-			add_theme_stylebox_override(state, PageShell.button_nine_patch(hand, use_state, 50.0, UiTokens.GAP_M, UiTokens.GAP_XS, UiTokens.GAP_XS))
-		add_theme_stylebox_override("focus", UiTokens.focus_ring(50.0))
+		PageShell.dress_hand_button(self, hand, String(row.get("id", "")).hash(), Palette.AMBER if playing else UiTokens.LINE, UiTokens.GAP_XS, 1.5, 48.0, UiTokens.GAP_L)
 		var words: Color = Palette.AMBER if playing else (Palette.SAND if found else UiTokens.quiet())
 		for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 			add_theme_color_override(key, UiTokens.TEXT if key != "font_color" and found else words)
 		queue_redraw()
 
 	func _draw() -> void:
-		var c := Vector2(26.0, size.y * 0.5)
-		var r := size.y * 0.36
+		var c := Vector2(28.0, size.y * 0.5)
+		var r := size.y * 0.32
 		draw_circle(c, r, Color(0.06, 0.07, 0.07) if found else Color(Palette.SLATE, 0.25))
 		for g in [0.82, 0.66]:
 			draw_arc(c, r * g, 0.0, TAU, 24, Color(1, 1, 1, 0.08), 1.0)

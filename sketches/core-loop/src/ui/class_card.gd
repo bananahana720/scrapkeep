@@ -148,6 +148,7 @@ func _init(class_def: Resource = null, key_id := "", width := 420.0) -> void:
 	add_child(_fade_rect)
 	_build_overlay(width, color)
 	_backing = PageShell.attach_plate_backing(self, UiTokens.Hand.KEEPER)
+	_backing.accent_override = color
 	box.add_child(_name_row(color, width))
 	var _tag_row := HBoxContainer.new()
 	_tag_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -781,6 +782,7 @@ static func keeper_plate(edge: Color, serial: int, width: int, fill := true) -> 
 	box.border_width = width
 	box.tape = 0.5
 	box.bg_color = Color(box.bg_color, 0.0)
+	box.fade = 0.0
 	if not fill:
 		box.rivets = false
 		box.halftone = false

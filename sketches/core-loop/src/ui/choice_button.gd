@@ -143,7 +143,7 @@ func _plates() -> void:
 	add_theme_stylebox_override("normal", _transparent_plate(_edge(), left, right))
 	add_theme_stylebox_override("hover", _transparent_plate(Palette.SAND if _edge() == UiTokens.LINE else _edge(), left, right))
 	add_theme_stylebox_override("pressed", _transparent_plate(Palette.AMBER, left, right))
-	add_theme_stylebox_override("focus", UiTokens.focus_ring(left))
+	add_theme_stylebox_override("focus", _transparent_plate(UiTokens.TEXT, left, right))
 	add_theme_stylebox_override("disabled", _transparent_plate(UiTokens.disabled(UiTokens.LINE), left, right))
 
 

@@ -120,6 +120,7 @@ func show_picks(run, profile = null) -> void:
 	_frames = range(_tiles.size()).map(func(i):
 		var box = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, i + 1)
 		box.bg_color = Color(box.bg_color, 0.0)
+		box.fade = 0.0
 		return box)
 	_controls()
 	queue_redraw()
@@ -473,7 +474,7 @@ func _draw() -> void:
 				tile_state = "hover"
 		if not _tile_plates.has(tile_state):
 			_tile_plates[tile_state] = PageShell.button_nine_patch(UiTokens.Hand.KEEPER, tile_state)
-		draw_style_box(_tile_plates[tile_state], rect)
+		PageShell.draw_plate_box(self, _tile_plates[tile_state], rect)
 		_put_frame(_frames[index], rect)
 		var mid := h * 0.5
 		var cx := rect.position.x + PAD * k

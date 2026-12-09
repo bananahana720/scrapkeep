@@ -49,10 +49,10 @@ func _init() -> void:
 	name = "AchievementsPage"
 	alignment = BoxContainer.ALIGNMENT_CENTER
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_theme_constant_override("separation", UiTokens.GAP_L)
+	add_theme_constant_override("separation", UiTokens.GAP_M)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var top_pad := Control.new()
-	top_pad.custom_minimum_size.y = float(UiTokens.GAP_M)
+	top_pad.custom_minimum_size.y = float(UiTokens.GAP_S)
 	top_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(top_pad)
 	_board_frame = PanelContainer.new()
@@ -61,10 +61,11 @@ func _init() -> void:
 	_board_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var cast = ScrapFrame.hand_plate(UiTokens.Hand.OLD_WORKS, BOARD_SERIAL)
 	cast.bg_color = Color(cast.bg_color, 0.0)
+	cast.fade = 0.0
 	cast.content_margin_left = UiTokens.GAP_L
 	cast.content_margin_right = UiTokens.GAP_L
-	cast.content_margin_top = UiTokens.GAP_M
-	cast.content_margin_bottom = UiTokens.GAP_XL
+	cast.content_margin_top = UiTokens.GAP_S
+	cast.content_margin_bottom = UiTokens.GAP_M
 	_board_frame.add_theme_stylebox_override("panel", cast)
 	PageShell.attach_plate_backing(_board_frame, UiTokens.Hand.OLD_WORKS)
 	add_child(_board_frame)
@@ -287,7 +288,7 @@ func _variant_card(entry: Dictionary) -> PanelContainer:
 	card.name = String(entry["id"])
 	card.custom_minimum_size = Vector2(VARIANT_WIDTH, 0.0)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	PageShell.dress_hand_panel(card, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_L,
+	PageShell.dress_hand_panel(card, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_M,
 		Color(1.18, 1.10, 0.92, 1.0) if open else Color.WHITE)
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", UiTokens.GAP_XS)

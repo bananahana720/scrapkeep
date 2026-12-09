@@ -78,7 +78,7 @@ func _init() -> void:
 	header.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	header.custom_minimum_size = Vector2(WIDTH, 0.0)
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	PageShell.dress_hand_panel(header, UiTokens.Hand.OLD_WORKS, UiTokens.GAP_L, UiTokens.GAP_M)
+	PageShell.dress_hand_panel(header, UiTokens.Hand.OLD_WORKS, UiTokens.GAP_XL, UiTokens.GAP_L)
 	add_child(header)
 
 	var hbox := VBoxContainer.new()
@@ -124,7 +124,7 @@ func _init() -> void:
 	plate.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	plate.custom_minimum_size = Vector2(WIDTH, 0.0)
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	PageShell.dress_hand_panel(plate, UiTokens.Hand.KEEPER, UiTokens.GAP_L, UiTokens.GAP_M)
+	PageShell.dress_hand_panel(plate, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_L)
 	add_child(plate)
 
 	_scroll = ScrollContainer.new()
@@ -341,7 +341,7 @@ func _clip_card(slot_name: String, order_id: String, _serial: int) -> PanelConta
 	var card_w := (WIDTH - UiTokens.GAP_M) * 0.5
 	card.custom_minimum_size = Vector2(card_w, 0.0)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	PageShell.dress_hand_panel(card, UiTokens.Hand.KEEPER, UiTokens.GAP_L, UiTokens.GAP_M,
+	PageShell.dress_hand_panel(card, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_L,
 		Color(1.18, 1.10, 0.94, 1.0) if order_id != "" else Color.WHITE)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", UiTokens.GAP_XS)

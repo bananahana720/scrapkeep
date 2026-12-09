@@ -45,19 +45,15 @@ func _plates() -> void:
 		for pair in [["normal", _edge(), 0, false],
 				["hover", UiTokens.TEXT if _edge() == UiTokens.LINE else _edge(), 0, false],
 				["pressed", UiTokens.ACCENT, 0, false],
-				["focus", UiTokens.TEXT, UiTokens.FOCUS_EDGE, false],
+				["focus", UiTokens.TEXT, 0, false],
 				["disabled", UiTokens.disabled(UiTokens.LINE), 0, false]]:
 			var box := UiTokens.plate(pair[1], pair[2], pair[3])
-			if pair[0] != "focus":
-				box.border_color = Color.TRANSPARENT
+			box.border_color = Color.TRANSPARENT
 			box.expand_margin_top = -LABEL_H
 			box.content_margin_left = 0.0
 			box.content_margin_right = 0.0
 			box.content_margin_top = 0.0
 			box.content_margin_bottom = UiTokens.TARGET
-			if pair[0] == "focus":
-				box.set_expand_margin_all(UiTokens.FOCUS_EDGE + 1.0)
-				box.expand_margin_top = -LABEL_H + UiTokens.FOCUS_EDGE + 1.0
 			add_theme_stylebox_override(pair[0], box)
 		return
 	if key != "":
@@ -67,7 +63,7 @@ func _plates() -> void:
 	add_theme_stylebox_override("normal", _transparent_plate(UiTokens.LINE, left))
 	add_theme_stylebox_override("hover", _transparent_plate(Palette.SAND, left))
 	add_theme_stylebox_override("pressed", _transparent_plate(Palette.AMBER, left))
-	add_theme_stylebox_override("focus", UiTokens.focus_ring(left))
+	add_theme_stylebox_override("focus", _transparent_plate(UiTokens.TEXT, left))
 	add_theme_stylebox_override("disabled", _transparent_plate(UiTokens.disabled(UiTokens.LINE), left))
 
 

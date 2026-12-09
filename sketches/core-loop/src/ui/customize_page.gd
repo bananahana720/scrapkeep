@@ -33,11 +33,11 @@ const HEFT_WORDS := ["I", "II", "III", "IV", "V"]
 
 const PREVIEW_SHARE := 0.55
 const MARGIN := 24.0
-const HEADER_H := 56.0
+const HEADER_H := 72.0
 const CARD := 156.0
 const CARD_H := 134.0
 const CARD_GAP := 8.0
-const ROW_H := 42.0
+const ROW_H := 38.0
 const GROUP_H := 20.0
 const PORTRAIT := 48.0
 const HEFT_H := 64.0
@@ -150,7 +150,7 @@ class Card:
 			draw_rect(Rect2(c + Vector2(-10.0, -2.0), Vector2(20.0, 16.0)), Palette.SAND)
 			draw_arc(c + Vector2(0.0, -2.0), 7.0, PI, TAU, 10, Palette.SAND, 3.0)
 		if state == "worn":
-			draw_rect(Rect2(Vector2(3.0, 3.0), s - Vector2(6.0, 6.0)), Palette.COPPER, false, 4.0)
+			draw_rect(swatch.grow(3.0), Palette.AMBER, false, 3.0)
 			var c := Vector2(s.x - 26.0, 26.0)
 			draw_circle(c, 10.0, Palette.COPPER)
 			draw_polyline(PackedVector2Array([c + Vector2(-4.5, 0.0), c + Vector2(-1.0, 3.5), c + Vector2(4.5, -3.5)]), Palette.CHARCOAL, 2.5)
@@ -214,6 +214,8 @@ func _init() -> void:
 		portrait.accessibility_name = String(def.display_name)
 		portrait.focus_mode = Control.FOCUS_NONE
 		portrait.custom_minimum_size = Vector2(PORTRAIT, PORTRAIT)
+		portrait.add_theme_font_override("font", UiFonts.bold())
+		portrait.add_theme_font_size_override("font_size", UiTokens.LABEL)
 		portrait.mouse_entered.connect(_hover_portrait.bind(def.id))
 		portrait.mouse_exited.connect(_hover_clear)
 		portrait.pressed.connect(pick_pilot.bind(def.id))
@@ -631,13 +633,22 @@ func refresh() -> void:
 		var open_pilot: bool = def.id in _pilots
 		portrait.text = def.display_name.substr(0, 1) if open_pilot else "?"
 		var ring: Color = ClassDef.screen_color(def.color) if open_pilot else Palette.CABLE
-		var ink := Palette.CHARCOAL if ring.get_luminance() > 0.42 else Palette.SAND
+		var dark_ink := Palette.CHARCOAL.darkened(0.65)
+		var light_ink := UiTokens.TEXT
+		var c_dark := UiTokens.contrast(dark_ink, ring)
+		var c_light := UiTokens.contrast(light_ink, ring)
+		var disc := ring
+		if maxf(c_dark, c_light) < 4.6:
+			disc = ring.lightened(0.18) if c_dark >= c_light else ring.darkened(0.22)
+			c_dark = UiTokens.contrast(dark_ink, disc)
+			c_light = UiTokens.contrast(light_ink, disc)
+		var ink := dark_ink if c_dark >= c_light else light_ink
 		portrait.add_theme_color_override("font_color", ink)
 		portrait.add_theme_color_override("font_hover_color", ink)
 		portrait.add_theme_color_override("font_pressed_color", ink)
-		portrait.add_theme_stylebox_override("normal", _round(ring, def.id == pilot))
-		portrait.add_theme_stylebox_override("hover", _round(ring.lightened(0.2), def.id == pilot))
-		portrait.add_theme_stylebox_override("pressed", _round(ring, true))
+		portrait.add_theme_stylebox_override("normal", _round(disc, def.id == pilot))
+		portrait.add_theme_stylebox_override("hover", _round(disc.lightened(0.12), def.id == pilot))
+		portrait.add_theme_stylebox_override("pressed", _round(disc, true))
 	if not slot_shown(slot):
 		slot = "paint"
 	_build_cards()
@@ -656,7 +667,7 @@ func _round(fill: Color, ring: bool) -> StyleBoxFlat:
 
 func _draw_row_dot(row: Button, id: String) -> void:
 	if slot_has_new(id):
-		row.draw_circle(Vector2(row.size.x - 20.0, row.size.y * 0.5), 5.0, Palette.ARC)
+		row.draw_circle(Vector2(row.size.x - 28.0, row.size.y * 0.5), 5.0, Palette.ARC)
 
 
 func _build_cards() -> void:
@@ -901,7 +912,8 @@ func layout(screen: Vector2) -> void:
 	_backdrop.size = screen
 	_title.position = Vector2(MARGIN, 0.0)
 	_title.size = Vector2(screen.x * 0.5, HEADER_H)
-	back.size = Vector2(160.0, 44.0)
+	back.custom_minimum_size = Vector2(160.0, UiTokens.TARGET)
+	back.size = Vector2(160.0, UiTokens.TARGET)
 	back.position = Vector2(screen.x - MARGIN - back.size.x, (HEADER_H - back.size.y) * 0.5)
 	var left_w := screen.x * PREVIEW_SHARE - MARGIN * 1.5
 	_container.position = Vector2(MARGIN, HEADER_H)

@@ -14,6 +14,8 @@ class PlateBacking extends Node2D:
 	var hand: int = UiTokens.Hand.KEEPER
 	var primary_chrome := false
 	var active_tab := false
+	var highlighted := false
+	var accent_override := Color.TRANSPARENT
 	var top_offset := 0.0
 	var pad := Vector2.ZERO
 	var _state_sig := ""
@@ -80,8 +82,8 @@ class PlateBacking extends Node2D:
 		if not is_instance_valid(host):
 			return
 		var rect := _target_rect()
-		var sig := "%d:%s:%d:%d:%d:%d:%d" % [
-			hand, _state_key(), int(primary_chrome), int(active_tab),
+		var sig := "%d:%s:%d:%d:%d:%d:%d:%d" % [
+			hand, _state_key(), int(primary_chrome), int(active_tab), int(highlighted),
 			roundi(rect.position.y), roundi(rect.size.x), roundi(rect.size.y)
 		]
 		if sig != _state_sig:
@@ -101,13 +103,23 @@ class PlateBacking extends Node2D:
 				return "disabled"
 			if btn.button_pressed:
 				return "pressed"
-			if active_tab:
+			if active_tab or highlighted:
 				return "active"
 			if btn.has_focus():
 				return "focus"
 			if btn.is_hovered():
 				return "hover"
 		return "normal"
+
+	static func draw_scaled_box(canvas: CanvasItem, box: StyleBox, rect: Rect2) -> void:
+		var min_side := minf(rect.size.x, rect.size.y)
+		if min_side < 64.0 and min_side > 1.0:
+			var s := clampf(min_side / 64.0, 0.35, 1.0)
+			canvas.draw_set_transform(rect.position, 0.0, Vector2(s, s))
+			canvas.draw_style_box(box, Rect2(Vector2.ZERO, rect.size / s))
+			canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		else:
+			canvas.draw_style_box(box, rect)
 
 	func _draw() -> void:
 		if not is_instance_valid(host):
@@ -120,25 +132,50 @@ class PlateBacking extends Node2D:
 			_draw_primary_hero(rect, state)
 			return
 		var plate_box := _cached_box(hand, state)
-		draw_style_box(plate_box, rect)
+		draw_scaled_box(self, plate_box, rect)
 		var is_alert: bool = bool(host.get("alert")) if "alert" in host else false
 		var is_waiting: bool = bool(host.get("waiting")) if "waiting" in host else false
 		if is_alert:
-			draw_rect(rect.grow(-4.0), UiTokens.ALERT, false, 2.5)
+			_draw_corner_safe_frame(rect, UiTokens.ALERT, 2.5, false)
 		elif is_waiting:
-			draw_rect(rect.grow(-4.0), Palette.AMBER, false, 2.5)
+			_draw_corner_safe_frame(rect, Palette.AMBER, 2.5, false)
 		elif active_tab:
 			_draw_tab_active_accent(rect)
-		elif state == "focus" or state == "hover":
-			var rim := Palette.AMBER if state == "focus" else Color(Palette.SAND, 0.72)
-			draw_rect(rect.grow(-5.0), rim, false, 2.0 if state == "focus" else 1.5)
-			if state == "focus":
-				_draw_diamond(Vector2(rect.position.x + 8.0, rect.get_center().y), 3.5, Palette.AMBER)
-				_draw_diamond(Vector2(rect.end.x - 8.0, rect.get_center().y), 3.5, Palette.AMBER)
+		elif state == "focus" or state == "hover" or highlighted:
+			var default_hi := Palette.ANCIENT if hand == UiTokens.Hand.OLD_WORKS else Palette.AMBER
+			var focus_c := accent_override if accent_override.a > 0.0 else default_hi
+			var rim := focus_c if (state == "focus" or highlighted) else Color(Palette.SAND, 0.72)
+			_draw_corner_safe_frame(rect, rim, 2.2 if (state == "focus" or highlighted) else 1.5, state == "focus")
+
+	func _corner_clear(rect: Rect2) -> float:
+		var s := clampf(minf(rect.size.x, rect.size.y) / 64.0, 0.35, 1.0)
+		var base := 34.0 * s if hand == UiTokens.Hand.ROGUE else 24.0 * s
+		return clampf(base, 12.0, rect.size.x * 0.32)
+
+	func _draw_corner_safe_frame(rect: Rect2, color: Color, width: float, with_pips: bool) -> void:
+		var s := clampf(minf(rect.size.x, rect.size.y) / 64.0, 0.35, 1.0)
+		var inset := clampf(5.0 * s, 2.5, 6.0)
+		var clear_x := _corner_clear(rect)
+		var x0 := rect.position.x + clear_x
+		var x1 := rect.end.x - clear_x
+		if x1 > x0 + 4.0:
+			draw_line(Vector2(x0, rect.position.y + inset), Vector2(x1, rect.position.y + inset), color, width)
+			draw_line(Vector2(x0, rect.end.y - inset), Vector2(x1, rect.end.y - inset), color, width)
+		var clear_y := clampf(32.0 * s if hand == UiTokens.Hand.ROGUE else 22.0 * s, 10.0, rect.size.y * 0.42)
+		var y0 := rect.position.y + clear_y
+		var y1 := rect.end.y - clear_y
+		if y1 > y0 + 6.0:
+			draw_line(Vector2(rect.position.x + inset, y0), Vector2(rect.position.x + inset, y1), color, width)
+			draw_line(Vector2(rect.end.x - inset, y0), Vector2(rect.end.x - inset, y1), color, width)
+		if with_pips and hand != UiTokens.Hand.ROGUE and rect.size.y >= 44.0:
+			var pip_r := clampf(3.2 * s, 2.0, 3.5)
+			var px := clampf(9.0 * s, 5.0, 10.0)
+			_draw_diamond(Vector2(rect.position.x + px, rect.get_center().y), pip_r, color)
+			_draw_diamond(Vector2(rect.end.x - px, rect.get_center().y), pip_r, color)
 
 	func _draw_primary_hero(rect: Rect2, state: String) -> void:
 		var fleet_state := "disabled" if state == "disabled" else ("hover" if state in ["hover", "focus"] else "normal")
-		draw_style_box(_cached_box(UiTokens.Hand.FLEET, fleet_state), rect)
+		draw_scaled_box(self, _cached_box(UiTokens.Hand.FLEET, fleet_state), rect)
 		var inner := rect.grow(-6.0)
 		var core := Palette.AMBER
 		if state == "hover" or state == "focus":
@@ -163,9 +200,14 @@ class PlateBacking extends Node2D:
 
 	func _draw_tab_active_accent(rect: Rect2) -> void:
 		var bar_color := Palette.ANCIENT if hand == UiTokens.Hand.OLD_WORKS else Palette.AMBER
-		var inset := 10.0
-		draw_rect(Rect2(rect.position.x + inset, rect.end.y - 5.0, maxf(8.0, rect.size.x - inset * 2.0), 3.0), bar_color, true)
-		_draw_diamond(Vector2(rect.position.x + 8.0, rect.get_center().y), 3.0, bar_color)
+		var clear_x := _corner_clear(rect)
+		var x0 := rect.position.x + clear_x
+		var x1 := rect.end.x - clear_x
+		if x1 > x0 + 6.0:
+			draw_rect(Rect2(x0, rect.end.y - 6.0, x1 - x0, 3.0), bar_color, true)
+			draw_line(Vector2(x0, rect.position.y + 4.5), Vector2(x1, rect.position.y + 4.5), Color(bar_color, 0.7), 1.5)
+		if hand != UiTokens.Hand.ROGUE:
+			_draw_diamond(Vector2(rect.position.x + 8.0, rect.get_center().y), 2.8, bar_color)
 
 	func _draw_diamond(center: Vector2, r: float, color: Color) -> void:
 		draw_colored_polygon(PackedVector2Array([
@@ -214,39 +256,38 @@ static func dress_hand_panel(panel: PanelContainer, hand: int, pad_h := float(Ui
 	panel.add_theme_stylebox_override("panel", hand_nine_patch(hand, pad_h, pad_v, tint))
 
 
-static func dress_hand_button(btn: Button, hand: int, _serial: int, edge: Color, margin_v := UiTokens.GAP_S, _base_border := 2.0) -> void:
+static func draw_plate_box(canvas: CanvasItem, box: StyleBox, rect: Rect2) -> void:
+	PlateBacking.draw_scaled_box(canvas, box, rect)
+
+
+static func _transparent_button_box(left: float, right: float, top: float, bottom: float) -> StyleBoxFlat:
+	var box := StyleBoxFlat.new()
+	box.draw_center = false
+	box.bg_color = Color.TRANSPARENT
+	box.border_color = Color.TRANSPARENT
+	box.set_border_width_all(0)
+	box.content_margin_left = left
+	box.content_margin_right = right
+	box.content_margin_top = top
+	box.content_margin_bottom = bottom
+	return box
+
+
+static func dress_hand_button(btn: Button, hand: int, _serial: int, edge: Color, margin_v := UiTokens.GAP_S, _base_border := 2.0,
+		margin_left := -1.0, margin_right := -1.0) -> void:
 	var highlighted := edge == Palette.AMBER
-	for state in ["normal", "hover", "pressed", "disabled"]:
-		var use_state: String = "active" if (state == "normal" and highlighted) else state
-		var box := button_nine_patch(hand, use_state, UiTokens.GAP_L, UiTokens.GAP_L, margin_v, margin_v)
+	var default_h := float(UiTokens.GAP_XXL) if hand == UiTokens.Hand.ROGUE else float(UiTokens.GAP_XL)
+	var left := default_h if margin_left < 0.0 else margin_left
+	var right := default_h if margin_right < 0.0 else margin_right
+	var box := _transparent_button_box(left, right, margin_v, margin_v)
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		btn.add_theme_stylebox_override(state, box)
-	btn.add_theme_stylebox_override("focus", UiTokens.focus_ring(UiTokens.GAP_L))
-	if not btn.has_meta("_hand_btn_hooked"):
-		btn.set_meta("_hand_btn_hooked", true)
-		btn.set_meta("_hand_btn_hand", hand)
-		btn.set_meta("_hand_btn_highlighted", highlighted)
-		btn.draw.connect(func():
-			var h: int = int(btn.get_meta("_hand_btn_hand", UiTokens.Hand.KEEPER))
-			var hi: bool = bool(btn.get_meta("_hand_btn_highlighted", false))
-			var active: bool = bool(btn.get_meta("_hand_tab_active", false))
-			var rect := Rect2(Vector2.ZERO, btn.size)
-			if rect.size.x < 8.0 or rect.size.y < 8.0:
-				return
-			if active:
-				var bar_c := Palette.ANCIENT if h == UiTokens.Hand.OLD_WORKS else Palette.AMBER
-				btn.draw_rect(Rect2(10.0, rect.size.y - 5.0, maxf(8.0, rect.size.x - 20.0), 3.0), bar_c, true)
-				btn.draw_rect(rect.grow(-4.0), Color(bar_c, 0.72), false, 1.5)
-			elif hi:
-				var hi_c := Palette.ANCIENT if h == UiTokens.Hand.OLD_WORKS else Palette.AMBER
-				btn.draw_rect(rect.grow(-4.0), Color(hi_c, 0.78), false, 1.8)
-			elif btn.is_hovered() and not btn.disabled:
-				btn.draw_rect(rect.grow(-4.0), Color(Palette.SAND, 0.6), false, 1.5))
-		btn.mouse_entered.connect(btn.queue_redraw)
-		btn.mouse_exited.connect(btn.queue_redraw)
-	else:
-		btn.set_meta("_hand_btn_hand", hand)
-		btn.set_meta("_hand_btn_highlighted", highlighted)
-		btn.queue_redraw()
+	var backing := attach_plate_backing(btn, hand)
+	backing.highlighted = highlighted
+	backing.sync()
+	btn.set_meta("_hand_btn_hand", hand)
+	btn.set_meta("_hand_btn_highlighted", highlighted)
+	btn.queue_redraw()
 
 
 static func tab_button(button_name: String, title: String, width: float, font_size: int, hand: int, serial: int) -> Button:
@@ -258,7 +299,8 @@ static func tab_button(button_name: String, title: String, width: float, font_si
 	btn.add_theme_font_override("font", UiFonts.bold())
 	btn.add_theme_font_size_override("font_size", font_size)
 	btn.custom_minimum_size = Vector2(width, UiTokens.TARGET)
-	dress_hand_button(btn, hand, serial, UiTokens.HANDS[hand].edge, UiTokens.GAP_XS if hand == UiTokens.Hand.KEEPER else UiTokens.GAP_S, 1.5 if hand == UiTokens.Hand.KEEPER else 2.0)
+	var h_pad := float(UiTokens.GAP_XL) if hand == UiTokens.Hand.ROGUE else float(UiTokens.GAP_L)
+	dress_hand_button(btn, hand, serial, UiTokens.HANDS[hand].edge, UiTokens.GAP_XS if hand == UiTokens.Hand.KEEPER else UiTokens.GAP_S, 1.5 if hand == UiTokens.Hand.KEEPER else 2.0, h_pad, h_pad)
 	return btn
 
 
@@ -268,8 +310,9 @@ static func sync_tabs(tab_buttons: Dictionary, active_tab: String) -> void:
 		var on: bool = tab_id == active_tab
 		btn.set_meta("_hand_tab_active", on)
 		var hand: int = int(btn.get_meta("_hand_btn_hand", UiTokens.Hand.KEEPER))
-		var margin_v := UiTokens.GAP_XS if hand == UiTokens.Hand.KEEPER else UiTokens.GAP_S
-		btn.add_theme_stylebox_override("normal", button_nine_patch(hand, "active" if on else "normal", UiTokens.GAP_L, UiTokens.GAP_L, margin_v, margin_v))
+		var backing := attach_plate_backing(btn, hand)
+		backing.active_tab = on
+		backing.sync()
 		btn.add_theme_color_override("font_color", Palette.AMBER if on else Palette.SAND)
 		btn.add_theme_color_override("font_hover_color", UiTokens.TEXT)
 		btn.queue_redraw()
@@ -281,13 +324,17 @@ static func step_tab(tabs: Array, active_tab: String, delta: int) -> String:
 
 
 static func focus_ring_overlay(control: Control, color := Palette.AMBER, width := 2) -> void:
-	var ring := StyleBoxFlat.new()
-	ring.bg_color = Color.TRANSPARENT
-	ring.border_color = color
-	ring.set_border_width_all(width)
 	control.draw.connect(func():
 		if control.has_focus():
-			control.draw_style_box(ring, Rect2(Vector2.ZERO, control.size)))
+			var rect := Rect2(Vector2.ZERO, control.size)
+			if rect.size.x < 16.0 or rect.size.y < 12.0:
+				return
+			var inset := 6.0
+			var inner := rect.grow_individual(-inset, -2.0, -inset, -2.0)
+			control.draw_rect(inner, Color(color, 0.10), true)
+			control.draw_rect(Rect2(inner.position.x, inner.position.y, 3.0, inner.size.y), color, true)
+			control.draw_line(Vector2(inner.position.x + 3.0, inner.position.y), Vector2(inner.end.x, inner.position.y), Color(color, 0.65), float(width) * 0.75)
+			control.draw_line(Vector2(inner.position.x + 3.0, inner.end.y), Vector2(inner.end.x, inner.end.y), Color(color, 0.65), float(width) * 0.75))
 	control.focus_entered.connect(control.queue_redraw)
 	control.focus_exited.connect(control.queue_redraw)
 

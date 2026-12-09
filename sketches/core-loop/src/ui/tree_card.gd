@@ -84,6 +84,7 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 	_slot = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, _serial + 1)
 	_slot.border_width = 3.0
 	_slot.bg_color = Color(_slot.bg_color, 0.0)
+	_slot.fade = 0.0
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	box.offset_top = 28.0 + SLOT + 24.0
@@ -229,11 +230,10 @@ func _draw() -> void:
 	if not _slot_plates.has(slot_key):
 		_slot_plates[slot_key] = PageShell.hand_nine_patch(UiTokens.Hand.KEEPER, UiTokens.GAP_XS, UiTokens.GAP_XS,
 			Color(1.22, 1.12, 0.94, 1.0) if slot_key == "active" else Color.WHITE)
-	draw_style_box(_slot_plates[slot_key], rect)
+	PageShell.draw_plate_box(self, _slot_plates[slot_key], rect)
 	if focused:
 		draw_rect(rect.grow(3.0), Color(accent, 0.78), false, 2.5)
 	_slot.border_color = accent if _lift > 0.35 or _taken else Palette.SAND
-	draw_style_box(_slot, rect)
 	var icon_id := String(node.get("icon", ""))
 	var inset := rect.grow(-14.0)
 	draw_texture_rect(Icons.texture(icon_id), inset, false, Icons.tint(icon_id, color))
@@ -247,9 +247,10 @@ func _draw() -> void:
 	var plinth_key := "active" if focused or _taken else "normal"
 	if not _plinth_plates.has(plinth_key):
 		_plinth_plates[plinth_key] = PageShell.button_nine_patch(UiTokens.Hand.KEEPER, plinth_key, UiTokens.GAP_S, UiTokens.GAP_S, UiTokens.GAP_XS, UiTokens.GAP_XS)
-	draw_style_box(_plinth_plates[plinth_key], plinth)
+	PageShell.draw_plate_box(self, _plinth_plates[plinth_key], plinth)
 	if focused or _taken:
-		draw_rect(plinth.grow(-3.0), Color(Palette.AMBER, 0.85), false, 1.5)
+		draw_line(Vector2(plinth.position.x + 18.0, plinth.position.y + 3.0), Vector2(plinth.end.x - 18.0, plinth.position.y + 3.0), Color(Palette.AMBER, 0.85), 1.8)
+		draw_line(Vector2(plinth.position.x + 18.0, plinth.end.y - 3.0), Vector2(plinth.end.x - 18.0, plinth.end.y - 3.0), Color(Palette.AMBER, 0.85), 1.8)
 	var bright := UiTokens.TEXT if focused else Palette.SAND
 	Keycap.draw(self, plinth.get_center(), key, bright, KEY_H - 4.0)
 	if _taken:
