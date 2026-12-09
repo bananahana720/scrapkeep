@@ -3135,17 +3135,18 @@ func _update_warden_chunks(rec: Dictionary) -> void:
 	rec.chunks_seen = warden.chunks_left()
 	var staggered_now: bool = warden.staggered()
 	var color := EventKinds.state_color("chunk_shatter") if staggered_now else EventKinds.role_color("neutral")
+	var color_changed: bool = not rec.has("chunk_mark_color") or rec["chunk_mark_color"] != color
+	if color_changed:
+		rec["chunk_mark_color"] = color
 	for i in 4:
 		rec.segments[i].visible = i >= lost
 		var mark: Node3D = rec.chunk_marks[i]
-		var show_mark: bool = i == lost and warden.chunk_cracked()
-		mark.visible = show_mark
-		if show_mark:
+		mark.visible = i == lost and warden.chunk_cracked()
+		if color_changed:
 			for stroke in mark.get_children():
 				var mat: StandardMaterial3D = stroke.material_override
-				if mat.albedo_color != color:
-					mat.albedo_color = color
-					mat.emission = color
+				mat.albedo_color = color
+				mat.emission = color
 
 
 func _throw_warden_segment(rec: Dictionary, index: int) -> void:
