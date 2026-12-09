@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Build Scrapkeep's PR-01B Nano Banana 3 4-angle turnaround reference pack for mobs & wildlife.
 
-Covers all 43 mobile cast turnaround targets:
-- All 29 combat enemies (24 World 1 + 5 World 3) grouped into silhouette families
-  (rusher, artillery, tether, heavy, old_works, aerial)
+Covers all 48 mobile cast turnaround targets:
+- All 34 combat enemies (24 World 1 + 5 World 2 Dig + 5 World 3 Highdraft) grouped into silhouette
+  families (rusher, artillery, tether, heavy, old_works, dig, aerial)
 - Rogue Gate Crane No. 14 (`rogues/gate_crane.glb`)
 - Tally Ghost Shift Ally Husk Overlay (`ally_husk/ally_husk_mast.glb`)
 - Companion SPIL-9 (`companion/spil9.glb`)
@@ -16,9 +16,10 @@ Pipeline:
    and composes unlabelled 2x2 grids via `tools/nano_banana/compose_sheets.py grid2x2`.
 2. Generation: invokes `gemini-api image -m gemini-nano-banana-3 -i <2x2_before.png>` in parallel
    (`--jobs 4`), writing outputs to gitignored `/home/andrew/Projects/scrapkeep/artifacts/local/nb3_references/`.
-3. Composition: builds per-item BEFORE-vs-Reference comparison strips and 3 operator review sheets:
+3. Composition: builds per-item BEFORE-vs-Reference comparison strips and 4 operator review sheets:
    - `review_enemies_fam12.png` (Rusher/Striker + Artillery/Trap + Tether)
    - `review_enemies_fam34.png` (Heavy/Elite + Old Works + W3 Aerial + Gate Crane / Ally Husk / Spil9)
+   - `review_enemies_w2_dig.png` (All 5 World 2 Dig industrial enemies)
    - `review_ambient_4angle.png` (All 11 ambient wildlife & worker species)
 
 Usage:
@@ -54,6 +55,7 @@ VALID_FAMILIES = {
     "tether",
     "heavy",
     "old_works",
+    "dig",
     "aerial",
     "rogue",
     "ally",
@@ -65,6 +67,7 @@ VALID_FACTIONS = {"fleet", "old_works", "rogue", "tally_ally", "keeper", "ambien
 REQUIRED_GALLERIES = (
     "review_enemies_fam12.png",
     "review_enemies_fam34.png",
+    "review_enemies_w2_dig.png",
     "review_ambient_4angle.png",
 )
 VALID_ASPECT_RATIOS = {"1:1", "4:3", "3:4", "16:9", "9:16", "3:2", "2:3"}
@@ -95,6 +98,13 @@ REQUIRED_W1_ENEMIES = (
     "enemy_swatter",
     "enemy_vault",
     "enemy_winch_drone",
+)
+REQUIRED_W2_ENEMIES = (
+    "enemy_burrower",
+    "enemy_drill_crew",
+    "enemy_lamp_swarm",
+    "enemy_pit_jaw",
+    "enemy_prop_crew",
 )
 REQUIRED_W3_ENEMIES = (
     "enemy_anchor_crew",
@@ -132,6 +142,14 @@ GALLERY_SPECS = (
         "review_enemies_fam34.png",
         "Scrapkeep PR-01B — Enemies: Heavy/Elite, Old Works, W3 Aerial & Special Cast (4-Angle BEFORE vs NB3)",
         "7 Heavy/Elite Fleet + 2 Old Works (ZERO bolts/rivets) + 5 W3 Aerial + Gate Crane No. 14 + Ally Husk Mast + Keeper SPIL-9",
+        3,
+        960,
+        420,
+    ),
+    (
+        "review_enemies_w2_dig.png",
+        "Scrapkeep PR-01B — World 2 Dig Fleet Combat Enemies (All 5 Quarry Rigs, 4-Angle BEFORE vs NB3)",
+        "Burrower, Drill Crew, Lamp Swarm, Pit Jaw, Prop Crew — bolted quarry iron/timber dieselpunk craft, zero Foreman purple",
         3,
         960,
         420,
@@ -280,7 +298,7 @@ def validate_manifest(data: dict, manifest_path: Path) -> list[str]:
             if "#8bf0d3" not in full_prompt or "brass" not in full_prompt:
                 errors.append("spil9 must specify warm Keeper brass and friendly mint #8BF0D3")
 
-    required_all = REQUIRED_W1_ENEMIES + REQUIRED_W3_ENEMIES + REQUIRED_SPECIALS + REQUIRED_AMBIENT
+    required_all = REQUIRED_W1_ENEMIES + REQUIRED_W2_ENEMIES + REQUIRED_W3_ENEMIES + REQUIRED_SPECIALS + REQUIRED_AMBIENT
     missing = [req for req in required_all if req not in seen_ids]
     if missing:
         errors.append(f"manifest missing required targets ({len(missing)}): {', '.join(missing)}")
