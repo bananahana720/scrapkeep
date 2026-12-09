@@ -5,7 +5,7 @@
       "path": "res://assets/models/bosses/boss_waking_base.glb",
       "recipe": "tools/blender/bosses/waking.py",
       "tris": 8064,
-      "verts": 9497,
+      "verts": 9513,
       "draws": 20,
       "manifold": 1.0,
       "reference": "NB3 PR-01 boss_waking_base_ref.png"
@@ -22,8 +22,8 @@
     {
       "path": "res://assets/models/bosses/boss_mind_base.glb",
       "recipe": "tools/blender/bosses/mind_body.py",
-      "tris": 5916,
-      "verts": 13410,
+      "tris": 6348,
+      "verts": 14338,
       "draws": 27,
       "manifold": 1.0,
       "reference": "NB3 PR-01 boss_mind_base_ref.png"
@@ -40,8 +40,8 @@
     {
       "path": "res://assets/models/bosses/mind_hand.glb",
       "recipe": "tools/blender/bosses/mind_hand.py",
-      "tris": 3460,
-      "verts": 5970,
+      "tris": 3872,
+      "verts": 4624,
       "draws": 3,
       "manifold": 1.0,
       "reference": "NB3 PR-01 mind_hand_ref.png"

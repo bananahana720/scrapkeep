@@ -169,8 +169,9 @@ def materials():
             bsdf.inputs["Coat Weight"].default_value = 1.0
             bsdf.inputs["Coat Roughness"].default_value = .06
         elif name == "signal_surface":
-            mat.node_tree.links.new(vc.outputs["Color"], bsdf.inputs["Emission Color"])
-            bsdf.inputs["Emission Strength"].default_value = .45
+            # Base signal_surface drives carved #9DFF3C ancient-green optical runes; kit switches to neutral before kit export!
+            bsdf.inputs["Emission Color"].default_value = (0.34, 1.0, 0.045, 1.0)
+            bsdf.inputs["Emission Strength"].default_value = .90
 
 
 def empty(name, at, parent=None):
@@ -511,34 +512,35 @@ def build_mantle_slab(name, points, widths, depths, hinge, pivot, index):
         pos, across, back, w, d = frames[idx]
         return tuple(Vector(pos) + across * (u_frac * w) - back * (d * 0.50 + out_push))
 
-    # Crisp geometric stepped chevron rune circuit matching boss_mind_base_ref.png
+    # Crisp architectural stepped diamond/hex glyph circuit matching boss_mind_base_ref.png
     c1 = front_pt(1, 0.0, 0.14)
     c2 = front_pt(2, 0.0, 0.19)
     c3 = front_pt(3, 0.0, 0.19)
     c4 = front_pt(4, 0.0, 0.14)
-    l2 = front_pt(2, -0.22, 0.17)
-    r2 = front_pt(2, 0.22, 0.17)
-    l3 = front_pt(3, -0.16, 0.17)
-    r3 = front_pt(3, 0.16, 0.17)
-    l1 = front_pt(1, -0.15, 0.13)
-    r1 = front_pt(1, 0.15, 0.13)
+    l2 = front_pt(2, -0.21, 0.18)
+    r2 = front_pt(2, 0.21, 0.18)
+    l3 = front_pt(3, -0.17, 0.18)
+    r3 = front_pt(3, 0.17, 0.18)
+    l1 = front_pt(1, -0.13, 0.13)
+    r1 = front_pt(1, 0.13, 0.13)
 
-    # Dark recessed stone flute channels framing the glowing ancient-green rune circuit (in ancient_enamel -> 0 extra draws!)
-    for pa, pb in ((c1, c2), (c2, c3), (c3, c4), (c2, l3), (c2, r3), (l1, l2), (r1, r2)):
+    # Dark recessed stone flute channels framing a clean symmetrical Old Works hex-diamond glyph
+    flute_segs = (
+        (c1, l2), (l2, l3), (l3, c4),
+        (c1, r2), (r2, r3), (r3, c4),
+        (c1, c2), (c3, c4), (l2, r2),
+    )
+    for pa, pb in flute_segs:
         m.strut(pa, pb, 0.15, 0.07, slot="ancient_enamel", tint="flute")
-    # Crisp glowing #9DFF3C ancient-green optical rune conduits seated cleanly in the carved flutes!
+    # Crisp glowing #9DFF3C ancient-green architectural hex-diamond optical circuit!
     _, _, back_m, _, _ = frames[2]
     off = -back_m * 0.032
-    for pa, pb in ((c1, c2), (c2, c3), (c3, c4), (c2, l3), (c2, r3)):
-        m.strut(tuple(Vector(pa) + off), tuple(Vector(pb) + off), 0.058, 0.048,
+    for pa, pb in flute_segs:
+        m.strut(tuple(Vector(pa) + off), tuple(Vector(pb) + off), 0.056, 0.048,
                 slot="signal_surface", tint="ancient")
-    # Subtle stepped outer chevron hairline branch
-    side_u = -1 if index % 2 == 0 else 1
-    p_br0 = front_pt(1, side_u * 0.15, 0.155)
-    p_br1 = front_pt(2, side_u * 0.22, 0.195)
-    p_br2 = front_pt(3, side_u * 0.16, 0.195)
-    m.strut(p_br0, p_br1, 0.052, 0.044, slot="signal_surface", tint="ancient")
-    m.strut(p_br1, p_br2, 0.052, 0.044, slot="signal_surface", tint="ancient")
+    # Subtle lower anchor glyph bar tying into CrownFrame
+    m.strut(tuple(Vector(l1) + off), tuple(Vector(c1) + off), 0.048, 0.042, slot="signal_surface", tint="ancient")
+    m.strut(tuple(Vector(r1) + off), tuple(Vector(c1) + off), 0.048, 0.042, slot="signal_surface", tint="ancient")
 
     return m.object((0, 0, 0), hinge)
 
@@ -1323,6 +1325,10 @@ def main():
     args.out_dir.mkdir(parents=True, exist_ok=True)
     export(base_root, args.out_dir / "boss_mind_base.glb", base_rest)
     for obj in common.tree(base_root): obj.name = "BasePreview_" + obj.name
+    # Switch signal_surface emission to soft neutral for kit so OpenLens mint and hazard faces stay hue-accurate
+    sig_bsdf = bpy.data.materials["signal_surface"].node_tree.nodes.get("Principled BSDF")
+    sig_bsdf.inputs["Emission Color"].default_value = (0.72, 0.80, 0.78, 1.0)
+    sig_bsdf.inputs["Emission Strength"].default_value = 0.28
     kit_root = kit()
     polish.bake(kit_root, polish.options())
     kit_rest = rest(kit_root)

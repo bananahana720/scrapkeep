@@ -8,11 +8,13 @@ LensRoot bearing and starts/seeks these clips from counter.gd's real phase age.
 The upper link telescopes slightly in warning to bridge the bent middle link to
 the fixed y=3.4 lens socket. This is visual linkage compensation only.
 
-STRICT OLD WORKS ZERO-BOLT LAW: continuous sculpted bone-and-petrol ceramic
-finger-arm, flared concave lotus pedestal foot, rolled pale bone tulip cuff,
-monolithic optical globe housing with curved ceramic brow visor and swirling
-6-blade shutter iris — zero hinge pins, zero pivot caps, zero bezel rivet dots,
-zero stitched metal seams, zero red trim at rest, 1.0000 watertight manifold.
+STRICT OLD WORKS ZERO-BOLT LAW: sweeping concave bone-ceramic trumpet pedestal
+foot, continuous tapered petrol-teal ceramic finger-arm with pale-bone edge
+moldings and luminous mint carved runes, exposed wide rolled pale-bone tulip
+cuff cradling a crystal-clear optical glass orb, swirling 6-blade luminous
+mint optical iris (in front of SlateTarget/MintTarget so opening the iris
+reveals MintTarget cleanly), flush-sealed side lens pods, zero hinge pins,
+zero pivot caps, zero bezel rivet dots, zero red trim at rest, 1.0000 manifold.
 """
 import argparse
 import hashlib
@@ -35,18 +37,13 @@ import common
 
 PALETTE = {k: tuple(int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)) for k, h in {
     "bone": "d4c7a7",
-    "bone_hi": "e3d8be",
-    "bone_warm": "bfa982",
     "petrol": "38605d",
-    "petrol_hi": "4f807c",
-    "petrol_dk": "233d3b",
     "charcoal": "202725",
-    "ancient": "9dff3c",
     "blue": "3d8bff",
     "hazard": "ff5a3c",
     "mint": "8bf0d3",
     "slate": "617481",
-    "glass": "2b424c",
+    "glass": "b8dcd6",
 }.items()}
 
 CLIPS = {"still_track": 2.0, "quote_warn": 1.4, "exact_strike": 0.2,
@@ -73,11 +70,7 @@ BONES = [
 
 # Exact 2x2 ceramic palette matching tracked mind_hand_M1_M2_cast_atlas.png
 # (0,0)=bone, (1,0)=petrol, (0,1)=charcoal
-BODY_CELLS = {
-    "bone": (0, 0), "bone_hi": (0, 0), "bone_warm": (0, 0),
-    "petrol": (1, 0), "petrol_hi": (1, 0), "petrol_dk": (1, 0),
-    "charcoal": (0, 1),
-}
+BODY_CELLS = {"bone": (0, 0), "petrol": (1, 0), "charcoal": (0, 1)}
 # Exact 2x2 signal palette matching tracked mind_hand_M4_signal_atlas.png
 # Godot (8,72)=blue, (72,72)=hazard, (0,1)=mint, (1,1)=slate
 SIGNAL_CELLS = {"blue": (0, 0), "hazard": (1, 0), "mint": (0, 1), "slate": (1, 1)}
@@ -125,9 +118,9 @@ def signal_atlas():
 def materials():
     result = []
     specs = [
-        ("M1_ancient_enamel__M2_dark_joint", 0.64, 0.14),
-        ("M4_signal_surface", 0.42, 0.15),
-        ("M3_glass", 0.12, 0.10),
+        ("M1_ancient_enamel__M2_dark_joint", 0.62, 0.12),
+        ("M4_signal_surface", 0.38, 0.10),
+        ("M3_glass", 0.08, 0.06),
     ]
     for idx, (name, rough, metal) in enumerate(specs):
         m = bpy.data.materials.new(name)
@@ -142,12 +135,12 @@ def materials():
             m.node_tree.links.new(tex.outputs["Color"], p.inputs["Base Color"])
             if idx == 1:
                 m.node_tree.links.new(tex.outputs["Color"], p.inputs["Emission Color"])
-                p.inputs["Emission Strength"].default_value = 0.35
+                p.inputs["Emission Strength"].default_value = 0.65
         else:
             col = m.node_tree.nodes.new("ShaderNodeVertexColor")
             col.layer_name = "StateColor"
             m.node_tree.links.new(col.outputs["Color"], p.inputs["Base Color"])
-            p.inputs["Alpha"].default_value = 0.30
+            p.inputs["Alpha"].default_value = 0.16
             m.surface_render_method = "BLENDED"
         result.append(m)
     return result
@@ -173,7 +166,7 @@ class Mesh:
     """Builds 1.0000 watertight manifold solid islands bound strictly to single rigid bones."""
 
     def __init__(self):
-        self.islands = []  # (verts, faces, face_tints, bone, slot, smooth)
+        self.islands = []
 
     def add_solid(self, vertices, faces, bone, slot=0, tint="bone", smooth=False, matrix=None, face_tints=None):
         mat = matrix if matrix is not None else Matrix.Identity(4)
@@ -184,7 +177,6 @@ class Mesh:
 
     def loft(self, rings, n, bone, tint="bone", slot=0, matrix=None, phase=0.0,
              smooth=False, color_fn=None, cap_bot_tint=None, cap_top_tint=None):
-        """Closed cylindrical loft along Z with optional per-ring/sector ceramic coloring."""
         verts = [
             (r * math.cos(phase + i * math.tau / n),
              r * math.sin(phase + i * math.tau / n), z)
@@ -199,29 +191,8 @@ class Mesh:
                 ftints.append(color_fn(j, i) if color_fn else tint)
         self.add_solid(verts, faces, bone, slot, tint, smooth, matrix, face_tints=ftints)
 
-    def lathe_z(self, profile, n, bone, slot=0, tint="bone", phase=0.0, smooth=False, color_fn=None, matrix=None):
-        """Closed toroidal/annular lathe profile [(r, z), ...] revolved around Z."""
-        m = len(profile)
-        verts = [
-            (r * math.cos(phase + i * math.tau / n),
-             r * math.sin(phase + i * math.tau / n), z)
-            for i in range(n) for r, z in profile
-        ]
-        faces, ftints = [], []
-        for i in range(n):
-            ni = (i + 1) % n
-            for j in range(m):
-                nj = (j + 1) % m
-                faces.append((i * m + j, ni * m + j, ni * m + nj, i * m + nj))
-                ftints.append(color_fn(j, i) if color_fn else tint)
-        self.add_solid(verts, faces, bone, slot, tint, smooth, matrix, face_tints=ftints)
-
     def ring_y(self, center, profile_ry, n, bone, slot=0, tint="charcoal",
                phase=0.0, smooth=False, color_fn=None):
-        """Closed beveled ring around the forward Y axis at center=(cx, cy, cz).
-
-        profile_ry is a closed loop of (radius, dy) pairs around the ring cross-section.
-        """
         cx, cy, cz = center
         m = len(profile_ry)
         verts = [
@@ -240,7 +211,6 @@ class Mesh:
         self.add_solid(verts, faces, bone, slot, tint, smooth, face_tints=ftints)
 
     def disc_y(self, center, radius, depth, n, bone, slot=1, tint="slate"):
-        """Closed 3D beveled optical disc facing +Y (1.0000 manifold, zero open edges)."""
         cx, cy, cz = center
         r_bev = radius * 0.92
         rings = [
@@ -261,7 +231,6 @@ class Mesh:
         self.add_solid(verts, faces, bone, slot, tint, smooth=False)
 
     def sphere(self, center, radius, n, lat, bone, slot=2, tint="glass"):
-        """Closed UV sphere with exact ±radius vertices along X, Y, Z when n%4==0 and lat%2==0."""
         cx, cy, cz = center
         verts = [(cx, cy, cz + radius)]
         verts += [
@@ -281,7 +250,6 @@ class Mesh:
         self.add_solid(verts, faces, bone, slot, tint, smooth=True)
 
     def plate_y(self, outline_xz, y_center, depth, bone, slot=0, tint="bone", color_fn=None):
-        """Extruded closed plate in XZ thickness along Y."""
         n = len(outline_xz)
         area = sum(outline_xz[i][0] * outline_xz[(i + 1) % n][1]
                    - outline_xz[i][1] * outline_xz[(i + 1) % n][0] for i in range(n))
@@ -294,18 +262,7 @@ class Mesh:
             ftints.append(color_fn("side") if color_fn else tint)
         self.add_solid(verts, faces, bone, slot, tint, smooth=False, face_tints=ftints)
 
-    def box(self, center, size, bone, slot=0, tint="bone", rot=(0, 0, 0), face_tints=None):
-        hx, hy, hz = size[0] * 0.5, size[1] * 0.5, size[2] * 0.5
-        raw = [
-            (-hx, -hy, -hz), (hx, -hy, -hz), (hx, hy, -hz), (-hx, hy, -hz),
-            (-hx, -hy, hz), (hx, -hy, hz), (hx, hy, hz), (-hx, hy, hz),
-        ]
-        faces = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
-        mat = Matrix.Translation(center) @ Matrix.Rotation(rot[2], 4, "Z") @ Matrix.Rotation(rot[1], 4, "Y") @ Matrix.Rotation(rot[0], 4, "X")
-        self.add_solid(raw, faces, bone, slot, tint, smooth=False, matrix=mat, face_tints=face_tints)
-
-    def swept_arch(self, stations, sec, bone, slot=0, tint="bone", color_fn=None, cap_tint="bone_warm"):
-        """Closed swept polygonal tube along 3D stations [(pos, side_dir, up_dir, w, h), ...]."""
+    def swept_arch(self, stations, sec, bone, slot=0, tint="bone", color_fn=None, cap_tint="petrol"):
         m = len(sec)
         verts = []
         for pos, side, up, w, h in stations:
@@ -407,269 +364,253 @@ def rig():
 def geometry():
     m = Mesh()
 
-    # --- 1. Flared Concave Lotus Ceramic Pedestal Foot (exact z in [-1.80, -1.30], exact X diam 2.2000) ---
-    # 16 segments, phase=0 ensures exact vertices at x = ±1.1000!
+    # --- 1. Sweeping Concave Bone Trumpet Pedestal Foot (exact z in [-1.80, -1.30], exact X diam 2.2000) ---
+    # 16 segments, phase=0 ensures exact vertices at x = ±1.1000! Smooth hyperbolic trumpet flare matching NB3 ref.
     foot_rings = [
-        (-1.80, 1.03),
-        (-1.76, 1.10),
-        (-1.70, 1.10),
-        (-1.66, 0.96),
-        (-1.62, 0.87),
-        (-1.55, 0.72),
-        (-1.46, 0.52),
-        (-1.38, 0.37),
-        (-1.34, 0.35),
-        (-1.30, 0.30),
+        (-1.80, 1.04),
+        (-1.76, 1.10),   # exact outer plinth edge (2.2000 diameter)
+        (-1.72, 1.09),
+        (-1.69, 0.99),   # crisp petrol rim groove right above the plinth foot
+        (-1.65, 0.88),
+        (-1.58, 0.68),   # graceful concave bone trumpet sweep
+        (-1.49, 0.48),
+        (-1.39, 0.33),
+        (-1.33, 0.28),   # smooth flared socket collar into Segment0
+        (-1.30, 0.25),
     ]
     def foot_col(j, i):
         if j in (0, 1):
-            return "bone_hi" if i % 2 == 0 else "bone"
-        if j in (2, 3):
-            return "petrol_dk" if i % 2 == 0 else "petrol"
-        if j in (4, 5, 6):
-            return "bone_hi" if i % 2 == 0 else "bone_warm"
-        return "petrol" if j == 7 else "petrol_hi"
-    m.loft(foot_rings, 16, "Foot", slot=0, color_fn=foot_col, cap_bot_tint="charcoal", cap_top_tint="petrol_dk")
-    # 8 carved monolithic ceramic buttress flutes tapering smoothly up the pedestal bell (r <= 1.02, z in [-1.74..-1.34])
-    for k in range(8):
-        a = k * math.tau / 8.0 + math.pi / 8.0
-        ca, sa = math.cos(a), math.sin(a)
-        side = (-sa, ca, 0.0)
-        up = (ca, sa, 0.0)
-        st = [
-            ((0.92 * ca, 0.92 * sa, -1.72), side, up, 0.14, 0.09),
-            ((0.72 * ca, 0.72 * sa, -1.56), side, up, 0.12, 0.08),
-            ((0.41 * ca, 0.41 * sa, -1.36), side, up, 0.08, 0.06),
-        ]
-        sec_f = [(-0.5, -0.5), (0.5, -0.5), (0.35, 0.5), (-0.35, 0.5)]
-        m.swept_arch(st, sec_f, "Foot", slot=0,
-                     color_fn=lambda j, idx: "bone_hi" if idx == 2 else "petrol_dk",
-                     cap_tint="petrol_dk")
+            return "petrol"
+        if j == 2:
+            return "charcoal"
+        if j in (7, 8):
+            return "petrol"
+        return "bone"
+    m.loft(foot_rings, 16, "Foot", slot=0, smooth=True, color_fn=foot_col,
+           cap_bot_tint="charcoal", cap_top_tint="petrol")
+    # Subtle luminous mint recessed pedestal base ring inlay right above the petrol plinth (NB3 detail!)
+    m.loft([(-1.695, 0.985), (-1.682, 0.992), (-1.668, 0.960)], 16, "Foot", slot=1, tint="mint",
+           cap_bot_tint="mint", cap_top_tint="mint")
 
-    # --- 2. Continuous Tapered Carved Ceramic Finger-Arm (Segment0, Segment1, Segment2) — ZERO PINS! ---
+    # --- 2. Organic Tapered Petrol-Teal Ceramic Stalk (Segment0..2) — ZERO HINGE PINS! ---
+    # Predominantly rich petrol-teal ceramic matching mind_hand_ref.png with smooth bone-trimmed
+    # contoured porcelain knuckles, curved pale-bone side edge moldings, and luminous mint rune flutes.
     seg_specs = [
-        ("Segment0", -1.30, 0.255, 0.215, 0.205, "bone", "petrol", True),
-        ("Segment1", 0.30, 0.205, 0.212, 0.178, "petrol", "bone", True),
-        ("Segment2", 1.90, 0.176, 0.165, 0.158, "bone", "petrol", False),
+        ("Segment0", -1.30, 0.245, 0.210, 0.198, 1.60, True),
+        ("Segment1", 0.30, 0.198, 0.185, 0.172, 1.60, True),
+        ("Segment2", 1.90, 0.172, 0.162, 0.158, 0.46, False),
     ]
-    for idx_s, (name, base, r0, rm, r1, primary, accent, has_top_knuckle) in enumerate(seg_specs):
-        # Tapered sculpted 16-sided ceramic phalanx column with subtle carved waist & stepped bevel ends
-        top_z = base + (1.60 if idx_s < 2 else 0.92)
+    for idx_s, (name, base, r0, rm, r1, span, has_top_knuckle) in enumerate(seg_specs):
+        # 4 mm clearance inside the smooth knuckle cuff guarantees 0 shared seam edges (1.0000 manifold!)
+        top_z = base + span - (0.004 if has_top_knuckle else 0.0)
         mid_z = (base + top_z) * 0.5
         rings = [
-            (base, r0 * 0.88),
+            (base, r0 * 0.90),
             (base + 0.06, r0),
-            (base + 0.24, r0 * 0.96),
+            (base + span * 0.25, r0 * 0.95),
             (mid_z, rm),
-            (top_z - 0.22, r1 * 1.03),
+            (top_z - span * 0.25, r1 * 1.03),
             (top_z - 0.05, r1),
-            (top_z, r1 * 0.86),
+            (top_z, r1 * 0.90),
         ]
-        def seg_col(j, i, p=primary, ac=accent):
-            # Front (+Y, i around 4), rear (-Y, i around 12), sides (±X, i around 0, 8)
-            is_side = i in (0, 7, 8, 15)
-            is_rear = i in (11, 12)
+        def seg_col(j, i):
+            # Subtle bone-ceramic side fillets on ±X, deep petrol main shaft front & rear
+            if i in (0, 6):
+                return "bone"
             if j in (0, 5):
-                return "bone_hi" if p == "petrol" else "petrol_hi"
-            if is_side:
-                return "petrol_dk" if p == "bone" else "bone_warm"
-            if is_rear:
-                return "bone_warm" if p == "bone" else "petrol_dk"
-            return "bone_hi" if (p == "bone" and j == 2) else (p + "_hi" if (p == "petrol" and j == 2) else p)
-        m.loft(rings, 12, name, slot=0, phase=math.pi / 12.0, color_fn=seg_col,
+                return "bone"
+            return "petrol"
+        m.loft(rings, 12, name, slot=0, phase=math.pi / 12.0, smooth=True, color_fn=seg_col,
                cap_bot_tint="charcoal", cap_top_tint="charcoal")
 
-        # Sculpted smooth porcelain knuckle collar seamlessly bridging Segment0->1 and Segment1->2 (ZERO pins!)
+        # Smooth contoured bone-and-petrol ceramic knuckle cuff bridging Segment0->1 and Segment1->2 (ZERO pins!)
         if has_top_knuckle:
             kz = base + 1.60
-            kr = r1 + 0.022
+            kr = r1 + 0.028
             kn_rings = [
-                (kz - 0.13, r1 * 0.92),
-                (kz - 0.06, kr),
-                (kz, kr + 0.012),
-                (kz + 0.06, kr),
-                (kz + 0.13, r1 * 0.90),
+                (kz - 0.14, r1 * 0.94),
+                (kz - 0.07, kr),
+                (kz, kr + 0.015),
+                (kz + 0.07, kr),
+                (kz + 0.14, r1 * 0.92),
             ]
-            m.loft(kn_rings, 12, "Segment%d" % (idx_s + 1), slot=0, phase=math.pi / 12.0,
-                   color_fn=lambda j, i: "bone_hi" if j == 2 else ("petrol_dk" if j in (0, 3) else "petrol"),
-                   cap_bot_tint="petrol_dk", cap_top_tint="petrol_dk")
+            m.loft(kn_rings, 12, "Segment%d" % (idx_s + 1), slot=0, phase=math.pi / 12.0, smooth=True,
+                   color_fn=lambda j, i: "bone" if j in (1, 2) else "petrol",
+                   cap_bot_tint="petrol", cap_top_tint="petrol")
 
-        # Sculpted vertical ceramic side ridge flutes (±X) — pure carved relief, zero rivets/pins!
-        span_lo = base + 0.18
-        span_hi = top_z - 0.18
-        for side_x in (-1.0, 1.0):
-            r_mid_x = rm + 0.012
-            m.box((side_x * r_mid_x, 0.0, (span_lo + span_hi) * 0.5),
-                  (0.036, 0.064, span_hi - span_lo), name, slot=0,
-                  tint="petrol_hi" if primary == "bone" else "bone_warm")
+        # Sweeping carved pale-bone ceramic side ribs + luminous mint vertical rune veins front & rear (NB3 match!)
+        if span > 0.7:
+            z0, z1 = base + 0.18, top_z - 0.18
+            zm = (z0 + z1) * 0.5
+            sec_rib = [(-0.5, -0.5), (0.5, -0.5), (0.35, 0.5), (-0.35, 0.5)]
+            for sx in (-1.0, 1.0):
+                st_rib = [
+                    ((sx * (r0 * 0.94), 0.0, z0), (0.0, 1.0, 0.0), (sx, 0.0, 0.0), 0.075, 0.045),
+                    ((sx * (rm + 0.018), 0.0, zm), (0.0, 1.0, 0.0), (sx, 0.0, 0.0), 0.090, 0.055),
+                    ((sx * (r1 * 0.94), 0.0, z1), (0.0, 1.0, 0.0), (sx, 0.0, 0.0), 0.070, 0.042),
+                ]
+                m.swept_arch(st_rib, sec_rib, name, slot=0, tint="bone", cap_tint="petrol")
+            # Carved dark recessed flute + crisp glowing mint rune line on FRONT (+Y) and REAR (-Y)
+            for sy in (1.0, -1.0):
+                st_fl = [
+                    ((0.0, sy * (r0 * 0.95), z0), (1.0, 0.0, 0.0), (0.0, sy, 0.0), 0.055, 0.025),
+                    ((0.0, sy * (rm + 0.008), zm), (1.0, 0.0, 0.0), (0.0, sy, 0.0), 0.062, 0.028),
+                    ((0.0, sy * (r1 * 0.95), z1), (1.0, 0.0, 0.0), (0.0, sy, 0.0), 0.052, 0.025),
+                ]
+                m.swept_arch(st_fl, sec_rib, name, slot=0, tint="charcoal", cap_tint="charcoal")
+                st_mn = [
+                    ((0.0, sy * (r0 * 0.97 + 0.008), z0 + 0.05), (1.0, 0.0, 0.0), (0.0, sy, 0.0), 0.024, 0.018),
+                    ((0.0, sy * (rm + 0.022), zm), (1.0, 0.0, 0.0), (0.0, sy, 0.0), 0.028, 0.020),
+                    ((0.0, sy * (r1 * 0.97 + 0.008), z1 - 0.05), (1.0, 0.0, 0.0), (0.0, sy, 0.0), 0.022, 0.018),
+                ]
+                m.swept_arch(st_mn, sec_rib, name, slot=1, tint="mint", cap_tint="mint")
 
-        # Rear recessed carved dark ceramic spine flute + subtle luminous optical rune line (M4 mint, non-blue!)
-        r_rear = -(rm + 0.008)
-        m.box((0.0, r_rear, (span_lo + span_hi) * 0.5),
-              (0.056, 0.026, span_hi - span_lo), name, slot=0, tint="charcoal")
-        m.box((0.0, r_rear - 0.013, (span_lo + span_hi) * 0.5),
-              (0.020, 0.012, (span_hi - span_lo) * 0.86), name, slot=1, tint="mint")
-
-        # Front crisp blue luminous plating inlay channel (triggers _skin_rim_mask on M4!)
-        r_front = rm + 0.014
-        m.box((0.0, r_front, (span_lo + span_hi) * 0.5),
-              (0.030, 0.016, span_hi - span_lo), name, slot=1, tint="blue")
-
-    # --- 3. Rolled Pale Bone Flared Ceramic Tulip Cuff (top of Segment2, z = 2.58..3.06) ---
+    # --- 3. EXPOSED Wide Rolled Pale-Bone Tulip Cuff (Segment2, z = 2.24..2.76, BELOW MainLens z >= 2.70!) ---
+    # Sits cleanly beneath the spherical crystal orb (r=0.70 centered at z=3.4 -> bottom at z=2.70) so the wide
+    # pale-bone rolled ceramic tulip collar cradles the globe unmistakably from ALL 4 angles!
     cuff_rings = [
-        (2.58, 0.165),
-        (2.65, 0.245),
-        (2.74, 0.325),
-        (2.85, 0.405),
-        (2.94, 0.430),
-        (3.01, 0.405),
-        (3.05, 0.335),
-        (3.08, 0.255),
+        (2.24, 0.165),   # sleek neck base
+        (2.30, 0.210),   # recessed petrol under-band
+        (2.37, 0.285),   # sweeping tulip flare start
+        (2.47, 0.385),   # wide pale-bone rolled tulip shoulder
+        (2.56, 0.445),   # full sculptural rolled bone rim crest!
+        (2.64, 0.435),   # smooth rolled upper lip
+        (2.70, 0.365),   # tucked inner cradle seat meeting orb underside
+        (2.75, 0.275),
     ]
     def cuff_col(j, i):
         if j == 0:
-            return "petrol_dk"
-        if j == 1:
-            return "petrol_hi"
-        if j in (2, 3, 4):
-            return "bone_hi" if i % 2 == 0 else "bone"
-        if j == 5:
-            return "bone_warm"
-        return "bone"
-    m.loft(cuff_rings, 12, "Segment2", slot=0, phase=math.pi / 12.0,
-           color_fn=cuff_col, cap_bot_tint="petrol_dk", cap_top_tint="charcoal")
-
-    # --- 4. Monumental Optical Ceramic Globe Housing & Sweeping Bone Brow Visor (LensRoot) ---
-    # Closed thick petrol-teal ceramic spherical cowl cradling MainLens from behind (y in [-0.74..+0.34])
-    cowl_prof = [
-        (0.14, -0.74),   # 0: rear crown apex outer
-        (0.46, -0.60),   # 1: rear shoulder outer
-        (0.73, -0.08),   # 2: main optical drum equator
-        (0.71, 0.24),    # 3: front housing lip outer
-        (0.66, 0.34),    # 4: front bevel tip
-        (0.56, 0.34),    # 5: front housing inner rim
-        (0.58, 0.05),    # 6: inner hollow wall
-        (0.40, -0.50),   # 7: inner rear curve
-        (0.14, -0.60),   # 8: inner rear apex
-    ]
-    def cowl_col(j, i):
-        if j in (2, 3):
-            return "petrol_hi" if i % 2 == 0 else "petrol"
-        if j == 4:
-            return "bone_warm"
-        if j in (0, 1):
-            return "petrol_dk" if i % 2 == 0 else "petrol"
-        if j >= 5:
+            return "petrol"
+        if j == 6:
             return "charcoal"
-        return "petrol"
-    m.ring_y((0.0, 0.0, 3.4), cowl_prof, 12, "LensRoot", slot=0, color_fn=cowl_col)
-    # Closed rear ceramic medallion cap plugging the rear r=0.14 hole + proud concentric #9DFF3C optical rune ring!
-    m.disc_y((0.0, -0.71, 3.4), 0.21, 0.08, 12, "LensRoot", slot=0, tint="bone_hi")
-    m.ring_y((0.0, -0.682, 3.4),
-             [(0.28, -0.024), (0.38, -0.024), (0.38, 0.024), (0.28, 0.024)],
-             12, "LensRoot", slot=0, tint="charcoal")
-    m.ring_y((0.0, -0.706, 3.4),
-             [(0.31, -0.012), (0.35, -0.012), (0.35, 0.012), (0.31, 0.012)],
-             12, "LensRoot", slot=1, tint="mint")
+        return "bone"
+    m.loft(cuff_rings, 12, "Segment2", slot=0, phase=math.pi / 12.0, smooth=True,
+           color_fn=cuff_col, cap_bot_tint="petrol", cap_top_tint="charcoal")
+    # Subtle thin recessed blue plating hairline ring tucked beneath the tulip cuff (drives _skin_rim_mask cleanly!)
+    m.loft([(2.285, 0.214), (2.305, 0.222), (2.322, 0.214)], 12, "Segment2", slot=1, tint="blue",
+           cap_bot_tint="blue", cap_top_tint="blue")
 
-    # Sweeping Continuous Carved Pale-Bone Ceramic Brow Visor arching over the optical drum!
-    brow_angles = [math.radians(a) for a in (-78, -56, -32, -12, 0, 12, 32, 56, 78)]
+    # --- 4. Nested Internal Petrol Optical Cradle & Sweeping Bone Brow Visor (LensRoot) ---
+    # Nested strictly inside r <= 0.64 so the translucent MainLens crystal globe (r=0.70) frames the front/sides!
+    cowl_prof = [
+        (0.14, -0.63),   # 0: rear crown apex (nested inside r=0.70 orb)
+        (0.42, -0.51),   # 1: smooth rear hemisphere curve
+        (0.62, -0.14),   # 2: optical equator strictly inside r=0.70 crystal sphere!
+        (0.63, 0.16),    # 3: front cradle shoulder
+        (0.59, 0.29),    # 4: front inner bezel lip
+        (0.49, 0.29),    # 5: inner optical chamber rim
+        (0.49, -0.05),   # 6: inner optical chamber wall
+        (0.32, -0.44),   # 7: inner rear chamber wall
+        (0.14, -0.52),   # 8: inner rear apex
+    ]
+    m.ring_y((0.0, 0.0, 3.4), cowl_prof, 12, "LensRoot", slot=0, smooth=True,
+             color_fn=lambda j, i: "bone" if j == 4 else ("charcoal" if j >= 5 else "petrol"))
+    # Closed rear sculpted ceramic medallion + luminous mint concentric rune ring on back of optical core!
+    m.disc_y((0.0, -0.60, 3.4), 0.20, 0.07, 12, "LensRoot", slot=0, tint="petrol")
+    m.ring_y((0.0, -0.575, 3.4),
+             [(0.24, -0.022), (0.35, -0.022), (0.35, 0.022), (0.24, 0.022)],
+             12, "LensRoot", slot=0, tint="charcoal")
+    m.ring_y((0.0, -0.598, 3.4),
+             [(0.275, -0.012), (0.320, -0.012), (0.320, 0.012), (0.275, 0.012)],
+             12, "LensRoot", slot=1, tint="mint")
+    # Pale bone upper ceramic crown arch cap hugging the top rear of the globe (NB3 sculpted bonnet!)
+    brow_angles = [math.radians(a) for a in (-74, -52, -28, -10, 0, 10, 28, 52, 74)]
     brow_stations = []
     for a in brow_angles:
         ca, sa = math.cos(a), math.sin(a)
-        rad = 0.78 + 0.17 * abs(sa)  # flares gracefully outward over SideLensL/R!
+        rad = 0.72 + 0.12 * abs(sa)
         px = rad * sa
-        pz = 3.42 + (0.76 - 0.10 * abs(sa)) * ca
-        py = 0.24 + 0.16 * abs(sa)
-        # Normal outward in XZ plane
-        up = (sa, 0.0, ca)
-        side = (0.0, 1.0, 0.0)
-        w_y = 0.34 - 0.08 * abs(sa)
-        h_r = 0.16 - 0.04 * abs(sa)
-        brow_stations.append(((px, py, pz), side, up, w_y, h_r))
-    sec_brow = [
-        (-0.46, -0.50), (0.42, -0.50), (0.50, -0.10), (0.34, 0.50),
-        (-0.34, 0.50), (-0.50, -0.10),
-    ]
-    def brow_col(j, k):
-        if k == 3:
-            return "bone_hi"
-        if k in (2, 4):
-            return "bone"
-        if k == 0:
-            return "petrol_dk"
-        return "bone_warm"
-    m.swept_arch(brow_stations, sec_brow, "LensRoot", slot=0, color_fn=brow_col, cap_tint="petrol_dk")
-
-    # Crisp thin blue luminous plating veins tracing the swept brow edges (M4 rim mask!)
+        pz = 3.41 + (0.72 - 0.08 * abs(sa)) * ca
+        py = 0.08 + 0.14 * abs(sa)
+        brow_stations.append(((px, py, pz), (0.0, 1.0, 0.0), (sa, 0.0, ca), 0.36 - 0.06 * abs(sa), 0.13 - 0.02 * abs(sa)))
+    sec_brow = [(-0.48, -0.50), (0.45, -0.50), (0.50, -0.05), (0.32, 0.50), (-0.32, 0.50), (-0.50, -0.05)]
+    m.swept_arch(brow_stations, sec_brow, "LensRoot", slot=0,
+                 color_fn=lambda j, k: "petrol" if k == 0 else "bone", cap_tint="petrol")
+    # Ultra-sleek thin recessed blue plating hairline tracing brow outer rim (refined, zero chunky blue slabs!)
     for side_s in (-1.0, 1.0):
         vein_st = []
-        for deg in (14, 34, 54, 72):
+        for deg in (16, 38, 60):
             a = math.radians(side_s * deg)
             ca, sa = math.cos(a), math.sin(a)
-            rad = 0.78 + 0.17 * abs(sa)
+            rad = 0.72 + 0.12 * abs(sa)
             px = rad * sa
-            pz = 3.42 + (0.76 - 0.10 * abs(sa)) * ca
-            py = 0.24 + 0.16 * abs(sa) + (0.34 - 0.08 * abs(sa)) * 0.49
-            vein_st.append(((px, py, pz), (0.0, 1.0, 0.0), (sa, 0.0, ca), 0.022, 0.022))
-        sec_v = [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)]
-        m.swept_arch(vein_st, sec_v, "LensRoot", slot=1, tint="blue", cap_tint="blue")
+            pz = 3.41 + (0.72 - 0.08 * abs(sa)) * ca
+            py = 0.08 + 0.14 * abs(sa) + (0.36 - 0.06 * abs(sa)) * 0.49
+            vein_st.append(((px, py, pz), (0.0, 1.0, 0.0), (sa, 0.0, ca), 0.014, 0.014))
+        m.swept_arch(vein_st, [(-0.5, -0.5), (0.5, -0.5), (0.5, 0.5), (-0.5, 0.5)],
+                     "LensRoot", slot=1, tint="blue", cap_tint="blue")
 
-    # Smooth Tapered Petrol-and-Bone Side Optical Pod Sleeves (LensRoot -> SideLensL/R, zero pins!)
+    # Flush-Sealed Solid Petrol Ceramic Side Pod Arms (LensRoot -> exact SideLensL/R center at y=-0.20, ZERO sky gaps!)
     for side_s in (-1.0, 1.0):
         st_pod = [
-            ((side_s * 0.48, -0.14, 3.24), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), 0.28, 0.28),
-            ((side_s * 0.70, -0.20, 3.20), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), 0.34, 0.34),
-            ((side_s * 0.77, -0.22, 3.20), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), 0.26, 0.26),
+            ((side_s * 0.40, -0.18, 3.24), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), 0.30, 0.30),
+            ((side_s * 0.62, -0.20, 3.20), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), 0.34, 0.34),
+            ((side_s * 0.75, -0.20, 3.20), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0), 0.30, 0.30),
         ]
         oct_sec = [(0.5 * math.cos(k * math.tau / 8.0), 0.5 * math.sin(k * math.tau / 8.0)) for k in range(8)]
         m.swept_arch(st_pod, oct_sec, "LensRoot", slot=0,
-                     color_fn=lambda j, k: "bone_warm" if k in (1, 2) else "petrol",
-                     cap_tint="petrol_dk")
+                     color_fn=lambda j, k: "bone" if k in (1, 2) else "petrol", cap_tint="petrol")
 
-    # --- 5. Multi-Stage Optical Shutter Bezel & Swirling 6-Blade Ceramic Iris (ZERO rivet dots!) ---
-    # LensShutter stepped chamfered front bezel (y = 0.38..0.485, r_in=0.45, r_out=0.69)
+    # --- 5. Luminous Swirling 6-Blade Optical Spiral Iris + Aperture Bezel (UNOCCLUDED AT REST!) ---
+    # LensShutter sculpted tapered petrol+bone front optical aperture bezel (y = 0.30..0.44, r_in=0.44, r_out=0.61)
     shutter_prof = [
-        (0.45, 0.38), (0.68, 0.38), (0.69, 0.43),
-        (0.58, 0.485), (0.46, 0.475),
+        (0.43, 0.30), (0.60, 0.30), (0.61, 0.37),
+        (0.53, 0.44), (0.44, 0.43),
     ]
-    m.ring_y((0.0, 0.0, 3.4), shutter_prof, 12, "LensShutter", slot=0,
-             color_fn=lambda j, i: "petrol_hi" if j == 1 else ("bone_warm" if j == 2 else "charcoal"))
+    m.ring_y((0.0, 0.0, 3.4), shutter_prof, 12, "LensShutter", slot=0, smooth=True,
+             color_fn=lambda j, i: "bone" if j == 2 else ("petrol" if j == 1 else "charcoal"))
 
     # HazardFace closed watertight hazard-stripe ring (scaled 0.001 at rest -> zero red trim at rest!)
-    haz_prof = [(0.475, 0.472), (0.650, 0.472), (0.650, 0.492), (0.475, 0.492)]
+    haz_prof = [(0.455, 0.435), (0.590, 0.435), (0.590, 0.455), (0.455, 0.455)]
     m.ring_y((0.0, 0.0, 3.4), haz_prof, 12, "HazardFace", slot=1, tint="hazard")
 
-    # 6 Curved Overlapping Swirling Ceramic Iris Blades (Iris0..5, closed watertight wedges!)
+    # SlateTarget & MintTarget placed BEHIND Iris0..5 (y = 0.375 / 0.390) so the swirling 6-blade spiral iris
+    # shines unoccluded at rest AND parting Iris0..5 during exact_strike/brace reveals MintTarget cleanly!
+    m.disc_y((0.0, 0.375, 3.4), 0.40, 0.016, 12, "SlateTarget", slot=1, tint="slate")
+    m.disc_y((0.0, 0.395, 3.4), 0.40, 0.016, 12, "MintTarget", slot=1, tint="mint")
+
+    # 6 Swirling Luminous Mint-Green Optical Spiral Iris Blades (Iris0..5 at y = 0.465, IN FRONT of targets!)
+    # Each blade pairs a bright glowing mint turbine petal with a crisp dark ceramic spiral vane edge so all
+    # 6 swirling blades read unmistakably like mind_hand_ref.png's radiant green optical vortex!
     for i in range(6):
         a = i * math.tau / 6.0
-        # Curved crescent aperture blade spanning radius 0.03..0.47
-        pts = [
-            (0.025 * math.cos(a), 3.4 + 0.025 * math.sin(a)),
-            (0.28 * math.cos(a - 0.18), 3.4 + 0.28 * math.sin(a - 0.18)),
-            (0.47 * math.cos(a - 0.10), 3.4 + 0.47 * math.sin(a - 0.10)),
-            (0.47 * math.cos(a + 0.42), 3.4 + 0.47 * math.sin(a + 0.42)),
-            (0.44 * math.cos(a + 0.86), 3.4 + 0.44 * math.sin(a + 0.86)),
-            (0.22 * math.cos(a + 0.55), 3.4 + 0.22 * math.sin(a + 0.55)),
+        # Glowing mint-green curved spiral turbine petal (slot=1, M4 mint!)
+        pts_glow = [
+            (0.065 * math.cos(a + 0.15), 3.4 + 0.065 * math.sin(a + 0.15)),
+            (0.24 * math.cos(a - 0.12), 3.4 + 0.24 * math.sin(a - 0.12)),
+            (0.435 * math.cos(a + 0.04), 3.4 + 0.435 * math.sin(a + 0.04)),
+            (0.435 * math.cos(a + 0.68), 3.4 + 0.435 * math.sin(a + 0.68)),
+            (0.26 * math.cos(a + 0.72), 3.4 + 0.26 * math.sin(a + 0.72)),
+            (0.11 * math.cos(a + 0.65), 3.4 + 0.11 * math.sin(a + 0.65)),
         ]
-        m.plate_y(pts, 0.512, 0.022, "Iris%d" % i, slot=0,
-                  color_fn=lambda f: "petrol_hi" if f == "front" else ("bone_hi" if f == "side" else "charcoal"))
+        m.plate_y(pts_glow, 0.468, 0.020, "Iris%d" % i, slot=1, tint="mint")
+        # Crisp curved charcoal-ceramic spiral separator rib framing the leading edge of each blade (slot=0!)
+        pts_rib = [
+            (0.045 * math.cos(a - 0.02), 3.4 + 0.045 * math.sin(a - 0.02)),
+            (0.25 * math.cos(a - 0.22), 3.4 + 0.25 * math.sin(a - 0.22)),
+            (0.445 * math.cos(a - 0.06), 3.4 + 0.445 * math.sin(a - 0.06)),
+            (0.445 * math.cos(a + 0.05), 3.4 + 0.445 * math.sin(a + 0.05)),
+            (0.24 * math.cos(a - 0.10), 3.4 + 0.24 * math.sin(a - 0.10)),
+            (0.065 * math.cos(a + 0.14), 3.4 + 0.065 * math.sin(a + 0.14)),
+        ]
+        m.plate_y(pts_rib, 0.482, 0.016, "Iris%d" % i, slot=0, tint="charcoal")
 
-    # Watertight 3D Optical Core Targets (SlateTarget & MintTarget -> 0 open boundary edges!)
-    m.disc_y((0.0, 0.555, 3.4), 0.36, 0.014, 12, "SlateTarget", slot=1, tint="slate")
-    m.disc_y((0.0, 0.562, 3.4), 0.36, 0.014, 12, "MintTarget", slot=1, tint="mint")
-
-    # --- 6. Crystal Optical Lenses (EXACT contract diameters: MainLens 1.4, SideLensL/R 0.5) ---
-    # n=16, lat=8 hits exact ±0.7000 on X, Y, Z!
+    # --- 6. Crystal-Clear Optical Lenses (EXACT contract diameters: MainLens 1.4, SideLensL/R 0.5) ---
+    # MainLens r=0.7000 encloses the internal optical cradle (r<=0.63) & swirling green iris cleanly!
     m.sphere((0.0, 0.0, 3.4), 0.7, 16, 8, "MainLens", slot=2, tint="glass")
     for side_s, name in ((-1.0, "SideLensL"), (1.0, "SideLensR")):
-        c = (side_s * 0.75, -0.2, 3.2)
-        # n=12, lat=6 hits exact ±0.2500 on X, Y, Z!
+        c = (side_s * 0.75, -0.20, 3.20)
+        # Exact 0.5000 diameter crystal side orb
         m.sphere(c, 0.25, 12, 6, name, slot=2, tint="glass")
-        # Smooth petrol-and-bone optical collar strictly inside r <= 0.246 (preserves exact 0.5000 diameter!)
-        cup_prof = [(0.175, -0.04), (0.244, -0.04), (0.246, 0.02), (0.220, 0.055), (0.175, 0.050)]
-        m.ring_y((c[0], 0.01, c[2]), cup_prof, 8, name, slot=0,
-                 color_fn=lambda j, i: "bone_warm" if j == 3 else "petrol")
+        # Flush-seated petrol+bone ceramic optical collar centered RIGHT AT c (y=-0.20, ZERO gap!)
+        cup_prof = [
+            (0.155, -0.14), (0.242, -0.10), (0.245, 0.04),
+            (0.220, 0.10), (0.165, 0.09), (0.155, -0.02),
+        ]
+        m.ring_y(c, cup_prof, 12, name, slot=0, smooth=True,
+                 color_fn=lambda j, i: "bone" if j == 3 else ("charcoal" if j >= 4 else "petrol"))
+        # Tiny glowing mint secondary side pupil core nested inside the flush cup (r=0.145)
+        m.disc_y((c[0], c[1] + 0.085, c[2]), 0.14, 0.014, 8, name, slot=1, tint="mint")
     return m
 
 

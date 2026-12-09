@@ -332,15 +332,15 @@ def build_base():
             z_c = 0.62
             r_c = 2.48 + (z_c - (-0.62)) * (3.22 - 2.48) / (1.32 - (-0.62))
             rot = (0.0, -slope_angle, a)
-            # Outer iron bezel housing + recessed dark grille backing (proud of bell cone for crisp reads!)
-            bell.box(M2, (0.26, 1.38, 1.02), loc=((r_c + 0.04) * ca, (r_c + 0.04) * sa, z_c), rot=rot, color=DARK)
-            # 4 crisp horizontal angled exhaust louver slats protruding cleanly across the bezel!
+            # Outer iron bezel housing + recessed dark grille backing (tucked smoothly into bell contour!)
+            bell.box(M2, (0.20, 1.36, 0.98), loc=((r_c - 0.02) * ca, (r_c - 0.02) * sa, z_c), rot=rot, color=DARK)
+            # 4 crisp horizontal angled exhaust louver slats recessed cleanly inside the bezel
             for s in range(4):
                 dz = -0.30 + s * 0.20
-                p_slat = Vector((r_c + 0.16 + dz * math.sin(slope_angle), 0.0, z_c + dz * math.cos(slope_angle)))
-                bell.box(M2, (0.14, 1.18, 0.08),
+                p_slat = Vector((r_c + 0.07 + dz * math.sin(slope_angle), 0.0, z_c + dz * math.cos(slope_angle)))
+                bell.box(M2, (0.11, 1.16, 0.075),
                          loc=(p_slat.x * ca, p_slat.x * sa, p_slat.z),
-                         rot=(0.0, -slope_angle + 0.35, a), color=BRONZE)
+                         rot=(0.0, -slope_angle + 0.32, a), color=BRONZE)
 
         # 3 glass viewport lenses framed in closed M2 bezels at z=-0.95
         for i in range(3):
@@ -450,9 +450,9 @@ def build_base():
         # 6C. Warm Amber Furnace Combustion Crucible Bed inside the open drum base!
         # Closed M1 solid disc with radiant multi-ring amber/gold vertex gradient (ZERO emission!)
         def crucible_col(ring_idx, rz):
-            return [AMBER_HOT, AMBER_HOT, AMBER_MID, AMBER_DEEP, AMBER_RIM, DARK][min(ring_idx, 5)]
+            return ["ffe890", "ffc94a", "ff9824", "e05e18", "b04216", DARK][min(ring_idx, 5)]
         solid_disc(body, [
-            (0.00, 0.80), (0.64, 0.76), (1.20, 0.66), (1.64, 0.54), (1.90, 0.46),
+            (0.00, 0.94), (0.64, 0.88), (1.22, 0.76), (1.66, 0.60), (1.90, 0.48),
             (1.90, -0.25), (0.00, -0.30),
         ], segs=16, slot=M1, color_fn=crucible_col)
         # Dark-iron furnace grate collar & 6 radial refractory ribs framing the glowing crucible
