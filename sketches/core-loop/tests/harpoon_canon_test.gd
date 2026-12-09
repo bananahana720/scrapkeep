@@ -354,22 +354,22 @@ func _smash(name: String) -> void:
 	_source.hold = {"harpoon_held": true}
 	await _sim(0.1)
 	var before := _planar()
-	_source.hold = {"harpoon_held": true, "brake_held": true}
+	_source.hold = {"harpoon_held": true, "winch_held": true}
 	await physics_frame
 	await physics_frame
 	var after := _planar()
-	_check("%s: Ctrl commits the smash and keeps the speed" % name,
+	_check("%s: Z commits the smash and keeps the speed" % name,
 		kit.line_state == Augments.LINE_SMASH and "smash_committed" in _ids() and after >= before - SPEED_SLACK,
 		"states %s, planar %.3f -> %.3f m/s" % [_ids(), before, after])
-	_check("%s: a committed haul cannot haul again" % name, not _player.verb_ready("haul"), "verb_ready(haul) %s mid-haul" % _player.verb_ready("haul"))
+	_check("%s: a committed haul cannot winch again" % name, not _player.verb_ready("winch"), "verb_ready(winch) %s mid-haul" % _player.verb_ready("winch"))
 	_fails.clear()
 	_source.hold = {"harpoon_held": true}
 	await physics_frame
-	_source.hold = {"harpoon_held": true, "brake_held": true}
+	_source.hold = {"harpoon_held": true, "winch_held": true}
 	await physics_frame
 	await physics_frame
-	_check("%s: Ctrl pressed again on a committed haul is refused" % name,
-		_failed("haul", "committed") and kit.hooked and kit.line_state == Augments.LINE_SMASH,
+	_check("%s: Z pressed again on a committed haul is refused" % name,
+		_failed("winch", "committed") and kit.hooked and kit.line_state == Augments.LINE_SMASH,
 		"fails %s, hooked %s, line_state %s" % [_fails, kit.hooked, kit.line_state])
 	if name == "sable":
 		_player.state.boost_cooldown = 5.0
@@ -407,7 +407,7 @@ func _smash(name: String) -> void:
 	_source.press = {"harpoon_pressed": true}
 	await _sim(0.05)
 	_check("%s: a press during the rewind is refused" % name, kit.rewind_left > 0.0 and _failed("harpoon", "rewinding") and not kit.hooked
-		and not _player.verb_ready("harpoon") and not _player.verb_ready("haul"),
+		and not _player.verb_ready("harpoon") and not _player.verb_ready("winch"),
 		"rewind left %.2f s, fails %s, hooked %s" % [kit.rewind_left, _fails, kit.hooked])
 	await _sim(_game.tuning.f("harpoon_rewind") + 0.2)
 	_check("%s: after the rewind the aim state returns" % name, _last_state() in ["locked", "searching"] and kit.rewind_left == 0.0,
@@ -437,7 +437,7 @@ func _fast_commit(name: String) -> void:
 	await physics_frame
 	_source.press = {}
 	var before: float = _player.body().linear_velocity.length()
-	_source.hold = {"harpoon_held": true, "brake_held": true}
+	_source.hold = {"harpoon_held": true, "winch_held": true}
 	await physics_frame
 	await physics_frame
 	var after: float = _player.body().linear_velocity.length()
@@ -575,7 +575,7 @@ func _world_line(name: String) -> void:
 	await _sim(0.3)
 	var held: bool = kit.hooked
 	var rope_before: float = kit.rope
-	_source.hold = {"harpoon_held": true, "brake_held": true}
+	_source.hold = {"harpoon_held": true, "winch_held": true}
 	var slammed := false
 	var slowest := INF
 	for tick in roundi(0.5 * Engine.physics_ticks_per_second):
@@ -666,27 +666,27 @@ func _ready_walk(name: String) -> void:
 	_look(_point(0, 0, 2.2), chaser.global_position)
 	await _sim(0.2)
 	var on_ground: bool = _player.state.grounded
-	var row := [_player.verb_ready("harpoon"), _player.verb_ready("haul"), _player.verb_ready("boost")]
-	_check("%s: ready on the ground with a target" % name, on_ground and row == [true, false, true], "grounded %s, harpoon/haul/boost %s" % [on_ground, row])
+	var row := [_player.verb_ready("harpoon"), _player.verb_ready("winch"), _player.verb_ready("boost")]
+	_check("%s: ready on the ground with a target" % name, on_ground and row == [true, false, true], "grounded %s, harpoon/winch/boost %s" % [on_ground, row])
 	_sky(ground)
 	await _sim(0.1)
-	row = [_player.verb_ready("harpoon"), _player.verb_ready("haul"), _player.verb_ready("boost")]
-	_check("%s: ready on the ground with no aim" % name, row == [false, false, true], "harpoon/haul/boost %s" % [row])
+	row = [_player.verb_ready("harpoon"), _player.verb_ready("winch"), _player.verb_ready("boost")]
+	_check("%s: ready on the ground with no aim" % name, row == [false, false, true], "harpoon/winch/boost %s" % [row])
 
 	var high := _point(0, 0, 8.0)
 	_place(high)
 	_look(high, chaser.global_position)
 	await _sim(0.05)
 	var airborne: bool = not _player.state.grounded
-	row = [_player.verb_ready("harpoon"), _player.verb_ready("haul"), _player.verb_ready("boost")]
-	_check("%s: ready in the air with a target" % name, airborne and row == [true, false, true], "airborne %s, harpoon/haul/boost %s" % [airborne, row])
+	row = [_player.verb_ready("harpoon"), _player.verb_ready("winch"), _player.verb_ready("boost")]
+	_check("%s: ready in the air with a target" % name, airborne and row == [true, false, true], "airborne %s, harpoon/winch/boost %s" % [airborne, row])
 
 	_place(high)
 	_player.grapple_to(chaser.global_position, Vector3.UP, chaser)
 	await _sim(0.05)
-	row = [_player.verb_ready("harpoon"), _player.verb_ready("haul"), _player.verb_ready("boost")]
+	row = [_player.verb_ready("harpoon"), _player.verb_ready("winch"), _player.verb_ready("boost")]
 	_check("%s: ready on a latched body line" % name, kit.on_body and kit.line_state == Augments.LINE_LATCHED and not row[0] and row[1] and row[2],
-		"harpoon/haul/boost %s" % [row])
+		"harpoon/winch/boost %s" % [row])
 	_player.release_grapple()
 
 	_place(high)
@@ -702,8 +702,8 @@ func _ready_walk(name: String) -> void:
 	_place(wall_ball)
 	_player.grapple_to(_wall.global_position + Vector3(0, 0, 0.6), Vector3(0, 0, 1), null)
 	await _sim(0.05)
-	row = [_player.verb_ready("harpoon"), _player.verb_ready("haul"), _player.verb_ready("boost")]
-	_check("%s: ready on a world line" % name, kit.hooked and not kit.on_body and row == [false, true, true], "harpoon/haul/boost %s" % [row])
+	row = [_player.verb_ready("harpoon"), _player.verb_ready("winch"), _player.verb_ready("boost")]
+	_check("%s: ready on a world line" % name, kit.hooked and not kit.on_body and row == [false, true, true], "harpoon/winch/boost %s" % [row])
 	_player.release_grapple()
 	_drop_wall()
 
@@ -711,8 +711,8 @@ func _ready_walk(name: String) -> void:
 	kit.rewind_left = 0.8
 	_look(_point(0, 0, 2.2), chaser.global_position)
 	await _sim(0.05)
-	row = [_player.verb_ready("harpoon"), _player.verb_ready("haul")]
-	_check("%s: not ready in the rewind" % name, row == [false, false], "harpoon/haul %s" % [row])
+	row = [_player.verb_ready("harpoon"), _player.verb_ready("winch")]
+	_check("%s: not ready in the rewind" % name, row == [false, false], "harpoon/winch %s" % [row])
 	kit.rewind_left = 0.0
 
 	_place(high)
@@ -747,14 +747,14 @@ func _ctrl_on_lines(name: String) -> void:
 	_look(high, chaser.global_position)
 	await _sim(0.05)
 	_player.grapple_to(chaser.global_position, Vector3.UP, chaser)
-	_source.hold = {"harpoon_held": true, "brake_held": true}
+	_source.hold = {"harpoon_held": true, "winch_held": true}
 	var braked := false
 	var slammed := false
 	for tick in 20:
 		await physics_frame
 		braked = braked or _player.intent.brake_held
 		slammed = slammed or kit.slamming or kit.plant_time > 0.0
-	_check("%s: Ctrl on a body line neither brakes nor slams" % name, kit.on_body and not braked and not slammed,
+	_check("%s: Z on a body line neither brakes nor slams" % name, kit.on_body and not braked and not slammed,
 		"on body %s, braked %s, slammed %s" % [kit.on_body, braked, slammed])
 	_source.hold = {}
 	_player.release_grapple()
@@ -767,14 +767,14 @@ func _ctrl_on_lines(name: String) -> void:
 	_look(ball, _wall.global_position)
 	await _sim(0.05)
 	_player.grapple_to(_wall.global_position + Vector3(0, 0, 0.6), Vector3(0, 0, 1), null)
-	_source.hold = {"harpoon_held": true, "brake_held": true}
+	_source.hold = {"harpoon_held": true, "winch_held": true}
 	braked = false
 	slammed = false
 	for tick in 20:
 		await physics_frame
 		braked = braked or _player.intent.brake_held
 		slammed = slammed or kit.slamming or kit.plant_time > 0.0
-	_check("%s: Ctrl on a world line neither brakes nor slams" % name, kit.hooked and not kit.on_body and not braked and not slammed,
+	_check("%s: Z on a world line neither brakes nor slams" % name, kit.hooked and not kit.on_body and not braked and not slammed,
 		"hooked %s, braked %s, slammed %s" % [kit.hooked, braked, slammed])
 	_source.hold = {}
 	_player.release_grapple()
@@ -844,7 +844,7 @@ func _rope_anchor() -> void:
 		_look(_point(0, 0, 2.2), _wall.global_position)
 		await _sim(0.1)
 		_player.grapple_to(_wall.global_position + Vector3(0, 0, 0.6), Vector3(0, 0, 1), null)
-		_source.hold = {"harpoon_held": true, "brake_held": true}
+		_source.hold = {"harpoon_held": true, "winch_held": true}
 		await _sim(2.0)
 		var planted: bool = kit.mounted
 		_check("rope anchor knob %s: the Ctrl winch %s" % ["on" if knob_on else "off", "plants the pylon at the wall" if knob_on else "plants nothing"],

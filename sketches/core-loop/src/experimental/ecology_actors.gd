@@ -1,7 +1,7 @@
 extends RefCounted
 
 
-const EnvTags := preload("res://src/experimental/env_tags.gd")
+const EnvTags := preload("res://src/build/env_tags.gd")
 
 signal prop_ruptured(event: Dictionary)
 signal courier_spilled(event: Dictionary)

@@ -1,7 +1,7 @@
 extends Node3D
 
 
-const EnvTags := preload("res://src/experimental/env_tags.gd")
+const EnvTags := preload("res://src/build/env_tags.gd")
 const Ecology := preload("res://src/experimental/ecology_actors.gd")
 const AdversityDirector := preload("res://src/experimental/adversity_director.gd")
 const CampCraftMeshes := preload("res://src/presentation/craft/camp_craft_meshes.gd")

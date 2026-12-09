@@ -90,26 +90,30 @@ func _check_vocabulary() -> void:
 	var names: Array = Triggers.NAMES
 	var unique := {}
 	var icons_missing: Array = []
-	for n in names:
+	for i in names.size():
+		var n: String = names[i]
 		unique[n] = true
-		if not Triggers.icon(n) in Icons.ids():
+		var icon_id := Triggers.icon(n)
+		if i < 12 and not icon_id in Icons.ids():
 			icons_missing.append(n)
-	_report("vocabulary", names.size() == 12 and unique.size() == 12 and icons_missing.is_empty()
+		elif Icons.glyph_of(icon_id) == "":
+			icons_missing.append(n)
+	_report("vocabulary", names.size() == 15 and unique.size() == 15 and icons_missing.is_empty()
 			and Triggers.is_trigger("") and not Triggers.is_trigger("on_sneeze"),
 		"%d kinds %s; missing icons %s; passive allowed, an unknown kind refused" % [names.size(), names, icons_missing])
 
 
-# A resolver that re-posts its own kind and one other: the same kind is refused, the
-# other resolves once, and the pass ends with its guard cleared.
+# A resolver that re-posts its own (part, kind) and one other: the same (part, kind) is refused,
+# the other resolves once, and the pass ends with its guard cleared.
 func _check_guard() -> void:
 	var bus := Triggers.Bus.new()
 	var seen: Array = []
 	var resolver := func(c, _draw: float):
 		seen.append(c.kind)
-		bus.post(Triggers.Commitment.new(c.kind, "again"))
+		bus.post(Triggers.Commitment.new(c.kind, "again", 1.0, Vector3.ZERO, null, 0.0, 0, c.part_id))
 		if c.kind == Triggers.Kind.ON_HIT:
-			bus.post(Triggers.Commitment.new(Triggers.Kind.ON_KILL, "kill"))
-	bus.post(Triggers.Commitment.new(Triggers.Kind.ON_HIT, "root"))
+			bus.post(Triggers.Commitment.new(Triggers.Kind.ON_KILL, "kill", 1.0, Vector3.ZERO, null, 0.0, 0, "guard_kill"))
+	bus.post(Triggers.Commitment.new(Triggers.Kind.ON_HIT, "root", 1.0, Vector3.ZERO, null, 0.0, 0, "guard_hit"))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 1
 	bus.run(resolver, rng)
@@ -118,19 +122,19 @@ func _check_guard() -> void:
 		"resolved %s, refused %d re-posts, guard leaked %s" % [seen, bus.refused, bus.leaked()])
 
 
-# Every consumer posts all twelve kinds: the pass still ends, each kind at most once.
+# Every consumer posts all fifteen kinds: the pass still ends bounded by chain depth and pass event cap.
 func _check_chain_ends() -> void:
 	var bus := Triggers.Bus.new()
 	var count := [0]
 	var resolver := func(_c, _draw: float):
 		count[0] += 1
-		for k in 12:
+		for k in Triggers.NAMES.size():
 			bus.post(Triggers.Commitment.new(k, "storm"))
 	bus.post(Triggers.Commitment.new(Triggers.Kind.ON_SMASH, "root"))
 	var rng := RandomNumberGenerator.new()
 	bus.run(resolver, rng)
-	_report("chains end by construction", count[0] == 12 and bus.max_same_kind == 1 and not bus.leaked(),
-		"a pass where every consumer posts all twelve kinds resolved %d commitments, at most %d of a kind" % [count[0], bus.max_same_kind])
+	_report("chains end by construction", count[0] <= bus.max_events_per_pass and bus.max_depth_seen <= bus.max_chain_depth and not bus.leaked(),
+		"a pass where every consumer posts all %d kinds resolved %d commitments (cap %d), max depth %d (cap %d)" % [Triggers.NAMES.size(), count[0], bus.max_events_per_pass, bus.max_depth_seen, bus.max_chain_depth])
 
 
 func _check_one_draw() -> void:

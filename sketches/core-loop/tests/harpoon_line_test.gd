@@ -321,10 +321,10 @@ func _haul(chaser: Node3D, start: Vector3, hold_ctrl_first := false) -> Dictiona
 	_counts["slammed"] = 0
 	_counts["harpoon_smashed"] = 0
 	_player.grapple_to(chaser.global_position, Vector3.UP, chaser)
-	_source.hold = {"harpoon_held": true, "brake_held": true} if hold_ctrl_first else {"harpoon_held": true}
+	_source.hold = {"harpoon_held": true, "winch_held": true} if hold_ctrl_first else {"harpoon_held": true}
 	await _sim(0.03)
 	var hp_before: float = chaser.hp
-	_source.hold = {"harpoon_held": true, "brake_held": true}
+	_source.hold = {"harpoon_held": true, "winch_held": true}
 	var floor_speed := 0.0
 	var min_speed := INF
 	var slammed_ever := false
@@ -384,33 +384,34 @@ func _smash() -> void:
 	_check("a seated hook fires", kit.hooked and kit.anchor_body == next, "hooked %s on the next chaser %s" % [kit.hooked, kit.anchor_body == next])
 	_player.release_grapple()
 
-	# Ctrl held before the bite has no edge, so no commit; it is still not a brake and not a slam.
+	# Winch held before the bite has no edge, so no commit; it is still not a brake and not a slam.
 	_place(_point(0, 0, 1.4), Vector3(0, 0, -12))
-	_source.hold = {"brake_held": true}
+	_source.hold = {"winch_held": true}
 	await _sim(0.03)
 	_player.grapple_to(next.global_position, Vector3.UP, next)
 	await _sim(0.5)
-	_check("held Ctrl never brakes a body line", kit.line_state == Augments.LINE_LATCHED and _speed() > 11.0,
-		"line state %d (latched %d), speed %.1f after 0.5 s of Ctrl from 12 m/s" % [kit.line_state, Augments.LINE_LATCHED, _speed()])
+	_check("held winch never brakes a body line", kit.line_state == Augments.LINE_LATCHED and _speed() > 11.0,
+		"line state %d (latched %d), speed %.1f after 0.5 s of winch from 12 m/s" % [kit.line_state, Augments.LINE_LATCHED, _speed()])
 	_player.release_grapple()
 	_place(_point(0, 0, 9.0), Vector3(0, 0, -4))
-	_source.hold = {"brake_held": true}
+	_source.hold = {"winch_held": true}
 	await _sim(0.03)
 	_player.grapple_to(next.global_position, Vector3.UP, next)
 	var slammed := false
 	for tick in roundi(0.3 * Engine.physics_ticks_per_second):
 		await physics_frame
 		slammed = slammed or kit.slamming
-	_check("held Ctrl in the air never starts a slam", not slammed, "kit.slamming ever true over 0.3 s on a body line: %s" % slammed)
+	_check("held winch in the air never starts a slam", not slammed, "kit.slamming ever true over 0.3 s on a body line: %s" % slammed)
 	_source.hold = {}
 	_player.release_grapple()
+	await _sim(0.05)
 
 	# Escapes: a jump, a boost or a dash lets a committed haul go, keeping the speed.
 	for escape in ["jump_pressed", "boost_pressed", "movement_pressed"]:
 		_pilot("sable")
 		_place(_point(0, 0, 3.0), Vector3(0, 0, -6))
 		_player.grapple_to(next.global_position, Vector3.UP, next)
-		_source.hold = {"harpoon_held": true, "brake_held": true}
+		_source.hold = {"harpoon_held": true, "winch_held": true}
 		await _sim(0.1)
 		var committed: bool = kit.line_state == Augments.LINE_SMASH
 		var speed_in := _speed()
@@ -432,7 +433,7 @@ func _smash() -> void:
 	wall.global_position = _point(0, -6, 0.0)
 	_place(_point(0, 0, 3.0), Vector3(0, 0, -6))
 	_player.grapple_to(next.global_position, Vector3.UP, next)
-	_source.hold = {"harpoon_held": true, "brake_held": true}
+	_source.hold = {"harpoon_held": true, "winch_held": true}
 	await _sim(0.1)
 	var timed_in: bool = kit.line_state == Augments.LINE_SMASH
 	await _sim(Augments.SMASH_MAX + 0.2)

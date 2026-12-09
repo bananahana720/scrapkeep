@@ -2,14 +2,15 @@ extends SceneTree
 
 
 const T := preload("res://tests/support/t.gd")
-const EnvTags := preload("res://src/experimental/env_tags.gd")
-const PartResource := preload("res://src/experimental/part_resource.gd")
-const JuryRig := preload("res://src/experimental/jury_rig_synergies.gd")
+const EnvTags := preload("res://src/build/env_tags.gd")
+const PartResource := preload("res://src/build/part_resource.gd")
+const JuryRig := preload("res://src/build/jury_rig_synergies.gd")
 const Ecology := preload("res://src/experimental/ecology_actors.gd")
 const AdversityDirector := preload("res://src/experimental/adversity_director.gd")
 const RefurbishedElites := preload("res://src/experimental/refurbished_elites.gd")
 const EncounterEngine := preload("res://src/experimental/encounter_engine.gd")
-const LiveRunBridge := preload("res://src/experimental/live_run_bridge.gd")
+const DynamicSetpieces := preload("res://src/experimental/dynamic_setpieces.gd")
+const LiveRunBridge := preload("res://src/build/live_run_bridge.gd")
 const ExperimentalAudioBank := preload("res://src/presentation/experimental_audio_bank.gd")
 
 const CHUNK_PATH := "res://src/experimental/smelter_crane_chunk.tscn"
@@ -293,7 +294,7 @@ func _test_batch2_parts_and_cross_world_synergies() -> void:
 	t.eq("Combined catalogue loads 14 .tres parts", JuryRig.all_catalogue().size(), 14)
 	t.eq("All 14 .tres PartResources pass validation", JuryRig.validate_all_catalogues(), [])
 
-	var rig_src := FileAccess.get_file_as_string("res://src/experimental/jury_rig_synergies.gd")
+	var rig_src := FileAccess.get_file_as_string("res://src/build/jury_rig_synergies.gd")
 	var pair_re := RegEx.new()
 	var hardcoded_pair_hits: Array[String] = []
 	for p in JuryRig.all_catalogue():
@@ -398,12 +399,32 @@ func _test_live_run_bridge_and_audio_bank() -> void:
 	t.eq("LiveRunBridge explicit CLI off flag overrides env",
 		LiveRunBridge.is_enabled(PackedStringArray([LiveRunBridge.FLAG_ARG_OFF]), {LiveRunBridge.ENV_VAR: "1"}), false)
 
-	t.eq("stage 1 selects spillway", LiveRunBridge.profile_for_stage(1)["biome_id"], &"spillway")
-	t.eq("stage 2 selects spillway", LiveRunBridge.profile_for_stage(2)["biome_id"], &"spillway")
-	t.eq("stage 3 selects dig", LiveRunBridge.profile_for_stage(3)["biome_id"], &"dig")
-	t.eq("stage 4 selects dig", LiveRunBridge.profile_for_stage(4)["biome_id"], &"dig")
-	t.eq("stage 5 selects highdraft", LiveRunBridge.profile_for_stage(5)["biome_id"], &"highdraft")
-	t.eq("stage 6 selects highdraft", LiveRunBridge.profile_for_stage(6)["biome_id"], &"highdraft")
+	var services := {
+		"world_profiles": [
+			{"director_path": AdversityDirector.DEFAULT_CONFIG_PATH, "encounter_path": EncounterEngine.DEFAULT_CATALOG_PATH},
+			{"director_path": AdversityDirector.DIG_CONFIG_PATH, "encounter_path": EncounterEngine.DIG_CATALOG_PATH},
+			{"director_path": AdversityDirector.HIGHDRAFT_CONFIG_PATH, "encounter_path": EncounterEngine.HIGHDRAFT_CATALOG_PATH},
+		],
+		"chunk_scenes": [
+			"res://src/experimental/smelter_crane_chunk.tscn",
+			"res://src/experimental/compactor_canyon_chunk.tscn",
+			"res://src/experimental/orbital_graveyard_chunk.tscn",
+		],
+		"audio_bank": ExperimentalAudioBank,
+		"ecology_factory": func(tags): return Ecology.new(tags),
+		"director_factory": func(seed_val, biome, threat, cfg): return AdversityDirector.new(seed_val, biome, threat, cfg),
+		"encounter_factory": func(seed_val, cat): return EncounterEngine.new(seed_val, cat),
+		"setpiece_factory": func(): return DynamicSetpieces.new(),
+	}
+	var profile_probe := LiveRunBridge.new()
+	profile_probe.register_services(services)
+	t.eq("stage 1 selects spillway", profile_probe.profile_for_stage(1)["biome_id"], &"spillway")
+	t.eq("stage 2 selects spillway", profile_probe.profile_for_stage(2)["biome_id"], &"spillway")
+	t.eq("stage 3 selects dig", profile_probe.profile_for_stage(3)["biome_id"], &"dig")
+	t.eq("stage 4 selects dig", profile_probe.profile_for_stage(4)["biome_id"], &"dig")
+	t.eq("stage 5 selects highdraft", profile_probe.profile_for_stage(5)["biome_id"], &"highdraft")
+	t.eq("stage 6 selects highdraft", profile_probe.profile_for_stage(6)["biome_id"], &"highdraft")
+	profile_probe.free()
 
 	var orphans_before := int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))
 
@@ -414,6 +435,7 @@ func _test_live_run_bridge_and_audio_bank() -> void:
 
 	var bridge := LiveRunBridge.new()
 	root.add_child(bridge)
+	bridge.register_services(services)
 	var cues_seen: Array[String] = []
 	var loops_stopped: Array[String] = []
 	bridge.audio_cue_triggered.connect(func(c: Dictionary) -> void: cues_seen.append(String(c["event_id"])))

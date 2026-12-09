@@ -27,7 +27,7 @@ const FIELDS := ["id", "display_name", "role", "species", "weapon_id", "movement
 	"color", "shape", "motif", "sound", "bible_home"]
 const SLOT_FIELDS := ["id", "icon", "key", "cooldown_frac", "charges", "max_charges", "state", "number", "group",
 	"selected", "select_left"]
-const BAR_KEYS := ["1", "Shift", "2", "Ctrl", "3"]
+const BAR_KEYS := ["1", "Shift", "2", "Z", "3"]
 # The placeholder rows allowed a drawn icon until P-C, and the one picture they may wear.
 const PLACEHOLDER_ICONS := {"line_reel": "ab_sable_reel", "ult_default": "ab_sable_reel"}
 
@@ -75,9 +75,9 @@ func _rows() -> void:
 		colours[def.color.to_html()] = true
 	var motifs := rows.map(func(d): return d.motif)
 	# The cannon (wave 16 look) has its own motif, shape and colour.
-	_report("six rows", ids == ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon"] \
-			and complete and colours.size() == 6 and motifs == ["sable", "rivet", "kest", "tarn", "tally", "cannon"],
-		"classes %s, every field set, shapes from the event vocabulary, six colours, none HAZARD, motif ids %s" % [ids, motifs])
+	_report("seven rows", ids == ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon", "line_splicer"] \
+			and complete and colours.size() == 7 and motifs == ["sable", "rivet", "kest", "tarn", "tally", "cannon", "patch"],
+		"classes %s, every field set, shapes from the event vocabulary, seven colours, none HAZARD, motif ids %s" % [ids, motifs])
 	var tarn: Resource = ClassDef.by_id("tarn")
 	var rivet: Resource = ClassDef.by_id("runner_gunner")
 	var tarn_ids := [tarn.weapon_id, tarn.movement_id, tarn.special_id, tarn.smash_id]

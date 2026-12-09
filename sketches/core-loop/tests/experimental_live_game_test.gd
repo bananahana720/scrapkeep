@@ -2,7 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const T := preload("res://tests/support/t.gd")
-const LiveRunBridge := preload("res://src/experimental/live_run_bridge.gd")
+const LiveRunBridge := preload("res://src/build/live_run_bridge.gd")
 const DynamicSetpieces := preload("res://src/experimental/dynamic_setpieces.gd")
 const LiveWorldActors := preload("res://src/experimental/live_world_actors.gd")
 const RefurbishedElites := preload("res://src/experimental/refurbished_elites.gd")

@@ -359,7 +359,7 @@ func _readers() -> void:
 
 	var bar_strays: Array = []
 	var want_keys := {AbilityState.WEAPON: "1", AbilityState.MOVEMENT: Bindings.label("boost"), AbilityState.SPECIAL: "2",
-		AbilityState.SMASH: Bindings.label("haul"), AbilityState.LINE: "3"}
+		AbilityState.SMASH: Bindings.label("winch"), AbilityState.LINE: "3"}
 	for slot in want_keys:
 		if AbilityState.KEYS[slot] != want_keys[slot]:
 			bar_strays.append("%s reads %s" % [slot, AbilityState.KEYS[slot]])

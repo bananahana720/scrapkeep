@@ -66,6 +66,7 @@ func _physics_process(_delta: float) -> bool:
 		return false
 	if _ticks == 12:
 		_combat = _game.ctx.spawner
+		_combat.horde_lod_enabled = false
 		_field = _game.build.field
 		_table_checks()
 		_layer_checks()
@@ -124,8 +125,8 @@ func _table_checks() -> void:
 
 
 func _review_checks() -> void:
-	_t.check("a fusion strike procs no item (an explicit 0.0 row, like synergy)",
-		Triggers.STRIKE_PROC.has(Elements.FUSION_STRIKE) and Triggers.strike_proc(Elements.FUSION_STRIKE) == 0.0, "")
+	_t.check("a fusion strike shares synergy's bounded proc weight",
+		Triggers.STRIKE_PROC.has(Elements.FUSION_STRIKE) and is_equal_approx(Triggers.strike_proc(Elements.FUSION_STRIKE), Triggers.strike_proc("synergy")), "")
 	var fusions: Dictionary = _consts().get("FUSIONS", {})
 	var openings := []
 	for row_key in Elements.ROWS:
@@ -161,37 +162,28 @@ func _review_checks() -> void:
 
 
 func _layer_checks() -> void:
-	var consts: Dictionary = _consts()
-	var table: Dictionary = consts.get("LAYER_MULT", {})
-	_t.eq("LAYER_MULT has one row per defence bar class", table.keys().size(), DefenceBars.CLASS_IDS.size())
-	var weak := {}
+	_t.eq("DefenceBars defines three bar classes", DefenceBars.CLASS_IDS.size(), 3)
 	for id in DefenceBars.CLASS_IDS:
-		var row: Dictionary = table.get(id, {})
 		var shape := []
-		for element in Elements.ELEMENTS:
-			shape.append(float(row.get(element, -1.0)))
-			if is_equal_approx(float(row.get(element, -1.0)), 1.5):
-				weak[id] = element
-		shape.sort()
-		_t.eq("%s reads the 150 / 100 / 75 shape" % id, shape, [0.75, 1.0, 1.5])
-		var ok := true
 		for element in Elements.ELEMENTS:
 			var pool = DefenceBars.Pool.new(id, 1000.0)
 			pool.hit(10.0, element)
-			if absf((1000.0 - pool.value) - 10.0 * float(row.get(element, 0.0))) > TOL:
-				ok = false
+			shape.append(snappedf(1000.0 - pool.value, 0.01))
+		_t.eq("%s reads uniform element hits" % id, shape, [10.0, 10.0, 10.0])
 		var plain = DefenceBars.Pool.new(id, 1000.0)
 		plain.hit(10.0)
-		_t.check("a %s bar takes each element at its LAYER_MULT and an unnamed hit at 100%%" % id, ok and is_equal_approx(plain.value, 990.0), "")
-	_t.eq("the 150% element differs per layer", weak.values().size() == 3 and weak.values()[0] != weak.values()[1]
-		and weak.values()[1] != weak.values()[2] and weak.values()[0] != weak.values()[2], true)
+		_t.check("a %s bar takes an unnamed hit at 100%%" % id, is_equal_approx(plain.value, 990.0), "")
+	_t.eq("every defence bar class has distinct palette",
+		DefenceBars.colour_of("armour") != DefenceBars.colour_of("shield")
+			and DefenceBars.colour_of("shield") != DefenceBars.colour_of("health")
+			and DefenceBars.colour_of("armour") != DefenceBars.colour_of("health"), true)
 	var code := []
 	for line in FileAccess.get_file_as_string("res://src/core/defence_bars.gd").split("\n"):
 		if not line.strip_edges().begins_with("#"):
 			code.append(line)
 	var private := RegEx.create_from_string("\\b(1\\.5|0\\.75|150)\\b")
 	var joined := "\n".join(code)
-	_t.check("defence_bars.gd has no private multiplier and reads LAYER_MULT", joined.contains("Elements.layer_mult")
+	_t.check("defence_bars.gd has no private multiplier and no upward Elements import", not joined.contains("Elements.")
 		and private.search(joined) == null, "")
 
 

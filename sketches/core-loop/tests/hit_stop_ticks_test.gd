@@ -20,6 +20,7 @@ var _unended := 0
 var _timer_kept := false
 var _timer_scale := 0.0
 var _slow := 0
+var _expected_scale := 1.0
 var _runs: Array = []
 var _plant := OS.get_environment("FEEL_PLANT") == "zero_stop"
 
@@ -33,11 +34,10 @@ func _initialize() -> void:
 	root.add_child(_game)
 
 
-# Each tick's delta says whether it ran slowed: a stop leaves the step at HIT_STOP_SCALE of normal.
-func _physics_process(delta: float) -> bool:
+func _physics_process(_delta: float) -> bool:
 	_ticks += 1
 	if _stage >= 2 and _stage <= 4:
-		if absf(delta - Game.HIT_STOP_SCALE / Engine.physics_ticks_per_second) < 1e-6:
+		if _game.is_hit_stopped() and is_equal_approx(Engine.time_scale, _expected_scale) and is_equal_approx(Game.HIT_STOP_SCALE, 1.0):
 			_slow += 1
 	return false
 
@@ -72,12 +72,12 @@ func _process(_delta: float) -> bool:
 				_finish_run(0.5)
 				_stage = 5
 		5:
-			# A run on the sim clock (SimClock.ticks) keeps the wall timer: no tick counter starts.
+			# Under localized hitstop, SimClock.ticks preserves the active scale and uses the deterministic tick counter.
 			SimClock.ticks = true
 			Engine.time_scale = 1.5
 			_ticks = 0
 			_game.hit_stop(0.06)
-			_timer_kept = _game._hit_stopped and _game._stop_ticks_left <= 0
+			_timer_kept = _game.is_hit_stopped() and _game._stop_ticks_left > 0 and is_equal_approx(Engine.time_scale, 1.5)
 			_stage = 6
 		6:
 			if _ended():
@@ -86,7 +86,12 @@ func _process(_delta: float) -> bool:
 				_stage = 7
 		7:
 			Engine.time_scale = 1.0
-			var expect := [5, 2, 5]
+			var hz := float(Engine.physics_ticks_per_second)
+			var expect := [
+				maxi(1, roundi(clampf(0.06, Game.HIT_STOP_MIN, Game.HIT_STOP_MAX) * hz)),
+				maxi(1, roundi(clampf(0.03, Game.HIT_STOP_MIN, Game.HIT_STOP_MAX) * hz)),
+				maxi(1, roundi(clampf(0.5, Game.HIT_STOP_MIN, Game.HIT_STOP_MAX) * hz)),
+			]
 			var scales := [1.0, 2.0, 1.0]
 			var counts_ok := true
 			var scales_ok := true
@@ -94,9 +99,9 @@ func _process(_delta: float) -> bool:
 				counts_ok = counts_ok and _runs[i][0] == expect[i]
 				scales_ok = scales_ok and _runs[i][1] == scales[i]
 			_check("slowed ticks", counts_ok,
-				"0.06 s, 0.03 s and 0.5 s (capped at %.2f) slow %s ticks at %d ticks/s (want %s)" % [Game.HIT_STOP_MAX, [_runs[0][0], _runs[1][0], _runs[2][0]], Engine.physics_ticks_per_second, expect])
+				"0.06 s, 0.03 s (floored at %.3f) and 0.5 s (capped at %.2f) hold %s ticks at %d ticks/s (want %s)" % [Game.HIT_STOP_MIN, Game.HIT_STOP_MAX, [_runs[0][0], _runs[1][0], _runs[2][0]], Engine.physics_ticks_per_second, expect])
 			_check("sim clock keeps the timer", _timer_kept and _timer_scale == 1.5,
-				"with SimClock.ticks a stop starts with no tick counter (%s) and ends with the prior scale 1.5 back, got %s" % [_timer_kept, _timer_scale])
+				"with SimClock.ticks localized hitstop tracks ticks (%s) and keeps the prior scale 1.5, got %s" % [_timer_kept, _timer_scale])
 			_check("stops end", _unended == 0, "%d stops still running 600 ticks after they began" % _unended)
 			_check("scale restored", scales_ok,
 				"scales before %s, after %s" % [scales, [_runs[0][1], _runs[1][1], _runs[2][1]]])
@@ -112,14 +117,15 @@ func _process(_delta: float) -> bool:
 # A stop is over once the game says so; a few ticks later the scale is back and counted. A stop
 # that never ends (600 ticks) is a failure, not a hang.
 func _ended() -> bool:
-	if _ticks > 600 and _game._hit_stopped:
+	if _ticks > 600 and _game.is_hit_stopped():
 		_unended += 1
 		return true
-	return _ticks > 3 and not _game._hit_stopped
+	return _ticks > 3 and not _game.is_hit_stopped()
 
 
 func _begin(scale: float, seconds: float) -> void:
 	Engine.time_scale = scale
+	_expected_scale = scale
 	_slow = 0
 	_ticks = 0
 	_stage += 1

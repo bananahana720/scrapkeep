@@ -106,7 +106,7 @@ func _domino_chain(t) -> void:
 	var build := FakeBuild.new()
 	var fx := ItemEffects.new(build)
 	var part := _domino_part()
-	t.eq("MAX_CHAIN_DEPTH is still one link", Triggers.MAX_CHAIN_DEPTH, 1)
+	t.eq("MAX_CHAIN_DEPTH is three links", Triggers.MAX_CHAIN_DEPTH, 3)
 	t.eq("one chain bit per chain type", Triggers.CHAIN_TYPES.size(), Triggers.MAX_CHAIN_DEPTH)
 
 	fx._clock = CLOCK

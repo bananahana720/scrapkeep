@@ -429,6 +429,7 @@ func setup(ctx_ref) -> void:
 	name = "Combat"
 	ctx.spawner = self
 	horde_pool.setup(ctx.root)
+	AttackBudget.set_spatial_query(_query_spatial_units)
 	ground = Ground.new(ctx)
 	fleet = Fleet.new()
 	add_child(fleet)
@@ -679,8 +680,19 @@ func setup(ctx_ref) -> void:
 
 
 func _exit_tree() -> void:
+	AttackBudget.clear_spatial_query()
 	spatial_hash.clear()
 	horde_pool.clear()
+
+
+static func _reset() -> void:
+	AttackBudget.clear_spatial_query()
+
+
+func _query_spatial_units(center: Vector3, radius: float, group: String) -> Variant:
+	if group != "enemy" or spatial_hash.size() == 0:
+		return null
+	return spatial_hash.query_radius(center, radius, 0.0)
 
 
 func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF, health_scale: float = 1.0) -> Node3D:

@@ -22,7 +22,7 @@ func _initialize() -> void:
 	t.eq("30 nodes retain heap order", nodes.size(), 30)
 	t.eq("Tarn tree has no structural or proc-loop problems", UpgradeTree.problems("tarn"), [])
 	t.eq("Tarn has no unsafe route", UpgradeTree.safe_growth_problems("tarn"), [])
-	t.eq("proc chain cap remains one", Triggers.MAX_CHAIN_DEPTH, 1)
+	t.eq("proc chain cap is three", Triggers.MAX_CHAIN_DEPTH, 3)
 	for n in nodes:
 		t.check("%s effect word cap" % n["id"], String(n["effect"]).split(" ", false).size() <= 8)
 	for i in range(6, 30):

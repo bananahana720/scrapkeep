@@ -49,6 +49,7 @@ func _process(_delta: float) -> bool:
 		_game.flow.press_start()
 		_game.flow.choose_class(0)
 		_target = Node3D.new()
+		_target.set_physics_process(true)
 		_game.add_child(_target)
 		_phase_t0 = Time.get_ticks_msec()
 		_check_bands()
@@ -127,16 +128,19 @@ func _process(_delta: float) -> bool:
 			before = _sent().size()
 			events.grapple_fired.emit(Vector3.ZERO)
 			_marks["world_latch"] = _sent().size() - before])
-		# A real stop on the rolling ball.
+		# A real localized stop on the rolling ball: target freezes, Engine.time_scale stays 1.0, ball keeps velocity.
 		_plan.append(["clear", 150, func():
 			_juice.reset_stops()
 			_game.player.reset_to(_game.ctx.terrain.spawn_point(1) + Vector3.UP * 10.0, Vector3(0.0, 0.0, -18.0))])
 		_plan.append(["clear", 50, func():
+			_dealt = 80.0
+			_full = true
 			_velocity_before = _game.player._rigid.linear_velocity
-			_juice.request_hit_stop(0.06, "test")])
+			events.enemy_struck.emit(_target, "ram", 1.0)
+			_juice.flush()])
 		return false
 	if _velocity_before != Vector3.ZERO and not _speed_checked:
-		if Engine.time_scale < 1.0:
+		if _game.is_hit_stopped() or not _target.is_physics_processing():
 			_stop_seen = true
 		elif _stop_seen:
 			_velocity_after = _game.player._rigid.linear_velocity
@@ -146,7 +150,7 @@ func _process(_delta: float) -> bool:
 		var item: Array = _plan[0]
 		var ready: bool = now - _phase_t0 >= int(item[1])
 		if ready and item[0] == "clear":
-			ready = not _game._hit_stopped and Engine.time_scale == 1.0
+			ready = not _game.is_hit_stopped() and Engine.time_scale == 1.0
 		if ready:
 			_plan.pop_front()
 			(item[2] as Callable).call()
@@ -186,13 +190,13 @@ func _process(_delta: float) -> bool:
 		"30 hits in a second send %d stops totalling %.0f ms (budget %.0f), %d ms clear after each %s, %.0f ms per %d ms window %s"
 			% [rapid.size(), total, EventKinds.STOP_BUDGET_MS, EventKinds.STOP_GAP_MS, gaps_ok, EventKinds.STOP_WINDOW_BUDGET_MS, EventKinds.STOP_WINDOW_MS, window_ok])
 	var bite: Array = _marks["bite"]
-	_check("bite stops 40 ms", bite.size() == 1 and absf(bite[0][1] - 0.04) < 0.0005 and bite[0][1] * 1000.0 <= EventKinds.STOP_WINDOW_BUDGET_MS and _marks["world_latch"] == 0,
-		"a bite to a body sends %d stop of %.0f ms (window budget %.0f); a world latch sends %d" % [bite.size(), bite[0][1] * 1000.0 if not bite.is_empty() else 0.0, EventKinds.STOP_WINDOW_BUDGET_MS, _marks["world_latch"]])
+	_check("bite sends zero stop", bite.is_empty() and _marks["world_latch"] == 0,
+		"a bite to a body sends %d stop (localized hitstop keeps grapple flow unbroken); a world latch sends %d" % [bite.size(), _marks["world_latch"]])
 	_check("guns never stop", _marks["guns"] == 0, "twelve laser, arc and turret hits send %d stops" % _marks["guns"])
 	var flat_before := Vector2(_velocity_before.x, _velocity_before.z)
 	var drift := (Vector2(_velocity_after.x, _velocity_after.z) - flat_before).length()
-	_check("momentum kept", _stop_seen and drift < 0.05 and flat_before.length() > 10.0,
-		"a real 60 ms stop: velocity %s before, %s after; planar drift %.4f m/s (gravity alone moves y)" % [_velocity_before, _velocity_after, drift])
+	_check("momentum kept", _stop_seen and drift < 0.05 and flat_before.length() > 10.0 and is_equal_approx(Engine.time_scale, 1.0),
+		"a real localized stop: velocity %s before, %s after; planar drift %.4f m/s; time_scale %.2f" % [_velocity_before, _velocity_after, drift, Engine.time_scale])
 	var lengths_ok := true
 	for entry in _sent():
 		lengths_ok = lengths_ok and entry[1] <= Game.HIT_STOP_MAX + 0.0001

@@ -351,7 +351,7 @@ func _check_backwash() -> void:
 	_combat._on_wake_dash(dir)
 	_t.eq("planted control: without the one-per-frame guard the same frame lays a second", _combat._strips.size(), 2)
 	# Proc depth 1: a SYNERGY strike never procs an item; a weapon kind would.
-	_t.eq("the strip's strike kind procs no item", float(Triggers.STRIKE_PROC.get(Combat.SYNERGY, -1.0)), 0.0)
+	_t.eq("the strip's strike kind matches bounded synergy proc weight", float(Triggers.STRIKE_PROC.get(Combat.SYNERGY, -1.0)), 0.5)
 	_t.check("planted control: a weapon-kind strike would proc items", float(Triggers.STRIKE_PROC.get("runner", 0.0)) > 0.0, "")
 
 

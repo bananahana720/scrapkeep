@@ -108,7 +108,7 @@ func _rebound_through() -> void:
 	_player.grapple_to(a.global_position, Vector3.UP, a)
 	_source.hold = {"harpoon_held": true}
 	await _sim(0.03)
-	_source.hold = {"harpoon_held": true, "brake_held": true}
+	_source.hold = {"harpoon_held": true, "winch_held": true}
 	var smash_seen := false
 	for tick in roundi(1.5 * Engine.physics_ticks_per_second):
 		await physics_frame

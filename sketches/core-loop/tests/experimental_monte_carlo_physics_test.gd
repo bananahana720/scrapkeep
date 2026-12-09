@@ -1,9 +1,9 @@
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
-const EnvTags := preload("res://src/experimental/env_tags.gd")
-const PartResource := preload("res://src/experimental/part_resource.gd")
-const JuryRig := preload("res://src/experimental/jury_rig_synergies.gd")
+const EnvTags := preload("res://src/build/env_tags.gd")
+const PartResource := preload("res://src/build/part_resource.gd")
+const JuryRig := preload("res://src/build/jury_rig_synergies.gd")
 const Ecology := preload("res://src/experimental/ecology_actors.gd")
 const AdversityDirector := preload("res://src/experimental/adversity_director.gd")
 const RefurbishedElites := preload("res://src/experimental/refurbished_elites.gd")

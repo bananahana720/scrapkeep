@@ -534,7 +534,7 @@ func _moves(n: Dictionary) -> bool:
 func _stack_cases() -> void:
 	var nodes: Array = UpgradeTree.nodes("tally")
 	_t.eq("tally keeps 30 nodes", nodes.size(), 30)
-	_t.eq("proc chain cap remains one", Triggers.MAX_CHAIN_DEPTH, 1)
+	_t.eq("proc chain cap is three", Triggers.MAX_CHAIN_DEPTH, 3)
 	_t.eq("tally has no unsafe growth route", UpgradeTree.safe_growth_problems("tally"), [])
 	var movers: Array = []
 	var stray: Array = []

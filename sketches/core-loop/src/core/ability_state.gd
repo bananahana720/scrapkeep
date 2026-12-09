@@ -18,7 +18,7 @@ const ULTIMATE := "ultimate"
 const SWAPPABLE := SLOTS + [ULTIMATE]
 const SELECT_TIMEOUT := 3.0
 static var KEYS := {WEAPON: "1", MOVEMENT: Bindings.label("boost"),
-	SPECIAL: "2", SMASH: Bindings.label("haul"), LINE: "3"}
+	SPECIAL: "2", SMASH: Bindings.label("winch"), LINE: "3"}
 
 const READY := "ready"
 const COOLING := "cooling"

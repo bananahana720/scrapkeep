@@ -272,7 +272,7 @@ func _tree() -> void:
 	_t.check("all changed movement rows are pilot-local", movement_local)
 	_t.check("each changed node declares its stack rule", stack_rules)
 	_t.check("1 to 20 stack sweep stays capped at one", repeat_safe)
-	_t.check("existing proc graph never re-enters and depth is one", UpgradeTree._proc_loop("pylon_engineer", UpgradeTree.path_to("pylon_engineer", "s_bounce_battery")) == "" and Triggers.MAX_CHAIN_DEPTH == 1)
+	_t.check("existing proc graph never re-enters and depth is bounded", UpgradeTree._proc_loop("pylon_engineer", UpgradeTree.path_to("pylon_engineer", "s_bounce_battery")) == "" and Triggers.MAX_CHAIN_DEPTH == 3)
 
 
 func _grants(enemy: Node3D) -> void:
