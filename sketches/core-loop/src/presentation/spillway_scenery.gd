@@ -29,8 +29,8 @@ render_mode diffuse_burley;
 global uniform float water_flow_scale;
 
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
 uniform vec4 tint_color : source_color = vec4(1.14, 1.12, 1.08, 1.0);
 uniform float tile_metres = 7.5;
 uniform float normal_strength = 0.85;
@@ -47,21 +47,36 @@ varying vec3 w_pos;
 varying vec3 w_nrm;
 
 vec3 _sample_tri_rgb(sampler2D tex, vec3 p, vec3 w) {
-	return texture(tex, p.zy).rgb * w.x + texture(tex, p.xz).rgb * w.y + texture(tex, p.xy).rgb * w.z;
+	vec3 acc = vec3(0.0);
+	if (w.x > 0.04) { acc += texture(tex, p.zy).rgb * w.x; }
+	if (w.y > 0.04) { acc += texture(tex, p.xz).rgb * w.y; }
+	if (w.z > 0.04) { acc += texture(tex, p.xy).rgb * w.z; }
+	return acc;
 }
 
 float _sample_tri_r(sampler2D tex, vec3 p, vec3 w) {
-	return texture(tex, p.zy).r * w.x + texture(tex, p.xz).r * w.y + texture(tex, p.xy).r * w.z;
+	float acc = 0.0;
+	if (w.x > 0.04) { acc += texture(tex, p.zy).r * w.x; }
+	if (w.y > 0.04) { acc += texture(tex, p.xz).r * w.y; }
+	if (w.z > 0.04) { acc += texture(tex, p.xy).r * w.z; }
+	return acc;
 }
 
 vec3 _sample_tri_nrm_delta(sampler2D tex, vec3 p, vec3 w, vec3 sn) {
-	vec3 nx = texture(tex, p.zy).xyz * 2.0 - 1.0;
-	vec3 ny = texture(tex, p.xz).xyz * 2.0 - 1.0;
-	vec3 nz = texture(tex, p.xy).xyz * 2.0 - 1.0;
-	vec3 bx = vec3(0.0, nx.y, nx.x * sn.x);
-	vec3 by = vec3(ny.x, 0.0, ny.y * sn.y);
-	vec3 bz = vec3(nz.x * sn.z, nz.y, 0.0);
-	return bx * w.x + by * w.y + bz * w.z;
+	vec3 acc = vec3(0.0);
+	if (w.x > 0.04) {
+		vec3 nx = texture(tex, p.zy).xyz * 2.0 - 1.0;
+		acc += vec3(0.0, nx.y, nx.x * sn.x) * w.x;
+	}
+	if (w.y > 0.04) {
+		vec3 ny = texture(tex, p.xz).xyz * 2.0 - 1.0;
+		acc += vec3(ny.x, 0.0, ny.y * sn.y) * w.y;
+	}
+	if (w.z > 0.04) {
+		vec3 nz = texture(tex, p.xy).xyz * 2.0 - 1.0;
+		acc += vec3(nz.x * sn.z, nz.y, 0.0) * w.z;
+	}
+	return acc;
 }
 
 void vertex() {
@@ -101,10 +116,13 @@ void fragment() {
 	} else {
 		vec3 tex_alb = _sample_tri_rgb(albedo_tex, sp, w);
 		float tex_r = _sample_tri_r(rough_tex, sp, w);
-		vec3 bump = _sample_tri_nrm_delta(normal_tex, sp, w, sn) * (normal_strength * 0.34);
 		float bump_fade = env_footprint_fade(wp, inv_tile * 1.2, 0.25, 1.35);
-		vec3 wn_lit = normalize(wn + bump * bump_fade);
-		NORMAL = normalize((VIEW_MATRIX * vec4(wn_lit, 0.0)).xyz);
+		vec3 wn_lit = wn;
+		if (bump_fade > 0.04) {
+			vec3 bump = _sample_tri_nrm_delta(normal_tex, sp, w, sn) * (normal_strength * 0.34 * bump_fade);
+			wn_lit = normalize(wn + bump);
+			NORMAL = normalize((VIEW_MATRIX * vec4(wn_lit, 0.0)).xyz);
+		}
 
 		vec3 vc = COLOR.rgb;
 		if (kind_id == 4) {
@@ -161,12 +179,12 @@ render_mode diffuse_burley;
 #include "res://assets/shaders/env_weathering.gdshaderinc"
 
 uniform vec4 base_color : source_color;
-uniform vec3 half_extents = vec3(1.0);
+instance uniform vec3 half_extents = vec3(1.0);
 // 0 concrete, 1 painted iron beam/barrier, 2 shutter, 3 recess.
 uniform int role_kind = 1;
 uniform sampler2D albedo_tex : source_color, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap_anisotropic, repeat_enable;
-uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap_anisotropic, repeat_enable;
+uniform sampler2D normal_tex : hint_normal, filter_linear_mipmap, repeat_enable;
+uniform sampler2D rough_tex : hint_default_white, filter_linear_mipmap, repeat_enable;
 
 const vec3 W1_KEY_DIR = vec3(-0.48, 0.72, -0.50);
 const vec3 W1_COOL_SHADOW = vec3(0.40, 0.56, 0.76);
@@ -189,20 +207,30 @@ void fragment() {
 	vec3 wn = normalize(w_nrm);
 	vec3 lw = pow(abs(local_nrm), vec3(5.0));
 	lw /= max(lw.x + lw.y + lw.z, 0.0001);
-	vec3 ww = pow(abs(wn), vec3(5.0));
-	ww /= max(ww.x + ww.y + ww.z, 0.0001);
-	vec2 plane = ww.y > 0.5 ? wp.xz : (ww.x > ww.z ? wp.zy : wp.xy);
-	vec3 sp = wp / (role_kind == 0 ? 6.0 : 3.8);
+	vec3 an = abs(wn);
+	bool dom_y = an.y >= an.x && an.y >= an.z;
+	bool dom_x = !dom_y && an.x >= an.z;
+	vec2 plane = dom_y ? wp.xz : (dom_x ? wp.zy : wp.xy);
+	float inv_tile = role_kind == 0 ? (1.0 / 6.0) : (1.0 / 3.8);
+	vec2 uv = plane * inv_tile;
 
-	vec3 tex_alb = texture(albedo_tex, sp.zy).rgb * ww.x + texture(albedo_tex, sp.xz).rgb * ww.y + texture(albedo_tex, sp.xy).rgb * ww.z;
-	float tex_r = texture(rough_tex, sp.zy).r * ww.x + texture(rough_tex, sp.xz).r * ww.y + texture(rough_tex, sp.xy).r * ww.z;
-	vec3 nx = texture(normal_tex, sp.zy).xyz * 2.0 - 1.0;
-	vec3 ny = texture(normal_tex, sp.xz).xyz * 2.0 - 1.0;
-	vec3 nz = texture(normal_tex, sp.xy).xyz * 2.0 - 1.0;
-	vec3 sn = vec3(wn.x >= 0.0 ? 1.0 : -1.0, wn.y >= 0.0 ? 1.0 : -1.0, wn.z >= 0.0 ? 1.0 : -1.0);
-	vec3 bump = (vec3(0.0, nx.y, nx.x * sn.x) * ww.x + vec3(ny.x, 0.0, ny.y * sn.y) * ww.y + vec3(nz.x * sn.z, nz.y, 0.0) * ww.z) * 0.34;
-	vec3 wn_lit = normalize(wn + bump * env_footprint_fade(wp, 0.35, 0.25, 1.3));
-	NORMAL = normalize((VIEW_MATRIX * vec4(wn_lit, 0.0)).xyz);
+	vec3 tex_alb = texture(albedo_tex, uv).rgb;
+	float tex_r = texture(rough_tex, uv).r;
+	float bump_fade = env_footprint_fade(wp, 0.35, 0.25, 1.3);
+	vec3 wn_lit = wn;
+	if (bump_fade > 0.04) {
+		vec3 nm = texture(normal_tex, uv).xyz * 2.0 - 1.0;
+		vec3 bump;
+		if (dom_y) {
+			bump = vec3(nm.x, 0.0, nm.y * (wn.y >= 0.0 ? 1.0 : -1.0));
+		} else if (dom_x) {
+			bump = vec3(0.0, nm.y, nm.x * (wn.x >= 0.0 ? 1.0 : -1.0));
+		} else {
+			bump = vec3(nm.x * (wn.z >= 0.0 ? 1.0 : -1.0), nm.y, 0.0);
+		}
+		wn_lit = normalize(wn + bump * (0.34 * bump_fade));
+		NORMAL = normalize((VIEW_MATRIX * vec4(wn_lit, 0.0)).xyz);
+	}
 
 	// Structural edge frame & bolted corner gusset bands around box edges so barriers read as framed steel beams!
 	vec3 edges = max(half_extents - abs(local_at), vec3(0.0));
@@ -210,11 +238,12 @@ void fragment() {
 	float corner_d = dot(lw, vec3(max(edges.y, edges.z), max(edges.x, edges.z), max(edges.x, edges.y)));
 	float flange_w = clamp(min(half_extents.x, min(half_extents.y, half_extents.z)) * 0.26, 0.14, 0.45);
 	float flange = 1.0 - smoothstep(flange_w * 0.72, flange_w * 1.08, edge_d);
-	float inner_ink = (1.0 - smoothstep(0.0, 0.065, abs(edge_d - flange_w))) * env_footprint_fade(wp, 1.0, 0.25, 1.15);
-	float outer_ink = (1.0 - smoothstep(0.0, 0.055, edge_d)) * env_footprint_fade(wp, 1.0, 0.25, 1.15);
+	float edge_fade = env_footprint_fade(wp, 1.0, 0.25, 1.15);
+	float inner_ink = (1.0 - smoothstep(0.0, 0.065, abs(edge_d - flange_w))) * edge_fade;
+	float outer_ink = (1.0 - smoothstep(0.0, 0.055, edge_d)) * edge_fade;
 	float gusset = (1.0 - smoothstep(flange_w * 1.4, flange_w * 1.7, corner_d)) * flange;
 	float panel_seam = env_ink_seam_mask(plane * (role_kind == 0 ? 0.26 : 0.34), 0.046, 0.24, 1.0);
-	float plume = env_dam_plume(plane, 0.22, 0.08) * (1.0 - abs(wn.y));
+	float plume = env_dam_plume(plane, 0.22, 0.08) * (1.0 - an.y);
 
 	vec3 base = base_color.rgb * COLOR.rgb;
 	vec3 col = base * mix(vec3(0.95), tex_alb * 1.24, 0.85);
@@ -306,22 +335,23 @@ static func w1_pbr_material(kind: String) -> ShaderMaterial:
 
 
 static func _apply_w1_pbr(mat: StandardMaterial3D, kind: String, metres: float, normal_scale: float) -> void:
-	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	mat.uv1_triplanar = true
 	mat.uv1_world_triplanar = true
 	mat.uv1_scale = Vector3.ONE / metres
 	var albedo := w1_pbr_texture(kind, "albedo")
 	if albedo != null:
 		mat.albedo_texture = albedo
-	var norm := w1_pbr_texture(kind, "normal")
-	if norm != null:
-		mat.normal_enabled = true
-		mat.normal_texture = norm
-		mat.normal_scale = normal_scale
-	var rough := w1_pbr_texture(kind, "roughness")
-	if rough != null:
-		mat.roughness_texture = rough
-		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+	if normal_scale > 0.0:
+		var norm := w1_pbr_texture(kind, "normal")
+		if norm != null:
+			mat.normal_enabled = true
+			mat.normal_texture = norm
+			mat.normal_scale = normal_scale
+		var rough := w1_pbr_texture(kind, "roughness")
+		if rough != null:
+			mat.roughness_texture = rough
+			mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 
 
 static func dress_park_architecture(stage_root: Node3D) -> void:
@@ -428,6 +458,8 @@ static func dress_props(parent: Node, keep: Node = null) -> void:
 		elif color.is_equal_approx(Palette.CHARCOAL):
 			role = "recess"
 		view.material_override = _prop_material(shader, original, role, color, second, size)
+		if role in ["paint", "concrete", "shutter", "recess"]:
+			view.set_instance_shader_parameter("half_extents", size * 0.5)
 		view.set_meta("spillway_finish", role)
 		view.set_meta("spillway_role_color", color)
 
@@ -449,17 +481,17 @@ static func _prop_shader() -> Shader:
 
 static func _prop_material(shader: Shader, original: StandardMaterial3D, role: String,
 		color: Color, second: Color, size: Vector3) -> Material:
-	var key := prop_shader_path + ":" + role + ":" + color.to_html() + ":" + second.to_html() + ":" + str(size) + ":" + str(original.emission_energy_multiplier)
+	var shared_prop := role in ["paint", "concrete", "shutter", "recess"]
+	var key := (prop_shader_path + ":pbr:" + role + ":" + color.to_html()) if shared_prop else (prop_shader_path + ":" + role + ":" + color.to_html() + ":" + second.to_html() + ":" + str(size) + ":" + str(original.emission_energy_multiplier))
 	if _prop_materials.has(key):
 		return _prop_materials[key]
 	var mat: Material
-	if role in ["paint", "concrete", "shutter", "recess"]:
+	if shared_prop:
 		var tex_key := "dam_concrete" if role == "concrete" else "sluice_iron"
 		var prop_mat := ShaderMaterial.new()
 		prop_mat.shader = _w1_prop_pbr_shader()
 		prop_mat.resource_name = "spillway_" + role
 		prop_mat.set_shader_parameter("base_color", color)
-		prop_mat.set_shader_parameter("half_extents", size * 0.5)
 		prop_mat.set_shader_parameter("role_kind", ["concrete", "paint", "shutter", "recess"].find(role))
 		var alb := w1_pbr_texture(tex_key, "albedo")
 		if alb != null:
@@ -929,11 +961,11 @@ static func _dam_detail(parent: Node3D) -> void:
 			material.roughness = DAM_ROUGHNESS.get(slot, 1.0)
 			material.vertex_color_use_as_albedo = true
 			if slot == "paint":
-				_apply_w1_pbr(material, "dam_concrete", 16.0, 1.0)
+				_apply_w1_pbr(material, "dam_concrete", 16.0, 0.0)
 			else:
 				if slot == "bare_metal":
 					material.metallic = 0.40
-				_apply_w1_pbr(material, "sluice_iron", 6.5 if slot == "bare_metal" else 5.0, 0.96 if slot == "bare_metal" else 0.78)
+				_apply_w1_pbr(material, "sluice_iron", 6.5 if slot == "bare_metal" else 5.0, 0.88 if slot == "bare_metal" else 0.0)
 			mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 			mesh.surface_set_material(mesh.get_surface_count() - 1, material)
 	scene.free()
@@ -999,7 +1031,7 @@ static func _batch(parent: Node3D, label: String, mesh: Mesh, placements: Array[
 	material.roughness = 1.0
 	material.vertex_color_use_as_albedo = true
 	var pbr_kind := "sluice_iron" if label in ["CopperValves", "CablesAndGyros", "CableCars"] else "dam_concrete"
-	_apply_w1_pbr(material, pbr_kind, 16.0 if pbr_kind == "dam_concrete" else 6.5, 1.0)
+	_apply_w1_pbr(material, pbr_kind, 16.0 if pbr_kind == "dam_concrete" else 6.5, 0.0)
 	if material.albedo_texture == null:
 		material.albedo_texture = Palette.look_texture("sandstone-strata")
 		material.uv1_scale = Vector3.ONE / 6.0
