@@ -36,14 +36,24 @@ func _configure(threat: float) -> void:
 	attack_range = 24.0
 
 
+static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
+	mat.albedo_texture = Palette.painted_texture()
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE / 1.4
+	return mat
+
+
 func _build_tool() -> void:
+	_dress_painted(_material)
 	var parts := _parts()
 	if parts.is_empty():
 		_cup = MeshInstance3D.new()
 		_cup.mesh = _build_cup_mesh()
-		_cup.material_override = Palette.solid(Palette.CHARCOAL.lightened(0.1), 0.0)
+		_cup.material_override = _dress_painted(Palette.solid(Palette.CHARCOAL.lightened(0.1), 0.0))
 		_visual_parent().add_child(_cup)
-		_cylinder(1.25, 0.1, Palette.HAZARD, Vector3(0.0, 0.42, 0.0), 0.7, _cup)
+		var band := _cylinder(1.25, 0.1, Palette.HAZARD, Vector3(0.0, 0.42, 0.0), 0.7, _cup)
+		if band.material_override is StandardMaterial3D:
+			_dress_painted(band.material_override as StandardMaterial3D)
 	else:
 		_crew.free()
 		_crew = null

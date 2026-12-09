@@ -74,9 +74,17 @@ const CASING_HALF_HEIGHT := 0.10
 const DEPLOYED_PROFILE := 1.5
 const DISC_RADIUS := 1.05
 
+static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
+	mat.albedo_texture = Palette.painted_texture()
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE / 1.4
+	return mat
+
+
 func _build_tool() -> void:
 	_crew.free()
 	_crew = null
+	_dress_painted(_material)
 	var parts := _parts()
 	var meshes: Dictionary = parts["meshes"]
 	var paints: Dictionary = parts["paint_indices"]
@@ -115,13 +123,13 @@ func _build_tool() -> void:
 	_top_link = MeshInstance3D.new()
 	_top_link.name = "MagTopLink"
 	_top_link.mesh = mast
-	_top_link.material_override = Palette.solid(Palette.CHARCOAL)
+	_top_link.material_override = _dress_painted(Palette.solid(Palette.CHARCOAL))
 	_stack.add_child(_top_link)
 
 
 static func _parts() -> Dictionary:
 	return EnemyModelKit.slot_meshes(ModelVariantPaths.path("res://assets/models/world_one/enemy_mag_trapper.glb"), "mag_trapper", {
-		"accent": Palette.solid(Palette.HAZARD, CORE_EMISSION),
+		"accent": _dress_painted(Palette.solid(Palette.HAZARD, CORE_EMISSION)),
 		"track_paint": ["MagDiscs", "MagTopDisc"],
 		"positions": ["MagTopDisc", "MagStack"],
 	})
@@ -225,7 +233,11 @@ class PuntedDisc extends Node3D:
 		_visual = MeshInstance3D.new()
 		_visual.name = "PuntedDiscMesh"
 		_visual.mesh = disc_mesh
-		_visual.material_override = Palette.solid(Palette.AMBER, 1.4)
+		var disc_mat := Palette.solid(Palette.AMBER, 1.4)
+		disc_mat.albedo_texture = Palette.painted_texture()
+		disc_mat.uv1_triplanar = true
+		disc_mat.uv1_scale = Vector3.ONE / 1.4
+		_visual.material_override = disc_mat
 		_visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(_visual)
 

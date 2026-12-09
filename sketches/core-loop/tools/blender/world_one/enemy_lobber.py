@@ -12,7 +12,8 @@ import polish
 from common import Part
 
 common.reset()
-polish.enable(detail=1, subsurf=1, bevel_angle=65.0, sharp_angle=65.0)
+# edge=0.0 keeps neutral UV2.y=0.5 so BakeLook edge_lift preserves deep oxide/iron/brass contrast in Vulkan
+polish.enable(detail=1, subsurf=1, bevel_angle=65.0, sharp_angle=65.0, edge=0.0, ao_strength=0.45)
 root = common.empty("Lobber")
 p = Part("LobberBody")
 bm = p.bm
@@ -45,17 +46,20 @@ hull(p, "fleet_paint", frustum(-0.60, 1.14, 0.86, 0.62, 0.86, 0.62))
 hull(p, "fleet_paint", frustum(1.14, 1.44, 1.16, 1.16, 1.16, 1.16))
 hull(p, "fleet_paint", frustum(1.44, 1.62, 0.94, 0.78, 0.94, 0.78))
 
-# Crisp hard-surface hatches, armor plates, bustle box, frame straps, wheels, cradle struts & rivets
+# Crisp hard-surface hatches, armor plates, bustle box, frame straps, wheels, cradle struts & pressure manifold
 with p.region(bevel=0.016, subsurf=0):
-    # Front bolted service hatch + recessed dark-iron inspection frame + latch bar
+    # Front bolted service hatch + recessed dark-iron inspection frame + louvers + latch bar
     p.box("fleet_paint", (0.76, 0.12, 0.80), loc=(0.0, -0.76, 0.16))
     p.box("rubber", (0.58, 0.08, 0.60), loc=(0.0, -0.83, 0.16))
     p.box("fleet_paint", (0.44, 0.06, 0.46), loc=(0.0, -0.86, 0.16))
-    p.box("rubber", (0.36, 0.07, 0.07), loc=(0.0, -0.90, 0.28))
-    # Rear ammunition/ballast bustle box with reinforced iron corner straps
+    p.box("rubber", (0.36, 0.07, 0.07), loc=(0.0, -0.90, 0.30))
+    for lz in (0.04, 0.14):
+        p.box("rubber", (0.32, 0.04, 0.04), loc=(0.0, -0.895, lz))
+    # Rear ammunition/ballast bustle box with reinforced iron corner straps & latch
     p.box("fleet_paint", (0.98, 0.34, 0.94), loc=(0.0, 0.84, 0.12))
     p.box("rubber", (1.02, 0.10, 0.10), loc=(0.0, 0.98, 0.48))
     p.box("rubber", (1.02, 0.10, 0.10), loc=(0.0, 0.98, -0.24))
+    p.box("rubber", (0.14, 0.08, 0.30), loc=(0.0, 1.02, 0.12))
     # Side bolted armor shields on both flanks
     p.box("fleet_paint", (0.08, 0.68, 0.76), loc=(0.80, 0.02, -0.14))
     p.box("fleet_paint", (0.08, 0.68, 0.72), loc=(-0.80, 0.02, -0.14))
@@ -91,16 +95,33 @@ with p.region(bevel=0.016, subsurf=0):
             p.box("rubber", (0.22, 0.22, 0.24), loc=tuple(grip), rot=(0.0, 0.0, math.atan2(n.y, n.x)))
     # Collar ring cradling the bottom of the brass dome
     p.ring("rubber", 0.56, 0.76, 0.16, segs=14, loc=(0.0, 0.0, 1.66))
+    # Rear/side pressure feed manifold pipe & valve wheel (strictly inside HALF_XY <= 1.18)
+    pipe_pts = [
+        (0.0, 0.84, 1.50),
+        (0.0, 0.96, 1.88),
+        (0.0, 0.96, 2.42),
+        (0.0, 0.78, 2.74),
+    ]
+    for a, b_pt in zip(pipe_pts, pipe_pts[1:]):
+        p.rod("rubber", a, b_pt, 0.062, segs=6)
+    for jp in pipe_pts[1:3]:
+        p.cyl("fleet_paint", 0.095, 0.095, 0.09, segs=6, loc=jp, rot=(math.pi / 2, 0.0, 0.0))
+    # Side valve handwheel mounted on the pressure pipe elbow
+    p.ring("fleet_paint", 0.10, 0.145, 0.04, segs=8, loc=(0.13, 0.96, 2.16), rot=(0.0, math.pi / 2, 0.0))
+    p.rod("rubber", (0.02, 0.96, 2.16), (0.15, 0.96, 2.16), 0.036, segs=5)
 
 with p.region(bevel=0.0, subsurf=0):
-    # Rivet studs along the deck apron, front hatch, rear bustle, and wheel hubs
+    # Rivet studs along the deck apron, front hatch, rear bustle, side shields, and wheel hubs
     for sx in (-1, 1):
         for sy in (-0.82, -0.30, 0.30, 0.82):
             p.bolt((sx * 1.15, sy, 1.29), (sx, 0.0, 0.0), r=0.026, h=0.022, segs=5, slot="rubber")
             p.bolt((sy, sx * 1.15, 1.29), (0.0, sx, 0.0), r=0.026, h=0.022, segs=5, slot="rubber")
-        for sz in (-0.16, 0.48):
+        for sz in (-0.16, 0.16, 0.48):
             p.bolt((sx * 0.32, -0.82, sz), (0.0, -1.0, 0.0), r=0.026, h=0.024, segs=5, slot="rubber")
             p.bolt((sx * 0.40, 1.01, sz), (0.0, 1.0, 0.0), r=0.026, h=0.024, segs=5, slot="rubber")
+        for sy in (-0.22, 0.26):
+            for sz in (-0.42, 0.14):
+                p.bolt((sx * 0.84, sy, sz), (sx, 0.0, 0.0), r=0.024, h=0.022, segs=5, slot="rubber")
         for sy in (-0.68, 0.68):
             p.bolt((sx * 1.16, sy, -1.50), (sx, 0.0, 0.0), r=0.055, h=0.02, segs=6, slot="rubber")
 
@@ -137,6 +158,8 @@ with tube.region(bevel=0.0, subsurf=0):
     for s in (-1, 1):
         tube.cyl("rubber", 0.14, 0.14, 0.24, segs=8, loc=(s * 0.68, breech_mid.y, breech_mid.z),
                  rot=(0.0, math.pi / 2, 0.0))
+        tube.cyl("fleet_paint", 0.08, 0.08, 0.06, segs=6, loc=(s * 0.81, breech_mid.y, breech_mid.z),
+                 rot=(0.0, math.pi / 2, 0.0))
     perp_x = Vector((1.0, 0.0, 0.0))
     perp_y = d.cross(perp_x).normalized()
     for t_b, r_b in ((0.16, 0.68), (0.52, 0.61)):
@@ -144,24 +167,24 @@ with tube.region(bevel=0.0, subsurf=0):
         for k in range(8):
             ang = k * math.tau / 8.0
             n_dir = perp_x * math.cos(ang) + perp_y * math.sin(ang)
-            tube.bolt(tuple(ctr + n_dir * r_b), tuple(n_dir), r=0.036, h=0.03, segs=5, slot="rubber")
+            tube.bolt(tuple(ctr + n_dir * r_b), tuple(n_dir), r=0.034, h=0.028, segs=5, slot="rubber")
 
 body = p.to_object(parent=root)
 barrel = tube.to_object(origin=tuple(base), parent=root)
 
-# Riveted pressurized spherical brass dome (LobberBulb, radius <= 0.90, single requisition_tag slot)
+# Riveted pressurized spherical brass dome (LobberBulb, radius <= 0.895, single requisition_tag slot)
 b = Part("LobberBulb")
 b.subsurf = 0
 b.bevel = 0.0
 b.ico("requisition_tag", 0.84, subdiv=2, loc=(0.0, 0.0, BULB_Z))
-# Equatorial riveted pressure seam belt + top/bottom flange collars (strictly <= 0.895 radius)
-b.ring("requisition_tag", 0.80, 0.88, 0.12, segs=16, loc=(0.0, 0.0, BULB_Z))
-b.ring("requisition_tag", 0.38, 0.48, 0.08, segs=12, loc=(0.0, 0.0, BULB_Z + 0.68))
+# Equatorial riveted pressure seam belt + breech-aligned top flange + bottom collar (strictly <= 0.892 radius)
+b.ring("requisition_tag", 0.80, 0.875, 0.12, segs=16, loc=(0.0, 0.0, BULB_Z))
+b.ring("requisition_tag", 0.36, 0.46, 0.08, segs=12, loc=tuple(Vector((0.0, 0.0, BULB_Z)) + d * 0.68), rot=tuple(muzzle_rot))
 b.ring("requisition_tag", 0.38, 0.48, 0.08, segs=12, loc=(0.0, 0.0, BULB_Z - 0.68))
 for k in range(12):
     ang = k * math.tau / 12.0
     nx, ny = math.cos(ang), math.sin(ang)
-    b.bolt((nx * 0.855, ny * 0.855, BULB_Z), (nx, ny, 0.0), r=0.028, h=0.024, segs=5, slot="requisition_tag")
+    b.bolt((nx * 0.855, ny * 0.855, BULB_Z), (nx, ny, 0.0), r=0.028, h=0.022, segs=5, slot="requisition_tag")
 bulb = b.to_object(origin=(0.0, 0.0, BULB_Z), parent=root)
 bpy.context.view_layer.update()
 
