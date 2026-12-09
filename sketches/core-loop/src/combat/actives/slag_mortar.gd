@@ -134,11 +134,13 @@ static func build_slag_pool_mesh(radius: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var segs := 20
-	var crust := Color(Palette.CHARCOAL.lerp(Palette.RUST, 0.4), 0.88)
-	var molten := ActiveFx.peak(Color(COLOR.r, COLOR.g, COLOR.b, 0.9))
-	var core := ActiveFx.peak(Color(Palette.AMBER.r, Palette.AMBER.g, Palette.AMBER.b, 0.95))
-	var mid_r := radius * 0.78
-	var inner_r := radius * 0.42
+	var ink := ActiveFx.peak(Color(Palette.CHARCOAL.r, Palette.CHARCOAL.g, Palette.CHARCOAL.b, 0.94))
+	var crust := ActiveFx.peak(Color(Palette.CHARCOAL.lerp(Palette.RUST, 0.45), 0.90))
+	var molten := ActiveFx.peak(Color(COLOR.r, COLOR.g, COLOR.b, 0.92))
+	var core := ActiveFx.peak(Color(Palette.AMBER.r, Palette.AMBER.g, Palette.AMBER.b, 0.96))
+	var crust_r := radius * 0.91
+	var mid_r := radius * 0.72
+	var inner_r := radius * 0.40
 	for i in segs:
 		var a0 := TAU * float(i) / float(segs)
 		var a1 := TAU * float(i + 1) / float(segs)
@@ -156,11 +158,17 @@ static func build_slag_pool_mesh(radius: float) -> ArrayMesh:
 		st.set_color(molten); st.add_vertex(d1 * mid_r + Vector3(0.0, 0.08, 0.0))
 		st.set_color(molten); st.add_vertex(d1 * inner_r + Vector3(0.0, 0.05, 0.0))
 		st.set_color(molten); st.add_vertex(d0 * mid_r + Vector3(0.0, 0.08, 0.0))
-		st.set_color(crust); st.add_vertex(d0 * radius + Vector3(0.0, rim_h0, 0.0))
-		st.set_color(crust); st.add_vertex(d1 * radius + Vector3(0.0, rim_h1, 0.0))
+		st.set_color(crust); st.add_vertex(d0 * crust_r + Vector3(0.0, rim_h0, 0.0))
+		st.set_color(crust); st.add_vertex(d1 * crust_r + Vector3(0.0, rim_h1, 0.0))
 		st.set_color(molten); st.add_vertex(d0 * mid_r + Vector3(0.0, 0.08, 0.0))
-		st.set_color(crust); st.add_vertex(d1 * radius + Vector3(0.0, rim_h1, 0.0))
+		st.set_color(crust); st.add_vertex(d1 * crust_r + Vector3(0.0, rim_h1, 0.0))
 		st.set_color(molten); st.add_vertex(d1 * mid_r + Vector3(0.0, 0.08, 0.0))
+		st.set_color(crust); st.add_vertex(d0 * crust_r + Vector3(0.0, rim_h0, 0.0))
+		st.set_color(ink); st.add_vertex(d0 * radius + Vector3(0.0, rim_h0 * 0.45, 0.0))
+		st.set_color(ink); st.add_vertex(d1 * radius + Vector3(0.0, rim_h1 * 0.45, 0.0))
+		st.set_color(crust); st.add_vertex(d0 * crust_r + Vector3(0.0, rim_h0, 0.0))
+		st.set_color(ink); st.add_vertex(d1 * radius + Vector3(0.0, rim_h1 * 0.45, 0.0))
+		st.set_color(crust); st.add_vertex(d1 * crust_r + Vector3(0.0, rim_h1, 0.0))
 	st.generate_normals()
 	return st.commit()
 

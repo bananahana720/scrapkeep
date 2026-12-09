@@ -51,21 +51,8 @@ static func instantiate_model() -> Node3D:
 	if _model_scene == null and ResourceLoader.exists(MODEL_PATH):
 		_model_scene = ResourceLoader.load(MODEL_PATH) as PackedScene
 	if _model_scene != null:
-		var inst := _model_scene.instantiate() as Node3D
-		_apply_vc(inst)
-		return inst
+		return ActiveFx.dress_model(_model_scene.instantiate() as Node3D, false)
 	return null
-
-
-static func _apply_vc(root: Node) -> void:
-	for mi in root.find_children("*", "MeshInstance3D", true, false):
-		var m := (mi as MeshInstance3D).mesh
-		if m != null and m.get_surface_count() > 0:
-			var mat0 := m.surface_get_material(0) as StandardMaterial3D
-			if mat0 != null:
-				mat0.vertex_color_use_as_albedo = true
-				mat0.metallic = 0.45
-				mat0.roughness = 0.38
 
 
 func setup(context, owner_combat) -> void:
@@ -209,8 +196,10 @@ func _draw_beams_3d() -> void:
 	_beam_mesh.clear_surfaces()
 	if lanes.is_empty():
 		return
-	var sheath := ActiveFx.peak(Color(COLOR.r, COLOR.g, COLOR.b, 0.35 if guiding else 0.72))
-	var core := ActiveFx.peak(Color(Palette.SAND.r, Palette.SAND.g, Palette.SAND.b, 0.55 if guiding else 0.96))
+	var ink := ActiveFx.peak(Color(Palette.CHARCOAL.r, Palette.CHARCOAL.g, Palette.CHARCOAL.b, 0.55 if guiding else 0.90))
+	var sheath := ActiveFx.peak(Color(COLOR.r, COLOR.g, COLOR.b, 0.40 if guiding else 0.78))
+	var amber := ActiveFx.peak(Color(Palette.AMBER.r, Palette.AMBER.g, Palette.AMBER.b, 0.48 if guiding else 0.88))
+	var core := ActiveFx.peak(Color(Palette.SAND.r, Palette.SAND.g, Palette.SAND.b, 0.58 if guiding else 0.96))
 	_beam_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 	for lane in lanes:
 		var a: Vector3 = (lane["from"] as Vector3) + Vector3.UP * LIFT
@@ -221,10 +210,16 @@ func _draw_beams_3d() -> void:
 		var side := span.normalized().cross(Vector3.UP)
 		side = side.normalized() if side.length_squared() > 0.0001 else Vector3.RIGHT
 		var half_w: float = float(lane["width"]) * 0.5
-		var core_w := half_w * (0.28 if guiding else 0.42)
+		var ink_w := half_w * 1.14
+		var amber_w := half_w * 0.72
+		var core_w := half_w * (0.28 if guiding else 0.40)
+		_beam_quad(a - side * ink_w - Vector3.UP * 0.02, a + side * ink_w - Vector3.UP * 0.02,
+			b + side * ink_w - Vector3.UP * 0.02, b - side * ink_w - Vector3.UP * 0.02, ink)
 		_beam_quad(a - side * half_w, a + side * half_w, b + side * half_w, b - side * half_w, sheath)
-		_beam_quad(a - side * core_w + Vector3.UP * 0.04, a + side * core_w + Vector3.UP * 0.04,
-			b + side * core_w + Vector3.UP * 0.04, b - side * core_w + Vector3.UP * 0.04, core)
+		_beam_quad(a - side * amber_w + Vector3.UP * 0.02, a + side * amber_w + Vector3.UP * 0.02,
+			b + side * amber_w + Vector3.UP * 0.02, b - side * amber_w + Vector3.UP * 0.02, amber)
+		_beam_quad(a - side * core_w + Vector3.UP * 0.045, a + side * core_w + Vector3.UP * 0.045,
+			b + side * core_w + Vector3.UP * 0.045, b - side * core_w + Vector3.UP * 0.045, core)
 		if not guiding:
 			var up_w := Vector3.UP * (half_w * 0.55)
 			_beam_quad(a - up_w, a + up_w, b + up_w, b - up_w, sheath)

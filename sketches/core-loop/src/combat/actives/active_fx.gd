@@ -1,10 +1,95 @@
 extends RefCounted
 
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const Palette := preload("res://src/core/palette.gd")
+
+const GLOW_SLOTS := ["glow", "ancient_light", "glass", "lens", "lamp", "flame"]
 
 
 static func peak(color: Color) -> Color:
 	return Color(color, FlashGuard.info(color.a))
+
+
+static func _is_glow_slot(mat: Material, surface_name: String) -> bool:
+	var low := (mat.resource_name + " " + surface_name).to_lower() if mat != null else surface_name.to_lower()
+	for token in GLOW_SLOTS:
+		if low.contains(token):
+			return true
+	if mat is BaseMaterial3D:
+		var base := mat as BaseMaterial3D
+		if base.emission_enabled and base.emission.get_luminance() * base.emission_energy_multiplier > 0.25:
+			return true
+	return false
+
+
+static func hardware_material(color: Color, emit := 0.0, old_works := false) -> StandardMaterial3D:
+	var mat := Palette.solid(color, emit)
+	mat.vertex_color_use_as_albedo = true
+	mat.albedo_texture = Palette.painted_texture(128)
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE * (2.4 if old_works else 2.8)
+	if old_works:
+		mat.metallic = 0.0
+		mat.roughness = 0.50
+		mat.metallic_specular = 0.35
+	else:
+		mat.metallic = 0.50
+		mat.roughness = 0.38
+		mat.metallic_specular = 0.52
+		mat.rim_enabled = true
+		mat.rim = 0.35
+		mat.rim_tint = 0.25
+	if emit > 0.0 and FlashGuard.on:
+		mat.emission_energy_multiplier = FlashGuard.info(emit)
+	return mat
+
+
+static func dress_model(inst: Node3D, old_works := false) -> Node3D:
+	if inst == null:
+		return null
+	var views: Array = inst.find_children("*", "MeshInstance3D", true, false)
+	if inst is MeshInstance3D:
+		views.append(inst)
+	for node in views:
+		var mi := node as MeshInstance3D
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if mi.mesh == null:
+			continue
+		var mesh_copy: Mesh = mi.mesh.duplicate()
+		for i in mesh_copy.get_surface_count():
+			var orig := mesh_copy.surface_get_material(i)
+			var sname := (mesh_copy as ArrayMesh).surface_get_name(i) if mesh_copy is ArrayMesh else ""
+			var mat: StandardMaterial3D
+			if orig is StandardMaterial3D:
+				mat = (orig as StandardMaterial3D).duplicate() as StandardMaterial3D
+			else:
+				mat = StandardMaterial3D.new()
+			if orig != null and orig.resource_name != "":
+				mat.resource_name = orig.resource_name
+			if _is_glow_slot(orig, sname):
+				if mat.emission_enabled:
+					var capped := minf(mat.emission_energy_multiplier, 1.15)
+					mat.emission_energy_multiplier = FlashGuard.info(capped) if FlashGuard.on else capped
+			else:
+				mat.vertex_color_use_as_albedo = true
+				mat.albedo_color = Color.WHITE
+				mat.albedo_texture = Palette.painted_texture(128)
+				mat.uv1_triplanar = true
+				mat.uv1_scale = Vector3.ONE * (2.4 if old_works else 2.8)
+				if old_works:
+					mat.metallic = 0.0
+					mat.roughness = 0.50
+					mat.metallic_specular = 0.35
+				else:
+					mat.metallic = 0.50
+					mat.roughness = 0.38
+					mat.metallic_specular = 0.52
+					mat.rim_enabled = true
+					mat.rim = 0.35
+					mat.rim_tint = 0.25
+			mesh_copy.surface_set_material(i, mat)
+		mi.mesh = mesh_copy
+	return inst
 
 
 static func scaled_damage(ctx, base: float, scale := 1.0) -> float:

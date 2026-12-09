@@ -39,6 +39,7 @@ class VolumeIndicator extends Indicator:
 	func _ready() -> void:
 		super._ready()
 		_mesh.mesh = scar_mesh
+		_mesh.material_override = _materials[0]
 
 	func _process(delta: float) -> void:
 		if shapes == _drawn_shapes and _collapsing.is_empty():
@@ -75,6 +76,7 @@ class VolumeIndicator extends Indicator:
 		arrays[Mesh.ARRAY_VERTEX] = vertices
 		arrays[Mesh.ARRAY_COLOR] = colors
 		scar_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+		scar_mesh.surface_set_material(0, _materials[0])
 
 	func set_shape(layer: String, shape: Dictionary) -> void:
 		if (shape["cells"] as Array).all(func(cell): return (cell["faces"] as Array).is_empty()):

@@ -41,16 +41,7 @@ static func instantiate_model() -> Node3D:
 	if _model_scene == null and ResourceLoader.exists(MODEL_PATH):
 		_model_scene = ResourceLoader.load(MODEL_PATH) as PackedScene
 	if _model_scene != null:
-		var inst := _model_scene.instantiate() as Node3D
-		for mi in inst.find_children("*", "MeshInstance3D", true, false):
-			var m := (mi as MeshInstance3D).mesh
-			if m != null and m.get_surface_count() > 0:
-				var mat0 := m.surface_get_material(0) as StandardMaterial3D
-				if mat0 != null:
-					mat0.vertex_color_use_as_albedo = true
-					mat0.metallic = 0.45
-					mat0.roughness = 0.38
-		return inst
+		return ActiveFx.dress_model(_model_scene.instantiate() as Node3D, false)
 	return null
 
 
@@ -152,11 +143,8 @@ func _spawn_rocket_view(at: Vector3, dir: Vector3) -> Node3D:
 		var mi := MeshInstance3D.new()
 		mi.name = "ScrapRocketShell"
 		mi.mesh = build_rocket_mesh()
-		var mat := StandardMaterial3D.new()
-		mat.vertex_color_use_as_albedo = true
+		var mat := ActiveFx.hardware_material(Color.WHITE, 0.0, false)
 		mat.vertex_color_is_srgb = true
-		mat.metallic = 0.48
-		mat.roughness = 0.38
 		mat.emission_enabled = true
 		mat.emission = ActiveFx.peak(COLOR)
 		mat.emission_energy_multiplier = 0.55

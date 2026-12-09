@@ -43,16 +43,7 @@ static func instantiate_model() -> Node3D:
 	if _model_scene == null and ResourceLoader.exists(MODEL_PATH):
 		_model_scene = ResourceLoader.load(MODEL_PATH) as PackedScene
 	if _model_scene != null:
-		var inst := _model_scene.instantiate() as Node3D
-		for mi in inst.find_children("*", "MeshInstance3D", true, false):
-			var m := (mi as MeshInstance3D).mesh
-			if m != null and m.get_surface_count() > 0:
-				var mat0 := m.surface_get_material(0) as StandardMaterial3D
-				if mat0 != null:
-					mat0.vertex_color_use_as_albedo = true
-					mat0.metallic = 0.45
-					mat0.roughness = 0.38
-		return inst
+		return ActiveFx.dress_model(_model_scene.instantiate() as Node3D, false)
 	return null
 
 
@@ -189,8 +180,10 @@ static func build_shock_ring_mesh(radius: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var segs := 24
-	var inner_r := maxf(0.2, radius * 0.82)
-	var c_rim := ActiveFx.peak(Color(COLOR.r, COLOR.g, COLOR.b, 0.85))
+	var inner_r := maxf(0.2, radius * 0.78)
+	var crest_r := maxf(0.25, radius * 0.94)
+	var c_ink := ActiveFx.peak(Color(Palette.CHARCOAL.r, Palette.CHARCOAL.g, Palette.CHARCOAL.b, 0.90))
+	var c_rim := ActiveFx.peak(Color(COLOR.r, COLOR.g, COLOR.b, 0.88))
 	var c_in := ActiveFx.peak(Color(Palette.COPPER.r, Palette.COPPER.g, Palette.COPPER.b, 0.25))
 	for i in segs:
 		var a0 := TAU * float(i) / float(segs)
@@ -201,10 +194,16 @@ static func build_shock_ring_mesh(radius: float) -> ArrayMesh:
 		var lift1 := 0.42 if (i + 1) % 2 == 0 else 0.18
 		st.set_color(c_in); st.add_vertex(d0 * inner_r + Vector3(0.0, 0.05, 0.0))
 		st.set_color(c_in); st.add_vertex(d1 * inner_r + Vector3(0.0, 0.05, 0.0))
-		st.set_color(c_rim); st.add_vertex(d1 * radius + Vector3(0.0, lift1, 0.0))
+		st.set_color(c_rim); st.add_vertex(d1 * crest_r + Vector3(0.0, lift1, 0.0))
 		st.set_color(c_in); st.add_vertex(d0 * inner_r + Vector3(0.0, 0.05, 0.0))
-		st.set_color(c_rim); st.add_vertex(d1 * radius + Vector3(0.0, lift1, 0.0))
-		st.set_color(c_rim); st.add_vertex(d0 * radius + Vector3(0.0, lift0, 0.0))
+		st.set_color(c_rim); st.add_vertex(d1 * crest_r + Vector3(0.0, lift1, 0.0))
+		st.set_color(c_rim); st.add_vertex(d0 * crest_r + Vector3(0.0, lift0, 0.0))
+		st.set_color(c_rim); st.add_vertex(d0 * crest_r + Vector3(0.0, lift0, 0.0))
+		st.set_color(c_rim); st.add_vertex(d1 * crest_r + Vector3(0.0, lift1, 0.0))
+		st.set_color(c_ink); st.add_vertex(d1 * radius + Vector3(0.0, lift1 * 0.45, 0.0))
+		st.set_color(c_rim); st.add_vertex(d0 * crest_r + Vector3(0.0, lift0, 0.0))
+		st.set_color(c_ink); st.add_vertex(d1 * radius + Vector3(0.0, lift1 * 0.45, 0.0))
+		st.set_color(c_ink); st.add_vertex(d0 * radius + Vector3(0.0, lift0 * 0.45, 0.0))
 	st.generate_normals()
 	return st.commit()
 

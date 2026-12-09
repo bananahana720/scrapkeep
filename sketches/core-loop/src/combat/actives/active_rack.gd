@@ -1,6 +1,7 @@
 extends Node
 
 const ActiveDefs := preload("res://src/combat/actives/active_defs.gd")
+const ActiveFx := preload("res://src/combat/actives/active_fx.gd")
 const ActiveOffers := preload("res://src/combat/actives/active_offers.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
@@ -341,16 +342,15 @@ func _drop_node(id: String, at: Vector3) -> Node3D:
 	var tint: Color = ItemGen.RARITY.get(ItemGen.resolve_rarity(String(row.get("rarity", "rare"))), ItemGen.RARITY["rare"])["color"]
 	var node := Node3D.new()
 	node.name = "DroppedActive"
+	node.set_meta("active_id", id)
 	combat.add_child(node)
 	node.global_position = at + Vector3.UP * 1.2
 	var pod := MeshInstance3D.new()
 	pod.name = "ActiveModulePod"
 	pod.mesh = build_drop_pod_mesh()
-	var mat := Palette.solid(tint, 0.55, false)
-	mat.vertex_color_use_as_albedo = true
-	mat.metallic = 0.52
-	mat.roughness = 0.34
-	pod.material_override = mat
+	pod.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var old_works := id in ["glass_lance", "lift_pulse"]
+	pod.material_override = ActiveFx.hardware_material(tint, 0.45, old_works)
 	node.add_child(pod)
 	var label := WorldPrompt.new()
 	label.name = "Prompt"
