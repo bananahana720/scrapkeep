@@ -838,6 +838,200 @@ function fixedFpsFor(sketchDir, test) {
   }
 }
 
+export const MAX_OUTPUT_CHARS = 4 * 1024 * 1024;
+export const MAX_LINE_CHARS = 64 * 1024;
+const IMPORTANT_OUTPUT_LINE =
+  /->\s*(?:FAIL|PASS)\b|^\s*(?:SCRIPT ERROR|ERROR|FAIL|SKIP|XFAIL|XPASS)\b|\b(?:SKIP|skipped)\b|^[\w.-]+:\s*(?:PASS|FAIL)\b/;
+const MAX_IMPORTANT_LINES = 250;
+
+function createLineReader(onLine, maxLineChars = MAX_LINE_CHARS) {
+  let pending = "";
+  let clipped = false;
+  return {
+    push(chunk) {
+      const text = String(chunk);
+      if (!text) return;
+      let start = 0;
+      for (;;) {
+        const nl = text.indexOf("\n", start);
+        if (nl === -1) break;
+        const piece = text.slice(start, nl);
+        let line;
+        if (pending) {
+          line =
+            pending.length + piece.length > maxLineChars
+              ? `${pending}${piece.slice(0, Math.max(0, maxLineChars - pending.length))} ... [line clipped]`
+              : pending + piece;
+          pending = "";
+          clipped = false;
+        } else {
+          line =
+            piece.length > maxLineChars
+              ? `${piece.slice(0, maxLineChars)} ... [line clipped from ${piece.length} chars]`
+              : piece;
+        }
+        onLine(line.endsWith("\r") ? line.slice(0, -1) : line);
+        start = nl + 1;
+      }
+      if (start < text.length) {
+        const rem = text.slice(start);
+        if (pending.length < maxLineChars) {
+          const room = maxLineChars - pending.length;
+          if (rem.length > room) {
+            pending += rem.slice(0, room);
+            clipped = true;
+          } else {
+            pending += rem;
+          }
+        } else {
+          clipped = true;
+        }
+      }
+    },
+    flush() {
+      if (pending || clipped) {
+        const line = clipped ? `${pending} ... [line clipped]` : pending;
+        pending = "";
+        clipped = false;
+        onLine(line.endsWith("\r") ? line.slice(0, -1) : line);
+      }
+    },
+  };
+}
+
+export function createOutputCollector({
+  maxChars = MAX_OUTPUT_CHARS,
+  headLines = LOG_HEAD_LINES,
+  tailLines = LOG_TAIL_LINES,
+  maxLineChars = MAX_LINE_CHARS,
+} = {}) {
+  let totalChars = 0;
+  let totalLines = 0;
+  let droppedLines = 0;
+  let overflowed = false;
+  const lines = [];
+  const head = [];
+  const tail = [];
+  const important = [];
+  let importantChars = 0;
+
+  const pushTail = (line) => {
+    tail.push(line);
+    if (tail.length > tailLines) tail.shift();
+  };
+
+  const pushLine = (rawLine) => {
+    const line =
+      rawLine.length > maxLineChars + 64
+        ? `${rawLine.slice(0, maxLineChars)} ... [line clipped from ${rawLine.length} chars]`
+        : rawLine;
+    totalLines++;
+    if (!overflowed) {
+      if (totalChars + line.length + 1 <= maxChars) {
+        lines.push(line);
+        totalChars += line.length + 1;
+        return;
+      }
+      overflowed = true;
+      for (const existing of lines) {
+        if (head.length < headLines) head.push(existing);
+        else pushTail(existing);
+      }
+      lines.length = 0;
+    }
+    if (head.length < headLines) {
+      head.push(line);
+      return;
+    }
+    if (tail.length >= tailLines) {
+      const evicted = tail.shift();
+      droppedLines++;
+      if (
+        IMPORTANT_OUTPUT_LINE.test(evicted) &&
+        !evicted.includes("-> PASS") &&
+        important.length < MAX_IMPORTANT_LINES &&
+        importantChars + evicted.length + 1 <= Math.floor(maxChars / 2)
+      ) {
+        important.push(evicted);
+        importantChars += evicted.length + 1;
+      }
+    }
+    pushTail(line);
+  };
+
+  const stdoutReader = createLineReader(pushLine, maxLineChars);
+  const stderrReader = createLineReader(pushLine, maxLineChars);
+
+  return {
+    pushLine,
+    pushChunk: (chunk) => stdoutReader.push(chunk),
+    pushStdout: (chunk) => stdoutReader.push(chunk),
+    pushStderr: (chunk) => stderrReader.push(chunk),
+    finish() {
+      stdoutReader.flush();
+      stderrReader.flush();
+      if (!overflowed) return lines.join("\n");
+      const middle = [];
+      if (droppedLines > 0) {
+        middle.push(
+          `[sketch:fast cut ${droppedLines} middle lines here; ${totalLines} lines printed, output capped at ${maxChars} chars]`,
+        );
+      }
+      for (const line of important) middle.push(line);
+      return [...head, ...middle, ...tail].join("\n");
+    },
+  };
+}
+
+export function createBatchCollector(tests, collectorOptions = {}) {
+  let open = null;
+  let current = null;
+  const done = [];
+  const outside = createOutputCollector(collectorOptions);
+
+  const handleLine = (line) => {
+    const start = /^BATCH START (\S+)/.exec(line);
+    const end = /^BATCH END (\S+) exit=(-?\d+) ms=(\d+)/.exec(line);
+    if (start) {
+      open = start[1];
+      current = createOutputCollector(collectorOptions);
+    } else if (end && open === end[1]) {
+      done.push({
+        test: open,
+        exit: Number(end[2]),
+        ms: Number(end[3]),
+        output: current.finish(),
+      });
+      open = null;
+      current = null;
+    } else if (open && current) {
+      current.pushLine(line);
+    } else if (!/^BATCH DONE\b/.test(line)) {
+      outside.pushLine(line);
+    }
+  };
+
+  const stdoutReader = createLineReader(handleLine, collectorOptions.maxLineChars);
+  const stderrReader = createLineReader(handleLine, collectorOptions.maxLineChars);
+
+  return {
+    pushChunk: (chunk) => stdoutReader.push(chunk),
+    pushStdout: (chunk) => stdoutReader.push(chunk),
+    pushStderr: (chunk) => stderrReader.push(chunk),
+    finish() {
+      stdoutReader.flush();
+      stderrReader.flush();
+      const ended = new Set(done.map((row) => row.test));
+      return {
+        done,
+        cut: open,
+        rest: tests.filter((test) => !ended.has(test) && test !== open),
+        outside: outside.finish(),
+      };
+    },
+  };
+}
+
 function runGodot(sketchDir, test, timeoutMs, onChild = () => {}, fixedFps = null, userArgs = []) {
   return new Promise((resolve) => {
     const started = Date.now();
@@ -854,9 +1048,11 @@ function runGodot(sketchDir, test, timeoutMs, onChild = () => {}, fixedFps = nul
     );
     running.add(child);
     onChild(child);
-    let output = "";
-    child.stdout.on("data", (chunk) => (output += chunk));
-    child.stderr.on("data", (chunk) => (output += chunk));
+    const collector = createOutputCollector();
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk) => collector.pushStdout(chunk));
+    child.stderr.on("data", (chunk) => collector.pushStderr(chunk));
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
@@ -866,6 +1062,7 @@ function runGodot(sketchDir, test, timeoutMs, onChild = () => {}, fixedFps = nul
       clearTimeout(timer);
       running.delete(child);
       rmSync(dataHome, { recursive: true, force: true });
+      const output = collector.finish();
       const verdict = judge({ test: "res://" + test, status: code, output });
       const reason =
         code === null && !timedOut && child.killedByLane !== true
@@ -900,15 +1097,17 @@ function runBatch(sketchDir, tests, timeoutMs, onChild = () => {}, fixedFps = nu
     );
     running.add(child);
     onChild(child);
-    let output = "";
-    child.stdout.on("data", (chunk) => (output += chunk));
-    child.stderr.on("data", (chunk) => (output += chunk));
+    const collector = createBatchCollector(tests);
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk) => collector.pushStdout(chunk));
+    child.stderr.on("data", (chunk) => collector.pushStderr(chunk));
     const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs);
     child.on("close", () => {
       clearTimeout(timer);
       running.delete(child);
       rmSync(dataHome, { recursive: true, force: true });
-      const { done, cut, rest } = splitBatch(output, tests);
+      const { done, cut, rest } = collector.finish();
       const runs = done.map((row) => {
         const verdict = judge({ test: "res://" + row.test, status: row.exit, output: row.output });
         return {
@@ -945,11 +1144,11 @@ function runBoot(sketchDir, timeoutMs = 180_000) {
       stdio: ["ignore", "pipe", "pipe"],
     });
     running.add(child);
-    let output = "";
+    const collector = createOutputCollector();
     child.stdout.setEncoding("utf8");
     child.stderr.setEncoding("utf8");
-    child.stdout.on("data", (chunk) => (output += chunk));
-    child.stderr.on("data", (chunk) => (output += chunk));
+    child.stdout.on("data", (chunk) => collector.pushStdout(chunk));
+    child.stderr.on("data", (chunk) => collector.pushStderr(chunk));
     let timedOut = false;
     const timer = setTimeout(() => {
       timedOut = true;
@@ -962,7 +1161,8 @@ function runBoot(sketchDir, timeoutMs = 180_000) {
       clearTimeout(timer);
       running.delete(child);
       rmSync(dataHome, { recursive: true, force: true });
-      const text = output + extra;
+      if (extra) collector.pushStderr(extra);
+      const text = collector.finish();
       const verdict = judge({ status, output: text });
       resolve({
         ok: verdict.ok,
