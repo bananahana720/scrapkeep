@@ -78,8 +78,11 @@ func _build_tool() -> void:
 		_base_color = Color.WHITE
 		_material.albedo_color = _base_color
 		_material.vertex_color_use_as_albedo = true
+		Palette.surface_grain(_material)
 		for node in model.find_children("*", "MeshInstance3D", true, false):
 			var mi := node as MeshInstance3D
+			if mi.mesh != null and mi.mesh.has_meta("bake_safe"):
+				mi.mesh.remove_meta("bake_safe")
 			for surface in mi.mesh.get_surface_count():
 				var surface_material := mi.mesh.surface_get_material(surface)
 				if surface_material == null and not _warned_asset:
@@ -112,6 +115,7 @@ func _build_tool() -> void:
 		lamp.position = _lamp_rest(i)
 		lamp.set_surface_override_material(0, _lamp_cage_mat)
 		var emitter := Palette.solid(Palette.HAZARD, FlashGuard.spike(0.9, 2.0))
+		Palette.surface_grain(emitter)
 		lamp.set_surface_override_material(1, emitter)
 		_visual_parent().add_child(lamp)
 		lamps.append(lamp)
@@ -134,6 +138,7 @@ static func _parts() -> PackedScene:
 	if _shared != null:
 		_painted = Palette.solid(Color.WHITE)
 		_painted.vertex_color_use_as_albedo = true
+		Palette.surface_grain(_painted)
 	return _shared
 
 
@@ -344,6 +349,7 @@ func _ensure_lamp_assets() -> void:
 		_lamp_cage_mat = Palette.solid(Palette.CHARCOAL.lightened(0.06))
 		_lamp_cage_mat.roughness = 0.58
 		_lamp_cage_mat.metallic = 0.42
+		Palette.surface_grain(_lamp_cage_mat)
 
 
 static func _build_lure_lamp_mesh() -> ArrayMesh:

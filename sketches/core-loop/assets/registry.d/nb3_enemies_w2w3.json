@@ -1,0 +1,17 @@
+{
+ "assets": [],
+ "note": "PR-14 sculptural NB3 rebuilds of all 5 World 2 Dig enemies and all 5 World 3 Highdraft enemies (11 GLBs rebuilt in place; existing registry ids preserved without duplication).",
+ "rebuilt_in_place": [
+  "res://assets/models/world_two/enemy_burrower.glb",
+  "res://assets/models/world_two/enemy_drill_crew.glb",
+  "res://assets/models/world_two/enemy_lamp_swarm.glb",
+  "res://assets/models/world_two/enemy_pit_jaw.glb",
+  "res://assets/models/world_two/enemy_prop_crew.glb",
+  "res://assets/models/world_three/enemy_anchor_crew.glb",
+  "res://assets/models/world_three/enemy_ballast_heavy.glb",
+  "res://assets/models/world_three/enemy_gap_net.glb",
+  "res://assets/models/world_three/enemy_gap_net_curtain.glb",
+  "res://assets/models/world_three/enemy_kite_drone.glb",
+  "res://assets/models/world_three/enemy_line_cutter.glb"
+ ]
+}

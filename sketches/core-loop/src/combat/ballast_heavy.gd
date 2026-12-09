@@ -87,6 +87,8 @@ func _build_tool() -> void:
 		_material.albedo_color = _base_color
 		_material.vertex_color_use_as_albedo = true
 		for part in parts:
+			if part.mesh != null and part.mesh.has_meta("bake_safe"):
+				part.mesh.remove_meta("bake_safe")
 			var mi := MeshInstance3D.new()
 			mi.name = part.name
 			mi.mesh = part.mesh
@@ -333,7 +335,9 @@ func _spawn_stake_node() -> void:
 	stake.name = "BallastStake"
 	world_root.add_child(stake)
 	stake.global_position = Vector3(back.x, terrain.height(back.x, back.z) if terrain != null else back.y, back.z)
-	_cylinder(0.14, 1.5, Palette.BRASS, Vector3(0.0, 0.75, 0.0), 0.9, stake)
+	var stake_mi := _cylinder(0.14, 1.5, Palette.BRASS, Vector3(0.0, 0.75, 0.0), 0.9, stake)
+	if stake_mi != null and stake_mi.material_override is StandardMaterial3D:
+		Palette.surface_grain(stake_mi.material_override as StandardMaterial3D)
 
 
 func _watch_stake() -> void:

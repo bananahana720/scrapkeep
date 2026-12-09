@@ -1,26 +1,7 @@
 """Gap net: the Highdraft's net post, the netcaster re-homed (WORLD-ROSTERS.md, the Highdraft roster).
 
-Two of these clamp onto facing island rims with a live net strung across the gap between them. The
-net catches an airborne ball crossing below its tear speed and slings it back; above tear speed the
-ball rips through. Silhouette: a bowed davit leaning out over the drop, a windsock on top and a
-net trailing off sideways; nothing else in the roster leans out over an edge. The Netcaster was two
-upright masts and a crossbar (a gate); this is one bent arm that hangs a net into the sky. The
-read for the answer is on the post itself: a round speed sign facing the player (go faster than
-this), and a hazard sleeve on the back stay (cut a post).
-
-Godot metres (X,Y,Z) map to Blender (X,-Z,Y). Origin at the roster's standard collider centre, floor
-(the island rim) at Y = -1.1. The post faces Godot +Z; the gap and the net are along +X.
-Three meshes, three surfaces, opaque vertex colour, no baked glow:
-  GapNetPost    fleet_paint: rim clamp, bowed mast, back stay with its hazard cut sleeve, capstan,
-                speed sign, windsock and the crew in goggles. Flashes with the enemy.
-  GapNetBatten  working_tool: the upright batten at the net's edge with its spring tensioners.
-                Origin on the batten line, so the sling recoil can shove it along +-Z.
-  GapNetSpan    requisition_tag: one 2 m tile of diamond net, from the batten (local X = 0) to
-                X = 2, between net_low and net_high. The runtime repeats it along +X to the far
-                post (a second instance, turned 180 degrees about Y, with its span hidden) and
-                lights it while live. Brass at rest; a torn net is the runtime hiding the tiles.
-Sockets (empties, no draws): net_high, net_low (the batten ends), post_cut (the stay's sleeve),
-sign (the speed sign's centre), crew_head. Procedural bmesh in this repository.
+Two of these clamp onto facing island rims with a live net strung across the gap between them.
+Three meshes, three surfaces, opaque vertex colour, no baked glow, 100% manifold.
 Run: blender -b --factory-startup -P <this file> -- [--out file.glb] [--render dir]
 """
 import math
@@ -41,16 +22,17 @@ from common import Part
 import gap_net_post
 
 common.reset()
-polish.enable(detail=2, bevel=0.03, fit=True)
-common.SLOTS["fleet_paint"] = {"vc": True, "rough": 0.85}
-common.SLOTS["working_tool"] = {"vc": True, "rough": 0.5, "metal": 0.4}
-common.SLOTS["requisition_tag"] = {"vc": True, "rough": 0.4, "metal": 0.5}
+polish.enable(detail=2, bevel=0.022, fit=True, edge=0.0, ao_strength=0.48)
+common.SLOTS["fleet_paint"] = {"vc": True, "rough": 0.78}
+common.SLOTS["working_tool"] = {"vc": True, "rough": 0.45, "metal": 0.45}
+common.SLOTS["requisition_tag"] = {"vc": True, "rough": 0.38, "metal": 0.55}
 root = common.empty("GapNet")
 
 FLOOR = -1.1
 STEEL = "53686d"
 WORN = "a8aaa3"
 CHAR = "charcoal"
+BRASS = "brass"
 BATTEN_X = 1.15
 NET_LOW = -0.55
 NET_HIGH = 2.85
@@ -71,36 +53,65 @@ POST_SOCKETS = gap_net_post.build(post, MAST, outrigger=BATTEN_X, net_low=NET_LO
 bmesh.ops.recalc_face_normals(post.bm, faces=post.bm.faces[:])
 post_obj = post.to_object(parent=root)
 
+# Upright tubular batten with upper/lower coiled tension springs and dual hazard rings.
 batten = Part("GapNetBatten")
-batten.beam("working_tool", G(BATTEN_X, NET_LOW - 0.1, 0), G(BATTEN_X, NET_HIGH + 0.1, 0), 0.12, 0.12, color=WORN)
-for y in (NET_LOW, NET_HIGH):
-    batten.cyl("working_tool", 0.12, 0.12, 0.36, segs=6, loc=g(BATTEN_X - 0.12, y, 0), rot=(0, math.pi / 2, 0),
-               color=STEEL)
-    batten.cyl("working_tool", 0.16, 0.16, 0.06, segs=6, loc=g(BATTEN_X - 0.3, y, 0), rot=(0, math.pi / 2, 0),
-               color=CHAR)
-for y in (0.5, 1.6):
-    batten.box("working_tool", (0.2, 0.2, 0.14), loc=g(BATTEN_X, y, 0), color="hazard")
+with batten.region(bevel=0, subsurf=0, detail=1):
+    batten.cyl("working_tool", 0.068, 0.068, NET_HIGH - NET_LOW + 0.24, segs=8,
+               loc=g(BATTEN_X, (NET_LOW + NET_HIGH) / 2.0, 0), color=WORN)
+    for y in (NET_LOW, NET_HIGH):
+        batten.cyl("working_tool", 0.10, 0.10, 0.38, segs=8, loc=g(BATTEN_X - 0.14, y, 0),
+                   rot=(0, math.pi / 2, 0), color=STEEL)
+        for coil in range(4):
+            cx = BATTEN_X - 0.26 + coil * 0.075
+            batten.ring("working_tool", 0.095, 0.135, 0.036, segs=8,
+                        loc=g(cx, y, 0), rot=(0, math.pi / 2, 0), color=WORN)
+        batten.cyl("working_tool", 0.165, 0.165, 0.065, segs=8, loc=g(BATTEN_X - 0.32, y, 0),
+                   rot=(0, math.pi / 2, 0), color=CHAR)
+    for y in (0.45, 1.75):
+        batten.cyl("working_tool", 0.115, 0.115, 0.18, segs=8, loc=g(BATTEN_X, y, 0), color="hazard")
+        batten.ring("working_tool", 0.095, 0.13, 0.04, segs=8, loc=g(BATTEN_X, y + 0.11, 0), color=CHAR)
 bmesh.ops.recalc_face_normals(batten.bm, faces=batten.bm.faces[:])
 batten_obj = batten.to_object(origin=g(BATTEN_X, 0, 0), parent=root)
 
+# Rigid dark charcoal-iron 4-sided frame + dense 5x6 dark steel diamond mesh (100% manifold, high contrast!).
 span = Part("GapNetSpan")
 span.bevel = 0
 span.subsurf = 0
 H = NET_HIGH - NET_LOW
-ROWS = 4
-COLS = 4
-for y in (NET_LOW, NET_HIGH):
-    span.beam("requisition_tag", G(BATTEN_X, y, 0), G(BATTEN_X + TILE, y, 0), 0.07, 0.07, color="brass")
-for j in range(ROWS):
-    y0 = NET_LOW + H * j / ROWS
-    y1 = NET_LOW + H * (j + 1) / ROWS
-    for i in range(COLS):
-        x0 = BATTEN_X + TILE * i / COLS
-        x1 = BATTEN_X + TILE * (i + 1) / COLS
-        a, b = (y0, y1) if (i + j) % 2 == 0 else (y1, y0)
-        span.beam("requisition_tag", G(x0, a, 0), G(x1, b, 0), 0.045, 0.045, color="brass")
+ROWS = 6
+COLS = 5
+with span.region(bevel=0, subsurf=0, detail=1):
+    # Rigid 4-sided charcoal-iron perimeter frame (top, bottom, left/right stiles)
+    for y in (NET_LOW, NET_HIGH):
+        span.beam("requisition_tag", G(BATTEN_X, y, 0), G(BATTEN_X + TILE, y, 0), 0.095, 0.095, color=CHAR)
+    span.beam("requisition_tag", G(BATTEN_X + 0.045, NET_LOW + 0.06, 0),
+              G(BATTEN_X + 0.045, NET_HIGH - 0.06, 0), 0.075, 0.075, color=CHAR)
+    span.beam("requisition_tag", G(BATTEN_X + TILE - 0.045, NET_LOW + 0.06, 0),
+              G(BATTEN_X + TILE - 0.045, NET_HIGH - 0.06, 0), 0.075, 0.075, color=CHAR)
+    for j in range(ROWS):
+        y0 = NET_LOW + H * j / ROWS
+        y1 = NET_LOW + H * (j + 1) / ROWS
+        for i in range(COLS):
+            x0 = BATTEN_X + TILE * i / COLS
+            x1 = BATTEN_X + TILE * (i + 1) / COLS
+            p_a = Vector((x0, y0, 0.014))
+            p_b = Vector((x1, y1, 0.014))
+            p_c = Vector((x0, y1, -0.014))
+            p_d = Vector((x1, y0, -0.014))
+            span.beam("requisition_tag", G(*p_a.lerp(p_b, 0.05)), G(*p_a.lerp(p_b, 0.95)), 0.042, 0.036, color=STEEL)
+            span.beam("requisition_tag", G(*p_c.lerp(p_d, 0.05)), G(*p_c.lerp(p_d, 0.95)), 0.042, 0.036, color=CHAR)
+    for i in range(1, COLS):
+        xk = BATTEN_X + TILE * i / COLS
+        for y in (NET_LOW, NET_HIGH):
+            span.box("requisition_tag", (0.10, 0.11, 0.11), loc=g(xk, y, 0), color=BRASS)
 bmesh.ops.recalc_face_normals(span.bm, faces=span.bm.faces[:])
 span_obj = span.to_object(origin=g(BATTEN_X, 0, 0), parent=root)
+
+for obj in (post_obj, batten_obj, span_obj):
+    uv = obj.data.uv_layers.new(name="UVMap")
+    for loop in obj.data.loops:
+        pt = obj.data.vertices[loop.vertex_index].co
+        uv.data[loop.index].uv = (pt.x * 0.25 + 0.5, pt.y * 0.25 + 0.5)
 
 for name, pos in [("net_high", (BATTEN_X, NET_HIGH, 0)), ("net_low", (BATTEN_X, NET_LOW, 0)),
                   *[(k, tuple(v)) for k, v in POST_SOCKETS.items()]]:
@@ -113,8 +124,8 @@ low = min(p.z for p in points)
 high = max(p.z for p in points)
 print("GAP NET floor %.3f top %.3f tris %d" % (low, high, common.tri_total(root)),
       [(o.name, common.tris(o)) for o in objs])
-assert low >= FLOOR - 1e-4 and high <= 4.0
-assert common.tri_total(root) <= 6000
+assert low >= FLOOR - 1e-4 and high <= 4.0, (low, high)
+assert common.tri_total(root) <= 6000, common.tri_total(root)
 
 opts = common.args()
 path = opts["out"] or os.path.join(common.MODELS, "world_three", "enemy_gap_net.glb")

@@ -36,7 +36,7 @@ var next_attack := ""
 var last_cannon_launch := {}
 var _spring_spit := false
 var _spit_hit := false
-var _jaw: MeshInstance3D
+var _jaw: Node3D
 var _jaw_rest := Vector3.ZERO
 var _jaw_set := Vector3.ZERO
 var _jaw_rig: PropMotionRig
@@ -70,8 +70,14 @@ func _build_tool() -> void:
 	else:
 		_crew.free()
 		_crew = null
+		_base_color = Color.WHITE
+		_material.albedo_color = _base_color
+		_material.vertex_color_use_as_albedo = true
 		Palette.surface_grain(_material)
+		_jaw_rest = Vector3(0.0, -half_height + 0.06, 0.0)
 		for part in parts:
+			if part.mesh != null and part.mesh.has_meta("bake_safe"):
+				part.mesh.remove_meta("bake_safe")
 			var mi := MeshInstance3D.new()
 			mi.name = part.name
 			mi.mesh = part.mesh
@@ -82,7 +88,9 @@ func _build_tool() -> void:
 				_jaw = mi
 			_visual_parent().add_child(mi)
 		if _jaw == null:
-			_jaw = _visual_parent().get_child(-1) as MeshInstance3D
+			_jaw = Node3D.new()
+			_jaw.name = "PitJawPivot"
+			_visual_parent().add_child(_jaw)
 	_jaw_rest = Vector3(0.0, -half_height + 0.06, 0.0)
 	_jaw.position = _jaw_rest
 	_jaw_rig = PropMotionRig.new()

@@ -139,8 +139,12 @@ func _configure(threat: float) -> void:
 
 
 func _build_tool() -> void:
-	_mat_live = Palette.unshaded(Color(Palette.HAZARD, 0.55))
-	_mat_slack = Palette.unshaded(Color(Palette.SAND, 0.18))
+	_mat_live = Palette.unshaded(Color(Palette.HAZARD, 0.78))
+	_mat_live.vertex_color_use_as_albedo = true
+	Palette.surface_grain(_mat_live)
+	_mat_slack = Palette.unshaded(Color(Palette.CHARCOAL.lerp(Palette.SLATE, 0.40), 0.65))
+	_mat_slack.vertex_color_use_as_albedo = true
+	Palette.surface_grain(_mat_slack)
 	var parts := _parts()
 	if not parts.is_empty():
 		_crew.free()
@@ -149,6 +153,8 @@ func _build_tool() -> void:
 		_material.albedo_color = _base_color
 		_material.vertex_color_use_as_albedo = true
 		for part in parts:
+			if part.mesh != null and part.mesh.has_meta("bake_safe"):
+				part.mesh.remove_meta("bake_safe")
 			if part.name == "GapNetSpan":
 				continue
 			var mi := MeshInstance3D.new()

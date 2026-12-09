@@ -71,10 +71,53 @@ func _build_tool() -> void:
 		_build_body(parts)
 		return
 	_prop = _cylinder(0.22, ROOF_HEIGHT, Palette.SANDSTONE, PROP_OFFSET + Vector3(0.0, ROOF_HEIGHT * 0.5 - CREW_HALF, 0.0))
+	if _prop is MeshInstance3D and (_prop as MeshInstance3D).material_override is StandardMaterial3D:
+		Palette.surface_grain((_prop as MeshInstance3D).material_override as StandardMaterial3D)
 	_prop_rest = _prop.position
 	_roof = _build_roof()
 	_roof_rest = _roof.position
 	add_child(_roof)
+
+
+func telegraph() -> Node3D:
+	var tele := super.telegraph()
+	if tele != null:
+		return tele
+	if is_instance_valid(last_fall) and last_fall.hazard != null and is_instance_valid(last_fall.hazard) and not last_fall.hazard.is_done():
+		return last_fall.hazard
+	return null
+
+
+func flash() -> void:
+	if _dead:
+		return
+	super.flash()
+
+
+func _die() -> void:
+	if is_instance_valid(last_fall) and not last_fall.is_queued_for_deletion():
+		_dead = true
+		_rally_left = 0.0
+		_settle_look()
+		_facts_end(true)
+		collision_layer = 0
+		collision_mask = 0
+		_clear_telegraph()
+		var land := Callable(terrain, "height") if not ringed_out and is_on_floor() and terrain != null else Callable()
+		if ringed_out or not (is_instance_valid(_clips) and _clips.die(_death_direction(), land)):
+			EnemyMotion.scatter(self, kind, _death_direction(), land)
+		if not ringed_out and is_ordinary_kind(kind):
+			var tag_land := Callable(terrain, "height") if terrain != null else Callable()
+			EnemyMotion.pop_shift_tag(self, kind, _death_direction(), tag_land)
+		died.emit(global_position, scrap_value)
+		visible = false
+		set_physics_process(false)
+		set_process(false)
+		global_position = Vector3(99999.0, -9999.0, 99999.0)
+		if not last_fall.tree_exited.is_connected(queue_free):
+			last_fall.tree_exited.connect(queue_free, CONNECT_ONE_SHOT)
+		return
+	super._die()
 
 
 func _build_body(parts: Dictionary) -> void:
@@ -90,6 +133,8 @@ func _build_body(parts: Dictionary) -> void:
 	_roof_rest = _roof.position
 	add_child(_roof)
 	for part in parts.meshes:
+		if part.mesh != null and part.mesh.has_meta("bake_safe"):
+			part.mesh.remove_meta("bake_safe")
 		var mi := MeshInstance3D.new()
 		mi.name = part.name
 		mi.mesh = part.mesh
@@ -129,11 +174,15 @@ func _build_roof() -> Node3D:
 	roof.position = CANOPY_CENTRE + Vector3(0.0, ROOF_HEIGHT - CREW_HALF, 0.0)
 	var span := ROOF_RADIUS * 1.6
 	for side in [-1.0, 1.0]:
-		_box(Vector3(span, 0.3, 0.4), Palette.SANDSTONE.darkened(0.2), Vector3(0.0, 0.0, side * span * 0.5), 0.0, roof)
-		_box(Vector3(0.4, 0.3, span), Palette.SANDSTONE.darkened(0.2), Vector3(side * span * 0.5, 0.0, 0.0), 0.0, roof)
-	_box(Vector3(span * 0.7, 0.12, span * 0.7), Palette.SLATE.darkened(0.35), Vector3(0.0, 0.18, 0.0), 0.0, roof)
+		var beam_z := _box(Vector3(span, 0.3, 0.4), Palette.SANDSTONE.darkened(0.2), Vector3(0.0, 0.0, side * span * 0.5), 0.0, roof)
+		Palette.surface_grain(beam_z.material_override as StandardMaterial3D)
+		var beam_x := _box(Vector3(0.4, 0.3, span), Palette.SANDSTONE.darkened(0.2), Vector3(side * span * 0.5, 0.0, 0.0), 0.0, roof)
+		Palette.surface_grain(beam_x.material_override as StandardMaterial3D)
+	var plate_m := _box(Vector3(span * 0.7, 0.12, span * 0.7), Palette.SLATE.darkened(0.35), Vector3(0.0, 0.18, 0.0), 0.0, roof)
+	Palette.surface_grain(plate_m.material_override as StandardMaterial3D)
 	for i in 3:
-		_box(Vector3(span * 0.6, 0.02, 0.08), Palette.HAZARD, Vector3(0.0, 0.25, (i - 1) * span * 0.2), 0.6, roof)
+		var band := _box(Vector3(span * 0.6, 0.02, 0.08), Palette.HAZARD, Vector3(0.0, 0.25, (i - 1) * span * 0.2), 0.6, roof)
+		Palette.surface_grain(band.material_override as StandardMaterial3D)
 	return roof
 
 
