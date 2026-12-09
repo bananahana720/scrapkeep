@@ -56,6 +56,13 @@ const UNSTAMPED_OK := ["kicker", "anchor_field"]
 const DRESSED := {"dome_5": "dam_survey_gate_red", "dome_6": "dam_survey_gate_red", "dome_15": "dam_survey_gate_red",
 	"dome_18": "dam_survey_gate_blue", "dome_19": "dam_survey_gate_blue", "dome_24": "dam_survey_gate_blue",
 	"dome_25": "dam_survey_gate_blue", "dome_11": "dam_survey_benchmark",
+	"top_shelf_deck": "scatter",
+	"dome_1": "scatter", "dome_2": "scatter", "dome_3": "scatter", "dome_4": "scatter",
+	"dome_7": "scatter", "dome_8": "scatter", "dome_9": "scatter", "dome_10": "scatter",
+	"dome_12": "scatter", "dome_13": "scatter", "dome_14": "scatter", "dome_16": "scatter",
+	"dome_17": "scatter", "dome_20": "scatter", "dome_21": "scatter", "dome_22": "scatter", "dome_23": "scatter",
+	"toe_apron": "scatter", "powerhouse_roof_ramp": "scatter", "dam_face_quarter": "scatter",
+	"gate_row_apron": "scatter", "east_rim_bench": "scatter",
 	"west_wash": "half_pipe_concrete", "upper_slot": "slot_canyon_flow", "corkscrew_slot": "slot_canyon_flow",
 	"shelf_lip": "dam_shelf_lip", "wash_fin_west": "dam_wash_fin_west", "slot_fin_west": "dam_slot_fin_west",
 	"slot_fin_east": "dam_slot_fin_east", "slot_fin_far": "dam_slot_fin_far", "domes_fin_west": "dam_domes_fin_west",
@@ -115,6 +122,7 @@ func _run() -> void:
 	planted = park.duplicate(true)
 	for row in planted["park_rows"]:
 		if row["id"] == "slickrock_domes":
+			row["recipe"] = ParkRecipes.GREYBOX + "bank"
 			row["stamp"] = ""
 	t.check("planted unstamped greybox row turns the pins red", not pins(planted, lines, graph, cells).is_empty())
 	bad_lines = lines.duplicate(true)
@@ -223,8 +231,10 @@ static func pins(park: Dictionary, lines: Dictionary, graph: Dictionary, cells: 
 		if row["id"] == "training_wall_east" and ParkMap.footprint_contains(row, Vector2(54.66, 531.65), Tuning.RADIUS, Vector2(54.37, 531.97)):
 			out.append("training_wall_east Kest landing clearance: wall footprint meets the recorded ball-radius approach at [54.66,531.65] to [54.37,531.97]")
 		var recipe := String(row.get("recipe", ""))
-		if recipe.begins_with(ParkRecipes.GREYBOX) and not UNSTAMPED_OK.has(row["element"]) and String(row.get("stamp", "")) == "":
-			out.append("%s is a greybox %s with no stamp: KB9 builds it as a solid box" % [row["id"], row["element"]])
+		if recipe.begins_with(ParkRecipes.GREYBOX):
+			out.append("dressing: %s still uses greybox recipe %s" % [row["id"], recipe])
+			if not UNSTAMPED_OK.has(row["element"]) and String(row.get("stamp", "")) == "":
+				out.append("%s is a greybox %s with no stamp: KB9 builds it as a solid box" % [row["id"], row["element"]])
 		# KD1-DRESS: the dressed rows name their GLB and it loads; every other row stays greybox, anchor fields aside
 		# (they wear the anchors kit, park_anchors_test).
 		if DRESSED.has(row["id"]):
