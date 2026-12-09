@@ -17,6 +17,14 @@ const SHACKLE_PATH := "res://assets/models/ally_husk/ally_clamp_shackle.glb"
 static var _shackle_scene: PackedScene
 
 
+static func _dress_painted(mat: StandardMaterial3D, tile := 1.8) -> StandardMaterial3D:
+	mat.albedo_texture = Palette.painted_texture()
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE / maxf(tile, 0.25)
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return mat
+
+
 static func reset_for_tests() -> void:
 	_shackle_scene = null
 
@@ -199,7 +207,7 @@ static func build_wreck_marker(parent: Node3D, at: Vector3, radius := 1.0, elite
 		body.mesh = CraftMeshes.bevel_prop_box(Vector3(1.1 * s, 0.55 * s, 1.3 * s))
 		body.position = Vector3(0.0, 0.28 * s, 0.0)
 		body.rotation = Vector3(deg_to_rad(14.0), deg_to_rad(25.0), deg_to_rad(-18.0))
-		body.material_override = Palette.solid(Palette.RUST)
+		body.material_override = _dress_painted(Palette.solid(Palette.RUST), 1.8)
 		root.add_child(body)
 
 	var ring := _build_ring_mesh(maxf(1.2, radius * 1.35), 0.10, Palette.COPPER, 0.85, 34)
@@ -236,15 +244,15 @@ static func _build_chassis(kind: String, body_radius: float, half_height: float)
 	cyl.bottom_radius = body_radius * 0.95
 	cyl.height = half_height * 1.8
 	mi.mesh = cyl
-	mi.material_override = Palette.solid(Palette.RUST)
+	mi.material_override = _dress_painted(Palette.solid(Palette.RUST), 1.8)
 	fallback.add_child(mi)
 	return fallback
 
 
 static func _dress_husk_chassis(root: Node) -> void:
-	var oxide := Palette.solid(Palette.RUST)
-	var charcoal := Palette.solid(Palette.CHARCOAL)
-	var steel := Palette.solid(Palette.STEEL)
+	var oxide := _dress_painted(Palette.solid(Palette.RUST), 2.0)
+	var charcoal := _dress_painted(Palette.solid(Palette.CHARCOAL), 2.0)
+	var steel := _dress_painted(Palette.solid(Palette.STEEL), 2.0)
 	for node in root.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		if mi.mesh == null:
@@ -295,6 +303,7 @@ static func _instantiate_overlay(path: String, node_name: String, amber_mats: Ar
 				mat.emission = Palette.AMBER
 				mat.emission_energy_multiplier = 1.8
 				mat.roughness = 0.35
+				_dress_painted(mat, 1.4)
 				amber_mats.append(mat)
 			elif slot == "hydraulic":
 				mat.vertex_color_use_as_albedo = true
@@ -350,7 +359,7 @@ static func _build_tick_pips(tag: Node3D) -> Array:
 		var pip := MeshInstance3D.new()
 		pip.name = "ShiftTickPip_%d" % i
 		pip.mesh = CraftMeshes.bevel_prop_box(Vector3(0.085, 0.095, 0.085))
-		pip.material_override = Palette.solid(Palette.AMBER, 2.2, false)
+		pip.material_override = _dress_painted(Palette.solid(Palette.AMBER, 2.2, false), 1.2)
 		pip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		sock.add_child(pip)
 		pips.append(pip)
@@ -377,6 +386,7 @@ static func _zone_material(col: Color, alpha: float, priority: int) -> StandardM
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.render_priority = priority
+	_dress_painted(mat, 2.4)
 	return mat
 
 
@@ -387,6 +397,7 @@ static func _build_ring_mesh(radius: float, thickness: float, col: Color, alpha:
 static func _build_ring_mesh_with_mat(radius: float, thickness: float, mat: Material, segs := 48) -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_normal(Vector3.UP)
 	var r_in := maxf(0.05, radius - thickness * 0.5)
 	var r_out := radius + thickness * 0.5
 	for i in segs:
@@ -396,11 +407,17 @@ static func _build_ring_mesh_with_mat(radius: float, thickness: float, mat: Mate
 		var p1 := Vector3(cos(a0) * r_out, 0.0, sin(a0) * r_out)
 		var p2 := Vector3(cos(a1) * r_out, 0.0, sin(a1) * r_out)
 		var p3 := Vector3(cos(a1) * r_in, 0.0, sin(a1) * r_in)
+		st.set_normal(Vector3.UP)
 		st.add_vertex(p0)
+		st.set_normal(Vector3.UP)
 		st.add_vertex(p1)
+		st.set_normal(Vector3.UP)
 		st.add_vertex(p2)
+		st.set_normal(Vector3.UP)
 		st.add_vertex(p0)
+		st.set_normal(Vector3.UP)
 		st.add_vertex(p2)
+		st.set_normal(Vector3.UP)
 		st.add_vertex(p3)
 	var mi := MeshInstance3D.new()
 	mi.mesh = st.commit()
@@ -526,6 +543,10 @@ class AllyZone extends Node3D:
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 		mat.render_priority = priority
+		mat.albedo_texture = PaletteRef.painted_texture()
+		mat.uv1_triplanar = true
+		mat.uv1_scale = Vector3.ONE / 2.4
+		mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 		return mat
 
 
@@ -541,11 +562,17 @@ class AllyZone extends Node3D:
 			var p1 := Vector3(cos(a0) * r_out, 0.0, sin(a0) * r_out)
 			var p2 := Vector3(cos(a1) * r_out, 0.0, sin(a1) * r_out)
 			var p3 := Vector3(cos(a1) * r_in, 0.0, sin(a1) * r_in)
+			st.set_normal(Vector3.UP)
 			st.add_vertex(p0)
+			st.set_normal(Vector3.UP)
 			st.add_vertex(p1)
+			st.set_normal(Vector3.UP)
 			st.add_vertex(p2)
+			st.set_normal(Vector3.UP)
 			st.add_vertex(p0)
+			st.set_normal(Vector3.UP)
 			st.add_vertex(p2)
+			st.set_normal(Vector3.UP)
 			st.add_vertex(p3)
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
@@ -583,8 +610,11 @@ class AllyZone extends Node3D:
 		for i in segs:
 			var a0 := TAU * float(i) / float(segs)
 			var a1 := TAU * float(i + 1) / float(segs)
+			st.set_normal(Vector3.UP)
 			st.add_vertex(Vector3.ZERO)
+			st.set_normal(Vector3.UP)
 			st.add_vertex(Vector3(cos(a0) * r, 0.0, sin(a0) * r))
+			st.set_normal(Vector3.UP)
 			st.add_vertex(Vector3(cos(a1) * r, 0.0, sin(a1) * r))
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
@@ -602,11 +632,17 @@ class AllyZone extends Node3D:
 		var p1 := Vector3(hw, 0.0, -hl)
 		var p2 := Vector3(hw, 0.0, hl)
 		var p3 := Vector3(-hw, 0.0, hl)
+		st.set_normal(Vector3.UP)
 		st.add_vertex(p0)
+		st.set_normal(Vector3.UP)
 		st.add_vertex(p1)
+		st.set_normal(Vector3.UP)
 		st.add_vertex(p2)
+		st.set_normal(Vector3.UP)
 		st.add_vertex(p0)
+		st.set_normal(Vector3.UP)
 		st.add_vertex(p2)
+		st.set_normal(Vector3.UP)
 		st.add_vertex(p3)
 		var mi := MeshInstance3D.new()
 		mi.mesh = st.commit()
@@ -718,7 +754,7 @@ static func build_takeover_shackle(host: Node3D, body_radius: float, half_height
 
 	var inner_r := maxf(1.2, body_radius * 1.38)
 	var steel_mat := CraftMeshes.weathered_material(Palette.CHARCOAL.lerp(Palette.STEEL, 0.35), 0.58, 0.45, 0.0, "clamp_steel", true)
-	var band_mat := CraftMeshes.weathered_material(color, 0.42, 0.28, 1.35, "clamp_band", false)
+	var band_mat := _dress_painted(CraftMeshes.weathered_material(color, 0.42, 0.28, 1.35, "clamp_band", false), 1.8)
 	var core_mat := StandardMaterial3D.new()
 	core_mat.resource_name = "distress_core"
 	core_mat.albedo_color = color
@@ -726,6 +762,7 @@ static func build_takeover_shackle(host: Node3D, body_radius: float, half_height
 	core_mat.emission = color
 	core_mat.emission_energy_multiplier = 2.2
 	core_mat.roughness = 0.25
+	_dress_painted(core_mat, 1.4)
 
 	var ring := MeshInstance3D.new()
 	ring.name = "TakeoverRing"

@@ -360,19 +360,27 @@ func _fill(value: float) -> void:
 		shown.set_progress(value)
 
 
+static func _dress_painted(mat: StandardMaterial3D, tile := 2.0) -> StandardMaterial3D:
+	mat.albedo_texture = Palette.painted_texture()
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE / maxf(tile, 0.25)
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return mat
+
+
 func _build_body() -> void:
 	_shape = CollisionShape3D.new()
 	_shape.shape = CapsuleShape3D.new()
 	add_child(_shape)
 	_base_color = Palette.BRASS
-	_material = Palette.solid(_base_color)
+	_material = _dress_painted(Palette.solid(_base_color), 2.2)
 	_body = Node3D.new()
 	_body.name = "RogueBody"
 	_visual_parent().add_child(_body)
-	_core_material = Palette.solid(Palette.VERDIGRIS)
+	_core_material = _dress_painted(Palette.solid(Palette.VERDIGRIS), 1.6)
 	if _build_model():
 		return
-	var plate_material := _plate_material()
+	var plate_material := _dress_painted(_plate_material(), 2.0)
 	var h := float(row.half_height)
 	var r := float(row.radius)
 	match kind:
@@ -380,15 +388,15 @@ func _build_body() -> void:
 			_box(Vector3(r * 1.6, 0.8, r * 1.6), Vector3(0.0, -h + 0.4, 0.0), _material)
 			_cylinder(0.45, h * 1.8, Vector3(0.0, 0.0, 0.0), _material)
 			_box(Vector3(0.7, 0.6, 7.0), Vector3(0.0, h - 0.3, -2.6), _material)
-			_hook = _box(Vector3(1.4, 1.2, 1.4), Vector3(0.0, h - 2.6, -5.6), Palette.solid(Palette.CHARCOAL))
+			_hook = _box(Vector3(1.4, 1.2, 1.4), Vector3(0.0, h - 2.6, -5.6), _dress_painted(Palette.solid(Palette.CHARCOAL), 1.8))
 			_hook_rest = _hook.position
-			_cylinder(0.06, 1.8, Vector3(0.0, h - 1.3, -5.6), Palette.solid(Palette.CABLE))
+			_cylinder(0.06, 1.8, Vector3(0.0, h - 1.3, -5.6), _dress_painted(Palette.solid(Palette.CABLE), 1.4))
 			_core = _sphere(0.9, Vector3(0.0, h - 0.6, 1.6))
 		"rogue_skip":
 			_box(Vector3(r * 1.7, h * 1.1, r * 1.9), Vector3(0.0, 0.1, 0.0), _material)
 			for side in [-1.0, 1.0]:
 				for end in [-1.0, 1.0]:
-					var wheel := _cylinder(0.55, 0.4, Vector3(side * r * 0.9, -h + 0.55, end * r * 0.6), Palette.solid(Palette.CHARCOAL))
+					var wheel := _cylinder(0.55, 0.4, Vector3(side * r * 0.9, -h + 0.55, end * r * 0.6), _dress_painted(Palette.solid(Palette.CHARCOAL), 1.8))
 					wheel.rotation.z = PI * 0.5
 			_core = _sphere(0.8, Vector3(0.0, 0.3, r * 1.0))
 		_:
@@ -401,8 +409,8 @@ func _build_body() -> void:
 	for side in [-1.0, 1.0]:
 		var plate := _box(Vector3(r * 0.9, h * 0.9, 0.3), _core.position + Vector3(side * 0.7, 0.0, -0.6 if kind != "rogue_crane" else 0.6), plate_material)
 		_plates.append({"node": plate, "side": side, "rest": plate.position})
-	var brass := Palette.solid(Palette.BRASS)
-	var hazard := Palette.solid(Palette.HAZARD, FlashGuard.spike(0.7, 1.8))
+	var brass := _dress_painted(Palette.solid(Palette.BRASS), 1.6)
+	var hazard := _dress_painted(Palette.solid(Palette.HAZARD, FlashGuard.spike(0.7, 1.8)), 1.6)
 	_governor_fallback = Node3D.new()
 	_governor_fallback.name = "GovernorFallback"
 	_governor_fallback.position = Vector3(0.0, h + 0.3, 0.6)
@@ -422,7 +430,7 @@ func _build_body() -> void:
 	spindle.mesh = _cylinder_mesh(0.08, 0.9)
 	spindle.material_override = brass
 	_governor_fallback.add_child(spindle)
-	_cylinder(0.12, 1.4, Vector3(r * 0.6, h - 0.3, 0.9), Palette.solid(Palette.RUST))
+	_cylinder(0.12, 1.4, Vector3(r * 0.6, h - 0.3, 0.9), _dress_painted(Palette.solid(Palette.RUST), 1.8))
 	_stamp("No. " + String(row.crew), Vector3(r * 0.9 + 0.05, 0.4, 0.0), 64)
 	_stamp("HIRED", Vector3(r * 0.9 + 0.05, -0.4, 0.0), 40)
 
@@ -433,9 +441,10 @@ func _build_model() -> bool:
 		return false
 	var model: Dictionary = MODELS[kind]
 	_base_color = Color.WHITE
-	_material = Palette.solid(Color.WHITE)
+	_material = _dress_painted(Palette.solid(Color.WHITE), 2.4)
 	_material.vertex_color_use_as_albedo = true
-	var plate_material := _plate_material(mask_texture([Color.BLACK], 1))
+	var plate_material := _dress_painted(_plate_material(mask_texture([Color.BLACK], 1)), 1.8)
+	plate_material.vertex_color_use_as_albedo = true
 	_body.add_child(scene)
 	_rig = scene.find_child("Skeleton3D", true, false) as Skeleton3D
 	for part in MODEL_BONES + model.moving:
@@ -676,7 +685,7 @@ var _wind: StandardMaterial3D
 
 func _wind_material(fill: float) -> StandardMaterial3D:
 	if _wind == null:
-		_wind = Palette.solid(Palette.HAZARD, 0.8)
+		_wind = _dress_painted(Palette.solid(Palette.HAZARD, 0.8), 1.6)
 	var tint := Palette.VERDIGRIS.lerp(Palette.HAZARD, clampf(fill, 0.3, 1.0))
 	_wind.albedo_color = tint
 	_wind.emission = tint
@@ -686,7 +695,7 @@ func _wind_material(fill: float) -> StandardMaterial3D:
 
 func _cue_material() -> StandardMaterial3D:
 	if _cue == null:
-		_cue = Palette.solid(Palette.BRASS, 1.0)
+		_cue = _dress_painted(Palette.solid(Palette.BRASS, 1.0), 1.6)
 	_cue.emission_energy_multiplier = FlashGuard.spike(1.2, 4.0)
 	return _cue
 
@@ -697,6 +706,6 @@ func cue_showing() -> bool:
 
 func _weak_material() -> StandardMaterial3D:
 	if _weak == null:
-		_weak = Palette.solid(Palette.live(), 1.0)
+		_weak = _dress_painted(Palette.solid(Palette.live(), 1.0), 1.6)
 	_weak.emission_energy_multiplier = FlashGuard.spike(1.2, 4.0)
 	return _weak
