@@ -241,12 +241,13 @@ func step(delta: float, view: Dictionary) -> void:
 			candidates.append({"verb": verb, "state": _state_of(verb, view), "word": word})
 	if line == "world" and _letgo_latch >= 1 and _letgo_latch <= RETIRE_AFTER[LETGO]:
 		candidates.append({"verb": LETGO, "state": _state_of("haul", view), "word": LETGO_WORD})
-	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		var ra: int = Bindings.STATES.find(a["state"])
-		var rb: int = Bindings.STATES.find(b["state"])
-		if ra != rb:
-			return ra < rb
-		return _order(a["verb"]) < _order(b["verb"]))
+	if candidates.size() > 1:
+		candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+			var ra: int = Bindings.STATES.find(a["state"])
+			var rb: int = Bindings.STATES.find(b["state"])
+			if ra != rb:
+				return ra < rb
+			return _order(a["verb"]) < _order(b["verb"]))
 	shown = candidates.slice(0, MAX_PROMPTS)
 	for prompt in shown:
 		var verb: String = prompt["verb"]
@@ -271,7 +272,7 @@ func vault_anchor() -> Vector3:
 	if not is_inside_tree():
 		return Vector3.INF
 	for enemy in get_tree().get_nodes_in_group("enemy"):
-		if is_instance_valid(enemy) and enemy.has_method("vault_anchor"):
+		if is_instance_valid(enemy) and enemy.get("kind") == "deflector" and enemy.has_method("vault_anchor"):
 			var at: Vector3 = enemy.vault_anchor()
 			if at != Vector3.INF:
 				return at

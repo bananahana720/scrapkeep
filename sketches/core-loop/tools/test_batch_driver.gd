@@ -80,6 +80,7 @@ const RadioTakes := preload("res://src/core/radio_takes.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const Bolts := preload("res://src/combat/bolts.gd")
 const PanelShell := preload("res://src/build/panel_shell.gd")
+const ElementField := preload("res://src/build/element_field.gd")
 const SectorCarver := preload("res://src/combat/sector_carver.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const TallyKit := preload("res://src/combat/tally_kit.gd")
@@ -110,10 +111,14 @@ const AllyHuskLook := preload("res://src/presentation/ally_husk_look.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
 const Beacon := preload("res://src/core/beacon.gd")
 const Dispatcher := preload("res://src/combat/dispatcher.gd")
+const Chaser := preload("res://src/combat/chaser.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const WorldFxKit := preload("res://src/presentation/world_fx/world_fx_kit.gd")
 const WorldFxSpecs := preload("res://src/presentation/world_fx/world_fx_specs.gd")
 const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
+const PocketFog := preload("res://src/world/events/pocket_fog.gd")
+const CaveIns := preload("res://src/world/events/cave_ins.gd")
+const Flood := preload("res://src/world/flood.gd")
 const SHIM_EXTENDS := 'extends "res://tools/test_batch_shim.gd"'
 
 var tree: SceneTree
@@ -251,6 +256,7 @@ func _reset() -> void:
 	RadioTakes.reset_for_tests()
 	Accretion.reset_for_tests()
 	PanelShell.reset_for_tests()
+	ElementField.reset_for_tests()
 	SectorCarver.reset_for_tests()
 	EnemyModelKit.reset_for_tests()
 	TallyKit.reset_for_tests()
@@ -315,6 +321,7 @@ func _reset() -> void:
 	Contraptions.reset_for_tests()
 	Beacon.reset_for_tests()
 	Dispatcher.reset_for_tests()
+	Chaser.reset_for_tests()
 	BakeWarm.reset_for_tests()
 	WorldFxKit.reset_for_tests()
 	WorldFxSpecs.reset_for_tests()
@@ -328,6 +335,10 @@ func _reset() -> void:
 	RescueSite.scarf_path = RescueSite.SCARF
 	MusicRows.stem_dir = ""
 	HighdraftFx.shader_dir = HighdraftFx.SHADER_DIR
+	HighdraftFx.reset_for_tests()
+	PocketFog.reset_for_tests()
+	CaveIns.reset_for_tests()
+	Flood.reset_for_tests()
 	QuietGun.housing_path = QuietGun.HOUSING
 	Swatter.parts_override = []
 

@@ -40,11 +40,14 @@ const TAG_COLORS := {
 var _chunks: Array[MeshInstance3D] = []
 var _pieces: Array[Node3D] = []
 var _shown_parts: Array = []
+var _shown_synergies: Array = []
 var _halos := {}
 var _chunk_mesh: Mesh
 var _chunk_material: StandardMaterial3D
 var _flung: Array[Dictionary] = []
 var _shell_class := 1
+var _shown_scale_class := -1
+var _shown_scale_lattice := false
 var lattice := false
 static var _layout := {}
 static var _part_meshes := {}
@@ -190,22 +193,31 @@ func shell_class() -> int:
 
 func show_build(mass: float, parts: Array, synergies: Array, heft_class := 1) -> void:
 	_shell_class = heft_class
-	scale = Vector3.ONE * shell_scale(heft_class, lattice)
+	if heft_class != _shown_scale_class or lattice != _shown_scale_lattice:
+		_shown_scale_class = heft_class
+		_shown_scale_lattice = lattice
+		scale = Vector3.ONE * shell_scale(heft_class, lattice)
 	var want := chunks_for(mass)
 	while _chunks.size() > want:
 		_chunks.pop_back().queue_free()
-	if _chunks.size() < want or parts != _shown_parts:
+	var parts_changed: bool = parts.size() != _shown_parts.size() or parts != _shown_parts
+	if _chunks.size() < want or parts_changed:
 		set_process(true)
 	while _chunks.size() < want:
 		_add_chunk(_chunks.size())
-	if parts != _shown_parts:
+	if parts_changed:
 		_rebuild_pieces(parts)
-	for key in Synergies.ROWS:
-		var halo: Node3D = _halos.get(key)
-		if halo == null:
-			halo = _build_halo(key)
-			_halos[key] = halo
-		halo.visible = key in synergies
+	if synergies.size() != _shown_synergies.size() or synergies != _shown_synergies or _halos.size() < Synergies.ROWS.size():
+		_shown_synergies = synergies.duplicate()
+		var syn_set := {}
+		for key in synergies:
+			syn_set[key] = true
+		for key in Synergies.ROWS:
+			var halo: Node3D = _halos.get(key)
+			if halo == null:
+				halo = _build_halo(key)
+				_halos[key] = halo
+			halo.visible = syn_set.has(key)
 
 
 func fling(count: int, at: Vector3, fx_parent: Node3D) -> void:

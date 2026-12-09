@@ -922,20 +922,14 @@ func alive_follows() -> int:
 	return _follows.size()
 
 
-var _cable_shader: Shader
-
-
-func _cable_arc_material() -> ShaderMaterial:
-	if _cable_shader == null:
-		_cable_shader = Shader.new()
-		_cable_shader.code = """shader_type spatial;
-render_mode unshaded, cull_disabled, blend_add, depth_draw_never;
-void fragment() {
-	vec3 hot = mix(COLOR.rgb * 1.15, vec3(0.99, 0.95, 0.78), 0.35);
-	ALBEDO = hot;
-	ALPHA = COLOR.a;
-}
-"""
-	var mat := ShaderMaterial.new()
-	mat.shader = _cable_shader
+func _cable_arc_material() -> StandardMaterial3D:
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	mat.albedo_color = Color(1.12, 1.09, 1.0)
 	return mat

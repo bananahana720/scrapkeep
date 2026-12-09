@@ -329,7 +329,7 @@ static func lights(look: Dictionary, sun: DirectionalLight3D) -> Array:
 	var result := []
 	if sun == null:
 		return result
-	BakeLook.apply_world_rim(String(look.get("name", "spillway")))
+	BakeLook.apply_world_rim(String(look.get("name", "")))
 	var r: Vector3 = look.sun_rotation
 	result.append({"object": sun, "values": {"light_color": look.sun_color, "light_energy": look.sun_energy,
 		"visible": look.sun_visible, "rotation": Vector3(deg_to_rad(r.x), deg_to_rad(r.y), 0.0)}})
@@ -368,7 +368,7 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 	var look_id: String = ctx.flow.stage_look_id() if ctx.get("flow") != null else ""
 	var park: Dictionary = loaded.park if loaded != null and "park" in loaded else {}
 	var look := stage_look(stage, world, String(ctx.stages.of(stage).get("map", "")), park, look_id)
-	BakeLook.apply_world_rim(String(look.get("name", "spillway")))
+	BakeLook.apply_world_rim(String(look.get("name", "")))
 	GraphicsPreset.enter_world(root, terrain.environment, look)
 	NightShift.enter(root, terrain, look, ctx.player)
 	_record_fog(ctx)

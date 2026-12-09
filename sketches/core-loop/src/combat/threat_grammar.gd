@@ -1530,8 +1530,7 @@ class Painter:
 			var instance: MeshInstance3D = _layers[layer]
 			if instance.mesh == null or (instance.material_override as StandardMaterial3D).no_depth_test:
 				continue
-			instance.global_position = Vector3.ZERO
-			var middle := instance.global_transform * instance.mesh.get_aabb().get_center()
+			var middle := instance.global_basis * instance.mesh.get_aabb().get_center()
 			instance.global_position = (cam.global_position - middle).normalized() * DEPTH_PULL
 
 	var _pulls := false

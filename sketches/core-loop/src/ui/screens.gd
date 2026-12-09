@@ -1614,12 +1614,12 @@ static func summary_chips(s: Dictionary, stage_count: int) -> Array:
 
 
 func _summary_stats() -> void:
-	_stats.add_theme_constant_override("separation", UiTokens.GAP_XXXL)
+	_stats.add_theme_constant_override("separation", UiTokens.GAP_XXXL + UiTokens.GAP_XXL + UiTokens.GAP_XS)
 	for block in SummaryRows.grouped(summary_chips(game.run.summary(), game.flow.run_stage_count())):
 		var group := VBoxContainer.new()
 		group.add_theme_constant_override("separation", UiTokens.GAP_S)
 		group.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		PageShell.attach_plate_backing(group, UiTokens.Hand.KEEPER, 0.0, Vector2(UiTokens.GAP_L, UiTokens.GAP_S))
+		PageShell.attach_plate_backing(group, UiTokens.Hand.KEEPER, 0.0, Vector2(UiTokens.GAP_XXL, UiTokens.GAP_L + UiTokens.GAP_XS))
 		if block[0] != "":
 			var head := _label(STAT_WORD_FONT)
 			head.text = block[0]

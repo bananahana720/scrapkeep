@@ -121,6 +121,10 @@ var _cog_mesh: Mesh
 var _cluster_material: Material
 var _cluster_mesh: Mesh
 var _items: Array[MeshInstance3D] = []
+var _hidden_pool: Array[MeshInstance3D] = []
+var _offtree_pool: Array[MeshInstance3D] = []
+const POOL_CAP := 320
+const WARM_POOL := 160
 var _caught := {}
 var _phase := {}
 var _base_y := {}
@@ -293,6 +297,7 @@ func lay_out(terrain, lines: Array, density: float, rng: RandomNumberGenerator) 
 				var across := (to - from).orthogonal().normalized() * COG_LINE_SIDE
 				var gear := spot + across
 				_add_cog(terrain.drop_point(gear.x, gear.y, 1.4), COG_LINE_VALUE)
+	_prewarm_hidden_pool(WARM_POOL)
 
 
 # Scrap along a map's trail, laid to the beat (ruling cd): one piece every spacing_m of ground rolled, in phrases of
@@ -362,10 +367,76 @@ static func trail_spots(trail: Dictionary, ground: Callable) -> Array[Vector3]:
 	return spots
 
 
+func _exit_tree() -> void:
+	for item in _offtree_pool:
+		if is_instance_valid(item):
+			item.free()
+	_offtree_pool.clear()
+	_hidden_pool.clear()
+
+
+func _make_pickup_node(is_panel: bool) -> MeshInstance3D:
+	var item := MeshInstance3D.new()
+	item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	if not is_panel:
+		item.visibility_range_end = PICKUP_VIEW_END_M
+		item.visibility_range_end_margin = PICKUP_VIEW_MARGIN_M
+		item.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	return item
+
+
+func _prewarm_hidden_pool(want: int) -> void:
+	var cap := maxi(0, max_pieces + max_gears - _items.size())
+	var target := mini(want, cap)
+	while _hidden_pool.size() < target:
+		var item: MeshInstance3D = _offtree_pool.pop_back() if not _offtree_pool.is_empty() else _make_pickup_node(false)
+		item.mesh = _pickup_mesh_cache[0] if not _pickup_mesh_cache.is_empty() else _mesh
+		item.material_override = _material
+		item.visible = false
+		add_child(item)
+		_hidden_pool.append(item)
+
+
+func _recycle(item: MeshInstance3D, is_panel: bool) -> void:
+	if is_panel or _hidden_pool.size() >= POOL_CAP or item.get_child_count() > 0:
+		item.queue_free()
+		return
+	if _items.size() + _hidden_pool.size() >= max_pieces + max_gears:
+		_detach_to_offtree(item, false)
+		return
+	item.visible = false
+	item.scale = Vector3.ONE
+	item.rotation = Vector3.ZERO
+	if item.has_meta("scrap_variant"):
+		item.remove_meta("scrap_variant")
+	if item.has_meta("bot_side"):
+		item.remove_meta("bot_side")
+	_hidden_pool.append(item)
+
+
+func _detach_to_offtree(item: MeshInstance3D, is_panel: bool) -> void:
+	if is_panel or _offtree_pool.size() >= POOL_CAP or item.get_child_count() > 0:
+		item.queue_free()
+		return
+	if item.get_parent() == self:
+		remove_child(item)
+	item.visible = true
+	item.scale = Vector3.ONE
+	item.rotation = Vector3.ZERO
+	if item.has_meta("scrap_variant"):
+		item.remove_meta("scrap_variant")
+	if item.has_meta("bot_side"):
+		item.remove_meta("bot_side")
+	_offtree_pool.append(item)
+
+
 func clear() -> void:
 	for item in _items:
-		item.queue_free()
+		_detach_to_offtree(item, _panels.has(item))
 	_items.clear()
+	for item in _hidden_pool:
+		_detach_to_offtree(item, false)
+	_hidden_pool.clear()
 	_caught.clear()
 	_phase.clear()
 	_base_y.clear()
@@ -583,10 +654,14 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 	var home := (HOME_SPEED + ball_speed * HOME_OVER_BALL) * pull_scale()
 	var active_range := maxf(maxf(reach, SPIN_RANGE), COLLECT)
 	var active_sq := active_range * active_range
+	var aware_reach := reach * 1.65
+	var aware_span := maxf(1.0, aware_reach - reach)
+	var off_origin := global_position != Vector3.ZERO
 	var i := _items.size() - 1
 	while i >= 0:
 		var item := _items[i]
-		var offset := ball - item.global_position
+		var item_pos := item.global_position if off_origin else item.position
+		var offset := ball - item_pos
 		var is_caught := _caught.has(item)
 		var is_recovery := _value.has(item)
 		if is_recovery and not is_caught:
@@ -595,28 +670,30 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 				expired_values.append(int(_value[item]))
 				_forget(item)
 				_items.remove_at(i)
-				item.queue_free()
+				_recycle(item, false)
 				i -= 1
 				continue
-		if not is_caught and offset.length_squared() > active_sq:
+		var dist_sq := offset.length_squared()
+		if not is_caught and dist_sq > active_sq:
 			i -= 1
 			continue
-		var distance := offset.length()
+		var distance := sqrt(dist_sq)
 		if distance <= COLLECT or (is_caught and distance <= home * delta):
+			var is_panel := _panels.has(item)
 			if is_recovery:
 				recovered_values.append(int(_value[item]))
 				recovered.emit(int(_value[item]))
 			elif _cogs.has(item):
 				cog_values.append(int(_cogs[item]))
-			elif _panels.has(item):
-				panel_takes.append((_panels[item] as Dictionary).merged({"at": item.global_position}))
+			elif is_panel:
+				panel_takes.append((_panels[item] as Dictionary).merged({"at": item_pos}))
 			else:
 				for _unit in 1 + int(_units.get(item, 0)):
-					taken.append(item.global_position)
+					taken.append(item_pos)
 			_forget(item)
 			_items.remove_at(i)
 			_caught.erase(item)
-			item.queue_free()
+			_recycle(item, is_panel)
 		else:
 			if distance < reach and not is_caught:
 				_caught[item] = _catch_side(item)
@@ -626,8 +703,12 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 			if is_caught:
 				var far := clampf(distance / reach, 0.0, 1.0)
 				var side := offset.cross(Vector3.UP)
-				side = side.normalized() * float(_caught[item]) if side.length() > 0.01 else Vector3.ZERO
-				item.global_position += (offset / distance + side * ARC_SIDE * far + Vector3.UP * ARC_LIFT * far) * home * delta
+				side = side.normalized() * float(_caught[item]) if side.length_squared() > 0.0001 else Vector3.ZERO
+				var move := (offset / distance + side * ARC_SIDE * far + Vector3.UP * ARC_LIFT * far) * home * delta
+				if off_origin:
+					item.global_position += move
+				else:
+					item.position += move
 				item.scale = Vector3.ONE * clampf(distance / reach, 0.45, 1.0)
 			elif motion_on and distance <= SPIN_RANGE and _base_y.has(item):
 				var hum_bob := sin(_spin * 1.45 + phase) * 0.11
@@ -637,19 +718,19 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 			# A panel turns upright so its light column stays a column.
 			if distance <= SPIN_RANGE or is_caught:
 				if motion_on:
-					var aware_reach := reach * 1.65
-					var lean_t := 1.0 if is_caught else clampf(1.0 - (distance - reach) / maxf(1.0, aware_reach - reach), 0.0, 1.0)
+					var lean_t := 1.0 if is_caught else clampf(1.0 - (distance - reach) / aware_span, 0.0, 1.0)
 					var spin_now := _spin * (1.0 + 0.85 * lean_t) + phase
 					if is_panel:
 						item.rotation = Vector3(0.0, spin_now, 0.0)
 					else:
-						var flat_off := Vector3(offset.x, 0.0, offset.z)
 						var lean_pitch := 0.0
 						var lean_roll := 0.0
-						if lean_t > 0.01 and flat_off.length_squared() > 0.001:
-							var dir := flat_off.normalized()
-							lean_pitch = dir.z * 0.36 * lean_t
-							lean_roll = -dir.x * 0.36 * lean_t
+						if lean_t > 0.01:
+							var flat_sq := offset.x * offset.x + offset.z * offset.z
+							if flat_sq > 0.001:
+								var inv_flat := 0.36 * lean_t / sqrt(flat_sq)
+								lean_pitch = offset.z * inv_flat
+								lean_roll = -offset.x * inv_flat
 						item.rotation = Vector3(spin_now * 0.7 + lean_pitch, spin_now, lean_roll)
 				else:
 					item.rotation = Vector3.ZERO
@@ -704,7 +785,7 @@ func _fold_pieces() -> void:
 		_units[newest] = int(_units.get(newest, 0)) + 1 + int(_units.get(item, 0))
 		_forget(item)
 		_items.remove_at(j)
-		item.queue_free()
+		_recycle(item, false)
 		over -= 1
 
 
@@ -728,7 +809,7 @@ func _fold_gears() -> void:
 		_cogs[newest] = int(_cogs[newest]) + int(_cogs[item])
 		_forget(item)
 		_items.remove_at(j)
-		item.queue_free()
+		_recycle(item, false)
 		over -= 1
 
 
@@ -737,23 +818,46 @@ func _add_cog(at: Vector3, value: int) -> void:
 
 
 func _add(at: Vector3, mesh: Mesh = null, material: Material = null) -> MeshInstance3D:
-	var item := MeshInstance3D.new()
+	var is_panel := material == _panel_material
+	var item: MeshInstance3D
+	var in_tree := false
+	var reused := false
+	if not is_panel and not _hidden_pool.is_empty():
+		item = _hidden_pool.pop_back()
+		in_tree = true
+		reused = true
+	elif not is_panel and not _offtree_pool.is_empty():
+		item = _offtree_pool.pop_back()
+		reused = true
+	else:
+		item = _make_pickup_node(is_panel)
 	item.mesh = mesh if mesh != null else _mesh
 	item.material_override = material if material != null else _material
-	item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	if material != _panel_material:
-		item.visibility_range_end = PICKUP_VIEW_END_M
-		item.visibility_range_end_margin = PICKUP_VIEW_MARGIN_M
-		item.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
 	if not _pickup_mesh_cache.is_empty() and (mesh == null or mesh == _cluster_mesh):
-		var seed_key := "%d:%d:%d" % [roundi(at.x * 1000.0), roundi(at.y * 1000.0), roundi(at.z * 1000.0)]
-		var variant := int(seed_key.hash() % PICKUP_VARIANTS.size())
+		var qx := roundi(at.x * 1000.0)
+		var qy := roundi(at.y * 1000.0)
+		var qz := roundi(at.z * 1000.0)
+		var h := (qx * 73856093) ^ (qy * 19349663) ^ (qz * 83492791)
+		h = ((h >> 16) ^ h) * 73244475
+		h = (h >> 16) ^ h
+		var variant := absi(h) % PICKUP_VARIANTS.size()
 		item.mesh = _recovery_mesh_cache[variant] if mesh == _cluster_mesh else _pickup_mesh_cache[variant]
 		item.set_meta("scrap_variant", PICKUP_VARIANTS[variant])
 	item.position = at
-	var phase_key := "%d:%d:%d" % [roundi(at.x * 100.0), roundi(at.y * 100.0), roundi(at.z * 100.0)]
-	_phase[item] = float(absi(phase_key.hash()) % 628) * 0.01
+	var px := roundi(at.x * 100.0)
+	var py := roundi(at.y * 100.0)
+	var pz := roundi(at.z * 100.0)
+	var ph := (px * 73856093) ^ (py * 19349663) ^ (pz * 83492791)
+	ph = ((ph >> 16) ^ ph) * 73244475
+	ph = (ph >> 16) ^ ph
+	_phase[item] = float(absi(ph) % 628) * 0.01
 	_base_y[item] = at.y
-	add_child(item)
+	if in_tree:
+		item.visible = true
+	else:
+		item.visible = true
+		add_child(item)
+	if reused:
+		item.reset_physics_interpolation()
 	_items.append(item)
 	return item

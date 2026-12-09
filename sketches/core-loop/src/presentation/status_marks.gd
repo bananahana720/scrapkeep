@@ -21,6 +21,7 @@ var _sync_left := 0.0
 var _last := {}
 var _wound := {}
 var _persistent := {}
+var _pushed := {}
 
 
 func setup(ctx_ref, vfx_ref) -> void:
@@ -36,6 +37,7 @@ func setup(ctx_ref, vfx_ref) -> void:
 
 func _on_cleared(_reason: String) -> void:
 	_persistent.clear()
+	_pushed.clear()
 
 
 func _physics_process(delta: float) -> void:
@@ -75,6 +77,9 @@ func sync_all() -> void:
 	for id in _persistent.keys():
 		if not seen.has(id):
 			_persistent.erase(id)
+	for id in _pushed.keys():
+		if not seen.has(id):
+			_pushed.erase(id)
 
 
 func sync_enemy(enemy: Node3D) -> Dictionary:
@@ -91,8 +96,13 @@ func sync_enemy(enemy: Node3D) -> Dictionary:
 		_persistent.erase(id)
 	else:
 		_persistent[id] = active
+	var dense := Density.live().value >= 0.7
+	var prev = _pushed.get(id)
+	if prev != null and prev[1] == dense and prev[0] == active:
+		return active
+	_pushed[id] = [active, dense]
 	if enemy.has_method("set_diegetic_statuses"):
-		enemy.set_diegetic_statuses(active, Density.live().value >= 0.7)
+		enemy.set_diegetic_statuses(active, dense)
 	return active
 
 
@@ -154,6 +164,7 @@ func _forget(id: int) -> void:
 	_last.erase(id)
 	_wound.erase(id)
 	_persistent.erase(id)
+	_pushed.erase(id)
 
 
 func _on_phase(facts: Dictionary, enemy: Node3D) -> void:

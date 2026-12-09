@@ -398,12 +398,17 @@ const FLAT_MICRO_MUTATIONS := {
 }
 
 
-static func micro_mutation(part_id: String) -> Dictionary:
+static func micro_mutation_read(part_id: String) -> Dictionary:
 	if MICRO_MUTATIONS.has(part_id):
-		return (MICRO_MUTATIONS[part_id] as Dictionary).duplicate(true)
+		return MICRO_MUTATIONS[part_id] as Dictionary
 	if FLAT_MICRO_MUTATIONS.has(part_id):
-		return (FLAT_MICRO_MUTATIONS[part_id] as Dictionary).duplicate(true)
+		return FLAT_MICRO_MUTATIONS[part_id] as Dictionary
 	return {}
+
+
+static func micro_mutation(part_id: String) -> Dictionary:
+	var row := micro_mutation_read(part_id)
+	return row.duplicate(true) if not row.is_empty() else {}
 
 
 static func micro_mutation_ids() -> Array:

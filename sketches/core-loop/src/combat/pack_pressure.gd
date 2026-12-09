@@ -122,6 +122,10 @@ static func predict(target, seconds: float) -> Vector3:
 	return _carry(target.ball_position(), target.planar_velocity(), clampf(seconds, 0.0, MAX_LEAD_S))
 
 
+static func predict_from(at: Vector3, v: Vector3, seconds: float) -> Vector3:
+	return _carry(at, v, clampf(seconds, 0.0, MAX_LEAD_S))
+
+
 static func _carry(at: Vector3, v: Vector3, t: float) -> Vector3:
 	var w := _turn
 	if absf(w) < 0.05:

@@ -25,13 +25,17 @@ var _size := Vector3.ZERO
 var _safe_radius := 0.0
 var _visual: MeshInstance3D
 var _material: ShaderMaterial
-var _fog_shader: Shader
+static var _fog_shader: Shader
 var _safe_view: Node3D
 var facts: Array = []
 
 
 static func reset_for_tests() -> void:
-	pass
+	_fog_shader = null
+
+
+static func warm_materials() -> Array[Material]:
+	return [_build_fog_material(Vector3.ZERO, Vector3(10.0, 4.0, 10.0))]
 
 
 func setup(at: Vector3, size: Vector3, safe_radius: float, damage: float, seed_value: int) -> void:
@@ -193,6 +197,10 @@ static func _add_plane_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3,
 
 
 func _make_fog_material(volume_center: Vector3, volume_half: Vector3) -> ShaderMaterial:
+	return _build_fog_material(volume_center, volume_half)
+
+
+static func _build_fog_material(volume_center: Vector3, volume_half: Vector3) -> ShaderMaterial:
 	if _fog_shader == null:
 		_fog_shader = Shader.new()
 		_fog_shader.code = """shader_type spatial;

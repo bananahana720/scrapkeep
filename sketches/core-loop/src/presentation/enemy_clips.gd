@@ -152,6 +152,15 @@ var _joints: Array = []
 var _bones: Array = []
 var _poses: Array = []
 var _from: Array = []
+var _loc_pos := PackedVector3Array()
+var _loc_rot: Array[Quaternion] = []
+var _loc_scl := PackedVector3Array()
+var _globals: Array[Transform3D] = []
+var _deltas: Array[Transform3D] = []
+var _is_char_body := false
+var _has_windup_run := false
+var _stride := 2.0
+var _sampled_render_frame := -1
 var _blend_left := 0.0
 var _idle_clock := 0.0
 var _rolled := 0.0
@@ -225,16 +234,37 @@ static func library(kind_name: String) -> Dictionary:
 					continue
 				var anim := player.get_animation(clip_name)
 				var tracks := []
+				var track_bones := PackedInt32Array()
+				var track_types := PackedInt32Array()
+				var track_ids := PackedInt32Array()
 				for t in anim.get_track_count():
 					var bone_name := String(anim.track_get_path(t).get_concatenated_subnames())
 					if index.has(bone_name):
-						tracks.append([int(index[bone_name]), anim.track_get_type(t), t])
-				anims[clip_name] = {"anim": anim, "length": anim.length, "tracks": tracks}
+						var bi := int(index[bone_name])
+						var bt := anim.track_get_type(t)
+						tracks.append([bi, bt, t])
+						track_bones.append(bi)
+						track_types.append(bt)
+						track_ids.append(t)
+				anims[clip_name] = {"anim": anim, "length": anim.length, "tracks": tracks,
+					"track_bones": track_bones, "track_types": track_types, "track_ids": track_ids}
 			var globals := []
+			var globals_inv: Array[Transform3D] = []
+			var bone_parents := PackedInt32Array()
+			var bone_rests: Array[Transform3D] = []
+			var bone_rest_origins := PackedVector3Array()
 			for bone in bones:
 				var rest: Transform3D = bone.rest
-				globals.append(rest if int(bone.parent) < 0 else (globals[int(bone.parent)] as Transform3D) * rest)
-			found = {"bones": bones, "index": index, "anims": anims, "rest_globals": globals}
+				var parent_idx := int(bone.parent)
+				var g: Transform3D = rest if parent_idx < 0 else (globals[parent_idx] as Transform3D) * rest
+				globals.append(g)
+				globals_inv.append(g.affine_inverse())
+				bone_parents.append(parent_idx)
+				bone_rests.append(rest)
+				bone_rest_origins.append(rest.origin)
+			found = {"bones": bones, "index": index, "anims": anims, "rest_globals": globals,
+				"rest_globals_inv": globals_inv, "bone_parents": bone_parents,
+				"bone_rests": bone_rests, "bone_rest_origins": bone_rest_origins}
 		scene.free()
 	_libraries[kind_name] = found
 	return found
@@ -258,6 +288,9 @@ static func seat(body: Node3D) -> Node:
 		driver.name = "EnemyClips"
 		driver.kind = kind_name
 		driver.enemy = body
+		driver._is_char_body = body is CharacterBody3D
+		driver._has_windup_run = body.has_method("windup_run")
+		driver._stride = float(row.get("stride", 2.0))
 		driver.lib = found
 		driver._build(pivot, row)
 		pivot.add_child(driver)
@@ -269,8 +302,11 @@ static func seat(body: Node3D) -> Node:
 		proc_driver.name = "EnemyClips"
 		proc_driver.kind = kind_name
 		proc_driver.enemy = body
+		proc_driver._is_char_body = body is CharacterBody3D
+		proc_driver._has_windup_run = body.has_method("windup_run")
 		proc_driver._procedural = true
 		proc_driver._proc_row = PROCEDURAL_ROWS[kind_name]
+		proc_driver._stride = float(proc_driver._proc_row.get("stride", 1.8))
 		proc_driver._build_procedural(pivot)
 		pivot.add_child(proc_driver)
 		if body.has_signal("attack_phase"):
@@ -334,7 +370,10 @@ func _build(pivot: Node3D, row: Dictionary) -> void:
 		joint.add_child(node)
 		if skeleton != null:
 			(node as MeshInstance3D).skeleton = node.get_path_to(skeleton)
-		_joints.append({"joint": joint, "bone": targets[part], "ancestor": ancestor, "offset": offset})
+		var has_offset := not offset.is_zero_approx()
+		var shift := Transform3D(Basis.IDENTITY, offset)
+		_joints.append({"joint": joint, "bone": int(targets[part]), "ancestor": ancestor,
+			"offset": offset, "has_offset": has_offset, "shift": shift, "shift_inv": shift.affine_inverse()})
 	for bone_name in row.get("bones", {}):
 		var spec: Array = row.bones[bone_name]
 		var skeleton := pivot.get_node_or_null(NodePath(String(spec[0]))) as Skeleton3D
@@ -343,10 +382,22 @@ func _build(pivot: Node3D, row: Dictionary) -> void:
 		var target := skeleton.find_bone(String(spec[1]))
 		if target < 0:
 			continue
-		_bones.append({"skeleton": skeleton, "target": target, "bone": int(lib.index[bone_name]), "channels": String(spec[2]),
+		var channels := String(spec[2])
+		_bones.append({"skeleton": skeleton, "target": target, "bone": int(lib.index[bone_name]), "channels": channels,
+			"has_p": "p" in channels, "has_r": "r" in channels, "has_s": "s" in channels,
 			"rest": skeleton.get_bone_rest(target)})
-	for i in lib.bones.size():
+	var bone_count: int = lib.bones.size()
+	_loc_pos.resize(bone_count)
+	_loc_rot.resize(bone_count)
+	_loc_scl.resize(bone_count)
+	_globals.resize(bone_count)
+	_deltas.resize(bone_count)
+	for i in bone_count:
 		_poses.append(lib.bones[i].rest)
+		_loc_rot[i] = Quaternion.IDENTITY
+		_loc_scl[i] = Vector3.ONE
+		_globals[i] = Transform3D.IDENTITY
+		_deltas[i] = Transform3D.IDENTITY
 	var spawn: Vector3 = enemy.global_position
 	var idle: Dictionary = lib.anims.get("idle", {})
 	_idle_clock = float(absi(hash(Vector3i(spawn.round()))) % 101) / 101.0 * float(idle.get("length", 1.0))
@@ -427,14 +478,21 @@ func _physics_process(delta: float) -> void:
 		_rolled += Vector2(at.x - _last_at.x, at.z - _last_at.z).length()
 	_last_at = at
 	_idle_clock += delta
+	var prev_clip := clip
 	var choice := _choose()
 	_set_clip(String(choice[0]))
 	clip_time = float(choice[1])
-	var weight := 1.0 if clip in HARD else EnemyMotion.motion_scale
-	if _procedural:
-		_sample_procedural(clip, clip_time, weight)
-	else:
-		_sample(clip, clip_time, weight)
+	var is_hard := clip == "windup" or clip == "attack" or clip == "hit" or clip == "death"
+	var weight := 1.0 if is_hard else EnemyMotion.motion_scale
+	var render_frame := Engine.get_process_frames()
+	var skip_sample := not AppShell.headless() and not headless and not is_hard \
+		and clip == prev_clip and _blend_left <= 0.0 and render_frame == _sampled_render_frame
+	if not skip_sample:
+		_sampled_render_frame = render_frame
+		if _procedural:
+			_sample_procedural(clip, clip_time, weight)
+		else:
+			_sample(clip, clip_time, weight)
 	if _strike_age >= 0.0:
 		_strike_age += delta
 	if _hit_age >= 0.0:
@@ -449,7 +507,7 @@ func _choose() -> Array:
 			_hit_age = -1.0
 			var tele = atk.get("tele")
 			var progress := float(tele.progress) if tele != null and is_instance_valid(tele) else float(atk.progress)
-			var run: float = enemy.windup_run() if enemy.has_method("windup_run") else -1.0
+			var run: float = enemy.windup_run() if _has_windup_run else -1.0
 			if run >= 0.0:
 				progress = run
 			return ["windup", clampf(progress, 0.0, 1.0)]
@@ -461,10 +519,9 @@ func _choose() -> Array:
 			if _hit_age <= PROCEDURAL_HIT_LENGTH:
 				return ["hit", _hit_age]
 			_hit_age = -1.0
-		var planar_p := Vector2(enemy.velocity.x, enemy.velocity.z).length() if enemy is CharacterBody3D else 0.0
+		var planar_p := Vector2(enemy.velocity.x, enemy.velocity.z).length() if _is_char_body else 0.0
 		if planar_p > (MOVE_MIN * 0.6 if clip == "move" else MOVE_MIN):
-			var stride_p := float(_proc_row.get("stride", 1.8))
-			return ["move", fposmod(_rolled / stride_p, 1.0) * PROCEDURAL_MOVE_LENGTH]
+			return ["move", fposmod(_rolled / _stride, 1.0) * PROCEDURAL_MOVE_LENGTH]
 		return ["idle", fposmod(_idle_clock, PROCEDURAL_IDLE_LENGTH)]
 	var anims: Dictionary = lib.anims
 	if not atk.is_empty() and String(atk.phase) == "windup" and anims.has("windup"):
@@ -472,7 +529,7 @@ func _choose() -> Array:
 		_hit_age = -1.0
 		var tele = atk.get("tele")
 		var progress := float(tele.progress) if tele != null and is_instance_valid(tele) else float(atk.progress)
-		var run: float = enemy.windup_run() if enemy.has_method("windup_run") else -1.0
+		var run: float = enemy.windup_run() if _has_windup_run else -1.0
 		if run >= 0.0:
 			progress = run
 		return ["windup", clampf(progress, 0.0, 1.0) * float(anims.windup.length)]
@@ -484,10 +541,9 @@ func _choose() -> Array:
 		if _hit_age <= float(anims.hit.length):
 			return ["hit", _hit_age]
 		_hit_age = -1.0
-	var planar := Vector2(enemy.velocity.x, enemy.velocity.z).length() if enemy is CharacterBody3D else 0.0
+	var planar := Vector2(enemy.velocity.x, enemy.velocity.z).length() if _is_char_body else 0.0
 	if planar > (MOVE_MIN * 0.6 if clip == "move" else MOVE_MIN) and anims.has("move"):
-		var stride := float(ROWS[kind].get("stride", 2.0))
-		return ["move", fposmod(_rolled / stride, 1.0) * float(anims.move.length)]
+		return ["move", fposmod(_rolled / _stride, 1.0) * float(anims.move.length)]
 	return ["idle", fposmod(_idle_clock, float(anims.idle.length)) if anims.has("idle") else 0.0]
 
 
@@ -617,63 +673,81 @@ func _eval_procedural(clip_name: String, seconds: float) -> Transform3D:
 
 func _sample(clip_name: String, seconds: float, weight: float) -> void:
 	var entry: Dictionary = lib.anims.get(clip_name, {})
-	var bones: Array = lib.bones
-	var local: Array = []
-	for bone in bones:
-		local.append([(bone.rest as Transform3D).origin, Quaternion.IDENTITY, Vector3.ONE])
+	var bone_rests: Array[Transform3D] = lib.bone_rests
+	var rest_origins: PackedVector3Array = lib.bone_rest_origins
+	var count := bone_rests.size()
+	for i in count:
+		_loc_pos[i] = rest_origins[i]
+		_loc_rot[i] = Quaternion.IDENTITY
+		_loc_scl[i] = Vector3.ONE
 	if not entry.is_empty():
 		var anim: Animation = entry.anim
 		var t := clampf(seconds, 0.0, float(entry.length))
-		for track in entry.tracks:
-			match int(track[1]):
+		var tb: PackedInt32Array = entry.track_bones
+		var tt: PackedInt32Array = entry.track_types
+		var ti: PackedInt32Array = entry.track_ids
+		for k in tb.size():
+			match tt[k]:
 				Animation.TYPE_POSITION_3D:
-					local[track[0]][0] = anim.position_track_interpolate(track[2], t)
+					_loc_pos[tb[k]] = anim.position_track_interpolate(ti[k], t)
 				Animation.TYPE_ROTATION_3D:
-					local[track[0]][1] = anim.rotation_track_interpolate(track[2], t)
+					_loc_rot[tb[k]] = anim.rotation_track_interpolate(ti[k], t)
 				Animation.TYPE_SCALE_3D:
-					local[track[0]][2] = anim.scale_track_interpolate(track[2], t)
+					_loc_scl[tb[k]] = anim.scale_track_interpolate(ti[k], t)
 	var mix := 1.0
 	if _blend_left > 0.0:
 		_blend_left = maxf(0.0, _blend_left - get_physics_process_delta_time())
 		mix = 1.0 - _blend_left / BLEND
-	for i in bones.size():
-		var rest: Transform3D = bones[i].rest
-		var pose := Transform3D(Basis(local[i][1]) * Basis.from_scale(local[i][2]), local[i][0])
-		if weight < 1.0:
-			pose = rest.interpolate_with(pose, weight)
-		if mix < 1.0 and i < _from.size():
+	var blending := mix < 1.0
+	var weighted := weight < 1.0
+	for i in count:
+		var scl := _loc_scl[i]
+		var b := Basis(_loc_rot[i])
+		if scl != Vector3.ONE:
+			b = b.scaled(scl)
+		var pose := Transform3D(b, _loc_pos[i])
+		if weighted:
+			pose = bone_rests[i].interpolate_with(pose, weight)
+		if blending and i < _from.size():
 			pose = (_from[i] as Transform3D).interpolate_with(pose, mix)
 		_poses[i] = pose
 	_apply()
 
 
 func _apply() -> void:
-	var bones: Array = lib.bones
-	var deltas := []
-	var globals := []
-	for i in bones.size():
-		var parent := int(bones[i].parent)
-		var global: Transform3D = _poses[i] if parent < 0 else (globals[parent] as Transform3D) * (_poses[i] as Transform3D)
-		globals.append(global)
-		deltas.append(global * (lib.rest_globals[i] as Transform3D).affine_inverse())
+	var bone_parents: PackedInt32Array = lib.bone_parents
+	var rest_inv: Array[Transform3D] = lib.rest_globals_inv
+	var count := bone_parents.size()
+	for i in count:
+		var parent := bone_parents[i]
+		var pose: Transform3D = _poses[i]
+		var global: Transform3D = pose if parent < 0 else _globals[parent] * pose
+		_globals[i] = global
+		_deltas[i] = global * rest_inv[i]
 	for row in _joints:
-		var delta: Transform3D = deltas[row.bone]
-		if int(row.ancestor) >= 0:
-			delta = (deltas[row.ancestor] as Transform3D).affine_inverse() * delta
-		var shift := Transform3D(Basis.IDENTITY, row.offset)
-		(row.joint as Node3D).transform = shift.affine_inverse() * delta * shift
+		var delta: Transform3D = _deltas[int(row.bone)]
+		var anc := int(row.ancestor)
+		if anc >= 0:
+			delta = _deltas[anc].affine_inverse() * delta
+		if row.has_offset:
+			(row.joint as Node3D).transform = (row.shift_inv as Transform3D) * delta * (row.shift as Transform3D)
+		else:
+			(row.joint as Node3D).transform = delta
+	if _bones.is_empty():
+		return
+	var bone_rests: Array[Transform3D] = lib.bone_rests
 	for row in _bones:
 		var skeleton: Skeleton3D = row.skeleton
 		if not is_instance_valid(skeleton):
 			continue
-		var pose: Transform3D = _poses[row.bone]
-		var rest: Transform3D = lib.bones[row.bone].rest
-		var channels: String = row.channels
-		if "p" in channels:
+		var bone_i := int(row.bone)
+		var pose: Transform3D = _poses[bone_i]
+		var rest: Transform3D = bone_rests[bone_i]
+		if row.has_p:
 			skeleton.set_bone_pose_position(row.target, (row.rest as Transform3D).origin + pose.origin - rest.origin)
-		if "r" in channels:
+		if row.has_r:
 			skeleton.set_bone_pose_rotation(row.target, pose.basis.get_rotation_quaternion())
-		if "s" in channels:
+		if row.has_s:
 			skeleton.set_bone_pose_scale(row.target, pose.basis.get_scale())
 
 

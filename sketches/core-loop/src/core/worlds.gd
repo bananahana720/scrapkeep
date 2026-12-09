@@ -45,6 +45,38 @@ const ENDING_PARK_SPOTS := {
 	"park_sinkhole": {"spot": Vector2(0.0, 210.0), "fwd": Vector3(0.0, 0.0, 1.0)},
 }
 
+const DEFAULT_LOOK_KEY := "spillway"
+
+# World-aware cool sky-rim & crisp bevel profiles anchored to the PR-01 3-world color script.
+# Every entry keeps a cool blue-biased sky rim (sky.b > sky.r) opposing warm sunlit/furnace keys.
+const RIM_STYLES := {
+	"spillway": {"sky": Color("b4cff0"), "glow": 0.58, "bevel_crisp": 0.72, "rim_shadow_boost": 0.22,
+		"rim_scale": 1.0, "edge_scale": 1.0},
+	"dig": {"sky": Color("82b8ee"), "glow": 0.82, "bevel_crisp": 0.78, "rim_shadow_boost": 0.42,
+		"rim_scale": 1.08, "edge_scale": 1.08},
+	"highdraft": {"sky": Color("9cc8f4"), "glow": 0.70, "bevel_crisp": 0.74, "rim_shadow_boost": 0.30,
+		"rim_scale": 1.04, "edge_scale": 1.02},
+	"camp": {"sky": Color("a4c8ec"), "glow": 0.56, "bevel_crisp": 0.68, "rim_shadow_boost": 0.20,
+		"rim_scale": 0.96, "edge_scale": 1.0},
+	"brindle": {"sky": Color("a8cce8"), "glow": 0.60, "bevel_crisp": 0.70, "rim_shadow_boost": 0.22,
+		"rim_scale": 0.98, "edge_scale": 1.0},
+	"waking": {"sky": Color("7eb6f0"), "glow": 0.86, "bevel_crisp": 0.80, "rim_shadow_boost": 0.45,
+		"rim_scale": 1.10, "edge_scale": 1.08},
+	"mind": {"sky": Color("8ea8f2"), "glow": 0.74, "bevel_crisp": 0.76, "rim_shadow_boost": 0.34,
+		"rim_scale": 1.05, "edge_scale": 1.0},
+}
+
+# Unified 3-world illustrated contrast and cool-shadow / warm-key ratios anchored to PR-01 boards.
+const LOOK_CONTRAST := {
+	"spillway": 1.06,
+	"dig": 1.11,
+	"highdraft": 1.09,
+	"camp": 1.06,
+	"brindle": 1.07,
+	"waking": 1.10,
+	"mind": 1.08,
+}
+
 
 static func boss_finale_lift(boss_id: String) -> int:
 	return int(BOSSES.get(boss_id, {}).get("finale_lift_semitones", 0))

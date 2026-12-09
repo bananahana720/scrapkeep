@@ -13,11 +13,11 @@ uniform vec4 bone : source_color;
 uniform vec4 sky : source_color;
 uniform float lift = 0.64;
 uniform float from = 0.68;
-uniform float rim = 0.70;
-uniform float rim_power = 3.0;
-uniform float glow = 1.18;
+uniform float rim = 0.44;
+uniform float rim_power = 4.2;
+uniform float glow = 0.58;
 uniform float bevel_crisp = 0.72;
-uniform float rim_shadow_boost = 0.35;
+uniform float rim_shadow_boost = 0.22;
 // Shared 2x1 RGBAF LUT updated in place by BakeLook.apply_world_rim() so InkOutline shallow duplicates
 // follow Spillway/Dig/Highdraft rim tuning automatically; unbound black texture falls back to uniforms.
 uniform sampler2D world_rim_lut : filter_nearest, repeat_disable, hint_default_black;
@@ -86,22 +86,23 @@ void fragment() {
 		float chip_band = smoothstep(0.54, 0.80, worn) * (1.0 - smoothstep(0.92, 1.0, worn));
 		worn_brushed = clamp(worn + chip * 0.15 * chip_band, 0.0, 1.0);
 	}
-	// Distance-adaptive silhouette readability: tight custom-vinyl detail up close (<8 m), broader crisp
-	// cool-sky rim & bevel lift at gameplay camera distance (>14 m) so shaded hulls stay legible.
+	// Distance-adaptive silhouette readability: tight custom-vinyl detail up close (<8 m), controlled
+	// cool-sky rim & bevel lift at gameplay camera distance (>14 m) without washing out flat vertical flanks.
 	float view_dist = length(CAMERA_POSITION_WORLD - world_pos);
 	float far_read = smoothstep(8.5, 18.0, view_dist);
 	float eff_from = mix(from, max(from - 0.10, 0.52), far_read);
 	float bevel_lo = mix(eff_from, min(eff_from + 0.09, 0.88), eff_bevel_crisp * (1.0 - far_read * 0.55));
-	float eff_power = mix(rim_power, 2.25, far_read);
-	float eff_rim = min(rim * eff_rim_scale * mix(1.0, 1.18, far_read), 0.92);
+	float eff_power = mix(rim_power, max(rim_power - 0.55, 3.4), far_read);
+	float eff_rim = min(rim * eff_rim_scale * mix(1.0, 1.08, far_read), 0.52);
 	float edge_raw = smoothstep(bevel_lo, 0.96, worn_brushed);
 	float edge_graphic = mix(edge_raw, smoothstep(0.18, 0.78, edge_raw), eff_bevel_crisp * 0.55);
 	float edge = min(lift * eff_edge_scale * edge_graphic, 0.92);
 	float crest = smoothstep(0.80, 0.98, worn_brushed);
 	// Damp grazing Fresnel across upward-facing decks and domed caps (foreman/lobber/miniboss roofs viewed from
-	// elevated cameras) while preserving full crisp cool-sky Fresnel on vertical/curved silhouette walls.
+	// elevated cameras) and keep vertical-wall Fresnel tightly hugged to the grazing silhouette edge.
 	float flat_deck = smoothstep(0.60, 0.84, world_normal.y) * smoothstep(0.02, 0.14, ndv);
-	float side = eff_rim * pow(1.0 - ndv, eff_power) * mix(1.0, 0.12, flat_deck);
+	float grazing = pow(1.0 - ndv, eff_power);
+	float side = eff_rim * grazing * mix(1.0, 0.12, flat_deck);
 	float a = max(edge, side);
 	if (a < 0.004) {
 		discard;
@@ -110,19 +111,20 @@ void fragment() {
 	// Sky glow arrives from the sky/horizon, not from below the hull, and stays tightly on the grazing rim.
 	float sky_hemisphere = smoothstep(-0.30, 0.12, world_normal.y);
 	float side_wall = 1.0 - flat_deck;
-	float rim_band = smoothstep(mix(0.18, 0.11, far_read), mix(0.44, 0.32, far_read), side);
+	float rim_band = smoothstep(0.32, 0.72, grazing) * side_wall;
 	float rim_boost = 1.0 + eff_shadow_boost * side_wall * (1.0 - smoothstep(0.15, 0.65, world_normal.y));
 	// Warm parchment-bone bevel wear vs crisp cool sky rim (never clipped stark white).
 	vec3 warm_bone = bone.rgb * vec3(1.05, 0.99, 0.90);
 	vec3 worn_albedo = warm_bone * (1.0 + crest * 0.08);
-	vec3 rim_albedo = mix(bone.rgb, eff_sky, 0.84);
+	vec3 rim_albedo = mix(bone.rgb, eff_sky, 0.88) * 0.78;
 	ALBEDO = mix(worn_albedo, rim_albedo, rim_weight);
 	ROUGHNESS = mix(0.64, 0.40, crest * (1.0 - rim_weight));
 	METALLIC = 0.22 * crest * (1.0 - rim_weight);
 	SPECULAR = 0.48;
-	// Warm bevel self-lift keeps worn ridges legible in shadow; cool sky glow punches the shaded outer contour.
-	vec3 edge_emit = warm_bone * (mix(0.30, 0.56, far_read) * smoothstep(0.10, 0.52, edge) * (1.0 - rim_weight));
-	vec3 rim_emit = eff_sky * (eff_glow * mix(1.0, 2.25, far_read) * rim_band * rim_weight * sky_hemisphere * rim_boost);
+	// Warm bevel self-lift keeps worn ridges legible in shadow; bounded cool sky glow kisses only the outer contour.
+	vec3 edge_emit = warm_bone * (mix(0.22, 0.36, far_read) * smoothstep(0.10, 0.52, edge) * (1.0 - rim_weight));
+	float rim_emit_gain = min(eff_glow * mix(0.55, 0.85, far_read) * rim_boost, 0.85);
+	vec3 rim_emit = eff_sky * (rim_emit_gain * rim_band * rim_weight * sky_hemisphere);
 	EMISSION = edge_emit + rim_emit;
 	ALPHA = a;
 }
