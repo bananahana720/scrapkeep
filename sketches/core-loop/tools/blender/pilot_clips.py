@@ -36,6 +36,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import verify_pilot_clips as verifier
 import pilot_arm
+import pilot_morphs
 
 FPS = 30
 SPLIT = (('spine_01', .55), ('spine_02', .45))
@@ -43,12 +44,14 @@ EXPORT_COMMON = dict(export_format='GLB', use_selection=True, export_animations=
                      export_animation_mode='ACTIONS', export_anim_slide_to_zero=True,
                      export_frame_range=False, export_force_sampling=True, export_def_bones=False,
                      export_skins=True, export_yup=True, export_materials='EXPORT',
-                     export_cameras=False, export_lights=False)
+                     export_cameras=False, export_lights=False,
+                     **pilot_morphs.export_morph_gltf_kwargs(sparse=False))
 EXPORT_ROUTES = {
     'rivet': ({}, False), 'sable': ({}, False), 'kest': ({}, False),
     'tarn': ({'export_vertex_color': 'ACTIVE'}, True),
     'tally': ({'export_vertex_color': 'ACTIVE', 'export_extras': False}, True),
     'cannon': ({}, True),
+    'patch': ({'export_vertex_color': 'ACTIVE'}, True),
 }
 
 
@@ -163,6 +166,26 @@ def default_of(path):
     return 1.0 if path[-1] == 'height' else 0.0
 
 
+def _euler_of(value, default_axis='x'):
+    if isinstance(value, dict):
+        return Euler((
+            math.radians(float(value.get('pitch', 0.0))),
+            math.radians(float(value.get('roll', 0.0))),
+            math.radians(float(value.get('yaw', 0.0))),
+        ))
+    if isinstance(value, (list, tuple)):
+        vals = [math.radians(float(v)) for v in value]
+        while len(vals) < 3:
+            vals.append(0.0)
+        return Euler(tuple(vals[:3]))
+    ang = math.radians(float(value))
+    if default_axis == 'z':
+        return Euler((0.0, 0.0, ang))
+    if default_axis == 'y':
+        return Euler((0.0, ang, 0.0))
+    return Euler((ang, 0.0, 0.0))
+
+
 def apply(arm, pose, torso_scale, pilot, planted=None):
     for bone in arm.pose.bones:
         bone.location = (0, 0, 0)
@@ -191,15 +214,37 @@ def apply(arm, pose, torso_scale, pilot, planted=None):
         for side in ('shoulder.R', 'shoulder.L'):
             arm.pose.bones[side].location = (0, 0, float(pose['shoulder'].get('lift', 0)))
     if 'ears' in pose:
+        ear_val = pose['ears']
         for side, sign in (('ear.R', 1), ('ear.L', -1)):
-            arm.pose.bones[side].rotation_quaternion = Euler((0, 0, math.radians(float(pose['ears']) * sign))).to_quaternion()
+            if isinstance(ear_val, dict):
+                e = Euler((
+                    math.radians(float(ear_val.get('pitch', 0.0))),
+                    math.radians(float(ear_val.get('roll', 0.0)) * sign),
+                    math.radians(float(ear_val.get('yaw', 0.0)) * sign),
+                ))
+            else:
+                e = Euler((0, 0, math.radians(float(ear_val) * sign)))
+            arm.pose.bones[side].rotation_quaternion = e.to_quaternion()
+    for side in ('ear.R', 'ear.L'):
+        if side in pose and side in arm.pose.bones:
+            arm.pose.bones[side].rotation_quaternion = _euler_of(pose[side], 'z').to_quaternion()
     if 'tail' in pose:
-        angle = math.radians(float(pose['tail']))
-        arm.pose.bones['tail.01'].rotation_quaternion = Euler((angle, 0, 0)).to_quaternion()
-        arm.pose.bones['tail.02'].rotation_quaternion = Euler((-.55 * angle, 0, 0)).to_quaternion()
+        tail_val = pose['tail']
+        if isinstance(tail_val, dict):
+            e1 = _euler_of(tail_val, 'x')
+            e2 = Euler((-0.55 * e1.x, -0.55 * e1.y, -0.55 * e1.z))
+        else:
+            angle = math.radians(float(tail_val))
+            e1 = Euler((angle, 0, 0))
+            e2 = Euler((-.55 * angle, 0, 0))
+        arm.pose.bones['tail.01'].rotation_quaternion = e1.to_quaternion()
+        arm.pose.bones['tail.02'].rotation_quaternion = e2.to_quaternion()
+    for tbone in ('tail.01', 'tail.02'):
+        if tbone in pose and tbone in arm.pose.bones:
+            arm.pose.bones[tbone].rotation_quaternion = _euler_of(pose[tbone], 'x').to_quaternion()
     for field, bone in (('jaw', 'jaw'), ('crest', 'crest'), ('goggles', 'goggles'), ('curl.R', 'curl.R'), ('curl.L', 'curl.L'), ('tool.R', 'tool.R')):
-        if field in pose:
-            arm.pose.bones[bone].rotation_quaternion = Euler((math.radians(float(pose[field])), 0, 0)).to_quaternion()
+        if field in pose and bone in arm.pose.bones:
+            arm.pose.bones[bone].rotation_quaternion = _euler_of(pose[field], 'x').to_quaternion()
     if 'root' in pose:
         arm.pose.bones['root'].location = Vector(pose['root'])
     bpy.context.view_layer.update()
@@ -301,8 +346,15 @@ def build(pilot, table, out_glb, evidence, baseline):
     if stray:
         raise TableError('clips %s are not roster roles (rule 2.5: a coordinator change)' % stray)
     receipts = []
-    for track in arm.animation_data.nla_tracks:
-        track.mute = True
+    for track in list(arm.animation_data.nla_tracks):
+        if track.name in names or any(s.action and s.action.name in names for s in track.strips):
+            arm.animation_data.nla_tracks.remove(track)
+        else:
+            track.mute = True
+    for name in names:
+        existing_act = bpy.data.actions.get(name)
+        if existing_act is not None:
+            bpy.data.actions.remove(existing_act)
     for name in names:
         action, snaps = bake(arm, name, table['clips'][name], table)
         track = arm.animation_data.nla_tracks.new()
@@ -366,27 +418,74 @@ def export(arm, out_glb, pilot):
     if canonical or polished:
         from common import canonical_indices
         canonical_indices(str(out_glb), vertices=polished)
+    pilot_morphs.compact_glb_morphs(str(out_glb))
 
 
-def synthetic_table(pilot):
+def secondary_idle_keys(pilot, end):
+    """Canonical seamless idle_loop keys driving secondary curves (tail, ear.L/R, crest, goggles)
+    safely within CAP_SPINE_DEG (6 deg) and CAP_SOFT_DEG (15 deg)."""
+    q1 = max(2, end // 4)
+    mid = max(q1 + 1, end // 2)
+    q3 = max(mid + 1, (3 * end) // 4)
+    ear_amp = 4.0 if pilot == 'cannon' else 7.5
+    tail_amp = 0.0 if pilot == 'cannon' else 6.5
+    crest_amp = 6.0 if pilot == 'kest' else 2.5
+    goggle_amp = 1.8 if pilot in ('rivet', 'sable', 'kest', 'patch') else 0.0
+    return [
+        {'frame': 1, 'pose': 'rest', 'note': 'idle_loop seamless rest start'},
+        {'frame': q1, 'torso': {'pitch': 1.2}, 'head': {'yaw': 2.5, 'pitch': -0.8},
+         'tail': tail_amp, 'ear.L': {'pitch': 1.5, 'yaw': -ear_amp}, 'ear.R': {'pitch': 1.5, 'yaw': ear_amp},
+         'crest': crest_amp, 'goggles': goggle_amp, 'note': 'breath in + secondary sway'},
+        {'frame': mid, 'torso': {'pitch': 0.2, 'roll': 1.0}, 'head': {'yaw': -1.8, 'pitch': 0.4},
+         'tail': -0.6 * tail_amp, 'ear.L': {'pitch': -1.0, 'yaw': 0.4 * ear_amp}, 'ear.R': {'pitch': -1.0, 'yaw': -0.4 * ear_amp},
+         'crest': -0.5 * crest_amp, 'goggles': 0.0, 'note': 'mid-cycle counter-sway'},
+        {'frame': q3, 'torso': {'pitch': -1.0}, 'head': {'yaw': 1.2, 'pitch': -0.4},
+         'tail': 0.5 * tail_amp, 'ear.L': {'pitch': 0.8, 'yaw': -0.5 * ear_amp}, 'ear.R': {'pitch': 0.8, 'yaw': 0.5 * ear_amp},
+         'crest': 0.4 * crest_amp, 'goggles': 0.5 * goggle_amp, 'note': 'settle breath out'},
+        {'frame': end, 'pose': 'rest', 'note': 'idle_loop seamless rest end'},
+    ]
+
+
+def canonical_table(pilot, torso_scale=None):
+    """Return a canonical 18-clip pose table template (partial: false) for `pilot`."""
     data = verifier.roster()
     ends = data['end_frames'][pilot]
+    if torso_scale is None:
+        torso_scale = pilot != 'cannon'
     ride = {'torso': {'pitch': -6}, 'head': {'pitch': -4}}
     clips = {}
     for name in data['new']:
         end = ends[name]
         frm, to = data['anchors'].get(name, ['rest', 'rest'])
-        mid = {'frame': max(2, end // 2), 'torso': {'pitch': 3}, 'head': {'yaw': 4}, 'note': 'selftest beat'}
-        if name in data['loops']:
-            mid = {'frame': max(2, end // 2), 'torso': {'pitch': 2}, 'note': 'selftest sway inside the cap'}
-            if name == 'ult_ride_loop':
-                mid = dict(mid, pose='ride', torso={'pitch': -5}, head={'pitch': -4})
-        keys = [{'frame': 1, 'pose': frm}, mid, {'frame': end, 'pose': to}]
-        if name in ('ult_windup', 'ult_strike', 'ult_recover'):
-            keys[1] = {'frame': max(2, end // 2), 'pose': 'ride', 'note': 'selftest ride beat'}
-        clips[name] = {'end': end, 'loop': name in data['loops'], 'from': frm, 'to': to, 'ease': 'smooth', 'keys': keys}
-    return {'schema': 'pilot-clips-v1', 'pilot': pilot, 'fps': FPS, 'rig': 'pilot-v1', 'torso_scale': True,
-            'anchors': {'rest': 'bind', 'ride': ride}, 'clips': clips}
+        mid = {'frame': max(2, end // 2), 'torso': {'pitch': 3}, 'head': {'yaw': 4}, 'note': 'canonical beat'}
+        if name == 'idle_loop':
+            keys = secondary_idle_keys(pilot, end)
+            ease_kind = 'spline'
+        elif name in data['loops']:
+            mid = {'frame': max(2, end // 2), 'pose': 'ride', 'torso': {'pitch': -5}, 'head': {'pitch': -4},
+                   'note': 'canonical ride sway'}
+            keys = [{'frame': 1, 'pose': frm}, mid, {'frame': end, 'pose': to}]
+            ease_kind = 'smooth'
+        else:
+            keys = [{'frame': 1, 'pose': frm}, mid, {'frame': end, 'pose': to}]
+            if name in ('ult_windup', 'ult_strike', 'ult_recover'):
+                keys[1] = {'frame': max(2, end // 2), 'pose': 'ride', 'note': 'canonical ride beat'}
+            ease_kind = 'smooth'
+        clips[name] = {'end': end, 'loop': name in data['loops'], 'from': frm, 'to': to, 'ease': ease_kind, 'keys': keys}
+    return {
+        'schema': 'pilot-clips-v1',
+        'pilot': pilot,
+        'fps': FPS,
+        'rig': 'pilot-v1',
+        'torso_scale': torso_scale,
+        'partial': False,
+        'anchors': {'rest': 'bind', 'ride': ride},
+        'clips': clips,
+    }
+
+
+def synthetic_table(pilot):
+    return canonical_table(pilot, torso_scale=True)
 
 
 def selftest():

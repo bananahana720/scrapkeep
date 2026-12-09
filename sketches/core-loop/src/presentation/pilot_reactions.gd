@@ -97,3 +97,326 @@ static func arg_matches(row: Dictionary, args: Array) -> bool:
 		return true
 	var index := int(row.arg[0])
 	return args.size() > index and args[index] == row.arg[1]
+
+
+# --- A9 Standardized Facial Morph Pack Runtime Driver --------------------------------------
+
+const MORPH_BLINK := &"blink"
+const MORPH_WINCE := &"wince_squint"
+const MORPH_CHEER := &"cheer_grin"
+const MORPH_BRACE := &"brace_grimace"
+const MORPH_SHOUT := &"shout_open"
+const MORPH_QUIRK := &"species_quirk"
+const MORPH_APERTURE := &"aperture_iris"
+
+const STANDARD_MORPHS := [
+	MORPH_BLINK,
+	MORPH_WINCE,
+	MORPH_CHEER,
+	MORPH_BRACE,
+	MORPH_SHOUT,
+	MORPH_QUIRK,
+	MORPH_APERTURE,
+]
+
+const MORPH_SUBSTEP := 1.0 / 360.0
+const BLINK_INTERVAL_S := 3.40
+const BLINK_CLOSE_S := 0.06
+const BLINK_HOLD_S := 0.04
+const BLINK_OPEN_S := 0.09
+const BLINK_TOTAL_S := BLINK_CLOSE_S + BLINK_HOLD_S + BLINK_OPEN_S
+
+# Maps both bus events and clip names to standardized A9 blend shapes.
+# `aperture_iris` is included alongside standard keys so Cannon shares the same expression API.
+const EXPRESSION_PROFILES := {
+	"big_cheer": {"shapes": {"cheer_grin": 1.0, "species_quirk": 0.45, "aperture_iris": 0.15}, "hold_s": 0.75, "priority": 80},
+	"boss_defeated": {"shapes": {"cheer_grin": 1.0, "species_quirk": 0.55, "aperture_iris": 0.10}, "hold_s": 0.85, "priority": 80},
+	"stage_cleared": {"shapes": {"cheer_grin": 1.0, "species_quirk": 0.50, "aperture_iris": 0.10}, "hold_s": 0.85, "priority": 80},
+	"evolution_fired": {"shapes": {"cheer_grin": 1.0, "species_quirk": 0.60, "aperture_iris": 0.15}, "hold_s": 0.75, "priority": 80},
+	"part_gained": {"shapes": {"cheer_grin": 0.85, "species_quirk": 0.55, "aperture_iris": 0.20}, "hold_s": 0.55, "priority": 30},
+	"enemy_killed": {"shapes": {"cheer_grin": 0.55, "species_quirk": 0.30, "aperture_iris": 0.20}, "hold_s": 0.28, "priority": 22},
+	"unlock": {"shapes": {"cheer_grin": 0.90, "species_quirk": 0.80, "aperture_iris": 0.10}, "hold_s": 0.90, "priority": 45},
+	"class_up": {"shapes": {"cheer_grin": 0.85, "species_quirk": 0.75, "aperture_iris": 0.15}, "hold_s": 0.65, "priority": 50},
+	"heft_class_changed": {"shapes": {"cheer_grin": 0.85, "species_quirk": 0.75, "aperture_iris": 0.15}, "hold_s": 0.65, "priority": 50},
+	"ult_ready": {"shapes": {"cheer_grin": 0.70, "species_quirk": 0.65, "aperture_iris": 0.25}, "hold_s": 0.50, "priority": 28},
+	"ultimate_ready": {"shapes": {"cheer_grin": 0.70, "species_quirk": 0.65, "aperture_iris": 0.25}, "hold_s": 0.50, "priority": 28},
+	"wince": {"shapes": {"wince_squint": 1.0, "aperture_iris": 0.80}, "hold_s": 0.42, "priority": 60},
+	"player_hit": {"shapes": {"wince_squint": 1.0, "aperture_iris": 0.85}, "hold_s": 0.45, "priority": 60},
+	"missed_drop": {"shapes": {"wince_squint": 0.90, "aperture_iris": 0.65}, "hold_s": 0.38, "priority": 40},
+	"brace": {"shapes": {"brace_grimace": 0.95, "species_quirk": 0.20, "aperture_iris": 0.55}, "hold_s": 0.48, "priority": 35},
+	"harpoon_bit": {"shapes": {"brace_grimace": 0.95, "species_quirk": 0.20, "aperture_iris": 0.55}, "hold_s": 0.48, "priority": 35},
+	"drop_land": {"shapes": {"brace_grimace": 0.75, "species_quirk": 0.25, "aperture_iris": 0.45}, "hold_s": 0.42, "priority": 30},
+	"drop_landed": {"shapes": {"brace_grimace": 0.75, "species_quirk": 0.25, "aperture_iris": 0.45}, "hold_s": 0.42, "priority": 30},
+	"smash": {"shapes": {"brace_grimace": 0.90, "shout_open": 0.25, "aperture_iris": 0.60}, "hold_s": 0.45, "priority": 36},
+	"slammed": {"shapes": {"brace_grimace": 0.90, "shout_open": 0.25, "aperture_iris": 0.60}, "hold_s": 0.45, "priority": 36},
+	"strike_deflected": {"shapes": {"brace_grimace": 0.75, "wince_squint": 0.25, "aperture_iris": 0.65}, "hold_s": 0.30, "priority": 34},
+	"heave": {"shapes": {"shout_open": 0.95, "brace_grimace": 0.25, "species_quirk": 0.35, "aperture_iris": 0.40}, "hold_s": 0.45, "priority": 50},
+	"harpoon_smashed": {"shapes": {"shout_open": 0.95, "brace_grimace": 0.25, "species_quirk": 0.35, "aperture_iris": 0.40}, "hold_s": 0.45, "priority": 50},
+	"cast_special": {"shapes": {"shout_open": 0.70, "species_quirk": 0.45, "aperture_iris": 0.35}, "hold_s": 0.38, "priority": 30},
+	"slot_cast": {"shapes": {"shout_open": 0.70, "species_quirk": 0.45, "aperture_iris": 0.35}, "hold_s": 0.38, "priority": 30},
+	"cast_line": {"shapes": {"brace_grimace": 0.65, "shout_open": 0.35, "species_quirk": 0.40, "aperture_iris": 0.50}, "hold_s": 0.36, "priority": 32},
+	"line_skill_fired": {"shapes": {"brace_grimace": 0.65, "shout_open": 0.35, "species_quirk": 0.40, "aperture_iris": 0.50}, "hold_s": 0.36, "priority": 32},
+	"shot_fired": {"shapes": {"brace_grimace": 0.35, "aperture_iris": 0.30}, "hold_s": 0.16, "priority": 16},
+	"ult_windup": {"shapes": {"brace_grimace": 0.80, "shout_open": 0.45, "species_quirk": 0.40, "aperture_iris": 0.70}, "hold_s": 0.45, "priority": 70},
+	"ultimate_started": {"shapes": {"brace_grimace": 0.80, "shout_open": 0.45, "species_quirk": 0.40, "aperture_iris": 0.70}, "hold_s": 0.45, "priority": 70},
+	"ult_strike": {"shapes": {"shout_open": 1.0, "species_quirk": 0.70, "aperture_iris": 0.20}, "hold_s": 0.55, "priority": 68},
+	"ultimate_peak": {"shapes": {"shout_open": 1.0, "species_quirk": 0.70, "aperture_iris": 0.20}, "hold_s": 0.55, "priority": 68},
+	"ult_ride_loop": {"shapes": {"shout_open": 0.50, "cheer_grin": 0.45, "species_quirk": 0.55, "aperture_iris": 0.25}, "hold_s": 0.50, "priority": 64},
+	"ult_recover": {"shapes": {"brace_grimace": 0.45, "blink": 0.30, "aperture_iris": 0.40}, "hold_s": 0.40, "priority": 69},
+	"ultimate_landed": {"shapes": {"brace_grimace": 0.45, "blink": 0.30, "aperture_iris": 0.40}, "hold_s": 0.40, "priority": 69},
+	"ultimate_cancelled": {"shapes": {"wince_squint": 0.55, "blink": 0.35, "aperture_iris": 0.55}, "hold_s": 0.42, "priority": 72},
+	"phew": {"shapes": {"blink": 0.55, "cheer_grin": 0.35, "species_quirk": 0.25}, "hold_s": 0.45, "priority": 20},
+	"near_miss": {"shapes": {"blink": 0.55, "cheer_grin": 0.35, "species_quirk": 0.25}, "hold_s": 0.45, "priority": 20},
+	"hold_broken": {"shapes": {"blink": 0.50, "cheer_grin": 0.30}, "hold_s": 0.40, "priority": 20},
+	"slump": {"shapes": {"blink": 0.85, "wince_squint": 0.35, "aperture_iris": 0.90}, "hold_s": 1.00, "priority": 100},
+	"player_died": {"shapes": {"blink": 0.85, "wince_squint": 0.35, "aperture_iris": 0.90}, "hold_s": 1.00, "priority": 100},
+}
+
+const DRIVER_META := &"pilot_reactions_driver"
+
+var _pilot_ref: WeakRef = null
+var _pilot_class := ""
+var _weights := {}
+var _manual_weights := {}
+var _active_event := ""
+var _active_priority := -1
+var _active_left_s := 0.0
+var _active_targets := {}
+var _blink_timer := 0.0
+var _quirk_phase := 0.0
+var _substep_accum := 0.0
+var _reduced_motion := false
+
+
+static func expression_for(event_or_clip: String) -> Dictionary:
+	return EXPRESSION_PROFILES.get(event_or_clip, {})
+
+
+static func collect_morph_meshes(pilot: Node) -> Array[MeshInstance3D]:
+	var out: Array[MeshInstance3D] = []
+	if pilot == null or not is_instance_valid(pilot):
+		return out
+	if pilot is MeshInstance3D:
+		var self_mi := pilot as MeshInstance3D
+		if self_mi.mesh is ArrayMesh and (self_mi.mesh as ArrayMesh).get_blend_shape_count() > 0:
+			out.append(self_mi)
+	for child in pilot.find_children("*", "MeshInstance3D", true, false):
+		var mi := child as MeshInstance3D
+		if mi != null and mi.mesh is ArrayMesh and (mi.mesh as ArrayMesh).get_blend_shape_count() > 0:
+			out.append(mi)
+	return out
+
+
+static func available_morph_keys(pilot: Node) -> Array[StringName]:
+	var keys: Array[StringName] = []
+	var seen := {}
+	for mi in collect_morph_meshes(pilot):
+		for i in mi.mesh.get_blend_shape_count():
+			var sn := StringName(mi.mesh.get_blend_shape_name(i))
+			if not seen.has(sn):
+				seen[sn] = true
+				keys.append(sn)
+	return keys
+
+
+static func has_morph_key(pilot: Node, key: StringName) -> bool:
+	for mi in collect_morph_meshes(pilot):
+		if mi.find_blend_shape_by_name(key) >= 0:
+			return true
+	return false
+
+
+static func apply_morph_weights(pilot: Node, weights: Dictionary) -> int:
+	var meshes := collect_morph_meshes(pilot)
+	if meshes.is_empty() or weights.is_empty():
+		return 0
+	var applied := 0
+	for mi in meshes:
+		for key in weights:
+			var idx := mi.find_blend_shape_by_name(StringName(key))
+			if idx >= 0:
+				mi.set_blend_shape_value(idx, clampf(float(weights[key]), 0.0, 1.0))
+				applied += 1
+	return applied
+
+
+static func clear_morphs(pilot: Node) -> void:
+	for mi in collect_morph_meshes(pilot):
+		for i in mi.mesh.get_blend_shape_count():
+			mi.set_blend_shape_value(i, 0.0)
+
+
+static func driver_of(pilot: Node):
+	if pilot == null or not is_instance_valid(pilot) or not pilot.has_meta(DRIVER_META):
+		return null
+	return pilot.get_meta(DRIVER_META)
+
+
+static func driver_for(pilot: Node, class_id := ""):
+	if pilot == null or not is_instance_valid(pilot):
+		return null
+	var drv = driver_of(pilot)
+	if drv == null:
+		drv = new()
+		pilot.set_meta(DRIVER_META, drv)
+	drv.bind(pilot, class_id)
+	return drv
+
+
+static func drive_reaction(pilot: Node, event_or_clip: String, class_id := "") -> bool:
+	var drv = driver_for(pilot, class_id)
+	return drv.trigger(event_or_clip) if drv != null else false
+
+
+static func step_driver(pilot: Node, delta: float) -> Dictionary:
+	var drv = driver_of(pilot)
+	if drv == null:
+		return {}
+	return drv.step(delta)
+
+
+static func reset_driver(pilot: Node) -> void:
+	if pilot == null or not is_instance_valid(pilot):
+		return
+	var drv = driver_of(pilot)
+	if drv != null:
+		drv.reset()
+		pilot.remove_meta(DRIVER_META)
+	else:
+		clear_morphs(pilot)
+
+
+static func _reset() -> void:
+	pass
+
+
+func bind(pilot: Node, class_id := "") -> void:
+	var current: Node = _pilot_ref.get_ref() if _pilot_ref != null else null
+	if current != pilot:
+		_pilot_ref = weakref(pilot) if pilot != null and is_instance_valid(pilot) else null
+		reset()
+	if class_id != "":
+		_pilot_class = class_id
+
+
+func set_reduced_motion(enabled: bool) -> void:
+	_reduced_motion = enabled
+
+
+func set_manual_weight(shape_name: StringName, weight: float) -> void:
+	_manual_weights[String(shape_name)] = clampf(weight, 0.0, 1.0)
+
+
+func clear_manual_weights() -> void:
+	_manual_weights.clear()
+
+
+func trigger(event_or_clip: String, duration_s: float = -1.0, priority_override: int = -1) -> bool:
+	var prof := expression_for(event_or_clip)
+	if prof.is_empty():
+		return false
+	var prio := priority_override if priority_override >= 0 else int(prof.get("priority", 10))
+	if _active_left_s > 0.0 and prio < _active_priority:
+		return false
+	_active_event = event_or_clip
+	_active_priority = prio
+	_active_left_s = duration_s if duration_s > 0.0 else float(prof.get("hold_s", 0.4))
+	_active_targets = (prof.get("shapes", {}) as Dictionary).duplicate()
+	return true
+
+
+func step(delta: float) -> Dictionary:
+	var dt := clampf(delta, 0.0, 0.1)
+	if dt > 0.0:
+		_substep_accum += dt
+		while _substep_accum >= MORPH_SUBSTEP - 1e-6:
+			_substep_accum = maxf(_substep_accum - MORPH_SUBSTEP, 0.0)
+			_step_fixed(MORPH_SUBSTEP)
+	var pilot := _pilot_node()
+	if pilot != null:
+		apply_morph_weights(pilot, _weights)
+	return _weights.duplicate()
+
+
+func current_weights() -> Dictionary:
+	return _weights.duplicate()
+
+
+func active_event() -> String:
+	return _active_event if _active_left_s > 0.0 else ""
+
+
+func reset() -> void:
+	_weights.clear()
+	for k in STANDARD_MORPHS:
+		_weights[String(k)] = 0.0
+	_manual_weights.clear()
+	_active_event = ""
+	_active_priority = -1
+	_active_left_s = 0.0
+	_active_targets.clear()
+	_blink_timer = 0.0
+	_quirk_phase = 0.0
+	_substep_accum = 0.0
+	var pilot := _pilot_node()
+	if pilot != null:
+		clear_morphs(pilot)
+
+
+func _pilot_node() -> Node:
+	if _pilot_ref == null:
+		return null
+	var node = _pilot_ref.get_ref()
+	return node if node != null and is_instance_valid(node) else null
+
+
+func _step_fixed(h: float) -> void:
+	if _active_left_s > 0.0:
+		_active_left_s = maxf(_active_left_s - h, 0.0)
+		if _active_left_s <= 0.0:
+			_active_event = ""
+			_active_priority = -1
+			_active_targets.clear()
+
+	var blink_target := 0.0
+	if not _reduced_motion:
+		_blink_timer = fmod(_blink_timer + h, BLINK_INTERVAL_S)
+		_quirk_phase = fmod(_quirk_phase + h * TAU * 0.35, TAU)
+		if _blink_timer < BLINK_CLOSE_S:
+			blink_target = _blink_timer / BLINK_CLOSE_S
+		elif _blink_timer < BLINK_CLOSE_S + BLINK_HOLD_S:
+			blink_target = 1.0
+		elif _blink_timer < BLINK_TOTAL_S:
+			blink_target = 1.0 - (_blink_timer - BLINK_CLOSE_S - BLINK_HOLD_S) / BLINK_OPEN_S
+
+	var quirk_idle := 0.0 if _reduced_motion else maxf(0.0, sin(_quirk_phase)) * 0.14
+	var has_iris := has_morph_key(_pilot_node(), MORPH_APERTURE)
+	var aperture_idle := 0.08 if (has_iris and not _reduced_motion and _blink_timer < BLINK_TOTAL_S) else 0.0
+
+	var targets := {}
+	for k in STANDARD_MORPHS:
+		var ks := String(k)
+		var v := 0.0
+		if _active_left_s > 0.0 and _active_targets.has(ks):
+			v = float(_active_targets[ks])
+		if ks == String(MORPH_BLINK):
+			v = maxf(v, blink_target)
+		elif ks == String(MORPH_QUIRK):
+			v = maxf(v, quirk_idle)
+		elif ks == String(MORPH_APERTURE):
+			v = maxf(v, aperture_idle)
+		if _manual_weights.has(ks):
+			v = float(_manual_weights[ks])
+		targets[ks] = clampf(v, 0.0, 1.0)
+
+	var attack_k := 1.0 - exp(-28.0 * h)
+	var release_k := 1.0 - exp(-14.0 * h)
+	for k in STANDARD_MORPHS:
+		var ks := String(k)
+		var cur := float(_weights.get(ks, 0.0))
+		var tgt := float(targets[ks])
+		var blend_k := attack_k if tgt > cur else release_k
+		var next := lerpf(cur, tgt, blend_k)
+		if absf(next - tgt) < 0.0005:
+			next = tgt
+		_weights[ks] = clampf(next, 0.0, 1.0)

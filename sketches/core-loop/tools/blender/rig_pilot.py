@@ -26,6 +26,153 @@ import shell_base as sb
 POLISH = {"detail": 1, "bevel": .003}
 SOFT_MAX_TRIS = 200
 HARD_PRIMITIVES = ("ring", "box", "beam")
+RIGID_BONES = frozenset({"goggles", "tool.R", "curl.L", "curl.R"})
+SMOOTH_NEIGHBORS = {
+    "pelvis": ("spine_01", "tail.01"),
+    "spine_01": ("pelvis", "spine_02"),
+    "spine_02": ("spine_01", "neck", "shoulder.L", "shoulder.R"),
+    "neck": ("spine_02", "head"),
+    "head": ("neck", "snout", "jaw", "ear.L", "ear.R", "crest"),
+    "snout": ("head",),
+    "jaw": ("head",),
+    "ear.L": ("head",),
+    "ear.R": ("head",),
+    "crest": ("head",),
+    "tail.01": ("pelvis", "tail.02"),
+    "tail.02": ("tail.01",),
+    "shoulder.L": ("spine_02", "upper_arm.L"),
+    "upper_arm.L": ("shoulder.L", "lower_arm.L"),
+    "lower_arm.L": ("upper_arm.L", "hand.L"),
+    "hand.L": ("lower_arm.L",),
+    "shoulder.R": ("spine_02", "upper_arm.R"),
+    "upper_arm.R": ("shoulder.R", "lower_arm.R"),
+    "lower_arm.R": ("upper_arm.R", "hand.R"),
+    "hand.R": ("lower_arm.R",),
+}
+
+
+def normalize_vertex_weights(mesh_obj, max_influences=4, min_weight=1e-4):
+    """Clamp influences to `max_influences`, drop tiny weights, and normalize each vertex to sum == 1.0."""
+    vgs = list(mesh_obj.vertex_groups)
+    vg_by_idx = {vg.index: vg for vg in vgs}
+    for v in mesh_obj.data.vertices:
+        pairs = [(g.group, float(g.weight)) for g in v.groups if g.weight > min_weight]
+        if not pairs:
+            continue
+        pairs.sort(key=lambda item: item[1], reverse=True)
+        pairs = pairs[:max_influences]
+        total = sum(w for _, w in pairs)
+        if total <= 1e-8:
+            continue
+        normed = {gid: w / total for gid, w in pairs}
+        for g in list(v.groups):
+            if g.group not in normed:
+                vg_by_idx[g.group].remove([v.index])
+        for gid, w in normed.items():
+            vg_by_idx[gid].add([v.index], w, "REPLACE")
+
+
+def blend_joint_weights(mesh_obj, arm_obj, primary_map, neighbors=SMOOTH_NEIGHBORS,
+                        rigid_bones=RIGID_BONES, rigid_indices=None, rigid_attr=None,
+                        blend_radius=0.075, max_influences=4, is_cannon=False):
+    """Compute smooth proximity/gradient weights across connected parent/child joints while
+    preserving 100% rigid binding on hard plates, tools, goggles, ledgers, and Cannon."""
+    rigid_set = set(rigid_indices or ())
+    rigid_bone_set = set(rigid_bones or ())
+    if rigid_attr and rigid_attr in mesh_obj.data.attributes:
+        attr_data = mesh_obj.data.attributes[rigid_attr].data
+        for i, item in enumerate(attr_data):
+            if item.value:
+                rigid_set.add(i)
+
+    bones = arm_obj.data.bones
+    vgs = {vg.name: vg for vg in mesh_obj.vertex_groups}
+    for name in bones.keys():
+        if name not in vgs:
+            vgs[name] = mesh_obj.vertex_groups.new(name=name)
+
+    def _joint_pivot(b_a, b_b):
+        bone_a, bone_b = bones[b_a], bones[b_b]
+        if bone_b.parent == bone_a:
+            return bone_b.head_local
+        if bone_a.parent == bone_b:
+            return bone_a.head_local
+        return 0.5 * (bone_a.head_local + bone_b.head_local)
+
+    for v in mesh_obj.data.vertices:
+        primary = primary_map.get(v.index)
+        if not primary or primary not in vgs:
+            continue
+
+        if is_cannon or v.index in rigid_set or primary in rigid_bone_set or primary not in neighbors:
+            for g in list(v.groups):
+                mesh_obj.vertex_groups[g.group].remove([v.index])
+            vgs[primary].add([v.index], 1.0, "REPLACE")
+            continue
+
+        weights = {primary: 1.0}
+        head_scale = 0.65 if primary in ("head", "neck", "snout", "jaw", "ear.L", "ear.R", "crest") else 1.0
+        radius = max(1e-4, blend_radius * head_scale)
+        for nb in neighbors[primary]:
+            if nb not in bones or nb in rigid_bone_set:
+                continue
+            pivot = _joint_pivot(primary, nb)
+            axis = bones[nb].head_local - bones[primary].head_local
+            seg_len = axis.length
+            if seg_len < 1e-5:
+                continue
+            axis_n = axis / seg_len
+            rel = v.co - pivot
+            radial_dist = rel.length
+            if radial_dist >= radius:
+                continue
+            # Smooth gradient across the joint boundary: peaks near 0.45 at the joint plane,
+            # keeping the primary bone >= 0.50 so island ownership stays unambiguous.
+            along = rel.dot(axis_n)
+            t_along = max(0.0, min(1.0, 0.5 + 0.5 * (along / radius)))
+            falloff = math.exp(-((radial_dist / (0.55 * radius)) ** 2))
+            w_nb = 0.45 * falloff * (0.35 + 0.65 * t_along)
+            if w_nb > 0.02:
+                weights[nb] = weights.get(nb, 0.0) + w_nb
+
+        # Keep primary dominant and normalize within max_influences.
+        nb_sum = sum(w for b, w in weights.items() if b != primary)
+        if nb_sum > 0.48:
+            scale = 0.48 / nb_sum
+            for b in list(weights):
+                if b != primary:
+                    weights[b] *= scale
+            nb_sum = 0.48
+        weights[primary] = max(0.52, 1.0 - nb_sum)
+
+        pairs = sorted(weights.items(), key=lambda kv: kv[1], reverse=True)[:max_influences]
+        total = sum(w for _, w in pairs)
+        for g in list(v.groups):
+            mesh_obj.vertex_groups[g.group].remove([v.index])
+        for bname, w in pairs:
+            if w / total > 1e-4:
+                vgs[bname].add([v.index], w / total, "REPLACE")
+
+
+def apply_smooth_skinning(mesh_obj, arm_obj, rigid_bones=RIGID_BONES, rigid_indices=None,
+                          rigid_attr=None, blend_radius=0.075, max_influences=4, is_cannon=False):
+    """Apply smooth multi-bone joint skinning on `mesh_obj` from its existing primary vertex groups."""
+    vgs = {vg.index: vg.name for vg in mesh_obj.vertex_groups}
+    primary_map = {}
+    for v in mesh_obj.data.vertices:
+        if v.groups:
+            best = max(v.groups, key=lambda g: g.weight)
+            primary_map[v.index] = vgs.get(best.group, "")
+    blend_joint_weights(
+        mesh_obj, arm_obj, primary_map,
+        rigid_bones=rigid_bones,
+        rigid_indices=rigid_indices,
+        rigid_attr=rigid_attr,
+        blend_radius=blend_radius,
+        max_influences=max_influences,
+        is_cannon=is_cannon,
+    )
+    normalize_vertex_weights(mesh_obj, max_influences=max_influences)
 
 
 def soft_toy(part, records, tags):
@@ -75,7 +222,7 @@ def bone_spec(pilot_name, records):
             ("hand." + side, (s * .32, .4, .05), "lower_arm." + side),
             ("curl." + side, (s * .32, .43, .06), "hand." + side),
         ]
-    if pilot_name != "rivet":
+    if pilot_name in ("sable", "kest"):
         def head_point(v):
             return (Vector(v)-Vector((0, .2 if pilot_name=="kest" else 0, 1.1)))*1.2325+Vector((0,.015,.17))
         def loc(index):
@@ -137,11 +284,11 @@ def accessories(pilot_name, arm):
     return meshes
 
 
-def build(pilot_name="rivet", out=None, polished=True):
+def build(pilot_name="rivet", out=None, polished=True, smooth_skin=False):
     global OUT
     OUT = Path(out) if out else ROOT / "artifacts/anim-pilot" / (pilot_name if pilot_name != "rivet" else "")
     common.reset()
-    common.preview_class({"rivet":"copper", "sable":"mint", "kest":"amber"}[pilot_name])
+    common.preview_class({"rivet":"copper", "sable":"mint", "kest":"amber"}.get(pilot_name, "mint"))
     if polished:
         polish.enable(**POLISH)
     env = recipe(pilot_name)
@@ -224,11 +371,16 @@ def build(pilot_name="rivet", out=None, polished=True):
 
     assert len(records) == len(tags), (len(records), len(tags), [(r[0], r[1]) for r in records])
     attr = pilot.data.attributes["rig_part"]
+    rigid_indices = set()
     for index, name in enumerate(tags):
         vg = pilot.vertex_groups.get(name) or pilot.vertex_groups.new(name=name)
         indices = [v.index for v in pilot.data.vertices if attr.data[v.index].value == index + 1]
         assert indices, (index, name)
         vg.add(indices, 1, "REPLACE")
+        if name in RIGID_BONES or records[index][1] in HARD_PRIMITIVES:
+            rigid_indices.update(indices)
+    if smooth_skin:
+        apply_smooth_skinning(pilot, arm, rigid_indices=rigid_indices, is_cannon=(pilot_name == "cannon"))
     pilot.parent = arm
     modifier = pilot.modifiers.new("Rigid primitive weights", "ARMATURE")
     modifier.object = arm

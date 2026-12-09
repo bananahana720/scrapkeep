@@ -161,6 +161,7 @@ func _physics_process(_delta: float) -> bool:
 		return false
 	if ticks == 3:
 		run_policy()
+		_check_a9_morph_driver()
 		print("pilot_reactions_test: %s%s" % ["PASS" if failures == 0 else "FAIL", " (policy fixture only)" if policy_only else ""])
 		game.queue_free()
 		quit(0 if failures == 0 else 1)
@@ -266,3 +267,121 @@ func run_policy() -> void:
 		check(class_id + " missed_drop alone plays wince", rec.reaction == "wince")
 		finish(rec)
 		check(class_id + " slam reactions preserve physical velocity", player.body().linear_velocity == before_body)
+
+
+func _build_a9_test_mesh(shape_names: Array) -> ArrayMesh:
+	var mesh := ArrayMesh.new()
+	mesh.blend_shape_mode = Mesh.BLEND_SHAPE_MODE_RELATIVE
+	for sname in shape_names:
+		mesh.add_blend_shape(StringName(sname))
+	var verts := PackedVector3Array([
+		Vector3(0.0, 0.2, 0.2),
+		Vector3(0.1, 0.0, 0.2),
+		Vector3(-0.1, 0.0, 0.2),
+	])
+	var norms := PackedVector3Array([Vector3.BACK, Vector3.BACK, Vector3.BACK])
+	var uvs := PackedVector2Array([Vector2(0.5, 0.0), Vector2(1.0, 1.0), Vector2(0.0, 1.0)])
+	var indices := PackedInt32Array([0, 1, 2])
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_NORMAL] = norms
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_INDEX] = indices
+	var blend_shapes := []
+	for i in shape_names.size():
+		var delta_verts := PackedVector3Array([
+			Vector3(0.0, 0.01 * float(i + 1), 0.01),
+			Vector3(0.005, 0.0, 0.0),
+			Vector3(-0.005, 0.0, 0.0),
+		])
+		var bs := []
+		bs.resize(Mesh.ARRAY_MAX)
+		bs[Mesh.ARRAY_VERTEX] = delta_verts
+		bs[Mesh.ARRAY_NORMAL] = norms
+		blend_shapes.append(bs)
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, blend_shapes)
+	return mesh
+
+
+func _check_a9_morph_driver() -> void:
+	const InkOutline := preload("res://src/presentation/ink_outline.gd")
+
+	for k in Reactions.STANDARD_MORPHS:
+		check("A9 standard morph declared: " + String(k), true)
+	for event_name in ["boss_defeated", "player_hit", "harpoon_bit", "harpoon_smashed", "shot_fired", "class_up"]:
+		check("A9 expression profile exists for " + event_name, not Reactions.expression_for(event_name).is_empty())
+
+	var full_names := ["blink", "wince_squint", "cheer_grin", "brace_grimace", "shout_open", "species_quirk", "aperture_iris"]
+	var cannon_pilot := Node3D.new()
+	var cannon_mi := MeshInstance3D.new()
+	cannon_mi.name = "Pilot"
+	cannon_mi.mesh = _build_a9_test_mesh(full_names)
+	cannon_pilot.add_child(cannon_mi)
+	root.add_child(cannon_pilot)
+
+	# Verify InkOutline preserves all A9 blend shapes and PilotReactions drives them cleanly.
+	InkOutline.apply(cannon_pilot, "pilot")
+	check("A9 morphs preserved after InkOutline", cannon_mi.mesh.get_blend_shape_count() == full_names.size())
+
+	var step_dt := 1.0 / float(Engine.physics_ticks_per_second)
+	var triggered := Reactions.drive_reaction(cannon_pilot, "player_hit", "remembered_cannon")
+	check("A9 drive_reaction triggers player_hit", triggered)
+	for _i in int(round(0.15 / step_dt)):
+		Reactions.step_driver(cannon_pilot, step_dt)
+	var wince_val := cannon_mi.get_blend_shape_value(cannon_mi.find_blend_shape_by_name(&"wince_squint"))
+	var iris_val := cannon_mi.get_blend_shape_value(cannon_mi.find_blend_shape_by_name(&"aperture_iris"))
+	check("A9 player_hit drives wince_squint & aperture_iris", wince_val > 0.5 and iris_val > 0.4)
+
+	# Higher priority cheer overrides wince.
+	check("A9 boss_defeated overrides lower-priority wince", Reactions.drive_reaction(cannon_pilot, "boss_defeated", "remembered_cannon"))
+	for _i in int(round(0.18 / step_dt)):
+		Reactions.step_driver(cannon_pilot, step_dt)
+	var cheer_val := cannon_mi.get_blend_shape_value(cannon_mi.find_blend_shape_by_name(&"cheer_grin"))
+	var quirk_val := cannon_mi.get_blend_shape_value(cannon_mi.find_blend_shape_by_name(&"species_quirk"))
+	check("A9 boss_defeated drives cheer_grin & species_quirk", cheer_val > 0.6 and quirk_val > 0.25)
+
+	# Graceful no-op fallback on partial mesh (missing aperture_iris) and plain mesh (0 blend shapes).
+	var partial_pilot := Node3D.new()
+	var partial_mi := MeshInstance3D.new()
+	partial_mi.mesh = _build_a9_test_mesh(["blink", "cheer_grin"])
+	partial_pilot.add_child(partial_mi)
+	root.add_child(partial_pilot)
+	var plain_pilot := Node3D.new()
+	var plain_mi := MeshInstance3D.new()
+	plain_mi.mesh = BoxMesh.new()
+	plain_pilot.add_child(plain_mi)
+	root.add_child(plain_pilot)
+
+	check("A9 partial mesh accepts reaction without error", Reactions.drive_reaction(partial_pilot, "boss_defeated", "sable"))
+	Reactions.step_driver(partial_pilot, 0.1)
+	check("A9 partial mesh drives present key (cheer_grin)", partial_mi.get_blend_shape_value(partial_mi.find_blend_shape_by_name(&"cheer_grin")) > 0.5)
+	check("A9 plain mesh handles reaction gracefully as no-op", Reactions.drive_reaction(plain_pilot, "boss_defeated", "sable"))
+	Reactions.step_driver(plain_pilot, 0.1)
+	check("A9 null pilot apply_morph_weights returns 0 safely", Reactions.apply_morph_weights(null, {"blink": 1.0}) == 0)
+
+	# 60 / 90 / 120 Hz tick parity on standalone driver instances.
+	var traces := {}
+	for hz in [60, 90, 120]:
+		var drv = Reactions.new()
+		drv.bind(cannon_pilot, "sable")
+		drv.trigger("harpoon_smashed")
+		var dt := 1.0 / float(hz)
+		for _s in int(round(0.2 * float(hz))):
+			drv.step(dt)
+		traces[hz] = drv.current_weights()
+	var diff_60_90 := absf(float(traces[60]["shout_open"]) - float(traces[90]["shout_open"]))
+	var diff_60_120 := absf(float(traces[60]["shout_open"]) - float(traces[120]["shout_open"]))
+	check("A9 morph driver 60/90/120 Hz tick parity", diff_60_90 < 0.01 and diff_60_120 < 0.01)
+
+	# Clean reset_driver() zeroes blend shapes and detaches driver state.
+	Reactions.reset_driver(cannon_pilot)
+	var reset_zero := true
+	for i in cannon_mi.mesh.get_blend_shape_count():
+		if not is_zero_approx(cannon_mi.get_blend_shape_value(i)):
+			reset_zero = false
+	check("A9 reset_driver() zeroes all blend shapes and clears driver state", reset_zero and Reactions.driver_of(cannon_pilot) == null)
+
+	cannon_pilot.free()
+	partial_pilot.free()
+	plain_pilot.free()

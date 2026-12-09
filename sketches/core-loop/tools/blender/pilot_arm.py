@@ -82,9 +82,47 @@ def solver(pilot):
     import anim_rivet_drop
     import pilot_tally
     import pilot_cannon
-    return {'rivet': anim_rivet_drop.solve_arm, 'sable': anim_rivet_drop.solve_arm,
-            'kest': anim_rivet_drop.solve_arm, 'tarn': anim_rivet_drop.solve_arm,
-            'tally': pilot_tally.solve_tally_arm, 'cannon': pilot_cannon.shared.solve_arm}[pilot]
+    return {
+        'rivet': anim_rivet_drop.solve_arm,
+        'sable': anim_rivet_drop.solve_arm,
+        'kest': anim_rivet_drop.solve_arm,
+        'tarn': anim_rivet_drop.solve_arm,
+        'patch': anim_rivet_drop.solve_arm,
+        'tally': pilot_tally.solve_tally_arm,
+        'cannon': pilot_cannon.shared.solve_arm,
+    }[pilot]
+
+
+def smooth_arm_weights(mesh_obj, arm_obj, side=None, blend_radius=0.065, is_cannon=False):
+    """Smooth multi-bone joint skinning helper for pilot arm/shoulder chains while keeping
+    tool/claw/goggle hardware rigid and Cannon cast-ceramic joints single-bone."""
+    import rig_pilot
+    if side in ('L', 'R'):
+        chain = (
+            f'spine_02', f'shoulder.{side}', f'upper_arm.{side}',
+            f'lower_arm.{side}', f'hand.{side}',
+        )
+        neighbors = {
+            b: tuple(n for n in (chain[i - 1] if i > 0 else None, chain[i + 1] if i + 1 < len(chain) else None) if n)
+            for i, b in enumerate(chain)
+        }
+        vgs = {vg.index: vg.name for vg in mesh_obj.vertex_groups}
+        primary_map = {}
+        for v in mesh_obj.data.vertices:
+            if v.groups:
+                best = max(v.groups, key=lambda g: g.weight)
+                bname = vgs.get(best.group, '')
+                if bname in neighbors:
+                    primary_map[v.index] = bname
+        rig_pilot.blend_joint_weights(
+            mesh_obj, arm_obj, primary_map,
+            neighbors=neighbors,
+            blend_radius=blend_radius,
+            is_cannon=is_cannon,
+        )
+        rig_pilot.normalize_vertex_weights(mesh_obj)
+        return
+    rig_pilot.apply_smooth_skinning(mesh_obj, arm_obj, blend_radius=blend_radius, is_cannon=is_cannon)
 
 
 def solve(pilot, arm, side, at, wrist=None):
