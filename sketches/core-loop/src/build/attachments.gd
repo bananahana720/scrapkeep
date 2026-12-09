@@ -104,3 +104,46 @@ static func second_mode(loadout: Dictionary) -> Dictionary:
 	if int(loadout.get("tier", 1)) < TOP_TIER:
 		return {}
 	return SECOND_MODES.get(String(loadout.get("weapon", "")), {})
+
+
+const MICRO_MUTATIONS := {
+	"bored_chamber": {"id": "bore_crack", "maker": "fleet_surplus", "hook": "trigger_bus", "trigger": "on_hit",
+		"text": "Clean bores carry punch straight through thin plating.",
+		"story": "Fleet gunners ream the liner wide before every night patrol."},
+	"light_carrier": {"id": "carrier_snap", "maker": "highdraft_roosts", "hook": "trigger_bus", "trigger": "on_hit",
+		"text": "Skeletonized slides snap bolts cleanly on short hops.",
+		"story": "Highdraft machinists drill half the carrier weight away."},
+	"rail_extension": {"id": "rail_streak", "maker": "mind_glass", "hook": "element_field", "element": "arc",
+		"text": "Long rails draw a faint arc spark along full-range hits.",
+		"story": "Mind Glass copper rails clamped straight past the muzzle."},
+	"wide_choke": {"id": "choke_sweep", "maker": "spillway_works", "hook": "element_field", "element": "frost",
+		"text": "Flared muzzles scatter chill droplets across broad strikes.",
+		"story": "Spillway nozzle bells hammered open for dock-gate sweeps."},
+	"tight_choke": {"id": "choke_pin", "maker": "redjaw", "hook": "trigger_bus", "trigger": "on_hit",
+		"text": "Pinched cones pack extra stagger onto centered hits.",
+		"story": "Redjaw crimps steel collars down to thread tight vents."},
+	"slug_weight": {"id": "slug_thud", "maker": "fleet_surplus", "hook": "trigger_bus", "trigger": "on_smash",
+		"text": "Weighted breeches jolt armored frames back on close hits.",
+		"story": "Fleet bar stock welded right onto the receiver block."},
+	"cooling_jacket": {"id": "jacket_bleed", "maker": "spillway_works", "hook": "element_field", "element": "heat",
+		"text": "Slotted shrouds bleed excess barrel warmth forward.",
+		"story": "Spillway brine sleeves wrapped loose around hot barrels."},
+	"arc_spool": {"id": "spool_jump", "maker": "mind_glass", "hook": "element_field", "element": "arc",
+		"text": "Extra copper turns push chain arcs across wider gaps.",
+		"story": "Mind Glass spool wire drawn finer than shipyard thread."},
+	"fuse_trimmer": {"id": "trimmer_pop", "maker": "redjaw", "hook": "trigger_bus", "trigger": "on_hit",
+		"text": "Clipped fuses snap charges loose with a steeper arc.",
+		"story": "Redjaw blasters snip every lead to the exact second."},
+}
+
+
+static func micro_of(id: String) -> Dictionary:
+	return (MICRO_MUTATIONS[id] as Dictionary).duplicate(true) if MICRO_MUTATIONS.has(id) else {}
+
+
+static func story_of(id: String) -> String:
+	return String(MICRO_MUTATIONS.get(id, {}).get("story", ""))
+
+
+static func maker_of(id: String) -> String:
+	return String(MICRO_MUTATIONS.get(id, {}).get("maker", ""))

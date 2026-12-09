@@ -1,14 +1,29 @@
 extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
+const WordBudget := preload("res://src/core/word_budget.gd")
 
 
 const DEFAULT_LIMIT := 4
 const DEFAULT_RAIL_MIN_S := 3.0
+const SHORT_FLASH_MIN_S := 0.25
+const SHORT_FLASH_MAX_S := 1.5
 const KIND_TIMER := "timer"
 const KIND_COUNT := "count"
 const EPSILON := 0.000001
 const DEFAULT_TONE := Palette.SAND
+const DEFAULT_SHAPE := "diamond"
+const SHAPE_CYCLE := ["diamond", "hex", "triangle", "ring"]
+const ICON_SHAPES := {
+	"el_arc": "spark",
+	"el_frost": "hex",
+	"el_heat": "triangle",
+	"cat_damage": "diamond",
+	"cat_defense": "shield",
+	"cat_mobility": "chevron",
+	"cat_charge": "ring",
+	"cat_utility": "square",
+}
 
 static var default_rail_min_s := DEFAULT_RAIL_MIN_S
 
@@ -16,6 +31,7 @@ signal buff_changed
 signal buff_expired(id: String)
 
 var _entries := {}
+var _flashes: Array[Dictionary] = []
 var _seq := 0
 var _events: Node = null
 
@@ -73,7 +89,10 @@ func post(id: String, spec: Dictionary) -> void:
 	var icon := String(spec.get("icon", existing.get("icon", "")))
 	var raw_tone = spec.get("tone", existing.get("tone", DEFAULT_TONE))
 	var tone: Color = raw_tone if raw_tone is Color else DEFAULT_TONE
-	var rail_min_s := maxf(0.0, float(spec.get("rail_min_s", existing.get("rail_min_s", default_rail_min_s))))
+	var shape := String(spec.get("shape", existing.get("shape", _shape_for(icon, id))))
+	var flash := bool(spec.get("flash", false))
+	var default_min := minf(SHORT_FLASH_MIN_S, duration_s) if flash and duration_s > EPSILON else default_rail_min_s
+	var rail_min_s := maxf(0.0, float(spec.get("rail_min_s", existing.get("rail_min_s", default_min))))
 	var order: int = int(existing.get("order", 0))
 	if existing.is_empty():
 		_seq += 1
@@ -82,6 +101,7 @@ func post(id: String, spec: Dictionary) -> void:
 		"id": id,
 		"icon": icon,
 		"tone": tone,
+		"shape": shape,
 		"kind": kind,
 		"left_s": left_s,
 		"duration_s": duration_s,
@@ -94,8 +114,46 @@ func post(id: String, spec: Dictionary) -> void:
 	if becomes_visible:
 		_evict_if_full(id, DEFAULT_LIMIT)
 	_entries[id] = entry
+	if kind == KIND_TIMER and duration_s > EPSILON and (flash or duration_s < DEFAULT_RAIL_MIN_S):
+		var flash_life := clampf(duration_s, SHORT_FLASH_MIN_S, SHORT_FLASH_MAX_S)
+		_record_flash({
+			"id": id,
+			"icon": icon,
+			"tone": tone,
+			"shape": shape,
+			"label": String(spec.get("label", "")),
+			"left_s": flash_life,
+			"duration_s": flash_life,
+			"frac": 1.0,
+			"font_px": maxi(WordBudget.CAPTION_MIN_PX, int(spec.get("font_px", WordBudget.CAPTION_MIN_PX))),
+		})
 	if _visible_snapshot() != before:
 		buff_changed.emit()
+
+
+func post_short_flash(id: String, icon := "", tone := DEFAULT_TONE, duration_s := 1.2, shape := "", label := "", pin_to_rail := true) -> void:
+	var life := maxf(SHORT_FLASH_MIN_S, duration_s)
+	var spec := {
+		"id": id,
+		"icon": icon,
+		"tone": tone,
+		"shape": shape if shape != "" else _shape_for(icon, id),
+		"kind": KIND_TIMER,
+		"duration_s": life,
+		"left_s": life,
+		"flash": true,
+		"label": label,
+	}
+	if pin_to_rail:
+		spec["rail_min_s"] = SHORT_FLASH_MIN_S
+	post(id, spec)
+
+
+func short_flashes() -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for f in _flashes:
+		out.append(f.duplicate())
+	return out
 
 
 func clear_id(id: String) -> void:
@@ -108,17 +166,29 @@ func clear_id(id: String) -> void:
 
 
 func clear() -> void:
-	if _entries.is_empty():
+	if _entries.is_empty() and _flashes.is_empty():
 		return
 	var before := _visible_snapshot()
 	_entries.clear()
+	_flashes.clear()
 	_seq = 0
 	if _visible_snapshot() != before:
 		buff_changed.emit()
 
 
 func step(delta: float) -> void:
-	if delta <= 0.0 or _entries.is_empty():
+	if delta <= 0.0:
+		return
+	if not _flashes.is_empty():
+		var kept: Array[Dictionary] = []
+		for f in _flashes:
+			f["left_s"] = maxf(0.0, float(f["left_s"]) - delta)
+			var dur := maxf(EPSILON, float(f["duration_s"]))
+			f["frac"] = clampf(float(f["left_s"]) / dur, 0.0, 1.0)
+			if float(f["left_s"]) > EPSILON:
+				kept.append(f)
+		_flashes = kept
+	if _entries.is_empty():
 		return
 	var before := _visible_snapshot()
 	var expired: Array[Dictionary] = []
@@ -220,6 +290,7 @@ static func _to_row(e: Dictionary) -> Dictionary:
 		"id": String(e["id"]),
 		"icon": String(e["icon"]),
 		"tone": e["tone"] as Color,
+		"shape": String(e.get("shape", _shape_for(String(e["icon"]), String(e["id"])))),
 		"kind": kind,
 		"left_s": left_s,
 		"duration_s": duration_s,
@@ -228,6 +299,24 @@ static func _to_row(e: Dictionary) -> Dictionary:
 		"max_stacks": max_stacks,
 		"show_digit": kind == KIND_COUNT or stacks > 1,
 	}
+
+
+func _record_flash(entry: Dictionary) -> void:
+	var id := String(entry["id"])
+	for i in _flashes.size():
+		if String(_flashes[i]["id"]) == id:
+			_flashes[i] = entry
+			return
+	_flashes.append(entry)
+
+
+static func _shape_for(icon: String, id: String) -> String:
+	if ICON_SHAPES.has(icon):
+		return String(ICON_SHAPES[icon])
+	if id == "":
+		return DEFAULT_SHAPE
+	var idx := absi(id.hash()) % SHAPE_CYCLE.size()
+	return SHAPE_CYCLE[idx]
 
 
 func _visible_snapshot() -> Array[Dictionary]:

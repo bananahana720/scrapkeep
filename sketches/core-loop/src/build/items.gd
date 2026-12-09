@@ -260,3 +260,63 @@ const GRAPPLE_MUTATION_MAP := {
 
 static func grapple_mutation_of(part_id: String) -> String:
 	return String(GRAPPLE_MUTATION_MAP.get(part_id, ""))
+
+
+const MICRO_MUTATIONS := {
+	"cap_relay": {"id": "cap_discharge", "hook": "trigger_bus", "trigger": "on_charge_release", "element": "arc",
+		"text": "Banking a special charge vents a 4.5m static spark."},
+	"vault_battery": {"id": "vault_ring", "hook": "grapple_verb", "trigger": "on_vault",
+		"text": "Vault kicks kick up a 4m knock ring at launch."},
+	"sprint_cell": {"id": "sprint_draft", "hook": "trigger_bus", "trigger": "on_speed_tier_up",
+		"text": "Spending sprint leaves a narrow slip draft behind."},
+	"cloak_flask": {"id": "mist_seam", "hook": "element_field", "trigger": "on_cloak_break", "element": "frost",
+		"text": "Leaving cloak lays a 3.5m frost patch behind you."},
+	"quick_spool": {"id": "fast_wind", "hook": "trigger_bus", "trigger": "on_speed_tier_up",
+		"text": "Top speed ticks shave 0.3s off special cooldown."},
+	"reserve_tank": {"id": "reserve_vent", "hook": "trigger_bus", "trigger": "on_charge_release",
+		"text": "Draining the last charge drops an emergency knock puff."},
+	"tracer_round": {"id": "hot_trace_round", "hook": "element_field", "trigger": "on_hit", "element": "heat",
+		"text": "Far hits sear a brief heat dot onto the floor."},
+	"light_frame": {"id": "bank_shave", "hook": "grapple_verb", "trigger": "on_rebound",
+		"text": "Sharp wall kicks trim 0.25s off boost cooldown."},
+	"glide_vane": {"id": "rime_glide", "hook": "element_field", "trigger": "on_land", "element": "frost",
+		"text": "Long glides drop a chilled ring where you touch down."},
+	"grapple_coil": {"id": "coil_sweep", "hook": "grapple_verb", "trigger": "on_smash",
+		"text": "Long tether pulls sweep loose scrap along the cord."},
+	"anchor_spring": {"id": "anchor_thump", "hook": "grapple_verb", "trigger": "on_vault",
+		"text": "Vault release plants an anchor thump at your takeoff point."},
+	"low_rider": {"id": "slope_hug", "hook": "trigger_bus", "trigger": "on_land",
+		"text": "Low roll weight turns steep landings into extra shock."},
+	"rivet_seam": {"id": "seam_patch", "hook": "trigger_bus", "trigger": "on_pickup",
+		"text": "Every fiftieth scrap piece pops a 2 HP weld spark."},
+	"crush_guard": {"id": "guard_push", "hook": "trigger_bus", "trigger": "on_damage_taken",
+		"text": "Blunted hits push nearby machines back 3m."},
+	"magnet_coil": {"id": "coil_sting", "hook": "grapple_verb", "trigger": "on_pickup", "element": "arc",
+		"text": "Fast scrap pulls crackle a tiny static pop on pickup."},
+	"fast_hands": {"id": "quick_rig", "hook": "trigger_bus", "trigger": "on_pickup",
+		"text": "Fresh pickups grant a 1.5s roll-speed flick."},
+	"cell_weapon": {"id": "weapon_spark_cell", "hook": "element_field", "trigger": "on_hit", "element": "heat",
+		"text": "First bolt from each cell leaves a brief heat scorch."},
+	"cell_movement": {"id": "movement_gust_cell", "hook": "trigger_bus", "trigger": "on_speed_tier_up",
+		"text": "Spent movement cells kick a quick tailwind burst."},
+	"cell_special": {"id": "special_arc_cell", "hook": "element_field", "trigger": "on_charge_release", "element": "arc",
+		"text": "Charged special releases ping the closest machine with arc."},
+	"cell_smash": {"id": "smash_frost_cell", "hook": "element_field", "trigger": "on_smash", "element": "frost",
+		"text": "Smash cells chill the floor ring around each impact."},
+}
+
+
+static func micro_of(part_id: String) -> Dictionary:
+	return (MICRO_MUTATIONS[part_id] as Dictionary).duplicate(true) if MICRO_MUTATIONS.has(part_id) else {}
+
+
+static func flat_item_ids() -> Array:
+	return MICRO_MUTATIONS.keys()
+
+
+static func story_of(part_id: String) -> String:
+	var row: Dictionary = TABLE.get(part_id, CELLS.get(part_id, {}))
+	var maker := String(row.get("maker", ""))
+	if maker == "":
+		return ""
+	return "Built by %s hands for heavy yard shifts." % maker.replace("_", " ").capitalize()

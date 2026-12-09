@@ -37,6 +37,13 @@ const MAKER_QUIPS := {
 }
 
 const MAKER_SLOGANS := {
+	"fleet_surplus": "Counted twice, rounded up.",
+	"spillway_works": "Aligned for frictionless compliance.",
+	"redjaw": "Bolted by hand, runs loud.",
+	"highdraft_roosts": "Rigged high, trimmed close.",
+	"waking": "Wound deep, settled in stone.",
+	"mind_glass": "Ground fine, read twice.",
+	"moss": "Unscheduled output, zero supervisor.",
 	"fleet": "Counted twice, rounded up.",
 	"keeper": "Bolted by hand, runs loud.",
 	"works": "Aligned for frictionless compliance.",
@@ -57,6 +64,16 @@ static func quip_for(words: String) -> String:
 
 static func maker_slogan(maker: String) -> String:
 	return String(MAKER_SLOGANS.get(maker.to_lower(), ""))
+
+
+static func story_line(id_or_part: String, maker := "") -> String:
+	if id_or_part != "":
+		var parts_mod = load("res://src/build/parts.gd")
+		if parts_mod != null:
+			var s := String(parts_mod.story_of(id_or_part))
+			if s != "":
+				return s
+	return maker_slogan(maker)
 
 
 func _init() -> void:

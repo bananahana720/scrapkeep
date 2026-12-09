@@ -32,10 +32,14 @@ const SPILL_SHARE := 0.75
 const SPILL_CLUSTERS := 6
 const WEAR_PER_MINUTE := 30.0
 const CLASS_HYSTERESIS := 0.05
+const CURSE_STACK_MAX := 99
+const CURSE_POWER_CAP := 0.75
+const CURSE_SOURCES := ["trade_pocket", "blood_shrine", "burden", "hotwired", "custom"]
 
 signal armor_hit(removed: float, spill: int, source: String)
 signal wear_taken(removed: float)
 signal death_saved(hp: float)
+signal curses_changed(total_stacks: int, curse_id: String)
 
 var events
 var class_def: Resource
@@ -49,6 +53,8 @@ var bonus_cores := 0
 var pocket_draw_cache := {}
 var _pocket_draw_entrance_doc := {}
 var trade_memory := TradePockets.memory()
+var curses: Dictionary = {}
+var _parts_ref = null
 var companion_salvage: Dictionary = {}
 var consumable_state: Dictionary = {}
 var scrap_ingots: Dictionary = {}
@@ -185,6 +191,7 @@ func begin(chosen_class: Resource) -> void:
 	pocket_draw_cache = {}
 	_pocket_draw_entrance_doc = {}
 	trade_memory = TradePockets.memory()
+	curses = {}
 	if run_seed_override != null:
 		run_id = "bot-%d" % int(run_seed_override)
 	else:
@@ -195,7 +202,8 @@ func begin(chosen_class: Resource) -> void:
 	start_pick = {}
 	run_tier = 0
 	event_core_grants = 0
-	load("res://src/build/parts.gd").bind_run(self)
+	_parts_ref = load("res://src/build/parts.gd")
+	_parts_ref.bind_run(self)
 	_stage_entered = false
 	var pick_class := String(chosen_class.get("id")) if chosen_class != null and chosen_class.get("id") != null else ""
 	if pick_class != "":
@@ -828,11 +836,190 @@ func record_milestone(event_id: String) -> void:
 	events.milestone_won.emit(event_id)
 
 
+func add_curse(curse_id: String, stacks := 1, source := "custom", tier := 1) -> int:
+	var key := curse_id.strip_edges()
+	if key.is_empty() or stacks <= 0:
+		return 0
+	var existing: Dictionary = curses.get(key, {}) as Dictionary
+	var prev := int(existing.get("stacks", 0))
+	var next_stacks := clampi(prev + stacks, 1, CURSE_STACK_MAX)
+	var src := source.strip_edges()
+	if src.is_empty():
+		src = String(existing.get("source", "custom"))
+	if not src in CURSE_SOURCES:
+		src = "custom"
+	var next_tier := maxi(int(existing.get("tier", 1)), maxi(1, tier))
+	curses[key] = {"stacks": next_stacks, "source": src, "tier": next_tier}
+	curses_changed.emit(curse_stacks(), key)
+	return next_stacks
+
+
+func remove_curse(curse_id: String, stacks := 1) -> int:
+	var key := curse_id.strip_edges()
+	if key.is_empty() or not curses.has(key):
+		return 0
+	if stacks <= 0:
+		curses.erase(key)
+		curses_changed.emit(curse_stacks(), key)
+		return 0
+	var entry: Dictionary = curses[key] as Dictionary
+	var next_stacks := int(entry.get("stacks", 0)) - stacks
+	if next_stacks <= 0:
+		curses.erase(key)
+		curses_changed.emit(curse_stacks(), key)
+		return 0
+	entry["stacks"] = next_stacks
+	curses[key] = entry
+	curses_changed.emit(curse_stacks(), key)
+	return next_stacks
+
+
+func clear_curses() -> void:
+	if curses.is_empty():
+		return
+	curses.clear()
+	curses_changed.emit(0, "")
+
+
+func record_blood_shrine_curse(tier := 1) -> int:
+	return add_curse("blood_shrine_pact", 1, "blood_shrine", tier)
+
+
+func _trade_memory_curse_stacks() -> int:
+	var total := 0
+	for offer in trade_memory.get("seen", []):
+		if offer.get("curse", false) and bool(trade_memory.get("decisions", {}).get(str(offer.stage), false)):
+			var stage_key := "trade_stage_%d" % int(offer.stage)
+			if curses.has(stage_key):
+				continue
+			total += maxi(1, int(offer.get("tier", 1)))
+	return total
+
+
+func curse_stacks(curse_id := "") -> int:
+	var key := curse_id.strip_edges()
+	if not key.is_empty():
+		var entry = curses.get(key)
+		if entry is Dictionary:
+			return maxi(0, int(entry.get("stacks", 0)))
+		if typeof(entry) == TYPE_INT or typeof(entry) == TYPE_FLOAT:
+			return maxi(0, int(entry))
+		return 0
+	var total := 0
+	for k in curses:
+		total += curse_stacks(String(k))
+	return total + _trade_memory_curse_stacks()
+
+
+func curse_source_stacks(source: String) -> int:
+	var total := 0
+	for k in curses:
+		var entry = curses[k]
+		if entry is Dictionary and String(entry.get("source", "")) == source:
+			total += maxi(0, int(entry.get("stacks", 0)))
+	if source == "trade_pocket":
+		total += _trade_memory_curse_stacks()
+	return total
+
+
+func curse_ids() -> Array[String]:
+	var out: Array[String] = []
+	for k in curses:
+		out.append(String(k))
+	out.sort()
+	return out
+
+
+func curses_snapshot() -> Dictionary:
+	return curses.duplicate(true)
+
+
+func burden_count() -> int:
+	var count := 0
+	for part_id in parts:
+		var pid := String(part_id)
+		if _parts_ref != null and _parts_ref.is_burden(pid):
+			count += 1
+		elif _parts_ref == null and pid in ["cracked_plating", "thin_pickings", "slack_coil"]:
+			count += 1
+	return count
+
+
 func cursed() -> bool:
-	for offer in trade_memory.seen:
-		if offer.get("curse", false) and bool(trade_memory.decisions.get(str(offer.stage), false)):
-			return true
-	return false
+	return curse_stacks() > 0
+
+
+func curse_damage_bonus() -> float:
+	var total := curse_stacks()
+	var burdens := burden_count()
+	var effective := total + burdens
+	if total <= 0 and burdens <= 0:
+		return 0.0
+	var dividend := "load_dividend" in parts or "debt_collector" in parts
+	if total <= 0 and not dividend:
+		return 0.0
+	var raw := CURSE_POWER_CAP * (float(effective) / (float(effective) + 4.0))
+	if dividend and total > 0:
+		raw = minf(CURSE_POWER_CAP, raw * 1.25)
+	return snappedf(raw, 0.001)
+
+
+func curse_payout_bonus() -> float:
+	var total := curse_stacks()
+	if total <= 0:
+		return 0.0
+	var shrine := curse_source_stacks("blood_shrine")
+	var burdens := burden_count()
+	var weight := float(total) + 0.5 * float(shrine + burdens)
+	var bonus := 0.5 * (weight / (weight + 3.0))
+	if "load_dividend" in parts:
+		bonus = minf(0.65, bonus + 0.08 * float(maxi(1, burdens)))
+	return snappedf(bonus, 0.001)
+
+
+func curse_summary() -> Dictionary:
+	var total := curse_stacks()
+	var trade_stacks := _trade_memory_curse_stacks()
+	var explicit := total - trade_stacks
+	var burdens := burden_count()
+	var shrine := curse_source_stacks("blood_shrine")
+	return {
+		"cursed": total > 0,
+		"total_stacks": total,
+		"explicit_stacks": explicit,
+		"trade_stacks": trade_stacks,
+		"burdens": burdens,
+		"blood_shrine_stacks": shrine,
+		"has_dividend": "load_dividend" in parts or "debt_collector" in parts,
+		"damage_bonus": curse_damage_bonus(),
+		"payout_bonus": curse_payout_bonus(),
+		"entries": curses_snapshot(),
+	}
+
+
+static func _sanitize_curses(raw) -> Dictionary:
+	var out := {}
+	if typeof(raw) != TYPE_DICTIONARY:
+		return out
+	for k in raw:
+		var key := String(k).strip_edges()
+		if key.is_empty():
+			continue
+		var val = raw[k]
+		if val is Dictionary:
+			var stacks := clampi(int(val.get("stacks", 0)), 0, CURSE_STACK_MAX)
+			if stacks <= 0:
+				continue
+			var src := String(val.get("source", "custom")).strip_edges()
+			if not src in CURSE_SOURCES:
+				src = "custom"
+			var tier := maxi(1, int(val.get("tier", 1)))
+			out[key] = {"stacks": stacks, "source": src, "tier": tier}
+		elif typeof(val) == TYPE_INT or typeof(val) == TYPE_FLOAT:
+			var stacks := clampi(int(val), 0, CURSE_STACK_MAX)
+			if stacks > 0:
+				out[key] = {"stacks": stacks, "source": "custom", "tier": 1}
+	return out
 
 
 func enter_stage(index: int) -> void:
@@ -860,6 +1047,7 @@ func snapshot(entry_position: Vector3, entry_velocity: Vector3, camera_yaw: floa
 	_snapshot = {
 		"stage": stage,
 		"trade_memory": trade_memory.duplicate(true),
+		"curses": curses.duplicate(true),
 		"pocket_draw_cache": pocket_draw_cache.duplicate(true),
 		"max_hp": max_hp,
 		"hp": hp,
@@ -933,6 +1121,7 @@ func restore() -> void:
 	_tier_closed = false
 	pocket_draw_cache = (_snapshot.get("pocket_draw_cache", pocket_draw_cache) as Dictionary).duplicate(true)
 	trade_memory = (_snapshot.get("trade_memory", TradePockets.memory()) as Dictionary).duplicate(true)
+	curses = _sanitize_curses(_snapshot.get("curses", {}))
 	stage = _snapshot["stage"]
 	max_hp = _snapshot["max_hp"]
 	hp = _snapshot["hp"]
@@ -965,7 +1154,8 @@ func restore() -> void:
 	start_pick = _start_pick_from(_snapshot.get("start_pick", {}))
 	run_tier = int(_snapshot.get("run_tier", 0))
 	event_core_grants = int(_snapshot.get("event_core_grants", 0))
-	load("res://src/build/parts.gd").bind_run(self)
+	_parts_ref = load("res://src/build/parts.gd")
+	_parts_ref.bind_run(self)
 	stage_time = 0.0
 	since_damage = 99.0
 	retries += 1
@@ -1018,7 +1208,7 @@ const ENTRANCE_KEYS := {
 	"entry_position": "vec3", "entry_velocity": "vec3", "camera_yaw": "num",
 	"tree_picks": "strs", "tree_allowed": "int", "retries_spent": "dict",
 }
-const ENTRANCE_OPTIONAL := {"cogs": "int", "companion": "dict", "settled": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "pocket_draw_cache": "dict", "tree_late_skipped": "bool", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "arrived_core": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "carried_core": "int", "core_seat": "str", "brew": "int", "brew_stage": "int"}
+const ENTRANCE_OPTIONAL := {"cogs": "int", "companion": "dict", "settled": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "curses": "dict", "pocket_draw_cache": "dict", "tree_late_skipped": "bool", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "arrived_core": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "carried_core": "int", "core_seat": "str", "brew": "int", "brew_stage": "int"}
 
 
 func to_entrance_doc(tree = null) -> Dictionary:
@@ -1082,6 +1272,8 @@ func to_entrance_doc(tree = null) -> Dictionary:
 	}, true)
 	if not panels.is_empty():
 		doc["panels"] = Array(panels)
+	if not curses.is_empty():
+		doc["curses"] = curses.duplicate(true)
 	if not consumables.is_empty():
 		doc["consumables"] = Array(consumables)
 	if consumable_slots > CONSUMABLE_SLOTS_DEFAULT:
@@ -1181,6 +1373,24 @@ static func validate_entrance_doc(doc) -> String:
 		var trade_error := TradePockets.validate_doc(doc.trade_memory, int(doc.stage))
 		if not trade_error.is_empty():
 			return trade_error
+	if doc.has("curses"):
+		var raw_curses: Dictionary = doc["curses"]
+		for k in raw_curses:
+			if typeof(k) != TYPE_STRING or String(k).strip_edges().is_empty():
+				return "invalid curse key"
+			var entry = raw_curses[k]
+			if entry is Dictionary:
+				if not _entrance_kind_ok(entry.get("stacks"), "int") or int(entry.get("stacks", 0)) < 1 or int(entry.get("stacks", 0)) > CURSE_STACK_MAX:
+					return "invalid curse stacks for %s" % String(k)
+				if entry.has("source") and typeof(entry["source"]) != TYPE_STRING:
+					return "invalid curse source for %s" % String(k)
+				if entry.has("tier") and (not _entrance_kind_ok(entry["tier"], "int") or int(entry["tier"]) < 1):
+					return "invalid curse tier for %s" % String(k)
+			elif _entrance_kind_ok(entry, "int"):
+				if int(entry) < 1 or int(entry) > CURSE_STACK_MAX:
+					return "invalid curse stacks for %s" % String(k)
+			else:
+				return "invalid curse entry for %s" % String(k)
 	for part_id in doc["parts"]:
 		if RunTier.is_variant_id(part_id):
 			return "part versions must share the base id"
@@ -1314,7 +1524,8 @@ func from_entrance_doc(doc) -> bool:
 	start_pick = _start_pick_from(doc.get("start_pick", {}))
 	run_tier = int(doc.get("run_tier", 0))
 	event_core_grants = int(doc.get("event_core_grants", 0))
-	load("res://src/build/parts.gd").bind_run(self)
+	_parts_ref = load("res://src/build/parts.gd")
+	_parts_ref.bind_run(self)
 	extra = {}
 	for key in doc:
 		if not ENTRANCE_KEYS.has(key) and not ENTRANCE_OPTIONAL.has(key):
@@ -1327,6 +1538,7 @@ func from_entrance_doc(doc) -> bool:
 	_stage_starts = {}
 	pocket_draw_cache = PocketDraw.from_doc(doc.pocket_draw_cache) if doc.has("pocket_draw_cache") else {}
 	trade_memory = TradePockets.from_doc(doc.trade_memory) if doc.has("trade_memory") else TradePockets.memory()
+	curses = _sanitize_curses(doc.get("curses", {}))
 	_snapshot = {}
 	snapshot(Vector3(p[0], p[1], p[2]), Vector3(v[0], v[1], v[2]), float(doc["camera_yaw"]))
 	return true

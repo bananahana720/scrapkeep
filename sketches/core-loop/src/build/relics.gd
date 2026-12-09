@@ -385,3 +385,122 @@ static func validate_alt(rows: Dictionary = ALT_ROWS) -> Array:
 			table[id] = rows[id]
 	bad.append_array(validate(table))
 	return bad
+
+
+const MICRO_MUTATIONS := {
+	"quick_fuse": {"id": "fuse_hum", "hook": "element_field", "element": "arc",
+		"text": "Fast discharge cycles leave a brief static hum around pylons.",
+		"story": "Spillway bay fuses clipped short for restless bridge shifts."},
+	"redline_spring": {"id": "redline_draft", "hook": "trigger_bus", "trigger": "on_speed_tier_up",
+		"text": "Frequent overdrive sprints shed a trailing wake of sparks.",
+		"story": "Highdraft throttle springs wound past their red paint mark."},
+	"long_fuse": {"id": "fuse_glint", "hook": "trigger_bus", "trigger": "on_charge_release",
+		"text": "Shortened det-lines flash bright along the wire as they arm.",
+		"story": "Mind Glass delay cords braided tight for narrow tunnels."},
+	"taut_cable": {"id": "cable_snap", "hook": "grapple_verb", "trigger": "on_smash",
+		"text": "Snappy claw pulls leave less slack at peak swing speed.",
+		"story": "Redjaw hawser greased with dry graphite for quick hauls."},
+	"vice_heart": {"id": "vice_bite", "hook": "grapple_verb", "trigger": "on_hit",
+		"text": "Quick clamp cycles bite deeper into staggered frames.",
+		"story": "Redjaw bench jaws pinned shut over heavy mill gear."},
+	"oiled_flywheel": {"id": "flywheel_spin", "hook": "trigger_bus", "trigger": "on_speed_tier_up",
+		"text": "Freshly oiled flywheels carry speed cleanly out of tight banks.",
+		"story": "Spillway sump oil keeps the tally wheel turning through frost."},
+	"return_spring": {"id": "spring_snap", "hook": "trigger_bus", "trigger": "on_charge_release",
+		"text": "Snappy gather plates pull loose scrap tighter on return.",
+		"story": "Mind Glass spring strips tempered for sharp return snaps."},
+	"kick_spring": {"id": "kick_thump", "hook": "trigger_bus", "trigger": "on_land",
+		"text": "Faster recoil kicks jolt nearby footing on launch.",
+		"story": "Fleet carriage springs doubled up inside the breech block."},
+	"brace_pin": {"id": "brace_ring", "hook": "trigger_bus", "trigger": "on_damage_taken",
+		"text": "Quick brace resets ring loud on every parried impact.",
+		"story": "Fleet bulkhead pins shaved smooth for one-handed drops."},
+	"spare_cell": {"id": "twin_discharge", "hook": "element_field", "element": "arc",
+		"text": "Banked discharges hum with twin arc readiness.",
+		"story": "Moss spare bank kept strapped warm under the chassis rail."},
+	"pit_coil": {"id": "pit_tether", "hook": "grapple_verb", "trigger": "on_vault",
+		"text": "Fast Bank Shots tighten the anchor line on release.",
+		"story": "Waking pit windings sealed against lock-gate spray."},
+	"hot_barrel": {"id": "barrel_sear", "hook": "element_field", "element": "heat",
+		"text": "Cycled special blasts vent stray heat off the muzzle.",
+		"story": "Redjaw jacketed barrels built to run glowing through two bays."},
+	"thin_smoke": {"id": "smoke_chill", "hook": "element_field", "element": "frost",
+		"text": "Quick smoke blinks leave cooler air behind your slip.",
+		"story": "Waking vent capsules cracked fine for silent hangar slips."},
+	"jaw_spring": {"id": "jaw_snap", "hook": "grapple_verb", "trigger": "on_smash",
+		"text": "Fast clamp springs slam targets down faster on release.",
+		"story": "Redjaw lock springs forged twice in cold canal water."},
+	"plate_hinge": {"id": "hinge_tilt", "hook": "trigger_bus", "trigger": "on_pickup",
+		"text": "Oiled plate hinges tilt wider toward scattered scrap.",
+		"story": "Waking floor hinges greased clean by yard mechanics."},
+	"brace_spring": {"id": "brace_catch", "hook": "trigger_bus", "trigger": "on_damage_taken",
+		"text": "Fast brace cycles turn corner bumps aside smoothly.",
+		"story": "Waking leaf springs fitted tight behind heavy gun shields."},
+	"tailwind_spring": {"id": "tailwind_gust", "hook": "trigger_bus", "trigger": "on_speed_tier_up",
+		"text": "Overdrive sprints kick dust ahead of every turn.",
+		"story": "Highdraft roof springs wound to ride gale drafts."},
+	"redjaw_cable": {"id": "redjaw_whip", "hook": "grapple_verb", "trigger": "on_smash",
+		"text": "Redjaw cables whip pulled targets harder into walls.",
+		"story": "Redjaw crane wire spun thick from salvaged barge hawsers."},
+	"brass_governor": {"id": "governor_hum", "hook": "trigger_bus", "trigger": "on_speed_tier_up",
+		"text": "Brass governors steady flywheel surge through rough bends.",
+		"story": "Fleet turbine weights balanced down to the last gram."},
+	"hot_breech": {"id": "breech_kick", "hook": "element_field", "element": "heat",
+		"text": "Hot breeches vent sear sparks on every recoil kick.",
+		"story": "Spillway lock breeches ported wide for fast recoil clears."},
+	"spare_spring": {"id": "twin_sprint_gust", "hook": "trigger_bus", "trigger": "on_speed_tier_up",
+		"text": "Stored overdrive charges snap a short tailwind spark on cast.",
+		"story": "Moss spare coil springs waxed dry for two-shift runs."},
+	"deep_satchel": {"id": "satchel_spark", "hook": "element_field", "element": "heat",
+		"text": "Loaded satchels leave faint powder warm spots on detonation.",
+		"story": "Moss canvas bags lined with heatproof slate foil."},
+	"spare_cable": {"id": "spare_pull_snap", "hook": "grapple_verb", "trigger": "on_smash",
+		"text": "Banked claw cables snap loose filings inward on pull.",
+		"story": "Moss yard wire coiled twice around a scarred dock drum."},
+	"spare_flywheel": {"id": "spare_wheel_spin", "hook": "trigger_bus", "trigger": "on_speed_tier_up",
+		"text": "Twin flywheels hold corner speed a beat longer after release.",
+		"story": "Moss cast-iron rim kept greased beside the main axle."},
+	"second_kick": {"id": "twin_kick_thump", "hook": "trigger_bus", "trigger": "on_land",
+		"text": "Stored recoil kicks bump nearby targets wider on drop.",
+		"story": "Fleet carriage twin-spring cut down for double breech runs."},
+	"crown_cell": {"id": "crown_arc_hum", "hook": "element_field", "element": "arc",
+		"text": "Twin discharge banks arc across wet ground when released.",
+		"story": "Mind Glass high-cap glass cell strapped above the pylon rail."},
+	"storm_crater": {"id": "storm_tether_pin", "hook": "grapple_verb", "trigger": "on_vault",
+		"text": "Banked Bank Shots charge the line tip on vault launch.",
+		"story": "Highdraft roof bank wired hot to catch squall lightning."},
+	"twin_barrel": {"id": "twin_blast_sear", "hook": "element_field", "element": "heat",
+		"text": "Stored special blasts drop a warm ring under close targets.",
+		"story": "Fleet twin-bored tube bored wide for back-to-back blasts."},
+	"twin_blink": {"id": "twin_smoke_chill", "hook": "element_field", "element": "frost",
+		"text": "Banked smoke blinks trail a cooler drift through tight corridors.",
+		"story": "Highdraft smoke canisters clipped in pairs to a brass rack."},
+	"spare_line": {"id": "spare_det_spark", "hook": "trigger_bus", "trigger": "on_charge_release",
+		"text": "Reserve detonation lines hum loud while armed.",
+		"story": "Mind Glass fused cord wound tight inside a glass sleeve."},
+	"twin_jaw": {"id": "twin_clamp_bite", "hook": "grapple_verb", "trigger": "on_hit",
+		"text": "Banked clamps jolt staggered frames harder on second bite.",
+		"story": "Redjaw twin-cam latch forged out of crane rail teeth."},
+	"second_plate": {"id": "twin_plate_pull", "hook": "trigger_bus", "trigger": "on_pickup",
+		"text": "Reserve gather plates nudge loose scrap closer between casts.",
+		"story": "Highdraft twin plate hammered flat for wind-swept docks."},
+	"twin_plate": {"id": "twin_brace_ring", "hook": "trigger_bus", "trigger": "on_damage_taken",
+		"text": "Twin brace plates push grazing hits slightly wide.",
+		"story": "Highdraft twin shield bolted high above the gun carriage."},
+}
+
+
+static func micro_of(relic_id: String) -> Dictionary:
+	var key := relic_of(relic_id) if is_relic(relic_id) else relic_id
+	return (MICRO_MUTATIONS[key] as Dictionary).duplicate(true) if MICRO_MUTATIONS.has(key) else {}
+
+
+static func story_of(relic_id: String) -> String:
+	var key := relic_of(relic_id) if is_relic(relic_id) else relic_id
+	if MICRO_MUTATIONS.has(key):
+		return String(MICRO_MUTATIONS[key].get("story", ""))
+	var r := row(key)
+	var maker := String(r.get("maker", ""))
+	if maker == "":
+		return ""
+	return "Signed %s pilot relic built for deep shifts." % maker.replace("_", " ").capitalize()

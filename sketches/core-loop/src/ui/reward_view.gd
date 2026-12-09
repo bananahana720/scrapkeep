@@ -7,6 +7,8 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
+const Parts := preload("res://src/build/parts.gd")
+const Synergies := preload("res://src/build/synergies.gd")
 
 
 const CARD := Vector2(360.0, 112.0)
@@ -185,7 +187,8 @@ func _draw_card(base: Transform2D, t: float, alpha: float) -> void:
 	if String(card.get("element_icon", "")) != "":
 		var e := String(card["element_icon"])
 		draw_texture_rect(Icons.texture(e), Rect2(own + Vector2(12.0, 10.0), Vector2(22.0, 22.0)), false, _faded(Icons.tint(e, Palette.SAND), alpha))
-	var link := String(card.get("link", ""))
+	var wire := partner_wire(card)
+	var link := String(wire.get("link", ""))
 	var text_w := CARD.x - 92.0 - (52.0 if link != "" else 16.0)
 	var name_size := UiTokens.LABEL if UiFonts.width(String(card["name"]), UiTokens.LABEL) <= text_w else UiTokens.BODY
 	_text(Vector2(92.0, 38.0), String(card["name"]), name_size, _faded(UiTokens.TEXT, alpha), text_w)
@@ -195,12 +198,100 @@ func _draw_card(base: Transform2D, t: float, alpha: float) -> void:
 	for i in lines.size():
 		_text(Vector2(92.0, (70.0 if lines.size() == 1 else 65.0) + 21.0 * i), lines[i], verb["size"], _faded(Palette.LEDGER_CREAM, alpha), text_w)
 	if link != "":
-		_draw_link(own, t, alpha, yours, tint, link == "lit")
+		_draw_link(own, t, alpha, yours, tint, link == "lit", wire)
 	_stamp(base, Vector2(CARD.x - 8.0, -8.0), String(card.get("stamp", "")), tint, alpha, stamp_scale(t, land_s, rm))
 	draw_set_transform_matrix(Transform2D.IDENTITY)
 
 
-func _draw_link(own: Vector2, t: float, alpha: float, yours: Color, tint: Color, lit: bool) -> void:
+static func partner_wire(card_data: Dictionary) -> Dictionary:
+	var existing_link := String(card_data.get("link", ""))
+	if existing_link != "":
+		return {
+			"link": existing_link,
+			"partner_icon": String(card_data.get("partner_icon", "")),
+			"shape": String(card_data.get("partner_shape", "diamond")),
+			"label": String(card_data.get("partner_label", "")),
+		}
+	var part_id := String(card_data.get("part", ""))
+	if part_id == "" or not card_data.has("held"):
+		return {"link": ""}
+	var held_raw = card_data.get("held", [])
+	var before: Array = []
+	for p in held_raw:
+		before.append(String(p))
+	var idx := before.rfind(part_id)
+	if idx >= 0:
+		before.remove_at(idx)
+	var trick := Parts.completed_by(part_id, before)
+	if trick != "":
+		var row := Synergies.row_any(trick)
+		var maker := String(row.get("maker", ""))
+		var partner := _first_maker_partner(part_id, maker, before)
+		return {
+			"link": "lit",
+			"partner_icon": Parts.icon_of(partner) if partner != "" else "",
+			"shape": "diamond",
+			"label": String(row.get("name", "")),
+		}
+	for evo in Synergies.all_evolutions_w52():
+		var pair: Array = Synergies.evolution_pair(evo)
+		if part_id in pair:
+			for other in pair:
+				if String(other) != part_id and String(other) in before:
+					return {"link": "lit", "partner_icon": Parts.icon_of(String(other)), "shape": "hex", "label": Parts.display_name(String(evo))}
+				elif String(other) != part_id:
+					return {"link": "hint", "partner_icon": Parts.icon_of(String(other)), "shape": "hex", "label": Parts.display_name(String(evo))}
+	var all_cross := Synergies.all_cross_system()
+	var part_def = Parts.def(part_id)
+	var part_tags: Array = part_def.tags if part_def != null else []
+	var part_bits: int = int(part_def.bits) if part_def != null else 0
+	for cid in all_cross:
+		var cross: Dictionary = all_cross[cid]
+		var systems: Array = cross.get("systems", [])
+		if systems.size() != 2:
+			continue
+		var sys_a := String(systems[0])
+		var sys_b := String(systems[1])
+		var match_a := Synergies.part_matches_system(sys_a, part_id, part_tags, part_bits)
+		var match_b := Synergies.part_matches_system(sys_b, part_id, part_tags, part_bits)
+		if not match_a and not match_b:
+			continue
+		var want_sys := sys_b if match_a else sys_a
+		for other_raw in before:
+			var other := String(other_raw)
+			if other == part_id:
+				continue
+			var od = Parts.def(other)
+			var otags: Array = od.tags if od != null else []
+			var obits: int = int(od.bits) if od != null else 0
+			if Synergies.part_matches_system(want_sys, other, otags, obits):
+				return {"link": "lit", "partner_icon": Parts.icon_of(other), "shape": "ring", "label": String(cross.get("name", ""))}
+	for bond_key in Parts.REDUNDANT_PAIR_BONDS:
+		var bond: Dictionary = Parts.REDUNDANT_PAIR_BONDS[bond_key]
+		var pair: Array = bond.get("pair", [])
+		if part_id in pair:
+			for other in pair:
+				if String(other) != part_id and String(other) in before:
+					return {"link": "lit", "partner_icon": Parts.icon_of(String(other)), "shape": "square", "label": String(bond.get("name", ""))}
+				elif String(other) != part_id:
+					return {"link": "hint", "partner_icon": Parts.icon_of(String(other)), "shape": "square", "label": String(bond.get("name", ""))}
+	var started := Parts.started_by(part_id, before)
+	if started != "":
+		return {"link": "hint", "partner_icon": "", "shape": "diamond", "label": String(Synergies.row_any(started).get("name", ""))}
+	return {"link": ""}
+
+
+static func _first_maker_partner(part_id: String, maker: String, before: Array) -> String:
+	if maker == "":
+		return ""
+	for other in before:
+		var oid := String(other)
+		if oid != part_id and Parts.maker_of(oid) == maker:
+			return oid
+	return ""
+
+
+func _draw_link(own: Vector2, t: float, alpha: float, yours: Color, tint: Color, lit: bool, wire := {}) -> void:
 	var rm := is_reduced_motion()
 	var partner := Vector2(CARD.x - 30.0, 74.0)
 	var path := PackedVector2Array([own + Vector2(0.0, 32.0), Vector2(own.x, CARD.y - 13.0), Vector2(partner.x, CARD.y - 13.0), partner + Vector2(0.0, 19.0)])
@@ -217,7 +308,7 @@ func _draw_link(own: Vector2, t: float, alpha: float, yours: Color, tint: Color,
 	else:
 		for i in path.size() - 1:
 			draw_dashed_line(path[i], path[i + 1], _faded(Color(Palette.SAND, 0.4), alpha), 2.0, 5.0)
-	var icon := String(card.get("partner_icon", ""))
+	var icon := String(wire.get("partner_icon", card.get("partner_icon", "")))
 	var lit_partner := lit and snap >= 1.0
 	if icon != "":
 		_socket(partner, 18.0, icon, yours if lit_partner else Palette.SAND, alpha * (1.0 if lit_partner else 0.45))
@@ -225,6 +316,11 @@ func _draw_link(own: Vector2, t: float, alpha: float, yours: Color, tint: Color,
 		draw_circle(partner, 18.0, _faded(Color(Palette.CHARCOAL.darkened(0.3), 0.95), alpha))
 		draw_arc(partner, 18.0, 0.0, TAU, 24, _faded(Color(Palette.SAND, 0.45), alpha), 2.0)
 		draw_string(UiFonts.bold(), partner + Vector2(-5.5, 7.0), "?", HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.BODY, _faded(UiTokens.quiet(), alpha))
+	var shape_name := String(wire.get("shape", ""))
+	if shape_name != "":
+		var pip := partner + Vector2(11.0, -13.0)
+		var shape_tint := _faded(yours if lit_partner else Palette.SAND, alpha * (0.95 if lit_partner else 0.55))
+		draw_texture_rect(Icons.shape(shape_name), Rect2(pip - Vector2(5.0, 5.0), Vector2(10.0, 10.0)), false, shape_tint)
 
 
 static func _partial(path: PackedVector2Array, fraction: float) -> PackedVector2Array:

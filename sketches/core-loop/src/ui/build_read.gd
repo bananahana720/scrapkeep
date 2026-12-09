@@ -8,6 +8,9 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
+const Parts := preload("res://src/build/parts.gd")
+const MakerSets := preload("res://src/build/maker_sets.gd")
+const Synergies := preload("res://src/build/synergies.gd")
 
 
 const VIEW := Vector2i(300, 240)
@@ -107,6 +110,52 @@ func refresh(run, overflow := 0, class_id := "", effective := {}) -> void:
 		var line := "No panels yet. Machines drop them."
 		lines.append(line)
 		_list.add_child(_line(line))
+	if run != null:
+		var run_parts: Array = Array(run.parts) if run.get("parts") != null else []
+		if not run_parts.is_empty():
+			var counts_m := Parts.maker_counts(run_parts)
+			for bonus_id in MakerSets.live_bonuses(counts_m):
+				var mid := MakerSets.maker_of_bonus(String(bonus_id))
+				var info: Dictionary = MakerSets.SETS.get(mid, {})
+				var mline := "Maker %s (%d pieces)" % [String(info.get("name", mid)), int(counts_m.get(mid, 0))]
+				lines.append(mline)
+				_list.add_child(_line(mline))
+			for tid in Synergies.active(counts_m) + Synergies.active_w52(counts_m):
+				var sname := String(Synergies.row_any(String(tid)).get("name", tid))
+				var sline := "Trick %s" % sname
+				lines.append(sline)
+				_list.add_child(_line(sline))
+			var cross_ids := Synergies.cross_system_active(run_parts, func(pid: String) -> Dictionary:
+				var d = Parts.def(pid)
+				return {"tags": d.tags, "bits": d.bits} if d != null else {}
+			)
+			for cid in cross_ids:
+				var crow := Synergies.cross_system_row_read(String(cid))
+				var cline := "Cross %s" % String(crow.get("name", cid))
+				lines.append(cline)
+				_list.add_child(_line(cline))
+			for evo in Synergies.all_evolutions_w52():
+				if String(evo) in run_parts and Synergies.evolved_live(String(evo), run_parts):
+					var eline := "Evolved %s" % Parts.display_name(String(evo))
+					lines.append(eline)
+					_list.add_child(_line(eline))
+			var gmuts := Parts.active_grapple_mutations(run_parts)
+			for slot in gmuts:
+				var gm: Dictionary = gmuts[slot]
+				var gline := "Tether %s" % String(gm.get("name", ""))
+				lines.append(gline)
+				_list.add_child(_line(gline))
+			for bond in Parts.active_pair_bonds(run_parts):
+				var bline := "Paired %s" % String(bond.get("name", ""))
+				lines.append(bline)
+				_list.add_child(_line(bline))
+		if run.has_method("curse_summary"):
+			var cs: Dictionary = run.curse_summary()
+			if bool(cs.get("cursed", false)) or int(cs.get("total_stacks", 0)) > 0:
+				var pct := roundi(float(cs.get("damage_bonus", 0.0)) * 100.0)
+				var curse_line := "Curses %d (+%d%% hit bonus)" % [int(cs.get("total_stacks", 0)), pct]
+				lines.append(curse_line)
+				_list.add_child(_line(curse_line))
 
 
 func wear(painter, player) -> void:

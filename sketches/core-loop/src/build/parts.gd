@@ -13,6 +13,9 @@ const Worlds := preload("res://src/core/worlds.gd")
 const EnvTags := preload("res://src/build/env_tags.gd")
 const PartResource := preload("res://src/build/part_resource.gd")
 const JuryRigSynergies := preload("res://src/build/jury_rig_synergies.gd")
+const Panels := preload("res://src/build/panels.gd")
+const Attachments := preload("res://src/build/attachments.gd")
+const Triggers := preload("res://src/build/triggers.gd")
 
 
 const BURDEN_PAYOUT_CAP := 0.75
@@ -475,6 +478,492 @@ static func all_micro_mutation_problems() -> Array:
 			found.append("%s duplicate micro-mutation id %s" % [part_id, mid])
 		seen_ids[mid] = part_id
 	return found
+
+
+const LENTICULAR_MUTATIONS := {
+	"load_dividend": {
+		"id": "curse_dividend_link", "part_id": "load_dividend", "name": "Cursed Ledger",
+		"hook": "trigger_bus", "trigger": "on_hit", "verb_tag": "curse_synergy",
+		"text": "Curse stacks count beside burdens for extra hit damage and scrap.",
+		"curse_bonus_per": 0.08, "cap": BURDEN_PAYOUT_CAP,
+	},
+	"hot_rivets": {
+		"id": "rivet_burr_shot", "part_id": "hot_rivets", "name": "Rivet Burr",
+		"hook": "trigger_bus", "trigger": "on_hit", "verb_tag": "hot_punch_spark",
+		"text": "Close rivet strikes chip +2 stagger off armored frames.",
+		"stagger": 2.0,
+	},
+	"slag_rounds": {
+		"id": "slag_sear_shot", "part_id": "slag_rounds", "name": "Slag Sear",
+		"hook": "element_field", "trigger": "on_hit", "element": "heat", "verb_tag": "slag_sear",
+		"text": "Heavy slag shells warm the hit point for follow-up blasts.",
+		"radius_m": 2.0,
+	},
+	"double_feed": {
+		"id": "twin_chute_snap", "part_id": "double_feed", "name": "Twin Chute",
+		"hook": "trigger_bus", "trigger": "on_hit", "verb_tag": "double_chute",
+		"text": "Every third volley kicks a small speed surge on impact.",
+		"every": 3, "bonus": 0.06,
+	},
+	"focus_lens": {
+		"id": "prism_mark", "part_id": "focus_lens", "name": "Prism Mark",
+		"hook": "element_field", "trigger": "on_hit", "element": "arc", "verb_tag": "prism_arc",
+		"text": "Focused bolts flick a narrow arc glint off struck plating.",
+		"reach_m": 4.0, "damage": 4.0,
+	},
+	"scrap_gravity": {
+		"id": "lode_vortex", "part_id": "scrap_gravity", "name": "Lode Vortex",
+		"hook": "grapple_verb", "trigger": "on_kill", "verb_tag": "kill_vortex",
+		"text": "Kills pull nearby filings inward in a tight scrap vortex.",
+		"radius_m": 6.0, "pull_speed": 14.0,
+	},
+	"pylon_capacitor": {
+		"id": "pylon_surge", "part_id": "pylon_capacitor", "name": "Pylon Surge",
+		"hook": "grapple_verb", "trigger": "on_vault", "element": "arc", "verb_tag": "slingshot_arc",
+		"text": "Pylon slingshots crack a 5m arc ring at landing.",
+		"radius_m": 5.0, "damage": 10.0,
+	},
+	"runner_overclock": {
+		"id": "overclock_bleed", "part_id": "runner_overclock", "name": "Overclock Bleed",
+		"hook": "trigger_bus", "trigger": "on_hit", "element": "arc", "verb_tag": "fourth_shot_sting",
+		"text": "Every fourth hit snaps an extra arc sting.",
+		"every": 4, "damage": 8.0, "reach_m": 6.0,
+	},
+	"vent_baffle": {
+		"id": "baffle_vent", "part_id": "vent_baffle", "name": "Baffle Vent",
+		"hook": "element_field", "trigger": "on_dash", "element": "heat", "verb_tag": "vent_puff",
+		"text": "Boost ignition clears frost beneath and warms the track.",
+		"radius_m": 3.5, "duration_s": 2.0,
+	},
+	"winch_pawl": {
+		"id": "pawl_bite", "part_id": "winch_pawl", "name": "Pawl Bite",
+		"hook": "grapple_verb", "trigger": "on_smash", "verb_tag": "ratchet_tug",
+		"text": "Reel impacts lock a short tug that keeps targets bunched.",
+		"pull_speed": 10.0, "duration_s": 0.8,
+	},
+	"spring_shims": {
+		"id": "shim_hop", "part_id": "spring_shims", "name": "Shim Hop",
+		"hook": "grapple_verb", "trigger": "on_land", "verb_tag": "apex_magnet",
+		"text": "Peak jumps pulse a 4m scrap draw under the hull.",
+		"radius_m": 4.0, "pull_bonus": 1.35,
+	},
+	"live_line": {
+		"id": "live_tracer", "part_id": "live_line", "name": "Live Tracer",
+		"hook": "grapple_verb", "trigger": "on_hit", "element": "arc", "verb_tag": "line_mark",
+		"text": "Line-locked targets spark +12% arc damage on first contact.",
+		"bonus": 0.12, "duration_s": 2.0,
+	},
+	"relay_convergence": {
+		"id": "ring_spark", "part_id": "relay_convergence", "name": "Ring Spark",
+		"hook": "element_field", "trigger": "on_charge_release", "element": "arc", "verb_tag": "relay_arc",
+		"text": "Full relay rings discharge an arc strip across nearby puddles.",
+		"radius_m": 5.5, "damage": 9.0,
+	},
+	"cap_relay": {
+		"id": "cap_discharge", "part_id": "cap_relay", "name": "Cap Discharge",
+		"hook": "trigger_bus", "trigger": "on_charge_release", "element": "arc", "verb_tag": "special_arc",
+		"text": "Banking a special charge vents a 4.5m static spark.",
+		"radius_m": 4.5, "damage": 6.0,
+	},
+	"vault_battery": {
+		"id": "vault_ring", "part_id": "vault_battery", "name": "Vault Ring",
+		"hook": "grapple_verb", "trigger": "on_vault", "verb_tag": "vault_shock",
+		"text": "Vault kicks kick up a 4m knock ring at launch.",
+		"radius_m": 4.0, "knock": 8.0,
+	},
+	"sprint_cell": {
+		"id": "sprint_draft", "part_id": "sprint_cell", "name": "Sprint Draft",
+		"hook": "trigger_bus", "trigger": "on_speed_tier_up", "verb_tag": "slip_wake",
+		"text": "Spending sprint leaves a narrow slip draft behind.",
+		"bonus": 0.08, "duration_s": 1.6,
+	},
+	"cloak_flask": {
+		"id": "mist_seam", "part_id": "cloak_flask", "name": "Mist Seam",
+		"hook": "element_field", "trigger": "on_cloak_break", "element": "frost", "verb_tag": "cloak_frost",
+		"text": "Leaving cloak lays a 3.5m frost patch behind you.",
+		"radius_m": 3.5, "duration_s": 2.5,
+	},
+	"quick_spool": {
+		"id": "fast_wind", "part_id": "quick_spool", "name": "Fast Wind",
+		"hook": "trigger_bus", "trigger": "on_speed_tier_up", "verb_tag": "speed_rewind",
+		"text": "Top speed ticks shave 0.3s off special cooldown.",
+		"shave_s": 0.3,
+	},
+	"reserve_tank": {
+		"id": "reserve_vent", "part_id": "reserve_tank", "name": "Reserve Vent",
+		"hook": "trigger_bus", "trigger": "on_charge_release", "verb_tag": "empty_spark",
+		"text": "Draining the last charge drops an emergency knock puff.",
+		"radius_m": 4.0, "knock": 7.0,
+	},
+	"tracer_round": {
+		"id": "hot_trace_round", "part_id": "tracer_round", "name": "Hot Trace",
+		"hook": "element_field", "trigger": "on_hit", "element": "heat", "verb_tag": "range_sear",
+		"text": "Far hits sear a brief heat dot onto the floor.",
+		"radius_m": 2.2, "duration_s": 1.5,
+	},
+	"light_frame": {
+		"id": "bank_shave", "part_id": "light_frame", "name": "Bank Shave",
+		"hook": "grapple_verb", "trigger": "on_rebound", "verb_tag": "corner_trim",
+		"text": "Sharp wall kicks trim 0.25s off boost cooldown.",
+		"shave_s": 0.25,
+	},
+	"glide_vane": {
+		"id": "rime_glide", "part_id": "glide_vane", "name": "Rime Glide",
+		"hook": "element_field", "trigger": "on_land", "element": "frost", "verb_tag": "glide_chill",
+		"text": "Long glides drop a chilled ring where you touch down.",
+		"radius_m": 3.5, "duration_s": 2.0,
+	},
+	"grapple_coil": {
+		"id": "coil_sweep", "part_id": "grapple_coil", "name": "Coil Sweep",
+		"hook": "grapple_verb", "trigger": "on_smash", "verb_tag": "line_rake",
+		"text": "Long tether pulls sweep loose scrap along the cord.",
+		"reach_m": 5.0,
+	},
+	"anchor_spring": {
+		"id": "anchor_thump", "part_id": "anchor_spring", "name": "Anchor Thump",
+		"hook": "grapple_verb", "trigger": "on_vault", "verb_tag": "vault_slam",
+		"text": "Vault release plants an anchor thump at your takeoff point.",
+		"radius_m": 4.5, "knock": 9.0,
+	},
+	"low_rider": {
+		"id": "slope_hug", "part_id": "low_rider", "name": "Slope Hug",
+		"hook": "trigger_bus", "trigger": "on_land", "verb_tag": "heavy_drop",
+		"text": "Low roll weight turns steep landings into +12% impact shock.",
+		"bonus": 0.12, "radius_m": 4.0,
+	},
+	"rivet_seam": {
+		"id": "seam_patch", "part_id": "rivet_seam", "name": "Seam Patch",
+		"hook": "trigger_bus", "trigger": "on_pickup", "verb_tag": "scrap_mend",
+		"text": "Every fiftieth scrap piece pops a 2 HP weld spark.",
+		"every": 50, "heal": 2.0,
+	},
+	"crush_guard": {
+		"id": "guard_push", "part_id": "crush_guard", "name": "Guard Push",
+		"hook": "trigger_bus", "trigger": "on_damage_taken", "verb_tag": "crush_vent",
+		"text": "Blunted hits push nearby machines back 3m.",
+		"radius_m": 3.5, "knock": 8.0,
+	},
+	"magnet_coil": {
+		"id": "coil_sting", "part_id": "magnet_coil", "name": "Coil Sting",
+		"hook": "grapple_verb", "trigger": "on_pickup", "element": "arc", "verb_tag": "scrap_arc",
+		"text": "Fast scrap pulls crackle a tiny static pop on pickup.",
+		"chance": 0.12, "damage": 4.0,
+	},
+	"fast_hands": {
+		"id": "quick_rig", "part_id": "fast_hands", "name": "Quick Rig",
+		"hook": "trigger_bus", "trigger": "on_pickup", "verb_tag": "rig_haste",
+		"text": "Fresh pickups grant a 1.5s roll-speed flick.",
+		"bonus": 0.08, "duration_s": 1.5,
+	},
+	"cell_weapon": {
+		"id": "weapon_spark_cell", "part_id": "cell_weapon", "name": "Spark Primer",
+		"hook": "element_field", "trigger": "on_hit", "element": "heat", "verb_tag": "slot_heat",
+		"text": "First bolt from each cell leaves a brief heat scorch.",
+		"radius_m": 2.5, "damage": 5.0,
+	},
+	"cell_movement": {
+		"id": "movement_gust_cell", "part_id": "cell_movement", "name": "Draft Primer",
+		"hook": "trigger_bus", "trigger": "on_speed_tier_up", "verb_tag": "slot_gust",
+		"text": "Spent movement cells kick a quick tailwind burst.",
+		"bonus": 0.1, "duration_s": 1.2,
+	},
+	"cell_special": {
+		"id": "special_arc_cell", "part_id": "cell_special", "name": "Arc Primer",
+		"hook": "element_field", "trigger": "on_charge_release", "element": "arc", "verb_tag": "slot_arc",
+		"text": "Charged special releases ping the closest machine with arc.",
+		"reach_m": 7.0, "damage": 7.0,
+	},
+	"cell_smash": {
+		"id": "smash_frost_cell", "part_id": "cell_smash", "name": "Rime Primer",
+		"hook": "element_field", "trigger": "on_smash", "element": "frost", "verb_tag": "slot_frost",
+		"text": "Smash cells chill the floor ring around each impact.",
+		"radius_m": 4.0, "duration_s": 2.0,
+	},
+}
+
+const REDUNDANT_PAIR_BONDS := {
+	"slag_rivet_weld": {
+		"id": "slag_rivet_weld", "pair": ["hot_rivets", "slag_rounds"],
+		"name": "Slag Weld", "hook": "element_field", "element": "heat", "trigger": "on_hit",
+		"text": "Heavy rivet hits sear a small molten spot under targets.",
+	},
+	"stutter_feed": {
+		"id": "stutter_feed", "pair": ["loose_trigger", "double_feed"],
+		"name": "Stutter Feed", "hook": "trigger_bus", "trigger": "on_hit",
+		"text": "Every fifth rapid shot kicks 25% extra knock.",
+	},
+	"bore_lock": {
+		"id": "bore_lock", "pair": ["focus_lens", "horizon_optic"],
+		"name": "Bore Lock", "hook": "trigger_bus", "trigger": "on_hit",
+		"text": "Long sightline hits tag targets with +15% follow-up arc.",
+	},
+	"hot_trace_bond": {
+		"id": "hot_trace_bond", "pair": ["long_barrel", "tracer_round"],
+		"name": "Hot Trace Line", "hook": "element_field", "element": "heat", "trigger": "on_hit",
+		"text": "Long shots lay a narrow heat seam toward impact.",
+	},
+	"long_winch": {
+		"id": "long_winch", "pair": ["long_spool", "grapple_coil"],
+		"name": "Long Winch", "hook": "grapple_verb", "trigger": "on_smash",
+		"text": "Extended line yanks targets together harder at midpoint.",
+	},
+	"vent_snap": {
+		"id": "vent_snap", "pair": ["boost_coil", "vent_baffle"],
+		"name": "Vent Snap", "hook": "element_field", "element": "arc", "trigger": "on_speed_tier_up",
+		"text": "Boost vents snap a static ring as cooldown clears.",
+	},
+	"double_seam": {
+		"id": "double_seam", "pair": ["rivet_plating", "rivet_seam"],
+		"name": "Double Seam", "hook": "trigger_bus", "trigger": "on_damage_taken",
+		"text": "Layered plates blunt hard hits by +1 flat armor.",
+	},
+	"lode_pull": {
+		"id": "lode_pull", "pair": ["magnet_spool", "magnet_coil"],
+		"name": "Lode Pull", "hook": "grapple_verb", "trigger": "on_pickup",
+		"text": "Magnetized scrap jolts nearby bots on arrival.",
+	},
+	"skim_rail": {
+		"id": "skim_rail", "pair": ["light_frame", "low_rider"],
+		"name": "Skim Rail", "hook": "grapple_verb", "trigger": "on_land",
+		"text": "Light low frames convert landing speed into wider slams.",
+	},
+}
+
+const MAKER_STORIES := {
+	"load_dividend": "Stamped by Redjaw clerks to price every debt in cold iron.",
+	"hot_rivets": "Pulled warm from Fleet boiler drums before the ink dried.",
+	"loose_trigger": "Highdraft gunsmiths file the sear until the bolt sings.",
+	"long_barrel": "Bored at Roost Foundry for bridge guards who hate walking.",
+	"long_spool": "Braided from dockyard hawser that outlasted three cranes.",
+	"tread_plating": "Scored mill scrap laid down by yard runners for wet ramps.",
+	"boost_coil": "Wound tight in Spillway bays where vents never stay cool.",
+	"dash_vane": "Clipped from a roof cowl that caught too much crosswind.",
+	"rivet_plating": "Fleet surplus hull patch stamped twice by the night shift.",
+	"magnet_spool": "Pulled off an ore barge winch still humming with brine.",
+	"relay_convergence": "Tuned at the tower ring when the yard signals went dark.",
+	"grip_tread": "Roost track lugs cut deep for soot-slick concrete turns.",
+	"live_line": "Mind Glass copper braid that remembers where a target stood.",
+	"vent_baffle": "Spillway louver cut wide so hot air dumps in one breath.",
+	"winch_pawl": "Redjaw ratchet tooth milled from cracked crusher jaws.",
+	"spring_shims": "Foundry leaf springs stacked by jumpers under night rails.",
+	"drop_weight": "Moss yard ballast cast heavy to settle unruly cranes.",
+	"slag_rounds": "Poured straight from Fleet slag troughs, rough and loud.",
+	"double_feed": "Twin belt chute hammered together for nonstop rail clearers.",
+	"focus_lens": "Mind Glass ground thick enough to bend yard floodlights.",
+	"cross_split": "Redjaw four-way die forged to clear crowded chutes.",
+	"spiral_wave": "Waking coil housing that spins every bolt down a thread.",
+	"chain_arc": "Glass-wound jumper built to skip between wet hulls.",
+	"frost_vane": "Brine-cooled fin that frosts the concrete behind a jump.",
+	"arc_coil": "Moss ground-strap wound from torn substation copper.",
+	"pylon_capacitor": "Spillway condenser salvaged off the old lock gate.",
+	"runner_overclock": "Highdraft governor pin pulled out and wired straight.",
+	"sunforged_core": "Waking furnace slug sealed while the core still glowed.",
+	"gatling_heart": "Fleet rotary hub built to burn brass faster than ink.",
+	"horizon_optic": "Roost tower glass meant for spotting ferries across fog.",
+	"rime_rounds": "Spillway chill shells packed with condenser frost.",
+	"galvanic_rounds": "Mind Glass salt-cells wired hot into every casing.",
+	"ram_plow": "Fleet icebreaker prow bolted flat across the nose.",
+	"spare_cell": "Moss spare bank kept charged under the operator seat.",
+	"tempest_core": "Three-coil storm hub never signed off by yard safety.",
+	"rime_heart": "Sealed freeze vessel dragged out of Deep Lock Four.",
+	"scrap_gravity": "Heavy lode core that turns loose filings into shrapnel.",
+	"cap_relay": "Spillway bank cap wired to hold one extra surge.",
+	"vault_battery": "Moss jump pack kept dry in oiled canvas.",
+	"sprint_cell": "Cut from Moss yard sprinters after shift bell.",
+	"cloak_flask": "Chilled soot bottle sealed with Moss copper foil.",
+	"quick_spool": "Spillway return spring greased for short bays.",
+	"overcharge_coil": "Glass-wrapped spillway choke that dumps spare arc.",
+	"reserve_tank": "Twin Spillway flask strapped behind the valve seat.",
+	"flywheel": "Balanced by Highdraft riggers on a quiet Sunday.",
+	"pin_setter": "Redjaw Alley reset arm bolted onto live steel.",
+	"spring_hull": "Spillway dock fender that kicks back twice as hard.",
+	"long_lane": "Roost gantry rail polished smooth by freight skids.",
+	"gutter_guard": "Highdraft bumper rail bent inward for clean rebounds.",
+	"ten_pin": "Redjaw alley rig tuned to sweep a whole row.",
+	"ballast_drum": "Fleet barge weight welded shut with dry sand.",
+	"strike_pocket": "Redjaw three-count cam built for corner impacts.",
+	"re_rack": "Waking floor plate that resets chaos on landing.",
+	"fan_spread": "Highdraft scatter choke stamped for hangar sweeps.",
+	"ring_wave": "Waking bell housing that rings every hull strike.",
+	"helix_drill": "Waking auger bit cut to thread two targets at once.",
+	"halo_rig": "Roost perimeter mount bolted on by turret crews.",
+	"brass_drum": "Fleet rotary feed pan hammered from boiler plate.",
+	"heavy_breech": "Redjaw siege lock too thick for standard racks.",
+	"scrap_geyser": "Spillway relief valve tied right into the hopper.",
+	"echo_charge": "Mind Glass feedback loop that repeats loud commands.",
+	"feedback_loop": "Optic trigger tuned to hold smoke after a takedown.",
+	"momentum_thief": "Moss shock ratchet that turns hits into forward roll.",
+	"domino_wire": "Redjaw trip cable meant for cascading railyards.",
+	"hairline_fracture": "Stress-cracked Redjaw hammer that strikes twice.",
+	"barrage_spring": "Redjaw feed spring pulled tight for fast reloads.",
+	"slag_pike": "Fleet six-count lance built to fuse a full volley.",
+	"warhead_slug": "Fleet bunker round cast fat for close drops.",
+	"static_burr": "Mind Glass wire brush spitting spark off every contact.",
+	"frost_barb": "Spillway brine barb welded onto standard shot.",
+	"overpressure": "Spillway boiler pin set just shy of the red mark.",
+	"clean_break": "Redjaw shear bolt that snaps loud on finish.",
+	"tracer_round": "Fleet night-shift round packed with glowing filings.",
+	"impact_driver": "Redjaw hammer cam powered by every wall bounce.",
+	"last_word": "Redjaw emergency pin welded for desperate rolls.",
+	"light_frame": "Highdraft hollow rib cut from bridge trusses.",
+	"glide_vane": "Roost wing flap stiffened with frosted wire.",
+	"grapple_coil": "Waking line drum built to reach across dry docks.",
+	"tumbler_bearing": "Highdraft axle race packed with dry graphite.",
+	"slipstream": "Highdraft wind scoop honed on test towers.",
+	"anchor_spring": "Waking mooring coil that snaps launches upward.",
+	"jet_vent": "Roost louver duct wired directly to smoke valves.",
+	"low_rider": "Highdraft low-slung skid built for flat corners.",
+	"rivet_seam": "Fleet double-lap seam hammered down by hand.",
+	"shock_liner": "Spillway copper mat that bites back on contact.",
+	"crush_guard": "Fleet barge fender bent into a ribbed collar.",
+	"deflect_plate": "Spillway angled shield sloped off old sluice gates.",
+	"brace_frame": "Waking cross-strut pinned for hard landings.",
+	"scrap_armor": "Fleet bin plate bolted wherever space remained.",
+	"rebound_skin": "Waking gum-rubber coat cured over steel mesh.",
+	"warden_ward": "Fleet watchman seal hammered after the first breach.",
+	"spare_frame": "Fleet emergency chassis kept welded to the keel.",
+	"magnet_coil": "Fleet crane winding that pulls bolts out of mud.",
+	"cache_key": "Fleet paymaster key clipped to scrap chutes.",
+	"beacon_lamp": "Spillway fog lens wired straight to hull power.",
+	"fast_hands": "Moss tool roll greased for quick bench swaps.",
+	"echo_locator": "Waking sonar ping tuned to buried vault doors.",
+	"synergy_lens": "Mind Glass split prism showing how parts answer.",
+	"salvage_drone": "Fleet yard skimmer tuned to clean bright floors.",
+	"par_chip": "Mind Glass clock crystal etched with shift par.",
+	"backwash": "Spillway turbine exhaust routed under the rear skid.",
+	"barbed_reel": "Redjaw hook winch strung with jagged wire.",
+	"faultline_cap": "Waking hammer head scored to split concrete forward.",
+	"second_bell": "Mind Glass chime striker wound for double rings.",
+	"long_leash": "Moss yard tow cable clipped for patient pulls.",
+	"cell_weapon": "Moss bench cartridge marked hot for sidearms.",
+	"cell_movement": "Moss runner cell sealed for quick bursts.",
+	"cell_special": "Moss reserve cell built for main discharges.",
+	"cell_smash": "Moss breaker cell packed for heavy drops.",
+}
+
+
+static func lenticular_mutation(part_id: String) -> Dictionary:
+	if LENTICULAR_MUTATIONS.has(part_id):
+		return (LENTICULAR_MUTATIONS[part_id] as Dictionary).duplicate(true)
+	return micro_mutation(part_id)
+
+
+static func lenticular_ids() -> Array:
+	return LENTICULAR_MUTATIONS.keys()
+
+
+static func active_lenticular_mutations(held: Array) -> Array:
+	var out: Array = active_micro_mutations(held)
+	var seen := {}
+	for part_id in LENTICULAR_MUTATIONS:
+		if part_id in held and not seen.has(part_id):
+			seen[part_id] = true
+			out.append((LENTICULAR_MUTATIONS[part_id] as Dictionary).duplicate(true))
+	return out
+
+
+static func active_pair_bonds(held: Array) -> Array:
+	var out: Array = []
+	for key in REDUNDANT_PAIR_BONDS:
+		var bond: Dictionary = REDUNDANT_PAIR_BONDS[key]
+		var pair: Array = bond["pair"]
+		if pair.size() == 2 and String(pair[0]) in held and String(pair[1]) in held:
+			out.append(bond.duplicate(true))
+	return out
+
+
+static func story_of(id_or_part: String) -> String:
+	if MAKER_STORIES.has(id_or_part):
+		return String(MAKER_STORIES[id_or_part])
+	if Relics.is_relic(id_or_part):
+		var rid := Relics.relic_of(id_or_part)
+		var rs := Relics.story_of(rid)
+		if rs != "":
+			return rs
+	if Panels.ROWS.has(id_or_part):
+		var ps := Panels.story_of(id_or_part)
+		if ps != "":
+			return ps
+	if Attachments.ROWS.has(id_or_part):
+		var ats := Attachments.story_of(id_or_part)
+		if ats != "":
+			return ats
+	var r := row(id_or_part)
+	var m := String(r.get("maker", ""))
+	if m != "":
+		return "Yard-stamped %s work built to outlast the shift." % m.replace("_", " ").capitalize()
+	return ""
+
+
+static func apply_lenticular_bus(bus, held: Array, element_field = null, run = null, kind: int = Triggers.Kind.ON_HIT, at := Vector3.ZERO, rng: RandomNumberGenerator = null, shared_ctx := {}) -> int:
+	if bus == null:
+		return 0
+	var trigger_name := Triggers.name_of(kind)
+	var hooked := 0
+	var active := active_lenticular_mutations(held)
+	var bonds := active_pair_bonds(held)
+	for m in active:
+		if String(m.get("trigger", "")) != trigger_name:
+			continue
+		var c_ctx := {"lenticular_spec": m, "out": shared_ctx}
+		var c := Triggers.Commitment.new(kind, "lenticular", 1.0, at, null, float(m.get("damage", 0.0)), 0, String(m.get("part_id", "")), c_ctx)
+		if bus.post(c):
+			hooked += 1
+	for bond in bonds:
+		if String(bond.get("trigger", "")) != trigger_name:
+			continue
+		var bid := String(bond.get("id", ""))
+		var b_ctx := {"pair_bond_spec": bond, "out": shared_ctx}
+		var bc := Triggers.Commitment.new(kind, "lenticular_bond", 1.0, at, null, 0.0, 0, bid, b_ctx)
+		if bus.post(bc):
+			hooked += 1
+	var local_rng := rng
+	if local_rng == null:
+		local_rng = RandomNumberGenerator.new()
+		local_rng.seed = 1
+	bus.run(func(c: Triggers.Commitment, _draw: float) -> void:
+		resolve_lenticular_commitment(c, element_field, run)
+	, local_rng)
+	return hooked
+
+
+static func resolve_lenticular_commitment(c: Triggers.Commitment, element_field = null, run = null) -> Dictionary:
+	if c == null:
+		return {}
+	var out: Dictionary = c.context.get("out", c.context) as Dictionary
+	if c.context.has("lenticular_spec"):
+		var spec: Dictionary = c.context["lenticular_spec"]
+		var tags: Array = out.get("lenticular_tags", [])
+		var mid := String(spec.get("id", ""))
+		if mid != "" and not mid in tags:
+			tags.append(mid)
+		out["lenticular_tags"] = tags
+		if String(spec.get("verb_tag", "")) == "curse_synergy" and run != null and run.has_method("curse_damage_bonus"):
+			out["curse_bonus"] = float(run.curse_damage_bonus())
+		if element_field != null:
+			var elem := String(spec.get("element", ""))
+			if elem == "frost" and element_field.has_method("frost_patch"):
+				element_field.frost_patch(c.at, float(spec.get("radius_m", 2.0)), "lenticular")
+				out["element_applied"] = elem
+			elif elem != "" and element_field.has_method("apply"):
+				element_field.apply(elem, c.at, "lenticular")
+				out["element_applied"] = elem
+	if c.context.has("pair_bond_spec"):
+		var bspec: Dictionary = c.context["pair_bond_spec"]
+		var btags: Array = out.get("pair_bonds", [])
+		var bid := String(bspec.get("id", ""))
+		if bid != "" and not bid in btags:
+			btags.append(bid)
+		out["pair_bonds"] = btags
+		if element_field != null:
+			var belem := String(bspec.get("element", ""))
+			if belem == "frost" and element_field.has_method("frost_patch"):
+				element_field.frost_patch(c.at, 2.5, "lenticular_bond")
+				out["element_applied"] = belem
+			elif belem != "" and element_field.has_method("apply"):
+				element_field.apply(belem, c.at, "lenticular_bond")
+				out["element_applied"] = belem
+	return out
 
 
 const GRAPPLE_MUTATION_PREFIX := "grapple_mut:"
@@ -1327,21 +1816,42 @@ static func maker_counts(held: Array) -> Dictionary:
 static func completed_by(part_id: String, held: Array) -> String:
 	if part_id in held:
 		return ""
-	return Synergies.completed_by(maker_counts(held), maker_of(part_id))
+	var counted := maker_counts(held)
+	var maker := maker_of(part_id)
+	var base := Synergies.completed_by(counted, maker)
+	if base != "":
+		return base
+	if maker != "" and int(counted.get(maker, 0)) == Synergies.AT - 1:
+		var all := Synergies.all_rows()
+		for tid in all:
+			if String(all[tid].get("maker", "")) == maker:
+				return String(tid)
+	return ""
 
 
 static func started_by(part_id: String, held: Array) -> String:
 	if part_id in held:
 		return ""
-	return Synergies.started_by(maker_counts(held), maker_of(part_id))
+	var counted := maker_counts(held)
+	var maker := maker_of(part_id)
+	var base := Synergies.started_by(counted, maker)
+	if base != "":
+		return base
+	if maker != "" and int(counted.get(maker, 0)) == 0:
+		var all := Synergies.all_rows()
+		for tid in all:
+			if String(all[tid].get("maker", "")) == maker:
+				return String(tid)
+	return ""
 
 
 static func completing_part(held: Array, pool: Array) -> String:
 	var counted := maker_counts(held)
 	var wanted := {}
-	for trick_id in Synergies.ROWS:
+	var all := Synergies.all_rows()
+	for trick_id in all:
 		var call := Synergies.callout(trick_id)
-		if call.is_empty() or not Synergies.in_play(trick_id) or int(counted.get(Synergies.ROWS[trick_id]["maker"], 0)) != Synergies.AT - 1:
+		if call.is_empty() or not Synergies.in_play(trick_id) or int(counted.get(all[trick_id]["maker"], 0)) != Synergies.AT - 1:
 			continue
 		if call["a"] in held and not call["b"] in held:
 			wanted[call["b"]] = true

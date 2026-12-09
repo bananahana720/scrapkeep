@@ -12,33 +12,36 @@ const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
+const MakerSets := preload("res://src/build/maker_sets.gd")
+const Synergies := preload("res://src/build/synergies.gd")
 
 const PIP := 6.0
 const CHIP := 24.0
 const ROW_WORDS := 9
 
 const STAT_WORDS := {
-	"ability_charges": "Ability charges", "air_control": "Air steering", "air_jumps": "Air jumps",
-	"air_static.per_stack": "Air static damage", "arm_hit.bonus": "Next hit damage", "bonus_scrap.chance": "Extra scrap chance",
+	"ability_charges": "Ability charges", "active_recharge": "Active recharge", "air_control": "Air steering", "air_jumps": "Air jumps",
+	"air_static.per_stack": "Air static damage", "area_radius": "Slam and burst radius", "arm_hit.bonus": "Next hit damage", "armor_shred": "Armor shred", "bonus_scrap.chance": "Extra scrap chance",
 	"boomerang_return.damage_per_stack": "Return hit damage", "brace.share": "Impact protection", "burden_payout.per": "Burden hit bonus", "burst.chance": "Burst chance", "charge_count": "Charge releases",
 	"charges.movement": "Movement charges", "charges.smash": "Smash charges",
 	"charges.special": "Special charges", "charges.weapon": "Weapon charges",
 	"cloak_extend.seconds": "Extra cloak time", "cloak_seconds": "Cloak time",
 	"cogs_price": "Cog prices", "coin_shot.scale_per": "Coin shot damage", "cooldown.special": "Special cooldown", "cooldown_scale": "Movement cooldown",
-	"cruise": "Cruising speed", "damage_reduction.per": "Damage resistance", "damage_taken": "Incoming damage",
+	"cross_synergies": "Cross-system tricks", "cruise": "Cruising speed", "curse_damage_bonus": "Curse hit bonus", "curse_payout_bonus": "Curse scrap bonus", "curse_stacks": "Curse stacks",
+	"damage_reduction.per": "Damage resistance", "damage_taken": "Incoming damage",
 	"dash.speed": "Dash speed", "dash_element": "Dash element", "dash_impulse": "Dash force",
 	"dial.redline_shatter": "Redline shatter", "dial.relay_overclock_s": "Relay overclock time",
 	"dial.relay_tether_mult": "Relay tether damage", "dial.shatter_damage": "Shatter damage",
 	"dial.slag_vent_boost_refund": "Vent boost refund", "discovery_state": "Discoveries", "domino.chance": "Domino chance",
-	"drive_accel": "Acceleration", "drone.chance": "Drone chance", "echo_release.chance": "Echo chance",
-	"elapsed_seconds": "Elapsed time", "extra_hit.chance": "Extra hit chance", "glide_gravity": "Glide fall rate",
-	"harpoon_lock_deg": "Harpoon lock cone", "heal_back.chance": "Healing chance", "hit_damage": "Hit damage", "hp": "Current health",
+	"drive_accel": "Acceleration", "drone.chance": "Drone chance", "dunk_store": "Stored dunk damage", "echo_release.chance": "Echo chance",
+	"elapsed_seconds": "Elapsed time", "evolutions": "Evolved parts", "extra_hit.chance": "Extra hit chance", "glide_gravity": "Glide fall rate",
+	"grapple_mutations": "Tether mutations", "harpoon_lock_deg": "Harpoon lock cone", "harpoon_recovery": "Harpoon recovery", "heal_back.chance": "Healing chance", "heft_bonus": "Heft bonus", "hit_damage": "Hit damage", "hp": "Current health",
 	"hp_per_mass": "Health per heft", "hp_per_mass.per": "Health per heft", "impact_force": "Impact force",
 	"jump_speed": "Jump speed", "kill_count": "Clocked out", "kill_scrap": "Scrap per machine",
-	"last_word.bonus": "Low health hit damage", "magnet": "Scrap pickup reach", "magnet_reach": "Scrap pickup reach",
-	"mass": "Heft", "max_hp": "Maximum health", "max_hp_bonus": "Extra maximum health",
-	"movement_charges": "Movement charges", "movement_cooldown": "Movement cooldown",
-	"orbital_satellites.count": "Satellites", "overcharge.damage": "Overcharge damage", "part_count": "Fitted parts",
+	"last_word.bonus": "Low health hit damage", "lenticular_hooks": "Field hooks", "magnet": "Scrap pickup reach", "magnet_reach": "Scrap pickup reach",
+	"maker_sets": "Maker sets", "mass": "Heft", "max_hp": "Maximum health", "max_hp_bonus": "Extra maximum health",
+	"micro_mutations": "Micro mutations", "movement_charges": "Movement charges", "movement_cooldown": "Movement cooldown",
+	"orbital_satellites.count": "Satellites", "overcharge.damage": "Overcharge damage", "pair_bonds": "Paired frames", "part_count": "Fitted parts",
 	"pattern.brass_drum": "Brass drums", "pattern.chain_arc": "Chain arcs", "pattern.cross_split": "Cross splits",
 	"pattern.fan_spread": "Fan spreads", "pattern.halo": "Halo rings", "pattern.heavy_breech": "Heavy breeches",
 	"pattern.helix_drill": "Helix drills", "pattern.spiral_wave": "Spiral waves",
@@ -46,9 +49,9 @@ const STAT_WORDS := {
 	"pin_damage": "Knocked machine damage", "pin_speed": "Knocked machine speed", "planar_speed": "Rolling speed",
 	"pocket_aura.per": "Pocket hit damage", "price_scale": "Shop prices", "price_scale.per": "Shop discount",
 	"prism_refract.per_stack": "Refracted rays", "proc_coefficient": "Trigger strength",
-	"punch": "Added hit damage", "ram_damage": "Ram damage", "rebound_count": "Bounces",
+	"punch": "Added hit damage", "ram_damage": "Ram damage", "ram_force": "Ram force", "rebound_count": "Bounces",
 	"rebound_speed": "Bounce speed", "rebound_strike.mult": "Bounce hit damage", "reel_speed": "Reel speed",
-	"release_damage": "Release damage", "resistance": "Damage resistance", "return_arc.share": "Returned damage",
+	"relic_charges": "Relic extra charges", "relic_cooldown": "Relic cooldown reduction", "release_damage": "Release damage", "resistance": "Damage resistance", "return_arc.share": "Returned damage",
 	"roll_on_water_element": "Water roll element", "rope_range": "Harpoon reach",
 	"scrap_burst.chance": "Scrap burst chance", "scrap_mass": "Heft from scrap", "seismic_cone.per_stack": "Seismic cone damage", "shot_element": "Shot element",
 	"slag_zone.radius_per": "Slag zone size", "slam_element": "Slam element", "slam_speed": "Slam speed", "slingshot_boost": "Slingshot speed",
@@ -105,8 +108,9 @@ func _open() -> void:
 			var game = ancestor.get("game")
 			if game != null:
 				var build = game.get("build")
+				var extra_ctx := {"curses": game.run.curse_summary()} if game.run != null and game.run.has_method("curse_summary") else {}
 				show_build(game.run.parts, {}, build.dropped_shot_bits() if build != null else [],
-					ShotBits.names(build.shot_bits()) if build != null else [])
+					ShotBits.names(build.shot_bits()) if build != null else [], extra_ctx)
 				_popup.popup_centered()
 			return
 		ancestor = ancestor.get_parent()
@@ -131,8 +135,8 @@ func visible_text() -> String:
 	return "\n".join(_rows.find_children("*", "Label", true, false).map(func(label): return label.text))
 
 
-func show_build(held: Array, loadout := {}, dropped: Array = [], kept: Array = []) -> void:
-	_data = describe(held)
+func show_build(held: Array, loadout := {}, dropped: Array = [], kept: Array = [], extra := {}) -> void:
+	_data = describe(held, extra)
 	_data["shot_bits"] = kept.duplicate()
 	_data["struck_bits"] = dropped.duplicate()
 	for child in _rows.get_children():
@@ -145,6 +149,24 @@ func show_build(held: Array, loadout := {}, dropped: Array = [], kept: Array = [
 		var words: String = _data["pools"][key]["text"]
 		if words != "":
 			_line(words)
+	for m in _data.get("makers", []):
+		_line(String(m["summary"]))
+	for s in _data.get("synergies", []):
+		_line("Trick active %s" % String(s))
+	for cs in _data.get("cross_synergies", []):
+		_line("Cross trick %s, %s" % [String(cs["name"]), String(cs["text"])])
+	for ev in _data.get("evolutions", []):
+		_line("Evolved %s" % Parts.display_name(String(ev)))
+	for gm in _data.get("grapple_mutations", []):
+		_line("Tether swap %s, %s" % [String(gm["name"]), String(gm["text"])])
+	for mm in _data.get("micro_mutations", []):
+		_line("Micro %s, %s" % [String(mm["name"]), String(mm["text"])])
+	for pb in _data.get("pair_bonds", []):
+		_line("Paired %s, %s" % [String(pb["name"]), String(pb["text"])])
+	var curses: Dictionary = _data.get("curses", {})
+	if bool(curses.get("cursed", false)) or int(curses.get("total_stacks", 0)) > 0:
+		var bonus_pct := roundi(float(curses.get("damage_bonus", 0.0)) * 100.0)
+		_line("Curse stacks %d (+%d%% hit bonus)" % [int(curses.get("total_stacks", 0)), bonus_pct])
 	for row in _data["parts"]:
 		_part_row(row)
 	if not (kept.is_empty() and dropped.is_empty()):
@@ -156,7 +178,7 @@ func show_build(held: Array, loadout := {}, dropped: Array = [], kept: Array = [
 		for bit in dropped:
 			chips.add_child(BitChip.new(String(bit), true))
 		_rows.add_child(chips)
-	if _data["parts"].is_empty():
+	if _data["parts"].is_empty() and int(curses.get("total_stacks", 0)) <= 0:
 		_line("No parts fitted")
 
 
@@ -301,7 +323,7 @@ static func _weapon_words(weapon_id: String) -> String:
 	return weapon_id.capitalize()
 
 
-static func describe(held: Array) -> Dictionary:
+static func describe(held: Array, extra := {}) -> Dictionary:
 	var sheet = BuildSheet.from_parts(held)
 	var effects = ItemEffects.new(null)
 	effects.refresh(held)
@@ -354,7 +376,65 @@ static func describe(held: Array) -> Dictionary:
 			"over": maxi(0, n - int(pips["total"])) if not pips.is_empty() else 0, "bonuses": bonuses,
 			"text": _part_words(d, n if pips.is_empty() else 1, bonuses)})
 	_pool(pools, "resistance", "multiplying remaining", effects.damage_reduction, 1.0 - remaining_cap)
-	return {"pools": pools, "parts": rows}
+	var maker_counts := Parts.maker_counts(held)
+	var active_bonuses := MakerSets.live_bonuses(maker_counts)
+	var maker_rows: Array = []
+	for bonus_id in active_bonuses:
+		var mid := MakerSets.maker_of_bonus(String(bonus_id))
+		var info: Dictionary = MakerSets.SETS.get(mid, {})
+		var cnt := int(maker_counts.get(mid, 0))
+		maker_rows.append({
+			"id": String(mid),
+			"name": String(info.get("name", mid)),
+			"bonus": String(info.get("bonus_name", bonus_id)),
+			"count": cnt,
+			"summary": "%s (%s)" % [String(info.get("name", mid)), String(info.get("bonus_name", bonus_id))],
+		})
+	var active_synergies: Array = []
+	for tid in Synergies.active(maker_counts) + Synergies.active_w52(maker_counts):
+		var srow := Synergies.row_any(String(tid))
+		var sname := String(srow.get("name", tid))
+		if sname != "" and not sname in active_synergies:
+			active_synergies.append(sname)
+	var cross_ids := Synergies.cross_system_active(held, func(pid: String) -> Dictionary:
+		var d = Parts.def(pid)
+		return {"tags": d.tags, "bits": d.bits} if d != null else {}
+	, extra)
+	var cross_active: Array = []
+	for cid in cross_ids:
+		var crow := Synergies.cross_system_row_read(String(cid))
+		if not crow.is_empty():
+			cross_active.append({"id": String(cid), "name": String(crow.get("name", cid)), "text": String(crow.get("text", ""))})
+	var live_evolutions: Array = []
+	for evo in Synergies.all_evolutions_w52():
+		if Synergies.evolved_live(String(evo), held) or Synergies.evolution_live(String(evo), held) and String(evo) in held:
+			live_evolutions.append(String(evo))
+	var grapple_map := Parts.active_grapple_mutations(held)
+	var grapple_rows: Array = []
+	for slot in grapple_map:
+		var gm: Dictionary = grapple_map[slot]
+		grapple_rows.append({"id": String(gm.get("id", "")), "slot": String(slot), "name": String(gm.get("name", "")), "text": String(gm.get("text", ""))})
+	var micro_rows := Parts.active_lenticular_mutations(held)
+	var pair_bonds := Parts.active_pair_bonds(held)
+	var stories := {}
+	for id in counts:
+		var st := Parts.story_of(String(id))
+		if st != "":
+			stories[String(id)] = st
+	var curse_info: Dictionary = (extra.get("curses", {}) as Dictionary).duplicate(true)
+	return {
+		"pools": pools,
+		"parts": rows,
+		"makers": maker_rows,
+		"synergies": active_synergies,
+		"cross_synergies": cross_active,
+		"evolutions": live_evolutions,
+		"grapple_mutations": grapple_rows,
+		"micro_mutations": micro_rows,
+		"pair_bonds": pair_bonds,
+		"stories": stories,
+		"curses": curse_info,
+	}
 
 
 static func _pool(out: Dictionary, key: String, pool: String, total: float, cap := -1.0) -> void:

@@ -186,7 +186,7 @@ func _esc_done() -> void:
 
 func _check_classes() -> void:
 	var cards: Array = _game.screens.class_cards()
-	_report("six trade-offs", cards.size() == 6, "%d class cards" % cards.size())
+	_report("pilot trade-offs", cards.size() == ClassDef.all().size(), "%d class cards" % cards.size())
 	for card in cards:
 		var labels: Array = card.find_children("Tradeoff", "Label", true, false)
 		_report("trade-off %s" % card.def.id, labels.size() == 1 and card.tradeoff_text() != ""
