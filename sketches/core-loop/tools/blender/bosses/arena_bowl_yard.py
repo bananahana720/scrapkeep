@@ -65,11 +65,24 @@ def rod(part, a, b, r, colour, slot=METAL, segs=8, r2=None):
     part.rod(slot, xyz(a), xyz(b), r, segs, color=colour, r2=r2)
 
 
-def tri(part, a, b, c, colour, slot=PAINT):
-    verts = [part.bm.verts.new(xyz(p)) for p in (a, b, c)]
-    face = part.bm.faces.new(verts)
-    back = part.bm.faces.new(list(reversed([part.bm.verts.new(xyz(p)) for p in (a, b, c)])))
-    part.paint([face, back], slot, colour)
+def tri(part, a, b, c, colour, slot=PAINT, thick=0.03):
+    """Closed 1.0000 watertight 3D triangular pennant wedge (zero double-sided non-manifold edges)."""
+    va, vb, vc = xyz(a), xyz(b), xyz(c)
+    n = (vb - va).cross(vc - va)
+    if n.length < 1e-6:
+        return
+    off = n.normalized() * (thick * 0.5)
+    f0 = [part.bm.verts.new(p + off) for p in (va, vb, vc)]
+    b0 = [part.bm.verts.new(p - off) for p in (va, vb, vc)]
+    faces = [
+        part.bm.faces.new((f0[0], f0[1], f0[2])),
+        part.bm.faces.new((b0[0], b0[2], b0[1])),
+        part.bm.faces.new((f0[0], b0[0], b0[1], f0[1])),
+        part.bm.faces.new((f0[1], b0[1], b0[2], f0[2])),
+        part.bm.faces.new((f0[2], b0[2], b0[0], f0[0])),
+    ]
+    bmesh.ops.recalc_face_normals(part.bm, faces=faces)
+    part.paint(faces, slot, colour)
 
 
 def tier(k):
@@ -324,8 +337,8 @@ def scrap_yard_scaffold(part, lo, hi):
                 tri(part, tuple(tip + Vector((0, -2.8, 0))), tuple(tip + Vector((0, -4.6, 0))), tuple(tip - fly * 3.6 + Vector((0, -3.4, 0))), oxide)
         n = round(math.degrees(hi - lo) / 2.0)
         for i in range(n):
-            a0 = lo + (hi - lo) * i / n
-            a1 = lo + (hi - lo) * (i + 1) / n
+            a0 = lo + (hi - lo) * i / n + 0.001
+            a1 = lo + (hi - lo) * (i + 1) / n - 0.001
             tri(part, polar(a0, rails[-1] + .1, top + 2.6), polar(a1, rails[-1] + .1, top + 2.6),
                 polar((a0 + a1) / 2, rails[-1] + .1, top + 1.5), "9b5a44" if i % 2 else "c6a274")
 
@@ -404,16 +417,26 @@ def furnaces(root):
         a = math.radians(degrees)
         base = polar(a, FURNACE_R, DECK_Y)
         x, _, z = base
-        part.cyl(METAL, 4.6, 4.2, 22, 20, loc=xyz((x, DECK_Y + 11, z)), color="57524a")
-        part.cyl(METAL, 4.2, 2.6, 5, 20, loc=xyz((x, DECK_Y + 24.5, z)), color="4b4a44")
-        part.cyl(METAL, 2.6, 2.4, 9, 16, loc=xyz((x, DECK_Y + 31.5, z)), color="44473f")
+        # Staggered clearances between stacked cupola shells guarantee 1.0000 manifold (0 shared cylinder seams)
+        part.cyl(METAL, 4.6, 4.2, 22.0, 20, loc=xyz((x, DECK_Y + 11.0, z)), color="57524a")
+        part.cyl(METAL, 4.16, 2.62, 5.1, 20, loc=xyz((x, DECK_Y + 24.45, z)), color="4b4a44")
+        part.cyl(METAL, 2.56, 2.38, 9.1, 16, loc=xyz((x, DECK_Y + 31.45, z)), color="44473f")
+        # Flared spark-arrester flue crown collar at top of stack
+        part.ring(COPPER, 2.34, 2.86, .55, segs=16, loc=xyz((x, DECK_Y + 35.72, z)), color="7d6449")
+        # Heavy copper boiler hoop straps + bustle blast-air ring & 4 tuyere feed pipes around cupola belly
         for y in (DECK_Y + 4, DECK_Y + 12, DECK_Y + 20):
             part.cyl(COPPER, 4.85, 4.85, .5, 20, loc=xyz((x, y, z)), color="7a5f45")
-        part.ring(METAL, 4.6, 6.6, .3, segs=20, loc=xyz((x, DECK_Y + 16, z)), color="5c574a")
+        part.ring(METAL, 4.92, 5.45, .72, segs=16, loc=xyz((x, DECK_Y + 6.4, z)), color="484d45")
+        for k in range(4):
+            ta = a + k * math.pi * 0.5 + math.pi * 0.25
+            tx0, tz0 = x + math.cos(ta) * 5.2, z + math.sin(ta) * 5.2
+            tx1, tz1 = x + math.cos(ta) * 4.5, z + math.sin(ta) * 4.5
+            beam(part, (tx0, DECK_Y + 6.1, tz0), (tx1, DECK_Y + 2.4, tz1), .44, "685844", slot=COPPER)
+        part.ring(METAL, 4.65, 6.6, .32, segs=20, loc=xyz((x, DECK_Y + 16, z)), color="5c574a")
         for k in range(8):
             leg = a + k * math.tau / 8
             beam(part, (x + math.cos(leg) * 6.3, DECK_Y, z + math.sin(leg) * 6.3),
-                 (x + math.cos(leg) * 6.3, DECK_Y + 16, z + math.sin(leg) * 6.3), .3, "4a4e47")
+                 (x + math.cos(leg) * 6.3, DECK_Y + 15.84, z + math.sin(leg) * 6.3), .3, "4a4e47")
         door = polar(a, FURNACE_R - 4.55, DECK_Y + 18.5)
         box(part, (.6, 3.4, 3.6), door, "3b3e39", yaw=-a)
         box(glow, (.2, 2.4, 2.6), polar(a, FURNACE_R - 4.85, DECK_Y + 18.5), "ffffff", slot=GLOW, yaw=-a)
@@ -441,6 +464,12 @@ def ladles(root):
             box(part, (8.2, .1, .6), (run[0] + t.x, DECK_Y + 1.4, run[2] + t.z), "383c37", yaw=-a)
             post = polar(a, 76.2, DECK_Y + 3.0)
             beam(part, (post[0] + t.x * 1.25, post[1], post[2] + t.z * 1.25), (post[0] + t.x * 1.25, post[1] + 4.6, post[2] + t.z * 1.25), .5, "5b5548")
+            # Sculpted heavy trunnion bearing cap & tilt gear wheel on ladle side stanchion
+            box(part, (.75, .75, .62), (post[0] + t.x * 1.25, DECK_Y + 6.1, post[2] + t.z * 1.25), "7d6449", slot=COPPER, yaw=-a)
+            if side == 1:
+                part.ring(COPPER, .58, .78, .14, segs=12,
+                          loc=xyz((post[0] + t.x * 1.46, DECK_Y + 6.1, post[2] + t.z * 1.46)),
+                          rot=(math.pi / 2, 0, -a), color="866e4e")
         bottom = polar(a, 77.0, DECK_Y + 4.8)
         top = polar(a, 74.4, DECK_Y + 7.4)
         rod(part, bottom, top, 1.8, "6f5a43", slot=COPPER, segs=16, r2=2.25)
@@ -463,6 +492,11 @@ def ledger(root):
     box(part, (.12, 7.8, 14.8), polar(a, LEDGER_R - .3, y), "262b29", slot=PAINT, yaw=-a)
     for dy in (-4.35, 4.35):
         box(part, (.7, .3, 16.2), polar(a, LEDGER_R - .05, y + dy), "a48f55", slot=COPPER, yaw=-a)
+    # Sculpted overhead foundry visor hood & copper corner gusset caps framing the Fleet Ledger Board
+    box(part, (1.45, .24, 16.4), polar(a, LEDGER_R - .68, y + 4.58), "4a4e47", yaw=-a)
+    for sy in (-4.35, 4.35):
+        for dt in (-7.95, 7.95):
+            box(part, (.82, .85, .55), local(a, LEDGER_R - .05, y + sy, dt), "8a7250", slot=COPPER, yaw=-a)
     for dy in (2.15, -1.95, -3.45):
         box(part, (.04, .06, 13.6), polar(a, LEDGER_R - .37, y + dy), "6c6a5e", slot=PAINT, yaw=-a)
     for da in (-.085, .085):

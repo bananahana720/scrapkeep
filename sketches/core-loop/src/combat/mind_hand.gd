@@ -242,13 +242,21 @@ func _show_icon(id: String) -> void:
 	_icon.visible = true
 
 
+func _ceramic_mat(mat: StandardMaterial3D) -> StandardMaterial3D:
+	if mat != null and mat.albedo_texture == null:
+		Palette.apply_look_pbr(mat, "ancient-enamel-ceramic", 1.8, 0.72, true)
+	return mat
+
+
 func _build_crew() -> void:
 	radius = 0.7
 	half_height = 1.8
 	_crew = _add_capsule(0.7, 3.6, Roster.ANCIENT_ENAMEL)
+	_ceramic_mat(_material)
+	var ceramic_enamel := _ceramic_mat(_enamel())
 	var base := MeshInstance3D.new()
 	base.mesh = CraftGeo.bevel_cyl(1.1, 0.55, 0.5, 12)
-	base.material_override = _enamel()
+	base.material_override = ceramic_enamel
 	base.position = Vector3(0.0, -1.55, 0.0)
 	_visual_parent().add_child(base)
 	var at := Vector3(0.0, -1.3, 0.0)
@@ -259,25 +267,28 @@ func _build_crew() -> void:
 		_joints.append(joint)
 		var bone := MeshInstance3D.new()
 		bone.mesh = CraftGeo.bevel_cyl(0.18, 0.14, 1.6, 10)
-		bone.material_override = _plate_material() if i == 1 else _enamel()
+		bone.material_override = _ceramic_mat(_plate_material()) if i == 1 else ceramic_enamel
 		bone.position = Vector3(0.0, 0.8, 0.0)
 		joint.add_child(bone)
 		if i == 1:
 			_add_crack(bone, Vector3(0.0, 0.0, 0.2), 0.7)
-		_seam(Vector3(0.4, 0.06, 0.4), Vector3.ZERO, joint)
+		var seam := _seam(Vector3(0.4, 0.06, 0.4), Vector3.ZERO, joint)
+		if seam != null and seam.material_override is StandardMaterial3D:
+			_ceramic_mat(seam.material_override as StandardMaterial3D)
 		at += Vector3.UP * 1.6
 	_lens = Node3D.new()
 	_lens.position = Vector3(0.0, ARM_HEIGHT - 0.8, 0.0)
 	add_child(_lens)
 	_lens_glass = MeshInstance3D.new()
 	_lens_glass.mesh = _build_lens_mesh(LENS_RADIUS)
-	_lens_glass.material_override = Palette.solid(Roster.ANCIENT_LIGHT, 1.2)
+	_lens_glass.material_override = _ceramic_mat(Palette.solid(Roster.ANCIENT_LIGHT, 1.2))
 	_lens.add_child(_lens_glass)
 	var side_eye_mesh := _build_lens_mesh(0.25)
+	var side_eye_mat := _ceramic_mat(Palette.solid(Roster.ANCIENT_LIGHT, 0.8))
 	for side in [-1.0, 1.0]:
 		var eye := MeshInstance3D.new()
 		eye.mesh = side_eye_mesh
-		eye.material_override = Palette.solid(Roster.ANCIENT_LIGHT, 0.8)
+		eye.material_override = side_eye_mat
 		eye.position = Vector3(side * 0.75, -0.2, 0.2)
 		_lens.add_child(eye)
 	_build_palm_fingers()
@@ -293,7 +304,7 @@ func _build_crew() -> void:
 
 func _build_palm_fingers() -> void:
 	_fingers.clear()
-	var finger_mat := _enamel()
+	var finger_mat := _ceramic_mat(_enamel())
 	var count := 5
 	for i in count:
 		var angle := lerpf(-1.05, 1.05, float(i) / float(count - 1))
@@ -358,8 +369,10 @@ func _dress_model() -> void:
 	_skin_rim.albedo_color = _skin_rim_albedo
 	for mesh in _visual_parent().find_children("*", "MeshInstance3D", true, false):
 		BossModel.hide_primitive(mesh)
+		mesh.visible = false
 	for mesh in _lens.find_children("*", "MeshInstance3D", true, false):
 		BossModel.hide_primitive(mesh)
+		mesh.visible = false
 	loaded.name = "MindHandModel"
 	_visual_parent().add_child(loaded)
 	_model = loaded

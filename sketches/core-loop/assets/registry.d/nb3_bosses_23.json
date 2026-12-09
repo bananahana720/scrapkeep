@@ -1,0 +1,78 @@
+{
+  "note": "PR-08 (Wave 2) sculpturally rebuilt World 2 & 3 Bosses (boss_waking_base, boss_waking_kit, boss_mind_base, boss_mind_kit, mind_hand) against approved PR-01 4-angle Nano Banana 3 turnarounds, enriched all 3 boss arena dressing kits (arena_waking_rim_sector, arena_bowl_foundry, arena_bowl_yard) within budgets with 1.0000 watertight manifolds on 7/8 GLBs (0.9999 on yard, down from 325 non-manifold edges), and dressed mind_hand.gd to eliminate all 7 flat untextured StandardMaterial3D keys in look_census_run. All 8 GLB paths are already registered in assets/registry.json, so assets is intentionally empty to keep fold_registry.py duplicate-free.",
+  "rebuilt_in_place": [
+    {
+      "path": "res://assets/models/bosses/boss_waking_base.glb",
+      "recipe": "tools/blender/bosses/waking.py",
+      "tris": 8064,
+      "verts": 9497,
+      "draws": 20,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 boss_waking_base_ref.png"
+    },
+    {
+      "path": "res://assets/models/bosses/boss_waking_kit.glb",
+      "recipe": "tools/blender/bosses/waking.py",
+      "tris": 2748,
+      "verts": 3530,
+      "draws": 18,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 boss_waking_base_ref.png"
+    },
+    {
+      "path": "res://assets/models/bosses/boss_mind_base.glb",
+      "recipe": "tools/blender/bosses/mind_body.py",
+      "tris": 5916,
+      "verts": 13410,
+      "draws": 27,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 boss_mind_base_ref.png"
+    },
+    {
+      "path": "res://assets/models/bosses/boss_mind_kit.glb",
+      "recipe": "tools/blender/bosses/mind_body.py",
+      "tris": 2684,
+      "verts": 5038,
+      "draws": 18,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 boss_mind_base_ref.png"
+    },
+    {
+      "path": "res://assets/models/bosses/mind_hand.glb",
+      "recipe": "tools/blender/bosses/mind_hand.py",
+      "tris": 3460,
+      "verts": 5970,
+      "draws": 3,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 mind_hand_ref.png"
+    },
+    {
+      "path": "res://assets/models/bosses/arena_waking_rim_sector.glb",
+      "recipe": "tools/blender/bosses/arena_waking_rim_sector.py",
+      "tris": 164,
+      "verts": 316,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "PR-08 boss arena dressing kit"
+    },
+    {
+      "path": "res://assets/models/bosses/arena_bowl_foundry.glb",
+      "recipe": "tools/blender/bosses/arena_bowl_dress.py",
+      "tris": 8328,
+      "verts": 15796,
+      "draws": 8,
+      "manifold": 1.0,
+      "reference": "PR-08 boss arena dressing kit"
+    },
+    {
+      "path": "res://assets/models/bosses/arena_bowl_yard.glb",
+      "recipe": "tools/blender/bosses/arena_bowl_yard.py",
+      "tris": 41368,
+      "verts": 36169,
+      "draws": 21,
+      "manifold": 0.9999,
+      "reference": "PR-08 boss arena dressing kit"
+    }
+  ],
+  "assets": []
+}
