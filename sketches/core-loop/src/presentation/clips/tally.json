@@ -4,6 +4,7 @@
   "fps": 30,
   "rig": "pilot-v1",
   "torso_scale": true,
+  "partial": false,
   "controls": "assets/models/world_one/shell_tally.glb:Control.*",
   "anchors": {
     "rest": "bind",

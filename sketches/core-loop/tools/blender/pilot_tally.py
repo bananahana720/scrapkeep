@@ -25,6 +25,7 @@ sys.path.insert(0, str(HERE))
 import common
 import cycles_device
 import polish
+import pilot_morphs
 import rig_pilot
 import anim_rivet_drop as arm_solver
 
@@ -69,6 +70,7 @@ class AnimalSurface:
         self.bones = [n for n, _, _ in bone_schema()]
         self.weights = self.part.bm.verts.layers.int.new("tally_bone")
         self.ledger = self.part.bm.verts.layers.int.new("tally_ledger")
+        self.rigid = self.part.bm.verts.layers.int.new("tally_rigid")
         self.parts = []
 
     def colour(self, name):
@@ -160,6 +162,7 @@ class AnimalSurface:
         for v in self.part.bm.verts:
             if v not in before:
                 v[self.weights] = self.bones.index(bone) + 1
+                v[self.rigid] = 1
                 if name=="ClosedLedger":
                     v[self.ledger]=1
         self.parts.append({"part": name, "bone": bone})
@@ -537,8 +540,10 @@ def export_pilot(arm,obj,path):
         export_animations=True,export_animation_mode="ACTIONS",export_anim_slide_to_zero=True,
         export_frame_range=False,export_force_sampling=True,export_def_bones=False,
         export_skins=True,export_yup=True,export_materials="EXPORT",export_vertex_color="ACTIVE",
-        export_extras=False,export_cameras=False,export_lights=False)
+        export_extras=False,export_cameras=False,export_lights=False,
+        **pilot_morphs.export_morph_gltf_kwargs(sparse=False))
     common.canonical_indices(str(path),vertices=common.POLISH is not None)
+    pilot_morphs.compact_glb_morphs(str(path))
 
 
 def verify_motion(arm,obj,actions):
@@ -699,6 +704,8 @@ def main():
             "references":REFERENCE_HASHES}
     if not args.model_only:
         arm=rig_model(obj)
+        rig_pilot.apply_smooth_skinning(obj,arm,rigid_attr="tally_rigid",blend_radius=0.065,is_cannon=False)
+        pilot_morphs.apply_pilot_morphs(obj,"tally",is_cannon=False)
         actions,tables=animate(arm)
         report["motion"]=verify_motion(arm,obj,actions)
         (PREVIEW/"poses.json").write_text(json.dumps(tables,indent=2)+"\n")

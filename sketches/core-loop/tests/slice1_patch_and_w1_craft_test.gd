@@ -46,7 +46,7 @@ func _check_patch_pilot_rig_and_clips() -> void:
 	_t.check("pilot_patch_anim.glb loads without error", not p.get("missing", false) and not p.get("load_error", false), str(p))
 	_t.eq("pilot_patch_anim.glb has 4 meshes (Pilot, TailBase, TailTip, Tool)", int(p.get("meshes", 0)), 4)
 	_t.eq("pilot_patch_anim.glb has canonical 25-bone skeleton", int(p.get("bone_count", 0)), 25)
-	_t.eq("pilot_patch_anim.glb has 8 animation clips", int(p.get("clip_count", 0)), 8)
+	_t.eq("pilot_patch_anim.glb has 18 animation clips", int(p.get("clip_count", 0)), 18)
 	_t.check("pilot_patch_anim.glb is 100% watertight closed manifold",
 		bool(p.get("watertight", false)) and int(p.get("boundary_edges", 1)) == 0
 		and int(p.get("non_manifold_edges", 1)) == 0 and int(p.get("degenerate_tris", 1)) == 0
@@ -64,7 +64,7 @@ func _check_patch_pilot_rig_and_clips() -> void:
 
 	var inst := (load("res://assets/models/pilot_patch_anim.glb") as PackedScene).instantiate()
 	var ap := inst.find_child("AnimationPlayer", true, false) as AnimationPlayer
-	var want_clips := ["idle_loop", "brace", "drop_land", "heave", "big_cheer", "phew", "slump", "wince"]
+	var want_clips := ["idle_loop", "ult_ride_loop", "brace", "drop_land", "heave", "big_cheer", "phew", "slump", "wince", "class_up", "cast_special", "cast_line", "ult_ready", "ult_windup", "ult_strike", "ult_recover", "smash", "unlock"]
 	for clip in want_clips:
 		_t.check("pilot_patch_anim has clip %s" % clip, ap != null and ap.has_animation(clip), clip)
 	inst.free()

@@ -1,0 +1,955 @@
+{
+  "schema": "pilot-clips-v1",
+  "pilot": "patch",
+  "fps": 30,
+  "rig": "pilot-v1",
+  "torso_scale": true,
+  "partial": false,
+  "controls": "assets/models/world_one/shell_patch.glb:Control.* / Pod (pilot_arm.controls)",
+  "anchors": {
+    "rest": "bind",
+    "ride": {
+      "torso": {
+        "height": 0.98,
+        "pitch": -24
+      },
+      "head": {
+        "pitch": -14
+      },
+      "neck": {
+        "drop": -0.012
+      },
+      "ears": -16,
+      "hand.R": {
+        "at": [
+          0.14,
+          0.28,
+          -0.17
+        ]
+      },
+      "hand.L": {
+        "at": [
+          -0.14,
+          0.28,
+          -0.17
+        ]
+      },
+      "wrist.R": [
+        40,
+        0,
+        0
+      ],
+      "wrist.L": [
+        40,
+        0,
+        0
+      ]
+    }
+  },
+  "clips": {
+    "idle_loop": {
+      "end": 127,
+      "loop": true,
+      "from": "rest",
+      "to": "rest",
+      "ease": "spline",
+      "planted": [
+        "L"
+      ],
+      "source": {
+        "sheet": "design-v3/pilots/patch.md",
+        "row": "idle_loop"
+      },
+      "keys": [
+        {
+          "frame": 1,
+          "pose": "rest",
+          "note": "Seated opossum hacker bind pose with hands on yokes and netbook balanced on right wrist."
+        },
+        {
+          "frame": 28,
+          "torso": {
+            "pitch": 1.4,
+            "yaw": 1.2
+          },
+          "head": {
+            "yaw": 3.0,
+            "pitch": -1.2
+          },
+          "ear.L": {
+            "pitch": 2.0,
+            "yaw": -6.0
+          },
+          "ear.R": {
+            "pitch": 2.0,
+            "yaw": 6.0
+          },
+          "goggles": 2.5,
+          "tail": 5.5,
+          "hand.R": {
+            "control": "Grip.R",
+            "offset": [
+              0.0,
+              0.0,
+              0.010
+            ]
+          },
+          "note": "Gentle breath in, visor settles slightly, opossum ears twitch alertly."
+        },
+        {
+          "frame": 64,
+          "torso": {
+            "pitch": 0.2,
+            "roll": 1.0
+          },
+          "head": {
+            "yaw": -2.4,
+            "pitch": 0.6
+          },
+          "ear.L": {
+            "pitch": -1.5,
+            "yaw": 3.5
+          },
+          "ear.R": {
+            "pitch": -1.5,
+            "yaw": -3.5
+          },
+          "goggles": -1.0,
+          "tail": -4.0,
+          "hand.R": {
+            "control": "Grip.R"
+          },
+          "note": "Counter-glance left toward cable spool while tail curls subtly."
+        },
+        {
+          "frame": 96,
+          "torso": {
+            "pitch": -1.0
+          },
+          "head": {
+            "yaw": 1.5,
+            "pitch": -0.6
+          },
+          "ear.L": {
+            "pitch": 1.2,
+            "yaw": -4.0
+          },
+          "ear.R": {
+            "pitch": 1.2,
+            "yaw": 4.0
+          },
+          "goggles": 1.5,
+          "tail": 3.5,
+          "hand.R": {
+            "control": "Grip.R",
+            "offset": [
+              0.0,
+              0.008,
+              0.0
+            ]
+          },
+          "note": "Small splice probe tap before returning to neutral rest."
+        },
+        {
+          "frame": 127,
+          "pose": "rest",
+          "note": "Seamless idle return to seated bind pose."
+        }
+      ],
+      "beats": {
+        "anticipation": 28,
+        "contact": 64,
+        "peak": 96
+      }
+    },
+    "ult_ride_loop": {
+      "end": 43,
+      "loop": true,
+      "from": "ride",
+      "to": "ride",
+      "ease": "smooth",
+      "planted": [
+        "L",
+        "R"
+      ],
+      "source": {
+        "sheet": "design-v3/PILOT-CLIPS.md",
+        "row": "1.1 ult_ride_loop; Patch lap-bar hacker lean"
+      },
+      "keys": [
+        {
+          "frame": 1,
+          "pose": "ride",
+          "note": "Forward lap-bar lean, visor tucked down, opossum ears laid back."
+        },
+        {
+          "frame": 11,
+          "pose": "ride",
+          "torso": {
+            "height": 0.975,
+            "pitch": -26
+          },
+          "head": {
+            "pitch": -16,
+            "yaw": 3
+          },
+          "tail": 6,
+          "note": "Tuck forward slightly over the lap bar while checking starboard splice arc."
+        },
+        {
+          "frame": 22,
+          "pose": "ride",
+          "note": "Hold centered ride posture."
+        },
+        {
+          "frame": 33,
+          "pose": "ride",
+          "torso": {
+            "height": 0.985,
+            "pitch": -22
+          },
+          "head": {
+            "pitch": -12,
+            "yaw": -3
+          },
+          "tail": -5,
+          "note": "Lift head two degrees to read telemetry while keeping hands planted on the bar."
+        },
+        {
+          "frame": 43,
+          "pose": "ride",
+          "note": "Seamless ride loop end."
+        }
+      ],
+      "beats": {
+        "anticipation": 11,
+        "contact": 22,
+        "peak": 33
+      }
+    },
+    "class_up": {
+      "end": 31,
+      "loop": false,
+      "from": "rest",
+      "to": "rest",
+      "ease": "smooth",
+      "planted": [
+        "L"
+      ],
+      "source": {
+        "sheet": "design-v3/pilots/patch.md",
+        "row": "class_up"
+      },
+      "keys": [
+        {
+          "frame": 1,
+          "pose": "rest",
+          "note": "Seated bind pose on the driving grips."
+        },
+        {
+          "frame": 7,
+          "torso": {
+            "height": 0.99,
+            "pitch": -3
+          },
+          "head": {
+            "pitch": -4
+          },
+          "hand.R": {
+            "control": "Grip.R",
+            "offset": [
+              0.0,
+              -0.02,
+              0.03
+            ]
+          },
+          "note": "Dip slightly to ready the netbook and splice probe."
+        },
+        {
+          "frame": 16,
+          "torso": {
+            "height": 1.02,
+            "pitch": 6,
+            "roll": -4
+          },
+          "head": {
+            "pitch": 8,
+            "yaw": -8
+          },
+          "goggles": -6,
+          "tail": 12,
+          "hand.R": {
+            "at": [
+              0.28,
+              0.30,
+              0.20
+            ]
+          },
+          "wrist.R": [
+            -24,
+            0,
+            10
+          ],
+          "note": "Hold netbook high toward camera as fresh splice packet compiles."
+        },
+        {
+          "frame": 23,
+          "torso": {
+            "height": 1.01,
+            "pitch": 4,
+            "roll": -2
+          },
+          "head": {
+            "pitch": 4,
+            "yaw": -4
+          },
+          "hand.R": {
+            "at": [
+              0.30,
+              0.35,
+              0.12
+            ]
+          },
+          "note": "Hold upgrade grin before lowering wrist."
+        },
+        {
+          "frame": 31,
+          "pose": "rest",
+          "note": "Return smoothly to rest pose."
+        }
+      ],
+      "beats": {
+        "anticipation": 7,
+        "contact": 16,
+        "peak": 23
+      }
+    },
+    "cast_special": {
+      "end": 19,
+      "loop": false,
+      "from": "rest",
+      "to": "rest",
+      "ease": "smooth",
+      "planted": [
+        "L"
+      ],
+      "source": {
+        "sheet": "design-v3/pilots/patch.md",
+        "row": "cast_special"
+      },
+      "keys": [
+        {
+          "frame": 1,
+          "pose": "rest",
+          "note": "Seated bind pose."
+        },
+        {
+          "frame": 5,
+          "torso": {
+            "pitch": 4,
+            "yaw": 6
+          },
+          "head": {
+            "yaw": -4,
+            "pitch": 3
+          },
+          "hand.R": {
+            "control": "GaugeLever",
+            "offset": [
+              -0.02,
+              0.0,
+              0.04
+            ]
+          },
+          "wrist.R": [
+            -18,
+            0,
+            0
+          ],
+          "note": "Right hand reaches cleanly toward the splice gauge lever."
+        },
+        {
+          "frame": 10,
+          "torso": {
+            "pitch": -7,
+            "yaw": -5
+          },
+          "head": {
+            "pitch": -5
+          },
+          "goggles": 6,
+          "hand.R": {
+            "control": "GaugeLever",
+            "offset": [
+              0.0,
+              0.02,
+              -0.02
+            ]
+          },
+          "wrist.R": [
+            14,
+            0,
+            0
+          ],
+          "note": "Snap splice lever forward to discharge arc."
+        },
+        {
+          "frame": 19,
+          "pose": "rest",
+          "note": "Return cleanly to driving grip."
+        }
+      ],
+      "beats": {
+        "anticipation": 5,
+        "contact": 10,
+        "peak": 10
+      }
+    },
+    "cast_line": {
+      "end": 16,
+      "loop": false,
+      "from": "rest",
+      "to": "rest",
+      "ease": "smooth",
+      "planted": [
+        "L"
+      ],
+      "source": {
+        "sheet": "design-v3/pilots/patch.md",
+        "row": "cast_line"
+      },
+      "keys": [
+        {
+          "frame": 1,
+          "pose": "rest",
+          "note": "Seated bind pose."
+        },
+        {
+          "frame": 5,
+          "torso": {
+            "pitch": 5
+          },
+          "head": {
+            "pitch": -4
+          },
+          "hand.R": {
+            "control": "Grip.R",
+            "offset": [
+              0.0,
+              -0.03,
+              0.03
+            ]
+          },
+          "note": "Draw netbook probe hand back along starboard yoke."
+        },
+        {
+          "frame": 9,
+          "torso": {
+            "pitch": -6
+          },
+          "head": {
+            "pitch": -5
+          },
+          "tail": 10,
+          "hand.R": {
+            "control": "Trigger",
+            "offset": [
+              0.0,
+              0.02,
+              0.0
+            ]
+          },
+          "note": "Punch splice trigger forward cleanly."
+        },
+        {
+          "frame": 16,
+          "pose": "rest",
+          "note": "Return smoothly to rest pose."
+        }
+      ],
+      "beats": {
+        "anticipation": 5,
+        "contact": 9,
+        "peak": 9
+      }
+    },
+    "ult_ready": {
+      "end": 25,
+      "loop": false,
+      "from": "rest",
+      "to": "rest",
+      "ease": "smooth",
+      "planted": [
+        "L"
+      ],
+      "source": {
+        "sheet": "design-v3/pilots/patch.md",
+        "row": "ult_ready"
+      },
+      "keys": [
+        {
+          "frame": 1,
+          "pose": "rest",
+          "note": "Seated bind pose."
+        },
+        {
+          "frame": 7,
+          "torso": {
+            "height": 1.02,
+            "pitch": 6
+          },
+          "head": {
+            "pitch": 6
+          },
+          "goggles": -8,
+          "ear.L": {
+            "pitch": 10
+          },
+          "ear.R": {
+            "pitch": 10
+          },
+          "hand.R": {
+            "control": "Grip.R",
+            "offset": [
+              0.0,
+              0.0,
+              0.035
+            ]
+          },
+          "note": "Perk ears up and drop visor slightly into focus."
+        },
+        {
+          "frame": 14,
+          "torso": {
+            "height": 0.99,
+            "pitch": -5
+          },
+          "head": {
+            "pitch": -5
+          },
+          "tail": 12,
+          "hand.R": {
+            "control": "Grip.R"
+          },
+          "note": "Lock hands onto yokes in charged readiness."
+        },
+        {
+          "frame": 25,
+          "pose": "rest",
+          "note": "Return cleanly to rest."
+        }
+      ],
+      "beats": {
+        "anticipation": 7,
+        "contact": 14,
+        "peak": 14
+      }
+    },
+    "ult_windup": {
+      "end": 11,
+      "loop": false,
+      "from": "rest",
+      "to": "ride",
+      "ease": "smooth",
+      "planted": [],
+      "source": {
+        "sheet": "design-v3/pilots/patch.md",
+        "row": "ult_windup"
+      },
+      "keys": [
+        {
+          "frame": 1,
+          "pose": "rest",
+          "note": "Seated bind pose on the driving grips."
+        },
+        {
+          "frame": 4,
+          "torso": {
+            "pitch": -6
+          },
+          "head": {
+            "pitch": -4
+          },
+          "hand.R": {
+            "at": [
+              0.24,
+              0.36,
+              0.0
+            ]
+          },
+          "hand.L": {
+            "at": [
+              -0.24,
+              0.36,
+              0.0
+            ]
+          },
+          "note": "Both paws lift off the yokes toward the lap bar."
+        },
+        {
+          "frame": 8,
+          "pose": "ride",
+          "note": "Both paws grab the lap bar as Patch tucks forward."
+        },
+        {
+          "frame": 11,
+          "pose": "ride",
+          "note": "Forward lap-bar ride anchor."
+        }
+      ],
+      "beats": {
+        "anticipation": 4,
+        "contact": 8,
+        "peak": 11
+      }
+    },
+    "ult_strike": {
+      "end": 19,
+      "loop": false,
+      "from": "ride",
+      "to": "ride",
+      "ease": "smooth",
+      "planted": [
+        "L"
+      ],
+      "source": {
+        "sheet": "design-v3/pilots/patch.md",
+        "row": "ult_strike"
+      },
+      "keys": [
+        {
+          "frame": 1,
+          "pose": "ride",
+          "note": "Forward lap-bar lean."
+        },
+        {
+          "frame": 5,
+          "pose": "ride",
+          "torso": {
+            "height": 0.97,
+            "pitch": -28
+          },
+          "head": {
+            "pitch": -16
+          },
+          "note": "Coil deep over the lap bar."
+        },
+        {
+          "frame": 10,
+          "pose": "ride",
+          "torso": {
+            "height": 1.02,
+            "pitch": 8,
+            "yaw": -6
+          },
+          "head": {
+            "pitch": 6
+          },
+          "tail": 14,
+          "hand.R": {
+            "at": [
+              0.26,
+              0.36,
+              0.08
+            ]
+          },
+          "wrist.R": [
+            -16,
+            0,
+            0
+          ],
+          "note": "Snap upright as right hand whips netbook probe overhead to splice."
+        },
+        {
+          "frame": 15,
+          "pose": "ride",
+          "torso": {
+            "height": 0.99,
+            "pitch": -12
+          },
+          "note": "Re-seat right hand onto the lap bar."
+        },
+        {
+          "frame": 19,
+          "pose": "ride",
+          "note": "Return cleanly to ride anchor."
+        }
+      ],
+      "beats": {
+        "anticipation": 5,
+        "contact": 10,
+        "peak": 10
+      }
+    },
+    "ult_recover": {
+      "end": 22,
+      "loop": false,
+      "from": "ride",
+      "to": "rest",
+      "ease": "smooth",
+      "planted": [],
+      "source": {
+        "sheet": "design-v3/pilots/patch.md",
+        "row": "ult_recover"
+      },
+      "keys": [
+        {
+          "frame": 1,
+          "pose": "ride",
+          "note": "Start upright recovery from lap-bar ride anchor."
+        },
+        {
+          "frame": 8,
+          "torso": {
+            "height": 1.01,
+            "pitch": 4
+          },
+          "head": {
+            "pitch": 4
+          },
+          "hand.R": {
+            "at": [
+              0.25,
+              0.36,
+              0.0
+            ]
+          },
+          "hand.L": {
+            "at": [
+              -0.25,
+              0.36,
+              0.0
+            ]
+          },
+          "note": "Sit back up while reaching both paws toward the yokes."
+        },
+        {
+          "frame": 15,
+          "torso": {
+            "height": 1.0,
+            "pitch": 1
+          },
+          "hand.R": {
+            "control": "Grip.R"
+          },
+          "hand.L": {
+            "control": "Grip.L"
+          },
+          "note": "Take the driving grips cleanly."
+        },
+        {
+          "frame": 22,
+          "pose": "rest",
+          "note": "Settle into rest pose."
+        }
+      ],
+      "beats": {
+        "anticipation": 8,
+        "contact": 15,
+        "peak": 15
+      }
+    },
+    "smash": {
+      "end": 19,
+      "loop": false,
+      "from": "rest",
+      "to": "rest",
+      "ease": "smooth",
+      "planted": [
+        "L"
+      ],
+      "source": {
+        "sheet": "design-v3/pilots/patch.md",
+        "row": "smash"
+      },
+      "keys": [
+        {
+          "frame": 1,
+          "pose": "rest",
+          "note": "Seated bind pose."
+        },
+        {
+          "frame": 5,
+          "torso": {
+            "height": 1.02,
+            "pitch": 6,
+            "yaw": 6
+          },
+          "head": {
+            "pitch": 4
+          },
+          "hand.R": {
+            "at": [
+              0.30,
+              0.34,
+              0.14
+            ]
+          },
+          "wrist.R": [
+            -20,
+            0,
+            0
+          ],
+          "note": "Wind back torso and raise netbook elbow."
+        },
+        {
+          "frame": 10,
+          "torso": {
+            "height": 0.97,
+            "pitch": -8,
+            "yaw": -5
+          },
+          "head": {
+            "pitch": -7
+          },
+          "tail": -12,
+          "hand.R": {
+            "control": "Grip.R",
+            "offset": [
+              0.0,
+              0.03,
+              -0.03
+            ]
+          },
+          "wrist.R": [
+            16,
+            0,
+            0
+          ],
+          "note": "Slam starboard yoke forward on impact."
+        },
+        {
+          "frame": 19,
+          "pose": "rest",
+          "note": "Settle cleanly back to rest."
+        }
+      ],
+      "beats": {
+        "anticipation": 5,
+        "contact": 10,
+        "peak": 10
+      }
+    },
+    "unlock": {
+      "end": 73,
+      "loop": false,
+      "from": "rest",
+      "to": "rest",
+      "ease": "smooth",
+      "planted": [
+        "L"
+      ],
+      "source": {
+        "sheet": "design-v3/pilots/patch.md",
+        "row": "unlock"
+      },
+      "keys": [
+        {
+          "frame": 1,
+          "pose": "rest",
+          "note": "Seated bind pose."
+        },
+        {
+          "frame": 16,
+          "torso": {
+            "height": 1.02,
+            "pitch": 5,
+            "yaw": 10
+          },
+          "head": {
+            "yaw": 14,
+            "pitch": 4
+          },
+          "goggles": -6,
+          "ear.L": {
+            "pitch": 10
+          },
+          "ear.R": {
+            "pitch": 10
+          },
+          "hand.R": {
+            "at": [
+              0.29,
+              0.34,
+              0.14
+            ]
+          },
+          "wrist.R": [
+            -18,
+            0,
+            10
+          ],
+          "note": "Patch turns right and flashes the stickered netbook lid."
+        },
+        {
+          "frame": 36,
+          "torso": {
+            "height": 1.02,
+            "pitch": 6,
+            "yaw": -8
+          },
+          "head": {
+            "yaw": -12,
+            "pitch": 5
+          },
+          "tail": 14,
+          "hand.R": {
+            "at": [
+              0.30,
+              0.32,
+              0.18
+            ]
+          },
+          "wrist.R": [
+            -22,
+            0,
+            -8
+          ],
+          "note": "Hold proud hacker wave across the center."
+        },
+        {
+          "frame": 55,
+          "torso": {
+            "height": 1.0,
+            "pitch": 2,
+            "yaw": -2
+          },
+          "head": {
+            "yaw": -2,
+            "pitch": 2
+          },
+          "hand.R": {
+            "control": "Grip.R",
+            "offset": [
+              0.0,
+              0.0,
+              0.02
+            ]
+          },
+          "note": "Return netbook wrist toward yoke."
+        },
+        {
+          "frame": 73,
+          "pose": "rest",
+          "note": "Settle calmly into seated bind pose."
+        }
+      ],
+      "beats": {
+        "anticipation": 16,
+        "contact": 36,
+        "peak": 36
+      }
+    }
+  },
+  "machinery": [
+    {
+      "control": "Control.GaugeLever",
+      "part": "Splice gauge lever",
+      "kind": "lever",
+      "motion": "Pitches +-14 deg forward on splice discharge",
+      "when": "cast_special, cast_line",
+      "spec": "assets/models/world_one/shell_patch.glb",
+      "mesh": "Pod"
+    }
+  ]
+}

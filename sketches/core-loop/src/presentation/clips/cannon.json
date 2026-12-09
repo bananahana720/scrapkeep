@@ -4,10 +4,42 @@
   "fps": 30,
   "rig": "pilot-v1",
   "torso_scale": false,
-  "partial": true,
+  "partial": false,
   "controls": "assets/models/world_one/shell_cannon.glb:Control.* / Pod (pilot_arm.controls)",
   "anchors": {
-    "rest": "bind"
+    "rest": "bind",
+    "ride": {
+      "torso": {
+        "pitch": -14
+      },
+      "head": {
+        "pitch": -10
+      },
+      "hand.R": {
+        "at": [
+          0.16,
+          0.30,
+          -0.15
+        ]
+      },
+      "hand.L": {
+        "at": [
+          -0.16,
+          0.30,
+          -0.15
+        ]
+      },
+      "wrist.R": [
+        35,
+        0,
+        0
+      ],
+      "wrist.L": [
+        35,
+        0,
+        0
+      ]
+    }
   },
   "clips": {
     "idle_loop": {
@@ -529,6 +561,759 @@
           "note": "The left paw holds the yoke and the right paddle rests on it in the bind pose."
         }
       ]
+    },
+    "ult_ride_loop": {
+      "end": 43,
+      "loop": true,
+      "from": "ride",
+      "to": "ride",
+      "ease": "smooth",
+      "planted": [
+        "L",
+        "R"
+      ],
+      "source": {
+        "sheet": "design-v3/PILOT-CLIPS.md",
+        "row": "1.1 ult_ride_loop; Cannon ceramic brace ride"
+      },
+      "keys": [
+        {
+          "frame": 1,
+          "pose": "ride",
+          "note": "Seated lap-bar brace with rigid cast torso tilted forward."
+        },
+        {
+          "frame": 11,
+          "pose": "ride",
+          "torso": {
+            "pitch": -17,
+            "roll": -2
+          },
+          "head": {
+            "pitch": -12,
+            "yaw": 3
+          },
+          "note": "Ceramic torso presses down slightly over the bar as optics scan starboard."
+        },
+        {
+          "frame": 22,
+          "pose": "ride",
+          "torso": {
+            "pitch": -14
+          },
+          "head": {
+            "pitch": -10
+          },
+          "note": "Hold centered ride silhouette."
+        },
+        {
+          "frame": 33,
+          "pose": "ride",
+          "torso": {
+            "pitch": -12,
+            "roll": 2
+          },
+          "head": {
+            "pitch": -8,
+            "yaw": -3
+          },
+          "note": "Small counter-roll left while keeping both paddles anchored on the lap bar."
+        },
+        {
+          "frame": 43,
+          "pose": "ride",
+          "note": "Return cleanly to ride anchor."
+        }
+      ],
+      "beats": {
+        "anticipation": 11,
+        "contact": 22,
+        "peak": 33
+      }
+    },
+    "class_up": {
+      "end": 28,
+      "loop": false,
+      "from": "rest",
+      "to": "rest",
+      "ease": "smooth",
+      "planted": [
+        "L"
+      ],
+      "source": {
+        "sheet": "design-v3/pilots/cannon.md",
+        "row": "class_up"
+      },
+      "keys": [
+        {
+          "frame": 1,
+          "pose": "rest",
+          "note": "Seated bind pose on the driving yokes."
+        },
+        {
+          "frame": 6,
+          "torso": {
+            "pitch": -3
+          },
+          "head": {
+            "pitch": -3
+          },
+          "hand.R": {
+            "at": [
+              0.30,
+              0.38,
+              0.04
+            ]
+          },
+          "note": "Anticipation dip before raising the right paddle."
+        },
+        {
+          "frame": 14,
+          "torso": {
+            "pitch": 6,
+            "roll": -4
+          },
+          "head": {
+            "pitch": 8,
+            "yaw": -6
+          },
+          "hand.R": {
+            "at": [
+              0.30,
+              0.30,
+              0.20
+            ]
+          },
+          "wrist.R": [
+            -25,
+            0,
+            12
+          ],
+          "note": "Right ceramic fan raises upright in a proud salute."
+        },
+        {
+          "frame": 20,
+          "torso": {
+            "pitch": 4,
+            "roll": -2
+          },
+          "head": {
+            "pitch": 5,
+            "yaw": -4
+          },
+          "hand.R": {
+            "at": [
+              0.31,
+              0.34,
+              0.14
+            ]
+          },
+          "note": "Hold upgrade crest before settling."
+        },
+        {
+          "frame": 28,
+          "pose": "rest",
+          "note": "Return smoothly to rest pose."
+        }
+      ],
+      "beats": {
+        "anticipation": 6,
+        "contact": 14,
+        "peak": 20
+      }
+    },
+    "cast_special": {
+      "end": 19,
+      "loop": false,
+      "from": "rest",
+      "to": "rest",
+      "ease": "smooth",
+      "planted": [
+        "L"
+      ],
+      "source": {
+        "sheet": "design-v3/pilots/cannon.md",
+        "row": "cast_special"
+      },
+      "keys": [
+        {
+          "frame": 1,
+          "pose": "rest",
+          "note": "Seated bind pose."
+        },
+        {
+          "frame": 5,
+          "torso": {
+            "pitch": 5,
+            "yaw": 6
+          },
+          "head": {
+            "pitch": 3,
+            "yaw": -4
+          },
+          "hand.R": {
+            "control": "Grip.R",
+            "offset": [
+              0.0,
+              -0.02,
+              0.04
+            ]
+          },
+          "wrist.R": [
+            -18,
+            0,
+            0
+          ],
+          "note": "Right paddle cocks up over the firing control."
+        },
+        {
+          "frame": 10,
+          "torso": {
+            "pitch": -8,
+            "yaw": -4
+          },
+          "head": {
+            "pitch": -6
+          },
+          "hand.R": {
+            "control": "Trigger",
+            "offset": [
+              0.0,
+              0.0,
+              0.01
+            ]
+          },
+          "wrist.R": [
+            12,
+            0,
+            0
+          ],
+          "note": "Paddle strikes the trigger housing cleanly."
+        },
+        {
+          "frame": 19,
+          "pose": "rest",
+          "note": "Settle back onto yokes."
+        }
+      ],
+      "beats": {
+        "anticipation": 5,
+        "contact": 10,
+        "peak": 10
+      }
+    },
+    "cast_line": {
+      "end": 15,
+      "loop": false,
+      "from": "rest",
+      "to": "rest",
+      "ease": "smooth",
+      "planted": [
+        "L"
+      ],
+      "source": {
+        "sheet": "design-v3/pilots/cannon.md",
+        "row": "cast_line"
+      },
+      "keys": [
+        {
+          "frame": 1,
+          "pose": "rest",
+          "note": "Seated bind pose."
+        },
+        {
+          "frame": 4,
+          "torso": {
+            "pitch": 4
+          },
+          "head": {
+            "pitch": -4
+          },
+          "hand.R": {
+            "control": "Grip.R",
+            "offset": [
+              0.0,
+              -0.03,
+              0.03
+            ]
+          },
+          "note": "Draw right yoke back cleanly."
+        },
+        {
+          "frame": 8,
+          "torso": {
+            "pitch": -7
+          },
+          "head": {
+            "pitch": -5
+          },
+          "hand.R": {
+            "control": "Grip.R",
+            "offset": [
+              0.0,
+              0.04,
+              -0.01
+            ]
+          },
+          "note": "Punch line forward along firing axis."
+        },
+        {
+          "frame": 15,
+          "pose": "rest",
+          "note": "Return cleanly to rest."
+        }
+      ],
+      "beats": {
+        "anticipation": 4,
+        "contact": 8,
+        "peak": 8
+      }
+    },
+    "ult_ready": {
+      "end": 25,
+      "loop": false,
+      "from": "rest",
+      "to": "rest",
+      "ease": "smooth",
+      "planted": [
+        "L"
+      ],
+      "source": {
+        "sheet": "design-v3/pilots/cannon.md",
+        "row": "ult_ready"
+      },
+      "keys": [
+        {
+          "frame": 1,
+          "pose": "rest",
+          "note": "Seated bind pose."
+        },
+        {
+          "frame": 7,
+          "torso": {
+            "pitch": 6
+          },
+          "head": {
+            "pitch": 6
+          },
+          "shoulder": {
+            "lift": 0.014
+          },
+          "hand.R": {
+            "control": "Grip.R",
+            "offset": [
+              0.0,
+              0.0,
+              0.03
+            ]
+          },
+          "note": "Square shoulders and lift optic barrel slightly."
+        },
+        {
+          "frame": 14,
+          "torso": {
+            "pitch": -6
+          },
+          "head": {
+            "pitch": -6
+          },
+          "shoulder": {
+            "lift": -0.008
+          },
+          "hand.R": {
+            "control": "Grip.R"
+          },
+          "note": "Lock ceramic chassis forward into firing readiness."
+        },
+        {
+          "frame": 25,
+          "pose": "rest",
+          "note": "Return smoothly to rest."
+        }
+      ],
+      "beats": {
+        "anticipation": 7,
+        "contact": 14,
+        "peak": 14
+      }
+    },
+    "ult_windup": {
+      "end": 11,
+      "loop": false,
+      "from": "rest",
+      "to": "ride",
+      "ease": "smooth",
+      "planted": [],
+      "source": {
+        "sheet": "design-v3/pilots/cannon.md",
+        "row": "ult_windup"
+      },
+      "keys": [
+        {
+          "frame": 1,
+          "pose": "rest",
+          "note": "Seated bind pose on the driving yokes."
+        },
+        {
+          "frame": 4,
+          "torso": {
+            "pitch": -5
+          },
+          "head": {
+            "pitch": -4
+          },
+          "hand.R": {
+            "at": [
+              0.24,
+              0.36,
+              0.02
+            ]
+          },
+          "hand.L": {
+            "at": [
+              -0.24,
+              0.36,
+              0.02
+            ]
+          },
+          "note": "Both fans release the yokes and sweep toward the lap bar."
+        },
+        {
+          "frame": 8,
+          "pose": "ride",
+          "note": "Both paddles clamp onto the lap bar."
+        },
+        {
+          "frame": 11,
+          "pose": "ride",
+          "note": "Seated lap-bar ride anchor."
+        }
+      ],
+      "beats": {
+        "anticipation": 4,
+        "contact": 8,
+        "peak": 11
+      }
+    },
+    "ult_strike": {
+      "end": 16,
+      "loop": false,
+      "from": "ride",
+      "to": "ride",
+      "ease": "smooth",
+      "planted": [
+        "L"
+      ],
+      "source": {
+        "sheet": "design-v3/pilots/cannon.md",
+        "row": "ult_strike"
+      },
+      "keys": [
+        {
+          "frame": 1,
+          "pose": "ride",
+          "note": "Forward lap-bar brace."
+        },
+        {
+          "frame": 4,
+          "pose": "ride",
+          "torso": {
+            "pitch": -18
+          },
+          "head": {
+            "pitch": -12
+          },
+          "note": "Coil slightly deeper over the lap bar."
+        },
+        {
+          "frame": 8,
+          "pose": "ride",
+          "torso": {
+            "pitch": 6,
+            "yaw": -6
+          },
+          "head": {
+            "pitch": 4
+          },
+          "hand.R": {
+            "at": [
+              0.24,
+              0.36,
+              0.04
+            ]
+          },
+          "wrist.R": [
+            -12,
+            0,
+            0
+          ],
+          "note": "Torso recoils upright as right paddle fires clear of the bar."
+        },
+        {
+          "frame": 12,
+          "pose": "ride",
+          "torso": {
+            "pitch": -8
+          },
+          "note": "Settle back down toward the bar."
+        },
+        {
+          "frame": 16,
+          "pose": "ride",
+          "note": "Hold ride anchor."
+        }
+      ],
+      "beats": {
+        "anticipation": 4,
+        "contact": 8,
+        "peak": 8
+      }
+    },
+    "ult_recover": {
+      "end": 19,
+      "loop": false,
+      "from": "ride",
+      "to": "rest",
+      "ease": "smooth",
+      "planted": [],
+      "source": {
+        "sheet": "design-v3/pilots/cannon.md",
+        "row": "ult_recover"
+      },
+      "keys": [
+        {
+          "frame": 1,
+          "pose": "ride",
+          "note": "Begin upright recovery from the lap-bar anchor."
+        },
+        {
+          "frame": 7,
+          "torso": {
+            "pitch": 4
+          },
+          "head": {
+            "pitch": 4
+          },
+          "hand.R": {
+            "at": [
+              0.25,
+              0.36,
+              0.0
+            ]
+          },
+          "hand.L": {
+            "at": [
+              -0.25,
+              0.36,
+              0.0
+            ]
+          },
+          "note": "Torso straightens as paddles sweep back up to the yokes."
+        },
+        {
+          "frame": 13,
+          "torso": {
+            "pitch": 1
+          },
+          "hand.R": {
+            "control": "Grip.R"
+          },
+          "hand.L": {
+            "control": "Grip.L"
+          },
+          "note": "Reacquire driving yokes."
+        },
+        {
+          "frame": 19,
+          "pose": "rest",
+          "note": "Settled upright rest pose."
+        }
+      ],
+      "beats": {
+        "anticipation": 7,
+        "contact": 13,
+        "peak": 13
+      }
+    },
+    "smash": {
+      "end": 18,
+      "loop": false,
+      "from": "rest",
+      "to": "rest",
+      "ease": "smooth",
+      "planted": [
+        "L"
+      ],
+      "source": {
+        "sheet": "design-v3/pilots/cannon.md",
+        "row": "smash"
+      },
+      "keys": [
+        {
+          "frame": 1,
+          "pose": "rest",
+          "note": "Seated bind pose."
+        },
+        {
+          "frame": 5,
+          "torso": {
+            "pitch": 6,
+            "yaw": 6
+          },
+          "head": {
+            "pitch": 4
+          },
+          "hand.R": {
+            "at": [
+              0.30,
+              0.34,
+              0.14
+            ]
+          },
+          "wrist.R": [
+            -22,
+            0,
+            0
+          ],
+          "note": "Wind back torso and raise right ceramic fan."
+        },
+        {
+          "frame": 9,
+          "torso": {
+            "pitch": -9,
+            "yaw": -5
+          },
+          "head": {
+            "pitch": -8
+          },
+          "hand.R": {
+            "control": "Grip.R",
+            "offset": [
+              0.0,
+              0.04,
+              -0.04
+            ]
+          },
+          "wrist.R": [
+            16,
+            0,
+            0
+          ],
+          "note": "Heavy ceramic strike forward onto the console."
+        },
+        {
+          "frame": 18,
+          "pose": "rest",
+          "note": "Return cleanly to rest."
+        }
+      ],
+      "beats": {
+        "anticipation": 5,
+        "contact": 9,
+        "peak": 9
+      }
+    },
+    "unlock": {
+      "end": 85,
+      "loop": false,
+      "from": "rest",
+      "to": "rest",
+      "ease": "smooth",
+      "planted": [
+        "L"
+      ],
+      "source": {
+        "sheet": "design-v3/pilots/cannon.md",
+        "row": "unlock"
+      },
+      "keys": [
+        {
+          "frame": 1,
+          "pose": "rest",
+          "note": "Seated bind pose on the driving yokes."
+        },
+        {
+          "frame": 18,
+          "torso": {
+            "pitch": 5,
+            "yaw": 10
+          },
+          "head": {
+            "yaw": 14,
+            "pitch": 4
+          },
+          "shoulder": {
+            "lift": 0.008
+          },
+          "hand.R": {
+            "at": [
+              0.30,
+              0.35,
+              0.12
+            ]
+          },
+          "wrist.R": [
+            -18,
+            0,
+            8
+          ],
+          "note": "Turn smoothly right while lifting the right paddle in greeting."
+        },
+        {
+          "frame": 42,
+          "torso": {
+            "pitch": 6,
+            "yaw": -8
+          },
+          "head": {
+            "yaw": -12,
+            "pitch": 6
+          },
+          "hand.R": {
+            "at": [
+              0.31,
+              0.32,
+              0.16
+            ]
+          },
+          "wrist.R": [
+            -24,
+            0,
+            -6
+          ],
+          "note": "Hold proud upright presentation across center-left."
+        },
+        {
+          "frame": 64,
+          "torso": {
+            "pitch": 2,
+            "yaw": -2
+          },
+          "head": {
+            "yaw": -3,
+            "pitch": 2
+          },
+          "hand.R": {
+            "control": "Grip.R",
+            "offset": [
+              0.0,
+              0.0,
+              0.02
+            ]
+          },
+          "note": "Lower the right paddle back toward the yoke."
+        },
+        {
+          "frame": 85,
+          "pose": "rest",
+          "note": "Settle into rest pose."
+        }
+      ],
+      "beats": {
+        "anticipation": 18,
+        "contact": 42,
+        "peak": 42
+      }
     }
   },
   "machinery": [

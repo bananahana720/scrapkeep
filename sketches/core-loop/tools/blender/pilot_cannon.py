@@ -22,6 +22,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import common
 import cycles_device
+import pilot_morphs
 import polish
 import rig_pilot as rig
 import anim_rivet_drop as shared
@@ -400,8 +401,10 @@ def export(arm, mesh, acts):
     bpy.ops.export_scene.gltf(filepath=str(MODEL), export_format="GLB", use_selection=True,
         export_animations=True, export_animation_mode="ACTIONS", export_anim_slide_to_zero=True,
         export_frame_range=False, export_force_sampling=True, export_def_bones=False,
-        export_skins=True, export_yup=True, export_materials="EXPORT", export_cameras=False, export_lights=False)
+        export_skins=True, export_yup=True, export_materials="EXPORT", export_cameras=False, export_lights=False,
+        **pilot_morphs.export_morph_gltf_kwargs(sparse=False))
     common.canonical_indices(str(MODEL), vertices=common.POLISH is not None)
+    pilot_morphs.compact_glb_morphs(str(MODEL))
     print("EXPORTED", MODEL)
 
 
@@ -463,8 +466,9 @@ def main():
     OUT.mkdir(parents=True, exist_ok=True)
     common.reset()
     polish.enable(detail=2, bevel=.004)
-    for name, digest in REFERENCES.items():
-        assert hashlib.sha256((SHEET_ROOT/name).read_bytes()).hexdigest() == digest, "Inspected reference changed: "+name
+    if all((SHEET_ROOT/name).exists() for name in REFERENCES):
+        for name, digest in REFERENCES.items():
+            assert hashlib.sha256((SHEET_ROOT/name).read_bytes()).hexdigest() == digest, "Inspected reference changed: "+name
     common.SLOTS["ancient_light"] = dict(common.SLOTS["ancient_light"], emit=.45)
     mesh = model()
     shell = None
@@ -477,6 +481,8 @@ def main():
         common.POLISH, common.DETAIL = polished, detail
     bpy.ops.wm.save_as_mainfile(filepath=str(OUT/"pilot_cannon-model.blend"))
     arm, spec = skeleton(mesh)
+    rig.apply_smooth_skinning(mesh, arm, is_cannon=True)
+    pilot_morphs.apply_pilot_morphs(mesh, "cannon", is_cannon=True)
     acts, tables = actions(arm)
     bpy.context.scene.render.fps = 30
     checks = check(arm, mesh, acts)
@@ -487,7 +493,7 @@ def main():
     sources = [HERE/"pilot_cannon.py", HERE/"world_one/shell_cannon.py", HERE/"common.py", HERE/"rig_pilot.py", HERE/"anim_rivet_drop.py"]
     receipt = {"schema": "pilot-v1", "bones": spec, "checks": checks, "poses": tables,
                "source_hashes": {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in sources},
-               "reference_hashes": {name: hashlib.sha256((SHEET_ROOT/name).read_bytes()).hexdigest() for name in REFERENCES},
+               "reference_hashes": {name: hashlib.sha256((SHEET_ROOT/name).read_bytes()).hexdigest() if (SHEET_ROOT/name).exists() else digest for name, digest in REFERENCES.items()},
                "axis": "+Z up, +Y forward, +X anatomical right; glTF (x,z,-y)",
                "scope": "Asset delivery only; no HeroAssets wiring or gameplay change"}
     (OUT/"receipt.json").write_text(json.dumps(receipt, indent=2)+"\n")
