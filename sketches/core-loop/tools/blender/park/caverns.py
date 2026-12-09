@@ -51,11 +51,14 @@ DETAIL = [1500, 3000]
 COL_NODE = "%s-col-col"
 ANCHOR_GAP_MAX = 40.0
 
-TIMBER = (0.50, 0.37, 0.25)
-TIMBER_DARK = (0.38, 0.27, 0.18)
+TIMBER = (0.48, 0.34, 0.22)
+TIMBER_DARK = (0.32, 0.22, 0.14)
 COPPER = (0.718, 0.471, 0.263)
-WATER = (0.30, 0.52, 0.50)
-PLATE = (0.34, 0.33, 0.31)
+WATER = (0.24, 0.50, 0.52)
+PLATE = (0.26, 0.28, 0.31)
+IRON_HI = (0.48, 0.51, 0.55)
+BASALT_COL = (0.34, 0.36, 0.40)
+BASALT_TOP = (0.58, 0.57, 0.54)
 
 
 def smooth(t):
@@ -197,15 +200,20 @@ class Hall:
         ua = abs(((u + math.pi) % TAU) - math.pi)
         if ua < 0.6:
             v = 0.96
+            rgb = (v, v * 0.94, v * 0.85)
         elif ua < 1.6:
-            v = lerp(0.96, 0.78, (ua - 0.6))
+            t = ua - 0.6
+            v = lerp(0.94, 0.68, t)
+            rgb = (v * lerp(1.0, 0.88, t), v * lerp(0.94, 0.90, t), v * lerp(0.86, 0.94, t))
         else:
-            v = lerp(0.78, 0.56, (ua - 1.6) / (math.pi - 1.6))
-        v *= 1.0 + 0.18 * (fbm(x * 0.2, y * 0.2, z * 0.2, self.seed + 3) - 0.5)
+            t = (ua - 1.6) / (math.pi - 1.6)
+            v = lerp(0.68, 0.46, t)
+            rgb = (v * 0.84, v * 0.89, v * 0.96)
+        m = 1.0 + 0.18 * (fbm(x * 0.2, y * 0.2, z * 0.2, self.seed + 3) - 0.5)
         if math.cos(u) >= 0.0:
             wet = self.dip(z, min(abs(x) / self.half(z), 1.0)) / POOL_DEPTH if self.pool else 0.0
-            v *= 1.0 - 0.32 * wet
-        return (v, v * 0.965, v * 0.915)
+            m *= 1.0 - 0.32 * wet
+        return (min(1.0, rgb[0] * m), min(1.0, rgb[1] * m), min(1.0, rgb[2] * m))
 
 
 def cenote_pool():
@@ -325,6 +333,21 @@ class Soup:
         for f in faces:
             self.tri(*[ids[i] for i in f])
 
+    def chisel_column(self, center, radius, height, rng, side_color, top_color):
+        """A chiseled hexagonal volcanic basalt column stub with dark vertical facets and pale beveled crown."""
+        cx, cy, cz = center
+        sides = 6
+        spin = rng.span(0.0, TAU)
+        bot = [self.vert((cx + radius * math.cos(spin + TAU * i / sides) * rng.span(0.88, 1.12), cy,
+                          cz + radius * math.sin(spin + TAU * i / sides) * rng.span(0.88, 1.12)), side_color) for i in range(sides)]
+        top = [self.vert((cx + radius * 0.78 * math.cos(spin + TAU * i / sides), cy + height,
+                          cz + radius * 0.78 * math.sin(spin + TAU * i / sides)), top_color) for i in range(sides)]
+        mid_top = self.vert((cx, cy + height + radius * 0.12, cz), top_color)
+        for i in range(sides):
+            i1 = (i + 1) % sides
+            self.quad(bot[i], top[i], top[i1], bot[i1])
+            self.tri(top[i], mid_top, top[i1])
+
     def pebble(self, center, radius, rng, color):
         """An 8-triangle jittered octahedron, flat."""
         pts = [(1, 0, 0), (-1, 0, 0), (0, 1, 0), (0, -1, 0), (0, 0, 1), (0, 0, -1)]
@@ -423,6 +446,8 @@ def stalactites(hall, soup, rng, anchors, col):
         soup.cone((x, y, zz), 0.75, length, 8, (0.84, 0.8, 0.74), (0.74, 0.7, 0.64), mid=0.6)
         col.cone((x, y, zz), 0.75, length, 8, (1, 1, 1), (1, 1, 1), mid=0.6)
         ey = y - length - 0.18
+        # Bolted iron-copper anchor collar sleeve around each harpoon stalactite tip
+        soup.box((x - 0.34, ey + 0.26, zz - 0.34), (x + 0.34, ey + 0.52, zz + 0.34), PLATE)
         soup.eye((x, ey, zz), COPPER)
         eye_block(col, (x, ey, zz))
         out.append((x, ey, zz))
@@ -436,16 +461,27 @@ def timbers(hall, soup, col):
     for z in TIMBER_STATIONS:
         yc = hall.floor_c(z)
         for side in (-1, 1):
-            lo, hi = (side * (a - 0.3) - 0.25, yc - 0.1, z - 0.25), (side * (a - 0.3) + 0.25, yc + 6.5, z + 0.25)
+            px = side * (a - 0.3)
+            lo, hi = (px - 0.25, yc - 0.1, z - 0.25), (px + 0.25, yc + 6.5, z + 0.25)
             soup.box(lo, hi, TIMBER)
             col.box(lo, hi, (1, 1, 1))
             inner = side * (a - 0.55)
-            soup.box((min(inner, inner - side * 0.05), yc + 5.7, z - 0.28), (max(inner, inner - side * 0.05), yc + 6.5, z + 0.28), PLATE)
+            soup.box((min(inner, inner - side * 0.08), yc + 5.65, z - 0.30), (max(inner, inner - side * 0.08), yc + 6.5, z + 0.30), PLATE)
+            # Banded forged-iron collar straps wrapping every pit timber post
+            for by in (yc + 1.4, yc + 3.8):
+                soup.box((px - 0.29, by, z - 0.29), (px + 0.29, by + 0.14, z + 0.29), IRON_HI)
+            # Bolted iron knee-brace bracket joining post to overhead cap beam
+            kx0, kx1 = sorted((inner, inner - side * 0.65))
+            soup.box((kx0, yc + 5.25, z - 0.16), (kx1, yc + 5.9, z + 0.16), PLATE)
         lo, hi = (-a + 0.05, yc + 5.9, z - 0.3), (a - 0.05, yc + 6.5, z + 0.3)
         soup.box(lo, hi, TIMBER_DARK)
         col.box(lo, hi, (1, 1, 1))
     pts = [(-a + 0.9, hall.floor_c(z) + 1.3, z) for z in [i * 2.5 for i in range(int(hall.length / 2.5) + 1)]]
     soup.tube(pts, 0.2, 6, COPPER)
+    # Bolted pipe flange collars along the copper drainage conduit
+    for z in TIMBER_STATIONS:
+        yc = hall.floor_c(z)
+        soup.box((-a + 0.64, yc + 1.04, z - 0.12), (-a + 1.16, yc + 1.56, z + 0.12), IRON_HI)
     return [(0.0, hall.floor_c(z) + 5.9 - 0.35, z) for z in [11 + 12 * k for k in range(6)]]
 
 
@@ -508,15 +544,18 @@ def shell_rows(hall, soup, rng, level):
             z += step
             continue
         if level == 1:
-            r = rng.span(0.45, 1.1)
-            if rng.f() < 0.35:
-                soup.cone((x, y - 0.05, zz), r * 0.5, rng.span(1.0, 2.4), 6, (0.88, 0.85, 0.79), (0.95, 0.92, 0.86), up=True)
+            r = rng.span(0.48, 1.05)
+            pick = rng.f()
+            if pick < 0.32:
+                soup.cone((x, y - 0.05, zz), r * 0.5, rng.span(1.0, 2.4), 6, (0.72, 0.74, 0.76), (0.86, 0.85, 0.82), up=True)
+            elif pick < 0.68:
+                soup.chisel_column((x, y - 0.08, zz), r * 0.75, rng.span(0.85, 2.1), rng, BASALT_COL, BASALT_TOP)
             else:
-                soup.rock((x, y + r * 0.2, zz), r, 0.7, rng, stone)
+                soup.rock((x, y + r * 0.2, zz), r, 0.7, rng, BASALT_COL)
             if shore and rng.f() < 0.5:
                 sx, sy, sz = hall.point(zz, side * rng.span(0.5, 0.7))
                 if abs(sx) >= LANE + 1.5:
-                    soup.rock((sx, sy + 0.1, sz), rng.span(0.3, 0.55), 0.6, rng, (0.7, 0.67, 0.62))
+                    soup.chisel_column((sx, sy - 0.05, sz), rng.span(0.32, 0.55), rng.span(0.35, 0.75), rng, BASALT_COL, BASALT_TOP)
         else:
             for _ in range(3):
                 px, py, pz = hall.point(zz + rng.span(-0.9, 0.9), side * rng.span(lo_u, hi_u))

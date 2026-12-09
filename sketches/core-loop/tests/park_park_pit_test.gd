@@ -109,6 +109,10 @@ func _run() -> void:
 	t.eq("landmark at", mark["at"], [0.0, 255.0])
 	t.eq("headframe height", float(mark["size"][1]), 120.0)
 	t.eq("sight share", float(mark["sight_share"]), 0.85)
+	t.eq("headframe carries ancient_beam light", String(mark.get("light", "")), "ancient_beam")
+	var greybox_rows: Array = (park["park_rows"] as Array).filter(func(r): return String(r.get("recipe", "")).begins_with("greybox:"))
+	t.eq("zero greybox rows in park_pit", greybox_rows.size(), 0)
+	t.check("park_pit carries at least 6 directional wear lanes", (park.get("wear_rows", []) as Array).size() >= 6, str((park.get("wear_rows", []) as Array).size()))
 	var warden: Dictionary = mark["warden"]
 	t.eq("warden family", warden["family"], "swarm")
 	t.eq("warden mounting", warden["mounting"], "headframe")

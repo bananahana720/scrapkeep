@@ -362,16 +362,48 @@ func _ground_beds(scenery: Node3D, stage_root: Node3D) -> void:
 	GraphicsPreset.register_dressing_host(host)
 
 
+const NB3_W2_PBR := {
+	"moab_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 6.0, "normal": 0.85, "rough": 0.92, "metal": 0.0, "tint": Color(1.16, 1.12, 1.06), "world": true},
+	"copper_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 5.0, "normal": 0.92, "rough": 0.86, "metal": 0.04, "tint": Color(1.14, 1.12, 1.08), "world": true},
+	"basalt_stone": {"prefix": "nb3_w2_basalt_strata", "tile": 4.5, "normal": 0.96, "rough": 0.90, "metal": 0.02, "tint": Color(1.10, 1.12, 1.16), "world": true},
+	"timber_strut": {"prefix": "nb3_w2_timber_shoring", "tile": 2.4, "normal": 0.92, "rough": 0.86, "metal": 0.16, "tint": Color(1.12, 1.08, 1.04), "world": false},
+	"quarry_iron": {"prefix": "nb3_w2_quarry_iron", "tile": 2.2, "normal": 0.90, "rough": 0.84, "metal": 0.42, "tint": Color(1.06, 1.05, 1.04), "world": false},
+}
+
+
 func _slot_material(slot: String) -> Material:
-	if slot in ["moab_stone", "copper_stone", "basalt_stone", "timber_strut"]:
+	if NB3_W2_PBR.has(slot):
 		if _dir_cache.has(slot):
 			return _dir_cache[slot]
+		var cfg: Dictionary = NB3_W2_PBR[slot]
 		var vc := StandardMaterial3D.new()
 		vc.resource_name = slot
 		vc.vertex_color_use_as_albedo = true
-		vc.roughness = 0.84 if slot == "timber_strut" else 0.88
-		vc.metallic = 0.14 if slot == "timber_strut" else 0.0
-		Palette.surface_grain(vc)
+		vc.albedo_color = cfg["tint"]
+		vc.roughness = float(cfg["rough"])
+		vc.metallic = float(cfg["metal"])
+		var base := "res://assets/textures/pbr/" + String(cfg["prefix"])
+		var alb_path := base + "_albedo.png"
+		var alb := load(alb_path) as Texture2D if ResourceLoader.exists(alb_path) else null
+		if alb != null:
+			vc.albedo_texture = alb
+			vc.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			vc.uv1_triplanar = true
+			vc.uv1_world_triplanar = bool(cfg["world"])
+			vc.uv1_scale = Vector3.ONE / float(cfg["tile"])
+			var n_path := base + "_normal.png"
+			var n_tex := load(n_path) as Texture2D if ResourceLoader.exists(n_path) else null
+			if n_tex != null:
+				vc.normal_enabled = true
+				vc.normal_texture = n_tex
+				vc.normal_scale = float(cfg["normal"])
+			var r_path := base + "_roughness.png"
+			var r_tex := load(r_path) as Texture2D if ResourceLoader.exists(r_path) else null
+			if r_tex != null:
+				vc.roughness_texture = r_tex
+				vc.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
+		else:
+			Palette.surface_grain(vc)
 		_dir_cache[slot] = vc
 		return vc
 	if not SLOTS.has(slot):
@@ -428,6 +460,9 @@ func _parts(path: String) -> Array:
 					slot = String(source.resource_name)
 				if path.ends_with("timber_rock_strut.glb"):
 					slot = "timber_strut"
+				elif (path.ends_with("strut_tall.glb") or path.ends_with("strut_bent.glb")
+						or path.ends_with("shell_crescent.glb") or path.ends_with("shell_saddle.glb")) and slot in ["steel", "enamel"]:
+					slot = "quarry_iron"
 				parts.append({"name": String(view.name), "mesh": view.mesh,
 					"local": RecipeProps.relative_transform(view, scene), "slot": slot, "material": _slot_material(slot)})
 			scene.free()
@@ -868,10 +903,11 @@ render_mode unshaded, cull_disabled, blend_add, depth_draw_never;
 uniform vec4 beam_color : source_color;
 uniform float alpha_scale = 0.20;
 void fragment() {
-	float v_fade = smoothstep(0.0, 0.28, UV.y) * smoothstep(1.0, 0.18, UV.y);
-	float edge = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 1.45);
+	float v_fade = smoothstep(0.0, 0.28, UV.y) * smoothstep(1.0, 0.16, UV.y);
+	float edge = pow(abs(dot(normalize(NORMAL), normalize(VIEW))), 1.55);
+	float rays = 0.78 + 0.22 * sin(UV.x * 37.6991) * sin(UV.x * 18.8495 + 1.1);
 	ALBEDO = beam_color.rgb;
-	ALPHA = v_fade * edge * alpha_scale;
+	ALPHA = v_fade * edge * rays * alpha_scale;
 }
 """
 	var specs := [

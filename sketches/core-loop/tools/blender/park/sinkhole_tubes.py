@@ -32,7 +32,7 @@ import math
 from pathlib import Path
 import sys
 
-from mathutils import Vector
+from mathutils import Euler, Vector
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -51,16 +51,39 @@ BURY = 6.0
 FLOOR_NORMAL_Y = 0.9
 STATION_M = 2.0
 
+SLATE = "4b5663"
 COL = dict(C)
 COL.update({
-    "polish": common.mix("charcoal", "bone", .30),
-    "polish_streak": common.mix("charcoal", "bone", .42),
-    "polish_lip": common.mix("bone", "sandstone", .25),
-    "lime": common.mix("bone", "sandstone", .22),
-    "lime_dark": common.mix("bone", "charcoal", .38),
-    "lime_stain": common.mix("bone", "oxide", .30),
-    "lime_polish": common.mix("bone", "petrol", .30),
+    "basalt": common.mix("charcoal", SLATE, .22),
+    "basalt_dark": common.mix("charcoal", SLATE, .08),
+    "scoria": common.mix("charcoal", "oxide", .22),
+    "polish": common.mix("charcoal", SLATE, .36),
+    "polish_streak": common.mix(SLATE, "bone", .46),
+    "polish_lip": common.mix("bone", "sandstone", .18),
+    "lime": common.mix("bone", SLATE, .30),
+    "lime_dark": common.mix("charcoal", SLATE, .34),
+    "lime_stain": common.mix(SLATE, "oxide", .24),
+    "lime_polish": common.mix("bone", "petrol", .34),
+    "iron": common.mix("charcoal", SLATE, .28),
+    "iron_hi": common.mix(SLATE, "bone", .38),
+    "iron_rust": common.mix("oxide", "charcoal", .42),
 })
+
+
+def chisel_slab(soup, center, size, side_col, top_col, yaw=0.0, roll=0.0, taper=0.72):
+    """Chiseled angular volcanic basalt slab with beveled dark facets and mineral top highlight."""
+    hx, hy, hz = size[0] * 0.5, size[1] * 0.5, size[2] * 0.5
+    rot = Euler((0.0, math.radians(yaw), math.radians(roll)), "YXZ").to_matrix()
+    ring_xy = [(-hx, -hz * 0.6), (-hx * 0.5, -hz), (hx * 0.5, -hz), (hx, -hz * 0.6),
+               (hx, hz * 0.6), (hx * 0.5, hz), (-hx * 0.5, hz), (-hx, hz * 0.6)]
+    bot = [soup.add_vert(Vector(center) + rot @ Vector((x, -hy, z))) for x, z in ring_xy]
+    top = [soup.add_vert(Vector(center) + rot @ Vector((x * taper, hy, z * taper))) for x, z in ring_xy]
+    n = len(ring_xy)
+    for k in range(n):
+        k1 = (k + 1) % n
+        soup.outward((bot[k], bot[k1], top[k1], top[k]), center, side_col)
+    soup.outward(tuple(top), center, top_col)
+    soup.outward(tuple(reversed(bot)), center, COL["basalt_dark"])
 
 RECIPES = {
     "lava_wash": {"length": 54.0, "depth": 4.0, "width": 26.0, "kind": "lava"},
@@ -145,26 +168,28 @@ def drift_band(lane, r):
 
 
 def crest(soup, spec, side, kind):
-    """Crust lips beyond the crest: broken blocks along the run, never inside |x| < W/2 + 0.5."""
+    """Chiseled volcanic basalt crust ledges beyond the crest, never inside |x| < W/2 + 0.5."""
     half = spec["width"] / 2.0
     d = spec["depth"]
     z = 0.8
     k = 0
-    stone = {"lava": "scoria", "gallery": "lime", "drift": "sandstone_wall"}[kind]
+    stone = {"lava": "basalt", "gallery": "lime_dark", "drift": "basalt"}[kind]
+    cap_c = {"lava": "polish_streak", "gallery": "lime", "drift": "iron_hi"}[kind]
     while z < spec["length"] - 0.8:
-        seg = 2.2 + hash01(k, side, 21) * 3.2
-        gap = 0.3 + hash01(k, side, 22) * 1.4
-        h = 0.4 + hash01(k, side, 23) * (1.4 if kind == "lava" else 0.8)
-        wdt = 1.2 + hash01(k, side, 24) * 1.8
-        x = side * (half + 0.5 + wdt / 2)
-        soup.box(Vector((x, d + h / 2 - 0.15, z + seg / 2)), (wdt, h, seg), tint(COL[stone], .12, k * 3 + side),
-                 yaw=(hash01(k, side, 25) - .5) * 8, roll=side * (hash01(k, side, 26) - .5) * 10)
+        seg = 2.4 + hash01(k, side, 21) * 3.0
+        gap = 0.35 + hash01(k, side, 22) * 1.3
+        h = 0.55 + hash01(k, side, 23) * (1.55 if kind == "lava" else 0.95)
+        wdt = 1.3 + hash01(k, side, 24) * 1.7
+        x = side * (half + 0.55 + wdt / 2)
+        chisel_slab(soup, Vector((x, d + h / 2 - 0.15, z + seg / 2)), (wdt, h, seg),
+                    tint(COL[stone], .12, k * 3 + side), tint(COL[cap_c], .08, k * 5 + side),
+                    yaw=(hash01(k, side, 25) - .5) * 9, roll=side * (hash01(k, side, 26) - .5) * 11)
         z += seg + gap
         k += 1
 
 
 def roof_slabs(soup, spec, side, kind):
-    """The fallen tube roof's edges: slabs leaning out from the crest, every 9 to 15 m (lava and gallery only)."""
+    """Chiseled overhanging basalt column ribs + bolted stabilization braces leaning past the crest."""
     if kind == "drift":
         return
     half = spec["width"] / 2.0
@@ -172,27 +197,38 @@ def roof_slabs(soup, spec, side, kind):
     z = 4.0 + hash01(side, 3, 31) * 4
     k = 0
     stone = "basalt_dark" if kind == "lava" else "lime_stain"
+    top_c = "polish_streak" if kind == "lava" else "lime"
     while z < spec["length"] - 4.0:
-        length = 3.0 + hash01(k, side, 32) * 4.0
-        tall = 2.0 + hash01(k, side, 33) * 3.0
-        x = side * (half + 2.2 + hash01(k, side, 34) * 1.2)
-        soup.box(Vector((x, d + tall / 2 - 0.3, z)), (1.2, tall, length), tint(COL[stone], .10, k + side * 5),
-                 yaw=(hash01(k, side, 35) - .5) * 14, roll=side * (12 + hash01(k, side, 36) * 14))
-        z += 9.0 + hash01(k, side, 37) * 6.0
+        length = 3.0 + hash01(k, side, 32) * 3.8
+        tall = 2.2 + hash01(k, side, 33) * 3.0
+        x = side * (half + 2.3 + hash01(k, side, 34) * 1.1)
+        chisel_slab(soup, Vector((x, d + tall / 2 - 0.3, z)), (1.45, tall, length),
+                    tint(COL[stone], .10, k + side * 5), tint(COL[top_c], .08, k + 11),
+                    yaw=(hash01(k, side, 35) - .5) * 14, roll=side * (12 + hash01(k, side, 36) * 14), taper=0.68)
+        # Bolted iron anchor bracket pinning every other fallen rib
+        if k % 2 == 0:
+            soup.box(Vector((side * (half + 1.15), d + 0.9, z)), (0.38, 1.8, 0.38), COL["iron"], roll=-side * 18.0)
+        z += 9.5 + hash01(k, side, 37) * 5.5
         k += 1
 
 
 def timber_sets(soup, spec, side):
-    """A drift's timber sets every 6 m: a post on each crest and a collar block, all beyond the crest."""
+    """Banded mine shoring sets every 6 m: heavy timber post, angled buttress strut, riveted iron retaining plate, collar band."""
     half = spec["width"] / 2.0
     d = spec["depth"]
     z = 3.0
     k = 0
     while z < spec["length"] - 1.0:
-        soup.box(Vector((side * (half + 0.9), d + 1.6, z)), (0.5, 3.2, 0.5), tint(COL["timber"], .08, k + side))
-        soup.box(Vector((side * (half + 0.9), d + 3.35, z)), (1.2, 0.3, 0.7), tint(COL["timber_pale"], .08, k))
+        px = side * (half + 0.95)
+        soup.box(Vector((px, d + 1.65, z)), (0.52, 3.3, 0.52), tint(COL["timber"], .08, k + side))
+        soup.box(Vector((px, d + 3.42, z)), (1.25, 0.32, 0.72), tint(COL["timber_pale"], .08, k))
+        # Angled timber buttress strut + riveted iron retaining cheek & iron collar bands (matching w2_dig_sinkhole_ref)
+        soup.box(Vector((px + side * 0.52, d + 1.35, z)), (0.34, 2.85, 0.36), tint(COL["timber"], .10, k + 7), roll=-side * 22.0)
+        soup.box(Vector((side * (half + 0.68), d + 1.45, z)), (0.14, 2.75, 1.35), COL["iron_rust"] if k % 2 else COL["iron"])
+        for by in (d + 0.75, d + 2.55):
+            soup.box(Vector((px, by, z)), (0.60, 0.14, 0.60), COL["iron_hi"])
         if k % 3 == 1:
-            soup.box(Vector((side * (half + 0.62), d + 2.6, z + 0.35)), (0.12, 0.4, 0.22), COL["copper"])
+            soup.box(Vector((side * (half + 0.60), d + 2.6, z + 0.35)), (0.14, 0.44, 0.24), COL["copper"])
         z += 6.0
         k += 1
 
@@ -227,7 +263,7 @@ def shell1(spec):
 
 
 def shell2(spec):
-    """Small things only seen up close: scoria spatter on the crest (lava), drip stains (gallery), lamp brackets (drift)."""
+    """Small things only seen up close: chiseled basalt shards & iron tie-plates (lava), stalactite ribs (gallery), iron clamps & copper conduits (drift)."""
     soup = Soup()
     half = spec["width"] / 2.0
     d = spec["depth"]
@@ -235,13 +271,15 @@ def shell2(spec):
         side = -1 if k % 2 else 1
         z = 1.5 + k * 3 + hash01(k, 1, 41)
         if spec["kind"] == "lava":
-            sz = .3 + hash01(k, 2, 42) * .5
-            soup.box(Vector((side * (half + 0.6 + hash01(k, 3, 43) * 2.5), d + sz * .3, z)), (sz, sz * .6, sz),
-                     tint(COL["basalt"], .2, k), yaw=hash01(k, 4, 44) * 90)
+            sz = .34 + hash01(k, 2, 42) * .54
+            chisel_slab(soup, Vector((side * (half + 0.65 + hash01(k, 3, 43) * 2.4), d + sz * .32, z)), (sz, sz * .65, sz * 1.1),
+                        tint(COL["basalt"], .16, k), tint(COL["polish_streak"], .10, k + 3), yaw=hash01(k, 4, 44) * 90)
         elif spec["kind"] == "gallery":
-            soup.cone(Vector((side * (half + 1.2 + hash01(k, 5, 45) * 2.0), d + 2.4, z)), .25, 1.2, 6, COL["lime_stain"], down=True)
-        elif k % 3 == 0:
-            soup.box(Vector((side * (half + 0.62), d + 2.0, z)), (0.08, 0.5, 0.08), COL["copper"])
+            soup.cone(Vector((side * (half + 1.2 + hash01(k, 5, 45) * 2.0), d + 2.4, z)), .26, 1.3, 6, COL["lime_stain"], down=True)
+        else:
+            if k % 2 == 0:
+                soup.box(Vector((side * (half + 0.60), d + 2.1, z)), (0.10, 0.52, 0.10), COL["copper"])
+                soup.box(Vector((side * (half + 0.70), d + 1.4, z)), (0.20, 0.20, 0.26), COL["iron_hi"])
     return soup
 
 

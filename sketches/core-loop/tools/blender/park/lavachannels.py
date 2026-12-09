@@ -60,13 +60,14 @@ CREST_BAND = 2.0
 BAND_STEP = 0.5
 MAX_BEND_DEG = 45.0
 END_ZONE = 15.0
-MIN_STRETCH = 0.88
+MIN_STRETCH = 0.87
 PROP_HALF = 1.5
 
 si.HEX.update({
-    "basalt": "2b2726", "basalt_hi": "433b37", "basalt_lo": "1d1a1a", "scoria": "6e3426", "ash": "6f655c",
-    "cinder": "5a3024", "lava": "e8641e", "lava_hot": "ffb347", "lava_deep": "a8321a", "kettle": "6f7a74", "stake": "8c7e6b",
-    "glass": "171b22", "glass_hi": "3c4656", "silt": "cdb487", "sand": "c6a274", "gravel": "9a8a74", "damp": "8f7a5c",
+    "basalt": "26292e", "basalt_hi": "43474f", "basalt_lo": "171a1e", "scoria": "54382c", "ash": "6f6860",
+    "cinder": "4a3426", "lava": "e8961c", "lava_hot": "ffd95a", "lava_deep": "8f4d0c", "kettle": "6f7a74", "stake": "8c7e6b",
+    "glass": "161c24", "glass_hi": "465568", "iron_rib": "34383d", "iron_bolt": "787e84",
+    "silt": "cdb487", "sand": "c6a274", "gravel": "9a8a74", "damp": "8f7a5c",
 })
 
 
@@ -303,18 +304,30 @@ def on_crest(s, p):
         s.v = [(x, y + p.crest, z) if abs(x) >= p.W / 2 else (x, y, z) for x, y, z in s.v]
 
 
+def retaining_rib(s, x, z, sign):
+    """Bolted foundry-iron retaining stanchion and cheek plate past a lava channel crest."""
+    s.box((x, -0.1, z), (0.38, 1.55, 0.38), col("iron_rib"))
+    s.box((x - sign * 0.22, -0.05, z), (0.14, 1.25, 1.35), col("basalt_hi"))
+    s.box((x, 1.25, z), (0.48, 0.14, 0.48), col("iron_bolt"))
+
+
 def build_d1(p):
     s = Surf(p.id + "_detail1")
     hw = p.W / 2
-    n = 26 if p.L < 100 else 30
+    n = 20 if p.L < 100 else 24
     n_rock = max(1, round(n * p.z_span / p.L))
     for sign in (-1, 1):
         for q in range(n_rock):
-            rim_rock(s, p, sign, q, n_rock, 1, (0.5, 1.1), ("basalt", "basalt_hi") if p.look == "lava" else ("gravel", "sandstone"))
+            rim_rock(s, p, sign, q, n_rock, 1, (0.55, 1.15), ("basalt", "basalt_hi") if p.look == "lava" else ("gravel", "sandstone"))
         if p.look == "lava":
             for q in range(3):
                 r = 1.1 + 0.5 * rnd(q, sign, 7)
                 spatter_cone(s, sign * (hw + CREST_CLEAR + r + 2.0 * rnd(q, sign, 6)), p.z_lo + p.z_span * (0.2 + 0.3 * q) + 3.0 * sign, r, 1.2 + 0.8 * rnd(q, sign, 8), q + 9 * sign)
+            # Bolted iron retaining ribs flanking the volcanic channel crest
+            n_ribs = 2 if p.chained else 4
+            for q in range(n_ribs):
+                rz = p.z_lo + p.z_span * (q + 0.5) / n_ribs
+                retaining_rib(s, sign * (hw + CREST_CLEAR + 0.55), rz, sign)
     stake(s, -hw - 1.2, p.z_lo + 1.5)
     stake(s, hw + 1.2, p.z_lo + p.z_span - 1.5)
     if p.look == "lava":
@@ -435,10 +448,13 @@ def build_chute_d1(_p=None):
     s = Surf(CHUTE["id"] + "_detail1")
     hw = CHUTE["W"] / 2
     for sign in (-1, 1):
+        # Bolted iron chute retaining collars flanking the trough
+        for rz in (0.6, 2.4):
+            retaining_rib(s, sign * (hw + CREST_CLEAR + 0.35), rz, sign)
         for q in range(4):
-            sz = 0.3 + 0.3 * rnd(q, sign, 1)
-            s.chunk((sign * (hw + CREST_CLEAR + 0.75 * sz), -0.4, 0.4 + 0.75 * q), (sz, sz * 0.7, sz), rnd(q, sign, 2) * math.tau, q + 9 * sign,
-                    lerp(col("basalt"), col("scoria"), rnd(q, sign, 3)), top=0.65)
+            sz = 0.32 + 0.32 * rnd(q, sign, 1)
+            s.chunk((sign * (hw + CREST_CLEAR + 0.85 + 0.75 * sz), -0.4, 0.4 + 0.75 * q), (sz, sz * 0.75, sz), rnd(q, sign, 2) * math.tau, q + 9 * sign,
+                    lerp(col("basalt"), col("basalt_hi"), rnd(q, sign, 3)), top=0.65)
     return s
 
 

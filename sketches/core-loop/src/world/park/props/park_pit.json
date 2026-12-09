@@ -2638,8 +2638,8 @@
    "id": "pit_024",
    "template": "water_stop",
    "at": [
-    -274,
-    -390
+    -290.0,
+    -396.0
    ],
    "yaw_deg": -35.6,
    "near": "rim_haul_ramp, haul-road water stop"
@@ -2668,8 +2668,8 @@
    "id": "pit_046",
    "template": "low_scrub",
    "at": [
-    -232,
-    -246
+    -263.0,
+    -252.0
    ],
    "yaw_deg": -22.6,
    "near": "north_dive_windrow_2: Bursage and cholla thickening along the haul road's edge"
@@ -2778,7 +2778,7 @@
    "id": "pit_1109",
    "template": "shift_corner",
    "at": [
-    -272.9,
+    -294.0,
     -313.1
    ],
    "yaw_deg": -83.3,
@@ -3188,8 +3188,8 @@
    "id": "pit_492",
    "template": "low_scrub",
    "at": [
-    -88,
-    -139
+    -62.0,
+    -139.0
    ],
    "yaw_deg": -0.0,
    "near": "west_dive_windrow_1: Bursage and cholla thickening along the haul road's edge"
@@ -3288,8 +3288,8 @@
    "id": "pit_619",
    "template": "low_marker",
    "at": [
-    -195,
-    -233
+    -128.0,
+    -218.0
    ],
    "yaw_deg": -22.6,
    "near": "north_dive_windrow_2: Bench marker knocked flat, the old bell on its side, lagging"
@@ -3308,8 +3308,8 @@
    "id": "pit_623",
    "template": "assay_post",
    "at": [
-    -213,
-    -229
+    -260.0,
+    -220.0
    ],
    "yaw_deg": -22.6,
    "near": "north_dive_windrow_2, assay post at the bench face"
@@ -3498,8 +3498,8 @@
    "id": "pit_941",
    "template": "low_scrub",
    "at": [
-    -110,
-    -159
+    -34.0,
+    -134.0
    ],
    "yaw_deg": -9.1,
    "near": "north_dive_windrow_2: Bursage and cholla thickening along the haul road's edge"
@@ -3578,8 +3578,8 @@
    "id": "ramp_last_haul",
    "template": "last_haul",
    "at": [
-    -280,
-    -340
+    -294.0,
+    -342.0
    ],
    "yaw_deg": 160,
    "near": "rim_haul_ramp"
@@ -3668,8 +3668,8 @@
    "id": "west_windrow_cores",
    "template": "core_pallet",
    "at": [
-    -120,
-    -130
+    -188.0,
+    -134.0
    ],
    "yaw_deg": 30,
    "near": "west_dive_windrow_1"
@@ -4323,5 +4323,5 @@
   ],
   "seed": 3
  },
- "pin": 377589544
+ "pin": 3641795454
 }
