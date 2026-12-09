@@ -231,8 +231,6 @@ func _draw() -> void:
 		_slot_plates[slot_key] = PageShell.hand_nine_patch(UiTokens.Hand.KEEPER, UiTokens.GAP_XS, UiTokens.GAP_XS,
 			Color(1.22, 1.12, 0.94, 1.0) if slot_key == "active" else Color.WHITE)
 	PageShell.draw_plate_box(self, _slot_plates[slot_key], rect)
-	if focused:
-		draw_rect(rect.grow(3.0), Color(accent, 0.78), false, 2.5)
 	_slot.border_color = accent if _lift > 0.35 or _taken else Palette.SAND
 	var icon_id := String(node.get("icon", ""))
 	var inset := rect.grow(-14.0)

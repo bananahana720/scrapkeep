@@ -150,10 +150,10 @@ class Card:
 			draw_rect(Rect2(c + Vector2(-10.0, -2.0), Vector2(20.0, 16.0)), Palette.SAND)
 			draw_arc(c + Vector2(0.0, -2.0), 7.0, PI, TAU, 10, Palette.SAND, 3.0)
 		if state == "worn":
-			draw_rect(swatch.grow(3.0), Palette.AMBER, false, 3.0)
-			var c := Vector2(s.x - 26.0, 26.0)
-			draw_circle(c, 10.0, Palette.COPPER)
-			draw_polyline(PackedVector2Array([c + Vector2(-4.5, 0.0), c + Vector2(-1.0, 3.5), c + Vector2(4.5, -3.5)]), Palette.CHARCOAL, 2.5)
+			draw_rect(swatch.grow(-1.5), Palette.AMBER, false, 3.0)
+			var c := Vector2(s.x - 34.0, 31.0)
+			draw_circle(c, 9.0, Palette.COPPER)
+			draw_polyline(PackedVector2Array([c + Vector2(-4.0, 0.0), c + Vector2(-1.0, 3.0), c + Vector2(4.0, -3.5)]), Palette.CHARCOAL, 2.4)
 		elif state == "new":
 			draw_circle(Vector2(s.x - 25.0, 23.0), 6.5, Palette.ARC)
 		draw_string(font, Vector2(16.0, s.y - 16.0), caption(), HORIZONTAL_ALIGNMENT_CENTER, s.x - 32.0, UiTokens.CAPTION, Palette.SAND if state != "locked" else UiTokens.quiet())
