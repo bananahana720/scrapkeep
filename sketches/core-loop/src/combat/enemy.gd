@@ -4,6 +4,7 @@ const Palette := preload("res://src/core/palette.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
 const InkOutline := preload("res://src/presentation/ink_outline.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
+const _TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Contact := preload("res://src/movement/contact.gd")
@@ -56,14 +57,14 @@ signal hit_player(amount: float, shove: Vector3)
 signal died(at: Vector3, scrap_value: int)
 signal attack_phase(facts: Dictionary)
 
-const PHASE_WINDUP := "windup"
-const PHASE_STRIKE := "strike"
+const PHASE_WINDUP := _TelegraphRecord.PHASE_STARTUP
+const PHASE_STRIKE := _TelegraphRecord.PHASE_ACTIVE
 const STRIKE_FRAMES := 2
 const STRIKE_DONE := -1
 const STRIKE_TINT := 0.85
 const STRIKE_GLOW := 1.6
-const PHASE_RECOVER := "recover"
-const PHASE_CANCELLED := "cancelled"
+const PHASE_RECOVER := _TelegraphRecord.PHASE_RECOVERY
+const PHASE_CANCELLED := _TelegraphRecord.PHASE_CANCELLED
 const FACTS_UNMAPPED := {}
 static var _attack_serial := 0
 static var _variables_by_script := {}
@@ -216,6 +217,11 @@ var _dressed := false
 
 func seated_clips() -> Node:
 	return _clips
+
+
+func set_windup_fact_progress(progress: float) -> void:
+	_atk = {"instance": 0, "row": "", "owner": kind, "phase": _TelegraphRecord.PHASE_STARTUP,
+		"progress": progress, "tele": null, "geometry": {}, "managed": true}
 
 
 func idle_pose_basis() -> Basis:

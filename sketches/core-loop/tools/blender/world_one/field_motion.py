@@ -40,6 +40,7 @@ import bpy
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common
+import verify_field_clips as vfc
 from kill_first_rig import BAR2, BEAT, FPS, Rig, frame, hold, merge, shake
 
 F = 1 / FPS
@@ -66,6 +67,12 @@ def const(script, name):
 
 def configured(script, field):
     return gd_number(script, r"^\t%s = ([0-9.]+)\s*$" % field)
+
+
+def timings_for(kind):
+    table, _ = vfc.record_timings()
+    w, a, _, _ = table[kind]
+    return w, a
 
 
 def snap(seconds):
@@ -127,8 +134,7 @@ def strike(length, stretch, settle=None):
 
 
 def chaser(root):
-    windup = snap(const("chaser", "WINDUP"))
-    attack = snap(min(const("chaser", "LUNGE_TIME"), ATTACK_CAP))
+    windup, attack = timings_for("chaser")
     rig = Rig(root, "ChaserMotion", [
         ("body", (0, -1.0, 0), None),
         ("fin", (0, 0.95, 0.40), "body"),
@@ -177,8 +183,7 @@ def chaser(root):
 
 
 def lobber(root):
-    windup = snap(const("lobber", "TELEGRAPH"))
-    attack = snap(const("lobber", "POSE_RECOVERY") + 0.17)
+    windup, attack = timings_for("lobber")
     rig = Rig(root, "LobberMotion", [
         ("body", (0, -1.5, 0), None),
         ("barrel", (0, 2.38, -0.45), "body"),
@@ -215,8 +220,7 @@ def lobber(root):
 
 
 def mag_trapper(root):
-    windup = snap(configured("mag_trapper", "warn_seconds"))
-    attack = snap(min(configured("mag_trapper", "live_seconds"), ATTACK_CAP))
+    windup, attack = timings_for("mag_trapper")
     rig = Rig(root, "MagTrapperMotion", [
         ("cart", (0, -1.1, 0), None),
         ("stack", (0, -0.23, -1.95), "cart"),
@@ -249,8 +253,7 @@ def mag_trapper(root):
 
 
 def plated_brute(root):
-    windup = snap(configured("plated_brute", "warn_seconds"))
-    attack = snap(min(max(configured("plated_brute", "live_seconds"), 0.35), ATTACK_CAP))
+    windup, attack = timings_for("plated_brute")
     rig = Rig(root, "BruteMotion", [
         ("body", (0, -1.1, 0), None),
         ("feet", (0, -1.1, 0), None),
@@ -295,8 +298,7 @@ def plated_brute(root):
 
 
 def winch_drone(root):
-    windup = snap(configured("winch_drone", "warn_seconds"))
-    attack = snap(ATTACK_CAP)
+    windup, attack = timings_for("winch_drone")
     rig = Rig(root, "WinchMotion", [
         ("body", (0, 0.4, 0), None),
         ("drum", (0, -1.4, 0), "body"),
@@ -329,8 +331,7 @@ def winch_drone(root):
 
 
 def jolt_layer(root):
-    windup = snap(configured("jolt_layer", "warn_seconds"))
-    attack = snap(ATTACK_CAP)
+    windup, attack = timings_for("jolt_layer")
     rig = Rig(root, "JoltMotion", [
         ("body", (0, -1.1, 0), None),
         ("coil", (0, 2.4, -0.25), "body"),
@@ -363,8 +364,7 @@ def jolt_layer(root):
 
 
 def hooker(root):
-    windup = snap(configured("hooker", "warn_seconds"))
-    attack = snap(ATTACK_CAP)
+    windup, attack = timings_for("hooker")
     rig = Rig(root, "HookerMotion", [
         ("body", (0, -1.1, 0), None),
         ("harpoon", (0.9, 3.1, 0), "body"),
@@ -395,8 +395,7 @@ def hooker(root):
 
 
 def ramp_flipper(root):
-    windup = snap(configured("ramp_flipper", "warn_seconds"))
-    attack = snap(min(const("ramp_flipper", "TILT") + 0.05, ATTACK_CAP))
+    windup, attack = timings_for("ramp_flipper")
     rig = Rig(root, "RampMotion", [
         ("body", (0, -1.1, 0), None),
     ])
@@ -416,8 +415,7 @@ def ramp_flipper(root):
 
 
 def boom_tender(root):
-    windup = snap(configured("boom_tender", "warn_seconds"))
-    attack = snap(const("boom_tender", "SWEEP"))
+    windup, attack = timings_for("boom_tender")
     rig = Rig(root, "BoomMotion", [
         ("hull", (0, -1.3, 0), None),
         ("reel", (0, 0.2, 0.5), "hull"),
@@ -456,8 +454,7 @@ def boom_tender(root):
 
 
 def netcaster(root):
-    windup = snap(configured("netcaster", "warn_seconds"))
-    attack = snap(ATTACK_CAP)
+    windup, attack = timings_for("netcaster")
     rig = Rig(root, "NetcasterMotion", [
         ("body", (0, -1.1, 0), None),
     ])
@@ -479,8 +476,7 @@ def netcaster(root):
 
 
 def bola_thrower(root):
-    windup = snap(configured("bola_thrower", "warn_seconds"))
-    attack = snap(ATTACK_CAP)
+    windup, attack = timings_for("bola_thrower")
     rig = Rig(root, "BolaMotion", [
         ("body", (0, -1.1, 0), None),
         ("bola", (0, 2.2, 0), "body"),
@@ -506,8 +502,7 @@ def bola_thrower(root):
 
 
 def swatter(root):
-    windup = snap(configured("swatter", "warn_seconds"))
-    attack = snap(min(const("swatter", "BAT") + 0.05, ATTACK_CAP))
+    windup, attack = timings_for("swatter")
     rig = Rig(root, "SwatterMotion", [
         ("body", (0, -1.1, 0), None),
         ("paddle", (0, -0.6, 0), "body"),
@@ -530,8 +525,7 @@ def swatter(root):
 
 
 def catch_trap(root):
-    windup = snap(configured("catch_trap", "warn_seconds"))
-    attack = snap(ATTACK_CAP)
+    windup, attack = timings_for("catch_trap")
     rig = Rig(root, "CatchMotion", [
         ("body", (0, -1.1, 0), None),
         ("cup", (0, 1.6, -0.3), "body"),
@@ -557,8 +551,7 @@ def catch_trap(root):
 
 
 def deflector(root):
-    windup = snap(configured("deflector", "warn_seconds"))
-    attack = snap(ATTACK_CAP)
+    windup, attack = timings_for("deflector")
     rig = Rig(root, "DeflectorMotion", [
         ("body", (0, -1.1, 0), None),
         ("dish", (0.6, 0.75, 1.15), "body"),
@@ -589,8 +582,7 @@ def deflector(root):
 
 
 def gyro_jammer(root):
-    windup = snap(configured("gyro_jammer", "warn_seconds"))
-    attack = snap(ATTACK_CAP)
+    windup, attack = timings_for("gyro_jammer")
     rig = Rig(root, "GyroMotion", [
         ("body", (0, -1.1, 0), None),
         ("aerial", (0, 2.6, -0.2), "body"),

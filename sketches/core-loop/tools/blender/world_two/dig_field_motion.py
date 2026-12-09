@@ -42,6 +42,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "world_one"))
 sys.path.insert(0, HERE)
 import common
+import verify_field_clips as vfc
 from kill_first_rig import BAR2, BEAT, FPS, Rig, frame, g, hold, merge, shake
 
 F = 1 / FPS
@@ -65,6 +66,12 @@ def gd_number(script, pattern):
 
 def const(script, name):
     return gd_number(script, r"^const %s := ([0-9.]+)\s*$" % name)
+
+
+def timings_for(kind):
+    table, _ = vfc.record_timings()
+    w, a, _, _ = table[kind]
+    return w, a
 
 
 def snap(seconds):
@@ -117,8 +124,7 @@ def windup_build(length, squash, shudder_axis=2, shudder=2.0, lean=None):
 
 
 def burrower(root):
-    windup = snap(const("burrower", "WARN"))
-    attack = snap(min(const("burrower", "PRIMARY_LIVE"), ATTACK_CAP))
+    windup, attack = timings_for("burrower")
     rig = Rig(root, "BurrowerMotion", [
         ("body", (0, -1.1, 0), None),
     ])
@@ -152,8 +158,7 @@ def burrower(root):
 
 
 def drill_crew(root):
-    windup = snap(const("drill_crew", "PRIMARY_WARN"))
-    attack = snap(min(const("drill_crew", "PRIMARY_LIVE"), ATTACK_CAP))
+    windup, attack = timings_for("drill_crew")
     rig = Rig(root, "DrillCrewMotion", [
         ("body", (0, -1.1, 0), None),
         ("bit", (0, 0.5, 2.4), "body"),
@@ -211,8 +216,7 @@ def drill_crew(root):
 
 
 def lamp_swarm(root):
-    windup = snap(const("lamp_swarm", "PRIMARY_WARN"))
-    attack = snap(min(const("lamp_swarm", "PRIMARY_LIVE"), ATTACK_CAP))
+    windup, attack = timings_for("lamp_swarm")
     rig = Rig(root, "LampSwarmMotion", [
         ("body", (0, -1.1, 0), None),
         ("rig", (0, 1.6, 0), "body"),
@@ -263,8 +267,7 @@ def lamp_swarm(root):
 
 
 def pit_jaw(root):
-    windup = snap(const("pit_jaw", "PRIMARY_WARN"))
-    attack = snap(min(const("pit_jaw", "PRIMARY_LIVE"), ATTACK_CAP))
+    windup, attack = timings_for("pit_jaw")
     rig = Rig(root, "PitJawMotion", [
         ("frame", (0, -1.1, 0), None),
         ("jaw_a", (0, -1.04, 0), "frame"),
@@ -320,8 +323,7 @@ def pit_jaw(root):
 
 
 def prop_crew(root):
-    windup = snap(const("prop_crew", "ROOF_WARN"))
-    attack = snap(min(const("prop_crew", "JACK_LIVE"), ATTACK_CAP))
+    windup, attack = timings_for("prop_crew")
     rig = Rig(root, "PropCrewMotion", [
         ("body", (0, -1.1, 0), None),
         ("shore", (0.75, -1.1, 0.35), "body"),

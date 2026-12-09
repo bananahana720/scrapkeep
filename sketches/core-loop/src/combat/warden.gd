@@ -11,6 +11,7 @@ const BossPosture := preload("res://src/combat/boss_posture.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const MonsterHeft := preload("res://src/combat/monster_heft.gd")
+const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
 signal counter_hit(amount: float, shove: Vector3)
 
@@ -892,7 +893,8 @@ func cycle_now() -> float:
 
 
 static func pulse_telegraph(at_stage := 0) -> float:
-	return minf(PULSE_TELEGRAPH, pulse_cycle(at_stage))
+	var base := float(TelegraphRecord.window_of("W01").get("startup", PULSE_TELEGRAPH))
+	return minf(base, pulse_cycle(at_stage))
 
 
 func _pulse() -> void:
@@ -951,6 +953,7 @@ func _build_body() -> void:
 	cylinder.height = HALF_HEIGHT * 2.0
 	shape.shape = cylinder
 	add_child(shape)
+	var _rp := _visual_parent()
 	_look = WardenLook.new()
 	add_child(_look)
 	_look.build(self, HALF_HEIGHT)
@@ -1065,7 +1068,7 @@ func _process(delta: float) -> void:
 
 
 func charge_fraction() -> float:
-	return clampf(_charge_time / _charge_len, 0.0, 1.0) if _charging else 0.0
+	return TelegraphRecord.phase_progress(_charge_time, _charge_len) if _charging else 0.0
 
 
 func flat_to_ball() -> Vector3:

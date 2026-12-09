@@ -6,6 +6,7 @@ const Density := preload("res://src/presentation/density.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
 enum Type { INSTANT, WAVE, PROJECTILE, LANE }
 
@@ -286,7 +287,7 @@ static func edge_width(d: Dictionary) -> float:
 
 
 static func normalized_progress(value: float) -> float:
-	return clampf(value, 0.0, 1.0)
+	return TelegraphRecord.phase_progress(value, 1.0)
 
 
 static func fill_share(d: Dictionary) -> float:

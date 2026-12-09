@@ -4,16 +4,23 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The field crew's baked clips (field_motion.py, enemy_clips.gd): every world 1 kind has its six
-# clips, its wind-up is its attack's lead within one 30 fps frame and is sampled by the attack's
-# own progress, the joints leave the parts and their code poses where they were, a death plays
-# its clip and then breaks up, and a headless run seats nothing.
+# The field crew's baked clips (field_motion.py, specials_field_motion.py, dig_field_motion.py,
+# highdraft_field_motion.py, procedural_clips_motion.py, enemy_clips.gd): all 39 kinds have six
+# clips, wind-up and attack match TelegraphRecord within one 30 fps frame across 60/90/120 Hz,
+# windup is sampled by attack progress, joints wrap parts cleanly, death plays its clip then
+# scatters, and headless runs seat nothing by default.
 
 const KINDS := ["chaser", "lobber", "mag_trapper", "plated_brute", "winch_drone", "jolt_layer", "hooker", "ramp_flipper",
 	"boom_tender", "netcaster", "bola_thrower", "swatter", "catch_trap", "deflector", "gyro_jammer"]
+const W1_SPECIALS := ["dispatcher", "foreman", "linker", "miniboss", "reactor_relic", "splitter", "swarm_remnant", "vault"]
+const W2_KINDS := ["burrower", "drill_crew", "lamp_swarm", "pit_jaw", "prop_crew"]
+const W3_KINDS := ["line_cutter", "anchor_crew", "kite_drone", "ballast_heavy", "gap_net"]
+const UPGRADED_KINDS := ["warden", "mind_hand", "splitter_pod", "rogue_crane", "rogue_skip", "rogue_tender"]
+const TICK_RATES := [60.0, 90.0, 120.0]
 const FRAME := 1.0 / 30.0
 var _game
 var _t := T.new("enemy_clips_test")
@@ -62,7 +69,15 @@ func _headless_default() -> void:
 
 
 func _library() -> void:
-	for kind in KINDS:
+	var all_kinds: Array = []
+	all_kinds.append_array(KINDS)
+	all_kinds.append_array(W1_SPECIALS)
+	all_kinds.append_array(W2_KINDS)
+	all_kinds.append_array(W3_KINDS)
+	all_kinds.append_array(UPGRADED_KINDS)
+	_t.eq("full clip registry covers all 39 kinds", all_kinds.size(), 39)
+	for kind in all_kinds:
+		_t.check("%s has baked clip GLB" % kind, EnemyClips.has_clips(kind), EnemyClips.path_for(kind))
 		var lib := EnemyClips.library(kind)
 		var names: Array = lib.get("anims", {}).keys()
 		names.sort()
@@ -86,6 +101,20 @@ func _library() -> void:
 					Animation.TYPE_SCALE_3D:
 						seamless = seamless and anim.scale_track_interpolate(i, 0.0).is_equal_approx(anim.scale_track_interpolate(i, anim.length))
 		_t.check("%s idle and move loop without a seam" % kind, seamless)
+		var cw := TelegraphRecord.clip_window(kind)
+		var anims: Dictionary = lib.get("anims", {})
+		var w_len := float(anims.get("windup", {}).get("length", -1.0))
+		var a_len := float(anims.get("attack", {}).get("length", -1.0))
+		var tick_ok := true
+		for hz in TICK_RATES:
+			var hz_f := float(hz)
+			var qw := float(roundi(float(cw.windup) * hz_f)) / hz_f
+			var qa := float(roundi(float(cw.attack) * hz_f)) / hz_f
+			tick_ok = tick_ok and TelegraphRecord.within_one_frame(w_len, qw, hz_f) \
+				and TelegraphRecord.within_one_frame(a_len, qa, hz_f)
+		_t.check("%s clip timing matches TelegraphRecord across 60/90/120 Hz" % kind,
+			tick_ok and w_len >= 0.0 and a_len >= 0.0,
+			"w=%.4f (rec %.4f) a=%.4f (rec %.4f)" % [w_len, float(cw.windup), a_len, float(cw.attack)])
 
 
 func _lead(kind: String, enemy) -> float:
@@ -357,12 +386,53 @@ func _no_double_windup() -> void:
 	EnemyMotion.headless_idle = before_idle
 
 
+func _upgraded_combatants() -> void:
+	var dt := 1.0 / float(Engine.physics_ticks_per_second)
+	for kind in UPGRADED_KINDS:
+		var enemy = _spawn(kind)
+		var parts := []
+		for bone in EnemyClips.ROWS[kind].parts:
+			for part_spec in EnemyClips.ROWS[kind].parts[bone]:
+				var found := EnemyClips.resolve_part(enemy.reaction_pivot, part_spec)
+				if found != null:
+					parts.append(found)
+		await _frames(2)
+		var driver = enemy.seated_clips()
+		_t.check("%s seated non-procedural clip rig" % kind,
+			driver != null and not driver.is_procedural(),
+			"driver=%s procedural=%s" % [driver != null, driver.is_procedural() if driver != null else true])
+		if driver == null or driver.is_procedural():
+			enemy.free()
+			continue
+		var reachable := not parts.is_empty()
+		for node in parts:
+			reachable = reachable and is_instance_valid(node) and node.is_inside_tree() \
+				and String(node.get_parent().name) == EnemyClips.JOINT_PREFIX + String(node.name)
+		_t.check("%s articulated parts keep names under joints" % kind, reachable, "parts=%d" % parts.size())
+		var lead := _lead(kind, enemy)
+		var length := float(driver.lib.anims.windup.length)
+		_t.check("%s windup matches TelegraphRecord & lead" % kind,
+			TelegraphRecord.within_one_frame(length, lead, 60.0)
+			and TelegraphRecord.within_one_frame(length, TelegraphRecord.clip_window(kind).windup, 120.0),
+			"clip %.4f s, lead %.4f s" % [length, lead])
+		enemy.set_physics_process(false)
+		var exact := true
+		for progress in [0.0, 0.25, 0.5, 1.0]:
+			enemy.set_windup_fact_progress(progress)
+			driver._physics_process(dt)
+			exact = exact and driver.clip == "windup" and absf(driver.clip_time - progress * length) < 0.0001
+		_t.check("%s windup follows TelegraphRecord progress" % kind, exact)
+		enemy.free()
+		await _frames(1)
+
+
 func _run() -> void:
 	await _boot()
 	await _headless_default()
 	EnemyClips.headless = true
 	_library()
 	await _per_kind()
+	await _upgraded_combatants()
 	await _chaser_cycle()
 	await _bola_cycle()
 	await _carried_parts()

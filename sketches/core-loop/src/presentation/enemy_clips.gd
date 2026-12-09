@@ -2,13 +2,18 @@ extends Node
 
 const AppShell := preload("res://src/core/app_shell.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
 
 const DIR := "res://assets/models/world_one/clips/"
 const DIR_W2 := "res://assets/models/world_two/clips/"
 const DIR_W3 := "res://assets/models/world_three/clips/"
+const DIR_BOSSES := "res://assets/models/bosses/clips/"
+const DIR_ROGUES := "res://assets/models/rogues/clips/"
 const W2_CLIP_KINDS := ["burrower", "drill_crew", "lamp_swarm", "pit_jaw", "prop_crew"]
 const W3_CLIP_KINDS := ["line_cutter", "anchor_crew", "kite_drone", "ballast_heavy", "gap_net"]
+const BOSS_CLIP_KINDS := ["warden", "mind_hand"]
+const ROGUE_CLIP_KINDS := ["rogue_crane", "rogue_skip", "rogue_tender"]
 const CLIPS := ["idle", "move", "windup", "attack", "hit", "death"]
 const HARD := ["windup", "attack", "hit", "death"]
 const BLEND := 0.15
@@ -82,6 +87,32 @@ const ROWS := {
 		"bones": {"wing_l": ["Skeleton3D", "KiteWingLeft", "rs"], "wing_r": ["Skeleton3D", "KiteWingRight", "rs"]}},
 	"ballast_heavy": {"stride": 1.5, "parts": {"body": ["BallastBody"], "brakes": ["BallastBrakes"]}},
 	"gap_net": {"stride": 1.8, "parts": {"post": ["GapNetPost"], "batten": ["GapNetBatten"]}},
+	"warden": {"stride": 2.0, "parts": {
+		"body": ["../WardenLook/WardenCollar", "../WardenLook/WardenDeck"],
+		"jaws": ["../WardenLook/Jaws"],
+		"core": ["../WardenLook/ReactorVentCore"],
+		"kit": ["../WardenKit"],
+	}},
+	"mind_hand": {"stride": 2.0, "parts": {"body": ["MindHandModel"]}},
+	"splitter_pod": {"stride": 1.6, "parts": {
+		"body": [["PodBody/SplitterPiece/SplitterPieceRig/Skeleton3D/SplitterPieceBody", "PodBody/SplitterPieceBody"]],
+		"glow": [["PodBody/SplitterPiece/SplitterPieceRig/Skeleton3D/SplitterPieceGlow", "PodBody/SplitterPieceGlow"]],
+	}},
+	"rogue_crane": {"stride": 2.0, "parts": {
+		"hull": [["RogueBody/gate_crane/GateCrane/GateCranePose/Skeleton3D/GateCraneHull", "RogueBody/GateCrane/GateCranePose/Skeleton3D/GateCraneHull"]],
+		"armour": [["RogueBody/gate_crane/GateCrane/GateCranePose/Skeleton3D/GateCraneArmour", "RogueBody/GateCrane/GateCranePose/Skeleton3D/GateCraneArmour"]],
+		"core": [["RogueBody/gate_crane/GateCrane/GateCraneCore", "RogueBody/GateCrane/GateCraneCore"]],
+	}},
+	"rogue_skip": {"stride": 2.0, "parts": {
+		"hull": [["RogueBody/haul_skip/HaulSkip/HaulSkipPose/Skeleton3D/HaulSkipHull", "RogueBody/HaulSkip/HaulSkipPose/Skeleton3D/HaulSkipHull"]],
+		"armour": [["RogueBody/haul_skip/HaulSkip/HaulSkipPose/Skeleton3D/HaulSkipArmour", "RogueBody/HaulSkip/HaulSkipPose/Skeleton3D/HaulSkipArmour"]],
+		"core": [["RogueBody/haul_skip/HaulSkip/HaulSkipCore", "RogueBody/HaulSkip/HaulSkipCore"]],
+	}},
+	"rogue_tender": {"stride": 2.0, "parts": {
+		"hull": [["RogueBody/cable_tender/CableTender/CableTenderPose/Skeleton3D/CableTenderHull", "RogueBody/CableTender/CableTenderPose/Skeleton3D/CableTenderHull"]],
+		"armour": [["RogueBody/cable_tender/CableTender/CableTenderPose/Skeleton3D/CableTenderArmour", "RogueBody/CableTender/CableTenderPose/Skeleton3D/CableTenderArmour"]],
+		"core": [["RogueBody/cable_tender/CableTender/CableTenderCore", "RogueBody/CableTender/CableTenderCore"]],
+	}},
 }
 
 const PROCEDURAL_ROWS := {
@@ -189,7 +220,15 @@ static func path_for(kind_name: String) -> String:
 		return DIR_W2 + clips_id + "_clips.glb"
 	if kind_name in W3_CLIP_KINDS:
 		return DIR_W3 + clips_id + "_clips.glb"
+	if kind_name in BOSS_CLIP_KINDS:
+		return DIR_BOSSES + clips_id + "_clips.glb"
+	if kind_name in ROGUE_CLIP_KINDS:
+		return DIR_ROGUES + clips_id + "_clips.glb"
 	return DIR + clips_id + "_clips.glb"
+
+
+static func resolve_part(pivot: Node3D, spec: Variant) -> Node3D:
+	return _resolve_part(pivot, spec)
 
 
 static func _resolve_part(pivot: Node3D, spec: Variant) -> Node3D:
@@ -355,7 +394,7 @@ func _build(pivot: Node3D, row: Dictionary) -> void:
 		var ancestor := -1
 		var offset := Vector3.ZERO
 		var up := node.get_parent() as Node3D
-		while up != null and up != pivot:
+		while up != null and up != pivot and up != enemy:
 			offset += up.position
 			if targets.has(up):
 				ancestor = targets[up]
@@ -528,7 +567,7 @@ func _choose() -> Array:
 			return ["move", fposmod(_rolled / _stride, 1.0) * PROCEDURAL_MOVE_LENGTH]
 		return ["idle", fposmod(_idle_clock, PROCEDURAL_IDLE_LENGTH)]
 	var anims: Dictionary = lib.anims
-	if not atk.is_empty() and String(atk.phase) == "windup" and anims.has("windup"):
+	if not atk.is_empty() and String(atk.phase) == TelegraphRecord.PHASE_STARTUP and anims.has("windup"):
 		_strike_age = -1.0
 		_hit_age = -1.0
 		var tele = atk.get("tele")
@@ -536,7 +575,7 @@ func _choose() -> Array:
 		var run: float = enemy.windup_run() if _has_windup_run else -1.0
 		if run >= 0.0:
 			progress = run
-		return ["windup", clampf(progress, 0.0, 1.0) * float(anims.windup.length)]
+		return ["windup", TelegraphRecord.phase_progress(progress, 1.0) * float(anims.windup.length)]
 	if _strike_age >= 0.0 and anims.has("attack"):
 		if _strike_age <= float(anims.attack.length) or not atk.is_empty():
 			return ["attack", minf(_strike_age, float(anims.attack.length))]

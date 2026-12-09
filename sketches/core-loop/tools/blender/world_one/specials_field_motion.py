@@ -36,6 +36,7 @@ from mathutils import Euler, Matrix, Vector
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import common
+import verify_field_clips as vfc
 from kill_first_rig import BAR2, BEAT, FPS, Rig, frame, hold, merge, shake
 
 F = 1 / FPS
@@ -59,6 +60,12 @@ def gd_number(script, pattern):
 
 def const(script, name):
     return gd_number(script, r"^const %s := ([0-9.]+)\s*$" % name)
+
+
+def timings_for(kind):
+    table, _ = vfc.record_timings()
+    w, a, _, _ = table[kind]
+    return w, a
 
 
 def snap(seconds):
@@ -121,17 +128,16 @@ def strike(length, stretch, settle=None):
 
 
 def dispatcher(root):
-    windup = snap(const("dispatcher", "SUCK") + const("dispatcher", "FLIGHT"))
-    attack = snap(ATTACK_CAP)
+    windup, attack = timings_for("dispatcher")
     rig = Rig(root, "DispatcherMotion", [
         ("body", (0, -1.5, 0), None),
         ("radar", (0, 2.3, 0.7), "body"),
     ])
     rig.clip("idle", BAR2, {
         "body": throb(BAR2, 0.012),
-        "radar": [(0, {}), (2 * BEAT, {"rot": (0, 28, 0)}), (2 * BEAT + 3 * F, {"rot": (0, 32, 0)}),
-                  (4 * BEAT, {"rot": (0, 0, 0)}), (6 * BEAT, {"rot": (0, -28, 0)}),
-                  (6 * BEAT + 3 * F, {"rot": (0, -32, 0)}), (BAR2, {})],
+        "radar": [(0, {}), (2 * BEAT, {"rot": (0, 16, 0)}), (2 * BEAT + 3 * F, {"rot": (0, 18, 0)}),
+                  (4 * BEAT, {"rot": (0, 0, 0)}), (6 * BEAT, {"rot": (0, -16, 0)}),
+                  (6 * BEAT + 3 * F, {"rot": (0, -18, 0)}), (BAR2, {})],
     })
     rig.clip("move", MOVE, {
         "body": gait(MOVE, 2.2, 0.04),
@@ -165,18 +171,17 @@ def dispatcher(root):
 
 
 def foreman(root):
-    windup = snap(const("foreman", "OVERTIME_WARN"))
-    attack = snap(ATTACK_CAP)
+    windup, attack = timings_for("foreman")
     rig = Rig(root, "ForemanMotion", [
         ("body", (0, -2.0, 0), None),
         ("hand", (0, 2.25, -0.56), "body"),
     ])
-    # Clock hand ticks back and forth cleanly to 0 at BAR2 so quaternion loop is seamless.
+    # Clock hand ticks back and forth cleanly to 0 at BAR2 so quaternion loop stays subtle and seamless.
     hand_idle = [(0, {})]
-    angles = [25, 50, 75, 100, 75, 50, 25, 0]
+    angles = [6, 12, 16, 12, 6, 0, -6, 0]
     for b, ang in enumerate(angles):
         t = b * BEAT
-        over = ang + (6 if b < 4 else -6)
+        over = ang + (2 if b < 4 else -2)
         hand_idle += [(t + 2 * F, {"rot": (0, 0, over)}), (t + 4 * F, {"rot": (0, 0, ang)})]
     hand_idle = merge(hand_idle, [(BAR2, {})])
     rig.clip("idle", BAR2, {
@@ -212,8 +217,7 @@ def foreman(root):
 
 
 def linker(root):
-    windup = snap(0.8)
-    attack = snap(ATTACK_CAP)
+    windup, attack = timings_for("linker")
     rig = Rig(root, "LinkerMotion", [
         ("body", (0, -1.1, 0), None),
         ("cable", (2.03, -0.32, 0.58), "body"),
@@ -268,8 +272,7 @@ def linker(root):
 
 
 def miniboss(root):
-    windup = snap(const("miniboss", "SLAM_CROUCH") + const("miniboss", "SLAM_LEAP"))
-    attack = snap(min(const("miniboss", "CHARGE_TIME"), ATTACK_CAP))
+    windup, attack = timings_for("miniboss")
     rig = Rig(root, "MinibossMotion", [
         ("hull", (0, -3.45, 0), None),
         ("armour", (0, 0.65, -2.06), "hull"),
@@ -344,8 +347,7 @@ def miniboss(root):
 
 
 def reactor(root):
-    windup = snap(const("reactor_relic", "CHARGE"))
-    attack = snap(min(const("reactor_relic", "CRATER"), ATTACK_CAP))
+    windup, attack = timings_for("reactor")
     rig = Rig(root, "ReactorMotion", [
         ("body", (0, -1.2, 0), None),
         ("stack", (0, 1.2, 0), "body"),
@@ -353,7 +355,7 @@ def reactor(root):
     rig.clip("idle", BAR2, {
         "body": throb(BAR2, 0.016),
         "stack": beat_tics([1 * BEAT, 3 * BEAT, 5 * BEAT, 7 * BEAT],
-                           {"loc": (0, 0.08, 0), "scale": (1.06, 0.94, 1.06)}, rise=2 * F, fall=5 * F),
+                           {"loc": (0, 0.08, 0), "scale": (1.045, 0.955, 1.045)}, rise=2 * F, fall=5 * F),
     })
     rig.clip("move", MOVE, {
         "body": gait(MOVE, 2.0, 0.04),
@@ -391,15 +393,14 @@ def reactor(root):
 
 
 def splitter(root):
-    windup = snap(const("splitter", "POP_DELAY"))
-    attack = snap(ATTACK_CAP)
+    windup, attack = timings_for("splitter")
     rig = Rig(root, "SplitterMotion", [
         ("body", (0, -1.35, 0), None),
         ("seams", (0, 0.22, -0.02), "body"),
     ])
     rig.clip("idle", BAR2, {
         "body": throb(BAR2, 0.018),
-        "seams": beat_tics([2 * BEAT, 6 * BEAT], {"scale": (1.08, 1.08, 1.08)}, fall=6 * F),
+        "seams": beat_tics([2 * BEAT, 6 * BEAT], {"scale": (1.04, 1.04, 1.04)}, fall=6 * F),
     })
     rig.clip("move", MOVE, {
         "body": gait(MOVE, 3.5, 0.07),
@@ -408,8 +409,8 @@ def splitter(root):
     })
     rig.clip("windup", windup, {
         "body": windup_build(windup, (1.12, 0.88, 1.12), shudder=3.2),
-        "seams": [(0, {}), (windup * 0.45, {"scale": (1.03, 1.03, 1.03)}),
-                  (windup - 2 * F, {"scale": (1.06, 1.06, 1.06)}), (windup, {"scale": (1.06, 1.06, 1.06)})],
+        "seams": [(0, {}), (windup * 0.45, {"scale": (1.06, 1.06, 1.06)}),
+                  (windup - 2 * F, {"scale": (1.12, 1.12, 1.12)}), (windup, {"scale": (1.12, 1.12, 1.12)})],
     })
     rig.clip("attack", attack, {
         "body": strike(attack, (1.16, 0.86, 1.16), settle={"scale": (0.95, 1.06, 0.95)}),
@@ -431,8 +432,7 @@ def splitter(root):
 
 
 def swarm_remnant(root):
-    windup = snap(const("swarm", "LOCK_WARN"))
-    attack = snap(min(const("swarm", "DIVE_TIME"), ATTACK_CAP))
+    windup, attack = timings_for("swarm_remnant")
     rig = Rig(root, "SwarmRemnantMotion", [
         ("body", (0, 0.0, 0), None),
         ("seam", (0, 0.14, 0.1), "body"),
@@ -440,7 +440,7 @@ def swarm_remnant(root):
     rig.clip("idle", BAR2, {
         "body": [(0, {}), (2 * BEAT, {"loc": (0, 0.08, 0), "rot": (2, 0, 3)}), (4 * BEAT, {}),
                  (6 * BEAT, {"loc": (0, 0.08, 0), "rot": (-2, 0, -3)}), (BAR2, {})],
-        "seam": beat_tics([1 * BEAT, 3 * BEAT, 5 * BEAT, 7 * BEAT], {"scale": (1.08, 1.15, 1.08)}, fall=4 * F),
+        "seam": beat_tics([1 * BEAT, 3 * BEAT, 5 * BEAT, 7 * BEAT], {"scale": (1.04, 1.05, 1.04)}, fall=4 * F),
     })
     rig.clip("move", MOVE, {
         "body": [(0, {"rot": (-10, 0, 3)}), (MOVE / 2, {"loc": (0, 0.05, 0), "rot": (-12, 0, -3)}),
@@ -475,8 +475,7 @@ def swarm_remnant(root):
 
 
 def vault(root):
-    windup = snap(0.6)
-    attack = snap(ATTACK_CAP)
+    windup, attack = timings_for("vault")
     rig = Rig(root, "VaultMotion", [
         ("body", (0, -1.27, 0), None),
         ("plating", (0, 0.0, 0), "body"),

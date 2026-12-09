@@ -7,6 +7,7 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
 const HP := 600.0
 const DEFAULT_PLATING := 38.0
@@ -253,7 +254,7 @@ func _physics_process(delta: float) -> void:
 				_leap_from = global_position
 		State.SLAM_LEAP:
 			_fill((slam_crouch + _clock) / (slam_crouch + SLAM_LEAP))
-			var t := clampf(_clock / SLAM_LEAP, 0.0, 1.0)
+			var t := TelegraphRecord.phase_progress(_clock, SLAM_LEAP)
 			var arc := _leap_from.lerp(_leap_to, t) + Vector3.UP * SLAM_HEIGHT * 4.0 * t * (1.0 - t)
 			global_position = arc
 			velocity = Vector3.ZERO
@@ -261,7 +262,7 @@ func _physics_process(delta: float) -> void:
 				_land_slam()
 		State.CHARGE_BRACE:
 			_move(delta, Vector3.ZERO)
-			_fill(_clock / charge_brace)
+			_fill(TelegraphRecord.phase_progress(_clock, charge_brace))
 			if _clock >= charge_brace:
 				_enter(State.CHARGE)
 				_facts_phase(PHASE_STRIKE)
@@ -271,15 +272,17 @@ func _physics_process(delta: float) -> void:
 			if lane == null:
 				_open_weak_window()
 				return
-			_move(delta, lane.dir * CHARGE_LENGTH / CHARGE_TIME)
+			var charge_len := float(TelegraphRecord.window_of("E04").get("active", CHARGE_TIME))
+			_move(delta, lane.dir * CHARGE_LENGTH / charge_len)
 			var along: float = (global_position - lane.center).dot(lane.dir)
 			lane.run_body(along, HIT_REACH)
 			_check_charge(lane)
-			if _clock >= CHARGE_TIME or along >= lane.length:
+			if _clock >= charge_len or along >= lane.length:
 				_open_weak_window()
 		State.WEAK:
 			_move(delta, Vector3.ZERO)
-			if _clock >= WEAK_SECONDS:
+			var weak_len := float(TelegraphRecord.window_of("E03").get("recovery", WEAK_SECONDS))
+			if _clock >= weak_len:
 				_enter(State.STALK)
 		State.TURN:
 			_move(delta, Vector3.ZERO)

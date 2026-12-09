@@ -37,6 +37,7 @@ sys.path.insert(0, os.path.join(HERE, ".."))
 sys.path.insert(0, os.path.join(HERE, "..", "world_one"))
 import common
 import cycles_device
+import verify_field_clips as vfc
 from kill_first_rig import BAR2, BEAT, FPS, Rig, frame, hold, merge, shake
 
 F = 1 / FPS
@@ -99,6 +100,12 @@ def const(script, name):
 
 def configured(script, field):
     return gd_number(script, r"^\t%s = ([0-9.]+)\s*$" % field)
+
+
+def timings_for(kind):
+    table, _ = vfc.record_timings()
+    w, a, _, _ = table[kind]
+    return w, a
 
 
 def snap(seconds):
@@ -165,8 +172,7 @@ def strike(length, stretch, settle=None):
 
 def line_cutter(root):
     """Highdraft line cutter: cutter saw rev, cocked throw-arm whip, disc spin."""
-    windup = snap(const("line_cutter", "PRIMARY_WARN"))
-    attack = snap(min(const("line_cutter", "FLIGHT") + 0.2, ATTACK_CAP))
+    windup, attack = timings_for("line_cutter")
     rig = Rig(root, "LineCutterMotion", [
         ("body", (0, -1.1, 0), None),
         ("arm", (-0.48, 0.7, 0), "body"),
@@ -178,9 +184,9 @@ def line_cutter(root):
                        (5.8 * BEAT, {"rot": (0, -6, 0)}), (6.3 * BEAT, {}), (BAR2, {})]),
         "arm": beat_tics([2 * BEAT, 6 * BEAT], {"rot": (-8, 0, 0)}, fall=7 * F),
         "disc": merge([(0, {})],
-                      [(3 * BEAT, {}), (3 * BEAT + 2 * F, {"rot": (0, 45, 0), "scale": (1.05, 1.0, 1.05)}),
+                      [(3 * BEAT, {}), (3 * BEAT + 2 * F, {"rot": (0, 14, 0), "scale": (1.03, 1.0, 1.03)}),
                        (3 * BEAT + 5 * F, {"rot": (0, 0, 0)})],
-                      [(7 * BEAT, {}), (7 * BEAT + 2 * F, {"rot": (0, 60, 0), "scale": (1.06, 1.0, 1.06)}),
+                      [(7 * BEAT, {}), (7 * BEAT + 2 * F, {"rot": (0, 18, 0), "scale": (1.04, 1.0, 1.04)}),
                        (7 * BEAT + 6 * F, {"rot": (0, 0, 0)})],
                       [(BAR2, {})]),
     })
@@ -232,8 +238,7 @@ def line_cutter(root):
 
 def anchor_crew(root):
     """Highdraft anchor crew: braced deck stance, ratcheting winch reel, clutch engagement."""
-    windup = snap(configured("anchor_crew", "warn_seconds"))
-    attack = snap(min(const("anchor_crew", "WINCH") + 0.1, ATTACK_CAP))
+    windup, attack = timings_for("anchor_crew")
     rig = Rig(root, "AnchorCrewMotion", [
         ("body", (0, -1.1, 0), None),
         ("reel", (0, 0.9, -1.3), "body"),
@@ -246,7 +251,7 @@ def anchor_crew(root):
                        (6 * BEAT, {"rot": (0, 0, -1.4)}), (BAR2, {})]),
         "reel": beat_tics([2 * BEAT, 6 * BEAT], {"rot": (-14, 0, 0)}, fall=5 * F),
         "head": beat_tics([3.5 * BEAT], {"rot": (0, 14, 0)}, rise=3 * F, fall=9 * F),
-        "clutch": beat_tics([2 * BEAT, 6 * BEAT], {"scale": (1.08, 1.08, 1.08)}, fall=4 * F),
+        "clutch": beat_tics([2 * BEAT, 6 * BEAT], {"scale": (1.045, 1.045, 1.045)}, fall=4 * F),
     })
     rig.clip("move", MOVE, {
         "body": gait(MOVE, 2.0, 0.04, roll=1.5),
@@ -271,8 +276,8 @@ def anchor_crew(root):
     rig.clip("attack", attack, {
         "body": [(0, {"rot": (-10, 0, 0), "loc": (0, -0.08, 0), "scale": (1.05, 0.94, 1.05)}),
                  (4 * F, {"rot": (-7, 0, 0)}), (attack * 0.7, {"rot": (-3, 0, 0)}), (attack, {})],
-        "reel": [(0, {"rot": (-44, 0, 0)}), (attack * 0.35, {"rot": (70, 0, 0)}),
-                 (attack * 0.75, {"rot": (160, 0, 0)}), (attack, {"rot": (180, 0, 0)})],
+        "reel": [(0, {"rot": (-44, 0, 0)}), (attack * 0.35, {"rot": (120, 0, 0)}),
+                 (attack * 0.75, {"rot": (280, 0, 0)}), (attack, {"rot": (360, 0, 0)})],
         "head": [(0, {"rot": (8, 0, 0)}), (attack * 0.6, {"rot": (3, 0, 0)}), (attack, {})],
         "clutch": [(0, {"scale": 1.18, "rot": (45, 0, 0)}), (attack * 0.5, {"scale": 1.04, "rot": (15, 0, 0)}),
                    (attack, {})],
@@ -294,8 +299,7 @@ def anchor_crew(root):
 
 def kite_drone(root):
     """Highdraft kite drone: thermal hover, sharp wing dive-fold, nose-down dive strike."""
-    windup = snap(const("kite_drone", "PRIMARY_WARN"))
-    attack = snap(min(const("kite_drone", "DIVE") + 0.3, ATTACK_CAP))
+    windup, attack = timings_for("kite_drone")
     rig = Rig(root, "KiteDroneMotion", [
         ("pod", (0, 0, 0), None),
         ("chin", (0, -0.3, 0.3), "pod"),
@@ -362,8 +366,7 @@ def kite_drone(root):
 
 def ballast_heavy(root):
     """Highdraft ballast heavy: slab hoist heave, four-claw brake drop, seismic slam."""
-    windup = snap(const("ballast_heavy", "PRIMARY_WARN"))
-    attack = snap(min(max(const("ballast_heavy", "PRIMARY_LIVE"), 0.35), ATTACK_CAP))
+    windup, attack = timings_for("ballast_heavy")
     rig = Rig(root, "BallastHeavyMotion", [
         ("body", (0, -1.1, 0), None),
         ("brakes", (0, -0.8, 0), "body"),
@@ -418,8 +421,7 @@ def ballast_heavy(root):
 
 def gap_net(root):
     """Highdraft gap net: rim-post wind sway, taut net-tensioning crank, recoil snap."""
-    windup = snap(const("gap_net", "PRIMARY_WARN"))
-    attack = snap(min(const("gap_net", "PRIMARY_LIVE"), ATTACK_CAP))
+    windup, attack = timings_for("gap_net")
     rig = Rig(root, "GapNetMotion", [
         ("post", (0, -1.1, 0), None),
         ("batten", (0.6, -0.62, -0.3), "post"),

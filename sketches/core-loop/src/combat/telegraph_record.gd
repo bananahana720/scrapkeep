@@ -9,6 +9,26 @@ enum WindowPhase { STARTUP, ACTIVE, RECOVERY }
 
 const CLIP_FPS := 30.0
 const CLIP_ATTACK_CAP := 0.6
+const CLIP_IDLE_LENGTH := 3.7333
+const CLIP_MOVE_LENGTH := 0.4667
+const CLIP_HIT_LENGTH := 0.3
+const CLIP_DEATH_LENGTH := 0.5
+const CLIP_KIND_ALIASES := {"reactor": "reactor_relic"}
+const CLIP_SPECIAL_WINDOWS := {
+	"foreman": {"startup": 0.9, "active": 0.0, "recovery": 0.0},
+	"linker": {"startup": 0.8, "active": 0.0, "recovery": 0.0},
+	"splitter": {"startup": 0.4, "active": 0.0, "recovery": 0.0},
+	"vault": {"startup": 0.6, "active": 0.0, "recovery": 0.0},
+}
+const CLIP_TIMING_OVERRIDES := {
+	"lobber": {"windup": 1.3, "attack": 0.45},
+	"plated_brute": {"attack": 0.35},
+	"ballast_heavy": {"attack": 0.35},
+	"prop_crew": {"attack": 0.3},
+	"dispatcher": {"attack": CLIP_ATTACK_CAP},
+	"splitter_pod": {"attack": 0.35},
+	"warden": {"attack": CLIP_ATTACK_CAP},
+}
 
 const RECOVERY := 0.75
 const REACTION_FLOOR := 0.4
@@ -327,3 +347,41 @@ static func snap_frames(seconds: float, fps := CLIP_FPS) -> int:
 static func snap_seconds(seconds: float, fps := CLIP_FPS) -> float:
 	var rate := maxf(fps, 1.0)
 	return float(snap_frames(seconds, rate)) / rate
+
+
+static func clip_window(kind_name: String) -> Dictionary:
+	var canonical := String(CLIP_KIND_ALIASES.get(kind_name, kind_name))
+	var windup := 0.0
+	var active := 0.0
+	var rec := RECOVERY
+	if CLIP_SPECIAL_WINDOWS.has(canonical):
+		var spec: Dictionary = CLIP_SPECIAL_WINDOWS[canonical]
+		windup = float(spec.get("startup", 0.0))
+		active = float(spec.get("active", 0.0))
+		rec = float(spec.get("recovery", 0.0))
+	else:
+		var win := window_of(canonical)
+		windup = float(win.get("startup", 0.0))
+		active = float(win.get("active", 0.0))
+		rec = float(win.get("recovery", RECOVERY))
+	var over: Dictionary = CLIP_TIMING_OVERRIDES.get(canonical, {})
+	if over.has("windup"):
+		windup = float(over["windup"])
+	var attack := float(over["attack"]) if over.has("attack") else (CLIP_ATTACK_CAP if active <= 0.0 else minf(active, CLIP_ATTACK_CAP))
+	return {
+		"kind": canonical,
+		"windup": maxf(0.0, windup),
+		"attack": maxf(0.0, attack),
+		"recovery": maxf(0.0, rec),
+		"snapped_windup": snap_seconds(windup, CLIP_FPS),
+		"snapped_attack": snap_seconds(attack, CLIP_FPS),
+		"idle": CLIP_IDLE_LENGTH,
+		"move": CLIP_MOVE_LENGTH,
+		"hit": CLIP_HIT_LENGTH,
+		"death": CLIP_DEATH_LENGTH,
+	}
+
+
+static func within_one_frame(clip_seconds: float, gameplay_seconds: float, tick_hz := 60.0) -> bool:
+	var frame_window := maxf(1.0 / CLIP_FPS, 1.0 / maxf(tick_hz, 1.0))
+	return absf(clip_seconds - gameplay_seconds) <= frame_window + 0.0001
