@@ -277,26 +277,30 @@ static func seat(body: Node3D) -> Node:
 		return null
 	if has_clips(kind_name):
 		var found := library(kind_name)
-		if found.is_empty():
-			return null
+		var clip_ready := not found.is_empty()
 		var row: Dictionary = ROWS[kind_name]
-		for bone_name in row.parts:
-			for part_spec in row.parts[bone_name]:
-				if _resolve_part(pivot, part_spec) == null or not found.index.has(bone_name):
-					return null
-		var driver: Node = (load("res://src/presentation/enemy_clips.gd") as GDScript).new()
-		driver.name = "EnemyClips"
-		driver.kind = kind_name
-		driver.enemy = body
-		driver._is_char_body = body is CharacterBody3D
-		driver._has_windup_run = body.has_method("windup_run")
-		driver._stride = float(row.get("stride", 2.0))
-		driver.lib = found
-		driver._build(pivot, row)
-		pivot.add_child(driver)
-		if body.has_signal("attack_phase"):
-			body.connect("attack_phase", driver._on_attack_phase)
-		return driver
+		if clip_ready:
+			for bone_name in row.parts:
+				for part_spec in row.parts[bone_name]:
+					if _resolve_part(pivot, part_spec) == null or not found.index.has(bone_name):
+						clip_ready = false
+						break
+				if not clip_ready:
+					break
+		if clip_ready:
+			var driver: Node = (load("res://src/presentation/enemy_clips.gd") as GDScript).new()
+			driver.name = "EnemyClips"
+			driver.kind = kind_name
+			driver.enemy = body
+			driver._is_char_body = body is CharacterBody3D
+			driver._has_windup_run = body.has_method("windup_run")
+			driver._stride = float(row.get("stride", 2.0))
+			driver.lib = found
+			driver._build(pivot, row)
+			pivot.add_child(driver)
+			if body.has_signal("attack_phase"):
+				body.connect("attack_phase", driver._on_attack_phase)
+			return driver
 	if has_procedural(kind_name):
 		var proc_driver: Node = (load("res://src/presentation/enemy_clips.gd") as GDScript).new()
 		proc_driver.name = "EnemyClips"
@@ -749,6 +753,19 @@ func _apply() -> void:
 			skeleton.set_bone_pose_rotation(row.target, pose.basis.get_rotation_quaternion())
 		if row.has_s:
 			skeleton.set_bone_pose_scale(row.target, pose.basis.get_scale())
+
+
+func is_procedural() -> bool:
+	return _procedural
+
+
+func owns_bone(skeleton: Skeleton3D, target_bone: int) -> bool:
+	if _procedural or skeleton == null or target_bone < 0:
+		return false
+	for row in _bones:
+		if row.skeleton == skeleton and int(row.target) == target_bone:
+			return true
+	return false
 
 
 func state() -> Dictionary:

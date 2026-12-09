@@ -336,7 +336,8 @@ func _update_core(calm: bool) -> void:
 		_vent_material.albedo_color = vent_col
 		_vent_material.emission = vent_col
 		_vent_material.emission_energy_multiplier = FlashGuard.spike(0.45, 0.35 + 0.75 * float(_phase - 1) + (1.2 if warden.staggered() else 0.0))
-	var want_shutter: float = STAGGER_SHUTTER_DEG if warden.staggered() else float(PHASE_SHUTTER_DEG[_phase - 1])
+	var charge := clampf(float(warden.charge_fraction()), 0.0, 1.0) if warden.has_method("charge_fraction") else 0.0
+	var want_shutter: float = STAGGER_SHUTTER_DEG if warden.staggered() else lerpf(float(PHASE_SHUTTER_DEG[_phase - 1]), STAGGER_SHUTTER_DEG, charge)
 	_shutter_deg = want_shutter
 	var rad := deg_to_rad(_shutter_deg + (0.0 if calm else 3.5 * pulse))
 	for blade in _core_shutters:

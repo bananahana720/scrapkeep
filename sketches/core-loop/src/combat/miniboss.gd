@@ -192,6 +192,7 @@ func enter_phase(next: int) -> void:
 	phase = mini(next, FightPhases.MINI_MAX)
 	slam_crouch = maxf(ChallengeDials.TELL_FLOOR - SLAM_LEAP, SLAM_CROUCH * PHASE_TWO_WIND)
 	charge_brace = maxf(ChallengeDials.TELL_FLOOR, CHARGE_BRACE * PHASE_TWO_WIND)
+	_facts_end(true)
 	_clear_telegraph()
 	_enter(State.TURN)
 	if is_instance_valid(_reaction_bus) and _reaction_bus.has_signal("fight_phase_changed"):
@@ -248,6 +249,7 @@ func _physics_process(delta: float) -> void:
 			_fill(_clock / (slam_crouch + SLAM_LEAP))
 			if _clock >= slam_crouch:
 				_enter(State.SLAM_LEAP)
+				_facts_phase(PHASE_STRIKE)
 				_leap_from = global_position
 		State.SLAM_LEAP:
 			_fill((slam_crouch + _clock) / (slam_crouch + SLAM_LEAP))
@@ -262,6 +264,7 @@ func _physics_process(delta: float) -> void:
 			_fill(_clock / charge_brace)
 			if _clock >= charge_brace:
 				_enter(State.CHARGE)
+				_facts_phase(PHASE_STRIKE)
 				_landed = false
 		State.CHARGE:
 			var lane := telegraph()
@@ -301,6 +304,7 @@ func _begin_attack(to_ball: Vector3) -> void:
 		var at := _slam_spot(PackPressure.lead_aim(target, global_position, slam_crouch + SLAM_LEAP, 0.0, 0.0, BODY_CONTACT))
 		_leap_to = Vector3(at.x, terrain.height(at.x, at.z) + HALF_HEIGHT, at.z)
 		_commit_ring(Threat.Type.INSTANT, at, SLAM_RADIUS, 4.0)
+		_facts_manage(telegraph())
 		telegraph().set_flight(global_position + Vector3.DOWN * HALF_HEIGHT, 4.0 * SLAM_HEIGHT)
 		_enter(State.SLAM_CROUCH)
 	else:
@@ -308,6 +312,7 @@ func _begin_attack(to_ball: Vector3) -> void:
 		aim.y = 0.0
 		var heading := aim if aim.length() > 0.5 else (to_ball if to_ball.length() > 0.5 else -global_basis.z)
 		_commit_lane(Threat.Type.LANE, global_position, heading, CHARGE_LENGTH, CHARGE_WIDTH, 4.0).run_body(0.0, HIT_REACH)
+		_facts_manage(telegraph())
 		_enter(State.CHARGE_BRACE)
 	_next_attack = 1 - _next_attack
 
@@ -402,16 +407,20 @@ func _build_model() -> bool:
 			mi.skin = part.skin
 			mi.skeleton = mi.get_path_to(_pose_rig)
 		match part.name:
-			"MinibossHull": mi.material_override = _material
+			"MinibossHull": mi.set_surface_override_material(0, _material)
 			"MinibossArmour":
 				_armour = mi
 				mi.material_override = _model_plate_material
 			"MinibossCore":
 				_core = mi
-				mi.material_override = _core_material
+				mi.set_surface_override_material(0, _core_material)
 	_init_motion_rig()
 	_model_pose(0.0)
 	return true
+
+
+func pose_rig() -> Skeleton3D:
+	return _pose_rig
 
 
 func _init_motion_rig() -> void:
@@ -599,6 +608,8 @@ func _model_pose(delta: float) -> void:
 	var socket := body_basis * CORE_SOCKET + Vector3.UP * drop + body_sec_pos
 	for bone_name in MODEL_BONES:
 		var index: int = _pose_bones[bone_name]
+		if is_instance_valid(_clips) and _clips.has_method("owns_bone") and _clips.owns_bone(_pose_rig, index):
+			continue
 		var rest := _pose_rig.get_bone_rest(index)
 		var pos := body_basis * rest.origin + Vector3.UP * drop
 		var basis := body_basis * rest.basis
@@ -669,6 +680,12 @@ func _leap_clearance() -> float:
 	if terrain == null or not is_inside_tree():
 		return 0.0
 	return maxf(0.0, global_position.y - HALF_HEIGHT - terrain.height(global_position.x, global_position.z))
+
+
+static func reset_for_tests() -> void:
+	_shared.clear()
+	_asset_warned = false
+	_hazard_stripe = null
 
 
 static func hazard_stripe() -> StandardMaterial3D:

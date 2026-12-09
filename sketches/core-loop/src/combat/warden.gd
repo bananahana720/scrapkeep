@@ -104,11 +104,15 @@ var _stagger_time := 0.0
 var _counter_spent := false
 var _counter_ring: Node3D
 var _counter_time := 0.0
+var _counter_instance := 0
+var _counter_phase := ""
 var _splash_ring: Node3D
 var _splash_time := 0.0
 var _splash_cool := 1.0
 var _splash_warn := 1.25
 var _splash_overheat := false
+var _splash_instance := 0
+var _splash_phase := ""
 var _since_pulse := INF
 var _look: Node3D
 var _kit: Node3D
@@ -430,6 +434,10 @@ func _commit_splash() -> void:
 		_splash_warn = DAM_VENT_WARN
 		_splash_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, _ball(), DAM_VENT_RADIUS, DAM_VENT_HEIGHT)
 	_splash_ring.owner_voice = String(Roster.faction(family)["voice"]) if family != Roster.MIND else ""
+	_attack_serial += 1
+	_splash_instance = _attack_serial
+	_emit_ring_phase(_splash_instance, "W01", PHASE_WINDUP, 0.0, _splash_ring)
+	_splash_phase = PHASE_WINDUP
 
 
 func _step_splash(delta: float, inside: bool) -> void:
@@ -447,12 +455,14 @@ func _step_splash(delta: float, inside: bool) -> void:
 		_splash_ring.set_progress(_splash_time / _splash_warn)
 		if _splash_time < _splash_warn:
 			return
+		_emit_ring_phase(_splash_instance, "W01", PHASE_STRIKE, 1.0, _splash_ring)
+		_splash_phase = PHASE_STRIKE
 		var ball := _ball()
 		if _splash_ring.contains(ball) and not _ball_cruising():
 			_meltdown_sear(ball)
 			var mult := MELTDOWN_OVERHEAT_MULT if _splash_overheat else 1.0
 			hit_player.emit(PULSE_DAMAGE * ChallengeDials.stage_mult("warden.pulse_damage", stage) * mult, Vector3.ZERO)
-		_cancel_splash()
+		_cancel_splash(false)
 		return
 	_splash_ring = null
 	if not inside:
@@ -463,7 +473,13 @@ func _step_splash(delta: float, inside: bool) -> void:
 		_commit_splash()
 
 
-func _cancel_splash() -> void:
+func _cancel_splash(cancel := true) -> void:
+	if _splash_instance > 0:
+		var closing := PHASE_CANCELLED if (cancel or _dead or _splash_phase == PHASE_WINDUP) else PHASE_RECOVER
+		var progress := clampf(_splash_time / maxf(_splash_warn, 0.001), 0.0, 1.0)
+		_emit_ring_phase(_splash_instance, "W01", closing, progress, _splash_ring)
+		_splash_instance = 0
+		_splash_phase = ""
 	if is_instance_valid(_splash_ring):
 		_splash_ring.queue_free()
 	_splash_ring = null
@@ -539,6 +555,22 @@ func _step_choir(delta: float) -> void:
 	while _lens_clock >= ADAPT_CYCLE:
 		_lens_clock -= ADAPT_CYCLE
 		open_lens = (open_lens + 1) % 3
+		_emit_faction_event("W06", PHASE_STRIKE, family_point_at())
+		_emit_faction_event("W06", PHASE_RECOVER, family_point_at())
+
+
+func _emit_ring_phase(id: int, row: String, phase: String, progress: float, ring: Node3D) -> void:
+	if row == "" or id <= 0:
+		return
+	var geometry: Dictionary = ring.descriptor() if is_instance_valid(ring) else {}
+	attack_phase.emit({"instance": id, "row": row, "owner": kind, "phase": phase,
+		"committed": not geometry.is_empty(), "progress": progress, "geometry": geometry, "at": global_position})
+
+
+func _emit_faction_event(row: String, phase: String, at: Vector3) -> void:
+	_attack_serial += 1
+	attack_phase.emit({"instance": _attack_serial, "row": row, "owner": kind, "phase": phase,
+		"committed": true, "progress": 1.0 if phase != PHASE_WINDUP else 0.0, "geometry": {}, "at": at})
 
 
 func hardpoint_at(index: int) -> Vector3:
@@ -771,6 +803,7 @@ func _step_pulse(delta: float, inside: bool) -> void:
 		_flaring = lined_hardpoint()
 		_flare_picked = _flaring >= 0
 		_commit_ring(Threat.Type.INSTANT, global_position, pulse_radius, LIFT_REACH_UP, Palette.SAND)
+		_facts_manage(telegraph())
 		_core_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, CORE_RADIUS)
 		_core_ring.owner_voice = String(Roster.faction(family)["voice"]) if family != Roster.MIND else ""
 		if family == Roster.REACTOR and fleet != null:
@@ -789,10 +822,12 @@ func _step_counter(delta: float) -> void:
 		if _counter_time >= charge:
 			if not _dead:
 				_strike_frames = STRIKE_FRAMES
+			_emit_ring_phase(_counter_instance, _facts_row(false), PHASE_STRIKE, 1.0, _counter_ring)
+			_counter_phase = PHASE_STRIKE
 			if _counter_ring.contains(_ball()):
 				target.crowd_control("warden_counter", Vector3.UP * PULSE_LIFT / get_physics_process_delta_time())
 				counter_hit.emit(counter_damage(stage), Vector3.ZERO)
-			_cancel_counter()
+			_cancel_counter(false)
 		return
 	if _counter_spent or _stagger_time < counter_delay(stage):
 		return
@@ -801,17 +836,26 @@ func _step_counter(delta: float) -> void:
 	counters += 1
 	_counter_ring = Telegraph.ring(world_root, terrain, Threat.Type.INSTANT, global_position, CORE_RADIUS)
 	_counter_ring.owner_voice = String(Roster.faction(family)["voice"]) if family != Roster.MIND else ""
+	_attack_serial += 1
+	_counter_instance = _attack_serial
+	_counter_phase = PHASE_WINDUP
+	_emit_ring_phase(_counter_instance, _facts_row(false), PHASE_WINDUP, 0.0, _counter_ring)
 	if family == Roster.REACTOR and fleet != null:
 		fleet.events().vent_charging.emit(global_position, counter_telegraph(stage))
 
 
 func _end_counter() -> void:
-	_cancel_counter()
+	_cancel_counter(true)
 	_stagger_time = 0.0
 	_counter_spent = false
 
 
-func _cancel_counter() -> void:
+func _cancel_counter(cancel := true) -> void:
+	if _counter_instance > 0:
+		var closing := PHASE_CANCELLED if (cancel or _dead or _counter_phase == PHASE_WINDUP) else PHASE_RECOVER
+		_emit_ring_phase(_counter_instance, _facts_row(false), closing, 1.0 if closing == PHASE_RECOVER else clampf(_counter_time / maxf(counter_telegraph(stage), 0.001), 0.0, 1.0), _counter_ring)
+		_counter_instance = 0
+		_counter_phase = ""
 	if is_instance_valid(_counter_ring):
 		_counter_ring.queue_free()
 	_counter_ring = null
@@ -877,7 +921,11 @@ func _pulse() -> void:
 	_charging = false
 	_pulse_clock = 0.0
 	_cycle_lost = chunks_lost()
+	_facts_phase(PHASE_STRIKE)
 	_clear_telegraph()
+	if family == Roster.REACTOR and last_pulse_lifted:
+		_emit_faction_event("W07", PHASE_STRIKE, global_position)
+		_emit_faction_event("W07", PHASE_RECOVER, global_position)
 	if is_instance_valid(_core_ring):
 		_core_ring.queue_free()
 	_core_ring = null
@@ -1177,6 +1225,7 @@ func _begin_stagger() -> void:
 	_charge_time = 0.0
 	_pulse_clock = 0.0
 	_cycle_lost = chunks_lost()
+	_facts_end(true)
 	_clear_telegraph()
 	if is_instance_valid(_core_ring):
 		_core_ring.queue_free()
@@ -1188,6 +1237,8 @@ func _begin_stagger() -> void:
 			var brace: Dictionary = Habits.BRACES[habit]
 			braced_kinds = brace["kinds"]
 			fleet.mind_adapt(habit, String(brace["icon"]), family_point_at())
+			_emit_faction_event("W06", PHASE_STRIKE, family_point_at())
+			_emit_faction_event("W06", PHASE_RECOVER, family_point_at())
 	if fleet != null:
 		fleet.events().weak_point_opened.emit(family_point(), family_point_at(), _posture.stagger_seconds)
 

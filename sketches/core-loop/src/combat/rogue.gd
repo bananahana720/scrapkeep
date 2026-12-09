@@ -127,6 +127,7 @@ func enter_phase(next: int) -> void:
 		return
 	phase = next
 	_set_leads()
+	_facts_end(true)
 	_clear_telegraph()
 	_out = 0.0
 	if _hook != null:
@@ -207,6 +208,7 @@ func _physics_process(delta: float) -> void:
 			_fill(_clock / (_seconds("wind") + (_seconds("strike") if _is_ring() else 0.0)))
 			if _clock >= _seconds("wind"):
 				_enter(State.STRIKE)
+				_facts_phase(PHASE_STRIKE)
 				_hits_this_strike = 0
 		State.STRIKE:
 			if _is_ring():
@@ -289,6 +291,7 @@ func _begin_attack(to_ball: Vector3) -> void:
 			_commit_ring(Threat.Type.PROJECTILE, global_position + heading * ahead, _size("radius"), reach)
 		"whip":
 			_commit_ring(Threat.Type.INSTANT, global_position, _size("radius"), reach)
+	_facts_manage(telegraph())
 	_enter(State.WIND)
 
 

@@ -159,5 +159,6 @@ func _finish() -> bool:
 	var ok := _failures == 0
 	print("combat_miniboss_test: %s" % ("PASS" if ok else "FAIL"))
 	_game.free()
+	Miniboss.reset_for_tests()
 	quit(0 if ok else 1)
 	return true

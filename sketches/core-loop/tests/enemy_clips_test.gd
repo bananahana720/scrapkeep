@@ -289,6 +289,74 @@ func _reduced_motion() -> void:
 	enemy.free()
 
 
+# B1: seated clip enemies must never receive stacked WindupPoses transforms on reaction_pivot,
+# and seat() must fall through to procedural motion when clip parts fail to resolve.
+func _no_double_windup() -> void:
+	var before_idle := EnemyMotion.headless_idle
+	EnemyMotion.headless_idle = true
+	root.remove_meta("attack_budget_last")
+	var enemy = _spawn("chaser")
+	enemy.global_position = _game.player.ball_position() + Vector3(0.0, 0.0, 4.0)
+	var seated_wound := false
+	var seated_tilted := false
+	for _i in 240:
+		await physics_frame
+		if enemy.winding_up():
+			seated_wound = true
+			if not enemy.idle_pose_basis().is_equal_approx(Basis.IDENTITY):
+				seated_tilted = true
+		elif seated_wound:
+			break
+	var seated_clips: Node = enemy.seated_clips()
+	_t.check("seated clip enemy skips double WindupPoses transform",
+		seated_clips != null and seated_wound and not seated_tilted,
+		"clips=%s wound=%s tilted=%s" % [seated_clips != null, seated_wound, seated_tilted])
+	enemy.free()
+	# Planted-fault control: unseated chaser (headless = false) tilts reaction_pivot via WindupPoses.
+	EnemyClips.headless = false
+	root.remove_meta("attack_budget_last")
+	var unseated = _spawn("chaser")
+	unseated.global_position = _game.player.ball_position() + Vector3(0.0, 0.0, 4.0)
+	var unseated_wound := false
+	var unseated_tilted := false
+	for _i in 240:
+		await physics_frame
+		if unseated.winding_up():
+			unseated_wound = true
+			if not unseated.idle_pose_basis().is_equal_approx(Basis.IDENTITY):
+				unseated_tilted = true
+		elif unseated_wound:
+			break
+	_t.check("planted control: unseated enemy tilts via WindupPoses",
+		unseated.seated_clips() == null and unseated_wound and unseated_tilted,
+		"clips=%s wound=%s tilted=%s" % [unseated.seated_clips() == null, unseated_wound, unseated_tilted])
+	unseated.free()
+	EnemyClips.headless = true
+	# Missing GLB part must fall through to has_procedural() instead of returning null.
+	var fallback_host := Node3D.new()
+	var pivot := Node3D.new()
+	pivot.name = "ReactionPivot"
+	var dummy_mesh := MeshInstance3D.new()
+	pivot.add_child(dummy_mesh)
+	fallback_host.add_child(pivot)
+	var fake_script := GDScript.new()
+	fake_script.source_code = "extends Node3D\nvar kind := \"lamp_swarm\"\nvar reaction_pivot: Node3D\n"
+	fake_script.reload()
+	var body := Node3D.new()
+	body.set_script(fake_script)
+	body.set("reaction_pivot", pivot)
+	fallback_host.remove_child(pivot)
+	body.add_child(pivot)
+	fallback_host.free()
+	root.add_child(body)
+	var fb_driver = EnemyClips.seat(body)
+	_t.check("seat() falls through to procedural when GLB parts miss",
+		fb_driver != null and fb_driver.is_procedural(),
+		"driver=%s procedural=%s" % [fb_driver != null, fb_driver.is_procedural() if fb_driver != null else false])
+	body.free()
+	EnemyMotion.headless_idle = before_idle
+
+
 func _run() -> void:
 	await _boot()
 	await _headless_default()
@@ -301,5 +369,6 @@ func _run() -> void:
 	await _death()
 	await _hits()
 	await _reduced_motion()
+	await _no_double_windup()
 	EnemyClips.headless = false
 	quit(_t.verdict())

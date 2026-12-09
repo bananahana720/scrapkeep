@@ -57,9 +57,7 @@ const STRIKE_TINT := 0.85
 const STRIKE_GLOW := 1.6
 const PHASE_RECOVER := "recover"
 const PHASE_CANCELLED := "cancelled"
-const FACTS_UNMAPPED := {
-	"swarm_remnant": "the formation lane is committed and driven by swarm.gd, not by the remnant's own state",
-}
+const FACTS_UNMAPPED := {}
 static var _attack_serial := 0
 static var _variables_by_script := {}
 
@@ -187,6 +185,14 @@ var _arrival_ready := true
 var _arrival_seen_s := 0.0
 var _arrival_was_visible := false
 var _arrival_points := PackedVector3Array()
+
+
+func seated_clips() -> Node:
+	return _clips
+
+
+func idle_pose_basis() -> Basis:
+	return _idle_pose
 
 
 func _visual_parent() -> Node3D:
@@ -349,6 +355,17 @@ func _update_idle(delta: float) -> void:
 		return
 	var row: Dictionary = WindupRows.ROWS.get(kind, {})
 	if winding_up():
+		if is_instance_valid(_clips):
+			_posing = false
+			_posed_struck = false
+			_was_winding = false
+			_ease_age = -1.0
+			_release_age = -1.0
+			_posed = ""
+			_idle_mix = move_toward(_idle_mix, 0.0, delta / IDLE_FADE_OUT)
+			idle_offset = _idle_held * _idle_mix
+			_wind_pose = Basis.IDENTITY
+			return
 		_was_winding = true
 		_ease_age = -1.0
 		_idle_mix = move_toward(_idle_mix, 0.0, delta / IDLE_FADE_OUT)
@@ -392,7 +409,7 @@ func _update_idle(delta: float) -> void:
 
 
 func _attack_pose() -> Basis:
-	if _atk.is_empty():
+	if is_instance_valid(_clips) or _atk.is_empty():
 		return Basis.IDENTITY
 	var pose := EventKinds.attack_pose(String(_atk["row"]))
 	if not WindupPoses.has_pose(pose):
@@ -1372,9 +1389,15 @@ func _facts_row(is_lane: bool) -> String:
 	if FACTS_UNMAPPED.has(kind):
 		return ""
 	var found: Array = []
+	var faction_val = get("family")
+	if faction_val == null or String(faction_val) == "":
+		faction_val = get("faction")
+	var faction := String(faction_val) if faction_val != null else ""
 	for id in EventKinds.ATTACK_ROWS:
 		var row: Dictionary = EventKinds.ATTACK_ROWS[id]
 		if row["group"] == "enemy" and row["owner_kind"] in ["roster", "rogue"] and row["owner"] == kind:
+			found.append(id)
+		elif kind == "warden" and row["owner_kind"] == "faction" and faction != "" and row["owner"] == faction and String(row["threat"]) != "":
 			found.append(id)
 	if found.size() <= 1:
 		return "" if found.is_empty() else found[0]

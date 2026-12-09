@@ -108,6 +108,8 @@ func _next_stage() -> bool:
 	# Each stage is its own encounter: the attacker budget's 0.2 s gap between warnings (SQ2) must
 	# not carry over from the last stage's cancelled windup into this one's first ask.
 	root.remove_meta("attack_budget_last")
+	if _stage > LAST_STAGE + 1:
+		return false
 	if _stage > LAST_STAGE:
 		return _finish()
 	_game.player.reset_to(_ball)
@@ -406,12 +408,175 @@ func _judge_damage() -> void:
 		"a landed lunge emits hit_player %s (base: one hit of 9.0)" % [_hits])
 
 
-func _finish() -> bool:
-	var line := "|".join(PackedStringArray(_timeline))
-	print("TIMELINE %s" % line)
-	_report("timeline", line.md5_text() == TIMELINE_GOLDEN, "attack timing and lane geometry match base (md5 %s)" % line.md5_text())
+func _verify_b2_b3_facts() -> void:
+	var EnemyClipsScript := preload("res://src/presentation/enemy_clips.gd")
+	var MinibossScript := preload("res://src/combat/miniboss.gd")
+	var WardenScript := preload("res://src/combat/warden.gd")
+	var WardenLookScript := preload("res://src/combat/warden_look.gd")
+	var WardenKitScript := preload("res://src/combat/warden_kit.gd")
+	var Roster := preload("res://src/combat/roster.gd")
+	var dt := 1.0 / float(Engine.physics_ticks_per_second)
+	var before_clips := EnemyClipsScript.headless
+	EnemyClipsScript.headless = true
+	# 1. Miniboss single bone owner + attack_phase across slam, charge, and phase cancel
+	var boss = _ctx.spawner.spawn_enemy("miniboss", _ball + Vector3(0.0, 0.0, 8.0))
+	boss.hp = 100000.0
+	var boss_events := []
+	boss.attack_phase.connect(func(f: Dictionary): boss_events.append(f))
+	await physics_frame
+	await physics_frame
+	boss.set_physics_process(false)
+	var rig: Skeleton3D = boss.pose_rig()
+	var fist_l := rig.find_bone("MinibossFistLeft") if rig != null else -1
+	var body_bone := rig.find_bone("MinibossBody") if rig != null else -1
+	var clips_driver: Node = boss.seated_clips()
+	var owns_ok: bool = clips_driver != null and fist_l >= 0 and body_bone >= 0 \
+		and clips_driver.owns_bone(rig, fist_l) and not clips_driver.owns_bone(rig, body_bone)
+	if owns_ok:
+		var marker := Vector3(7.5, -2.5, 1.25)
+		rig.set_bone_pose_position(fist_l, marker)
+		boss._physics_process(0.0)
+		owns_ok = rig.get_bone_pose_position(fist_l).is_equal_approx(marker)
+	_report("b2_miniboss_bone_owner", owns_ok, "EnemyClips owns MinibossFistLeft without _model_pose overwrite")
+	boss_events.clear()
+	for _i in 600:
+		_game.player.reset_to(_ball)
+		boss._physics_process(dt)
+		if boss_events.size() >= 3 and String(boss_events[2]["phase"]) == "recover":
+			break
+	var slam_phases := boss_events.slice(0, 3).map(func(f): return String(f["phase"]))
+	_report("b2_miniboss_slam_facts", slam_phases == ["windup", "strike", "recover"] and boss_events[0]["row"] == "E03",
+		"slam phases=%s row=%s" % [slam_phases, boss_events[0]["row"] if not boss_events.is_empty() else ""])
+	boss_events.clear()
+	for _i in 600:
+		_game.player.reset_to(_ball)
+		boss._physics_process(dt)
+		if not boss_events.is_empty():
+			break
+	boss.enter_phase(2)
+	var cancel_phases := boss_events.map(func(f): return String(f["phase"]))
+	_report("b2_miniboss_cancel_facts", cancel_phases == ["windup", "cancelled"] and boss_events[0]["row"] == "E04",
+		"charge cancel=%s" % [cancel_phases])
+	boss.free()
+	EnemyClipsScript.headless = before_clips
+	# 2. Rogue attack_phase sync (windup -> strike -> recover, and cancel on phase turn)
+	var rogue = _ctx.spawner.spawn_enemy("rogue_crane", _ball + Vector3(0.0, 0.0, 10.0))
+	rogue.hp = 100000.0
+	var rogue_events := []
+	rogue.attack_phase.connect(func(f: Dictionary): rogue_events.append(f))
+	rogue.set_physics_process(false)
+	for _i in 600:
+		_game.player.reset_to(_ball)
+		rogue._physics_process(dt)
+		if rogue_events.size() >= 3 and String(rogue_events[2]["phase"]) == "recover":
+			break
+	var r_phases := rogue_events.slice(0, 3).map(func(f): return String(f["phase"]))
+	_report("b2_rogue_phases", r_phases == ["windup", "strike", "recover"] and rogue_events[0]["owner"] == "rogue_crane",
+		"rogue_crane phases=%s row=%s" % [r_phases, rogue_events[0]["row"] if not rogue_events.is_empty() else ""])
+	rogue_events.clear()
+	for _i in 600:
+		_game.player.reset_to(_ball)
+		rogue._physics_process(dt)
+		if not rogue_events.is_empty():
+			break
+	rogue.enter_phase(2)
+	_report("b2_rogue_cancel", rogue_events.map(func(f): return String(f["phase"])) == ["windup", "cancelled"],
+		"rogue cancel=%s" % [rogue_events.map(func(f): return String(f["phase"]))])
+	rogue.free()
+	# 3. swarm_remnant E17 dive facts (no longer in FACTS_UNMAPPED)
+	var drone = _ctx.spawner.spawn_enemy("swarm_remnant", _ball + Vector3(0.0, 0.0, 12.0))
+	var swarm = drone.swarm
+	var swarm_events := []
+	for m in swarm.alive():
+		m.set_physics_process(false)
+	var lead = swarm.lead()
+	lead.attack_phase.connect(func(f: Dictionary): swarm_events.append(f))
+	for _i in 900:
+		_game.player.reset_to(_ball)
+		swarm.step(dt, _ball, 0.0)
+		if swarm.state == swarm.State.DIVING:
+			break
+	for m in swarm.alive():
+		m._notification(Node.NOTIFICATION_PHYSICS_PROCESS)
+	swarm.end_dive()
+	var s_phases := swarm_events.map(func(f): return String(f["phase"]))
+	_report("b3_swarm_remnant_facts", s_phases == ["windup", "strike", "recover"] and swarm_events[0]["row"] == "E17",
+		"swarm_remnant phases=%s row=%s" % [s_phases, swarm_events[0]["row"] if not swarm_events.is_empty() else ""])
+	for m in swarm.alive():
+		m.free()
+	# 4. Warden W01..W07 attack_phase + shutter progress sync
+	var warden = _ctx.spawner.spawn_enemy("warden", _ball + Vector3(12.0, 0.0, 0.0))
+	warden.set_physics_process(false)
+	var w_events := []
+	warden.attack_phase.connect(func(f: Dictionary): w_events.append(f))
+	warden.family = Roster.SWARM
+	var look = warden.look_node()
+	var kit = warden.kit_node()
+	var saw_half := false
+	var look_ok := false
+	var kit_ok := false
+	for _i in 1200:
+		_game.player.reset_to(_ball)
+		warden._physics_process(dt)
+		var frac := float(warden.charge_fraction())
+		if frac > 0.35 and not saw_half:
+			saw_half = true
+			look.update(0.01)
+			kit.update(0.01)
+			var look_deg := float(look.phase_visual_state()["shutter_deg"])
+			var kit_deg := float(kit.phase_visual_state()["shutter_deg"])
+			var expected_look := lerpf(float(WardenLookScript.PHASE_SHUTTER_DEG[0]), WardenLookScript.STAGGER_SHUTTER_DEG, frac)
+			var expected_kit := lerpf(float(WardenKitScript.PHASE_SHUTTER_DEG[0]), WardenKitScript.OPEN_SHUTTER_DEG, frac)
+			look_ok = is_equal_approx(look_deg, expected_look)
+			kit_ok = is_equal_approx(kit_deg, expected_kit)
+		if warden.pulses >= 1:
+			break
+	var w2_rows := w_events.map(func(f): return "%s:%s" % [f["row"], f["phase"]])
+	_report("b3_warden_w02_pulse", w2_rows == ["W02:windup", "W02:strike", "W02:recover"], "W02=%s" % [w2_rows])
+	_report("b3_warden_shutter_sync", saw_half and look_ok and kit_ok, "saw_half=%s look_ok=%s kit_ok=%s" % [saw_half, look_ok, kit_ok])
+	# Verify W06 (choir adaptation) and W07 (caught-pulse crater) + windup cancel on stagger
+	w_events.clear()
+	warden.variant = "choir"
+	warden.family = Roster.MIND
+	warden.advance_choir_clock(WardenScript.ADAPT_CYCLE)
+	warden._physics_process(dt)
+	var w6_rows := w_events.map(func(f): return "%s:%s" % [f["row"], f["phase"]])
+	_report("b3_warden_w06_choir", w6_rows.has("W06:strike") and w6_rows.has("W06:recover"), "W06=%s" % [w6_rows])
+	w_events.clear()
+	warden.variant = ""
+	warden.family = Roster.REACTOR
+	var pulses_before := int(warden.pulses)
+	for _i in 1200:
+		_game.player.reset_to(_ball)
+		warden._physics_process(dt)
+		if warden.pulses > pulses_before:
+			break
+	var w7_rows := w_events.map(func(f): return "%s:%s" % [f["row"], f["phase"]])
+	_report("b3_warden_w07_crater", w7_rows.has("W07:strike") and w7_rows.has("W07:recover"), "W07=%s" % [w7_rows])
+	w_events.clear()
+	for _i in 1200:
+		_game.player.reset_to(_ball)
+		warden._physics_process(dt)
+		if warden.charge_fraction() > 0.1:
+			break
+	for _i in 10:
+		_ctx.spawner.strike(warden, "ram", 400.0)
+		await physics_frame
+		if warden.staggered():
+			break
+	var w_cancel := w_events.map(func(f): return String(f["phase"]))
+	_report("b3_warden_stagger_cancel", w_cancel == ["windup", "cancelled"], "W01 cancel=%s" % [w_cancel])
+	warden.free()
 	var ok := _failures == 0
 	print("attack_facts_enemy_test: %s" % ("PASS" if ok else "FAIL (%d)" % _failures))
 	_game.free()
 	quit(0 if ok else 1)
+
+
+func _finish() -> bool:
+	_stage = LAST_STAGE + 2
+	var line := "|".join(PackedStringArray(_timeline))
+	print("TIMELINE %s" % line)
+	_report("timeline", line.md5_text() == TIMELINE_GOLDEN, "attack timing and lane geometry match base (md5 %s)" % line.md5_text())
+	_verify_b2_b3_facts.call_deferred()
 	return true
