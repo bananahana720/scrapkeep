@@ -142,7 +142,7 @@ with shore.region(bevel=0, subsurf=0, detail=1):
     shore.cyl("working_tool", 0.10, 0.10, 1.46, segs=8, loc=g(px, FLOOR + 2.52, pz), color=WORN)
     for t in range(7):
         ty = FLOOR + 1.98 + t * 0.175
-        shore.ring("working_tool", 0.095, 0.132, 0.048, segs=8, loc=g(px, ty, pz), color=STEEL)
+        shore.ring("working_tool", 0.095, 0.132, 0.048, segs=6, loc=g(px, ty, pz), color=STEEL)
     # Top saddle collar gussets
     shore.cyl("working_tool", 0.19, 0.23, 0.12, segs=8, loc=g(px, UNDER - 0.16, pz), color=STEEL)
 
@@ -198,29 +198,58 @@ with canopy.region(bevel=0, subsurf=0, detail=1):
         for rf in rock_faces:
             rf.smooth = False
 
-# Taut hemp lashing ropes criss-crossing the boulders down to iron tie-down cleats on headers!
+# Taut hemp lashing ropes draped snugly over the actual boulder crests (zero midair V-peaks!) down to iron tie-down cleats on headers!
 with canopy.region(bevel=0, subsurf=0, detail=1):
-    for x in (-1.55, 0.05, 1.55):
-        peak = Vector((x * 0.82, UNDER + 1.58, CZ + (0.08 if x == 0.05 else -0.10)))
-        a_rear = Vector((x, UNDER + 0.40, CZ - HALF_Z + 0.22))
-        a_front = Vector((x, UNDER + 0.40, CZ + HALF_Z - 0.22))
-        canopy.rod("part_state", G(*a_rear), G(*peak), 0.052, segs=6, color=ROPE)
-        canopy.rod("part_state", G(*peak), G(*a_front), 0.052, segs=6, color=ROPE)
-        # Iron anchor cleats
-        canopy.box("part_state", (0.16, 0.12, 0.10), loc=g(*a_rear), color=CHAR)
-        canopy.box("part_state", (0.16, 0.12, 0.10), loc=g(*a_front), color=CHAR)
-    # Cross-tie hemp strap tying the middle boulder ridge laterally
-    canopy.rod("part_state", G(-1.35, UNDER + 1.25, CZ + 0.15), G(0.10, UNDER + 1.62, CZ - 0.12), 0.048, segs=6, color=ROPE)
-    canopy.rod("part_state", G(0.10, UNDER + 1.62, CZ - 0.12), G(1.42, UNDER + 1.22, CZ + 0.10), 0.048, segs=6, color=ROPE)
+    rope_paths = [
+        # Left strap: rear cleat -> Rock 0 (-1.45, -0.55) -> Rock 3 (-0.62, 0.72) -> front cleat
+        [
+            Vector((-1.45, UNDER + 0.40, CZ - HALF_Z + 0.22)),
+            Vector((-1.42, UNDER + 1.24, CZ - 0.55)),
+            Vector((-0.98, UNDER + 1.08, CZ + 0.12)),
+            Vector((-0.66, UNDER + 1.24, CZ + 0.70)),
+            Vector((-0.78, UNDER + 0.40, CZ + HALF_Z - 0.22)),
+        ],
+        # Center strap: rear cleat -> Rock 1 (0.15, -0.25) -> Rock 1 front face -> front cleat
+        [
+            Vector((0.15, UNDER + 0.40, CZ - HALF_Z + 0.22)),
+            Vector((0.15, UNDER + 1.50, CZ - 0.25)),
+            Vector((0.16, UNDER + 1.18, CZ + 0.42)),
+            Vector((0.15, UNDER + 0.40, CZ + HALF_Z - 0.22)),
+        ],
+        # Right strap: rear cleat -> Rock 2 (1.52, -0.82) -> Rock 4 (1.02, 0.76) -> front cleat
+        [
+            Vector((1.50, UNDER + 0.40, CZ - HALF_Z + 0.22)),
+            Vector((1.48, UNDER + 1.20, CZ - 0.78)),
+            Vector((1.22, UNDER + 1.00, CZ - 0.02)),
+            Vector((1.02, UNDER + 1.14, CZ + 0.72)),
+            Vector((1.08, UNDER + 0.40, CZ + HALF_Z - 0.22)),
+        ],
+    ]
+    for path_pts in rope_paths:
+        for p0, p1 in zip(path_pts, path_pts[1:]):
+            canopy.rod("part_state", G(*p0), G(*p1), 0.050, segs=5, color=ROPE)
+        # Iron anchor cleats at rear and front header tie-downs
+        canopy.box("part_state", (0.16, 0.12, 0.10), loc=g(*path_pts[0]), color=CHAR)
+        canopy.box("part_state", (0.16, 0.12, 0.10), loc=g(*path_pts[-1]), color=CHAR)
+    # Lateral cross-tie rope hugging the three main rear-ridge boulder crowns (Rock 0 -> Rock 1 -> Rock 2)
+    canopy.rod("part_state", G(-1.40, UNDER + 1.22, CZ - 0.54), G(0.15, UNDER + 1.48, CZ - 0.25), 0.046, segs=5, color=ROPE)
+    canopy.rod("part_state", G(0.15, UNDER + 1.48, CZ - 0.25), G(1.46, UNDER + 1.18, CZ - 0.76), 0.046, segs=5, color=ROPE)
 
 bmesh.ops.recalc_face_normals(canopy.bm, faces=canopy.bm.faces[:])
 canopy_obj = canopy.to_object(origin=g(0, UNDER, CZ - HALF_Z + 0.35), parent=root)
 
 for obj in (body_obj, shore_obj, canopy_obj):
     uv = obj.data.uv_layers.new(name="UVMap")
-    for loop in obj.data.loops:
-        pt = obj.data.vertices[loop.vertex_index].co
-        uv.data[loop.index].uv = (pt.x * 0.25 + 0.5, pt.y * 0.25 + 0.5)
+    for poly in obj.data.polygons:
+        nx, ny, nz = abs(poly.normal.x), abs(poly.normal.y), abs(poly.normal.z)
+        for li in poly.loop_indices:
+            pt = obj.data.vertices[obj.data.loops[li].vertex_index].co
+            if nz >= nx and nz >= ny:
+                uv.data[li].uv = (pt.x * 0.25 + 0.5, pt.y * 0.25 + 0.5)
+            elif ny >= nx:
+                uv.data[li].uv = (pt.x * 0.25 + 0.5, pt.z * 0.25 + 0.5)
+            else:
+                uv.data[li].uv = (pt.y * 0.25 + 0.5, pt.z * 0.25 + 0.5)
 
 for name, pos in [("prop_hit", (px, 0.23, pz)), ("canopy_centre", (CX, FLOOR, CZ)), ("crew_head", tuple(CREW))]:
     common.empty(name, g(*pos), parent=root)

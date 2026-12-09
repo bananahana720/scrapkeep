@@ -62,11 +62,11 @@ def bind(part, weights, bone):
 body = Part("KiteCrewPod")
 bw = weighted(body)
 
-# Split-plate riveted gondola pod: crisp cool petrol-slate hull, framed oxide upper carapace & vertical rear spine, arched cream lower belly!
+# Split-plate riveted gondola pod: crisp symmetric petrol-slate hull (0.72 upper wall so rear riveted spine sits 100% proud with ZERO hull poke-through!), framed oxide upper carapace & arched cream lower belly!
 with body.region(bevel=0, subsurf=1, fit=False):
     rows = []
-    for y, radius, front in [(-1.1, 0.30, 0.30), (-0.93, 0.58, 0.40), (-0.55, 0.79, 0.32),
-                             (0.18, 0.70, 0.58), (0.48, 0.80, 0.80), (0.88, 0.62, 0.62), (1.1, 0.34, 0.34)]:
+    for y, radius, front in [(-1.1, 0.30, 0.30), (-0.93, 0.58, 0.40), (-0.55, 0.75, 0.32),
+                             (0.18, 0.68, 0.58), (0.48, 0.72, 0.72), (0.88, 0.60, 0.60), (1.1, 0.34, 0.34)]:
         rows.append([body.bm.verts.new(Vector(g(radius * math.cos(a * math.tau / 12), y,
                                                min(front, radius * math.sin(a * math.tau / 12)))))
                      for a in range(12)])
@@ -78,8 +78,6 @@ with body.region(bevel=0, subsurf=1, fit=False):
             elif row_index in (1, 2) and i in (2, 3):
                 col = "bone"
             elif row_index in (3, 4) and i in (2, 3):
-                col = "oxide"
-            elif row_index in (2, 3, 4, 5) and i == 9:
                 col = "oxide"
             else:
                 col = PETROL
@@ -100,23 +98,23 @@ with body.region(bevel=0, subsurf=0, detail=1):
         body.cyl("fleet_paint", 0.016, 0.016, 0.018, segs=5,
                  loc=g(0.768 * math.cos(a), -0.47, 0.768 * math.sin(a)),
                  rot=(0, math.pi / 2, a), color=WORN)
-    # Crisp riveted vertical rear spine strip framed by dark iron seams (-Z)
-    body.box("fleet_paint", (0.24, 0.045, 0.96), loc=g(0, 0.16, -0.695), color=CHAR)
-    body.box("fleet_paint", (0.16, 0.052, 0.88), loc=g(0, 0.16, -0.702), color="oxide")
-    for sy in (-0.22, 0.04, 0.30, 0.56):
-        for sx in (-0.06, 0.06):
-            body.cyl("fleet_paint", 0.015, 0.015, 0.022, segs=5,
-                     loc=g(sx, sy, -0.73), rot=(math.pi / 2, 0, 0), color=WORN)
-    # Recessed brass-rimmed circular side portholes with 6 perimeter rivets
+    # Crisp riveted vertical rear spine strip framed by dark iron seams (-Z), seated cleanly proud of 0.72 wall (r <= 0.780!)
+    body.box("fleet_paint", (0.24, 0.060, 0.94), loc=g(0, 0.16, -0.715), color=CHAR)
+    body.box("fleet_paint", (0.16, 0.068, 0.86), loc=g(0, 0.16, -0.722), color="oxide")
+    for sy in (-0.22, 0.04, 0.30, 0.54):
+        for sx in (-0.055, 0.055):
+            body.cyl("fleet_paint", 0.016, 0.016, 0.022, segs=5,
+                     loc=g(sx, sy, -0.758), rot=(math.pi / 2, 0, 0), color=WORN)
+    # Recessed brass-rimmed circular side portholes with 6 perimeter rivets seated flush on 0.68 flank
     for side in (-1, 1):
-        body.cyl("fleet_paint", 0.25, 0.25, 0.105, segs=10, loc=g(side * 0.66, 0.18, 0),
+        body.cyl("fleet_paint", 0.25, 0.25, 0.105, segs=10, loc=g(side * 0.64, 0.18, 0),
                  rot=(0, math.pi / 2, 0), color=BRASS)
-        body.cyl("fleet_paint", 0.165, 0.165, 0.120, segs=10, loc=g(side * 0.668, 0.18, 0),
+        body.cyl("fleet_paint", 0.165, 0.165, 0.120, segs=10, loc=g(side * 0.648, 0.18, 0),
                  rot=(0, math.pi / 2, 0), color=DARK)
         for k in range(6):
             a = math.tau * k / 6.0
             body.cyl("fleet_paint", 0.015, 0.015, 0.022, segs=5,
-                     loc=g(side * 0.715, 0.18 + 0.205 * math.cos(a), 0.205 * math.sin(a)),
+                     loc=g(side * 0.695, 0.18 + 0.205 * math.cos(a), 0.205 * math.sin(a)),
                      rot=(0, math.pi / 2, 0), color=CHAR)
         # Wide V-braced hang-glider A-frame under-struts (strictly r <= 0.75 for y <= 1.1001, flaring out above y=1.12 to x=±1.34!)
         body.rod("fleet_paint", g(side * 0.48, 0.68, -0.10), g(side * 0.64, 1.14, -0.06),
