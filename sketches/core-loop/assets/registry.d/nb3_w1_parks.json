@@ -1,0 +1,164 @@
+{
+ "note": "PR-03 (Wave 1) adds 12 custom Nano Banana 3 seamless 1024px PBR textures for World 1 Spillway (park_dam & park_flume) with tracked mipmapped .import files, and rebuilds sculptural W1 park architecture GLBs in place (dam_dressing, flume_works structures + liners, halfpipes, plate_kicker_*, pit_haul_ramp/lane — all already registered in assets/registry.json so rebuilt_in_place stays duplicate-free for fold_registry.py).",
+ "rebuilt_in_place": [
+  {
+   "builder": "sketches/core-loop/tools/blender/park/dam_dressing.py",
+   "family": "dam_* (43 W1 dam recipes: base + detail1 + detail2)",
+   "reference": "NB3 w1_spillway_vista_ref.png, park_dam_ref.png"
+  },
+  {
+   "builder": "sketches/core-loop/tools/blender/park/flume_works.py",
+   "family": "flume_works structures (flume_reach_120, flume_siphon_span, flume_intake_16, flume_pour_spout, flume_bent_*, survey_mast_40, surge_pylon_*, crib_*, anchor_block_*, weir_gatehouse, annex_hall, crew_bunk_ledge, weir_apron, gap_work_deck, rim_road) + conformed W1 liners",
+   "reference": "NB3 w1_spillway_combat_ref.png, park_flume_ref.png"
+  },
+  {
+   "builder": "sketches/core-loop/tools/blender/park/halfpipes.py",
+   "family": "half_pipe_concrete, slot_canyon_flow, slot_canyon_flow_bend15, slot_canyon_flow_bend30, wash_dropin_lip (+ detail1/detail2)",
+   "reference": "NB3 w1_spillway_vista_ref.png, park_dam_ref.png"
+  },
+  {
+   "builder": "sketches/core-loop/tools/blender/park/kickers.py",
+   "family": "plate_kicker_* (11 industrial steel kickers + detail1/detail2)",
+   "reference": "NB3 w1_spillway_combat_ref.png, park_flume_ref.png"
+  },
+  {
+   "builder": "sketches/core-loop/tools/blender/park/bowls.py",
+   "family": "pit_haul_ramp, pit_haul_lane (+ detail1/detail2)",
+   "reference": "NB3 park_dam_ref.png"
+  }
+ ],
+ "assets": [
+  {
+   "id": "nb3_w1_dam_concrete_albedo.png",
+   "path": "res://assets/textures/pbr/nb3_w1_dam_concrete_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "gemini-api image -m gemini-nano-banana-3 + seamless tile PBR post-process (1024x1024, mipmapped lossless)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w1_dam_concrete_normal.png",
+   "path": "res://assets/textures/pbr/nb3_w1_dam_concrete_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "gemini-api image -m gemini-nano-banana-3 + Sobel height-to-normal (1024x1024, compress/normal_map=1, mipmapped)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w1_dam_concrete_roughness.png",
+   "path": "res://assets/textures/pbr/nb3_w1_dam_concrete_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "gemini-api image -m gemini-nano-banana-3 + gouache roughness map (1024x1024, mipmapped)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w1_sluice_iron_albedo.png",
+   "path": "res://assets/textures/pbr/nb3_w1_sluice_iron_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "gemini-api image -m gemini-nano-banana-3 + seamless tile PBR post-process (1024x1024, mipmapped lossless)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w1_sluice_iron_normal.png",
+   "path": "res://assets/textures/pbr/nb3_w1_sluice_iron_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "gemini-api image -m gemini-nano-banana-3 + Sobel height-to-normal (1024x1024, compress/normal_map=1, mipmapped)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w1_sluice_iron_roughness.png",
+   "path": "res://assets/textures/pbr/nb3_w1_sluice_iron_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "gemini-api image -m gemini-nano-banana-3 + gouache roughness map (1024x1024, mipmapped)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w1_spillway_water_albedo.png",
+   "path": "res://assets/textures/pbr/nb3_w1_spillway_water_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "gemini-api image -m gemini-nano-banana-3 + seamless tile PBR post-process (1024x1024, mipmapped lossless)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w1_spillway_water_normal.png",
+   "path": "res://assets/textures/pbr/nb3_w1_spillway_water_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "gemini-api image -m gemini-nano-banana-3 + Sobel height-to-normal (1024x1024, compress/normal_map=1, mipmapped)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w1_spillway_water_roughness.png",
+   "path": "res://assets/textures/pbr/nb3_w1_spillway_water_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "gemini-api image -m gemini-nano-banana-3 + gouache roughness map (1024x1024, mipmapped)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w1_canyon_curb_albedo.png",
+   "path": "res://assets/textures/pbr/nb3_w1_canyon_curb_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "gemini-api image -m gemini-nano-banana-3 + seamless tile PBR post-process (1024x1024, mipmapped lossless)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w1_canyon_curb_normal.png",
+   "path": "res://assets/textures/pbr/nb3_w1_canyon_curb_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "gemini-api image -m gemini-nano-banana-3 + Sobel height-to-normal (1024x1024, compress/normal_map=1, mipmapped)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w1_canyon_curb_roughness.png",
+   "path": "res://assets/textures/pbr/nb3_w1_canyon_curb_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/presentation/spillway_scenery.gd w1_pbr_texture()",
+   "provenance": {
+    "recipe": "gemini-api image -m gemini-nano-banana-3 + gouache roughness map (1024x1024, mipmapped)",
+    "model": "gemini-nano-banana-3"
+   }
+  }
+ ]
+}

@@ -6,14 +6,44 @@
   "foreman_notice": {
    "story": "The Foreman's notice over the weir: water drop, arrow, crate, and a ball-shaped hole where the arrow was.",
    "props": [
-    {"kind": "foreman_billboard", "v": "a", "at": [0.0, 0.0], "yaw_deg": 0, "scale": 1.0, "tilt_deg": 0},
-    {"kind": "saltbush", "v": "*", "at": [-3.6, 1.6], "yaw_deg": 40, "scale": 0.9, "tilt_deg": 0}
+    {
+     "kind": "foreman_billboard",
+     "v": "a",
+     "at": [
+      0.0,
+      0.0
+     ],
+     "yaw_deg": 0,
+     "scale": 1.0,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "saltbush",
+     "v": "*",
+     "at": [
+      -3.6,
+      1.6
+     ],
+     "yaw_deg": 40,
+     "scale": 0.9,
+     "tilt_deg": 0
+    }
    ]
   },
   "shift_break": {
    "story": "A cast shift table set for a crew that left, one glove gone and chalked where it lay.",
    "props": [
-    {"kind": "shift_table", "v": "b", "at": [0.0, 0.0], "yaw_deg": 0, "scale": 1.0, "tilt_deg": 0}
+    {
+     "kind": "shift_table",
+     "v": "b",
+     "at": [
+      0.0,
+      0.0
+     ],
+     "yaw_deg": 0,
+     "scale": 1.0,
+     "tilt_deg": 0
+    }
    ]
   },
   "cold_hearth": {
@@ -1555,20 +1585,60 @@
   "chalk_fork": {
    "story": "Keeper chalk at a branch: an arrow and a tally saying which way the crew went.",
    "props": [
-    {"kind": "chalk_turn", "v": "b", "at": [0, 0], "yaw_deg": 0, "scale": 1.3, "tilt_deg": 0},
-    {"kind": "chalk_turn", "v": "c", "at": [3, 2], "yaw_deg": 30, "scale": 0.9, "tilt_deg": 0}
+    {
+     "kind": "chalk_turn",
+     "v": "b",
+     "at": [
+      0,
+      0
+     ],
+     "yaw_deg": 0,
+     "scale": 1.3,
+     "tilt_deg": 0
+    },
+    {
+     "kind": "chalk_turn",
+     "v": "c",
+     "at": [
+      3,
+      2
+     ],
+     "yaw_deg": 30,
+     "scale": 0.9,
+     "tilt_deg": 0
+    }
    ]
   },
   "chalk_arrow": {
    "story": "One keeper's arrow chalked where the side route leaves the line.",
    "props": [
-    {"kind": "chalk_turn", "v": "a", "at": [0, 0], "yaw_deg": 0, "scale": 1.3, "tilt_deg": 0}
+    {
+     "kind": "chalk_turn",
+     "v": "a",
+     "at": [
+      0,
+      0
+     ],
+     "yaw_deg": 0,
+     "scale": 1.3,
+     "tilt_deg": 0
+    }
    ]
   },
   "keeper_bunting": {
    "story": "Keeper bunting strung between two poles over a side route, sand and bone cloth on copper rope.",
    "props": [
-    {"kind": "keeper_bunting", "v": "b", "at": [0, 0], "yaw_deg": 0, "scale": 1.5, "tilt_deg": 0}
+    {
+     "kind": "keeper_bunting",
+     "v": "b",
+     "at": [
+      0,
+      0
+     ],
+     "yaw_deg": 0,
+     "scale": 1.5,
+     "tilt_deg": 0
+    }
    ]
   }
  },
@@ -1606,7 +1676,10 @@
   {
    "id": "flume_v10",
    "template": "washday",
-   "at": [-348.3, -539.1],
+   "at": [
+    -320.0,
+    -490.0
+   ],
    "yaw_deg": -7.4,
    "near": "weir_trestles: Laundry day by the trestles"
   },
@@ -1713,7 +1786,10 @@
   {
    "id": "flume_v42",
    "template": "skiff_shore",
-   "at": [-126.0, -440.0],
+   "at": [
+    -126.0,
+    -440.0
+   ],
    "yaw_deg": 63.0,
    "near": "flume_ride_pier_22: A rowboat left on blocks when the canal dropped, nets drying"
   },
@@ -1790,14 +1866,20 @@
   {
    "id": "flume_v65",
    "template": "skiff_shore",
-   "at": [9.0, -123.9],
+   "at": [
+    9.0,
+    -123.9
+   ],
    "yaw_deg": 152.9,
    "near": "bend_zip_pier_11: A rowboat left on blocks when the canal dropped, nets drying"
   },
   {
    "id": "flume_v69",
    "template": "washday",
-   "at": [50.0, -24.0],
+   "at": [
+    50.0,
+    -24.0
+   ],
    "yaw_deg": -30.3,
    "near": "bend_turn_pier: Laundry day by the trestles"
   },
@@ -1814,7 +1896,10 @@
   {
    "id": "flume_v72",
    "template": "tie_yard",
-   "at": [186.0, -70.0],
+   "at": [
+    186.0,
+    -70.0
+   ],
    "yaw_deg": 118.3,
    "near": "bend_overlook: A yard of spare ties and pipe"
   },
@@ -1861,7 +1946,10 @@
   {
    "id": "flume_v80",
    "template": "tie_yard",
-   "at": [131.0, 33.9],
+   "at": [
+    131.0,
+    33.9
+   ],
    "yaw_deg": 60.6,
    "near": "bend_return_wash: A yard of spare ties and pipe"
   },
@@ -1878,7 +1966,10 @@
   {
    "id": "flume_v82",
    "template": "sluice_station",
-   "at": [120.0, -162.0],
+   "at": [
+    120.0,
+    -162.0
+   ],
    "yaw_deg": 118.3,
    "near": "bend_zip_pier_18: The sluice shed with its wheel"
   },
@@ -1955,7 +2046,10 @@
   {
    "id": "flume_v96",
    "template": "camp_corner",
-   "at": [-48.1, 339.5],
+   "at": [
+    -48.1,
+    339.5
+   ],
    "yaw_deg": 61.9,
    "near": "bench_exit_grade: A crew camp corner"
   },
@@ -1972,7 +2066,10 @@
   {
    "id": "flume_v99",
    "template": "washday",
-   "at": [-130.0, 360.0],
+   "at": [
+    -130.0,
+    360.0
+   ],
    "yaw_deg": -104.0,
    "near": "bench_exit_grade: Laundry day by the trestles"
   },
@@ -2009,7 +2106,10 @@
   {
    "id": "flume_v105",
    "template": "camp_corner",
-   "at": [164.5, 255.5],
+   "at": [
+    164.5,
+    255.5
+   ],
    "yaw_deg": 121.0,
    "near": "bluff_ride_pier_9: A crew camp corner"
   },
@@ -2486,7 +2586,10 @@
   {
    "id": "flume_v47_r8_4",
    "template": "washday",
-   "at": [-248.0, -103.1],
+   "at": [
+    -248.0,
+    -103.1
+   ],
    "yaw_deg": -66.0,
    "near": "hollow_intake: Laundry day by the trestles"
   },
@@ -2494,8 +2597,8 @@
    "id": "flume_c01",
    "template": "head_gate_crew",
    "at": [
-    -386.0,
-    -550.0
+    -424.0,
+    -684.0
    ],
    "yaw_deg": 0.0,
    "near": "weir_intake: The head-gate crew's post beside the sluice ring"
@@ -3200,15 +3303,116 @@
    "yaw_deg": -50.9,
    "near": "pad_bank_5: A yard of spare ties and pipe, bundled and left where the"
   },
-  {"id": "flume_g01", "template": "foreman_notice", "at": [-432.0, -478.0], "yaw_deg": -170.8, "near": "weir_mesa: the notice the drop-in faces"},
-  {"id": "flume_g02", "template": "shift_break", "at": [64.0, 464.0], "yaw_deg": -165.0, "near": "forecourt turn: the table past the bank the floor line rides"},
-  {"id": "chalk_fork_weir", "template": "chalk_fork", "at": [-446, -612], "yaw_deg": 30, "near": "weir deck fork: keeper chalk, the canal doubled, the flume chute beside it"},
-  {"id": "keeper_bunting_weir", "template": "keeper_bunting", "at": [-420, -646], "yaw_deg": 62, "near": "weir deck: keeper bunting over the flume chute's mouth"},
-  {"id": "chalk_fork_gap", "template": "chalk_fork", "at": [-297, -217], "yaw_deg": 45, "near": "butte gap fork: keeper chalk, the canal doubled, the trestles beside it"},
-  {"id": "keeper_bunting_gap", "template": "keeper_bunting", "at": [-323, -201], "yaw_deg": -8, "near": "butte gap: keeper bunting over the lateral canal's mouth"},
-  {"id": "chalk_fork_siphon", "template": "chalk_fork", "at": [10, 186], "yaw_deg": -5, "near": "siphon fork: keeper chalk, the bench doubled, the flume entry beside it"},
-  {"id": "chalk_arrow_siphon", "template": "chalk_arrow", "at": [-6, 228], "yaw_deg": -40, "near": "siphon runout: keeper arrow toward the bench wash"},
-  {"id": "keeper_bunting_siphon", "template": "keeper_bunting", "at": [18, 178], "yaw_deg": 25, "near": "siphon: keeper bunting over the flume entry's mouth"}
+  {
+   "id": "flume_g01",
+   "template": "foreman_notice",
+   "at": [
+    -432.0,
+    -478.0
+   ],
+   "yaw_deg": -170.8,
+   "near": "weir_mesa: the notice the drop-in faces"
+  },
+  {
+   "id": "flume_g02",
+   "template": "shift_break",
+   "at": [
+    64.0,
+    464.0
+   ],
+   "yaw_deg": -165.0,
+   "near": "forecourt turn: the table past the bank the floor line rides"
+  },
+  {
+   "id": "chalk_fork_weir",
+   "template": "chalk_fork",
+   "at": [
+    -446,
+    -612
+   ],
+   "yaw_deg": 30,
+   "near": "weir deck fork: keeper chalk, the canal doubled, the flume chute beside it"
+  },
+  {
+   "id": "keeper_bunting_weir",
+   "template": "keeper_bunting",
+   "at": [
+    -420,
+    -646
+   ],
+   "yaw_deg": 62,
+   "near": "weir deck: keeper bunting over the flume chute's mouth"
+  },
+  {
+   "id": "chalk_fork_gap",
+   "template": "chalk_fork",
+   "at": [
+    -297,
+    -217
+   ],
+   "yaw_deg": 45,
+   "near": "butte gap fork: keeper chalk, the canal doubled, the trestles beside it"
+  },
+  {
+   "id": "keeper_bunting_gap",
+   "template": "keeper_bunting",
+   "at": [
+    -323,
+    -201
+   ],
+   "yaw_deg": -8,
+   "near": "butte gap: keeper bunting over the lateral canal's mouth"
+  },
+  {
+   "id": "chalk_fork_siphon",
+   "template": "chalk_fork",
+   "at": [
+    10,
+    186
+   ],
+   "yaw_deg": -5,
+   "near": "siphon fork: keeper chalk, the bench doubled, the flume entry beside it"
+  },
+  {
+   "id": "chalk_arrow_siphon",
+   "template": "chalk_arrow",
+   "at": [
+    -6,
+    228
+   ],
+   "yaw_deg": -40,
+   "near": "siphon runout: keeper arrow toward the bench wash"
+  },
+  {
+   "id": "keeper_bunting_siphon",
+   "template": "keeper_bunting",
+   "at": [
+    18,
+    178
+   ],
+   "yaw_deg": 25,
+   "near": "siphon: keeper bunting over the flume entry's mouth"
+  },
+  {
+   "id": "chalk_arrow_weir_drop",
+   "template": "chalk_arrow",
+   "at": [
+    -480.0,
+    -540.0
+   ],
+   "yaw_deg": 0.0,
+   "near": "weir_dropin_lane: keeper chalk marking the fast west canal line off the weir mesa"
+  },
+  {
+   "id": "chalk_arrow_canal_bend",
+   "template": "chalk_arrow",
+   "at": [
+    -42.0,
+    315.0
+   ],
+   "yaw_deg": -25.0,
+   "near": "siphon_bench_curve: keeper chalk guiding the fast bench curve south"
+  }
  ],
  "litter": {
   "kinds": [
@@ -3236,5 +3440,5 @@
   ],
   "seed": 1021
  },
- "pin": 513074924
+ "pin": 388439080
 }

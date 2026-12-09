@@ -71,8 +71,8 @@ HEX = {
     "stain": "4a4038", "wet": "5f5a52", "iron": "2b2724", "steel": "4f4c48", "steel_lt": "6a6761", "copper": "b77843",
     "amber": "e5a044", "charcoal": "242a28", "bone": "d2c5a5", "paint": "e8e4d8", "lens": "9dff3c", "glass": "2f3d44",
     "gravel": "a89a82", "gravel2": "8d8068", "cobble": "7a6e5d", "cobble2": "9c8f78", "sage": "7d8b6a",
-    "plate": "3b3a3c", "plate2": "47464a", "flag_red": "e0483a", "flag_blue": "3a6fd0", "mortar": "5a4a3a",
-    "door": "2b2420", "timber": "5a4230", "wetrock": "6b5f55", "basalt": "57504b",
+    "plate": "38383b", "plate2": "46464a", "flag_red": "c8523c", "flag_blue": "3a6fd0", "mortar": "564636",
+    "door": "29221e", "timber": "58402e", "wetrock": "62584f", "basalt": "524b47",
 }
 
 
@@ -1161,7 +1161,9 @@ def style_tailwater(d):
 def style_crest(d):
     hl = d.len / 2
     top = dict(maxslope=6.0)
-    d.bar(d.base, (0.0, -hl + 0.5), (0.0, hl - 0.5), 0.35, C("amber"), OFF_PAINT, **top)
+    d.bar(d.base, (0.0, -hl + 0.5), (0.0, hl - 0.5), 0.42, C("amber"), OFF_PAINT, **top)
+    for sgn in (-1, 1):
+        d.bar(d.base, (sgn * (d.wid / 2 - 0.45), -hl + 0.5), (sgn * (d.wid / 2 - 0.45), hl - 0.5), 0.24, C("paint"), OFF_PAINT, **top)
     z = -hl + 5.0
     while z < hl - 2.0:
         d.bar(d.d1, (-d.wid / 2, z), (d.wid / 2, z), 0.1, C("joint"), OFF_MARK, **top)
@@ -1398,9 +1400,37 @@ def build_portal(d, extra, col):
         for k in range(1, 4):
             x = cx + side * (face + k * leg / 4.0)
             face_marks(d, extra, [(x - 0.06, yb + 3.0), (x + 0.06, yb + 3.0), (x + 0.06, ytop), (x - 0.06, ytop)], zface, facing, C("joint"))
+    # Sculpted concrete buttress pilasters & riveted steel sluice guide channels flanking the portal opening
+    z_out = zface + facing * 0.72
+    z_in = zface - facing * 0.05
+    z0_b, z1_b = min(z_in, z_out), max(z_in, z_out)
+    for side in (-1, 1):
+        px_in = cx + side * (face + 0.8)
+        px_out = cx + side * (face + 3.6)
+        p0, p1 = min(px_in, px_out), max(px_in, px_out)
+        lo_p = node_local(d, (p0, yb + 2.0, z0_b))
+        hi_p = node_local(d, (p1, ytop - 0.6, z1_b))
+        box_solid(extra, "enamel", (min(lo_p[0], hi_p[0]), min(lo_p[1], hi_p[1]), min(lo_p[2], hi_p[2])),
+                  (max(lo_p[0], hi_p[0]), max(lo_p[1], hi_p[1]), max(lo_p[2], hi_p[2])), C("concrete_lt"))
+        # Riveted steel sluice-gate guide rail beside portal mouth
+        gx0, gx1 = min(cx + side * (face + 0.15), cx + side * (face + 0.75)), max(cx + side * (face + 0.15), cx + side * (face + 0.75))
+        lo_g = node_local(d, (gx0, yb + 2.0, z0_b))
+        hi_g = node_local(d, (gx1, ytop - 1.2, z1_b))
+        box_solid(extra, "enamel", (min(lo_g[0], hi_g[0]), min(lo_g[1], hi_g[1]), min(lo_g[2], hi_g[2])),
+                  (max(lo_g[0], hi_g[0]), max(lo_g[1], hi_g[1]), max(lo_g[2], hi_g[2])), C("iron"))
+        # Hammered copper flood-gauge plate on each buttress pier
+        lo_c = node_local(d, (p0 + 0.45, B + PORTAL_CLEAR + 1.5, z0_b - 0.12 if facing < 0 else z0_b))
+        hi_c = node_local(d, (p1 - 0.45, B + PORTAL_CLEAR + 5.2, z1_b + 0.12 if facing > 0 else z1_b))
+        box_solid(extra, "enamel", (min(lo_c[0], hi_c[0]), min(lo_c[1], hi_c[1]), min(lo_c[2], hi_c[2])),
+                  (max(lo_c[0], hi_c[0]), max(lo_c[1], hi_c[1]), max(lo_c[2], hi_c[2])), C("copper"))
+    # Overhanging architectural concrete cornice cap crowning the headwall
+    lo_cap = node_local(d, (cx - face - leg - 0.5, ytop - 0.85, zf0 - 0.65))
+    hi_cap = node_local(d, (cx + face + leg + 0.5, ytop + 0.35, zb0 + 0.65))
+    box_solid(extra, "enamel", (min(lo_cap[0], hi_cap[0]), min(lo_cap[1], hi_cap[1]), min(lo_cap[2], hi_cap[2])),
+              (max(lo_cap[0], hi_cap[0]), max(lo_cap[1], hi_cap[1]), max(lo_cap[2], hi_cap[2])), C("concrete_lt"))
     for yy in (B + PORTAL_CLEAR + 7.2, B + PORTAL_CLEAR + 9.0):
         face_marks(d, extra, [(cx - face - leg, yy - 0.05), (cx + face + leg, yy - 0.05), (cx + face + leg, yy + 0.05), (cx - face - leg, yy + 0.05)], zface, facing, C("joint"))
-    face_marks(d, extra, [(cx - face - leg, ytop - 1.6), (cx + face + leg, ytop - 1.6), (cx + face + leg, ytop - 0.9), (cx - face - leg, ytop - 0.9)], zface, facing, C("amber"))
+    face_marks(d, extra, [(cx - face - leg, ytop - 1.9), (cx + face + leg, ytop - 1.9), (cx + face + leg, ytop - 1.05), (cx - face - leg, ytop - 1.05)], zface, facing, C("amber"))
     worst = min(soffit(x) - g.h(x, z) for x in np.linspace(cx - hw, cx + hw, 61) for z in zs)
     assert worst >= PORTAL_CLEAR, ("portal clearance over the wash floor", worst)
     assert face > hw, "legs stand outside the cut"
@@ -1479,6 +1509,8 @@ def build_crane():
     h = 1.6
     legs = [(-h, -h), (h, -h), (h, h), (-h, h)]
     box_solid(mast, "enamel", (-2.6, -0.6, -2.6), (2.6, 0.5, 2.6), C("concrete_dk"))
+    box_solid(mast, "enamel", (-2.15, 0.5, -2.15), (2.15, 0.92, 2.15), C("concrete_lt"))
+    box_solid(mast, "enamel", (-1.95, 0.92, -1.95), (1.95, 1.15, 1.95), C("copper"))
     for x, z in legs:
         rod_solid(mast, "enamel", (x, 0.0, z), (x, CRANE_TOP, z), 0.22, paint, sides=4)
     step = 2.8
@@ -1513,8 +1545,10 @@ def build_crane():
     rod_solid(jib, "enamel", (0.0, top + 7.0, 0.0), (0.0, top + 0.6, -cj), 0.06, C("steel_lt"), sides=4)
     box_solid(jib, "enamel", (-1.5, top - 1.4, -cj + 0.2), (1.5, top + 0.4, -cj + 3.2), C("concrete"))
     box_solid(jib, "enamel", (-1.0, top + 0.1, CRANE_JIB - 9.0), (1.0, top + 0.5, CRANE_JIB - 7.6), rust)
+    box_solid(jib, "enamel", (-1.15, top + 0.16, CRANE_JIB - 8.7), (1.15, top + 0.44, CRANE_JIB - 7.9), C("copper"))
     rod_solid(jib, "enamel", (0.0, top + 0.1, CRANE_JIB - 8.3), (0.0, top - 9.0, CRANE_JIB - 8.3), 0.05, C("iron"), sides=4)
     box_solid(jib, "enamel", (-0.5, top - 10.4, CRANE_JIB - 8.8), (0.5, top - 9.0, CRANE_JIB - 7.8), C("amber"))
+    box_solid(jib, "enamel", (-0.62, top - 9.35, CRANE_JIB - 8.92), (0.62, top - 9.05, CRANE_JIB - 7.68), C("copper"))
     for yy in [0.6 + 0.6 * k for k in range(int((CRANE_TOP - 1.0) / 0.6))]:
         if d1.tris() + 12 > DETAIL_TRIS:
             break

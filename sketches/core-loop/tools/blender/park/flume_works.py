@@ -85,9 +85,10 @@ TIMBER = "7a5636"
 TIMBER_DK = "4a3220"
 TIMBER_LT = "8a6440"
 FOOTING = "9c907a"
-STEEL = "4a4844"
-BOARD = "ece3cc"
-GLASS = "6fa58a"
+STEEL = "464542"
+BOARD = "efe5ce"
+GLASS = "649e84"
+OCHRE_CURB = "d89438"
 HOP = 0.15
 RECESS = 0.3
 RAIL_PROUD = 0.02
@@ -361,12 +362,15 @@ def pylon_body(s, H):
         y += 6.0
     for face in ("px", "nx"):
         for v, w in ((H - 2.7, 0.6), (H - 4.6, 0.4)):
-            fslab(s, W, L, face, -5.5, 5.5, v - w / 2, v + w / 2, 0.0, 0.04, STEEL)
+            fslab(s, W, L, face, -5.5, 5.5, v - w / 2, v + w / 2, 0.0, 0.06, STEEL)
+        # Architectural vertical pilaster ribs flanking the surge pylon (within HOP 0.15 m)
+        for u in (-4.8, 0.0, 4.8):
+            fslab(s, W, L, face, u - 0.35, u + 0.35, 0.5, H - 5.2, 0.0, 0.11, tone(FORM, CONCRETE, int(u) + 3))
         for i in range(5):
             u = -4.5 + i * 2.25
-            fstud(s, W, L, face, u, H - 2.7, 0.14, 0.09, GLASS, d=0.04, sides=6)
+            fstud(s, W, L, face, u, H - 2.7, 0.14, 0.08, GLASS, d=0.06, sides=6)
             fstud(s, W, L, face, u, H - 3.9, 0.06, 0.14, COPPER, d=0.0, sides=6)
-            fstud(s, W, L, face, u, H - 5.3, 0.1, 0.1, GLASS, d=0.04, sides=6)
+            fstud(s, W, L, face, u, H - 5.3, 0.1, 0.08, GLASS, d=0.06, sides=6)
     for face in ("pz", "nz"):
         fslab(s, W, L, face, -1.8, 1.8, H - 3.0, H - 2.4, 0.0, 0.05, STEEL)
 
@@ -516,8 +520,15 @@ def gatehouse_body(s):
     W, L, H = 12.0, 12.0, 10.0
     courses(s, W, L, 0.0, H - 0.4, 10, CONCRETE, FORM)
     roof_tiles(s, W, L, H, 0.4, 3, 3, FORM, CONCRETE)
-    ring_band(s, W, L, H - 1.3, H - 0.9, FORM, 0.1)
-    ring_band(s, W, L, 0.0, 0.6, FOOTING, 0.08)
+    ring_band(s, W, L, H - 1.3, H - 0.9, FORM, 0.12)
+    ring_band(s, W, L, H - 0.72, H - 0.44, OCHRE_CURB, 0.08)
+    ring_band(s, W, L, 0.0, 0.75, FOOTING, 0.11)
+    # Corner architectural concrete pilasters + riveted copper tie-plates (within HOP 0.15 m)
+    for face in FACES:
+        for sg in (-1, 1):
+            u = sg * (fspan(W, L, face) / 2.0 - 0.55)
+            fslab(s, W, L, face, u - 0.42, u + 0.42, 0.75, H - 1.3, 0.0, 0.10, tone(FORM, CONCRETE, sg + 2))
+            fslab(s, W, L, face, u - 0.34, u + 0.34, H - 1.4, H - 0.85, 0.10, 0.135, COPPER)
     fslab(s, W, L, "pz", -1.1, 1.1, 0.0, 3.4, 0.0, 0.06, TIMBER)
     for v in (0.8, 1.7, 2.6):
         fslab(s, W, L, "pz", -1.1, 1.1, v - 0.1, v + 0.1, 0.06, 0.09, STEEL)
@@ -556,11 +567,15 @@ def annex_body(s):
     W, L, H = 24.0, 40.0, 14.0
     courses(s, W, L, 0.0, H - 0.4, 14, CONCRETE, FORM)
     roof_tiles(s, W, L, H, 0.4, 3, 5, FORM, CONCRETE)
-    ring_band(s, W, L, H - 1.6, H - 1.2, FORM, 0.1)
-    ring_band(s, W, L, 0.0, 0.7, FOOTING, 0.08)
+    ring_band(s, W, L, H - 1.6, H - 1.2, FORM, 0.12)
+    ring_band(s, W, L, H - 0.95, H - 0.65, OCHRE_CURB, 0.08)
+    ring_band(s, W, L, 0.0, 0.85, FOOTING, 0.11)
     for fx in range(-16, 17, 8):
-        for face in ("nx",):
-            fslab(s, W, L, face, fx - 0.5, fx + 0.5, 0.0, H - 0.4, 0.0, 0.1, tone(FORM, CONCRETE, fx))
+        for face in ("nx", "px"):
+            if face == "px" and abs(fx - 6) < 6:
+                continue
+            fslab(s, W, L, face, fx - 0.52, fx + 0.52, 0.85, H - 1.6, 0.0, 0.11, tone(FORM, CONCRETE, fx))
+            fslab(s, W, L, face, fx - 0.42, fx + 0.42, H - 1.65, H - 1.15, 0.11, 0.14, STEEL)
     for k, v in enumerate((2.6, 3.7, 4.8)):
         solid(s, disc(W / 2, v, 0.13, 8, math.pi / 8), -17.0, 17.0, tone(STEEL, OXIDE, k, 0.3))
         for z in range(-15, 16, 6):
@@ -1058,17 +1073,37 @@ def flume_body2(spec):
                 ca = [(xa, f["top"] - 0.04 + spec["wall_dy"](za), za + 0.01), (xb, f["top"] - 0.04 + spec["wall_dy"](za), za + 0.01),
                       (xb, f["top"] + spec["wall_dy"](za), za + 0.01), (xa, f["top"] + spec["wall_dy"](za), za + 0.01)]
                 cb = [(x, y - spec["wall_dy"](za) + spec["wall_dy"](zb), zb - 0.01) for x, y, _ in ca]
-                hull(s, ca, cb, tone(CONCRETE, CREAM, j * 5 + (side > 0), 0.3))
+                # Alternating ochre & pale cream painted flow-curb coping along the trough crest (reads at 40 m/s!)
+                coping_col = tone(OCHRE_CURB, CREAM, j, 0.25) if j % 2 == 0 else tone(CREAM, CONCRETE, j, 0.22)
+                hull(s, ca, cb, coping_col)
+                # Sculpted outer chamfered concrete coping lip overhanging slightly outside crest_out (strictly inside hoop X/Z bounds)
+                step_l = 2 if len(wz) > 16 else 1
+                if j % step_l == 0:
+                    zb_l = wz[min(len(wz) - 1, j + step_l)]
+                    ox0, ox1 = sorted((side * (f["crest_out"] - 0.02), side * (f["crest_out"] + 0.11)))
+                    la = [(ox0, f["top"] - 0.34 + spec["wall_dy"](za), za + 0.04), (ox1, f["top"] - 0.26 + spec["wall_dy"](za), za + 0.04),
+                          (ox1, f["top"] - 0.02 + spec["wall_dy"](za), za + 0.04), (ox0, f["top"] - 0.02 + spec["wall_dy"](za), za + 0.04)]
+                    lb = [(x, y - spec["wall_dy"](za) + spec["wall_dy"](zb_l), zb_l - 0.04) for x, y, _ in la]
+                    hull(s, la, lb, tone(FORM, CONCRETE, j + 2, 0.3))
         fz = spec["floor_z"]
         for j in range(len(fz) - 1):
             loft(s, [fring(fz[j], spec["floor_dy"](fz[j])), fring(fz[j + 1], spec["floor_dy"](fz[j + 1]))], tone(VARNISH, CONCRETE, j, 0.5))
         for k, z in enumerate(spec["bents"]):
             frame2(s, z, False, k, spec["wall_dy"](z), spec["legs"](z))
+            dy = spec["wall_dy"](z)
+            # Riveted copper tie-rod saddle plates strictly inside cross-beam X (<=4.30) and span Z ([0, length]) bounds
+            z_lo, z_hi = max(0.0, z - 0.34), min(spec["length"], z + 0.34)
+            for sx in (-4.10, 4.10):
+                block(s, sx - 0.16, sx + 0.16, f["under"] - 0.62 + dy, f["under"] + 0.02 + dy, z_lo, z_hi, COPPER)
             for side in (-1, 1):
-                dy = spec["wall_dy"](z)
-                ring = [(side * f["base_out"], f["under"] + dy), (side * (f["base_out"] + 0.06), f["under"] + dy),
-                        (side * (f["crest_out"] + 0.06), f["top"] - 0.5 + dy), (side * f["crest_out"], f["top"] - 0.5 + dy)]
-                hull(s, [(x, y, z - 0.2) for x, y in ring], [(x, y, z + 0.2) for x, y in ring], tone(IRON, DARK, int(z)))
+                ring = [(side * f["base_out"], f["under"] + dy), (side * (f["base_out"] + 0.12), f["under"] + dy),
+                        (side * (f["crest_out"] + 0.12), f["top"] - 0.42 + dy), (side * f["crest_out"], f["top"] - 0.42 + dy)]
+                hull(s, [(x, y, z - 0.24) for x, y in ring], [(x, y, z + 0.24) for x, y in ring], tone(IRON, DARK, int(z)))
+                # Copper anchor boss midway up each hoop strap (strictly inside hoop Z and X bounds)
+                ym = 0.5 * (f["under"] + f["top"] - 0.42) + dy
+                xm = side * (0.5 * (f["base_out"] + f["crest_out"]) + 0.06)
+                bz0, bz1 = max(0.0, z - 0.22), min(spec["length"], z + 0.22)
+                block(s, xm - 0.05, xm + 0.05, ym - 0.22, ym + 0.22, bz0, bz1, COPPER)
         if spec["length"] == SPOUT_L:
             fe = fring(SPOUT_L, spec["floor_dy"](SPOUT_L))
             block(s, -f["wall_in"], f["wall_in"], f["under"] - 1.4, f["under"] - 1.0, SPOUT_L - 0.5, SPOUT_L, tone(IRON, DARK, 3))
@@ -1190,13 +1225,22 @@ def intake_gate(s, paint_iron, paint_timber):
     px = intake_half(0.0) + GATE_X
     top = yf0 + GATE_UP
     for k, side in enumerate((-1, 1)):
-        block(s, side * px - 0.3, side * px + 0.3, yf0 - 1.0, top, 0.2, 0.8, paint_iron(k))
-        block(s, side * px - 0.4, side * px + 0.4, top, top + 0.15, 0.1, 0.9, paint_iron(k + 2))
-    block(s, -px + 0.3, px - 0.3, top - 0.5, top - 0.2, 0.3, 0.7, paint_timber(0))
+        # Stepped concrete pier plinth + riveted iron gate post + angled knee gusset
+        block(s, side * px - 0.68, side * px + 0.68, yf0 - 1.0, yf0 + 0.85, -0.08, 1.08, FOOTING)
+        block(s, side * px - 0.34, side * px + 0.34, yf0 + 0.85, top, 0.16, 0.84, paint_iron(k))
+        block(s, side * px - 0.50, side * px + 0.50, top, top + 0.24, 0.06, 0.94, COPPER)
+        strut(s, (side * px, top - 1.7, 0.5), (side * (px - 1.6), top - 0.35, 0.5), 0.18, paint_iron(k + 1))
+    block(s, -px + 0.34, px - 0.34, top - 0.58, top - 0.16, 0.24, 0.76, paint_timber(0))
+    # Overhead copper sluice hoist gearbox + twin spoked handwheels
+    block(s, -1.1, 1.1, top - 0.16, top + 0.55, 0.18, 0.82, STEEL)
+    for sx in (-1.3, 1.3):
+        verts, faces = _wheel(0.0, 0.0, 0.0, 0.52)
+        s.add([(sx + a, top + 0.22 + b, 0.5 + c) for a, b, c in verts], faces, COPPER)
     by = yf0 + GATE_BOARD_UP
-    block(s, -px + 0.6, px - 0.6, by, by + 0.7, 0.35, 0.65, paint_timber(1))
+    block(s, -px + 0.6, px - 0.6, by, by + 0.75, 0.32, 0.68, paint_timber(1))
+    block(s, -px + 0.6, px - 0.6, by - 0.08, by + 0.08, 0.28, 0.72, OCHRE_CURB)
     for k, side in enumerate((-1, 1)):
-        block(s, side * (px - 1.5) - 0.06, side * (px - 1.5) + 0.06, by + 0.7, top - 0.5, 0.47, 0.53, paint_iron(k + 4))
+        block(s, side * (px - 1.5) - 0.08, side * (px - 1.5) + 0.08, by + 0.75, top - 0.58, 0.45, 0.55, COPPER)
 
 
 def intake_body(s):

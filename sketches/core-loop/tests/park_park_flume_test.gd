@@ -38,6 +38,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
 const Kinds := preload("res://src/core/event_kinds.gd")
+const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const Bay := preload("res://src/world/bay.gd")
 
 const MAP := "park_flume"
@@ -46,7 +47,7 @@ const BAKE_DIR := "res://assets/park/park_flume"
 const LINES_PATH := "res://assets/park/park_flume/lines.json"
 const PLANT_PATH := "user://park_flume_plant.json"
 
-const WAYMARKS := ["drop_in", "butte_gap", "siphon_camp", "landmark"]
+const WAYMARKS := ["drop_in", "butte_gap", "siphon_camp", "headhouse_overlook", "landmark"]
 const POCKETS := {
 	"siphon_camp": {"role": "online", "rarities": ["common"]},
 	"bend_cache": {"role": "reward", "rarities": ["rare"]},
@@ -131,7 +132,7 @@ func _run() -> void:
 
 	# Planted: three pinned facts changed in a copy.
 	var plant: Dictionary = park.duplicate(true)
-	plant["waymarks"] = ["drop_in", "siphon_camp", "butte_gap", "landmark"]
+	plant["waymarks"] = ["drop_in", "siphon_camp", "butte_gap", "headhouse_overlook", "landmark"]
 	for c in plant["contraption_rows"]:
 		if String(c["id"]) == "weir_valve":
 			c["codex"]["id"] = "reach_pressure_cache"
@@ -142,6 +143,12 @@ func _run() -> void:
 	var planted := pin_failures(plant)
 	print("[planted] %s" % "; ".join(planted))
 	t.check("planted copy breaks four pins", planted.size() == 4, "%d: %s" % [planted.size(), "; ".join(planted)])
+	var gb_plant: Dictionary = park.duplicate(true)
+	for r in gb_plant["park_rows"]:
+		if String(r["id"]) == "the_siphon":
+			r["recipe"] = ParkRecipes.GREYBOX + "drop"
+	var gb_fails := pin_failures(gb_plant)
+	t.check("planted greybox row fails the dressing pin", gb_fails.any(func(m): return String(m).begins_with("dressing:")), "; ".join(gb_fails))
 	var f := FileAccess.open(PLANT_PATH, FileAccess.WRITE)
 	f.store_string(JSON.stringify(plant, " "))
 	f.close()
@@ -308,6 +315,9 @@ static func pin_failures(park: Dictionary) -> Array:
 			deck = float(r["y"]) + float(r["size"][1])
 	if not is_equal_approx(deck, float(w["anchor"][1])):
 		out.append("pour_channel deck top %s, want the warden anchor's %s" % [deck, w["anchor"][1]])
+	for r in park["park_rows"]:
+		if String(r.get("recipe", "")).begins_with(ParkRecipes.GREYBOX):
+			out.append("dressing: %s still uses greybox recipe %s" % [r["id"], r["recipe"]])
 	var acts := {}
 	for a in park["activity_rows"]:
 		acts[String(a["id"])] = a
