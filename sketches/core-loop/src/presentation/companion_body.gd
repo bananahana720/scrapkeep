@@ -2,11 +2,13 @@ extends Node3D
 
 const Companion := preload("res://src/core/companion.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
+const BakeLook := preload("res://src/presentation/bake_look.gd")
 
 const MODEL_DIR := "res://assets/models/companion/assembled/"
 const PART_DIR := "res://assets/models/companion/"
@@ -192,13 +194,33 @@ static func dress_model(model: Node) -> void:
 				push_warning("companion_body: empty mesh; skipping piece")
 			continue
 		for surface in mesh.mesh.get_surface_count():
-			var original := mesh.get_active_material(surface) as BaseMaterial3D
-			if original == null or original.resource_name != "paint" or original.vertex_color_use_as_albedo:
+			var original := mesh.get_active_material(surface) as StandardMaterial3D
+			if original == null or original.get_meta("companion_dressed", false):
+				continue
+			var slot := String(original.resource_name)
+			if slot != "paint" and slot != "bare_metal" and slot != "rubber":
 				continue
 			if not _painted_materials.has(original):
-				var painted := original.duplicate() as BaseMaterial3D
-				painted.vertex_color_use_as_albedo = true
-				_painted_materials[original] = painted
+				var dressed := original.duplicate() as StandardMaterial3D
+				dressed.resource_name = slot
+				dressed.set_meta("companion_dressed", true)
+				if slot == "paint":
+					dressed.vertex_color_use_as_albedo = true
+					Palette.apply_look_pbr(dressed, "workshop-enamel-painted", 1.2, 0.45, true)
+				elif slot == "bare_metal":
+					Palette.apply_look_pbr(dressed, "riveted-gyro-metal", 0.9, 0.52, true)
+					dressed.metallic = maxf(dressed.metallic, 0.68)
+					dressed.roughness = minf(dressed.roughness, 0.40)
+					if dressed.albedo_color.r < 0.65 and dressed.albedo_color.b > 0.50:
+						dressed.albedo_color = Color("d1a554")
+					if BakeLook.has_bake(mesh.mesh, surface):
+						BakeLook.apply(dressed)
+				elif slot == "rubber":
+					Palette.apply_look_pbr(dressed, "rusted-salvaged-plate", 1.1, 0.48, true)
+					dressed.roughness = maxf(dressed.roughness, 0.80)
+					if BakeLook.has_bake(mesh.mesh, surface):
+						BakeLook.apply(dressed)
+				_painted_materials[original] = dressed
 			mesh.set_surface_override_material(surface, _painted_materials[original])
 
 
@@ -350,10 +372,38 @@ func _rebuild(seats: Array, key: String) -> void:
 		return
 	dress_model(_model)
 	add_child(_model)
+	_add_eye_glow(_model)
 	_add_lamp(_model, key)
 	_add_halo(_model)
 	_anim = _model.find_children("*", "AnimationPlayer", true, false).front() as AnimationPlayer
 	_play("idle")
+
+
+func _add_eye_glow(host: Node3D) -> void:
+	var skeletons := host.find_children("*", "Skeleton3D", true, false)
+	var skeleton := skeletons.front() as Skeleton3D if not skeletons.is_empty() else null
+	if skeleton == null or skeleton.find_bone("EscapeWitness") < 0:
+		return
+	var mount := BoneAttachment3D.new()
+	mount.name = "EyeGlowMount"
+	skeleton.add_child(mount)
+	mount.bone_name = "EscapeWitness"
+	var lens := MeshInstance3D.new()
+	lens.name = "OpticalEyeGlow"
+	lens.mesh = _build_gem_mesh(0.044)
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.albedo_color = Palette.ARC
+	mat.albedo_texture = Palette.painted_texture(128)
+	mat.uv1_triplanar = true
+	mat.emission_enabled = true
+	mat.emission = Palette.ARC
+	mat.emission_energy_multiplier = 1.65
+	lens.material_override = mat
+	lens.position = Vector3(0.0, 0.015, 0.0)
+	lens.scale = Vector3(1.15, 0.45, 1.15)
+	lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mount.add_child(lens)
 
 
 func _fallback() -> Node3D:
@@ -362,9 +412,19 @@ func _fallback() -> Node3D:
 	var box := BoxMesh.new()
 	box.size = Vector3(1.1, 0.42, 0.72)
 	hull.mesh = box
+	var hull_mat := StandardMaterial3D.new()
+	hull_mat.albedo_color = Palette.VERDIGRIS
+	Palette.apply_look_pbr(hull_mat, "workshop-enamel-painted", 1.2, 0.45, true)
+	hull.material_override = hull_mat
+	var mod_mat := StandardMaterial3D.new()
+	mod_mat.albedo_color = Color("d1a554")
+	mod_mat.metallic = 0.65
+	mod_mat.roughness = 0.40
+	Palette.apply_look_pbr(mod_mat, "riveted-gyro-metal", 0.9, 0.50, true)
 	for x in [-0.29, 0.29]:
 		var module := MeshInstance3D.new()
 		module.mesh = EnemyBossCraft.brindle_armour_plate(Vector3(0.2, 0.3, 0.2))
+		module.material_override = mod_mat
 		module.position = Vector3(x, 0.38, 0.0)
 		hull.add_child(module)
 	return hull
@@ -418,6 +478,8 @@ func _halo_material() -> StandardMaterial3D:
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.emission_enabled = true
 	mat.albedo_color = EventKinds.UI_ROWS["companion_ready"]["color"]
+	mat.albedo_texture = Palette.painted_texture(128)
+	mat.uv1_triplanar = true
 	mat.emission = mat.albedo_color
 	return mat
 
@@ -499,10 +561,15 @@ func _build_kit(adds: Array) -> void:
 		_kit.remove_child(c)
 		c.queue_free()
 	var grey := StandardMaterial3D.new()
-	grey.albedo_color = Color(0.55, 0.55, 0.6)
+	grey.albedo_color = Palette.VERDIGRIS.lightened(0.18)
+	grey.metallic = 0.42
+	grey.roughness = 0.46
+	Palette.apply_look_pbr(grey, "riveted-gyro-metal", 0.9, 0.48, true)
 	var glow := StandardMaterial3D.new()
 	glow.emission_enabled = true
 	glow.albedo_color = Color(1.0, 0.62, 0.15)
+	glow.albedo_texture = Palette.painted_texture(128)
+	glow.uv1_triplanar = true
 	glow.emission = glow.albedo_color
 	glow.emission_energy_multiplier = 2.0
 	for add in adds:
@@ -613,6 +680,8 @@ func _add_lamp(host: Node3D, key: String) -> void:
 	_lamp.mesh = _build_gem_mesh(LAMP_RADIUS)
 	var mat := StandardMaterial3D.new()
 	mat.emission_enabled = true
+	mat.albedo_texture = Palette.painted_texture(128)
+	mat.uv1_triplanar = true
 	_lamp.material_override = mat
 	_lamp.position = Vector3(0.0, LAMP_LIFT, 0.0)
 	host.add_child(_lamp)

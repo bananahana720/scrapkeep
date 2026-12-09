@@ -1319,4 +1319,5 @@ static func _record_material(material_name: String, sleeve: bool) -> StandardMat
 	mat.vertex_color_use_as_albedo = true
 	mat.albedo_color = Color.WHITE if sleeve else Palette.COPPER.darkened(0.35)
 	mat.roughness = 0.55 if sleeve else 0.85
+	Palette.apply_look_pbr(mat, "workshop-enamel-painted" if sleeve else "rusted-salvaged-plate", 0.6, 0.42, true)
 	return mat

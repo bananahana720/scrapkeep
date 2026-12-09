@@ -1,0 +1,366 @@
+{
+  "note": "PR-10 (Wave 2) rebuilt all 35 Camp Hub yard GLBs (plaza, shortcut, dressing, keeper shift board, launch gate, pilot lockers, trophy wall, settings console, moss stall with handcrafted Moss figure, skee lane, practice trial/sandbox/call box, camp pet, pet pen & toys) and hero companion spil9.glb in place against approved PR-01C Nano Banana 3 boards and 4-angle turnaround. Every visual mesh is 1.0000 watertight manifold with 24-ray AO/UV2 bake, zero HAZARD red, zero Kindness purple. All 36 paths are already registered in assets/registry.json, so assets is intentionally empty to keep fold_registry.py duplicate-free.",
+  "rebuilt_in_place": [
+    {
+      "path": "res://assets/models/camp/camp_barrel.glb",
+      "tris": 752,
+      "verts": 920,
+      "draws": 1,
+      "col_tris": 28,
+      "manifold": 1.0,
+      "sha256": "046f4a500f57bc785a80b5efcfa55ade080c6f6d77b59a13cefaca37c36b4f04",
+      "reference": "NB3 PR-01C camp_stations_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_bench.glb",
+      "tris": 588,
+      "verts": 896,
+      "draws": 1,
+      "col_tris": 12,
+      "manifold": 1.0,
+      "sha256": "95148d381bb28929795cd933334d9c69ed54cca2f869402879edd11de5b3479d",
+      "reference": "NB3 PR-01C camp_plaza_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_call_box.glb",
+      "tris": 1460,
+      "verts": 2028,
+      "draws": 1,
+      "col_tris": 24,
+      "manifold": 1.0,
+      "sha256": "1fe99d5a56bf9b537157d18f5b1d75b17904d50598b6242ca33446360b56f7be",
+      "reference": "NB3 PR-01C camp_practice_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_crate_stack.glb",
+      "tris": 1376,
+      "verts": 2736,
+      "draws": 1,
+      "col_tris": 24,
+      "manifold": 1.0,
+      "sha256": "f276fbdee9154d87f53d9192f5c8238348b1a14625a28f090564a528477174ca",
+      "reference": "NB3 PR-01C camp_stations_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_fence.glb",
+      "tris": 636,
+      "verts": 816,
+      "draws": 1,
+      "col_tris": 36,
+      "manifold": 1.0,
+      "sha256": "db7947a95414bd29411a81c1c95e856ccf844a31c2513db11cc90c7d0637a7ed",
+      "reference": "NB3 PR-01C camp_pet_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_fire_pit.glb",
+      "tris": 3040,
+      "verts": 3497,
+      "draws": 1,
+      "col_tris": 36,
+      "manifold": 1.0,
+      "sha256": "e0fdeca9e2e1ad227bb69ed64cd9e6d1f8ea5ff4e4aa9107526631a41edd6bc7",
+      "reference": "NB3 PR-01C camp_plaza_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_lamp_post.glb",
+      "tris": 1044,
+      "verts": 1556,
+      "draws": 1,
+      "col_tris": 12,
+      "manifold": 1.0,
+      "sha256": "f9ae4e7e472d9c3cdf49b389b77d69449fecc67ee3925c2b4267058108f1bcd3",
+      "reference": "NB3 PR-01C camp_plaza_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_launch_gate.glb",
+      "tris": 2360,
+      "verts": 4016,
+      "draws": 1,
+      "col_tris": 72,
+      "manifold": 1.0,
+      "sha256": "8f3a21d898064491afd405c24e2116e33f6a1bc861be961f857c588825f78ca1",
+      "reference": "NB3 PR-01C camp_gate_lockers_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_launch_gate_detail1.glb",
+      "tris": 1540,
+      "verts": 2936,
+      "draws": 1,
+      "col_tris": 0,
+      "manifold": 1.0,
+      "sha256": "5b214d762e9c4ce58f40e82f65567ff1f9b56f2dc391a5b5fd23a7ff0c766aa8",
+      "reference": "NB3 PR-01C camp_gate_lockers_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_launch_gate_detail2.glb",
+      "tris": 1032,
+      "verts": 2040,
+      "draws": 1,
+      "col_tris": 0,
+      "manifold": 1.0,
+      "sha256": "fea10ea650d127eb37be07847b19d125f4b8bbbdc49ea57258c7322a8ae92e99",
+      "reference": "NB3 PR-01C camp_gate_lockers_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_lockers.glb",
+      "tris": 5600,
+      "verts": 10496,
+      "draws": 1,
+      "col_tris": 72,
+      "manifold": 1.0,
+      "sha256": "4555b39a6c18a381d91e3fbf3e317a46603abd3ae90fea005e635ab218c6cefb",
+      "reference": "NB3 PR-01C camp_gate_lockers_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_lockers_detail1.glb",
+      "tris": 2952,
+      "verts": 4932,
+      "draws": 1,
+      "col_tris": 0,
+      "manifold": 1.0,
+      "sha256": "e73bd709e7a3aaf3844debeb2361d90a09dd2dfe6e2f4389f34ccdba83508eee",
+      "reference": "NB3 PR-01C camp_gate_lockers_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_lockers_detail2.glb",
+      "tris": 2544,
+      "verts": 3336,
+      "draws": 1,
+      "col_tris": 0,
+      "manifold": 1.0,
+      "sha256": "e28d7cbfc501e2f0b717006519ce5ba0f937cc2d45131e32da4b9edb2ced1389",
+      "reference": "NB3 PR-01C camp_gate_lockers_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_moss_stall.glb",
+      "tris": 4384,
+      "verts": 6457,
+      "draws": 1,
+      "col_tris": 96,
+      "manifold": 1.0,
+      "sha256": "e596dc83fb431cd7f4daa6f0bafd90811a31e3923ee292430059d10108bd5782",
+      "reference": "NB3 PR-01C camp_stations_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_moss_stall_detail1.glb",
+      "tris": 1384,
+      "verts": 1904,
+      "draws": 1,
+      "col_tris": 0,
+      "manifold": 1.0,
+      "sha256": "0524c9da08efd435984bc68bfe9aa293676e7ee868445980836633c8b260aeba",
+      "reference": "NB3 PR-01C camp_stations_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_moss_stall_detail2.glb",
+      "tris": 852,
+      "verts": 1272,
+      "draws": 1,
+      "col_tris": 0,
+      "manifold": 1.0,
+      "sha256": "a1eb2d1093841817c1f4b170b74a983d27f667135f42d3bb4839ffbd7c8c2382",
+      "reference": "NB3 PR-01C camp_stations_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_pet.glb",
+      "tris": 3968,
+      "verts": 3843,
+      "draws": 1,
+      "col_tris": 0,
+      "manifold": 1.0,
+      "sha256": "acfcf41235cb4760ff90282992fc1a565e343185832eb5d208ee86f4c302a4c2",
+      "reference": "NB3 PR-01C camp_pet_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_pet_pen.glb",
+      "tris": 2936,
+      "verts": 4284,
+      "draws": 1,
+      "col_tris": 108,
+      "manifold": 1.0,
+      "sha256": "579f7aacccdfb3862858b4d0f5a7007743c69c8ff4a37109cef912504c4ac7ee",
+      "reference": "NB3 PR-01C camp_pet_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_plaza.glb",
+      "tris": 11044,
+      "verts": 15804,
+      "draws": 1,
+      "col_tris": 1052,
+      "manifold": 1.0,
+      "sha256": "9ef647df56be97aec671c12862208734bed1140aff26d95ca4fe8fc3fc18059e",
+      "reference": "NB3 PR-01C camp_plaza_ref.png & camp_hub_plaza_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_sandbox_yard.glb",
+      "tris": 6060,
+      "verts": 7868,
+      "draws": 1,
+      "col_tris": 516,
+      "manifold": 1.0,
+      "sha256": "e989058f765d8e3fb9867b11321b88c15e1458f32ae4cdcea64d3c6c052c39c9",
+      "reference": "NB3 PR-01C camp_practice_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_settings_console.glb",
+      "tris": 2980,
+      "verts": 4390,
+      "draws": 1,
+      "col_tris": 12,
+      "manifold": 1.0,
+      "sha256": "9ce8b08e3b54048efaff306a752ce2fc373035c2d244c26194e7a7ae730879f0",
+      "reference": "NB3 PR-01C camp_stations_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_shift_board.glb",
+      "tris": 1532,
+      "verts": 2748,
+      "draws": 1,
+      "col_tris": 12,
+      "manifold": 1.0,
+      "sha256": "5acfd4a62d08b47b84c6e711c252020f80e3257bb1732b11ec749ad4d4fecf7e",
+      "reference": "NB3 PR-01C camp_plaza_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_shortcut.glb",
+      "tris": 2068,
+      "verts": 3600,
+      "draws": 1,
+      "col_tris": 100,
+      "manifold": 1.0,
+      "sha256": "35b2256bcd51503c661c93e2ae9ae13ce591efcd43418157930174f65f9b47f7",
+      "reference": "NB3 PR-01C camp_plaza_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_signpost.glb",
+      "tris": 708,
+      "verts": 904,
+      "draws": 1,
+      "col_tris": 12,
+      "manifold": 1.0,
+      "sha256": "398b4b9999c48358e482e62ae7f1302a81b05e1a972f35ad9621281dc6ae8732",
+      "reference": "NB3 PR-01C camp_plaza_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_skee_lane.glb",
+      "tris": 10092,
+      "verts": 15073,
+      "draws": 1,
+      "col_tris": 4356,
+      "manifold": 1.0,
+      "sha256": "56f8d1175f4a220437f6834608c577ab02abc5c6abaced75ba763acdd98136b5",
+      "reference": "NB3 PR-01C camp_skee_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_skee_lane_detail1.glb",
+      "tris": 1596,
+      "verts": 3084,
+      "draws": 1,
+      "col_tris": 0,
+      "manifold": 1.0,
+      "sha256": "44341618d32528fb0074bd3916e9cec9a9076dfa4c9452cae7500a7b932f5524",
+      "reference": "NB3 PR-01C camp_skee_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_skee_lane_detail2.glb",
+      "tris": 1428,
+      "verts": 2800,
+      "draws": 1,
+      "col_tris": 0,
+      "manifold": 1.0,
+      "sha256": "b2d46dd44062220464fc116a8a62677cfe20baa32b61831d3640714d54e2d874",
+      "reference": "NB3 PR-01C camp_skee_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_tarp.glb",
+      "tris": 1572,
+      "verts": 2172,
+      "draws": 1,
+      "col_tris": 0,
+      "manifold": 1.0,
+      "sha256": "371f1ba9a2ef4bd7847bc73170cbafcb6540e17d3fc01fbfc8beb43768204156",
+      "reference": "NB3 PR-01C camp_stations_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_tool_rack.glb",
+      "tris": 1372,
+      "verts": 1885,
+      "draws": 1,
+      "col_tris": 0,
+      "manifold": 1.0,
+      "sha256": "be635f8c70959086028643c6f04de9129d9c01d8a0ceb8101b2ba5b30612185f",
+      "reference": "NB3 PR-01C camp_stations_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_toy_ball.glb",
+      "tris": 436,
+      "verts": 484,
+      "draws": 1,
+      "col_tris": 12,
+      "manifold": 1.0,
+      "sha256": "a9f6564fb3bc849b7799de49c793f11fead1ce7d716d803081758cda895597c4",
+      "reference": "NB3 PR-01C camp_pet_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_toy_tire.glb",
+      "tris": 452,
+      "verts": 708,
+      "draws": 1,
+      "col_tris": 12,
+      "manifold": 1.0,
+      "sha256": "59995ef745a5819dcb2fb9f01a490d4870a1c19e011d0479f0be70274b1cb991",
+      "reference": "NB3 PR-01C camp_pet_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_toy_wrench.glb",
+      "tris": 364,
+      "verts": 348,
+      "draws": 1,
+      "col_tris": 12,
+      "manifold": 1.0,
+      "sha256": "ac5ed2d9be4a1a5f883d6602c313faafd3f405e25973ef8b409ba7398c7250e7",
+      "reference": "NB3 PR-01C camp_pet_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_trial_arch.glb",
+      "tris": 2268,
+      "verts": 3522,
+      "draws": 1,
+      "col_tris": 24,
+      "manifold": 1.0,
+      "sha256": "eb51968642c3d3129ee1dabe1ffe834892b7583914d7ea2efed675148d95a27d",
+      "reference": "NB3 PR-01C camp_practice_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_trial_track.glb",
+      "tris": 12148,
+      "verts": 8412,
+      "draws": 1,
+      "col_tris": 3394,
+      "manifold": 1.0,
+      "sha256": "d275da8702c7ee23819067146b610d7e8263d84119ccee79ed598dbb71292bd7",
+      "reference": "NB3 PR-01C camp_practice_ref.png"
+    },
+    {
+      "path": "res://assets/models/camp/camp_trophy_wall.glb",
+      "tris": 4928,
+      "verts": 7281,
+      "draws": 1,
+      "col_tris": 36,
+      "manifold": 1.0,
+      "sha256": "2fc283a228688cd1013f5877061b9494a6d52122e4222174f05153d5c4fddd90",
+      "reference": "NB3 PR-01C camp_stations_ref.png"
+    },
+    {
+      "path": "res://assets/models/companion/spil9.glb",
+      "tris": 616,
+      "verts": 912,
+      "draws": 3,
+      "col_tris": 0,
+      "manifold": 1.0,
+      "sha256": "63e0707aef67f128c829833752039fd14a55ba453a8af7fa9f343d7094937193",
+      "reference": "NB3 PR-01C enemies_4angle/spil9_ref.png"
+    }
+  ],
+  "assets": []
+}
