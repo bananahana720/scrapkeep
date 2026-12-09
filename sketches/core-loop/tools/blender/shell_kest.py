@@ -74,8 +74,8 @@ def pilot():
     beak = common.mix("amber", "sandstone", 0.35)
     f.uv("pilot", 0.21, 24, 16, loc=(0, 0.2, 1.09), scale=(1.02, 0.88, 1.0), color="bone")
     for side in (-1, 1):
-        f.uv("pilot", 0.08, 12, 8, loc=(side * 0.115, 0.302, 1.085), scale=(0.85, 0.40, 1.15), color="charcoal")
-        f.ring("pilot", 0.044, 0.063, 0.03, 16, loc=(side * 0.088, 0.35, 1.155), rot=(math.pi / 2, 0, 0), color="copper")
+        f.uv("pilot", 0.08, 12, 8, loc=(side * 0.115, 0.302, 1.085), scale=(0.88, 0.42, 1.18), color="charcoal")
+        f.ring("pilot", 0.042, 0.065, 0.034, 16, loc=(side * 0.088, 0.35, 1.155), rot=(math.pi / 2, 0, 0), color="copper")
         sb.eye(f, (side * 0.088, 0.374, 1.155), 0.040)
     f.rod("pilot", (-0.027, 0.35, 1.158), (0.027, 0.35, 1.158), 0.012, 8, color="charcoal")
     f.uv("pilot", 0.08, 16, 10, loc=(0, 0.357, 1.035), scale=(0.8, 1.2, 0.6), color=beak)

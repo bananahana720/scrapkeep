@@ -4,10 +4,29 @@
   "fps": 30,
   "rig": "pilot-v1",
   "torso_scale": true,
-  "partial": true,
+  "partial": false,
   "controls": "assets/models/world_one/shell_tarn.glb:Control.* / Pod (pilot_arm.controls)",
   "anchors": {
-    "rest": "bind"
+    "rest": "bind",
+    "ride": {
+      "torso": {
+        "height": 0.93,
+        "pitch": -12
+      },
+      "head": {
+        "pitch": -5
+      },
+      "hand.R": {
+        "control": "LapBar.R",
+        "offset": [0, 0, 0]
+      },
+      "hand.L": {
+        "control": "LapBar.L",
+        "offset": [0, 0, 0]
+      },
+      "ears": 16,
+      "tail": -12
+    }
   },
   "clips": {
     "idle_loop": {
@@ -474,6 +493,161 @@
           "pose": "rest",
           "note": "The left paw holds its grip and the right paw its lever in the bind pose."
         }
+      ]
+    },
+    "ult_ride_loop": {
+      "end": 43,
+      "loop": true,
+      "from": "ride",
+      "to": "ride",
+      "ease": "spline",
+      "planted": ["R", "L"],
+      "keys": [
+        {"frame": 1, "pose": "ride", "note": "Both paws hold the copper lap bar braced low."},
+        {"frame": 11, "pose": "ride", "torso": {"height": 0.925, "pitch": -13, "roll": 1.0}, "head": {"pitch": -6, "yaw": 1.5}, "ears": 19, "tail": -16, "note": "Tiger braces forward into the charge."},
+        {"frame": 22, "pose": "ride", "torso": {"height": 0.935, "pitch": -11, "roll": -1.0}, "head": {"pitch": -4, "yaw": -1.5}, "ears": 14, "tail": -8, "note": "Counter-sway keeping heavy grip on bar."},
+        {"frame": 33, "pose": "ride", "torso": {"height": 0.928, "pitch": -12.5, "roll": 0.6}, "head": {"pitch": -5.5, "yaw": 1.0}, "ears": 18, "tail": -14, "note": "Steady shoulder brace."},
+        {"frame": 43, "pose": "ride", "pose_end": 1, "note": "Seamless return to ride bind."}
+      ]
+    },
+    "class_up": {
+      "end": 37,
+      "loop": false,
+      "from": "rest",
+      "to": "rest",
+      "ease": "smooth",
+      "planted": [],
+      "keys": [
+        {"frame": 1, "pose": "rest", "note": "Seated rest pose."},
+        {"frame": 7, "torso": {"height": 0.92, "pitch": -8}, "head": {"pitch": -4}, "ears": 18, "hand.R": {"at": [0.36, 0.34, 0.02]}, "hand.L": {"at": [-0.36, 0.34, 0.02]}, "note": "Coil shoulders down before roar."},
+        {"frame": 15, "torso": {"height": 1.06, "pitch": 10}, "head": {"pitch": 12}, "jaw": -18, "ears": -10, "tail": 24, "hand.R": {"at": [0.44, 0.22, 0.24]}, "hand.L": {"at": [-0.44, 0.22, 0.24]}, "wrist.R": [10, 0, -20], "wrist.L": [10, 0, 20], "note": "Broad tiger roar with fists flaring outward."},
+        {"frame": 23, "torso": {"height": 1.05, "pitch": 9}, "head": {"pitch": 10}, "jaw": -14, "ears": -8, "tail": 18, "hand.R": {"at": [0.44, 0.22, 0.24]}, "hand.L": {"at": [-0.44, 0.22, 0.24]}, "note": "Hold triumph roar."},
+        {"frame": 30, "torso": {"height": 1.0, "pitch": 2}, "head": {"pitch": 2}, "jaw": -4, "hand.R": {"control": "Grip.R", "offset": [0, 0, 0]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "note": "Close jaw and return to yokes."},
+        {"frame": 37, "pose": "rest", "note": "Exact seated rest."}
+      ]
+    },
+    "cast_special": {
+      "end": 22,
+      "loop": false,
+      "from": "rest",
+      "to": "rest",
+      "ease": "linear",
+      "planted": ["L"],
+      "contact": {"frame": 8, "hand": "R", "control": "ClampLever"},
+      "keys": [
+        {"frame": 1, "pose": "rest", "note": "Start at yokes."},
+        {"frame": 5, "torso": {"height": 1.02, "pitch": -6, "yaw": 12}, "head": {"yaw": -10}, "ears": 12, "hand.R": {"control": "ClampLever", "offset": [0, 0, 0.05]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "note": "Right paw lifts over clamp lever."},
+        {"frame": 8, "torso": {"height": 1.04, "pitch": -12, "yaw": 16}, "head": {"pitch": -5, "yaw": -12}, "jaw": -6, "ears": 20, "tail": 16, "hand.R": {"control": "ClampLever", "offset": [0, 0, 0]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "wrist.R": [-10, 0, -25], "note": "Heavy paw slams the clamp lever."},
+        {"frame": 13, "torso": {"height": 1.03, "pitch": -10, "yaw": 12}, "head": {"pitch": -4, "yaw": -8}, "ears": 15, "hand.R": {"control": "ClampLever", "offset": [0, 0.02, -0.02]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "note": "Hold lever down through bite."},
+        {"frame": 18, "torso": {"height": 1.0, "pitch": -3, "yaw": 4}, "hand.R": {"at": [0.38, 0.34, -0.05]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "note": "Recover right paw toward yoke."},
+        {"frame": 22, "pose": "rest", "note": "Exact seated rest."}
+      ]
+    },
+    "cast_line": {
+      "end": 25,
+      "loop": false,
+      "from": "rest",
+      "to": "rest",
+      "ease": "linear",
+      "planted": ["L"],
+      "contact": {"frame": 8, "hand": "R", "control": "DrumLever"},
+      "keys": [
+        {"frame": 1, "pose": "rest", "note": "Start at yokes."},
+        {"frame": 5, "torso": {"yaw": -10}, "head": {"yaw": -10}, "ears": 10, "hand.R": {"control": "DrumLever", "offset": [0, 0, 0.05]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "note": "Right paw aligns over drum lever."},
+        {"frame": 8, "torso": {"height": 0.94, "pitch": -6, "yaw": -14}, "head": {"pitch": -4, "yaw": -12}, "ears": 22, "tail": -18, "hand.R": {"control": "DrumLever", "offset": [0, 0, 0]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "wrist.R": [-12, 0, -20], "note": "Yank drum lever to launch rope."},
+        {"frame": 14, "torso": {"height": 0.96, "pitch": -8, "yaw": -4}, "head": {"pitch": -6}, "ears": 14, "hand.R": {"at": [0.40, 0.28, -0.06]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "note": "Brace shoulders against cable tension."},
+        {"frame": 20, "torso": {"height": 0.99, "pitch": -2}, "hand.R": {"control": "Grip.R", "offset": [0, 0, 0.02]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "note": "Return paw toward yoke."},
+        {"frame": 25, "pose": "rest", "note": "Exact seated rest."}
+      ]
+    },
+    "ult_ready": {
+      "end": 19,
+      "loop": false,
+      "from": "rest",
+      "to": "rest",
+      "ease": "smooth",
+      "planted": ["R", "L"],
+      "keys": [
+        {"frame": 1, "pose": "rest", "note": "Both paws on yokes."},
+        {"frame": 6, "torso": {"height": 0.95, "pitch": -5}, "head": {"pitch": 6}, "jaw": -8, "ears": -10, "tail": 16, "hand.R": {"control": "Grip.R", "offset": [0, 0, 0]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "note": "Shoulders hunch and fangs bare briefly."},
+        {"frame": 12, "torso": {"height": 1.02, "pitch": 3}, "head": {"pitch": 4}, "jaw": -5, "ears": -6, "tail": 10, "hand.R": {"control": "Grip.R", "offset": [0, 0, 0]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "note": "Chest swells ready for charge."},
+        {"frame": 19, "pose": "rest", "note": "Exact seated rest."}
+      ]
+    },
+    "ult_windup": {
+      "end": 11,
+      "loop": false,
+      "from": "rest",
+      "to": "ride",
+      "ease": "linear",
+      "planted": [],
+      "keys": [
+        {"frame": 1, "pose": "rest", "note": "Start at yokes."},
+        {"frame": 4, "torso": {"height": 0.96, "pitch": -6}, "head": {"pitch": -3}, "ears": 8, "hand.R": {"at": [0.24, 0.34, -0.05]}, "hand.L": {"at": [-0.24, 0.34, -0.05]}, "note": "Reach toward copper lap bar."},
+        {"frame": 8, "pose": "ride", "note": "Lock paws onto lap bar."},
+        {"frame": 11, "pose": "ride", "note": "Hold ride bind pose."}
+      ]
+    },
+    "ult_strike": {
+      "end": 19,
+      "loop": false,
+      "from": "ride",
+      "to": "ride",
+      "ease": "linear",
+      "planted": [],
+      "keys": [
+        {"frame": 1, "pose": "ride", "note": "Hold lap bar."},
+        {"frame": 5, "torso": {"height": 1.0, "pitch": -4}, "head": {"pitch": 3}, "jaw": -14, "ears": 20, "tail": 20, "hand.R": {"at": [0.38, 0.24, 0.14]}, "hand.L": {"at": [-0.38, 0.24, 0.14]}, "note": "Flare broad clawed paws out for rend."},
+        {"frame": 10, "torso": {"height": 1.04, "pitch": 4}, "head": {"pitch": 8}, "jaw": -18, "ears": 24, "tail": 28, "hand.R": {"at": [0.46, 0.28, 0.22]}, "hand.L": {"at": [-0.46, 0.28, 0.22]}, "wrist.R": [15, 0, -25], "wrist.L": [15, 0, 25], "note": "Peak roaring rend swipe."},
+        {"frame": 14, "torso": {"height": 0.96, "pitch": -9}, "head": {"pitch": -4}, "jaw": -6, "ears": 18, "hand.R": {"at": [0.26, 0.32, -0.04]}, "hand.L": {"at": [-0.26, 0.32, -0.04]}, "note": "Pull back to lap bar."},
+        {"frame": 19, "pose": "ride", "note": "Return to ride bind."}
+      ]
+    },
+    "ult_recover": {
+      "end": 25,
+      "loop": false,
+      "from": "ride",
+      "to": "rest",
+      "ease": "linear",
+      "planted": [],
+      "keys": [
+        {"frame": 1, "pose": "ride", "note": "Hold lap bar on landing."},
+        {"frame": 6, "torso": {"height": 0.94, "pitch": -9, "yaw": 8}, "head": {"pitch": -6, "yaw": -8}, "ears": 24, "tail": 20, "hand.R": {"at": [0.34, 0.26, 0.04]}, "hand.L": {"at": [-0.34, 0.26, 0.04]}, "note": "Heavy shoulder recoil after landing."},
+        {"frame": 13, "torso": {"height": 0.98, "pitch": -3, "yaw": -6}, "head": {"pitch": 2, "yaw": 6}, "ears": 6, "tail": -12, "hand.R": {"control": "Grip.R", "offset": [0, 0, 0.02]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0.02]}, "note": "Regain yokes."},
+        {"frame": 19, "torso": {"height": 1.0, "pitch": 0}, "head": {"pitch": 0}, "ears": 0, "tail": 0, "hand.R": {"control": "Grip.R", "offset": [0, 0, 0]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "note": "Settle weight onto yokes."},
+        {"frame": 25, "pose": "rest", "note": "Exact seated rest."}
+      ]
+    },
+    "smash": {
+      "end": 19,
+      "loop": false,
+      "from": "rest",
+      "to": "rest",
+      "ease": "linear",
+      "planted": ["L"],
+      "contact": {"frame": 8, "hand": "R", "control": "Grip.R"},
+      "keys": [
+        {"frame": 1, "pose": "rest", "note": "Start at yokes."},
+        {"frame": 4, "torso": {"height": 1.04, "pitch": 6}, "head": {"pitch": 4}, "ears": 12, "tail": -14, "hand.R": {"at": [0.34, 0.34, 0.18]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "note": "Raise heavy right fist above yoke."},
+        {"frame": 8, "torso": {"height": 0.87, "pitch": -16}, "head": {"pitch": -10}, "jaw": -10, "ears": 28, "tail": 22, "hand.R": {"control": "Grip.R", "offset": [0, 0, 0]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "note": "Drive fist and shoulders down onto right yoke."},
+        {"frame": 12, "torso": {"height": 0.90, "pitch": -12}, "head": {"pitch": -8}, "jaw": -6, "ears": 20, "tail": 14, "hand.R": {"control": "Grip.R", "offset": [0, 0, 0]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "note": "Hold slam brace."},
+        {"frame": 19, "pose": "rest", "note": "Exact seated rest."}
+      ]
+    },
+    "unlock": {
+      "end": 91,
+      "loop": false,
+      "from": "rest",
+      "to": "rest",
+      "ease": "smooth",
+      "planted": [],
+      "keys": [
+        {"frame": 1, "pose": "rest", "note": "Seated start."},
+        {"frame": 15, "root": [0, 0, 0.14], "torso": {"height": 1.04, "pitch": 4}, "head": {"pitch": 6, "yaw": -8}, "ears": -6, "tail": 14, "hand.R": {"at": [0.36, 0.28, 0.16]}, "hand.L": {"at": [-0.36, 0.28, 0.16]}, "note": "Tiger rises in seat, scanning."},
+        {"frame": 32, "root": [0, 0, 0.15], "torso": {"height": 1.06, "pitch": 8}, "head": {"pitch": 10}, "jaw": -16, "ears": -10, "tail": 24, "hand.R": {"at": [0.44, 0.22, 0.24]}, "hand.L": {"at": [-0.44, 0.22, 0.24]}, "note": "Broad tiger roar with fists raised."},
+        {"frame": 50, "root": [0, 0, 0.12], "torso": {"height": 1.02, "yaw": 10}, "head": {"pitch": 2, "yaw": 14}, "jaw": -4, "ears": 4, "tail": -16, "hand.R": {"at": [0.36, 0.34, 0.10]}, "hand.L": {"at": [-0.36, 0.34, 0.10]}, "note": "Head turns toward claw mounts."},
+        {"frame": 70, "root": [0, 0, 0.04], "torso": {"height": 0.99, "pitch": -2}, "head": {"pitch": 0}, "ears": 0, "tail": 0, "hand.R": {"control": "Grip.R", "offset": [0, 0, 0]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "note": "Settle paws onto yokes."},
+        {"frame": 91, "pose": "rest", "note": "Exact seated rest."}
       ]
     }
   },

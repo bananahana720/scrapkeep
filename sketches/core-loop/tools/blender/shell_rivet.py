@@ -60,10 +60,10 @@ def pilot():
     f.uv("pilot", 0.055, 12, 8, loc=(0, 0.31, 1.052), scale=(1, 0.58, 0.68), color=pink)
     f.ring("pilot", 0.224, 0.247, 0.035, 24, loc=(0, 0, 1.16), color="charcoal", arc=(math.pi - 0.2, 2 * math.pi + 0.2))
     for side in (-1, 1):
-        f.uv("pilot", 0.06, 12, 8, loc=(side * 0.225, 0.0, 1.135), scale=(0.7, 0.75, 1), color=fur)
-        f.ring("pilot", 0.052, 0.076, 0.04, 16, loc=(side * 0.092, 0.195, 1.165), rot=(math.pi / 2, 0, 0), color="copper")
+        f.uv("pilot", 0.06, 12, 8, loc=(side * 0.225, 0.0, 1.135), scale=(0.72, 0.78, 1.02), color=fur)
+        f.ring("pilot", 0.049, 0.078, 0.044, 16, loc=(side * 0.092, 0.195, 1.165), rot=(math.pi / 2, 0, 0), color="copper")
         sb.eye(f, (side * 0.092, 0.218, 1.165), 0.047)
-        f.uv("pilot", 0.012, 8, 6, loc=(side * 0.023, 0.34, 1.055), scale=(1, 0.3, 0.7), color="charcoal")
+        f.uv("pilot", 0.012, 8, 6, loc=(side * 0.023, 0.34, 1.055), scale=(1.15, 0.35, 0.85), color="charcoal")
     f.rod("pilot", (-0.024, 0.212, 1.17), (0.024, 0.212, 1.17), 0.011, 8, color="copper")
     return f
 

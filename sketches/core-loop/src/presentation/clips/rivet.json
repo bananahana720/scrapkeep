@@ -4,6 +4,7 @@
   "fps": 30,
   "rig": "pilot-v1",
   "torso_scale": true,
+  "partial": false,
   "controls": "tools/blender/shell_base.py:CONTROLS + LAP_HANDS; tools/blender/world_one/shell_rivet.py:BANK",
   "anchors": {
     "rest": "bind",

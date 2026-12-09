@@ -1,7 +1,7 @@
-"""Tarn's seated tiger, authored surfaces and rigid pilot-v1 weights.
+"""Tarn's seated tiger, authored surfaces, smooth joint skinning, A9 morphs, and 18 clips.
 
 Model first: blender -b --threads 2 --python-exit-code 1 -P this_file -- --model
-Final seven-clip export: the same command without --model. --preview renders on CPU.
+Final 18-clip export: the same command without --model. --preview renders on CPU.
 No source images or other pilots are modified. Neutral outputs/receipts are disposable.
 """
 import argparse
@@ -19,11 +19,15 @@ SKETCH = HERE.parents[1]
 OUT = ROOT / "artifacts/local/dress-preview/PTA"
 sys.path.insert(0, str(HERE))
 import common
+import pilot_clips
+import pilot_morphs
 import polish
 import rig_pilot
+import verify_pilot_clips
 
 POLISH = {"detail": 1, "bevel": 0}
 SOFT_BONES = ("head", "ear.R", "ear.L", "snout", "jaw", "hand.R", "hand.L")
+RIGID_PIECES = frozenset({"curl.L", "curl.R"})
 
 ASH = "5e5a54"
 
@@ -32,16 +36,19 @@ class TigerSurface:
     def __init__(self):
         self.part = common.Part("Pilot")
         self.layer = self.part.bm.verts.layers.int.new("tarn_bone")
+        self.rigid_layer = self.part.bm.verts.layers.int.new("tarn_rigid")
         self.bones = []
 
-    def add(self, bone, method, *args, **kwargs):
+    def add(self, bone, method, *args, rigid=False, **kwargs):
         before = set(self.part.bm.verts)
         faces = getattr(self.part, method)(*args, **kwargs)
         if bone not in self.bones:
             self.bones.append(bone)
+        mark_rigid = 1 if (rigid or bone in RIGID_PIECES) else 0
         for v in self.part.bm.verts:
             if v not in before:
                 v[self.layer] = self.bones.index(bone) + 1
+                v[self.rigid_layer] = mark_rigid
         return faces
 
     def sculpt(self, bone, centre, radii, u=16, v=10, color=ASH, deform=None, stripe=None):
@@ -96,7 +103,7 @@ def fur_stripe(q):
 
 def build_model():
     t = TigerSurface()
-    scalp = t.sculpt("head", (0, .015, .20), (.24, .18, .20), 24, 14,
+    scalp = t.sculpt("head", (0, .015, .20), (.24, .18, .20), 16, 10,
                      deform=head_shape, stripe=fur_stripe)
     for face in scalp:
         q = face.calc_center_median() - Vector((0, .015, .20))
@@ -104,15 +111,15 @@ def build_model():
             stripe = abs(q.x) < .026 or (.11 < q.z < .145 and abs(q.x) < .13)
             t.part.paint([face], "pilot", "oxide" if stripe else ASH)
     for side, sign in (("R", 1), ("L", -1)):
-        t.sculpt("head", (sign * .23, .13, .13), (.065, .08, .10), 12, 8, "bone",
-                 deform=lambda q: (q.x * (1 + .22 * q.z), q.y, q.z))
-        t.sculpt("head", (sign * .091, .187, .239), (.038, .014, .044), 12, 8, "charcoal")
-        t.sculpt("head", (sign * .095, .201, .252), (.010, .004, .014), 8, 6, "bone")
-        brow = t.sculpt("head", (sign * .096, .191, .294), (.050, .019, .017), 10, 6, ASH)
+        t.sculpt("head", (sign * .235, .125, .128), (.072, .085, .105), 10, 6, "bone",
+                 deform=lambda q: (q.x * (1 + .28 * q.z - .08 * abs(q.z)), q.y * (1 - .08 * abs(q.x)), q.z))
+        t.sculpt("head", (sign * .091, .187, .239), (.038, .014, .044), 10, 6, "charcoal")
+        t.sculpt("head", (sign * .095, .201, .252), (.010, .004, .014), 6, 4, "bone")
+        brow = t.sculpt("head", (sign * .096, .191, .294), (.050, .019, .017), 8, 5, ASH)
         for vertex in t.part.verts_of(brow):
             vertex.co.z += sign * (vertex.co.x - sign * .096) * .16
-        t.sculpt("ear." + side, (sign * .181, 0, .354), (.043, .025, .044), 10, 6, ASH)
-        ear = t.sculpt("ear." + side, (sign * .20, 0, .40), (.065, .025, .065), 16, 10, "charcoal")
+        t.sculpt("ear." + side, (sign * .181, 0, .354), (.043, .025, .044), 8, 5, ASH)
+        ear = t.sculpt("ear." + side, (sign * .20, 0, .40), (.065, .025, .065), 12, 8, "charcoal")
         for vertex in t.part.verts_of(ear):
             local = vertex.co - Vector((sign * .20, 0, .40))
             if local.y > .010 and abs(local.x) < .045 and abs(local.z) < .046:
@@ -120,31 +127,31 @@ def build_model():
                     loop[t.part.col] = common.rgba("bone")
     def muzzle_shape(q):
         return (q.x, q.y * (1 - .13 * math.exp(-q.x * q.x * 45)), q.z)
-    t.sculpt("snout", (0, .23, .12), (.115, .075, .060), 20, 10, "bone", deform=muzzle_shape)
-    t.sculpt("jaw", (0, .227, .065), (.092, .055, .024), 14, 8, "bone")
-    t.sculpt("head", (0, .239, .081), (.065, .026, .018), 12, 6, "charcoal")
-    nose = t.sculpt("snout", (0, .294, .159), (.046, .022, .025), 12, 8, "charcoal")
+    t.sculpt("snout", (0, .23, .12), (.115, .075, .060), 14, 8, "bone", deform=muzzle_shape)
+    t.sculpt("jaw", (0, .227, .065), (.092, .055, .024), 10, 6, "bone")
+    t.sculpt("head", (0, .239, .081), (.065, .026, .018), 10, 5, "charcoal")
+    nose = t.sculpt("snout", (0, .294, .159), (.046, .022, .025), 10, 6, "charcoal")
     for vertex in t.part.verts_of(nose):
         vertex.co.x *= .72 + .28 * max(0, (vertex.co.z - .134) / .05)
     t.add("snout", "rod", "pilot", (0, .303, .144), (0, .306, .085), .0025, 5, color="charcoal")
 
-    t.sculpt("spine_01", (0, -.005, -.20), (.28, .205, .215), 20, 12, ASH)
-    t.sculpt("spine_02", (0, .005, -.043), (.235, .155, .113), 16, 10, ASH)
-    t.sculpt("spine_01", (0, .155, -.215), (.221, .049, .162), 16, 10, "petrol")
+    t.sculpt("spine_01", (0, -.005, -.20), (.28, .205, .215), 16, 9, ASH)
+    t.sculpt("spine_02", (0, .005, -.043), (.235, .155, .113), 14, 8, ASH)
+    t.sculpt("spine_01", (0, .155, -.215), (.221, .049, .162), 14, 8, "petrol")
     for side, sign in (("R", 1), ("L", -1)):
-        t.sculpt("pelvis", (sign * .18, .18, -.30), (.105, .145, .09), 12, 8, ASH)
-        t.sculpt("pelvis", (sign * .19, .31, -.40), (.082, .117, .102), 10, 8, "petrol")
-        t.sculpt("pelvis", (sign * .20, .45, -.48), (.10, .14, .06), 12, 8, "charcoal")
+        t.sculpt("pelvis", (sign * .18, .18, -.30), (.105, .145, .09), 10, 6, ASH)
+        t.sculpt("pelvis", (sign * .19, .31, -.40), (.082, .117, .102), 8, 6, "petrol")
+        t.sculpt("pelvis", (sign * .20, .45, -.48), (.10, .14, .06), 10, 6, "charcoal")
         t.add("spine_02", "beam", "pilot", (sign * .155, .161, -.22),
-              (sign * .142, .120, .04), .040, .017, color="petrol")
-        t.add("spine_02", "box", "bare_metal", (.045, .017, .036), loc=(sign * .154, .175, -.141))
-        t.sculpt("shoulder." + side, (sign * .22, .005, -.09), (.095, .086, .104), 12, 8, ASH, stripe=fur_stripe)
+              (sign * .142, .120, .04), .040, .017, rigid=True, color="sandstone")
+        t.add("spine_02", "box", "bare_metal", (.045, .017, .036), loc=(sign * .154, .175, -.141), rigid=True)
+        t.sculpt("shoulder." + side, (sign * .22, .005, -.09), (.095, .086, .104), 10, 6, ASH, stripe=fur_stripe)
         for bone, a, b, r0, r1 in [
             ("upper_arm.", (sign * .24, .015, -.09), (sign * .36, .24, -.12), .083, .076),
             ("lower_arm.", (sign * .36, .24, -.12), (sign * .32, .4, .05), .077, .064),
         ]:
             t.arm_surface(bone + side, a, b, r0, r1)
-        t.sculpt("hand." + side, (sign * .32, .40, .05), (.09, .07, .06), 12, 8, ASH)
+        t.sculpt("hand." + side, (sign * .32, .40, .05), (.09, .07, .06), 10, 6, ASH)
         centre = Vector((sign * .32, .446, .046))
         outline = [(-.086, -.038), (-.084, .013), (-.064, .050), (-.043, .014),
                    (-.025, .055), (0, .070), (.025, .055), (.043, .014),
@@ -192,7 +199,6 @@ def build_model():
     for index, name in enumerate(t.bones, 1):
         vertices = [v.index for v in obj.data.vertices if attr.data[v.index].value == index]
         obj.vertex_groups.new(name=name).add(vertices, 1, "REPLACE")
-    assert all(len(v.groups) == 1 for v in obj.data.vertices)
     return obj
 
 
@@ -230,7 +236,14 @@ def make_rig(mesh):
     for bone in arm.pose.bones:
         bone.rotation_mode = "XYZ"
     mesh.parent = arm
-    mesh.modifiers.new("Rigid tiger weights", "ARMATURE").object = arm
+    mesh.modifiers.new("Pilot-v1 smooth weights", "ARMATURE").object = arm
+    rig_pilot.apply_smooth_skinning(
+        mesh, arm,
+        rigid_bones=rig_pilot.RIGID_BONES,
+        rigid_attr="tarn_rigid",
+        blend_radius=0.075,
+        is_cannon=False,
+    )
     return arm
 
 
@@ -245,7 +258,7 @@ def main():
     polish.enable(**POLISH)
     mesh = build_model()
     cap = build_cap()
-    assert common.tris(mesh) + common.tris(cap) <= 10600, common.tris(mesh) + common.tris(cap)
+    assert common.tris(mesh) + common.tris(cap) <= 10568, common.tris(mesh) + common.tris(cap)
     if args.model:
         root = common.empty("TarnNeutral")
         mesh.parent = root
@@ -260,23 +273,33 @@ def main():
         arm = make_rig(mesh)
         cap.parent = arm
         cap.modifiers.new("Rigid cap weight", "ARMATURE").object = arm
+        pilot_morphs.apply_pilot_morphs(mesh, "tarn", is_cannon=False)
         polish.bake(arm)
+        cap_tris = common.tris(cap)
         destination = args.out or SKETCH / "assets/models/pilot_tarn_anim.glb"
         animate_and_export(arm, mesh, destination)
-        bpy.ops.object.select_all(action="DESELECT")
-        for obj in (arm, mesh, cap):
-            obj.select_set(True)
-        bpy.context.view_layer.objects.active = arm
-        bpy.ops.export_scene.gltf(filepath=str(destination), export_format="GLB", use_selection=True,
-            export_animations=True, export_animation_mode="ACTIONS", export_anim_slide_to_zero=True,
-            export_frame_range=False, export_force_sampling=True, export_def_bones=False,
-            export_skins=True, export_yup=True, export_materials="EXPORT", export_vertex_color="ACTIVE",
-            export_cameras=False, export_lights=False)
-        common.canonical_indices(str(destination), vertices=common.POLISH is not None)
-        print("TARN_CAP: PASS Cap node", common.tris(cap), "triangles, rigid on head")
         if args.preview:
             from preview_tarn import render_delivery
             render_delivery(arm, mesh)
+        table = verify_pilot_clips.pose_table("tarn")
+        if table is not None:
+            ok = pilot_clips.build("tarn", table, destination, OUT / "clips", baseline=None)
+            if not ok:
+                raise SystemExit("pilot_tarn: pilot_clips.build failed")
+        else:
+            bpy.ops.object.select_all(action="DESELECT")
+            for obj in (arm, mesh, cap):
+                obj.select_set(True)
+            bpy.context.view_layer.objects.active = arm
+            bpy.ops.export_scene.gltf(filepath=str(destination), export_format="GLB", use_selection=True,
+                export_animations=True, export_animation_mode="ACTIONS", export_anim_slide_to_zero=True,
+                export_frame_range=False, export_force_sampling=True, export_def_bones=False,
+                export_skins=True, export_yup=True, export_materials="EXPORT", export_vertex_color="ACTIVE",
+                export_cameras=False, export_lights=False,
+                **pilot_morphs.export_morph_gltf_kwargs(sparse=False))
+            common.canonical_indices(str(destination), vertices=common.POLISH is not None)
+            pilot_morphs.compact_glb_morphs(str(destination))
+        print("TARN_CAP: PASS Cap node", cap_tris, "triangles, rigid on head")
 
 
 if __name__ == "__main__":

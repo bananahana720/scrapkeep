@@ -4,10 +4,32 @@
   "fps": 30,
   "rig": "pilot-v1",
   "torso_scale": true,
-  "partial": true,
+  "partial": false,
   "controls": "assets/models/world_one/shell_sable.glb:Control.* / Pod (pilot_arm.controls)",
   "anchors": {
-    "rest": "bind"
+    "rest": "bind",
+    "ride": {
+      "torso": {
+        "height": 0.94,
+        "pitch": -11
+      },
+      "head": {
+        "pitch": -5
+      },
+      "hand.R": {
+        "control": "LapBar.R",
+        "offset": [0, 0, 0]
+      },
+      "hand.L": {
+        "control": "LapBar.L",
+        "offset": [0, 0, 0]
+      },
+      "ears": {
+        "pitch": 12,
+        "roll": 8
+      },
+      "tail": -12
+    }
   },
   "clips": {
     "idle_loop": {
@@ -491,6 +513,161 @@
           "pose": "rest",
           "note": "Both paws hold the yokes in the bind pose."
         }
+      ]
+    },
+    "ult_ride_loop": {
+      "end": 43,
+      "loop": true,
+      "from": "ride",
+      "to": "ride",
+      "ease": "spline",
+      "planted": ["R", "L"],
+      "keys": [
+        {"frame": 1, "pose": "ride", "note": "Both paws hold the copper lap bar with ears swept back."},
+        {"frame": 11, "pose": "ride", "torso": {"height": 0.935, "pitch": -12, "roll": 1.2}, "head": {"pitch": -6, "yaw": 2}, "ears": {"pitch": 16, "roll": 10}, "tail": -16, "note": "Fox leans into the wind while gripping the lap bar."},
+        {"frame": 22, "pose": "ride", "torso": {"height": 0.945, "pitch": -10, "roll": -1.2}, "head": {"pitch": -4, "yaw": -2}, "ears": {"pitch": 10, "roll": 6}, "tail": -8, "note": "Counter-sway across the ride arc."},
+        {"frame": 33, "pose": "ride", "torso": {"height": 0.938, "pitch": -11.5, "roll": 0.8}, "head": {"pitch": -5.5, "yaw": 1}, "ears": {"pitch": 15, "roll": 9}, "tail": -14, "note": "Tail flicks out behind the saddle."},
+        {"frame": 43, "pose": "ride", "pose_end": 1, "note": "Seamless return to ride bind."}
+      ]
+    },
+    "class_up": {
+      "end": 31,
+      "loop": false,
+      "from": "rest",
+      "to": "rest",
+      "ease": "smooth",
+      "planted": [],
+      "keys": [
+        {"frame": 1, "pose": "rest", "note": "Both paws rest on the yokes."},
+        {"frame": 5, "torso": {"height": 0.94, "pitch": -5}, "head": {"pitch": -3}, "ears": {"pitch": -4, "roll": -6}, "tail": 8, "hand.R": {"control": "Grip.R", "offset": [0.02, -0.02, 0.02]}, "hand.L": {"control": "Grip.L", "offset": [-0.02, -0.02, 0.02]}, "note": "Fox crouches briefly before lifting the wrench."},
+        {"frame": 12, "torso": {"height": 1.05, "pitch": 7, "yaw": -6}, "head": {"pitch": 10, "yaw": 8}, "ears": {"pitch": -10, "roll": -12}, "tail": 24, "hand.R": {"at": [0.38, 0.20, 0.34]}, "hand.L": {"at": [-0.42, 0.24, 0.16]}, "wrist.R": [15, -15, -20], "tool.R": 35, "note": "Right paw lifts the crescent wrench upright in triumph; ears perk."},
+        {"frame": 19, "torso": {"height": 1.05, "pitch": 7, "yaw": -6}, "head": {"pitch": 10, "yaw": 8}, "ears": {"pitch": -10, "roll": -12}, "tail": 20, "hand.R": {"at": [0.38, 0.20, 0.34]}, "hand.L": {"at": [-0.42, 0.24, 0.16]}, "wrist.R": [15, -15, -20], "tool.R": 35, "note": "Hold triumphant wrench pose."},
+        {"frame": 25, "torso": {"height": 1.01, "pitch": 2}, "head": {"pitch": 3}, "ears": {"pitch": -4, "roll": -4}, "tail": 8, "hand.R": {"at": [0.35, 0.32, 0.18]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "tool.R": 10, "note": "Both paws lower back toward the twin yokes."},
+        {"frame": 31, "pose": "rest", "note": "Settle into seated rest."}
+      ]
+    },
+    "cast_special": {
+      "end": 19,
+      "loop": false,
+      "from": "rest",
+      "to": "rest",
+      "ease": "linear",
+      "planted": ["L"],
+      "contact": {"frame": 7, "hand": "R", "control": "GaugeLever"},
+      "keys": [
+        {"frame": 1, "pose": "rest", "note": "Both paws rest on the yokes."},
+        {"frame": 4, "torso": {"height": 0.98, "pitch": -4, "yaw": -10}, "head": {"yaw": -12}, "ears": {"pitch": 8}, "hand.R": {"control": "GaugeLever", "offset": [0.0, 0.0, 0.06]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "tool.R": -15, "note": "Right paw reaches above the gauge lever."},
+        {"frame": 7, "torso": {"height": 0.94, "pitch": -8, "yaw": -14}, "head": {"pitch": -4, "yaw": -16}, "ears": {"pitch": 14, "roll": 6}, "tail": 15, "hand.R": {"control": "GaugeLever", "offset": [0, 0, 0]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "wrist.R": [-10, 0, -25], "tool.R": -25, "note": "Right paw throws the gauge lever."},
+        {"frame": 11, "torso": {"height": 0.95, "pitch": -6, "yaw": -10}, "head": {"pitch": -3, "yaw": -10}, "ears": {"pitch": 10}, "tail": 10, "hand.R": {"control": "GaugeLever", "offset": [0.0, 0.03, -0.02]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "wrist.R": [-15, 0, -25], "tool.R": -30, "note": "Hold lever throw through pulse."},
+        {"frame": 15, "torso": {"height": 0.98, "pitch": -2, "yaw": -4}, "head": {"yaw": -4}, "hand.R": {"at": [0.40, 0.34, -0.05]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "note": "Return right paw toward yoke."},
+        {"frame": 19, "pose": "rest", "note": "Exact seated rest."}
+      ]
+    },
+    "cast_line": {
+      "end": 16,
+      "loop": false,
+      "from": "rest",
+      "to": "rest",
+      "ease": "linear",
+      "planted": ["L"],
+      "contact": {"frame": 6, "hand": "R", "control": "SpoolBrake"},
+      "keys": [
+        {"frame": 1, "pose": "rest", "note": "Both paws rest on the yokes."},
+        {"frame": 4, "torso": {"yaw": -8}, "head": {"yaw": -10}, "ears": {"pitch": 6}, "hand.R": {"control": "SpoolBrake", "offset": [0, 0, 0.05]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "note": "Right paw hovers above the spool brake."},
+        {"frame": 6, "torso": {"pitch": -5, "yaw": -12}, "head": {"pitch": -4, "yaw": -12}, "ears": {"pitch": 16, "roll": 8}, "tail": -18, "hand.R": {"control": "SpoolBrake", "offset": [0, 0, 0]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "wrist.R": [-12, 0, -20], "tool.R": -20, "note": "Right paw snaps the spool brake on line fire."},
+        {"frame": 10, "torso": {"pitch": -6, "yaw": -4}, "head": {"pitch": -6}, "ears": {"pitch": 12}, "hand.R": {"at": [0.42, 0.30, -0.06]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "note": "Follow line pull forward."},
+        {"frame": 16, "pose": "rest", "note": "Exact seated rest."}
+      ]
+    },
+    "ult_ready": {
+      "end": 25,
+      "loop": false,
+      "from": "rest",
+      "to": "rest",
+      "ease": "smooth",
+      "planted": ["R", "L"],
+      "keys": [
+        {"frame": 1, "pose": "rest", "note": "Both paws hold the yokes."},
+        {"frame": 7, "torso": {"height": 1.02, "pitch": 3}, "head": {"pitch": 8, "yaw": -6}, "ears": {"pitch": -12, "roll": -10}, "tail": 18, "hand.R": {"control": "Grip.R", "offset": [0, 0, 0]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "note": "Ears perk sharply upward as crown charges."},
+        {"frame": 14, "torso": {"height": 1.03, "pitch": 4}, "head": {"pitch": 10, "yaw": 6}, "ears": {"pitch": -14, "roll": -12}, "tail": 22, "hand.R": {"control": "Grip.R", "offset": [0, 0, 0]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "note": "Alert scan with tail raised."},
+        {"frame": 20, "torso": {"height": 1.01, "pitch": 1}, "head": {"pitch": 3}, "ears": {"pitch": -6, "roll": -4}, "tail": 10, "hand.R": {"control": "Grip.R", "offset": [0, 0, 0]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "note": "Settle alert stance."},
+        {"frame": 25, "pose": "rest", "note": "Exact seated rest."}
+      ]
+    },
+    "ult_windup": {
+      "end": 11,
+      "loop": false,
+      "from": "rest",
+      "to": "ride",
+      "ease": "linear",
+      "planted": [],
+      "keys": [
+        {"frame": 1, "pose": "rest", "note": "Start at yokes."},
+        {"frame": 4, "torso": {"height": 0.97, "pitch": -6}, "head": {"pitch": -3}, "ears": {"pitch": 6, "roll": 4}, "hand.R": {"at": [0.24, 0.34, -0.05]}, "hand.L": {"at": [-0.24, 0.34, -0.05]}, "note": "Reach inward to lap bar."},
+        {"frame": 8, "pose": "ride", "note": "Clamp onto lap bar."},
+        {"frame": 11, "pose": "ride", "note": "Hold ride bind pose."}
+      ]
+    },
+    "ult_strike": {
+      "end": 22,
+      "loop": false,
+      "from": "ride",
+      "to": "ride",
+      "ease": "linear",
+      "planted": [],
+      "keys": [
+        {"frame": 1, "pose": "ride", "note": "Hold lap bar."},
+        {"frame": 5, "torso": {"height": 1.02, "pitch": -3}, "head": {"pitch": 4}, "ears": {"pitch": 18, "roll": 12}, "tail": 18, "hand.R": {"at": [0.36, 0.24, 0.22]}, "hand.L": {"at": [-0.36, 0.24, 0.14]}, "tool.R": 25, "note": "Release lap bar and swing wrench up."},
+        {"frame": 10, "torso": {"height": 1.05, "pitch": 2, "yaw": -8}, "head": {"pitch": 6, "yaw": 6}, "ears": {"pitch": 20, "roll": 14}, "tail": 28, "hand.R": {"at": [0.40, 0.16, 0.38]}, "hand.L": {"at": [-0.44, 0.18, 0.20]}, "wrist.R": [20, -15, -25], "tool.R": 40, "note": "Peak arc discharge wrench flourish."},
+        {"frame": 15, "torso": {"height": 0.98, "pitch": -8}, "head": {"pitch": -4}, "ears": {"pitch": 14, "roll": 10}, "tail": -6, "hand.R": {"at": [0.26, 0.30, -0.02]}, "hand.L": {"at": [-0.26, 0.30, -0.02]}, "tool.R": 10, "note": "Draw paws back toward lap bar."},
+        {"frame": 22, "pose": "ride", "note": "Return to ride bind."}
+      ]
+    },
+    "ult_recover": {
+      "end": 19,
+      "loop": false,
+      "from": "ride",
+      "to": "rest",
+      "ease": "linear",
+      "planted": [],
+      "keys": [
+        {"frame": 1, "pose": "ride", "note": "Hold lap bar on landing."},
+        {"frame": 4, "torso": {"height": 0.96, "pitch": -8, "yaw": 8}, "head": {"pitch": -6, "yaw": -8}, "ears": {"pitch": 22, "roll": 14}, "tail": 20, "hand.R": {"at": [0.34, 0.26, 0.04]}, "hand.L": {"at": [-0.34, 0.26, 0.04]}, "note": "Release lap bar and shake out ears."},
+        {"frame": 9, "torso": {"height": 0.99, "pitch": -3, "yaw": -6}, "head": {"pitch": 2, "yaw": 6}, "ears": {"pitch": -6, "roll": -6}, "tail": -14, "hand.R": {"control": "Grip.R", "offset": [0, 0, 0.02]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0.02]}, "note": "Regain yokes above rest."},
+        {"frame": 14, "torso": {"height": 1.0, "pitch": 0}, "head": {"pitch": 0}, "ears": {"pitch": 0, "roll": 0}, "tail": 0, "hand.R": {"control": "Grip.R", "offset": [0, 0, 0]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "note": "Settle paws on yokes."},
+        {"frame": 19, "pose": "rest", "note": "Exact seated rest."}
+      ]
+    },
+    "smash": {
+      "end": 19,
+      "loop": false,
+      "from": "rest",
+      "to": "rest",
+      "ease": "linear",
+      "planted": ["L"],
+      "contact": {"frame": 8, "hand": "R", "control": "Grip.R"},
+      "keys": [
+        {"frame": 1, "pose": "rest", "note": "Start at yokes."},
+        {"frame": 4, "torso": {"height": 1.04, "pitch": 6}, "head": {"pitch": 4}, "ears": {"pitch": 12, "roll": 6}, "tail": -15, "hand.R": {"at": [0.34, 0.34, 0.20]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "tool.R": -20, "note": "Raise right paw and wrench above yoke."},
+        {"frame": 8, "torso": {"height": 0.88, "pitch": -16}, "head": {"pitch": -10}, "ears": {"pitch": 28, "roll": 14}, "tail": 24, "hand.R": {"control": "Grip.R", "offset": [0, 0, 0]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "tool.R": 25, "note": "Slam torso forward onto right yoke."},
+        {"frame": 12, "torso": {"height": 0.91, "pitch": -12}, "head": {"pitch": -8}, "ears": {"pitch": 20, "roll": 10}, "tail": 16, "hand.R": {"control": "Grip.R", "offset": [0, 0, 0]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "note": "Hold impact compression."},
+        {"frame": 19, "pose": "rest", "note": "Exact seated rest."}
+      ]
+    },
+    "unlock": {
+      "end": 73,
+      "loop": false,
+      "from": "rest",
+      "to": "rest",
+      "ease": "smooth",
+      "planted": [],
+      "keys": [
+        {"frame": 1, "pose": "rest", "note": "Seated start."},
+        {"frame": 12, "root": [0, 0, 0.14], "torso": {"height": 1.04, "pitch": 4}, "head": {"pitch": 6, "yaw": -10}, "ears": {"pitch": -8, "roll": -8}, "tail": 15, "hand.R": {"at": [0.35, 0.28, 0.18]}, "hand.L": {"at": [-0.35, 0.28, 0.14]}, "note": "Fox pops upright in seat, ears perked."},
+        {"frame": 26, "root": [0, 0, 0.14], "torso": {"height": 1.02, "yaw": 10}, "head": {"pitch": 4, "yaw": 16}, "ears": {"pitch": -12, "roll": -10}, "tail": -18, "hand.R": {"at": [0.38, 0.22, 0.26]}, "hand.L": {"at": [-0.34, 0.34, 0.08]}, "tool.R": 45, "note": "Looks left while spinning wrench."},
+        {"frame": 42, "root": [0, 0, 0.12], "torso": {"height": 1.04, "yaw": -8}, "head": {"pitch": 6, "yaw": -14}, "ears": {"pitch": -10, "roll": -8}, "tail": 18, "hand.R": {"at": [0.38, 0.20, 0.28]}, "hand.L": {"at": [-0.34, 0.34, 0.08]}, "tool.R": 180, "note": "Twirls wrench upright in celebration."},
+        {"frame": 58, "root": [0, 0, 0.04], "torso": {"height": 0.99, "pitch": -2}, "head": {"pitch": 0}, "ears": {"pitch": 0, "roll": 0}, "tail": 0, "hand.R": {"control": "Grip.R", "offset": [0, 0, 0]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "tool.R": 360, "note": "Settles back onto yokes."},
+        {"frame": 73, "pose": "rest", "note": "Exact seated rest."}
       ]
     }
   },
