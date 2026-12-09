@@ -7,7 +7,6 @@ const MetaOptions := preload("res://src/core/meta_options.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
-const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 
@@ -96,10 +95,7 @@ func _override_row(cid: String, profile, armed: bool, sitting: bool) -> Button:
 	btn.add_theme_font_size_override("font_size", UiTokens.CAPTION)
 	var works: Dictionary = UiTokens.HANDS[UiTokens.Hand.OLD_WORKS]
 	btn.add_theme_color_override("font_color", Palette.AMBER if armed else (works.ink if open else works.quiet))
-	var plate = ScrapFrame.hand_plate(UiTokens.Hand.OLD_WORKS, 73 + cid.hash())
-	plate.border_color = Palette.AMBER if armed else works.edge
-	plate.set_content_margin_all(UiTokens.GAP_S)
-	btn.add_theme_stylebox_override("normal", plate)
+	PageShell.dress_hand_button(btn, UiTokens.Hand.OLD_WORKS, 73 + cid.hash(), Palette.AMBER if armed else works.edge)
 	btn.pressed.connect(func(): toggle_override(cid))
 	return btn
 

@@ -11,6 +11,7 @@ const MechanicsDiagram := preload("res://src/ui/mechanics_diagram.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
 
 
 const GOAL := [
@@ -30,7 +31,10 @@ var tuning
 var _mechanics: HBoxContainer
 var _rows: Array[HBoxContainer] = []
 var _rules: VBoxContainer
+var _rules_plate: PanelContainer
 var _goal: HBoxContainer
+var _goal_plate: PanelContainer
+var _diagram_plate: PanelContainer
 var _glyph_device := ""
 
 
@@ -39,20 +43,36 @@ func _init() -> void:
 	alignment = BoxContainer.ALIGNMENT_CENTER
 	add_theme_constant_override("separation", 24)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_goal_plate = PanelContainer.new()
+	_goal_plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_goal_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	PageShell.dress_hand_panel(_goal_plate, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_M)
 	_goal = _goal_row()
-	add_child(_goal)
+	_goal_plate.add_child(_goal)
+	add_child(_goal_plate)
+	_diagram_plate = PanelContainer.new()
+	_diagram_plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_diagram_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	PageShell.dress_hand_panel(_diagram_plate, UiTokens.Hand.KEEPER, UiTokens.GAP_L, UiTokens.GAP_M)
 	diagram = ControlsDiagram.new()
 	diagram.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	add_child(diagram)
+	_diagram_plate.add_child(diagram)
+	add_child(_diagram_plate)
 	for ids in MechanicsDiagram.PAGES:
 		var row := _mechanics_row(ids)
 		row.visible = false
 		_rows.append(row)
 		add_child(row)
 	_mechanics = _rows[0]
+	_rules_plate = PanelContainer.new()
+	_rules_plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_rules_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_rules_plate.visible = false
+	PageShell.dress_hand_panel(_rules_plate, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_L)
 	_rules = _rules_column()
 	_rules.visible = false
-	add_child(_rules)
+	_rules_plate.add_child(_rules)
+	add_child(_rules_plate)
 	var actions := _hbox(18)
 	page_button = ChoiceButton.new("pictures", "", "Pictures")
 	page_button.pressed.connect(toggle_pictures)
@@ -72,12 +92,18 @@ func show_page(index: int) -> void:
 	page = index
 	var rules_page := page == _rows.size() + 1
 	diagram.visible = page == 0
+	if _diagram_plate != null:
+		_diagram_plate.visible = page == 0
 	for i in _rows.size():
 		_rows[i].visible = page == i + 1
 	_mechanics = _rows[clampi(page - 1, 0, _rows.size() - 1)]
 	_rules.visible = rules_page
+	if _rules_plate != null:
+		_rules_plate.visible = rules_page
 	rules["active"].visible = actives_on()
 	_goal.visible = not rules_page
+	if _goal_plate != null:
+		_goal_plate.visible = not rules_page
 	if page == 0:
 		page_button.text = "Pictures"
 	elif page < _rows.size():

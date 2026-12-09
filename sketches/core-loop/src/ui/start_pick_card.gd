@@ -15,6 +15,8 @@ const Palette := preload("res://src/core/palette.gd")
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const MetaOptions := preload("res://src/core/meta_options.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
+const ChoiceButton := preload("res://src/ui/choice_button.gd")
 
 
 const ICON := 40.0
@@ -24,8 +26,8 @@ const EFFECT_FONT := UiTokens.CAPTION
 const NAME_RISE := 10.0
 const EFFECT_DROP := 15.0
 const GAP := 10.0
-const TILE_GAP := 18.0
-const PAD := 10.0
+const TILE_GAP := 14.0
+const PAD := 15.0
 const PIP := 5.0
 const KEYS := ["key_1", "key_2", "key_3"]
 const REROLL_KEY := "key_v"
@@ -64,6 +66,7 @@ var reroll_button: Button
 var _tile_buttons: Array[Button] = []
 var _frames: Array = []
 var _drawn := {"frames": [], "gauges": []}
+var _tile_plates := {}
 
 
 func _init() -> void:
@@ -114,7 +117,11 @@ func show_picks(run, profile = null) -> void:
 	custom_minimum_size = extent()
 	size = extent()
 	_layout_tiles()
-	_frames = range(_tiles.size()).map(func(i): return ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, i + 1))
+	_frames = range(_tiles.size()).map(func(i):
+		var box = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, i + 1)
+		box.bg_color = Color(box.bg_color, 0.0)
+		box.fade = 0.0
+		return box)
 	_controls()
 	queue_redraw()
 
@@ -314,8 +321,15 @@ func _reroll(y: float, centred := false) -> void:
 
 
 func _reroll_at(at: Vector2, extent_value: Vector2) -> void:
-	reroll_button = _button(at, extent_value, "Reroll", func(): reroll_requested.emit())
-	reroll_button.disabled = _rerolls <= 0
+	var btn := ChoiceButton.new("reroll", "", "Reroll")
+	btn.position = at
+	btn.size = extent_value
+	btn.custom_minimum_size = extent_value
+	btn.add_theme_font_size_override("font_size", UiTokens.BODY)
+	btn.pressed.connect(func(): reroll_requested.emit())
+	btn.disabled = _rerolls <= 0
+	add_child(btn)
+	reroll_button = btn
 
 
 func _controls() -> void:
@@ -334,6 +348,10 @@ func _controls() -> void:
 		var button := _button(rect.position, rect.size, "", func(): pick_requested.emit(index))
 		button.flat = true
 		button.tooltip_text = "Take " + String(_tiles[index].name)
+		button.mouse_entered.connect(queue_redraw)
+		button.mouse_exited.connect(queue_redraw)
+		button.focus_entered.connect(queue_redraw)
+		button.focus_exited.connect(queue_redraw)
 		_tile_buttons.append(button)
 	var y := _controls_top()
 	if not ladder_open():
@@ -448,6 +466,15 @@ func _draw() -> void:
 	for index in _tiles.size():
 		var tile: Dictionary = _tiles[index]
 		var rect := _tile_rects[index]
+		var tile_state := "normal"
+		if index < _tile_buttons.size() and is_instance_valid(_tile_buttons[index]):
+			if _tile_buttons[index].has_focus():
+				tile_state = "focus"
+			elif _tile_buttons[index].is_hovered():
+				tile_state = "hover"
+		if not _tile_plates.has(tile_state):
+			_tile_plates[tile_state] = PageShell.button_nine_patch(UiTokens.Hand.KEEPER, tile_state)
+		PageShell.draw_plate_box(self, _tile_plates[tile_state], rect)
 		_put_frame(_frames[index], rect)
 		var mid := h * 0.5
 		var cx := rect.position.x + PAD * k

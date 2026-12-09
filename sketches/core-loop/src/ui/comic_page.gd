@@ -180,7 +180,8 @@ func _draw() -> void:
 	draw_rect(Rect2(box.position + SHADOW_OFFSET * k * 1.5, box.size), Color(INK_COLOR, 0.45))
 	draw_rect(box, Palette.LEDGER)
 	draw_rect(box, INK_COLOR, false, 7.0 * k)
-	draw_rect(box.grow(-4.0 * k), Color(Palette.LEDGER_CREAM, 0.75), false, 1.5 * k)
+	draw_rect(box.grow(-4.0 * k), Color(Palette.COPPER, 0.85), false, 2.2 * k)
+	draw_rect(box.grow(-7.0 * k), Color(Palette.LEDGER_CREAM, 0.75), false, 1.2 * k)
 	var margin := 22.0 * k
 	var title_h := 118.0 * k
 	_draw_title(Rect2(box.position + Vector2(margin, margin), Vector2(box.size.x - margin * 2.0, title_h)), p, k)

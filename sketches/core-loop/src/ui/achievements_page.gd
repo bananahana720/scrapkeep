@@ -49,18 +49,25 @@ func _init() -> void:
 	name = "AchievementsPage"
 	alignment = BoxContainer.ALIGNMENT_CENTER
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_theme_constant_override("separation", 24)
+	add_theme_constant_override("separation", UiTokens.GAP_M)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var top_pad := Control.new()
+	top_pad.custom_minimum_size.y = float(UiTokens.GAP_S)
+	top_pad.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(top_pad)
 	_board_frame = PanelContainer.new()
 	_board_frame.name = "ShiftBoardFrame"
 	_board_frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_board_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var cast = ScrapFrame.hand_plate(UiTokens.Hand.OLD_WORKS, BOARD_SERIAL)
+	cast.bg_color = Color(cast.bg_color, 0.0)
+	cast.fade = 0.0
 	cast.content_margin_left = UiTokens.GAP_L
 	cast.content_margin_right = UiTokens.GAP_L
-	cast.content_margin_top = UiTokens.GAP_M
-	cast.content_margin_bottom = UiTokens.GAP_XL
+	cast.content_margin_top = UiTokens.GAP_S
+	cast.content_margin_bottom = UiTokens.GAP_M
 	_board_frame.add_theme_stylebox_override("panel", cast)
+	PageShell.attach_plate_backing(_board_frame, UiTokens.Hand.OLD_WORKS)
 	add_child(_board_frame)
 	_board = VBoxContainer.new()
 	_board.name = "ShiftBoard"
@@ -73,14 +80,7 @@ func _init() -> void:
 	_plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_plate.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var plate := StyleBoxFlat.new()
-	plate.bg_color = Color(UiTokens.INK, UiTokens.PLATE_ALPHA)
-	plate.border_color = UiTokens.LINE
-	plate.set_border_width_all(2)
-	plate.set_corner_radius_all(UiTokens.RADIUS)
-	plate.corner_detail = 1
-	plate.set_content_margin_all(PLATE_PAD)
-	_plate.add_theme_stylebox_override("panel", plate)
+	PageShell.dress_hand_panel(_plate, UiTokens.Hand.KEEPER, UiTokens.GAP_L, UiTokens.GAP_M)
 	add_child(_plate)
 	_scroll = ScrollContainer.new()
 	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -288,17 +288,8 @@ func _variant_card(entry: Dictionary) -> PanelContainer:
 	card.name = String(entry["id"])
 	card.custom_minimum_size = Vector2(VARIANT_WIDTH, 0.0)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(UiTokens.INK, UiTokens.PLATE_ALPHA)
-	style.border_color = UiTokens.ACCENT if open else UiTokens.LINE
-	style.set_border_width_all(UiTokens.EDGE)
-	style.set_corner_radius_all(UiTokens.RADIUS)
-	style.corner_detail = 1
-	style.content_margin_left = UiTokens.GAP_M
-	style.content_margin_right = UiTokens.GAP_M
-	style.content_margin_top = UiTokens.GAP_S
-	style.content_margin_bottom = UiTokens.GAP_S
-	card.add_theme_stylebox_override("panel", style)
+	PageShell.dress_hand_panel(card, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_M,
+		Color(1.18, 1.10, 0.92, 1.0) if open else Color.WHITE)
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", UiTokens.GAP_XS)
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -321,7 +312,7 @@ func _variant_card(entry: Dictionary) -> PanelContainer:
 	head.add_child(rung)
 	var text := UiDraw.label(UiTokens.CAPTION, UiTokens.TEXT if open else UiTokens.quiet(UiTokens.TEXT), String(entry["text"]), HORIZONTAL_ALIGNMENT_LEFT)
 	text.name = "Text"
-	text.custom_minimum_size = Vector2(VARIANT_WIDTH - 2.0 * (UiTokens.GAP_M + UiTokens.EDGE), 0.0)
+	text.custom_minimum_size = Vector2(VARIANT_WIDTH - 2.0 * float(UiTokens.GAP_XL), 0.0)
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	body.add_child(text)
 	return card

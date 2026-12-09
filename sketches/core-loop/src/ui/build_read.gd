@@ -7,6 +7,7 @@ const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
 
 
 const VIEW := Vector2i(300, 240)
@@ -32,6 +33,7 @@ func _init() -> void:
 	name = "BuildRead"
 	process_mode = Node.PROCESS_MODE_ALWAYS
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	PageShell.dress_hand_panel(self, UiTokens.Hand.KEEPER, UiTokens.GAP_L, UiTokens.GAP_M)
 	custom_minimum_size = Vector2(VIEW.x + UiTokens.GAP_XL, 0)
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", UiTokens.GAP_XS)

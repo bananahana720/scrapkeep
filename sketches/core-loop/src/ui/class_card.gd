@@ -15,6 +15,7 @@ const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const MetaOptions := preload("res://src/core/meta_options.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
 
 
 const KEY_H := 28.0
@@ -109,6 +110,7 @@ var _profile
 var _sitting := false
 var _shake := 0.0
 var _styles := {}
+var _backing: PageShell.PlateBacking
 
 
 func _init(class_def: Resource = null, key_id := "", width := 420.0) -> void:
@@ -145,6 +147,8 @@ func _init(class_def: Resource = null, key_id := "", width := 420.0) -> void:
 	_fade_rect = _fade(width)
 	add_child(_fade_rect)
 	_build_overlay(width, color)
+	_backing = PageShell.attach_plate_backing(self, UiTokens.Hand.KEEPER)
+	_backing.accent_override = color
 	box.add_child(_name_row(color, width))
 	var _tag_row := HBoxContainer.new()
 	_tag_row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -388,8 +392,12 @@ func set_locked(is_locked: bool, hint := "") -> void:
 		shade.shader = shader
 		shade.set_shader_parameter("level", LOCK_DIM)
 		preview.material = shade
+		if _backing != null:
+			_backing.modulate = Color(0.68, 0.68, 0.72, 0.92)
 	else:
 		preview.material = null
+		if _backing != null:
+			_backing.modulate = Color.WHITE
 	_paint_row.visible = not locked and owns_paint()
 	if _alt_row != null:
 		_alt_row.visible = not locked and owns_alt()
@@ -747,7 +755,7 @@ func _text(value: String, font_size: int, color: Color) -> Label:
 
 func _fade(width: float) -> ColorRect:
 	var rule := ColorRect.new()
-	rule.color = UiTokens.LINE
+	rule.color = Palette.COPPER
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	rule.position = Vector2(PAD, PAD + KEY_H + 8.0 + PREVIEW_H - UiTokens.EDGE)
 	rule.size = Vector2(width - 2.0 * PAD, UiTokens.EDGE)
@@ -773,8 +781,9 @@ static func keeper_plate(edge: Color, serial: int, width: int, fill := true) -> 
 	box.border_color = edge
 	box.border_width = width
 	box.tape = 0.5
+	box.bg_color = Color(box.bg_color, 0.0)
+	box.fade = 0.0
 	if not fill:
-		box.bg_color = Color(box.bg_color, 0.0)
 		box.rivets = false
 		box.halftone = false
 		box.tape = -1.0

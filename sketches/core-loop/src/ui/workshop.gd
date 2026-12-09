@@ -67,12 +67,14 @@ class TalkButton extends Button:
 		size = custom_minimum_size
 		for state in ["normal", "hover", "pressed", "focus", "disabled"]:
 			add_theme_stylebox_override(state, StyleBoxEmpty.new())
+		mouse_entered.connect(queue_redraw)
+		mouse_exited.connect(queue_redraw)
+
+	func _ready() -> void:
+		set_process(false)
 
 	func drawn_words() -> PackedStringArray:
 		return Keycap.words(_cap())
-
-	func _process(_delta: float) -> void:
-		queue_redraw()
 
 	func _draw() -> void:
 		var tint := UiTokens.TEXT if is_hovered() else Palette.SAND

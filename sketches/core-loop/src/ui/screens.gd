@@ -35,6 +35,7 @@ const DeathTips := preload("res://src/core/death_tips.gd")
 const DeathCause := preload("res://src/core/death_cause.gd")
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const ChasePlate := preload("res://src/ui/chase_plate.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
 
 
 const FADE_IN := 0.3
@@ -85,6 +86,7 @@ var _veil_wait := 0.0
 var _still_wait := false
 
 var _veil: ColorRect
+var _title_deck_chrome: PanelContainer
 var _content: VBoxContainer
 var _title: Label
 var _wordmark: TextureRect
@@ -149,6 +151,15 @@ func setup(game_ref) -> void:
 	_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_veil)
+	_title_deck_chrome = PanelContainer.new()
+	_title_deck_chrome.name = "TitleDeckChrome"
+	_title_deck_chrome.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_title_deck_chrome.visible = false
+	PageShell.dress_hand_panel(_title_deck_chrome, UiTokens.Hand.KEEPER, UiTokens.GAP_L, UiTokens.GAP_S)
+	add_child(_title_deck_chrome)
+	_veil.visibility_changed.connect(func():
+		if not _veil.visible and _title_deck_chrome != null:
+			_title_deck_chrome.visible = false)
 
 	_content = VBoxContainer.new()
 	_content.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -311,6 +322,8 @@ func _build_memo() -> void:
 	_memo_stack.visible = false
 	_content.add_child(_memo_stack)
 	var plate = ScrapFrame.hand_plate(UiTokens.Hand.OLD_WORKS, MEMO_SERIAL)
+	plate.bg_color = Color(plate.bg_color, 0.0)
+	plate.fade = 0.0
 	plate.content_margin_left = UiTokens.GAP_L
 	plate.content_margin_right = UiTokens.GAP_L
 	plate.content_margin_top = UiTokens.GAP_S
@@ -318,6 +331,7 @@ func _build_memo() -> void:
 	_memo = PanelContainer.new()
 	_memo.name = "ForemanMemo"
 	_memo.add_theme_stylebox_override("panel", plate)
+	PageShell.attach_plate_backing(_memo, UiTokens.Hand.OLD_WORKS)
 	_memo.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_memo.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_memo_stack.add_child(_memo)
@@ -524,6 +538,7 @@ func _hide_for_rout() -> void:
 	if _tween != null:
 		_tween.kill()
 	_veil.modulate.a = 0.0
+	_title_deck_chrome.modulate.a = 0.0
 	_content.modulate.a = 0.0
 	visible = false
 
@@ -1391,6 +1406,8 @@ func _show(title: String, color: Color, body: String) -> void:
 	_title.text = title
 	_title.visible = title != ""
 	_title.add_theme_color_override("font_color", Color.TRANSPARENT if named else color)
+	_title.add_theme_color_override("font_outline_color", Palette.CHARCOAL)
+	_title.add_theme_constant_override("outline_size", 0 if named else 4)
 	_wordmark.visible = named
 	_fit_name()
 	_body.text = body
@@ -1428,10 +1445,12 @@ func _make_quiet(button: Button) -> void:
 func _make_primary(button: Button) -> void:
 	var left := ChoiceButton.PAD + Keycap.size_of(button.key, ChoiceButton.KEY_H).x + ChoiceButton.PAD
 	for state in ["normal", "hover", "pressed", "disabled"]:
-		var box := ChoiceButton.plate(Palette.AMBER, 2, left)
+		var box := ChoiceButton.plate(Palette.AMBER, 0, left, false)
+		box.border_color = Color.TRANSPARENT
 		box.bg_color = Palette.AMBER.lightened(0.15) if state == "hover" else Palette.AMBER
 		if state == "disabled":
 			box.bg_color = Color(Palette.AMBER, 0.5)
+		box.content_margin_right = ChoiceButton.PAD * 2.2
 		button.add_theme_stylebox_override(state, box)
 	button.add_theme_stylebox_override("focus", UiTokens.focus_ring(left))
 	for color in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
@@ -1439,6 +1458,8 @@ func _make_primary(button: Button) -> void:
 	button.add_theme_font_size_override("font_size", PRIMARY_FONT)
 	button.custom_minimum_size.y = PRIMARY_HEIGHT
 	button.set_meta("primary", true)
+	if button.has_method("set_primary_chrome"):
+		button.set_primary_chrome(true)
 
 
 func _companion_action() -> void:
@@ -1502,12 +1523,15 @@ func comic_page() -> Control:
 func _show_tip(tip: String) -> void:
 	var plate = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, TIP_SERIAL)
 	plate.tape = 0.5
+	plate.bg_color = Color(plate.bg_color, 0.0)
+	plate.fade = 0.0
 	plate.content_margin_left = 16.0
 	plate.content_margin_right = 16.0
 	plate.content_margin_top = 16.0
 	plate.content_margin_bottom = 14.0
 	_tip = PanelContainer.new()
 	_tip.add_theme_stylebox_override("panel", plate)
+	PageShell.attach_plate_backing(_tip, UiTokens.Hand.KEEPER)
 	_tip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var column := VBoxContainer.new()
@@ -1539,6 +1563,12 @@ func _show_chase() -> void:
 		func(id): return codex != null and codex.known(id), sitting)
 	if ChasePlate.shows(read):
 		_chase = ChasePlate.new(read)
+		var chase_style = _chase.get_theme_stylebox("panel")
+		if chase_style != null and "bg_color" in chase_style:
+			chase_style.bg_color = Color(chase_style.bg_color, 0.0)
+		if chase_style != null and "fade" in chase_style:
+			chase_style.fade = 0.0
+		PageShell.attach_plate_backing(_chase, UiTokens.Hand.OLD_WORKS)
 		_comic_row.add_child(_chase)
 		_comic_row.move_child(_chase, 0)
 	if not game.events.run_ended.is_connected(_on_run_ended_chase):
@@ -1584,16 +1614,23 @@ static func summary_chips(s: Dictionary, stage_count: int) -> Array:
 
 
 func _summary_stats() -> void:
+	_stats.add_theme_constant_override("separation", UiTokens.GAP_XXXL)
 	for block in SummaryRows.grouped(summary_chips(game.run.summary(), game.flow.run_stage_count())):
 		var group := VBoxContainer.new()
-		group.add_theme_constant_override("separation", 4)
+		group.add_theme_constant_override("separation", UiTokens.GAP_S)
 		group.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		PageShell.attach_plate_backing(group, UiTokens.Hand.KEEPER, 0.0, Vector2(UiTokens.GAP_L, UiTokens.GAP_S))
 		if block[0] != "":
 			var head := _label(STAT_WORD_FONT)
 			head.text = block[0]
 			head.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			head.add_theme_color_override("font_color", Palette.AMBER)
 			group.add_child(head)
+			var rule := ColorRect.new()
+			rule.custom_minimum_size = Vector2(0.0, 2.0)
+			rule.color = Color(Palette.COPPER, 0.65)
+			rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			group.add_child(rule)
 		var cells := _row(UiTokens.GAP_XL)
 		for chip in block[1]:
 			cells.add_child(_stat_cell(chip))
@@ -1680,10 +1717,12 @@ func _fade(show: bool) -> void:
 		_content.modulate.a = 0.0
 		_content.position.y = SLIDE
 		_tween.tween_property(_veil, "modulate:a", 1.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		_tween.tween_property(_title_deck_chrome, "modulate:a", 1.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		_tween.tween_property(_content, "modulate:a", 1.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		_tween.tween_property(_content, "position:y", 0.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		return
 	_tween.tween_property(_veil, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	_tween.tween_property(_title_deck_chrome, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_tween.tween_property(_content, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_tween.chain().tween_callback(func():
 		if not game.flow.state_name() in MENU_STATES:
@@ -1708,8 +1747,9 @@ func _layout_backdrop() -> void:
 	_content.offset_top = 0.0
 	_content.offset_right = 0.0
 	_content.offset_bottom = 0.0
-	_content.add_theme_constant_override("separation", 18 if title_deck else 26)
+	_content.add_theme_constant_override("separation", 16 if title_deck else 24)
 	_veil.color = Color(Palette.CHARCOAL, 1.0 if title_deck else 0.84)
+	_title_deck_chrome.visible = title_deck
 	_fit_band()
 
 
@@ -1731,14 +1771,40 @@ func _fit_band() -> void:
 	var title_deck := _veil.anchor_bottom < 1.0 and _body.visible
 	var parent_h := _content.size.y / maxf(0.01, _content.anchor_bottom)
 	if not title_deck:
+		_veil.anchor_left = 0.0
+		_veil.anchor_right = 1.0
 		_veil.anchor_top = 0.0
+		if _title_deck_chrome != null:
+			_title_deck_chrome.visible = false
 		return
 	var end := 0.0
+	var left_px := _screen().x
+	var right_px := 0.0
 	for child in _content.get_children():
-		if child is Control and child.visible:
+		if child is Control and child.visible and child != _title:
 			end = maxf(end, child.position.y + child.size.y)
+			if child.size.x > 1.0:
+				left_px = minf(left_px, child.position.x)
+				right_px = maxf(right_px, child.position.x + child.size.x)
+	var sw := maxf(1.0, _screen().x)
+	if right_px > left_px:
+		_veil.anchor_left = clampf((left_px - float(UiTokens.GAP_XXL)) / sw, 0.0, 0.45)
+		_veil.anchor_right = clampf((right_px + float(UiTokens.GAP_XXL)) / sw, 0.55, 1.0)
+	else:
+		_veil.anchor_left = 0.0
+		_veil.anchor_right = 1.0
 	_veil.anchor_top = clampf((_body.position.y - BAND_PAD) / maxf(1.0, parent_h), 0.0, 0.5)
 	_veil.anchor_bottom = clampf((end + BAND_PAD) / maxf(1.0, parent_h), _veil.anchor_top, 0.5)
+	if _title_deck_chrome != null:
+		_title_deck_chrome.visible = _veil.visible
+		_title_deck_chrome.anchor_left = _veil.anchor_left
+		_title_deck_chrome.anchor_right = _veil.anchor_right
+		_title_deck_chrome.anchor_top = _veil.anchor_top
+		_title_deck_chrome.anchor_bottom = _veil.anchor_bottom
+		_title_deck_chrome.offset_left = 0.0
+		_title_deck_chrome.offset_right = 0.0
+		_title_deck_chrome.offset_top = 0.0
+		_title_deck_chrome.offset_bottom = 0.0
 
 
 func _fit_actions() -> void:

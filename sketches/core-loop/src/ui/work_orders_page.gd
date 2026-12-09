@@ -10,7 +10,6 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
-const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
@@ -79,12 +78,7 @@ func _init() -> void:
 	header.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	header.custom_minimum_size = Vector2(WIDTH, 0.0)
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var cast = ScrapFrame.hand_plate(UiTokens.Hand.OLD_WORKS, HEADER_SERIAL)
-	cast.content_margin_left = UiTokens.GAP_L
-	cast.content_margin_right = UiTokens.GAP_L
-	cast.content_margin_top = UiTokens.GAP_S
-	cast.content_margin_bottom = UiTokens.GAP_L
-	header.add_theme_stylebox_override("panel", cast)
+	PageShell.dress_hand_panel(header, UiTokens.Hand.OLD_WORKS, UiTokens.GAP_XL, UiTokens.GAP_L)
 	add_child(header)
 
 	var hbox := VBoxContainer.new()
@@ -130,9 +124,7 @@ func _init() -> void:
 	plate.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	plate.custom_minimum_size = Vector2(WIDTH, 0.0)
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var body_box = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, HEADER_SERIAL + 3)
-	body_box.set_content_margin_all(UiTokens.GAP_M)
-	plate.add_theme_stylebox_override("panel", body_box)
+	PageShell.dress_hand_panel(plate, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_L)
 	add_child(plate)
 
 	_scroll = ScrollContainer.new()
@@ -343,17 +335,14 @@ func _build_pinned_strip() -> void:
 	_pinned_row.add_child(_clip_card("Shift clip", shift_pin, 12))
 
 
-func _clip_card(slot_name: String, order_id: String, serial: int) -> PanelContainer:
+func _clip_card(slot_name: String, order_id: String, _serial: int) -> PanelContainer:
 	var card := PanelContainer.new()
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var card_w := (WIDTH - UiTokens.GAP_M) * 0.5
 	card.custom_minimum_size = Vector2(card_w, 0.0)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var plate = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, serial)
-	plate.tape = 0.5
-	plate.border_color = Palette.AMBER if order_id != "" else UiTokens.LINE
-	plate.set_content_margin_all(UiTokens.GAP_S)
-	card.add_theme_stylebox_override("panel", plate)
+	PageShell.dress_hand_panel(card, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_L,
+		Color(1.18, 1.10, 0.94, 1.0) if order_id != "" else Color.WHITE)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", UiTokens.GAP_XS)
 	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -421,7 +410,7 @@ func _order_button(oid: String, pinned: bool, completed: bool, locked: bool) -> 
 	btn.add_theme_color_override("font_hover_color", UiTokens.TEXT)
 	btn.add_theme_color_override("font_focus_color", UiTokens.TEXT)
 	btn.add_theme_color_override("font_disabled_color", Palette.AMBER if completed else UiTokens.quiet())
-	PageShell.dress_hand_button(btn, UiTokens.Hand.KEEPER, oid.hash(), Palette.AMBER if pinned or completed else UiTokens.LINE)
+	PageShell.dress_hand_button(btn, UiTokens.Hand.KEEPER, oid.hash(), Palette.AMBER if pinned or completed else UiTokens.LINE, UiTokens.GAP_M)
 	btn.pressed.connect(func(): press_order(oid))
 	btn.focus_entered.connect(func():
 		if not _suppress_focus_audio:
@@ -453,10 +442,8 @@ func _license_card(maker: String) -> PanelContainer:
 	card.focus_mode = Control.FOCUS_ALL
 	card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	card.custom_minimum_size = Vector2(440.0, 0.0)
-	var plate = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, maker.hash())
-	plate.border_color = Palette.AMBER if tier >= 3 else (Palette.COPPER if tier >= 1 else UiTokens.LINE)
-	plate.set_content_margin_all(UiTokens.GAP_M)
-	card.add_theme_stylebox_override("panel", plate)
+	PageShell.dress_hand_panel(card, UiTokens.Hand.KEEPER, UiTokens.GAP_M, UiTokens.GAP_M,
+		Color(1.22, 1.12, 0.90, 1.0) if tier >= 3 else Color.WHITE)
 	PageShell.focus_ring_overlay(card)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", UiTokens.GAP_XS)
@@ -531,7 +518,7 @@ func _build_overrides_body() -> void:
 		btn.add_theme_color_override("font_hover_color", UiTokens.TEXT)
 		btn.add_theme_color_override("font_focus_color", UiTokens.TEXT)
 		btn.add_theme_color_override("font_disabled_color", works.quiet)
-		PageShell.dress_hand_button(btn, UiTokens.Hand.OLD_WORKS, OVERRIDE_SERIAL + cid.hash(), Palette.AMBER if on else works.edge)
+		PageShell.dress_hand_button(btn, UiTokens.Hand.OLD_WORKS, OVERRIDE_SERIAL + cid.hash(), Palette.AMBER if on else works.edge, UiTokens.GAP_M)
 		btn.pressed.connect(func(): press_override(cid))
 		btn.focus_entered.connect(func():
 			if not _suppress_focus_audio:

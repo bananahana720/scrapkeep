@@ -9,6 +9,7 @@ const Glyphs := preload("res://src/ui/glyphs.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
 
 
 signal closed
@@ -59,23 +60,36 @@ func setup(game_ref) -> void:
 	_column.add_theme_constant_override("separation", 12)
 	_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_column)
+	var plate := PanelContainer.new()
+	plate.name = "CompanionPlate"
+	plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	PageShell.dress_hand_panel(plate, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_L)
+	_column.add_child(plate)
+	var inner := VBoxContainer.new()
+	inner.alignment = BoxContainer.ALIGNMENT_CENTER
+	inner.add_theme_constant_override("separation", UiTokens.GAP_M)
+	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	plate.add_child(inner)
 	_marks = Marks.new(self)
-	_column.add_child(_marks)
+	inner.add_child(_marks)
 	_rows = VBoxContainer.new()
 	_rows.alignment = BoxContainer.ALIGNMENT_CENTER
 	_rows.add_theme_constant_override("separation", 8)
 	_rows.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_column.add_child(_rows)
+	inner.add_child(_rows)
 	_effect = UiDraw.label(UiTokens.BODY, Palette.SAND)
-	_column.add_child(_effect)
+	_effect.custom_minimum_size = Vector2(520.0, 0.0)
+	_effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	inner.add_child(_effect)
 	_line = UiDraw.label(UiTokens.BODY, Palette.AMBER)
-	_column.add_child(_line)
+	inner.add_child(_line)
 	_back = ChoiceButton.new("back", "key_esc", "Back")
 	_back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_back.custom_minimum_size.x = 260.0
 	_back.pressed.connect(close)
-	_column.add_child(_back)
+	inner.add_child(_back)
 
 
 func is_open() -> bool:
@@ -330,8 +344,10 @@ class Marks extends Control:
 		var y := size.y * 0.5
 		for icon in icons:
 			var at := Vector2(x, y)
+			draw_circle(at, RADIUS + 3.0, Color(Palette.COPPER, 0.35 if icon == "" else 0.72))
 			if icon == "":
-				draw_arc(at, RADIUS, 0.0, TAU, 40, Color(Palette.SAND, 0.35), 3.0, true)
+				draw_circle(at, RADIUS, Color(UiTokens.INK, 0.92))
+				draw_arc(at, RADIUS, 0.0, TAU, 40, Color(Palette.COPPER, 0.7), 2.5, true)
 			else:
 				draw_circle(at, RADIUS, Color(Palette.CHARCOAL.darkened(0.35), 0.96))
 				draw_arc(at, RADIUS, 0.0, TAU, 40, Palette.AMBER, 3.0, true)

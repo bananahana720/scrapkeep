@@ -9,6 +9,7 @@ const PickQuiet := preload("res://src/ui/pick_quiet.gd")
 const BuildReadout := preload("res://src/ui/build_readout.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Icons := preload("res://src/ui/icons.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
 
 
 signal chosen(index: int)
@@ -29,6 +30,7 @@ const TAKEN_TOAST := "%s taken"
 var depth := 0
 var _veil: ColorRect
 var _column: VBoxContainer
+var _banner: PanelContainer
 var _heading: Label
 var _held_line: Label
 var _hidden: Array = []
@@ -60,14 +62,25 @@ func _init() -> void:
 	_column.add_theme_constant_override("separation", 24)
 	_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_column)
+	_banner = PanelContainer.new()
+	_banner.name = "HeaderBanner"
+	_banner.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	PageShell.dress_hand_panel(_banner, UiTokens.Hand.KEEPER, UiTokens.GAP_XXL, UiTokens.GAP_M)
+	_column.add_child(_banner)
+	var banner_col := VBoxContainer.new()
+	banner_col.alignment = BoxContainer.ALIGNMENT_CENTER
+	banner_col.add_theme_constant_override("separation", UiTokens.GAP_XS)
+	banner_col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_banner.add_child(banner_col)
 	_heading = Label.new()
 	_heading.text = HEADING
 	_heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_heading.add_theme_font_override("font", UiFonts.bold())
 	_heading.add_theme_font_size_override("font_size", UiTokens.HEADING)
-	_heading.add_theme_color_override("font_color", Palette.SAND)
+	_heading.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
 	_heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_column.add_child(_heading)
+	banner_col.add_child(_heading)
 	_held_line = Label.new()
 	_held_line.text = HELD
 	_held_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -75,7 +88,7 @@ func _init() -> void:
 	_held_line.add_theme_font_size_override("font_size", UiTokens.BODY)
 	_held_line.add_theme_color_override("font_color", Palette.AMBER)
 	_held_line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_column.add_child(_held_line)
+	banner_col.add_child(_held_line)
 	_row = HBoxContainer.new()
 	_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_row.add_theme_constant_override("separation", int(CARD_GAP))
@@ -101,6 +114,7 @@ func _init() -> void:
 	_parts.visible = false
 	_foot.add_child(_parts)
 	_later = ChoiceButton.new("later", "key_esc", "Later")
+	_later.set_hand(UiTokens.Hand.ROGUE)
 	_later.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_later.pressed.connect(func(): later.emit())
 	_later.mouse_entered.connect(func():
@@ -320,8 +334,8 @@ func _play_in() -> void:
 	_veil.modulate.a = maxf(_veil.modulate.a, 0.0)
 	_tween = create_tween().set_parallel(true)
 	_tween.tween_property(_veil, "modulate:a", 1.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_heading.modulate.a = 0.0
-	_tween.tween_property(_heading, "modulate:a", 1.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_banner.modulate.a = 0.0
+	_tween.tween_property(_banner, "modulate:a", 1.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	_foot.modulate.a = 0.0
 	_tween.tween_property(_foot, "modulate:a", 1.0, FADE_IN).set_delay(STAGGER * 2.0)
 	var list := cards()
@@ -354,7 +368,7 @@ func _play_out(chosen_index: int) -> void:
 		else:
 			_tween.tween_property(card, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_tween.tween_property(_veil, "modulate:a", 0.0, FADE_OUT * 1.45).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	_tween.tween_property(_heading, "modulate:a", 0.0, FADE_OUT).set_ease(Tween.EASE_IN)
+	_tween.tween_property(_banner, "modulate:a", 0.0, FADE_OUT).set_ease(Tween.EASE_IN)
 	_tween.tween_property(_foot, "modulate:a", 0.0, FADE_OUT).set_ease(Tween.EASE_IN)
 	_tween.chain().tween_callback(func():
 		if generation == _generation and not _open:

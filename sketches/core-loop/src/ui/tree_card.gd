@@ -10,6 +10,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const WorldOneCards := preload("res://src/core/trees/world_one_cards.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
 
 
 const KEY_H := 28.0
@@ -36,6 +37,9 @@ var _was_focused := false
 var _stamp_t := 0.0
 var _serial := 0
 var _slot: StyleBox
+var _backing: PageShell.PlateBacking
+var _slot_plates := {}
+var _plinth_plates := {}
 
 
 static func snap_curve(x: float, reduced := false) -> float:
@@ -79,16 +83,19 @@ func _init(node_row := {}, key_id := "", class_color := Palette.SAND, node_depth
 	add_theme_stylebox_override("disabled", ClassCard.keeper_plate(Color(color, 0.3), _serial, 2))
 	_slot = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, _serial + 1)
 	_slot.border_width = 3.0
+	_slot.bg_color = Color(_slot.bg_color, 0.0)
+	_slot.fade = 0.0
 	var box := VBoxContainer.new()
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
-	box.offset_top = 24.0 + SLOT + 26.0
-	box.offset_left = 20.0
-	box.offset_right = -20.0
-	box.offset_bottom = -14.0
+	box.offset_top = 28.0 + SLOT + 24.0
+	box.offset_left = 22.0
+	box.offset_right = -22.0
+	box.offset_bottom = -58.0
 	box.alignment = BoxContainer.ALIGNMENT_BEGIN
-	box.add_theme_constant_override("separation", 4)
+	box.add_theme_constant_override("separation", UiTokens.GAP_S)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
+	_backing = PageShell.attach_plate_backing(self, UiTokens.Hand.KEEPER)
 	_name = _text(String(node.get("name", "")), UiTokens.LABEL, color)
 	box.add_child(_name)
 	_effect = _text(WorldOneCards.effect_line(node, world_one, shell), UiTokens.BODY, Palette.LEDGER_CREAM)
@@ -182,6 +189,10 @@ func _text(value: String, font_size: int, tint: Color) -> Label:
 
 func _process(delta: float) -> void:
 	var focused := (is_hovered() or has_focus()) and not disabled
+	var prev_lift := _lift
+	var prev_focus := _focus_t
+	var prev_stamp := _stamp_t
+	var prev_was := _was_focused
 	if UiTokens.reduced_motion:
 		_lift = 1.0 if focused else 0.0
 		_focus_t = 1.0 if focused else 0.0
@@ -196,35 +207,50 @@ func _process(delta: float) -> void:
 		if _taken and _stamp_t < 1.0:
 			_stamp_t = minf(_stamp_t + delta / STAMP_SNAP_S, 1.0)
 	_was_focused = focused
-	queue_redraw()
+	if not is_equal_approx(_lift, prev_lift) or not is_equal_approx(_focus_t, prev_focus) or not is_equal_approx(_stamp_t, prev_stamp) or _was_focused != prev_was:
+		if _backing != null:
+			_backing.sync()
+		queue_redraw()
 
 
 func _draw() -> void:
 	var rm := UiTokens.reduced_motion
 	var focused := (is_hovered() or has_focus()) and not disabled
 	var rim_pop := 0.0 if rm or not focused else (1.0 - _focus_t)
-	var accent := Palette.AMBER if _taken else color.lerp(Color.WHITE, 0.32 * rim_pop)
+	var accent := Palette.AMBER if _taken else (Palette.AMBER.lerp(color, 0.35) if focused else color).lerp(Color.WHITE, 0.25 * rim_pop)
 	var bar_alpha := 1.0 if _taken or not disabled else 0.35
-	draw_rect(Rect2(14.0, 6.0, size.x - 28.0, 4.0), Color(accent, bar_alpha))
-	var bright := UiTokens.TEXT if focused else Palette.SAND
-	Keycap.draw(self, Vector2(20.0 + Keycap.size_of(key, KEY_H).x * 0.5, 18.0 + KEY_H * 0.5), key, bright, KEY_H)
+	draw_rect(Rect2(18.0, 10.0, size.x - 36.0, 4.0), Color(accent, bar_alpha))
 	var lift_px := 0.0 if rm else 6.0 * snap_curve(_lift, false)
 	var slot_side := SLOT * focus_pop_scale()
-	var centre := Vector2(size.x * 0.5, 24.0 + SLOT * 0.5 - lift_px)
+	var centre := Vector2(size.x * 0.5, 28.0 + SLOT * 0.5 - lift_px)
 	var rect := Rect2(centre - Vector2(slot_side, slot_side) * 0.5, Vector2(slot_side, slot_side))
-	if focused:
-		draw_rect(rect.grow(3.0), Color(accent, 0.65), false, 2.5)
+	draw_line(Vector2(18.0, centre.y), Vector2(rect.position.x - 4.0, centre.y), Color(accent if focused or _taken else Palette.COPPER, 0.65), 2.5)
+	draw_line(Vector2(rect.end.x + 4.0, centre.y), Vector2(size.x - 18.0, centre.y), Color(accent if focused or _taken else Palette.COPPER, 0.65), 2.5)
+	var slot_key := "active" if focused or _taken else "normal"
+	if not _slot_plates.has(slot_key):
+		_slot_plates[slot_key] = PageShell.hand_nine_patch(UiTokens.Hand.KEEPER, UiTokens.GAP_XS, UiTokens.GAP_XS,
+			Color(1.22, 1.12, 0.94, 1.0) if slot_key == "active" else Color.WHITE)
+	PageShell.draw_plate_box(self, _slot_plates[slot_key], rect)
 	_slot.border_color = accent if _lift > 0.35 or _taken else Palette.SAND
-	draw_style_box(_slot, rect)
 	var icon_id := String(node.get("icon", ""))
-	var inset := rect.grow(-12.0)
+	var inset := rect.grow(-14.0)
 	draw_texture_rect(Icons.texture(icon_id), inset, false, Icons.tint(icon_id, color))
 	for i in depth:
 		var x := rect.position.x + rect.size.x * 0.5 + (float(i) - (depth - 1) * 0.5) * (NOTCH + 4.0)
 		draw_rect(Rect2(x - NOTCH * 0.5, rect.position.y - 5.0, NOTCH, 8.0), Palette.CHARCOAL)
 		draw_rect(Rect2(x - NOTCH * 0.5 + 1.5, rect.position.y - 3.5, NOTCH - 3.0, 5.0), color)
-	var rule_y := 24.0 + SLOT + 14.0
-	draw_line(Vector2(24.0, rule_y), Vector2(size.x - 24.0, rule_y), Color(accent if focused or _taken else Palette.SAND, 0.55 if focused or _taken else 0.25), 1.5)
+	var rule_y := 28.0 + SLOT + 14.0
+	draw_line(Vector2(24.0, rule_y), Vector2(size.x - 24.0, rule_y), Color(accent if focused or _taken else Palette.COPPER, 0.7 if focused or _taken else 0.4), 1.5)
+	var plinth := Rect2(Vector2(size.x * 0.5 - 58.0, size.y - 46.0), Vector2(116.0, 34.0))
+	var plinth_key := "active" if focused or _taken else "normal"
+	if not _plinth_plates.has(plinth_key):
+		_plinth_plates[plinth_key] = PageShell.button_nine_patch(UiTokens.Hand.KEEPER, plinth_key, UiTokens.GAP_S, UiTokens.GAP_S, UiTokens.GAP_XS, UiTokens.GAP_XS)
+	PageShell.draw_plate_box(self, _plinth_plates[plinth_key], plinth)
+	if focused or _taken:
+		draw_line(Vector2(plinth.position.x + 18.0, plinth.position.y + 3.0), Vector2(plinth.end.x - 18.0, plinth.position.y + 3.0), Color(Palette.AMBER, 0.85), 1.8)
+		draw_line(Vector2(plinth.position.x + 18.0, plinth.end.y - 3.0), Vector2(plinth.end.x - 18.0, plinth.end.y - 3.0), Color(Palette.AMBER, 0.85), 1.8)
+	var bright := UiTokens.TEXT if focused else Palette.SAND
+	Keycap.draw(self, plinth.get_center(), key, bright, KEY_H - 4.0)
 	if _taken:
 		var badge := Vector2(size.x - 28.0, 30.0)
 		var sc := 1.0 if rm else lerpf(1.24, 1.0, snap_curve(_stamp_t, false))

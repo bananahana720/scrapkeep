@@ -15,6 +15,7 @@ const CosmeticPresentation := preload("res://src/presentation/cosmetic_presentat
 const ClassPreview := preload("res://src/ui/class_preview.gd")
 const WorldGrade := preload("res://src/presentation/world_grade.gd")
 const CampCraftMeshes := preload("res://src/presentation/craft/camp_craft_meshes.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
 
 
 signal back_requested
@@ -32,10 +33,11 @@ const HEFT_WORDS := ["I", "II", "III", "IV", "V"]
 
 const PREVIEW_SHARE := 0.55
 const MARGIN := 24.0
-const HEADER_H := 56.0
-const CARD := 132.0
+const HEADER_H := 72.0
+const CARD := 156.0
+const CARD_H := 134.0
 const CARD_GAP := 8.0
-const ROW_H := 36.0
+const ROW_H := 38.0
 const GROUP_H := 20.0
 const PORTRAIT := 48.0
 const HEFT_H := 64.0
@@ -122,19 +124,12 @@ class Card:
 		words = card_words
 		accessibility_name = card_words
 		focus_mode = Control.FOCUS_NONE
-		custom_minimum_size = Vector2(132.0, 132.0)
+		custom_minimum_size = Vector2(156.0, 134.0)
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-		pivot_offset = Vector2(66.0, 66.0)
-		var plate := StyleBoxFlat.new()
-		plate.bg_color = Color(UiTokens.INK, UiTokens.PLATE_ALPHA)
-		plate.border_color = UiTokens.LINE
-		plate.set_border_width_all(UiTokens.EDGE)
-		plate.set_corner_radius_all(UiTokens.RADIUS)
-		add_theme_stylebox_override("normal", plate)
-		var lit := plate.duplicate() as StyleBoxFlat
-		lit.border_color = Palette.SAND
-		add_theme_stylebox_override("hover", lit)
-		add_theme_stylebox_override("pressed", lit)
+		pivot_offset = Vector2(78.0, 67.0)
+		add_theme_stylebox_override("normal", PageShell.button_nine_patch(UiTokens.Hand.KEEPER, "active" if card_state == "worn" else "normal", UiTokens.GAP_S, UiTokens.GAP_S, UiTokens.GAP_S, UiTokens.GAP_S))
+		add_theme_stylebox_override("hover", PageShell.button_nine_patch(UiTokens.Hand.KEEPER, "hover", UiTokens.GAP_S, UiTokens.GAP_S, UiTokens.GAP_S, UiTokens.GAP_S))
+		add_theme_stylebox_override("pressed", PageShell.button_nine_patch(UiTokens.Hand.KEEPER, "pressed", UiTokens.GAP_S, UiTokens.GAP_S, UiTokens.GAP_S, UiTokens.GAP_S))
 		add_theme_stylebox_override("focus", StyleBoxEmpty.new())
 
 	func caption() -> String:
@@ -142,7 +137,7 @@ class Card:
 
 	func _draw() -> void:
 		var s := size
-		var swatch := Rect2(Vector2(14.0, 12.0), Vector2(s.x - 28.0, s.y - 52.0))
+		var swatch := Rect2(Vector2(18.0, 16.0), Vector2(s.x - 36.0, s.y - 54.0))
 		var fill := tint
 		if state in ["locked", "hidden"]:
 			fill = Color.from_hsv(tint.h, tint.s, tint.v * 0.35)
@@ -155,13 +150,13 @@ class Card:
 			draw_rect(Rect2(c + Vector2(-10.0, -2.0), Vector2(20.0, 16.0)), Palette.SAND)
 			draw_arc(c + Vector2(0.0, -2.0), 7.0, PI, TAU, 10, Palette.SAND, 3.0)
 		if state == "worn":
-			draw_rect(Rect2(Vector2(3.0, 3.0), s - Vector2(6.0, 6.0)), Palette.COPPER, false, 4.0)
-			var c := Vector2(s.x - 24.0, 26.0)
-			draw_circle(c, 11.0, Palette.COPPER)
-			draw_polyline(PackedVector2Array([c + Vector2(-5.0, 0.0), c + Vector2(-1.0, 4.0), c + Vector2(5.0, -4.0)]), Palette.CHARCOAL, 2.5)
+			draw_rect(swatch.grow(-1.5), Palette.AMBER, false, 3.0)
+			var c := Vector2(s.x - 34.0, 31.0)
+			draw_circle(c, 9.0, Palette.COPPER)
+			draw_polyline(PackedVector2Array([c + Vector2(-4.0, 0.0), c + Vector2(-1.0, 3.0), c + Vector2(4.0, -3.5)]), Palette.CHARCOAL, 2.4)
 		elif state == "new":
-			draw_circle(Vector2(s.x - 16.0, 16.0), 7.0, Palette.ARC)
-		draw_string(font, Vector2(10.0, s.y - 14.0), caption(), HORIZONTAL_ALIGNMENT_CENTER, s.x - 20.0, UiTokens.CAPTION, Palette.SAND if state != "locked" else UiTokens.quiet())
+			draw_circle(Vector2(s.x - 25.0, 23.0), 6.5, Palette.ARC)
+		draw_string(font, Vector2(16.0, s.y - 16.0), caption(), HORIZONTAL_ALIGNMENT_CENTER, s.x - 32.0, UiTokens.CAPTION, Palette.SAND if state != "locked" else UiTokens.quiet())
 
 
 func _init() -> void:
@@ -192,6 +187,7 @@ func _init() -> void:
 		pip.toggle_mode = true
 		pip.custom_minimum_size = Vector2(UiTokens.TARGET, UiTokens.TARGET)
 		pip.add_theme_font_override("font", UiFonts.bold())
+		PageShell.dress_hand_button(pip, UiTokens.Hand.KEEPER, 30 + i, Palette.COPPER, UiTokens.GAP_XS)
 		pip.mouse_entered.connect(_hover_heft.bind(i + 1))
 		pip.mouse_exited.connect(_hover_heft.bind(0))
 		pip.pressed.connect(pin_heft.bind(i + 1))
@@ -218,6 +214,8 @@ func _init() -> void:
 		portrait.accessibility_name = String(def.display_name)
 		portrait.focus_mode = Control.FOCUS_NONE
 		portrait.custom_minimum_size = Vector2(PORTRAIT, PORTRAIT)
+		portrait.add_theme_font_override("font", UiFonts.bold())
+		portrait.add_theme_font_size_override("font_size", UiTokens.LABEL)
 		portrait.mouse_entered.connect(_hover_portrait.bind(def.id))
 		portrait.mouse_exited.connect(_hover_clear)
 		portrait.pressed.connect(pick_pilot.bind(def.id))
@@ -312,11 +310,7 @@ func _slot_row() -> Button:
 	row.add_theme_color_override("font_color", Palette.SAND)
 	row.add_theme_color_override("font_hover_color", UiTokens.TEXT)
 	row.add_theme_color_override("font_focus_color", UiTokens.TEXT)
-	for pair in [["normal", UiTokens.LINE, 2, true], ["hover", Palette.SAND, 2, true], ["pressed", Palette.AMBER, 3, true], ["focus", Palette.SAND, 4, false]]:
-		var box: StyleBoxFlat = ChoiceButton.plate(pair[1], pair[2], 14.0, pair[3])
-		box.content_margin_top = 4.0
-		box.content_margin_bottom = 4.0
-		row.add_theme_stylebox_override(pair[0], box)
+	PageShell.dress_hand_button(row, UiTokens.Hand.KEEPER, 17, Palette.COPPER, UiTokens.GAP_XS)
 	return row
 
 
@@ -338,6 +332,7 @@ func _build_preview() -> void:
 	_container.stretch = true
 	_container.mouse_filter = Control.MOUSE_FILTER_STOP
 	_container.gui_input.connect(_preview_input)
+	PageShell.attach_plate_backing(_container, UiTokens.Hand.KEEPER, 0.0, Vector2(6.0, 6.0))
 	add_child(_container)
 	_viewport = SubViewport.new()
 	_viewport.own_world_3d = true
@@ -472,7 +467,9 @@ func pin_heft(n: int) -> void:
 	_stop_intro()
 	heft_pinned = clampi(n, 1, 5)
 	for i in _pips.size():
-		_pips[i].button_pressed = i + 1 == heft_pinned
+		var active := i + 1 == heft_pinned
+		_pips[i].button_pressed = active
+		PageShell.dress_hand_button(_pips[i], UiTokens.Hand.KEEPER, 30 + i, Palette.AMBER if active else Palette.COPPER, UiTokens.GAP_XS)
 	if not _rec.is_empty():
 		_painter.set_heft_class(_rec, heft_pinned, not reduced_motion)
 
@@ -636,9 +633,22 @@ func refresh() -> void:
 		var open_pilot: bool = def.id in _pilots
 		portrait.text = def.display_name.substr(0, 1) if open_pilot else "?"
 		var ring: Color = ClassDef.screen_color(def.color) if open_pilot else Palette.CABLE
-		portrait.add_theme_stylebox_override("normal", _round(ring, def.id == pilot))
-		portrait.add_theme_stylebox_override("hover", _round(ring.lightened(0.2), def.id == pilot))
-		portrait.add_theme_stylebox_override("pressed", _round(ring, true))
+		var dark_ink := Palette.CHARCOAL.darkened(0.65)
+		var light_ink := UiTokens.TEXT
+		var c_dark := UiTokens.contrast(dark_ink, ring)
+		var c_light := UiTokens.contrast(light_ink, ring)
+		var disc := ring
+		if maxf(c_dark, c_light) < 4.6:
+			disc = ring.lightened(0.18) if c_dark >= c_light else ring.darkened(0.22)
+			c_dark = UiTokens.contrast(dark_ink, disc)
+			c_light = UiTokens.contrast(light_ink, disc)
+		var ink := dark_ink if c_dark >= c_light else light_ink
+		portrait.add_theme_color_override("font_color", ink)
+		portrait.add_theme_color_override("font_hover_color", ink)
+		portrait.add_theme_color_override("font_pressed_color", ink)
+		portrait.add_theme_stylebox_override("normal", _round(disc, def.id == pilot))
+		portrait.add_theme_stylebox_override("hover", _round(disc.lightened(0.12), def.id == pilot))
+		portrait.add_theme_stylebox_override("pressed", _round(disc, true))
 	if not slot_shown(slot):
 		slot = "paint"
 	_build_cards()
@@ -657,7 +667,7 @@ func _round(fill: Color, ring: bool) -> StyleBoxFlat:
 
 func _draw_row_dot(row: Button, id: String) -> void:
 	if slot_has_new(id):
-		row.draw_circle(Vector2(row.size.x - 14.0, row.size.y * 0.5), 5.0, Palette.ARC)
+		row.draw_circle(Vector2(row.size.x - 28.0, row.size.y * 0.5), 5.0, Palette.ARC)
 
 
 func _build_cards() -> void:
@@ -902,7 +912,8 @@ func layout(screen: Vector2) -> void:
 	_backdrop.size = screen
 	_title.position = Vector2(MARGIN, 0.0)
 	_title.size = Vector2(screen.x * 0.5, HEADER_H)
-	back.size = Vector2(160.0, 44.0)
+	back.custom_minimum_size = Vector2(160.0, UiTokens.TARGET)
+	back.size = Vector2(160.0, UiTokens.TARGET)
 	back.position = Vector2(screen.x - MARGIN - back.size.x, (HEADER_H - back.size.y) * 0.5)
 	var left_w := screen.x * PREVIEW_SHARE - MARGIN * 1.5
 	_container.position = Vector2(MARGIN, HEADER_H)
@@ -911,14 +922,14 @@ func layout(screen: Vector2) -> void:
 	_heft_strip.size = Vector2(left_w, HEFT_H)
 	var right_x := screen.x * PREVIEW_SHARE + MARGIN * 0.5
 	var right_w := screen.x - right_x - MARGIN
-	_column.position = Vector2(right_x, HEADER_H)
-	_column.size = Vector2(right_w, screen.y - HEADER_H - MARGIN)
 	var fit := int((right_w + CARD_GAP) / (CARD + CARD_GAP))
 	_grid.columns = clampi(mini(fit, 4 if screen.x >= 1600.0 else 3), 1, 4)
 	var pilot_w: float = rows["pilot"].custom_minimum_size.x
 	var portrait_w: float = (right_w - pilot_w - 6.0 * 6.0) / 6.0
 	for portrait in _portraits.values():
 		portrait.custom_minimum_size = Vector2(minf(PORTRAIT, portrait_w), PORTRAIT)
+	_column.position = Vector2(right_x, HEADER_H)
+	_column.size = Vector2(right_w, screen.y - HEADER_H - MARGIN)
 
 
 func _on_resize() -> void:

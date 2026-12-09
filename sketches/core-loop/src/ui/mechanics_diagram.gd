@@ -1,11 +1,13 @@
 extends Control
 
 const Palette := preload("res://src/core/palette.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
 
 const CAPTIONS := {
 	"breach": "Slam the Dig's cracked plates.",
@@ -23,6 +25,7 @@ const PICTURE_SIZE := Vector2(410.0, 158.0)
 const CAST_TIMES := "0.3-0.5 s"
 
 var mechanic := ""
+var _plate_box: StyleBoxTexture
 
 
 func _init(id: String = "breach") -> void:
@@ -33,7 +36,9 @@ func _init(id: String = "breach") -> void:
 
 
 func _draw() -> void:
-	draw_style_box(ScrapFrame.plate(Color(Palette.VERDIGRIS, 0.7), mechanic.hash(), Color(Palette.CHARCOAL, 0.94), 2), Rect2(Vector2.ZERO, size))
+	if _plate_box == null:
+		_plate_box = PageShell.hand_nine_patch(UiTokens.Hand.KEEPER, UiTokens.GAP_S, UiTokens.GAP_S)
+	draw_style_box(_plate_box, Rect2(Vector2.ZERO, size))
 	draw_set_transform(Vector2.ZERO, 0.0, size / PICTURE_SIZE)
 	match mechanic:
 		"breach":
