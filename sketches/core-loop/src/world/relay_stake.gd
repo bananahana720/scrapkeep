@@ -16,10 +16,45 @@ const RING_LIT := 3.0
 var relay
 var _coil_mat: StandardMaterial3D
 var _ring_mats: Array[StandardMaterial3D] = []
+var _dressed_mats := {}
 var _needle: Node3D
 var _beacon_rotor: Node3D
 var _beacon_mat: StandardMaterial3D
 var _clock := 0.0
+
+
+static func _painted_solid(color: Color, emit := 0.0, tile_m := 1.4) -> StandardMaterial3D:
+	var mat := Palette.solid(color, emit)
+	mat.albedo_texture = Palette.painted_texture()
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE / tile_m
+	return mat
+
+
+func _dress_model_materials(model: Node3D, skip_nodes: Array) -> void:
+	for node in model.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		if mi == null or mi.mesh == null or mi in skip_nodes:
+			continue
+		for s in mi.mesh.get_surface_count():
+			var active := mi.get_active_material(s)
+			if not (active is StandardMaterial3D):
+				continue
+			var std := active as StandardMaterial3D
+			var has_vc := (mi.mesh is ArrayMesh) and ((mi.mesh as ArrayMesh).surface_get_format(s) & Mesh.ARRAY_FORMAT_COLOR) != 0
+			if std.albedo_texture != null and (not has_vc or std.vertex_color_use_as_albedo):
+				continue
+			var key := [std.get_instance_id(), has_vc]
+			if not _dressed_mats.has(key) or not is_instance_valid(_dressed_mats[key]):
+				var copy := std.duplicate() as StandardMaterial3D
+				if has_vc:
+					copy.vertex_color_use_as_albedo = true
+				if copy.albedo_texture == null:
+					copy.albedo_texture = Palette.painted_texture()
+					copy.uv1_triplanar = true
+					copy.uv1_scale = Vector3.ONE / 1.4
+				_dressed_mats[key] = copy
+			mi.set_surface_override_material(s, _dressed_mats[key])
 
 
 func _init() -> void:
@@ -37,12 +72,13 @@ func build() -> void:
 		_needle = model.find_child("StakeNeedle", true, false) as Node3D
 		if glow != null and _needle != null and not rings.has(null):
 			add_child(model)
+			_dress_model_materials(model, rings + [glow])
 			for ring in rings:
-				var mat := Palette.solid(Palette.ARC, RING_LIT)
+				var mat := _painted_solid(Palette.ARC, RING_LIT)
 				mat.albedo_color = Palette.ARC.darkened(0.6)
 				ring.material_override = mat
 				_ring_mats.append(mat)
-			_coil_mat = Palette.solid(Palette.ARC, 0.3)
+			_coil_mat = _painted_solid(Palette.ARC, 0.3)
 			glow.material_override = _coil_mat
 			_attach_beacon_collar(MAST_HEIGHT - 1.2)
 			_show_stakes(0)
@@ -77,7 +113,7 @@ func build() -> void:
 		torus.inner_radius = 0.85
 		torus.outer_radius = 1.25
 		ring_node.mesh = torus
-		var rmat := Palette.solid(Palette.ARC, RING_LIT)
+		var rmat := _painted_solid(Palette.ARC, RING_LIT)
 		rmat.albedo_color = Palette.ARC.darkened(0.6)
 		ring_node.material_override = rmat
 		ring_node.position = Vector3.UP * (3.2 + float(i) * 2.4)
@@ -93,7 +129,7 @@ func build() -> void:
 	sphere.radius = COIL_RADIUS
 	sphere.height = COIL_RADIUS * 2.0
 	coil.mesh = sphere
-	_coil_mat = Palette.solid(Palette.ARC, 0.3)
+	_coil_mat = _painted_solid(Palette.ARC, 0.3)
 	coil.material_override = _coil_mat
 	coil.position = Vector3.UP * (MAST_HEIGHT + 1.0)
 	add_child(coil)
@@ -106,7 +142,7 @@ func _attach_beacon_collar(height_y: float) -> void:
 	_beacon_rotor.name = "RelayBeaconRotor"
 	_beacon_rotor.position = Vector3.UP * height_y
 	add_child(_beacon_rotor)
-	_beacon_mat = Palette.solid(Palette.ARC, 1.0)
+	_beacon_mat = _painted_solid(Palette.ARC, 1.0)
 	var collar := MeshInstance3D.new()
 	collar.mesh = PropMeshes.relay_beacon_collar()
 	collar.material_override = _beacon_mat

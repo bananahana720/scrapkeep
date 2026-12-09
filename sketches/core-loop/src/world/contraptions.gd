@@ -83,10 +83,26 @@ const LANDMARK_MODELS := {
 }
 
 static var _landmark_scenes := {}
+static var _landmark_mats := {}
 
 
 static func reset_for_tests() -> void:
 	_landmark_scenes.clear()
+	_landmark_mats.clear()
+
+
+static func _styled_solid(color: Color, emit := 0.0) -> StandardMaterial3D:
+	var mat := Palette.solid(color, emit)
+	mat.vertex_color_use_as_albedo = true
+	return mat
+
+
+static func _painted_unshaded(color: Color, tile_m := 1.6) -> StandardMaterial3D:
+	var mat := Palette.unshaded(color)
+	mat.albedo_texture = Palette.painted_texture()
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE / tile_m
+	return mat
 
 
 static func instantiate_landmark(landmark_id: String) -> Node3D:
@@ -99,14 +115,27 @@ static func instantiate_landmark(landmark_id: String) -> Node3D:
 	if packed == null:
 		return null
 	var inst := packed.instantiate() as Node3D
-	for mi in inst.find_children("*", "MeshInstance3D", true, false):
-		var m := (mi as MeshInstance3D).mesh
-		if m != null and m.get_surface_count() > 0:
-			var mat0 := m.surface_get_material(0) as StandardMaterial3D
-			if mat0 != null:
-				mat0.vertex_color_use_as_albedo = true
-				mat0.metallic = 0.42
-				mat0.roughness = 0.44
+	for node in inst.find_children("*", "MeshInstance3D", true, false):
+		var mi := node as MeshInstance3D
+		var m := mi.mesh
+		if m == null:
+			continue
+		for s in m.get_surface_count():
+			var mat_s := m.surface_get_material(s) as StandardMaterial3D
+			if mat_s == null:
+				continue
+			var key := mat_s.get_instance_id()
+			if not _landmark_mats.has(key) or not is_instance_valid(_landmark_mats[key]):
+				var copy := mat_s.duplicate() as StandardMaterial3D
+				copy.vertex_color_use_as_albedo = true
+				copy.metallic = 0.42
+				copy.roughness = 0.44
+				if copy.albedo_texture == null:
+					copy.albedo_texture = Palette.painted_texture()
+					copy.uv1_triplanar = true
+					copy.uv1_scale = Vector3.ONE / 1.8
+				_landmark_mats[key] = copy
+			mi.set_surface_override_material(s, _landmark_mats[key])
 	return inst
 const CABLE_REST := 1.0
 const PUFF_SECONDS := 0.7
@@ -202,13 +231,13 @@ func begin(map_ref, ground_ref: Callable, cruise_speed: float, g: float) -> void
 	cruise = cruise_speed
 	gravity = g
 	name = "Contraptions"
-	_gauge_mat = Palette.solid(Palette.SAND)
-	_needle_mat = Palette.solid(Palette.CHARCOAL)
-	_rust_mat = Palette.solid(Palette.RUST)
-	_copper_mat = Palette.solid(Palette.COPPER)
-	_ring_mat = Palette.solid(Palette.AMBER, 0.8)
-	_hook_mat = Palette.solid(Palette.AMBER, 1.2)
-	_steam_mat = Palette.unshaded(Color(Palette.SAND, 0.55))
+	_gauge_mat = _styled_solid(Palette.SAND)
+	_needle_mat = _styled_solid(Palette.CHARCOAL)
+	_rust_mat = _styled_solid(Palette.RUST)
+	_copper_mat = _styled_solid(Palette.COPPER)
+	_ring_mat = _styled_solid(Palette.AMBER, 0.8)
+	_hook_mat = _styled_solid(Palette.AMBER, 1.2)
+	_steam_mat = _painted_unshaded(Color(Palette.SAND, 0.55), 2.0)
 	_unbuilt = map.contraptions.duplicate()
 
 
@@ -590,6 +619,9 @@ func _glaze_sheen(strips: Array) -> void:
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true
+	mat.albedo_texture = Palette.painted_texture()
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE / 3.2
 	mat.roughness = 0.25
 	mat.metallic_specular = 0.6
 	var st := SurfaceTool.new()
@@ -921,15 +953,15 @@ func _drum_view(r: float, top: float, length: float) -> Node3D:
 	charcoal.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var y := top
 	var bottom := top - length
-	_lathe(charcoal, [Vector2(r, y), Vector2(r, y - LIFT_BAND * 2.0)])
+	_lathe(charcoal, [Vector2(r, y), Vector2(r, y - LIFT_BAND * 2.0)], bottom, top)
 	y -= LIFT_BAND * 2.0
 	while y > bottom:
 		var y1 := maxf(y - (LIFT_BAND_EVERY - LIFT_BAND), bottom)
-		_lathe(copper, [Vector2(r, y), Vector2(r, y1)])
+		_lathe(copper, [Vector2(r, y), Vector2(r, y1)], bottom, top)
 		y = y1
 		if y > bottom:
 			y1 = maxf(y - LIFT_BAND, bottom)
-			_lathe(charcoal, [Vector2(r, y), Vector2(r, y1)])
+			_lathe(charcoal, [Vector2(r, y), Vector2(r, y1)], bottom, top)
 			y = y1
 	var view := Node3D.new()
 	view.name = "DrumView"
@@ -943,7 +975,8 @@ func _drum_view(r: float, top: float, length: float) -> Node3D:
 	return view
 
 
-static func _lathe(st: SurfaceTool, outline: Array) -> void:
+static func _lathe(st: SurfaceTool, outline: Array, shade_bottom := INF, shade_top := INF) -> void:
+	var shaded := is_finite(shade_bottom) and is_finite(shade_top) and shade_top > shade_bottom + 0.001
 	for i in outline.size() - 1:
 		var p0: Vector2 = outline[i]
 		var p1: Vector2 = outline[i + 1]
@@ -951,6 +984,11 @@ static func _lathe(st: SurfaceTool, outline: Array) -> void:
 		if tangent.length() < 0.0001:
 			continue
 		var n := Vector2(-tangent.y, tangent.x).normalized()
+		var v0 := lerpf(0.76, 1.06, clampf((p0.y - shade_bottom) / (shade_top - shade_bottom), 0.0, 1.0)) if shaded else 1.0
+		var v1 := lerpf(0.76, 1.06, clampf((p1.y - shade_bottom) / (shade_top - shade_bottom), 0.0, 1.0)) if shaded else 1.0
+		var c0 := Color(v0, v0, v0, 1.0)
+		var c1 := Color(v1, v1, v1, 1.0)
+		var cols := [c0, c0, c1, c1]
 		for k in LIFT_SIDES:
 			var a0 := TAU * float(k) / float(LIFT_SIDES)
 			var a1 := TAU * float(k + 1) / float(LIFT_SIDES)
@@ -959,6 +997,8 @@ static func _lathe(st: SurfaceTool, outline: Array) -> void:
 			var normals := [Vector3(n.x * cos(a0), n.y, n.x * sin(a0)), Vector3(n.x * cos(a1), n.y, n.x * sin(a1)),
 				Vector3(n.x * cos(a1), n.y, n.x * sin(a1)), Vector3(n.x * cos(a0), n.y, n.x * sin(a0))]
 			for j: int in [0, 2, 1, 0, 3, 2]:
+				if shaded:
+					st.set_color(cols[j])
 				st.set_normal(normals[j])
 				st.add_vertex(quad[j])
 
@@ -1152,12 +1192,12 @@ func _build_valve(spec: Dictionary) -> Dictionary:
 		var vfoot: Vector3 = ground.call(vat.x, vat.y, 0.0)
 		plume = MeshInstance3D.new()
 		plume.mesh = PropMeshes.fluted_plume_column(1.4, 3.0, 18.0)
-		plume.material_override = Palette.unshaded(Color(Palette.ANCIENT, 0.35))
+		plume.material_override = _painted_unshaded(Color(Palette.ANCIENT, 0.35), 2.4)
 		plume.position = vfoot + Vector3.UP * 9.0
 		plume.visible = false
 		add_child(plume)
 		_dashed_ring(vfoot + Vector3.UP * 0.1, vent["radius"])
-	var beacon_mat := Palette.unshaded(Palette.AMBER)
+	var beacon_mat := _painted_unshaded(Palette.AMBER, 0.8)
 	var lamp := MeshInstance3D.new()
 	lamp.name = String(spec["id"]) + "_beacon"
 	lamp.mesh = PropMeshes.beacon_cap_dome(0.26, 0.22, 0.34)
@@ -1721,7 +1761,7 @@ func _build_thermal(spec: Dictionary) -> Dictionary:
 	var base: Vector3 = ground.call(at.x, at.y, 0.0)
 	var column := MeshInstance3D.new()
 	column.mesh = PropMeshes.fluted_plume_column(float(spec["radius"]) * 0.5, float(spec["radius"]) * 1.3, float(spec["height"]))
-	column.material_override = Palette.unshaded(Color(Palette.SAND, 0.12))
+	column.material_override = _painted_unshaded(Color(Palette.SAND, 0.12), 2.8)
 	column.position = base + Vector3.UP * float(spec["height"]) * 0.5
 	add_child(column)
 	var grate := MeshInstance3D.new()
@@ -1779,7 +1819,7 @@ func _dial(at: Vector3, spec := {}) -> MeshInstance3D:
 
 
 func _attach_dial_beacon(needle: MeshInstance3D, at: Vector3) -> void:
-	var bmat := Palette.unshaded(Palette.AMBER)
+	var bmat := _painted_unshaded(Palette.AMBER, 0.8)
 	var lamp := MeshInstance3D.new()
 	lamp.name = "DialStateBeacon"
 	lamp.mesh = PropMeshes.beacon_cap_dome(0.22, 0.18, 0.28)

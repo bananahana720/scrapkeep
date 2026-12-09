@@ -814,10 +814,9 @@ func _make_material() -> void:
 	_material = Kit.material()
 	Palette.surface_grain(_material)
 	var plate := Palette.look_texture("rusted-salvaged-plate-worn", true)
-	if plate != null:
-		_material.albedo_texture = plate
-		_material.uv1_triplanar = true
-		_material.uv1_scale = Vector3.ONE / 2.8
+	_material.albedo_texture = plate if plate != null else Palette.painted_texture()
+	_material.uv1_triplanar = true
+	_material.uv1_scale = Vector3.ONE / (2.8 if plate != null else 1.8)
 
 
 func _make_mesh(p: Piece) -> void:

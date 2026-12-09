@@ -1,0 +1,194 @@
+{
+  "note": "PR-06 (Wave 1) rebuilt all 6 kinetic park contraptions (19 GLBs including trebuchet_arm and LOD detail shells) and all 4 risk-site interactables (ambush_altar, bet_crate, cracked_cache, reward_gate) in place against approved PR-01C 4-angle Nano Banana 3 turnarounds; all 23 paths are already registered in assets/registry.json, so assets is intentionally empty to keep fold_registry.py duplicate-free.",
+  "rebuilt_in_place": [
+    {
+      "path": "res://assets/models/park/contraptions/barge.glb",
+      "tris": 7372,
+      "verts": 4871,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C contraption_barge_ref.png"
+    },
+    {
+      "path": "res://assets/models/park/contraptions/barge_detail1.glb",
+      "tris": 2160,
+      "verts": 3888,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C contraption_barge_ref.png"
+    },
+    {
+      "path": "res://assets/models/park/contraptions/barge_detail2.glb",
+      "tris": 928,
+      "verts": 1782,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C contraption_barge_ref.png"
+    },
+    {
+      "path": "res://assets/models/park/contraptions/cannon.glb",
+      "tris": 6400,
+      "verts": 4212,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C contraption_cannon_ref.png"
+    },
+    {
+      "path": "res://assets/models/park/contraptions/cannon_detail1.glb",
+      "tris": 1560,
+      "verts": 2808,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C contraption_cannon_ref.png"
+    },
+    {
+      "path": "res://assets/models/park/contraptions/cannon_detail2.glb",
+      "tris": 420,
+      "verts": 632,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C contraption_cannon_ref.png"
+    },
+    {
+      "path": "res://assets/models/park/contraptions/gauge.glb",
+      "tris": 3872,
+      "verts": 3609,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C contraption_gauge_ref.png"
+    },
+    {
+      "path": "res://assets/models/park/contraptions/gauge_detail1.glb",
+      "tris": 704,
+      "verts": 1272,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C contraption_gauge_ref.png"
+    },
+    {
+      "path": "res://assets/models/park/contraptions/gauge_detail2.glb",
+      "tris": 260,
+      "verts": 504,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C contraption_gauge_ref.png"
+    },
+    {
+      "path": "res://assets/models/park/contraptions/geyser_vent.glb",
+      "tris": 3940,
+      "verts": 3184,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C contraption_geyser_vent_ref.png"
+    },
+    {
+      "path": "res://assets/models/park/contraptions/geyser_vent_detail1.glb",
+      "tris": 1080,
+      "verts": 1944,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C contraption_geyser_vent_ref.png"
+    },
+    {
+      "path": "res://assets/models/park/contraptions/geyser_vent_detail2.glb",
+      "tris": 336,
+      "verts": 630,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C contraption_geyser_vent_ref.png"
+    },
+    {
+      "path": "res://assets/models/park/contraptions/lift_platform.glb",
+      "tris": 3848,
+      "verts": 3100,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C contraption_lift_platform_ref.png"
+    },
+    {
+      "path": "res://assets/models/park/contraptions/lift_platform_detail1.glb",
+      "tris": 1600,
+      "verts": 2880,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C contraption_lift_platform_ref.png"
+    },
+    {
+      "path": "res://assets/models/park/contraptions/lift_platform_detail2.glb",
+      "tris": 960,
+      "verts": 1768,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C contraption_lift_platform_ref.png"
+    },
+    {
+      "path": "res://assets/models/park/contraptions/trebuchet.glb",
+      "tris": 3552,
+      "verts": 2286,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C contraption_trebuchet_ref.png"
+    },
+    {
+      "path": "res://assets/models/park/contraptions/trebuchet_arm.glb",
+      "tris": 2016,
+      "verts": 1478,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C contraption_trebuchet_ref.png"
+    },
+    {
+      "path": "res://assets/models/park/contraptions/trebuchet_detail1.glb",
+      "tris": 1120,
+      "verts": 2016,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C contraption_trebuchet_ref.png"
+    },
+    {
+      "path": "res://assets/models/park/contraptions/trebuchet_detail2.glb",
+      "tris": 368,
+      "verts": 720,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C contraption_trebuchet_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/ambush_altar.glb",
+      "tris": 980,
+      "verts": 1600,
+      "draws": 4,
+      "manifold": 1.0,
+      "palette": "NB3 weathered pale sandstone shaft, dark-iron crown with muted amber-ochre chevrons (zero HAZARD red stripes), copper collars & gussets, mint neck collar",
+      "reference": "NB3 PR-01C interactable_ambush_altar_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/bet_crate.glb",
+      "tris": 1088,
+      "verts": 1762,
+      "draws": 3,
+      "manifold": 1.0,
+      "palette": "NB3 ochre-tan armored crate with muted amber-ochre waist belt (zero HAZARD red stripes), copper 3-leg tripod, 8-wedge radial dial with riveted dark-iron rear backing",
+      "reference": "NB3 PR-01C interactable_bet_crate_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/cracked_cache.glb",
+      "tris": 820,
+      "verts": 1444,
+      "draws": 6,
+      "manifold": 1.0,
+      "palette": "NB3 weathered sandstone-concrete stone vault with aligned copper straps, L-iron corner guards, 4 rear barrel hinges, and narrow glowing amber-gold front fissures",
+      "reference": "NB3 PR-01C interactable_cracked_cache_ref.png"
+    },
+    {
+      "path": "res://assets/models/reward_gate.glb",
+      "tris": 4324,
+      "verts": 5093,
+      "draws": 20,
+      "manifold": 1.0,
+      "palette": "NB3 dark-iron gantry channels, Southwest tri-tone cream/petrol/muted-oxide leg armor (zero HAZARD red), copper overhead bar, sculpted 3D crown & lintel pendant with mint diamond cores",
+      "reference": "NB3 PR-01C interactable_reward_gate_ref.png"
+    }
+  ],
+  "assets": []
+}
