@@ -96,7 +96,7 @@ static func warm_views() -> Array[Node3D]:
 		_arc_zone_mat = Palette.unshaded(Color(Palette.ARC.r, Palette.ARC.g, Palette.ARC.b, 0.55))
 		_arc_zone_mat.vertex_color_use_as_albedo = true
 	var arc := MeshInstance3D.new()
-	arc.mesh = build_arc_zone_mesh(float(Elements.ROWS.get("arc:water", {}).get("radius", 5.0)))
+	arc.mesh = build_arc_zone_mesh(float(Elements.all_rows().get("arc:water", {}).get("radius", 5.0)))
 	arc.material_override = _arc_zone_mat
 	arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	out.append(arc)
@@ -105,7 +105,7 @@ static func warm_views() -> Array[Node3D]:
 		_steam_vent_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		_steam_vent_mat.vertex_color_use_as_albedo = true
 	var steam := MeshInstance3D.new()
-	steam.mesh = build_steam_vent_mesh(float(Elements.ROWS.get("heat:water", {}).get("radius", 5.5)))
+	steam.mesh = build_steam_vent_mesh(float(Elements.all_rows().get("heat:water", {}).get("radius", 5.5)))
 	steam.material_override = _steam_vent_mat
 	steam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	out.append(steam)
@@ -706,7 +706,7 @@ func detonate_crossed_slabs(from: Vector3, to: Vector3, dir: Vector3, exclude_at
 
 
 func shatter_damage() -> float:
-	return float(Elements.ROWS["kinetic:ice"]["damage"]) * shatter_scale
+	return float(Elements.all_rows()["kinetic:ice"]["damage"]) * shatter_scale
 
 
 static func crosses(slab: Dictionary, from: Vector3, to: Vector3) -> bool:
@@ -957,8 +957,9 @@ func _commit_fusion(row: Dictionary, key: String, enemy: Node3D) -> Dictionary:
 		"key": key, "behaviour": row["behaviour"], "kind": row["kind"], "at": at,
 		"radius": float(row["radius"]), "seconds": float(row.get("seconds", 0.0)), "damage": float(row["damage"]),
 		"interval": float(row.get("interval", 0.0)), "elite_share": float(row.get("elite_share", 1.0)),
-		"commit_frame": Engine.get_physics_frames(),
-		"land_frame": Engine.get_physics_frames() + Elements.FUSION_LEAD_FRAMES,
+		"commit_s": _clock,
+		"land_s": _clock + Elements.FUSION_LEAD_S,
+		"lead_left": Elements.FUSION_LEAD_S,
 		"preview": preview, "colour": colour, "landed": false, "left": 0.0, "beat": 0.0,
 	}
 	_fusions.append(result)
@@ -1035,12 +1036,12 @@ func _release(id: int) -> void:
 
 
 func _step_fusions(delta: float) -> void:
-	var frame := Engine.get_physics_frames()
 	var i := _fusions.size() - 1
 	while i >= 0:
 		var fusion: Dictionary = _fusions[i]
 		if not fusion["landed"]:
-			if frame >= fusion["land_frame"]:
+			fusion["lead_left"] = float(fusion["lead_left"]) - delta
+			if float(fusion["lead_left"]) <= 1.0e-6:
 				_land(fusion)
 		else:
 			fusion["left"] -= delta

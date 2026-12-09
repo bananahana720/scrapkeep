@@ -21,6 +21,8 @@ const SCENES := {
 	"s1": {"packs": 1, "per_type": 0, "warden": false, "view": "fight"},
 	"s2": {"packs": 3, "per_type": 4, "warden": false, "view": "fight"},
 	"s3": {"packs": 6, "per_type": 8, "warden": true, "view": "fight"},
+	"s4_horde60": {"packs": 15, "per_type": 4, "warden": false, "view": "fight", "horde": true},
+	"s5_horde100": {"packs": 25, "per_type": 6, "warden": true, "view": "fight", "horde": true},
 	"p1": {"packs": 0, "per_type": 0, "warden": false, "view": "stand", "table": "park"},
 	"p2": {"packs": 0, "per_type": 0, "warden": false, "view": "swap", "table": "park"},
 	"p3": {"packs": 0, "per_type": 0, "warden": false, "view": "carve", "table": "park"},
@@ -163,7 +165,7 @@ func _initialize() -> void:
 		quit(2)
 		return
 	if not SCENES.has(_scene_id) or not _out.is_absolute_path() or not _out.ends_with(".json"):
-		printerr("perf_bench: needs -- --scene=s1|s2|s3|p1|p2|p3|level-sites --out=<absolute .json path>")
+		printerr("perf_bench: needs -- --scene=s1|s2|s3|s4_horde60|s5_horde100|p1|p2|p3|level-sites --out=<absolute .json path>")
 		quit(2)
 		return
 	_view = String(SCENES[_scene_id]["view"])
@@ -776,10 +778,21 @@ func _build_scene() -> void:
 	_game.player.reset_to(_ground(home))
 	_game.camera.snap(Vector3.FORWARD)
 	var ball: Vector3 = _ground(home)
-	for i in int(scene["packs"]):
+	var horde := bool(scene.get("horde", false))
+	var total_packs := int(scene["packs"])
+	for i in total_packs:
 		var row: Dictionary = Director.PACKS[PACK_ORDER[i % PACK_ORDER.size()]]
-		var centre := ball + Vector3.FORWARD * (16.0 + 4.0 * float(i / 3)) + Vector3.RIGHT * (-9.0 + 9.0 * float(i % 3))
-		var kinds := [row["controller"], row["punisher"], "chaser", "chaser"]
+		var centre := Vector3.ZERO
+		if horde:
+			var ring := i / 12
+			var count_in_ring := mini(12, total_packs - ring * 12)
+			var angle := TAU * float(i % 12) / float(maxi(count_in_ring, 1)) + float(ring) * 0.25
+			var radius := 15.0 + 7.0 * float(ring)
+			centre = ball + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
+		else:
+			centre = ball + Vector3.FORWARD * (16.0 + 4.0 * float(i / 3)) + Vector3.RIGHT * (-9.0 + 9.0 * float(i % 3))
+		var fourth := "swarm_remnant" if horde and i % 2 == 1 else "chaser"
+		var kinds := [row["controller"], row["punisher"], "chaser", fourth]
 		for k in kinds.size():
 			var spot := centre + Vector3.RIGHT * (float(k) - 1.5) * 2.2
 			var enemy: Node3D = _game.ctx.spawner.spawn_enemy(String(kinds[k]), _ground(spot))

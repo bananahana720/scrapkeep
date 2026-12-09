@@ -15,7 +15,7 @@ const RARITY := {
 const RARITIES := ["common", "rare", "relic", "evolved"]
 const RARITY_ALIASES := {"uncommon": "common", "rare_plus": "relic", "evolution": "evolved"}
 const LEGACY_TIER := {"uncommon": 2}
-const ELEMENTS := ["", "frost", "arc", "kinetic"]
+const ELEMENTS := ["", "frost", "arc", "kinetic", "heat"]
 const MAX_WORDS := 8
 
 const BASES := {
@@ -33,7 +33,7 @@ const BASES := {
 }
 const GENERATED_BASES := ["weapon", "mobility", "defense", "utility", "charge"]
 const PLUS_NOUNS := ["Core", "Heart"]
-const ELEMENT_WORDS := {"frost": "Frost", "arc": "Arc", "kinetic": "Kinetic"}
+const ELEMENT_WORDS := {"frost": "Frost", "arc": "Arc", "kinetic": "Kinetic", "heat": "Heat"}
 const TRIGGER_WORDS := {
 	"on_hit": "Spur", "on_kill": "Scrapper", "on_smash": "Smash", "on_rebound": "Rebound", "on_vault": "Vault",
 	"on_charge_release": "Charged", "on_cloak_break": "Smoke", "on_land": "Landing", "on_speed_tier_up": "Redline",

@@ -38,6 +38,7 @@ const TOUCH_RADIUS := 2.0
 const STATUS_KINDS := {"arc": "arc", "slam": "kinetic"}
 const TOUCH_ELEMENTS := ["frost"]
 const TOUCH_ELEMENTS_W50 := ["frost", "heat"]
+const FUSION_LEAD_S := 0.25
 const FUSION_LEAD_FRAMES := 15
 const FUSION_STRIKE := "fusion"
 const FUSION_KINDS := {"lock": "control", "overload": "burst", "grind": "sustained"}

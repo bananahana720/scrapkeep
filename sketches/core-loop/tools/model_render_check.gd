@@ -2,10 +2,19 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const HeroAssets := preload("res://src/presentation/hero_assets.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
+const BallLooks := preload("res://src/presentation/ball_looks.gd")
+const PilotGearKit := preload("res://src/presentation/pilot_gear_kit.gd")
 
 
 const SIZE := Vector2i(800, 600)
 const KINDS := ["chaser", "lobber", "swatter", "hooker", "netcaster", "boom_tender"]
+const PILOT_KINDS := ["runner_gunner", "pylon_engineer", "demolitions_caster", "tarn", "tally", "remembered_cannon", "line_splicer"]
+const PILOT_CHASE_M := 7.5
+const PILOT_CLOSEUP_M := 2.6
+const PILOT_CHASE_DIR := Vector3(0.45, 0.25, 0.85)
+const PILOT_CLOSEUP_DIR := Vector3(0.32, 0.18, 0.93)
 const VIEWS := [Vector3(0.55, 0.3, 0.75), Vector3(-0.6, 0.3, -0.7)]
 const DIFFERS := 0.06
 const NEAR_BLACK := 0.08
@@ -18,24 +27,29 @@ var game
 var plant := OS.get_environment("RENDER_PLANT")
 var out := ""
 var compare := ""
+var pilots_mode := false
 var kinds: Array = KINDS
 var camera: Camera3D
 
 
 func _initialize() -> void:
-	for arg in OS.get_cmdline_user_args():
+	var user_args := OS.get_cmdline_user_args()
+	pilots_mode = "--pilots" in user_args
+	var allowed := PILOT_KINDS if pilots_mode else KINDS
+	kinds = allowed
+	for arg in user_args:
 		if arg.begins_with("--out="):
 			out = arg.trim_prefix("--out=")
 		elif arg.begins_with("--kinds="):
 			kinds = Array(arg.trim_prefix("--kinds=").split(","))
 			for kind in kinds:
-				if not kind in KINDS:
-					printerr("model_render_check: unknown kind %s (known: %s)" % [kind, ", ".join(KINDS)])
+				if not kind in allowed:
+					printerr("model_render_check: unknown kind %s (known: %s)" % [kind, ", ".join(allowed)])
 					quit(2)
 					return
 		elif arg.begins_with("--compare="):
 			compare = arg.trim_prefix("--compare=")
-		elif arg != "--models=tripo-all":
+		elif arg != "--models=tripo-all" and arg != "--pilots":
 			printerr("model_render_check: unknown option %s" % arg)
 			quit(2)
 			return
@@ -85,6 +99,9 @@ func _shoot() -> void:
 	var terrain = game.ctx.terrain
 	var base: Vector3 = terrain.drop_point(-65.0, -130.0, 0.0)
 	game.player.reset_to(base + Vector3(0, 0, -60))
+	if pilots_mode:
+		await _shoot_pilots(terrain, base)
+		return
 	var stats := {}
 	var files := {}
 	var blind := false
@@ -260,6 +277,110 @@ func _compare() -> int:
 			sheet.save_png(out.path_join("%s_authored_left_tripo_right.png" % kind))
 	var planted: String = str(tripo.get("plant", "")) + str(authored.get("plant", ""))
 	var bad: int = verdict.failed.size() + verdict.missing.size()
-	print("SUMMARY " + JSON.stringify({"judged": verdict.judged, "pinned": KINDS.size(), "failed": verdict.failed, "missing": verdict.missing, "plant": planted}))
+	var is_pilots: bool = authored.get("mode", "") == "pilots" or pilots_mode
+	var pinned_count: int = PILOT_KINDS.size() if is_pilots else KINDS.size()
+	print("SUMMARY " + JSON.stringify({"judged": verdict.judged, "pinned": pinned_count, "failed": verdict.failed, "missing": verdict.missing, "plant": planted}))
 	print("model_render_check: %s (%d kinds judged, %d missing, at least %.2f of the authored brightness, at most %.2f more near-black)" % ["PASS" if bad == 0 else "FAIL (%d)" % bad, verdict.judged, verdict.missing.size(), FLOOR, DARK_MORE])
 	return 1 if bad > 0 else 0
+
+
+func _shoot_pilots(terrain, base: Vector3) -> void:
+	var stage := Node3D.new()
+	game.ctx.root.add_child(stage)
+	var painter := HeroAssets.previewing()
+	stage.add_child(painter)
+	var stats := {}
+	var files := {}
+	var blind := false
+	for i in kinds.size():
+		var class_id: String = kinds[i]
+		var at: Vector3 = terrain.drop_point(base.x + i * 14.0, base.z, 1.5)
+		var ball := Node3D.new()
+		stage.add_child(ball)
+		ball.global_position = at
+		var cdef: Resource = ClassDef.by_id(class_id)
+		var color: Color = cdef.color if cdef != null else Color("ea7fa0")
+		var rec: Dictionary = painter.fit_shell_into(ball, class_id, "", 1, {"class": color})
+		var pod: Node3D = rec.get("pod")
+		var fitted: Dictionary = painter.fit_pilot_into(pod, class_id, color) if pod != null else {}
+		BallLooks.dress("cutaway", rec)
+		var pilot_node: Node3D = fitted.get("pilot")
+		if pilot_node != null:
+			PilotGearKit.mount_pilot_wearables(pilot_node, color, true)
+			PilotGearKit.mount_cockpit_rig(pod, color)
+		await process_frame
+		await process_frame
+		paused = true
+		var model := model_parts(ball)
+		var code_built: Array = ball.find_children("*", "GeometryInstance3D", true, false).filter(func(g): return not g in model)
+		var authored_path := String(HeroAssets.PILOTS.get(class_id, HeroAssets.HIDDEN_PILOTS.get(class_id, "")))
+		var loaded_path := ModelVariants.path(authored_path)
+		files[class_id] = {"authored": authored_path, "path": loaded_path, "loaded": load(loaded_path) is PackedScene,
+			"parts": model.map(func(g): return String(g.name))}
+		if plant == "dark_models":
+			var black := StandardMaterial3D.new()
+			black.albedo_color = Color(0.02, 0.02, 0.02)
+			black.roughness = 1.0
+			for drawn: GeometryInstance3D in model:
+				drawn.material_override = black
+		var box := _node_aabb(ball)
+		var pilot_box := _node_aabb(pilot_node) if pilot_node != null else box
+		var centre := box.get_center()
+		var pilot_centre := pilot_box.get_center()
+		var cam_specs := [
+			{"pos": centre + PILOT_CHASE_DIR.normalized() * PILOT_CHASE_M, "look": centre, "tag": "7.5m_chase"},
+			{"pos": pilot_centre + PILOT_CLOSEUP_DIR.normalized() * PILOT_CLOSEUP_M, "look": pilot_centre, "tag": "2.6m_closeup"},
+		]
+		stats[class_id] = []
+		for v in cam_specs.size():
+			var spec: Dictionary = cam_specs[v]
+			camera.look_at_from_position(spec["pos"], spec["look"])
+			ball.visible = false
+			var ground := await _still()
+			ball.visible = true
+			for drawn: GeometryInstance3D in code_built:
+				drawn.visible = false
+			var shadows := {}
+			for drawn: GeometryInstance3D in ball.find_children("*", "GeometryInstance3D", true, false):
+				shadows[drawn] = drawn.cast_shadow
+				drawn.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var bare := await _still()
+			for drawn: GeometryInstance3D in shadows:
+				drawn.cast_shadow = shadows[drawn]
+			var lit := await _still()
+			for drawn: GeometryInstance3D in code_built:
+				drawn.visible = true
+			var row := _measure(ground, bare, lit)
+			blind = blind or int(row["pixels"]) < MIN_PIXELS
+			stats[class_id].append(row)
+			if lit.save_png(out.path_join("%s_%d.png" % [class_id, v])) != OK:
+				quit(3)
+				return
+			print("%s view %d (%s): brightness %.3f, near-black %.3f, %d pixels" % [class_id, v, spec["tag"], row["brightness"], row["near_black"], row["pixels"]])
+		ball.queue_free()
+		paused = false
+		await process_frame
+	painter.queue_free()
+	stage.queue_free()
+	var file := FileAccess.open(out.path_join("stats.json"), FileAccess.WRITE)
+	file.store_string(JSON.stringify({
+		"size": [SIZE.x, SIZE.y], "mode": "pilots", "views": ["7.5m_chase", "2.6m_closeup"],
+		"models": "tripo-all" if "--models=tripo-all" in OS.get_cmdline_user_args() else "authored",
+		"plant": plant, "files": files, "kinds": stats,
+	}, "\t"))
+	file.close()
+	if blind:
+		printerr("model_render_check: a pilot drew under %d pixels, so nothing was judged" % MIN_PIXELS)
+	quit(2 if blind else 0)
+
+
+static func _node_aabb(node: Node) -> AABB:
+	var box := AABB()
+	var first := true
+	for view: MeshInstance3D in node.find_children("*", "MeshInstance3D", true, false):
+		if view.mesh == null or not view.is_visible_in_tree():
+			continue
+		var part: AABB = view.global_transform * view.mesh.get_aabb()
+		box = part if first else box.merge(part)
+		first = false
+	return box

@@ -24,6 +24,10 @@ export const EXECUTABLE = "core-loop.x86_64";
 export const ENGINE_LOG = "frames.csv";
 export const CAPTURES = ["engine", "mangohud"];
 export const BUDGET = { p99Ms: 16.7, hitchMs: 33, severeMs: 50 };
+export const HORDE_SCENES = {
+  s4_horde60: { packs: 15, mobs: 60, p95Ms: 12.0, p99Ms: BUDGET.p99Ms, severeMs: BUDGET.severeMs },
+  s5_horde100: { packs: 25, mobs: 100, p95Ms: 12.0, p99Ms: BUDGET.p99Ms, severeMs: BUDGET.severeMs },
+};
 
 export class FrametimeError extends Error {}
 
@@ -31,6 +35,9 @@ export function parseArgs(argv) {
   const args = {
     exe: null,
     log: null,
+    bench: null,
+    scene: null,
+    headless: false,
     seconds: 300,
     warmup: 10,
     p99: BUDGET.p99Ms,
@@ -57,6 +64,14 @@ export function parseArgs(argv) {
       break;
     } else if (arg.startsWith("--exe=")) args.exe = arg.slice("--exe=".length);
     else if (arg.startsWith("--log=")) args.log = arg.slice("--log=".length);
+    else if (arg.startsWith("--bench=")) args.bench = arg.slice("--bench=".length);
+    else if (arg.startsWith("--scene=")) {
+      args.scene = arg.slice("--scene=".length);
+      if (!Object.hasOwn(HORDE_SCENES, args.scene))
+        throw new FrametimeError(
+          `--scene takes ${Object.keys(HORDE_SCENES).join(" or ")}: ${arg}`,
+        );
+    } else if (arg === "--headless") args.headless = true;
     else if (arg.startsWith("--seconds=")) args.seconds = number(arg, "seconds");
     else if (arg.startsWith("--warmup=")) args.warmup = number(arg, "warmup");
     else if (arg.startsWith("--p99=")) args.p99 = number(arg, "p99");
@@ -382,6 +397,92 @@ function analyse(logFile, args, outDir, selfPlay = null, context = null) {
   return summary.pass ? 0 : 1;
 }
 
+export function summarizeBench(
+  bench,
+  { p95Ms = 12.0, p99Ms = BUDGET.p99Ms, severeMs = BUDGET.severeMs } = {},
+) {
+  const frame = bench?.stats?.frame_ms ?? {};
+  const physics = bench?.stats?.physics_ms ?? {};
+  const draws = bench?.stats?.draws ?? {};
+  const p50 = round(Number(frame.p50 ?? -1));
+  const p95 = round(Number(frame.p95 ?? -1));
+  const p99 = round(Number(frame.p99 ?? -1));
+  const max = round(Number(frame.max ?? -1));
+  const p95Ok = p95 >= 0 && p95 < p95Ms;
+  const p99Ok = p99 >= 0 && p99 <= p99Ms;
+  const severeOk = max >= 0 && max <= severeMs;
+  const valid = Boolean(bench?.valid);
+  return {
+    scene: bench?.scene ?? null,
+    frames: Number(bench?.record_frames ?? 0),
+    physics_hz: Number(bench?.physics_hz ?? 0),
+    p50_ms: p50,
+    p95_ms: p95,
+    p99_ms: p99,
+    max_ms: max,
+    physics_p50_ms: round(Number(physics.p50 ?? -1)),
+    physics_p95_ms: round(Number(physics.p95 ?? -1)),
+    physics_p99_ms: round(Number(physics.p99 ?? -1)),
+    draws_p95: round(Number(draws.p95 ?? -1)),
+    budget: { p95_ms: p95Ms, p99_ms: p99Ms, severe_ms: severeMs },
+    p95_ok: p95Ok,
+    p99_ok: p99Ok,
+    severe_ok: severeOk,
+    valid,
+    pass: valid && p95Ok && p99Ok && severeOk,
+  };
+}
+
+function analyseBench(benchFile, args, outDir) {
+  const bench = JSON.parse(readFileSync(benchFile, "utf8"));
+  const sceneSpec = HORDE_SCENES[args.scene ?? bench?.scene] ?? {
+    p95Ms: 12.0,
+    p99Ms: args.p99,
+    severeMs: BUDGET.severeMs,
+  };
+  const summary = summarizeBench(bench, {
+    p95Ms: sceneSpec.p95Ms,
+    p99Ms: args.p99 ?? sceneSpec.p99Ms,
+    severeMs: sceneSpec.severeMs,
+  });
+  writeJsonAtomic(path.join(outDir, "summary.json"), { bench: benchFile, ...summary });
+  console.log(
+    `PerfBench ${summary.scene}: ${summary.frames} frames @ ${summary.physics_hz} Hz | p50 ${summary.p50_ms} ms, p95 ${summary.p95_ms} ms (< ${summary.budget.p95_ms}), p99 ${summary.p99_ms} ms (<= ${summary.budget.p99_ms}), max ${summary.max_ms} ms (<= ${summary.budget.severe_ms}) -> ${summary.pass ? "PASS" : "OVER BUDGET"}`,
+  );
+  console.log("Summary: " + path.join(outDir, "summary.json"));
+  return summary.pass ? 0 : 1;
+}
+
+function runBenchScene(args, env, outDir, platform, quiet) {
+  const godotBin = configuredGodotBin(env);
+  if (!(godotBin && existsSync(godotBin))) {
+    console.error("Horde scene capture needs GODOT_BIN set to the Godot 4.7.2 editor binary.");
+    return 2;
+  }
+  const home = engineHome(args, outDir);
+  mkdirSync(outDir, { recursive: true });
+  mkdirSync(home, { recursive: true });
+  const benchJson = path.join(outDir, `${args.scene}.json`);
+  const engineArgs = [
+    ...(args.headless ? ["--headless"] : ["--windowed", ...(args.keepVsync ? [] : ["--disable-vsync"])]),
+    "--path",
+    projectDir,
+    "--script",
+    "tools/perf_bench.gd",
+    "--",
+    `--scene=${args.scene}`,
+    `--out=${benchJson}`,
+  ];
+  const launch = { env: { ...env, ...userDataEnv(home, platform) }, stdio: "inherit" };
+  const run = launchQuiet(quiet, () => spawnSync(godotBin, engineArgs, launch));
+  if (run.error) throw new FrametimeError("could not launch: " + run.error.message);
+  if (!existsSync(benchJson)) {
+    console.error(`perf_bench.gd wrote no report at ${benchJson} (exit ${run.status})`);
+    return 2;
+  }
+  return analyseBench(benchJson, args, outDir);
+}
+
 export function main(
   argv = process.argv.slice(2),
   env = process.env,
@@ -391,6 +492,8 @@ export function main(
 ) {
   const args = parseArgs(argv);
   const outDir = path.join(out, stamp());
+  if (args.bench) return analyseBench(path.resolve(args.bench), args, outDir);
+  if (args.scene) return runBenchScene(args, env, outDir, platform, quiet);
   if (args.log) return analyse(path.resolve(args.log), args, outDir);
   if (platform === "darwin") {
     console.error(

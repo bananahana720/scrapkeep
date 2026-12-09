@@ -798,7 +798,7 @@ func _on_element_resolved(result: Dictionary) -> void:
 	var key: String = result.get("key", "")
 	if key == "arc:ice" and result.get("source", "") == "slam" and has_transformer("thermal_shock") and result.get("shattered", 0) > 0:
 		_fire("thermal_shock", null, ctx.player.ball_position())
-	var row := Elements.ROWS.get(key, {}) as Dictionary
+	var row := Elements.all_rows().get(key, {}) as Dictionary
 	if row.has("found"):
 		_note_found("element:" + key, row["found"])
 

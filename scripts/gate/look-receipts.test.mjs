@@ -12,6 +12,7 @@ import * as display from "./display-run.mjs";
 
 const HEAD = "abc1234";
 const KINDS = render.KINDS;
+const PILOT_KINDS = render.PILOT_KINDS;
 const here = path.dirname(fileURLToPath(import.meta.url));
 const CONCURRENCY = Math.max(2, Math.min(os.availableParallelism(), 8));
 const tempDirs = [];
@@ -658,4 +659,49 @@ test("no-code-stand-ins: the producer runs the test then the plant, reads the pi
   writeFileSync(path.join(dir, "a.txt"), "two");
   assert.throws(() => census.produce({ cwd: dir, run }), /refusing: uncommitted changes/);
   assert.equal(calls.length, 4, "a dirty checkout never runs the test");
+});
+
+test("models-render --pilots: all 7 pilots (including line_splicer) judged in 7.5 m chase and 2.6 m close-up", async () => {
+  assert.equal(render.PINNED_PILOTS, 7);
+  assert.ok(PILOT_KINDS.includes("line_splicer"));
+  const pilotLog = ({ failed = [], missing = [], plant = "", judged = 7, pinned = 7 } = {}) =>
+    compareLog({ kinds: PILOT_KINDS, failed, missing, plant, judged, pinned });
+  const ok = render.buildPilotReceipt(pilotLog(), pilotLog({ failed: PILOT_KINDS, plant: "dark_models" }), HEAD);
+  assert.equal(ok.pass, true);
+  assert.equal(ok.plant_caught, true);
+  assert.equal(ok.mode, "pilots");
+  assert.match(ok.measured, /all 7 pilots .*7\.5 m chase-in-shell and 2\.6 m close-up/);
+  assert.match(ok.measured, /failed all 7 pilots/);
+
+  const dark = render.buildPilotReceipt(
+    pilotLog({ failed: ["line_splicer"] }),
+    pilotLog({ failed: PILOT_KINDS, plant: "dark_models" }),
+    HEAD,
+  );
+  assert.equal(dark.pass, false);
+  assert.match(dark.measured, /1 of 7 generated pilot models render darker.*line_splicer/);
+
+  const { dir } = repo();
+  const calls = [];
+  const window = async ({ args, extraEnv, engineArgs, script }) => {
+    calls.push({ args, extraEnv });
+    assert.equal(script, "res://tools/model_render_check.gd");
+    assert.ok(!engineArgs.includes("--headless"));
+    assert.ok(args.includes("--pilots"));
+    const compare = args.find((a) => a.startsWith("--compare="));
+    if (!compare) return { exit: 0, output: "shot", supported: true };
+    return {
+      exit: 0,
+      output: (compare.includes("tripo-planted")
+        ? pilotLog({ failed: PILOT_KINDS, plant: "dark_models" })
+        : pilotLog()
+      ).log,
+      supported: true,
+    };
+  };
+  const r = await render.runPilotShoots(dir, { window });
+  assert.equal(calls.length, 5);
+  assert.ok(r.dir.startsWith(path.join(dir, "artifacts/local/pilot-render-")));
+  const receipt = await render.produce({ cwd: dir, run: (c) => render.runPilotShoots(c, { window }), pilots: true });
+  assert.equal(receipt.pass, true);
 });
