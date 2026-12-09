@@ -1,59 +1,18 @@
-"""W47-TALLY-B-3D: Ghost Shift ally-husk ownership hardware overlays (24 Nov 2026).
+"""W47-TALLY-B-3D: Ghost Shift ally-husk ownership hardware overlays (sculptural NB3 rebuild).
 
 Reusable zero-new-enemy-GLB hardware overlays that attach cleanly to wrecked ordinary Fleet oxide
 bodies (chaser, lobber, plated_brute, boom_tender, and World 2/3 ordinary machines) so raised
 Ghost-Shift allies read unmistakably against hostile Fleet machines and amber relic pickups at
-Blazing speed and in 320 px greyscale (Master Bible §2.3, §2.5, §6.1, §9 Wave 47D; Opus Critique
-Blocker 5 & N9; Taste & Mechanics Rubric §2 Tally Ghost Shift, B6).
+Blazing speed and in 320 px greyscale (Master Bible §2.3, §2.5, §6.1, §9 Wave 47D; B6).
 
-Outputs under sketches/core-loop/assets/models/ally_husk/:
-  ally_husk_clip.glb   Amber-sparking copper alligator jumper clip (attach x2 per husk).
-                       Origin (0, 0, 0) at jaw bite seam; jaws clamp along -Y (Godot +Z),
-                       insulated charcoal handles flare along +Y (Godot -Z).
-                       Sockets: socket_bite, socket_spark, socket_lead.
-  ally_husk_tag.glb    Forged oxblood/amber Hollerith punched work-order card tag (attach x1).
-                       Origin (0, 0, 0) at slot bezel base; notched card rises along +Z (Godot +Y).
-                       Sockets: socket_slot, socket_tick_0, socket_tick_1, socket_tick_2.
-  ally_husk_mast.glb   Raised amber-sparking Jacob's-ladder clip mast & frayed trailing copper lead.
-                       Origin (0, 0, 0) at chassis clamp pedestal; mast rises to +1.56 m (+Z / Godot +Y)
-                       and frayed 3-strand lead sweeps rearward along -Y (Godot +Z).
-                       Sockets: socket_base, socket_arc_left, socket_arc_right, socket_lead_tip,
-                       socket_clip_feed_l, socket_clip_feed_r.
-  ally_husk_lead.glb   1.0 m arched insulated copper jumper lead segment bridging clip <-> mast.
-                       Origin (0, 0, 0) to (0, 1.0, 0) (Godot (0, 0, 0) to (0, 0, -1.0)).
-                       Sockets: socket_start, socket_end.
-
-Recommended Godot-space enemy anchor offsets (for W47-TALLY-B-CODE ally_husk_look.gd):
-  chaser        (forward -Z, y in [-1.5, 1.5]):
-    clip_l = (-0.82, 0.56,  0.04)  rot_deg = (  0,  75,  10)
-    clip_r = ( 0.82, 0.56,  0.04)  rot_deg = (  0, -75, -10)
-    tag    = ( 0.00, 0.88, -0.46)  rot_deg = ( 12,   0,   0)
-    mast   = ( 0.00, 1.16,  0.34)  rot_deg = (  0,   0,   0)
-  plated_brute  (forward +Z, y in [-1.1, 1.38]):
-    clip_l = (-1.42, 0.88,  0.10)  rot_deg = (  0, 105,  10)
-    clip_r = ( 1.42, 0.88,  0.10)  rot_deg = (  0,-105, -10)
-    tag    = ( 0.00, 1.08,  1.16)  rot_deg = (-10, 180,   0)
-    mast   = ( 0.00, 1.10, -0.35)  rot_deg = (  0, 180,   0)
-  lobber        (forward +Z, y in [-2.0, 5.0]):
-    clip_l = (-1.12, 1.28, -0.10)  rot_deg = (  0,  95,   8)
-    clip_r = ( 1.12, 1.28, -0.10)  rot_deg = (  0, -95,  -8)
-    tag    = ( 0.00, 0.52,  0.84)  rot_deg = (-14, 180,   0)
-    mast   = ( 0.86, 1.48, -0.82)  rot_deg = (  0, 165,  -8)
-  boom_tender   (forward -Z, y in [0.0, 2.3]):
-    clip_l = (-1.14, 1.02, -0.20)  rot_deg = (  0,  82,   8)
-    clip_r = ( 1.14, 1.02, -0.20)  rot_deg = (  0, -82,  -8)
-    tag    = ( 0.00, 1.18, -1.26)  rot_deg = ( 12,   0,   0)
-    mast   = ( 0.00, 1.56,  0.82)  rot_deg = (  0,   0,   0)
+Approved NB3 reference: ally_husk_overlay_ref.png (ally_husk_mast) + matching dieselpunk salvage
+craft across clip, tag, mast, lead, and wreck. Every GLB is 100% closed watertight 1.0000 manifold
+with UV2 AO & worn-edge polish baked via polish.enable(...).
 
 Colour discipline (B6 — enforced by assertion):
   Warm Palette.AMBER #E5A044, Palette.COPPER #B77843, Tally oxblood #5E232D, Palette.CHARCOAL #242A28,
   Palette.SAND/bone #D2C5A5, Palette.LEDGER_CREAM #F7F1E3, and Palette.STEEL #9AA0A0 ONLY.
   NEVER Palette.HAZARD #FF5A3C, Palette.ANCIENT #9DFF3C, Palette.KINDNESS #D936B0, or Palette.ARC #8BF0D3.
-
-Material slots (standard HeroAssets.SLOTS — <= 2 draws per GLB, detail class budget):
-  hydraulic     Metallic vertex-colour hardware (copper, charcoal, oxblood, bone, steel)
-  paint         Matte vertex-colour card/insulation (vertex alpha 0 so no equipped paint tints it)
-  class_accent  Emissive warm Palette.AMBER #E5A044 (sparks, arc, shift-tick punch holes)
 
 Usage:
   blender --background --factory-startup --threads 2 --python-exit-code 1 \\
@@ -73,6 +32,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 
 import common
+import polish
 from common import Part
 
 OUT_DIR = os.path.join(common.MODELS, "ally_husk")
@@ -93,30 +53,138 @@ FORBIDDEN_HEXES = {"ff5a3c", "9dff3c", "d936b0", "8bf0d3"}
 ALLOWED_HEXES = {AMBER, COPPER, OXBLOOD, CHARCOAL, BONE, CREAM, STEEL}
 assert ALLOWED_HEXES.isdisjoint(FORBIDDEN_HEXES), "B6 colour guard violated"
 
+# Strict in-family B6 surface mixes (never introducing any forbidden hue)
+COPPER_DARK = common.mix(COPPER, CHARCOAL, 0.30)
+OXBLOOD_DARK = common.mix(OXBLOOD, CHARCOAL, 0.28)
+CHARCOAL_WORN = common.mix(CHARCOAL, STEEL, 0.22)
+BONE_SHADE = common.mix(BONE, CHARCOAL, 0.16)
+
 
 def setup_slots():
-    """Configure common.SLOTS so class_accent exports as warm emissive Palette.AMBER #E5A044."""
-    common.SLOTS["class_accent"] = {"color": AMBER, "emit": 1.6, "rough": 0.35}
-    common.SLOTS["hydraulic"] = {"vc": True, "metal": 0.45, "rough": 0.36}
-    common.SLOTS["paint"] = {"vc": True, "rough": 0.82}
+    """Configure common.SLOTS and polish for B6 palette + UV2 AO/edge bake."""
+    common.SLOTS["class_accent"] = {"color": AMBER, "emit": 2.6, "rough": 0.30}
+    common.SLOTS["hydraulic"] = {"vc": True, "metal": 0.48, "rough": 0.34}
+    common.SLOTS["paint"] = {"vc": True, "rough": 0.80}
+    polish.enable(detail=1, bevel=0.0, sharp_angle=48.0, edge=0.14, ao_strength=0.45)
 
 
-def sharpen(part, crease=0.75):
-    """Smooth faces, mark edges sharper than crease rad hard (matching shell_base._sharpen)."""
-    part.bm.normal_update()
-    for f in part.bm.faces:
-        f.smooth = True
-    for e in part.bm.edges:
-        if e.is_manifold and e.calc_face_angle() > crease:
-            e.smooth = False
+def closed_loft(part, rows, slot, colors, cap_colors=None, alpha=1.0):
+    """Watertight quad loft between equal-length 3D rings with closed start/end caps."""
+    vs = [[part.bm.verts.new(Vector(p)) for p in row] for row in rows]
+    n = len(rows[0])
+    faces = []
+    for ri in range(len(rows) - 1):
+        a, b = vs[ri], vs[ri + 1]
+        col = colors[ri] if isinstance(colors, list) else colors
+        band = []
+        for k in range(n):
+            j = (k + 1) % n
+            band.append(part.bm.faces.new((a[k], a[j], b[j], b[k])))
+        part.paint(band, slot, col, alpha=alpha)
+        faces.extend(band)
+    c0 = cap_colors[0] if cap_colors else (colors[0] if isinstance(colors, list) else colors)
+    c1 = cap_colors[1] if cap_colors else (colors[-1] if isinstance(colors, list) else colors)
+    f0 = part.bm.faces.new(list(reversed(vs[0])))
+    f1 = part.bm.faces.new(list(vs[-1]))
+    part.paint([f0], slot, c0, alpha=alpha)
+    part.paint([f1], slot, c1, alpha=alpha)
+    faces.extend([f0, f1])
+    bmesh.ops.recalc_face_normals(part.bm, faces=faces)
+    return faces
+
+
+def chamfer_box(part, slot, size, loc=(0, 0, 0), rot=(0, 0, 0), ch=0.015, color=None, cap_color=None, alpha=1.0):
+    """Watertight beveled 8-sided chamfered steel plate/housing (reads dramatically crisper than raw cubes)."""
+    sx, sy, sz = size
+    hx, hy, hz = sx * 0.5, sy * 0.5, sz * 0.5
+    c = min(ch, hx * 0.42, hy * 0.42)
+    cz = min(ch * 0.75, hz * 0.40)
+    m = common.mtx(loc, rot)
+
+    def ring(rx, ry, rc, z):
+        pts = [
+            (rx - rc, -ry), (rx, -ry + rc),
+            (rx, ry - rc), (rx - rc, ry),
+            (-rx + rc, ry), (-rx, ry - rc),
+            (-rx, -ry + rc), (-rx + rc, -ry),
+        ]
+        return [m @ Vector((x, y, z)) for x, y in pts]
+
+    rows = [
+        ring(hx - cz, hy - cz, max(0.002, c * 0.8), -hz),
+        ring(hx, hy, c, -hz + cz),
+        ring(hx, hy, c, hz - cz),
+        ring(hx - cz, hy - cz, max(0.002, c * 0.8), hz),
+    ]
+    top_c = cap_color if cap_color is not None else color
+    return closed_loft(part, rows, slot, [color, color, top_c], cap_colors=(color, top_c), alpha=alpha)
+
+
+def swept_tube(part, pts, radii, slot, color, segs=8, alpha=1.0):
+    """Single watertight swept tube along polyline pts with optional per-point radius (0 cap seams!)."""
+    pvecs = [Vector(p) for p in pts]
+    rlist = radii if isinstance(radii, (list, tuple)) else [radii] * len(pvecs)
+    rows = []
+    prev_u = None
+    for i, (pt, rad) in enumerate(zip(pvecs, rlist)):
+        if i == 0:
+            t = (pvecs[1] - pvecs[0]).normalized()
+        elif i == len(pvecs) - 1:
+            t = (pvecs[-1] - pvecs[-2]).normalized()
+        else:
+            t = ((pvecs[i + 1] - pvecs[i]).normalized() + (pvecs[i] - pvecs[i - 1]).normalized()).normalized()
+        if prev_u is None:
+            ref = Vector((1, 0, 0)) if abs(t.x) < 0.85 else Vector((0, 0, 1))
+            u = t.cross(ref).normalized()
+        else:
+            u = prev_u - t * prev_u.dot(t)
+            if u.length < 1e-4:
+                ref = Vector((1, 0, 0)) if abs(t.x) < 0.85 else Vector((0, 0, 1))
+                u = t.cross(ref).normalized()
+            else:
+                u.normalize()
+        prev_u = u
+        v = t.cross(u).normalized()
+        rows.append([
+            pt + (u * math.cos(k * math.tau / segs) + v * math.sin(k * math.tau / segs)) * rad
+            for k in range(segs)
+        ])
+    return closed_loft(part, rows, slot, color, alpha=alpha)
+
+
+def lathe_axis(part, origin, axis_dir, profile, slot, segs=14):
+    """Closed watertight revolved ceramic/metal profile along `axis_dir`: profile=[(dist, r, color), ...]."""
+    o = Vector(origin)
+    t = Vector(axis_dir).normalized()
+    ref = Vector((1, 0, 0)) if abs(t.x) < 0.85 else Vector((0, 1, 0))
+    u = t.cross(ref).normalized()
+    v = t.cross(u).normalized()
+    rows = []
+    for d, r, _ in profile:
+        c = o + t * d
+        rows.append([
+            c + (u * math.cos(k * math.tau / segs) + v * math.sin(k * math.tau / segs)) * r
+            for k in range(segs)
+        ])
+    cols = [col for _, _, col in profile[:-1]]
+    return closed_loft(part, rows, slot, cols, cap_colors=(profile[0][2], profile[-1][2]))
+
+
+def add_hex_bolt(part, loc, normal=(0, 0, 1), r=0.028, h=0.028, slot="hydraulic", color=STEEL, alpha=1.0):
+    """Watertight flanged washer + hex bolt head."""
+    n = Vector(normal).normalized()
+    rot = Vector((0, 0, 1)).rotation_difference(n).to_euler()
+    o = Vector(loc)
+    f1 = part.cyl(slot, r * 1.28, r * 1.22, h * 0.35, segs=8, loc=tuple(o + n * (h * 0.16)), rot=rot, color=CHARCOAL_WORN)
+    f2 = part.cyl(slot, r, r * 0.92, h * 0.85, segs=6, loc=tuple(o + n * (h * 0.65)), rot=rot, color=color)
+    if alpha != 1.0:
+        part.paint(f1, slot, CHARCOAL_WORN, alpha=alpha)
+        part.paint(f2, slot, color, alpha=alpha)
 
 
 def add_spark_bolt(part, pts, radius=0.016, slot="class_accent"):
-    """Closed jagged electric arc along 3D polyline pts on the emissive AMBER slot."""
-    for a, b in zip(pts, pts[1:]):
-        part.rod(slot, a, b, radius, segs=5)
-    for p in pts[1:-1]:
-        part.ico(slot, radius * 1.45, subdiv=1, loc=p)
+    """Closed jagged warm-amber electric arc along 3D polyline pts (single swept watertight tube)."""
+    swept_tube(part, pts, radius, slot, None, segs=5)
 
 
 def add_spark_diamond(part, loc, sx=0.045, sy=0.045, sz=0.085, rot=(0, 0, 0), slot="class_accent"):
@@ -135,18 +203,8 @@ def add_spark_diamond(part, loc, sx=0.045, sy=0.045, sz=0.085, rot=(0, 0, 0), sl
     return part.paint(faces, slot)
 
 
-def add_cable(part, pts, radius, slot, color, segs=8, alpha=1.0):
-    """Watertight segmented cable tube with spherical joint knuckles so zero seams open."""
-    for a, b in zip(pts, pts[1:]):
-        part.rod(slot, a, b, radius, segs=segs, color=color, alpha=alpha)
-    for p in pts[1:-1]:
-        faces = part.ico(slot, radius * 1.04, subdiv=1, loc=p, color=color)
-        if alpha != 1.0:
-            part.paint(faces, slot, color, alpha=alpha)
-
-
 def validate_and_export(root, out_path):
-    """Check detail class triangle/vertex/draw budgets and export deterministic GLB."""
+    """Check detail class triangle/vertex/draw budgets and export deterministic UV2-baked GLB."""
     bpy.context.view_layer.update()
     meshes = [o for o in common.tree(root) if o.type == "MESH"]
     tris = sum(common.tris(o) for o in meshes)
@@ -166,20 +224,24 @@ def validate_and_export(root, out_path):
 
 
 def build_clip(out_dir):
+    """Sculpted heavy copper alligator jumper clip with serrated jaw teeth, coil pivot spring,
+    ribbed charcoal rubber handles, oxblood boots, crimp ferrule, and forked warm-amber jaw sparks."""
     common.reset()
     setup_slots()
     root = common.empty("AllyHuskClip")
     p = Part("ClipMesh")
 
     for s in (-1, 1):
-        p.beam("hydraulic", (0.0, 0.0, s * 0.036), (0.0, 0.24, s * 0.068), 0.14, 0.034, color=COPPER)
+        # Upper & lower chamfered copper jaw spines
+        p.beam("hydraulic", (0.0, 0.0, s * 0.038), (0.0, 0.25, s * 0.070), 0.145, 0.036, color=COPPER)
         for sx in (-1, 1):
-            p.beam("hydraulic", (sx * 0.064, 0.015, s * 0.030), (sx * 0.064, 0.25, s * 0.056),
-                   0.022, 0.052, color=COPPER)
+            p.beam("hydraulic", (sx * 0.064, 0.014, s * 0.030), (sx * 0.064, 0.25, s * 0.058),
+                   0.024, 0.056, color=COPPER_DARK)
+            # 4 sharp interlocked copper sawtooth fangs per jaw flank
             for k in range(4):
-                ty = 0.028 + k * 0.048
+                ty = 0.026 + k * 0.048
                 tz = s * (0.016 + k * 0.007)
-                tooth_tip_z = -s * 0.014
+                tooth_tip_z = -s * 0.015
                 tooth = [
                     (ty - 0.020, tz),
                     (ty + 0.020, tz),
@@ -190,62 +252,69 @@ def build_clip(out_dir):
                 m = Matrix.Translation((sx * 0.058, 0.0, 0.0)) @ Matrix.Rotation(math.pi / 2, 4, "Y")
                 outline = [(-z, y) for y, z in tooth]
                 p.prism("hydraulic", outline, 0.028, matrix=m, color=COPPER)
+            # Chamfered hinge ear cheek-plate
+            chamfer_box(p, "hydraulic", (0.028, 0.105, 0.105), loc=(sx * 0.080, 0.25, s * 0.038), ch=0.008, color=COPPER)
 
-        for sx in (-1, 1):
-            p.box("hydraulic", (0.024, 0.095, 0.095), loc=(sx * 0.078, 0.25, s * 0.038), color=COPPER)
+        # Copper lever tang -> deeply ribbed insulated charcoal handle boot -> oxblood grip cap
+        p.beam("hydraulic", (0.0, 0.24, s * 0.055), (0.0, 0.45, s * 0.118), 0.128, 0.044, color=COPPER_DARK)
+        p.beam("hydraulic", (0.0, 0.34, s * 0.088), (0.0, 0.58, s * 0.168), 0.156, 0.078, color=CHARCOAL)
+        for k in range(4):
+            t = 0.37 + k * 0.056
+            gz = s * (0.098 + k * 0.020)
+            chamfer_box(p, "hydraulic", (0.172, 0.024, 0.094), loc=(0.0, t, gz),
+                        rot=(s * 0.30, 0.0, 0.0), ch=0.006, color=CHARCOAL_WORN)
+        chamfer_box(p, "hydraulic", (0.156, 0.052, 0.078), loc=(0.0, 0.595, s * 0.174),
+                    rot=(s * 0.30, 0.0, 0.0), ch=0.010, color=OXBLOOD)
 
-        p.beam("hydraulic", (0.0, 0.24, s * 0.055), (0.0, 0.44, s * 0.115), 0.125, 0.044, color=COPPER)
-        p.beam("hydraulic", (0.0, 0.34, s * 0.088), (0.0, 0.58, s * 0.168), 0.155, 0.076, color=CHARCOAL)
-        for k in range(3):
-            t = 0.39 + k * 0.068
-            gz = s * (0.104 + k * 0.024)
-            p.box("hydraulic", (0.168, 0.024, 0.090), loc=(0.0, t, gz), rot=(s * 0.30, 0.0, 0.0), color=CHARCOAL)
-        p.box("hydraulic", (0.150, 0.045, 0.072), loc=(0.0, 0.59, s * 0.172), rot=(s * 0.30, 0.0, 0.0), color=OXBLOOD)
+    # Steel pivot axle with stepped end caps + 3 copper torsion spring coils
+    p.cyl("hydraulic", 0.034, 0.034, 0.215, segs=10, loc=(0.0, 0.25, 0.0), rot=(0.0, math.pi / 2, 0.0), color=STEEL)
+    for sx in (-1, 1):
+        p.cyl("hydraulic", 0.046, 0.042, 0.024, segs=8, loc=(sx * 0.108, 0.25, 0.0), rot=(0.0, math.pi / 2, 0.0), color=CHARCOAL_WORN)
+    for ox in (-0.042, 0.0, 0.042):
+        p.ring("hydraulic", 0.044, 0.070, 0.022, segs=12, loc=(ox, 0.25, 0.0), rot=(0.0, math.pi / 2, 0.0), color=COPPER)
 
-    p.cyl("hydraulic", 0.032, 0.032, 0.205, segs=8, loc=(0.0, 0.25, 0.0), rot=(0.0, math.pi / 2, 0.0), color=STEEL)
-    for ox in (-0.036, 0.0, 0.036):
-        p.ring("hydraulic", 0.044, 0.068, 0.022, segs=10, loc=(ox, 0.25, 0.0), rot=(0.0, math.pi / 2, 0.0), color=COPPER)
+    # Lathed copper & oxblood jumper lead crimp ferrule
+    lathe_axis(p, (0.0, 0.60, -0.168), (0.0, 0.96, -0.28), [
+        (0.00, 0.048, COPPER_DARK),
+        (0.05, 0.044, COPPER),
+        (0.08, 0.036, OXBLOOD),
+        (0.14, 0.028, OXBLOOD_DARK),
+    ], "hydraulic", segs=10)
 
-    p.cyl("hydraulic", 0.042, 0.034, 0.09, segs=8, loc=(0.0, 0.635, -0.178),
-          rot=(math.pi / 2 + 0.28, 0.0, 0.0), color=COPPER)
-    p.cyl("hydraulic", 0.034, 0.026, 0.06, segs=8, loc=(0.0, 0.695, -0.195),
-          rot=(math.pi / 2 + 0.28, 0.0, 0.0), color=OXBLOOD)
-
+    # Forked warm-amber jaw sparks + spark collar
     add_spark_bolt(p, [
-        (-0.085, 0.02, -0.025), (-0.115, 0.055, 0.015), (-0.092, 0.095, 0.055), (-0.068, 0.13, 0.025)
+        (-0.088, 0.020, -0.028), (-0.122, 0.058, 0.016), (-0.094, 0.098, 0.058), (-0.068, 0.132, 0.025)
     ], radius=0.014)
     add_spark_bolt(p, [
-        (0.085, 0.015, 0.025), (0.120, 0.050, -0.012), (0.095, 0.095, -0.052), (0.068, 0.135, -0.020)
+        (0.088, 0.016, 0.028), (0.126, 0.054, -0.014), (0.098, 0.096, -0.055), (0.068, 0.135, -0.020)
     ], radius=0.014)
     add_spark_bolt(p, [
-        (-0.072, -0.015, 0.028), (-0.020, -0.032, -0.010), (0.024, -0.028, 0.022), (0.072, -0.015, -0.024)
+        (-0.074, -0.016, 0.030), (-0.022, -0.036, -0.010), (0.026, -0.030, 0.024), (0.074, -0.016, -0.026)
     ], radius=0.015)
-    add_spark_diamond(p, (-0.095, 0.015, 0.035), sx=0.034, sy=0.034, sz=0.078, rot=(0.2, 0.45, 0.0))
-    add_spark_diamond(p, (0.095, 0.015, -0.030), sx=0.034, sy=0.034, sz=0.078, rot=(-0.2, -0.45, 0.0))
-    p.ring("class_accent", 0.070, 0.086, 0.018, segs=10, loc=(0.0, 0.25, 0.0), rot=(0.0, math.pi / 2, 0.0))
+    add_spark_diamond(p, (-0.098, 0.015, 0.036), sx=0.036, sy=0.036, sz=0.082, rot=(0.2, 0.45, 0.0))
+    add_spark_diamond(p, (0.098, 0.015, -0.032), sx=0.036, sy=0.036, sz=0.082, rot=(-0.2, -0.45, 0.0))
+    p.ring("class_accent", 0.070, 0.088, 0.018, segs=12, loc=(0.0, 0.25, 0.0), rot=(0.0, math.pi / 2, 0.0))
 
-    sharpen(p)
     p.to_object(parent=root)
-
     common.empty("socket_bite", (0.0, 0.0, 0.0), root)
     common.empty("socket_spark", (0.0, 0.01, 0.04), root)
     common.empty("socket_lead", (0.0, 0.72, -0.20), root)
-
     return validate_and_export(root, os.path.join(out_dir, "ally_husk_clip.glb"))
 
 
 def build_tag(out_dir):
+    """Sculpted forged oxblood/amber Hollerith punched work-order card tag in a bolted copper bezel."""
     common.reset()
     setup_slots()
     root = common.empty("AllyHuskTag")
     p = Part("TagMesh")
 
-    p.box("paint", (0.56, 0.14, 0.11), loc=(0.0, 0.0, 0.045), color=COPPER, alpha=0.0)
-    p.box("paint", (0.60, 0.11, 0.045), loc=(0.0, 0.0, 0.012), color=CHARCOAL, alpha=0.0)
+    # Chamfered bolted mounting bezel housing
+    chamfer_box(p, "paint", (0.62, 0.13, 0.048), loc=(0.0, 0.0, 0.016), ch=0.012, color=CHARCOAL, alpha=0.0)
+    chamfer_box(p, "paint", (0.56, 0.145, 0.105), loc=(0.0, 0.0, 0.052), ch=0.014, color=COPPER, alpha=0.0)
     for sx in (-1, 1):
-        p.cyl("paint", 0.028, 0.028, 0.16, segs=6, loc=(sx * 0.24, 0.0, 0.055),
-              rot=(math.pi / 2, 0.0, 0.0), color=STEEL)
-        p.paint(p.bm.faces[-8:], "paint", STEEL, alpha=0.0)
+        add_hex_bolt(p, (sx * 0.24, 0.072, 0.055), (0, 1, 0), r=0.024, h=0.024, slot="paint", color=STEEL, alpha=0.0)
+        add_hex_bolt(p, (sx * 0.24, -0.072, 0.055), (0, -1, 0), r=0.024, h=0.024, slot="paint", color=STEEL, alpha=0.0)
 
     tilt = math.radians(10.0)
     card_mtx = Matrix.Translation((0.0, 0.0, 0.09)) @ Matrix.Rotation(tilt, 4, "X")
@@ -257,229 +326,315 @@ def build_tag(out_dir):
                        alpha=0.0 if slot == "paint" else 1.0)
 
     card_outline = [
-        (-0.26, 0.00),
-        (0.26, 0.00),
-        (0.26, 0.52),
-        (0.12, 0.66),
-        (-0.26, 0.66),
+        (-0.26, 0.00), (0.26, 0.00), (0.26, 0.52), (0.12, 0.66), (-0.26, 0.66),
     ]
     prism_mtx = card_mtx @ Matrix.Rotation(math.pi / 2, 4, "X")
     faces = p.prism("paint", card_outline, 0.046, matrix=prism_mtx, color=CREAM)
     p.paint(faces, "paint", CREAM, alpha=0.0)
 
+    # Oxblood punched header strip + side index tab with copper rim
     header_outline = [
-        (-0.266, 0.49),
-        (0.266, 0.49),
-        (0.266, 0.52),
-        (0.12, 0.666),
-        (-0.266, 0.666),
+        (-0.268, 0.49), (0.268, 0.49), (0.268, 0.52), (0.12, 0.668), (-0.268, 0.668),
     ]
-    hfaces = p.prism("paint", header_outline, 0.056, matrix=prism_mtx, color=OXBLOOD)
+    hfaces = p.prism("paint", header_outline, 0.058, matrix=prism_mtx, color=OXBLOOD)
     p.paint(hfaces, "paint", OXBLOOD, alpha=0.0)
     bmesh.ops.recalc_face_normals(p.bm, faces=p.bm.faces[:])
 
-    card_box((0.11, 0.054, 0.22), (-0.31, 0.0, 0.46), OXBLOOD)
-    card_box((0.028, 0.062, 0.24), (-0.36, 0.0, 0.46), COPPER)
+    card_box((0.115, 0.056, 0.225), (-0.312, 0.0, 0.46), OXBLOOD)
+    card_box((0.030, 0.066, 0.245), (-0.365, 0.0, 0.46), COPPER)
+    # Framed copper outer card rails + bottom clamp bar + steel retaining spring bar
+    card_box((0.028, 0.062, 0.50), (-0.264, 0.0, 0.248), COPPER)
+    card_box((0.028, 0.062, 0.52), (0.264, 0.0, 0.260), COPPER)
+    card_box((0.56, 0.064, 0.036), (0.0, 0.0, 0.016), COPPER)
+    card_box((0.36, 0.082, 0.026), (0.0, 0.0, 0.075), STEEL)
 
-    card_box((0.026, 0.058, 0.49), (-0.262, 0.0, 0.245), COPPER)
-    card_box((0.026, 0.058, 0.52), (0.262, 0.0, 0.260), COPPER)
-    card_box((0.55, 0.060, 0.032), (0.0, 0.0, 0.015), COPPER)
-
+    # Recessed charcoal Hollerith punch rows
     punch_rows = [
         (-0.16, 0.14, 0.075), (-0.02, 0.14, 0.055), (0.14, 0.14, 0.095),
         (-0.14, 0.23, 0.095), (0.05, 0.23, 0.065), (0.17, 0.23, 0.045),
         (-0.15, 0.56, 0.120), (0.04, 0.56, 0.080),
     ]
     for px, pz, pw in punch_rows:
-        card_box((pw, 0.062, 0.042), (px, 0.0, pz), CHARCOAL)
+        card_box((pw, 0.064, 0.042), (px, 0.0, pz), CHARCOAL)
 
+    # Framed warm-amber 3-tick shift pips (socket_tick_0..2) + tab glow pip
     for tx in (-0.15, 0.0, 0.15):
-        card_box((0.076, 0.068, 0.092), (tx, 0.0, 0.365), AMBER, slot="class_accent")
-    card_box((0.050, 0.066, 0.085), (-0.31, 0.0, 0.46), AMBER, slot="class_accent")
+        card_box((0.102, 0.060, 0.116), (tx, 0.0, 0.365), CHARCOAL_WORN)
+        card_box((0.078, 0.072, 0.094), (tx, 0.0, 0.365), AMBER, slot="class_accent")
+    card_box((0.052, 0.068, 0.086), (-0.312, 0.0, 0.46), AMBER, slot="class_accent")
 
-    card_box((0.34, 0.078, 0.022), (0.0, 0.0, 0.075), STEEL)
-
-    sharpen(p)
     p.to_object(parent=root)
-
     common.empty("socket_slot", (0.0, 0.0, 0.0), root)
     for i, tx in enumerate((-0.15, 0.0, 0.15)):
         pos = card_mtx @ Vector((tx, 0.0, 0.365))
         common.empty(f"socket_tick_{i}", tuple(pos), root)
-
     return validate_and_export(root, os.path.join(out_dir, "ally_husk_tag.glb"))
 
 
 def build_mast(out_dir):
+    """Hero Jacob's-ladder clip mast & frayed trailing copper lead matching ally_husk_overlay_ref.png:
+    bolted charcoal/oxblood pedestal, raked copper shaft + rear gusset brace, twin double-petticoat
+    bone-ivory porcelain ceramic shed insulators, bolted T-crossbar, flared copper Jacob's-ladder
+    horns with forked warm-amber arcs, and oxblood-banded jumper lead with copper crimp cuff &
+    3 crackling frayed bare copper wire strands."""
     common.reset()
     setup_slots()
     root = common.empty("AllyHuskMast")
     p = Part("MastMesh")
 
-    p.box("hydraulic", (0.44, 0.38, 0.10), loc=(0.0, 0.0, 0.05), color=CHARCOAL)
-    p.box("hydraulic", (0.34, 0.30, 0.12), loc=(0.0, 0.0, 0.14), color=OXBLOOD)
+    # 1. Heavy chamfered bolted charcoal base plate + stepped riveted oxblood pedestal + copper side lugs
+    chamfer_box(p, "hydraulic", (0.48, 0.42, 0.105), loc=(0.0, 0.0, 0.052), ch=0.025, color=CHARCOAL, cap_color=CHARCOAL_WORN)
+    chamfer_box(p, "hydraulic", (0.36, 0.32, 0.125), loc=(0.0, 0.0, 0.148), ch=0.020, color=OXBLOOD, cap_color=OXBLOOD)
+    chamfer_box(p, "hydraulic", (0.24, 0.22, 0.055), loc=(0.0, 0.0, 0.225), ch=0.015, color=CHARCOAL_WORN)
     for sx in (-1, 1):
         for sy in (-1, 1):
-            p.bolt((sx * 0.17, sy * 0.14, 0.10), (0, 0, 1), r=0.028, h=0.032, segs=6, slot="hydraulic")
-            p.paint(p.bm.faces[-8:], "hydraulic", STEEL)
-        p.box("hydraulic", (0.07, 0.14, 0.09), loc=(sx * 0.23, 0.0, 0.085), color=COPPER)
+            add_hex_bolt(p, (sx * 0.185, sy * 0.155, 0.104), (0, 0, 1), r=0.026, h=0.032, slot="hydraulic", color=STEEL)
+        # Side copper grounding terminal lugs with bolt pins
+        chamfer_box(p, "hydraulic", (0.085, 0.155, 0.095), loc=(sx * 0.245, 0.0, 0.090), ch=0.012, color=COPPER)
+        p.cyl("hydraulic", 0.028, 0.028, 0.185, segs=8, loc=(sx * 0.255, 0.0, 0.092),
+              rot=(math.pi / 2, 0.0, 0.0), color=COPPER_DARK)
 
-    p0 = Vector((0.0, 0.0, 0.16))
-    p_mid = Vector((0.0, -0.14, 0.72))
+    # 2. Slightly-raked heavy tapered copper mast + rear charcoal steel gusset brace strut
+    p0 = Vector((0.0, 0.0, 0.20))
     p_top = Vector((0.0, -0.28, 1.24))
-    p.rod("hydraulic", p0, p_mid, 0.068, segs=8, r2=0.058, color=COPPER)
-    p.rod("hydraulic", p_mid, p_top, 0.054, segs=8, r2=0.044, color=COPPER)
-    p.beam("hydraulic", (0.0, -0.16, 0.10), (0.0, -0.14, 0.66), 0.045, 0.045, color=CHARCOAL)
-
     mast_dir = (p_top - p0).normalized()
     mast_rot = Vector((0, 0, 1)).rotation_difference(mast_dir).to_euler()
-    for t in (0.44, 0.78):
+    mast_len = (p_top - p0).length
+    lathe_axis(p, p0, mast_dir, [
+        (0.00, 0.095, CHARCOAL),
+        (0.06, 0.088, COPPER_DARK),
+        (0.10, 0.072, COPPER),
+        (mast_len * 0.55, 0.058, COPPER),
+        (mast_len, 0.046, COPPER),
+    ], "hydraulic", segs=12)
+
+    # Rear charcoal gusset brace strut anchored to bolted heel bracket (matching ref!)
+    chamfer_box(p, "hydraulic", (0.11, 0.12, 0.065), loc=(0.0, -0.20, 0.12), ch=0.010, color=CHARCOAL_WORN)
+    p.beam("hydraulic", (0.0, -0.19, 0.13), (0.0, -0.15, 0.72), 0.048, 0.052, color=CHARCOAL)
+    p.cyl("hydraulic", 0.078, 0.078, 0.055, segs=10, loc=tuple(p0 + mast_dir * 0.52), rot=mast_rot, color=CHARCOAL_WORN)
+
+    # 3. TWO sculpted double-petticoat glazed bone/cream porcelain ceramic shed insulators (smooth 14-sided lathe!)
+    for t in (0.42, 0.76):
         c = p0.lerp(p_top, t)
-        p.cyl("hydraulic", 0.145, 0.105, 0.065, segs=10, loc=tuple(c - mast_dir * 0.045), rot=mast_rot, color=BONE)
-        p.cyl("hydraulic", 0.095, 0.095, 0.045, segs=10, loc=tuple(c), rot=mast_rot, color=CHARCOAL)
-        p.cyl("hydraulic", 0.130, 0.085, 0.065, segs=10, loc=tuple(c + mast_dir * 0.045), rot=mast_rot, color=BONE)
-        p.cyl("hydraulic", 0.082, 0.082, 0.036, segs=8, loc=tuple(c - mast_dir * 0.095), rot=mast_rot, color=COPPER)
+        lathe_axis(p, c, mast_dir, [
+            (-0.110, 0.074, COPPER_DARK),
+            (-0.082, 0.084, COPPER),
+            (-0.076, 0.100, CHARCOAL),
+            (-0.060, 0.158, CREAM),
+            (-0.036, 0.142, BONE),
+            (-0.018, 0.092, CHARCOAL),
+            ( 0.012, 0.092, CHARCOAL),
+            ( 0.026, 0.148, CREAM),
+            ( 0.052, 0.130, BONE),
+            ( 0.074, 0.084, COPPER),
+            ( 0.096, 0.070, COPPER_DARK),
+        ], "hydraulic", segs=14)
 
-    cross_c = p_top - mast_dir * 0.04
-    p.box("hydraulic", (0.88, 0.09, 0.085), loc=tuple(cross_c), rot=mast_rot, color=CHARCOAL)
-    p.box("hydraulic", (0.22, 0.125, 0.125), loc=tuple(cross_c), rot=mast_rot, color=OXBLOOD)
-    p.cyl("class_accent", 0.072, 0.072, 0.048, segs=8, loc=tuple(p_top + mast_dir * 0.025), rot=mast_rot)
+    # 4. Bolted charcoal T-crossbar + oxblood central clamp yoke + glowing amber top cap boss
+    cross_c = p_top - mast_dir * 0.035
+    chamfer_box(p, "hydraulic", (0.90, 0.098, 0.092), loc=tuple(cross_c), rot=mast_rot, ch=0.012, color=CHARCOAL, cap_color=CHARCOAL_WORN)
+    chamfer_box(p, "hydraulic", (0.24, 0.136, 0.132), loc=tuple(cross_c), rot=mast_rot, ch=0.014, color=OXBLOOD)
+    for sx in (-1, 1):
+        add_hex_bolt(p, tuple(cross_c + Vector((sx * 0.085, 0.068, 0.0))), (0, 1, 0), r=0.018, h=0.020, slot="hydraulic", color=STEEL)
+        add_hex_bolt(p, tuple(cross_c + Vector((sx * 0.085, -0.068, 0.0))), (0, -1, 0), r=0.018, h=0.020, slot="hydraulic", color=STEEL)
+        # Crossbar end-clamp bands
+        chamfer_box(p, "hydraulic", (0.055, 0.118, 0.112), loc=tuple(cross_c + Vector((sx * 0.41, 0.0, 0.0))), rot=mast_rot, ch=0.008, color=COPPER_DARK)
+    # Glowing amber top insulator boss & copper collar
+    p.cyl("hydraulic", 0.088, 0.082, 0.026, segs=12, loc=tuple(p_top + mast_dir * 0.012), rot=mast_rot, color=COPPER)
+    p.cyl("class_accent", 0.072, 0.064, 0.052, segs=12, loc=tuple(p_top + mast_dir * 0.044), rot=mast_rot)
 
+    # 5. Twin flared copper Jacob's-ladder horns seated in bone porcelain bushings (smooth swept copper curves!)
     horn_tips = []
     for sx in (-1, 1):
-        base_pt = cross_c + Vector((sx * 0.34, 0.0, 0.02))
-        elbow_pt = cross_c + Vector((sx * 0.24, -0.02, 0.16))
-        tip_pt = cross_c + Vector((sx * 0.42, -0.06, 0.38))
-        p.cyl("hydraulic", 0.065, 0.055, 0.055, segs=8, loc=tuple(base_pt), color=BONE)
-        p.rod("hydraulic", base_pt, elbow_pt, 0.034, segs=6, r2=0.028, color=COPPER)
-        p.rod("hydraulic", elbow_pt, tip_pt, 0.028, segs=6, r2=0.018, color=COPPER)
-        p.ico("hydraulic", 0.034, subdiv=1, loc=tuple(elbow_pt), color=COPPER)
-        p.ico("hydraulic", 0.030, subdiv=1, loc=tuple(tip_pt), color=COPPER)
-        add_spark_diamond(p, tip_pt + Vector((0, 0, 0.02)), sx=0.042, sy=0.042, sz=0.088,
-                          rot=(0.0, sx * 0.35, 0.0))
+        base_pt = cross_c + Vector((sx * 0.33, 0.0, 0.02))
+        lathe_axis(p, base_pt, (0, 0, 1), [
+            (-0.02, 0.076, CHARCOAL),
+            ( 0.00, 0.072, BONE),
+            ( 0.03, 0.062, BONE_SHADE),
+            ( 0.06, 0.046, COPPER_DARK),
+        ], "hydraulic", segs=10)
+        h_pts = [
+            base_pt + Vector((0.0, 0.0, 0.04)),
+            cross_c + Vector((sx * 0.25, -0.012, 0.14)),
+            cross_c + Vector((sx * 0.27, -0.024, 0.23)),
+            cross_c + Vector((sx * 0.35, -0.044, 0.32)),
+            cross_c + Vector((sx * 0.44, -0.064, 0.40)),
+        ]
+        swept_tube(p, h_pts, [0.036, 0.032, 0.029, 0.024, 0.019], "hydraulic", COPPER, segs=8)
+        tip_pt = h_pts[-1]
+        p.ico("hydraulic", 0.028, subdiv=1, loc=tuple(tip_pt), color=COPPER)
+        add_spark_diamond(p, tip_pt + Vector((0, 0, 0.022)), sx=0.044, sy=0.044, sz=0.090, rot=(0.0, sx * 0.35, 0.0))
         horn_tips.append(tip_pt)
 
-    arc_pts = [
+    # 6. Razor-sharp multi-jagged warm-amber Jacob's-ladder lightning arc + delicate radiating plasma forks!
+    arc_main = [
         horn_tips[0],
-        cross_c + Vector((-0.20, -0.04, 0.44)),
-        cross_c + Vector((-0.04, -0.07, 0.36)),
-        cross_c + Vector((0.08, -0.05, 0.48)),
-        cross_c + Vector((0.23, -0.04, 0.41)),
+        cross_c + Vector((-0.34, -0.055, 0.44)),
+        cross_c + Vector((-0.24, -0.042, 0.37)),
+        cross_c + Vector((-0.14, -0.068, 0.47)),
+        cross_c + Vector((-0.03, -0.048, 0.39)),
+        cross_c + Vector(( 0.08, -0.062, 0.48)),
+        cross_c + Vector(( 0.19, -0.044, 0.38)),
+        cross_c + Vector(( 0.31, -0.058, 0.45)),
         horn_tips[1],
     ]
-    add_spark_bolt(p, arc_pts, radius=0.020)
+    add_spark_bolt(p, arc_main, radius=0.013)
+    # Delicate spiky lightning tendrils branching off the main arc (matching ally_husk_overlay_ref.png!)
+    add_spark_bolt(p, [
+        cross_c + Vector((-0.14, -0.068, 0.47)),
+        cross_c + Vector((-0.19, -0.055, 0.56)),
+        cross_c + Vector((-0.12, -0.045, 0.61)),
+    ], radius=0.008)
+    add_spark_bolt(p, [
+        cross_c + Vector(( 0.08, -0.062, 0.48)),
+        cross_c + Vector(( 0.14, -0.050, 0.57)),
+        cross_c + Vector(( 0.22, -0.045, 0.54)),
+    ], radius=0.008)
+    add_spark_bolt(p, [
+        cross_c + Vector((-0.03, -0.048, 0.39)),
+        cross_c + Vector(( 0.01, -0.060, 0.31)),
+    ], radius=0.008)
+    add_spark_diamond(p, cross_c + Vector((-0.03, -0.054, 0.43)), sx=0.036, sy=0.032, sz=0.062, rot=(0.1, 0.2, 0.0))
 
+    # 7. Arched charcoal jumper cable with oxblood tape bands, copper crimp cuff & 3 frayed crackling strands!
     lead_pts = [
-        p0.lerp(p_top, 0.72) + Vector((0.0, -0.08, 0.0)),
-        Vector((0.06, -0.46, 1.06)),
-        Vector((-0.05, -0.74, 0.96)),
-        Vector((0.04, -1.00, 0.78)),
-        Vector((0.00, -1.24, 0.68)),
+        p0.lerp(p_top, 0.68) + Vector((0.0, -0.07, 0.0)),
+        Vector(( 0.04, -0.34, 1.04)),
+        Vector(( 0.06, -0.56, 1.07)),
+        Vector((-0.04, -0.82, 0.94)),
+        Vector(( 0.03, -1.04, 0.78)),
+        Vector(( 0.00, -1.24, 0.68)),
     ]
-    add_cable(p, lead_pts, 0.038, "hydraulic", CHARCOAL, segs=8)
-    for a, b in ((lead_pts[1], lead_pts[2]), (lead_pts[2], lead_pts[3])):
+    swept_tube(p, lead_pts, 0.039, "hydraulic", CHARCOAL, segs=8)
+    # Twin oxblood insulation tape bands wrapping the arched cable
+    for i_seg in (1, 3):
+        a, b = lead_pts[i_seg], lead_pts[i_seg + 1]
         mid = a.lerp(b, 0.5)
         d = (b - a).normalized()
-        p.rod("hydraulic", mid - d * 0.045, mid + d * 0.045, 0.046, segs=8, color=OXBLOOD)
+        lathe_axis(p, mid, d, [
+            (-0.055, 0.042, OXBLOOD_DARK),
+            (-0.042, 0.049, OXBLOOD),
+            ( 0.042, 0.049, OXBLOOD),
+            ( 0.055, 0.042, OXBLOOD_DARK),
+        ], "hydraulic", segs=10)
 
+    # Stepped lathed copper crimp ferrule cuff at trailing cable tip
     cuff = lead_pts[-1]
-    p.rod("hydraulic", lead_pts[-2].lerp(cuff, 0.75), cuff + Vector((0.0, -0.04, -0.02)),
-          0.048, segs=8, r2=0.040, color=COPPER)
+    cuff_dir = (cuff - lead_pts[-2]).normalized()
+    lathe_axis(p, cuff - cuff_dir * 0.07, cuff_dir, [
+        (0.00, 0.042, CHARCOAL_WORN),
+        (0.02, 0.052, COPPER_DARK),
+        (0.07, 0.050, COPPER),
+        (0.11, 0.042, COPPER),
+        (0.13, 0.034, COPPER_DARK),
+    ], "hydraulic", segs=10)
+
+    # 3 curved bare copper splayed wire strands + warm-amber spark bursts & cross-arc!
     fray_strands = [
-        [cuff, cuff + Vector((-0.11, -0.15, 0.08)), cuff + Vector((-0.18, -0.27, 0.14))],
-        [cuff, cuff + Vector((0.02, -0.18, -0.05)), cuff + Vector((0.05, -0.32, -0.11))],
-        [cuff, cuff + Vector((0.12, -0.14, 0.05)), cuff + Vector((0.20, -0.25, 0.02))],
+        [cuff, cuff + Vector((-0.08, -0.12, 0.06)), cuff + Vector((-0.15, -0.22, 0.12)), cuff + Vector((-0.20, -0.30, 0.15))],
+        [cuff, cuff + Vector(( 0.02, -0.14, -0.04)), cuff + Vector(( 0.04, -0.25, -0.09)), cuff + Vector(( 0.06, -0.34, -0.13))],
+        [cuff, cuff + Vector(( 0.09, -0.12, 0.04)), cuff + Vector(( 0.16, -0.21, 0.03)), cuff + Vector(( 0.22, -0.28, 0.01))],
     ]
     for strand in fray_strands:
-        add_cable(p, strand, 0.017, "hydraulic", COPPER, segs=6)
-        add_spark_diamond(p, strand[-1], sx=0.038, sy=0.038, sz=0.075, rot=(0.6, 0.2, 0.0))
+        swept_tube(p, strand, [0.020, 0.017, 0.014, 0.010], "hydraulic", COPPER, segs=6)
+        add_spark_diamond(p, strand[-1], sx=0.040, sy=0.040, sz=0.078, rot=(0.6, 0.2, 0.0))
 
     add_spark_bolt(p, [
         fray_strands[0][-1],
-        cuff + Vector((-0.02, -0.28, 0.07)),
+        cuff + Vector((-0.03, -0.30, 0.08)),
         fray_strands[2][-1],
-    ], radius=0.013)
+    ], radius=0.014)
+    add_spark_bolt(p, [
+        fray_strands[1][-1],
+        cuff + Vector((0.08, -0.29, -0.05)),
+        fray_strands[2][-1],
+    ], radius=0.011)
 
-    sharpen(p)
     p.to_object(parent=root)
-
     common.empty("socket_base", (0.0, 0.0, 0.0), root)
     common.empty("socket_arc_left", tuple(horn_tips[0]), root)
     common.empty("socket_arc_right", tuple(horn_tips[1]), root)
     common.empty("socket_lead_tip", tuple(cuff + Vector((0.0, -0.28, 0.0))), root)
-    feed = p0.lerp(p_top, 0.44)
-    common.empty("socket_clip_feed_l", (feed.x - 0.13, feed.y, feed.z), root)
-    common.empty("socket_clip_feed_r", (feed.x + 0.13, feed.y, feed.z), root)
-
+    feed = p0.lerp(p_top, 0.42)
+    common.empty("socket_clip_feed_l", (feed.x - 0.14, feed.y, feed.z), root)
+    common.empty("socket_clip_feed_r", (feed.x + 0.14, feed.y, feed.z), root)
     return validate_and_export(root, os.path.join(out_dir, "ally_husk_mast.glb"))
 
 
 def build_lead(out_dir):
+    """Smooth 1.0 m arched insulated copper jumper lead segment with lathed crimp boots & spark rings."""
     common.reset()
     setup_slots()
     root = common.empty("AllyHuskLead")
     p = Part("LeadMesh")
 
-    steps = 8
-    pts = []
-    for k in range(steps + 1):
-        t = k / steps
-        arch = 0.13 * math.sin(math.pi * t)
-        pts.append(Vector((0.0, t, arch)))
-    add_cable(p, pts, 0.028, "hydraulic", CHARCOAL, segs=8)
+    steps = 12
+    pts = [Vector((0.0, k / steps, 0.135 * math.sin(math.pi * k / steps))) for k in range(steps + 1)]
+    swept_tube(p, pts, 0.029, "hydraulic", CHARCOAL, segs=8)
 
     for a, b in ((pts[0], pts[1]), (pts[-1], pts[-2])):
         d = (b - a).normalized()
-        p.rod("hydraulic", a, a + d * 0.065, 0.038, segs=8, color=COPPER)
-        p.rod("hydraulic", a + d * 0.065, a + d * 0.125, 0.036, segs=8, color=OXBLOOD)
+        lathe_axis(p, a, d, [
+            (0.000, 0.038, COPPER_DARK),
+            (0.055, 0.042, COPPER),
+            (0.070, 0.039, OXBLOOD),
+            (0.130, 0.036, OXBLOOD_DARK),
+        ], "hydraulic", segs=10)
 
     for t in (0.33, 0.67):
         idx = int(round(t * steps))
         c = pts[idx]
         d = (pts[min(idx + 1, steps)] - pts[max(idx - 1, 0)]).normalized()
-        p.rod("hydraulic", c - d * 0.032, c + d * 0.032, 0.036, segs=8, color=COPPER)
-        p.ico("class_accent", 0.044, subdiv=1, loc=tuple(c))
+        rot = Vector((0, 0, 1)).rotation_difference(d).to_euler()
+        p.cyl("hydraulic", 0.039, 0.039, 0.068, segs=10, loc=tuple(c), rot=rot, color=COPPER)
+        p.ring("class_accent", 0.039, 0.056, 0.026, segs=10, loc=tuple(c), rot=rot)
 
-    sharpen(p)
     p.to_object(parent=root)
-
     common.empty("socket_start", (0.0, 0.0, 0.0), root)
     common.empty("socket_end", (0.0, 1.0, 0.0), root)
-
     return validate_and_export(root, os.path.join(out_dir, "ally_husk_lead.glb"))
 
 
 def build_wreck(out_dir):
-    """Replaces raw BoxMesh + SphereMesh in ally_husk_look.build_wreck_marker():
-    slumped canted oxide Fleet housing with popped access hatch, copper jumper terminal stubs,
-    and glowing warm AMBER #E5A044 salvage spark bead (strictly B6 compliant, zero HAZARD)."""
+    """Sculpted slumped oxide Fleet salvage housing with flanged steel skids, popped access hatch,
+    bone-porcelain insulated copper jumper terminal posts, and warm-amber salvage spark arc."""
     common.reset()
     setup_slots()
     root = common.empty("AllyHuskWreck")
     p = Part("WreckMesh")
 
-    p.box("hydraulic", (1.06, 1.18, 0.10), loc=(0.0, 0.0, 0.05), color=CHARCOAL)
+    # Flanged steel skid sled & chamfered base plate
+    chamfer_box(p, "hydraulic", (1.06, 1.18, 0.10), loc=(0.0, 0.0, 0.05), ch=0.02, color=CHARCOAL)
     for sx in (-0.48, 0.48):
-        p.box("hydraulic", (0.14, 1.24, 0.12), loc=(sx, 0.0, 0.06), color=STEEL)
+        chamfer_box(p, "hydraulic", (0.14, 1.26, 0.13), loc=(sx, 0.0, 0.065), ch=0.018, color=STEEL)
 
+    # Canted beveled oxblood Fleet chassis with charcoal louvered crown & popped steel inspection hatch
     hull_rot = (math.radians(12.0), math.radians(-14.0), math.radians(18.0))
-    p.box("hydraulic", (0.94, 1.06, 0.48), loc=(0.0, 0.0, 0.34), rot=hull_rot, color=OXBLOOD)
-    p.box("hydraulic", (0.78, 0.90, 0.12), loc=(0.02, 0.0, 0.56), rot=hull_rot, color=CHARCOAL)
+    chamfer_box(p, "hydraulic", (0.96, 1.08, 0.48), loc=(0.0, 0.0, 0.34), rot=hull_rot, ch=0.04, color=OXBLOOD)
+    chamfer_box(p, "hydraulic", (0.80, 0.92, 0.13), loc=(0.02, 0.0, 0.56), rot=hull_rot, ch=0.025, color=CHARCOAL, cap_color=CHARCOAL_WORN)
+    chamfer_box(p, "hydraulic", (0.58, 0.54, 0.075), loc=(-0.14, 0.04, 0.69),
+                rot=(math.radians(10.0), math.radians(-38.0), math.radians(18.0)), ch=0.015, color=STEEL)
 
-    p.box("hydraulic", (0.56, 0.52, 0.07), loc=(-0.14, 0.04, 0.68),
-          rot=(math.radians(10.0), math.radians(-38.0), math.radians(18.0)), color=STEEL)
-    for sx in (-0.12, 0.14):
-        p.cyl("hydraulic", 0.055, 0.048, 0.24, segs=8, loc=(sx, -0.02, 0.66), color=COPPER)
-        p.cyl("hydraulic", 0.032, 0.032, 0.08, segs=6, loc=(sx, -0.02, 0.80), color=BONE)
+    # Twin ceramic-collared copper jumper terminal posts
+    for sx in (-0.13, 0.15):
+        lathe_axis(p, (sx, -0.02, 0.54), (0, 0, 1), [
+            (0.00, 0.068, CHARCOAL),
+            (0.04, 0.060, COPPER_DARK),
+            (0.14, 0.052, COPPER),
+            (0.18, 0.072, BONE),
+            (0.22, 0.064, BONE_SHADE),
+            (0.26, 0.036, COPPER),
+            (0.30, 0.028, COPPER_DARK),
+        ], "hydraulic", segs=10)
 
+    # Warm-amber salvage arc & faceted beacon diamond
     add_spark_bolt(p, [
-        (-0.12, -0.02, 0.80), (-0.03, 0.04, 0.88), (0.05, -0.04, 0.84), (0.14, -0.02, 0.80)
-    ], radius=0.018)
-    add_spark_diamond(p, (0.01, 0.0, 0.92), sx=0.075, sy=0.075, sz=0.14)
+        (-0.13, -0.02, 0.84), (-0.03, 0.045, 0.91), (0.055, -0.045, 0.87), (0.15, -0.02, 0.84)
+    ], radius=0.019)
+    add_spark_diamond(p, (0.01, 0.0, 0.95), sx=0.078, sy=0.078, sz=0.145)
 
-    sharpen(p)
     p.to_object(parent=root)
-    common.empty("socket_spark", (0.01, 0.0, 0.92), root)
+    common.empty("socket_spark", (0.01, 0.0, 0.95), root)
     return validate_and_export(root, os.path.join(out_dir, "ally_husk_wreck.glb"))
 
 

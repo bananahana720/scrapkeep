@@ -85,10 +85,10 @@ func build(owner_warden, half_height: float) -> void:
 	warden = owner_warden
 	name = "WardenLook"
 	_ground = -half_height
-	body_material = Palette.solid(Palette.CHARCOAL)
+	body_material = _dress_painted(Palette.solid(Palette.CHARCOAL), 2.4)
 	body_material.metallic = 0.5
 	body_material.roughness = 0.5
-	plate_material = warden.make_plate_material(Enemy.rim_frame_mask())
+	plate_material = _dress_painted(warden.make_plate_material(Enemy.rim_frame_mask()), 2.4)
 	_vent_material = _glow(_rest_core_color() if posture_fight() else Palette.AMBER, 0.35)
 	_build_collar()
 	_build_jaws()
@@ -159,13 +159,20 @@ func _mesh(mesh: Mesh, material: Material, at: Vector3, parent: Node3D = self, l
 	return instance
 
 
-static func _glow(color: Color, energy: float) -> StandardMaterial3D:
-	var mat := Palette.solid(color, energy)
+static func _dress_painted(mat: StandardMaterial3D, tile := 2.4) -> StandardMaterial3D:
+	mat.albedo_texture = Palette.painted_texture()
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE / maxf(tile, 0.25)
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	return mat
 
 
+static func _glow(color: Color, energy: float) -> StandardMaterial3D:
+	return _dress_painted(Palette.solid(color, energy), 2.0)
+
+
 static func _flat(color: Color, alpha: float) -> StandardMaterial3D:
-	var mat := Palette.unshaded(Color(color, alpha))
+	var mat := _dress_painted(Palette.unshaded(Color(color, alpha)), 2.0)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	return mat

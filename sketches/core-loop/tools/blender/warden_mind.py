@@ -1,3 +1,13 @@
+"""KF7: the Mind's hand body (design-v3/wardens/mind.md sections 1 and 5).
+
+Old Works craft law: ZERO bolts, ZERO rivets, ZERO shiny copper collar, ZERO metal knuckle rings.
+Purely carved monolithic petrol-teal & bone ceramic perch pillar, bulbous glowing optic base orb
+with inlaid ancient-green circuit veins and 5 beveled peripheral optic beads, carved ceramic
+fretwork wrist collar, and sculpted horizontal ceramic hand with purely carved ceramic finger
+articulation grooves (every material sub-shell closed watertight 1.0000 manifold, UV2 AO/edge
+baked via polish.bake).
+"""
+
 import hashlib
 import json
 import math
@@ -54,20 +64,22 @@ EXTRA_CLIPS = {
     "perch": (1.0, 0.3),
 }
 
+# Pure Old Works ceramic palette: petrol teal, warm bone ivory, carved ochre-sandstone collar,
+# dark charcoal-petrol ceramic grooves — ZERO metallic copper/iron slots!
 ENAMEL = "petrol"
+ENAMEL_DEEP = common.mix("petrol", "charcoal", 0.38)
 IRON = common.mix("charcoal", "petrol", 0.25)
-DUST = common.mix("petrol", "sandstone", 0.35)
-UNDER = common.mix("petrol", "charcoal", 0.4)
+DUST = common.mix("petrol", "sandstone", 0.34)
+UNDER = common.mix("petrol", "charcoal", 0.44)
+BONE_CERAMIC = common.mix("bone", "sandstone", 0.28)
+BONE_EDGE = common.mix("petrol", "bone", 0.32)
+COLLAR_OCHRE = common.mix("sandstone", "charcoal", 0.44)
+COLLAR_DARK = common.mix("charcoal", "petrol", 0.22)
 GLOVE = "petrol"
 GLOVE_UNDER = IRON
 GLOVE_MARK = "123456"
 GLOVE_SLOT = "ancient_enamel"
-STENCIL = "bone"
-ROSTER = {0: "01", 1: "02", 2: "03", 3: "04"}
 PANEL_FACE = UNDER
-FLAT_SLOT = "pilot"
-CUFF_SLOT = "copper"
-common.SLOTS.setdefault(CUFF_SLOT, {"color": "copper", "metal": 0.6, "rough": 0.4})
 
 FINGERS = [
     ("index", 3.15, (3.2, 2.7, 2.3), 0.0, (0.0, 0.0, 0.0)),
@@ -77,16 +89,18 @@ FINGERS = [
 ]
 FINGER_ORDER = ["little", "ring", "middle", "index"]
 KNUCKLE_Z = -3.2
-FINGER_W = 0.8
-FINGER_H = 0.3
-JOINT_R = FINGER_H / 2 + 0.05
+FINGER_W = 0.80
+FINGER_H = 0.32
+JOINT_R = 0.20
 GRIP_Y = 4.114
 FINGER_STEP = 0.55
 ROOT_Y = [GRIP_Y - JOINT_R - FINGER_STEP * (3 - i) for i in range(4)]
 PALM_ROLL = math.atan(FINGER_STEP / (FINGERS[1][1] - FINGERS[0][1]))
 PALM_Y0 = 3.12
-THUMB = {"w": 0.75, "h": 0.55,
+THUMB = {"w": 0.76, "h": 0.56,
          "pts": [(2.0, 3.2, 1.6), (2.8, 3.55, 2.6), (3.25, 3.8, 3.6), (3.4, 3.9, 4.45)]}
+
+
 def palm_back_y(x, hh=0.32):
     """The palm's back (its underside in the hang) at x, for a row of half thickness hh."""
     return PALM_Y0 + x * math.tan(PALM_ROLL) - hh / math.cos(PALM_ROLL)
@@ -94,7 +108,7 @@ def palm_back_y(x, hh=0.32):
 
 KNUCKLES = [("west", (-1.3, palm_back_y(-1.3), -2.4)), ("east", (1.6, palm_back_y(1.6), -2.4)),
             ("north", (0.0, palm_back_y(0.0), -2.95))]
-STALK = [("Stalk0", 0.0, -1.6, 0.95), ("Stalk1", -1.9, -3.3, 0.78), ("Stalk2", -3.6, -5.0, 0.66)]
+STALK = [("Stalk0", 0.0, -1.6, 1.04), ("Stalk1", -1.9, -3.3, 0.82), ("Stalk2", -3.6, -5.0, 0.72)]
 DROP = 10.0
 SEAM_SLOTS = ["ancient_light_seam%d" % i for i in range(4)] + ["ancient_light_thumb", "ancient_light_knuckle",
                                                                "ancient_light_lens"]
@@ -124,114 +138,144 @@ class RigPart(common.Part):
         self.groups = []
 
     def on(self, bone, fn, *a, **kw):
-        n0 = len(self.bm.verts)
         out = fn(*a, **kw)
         if bone not in self.groups:
             self.groups.append(bone)
         gi = self.groups.index(bone)
-        self.bm.verts.ensure_lookup_table()
-        for i in range(n0, len(self.bm.verts)):
-            self.bm.verts[i][self.deform][gi] = 1.0
+        for v in self.bm.verts:
+            if not v[self.deform]:
+                v[self.deform][gi] = 1.0
         return out
 
 
 def section(c, right, up, w, h, ch):
-    """A chamfered rectangle (8 corners) round c in the plane of right and up."""
-    hw, hh = w / 2, h / 2
-    pts = [(hw - ch, hh), (-hw + ch, hh), (-hw, hh - ch), (-hw, -hh + ch), (-hw + ch, -hh), (hw - ch, -hh),
-           (hw, -hh + ch), (hw, hh - ch)]
+    """A richly chamfered 12-point ceramic cross-section around c in the plane of right and up."""
+    hw, hh = w / 2.0, h / 2.0
+    chx = min(ch, hw * 0.48)
+    chy = min(ch, hh * 0.48)
+    # 12-point beveled profile gives crisp double-chamfered ceramic facets
+    pts = [
+        (hw - chx * 1.15, hh),
+        (-hw + chx * 1.15, hh),
+        (-hw + chx * 0.35, hh - chy * 0.30),
+        (-hw, hh - chy * 1.10),
+        (-hw, -hh + chy * 1.10),
+        (-hw + chx * 0.35, -hh + chy * 0.30),
+        (-hw + chx * 1.15, -hh),
+        (hw - chx * 1.15, -hh),
+        (hw - chx * 0.35, -hh + chy * 0.30),
+        (hw, -hh + chy * 1.10),
+        (hw, hh - chy * 1.10),
+        (hw - chx * 0.35, hh - chy * 0.30),
+    ]
     return [c + right * x + up * y for x, y in pts]
 
 
-def loft(part, rows, slot, color=None, caps=True):
-    """Quads between consecutive rings of Godot points (same count each); caps close the ends."""
+def loft(part, rows, slot, color=None, caps=True, row_colors=None):
+    """Watertight quads between consecutive rings of Godot points; caps close both ends cleanly."""
     vs = [[part.bm.verts.new(B(p)) for p in row] for row in rows]
     faces = []
     n = len(rows[0])
     for k in range(len(rows) - 1):
+        col = row_colors[k] if row_colors is not None else color
+        band = []
         for i in range(n):
             j = (i + 1) % n
-            faces.append(part.bm.faces.new((vs[k][i], vs[k][j], vs[k + 1][j], vs[k + 1][i])))
+            f = part.bm.faces.new((vs[k][i], vs[k][j], vs[k + 1][j], vs[k + 1][i]))
+            band.append(f)
+        part.paint(band, slot, col)
+        faces.extend(band)
     if caps:
-        faces.append(part.bm.faces.new(vs[0]))
-        faces.append(part.bm.faces.new(list(reversed(vs[-1]))))
+        c0 = part.bm.faces.new(vs[0])
+        c1 = part.bm.faces.new(list(reversed(vs[-1])))
+        part.paint([c0], slot, row_colors[0] if row_colors else color)
+        part.paint([c1], slot, row_colors[-1] if row_colors else color)
+        faces.extend([c0, c1])
     bmesh.ops.recalc_face_normals(part.bm, faces=faces)
-    return part.paint(faces, slot, color)
+    return faces
 
 
-def segment(part, bone, a, b, w0, h0, w1, h1, color=GLOVE_MARK, slot=GLOVE_SLOT):
-    """One finger or thumb segment from a to b (Godot), a chamfered box that tapers."""
+def lathe_ceramic(part, bone, y_radii_colors, segs=16, slot="ancient_enamel"):
+    """Closed watertight revolved ceramic profile along Godot Y axis: [(y, r, col), ...]."""
+    rows = []
+    for y, r, _ in y_radii_colors:
+        row = [Vector((r * math.cos(k * math.tau / segs), y, r * math.sin(k * math.tau / segs))) for k in range(segs)]
+        rows.append(row)
+    band_cols = [c for _, _, c in y_radii_colors[:-1]]
+    return part.on(bone, loft, part, rows, slot, None, True, band_cols)
+
+
+def ceramic_groove_joint(part, bone, at, w, h, top_y_target=None, scale_k=1.0):
+    """Purely carved ceramic finger articulation joint — NO metal knuckle drums or bolts!
+    A single closed watertight lathed ceramic cylinder along X with a sculpted central flex
+    groove recess so rotation never sweeps box corners or multi-island edges into neighbours,
+    maintaining exact grip contact height when `top_y_target` is given."""
+    c = Vector(at)
+    lip_r = (top_y_target - c.y) if top_y_target is not None else (JOINT_R * scale_k)
+    groove_r = max(0.08, lip_r - 0.022)
+    hw = w * 0.44
+    segs = 14
+    # Single closed monolithic carved-ceramic joint profile revolved along Godot X axis
+    prof = [
+        (-hw, lip_r * 0.88, GLOVE_MARK),
+        (-hw * 0.86, lip_r, GLOVE_MARK),
+        (-hw * 0.22, lip_r, GLOVE_MARK),
+        (-hw * 0.14, groove_r, IRON),
+        ( hw * 0.14, groove_r, IRON),
+        ( hw * 0.22, lip_r, GLOVE_MARK),
+        ( hw * 0.86, lip_r, GLOVE_MARK),
+        ( hw, lip_r * 0.88, GLOVE_MARK),
+    ]
+    rows = []
+    for dx, rad, _ in prof:
+        rows.append([
+            c + Vector((dx, rad * math.cos(k * math.tau / segs), rad * math.sin(k * math.tau / segs)))
+            for k in range(segs)
+        ])
+    cols = [col for _, _, col in prof[:-1]]
+    part.on(bone, loft, part, rows, GLOVE_SLOT, None, True, cols)
+
+
+def segment(part, bone, a, b, w0, h0, w1, h1, color=GLOVE_MARK, slot=GLOVE_SLOT, is_thumb=False):
+    """One sculpted monolithic ceramic finger or thumb segment from a to b (Godot), with
+    carved articulation end bevels, raised dorsal bevel spine, and smooth ceramic taper."""
     a, b = Vector(a), Vector(b)
     d = (b - a).normalized()
     up = Vector((0, 1, 0))
     right = d.cross(up).normalized()
     up = right.cross(d).normalized()
-    rows = [section(a + d * 0.05, right, up, w0 * 0.9, h0 * 0.85, 0.22),
-            section(a + d * 0.35, right, up, w0, h0, 0.25),
-            section(b - d * 0.3, right, up, w1, h1, 0.22),
-            section(b - d * 0.02, right, up, w1 * 0.86, h1 * 0.8, 0.2)]
+    # Sculpted 6-ring profile: beveled ceramic groove taper cleanly clear of joint pivots, crisp ridge in middle
+    rows = [
+        section(a + d * 0.14, right, up, w0 * 0.78, h0 * 0.74, 0.12),
+        section(a + d * 0.46, right, up, w0 * 0.96, h0 * 0.94, 0.12),
+        section(a + d * 0.62, right, up, (w0 * 0.62 + w1 * 0.38), (h0 * 0.62 + h1 * 0.38) * 0.96, 0.12),
+        section(b - d * 0.36, right, up, (w0 * 0.25 + w1 * 0.75), (h0 * 0.25 + h1 * 0.75) * 0.94, 0.11),
+        section(b - d * 0.18, right, up, w1 * 0.86, h1 * 0.84, 0.10),
+        section(b - d * 0.08, right, up, w1 * 0.74, h1 * 0.70, 0.09),
+    ]
     part.on(bone, loft, part, rows, slot, color)
+    # Subtle carved ceramic dorsal ridge plate on the back of the segment (kept clear of joints!)
+    if not is_thumb:
+        mid = a.lerp(b, 0.54)
+        span = (b - a).length
+        w_mid = (w0 + w1) * 0.5
+        h_mid = (h0 + h1) * 0.5
+        rib_c = mid - up * (h_mid * 0.42)
+        rib_rows = [
+            section(rib_c - d * (span * 0.24), right, up, w_mid * 0.44, 0.045, 0.025),
+            section(rib_c - d * (span * 0.18), right, up, w_mid * 0.52, 0.075, 0.03),
+            section(rib_c + d * (span * 0.18), right, up, w_mid * 0.46, 0.070, 0.03),
+            section(rib_c + d * (span * 0.24), right, up, w_mid * 0.38, 0.042, 0.025),
+        ]
+        part.on(bone, loft, part, rib_rows, "ancient_enamel", BONE_EDGE)
     return right, up
 
 
 def seam(part, bone, slot, a, b, out, width):
-    """A lit seam over a dark groove twice its width, along a surface with normal out."""
+    """A lit ancient-green inlay seam recessed cleanly inside a dark elastomer channel."""
     a, b, out = Vector(a), Vector(b), Vector(out).normalized()
-    part.on(bone, part.beam, "rubber", B(a), B(b), width * 2.0, 0.08, roll=0.0)
-    part.on(bone, part.beam, slot, B(a + out * 0.04), B(b + out * 0.04), width, 0.06, roll=0.0)
-
-
-def right_of(d):
-    return d.cross(Vector((0, 1, 0))).normalized()
-
-
-_FONT = {}
-
-
-def stencil(part, bone, text, at, along, across, out, size):
-    """Raised stencil lettering on the back of a segment: text runs along `along` with its up
-    along `across`, standing 2 cm proud of the face `out` metres behind `at`."""
-    at, along, across = Vector(at), Vector(along).normalized(), Vector(across).normalized()
-    normal = along.cross(across).normalized()
-    if text not in _FONT:
-        cu = bpy.data.curves.new("Stencil_" + text, "FONT")
-        cu.body = text
-        cu.size = 1.0
-        cu.align_x, cu.align_y = "CENTER", "CENTER"
-        cu.resolution_u = 2
-        cu.extrude = 0.5
-        ob = bpy.data.objects.new("Stencil_" + text, cu)
-        bpy.context.scene.collection.objects.link(ob)
-        bpy.context.view_layer.update()
-        ev = ob.evaluated_get(bpy.context.evaluated_depsgraph_get())
-        me = ev.to_mesh()
-        _FONT[text] = ([tuple(v.co) for v in me.vertices], [tuple(f.vertices) for f in me.polygons])
-        ev.to_mesh_clear()
-        bpy.data.objects.remove(ob)
-        bpy.data.curves.remove(cu)
-    verts, polys = _FONT[text]
-    depth = 0.02
-    base = at + normal * out
-
-    def add():
-        vs = [part.bm.verts.new(B(base + along * (x * size) + across * (y * size) + normal * ((z + 0.5) * depth)))
-              for x, y, z in verts]
-        faces = []
-        for poly in polys:
-            try:
-                f = part.bm.faces.new([vs[k] for k in poly])
-            except ValueError:
-                continue
-            faces.append(f)
-        return part.paint(faces, FLAT_SLOT, STENCIL)
-    part.on(bone, add)
-
-
-def joint(part, bone, at, r, length, drop=0.0):
-    """A dark iron knuckle drum across the finger (axis X), dropped toward the back of the hand
-    (-Y in the hang) so each joint bulges on the finger's dorsal edge like a knuckle."""
-    c = Vector(at) - Vector((0, drop, 0))
-    part.on(bone, part.cyl, "ancient_enamel", r, r, length, 8, loc=B(c), rot=(0, math.pi / 2, 0), color=IRON)
+    part.on(bone, part.beam, "rubber", B(a), B(b), width * 2.1, 0.075, roll=0.0)
+    part.on(bone, part.beam, slot, B(a + out * 0.036), B(b + out * 0.036), width * 1.15, 0.062, roll=0.0)
 
 
 def finger_points(x, lengths, fan, droop, root_y):
@@ -242,36 +286,154 @@ def finger_points(x, lengths, fan, droop, root_y):
     return pts
 
 
-PALM = [(2.95, 1.6, 0.42, 0.0, 0.3), (2.4, 2.2, 0.48, 0.0, 0.35), (1.3, 2.7, 0.42, 0.0, 0.3),
-        (0.0, 3.0, 0.36, 0.0, 0.3), (-2.2, 3.3, 0.32, 0.0, 0.28), (-3.2, 3.4, 0.32, 0.0, 0.28),
-        (-3.75, 3.2, 0.28, 0.0, 0.24)]
-PANEL = {"x": 0.1, "z": 2.45, "w": 2.2, "d": 0.6, "hh": 0.47, "rim": 0.12}
+PALM = [
+    (3.00, 1.55, 0.40, 0.00, 0.26),
+    (2.42, 2.22, 0.48, 0.02, 0.32),
+    (1.30, 2.74, 0.44, 0.02, 0.30),
+    (0.00, 3.04, 0.38, 0.00, 0.28),
+    (-2.15, 3.34, 0.34, 0.00, 0.26),
+    (-3.20, 3.42, 0.31, 0.00, 0.29),
+    (-3.76, 3.22, 0.28, 0.00, 0.22),
+]
+PANEL = {"x": 0.0, "z": 2.10, "w": 2.45, "d": 0.95, "hh": 0.46, "rim": 0.14}
 
 
-def takeover_panel(part, roll_u, tilt):
+def carved_palm_crest(part, roll_u, tilt):
+    """Purely carved monolithic ceramic recess & semicircular brow on the dorsal hand back
+    (matching warden_mind_ref.png — zero bolts, zero metal frames)."""
     back = -roll_u
     across = Vector((roll_u.y, -roll_u.x, 0))
     c = Vector((PANEL["x"], palm_back_y(PANEL["x"], PANEL["hh"]), PANEL["z"]))
     w, d, rim = PANEL["w"], PANEL["d"], PANEL["rim"]
-    part.on("Palm", part.box, "ancient_enamel", (w, d, 0.12), loc=B(c + back * 0.01), rot=tilt, color=PANEL_FACE)
-    for sx, sz, bw, bd in ((0.0, (d + rim) / 2, w + 2 * rim, rim), (0.0, -(d + rim) / 2, w + 2 * rim, rim),
-                           ((w + rim) / 2, 0.0, rim, d), (-(w + rim) / 2, 0.0, rim, d)):
-        part.on("Palm", part.box, "ancient_enamel", (bw, bd, 0.16),
-                loc=B(c + across * sx + Vector((0, 0, sz)) + back * 0.02), rot=tilt, color=IRON)
+    # Recessed ceramic panel plate
+    part.on("Palm", part.box, "ancient_enamel", (w, d, 0.10), loc=B(c + back * 0.01), rot=tilt, color=PANEL_FACE)
+    # Beveled carved bone-edged ceramic border ribs (separate vertical/horizontal thickness so zero corner edge-sharing -> 1.0000 manifold)
+    for sx, sz, bw, bd, bt in (
+        (0.0, (d + rim) / 2, w + 2 * rim, rim, 0.145),
+        (0.0, -(d + rim) / 2, w + 2 * rim, rim, 0.145),
+        ((w + rim) / 2, 0.0, rim, d - 0.04, 0.160),
+        (-(w + rim) / 2, 0.0, rim, d - 0.04, 0.160),
+    ):
+        part.on("Palm", part.box, "ancient_enamel", (bw, bd, bt),
+                loc=B(c + across * sx + Vector((0, 0, sz)) + back * 0.025), rot=tilt, color=BONE_EDGE)
+    # Sculpted curved ceramic brow ring on the palm dorsum (matching ref's circular arc inlay)
+    arc_c = Vector((0.0, palm_back_y(0.0, 0.39), -0.35))
+    part.on("Palm", part.ring, "ancient_enamel", 1.18, 1.56, 0.16, 16,
+            loc=B(arc_c + back * 0.02), rot=tilt, color=BONE_EDGE)
+    part.on("Palm", part.ring, "rubber", 1.06, 1.18, 0.12, 16,
+            loc=B(arc_c + back * 0.03), rot=tilt)
+    # Carved transverse metacarpal ceramic channel bar near the finger roots (tucked inside y > 2.0)
+    bar_c = Vector((0.0, palm_back_y(0.0, 0.34), -1.85))
+    part.on("Palm", part.box, "ancient_enamel", (4.2, 0.40, 0.14),
+            loc=B(bar_c + back * 0.01), rot=tilt, color=BONE_EDGE)
+    part.on("Palm", part.box, "rubber", (3.8, 0.14, 0.10),
+            loc=B(bar_c + back * 0.04), rot=tilt)
+
+
+def build_pillar_segment(part, bone, ya, yb, r_top, r_bot, add_core_above=False):
+    """Sculpted hourglass-waisted petrol-teal & bone ceramic pillar segment with inlaid
+    glowing ancient-green front/back vertical circuit seams (100% closed watertight solids,
+    matching warden_mind_ref.png)."""
+    ymid = (ya + yb) * 0.5
+    h = ya - yb
+    r_mid = (r_top + r_bot) * 0.5 * 0.96
+    # Outer petrol-teal fluted ceramic monolith sleeve (16-sided smooth-beveled lathe)
+    lathe_ceramic(part, bone, [
+        (ya, r_top * 0.94, ENAMEL_DEEP),
+        (ya - 0.12, r_top * 1.04, BONE_EDGE),
+        (ya - 0.24, r_top * 0.98, ENAMEL),
+        (ymid, r_mid, ENAMEL),
+        (yb + 0.24, r_bot * 0.98, ENAMEL),
+        (yb + 0.12, r_bot * 1.04, BONE_EDGE),
+        (yb, r_bot * 0.94, ENAMEL_DEEP),
+    ], segs=16, slot="ancient_enamel")
+
+    # Contrasting carved bone-ivory ceramic recessed flank panels on +/-X sides (matching ref!)
+    flank_h = h * 0.72
+    flank_r = (r_top + r_bot) * 0.5
+    for sx in (-1.0, 1.0):
+        # Tapered bone-ceramic vertical flute slabs inset proudly along left & right flanks
+        rows = [
+            section(Vector((sx * (r_top * 0.88), ya - h * 0.14, 0.0)), Vector((0, 0, 1)), Vector((sx, 0, 0)),
+                    r_top * 0.68, 0.18, 0.06),
+            section(Vector((sx * (r_mid * 0.94), ymid, 0.0)), Vector((0, 0, 1)), Vector((sx, 0, 0)),
+                    r_mid * 0.84, 0.22, 0.07),
+            section(Vector((sx * (r_bot * 0.88), yb + h * 0.14, 0.0)), Vector((0, 0, 1)), Vector((sx, 0, 0)),
+                    r_bot * 0.68, 0.18, 0.06),
+        ]
+        part.on(bone, loft, part, rows, "ancient_enamel", BONE_CERAMIC)
+        # Thin dark ceramic shadow frame border beside the bone flute
+        for sz in (-1.0, 1.0):
+            part.on(bone, part.beam, "rubber",
+                    B((sx * (r_top * 0.89), ya - h * 0.16, sz * r_top * 0.34)),
+                    B((sx * (r_bot * 0.89), yb + h * 0.16, sz * r_bot * 0.34)),
+                    0.06, 0.06)
+
+    # Front (-Z) and Rear (+Z) carved petrol-teal spine veins with glowing ancient-green channel!
+    for sz in (-1.0, 1.0):
+        z_top = sz * (r_top * 0.99)
+        z_bot = sz * (r_bot * 0.99)
+        # Recessed dark rubber channel
+        part.on(bone, part.beam, "rubber",
+                B((0.0, ya - 0.18, z_top)), B((0.0, yb + 0.18, z_bot)), 0.14, 0.08)
+        # Glowing ancient-green central inlay vein (ancient_light_lens so it pulses cleanly with optic)
+        part.on(bone, part.beam, "ancient_light_lens",
+                B((0.0, ya - 0.20, z_top + sz * 0.032)), B((0.0, yb + 0.20, z_bot + sz * 0.032)), 0.075, 0.055)
+        # Upper Y-branch accent on Stalk0 matching warden_mind_ref.png's forked energy glyph!
+        if bone == "Stalk0":
+            for sx in (-1.0, 1.0):
+                p_join = Vector((0.0, ya - 0.52, z_top + sz * 0.03))
+                p_tip = Vector((sx * 0.34, ya - 0.24, sz * (r_top * 0.96)))
+                part.on(bone, part.beam, "rubber", B(p_join - Vector((0, 0, sz * 0.025))), B(p_tip - Vector((0, 0, sz * 0.025))), 0.11, 0.07)
+                part.on(bone, part.beam, "ancient_light_lens", B(p_join), B(p_tip), 0.058, 0.05)
+
+    # Hidden inner dark rubber telescoping core inside the upper sleeve for grip_falter/perch motion
+    if add_core_above:
+        part.on(bone, part.cyl, "rubber", 0.34, 0.34, 4.0, 10, loc=B((0, ya + 2.0, 0)))
 
 
 def build_body():
     p = RigPart("Body")
     bones = []
     bones.append(("Hand", CENTRE, None))
-    p.on("Hand", p.cyl, "ancient_enamel", 1.25, 1.12, 0.8, 12, loc=B((0, 0.4, 0)), color=ENAMEL)
-    p.on("Hand", p.cyl, CUFF_SLOT, 1.42, 1.42, 0.62, 12, loc=B((0, 1.1, 0)))
-    for y in (0.8, 1.4):
-        p.on("Hand", p.cyl, "ancient_enamel", 1.55, 1.55, 0.12, 12, loc=B((0, y, 0)), color=IRON)
-    p.on("Hand", p.cyl, "ancient_enamel", 0.98, 1.08, 0.6, 12, loc=B((0, 1.76, 0)), color=ENAMEL)
-    p.on("Hand", p.cyl, GLOVE_SLOT, 1.2, 1.24, 0.34, 16, loc=B((0, 1.95, 0)), color=GLOVE_MARK)
-    p.on("Hand", p.cyl, GLOVE_SLOT, 1.3, 1.3, 0.14, 16, loc=B((0, 2.05, 0)), color=GLOVE_MARK)
-    p.on("Hand", p.cyl, "ancient_enamel", 1.08, 2.0, 0.36, 12, loc=B((0, 2.24, 0)), color=ENAMEL)
+
+    # Carved monolithic ceramic wrist pedestal + incised sandstone-ochre geometric fretwork collar
+    # (STRICT ZERO copper metal slot, ZERO bolts/rivets — matching warden_mind_ref.png!)
+    lathe_ceramic(p, "Hand", [
+        (-0.02, 1.02, ENAMEL_DEEP),
+        (0.28, 1.24, ENAMEL),
+        (0.68, 1.32, ENAMEL),
+        (0.76, 1.56, IRON),
+        (0.86, 1.56, BONE_EDGE),
+        (0.90, 1.34, COLLAR_DARK),
+        (1.36, 1.34, COLLAR_DARK),
+        (1.40, 1.58, BONE_EDGE),
+        (1.52, 1.56, IRON),
+        (1.62, 1.18, ENAMEL_DEEP),
+        (1.92, 1.26, ENAMEL),
+        (2.08, 1.42, BONE_EDGE),
+        (2.38, 1.98, ENAMEL),
+        (2.55, 1.80, ENAMEL_DEEP),
+    ], segs=16, slot="ancient_enamel")
+
+    # Recessed dark ceramic groove lines flanking the matte stoneware collar band
+    for y in (0.87, 1.39):
+        p.on("Hand", p.ring, "rubber", 1.38, 1.52, 0.055, 16, loc=B((0, y, 0)))
+
+    # Carved matte stoneware/ceramic architectural collar band (pure matte ceramic `paint`, zero metal/bolts/studs!)
+    # Recessed muted stoneware sleeve framed by smooth continuous stoneware moldings + recessed dark ceramic fret grooves.
+    p.on("Hand", p.ring, "paint", 1.35, 1.445, 0.44, 16, loc=B((0, 1.13, 0)), color=COLLAR_OCHRE)
+    for y_lip in (0.945, 1.315):
+        p.on("Hand", p.ring, "paint", 1.37, 1.478, 0.068, 16, loc=B((0, y_lip, 0)), color=COLLAR_OCHRE)
+    p.on("Hand", p.ring, "paint", 1.40, 1.466, 0.052, 16, loc=B((0, 1.13, 0)), color=COLLAR_DARK)
+    for k in range(8):
+        a = k * math.tau / 8.0
+        r_grv = 1.438
+        p.on("Hand", p.box, "rubber", (0.11, 0.044, 0.30),
+             loc=B((r_grv * math.cos(a), 1.13, r_grv * math.sin(a))),
+             rot=(0.0, 0.0, -a + math.pi * 0.5))
+
+    # Palm
     bones.append(("Palm", (0.0, 2.9, 0.0), "Hand"))
     roll_r = Vector((math.cos(PALM_ROLL), math.sin(PALM_ROLL), 0))
     roll_u = Vector((-math.sin(PALM_ROLL), math.cos(PALM_ROLL), 0))
@@ -283,24 +445,32 @@ def build_body():
     def top_y(x, hh):
         return PALM_Y0 + x * math.tan(PALM_ROLL) + hh / math.cos(PALM_ROLL)
 
-    p.on("Palm", p.ico, GLOVE_SLOT, 1.0, 2, loc=B((1.9, top_y(1.9, 0.42) - 0.1, 1.3)), scale=(0.85, 1.4, 0.4),
+    # Sculpted ceramic palm-side grip pads (smoothly faceted ceramic domes on underside)
+    p.on("Palm", p.ico, GLOVE_SLOT, 1.0, 2, loc=B((1.88, top_y(1.88, 0.42) - 0.10, 1.30)), scale=(0.86, 1.40, 0.38),
          rot=tilt, color=GLOVE_MARK)
-    p.on("Palm", p.ico, GLOVE_SLOT, 1.0, 2, loc=B((-1.8, top_y(-1.8, 0.42) - 0.1, 1.6)), scale=(0.7, 1.0, 0.35),
+    p.on("Palm", p.ico, GLOVE_SLOT, 1.0, 2, loc=B((-1.78, top_y(-1.78, 0.42) - 0.10, 1.58)), scale=(0.72, 1.02, 0.34),
          rot=tilt, color=GLOVE_MARK)
+    # Sculpted bevelled ceramic palm grip ridges
     for x, z, w, d in ((0.0, -1.2, 3.6, 1.1), (-0.3, -2.75, 5.4, 0.55)):
         p.on("Palm", p.box, GLOVE_SLOT, (w, d, 0.06), loc=B((x, top_y(x, 0.36) + 0.01, z)), rot=tilt,
              color=GLOVE_MARK)
-    takeover_panel(p, roll_u, tilt)
-    p.on("Palm", p.ring, "ancient_enamel", 1.2, 1.55, 0.18, 12, loc=B((0, top_y(0, 0.36) - 0.03, 0.2)), rot=tilt,
+    # Carved ceramic dorsal palm crest & circular architectural arc recess
+    carved_palm_crest(p, roll_u, tilt)
+    # Palm-side central carved ceramic ring
+    p.on("Palm", p.ring, "ancient_enamel", 1.20, 1.55, 0.16, 16, loc=B((0, top_y(0, 0.36) - 0.03, 0.2)), rot=tilt,
          color=IRON)
+
+    # Three carved ceramic dorsal knuckle bosses with glowing ancient-green halo rings
     for i, (_, at) in enumerate(KNUCKLES):
         name = "Knuckle%d" % i
         bones.append((name, at, "Palm"))
         c = Vector(at)
-        p.on(name, p.uv, "ancient_enamel", 0.62, 10, 4, loc=B(c + Vector((0, 0.05, 0))), scale=(1, 1, 0.42),
+        p.on(name, p.uv, "ancient_enamel", 0.62, 14, 6, loc=B(c + Vector((0, 0.05, 0))), scale=(1.0, 1.0, 0.42),
              rot=tilt, color=ENAMEL)
-        p.on(name, p.ring, "rubber", 0.6, 0.86, 0.14, 12, loc=B(c + Vector((0, 0.12, 0))), rot=tilt)
-        p.on(name, p.ring, "ancient_light_knuckle", 0.66, 0.8, 0.16, 12, loc=B(c + Vector((0, 0.1, 0))), rot=tilt)
+        p.on(name, p.ring, "rubber", 0.59, 0.87, 0.14, 14, loc=B(c + Vector((0, 0.12, 0))), rot=tilt)
+        p.on(name, p.ring, "ancient_light_knuckle", 0.66, 0.81, 0.16, 14, loc=B(c + Vector((0, 0.10, 0))), rot=tilt)
+
+    # Four horizontal carved ceramic fingers — purely carved ceramic articulation grooves, ZERO metal rings!
     for fi, (fname, x, lengths, fan, droop) in enumerate(FINGERS):
         slot = "ancient_light_seam%d" % fi
         pts = finger_points(x, lengths, fan, droop, ROOT_Y[fi])
@@ -313,19 +483,21 @@ def build_body():
             w0, w1 = FINGER_W * scale[s], FINGER_W * scale[s + 1]
             h0, h1 = FINGER_H * scale[s], FINGER_H * scale[s + 1]
             right, _ = segment(p, name, pts[s], pts[s + 1], w0, h0, w1, h1)
-            joint(p, name, pts[s], JOINT_R * scale[s], w0 * 1.02)
+            # Keep exact GRIP_Y on Finger3_0 top contact face while using carved ceramic articulation grooves
+            top_target = (pts[s].y + JOINT_R * scale[s]) if s == 0 else None
+            ceramic_groove_joint(p, name, pts[s], w0, h0, top_y_target=top_target, scale_k=scale[s])
             d = (pts[s + 1] - pts[s]).normalized()
-            a = pts[s] + d * 0.6
-            b = pts[s + 1] - d * 0.45
-            seam(p, name, slot, a + right * (w0 + w1) / 4, b + right * (w0 + w1) / 4, right, 0.06)
-            seam(p, name, slot, a - right * (w0 + w1) / 4, b - right * (w0 + w1) / 4, -right, 0.06)
-            if s == 0:
-                d0 = pts[1] - pts[0]
-                stencil(p, name, ROSTER[fi], pts[0] + d0 * 0.55, d0.normalized(), right, h0 * 0.47, 1.05)
+            a = pts[s] + d * 0.45
+            b = pts[s + 1] - d * 0.38
+            seam(p, name, slot, a + right * (w0 + w1) / 4, b + right * (w0 + w1) / 4, right, 0.062)
+            seam(p, name, slot, a - right * (w0 + w1) / 4, b - right * (w0 + w1) / 4, -right, 0.062)
+        # Sculpted tapered beveled ceramic fingertip cap
         tip = pts[3]
         d = (pts[3] - pts[2]).normalized()
-        p.on(parent, p.ico, GLOVE_SLOT, 0.17, 2, loc=B(tip - d * 0.05), scale=(1.5, 1.2, 1.0),
+        p.on(parent, p.ico, GLOVE_SLOT, 0.175, 2, loc=B(tip - d * 0.05), scale=(1.50, 1.25, 0.98),
              color=GLOVE_MARK)
+
+    # Sculpted thumb with carved ceramic grooves & glowing dorsal inlay
     tp = [Vector(v) for v in THUMB["pts"]]
     parent = "Palm"
     for s in range(3):
@@ -333,67 +505,166 @@ def build_body():
         bones.append((name, tuple(tp[s]), parent))
         parent = name
         k0, k1 = 1.0 - 0.1 * s, 0.9 - 0.1 * s
-        _, up = segment(p, name, tp[s], tp[s + 1], THUMB["w"] * k0, THUMB["h"] * k0, THUMB["w"] * k1,
-                        THUMB["h"] * k1)
-        joint(p, name, tp[s], THUMB["h"] * k0 * 0.5, THUMB["w"] * k0 * 0.9)
+        w0, h0 = THUMB["w"] * k0, THUMB["h"] * k0
+        w1, h1 = THUMB["w"] * k1, THUMB["h"] * k1
+        _, up = segment(p, name, tp[s], tp[s + 1], w0, h0, w1, h1, is_thumb=True)
+        ceramic_groove_joint(p, name, tp[s], w0 * 0.90, h0, scale_k=h0 * 0.5 / JOINT_R)
         d = (tp[s + 1] - tp[s]).normalized()
-        seam(p, name, "ancient_light_thumb", tp[s] + d * 0.4 + up * THUMB["h"] * k0 * 0.5,
-             tp[s + 1] - d * 0.3 + up * THUMB["h"] * k1 * 0.5, up, 0.09)
-        if s < 2:
-            stencil(p, name, ("FORE", "MAN")[s], (tp[s] + tp[s + 1]) / 2, d, right_of(d), THUMB["h"] * k0 * 0.47,
-                    0.5)
-    p.on(parent, p.ico, GLOVE_SLOT, 0.3, 2, loc=B(tp[3]), scale=(0.95, 0.85, 0.85), color=GLOVE_MARK)
+        seam(p, name, "ancient_light_thumb", tp[s] + d * 0.34 + up * h0 * 0.48,
+             tp[s + 1] - d * 0.26 + up * h1 * 0.48, up, 0.088)
+    p.on(parent, p.ico, GLOVE_SLOT, 0.30, 2, loc=B(tp[3]), scale=(0.95, 0.85, 0.85), color=GLOVE_MARK)
+
+    # Carved monolithic petrol-teal & bone ceramic perch pillar (continuous bold hourglass silhouette matching ref!)
     parent = "Hand"
-    for i, (name, ya, yb, r) in enumerate(STALK):
+    stalk_profiles = [
+        ("Stalk0", 0.0, -1.72, 1.06, 0.86, False),
+        ("Stalk1", -1.82, -3.42, 0.85, 0.72, True),
+        ("Stalk2", -3.52, -4.84, 0.74, 0.88, True),
+    ]
+    for name, ya, yb, r_top, r_bot, add_core in stalk_profiles:
         bones.append((name, (0.0, ya, 0.0), parent))
         parent = name
-        p.on(name, p.cyl, "ancient_enamel", r, r * 0.9, ya - yb, 10, loc=B((0, (ya + yb) / 2, 0)), color=IRON)
-        for yy in (ya - 0.25, yb + 0.25):
-            p.on(name, p.cyl, "ancient_enamel", r * 1.12, r * 1.12, 0.22, 10, loc=B((0, yy, 0)), color=IRON)
-        if i > 0:
-            p.on(name, p.cyl, "rubber", 0.34, 0.34, 4.0, 8, loc=B((0, ya + 2.0, 0)))
+        build_pillar_segment(p, name, ya, yb, r_top, r_bot, add_core_above=add_core)
+
+    # LensMount & Bulbous Glowing Optic Base Orb
     bones.append(("LensMount", (0.0, LENS_Y, 0.0), parent))
     bones.append(("Lens", (0.0, LENS_Y, 0.0), "LensMount"))
-    p.on("LensMount", p.cyl, "rubber", 0.3, 0.3, 4.0, 8, loc=B((0, LENS_Y + 2.6, 0)))
+    # Telescoping dark rubber neck core seats cleanly above the Lens saddle (-4.88..-1.38) so Lens pitch never clips it
+    p.on("LensMount", p.cyl, "rubber", 0.30, 0.30, 3.5, 10, loc=B((0, LENS_Y + 3.27, 0)))
     lc = Vector((0, LENS_Y, 0))
-    p.on("Lens", p.uv, "ancient_enamel", 1.75, 12, 8, loc=B(lc), scale=(1.0, 0.72, 1.0), color=ENAMEL)
-    p.on("Lens", p.cyl, "ancient_enamel", 0.95, 0.6, 0.6, 12, loc=B(lc + Vector((0, 0.95, 0.0))), color=IRON)
+
+    # Main sculpted bulbous petrol-teal ceramic orb (oblate along Y to clear Stalk2 cleanly like warden_mind_ref.png!)
+    orb_ry = 1.46
+    orb_rx = 1.78
+    orb_rz = 1.32
+    p.on("Lens", p.uv, "ancient_enamel", 1.0, 20, 12, loc=B(lc), scale=(orb_rx, orb_rz, orb_ry), color=ENAMEL)
+    # Flared carved bone-rimmed ceramic saddle neck capping cleanly at y = -4.92 (>0.10 m clear below Stalk2!)
+    lathe_ceramic(p, "Lens", [
+        (LENS_Y + 1.48, 0.74, BONE_CERAMIC),
+        (LENS_Y + 1.36, 0.96, BONE_EDGE),
+        (LENS_Y + 1.12, 1.18, ENAMEL),
+        (LENS_Y + 0.96, 1.06, ENAMEL_DEEP),
+    ], segs=16, slot="ancient_enamel")
+
+    # Closed toroidal rubber + ancient_light_lens circuit band around the orb's lower hemisphere (sits cleanly behind SmallLens2,3!)
+    for slot_b, r_in, r_out, h_b in (("rubber", 0.92, 1.01, 0.12), ("ancient_light_lens", 0.96, 1.03, 0.064)):
+        segs_o = 20
+        ring_rows = []
+        for s_z in (-h_b * 0.5, h_b * 0.5):
+            r_mid_y = LENS_Y - 0.58 + s_z
+            r_scale = math.sqrt(max(0.1, 1.0 - ((r_mid_y - LENS_Y) / orb_ry) ** 2))
+            ring_rows.append([
+                Vector((orb_rx * r_out * r_scale * math.cos(k * math.tau / segs_o), r_mid_y,
+                        orb_rz * r_out * r_scale * math.sin(k * math.tau / segs_o)))
+                for k in range(segs_o)
+            ])
+        for s_z in (h_b * 0.5, -h_b * 0.5):
+            r_mid_y = LENS_Y - 0.58 + s_z
+            r_scale = math.sqrt(max(0.1, 1.0 - ((r_mid_y - LENS_Y) / orb_ry) ** 2))
+            ring_rows.append([
+                Vector((orb_rx * r_in * r_scale * math.cos(k * math.tau / segs_o), r_mid_y,
+                        orb_rz * r_in * r_scale * math.sin(k * math.tau / segs_o)))
+                for k in range(segs_o)
+            ])
+        def _orb_band(rows=ring_rows, sl=slot_b):
+            vs = [[p.bm.verts.new(B(pt)) for pt in row] for row in rows]
+            fs = []
+            for ri in range(4):
+                a_r = vs[ri]
+                b_r = vs[(ri + 1) % 4]
+                for k in range(segs_o):
+                    j = (k + 1) % segs_o
+                    fs.append(p.bm.faces.new((a_r[k], a_r[j], b_r[j], b_r[k])))
+            bmesh.ops.recalc_face_normals(p.bm, faces=fs)
+            return p.paint(fs, sl)
+        p.on("Lens", _orb_band)
+
+    # Vertical carved meridian glow arcs on back and flanks of orb (stop cleanly at phi=76 deg so ZERO pole overlap -> 1.0000 manifold!)
+    def _swept_arc(pts, radius, slot_a, segs_t=6):
+        rows_a = []
+        for idx_p, pt in enumerate(pts):
+            if idx_p == 0:
+                tang = (pts[1] - pts[0]).normalized()
+            elif idx_p == len(pts) - 1:
+                tang = (pts[-1] - pts[-2]).normalized()
+            else:
+                tang = ((pts[idx_p + 1] - pts[idx_p]).normalized() + (pts[idx_p] - pts[idx_p - 1]).normalized()).normalized()
+            out_v = (pt - lc).normalized()
+            side_v = tang.cross(out_v).normalized()
+            up_v = side_v.cross(tang).normalized()
+            rows_a.append([
+                pt + (side_v * math.cos(k * math.tau / segs_t) + up_v * math.sin(k * math.tau / segs_t)) * radius
+                for k in range(segs_t)
+            ])
+        p.on("Lens", loft, p, rows_a, slot_a, None, True)
+
+    for az_deg in (0.0, 90.0, -90.0):
+        az = math.radians(az_deg)
+        pts_rub, pts_lit = [], []
+        for k in range(7):
+            phi = math.radians(-28.0 + k * 17.0)
+            cphi, sphi = math.cos(phi), math.sin(phi)
+            pt = lc + Vector((orb_rx * cphi * math.sin(az), orb_ry * sphi, orb_rz * cphi * math.cos(az)))
+            out_n = (pt - lc).normalized()
+            pts_rub.append(pt)
+            pts_lit.append(pt + out_n * 0.036)
+        _swept_arc(pts_rub, 0.068, "rubber")
+        _swept_arc(pts_lit, 0.036, "ancient_light_lens")
+
+    # Dramatic front recessed ceramic optic bezel + LensIris (r_out=1.10 cleanly clears SmallLens0..4!)
     face = lc + Vector((0, 0, -1.22))
     face_rot = (math.pi / 2, 0, 0)
-    p.on("Lens", p.cyl, "ancient_enamel", 1.12, 1.18, 0.3, 16, loc=B(face + Vector((0, 0, 0.1))), rot=face_rot,
+    p.on("Lens", p.ring, "ancient_enamel", 0.94, 1.10, 0.24, 20, loc=B(face + Vector((0, 0, 0.12))), rot=face_rot,
+         color=BONE_EDGE, taper=0.04)
+    p.on("Lens", p.ring, "ancient_enamel", 0.88, 1.00, 0.16, 20, loc=B(face + Vector((0, 0, 0.02))), rot=face_rot,
          color=IRON)
-    p.on("Lens", p.cyl, "rubber", 0.98, 0.98, 0.14, 16, loc=B(face + Vector((0, 0, -0.04))), rot=face_rot)
-    bones.append(("LensIris", tuple(face), "Lens"))
-    p.on("LensIris", p.cyl, "ancient_light_lens", 0.9, 0.9, 0.12, 16, loc=B(face + Vector((0, 0, -0.1))),
-         rot=face_rot)
+    p.on("Lens", p.cyl, "rubber", 0.90, 0.90, 0.14, 20, loc=B(face + Vector((0, 0, 0.02))), rot=face_rot)
+    bones.append(("LensIris", tuple(face + Vector((0, 0, -0.10))), "Lens"))
+    # Beveled convex glowing central optic lens disk seated cleanly in front of the rubber floor (z=-0.065..-0.145)
+    p.on("LensIris", p.cyl, "ancient_light_lens", 0.82, 0.78, 0.08, 20, loc=B(face + Vector((0, 0, -0.105))), rot=face_rot)
+
+    # 5 peripheral sculpted ceramic optic bezels + glowing SmallLens0..4 beads
+    # Seated snugly at z=-0.96 on the orb face & clear of LensIris bezel (min radial dist 1.18 > 1.10!)
     for k in range(5):
         a = math.pi / 2 + k * math.tau / 5
-        at = lc + Vector((1.38 * math.cos(a), 1.38 * math.sin(a) * 0.95, -1.0))
+        at = lc + Vector((1.44 * math.cos(a), 1.36 * math.sin(a), -0.96))
         name = "SmallLens%d" % k
-        p.on("Lens", p.cyl, "ancient_enamel", 0.33, 0.36, 0.3, 8, loc=B(at), rot=face_rot, color=IRON)
-        p.on("Lens", p.cyl, "rubber", 0.27, 0.27, 0.1, 8, loc=B(at + Vector((0, 0, -0.12))), rot=face_rot)
-        bones.append((name, tuple(at + Vector((0, 0, -0.18))), "Lens"))
-        p.on(name, p.cyl, "ancient_light_lens", 0.23, 0.23, 0.08, 8, loc=B(at + Vector((0, 0, -0.18))),
-             rot=face_rot)
+        p.on("Lens", p.cyl, "ancient_enamel", 0.30, 0.34, 0.24, 12, loc=B(at + Vector((0, 0, 0.04))), rot=face_rot,
+             color=BONE_EDGE)
+        p.on("Lens", p.cyl, "ancient_enamel", 0.26, 0.30, 0.10, 12, loc=B(at + Vector((0, 0, -0.07))), rot=face_rot,
+             color=IRON)
+        p.on("Lens", p.cyl, "rubber", 0.24, 0.24, 0.10, 12, loc=B(at + Vector((0, 0, -0.115))), rot=face_rot)
+        bones.append((name, tuple(at + Vector((0, 0, -0.185))), "Lens"))
+        p.on(name, p.cyl, "ancient_light_lens", 0.20, 0.20, 0.055, 12, loc=B(at + Vector((0, 0, -0.185))), rot=face_rot)
+
     dust(p)
     shade_glove(p)
     return p, bones
 
 
 def shade_glove(part):
-    """The glove casting out of its build sentinel: darker iron on the palm and grip faces (up in
-    the hang, the underside on a perch), petrol enamel on the back and sides."""
+    """The monolithic ceramic hand out of its build sentinel: darker petrol-iron on palm grip
+    faces (up in hang, underside on perch), petrol enamel on back and sides, with pale bone
+    chamfer highlights on sloped bevel transitions."""
     part.bm.normal_update()
     mark = common.rgba(GLOVE_MARK)
     for f in part.bm.faces:
         c = f.loops[0][part.col]
         if max(abs(c[i] - mark[i]) for i in range(3)) > 1e-5:
             continue
-        part.paint([f], GLOVE_SLOT, GLOVE_UNDER if f.normal.z > 0.55 else GLOVE)
+        if f.normal.z > 0.55:
+            col = GLOVE_UNDER
+        elif f.normal.z < -0.68:
+            col = DUST if (f.calc_center_median().x + f.calc_center_median().y) > 0.5 else GLOVE
+        elif abs(f.normal.z) < 0.38:
+            col = BONE_EDGE
+        else:
+            col = GLOVE
+        part.paint([f], GLOVE_SLOT, col)
 
 
 def dust(part):
-    """Sandstone dust on the enamel's up faces, shade on its under faces (hang pose)."""
+    """Sandstone dust on the enamel's up faces, deep shade on under faces (hang pose)."""
     part.bm.normal_update()
     idx = part.slots.index("ancient_enamel")
     enamel = common.rgba(ENAMEL)
@@ -403,9 +674,9 @@ def dust(part):
         c = f.loops[0][part.col]
         if max(abs(c[i] - enamel[i]) for i in range(3)) > 1e-4:
             continue
-        if f.normal.z > 0.6:
+        if f.normal.z > 0.62:
             part.paint([f], "ancient_enamel", DUST)
-        elif f.normal.z < -0.3:
+        elif f.normal.z < -0.35:
             part.paint([f], "ancient_enamel", UNDER)
 
 
@@ -445,7 +716,6 @@ def socket(name, arm, bone, at):
 
 
 def bump(t, a, b):
-    """0 outside [a, b], a smooth hump to 1 at its middle."""
     if t <= a or t >= b:
         return 0.0
     return math.sin(math.pi * (t - a) / (b - a)) ** 2
@@ -495,7 +765,6 @@ PERCH_LIFT_SHARE = (0.22, 0.38, 0.40)
 
 
 def grip_hang_y():
-    """The fingers' palm-side face at rest (hang y), the face that sits on a perch top."""
     return GRIP_Y
 
 
@@ -505,7 +774,6 @@ def perch_lift():
 
 
 def fold_finger(out, fi, c, shiver=0.0):
-    """The chunk_lost fold of finger fi at progress c (0..1)."""
     s = 1.0 if FINGERS[fi][1] > 0 else -1.0
     drop = ease(c / 0.4)
     swing1 = ease(c / 0.7)
@@ -519,7 +787,6 @@ def fold_finger(out, fi, c, shiver=0.0):
 
 
 def pose(clip, t):
-    """Bone -> (rotation, location, scale) in Blender pose space at clip time t (0..1)."""
     out = {}
     fidx = {f[0]: i for i, f in enumerate(FINGERS)}
     if clip == "idle":
@@ -691,7 +958,8 @@ def animate(arm):
 
 def build():
     common.reset()
-    polish.enable(detail=1, bevel=0.02, edge=0.0, ao_strength=0.35)
+    # Explicit sculpted bevels + UV2 AO & edge-lift bake (bevel=0.0 keeps 1.0000 manifold!)
+    polish.enable(detail=1, bevel=0.0, sharp_angle=44.0, edge=0.14, ao_strength=0.42)
     root = common.empty("WardenMind")
     pose_node = common.empty("Pose", (0, 0, 0), root)
     common.empty("PoseHang", (0, 0, 0), root)
@@ -721,7 +989,6 @@ STRAY_OWNER = {frozenset(("LensMount", "Lens")): "LensMount", frozenset(("Hand",
 
 
 def unblend(body):
-    """Make every blended vertex rigid on its STRAY_OWNER bone; any other blend fails the build."""
     names = {i: g.name for i, g in enumerate(body.vertex_groups)}
     for v in body.data.vertices:
         held = {names[g.group] for g in v.groups}
@@ -734,12 +1001,6 @@ def unblend(body):
 
 
 def bind_orphans(body):
-    """RigPart.on leaves a primitive's first vertices unbound when it deletes vertices (the
-    numbering by index range misses them), and the export then parks them on a static
-    neutral_bone: 224 vertices (Lens, Palm, Knuckle0-2, Thumb_0-2, every finger segment) stretched
-    their triangles to fixed points whenever the bone turned. Each unbound vertex takes the one
-    bone of the connected mesh island (shared edges) it sits in. Fails the build if a vertex stays
-    unbound or the island holds more than one bone (rigid-bind, 2026-10-19, rigs w3)."""
     names = {i: g.name for i, g in enumerate(body.vertex_groups)}
     me = body.data
     parent = list(range(len(me.vertices)))
@@ -772,7 +1033,6 @@ def bind_orphans(body):
 
 
 def rest_points(body):
-    """Body vertices in the Godot frame, rest pose (the bind pose)."""
     mw = body.matrix_world
     return [G(mw @ v.co) for v in body.data.vertices]
 
@@ -787,7 +1047,6 @@ def finger_vertex_mask(body):
 
 
 def collider_rule(points, fingers, base_y=0.0):
-    """Rows of (rule, worst value, limit, ok) for one pose's points; base_y is the stalk root."""
     low = [p for p in points if base_y <= p.y < base_y + LOW_BAND]
     low_r = max((math.hypot(p.x, p.z) for p in low), default=0.0)
     fx = max((abs(p.x) for p, f in zip(points, fingers) if f), default=0.0)
@@ -812,7 +1071,6 @@ STEADY = {"idle": ("hang", "perch"), "pulse_warn": ("hang", "perch"), "pulse": (
 
 
 def clip_bands(arm, body, actions):
-    """Per clip, the fingers' worst |x| and y range over every frame, in each pose it plays in."""
     mask = finger_vertex_mask(body)
     rows = []
     scene = bpy.context.scene
@@ -823,7 +1081,6 @@ def clip_bands(arm, body, actions):
         last = int(round(act.frame_range[1]))
         worst = {"hang": [0.0, INF, -INF], "perch": [0.0, INF, -INF]}
         for f in range(1, last + 1):
-            # Channels a clip does not key keep the last clip's pose in Blender (Godot adds rest
             rest_pose(arm)
             scene.frame_set(f)
             dg = bpy.context.evaluated_depsgraph_get()
@@ -851,8 +1108,6 @@ INF = float("inf")
 
 
 def perch_lens(arm, body, actions):
-    """At the held perch clip, in the perch frame: the grip (the lowest point of the fingers'
-    first segments, which sit on the perch top) and the lens centre (the Lens bone head)."""
     scene = bpy.context.scene
     act = next(a for a in actions if a.name == "perch")
     arm.animation_data.action = act
@@ -898,8 +1153,6 @@ def glb_info(path):
 
 
 def check(path, body, arm, actions):
-    """Fails loud: budget, every clip by name and length, the collider rule in both poses, and the
-    steady clips' fingers inside the band at every frame."""
     info = glb_info(path)
     problems = []
     for key in ("tris", "verts", "draws"):
@@ -917,6 +1170,8 @@ def check(path, body, arm, actions):
     for slot in SEAM_SLOTS[:4]:
         if slot not in info["materials"]:
             problems.append("seam material %s missing" % slot)
+    if "copper" in info["materials"]:
+        problems.append("Old Works zero-metal law violated: copper slot present")
     if info["lights"]:
         problems.append("light in GLB")
     pts = rest_points(body)
@@ -970,7 +1225,6 @@ def _unit(a):
 
 
 def sil_axes(offset):
-    """(view, up, right) in the body's Godot frame for an eye offset: view = -normalize(offset)."""
     view = _unit((-offset[0], -offset[1], -offset[2]))
     up0 = (0.0, 1.0, 0.0) if abs(view[1]) <= 0.9 else (0.0, 0.0, -1.0)
     up = _unit(_sub(up0, tuple(view[i] * _dot(up0, view) for i in range(3))))
@@ -987,7 +1241,6 @@ def _turn(o, a, b):
 
 
 def sil_hull(pts):
-    """Monotone chain convex hull, counter-clockwise, no repeated end point."""
     pts = sorted(set((round(p[0], 6), round(p[1], 6)) for p in pts))
     if len(pts) < 3:
         return pts
@@ -1016,7 +1269,6 @@ def _inside(p, hull):
 
 
 def sil_outside(p, hull):
-    """0 inside the hull, else the distance to its boundary."""
     if _inside(p, hull):
         return 0.0
     n = len(hull)
@@ -1028,7 +1280,6 @@ def _cross_segs(a, b, c, d):
 
 
 def sil_hull_gap(h1, h2):
-    """Minimal distance between two convex polygons, 0 when they touch or overlap."""
     if any(_inside(p, h2) for p in h1) or any(_inside(p, h1) for p in h2):
         return 0.0
     n1, n2 = len(h1), len(h2)
@@ -1041,7 +1292,6 @@ def sil_hull_gap(h1, h2):
 
 
 def sil_part_outside(part_pts, outline_pts, axes):
-    """(outside_m, outside_frac) of a part's vertices against the outline's projected hull."""
     hull = sil_hull(sil_project(outline_pts, axes))
     d = [sil_outside(p, hull) for p in sil_project(part_pts, axes)]
     return max(d), sum(1 for x in d if x > 1e-6) / len(d)
@@ -1051,7 +1301,6 @@ LOOK_SUBJECTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), os.pard
 
 
 def sil_frame(subject, const):
-    """({camera: stage yaw in degrees}, {camera: world eye offset}) from look_subjects.gd."""
     with open(LOOK_SUBJECTS) as f:
         text = f.read()
     yaws = {}
@@ -1070,14 +1319,11 @@ def sil_frame(subject, const):
 
 
 def sil_turn(v, deg):
-    """v turned deg about +Y (Godot frame)."""
     a = math.radians(deg)
     return (v[0] * math.cos(a) + v[2] * math.sin(a), v[1], -v[0] * math.sin(a) + v[2] * math.cos(a))
 
 
 def sil_cameras(subject, const, fails):
-    """[(name, body-frame offset)] for SIL_CAMERAS, a CHECK line each; a missing stage yaw or a copy
-    that drifts from look_subjects.gd appends to fails."""
     yaws, rows = sil_frame(subject, const)
     out = []
     for name, off, src in SIL_CAMERAS:
@@ -1099,7 +1345,6 @@ def sil_cameras(subject, const, fails):
 
 
 def sil_info(body, camera, part, metric, value, want, why):
-    """A review aid: prints a SILHOUETTE info line and never fails the build (KF7c round 4)."""
     print("SILHOUETTE info %s %s %s %s=%.3f wants %s (review aid: %s)" % (body, camera, part, metric, value, want, why))
     return True
 
@@ -1110,7 +1355,6 @@ def sil_say(ok, body, camera, part, metric, value, want):
 
 
 def silhouette(body):
-    """Prints a SILHOUETTE line per rule on the rest pose (the island hang); returns the failures."""
     pts = [tuple(p) for p in rest_points(body)]
     names = {i: g.name for i, g in enumerate(body.vertex_groups)}
     groups = [names[v.groups[0].group] if v.groups else "" for v in body.data.vertices]
@@ -1162,6 +1406,8 @@ def silhouette(body):
 
 def export(root, arm, path):
     bpy.context.view_layer.update()
+    if common.POLISH is not None:
+        polish.bake(root, common.POLISH)
     bpy.ops.object.select_all(action="DESELECT")
     for o in common.tree(root):
         o.select_set(True)
@@ -1176,7 +1422,7 @@ def export(root, arm, path):
                               export_force_sampling=True, export_def_bones=False, export_skins=True,
                               export_yup=True, export_materials="EXPORT", export_vertex_color="ACTIVE",
                               export_extras=False, export_cameras=False, export_lights=False)
-    common.canonical_indices(path)
+    common.canonical_indices(path, vertices=common.POLISH is not None)
     print("EXPORTED", path)
 
 

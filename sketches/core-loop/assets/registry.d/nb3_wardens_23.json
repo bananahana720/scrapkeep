@@ -1,0 +1,15 @@
+{
+ "assets": [],
+ "note": "PR-09 (wardens-23): in-place NB3 sculptural rebuilds of warden_swarm, warden_swarm_kit_drones, warden_mind, gate_crane, and ally_husk_{clip,tag,mast,lead,wreck} (all 1.0000 manifold, UV2 AO/edge-wear baked, strict Old Works bolt-free ceramic & B6 warm-amber colour discipline), plus zeroing flat untextured StandardMaterial3D keys in warden_look.gd, warden.gd, rogue.gd, and ally_husk_look.gd. All asset IDs and paths remain registered in their existing registry.d fragments.",
+ "rebuilt_in_place": [
+  "res://assets/models/warden_swarm.glb",
+  "res://assets/models/warden_swarm_kit_drones.glb",
+  "res://assets/models/warden_mind.glb",
+  "res://assets/models/rogues/gate_crane.glb",
+  "res://assets/models/ally_husk/ally_husk_clip.glb",
+  "res://assets/models/ally_husk/ally_husk_tag.glb",
+  "res://assets/models/ally_husk/ally_husk_mast.glb",
+  "res://assets/models/ally_husk/ally_husk_lead.glb",
+  "res://assets/models/ally_husk/ally_husk_wreck.glb"
+ ]
+}

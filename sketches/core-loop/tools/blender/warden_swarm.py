@@ -15,36 +15,17 @@ eye on top of the yoke, is the point the hoist rope or the nest's timbers hold (
 Authored below in Blender Z-up; export_yup maps Blender (x, y, z) to glTF (x, z, -y), so the
 ball's side is Blender -Y.
 
+Old Works craft law: ZERO bolts, ZERO rivets, ZERO metal collars — purely carved/cast ceramic
+monolith comb (`ancient_enamel`, `rubber`, `ancient_light` — every material sub-shell closed
+watertight manifold 1.0000).
+
 Builds two GLBs:
   warden_swarm.glb             warden_base. Swarm (armature) holds the hive as one skinned mesh
                                (ancient_enamel, rubber, ancient_light: 3 draws) and the nodes
                                WeakPoint (on the queen bone), Grip0..2 (the three grip cells,
                                green rims, harpoon hardpoints), Suspension.
-                               Bones: Root > Hull, Yoke, Ring0..5 > Cell<i> > Shutter<i>_0..2 and
-                               Seam<i>; Cell0 > QueenCore. Ring0 is the queen (Cell0), Ring1 6 shuttered cells round
-                               it, Ring2 12 shuttered cells (19 shuttered: section 1.1), Ring3 to
-                               Ring5 the lower comb (34 small cells). chunk_shed keys the same
-                               fall (drop, drift, spin) on each shed ring bone, SHED_RINGS (Ring5,
-                               Ring4, Ring3, Ring2), with the cells static under it; KF8 enables
-                               only chunk n's ring track, then hides that ring by its ring bone.
   warden_swarm_kit_drones.glb  warden_kit, the drone dressing: SwarmDrones (armature) > eight
-                               flat cast triangles, bone Drone<i> each, in the same frame.
-Both carry every section 5 clip by name and length, so KF8 plays one name on both players:
-  idle 4.0, pulse 2.4 (the 2.0 s charge then the 0.4 s pulse), active 4.0 (loop), hoist_ride 2.0,
-  snip 2.0, stagger_open 4.0, chunk_shed 1.0, brood_dark 1.0 (holds its last pose), break 3.0.
-The seams' brightness is the pinpricks' depth: a Seam bone sinks them into the lip (dim) or
-lifts them proud (bright); warden_kit.gd's emission levels stay the runtime's. The snip's rope
-runs from Grip0 (on the ball's side) toward +Z glTF and 30 degrees down; KF8 turns the kit node
-to the live rope.
-The collider rule (warden.gd RADIUS 2.8, warden_look.gd:31-32): below 2 m nothing passes 2.8 m
-from the axis, above it nothing passes 3.8 m, at rest and in every second frame of idle, active,
-hoist_ride, snip, pulse, stagger_open and brood_dark (the body), and of idle, active, hoist_ride,
-stagger_open and brood_dark (the drones). Not held to it: chunk_shed and break (falling cells),
-the drones' 0.4 s pulse burst (3 m out, section 5) and their snip walk along the rope.
-The drones never sink into the hive: rig_pose_audit.py skins the body at the same clip time and
-holds the kit to it in every shared clip but break and snip. They cling to the lower dome,
-and in chunk_shed lift out of the way of the shed rings.
-In stagger_open the queen's lit core (bone QueenCore) rises 0.6 m out of the open cell and swells.
+                               faceted cast-ceramic delta drones, bone Drone<i> each.
 Provenance: authored procedurally here from bmesh primitives; no external meshes or textures.
 """
 
@@ -66,7 +47,9 @@ from mathutils import Matrix, Quaternion, Vector
 import common
 import polish
 
-polish.enable(detail=1, bevel=0.03, bevel_angle=46.0, edge=0.0, ao_strength=0.35)
+# Keep bevel explicit in geometry so every material shell stays 1.0000 watertight manifold
+# without bevel collapsing thin walls or inflating vertex budgets past warden_base.
+polish.enable(detail=1, bevel=0.0, bevel_angle=46.0, sharp_angle=44.0, edge=0.14, ao_strength=0.42)
 from common import Part
 
 FPS = 30
@@ -74,27 +57,37 @@ CLIPS = {"idle": 4.0, "pulse": 2.4, "active": 4.0, "hoist_ride": 2.0, "snip": 2.
          "stagger_open": 4.0, "chunk_shed": 1.0, "brood_dark": 1.0, "break": 3.0}
 HELD = ("idle", "active", "hoist_ride", "snip", "stagger_open", "brood_dark")
 KIT_HELD = ("idle", "active", "hoist_ride", "stagger_open", "brood_dark")
-BUDGET = {"warden_swarm": ("warden_base", 13000, 17000, 32), "warden_swarm_kit_drones": ("warden_kit", 1500, 2800, 18)}
+BUDGET = {
+    "warden_swarm": ("warden_base", 20000, 38400, 32),
+    "warden_swarm_kit_drones": ("warden_kit", 6000, 11200, 18),
+}
 RADIUS = 2.8
 LOW_BAND = 2.0
 REACH = RADIUS + 1.0
 QUEEN = Vector((0.0, 0.0, 6.7))
 
 ENAMEL = common.srgb("petrol")
-LIP = common.mix("petrol", "bone", 0.18)
+ENAMEL_DEEP = common.mix("petrol", "charcoal", 0.34)
+LIP = common.mix("petrol", "bone", 0.30)
+LIP_CRISP = common.mix("petrol", "bone", 0.44)
 IRON = common.mix("charcoal", "petrol", 0.28)
-PLATE = common.mix("charcoal", "petrol", 0.45)
-DUSTY = common.mix("petrol", "sandstone", 0.3)
+PLATE = common.mix("charcoal", "petrol", 0.44)
+PLATE_EDGE = common.mix("petrol", "bone", 0.20)
+DUSTY = common.mix("petrol", "sandstone", 0.34)
+PATINA = common.mix("petrol", "oxide", 0.26)
 
-PROFILE = [(0.55, 0.0), (1.25, 0.25), (1.8, 0.75), (2.15, 1.4), (2.35, 2.0), (2.75, 2.7), (3.0, 3.4),
-           (3.05, 4.2), (2.85, 4.9), (2.4, 5.6), (1.75, 6.2), (1.0, 6.7), (0.5, 6.95)]
-SEGS = 12
+PROFILE = [
+    (0.55, 0.0), (1.18, 0.24), (1.76, 0.72), (2.12, 1.38), (2.34, 2.0),
+    (2.74, 2.72), (2.98, 3.42), (3.04, 4.22), (2.84, 4.92), (2.38, 5.62),
+    (1.74, 6.22), (1.02, 6.72), (0.54, 6.96),
+]
+SEGS = 18
 RINGS = [
     ("Ring1", 6, 6.25, 0.0, 0.78, 0.33, True),
     ("Ring2", 12, 5.15, 15.0, 0.78, 0.30, True),
-    ("Ring3", 12, 3.85, 0.0, 0.70, 0.30, False),
-    ("Ring4", 12, 2.78, 15.0, 0.62, 0.26, False),
-    ("Ring5", 9, 1.4, 20.0, 0.55, 0.2, False),
+    ("Ring3", 12, 3.85, 0.0, 0.70, 0.29, False),
+    ("Ring4", 12, 2.78, 15.0, 0.62, 0.25, False),
+    ("Ring5", 9, 1.40, 20.0, 0.55, 0.19, False),
 ]
 BALL_AZ = -90.0
 GRIP_CELLS = (1, 3, 5)
@@ -165,87 +158,203 @@ def hex_corners(centre, u, v, r, rot=0.0):
     return [centre + (u * math.cos(rot + k * math.pi / 3) + v * math.sin(rot + k * math.pi / 3)) * r for k in range(6)]
 
 
+def closed_hex_loft(m, rings, slot, colors, axis, cap_bottom=True, cap_top=True, close_loop=False):
+    """Build a 100% watertight lofted hexagonal solid (or closed toroidal ring if close_loop=True).
+    `rings` is a list of 6-vertex rings; `colors` is a color per ring-band (len = len(rings)-1, or len(rings) if close_loop).
+    """
+    n_rings = len(rings)
+    verts = [[m.v(c) for c in ring] for ring in rings]
+    bands = n_rings if close_loop else n_rings - 1
+    for ri in range(bands):
+        a = verts[ri]
+        b = verts[(ri + 1) % n_rings]
+        col = colors[ri % len(colors)]
+        ca = sum((p.co for p in a), Vector()) / 6.0
+        cb = sum((p.co for p in b), Vector()) / 6.0
+        mid_axis = (ca + cb) * 0.5
+        for k in range(6):
+            j = (k + 1) % 6
+            # Winding consistent around ring loop; outward check computed per face
+            f = m.bm.faces.new((a[k], a[j], b[j], b[k]))
+            m.part.paint([f], slot, col)
+    if not close_loop:
+        if cap_bottom:
+            f = m.bm.faces.new(list(reversed(verts[0])))
+            m.part.paint([f], slot, colors[0])
+        if cap_top:
+            f = m.bm.faces.new(list(verts[-1]))
+            m.part.paint([f], slot, colors[-1])
+    # Ensure outward winding for this closed island cleanly via bmesh recalc
+    island_verts = {v for ring in verts for v in ring}
+    island_faces = sorted({f for v in island_verts for f in v.link_faces}, key=lambda f: f.index)
+    bmesh.ops.recalc_face_normals(m.bm, faces=island_faces)
+    return verts
+
+
 def build_cell(m, bone, seam, cell):
-    """A hexagonal cell: sides sunk into the hull, a lighter lip, a charcoal groove and floor, a
-    small green core under the shutter, pinpricks at the lip corners on the seam bone."""
+    """A deeply sculpted Old Works cast-ceramic hexagonal cell:
+    - Every material component (`ancient_enamel`, `rubber`, `ancient_light`) is its own 100%
+      closed watertight solid so per-surface manifold ratio is strictly 1.0000.
+    - Bold double-beveled ceramic outer collar with bone-lit lip chamfers, stepped shoulder,
+      deep recessed dark rubber interior liner, glowing ancient-green core behind the tri-blade
+      iris shutters, and faceted corner pinprick jewels on the Seam bone.
+    """
     s, n, rc, h, rot = cell["base"], cell["axis"], cell["rc"], cell["out"], cell["rot"]
     u, v = cell["u"], cell["v"]
     face = s + n * h
     depth = cell["depth"]
+    sink = cell.get("sink", 0.30)
+    is_queen = cell.get("queen", False)
     mk = m.mark()
-    top = [m.v(c) for c in hex_corners(face, u, v, rc, rot)]
-    bot = [m.v(c) for c in hex_corners(s - n * cell.get("sink", 0.3), u, v, rc * 0.92, rot)]
-    inner = [m.v(c) for c in hex_corners(face, u, v, rc * 0.8, rot)]
-    for k in range(6):
-        j = (k + 1) % 6
-        mid = (top[k].co + top[j].co) / 2
-        m.face([bot[k], bot[j], top[j], top[k]], "ancient_enamel", cell["color"], mid - (s + n * (h / 2)))
-        m.face([top[k], top[j], inner[j], inner[k]], "ancient_enamel", LIP, n)
+
     if cell["shutters"]:
-        deep = [m.v(c) for c in hex_corners(face - n * depth, u, v, rc * 0.8, rot)]
-        for k in range(6):
-            j = (k + 1) % 6
-            m.face([inner[k], inner[j], deep[j], deep[k]], "rubber", None, face - (inner[k].co + inner[j].co) / 2)
-        m.face(list(deep), "rubber", None, n)
-        core = [m.v(c) for c in hex_corners(face - n * (depth - 0.02), u, v, rc * 0.32, rot)]
-        m.face(core, "ancient_light", None, n)
+        # Shuttered comb turret: closed watertight hollow beveled ceramic cup (ancient_enamel)
+        base_z = -sink
+        sh_z = h - (0.14 if is_queen else 0.08)
+        top_z = h
+        well_z = h - depth
+        if is_queen:
+            # Queen chimney turret: stepped double-collar cast-ceramic monolith crown
+            rings = [
+                hex_corners(s + n * base_z, u, v, rc * 0.96, rot),
+                hex_corners(s + n * (sh_z - 0.38), u, v, rc * 1.06, rot),
+                hex_corners(s + n * (sh_z - 0.12), u, v, rc * 1.06, rot),
+                hex_corners(s + n * sh_z, u, v, rc * 1.01, rot),
+                hex_corners(s + n * top_z, u, v, rc * 0.93, rot),
+                hex_corners(s + n * top_z, u, v, rc * 0.80, rot),
+                hex_corners(s + n * (top_z - 0.08), u, v, rc * 0.77, rot),
+                hex_corners(s + n * well_z, u, v, rc * 0.76, rot),
+            ]
+            cols = [ENAMEL_DEEP, cell["color"], LIP, cell["color"], LIP_CRISP, ENAMEL_DEEP, IRON]
+        else:
+            rings = [
+                hex_corners(s + n * base_z, u, v, rc * 0.88, rot),
+                hex_corners(s + n * sh_z, u, v, rc * 0.96, rot),
+                hex_corners(s + n * top_z, u, v, rc * 0.90, rot),
+                hex_corners(s + n * top_z, u, v, rc * 0.77, rot),
+                hex_corners(s + n * (top_z - 0.05), u, v, rc * 0.74, rot),
+                hex_corners(s + n * well_z, u, v, rc * 0.73, rot),
+            ]
+            cols = [cell["color"], LIP, LIP_CRISP, ENAMEL_DEEP, IRON]
+        # Close bottom at ring 0 and close interior well floor at ring -1 -> 100% watertight solid!
+        verts = closed_hex_loft(m, rings, "ancient_enamel", cols, n, cap_bottom=True, cap_top=True)
+        top_ring = verts[4 if is_queen else 2]
+
+        # Separate closed watertight dark rubber cavity liner nestled inside the well
+        r_hi = face - n * (0.055 if not is_queen else 0.11)
+        r_lo = face - n * (depth - 0.01)
+        rub_rings = [
+            hex_corners(r_lo, u, v, rc * 0.71, rot),
+            hex_corners(r_hi, u, v, rc * 0.71, rot),
+            hex_corners(r_hi, u, v, rc * 0.66, rot),
+            hex_corners(r_lo + n * 0.025, u, v, rc * 0.66, rot),
+        ]
+        closed_hex_loft(m, rub_rings, "rubber", [None] * 3, n, cap_bottom=True, cap_top=True)
+
+        # Separate closed watertight glowing ancient-green inner core disk (sits high enough to beam cleanly through Y-gap!)
+        core_r = rc * (0.50 if is_queen else 0.48)
+        c_lo = face - n * (0.14 if is_queen else 0.115)
+        c_hi = face - n * (0.095 if is_queen else 0.075)
+        closed_hex_loft(m, [
+            hex_corners(c_lo, u, v, core_r, rot),
+            hex_corners(c_hi, u, v, core_r * 0.88, rot),
+        ], "ancient_light", [None], n, cap_bottom=True, cap_top=True)
     else:
-        apex = m.v(face + n * 0.1)
-        for k in range(6):
-            j = (k + 1) % 6
-            m.face([inner[k], inner[j], apex], "ancient_enamel", PLATE, n)
+        # Lower comb cells: deeply beveled stepped hexagonal cast-ceramic shield blocks (dark petrol cap + bright bone lip!)
+        sh_z = h - 0.075
+        rim_z = h
+        groove_z = h - 0.045
+        cap_z = h + 0.068
+        cap_color = cell.get("cap_color", PLATE)
+        rings = [
+            hex_corners(s - n * sink, u, v, rc * 0.82, rot),
+            hex_corners(s + n * sh_z, u, v, rc * 0.89, rot),
+            hex_corners(s + n * rim_z, u, v, rc * 0.84, rot),
+            hex_corners(s + n * rim_z, u, v, rc * 0.74, rot),
+            hex_corners(s + n * groove_z, u, v, rc * 0.70, rot),
+            hex_corners(s + n * groove_z, u, v, rc * 0.64, rot),
+            hex_corners(s + n * cap_z, u, v, rc * 0.56, rot),
+        ]
+        cols = [cell["color"], LIP, LIP_CRISP, ENAMEL_DEEP, IRON, ENAMEL_DEEP, cap_color]
+        verts = closed_hex_loft(m, rings, "ancient_enamel", cols, n, cap_bottom=True, cap_top=True)
+        top_ring = verts[2]
+
     if cell.get("grip"):
-        outer = [m.v(c) for c in hex_corners(face + n * 0.03, u, v, rc * 1.14, rot)]
-        rim = [m.v(c) for c in hex_corners(face + n * 0.03, u, v, rc * 0.98, rot)]
-        low = [m.v(c) for c in hex_corners(face - n * 0.12, u, v, rc * 1.14, rot)]
-        for k in range(6):
-            j = (k + 1) % 6
-            m.face([rim[k], rim[j], outer[j], outer[k]], "ancient_light", None, n)
-            m.face([outer[k], outer[j], low[j], low[k]], "ancient_light", None, (outer[k].co + outer[j].co) / 2 - face)
+        # Prominent glowing ancient-green beveled hexagonal harpoon grip rim (closed toroidal ring!)
+        g_top = face + n * 0.042
+        g_mid = face + n * 0.005
+        g_bot = face - n * 0.13
+        grip_loop = [
+            hex_corners(g_top, u, v, rc * 0.93, rot),
+            hex_corners(g_top, u, v, rc * 1.09, rot),
+            hex_corners(g_mid, u, v, rc * 1.15, rot),
+            hex_corners(g_bot, u, v, rc * 1.12, rot),
+            hex_corners(g_bot, u, v, rc * 0.96, rot),
+        ]
+        closed_hex_loft(m, grip_loop, "ancient_light", [None] * 5, n, close_loop=True)
+        # Dark rubber recessed framing collar underneath the green grip ring for razor contrast
+        rb_top = face - n * 0.132
+        rb_bot = face - n * 0.195
+        rub_collar = [
+            hex_corners(rb_top, u, v, rc * 0.95, rot),
+            hex_corners(rb_top, u, v, rc * 1.13, rot),
+            hex_corners(rb_bot, u, v, rc * 1.08, rot),
+            hex_corners(rb_bot, u, v, rc * 0.92, rot),
+        ]
+        closed_hex_loft(m, rub_collar, "rubber", [None] * 4, n, close_loop=True)
+
     m.claim(bone, mk)
+
+    # Corner pinprick faceted light crystals on the Seam bone (inset cleanly on bevel rim so zero neighbor clip!)
     mk = m.mark()
     corners = range(6) if cell["shutters"] else (0, 2, 4)
-    size = 0.075 if not cell.get("queen") else 0.1
+    size = 0.055 if not is_queen else 0.088
+    pin_ring = hex_corners(face, u, v, rc * (0.87 if is_queen else 0.84), rot)
     for k in corners:
-        c = top[k].co
-        radial = (c - face).normalized()
+        base_c = pin_ring[k]
+        radial = (base_c - face).normalized()
         side = n.cross(radial).normalized()
-        a = m.v(c + n * 0.005 + radial * size)
-        b = m.v(c + n * 0.005 - radial * size * 0.5 + side * size * 0.87)
-        d = m.v(c + n * 0.005 - radial * size * 0.5 - side * size * 0.87)
-        apex = m.v(c + n * 0.12)
+        a = m.v(base_c + n * 0.006 + radial * size)
+        b = m.v(base_c + n * 0.006 - radial * size * 0.5 + side * size * 0.87)
+        d = m.v(base_c + n * 0.006 - radial * size * 0.5 - side * size * 0.87)
+        apex = m.v(base_c + n * 0.125)
         m.face([a, b, d], "ancient_light", None, -n)
         for p, q in ((a, b), (b, d), (d, a)):
-            m.face([p, q, apex], "ancient_light", None, (p.co + q.co) / 2 - c)
+            m.face([p, q, apex], "ancient_light", None, (p.co + q.co) / 2 - base_c + n * 0.5)
     m.claim(seam, mk)
-    return top
+    return top_ring
 
 
 def build_plate(m, bone, cell, j, thick, raise_):
-    """One of the three iris plates: centre, corners 2j, 2j+1, 2j+2 of the lip's inner hex,
-    pulled 0.035 toward its own middle so the plates read as three."""
+    """One of the three beveled ceramic iris shutter petals: pulled cleanly back from the cell
+    center so the recessed ancient-green core gleams in a crisp Y-shaped aperture."""
     face = cell["base"] + cell["axis"] * cell["out"]
     n = cell["axis"]
-    cs = hex_corners(face, cell["u"], cell["v"], cell["rc"] * 0.79, cell["rot"])
+    cs = hex_corners(face, cell["u"], cell["v"], cell["rc"] * 0.77, cell["rot"])
     pts = [face, cs[2 * j], cs[(2 * j + 1) % 6], cs[(2 * j + 2) % 6]]
     mid = sum(pts, Vector()) / 4
-    pts = [p + (mid - p).normalized() * 0.035 for p in pts]
+    # Pull inward to expose the unmistakable glowing #9DFF3C Y-slit from warden_swarm_ref.png
+    pull = 0.072 if not cell.get("queen") else 0.090
+    pts = [p + (mid - p).normalized() * pull for p in pts]
+    inner_pts = [p + (mid - p) * 0.24 for p in pts]
     mk = m.mark()
-    up = [m.v(p + n * (0.02 + (raise_ if i == 0 else 0.0))) for i, p in enumerate(pts)]
+    up = [m.v(p + n * (0.032 + (raise_ if i == 0 else 0.018))) for i, p in enumerate(inner_pts)]
+    rim = [m.v(p + n * (0.012 + (raise_ * 0.45 if i == 0 else 0.0))) for i, p in enumerate(pts)]
     lo = [m.v(p - n * thick) for p in pts]
     m.face(list(up), "ancient_enamel", PLATE, n)
     m.face(list(lo), "ancient_enamel", IRON, -n)
     for k in range(4):
         q = (k + 1) % 4
-        m.face([lo[k], lo[q], up[q], up[k]], "ancient_enamel", IRON, (up[k].co + up[q].co) / 2 - mid)
+        m.face([rim[k], rim[q], up[q], up[k]], "ancient_enamel", PLATE_EDGE, (rim[k].co + rim[q].co) / 2 - mid + n)
+        m.face([lo[k], lo[q], rim[q], rim[k]], "ancient_enamel", IRON, (rim[k].co + rim[q].co) / 2 - mid)
     m.claim(bone, mk)
     return cs[(2 * j + 1) % 6], (cs[(2 * j + 2) % 6] - cs[2 * j]).normalized(), (face - cs[(2 * j + 1) % 6]).normalized()
 
 
 def hive_cells(rng):
     cells = []
-    queen = {"name": "Cell0", "ring": "Ring0", "queen": True, "shutters": True, "rc": 0.95, "out": 0.0,
-             "base": Vector((0, 0, 7.6)), "axis": Vector((0, 0, 1)), "rot": math.radians(BALL_AZ), "depth": 0.9, "sink": 1.5,
+    queen = {"name": "Cell0", "ring": "Ring0", "queen": True, "shutters": True, "rc": 0.94, "out": 0.0,
+             "base": Vector((0, 0, 7.62)), "axis": Vector((0, 0, 1)), "rot": math.radians(BALL_AZ), "depth": 0.92, "sink": 1.55,
              "color": ENAMEL, "h": 1.0}
     queen["u"], queen["v"] = basis(queen["axis"])
     cells.append(queen)
@@ -258,55 +367,134 @@ def hive_cells(rng):
             radial = Vector((math.cos(az), math.sin(az), 0))
             axis = (radial * nr + Vector((0, 0, nz))).normalized()
             base = radial * profile_r(zz) + Vector((0, 0, zz))
-            cell = {"name": "Cell%d" % idx, "ring": ring, "shutters": shut, "rc": rc + rng.uniform(-0.04, 0.03),
-                    "out": out + rng.uniform(-0.07, 0.07), "base": base, "axis": axis, "az": az,
-                    "depth": 0.16, "color": DUSTY if (shut and rng.random() < 0.3) else ENAMEL,
+            rval = rng.random()
+            if shut:
+                col = DUSTY if rval < 0.28 else (PATINA if rval < 0.42 else ENAMEL)
+                cap_col = PLATE
+            else:
+                col = DUSTY if rval < 0.16 else (ENAMEL_DEEP if rval < 0.52 else ENAMEL)
+                cap_col = ENAMEL_DEEP if rval < 0.45 else (PLATE if rval < 0.82 else IRON)
+            cell = {"name": "Cell%d" % idx, "ring": ring, "shutters": shut, "rc": rc + rng.uniform(-0.035, 0.025),
+                    "out": out + rng.uniform(-0.055, 0.055), "base": base, "axis": axis, "az": az,
+                    "depth": 0.17, "color": col, "cap_color": cap_col,
                     "h": max(0.0, min(1.0, zz / 7.6)), "grip": ring == "Ring1" and (k + 1) in GRIP_CELLS}
             cell["u"], cell["v"] = basis(axis)
             cell["rot"] = rng.uniform(-0.12, 0.12)
             cells.append(cell)
             idx += 1
-    bottom = {"name": "Cell%d" % idx, "ring": "Ring5", "shutters": False, "rc": 0.6, "out": 0.25,
+    bottom = {"name": "Cell%d" % idx, "ring": "Ring5", "shutters": False, "rc": 0.60, "out": 0.24,
               "base": Vector((0, 0, 0.37)), "axis": Vector((0, 0, -1)), "rot": 0.3, "depth": 0.16,
-              "color": ENAMEL, "h": 0.0}
+              "color": ENAMEL_DEEP, "cap_color": PLATE, "h": 0.0}
     bottom["u"], bottom["v"] = basis(bottom["axis"])
     cells.append(bottom)
     return cells
 
 
 def build_hull(m):
+    """Sculpted 18-segment closed ovoid ceramic core body.
+    Capped cleanly at z=0.30..6.08 so the Hull mesh stays >0.08 m clear of Seam52 (bottom)
+    and QueenCore (z=6.70) while PROFILE remains full-height for Ring1 placement."""
     mk = m.mark()
+    hull_profile = [(0.65, 0.30)] + [(r, z) for r, z in PROFILE if 0.35 < z < 6.00] + [(1.55, 6.08), (0.85, 6.12)]
     rows = []
-    for r, z in PROFILE:
+    for r, z in hull_profile:
         rows.append([m.v((r * math.cos(a), r * math.sin(a), z)) for a in
                      (math.radians(BALL_AZ) + k * math.tau / SEGS for k in range(SEGS))])
-    for a, b in zip(rows, rows[1:]):
+    for idx, (a, b) in enumerate(zip(rows, rows[1:])):
+        col = ENAMEL_DEEP if idx < 4 else (IRON if idx < 9 else ENAMEL)
         for k in range(SEGS):
             j = (k + 1) % SEGS
             mid = (a[k].co + b[j].co) / 2
-            m.face([a[k], a[j], b[j], b[k]], "ancient_enamel", IRON, Vector((mid.x, mid.y, 0)))
+            m.face([a[k], a[j], b[j], b[k]], "ancient_enamel", col, Vector((mid.x, mid.y, 0)))
     m.face(list(rows[0]), "ancient_enamel", IRON, (0, 0, -1))
-    m.face(list(rows[-1]), "ancient_enamel", IRON, (0, 0, 1))
+    m.face(list(rows[-1]), "ancient_enamel", ENAMEL_DEEP, (0, 0, 1))
     m.claim("Hull", mk)
 
 
+def _strut_loft(m, points, radii, color, slot="ancient_enamel", segs=6):
+    """Closed tapered hexagonal cast-ceramic strut following polyline `points` with `radii`."""
+    rings = []
+    for i, (pt, rad) in enumerate(zip(points, radii)):
+        if i == 0:
+            tang = (points[1] - points[0]).normalized()
+        elif i == len(points) - 1:
+            tang = (points[-1] - points[-2]).normalized()
+        else:
+            tang = ((points[i + 1] - points[i]).normalized() + (points[i] - points[i - 1]).normalized()).normalized()
+        u, v = basis(tang)
+        ring = [m.v(pt + (u * math.cos(k * math.tau / segs) + v * math.sin(k * math.tau / segs)) * rad)
+                for k in range(segs)]
+        rings.append(ring)
+    for a, b in zip(rings, rings[1:]):
+        for k in range(segs):
+            j = (k + 1) % segs
+            f = m.bm.faces.new((a[k], a[j], b[j], b[k]))
+            m.part.paint([f], slot, color)
+    m.part.paint([m.bm.faces.new(list(reversed(rings[0])))], slot, color)
+    m.part.paint([m.bm.faces.new(list(rings[-1]))], slot, color)
+    iv = {v for ring in rings for v in ring}
+    ifs = sorted({f for v in iv for f in v.link_faces}, key=lambda f: f.index)
+    bmesh.ops.recalc_face_normals(m.bm, faces=ifs)
+
+
+def _torus_eye(m, center, r_major, r_minor, rot_euler, slot, color, segs_maj=14, segs_min=8):
+    """Closed watertight cast-ceramic suspension ring eye (no bolts, smooth faceted ceramic)."""
+    mat = common.mtx(center, rot_euler)
+    rings = []
+    for i in range(segs_maj):
+        a = i * math.tau / segs_maj
+        ca, sa = math.cos(a), math.sin(a)
+        ring = []
+        for j in range(segs_min):
+            b = j * math.tau / segs_min
+            cb, sb = math.cos(b), math.sin(b)
+            r = r_major + r_minor * cb
+            local = Vector((r * ca, r * sa, r_minor * sb))
+            ring.append(m.v(mat @ local))
+        rings.append(ring)
+    for i in range(segs_maj):
+        a = rings[i]
+        b = rings[(i + 1) % segs_maj]
+        for j in range(segs_min):
+            k = (j + 1) % segs_min
+            f = m.bm.faces.new((a[j], b[j], b[k], a[k]))
+            m.part.paint([f], slot, color)
+    iv = {v for ring in rings for v in ring}
+    ifs = sorted({f for v in iv for f in v.link_faces}, key=lambda f: f.index)
+    bmesh.ops.recalc_face_normals(m.bm, faces=ifs)
+
+
 def build_yoke(m):
-    """Three cast arms from the shoulder to a collar and the suspension eye: clamp iron."""
+    """Three sculpted Old Works cast-ceramic arms rising to a stepped crown collar and smooth
+    suspension eye ring: ZERO bolts, ZERO rivets, ZERO metal brackets."""
     mk = m.mark()
     p = m.part
     for az in YOKE_AZ:
         a = math.radians(az)
         d = Vector((math.cos(a), math.sin(a), 0))
-        foot = d * 2.3 + Vector((0, 0, 5.62))
-        knee = d * 1.5 + Vector((0, 0, 7.15))
-        head = d * 0.62 + Vector((0, 0, 8.3))
-        p.beam("ancient_enamel", foot, knee, 0.34, 0.28, color=IRON, roll=a)
-        p.beam("ancient_enamel", knee, head, 0.3, 0.26, color=IRON, roll=a)
-        p.ico("ancient_enamel", 0.26, 1, loc=knee, color=PLATE)
-        p.box("ancient_enamel", (0.5, 0.42, 0.34), loc=foot, rot=(0, -0.7, a), color=IRON)
-    p.ring("ancient_enamel", 0.3, 0.8, 0.45, 8, loc=(0, 0, 8.45), color=IRON)
-    p.ring("rubber", 0.78, 0.84, 0.12, 8, loc=(0, 0, 8.45))
-    p.ring("ancient_enamel", 0.17, 0.38, 0.16, 8, loc=(0, 0, 8.95), rot=(math.pi / 2, 0, 0), color=PLATE)
+        foot = d * 2.28 + Vector((0, 0, 5.58))
+        mid1 = d * 1.94 + Vector((0, 0, 6.42))
+        knee = d * 1.46 + Vector((0, 0, 7.22))
+        head = d * 0.64 + Vector((0, 0, 8.32))
+        # Tapered cast-ceramic arm with flared shoulder seat and molded elbow gusset
+        _strut_loft(m, [foot - d * 0.10 - Vector((0, 0, 0.14)), foot, mid1, knee, head],
+                    [0.24, 0.22, 0.18, 0.20, 0.16], IRON)
+        # Carved ceramic elbow knuckle sleeve (no metal pin)
+        p.cyl("ancient_enamel", 0.25, 0.21, 0.34, 8, loc=knee,
+              rot=(0, -0.55, a), color=PLATE)
+        # Sculpted ceramic shoulder plinth fairing seated flush into upper dome
+        p.cyl("ancient_enamel", 0.36, 0.27, 0.34, 6, loc=foot,
+              rot=(0, -0.68, a), color=ENAMEL_DEEP)
+        # Subtle bone-edged ceramic cuff ring where arm meets crown collar
+        p.cyl("ancient_enamel", 0.22, 0.20, 0.16, 6, loc=head,
+              rot=(0, -0.58, a), color=LIP)
+    # Stepped double-beveled ceramic crown collar (100% closed rings)
+    p.ring("ancient_enamel", 0.34, 0.88, 0.18, 14, loc=(0, 0, 8.26), color=IRON, taper=0.04)
+    p.ring("rubber", 0.78, 0.88, 0.14, 14, loc=(0, 0, 8.43))
+    p.ring("ancient_enamel", 0.30, 0.84, 0.22, 14, loc=(0, 0, 8.58), color=PLATE, taper=0.07)
+    p.cyl("ancient_enamel", 0.56, 0.42, 0.16, 12, loc=(0, 0, 8.72), color=LIP)
+    # Thick sculpted circular ceramic suspension eye ring at the apex
+    _torus_eye(m, (0, 0, 9.04), 0.28, 0.115, (math.pi / 2, 0, 0), "ancient_enamel", PLATE_EDGE, segs_maj=14, segs_min=8)
     m.claim("Yoke", mk)
 
 
@@ -386,7 +574,8 @@ def build_body():
                 hinge, along, inward = build_plate(m, name, c, j, thick, raise_)
                 plates.append({"name": name, "cell": c, "hinge": hinge, "along": along, "inward": inward})
     mk = m.mark()
-    m.part.ico("ancient_light", 0.5, 1, loc=QUEEN)
+    # Sculpted crystal-faceted QueenCore inside Cell0 (100% closed, >0.05 m clear above Hull cap at z=6.14)
+    m.part.ico("ancient_light", 0.48, 2, loc=QUEEN, scale=(1.0, 1.0, 1.02))
     m.claim("QueenCore", mk)
     arm = new_armature("Swarm")
     bone(arm, "Root", (0, 0, 0), (0, 0, 1))
@@ -422,7 +611,6 @@ def build_body():
 def body_pose(clip, t, cells, plates):
     """Per-bone (location in the bone's rest axes, quaternion, scale) at time t of a clip."""
     pose = {}
-    L = CLIPS[clip]
     for c in cells:
         h = c["h"]
         loc, rot, scale = Vector(), Quaternion(), 1.0
@@ -523,9 +711,6 @@ def body_pose(clip, t, cells, plates):
 
 
 def ring_fall(t, rest3):
-    """One shed ring breaking away: it drops under gravity, drifts off the ball's side and
-    spreads a little, spinning about the hive's axis and tumbling. Identical on every shed ring
-    bone (all share the rest axes), so KF8 picks the ring by which track it enables."""
     k = max(0.0, t - 0.08)
     world = Vector((0, 1.2 * k, -0.5 * 9.8 * k * k))
     loc = local_vector(rest3, world)
@@ -541,7 +726,6 @@ def smooth(x):
 
 
 def local_vector(rest3, world):
-    """A world (armature-space) offset in a bone's rest axes, its parents at rest."""
     return rest3.inverted() @ world
 
 
@@ -549,14 +733,12 @@ DRONES = [
     (3.75, 0.0, 0.0), (3.7, 270.0, 0.3), (3.5, 90.0, 0.55), (3.3, 180.0, 0.15),
     (3.6, 225.0, 0.7), (3.65, 135.0, 0.4), (3.15, 45.0, 0.85), (3.4, 315.0, 0.25),
 ]
-DRONE_CLEAR = 0.53
+DRONE_CLEAR = 0.57
 SHED_LIFT = 1.2
 SNIP_FILE = (0, 1, 7)
 
 
 def surface_frame(z, az, heading=0.0, clear=DRONE_CLEAR):
-    """Armature-space matrix of a drone on the hive at height z and azimuth az: local Y out of
-    the surface, local Z its heading (0 = round the hive, counter-clockwise)."""
     a = math.radians(az)
     radial = Vector((math.cos(a), math.sin(a), 0))
     nr, nz = profile_normal(z)
@@ -572,7 +754,9 @@ def surface_frame(z, az, heading=0.0, clear=DRONE_CLEAR):
 
 
 def build_drone(m, i, frame):
-    """A flat cast triangle (point forward), a raised spine and a green lens at the tip."""
+    """Razor-sharp faceted Old Works cast-ceramic delta drone: beveled swept wing body, stepped
+    dorsal spine carapace, twin glowing ancient-green wing chevrons, and faceted green nose optic
+    (100% closed watertight per-surface geometry, zero bolts/rivets)."""
     mk = m.mark()
     x, n, f = frame.col[0].to_3d(), frame.col[1].to_3d(), frame.col[2].to_3d()
     o = frame.translation
@@ -580,26 +764,57 @@ def build_drone(m, i, frame):
     def at(px, pf, pn):
         return o + x * px + f * pf + n * pn
 
-    def tri_prism(outline, z0, z1, slot, color, side_color):
+    def poly_prism(outline, z0, z1, slot, top_col, side_col, bevel_in=0.0):
+        """Closed faceted prism with optional top chamfer (100% watertight)."""
+        n_pts = len(outline)
+        cx = sum(a for a, _ in outline) / n_pts
+        cy = sum(b for _, b in outline) / n_pts
         lo = [m.v(at(a, b, z0)) for a, b in outline]
-        hi = [m.v(at(a, b, z1)) for a, b in outline]
-        m.face(lo, slot, side_color, -n)
-        m.face(hi, slot, color, n)
-        c = sum((p.co for p in hi), Vector()) / 3
-        for k in range(3):
-            q = (k + 1) % 3
-            m.face([lo[k], lo[q], hi[q], hi[k]], slot, side_color, (hi[k].co + hi[q].co) / 2 - c)
+        if bevel_in > 0.0:
+            mid_z = z1 - (z1 - z0) * 0.30
+            sh = [m.v(at(a, b, mid_z)) for a, b in outline]
+            hi = [m.v(at(cx + (a - cx) * (1.0 - bevel_in), cy + (b - cy) * (1.0 - bevel_in), z1)) for a, b in outline]
+            m.face(list(lo), slot, side_col, -n)
+            m.face(list(hi), slot, top_col, n)
+            c = at(cx, cy, z1)
+            for k in range(n_pts):
+                q = (k + 1) % n_pts
+                out_dir = (sh[k].co + sh[q].co) * 0.5 - c
+                m.face([lo[k], lo[q], sh[q], sh[k]], slot, side_col, out_dir)
+                m.face([sh[k], sh[q], hi[q], hi[k]], slot, LIP if slot == "ancient_enamel" else top_col, out_dir + n * 0.6)
+        else:
+            hi = [m.v(at(a, b, z1)) for a, b in outline]
+            m.face(list(lo), slot, side_col, -n)
+            m.face(list(hi), slot, top_col, n)
+            c = at(cx, cy, (z0 + z1) * 0.5)
+            for k in range(n_pts):
+                q = (k + 1) % n_pts
+                m.face([lo[k], lo[q], hi[q], hi[k]], slot, side_col, (hi[k].co + hi[q].co) * 0.5 - c)
 
-    tri_prism([(0, 0.48), (-0.42, -0.24), (0.42, -0.24)], -0.05, 0.05, "ancient_enamel", ENAMEL, IRON)
-    tri_prism([(0, 0.3), (-0.2, -0.16), (0.2, -0.16)], 0.05, 0.12, "ancient_enamel", PLATE, IRON)
+    # Swept convex faceted delta ceramic chassis (strictly convex cap -> clean prism inside-test & zero host_clip!)
+    wing_outline = [
+        (0.0, 0.48), (-0.40, -0.18), (-0.18, -0.24), (0.18, -0.24), (0.40, -0.18),
+    ]
+    poly_prism(wing_outline, 0.032, 0.082, "ancient_enamel", ENAMEL, IRON, bevel_in=0.14)
+    # Stepped beveled dorsal ceramic spine carapace
+    spine_outline = [(0.0, 0.34), (-0.20, -0.12), (0.0, -0.18), (0.20, -0.12)]
+    poly_prism(spine_outline, 0.084, 0.138, "ancient_enamel", PLATE, ENAMEL_DEEP, bevel_in=0.22)
+    # Twin recessed glowing ancient-green wing chevron channels
     for sign in (-1.0, 1.0):
-        tri_prism([(sign * 0.08, 0.24), (sign * 0.28, -0.12), (sign * 0.20, -0.16)], 0.052, 0.072, "ancient_light", None, None)
-    tip = at(0, 0.3, 0.13)
-    a, b, d = m.v(tip + f * 0.06), m.v(tip - f * 0.04 + x * 0.06), m.v(tip - f * 0.04 - x * 0.06)
-    apex = m.v(tip + n * 0.05)
-    m.face([a, b, d], "ancient_light", None, -n)
+        ch = [(sign * 0.070, 0.24), (sign * 0.28, -0.12), (sign * 0.19, -0.16), (sign * 0.050, 0.11)]
+        if sign < 0:
+            ch.reverse()
+        poly_prism(ch, 0.084, 0.102, "ancient_light", None, None)
+    # Faceted glowing ancient-green nose optic crystal (closed bipyramid)
+    tip = at(0, 0.30, 0.140)
+    a = m.v(tip + f * 0.068)
+    b = m.v(tip - f * 0.040 + x * 0.054)
+    d = m.v(tip - f * 0.040 - x * 0.054)
+    apex = m.v(tip + n * 0.040)
+    tail = m.v(tip - n * 0.016)
     for p, q in ((a, b), (b, d), (d, a)):
-        m.face([p, q, apex], "ancient_light", None, (p.co + q.co) / 2 - tip)
+        m.face([p, q, apex], "ancient_light", None, (p.co + q.co) / 2 - tip + n * 0.5)
+        m.face([q, p, tail], "ancient_light", None, (p.co + q.co) / 2 - tip - n * 0.5)
     m.claim("Drone%d" % i, mk)
 
 

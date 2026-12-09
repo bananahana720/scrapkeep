@@ -918,7 +918,54 @@ static func camera_shell_reach() -> float:
 	return RADIUS + Tuning.RADIUS - ChaseCamera.PROBE_RADIUS - 0.05
 
 
+var _hero_dress_sig := -1
+var _hero_dressed_mats := {}
+
+
+func _dress_hero_materials() -> void:
+	var meshes := find_children("*", "MeshInstance3D", true, false)
+	if meshes.size() == _hero_dress_sig:
+		return
+	_hero_dress_sig = meshes.size()
+	var tex := Palette.painted_texture()
+	for node in meshes:
+		var mi := node as MeshInstance3D
+		if mi.mesh == null or (_look != null and _look.is_ancestor_of(mi)):
+			continue
+		if mi.material_override is StandardMaterial3D:
+			var ov := mi.material_override as StandardMaterial3D
+			if ov.albedo_texture == null and not ov.vertex_color_use_as_albedo:
+				ov.albedo_texture = tex
+				ov.uv1_triplanar = true
+				ov.uv1_scale = Vector3.ONE / 1.8
+				ov.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			continue
+		for s in mi.mesh.get_surface_count():
+			var mat := mi.get_active_material(s) as StandardMaterial3D
+			if mat == null or mat.albedo_texture != null or mat.vertex_color_use_as_albedo:
+				continue
+			if mat.emission_enabled:
+				# Per-Warden owned emissive slot (ancient_light*): dress in place to preserve HeroAssets identity.
+				mat.albedo_texture = tex
+				mat.uv1_triplanar = true
+				mat.uv1_scale = Vector3.ONE / 1.8
+				mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+			else:
+				var key := mat.get_instance_id()
+				var dressed: StandardMaterial3D = _hero_dressed_mats.get(key)
+				if dressed == null:
+					dressed = mat.duplicate() as StandardMaterial3D
+					dressed.next_pass = mat.next_pass
+					dressed.albedo_texture = tex
+					dressed.uv1_triplanar = true
+					dressed.uv1_scale = Vector3.ONE / 1.8
+					dressed.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+					_hero_dressed_mats[key] = dressed
+				mi.set_surface_override_material(s, dressed)
+
+
 func fit_camera_shell() -> void:
+	_dress_hero_materials()
 	if family == Roster.MIND:
 		var old := get_node_or_null("CameraShell")
 		if old != null:
@@ -962,6 +1009,7 @@ func _pose(_delta: float) -> void:
 
 
 func _process(delta: float) -> void:
+	_dress_hero_materials()
 	if _look != null:
 		_look.update(delta)
 	if _kit != null:
