@@ -6,7 +6,9 @@
     "model_4angle_dieselpunk": "Reimagine this 2x2 four-angle 3D asset turnaround (top-left front, top-right three-quarter, bottom-left side, bottom-right rear) in Scrapkeep's bold illustrated dieselpunk art style inspired by Arcane and Borderlands. Preserve the EXACT 2x2 grid layout, exact camera angles, overall proportions, silhouettes, and functional hardware sockets across all four views so every detail stays mutually consistent from front, three-quarter, side, and rear. Elevate 3D craft with layered beveled steel armor trim, gusseted brackets, crisp hand-inked panel seams, prominent bolted fasteners and rivets, worn bare-metal bevel edge highlights, rich chipped-enamel gouache brushwork, and tactile material contrast between painted plate, dark charcoal rubber, and brushed copper/brass. Clean neutral warm-grey studio background in all four quadrants. No text, no labels, no borders, no watermarks.",
     "model_4angle_old_works": "Reimagine this 2x2 four-angle 3D asset turnaround (top-left front, top-right three-quarter, bottom-left side, bottom-right rear) in Scrapkeep's bold illustrated Old Works relic art style inspired by Arcane and Borderlands. Preserve the EXACT 2x2 grid layout, exact camera angles, overall proportions, silhouettes, and functional sockets across all four views so all four views stay strictly consistent. STRICT OLD WORKS MATERIAL LAW: ZERO bolts, ZERO rivets, ZERO screws, and ZERO weld beads anywhere on the ceramic monolith. Sculpt seamless monolithic cast ceramic-enamel forms in weathered petrol-teal, warm sandstone-bone, and deep charcoal with deeply carved geometric recessed rune flutes, hairline ceramic crazing cracks, crisp graphic ink contours, subtle electric ancient-green (#9DFF3C) recessed light seams, and painterly gouache stone patina. Clean neutral warm-grey studio background in all four quadrants. No text, no labels, no watermarks.",
     "vfx_board": "Bold illustrated stylized game VFX concept sheet for Scrapkeep in an Arcane and Borderlands graphic ink-and-gouache art style on a dark neutral charcoal studio presentation backdrop (#1B2123) so bright cores and silhouettes pop cleanly. Use crisp two-tone stepped cel shading, hard inked dissolve edges, and graphic geometric alpha-erosion shapes instead of soft blurry airbrush gradients. Strict color law: keep Foreman purple/violet (hue 300-330) completely absent, and keep HAZARD red (#FF5A3C) strictly distinct from player/friendly energy. Crisp clean studio sheet, no readable text clutter, no watermarks.",
-    "ui_mockup": "Bold illustrated stylized dieselpunk game UI mockup for Scrapkeep in an Arcane and Borderlands hand-painted gouache and crisp graphic ink art direction. Design clean nine-patch scalable border frames with tactile illustrated corners, bevelled rims, and an UNCLUTTERED solid low-luminance flat center fill zone guaranteeing WCAG 2.2 AA (>= 4.5:1) legibility for crisp light sand/cream UI typography. Pair every status indicator with both color and a color-independent geometric shape carrier. Keep layouts sharp, functional, and true to a fast-paced 3D action roguelite. No watermarks."
+    "ui_mockup": "Bold illustrated stylized dieselpunk game UI mockup for Scrapkeep in an Arcane and Borderlands hand-painted gouache and crisp graphic ink art direction. Design clean nine-patch scalable border frames with tactile illustrated corners, bevelled rims, and an UNCLUTTERED solid low-luminance flat center fill zone guaranteeing WCAG 2.2 AA (>= 4.5:1) legibility for crisp light sand/cream UI typography. Pair every status indicator with both color and a color-independent geometric shape carrier. Keep layouts sharp, functional, and true to a fast-paced 3D action roguelite. No watermarks.",
+    "pilot_4angle_stylized": "Reimagine this 2x2 four-angle seated pilot turnaround (top-left front, top-right three-quarter, bottom-left side, bottom-right rear) in Scrapkeep's bold illustrated dieselpunk art style inspired by Arcane and Borderlands. Preserve the EXACT 2x2 grid layout, seated cockpit posture, species anatomy, silhouettes, and functional hardware across all four views. Smooth organic silhouette contours across limbs, torso, head, ears, and tail (ready for smooth multi-bone skinning) while keeping crisp rigid beveled hardware plates on goggles, tools, pouches, and ledgers. Clean neutral warm-grey studio background in all four quadrants. Strict color law: zero purple/violet except Tally's mulberry cloth, zero ambient HAZARD red. No text, no labels, no borders, no watermarks.",
+    "pilot_expression_board": "Bold illustrated stylized character expression and facial morph-target reference sheet for Scrapkeep in an Arcane and Borderlands graphic ink-and-gouache art style on a clean neutral warm-grey studio sheet. Show crisp, unmistakable readable silhouettes and brow/snout/beak/jaw/ear poses at gameplay close-up distance (2.6 m) for standardized morph targets (blink, wince_squint, cheer_grin, brace_grimace, shout_open), keeping every expression clean and unclipped. Zero text clutter, no watermarks."
   },
   "items": [
     {
@@ -52,6 +54,17 @@
       "image_size": "2K",
       "style_key": "world_lookdev",
       "prompt": "World 2 Deep Dig sinkhole chasm and smouldering cinder floor. Paint carved volcanic stone rims with crisp dark ink fractures, dark charcoal-ash grit floor slabs laced with stepped glowing amber-gold and warm orange magma/slag seams (staying distinctly warm gold-amber so it never collides with HAZARD red-orange telegraphs), industrial iron retaining walls, and cool steel-blue chasm mist rising from the pit."
+    },
+    {
+      "id": "w2_dig_quarry_lighting",
+      "slice": "worlds",
+      "title": "W2 The Dig — Lamp-Lit Terraced Quarry-Cavern Contrast",
+      "before": "worlds/w2_dig_vista.png",
+      "require_before": true,
+      "aspect_ratio": "16:9",
+      "image_size": "2K",
+      "style_key": "world_lookdev",
+      "prompt": "World 2 The Dig lamp-lit terraced quarry-cavern lighting and vertical contrast study. Preserve the stepped basalt quarry terraces and towering iron headframe while sculpting dramatic subterranean depth: deep cool indigo-slate shadowed quarry benches contrasting warm sodium-amber (#E5A044) floodlamp pools illuminating navigable jump lips, haulage lanes, and ramp kickers; crisp rim-lit basalt strata with hand-inked fractures; clear figure-ground contrast so dark inked enemy silhouettes and bright HAZARD red (#FF5A3C) telegraphs pop cleanly at distance; zero purple or violet sky/fog."
     },
     {
       "id": "w3_highdraft_vista",
@@ -120,6 +133,18 @@
       "prompt": "Reimagine Cannon's boss-mirror mech ball across all four turnaround views inside four strictly separated equal 2x2 quadrants with crisp straight grey horizontal and vertical dividing lines (keep every model view cleanly centered inside its own quadrant; NEVER let parts cross grid dividers). Preserve the EXACT compact side-barrel length and stubby proportions from the input render (do NOT elongate, stretch, or extend the barrel beyond its tight compact input length beside the ball). Keep the petrol-teal spherical Hoberman lattice cage, the compact stepped Old Works cast-ceramic barrel mounted on the left bone-enamel side yoke (smooth bolt-free ceramic barrel with unlit petrol bands, notched electric ancient-green #9DFF3C recessed seams, and compact ribbed breech collar), and the twin low rear copper-and-charcoal split ports with closing jaws at 5 and 7 o'clock. Contrast the riveted workshop steel/copper cage and yoke against the seamless carved ceramic barrel with crisp Arcane/Borderlands ink edge craft."
     },
     {
+      "id": "shell_patch",
+      "slice": "models_4angle",
+      "title": "Shell — Patch (line_splicer Heroic Hoberman Ball)",
+      "glb": "world_one/shell_patch.glb",
+      "before": "models_4angle/shell_patch_before_2x2.png",
+      "require_before": true,
+      "aspect_ratio": "4:3",
+      "image_size": "2K",
+      "style_key": "model_4angle_dieselpunk",
+      "prompt": "Reimagine Patch's cutaway-first rolling salvage mech ball across all four turnaround views. Preserve the verdigris-petrol open Hoberman lattice cage, hammered copper trim rings, wok-cut satellite signal dish, spliced patch-cable spool, and twin side cable-splicer pods with test-card pink (#EA7FA0) and cold white (#E8F0F2) Keeper accents (zero purple, zero HAZARD red). Elevate with riveted armor collar bands, chamfered steel pod housings, braided copper cable coils, and crisp Arcane/Borderlands ink bevel wear."
+    },
+    {
       "id": "boss_waking_base",
       "slice": "models_4angle",
       "title": "Boss W2 — The Waking",
@@ -173,6 +198,181 @@
       "image_size": "2K",
       "style_key": "model_4angle_old_works",
       "prompt": "Reimagine the World 3 Mind Warden monolithic guardian across all four turnaround views. Preserve the exact cantilevered hand-and-perch silhouette from the input render: tall vertical carved perch pillar resting on a smooth spherical glowing-lens base orb, crowned by a flat horizontal monolithic ceramic hand extending four long slender parallel fingers forward. IMPORTANT OVERRIDE OF INPUT RINGS: smooth and fuse ALL stalk segments, wrist bands, and finger joints from the input into continuous, seamlessly cast monolithic petrol-teal and warm bone ceramic with flush carved recessed ancient-green (#9DFF3C) geometric rune seams. STRICTLY FORBIDDEN everywhere: ZERO copper or brass or metal wrist collars, ZERO mechanical knuckle rings, ZERO ribbed dark-metal hydraulic pipes or hoses, ZERO bolts, ZERO rivets, ZERO fasteners, and ZERO red trim — 100% seamless monolithic carved ceramic craft with crisp Arcane/Borderlands ink edge highlights."
+    },
+    {
+      "id": "warden_clamp_base",
+      "slice": "models_4angle",
+      "title": "Warden W1 — Clamp Guardian (Pose Staging)",
+      "glb": "warden_clamp_base.glb",
+      "before": "models_4angle/warden_clamp_base_before_2x2.png",
+      "require_before": true,
+      "aspect_ratio": "4:3",
+      "image_size": "2K",
+      "style_key": "model_4angle_old_works",
+      "prompt": "Reimagine World 1 Clamp Warden ancient sentinel across all four turnaround views. Preserve the towering vertical petrol-teal and sandstone-dusted monolithic tower body, sweeping C-clamp jaw socket arms, and central core aperture. Strictly enforce ZERO bolts, ZERO rivets, ZERO weld seams: sculpt seamless cast ancient ceramic plates with carved geometric shutter flutes, subtle ancient-green (#9DFF3C) core seams, and clear pose-staging clearance for articulated jaw/shutter motion."
+    },
+    {
+      "id": "warden_reactor",
+      "slice": "models_4angle",
+      "title": "Warden W1/W2 — Reactor Core (Pose Staging)",
+      "glb": "warden_reactor.glb",
+      "before": "models_4angle/warden_reactor_before_2x2.png",
+      "require_before": true,
+      "aspect_ratio": "4:3",
+      "image_size": "2K",
+      "style_key": "model_4angle_old_works",
+      "prompt": "Reimagine the ancient Reactor Warden relic across all four turnaround views. Preserve the squat ribbed cylindrical drum body, twin massive C-shaped toothed clamping jaws, three tall vertical control-rod stacks, and caged glowing electric ancient-green (#9DFF3C) core dome. Strictly enforce ZERO bolts, ZERO rivets, ZERO weld seams on the seamless cast petrol-teal ceramic monolith, with deeply fluted heat-sink fins and unmistakable pose-staging separation for jaw slam and stack vent clips."
+    },
+    {
+      "id": "rogue_crane",
+      "slice": "models_4angle",
+      "title": "Rogue W1 — Gate Crane No. 14 (Pose Staging)",
+      "glb": "rogues/gate_crane.glb",
+      "before": "models_4angle/rogue_crane_before_2x2.png",
+      "require_before": true,
+      "aspect_ratio": "4:3",
+      "image_size": "2K",
+      "style_key": "model_4angle_dieselpunk",
+      "prompt": "Reimagine Rogue Gate Crane No. 14 across all four turnaround views for rig pose-staging. Preserve the heavy wheeled gantry base, sweeping counterweighted lattice crane boom, hanging electromagnet grapple drum, and oxide-and-petrol riveted steel plates. Highlight clear mechanical articulation axes (turret slew ring, boom pivot, winch drum) with bolted gussets and crisp Arcane/Borderlands ink seams."
+    },
+    {
+      "id": "rogue_skip",
+      "slice": "models_4angle",
+      "title": "Rogue W2 — Haul Skip No. 31 (Pose Staging)",
+      "glb": "rogues/haul_skip.glb",
+      "before": "models_4angle/rogue_skip_before_2x2.png",
+      "require_before": true,
+      "aspect_ratio": "4:3",
+      "image_size": "2K",
+      "style_key": "model_4angle_dieselpunk",
+      "prompt": "Reimagine Rogue Haul Skip No. 31 quarry ore-hauler across all four turnaround views for rig pose-staging. Preserve the four-wheeled armored quarry chassis, heavy charcoal-and-oxide riveted dump skip bucket, flared ore lip, and braced side hydraulic ram plates. Emphasize wheel bogie clearance, bucket tilt hinge, and bold gouache soot/chipped-enamel wear."
+    },
+    {
+      "id": "rogue_tender",
+      "slice": "models_4angle",
+      "title": "Rogue W3 — Cable Tender No. 7 (Pose Staging)",
+      "glb": "rogues/cable_tender.glb",
+      "before": "models_4angle/rogue_tender_before_2x2.png",
+      "require_before": true,
+      "aspect_ratio": "4:3",
+      "image_size": "2K",
+      "style_key": "model_4angle_dieselpunk",
+      "prompt": "Reimagine Rogue Cable Tender No. 7 Highdraft winch car across all four turnaround views for rig pose-staging. Preserve the massive horizontal cable spool drum, petrol-and-sandstone bearing housings, left-flank access hatch plate, and heavy axle mounts. Highlight crisp riveted drum flanges, taut steel cable coils, and clear articulated hatch/axle geometry."
+    },
+    {
+      "id": "splitter_pod",
+      "slice": "models_4angle",
+      "title": "Enemy — Splitter Pod / Fuse Pod (Pose Staging)",
+      "glb": "world_one/enemy_splitter_piece.glb",
+      "before": "models_4angle/splitter_pod_before_2x2.png",
+      "require_before": true,
+      "aspect_ratio": "4:3",
+      "image_size": "2K",
+      "style_key": "model_4angle_dieselpunk",
+      "prompt": "Reimagine the Fleet Splitter Pod (fuse pod) across all four turnaround views for rig pose-staging. Preserve the compact bolted canister silhouette, stepped split seam, copper collar band, and hazard-primed charge vents (keeping idle vents dark charcoal/amber so active HAZARD red reads only during windup). Elevate with crisp bolted seams, bevel wear, and Arcane/Borderlands ink contours."
+    },
+    {
+      "id": "pilot_rivet",
+      "slice": "models_pilots_4angle",
+      "title": "Pilot 1 — Rivet (Runner-Gunner Mole Machinist)",
+      "glb": "pilot_rivet_anim.glb",
+      "before": "models_pilots_4angle/pilot_rivet_before_2x2.png",
+      "require_before": true,
+      "aspect_ratio": "4:3",
+      "image_size": "2K",
+      "style_key": "pilot_4angle_stylized",
+      "prompt": "Reimagine seated pilot Rivet (runner-gunner mole machinist) across all four turnaround views. Preserve the stocky burrowing mole proportions, dark slate-brown pelt, warm copper-trimmed leather machinist apron and harness, prominent pink-tan digging paws, and brass-rimmed welder goggles perched on the brow. Smooth organic limbs and cheeks for multi-bone deformation while keeping crisp rigid beveled copper/brass goggle frames, buckles, and tool pouch plates."
+    },
+    {
+      "id": "pilot_sable",
+      "slice": "models_pilots_4angle",
+      "title": "Pilot 2 — Sable (Pylon Engineer Fox)",
+      "glb": "pilot_sable_anim.glb",
+      "before": "models_pilots_4angle/pilot_sable_before_2x2.png",
+      "require_before": true,
+      "aspect_ratio": "4:3",
+      "image_size": "2K",
+      "style_key": "pilot_4angle_stylized",
+      "prompt": "Reimagine seated pilot Sable (pylon engineer fox) across all four turnaround views. Preserve the alert desert fox silhouette, warm russet-sand coat with cream muzzle/chest ruff, tall dark-tipped ears, curled bushy tail, petrol-teal flight jacket, and mint-accented (#8BF0D3) engineer visor goggles. Smooth organic ear/torso/tail contours for multi-bone deformation while keeping rigid beveled steel/copper goggle frames, lapel pins, and belt hardware."
+    },
+    {
+      "id": "pilot_kest",
+      "slice": "models_pilots_4angle",
+      "title": "Pilot 3 — Kest (Demolitions Caster Bird)",
+      "glb": "pilot_kest_anim.glb",
+      "before": "models_pilots_4angle/pilot_kest_before_2x2.png",
+      "require_before": true,
+      "aspect_ratio": "4:3",
+      "image_size": "2K",
+      "style_key": "pilot_4angle_stylized",
+      "prompt": "Reimagine seated pilot Kest (demolitions caster desert kestrel) across all four turnaround views. Preserve the crisp avian silhouette, swept head crest feathers, hooked dark-charcoal beak, lateral wing-fan arm feathers, olive-petrol demolition vest with warm amber (#E5A044) fuse satchel, and brass blast goggles. Smooth organic plumage/neck transitions while keeping rigid beveled blast goggles, fuse-pin bandolier plates, and clasp buckles."
+    },
+    {
+      "id": "pilot_tarn",
+      "slice": "models_pilots_4angle",
+      "title": "Pilot 4 — Tarn (Claw Bruiser Tiger)",
+      "glb": "pilot_tarn_anim.glb",
+      "before": "models_pilots_4angle/pilot_tarn_before_2x2.png",
+      "require_before": true,
+      "aspect_ratio": "4:3",
+      "image_size": "2K",
+      "style_key": "pilot_4angle_stylized",
+      "prompt": "Reimagine seated pilot Tarn (claw bruiser tiger) across all four turnaround views. Preserve the broad-shouldered ash-and-oxide striped tiger anatomy, rounded ears, stout muzzle and jaw, heavy forearm musculature, and iron-oxide riveted shoulder pauldrons and utility strap. Smooth organic furred limb/torso contours for multi-bone deformation while keeping crisp rigid beveled steel/oxide shoulder plates and harness buckles."
+    },
+    {
+      "id": "pilot_tally",
+      "slice": "models_pilots_4angle",
+      "title": "Pilot 5 — Tally (Dispatch Wire-Tapper Pack Rat)",
+      "glb": "pilot_tally_anim.glb",
+      "before": "models_pilots_4angle/pilot_tally_before_2x2.png",
+      "require_before": true,
+      "aspect_ratio": "4:3",
+      "image_size": "2K",
+      "style_key": "pilot_4angle_stylized",
+      "prompt": "Reimagine seated pilot Tally (dispatch wire-tapper pack rat) across all four turnaround views. Preserve the wiry pack-rat silhouette, warm taupe-grey fur, broad rounded mulberry-pink ears, pointed whiskered snout, swing-arm brass monocle loupe, mulberry cloth wrap, and closed perforated ledger-cream dispatch book strapped to the torso. Smooth organic head/ear/limb transitions while keeping the perforated ledger book, monocle loupe, and brass clips crisp and rigid."
+    },
+    {
+      "id": "pilot_cannon",
+      "slice": "models_pilots_4angle",
+      "title": "Pilot 6 — Cannon (Remembered Ancient Ceramic Construct)",
+      "glb": "pilot_cannon_anim.glb",
+      "before": "models_pilots_4angle/pilot_cannon_before_2x2.png",
+      "require_before": true,
+      "aspect_ratio": "4:3",
+      "image_size": "2K",
+      "style_key": "model_4angle_old_works",
+      "prompt": "Reimagine seated pilot Cannon (rebuilt ancient Mind-cannon construct) across all four turnaround views. Preserve the rigid articulated cast-ceramic torso plates, compact barrel-snout head with glowing electric ancient-green (#9DFF3C) shuttered optical aperture iris, and twin flat articulated paddle forearms. STRICTLY KEEP rigid articulated cast-ceramic joint separation (NO soft fleshy squash, ZERO bolts, ZERO rivets, ZERO screws), pairing weathered petrol-teal and warm bone ceramic bevels with luminous #9DFF3C iris/seam inlays."
+    },
+    {
+      "id": "pilot_patch",
+      "slice": "models_pilots_4angle",
+      "title": "Pilot 7 — Patch (line_splicer Possum Hacker)",
+      "pilot_id": "line_splicer",
+      "glb": "pilot_patch_anim.glb",
+      "before": "models_pilots_4angle/pilot_patch_before_2x2.png",
+      "require_before": true,
+      "aspect_ratio": "4:3",
+      "image_size": "2K",
+      "style_key": "pilot_4angle_stylized",
+      "prompt": "Reimagine seated 7th pilot Patch (line_splicer, chunky soft-toy possum hacker) across all four turnaround views. Preserve the rounded grey-and-cream opossum silhouette, pointed pink-tipped snout, round dark-rimmed ears with test-card pink (#EA7FA0) inner shells, oversized glowing #EA7FA0 cyber-visor goggles, curled pink prehensile tail looping up behind the head, verdigris chest vest with three Keeper patch tabs (#EA7FA0, #E8F0F2, copper), and stickered 2010 steel netbook perched on the lap. Smooth organic plush body/tail contours with rigid beveled visor frame and netbook chassis."
+    },
+    {
+      "id": "pilot_expressions_sheet",
+      "slice": "models_pilots_4angle",
+      "title": "Pilots A9 — Facial Morph Target Expression Matrix (All 7)",
+      "aspect_ratio": "16:9",
+      "image_size": "2K",
+      "style_key": "pilot_expression_board",
+      "prompt": "Seven-row by five-column studio character expression sheet showing all 7 Scrapkeep pilots (Row 1 Rivet mole, Row 2 Sable fox, Row 3 Kest kestrel, Row 4 Tarn tiger, Row 5 Tally pack rat, Row 6 Cannon cast-ceramic optical iris aperture, Row 7 Patch possum hacker) performing the 5 standardized facial morph targets left to right: Column 1 blink (calm closed lids/aperture), Column 2 wince_squint (impact flinch), Column 3 cheer_grin (triumphant grin/crest flare), Column 4 brace_grimace (clenched jaws/tucked ears), Column 5 shout_open (wide callout mouth/iris flare). Bold Arcane/Borderlands ink contours, crisp color-coded accessories, zero purple except Tally's mulberry ears/cloth."
+    },
+    {
+      "id": "pilot_cockpit_yoke_sheet",
+      "slice": "models_pilots_4angle",
+      "title": "CraftCockpitRig — Cutaway Yoke, Throttle & Pedals Hardware",
+      "aspect_ratio": "16:9",
+      "image_size": "2K",
+      "style_key": "model_4angle_dieselpunk",
+      "prompt": "Three-angle cutaway cockpit hardware concept board for Scrapkeep's live CraftCockpitRig seated inside the spherical Hoberman mech ball: foreground dual-grip U-shaped brass and dark-steel steering yoke column with ergonomic wrapped charcoal hand grips, mint (#8BF0D3) active status indicator bar, side brass throttle quadrant lever, and twin ribbed cast-iron rudder/boost foot pedals mounted on a chamfered floor plate. Design crisp hand-grip clearance so seated pilot paws/hands clamp cleanly onto the yoke handles in cutaway gameplay. Neutral warm-grey studio background, zero text, zero watermarks."
     },
     {
       "id": "vfx_fleet_vs_oldworks",

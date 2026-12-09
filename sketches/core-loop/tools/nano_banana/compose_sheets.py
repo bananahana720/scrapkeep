@@ -20,10 +20,13 @@ from pathlib import Path
 
 def _find_pillow_python() -> Path | None:
     candidates = [
+        Path.cwd() / ".venv/bin/python",
+        Path.home() / ".local/share/genai-venv/bin/python",
         Path.home() / ".local/share/hy3d-venv/bin/python",
     ]
     try:
         real_home = Path(pwd.getpwuid(os.getuid()).pw_dir)
+        candidates.append(real_home / ".local/share/genai-venv/bin/python")
         candidates.append(real_home / ".local/share/hy3d-venv/bin/python")
     except KeyError:
         pass
