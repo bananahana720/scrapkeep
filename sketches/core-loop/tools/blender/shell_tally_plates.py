@@ -29,6 +29,7 @@ import math
 import os
 import sys
 
+import bmesh
 import bpy
 from mathutils import Vector
 
@@ -103,9 +104,15 @@ def assign():
     return gaps, classes
 
 
-def quad(p, centre, u, v, hu, hv, colour):
-    vs = [p.bm.verts.new(centre + u * (sx * hu) + v * (sy * hv)) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-    return p.paint([p.bm.faces.new(vs)], "paint", colour)
+def _closed_bar(p, centre, u, v, n, hu, hv, depth, colour):
+    """Watertight flush plate detail: rectangular face closed to a buried apex behind it."""
+    pts = [centre + u * (sx * hu) + v * (sy * hv) for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    if (pts[1] - pts[0]).cross(pts[2] - pts[0]).dot(n) < 0:
+        pts.reverse()
+    rim = [p.bm.verts.new(q) for q in pts]
+    tip = p.bm.verts.new(centre - n * depth)
+    faces = [p.bm.faces.new(rim)] + [p.bm.faces.new((rim[(i + 1) % 4], rim[i], tip)) for i in range(4)]
+    return p.paint(faces, "paint", colour)
 
 
 NUMERALS = {
@@ -117,48 +124,62 @@ NUMERALS = {
 
 
 def plate(p, d, strokes):
-    """One square relay bus plate facing along d: a copper-faced slab, two rows of four punched
-    holes and the class's Roman numeral (charcoal) on the outer face, its edges and back charcoal."""
+    """One square watertight beveled relay bus plate facing along d: a chamfered copper-faced
+    armor slab, escalating rows of watertight punched-hole studs and closed 3D Roman numerals
+    (charcoal) on the outer face, with charcoal beveled edges and back."""
     e1, e2 = sb._frame(d)
     n = d.normalized()
     centre = n * (PANEL_OUT - PANEL_THICK / 2)
-    vs = []
-    for sz in (-1, 1):
-        for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
-            vs.append(p.bm.verts.new(centre + e1 * (sx * PANEL_HALF) + e2 * (sy * PANEL_HALF) + n * (sz * PANEL_THICK / 2)))
-    lo, hi = vs[:4], vs[4:]
+    top_half = PANEL_HALF * 0.84
+    lo = [p.bm.verts.new(centre + e1 * (sx * PANEL_HALF) + e2 * (sy * PANEL_HALF) - n * (PANEL_THICK / 2))
+          for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
+    hi = [p.bm.verts.new(centre + e1 * (sx * top_half) + e2 * (sy * top_half) + n * (PANEL_THICK / 2))
+          for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
     top = p.bm.faces.new(hi)
     bottom = p.bm.faces.new(list(reversed(lo)))
     sides = [p.bm.faces.new((lo[k], lo[(k + 1) % 4], hi[(k + 1) % 4], hi[k])) for k in range(4)]
     p.paint([top], "paint", "copper")
     p.paint([bottom], "paint", "charcoal")
     p.paint(sides, "paint", "charcoal")
-    face = n * (PANEL_OUT + 0.0015)
-    for row in (-1, 1):
-        for k in range(4):
-            c = face + e1 * (-0.09 + 0.06 * k) + e2 * (row * 0.085)
-            quad(p, c, e1, e2, 0.011, 0.011, "charcoal")
+    face = n * (PANEL_OUT + 0.0012)
+    rivets = ((-0.068, -0.082), (0.068, 0.082)) if strokes <= 3 else (
+        (-0.068, -0.082), (0.068, -0.082), (-0.068, 0.082), (0.068, 0.082))
+    for cx, cy in rivets:
+        c = face + e1 * cx + e2 * cy
+        sb._stud(p, c - n * 0.001, n, 0.014, 0.004, "paint", "charcoal")
     for dx, slant in NUMERALS[strokes]:
         up = (e2 * math.cos(slant) + e1 * math.sin(slant)).normalized()
         across = up.cross(n)
-        quad(p, face + e1 * dx + n * 0.0005, across, up, 0.006, 0.045, "charcoal")
+        _closed_bar(p, face + e1 * dx + n * 0.0005, across, up, n, 0.0065, 0.044, 0.012, "charcoal")
 
 
 def caps(p, rng):
-    """Class III: a thicker six-sided tread cap on every hub, rim at the core limit."""
+    """Class III: closed watertight chamfered six-sided tread caps on every hub, rim at core limit."""
     hubs, _, _ = sb.lattice_layout()
-    rim = 0.08
-    top = math.sqrt(sb.CORE_LIMIT ** 2 - rim ** 2) - 0.0005
+    rim, top_rim = 0.080, 0.072
+    top_r = math.sqrt(sb.CORE_LIMIT ** 2 - rim ** 2) - 0.0005
+    lo_r = 0.950
     for d in hubs:
-        sb._drum(p, d, rim, 0.950, top, 6, "rubber", roll=rng.uniform(0, math.tau), bottom=False)
+        e1, e2 = sb._frame(d)
+        roll = rng.uniform(0, math.tau)
+        ring = [math.cos(roll + k * math.tau / 6) * e1 + math.sin(roll + k * math.tau / 6) * e2 for k in range(6)]
+        top = [p.bm.verts.new(d * top_r + top_rim * q) for q in ring]
+        bot = [p.bm.verts.new(d * lo_r + rim * q) for q in ring]
+        faces = [p.bm.faces.new(top), p.bm.faces.new(list(reversed(bot)))]
+        faces += [p.bm.faces.new((bot[k], bot[(k + 1) % 6], top[(k + 1) % 6], top[k])) for k in range(6)]
+        bmesh.ops.recalc_face_normals(p.bm, faces=faces)
+        p.paint(faces, "rubber")
 
 
 def hoods(p):
+    """Class IV: curved bone reel hoods with central copper arch spine rib over each tape deck."""
     r_in, r_out, depth = HOOD
     for side in (1, -1):
         x = side * (HOOD_FROM + depth / 2)
-        p.ring("paint", r_in, r_out, depth, 6, loc=(x, 0, st.DRUM_Z), rot=(0, math.pi / 2, 0),
+        p.ring("paint", r_in, r_out, depth, 5, loc=(x, 0, st.DRUM_Z), rot=(0, math.pi / 2, 0),
                color="bone", arc=(math.pi / 2, 3 * math.pi / 2))
+        p.ring("paint", r_out - 0.002, r_out + 0.012, 0.026, 5, loc=(x, 0, st.DRUM_Z),
+               rot=(0, math.pi / 2, 0), color="copper", arc=(math.pi / 2, 3 * math.pi / 2))
 
 
 def heavy(p):

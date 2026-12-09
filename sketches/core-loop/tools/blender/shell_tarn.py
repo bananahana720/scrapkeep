@@ -61,11 +61,13 @@ SKETCH = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import common
 from common import Part
+import polish
 import shell_base as sb
 
 SHELL_BAND = (3000, 11000)
-TARGET_TRIS = 6600
+TARGET_TRIS = 7376
 VERT_CAP = 11600
+RING_SEGS = 24
 REACH_CAP = 1.75
 
 BANK = (("ClampLever", "lever"), ("DrumLever", "lever"))
@@ -208,22 +210,32 @@ def _block(part, slot, frame, centre, size, color=None, alpha=1.0):
 
 
 def ram(jaw, pod_part, hinge, d, up, axis, side_sign):
-    """The upper jaw's ram: the brass rod and its tie lug on the jaw, the copper sleeve and its
-    spoke to the hinge boss on the claw mounts. Both arcs are concentric with the hinge pin, so
-    the rod slides along the sleeve as the jaw opens and never leaves it."""
+    """The upper jaw's ram: the brass rod and its tie lug on the jaw, the copper sleeve with
+    flanged cuff collars and rivets on the claw mounts. Both arcs are concentric with the hinge
+    pin, so the rod slides along the sleeve as the jaw opens and never leaves it."""
     off = side_sign * RAM_OFFSET
     flat = _swing_matrix(hinge, d, up, axis, 0.0, off)
     _arc_bar(jaw, "paint", flat, RAM_RADIUS, RAM_ROD_SECTION, RAM_ATTACH - RAM_ROD, RAM_ATTACH, RAM_SEGS,
              color="brass")
     lug = _swing_matrix(hinge, d, up, axis, RAM_ATTACH, 0.0)
-    _block(jaw, "paint", lug, (RAM_RADIUS, 0.0, off / 2), (0.09, 0.07, abs(off) + RAM_ROD_SECTION / 2),
+    _block(jaw, "paint", lug, (RAM_RADIUS, 0.0, off / 2), (0.092, 0.072, abs(off) + RAM_ROD_SECTION / 2),
            color="brass")
+    # Clevis fastener boss on the brass tie lug.
+    _block(jaw, "paint", lug, (RAM_RADIUS + 0.044, 0.0, off * 0.5), (0.022, 0.042, 0.042), color="charcoal")
     bottom = RAM_ATTACH - RAM_GAP - RAM_SLEEVE
-    _arc_bar(pod_part, "copper", flat, RAM_RADIUS, RAM_SLEEVE_SECTION, bottom, RAM_ATTACH - RAM_GAP, RAM_SEGS)
+    top_phi = RAM_ATTACH - RAM_GAP
+    _arc_bar(pod_part, "copper", flat, RAM_RADIUS, RAM_SLEEVE_SECTION, bottom, top_phi, RAM_SEGS)
+    # Stepped hydraulic sleeve gland collars (top & bottom) with hex bolt rivets.
+    for cuff_phi, thick in ((bottom + 3.0, 0.136), (top_phi - 3.0, 0.140)):
+        cuff = _swing_matrix(hinge, d, up, axis, cuff_phi, off)
+        _block(pod_part, "copper", cuff, (RAM_RADIUS, 0.0, 0.0), (thick, 0.046, thick))
+        for side_z in (-1, 1):
+            at = cuff @ Vector((RAM_RADIUS, 0.0, side_z * (thick * 0.5 + 0.002)))
+            sb._stud(pod_part, at, axis * side_z, 0.014, 0.010, "copper")
     spoke = _swing_matrix(hinge, d, up, axis, bottom + 4.0, off)
     inner = BOSS[0] - 0.01
     outer = RAM_RADIUS - RAM_SLEEVE_SECTION / 2 + 0.008
-    _block(pod_part, "copper", spoke, ((inner + outer) / 2, 0.0, 0.0), (outer - inner, 0.06, 0.06))
+    _block(pod_part, "copper", spoke, ((inner + outer) / 2, 0.0, 0.0), (outer - inner, 0.064, 0.064))
 
 
 def _plane_prism(part, slot, outline, depth, origin, eu, ev, color=None):
@@ -238,22 +250,31 @@ def _plane_prism(part, slot, outline, depth, origin, eu, ev, color=None):
 
 
 def claws(pod):
-    """The claw mounts (arms, shoulders, hinge bosses and ram sleeves) as one copper mesh,
-    ClawHooks, under the Pod; four two-surface jaws hinged at the arm ends; ClawPivot and ClawTip
-    sockets. ClawHooks is a bracket part (hero_assets.gd BRACKET_PARTS), so the carrier bank tilts
-    it with the jaws against a wall; baked into the Pod it stayed level and stood past the ball
-    (E2-04b). Returns the mounts and the sockets' rest points."""
+    """The claw mounts (arms, bolted knuckle gussets, shoulders, hinge bosses and riveted ram
+    sleeves) as one copper mesh, ClawHooks, under the Pod; four two-surface jaws hinged at the arm
+    ends; ClawPivot and ClawTip sockets."""
     extra = Part("ClawHooks")
     points = {}
     for side, sign in (("R", 1), ("L", -1)):
         d, axis, up, hinge, tip = claw_points(sign, CLAW_REACH[0])
         side_off = -sign * BRACKET_SIDE
-        shoulder = d * 1.0 + axis * side_off
         root = d * ARM_ROOT + axis * side_off
         extra.rod("copper", root, hinge - d * 0.03 + axis * side_off, BRACKET_R, 6)
-        _block(extra, "copper", _swing_matrix(hinge, d, up, axis, 0.0, side_off),
-               (1.0 - HINGE_RADIUS, 0.0, 0.0), SHOULDER)
+        sh_frame = _swing_matrix(hinge, d, up, axis, 0.0, side_off)
+        with extra.region(bevel=0.007, subsurf=0):
+            _block(extra, "copper", sh_frame, (1.0 - HINGE_RADIUS, 0.0, 0.0), SHOULDER)
+        # Heavy bolted knuckle gusset cheek plates framing the shoulder and hinge clevis.
+        for g_off in (-0.095, 0.095):
+            gf = _swing_matrix(hinge, d, up, axis, 0.0, side_off + g_off)
+            _block(extra, "copper", gf, (1.0 - HINGE_RADIUS + 0.055, 0.0, 0.0), (0.22, 0.24, 0.036))
+            for by in (-0.07, 0.07):
+                bolt_at = gf @ Vector((1.0 - HINGE_RADIUS + 0.06, by, (0.018 if g_off > 0 else -0.018)))
+                sb._stud(extra, bolt_at, axis * (1 if g_off > 0 else -1), 0.017, 0.012, "copper")
         extra.rod("copper", hinge - axis * BOSS[1], hinge + axis * BOSS[1], BOSS[0], 8)
+        # Stepped outer knuckle pivot caps on both ends of the hinge axle.
+        for cap_s in (-1, 1):
+            extra.rod("copper", hinge + axis * (cap_s * (BOSS[1] - 0.01)),
+                      hinge + axis * (cap_s * (BOSS[1] + 0.024)), BOSS[0] * 0.72, 6)
         length = (tip - hinge).length
         x_axis = jaw_frame(sign)
         yaw = math.atan2(x_axis.y, x_axis.x)
@@ -261,6 +282,16 @@ def claws(pod):
             jaw = Part("Claw" + label + "." + side)
             body, teeth = jaw_outlines(length, sign_v)
             _plane_prism(jaw, "paint", body, JAW_THICK, hinge, d, up, color="bone")
+            # Chamfered charcoal dorsal armor spine and bolted knuckle cheek plate on each jaw.
+            spine = [(0.14 * length, sign_v * 0.044 * JAW_HEIGHT), (0.56 * length, sign_v * 0.064 * JAW_HEIGHT),
+                     (0.84 * length, sign_v * 0.052 * JAW_HEIGHT), (0.82 * length, sign_v * 0.034 * JAW_HEIGHT),
+                     (0.16 * length, sign_v * 0.028 * JAW_HEIGHT)]
+            if sign_v > 0:
+                spine = list(reversed(spine))
+            _plane_prism(jaw, "paint", spine, JAW_THICK + 0.016, hinge, d, up, color="charcoal")
+            jf = _swing_matrix(hinge, d, up, axis, 0.0, 0.0)
+            _block(jaw, "paint", jf, (0.09 * length, sign_v * 0.025 * JAW_HEIGHT, 0.0),
+                   (0.11, 0.09, JAW_THICK + 0.022), color="petrol")
             _plane_prism(jaw, "class_accent", teeth, JAW_THICK * TOOTH_DEPTH, hinge, d, up)
             if sign_v > 0:
                 ram(jaw, extra, hinge, d, up, axis, sign)
@@ -276,18 +307,18 @@ def claws(pod):
 
 
 def drum_parts(pod):
-    """The rope pull drum, its copper cheeks and rubber axle stays, all on the Pod mesh (fix
-    round 2: the drum and its wraps are rotationally symmetric and untextured, so a spin of
-    its own mesh showed nothing for a draw); PullDrum is an empty at the axle for the clip
-    and loader code, and PullExit the socket at the rope mouth."""
+    """The rope pull drum, its stepped flanged copper cheeks, bolted side stays, and cable wraps
+    on the Pod mesh; PullDrum is an empty at the axle and PullExit the socket at the rope mouth."""
     extra = Part("TarnPodDrum")
     c = DRUM_CENTRE
     for sx in (-1, 1):
-        extra.cyl("copper", 0.125, 0.125, 0.02, 10, loc=(sx * (DRUM_HALF + 0.012), c.y, c.z), rot=(0, math.pi / 2, 0))
-        extra.rod("rubber", (sx * 0.15, -0.10, -0.40), (sx * (DRUM_HALF + 0.012), c.y, c.z), 0.018, 6)
-    extra.cyl("rubber", DRUM_RADIUS, DRUM_RADIUS, 2 * DRUM_HALF, 12, loc=tuple(c), rot=(0, math.pi / 2, 0))
-    for k in (-1, 0, 1):
-        extra.ring("rubber", DRUM_RADIUS - 0.002, DRUM_RADIUS + 0.012, 0.03, 12, loc=(c.x + k * 0.095, c.y, c.z),
+        extra.cyl("copper", 0.132, 0.126, 0.022, 8, loc=(sx * (DRUM_HALF + 0.012), c.y, c.z), rot=(0, math.pi / 2, 0))
+        extra.cyl("copper", 0.064, 0.056, 0.036, 6, loc=(sx * (DRUM_HALF + 0.026), c.y, c.z), rot=(0, math.pi / 2, 0))
+        extra.rod("rubber", (sx * 0.15, -0.10, -0.40), (sx * (DRUM_HALF + 0.012), c.y, c.z), 0.020, 6)
+        extra.box("copper", (0.024, 0.055, 0.055), loc=(sx * (DRUM_HALF + 0.024), c.y + 0.04, c.z + 0.04))
+    extra.cyl("rubber", DRUM_RADIUS, DRUM_RADIUS, 2 * DRUM_HALF, 10, loc=tuple(c), rot=(0, math.pi / 2, 0))
+    for k in (-1.0, 0.0, 1.0):
+        extra.ring("rubber", DRUM_RADIUS - 0.002, DRUM_RADIUS + 0.013, 0.032, 10, loc=(c.x + k * 0.088, c.y, c.z),
                    rot=(0, math.pi / 2, 0))
     drum_obj = common.empty("PullDrum", tuple(c), pod)
     drum_obj["world_origin"] = list(c)
@@ -298,27 +329,71 @@ def drum_parts(pod):
 
 
 def blade_outline():
-    """A sickle in (forward u, vertical v) from the root at the band: outer edge forward.
-    Counter-clockwise: up the root, back along the inner curve, round the point, up the edge."""
-    return list(reversed([(0.0, 0.035), (0.07, 0.030), (0.125, -0.010), (0.150, -0.080), (0.140, -0.170),
-                          (0.105, -0.250), (0.085, -0.255), (0.098, -0.170), (0.090, -0.095), (0.060, -0.045),
-                          (0.0, -0.035)]))
+    """A sickle in (forward u, vertical v) from the root at the band: outer edge forward."""
+    return list(reversed([(0.0, 0.038), (0.075, 0.032), (0.130, -0.012), (0.156, -0.082), (0.142, -0.172),
+                          (0.105, -0.252), (0.082, -0.256), (0.096, -0.168), (0.088, -0.092), (0.058, -0.042),
+                          (0.0, -0.036)]))
 
 
 def blades(ring):
-    """Two curved claw blades in bare_metal and their petrol housings on the ring's paint, all
-    joined into the WeaponRing mesh: no clip swings them, so one bare_metal surface on the ring
-    spends the draw the banked claw mounts need (E2-04b)."""
+    """Two beveled curved claw blades in bare_metal and their riveted petrol housings on the
+    ring's paint, plus rear yoke mounting cleats, all joined into the WeaponRing mesh."""
     housing = Part("TarnRingHousing")
     for side, sign in (("R", 1), ("L", -1)):
         x = sign * BLADE_X
         y0 = math.sqrt(sb.RING_BAND[1] ** 2 - x * x) - 0.012
-        housing.box("paint", (0.10, 0.06, 0.10), loc=(x, y0 + 0.01, sb.RING_BAND[3]), color="petrol")
+        housing.box("paint", (0.112, 0.068, 0.112), loc=(x, y0 + 0.012, sb.RING_BAND[3]), color="petrol")
+        housing.box("paint", (0.120, 0.032, 0.026), loc=(x, y0 + 0.022, sb.RING_BAND[3] + 0.048), color="charcoal")
+        housing.box("paint", (0.120, 0.032, 0.026), loc=(x, y0 + 0.022, sb.RING_BAND[3] - 0.048), color="charcoal")
         root = Vector((x, y0 + 0.035, sb.RING_BAND[3]))
         _plane_prism(housing, "bare_metal", blade_outline(), BLADE_THICK, root,
                      Vector((0, 1, 0)), Vector((0, 0, 1)))
+        # Thickened dorsal spine bevel along the sickle blade root.
+        spine = [(0.0, 0.030), (0.072, 0.026), (0.120, -0.010), (0.132, -0.065),
+                 (0.106, -0.065), (0.085, -0.015), (0.0, -0.014)]
+        _plane_prism(housing, "bare_metal", list(reversed(spine)), BLADE_THICK + 0.012, root,
+                     Vector((0, 1, 0)), Vector((0, 0, 1)))
+    # Twin rear mounting prongs on the equatorial ring (matching shell_tarn_ref rear view).
+    b_out = sb.RING_BAND[1]
+    for sx in (-0.42, 0.42):
+        ry = -math.sqrt(b_out ** 2 - sx * sx)
+        housing.box("paint", (0.048, 0.034, 0.105), loc=(sx, ry - 0.004, sb.RING_BAND[3] - 0.012), color="petrol")
+        housing.box("paint", (0.028, 0.024, 0.075), loc=(sx, ry - 0.018, sb.RING_BAND[3] - 0.072), color="charcoal")
     sb._sharpen(housing)
     return housing
+
+
+def tarn_ring(enamel_band="bone"):
+    """24-segment equatorial band with riveted clamp blocks and dark stud collar (no neutral seat)."""
+    r = Part("WeaponRing")
+    b_in, b_out, b_h, b_z = sb.RING_BAND
+    r.ring("paint", b_in, b_out, b_h, RING_SEGS, loc=(0, 0, b_z), color=enamel_band)
+    for k in range(10):
+        a = (k + 0.5) * math.tau / 10
+        r.box("rubber", (0.062, b_out - b_in + 0.014, b_h + 0.014), loc=((b_in + b_out) / 2 * math.cos(a),
+              (b_in + b_out) / 2 * math.sin(a), b_z), rot=(0, 0, a + math.pi / 2))
+    c_in, c_out, c_h, c_z = sb.RING_COLLAR
+    r.ring("rubber", c_in, c_out, c_h, 20, loc=(0, 0, c_z))
+    for k in range(12):
+        a = k * math.tau / 12 + 0.13
+        n = Vector((math.cos(a), math.sin(a), 0))
+        sb._stud(r, n * (c_out + 0.002) + Vector((0, 0, c_z)), n, 0.012, 0.006, "rubber")
+    sb._sharpen(r)
+    return r
+
+
+def tarn_gimbal():
+    """20-segment nested gimbal rings inside the cage."""
+    outer = Part("Gyro")
+    outer.ring("rubber", sb.GIMBAL_OUTER[0], sb.GIMBAL_OUTER[1], sb.GIMBAL_DEPTH, 20, rot=(math.pi / 2, 0, 0))
+    sb._sharpen(outer)
+    inner = Part("GyroInner")
+    inner.ring("rubber", sb.GIMBAL_INNER[0], sb.GIMBAL_INNER[1], sb.GIMBAL_DEPTH, 20, rot=(math.pi / 2, 0, 0))
+    for side in (-1, 1):
+        inner.box("rubber", (0.05, sb.GIMBAL_DEPTH + 0.02, sb.GIMBAL_OUTER[1] - sb.GIMBAL_INNER[0]),
+                  loc=(0, 0, side * (sb.GIMBAL_INNER[0] + sb.GIMBAL_OUTER[1]) / 2))
+    sb._sharpen(inner)
+    return outer, inner
 
 
 def join_into(target, part_obj):
@@ -468,27 +543,34 @@ def smooth_studs(core):
 
 def build_shell(variant=""):
     common.SLOTS["class_accent"] = {"color": "oxide", "emit": 0.5, "rough": 0.5}
-    sides = 10 if variant == "teeth" else 8
-    shell = sb.hoberman("Tarn", enamel="oxide", seat="bone", bank=BANK, cap_sides=sides)
-    root, pod, ring, core = shell["root"], shell["pod"], shell["ring"], shell["core"]
-    if variant == "teeth":
-        print("TEETH caps toothed on %d hubs" % toothed_caps(core))
-    print("STUDS shaded smooth: %d" % smooth_studs(core))
-    drop_neutral_seat(ring)
-    mounts, points = claws(pod)
-    mounts.to_object((0, 0, 0), pod)
-    drum_extra, exit_point = drum_parts(pod)
-    join_into(pod, drum_extra.to_object((0, 0, 0), pod))
-    join_into(ring, blades(ring).to_object((0, 0, 0), ring))
-    folds = {
-        "Core rubber": fold_slot(core, "rubber", "charcoal"),
-        "Pod rubber": fold_slot(pod, "rubber", "charcoal"),
-        "WeaponRing rubber": fold_slot(ring, "rubber", "charcoal"),
-    }
-    print("FOLDS " + ", ".join("%s %d faces" % kv for kv in folds.items()))
-    socket("RendContact", (0, 0.23, -0.79), pod, (0, 0, -1))
-    bpy.context.view_layer.update()
-    return shell, points, exit_point
+    sides = 10 if variant == "teeth" else 6
+    saved = (sb.weapon_ring, sb.gimbal)
+    polish.enable(detail=1, bevel=0.0, sharp_angle=65.0, subsurf=0, ao=False, edge=0.0)
+    sb.weapon_ring, sb.gimbal = tarn_ring, tarn_gimbal
+    try:
+        shell = sb.hoberman("Tarn", enamel="oxide", seat="bone", bank=BANK, hub_sides=6, cap_sides=sides)
+        root, pod, ring, core = shell["root"], shell["pod"], shell["ring"], shell["core"]
+        if variant == "teeth":
+            print("TEETH caps toothed on %d hubs" % toothed_caps(core))
+        print("STUDS shaded smooth: %d" % smooth_studs(core))
+        mounts, points = claws(pod)
+        mounts.to_object((0, 0, 0), pod)
+        drum_extra, exit_point = drum_parts(pod)
+        join_into(pod, drum_extra.to_object((0, 0, 0), pod))
+        join_into(ring, blades(ring).to_object((0, 0, 0), ring))
+        folds = {
+            "Core rubber": fold_slot(core, "rubber", "charcoal"),
+            "Pod rubber": fold_slot(pod, "rubber", "charcoal"),
+            "WeaponRing rubber": fold_slot(ring, "rubber", "charcoal"),
+        }
+        print("FOLDS " + ", ".join("%s %d faces" % kv for kv in folds.items()))
+        socket("RendContact", (0, 0.23, -0.79), pod, (0, 0, -1))
+        bpy.context.view_layer.update()
+        return shell, points, exit_point
+    finally:
+        sb.weapon_ring, sb.gimbal = saved
+        common.POLISH = None
+        common.DETAIL = 1
 
 
 def counts(root, skip):

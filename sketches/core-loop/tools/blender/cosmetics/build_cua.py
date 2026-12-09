@@ -225,13 +225,43 @@ def decal_shape(index, n=256):
         for a,b in zip(crack,crack[1:]):
             core &= ~line(x,y,a,b,.03)
         mark |= core
-    underlay = ellipse(x,y,0,0,.91,.91)
-    result = np.zeros((n,n,4),dtype=np.uint8)
-    result[underlay,:3] = [36,42,40]
-    result[underlay,3] = 112
-    tint = tuple(int(DECALS[index][1][k:k+2],16) for k in (0,2,4))
-    result[mark,:3] = tint
-    result[mark,3] = 255
+    # Illustrated riveted circular enamel badge underlay with bevel rim and four corner studs.
+    r2 = x * x + y * y
+    underlay = r2 <= 0.91 * 0.91
+    rim_band = (r2 >= 0.835 * 0.835) & (r2 <= 0.895 * 0.895)
+    inner_pin = (r2 >= 0.815 * 0.815) & (r2 < 0.835 * 0.835)
+    result = np.zeros((n, n, 4), dtype=np.uint8)
+    result[underlay, :3] = [36, 42, 40]
+    result[underlay, 3] = 112
+    result[rim_band, :3] = [56, 64, 62]
+    result[rim_band, 3] = 148
+    result[inner_pin, :3] = [24, 28, 27]
+    result[inner_pin, 3] = 160
+    for ang in (math.pi / 4, 3 * math.pi / 4, 5 * math.pi / 4, 7 * math.pi / 4):
+        rx, ry = 0.865 * math.cos(ang), 0.865 * math.sin(ang)
+        rivet = ellipse(x, y, rx, ry, 0.026, 0.026)
+        result[rivet, :3] = [78, 86, 84]
+        result[rivet, 3] = 180
+    # Crisp 2px comic-ink outline around the exact binary mark silhouette.
+    dilated = mark.copy()
+    for dy in (-2, -1, 0, 1, 2):
+        for dx in (-2, -1, 0, 1, 2):
+            if dx * dx + dy * dy <= 5:
+                dilated |= np.roll(np.roll(mark, dy, axis=0), dx, axis=1)
+    ink_border = dilated & ~mark
+    result[ink_border, :3] = [24, 28, 27]
+    result[ink_border, 3] = 224
+    # Directional top-left highlight & bottom-right bevel shading inside the mark (mask unchanged).
+    tint = np.array([int(DECALS[index][1][k:k + 2], 16) for k in (0, 2, 4)], dtype=float)
+    base_rgb = np.clip(np.rint(tint), 0, 255).astype(np.uint8)
+    hi_rgb = np.clip(np.rint(tint * 1.08), 0, 255).astype(np.uint8)
+    sh_rgb = np.clip(np.rint(tint * 0.86), 0, 255).astype(np.uint8)
+    top_left_edge = mark & (~np.roll(mark, 2, axis=0) | ~np.roll(mark, 2, axis=1))
+    bot_right_edge = mark & (~np.roll(mark, -2, axis=0) | ~np.roll(mark, -2, axis=1))
+    result[mark, :3] = base_rgb
+    result[top_left_edge, :3] = hi_rgb
+    result[bot_right_edge, :3] = sh_rgb
+    result[mark, 3] = 255
     return result, mark
 
 

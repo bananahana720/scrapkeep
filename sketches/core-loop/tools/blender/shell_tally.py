@@ -231,35 +231,52 @@ def drum(name, side, centre, radius=DRUM_R, depth=DRUM_DEPTH, reel=False, part=N
         return (c.x + side * x, c.y, c.z)
 
     tape = face - flange + half - flange
-    p.cyl("paint", radius * TAPE, radius * TAPE, tape, 16,
+    tape_segs = 16 if index else 10
+    flange_segs = 16 if index else 12
+    p.cyl("paint", radius * TAPE, radius * TAPE, tape, tape_segs,
           loc=at((face - flange - half + flange) / 2), rot=rot, color=TAPE_BROWN)
     if index:
         for x in (face - flange / 2, -half + flange / 2):
             tint_alpha(p, notched_flange(p, at(x), radius, flange), 0.0)
         tint_alpha(p, index_slot(p, at((face - flange - half + flange) / 2), radius * TAPE, tape, k), 0.0)
     else:
-        p.cyl("paint", radius, radius, flange, 16, loc=at(face - flange / 2), rot=rot, color="copper")
-        p.cyl("paint", radius, radius, flange, 16, loc=at(-half + flange / 2), rot=rot, color="copper")
+        p.cyl("paint", radius, radius, flange, flange_segs, loc=at(face - flange / 2), rot=rot, color="copper")
+        p.cyl("paint", radius, radius, flange, tape_segs, loc=at(-half + flange / 2), rot=rot, color="copper")
     if index:
         for deg in TIMING_AT:
             tint_alpha(p, timing_band(p, at((face - flange - half + flange) / 2), radius * TAPE, tape, k, deg), 0.0)
         bar = half - face - 0.001
         tint_alpha(p, p.box("paint", (bar, 1.6 * radius, 0.016 * k), loc=at(face + bar / 2),
                             color="charcoal"), 0.0)
-    for n, a in enumerate(() if index else PUNCH_AT):
+    for n, a in enumerate(() if index else PUNCH_AT[:2]):
         r = radius * TAPE + 0.002 * k
         x, y, z = at((-0.01 + 0.012 * (n % 2)) * k)
         p.box("paint", (0.018 * k, 0.026 * k, 0.010 * k), loc=(x, y + r * math.sin(a), z + r * math.cos(a)),
               rot=(-a, 0, 0), color="charcoal")
-    p.cyl("paint", 0.045 * k, 0.045 * k, half - face, 8, loc=at((half + face) / 2), rot=rot, color="bone")
+    # Stepped open-reel spindle hub (charcoal collar + bone aluminium boss + copper hex lock nut; alpha 1.0).
+    hub_h = half - face
+    segs = 16 if index else 12
+    p.cyl("paint", 0.068 * k, 0.064 * k, hub_h * 0.55, 6, loc=at(face + hub_h * 0.275), rot=rot, color="charcoal")
+    p.cyl("paint", 0.045 * k, 0.045 * k, hub_h, 6, loc=at((half + face) / 2), rot=rot, color="bone")
+    p.cyl("paint", 0.022 * k, 0.020 * k, hub_h * 0.45, 6, loc=at(half - hub_h * 0.225), rot=rot, color="copper")
+    # Four watertight dark open-reel windows (alpha in WINDOW_ALPHA, square-cutout motif).
     for n in range(4):
         a = math.pi / 4 + n * math.pi / 2
         y, z = WINDOW_AT * k * math.cos(a), WINDOW_AT * k * math.sin(a)
-        faces = sb._disc(p, (at(face + 0.0008)[0], c.y + y, c.z + z), (side, 0, 0), WINDOW_R * k, 6,
-                         "paint", "charcoal")
+        if index:
+            p.cyl("paint", WINDOW_R * k * 1.24, WINDOW_R * k * 1.18, 0.0034, 4,
+                  loc=(at(face - 0.0008)[0], c.y + y, c.z + z), rot=rot, color="copper")
+        win_c = (at(face - 0.0002)[0], c.y + y, c.z + z)
+        faces = p.cyl("paint", WINDOW_R * k, WINDOW_R * k, 0.0038, 4, loc=win_c, rot=rot, color="charcoal")
         tint_alpha(p, faces, WINDOW_ALPHA[n])
+    # Four perimeter flange rivet studs between the reel windows (alpha 1.0, flush inside half).
+    if index:
+        for n in range(4):
+            a = n * math.pi / 2
+            ry, rz = radius * 0.72 * math.cos(a), radius * 0.72 * math.sin(a)
+            sb._stud(p, (at(face - 0.0002)[0], c.y + ry, c.z + rz), (side, 0, 0), 0.015, 0.004, "paint", "charcoal")
     if reel:
-        p.ring("paint", radius * 0.62, radius * 0.72, half - face, 16, loc=at((half + face) / 2), rot=rot, color="bone")
+        p.ring("paint", radius * 0.62, radius * 0.72, half - face, segs, loc=at((half + face) / 2), rot=rot, color="bone")
     sb._sharpen(p)
     return p
 
@@ -337,118 +354,195 @@ def bracket(p, side):
 
 
 def patch_bay(p):
-    """The patch bay beside the right yoke, where the reader carriage was: a bone jack panel under
-    the three card bays (the bays are its jacks, and the copper card tabs its plugs), copper jack
-    studs, and two copper jumper cords looping between jacks for her paw to re-plug. Then the
-    card-punch keypad beside her left knee: a bone box with two charcoal key rows and a cream
-    punched card standing in its slot. Inside the gimbal sweep (radius 0.829, shell_base.cockpit)."""
+    """The patch bay beside the right yoke, where the reader carriage was: a recessed charcoal frame
+    and bone jack panel under the three card bays, copper jack ferrules, arched copper jumper cords,
+    and the stepped card-punch keypad beside her left knee."""
+    p.box("paint", (0.126, 0.356, 0.016), loc=(BAY_X, 0.30, BAY_Z - 0.020), color="charcoal")
     p.box("paint", (0.11, 0.34, 0.025), loc=(BAY_X, 0.30, BAY_Z - 0.0125), color="bone")
     p.box("copper", (0.03, 0.05, 0.08), loc=(BAY_X, BAY_YS[0], -0.27 + 0.06))
     jacks = ((BAY_X - 0.035, 0.42), (BAY_X - 0.035, 0.24), (BAY_X + 0.035, 0.36), (BAY_X + 0.035, 0.18))
     for x, y in jacks:
-        sb._stud(p, (x, y, BAY_Z + 0.002), (0, 0, 1), 0.013, 0.01, "copper")
-    for (x0, y0), (x1, y1), bow in ((jacks[0], jacks[1], -0.04), (jacks[2], jacks[3], 0.04)):
-        mid = (x0 + bow, (y0 + y1) / 2, BAY_Z + 0.06)
-        p.rod("copper", (x0, y0, BAY_Z), mid, 0.008, 4)
-        p.rod("copper", mid, (x1, y1, BAY_Z), 0.008, 4)
+        sb._stud(p, (x, y, BAY_Z + 0.002), (0, 0, 1), 0.014, 0.012, "copper")
+    for (x0, y0), (x1, y1), bow in ((jacks[0], jacks[1], -0.042), (jacks[2], jacks[3], 0.042)):
+        q1 = (x0 + bow * 0.75, y0 * 0.72 + y1 * 0.28, BAY_Z + 0.048)
+        q2 = (x0 + bow * 0.75, y0 * 0.28 + y1 * 0.72, BAY_Z + 0.048)
+        p.rod("copper", (x0, y0, BAY_Z + 0.006), q1, 0.008, 4)
+        p.rod("copper", q1, q2, 0.008, 4)
+        p.rod("copper", q2, (x1, y1, BAY_Z + 0.006), 0.008, 4)
     kx, ky, kz = -BAY_X + 0.02, 0.28, -0.27
+    p.box("paint", (0.112, 0.152, 0.020), loc=(kx, ky, kz - 0.012), color="charcoal")
     p.box("paint", (0.10, 0.14, 0.04), loc=(kx, ky, kz), color="bone")
-    for dy in (-0.03, 0.03):
+    for dy in (-0.036, 0.0, 0.036):
         p.box("paint", (0.08, 0.014, 0.008), loc=(kx, ky + dy, kz + 0.022), color="charcoal")
     p.box("paint", (0.06, 0.005, 0.07), loc=(kx, ky - 0.075, kz + 0.04), rot=(-0.2, 0, 0), color=CREAM)
     p.box("rubber", (0.18, 0.03, 0.08), loc=(0, -0.255, -0.47))
 
 
 def jar_bank(p):
-    """The capacitor jar bank on the seat back's top, behind her shoulders: a charcoal rack, three
-    glass jars with copper caps, each with an amber filament on the side the chase camera sees, and
-    a fourth copper-capped slot standing empty for the fourth Pressure. Every point stays outside
-    the sight cone from the head to the chase eyes (shell_base.sight_cone_hits)."""
+    """The capacitor jar bank on the seat back's top, behind her shoulders: a charcoal rack with
+    copper end-clamps and rear bus-bar, three cream-glass jars with copper base/top caps and
+    glowing amber filaments visible from the chase camera, plus the fourth empty socket."""
     y, base = -0.27, sb.SEAT_BACK_TOP + 0.005
-    p.box("paint", (0.6, 0.11, 0.03), loc=(0, y, base), color="charcoal")
+    p.box("paint", (0.60, 0.11, 0.032), loc=(0, y, base), color="charcoal")
+    for sx in (-0.305, 0.305):
+        p.box("copper", (0.022, 0.118, 0.044), loc=(sx, y, base + 0.006))
+    # Rear horizontal copper bus-bar linking the four capacitor terminals.
+    p.rod("copper", (-0.25, y - 0.056, base + 0.028), (0.25, y - 0.056, base + 0.028), 0.009, 5)
     top = base + 0.015
     jar_r, jar_h = 0.05, 0.13
     for n, x in enumerate((-0.21, -0.07, 0.07, 0.21)):
         if n < 3:
             p.cyl("paint", jar_r, jar_r, jar_h, 6, loc=(x, y, top + jar_h / 2), color=GLASS)
-            p.box("paint", (0.022, 0.006, jar_h * 0.8), loc=(x, y - jar_r * 0.87 - 0.002, top + jar_h / 2), color="amber")
-            p.cyl("copper", jar_r + 0.004, jar_r + 0.004, 0.02, 6, loc=(x, y, top + jar_h + 0.01))
+            p.box("paint", (0.026, 0.008, jar_h * 0.78),
+                  loc=(x, y - jar_r * 0.87 - 0.002, top + jar_h / 2), color="amber")
+            p.cyl("copper", jar_r + 0.005, jar_r + 0.002, 0.024, 6, loc=(x, y, top + jar_h + 0.012))
         else:
-            p.cyl("copper", jar_r + 0.004, jar_r + 0.004, 0.02, 6, loc=(x, y, top + 0.01))
+            p.cyl("copper", jar_r + 0.006, jar_r + 0.005, 0.020, 6, loc=(x, y, top + 0.010))
 
 
 def monocle(p):
-    """The monocle oscilloscope visor: a copper swing arm from the right yoke's head to a round
-    copper bezel in front of her right eye, its charcoal face drawn with an amber sine trace (an
-    analog scope, no screen). The trace faces forward so the front reads it; the head is at
-    shell_base.HEAD and the probed eye line is about 0.13 m ahead of it."""
+    """The monocle oscilloscope visor: a copper swing arm with elbow knuckle from the right yoke
+    to a stepped copper lens bezel in front of her right eye, with a watertight charcoal face and
+    closed 3D glowing amber sine trace (analog scope, no screen, 0 open edges)."""
     centre = Vector((0.085, 0.185, 0.235))
-    p.rod("copper", (0.30, 0.36, 0.13), (0.30, 0.30, 0.25), 0.01, 4)
-    p.rod("copper", (0.30, 0.30, 0.25), centre + Vector((0.04, 0.0, 0.0)), 0.01, 4)
-    p.cyl("copper", 0.042, 0.042, 0.012, 8, loc=centre, rot=(math.pi / 2, 0, 0))
-    face = centre + Vector((0, 0.0065, 0))
-    sb._disc(p, face, (0, 1, 0), 0.034, 8, "paint", "charcoal")
-    for n, (dx, dz, tilt) in enumerate(((-0.019, 0.006, 0.9), (0.0, -0.002, -0.9), (0.019, 0.006, 0.9))):
-        u = Vector((math.cos(tilt), 0, math.sin(tilt)))
-        v = Vector((-math.sin(tilt), 0, math.cos(tilt)))
-        c = face + Vector((dx, 0.0006, dz))
-        vs = [p.bm.verts.new(c + u * (sx * 0.013) + v * (sy * 0.0025)) for sx, sy in ((-1, -1), (-1, 1), (1, 1), (1, -1))]
-        p.paint([p.bm.faces.new(vs)], "paint", "amber")
+    elbow = Vector((0.30, 0.30, 0.25))
+    p.rod("copper", (0.30, 0.36, 0.13), elbow, 0.010, 4)
+    p.rod("copper", elbow, centre + Vector((0.04, 0.0, 0.0)), 0.010, 4)
+    p.cyl("copper", 0.046, 0.042, 0.016, 6, loc=centre, rot=(math.pi / 2, 0, 0))
+    p.cyl("paint", 0.035, 0.035, 0.006, 6, loc=centre + Vector((0, 0.0065, 0)), rot=(math.pi / 2, 0, 0),
+          color="charcoal")
+    face = centre + Vector((0, 0.0095, 0))
+    for dx, dz, tilt in ((-0.019, 0.006, 0.9), (0.0, -0.002, -0.9), (0.019, 0.006, 0.9)):
+        p.box("paint", (0.025, 0.004, 0.005), loc=face + Vector((dx, 0.0, dz)), rot=(0.0, -tilt, 0.0), color="amber")
 
 
 def injector(r):
     """The read/write head and the copper jumper-spike injector at 12 o'clock on the weapon ring,
-    with Tally's grapple (rule G1): the head is a charcoal block the brown tape band runs through,
-    between brass pole pieces; the injector muzzle is a copper barrel ending in the insulated
-    alligator clamp (copper jaws, charcoal sleeve) that she fires as a clip-dart and swings on; its
-    sheathed patch lead drops to the spring lead spool hung under the head (copper lead wound on a
-    drum between charcoal spring cases). On top, a bone receiver holds three more clip-darts on a
-    spring rail and the punched-card eject slot, the only class_accent. Copper here is copper vertex
-    colour on paint (the ring has no copper slot). Every point stays inside SWEEP horizontally."""
+    with Tally's grapple (rule G1): charcoal head flanked by brass tape-guide rollers, ribbed
+    copper barrel ending in the insulated alligator clamp with serrated jaw teeth, top bone
+    receiver with three brass-tipped clip-darts and the class_accent card slot, and underslung
+    flanged spring lead spool. Every point stays inside SWEEP horizontally."""
     band = sb.RING_BAND[1]
     hy = band - 0.025
-    r.box("paint", (0.18, 0.09, 0.11), loc=(0, hy, 0), color="charcoal")
+    r.box("paint", (0.184, 0.094, 0.114), loc=(0, hy, 0), color="charcoal")
     for s in (-1, 1):
-        r.box("paint", (0.014, 0.055, 0.06), loc=(s * 0.097, hy, 0), color="brass")
-    r.cyl("paint", 0.038, 0.038, 0.07, 6, loc=(0, hy + 0.08, 0), rot=(math.pi / 2, 0, 0), color="copper")
-    r.box("paint", (0.09, 0.04, 0.075), loc=(0, MAG_FRONT - 0.015, 0), color="charcoal")
+        # Brass pole pieces and vertical tape-guide rollers flanking the read/write head.
+        r.box("paint", (0.016, 0.058, 0.064), loc=(s * 0.099, hy, 0), color="brass")
+        r.cyl("paint", 0.018, 0.018, 0.092, 6, loc=(s * 0.122, hy - 0.010, 0), color="brass")
+    # Stepped copper barrel with cooling collar ring.
+    r.cyl("paint", 0.038, 0.036, 0.076, 6, loc=(0, hy + 0.08, 0), rot=(math.pi / 2, 0, 0), color="copper")
+    r.cyl("paint", 0.048, 0.048, 0.016, 6, loc=(0, hy + 0.076, 0), rot=(math.pi / 2, 0, 0), color="charcoal")
+    # Insulated alligator clamp sleeve with copper side rivets.
+    r.box("paint", (0.094, 0.044, 0.078), loc=(0, MAG_FRONT - 0.015, 0), color="charcoal")
     for s in (-1, 1):
-        r.beam("paint", (0, MAG_FRONT + 0.005, s * 0.03), (0, SWEEP - 0.01, s * 0.006), 0.07, 0.018, color="copper")
+        sb._stud(r, (s * 0.048, MAG_FRONT - 0.015, 0), (s, 0, 0), 0.014, 0.008, "paint", "copper")
+    for s in (-1, 1):
+        r.beam("paint", (0, MAG_FRONT + 0.005, s * 0.030), (0, SWEEP - 0.010, s * 0.006), 0.070, 0.018, color="copper")
+        # Serrated inner clip-dart jaw grip ridge (staying strictly inside SWEEP).
+        r.box("paint", (0.056, 0.016, 0.010), loc=(0, MAG_FRONT + 0.026, s * 0.014), color="brass")
+    # Chamfered bone receiver with three brass-tipped copper clip-darts & card slot.
     r.box("paint", (0.20, 0.13, 0.11), loc=(0, hy + 0.02, 0.11), color="bone")
-    r.box("paint", (0.19, 0.022, 0.02), loc=(0, hy - 0.025, 0.175), color="charcoal")
+    r.box("paint", (0.19, 0.022, 0.020), loc=(0, hy - 0.025, 0.175), color="charcoal")
     for x in (-0.06, 0.0, 0.06):
-        r.box("paint", (0.032, 0.08, 0.026), loc=(x, hy + 0.0, 0.178), color="copper")
+        r.box("paint", (0.032, 0.076, 0.026), loc=(x, hy - 0.002, 0.178), color="copper")
+        r.box("paint", (0.022, 0.020, 0.018), loc=(x, hy + 0.044, 0.178), color="brass")
     r.box("class_accent", (0.10, 0.012, 0.022), loc=(0, hy + 0.08, 0.158))
     r.box("paint", (0.08, 0.004, 0.05), loc=(0, hy + 0.08, 0.185), rot=(0.25, 0, 0), color=CREAM)
+    # Underslung spring lead spool with flanged spring cases, brass hub caps & coiled wire rib.
     sy, sz = hy + 0.06, -0.16
-    r.box("paint", (0.03, 0.05, 0.08), loc=(0, sy - 0.02, -0.09), color="charcoal")
-    r.cyl("paint", 0.06, 0.06, 0.15, 6, loc=(0, sy, sz), rot=(0, math.pi / 2, 0), color="copper")
+    r.box("paint", (0.036, 0.054, 0.084), loc=(0, sy - 0.02, -0.09), color="charcoal")
+    r.cyl("paint", 0.060, 0.060, 0.15, 6, loc=(0, sy, sz), rot=(0, math.pi / 2, 0), color="copper")
+    r.cyl("paint", 0.067, 0.067, 0.026, 6, loc=(0.0, sy, sz), rot=(0, math.pi / 2, 0), color="copper")
     for s in (-1, 1):
-        r.cyl("paint", 0.088, 0.088, 0.02, 6, loc=(s * 0.085, sy, sz), rot=(0, math.pi / 2, 0), color="charcoal")
+        r.cyl("paint", 0.090, 0.090, 0.022, 6, loc=(s * 0.085, sy, sz), rot=(0, math.pi / 2, 0), color="charcoal")
+        r.cyl("paint", 0.036, 0.032, 0.014, 6, loc=(s * 0.100, sy, sz), rot=(0, math.pi / 2, 0), color="brass")
     elbow = (0, MAG_FRONT - 0.005, -0.10)
     r.rod("paint", (0, sy + 0.055, sz + 0.02), elbow, 0.014, 4, color="charcoal")
     r.rod("paint", elbow, (0, MAG_FRONT - 0.015, -0.035), 0.014, 4, color="charcoal")
 
 
 def punch_press(p):
-    """The override card-punch press on the bottom hub (Hub.11 points straight down), where the
-    stamp sole was: a thick copper octagonal die collar round the tread cap, a ring of eight
-    charcoal punched holes on its face and the "III" maker mark beside the cap. Inside the Core's
-    0.985 m limit."""
-    r, z0, z1 = 0.114, -0.977, -0.945
+    """The override card-punch press on the bottom hub (Hub.11 points straight down): a thick
+    copper octagonal die collar round the tread cap, a ring of eight watertight charcoal
+    punched-hole studs and closed 3D 'III' maker mark bars. Inside the Core's 0.985 m limit."""
+    r, z0, z1 = 0.112, -0.974, -0.945
     outline = [(r * math.cos(math.pi / 8 + k * math.pi / 4), r * math.sin(math.pi / 8 + k * math.pi / 4)) for k in range(8)]
     p.prism("copper", outline, z1 - z0, matrix=common.mtx((0, 0, (z0 + z1) / 2)))
-    face = z0 - 0.0006
-
-    def mark(cx, cy, hx, hy):
-        vs = [p.bm.verts.new((cx + sx * hx, cy + sy * hy, face)) for sx, sy in ((-1, -1), (-1, 1), (1, 1), (1, -1))]
-        p.paint([p.bm.faces.new(vs)], "paint", "charcoal")
-
     for k in range(8):
         a = k * math.pi / 4
-        mark(0.088 * math.cos(a), 0.088 * math.sin(a), 0.008, 0.008)
+        sb._stud(p, (0.086 * math.cos(a), 0.086 * math.sin(a), z0 + 0.001), (0, 0, -1), 0.010, 0.004, "paint", "charcoal")
     for dx in (-0.012, 0.0, 0.012):
-        mark(dx, -0.064, 0.003, 0.010)
+        p.box("paint", (0.006, 0.020, 0.006), loc=(dx, -0.064, z0 + 0.001), color="charcoal")
+
+
+def tally_ring():
+    """24-segment equatorial tape band (initially bone, recoloured to brown oxide tape) and
+    20-segment dark stud collar, freeing budget for Tally's sculpted tape-deck & injector craft."""
+    r = Part("WeaponRing")
+    b_in, b_out, b_h, b_z = sb.RING_BAND
+    r.ring("paint", b_in, b_out, b_h, 24, loc=(0, 0, b_z), color="bone")
+    for k in range(10):
+        a = (k + 0.5) * math.tau / 10
+        r.box("rubber", (0.06, b_out - b_in + 0.012, b_h + 0.012), loc=((b_in + b_out) / 2 * math.cos(a),
+              (b_in + b_out) / 2 * math.sin(a), b_z), rot=(0, 0, a + math.pi / 2))
+    c_in, c_out, c_h, c_z = sb.RING_COLLAR
+    r.ring("rubber", c_in, c_out, c_h, 18, loc=(0, 0, c_z))
+    for k in range(12):
+        a = k * math.tau / 12 + 0.13
+        n = Vector((math.cos(a), math.sin(a), 0))
+        sb._stud(r, n * (c_out + 0.002) + Vector((0, 0, c_z)), n, 0.012, 0.006, "rubber")
+    sb._sharpen(r)
+    return r
+
+
+def tally_gimbal():
+    """18-segment nested gimbal rings inside the oxblood lattice."""
+    outer = Part("Gyro")
+    outer.ring("rubber", sb.GIMBAL_OUTER[0], sb.GIMBAL_OUTER[1], sb.GIMBAL_DEPTH, 18, rot=(math.pi / 2, 0, 0))
+    sb._sharpen(outer)
+    inner = Part("GyroInner")
+    inner.ring("rubber", sb.GIMBAL_INNER[0], sb.GIMBAL_INNER[1], sb.GIMBAL_DEPTH, 18, rot=(math.pi / 2, 0, 0))
+    for side in (-1, 1):
+        inner.box("rubber", (0.05, sb.GIMBAL_DEPTH + 0.02, sb.GIMBAL_OUTER[1] - sb.GIMBAL_INNER[0]),
+                  loc=(0, 0, side * (sb.GIMBAL_INNER[0] + sb.GIMBAL_OUTER[1]) / 2))
+    sb._sharpen(inner)
+    return outer, inner
+
+
+def smooth_hex_and_studs(root):
+    """Smooths 60-degree hex cylinder walls and 4-face rivet studs while leaving DrumBrackets and
+    Flywheel.R alpha-0 beat geometry untouched so vertex counts stay crisp and pinned."""
+    for o in common.tree(root):
+        if o.type != "MESH" or o.name in ("DrumBrackets", "Flywheel.R"):
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bm.normal_update()
+        for e in bm.edges:
+            if e.is_manifold and e.calc_face_angle() <= 1.15:
+                e.smooth = True
+        bm.verts.ensure_lookup_table()
+        seen = set()
+        for f in bm.faces:
+            if f in seen:
+                continue
+            group, stack = [], [f]
+            seen.add(f)
+            while stack:
+                g = stack.pop()
+                group.append(g)
+                for e in g.edges:
+                    for h in e.link_faces:
+                        if h not in seen:
+                            seen.add(h)
+                            stack.append(h)
+            if len(group) == 4 and len({v for g in group for v in g.verts}) == 4 and all(len(g.verts) == 3 for g in group):
+                for g in group:
+                    g.smooth = True
+                    for e in g.edges:
+                        e.smooth = True
+        bm.to_mesh(o.data)
+        bm.free()
 
 
 def beads(core_part):
@@ -462,7 +556,7 @@ def beads(core_part):
             c = sb._slerp(a, b, t)
             d = (sb._slerp(a, b, t + 0.01) - sb._slerp(a, b, t - 0.01)).normalized()
             centre = c * sb.HUB_RADIUS
-            core_part.rod("copper", centre - d * 0.018, centre + d * 0.018, 0.026, 6)
+            core_part.rod("copper", centre - d * 0.018, centre + d * 0.018, 0.026, 5)
 
 
 def fold_rubber(obj):
@@ -505,10 +599,15 @@ def build(variant=""):
     """Builds the shell under a new root "ShellTally" (pilot_tally.previews() calls this too) and
     returns the hoberman() dict plus the deck objects."""
     abacus = variant == "abacus"
-    caps = 6 if abacus else 8
-    shell = sb.hoberman("Tally", enamel=CREAM if abacus else OXBLOOD, seat="petrol", pairs=1, hub_sides=HUB_SIDES,
-                        cap_sides=caps,
-                        bank=(("CardTab.1", "tab"), ("CardTab.2", "tab")))
+    caps = 6
+    saved = (sb.weapon_ring, sb.gimbal)
+    sb.weapon_ring, sb.gimbal = tally_ring, tally_gimbal
+    try:
+        shell = sb.hoberman("Tally", enamel=CREAM if abacus else OXBLOOD, seat="petrol", pairs=1, hub_sides=HUB_SIDES,
+                            cap_sides=caps,
+                            bank=(("CardTab.1", "tab"), ("CardTab.2", "tab")))
+    finally:
+        sb.weapon_ring, sb.gimbal = saved
     root, core, pod, ring = shell["root"], shell["core"], shell["pod"], shell["ring"]
     bpy.data.objects.remove(shell["pilot"])
     extra = Part("CoreTally")
@@ -542,6 +641,7 @@ def build(variant=""):
         axis.rotation_euler = (0, math.pi / 2, 0)
     drums = [wheels.to_object((DRUM_X, 0.0, DRUM_Z), pod)]
     common.empty("Flywheel.L", (-DRUM_X, 0.0, DRUM_Z), pod)
+    smooth_hex_and_studs(root)
     reader = common.empty("ReaderCarriage", (BAY_X, 0.30, -0.30), pod)
     for i, y in enumerate(BAY_YS):
         common.empty("CardBay." + str(i), (BAY_X, y, BAY_Z), reader)

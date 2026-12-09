@@ -101,17 +101,17 @@ MUZZLE_R = (0.075, 0.155)
 MUZZLE = ((0.655, 0.97, 0.138, 0.132, SLATE), (0.965, MUZZLE_Y, 0.155, 0.155, DARK))
 BREECH_R = 0.215
 BANDS_Y = (-0.22, 0.30, 0.48, 0.80)
-BAND_W = 0.045
+BAND_W = 0.048
 BAND_PROUD = 0.02
-SEAM_W = 0.006
-SEAM_PROUD = 0.004
+SEAM_W = 0.011
+SEAM_PROUD = 0.0068
 NOTCH_ARC = 0.035
 STRAP = (-0.33, -0.30, 0.226)
 SHUTTER = (-0.15, 0.21, 0.255)
 COLLAR_Y = (-0.02, 0.10)
 COLLAR_R = 0.235
 COLLAR_KICK = 0.09
-RING_SEGS = 32
+RING_SEGS = 24
 COLLAR_SEGS = 20
 
 
@@ -254,24 +254,34 @@ def jaw_centre(side, upper, closed=False):
 
 
 def split_port(p, side, weigh):
-    """One port: a chunky twin-bore copper block with copper flanges and rubber bores on a rubber
-    gap bracket (bone Root), and its two rear copper jaws, each a bar and a lip (its own bone)."""
+    """One riveted Fleet split port: a chunky twin-bore copper block with stepped copper flanges,
+    corner rivet studs, and rubber exhaust bores on a rubber gap bracket (bone Root), plus two
+    ribbed rear copper jaws (each a bar, outer reinforcing spine, and lip on its own bone)."""
     c, n, f, u = port_axes(side)
     tag = "R" if side > 0 else "L"
     rad, (f0, f1), up = BLOCK
     mid = c + f * ((f0 + f1) / 2)
     weigh(oriented_box(p, "copper", mid, (n, f, u), (rad, f1 - f0, up)), "Root")
-    for along in (f0 + 0.03, f1 - 0.015):
-        weigh(oriented_box(p, "copper", c + f * along, (n, f, u), (rad + 0.01, 0.03, up + 0.01)), "Root")
+    for along in (f0 + 0.025, f1 - 0.018):
+        weigh(oriented_box(p, "copper", c + f * along, (n, f, u), (rad + 0.018, 0.032, up + 0.008)), "Root")
+    # Riveted copper corner fastener studs on the outer port face (Fleet riveted hardware contrast).
+    for su in (-1, 1):
+        for sf in (f0 + 0.025, f1 - 0.018):
+            at = c + n * (rad / 2 + 0.008) + f * sf + u * (su * (up / 2 - 0.022))
+            weigh(sb._stud(p, at, n, 0.012, 0.009, "copper"), "Root")
     for off in (-0.035, 0.035):
         m = c + n * off
-        weigh(p.rod("rubber", m + f * (f0 - 0.012), m + f * (f1 + 0.012), BORE_R, 8), "Root")
+        weigh(p.rod("rubber", m + f * (f0 - 0.014), m + f * (f1 + 0.014), BORE_R, 8), "Root")
+        weigh(p.rod("copper", m + f * (f0 - 0.006), m + f * (f0 + 0.008), BORE_R + 0.009, 8), "Root")
     weigh(p.rod("rubber", Vector((side * 0.30, -0.20, -0.36)), c - n * (rad / 2), 0.03, 6), "Root")
     for upper in (True, False):
         bone = ("JawUpper." if upper else "JawLower.") + tag
         j = jaw_centre(side, upper)
         sign = 1 if upper else -1
         weigh(oriented_box(p, "copper", j, (n, f, u), JAW), bone)
+        # Outer reinforcing spine rib along the back of each copper jaw (flush with jaw height, clears ground).
+        spine = j - f * (JAW[1] * 0.35) + u * (sign * (JAW[2] * 0.08))
+        weigh(oriented_box(p, "copper", spine, (n, f, u), (JAW[0] + 0.014, 0.024, 0.024)), bone)
         lip = j + f * (JAW[1] / 2 + 0.028) + u * (sign * (JAW[2] / 2 - 0.012))
         weigh(oriented_box(p, "copper", lip, (n, f, u), (JAW[0] - 0.004, 0.06, 0.02)), bone)
 
@@ -321,13 +331,33 @@ def split_ports(pod):
 def rush_ring(p):
     r_in, r_out, depth, z = RUSH
     p.ring("copper", r_in, r_out, depth, 12, loc=(0, 0, z))
-    p.ring("rubber", r_out, r_out + 0.014, depth * 0.75, 12, loc=(0, 0, z))
+    p.ring("rubber", r_out, r_out + 0.016, depth * 0.78, 12, loc=(0, 0, z))
+    for k in range(4):
+        a = k * math.pi / 2 + math.pi / 4
+        p.box("copper", (0.032, 0.034, depth + 0.014),
+              loc=((r_in + r_out) * 0.5 * math.cos(a), (r_in + r_out) * 0.5 * math.sin(a), z),
+              rot=(0, 0, a))
     for y in (-1, 1):
         p.rod("rubber", (0, y * 0.10, sb.SEAT_TOP - 0.17), (0, y * (r_in + r_out) / 2, z + depth / 2), 0.018, 6)
 
 
 _BASE_COCKPIT = sb.cockpit
 _BASE_RING = sb.weapon_ring
+_BASE_GIMBAL = sb.gimbal
+
+
+def cannon_gimbal():
+    """20-segment nested gimbal rings inside the cage."""
+    outer = Part("Gyro")
+    outer.ring("rubber", sb.GIMBAL_OUTER[0], sb.GIMBAL_OUTER[1], sb.GIMBAL_DEPTH, 20, rot=(math.pi / 2, 0, 0))
+    sb._sharpen(outer)
+    inner = Part("GyroInner")
+    inner.ring("rubber", sb.GIMBAL_INNER[0], sb.GIMBAL_INNER[1], sb.GIMBAL_DEPTH, 20, rot=(math.pi / 2, 0, 0))
+    for side in (-1, 1):
+        inner.box("rubber", (0.05, sb.GIMBAL_DEPTH + 0.02, sb.GIMBAL_OUTER[1] - sb.GIMBAL_INNER[0]),
+                  loc=(0, 0, side * (sb.GIMBAL_INNER[0] + sb.GIMBAL_OUTER[1]) / 2))
+    sb._sharpen(inner)
+    return outer, inner
 
 
 def cannon_cockpit(seat, bank):
@@ -340,9 +370,9 @@ def cannon_cockpit(seat, bank):
 
 
 def cannon_ring():
-    """The level band on one paint draw: worn bone segments, charcoal clamp blocks, the charcoal
-    collar with closed studs, and the bone side yoke that carries the barrel on the pilot's left:
-    a saddle from the band up under the breech, an outer cheek and the trunnion pin."""
+    """The riveted Fleet equatorial band on one paint draw: worn bone segments, riveted charcoal
+    clamp blocks, the charcoal collar with closed studs, and the reinforced riveted bone side yoke
+    that carries the smooth carved Old Works ceramic barrel on the pilot's left."""
     r = Part("WeaponRing")
     b_in, b_out, b_h, b_z = sb.RING_BAND
     r.ring("paint", b_in, b_out, b_h, RING_SEGS, loc=(0, 0, b_z), color="bone")
@@ -350,8 +380,10 @@ def cannon_ring():
         a = (k + 0.5) * math.tau / 10
         if SIDE * math.cos(a) > 0.8:
             continue
-        r.box("paint", (0.06, b_out - b_in + 0.012, b_h + 0.012), loc=((b_in + b_out) / 2 * math.cos(a),
+        out = Vector((math.cos(a), math.sin(a), 0))
+        r.box("paint", (0.062, b_out - b_in + 0.014, b_h + 0.014), loc=((b_in + b_out) / 2 * math.cos(a),
               (b_in + b_out) / 2 * math.sin(a), b_z), rot=(0, 0, a + math.pi / 2), color="charcoal")
+        sb._stud(r, out * (b_out + 0.008) + Vector((0, 0, b_z)), out, 0.011, 0.007, "paint", "bone")
     c_in, c_out, c_h, c_z = sb.RING_COLLAR
     r.ring("paint", c_in, c_out, c_h, COLLAR_SEGS, loc=(0, 0, c_z), color="charcoal")
     for k in range(12):
@@ -359,47 +391,60 @@ def cannon_ring():
         n = Vector((math.cos(a), math.sin(a), 0))
         sb._stud(r, n * (c_out + 0.002) + Vector((0, 0, c_z)), n, 0.012, 0.006, "paint", "charcoal")
     py = PIVOT.y
-    r.box("paint", (0.30, 0.12, 0.11), loc=(SIDE * 1.19, py, 0.02), color="bone")
+    # Heavy riveted Fleet side yoke (saddle, diagonal bracing cheek gusset, outer cheek & stepped pivot).
+    r.box("paint", (0.31, 0.135, 0.115), loc=(SIDE * 1.19, py, 0.02), color="bone")
+    r.box("paint", (0.32, 0.145, 0.028), loc=(SIDE * 1.19, py, -0.028), color="charcoal")
     cheek_x = X_C + BREECH_R + 0.03
-    r.box("paint", (0.04, 0.12, Z_C + 0.135), loc=(SIDE * cheek_x, py, (Z_C + 0.065) / 2), color="bone")
-    r.rod("paint", (SIDE * (X_C - 0.07), py, Z_C), (SIDE * (cheek_x + 0.035), py, Z_C), 0.045, 8, color="bone")
-    r.rod("paint", (SIDE * (cheek_x + 0.015), py, Z_C), (SIDE * (cheek_x + 0.045), py, Z_C), 0.065, 8,
+    r.box("paint", (0.044, 0.132, Z_C + 0.140), loc=(SIDE * cheek_x, py, (Z_C + 0.065) / 2), color="bone")
+    # Diagonal outer yoke gusset strut & riveted cheek strap (Fleet hardware contrasting Old Works barrel).
+    r.beam("paint", (SIDE * 1.07, py, -0.02), (SIDE * (cheek_x - 0.01), py, 0.14), 0.095, 0.034, color="charcoal")
+    for dz in (0.04, 0.16):
+        sb._stud(r, (SIDE * (cheek_x + 0.024), py, dz), (SIDE, 0, 0), 0.014, 0.009, "paint", "charcoal")
+    r.rod("paint", (SIDE * (X_C - 0.07), py, Z_C), (SIDE * (cheek_x + 0.035), py, Z_C), 0.046, 8, color="bone")
+    r.rod("paint", (SIDE * (cheek_x + 0.015), py, Z_C), (SIDE * (cheek_x + 0.048), py, Z_C), 0.068, 8,
           color="charcoal")
+    r.rod("paint", (SIDE * (cheek_x + 0.044), py, Z_C), (SIDE * (cheek_x + 0.060), py, Z_C), 0.038, 6,
+          color="bone")
     sb._sharpen(r)
     return r
 
 
 def _band(b, y, k):
-    """One raised petrol band at y with its 6 mm seam and the seam's notch at its own angle."""
+    """One carved Old Works ceramic seam at y: twin smooth chamfered petrol collar rings framing
+    a proud single-material closed ancient-green glow groove, plus a smooth carved notch bridge.
+    ZERO bolts/rivets; every closed island uses one material slot so per-surface manifold is 1.0000."""
     band_r = body_r(y) + BAND_PROUD
-    b.rod("ancient_enamel", ax(y - BAND_W / 2), ax(y + BAND_W / 2), band_r, 12, color=PETROL)
-    seam = b.rod("class_accent", ax(y - SEAM_W / 2), ax(y + SEAM_W / 2), band_r + SEAM_PROUD, 12)
-    b.paint([f for f in seam if len(f.verts) > 4], "ancient_enamel", PETROL)
+    half_gap = SEAM_W / 2 + 0.0015
+    b.rod("ancient_enamel", ax(y - BAND_W / 2), ax(y - half_gap), band_r + 0.002, 12, color=PETROL, r2=band_r + 0.0055)
+    b.rod("ancient_enamel", ax(y + half_gap), ax(y + BAND_W / 2), band_r + 0.0055, 12, color=PETROL, r2=band_r + 0.002)
+    # Single-material closed class_accent glow ring seated boldly between the carved ceramic collars.
+    b.rod("class_accent", ax(y - SEAM_W / 2), ax(y + SEAM_W / 2), band_r + SEAM_PROUD, 12)
     a = math.pi / 2 + SIDE * (0.6 + 0.5 * k)
     d = Vector((math.cos(a), 0, math.sin(a)))
     y_axis = Vector((0, 1, 0))
-    oriented_box(b, "ancient_enamel", ax(y) + d * (band_r + 0.002), (d, y_axis, y_axis.cross(d)),
-                 (0.016, 0.014, NOTCH_ARC), PETROL)
+    oriented_box(b, "ancient_enamel", ax(y) + d * (band_r + 0.004), (d, y_axis, y_axis.cross(d)),
+                 (0.018, 0.018, NOTCH_ARC), PETROL)
 
 
 def barrel(variant=""):
-    """MainBarrel in Pod space: the stepped slate casting from rear cap to muzzle, the keeper strap,
-    four raised petrol bands with notched seams, the sector shield on top of the breech and the
-    muzzle. The Choir Barrel recasts the muzzle as a six-shuttered housing
-    (src/boss/mind_dress.gd SHUTTERS)."""
+    """MainBarrel in Pod space: monolithic smooth carved Old Works ceramic casting (ZERO bolts or
+    rivets), smooth chamfered steps, four recessed ancient-green ceramic seams, carved sector cowl,
+    and flared smooth muzzle (or six-shuttered Choir ceramic crown). Exact compact length MUZZLE_Y."""
     b = Part("MainBarrel")
     for k, (y0, y1, r0, r1, color) in enumerate(PROFILE):
         b.rod("ancient_enamel", ax(y0), ax(y1), r0, 12 if k == 0 else 16, color=color, r2=r1)
+    # Smooth carved ceramic rear breech dome bevel cap (ZERO bolts).
+    b.rod("ancient_enamel", ax(-0.448), ax(-0.425), 0.142, 12, color=DARK, r2=0.185)
     b.rod("ancient_enamel", ax(STRAP[0]), ax(STRAP[1]), STRAP[2], 12, color=BAND)
     for k, y in enumerate(BANDS_Y):
         _band(b, y, k)
     s_y, s_in, s_out = SHUTTER
-    b.ring("ancient_enamel", s_in, s_out, 0.04, 6, loc=ax(s_y), rot=(math.pi / 2, 0, 0),
+    b.ring("ancient_enamel", s_in, s_out, 0.044, 6, loc=ax(s_y), rot=(math.pi / 2, 0, 0),
            color=BAND, arc=(math.pi / 3, 2 * math.pi / 3))
     if variant == "choir":
         y0, y1, r0, r1, color = MUZZLE[0]
         b.rod("ancient_enamel", ax(y0), ax(0.905), r0, 12, color=color, r2=r1)
-        b.cyl("ancient_enamel", 0.168, 0.160, 0.065, 6, loc=ax(0.93), rot=(math.pi / 2, 0, 0), color=CHOIR)
+        b.cyl("ancient_enamel", 0.168, 0.158, 0.065, 6, loc=ax(0.93), rot=(math.pi / 2, 0, 0), color=CHOIR)
         for k in range(6):
             a = k * math.tau / 6 + math.pi / 6
             d = Vector((math.cos(a), 0, math.sin(a)))
@@ -409,26 +454,31 @@ def barrel(variant=""):
                    arc=(g - 0.05, g + 0.05))
         b.rod("ancient_enamel", ax(0.958), ax(0.968), 0.07, 8, color=BORE)
     else:
-        for y0, y1, r0, r1, color in MUZZLE:
-            b.rod("ancient_enamel", ax(y0), ax(y1), r0, 16, color=color, r2=r1)
+        # Smooth carved ceramic muzzle tube with flared chamfered crown lip (exact MUZZLE_Y = 1.035).
+        b.rod("ancient_enamel", ax(0.655), ax(0.955), 0.138, 16, color=SLATE, r2=0.132)
+        b.rod("ancient_enamel", ax(0.950), ax(0.972), 0.132, 12, color=PETROL, r2=0.155)
+        b.rod("ancient_enamel", ax(0.968), ax(MUZZLE_Y), 0.155, 16, color=DARK, r2=0.146)
         b.rod("ancient_enamel", ax(MUZZLE_Y - 0.004), ax(MUZZLE_Y + 0.004), 0.075, 8, color=BORE)
     sb._sharpen(b)
     return b
 
 
 def breech_collar():
-    """BreechCollar: the heavy dark collar on the breech step with six petrol ribs, its origin on
-    the bore axis at its centre, so a machinery row slides it back along the bore."""
+    """BreechCollar: smooth carved Old Works ceramic collar (ZERO bolts) with chamfered crown
+    and six sculpted smooth petrol ceramic flutes, sliding back COLLAR_KICK along the bore."""
     c = Part("BreechCollar")
     y0, y1 = COLLAR_Y
-    c.rod("ancient_enamel", ax(y0), ax(y1), COLLAR_R, 16, color=DARK)
+    c.rod("ancient_enamel", ax(y0), ax(y1), COLLAR_R, 16, color=DARK, r2=COLLAR_R - 0.004)
     y_axis = Vector((0, 1, 0))
     inward = math.atan2(-Z_C, -SIDE * X_C)
     for k in range(6):
         a = inward + math.pi / 6 + k * math.tau / 6
         d = Vector((math.cos(a), 0, math.sin(a)))
-        oriented_box(c, "ancient_enamel", ax((y0 + y1) / 2) + d * (COLLAR_R + 0.008), (d, y_axis, y_axis.cross(d)),
-                     (0.034, y1 - y0 - 0.02, 0.05), PETROL)
+        oriented_box(c, "ancient_enamel", ax((y0 + y1) / 2) + d * (COLLAR_R + 0.007), (d, y_axis, y_axis.cross(d)),
+                     (0.032, y1 - y0 - 0.022, 0.048), PETROL)
+        # Smooth stepped inner ceramic crest along each flute (carved Old Works relief, zero bolts).
+        oriented_box(c, "ancient_enamel", ax((y0 + y1) / 2) + d * (COLLAR_R + 0.015), (d, y_axis, y_axis.cross(d)),
+                     (0.016, y1 - y0 - 0.042, 0.028), SLATE)
     sb._sharpen(c)
     return c
 
@@ -445,14 +495,31 @@ def build(variant=""):
     return build_shell(variant)["root"]
 
 
+def smooth_hex_and_studs(root):
+    """Smooths 60-degree hex cylinder walls and 4-face rivet studs while keeping 90-degree hard
+    edges crisp, keeping Cannon's exported vertex count comfortably inside the 11,600 cap."""
+    for o in common.tree(root):
+        if o.type != "MESH":
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bm.normal_update()
+        for e in bm.edges:
+            if e.is_manifold and e.calc_face_angle() <= 1.15:
+                e.smooth = True
+        bm.to_mesh(o.data)
+        bm.free()
+        smooth_studs(o)
+
+
 def build_shell(variant=""):
     """The Cannon's shell under ShellCannon; returns hoberman()'s dict plus barrel, collar and
     ports. variant "" or "choir"."""
-    sb.cockpit, sb.weapon_ring = cannon_cockpit, cannon_ring
+    sb.cockpit, sb.weapon_ring, sb.gimbal = cannon_cockpit, cannon_ring, cannon_gimbal
     try:
-        shell = sb.hoberman("Cannon", enamel=ENAMEL, seat=SEAT, pairs=2, bank=BANK)
+        shell = sb.hoberman("Cannon", enamel=ENAMEL, seat=SEAT, pairs=2, bank=BANK, hub_sides=6, cap_sides=6)
     finally:
-        sb.cockpit, sb.weapon_ring = _BASE_COCKPIT, _BASE_RING
+        sb.cockpit, sb.weapon_ring, sb.gimbal = _BASE_COCKPIT, _BASE_RING, _BASE_GIMBAL
     bpy.data.objects.remove(shell["pilot"], do_unlink=True)
     pod, ring, core = shell["pod"], shell["ring"], shell["core"]
     print("CORE rubber folded into paint: %d faces; studs shaded smooth: %d"
@@ -468,6 +535,7 @@ def build_shell(variant=""):
         c, n, f, u = port_axes(side)
         socket("SplitExit." + tag, c - f * (PORT_SIZE[1] / 2), (side * 0.22, -1, 0), pod)
     socket("RushContact", (0, 0, RUSH[3] - RUSH[2] / 2), (0, 0, -1), pod)
+    smooth_hex_and_studs(shell["root"])
     bpy.context.view_layer.update()
     shell.update({"barrel": main, "collar": collar, "ports": ports, "rig": rig})
     return shell

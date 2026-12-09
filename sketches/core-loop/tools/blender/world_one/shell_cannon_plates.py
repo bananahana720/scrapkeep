@@ -104,15 +104,35 @@ def panel_points(dirs, g):
             [d * R_IN for d in dirs], g * R_IN)
 
 
-def add_panel(part, dirs, g, rng):
+def add_panel(part, dirs, g, rng, heft_class=2):
+    """Smooth carved Old Works ceramic carapace panel (ZERO bolts/rivets), escalating with a
+    stepped inner ceramic crest plateau on c4..c5."""
     rim, top, centre, back, back_c = panel_points(dirs, g)
     bm = part.bm
     vr = [bm.verts.new(p) for p in rim]
     vt = [bm.verts.new(p) for p in top]
-    vc = bm.verts.new(centre)
     vb = [bm.verts.new(p) for p in back]
     vbc = bm.verts.new(back_c)
     rims, tops, backs, sides = [], [], [], []
+    if heft_class >= 4:
+        crest = [bm.verts.new(d.lerp(g, 0.62).normalized() * (R_TOP + 0.004)) for d in dirs]
+        vc = bm.verts.new(g * (R_TOP + 0.005))
+        crests = []
+        for i in range(6):
+            j = (i + 1) % 6
+            rims.append(bm.faces.new((vr[i], vr[j], vt[j], vt[i])))
+            crests.append(bm.faces.new((vt[i], vt[j], crest[j], crest[i])))
+            tops.append(bm.faces.new((crest[i], crest[j], vc)))
+            backs.append(bm.faces.new((vb[j], vb[i], vbc)))
+            sides.append(bm.faces.new((vb[i], vb[j], vr[j], vr[i])))
+        face = common.mix(VERDIGRIS, "petrol", rng.uniform(0.0, 0.25)) if g.z < 0.3 else DUST
+        crest_col = tuple(face[k] * 0.55 + RIM[k] * 0.45 for k in range(3))
+        part.paint(rims, "ancient_enamel", RIM)
+        part.paint(crests, "ancient_enamel", crest_col)
+        part.paint(tops, "ancient_enamel", face)
+        part.paint(backs + sides, "ancient_enamel", BACK)
+        return rims + crests + tops + backs + sides
+    vc = bm.verts.new(centre)
     for i in range(6):
         j = (i + 1) % 6
         rims.append(bm.faces.new((vr[i], vr[j], vt[j], vt[i])))
@@ -159,30 +179,27 @@ def classify(hubs, gaps):
 
 
 def tread_collars(hubs):
-    """Class III: a wider rubber tread round every hub cap, outer side and top only."""
+    """Class III: closed watertight chamfered six-sided rubber tread caps over every hub
+    (0 open edges, strictly inside the core limit)."""
     p = Part("TreadCollars")
-    r_in, r_out, lo, hi = COLLAR
+    _, r_out, lo, hi = COLLAR
+    r_top = r_out - 0.008
     for h in hubs:
         e1, e2 = sb._frame(h)
         ring = [math.cos(k * math.tau / 6 + 0.26) * e1 + math.sin(k * math.tau / 6 + 0.26) * e2 for k in range(6)]
-        ti = [p.bm.verts.new(h * hi + r_in * q) for q in ring]
-        to = [p.bm.verts.new(h * hi + r_out * q) for q in ring]
-        bo = [p.bm.verts.new(h * lo + r_out * q) for q in ring]
-        faces = []
-        for k in range(6):
-            j = (k + 1) % 6
-            faces.append(p.bm.faces.new((ti[k], ti[j], to[j], to[k])))
-            faces.append(p.bm.faces.new((to[k], to[j], bo[j], bo[k])))
+        top = [p.bm.verts.new(h * hi + r_top * q) for q in ring]
+        bot = [p.bm.verts.new(h * lo + r_out * q) for q in ring]
+        faces = [p.bm.faces.new(top), p.bm.faces.new(list(reversed(bot)))]
+        faces += [p.bm.faces.new((bot[k], bot[(k + 1) % 6], top[(k + 1) % 6], top[k])) for k in range(6)]
+        bmesh.ops.recalc_face_normals(p.bm, faces=faces)
         p.paint(faces, "rubber")
     sb._sharpen(p)
     return p
 
 
 def heavy_forms(part, pod):
-    """Class V: a cast hood over each split port (a top slab and an outer lip), standing the port
-    0.20 m past the lattice and staying above Z -0.6, and a cast guard ring round the rush ring.
-    The two hoods are one mesh under pod, PortHoods, so the carrier bank tilts them with the ports
-    (one more draw, 2 at class V); the guard ring stays on Carapace (inside the 0.99 limit)."""
+    """Class V: smooth carved Old Works ceramic hoods over each split port (ZERO bolts), standing
+    past the lattice and staying above Z -0.6, plus a stepped cast guard ring round the rush ring."""
     hoods = Part("PortHoods")
     for side in (1, -1):
         c, n, f, u = sc.port_axes(side)
@@ -190,6 +207,9 @@ def heavy_forms(part, pod):
         length = fwd + 0.06
         sc.oriented_box(hoods, "ancient_enamel", c + u * (up / 2 + 0.016) + n * 0.03, (n, f, u),
                         (rad + 0.10, length, 0.026), RIM)
+        # Smooth stepped ceramic crest spine along the top of the hood (zero bolts).
+        sc.oriented_box(hoods, "ancient_enamel", c + u * (up / 2 + 0.032) + n * 0.032, (n, f, u),
+                        (rad + 0.04, length - 0.04, 0.014), VERDIGRIS)
         sc.oriented_box(hoods, "ancient_enamel", c + n * (rad / 2 + 0.065) + u * 0.05, (n, f, u),
                         (0.026, length, up / 2 + 0.04), VERDIGRIS)
     hoods.bm.normal_update()
@@ -198,6 +218,7 @@ def heavy_forms(part, pod):
     hoods.to_object((0, 0, 0), pod)
     r_in, r_out, depth, z = GUARD
     part.ring("ancient_enamel", r_in, r_out, depth, 12, loc=(0, 0, z), color=RIM)
+    part.ring("ancient_enamel", r_in + 0.005, r_out - 0.004, 0.018, 12, loc=(0, 0, z - depth * 0.5 - 0.006), color=VERDIGRIS)
 
 
 SCRAP_IRON = common.mix("736b5a", "charcoal", 0.45)
@@ -282,7 +303,7 @@ def build_layer(n, panels, hubs, gaps, rng, scrap=False):
     points = []
     for i in panels:
         dirs, g = outline(gaps[i], hubs)
-        add_panel(part, dirs, g, rng)
+        add_panel(part, dirs, g, rng, n)
         rim, top, c, back, back_c = panel_points(dirs, g)
         points += rim + top + [c] + back + [back_c]
         centre += g

@@ -1,0 +1,276 @@
+{
+  "note": "PR-07 (Wave 2) rebuilt the remaining 4 playable pilot shells (shell_kest + roost + legacy, shell_tarn + redjaw_teeth, shell_tally + abacus, shell_cannon + choir), all 16 c2..c5 heft plate layers, all 8 ball_look_* GLBs (including solid watertight cutaway c2..c5 heft plates and cockpit), and CUA cosmetic decals/trails in place against approved PR-01 4-angle Nano Banana 3 turnarounds; all rebuilt asset paths are already registered in assets/registry.json, so assets is intentionally empty to keep fold_registry.py duplicate-free.",
+  "rebuilt_in_place": [
+    {
+      "path": "res://assets/models/world_one/shell_kest.glb",
+      "tris": 7756,
+      "tris_in_play": 6420,
+      "verts": 10506,
+      "draws": 15,
+      "draws_in_play": 14,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 shell_kest_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/shell_kest_roost.glb",
+      "tris": 7052,
+      "tris_in_play": 5716,
+      "verts": 8850,
+      "draws": 15,
+      "draws_in_play": 14,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 shell_kest_ref.png"
+    },
+    {
+      "path": "res://assets/models/shell_kest.glb",
+      "tris": 10400,
+      "verts": 10858,
+      "draws": 16,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 shell_kest_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/shell_kest_c2.glb",
+      "tris": 120,
+      "verts": 250,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 heft_plates_c2_c5_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/shell_kest_c3.glb",
+      "tris": 696,
+      "verts": 1331,
+      "draws": 2,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 heft_plates_c2_c5_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/shell_kest_c4.glb",
+      "tris": 104,
+      "verts": 192,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 heft_plates_c2_c5_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/shell_kest_c5.glb",
+      "tris": 130,
+      "verts": 240,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 heft_plates_c2_c5_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/shell_tarn.glb",
+      "tris": 6960,
+      "verts": 10347,
+      "draws": 17,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 shell_tarn_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/shell_tarn_redjaw_teeth.glb",
+      "tris": 7216,
+      "verts": 10692,
+      "draws": 17,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 shell_tarn_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/shell_tarn_c2.glb",
+      "tris": 120,
+      "verts": 280,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 heft_plates_c2_c5_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/shell_tarn_c3.glb",
+      "tris": 952,
+      "verts": 1877,
+      "draws": 3,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 heft_plates_c2_c5_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/shell_tarn_c4.glb",
+      "tris": 440,
+      "verts": 740,
+      "draws": 2,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 heft_plates_c2_c5_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/shell_tarn_c5.glb",
+      "tris": 212,
+      "verts": 404,
+      "draws": 2,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 heft_plates_c2_c5_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/shell_tally.glb",
+      "tris": 5504,
+      "verts": 8273,
+      "draws": 11,
+      "manifold": 1.0,
+      "palette": "Strict warm oxblood-crimson #5E232D lattice, brass/copper/amber hardware, zero purple/magenta/green/mint",
+      "reference": "NB3 PR-01 shell_tally_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/shell_tally_abacus.glb",
+      "tris": 6464,
+      "verts": 10073,
+      "draws": 11,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 shell_tally_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/shell_tally_c2.glb",
+      "tris": 160,
+      "verts": 350,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 heft_plates_c2_c5_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/shell_tally_c3.glb",
+      "tris": 906,
+      "verts": 1785,
+      "draws": 2,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 heft_plates_c2_c5_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/shell_tally_c4.glb",
+      "tris": 406,
+      "verts": 724,
+      "draws": 2,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 heft_plates_c2_c5_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/shell_tally_c5.glb",
+      "tris": 808,
+      "verts": 1156,
+      "draws": 2,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 heft_plates_c2_c5_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/shell_cannon.glb",
+      "tris": 7508,
+      "verts": 10666,
+      "draws": 12,
+      "manifold": 1.0,
+      "palette": "Riveted steel/copper Fleet cage & split ports contrasting zero-bolt smooth carved Old Works ceramic barrel with single-material recessed #9DFF3C seams",
+      "reference": "NB3 PR-01 shell_cannon_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/shell_cannon_choir.glb",
+      "tris": 7552,
+      "verts": 10850,
+      "draws": 12,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 shell_cannon_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/shell_cannon_c2.glb",
+      "tris": 180,
+      "verts": 210,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 heft_plates_c2_c5_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/shell_cannon_c3.glb",
+      "tris": 892,
+      "verts": 1492,
+      "draws": 2,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 heft_plates_c2_c5_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/shell_cannon_c4.glb",
+      "tris": 144,
+      "verts": 162,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 heft_plates_c2_c5_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/shell_cannon_c5.glb",
+      "tris": 408,
+      "verts": 498,
+      "draws": 2,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 heft_plates_c2_c5_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/ball_look_gyro.glb",
+      "tris": 3968,
+      "verts": 5132,
+      "draws": 9,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 heft_plates_c2_c5_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/ball_look_bell.glb",
+      "tris": 5844,
+      "verts": 6111,
+      "draws": 9,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 heft_plates_c2_c5_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/ball_look_cutaway.glb",
+      "tris": 3112,
+      "verts": 3934,
+      "draws": 8,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 heft_plates_c2_c5_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/ball_look_cutaway_cockpit.glb",
+      "tris": 1224,
+      "verts": 1818,
+      "draws": 2,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 heft_plates_c2_c5_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/ball_look_cutaway_c2.glb",
+      "tris": 832,
+      "verts": 1088,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 heft_plates_c2_c5_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/ball_look_cutaway_c3.glb",
+      "tris": 768,
+      "verts": 1072,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 heft_plates_c2_c5_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/ball_look_cutaway_c4.glb",
+      "tris": 352,
+      "verts": 528,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 heft_plates_c2_c5_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/ball_look_cutaway_c5.glb",
+      "tris": 832,
+      "verts": 996,
+      "draws": 1,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01 heft_plates_c2_c5_ref.png"
+    }
+  ],
+  "assets": []
+}

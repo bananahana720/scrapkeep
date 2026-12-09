@@ -10,12 +10,14 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import bmesh
 import bpy
 import common
+import polish
 import shell_base as sb
 import shell_kest_plates as kp
 from common import Part, Vector
 
 SHELL_BAND = (3000, 6500)
 VERT_CAP = 11600
+RING_SEGS = 24
 REACH = 1.70
 POD_REACH = 1.25
 LOW_Z = -0.55
@@ -27,11 +29,12 @@ POD_Z = 0.03
 HOUSING = (0.17, 0.53, 0.15, 0.15, 0.06)
 PLATES = ((0.145, 0.195), (0.505, 0.555))
 PLATE = (0.168, 0.168, 0.068)
-BELL = ((0.46, 0.0), (0.46, 0.115), (0.60, 0.115), (0.60, 0.095), (0.71, 0.122), (0.785, 0.19),
-        (0.81, 0.215), (0.81, 0.184), (0.73, 0.116), (0.66, 0.082), (0.66, 0.0))
+BELL = ((0.46, 0.0), (0.46, 0.118), (0.565, 0.118), (0.575, 0.132), (0.608, 0.132),
+        (0.612, 0.098), (0.715, 0.130), (0.785, 0.195), (0.808, 0.216), (0.816, 0.210),
+        (0.816, 0.180), (0.735, 0.114), (0.665, 0.080), (0.665, 0.0))
 BELL_SIDES = 12
-BELL_STEEL = 6
-THROAT_FUSE = (0.668, 0.07, 0.012)
+BELL_STEEL = 9
+THROAT_FUSE = (0.672, 0.068, 0.012)
 MOUTH_Y = 0.82
 CANISTER = (0.02, 0.34, -0.215, 0.07, 0.22, 0.48)
 STRAPS = (0.27, 0.43)
@@ -166,30 +169,55 @@ def pod(m, side):
     x = side * POD_X
     y0, y1, hw, hh, ch = HOUSING
     octagon(m, x, POD_Z, y0, y1, hw, hh, ch, OLIVE)
+    # Stepped mid-housing reinforcing rib collar around the olive breech case.
+    octagon(m, x, POD_Z, 0.335, 0.385, hw + 0.009, hh + 0.009, ch + 0.004, "charcoal")
     for p0, p1 in PLATES:
         octagon(m, x, POD_Z, p0, p1, PLATE[0], PLATE[1], PLATE[2], "petrol")
     paints = [("paint", STEEL)] * BELL_STEEL + [("paint", "charcoal")] * (len(BELL) - 1 - BELL_STEEL)
     lathe(m, (x, 0, POD_Z), BELL, BELL_SIDES, paints)
+    # Four chamfered longitudinal reinforcement ribs along the flared mortar bell exterior.
+    for k in range(4):
+        ang = math.radians(45.0 + 90.0 * k)
+        ca, sa = math.cos(ang), math.sin(ang)
+        a_pt = Vector((x + ca * 0.112, 0.56, POD_Z + sa * 0.112))
+        b_pt = Vector((x + ca * 0.188, 0.775, POD_Z + sa * 0.188))
+        m.beam("paint", a_pt, b_pt, 0.022, 0.032, color="petrol", roll=ang)
+    # Riveted breech collar band with four brass fastener studs around the bell neck.
+    for k in range(4):
+        ang = math.radians(90.0 * k)
+        n = Vector((math.cos(ang), 0.0, math.sin(ang)))
+        sb._stud(m, Vector((x, 0.592, POD_Z)) + n * 0.133, n, 0.014, 0.008, "paint", "brass")
     fy, fr, fd = THROAT_FUSE
     disc = [(x + fr * math.cos(k * math.tau / BELL_SIDES), fy, POD_Z + fr * math.sin(k * math.tau / BELL_SIDES))
             for k in range(BELL_SIDES)]
     plug(m, disc, (0, 1, 0), fd, None, "class_accent")
-    stripes(m, (x + side * hw, 0.40, POD_Z), (0, 1, 0), (0, 0, 1), (side, 0, 0), (0.20, hh * 2 - ch * 2), 3)
+    stripes(m, (x + side * hw, 0.36, POD_Z), (0, 1, 0), (0, 0, 1), (side, 0, 0), (0.22, hh * 2 - ch * 2), 3)
     stripes(m, (x, PLATES[0][0], POD_Z), (side, 0, 0), (0, 0, 1), (0, -1, 0), (0.22, 0.16), 3)
+    # Corner brass rivets on front petrol frame collar plate and upper rear collar corners.
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            sb._stud(m, (x + sx * 0.118, PLATES[1][1] + 0.001, POD_Z + sz * 0.118), (0, 1.0, 0), 0.011, 0.006, "paint", "brass")
+        sb._stud(m, (x + sx * 0.118, PLATES[0][0] - 0.001, POD_Z + 0.118), (0, -1.0, 0), 0.011, 0.006, "paint", "brass")
     shift, cy, cz, cr, c0, c1 = CANISTER
     cx = x - side * shift
-    cylinder_y(m, cx, cz, c0, c1, cr, 10, "brass", "charcoal")
+    cylinder_y(m, cx, cz, c0, c1, cr, 8, "brass", "charcoal")
+    # Stepped charcoal end-caps and pressure feed stub on the underslung canister.
+    cylinder_y(m, cx, cz, c0 - 0.016, c0 + 0.008, cr + 0.008, 8, "charcoal", "charcoal")
+    cylinder_y(m, cx, cz, c1 - 0.008, c1 + 0.016, cr + 0.008, 8, "charcoal", "charcoal")
+    cylinder_z(m, "paint", cx, (c0 + c1) * 0.5, cz + cr - 0.01, POD_Z - hh + 0.01, 0.024, 6, "brass")
     z0, z1 = cz - cr - 0.012, POD_Z - hh + 0.02
     for sy in STRAPS:
-        m.box("paint", (2 * cr + 0.03, 0.026, z1 - z0), loc=(cx, sy, (z0 + z1) / 2), color="oxide")
+        m.box("paint", (2 * cr + 0.032, 0.028, z1 - z0), loc=(cx, sy, (z0 + z1) / 2), color="oxide")
+        m.box("paint", (0.022, 0.034, 0.036), loc=(cx + side * (cr + 0.014), sy, cz), color="charcoal")
     fx = x + side * FUSE_CAP[0]
-    cylinder_z(m, "paint", fx, FUSE_CAP[1], POD_Z + hh - 0.01, POD_Z + hh + 0.035, 0.038, 8, "charcoal")
-    cylinder_z(m, "class_accent", fx, FUSE_CAP[1], POD_Z + hh + 0.035, POD_Z + hh + 0.075, 0.03, 8)
+    cylinder_z(m, "paint", fx, FUSE_CAP[1], POD_Z + hh - 0.01, POD_Z + hh + 0.030, 0.046, 6, "charcoal")
+    cylinder_z(m, "paint", fx, FUSE_CAP[1], POD_Z + hh + 0.028, POD_Z + hh + 0.040, 0.038, 6, "brass")
+    cylinder_z(m, "class_accent", fx, FUSE_CAP[1], POD_Z + hh + 0.038, POD_Z + hh + 0.076, 0.029, 6)
     ty, tz, tr = TRUNNION
     inner = x - side * hw
     lug_top = POD_Z - hh + 0.03
-    m.box("paint", (0.07, 0.12, lug_top - tz + tr), loc=(inner + side * 0.025, ty, (lug_top + tz - tr) / 2), color="petrol")
-    m.rod("paint", Vector((inner + side * 0.05, ty, tz)), Vector((inner - side * 0.05, ty, tz)), tr, 8, color="charcoal")
+    m.box("paint", (0.074, 0.124, lug_top - tz + tr), loc=(inner + side * 0.025, ty, (lug_top + tz - tr) / 2), color="petrol")
+    m.rod("paint", Vector((inner + side * 0.056, ty, tz)), Vector((inner - side * 0.052, ty, tz)), tr, 8, color="charcoal")
 
 
 def mortar_part():
@@ -202,20 +230,58 @@ def mortar_part():
     return m
 
 
-def ring_kit():
-    """Kest's weapon ring parts in ring space (the ring sits at the Pod origin): the trunnion yokes
-    clamped on the band under the pods, and the four satchels."""
-    r = Part("RingKit")
-    mid = (sb.RING_BAND[0] + sb.RING_BAND[1]) / 2
+def kest_ring():
+    """Kest's 24-segment weapon ring: worn bone band, riveted equatorial splice plates, rubber
+    clamps and collar with closed studs, beveled trunnion yokes, and the four buckled satchels."""
+    r = Part("WeaponRing")
+    b_in, b_out, b_h, b_z = sb.RING_BAND
+    r.ring("paint", b_in, b_out, b_h, RING_SEGS, loc=(0, 0, b_z), color="bone")
+    for k in range(10):
+        a = (k + 0.5) * math.tau / 10
+        r.box("rubber", (0.06, b_out - b_in + 0.012, b_h + 0.012), loc=((b_in + b_out) / 2 * math.cos(a),
+              (b_in + b_out) / 2 * math.sin(a), b_z), rot=(0, 0, a + math.pi / 2))
+    c_in, c_out, c_h, c_z = sb.RING_COLLAR
+    r.ring("rubber", c_in, c_out, c_h, 20, loc=(0, 0, c_z))
+    for k in range(12):
+        a = k * math.tau / 12 + 0.13
+        n = Vector((math.cos(a), math.sin(a), 0))
+        sb._stud(r, n * (c_out + 0.002) + Vector((0, 0, c_z)), n, 0.012, 0.006, "rubber")
+    # Riveted equatorial splice straps on the bone band (kept well clear of satchels and yokes).
+    for deg in (0.0, 45.0, 135.0, 315.0):
+        a = math.radians(deg)
+        out = Vector((math.sin(a), math.cos(a), 0))
+        tang = Vector((math.cos(a), -math.sin(a), 0))
+        r.box("paint", (0.048, 0.014, b_h + 0.014),
+              loc=out * (b_out + 0.001) + Vector((0, 0, b_z)), rot=(0, 0, -a), color="charcoal")
+        for dz in (-0.022, 0.022):
+            sb._stud(r, out * (b_out + 0.0085) + tang * 0.0 + Vector((0, 0, b_z + dz)), out, 0.009, 0.005, "paint", "bone")
+    mid = (b_in + b_out) / 2
     ty, tz, _ = TRUNNION
     for side in (-1, 1):
         band_x = math.sqrt(mid * mid - ty * ty)
         pin = POD_X - HOUSING[2] - 0.05
-        r.box("paint", (0.06, 0.15, 0.13), loc=(side * band_x, ty, 0.0), color="charcoal")
-        r.beam("rubber", (side * band_x, ty, -0.03), (side * (pin + 0.01), ty, tz), 0.07, 0.10)
+        r.box("paint", (0.068, 0.156, 0.136), loc=(side * band_x, ty, 0.0), color="charcoal")
+        r.beam("rubber", (side * band_x, ty, -0.03), (side * (pin + 0.01), ty, tz), 0.072, 0.102)
+        # Flanged rubber cheek gusset bracing the trunnion arm.
+        r.beam("rubber", (side * band_x, ty - 0.05, -0.055), (side * (pin - 0.01), ty - 0.02, tz - 0.02), 0.034, 0.044)
     for clock, _ in SATCHELS:
         kp.satchel(r, clock)
+    sb._sharpen(r)
     return r
+
+
+def kest_gimbal():
+    """20-segment nested gimbal rings inside the cage, freeing triangles for hero mortar craft."""
+    outer = Part("Gyro")
+    outer.ring("rubber", sb.GIMBAL_OUTER[0], sb.GIMBAL_OUTER[1], sb.GIMBAL_DEPTH, 20, rot=(math.pi / 2, 0, 0))
+    sb._sharpen(outer)
+    inner = Part("GyroInner")
+    inner.ring("rubber", sb.GIMBAL_INNER[0], sb.GIMBAL_INNER[1], sb.GIMBAL_DEPTH, 20, rot=(math.pi / 2, 0, 0))
+    for side in (-1, 1):
+        inner.box("rubber", (0.05, sb.GIMBAL_DEPTH + 0.02, sb.GIMBAL_OUTER[1] - sb.GIMBAL_INNER[0]),
+                  loc=(0, 0, side * (sb.GIMBAL_INNER[0] + sb.GIMBAL_OUTER[1]) / 2))
+    sb._sharpen(inner)
+    return outer, inner
 
 
 def band_attributes(ring):
@@ -535,53 +601,79 @@ def closed_report(root):
     return ok
 
 
+def _smooth_hex_and_studs(root):
+    """Keeps 90-degree edges crisp while smoothing 60-degree hex cylinder walls and 4-face rivet
+    studs so six-sided collars and bolts share vertices cleanly on glTF export."""
+    for o in common.tree(root):
+        if o.type != "MESH" or o.name == "Pilot":
+            continue
+        bm = bmesh.new()
+        bm.from_mesh(o.data)
+        bm.normal_update()
+        for e in bm.edges:
+            if e.is_manifold and e.calc_face_angle() <= 1.15:
+                e.smooth = True
+        for group in islands(bm):
+            if len(group) == 4 and len({v for f in group for v in f.verts}) == 4 and all(len(f.verts) == 3 for f in group):
+                for f in group:
+                    f.smooth = True
+                    for e in f.edges:
+                        e.smooth = True
+        bm.to_mesh(o.data)
+        bm.free()
+
+
 def main():
     common.reset()
     common.preview_class("amber")
     roost = flag("--variant") == "roost"
     name = "KestRoost" if roost else "Kest"
-    shell = sb.hoberman(name, enamel="petrol", seat="petrol", pairs=1 if roost else 2, bank=BANK,
-                        pilot=pilot(), hub_sides=8 if roost else 6, cap_sides=8)
-    pod_obj, ring = shell["pod"], shell["ring"]
-    print("STRIP neutral weapon seat %d vertices" % strip_neutral_mount(ring))
-    print("STRIP lattice pins %d (the cutaway plating covers the lattice)" % strip_pins(shell["core"]))
-    merge_into(ring, ring_kit())
-    bands, gated = band_attributes(ring)
-    print("BANDS Kest ring band faces by index %s, %d faces gated to class IV" % (sorted(bands.items()), gated))
-    merge_into(pod_obj, brackets())
-    mortar = mortar_part().to_object(MORTAR_PIVOT, ring)
-    for side, tag in ((-1, "L"), (1, "R")):
-        common.empty("MortarMouth." + tag, (side * POD_X, MOUTH_Y, POD_Z), mortar)
-    vanes = []
-    for vname, side in (("VaneL", -1), ("VaneR", 1)):
-        hinge = common.empty(vname, kp.vane_hinge(side), pod_obj)
-        blade = kp.vane_part(vname + ".Blade", side)
-        blade.to_object(kp.vane_hinge(side), hinge)
-        vanes.append((hinge, side))
-    bpy.context.view_layer.update()
-    root = shell["root"]
-    reach = max(p.length for o in common.tree(pod_obj) if o.type == "MESH" and o.name != "Pilot"
-                and o.name != "WeaponRing" and o.name != "Mortar" for p in world_verts(o))
-    n_draws = draws(root)
-    print("REACH Kest Pod subtree outside the ring %.3f m, limit %.2f %s" % (reach, POD_REACH, "ok" if reach <= POD_REACH else "OUT"))
-    print("DRAWS %s %d surfaces (Core 3, Pod 3, Gyro 1, GyroInner 1, WeaponRing 2, Mortar 2, VaneL.Blade 1, "
-          "VaneR.Blade 1, Pilot 1)" % (name, n_draws))
-    vane_ok = vane_report(pod_obj, vanes)
-    mortar_ok = mortar_report(ring, mortar, vanes)
-    closed = closed_report(root)
-    verts = sum(len(o.data.vertices) for o in common.tree(root) if o.type == "MESH")
-    print("MORTAR tris %d" % common.tris(mortar))
-    out = common.args()["out"] or os.path.join(common.MODELS, "world_one",
-                                               "shell_kest_roost.glb" if roost else "shell_kest.glb")
-    band = (3000, 11000) if roost else SHELL_BAND
-    sb.finish(name, root, shell["core"], shell["pilot"], shell_band=band, pod_obj=pod_obj, out=out)
-    stable_pilot_normals(out)
-    exported = glb_vertices(out)
-    print("VERTS %s %d exported (Blender %d), cap %d %s" % (name, exported, verts, VERT_CAP, "ok" if exported <= VERT_CAP else "OUT"))
-    bands_ok = sorted(bands) == [1, 2, 3, 4] and gated > 0
-    if reach > POD_REACH or not vane_ok or not mortar_ok or n_draws != DRAWS or not bands_ok or not closed \
-            or exported > VERT_CAP:
-        raise SystemExit("Kest machinery checks failed")
+    saved = (sb.weapon_ring, sb.gimbal)
+    sb.weapon_ring, sb.gimbal = kest_ring, kest_gimbal
+    try:
+        shell = sb.hoberman(name, enamel="petrol", seat="petrol", pairs=1 if roost else 2, bank=BANK,
+                            pilot=pilot(), hub_sides=8 if roost else 6, cap_sides=6)
+        pod_obj, ring = shell["pod"], shell["ring"]
+        print("STRIP lattice pins %d (the cutaway plating covers the lattice)" % strip_pins(shell["core"]))
+        bands, gated = band_attributes(ring)
+        print("BANDS Kest ring band faces by index %s, %d faces gated to class IV" % (sorted(bands.items()), gated))
+        merge_into(pod_obj, brackets())
+        mortar = mortar_part().to_object(MORTAR_PIVOT, ring)
+        for side, tag in ((-1, "L"), (1, "R")):
+            common.empty("MortarMouth." + tag, (side * POD_X, MOUTH_Y, POD_Z), mortar)
+        vanes = []
+        for vname, side in (("VaneL", -1), ("VaneR", 1)):
+            hinge = common.empty(vname, kp.vane_hinge(side), pod_obj)
+            blade = kp.vane_part(vname + ".Blade", side)
+            blade.to_object(kp.vane_hinge(side), hinge)
+            vanes.append((hinge, side))
+        _smooth_hex_and_studs(shell["root"])
+        bpy.context.view_layer.update()
+        root = shell["root"]
+        reach = max(p.length for o in common.tree(pod_obj) if o.type == "MESH" and o.name != "Pilot"
+                    and o.name != "WeaponRing" and o.name != "Mortar" for p in world_verts(o))
+        n_draws = draws(root)
+        print("REACH Kest Pod subtree outside the ring %.3f m, limit %.2f %s" % (reach, POD_REACH, "ok" if reach <= POD_REACH else "OUT"))
+        print("DRAWS %s %d surfaces (Core 3, Pod 3, Gyro 1, GyroInner 1, WeaponRing 2, Mortar 2, VaneL.Blade 1, "
+              "VaneR.Blade 1, Pilot 1)" % (name, n_draws))
+        vane_ok = vane_report(pod_obj, vanes)
+        mortar_ok = mortar_report(ring, mortar, vanes)
+        closed = closed_report(root)
+        verts = sum(len(o.data.vertices) for o in common.tree(root) if o.type == "MESH")
+        print("MORTAR tris %d" % common.tris(mortar))
+        out = common.args()["out"] or os.path.join(common.MODELS, "world_one",
+                                                   "shell_kest_roost.glb" if roost else "shell_kest.glb")
+        band = (3000, 11000) if roost else SHELL_BAND
+        sb.finish(name, root, shell["core"], shell["pilot"], shell_band=band, pod_obj=pod_obj, out=out)
+        stable_pilot_normals(out)
+        exported = glb_vertices(out)
+        print("VERTS %s %d exported (Blender %d), cap %d %s" % (name, exported, verts, VERT_CAP, "ok" if exported <= VERT_CAP else "OUT"))
+        bands_ok = sorted(bands) == [1, 2, 3, 4] and gated > 0
+        if reach > POD_REACH or not vane_ok or not mortar_ok or n_draws != DRAWS or not bands_ok or not closed \
+                or exported > VERT_CAP:
+            raise SystemExit("Kest machinery checks failed")
+    finally:
+        sb.weapon_ring, sb.gimbal = saved
 
 
 def glb_vertices(path):

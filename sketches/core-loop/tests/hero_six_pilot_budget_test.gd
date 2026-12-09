@@ -31,21 +31,20 @@ const SHELL_CAP := 6500
 # Shells in play over SHELL_CAP, held at their 22 Nov 2026 count until a trim unit brings them
 # under it (phase 2 of the wave 46 plan). Keys are shell files, so variants share the table.
 const OVER_CAP := {
-	"res://assets/models/world_one/shell_tarn.glb": 7498,
-	"res://assets/models/world_one/shell_cannon.glb": 7738,
+	"res://assets/models/world_one/shell_tarn.glb": 6960,
+	"res://assets/models/world_one/shell_cannon.glb": 7508,
 	"res://assets/models/world_one/shell_rivet_calibrated.glb": 6748,
-	"res://assets/models/world_one/shell_tally_abacus.glb": 6744,
-	"res://assets/models/world_one/shell_tarn_redjaw_teeth.glb": 7690,
-	"res://assets/models/world_one/shell_cannon_choir.glb": 7742,
+	"res://assets/models/world_one/shell_tarn_redjaw_teeth.glb": 7216,
+	"res://assets/models/world_one/shell_cannon_choir.glb": 7552,
 }
-# Class V in play (shell without its placeholder + pilot model + c2 to c5), measured 22 Nov 2026.
+# Class V in play (shell without its placeholder + pilot model + c2 to c5).
 const CLASS_V := {
 	"runner_gunner": {"tris": 18700, "draws": 22},
 	"pylon_engineer": {"tris": 16176, "draws": 25},
-	"demolitions_caster": {"tris": 18554, "draws": 24},
-	"tarn": {"tris": 19430, "draws": 28},
-	"tally": {"tris": 18085, "draws": 20},
-	"remembered_cannon": {"tris": 14018, "draws": 21},
+	"demolitions_caster": {"tris": 18298, "draws": 24},
+	"tarn": {"tris": 19252, "draws": 28},
+	"tally": {"tris": 17905, "draws": 20},
+	"remembered_cannon": {"tris": 13852, "draws": 21},
 }
 const EXPECTED_CHECKS := 45
 

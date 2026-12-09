@@ -49,12 +49,20 @@ def vane_part(name, side):
         outline = [(s0, SLAT_W[0]), (s0 + SLAT_SPAN, SLAT_W[0]),
                    (s0 + SLAT_SPAN + SLAT_SWEEP, SLAT_W[1]), (s0 + SLAT_SWEEP, SLAT_W[1])]
         corners = [h + span * s + across * w for s, w in outline]
-        lo = [p.bm.verts.new(c - y * VANE_DEPTH / 2) for c in corners]
-        hi = [p.bm.verts.new(c + y * VANE_DEPTH / 2) for c in corners]
+        # Tapered louver blade: crisp chamfered outer cap for specular highlight read.
+        mid_s = sum(s for s, _ in outline) / 4.0
+        mid_w = sum(w for _, w in outline) / 4.0
+        inset = [
+            h + span * (s + (mid_s - s) * 0.12) + across * (w + (mid_w - w) * 0.08)
+            for s, w in outline
+        ]
+        lo = [p.bm.verts.new(c - y * (VANE_DEPTH / 2)) for c in corners]
+        hi = [p.bm.verts.new(c + y * (VANE_DEPTH / 2)) for c in inset]
         faces = [p.bm.faces.new(list(reversed(lo))), p.bm.faces.new(hi)]
         faces += [p.bm.faces.new((lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i])) for i in range(4)]
         bmesh.ops.recalc_face_normals(p.bm, faces=faces)
         p.paint(faces, "paint", color)
+
         def at(w, ds):
             s = s0 + SLAT_SPAN / 2 + SLAT_SWEEP * (w - SLAT_W[0]) / (SLAT_W[1] - SLAT_W[0]) + ds
             return h + span * s + across * w
@@ -66,9 +74,12 @@ def vane_part(name, side):
                 quad.reverse()
             rim = [p.bm.verts.new(v) for v in quad]
             tip = p.bm.verts.new(sum(quad, Vector()) / 4 - y * face_y * SLIT_DEPTH)
-            slit = [p.bm.faces.new(rim)] + [p.bm.faces.new((rim[(k + 1) % 4], rim[k], tip)) for k in range(4)]
+            slit = [p.bm.faces.new(rim)] + [p.bm.faces.new((rim[(i + 1) % 4], rim[i], tip)) for i in range(4)]
             p.paint(slit, "paint", "charcoal")
-    p.rod("paint", h - y * 0.07, h + y * 0.07, 0.028, 6, color="charcoal")
+    # Stepped riveted hinge barrel with twin end collars.
+    p.rod("paint", h - y * 0.072, h + y * 0.072, 0.026, 6, color="charcoal")
+    for sy in (-0.048, 0.048):
+        p.rod("paint", h + y * (sy - 0.014), h + y * (sy + 0.014), 0.033, 6, color="bone")
     return p
 
 
@@ -203,37 +214,78 @@ def classify():
     return by_class, excluded
 
 
-def _panel(p, tri):
-    outer = [p.bm.verts.new(v * PANEL_OUT) for v in tri]
-    inner = [p.bm.verts.new(v * PANEL_IN) for v in tri]
+def _closed_plug(p, quad, normal, depth, color):
+    """Watertight flush plate detail: polygon on the face closed to a buried apex behind it."""
+    n = Vector(normal).normalized()
+    pts = [Vector(q) for q in quad]
+    if (pts[1] - pts[0]).cross(pts[2] - pts[0]).dot(n) < 0:
+        pts.reverse()
+    rim = [p.bm.verts.new(q) for q in pts]
+    tip = p.bm.verts.new(sum(pts, Vector()) / len(pts) - n * depth)
+    k = len(rim)
+    faces = [p.bm.faces.new(rim)] + [p.bm.faces.new((rim[(i + 1) % k], rim[i], tip)) for i in range(k)]
+    return p.paint(faces, "paint", color)
+
+
+def _panel(p, tri, heft_class=2):
+    """Escalating watertight beveled triangular armor plate (c2..c5) with closed corner rivets
+    and class-stepped reinforcement ribs."""
     n = sum(tri, Vector()).normalized()
-    if (outer[1].co - outer[0].co).cross(outer[2].co - outer[0].co).dot(n) < 0:
-        outer.reverse()
-        inner.reverse()
-    faces = [p.bm.faces.new(outer), p.bm.faces.new(list(reversed(inner)))]
-    faces += [p.bm.faces.new((inner[i], inner[(i + 1) % 3], outer[(i + 1) % 3], outer[i])) for i in range(3)]
-    p.paint(faces, "paint", "bone")
-    c = sum((v.co for v in outer), Vector()) / 3
-    for v in outer:
-        at = c + (v.co - c) * 0.45
+    pts = list(tri)
+    if (pts[1] - pts[0]).cross(pts[2] - pts[0]).dot(n) < 0:
+        pts.reverse()
+    c_dir = sum(pts, Vector()).normalized()
+    bevel_dirs = [(c_dir + (v - c_dir) * 0.82).normalized() for v in pts]
+    top = [p.bm.verts.new(v * PANEL_OUT) for v in bevel_dirs]
+    inner = [p.bm.verts.new(v * PANEL_IN) for v in pts]
+    base_color = "bone" if heft_class in (2, 3) else ("petrol" if heft_class == 4 else "bone")
+    edge_color = "petrol" if heft_class == 5 else ("charcoal" if heft_class >= 3 else "bone")
+    top_f = [p.bm.faces.new(top)]
+    bevel_f = [p.bm.faces.new((inner[i], inner[(i + 1) % 3], top[(i + 1) % 3], top[i])) for i in range(3)]
+    back_f = [p.bm.faces.new(list(reversed(inner)))]
+    p.paint(top_f, "paint", base_color)
+    p.paint(bevel_f, "paint", edge_color)
+    p.paint(back_f, "paint", "charcoal")
+    # Escalating watertight recessed/raised corner rivet bosses (c2: 1 center, c3: 2, c4..c5: 3).
+    c = sum((v.co for v in top), Vector()) / 3
+    rivet_pts = [c] if heft_class == 2 else [c + (v.co - c) * 0.54 for v in top[:(2 if heft_class == 3 else 3)]]
+    for at in rivet_pts:
         nn = at.normalized()
-        e1 = (v.co - c).normalized()
-        e2 = nn.cross(e1)
-        lift = nn * 0.002
-        quad = [at + lift + (e1 * sx + e2 * sy) * HOLE for sx, sy in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
-        p.paint([p.bm.faces.new([p.bm.verts.new(q) for q in quad])], "paint", "charcoal")
+        sb._stud(p, at - nn * 0.001, nn, HOLE * 0.85, 0.003, "paint", "charcoal")
+    # Escalating armor rib strap on c4..c5 (staying strictly inside PANEL_OUT + 0.002).
+    if heft_class >= 4:
+        m0 = (top[0].co + top[1].co) * 0.5
+        m1 = (top[0].co + top[2].co) * 0.5
+        rib_u = (m1 - m0).normalized()
+        rib_n = ((m0 + m1) * 0.5).normalized()
+        rib_v = rib_n.cross(rib_u).normalized()
+        mid = (m0 + m1) * 0.5 + rib_n * 0.0016
+        half_l = (m1 - m0).length * 0.44
+        half_w = 0.022 if heft_class == 4 else 0.028
+        rib_quad = [
+            mid - rib_u * half_l - rib_v * half_w,
+            mid + rib_u * half_l - rib_v * half_w,
+            mid + rib_u * half_l + rib_v * half_w,
+            mid - rib_u * half_l + rib_v * half_w,
+        ]
+        _closed_plug(p, rib_quad, rib_n, 0.012, "oxide")
 
 
 def satchel(p, clock_deg, radius=1.14, z=-0.025):
-    """One canvas satchel strapped flat to the ring row: oxide body, petrol flap, a horizontal
-    ochre band (the band the volley count lights; shell_kest.band_attributes indexes it)."""
+    """One canvas satchel strapped flat to the ring row: beveled oxide body, stepped petrol flap
+    with buckle studs, and a horizontal ochre band (indexed in UV2 by shell_kest.band_attributes)."""
     a = math.radians(clock_deg)
     out = Vector((math.sin(a), math.cos(a), 0))
+    tang = Vector((math.cos(a), -math.sin(a), 0))
     yaw = -a
     loc = out * radius + Vector((0, 0, z))
-    body = p.box("paint", (0.22, 0.11, 0.13), loc=loc, rot=(0, 0, yaw), color="oxide")
-    flap = p.box("paint", (0.226, 0.03, 0.05), loc=loc + out * 0.05 + Vector((0, 0, 0.045)), rot=(0, 0, yaw), color="petrol")
-    p.box("paint", (0.228, 0.118, 0.03), loc=loc + Vector((0, 0, -0.025)), rot=(0, 0, yaw), color=BAND_COLOR)
+    body = p.box("paint", (0.214, 0.106, 0.124), loc=loc, rot=(0, 0, yaw), color="oxide")
+    # Stepped petrol top flap with twin charcoal buckle clasps.
+    flap = p.box("paint", (0.224, 0.114, 0.044), loc=loc + out * 0.008 + Vector((0, 0, 0.044)), rot=(0, 0, yaw), color="petrol")
+    for sx in (-0.068, 0.068):
+        flap += sb._stud(p, loc + out * 0.064 + tang * sx + Vector((0, 0, 0.036)), out, 0.016, 0.010, "paint", "charcoal")
+    # Horizontal ochre charge band (stays cleanly inside y in [-0.125, +0.055]).
+    p.box("paint", (0.228, 0.118, 0.030), loc=loc + Vector((0, 0, -0.025)), rot=(0, 0, yaw), color=BAND_COLOR)
     return body + flap
 
 
@@ -241,35 +293,28 @@ def layer(n, by_class):
     root = common.empty("ShellKestC%d" % n)
     pod = Part("Pod")
     for tri in by_class[n]:
-        _panel(pod, tri)
+        _panel(pod, tri, n)
     sb._sharpen(pod)
     if n == 3:
         core = Part("Core")
         hubs, _, _ = sb.lattice_layout()
         skipped = []
-        r_in, r_out, lo, hi = CAP_RIM
+        _, r_out, lo, hi = CAP_RIM
+        r_top = r_out - 0.008
+        sides = 6
         for d in hubs:
             e1, e2 = sb._frame(d)
-            ring = [math.cos(k * math.tau / 8) * e1 + math.sin(k * math.tau / 8) * e2 for k in range(8)]
+            ring = [math.cos(k * math.tau / sides) * e1 + math.sin(k * math.tau / sides) * e2 for k in range(sides)]
             if hides_pilot([d * z + r_out * q for q in ring for z in (lo, hi)]):
                 skipped.append(d)
                 continue
-            top_in = [core.bm.verts.new(d * hi + r_in * q) for q in ring]
-            top_out = [core.bm.verts.new(d * hi + r_out * q) for q in ring]
-            low_out = [core.bm.verts.new(d * lo + r_out * q) for q in ring]
-            faces = []
-            for k in range(8):
-                j = (k + 1) % 8
-                top = core.bm.faces.new((top_in[k], top_out[k], top_out[j], top_in[j]))
-                wall = core.bm.faces.new((top_out[k], low_out[k], low_out[j], top_out[j]))
-                top.normal_update()
-                wall.normal_update()
-                if top.normal.dot(d) < 0:
-                    top.normal_flip()
-                mid = (top_out[k].co + low_out[j].co) / 2
-                if wall.normal.dot(mid - d * mid.dot(d)) < 0:
-                    wall.normal_flip()
-                faces += [top, wall]
+            top = [core.bm.verts.new(d * hi + r_top * q) for q in ring]
+            bot = [core.bm.verts.new(d * lo + r_out * q) for q in ring]
+            # Closed watertight chamfered hexagonal tread cap (20 tris per hub, 0 open edges).
+            faces = [core.bm.faces.new(top), core.bm.faces.new(list(reversed(bot)))]
+            faces += [core.bm.faces.new((bot[k], bot[(k + 1) % sides], top[(k + 1) % sides], top[k]))
+                      for k in range(sides)]
+            bmesh.ops.recalc_face_normals(core.bm, faces=faces)
             core.paint(faces, "rubber")
         print("RIMS Kest c3 %d of %d hubs get a rim; %d stay bare in front of the pilot (C6)"
               % (len(hubs) - len(skipped), len(hubs), len(skipped)))

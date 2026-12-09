@@ -789,6 +789,11 @@
   },
   "files": [
     {
+      "path": "companion_skins/companion_skin_till_bell.glb",
+      "bytes": 9724,
+      "sha256": "069c3ef67bafb4cfe173ef43d4e154160ba99257bad2de4b3e1f8322a9e8fe46"
+    },
+    {
       "path": "decals/decal_curtain_call.tres",
       "bytes": 270,
       "sha256": "cc5b87c3e187d8bcb5fc2bafd92275c8f0728eaabf1b21913f58aec55ada7e5b"
@@ -889,6 +894,21 @@
       "sha256": "152646f01133db66544cd5b2e73a5ffd620bf1f3dac506f9c1be58ab4155e549"
     },
     {
+      "path": "outfits/outfit_rivet_hood.glb",
+      "bytes": 17596,
+      "sha256": "620a3614987e9c12e28a23ab3507c37804a1952aae280514ecd7eb9c23b0a624"
+    },
+    {
+      "path": "outfits/outfit_tally_eyeshade.glb",
+      "bytes": 31928,
+      "sha256": "b49e6da8fbcfce10bbf5a25f3eae5f395fff148133a83b1f01be63abf295f757"
+    },
+    {
+      "path": "outfits/outfit_tarn_steady_cap.glb",
+      "bytes": 11996,
+      "sha256": "c9f489303fb0d65fcb1f76b79474abaa0b47e9493d785156d951daab8e2629e2"
+    },
+    {
       "path": "paints/companion_paint_dusk.tres",
       "bytes": 198,
       "sha256": "6e0af75a6752afaa7f9816a37b227bd61a2529ccf6667ae42a28c600e2787859"
@@ -920,8 +940,8 @@
     },
     {
       "path": "textures/decal_atlas.png",
-      "bytes": 19657,
-      "sha256": "229813513cc87206dec9be1798a06bc23d305356d1ca4707435ded2c4a5550bc"
+      "bytes": 32473,
+      "sha256": "3fa1d25199bcd1f9f724c16fbd881a6fc37a1853bb54b59af35bd810086bfd62"
     },
     {
       "path": "textures/trail_atlas.png",
@@ -931,67 +951,67 @@
     {
       "path": "trails/trail_any_downbeat.glb",
       "bytes": 18376,
-      "sha256": "67ffc122a215a09ab3006bba61194cbbbb8827db9c449e3bcddc099920aace21"
+      "sha256": "465bd7fd538d25fc4a6caa114f3c36e6d76666ddb388278231513c06312be8e9"
     },
     {
       "path": "trails/trail_cannon_recital.glb",
       "bytes": 18672,
-      "sha256": "b90d4c5a95b6a509e20e27c7ff9406f9dba596888a827cb460afaf499a013053"
+      "sha256": "9d01a6aa17028919991f33cb9afbdd988c6d1c1bbe24220476c8db02a1bbad0c"
     },
     {
       "path": "trails/trail_forge_chips.glb",
       "bytes": 18608,
-      "sha256": "56a4558e8d6baf3dfbf3ddfeb277e45c7bbb7d4177bcd2ad0c12f043ba055737"
+      "sha256": "45e0cd0663d65db422eaf6e25f9589d06f7ad8d862578b6fcbf9acdc40ecd6cb"
     },
     {
       "path": "trails/trail_ink_stitch.glb",
       "bytes": 18284,
-      "sha256": "b61a4600202dfe82a5c9c2eaf5643bb1d2118f63e6fb8de46b8c52d4b4b24487"
+      "sha256": "0b6f2d0b620758fdcd3f90e286d2667a712fef9e141f8db4242573adc0448019"
     },
     {
       "path": "trails/trail_kest_fuse_smoke.glb",
       "bytes": 18576,
-      "sha256": "cb96aa143acf4e704b99ba643374cb0d22fa4a9f2dcf62a0c0449ea79d09d45d"
+      "sha256": "6a4e092c8cd0330051a08eb36333e31eec8ed347867434d69f185cef98efa93f"
     },
     {
       "path": "trails/trail_moth_tuft.glb",
       "bytes": 18580,
-      "sha256": "8c2acc9b2d5aef5ecf69ff01166ab1de2dc984b92539c1f43005787a2c251ed0"
+      "sha256": "568f86b2ca18e340b9962ff17dc8641d0fd96745b365aa33b8ca72c7433171cd"
     },
     {
       "path": "trails/trail_plum_curl.glb",
       "bytes": 19008,
-      "sha256": "de6571f99c656278f5ec514945825ff18be465a10820ea312af21181fb3f8d78"
+      "sha256": "0042ab1d2d56a0ce5c84c3fa5c13f96c1a939f0c5823049c16d18d3bd560da58"
     },
     {
       "path": "trails/trail_rivet_swarf.glb",
       "bytes": 18800,
-      "sha256": "a6a8974863240d1a09ca495a54b42ef6d6cc6195c43d58ba1bb7fcc05215d30d"
+      "sha256": "2d9f8d4e8f28e1938e9294c2bd8f7a803c20323b0709abc5d242250b77dc2c83"
     },
     {
       "path": "trails/trail_rose_wash.glb",
       "bytes": 18480,
-      "sha256": "d37032321065dfc75c833f9d658eb8ffa0dabd70c5e45cc5a96ca7a30ce88637"
+      "sha256": "f005b0b727418003eb9e254b321420249a5c16ef8ff4cd5e6766c9bf848b4ee2"
     },
     {
       "path": "trails/trail_sable_cable.glb",
       "bytes": 18476,
-      "sha256": "7fef90b9624db4ee1984865a2797badac3deef65a4baf1e3005b3bb4486fa4e5"
+      "sha256": "b671074747271f86aa31c08aa3d3b40e491e45b5b91845d561ca8c4cc7ac65b5"
     },
     {
       "path": "trails/trail_salt_skip.glb",
       "bytes": 18484,
-      "sha256": "7237102c3b7e7197fc0619317ac292bbf1e0eaaa43873f3b27a35498fd430860"
+      "sha256": "d7aacd29eba575ce31526f9b61acf74d2dac98be4a1709499195dc12455b513a"
     },
     {
       "path": "trails/trail_tally_punch_tape.glb",
       "bytes": 18476,
-      "sha256": "9830f2223364a42400d90b7e7dc0730f68d6305a9149badaff2cbaed6950323c"
+      "sha256": "2a1176732c4a9cede1b8dc2dc56c2d954c7463fc30601aa995adad211ed7763b"
     },
     {
       "path": "trails/trail_tarn_claw_marks.glb",
       "bytes": 18568,
-      "sha256": "f733ff5ca0a042bf9f92d2ff54c3c8b9f945522801de37d54d92cb80b01fc902"
+      "sha256": "1626cb4bdc953f1740f034e97f8483fe9f26ef3179e0a6847787a79e9a8b24dc"
     }
   ]
 }

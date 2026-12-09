@@ -17,6 +17,8 @@ def satchel(p, loc, yaw, canvas):
     m = common.mtx(loc, (0, 0, yaw))
     p.box("paint", (0.3, 0.2, 0.26), loc=m @ Vector((0, 0, 0)), rot=(0, 0, yaw), color=canvas)
     p.box("paint", (0.31, 0.12, 0.08), loc=m @ Vector((0, 0.05, 0.12)), rot=(0.3, 0, yaw), color="petrol")
+    for sx in (-0.09, 0.09):
+        p.box("bare_metal", (0.028, 0.024, 0.042), loc=m @ Vector((sx, 0.108, 0.08)), rot=(0, 0, yaw))
     for dz in (-0.07, 0.03):
         p.box("class_accent", (0.32, 0.22, 0.045), loc=m @ Vector((0, 0, dz)), rot=(0, 0, yaw))
     for dx in (-0.07, 0.07):
@@ -35,10 +37,12 @@ def pod():
     satchel(p, (-0.74, 0.3, 0.62), -math.pi / 2 - 0.3, "oxide")
     base = Vector((-0.6, -0.42, 0.78))
     mouth = Vector((-0.66, -0.26, 1.2))
-    p.rod("paint", base, mouth, 0.09, 10, color="oxide")
-    p.rod("bare_metal", base - (mouth - base) * 0.12, base + (mouth - base) * 0.12, 0.11, 10)
-    p.ring("class_accent", 0.065, 0.115, 0.05, 10, loc=mouth,
-           rot=(Vector((0, 0, 1)).rotation_difference((mouth - base).normalized())).to_euler())
+    axis = (mouth - base).normalized()
+    p.rod("paint", base, mouth, 0.09, 10, color="oxide", r2=0.115)
+    p.rod("bare_metal", base - axis * 0.05, base + axis * 0.06, 0.118, 10)
+    p.rod("bare_metal", base.lerp(mouth, 0.52) - axis * 0.025, base.lerp(mouth, 0.52) + axis * 0.025, 0.112, 10)
+    p.ring("class_accent", 0.065, 0.122, 0.05, 10, loc=mouth,
+           rot=(Vector((0, 0, 1)).rotation_difference(axis)).to_euler())
     for side in (-1, 1):
         p.box("paint", (0.03, 0.26, 0.22), loc=base + Vector((side * 0.13, 0.02, 0.02)), color="petrol")
         p.rod("bare_metal", base + Vector((side * 0.13, -0.12, -0.06)), base + Vector((side * 0.13, -0.02, 0.2)),
