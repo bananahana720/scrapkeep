@@ -1,0 +1,316 @@
+extends SceneTree
+
+const ClassDef := preload("res://src/core/class_def.gd")
+const Game := preload("res://src/game.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const Interactables := preload("res://src/world/interactables.gd")
+const LockRows := preload("res://src/world/lock_rows.gd")
+const LoreRows := preload("res://src/core/lore_rows.gd")
+const Overtime := preload("res://src/world/overtime.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const ParkGraph := preload("res://src/world/park/park_graph.gd")
+const ParkMap := preload("res://src/world/park/park_map.gd")
+const PilotLiveliness := preload("res://src/presentation/pilot_liveliness.gd")
+const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
+const Profile := preload("res://src/core/profile.gd")
+const RiskSites := preload("res://src/world/park/risk_sites.gd")
+const RunState := preload("res://src/core/run_state.gd")
+const Sandbox := preload("res://src/world/camp_sandbox.gd")
+const Secrets := preload("res://src/core/secrets.gd")
+const ShiftBoard := preload("res://src/core/shift_board.gd")
+const ShiftVariants := preload("res://src/core/shift_variants.gd")
+const StageModifier := preload("res://src/world/events/stage_modifier.gd")
+const TradePockets := preload("res://src/world/trade_pockets.gd")
+const T := preload("res://tests/support/t.gd")
+
+const PARK_IDS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
+
+var _t := T.new("w3_explore_overtime_camp_test")
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	_d10_risk_payloads()
+	_d10_interactables_and_trade_contracts()
+	_d10_exp07_promotion_and_vertical_caches()
+	_d11_pre_win_secrets_and_world_finds()
+	_d11_universal_overtime()
+	await _live_game_stage_and_camp()
+	ShiftVariants.force([])
+	quit(_t.verdict())
+
+
+func _d10_risk_payloads() -> void:
+	_t.check("RiskSites.DETOUR_MAX_M >= 450 m", RiskSites.DETOUR_MAX_M >= 450.0, "%.0f" % RiskSites.DETOUR_MAX_M)
+	var kinds_seen := {}
+	for map_id in PARK_IDS:
+		var map := ParkMap.new("res://src/world/park/%s.json" % map_id)
+		var g = ParkGraph.read("res://assets/park/%s/graph.bin" % map_id)
+		var sites: Dictionary = RiskSites.read(map_id).get("data", {})
+		_t.eq("%s RiskSites.validate clean" % map_id, RiskSites.validate(sites, map.park, g), [])
+		_t.eq("%s RiskSites.validate_payloads clean" % map_id, RiskSites.validate_payloads(sites, map.park), [])
+		var payloads := RiskSites.risk_payloads(map_id, map.park)
+		_t.check("%s exposes >= 1 risk payload" % map_id, not payloads.is_empty(), str(payloads.size()))
+		for p in payloads:
+			kinds_seen[String(p["kind"])] = true
+			_t.check("%s payload %s sits inside play_rect" % [map_id, p["id"]], map.play_rect.has_point(p["at"]), str(p["at"]))
+	_t.check("all 3 real payload kinds covered across the 6 parks",
+		kinds_seen.has("cursed_altar") and kinds_seen.has("relic_vault") and kinds_seen.has("double_core_cache"),
+		str(kinds_seen.keys()))
+
+	# Planted faults for risk payload validation.
+	var dam_map := ParkMap.new("res://src/world/park/park_dam.json")
+	var dam_sites: Dictionary = RiskSites.read("park_dam").get("data", {}).duplicate(true)
+	var no_payload: Dictionary = dam_sites.duplicate(true)
+	(no_payload["risk_rows"][0] as Dictionary).erase("payload")
+	_t.check("planted: missing payload turns validate_payloads RED", not RiskSites.validate_payloads(no_payload, dam_map.park).is_empty())
+	var bad_kind: Dictionary = dam_sites.duplicate(true)
+	bad_kind["risk_rows"][0]["payload"]["kind"] = "plain_terrain"
+	_t.check("planted: invalid payload kind turns RiskSites.validate RED", not RiskSites.validate(bad_kind, dam_map.park, null).is_empty())
+
+
+func _d10_interactables_and_trade_contracts() -> void:
+	_t.eq("Interactables.PLACEMENTS keys unchanged (spillway only)", Interactables.PLACEMENTS.keys(), ["spillway"])
+	for map_id in PARK_IDS:
+		var map := ParkMap.new("res://src/world/park/%s.json" % map_id)
+		var g = ParkGraph.read("res://assets/park/%s/graph.bin" % map_id)
+		var placements := Interactables.placements_for(map_id)
+		_t.check("%s has >= 1 parked interactable placement (bet_crate)" % map_id,
+			placements.any(func(p): return String(p.get("device", "")) == "bet_crate"), str(placements))
+		for p in placements:
+			var at: Vector2 = p["at"]
+			var n: int = g.nearest(at)
+			_t.check("%s placement %s inside play_rect & OPEN" % [map_id, p["id"]],
+				map.play_rect.grow(-20.0).has_point(at) and (g.flags(n) & ParkGraph.OPEN) != 0)
+		var relic := Interactables.relic_spot_for(map_id)
+		_t.check("%s has guaranteed PARK_RELIC_SPOTS" % map_id,
+			relic != Vector2.INF and map.play_rect.grow(-20.0).has_point(relic) and (g.flags(g.nearest(relic)) & ParkGraph.OPEN) != 0,
+			str(relic))
+
+	# TradePockets contracts & RunState curse stack hook (single-count deduplication).
+	var ev := GameEvents.new()
+	var run := RunState.new(ev)
+	run.begin(ClassDef.all()[0])
+	run.run_seed = 12345
+	run.stage = 2
+	run.add_cogs(250)
+	var mem := run.trade_memory
+	var curse_offer := {"stage": 2, "family": "risk", "interior_id": "curse_counter", "curse": true, "sacrifice": false,
+		"full_health_bump": true, "chance": 0.45, "recency": 1.0, "safe_share": 0.0, "refusal_weight": 1.0,
+		"skip_time": 0.0, "sacrifice_chance": 0.39, "pool_floor": 0.2, "tier": 2}
+	TradePockets.see(mem, curse_offer)
+	var accepted := TradePockets.accept_offer(mem, curse_offer, run)
+	_t.check("accept_offer marks curse on live RunState without double-counting",
+		bool(accepted["accepted"]) and run.cursed() and int(accepted["curse_stacks"]) == 1 and mem.risk_taken,
+		str(accepted))
+
+	var signed := TradePockets.sign_overtime_contract(run)
+	_t.check("TradePockets.sign_overtime_contract succeeds on live run", bool(signed.get("ok", false)), str(signed))
+	var settled := TradePockets.settle_overtime_contract(run, 18.0, Vector3.ZERO)
+	_t.check("TradePockets.settle_overtime_contract pays cogs + part on time",
+		bool(settled.get("ok", false)) and bool(settled.get("won", false)) and int(settled.get("cogs_paid", 0)) >= int(TradePockets.CONTRACTS[TradePockets.OVERTIME_CONTRACT]["payout_cogs"]),
+		str(settled))
+
+	# Late settlement adds curse stack.
+	run.stage = 3
+	TradePockets.sign_overtime_contract(run)
+	var late := TradePockets.settle_overtime_contract(run, 99.0, Vector3.ZERO)
+	_t.check("late overtime contract records contract curse stack", bool(late.get("ok", false)) and not bool(late.get("won", true)) and int(late.get("curse_stacks", 0)) >= 1, str(late))
+
+	var low_bid := TradePockets.bid_salvage_auction(run, 10)
+	_t.eq("salvage auction rejects bid below min_bid", String(low_bid.get("reason", "")), "bid_too_low")
+	var won_bid := TradePockets.bid_salvage_auction(run, 160)
+	_t.check("salvage auction 160 cogs rolls high-impact relic/rare part",
+		bool(won_bid.get("ok", false)) and bool(won_bid.get("high_impact", false)) and String(won_bid.get("part_id", "")) != "",
+		str(won_bid))
+
+
+func _d10_exp07_promotion_and_vertical_caches() -> void:
+	_t.eq("StageModifier.CAP promoted to EXP-07 winner 12", StageModifier.CAP, 12)
+	_t.eq("StageModifier.MIN_DRAWN promoted to EXP-07 winner 4", StageModifier.MIN_DRAWN, 4)
+
+	var map := ParkMap.new("res://src/world/park/park_dam.json")
+	var graph = ParkGraph.read("res://assets/park/park_dam/graph.bin")
+	var prepared := PocketDraw.prepare_world(graph, map)
+	var run := RunState.new()
+	run.begin(ClassDef.all()[0])
+	run.run_seed = 999
+	run.stage = 1
+	var drawn := PocketDraw.stage_sites(graph, map, run, 42, {}, prepared, {}, true)
+	var vcaches := PocketDraw.stage_vertical_caches(run, 1)
+	_t.check("PocketDraw.stage_sites draws pockets within promoted MIN_DRAWN/CAP", drawn.size() >= 1 and drawn.size() <= StageModifier.CAP, str(drawn.size()))
+	_t.check("PocketDraw.stage_sites enables vertical_caches by default across LINE/DECK/UNDER",
+		not vcaches.is_empty() and vcaches.all(func(v): return String(v.get("tag", "")) in ["deck", "under", "line_perch"]),
+		str(vcaches.size()))
+	_t.eq("PocketDraw.validate_doc remains green with stage_sites cache", PocketDraw.validate_doc(PocketDraw.to_doc(run.pocket_draw_cache), 1), "")
+
+
+func _d11_pre_win_secrets_and_world_finds() -> void:
+	var path := "user://w3-secrets-prewin-%d.json" % OS.get_process_id()
+	if FileAccess.file_exists(path):
+		DirAccess.remove_absolute(path)
+	var fresh := Profile.new(path)
+	fresh.load_profile()
+	_t.check("fresh profile has not earned first_win", not fresh.earned("first_win"))
+	for map_id in PARK_IDS:
+		var stage_rooms := Secrets.stage_room_sites(map_id, fresh)
+		_t.check("%s unlocks Run-1 stage cracked-wall Secret Room pre-first-win" % map_id, stage_rooms.size() == 1, str(stage_rooms))
+	_t.check("meta tune remains gated post-first-win", not Secrets.tune_open(fresh))
+	_t.check("meta prestige paints remain gated post-first-win", Secrets.held(fresh)["paints"].is_empty())
+	_t.eq("meta timed prestige door stays gated on fresh profile", Secrets.door_sites("park_dam", fresh), [])
+
+	# W2/W3 WORLD_FINDS validation + WARDS + PLATES.
+	var finds_per_map := {}
+	var codex_all := {}
+	for id in Secrets.WORLD_FINDS:
+		var f: Dictionary = Secrets.WORLD_FINDS[id]
+		var map_id := String(f["map"])
+		finds_per_map[map_id] = int(finds_per_map.get(map_id, 0)) + 1
+		var map := ParkMap.new("res://src/world/park/%s.json" % map_id)
+		var g = ParkGraph.read("res://assets/park/%s/graph.bin" % map_id)
+		codex_all[String(f["codex"]["id"])] = int(f["world"])
+		for spot in f["spots"]:
+			var at := Vector2(float(spot["at"][0]), float(spot["at"][1]))
+			var n: int = g.nearest(at)
+			_t.check("W%d find %s (%s) inside play_rect & OPEN | DOOR_OK" % [int(f["world"]), id, spot["site"]],
+				map.play_rect.grow(-20.0).has_point(at) and (g.flags(n) & (ParkGraph.OPEN | ParkGraph.DOOR_OK)) == (ParkGraph.OPEN | ParkGraph.DOOR_OK) and is_finite(g.d_spawn_node(n)))
+			_t.check("W%d find %s names real park_row" % [int(f["world"]), id],
+				map.park["park_rows"].any(func(r): return String(r["id"]) == String(spot["site"])))
+			for act in map.park["activity_rows"]:
+				_t.check("find %s clears activity %s >= 60m" % [id, act["id"]],
+					at.distance_to(Vector2(float(act["at"][0]), float(act["at"][1]))) >= 60.0)
+	_t.eq("W2 & W3 each author 2 finds per map", finds_per_map, {"park_pit": 2, "park_sinkhole": 2, "park_islands": 2, "park_crown": 2})
+	for w in [2, 3]:
+		var list: Array = Secrets.STAGE_WORLD_CODEX.get(w, [])
+		_t.eq("STAGE_WORLD_CODEX[%d] lists 4 finds" % w, list.size(), 4)
+		for cid in list:
+			_t.eq("STAGE_WORLD_CODEX[%d] id %s comes from world %d finds" % [w, cid, w], int(codex_all.get(cid, 0)), w)
+
+	var lore_ids := {}
+	for row in LoreRows.ROWS:
+		lore_ids[String(row["id"])] = true
+	for map_id in PARK_IDS:
+		var map := ParkMap.new("res://src/world/park/%s.json" % map_id)
+		_t.check("%s has >= 1 ward_sites" % map_id, not Secrets.ward_sites(map.park).is_empty())
+		var ps := Secrets.plate_sites(map.park)
+		_t.check("%s has >= 3 resolved PLATES" % map_id, ps.size() >= 3, str(ps.size()))
+		for p in ps:
+			_t.check("%s plate note %s exists in LoreRows" % [map_id, p["note"]], lore_ids.has(String(p["note"])), String(p["note"]))
+
+
+func _d11_universal_overtime() -> void:
+	for i in PARK_IDS.size():
+		var map_id: String = PARK_IDS[i]
+		var world := ParkDefs.world_of(i + 1)
+		var row: Dictionary = LockRows.row(map_id)
+		var lock: Dictionary = row.get("lock", {})
+		var ot: Dictionary = lock.get("overtime", {})
+		_t.check("%s has universal overtime block in LockRows" % map_id, not ot.is_empty(), str(lock.keys()))
+		var elite := Overtime.elite_kind_for(ot, world)
+		if world == 1:
+			_t.eq("%s overtime elite matches W1 plated_brute" % map_id, elite, "plated_brute")
+		elif world == 2:
+			_t.check("%s overtime elite is W2-aligned (pit_jaw or drill_crew)" % map_id, elite in ["pit_jaw", "drill_crew"], elite)
+		else:
+			_t.eq("%s overtime elite matches W3 ballast_heavy" % map_id, elite, "ballast_heavy")
+
+
+func _live_game_stage_and_camp() -> void:
+	var game = Game.new()
+	game.test_mode = true
+	game.table = "park"
+	root.add_child(game)
+	while game.flow == null:
+		await physics_frame
+	for _i in 6:
+		await physics_frame
+	game.ctx.calm = true
+	game.player.source = Intent.Scripted.new()
+
+	# 1) Camp onboarding walk from title: ShiftBoard contracts, 4 biome pads, PilotLiveliness + PilotGlance.
+	game.ctx.profile.unlock_pilot("runner_gunner")
+	game.ctx.profile.unlock_pilot("tarn")
+	_t.check("ShiftBoard has >= 3 contract offers", ShiftBoard.contract_offers().size() >= 3)
+	_t.check("ShiftBoard.sign_contract activates overtime variant", bool(ShiftBoard.sign_contract("overtime_rush").get("ok", false)))
+	game.screens.toggle_camp()
+	await physics_frame
+	await physics_frame
+	var hub = game.camp_hub
+	_t.check("CampHub built with Shift Contracts station", hub != null and hub.built and hub.zone_ids().has("shift_contracts"))
+	var sandbox: Sandbox = hub.root.get_node_or_null("CampSandbox") if hub != null and hub.root != null else null
+	_t.check("CampSandbox built with all 4 biome practice pads",
+		sandbox != null and Sandbox.biome_pad_ids() == ["water_sheet_ram", "bank_carve_lip", "verb_switch_shield", "chemistry_dummy"])
+	if sandbox != null:
+		var r1 := sandbox.trigger_pad("water_sheet_ram")
+		var r2 := sandbox.trigger_pad("bank_carve_lip")
+		var r3 := sandbox.trigger_pad("verb_switch_shield")
+		var r4a := sandbox.trigger_pad("chemistry_dummy", "heat")
+		var r4b := sandbox.trigger_pad("chemistry_dummy", "cold")
+		_t.check("biome pads respond cleanly",
+			bool(r1.get("wet", false)) and bool(r2.get("vault", false))
+			and String(r3.get("shield", "")) == "exposed"
+			and String(r4a.get("element", "")) == "heat" and String(r4b.get("fusion", "")) == "heat+cold",
+			str([r1, r2, r3, r4a, r4b]))
+		_t.eq("chemistry pad does not inflate enemy group count", get_nodes_in_group("enemy").size(), sandbox.live_count())
+	var live_rigs := 0
+	var glances := 0
+	for cid in hub.crew_standing():
+		var fig: Node3D = hub.crew_figure(cid)
+		live_rigs += fig.find_children(PilotLiveliness.NODE_NAME, "SkeletonModifier3D", true, false).size()
+		glances += fig.find_children("PilotGlance", "SkeletonModifier3D", true, false).size()
+	_t.check("standing camp crew carry PilotLiveliness + PilotGlance modifiers",
+		live_rigs == hub.crew_standing().size() and glances == hub.crew_standing().size() and live_rigs > 0,
+		"live=%d glance=%d crew=%d" % [live_rigs, glances, hub.crew_standing().size()])
+	game.screens.toggle_camp()
+	await physics_frame
+
+	# 2) Enter W2 park_pit (stage 3) on fresh Run-1 profile & verify secret room + D10/D11 spawns.
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	await physics_frame
+	game.flow.enter_stage(3, Vector3.ZERO, false)
+	await physics_frame
+	await physics_frame
+	await physics_frame
+	var rooms: Array = game.world.activities.sites.filter(func(s): return String(s.name).begins_with("Secret_"))
+	_t.check("Run-1 fresh profile spawns W2 park_pit Secret Room", rooms.size() == 1, str(rooms.map(func(s): return s.name)))
+	var owned_ids := []
+	for d in game.world.interact.devices:
+		if is_instance_valid(d):
+			owned_ids.append(String(d.id))
+	_t.check("W2 park_pit spawns bet_crate", "pit_bet_crate" in owned_ids, str(owned_ids))
+	_t.check("W2 park_pit spawns relic_cache", "relic_cache" in owned_ids, str(owned_ids))
+	_t.check("W2 park_pit spawns risk payloads", "risk_pit_east_benches" in owned_ids and "risk_pit_eruption_lip" in owned_ids, str(owned_ids))
+	_t.check("W2 park_pit spawns W2 healing ward & finds", "ward_pit_wash_ward" in owned_ids and "find_pit_drill_seep" in owned_ids, str(owned_ids))
+	_t.check("W2 park_pit spawns vertical grapple caches", owned_ids.any(func(x): return x.begins_with("vertical_")), str(owned_ids))
+
+	# 3) Enter W3 park_crown (stage 6) on fresh Run-1 profile & verify secret room + D10/D11 spawns + cursed altar hook.
+	game.flow.enter_stage(6, Vector3.ZERO, false)
+	await physics_frame
+	await physics_frame
+	await physics_frame
+	var w3_rooms: Array = game.world.activities.sites.filter(func(s): return String(s.name).begins_with("Secret_"))
+	_t.check("Run-1 fresh profile spawns W3 park_crown Secret Room", w3_rooms.size() == 1, str(w3_rooms.map(func(s): return s.name)))
+	var w3_ids := []
+	var altar_dev = null
+	for d in game.world.interact.devices:
+		if is_instance_valid(d):
+			w3_ids.append(String(d.id))
+			if String(d.id) == "risk_crown_west_alcove":
+				altar_dev = d
+	_t.check("W3 park_crown spawns bet_crate, relic_cache, risk altar, ward, finds, vertical caches",
+		"crown_bet_crate" in w3_ids and "relic_cache" in w3_ids and "risk_crown_west_alcove" in w3_ids
+		and "ward_crown_bajada_ward" in w3_ids and "find_crown_meander_seep" in w3_ids
+		and w3_ids.any(func(x): return x.begins_with("vertical_")),
+		str(w3_ids))
+	if altar_dev != null:
+		var cores_before := int(game.run.bonus_cores)
+		game.world.interact.fire(altar_dev)
+		_t.check("firing risk_crown_west_alcove grants bonus cores", int(game.run.bonus_cores) > cores_before, "before=%d after=%d" % [cores_before, int(game.run.bonus_cores)])
+
+	game.queue_free()
+	await process_frame

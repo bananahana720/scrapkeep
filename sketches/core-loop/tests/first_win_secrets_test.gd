@@ -183,7 +183,8 @@ func _save_round_trip() -> void:
 	_t.eq("a fresh profile holds no secrets", Secrets.held(fresh), {"rooms": [], "tunes": [], "paints": []})
 	_t.check("a fresh profile's jukebox has no hidden tune", not Secrets.tune_open(fresh))
 	for id in Secrets.ROOMS:
-		_t.eq("a fresh profile gets no %s" % id, Secrets.room_sites(String(Secrets.ROOMS[id]["map"]), fresh), [])
+		var sites_pre := Secrets.room_sites(String(Secrets.ROOMS[id]["map"]), fresh)
+		_t.eq("a fresh profile already finds Run-1 stage room %s" % id, sites_pre.map(func(s): return s["secret"]), [id])
 	for pilot in Secrets.PAINTS:
 		_t.check("a fresh profile does not own %s" % Secrets.PAINTS[pilot], not CosmeticWear.owns(fresh, Secrets.PAINTS[pilot]))
 	bus.run_started.emit()
@@ -274,10 +275,8 @@ func _game_builds_rooms(label: String) -> void:
 		await physics_frame
 		await physics_frame
 		var rooms: Array = game.world.activities.sites.filter(func(s): return String(s.name).begins_with("Secret_"))
-		if not won:
-			_t.eq("fresh: %s builds no secret room" % map_id, rooms.size(), 0)
-			continue
-		_t.eq("%s: %s builds its room" % [label, map_id], rooms.map(func(s): return String(s.name)), ["Secret_" + id])
+		var expected_secrets := Secrets.stage_room_sites(map_id, game.ctx.profile, label == "sitting").map(func(r): return "Secret_" + String(r["secret"]))
+		_t.eq("%s: %s builds its room" % [label, map_id], rooms.map(func(s): return String(s.name)), expected_secrets)
 		if rooms.is_empty():
 			continue
 		var room = rooms[0]
@@ -292,7 +291,7 @@ func _game_builds_rooms(label: String) -> void:
 		_t.check("%s: %s is sealed by its cracked wall" % [label, id], room.wall != null and room.wall.visible and not room.done)
 		game.world.activities._break_wall(room)
 		_t.check("%s: %s opens when its wall breaks" % [label, id], room.done and not room.wall.visible)
-	if won:
+	if won or not rooms_built_pre_win(game):
 		var plain = game.world.activities._build("cracked_cache", Vector2(0.0, 0.0))
 		_t.check("%s: an ordinary cracked cache carries no room tell" % label, plain.wall != null
 			and plain.wall.get_node_or_null("RoomTally") == null and plain.wall.get_node_or_null("RoomGlove") == null
@@ -301,6 +300,10 @@ func _game_builds_rooms(label: String) -> void:
 		_t.check("sitting: the profile file is untouched", FileAccess.get_file_as_bytes(profile_path) == before and before.size() > 0, str(before.size()))
 	game.queue_free()
 	await process_frame
+
+
+func rooms_built_pre_win(_game) -> bool:
+	return Secrets.STAGE_ROOMS_PRE_WIN
 
 
 # The red team's read on 89bc14ae: the log line washed out on the fired wall's sand glow. It now sits on

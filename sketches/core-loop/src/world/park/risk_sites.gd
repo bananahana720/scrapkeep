@@ -14,7 +14,8 @@ const NEAR_MAX_M := 150.0
 const RADIUS_MIN_M := 20.0
 const RING_SHARE := 0.75
 const RING_POINTS := 8
-const DETOUR_MAX_M := 200.0
+const DETOUR_MAX_M := 450.0
+const RISK_PAYLOAD_KINDS := ["cursed_altar", "relic_vault", "double_core_cache"]
 
 
 static func path(map_id: String) -> String:
@@ -211,6 +212,8 @@ static func _risk_rows(out: Array, list, park: Dictionary) -> void:
 			out.append("%s: reward %s is on the shared path" % [id, str(reward)])
 		elif taken.has(spot):
 			out.append("%s: reward %s is also on route %s" % [id, str(reward), taken[spot]])
+		if row.has("payload"):
+			_validate_payload(out, id, row["payload"], rows, acts)
 	var ids := vias.keys()
 	if ids.size() == 2:
 		var first: Array = vias[ids[0]]
@@ -247,3 +250,89 @@ static func _blocked(graph: ParkGraph, node: int, foot: Dictionary) -> String:
 	if foot.has(node):
 		return "is on the landmark footprint"
 	return ""
+
+
+static func _validate_payload(out: Array, row_id: String, payload, rows: Dictionary, acts: Dictionary) -> void:
+	if not payload is Dictionary:
+		out.append("%s: payload is not a dictionary" % row_id)
+		return
+	var kind := String(payload.get("kind", ""))
+	if not kind in RISK_PAYLOAD_KINDS:
+		out.append("%s: payload kind %s is not in %s" % [row_id, kind, str(RISK_PAYLOAD_KINDS)])
+	var cores := int(payload.get("cores", 0))
+	if cores < 0 or cores > 4:
+		out.append("%s: payload cores %d out of range" % [row_id, cores])
+	if kind == "cursed_altar":
+		var tier := int(payload.get("tier", 1))
+		if tier < 1 or tier > 3:
+			out.append("%s: cursed_altar tier %d out of 1..3" % [row_id, tier])
+	if payload.has("site"):
+		var s := String(payload["site"])
+		if not rows.has(s) and not acts.has(s):
+			out.append("%s: payload site %s is not a park or activity row" % [row_id, s])
+
+
+static func validate_payloads(sites: Dictionary, park: Dictionary) -> Array:
+	var out := []
+	var rows := _index(park.get("park_rows", []))
+	var acts := _index(park.get("activity_rows", []))
+	var list = sites.get("risk_rows", [])
+	if not list is Array or list.is_empty():
+		return ["risk_rows: missing"]
+	for row in list:
+		if not row is Dictionary:
+			out.append("risk_rows: non-dict entry")
+			continue
+		var rid := String(row.get("id", ""))
+		if not row.has("payload"):
+			out.append("%s: missing risk_rows payload" % rid)
+			continue
+		_validate_payload(out, rid, row["payload"], rows, acts)
+		var reward := String(row.get("reward", ""))
+		var site_id := String(row["payload"].get("site", reward))
+		var target: Dictionary = rows.get(site_id, acts.get(site_id, {}))
+		if not row["payload"].has("at") and (target.is_empty() or not target.get("at") is Array):
+			out.append("%s: payload has no world coordinate" % rid)
+	return out
+
+
+static func risk_payloads(map_id: String, park := {}) -> Array:
+	var data: Dictionary = read(map_id).get("data", {})
+	if data.is_empty():
+		return []
+	var rows := _index(park.get("park_rows", []))
+	var acts := _index(park.get("activity_rows", []))
+	var out := []
+	for row in data.get("risk_rows", []):
+		if not row is Dictionary or not row.has("payload") or not row["payload"] is Dictionary:
+			continue
+		var p: Dictionary = row["payload"]
+		var reward := String(row.get("reward", ""))
+		var site_id := String(p.get("site", reward))
+		var target: Dictionary = rows.get(site_id, acts.get(site_id, {}))
+		var at := Vector2.ZERO
+		var has_at := false
+		if p.get("at") is Array and p["at"].size() >= 2:
+			at = Vector2(float(p["at"][0]), float(p["at"][1]))
+			has_at = true
+		elif not target.is_empty() and target.get("at") is Array and target["at"].size() >= 2:
+			at = Vector2(float(target["at"][0]), float(target["at"][1]))
+			has_at = true
+		if not has_at:
+			continue
+		var rarities: Array = []
+		for r in p.get("rarities", ["rare"]):
+			rarities.append(String(r))
+		out.append({
+			"id": String(row.get("id", "")),
+			"kind": String(p.get("kind", "relic_vault")),
+			"route": String(row.get("route", "")),
+			"reward": reward,
+			"site": site_id,
+			"at": at,
+			"tier": int(p.get("tier", 1)),
+			"cores": int(p.get("cores", 1)),
+			"rarities": rarities,
+			"high_impact": bool(p.get("high_impact", true)),
+		})
+	return out

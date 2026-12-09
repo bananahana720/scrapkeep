@@ -1,7 +1,11 @@
 extends Node3D
 
 const Interactables := preload("res://src/world/interactables.gd")
+const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
+const RiskSites := preload("res://src/world/park/risk_sites.gd")
 const RollThrough := preload("res://src/world/roll_through.gd")
+const Secrets := preload("res://src/core/secrets.gd")
+const TradePockets := preload("res://src/world/trade_pockets.gd")
 const TravelDevice := preload("res://src/world/travel_device.gd")
 
 # The interact key's system (LOOP-REDESIGN section 9). Each physics tick it finds the
@@ -45,27 +49,55 @@ func setup(ctx_ref) -> void:
 	name = "Interact"
 	ctx.events.stage_entered.connect(_on_stage_entered)
 	ctx.events.stage_content_cleared.connect(func(_reason: String): clear())
+	if ctx.events.has_signal("interact_fired"):
+		ctx.events.interact_fired.connect(_on_interact_fired_hook)
 
 
 func _on_stage_entered(stage: int, _retry: bool) -> void:
 	clear()
-	for spec in Interactables.PLACEMENTS.get(String(ctx.stages.of(stage).get("map", "")), []):
-		var device: Node3D = DEVICES[spec["device"]].new()
-		add_child(device)
-		var at: Vector2 = spec["at"]
-		device.global_position = ctx.terrain.drop_point(at.x, at.y, 0.0)
-		var face: Vector2 = spec.get("face", Vector2(0.0, 1.0))
-		device.rotation.y = atan2(face.x, face.y)
-		device.setup(ctx, self, spec)
-		_owned.append(device)
-		devices.append(device)
-	# A map's relic_spot holds a cache that always offers a relic, its cracked wall facing the
-	# spawn. This handler runs before world.gd swaps the terrain in, and the cache reads the
-	# ground under its chest and pedestals as it builds, so it is built once the swap is done.
+	var map_id := String(ctx.stages.of(stage).get("map", ""))
+	if Interactables.PLACEMENTS.has(map_id):
+		for spec in Interactables.PLACEMENTS[map_id]:
+			_spawn_device_sync(spec)
 	var m = ctx.terrain.map_for(stage)
-	if not "relic_spot" in m:
-		return
-	_place_relic_cache.call_deferred(stage)
+	if "relic_spot" in m or Interactables.relic_spot_for(map_id) != Vector2.INF:
+		_place_relic_cache.call_deferred(stage)
+	if Interactables.PARK_PLACEMENTS.has(map_id) or (m != null and "park" in m):
+		_place_park_extras.call_deferred(stage)
+
+
+func _spawn_device_sync(spec: Dictionary) -> Node3D:
+	var device: Node3D = DEVICES[spec["device"]].new()
+	add_child(device)
+	var at: Vector2 = spec["at"]
+	device.global_position = ctx.terrain.drop_point(at.x, at.y, 0.0)
+	var face: Vector2 = spec.get("face", Vector2(0.0, 1.0))
+	device.rotation.y = atan2(face.x, face.y)
+	device.setup(ctx, self, spec)
+	_owned.append(device)
+	devices.append(device)
+	return device
+
+
+func _spawn_device_on_ground(stage: int, spec: Dictionary, relic_only := false) -> Node3D:
+	var device: Node3D = DEVICES[spec["device"]].new()
+	if relic_only and "relic_guaranteed" in device:
+		device.relic_guaranteed = true
+	add_child(device)
+	var at: Vector2 = spec["at"]
+	var ground_y := Vector3(at.x, 0.0, at.y)
+	var gc: Callable = ctx.terrain.ground_callable(stage)
+	if gc.is_valid():
+		ground_y = gc.call(at.x, at.y, 0.0)
+	elif spec.has("height"):
+		ground_y = Vector3(at.x, float(spec["height"]), at.y)
+	device.global_position = ground_y
+	var face: Vector2 = spec.get("face", Vector2(0.0, 1.0))
+	device.rotation.y = atan2(face.x, face.y)
+	device.setup(ctx, self, spec)
+	_owned.append(device)
+	devices.append(device)
+	return device
 
 
 # Deferred from _on_stage_entered, so it can land after this node or its game is gone.
@@ -77,18 +109,121 @@ func _place_relic_cache(stage: int) -> void:
 	if _owned.any(func(d): return is_instance_valid(d) and d.id == "relic_cache"):
 		return
 	var m = ctx.terrain.map_for(stage)
-	if not "relic_spot" in m:
+	var map_id := String(ctx.stages.of(stage).get("map", ""))
+	var spot := Vector2.INF
+	if m != null and "relic_spot" in m:
+		spot = m.relic_spot
+	else:
+		spot = Interactables.relic_spot_for(map_id)
+	if spot == Vector2.INF:
 		return
-	var spot: Vector2 = m.relic_spot
-	var face: Vector2 = (m.spawn - spot).normalized()
-	var cache: Node3D = DEVICES["cracked_cache"].new()
-	cache.relic_guaranteed = true
-	add_child(cache)
-	cache.global_position = ctx.terrain.ground_callable(stage).call(spot.x, spot.y, 0.0)
-	cache.rotation.y = atan2(face.x, face.y)
-	cache.setup(ctx, self, {"id": "relic_cache", "device": "cracked_cache", "at": spot, "face": face})
-	_owned.append(cache)
-	devices.append(cache)
+	var spawn_at: Vector2 = m.spawn if m != null and "spawn" in m else Vector2.ZERO
+	var face: Vector2 = (spawn_at - spot).normalized()
+	if face.length_squared() < 0.01:
+		face = Vector2(0.0, -1.0)
+	_spawn_device_on_ground(stage, {"id": "relic_cache", "device": "cracked_cache", "at": spot, "face": face}, true)
+
+
+func _place_park_extras(stage: int) -> void:
+	if not is_inside_tree() or ctx == null:
+		return
+	if ctx.terrain.stage != stage or ctx.run.stage != stage:
+		return
+	var map_id := String(ctx.stages.of(stage).get("map", ""))
+	var m = ctx.terrain.map_for(stage)
+	for spec in Interactables.PARK_PLACEMENTS.get(map_id, []):
+		var sid := String(spec["id"])
+		if not _owned.any(func(d): return is_instance_valid(d) and d.id == sid):
+			_spawn_device_on_ground(stage, spec)
+	if m != null and "park" in m and not m.park.is_empty():
+		var spawn_at: Vector2 = m.spawn if "spawn" in m else Vector2.ZERO
+		for payload in RiskSites.risk_payloads(map_id, m.park):
+			var pid := "risk_" + String(payload["id"])
+			if _owned.any(func(d): return is_instance_valid(d) and d.id == pid):
+				continue
+			var pat: Vector2 = payload["at"]
+			var face := (spawn_at - pat).normalized()
+			if face.length_squared() < 0.01:
+				face = Vector2(0.0, -1.0)
+			match String(payload["kind"]):
+				"cursed_altar":
+					var d := _spawn_device_on_ground(stage, {"id": pid, "device": "blood_shrine", "tier": int(payload["tier"]), "pay": "health", "owner": "gamble", "at": pat, "face": face})
+					d.set_meta("risk_payload", payload)
+				"relic_vault":
+					var d := _spawn_device_on_ground(stage, {"id": pid, "device": "cracked_cache", "at": pat, "face": face}, true)
+					d.set_meta("risk_payload", payload)
+				"double_core_cache":
+					var d := _spawn_device_on_ground(stage, {"id": pid, "device": "cracked_cache", "at": pat, "face": face})
+					d.set_meta("risk_payload", payload)
+		for vc in PocketDraw.stage_vertical_caches(ctx.run, stage):
+			var vid := "vertical_%s_%d" % [String(vc.get("tag", "perch")), int(vc.get("node", 0))]
+			if _owned.any(func(d): return is_instance_valid(d) and d.id == vid):
+				continue
+			var vat: Vector2 = vc["at"]
+			var vface := (spawn_at - vat).normalized()
+			if vface.length_squared() < 0.01:
+				vface = Vector2(0.0, -1.0)
+			var h := float(vc["at3"].y) if vc.get("at3") is Vector3 else 0.0
+			var vd := _spawn_device_on_ground(stage, {"id": vid, "device": "cracked_cache", "at": vat, "face": vface, "height": h})
+			vd.set_meta("vertical_cache", vc)
+		for w in Secrets.ward_sites(m.park):
+			if int(w.get("world", 1)) <= 1:
+				continue
+			var wid := "ward_" + String(w["id"])
+			if _owned.any(func(d): return is_instance_valid(d) and d.id == wid):
+				continue
+			var wat: Vector2 = w["at"]
+			_spawn_device_on_ground(stage, {"id": wid, "device": "healing_ward", "tier": 1, "pay": "cores", "at": wat, "face": Vector2(0.0, -1.0)})
+		var seed := hash([ctx.rng.seed, ctx.run.run_seed, "world_finds"])
+		for fspec in Secrets.world_find_sites(map_id, seed):
+			var fid := "find_" + String(fspec["find"])
+			if _owned.any(func(d): return is_instance_valid(d) and d.id == fid):
+				continue
+			var d := _spawn_device_on_ground(stage, {"id": fid, "device": "cracked_cache", "at": fspec["at"], "face": fspec["face"]})
+			d.set_meta("world_find", fspec)
+			var fdata := Secrets.find_entry(String(fspec["find"]))
+			if ctx.get("codex") != null and fdata.get("codex") is Dictionary:
+				ctx.codex.declare(fdata["codex"])
+		var contract_anchor := Interactables.relic_spot_for(map_id)
+		if contract_anchor != Vector2.INF:
+			var contract_at := contract_anchor + Vector2(-48.0, 0.0)
+			if m != null and "play_rect" in m and not m.play_rect.grow(-24.0).has_point(contract_at):
+				contract_at = contract_anchor + Vector2(48.0, 0.0)
+			for cspec in TradePockets.stage_contract_devices(stage, ctx.run.run_seed, contract_at):
+				var cid := "contract_" + String(cspec["id"])
+				if _owned.any(func(d): return is_instance_valid(d) and d.id == cid):
+					continue
+				var cdict: Dictionary = cspec.merged({"id": cid, "face": Vector2(0.0, -1.0)}, true)
+				var cd := _spawn_device_on_ground(stage, cdict)
+				cd.set_meta("trade_contract", String(cspec["contract"]))
+
+
+func _on_interact_fired_hook(_fam: String, id: String, at: Vector3) -> void:
+	if ctx == null or ctx.run == null:
+		return
+	for d in _owned:
+		if not is_instance_valid(d) or d.id != id:
+			continue
+		if d.has_meta("risk_payload"):
+			var payload: Dictionary = d.get_meta("risk_payload")
+			var kind := String(payload.get("kind", ""))
+			if kind == "cursed_altar" and ctx.run.has_method("record_blood_shrine_curse"):
+				ctx.run.record_blood_shrine_curse(int(payload.get("tier", 1)))
+			for _i in int(payload.get("cores", 0)):
+				ctx.run.add_core(id, at)
+		if d.has_meta("world_find"):
+			var fspec: Dictionary = d.get_meta("world_find")
+			var fdata := Secrets.find_entry(String(fspec["find"]))
+			if ctx.get("codex") != null and fdata.get("codex") is Dictionary:
+				ctx.codex.mark_discovered(String(fdata["codex"]["id"]), at)
+		if d.has_meta("trade_contract"):
+			var cname := String(d.get_meta("trade_contract"))
+			if cname == TradePockets.OVERTIME_CONTRACT:
+				TradePockets.sign_overtime_contract(ctx.run)
+			elif cname == TradePockets.SALVAGE_AUCTION:
+				var min_bid := int(TradePockets.CONTRACTS[TradePockets.SALVAGE_AUCTION]["min_bid"])
+				TradePockets.bid_salvage_auction(ctx.run, min_bid)
+		break
 
 
 # Frees this system's own devices. A registered device stays registered: it is live

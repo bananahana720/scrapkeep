@@ -4,9 +4,9 @@ const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 
 
-const MIN_DRAWN := 1
+const MIN_DRAWN := 4
 const CHANCE := 0.4
-const CAP := 8
+const CAP := 12
 const PROTO_MIN_DRAWN := 4
 const PROTO_CAP_A := 12
 const PROTO_CAP_B := 16

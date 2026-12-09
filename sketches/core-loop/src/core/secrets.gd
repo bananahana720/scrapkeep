@@ -2,6 +2,7 @@ extends RefCounted
 
 
 const UNLOCK := "first_win"
+const STAGE_ROOMS_PRE_WIN := true
 const LOG_WORD_CAP := 40
 const PilotStory := preload("res://src/core/pilot_story.gd")
 
@@ -110,6 +111,89 @@ const FINDS := {
 			"text": "The flume crew listened while they worked. Their wireless is still behind the wall, still taking requests."},
 	},
 }
+# W2/W3 field finds live in WORLD_FINDS so W1 FINDS contracts (spillway_finds_test) remain isolated.
+const WORLD_FINDS := {
+	"pit_drill_seep": {
+		"world": 2, "map": "park_pit", "kind": "crack",
+		"spots": [{"site": "slickrock_4", "at": [-176, -720], "face": [-1, 0]}, {"site": "south_wash", "at": [-304, 720], "face": [-1, 0]}],
+		"name": "Cut Bench Seep",
+		"log": "Pit survey: ground water found the bench cut before the pumps did. Bricked shut; mortar still wet.",
+		"codex": {"id": "dig_pit_seep", "category": "world", "name": "Bench Seep",
+			"hint": "A wet seam along the pit wall.",
+			"clue": "A seeping cracked wall off the pit haul bench + a ram at speed",
+			"text": "Seepage maps every old cut behind the open benches."},
+	},
+	"pit_hoist_radio": {
+		"world": 2, "map": "park_pit", "kind": "radio",
+		"spots": [{"site": "leach_pads", "at": [-16, -680], "face": [-1, 0]}, {"site": "spoil_heap_14", "at": [224, -304], "face": [-1, 0]}],
+		"name": "Hoist Shift Wireless",
+		"log": "Hoist house note: spare wireless left humming behind the timber lagging. Crew counted seven knocks and stopped knocking.",
+		"codex": {"id": "dig_hoist_radio", "category": "world", "name": "Seven Knocks",
+			"hint": "Music ticking under spoil timber.",
+			"clue": "A tune through cracked timber near the leach pads or spoil heap + a ram at speed",
+			"text": "The hoist crews left a live set in the closed drift."},
+	},
+	"sinkhole_cenote_seep": {
+		"world": 2, "map": "park_sinkhole", "kind": "crack",
+		"spots": [{"site": "east_mesa", "at": [376, 104], "face": [-1, 0]}, {"site": "west_cenote", "at": [-328, -176], "face": [0, -1]}],
+		"name": "Caisson Backwash",
+		"log": "Pump crew chalk: caisson bled sideways into the rock room. Door wedged from inside.",
+		"codex": {"id": "dig_cenote_seep", "category": "world", "name": "Backwash Wall",
+			"hint": "Cave water dripping through sealed basalt.",
+			"clue": "A dripping face off the east mesa or west cenote shelf + a ram at speed",
+			"text": "Where the pump caisson lost pressure, the rock opens behind a thin seal."},
+	},
+	"sinkhole_caisson_radio": {
+		"world": 2, "map": "park_sinkhole", "kind": "radio",
+		"spots": [{"site": "bore_apron", "at": [240, 120], "face": [-1, 0]}, {"site": "cinder_cone", "at": [-448, -368], "face": [1, 0]}],
+		"name": "Deep Tube Signal",
+		"log": "Radio check: test carrier repeats every forty seconds inside the sealed bore apron. Signal stronger underground.",
+		"codex": {"id": "dig_tube_radio", "category": "world", "name": "Forty-Second Carrier",
+			"hint": "A steady signal bouncing up from the bore apron.",
+			"clue": "A radio pulse behind a cracked face near the bore apron or cinder cone + a ram at speed",
+			"text": "Relay technicians walled an emergency repeater behind the lower tube rock."},
+	},
+	"islands_truss_seep": {
+		"world": 3, "map": "park_islands", "kind": "crack",
+		"spots": [{"site": "carve_step_1", "at": [-528, 136], "face": [1, 0]}, {"site": "east_wing", "at": [240, 136], "face": [-1, 0]}],
+		"name": "Cloud Condensation Pocket",
+		"log": "Lookout note: net mist pools behind the carve step masonry. Warm grease tin left beside the valve.",
+		"codex": {"id": "highdraft_truss_seep", "category": "world", "name": "Mist Pocket",
+			"hint": "Wet stone above the cloud deck.",
+			"clue": "A damp cracked face off the carve step or east wing + a ram at speed",
+			"text": "Highdraft rigging shelters collect cloud drip behind loose sandstone."},
+	},
+	"islands_lookout_radio": {
+		"world": 3, "map": "park_islands", "kind": "radio",
+		"spots": [{"site": "carve_step_1", "at": [-344, 136], "face": [1, 0]}, {"site": "net_post_run", "at": [56, 136], "face": [0, -1]}],
+		"name": "Roost Signal Box",
+		"log": "Tower diary: anemometer radio keeps ticking winds long after the vane snapped off.",
+		"codex": {"id": "highdraft_roost_radio", "category": "world", "name": "Lost Anemometer",
+			"hint": "Clicking wind gauges from inside the island rock.",
+			"clue": "A radio hum off the island fins or catch net + a ram at speed",
+			"text": "The roost watch bricked their spare storm wireless into the mooring anchorage."},
+	},
+	"crown_meander_seep": {
+		"world": 3, "map": "park_crown", "kind": "crack",
+		"spots": [{"site": "meander_bend", "at": [48, 16], "face": [0, -1]}, {"site": "gauntlet_shelf", "at": [192, 368], "face": [-1, 0]}],
+		"name": "Silt Sluice Locker",
+		"log": "Line log: flash runoff carved a crawlway under the meander bend. Crew hung spare shackles dry.",
+		"codex": {"id": "highdraft_meander_seep", "category": "world", "name": "Runoff Crawlway",
+			"hint": "A slick fissure under the crown meander.",
+			"clue": "A wet cracked face off the meander bend or gauntlet shelf + a ram at speed",
+			"text": "Before the wind dried the Crown, storm runoff hollowed lockers beside the line."},
+	},
+	"crown_apron_radio": {
+		"world": 3, "map": "park_crown", "kind": "radio",
+		"spots": [{"site": "bajada_head", "at": [-568, -496], "face": [1, 0]}, {"site": "bajada_head", "at": [480, -496], "face": [-1, 0]}],
+		"name": "Crown Beacon Relay",
+		"log": "Rigging log: storm beacon hums from a sealed bajada bunker. Power draw unchanged since shutdown.",
+		"codex": {"id": "highdraft_crown_radio", "category": "world", "name": "Sealed Repeater",
+			"hint": "A low beacon tone beneath the bajada rim.",
+			"clue": "A radio wall on the bajada flank + a ram at speed",
+			"text": "Highdraft line riggers buried a backup relay before abandoning the Crown."},
+	},
+}
 const DOOR := {
 	"boss": "brindle", "under_s": 720.0, "world": 1, "map": "park_dam", "site": "top_shelf_deck",
 	"at": [-208, -720], "face": [2, 1],
@@ -124,8 +208,12 @@ const DOOR_RUNS := "door.runs_started"
 const DOOR_FOR := "door.brindle_clock_run"
 
 const WARDS := {
-	"dam_ledge_ward": {"site": "lobber_ledge", "at": [-185, 455]},
-	"flume_pond_ward": {"site": "weir_pond", "at": [-650, -690]},
+	"dam_ledge_ward": {"world": 1, "site": "lobber_ledge", "at": [-185, 455]},
+	"flume_pond_ward": {"world": 1, "site": "weir_pond", "at": [-650, -690]},
+	"pit_wash_ward": {"world": 2, "site": "wash_berm", "at": [-464, -496]},
+	"sinkhole_cone_ward": {"world": 2, "site": "cinder_cone", "at": [-496, -752]},
+	"islands_wing_ward": {"world": 3, "site": "mooring_pad_ramp", "at": [-168, 0]},
+	"crown_bajada_ward": {"world": 3, "site": "bajada_head", "at": [-384, -496]},
 }
 
 const PLATES := {
@@ -143,6 +231,28 @@ const PLATES := {
 	"dam_era_wasteway_gauge": "lore.park_flume.note.wasteway",
 	"dam_era_annex_dial": "lore.park_flume.note.annex",
 	"headhouse_relic_plate": "lore.park_flume.note.drum",
+	"mining_headframe_cage": "lore.park_pit.note.rope",
+	"mining_dump_tally": "lore.park_pit.note.belt",
+	"mining_haul_grade": "lore.park_pit.note.haul",
+	"mining_bench_survey": "lore.park_pit.note.seam",
+	"mining_tailings_pond": "lore.park_pit.note.devil",
+	"mining_adit_docket": "lore.park_pit.note.fleet",
+	"ancient_brood_count": "lore.park_sinkhole.note.skylight",
+	"lava_cone_note": "lore.park_sinkhole.note.monsoon",
+	"ancient_polish_band": "lore.park_sinkhole.note.echo",
+	"lava_cenote_note": "lore.park_sinkhole.note.ring",
+	"mining_pump_caisson": "lore.park_sinkhole.note.mist",
+	"mining_pump_ticket": "lore.park_sinkhole.note.rack",
+	"ancient_keel_grip": "lore.park_islands.note.tilt",
+	"net_knot_tally": "lore.park_islands.note.lookout",
+	"dam_era_lookout_log": "lore.park_islands.note.balloon",
+	"dam_era_switchback_stones": "lore.park_islands.note.tram",
+	"fleet_mooring_tags": "lore.park_islands.note.fleet",
+	"ancient_crown_count": "lore.park_crown.note.watch",
+	"fleet_kite_mooring": "lore.park_crown.note.masts",
+	"fleet_gauntlet_winch": "lore.park_crown.note.gauntlet",
+	"fleet_dropship_manifest": "lore.park_crown.note.fleet",
+	"net_weaver_hoodoo_knots": "lore.park_crown.note.hoodoos",
 }
 
 const PLATE_NUDGES := {
@@ -153,6 +263,12 @@ const PLATE_NUDGES := {
 
 const WORLD_CODEX := {1: ["spillway_turbine_seep", "spillway_shift_radio", "spillway_flume_seep", "spillway_crew_radio",
 	"spillway_gallery_cache", "flume_weir_cache", "flume_grade_cache", "spillway_clock_door"]}
+const STAGE_WORLD_CODEX := {
+	1: ["spillway_turbine_seep", "spillway_shift_radio", "spillway_flume_seep", "spillway_crew_radio",
+		"spillway_gallery_cache", "flume_weir_cache", "flume_grade_cache", "spillway_clock_door"],
+	2: ["dig_pit_seep", "dig_hoist_radio", "dig_cenote_seep", "dig_tube_radio"],
+	3: ["highdraft_truss_seep", "highdraft_roost_radio", "highdraft_meander_seep", "highdraft_crown_radio"],
+}
 const WORLD_NAMES := {1: "Spillway", 2: "The Dig", 3: "The Highdraft"}
 
 
@@ -187,7 +303,7 @@ static func tune_open(profile, sitting := false) -> bool:
 
 static func room_sites(map_id: String, profile, sitting := false) -> Array:
 	var out := []
-	if not open(profile, sitting):
+	if not STAGE_ROOMS_PRE_WIN and not open(profile, sitting):
 		return out
 	for id in ROOMS:
 		var r: Dictionary = ROOMS[id]
@@ -199,7 +315,7 @@ static func room_sites(map_id: String, profile, sitting := false) -> Array:
 
 static func stage_room_sites(map_id: String, profile, sitting := false) -> Array:
 	var out := []
-	if not open(profile, sitting):
+	if not STAGE_ROOMS_PRE_WIN and not open(profile, sitting):
 		return out
 	var combined := all_rooms()
 	for id in combined:
@@ -249,7 +365,7 @@ static func ward_sites(park: Dictionary) -> Array:
 	for id in WARDS:
 		var w: Dictionary = WARDS[id]
 		if rows.has(w["site"]):
-			out.append({"id": id, "site": w["site"], "at": Vector2(float(w["at"][0]), float(w["at"][1]))})
+			out.append({"id": id, "world": int(w.get("world", 1)), "site": w["site"], "at": Vector2(float(w["at"][0]), float(w["at"][1]))})
 	return out
 
 
@@ -274,8 +390,35 @@ static func _nudge(fragment: String) -> Vector2:
 	return Vector2(float(nudge[0]), float(nudge[1]))
 
 
+static func all_finds() -> Dictionary:
+	var out: Dictionary = FINDS.duplicate(true)
+	for id in WORLD_FINDS:
+		out[id] = WORLD_FINDS[id].duplicate(true)
+	return out
+
+
+static func find_entry(id: String) -> Dictionary:
+	if FINDS.has(id):
+		return FINDS[id]
+	return WORLD_FINDS.get(id, {})
+
+
+static func world_find_sites(map_id: String, seed: int) -> Array:
+	var out := []
+	for id in WORLD_FINDS:
+		var f: Dictionary = WORLD_FINDS[id]
+		if f["map"] != map_id:
+			continue
+		var spot: Dictionary = find_spot(id, seed)
+		out.append({"id": "cracked_cache", "row": id, "site": spot["site"], "find": id, "kind": f["kind"],
+			"at": Vector2(float(spot["at"][0]), float(spot["at"][1])), "pay": FIND_PAY.duplicate(true),
+			"face": Vector2(float(spot["face"][0]), float(spot["face"][1])).normalized()})
+	return out
+
+
 static func find_spot(id: String, seed: int) -> Dictionary:
-	var spots: Array = FINDS[id]["spots"]
+	var entry := find_entry(id)
+	var spots: Array = entry["spots"]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash("%s:%d" % [id, seed])
 	return spots[rng.randi_range(0, spots.size() - 1)]
@@ -283,6 +426,15 @@ static func find_spot(id: String, seed: int) -> Dictionary:
 
 static func world_count(world: int, known: Callable) -> Dictionary:
 	var ids: Array = WORLD_CODEX.get(world, [])
+	var got := 0
+	for id in ids:
+		if known.call(id):
+			got += 1
+	return {"world": world, "name": WORLD_NAMES.get(world, "World %d" % world), "found": got, "total": ids.size()}
+
+
+static func stage_world_count(world: int, known: Callable) -> Dictionary:
+	var ids: Array = STAGE_WORLD_CODEX.get(world, [])
 	var got := 0
 	for id in ids:
 		if known.call(id):

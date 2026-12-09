@@ -459,9 +459,27 @@ static func stage_sites(graph, map, run, layout_seed: int, trade := {}, prepared
 	var layout: Dictionary = prepared
 	if layout.is_empty():
 		layout = prepare_world(graph, map) if world_aware else prepare(graph, map)
-	var result := draw_for_world(layout, map, run.stage, rng, trade, [], modifier, table) if world_aware else draw(layout, map, run.stage, rng, trade, [], modifier, 0, table)
-	run.pocket_draw_cache[key] = {"sites": result.sites.duplicate(true)}
+	var eff_mod: Dictionary = modifier.duplicate(true)
+	if not eff_mod.has("vertical_caches"):
+		eff_mod["vertical_caches"] = true
+	var result := draw_for_world(layout, map, run.stage, rng, trade, [], eff_mod, table) if world_aware else draw(layout, map, run.stage, rng, trade, [], eff_mod, 0, table)
+	run.pocket_draw_cache[key] = {
+		"sites": result.sites.duplicate(true),
+		"vertical_caches": result.get("vertical_caches", []).duplicate(true),
+	}
 	return result.sites
+
+
+static func stage_vertical_caches(run, stage: int) -> Array:
+	if run == null or not "pocket_draw_cache" in run:
+		return []
+	var key := str(stage)
+	if not run.pocket_draw_cache.has(key):
+		return []
+	var entry = run.pocket_draw_cache[key]
+	if entry is Dictionary:
+		return (entry.get("vertical_caches", []) as Array).duplicate(true)
+	return []
 
 static func to_doc(cache: Dictionary) -> Dictionary:
 	var doc := {}

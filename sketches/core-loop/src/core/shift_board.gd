@@ -486,3 +486,40 @@ static func validate_world_rungs(all_grants: Dictionary, tunes: Array, rows_to_c
 			problems.append("%s: an opened item must not already be in ParkDefs.part_in_play" % item)
 	problems.append_array(_validate_seeds(WORLD_SEEDS, merged, "world seed"))
 	return problems
+
+
+const CONTRACT_OFFERS := [
+	{"id": "overtime_rush", "title": "Double Shift Rush", "world": 1, "variant": "overtime",
+		"summary": "Wake Wardens early; earn one bonus panel per cleared lock."},
+	{"id": "monsoon_haul", "title": "Malpais Monsoon Haul", "world": 2, "variant": "malpais_monsoon",
+		"summary": "Storm runoff feeds wet channels and spawns one extra vault cache."},
+	{"id": "highdraft_eclipse", "title": "Highdraft Eclipse", "world": 3, "variant": "highdraft_eclipse",
+		"summary": "Fast cadence across ridge thermals; higher elite density and double scrap yield."},
+]
+
+
+static func contract_offers() -> Array:
+	return CONTRACT_OFFERS.duplicate(true)
+
+
+static func contract_offer(id: String) -> Dictionary:
+	for row in CONTRACT_OFFERS:
+		if String(row["id"]) == id:
+			return row.duplicate(true)
+	return {}
+
+
+static func sign_contract(id: String, profile = null) -> Dictionary:
+	var row := contract_offer(id)
+	if row.is_empty():
+		return {"ok": false, "reason": "unknown_contract"}
+	var variant := String(row["variant"])
+	var variants := load("res://src/core/shift_variants.gd")
+	var open := true
+	if profile != null and variants != null and variant in ["malpais_monsoon", "highdraft_eclipse"]:
+		open = variant in variants.open_for(profile)
+	if not open:
+		return {"ok": false, "reason": "locked", "contract": row}
+	if variants != null and variants.has_method("force"):
+		variants.force([variant])
+	return {"ok": true, "contract": row, "variant": variant}

@@ -871,7 +871,7 @@ func _test_park_table_siting() -> void:
 		_t.check("park stage %d deck clears the highest ground by %.2f m" % [stage, LiveRunBridge.CHUNK_DECK_CLEARANCE_M],
 			deck.y - top >= LiveRunBridge.CHUNK_DECK_CLEARANCE_M - 0.01, "deck %.2f, ground top %.2f" % [deck.y, top])
 		_t.eq("park stage %d: no footprint sample falls more than 12 m below the deck" % stage, deep, 0)
-		_t.check("park stage %d: the footprint relief stays under 10 m" % stage, top - low < 10.0, "%.2f m" % (top - low))
+		_t.check("park stage %d: the footprint relief stays under %.0f m" % [stage, LiveRunBridge.CHUNK_OVERHANG_DROP_M], top - low < LiveRunBridge.CHUNK_OVERHANG_DROP_M, "%.2f m" % (top - low))
 	root.remove_child(game)
 	game.free()
 	await _physics(2)

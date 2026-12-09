@@ -22,6 +22,19 @@ const FALL_DEPTH := 40.0
 const SPAWN_CLEARANCE := 2.4
 const KEY := "interact"
 const STATION_RADIUS := 3.5
+const PAD_RADIUS_M := 4.0
+const RAM_PAD_SPEED_MPS := 12.0
+const PAD_COOLDOWN_S := 0.45
+const BIOME_PADS := [
+	{"id": "water_sheet_ram", "label": "Water Sheet Ram", "shape": "arrow", "color": Palette.ARC,
+		"offset": Vector3(13.5, 0.0, -13.5), "hint": "Hit 12 m/s across the water film to burst speed and wet targets."},
+	{"id": "bank_carve_lip", "label": "Bank Carve Lip", "shape": "diamond", "color": Palette.AMBER,
+		"offset": Vector3(-13.5, 0.0, -13.5), "hint": "Carve onto the lip ramp to vault and hold lateral swing lift."},
+	{"id": "verb_switch_shield", "label": "Shield Cadence", "shape": "ring", "color": Palette.HAZARD,
+		"offset": Vector3(13.5, 0.0, 13.5), "hint": "Ram armor plates to shatter; shoot the exposed core between ticks."},
+	{"id": "chemistry_dummy", "label": "Chemistry Dummy", "shape": "cross", "color": Palette.VERDIGRIS,
+		"offset": Vector3(-13.5, 0.0, 13.5), "hint": "Strike the pylon to test heat, chill, arc, and oil reactions."},
+]
 const EXCLUDED := ["warden", "vault"]
 const BASE_KINDS := ["chaser", "lobber", "miniboss"]
 
@@ -35,6 +48,7 @@ const WHERE := {
 }
 
 signal changed
+signal pad_triggered(pad_id: String, detail: Dictionary)
 
 var hub
 var game
@@ -58,6 +72,8 @@ var _page: Control
 var _layer: CanvasLayer
 var _frozen_here := false
 var _via_screens := false
+var _pads := {}
+var _pad_root: Node3D
 
 
 static func attach(camp_hub) -> void:
@@ -81,6 +97,7 @@ func bind(camp_hub) -> void:
 	walking = hub.get("walking") == true
 	var box: Transform3D = hub.socket("camp_call_box", "interact")
 	hub.add_station("sandbox_call_box", box.origin, "Call box", KEY, STATION_RADIUS, open_picker)
+	_build_biome_pads()
 	_picker().watch(game)
 
 
@@ -293,7 +310,7 @@ func wreck() -> void:
 	changed.emit()
 
 
-func _physics_process(_delta: float) -> void:
+func _physics_process(delta: float) -> void:
 	if not walking:
 		return
 	var was := inside
@@ -303,7 +320,167 @@ func _physics_process(_delta: float) -> void:
 		hull = HULL
 	if inside and hub.ball.ball_position().y < ground.floor_y - FALL_DEPTH:
 		wreck()
+	if inside:
+		_step_biome_pads(delta)
 	_prune()
+
+
+static func biome_pad_ids() -> Array[String]:
+	var ids: Array[String] = []
+	for p in BIOME_PADS:
+		ids.append(String(p["id"]))
+	return ids
+
+
+func pad_state(pad_id: String) -> Dictionary:
+	return (_pads.get(pad_id, {}) as Dictionary).duplicate(true)
+
+
+func trigger_pad(pad_id: String, element := "") -> Dictionary:
+	if not _pads.has(pad_id):
+		return {"ok": false, "reason": "unknown_pad"}
+	var st: Dictionary = _pads[pad_id]
+	st["hits"] = int(st.get("hits", 0)) + 1
+	st["cooldown"] = PAD_COOLDOWN_S
+	var detail := {"pad": pad_id, "hits": int(st["hits"])}
+	match pad_id:
+		"water_sheet_ram":
+			st["wet"] = true
+			detail["wet"] = true
+			if game != null and game.player != null and game.player.has_method("kick"):
+				var fwd := Vector3(0.0, 0.0, -1.0)
+				if game.player.get("state") != null and game.player.state.velocity.length() > 0.2:
+					fwd = game.player.state.velocity.normalized()
+				game.player.kick(fwd * 6.0)
+		"bank_carve_lip":
+			detail["vault"] = true
+			if game != null and game.player != null and game.player.has_method("kick"):
+				game.player.kick(Vector3(0.0, 9.0, -4.0))
+		"verb_switch_shield":
+			var cur := String(st.get("shield", "plated"))
+			var nxt := "exposed" if cur == "plated" else "plated"
+			st["shield"] = nxt
+			detail["shield"] = nxt
+		"chemistry_dummy":
+			var elems := ["heat", "cold", "arc", "oil"]
+			var applied: String = element if element != "" else String(elems[(int(st["hits"]) - 1) % elems.size()])
+			var prev := String(st.get("element", ""))
+			var fusion := prev != "" and prev != applied
+			st["element"] = applied
+			st["last_fusion"] = ("%s+%s" % [prev, applied]) if fusion else ""
+			detail["element"] = applied
+			detail["fusion"] = st["last_fusion"]
+	pad_triggered.emit(pad_id, detail)
+	changed.emit()
+	return detail
+
+
+func _build_biome_pads() -> void:
+	if is_instance_valid(_pad_root):
+		_pad_root.queue_free()
+	_pads.clear()
+	_pad_root = Node3D.new()
+	_pad_root.name = "BiomePracticePads"
+	hub.root.add_child(_pad_root)
+	var fy := ground.floor_y + 0.06
+	for spec in BIOME_PADS:
+		var id := String(spec["id"])
+		var at := Vector3(_yard_centre.x + spec["offset"].x, fy, _yard_centre.z + spec["offset"].z)
+		var holder := Node3D.new()
+		holder.name = "Pad_" + id
+		holder.position = at
+		_pad_root.add_child(holder)
+
+		var base_mat := StandardMaterial3D.new()
+		base_mat.albedo_color = Color(spec["color"]).darkened(0.25)
+		base_mat.roughness = 0.55
+		var accent_mat := StandardMaterial3D.new()
+		accent_mat.albedo_color = Color(spec["color"])
+		accent_mat.emission_enabled = true
+		accent_mat.emission = Color(spec["color"])
+		accent_mat.emission_energy_multiplier = 0.7
+
+		var plate := MeshInstance3D.new()
+		var cyl := CylinderMesh.new()
+		cyl.top_radius = PAD_RADIUS_M
+		cyl.bottom_radius = PAD_RADIUS_M + 0.35
+		cyl.height = 0.14
+		plate.mesh = cyl
+		plate.material_override = base_mat
+		holder.add_child(plate)
+
+		# Color-independent geometric shape carrier so color is never the sole cue.
+		var carrier := MeshInstance3D.new()
+		carrier.name = "Shape_" + String(spec["shape"])
+		match String(spec["shape"]):
+			"arrow":
+				var prism := PrismMesh.new()
+				prism.size = Vector3(1.6, 0.9, 2.2)
+				carrier.mesh = prism
+				carrier.position = Vector3(0.0, 0.55, 0.0)
+			"diamond":
+				var box := BoxMesh.new()
+				box.size = Vector3(2.2, 0.5, 2.2)
+				carrier.mesh = box
+				carrier.rotation = Vector3(deg_to_rad(-18.0), deg_to_rad(45.0), 0.0)
+				carrier.position = Vector3(0.0, 0.65, 0.0)
+			"ring":
+				var torus := TorusMesh.new()
+				torus.inner_radius = 1.4
+				torus.outer_radius = 2.0
+				carrier.mesh = torus
+				carrier.position = Vector3(0.0, 1.2, 0.0)
+			_:
+				var pillar := CylinderMesh.new()
+				pillar.top_radius = 0.55
+				pillar.bottom_radius = 0.7
+				pillar.height = 2.4
+				carrier.mesh = pillar
+				carrier.position = Vector3(0.0, 1.2, 0.0)
+		carrier.material_override = accent_mat
+		holder.add_child(carrier)
+
+		var label := Label3D.new()
+		label.name = "Label_" + id
+		label.text = String(spec["label"])
+		label.font_size = 36
+		label.pixel_size = 0.024
+		label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		label.modulate = Palette.SAND
+		label.outline_modulate = Palette.CHARCOAL
+		label.outline_size = 8
+		label.position = Vector3(0.0, 3.0, 0.0)
+		holder.add_child(label)
+
+		_pads[id] = {
+			"id": id,
+			"shape": String(spec["shape"]),
+			"color": Color(spec["color"]),
+			"at": at,
+			"hits": 0,
+			"cooldown": 0.0,
+			"shield": "plated" if id == "verb_switch_shield" else "",
+			"element": "",
+			"node": holder,
+		}
+
+
+func _step_biome_pads(delta: float) -> void:
+	if hub == null or hub.ball == null:
+		return
+	var ball: Vector3 = hub.ball.ball_position()
+	var speed: float = float(hub.ball.planar_velocity().length()) if hub.ball.has_method("planar_velocity") else 0.0
+	for id in _pads:
+		var st: Dictionary = _pads[id]
+		var cd := maxf(0.0, float(st.get("cooldown", 0.0)) - delta)
+		st["cooldown"] = cd
+		if cd > 0.0:
+			continue
+		var at: Vector3 = st["at"]
+		if Vector2(ball.x - at.x, ball.z - at.z).length() <= PAD_RADIUS_M:
+			if id == "water_sheet_ram" and speed < RAM_PAD_SPEED_MPS:
+				continue
+			trigger_pad(id)
 
 
 func _update_inside() -> void:

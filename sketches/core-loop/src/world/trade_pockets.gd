@@ -103,6 +103,62 @@ static func decide(mem: Dictionary, offer: Dictionary, took: bool) -> void:
 	elif not took:
 		mem.last_refused = offer.stage
 
+static func accept_offer(mem: Dictionary, offer: Dictionary, run = null) -> Dictionary:
+	decide(mem, offer, true)
+	var explicit := 0
+	if bool(offer.get("curse", false)) and run != null and run.has_method("add_curse"):
+		var cid := "trade_stage_%d" % int(offer.get("stage", 0))
+		explicit = int(run.add_curse(cid, 1, "trade_pocket", int(offer.get("tier", 1))))
+	return {"accepted": true, "curse_stacks": curse_stacks(run), "explicit_stacks": explicit}
+
+
+static func curse_stacks(run) -> int:
+	if run == null:
+		return 0
+	if run.has_method("curse_stacks"):
+		return int(run.curse_stacks())
+	var total := 0
+	var mem = run.get("trade_memory") if "trade_memory" in run else null
+	if mem is Dictionary:
+		var decisions: Dictionary = mem.get("decisions", {})
+		var offers: Dictionary = mem.get("offers", {})
+		var counted_stages := {}
+		for key in offers:
+			var spec = offers[key]
+			if spec is Dictionary and not spec.is_empty():
+				var off: Dictionary = spec.get("trade", {})
+				var st := str(off.get("stage", key))
+				if bool(off.get("curse", false)) and bool(decisions.get(st, false)):
+					counted_stages[st] = true
+					total += 1
+		for off in mem.get("seen", []):
+			if off is Dictionary:
+				var st := str(off.get("stage", ""))
+				if not counted_stages.has(st) and bool(off.get("curse", false)) and bool(decisions.get(st, false)):
+					counted_stages[st] = true
+					total += 1
+	var cstate = run.get_meta(CONTRACT_META) if run.has_meta(CONTRACT_META) else null
+	if cstate is Dictionary and int(cstate.get("contract_curses", 0)) > 0:
+		total += int(cstate.get("contract_curses", 0))
+	return total
+
+
+static func contract_for_stage(stage: int, run_seed: int) -> Dictionary:
+	var h := absi(hash([run_seed, stage, "trade_contract"]))
+	var cid := OVERTIME_CONTRACT if (h % 2) == 0 else SALVAGE_AUCTION
+	var row: Dictionary = (CONTRACTS[cid] as Dictionary).duplicate(true)
+	row["stage"] = stage
+	return row
+
+
+static func stage_contract_devices(stage: int, run_seed: int, at: Vector2) -> Array:
+	var contract := contract_for_stage(stage, run_seed)
+	var cid := String(contract["id"])
+	if cid == OVERTIME_CONTRACT:
+		return [{"id": cid, "device": "trade_chest", "contract": cid, "family": "risk", "tier": 2, "pay": "health", "owner": "gamble", "at": at, "rarities": GAMBLE_HIGH_RARITIES.duplicate(), "high_impact": true}]
+	return [{"id": cid, "device": "trade_chest", "contract": cid, "family": "safe", "tier": 1, "pay": "cogs", "owner": "kindness", "at": at, "rarities": GAMBLE_RARITIES.duplicate(), "high_impact": true}]
+
+
 static func door_words(offer: Dictionary, counter: String) -> String:
 	var row: Dictionary = DOOR_WORDS[String(offer.family)]
 	return "%s: %s\n%s" % [row.name, counter, row.line]
@@ -362,6 +418,8 @@ static func settle_overtime_contract(run, clear_seconds: float, at := Vector3.ZE
 	var row: Dictionary = CONTRACTS[OVERTIME_CONTRACT]
 	if clear_seconds >= 0.0 and clear_seconds <= float(row["time_limit_s"]):
 		var payout := int(row["payout_cogs"])
+		if run.has_method("curse_payout_bonus"):
+			payout = roundi(float(payout) * (1.0 + float(run.curse_payout_bonus())))
 		run.add_cogs(payout)
 		run.add_core("overtime_contract", at)
 		var PartsScript = load("res://src/build/parts.gd")
@@ -379,7 +437,10 @@ static func settle_overtime_contract(run, clear_seconds: float, at := Vector3.ZE
 	var actual_loss: float = maxf(0.0, minf(want_loss, float(run.hp) - floor_hp))
 	run.hp = maxf(floor_hp, float(run.hp) - actual_loss)
 	run.since_damage = 0.0
-	return {"ok": true, "won": false, "cogs_paid": 0, "hp_lost": actual_loss, "floor_hp": floor_hp}
+	st["contract_curses"] = int(st.get("contract_curses", 0)) + 1
+	if run.has_method("add_curse"):
+		run.add_curse("overtime_contract_%d" % int(run.stage), 1, "trade_pocket", 1)
+	return {"ok": true, "won": false, "cogs_paid": 0, "hp_lost": actual_loss, "floor_hp": floor_hp, "curse_stacks": curse_stacks(run)}
 
 
 static func bid_salvage_auction(run, bid_cogs: int, rng: RandomNumberGenerator = null) -> Dictionary:

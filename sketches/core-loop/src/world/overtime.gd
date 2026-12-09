@@ -22,6 +22,11 @@ const WET_S := 8.0
 const ARC_JUMP_M := 8.0
 const ARC_JUMP_SHARE := 0.6
 const ELITE_KIND := "plated_brute"
+const WORLD_ELITES := {
+	1: "plated_brute",
+	2: "pit_jaw",
+	3: "ballast_heavy",
+}
 const OVERTIME_SEQ := 910000
 const WAVE_CROSS_HOLD_S := 1.5
 const WATER_ALPHA := 0.45
@@ -256,7 +261,10 @@ func _land_wave() -> void:
 		return
 	var waves: Array = _row_waves()
 	var kinds: Array = (waves[waves.size() - 1] as Array).duplicate() if not waves.is_empty() else []
-	kinds.append(ELITE_KIND)
+	var world := 1
+	if ctx != null and ctx.get("stages") != null and ctx.get("terrain") != null:
+		world = int(ctx.stages.world_of(int(ctx.terrain.stage)))
+	kinds.append(elite_kind_for(_row, world))
 	var ball: Vector3 = ctx.player.ball_position()
 	var away := atan2(centre.z - ball.z, centre.x - ball.x)
 	var drops: Array[Vector3] = []
@@ -275,6 +283,13 @@ func _land_wave() -> void:
 
 func _row_waves() -> Array:
 	return _row.get("waves", [])
+
+
+static func elite_kind_for(row: Dictionary, world := 1) -> String:
+	var explicit := String(row.get("elite", ""))
+	if explicit != "":
+		return explicit
+	return String(WORLD_ELITES.get(world, ELITE_KIND))
 
 
 func _alive(enemy) -> bool:
