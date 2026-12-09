@@ -53,14 +53,30 @@ def spoke_segments():
 
 
 def slab_strip(s, bearing, r0, r1, w, y, color):
-    """A closed flat slab along a bearing from radius r0 to r1, w wide, top at y, with chamfered long sides."""
+    """A closed flat slab along a bearing from radius r0 to r1, w wide, top at y, with chamfered long sides.
+    Start and end radii are circularly trimmed per lateral offset so the spoke butts cleanly against the central plaza
+    (R = PLAZA_R) and ring walk (R = RING_R +- 3.0) with ZERO overlapping top faces and zero z-fighting slivers."""
     b = math.radians(bearing)
     d = (math.sin(b), -math.cos(b))
     n = (math.cos(b), math.sin(b))
+    offs = ((-w / 2 - CHAMFER, 0.0), (-w / 2, y), (w / 2, y), (w / 2 + CHAMFER, 0.0))
+
+    def trim_r(r, is_start):
+        if is_start and r < L.PLAZA_R + 0.5:
+            # Tuck cleanly into the plaza's downward chamfer strictly outside the flat R = PLAZA_R top.
+            return [math.sqrt(max(1.0, (L.PLAZA_R + 0.08) ** 2 - off * off)) for off, _ in offs]
+        if not is_start and abs(r - (L.RING_R - 3.0)) < 0.25:
+            # Butt cleanly against the ring walk's inner wall strictly outside R = RING_R - 3.0.
+            return [math.sqrt(max(1.0, (L.RING_R - 3.0 - 0.04) ** 2 - off * off)) for off, _ in offs]
+        if is_start and abs(r - (L.RING_R + 3.0)) < 0.25:
+            # Start strictly outside the ring walk's outer wall R = RING_R + 3.0.
+            return [L.RING_R + 3.0 + 0.04 for _ in offs]
+        return [r for _ in offs]
+
     pts = []
-    for r in (r0, r1):
-        cx, cz = d[0] * r, d[1] * r
-        for off, h in ((-w / 2 - CHAMFER, 0.0), (-w / 2, y), (w / 2, y), (w / 2 + CHAMFER, 0.0)):
+    for r_list in (trim_r(r0, True), trim_r(r1, False)):
+        for r_eff, (off, h) in zip(r_list, offs):
+            cx, cz = d[0] * r_eff, d[1] * r_eff
             pts.append((cx + n[0] * off, h, cz + n[1] * off))
     s.add(pts, [(0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (0, 1, 2, 3), (4, 5, 6, 7), (0, 3, 7, 4)], color)
 
@@ -148,13 +164,13 @@ def plaza(s):
         a1 = math.tau * (k + 1) / 48 - 0.008
         deg = (k + 0.5) * 360.0 / 48.0
         if not near_station(deg, 10.5):
-            cp.disc_y(s, L.RING_R + 2.35, L.RING_R + 2.95, SLAB - 0.004, SLAB + 0.018, 2,
+            cp.disc_y(s, L.RING_R + 2.35, L.RING_R + 2.84, SLAB - 0.004, SLAB + 0.018, 4,
                       cp.jitter_tone("stone_lt", k + 3, 0.08), arc=(a0, a1))
             a = math.tau * (k + 0.5) / 48
-            r = L.RING_R + 2.66
+            r = L.RING_R + 2.60
             cp.pk.hexstud(s, (math.sin(a) * r, SLAB + 0.016, -math.cos(a) * r), (0, 1, 0), 0.16, 0.042, T["copper_dk"])
-        if not near_station(deg, 6.0):
-            cp.disc_y(s, L.RING_R - 2.95, L.RING_R - 2.45, SLAB - 0.004, SLAB + 0.016, 2,
+        if not near_station(deg, 7.5):
+            cp.disc_y(s, L.RING_R - 2.82, L.RING_R - 2.38, SLAB - 0.004, SLAB + 0.016, 4,
                       cp.jitter_tone("stone_mid", k + 11, 0.07), arc=(a0, a1))
 
     # Spoke paving joints, copper curb brackets, and bracketed mint station thresholds.
@@ -164,7 +180,7 @@ def plaza(s):
         n = (math.cos(b), math.sin(b))
         r = r0 + 3.2
         k = 0
-        while r < r1 - 2.2:
+        while r < r1 - 2.6:
             cx, cz = d[0] * r, d[1] * r
             cp.obox(s, (L.SPOKE_W - 0.2, 0.010, 0.24), (cx, SLAB + 0.002, cz), T["stone_dk"], yaw=-b)
             if k % 2 == 0:
@@ -174,19 +190,23 @@ def plaza(s):
             r += 4.2
             k += 1
 
+    # Bracketed mint station thresholds sit cleanly at the spoke mouth (R = RING_R - 3.70) for all 6 ring stations so
+    # they frame each station entrance without cutting across Moss's work mat, the Console stool, or the Pet Pen;
+    # the Launch Gate threshold sits right in front of the gate pad (r1 - 1.0).
     for sid, bearing, r0, r1 in spokes():
         b = math.radians(bearing)
         d = (math.sin(b), -math.cos(b))
         n = (math.cos(b), math.sin(b))
-        r = r1 - 1.0
+        r = r1 - 1.0 if sid == "gate" else L.RING_R - 3.70
         cx, cz = d[0] * r, d[1] * r
-        cp.obox(s, (L.SPOKE_W - 0.18, 0.022, 0.88), (cx, SLAB + 0.009, cz), T["iron_hi"], yaw=-b)
-        cp.obox(s, (L.SPOKE_W - 0.44, 0.028, 0.56), (cx, SLAB + 0.018, cz), T["mint"], yaw=-b)
+        base_y = SLAB if sid == "gate" else SLAB - 0.004
+        cp.obox(s, (L.SPOKE_W - 0.18, 0.022, 0.88), (cx, base_y + 0.011, cz), T["iron_hi"], yaw=-b)
+        cp.obox(s, (L.SPOKE_W - 0.44, 0.028, 0.56), (cx, base_y + 0.020, cz), T["mint"], yaw=-b)
         for sx in (-1, 1):
             bx = cx + n[0] * sx * (L.SPOKE_W / 2 - 0.14)
             bz = cz + n[1] * sx * (L.SPOKE_W / 2 - 0.14)
-            cp.obox(s, (0.36, 0.036, 0.96), (bx, SLAB + 0.018, bz), T["copper"], yaw=-b)
-            cp.pk.hexstud(s, (bx, SLAB + 0.036, bz), (0, 1, 0), 0.10, 0.028, T["copper_dk"])
+            cp.obox(s, (0.36, 0.036, 0.96), (bx, base_y + 0.018, bz), T["copper"], yaw=-b)
+            cp.pk.hexstud(s, (bx, base_y + 0.036, bz), (0, 1, 0), 0.10, 0.028, T["copper_dk"])
 
 
 def plaza_sockets():

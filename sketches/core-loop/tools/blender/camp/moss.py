@@ -59,17 +59,19 @@ def moss_figure(s):
     cp.obox(s, (0.075, 0.48, 0.05), (mx + 0.52, dy + 1.70, mz + 0.62), T["copper"], roll=-0.22)
     cp.obox(s, (0.22, 0.13, 0.06), (mx + 0.57, dy + 1.93, mz + 0.62), T["copper_hi"], roll=-0.22)
 
-    # Neck collar, expressive blocky-rounded head, warm beard, billed mechanic cap & brass twin-lens goggles.
+    # Neck collar, rounded sculpted head with friendly dark eyes, warm beard, billed mechanic cap & brass twin-lens goggles.
     pk.frustum(s, 0.16, 0.15, dy + 1.56, dy + 1.70, 8, T["canvas"], caps=(True, True), at=(mx, mz))
-    cp.chamfer_box(s, (0.44, 0.44, 0.42), (mx, dy + 1.90, mz + 0.02), T["sandstone"], bevel=0.065)
-    cp.chamfer_box(s, (0.40, 0.22, 0.19), (mx, dy + 1.75, mz + 0.19), T["timber_dk"], bevel=0.04)
-    cp.obox(s, (0.26, 0.08, 0.10), (mx, dy + 1.85, mz + 0.25), T["timber"])
+    cp.chamfer_box(s, (0.44, 0.44, 0.42), (mx, dy + 1.90, mz + 0.02), T["sandstone"], bevel=0.095)
+    cp.chamfer_box(s, (0.40, 0.22, 0.19), (mx, dy + 1.75, mz + 0.19), T["timber_dk"], bevel=0.055)
+    cp.obox(s, (0.26, 0.075, 0.10), (mx, dy + 1.84, mz + 0.25), T["timber"])
     cp.obox(s, (0.09, 0.10, 0.10), (mx, dy + 1.92, mz + 0.25), T["terracotta"])
-    cp.chamfer_box(s, (0.48, 0.18, 0.46), (mx, dy + 2.14, mz + 0.01), T["petrol_dk"], bevel=0.05)
+    for sx in (-1, 1):
+        pk.disc_z(s, 0.0, 0.042, mz + 0.22, mz + 0.25, 6, T["charcoal"], at=(mx + sx * 0.11, dy + 1.97))
+    cp.chamfer_box(s, (0.48, 0.18, 0.46), (mx, dy + 2.14, mz + 0.01), T["petrol_dk"], bevel=0.065)
     cp.obox(s, (0.44, 0.055, 0.24), (mx, dy + 2.06, mz + 0.27), T["petrol"])
     for sx in (-1, 1):
         pk.disc_z(s, 0.0, 0.11, mz + 0.21, mz + 0.28, 8, T["brass"], at=(mx + sx * 0.125, dy + 2.14))
-        pk.disc_z(s, 0.0, 0.075, mz + 0.27, mz + 0.30, 8, T["glass_warm"], at=(mx + sx * 0.125, dy + 2.14))
+        pk.disc_z(s, 0.0, 0.075, mz + 0.27, mz + 0.30, 8, T["amber_hi"], at=(mx + sx * 0.125, dy + 2.14))
 
 
 def counter(s):
@@ -164,7 +166,9 @@ def canopy(s):
         pk.strut(s, (px, CANOPY_Y - 1.35, 0.6), (px - sx * 1.15, CANOPY_Y - 0.22, 0.6), 0.12, 0.12, T["iron"])
         pk.strut(s, (px, CANOPY_Y - 1.25, 0.6), (px, CANOPY_Y - 0.22, 1.38), 0.11, 0.11, T["iron"])
     cp.obox(s, (W + 1.1, 0.14, 0.18), (0.0, CANOPY_Y - 0.34, 1.50), T["copper_dk"])
-    pk.tube(s, (W / 2 + 0.18, CANOPY_Y - 0.36, 1.42), (W / 2 + 0.18, 0.25, 0.74), 0.075, 0.075, 6, T["copper"], caps=(True, True))
+    # Run the copper downspout cleanly vertically behind the right canopy post so it never cuts across the jukebox.
+    pk.tube(s, (W / 2 + 0.18, CANOPY_Y - 0.36, 1.42), (W / 2 + 0.18, CANOPY_Y - 0.56, 0.62), 0.072, 0.072, 6, T["copper"], caps=(True, True))
+    pk.tube(s, (W / 2 + 0.18, CANOPY_Y - 0.52, 0.62), (W / 2 + 0.18, 0.28, 0.62), 0.072, 0.072, 6, T["copper"], caps=(True, True))
     # Hanging caged hammered-copper workshop lanterns right at LAMPS.
     for x, y, z in LAMPS:
         pk.tube(s, (x, CANOPY_Y - 0.05, z), (x, y + 0.34, z), 0.032, 0.032, 6, T["iron"], caps=(True, True))

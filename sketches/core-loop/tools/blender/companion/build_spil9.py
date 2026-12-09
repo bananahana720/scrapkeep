@@ -169,25 +169,30 @@ class Model:
         self.clips.update(HULL_CLIPS)
         for name, p in [
             ("Hull", (0, 0, 0)), ("Deck", (0, .18, 0)), ("LiftPlenum", (0, -.17, 0)),
-            ("Bumper", (0, -.07, 0)), ("ServiceBrow", (0, .065, -.355)),
-            ("EscapeWitness", (0, .022, -.382)), ("WitnessAperture", (0, .022, -.366)),
-            ("Socket.01", (-.29, .225, 0)), ("Socket.02", (.29, .225, 0)),
+            ("Bumper", (0, -.083, 0)), ("ServiceBrow", (0, .056, -.348)),
+            ("EscapeWitness", (0, .044, -.386)), ("WitnessAperture", (0, .044, -.368)),
+            ("Socket.01", (-.29, .226, 0)), ("Socket.02", (.29, .226, 0)),
             ("TrailWitness", (0, -.13, .34)),
         ]:
             self.bone(name, p)
 
-        # Symmetrical 10-sided twin-lobed rounded octagon matching approved NB3 spil9_ref.png across all 4 angles
-        # (|x| <= 0.56 so Mk2Fins sweep past; z <= 0.37 so Mk4Exhaust sits behind rear).
+        # Symmetrical 12-sided rounded hull matching approved NB3 spil9_ref.png across all 4 angles:
+        #   - Front center (i=0): petrol-teal panel holding the hooded optical eye + louvered brass radiator vent.
+        #   - Front left/right shoulders (i=1, 11): twin broad vertical cream/bone racing stripes wrapping cleanly
+        #     across all 3 bands (keel, mid wall, upper bevel) into the cream top deck!
+        #   - Side end-caps (i=2,3,9,10) & entire rear half (i=4..8): clean solid petrol-teal (zero blank cream
+        #     side walls, zero rear L-notch!).
+        # (|x| <= 0.54 so Mk2Fins sweep past; z <= 0.35 so Mk4Exhaust sits behind rear.)
         outline = [
-            (-.34, -.36), (.34, -.36), (.53, -.19), (.54, .17), (.38, .35), (.14, .33),
-            (-.14, .33), (-.38, .35), (-.54, .17), (-.53, -.19),
+            (-.21, -.36), (.21, -.36), (.42, -.32), (.53, -.17), (.54, .16), (.40, .33),
+            (.16, .35), (-.16, .35), (-.40, .33), (-.54, .16), (-.53, -.17), (-.42, -.32),
         ]
-        petrol_keel = common.mix("petrol", "charcoal", .32)
+        petrol_keel = common.mix("petrol", "charcoal", .30)
         petrol_top = common.mix("petrol", "bone", .06)
 
         def sculpted_hull():
             rings = []
-            for height, shrink in [(-.20, .10), (-.11, .0), (.11, .0), (.20, .09)]:
+            for height, shrink in [(-.20, .10), (-.115, .0), (.115, .0), (.20, .09)]:
                 rings.append([self.part.bm.verts.new(g((x * (1.0 - shrink), height, z * (1.0 - shrink)))) for x, z in outline])
             faces = [self.part.bm.faces.new(list(reversed(rings[0]))), self.part.bm.faces.new(rings[-1])]
             self.part.paint([faces[0]], "paint", petrol_keel)
@@ -197,11 +202,7 @@ class Model:
                 for i in range(n):
                     j = (i + 1) % n
                     face = self.part.bm.faces.new((rings[band][i], rings[band][j], rings[band + 1][j], rings[band + 1][i]))
-                    # Symmetrical broad cream/bone vertical shoulder stripes on left/right flanks (i=2,8) wrapping
-                    # cleanly across upper bevel shoulders (i=1,9,3,7 on top band) into the cream top deck!
-                    if i in (2, 8) and band >= 1:
-                        self.part.paint([face], "paint", "bone")
-                    elif band == 2 and i in (1, 9, 3, 7):
+                    if i in (1, 11):
                         self.part.paint([face], "paint", "bone")
                     elif band == 0:
                         self.part.paint([face], "paint", petrol_keel)
@@ -211,31 +212,34 @@ class Model:
             return faces
 
         self.shape("Hull", sculpted_hull)
-        # Front-right recessed hammered-brass radiator grille (with dark louver inset) & rear riveted brass hatch plate.
-        self.box("Hull", (.18, .12, .035), (.23, .01, -.355), "bare_metal")
-        self.box("Hull", (.13, .05, .022), (.23, .01, -.369), "rubber")
-        self.box("Hull", (.26, .14, .035), (.00, .02, .338), "bare_metal")
 
-        # Recessed cream/bone top deck with petrol center rib, framed by the hull's petrol upper bezel.
-        deck_outline = [(x * .86, -z * .84) for x, z in reversed(outline)]
-        deck_faces = self.shape("Deck", self.part.prism, "paint", deck_outline, .062,
-                                matrix=Matrix.Translation(g((0, .195, 0))), color="bone")
-        for i, f in enumerate(deck_faces):
-            if i in (3, 8):
-                self.part.paint([f], "paint", "petrol")
+        # Front-right (viewer-right = -X when facing -Z) hammered-brass louvered radiator vent strictly above the
+        # rubber belt (3 brass ribs, 2 dark slots) + centered rear hammered-brass inspection hatch plate.
+        self.box("Hull", (.116, .068, .024), (-.142, .016, -.362), "bare_metal")
+        for dx in (-.026, .026):
+            self.box("Hull", (.022, .048, .014), (-.142 + dx, .016, -.372), "rubber")
+        self.box("Hull", (.22, .11, .026), (.00, .012, .354), "bare_metal")
+
+        # Recessed octagonal cream/bone top deck framed by the hull's petrol upper shoulder rim.
+        deck_outline = [
+            (-.35, .28), (.35, .28), (.45, .14), (.45, -.14),
+            (.35, -.28), (-.35, -.28), (-.45, -.14), (-.45, .14),
+        ]
+        self.shape("Deck", self.part.prism, "paint", deck_outline, .048,
+                   matrix=Matrix.Translation(g((0, .196, 0))), color="bone")
 
         # Underside dark-rubber lift plenum & three hexagonal hammered-brass hover thruster rings.
-        self.box("LiftPlenum", (.78, .09, .48), (0, -.165, 0), "rubber")
+        self.box("LiftPlenum", (.78, .085, .48), (0, -.165, 0), "rubber")
         for i, p in enumerate([(-.27, -.21, .10), (.27, -.21, .10), (0, -.21, -.18)], 1):
             name = f"LiftWell.{i:02d}"
             self.bone(name, p)
-            self.cyl(name, .098, .046, p, segs=6, slot="bare_metal", axis="Y", caps=True)
+            self.cyl(name, .096, .046, p, segs=6, slot="bare_metal", axis="Y", caps=True)
 
-        # Continuous contoured 10-sided dark-rubber waist bumper belt wrapping cleanly around the chassis,
-        # clamped by 4 hammered-brass corner straps matching spil9_ref.png!
+        # Continuous contoured 12-sided dark-rubber waist bumper belt seated lower (y = -0.118..-0.048) so the
+        # circular optical eye housing clears the belt cleanly with zero overlap!
         def contoured_bumper():
             n = len(outline)
-            y0, y1 = -.112, -.028
+            y0, y1 = -.118, -.048
             r_in, r_out = 0.96, 1.055
             verts = []
             for x, z in outline:
@@ -256,26 +260,47 @@ class Model:
             return faces
 
         self.shape("Bumper", contoured_bumper)
-        # Four hammered-brass corner clamping straps securing the rubber bumper to the chassis.
-        for sx in (-1, 1):
-            for sz, zc, xc in ((-1, -.28, .44), (1, .26, .45)):
-                self.box("Bumper", (.085, .102, .075), (sx * xc, -.07, zc), "bare_metal")
 
-        # Curved petrol eyebrow visor hood, octagonal dark optical bezel, and luminous #8BF0D3 mint eye dome!
-        self.box("ServiceBrow", (.30, .078, .072), (0, .092, -.362), color="petrol")
-        self.cyl("WitnessAperture", .090, .038, (0, .024, -.366), segs=8, slot="rubber", axis="Z", caps=True)
-        # Convex 8-sided luminous mint optical eye dome (protected from AO by bake_keep!).
+        # Four hammered-brass corner clamping straps rotated strictly tangent to the exact corner belt facets so they
+        # wrap FLUSH around the chamfered rubber bumper corners (zero sharp axis-aligned poking wedges!).
+        for edge_idx in (2, 4, 8, 10):
+            ax, az = outline[edge_idx]
+            bx_, bz_ = outline[(edge_idx + 1) % len(outline)]
+            mx, mz = (ax + bx_) * 0.5, (az + bz_) * 0.5
+            dx, dz = bx_ - ax, bz_ - az
+            # Outward unit normal in Godot (X, Z) -> Blender (X, -Z)
+            ln = math.hypot(dx, dz)
+            nx, nz = -dz / ln, dx / ln
+            if nx * mx + nz * mz < 0:
+                nx, nz = -nx, -nz
+            # Strap center sits right on the outer belt facet, rotated around Blender Z to align with the corner tangent.
+            ang_bl = math.atan2(-dz, dx)
+            cx, cz = mx * 1.035 + nx * 0.004, mz * 1.035 + nz * 0.004
+            self.shape("Bumper", self.part.box, "bare_metal", (0.092, 0.044, 0.088),
+                       loc=self.point((cx, -.083, cz)), rot=(0.0, 0.0, ang_bl))
+
+        # Smooth arched petrol cowl hood (ServiceBrow), beveled hammered-brass outer bezel + recessed dark socket
+        # (WitnessAperture), and convex glowing #8BF0D3 mint optical eye dome (EscapeWitness), all seated cleanly at
+        # y = +0.044 (strictly above the -0.048 rubber waist belt — zero belt overlap!).
+        def arched_hood():
+            return self.part.cyl("paint", .096, .088, .070, 6, loc=self.point((0, .054, -.348)),
+                                 rot=(math.pi / 2, math.pi / 6, 0), caps=True, color="petrol")
+        self.shape("ServiceBrow", arched_hood)
+        self.cyl("WitnessAperture", .075, .038, (0, .044, -.368), segs=8, slot="bare_metal", axis="Z", caps=True)
+        self.cyl("WitnessAperture", .061, .022, (0, .044, -.379), segs=6, slot="rubber", axis="Z", caps=True)
         def mint_eye():
-            return self.part.cyl("paint", .070, .052, .034, 8, loc=self.point((0, .024, -.385)),
+            return self.part.cyl("paint", .056, .038, .028, 8, loc=self.point((0, .044, -.389)),
                                  rot=(math.pi / 2, 0, 0), caps=True, color="mint")
         self.shape("EscapeWitness", mint_eye)
 
-        # Two raised hexagonal hammered-brass top exhaust / module collars with 6 protruding brass locking lugs each.
-        for x, name in [(-.29, "Socket.01"), (.29, "Socket.02")]:
-            self.ring(name, .095, .145, .062, (x, .228, 0), segs=6, slot="bare_metal")
-            for i in range(6):
-                a = i * math.tau / 6
-                self.wedge(name, (x + .135 * math.cos(a), .258, .135 * math.sin(a)), (.042, .032, .042))
+        # Twin subtly outward-tilted (+-5 deg) hexagonal hammered-brass top exhaust collars WITH deep dark recessed
+        # rubber exhaust bores (zero plain cream deck showing inside the ports!).
+        for side, (x, name) in [(-1, (-.29, "Socket.01")), (1, (.29, "Socket.02"))]:
+            tilt = side * math.radians(5.0)
+            self.shape(name, self.part.ring, "bare_metal", .088, .140, .062, 6,
+                       loc=self.point((x, .226, 0)), rot=(0.0, tilt, 0.0))
+            self.shape(name, self.part.cyl, "rubber", .086, .086, .026, 6,
+                       loc=self.point((x, .212, 0)), rot=(0.0, tilt, 0.0), caps=True)
 
     def module(self, name, offset=(0,0,0), prefix="", mirror=1):
         self.offset, self.prefix, self.mirror = Vector(offset), prefix, mirror

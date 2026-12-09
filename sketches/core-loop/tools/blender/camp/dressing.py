@@ -196,12 +196,12 @@ def fire_pit(s):
         pk.tube(s, (-d[0] * 0.22, y + tilt * 0.38, -d[1] * 0.22), (d[0] * 0.26, y + tilt * 0.62, d[1] * 0.26),
                 0.118, 0.112, 6, T["charcoal"], caps=(True, True))
 
-    # Multi-tongue sculpted campfire flames (watertight closed lathes protected by BAKE_KEEP).
-    lathe(s, [(0.0, 0.34), (0.28, 0.40), (0.34, 0.56), (0.20, 0.84), (0.06, 1.06), (0.0, 1.16)], 7, T["flame_core"])
+    # Multi-tongue sculpted campfire flames (rich fire-orange & glowing golden-amber, never pale sage).
+    lathe(s, [(0.0, 0.34), (0.28, 0.40), (0.34, 0.56), (0.20, 0.84), (0.06, 1.06), (0.0, 1.16)], 7, T["amber_hi"])
     for k, (ang, rad, h_top, col) in enumerate((
         (0.4, 0.30, 1.04, "ember_hi"),
-        (2.4, 0.34, 0.94, "amber"),
-        (4.5, 0.28, 1.12, "amber_hi"),
+        (2.4, 0.34, 0.94, "ember"),
+        (4.5, 0.28, 1.12, "flame_core"),
         (1.4, 0.42, 0.78, "ember"),
         (3.5, 0.40, 0.82, "ember_hi"),
     )):

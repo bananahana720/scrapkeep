@@ -49,7 +49,7 @@ const DRESSING := [
 
 const BARGE_AT := Vector3(-120.0, 5.0, -125.0)
 const BARGE_YAW_DEG := -20.0
-const TREES := [[-70.0, -40.0], [75.0, 45.0], [-40.0, 75.0], [40.0, -95.0], [-95.0, 55.0], [100.0, -75.0]]
+const TREES := [[-70.0, -40.0], [88.0, 68.0], [-40.0, 75.0], [40.0, -95.0], [-95.0, 55.0], [100.0, -75.0]]
 
 
 static func at(bearing: float, r: float) -> Vector3:

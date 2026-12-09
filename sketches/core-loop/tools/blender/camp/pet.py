@@ -109,18 +109,19 @@ def pet(s):
         for toe in (-0.075, 0.0, 0.075):
             cp.obox(s, (0.048, 0.055, 0.075), (x + toe, 0.032, z + 0.135), T["iron_rim"])
 
-    # Hero Big Warm Amber-Gold Headlamp Eye in a hooded hammered-copper bezel (NEVER mint!).
+    # Hero Big Warm Amber-Gold Headlamp Eye in a clean beveled round hammered-copper bezel matching camp_pet_ref.png!
+    # Zero rectangular forehead plank; smooth stepped circular housing + convex glowing golden-amber ribbed glass dome.
     ex, ey, ez = EYE
-    pk.disc_z(s, 0.0, 0.285, ez - 0.27, ez - 0.07, 14, T["copper"], at=(ex, ey))
-    pk.disc_z(s, 0.22, 0.295, ez - 0.10, ez - 0.03, 14, T["copper_dk"], at=(ex, ey))
-    pk.disc_z(s, 0.0, 0.225, ez - 0.25, ez - 0.045, 14, T["amber"], at=(ex, ey))
-    pk.disc_z(s, 0.0, 0.165, ez - 0.22, ez - 0.022, 14, T["amber_hi"], at=(ex, ey))
-    pk.disc_z(s, 0.0, 0.095, ez - 0.18, ez - 0.005, 12, T["glass_warm"], at=(ex, ey))
-    # Protective curved top eyelid visor brow hooding the headlamp eye!
-    cp.obox(s, (0.44, 0.08, 0.22), (ex, ey + 0.26, ez - 0.10), T["copper_hi"], pitch=0.28)
+    pk.disc_z(s, 0.0, 0.295, ez - 0.28, ez - 0.10, 16, T["copper_dk"], at=(ex, ey))
+    pk.disc_z(s, 0.215, 0.305, ez - 0.115, ez - 0.025, 16, T["copper"], at=(ex, ey))
+    pk.disc_z(s, 0.195, 0.235, ez - 0.06, ez - 0.015, 16, T["iron_hi"], at=(ex, ey))
+    # Convex glowing warm amber-gold glass dome (rich golden orange -> bright amber -> sunlit gold center, never pale cream).
+    ell(s, (ex, ey, ez - 0.105), (0.215, 0.215, 0.135), "amber", 16, 8)
+    ell(s, (ex, ey, ez - 0.075), (0.165, 0.165, 0.115), "amber_hi", 14, 6)
+    ell(s, (ex, ey, ez - 0.048), (0.105, 0.105, 0.095), "flame_core", 12, 6)
     for k in range(6):
         ang = math.tau * k / 6 + math.pi / 6
-        pk.hexstud(s, (ex + 0.255 * math.cos(ang), ey + 0.255 * math.sin(ang), ez - 0.04), (0, 0, 1), 0.024, 0.02, T["brass"])
+        pk.hexstud(s, (ex + 0.262 * math.cos(ang), ey + 0.262 * math.sin(ang), ez - 0.032), (0, 0, 1), 0.024, 0.022, T["brass"])
 
     # Friendly bolted smile-slot jaw plate & cheek bolts.
     mx, my, mz = MOUTH
@@ -130,14 +131,14 @@ def pet(s):
     for sx in (-1, 1):
         pk.hexstud(s, (HEAD_C[0] + sx * 0.36, 0.90, 0.30), (sx, 0, 0), 0.048, 0.045, T["copper"])
 
-    # Expressive tilted metallic ear-antennae: left perked upright, right charmingly kinked with a copper repair splint!
-    # Left ear (+X): upright tapered oxide cone + brass tip bead.
-    pk.tube(s, (0.28, 1.10, 0.26), (0.44, 1.33, 0.20), 0.115, 0.045, 8, T["oxide"], caps=(True, True))
-    pk.tube(s, (0.42, 1.30, 0.21), (0.47, 1.37, 0.19), 0.048, 0.032, 6, T["copper"], caps=(True, True))
-    # Right ear (-X): bent/kinked ear with hammered-copper hinge splint!
-    pk.tube(s, (-0.23, 1.13, 0.26), (-0.37, 1.24, 0.22), 0.110, 0.070, 8, T["oxide"], caps=(True, True))
-    ell(s, (-0.37, 1.24, 0.22), (0.085, 0.075, 0.085), "copper", 8, 5)
-    pk.tube(s, (-0.37, 1.24, 0.22), (-0.54, 1.16, 0.17), 0.068, 0.038, 8, T["oxide"], caps=(True, True))
+    # Charming balanced paired metallic ear-cones matching camp_pet_ref.png (both clearly readable from front & 3/4,
+    # with a subtle hammered-copper repair cuff on the right ear).
+    # Left ear (+X): compact forward-canted oxide/copper cone + dark tip collar.
+    pk.tube(s, (0.25, 1.13, 0.30), (0.43, 1.32, 0.35), 0.095, 0.046, 10, T["oxide"], caps=(True, True))
+    pk.tube(s, (0.28, 1.16, 0.31), (0.33, 1.21, 0.32), 0.100, 0.088, 10, T["copper"], caps=(True, True))
+    # Right ear (-X): slightly canted partner cone with hammered-copper repair collar!
+    pk.tube(s, (-0.19, 1.15, 0.30), (-0.38, 1.30, 0.35), 0.095, 0.046, 10, T["oxide"], caps=(True, True))
+    pk.tube(s, (-0.25, 1.20, 0.32), (-0.31, 1.24, 0.33), 0.092, 0.078, 10, T["copper_hi"], caps=(True, True))
 
     # Riveted copper collar + buckle ring + swinging hammered-brass Fleet requisition tag!
     pk.disc_z(s, 0.29, 0.39, 0.18, 0.31, 14, T["copper_dk"], at=(0.0, 0.78))

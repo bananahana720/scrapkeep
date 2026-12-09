@@ -320,22 +320,53 @@ def console(s):
         c = on_deck(x, kz, 0.10)
         cp.obox(s, (0.034, 0.034, 0.20), (c[0] + math.sin(ang) * 0.075, c[1] + 0.02, c[2] - 0.04), T["iron"], yaw=ang)
 
-    # Hero knurled luminous mint tuning wheel (the player interaction verb).
+    # Hero luminous mint hemispherical tuning dome (matches camp_stations_ref.png — smooth dome, zero clipping/holes).
     bx, bz = 0.92, 0.0
     knob(s, bx, bz, 0.62, 0.065, "iron_hi", 14)
+    knob(s, bx, bz, 0.51, 0.095, "copper_dk", 14)
     for i in range(9):
         a = math.radians(-128 + i * 32)
-        c = on_deck(bx + 0.53 * math.sin(a), bz - 0.53 * math.cos(a) * 0.9, 0.075)
-        cp.obox(s, (0.048, 0.032, 0.105), c, T["brass"] if i == 4 else T["bone"], yaw=a)
-    knob(s, bx, bz, 0.44, 0.15, "mint_dk", 12, off=0.06)
-    knob(s, bx, bz, 0.37, 0.30, "mint", 12, off=0.06)
-    # 8 knurled grip flutes around the mint wheel + iron pointer bar.
-    for i in range(8):
-        a = math.tau * i / 8
-        kc = on_deck(bx + 0.38 * math.sin(a), bz - 0.38 * math.cos(a) * 0.89, 0.20)
-        cp.obox(s, (0.055, 0.16, 0.055), kc, T["mint_dk"], yaw=a, pitch=0.46)
-    c = on_deck(bx + 0.09, bz - 0.11, 0.36)
-    cp.obox(s, (0.075, 0.045, 0.28), c, T["iron"], yaw=0.5)
+        c = on_deck(bx + 0.56 * math.sin(a), bz - 0.56 * math.cos(a) * 0.894, 0.072)
+        cp.obox(s, (0.044, 0.028, 0.095), c, T["brass"] if i == 4 else T["bone"], yaw=a, pitch=math.atan2(0.45, 0.9))
+    # Smooth watertight 14-sided hemispherical luminous mint glass dome aligned strictly to the sloped deck normal.
+    # Single closed multi-ring mesh (base cap + 5 latitude rings + pole apex) -> smooth silhouette, 1.0000 manifold.
+    dome_r = 0.43
+    n_seg = 14
+    lat_rings = [(0.08, 1.00), (0.14, 0.98), (0.22, 0.90), (0.30, 0.74), (0.37, 0.49), (0.425, 0.20)]
+    u_vec = (1.0, 0.0, 0.0)
+    v_vec = (0.0, -0.447214, 0.894427)
+    d_verts = [on_deck(bx, bz, 0.08)]
+    for h, f in lat_rings:
+        c = on_deck(bx, bz, h)
+        r_ring = dome_r * f
+        for i in range(n_seg):
+            ang = math.tau * i / n_seg
+            ca, sa = math.cos(ang), math.sin(ang)
+            d_verts.append((c[0] + r_ring * ca * u_vec[0] + r_ring * sa * v_vec[0],
+                            c[1] + r_ring * ca * u_vec[1] + r_ring * sa * v_vec[1],
+                            c[2] + r_ring * ca * u_vec[2] + r_ring * sa * v_vec[2]))
+    d_verts.append(on_deck(bx, bz, 0.448))
+    apex = len(d_verts) - 1
+    d_faces = []
+    # Bottom cap (outward normal pointing down into deck)
+    for i in range(n_seg):
+        d_faces.append((0, 1 + (i + 1) % n_seg, 1 + i))
+    # Latitude quad bands
+    for ri in range(len(lat_rings) - 1):
+        b0 = 1 + ri * n_seg
+        b1 = 1 + (ri + 1) * n_seg
+        for i in range(n_seg):
+            j = (i + 1) % n_seg
+            d_faces.append((b0 + i, b0 + j, b1 + j, b1 + i))
+    # Top cap into apex
+    top_b = 1 + (len(lat_rings) - 1) * n_seg
+    for i in range(n_seg):
+        d_faces.append((top_b + i, top_b + (i + 1) % n_seg, apex))
+    s.add(d_verts, d_faces, T["mint"])
+    # Clean flush-seated brass index collar pip riding along the copper bezel rim (never burying into the dome).
+    p_pip0 = on_deck(bx, bz + 0.48 * 0.894, 0.08)
+    p_pip1 = on_deck(bx, bz + 0.48 * 0.894, 0.145)
+    pk.tube(s, p_pip0, p_pip1, 0.055, 0.036, 6, T["brass"], caps=(True, True))
 
     # Side telegraph dispatch shelf with iron brackets, brass Morse keyer & coiled copper headset.
     lh(s, 2.02, 3.12, 1.05, 1.16, -0.46, 0.56, "timber_lt")

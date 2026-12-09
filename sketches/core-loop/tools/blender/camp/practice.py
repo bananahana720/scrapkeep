@@ -240,12 +240,15 @@ def track_apron(s):
         for i in (0, 2):
             add([top[i, j], bot[i, j], bot[i, j + 1], top[i, j + 1]])
     s.add(verts, faces, colors=cols)
-    # Bracketed mint threshold bar + directional amber chevrons + bolted entry guide bollards flanking the apron.
+    # Bracketed mint threshold bar + twin unbroken iron-framed amber directional chevrons + entry guide bollards.
     cp.obox(s, (0.94, 0.022, 8.6), (-27.6, SLAB + 0.011, z0), T["iron_hi"])
     cp.obox(s, (0.68, 0.030, 8.3), (-27.6, SLAB + 0.018, z0), T["mint"])
-    for x in (-25.0, -23.2):
-        for sz in (-1, 1):
-            cp.obox(s, (0.35, 0.02, 1.8), (x - 0.4, SLAB + 0.012, z0 + sz * 0.9), T["amber"], yaw=-sz * math.radians(55))
+    # Solid closed chevron polygons pointing +X into the start straight, positioned cleanly clear of the arch footing.
+    chev_outer = [(-0.82, -1.62), (0.06, -1.62), (0.92, 0.0), (0.06, 1.62), (-0.82, 1.62), (0.04, 0.0)]
+    chev_inner = [(-0.62, -1.44), (-0.02, -1.44), (0.76, 0.0), (-0.02, 1.44), (-0.62, 1.44), (0.16, 0.0)]
+    for cx in (-25.8, -24.1):
+        cp.flat_prism(s, chev_outer, SLAB + 0.006, 0.018, T["iron_hi"], at=(cx, z0))
+        cp.flat_prism(s, chev_inner, SLAB + 0.018, 0.020, T["amber"], at=(cx, z0))
     for sz in (-1, 1):
         bx, bz = -27.6, z0 + sz * 4.55
         pk.frustum(s, 0.24, 0.20, SLAB, SLAB + 0.82, 6, T["iron_hi"], caps=(True, True), at=(bx, bz))
