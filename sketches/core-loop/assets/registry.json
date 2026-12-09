@@ -42456,6 +42456,39 @@
    "loader": "res://assets/materials/craft/scorched_concrete.tres"
   },
   {
+   "id": "nb3_fx_erosion_atlas.png",
+   "path": "res://assets/textures/fx/nb3_fx_erosion_atlas.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/fx_library.gd + src/presentation/world_fx/world_fx_kit.gd",
+   "provenance": {
+    "recipe": "NB3 alpha-erosion mask synthesis matched to vfx_alpha_erosion_masks_ref.png (tileable RGBA: R=smoke/dust, G=fracture/shatter, B=arc/slag, A=wind/foam streak)",
+    "model": "procedural-nb3-matched"
+   }
+  },
+  {
+   "id": "nb3_fx_radial_masks.png",
+   "path": "res://assets/textures/fx/nb3_fx_radial_masks.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/fx_library.gd + src/presentation/world_fx/world_fx_kit.gd",
+   "provenance": {
+    "recipe": "NB3 centered sprite mask synthesis matched to vfx_alpha_erosion_masks_ref.png (RGB: R=cumulus Swiss-cheese puff, G=polygonal Old Works arc, B=spearhead spark smear)",
+    "model": "procedural-nb3-matched"
+   }
+  },
+  {
+   "id": "nb3_fx_wind_ribbon.png",
+   "path": "res://assets/textures/fx/nb3_fx_wind_ribbon.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/highdraft_fx.gd + src/presentation/spillway_fx.gd + src/world/flood.gd",
+   "provenance": {
+    "recipe": "NB3 environmental VFX mask synthesis matched to vfx_world_elements_ref.png (RGB: R=Highdraft wind ribbons, G=Spillway scalloped foam, B=serrated shockwave ring)",
+    "model": "procedural-nb3-matched"
+   }
+  },
+  {
    "path": "res://assets/textures/packed-sand-floor.webp",
    "class": "texture",
    "ships": true,
@@ -44862,6 +44895,9 @@
   "moss_jukebox_trim",
   "nb3_ancient_enamel_ceramic_normal.png",
   "nb3_ancient_enamel_ceramic_roughness.png",
+  "nb3_fx_erosion_atlas.png",
+  "nb3_fx_radial_masks.png",
+  "nb3_fx_wind_ribbon.png",
   "nb3_packed_sand_floor_normal.png",
   "nb3_pilot_illustrated_fabric_normal.png",
   "nb3_plate_fleet.png",
