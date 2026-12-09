@@ -95,6 +95,7 @@ func _build_tool() -> void:
 		_base_color = Color.WHITE
 		_material.albedo_color = _base_color
 		_material.vertex_color_use_as_albedo = true
+		Palette.surface_grain(_material)
 		_windup_rig = parts.rig.instantiate() as Skeleton3D
 		_visual_parent().add_child(_windup_rig)
 		for bone_name in ["KiteWingLeft", "KiteWingRight"]:
@@ -102,6 +103,8 @@ func _build_tool() -> void:
 		for bone_name in ["KitePawLeft", "KitePawRight"]:
 			_paw_bones.append(_windup_rig.find_bone(bone_name))
 		for part in parts.meshes:
+			if part.mesh != null and part.mesh.has_meta("bake_safe"):
+				part.mesh.remove_meta("bake_safe")
 			var mi := MeshInstance3D.new()
 			mi.name = part.name
 			mi.mesh = part.mesh
@@ -279,9 +282,12 @@ func _start_slipstream(origin: Vector3, dir: Vector3) -> void:
 		ribbon.name = "SlipstreamWake"
 		var mesh := MeshInstance3D.new()
 		var box := BoxMesh.new()
-		box.size = Vector3(SWOOP_WIDTH * 0.8, 0.14, SWOOP_LENGTH)
+		box.size = Vector3(SWOOP_WIDTH * 0.8, 0.35, SWOOP_LENGTH)
 		mesh.mesh = box
-		mesh.material_override = Palette.unshaded(Color(Palette.ICE, 0.28))
+		var wake_mat := Palette.unshaded(Color(Palette.ICE, 0.28))
+		Palette.surface_grain(wake_mat)
+		mesh.material_override = wake_mat
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ribbon.add_child(mesh)
 		world_root.add_child(ribbon)
 		ribbon.global_position = origin + dir * (SWOOP_LENGTH * 0.5)

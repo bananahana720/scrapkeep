@@ -35,9 +35,12 @@ func _build_tool() -> void:
 		_base_color = Color.WHITE
 		_material.albedo_color = Color.WHITE
 		_material.vertex_color_use_as_albedo = true
+		Palette.surface_grain(_material)
 		_windup_rig = parts.rig.instantiate() as Skeleton3D
 		_visual_parent().add_child(_windup_rig)
 		for part in parts.meshes:
+			if part.mesh != null and part.mesh.has_meta("bake_safe"):
+				part.mesh.remove_meta("bake_safe")
 			var mi := MeshInstance3D.new()
 			mi.name = part.name
 			mi.mesh = part.mesh
