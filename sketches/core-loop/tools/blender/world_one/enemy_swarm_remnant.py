@@ -1,9 +1,10 @@
-"""Old Works Swarm Remnant: monolithic zero-bolt carved petrol-teal & bone cast-ceramic delta slab.
+"""Old Works Swarm Remnant: monolithic zero-bolt angular carved petrol-teal stoneware delta slab.
 
-STRICT OLD WORKS ZERO-BOLT LAW: zero bolts, zero rivets, zero welds, zero metal bands/collars.
+STRICT OLD WORKS ZERO-BOLT LAW: zero bolts, zero rivets, zero welds, zero metal bands/collars, zero blue glow.
+Crisp stepped stoneware plinth, angular 45-deg carved top bevel facets, subtle weathered ceramic edge
+(never chalky cream), and a razor-sharp narrow recessed #9DFF3C ancient-green rune groove.
 Local actor origin, metres, Blender -Y faces Godot +Z.
 blender -b --factory-startup --python-exit-code 1 -P enemy_swarm_remnant.py
-Procedural bmesh only; no external geometry or textures.
 """
 import math
 import os
@@ -18,8 +19,8 @@ import polish
 from common import Part
 
 
-def _chamfer_tri(radius, cut=0.11):
-    """Equilateral delta outline (apex toward Blender -Y = Godot +Z) with smooth carved corner bevels."""
+def _delta_outline(radius, cut=0.065):
+    """Crisp angular architectural equilateral delta with tight mitered stoneware corner bevels."""
     corners = [
         (0.0, -radius),
         (math.sqrt(3.0) * 0.5 * radius, 0.5 * radius),
@@ -29,20 +30,18 @@ def _chamfer_tri(radius, cut=0.11):
     for i, p in enumerate(corners):
         prev_p = corners[i - 1]
         next_p = corners[(i + 1) % 3]
-        # 3-point rounded ceramic corner chamfer per apex (zero sharp metal vertices!)
         p_a = tuple(p[k] * (1.0 - cut) + prev_p[k] * cut for k in range(2))
-        p_m = tuple(p[k] * (1.0 - cut * 0.42) + 0.5 * (prev_p[k] + next_p[k]) * (cut * 0.42) for k in range(2))
         p_b = tuple(p[k] * (1.0 - cut) + next_p[k] * cut for k in range(2))
-        outline.extend([p_a, p_m, p_b])
+        outline.extend([p_a, p_b])
     return outline
 
 
 def _loft_delta(part, slot, profiles, color=None):
-    """Watertight monolithic lofted delta ceramic shell from stacked (radius, z, cut, col) profiles."""
+    """Watertight monolithic stepped angular delta stoneware shell from stacked (radius, z, cut, col) profiles."""
     bm = part.bm
     rings = []
     for r, z, cut, _col in profiles:
-        pts = _chamfer_tri(r, cut)
+        pts = _delta_outline(r, cut)
         rings.append([bm.verts.new(Vector((x, y, z))) for x, y in pts])
     n = len(rings[0])
     f_bot = bm.faces.new(list(reversed(rings[0])))
@@ -58,13 +57,13 @@ def _loft_delta(part, slot, profiles, color=None):
             part.paint([f], slot, col)
 
 
-def _carved_delta_frame(part, slot, r_in, r_out, z_lo, z_hi, color=None, cut=0.11, top_inset=0.0):
-    """Watertight closed hollow triangular carved frame ring (monolithic stoneware groove/inlay)."""
+def _carved_delta_frame(part, slot, r_in, r_out, z_lo, z_hi, color=None, cut=0.065, top_inset=0.0):
+    """Watertight closed angular triangular carved ceramic frame / recessed rune groove."""
     bm = part.bm
-    in_lo = _chamfer_tri(r_in, cut)
-    out_lo = _chamfer_tri(r_out, cut)
-    in_hi = _chamfer_tri(r_in + top_inset, cut)
-    out_hi = _chamfer_tri(r_out - top_inset, cut)
+    in_lo = _delta_outline(r_in, cut)
+    out_lo = _delta_outline(r_out, cut)
+    in_hi = _delta_outline(r_in + top_inset, cut)
+    out_hi = _delta_outline(r_out - top_inset, cut)
     n = len(in_lo)
     v_il = [bm.verts.new(Vector((x, y, z_lo))) for x, y in in_lo]
     v_ol = [bm.verts.new(Vector((x, y, z_lo))) for x, y in out_lo]
@@ -83,49 +82,51 @@ def _carved_delta_frame(part, slot, r_in, r_out, z_lo, z_hi, color=None, cut=0.1
 
 def build():
     common.reset()
-    # Luminous glazed petrol-teal stoneware matching enemy_swarm_remnant_ref.png
-    common.SLOTS["ancient_enamel"] = {"color": "petrol", "rough": 0.50}
-    # Canonical Old Works casting: edge=0.0 (neutral UV2.y=0.5), smooth carved stoneware chamfers, gentle AO!
-    polish.enable(detail=1, subsurf=0, bevel=0.0, sharp_angle=44.0, edge=0.0, ao_strength=0.32)
+    common.SLOTS["ancient_enamel"] = {"color": "petrol", "rough": 0.52}
+    # Crisp angular carved stoneware facets (sharp_angle=28 keeps every bevel plane razor-crisp, edge=0.0!)
+    polish.enable(detail=1, subsurf=0, bevel=0.0, sharp_angle=28.0, edge=0.0, ao_strength=0.36)
     root = common.empty("SwarmRemnant")
 
-    TEAL_MID = common.mix("petrol", "bone", 0.16)
-    TEAL_DARK = common.mix("petrol", "charcoal", 0.34)
-    GROOVE = common.mix("petrol", "charcoal", 0.52)
-    BONE_TRIM = common.mix("petrol", "bone", 0.58)
+    PLINTH_DARK = common.mix("petrol", "charcoal", 0.56)
+    GROOVE_DARK = common.mix("petrol", "charcoal", 0.68)
+    TEAL_CARVED = common.mix("petrol", "bone", 0.12)
+    STONE_EDGE = common.mix("petrol", "bone", 0.28)  # subtle weathered ceramic edge — ZERO chalky cream halo!
 
     body = Part("RemnantBody")
-    # 1. Monolithic sculpted bright petrol-teal cast-ceramic delta slab (ancient_enamel -> flashes on hit)
-    # Leave color=None so vertex COLOR_0 stays (1,1,1) and does NOT square petrol*petrol in glTF/Cycles!
+    # 1. Monolithic angular stepped petrol-teal stoneware delta monolith (ancient_enamel -> flashes on hit)
+    # color=None keeps vertex COLOR_0 = (1,1,1) so glTF/Cycles never squares petrol*petrol!
     _loft_delta(body, "ancient_enamel", [
-        (0.65, -0.105, 0.11, None),   # stepped underside ceramic foot
-        (0.71, -0.082, 0.11, None),   # lower ceramic bevel
-        (0.74, -0.050, 0.11, None),   # lower outer wall
-        (0.74,  0.048, 0.11, None),   # luminous petrol-teal outer wall
-        (0.67,  0.098, 0.11, None),   # broad carved upper stoneware chamfer
-        (0.60,  0.112, 0.11, None),   # recessed petrol-teal top deck
+        (0.71, -0.072, 0.065, None),  # crisp seated waist above stepped dark plinth
+        (0.74, -0.056, 0.065, None),  # flared angular lower ceramic flange
+        (0.74,  0.046, 0.065, None),  # planar vertical cast-ceramic slab wall
+        (0.65,  0.098, 0.065, None),  # crisp 45-degree architectural carved upper bevel facet
+        (0.58,  0.105, 0.065, None),  # planar recessed stoneware top deck
     ])
 
-    # 2. Delicate carved stoneware accents (paint slot keeps exact vertex colors in Cycles & live Vulkan!)
-    # Subtle underside ceramic plinth base shadow
-    _carved_delta_frame(body, "paint", 0.59, 0.65, -0.112, -0.096, color=TEAL_DARK, cut=0.11, top_inset=0.005)
-    # Crisp pale bone-celadon carved bevel highlight ledge framing the top perimeter (iconic NB3 rim!)
-    _carved_delta_frame(body, "paint", 0.595, 0.648, 0.104, 0.118, color=BONE_TRIM, cut=0.11, top_inset=0.010)
-    # Tight dark carved stoneware channel hugging cleanly around the #9DFF3C rune triangle (leaves broad petrol deck!)
-    _carved_delta_frame(body, "paint", 0.305, 0.455, 0.108, 0.123, color=GROOVE, cut=0.12, top_inset=0.008)
-    # Raised monolithic carved petrol-celadon triangular center capstone inside the glowing rune triangle
+    # 2. Stepped monolithic dark stoneware plinth & crisp recessed rune trough (paint slot, ZERO bolts/metal!)
+    # Stepped angular dark stoneware base plinth (matches NB3 dark recessed bottom plinth!)
     _loft_delta(body, "paint", [
-        (0.315, 0.108, 0.12, TEAL_MID),
-        (0.285, 0.126, 0.12, TEAL_MID),
-        (0.245, 0.135, 0.12, BONE_TRIM),
+        (0.695, -0.112, 0.065, PLINTH_DARK),
+        (0.720, -0.095, 0.065, PLINTH_DARK),
+        (0.715, -0.070, 0.065, PLINTH_DARK),
+    ])
+    # Subtle crisp weathered stoneware top-bevel ridge (toned-down teal-stone — never blows out in Vulkan!)
+    _carved_delta_frame(body, "paint", 0.618, 0.648, 0.098, 0.111, color=STONE_EDGE, cut=0.065, top_inset=0.006)
+    # Recessed dark carved stoneware groove framing the narrow #9DFF3C rune channel
+    _carved_delta_frame(body, "paint", 0.318, 0.432, 0.098, 0.113, color=GROOVE_DARK, cut=0.070, top_inset=0.004)
+    # Flat angular carved petrol stoneware inner triangular centerpiece flush with top deck
+    _loft_delta(body, "paint", [
+        (0.326, 0.096, 0.070, GROOVE_DARK),
+        (0.314, 0.110, 0.070, TEAL_CARVED),
+        (0.292, 0.115, 0.070, TEAL_CARVED),
     ])
 
     bmesh.ops.recalc_face_normals(body.bm, faces=body.bm.faces[:])
     body.to_object(parent=root)
 
-    # 3. Monolithic recessed #9DFF3C ancient-green triangular rune light inlay (RemnantSeam, ancient_light)
+    # 3. Razor-sharp narrow RECESSED #9DFF3C ancient-green triangular rune inlay (NOT a puffy raised ring!)
     seam = Part("RemnantSeam")
-    _carved_delta_frame(seam, "ancient_light", 0.335, 0.422, 0.120, 0.144, color=None, cut=0.12, top_inset=0.012)
+    _carved_delta_frame(seam, "ancient_light", 0.358, 0.392, 0.104, 0.118, color=None, cut=0.070, top_inset=0.005)
     bmesh.ops.recalc_face_normals(seam.bm, faces=seam.bm.faces[:])
     seam.to_object(parent=root)
 

@@ -133,7 +133,8 @@ static func _parts() -> Array:
 		return _shared
 	var scene := (load(ModelVariants.path("res://assets/models/world_one/enemy_chaser.glb")) as PackedScene).instantiate()
 	var charcoal := _dress_painted(Palette.solid(Palette.CHARCOAL, 0.0, false), 1.8)
-	var visor := _dress_painted(Palette.solid(ACCENT, 3.0, false), 1.6)
+	var visor := _dress_painted(Palette.solid(Palette.BRASS, 0.28, false), 1.6)
+	Palette.brass_finish(visor)
 	for node in scene.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		var mesh: Mesh = mi.mesh.duplicate()
