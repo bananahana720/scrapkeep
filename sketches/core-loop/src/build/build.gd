@@ -438,7 +438,10 @@ func _refresh_seams() -> void:
 
 func _post(kind: int, source: String, proc: float, at: Vector3, enemy: Node3D = null, amount := 0.0,
 		origin_part := "", extra_context: Dictionary = {}) -> void:
-	if proc <= 0.0 or not ctx.flow.in_play():
+	if proc <= 0.0:
+		return
+	var flow = ctx.get("flow") if ctx != null else null
+	if flow != null and not flow.in_play():
 		return
 	bus.post(Triggers.Commitment.new(kind, source, proc, at, enemy, amount, 0, origin_part, extra_context))
 

@@ -88,6 +88,7 @@ func _measure(held: Array, proc := 1.0, refresh_before: Array = []) -> Dictionar
 	recorder.build = build
 	build.sheet = BuildSheet.from_parts(held)
 	var effects := ItemEffects.new(build)
+	build.effects = effects
 	effects.refresh(refresh_before)
 	effects.refresh(held)
 	var hit: float = BASE_HIT * build.sheet.mod("weapon_damage")
@@ -96,7 +97,7 @@ func _measure(held: Array, proc := 1.0, refresh_before: Array = []) -> Dictionar
 	bus.post(Triggers.Commitment.new(Triggers.Kind.ON_HIT, "line", proc, Vector3.ZERO, target, hit))
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 9000
-	bus.run(effects.resolve, rng)
+	bus.run(build.resolve_commitment, rng)
 	var result := {"bonus": target.damage / hit, "power": build.sheet.power() * (1.0 + target.damage / hit),
 		"ceiling": ClassDef.by_id("pylon_engineer").base_hp + build.sheet.max_hp_bonus, "hits": recorder.hits, "kinds": recorder.kinds.duplicate(),
 		"procs": effects.procs.duplicate(), "pending": bus.pending.size()}

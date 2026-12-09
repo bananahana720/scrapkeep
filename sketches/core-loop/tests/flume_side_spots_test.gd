@@ -120,7 +120,8 @@ func _run() -> void:
 	for d in devices.valves + devices.walls:
 		if is_instance_valid(d.get("cache_site")):
 			streams[acts._luck_id(d["cache_site"])] = true
-	_t.check("the flume's four cache rooms roll four streams", streams.size() == 4, str(streams.keys()))
+	var expected_streams := 5 if Secrets.STAGE_ROOMS_PRE_WIN else 4
+	_t.check("the flume's cache rooms roll %d streams" % expected_streams, streams.size() == expected_streams, str(streams.keys()))
 
 	var kit := Kit.new()
 	var body: StaticBody3D = w["body"]

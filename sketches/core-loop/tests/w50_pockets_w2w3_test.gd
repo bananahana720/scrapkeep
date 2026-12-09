@@ -370,7 +370,9 @@ func _check_six_secret_rooms() -> void:
 	_temp_paths.append(path)
 	var p := Profile.new(path)
 	p.load_profile()
-	_t.eq("fresh profile gets no stage_room_sites on park_dam", Secrets.stage_room_sites("park_dam", p), [])
+	var expected_pre_win := ["spillway_dam_vault"] if Secrets.STAGE_ROOMS_PRE_WIN else []
+	_t.eq("fresh profile stage_room_sites on park_dam matches STAGE_ROOMS_PRE_WIN",
+		Secrets.stage_room_sites("park_dam", p).map(func(s): return s["secret"]), expected_pre_win)
 	p.earn("first_win", 1.0)
 	_t.eq("won profile gets spillway_dam_vault on park_dam",
 		Secrets.stage_room_sites("park_dam", p).map(func(s): return s["secret"]), ["spillway_dam_vault"])

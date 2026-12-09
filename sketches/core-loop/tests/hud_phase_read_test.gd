@@ -40,7 +40,8 @@ const T := preload("res://tests/support/t.gd")
 
 const SIZES := [Vector2(1280.0, 720.0), Vector2(1920.0, 1080.0)]
 # A short screen the twelve-panel list cannot fit at full view height, so the view shrinks.
-const SHORT := Vector2(1280.0, 560.0)
+# Sized for PR-20's KEEPER 9-patch padding (BuildRead.layout 542px at VIEW_MIN + 24px margins).
+const SHORT := Vector2(1280.0, 590.0)
 const TAG_SEEDS := [203, 1, 7, 31, 99, 4242]
 
 var _t := T.new("hud_phase_read_test")

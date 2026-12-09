@@ -92,7 +92,7 @@ static func parse(part_id: String) -> Dictionary:
 	var element := bits[3] if bits[3] != "none" else ""
 	var rarity := resolve_rarity(bits[2])
 	if not bits[1] in GENERATED_BASES or rarity == "" or not element in ELEMENTS \
-			or Triggers.kind_of(bits[4]) < 0:
+			or Triggers.kind_of(bits[4]) < 0 or not TEMPLATES.has(bits[4]):
 		return {}
 	return {"base": bits[1], "rarity": rarity, "element": element, "trigger": bits[4]}
 
@@ -100,7 +100,8 @@ static func parse(part_id: String) -> Dictionary:
 static func roll_id(rng: RandomNumberGenerator, rarity: String) -> String:
 	var base: String = GENERATED_BASES[rng.randi_range(0, GENERATED_BASES.size() - 1)]
 	var element: String = ELEMENTS[rng.randi_range(0, ELEMENTS.size() - 1)]
-	var trigger: String = Triggers.NAMES[rng.randi_range(0, Triggers.NAMES.size() - 1)]
+	var triggers := TEMPLATES.keys()
+	var trigger: String = triggers[rng.randi_range(0, triggers.size() - 1)]
 	return make_id(base, rarity, element, trigger)
 
 

@@ -225,7 +225,7 @@ func _row_problems(part_id: String, d: Resource) -> Array:
 		out.append("%s icon %s" % [part_id, d.icon_category])
 	if d.trigger != "" and not Triggers.icon(d.trigger) in Icons.ids():
 		out.append("%s trigger icon" % part_id)
-	if d.element != "" and not ("el_" + d.element) in Icons.ids():
+	if d.element != "" and not (("el_" + d.element) in Icons.ids() or Icons.EXTRA.has("el_" + d.element)):
 		out.append("%s element %s" % [part_id, d.element])
 	var effect_id: String = d.effect.get("do", "")
 	if effect_id != "" and not ItemEffects.EFFECTS.has(effect_id):

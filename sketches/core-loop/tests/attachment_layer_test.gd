@@ -206,7 +206,7 @@ func _initialize() -> void:
 	var modes_ok := true
 	for wid in pilot_weapons:
 		modes_ok = modes_ok and Attachments.SECOND_MODES.has(wid)
-	t.check("every pilot weapon has a second mode row", modes_ok and pilot_weapons.size() == 6, str(pilot_weapons))
+	t.check("every pilot weapon has a second mode row", modes_ok and pilot_weapons.size() == 7, str(pilot_weapons))
 	var no_price := true
 	for table in [Attachments.ROWS, Attachments.SECOND_MODES, Attachments.TIER_COUNT]:
 		for key in table:

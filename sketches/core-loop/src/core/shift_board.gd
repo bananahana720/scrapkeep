@@ -39,6 +39,8 @@ const RUNGS := {
 		"when": {"earned": "brindle_mark_tally"}, "stamp": "LOGGED", "pays": {"item": "salvage_drone"}},
 	"mark_cannon": {"name": "Cannon's Mark", "text": "Rout Brindle flying the Cannon.", "pilot": "remembered_cannon",
 		"when": {"earned": "brindle_mark_cannon"}, "stamp": "LOGGED", "pays": {"item": "scrap_geyser"}},
+	"mark_patch": {"name": "Patch's Mark", "text": "Rout Brindle flying Patch.", "pilot": "line_splicer",
+		"when": {"earned": "brindle_mark_patch"}, "stamp": "LOGGED", "pays": {"tune": "secret-brindle-swing"}},
 }
 
 const TIME_CARD := {"holes": 3, "min_kills": 5}

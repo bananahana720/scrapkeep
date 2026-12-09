@@ -10,11 +10,12 @@ const Music := preload("res://src/presentation/music_engine.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const LIVE_KEY := 3
 const CHECKS_PER_PATH := 3
-# Six table rows: four mandatory paths and one override-coverage check each, plus
+# Seven table rows (with line_splicer): four mandatory paths and one override-coverage check each, plus
 # two controls, population, nonempty and final count checks. Extra paths add three.
 # 2026-10-12, PC-RIVET r4, coordinator ruling: 83 -> 95 base checks
 # (122 -> 134 measured total), both Rivet line branches and their admission.
-const EXPECTED_CHECKS := 99
+# 2026-12-09 (W4): 99 -> 112 base checks (138 -> 151 total) for 7 classes / 65 cues.
+const EXPECTED_CHECKS := 112
 const CORE_KINDS := ["line_skill_fired", "special_used", "ultimate_peak", "ultimate_landed"]
 # Shared, non-kit exception: audio.gd:1027 -> on_beat at :966 schedules the generic
 # ultimate_peak cue at bank trim. A kit override never receives this offset. Since wave 44 that generic

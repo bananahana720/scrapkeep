@@ -163,6 +163,10 @@ const ROWS := {
 	"ach_cannon_time_on_target": {"name": "Time on Target", "text": "Land a Fire Mission on eight machines at once.", "on": "synergy_discovered", "where": {"synergy_id": "cannon_time_on_target"}, "count": 1, "reward": {"cosmetic": "paint_cannon_lens"}},
 	"ach_cannon_old_tune": {"name": "Old Tune", "text": "Quiet the Mind with its own gun.", "on": "synergy_discovered", "where": {"synergy_id": "cannon_old_tune"}, "count": 1, "hidden": true, "reward": {"cosmetic": "shell_cannon_choir"}},
 	# --- end remembered_cannon ---
+	# --- line_splicer (Patch): P-C Patch adds its grant rows here ---
+	"brindle_mark_patch": {"name": "Patch's Mark", "text": "Rout Brindle flying Patch.", "on": "enemy_killed",
+		"where": {"kind": "brindle"}, "pilot": "line_splicer", "count": 1, "reward": {"world": "1"}},
+	# --- end line_splicer ---
 	"secret_paint_sable": {"name": "Sable's Second Coat", "text": "Win a run.", "on": "run_ended",
 		"where": {"won": true}, "count": 1, "hidden": true, "reward": {"cosmetic": "paint_sable_overtime"}},
 	"secret_paint_rivet": {"name": "Rivet's Second Coat", "text": "Win a run.", "on": "run_ended",

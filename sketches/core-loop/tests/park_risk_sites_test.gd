@@ -24,8 +24,8 @@ const ParkGraph := preload("res://src/world/park/park_graph.gd")
 
 const MAPS := ["park_dam", "park_flume", "park_pit", "park_sinkhole", "park_islands", "park_crown"]
 # World's survey candidates the rules drop, by park: [site, why the rules reject it].
+# dam_mb_late (detour 221 m) is kept under DETOUR_MAX_M = 450.0 per D10.
 const DROPPED := {
-	"park_dam": [{"id": "dam_mb_late", "at": [240, 200], "radius_m": 36, "near": "pipeline_bridge", "third": "late", "miniboss": "reactor_relic"}, "detour"],
 	"park_flume": [{"id": "flume_mb_late", "at": [48, 208], "radius_m": 38, "near": "siphon_span", "third": "late", "miniboss": "reactor_relic"}, "is not OPEN ground"],
 	"park_pit": [{"id": "pit_mb_late", "at": [-104, 208], "radius_m": 44, "near": "hoist_house", "third": "late", "miniboss": "swarm_remnant"}, "hazard rows in the disc"],
 }
@@ -129,6 +129,11 @@ func _run() -> void:
 	_red("reward on an alternative route turns red", RiskSites.validate(_with_risk(sites["park_islands"], [_with(isle_row, {"reward": "west_shelf"})]), isle_park, null), true, "reward west_shelf is also on route")
 	_red("risk row with no hazards turns red", RiskSites.validate(_with_risk(sites["park_pit"], [_with(pit_good, {"hazards": []})]), pit_park, null), true, "no hazards")
 
+	var dam_late := {"id": "dam_mb_late", "at": [240, 200], "radius_m": 36, "near": "pipeline_bridge", "third": "late", "miniboss": "reactor_relic"}
+	var dam_late_m: Dictionary = RiskSites.measure(dam_late, park, graph)
+	t.check("park_dam candidate dam_mb_late stays valid under DETOUR_MAX_M",
+		dam_late_m["misses"].is_empty() and float(dam_late_m["detour_m"]) <= RiskSites.DETOUR_MAX_M,
+		"detour=%.0f misses=%s" % [float(dam_late_m["detour_m"]), str(dam_late_m["misses"])])
 	for map_id in DROPPED:
 		var list: Array = sites[map_id]["miniboss_sites"].duplicate(true)
 		list.append(DROPPED[map_id][0])
