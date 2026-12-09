@@ -15,6 +15,7 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const Director := preload("res://src/world/director.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
 # The dam's and the flume's own packs and elite on a bare table: stage 3 is the flume, entered
 # after the dam, so only the kinds the dam cannot send are new to it.
@@ -98,12 +99,17 @@ func _run() -> void:
 			bodies += 1
 		if boxes[i] > 0:
 			twinned += 1
+	var expected_twinned := sent.size() - (1 if EnemyModelKit.single_pass_outline_enabled and sent.has("chaser") else 0)
 	t.check("each kind's debris boxes stand through a drawn frame, the frame after its body alone",
-		bodies == sent.size() and twinned == sent.size(), str(boxes))
+		bodies == expected_twinned and twinned == expected_twinned, "%s (expected_twinned=%d)" % [boxes, expected_twinned])
 	var thrown := true
+	var scattered := 0
 	for i in boxes.size():
-		thrown = thrown and (pieces[i] >= EnemyMotion.PARTS_MIN) == (boxes[i] > 0)
-	t.check("with them stands the body's break-up, built as a death builds it", thrown, str(pieces))
+		if pieces[i] >= EnemyMotion.PARTS_MIN:
+			scattered += 1
+		if boxes[i] > 0 and pieces[i] < EnemyMotion.PARTS_MIN:
+			thrown = false
+	t.check("with them stands the body's break-up, built as a death builds it", thrown and scattered == sent.size(), str(pieces))
 	var steady := true
 	for i in range(1, sizes.size()):
 		steady = steady and sizes[i - 1] - sizes[i] <= 1

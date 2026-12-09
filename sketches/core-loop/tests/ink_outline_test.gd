@@ -25,6 +25,8 @@ const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const BossModel := preload("res://src/boss/boss_model.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const Chaser := preload("res://src/combat/chaser.gd")
 
 var _t := T.new("ink_outline_test")
 
@@ -399,18 +401,39 @@ func _mounted() -> void:
 		_t.check("%s's fitted shell draws the pilot's line, and its accents and glass none" % pilot, not rec.is_empty()
 			and census.roles.keys() == ["pilot"] and census.lined >= 10 and census.accent_lined == 0 and census.glass_lined == 0,
 			"%s" % census)
-	var chaser := BakeWarm.spawn_view(load("res://src/combat/chaser.gd"), world, null, null)
+	var was_single_pass := EnemyModelKit.single_pass_outline_enabled
+	EnemyModelKit.reset_for_tests()
+	Chaser.reset_for_tests()
+	EnemyModelKit.single_pass_outline_enabled = true
+	var chaser := BakeWarm.spawn_view(Chaser, world, null, null)
 	var boss := BakeWarm.spawn_view(load("res://src/combat/miniboss.gd"), world, null, null)
 	await process_frame
 	await process_frame
-	var enemy: Node = chaser.get_child(0)
+	var single_pass_ok := true
+	var single_pass_mats := 0
+	for view: MeshInstance3D in chaser.find_children("*", "MeshInstance3D", true, false):
+		if view.mesh == null:
+			continue
+		for i in view.mesh.get_surface_count():
+			var mat := view.get_active_material(i)
+			if mat is ShaderMaterial:
+				single_pass_mats += 1
+				single_pass_ok = single_pass_ok and bool((mat as ShaderMaterial).get_shader_parameter("single_pass_outline"))
 	var census := _census(chaser)
-	var owned: Array = enemy.owned_materials()
-	var flash_ok := not owned.is_empty()
-	for mat in owned:
-		flash_ok = flash_ok and (mat.next_pass == null or mat.next_pass.has_meta("ink_role"))
-	_t.check("a spawned chaser draws the enemy's line and keeps its owned paint in place", census.roles.keys() == ["enemy"]
-		and census.lined >= 3 and census.owned_drawn and flash_ok, "%s" % census)
+	_t.check("a spawned chaser in HORDE_OUTLINE_MODE=single draws the single-pass archetype outline",
+		single_pass_ok and single_pass_mats >= 3 and census.lined == 0, "mats=%d census=%s" % [single_pass_mats, census])
+	EnemyModelKit.reset_for_tests()
+	Chaser.reset_for_tests()
+	EnemyModelKit.single_pass_outline_enabled = false
+	var chaser_next := BakeWarm.spawn_view(Chaser, world, null, null)
+	await process_frame
+	await process_frame
+	census = _census(chaser_next)
+	_t.check("a spawned chaser in HORDE_OUTLINE_MODE=next_pass draws the enemy's ink line",
+		census.roles.keys() == ["enemy"] and census.lined >= 3, "%s" % census)
+	EnemyModelKit.reset_for_tests()
+	Chaser.reset_for_tests()
+	EnemyModelKit.single_pass_outline_enabled = was_single_pass
 	census = _census(boss)
 	_t.check("a Warden-class miniboss draws the Warden's line", census.roles.keys() == ["warden"] and census.lined >= 3, "%s" % census)
 	var brindle := BossModel.load_scene("res://assets/models/bosses/boss_brindle.glb")

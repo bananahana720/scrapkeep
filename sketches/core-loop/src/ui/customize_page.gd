@@ -13,6 +13,8 @@ const SettingsStore := preload("res://src/ui/settings_store.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const CosmeticPresentation := preload("res://src/presentation/cosmetic_presentation.gd")
 const ClassPreview := preload("res://src/ui/class_preview.gd")
+const PilotGlance := preload("res://src/presentation/pilot_glance.gd")
+const PilotLiveliness := preload("res://src/presentation/pilot_liveliness.gd")
 const WorldGrade := preload("res://src/presentation/world_grade.gd")
 const CampCraftMeshes := preload("res://src/presentation/craft/camp_craft_meshes.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
@@ -104,6 +106,8 @@ var _painter
 var _decal_view
 var _ball: Node3D
 var _rec := {}
+var _glance: SkeletonModifier3D
+var _liveliness: SkeletonModifier3D
 var _look_key := ""
 var _distance := CAM_DISTANCE
 var _dragging := false
@@ -428,6 +432,15 @@ func refresh_preview(animate := true) -> void:
 			return
 		var fitted: Dictionary = _painter.fit_pilot_into(_rec.pod, pilot, def.color)
 		_rec["pilot"] = fitted.get("pilot")
+		_glance = null
+		_liveliness = null
+		if _rec.get("pilot") != null:
+			_glance = PilotGlance.seat(_rec.pilot, pilot)
+			_liveliness = _glance.liveliness() if _glance != null else PilotLiveliness.attach(_rec.pilot, pilot)
+			if _liveliness != null:
+				_liveliness.set("reduced_motion_override", 1 if reduced_motion else 0)
+			_rec["glance"] = _glance
+			_rec["liveliness"] = _liveliness
 		if fitted.get("animator") != null:
 			fitted.animator.stop()
 		_painter.set_heft_class(_rec, preview_heft(), moving)
@@ -509,6 +522,7 @@ func open(profile, progress = null) -> void:
 	trying = {}
 	_seen_dirty = false
 	_seen_clock.clear()
+	_reset_liveliness()
 	show()
 	if _viewport != null:
 		_viewport.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
@@ -840,6 +854,7 @@ func close() -> void:
 	_seen_dirty = false
 	trying = {}
 	_intro_left = -1.0
+	_reset_liveliness()
 	hide()
 	if _viewport != null:
 		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -940,6 +955,13 @@ func _on_resize() -> void:
 func _process(delta: float) -> void:
 	if not is_visible_in_tree():
 		return
+	if _liveliness != null and is_instance_valid(_liveliness):
+		_liveliness.set("reduced_motion_override", 1 if reduced_motion else 0)
+		_liveliness.set("liveliness_weight", 0.0 if reduced_motion else 1.0)
+	if _glance != null and is_instance_valid(_glance):
+		var pilot = _rec.get("pilot")
+		if pilot != null and is_instance_valid(pilot) and (pilot as Node).is_inside_tree():
+			_glance.observe(not reduced_motion and not _dragging, _camera.global_position if _camera != null and _camera.is_inside_tree() else Vector3.ZERO, delta)
 	if not reduced_motion and not _dragging and _pivot != null:
 		if _spin_wait > 0.0:
 			_spin_wait = maxf(0.0, _spin_wait - delta)
@@ -956,6 +978,18 @@ func _process(delta: float) -> void:
 			elif not _rec.is_empty():
 				_painter.set_heft_class(_rec, heft_pinned, true)
 	_age_new_marks(delta)
+
+
+func _reset_liveliness() -> void:
+	if _liveliness != null and is_instance_valid(_liveliness):
+		_liveliness.set("reduced_motion_override", 1 if reduced_motion else 0)
+		_liveliness.set("liveliness_weight", 0.0 if reduced_motion else 1.0)
+		_liveliness.reset_state()
+	if _glance != null and is_instance_valid(_glance):
+		_glance.turn = 0.0
+		var pilot = _rec.get("pilot")
+		if pilot != null and is_instance_valid(pilot) and (pilot as Node).is_inside_tree():
+			_glance.observe(false, Vector3.ZERO, 1.0)
 
 
 func _age_new_marks(delta: float) -> void:

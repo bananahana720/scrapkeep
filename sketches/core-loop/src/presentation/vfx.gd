@@ -102,8 +102,23 @@ var _density_target := 0.0
 var _density_wait := 0.0
 const THREAT_DUCK_SECONDS := 0.45
 const THREAT_DUCK_BOOST := 0.55
+const HORDE_GOVERNED_GLYPH_CAP := 6
+const HORDE_GOVERNED_GLYPH_THREAT_CAP := 3
+const HORDE_MOOK_GLYPH_CAP := 2
+const HORDE_MOOK_THREAT_CAP := 1
+const HORDE_BURST_CAP := 6
+const HORDE_BURST_THREAT_CAP := 2
+const HORDE_FX_CAP := 6
+const HORDE_FX_THREAT_CAP := 2
+const MOOK_GLYPH_KINDS := ["enemy_struck", "shot_fired", "strike_deflected"]
 var _threat_duck_until := 0.0
 var _threat_node_wired := false
+var _vfx_bucket_id := -1
+var _bucket_governed_glyphs := 0
+var _bucket_mook_glyphs := 0
+var _bucket_bursts := 0
+var _bucket_fx := 0
+var _pips_hidden := true
 
 
 class PopGate:
@@ -522,6 +537,11 @@ func clear() -> void:
 	_density_target = 0.0
 	_density_wait = 0.0
 	_threat_duck_until = 0.0
+	_vfx_bucket_id = -1
+	_bucket_governed_glyphs = 0
+	_bucket_mook_glyphs = 0
+	_bucket_bursts = 0
+	_bucket_fx = 0
 	_publish_fill_scale(1.0)
 	if ctx != null and ctx.run != null and ctx.run.has_method("heft_class"):
 		_heft_class = int(ctx.run.heft_class())
@@ -628,13 +648,34 @@ static func _star_mesh(spokes: int, thickness: float, length: float) -> ArrayMes
 	return st.commit()
 
 
+func _sync_vfx_bucket() -> void:
+	var id := int(Engine.get_process_frames()) * 1000003 + int(floor(_clock * 60.0))
+	if id != _vfx_bucket_id:
+		_vfx_bucket_id = id
+		_bucket_governed_glyphs = 0
+		_bucket_mook_glyphs = 0
+		_bucket_bursts = 0
+		_bucket_fx = 0
+
+
 func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: float, facing := Vector3.ZERO, shape := "",
 		color_override := Color(0, 0, 0, 0), priority_class := "") -> Dictionary:
 	if root == null or not root.is_inside_tree():
 		return {}
 	var resolved_class := priority_class if priority_class != "" else Density.class_of_kind(kind)
+	var is_governed := resolved_class in Density.GOVERNED_CLASSES
+	if is_governed:
+		_sync_vfx_bucket()
+		var threat := in_threat_window()
+		if kind in MOOK_GLYPH_KINDS:
+			var mook_cap := HORDE_MOOK_THREAT_CAP if threat else HORDE_MOOK_GLYPH_CAP
+			if _bucket_mook_glyphs >= mook_cap:
+				return {}
+		var gov_cap := HORDE_GOVERNED_GLYPH_THREAT_CAP if threat else HORDE_GOVERNED_GLYPH_CAP
+		if _bucket_governed_glyphs >= gov_cap:
+			return {}
 	var governed := Density.live().apply(resolved_class, 0.9, 1.0, life)
-	if in_threat_window() and resolved_class in Density.GOVERNED_CLASSES:
+	if in_threat_window() and is_governed:
 		governed = Vector3(governed.x * 0.65, governed.y * 0.78, governed.z * 0.75)
 	size_from *= governed.y
 	size_to *= governed.y
@@ -647,11 +688,18 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 			break
 		if g["t"] > slot["t"]:
 			slot = g
+	if is_governed and float(slot["t"]) < 0.15:
+		return {}
+	if is_governed:
+		_bucket_governed_glyphs += 1
+		if kind in MOOK_GLYPH_KINDS:
+			_bucket_mook_glyphs += 1
 	var node: MeshInstance3D = slot["node"]
 	node.mesh = _meshes.get(silhouette, _meshes["flash"])
 	node.global_position = at
 	slot["basis"] = _facing_basis(silhouette, facing)
-	slot["color"] = color_override if color_override.a > 0.0 else Rows.color(kind)
+	var color: Color = color_override if color_override.a > 0.0 else Rows.color(kind)
+	slot["color"] = color
 	slot["t"] = 0.0
 	slot["life"] = maxf(0.05, life)
 	slot["from"] = size_from
@@ -659,8 +707,13 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 	slot["spin"] = 3.0 if silhouette in ["star", "burst", "diamond", "square", "core"] else 0.0
 	var pop: bool = silhouette in POP_SHAPES or not _meshes.has(silhouette)
 	slot["alpha"] = FlashGuard.alpha(governed.x) if pop else FlashGuard.info(governed.x)
-	slot["ink_mode"] = 0 if silhouette in INK_SHAPES else 1
+	var ink_mode := 0 if silhouette in INK_SHAPES else 1
+	slot["ink_mode"] = ink_mode
 	slot["pop"] = pop
+	var mat = slot["mat"]
+	if mat is ShaderMaterial:
+		mat.set_shader_parameter("tint", Color(color.r, color.g, color.b, 1.0))
+		mat.set_shader_parameter("mode", ink_mode)
 	node.visible = true
 	spawned[kind] = spawned.get(kind, 0) + 1
 	_draw_glyph(slot)
@@ -704,10 +757,8 @@ func _draw_glyph(slot: Dictionary) -> void:
 	var mat = slot["mat"]
 	if mat is ShaderMaterial:
 		var hot: float = FlashGuard.whiten(0.88) * maxf(0.0, 1.0 - t / 0.65) if slot.get("pop", false) else 0.0
-		mat.set_shader_parameter("tint", Color(color.r, color.g, color.b, 1.0))
 		mat.set_shader_parameter("alpha", alpha)
 		mat.set_shader_parameter("heat", hot)
-		mat.set_shader_parameter("mode", int(slot.get("ink_mode", 0)))
 	elif mat is StandardMaterial3D:
 		mat.albedo_color = Color(color.r, color.g, color.b, alpha)
 
@@ -799,14 +850,14 @@ func _make_sparkle() -> CPUParticles3D:
 
 
 func _on_scrap(amount: int, at: Vector3, _total: int) -> void:
-	spawned["scrap_collected"] = spawned.get("scrap_collected", 0) + 1
-	var frame := Engine.get_physics_frames()
+	var frame := Engine.get_process_frames()
 	if frame != _scrap_sparkle_frame:
 		_scrap_sparkle_frame = frame
 		_scrap_sparkle_in_frame = 0
 	if _scrap_sparkle_in_frame >= 2:
 		return
 	_scrap_sparkle_in_frame += 1
+	spawned["scrap_collected"] = spawned.get("scrap_collected", 0) + 1
 	var p: CPUParticles3D = _sparkles[_sparkle_next]
 	_sparkle_next = (_sparkle_next + 1) % _sparkles.size()
 	p.global_position = at
@@ -1165,6 +1216,11 @@ func _build_bursts() -> void:
 func burst(kind: String, at: Vector3, color: Color, count: int) -> void:
 	if not _bursts.has(kind) or count <= 0 or root == null or not root.is_inside_tree():
 		return
+	_sync_vfx_bucket()
+	var burst_cap := HORDE_BURST_THREAT_CAP if in_threat_window() else HORDE_BURST_CAP
+	if _bucket_bursts >= burst_cap:
+		return
+	_bucket_bursts += 1
 	var pool: Array = _bursts[kind]
 	var p: CPUParticles3D = pool[_burst_next[kind]]
 	_burst_next[kind] = (_burst_next[kind] + 1) % pool.size()
@@ -1203,6 +1259,11 @@ func _build_fx() -> void:
 func play_fx(kind: String, at: Vector3, tint := Color.TRANSPARENT, variant := "", toward := Vector3.ZERO) -> void:
 	if root == null or not root.is_inside_tree():
 		return
+	_sync_vfx_bucket()
+	var fx_cap := HORDE_FX_THREAT_CAP if in_threat_window() else HORDE_FX_CAP
+	if _bucket_fx >= fx_cap:
+		return
+	_bucket_fx += 1
 	var effects := FxLibrary.effects(kind, variant)
 	var governed := _govern_fx(kind)
 	for id in effects:
@@ -1278,8 +1339,14 @@ func kill_look(at: Vector3, scale: float, pilot := Color.TRANSPARENT) -> void:
 	kill_mark.fire(at + Vector3.UP * 0.8, KILL_MARK_M * scale, tint,
 		Density.live().apply(Density.class_of_kind("enemy_killed"), 1.0, 1.0, 1.0), punch)
 	var fx := FxLibrary.effects("enemy_killed")
-	for id in fx:
-		_fire_fx(id, "enemy_killed", int(ceil(float(fx[id]) * scale)), at + Vector3.UP * 0.6, tint)
+	var threat := in_threat_window()
+	if threat:
+		_sync_vfx_bucket()
+	if not threat or _bucket_fx < HORDE_FX_THREAT_CAP:
+		if threat:
+			_bucket_fx += 1
+		for id in fx:
+			_fire_fx(id, "enemy_killed", int(ceil(float(fx[id]) * scale)), at + Vector3.UP * 0.6, tint)
 	burst("debris", at + Vector3.UP * 0.5, Palette.CHARCOAL, int(ceil(float(row["debris"]) * scale)))
 	spawned["enemy_killed"] = spawned.get("enemy_killed", 0) + 1
 
@@ -1453,6 +1520,13 @@ func chain_pips() -> int:
 
 
 func _draw_pips(delta: float) -> void:
+	if _chain == 0 and _pip_pop <= 0.0:
+		if not _pips_hidden:
+			for pip: MeshInstance3D in _pips:
+				pip.visible = false
+			_pips_hidden = true
+		return
+	_pips_hidden = false
 	_pip_pop = maxf(0.0, _pip_pop - delta * 5.0)
 	var top := float(EventKinds.juice("enemy_killed").get("chain_cap", 7))
 	var charge := clampf(_chain_rung / top, 0.0, 1.0)

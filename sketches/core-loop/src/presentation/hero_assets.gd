@@ -98,7 +98,7 @@ const SHELLS := {
 	"line_splicer": "res://assets/models/world_one/shell_patch.glb",
 }
 const HIDDEN_SHELLS := {}
-const BASE_ONLY_SHELLS := {"line_splicer": true}
+const BASE_ONLY_SHELLS := {}
 const WEAPONS := {
 	"runner_gunner": "res://assets/models/world_one/rivet_revolvers.glb",
 	"demolitions_caster": "res://assets/models/world_one/kest_clacker.glb",

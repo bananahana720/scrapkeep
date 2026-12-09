@@ -294,6 +294,7 @@ func _ready() -> void:
 	_boot("combat")
 	build = _module(Build)
 	events.run_started.connect(_apply_player_run_options)
+	events.stage_entered.connect(func(_stage: int, _retry: bool): sync_wave3_hooks())
 	if ResourceLoader.exists(BOSS_PATH):
 		boss = _module(load(BOSS_PATH))
 	_boot("build_boss")
@@ -684,6 +685,58 @@ func _apply_player_run_options(class_id: String) -> void:
 				run.add_part(part_id, "alt_loadout")
 		if build != null and build.has_method("sync_relics"):
 			build.sync_relics()
+	sync_wave3_hooks()
+
+
+func is_cursed() -> bool:
+	return run != null and run.has_method("cursed") and bool(run.cursed())
+
+
+func active_curses() -> Array:
+	if run != null and run.has_method("active_curses"):
+		var list = run.active_curses()
+		if list is Array:
+			return list
+	return ["curse"] if is_cursed() else []
+
+
+func overtime_active() -> bool:
+	if world == null:
+		return false
+	if world.has_method("overtime_active"):
+		return bool(world.overtime_active())
+	var locks = world.get("locks")
+	if locks == null:
+		return false
+	var ot = locks.get("overtime")
+	if ot == null:
+		return false
+	if ot.has_method("is_active"):
+		return bool(ot.is_active())
+	var st := String(ot.get("state")) if ot.get("state") != null else ""
+	return st in ["offered", "live", "flooding"]
+
+
+func camp_sandbox() -> Node:
+	if _menu_step <= 0:
+		return null
+	var hub = camp_hub
+	if hub == null:
+		return null
+	if hub.has_method("sandbox"):
+		return hub.sandbox() as Node
+	return hub.get("sandbox") as Node
+
+
+func sync_wave3_hooks() -> void:
+	if run != null and run.has_method("sync_curses"):
+		run.sync_curses()
+	if build != null and build.has_method("sync_curses"):
+		build.sync_curses()
+	if world != null and world.has_method("sync_overtime"):
+		world.sync_overtime()
+	if _menu_step > 0 and camp_hub != null and camp_hub.has_method("sync_sandbox"):
+		camp_hub.sync_sandbox()
 
 
 func pilot_unlocked(def) -> bool:
@@ -1173,6 +1226,16 @@ func set_reduced_motion(on: bool) -> void:
 		presentation.player_fx.reduced_motion = on
 	elif camera != null:
 		camera.reduced_motion = on
+	if presentation != null and presentation.get("title_stage") != null and presentation.title_stage.has_method("set_reduced_motion"):
+		presentation.title_stage.set_reduced_motion(on)
+	if presentation != null and presentation.get("hero_assets") != null and player != null:
+		var rec: Dictionary = presentation.hero_assets.shell_of(player)
+		var live = rec.get("liveliness")
+		if live != null and is_instance_valid(live):
+			live.set("reduced_motion_override", 1 if on else 0)
+	var camp = screens.camp_page() if screens != null and screens.has_method("camp_page") else null
+	if camp != null and camp.get("customize") != null:
+		camp.customize.set("reduced_motion", on)
 	for node in find_children("*", "Node3D", true, false):
 		if node.get_script() == HighdraftFx:
 			node.reduced_motion = on

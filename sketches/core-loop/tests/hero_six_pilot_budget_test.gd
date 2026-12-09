@@ -25,7 +25,7 @@ const T := preload("res://tests/support/t.gd")
 
 const BUDGETS := "res://assets/asset_budgets.json"
 const REGISTRY := "res://assets/registry.json"
-const PILOT_IDS := ["runner_gunner", "pylon_engineer", "demolitions_caster", "tarn", "tally", "remembered_cannon"]
+const PILOT_IDS := ["runner_gunner", "pylon_engineer", "demolitions_caster", "tarn", "tally", "remembered_cannon", "line_splicer"]
 # The Hoberman shell band's top (shell_base.py SHELL_TRIS, hero_assets_test SHELL_TRIS).
 const SHELL_CAP := 6500
 # Shells in play over SHELL_CAP, held at their 22 Nov 2026 count until a trim unit brings them
@@ -45,8 +45,9 @@ const CLASS_V := {
 	"tarn": {"tris": 19252, "draws": 28},
 	"tally": {"tris": 17905, "draws": 20},
 	"remembered_cannon": {"tris": 13852, "draws": 21},
+	"line_splicer": {"tris": 11544, "draws": 21},
 }
-const EXPECTED_CHECKS := 45
+const EXPECTED_CHECKS := 50
 
 var _t := T.new("hero_six_pilot_budget_test")
 var _registry := {}
@@ -68,8 +69,8 @@ func _run() -> void:
 	pilots.sort()
 	var want := PILOT_IDS.duplicate()
 	want.sort()
-	_t.check("six pilots in SHELLS and PILOTS", shells == want and pilots == want, "SHELLS %s, PILOTS %s" % [shells, pilots])
-	_t.check("a class V row for each pilot", CLASS_V.keys().size() == 6 and PILOT_IDS.all(func(p): return CLASS_V.has(p)), str(CLASS_V.keys()))
+	_t.check("seven pilots in SHELLS and PILOTS", shells == want and pilots == want, "SHELLS %s, PILOTS %s" % [shells, pilots])
+	_t.check("a class V row for each pilot", CLASS_V.keys().size() == 7 and PILOT_IDS.all(func(p): return CLASS_V.has(p)), str(CLASS_V.keys()))
 	var paths := Cosmetics.asset_paths()
 	print("pilot               shell tris/draws  pilot tris/draws  c2-c5 tris/draws  class V tris/draws")
 	for pilot in PILOT_IDS:

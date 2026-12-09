@@ -13,6 +13,8 @@ const TitleIntroPlayer := preload("res://src/presentation/title_intro_player.gd"
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
+const PilotGlance := preload("res://src/presentation/pilot_glance.gd")
+const PilotLiveliness := preload("res://src/presentation/pilot_liveliness.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 const PILOTS := [
@@ -54,6 +56,7 @@ var _intro_tried := false
 var intro_hold := false
 var _ctx
 var deck_antics: Array = []
+var _deck_pilots: Array = []
 var look_target := 1
 var look_weight := 0.0
 var _look := {"yaw": 0.0, "pitch": 0.25, "dist": LOOK_DIST}
@@ -271,6 +274,7 @@ func _sync_dressing() -> void:
 		return
 	if not active or low:
 		_seat_deck()
+		_reset_liveliness()
 	set_process(active and not low)
 	if not active or not _layer.visible:
 		viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -292,6 +296,7 @@ func _process(delta: float) -> void:
 		return
 	_clock += delta
 	_step_antics()
+	_step_liveliness(delta)
 	_step_look(delta)
 	frame()
 	if _disc_ink != null:
@@ -372,6 +377,60 @@ func _seat_deck() -> void:
 	for antic in deck_antics:
 		if antic != null:
 			antic.seat()
+
+
+func _reduced_motion() -> bool:
+	return HighdraftFx.preferred or PilotAntics.reduced_motion
+
+
+func set_reduced_motion(on: bool) -> void:
+	for rec in _deck_pilots:
+		var live = rec.get("liveliness")
+		if live != null and is_instance_valid(live):
+			live.set("reduced_motion_override", 1 if on else 0)
+			if on:
+				live.set("liveliness_weight", 0.0)
+				live.reset_state()
+		var glance = rec.get("glance")
+		if on and glance != null and is_instance_valid(glance):
+			glance.observe(false, Vector3.ZERO, 1.0)
+			glance.turn = 0.0
+
+
+func _reset_liveliness() -> void:
+	for rec in _deck_pilots:
+		var live = rec.get("liveliness")
+		if live != null and is_instance_valid(live):
+			live.set("liveliness_weight", 0.0)
+			live.reset_state()
+		var glance = rec.get("glance")
+		if glance != null and is_instance_valid(glance):
+			glance.turn = 0.0
+			var pilot = rec.get("pilot")
+			if pilot != null and is_instance_valid(pilot) and (pilot as Node).is_inside_tree():
+				glance.observe(false, Vector3.ZERO, 1.0)
+
+
+func _step_liveliness(delta: float) -> void:
+	var rm := _reduced_motion()
+	var eye := camera.global_position if camera != null and camera.is_inside_tree() else Vector3.ZERO
+	for rec in _deck_pilots:
+		var holder = rec.get("holder")
+		var pilot = rec.get("pilot")
+		if holder == null or not is_instance_valid(holder) or pilot == null or not is_instance_valid(pilot):
+			continue
+		var antic_out := false
+		for antic in deck_antics:
+			if antic != null and antic.holder == holder:
+				antic_out = antic.out
+				break
+		var live = rec.get("liveliness")
+		if live != null and is_instance_valid(live):
+			live.set("reduced_motion_override", 1 if rm else 0)
+			live.set("liveliness_weight", 0.0 if (antic_out or rm or not active) else 1.0)
+		var glance = rec.get("glance")
+		if glance != null and is_instance_valid(glance) and (pilot as Node).is_inside_tree():
+			glance.observe(active and not antic_out and not rm, eye, delta)
 
 
 func looking() -> bool:
@@ -576,6 +635,13 @@ func _build_shell(row: Dictionary) -> PilotAntics:
 	freeze_visual(shell)
 	if fitted.is_empty():
 		return null
+	if fitted.pilot != null and is_instance_valid(fitted.pilot):
+		fitted.pilot.process_mode = Node.PROCESS_MODE_ALWAYS
+	var glance := PilotGlance.seat(fitted.pilot, shell_key)
+	var live: SkeletonModifier3D = glance.liveliness() if glance != null else PilotLiveliness.attach(fitted.pilot, shell_key)
+	if live != null:
+		live.set("reduced_motion_override", 1 if _reduced_motion() else 0)
+	_deck_pilots.append({"holder": holder, "pilot": fitted.pilot, "glance": glance, "liveliness": live, "class_id": shell_key})
 	return PilotAntics.new({"holder": holder, "core": core, "pod": pod, "pilot": fitted.pilot, "animator": fitted.animator}, shell_key)
 
 
@@ -596,6 +662,9 @@ func cast_hero(id := "") -> void:
 		var antic := deck_antics.find_custom(func(a): return a != null and a.holder == spare)
 		if antic >= 0:
 			deck_antics.remove_at(antic)
+		for i in range(_deck_pilots.size() - 1, -1, -1):
+			if _deck_pilots[i].get("holder") == spare:
+				_deck_pilots.remove_at(i)
 		spare.free()
 		spare = null
 	var crew := 0

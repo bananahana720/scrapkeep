@@ -266,11 +266,11 @@ const malformed = [
     /primitive mode/,
   ],
   [
-    "sparse geometry",
+    "malformed sparse accessor",
     (d) => {
       d.accessors[0].sparse = {};
     },
-    /Sparse/,
+    /Invalid sparse accessor/,
   ],
   [
     "draco geometry",
@@ -635,4 +635,110 @@ test("a park recipe base GLB draws once and carries one -col node", () => {
   assert.equal(r.selection.primitives, 2);
   assert.equal(r.selection.draws, 1);
   assert.equal(r.selection.collision_nodes, 1);
+});
+
+test("supports valid glTF 2.0 sparse morph and base-present accessors while enforcing bounds", () => {
+  const spIdx = Buffer.from([1, 0, 2, 0]);
+  const spVal = Buffer.alloc(24);
+  spVal.writeFloatLE(0.5, 0);
+  spVal.writeFloatLE(-0.25, 12);
+  const positions = Buffer.alloc(36);
+  positions.writeFloatLE(1, 12);
+  positions.writeFloatLE(1, 28);
+  const indices = Buffer.alloc(12);
+  indices.writeUInt32LE(0, 0);
+  indices.writeUInt32LE(1, 4);
+  indices.writeUInt32LE(2, 8);
+  const fullBin = Buffer.concat([positions, indices, spIdx, spVal]);
+  const makeSparseDoc = (overrideSparse, overrideBin = fullBin) => ({
+    bytes: pack(
+      {
+        asset: { version: "2.0" },
+        buffers: [{ byteLength: overrideBin.length }],
+        bufferViews: [
+          { buffer: 0, byteLength: positions.length },
+          { buffer: 0, byteOffset: positions.length, byteLength: indices.length },
+          { buffer: 0, byteOffset: positions.length + indices.length, byteLength: spIdx.length },
+          {
+            buffer: 0,
+            byteOffset: positions.length + indices.length + spIdx.length,
+            byteLength: spVal.length,
+          },
+        ],
+        accessors: [
+          { bufferView: 0, componentType: 5126, count: 3, type: "VEC3" },
+          { bufferView: 1, componentType: 5125, count: 3, type: "SCALAR" },
+          {
+            componentType: 5126,
+            count: 3,
+            type: "VEC3",
+            sparse: overrideSparse ?? {
+              count: 2,
+              indices: { bufferView: 2, componentType: 5123 },
+              values: { bufferView: 3 },
+            },
+          },
+        ],
+        meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1, targets: [{ POSITION: 2 }] }] }],
+        nodes: [{ mesh: 0 }],
+        scenes: [{ nodes: [0] }],
+        scene: 0,
+      },
+      overrideBin,
+    ),
+  });
+  const rMorph = inspectGlb(makeSparseDoc().bytes);
+  assert.equal(rMorph.inventory.triangles, 1);
+  assert.equal(rMorph.selection.bounds_status, "unknown_deformed_or_animated");
+
+  const posSparseDoc = {
+    asset: { version: "2.0" },
+    buffers: [{ byteLength: fullBin.length }],
+    bufferViews: [
+      { buffer: 0, byteLength: positions.length },
+      { buffer: 0, byteOffset: positions.length, byteLength: indices.length },
+      { buffer: 0, byteOffset: positions.length + indices.length, byteLength: spIdx.length },
+      { buffer: 0, byteOffset: positions.length + indices.length + spIdx.length, byteLength: spVal.length },
+    ],
+    accessors: [
+      {
+        bufferView: 0,
+        componentType: 5126,
+        count: 3,
+        type: "VEC3",
+        sparse: {
+          count: 2,
+          indices: { bufferView: 2, componentType: 5123 },
+          values: { bufferView: 3 },
+        },
+      },
+      { bufferView: 1, componentType: 5125, count: 3, type: "SCALAR" },
+    ],
+    meshes: [{ primitives: [{ attributes: { POSITION: 0 }, indices: 1 }] }],
+    nodes: [{ mesh: 0 }],
+    scenes: [{ nodes: [0] }],
+    scene: 0,
+  };
+  const rPos = inspectGlb(pack(posSparseDoc, fullBin));
+  assert.deepEqual(rPos.selection.static_world_bounds, { min: [-0.25, 0, 0], max: [0.5, 0, 0] });
+
+  assert.throws(
+    () =>
+      inspectGlb(
+        makeSparseDoc({ count: 4, indices: { bufferView: 2, componentType: 5123 }, values: { bufferView: 3 } })
+          .bytes,
+      ),
+    /Invalid sparse accessor/,
+  );
+  assert.throws(
+    () =>
+      inspectGlb(
+        makeSparseDoc({ count: 2, indices: { bufferView: 2, componentType: 5126 }, values: { bufferView: 3 } })
+          .bytes,
+      ),
+    /componentType/,
+  );
+  const badIdxBin = Buffer.from(fullBin);
+  badIdxBin.writeUInt16LE(99, positions.length + indices.length);
+  assert.throws(() => inspectGlb(makeSparseDoc(undefined, badIdxBin).bytes), /index order or range/);
 });

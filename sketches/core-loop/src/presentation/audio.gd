@@ -1664,6 +1664,15 @@ var _voice_db := {}
 var _roomed := {}
 var _room_for := ""
 var _room_until_ms := -1
+var _room_scanned_ms := -100000
+var _cue_context := {"motif": ""}
+const HORDE_SFX_TICK_CAP := 2
+const HORDE_MOOK_TICK_CAP := 1
+const HORDE_GATED_ENEMY_KINDS := ["enemy_rebounded", "enemy_pinned", "swarm_scattered", "tenacity_gained",
+	"shield_vaulted", "hold_broken", "hold_ended", "enemy_ringed_out"]
+var _horde_tick_id := -1
+var _horde_sfx_count := 0
+var _horde_kind_counts := {}
 
 
 func _make_room(kind: String, sound: String) -> void:
@@ -1678,7 +1687,8 @@ func _make_room(kind: String, sound: String) -> void:
 		if now_ms < _room_until_ms and _room_for != "" and not MixRows.MAKE_ROOM.get(_room_for, {}).has("only"):
 			if _room_for == sound:
 				_room_until_ms = maxi(_room_until_ms, now_ms + int(hold * 1000.0))
-				if _sfx != null:
+				if _sfx != null and now_ms - _room_scanned_ms >= 150:
+					_room_scanned_ms = now_ms
 					for id in _voice_db:
 						var vrow: Array = _voice_db[id]
 						var room := _room_offset(vrow[0])
@@ -1692,6 +1702,7 @@ func _make_room(kind: String, sound: String) -> void:
 		_restore_roomed()
 	_room_for = sound
 	_room_until_ms = now_ms + int(hold * 1000.0)
+	_room_scanned_ms = now_ms
 	_log_cue([kind, sound, "room", engine.clock, hold, float(row["db"]), row.get("only", [])])
 	if _sfx == null:
 		return
@@ -1947,7 +1958,28 @@ func call_end() -> void:
 
 
 func cue_context() -> Dictionary:
-	return {"motif": _motif}
+	if _cue_context["motif"] != _motif:
+		_cue_context["motif"] = _motif
+	return _cue_context
+
+
+func _admit_horde_event(kind: String, cap := HORDE_MOOK_TICK_CAP) -> bool:
+	if not sound_ready:
+		return true
+	var tick_id := int(Engine.get_process_frames())
+	if tick_id != _horde_tick_id:
+		_horde_tick_id = tick_id
+		_horde_sfx_count = 0
+		_horde_kind_counts.clear()
+	var total_cap := 1 if _live_sfx_voices() >= 12 else HORDE_SFX_TICK_CAP
+	if _horde_sfx_count >= total_cap:
+		return false
+	var count := int(_horde_kind_counts.get(kind, 0))
+	if count >= cap:
+		return false
+	_horde_kind_counts[kind] = count + 1
+	_horde_sfx_count += 1
+	return true
 
 
 func clear_sound_gap(sound := "") -> void:
@@ -1977,7 +2009,11 @@ func _start(kind: String, sound: String, stream: AudioStream, volume: float, pit
 		for old_id in _sfx_budget.reserve(cls, playback.is_stream_playing):
 			playback.stop_stream(old_id)
 		var live: Array = _voices.get(sound, [])
-		live = live.filter(func(id: int): return playback.is_stream_playing(id))
+		var i := live.size() - 1
+		while i >= 0:
+			if not playback.is_stream_playing(int(live[i])):
+				live.remove_at(i)
+			i -= 1
 		if live.size() >= int(VOICE_LIMIT.get(sound, MixRows.VOICE_DEFAULT)):
 			playback.stop_stream(live.pop_front())
 		var room := _room_offset(sound, false) if playback == _sfx else 0.0
@@ -2034,9 +2070,10 @@ func _warn_threat(node: Node) -> void:
 		var warn_cue := EventKinds.attack_warn_cue(attack_id)
 		if warn_cue != EventKinds.NONE and SfxBank.has_recipe(warn_cue):
 			play(kind, db, 1.0, "SFX", warn_cue)
-	for layer in [node.get("owner_voice"), node.get("mechanic_tag")]:
-		if layer is String and layer != "":
-			play(kind, db, 1.0, "SFX", layer)
+	if _live_sfx_voices() < 12:
+		for layer in [node.get("owner_voice"), node.get("mechanic_tag")]:
+			if layer is String and layer != "":
+				play(kind, db, 1.0, "SFX", layer)
 	if int(row["priority"]) >= 2:
 		engine.duck(0.55, 0.35)
 	if kind in THREAT_RELEASE and node.has_signal("went_live"):
@@ -2351,8 +2388,15 @@ func wire_optional() -> void:
 			_character_wired[kind] = true
 			if kind == "vault_kicked":
 				events.connect(kind, _on_vault_kicked)
+			elif kind in HORDE_GATED_ENEMY_KINDS:
+				events.connect(kind, _play_horde_gated.bind(kind).unbind(_argc(events, kind)))
 			else:
 				events.connect(kind, play.bind(kind).unbind(_argc(events, kind)))
+
+
+func _play_horde_gated(kind: String) -> void:
+	if _admit_horde_event(kind, 1):
+		play(kind)
 
 
 static func motif_of(class_id: String) -> String:
@@ -2990,6 +3034,8 @@ func _on_spill_recovered(value: int) -> void:
 
 func _on_scrap(amount: int, _at: Vector3, _total: int) -> void:
 	var rung: int = scrap_streak.bump(Time.get_ticks_msec())
+	if not _admit_horde_event("scrap_collected", 2):
+		return
 	play("scrap_collected", minf(amount, 5.0) * 0.6, Harmony.ratio(Harmony.pentatonic_step(rung)))
 
 
@@ -3007,7 +3053,7 @@ func _on_enemy_spawned(enemy: Node3D, kind: String) -> void:
 	if enemy != null and enemy.get("affix") is Dictionary and not (enemy.get("affix") as Dictionary).is_empty():
 		_champion_joined(enemy)
 	var boss := is_miniboss(kind)
-	if not Roster.is_ancient(Roster.faction_of(kind)):
+	if not Roster.is_ancient(Roster.faction_of(kind)) and (boss or _admit_horde_event("enemy_spawned", 1)):
 		play("enemy_spawned", 3.0 if boss else 0.0, Harmony.ratio(-5.0) if boss else 1.0)
 	if boss:
 		_miniboss = enemy
@@ -3465,10 +3511,12 @@ func _on_kill(_kind: String, _at: Vector3, _value: int) -> void:
 	if _kind == "vault":
 		play("enemy_killed", 2.0, 1.0, "SFX", VAULT_KILL_SOUND)
 	var rung: int = kill_streak.bump(Time.get_ticks_msec())
+	if not _admit_horde_event("enemy_killed", 1):
+		return
 	play("enemy_killed")
 	if rung >= STREAK_LAND_RUNG:
 		_warm_landing(rung)
-	if rung >= 1:
+	if rung >= 2 and _live_sfx_voices() < 8:
 		var tiers: Array = SfxBank.TIER_CUES["kill_chain_tier"]
 		play("enemy_killed", 0.0, 1.0, "SFX", tiers[mini(rung, tiers.size()) - 1])
 
@@ -3933,10 +3981,13 @@ func _on_dismounted(velocity: Vector3) -> void:
 
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	if kind == "synergy":
-		play("enemy_struck", -8.0, Harmony.ratio(Harmony.pentatonic_step(_pitch_rng.randi() % 5)), "SFX", "synergy_hit")
+		if _admit_horde_event("synergy_hit", 2):
+			play("enemy_struck", -8.0, Harmony.ratio(Harmony.pentatonic_step(_pitch_rng.randi() % 5)), "SFX", "synergy_hit")
 		return
 	if is_instance_valid(enemy) and enemy.get("kind") == "vault":
 		play("enemy_struck", -2.0, Harmony.ratio(lerpf(0.0, 9.0, 1.0 - _integrity(enemy))), "SFX", "vault_rise")
+		return
+	if not _admit_horde_event("enemy_struck", 1):
 		return
 	var contact := kind in ["stomp", "ram", "slam"]
 	var db := lerpf(-6.0, 1.0, clampf(force / 30.0, 0.0, 1.0)) if contact else -5.0
@@ -3944,7 +3995,7 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 		play("enemy_struck", db, _posture_note_ratio(enemy))
 	else:
 		play("enemy_struck", db, (1.0 if contact else 1.15) * _warden_ladder(enemy))
-	if contact:
+	if contact and _live_sfx_voices() < 6:
 		_grown_layers(db)
 	_pay_beat(enemy, kind)
 
@@ -4239,9 +4290,11 @@ func _on_active_heat(active_id: String, _at: Vector3, fraction: float) -> void:
 
 
 func _on_shot(weapon_id: String, _from: Vector3, _to: Vector3) -> void:
+	_tend_cadence()
+	if not _admit_horde_event("shot_fired", 2 if _live_sfx_voices() < 8 else 1):
+		return
 	var cents := _pitch_rng.randf_range(-25.0, 25.0) / 100.0
 	play("shot_fired", 0.0, Harmony.ratio(WEAPON_PITCH.get(weapon_id, 0.0) + cents))
-	_tend_cadence()
 
 
 func _on_offered(_offers: Array) -> void:
@@ -4324,6 +4377,8 @@ func _on_weak_point(_point_id: String) -> void:
 
 
 func _on_deflected(_enemy: Node3D, _kind: String, punch: float, plating: float) -> void:
+	if not _admit_horde_event("strike_deflected", 1):
+		return
 	var closeness := clampf(punch / maxf(plating, 1.0), 0.0, 1.0)
 	play("strike_deflected", 0.0, Harmony.ratio(lerpf(-7.0, 0.0, closeness)) * _warden_ladder(_enemy))
 
@@ -4374,12 +4429,19 @@ static func chain_fader(links: int) -> float:
 static func run_threat(at: Vector3, forward: Vector3, enemies: Array, weights := Vector2(0.8, 0.2), radius := 48.0) -> float:
 	var safe := 1.0
 	var total := maxf(weights.x + weights.y, 0.001)
+	var r_max := maxf(radius, 0.001)
+	var r_sq := r_max * r_max
+	var fwd := forward.normalized()
 	for enemy in enemies:
 		if not is_instance_valid(enemy) or enemy.is_queued_for_deletion() or not enemy.has_method("is_dead") or enemy.is_dead():
 			continue
 		var offset: Vector3 = enemy.global_position - at
-		var proximity := maxf(0.0, 1.0 - offset.length() / maxf(radius, 0.001))
-		var facing := maxf(0.0, forward.normalized().dot(offset.normalized()))
+		var len_sq := offset.length_squared()
+		if len_sq >= r_sq:
+			continue
+		var dist := sqrt(len_sq)
+		var proximity := 1.0 - dist / r_max
+		var facing := maxf(0.0, fwd.dot(offset / dist)) if dist > 0.0001 else 0.0
 		var value := proximity * (weights.x + weights.y * facing) / total
 		safe *= 1.0 - value
 	return 1.0 - safe

@@ -251,34 +251,109 @@ export function inspectGlb(bytes, selection = {}) {
     MAT4: 16,
   };
   const parsed = accessors.map((a, id) => {
-    check(!a.sparse, `Sparse accessor ${id} is unsupported; export dense accessors`);
     const c = component[a.componentType],
       width = widths[a.type];
     check(c && width && integer(a.count, 1), `Invalid accessor ${id} type/count`);
     check(!a.type.startsWith("MAT") || c[0] === 4, `Packed matrix accessor ${id} is unsupported`);
-    const v = ref(views, a.bufferView, "bufferView"),
-      offset = a.byteOffset ?? 0,
-      stride = v.byteStride ?? c[0] * width;
-    check(
-      integer(offset) &&
-        offset % c[0] === 0 &&
-        ((v.byteOffset ?? 0) + offset) % c[0] === 0 &&
-        stride >= c[0] * width &&
-        offset + (a.count - 1) * stride + c[0] * width <= v.byteLength,
-      `Invalid accessor ${id} binary range/alignment`,
-    );
     check(
       a.normalized === undefined || typeof a.normalized === "boolean",
       `Invalid accessor ${id} normalized flag`,
     );
+    const hasBase = a.bufferView !== undefined;
+    check(hasBase || a.sparse !== undefined, `Invalid bufferView reference ${a.bufferView}`);
+    let stride = c[0] * width,
+      baseOffset = 0;
+    if (hasBase) {
+      const v = ref(views, a.bufferView, "bufferView"),
+        offset = a.byteOffset ?? 0;
+      stride = v.byteStride ?? c[0] * width;
+      check(
+        integer(offset) &&
+          offset % c[0] === 0 &&
+          ((v.byteOffset ?? 0) + offset) % c[0] === 0 &&
+          stride >= c[0] * width &&
+          offset + (a.count - 1) * stride + c[0] * width <= v.byteLength,
+        `Invalid accessor ${id} binary range/alignment`,
+      );
+      baseOffset = (v.byteOffset ?? 0) + offset;
+    } else {
+      check(a.byteOffset === undefined, `Invalid accessor ${id} byteOffset without bufferView`);
+    }
+    let sparseMap = null;
+    if (a.sparse !== undefined) {
+      const sp = a.sparse;
+      check(
+        sp && typeof sp === "object" && !Array.isArray(sp) && integer(sp.count, 1) && sp.count <= a.count,
+        `Invalid sparse accessor ${id} count`,
+      );
+      check(
+        sp.indices && typeof sp.indices === "object" && !Array.isArray(sp.indices),
+        `Invalid sparse accessor ${id} indices`,
+      );
+      check(
+        sp.values && typeof sp.values === "object" && !Array.isArray(sp.values),
+        `Invalid sparse accessor ${id} values`,
+      );
+      const idxComp = component[sp.indices.componentType];
+      check(
+        idxComp && [5121, 5123, 5125].includes(sp.indices.componentType),
+        `Invalid sparse accessor ${id} indices componentType`,
+      );
+      const idxView = ref(views, sp.indices.bufferView, "sparse indices bufferView"),
+        idxOff = sp.indices.byteOffset ?? 0,
+        idxSize = idxComp[0];
+      check(idxView.byteStride === undefined, `Sparse indices bufferView cannot have a stride`);
+      check(
+        integer(idxOff) &&
+          idxOff % idxSize === 0 &&
+          ((idxView.byteOffset ?? 0) + idxOff) % idxSize === 0 &&
+          idxOff + sp.count * idxSize <= idxView.byteLength,
+        `Invalid sparse accessor ${id} indices binary range/alignment`,
+      );
+      const valView = ref(views, sp.values.bufferView, "sparse values bufferView"),
+        valOff = sp.values.byteOffset ?? 0,
+        elemBytes = c[0] * width;
+      check(valView.byteStride === undefined, `Sparse values bufferView cannot have a stride`);
+      check(
+        integer(valOff) &&
+          valOff % c[0] === 0 &&
+          ((valView.byteOffset ?? 0) + valOff) % c[0] === 0 &&
+          valOff + sp.count * elemBytes <= valView.byteLength,
+        `Invalid sparse accessor ${id} values binary range/alignment`,
+      );
+      const idxBase = (idxView.byteOffset ?? 0) + idxOff;
+      const valBase = (valView.byteOffset ?? 0) + valOff;
+      sparseMap = new Map();
+      let prevIdx = -1;
+      for (let k = 0; k < sp.count; k++) {
+        const idx = bin[idxComp[1]](idxBase + k * idxSize);
+        check(idx > prevIdx && idx < a.count, `Invalid sparse accessor ${id} index order or range`);
+        prevIdx = idx;
+        sparseMap.set(idx, valBase + k * elemBytes);
+      }
+    }
+    const elementOffset = (i) => {
+      if (sparseMap) {
+        const so = sparseMap.get(i);
+        if (so !== undefined) return so;
+      }
+      return hasBase ? baseOffset + i * stride : -1;
+    };
+    const read = (i, j = 0) => {
+      const eo = elementOffset(i);
+      return eo >= 0 ? bin[c[1]](eo + j * c[0]) : 0;
+    };
     return {
       ...a,
       width,
       compSize: c[0],
       elementBytes: c[0] * width,
       stride,
-      offset: (v.byteOffset ?? 0) + offset,
-      read: (i, j = 0) => bin[c[1]]((v.byteOffset ?? 0) + offset + i * stride + j * c[0]),
+      offset: baseOffset,
+      hasBase,
+      sparseMap,
+      elementOffset,
+      read,
     };
   });
   const materials = list(doc.materials, "materials"),
@@ -335,13 +410,19 @@ export function inspectGlb(bytes, selection = {}) {
           "Indices must be unsigned scalar",
         );
         check(
-          views[index.bufferView].byteStride === undefined,
+          !index.hasBase || views[index.bufferView].byteStride === undefined,
           "Index bufferView cannot have a stride",
         );
         count = index.count;
         const restartIndex = { 5121: 255, 5123: 65535, 5125: 4294967295 }[index.componentType];
         const idxOff = index.offset;
-        if (index.componentType === 5121) {
+        if (!index.hasBase || index.sparseMap) {
+          for (let i = 0; i < count; i++) {
+            const value = index.read(i, 0);
+            check(value !== restartIndex, "Reserved primitive-restart index value");
+            check(value < pos.count, "Index value outside POSITION range");
+          }
+        } else if (index.componentType === 5121) {
           for (let i = 0; i < count; i++) {
             const value = bin[idxOff + i];
             check(value !== restartIndex, "Reserved primitive-restart index value");
@@ -362,13 +443,21 @@ export function inspectGlb(bytes, selection = {}) {
         }
       }
       check(count % 3 === 0, "TRIANGLES element count must be divisible by three");
+      const posFast = pos.hasBase && !pos.sparseMap;
       const posOff = pos.offset;
       const posStride = pos.stride;
       for (let i = 0; i < pos.count; i++) {
-        const o = posOff + i * posStride;
-        const x = bin.readFloatLE(o);
-        const y = bin.readFloatLE(o + 4);
-        const z = bin.readFloatLE(o + 8);
+        let x, y, z;
+        if (posFast) {
+          const o = posOff + i * posStride;
+          x = bin.readFloatLE(o);
+          y = bin.readFloatLE(o + 4);
+          z = bin.readFloatLE(o + 8);
+        } else {
+          x = pos.read(i, 0);
+          y = pos.read(i, 1);
+          z = pos.read(i, 2);
+        }
         check(
           Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z),
           "Non-finite position or transformed bounds",
@@ -391,8 +480,11 @@ export function inspectGlb(bytes, selection = {}) {
         let dst = 0;
         for (let k = 0; k < accessorsOf.length; k++) {
           const a = accessorsOf[k];
-          const src = a.offset + i * a.stride;
-          if (a.componentType === 5126) {
+          const src = a.hasBase && !a.sparseMap ? a.offset + i * a.stride : a.elementOffset(i);
+          if (src < 0) {
+            keyBuf.fill(0, dst, dst + a.elementBytes);
+            dst += a.elementBytes;
+          } else if (a.componentType === 5126) {
             for (let j = 0; j < a.width; j++) {
               let bits = bin.readUInt32LE(src + j * 4);
               if (bits === 0x80000000) bits = 0;
@@ -512,13 +604,21 @@ export function inspectGlb(bytes, selection = {}) {
         m13 = m[13],
         m14 = m[14];
       for (const { pos } of mesh.geometry) {
+        const posFast = pos.hasBase && !pos.sparseMap;
         const posOff = pos.offset;
         const posStride = pos.stride;
         for (let i = 0; i < pos.count; i++) {
-          const o = posOff + i * posStride;
-          const x = bin.readFloatLE(o);
-          const y = bin.readFloatLE(o + 4);
-          const z = bin.readFloatLE(o + 8);
+          let x, y, z;
+          if (posFast) {
+            const o = posOff + i * posStride;
+            x = bin.readFloatLE(o);
+            y = bin.readFloatLE(o + 4);
+            z = bin.readFloatLE(o + 8);
+          } else {
+            x = pos.read(i, 0);
+            y = pos.read(i, 1);
+            z = pos.read(i, 2);
+          }
           const wx = m0 * x + m4 * y + m8 * z + m12;
           const wy = m1 * x + m5 * y + m9 * z + m13;
           const wz = m2 * x + m6 * y + m10 * z + m14;

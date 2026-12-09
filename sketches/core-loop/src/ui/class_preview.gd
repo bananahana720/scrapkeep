@@ -6,6 +6,8 @@ const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const CosmeticWear := preload("res://src/core/cosmetic_wear.gd")
 const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
+const PilotGlance := preload("res://src/presentation/pilot_glance.gd")
+const PilotLiveliness := preload("res://src/presentation/pilot_liveliness.gd")
 const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const ModelKit := preload("res://src/world/model_kit.gd")
@@ -77,6 +79,8 @@ var _focused := false
 var last_focus_clip := ""
 var ui_profile = null
 var antic
+var _glance: SkeletonModifier3D
+var _liveliness: SkeletonModifier3D
 var look_weight := 0.0
 var _look := {"yaw": 0.0, "pitch": 0.2, "dist": LOOK_DIST}
 var _look_idle := LOOK_HOLD
@@ -164,6 +168,7 @@ func reset() -> void:
 	_look = {"yaw": 0.0, "pitch": 0.2, "dist": LOOK_DIST}
 	if antic != null:
 		antic.apply(-1.0)
+	_reset_liveliness()
 	seat_pilot()
 	if ball != null:
 		if def != null and _has_shell(def.id):
@@ -236,6 +241,8 @@ func _refit_shell() -> void:
 	for node in [_core, _pod]:
 		ball.remove_child(node)
 		node.free()
+	_glance = null
+	_liveliness = null
 	_pilot = null
 	_shell_rec = _painter.fit_shell_into(ball, _shell_id(def.id), variant, heft_class, _tints())
 	if _shell_rec.is_empty():
@@ -269,12 +276,31 @@ func _tints() -> Dictionary:
 	return tints
 
 
+func _is_reduced_motion() -> bool:
+	return reduced_motion or HighdraftFx.preferred or PilotAntics.reduced_motion
+
+
+func _reset_liveliness() -> void:
+	if _liveliness != null and is_instance_valid(_liveliness):
+		_liveliness.set("reduced_motion_override", 1 if _is_reduced_motion() else 0)
+		_liveliness.set("liveliness_weight", 0.0 if _is_reduced_motion() else 1.0)
+		_liveliness.reset_state()
+	if _glance != null and is_instance_valid(_glance):
+		_glance.turn = 0.0
+		if _pilot != null and is_instance_valid(_pilot) and _pilot.is_inside_tree():
+			_glance.observe(false, Vector3.ZERO, 1.0)
+
+
 func _fit_pilot() -> void:
 	var fitted: Dictionary = _painter.fit_pilot_into(_pod, _shell_id(def.id), def.color)
 	if fitted.is_empty():
 		return
 	_pilot = fitted.pilot
 	_animator = fitted.get("animator")
+	_glance = PilotGlance.seat(_pilot, _shell_id(def.id))
+	_liveliness = _glance.liveliness() if _glance != null else PilotLiveliness.attach(_pilot, _shell_id(def.id))
+	if _liveliness != null:
+		_liveliness.set("reduced_motion_override", 1 if _is_reduced_motion() else 0)
 	antic = PilotAntics.new({"holder": ball, "core": _core, "pod": _pod, "pilot": _pilot, "animator": _animator}, _shell_id(def.id))
 	seat_pilot()
 
@@ -459,10 +485,14 @@ func _process(delta: float) -> void:
 	if ball == null:
 		return
 	if freeze_idle_for_capture:
+		if _liveliness != null and is_instance_valid(_liveliness):
+			_liveliness.set("liveliness_weight", 0.0)
+			_liveliness.reset_state()
 		_frame(smoothstep(0.0, 1.0, open))
 		return
 	_time += delta
 	_step_antic()
+	_step_liveliness(delta)
 	track_focus()
 	_step_look(delta)
 	if playing():
@@ -502,6 +532,16 @@ func _step_antic() -> void:
 	antic.apply(t)
 	if was_out and not antic.out:
 		seat_pilot()
+
+
+func _step_liveliness(delta: float) -> void:
+	var rm := _is_reduced_motion()
+	var out: bool = antic != null and bool(antic.out)
+	if _liveliness != null and is_instance_valid(_liveliness):
+		_liveliness.set("reduced_motion_override", 1 if rm else 0)
+		_liveliness.set("liveliness_weight", 0.0 if (out or rm) else 1.0)
+	if _glance != null and is_instance_valid(_glance) and _pilot != null and is_instance_valid(_pilot) and _pilot.is_inside_tree():
+		_glance.observe(not playing() and not out and not rm, _camera.global_position if _camera != null and _camera.is_inside_tree() else Vector3.ZERO, delta)
 
 
 func looking() -> bool:
