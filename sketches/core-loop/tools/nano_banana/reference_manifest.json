@@ -1,0 +1,258 @@
+{
+  "model": "gemini-nano-banana-3",
+  "version": 1,
+  "shared_styles": {
+    "world_lookdev": "Reimagine this live 3D game frame in Scrapkeep's bold illustrated dieselpunk art direction inspired by Arcane and Borderlands. Preserve the exact camera angle, terrain composition, horizon line, and structural landmarks from the input frame. Apply a cohesive 60-30-10 value hierarchy with expressive hand-painted gouache brushwork, crisp graphic dark-charcoal ink edge lines that fade gracefully into distance, cool slate-blue shadows contrasting warm golden-amber key light, and strong figure-ground separation for high-speed action readability. Strict color law: reserve bright HAZARD red-orange (#FF5A3C) exclusively for active enemy danger telegraphs (never paint terrain, rocks, or ambient lighting bright red), and forbid Foreman Kindness purple or violet (hue 300-330) everywhere in terrain, sky, and scenery. No text, no watermarks, no UI overlays.",
+    "model_4angle_dieselpunk": "Reimagine this 2x2 four-angle 3D asset turnaround (top-left front, top-right three-quarter, bottom-left side, bottom-right rear) in Scrapkeep's bold illustrated dieselpunk art style inspired by Arcane and Borderlands. Preserve the EXACT 2x2 grid layout, exact camera angles, overall proportions, silhouettes, and functional hardware sockets across all four views so every detail stays mutually consistent from front, three-quarter, side, and rear. Elevate 3D craft with layered beveled steel armor trim, gusseted brackets, crisp hand-inked panel seams, prominent bolted fasteners and rivets, worn bare-metal bevel edge highlights, rich chipped-enamel gouache brushwork, and tactile material contrast between painted plate, dark charcoal rubber, and brushed copper/brass. Clean neutral warm-grey studio background in all four quadrants. No text, no labels, no borders, no watermarks.",
+    "model_4angle_old_works": "Reimagine this 2x2 four-angle 3D asset turnaround (top-left front, top-right three-quarter, bottom-left side, bottom-right rear) in Scrapkeep's bold illustrated Old Works relic art style inspired by Arcane and Borderlands. Preserve the EXACT 2x2 grid layout, exact camera angles, overall proportions, silhouettes, and functional sockets across all four views so all four views stay strictly consistent. STRICT OLD WORKS MATERIAL LAW: ZERO bolts, ZERO rivets, ZERO screws, and ZERO weld beads anywhere on the ceramic monolith. Sculpt seamless monolithic cast ceramic-enamel forms in weathered petrol-teal, warm sandstone-bone, and deep charcoal with deeply carved geometric recessed rune flutes, hairline ceramic crazing cracks, crisp graphic ink contours, subtle electric ancient-green (#9DFF3C) recessed light seams, and painterly gouache stone patina. Clean neutral warm-grey studio background in all four quadrants. No text, no labels, no watermarks.",
+    "vfx_board": "Bold illustrated stylized game VFX concept sheet for Scrapkeep in an Arcane and Borderlands graphic ink-and-gouache art style on a dark neutral charcoal studio presentation backdrop (#1B2123) so bright cores and silhouettes pop cleanly. Use crisp two-tone stepped cel shading, hard inked dissolve edges, and graphic geometric alpha-erosion shapes instead of soft blurry airbrush gradients. Strict color law: keep Foreman purple/violet (hue 300-330) completely absent, and keep HAZARD red (#FF5A3C) strictly distinct from player/friendly energy. Crisp clean studio sheet, no readable text clutter, no watermarks.",
+    "ui_mockup": "Bold illustrated stylized dieselpunk game UI mockup for Scrapkeep in an Arcane and Borderlands hand-painted gouache and crisp graphic ink art direction. Design clean nine-patch scalable border frames with tactile illustrated corners, bevelled rims, and an UNCLUTTERED solid low-luminance flat center fill zone guaranteeing WCAG 2.2 AA (>= 4.5:1) legibility for crisp light sand/cream UI typography. Pair every status indicator with both color and a color-independent geometric shape carrier. Keep layouts sharp, functional, and true to a fast-paced 3D action roguelite. No watermarks."
+  },
+  "items": [
+    {
+      "id": "w1_spillway_vista",
+      "slice": "worlds",
+      "title": "W1 Spillway — Dam & Canyon Vista",
+      "before": "worlds/w1_spillway_vista.png",
+      "require_before": true,
+      "aspect_ratio": "16:9",
+      "image_size": "2K",
+      "style_key": "world_lookdev",
+      "prompt": "World 1 Spillway Works sunlit canyon overlook toward the monumental poured-concrete dam and sluice channels. Paint warm American Southwest sandstone cliff strata in terracotta, ochre, and dusty tan with crisp hand-inked horizontal bedding lines, cool blue-slate shadow faces in the canyon gorge, turquoise-verdigris spillway water with stylized white ink foam streaks, and rusted bolted dieselpunk dam gates and penstock towers catching warm golden morning sun."
+    },
+    {
+      "id": "w1_spillway_combat",
+      "slice": "worlds",
+      "title": "W1 Spillway — Combat Readability",
+      "before": "worlds/w1_spillway_combat.png",
+      "require_before": true,
+      "aspect_ratio": "16:9",
+      "image_size": "2K",
+      "style_key": "world_lookdev",
+      "prompt": "World 1 Spillway Works close combat playcam framing the rolling player mech ball and enemies on warm packed-sand canyon floor below the concrete dam. Keep the sand floor calm, low-clutter, and mid-value so dark inked silhouettes of the player ball (with crisp live mint #8BF0D3 energy rim) and dieselpunk enemies pop instantly, with any enemy ground telegraph reading as unmistakable bright HAZARD red-orange (#FF5A3C) edged in dark charcoal ink."
+    },
+    {
+      "id": "w2_dig_vista",
+      "slice": "worlds",
+      "title": "W2 The Dig — Basalt Quarry & Headframe",
+      "before": "worlds/w2_dig_vista.png",
+      "require_before": true,
+      "aspect_ratio": "16:9",
+      "image_size": "2K",
+      "style_key": "world_lookdev",
+      "prompt": "World 2 The Dig stepped volcanic basalt quarry and towering rusted mining headframe under cool indigo-slate foundry haze. Paint dark terraced basalt rock walls with crisp hand-inked columnar fractures, riveted iron gantries and ore chutes, warm sodium-amber quarry work-lamps casting pools of golden light across soot-dusted rock benches, and dramatic cool-blue shadow contrast while avoiding bright HAZARD red or purple anywhere in the quarry."
+    },
+    {
+      "id": "w2_dig_sinkhole",
+      "slice": "worlds",
+      "title": "W2 The Dig — Deep Sinkhole & Cinder Floor",
+      "before": "worlds/w2_dig_sinkhole.png",
+      "require_before": true,
+      "aspect_ratio": "16:9",
+      "image_size": "2K",
+      "style_key": "world_lookdev",
+      "prompt": "World 2 Deep Dig sinkhole chasm and smouldering cinder floor. Paint carved volcanic stone rims with crisp dark ink fractures, dark charcoal-ash grit floor slabs laced with stepped glowing amber-gold and warm orange magma/slag seams (staying distinctly warm gold-amber so it never collides with HAZARD red-orange telegraphs), industrial iron retaining walls, and cool steel-blue chasm mist rising from the pit."
+    },
+    {
+      "id": "w3_highdraft_vista",
+      "slice": "worlds",
+      "title": "W3 The Highdraft — Sky-Works & Catch Nets",
+      "before": "worlds/w3_highdraft_vista.png",
+      "require_before": true,
+      "aspect_ratio": "16:9",
+      "image_size": "2K",
+      "style_key": "world_lookdev",
+      "prompt": "World 3 The Highdraft soaring high-altitude floating sky islands, bolted aerial steel deck plates, wind-bleached sailcloth canopies, braided rope catch nets slung between spans, and luminous pale-cream rising thermal wind columns. Golden-hour warm sunlight raking across weathered painted deck steel and ancient pale stone islands against crisp cool cerulean-slate altitude clouds and sky haze, with strong silhouette clarity and zero purple or ambient HAZARD red."
+    },
+    {
+      "id": "camp_hub_plaza",
+      "slice": "worlds",
+      "title": "Camp Hub — Plaza, Launch Gate & Moss Stall",
+      "before": "worlds/camp_hub_plaza.png",
+      "require_before": true,
+      "aspect_ratio": "16:9",
+      "image_size": "2K",
+      "style_key": "world_lookdev",
+      "prompt": "Scrapkeep Camp Hub workshop yard in warm late-afternoon desert sun. Frame the weathered Launch Gate with twin petrol-teal riveted pylons and warm amber marquee bulbs, Moss's corrugated-copper salvage workbench stall and stacked timber crates, the warm glowing campfire pit with crew benches, and surrounding desert canyon berms painted with rich Arcane/Borderlands gouache brushwork, cool slate shadows, and inviting workshop warmth."
+    },
+    {
+      "id": "shell_kest",
+      "slice": "models_4angle",
+      "title": "Shell — Kest (Demolitions Caster)",
+      "before": "models_4angle/shell_kest_before_2x2.png",
+      "require_before": true,
+      "aspect_ratio": "4:3",
+      "image_size": "2K",
+      "style_key": "model_4angle_dieselpunk",
+      "prompt": "Reimagine Kest's rolling demolitions mech ball across all four turnaround views. Preserve the spherical Hoberman rolling lattice, olive-petrol and warm brass-amber livery, top flared mortar bell cannon on trunnion pivot, strapped explosive canisters, fuse cap, and perimeter charge satchels. Elevate with riveted armor collar bands, chamfered steel mortar reinforcement ribs, bolted canister straps, blackened soot streaks around the mortar mouth, and crisp graphic ink bevel wear."
+    },
+    {
+      "id": "shell_tarn",
+      "slice": "models_4angle",
+      "title": "Shell — Tarn (Claw Bruiser)",
+      "before": "models_4angle/shell_tarn_before_2x2.png",
+      "require_before": true,
+      "aspect_ratio": "4:3",
+      "image_size": "2K",
+      "style_key": "model_4angle_dieselpunk",
+      "prompt": "Reimagine Tarn's heavy claw-bruiser mech ball across all four turnaround views. Preserve the iron-oxide rusted lattice struts, bone pilot seat, petrol blade housings, twin massive side-mounted articulated bone-enamel hooked claw jaws with serrated toothed inner biting edges, curved brass hydraulic ram arms on copper hinge bosses, forward twin curved claw blades, and rear rope pull drum. Elevate with heavy bolted knuckle gussets, riveted hydraulic sleeves, scratched bare-steel blade chamfers, and bold Arcane/Borderlands ink linework."
+    },
+    {
+      "id": "shell_tally",
+      "slice": "models_4angle",
+      "title": "Shell — Tally (Dispatch Wire-Tapper)",
+      "before": "models_4angle/shell_tally_before_2x2.png",
+      "require_before": true,
+      "aspect_ratio": "4:3",
+      "image_size": "2K",
+      "style_key": "model_4angle_dieselpunk",
+      "prompt": "Reimagine Tally's dispatch wire-tapper mech ball across all four turnaround views. Preserve the deep oxblood-crimson (#5E232D — strictly warm oxblood red-brown, NEVER purple or magenta) lattice frame, dual notched brass open-reel tape decks on the left and right flanks with four dark reel cutouts, brown oxide tape loop running around the weapon ring into the 12-o'clock brass read/write head with copper jumper-spike injector and alligator clamp, rear cream-glass capacitor jar bank with warm amber glowing filaments (NO green, NO mint, NO purple), and swing-arm monocle visor. Elevate with crisp riveted tape-deck housings, fine copper patch cords, stamped brass dial markings, and sharp ink bevel highlights."
+    },
+    {
+      "id": "shell_cannon",
+      "slice": "models_4angle",
+      "title": "Shell — Cannon (Remembered Ancient Gun)",
+      "before": "models_4angle/shell_cannon_before_2x2.png",
+      "require_before": true,
+      "aspect_ratio": "4:3",
+      "image_size": "2K",
+      "style_key": "model_4angle_dieselpunk",
+      "prompt": "Reimagine Cannon's boss-mirror mech ball across all four turnaround views. Preserve the petrol-teal spherical Hoberman lattice cage, the massive stepped Old Works cast-ceramic barrel mounted on the left bone-enamel side yoke (smooth ceramic barrel with unlit petrol bands, notched electric ancient-green #9DFF3C recessed seams, and heavy ribbed sliding breech collar), and the twin low rear copper-and-charcoal split ports with closing jaws at 5 and 7 o'clock. Contrast the riveted workshop steel/copper cage and yoke against the seamless carved ceramic barrel with crisp Arcane/Borderlands ink edge craft."
+    },
+    {
+      "id": "boss_waking_base",
+      "slice": "models_4angle",
+      "title": "Boss W2 — The Waking",
+      "before": "models_4angle/boss_waking_base_before_2x2.png",
+      "require_before": true,
+      "aspect_ratio": "4:3",
+      "image_size": "2K",
+      "style_key": "model_4angle_dieselpunk",
+      "prompt": "Reimagine World 2 boss The Waking heavy quarry pit furnace column juggernaut across all four turnaround views. Preserve the exact tall vertical pit-reactor tower silhouette from the input render: flared upper crown hood with four tapered petrol-slate intake louver fins, central structural spine shaft, and hollow open-framed circular combat-seat drum base at the bottom. Elevate with heavy riveted industrial quarry armor plates, bolted structural gusset ribs along the spine and crown collar, heat-scorched exhaust vents with subtle warm amber furnace glow hints inside the base seat, chipped bone-and-petrol enamel bevel wear, and bold Arcane/Borderlands inked panel seams."
+    },
+    {
+      "id": "boss_mind_base",
+      "slice": "models_4angle",
+      "title": "Boss W3 — The Mind (Old Works Colossus)",
+      "before": "models_4angle/boss_mind_base_before_2x2.png",
+      "require_before": true,
+      "aspect_ratio": "4:3",
+      "image_size": "2K",
+      "style_key": "model_4angle_old_works",
+      "prompt": "Reimagine World 3 boss The Mind Old Works monolithic colossus across all four turnaround views. Preserve the exact towering sculptural silhouette from the input render: tall slender central spine rising from the stepped circular combat-seat base up to the sweeping wide fan of six angular curved petrol-and-bone petal slabs arching outward like a monumental geometric crown. Strictly enforce ZERO bolts, ZERO rivets, and ZERO welded scrap panels: craft the entire monument from seamless cast bone-and-petrol ancient ceramic monolith slabs with deeply carved geometric stepped bevels, crisp recessed rune flutes, weathered mineral crazing lines, subtle glowing ancient-green (#9DFF3C) optical crevices, and rich Arcane/Borderlands painted stone depth."
+    },
+    {
+      "id": "mind_hand",
+      "slice": "models_4angle",
+      "title": "Boss W3 — The Mind Hand (Detached Field Arm)",
+      "before": "models_4angle/mind_hand_before_2x2.png",
+      "require_before": true,
+      "aspect_ratio": "4:3",
+      "image_size": "2K",
+      "style_key": "model_4angle_old_works",
+      "prompt": "Reimagine The Mind's detached field hand (articulated gloved finger-arm with optical iris lens crown) across all four turnaround views. Preserve the segmented curved cylindrical finger links, rolled pale bone cuff band near the top lens mount, multi-lens central optical shutter iris, and flared pedestal foot. Strictly enforce ZERO bolts and ZERO rivets: craft sleek monolithic cast petrol-teal and warm bone ceramic armor segments with refined geometric seam grooves, tactile painted ceramic sheen, crisp graphic ink contours, and glowing ancient-green/cyan lens aperture accents."
+    },
+    {
+      "id": "warden_swarm",
+      "slice": "models_4angle",
+      "title": "Warden W2 — Swarm Hive Relic",
+      "before": "models_4angle/warden_swarm_before_2x2.png",
+      "require_before": true,
+      "aspect_ratio": "4:3",
+      "image_size": "2K",
+      "style_key": "model_4angle_old_works",
+      "prompt": "Reimagine the World 2 Swarm Warden hanging hive relic across all four turnaround views. Preserve the exact suspended silhouette: top suspension hoist yoke eye, tiered concentric hive comb rings of shuttered hexagonal/octagonal cells, glowing electric ancient-green (#9DFF3C) queen core crown and harpoon grip cell rims, and tapered lower brood comb. Craft seamless cast dark-petrol and dusty-sandstone ancient ceramic comb walls (ZERO bolts or rivets on the ancient comb) with crisp deeply inked hexagonal bevel recesses, weathered desert soot patina, subtle luminous cell seams, and bold Arcane/Borderlands sculptural clarity."
+    },
+    {
+      "id": "warden_mind",
+      "slice": "models_4angle",
+      "title": "Warden W3 — Mind Hand Guardian",
+      "before": "models_4angle/warden_mind_before_2x2.png",
+      "require_before": true,
+      "aspect_ratio": "4:3",
+      "image_size": "2K",
+      "style_key": "model_4angle_old_works",
+      "prompt": "Reimagine the World 3 Mind Warden monolithic guardian across all four turnaround views. Preserve the exact cantilevered hand-and-perch silhouette from the input render: vertical banded dark-petrol and copper-collared perch pillar resting on a bulbous glowing-lens base orb, crowned by a flat horizontal monolithic ceramic hand extending four long slender parallel fingers forward. Strictly enforce ZERO bolts, ZERO rivets, and ZERO weld seams on the ancient ceramic fingers and body: accentuate sculpted geometric cast-ceramic facets, hairline crazing patina, glowing ancient-green (#9DFF3C) recessed optic seams and base lens, and sharp Arcane/Borderlands ink edge highlights."
+    },
+    {
+      "id": "vfx_fleet_vs_oldworks",
+      "slice": "vfx",
+      "title": "VFX — Fleet Brass/Steam vs Old Works Ceramic/Arc",
+      "aspect_ratio": "16:9",
+      "image_size": "2K",
+      "style_key": "vfx_board",
+      "prompt": "Split-screen 2-column faction VFX comparison sheet. LEFT HALF (Fleet dieselpunk discharge): chunky graphic cream-and-soot ink-outlined pressurized steam clouds, streaking hot brass-gold metallic sparks, dark oil droplets, and angular rusted scrap shrapnel bursts. RIGHT HALF (Old Works ancient discharge): razor-sharp geometric stepped cyan-mint (#8BF0D3) and electric ancient-green (#9DFF3C) lightning arcs, crisp concentric faceted rune shockwave rings, and shattering triangular cast-ceramic shards with ZERO organic smoke. Instant faction readability by silhouette shape alone."
+    },
+    {
+      "id": "vfx_alpha_erosion_masks",
+      "slice": "vfx",
+      "title": "VFX — Stepped Alpha-Erosion Dissolve Study",
+      "aspect_ratio": "16:9",
+      "image_size": "2K",
+      "style_key": "vfx_board",
+      "prompt": "Game VFX texture and shader lookdev study showing four rows of stylized comic-gouache alpha-erosion dissolve progressions from left (birth/flash) to right (dissolve): Row 1 billowy ink-rimmed smoke and dust puff eroding into crisp organic gouache islands; Row 2 jagged forked electric arc plasma mask; Row 3 directional brass spark burst and tapered smear streak; Row 4 explosive ring shockwave breaking into sharp inked fragments. Crisp core flash, saturated mid-rim, and dark charcoal ink outline dissolve edge."
+    },
+    {
+      "id": "vfx_world_elements",
+      "slice": "vfx",
+      "title": "VFX — 3-World Environmental Effects",
+      "aspect_ratio": "16:9",
+      "image_size": "2K",
+      "style_key": "vfx_board",
+      "prompt": "Three side-by-side vertical panels showcasing Scrapkeep's illustrated environmental VFX across Worlds 1 to 3. Panel 1 (Spillway): stylized turquoise-verdigris water splash crown, chunky hand-painted cream foam rings, and misty sunlit spray droplets. Panel 2 (The Dig): molten warm amber-gold slag splash, drifting glowing furnace embers, and chunky inked dark basalt dust plumes (warm gold-orange, distinct from HAZARD red). Panel 3 (The Highdraft): sweeping hand-brushed ivory-cream and pale sky-blue wind ribbons, swirling thermal column uplift streaks, and taut rope-net bounce shock rings."
+    },
+    {
+      "id": "vfx_combat_impacts",
+      "slice": "vfx",
+      "title": "VFX & Feel — Anticipation, Smear & Impact Cutout",
+      "aspect_ratio": "16:9",
+      "image_size": "2K",
+      "style_key": "vfx_board",
+      "prompt": "Three-frame horizontal combat animation and impact choreography reference strip for a rolling dieselpunk mech ball executing a heavy slam finisher. Frame 1 (Anticipation): coiled compressed squash silhouette with tight tension lines. Frame 2 (Apex Smear): dynamic multi-arc hand-painted gouache velocity smear wedge slicing through air with trailing mint and brass speed lines. Frame 3 (Impact Frame): bold high-contrast graphic comic-book cutout freeze-frame in deep charcoal ink and warm ledger cream with starburst impact spikes and crisp shockwave ring."
+    },
+    {
+      "id": "ui_hand_keeper_shop",
+      "slice": "ui",
+      "title": "UI Hand 1 — KEEPER (ShopCounter & Workshop Chits)",
+      "before": "worlds/ui_before_shop.png",
+      "require_before": false,
+      "aspect_ratio": "16:9",
+      "image_size": "2K",
+      "style_key": "ui_mockup",
+      "hands": ["KEEPER"],
+      "prompt": "Reimagine Scrapkeep's ShopCounter overlay in the KEEPER Hand voice: tactile workshop ledger & riveted copper-brass nine-patch frame plates. Use a clean solid deep charcoal interior fill (#242A28, ~92% opacity) bordered by hand-painted hammered copper edges (#B77843), tiny corner brass workshop pins, subtle notched paper-chit corner tabs, and crisp high-contrast warm ledger-cream (#F7F1E3) and sand (#D2C5A5) icons and labels. Show the top wallet bar (scrap counter, heft dial, category tabs with distinct geometric shapes) and a clean grid of illustrated salvage part tiles."
+    },
+    {
+      "id": "ui_hand_fleet_hud",
+      "slice": "ui",
+      "title": "UI Hand 2 — FLEET (Live HUD & Riveted BossPlate)",
+      "before": "worlds/ui_before_hud.png",
+      "require_before": false,
+      "aspect_ratio": "16:9",
+      "image_size": "2K",
+      "style_key": "ui_mockup",
+      "hands": ["FLEET"],
+      "prompt": "Reimagine Scrapkeep's live combat HUD and top-center Fleet BossPlate in the FLEET Hand voice: stamped military dieselpunk enamel plates. Use deep oxblood-iron flat interior fills (#3E2219) framed by weathered stamped brass riveted borders (#D9B44A) with notched mechanical gauge tick marks, crisp sand (#D2C5A5) telemetry readouts, nixie-tube-style speed/scrap rail, and bottom ability slots pairing color with bold color-independent geometric icons. Keep every interior text zone flat and high-contrast (>= 4.5:1) over bright canyon terrain."
+    },
+    {
+      "id": "ui_hand_old_works_plate",
+      "slice": "ui",
+      "title": "UI Hand 3 — OLD_WORKS (BossPlate & LaunchCard Memo)",
+      "aspect_ratio": "16:9",
+      "image_size": "2K",
+      "style_key": "ui_mockup",
+      "hands": ["OLD_WORKS"],
+      "prompt": "Showcase Scrapkeep's OLD_WORKS Hand nine-patch UI plates across a top BossPlate (segmented armor posture bar + phase diamonds), a mid-screen stage LaunchCard memo plaque, and corner status module over a subtle blurred Highdraft sky backdrop. Craft seamless recessed carved stone-and-ceramic frames with ZERO bolts and ZERO rivets: deep flat recessed petrol-slate interior fill (#10262A), chiseled monolithic ceramic bezel (#4D8088) with crisp hairline ancient-green (#9DFF3C) geometric seam inlays, and razor-sharp pale bone-white (#E6EEEA) iconography and typography guaranteeing >= 4.5:1 WCAG contrast."
+    },
+    {
+      "id": "ui_hand_rogue_card",
+      "slice": "ui",
+      "title": "UI Hand 4 — ROGUE (Taped Chalk & Stencil Plates)",
+      "aspect_ratio": "16:9",
+      "image_size": "2K",
+      "style_key": "ui_mockup",
+      "hands": ["ROGUE"],
+      "prompt": "Showcase Scrapkeep's ROGUE Hand nine-patch UI chrome across a Rogue BossPlate, field LaunchCard alert banner, and makeshift salvaged counter plate over a subtle blurred Dig quarry backdrop. Craft matte blackboard-charcoal flat interior fills (#161918) framed by hand-painted rough sand-chalk border rules (#D2C5A5), diagonal masking-tape corner strips, hand-stamped stencil bracket ticks, and bold high-contrast chalk-sand (#D2C5A5) and warm amber (#E5A044) icons and numerals guaranteeing >= 4.5:1 WCAG readability with zero cluttered gradients inside the text zones."
+    }
+  ]
+}
