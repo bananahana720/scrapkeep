@@ -64,18 +64,22 @@ void fragment() {
 	NORMAL_MAP = texture(net_braid_normal, braid_uv).rgb;
 	NORMAL_MAP_DEPTH = normal_depth * grain_fade;
 
-	float aa = max(footprint * 0.85, 0.04);
+	float aa = max(footprint * 0.85, 0.05);
 	float reach_a = length(world_at.xz - ring_a.xy);
 	float reach_b = length(world_at.xz - ring_b.xy);
-	float ring_a_core = 1.0 - smoothstep(0.16, RING_WIDTH * 0.72 + aa, abs(reach_a - ring_a.z));
-	float ring_a_echo = 0.42 * (1.0 - smoothstep(0.10, RING_WIDTH * 0.46 + aa, abs(reach_a - max(ring_a.z - 0.92, 0.0))));
-	float ring_b_core = 1.0 - smoothstep(0.14, RING_WIDTH * 0.64 + aa, abs(reach_b - ring_b.z));
+	// Broad multi-cell circular concentric shock ripples so waves curve clearly across the 4 m rope lattice.
+	float ring_a_core = 1.0 - smoothstep(0.32, RING_WIDTH * 1.85 + aa, abs(reach_a - ring_a.z));
+	float ring_a_outer = 0.56 * (1.0 - smoothstep(0.24, RING_WIDTH * 1.45 + aa, abs(reach_a - (ring_a.z + 2.85))));
+	float ring_a_inner = 0.44 * (1.0 - smoothstep(0.22, RING_WIDTH * 1.25 + aa, abs(reach_a - max(ring_a.z - 2.35, 0.0))));
+	float ring_b_core = 1.0 - smoothstep(0.28, RING_WIDTH * 1.65 + aa, abs(reach_b - ring_b.z));
+	float ring_b_outer = 0.48 * (1.0 - smoothstep(0.22, RING_WIDTH * 1.30 + aa, abs(reach_b - (ring_b.z + 2.60))));
+	float bowl_halo = sag_bowl * 0.42;
 	float pulse_fill = pulse.w * (1.0 - smoothstep(0.0, max(pulse.z, 0.001), length(world_at.xz - pulse.xy)));
 
 	float ring_peak = clamp(ring_a_core * ring_a.w + ring_b_core * ring_b.w, 0.0, 1.0);
-	float glow = ring_a.w * (ring_a_core + ring_a_echo) + ring_b.w * ring_b_core + pulse_fill;
-	vec3 shock_col = mix(ring_glow.rgb, vec3(1.0, 0.97, 0.88), ring_peak * 0.55);
-	EMISSION = shock_col * min(glow, 1.25);
+	float glow = ring_a.w * (ring_a_core + ring_a_outer + ring_a_inner) + ring_b.w * (ring_b_core + ring_b_outer) + bowl_halo + pulse_fill;
+	vec3 shock_col = mix(ring_glow.rgb, vec3(1.0, 0.96, 0.84), ring_peak * 0.62);
+	EMISSION = shock_col * min(glow, 1.35);
 
 	ROUGHNESS = clamp(mix(finish_roughness, mix(0.68, 0.96, rough_sample), grain_fade), 0.55, 0.98);
 	METALLIC = finish_metallic;

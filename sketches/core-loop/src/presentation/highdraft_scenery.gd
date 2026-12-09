@@ -578,16 +578,7 @@ static func _relief(scenery: Node3D, stage_root: Node3D, map) -> void:
 
 
 static func _catch_material() -> ShaderMaterial:
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://assets/materials/highdraft/catch_floor.gdshader")
-	var floor_tex := Finishes.tex_cloud_stone_albedo()
-	material.set_shader_parameter("floor_map", floor_tex if floor_tex != null else Palette.look_texture("packed-sand-floor", true))
-	material.set_shader_parameter("stone_tint", Color("c8bda5"))
-	material.set_shader_parameter("cord_tint", LOOK["bone"])
-	material.set_shader_parameter("deck_tint", Color("455862"))
-	material.set_shader_parameter("net_height", HighdraftMap.NET_H)
-	material.set_shader_parameter("net_pitch", 4.0)
-	return material
+	return Finishes.catch_floor_material(HighdraftMap.NET_H, 4.0)
 
 
 static func _net_deck(parent: Node3D, map) -> void:
@@ -776,25 +767,31 @@ static func _props(parent: Node3D, map) -> void:
 				parent.add_child(sail)
 				_loop(sail, ["wind", "wind_loop"])
 				_sail_capture(parent, sail)
-			# Add a second weathered sailcloth awning on large sky islands to match NB3 vista silhouettes
-			if radius >= 20.0:
-				for k2 in 32:
-					var alt_at := centre + Vector2.from_angle(rng.randf() * TAU) * (radius - rng.randf_range(2.6, 5.2))
-					if SetDressing.blocked(rows, alt_at, 1.5) == "" and alt_at.distance_to(sail_at) >= 8.0:
+			# Place weathered cream sailcloth awnings on visible island flanks (clear of keepouts) for NB3 silhouettes
+			if radius >= 14.0:
+				var max_awnings := 2 if radius >= 16.0 else 1
+				var placed_awnings := 0
+				var flank_angles: Array[float] = [-0.15 * PI, 1.15 * PI, 0.18 * PI, 0.82 * PI, -0.32 * PI, 1.32 * PI]
+				for idx in flank_angles.size() + 24:
+					if placed_awnings >= max_awnings:
+						break
+					var a_ang: float = flank_angles[idx] if idx < flank_angles.size() else rng.randf() * TAU
+					var alt_at := centre + Vector2.from_angle(a_ang) * (radius - rng.randf_range(2.2, 4.4))
+					if SetDressing.blocked(rows, alt_at, 1.5) == "" and alt_at.distance_to(sail_at) >= 6.5:
 						var clear2 := true
 						for other in placed:
 							clear2 = clear2 and other.distance_to(alt_at) >= 4.0
 						if clear2:
 							var awning := _scene("prop_sail.glb")
 							if awning != null:
-								awning.name = "SailAwning_%s" % id
+								awning.name = "SailAwning_%s_%d" % [id, placed_awnings]
 								awning.position = Vector3(alt_at.x, top, alt_at.y)
-								awning.rotation.y = rng.randf() * TAU
-								awning.scale = Vector3(1.15, 1.05, 1.15)
+								awning.rotation.y = a_ang + PI * 0.5
+								awning.scale = Vector3(1.38, 1.24, 1.38)
 								parent.add_child(awning)
 								_loop(awning, ["wind", "wind_loop"])
 								placed.append(alt_at)
-							break
+								placed_awnings += 1
 		if radius >= 15.0:
 			var taken := placed.duplicate()
 			if found:

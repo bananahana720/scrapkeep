@@ -48,10 +48,10 @@ SHELL_PROUD = 0.02
 ROPE_H = 0.1
 
 HEX = {
-    "slick_red": "a9553a", "deep_red": "7d3a2a", "cream": "e3d3ad", "sandstone": "c6a274", "oxide": "9b513a",
-    "varnish": "3a2e29", "bone": "d2c5a5", "sage": "6b7a4e", "dry_sage": "8a8a56", "juniper": "4b5c3e", "pine": "3f5238",
+    "slick_red": "a6846a", "deep_red": "866955", "cream": "dfd4bc", "sandstone": "c8b496", "oxide": "9a7860",
+    "varnish": "463d37", "bone": "d2c5a5", "sage": "6b7a4e", "dry_sage": "8a8a56", "juniper": "4b5c3e", "pine": "3f5238",
     "timber": "7a5a3d", "grey_timber": "8c7e6b", "rope": "c9b27c", "rope_dark": "4a4234", "net_cloth": "5a5240",
-    "copper": "b77843", "charcoal": "242a28", "water": "bfe3ea", "mist": "e9f2ef", "balloon_red": "b5503a",
+    "copper": "b77843", "charcoal": "242a28", "water": "bfe3ea", "mist": "e9f2ef", "balloon_red": "a66e54",
     "balloon_cream": "e6d8b4",
 }
 
@@ -264,20 +264,20 @@ def k_top(z):
 
 
 def slick(x, z):
-    """Cross-bedded red and cream slickrock with varnish streaks near the walls and bold launch-lip contrast."""
+    """Weathered warm sandstone & muted terracotta slickrock with varnish edges and pale caprock lip contrast."""
     w = 0.5 + 0.5 * math.sin(0.85 * x + 0.32 * z + 1.3 * math.sin(0.35 * z + 0.4 * x))
-    t = min(1.0, max(0.0, (w - 0.35) / 0.3))
-    c = lerp(lerp(col("deep_red"), col("slick_red"), 0.5 + 0.5 * math.sin(0.5 * z - 0.7 * x)), col("sandstone"), 0.55 * t)
+    t = min(1.0, max(0.0, (w - 0.18) / 0.64))
+    c = lerp(lerp(col("deep_red"), col("slick_red"), 0.5 + 0.5 * math.sin(0.5 * z - 0.7 * x)), col("sandstone"), 0.62 * t)
     # Subtle worn racing centerline highlight + dark graphic outer curb framing
     center_wear = max(0.0, 1.0 - (abs(x) / 4.2) ** 2)
-    c = lerp(c, col("sandstone"), 0.22 * center_wear)
+    c = lerp(c, col("sandstone"), 0.24 * center_wear)
     edge = max(0.0, (abs(x) - 5.3) / 1.7)
-    c = lerp(c, col("varnish"), 0.62 * min(1.0, edge) * (0.55 + 0.45 * math.sin(2.2 * z + 7 * x)))
+    c = lerp(c, col("varnish"), 0.56 * min(1.0, edge) * (0.55 + 0.45 * math.sin(2.2 * z + 7 * x)))
     # Crisp high-speed launch threshold band at the lip (dark warning shadow + bright pale caprock)
     if K_L - 1.25 < z <= K_L - 0.85:
-        c = lerp(c, col("varnish"), 0.55)
+        c = lerp(c, col("varnish"), 0.48)
     elif z > K_L - 0.85:
-        c = lerp(c, col("cream"), 0.88)
+        c = lerp(c, col("cream"), 0.82)
     return c
 
 
