@@ -2,6 +2,7 @@ extends Control
 
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const RunState := preload("res://src/core/run_state.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -11,6 +12,7 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const HeftDial := preload("res://src/ui/heft_dial.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
+const Keycap := preload("res://src/ui/keycap.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const ShopTile := preload("res://src/ui/shop_tile.gd")
 const CompanionPanel := preload("res://src/ui/companion_panel.gd")
@@ -24,13 +26,13 @@ signal acted(fact: String, record: Dictionary)
 signal pick_wanted
 signal leave_wanted
 
-const WIDTH := 700.0
-const PAD := 18.0
+const WIDTH := 756.0
+const PAD := 26.0
 const GAP := 12
-const SHELF_TILE := Vector2(112.0, 124.0)
-const HOOK_TILE := Vector2(150.0, 124.0)
-const CELL_TILE := Vector2(96.0, 124.0)
-const SELL_TILE := Vector2(96.0, 110.0)
+const SHELF_TILE := Vector2(118.0, 134.0)
+const HOOK_TILE := Vector2(158.0, 134.0)
+const CELL_TILE := Vector2(106.0, 134.0)
+const SELL_TILE := Vector2(104.0, 122.0)
 const SELL_COLUMNS := 6
 const DETAIL_FONT := UiTokens.BODY
 const FADE_IN := 0.22
@@ -60,15 +62,16 @@ class ScrapChip extends Control:
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		custom_minimum_size = Vector2(110.0, 34.0)
+		custom_minimum_size = Vector2(132.0, 42.0)
 
 	func drawn_words() -> PackedStringArray:
 		return PackedStringArray([str(amount)])
 
 	func _draw() -> void:
+		UiDraw.hand_plate(self, Rect2(Vector2.ZERO, size), UiTokens.Hand.KEEPER)
 		var mid := size.y * 0.5
-		draw_texture_rect(Icons.texture("res_scrap"), Rect2(Vector2(0.0, mid - 12.0), Vector2(24.0, 24.0)), false, Icons.tint("res_scrap", Palette.STEEL))
-		UiDraw.text(self, 32.0, mid, str(amount), UiTokens.LABEL, Palette.SAND, true)
+		UiDraw.icon(self, Icons.texture("res_scrap"), Rect2(Vector2(12.0, mid - 11.0), Vector2(22.0, 22.0)), Icons.tint("res_scrap", Palette.STEEL))
+		UiDraw.text(self, 40.0, mid, str(amount), UiTokens.LABEL, Palette.LEDGER_CREAM, true)
 
 
 func _init() -> void:
@@ -78,6 +81,7 @@ func _init() -> void:
 	_box.position = Vector2(PAD, PAD)
 	_box.add_theme_constant_override("separation", GAP)
 	_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_box.sort_children.connect(queue_redraw)
 	add_child(_box)
 	_wallet = HBoxContainer.new()
 	_wallet.add_theme_constant_override("separation", 16)
@@ -117,13 +121,20 @@ func _init() -> void:
 	_box.add_child(_rows)
 	_detail = Label.new()
 	_detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_detail.custom_minimum_size = Vector2(WIDTH - PAD * 2.0, 26.0)
+	_detail.custom_minimum_size = Vector2(WIDTH - PAD * 2.0 - 20.0, 32.0)
 	_detail.add_theme_font_override("font", UiFonts.bold())
 	_detail.add_theme_font_size_override("font_size", DETAIL_FONT)
-	_detail.add_theme_color_override("font_color", Palette.SAND)
+	_detail.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
 	_detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_detail.resized.connect(queue_redraw)
 	_box.add_child(_detail)
 	_leave = ChoiceButton.new("leave", "key_esc", "Leave")
+	var leave_left := ChoiceButton.PAD + Keycap.size_of("key_esc", ChoiceButton.KEY_H).x + ChoiceButton.PAD
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		_leave.add_theme_stylebox_override(state, _leave_plate(state, leave_left))
+	_leave.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
+	_leave.add_theme_color_override("font_hover_color", UiTokens.TEXT)
+	_leave.add_theme_color_override("font_focus_color", UiTokens.TEXT)
 	_leave.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_leave.pressed.connect(func(): leave_wanted.emit())
 	_leave.mouse_entered.connect(func(): _leave.grab_focus())
@@ -238,6 +249,11 @@ func refresh() -> void:
 	_restore_focus(had)
 	_update_detail()
 	size = Vector2(WIDTH, _box.get_combined_minimum_size().y + PAD * 2.0)
+	if is_inside_tree():
+		var screen := get_viewport_rect().size
+		var bottom_limit := ScreenRegions.rect("bottom", screen).position.y - float(UiTokens.GAP_XXL)
+		if position.y + size.y > bottom_limit:
+			position.y = maxf(float(UiTokens.GAP_XL), bottom_limit - size.y)
 	queue_redraw()
 
 
@@ -534,6 +550,7 @@ func _update_detail() -> void:
 		if control is ShopTile:
 			text = _tile_detail(control.rec)
 	_detail.text = text
+	queue_redraw()
 
 
 func _tile_detail(rec: Dictionary) -> String:
@@ -585,16 +602,47 @@ func _set_live(live: bool) -> void:
 
 func _draw() -> void:
 	draw_style_box(_frame, Rect2(Vector2.ZERO, size))
+	var wallet_h := maxf(_wallet.size.y, UiTokens.TARGET)
+	var rule_y := _box.position.y + _wallet.position.y + wallet_h + float(GAP) * 0.5
+	draw_line(Vector2(PAD, rule_y), Vector2(size.x - PAD, rule_y), Color(Palette.COPPER, 0.55), 1.5)
+	if _detail != null and _detail.text != "":
+		var dh := maxf(_detail.size.y, _detail.get_combined_minimum_size().y)
+		var dw := maxf(_detail.size.x, WIDTH - PAD * 2.0 - 12.0)
+		var dp := _box.position + _detail.position
+		if _detail.position.y > 0.0 and dh > 4.0:
+			var dr := Rect2(dp - Vector2(6.0, 5.0), Vector2(dw + 12.0, dh + 10.0))
+			UiDraw.pill(self, dr, UiTokens.hand_fill(UiTokens.Hand.KEEPER).darkened(0.28), Color(Palette.COPPER, 0.85))
 
 
 static func _face_plate(state: String, serial: int) -> StyleBox:
 	var box = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, serial)
-	box.content_margin_left = 8.0
-	box.content_margin_right = ChoiceButton.PAD * 1.5
-	box.content_margin_top = UiTokens.GAP_S
-	box.content_margin_bottom = UiTokens.GAP_S
+	box.content_margin_left = 14.0
+	box.content_margin_right = 14.0
+	box.content_margin_top = 14.0
+	box.content_margin_bottom = 14.0
 	if state in ["hover", "focus"]:
 		box.border_color = Palette.SAND
+	if state == "focus":
+		box.border_width = 3.0
+		box.bg_color = Color(box.bg_color, 0.0)
+		box.rivets = false
+		box.halftone = false
+	return box
+
+
+static func _leave_plate(state: String, left: float) -> StyleBox:
+	var box = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, 67)
+	box.content_margin_left = left
+	box.content_margin_right = ChoiceButton.PAD * 1.5
+	box.content_margin_top = float(UiTokens.GAP_S)
+	box.content_margin_bottom = float(UiTokens.GAP_S)
+	if state in ["hover", "focus"]:
+		box.border_color = Palette.SAND
+	elif state == "pressed":
+		box.border_color = Palette.AMBER
+		box.border_width = 3.0
+	elif state == "disabled":
+		box.border_color = UiTokens.disabled(Palette.COPPER)
 	if state == "focus":
 		box.border_width = 3.0
 		box.bg_color = Color(box.bg_color, 0.0)

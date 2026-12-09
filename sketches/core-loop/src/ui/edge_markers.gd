@@ -21,6 +21,7 @@ const MIN_SIZE := 13.0
 const MAX_SIZE := 30.0
 const ARROW_SLIDE_MAX := 160.0
 const ARROW_HOLD := 12.0
+const EDGE_HIDE_INSET := 28.0
 const NEAR := 25.0
 const FAR := 180.0
 const POCKET_RANGE := 240.0
@@ -78,6 +79,7 @@ var _targets_cache: Array[Dictionary] = []
 var _shown: Array[Dictionary] = []
 var _slide := {}
 var _incoming := {}
+var _edge_latched := {}
 
 
 func setup(game_ref) -> void:
@@ -95,12 +97,16 @@ func setup(game_ref) -> void:
 	game.events.run_started.connect(func(_class_id: String):
 		discovered.clear()
 		_incoming.clear()
+		_edge_latched.clear()
 		_reset_pocket_caches())
 	game.events.event_announced.connect(note_incoming)
 	game.events.stage_entered.connect(func(_stage: int, _retry: bool):
 		_incoming.clear()
+		_edge_latched.clear()
 		_reset_pocket_caches())
-	game.events.stage_content_cleared.connect(func(_reason: String): _incoming.clear())
+	game.events.stage_content_cleared.connect(func(_reason: String):
+		_incoming.clear()
+		_edge_latched.clear())
 	game.events.event_started.connect(func(id: String): _incoming.erase(id))
 	game.events.event_ended.connect(func(id: String, _outcome: String): _incoming.erase(id))
 
@@ -417,20 +423,29 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		return out
 	var cam: Camera3D = game.camera.cam
 	var screen := Rect2(Vector2.ZERO, size)
+	var inner_screen := screen.grow(-EDGE_HIDE_INSET) if size.x > EDGE_HIDE_INSET * 3.0 and size.y > EDGE_HIDE_INSET * 3.0 else screen
 	var away: Array[Dictionary] = []
 	var groups: Array[Dictionary] = []
+	var next_latched := {}
 	for target in targets():
 		var at: Vector3 = target["at"]
 		var projected := cam.unproject_position(at) if not cam.is_position_behind(at) else Vector2.INF
-		if projected == Vector2.INF or not screen.has_point(projected):
+		var is_mark := bool(target.get("mark", false))
+		var key := _latch_key(target)
+		var offscreen := projected == Vector2.INF or not screen.has_point(projected)
+		var hold_edge := not is_mark and _edge_latched.has(key) and not inner_screen.has_point(projected)
+		if offscreen or hold_edge:
+			if not is_mark:
+				next_latched[key] = true
 			away.append(target)
-		elif target.get("mark", false):
+		elif is_mark:
 			var half := clampf(cam.unproject_position(at + cam.global_transform.basis.x * MARK_RADIUS_M).distance_to(projected), MARK_MIN, MARK_MAX)
 			var seen := in_sight(cam, at)
 			var color := marker_color(target)
 			_group(groups, {"box": Rect2(projected - Vector2(half, half), Vector2(half, half) * 2.0),
 				"color": color if seen else Color(color, color.a * HIDDEN_ALPHA),
 				"tag": String(target.get("tag", "")) if seen else "", "seen": seen, "targets": [target]})
+	_edge_latched = next_latched
 	var room := mark_view(size)
 	var centre := size * 0.5
 	groups.sort_custom(func(a, b):
@@ -481,6 +496,15 @@ func markers(size: Vector2) -> Array[Dictionary]:
 			"color": marker_color(target), "icon": target["icon"]})
 	_slide = slid_now
 	return out
+
+
+static func _latch_key(target: Dictionary) -> String:
+	var kind := String(target.get("kind", ""))
+	if target.has("pocket"):
+		return "pocket:" + String(target["pocket"])
+	if target.has("activity"):
+		return "act:" + String(target["activity"]) + ":" + kind
+	return kind + ":" + String(target.get("icon", ""))
 
 
 static func _edge_tangent(view: Rect2, tip: Vector2) -> Vector2:
@@ -681,6 +705,7 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	var fleet_fill := UiTokens.hand_fill(UiTokens.Hand.FLEET)
 	for marker in _shown:
 		if marker.has("box"):
 			_draw_mark(marker)
@@ -688,19 +713,26 @@ func _draw() -> void:
 		var at: Vector2 = marker["at"]
 		var dir: Vector2 = marker["dir"]
 		var s: float = marker["size"]
-		var color: Color = marker["color"]
+		var color := UiTokens.lift_contrast(marker["color"] as Color, fleet_fill, 4.5)
 		var side := Vector2(-dir.y, dir.x)
 		var tip := at
 		var chevron := PackedVector2Array([tip, tip - dir * s + side * s * 0.8, tip - dir * s * 0.55,
 			tip - dir * s - side * s * 0.8])
+		var ring := PackedVector2Array([chevron[0], chevron[1], chevron[2], chevron[3], chevron[0]])
+		draw_polyline(ring, UiDraw.OUTLINE, 4.2, true)
 		draw_colored_polygon(chevron, color)
-		draw_polyline(PackedVector2Array([chevron[0], chevron[1], chevron[2], chevron[3], chevron[0]]), Color(0.0, 0.0, 0.0, 0.7), 1.5)
+		draw_line(chevron[0], chevron[1], color.lightened(0.32), 1.5, true)
+		draw_polyline(ring, UiDraw.OUTLINE, 1.8, true)
 		var icon_at := tip - dir * s * ICON_BACK
-		draw_texture_rect(Icons.texture(marker["icon"]), Rect2(icon_at - Vector2(s, s) * 0.5, Vector2(s, s)), false, Icons.tint(marker["icon"], color))
+		UiDraw.badge_circle(self, icon_at, s * 0.62, fleet_fill, color)
+		UiDraw.icon(self, Icons.texture(marker["icon"]), Rect2(icon_at - Vector2(s, s) * 0.44, Vector2(s, s) * 0.88),
+			Icons.tint(marker["icon"], color))
 
 
 func _draw_mark(marker: Dictionary) -> void:
+	var rogue_fill := UiTokens.hand_fill(UiTokens.Hand.ROGUE)
 	var color: Color = marker["color"]
+	var lifted := UiTokens.lift_contrast(color, rogue_fill, 4.5)
 	var rest: Rect2 = marker["box"]
 	var reach := maxf(rest.size.x, rest.size.y) * 0.5
 	var box := rest.grow(reach * MARK_PULSE * sin(Time.get_ticks_msec() * 0.001 * TAU * MARK_HZ))
@@ -719,7 +751,11 @@ func _draw_mark(marker: Dictionary) -> void:
 	var stem_x := clampf(rest.get_center().x, chip.position.x + 8.0, chip.end.x - 8.0)
 	var stem := Vector2(stem_x, chip.position.y if under else chip.end.y)
 	var point := -1.0 if under else 1.0
-	draw_colored_polygon(PackedVector2Array([stem + Vector2(-6.0, -point), stem + Vector2(6.0, -point), stem + Vector2(0.0, (TAG_GAP + 2.0) * point)]), Color(Palette.CHARCOAL, 0.92))
-	draw_rect(chip, Color(Palette.CHARCOAL, 0.92))
-	draw_rect(chip, color, false, 2.0)
-	UiDraw.text(self, chip.position.x + TAG_PAD.x, chip.get_center().y, tag, TAG_FONT, color)
+	var tri := PackedVector2Array([stem + Vector2(-6.0, -point), stem + Vector2(6.0, -point), stem + Vector2(0.0, (TAG_GAP + 2.0) * point)])
+	draw_colored_polygon(tri, rogue_fill)
+	draw_line(tri[0], tri[2], UiDraw.OUTLINE, 3.0, true)
+	draw_line(tri[1], tri[2], UiDraw.OUTLINE, 3.0, true)
+	draw_line(tri[0], tri[2], lifted, 1.4, true)
+	draw_line(tri[1], tri[2], lifted, 1.4, true)
+	UiDraw.pill(self, chip, rogue_fill, lifted)
+	UiDraw.text(self, chip.position.x + TAG_PAD.x, chip.get_center().y, tag, TAG_FONT, lifted)

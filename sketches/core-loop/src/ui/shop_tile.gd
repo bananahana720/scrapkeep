@@ -8,10 +8,10 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 
 
-const ICON := 56.0
-const GLYPH := 20.0
+const ICON := 44.0
+const GLYPH := 18.0
 const PRICE_FONT := UiTokens.BODY
-const COG := 16.0
+const COG := 15.0
 const RARITY := {
 	"common": {"color": Palette.STEEL, "width": 2.0, "double": false, "notches": "", "dashed": false},
 	"rare": {"color": Palette.COBALT, "width": 3.0, "double": true, "notches": "", "dashed": false},
@@ -102,6 +102,10 @@ func drawn_words() -> PackedStringArray:
 
 func _process(delta: float) -> void:
 	var focused := (has_focus() or is_hovered()) and not disabled
+	var prev_lift := _lift
+	var prev_focus_t := _focus_t
+	var prev_stamp_t := _stamp_t
+	var prev_was := _was_focused
 	if UiTokens.reduced_motion:
 		_lift = 1.0 if focused else 0.0
 		_focus_t = 1.0 if focused else 0.0
@@ -114,7 +118,8 @@ func _process(delta: float) -> void:
 		if _stamp_t > 0.0:
 			_stamp_t = maxf(_stamp_t - delta / STAMP_SNAP_S, 0.0)
 	_was_focused = focused
-	queue_redraw()
+	if focused != prev_was or not is_equal_approx(_lift, prev_lift) or not is_equal_approx(_focus_t, prev_focus_t) or not is_equal_approx(_stamp_t, prev_stamp_t):
+		queue_redraw()
 
 
 func _draw() -> void:
@@ -131,15 +136,17 @@ func _draw() -> void:
 	if rarity_key != "" and RARITY.has(rarity_key):
 		var rc: Color = RARITY[rarity_key]["color"]
 		if focused or rarity_key != "common":
-			draw_rect(Rect2(8.0, 4.0, size.x - 16.0, 3.5), Color(rc.lerp(Color.WHITE, 0.35 * rpop), 0.95 if focused else 0.7))
+			draw_rect(Rect2(28.0, 17.0, size.x - 56.0, 3.0), Color(rc.lerp(Color.WHITE, 0.35 * rpop), 0.95 if focused else 0.78))
 	if focused or _stamp_t > 0.0:
 		var ring_tint := Palette.AMBER if _stamp_t > 0.0 else (UiTokens.TEXT if has_focus() else Palette.SAND)
 		_ring.border_color = ring_tint.lerp(Color.WHITE, 0.28 * rpop)
 		_ring.border_width = (3.5 if has_focus() else 2.5) + (1.0 * _stamp_t)
 		draw_style_box(_ring, rect.grow(2.0))
 	var dim := 0.45 if s in ["poor", "capped", "welded"] else 1.0
-	var lift_px := 0.0 if rm else 4.0 * snap_curve(_lift, false)
-	var centre := Vector2(size.x * 0.5, 12.0 + ICON * 0.5 - lift_px)
+	var lift_px := 0.0 if rm else 3.0 * snap_curve(_lift, false)
+	var has_key := rec.has("key") and String(rec["key"]) != ""
+	var top_pad := 42.0 if has_key else 26.0
+	var centre := Vector2(size.x * 0.5, top_pad + ICON * 0.5 - lift_px)
 	var icon_rect := Rect2(centre - Vector2(ICON, ICON) * 0.5, Vector2(ICON, ICON))
 	match String(rec.get("kind", "shelf")):
 		"reroll":
@@ -194,14 +201,14 @@ func _draw() -> void:
 			_framed(icon_rect, dim)
 			if int(rec.get("set_pieces", 0)) > 0:
 				_set_pips(Vector2(centre.x, icon_rect.end.y + 20.0), int(rec.get("set_held", 0)), int(rec["set_pieces"]), dim)
-	if rec.has("key"):
-		Keycap.draw(self, Vector2(Keycap.size_of(String(rec["key"]), 20.0).x * 0.5 + 6.0, 16.0), String(rec["key"]), UiTokens.TEXT if focused else Palette.SAND, 20.0)
+	if has_key:
+		Keycap.draw(self, Vector2(size.x * 0.5, 25.0), String(rec["key"]), UiTokens.TEXT if focused else Palette.SAND, 20.0)
 	if s == "locked":
 		_lock_dial(Vector2(icon_rect.end.x - 2.0, icon_rect.end.y - 6.0))
 	if price_shown():
-		_price(Vector2(size.x * 0.5, size.y - 16.0), int(rec["price"]), s == "poor")
+		_price(Vector2(size.x * 0.5, size.y - 28.0), int(rec["price"]), s == "poor")
 	elif s == "welded":
-		draw_texture_rect(Icons.shape("cross"), Rect2(Vector2(size.x * 0.5 - 9.0, size.y - 25.0), Vector2(18.0, 18.0)), false, Color(Palette.SAND, 0.6))
+		draw_texture_rect(Icons.shape("cross"), Rect2(Vector2(size.x * 0.5 - 9.0, size.y - 34.0), Vector2(18.0, 18.0)), false, Color(Palette.SAND, 0.6))
 
 
 func _framed(icon_rect: Rect2, dim: float) -> void:
@@ -230,24 +237,25 @@ func _framed(icon_rect: Rect2, dim: float) -> void:
 			for corner in rim:
 				draw_colored_polygon(PackedVector2Array([corner + Vector2(0.0, -r), corner + Vector2(r, 0.0), corner + Vector2(0.0, r), corner + Vector2(-r, 0.0)]), tint)
 	var icon_id := String(rec.get("icon", ""))
-	draw_texture_rect(Icons.texture(icon_id), icon_rect.grow(-10.0), false, Icons.tint(icon_id, Color(Palette.SAND, dim)))
+	UiDraw.icon(self, Icons.texture(icon_id), icon_rect.grow(-10.0), Icons.tint(icon_id, Color(Palette.SAND, dim)))
 	var corners := [[String(rec.get("element_icon", "")), Vector2(outer.position.x, outer.end.y)],
 		[String(rec.get("trigger_icon", "")), outer.end]]
 	for c in corners:
 		if c[0] == "":
 			continue
 		var r := Rect2(c[1] - Vector2(GLYPH, GLYPH) * 0.5, Vector2(GLYPH, GLYPH))
-		draw_circle(r.get_center(), GLYPH * 0.62, Palette.CHARCOAL)
-		draw_texture_rect(Icons.texture(c[0]), r, false, Icons.tint(c[0], Color(Palette.SAND, dim)))
+		UiDraw.badge_circle(self, r.get_center(), GLYPH * 0.62, Palette.CHARCOAL, Color(Palette.COPPER, dim))
+		UiDraw.icon(self, Icons.texture(c[0]), r.grow(-2.0), Icons.tint(c[0], Color(Palette.SAND, dim)))
 
 
 func _price(at: Vector2, amount: int, poor: bool) -> void:
 	var digits := str(amount)
 	var w := COG + 5.0 + UiDraw.width(digits, PRICE_FONT, true)
 	var x := at.x - w * 0.5
-	draw_rect(Rect2(Vector2(x - 6.0, at.y - 11.0), Vector2(w + 12.0, 22.0)), Color(Palette.CHARCOAL, 0.85))
-	var tint := Color(Palette.SAND, 0.55) if poor else Palette.LEDGER_CREAM
-	draw_texture_rect(Icons.texture("res_scrap"), Rect2(Vector2(x, at.y - COG * 0.5), Vector2(COG, COG)), false, Icons.tint("res_scrap", Color(Palette.STEEL, 0.55 if poor else 1.0)))
+	var chit := Rect2(Vector2(x - 6.0, at.y - 10.0), Vector2(w + 12.0, 20.0))
+	UiDraw.pill(self, chit, Palette.CHARCOAL.darkened(0.24), Color(Palette.SAND, 0.55) if poor else Palette.COPPER)
+	var tint := Color(Palette.SAND, 0.58) if poor else Palette.LEDGER_CREAM
+	UiDraw.icon(self, Icons.texture("res_scrap"), Rect2(Vector2(x, at.y - COG * 0.5), Vector2(COG, COG)), Icons.tint("res_scrap", Color(Palette.STEEL, 0.55 if poor else 1.0)))
 	UiDraw.text(self, x + COG + 5.0, at.y, digits, PRICE_FONT, tint, true)
 	if poor:
 		draw_line(Vector2(x - 3.0, at.y + 1.0), Vector2(x + w + 3.0, at.y - 1.0), Palette.SAND, 2.0)

@@ -2,6 +2,7 @@ extends RefCounted
 
 const Icons := preload("res://src/ui/icons.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 
 
@@ -63,15 +64,32 @@ static func draw(canvas: CanvasItem, at: Vector2, key: String, color: Color, hei
 	# Godot's SVG importer drops <text> elements, so key glyphs draw in code instead of SVG.
 	if from_svg(key):
 		var side := height
-		canvas.draw_texture_rect(Icons.texture(key), Rect2(at - Vector2(side, height) * 0.5, Vector2(side, height)), false, Icons.tint(key, color))
+		UiDraw.icon(canvas, Icons.texture(key), Rect2(at - Vector2(side, height) * 0.5, Vector2(side, height)), Icons.tint(key, color))
 		return rect
-	var box := StyleBoxFlat.new()
-	box.bg_color = fill_color if fill_color.r >= 0.0 else Color(UiTokens.INK, UiTokens.PLATE_ALPHA)
-	box.border_color = border_color if border_color.r >= 0.0 else color
-	box.set_border_width_all(2)
-	box.border_width_bottom = 4
-	box.set_corner_radius_all(int(height * 0.5) if key in PAD_ROUND else int(height * 0.2))
-	canvas.draw_style_box(box, rect)
+	var fill := fill_color if fill_color.r >= 0.0 else Color(UiTokens.INK, UiTokens.PLATE_ALPHA)
+	var border := border_color if border_color.r >= 0.0 else color
+	if key in PAD_ROUND:
+		var r := height * 0.5
+		canvas.draw_circle(at + Vector2(0.0, 1.0), r + 1.5, UiDraw.OUTLINE)
+		canvas.draw_circle(at + Vector2(0.0, 1.5), r, border.darkened(0.28))
+		canvas.draw_circle(at, r, fill)
+		canvas.draw_arc(at, r - 1.0, 0.0, TAU, 24, border, 2.0, true)
+	else:
+		var c := clampf(height * 0.2, 3.0, 6.0)
+		var outer := UiDraw.chamfer_poly(rect.grow(1.5), c + 1.0)
+		canvas.draw_colored_polygon(outer, UiDraw.OUTLINE)
+		var body := UiDraw.chamfer_poly(rect, c)
+		canvas.draw_colored_polygon(body, border.darkened(0.25))
+		var face := Rect2(rect.position + Vector2(2.0, 2.0), Vector2(rect.size.x - 4.0, rect.size.y - 6.0))
+		if face.size.x > 2.0 and face.size.y > 2.0:
+			canvas.draw_colored_polygon(UiDraw.chamfer_poly(face, maxf(1.5, c - 1.5)), fill)
+		var closed := body.duplicate()
+		closed.append(body[0])
+		canvas.draw_polyline(closed, border, 1.8, true)
+		if rect.size.x > 10.0:
+			canvas.draw_line(rect.position + Vector2(c + 1.5, 2.5),
+				Vector2(rect.end.x - c - 1.5, rect.position.y + 2.5),
+				Color(border.lightened(0.35), 0.38), 1.0)
 	if DPAD.has(key):
 		_draw_dpad(canvas, at, DPAD[key], color, height)
 		return rect

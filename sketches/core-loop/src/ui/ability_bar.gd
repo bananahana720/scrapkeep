@@ -6,6 +6,7 @@ const Palette := preload("res://src/core/palette.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
+const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 
@@ -97,10 +98,7 @@ class Plates:
 	func _draw() -> void:
 		var rects: Dictionary = bar.slot_rects()
 		for name in rects:
-			var back := StyleBoxFlat.new()
-			back.bg_color = Color(UiTokens.INK, UiTokens.PLATE_ALPHA)
-			back.set_corner_radius_all(int(UiTokens.RADIUS * (rects[name] as Rect2).size.x / SLOT))
-			draw_style_box(back, rects[name])
+			UiDraw.hand_plate(self, rects[name], UiTokens.Hand.FLEET)
 
 
 func plates_shown() -> bool:
@@ -437,7 +435,7 @@ func _draw_pointer() -> void:
 	var tip := Vector2(rect.get_center().x, rect.end.y)
 	var points := PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), tip])
 	draw_colored_polygon(points, tint)
-	draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[0]]), UiTokens.INK, 1.5)
+	draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[0]]), UiDraw.OUTLINE, 2.5, true)
 
 
 func _draw_slot(entry: Dictionary, rect: Rect2, scale: float) -> void:
@@ -456,36 +454,38 @@ func _draw_slot(entry: Dictionary, rect: Rect2, scale: float) -> void:
 	rect.position.y -= look["lift"]
 	var radius := int(UiTokens.RADIUS * scale)
 	var reason := slot_reason(entry)
-	var bg_alpha := 0.35 if reason == "empty" else UiTokens.PLATE_ALPHA
-	_sb_back.bg_color = Color(UiTokens.INK, bg_alpha) if state != "unavailable" else Color(Palette.VERDIGRIS, 0.5)
-	_sb_back.set_corner_radius_all(radius)
-	draw_style_box(_sb_back, rect)
+	var plate_alpha := 0.58 if reason == "empty" else (0.72 if state == "unavailable" else 1.0)
+	UiDraw.hand_plate(self, rect, UiTokens.Hand.FLEET, plate_alpha)
+	var well := rect.grow(-9.5 * scale)
+	if state == "unavailable":
+		draw_rect(well, Color(Palette.VERDIGRIS, 0.45))
 
 	if reason == "clock":
-		_draw_sweep(rect, float(entry["cooldown_frac"]))
-	var icon_alpha: float = {"ready": 1.0, "active": 1.0, "cooling": 0.6 if reason == "clock" else 0.28, "unavailable": 0.28}[state]
+		_draw_sweep(well, float(entry["cooldown_frac"]))
+	var icon_alpha: float = {"ready": 1.0, "active": 1.0, "cooling": 0.65 if reason == "clock" else 0.34, "unavailable": 0.3}[state]
 	var icon: String = entry["icon"]
-	draw_texture_rect(Icons.texture(icon), rect.grow(-rect.size.x * 0.17), false, Icons.tint(icon, Color(tint, icon_alpha)))
+	UiDraw.icon(self, Icons.texture(icon), rect.grow(-rect.size.x * 0.22), Icons.tint(icon, Color(tint, icon_alpha)))
 	if reason == "clock":
-		_draw_hand(rect, float(entry["cooldown_frac"]))
+		_draw_hand(well, float(entry["cooldown_frac"]))
 	if state == "unavailable":
-		var inset := 8.0 * scale
-		draw_line(rect.position + Vector2(inset, rect.size.y - inset), rect.end - Vector2(inset, rect.size.y - inset), Color(color, 0.9), 3.0)
+		var inset := 11.0 * scale
+		draw_line(rect.position + Vector2(inset, rect.size.y - inset), rect.end - Vector2(inset, rect.size.y - inset), UiDraw.OUTLINE, 5.0)
+		draw_line(rect.position + Vector2(inset, rect.size.y - inset), rect.end - Vector2(inset, rect.size.y - inset), Color(color, 0.95), 2.8)
 	var flash := flash_color(name)
 	if flash.a > 0.0:
 		_sb_wash.bg_color = Color(flash, flash.a * 0.55)
 		_sb_wash.set_corner_radius_all(radius)
-		draw_style_box(_sb_wash, rect)
+		draw_style_box(_sb_wash, well)
 
 	var frame_color: Color = tint if left > 0.0 else (Color(flash, 1.0) if flash.a > 0.0 else color)
 	if reason == "empty":
-		_draw_dashed(rect, frame_color if flash.a > 0.0 or left > 0.0 else frame_color.lightened(0.25))
-	else:
+		_draw_dashed(well.grow(-1.0), frame_color if flash.a > 0.0 or left > 0.0 else frame_color.lightened(0.28))
+	elif state == "active" or left > 0.0 or flash.a > 0.0:
 		_sb_frame.draw_center = false
 		_sb_frame.border_color = frame_color
-		_sb_frame.set_border_width_all({"ready": 3, "active": 3, "cooling": 1, "unavailable": 1}[state])
-		_sb_frame.set_corner_radius_all(radius)
-		draw_style_box(_sb_frame, rect)
+		_sb_frame.set_border_width_all(2)
+		_sb_frame.set_corner_radius_all(maxi(1, radius - 2))
+		draw_style_box(_sb_frame, well)
 	var refund_left := refund_flash_left(name)
 	if refund_left > 0.0:
 		var row: Dictionary = EventKinds.UI_ROWS["cooldown_refunded"]
@@ -493,10 +493,10 @@ func _draw_slot(entry: Dictionary, rect: Rect2, scale: float) -> void:
 		draw_texture_rect(Icons.shape(row["shape"]), rect.grow(-rect.size.x * 0.2), false, refund_color)
 	if look["doubled"]:
 		_sb_outer.draw_center = false
-		_sb_outer.border_color = Color(color, 0.55)
+		_sb_outer.border_color = Color(color, 0.8)
 		_sb_outer.set_border_width_all(2)
-		_sb_outer.set_corner_radius_all(radius + 3)
-		draw_style_box(_sb_outer, rect.grow(5.0))
+		_sb_outer.set_corner_radius_all(radius + 2)
+		draw_style_box(_sb_outer, rect.grow(3.0))
 
 	if left > 0.0:
 		var t := 1.0 - left / PULSE_SECONDS
@@ -504,8 +504,8 @@ func _draw_slot(entry: Dictionary, rect: Rect2, scale: float) -> void:
 		draw_texture_rect(Icons.shape(motif), Rect2(rect.get_center() - Vector2(reach, reach) * 0.5, Vector2(reach, reach)), false, Color(tint, 0.6 * (1.0 - t)))
 	if name == "line" and line_loaded:
 		var badge := Rect2(Vector2(rect.end.x - BADGE * 0.6, rect.position.y - BADGE * 0.4), Vector2(BADGE, BADGE))
-		draw_circle(badge.get_center(), BADGE * 0.55, Color(UiTokens.INK, UiTokens.PLATE_ALPHA))
-		draw_texture_rect(Icons.texture(Icons.REEL), badge, false, Icons.tint(Icons.REEL, tint))
+		UiDraw.badge_circle(self, badge.get_center(), BADGE * 0.55, UiTokens.hand_fill(UiTokens.Hand.FLEET), UiTokens.hand_edge(UiTokens.Hand.FLEET))
+		UiDraw.icon(self, Icons.texture(Icons.REEL), badge.grow(-2.0), Icons.tint(Icons.REEL, tint))
 	if not key_hidden(entry):
 		_draw_cap(key_centre + Vector2(shake.x, 0.0), entry["key"], look, KEY_H * scale)
 	var fills := pip_fills(entry)
@@ -577,8 +577,11 @@ func _draw_hand(rect: Rect2, frac: float) -> void:
 		return
 	var centre := rect.get_center()
 	var angle := -PI * 0.5 + (1.0 - frac) * TAU
-	draw_line(centre, centre + Vector2(cos(angle), sin(angle)) * (rect.size.x * 0.5 - HAND * 2.0), UiTokens.TEXT, HAND)
-	draw_circle(centre, HAND * 1.5, UiTokens.TEXT)
+	var tip := centre + Vector2(cos(angle), sin(angle)) * (rect.size.x * 0.5 - HAND * 1.5)
+	draw_line(centre, tip, UiDraw.OUTLINE, HAND + 2.2)
+	draw_line(centre, tip, UiTokens.TEXT, HAND)
+	draw_circle(centre, HAND * 1.9, UiDraw.OUTLINE)
+	draw_circle(centre, HAND * 1.3, UiTokens.hand_edge(UiTokens.Hand.FLEET))
 
 
 func _draw_dashed(rect: Rect2, color: Color) -> void:

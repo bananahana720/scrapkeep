@@ -489,10 +489,18 @@ func _needle_at(tube: Dictionary) -> float:
 
 func _draw() -> void:
 	var slide := _slide_x()
-	draw_rect(Rect2(slide, RAIL_BAR.position.y, size.x, RAIL_BAR.size.y), BODY)
-	draw_line(Vector2(slide, RAIL_BAR.position.y + 0.5), Vector2(slide + size.x, RAIL_BAR.position.y + 0.5), EDGE, 1.0)
-	for bx in [slide + 3.0, slide + size.x - 3.0]:
-		draw_circle(Vector2(bx, RAIL_BAR.end.y - 5.0), 1.6, BOLT)
+	var ink := BODY.darkened(0.68)
+	var rail := Rect2(slide, RAIL_BAR.position.y, size.x, RAIL_BAR.size.y)
+	draw_rect(rail.grow(1.5), ink)
+	draw_rect(rail, BODY)
+	draw_rect(Rect2(rail.position, Vector2(rail.size.x, 3.0)), BODY.lightened(0.14))
+	draw_line(Vector2(slide, RAIL_BAR.position.y + 0.5), Vector2(slide + size.x, RAIL_BAR.position.y + 0.5), EDGE, 1.2)
+	draw_line(Vector2(slide, RAIL_BAR.end.y - 1.5), Vector2(slide + size.x, RAIL_BAR.end.y - 1.5), TRIM, 1.4)
+	for bx in [slide + 4.0, slide + size.x - 4.0]:
+		var bp := Vector2(bx, RAIL_BAR.end.y - 5.5)
+		draw_circle(bp, 2.6, ink)
+		draw_circle(bp, 1.7, BOLT)
+		draw_line(bp - Vector2(1.1, 0.0), bp + Vector2(1.1, 0.0), ink, 0.8)
 	var cathodes := cathodes_shown(_screen_scale())
 	for tube in _tubes:
 		_draw_housing(tube, Vector2(slide + _housing_x(tube), _rise(tube)), cathodes)
@@ -502,56 +510,74 @@ func _draw_housing(tube: Dictionary, at: Vector2, cathodes: bool) -> void:
 	var light := _tube_light(tube)
 	var spec: Dictionary = FILAMENTS[tube["filament"]]
 	var glass := Rect2(at + GLASS.position, GLASS.size)
-	draw_rect(Rect2(at, HOUSING), BODY)
-	draw_line(at + Vector2(0.0, 0.5), at + Vector2(HOUSING.x, 0.5), EDGE, 1.0)
-	var top := Color(BODY, 0.85)
-	var low := Color(GLASS_WARM, 0.7)
+	var ink := BODY.darkened(0.68)
+	var body_rect := Rect2(at, HOUSING)
+	draw_rect(body_rect.grow(1.5), ink)
+	draw_rect(body_rect, BODY)
+	draw_rect(Rect2(at + Vector2(1.0, 1.0), Vector2(HOUSING.x - 2.0, 3.0)), BODY.lightened(0.14))
+	draw_line(at + Vector2(0.0, 0.5), at + Vector2(HOUSING.x, 0.5), EDGE, 1.2)
+	var top := Color(BODY.darkened(0.35), 0.94)
+	var low := Color(GLASS_WARM, 0.82)
+	draw_rect(glass.grow(1.2), ink)
 	draw_polygon(PackedVector2Array([glass.position, Vector2(glass.end.x, glass.position.y), glass.end, Vector2(glass.position.x, glass.end.y)]),
 		PackedColorArray([top, top, low, low]))
 	var fill := fill_of(tube["left"], tube["total"])
-	var ink: Color = spec["ink"]
+	var ink_col: Color = spec["ink"]
 	if spec.has("cool") and fill >= 0.0:
-		ink = (spec["cool"] as Color).lerp(spec["ink"], fill)
+		ink_col = (spec["cool"] as Color).lerp(spec["ink"], fill)
 	if fill > 0.0:
 		var h := roundf(glass.size.y * fill)
 		var wash := Rect2(glass.position.x, glass.end.y - h, glass.size.x, h)
-		draw_rect(wash, Color(ink, 0.16 * light))
-		draw_line(Vector2(wash.position.x, wash.position.y + 0.75), Vector2(wash.end.x, wash.position.y + 0.75), Color(ink, 0.5 * light), 1.5)
+		draw_rect(wash, Color(ink_col, 0.18 * light))
+		draw_line(Vector2(wash.position.x, wash.position.y + 0.75), Vector2(wash.end.x, wash.position.y + 0.75), Color(ink_col, 0.58 * light), 1.6)
 	if cathodes:
 		for d in 10:
 			_draw_digit(d, at, Color(EDGE, 0.09), 1.0)
 	var digit := digit_of(tube["left"], tube["total"], tube["count"])
 	var lit := _digit_light(tube)
 	if digit >= 0 and lit > 0.0:
-		_draw_digit(digit, at, Color(GLOW, minf(1.0, 0.18 * lit)), 6.0)
-		_draw_digit(digit, at, Color(GLOW, minf(1.0, 0.45 * lit)), 3.0)
-		_draw_digit(digit, at, Color(core_ink(), minf(1.0, lit)), 1.6)
+		_draw_digit(digit, at, Color(GLOW, minf(1.0, 0.2 * lit)), 6.5)
+		_draw_digit(digit, at, Color(GLOW, minf(1.0, 0.5 * lit)), 3.2)
+		_draw_digit(digit, at, Color(core_ink(), minf(1.0, lit)), 1.7)
 	var band := glass.size.y * FILAMENT_SHARE
 	var fil := Rect2(glass.position.x + 4.0, glass.end.y - band - 1.0, glass.size.x - 8.0, band - 1.0)
-	var wire := ink.lerp(EDGE.darkened(0.6), 1.0 - light)
+	var wire := ink_col.lerp(EDGE.darkened(0.6), 1.0 - light)
 	for stroke in spec["strokes"]:
 		var pts := PackedVector2Array()
 		for p in stroke:
 			pts.append(fil.position + Vector2(p.x * fil.size.x, p.y * fil.size.y))
-		draw_polyline(pts, Color(wire, 0.3 * maxf(light, 0.3)), 3.0, true)
-		draw_polyline(pts, wire, 1.4, true)
+		draw_polyline(pts, Color(wire, 0.34 * maxf(light, 0.3)), 3.2, true)
+		draw_polyline(pts, wire, 1.5, true)
 		if spec.has("core"):
-			draw_polyline(pts, Color(spec["core"], 0.9 * light), 0.7, true)
-	draw_rect(Rect2(glass.position + Vector2(2.0, 2.0), Vector2(glass.size.x * 0.22 - 3.0, glass.size.y * 0.7)), Color(BONE, 0.07))
+			draw_polyline(pts, Color(spec["core"], 0.9 * light), 0.75, true)
+	draw_rect(Rect2(glass.position + Vector2(2.5, 2.5), Vector2(glass.size.x * 0.2 - 2.0, glass.size.y * 0.72)), Color(BONE, 0.1))
+	draw_line(Vector2(glass.end.x - 2.5, glass.position.y + 4.0), Vector2(glass.end.x - 2.5, glass.end.y - 6.0), Color(BONE, 0.06), 1.0)
 	draw_rect(Rect2(at, Vector2(HOUSING.x, BEZEL)), BODY)
-	draw_line(at + Vector2(0.0, BEZEL - 0.5), at + Vector2(HOUSING.x, BEZEL - 0.5), TRIM, 1.0)
+	draw_rect(Rect2(at + Vector2(1.0, 1.0), Vector2(HOUSING.x - 2.0, 2.0)), BODY.lightened(0.16))
+	draw_line(at + Vector2(0.0, BEZEL - 0.5), at + Vector2(HOUSING.x, BEZEL - 0.5), TRIM, 1.4)
+	draw_line(Vector2(glass.position.x - 1.0, glass.end.y + 0.8), Vector2(glass.end.x + 1.0, glass.end.y + 0.8), TRIM, 1.4)
 	draw_rect(Rect2(at + Vector2(0.0, BEZEL), Vector2(GLASS.position.x - 1.0, GLASS.size.y)), BODY)
 	draw_rect(Rect2(at + Vector2(GLASS.end.x + 1.0, BEZEL), Vector2(HOUSING.x - GLASS.end.x - 1.0, GLASS.size.y)), BODY)
-	for sx in [3.5, HOUSING.x - 3.5]:
+	draw_line(at + Vector2(0.8, BEZEL), at + Vector2(0.8, HOUSING.y), Color(EDGE, 0.35), 1.0)
+	draw_line(at + Vector2(HOUSING.x - 0.8, BEZEL), at + Vector2(HOUSING.x - 0.8, HOUSING.y), ink, 1.0)
+	for sx in [3.8, HOUSING.x - 3.8]:
 		var screw := at + Vector2(sx, GLASS.position.y + GLASS.size.y * 0.5)
+		draw_circle(screw, 2.8, ink)
 		draw_circle(screw, 2.0, BOLT)
-		draw_line(screw - Vector2(1.4, 0.0), screw + Vector2(1.4, 0.0), BODY, 0.8)
+		draw_line(screw - Vector2(1.4, 0.0), screw + Vector2(1.4, 0.0), ink, 0.9)
 	var needle := _needle_at(tube)
 	if needle >= 0.0:
 		var pivot := at + DIAL_PIVOT
-		draw_arc(pivot, DIAL_RADIUS, PI, TAU, 12, Color(EDGE, 0.45), 1.0, true)
+		draw_arc(pivot, DIAL_RADIUS + 1.0, PI, TAU, 16, ink, 3.0, true)
+		draw_arc(pivot, DIAL_RADIUS, PI, TAU, 16, Color(EDGE, 0.65), 1.2, true)
+		for ti in 5:
+			var a := PI + PI * float(ti) / 4.0
+			var d := Vector2(cos(a), sin(a))
+			draw_line(pivot + d * (DIAL_RADIUS - 2.8), pivot + d * (DIAL_RADIUS + 0.4), Color(EDGE, 0.7), 1.0, true)
 		var tip := pivot + Vector2(cos(deg_to_rad(-needle)), sin(deg_to_rad(-needle))) * DIAL_RADIUS
-		draw_line(pivot, tip, Color(NEEDLE, maxf(0.35, light)), 1.5, true)
+		draw_line(pivot, tip, ink, 3.2, true)
+		draw_line(pivot, tip, Color(NEEDLE, maxf(0.45, light)), 1.6, true)
+		draw_circle(pivot, 2.8, ink)
 		draw_circle(pivot, 2.0, TRIM)
 
 

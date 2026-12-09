@@ -80,6 +80,46 @@ const HANDS := {
 }
 
 
+static var _nine_patch_cache := {}
+static var _texture_cache := {}
+
+
+static func reset_for_tests() -> void:
+	_nine_patch_cache.clear()
+	_texture_cache.clear()
+
+
+static func hand_fill(which: int) -> Color:
+	return HANDS[which].fill
+
+
+static func hand_edge(which: int) -> Color:
+	return HANDS[which].edge
+
+
+static func hand_ink(which: int) -> Color:
+	return HANDS[which].ink
+
+
+static func hand_quiet(which: int) -> Color:
+	return HANDS[which].quiet
+
+
+static func lift_contrast(fg: Color, bg: Color, floor := 4.5, toward := Palette.LEDGER_CREAM) -> Color:
+	if contrast(fg, bg) >= floor:
+		return fg
+	var target := toward if contrast(toward, bg) >= contrast(Color.WHITE, bg) else Color.WHITE
+	var lo := 0.0
+	var hi := 1.0
+	for _i in 10:
+		var mid := (lo + hi) * 0.5
+		if contrast(fg.lerp(target, mid), bg) >= floor:
+			hi = mid
+		else:
+			lo = mid
+	return Color(fg.lerp(target, hi), fg.a)
+
+
 static func hand(which: int) -> Dictionary:
 	var row: Dictionary = HANDS[which].duplicate()
 	if reduced_motion:
@@ -115,11 +155,18 @@ static func nine_patch_path(which: int) -> String:
 	return String(NINE_PATCH_TEXTURES.get(which, NINE_PATCH_TEXTURES[Hand.KEEPER]))
 
 
+static func nine_patch_texture(which: int) -> Texture2D:
+	if _texture_cache.has(which):
+		return _texture_cache[which]
+	var path := nine_patch_path(which)
+	var tex: Texture2D = load(path) as Texture2D if ResourceLoader.exists(path) else null
+	_texture_cache[which] = tex
+	return tex
+
+
 static func nine_patch(which: int, width := EDGE, fill := true) -> StyleBoxTexture:
 	var box := StyleBoxTexture.new()
-	var path := nine_patch_path(which)
-	if ResourceLoader.exists(path):
-		box.texture = load(path) as Texture2D
+	box.texture = nine_patch_texture(which)
 	box.draw_center = fill
 	box.texture_margin_left = NINE_PATCH_MARGIN
 	box.texture_margin_right = NINE_PATCH_MARGIN
@@ -129,12 +176,19 @@ static func nine_patch(which: int, width := EDGE, fill := true) -> StyleBoxTextu
 	box.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
 	box.content_margin_left = GAP_XL
 	box.content_margin_right = GAP_XL
-	box.content_margin_top = GAP_M
-	box.content_margin_bottom = GAP_M
+	box.content_margin_top = GAP_L
+	box.content_margin_bottom = GAP_L
 	var extra := maxf(0.0, float(width - EDGE))
 	if extra > 0.0:
 		box.set_expand_margin_all(extra)
 	return box
+
+
+static func nine_patch_cached(which: int, width := EDGE, fill := true) -> StyleBoxTexture:
+	var key := Vector3i(which, width, 1 if fill else 0)
+	if not _nine_patch_cache.has(key):
+		_nine_patch_cache[key] = nine_patch(which, width, fill)
+	return _nine_patch_cache[key]
 
 
 static func focus_ring(left := float(GAP_L)) -> StyleBoxFlat:

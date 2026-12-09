@@ -4,6 +4,7 @@ const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Icons := preload("res://src/ui/icons.gd")
+const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
@@ -15,7 +16,7 @@ const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 
 const TEXT_WIDTH := 330.0
 const FONT := UiTokens.BODY
-const PAD := Vector2(20.0, 14.0)
+const PAD := Vector2(24.0, 18.0)
 const TAIL := 28.0
 const RADIUS := 18.0
 const TOOTH := 16.0
@@ -100,7 +101,7 @@ func _init() -> void:
 	_label.custom_minimum_size = Vector2(TEXT_WIDTH, 0.0)
 	_label.add_theme_font_override("font", UiFonts.bold())
 	_label.add_theme_font_size_override("font_size", FONT)
-	_label.add_theme_color_override("font_color", Palette.SAND)
+	_label.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_label)
 	_tile = CallerTile.new()
@@ -685,7 +686,7 @@ func _say(line: String, fact: String, mood_now: String, level: float, grumbles: 
 	_gesture_clock = 0.0
 	_clock = 0.0
 	_label.text = words
-	_label.add_theme_color_override("font_color", Palette.SAND)
+	_label.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
 	_label.size = Vector2(TEXT_WIDTH, 0.0)
 	_body = Vector2(TEXT_WIDTH, _label.get_minimum_size().y + _head) + PAD * 2.0
 	_label.position = Vector2(TAIL + _lead, _head) + PAD
@@ -848,30 +849,41 @@ func _draw() -> void:
 	if reduced_motion:
 		shake = Vector2.ZERO
 	var squash := Vector2(1.0 / _pop, _pop) if grumble and mood == "beat" else Vector2(_pop, _pop)
-	draw_set_transform(pivot_offset + shake, _spin, squash)
+	var bubble_xform := Transform2D(_spin, squash, 0.0, pivot_offset + shake)
+	draw_set_transform_matrix(bubble_xform)
 	var root := -pivot_offset
-	var edge: Color = _tile.tint() if _tile.visible else row().get("color", Palette.SAND)
+	var edge: Color = _tile.tint() if _tile.visible else row().get("color", Palette.COPPER)
+	var lifted_edge := UiTokens.lift_contrast(edge, UiTokens.hand_fill(UiTokens.Hand.KEEPER), 3.2)
 	if mood == "relent":
 		var star := Icons.shape(String(row().get("shape", "star")))
 		var burst := _body.y * 1.6
-		draw_texture_rect(star, Rect2(root + Vector2(TAIL + _lead + _body.x - burst * 0.5, -burst * 0.3), Vector2(burst, burst)), false, Color(edge, 0.35))
-	var body := outline(e)
-	var shifted := PackedVector2Array()
-	for p in body:
-		shifted.append(p + root)
+		draw_texture_rect(star, Rect2(root + Vector2(TAIL + _lead + _body.x - burst * 0.5, -burst * 0.3), Vector2(burst, burst)), false, Color(lifted_edge, 0.35))
 	var mid_y := _body.y * 0.5
 	var wag := 0.0 if reduced_motion else sin(_clock * TAU * 3.0) * e * 1.5
 	var tip := -4.0 if _lead == 0.0 else PLATE_AT.x + CallerTile.SIDE + 2.0
-	var tail := PackedVector2Array([root + Vector2(TAIL + _lead + 2.0, mid_y - 10.0), root + Vector2(tip, mid_y + 8.0 + wag), root + Vector2(TAIL + _lead + 2.0, mid_y + 10.0)])
-	draw_colored_polygon(tail, Color(Palette.CHARCOAL, 0.94))
-	draw_colored_polygon(shifted, Color(Palette.CHARCOAL, 0.94))
-	shifted.append(shifted[0])
-	draw_polyline(shifted, edge, 3.0 if mood == "relent" else 2.0 + e * 0.3)
-	draw_line(tail[0], tail[1], edge, 2.0)
-	draw_line(tail[1], tail[2], edge, 2.0)
+	var tail := PackedVector2Array([root + Vector2(TAIL + _lead + 4.0, mid_y - 10.0), root + Vector2(tip, mid_y + 8.0 + wag), root + Vector2(TAIL + _lead + 4.0, mid_y + 10.0)])
+	draw_colored_polygon(tail, UiTokens.hand_fill(UiTokens.Hand.KEEPER))
+	draw_line(tail[0], tail[1], UiDraw.OUTLINE, 4.5, true)
+	draw_line(tail[1], tail[2], UiDraw.OUTLINE, 4.5, true)
+	draw_line(tail[0], tail[1], Palette.COPPER, 2.2, true)
+	draw_line(tail[1], tail[2], Palette.COPPER, 2.2, true)
+	if e <= 0.05:
+		var box := Rect2(root + Vector2(TAIL + _lead, 0.0), _body)
+		UiDraw.hand_plate(self, box, UiTokens.Hand.KEEPER, 1.0, Color(lifted_edge, 0.55) if mood != "beat" else Color(0.0, 0.0, 0.0, 0.0), bubble_xform)
+	else:
+		var body := outline(e)
+		var shifted := PackedVector2Array()
+		for p in body:
+			shifted.append(p + root)
+		draw_colored_polygon(shifted, Color(UiTokens.hand_fill(UiTokens.Hand.KEEPER), 0.96))
+		shifted.append(shifted[0])
+		draw_polyline(shifted, UiDraw.OUTLINE, 5.5 + e * 0.3, true)
+		draw_polyline(shifted, lifted_edge, 3.0 if mood == "relent" else 2.2 + e * 0.3, true)
 	var glyph := String(row().get("shape", "none"))
 	if glyph != "none" and mood in ["refuse", "bark"]:
-		draw_texture_rect(Icons.shape(glyph), Rect2(root + Vector2(TAIL + _lead + _body.x - 14.0, -10.0), Vector2(24.0, 24.0)), false, edge)
+		var badge := Rect2(root + Vector2(TAIL + _lead + _body.x - 16.0, -10.0), Vector2(24.0, 24.0))
+		UiDraw.badge_circle(self, badge.get_center(), 13.0, UiTokens.hand_fill(UiTokens.Hand.KEEPER), lifted_edge)
+		UiDraw.icon(self, Icons.shape(glyph), badge.grow(-3.0), lifted_edge)
 	draw_set_transform(Vector2.ZERO)
 	_label.position = Vector2(TAIL + _lead, _head) + PAD + shake
 	_draw_hand(Vector2(0.0, _body.y + HAND * 1.8), edge)

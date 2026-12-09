@@ -15,8 +15,10 @@ const TICKS := 4
 const LOSS_HOLD := 0.35
 const LOSS_DRAIN := 0.45
 const CAPTION_FONT := UiTokens.CAPTION
-const CAPTION_LINE := 13.0
+const CAPTION_LINE := 16.0
 const WELD_INSET := 3.0
+const PLATE_PAD_X := 10.0
+const PLATE_PAD_Y := 10.0
 
 var icon_id := ""
 var color := Color.WHITE
@@ -70,16 +72,16 @@ func set_cap(share: float, edge := UiTokens.LINE) -> void:
 
 
 func extent() -> Vector2:
-	var w := ICON + GAP
+	var w := PLATE_PAD_X * 2.0 + ICON + GAP
 	if label != "":
 		w += UiDraw.width(label, FONT, true) + GAP
 	if bar_width > 0.0:
 		w += bar_width
-	return Vector2(w, ICON + (CAPTION_LINE if caption != "" else 0.0))
+	return Vector2(w, PLATE_PAD_Y * 2.0 + ICON + (CAPTION_LINE if caption != "" else 0.0))
 
 
 func bar_mid() -> float:
-	return ICON * 0.5
+	return PLATE_PAD_Y + ICON * 0.5
 
 
 func clear() -> void:
@@ -117,29 +119,33 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
+	var fleet_fill := UiTokens.hand_fill(UiTokens.Hand.FLEET)
+	var ink := UiTokens.lift_contrast(color, fleet_fill, 4.5)
+	var warn_ink := UiTokens.lift_contrast(warn_color, fleet_fill, 4.5)
+	var beat := 0.5 + 0.5 * cos(_clock * TAU * PULSE_HZ) if warn else 0.0
+	var accent := Color(warn_ink, 0.45 + 0.55 * beat) if warn else Color(0.0, 0.0, 0.0, 0.0)
+	UiDraw.hand_plate(self, Rect2(Vector2.ZERO, size), UiTokens.Hand.FLEET, 1.0, accent)
 	var mid := bar_mid()
-	UiDraw.icon(self, Icons.texture(icon_id), Rect2(Vector2(0.0, mid - ICON * 0.5), Vector2(ICON, ICON)), Icons.tint(icon_id, color))
-	var x := ICON + GAP
+	var icon_rect := Rect2(Vector2(PLATE_PAD_X, mid - ICON * 0.5), Vector2(ICON, ICON))
+	UiDraw.badge_circle(self, icon_rect.get_center(), ICON * 0.5 + 1.0, fleet_fill.darkened(0.35),
+		warn_ink if warn else UiTokens.hand_edge(UiTokens.Hand.FLEET))
+	UiDraw.icon(self, Icons.texture(icon_id), icon_rect.grow(-3.0), Icons.tint(icon_id, ink))
+	var x := PLATE_PAD_X + ICON + GAP
 	if label != "":
-		x += UiDraw.text(self, x, mid, label, FONT, color, true) + GAP
+		x += UiDraw.text(self, x, mid, label, FONT, ink, true) + GAP
 	if bar_width <= 0.0 or fraction < 0.0:
 		return
 	var bar := Rect2(Vector2(x, mid - BAR_H * 0.5), Vector2(bar_width, BAR_H))
-	UiDraw.bar(self, bar, fraction, color)
+	UiDraw.bar(self, bar, fraction, ink, TICKS if ticks else 0)
 	if caption != "":
-		UiDraw.text(self, bar.position.x, ICON + CAPTION_LINE * 0.5, caption, CAPTION_FONT, color)
+		UiDraw.text(self, bar.position.x, PLATE_PAD_Y + ICON + CAPTION_LINE * 0.42, caption, CAPTION_FONT, ink)
 	var lost := lost_edge() - fraction
 	if lost > 0.0:
 		draw_rect(Rect2(bar.position + Vector2(bar.size.x * fraction, 0.0), Vector2(bar.size.x * lost, BAR_H)), EventKinds.color("player_hit"))
-	if ticks:
-		for i in range(1, TICKS):
-			var tx := bar.position.x + bar.size.x * i / TICKS
-			draw_line(Vector2(tx, bar.position.y), Vector2(tx, bar.position.y + BAR_H * 0.45), UiDraw.OUTLINE, 2.0)
 	if cap < 1.0:
 		_draw_weld(bar)
 	if warn:
-		var beat := 0.5 + 0.5 * cos(_clock * TAU * PULSE_HZ)
-		draw_rect(bar.grow(2.5), Color(warn_color, 0.35 + 0.65 * beat), false, 2.5)
+		draw_rect(bar.grow(2.5), Color(warn_ink, 0.4 + 0.6 * beat), false, 2.5)
 
 
 func _draw_weld(bar: Rect2) -> void:

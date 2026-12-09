@@ -25,7 +25,8 @@ const GAP := 10.0
 const EMPTY_ALPHA := 0.35
 const PHASE := 18.0
 const PHASE_GAP := 16.0
-const PHASE_DROP := PHASE * 0.5
+const PHASE_OFFSET_Y := 14.0
+const PHASE_DROP := PHASE * 0.5 + PHASE_OFFSET_Y + 2.0
 const CRACK_SECONDS := 0.9
 const CRACK_POP := 0.5
 const LIGHT_SECONDS := 0.4
@@ -42,6 +43,8 @@ var _seen_phase := 0
 var _turn_age := -1.0
 var _frame: StyleBox
 var _frame_hand := NO_HAND
+var _was_active := false
+var _last_sig := ""
 
 
 func _init() -> void:
@@ -76,6 +79,8 @@ func unbind() -> void:
 	_turn_age = -1.0
 	_frame = null
 	_frame_hand = NO_HAND
+	_was_active = false
+	_last_sig = ""
 	_fit()
 	queue_redraw()
 
@@ -299,9 +304,24 @@ func _on_deflected(enemy: Node3D, _kind: String, _punch: float, _plating: float)
 
 
 func _process(delta: float) -> void:
+	var had_glance := _glance_left > 0.0
+	var had_turn := _turn_age >= 0.0
 	advance(delta)
-	active()
-	queue_redraw()
+	var live := active()
+	if not live:
+		if _was_active:
+			_was_active = false
+			_last_sig = ""
+			queue_redraw()
+		return
+	var sig := "%d|%.3f|%s|%d|%.2f|%s" % [
+		hand(), bar_fraction(), glyph_id(), phase(), bank_cap(),
+		str(pips().size()) + ":" + (str(_warden.chunks_left()) if not rogue() else ""),
+	]
+	if not _was_active or had_glance or _glance_left > 0.0 or had_turn or _turn_age >= 0.0 or sig != _last_sig:
+		_was_active = true
+		_last_sig = sig
+		queue_redraw()
 
 
 func _exit_tree() -> void:
@@ -346,7 +366,7 @@ func _draw() -> void:
 	if glyph_id() != "":
 		var row := EventKinds.state_row(glyph_id())
 		var rect := Rect2(Vector2(right - GLYPH, mid - GLYPH * 0.5), Vector2(GLYPH, GLYPH))
-		draw_texture_rect(Icons.shape(String(row.get("shape", "none"))), rect, false, glyph_color())
+		UiDraw.icon(self, Icons.shape(String(row.get("shape", "none"))), rect, glyph_color())
 	_draw_phases()
 
 
@@ -396,7 +416,7 @@ func _draw_phases() -> void:
 	var cracking := _turn_age >= 0.0
 	var t := _turn_age / CRACK_SECONDS if cracking else 1.0
 	for i in pips.size():
-		var c := Vector2(x + i * (PHASE + PHASE_GAP), SIZE.y)
+		var c := Vector2(x + i * (PHASE + PHASE_GAP), SIZE.y + PHASE_OFFSET_Y)
 		var state: String = pips[i]
 		var just_spent := cracking and i == phase() - 2
 		var half := PHASE * 0.5 * diamond_scale(i)
@@ -424,9 +444,14 @@ func _draw_phases() -> void:
 
 
 func _draw_pip(rect: Rect2, pip: Dictionary, _color: Color) -> void:
+	draw_rect(rect.grow(1.5), UiDraw.OUTLINE)
 	if pip["filled"]:
-		draw_rect(rect, pip_color(true))
+		var fill := pip_color(true)
+		draw_rect(rect, fill)
+		draw_rect(Rect2(rect.position, Vector2(rect.size.x, 3.0)), fill.lightened(0.28))
+		draw_rect(Rect2(Vector2(rect.position.x, rect.end.y - 2.0), Vector2(rect.size.x, 2.0)), fill.darkened(0.28))
 	else:
+		draw_rect(rect, UiDraw.TRACK)
 		draw_rect(rect, pip_color(false), false, 2.0)
 	if pip["cracked"]:
 		var c := rect.get_center()

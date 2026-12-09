@@ -2,20 +2,23 @@ extends Control
 
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const UiDraw := preload("res://src/ui/ui_draw.gd")
+const Icons := preload("res://src/ui/icons.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 
 
 const FONT := UiTokens.HEADING
-const ROW := 40.0
+const ROW := 62.0
 const RISE := float(UiTokens.GAP_M)
 const SLAM := 0.09
 const SWELL := 1.22
 const FADE := 0.25
 const OUTLINE := 6
 const WIDTH := 480.0
-const PLATE_PAD_X := 10.0
-const PLATE_PAD_Y := 4.0
+const PLATE_PAD_X := 18.0
+const PLATE_PAD_Y := 5.0
+const BOTTOM_INSET := 6.0
 const ACCENT_W := 4.0
 
 const MAKER_QUIPS := {
@@ -72,11 +75,20 @@ func show_line(words: String, tint: Color, row: int, life: float) -> void:
 
 func layout(size_now: Vector2, rows: int) -> void:
 	var bottom := ScreenRegions.rect("bottom", size_now)
-	size = Vector2(WIDTH, ROW * rows + RISE)
-	position = Vector2(float(UiTokens.GAP_L), bottom.position.y - size.y - float(UiTokens.GAP_XS))
+	size = Vector2(WIDTH, ROW * rows + RISE + PLATE_PAD_Y * 2.0 + BOTTOM_INSET)
+	position = Vector2(float(UiTokens.GAP_L), bottom.position.y - size.y - float(UiTokens.GAP_S))
+
+
+func clear() -> void:
+	if lines.is_empty():
+		return
+	lines.clear()
+	queue_redraw()
 
 
 func step(delta: float) -> void:
+	if lines.is_empty():
+		return
 	for line in lines:
 		line[3] = float(line[3]) + delta
 	lines = lines.filter(func(line): return float(line[3]) < float(line[4]))
@@ -123,6 +135,8 @@ func word_colors() -> Array[Color]:
 
 func _draw() -> void:
 	var font := UiFonts.bold()
+	var keeper_fill := UiTokens.hand_fill(UiTokens.Hand.KEEPER)
+	var diamond := Icons.shape("diamond")
 	for line in lines:
 		var age: float = line[3]
 		var life: float = line[4]
@@ -131,18 +145,20 @@ func _draw() -> void:
 		var alpha := 1.0 - leave
 		var scale_now := 1.0 if UiTokens.reduced_motion or age >= SLAM else lerpf(SWELL, 1.0, age / SLAM)
 		var lift := 0.0 if UiTokens.reduced_motion else RISE * t
-		var base := size.y - ROW * int(line[2]) - lift - font.get_descent(FONT)
+		var base := size.y - PLATE_PAD_Y - BOTTOM_INSET - ROW * int(line[2]) - lift - font.get_descent(FONT)
 		var px := int(round(FONT * scale_now))
 		var words := String(line[0])
 		var text_size := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
-		var at := Vector2(ACCENT_W + PLATE_PAD_X, base)
-		var tint: Color = line[1]
+		var pip_w := 14.0
+		var at := Vector2(PLATE_PAD_X + pip_w + 8.0, base)
+		var tint := UiTokens.lift_contrast(line[1] as Color, keeper_fill, 4.5)
 		var box := Rect2(
 			Vector2(0.0, base - font.get_ascent(px) - PLATE_PAD_Y),
-			Vector2(minf(size.x, text_size.x + ACCENT_W + PLATE_PAD_X * 2.0), font.get_height(px) + PLATE_PAD_Y * 2.0)
+			Vector2(minf(size.x, text_size.x + PLATE_PAD_X * 2.0 + pip_w + 10.0), font.get_height(px) + PLATE_PAD_Y * 2.0)
 		)
-		draw_rect(box, Color(UiTokens.INK, alpha * 0.84))
-		draw_rect(Rect2(box.position, Vector2(ACCENT_W, box.size.y)), Color(tint, FlashGuard.info(alpha)))
-		draw_rect(box, Color(UiTokens.INK, alpha), false, 2.0)
-		draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, OUTLINE, Color(UiTokens.INK, alpha))
-		draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(tint, FlashGuard.info(alpha)))
+		UiDraw.hand_plate(self, box, UiTokens.Hand.KEEPER, alpha)
+		var fg_alpha := FlashGuard.info(alpha)
+		var pip_rect := Rect2(Vector2(PLATE_PAD_X, box.get_center().y - pip_w * 0.5), Vector2(pip_w, pip_w))
+		UiDraw.icon(self, diamond, pip_rect, Color(tint, fg_alpha))
+		draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, OUTLINE, Color(UiDraw.OUTLINE, alpha))
+		draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(tint, fg_alpha))

@@ -21,8 +21,11 @@ const WORD_GAP := 2.0
 const WORD_PAD := 6.0
 const RISE_BLINK := 1.5
 const RISE_HZ := 3.0
-const PLATE_WIDTH := 150.0
-const PLATE_PAD := 6.0
+const PLATE_WIDTH := 156.0
+const PLATE_PAD_X := 18.0
+const PLATE_PAD_Y := 13.0
+const PILL_PAD_X := 6.0
+const PILL_PAD_Y := 2.0
 
 var stage := 1
 var stages := 3
@@ -35,7 +38,8 @@ var _drawn := false
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	custom_minimum_size = Vector2(maxf(PLATE_WIDTH, word_left() + UiDraw.width(THREAT_WORD, WORD_FONT) + WORD_PAD), PIP + ROW_GAP + 9.0)
+	var inner_w := maxf(PLATE_WIDTH, word_left() + UiDraw.width(THREAT_WORD, WORD_FONT) + WORD_PAD + PILL_PAD_X)
+	custom_minimum_size = Vector2(inner_w + PLATE_PAD_X * 2.0, PIP + ROW_GAP + 14.0 + PLATE_PAD_Y * 2.0)
 	size = custom_minimum_size
 
 
@@ -64,38 +68,52 @@ func _process(delta: float) -> void:
 
 
 func _draw() -> void:
-	UiDraw.panel(self, Rect2(Vector2(-PLATE_PAD, -PLATE_PAD), Vector2(size.x, size.y) + Vector2(PLATE_PAD, PLATE_PAD) * 2.0))
-	var cleared_color := EventKinds.color("stage_cleared")
-	var current_color := EventKinds.color("stage_entered")
+	var fleet_fill := UiTokens.hand_fill(UiTokens.Hand.FLEET)
+	UiDraw.hand_plate(self, Rect2(Vector2.ZERO, size), UiTokens.Hand.FLEET)
+	var ox := PLATE_PAD_X
+	var oy := PLATE_PAD_Y
+	var cleared_color := UiTokens.lift_contrast(EventKinds.color("stage_cleared"), fleet_fill, 4.5)
+	var current_color := UiTokens.lift_contrast(EventKinds.color("stage_entered"), fleet_fill, 4.5)
 	var diamond := Icons.shape("diamond")
 	for i in stages:
-		var at := Vector2(i * PIP_STEP, 0.0)
+		var at := Vector2(ox + i * PIP_STEP, oy)
 		var rect := Rect2(at, Vector2(PIP, PIP))
 		var n := i + 1
 		if n < stage or in_arena:
-			draw_texture_rect(diamond, rect, false, cleared_color)
+			UiDraw.icon(self, diamond, rect, cleared_color)
 		elif n == stage:
-			draw_texture_rect(diamond, rect, false, current_color)
-			draw_arc(rect.get_center(), PIP * 0.72, 0.0, TAU, 20, Color(current_color, 0.8), 1.5)
+			draw_arc(rect.get_center(), PIP * 0.62, 0.0, TAU, 20, UiDraw.OUTLINE, 3.2, true)
+			draw_arc(rect.get_center(), PIP * 0.62, 0.0, TAU, 20, Palette.BRASS, 1.6, true)
+			UiDraw.icon(self, diamond, rect, current_color)
 		else:
-			draw_texture_rect(diamond, rect, false, Color(current_color, 0.25))
+			UiDraw.icon(self, diamond, rect, Color(current_color, 0.35))
 	if has_boss:
-		var boss_color := EventKinds.color("boss_arena_entered")
-		draw_texture_rect(Icons.texture("fac_fleet"), Rect2(Vector2(stages * PIP_STEP, -2.0), Vector2(PIP + 4.0, PIP + 4.0)), false,
-			Icons.tint("fac_fleet", boss_color if in_arena else Color(boss_color, 0.3)))
+		var boss_color := UiTokens.lift_contrast(EventKinds.color("boss_arena_entered"), fleet_fill, 4.5)
+		UiDraw.icon(self, Icons.texture("fac_fleet"), Rect2(Vector2(ox + stages * PIP_STEP, oy - 2.0), Vector2(PIP + 4.0, PIP + 4.0)),
+			Icons.tint("fac_fleet", boss_color if in_arena else Color(boss_color, 0.4)))
 
-	var threat_color := EventKinds.color("threat_rose")
-	var foot := size.y - 1.0
-	var bright := Palette.SAND if rising() and fmod(_rise_left * RISE_HZ, 1.0) >= 0.5 else threat_color
-	draw_texture_rect(Icons.texture("res_difficulty"), Rect2(Vector2(4.0, foot - 12.0), Vector2(14.0, 14.0)), false, Icons.tint("res_difficulty", threat_color))
+	var threat_raw := EventKinds.color("threat_rose")
+	var threat_color := UiTokens.lift_contrast(threat_raw, fleet_fill, 4.5)
+	var foot := size.y - PLATE_PAD_Y - 1.0
+	var hot := threat >= 1 or rising()
+	var bright := Palette.LEDGER_CREAM if rising() and fmod(_rise_left * RISE_HZ, 1.0) >= 0.5 else threat_color
+	UiDraw.icon(self, Icons.texture("res_difficulty"), Rect2(Vector2(ox + 2.0, foot - 13.0), Vector2(15.0, 15.0)),
+		Icons.tint("res_difficulty", threat_color))
 	for i in steps():
-		var step := step_points(i, Vector2(BAR_X, foot))
+		var step := step_points(i, Vector2(ox + BAR_X, foot))
 		var ring := PackedVector2Array(step)
 		ring.append(step[0])
 		var lit := threat_color if i < steps_lit() else UiDraw.TRACK
-		draw_colored_polygon(step, bright if i == steps_lit() - 1 else lit)
-		draw_polyline(ring, UiDraw.OUTLINE, 1.5, true)
-	UiDraw.text(self, word_left(), foot - STEP.y * 0.5, THREAT_WORD, WORD_FONT, Palette.SAND)
+		var col := bright if i == steps_lit() - 1 else lit
+		draw_colored_polygon(step, col)
+		draw_polyline(ring, UiDraw.OUTLINE, 1.8, true)
+	var word_w := UiDraw.width(THREAT_WORD, WORD_FONT)
+	var pill_rect := Rect2(Vector2(ox + word_left() - PILL_PAD_X * 0.5, foot - STEP.y - PILL_PAD_Y),
+		Vector2(word_w + PILL_PAD_X, STEP.y + PILL_PAD_Y * 2.0))
+	var pill_fill := Color("2b110d") if hot else Color("23130d")
+	var pill_border := threat_color if hot else UiTokens.hand_edge(UiTokens.Hand.FLEET)
+	UiDraw.pill(self, pill_rect, pill_fill, pill_border)
+	UiDraw.text(self, ox + word_left(), foot - STEP.y * 0.5, THREAT_WORD, WORD_FONT, Palette.SAND)
 
 
 static func word_left() -> float:

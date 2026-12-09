@@ -182,23 +182,34 @@ func _draw() -> void:
 		var t := _fall / FALL
 		drop = DROP * t
 		color.a = 1.0 - t
-	draw_set_transform(Vector2(0.0, size.y * 0.5 + drop), tilt, Vector2(scale, scale))
-	_draw_links(color)
+	var digits := str(shown)
 	var x := LINK * 3.4
+	var content_w := x + UiDraw.width(TIMES, UiTokens.LABEL) + 1.0 + UiDraw.width(digits, FONT, true)
+	var plate_h := BOX.y + (10.0 if _tier >= 1 else 4.0)
+	var plate := Rect2(Vector2(-12.0, -plate_h * 0.5), Vector2(content_w + 26.0, plate_h))
+	var xform := Transform2D(tilt, Vector2(scale, scale), 0.0, Vector2(0.0, size.y * 0.5 + drop))
+	draw_set_transform_matrix(xform)
+	var accent := Color(color, 0.65) if _tier >= 2 else Color(0.0, 0.0, 0.0, 0.0)
+	UiDraw.hand_plate(self, plate, UiTokens.Hand.FLEET, color.a, accent, xform)
+	_draw_links(color)
 	x += UiDraw.text(self, x, 0.0, TIMES, UiTokens.LABEL, color)
-	UiDraw.text(self, x + 1.0, 0.0, str(shown), FONT, color, true)
+	UiDraw.text(self, x + 1.0, 0.0, digits, FONT, color, true)
 	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _draw_links(color: Color) -> void:
 	var outline := Color(UiDraw.OUTLINE, UiDraw.OUTLINE.a * color.a)
+	var sheen := Color(color.lightened(0.35), color.a * 0.75)
 	for at in [Vector2(LINK, 0.0), Vector2(LINK * 2.2, 0.0)]:
-		draw_arc(at, LINK * 0.8, 0.0, TAU, 24, outline, LINK_W + 2.0)
+		draw_arc(at, LINK * 0.8, 0.0, TAU, 24, outline, LINK_W + 2.6, true)
 	for at in [Vector2(LINK, 0.0), Vector2(LINK * 2.2, 0.0)]:
-		draw_arc(at, LINK * 0.8, 0.0, TAU, 24, color, LINK_W)
+		draw_arc(at, LINK * 0.8, 0.0, TAU, 24, color, LINK_W, true)
+		draw_arc(at, LINK * 0.8, PI * 1.1, PI * 1.65, 10, sheen, 1.2, true)
 	if _tier >= 1:
-		var accent := Color(Palette.LEDGER_CREAM, color.a * 0.9)
+		var accent := Color(Palette.LEDGER_CREAM, color.a * 0.95)
+		var rim := Color(UiTokens.hand_edge(UiTokens.Hand.FLEET), color.a * 0.9)
 		for i in _tier:
-			var pip_at := Vector2(LINK * 0.7 + float(i) * 6.5, LINK * 1.45)
-			draw_circle(pip_at, 3.0, outline)
-			draw_circle(pip_at, 1.9, accent)
+			var pip_at := Vector2(LINK * 0.7 + float(i) * 7.5, LINK * 1.48)
+			draw_circle(pip_at, 3.6, outline)
+			draw_circle(pip_at, 2.6, rim)
+			draw_circle(pip_at, 1.6, accent)

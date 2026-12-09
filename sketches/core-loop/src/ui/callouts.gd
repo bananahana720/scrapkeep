@@ -4,6 +4,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const KeycapView := preload("res://src/ui/keycap_view.gd")
+const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 
@@ -66,7 +67,7 @@ func _show(id: String) -> void:
 		remove_child(child)
 		child.queue_free()
 	var row: Dictionary = EventKinds.UI_ROWS[id]
-	var color: Color = row["color"]
+	var color := UiTokens.lift_contrast(row["color"] as Color, UiTokens.hand_fill(UiTokens.Hand.KEEPER), 4.5)
 	var parts: Dictionary = PARTS[id]
 	for icon in parts["before"]:
 		add_child(_part(icon, color))
@@ -88,8 +89,17 @@ func _show(id: String) -> void:
 	_tween.tween_property(self, "modulate:a", 1.0, FADE_IN)
 	_tween.tween_interval(SHOW_SECONDS - FADE_IN - FADE_OUT)
 	_tween.tween_property(self, "modulate:a", 0.0, FADE_OUT)
-	_tween.tween_callback(func(): showing = "")
+	_tween.tween_callback(func():
+		showing = ""
+		queue_redraw())
+	queue_redraw()
 	_chime(id)
+
+
+func _draw() -> void:
+	if showing == "" or size.x <= 4.0 or size.y <= 4.0:
+		return
+	UiDraw.hand_plate(self, Rect2(Vector2(-14.0, -8.0), size + Vector2(28.0, 16.0)), UiTokens.Hand.KEEPER)
 
 
 func _chime(id: String) -> void:
