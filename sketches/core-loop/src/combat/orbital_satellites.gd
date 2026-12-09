@@ -4,6 +4,8 @@ const Palette := preload("res://src/core/palette.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
+const Triggers := preload("res://src/build/triggers.gd")
+const ElementField := preload("res://src/build/element_field.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Grip := preload("res://src/movement/grip.gd")
 
@@ -85,6 +87,9 @@ var _tether_cd := {}
 
 var proc_counts := {}
 var last_proc := {}
+var _local_bus := Triggers.Bus.new()
+var _proc_rng := RandomNumberGenerator.new()
+var _slag_registered := false
 
 
 static func orbit_radius_for(tier: int, stacks := 1) -> float:
@@ -183,8 +188,10 @@ func setup(ctx_ref, combat_ref) -> void:
 	ctx = ctx_ref
 	combat = combat_ref
 	name = "OrbitalSatellites"
+	_proc_rng.seed = 20261128
 	_build_visuals()
 	_connect_events()
+	_ensure_slag_provider()
 
 
 func _build_visuals() -> void:
@@ -285,10 +292,85 @@ func reset_attempt() -> void:
 	_cooldowns.clear()
 	_enemy_cd.clear()
 	_tether_cd.clear()
+	_local_bus.clear()
+	_unregister_slag_provider()
 	if _satellite_mm != null:
 		_satellite_mm.visible_instance_count = 0
 	if _slag_mesh != null:
 		_slag_mesh.clear_surfaces()
+
+
+func _field():
+	var build = ctx.get("build") if ctx != null else null
+	return build.get("field") if build != null else null
+
+
+func _bus() -> Triggers.Bus:
+	var build = ctx.get("build") if ctx != null else null
+	var build_bus = build.get("bus") if build != null else null
+	if build_bus is Triggers.Bus:
+		return build_bus
+	return _local_bus
+
+
+func _slag_owner_key() -> String:
+	return "orbital_slag_%d" % get_instance_id()
+
+
+func _ensure_slag_provider() -> void:
+	if _slag_registered:
+		return
+	var field = _field()
+	if field != null and field.has_method("register_dynamic_material"):
+		field.register_dynamic_material("slag", _slag_owner_key(), Callable(self, "slag_material_at"))
+		_slag_registered = true
+
+
+func _unregister_slag_provider() -> void:
+	var field = _field()
+	if field != null and field.has_method("unregister_material"):
+		field.unregister_material("slag", _slag_owner_key())
+	_slag_registered = false
+
+
+func slag_material_at(point: Vector3) -> Dictionary:
+	for zone in slag_zones:
+		var at: Vector3 = zone["at"]
+		var r: float = float(zone["radius"])
+		if Vector2(point.x - at.x, point.z - at.z).length() <= r and absf(point.y - at.y) <= ElementField.REACH:
+			return {"material": "slag", "surface_y": at.y}
+	return {}
+
+
+func _run_bus_proc(part_id: String, trigger_kind: int, at: Vector3, enemy: Node3D, damage: float, body: Callable) -> bool:
+	var b := _bus()
+	if b.in_pass:
+		if not b.try_guard(part_id, trigger_kind):
+			return false
+		body.call(Triggers.proc_decay(b.active_depth()))
+		return true
+	var ran := [false]
+	var c := Triggers.Commitment.new(trigger_kind, "orbital:" + part_id, Triggers.DISCRETE_PROC, at, enemy, damage, 0, part_id)
+	b.post(c)
+	var resolver := func(comm: Triggers.Commitment, draw: float) -> void:
+		if comm == c:
+			ran[0] = true
+			body.call(comm.base_proc)
+			return
+		var build = ctx.get("build") if ctx != null else null
+		if build != null and build.has_method("resolve_commitment"):
+			build.resolve_commitment(comm, draw)
+	b.run(resolver, _proc_rng)
+	return ran[0]
+
+
+func resolve_bus_commitment(c: Triggers.Commitment, _draw: float) -> void:
+	if not _in_play():
+		return
+	if c.kind == Triggers.Kind.ON_LAND:
+		_release_storm_capacitor(c.at, c.source)
+	elif c.kind == Triggers.Kind.ON_KILL and _has_part("slag_furnace"):
+		_spawn_slag_zone(c.at)
 
 
 func clear_telemetry() -> void:
@@ -565,15 +647,21 @@ func _step_orbitals(delta: float, enemies: Array) -> void:
 				continue
 			_satellite_hit_cd[eid] = _clock + ORBIT_HIT_COOLDOWN
 			var tangent := Vector3(-sin(a), 0.0, cos(a))
-			_deal_proc(e, dmg, tangent, ORBIT_KNOCK)
-			_note_proc("orbital_flywheel", {"tier": tier, "count": count, "radius": radius, "damage": dmg})
-			if furnace:
-				if combat.has_method("apply_heat"):
-					combat.apply_heat(e, pos)
-				_fx_ring(pos, 1.8, Palette.COPPER)
-				_note_proc("orbital_furnace", {"damage": dmg, "tier": tier})
-			if gyro:
-				_trigger_gyro_foundry(pos, e, enemies)
+			_run_bus_proc("orbital_flywheel", Triggers.Kind.ON_HIT, pos, e, dmg, func(proc_scale: float) -> void:
+				var scaled_dmg := dmg * proc_scale
+				_deal_proc(e, scaled_dmg, tangent, ORBIT_KNOCK)
+				_note_proc("orbital_flywheel", {"tier": tier, "count": count, "radius": radius, "damage": scaled_dmg})
+				if furnace:
+					if combat != null and combat.has_method("apply_heat"):
+						combat.apply_heat(e, pos)
+					var field = _field()
+					if field != null and field.has_method("touch"):
+						field.touch(e, "heat")
+					_fx_ring(pos, 1.8, Palette.COPPER)
+					_note_proc("orbital_furnace", {"damage": scaled_dmg, "tier": tier})
+				if gyro:
+					_trigger_gyro_foundry(pos, e, enemies)
+			)
 
 
 func _trigger_gyro_foundry(at: Vector3, primary: Node3D, enemies: Array) -> void:
@@ -593,25 +681,31 @@ func _trigger_gyro_foundry(at: Vector3, primary: Node3D, enemies: Array) -> void
 
 
 func _spawn_slag_zone(at: Vector3) -> void:
-	var fx = _effects()
-	var furnace := has_w50_cross_synergy("orbital_furnace")
-	var furnace_row := Synergies.cross_system_row_read("orbital_furnace") if furnace else {}
-	var extra := float(furnace_row.get("slag_radius_bonus", ORBITAL_FURNACE_SLAG_BONUS)) if furnace else 0.0
-	var radius := float(fx.slag_radius(extra)) if fx != null and fx.has_method("slag_radius") else (3.5 + extra)
-	if radius <= 0.0:
-		radius = 3.5 + extra
-	if slag_zones.size() >= MAX_SLAG_ZONES:
-		slag_zones.pop_front()
-	slag_zones.append({
-		"at": Vector3(at.x, at.y + 0.08, at.z),
-		"radius": radius,
-		"left": SLAG_DURATION_S,
-		"tick": 0.0,
-		"tag": "heat",
-	})
-	_fx_ring(at, radius, Palette.COPPER)
-	_note_proc("slag_furnace", {"at": at, "radius": radius, "furnace": furnace})
-	_redraw_slag_zones()
+	_run_bus_proc("slag_furnace", Triggers.Kind.ON_KILL, at, null, SLAG_TICK_DAMAGE, func(_proc_scale: float) -> void:
+		var fx = _effects()
+		var furnace := has_w50_cross_synergy("orbital_furnace")
+		var furnace_row := Synergies.cross_system_row_read("orbital_furnace") if furnace else {}
+		var extra := float(furnace_row.get("slag_radius_bonus", ORBITAL_FURNACE_SLAG_BONUS)) if furnace else 0.0
+		var radius := float(fx.slag_radius(extra)) if fx != null and fx.has_method("slag_radius") else (3.5 + extra)
+		if radius <= 0.0:
+			radius = 3.5 + extra
+		if slag_zones.size() >= MAX_SLAG_ZONES:
+			slag_zones.pop_front()
+		slag_zones.append({
+			"at": Vector3(at.x, at.y + 0.08, at.z),
+			"radius": radius,
+			"left": SLAG_DURATION_S,
+			"tick": 0.0,
+			"tag": "heat",
+		})
+		_ensure_slag_provider()
+		var field = _field()
+		if field != null and field.has_method("apply"):
+			field.apply("heat", at, "slag_furnace")
+		_fx_ring(at, radius, Palette.COPPER)
+		_note_proc("slag_furnace", {"at": at, "radius": radius, "furnace": furnace})
+		_redraw_slag_zones()
+	)
 
 
 func _step_slag_zones(delta: float, enemies: Array) -> void:
@@ -636,6 +730,9 @@ func _step_slag_zones(delta: float, enemies: Array) -> void:
 					_deal_proc(e, tick_dmg, flat, 1.5)
 					if combat != null and combat.has_method("apply_heat"):
 						combat.apply_heat(e, e.global_position)
+					var field = _field()
+					if field != null and field.has_method("touch"):
+						field.touch(e, "heat")
 		kept.append(zone)
 	var before_n := slag_zones.size()
 	slag_zones = kept
@@ -1087,20 +1184,28 @@ func _on_slammed(at: Vector3, strength: float, _flatness: float) -> void:
 func _release_storm_capacitor(at: Vector3, trigger_kind: String) -> void:
 	if storm_charges <= 0 or not _has_part("storm_capacitor"):
 		return
-	var spent := storm_charges
-	storm_charges = 0
-	var fx = _effects()
-	var mult := float(fx.storm_static_mult()) if fx != null and fx.has_method("storm_static_mult") else 1.25
-	var dmg := STORM_BASE_DAMAGE * float(spent) * mult * _weapon_damage_scale()
-	_fx_shockwave(at, STORM_DISCHARGE_RADIUS, Palette.ARC)
-	var hits := 0
-	for enemy in _live_enemies():
-		var e := enemy as Node3D
-		if e.global_position.distance_to(at) <= STORM_DISCHARGE_RADIUS:
-			_fx_arc(at + Vector3.UP * 0.6, e.global_position + Vector3.UP * 0.6, Palette.ARC)
-			_deal_proc(e, dmg, e.global_position - at, 5.5)
-			hits += 1
-	_note_proc("storm_capacitor", {"trigger": trigger_kind, "charges": spent, "hits": hits, "damage": dmg})
+	var trig_kind := Triggers.Kind.ON_SMASH if trigger_kind == "slam" else Triggers.Kind.ON_LAND
+	_run_bus_proc("storm_capacitor", trig_kind, at, null, STORM_BASE_DAMAGE * float(storm_charges), func(proc_scale: float) -> void:
+		var spent := storm_charges
+		storm_charges = 0
+		var fx = _effects()
+		var mult := float(fx.storm_static_mult()) if fx != null and fx.has_method("storm_static_mult") else 1.25
+		var dmg := STORM_BASE_DAMAGE * float(spent) * mult * _weapon_damage_scale() * proc_scale
+		_fx_shockwave(at, STORM_DISCHARGE_RADIUS, Palette.ARC)
+		var field = _field()
+		if field != null and field.has_method("apply"):
+			field.apply("arc", at, "storm_capacitor")
+		var hits := 0
+		for enemy in _live_enemies():
+			var e := enemy as Node3D
+			if e.global_position.distance_to(at) <= STORM_DISCHARGE_RADIUS:
+				_fx_arc(at + Vector3.UP * 0.6, e.global_position + Vector3.UP * 0.6, Palette.ARC)
+				_deal_proc(e, dmg, e.global_position - at, 5.5)
+				if field != null and field.has_method("touch"):
+					field.touch(e, "arc")
+				hits += 1
+		_note_proc("storm_capacitor", {"trigger": trigger_kind, "charges": spent, "hits": hits, "damage": dmg})
+	)
 
 
 func _on_player_hit(amount: float, _source: String) -> void:

@@ -10,16 +10,54 @@ var wind := Vector2(1.0, 0.0)
 var active_seconds := 16.0
 var elapsed := 0.0
 var live := false
+var _field = null
+var _registered := false
+
+
+static func reset_for_tests() -> void:
+	pass
 
 
 func _init(direction: Vector2) -> void:
 	wind = direction.normalized()
 
 
+func bind_field(field) -> void:
+	if _field == field and _registered:
+		return
+	unbind_field()
+	_field = field
+	if _field != null and _field.has_method("register_dynamic_material"):
+		_field.register_dynamic_material("wind", "dust_squall_%d" % get_instance_id(), Callable(self, "material_at"))
+		_registered = true
+
+
+func unbind_field() -> void:
+	if _field != null and _registered and _field.has_method("unregister_material"):
+		_field.unregister_material("wind", "dust_squall_%d" % get_instance_id())
+	_registered = false
+	_field = null
+
+
+func material_at(point: Vector3) -> Dictionary:
+	if not live or intensity() <= 0.05:
+		return {}
+	return {"material": "wind", "surface_y": point.y, "wind": wind, "intensity": intensity()}
+
+
 func begin(seconds: float) -> void:
 	active_seconds = seconds
 	elapsed = 0.0
 	live = true
+
+
+func step_field(delta: float, _at: Vector3 = Vector3.ZERO, field = null) -> bool:
+	if field != null and field != _field:
+		bind_field(field)
+	var ended := step(delta)
+	if ended:
+		unbind_field()
+	return ended
 
 
 func step(delta: float) -> bool:

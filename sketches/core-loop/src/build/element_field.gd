@@ -41,6 +41,8 @@ var ctx
 var shatter_scale := 1.0
 
 var _providers := {}
+var _dynamic_providers := {}
+var _status_sources := {}
 var _slabs: Array[Dictionary] = []
 var _zones: Array[Dictionary] = []
 var _steam_clouds: Array[Dictionary] = []
@@ -76,6 +78,10 @@ static func reset_for_tests() -> void:
 	_rime_base_mat = null
 	_arc_zone_mat = null
 	_steam_vent_mat = null
+
+
+static func _reset() -> void:
+	reset_for_tests()
 
 
 static func warm_views() -> Array[Node3D]:
@@ -283,11 +289,44 @@ func register_material(material_id: String, provider: Callable) -> void:
 	_providers[material_id] = list
 
 
+func register_dynamic_material(material_id: String, owner_key: String, provider: Callable) -> void:
+	if material_id == "" or owner_key == "" or not provider.is_valid():
+		return
+	var owners: Dictionary = _dynamic_providers.get(material_id, {})
+	owners[owner_key] = provider
+	_dynamic_providers[material_id] = owners
+
+
+func unregister_material(material_id: String, owner_key: String) -> void:
+	if not _dynamic_providers.has(material_id):
+		return
+	var owners: Dictionary = _dynamic_providers[material_id]
+	owners.erase(owner_key)
+	if owners.is_empty():
+		_dynamic_providers.erase(material_id)
+
+
+func clear_dynamic_materials() -> void:
+	_dynamic_providers.clear()
+
+
+func register_status_source(source_id: String, reader: Callable) -> void:
+	if source_id != "" and reader.is_valid():
+		_status_sources[source_id] = reader
+
+
+func unregister_status_source(source_id: String) -> void:
+	_status_sources.erase(source_id)
+
+
 func clear_providers() -> void:
 	_providers.clear()
+	_dynamic_providers.clear()
+	_status_sources.clear()
 
 
 func clear() -> void:
+	clear_dynamic_materials()
 	for slab in _slabs:
 		if is_instance_valid(slab["body"]):
 			slab["body"].queue_free()
@@ -340,13 +379,28 @@ func material_at(point: Vector3, reach := REACH) -> Dictionary:
 		if Vector2(point.x - at.x, point.z - at.z).length() <= slab["radius"] \
 				and point.y <= slab["top"] + reach and point.y >= slab["top"] - slab["thickness"] - 1.0:
 			return {"material": "ice", "surface_y": slab["top"], "slab": slab}
-	for material_id in _providers:
+	var dyn_mats: Array = _dynamic_providers.keys()
+	dyn_mats.sort()
+	for material_id in dyn_mats:
+		var owners: Dictionary = _dynamic_providers[material_id]
+		var owner_keys: Array = owners.keys()
+		owner_keys.sort()
+		for owner_key in owner_keys:
+			var provider: Callable = owners[owner_key]
+			if not provider.is_valid():
+				continue
+			var hit: Dictionary = provider.call(point)
+			if hit.has("surface_y") and point.y <= float(hit["surface_y"]) + reach:
+				return {"material": String(hit.get("material", material_id)), "surface_y": float(hit["surface_y"])}
+	var prov_mats: Array = _providers.keys()
+	prov_mats.sort()
+	for material_id in prov_mats:
 		for provider in _providers[material_id]:
 			if not (provider as Callable).is_valid():
 				continue
 			var hit: Dictionary = provider.call(point)
 			if hit.has("surface_y") and point.y <= float(hit["surface_y"]) + reach:
-				return {"material": material_id, "surface_y": float(hit["surface_y"])}
+				return {"material": String(hit.get("material", material_id)), "surface_y": float(hit["surface_y"])}
 	if ctx != null and ctx.terrain != null and ctx.terrain.has_method("material_at"):
 		var found: Dictionary = ctx.terrain.material_at(point)
 		if found.has("material") and found.has("surface_y") and point.y <= float(found["surface_y"]) + reach:
@@ -427,6 +481,20 @@ func _resolve(element_id: String, at: Vector3, source: String) -> Dictionary:
 			_steam_cloud(row, result)
 		"flash_melt":
 			_flash_melt(row, result)
+		"slag_arc_chain":
+			_slag_arc_chain(row, result)
+		"quench_slag":
+			_quench_slag(row, result)
+		"slag_splash", "slag_flare":
+			_slag_aoe(row, result, "heat")
+		"fire_whirl":
+			_wind_aoe(row, result, "heat", HEAT.lerp(STEAM, 0.35))
+		"storm_gust":
+			_wind_aoe(row, result, "arc", Palette.ARC)
+		"chill_gale":
+			_wind_aoe(row, result, "frost", FROST)
+		"dust_burst":
+			_wind_aoe(row, result, "kinetic", Palette.SAND)
 	resolved.emit(result)
 	return result
 
@@ -638,6 +706,106 @@ func _flash_melt(row: Dictionary, result: Dictionary) -> void:
 				if _evolution_strike(enemy, damage, "item_proc"):
 					struck += 1
 	result["melted"] = melted.size()
+	result["radius"] = radius
+	result["struck"] = struck
+	result["source"] = "item_proc"
+
+
+func _slag_arc_chain(row: Dictionary, result: Dictionary) -> void:
+	var at: Vector3 = result["at"]
+	var radius: float = float(row.get("radius", 7.5))
+	var damage: float = float(row.get("damage", 22.0))
+	var hops: int = int(row.get("chain_hops", 3))
+	flash_ring(at + Vector3.UP * 0.15, radius, Palette.ARC.lerp(HEAT, 0.35))
+	var struck := 0
+	if is_inside_tree():
+		var targets: Array[Node3D] = []
+		for enemy in get_tree().get_nodes_in_group("enemy"):
+			var node := enemy as Node3D
+			if not is_instance_valid(node) or (node.has_method("is_dead") and node.is_dead()):
+				continue
+			var p: Vector3 = node.global_position
+			if Vector2(p.x - at.x, p.z - at.z).length() <= radius and absf(p.y - at.y) <= REACH + 2.5:
+				targets.append(node)
+		targets.sort_custom(func(a: Node3D, b: Node3D) -> bool:
+			return a.global_position.distance_squared_to(at) < b.global_position.distance_squared_to(at))
+		var prev := at + Vector3.UP * 0.5
+		for i in mini(hops, targets.size()):
+			var node := targets[i]
+			if _evolution_strike(node, damage * pow(0.85, float(i)), "item_proc"):
+				struck += 1
+			zap_line(prev, node.global_position + Vector3.UP * 0.5)
+			touch(node, "arc")
+			prev = node.global_position + Vector3.UP * 0.5
+	result["radius"] = radius
+	result["struck"] = struck
+	result["source"] = "item_proc"
+
+
+func _quench_slag(row: Dictionary, result: Dictionary) -> void:
+	var at: Vector3 = result["at"]
+	var radius: float = float(row.get("radius", 5.5))
+	var damage: float = float(row.get("damage", 18.0))
+	if row.has("surface") and Elements.SURFACES.has(row["surface"]):
+		_create_surface(Elements.SURFACES[row["surface"]], result)
+	flash_ring(at + Vector3.UP * 0.15, radius, ICE)
+	puff(at + Vector3.UP * 0.25)
+	var struck := 0
+	if is_inside_tree():
+		for enemy in get_tree().get_nodes_in_group("enemy"):
+			var node := enemy as Node3D
+			if not is_instance_valid(node) or (node.has_method("is_dead") and node.is_dead()):
+				continue
+			var p: Vector3 = node.global_position
+			if Vector2(p.x - at.x, p.z - at.z).length() <= radius and absf(p.y - at.y) <= REACH + 2.5:
+				if _evolution_strike(node, damage, "item_proc"):
+					struck += 1
+				touch(node, "frost")
+	result["radius"] = radius
+	result["struck"] = struck
+	result["source"] = "item_proc"
+
+
+func _slag_aoe(row: Dictionary, result: Dictionary, touch_elem: String) -> void:
+	var at: Vector3 = result["at"]
+	var radius: float = float(row.get("radius", 6.0))
+	var damage: float = float(row.get("damage", 20.0))
+	flash_ring(at + Vector3.UP * 0.15, radius, HEAT)
+	var struck := 0
+	if is_inside_tree():
+		for enemy in get_tree().get_nodes_in_group("enemy"):
+			var node := enemy as Node3D
+			if not is_instance_valid(node) or (node.has_method("is_dead") and node.is_dead()):
+				continue
+			var p: Vector3 = node.global_position
+			if Vector2(p.x - at.x, p.z - at.z).length() <= radius and absf(p.y - at.y) <= REACH + 2.5:
+				if _evolution_strike(node, damage, "item_proc"):
+					struck += 1
+				touch(node, touch_elem)
+	result["radius"] = radius
+	result["struck"] = struck
+	result["source"] = "item_proc"
+
+
+func _wind_aoe(row: Dictionary, result: Dictionary, touch_elem: String, tint: Color) -> void:
+	var at: Vector3 = result["at"]
+	var radius: float = float(row.get("radius", 7.0))
+	var damage: float = float(row.get("damage", 16.0))
+	flash_ring(at + Vector3.UP * 0.25, radius, tint)
+	puff(at + Vector3.UP * 0.4)
+	var struck := 0
+	if is_inside_tree():
+		for enemy in get_tree().get_nodes_in_group("enemy"):
+			var node := enemy as Node3D
+			if not is_instance_valid(node) or (node.has_method("is_dead") and node.is_dead()):
+				continue
+			var p: Vector3 = node.global_position
+			if Vector2(p.x - at.x, p.z - at.z).length() <= radius and absf(p.y - at.y) <= REACH + 4.0:
+				if _evolution_strike(node, damage, "item_proc"):
+					struck += 1
+				if touch_elem == "arc":
+					zap_line(at + Vector3.UP * 0.6, p + Vector3.UP * 0.6)
+				touch(node, touch_elem)
 	result["radius"] = radius
 	result["struck"] = struck
 	result["source"] = "item_proc"
@@ -871,7 +1039,10 @@ func puff(at: Vector3) -> void:
 	node.mesh = _puff_mesh
 	node.material_override = _puff_material
 	add_child(node)
-	node.global_position = at
+	if is_inside_tree():
+		node.global_position = at
+	else:
+		node.position = at
 	_puffs.append({"node": node, "left": PUFF_SECONDS, "grow": 1.0})
 
 
@@ -901,13 +1072,82 @@ func flash_ring(at: Vector3, radius: float, color: Color) -> void:
 	node.mesh = _flash_ring_mesh()
 	node.material_override = _unshaded_material(Color(color, FlashGuard.info(color.a)))
 	add_child(node)
-	node.global_position = at
+	if is_inside_tree():
+		node.global_position = at
+	else:
+		node.position = at
 	_puffs.append({"node": node, "left": PUFF_SECONDS, "grow": radius})
 
 
 func status_of(enemy: Node3D) -> String:
+	if not is_instance_valid(enemy):
+		return ""
 	var status: Dictionary = _statuses.get(enemy.get_instance_id(), {})
 	return String(status.get("element", "")) if float(status.get("until", -INF)) > _clock else ""
+
+
+func enemy_statuses(enemy: Node3D, combat_ref = null) -> Dictionary:
+	var out := query_enemy_statuses(enemy, combat_ref, self)
+	var source_keys: Array = _status_sources.keys()
+	source_keys.sort()
+	for source_id in source_keys:
+		var reader: Callable = _status_sources[source_id]
+		if not reader.is_valid():
+			continue
+		var extra: Variant = reader.call(enemy)
+		if extra is Dictionary:
+			for key in extra:
+				if bool(extra[key]):
+					out[String(key)] = true
+	return out
+
+
+static func query_enemy_statuses(enemy: Node3D, combat_ref = null, field_ref = null) -> Dictionary:
+	var out := {}
+	if not is_instance_valid(enemy):
+		return out
+	if enemy.has_method("wet") and bool(enemy.wet()):
+		out["frost"] = true
+	var stun = enemy.get("stun_left")
+	if stun != null and float(stun) > 0.0:
+		out["stagger"] = true
+	if enemy.has_method("staggered") and bool(enemy.staggered()):
+		out["stagger"] = true
+	if enemy.has_method("is_line_held") and bool(enemy.is_line_held()):
+		out["stagger"] = true
+	var arc_mark := enemy.get_node_or_null("ArcMark")
+	if arc_mark != null and not arc_mark.is_queued_for_deletion():
+		out["arc"] = true
+	if field_ref != null:
+		if field_ref.has_method("status_of"):
+			var elem := String(field_ref.status_of(enemy))
+			if elem == "frost":
+				out["frost"] = true
+			elif elem == "arc":
+				out["arc"] = true
+			elif elem == "heat":
+				out["slag"] = true
+			elif elem == "kinetic":
+				out["stagger"] = true
+		if field_ref.has_method("is_held") and bool(field_ref.is_held(enemy)):
+			out["stagger"] = true
+	if combat_ref != null:
+		if combat_ref.has_method("heated") and bool(combat_ref.heated(enemy)):
+			out["slag"] = true
+		var consumables = combat_ref.get("consumables")
+		if consumables != null and consumables.has_method("memo_exposed") and bool(consumables.memo_exposed(enemy)):
+			out["slag"] = true
+		if combat_ref.has_method("primed") and bool(combat_ref.primed(enemy)):
+			out["arc"] = true
+		if combat_ref.has_method("prow_staggered") and bool(combat_ref.prow_staggered(enemy)):
+			out["stagger"] = true
+	if enemy.has_meta("diegetic_status_override"):
+		var extra = enemy.get_meta("diegetic_status_override")
+		if extra is Dictionary:
+			for key in extra:
+				if bool(extra[key]):
+					out[String(key)] = true
+	return out
 
 
 func is_held(enemy: Node3D) -> bool:
@@ -924,6 +1164,8 @@ func _on_enemy_struck(enemy: Node3D, kind: String, _force: float) -> void:
 
 
 func _touch_near(element_id: String, at: Vector3, radius: float) -> void:
+	if not is_inside_tree():
+		return
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		var p: Vector3 = (enemy as Node3D).global_position
 		if Vector2(p.x - at.x, p.z - at.z).length() <= radius and absf(p.y - at.y) <= radius + 1.5:

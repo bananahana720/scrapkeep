@@ -114,7 +114,7 @@ var _next_modifiers := {}
 var _offered := {}
 var loot_rng := RandomNumberGenerator.new()
 const LOOT_SEED := 20260927
-var _own_strikes := 0
+var _active_proc_part := ""
 var _last_strike_kind := ""
 var _last_smash_frame := -1
 var _speed_tier := 0
@@ -184,6 +184,8 @@ func setup(ctx_ref) -> void:
 	field.name = "ElementField"
 	ctx.root.add_child(field)
 	field.setup(ctx)
+	if ctx.terrain != null and ctx.terrain.has_method("register_with_field"):
+		ctx.terrain.register_with_field(field)
 	field.resolved.connect(_on_element_resolved)
 	field.fused.connect(_on_fused)
 	field.extended_fused.connect(_on_fused)
@@ -359,15 +361,17 @@ func enemies_near(at: Vector3, radius: float, count: int) -> Array[Node3D]:
 	return _enemies_near(at, radius, count)
 
 
-func item_hit(enemy: Node3D, damage: float, element := "") -> void:
+func item_hit(enemy: Node3D, damage: float, element := "", source_part := "") -> void:
 	if not is_instance_valid(enemy) or damage <= 0.0:
 		return
-	_own_strikes += 1
+	var prev_part := _active_proc_part
+	if source_part != "":
+		_active_proc_part = source_part
 	var at := enemy.global_position
 	_strike(enemy, SYNERGY_KIND, damage * sheet.mod("weapon_damage"))
 	if element != "":
 		field.apply(element, at, "item")
-	_own_strikes -= 1
+	_active_proc_part = prev_part
 
 
 func item_procs() -> Dictionary:
@@ -390,7 +394,10 @@ func maker_fires_twice() -> bool:
 
 func trigger_stats() -> Dictionary:
 	return {"passes": bus.passes, "fired": bus.fired.duplicate(), "refused": bus.refused,
-		"max_same_kind": bus.max_same_kind, "leaked": bus.leaked()}
+		"max_same_kind": bus.max_same_kind, "leaked": bus.leaked(),
+		"depth_capped": bus.depth_capped, "budget_capped": bus.budget_capped,
+		"duplicate_refused": bus.duplicate_refused, "max_depth_seen": bus.max_depth_seen,
+		"last_pass_events": bus.last_pass_events}
 
 
 func has_perk(perk: String) -> bool:
@@ -429,10 +436,11 @@ func _refresh_seams() -> void:
 	}
 
 
-func _post(kind: int, source: String, proc: float, at: Vector3, enemy: Node3D = null, amount := 0.0) -> void:
+func _post(kind: int, source: String, proc: float, at: Vector3, enemy: Node3D = null, amount := 0.0,
+		origin_part := "", extra_context: Dictionary = {}) -> void:
 	if proc <= 0.0 or not ctx.flow.in_play():
 		return
-	bus.post(Triggers.Commitment.new(kind, source, proc, at, enemy, amount))
+	bus.post(Triggers.Commitment.new(kind, source, proc, at, enemy, amount, 0, origin_part, extra_context))
 
 
 func _connect_triggers() -> void:
@@ -462,6 +470,8 @@ func _connect_triggers() -> void:
 		_post(Triggers.Kind.ON_LAND, "land", Triggers.DISCRETE_PROC, ctx.player.ball_position(), null, impact))
 	events.player_hit.connect(func(amount: float, source: String):
 		_post(Triggers.Kind.ON_DAMAGE_TAKEN, source, Triggers.DISCRETE_PROC, ctx.player.ball_position(), null, amount))
+	if events.has_signal("grapple_released"):
+		events.grapple_released.connect(_on_grapple_released_trigger)
 	if events.has_signal("enemy_pinned"):
 		events.enemy_pinned.connect(func(victim: Node3D, damage: float):
 			effects.note_pin(victim, damage)
@@ -471,11 +481,18 @@ func _connect_triggers() -> void:
 
 
 func _on_struck_trigger(enemy: Node3D, kind: String, force: float) -> void:
-	if _own_strikes > 0:
-		return
 	_last_strike_kind = kind
 	var at: Vector3 = enemy.global_position if is_instance_valid(enemy) else ctx.player.ball_position()
-	_post(Triggers.Kind.ON_HIT, kind, Triggers.strike_proc(kind), at, enemy, force)
+	_post(Triggers.Kind.ON_HIT, kind, Triggers.strike_proc(kind), at, enemy, force, _active_proc_part)
+
+
+func _on_grapple_released_trigger() -> void:
+	var at: Vector3 = ctx.player.ball_position()
+	_post(Triggers.Kind.ON_GRAPPLE_RELEASE, "grapple", Triggers.DISCRETE_PROC, at)
+	for element in sheet.elements_for("grapple"):
+		field.apply(element, at, "grapple")
+	for element in sheet.elements_for("line"):
+		field.apply(element, at, "grapple")
 
 
 func _on_smash_trigger() -> void:
@@ -493,13 +510,49 @@ static func _argc(events: Object, signal_name: String) -> int:
 	return 0
 
 
+func resolve_commitment(c: Triggers.Commitment, draw: float) -> void:
+	var entries: Array = effects.by_kind.get(c.kind, [])
+	if entries.is_empty():
+		effects.resolve(c, draw)
+		return
+	var eligible: Array = []
+	for entry in entries:
+		var part_id := String(entry["id"])
+		if bus.can_fire(part_id, c.kind):
+			eligible.append(entry)
+	if eligible.is_empty():
+		if c.kind == Triggers.Kind.ON_DAMAGE_TAKEN or (c.kind == Triggers.Kind.ON_HIT and c.base_proc > 0.0):
+			effects.by_kind[c.kind] = []
+			effects.resolve(c, draw)
+			effects.by_kind[c.kind] = entries
+		return
+	if c.kind == Triggers.Kind.ON_DAMAGE_TAKEN:
+		for entry in eligible:
+			bus.mark_fired(String(entry["id"]), c.kind)
+		effects.by_kind[c.kind] = eligible
+		effects.resolve(c, draw)
+		effects.by_kind[c.kind] = entries
+		return
+	for entry in eligible:
+		var part_id := String(entry["id"])
+		if not bus.can_fire(part_id, c.kind):
+			continue
+		bus.mark_fired(part_id, c.kind)
+		var prev_part := _active_proc_part
+		_active_proc_part = part_id
+		effects.by_kind[c.kind] = [entry]
+		effects.resolve(c, draw)
+		_active_proc_part = prev_part
+	effects.by_kind[c.kind] = entries
+
+
 func _step_loot(delta: float) -> void:
 	var tier: int = ctx.player.speed_tier()
 	if tier > _speed_tier:
 		_post(Triggers.Kind.ON_SPEED_TIER_UP, "speed", Triggers.DISCRETE_PROC, ctx.player.ball_position(), null, tier)
 	_speed_tier = tier
 	effects.tick(delta, bus)
-	bus.run(effects.resolve, loot_rng)
+	bus.run(resolve_commitment, loot_rng)
 
 
 func recompute() -> void:
@@ -705,7 +758,7 @@ func tread_fitted() -> bool:
 
 
 func _on_tread_struck(enemy: Node3D, kind: String, force: float) -> void:
-	if _own_strikes > 0 or not tread_fitted() or not is_instance_valid(enemy):
+	if kind == SYNERGY_KIND or not tread_fitted() or not is_instance_valid(enemy):
 		return
 	var frame := Engine.get_physics_frames()
 	if frame != _tread_frame or kind != _tread_kind:
@@ -724,11 +777,12 @@ func _step_tread(delta: float) -> void:
 	_tread_recovery = maxf(0.0, _tread_recovery - delta)
 	var hits := _tread_hits
 	_tread_hits = []
-	_own_strikes += 1
+	var prev_part := _active_proc_part
+	_active_proc_part = "spark_tread"
 	for hit in hits:
 		if is_instance_valid(hit["enemy"]):
 			_strike(hit["enemy"], SYNERGY_KIND, hit["damage"])
-	_own_strikes -= 1
+	_active_proc_part = prev_part
 
 
 func _apply_shell() -> void:
@@ -801,12 +855,19 @@ func _on_element_resolved(result: Dictionary) -> void:
 	var row := Elements.all_rows().get(key, {}) as Dictionary
 	if row.has("found"):
 		_note_found("element:" + key, row["found"])
+	var react_part := "element:" + key if key != "" else ""
+	_post(Triggers.Kind.ON_ELEMENT_REACT, String(result.get("behaviour", "react")), Triggers.DISCRETE_PROC,
+		result.get("at", Vector3.ZERO), null, float(result.get("struck", 0)), react_part, result)
 
 
 func _on_fused(result: Dictionary) -> void:
 	var row: Dictionary = Elements.all_fusions().get(String(result["key"]), {})
 	if not row.is_empty():
 		_note_found("fusion:" + String(result["key"]), Elements.card_text(row))
+	var fusion_key := String(result.get("key", ""))
+	_post(Triggers.Kind.ON_FUSION, String(result.get("behaviour", "fusion")), Triggers.DISCRETE_PROC,
+		result.get("at", Vector3.ZERO), null, float(result.get("damage", 0.0)),
+		"fusion:" + fusion_key if fusion_key != "" else "", result)
 
 
 func _class_id() -> String:
@@ -918,6 +979,8 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 		shop.rewind_stage()
 	gates.close()
 	field.clear()
+	if ctx.terrain != null and ctx.terrain.has_method("register_with_field"):
+		ctx.terrain.register_with_field(field)
 	_trail = 0.0
 	_slams.clear()
 	_rams.clear()
@@ -1388,7 +1451,6 @@ func _physics_process(delta: float) -> void:
 	clock.paused = shop.clock_paused()
 	clock.cursed = ctx.run.cursed()
 	clock.advance(delta, ctx.run.run_time, ctx.flow.in_stage())
-	_own_strikes += 1
 	if ctx.flow.in_stage():
 		if _caches_pending:
 			_place_rib_caches()
@@ -1416,7 +1478,6 @@ func _physics_process(delta: float) -> void:
 	_step_synergies(ball, delta)
 	field.step(delta)
 	_step_loot(delta)
-	_own_strikes -= 1
 	for score in lanes.step(delta):
 		if ctx.codex != null:
 			ctx.codex.mark_discovered(score[0], score[1], PARTICIPANTS)

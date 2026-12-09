@@ -85,6 +85,16 @@ func _rules() -> void:
 	health.hit(500.0)
 	_t.check("health floors at zero", health.value == 0.0, "value %.1f" % health.value)
 
+	# C5: Pool.hit accepts optional element := "" for callers, dealing flat damage
+	# (elemental mechanics stay reaction/fusion-driven rather than bar multipliers).
+	for elem: String in ["", "heat", "arc", "frost", "kinetic"]:
+		var flat := DefenceBars.Pool.new("armor", 50.0)
+		flat.hit(10.0, elem)
+		_t.near("flat armor hit (%s)" % (elem if not elem.is_empty() else "none"), flat.value, 40.0)
+		var shield_flat := DefenceBars.Pool.new("shield", 50.0)
+		shield_flat.hit(10.0, elem)
+		_t.near("flat shield hit (%s)" % (elem if not elem.is_empty() else "none"), shield_flat.value, 40.0)
+
 	# One regen rule per class, and the class table names it.
 	var rules := {}
 	for id in DefenceBars.CLASS_IDS:

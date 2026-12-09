@@ -191,10 +191,12 @@ static func worker_builds() -> bool:
 
 
 static var threaded_in_bot_runs := false
+static var _registered_fields: Array = []
 
 
 static func reset_for_tests() -> void:
 	threaded_in_bot_runs = false
+	_registered_fields.clear()
 
 
 func _build_stage(i: int) -> void:
@@ -705,6 +707,26 @@ func material_at(point: Vector3) -> Dictionary:
 		if surface > ground:
 			return {"material": "water", "surface_y": surface}
 	return {"material": map().material_at(point.x, point.z), "surface_y": ground}
+
+
+func register_with_field(field) -> void:
+	if field == null or not field.has_method("register_dynamic_material"):
+		return
+	var owner := "terrain_%d" % get_instance_id()
+	field.register_dynamic_material("water", owner, Callable(self, "_water_material_at"))
+	_registered_fields.append(weakref(field))
+
+
+func unregister_field(field) -> void:
+	if field != null and field.has_method("unregister_material"):
+		field.unregister_material("water", "terrain_%d" % get_instance_id())
+
+
+func _water_material_at(point: Vector3) -> Dictionary:
+	var hit := material_at(point)
+	if String(hit.get("material", "")) == "water":
+		return hit
+	return {}
 
 
 func landmark_point(index: int) -> Vector3:

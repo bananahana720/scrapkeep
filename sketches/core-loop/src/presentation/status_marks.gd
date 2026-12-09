@@ -1,6 +1,7 @@
 extends Node
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const ElementField := preload("res://src/build/element_field.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const Density := preload("res://src/presentation/density.gd")
 
@@ -107,51 +108,12 @@ func sync_enemy(enemy: Node3D) -> Dictionary:
 
 
 func _read_statuses(enemy: Node3D) -> Dictionary:
-	var out := {}
-	if enemy.has_method("wet") and bool(enemy.wet()):
-		out["frost"] = true
-	var stun = enemy.get("stun_left")
-	if stun != null and float(stun) > 0.0:
-		out["stagger"] = true
-	if enemy.has_method("staggered") and bool(enemy.staggered()):
-		out["stagger"] = true
-	if enemy.has_method("is_line_held") and bool(enemy.is_line_held()):
-		out["stagger"] = true
-	var arc_mark := enemy.get_node_or_null("ArcMark")
-	if arc_mark != null and not arc_mark.is_queued_for_deletion():
-		out["arc"] = true
-	if ctx != null:
-		var build = ctx.get("build")
-		var field = build.get("field") if build != null else null
-		if field != null:
-			if field.has_method("status_of"):
-				var elem := String(field.status_of(enemy))
-				if elem == "frost":
-					out["frost"] = true
-				elif elem == "arc":
-					out["arc"] = true
-				elif elem == "heat":
-					out["slag"] = true
-			if field.has_method("is_held") and bool(field.is_held(enemy)):
-				out["stagger"] = true
-		var combat = ctx.get("combat")
-		if combat != null:
-			if combat.has_method("heated") and bool(combat.heated(enemy)):
-				out["slag"] = true
-			var consumables = combat.get("consumables")
-			if consumables != null and consumables.has_method("memo_exposed") and bool(consumables.memo_exposed(enemy)):
-				out["slag"] = true
-			if combat.has_method("primed") and bool(combat.primed(enemy)):
-				out["arc"] = true
-			if combat.has_method("prow_staggered") and bool(combat.prow_staggered(enemy)):
-				out["stagger"] = true
-	if enemy.has_meta("diegetic_status_override"):
-		var extra = enemy.get_meta("diegetic_status_override")
-		if extra is Dictionary:
-			for key in extra:
-				if bool(extra[key]):
-					out[String(key)] = true
-	return out
+	var build = ctx.get("build") if ctx != null else null
+	var field = build.get("field") if build != null else null
+	var combat = ctx.get("combat") if ctx != null else null
+	if field != null and field.has_method("enemy_statuses"):
+		return field.enemy_statuses(enemy, combat)
+	return ElementField.query_enemy_statuses(enemy, combat, field)
 
 
 func _on_spawned(enemy: Node3D, _kind: String) -> void:

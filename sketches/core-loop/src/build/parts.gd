@@ -10,6 +10,9 @@ const Relics := preload("res://src/build/relics.gd")
 const HotwireRules := preload("res://src/build/hotwire_rules.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Worlds := preload("res://src/core/worlds.gd")
+const EnvTags := preload("res://src/build/env_tags.gd")
+const PartResource := preload("res://src/build/part_resource.gd")
+const JuryRigSynergies := preload("res://src/build/jury_rig_synergies.gd")
 
 
 const BURDEN_PAYOUT_CAP := 0.75
@@ -918,6 +921,17 @@ static func reset_for_tests() -> void:
 	_answering_by_class.clear()
 	seams = {}
 	opened_items = {}
+	EnvTags.reset()
+	PartResource.reset()
+	JuryRigSynergies.reset()
+
+
+static func graduated_catalogue() -> Array[Resource]:
+	return JuryRigSynergies.all_catalogue()
+
+
+static func graduated_part(part_id: StringName) -> Resource:
+	return JuryRigSynergies.load_part(part_id)
 
 
 static func rows() -> Dictionary:

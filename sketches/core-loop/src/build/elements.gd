@@ -4,7 +4,7 @@ extends RefCounted
 const ELEMENTS := ["frost", "arc", "kinetic"]
 const ELEMENTS_W50 := ["frost", "arc", "kinetic", "heat"]
 const MATERIALS := ["water", "ice"]
-const MATERIALS_W50 := ["water", "ice", "steam"]
+const MATERIALS_W50 := ["water", "ice", "steam", "slag", "wind"]
 
 const SURFACES := {
 	"ice": {"material": "ice", "radius": 3.6, "thickness": 0.9, "seconds": 9.0, "fade": 1.5},
@@ -30,6 +30,22 @@ const ROWS_W50 := {
 		"found": "Arc through steam discharges a storm-cloud shock pulse."},
 	"frost:steam": {"behaviour": "flash_condense", "surface": "ice", "damage": 18.0,
 		"found": "Frost into steam flash-condenses an ice slab and hail chill."},
+	"arc:slag": {"behaviour": "slag_arc_chain", "radius": 7.5, "damage": 22.0, "chain_hops": 3,
+		"found": "Arc leaps across molten slag to nearby machines."},
+	"frost:slag": {"behaviour": "quench_slag", "surface": "ice", "radius": 5.5, "damage": 18.0,
+		"found": "Frost quenches molten slag into brittle crust and ice."},
+	"kinetic:slag": {"behaviour": "slag_splash", "radius": 6.0, "damage": 24.0,
+		"found": "A heavy hit splashes molten slag across the yard."},
+	"heat:slag": {"behaviour": "slag_flare", "radius": 6.0, "damage": 20.0,
+		"found": "Heat stokes molten slag into a hotter flare."},
+	"heat:wind": {"behaviour": "fire_whirl", "radius": 7.0, "seconds": 3.5, "damage": 16.0,
+		"found": "Heat in a dust squall whips up a scorching fire whirl."},
+	"arc:wind": {"behaviour": "storm_gust", "radius": 8.0, "damage": 20.0,
+		"found": "Arc in a dust squall discharges static across the gust."},
+	"frost:wind": {"behaviour": "chill_gale", "radius": 7.0, "damage": 14.0,
+		"found": "Frost in a dust squall sweeps a freezing gale."},
+	"kinetic:wind": {"behaviour": "dust_burst", "radius": 6.5, "damage": 16.0,
+		"found": "A heavy hit in wind kicks up a blinding dust burst."},
 }
 
 
@@ -70,18 +86,6 @@ const FUSIONS_W50 := {
 		"immunity": "Elites and bosses take the full burst."},
 }
 
-const LAYER_MULT := {
-	"armour": {"kinetic": 1.5, "frost": 1.0, "arc": 0.75},
-	"shield": {"arc": 1.5, "frost": 1.0, "kinetic": 0.75},
-	"health": {"frost": 1.5, "kinetic": 1.0, "arc": 0.75},
-}
-const LAYER_MULT_W50 := {
-	"armour": {"heat": 1.25},
-	"shield": {"heat": 1.0},
-	"health": {"heat": 1.25},
-}
-
-
 static func all_elements() -> Array:
 	return ELEMENTS_W50.duplicate()
 
@@ -96,13 +100,6 @@ static func all_rows() -> Dictionary:
 
 static func all_fusions() -> Dictionary:
 	return FUSIONS.merged(FUSIONS_W50, true)
-
-
-static func layer_mult(layer_id: String, element_id: String) -> float:
-	var base: Dictionary = LAYER_MULT.get(layer_id, {})
-	if base.has(element_id):
-		return float(base[element_id])
-	return float(LAYER_MULT_W50.get(layer_id, {}).get(element_id, 1.0))
 
 
 static func fusion_key(a: String, b: String) -> String:
@@ -152,7 +149,7 @@ static func _validate_tables(elements: Array, materials: Array, rows: Dictionary
 		if pair.size() != 2 or not pair[0] in elements or not pair[1] in materials:
 			found.append("row %s names an unknown element or material" % row_key)
 		var row: Dictionary = rows[row_key]
-		if row.get("behaviour", "") in ["create_surface", "flash_condense"] and not SURFACES.has(row.get("surface", "")):
+		if row.get("behaviour", "") in ["create_surface", "flash_condense", "quench_slag"] and not SURFACES.has(row.get("surface", "")):
 			found.append("row %s names a missing surface" % row_key)
 	for fusion_id in fusions:
 		var parts: PackedStringArray = String(fusion_id).split("+")

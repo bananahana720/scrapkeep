@@ -1,6 +1,5 @@
 extends RefCounted
 const Palette := preload("res://src/core/palette.gd")
-const Elements := preload("res://src/build/elements.gd")
 
 const CLASS_IDS := ["armour", "shield", "health"]
 const CLASS_FIELDS := ["palette", "pattern", "regen", "breaks", "attack"]
@@ -56,7 +55,8 @@ class Pool extends RefCounted:
 		broken = max_value == 0.0 and CLASSES[class_id]["breaks"]
 
 	func hit(amount: float, element := "") -> void:
-		value = clampf(value - amount * Elements.layer_mult(class_id, element), 0.0, max_value)
+		var _unused_element := element
+		value = clampf(value - amount, 0.0, max_value)
 		_since_hit = 0.0
 		if value == 0.0 and CLASSES[class_id]["breaks"]:
 			broken = true

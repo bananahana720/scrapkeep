@@ -242,7 +242,13 @@ func _reach(from: Vector3, dir: Vector3) -> Vector3:
 	return Vector3(cover["position"].x, from.y, cover["position"].z) if not cover.is_empty() else to
 
 
+func _field():
+	var build = ctx.get("build") if ctx != null else null
+	return build.get("field") if build != null else null
+
+
 func _cut(delta: float) -> void:
+	var field = _field()
 	for enemy in combat.get_tree().get_nodes_in_group("enemy"):
 		if enemy.is_dead() or not _in_lanes(enemy):
 			continue
@@ -253,6 +259,11 @@ func _cut(delta: float) -> void:
 			cuts += 1
 			combat.effects.spark(enemy.global_position + Vector3.UP, ActiveFx.peak(COLOR))
 			combat.apply_kit_hit(enemy, KIND, heat, enemy.global_position - ctx.player.ball_position(), {"knock": KNOCK, "source": SOURCE, "impact": IMPACT})
+			if field != null:
+				if field.has_method("apply"):
+					field.apply("heat", enemy.global_position, ID)
+				if field.has_method("touch"):
+					field.touch(enemy, "heat")
 			heat = 0.0
 			_glow.erase(id)
 		elif bite > CUT_DAMAGE * _burn / BURN:
@@ -269,6 +280,10 @@ func _show_heat(enemy: Node3D, id: int, fraction: float) -> void:
 	var at := enemy.global_position
 	combat.effects.ring(at + Vector3.UP * 0.3, combat.enemy_hull(enemy) + GLOW_REACH * (1.0 - hot), ActiveFx.peak(GLOW_COLD.lerp(COLOR, hot)))
 	combat.effects.spark(at + Vector3.UP, ActiveFx.peak(GLOW_COLD.lerp(COLOR, hot)))
+	if hot >= 0.5:
+		var field = _field()
+		if field != null and field.has_method("touch"):
+			field.touch(enemy, "heat")
 	ctx.events.active_heat.emit(ID, at, hot)
 
 

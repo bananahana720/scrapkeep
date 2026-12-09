@@ -10,17 +10,64 @@ const SOURCE := "cinder_floor"
 const GLOW_FACT := "cinder_glow"
 const BURN_FACT := "cinder_burn"
 const COOL_FACT := "cinder_cooled"
+const SLAG_RADIUS_M := 4.0
 
 var dwell := 0.0
 var burned := 0.0
 var _pulse := 0.0
 var _glowing := false
+var _field = null
+var _active_pos := Vector3.ZERO
+var _on_cinder := false
+var _registered := false
+
+
+static func reset_for_tests() -> void:
+	pass
+
+
+func bind_field(field) -> void:
+	if _field == field and _registered:
+		return
+	unbind_field()
+	_field = field
+	if _field != null and _field.has_method("register_dynamic_material"):
+		_field.register_dynamic_material("slag", "cinder_heat_%d" % get_instance_id(), Callable(self, "material_at"))
+		_registered = true
+
+
+func unbind_field() -> void:
+	if _field != null and _registered and _field.has_method("unregister_material"):
+		_field.unregister_material("slag", "cinder_heat_%d" % get_instance_id())
+	_registered = false
+	_field = null
+
+
+func material_at(point: Vector3) -> Dictionary:
+	if not _on_cinder:
+		return {}
+	if Vector2(point.x - _active_pos.x, point.z - _active_pos.z).length() <= SLAG_RADIUS_M:
+		return {"material": "slag", "surface_y": _active_pos.y}
+	return {}
+
+
+func step_at(delta: float, on_cinder: bool, hp: float, at: Vector3, field = null) -> Dictionary:
+	if field != null and field != _field:
+		bind_field(field)
+	_on_cinder = on_cinder
+	_active_pos = at
+	var out := step(delta, on_cinder, hp)
+	if _field != null and _field.has_method("apply"):
+		if String(out["fact"]) == BURN_FACT or float(out["damage"]) > 0.0:
+			_field.apply("heat", at, SOURCE)
+	return out
 
 
 func reset() -> void:
 	dwell = 0.0
 	_pulse = 0.0
 	_glowing = false
+	_on_cinder = false
 
 
 func struck() -> void:
