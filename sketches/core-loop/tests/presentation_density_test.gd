@@ -48,6 +48,7 @@ func _process(_delta: float) -> bool:
 	_check_exemption()
 	_check_pop_record()
 	_check_shed()
+	_check_b6_threat_ducking()
 	Density.live().reset()
 	print("presentation_density_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	_game.free()
@@ -228,3 +229,69 @@ func _check_shed() -> void:
 		steps.append(Density.live().sheds("bolt_tails"))
 	_check("shed hysteresis", steps == [false, false, true, true, false, false, true],
 		"bolt tails shed at densities 0.2, 0.41, 0.5, 0.39, 0.35, 0.41, 1.0 (rising past 0.42, holding to 0.36): %s" % [steps])
+
+
+func _check_b6_threat_ducking() -> void:
+	_vfx.clear()
+	var at: Vector3 = _game.player.ball_position() + Vector3(0.0, 1.0, -4.0)
+	Density.live().force(0.0)
+	_vfx.burst("debris", at, Color(1.0, 0.6, 0.2, 1.0), 12)
+	var b_quiet: Dictionary = _vfx.last_burst_state("debris")
+	var bq_amount := int(b_quiet["amount"])
+	var bq_alpha := float(b_quiet["alpha"])
+	var bq_life := float(b_quiet["lifetime"])
+	_vfx.play_fx("enemy_struck", at)
+	var f_quiet: Dictionary = _vfx.last_fx_state("spark_core")
+	var fq_ratio := float(f_quiet["amount_ratio"])
+	var fq_life := float(f_quiet["lifetime"])
+	_vfx.play_fusion("arc+heat", at, 4.5)
+	var fusion_quiet_slot: Dictionary = _vfx.last_glyph_state()
+	var fusion_quiet_alpha := float(fusion_quiet_slot["alpha"])
+
+	Density.live().force(1.0)
+	_vfx.burst("debris", at, Color(1.0, 0.6, 0.2, 1.0), 12)
+	var b_loud: Dictionary = _vfx.last_burst_state("debris")
+	_vfx.play_fx("enemy_struck", at)
+	var f_loud: Dictionary = _vfx.last_fx_state("spark_core")
+	_vfx.play_fusion("arc+heat", at, 4.5)
+	var fusion_loud_slot: Dictionary = _vfx.last_glyph_state()
+	_check("burst/fx/fusion scale under density 1.0 (no P4 exemption)",
+		int(b_loud["amount"]) < bq_amount and float(b_loud["alpha"]) < bq_alpha and float(b_loud["lifetime"]) < bq_life
+		and float(f_loud["amount_ratio"]) < fq_ratio and float(f_loud["lifetime"]) < fq_life
+		and float(fusion_loud_slot["alpha"]) < fusion_quiet_alpha,
+		"burst=%d->%d alpha=%.2f->%.2f life=%.2f->%.2f fx=%.2f->%.2f fusion_a=%.2f->%.2f"
+			% [bq_amount, int(b_loud["amount"]), bq_alpha, float(b_loud["alpha"]), bq_life, float(b_loud["lifetime"]), fq_ratio, float(f_loud["amount_ratio"]), fusion_quiet_alpha, float(fusion_loud_slot["alpha"])])
+
+	_vfx.clear()
+	Density.live().reset()
+	var audio = _game.presentation.audio
+	audio.sound_ready = true
+	audio.reset_room_for_tests()
+	_game.events.boss_attack_telegraphed.emit("slag_ring_a", 0.9)
+	_check("boss_attack_telegraphed opens threat_window immediately in Vfx & Audio",
+		_vfx.in_threat_window() and Density.live().value >= _vfx.THREAT_DUCK_BOOST
+		and audio.room_offset_of("weapon_zap") < 0.0 and audio.room_offset_of("threat_hum") == 0.0,
+		"vfx=%s density=%.2f zap=%.1f hum=%.1f" % [_vfx.in_threat_window(), Density.live().value, audio.room_offset_of("weapon_zap"), audio.room_offset_of("threat_hum")])
+
+	_vfx.clear()
+	Density.live().reset()
+	audio.reset_room_for_tests()
+	var dummy_enemy := _DummyWindupEnemy.new()
+	_game.ctx.root.add_child(dummy_enemy)
+	_game.events.enemy_spawned.emit(dummy_enemy, "chaser")
+	dummy_enemy.attack_phase.emit({"phase": "windup", "row": "T01"})
+	_vfx.burst("debris", at, Color(1.0, 0.6, 0.2, 1.0), 12)
+	var b_duck: Dictionary = _vfx.last_burst_state("debris")
+	var p2_slot: Dictionary = _vfx.glyph("near_miss", at, 0.6, 1.4, 0.35, Vector3.ZERO, "", Color(0, 0, 0, 0), "P2")
+	var r_state: Dictionary = audio.room_state()
+	_check("enemy attack_phase(windup) opens threat_window in Vfx & Audio while keeping P2 full",
+		_vfx.in_threat_window() and float(b_duck["alpha"]) < bq_alpha and float(p2_slot["from"]) == 0.6
+		and String(r_state["for"]) == "threat_window" and audio.room_offset_of("weapon_zap") < 0.0 and audio.room_offset_of("threat_hum") == 0.0,
+		"vfx=%s duck_a=%.2f room=%s zap=%.1f" % [_vfx.in_threat_window(), float(b_duck["alpha"]), String(r_state["for"]), audio.room_offset_of("weapon_zap")])
+	dummy_enemy.free()
+
+
+class _DummyWindupEnemy:
+	extends Node3D
+	signal attack_phase(facts: Dictionary)
+	var knocks := 0

@@ -9,6 +9,12 @@ const RogueDirector := preload("res://src/world/rogue_director.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const CREDITS := 150
 const CHANCE := 0.25
+const VERTICAL_CACHE_CAP := 4
+const VERTICAL_CACHE_MIN_Y := 2.5
+const VERTICAL_CACHE_GAP_M := 28.0
+const VERTICAL_CACHE_MIN_FROM_LINE_M := 4.0
+const VERTICAL_CACHE_MAX_FROM_LINE_M := 42.0
+const PROTO_CREDITS_PER_SLOT := 38
 const TIDY := ["park_dam", "park_flume"]
 const LEVEL_M := 5.0
 const TIDY_W2W3 := {
@@ -168,6 +174,126 @@ static func prepare(graph, map, include_w2w3 := false) -> Dictionary:
 			out.anchors.append({"node": n, "at": at})
 			out.fits[n] = sizes
 	out.anchors.sort_custom(func(a, b): return out.from_line[a.node] < out.from_line[b.node])
+	out["vertical_anchors"] = prepare_vertical_caches(graph, map, out.from_line, keep_out, doors)
+	return out
+
+
+static func prepare_vertical_caches(graph, map, from_line := PackedFloat32Array(), keep_out := [], doors := []) -> Array:
+	if graph == null or map == null:
+		return []
+	var fl := from_line
+	if fl.is_empty():
+		var line_nodes := PackedInt32Array()
+		for n in range(graph.node_count()):
+			if graph.flags(n) & Graph.LINE != 0:
+				line_nodes.append(n)
+		fl = graph.search(line_nodes)
+	var line_y_sum := 0.0
+	var line_y_n := 0
+	for n in range(graph.node_count()):
+		if graph.flags(n) & Graph.LINE != 0:
+			line_y_sum += graph.position(n).y
+			line_y_n += 1
+	var ref_y: float = line_y_sum / float(maxi(1, line_y_n))
+	var secrets := secret_spots(map.park.map)
+	var out := []
+	for n in range(graph.node_count()):
+		var f: int = graph.flags(n)
+		if f & Graph.OPEN == 0 or f & (Graph.WARDEN | Graph.GUARDED) != 0:
+			continue
+		var d_line: float = fl[n] if n < fl.size() else INF
+		if not is_finite(d_line) or d_line > VERTICAL_CACHE_MAX_FROM_LINE_M:
+			continue
+		var p: Vector3 = graph.position(n)
+		var height_delta := absf(p.y - ref_y)
+		var tag := ""
+		if f & Graph.DECK != 0:
+			tag = "deck"
+		elif f & Graph.UNDER != 0:
+			tag = "under"
+		elif f & Graph.LINE != 0 and height_delta >= VERTICAL_CACHE_MIN_Y:
+			tag = "line_perch"
+		elif d_line >= VERTICAL_CACHE_MIN_FROM_LINE_M and height_delta >= VERTICAL_CACHE_MIN_Y:
+			tag = "line_perch"
+		if tag == "":
+			continue
+		if tag == "line_perch" and f & Graph.LINE != 0 and d_line > 0.5:
+			continue
+		var at2 := Vector2(p.x, p.z)
+		if keep_out.any(func(k): return at2.distance_to(k.at) <= float(k.radius)):
+			continue
+		if doors.any(func(d): return (d.at if d is Dictionary else d).distance_to(at2) < Placement.DOOR_DOOR_M):
+			continue
+		if secrets.any(func(s: Vector2): return s.distance_to(at2) <= Placement.RING_M):
+			continue
+		var tier := 0 if tag == "deck" else (1 if tag == "under" else 2)
+		out.append({
+			"node": n,
+			"at": at2,
+			"pos": p,
+			"flags": f,
+			"tag": tag,
+			"tier": tier,
+			"height_delta": height_delta,
+			"from_line": d_line,
+		})
+	out.sort_custom(func(a, b):
+		if a.tier != b.tier:
+			return a.tier < b.tier
+		var sa: float = a.height_delta * 1.5 + a.from_line * 0.4
+		var sb: float = b.height_delta * 1.5 + b.from_line * 0.4
+		return sa > sb or (is_equal_approx(sa, sb) and a.node < b.node))
+	return out
+
+
+static func vertical_grapple_caches(prepared: Dictionary, rng: RandomNumberGenerator, placed_sites := [], trade := {}, cap := VERTICAL_CACHE_CAP) -> Array:
+	var candidates: Array = prepared.get("vertical_anchors", [])
+	if candidates.is_empty() or cap <= 0:
+		return []
+	var order := candidates.duplicate()
+	if rng != null and order.size() > 1:
+		var top_n := mini(order.size(), cap * 4)
+		var head := order.slice(0, top_n)
+		for i in range(head.size() - 1, 0, -1):
+			var j := rng.randi_range(0, i)
+			var tmp = head[i]
+			head[i] = head[j]
+			head[j] = tmp
+		order = head + order.slice(top_n)
+	var out := []
+	var seen_tags := {}
+	for pass_idx in 2:
+		for c in order:
+			if out.size() >= cap:
+				break
+			if pass_idx == 0 and seen_tags.has(c.tag):
+				continue
+			if out.any(func(prev): return prev.node == c.node or prev.at.distance_to(c.at) < VERTICAL_CACHE_GAP_M):
+				continue
+			if not trade.is_empty() and Vector2(trade.at.x, trade.at.y).distance_to(c.at) < Placement.DOOR_DOOR_M:
+				continue
+			var clear := true
+			for spec in placed_sites:
+				var half: float = Library.FOOTPRINTS[spec.interior.footprint] * 0.5
+				var box := Rect2(spec.at - Vector2.ONE * half, Vector2.ONE * half * 2.0)
+				if _box_distance(box, c.at) <= Placement.RING_M:
+					clear = false
+					break
+			if not clear:
+				continue
+			seen_tags[c.tag] = true
+			out.append({
+				"id": "cracked_cache",
+				"drawn": true,
+				"vertical_cache": true,
+				"tag": c.tag,
+				"node": c.node,
+				"at": c.at,
+				"at3": c.pos,
+				"flags": c.flags,
+				"height_delta": c.height_delta,
+				"from_line": c.from_line,
+			})
 	return out
 
 static func secret_spots(map_id: String) -> Array:
@@ -222,7 +348,7 @@ static func draw(prepared: Dictionary, map, stage: int, rng: RandomNumberGenerat
 		return result
 	var pool := entries(map, world)
 	var picked := []
-	var available := CREDITS
+	var available := maxi(CREDITS, slots * PROTO_CREDITS_PER_SLOT) if modifier.has("cap") else CREDITS
 	while picked.size() < slots:
 		var affordable: Array = pool.filter(func(entry): return cost(entry) <= available and (slots > 1 or not _common_pay(entry)) and (not picked.is_empty() or not _common_pay(entry)))
 		if affordable.is_empty():
@@ -303,7 +429,18 @@ static func draw(prepared: Dictionary, map, stage: int, rng: RandomNumberGenerat
 				result.metrics.remaining_credits += cost(spec.interior)
 				result.metrics.refunded_credits += cost(spec.interior)
 	result.sites.sort_custom(func(a, b): return cost(a.interior) > cost(b.interior) or (cost(a.interior) == cost(b.interior) and a.interior.id < b.interior.id))
+	if modifier.get("vertical_caches", false):
+		var vcap := int(modifier.get("vertical_cache_cap", VERTICAL_CACHE_CAP))
+		result["vertical_caches"] = vertical_grapple_caches(prepared, rng, result.sites, trade, vcap)
 	return result
+
+
+static func draw_proto(prepared: Dictionary, map, stage: int, rng: RandomNumberGenerator, cap := Modifier.PROTO_CAP_WINNER, min_drawn := Modifier.PROTO_MIN_DRAWN, trade := {}, extra_modifier := {}, world := 0, stages = null) -> Dictionary:
+	var mod := extra_modifier.duplicate(true)
+	mod["cap"] = cap
+	mod["min_drawn"] = min_drawn
+	mod["vertical_caches"] = true
+	return draw(prepared, map, stage, rng, trade, [], mod, world, stages)
 
 static func draw_for_world(prepared: Dictionary, map, stage: int, rng: RandomNumberGenerator, trade := {}, anchors: Array = [], modifier := {}, stages = null) -> Dictionary:
 	var table = _stages(stages)

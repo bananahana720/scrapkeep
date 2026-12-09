@@ -38,8 +38,31 @@ const DROP_ROOM := {"duck": {"SFX": -5.0}, "lift": {"Music": 3.0}}
 const DROP_ROOM_BARS := 2
 const DROP_ROOM_LEAD_S := 0.1
 
-const MAKE_ROOM := {"hurt": {"db": -10.0, "hold_s": 0.35},
-	"near_whoosh": {"db": -8.0, "hold_s": 0.3, "only": ["threat_tear"]}}
+const MAKE_ROOM := {
+	"hurt": {"db": -10.0, "hold_s": 0.35},
+	"near_whoosh": {"db": -8.0, "hold_s": 0.3, "only": ["threat_tear"]},
+	"threat_window": {"db": -6.0, "hold_s": 0.38},
+	"boss_telegraph": {"db": -7.5, "hold_s": 0.45},
+	"ratchet_cue": {"db": -6.0, "hold_s": 0.38},
+	"tele_crane_sweep": {"db": -7.5, "hold_s": 0.45},
+	"tele_slag_ring": {"db": -7.5, "hold_s": 0.45},
+	"tele_charge": {"db": -7.5, "hold_s": 0.45},
+	"tele_charge_wall": {"db": -7.5, "hold_s": 0.45},
+	"tele_eject": {"db": -7.5, "hold_s": 0.45},
+	"threat_tick": {"db": -6.0, "hold_s": 0.35},
+	"threat_whoosh": {"db": -6.0, "hold_s": 0.35},
+	"threat_whistle": {"db": -6.0, "hold_s": 0.35},
+	"threat_hum": {"db": -6.0, "hold_s": 0.35},
+	"warn_burrow": {"db": -6.0, "hold_s": 0.38},
+	"warn_bore": {"db": -6.0, "hold_s": 0.38},
+	"warn_lure": {"db": -6.0, "hold_s": 0.38},
+	"warn_cut": {"db": -6.0, "hold_s": 0.38},
+	"warn_winch": {"db": -6.0, "hold_s": 0.38},
+	"warn_dive": {"db": -6.0, "hold_s": 0.38},
+	"warn_tether": {"db": -6.0, "hold_s": 0.38},
+	"warn_flap": {"db": -6.0, "hold_s": 0.38},
+	"warn_reel": {"db": -6.0, "hold_s": 0.38},
+}
 
 
 static func room_db(room_for: String, sound: String, warning: bool, sounding := true) -> float:

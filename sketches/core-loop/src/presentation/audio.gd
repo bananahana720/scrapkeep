@@ -1667,23 +1667,61 @@ var _room_until_ms := -1
 
 
 func _make_room(kind: String, sound: String) -> void:
-	var hold := float(MixRows.MAKE_ROOM[sound]["hold_s"])
-	if MixRows.MAKE_ROOM[sound].has("only") and Time.get_ticks_msec() < _room_until_ms and _room_for != sound:
+	if not MixRows.MAKE_ROOM.has(sound):
 		return
-	if not MixRows.MAKE_ROOM[sound].has("only"):
+	var row: Dictionary = MixRows.MAKE_ROOM[sound]
+	var hold := float(row["hold_s"])
+	var now_ms := Time.get_ticks_msec()
+	if row.has("only") and now_ms < _room_until_ms and _room_for != sound:
+		return
+	if not row.has("only"):
+		if now_ms < _room_until_ms and _room_for != "" and not MixRows.MAKE_ROOM.get(_room_for, {}).has("only"):
+			if _room_for == sound:
+				_room_until_ms = maxi(_room_until_ms, now_ms + int(hold * 1000.0))
+				if _sfx != null:
+					for id in _voice_db:
+						var vrow: Array = _voice_db[id]
+						var room := _room_offset(vrow[0])
+						if room != 0.0 and not _roomed.has(id) and _sfx.is_stream_playing(id):
+							_roomed[id] = vrow[1]
+							_sfx.set_stream_volume(id, float(vrow[1]) + room)
+							_log_gain(kind, vrow[0], "duck", vrow[2], room)
+				return
+			if float(MixRows.MAKE_ROOM[_room_for]["db"]) < float(row["db"]):
+				return
 		_restore_roomed()
 	_room_for = sound
-	_room_until_ms = Time.get_ticks_msec() + int(hold * 1000.0)
-	_log_cue([kind, sound, "room", engine.clock, hold, float(MixRows.MAKE_ROOM[sound]["db"]), MixRows.MAKE_ROOM[sound].get("only", [])])
+	_room_until_ms = now_ms + int(hold * 1000.0)
+	_log_cue([kind, sound, "room", engine.clock, hold, float(row["db"]), row.get("only", [])])
 	if _sfx == null:
 		return
 	for id in _voice_db:
-		var row: Array = _voice_db[id]
-		var room := _room_offset(row[0])
+		var vrow: Array = _voice_db[id]
+		var room := _room_offset(vrow[0])
 		if room != 0.0 and not _roomed.has(id) and _sfx.is_stream_playing(id):
-			_roomed[id] = row[1]
-			_sfx.set_stream_volume(id, float(row[1]) + room)
-			_log_gain(kind, row[0], "duck", row[2], room)
+			_roomed[id] = vrow[1]
+			_sfx.set_stream_volume(id, float(vrow[1]) + room)
+			_log_gain(kind, vrow[0], "duck", vrow[2], room)
+
+
+func _on_enemy_attack_phase(facts: Dictionary) -> void:
+	if sound_ready and String(facts.get("phase", "")) == "windup":
+		_make_room("enemy_windup", "threat_window")
+
+
+func room_state() -> Dictionary:
+	return {"for": _room_for, "until_ms": _room_until_ms}
+
+
+func room_offset_of(sound: String, sounding := true) -> float:
+	return _room_offset(sound, sounding)
+
+
+func reset_room_for_tests() -> void:
+	_last_start.clear()
+	_room_until_ms = -1
+	_room_for = ""
+	_restore_roomed()
 
 
 func _room_offset(sound: String, sounding := true) -> float:
@@ -1976,6 +2014,8 @@ func stop(sound: String) -> void:
 
 
 func _on_node_added(node: Node) -> void:
+	if node.has_signal("attack_phase") and not node.is_connected("attack_phase", _on_enemy_attack_phase):
+		node.attack_phase.connect(_on_enemy_attack_phase)
 	if node.has_method("threat_kind"):
 		_warn_threat.call_deferred(node)
 
@@ -2959,6 +2999,8 @@ func _on_cogs(amount: int, _total: int) -> void:
 
 
 func _on_enemy_spawned(enemy: Node3D, kind: String) -> void:
+	if enemy != null and enemy.has_signal("attack_phase") and not enemy.is_connected("attack_phase", _on_enemy_attack_phase):
+		enemy.attack_phase.connect(_on_enemy_attack_phase)
 	if SpecialAudio.is_special(kind):
 		special_spawned(enemy, kind)
 		return
@@ -4240,6 +4282,8 @@ func _on_boss_telegraph(attack_id: String, seconds_until: float) -> void:
 		if warn_cue != EventKinds.NONE and SfxBank.has_recipe(warn_cue):
 			sound_override = warn_cue
 	play("boss_attack_telegraphed", 0.0, urgency, "SFX", sound_override)
+	if sound_ready and not MixRows.MAKE_ROOM.has(sound_override):
+		_make_room("boss_attack_telegraphed", "boss_telegraph")
 
 
 func _on_fight_phase(fight_id: String, phase: int, _phases: int) -> void:
@@ -4266,6 +4310,8 @@ func _on_attack_cued(_fight_id: String, attack_id: String, seconds_until: float)
 	var pitch := Harmony.ratio(lerpf(2.0, 0.0, clampf(seconds_until / 1.2, 0.0, 1.0))) if seconds_until > 0.0 else 1.0
 	if warn_cue != EventKinds.NONE and SfxBank.has_recipe(warn_cue):
 		play("attack_cued", 0.0, pitch, "SFX", warn_cue)
+		if sound_ready and not MixRows.MAKE_ROOM.has(warn_cue):
+			_make_room("attack_cued", "threat_window")
 	else:
 		play("attack_cued", 0.0, pitch)
 

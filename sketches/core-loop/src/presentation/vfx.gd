@@ -100,6 +100,10 @@ var hero_fx: HeroFx
 var _fill_scale := 1.0
 var _density_target := 0.0
 var _density_wait := 0.0
+const THREAT_DUCK_SECONDS := 0.45
+const THREAT_DUCK_BOOST := 0.55
+var _threat_duck_until := 0.0
+var _threat_node_wired := false
 
 
 class PopGate:
@@ -223,6 +227,14 @@ func wire_optional() -> void:
 		_found_wired = true
 		var argc := SignalWire.arg_count(events, "interaction_found")
 		events.connect("interaction_found", _on_found.unbind(argc) if argc > 0 else _on_found)
+	SignalWire.listen(events, "boss_attack_telegraphed", _on_boss_telegraph_duck)
+	SignalWire.listen(events, "attack_cued", _on_attack_cued_duck)
+	SignalWire.listen(events, "enemy_spawned", _on_enemy_spawned_duck)
+	if is_inside_tree() and not _threat_node_wired:
+		var tree := get_tree()
+		if tree != null and not tree.node_added.is_connected(_on_node_added_duck):
+			tree.node_added.connect(_on_node_added_duck)
+			_threat_node_wired = true
 	var build_node = ctx.get("build") if ctx != null else null
 	var field = build_node.get("field") if build_node != null else null
 	if field != null and not _fusion_wired:
@@ -372,16 +384,16 @@ func play_fusion(key: String, at: Vector3, radius := 4.5) -> Dictionary:
 	var shapes: Array = sig["shapes"]
 	var life := float(sig["life"])
 	var scale_m := clampf(radius * 0.72, 2.4, 5.2) * (1.0 + MIGHT_GLYPH * might)
-	var governed := Density.live().apply("P4", 1.0, 1.0, 1.0)
+	var governed := _govern_fx("fusion_glyph")
 	if kill_mark != null:
 		kill_mark.reduced_motion = camera != null and camera.get("reduced_motion") == true
 		kill_mark.fusion_burst(at + Vector3.UP * 0.9, scale_m, primary, accent, int(sig["style"]), governed)
-	glyph("fusion_glyph", at + Vector3.UP * 0.7, 0.8, maxf(2.4, radius * 0.7), life, Vector3.ZERO, String(shapes[0]), primary, "P4")
-	glyph("fusion_glyph", at + Vector3.UP * 0.22, 0.9, maxf(2.8, radius), life * 0.92, Vector3.UP, String(shapes[1]), accent, "P4")
+	glyph("fusion_glyph", at + Vector3.UP * 0.7, 0.8, maxf(2.4, radius * 0.7), life, Vector3.ZERO, String(shapes[0]), primary, "P5")
+	glyph("fusion_glyph", at + Vector3.UP * 0.22, 0.9, maxf(2.8, radius), life * 0.92, Vector3.UP, String(shapes[1]), accent, "P5")
 	burst(String(sig["burst"]), at + Vector3.UP * 0.5, accent if String(sig["burst"]) != "debris" else Palette.CHARCOAL, int(sig["burst_count"]))
 	for fx_id in sig["fx"]:
 		if _fx.has(fx_id):
-			_fire_fx(String(fx_id), "enemy_struck", 16, at + Vector3.UP * 0.6, primary)
+			_fire_fx(String(fx_id), "enemy_struck", maxi(1, int(round(16.0 * governed.y))), at + Vector3.UP * 0.6, primary, Vector3.ZERO, governed)
 	spawned["fusion_" + canonical] = int(spawned.get("fusion_" + canonical, 0)) + 1
 	return sig
 
@@ -509,6 +521,7 @@ func clear() -> void:
 	Density.live().reset()
 	_density_target = 0.0
 	_density_wait = 0.0
+	_threat_duck_until = 0.0
 	_publish_fill_scale(1.0)
 	if ctx != null and ctx.run != null and ctx.run.has_method("heft_class"):
 		_heft_class = int(ctx.run.heft_class())
@@ -619,7 +632,10 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 		color_override := Color(0, 0, 0, 0), priority_class := "") -> Dictionary:
 	if root == null or not root.is_inside_tree():
 		return {}
-	var governed := Density.live().apply(priority_class if priority_class != "" else Density.class_of_kind(kind), 0.9, 1.0, life)
+	var resolved_class := priority_class if priority_class != "" else Density.class_of_kind(kind)
+	var governed := Density.live().apply(resolved_class, 0.9, 1.0, life)
+	if in_threat_window() and resolved_class in Density.GOVERNED_CLASSES:
+		governed = Vector3(governed.x * 0.65, governed.y * 0.78, governed.z * 0.75)
 	size_from *= governed.y
 	size_to *= governed.y
 	life = governed.z
@@ -1152,11 +1168,16 @@ func burst(kind: String, at: Vector3, color: Color, count: int) -> void:
 	var pool: Array = _bursts[kind]
 	var p: CPUParticles3D = pool[_burst_next[kind]]
 	_burst_next[kind] = (_burst_next[kind] + 1) % pool.size()
-	var amount := mini(count, int(BURSTS[kind]["max"]))
+	var governed := _govern_fx("burst_" + kind)
+	var max_n := int(BURSTS[kind]["max"])
+	var amount := clampi(int(round(float(mini(count, max_n)) * governed.y)), 1, max_n)
 	if p.amount != amount:
 		p.amount = amount
+	p.lifetime = maxf(0.12, float(BURSTS[kind]["life"]) * governed.z)
 	p.global_position = at
-	p.color = color
+	var tint := color
+	tint.a *= governed.x
+	p.color = tint
 	FxLibrary.set_heat(p)
 	p.restart()
 	p.emitting = true
@@ -1183,17 +1204,22 @@ func play_fx(kind: String, at: Vector3, tint := Color.TRANSPARENT, variant := ""
 	if root == null or not root.is_inside_tree():
 		return
 	var effects := FxLibrary.effects(kind, variant)
+	var governed := _govern_fx(kind)
 	for id in effects:
 		if not _fx.has(id) or FxLibrary.SPECS[id]["attach"] == "ball":
 			continue
-		_fire_fx(id, kind, int(effects[id]), at, tint, toward)
+		var scaled := maxi(1, int(round(float(effects[id]) * governed.y)))
+		_fire_fx(id, kind, scaled, at, tint, toward, governed)
 
 
-func _fire_fx(id: String, kind: String, count: int, at: Vector3, tint := Color.TRANSPARENT, toward := Vector3.ZERO) -> void:
+func _fire_fx(id: String, kind: String, count: int, at: Vector3, tint := Color.TRANSPARENT, toward := Vector3.ZERO, governed := Vector3.ONE) -> void:
 	var pool: Array = _fx[id]
 	var p: GPUParticles3D = pool[_fx_next[id]]
 	_fx_next[id] = (_fx_next[id] + 1) % pool.size()
-	FxLibrary.fire(p, id, kind, count, at, tint, toward)
+	p.lifetime = maxf(0.08, float(FxLibrary.spec(id).get("life", 0.5)) * governed.z)
+	var eff_tint := tint if tint.a > 0.0 else FxLibrary.colour(id, kind)
+	eff_tint.a *= governed.x
+	FxLibrary.fire(p, id, kind, count, at, eff_tint, toward)
 	spawned["fx_" + id] = spawned.get("fx_" + id, 0) + 1
 
 
@@ -1279,12 +1305,91 @@ func kill_tint() -> Color:
 	return player.class_color() if player != null and player.has_method("class_color") else EventKinds.color("enemy_killed")
 
 
+func in_threat_window() -> bool:
+	return _clock < _threat_duck_until
+
+
+func last_burst_state(kind: String) -> Dictionary:
+	var pool: Array = _bursts.get(kind, [])
+	if pool.is_empty():
+		return {}
+	var idx: int = (_burst_next.get(kind, 0) - 1 + pool.size()) % pool.size()
+	var p: CPUParticles3D = pool[idx]
+	return {"amount": p.amount, "alpha": p.color.a, "lifetime": p.lifetime}
+
+
+func last_fx_state(id: String) -> Dictionary:
+	var pool: Array = _fx.get(id, [])
+	if pool.is_empty():
+		return {}
+	var idx: int = (_fx_next.get(id, 0) - 1 + pool.size()) % pool.size()
+	var p: GPUParticles3D = pool[idx]
+	return {"amount_ratio": p.amount_ratio, "lifetime": p.lifetime}
+
+
+func last_glyph_state() -> Dictionary:
+	for i in range(_glyphs.size() - 1, -1, -1):
+		var g: Dictionary = _glyphs[i]
+		if g["t"] == 0.0:
+			return {"alpha": float(g["alpha"]), "from": float(g["from"]), "to": float(g["to"]), "life": float(g["life"])}
+	return {}
+
+
+func trigger_threat_duck(hold_s := THREAT_DUCK_SECONDS) -> void:
+	_threat_duck_until = maxf(_threat_duck_until, _clock + hold_s)
+	var gov := Density.live()
+	if not gov.hold:
+		gov.value = maxf(gov.value, THREAT_DUCK_BOOST)
+		gov.update(0.0, gov.value)
+	_publish_fill_scale(Density.fill_scale(gov.value))
+
+
+func _govern_fx(kind: String) -> Vector3:
+	var cls := Density.class_of_kind(kind)
+	var governed := Density.live().apply(cls, 1.0, 1.0, 1.0)
+	if in_threat_window() and cls in Density.GOVERNED_CLASSES:
+		governed = Vector3(governed.x * 0.65, governed.y * 0.78, governed.z * 0.75)
+	return governed
+
+
+func _on_boss_telegraph_duck(_attack_id: String, _seconds_until: float) -> void:
+	trigger_threat_duck()
+
+
+func _on_attack_cued_duck(_fight_id: String, _attack_id: String, _seconds_until: float) -> void:
+	trigger_threat_duck()
+
+
+func _on_enemy_spawned_duck(enemy: Node3D, _kind: String) -> void:
+	if enemy != null and enemy.has_signal("attack_phase") and not enemy.is_connected("attack_phase", _on_enemy_attack_phase_duck):
+		enemy.attack_phase.connect(_on_enemy_attack_phase_duck)
+
+
+func _on_node_added_duck(node: Node) -> void:
+	if node != null and node.has_signal("attack_phase") and not node.is_connected("attack_phase", _on_enemy_attack_phase_duck):
+		node.attack_phase.connect(_on_enemy_attack_phase_duck)
+
+
+func _on_enemy_attack_phase_duck(facts: Dictionary) -> void:
+	if String(facts.get("phase", "")) == "windup":
+		trigger_threat_duck()
+
+
+func _exit_tree() -> void:
+	if _threat_node_wired and is_inside_tree():
+		var tree := get_tree()
+		if tree != null and tree.node_added.is_connected(_on_node_added_duck):
+			tree.node_added.disconnect(_on_node_added_duck)
+	_threat_node_wired = false
+
+
 func _govern(delta: float) -> void:
 	_density_wait -= delta
 	if _density_wait <= 0.0:
 		_density_wait = 1.0 / Density.SAMPLE_HZ
 		_density_target = _count_density()
-	_publish_fill_scale(Density.fill_scale(Density.live().update(delta, _density_target)))
+	var target := maxf(_density_target, THREAT_DUCK_BOOST) if in_threat_window() else _density_target
+	_publish_fill_scale(Density.fill_scale(Density.live().update(delta, target)))
 
 
 func _count_density() -> float:

@@ -54,6 +54,17 @@ const WORLD_KITS := {
 		preload("res://src/combat/catch_trap.gd"), preload("res://src/combat/pit_jaw.gd"),
 		preload("res://src/combat/miniboss.gd"), preload("res://src/combat/vault.gd"),
 	],
+	2: [
+		preload("res://src/combat/burrower.gd"), preload("res://src/combat/drill_crew.gd"),
+		preload("res://src/combat/lamp_swarm.gd"), preload("res://src/combat/pit_jaw.gd"),
+		preload("res://src/combat/prop_crew.gd"), preload("res://src/combat/swarm_remnant.gd"),
+		preload("res://src/combat/foreman.gd"), preload("res://src/combat/plated_brute.gd"),
+		preload("res://src/combat/catch_trap.gd"), preload("res://src/combat/dispatcher.gd"),
+		preload("res://src/combat/lobber.gd"), preload("res://src/combat/deflector.gd"),
+		preload("res://src/combat/mag_trapper.gd"), preload("res://src/combat/winch_drone.gd"),
+		preload("res://src/combat/splitter.gd"), preload("res://src/combat/linker.gd"),
+		preload("res://src/combat/miniboss.gd"), preload("res://src/combat/vault.gd"),
+	],
 	3: [
 		preload("res://src/combat/kite_drone.gd"), preload("res://src/combat/gap_net.gd"),
 		preload("res://src/combat/gyro_jammer.gd"), preload("res://src/combat/deflector.gd"),
@@ -79,6 +90,20 @@ const WORLD_RIGS := {
 		"res://assets/models/actives/act_silo_battery_missile.glb",
 	],
 	2: [
+		"res://assets/models/world_two/enemy_burrower.glb",
+		"res://assets/models/world_two/enemy_drill_crew.glb",
+		"res://assets/models/world_two/enemy_lamp_swarm.glb",
+		"res://assets/models/world_two/enemy_pit_jaw.glb",
+		"res://assets/models/world_two/enemy_prop_crew.glb",
+		"res://assets/models/world_one/enemy_foreman.glb",
+		"res://assets/models/world_one/enemy_dispatcher.glb",
+		"res://assets/models/world_one/enemy_linker.glb",
+		"res://assets/models/world_one/enemy_splitter.glb",
+		"res://assets/models/world_one/enemy_splitter_piece.glb",
+		"res://assets/models/world_one/enemy_swarm_remnant.glb",
+		"res://assets/models/world_one/enemy_miniboss.glb",
+		"res://assets/models/world_one/enemy_vault.glb",
+		"res://assets/models/world_props/w2_dig_bore_thumper.glb",
 		"res://assets/models/vfx/boss_shutter_vent.glb",
 		"res://assets/models/vfx/ordnance_lobber_mortar.glb",
 		"res://assets/models/vfx/ordnance_sticky_satchel.glb",
@@ -597,6 +622,33 @@ static func kind_of(kit: Script) -> String:
 	return kit.resource_path.get_file().get_basename()
 
 
+static func held_has(path: String) -> bool:
+	return _held.has(path)
+
+
+func queue_items() -> Array:
+	return _queue.duplicate()
+
+
+func is_warmed() -> bool:
+	return _queue.is_empty() and _first_queue.is_empty() and _standing == "" and _loading.is_empty() and _shown == null
+
+
+static func unready_kit_meshes(kits: Array) -> Array:
+	var out := []
+	for kit in kits:
+		if kit is Script and _has_parts_fn(kit):
+			for mesh in _parts_meshes(kit):
+				if mesh is ArrayMesh and not (mesh.has_meta("bake_safe") or mesh.get_meta("bake_tangents_ok", false)):
+					out.append(kind_of(kit))
+					break
+	return out
+
+
+static func _parts_meshes(kit: Script) -> Array:
+	return meshes(kit.call("_parts"))
+
+
 static func _has_parts_fn(kit: Script) -> bool:
 	for method in kit.get_script_method_list():
 		if String(method.get("name", "")) == "_parts":
@@ -611,7 +663,7 @@ static func warm(item) -> void:
 	_warm[item] = true
 	if item is Script:
 		if _has_parts_fn(item):
-			for mesh in meshes(item.call("_parts")):
+			for mesh in _parts_meshes(item):
 				BakeLook.tangent_safe(mesh)
 	elif ResourceLoader.exists(item):
 		var scene := load(item) as PackedScene
@@ -627,6 +679,12 @@ static func meshes(parts) -> Array:
 	var out := []
 	if parts is Mesh:
 		out.append(parts)
+	elif parts is PackedScene:
+		var model := (parts as PackedScene).instantiate()
+		for view: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
+			if view.mesh != null:
+				out.append(view.mesh)
+		model.free()
 	elif parts is Array:
 		for item in parts:
 			out.append_array(meshes(item))

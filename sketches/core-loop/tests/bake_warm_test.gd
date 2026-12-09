@@ -49,7 +49,21 @@ func _run() -> void:
 
 	SimClock.ticks = false
 	events.stage_entered.emit(2, false)
-	t.check("a world 2 entry queues none of world 1's kits", node._queue.is_empty())
+	var w2_kits: Array = BakeWarm.WORLD_KITS[2]
+	var w1_only := [
+		"res://src/combat/chaser.gd", "res://src/combat/hooker.gd",
+		"res://src/combat/netcaster.gd", "res://src/combat/bola_thrower.gd",
+	]
+	var initial_w2: Array = node._queue
+	t.check("a world 2 entry queues world 2's kits and none of world 1's exclusives",
+		initial_w2.size() == w2_kits.size() and w1_only.all(func(p): return not initial_w2.has(load(p))),
+		"%d of %d" % [initial_w2.size(), w2_kits.size()])
+	BakeWarm.reset_for_tests()
+	node.queue_free()
+	await process_frame
+	node = null
+	BakeWarm.hook(ctx)
+	node = holder.get_node("BakeWarm")
 	events.stage_entered.emit(1, false)
 	var kits: Array = BakeWarm.WORLD_KITS[1]
 	# What stage 1 can send: its packs' kinds and its elite's, the plated brute among them.
@@ -165,17 +179,29 @@ func _run() -> void:
 	events.stage_entered.emit(2, false)
 	var w2_rigs: Array = BakeWarm.WORLD_RIGS[2]
 	var vent_path := "res://assets/models/vfx/boss_shutter_vent.glb"
-	t.check("on screen, a world 2 entry queues un-warmed world 2 rigs", node._queue == [vent_path], str(node._queue))
+	var expected_w2_rigs := []
+	for path in w2_rigs:
+		if not BakeWarm.WORLD_RIGS[1].has(path):
+			expected_w2_rigs.append(path)
+	var queued_w2: Array = node._queue
+	var queued_rigs: Array = queued_w2.filter(func(x): return x is String)
+	var queued_kits: Array = queued_w2.filter(func(x): return x is Script)
+	var expected_w2_kits: Array = BakeWarm.WORLD_KITS[2].filter(func(k): return not BakeWarm.WORLD_KITS[1].has(k))
+	t.check("on screen, a world 2 entry queues un-warmed world 2 kits and rigs",
+		queued_rigs == expected_w2_rigs and queued_kits == expected_w2_kits,
+		"kits=%d/%d rigs=%d/%d" % [queued_kits.size(), expected_w2_kits.size(), queued_rigs.size(), expected_w2_rigs.size()])
 	while not node._queue.is_empty():
 		await process_frame
-	var w2_unready := []
+	var w2_unready: Array = BakeWarm.unready_kit_meshes(BakeWarm.WORLD_KITS[2])
 	for path in w2_rigs:
 		var model := (load(path) as PackedScene).instantiate()
 		for mi: MeshInstance3D in model.find_children("*", "MeshInstance3D", true, false):
 			if mi.mesh is ArrayMesh and not (mi.mesh.has_meta("bake_safe") or mi.mesh.get_meta("bake_tangents_ok", false)):
 				w2_unready.append("%s/%s" % [path.get_file(), mi.name])
 		model.free()
-	t.check("world 2 boss shutter vent rig is held and readied", w2_unready.is_empty() and BakeWarm._held.has(vent_path), str(w2_unready))
+	t.check("world 2 rigs and kits (including lamp_swarm PackedScene) are held and readied",
+		w2_unready.is_empty() and BakeWarm._held.has(vent_path) and BakeWarm._held.has("res://assets/models/world_two/enemy_burrower.glb"),
+		str(w2_unready))
 	var splitter_script := load("res://src/combat/splitter.gd") as Script
 	var linker_script := load("res://src/combat/linker.gd") as Script
 	BakeWarm.warm(splitter_script)

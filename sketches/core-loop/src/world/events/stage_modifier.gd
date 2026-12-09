@@ -7,6 +7,10 @@ const PilotStory := preload("res://src/core/pilot_story.gd")
 const MIN_DRAWN := 1
 const CHANCE := 0.4
 const CAP := 8
+const PROTO_MIN_DRAWN := 4
+const PROTO_CAP_A := 12
+const PROTO_CAP_B := 16
+const PROTO_CAP_WINNER := 12
 const FAR_ANCHORS := 250
 const EFFECTS := ["count_scale", "sight_scale", "far"]
 const LOOKS := ["id", "word", "line", "fx"]
@@ -46,16 +50,22 @@ static func authored(map) -> int:
 	return map.activity_sites.filter(func(s: Dictionary) -> bool: return s.get("extra", "") != "card_2").size()
 
 
-static func base_slots(stage: int, authored: int) -> int:
-	var room := maxi(0, CAP - authored)
-	return clampi(mini(CAP, stage + 2) - authored, mini(MIN_DRAWN, room), room)
+static func base_slots(stage: int, authored: int, cap := CAP, min_drawn := MIN_DRAWN) -> int:
+	var room := maxi(0, cap - authored)
+	return clampi(mini(cap, stage + 2) - authored, mini(min_drawn, room), room)
 
 
-static func slots(row: Dictionary, stage: int, authored: int) -> int:
-	var base := base_slots(stage, authored)
+static func slots(row: Dictionary, stage: int, authored: int, cap := -1, min_drawn := -1) -> int:
+	var eff_cap: int = int(row.get("cap", CAP)) if cap < 0 else cap
+	var eff_min: int = int(row.get("min_drawn", MIN_DRAWN)) if min_drawn < 0 else min_drawn
+	var base := base_slots(stage, authored, eff_cap, eff_min)
 	if base == 0 or not row.has("count_scale"):
 		return base
-	return clampi(ceili(base * float(row.count_scale)), 1, maxi(0, CAP - authored))
+	return clampi(ceili(base * float(row.count_scale)), 1, maxi(0, eff_cap - authored))
+
+
+static func proto_slots(row: Dictionary, stage: int, authored: int, cap := PROTO_CAP_WINNER, min_drawn := PROTO_MIN_DRAWN) -> int:
+	return slots(row, stage, authored, cap, min_drawn)
 
 
 static func max_slots(stage: int, authored: int) -> int:

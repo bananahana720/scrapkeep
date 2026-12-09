@@ -150,6 +150,83 @@ const DISTRICT_BLEND_S := 1.5
 const CONSUMED_HOLDS_HUE := true
 const CONSUMED_GLOW := {"color": Color("d936b0"), "energy": 1.0, "albedo_scale": 0.6}
 
+const W2_PROTO_VARIANTS := {
+	"dome_rim": {
+		"sky": "dome",
+		"background": Color("0e1824"),
+		"ambient": Color("54769c"),
+		"energy": 0.18,
+		"exposure": 1.18,
+		"saturation": 1.18,
+		"fog": {"color": Color("324a64"), "density": 0.0095, "light_energy": 0.65, "sun_scatter": 0.16},
+		"sun_color": Color("ffcf8c"),
+		"sun_energy": 1.45,
+		"sun_rotation": Vector3(-34.0, -55.0, 0.0),
+		"sun_visible": true,
+		"fill": 0.30,
+		"fill_pitch": -50.0,
+		"fill_color": Color("749fd0"),
+		"air": {
+			"volumetric_fog_density": 0.009,
+			"volumetric_fog_albedo": Color("446280"),
+			"volumetric_fog_emission": Color("050a12"),
+			"volumetric_fog_anisotropy": 0.36,
+			"volumetric_fog_length": 145.0,
+			"volumetric_fog_ambient_inject": 0.22,
+			"volumetric_fog_sky_affect": 0.0,
+		},
+		"lamps": {"count": 6, "energy": 6.4, "range": 38.0, "attenuation": 0.90, "every": 0.25},
+	},
+	"hdri_graded": {
+		"sky": "hdri",
+		"background": Color("0f1b2b"),
+		"ambient": Color("4c6b90"),
+		"energy": 0.15,
+		"exposure": 0.96,
+		"saturation": 1.16,
+		"fog": {"color": Color("2d445c"), "density": 0.0085, "aerial_perspective": 0.55},
+		"sun_color": Color("ffc882"),
+		"sun_energy": 1.15,
+		"sun_rotation": Vector3(-32.0, -52.0, 0.0),
+		"sun_visible": true,
+		"fill": 0.24,
+		"fill_pitch": -48.0,
+		"fill_color": Color("6a94c4"),
+		"air": {},
+		"grade": {
+			"top": Color("182d4a"),
+			"horizon": Color("667c96"),
+			"recolor": 0.72,
+			"highlight": 1.18,
+			"glow": Color("b86e30"),
+			"energy": 0.56,
+		},
+		"lamps": {"count": 6, "energy": 6.6, "range": 38.0, "attenuation": 0.90, "every": 0.25},
+	},
+}
+const W2_DISTRICT_GRADES := {
+	"pit_moab_rim": {"time": "noon", "ambient": Color("567498"), "fog_tint": Color("48627a"),
+		"grade": {"top": Color("2c4870"), "horizon": Color("d89254"), "glow": Color("b6682e")},
+		"exposure_add": -0.02, "saturation_add": -0.02},
+	"pit_copper_benches": {"time": "noon", "ambient": Color("5a6e8a"), "fog_tint": Color("5a585c"),
+		"grade": {"top": Color("2a4264"), "horizon": Color("e09652"), "glow": Color("c46e2c")},
+		"exposure_add": -0.04, "saturation_add": 0.02},
+	"pit_headframe_collar": {"time": "noon", "ambient": Color("486486"), "fog_tint": Color("38506a"),
+		"grade": {"top": Color("203654"), "horizon": Color("c4804c"), "glow": Color("9a5226")},
+		"exposure_add": -0.06, "saturation_add": -0.04},
+	"sinkhole_malpais_tube": {"time": "noon", "ambient": Color("405876"), "fog_tint": Color("2d4056"),
+		"grade": {"top": Color("1c2e48"), "horizon": Color("b87442"), "glow": Color("8e4822")},
+		"exposure_add": -0.08, "saturation_add": -0.04},
+	"sinkhole_cenote_room": {"time": "noon", "ambient": Color("446c88"), "fog_tint": Color("32586c"),
+		"grade": {"top": Color("1a3c54"), "horizon": Color("94b0b8"), "glow": Color("4c7884")},
+		"exposure_add": -0.10, "saturation_add": -0.06},
+	"sinkhole_caisson_gallery": {"time": "noon", "ambient": Color("4a6280"), "fog_tint": Color("3a4e64"),
+		"grade": {"top": Color("22344e"), "horizon": Color("cf884a"), "glow": Color("a85c28")},
+		"exposure_add": -0.05, "saturation_add": -0.02},
+}
+static var w2_proto_variant := ""
+const W2_PROTO_WINNER := "hdri_graded"
+
 
 static func consumed_material(albedo: Color) -> StandardMaterial3D:
 	var material := StandardMaterial3D.new()
@@ -165,6 +242,7 @@ static func consumed_material(albedo: Color) -> StandardMaterial3D:
 
 static func reset_for_tests() -> void:
 	_park_fog.clear()
+	w2_proto_variant = ""
 	BakeLook.reset_world_rim()
 
 
@@ -229,11 +307,33 @@ static func stage_look(stage: int, world: int, map := "", park_file := {}, look_
 		look.merge(variant, true)
 		look["fog"] = {"density": float(look.fog.get("density", 0.0)), "color": variant.fog_color}
 		look["look_id"] = look_id
+	if world == 2 and not w2_proto_variant.is_empty() and W2_PROTO_VARIANTS.has(w2_proto_variant):
+		return stage_look_proto(stage, world, map, park_file, w2_proto_variant, look_id)
+	return look
+
+
+static func stage_look_proto(stage: int, world: int, map := "", park_file := {}, proto_id := "hdri_graded", look_id := "") -> Dictionary:
+	var saved := w2_proto_variant
+	w2_proto_variant = ""
+	var look := stage_look(stage, world, map, park_file, look_id)
+	w2_proto_variant = saved
+	if world != 2 or not W2_PROTO_VARIANTS.has(proto_id):
+		return look
+	var proto: Dictionary = W2_PROTO_VARIANTS[proto_id]
+	look.merge(proto, true)
+	if not look_id.is_empty() and LOOK_ROWS.has(look_id):
+		var lv: Dictionary = LOOK_ROWS[look_id]
+		look.merge(lv, true)
+		look["fog"] = {"density": float(look.fog.get("density", 0.0)), "color": lv.fog_color}
+		look["look_id"] = look_id
+	look["w2_proto"] = proto_id
 	return look
 
 
 static func district_look(base_look: Dictionary, grade_id: String) -> Dictionary:
 	var spec: Dictionary = DISTRICT_GRADES.get(grade_id, {})
+	if spec.is_empty() and (not w2_proto_variant.is_empty() or base_look.has("w2_proto")):
+		spec = W2_DISTRICT_GRADES.get(grade_id, {})
 	if spec.is_empty() or base_look.get("time", "") != spec.time:
 		return base_look
 	var look := base_look.duplicate()
