@@ -1,6 +1,7 @@
 extends RefCounted
 
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 
 const TURN_RATE := 6.0
@@ -26,8 +27,20 @@ const FLINCH_ANGLE := 0.26
 const FLINCH_KICK := 0.14
 const BANK_GAIN := 0.035
 const BANK_MAX := 0.12
+const STEP_SMOOTH := 0.0
+const STEP_24 := 24.0
+const STEP_30 := 30.0
+const STEP_RATES := [STEP_SMOOTH, STEP_24, STEP_30]
+const STEP_HZ := STEP_SMOOTH
+
+
+static func effective_step_hz(rate := STEP_HZ) -> float:
+	if MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0 or rate <= 0.0:
+		return 0.0
+	return rate
 
 var steps := true
+var step_hz := STEP_HZ
 var tilt := Transform3D.IDENTITY
 var turn := Transform3D.IDENTITY
 
@@ -47,6 +60,11 @@ var _recoil_dir := Vector3.ZERO
 var _recoil_age := -1.0
 var _recoil_strength := 0.0
 var _bank := 0.0
+var _step_clock := 0.0
+var _step_bucket := -1
+var _held_tilt := Transform3D.IDENTITY
+var _held_turn := Transform3D.IDENTITY
+var _has_held := false
 
 
 func aim(yaw: float) -> void:
@@ -91,6 +109,9 @@ func step(delta: float, body: Node3D, velocity: Vector3, foot: float, walking :=
 	turn = Transform3D.IDENTITY
 	if not EnemyMotion.active() or delta <= 0.0:
 		_aim = NAN
+		_step_clock = 0.0
+		_step_bucket = -1
+		_has_held = false
 		return
 	var root_yaw := body.global_basis.get_euler().y
 	if not is_nan(_root_yaw):
@@ -156,7 +177,7 @@ func step(delta: float, body: Node3D, velocity: Vector3, foot: float, walking :=
 			if recoil_axis.length_squared() > 0.0001:
 				recoil_basis = Basis(recoil_axis.normalized(), FLINCH_ANGLE * _recoil_strength * recoil_k * scale)
 	var roll := (STEP_ROLL * sin(phase) * _step_mix + _bank) * scale
-	turn = Transform3D(spin * Basis(Vector3.BACK, roll), Vector3(recoil_offset.x, lift, recoil_offset.z))
+	var raw_turn := Transform3D(spin * Basis(Vector3.BACK, roll), Vector3(recoil_offset.x, lift, recoil_offset.z))
 	var pivot := Vector3(0.0, -foot, 0.0)
 	var lay := Basis.IDENTITY
 	var sink := 0.0
@@ -173,8 +194,26 @@ func step(delta: float, body: Node3D, velocity: Vector3, foot: float, walking :=
 	if angle > 0.0001:
 		var local := body.global_basis.inverse() * _tilt
 		lean = Basis(Vector3.UP.cross(local).normalized(), angle)
+	var raw_tilt := Transform3D.IDENTITY
 	if slope > 0.001 or angle > 0.0001 or recoil_basis != Basis.IDENTITY:
-		tilt = Transform3D(Basis.IDENTITY, pivot + Vector3.DOWN * sink) * Transform3D(lay * lean * recoil_basis, Vector3.ZERO) * Transform3D(Basis.IDENTITY, -pivot)
+		raw_tilt = Transform3D(Basis.IDENTITY, pivot + Vector3.DOWN * sink) * Transform3D(lay * lean * recoil_basis, Vector3.ZERO) * Transform3D(Basis.IDENTITY, -pivot)
+	var hz := effective_step_hz(step_hz)
+	if hz <= 0.0:
+		_step_clock = 0.0
+		_step_bucket = -1
+		_has_held = false
+		turn = raw_turn
+		tilt = raw_tilt
+	else:
+		var bucket := int(floorf(_step_clock * hz + 1e-6))
+		_step_clock += delta
+		if not _has_held or bucket != _step_bucket:
+			_held_turn = raw_turn
+			_held_tilt = raw_tilt
+			_step_bucket = bucket
+			_has_held = true
+		turn = _held_turn
+		tilt = _held_tilt
 
 
 func yaw() -> float:

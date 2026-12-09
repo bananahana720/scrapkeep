@@ -1,5 +1,7 @@
 extends RefCounted
 
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+
 const LENGTH := 2.0 * 240.0 / 129.0
 const TOP := 0.98
 const GROUND := -0.98
@@ -27,11 +29,32 @@ const MOVES := {
 		"out": 0.5, "clips": [[0.0, "heave", 0.0], [0.78, "big_cheer", 0.6, 0.0]]},
 }
 
+const STEP_SMOOTH := 0.0
+const STEP_24 := 24.0
+const STEP_30 := 30.0
+const STEP_RATES := [STEP_SMOOTH, STEP_24, STEP_30]
+const STEP_HZ := STEP_SMOOTH
+
 static var reduced_motion := false
 
 
 static func reset_for_tests() -> void:
 	reduced_motion = false
+
+
+static func effective_step_hz(rate := STEP_HZ) -> float:
+	if reduced_motion or MotionPrefs.reduced_motion or rate <= 0.0:
+		return 0.0
+	return rate
+
+
+static func step_time(t: float, rate := STEP_HZ) -> float:
+	var hz := effective_step_hz(rate)
+	if hz <= 0.0 or t <= 0.0 or t >= 1.0:
+		return t
+	var seconds := t * LENGTH
+	var snapped := floorf(seconds * hz + 1e-6) / hz
+	return clampf(snapped / LENGTH, 0.0, 1.0 - 1e-6)
 
 var holder: Node3D
 var core: Node3D
@@ -41,6 +64,7 @@ var animator: AnimationPlayer
 var class_id := ""
 var out := false
 var calm := false
+var step_hz := STEP_HZ
 
 var _seat := Transform3D.IDENTITY
 var _scale := Vector3.ONE
@@ -85,7 +109,9 @@ func apply(t: float) -> void:
 		return
 	if not out:
 		_climb_out()
-	var pose := pose_at(class_id, t)
+	var rate := step_hz
+	var qt := step_time(t, rate)
+	var pose := pose_at(class_id, t, rate)
 	if calm:
 		pose.spin = 0.0
 		pose.squash = 1.0
@@ -97,7 +123,7 @@ func apply(t: float) -> void:
 		var spun := Basis(Vector3.RIGHT, pose.spin) * _core_rest.basis
 		core.transform = Transform3D(spun.scaled(Vector3(1.0 + (1.0 - squash) * 0.5, squash, 1.0 + (1.0 - squash) * 0.5)),
 			_core_rest.origin + pose.shake)
-	_play(t)
+	_play(qt)
 
 
 func seat() -> void:
@@ -339,12 +365,13 @@ static func clip_for(player: AnimationPlayer, wanted: String) -> String:
 	return FALLBACK if player.has_animation(FALLBACK) else ""
 
 
-static func pose_at(id: String, t: float) -> Dictionary:
+static func pose_at(id: String, t: float, rate := STEP_HZ) -> Dictionary:
+	t = step_time(t, rate)
 	var pose := {"at": SEAT, "yaw": 0.0, "pitch": 0.0, "roll": 0.0,
 		"spin": 0.0, "squash": 1.0, "shake": Vector3.ZERO}
 	var leave := _span(t, 0.0, 0.16)
 	var back := _span(t, 0.86, 1.0)
-	var motion := 0.0 if reduced_motion else 1.0
+	var motion := 0.0 if (reduced_motion or MotionPrefs.reduced_motion) else 1.0
 	var takeoff_coil := sin(_span(t, 0.0, 0.09) * PI) * motion
 	match id:
 		"pylon_engineer":
@@ -384,7 +411,7 @@ static func pose_at(id: String, t: float) -> Dictionary:
 			var perch := Vector3(0.0, TOP + 0.12, 0.0)
 			pose.at = _hop(SEAT, perch, leave, 0.4).lerp(SEAT, _ease_in(back))
 			var growl := _span(t, 0.22, 0.56) * (1.0 - _span(t, 0.56, 0.6))
-			pose.shake = Vector3(sin(t * 160.0), sin(t * 210.0) * 0.5, cos(t * 140.0)) * 0.035 * growl * (0.0 if reduced_motion else 1.0)
+			pose.shake = Vector3(sin(t * 160.0), sin(t * 210.0) * 0.5, cos(t * 140.0)) * 0.035 * growl * motion
 			pose.pitch = (0.15 * growl - 0.11 * takeoff_coil) * motion
 			pose.squash = 1.0 - (0.08 * growl + 0.07 * takeoff_coil) * motion
 			pose.yaw = 0.15

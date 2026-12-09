@@ -36,6 +36,7 @@ func _initialize() -> void:
 	_theme_matches()
 	_scans()
 	_contrast()
+	_nine_patch_hands()
 	quit(_t.verdict())
 
 
@@ -55,6 +56,16 @@ func _theme_matches() -> void:
 		var b: StyleBoxFlat = made.get_stylebox(state, "Button")
 		_t.check("Button %s plate matches the tokens" % state, a.border_color == b.border_color and a.bg_color == b.bg_color
 			and a.border_width_top == b.border_width_top and a.draw_center == b.draw_center, "%s vs %s" % [a.border_color, b.border_color])
+	for which in UiTokens.HAND_VARIATIONS:
+		var variation: String = UiTokens.HAND_VARIATIONS[which]
+		_t.eq("%s base variation is PanelContainer" % variation, saved.get_type_variation_base(variation), &"PanelContainer")
+		var a_np := saved.get_stylebox("panel", variation) as StyleBoxTexture
+		var b_np := made.get_stylebox("panel", variation) as StyleBoxTexture
+		_t.check("%s panel nine-patch matches tokens" % variation,
+			a_np != null and b_np != null and a_np.texture != null and b_np.texture != null
+			and a_np.texture.resource_path == b_np.texture.resource_path
+			and is_equal_approx(a_np.texture_margin_left, b_np.texture_margin_left)
+			and a_np.draw_center == b_np.draw_center)
 
 
 func _scans() -> void:
@@ -148,3 +159,68 @@ func _contrast() -> void:
 		_t.check("%s words hold 4.5:1 on the plate" % pair[0], ratio >= 4.5, "%.2f" % ratio)
 	_t.check("the primary plate's words (ink on accent) hold 4.5:1", UiTokens.contrast(UiTokens.INK, UiTokens.ACCENT) >= 4.5, "%.2f" % UiTokens.contrast(UiTokens.INK, UiTokens.ACCENT))
 	_t.check("planted: slate words on the plate fail 4.5:1", UiTokens.contrast(Color("6f7f8f"), UiTokens.INK) < 4.5)
+
+
+func _nine_patch_hands() -> void:
+	var names := {
+		UiTokens.Hand.KEEPER: "KEEPER",
+		UiTokens.Hand.FLEET: "FLEET",
+		UiTokens.Hand.OLD_WORKS: "OLD_WORKS",
+		UiTokens.Hand.ROGUE: "ROGUE",
+	}
+	for which in [UiTokens.Hand.KEEPER, UiTokens.Hand.FLEET, UiTokens.Hand.OLD_WORKS, UiTokens.Hand.ROGUE]:
+		var label: String = names[which]
+		var row: Dictionary = UiTokens.HANDS[which]
+		var fill_c: Color = row.fill
+		var edge_c: Color = row.edge
+		var ink_c: Color = row.ink
+		var quiet_c: Color = row.quiet
+		var ink_cr := UiTokens.contrast(ink_c, fill_c)
+		var quiet_cr := UiTokens.contrast(quiet_c, fill_c)
+		var edge_cr := UiTokens.contrast(edge_c, fill_c)
+		_t.check("%s ink holds 4.5:1 WCAG AA on fill (%.2f)" % [label, ink_cr], ink_cr >= 4.5, "%.2f" % ink_cr)
+		_t.check("%s quiet holds 4.5:1 WCAG AA on fill (%.2f)" % [label, quiet_cr], quiet_cr >= 4.5, "%.2f" % quiet_cr)
+		_t.check("%s edge holds 3.0:1 UI contrast on fill (%.2f)" % [label, edge_cr], edge_cr >= 3.0, "%.2f" % edge_cr)
+
+		var box := UiTokens.nine_patch(which)
+		var outline_box := UiTokens.nine_patch(which, UiTokens.FOCUS_EDGE, false)
+		_t.check("%s nine_patch loads Texture2D with symmetric margins" % label,
+			box is StyleBoxTexture and box.texture != null
+			and is_equal_approx(box.texture_margin_left, UiTokens.NINE_PATCH_MARGIN)
+			and is_equal_approx(box.texture_margin_right, UiTokens.NINE_PATCH_MARGIN)
+			and is_equal_approx(box.texture_margin_top, UiTokens.NINE_PATCH_MARGIN)
+			and is_equal_approx(box.texture_margin_bottom, UiTokens.NINE_PATCH_MARGIN)
+			and box.draw_center)
+		_t.check("%s nine_patch respects fill=false and FOCUS_EDGE expand" % label,
+			not outline_box.draw_center and is_equal_approx(outline_box.expand_margin_left, float(UiTokens.FOCUS_EDGE - UiTokens.EDGE)))
+		if box.texture == null:
+			continue
+		var img := box.texture.get_image()
+		if img != null and img.is_compressed():
+			img.decompress()
+		_t.check("%s plate image is 256x256" % label, img != null and img.get_width() == 256 and img.get_height() == 256)
+		if img == null:
+			continue
+		var m := int(UiTokens.NINE_PATCH_MARGIN)
+		var probes := [Vector2i(128, 128), Vector2i(m + 4, m + 4), Vector2i(255 - m - 4, m + 4),
+			Vector2i(m + 4, 255 - m - 4), Vector2i(255 - m - 4, 255 - m - 4)]
+		var max_err := 0.0
+		var min_alpha := 1.0
+		for pt: Vector2i in probes:
+			var px := img.get_pixelv(pt)
+			max_err = maxf(max_err, maxf(absf(px.r - fill_c.r), maxf(absf(px.g - fill_c.g), absf(px.b - fill_c.b))))
+			min_alpha = minf(min_alpha, px.a)
+		_t.check("%s plate interior is flat opaque fill (err=%.4f, alpha=%.2f)" % [label, max_err, min_alpha],
+			max_err <= 0.01 and min_alpha >= 0.99, "err=%.4f alpha=%.2f" % [max_err, min_alpha])
+		var px_center := img.get_pixel(128, 128)
+		_t.check("%s rendered plate center holds 4.5:1 against ink (%.2f)" % [label, UiTokens.contrast(ink_c, px_center)],
+			UiTokens.contrast(ink_c, px_center) >= 4.5)
+		if which == UiTokens.Hand.OLD_WORKS:
+			var seam_hits := 0
+			for y in m:
+				for x in m:
+					var c := img.get_pixel(x, y)
+					if c.a > 0.5 and c.g > 0.55 and c.g - c.b > 0.25:
+						seam_hits += 1
+			_t.check("OLD_WORKS corner slice preserves glowing #9DFF3C seam inlay (%d px)" % seam_hits, seam_hits >= 4, "%d px" % seam_hits)
+	_t.check("planted: dim 2.0:1 edge on OLD_WORKS fails 3.0:1 edge check", UiTokens.contrast(Color("244248"), UiTokens.HANDS[UiTokens.Hand.OLD_WORKS].fill) < 3.0)

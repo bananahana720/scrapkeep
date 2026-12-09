@@ -40,6 +40,19 @@ static var reduced_motion: bool:
 		MotionPrefs.reduced_motion = value
 const EDGE := 2
 const FOCUS_EDGE := 3
+const NINE_PATCH_MARGIN := 32.0
+const NINE_PATCH_TEXTURES := {
+	Hand.KEEPER: "res://assets/textures/ui/nb3_plate_keeper.png",
+	Hand.FLEET: "res://assets/textures/ui/nb3_plate_fleet.png",
+	Hand.OLD_WORKS: "res://assets/textures/ui/nb3_plate_old_works.png",
+	Hand.ROGUE: "res://assets/textures/ui/nb3_plate_rogue.png",
+}
+const HAND_VARIATIONS := {
+	Hand.KEEPER: "KeeperPlate",
+	Hand.FLEET: "FleetPlate",
+	Hand.OLD_WORKS: "OldWorksPlate",
+	Hand.ROGUE: "RoguePlate",
+}
 
 
 const QUIET_ALPHA := 0.7
@@ -98,6 +111,32 @@ static func plate(edge: Color, width := EDGE, fill := true) -> StyleBoxFlat:
 	return box
 
 
+static func nine_patch_path(which: int) -> String:
+	return String(NINE_PATCH_TEXTURES.get(which, NINE_PATCH_TEXTURES[Hand.KEEPER]))
+
+
+static func nine_patch(which: int, width := EDGE, fill := true) -> StyleBoxTexture:
+	var box := StyleBoxTexture.new()
+	var path := nine_patch_path(which)
+	if ResourceLoader.exists(path):
+		box.texture = load(path) as Texture2D
+	box.draw_center = fill
+	box.texture_margin_left = NINE_PATCH_MARGIN
+	box.texture_margin_right = NINE_PATCH_MARGIN
+	box.texture_margin_top = NINE_PATCH_MARGIN
+	box.texture_margin_bottom = NINE_PATCH_MARGIN
+	box.axis_stretch_horizontal = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	box.axis_stretch_vertical = StyleBoxTexture.AXIS_STRETCH_MODE_STRETCH
+	box.content_margin_left = GAP_XL
+	box.content_margin_right = GAP_XL
+	box.content_margin_top = GAP_M
+	box.content_margin_bottom = GAP_M
+	var extra := maxf(0.0, float(width - EDGE))
+	if extra > 0.0:
+		box.set_expand_margin_all(extra)
+	return box
+
+
 static func focus_ring(left := float(GAP_L)) -> StyleBoxFlat:
 	var box := plate(TEXT, FOCUS_EDGE, false)
 	box.content_margin_left = left
@@ -137,6 +176,13 @@ static func theme() -> Theme:
 	var panel := plate(LINE)
 	t.set_stylebox("panel", "PanelContainer", panel)
 	t.set_stylebox("panel", "Panel", panel)
+	for which in HAND_VARIATIONS:
+		var variation: String = HAND_VARIATIONS[which]
+		var row: Dictionary = HANDS[which]
+		t.set_type_variation(variation, "PanelContainer")
+		t.set_stylebox("panel", variation, nine_patch(which))
+		t.set_color("font_color", variation, row.ink)
+		t.set_color("font_outline_color", variation, Color(row.fill, 0.9))
 	return t
 
 
