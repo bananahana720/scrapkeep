@@ -1186,4 +1186,9 @@ const CAMP_QUIPS_BY_CHAPTER := {
 		4: ["Four families sang in order today. Nobody scheduled the bar.", "Highdraft lanes feel familiar. Better from the crew's side."],
 		5: ["Played the old tune backwards until it belonged to us.", "Foreman sits on the bench now. Still counts the biscuits."],
 	},
+	"line_splicer": {
+		2: ["Found my old jumper lead behind the gate. Still warm.", "Chalk arrow pointed straight at Brindle's relay box."],
+		4: ["Highdraft trunk lines carry two signals now. Both clean.", "Re-spliced the ridge drop without breaking stride."],
+		5: ["Every bench wire ends back at this fire. Kettle is hot.", "Took my name off the wall and put it on the board."],
+	},
 }

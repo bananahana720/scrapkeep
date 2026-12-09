@@ -45,7 +45,7 @@ const HABIT_AXES := {"ram": ["contact", "speed", "heft"], "rebound": ["contact"]
 	"smash": ["contact"], "vault": ["air"], "weapon": ["weapon"], "special": ["weapon"], "jump": ["air"],
 	"air": ["air"], "boost": ["speed", "steer"], "grapple": ["steer"], "glide": ["air"]}
 const CLASS_AXIS := {"pylon_engineer": "steer", "runner_gunner": "speed", "demolitions_caster": "air",
-	"tarn": "contact", "tally": "weapon", "remembered_cannon": "heft"}
+	"tarn": "contact", "tally": "weapon", "remembered_cannon": "heft", "line_splicer": "steer"}
 const TAG_AXES := {"air": ["air"], "burst": ["weapon"], "close": ["contact"], "ranged": ["weapon"],
 	"mobility": ["steer", "speed"], "mounted": ["weapon"], "sustain": ["heft"], "cc_immune": ["speed"],
 	"traps": ["contact"], "stealth": ["weapon"]}

@@ -32,6 +32,7 @@ const CAST_CONTROLS := {
 	"tarn": {"cast_special": "ClampLever", "cast_line": "DrumLever"},
 	"tally": {"cast_special": "CardTab.1", "cast_line": "CardTab.2"},
 	"remembered_cannon": {"cast_special": "PlateCrank", "cast_line": "CableClamp"},
+	"line_splicer": {"cast_special": "WireLatch", "cast_line": "FuseHook"},
 }
 const CONTROL_KINDS := {"PlateCrank": "crank", "Crank": "crank", "FusePlunger": "plunger", "Plunger": "plunger",
 	"ChargeKey": "key", "CardTab.0": "tab", "CardTab.1": "tab", "CardTab.2": "tab"}

@@ -9,6 +9,7 @@ const KEST_COLOR := Palette.AMBER
 const TARN_COLOR := Palette.RUST
 const TALLY_COLOR := Palette.LEDGER
 const CANNON_COLOR := Palette.ANCIENT
+const PATCH_COLOR := Palette.TURQUOISE
 const SABLE_SCREEN := Color("a8c8f0")
 
 @export var id := ""
@@ -33,7 +34,7 @@ const SABLE_SCREEN := Color("a8c8f0")
 @export var base_hp := 100.0
 @export var hp_growth := 10.0
 
-const UNLOCK_BYS := ["start", "rescue:rivet", "rescue:dig", "rescue:isles", "boss:brindle", "leaves:3", "boss:mind"]
+const UNLOCK_BYS := ["start", "rescue:rivet", "rescue:dig", "rescue:isles", "boss:brindle", "leaves:3", "boss:mind", "trail:patch"]
 const UNLOCK_LABEL_WORDS := 9
 
 
@@ -60,6 +61,8 @@ static func unlock_row(by: String) -> String:
 			return "ledger_balanced"
 		"boss:mind":
 			return "mind_quieted"
+		"trail:patch":
+			return "patch_spliced"
 	return ""
 
 
@@ -127,6 +130,14 @@ static func all() -> Array[Resource]:
 			"bible_home": "Remembered cannon, the Mind's four families",
 			"unlock": {"by": "boss:mind", "label": "Quiet the Mind. One of its guns remembers you."},
 			"synergy_hooks": PackedStringArray(["on_lane_landed", "on_plate_exposed", "on_rush_ring"])}),
+		make({"id": "line_splicer", "display_name": "Patch", "role": "Line splicer", "species": "moth",
+			"pitch": "Bridge dead cable, carry live arc across wide gaps, and snap the whole circuit shut at speed.",
+			"weapon_id": "arc_caster", "movement_id": "grapple", "special_id": "detonation_gauge", "smash_id": "arc_slam", "line_id": "bank_shot", "ultimate_id": "cable_run",
+			"base_hp": 95.0, "hp_growth": 9.0,
+			"color": PATCH_COLOR, "shape": "wave", "motif": "patch", "sound": "cog_tick",
+			"bible_home": "Patch, unsigned wire splicer",
+			"unlock": {"by": "trail:patch", "label": "Follow all three chalk lines along the wire."},
+			"synergy_hooks": PackedStringArray(["on_vault_kick", "on_pylon_discharge", "on_mount_planted"])}),
 	]
 	return list
 

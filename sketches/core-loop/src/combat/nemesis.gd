@@ -93,6 +93,7 @@ const PILOT := {
 	"tarn": ["range"],
 	"tally": ["cc", "plating"],
 	"remembered_cannon": ["fuse"],
+	"line_splicer": ["range", "cc"],
 }
 
 const KIND_AXES := {

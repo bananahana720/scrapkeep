@@ -96,8 +96,32 @@ func _check_live_pilot() -> void:
 	_t.check("live pilot carries PilotLiveliness", live != null and is_instance_valid(live))
 	if live == null:
 		return
+	var pod := rec.get("pod") as Node3D
+	var cockpit := pod.get_node_or_null("CraftCockpitRig") as Node3D if pod != null else null
+	var yoke := cockpit.get_node_or_null("YokeRig") as Node3D if cockpit != null else null
+	_t.check("live pod mounts CraftCockpitRig with YokeRig/GaugeCluster/ThrottleLever/Pedals",
+		cockpit != null and yoke != null and cockpit.get_node_or_null("GaugeCluster") != null and cockpit.get_node_or_null("ThrottleLever") != null)
+	_t.check("live PilotLiveliness binds CraftCockpitRig yoke", live.cockpit_control("yoke") == yoke)
 	_game.set_reduced_motion(false)
 	live.reset_state()
+	if yoke != null:
+		var yoke_rest: Transform3D = yoke.transform
+		var skel := (pilot as Node).find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+		var hl := skel.find_bone("hand.L")
+		var hr := skel.find_bone("hand.R")
+		var tick_dt := 1.0 / float(Engine.physics_ticks_per_second)
+		var steps := maxi(int(round(0.4 * float(Engine.physics_ticks_per_second))), 12)
+		for _i in steps:
+			live.step_motion(tick_dt, Vector3(4.0, 0.0, -18.0), 3.4, Vector3(0.55, 0.08, -0.82).normalized(), 0.0, 0.0)
+		skel.reset_bone_poses()
+		live.step_now()
+		var yxf := yoke.global_transform
+		var err_l := (skel.global_transform * skel.get_bone_global_pose(hl).origin).distance_to(yxf * Vector3(-0.320, 0.215, 0.020))
+		var err_r := (skel.global_transform * skel.get_bone_global_pose(hr).origin).distance_to(yxf * Vector3(0.320, 0.215, 0.020))
+		var max_err := maxf(err_l, err_r)
+		_t.check("live hand-to-yoke IK grip error <= 0.015 m", max_err <= 0.015, "err=%.4fm" % max_err)
+		live.reset_state()
+		_t.check("live live.reset_state() returns YokeRig to rest", yoke.transform.is_equal_approx(yoke_rest))
 	_game.ctx.events.player_hit.emit(5.0, "test")
 	var kicked: float = absf(float(live.get("_recoil_vel")))
 	await _frames(3)

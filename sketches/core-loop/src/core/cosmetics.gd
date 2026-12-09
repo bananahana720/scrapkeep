@@ -33,6 +33,7 @@ const ROWS := {
 	"paint_tarn_dig": {"slot": "paint", "pilot": "tarn", "name": "Dig Ochre", "starter": false, "tint": Color("9a6a32")},
 	"paint_tally_cream": {"slot": "paint", "pilot": "tally", "name": "Ledger Cream", "starter": true, "tint": Color("f7f1e3")},
 	"paint_cannon_verdigris": {"slot": "paint", "pilot": "remembered_cannon", "name": "Old Verdigris", "starter": true, "tint": Color("4f7f7a")},
+	"paint_patch_slate": {"slot": "paint", "pilot": "line_splicer", "name": "Chalk Blue", "starter": true, "tint": Color("6fc8c4")},
 	"paint_any_kelp": {"slot": "paint", "pilot": "", "name": "Kelp", "starter": false, "tint": Color("3f6b4f")},
 	"paint_any_cobalt": {"slot": "paint", "pilot": "", "name": "Cobalt", "starter": false, "tint": Color("2a4fd6")},
 	"paint_any_shift": {"slot": "paint", "pilot": "", "name": "Shift Denim", "starter": false, "tint": Color("4a6a8c")},
@@ -113,6 +114,7 @@ const ROWS := {
 	"paint_tarn_unissued": {"slot": "paint", "pilot": "tarn", "name": "Unissued Red", "starter": false, "tint": Color("9e1b3b")},
 	"paint_tally_carbon": {"slot": "paint", "pilot": "tally", "name": "Carbon Copy", "starter": false, "tint": Color("3d5a99")},
 	"paint_cannon_velvet": {"slot": "paint", "pilot": "remembered_cannon", "name": "Curtain Velvet", "starter": false, "tint": Color("8e1f4f")},
+	"paint_patch_chalk": {"slot": "paint", "pilot": "line_splicer", "name": "Chalk Line", "starter": false, "tint": Color("9adbd6")},
 }
 
 

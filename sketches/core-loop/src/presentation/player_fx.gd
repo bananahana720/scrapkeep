@@ -67,6 +67,7 @@ const PILOT_WORDS := {
 	"tarn": {"smash": "GRRAK", "slam": "KRASH"},
 	"tally": {"smash": "KA-CHUNK"},
 	"remembered_cannon": {"launch": "KA-THOOM", "smash": "THOOM"},
+	"line_splicer": {"launch": "ZIP-SNAP", "smash": "SPLICE"},
 }
 const WORD_POOL := 4
 const WORDS_ALIVE := 2

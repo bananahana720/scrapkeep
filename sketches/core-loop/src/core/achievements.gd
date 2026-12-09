@@ -58,6 +58,8 @@ const ROWS := {
 		"on": "boss_defeated", "count": 1, "need": "world", "min": 3, "max": 3, "beat": "The Mind's guns went quiet. One turned up at the gate, cleaned.", "reward": {"pilot": "remembered_cannon"}},
 	"ledger_balanced": {"name": "Ledger Balanced", "text": "Return one ledger leaf per world to Moss.", "on": "world_fact",
 		"where": {"kind": "ledger_returned"}, "count": 3, "beat": "Three ledger leaves balanced. Tally walked in holding the pen that wrote them.", "reward": {"pilot": "tally"}},
+	"patch_spliced": {"name": "Bench Reopened", "text": "Find all three wire rooms along the trail.", "on": "world_fact",
+		"where": {"kind": "patch_wire_found"}, "count": 3, "hidden": true, "beat": "Chalk marks led straight back to the bench. Patch kept the kettle warm.", "reward": {"pilot": "line_splicer"}},
 	"full_rack": {"name": "Full Rack", "text": "Finish a run holding 10 parts.", "on": "run_ended",
 		"count": 1, "need": "parts", "min": 10, "reward": {"cosmetic": "paint_any_brine"}},
 	"waking_stilled": {"name": "Waking Stilled", "text": "Still the Waking in the Dig.", "on": "boss_defeated",
@@ -173,6 +175,8 @@ const ROWS := {
 		"where": {"won": true}, "count": 1, "hidden": true, "reward": {"cosmetic": "paint_tally_carbon"}},
 	"secret_paint_cannon": {"name": "Cannon's Second Coat", "text": "Win a run.", "on": "run_ended",
 		"where": {"won": true}, "count": 1, "hidden": true, "reward": {"cosmetic": "paint_cannon_velvet"}},
+	"secret_paint_patch": {"name": "Patch's Second Coat", "text": "Win a run.", "on": "run_ended",
+		"where": {"won": true}, "count": 1, "hidden": true, "reward": {"cosmetic": "paint_patch_chalk"}},
 }
 
 const MASTERY_ROWS := {
@@ -192,6 +196,8 @@ const MASTERY_ROWS := {
 		"pilot": "tally", "count": 1, "need": "world", "min": 2, "max": 2, "reward": {}},
 	"dig_mark_cannon": {"name": "Cannon's Dig Mark", "text": "Still the Waking flying the Cannon.", "on": "boss_defeated",
 		"pilot": "remembered_cannon", "count": 1, "need": "world", "min": 2, "max": 2, "reward": {}},
+	"dig_mark_patch": {"name": "Patch's Dig Mark", "text": "Still the Waking flying Patch.", "on": "boss_defeated",
+		"pilot": "line_splicer", "count": 1, "need": "world", "min": 2, "max": 2, "reward": {}},
 	"crown_mark_sable": {"name": "Sable's Crown Mark", "text": "Quiet the Mind flying Sable.", "on": "boss_defeated",
 		"pilot": "pylon_engineer", "count": 1, "need": "world", "min": 3, "max": 3, "reward": {}},
 	"crown_mark_rivet": {"name": "Rivet's Crown Mark", "text": "Quiet the Mind flying Rivet.", "on": "boss_defeated",
@@ -204,6 +210,8 @@ const MASTERY_ROWS := {
 		"pilot": "tally", "count": 1, "need": "world", "min": 3, "max": 3, "reward": {}},
 	"crown_mark_cannon": {"name": "Cannon's Crown Mark", "text": "Quiet the Mind flying the Cannon.", "on": "boss_defeated",
 		"pilot": "remembered_cannon", "count": 1, "need": "world", "min": 3, "max": 3, "reward": {}},
+	"crown_mark_patch": {"name": "Patch's Crown Mark", "text": "Quiet the Mind flying Patch.", "on": "boss_defeated",
+		"pilot": "line_splicer", "count": 1, "need": "world", "min": 3, "max": 3, "reward": {}},
 	"ach_rogues_all": {"name": "Off the Books", "text": "Down three rogue machines across the works.", "on": "world_fact",
 		"where": {"kind": "rogue_downed"}, "count": 3, "reward": {}},
 	"ach_patch_trail": {"name": "Signed in Chalk", "text": "Find all three wire rooms along the trail.", "on": "world_fact",

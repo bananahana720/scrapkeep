@@ -73,7 +73,7 @@ func _check_patch_preview() -> void:
 		_t.check("%s builds shell node" % id, preview.ball != null)
 		var pod: Node3D = preview._pod
 		var pilot := pod.get_node_or_null("AnimatedPilot") if pod != null else null
-		_t.eq("%s seats Patch animated pilot" % id, pilot.scene_file_path if pilot != null else "", HeroAssets.HIDDEN_PILOTS["line_splicer"])
+		_t.eq("%s seats Patch animated pilot" % id, pilot.scene_file_path if pilot != null else "", HeroAssets.PILOTS["line_splicer"])
 		var required := ["splice_post0", "splice_post1", "cable0", "cable1", "junction", "cut_ring", "spark0", "spark1", "spark2"]
 		var missing := required.filter(func(k): return not preview._props.has(k))
 		_t.eq("%s has salvage cable-splicer props" % id, missing, [])

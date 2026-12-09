@@ -692,48 +692,60 @@ static func mount_cockpit_rig(parent_pod: Node3D, accent_color: Color = Palette.
 		root_rig.name = "CraftCockpitRig"
 		parent_pod.add_child(root_rig)
 
-	var yoke := MeshInstance3D.new()
-	yoke.name = "YokeRig"
-	yoke.mesh = build_cockpit_yoke_mesh()
+	var yoke := root_rig.get_node_or_null("YokeRig") as MeshInstance3D
+	if yoke == null:
+		yoke = MeshInstance3D.new()
+		yoke.name = "YokeRig"
+		yoke.mesh = build_cockpit_yoke_mesh()
+		root_rig.add_child(yoke)
 	yoke.position = CANONICAL_YOKE_PIVOT
+	yoke.rotation = Vector3.ZERO
 	apply_materials(yoke, accent_color)
-	root_rig.add_child(yoke)
 	out["yoke"] = yoke
 
-	var gauges := MeshInstance3D.new()
-	gauges.name = "GaugeCluster"
-	gauges.mesh = build_gauge_cluster_mesh()
+	var gauges := root_rig.get_node_or_null("GaugeCluster") as MeshInstance3D
+	if gauges == null:
+		gauges = MeshInstance3D.new()
+		gauges.name = "GaugeCluster"
+		gauges.mesh = build_gauge_cluster_mesh()
+		root_rig.add_child(gauges)
 	gauges.position = CANONICAL_DASH_ORIGIN
+	gauges.rotation = Vector3.ZERO
 	apply_materials(gauges, accent_color)
-	root_rig.add_child(gauges)
 	out["gauges"] = gauges
 
-	var throttle := MeshInstance3D.new()
-	throttle.name = "ThrottleLever"
-	throttle.mesh = build_cockpit_pedal_mesh()
+	var throttle := root_rig.get_node_or_null("ThrottleLever") as MeshInstance3D
+	if throttle == null:
+		throttle = MeshInstance3D.new()
+		throttle.name = "ThrottleLever"
+		throttle.mesh = build_cockpit_pedal_mesh()
+		root_rig.add_child(throttle)
 	throttle.position = Vector3(-0.38, -0.05, -0.44)
 	throttle.scale = Vector3(0.55, 0.72, 0.55)
 	throttle.rotation_degrees = Vector3(180.0, 0.0, 0.0)
 	apply_materials(throttle, accent_color)
-	root_rig.add_child(throttle)
 	out["throttle"] = throttle
 
-	var pedal_l := MeshInstance3D.new()
-	pedal_l.name = "PedalL"
-	pedal_l.mesh = build_cockpit_pedal_mesh()
+	var pedal_l := root_rig.get_node_or_null("PedalL") as MeshInstance3D
+	if pedal_l == null:
+		pedal_l = MeshInstance3D.new()
+		pedal_l.name = "PedalL"
+		pedal_l.mesh = build_cockpit_pedal_mesh()
+		root_rig.add_child(pedal_l)
 	pedal_l.position = Vector3(-0.16, -0.25, -0.48)
 	pedal_l.rotation_degrees = Vector3(0.0, 180.0, 0.0)
 	apply_materials(pedal_l, accent_color)
-	root_rig.add_child(pedal_l)
 	out["pedal_l"] = pedal_l
 
-	var pedal_r := MeshInstance3D.new()
-	pedal_r.name = "PedalR"
-	pedal_r.mesh = build_cockpit_pedal_mesh()
+	var pedal_r := root_rig.get_node_or_null("PedalR") as MeshInstance3D
+	if pedal_r == null:
+		pedal_r = MeshInstance3D.new()
+		pedal_r.name = "PedalR"
+		pedal_r.mesh = build_cockpit_pedal_mesh()
+		root_rig.add_child(pedal_r)
 	pedal_r.position = Vector3(0.16, -0.25, -0.48)
 	pedal_r.rotation_degrees = Vector3(0.0, 180.0, 0.0)
 	apply_materials(pedal_r, accent_color)
-	root_rig.add_child(pedal_r)
 	out["pedal_r"] = pedal_r
 
 	out["root"] = root_rig

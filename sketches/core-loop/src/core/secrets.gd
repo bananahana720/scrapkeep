@@ -50,6 +50,7 @@ const PAINTS := {
 	"tarn": "paint_tarn_unissued",
 	"tally": "paint_tally_carbon",
 	"remembered_cannon": "paint_cannon_velvet",
+	"line_splicer": "paint_patch_chalk",
 }
 const PAINT_ROWS := {
 	"pylon_engineer": "secret_paint_sable",
@@ -58,6 +59,7 @@ const PAINT_ROWS := {
 	"tarn": "secret_paint_tarn",
 	"tally": "secret_paint_tally",
 	"remembered_cannon": "secret_paint_cannon",
+	"line_splicer": "secret_paint_patch",
 }
 const ROOM_PAY := {"rarities": ["rare"]}
 

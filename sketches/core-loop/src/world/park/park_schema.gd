@@ -106,7 +106,7 @@ const LANDMARK := "landmark"
 const MIN_WAYMARKS := 3
 const MAX_WAYMARKS := 5
 
-const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon"]
+const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon", "patch"]
 const LINE_BAND := "PARK.md section 8"
 
 const TOP_FIELDS := {

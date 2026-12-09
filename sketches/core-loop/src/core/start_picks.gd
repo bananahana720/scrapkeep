@@ -32,6 +32,9 @@ const LISTS := {
 	"remembered_cannon": [{"do": "part", "part": "focus_lens"}, {"do": "part", "part": "long_barrel"},
 		{"do": "part", "part": "slag_rounds"}, {"do": "part", "part": "rivet_plating"},
 		{"do": "cogs"}, {"do": "core"}],
+	"line_splicer": [{"do": "part", "part": "chain_arc"}, {"do": "part", "part": "magnet_spool"},
+		{"do": "part", "part": "long_barrel"}, {"do": "part", "part": "loose_trigger"},
+		{"do": "cogs"}, {"do": "core"}],
 }
 
 

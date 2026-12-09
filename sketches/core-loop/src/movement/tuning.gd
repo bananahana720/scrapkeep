@@ -116,6 +116,7 @@ const BANK_ROWS := {
 	"tarn": {"ratio": 1.24, "decay_s": 1.0, "hold": 0.15, "exp": 3.0},
 	"tally": {"ratio": 1.21, "decay_s": 1.4, "hold": 0.0, "exp": 1.6},
 	"remembered_cannon": {"ratio": 1.28, "decay_s": 1.1, "hold": 0.5, "exp": 1.0},
+	"line_splicer": {"ratio": 1.18, "decay_s": 1.1, "hold": 0.25, "exp": 1.2},
 }
 
 

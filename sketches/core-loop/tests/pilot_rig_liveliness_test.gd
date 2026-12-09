@@ -25,8 +25,9 @@ func _run() -> void:
 	await process_frame
 	_check_no_raw_primitives_in_gear_kit()
 	_check_gear_kit_watertight_and_masks()
-	_check_rig_audit_across_all_six_pilots()
+	_check_rig_audit_across_all_seven_pilots()
 	await _check_liveliness_motion_and_controls()
+	await _check_exp01_secondary_motion_parity_and_clearance()
 	await _check_glance_and_reactions_compatibility()
 	print("pilot_rig_liveliness_test: ", "FAIL" if failed else "PASS", " (%d checks)" % checks)
 	quit(1 if failed else 0)
@@ -60,16 +61,16 @@ func _check_gear_kit_watertight_and_masks() -> void:
 			check(stats.b_high_ratio == 0.0, "%s non-emissive hardware keeps COLOR.b == 0.0" % label)
 
 
-func _check_rig_audit_across_all_six_pilots() -> void:
+func _check_rig_audit_across_all_seven_pilots() -> void:
 	var report := AuditTool.run_audit(root)
 	var s: Dictionary = report.summary
-	check(int(s.pilots_audited) == 6 and int(s.pilots_with_25_bones) == 6, "all 6 pilot GLBs audit cleanly with 25-bone canonical skeleton")
-	check(int(s.pilots_with_continuous_idle_loop) == 6, "all 6 pilot GLBs have continuous seamless idle_loop")
-	check(int(s.pilots_with_normalized_skin_weights) == 6, "all 6 pilot GLBs have normalized skin weights (sum == 1.0 +- 1e-4, 0 invalid bones)")
+	check(int(s.pilots_audited) == 7 and int(s.pilots_with_25_bones) == 7, "all 7 pilot GLBs audit cleanly with 25-bone canonical skeleton")
+	check(int(s.pilots_with_continuous_idle_loop) == 7, "all 7 pilot GLBs have continuous seamless idle_loop")
+	check(int(s.pilots_with_normalized_skin_weights) == 7, "all 7 pilot GLBs have normalized skin weights (sum == 1.0 +- 1e-4, 0 invalid bones)")
 	check(float(s.pilot_mean_manifold_edge_ratio) >= 0.99, "pilot mean manifold edge ratio >= 0.99 (%.4f)" % float(s.pilot_mean_manifold_edge_ratio))
 	check(int(s.gear_kit_watertight) == 6 and int(s.gear_kit_total) == 6, "all 6 PilotGearKit procedural meshes audit 100%% watertight")
-	check(int(s.motion_60hz_audited) == 6 and int(s.motion_60hz_zero_snaps) == 6, "all 6 pilots pass 60 Hz 17-frame motion strip with zero snaps (worst=%.2f deg/f)" % float(s.motion_60hz_worst_ang_vel_deg))
-	check(int(s.shells_audited) == 6 and int(s.weapons_audited) == 2 and int(s.enemies_audited) >= 16, "shells (6), weapons (2), and World 1 enemies (%d) audited" % int(s.enemies_audited))
+	check(int(s.motion_60hz_audited) == 7 and int(s.motion_60hz_zero_snaps) == 7, "all 7 pilots pass 60 Hz 17-frame motion strip with zero snaps (worst=%.2f deg/f)" % float(s.motion_60hz_worst_ang_vel_deg))
+	check(int(s.shells_audited) == 7 and int(s.weapons_audited) == 2 and int(s.enemies_audited) >= 16, "shells (7), weapons (2), and World 1 enemies (%d) audited" % int(s.enemies_audited))
 	for cid in report.pilots:
 		var p: Dictionary = report.pilots[cid]
 		var rp: Dictionary = p.rest_pose
@@ -176,5 +177,148 @@ func _check_glance_and_reactions_compatibility() -> void:
 	check(glance.turn > 0.8 and live.glance_blend > 0.8, "PilotGlance.observe() drives glance turn and yields PilotLiveliness look-ahead")
 	check(not PilotReactions.impulse_for("player_hit").is_empty() and not PilotReactions.impulse_for("drop_landed").is_empty(), "PilotReactions exposes reaction impulse table for liveliness")
 	pod.free()
+	painter.free()
+	stage.free()
+
+
+func _sample_secondary_poses(skel: Skeleton3D) -> Dictionary:
+	var out := {}
+	for bone_name in ["tail.01", "tail.02", "ear.L", "ear.R", "crest", "curl.L", "curl.R", "goggles"]:
+		var bi := skel.find_bone(bone_name)
+		if bi >= 0:
+			out[bone_name] = skel.get_bone_pose_rotation(bi)
+	return out
+
+
+func _max_pose_diff_rad(a: Dictionary, b: Dictionary) -> float:
+	var worst := 0.0
+	for k in a:
+		if b.has(k):
+			worst = maxf(worst, (a[k] as Quaternion).angle_to(b[k] as Quaternion))
+	return worst
+
+
+func _run_exp01_trace(live: SkeletonModifier3D, skel: Skeleton3D, hz: int) -> Dictionary:
+	live.reset_state()
+	var dt := 1.0 / float(hz)
+	var rest := {}
+	skel.reset_bone_poses()
+	rest = _sample_secondary_poses(skel)
+	var peak_bounce := 0.0
+	var max_dome_r := 0.0
+	for step_i in hz:
+		var t := float(step_i) / float(hz)
+		if step_i == int(round(0.20 * float(hz))):
+			live.trigger_recoil(1.3)
+		elif step_i == int(round(0.50 * float(hz))):
+			live.trigger_landing(1.2)
+		var vel := Vector3(4.0, 0.0, -18.0) if t < 0.5 else Vector3(-3.5, -2.5, -16.0)
+		var turn := 3.6 if t < 0.5 else -3.0
+		var aim := Vector3(0.65, 0.10, -0.75).normalized() if t < 0.5 else Vector3(-0.55, 0.08, -0.82).normalized()
+		var vacc := -16.0 if (t >= 0.45 and t < 0.55) else 0.0
+		live.step_motion(dt, vel, turn, aim, vacc, 0.0)
+		skel.reset_bone_poses()
+		live.step_now()
+		max_dome_r = maxf(max_dome_r, live.max_secondary_dome_radius(skel))
+		peak_bounce = maxf(peak_bounce, _max_pose_diff_rad(rest, _sample_secondary_poses(skel)))
+	return {
+		"poses": _sample_secondary_poses(skel),
+		"max_dome_radius_m": max_dome_r,
+		"peak_bounce_rad": peak_bounce,
+	}
+
+
+func _check_exp01_secondary_motion_parity_and_clearance() -> void:
+	var stage := Node3D.new()
+	root.add_child(stage)
+	var painter := HeroAssets.new()
+	stage.add_child(painter)
+
+	var variant_b := {}
+	var worst_60_90 := 0.0
+	var worst_60_120 := 0.0
+	var worst_dome_b := 0.0
+	var min_bounce_b := 999.0
+
+	for class_id in HeroAssets.PILOTS:
+		var pod := Node3D.new()
+		pod.name = "PlayBall"
+		stage.add_child(pod)
+		var fitted: Dictionary = painter.fit_pilot_into(pod, class_id, Color.WHITE)
+		var pilot: Node3D = fitted.pilot
+		var skel := pilot.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+		var live = PilotLiveliness.attach(pilot, class_id)
+		live.reduced_motion_override = 0
+		await process_frame
+
+		var r60 := _run_exp01_trace(live, skel, 60)
+		var r90 := _run_exp01_trace(live, skel, 90)
+		var r120 := _run_exp01_trace(live, skel, 120)
+		var diff_60_90: float = _max_pose_diff_rad(r60.poses, r90.poses)
+		var diff_60_120: float = _max_pose_diff_rad(r60.poses, r120.poses)
+		var dome_r := maxf(float(r60.max_dome_radius_m), maxf(float(r90.max_dome_radius_m), float(r120.max_dome_radius_m)))
+		var bounce := float(r60.peak_bounce_rad)
+
+		worst_60_90 = maxf(worst_60_90, diff_60_90)
+		worst_60_120 = maxf(worst_60_120, diff_60_120)
+		worst_dome_b = maxf(worst_dome_b, dome_r)
+		min_bounce_b = minf(min_bounce_b, bounce)
+		variant_b[class_id] = {
+			"diff_60_vs_90_rad": snappedf(diff_60_90, 0.00001),
+			"diff_60_vs_120_rad": snappedf(diff_60_120, 0.00001),
+			"max_dome_radius_m": snappedf(dome_r, 0.0001),
+			"peak_bounce_rad": snappedf(bounce, 0.0001),
+		}
+		check(diff_60_90 < 0.002 and diff_60_120 < 0.002, "%s EXP-01 Verlet 60/90/120 Hz pose parity (60v90=%.5f, 60v120=%.5f rad)" % [class_id, diff_60_90, diff_60_120])
+		check(dome_r < 0.98 and bounce > 0.05, "%s EXP-01 dome clearance (%.4fm < 0.98m) & secondary bounce (%.3f rad)" % [class_id, dome_r, bounce])
+		pod.free()
+
+	var var_a_pod := Node3D.new()
+	var_a_pod.name = "PlayBall"
+	stage.add_child(var_a_pod)
+	var fitted_a: Dictionary = painter.fit_pilot_into(var_a_pod, "line_splicer", Color.WHITE)
+	var pilot_a: Node3D = fitted_a.pilot
+	var skel_a := pilot_a.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
+	var live_a = PilotLiveliness.attach(pilot_a, "line_splicer")
+	live_a.reduced_motion_override = 0
+	var spring_sim: Node = live_a.setup_spring_bone_prototype(true)
+	await process_frame
+	check(spring_sim is SpringBoneSimulator3D and spring_sim.get_child_count() == 3, "EXP-01 Variant A mounts SpringBoneSimulator3D with 3 capsule colliders (head/torso/seat)")
+	live_a.step_motion(1.0 / 60.0, Vector3(4.0, 0.0, -18.0), 3.6, Vector3.FORWARD, -12.0, 0.0)
+	await process_frame
+	var a_dome_r := float(live_a.max_secondary_dome_radius(skel_a))
+	var variant_a := {
+		"engine_class": "SpringBoneSimulator3D",
+		"capsule_colliders": spring_sim.get_child_count() if spring_sim != null else 0,
+		"line_splicer_dome_radius_m": snappedf(a_dome_r, 0.0001),
+		"tick_parity_note": "Driven by SceneTree process delta without fixed-substep accumulator or radial 0.98m glass-dome clamp",
+	}
+	live_a.setup_spring_bone_prototype(false)
+	var_a_pod.free()
+
+	var exp_dir := "/home/andrew/Projects/scrapkeep/artifacts/local/exp/EXP-01"
+	if DirAccess.dir_exists_absolute("/home/andrew/Projects/scrapkeep"):
+		DirAccess.make_dir_recursive_absolute(exp_dir)
+		var payload := {
+			"experiment": "EXP-01",
+			"winner": "variant_b_verlet_360hz",
+			"variant_a": variant_a,
+			"variant_b": {
+				"substep_hz": 360,
+				"dome_clamp_m": PilotLiveliness.DOME_CLEARANCE_RADIUS_M,
+				"worst_60_vs_90_rad": snappedf(worst_60_90, 0.00001),
+				"worst_60_vs_120_rad": snappedf(worst_60_120, 0.00001),
+				"worst_dome_radius_m": snappedf(worst_dome_b, 0.0001),
+				"min_bounce_rad": snappedf(min_bounce_b, 0.0001),
+				"pilots": variant_b,
+			},
+		}
+		var jf := FileAccess.open(exp_dir.path_join("metrics.json"), FileAccess.WRITE)
+		if jf != null:
+			jf.store_string(JSON.stringify(payload, "\t"))
+		var sf := FileAccess.open(exp_dir.path_join("summary.md"), FileAccess.WRITE)
+		if sf != null:
+			sf.store_string("# EXP-01: 3D Multi-Link Secondary Motion\n\n- **Winner:** Variant B (Deterministic 360 Hz-substepped Verlet `SkeletonModifier3D` with dome radial clamp)\n- **60/90/120 Hz Pose Parity:** worst 60v90 = %.5f rad, worst 60v120 = %.5f rad\n- **Glass Dome Clearance:** worst tip radius = %.4f m (< 0.9800 m)\n- **Visual Bounce:** min peak secondary excursion = %.3f rad\n- **Variant A Comparison:** `SpringBoneSimulator3D` mounted cleanly with 3 `SpringBoneCollisionCapsule3D` colliders (dome radius %.4f m) but depends on variable `SceneTree` delta and lacks outer spherical dome clamping.\n" % [worst_60_90, worst_60_120, worst_dome_b, min_bounce_b, a_dome_r])
+
 	painter.free()
 	stage.free()

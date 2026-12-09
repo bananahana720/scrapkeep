@@ -83,10 +83,9 @@ const PILOTS := {
 	"tarn": "res://assets/models/pilot_tarn_anim.glb",
 	"tally": "res://assets/models/pilot_tally_anim.glb",
 	"remembered_cannon": "res://assets/models/pilot_cannon_anim.glb",
-}
-const HIDDEN_PILOTS := {
 	"line_splicer": "res://assets/models/pilot_patch_anim.glb",
 }
+const HIDDEN_PILOTS := {}
 
 
 const SHELLS := {
@@ -96,10 +95,10 @@ const SHELLS := {
 	"tarn": "res://assets/models/world_one/shell_tarn.glb",
 	"tally": "res://assets/models/world_one/shell_tally.glb",
 	"remembered_cannon": "res://assets/models/world_one/shell_cannon.glb",
-}
-const HIDDEN_SHELLS := {
 	"line_splicer": "res://assets/models/world_one/shell_patch.glb",
 }
+const HIDDEN_SHELLS := {}
+const BASE_ONLY_SHELLS := {"line_splicer": true}
 const WEAPONS := {
 	"runner_gunner": "res://assets/models/world_one/rivet_revolvers.glb",
 	"demolitions_caster": "res://assets/models/world_one/kest_clacker.glb",
@@ -382,6 +381,8 @@ func paint(root: Node, tints: Dictionary) -> void:
 	var stack: Array[Node] = [root]
 	while not stack.is_empty():
 		var node: Node = stack.pop_back()
+		if node != root and node.name == "CraftCockpitRig":
+			continue
 		stack.append_array(node.get_children())
 		if node is MeshInstance3D:
 			var mi := node as MeshInstance3D
@@ -1088,7 +1089,7 @@ func shell_layers(pilot: String, variant: String, paths: Dictionary) -> Array[St
 			_warn_logged("shell_layer:%s:%d" % [use, n], "hero_assets: shell variant '%s' lacks its class %d layer; borrowing the default" % [use, n])
 			path = shell_path(pilot, "", n, paths)
 		if not _loadable(path):
-			if not HIDDEN_SHELLS.has(pilot):
+			if not BASE_ONLY_SHELLS.has(pilot) and not HIDDEN_SHELLS.has(pilot):
 				_warn_logged("shell_default_layer:%s:%d" % [pilot, n], "hero_assets: %s has no class %d layer; nothing shows for it" % [pilot, n])
 			path = ""
 		out.append(path)
@@ -1273,6 +1274,8 @@ func fit_shell_into(ball: Node3D, pilot: String, variant: String, heft_class: in
 	for pair in ring_holders:
 		pair[1].visible = pair[0].visible
 	BallLooks.dress(ball_look(), rec)
+	if BallLooks.PLATED.has(ball_look()):
+		PilotGearKit.mount_cockpit_rig(pod, tints.get("class", Palette.ARC))
 	InkOutline.apply(core, "pilot")
 	InkOutline.apply(pod, "pilot")
 	_bank_hull(pod, false)
@@ -1545,6 +1548,12 @@ func _step_weapon_rig(rec: Dictionary, delta: float) -> void:
 		rec["rig_look"] = look
 		rec["rig_parts"] = parts.duplicate()
 		rec["rig_ref"] = rig
+	elif rig == null:
+		var ring := pod.get_node_or_null("WeaponRing") as Node3D
+		if ring != null:
+			rig = ring.get_node_or_null(WeaponRigFx.NODE_NAME) as Node3D
+			if rig != null:
+				rec["rig_ref"] = rig
 	if rig == null or not is_instance_valid(rig):
 		return
 	var driver = _live_weapon_driver()
@@ -1717,7 +1726,11 @@ func _fit_pilot(rec: Dictionary) -> void:
 func _dress_live_pilot(rec: Dictionary) -> SkeletonModifier3D:
 	PilotGearKit.mount_pilot_wearables(rec.pilot, rec.player.class_color(), true)
 	var live: SkeletonModifier3D = rec.glance.liveliness()
-	var rig := (rec.pod as Node3D).get_node_or_null("CraftCockpitRig")
+	var pod := rec.pod as Node3D
+	var rig := pod.get_node_or_null("CraftCockpitRig") if pod != null else null
+	if rig == null and pod != null and BallLooks.PLATED.has(ball_look()):
+		PilotGearKit.mount_cockpit_rig(pod, rec.player.class_color())
+		rig = pod.get_node_or_null("CraftCockpitRig")
 	if live != null and rig != null:
 		var controls := {}
 		for key in COCKPIT_CONTROLS:

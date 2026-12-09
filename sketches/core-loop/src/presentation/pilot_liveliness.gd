@@ -29,6 +29,19 @@ const GFORCE_MULT := 1.22
 const STEP_SMOOTH := 0.0
 const STEP_30 := 30.0
 const STEP_HZ := STEP_30
+const FIXED_SUBSTEP := 1.0 / 360.0
+const DOME_CLEARANCE_RADIUS_M := 0.94
+const GLASS_DOME_RADIUS_M := 0.98
+const VERLET_CHAINS := {
+	"tail.01": {"stiffness": 58.0, "damping": 7.5, "drive": 1.05, "max_rad": 0.42, "tip_m": 0.24, "child": "tail.02"},
+	"tail.02": {"stiffness": 46.0, "damping": 6.4, "drive": 1.35, "max_rad": 0.52, "tip_m": 0.18, "parent_chain": "tail.01"},
+	"ear.L": {"stiffness": 76.0, "damping": 8.4, "drive": 0.92, "max_rad": 0.36, "tip_m": 0.18},
+	"ear.R": {"stiffness": 76.0, "damping": 8.4, "drive": 0.92, "max_rad": 0.36, "tip_m": 0.18},
+	"crest": {"stiffness": 82.0, "damping": 8.8, "drive": 0.90, "max_rad": 0.34, "tip_m": 0.18},
+	"curl.L": {"stiffness": 64.0, "damping": 7.2, "drive": 1.12, "max_rad": 0.38, "tip_m": 0.18},
+	"curl.R": {"stiffness": 64.0, "damping": 7.2, "drive": 1.12, "max_rad": 0.38, "tip_m": 0.18},
+	"goggles": {"stiffness": 135.0, "damping": 13.5, "drive": 0.45, "max_rad": 0.08, "tip_m": 0.09},
+}
 
 var gforce_mult := GFORCE_MULT
 var pilot_class := "pylon_engineer"
@@ -36,6 +49,7 @@ var liveliness_weight := 1.0
 var glance_blend := 0.0
 var reduced_motion_override := -1
 var step_hz := STEP_HZ
+var secondary_mode := "verlet"
 
 var _phase := 0.0
 var _look_yaw := 0.0
@@ -52,6 +66,8 @@ var _secondary_lag := 0.0
 var _secondary_vel := 0.0
 var _throttle := 0.0
 var _pedal_phase := 0.0
+var _substep_accum := 0.0
+var _substep_count := 0
 var _step_clock := 0.0
 var _step_bucket := -1
 var _held_phase := 0.0
@@ -59,7 +75,13 @@ var _held_secondary := 0.0
 var _held_bank_sec := 0.0
 var _held_bounce_sec := 0.0
 var _held_recoil_sec := 0.0
+var _held_verlet := {}
 var _has_held := false
+
+var _verlet_pos := {}
+var _verlet_prev := {}
+var _last_dome_radius_m := 0.0
+var _spring_sim: Node = null
 
 var _has_prev_xf := false
 var _prev_origin := Vector3.ZERO
@@ -119,6 +141,11 @@ func bind_cockpit_controls(controls: Dictionary) -> void:
 			_control_rest[String(key)] = (node as Node3D).transform
 
 
+func cockpit_control(key: String) -> Node3D:
+	var node = _controls.get(key)
+	return node as Node3D if node is Node3D and is_instance_valid(node) else null
+
+
 func reset_state() -> void:
 	_phase = 0.0
 	_look_yaw = 0.0
@@ -135,6 +162,8 @@ func reset_state() -> void:
 	_secondary_vel = 0.0
 	_throttle = 0.0
 	_pedal_phase = 0.0
+	_substep_accum = 0.0
+	_substep_count = 0
 	_step_clock = 0.0
 	_step_bucket = -1
 	_held_phase = 0.0
@@ -142,9 +171,83 @@ func reset_state() -> void:
 	_held_bank_sec = 0.0
 	_held_bounce_sec = 0.0
 	_held_recoil_sec = 0.0
+	_held_verlet.clear()
+	_verlet_pos.clear()
+	_verlet_prev.clear()
+	_last_dome_radius_m = 0.0
+	if _spring_sim != null and is_instance_valid(_spring_sim) and _spring_sim.has_method("reset"):
+		_spring_sim.call("reset")
 	_has_held = false
 	_has_prev_xf = false
 	_apply_cockpit_controls(0.0)
+
+
+func setup_spring_bone_prototype(enable: bool) -> Node:
+	var skel := get_skeleton()
+	if skel == null:
+		return null
+	var existing := skel.get_node_or_null("PilotSpringBones")
+	if not enable:
+		if existing != null:
+			skel.remove_child(existing)
+			existing.queue_free()
+		_spring_sim = null
+		secondary_mode = "verlet"
+		return null
+	secondary_mode = "spring_bone"
+	if existing != null and is_instance_valid(existing):
+		_spring_sim = existing
+		return existing
+	var sim := SpringBoneSimulator3D.new()
+	sim.name = "PilotSpringBones"
+	skel.add_child(sim)
+	var colliders: Array[NodePath] = []
+	for spec in [
+		{"name": "HeadCol", "bone": "head", "radius": 0.15, "height": 0.34, "offset": Vector3(0.0, 0.08, 0.0)},
+		{"name": "TorsoCol", "bone": "spine_02", "radius": 0.21, "height": 0.46, "offset": Vector3(0.0, 0.06, 0.0)},
+		{"name": "SeatCol", "bone": "pelvis", "radius": 0.24, "height": 0.48, "offset": Vector3(0.0, -0.04, 0.04)},
+	]:
+		var bi := skel.find_bone(String(spec.bone))
+		if bi < 0:
+			continue
+		var cap := SpringBoneCollisionCapsule3D.new()
+		cap.name = String(spec.name)
+		cap.bone_name = String(spec.bone)
+		cap.radius = float(spec.radius)
+		cap.height = float(spec.height)
+		cap.position_offset = spec.offset
+		sim.add_child(cap)
+		colliders.append(sim.get_path_to(cap))
+	var chain_specs := [
+		{"root": "tail.01", "end": "tail.02", "extend": false, "len": 0.0, "stiff": 0.48, "drag": 0.16, "grav": 0.15, "rad": 0.04},
+		{"root": "ear.L", "end": "ear.L", "extend": true, "len": 0.16, "stiff": 0.62, "drag": 0.18, "grav": 0.10, "rad": 0.03},
+		{"root": "ear.R", "end": "ear.R", "extend": true, "len": 0.16, "stiff": 0.62, "drag": 0.18, "grav": 0.10, "rad": 0.03},
+		{"root": "crest", "end": "crest", "extend": true, "len": 0.16, "stiff": 0.66, "drag": 0.20, "grav": 0.08, "rad": 0.03},
+		{"root": "curl.L", "end": "curl.L", "extend": true, "len": 0.15, "stiff": 0.56, "drag": 0.16, "grav": 0.14, "rad": 0.03},
+		{"root": "curl.R", "end": "curl.R", "extend": true, "len": 0.15, "stiff": 0.56, "drag": 0.16, "grav": 0.14, "rad": 0.03},
+		{"root": "goggles", "end": "goggles", "extend": true, "len": 0.08, "stiff": 0.90, "drag": 0.28, "grav": 0.02, "rad": 0.02},
+	]
+	var valid_chains := []
+	for cs in chain_specs:
+		if skel.find_bone(String(cs.root)) >= 0 and skel.find_bone(String(cs.end)) >= 0:
+			valid_chains.append(cs)
+	sim.set_setting_count(valid_chains.size())
+	for i in valid_chains.size():
+		var cs: Dictionary = valid_chains[i]
+		sim.set_root_bone_name(i, String(cs.root))
+		sim.set_end_bone_name(i, String(cs.end))
+		sim.set_extend_end_bone(i, bool(cs.extend))
+		if bool(cs.extend):
+			sim.set_end_bone_length(i, float(cs.len))
+		sim.set_stiffness(i, float(cs.stiff))
+		sim.set_drag(i, float(cs.drag))
+		sim.set_gravity(i, float(cs.grav))
+		sim.set_radius(i, float(cs.rad))
+		sim.set_collision_count(i, colliders.size())
+		for ci in colliders.size():
+			sim.set_collision_path(i, ci, colliders[ci])
+	_spring_sim = sim
+	return sim
 
 
 func step_motion(
@@ -165,8 +268,6 @@ func step_motion(
 		return
 
 	var prof := profile()
-	_phase = fmod(_phase + dt * TAU * float(prof.breath_hz), TAU * 8.0)
-
 	var look_scale := 1.0 - glance_blend * 0.85
 	var aim_flat := Vector3(aim_local_dir.x, 0.0, aim_local_dir.z)
 	var target_yaw := 0.0
@@ -175,61 +276,137 @@ func step_motion(
 	target_yaw = clampf(target_yaw + clampf(-turn_rate_rad_s * 0.16, -0.30, 0.30), -MAX_LOOK_YAW_RAD, MAX_LOOK_YAW_RAD) * look_scale
 	var target_pitch := clampf(aim_local_dir.y * 0.35 + clampf(local_velocity.y * 0.025, -0.20, 0.20), -MAX_LOOK_PITCH_RAD, MAX_LOOK_PITCH_RAD) * look_scale
 	var snap_rate := 10.0 * float(prof.head_snap)
-	_look_yaw = lerpf(_look_yaw, target_yaw, 1.0 - exp(-snap_rate * dt))
-	_look_pitch = lerpf(_look_pitch, target_pitch, 1.0 - exp(-snap_rate * dt))
 
 	var g_mult := clampf(gforce_mult, 0.5, 1.55)
 	var speed_fwd := clampf(-local_velocity.z, -24.0, 28.0)
 	var lateral_g := clampf((turn_rate_rad_s * maxf(absf(speed_fwd) * 0.085, 0.38) + local_velocity.x * 0.062) * g_mult, -2.5, 2.5)
 	var target_bank := clampf(lateral_g * 0.22, -MAX_BANK_RAD, MAX_BANK_RAD)
-	var bank_acc := (target_bank - _bank) * 78.0 - _bank_vel * 12.0
-	_bank_vel += bank_acc * dt
-	_bank = clampf(_bank + _bank_vel * dt, -MAX_BANK_RAD, MAX_BANK_RAD)
-
 	var target_lean := clampf((speed_fwd * 0.012 - vertical_accel * 0.009) * g_mult, -MAX_LEAN_RAD, MAX_LEAN_RAD)
-	var lean_acc := (target_lean - _lean) * 66.0 - _lean_vel * 11.0
-	_lean_vel += lean_acc * dt
-	_lean = clampf(_lean + _lean_vel * dt, -MAX_LEAN_RAD, MAX_LEAN_RAD)
-
 	var bounce_target := clampf(-vertical_accel * 0.004, -0.18, 0.18)
+	var speed_norm := clampf(local_velocity.length() / 16.0, 0.0, 1.0)
+
+	_substep_accum += dt
+	var hz := effective_step_hz(step_hz)
+	while _substep_accum >= FIXED_SUBSTEP - 1e-6:
+		_substep_accum = maxf(_substep_accum - FIXED_SUBSTEP, 0.0)
+		_step_fixed_substep(FIXED_SUBSTEP, prof, target_yaw, target_pitch, snap_rate, target_bank, target_lean, bounce_target, speed_norm, hz)
+
+	if _spring_sim != null and is_instance_valid(_spring_sim) and secondary_mode == "spring_bone":
+		_spring_sim.set_external_force(Vector3(-lateral_g * 0.65, -vertical_accel * 0.08, _recoil * 1.4))
+
+	_apply_cockpit_controls(liveliness_weight)
+
+
+func _step_fixed_substep(
+	h: float,
+	prof: Dictionary,
+	target_yaw: float,
+	target_pitch: float,
+	snap_rate: float,
+	target_bank: float,
+	target_lean: float,
+	bounce_target: float,
+	speed_norm: float,
+	hz: float
+) -> void:
+	_substep_count += 1
+	_phase = fmod(_phase + h * TAU * float(prof.breath_hz), TAU * 8.0)
+	var look_k := 1.0 - exp(-snap_rate * h)
+	_look_yaw = lerpf(_look_yaw, target_yaw, look_k)
+	_look_pitch = lerpf(_look_pitch, target_pitch, look_k)
+
+	var bank_acc := (target_bank - _bank) * 78.0 - _bank_vel * 12.0
+	_bank_vel += bank_acc * h
+	_bank = clampf(_bank + _bank_vel * h, -MAX_BANK_RAD, MAX_BANK_RAD)
+
+	var lean_acc := (target_lean - _lean) * 66.0 - _lean_vel * 11.0
+	_lean_vel += lean_acc * h
+	_lean = clampf(_lean + _lean_vel * h, -MAX_LEAN_RAD, MAX_LEAN_RAD)
+
 	var bounce_acc := (bounce_target - _bounce) * 95.0 - _bounce_vel * 12.0
-	_bounce_vel += bounce_acc * dt
-	_bounce = clampf(_bounce + _bounce_vel * dt, -0.25, 0.25)
+	_bounce_vel += bounce_acc * h
+	_bounce = clampf(_bounce + _bounce_vel * h, -0.25, 0.25)
 
 	var recoil_acc := (0.0 - _recoil) * 165.0 - _recoil_vel * 16.0
-	_recoil_vel += recoil_acc * dt
-	_recoil = clampf(_recoil + _recoil_vel * dt, -MAX_RECOIL_RAD, MAX_RECOIL_RAD)
+	_recoil_vel += recoil_acc * h
+	_recoil = clampf(_recoil + _recoil_vel * h, -MAX_RECOIL_RAD, MAX_RECOIL_RAD)
 
 	var sec_drive := _bank * 0.85 + _bounce * 1.4 - _recoil * 0.9
 	var sec_acc := (sec_drive - _secondary_lag) * 82.0 - _secondary_vel * 9.0
-	_secondary_vel += sec_acc * dt
-	_secondary_lag = clampf(_secondary_lag + _secondary_vel * dt, -0.55, 0.55)
+	_secondary_vel += sec_acc * h
+	_secondary_lag = clampf(_secondary_lag + _secondary_vel * h, -0.55, 0.55)
 
-	var speed_norm := clampf(local_velocity.length() / 16.0, 0.0, 1.0)
-	_throttle = lerpf(_throttle, speed_norm, 1.0 - exp(-8.0 * dt))
-	_pedal_phase = fmod(_pedal_phase + dt * (1.5 + speed_norm * 7.5), TAU)
-	var hz := effective_step_hz(step_hz)
+	_throttle = lerpf(_throttle, speed_norm, 1.0 - exp(-8.0 * h))
+	_pedal_phase = fmod(_pedal_phase + h * (1.5 + speed_norm * 7.5), TAU)
+
+	_step_verlet_chains(h, prof)
+
 	if hz <= 0.0:
 		_step_clock = 0.0
 		_step_bucket = -1
-		_held_phase = _phase
-		_held_secondary = _secondary_lag
-		_held_bank_sec = _bank
-		_held_bounce_sec = _bounce
-		_held_recoil_sec = _recoil
-		_has_held = true
+		_latch_held_secondary()
 	else:
-		var bucket := int(floorf(_step_clock * hz + 1e-6))
-		_step_clock += dt
+		var interval := maxi(int(round(360.0 / hz)), 1)
+		var bucket := (_substep_count - 1) / interval
+		_step_clock = float(_substep_count) * h
 		if not _has_held or bucket != _step_bucket:
-			_held_phase = _phase
-			_held_secondary = _secondary_lag
-			_held_bank_sec = _bank
-			_held_bounce_sec = _bounce
-			_held_recoil_sec = _recoil
 			_step_bucket = bucket
-			_has_held = true
-	_apply_cockpit_controls(liveliness_weight)
+			_latch_held_secondary()
+
+
+func _latch_held_secondary() -> void:
+	_held_phase = _phase
+	_held_secondary = _secondary_lag
+	_held_bank_sec = _bank
+	_held_bounce_sec = _bounce
+	_held_recoil_sec = _recoil
+	for chain_name in VERLET_CHAINS:
+		_held_verlet[chain_name] = _verlet_pos.get(chain_name, Vector2.ZERO)
+	_has_held = true
+
+
+func _step_verlet_chains(h: float, prof: Dictionary) -> void:
+	var breath := _breath_signal()
+	var sway := sin(_phase * 0.5 + 0.9) * deg_to_rad(1.6)
+	var ear_g := float(prof.get("ear_gain", 1.0))
+	var crest_g := float(prof.get("crest_gain", 0.8))
+	var gog_g := float(prof.get("goggles_gain", 0.8))
+	var tail_g := float(prof.get("tail_gain", 0.9))
+
+	for chain_name in VERLET_CHAINS:
+		var spec: Dictionary = VERLET_CHAINS[chain_name]
+		var pos: Vector2 = _verlet_pos.get(chain_name, Vector2.ZERO)
+		var prev: Vector2 = _verlet_prev.get(chain_name, pos)
+		var target := Vector2.ZERO
+		match chain_name:
+			"tail.01":
+				target = Vector2((_bounce * 0.25 - _recoil * 0.20) * tail_g, (sin(_phase * 1.5) * deg_to_rad(5.5) - _bank * 0.72) * tail_g)
+			"tail.02":
+				var p1: Vector2 = _verlet_pos.get("tail.01", Vector2.ZERO)
+				target = Vector2((_bounce * 0.35 - _recoil * 0.28) * tail_g + p1.x * 0.35, (sin(_phase * 1.5 - 0.55) * deg_to_rad(6.5) - _bank * 0.88) * tail_g + p1.y * 0.35)
+			"ear.L":
+				target = Vector2((_bounce * 0.55 - _recoil * 0.45) * ear_g, ((_secondary_lag * 0.65 + breath * deg_to_rad(3.0)) + _bank * 0.35) * ear_g)
+			"ear.R":
+				target = Vector2((_bounce * 0.55 - _recoil * 0.45) * ear_g, (-(_secondary_lag * 0.65 + breath * deg_to_rad(3.0)) + _bank * 0.35) * ear_g)
+			"crest":
+				target = Vector2((_secondary_lag * 0.50 + absf(_recoil) * 0.85 + breath * deg_to_rad(2.5)) * crest_g, sway * crest_g * 0.5)
+			"curl.L":
+				target = Vector2((_bounce * 0.32 - _recoil * 0.28) * ear_g, (_secondary_lag * 0.45 + sway + _bank * 0.25) * ear_g)
+			"curl.R":
+				target = Vector2((_bounce * 0.32 - _recoil * 0.28) * ear_g, (-_secondary_lag * 0.45 + sway + _bank * 0.25) * ear_g)
+			"goggles":
+				target = Vector2(clampf((_bounce * 0.22 - _recoil * 0.16) * gog_g, -deg_to_rad(2.5), deg_to_rad(2.5)), 0.0)
+
+		var vel := (pos - prev) / h
+		var k := float(spec.stiffness)
+		var d := float(spec.damping)
+		var acc := (target - pos) * k - vel * d
+		var next := pos + (pos - prev) + acc * (h * h)
+		var max_r := float(spec.max_rad)
+		if next.length() > max_r:
+			next = next.normalized() * max_r
+		_verlet_prev[chain_name] = pos
+		_verlet_pos[chain_name] = next
 
 
 func observe_frame(still: bool, _eye_world: Vector3, delta: float, glance_turn: float = 0.0) -> void:
@@ -294,6 +471,7 @@ func snapshot() -> Dictionary:
 	return {
 		"pilot_class": pilot_class,
 		"reduced_motion": is_reduced_motion(),
+		"secondary_mode": secondary_mode,
 		"phase": _phase,
 		"breath_signal": _breath_signal(),
 		"look_yaw": _look_yaw,
@@ -304,7 +482,59 @@ func snapshot() -> Dictionary:
 		"recoil": _recoil,
 		"secondary_lag": _secondary_lag,
 		"throttle": _throttle,
+		"substep_count": _substep_count,
+		"max_dome_radius_m": _last_dome_radius_m,
 	}
+
+
+func max_secondary_dome_radius(skel: Skeleton3D = null) -> float:
+	var target_skel := skel if skel != null else get_skeleton()
+	if target_skel == null:
+		return 0.0
+	var ref_node: Node3D = _dome_reference_node(target_skel)
+	var ref_inv := ref_node.global_transform.affine_inverse() if ref_node != null and ref_node.is_inside_tree() else target_skel.global_transform.affine_inverse()
+	var max_r := 0.0
+	for chain_name in VERLET_CHAINS:
+		var bi := target_skel.find_bone(String(chain_name))
+		if bi < 0:
+			continue
+		var gpose := target_skel.get_bone_global_pose(bi)
+		var tip_world := (target_skel.global_transform * gpose) * Vector3(0.0, float(VERLET_CHAINS[chain_name].tip_m), 0.0)
+		var tip_pod := ref_inv * tip_world
+		max_r = maxf(max_r, tip_pod.length())
+	_last_dome_radius_m = max_r
+	return max_r
+
+
+func _dome_reference_node(skel: Skeleton3D) -> Node3D:
+	var cur: Node = skel
+	while cur != null:
+		if cur is Node3D and (cur.name == "HeroPod" or cur.name.begins_with("Audit60Hz") or cur.name == "PlayBall"):
+			return cur as Node3D
+		if cur is Node3D and cur.get_node_or_null("CraftCockpitRig") != null:
+			return cur as Node3D
+		cur = cur.get_parent()
+	return skel
+
+
+func _apply_dome_cleared_chain(skel: Skeleton3D, chain_name: String, pitch_rad: float, side_rad: float, w: float, roll_axis: bool) -> void:
+	var bi := skel.find_bone(chain_name)
+	if bi < 0:
+		return
+	var saved_rot := skel.get_bone_pose_rotation(bi)
+	_apply_world_axis_rotation(skel, chain_name, Vector3.BACK if roll_axis else Vector3.UP, side_rad * w)
+	_apply_world_axis_rotation(skel, chain_name, Vector3.RIGHT, pitch_rad * w)
+	var ref_node := _dome_reference_node(skel)
+	if ref_node == null or not skel.is_inside_tree():
+		return
+	var tip_m := float(VERLET_CHAINS.get(chain_name, {}).get("tip_m", 0.16))
+	var tip_world := (skel.global_transform * skel.get_bone_global_pose(bi)) * Vector3(0.0, tip_m, 0.0)
+	var tip_pod := ref_node.global_transform.affine_inverse() * tip_world
+	if tip_pod.length() > DOME_CLEARANCE_RADIUS_M:
+		skel.set_bone_pose_rotation(bi, saved_rot)
+		var scale := clampf((DOME_CLEARANCE_RADIUS_M - 0.02) / maxf(tip_pod.length(), 0.01), 0.0, 0.85)
+		_apply_world_axis_rotation(skel, chain_name, Vector3.BACK if roll_axis else Vector3.UP, side_rad * w * scale)
+		_apply_world_axis_rotation(skel, chain_name, Vector3.RIGHT, pitch_rad * w * scale)
 
 
 func _breath_signal() -> float:
@@ -326,6 +556,12 @@ func _decay_to_zero(dt: float) -> void:
 	_secondary_lag = lerpf(_secondary_lag, 0.0, k)
 	_secondary_vel = 0.0
 	_throttle = lerpf(_throttle, 0.0, k)
+	for chain_name in VERLET_CHAINS:
+		var pos: Vector2 = _verlet_pos.get(chain_name, Vector2.ZERO)
+		pos = pos.lerp(Vector2.ZERO, k)
+		_verlet_pos[chain_name] = pos
+		_verlet_prev[chain_name] = pos
+		_held_verlet[chain_name] = pos
 
 
 func _apply_cockpit_controls(weight: float) -> void:
@@ -461,31 +697,25 @@ func _process_modification() -> void:
 		_apply_world_axis_rotation(skel, "upper_arm.L", Vector3.RIGHT, (-_recoil * 0.35) * w)
 		_apply_world_axis_rotation(skel, "upper_arm.R", Vector3.RIGHT, (-_recoil * 0.35) * w)
 
-	var sec_phase := _held_phase if _has_held else _phase
-	var sec_lag := _held_secondary if _has_held else _secondary_lag
-	var sec_bank := _held_bank_sec if _has_held else _bank
-	var sec_bounce := _held_bounce_sec if _has_held else _bounce
-	var sec_recoil := _held_recoil_sec if _has_held else _recoil
-	var sec_breath := (sin(sec_phase) * 0.72 + sin(sec_phase * 2.0 + 0.6) * 0.28) * w
-	var sec_sway := sin(sec_phase * 0.5 + 0.9) * deg_to_rad(1.6) * w
+	if secondary_mode == "spring_bone":
+		max_secondary_dome_radius(skel)
+		return
 
-	var ear_g := float(prof.ear_gain) * w
-	var ear_lag := (sec_lag * 0.65 + sec_breath * deg_to_rad(3.0)) * ear_g
-	_apply_world_axis_rotation(skel, "ear.L", Vector3.BACK, ear_lag + sec_bank * 0.35 * ear_g)
-	_apply_world_axis_rotation(skel, "ear.R", Vector3.BACK, -ear_lag + sec_bank * 0.35 * ear_g)
-	_apply_world_axis_rotation(skel, "ear.L", Vector3.RIGHT, (sec_bounce * 0.55 - sec_recoil * 0.45) * ear_g)
-	_apply_world_axis_rotation(skel, "ear.R", Vector3.RIGHT, (sec_bounce * 0.55 - sec_recoil * 0.45) * ear_g)
+	var v_tail1: Vector2 = _held_verlet.get("tail.01", _verlet_pos.get("tail.01", Vector2.ZERO)) if _has_held else _verlet_pos.get("tail.01", Vector2.ZERO)
+	var v_tail2: Vector2 = _held_verlet.get("tail.02", _verlet_pos.get("tail.02", Vector2.ZERO)) if _has_held else _verlet_pos.get("tail.02", Vector2.ZERO)
+	var v_ear_l: Vector2 = _held_verlet.get("ear.L", _verlet_pos.get("ear.L", Vector2.ZERO)) if _has_held else _verlet_pos.get("ear.L", Vector2.ZERO)
+	var v_ear_r: Vector2 = _held_verlet.get("ear.R", _verlet_pos.get("ear.R", Vector2.ZERO)) if _has_held else _verlet_pos.get("ear.R", Vector2.ZERO)
+	var v_crest: Vector2 = _held_verlet.get("crest", _verlet_pos.get("crest", Vector2.ZERO)) if _has_held else _verlet_pos.get("crest", Vector2.ZERO)
+	var v_curl_l: Vector2 = _held_verlet.get("curl.L", _verlet_pos.get("curl.L", Vector2.ZERO)) if _has_held else _verlet_pos.get("curl.L", Vector2.ZERO)
+	var v_curl_r: Vector2 = _held_verlet.get("curl.R", _verlet_pos.get("curl.R", Vector2.ZERO)) if _has_held else _verlet_pos.get("curl.R", Vector2.ZERO)
+	var v_gog: Vector2 = _held_verlet.get("goggles", _verlet_pos.get("goggles", Vector2.ZERO)) if _has_held else _verlet_pos.get("goggles", Vector2.ZERO)
 
-	var crest_g := float(prof.crest_gain) * w
-	_apply_world_axis_rotation(skel, "crest", Vector3.RIGHT, (sec_lag * 0.50 + absf(sec_recoil) * 0.85 + sec_breath * deg_to_rad(2.5)) * crest_g)
-	_apply_world_axis_rotation(skel, "curl.L", Vector3.BACK, (sec_lag * 0.45 + sec_sway) * ear_g)
-	_apply_world_axis_rotation(skel, "curl.R", Vector3.BACK, (-sec_lag * 0.45 + sec_sway) * ear_g)
-
-	var gog_g := float(prof.goggles_gain) * w
-	var gog_pitch := clampf((sec_bounce * 0.22 - sec_recoil * 0.16) * gog_g, -deg_to_rad(2.5), deg_to_rad(2.5))
-	_apply_world_axis_rotation(skel, "goggles", Vector3.RIGHT, gog_pitch)
-
-	var tail_g := float(prof.tail_gain) * w
-	var tail_wag := (sin(sec_phase * 1.5) * deg_to_rad(5.5) - sec_bank * 0.75) * tail_g
-	_apply_world_axis_rotation(skel, "tail.01", Vector3.UP, tail_wag)
-	_apply_world_axis_rotation(skel, "tail.02", Vector3.UP, tail_wag * 1.25)
+	_apply_dome_cleared_chain(skel, "ear.L", v_ear_l.x, v_ear_l.y, w, true)
+	_apply_dome_cleared_chain(skel, "ear.R", v_ear_r.x, v_ear_r.y, w, true)
+	_apply_dome_cleared_chain(skel, "crest", v_crest.x, v_crest.y, w, true)
+	_apply_dome_cleared_chain(skel, "curl.L", v_curl_l.x, v_curl_l.y, w, true)
+	_apply_dome_cleared_chain(skel, "curl.R", v_curl_r.x, v_curl_r.y, w, true)
+	_apply_dome_cleared_chain(skel, "goggles", v_gog.x, v_gog.y, w, false)
+	_apply_dome_cleared_chain(skel, "tail.01", v_tail1.x, v_tail1.y, w, false)
+	_apply_dome_cleared_chain(skel, "tail.02", v_tail2.x, v_tail2.y, w, false)
+	max_secondary_dome_radius(skel)
