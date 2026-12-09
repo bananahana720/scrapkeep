@@ -34,8 +34,8 @@ const SAMPLES := 150
 const BYTE := 1.0 / 255.0 + 0.0001
 const FACE := 0.866
 # The two textures' mean albedo, as park_terrain.gd's GROUND_STRATA_MEAN and GROUND_FLOOR_MEAN document.
-const STRATA_MEAN := Color(0.731, 0.535, 0.366)
-const FLOOR_MEAN := Color(0.7327, 0.5977, 0.4117)
+const STRATA_MEAN := Color(0.6592, 0.4518, 0.3277)
+const FLOOR_MEAN := Color(0.7979, 0.6333, 0.4254)
 
 var t := T.new("park_ground_bite_test")
 

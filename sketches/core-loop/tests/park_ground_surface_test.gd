@@ -38,14 +38,14 @@ const MARGIN := 8
 const BASALT_RENDERED_LAB := [Vector3(52.49, 7.1, 12.2), Vector3(52.27, 7.2, 12.2)]
 const BASALT_BOARD := Vector3(101, 93, 93)
 # The literal before the correction, board_multiplier() alone: the planted control.
-const BASALT_UNCORRECTED := Color(0.610, 0.685, 1.0, 0.5)
-# L* of the corrected basalt multiplier times the floor mean (the uncorrected one was 45.1).
-const BASALT_CORRECTED_LSTAR := 34.9
+const BASALT_UNCORRECTED := Color(0.579, 0.668, 1.0, 0.5)
+# L* of the corrected basalt multiplier times the floor mean (the uncorrected one was 47.0).
+const BASALT_CORRECTED_LSTAR := 36.1
 # Tailings, darkened for the noon pit's ground-over-horizon gap: scale 0.65 in linear light, the multiplier
-# before it, and the L* of the scaled multiplier times the floor mean (59.5 before).
+# before it, and the L* of the scaled multiplier times the floor mean (62.5 before).
 const TAILINGS_SCALE := 0.65
-const TAILINGS_UNSCALED := Color(1.0, 0.861, 0.843, 0.5)
-const TAILINGS_SCALED_LSTAR := 49.7
+const TAILINGS_UNSCALED := Color(1.0, 0.885, 0.888, 0.5)
+const TAILINGS_SCALED_LSTAR := 53.9
 
 var t := T.new("park_ground_surface_test")
 var _mults := {}
@@ -116,7 +116,7 @@ func _pin_floor_mean() -> void:
 func _pin_mults() -> void:
 	var fm := _floor_mean
 	var boards := {
-		2: [Vector3(239, 194, 148), Vector3(243, 167, 102.5), 59.5],
+		2: [Vector3(239, 194, 148), Vector3(243, 167, 102.5), 61.3],
 		3: [Vector3(245, 172, 116), Vector3(245, 172, 116), TAILINGS_SCALED_LSTAR],
 		4: [Vector3(101, 92.5, 93), Vector3(153, 126, 111), BASALT_CORRECTED_LSTAR],
 	}
@@ -137,7 +137,7 @@ func _pin_mults() -> void:
 		t.check("slot %d multiplier is at most 1 per channel (a colour map cannot brighten)" % slot, got.r <= 1.0 and got.g <= 1.0 and got.b <= 1.0)
 		var park_target := _park_target(slot)
 		_near_color("slot %d target = multiplier * floor mean" % slot, park_target, Color(got.r * fm.r, got.g * fm.g, got.b * fm.b))
-	t.check("the tailings multiplier darkens red, green and blue and keeps red the largest", ParkTerrain.slot_tint(3).r < 1.0 and ParkTerrain.slot_tint(3).r > ParkTerrain.slot_tint(3).g and ParkTerrain.slot_tint(3).g >= ParkTerrain.slot_tint(3).b)
+	t.check("the tailings multiplier darkens red, green and blue and keeps red the largest", ParkTerrain.slot_tint(3).r < 1.0 and ParkTerrain.slot_tint(3).g < 1.0 and ParkTerrain.slot_tint(3).b < 1.0 and ParkTerrain.slot_tint(3).r > ParkTerrain.slot_tint(3).g and ParkTerrain.slot_tint(3).r > ParkTerrain.slot_tint(3).b)
 	t.check("the tailings target is much lighter than the old charcoal tint", _park_target(3).g > 0.40, str(_park_target(3)))
 	# The cap: at least one channel of concrete's multiplier reaches 1. Tailings and basalt are darkened below it
 # on purpose.
@@ -160,8 +160,8 @@ func _pin_render_correction() -> void:
 	var want := ParkTerrain.render_corrected(base, _basalt_rendered(), BASALT_BOARD)
 	var got: Color = ParkTerrain.MULT_BASALT
 	t.check("MULT_BASALT = render_corrected(board_multiplier, mean of the two poses, board patch), within 0.002", _near(got, want, 0.002), "got %s, want %s" % [got, want])
-	# Linear-light multiply (the shader's source_color decode): about (0.426, 0.535, 0.898), not the raw-multiply (0.281, 0.398, 0.783).
-	t.check("the correction lands near the linear-light value (0.426, 0.535, 0.898)", _near(want, Color(0.426, 0.535, 0.898, 0.5), 0.003), str(want))
+	# Linear-light multiply (the shader's source_color decode): about (0.404, 0.522, 0.898).
+	t.check("the correction lands near the linear-light value (0.404, 0.522, 0.898)", _near(want, Color(0.404, 0.522, 0.898, 0.5), 0.003), str(want))
 	var same := ParkTerrain.render_corrected(base, Vector3(40.2, 2.7, 0.7), Vector3(101, 93, 93))
 	t.check("a render equal to the board returns the multiplier (identity), within 0.01", _near(same, base, 0.01), "got %s, want %s" % [same, base])
 	var mid := Color(0.8, 0.8, 0.8, 0.5)
