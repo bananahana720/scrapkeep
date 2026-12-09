@@ -266,6 +266,8 @@ class ConsumableSlot:
 
 	func set_belt(held: Array, capacity: int) -> void:
 		var next_cap := clampi(capacity, 1, 2)
+		if held.is_empty() and _held.is_empty() and next_cap == _capacity:
+			return
 		var next_held: Array[String] = []
 		for item in held:
 			var cid := String(item)
@@ -1323,6 +1325,23 @@ func layout(size: Vector2) -> void:
 	consumable_slot.place(Vector2(cons_right, bottom.end.y - NixieRail.FLOOR))
 
 
+func _piece_sizes_match() -> bool:
+	if _laid_pieces.size() != 12:
+		return false
+	return _laid_pieces[0] == _objective.custom_minimum_size \
+		and _laid_pieces[1] == _health.size \
+		and _laid_pieces[2] == _armor.size \
+		and int(_laid_pieces[3]) == maxi(ability_bar.slots.size(), AbilityBar.NUMBERED + 2) \
+		and _laid_pieces[4] == _plate_size() \
+		and _laid_pieces[5] == _cogs.size \
+		and bool(_laid_pieces[6]) == _armor.visible \
+		and bool(_laid_pieces[7]) == _companion.visible \
+		and bool(_laid_pieces[8]) == consumable_slot.showing() \
+		and float(_laid_pieces[9]) == consumable_slot.piece_rect().size.x \
+		and bool(_laid_pieces[10]) == nixie_rail.showing() \
+		and float(_laid_pieces[11]) == nixie_rail.piece_rect().size.x
+
+
 func _piece_sizes() -> Array:
 	return [_objective.custom_minimum_size, _health.size, _armor.size, maxi(ability_bar.slots.size(), AbilityBar.NUMBERED + 2), _plate_size(),
 		_cogs.size, _armor.visible, _companion.visible, consumable_slot.showing(), consumable_slot.piece_rect().size.x, nixie_rail.showing(), nixie_rail.piece_rect().size.x]
@@ -1670,34 +1689,61 @@ static func free_spot(want: Rect2, placed: Array[Rect2], band: Rect2) -> Rect2:
 	return best
 
 
+var _hud_poll_tick := 0
+var _hud_last_state := ""
+var _hud_last_arena := false
+var _hud_last_cogs := -1
+var _hud_last_hook := -1
+var _hud_last_tier := -1
+var _hud_last_tip := "__unset__"
+var _hud_last_hp_share := -1.0
+var _hud_last_cap := -1.0
+var _hud_last_low_hp := false
+var _hud_ach_accum := 0.0
+var _hud_lore_accum := 0.0
+
+
 func _process(delta: float) -> void:
 	if game == null:
 		return
 	var size := _screen_size()
 	if size != _laid_out:
+		_hud_poll_tick = 0
 		layout(size)
 	_step_toast(delta)
 	_glance_toast_left = maxf(0.0, _glance_toast_left - delta)
-	_step_curse()
 	damage_numbers.step(delta)
 	pickup_lines.step(delta)
-	_step_ach(delta)
-	_sync_glyphs()
-	_step_lore(delta)
-	_follow_rogue()
+	_hud_ach_accum += delta
+	_hud_lore_accum += delta
+	var hud_mid: bool = (_hud_poll_tick % 2) == 0
+	if hud_mid:
+		_step_curse()
+		_step_ach(_hud_ach_accum)
+		_hud_ach_accum = 0.0
+		_step_lore(_hud_lore_accum)
+		_hud_lore_accum = 0.0
+		_sync_glyphs()
+		_follow_rogue()
 
 	var flow = game.flow
 	var playing: bool = flow.in_play()
 	_sync_called_shot_cue(playing)
-	place_prompts(size, playing)
+	var flow_arena: bool = bool(flow.in_arena)
+	if hud_mid or flow_arena or not playing:
+		place_prompts(size, playing)
 	for piece in _play_pieces:
-		piece.visible = playing
-	if _plate != null:
+		if piece.visible != playing:
+			piece.visible = playing
+	if _plate != null and _plate.visible != playing:
 		_plate.visible = playing
-	part_name.visible = playing and part_name.left > 0.0
+	var want_part_vis: bool = playing and part_name.left > 0.0
+	if part_name.visible != want_part_vis:
+		part_name.visible = want_part_vis
 	if _quiet:
 		for piece in _quiet_pieces:
-			piece.visible = false
+			if piece.visible:
+				piece.visible = false
 	danger_mark.show_run(game.combat.near_miss.standing_in() if playing else -1.0)
 	if playing:
 		danger_mark.aim(game.camera.cam, game.player.shown_position(), game.combat.near_miss.escape())
@@ -1705,60 +1751,90 @@ func _process(delta: float) -> void:
 		danger_mark.aim(null, Vector3.ZERO, {})
 	danger_mark.visible = danger_mark.shown()
 	_armor.visible = playing and game.run.armor_mode
-	_step_companion(playing)
+	if hud_mid or not playing:
+		_step_companion(playing)
 	if not playing:
+		_hud_poll_tick = 0
+		_hud_last_state = ""
 		_restart.set_fraction(0.0)
 		chain_counter.step(delta, 0)
 		chain_counter.visible = false
 		nixie_rail.clear()
 		consumable_slot.clear()
 		return
+	var flow_state: String = flow.state_name()
+	var hud_slow: bool = flow_arena or (_hud_poll_tick % 2) == 0 or flow_state != _hud_last_state or flow_arena != _hud_last_arena
+	_hud_poll_tick += 1
+	_hud_last_state = flow_state
+	_hud_last_arena = flow_arena
 	chain_counter.step(delta, game.player.chain.combo)
-	nixie_rail.set_rows(buff_rows())
-	consumable_slot.set_belt(game.run.consumables, game.run.consumable_capacity())
-	consumable_slot.set_armed(Consumables.duplicator_left(game.run), Consumables.overload_armed(game.run))
-
 	var run = game.run
-	var goal := objective_reading()
-	var reading := plate_shown(goal)
-	_objective.set_objective(reading["icon"], reading["words"], reading["color"], reading["progress"], reading["distance"], reading.get("done", ""), reading["step"])
-	var detour := detour_reading(goal)
-	_objective.set_detour(detour.get("icon", ""), detour.get("words", ""), detour.get("color", Color.WHITE), detour.get("distance", -1), detour.get("done", ""))
-	edge_markers.objective_id = goal["id"]
-	edge_markers.objective_icon = goal["icon"]
-	edge_markers.engaged = _engaged
-	edge_markers.yard_locked = reading["id"] == "break_yard_crew"
-	edge_markers.keep_clear = _ball_readouts()
-	var signs: Array[Rect2] = []
-	if not edge_markers.gate_points.is_empty():
-		signs = game.build.gates.keep_clear_rects()
-	edge_markers.sign_rects = signs
-	var tbl = game.ctx.stages
-	var world: int = tbl.world_of(run.stage)
-	var world_stages: int = tbl.last_of(world) - tbl.first_of(world) + 1
-	var has_boss: bool = game.boss != null and tbl.BOSS != "" and bool(flow.boss_row(world).get("built", false))
-	_status.set_status(tbl.local(run.stage), world_stages, has_boss, flow.in_arena, _threat)
+	if hud_slow:
+		var rows := buff_rows()
+		if not rows.is_empty() or nixie_rail.showing():
+			nixie_rail.set_rows(rows)
+		consumable_slot.set_belt(run.consumables, run.consumable_capacity())
+		consumable_slot.set_armed(Consumables.duplicator_left(run), Consumables.overload_armed(run))
+
+		var goal := objective_reading()
+		var reading := plate_shown(goal)
+		_objective.set_objective(reading["icon"], reading["words"], reading["color"], reading["progress"], reading["distance"], reading.get("done", ""), reading["step"])
+		var detour := detour_reading(goal)
+		_objective.set_detour(detour.get("icon", ""), detour.get("words", ""), detour.get("color", Color.WHITE), detour.get("distance", -1), detour.get("done", ""))
+		edge_markers.objective_id = goal["id"]
+		edge_markers.objective_icon = goal["icon"]
+		edge_markers.engaged = _engaged
+		edge_markers.yard_locked = reading["id"] == "break_yard_crew"
+		edge_markers.keep_clear = _ball_readouts()
+		var signs: Array[Rect2] = []
+		if not edge_markers.gate_points.is_empty():
+			signs = game.build.gates.keep_clear_rects()
+		edge_markers.sign_rects = signs
+		var tbl = game.ctx.stages
+		var world: int = tbl.world_of(run.stage)
+		var world_stages: int = tbl.last_of(world) - tbl.first_of(world) + 1
+		var has_boss: bool = game.boss != null and tbl.BOSS != "" and bool(flow.boss_row(world).get("built", false))
+		_status.set_status(tbl.local(run.stage), world_stages, has_boss, flow.in_arena, _threat)
 
 	var full: float = maxf(1.0, run.max_hp + HullMark.held(run))
+	var cap_share: float = run.max_hp / full
 	var hp_share: float = clampf(run.hp / full, 0.0, 1.0)
-	_health.set_cap(run.max_hp / full, EventKinds.color("warden_engaged"))
-	_health.set_reading(hp_share, Palette.SAND, "", hp_share <= LOW_HEALTH, EventKinds.color("player_hit"))
+	var low_hp: bool = hp_share <= LOW_HEALTH
+	if absf(cap_share - _hud_last_cap) > 0.0005:
+		_hud_last_cap = cap_share
+		_health.set_cap(cap_share, EventKinds.color("warden_engaged"))
+	if absf(hp_share - _hud_last_hp_share) > 0.0005 or low_hp != _hud_last_low_hp:
+		_hud_last_hp_share = hp_share
+		_hud_last_low_hp = low_hp
+		_health.set_reading(hp_share, Palette.SAND, "", low_hp, EventKinds.color("player_hit"))
 	if run.armor_mode:
 		_armor_peak = maxf(_armor_peak, run.mass)
 		_armor_flash = maxf(0.0, _armor_flash - delta)
 		_armor.set_reading(clampf(run.mass / _armor_peak, 0.0, 1.0), EventKinds.color("scrap_collected"),
 			"", _armor_flash > 0.0, Palette.AMBER)
-	_speed.set_tier(game.player.state.tier)
-	_cogs.set_amount(run.cogs)
+	var tier_now: int = game.player.state.tier
+	if tier_now != _hud_last_tier:
+		_hud_last_tier = tier_now
+		_speed.set_tier(tier_now)
+	if run.cogs != _hud_last_cogs:
+		_hud_last_cogs = run.cogs
+		_cogs.set_amount(run.cogs)
 	var shop = game.build.get("shop") if game.build != null else null
-	_cogs.set_hook(shop.hook_goal() if shop != null and not flow.in_arena else 0)
+	var hook_goal_now: int = shop.hook_goal() if shop != null and not flow.in_arena else 0
+	if hook_goal_now != _hud_last_hook:
+		_hud_last_hook = hook_goal_now
+		_cogs.set_hook(hook_goal_now)
 
 	var tint: Color = run.class_def.color if run.class_def != null else Palette.SAND
 	var shape: String = run.class_def.shape if run.class_def != null else "ring"
 	var slots: Array = _slots.slots(game)
 	ability_bar.update_slots(slots, tint, shape)
-	ability_bar.hide_keys(key_glyphs.shown_glyphs())
-	ability_bar.point_at(tip_slot(field_tips.showing, slots))
+	if hud_slow:
+		ability_bar.hide_keys(key_glyphs.shown_glyphs())
+	var next_tip: String = tip_slot(field_tips.showing, slots)
+	if next_tip != _hud_last_tip:
+		_hud_last_tip = next_tip
+		ability_bar.point_at(next_tip)
 	if part_name.visible or danger_mark.visible:
 		var cam: Camera3D = game.camera.cam
 		var top: Vector3 = game.player.shown_position() + cam.global_basis.y * Tuning.RADIUS
@@ -1780,7 +1856,7 @@ func _process(delta: float) -> void:
 	_step_ultimate(tint)
 	nixie_rail.set_piece = ability_bar.set_piece
 	consumable_slot.set_piece = ability_bar.set_piece
-	if _piece_sizes() != _laid_pieces:
+	if hud_slow and not _piece_sizes_match():
 		layout(size)
 
 	var hold: float = game.restart_hold_fraction()

@@ -134,9 +134,11 @@ var _bitten := -1
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, _threat: float, spec_ref := {}) -> void:
+	kind = "warden"
+	_hero_dress_sig = -1
+	_hero_dress_dirty = true
 	_setup_common(target_ref, terrain_ref, root_ref, live_ref, spec_ref)
 	_request_drivers()
-	kind = "warden"
 	stage = spec.get("stage", 1)
 	reach = spec.get("reach", DEFAULT_REACH)
 	pulse_radius = DEFAULT_REACH if spec.get("park_landmark", false) else reach
@@ -970,10 +972,17 @@ static func camera_shell_reach() -> float:
 
 
 var _hero_dress_sig := -1
+var _hero_dress_dirty := true
+var _hero_dress_frame := 0
 var _hero_dressed_mats := {}
 
 
 func _dress_hero_materials() -> void:
+	if not _hero_dress_dirty and _hero_dress_sig >= 0:
+		_hero_dress_frame += 1
+		if _hero_dress_frame % 30 != 0:
+			return
+	_hero_dress_dirty = false
 	var meshes := find_children("*", "MeshInstance3D", true, false)
 	if meshes.size() == _hero_dress_sig:
 		return
@@ -1016,6 +1025,7 @@ func _dress_hero_materials() -> void:
 
 
 func fit_camera_shell() -> void:
+	_hero_dress_dirty = true
 	_dress_hero_materials()
 	if family == Roster.MIND:
 		var old := get_node_or_null("CameraShell")

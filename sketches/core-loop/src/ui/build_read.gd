@@ -206,7 +206,10 @@ func layout(screen: Vector2, column_left: float) -> void:
 	var want := get_combined_minimum_size()
 	size = want
 	var x := clampf((column_left - want.x) * 0.5, MARGIN, maxf(MARGIN, column_left - MARGIN - want.x))
-	position = Vector2(x, maxf(MARGIN, (screen.y - want.y) * 0.5))
+	var centered_y := (screen.y - want.y) * 0.5
+	var max_y := maxf(0.0, screen.y - want.y)
+	var min_y := minf(MARGIN, max_y * 0.5)
+	position = Vector2(x, clampf(maxf(MARGIN, centered_y), min_y, max_y) if max_y < MARGIN * 2.0 else maxf(MARGIN, centered_y))
 
 
 func _line(text: String) -> Label:

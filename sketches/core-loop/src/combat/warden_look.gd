@@ -75,6 +75,12 @@ var _outline: MeshInstance3D
 var _phase := 1
 var _shutter_deg := 6.0
 var _clock := 0.0
+var _last_lit := -1
+var _last_fade := -1.0
+var _last_seam_mask := -1
+var _last_open := -1.0
+var _last_open_phase := -1
+var _body_glow_done := false
 
 
 static func reset_for_tests() -> void:
@@ -353,6 +359,10 @@ func _update_open(delta: float) -> void:
 		return
 	var want := 1.0 if warden.staggered() else 0.0
 	_open = move_toward(_open, want, (JAW_OPEN_RATE if want > _open else JAW_CLOSE_RATE) * delta)
+	if _open == _last_open and _phase == _last_open_phase:
+		return
+	_last_open = _open
+	_last_open_phase = _phase
 	var phase_flare := deg_to_rad(float(PHASE_JAW_FLARE_DEG[_phase - 1]))
 	var tilt := JAW_TILT + phase_flare + deg_to_rad(JAW_OPEN_DEGREES) * _open
 	for jaw in _jaw_plates:
@@ -361,7 +371,8 @@ func _update_open(delta: float) -> void:
 
 
 func _update_body_glow() -> void:
-	if posture_fight():
+	if posture_fight() and not _body_glow_done:
+		_body_glow_done = true
 		body_material.emission = EventKinds.role_color("neutral")
 
 
@@ -378,10 +389,14 @@ func _update_badge() -> void:
 	_badge.scale = Vector3.ONE * grow
 	var broken: float = 1.0 - warden.integrity()
 	var lit := int(round(broken * BADGE_SEGMENTS))
-	for i in _segments.size():
-		(_segments[i] as MeshInstance3D).material_override = _lit_material if i < lit else _dim_material
+	if lit != _last_lit:
+		_last_lit = lit
+		for i in _segments.size():
+			(_segments[i] as MeshInstance3D).material_override = _lit_material if i < lit else _dim_material
 	var fade := clampf((distance - MARKER_FADE_NEAR) / (MARKER_FADE_FAR - MARKER_FADE_NEAR), 0.0, 1.0)
-	_marker_material.albedo_color.a = 0.95 * fade
+	if absf(fade - _last_fade) > 0.002:
+		_last_fade = fade
+		_marker_material.albedo_color.a = 0.95 * fade
 
 
 func _update_seams() -> void:
@@ -390,10 +405,16 @@ func _update_seams() -> void:
 
 func _update_guard_seams() -> void:
 	var guard: float = warden.posture()
+	var mask := 0
 	for level in _seams.size():
-		var lit := guard >= SEAM_STEP * (level + 1)
-		for seam in _seams[level]:
-			(seam as MeshInstance3D).visible = lit
+		if guard >= SEAM_STEP * (level + 1):
+			mask |= 1 << level
+	if mask != _last_seam_mask:
+		_last_seam_mask = mask
+		for level in _seams.size():
+			var lit := (mask & (1 << level)) != 0
+			for seam in _seams[level]:
+				(seam as MeshInstance3D).visible = lit
 	var phase_boost := 0.25 * float(_phase - 1)
 	_seam_material.emission_energy_multiplier = lerpf(POSTURE_SEAM_GLOW_MIN, POSTURE_SEAM_GLOW_MAX, clampf(guard / BossPosture.FULL, 0.0, 1.0)) + phase_boost
 

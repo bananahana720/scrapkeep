@@ -45,7 +45,7 @@ const Hitscan := preload("res://src/combat/hitscan.gd")
 const TerrainFaces := preload("res://src/combat/terrain_faces.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const PlayerBall := preload("res://src/movement/player_ball.gd")
-const ABLATIONS := ["no-music", "no-audio", "no-vfx", "no-telegraph-draw", "no-hud", "no-enemy-ai", "no-trails", "cold-band", "no-machine-fx", "no-stills"]
+const ABLATIONS := ["no-music", "no-audio", "no-vfx", "no-telegraph-draw", "no-hud", "no-enemy-ai", "no-trails", "cold-band", "no-machine-fx", "no-stills", "vsync-off"]
 const PACK_ORDER := ["grounded", "strung", "netted", "rebound", "reeled", "wobble", "flung", "cupped"]
 const EXTRA_COPIES := ["spiral_wave", "chain_arc", "cross_split", "gatling_heart", "double_feed", "arc_coil"]
 const RIVET_SEED := 1
@@ -182,7 +182,12 @@ func _initialize() -> void:
 	root.content_scale_size = Vector2i(1920, 1080)
 	root.content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
 	if _native:
-		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+		if OS.has_environment("GAMESCOPE_WAYLAND_DISPLAY"):
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_MAILBOX)
+		else:
+			DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
+			if DisplayServer.window_get_vsync_mode() != DisplayServer.VSYNC_DISABLED:
+				DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_MAILBOX)
 	Engine.max_fps = 0
 	# A window that cannot draw (headless) sleeps this long per frame by default (6900 us),
 	OS.low_processor_usage_mode_sleep_usec = 0
@@ -223,6 +228,8 @@ func _process(delta: float) -> bool:
 		"boot":
 			if _off.has("no-music"):
 				_game.presentation.audio.engine = SilentBand.new()
+			if _game.run_moments != null:
+				_game.run_moments.stills = false
 			_driver = BotDriver.new(_game, "skipper", RIVET_SEED)
 			if _pilot != "":
 				var index: int = BotDriver.class_index_for(RIVET_SEED, _pilot)
@@ -248,9 +255,11 @@ func _process(delta: float) -> bool:
 				_prebake_band()
 				_build_scene()
 				_apply_ablations()
+				if _game.run_moments != null:
+					_game.run_moments.stills = false
 				_phase = "warm"
 				_frame = 0
-		"warm", "record":
+		"warm", "drain", "record":
 			_maintain_load()
 			_step_threats(delta)
 			if _off.has("no-vfx") and _game.combat.effects != null:
@@ -276,7 +285,7 @@ func _physics_process(_delta: float) -> bool:
 	if _game == null or _game.run == null or _driver == null or paused:
 		return false
 	_game.run.hp = _game.run.max_hp
-	if _phase in ["settle", "warm", "record"]:
+	if _phase in ["settle", "warm", "drain", "record"]:
 		if _view == "fight":
 			_hold_fire()
 		else:
@@ -307,19 +316,25 @@ func _process_end() -> void:
 	}
 	_phys_acc = 0
 	_ticks = 0
-	if not had_frame or not _phase in ["warm", "record"]:
+	if not had_frame or not _phase in ["warm", "drain", "record"]:
 		return
 	_frame += 1
 	if _phase == "warm":
 		if _frame == 1:
 			_warm_usec = Time.get_ticks_usec()
 		if _frame >= _warm_frames and _seconds_since(_warm_usec) >= _warm_seconds:
-			_phase = "record"
-			_frame = 0
 			_probe_open = _checks()
 			_open_counts()
 			_memory["at_open"] = _snapshot()
 			_materials_at_record = Threat.Painter.materials_built
+			_phase = "drain"
+		return
+	if _phase == "drain":
+		_phase = "record"
+		_frame = 0
+		_last_end = Time.get_ticks_usec()
+		_phys_acc = 0
+		_ticks = 0
 		return
 	if sample["perf_process_ms"] != _last_perf:
 		_perf_updates += 1
@@ -348,6 +363,7 @@ func _prebake_band() -> void:
 	else:
 		MusicEngine.prepare_opening()
 		MusicEngine.prepare_rest()
+		audio.warm_band_gaps()
 
 
 func _grant() -> void:
@@ -779,6 +795,17 @@ func _build_scene() -> void:
 	_game.camera.snap(Vector3.FORWARD)
 	var ball: Vector3 = _ground(home)
 	var horde := bool(scene.get("horde", false))
+	if horde:
+		if _game.world != null and _game.world.get("director") != null:
+			_game.world.director.paused = true
+			_game.world.director.arrivals.clear()
+		for existing in get_nodes_in_group("enemy"):
+			if not is_instance_valid(existing) or existing is Warden:
+				continue
+			existing.remove_from_group("enemy")
+			if _game.combat != null and _game.combat.get("spatial_hash") != null:
+				_game.combat.spatial_hash.remove(existing)
+			existing.queue_free()
 	var total_packs := int(scene["packs"])
 	for i in total_packs:
 		var row: Dictionary = Director.PACKS[PACK_ORDER[i % PACK_ORDER.size()]]
@@ -791,7 +818,7 @@ func _build_scene() -> void:
 			centre = ball + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
 		else:
 			centre = ball + Vector3.FORWARD * (16.0 + 4.0 * float(i / 3)) + Vector3.RIGHT * (-9.0 + 9.0 * float(i % 3))
-		var fourth := "swarm_remnant" if horde and i % 2 == 1 else "chaser"
+		var fourth := "lobber" if horde and i % 2 == 1 else "chaser"
 		var kinds := [row["controller"], row["punisher"], "chaser", fourth]
 		for k in kinds.size():
 			var spot := centre + Vector3.RIGHT * (float(k) - 1.5) * 2.2

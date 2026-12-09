@@ -520,6 +520,7 @@ func bake_opening_now() -> void:
 	bake_now()
 	_finish_opening()
 	MusicEngine.prepare_opening()
+	warm_band_gaps()
 
 
 func _ready_for_run() -> void:
@@ -536,11 +537,57 @@ static func _finish_opening() -> void:
 		_opening_task = -1
 
 
+static func _shift_voicing(voicing: Array, by: int) -> Array:
+	if by == 0:
+		return voicing
+	var out := []
+	for midi in voicing:
+		out.append(int(midi) + by)
+	return out
+
+
+static func warm_band_gaps() -> void:
+	for midi in range(46, 62):
+		if SfxBank.bake_cancel:
+			return
+		Synth.note("brass", midi)
+	for midi in range(34, 76):
+		if SfxBank.bake_cancel:
+			return
+		Synth.note("reese", midi)
+		Synth.note("fbass", midi)
+	for midi in range(34, 62):
+		if SfxBank.bake_cancel:
+			return
+		Synth.note("sub", midi)
+	var lists: Array = [Harmony.PROGRESSION, Harmony.CADENCE, Harmony.SLUICE, Harmony.WEIR]
+	for list in lists:
+		for chord in list:
+			for shift in [0, 1]:
+				if SfxBank.bake_cancel:
+					return
+				var voicing := _shift_voicing(chord["voicing"], shift)
+				Synth.chord(voicing)
+				Synth.pad_chord(voicing)
+	for held in [[55, 57, 62, 64], [55, 57, 62, 64, 58]]:
+		for shift in [0, 1]:
+			if SfxBank.bake_cancel:
+				return
+			var v := _shift_voicing(held, shift)
+			Synth.chord(v)
+			Synth.pad_chord(v)
+
+
+static func _bake_rest_and_gaps() -> void:
+	MusicEngine.prepare_rest()
+	warm_band_gaps()
+
+
 static func _start_band_bakes() -> void:
 	if _opening_task < 0:
 		_opening_task = WorkerThreadPool.add_task(MusicEngine.prepare_opening, false, "presentation opening band bake")
 	if _rest_task < 0:
-		_rest_task = WorkerThreadPool.add_task(MusicEngine.prepare_rest, true, "presentation band bake")
+		_rest_task = WorkerThreadPool.add_task(_bake_rest_and_gaps, true, "presentation band bake")
 
 
 func bake_now() -> void:
@@ -830,6 +877,11 @@ func _step_menu_sounds() -> void:
 				play("menu_back", 0.0, 1.0, "UI", "menu_back", 1)
 
 
+var _poll_step := 0
+var _ear_accum := 0.0
+var _mix_accum := 0.0
+
+
 func _process(delta: float) -> void:
 	clock += delta
 	_step_cannon_cues()
@@ -841,30 +893,45 @@ func _process(delta: float) -> void:
 		else:
 			_start_bake()
 			return
-	if is_inside_tree():
+	var mid_poll := (_poll_step % 2) == 0
+	var slow_poll := (_poll_step % 4) == 0
+	_poll_step += 1
+	_ear_accum += delta
+	_mix_accum += delta / maxf(Engine.time_scale, 0.05)
+	if (mid_poll or (ctx != null and ctx.flow != null and not ctx.flow.in_play())) and is_inside_tree():
 		_step_menu_sounds()
 	engine.pause_gain = 0.45 if get_tree().paused else 1.0
 	if ace != null:
 		ace.pause_gain = engine.pause_gain
-	_tend_mix(delta / maxf(Engine.time_scale, 0.05))
-	_tend_room()
+	if mid_poll:
+		_tend_mix(_mix_accum)
+		_mix_accum = 0.0
+		_tend_room()
 	_flush_flow()
-	_tend_kill_streak()
-	_warm_grid_key()
+	if mid_poll:
+		_tend_kill_streak()
+	if slow_poll:
+		_warm_grid_key()
 	_play_due_notes()
-	_tend_tally()
-	_tend_cadence()
-	_tend_site_flips()
-	_tend_hum()
-	_tend_specials()
-	_tend_kettle()
-	_tend_heat()
-	_tend_champions()
-	_tend_moments()
-	_follow_warden()
-	_follow_escalation()
-	_tend_set()
-	_tend_ear(delta)
+	if mid_poll:
+		_tend_tally()
+		_tend_cadence()
+		_tend_site_flips()
+		_tend_hum()
+	if slow_poll:
+		_tend_specials()
+	if mid_poll:
+		_tend_kettle()
+		_tend_heat()
+	if slow_poll:
+		_tend_champions()
+		_tend_moments()
+		_follow_warden()
+		_follow_escalation()
+	if mid_poll:
+		_tend_set()
+		_tend_ear(_ear_accum)
+		_ear_accum = 0.0
 	_tend_babble()
 	if _launch_armed and _landing_theme >= 0 and SimClock.msec() - _entered_ms > LANDING_FALLBACK_MS:
 		_land_drop()

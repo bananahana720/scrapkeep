@@ -148,6 +148,20 @@ var tread_fires := 0
 var _tesla_clock := 0.0
 var _pinwheel_clock := 0.0
 var _pinwheel_cut := {}
+const PICKUP_PROC_BATCH := 1
+const PICKUP_PROC_QUEUE_CAP := 16
+const WRECK_TARGETS := 4
+const GLACIER_TARGETS := 4
+const ROD_STRIKE_BATCH := 1
+const SYN_STRIKE_BATCH := 1
+const SYN_STRIKE_QUEUE_CAP := 16
+const ARC_TARGETS := 6
+var _pending_pickup_procs: Array[Vector3] = []
+var _pending_rod_shots := 0
+var _pending_cogs := 0
+var _cog_defer_streak := 0
+var _pending_synergy_strikes: Array = []
+var _tick_strikes_sent := 0
 var _live: Array = []
 var _discovered := {}
 var _armed := {}
@@ -956,6 +970,11 @@ func _on_run_started(_class_id_value: String) -> void:
 	_found.clear()
 	_woken.clear()
 	_refresh_seams()
+	_pending_pickup_procs.clear()
+	_pending_rod_shots = 0
+	_pending_cogs = 0
+	_cog_defer_streak = 0
+	_pending_synergy_strikes.clear()
 	bus.clear()
 	effects.reset_run()
 	clock.begin_run(_next_modifiers)
@@ -991,6 +1010,11 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_landings.clear()
 	_shots.clear()
 	_pinwheel_cut.clear()
+	_pending_pickup_procs.clear()
+	_pending_rod_shots = 0
+	_pending_cogs = 0
+	_cog_defer_streak = 0
+	_pending_synergy_strikes.clear()
 	_rod_budget = ROD_PER_SECOND
 	_shrapnel_budget = SHRAPNEL_PER_SECOND
 	bus.clear()
@@ -1028,6 +1052,7 @@ func _on_stage_content_cleared(reason: String) -> void:
 	gates.close()
 	field.clear()
 	_trail = 0.0
+	_pending_pickup_procs.clear()
 	recompute()
 
 
@@ -1426,6 +1451,7 @@ func _step_armor(ball: Vector3, delta: float) -> void:
 func _physics_process(delta: float) -> void:
 	if ctx == null or not ctx.flow.in_play():
 		return
+	_tick_strikes_sent = 0
 	if not _declared:
 		_declare()
 	var ball: Vector3 = ctx.player.ball_position()
@@ -1459,14 +1485,57 @@ func _physics_process(delta: float) -> void:
 			_place_rib_caches()
 		if not scrapless():
 			_redraw_defer = true
-			for at in scrap.step(ball, speed, delta):
-				ctx.run.add_scrap(1, at)
-				_post(Triggers.Kind.ON_PICKUP, "scrap", Triggers.DISCRETE_PROC, at)
-				if has_transformer("lightning_rod"):
-					_lightning_rod(ball)
-			for value in scrap.cog_values:
-				ctx.run.add_cogs(value)
-				ctx.events.cogs_collected.emit(value, ctx.run.cogs)
+			var taken: Array[Vector3] = scrap.step(ball, speed, delta)
+			if not taken.is_empty():
+				var has_rod := has_transformer("lightning_rod")
+				var has_pickup_listeners := not (effects.by_kind.get(Triggers.Kind.ON_PICKUP, []) as Array).is_empty()
+				ctx.run.add_scrap(taken.size(), taken[0])
+				if has_pickup_listeners:
+					if _pending_pickup_procs.size() < PICKUP_PROC_QUEUE_CAP:
+						_pending_pickup_procs.append_array(taken.slice(0, PICKUP_PROC_QUEUE_CAP - _pending_pickup_procs.size()))
+				else:
+					_post(Triggers.Kind.ON_PICKUP, "scrap", Triggers.DISCRETE_PROC, taken[0])
+				if has_rod and _rod_budget >= 1.0:
+					_pending_rod_shots = mini(_pending_rod_shots + taken.size(), int(ROD_PER_SECOND))
+				_tick_strikes_sent += 1
+			if taken.is_empty() and _pending_rod_shots > 0 and has_transformer("lightning_rod") and _rod_budget >= 1.0:
+				var rod_target: Node3D = null
+				var rod_queried := false
+				var rod_sent := 0
+				while _pending_rod_shots > 0 and rod_sent < ROD_STRIKE_BATCH and _rod_budget >= 1.0:
+					if not rod_queried or not is_instance_valid(rod_target) or (rod_target.has_method("is_dead") and rod_target.is_dead()):
+						rod_queried = true
+						var targets := _enemies_near(ball, ROD_REACH, 1)
+						rod_target = targets[0] if not targets.is_empty() else null
+					if rod_target == null:
+						_pending_rod_shots = 0
+						break
+					_pending_rod_shots -= 1
+					rod_sent += 1
+					_tick_strikes_sent += 1
+					_lightning_rod_hit(ball, rod_target)
+			elif not has_transformer("lightning_rod"):
+				_pending_rod_shots = 0
+			if not _pending_pickup_procs.is_empty():
+				var n_proc := mini(_pending_pickup_procs.size(), PICKUP_PROC_BATCH)
+				for i in n_proc:
+					_post(Triggers.Kind.ON_PICKUP, "scrap", Triggers.DISCRETE_PROC, _pending_pickup_procs[i])
+				if n_proc >= _pending_pickup_procs.size():
+					_pending_pickup_procs.clear()
+				else:
+					_pending_pickup_procs = _pending_pickup_procs.slice(n_proc)
+			if not scrap.cog_values.is_empty():
+				for value in scrap.cog_values:
+					_pending_cogs += int(value)
+			if _pending_cogs > 0:
+				if taken.is_empty() or _cog_defer_streak >= 1:
+					_cog_defer_streak = 0
+					var cog_pay := _pending_cogs
+					_pending_cogs = 0
+					ctx.run.add_cogs(cog_pay)
+					ctx.events.cogs_collected.emit(cog_pay, ctx.run.cogs)
+				else:
+					_cog_defer_streak += 1
 			for take in scrap.panel_takes:
 				ctx.run.add_panel(String(take["id"]), take["at"], bool(take["jackpot"]))
 			_redraw_defer = false
@@ -1530,7 +1599,7 @@ func _arc_burst(at: Vector3, strength: float) -> void:
 	var reach := ARC_RADIUS * (0.6 + 0.4 * strength)
 	field.flash_ring(at + Vector3.DOWN * 0.8, reach, Palette.ARC)
 	var damage: float = ARC_DAMAGE * strength * sheet.mod("weapon_damage")
-	for enemy in _enemies_near(at, reach, 99):
+	for enemy in _enemies_near(at, reach, ARC_TARGETS):
 		_strike(enemy, "arc", damage)
 	field.apply("arc", at, "slam")
 
@@ -1553,33 +1622,38 @@ func synergy_read() -> Array:
 
 
 func _step_synergies(ball: Vector3, delta: float) -> void:
-	for at in _rams:
+	if not _rams.is_empty():
+		var at: Vector3 = _rams[0]
+		_rams = _rams.slice(1) if _rams.size() <= 4 else _rams.slice(1, 5)
 		field.flash_ring(at, WRECK_RADIUS, Palette.AMBER)
 		var wrecked := false
-		for enemy in _enemies_near(at, WRECK_RADIUS, 99):
+		for enemy in _enemies_near(at, WRECK_RADIUS, WRECK_TARGETS):
 			if enemy.global_position.distance_to(at) > 0.5:
 				wrecked = true
-				_synergy_hit(enemy, WRECK_FORCE, "wrecking_ball")
+				_queue_synergy_hit(enemy, WRECK_FORCE, "wrecking_ball")
 		if not wrecked:
 			_fire("wrecking_ball", null, at)
-	_rams.clear()
-	var kills := _kills
-	_kills = []
-	for at in kills:
-		if _shrapnel_budget < 1.0:
-			break
-		_shrapnel_budget -= 1.0
-		field.shard_burst(at)
-		var burst_targets := _enemies_near(at, SHRAPNEL_RADIUS, SHRAPNEL_TARGETS)
-		for enemy in burst_targets:
-			_synergy_hit(enemy, SHRAPNEL_FORCE, "shrapnel_bloom")
-		if burst_targets.is_empty():
-			_fire("shrapnel_bloom", null, at)
+	if not _kills.is_empty():
+		if _shrapnel_budget >= 1.0:
+			var at: Vector3 = _kills[0]
+			if _kills.size() <= int(SHRAPNEL_PER_SECOND):
+				_kills = _kills.slice(1)
+			else:
+				_kills = _kills.slice(1, int(SHRAPNEL_PER_SECOND) + 1)
+			_shrapnel_budget -= 1.0
+			field.shard_burst(at)
+			var burst_targets := _enemies_near(at, SHRAPNEL_RADIUS, SHRAPNEL_TARGETS)
+			for enemy in burst_targets:
+				_queue_synergy_hit(enemy, SHRAPNEL_FORCE, "shrapnel_bloom")
+			if burst_targets.is_empty():
+				_fire("shrapnel_bloom", null, at)
+		else:
+			_kills.clear()
 	for impact in _landings:
 		field.flash_ring(ball + Vector3.DOWN * 0.8, GLACIER_RADIUS, ElementField.ICE)
-		var ring_targets := _enemies_near(ball, GLACIER_RADIUS, 99)
+		var ring_targets := _enemies_near(ball, GLACIER_RADIUS, GLACIER_TARGETS)
 		for enemy in ring_targets:
-			_synergy_hit(enemy, impact * 1.5, "glacier_hull")
+			_queue_synergy_hit(enemy, impact * 1.5, "glacier_hull")
 		if ring_targets.is_empty():
 			_fire("glacier_hull", null, ball)
 		_frost_ring(ball)
@@ -1589,9 +1663,8 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 		if _tesla_clock <= 0.0:
 			_tesla_clock = TESLA_EVERY
 			for enemy in _enemies_near(ball, TESLA_REACH, TESLA_TARGETS):
-				field.zap_line(ball, enemy.global_position)
-				_strike(enemy, "arc", TESLA_DAMAGE * sheet.mod("weapon_damage"))
-				_fire("tesla_pylon", enemy, enemy.global_position)
+				if _queue_synergy_hit(enemy, TESLA_DAMAGE * sheet.mod("weapon_damage"), "tesla_pylon", "arc"):
+					field.zap_line(ball, enemy.global_position)
 	else:
 		_tesla_clock = 0.0
 	for id in _pinwheel_cut.keys():
@@ -1603,12 +1676,14 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 		if _pinwheel_clock <= 0.0:
 			_pinwheel_clock = PINWHEEL_EVERY
 			field.flash_ring(ball, PINWHEEL_RADIUS, Palette.AMBER)
-		for enemy in _enemies_near(ball, PINWHEEL_RADIUS, PINWHEEL_TARGETS):
-			if not _pinwheel_cut.has(enemy.get_instance_id()):
-				_pinwheel_cut[enemy.get_instance_id()] = PINWHEEL_EVERY
-				_synergy_hit(enemy, PINWHEEL_FORCE, "pinwheel")
+		if _pending_synergy_strikes.size() < SYN_STRIKE_QUEUE_CAP:
+			for enemy in _enemies_near(ball, PINWHEEL_RADIUS, PINWHEEL_TARGETS):
+				if not _pinwheel_cut.has(enemy.get_instance_id()):
+					_pinwheel_cut[enemy.get_instance_id()] = PINWHEEL_EVERY
+					_queue_synergy_hit(enemy, PINWHEEL_FORCE, "pinwheel")
 	else:
 		_pinwheel_clock = 0.0
+	_drain_synergy_hits()
 
 
 func _lightning_rod(ball: Vector3) -> void:
@@ -1617,30 +1692,85 @@ func _lightning_rod(ball: Vector3) -> void:
 	var targets := _enemies_near(ball, ROD_REACH, 1)
 	if targets.is_empty():
 		return
+	_lightning_rod_hit(ball, targets[0])
+
+
+func _lightning_rod_hit(ball: Vector3, target: Node3D) -> void:
+	if _rod_budget < 1.0 or not is_instance_valid(target):
+		return
 	_rod_budget -= 1.0
-	field.zap_line(ball, targets[0].global_position)
-	_strike(targets[0], "arc", ROD_DAMAGE * sheet.mod("weapon_damage"))
-	_fire("lightning_rod", targets[0], targets[0].global_position)
+	field.zap_line(ball, target.global_position)
+	_strike(target, "arc", ROD_DAMAGE * sheet.mod("weapon_damage"))
+	_fire("lightning_rod", target, target.global_position)
 
 
 func _enemies_near(at: Vector3, radius: float, count: int) -> Array[Node3D]:
-	var near: Array[Node3D] = []
 	var radius_sq := radius * radius
-	for node in get_tree().get_nodes_in_group("enemy"):
+	var spawner = ctx.get("spawner") if ctx != null else null
+	var sh = spawner.get("spatial_hash") if spawner != null else null
+	var candidates: Array = sh.query_radius(at, radius, 2.5) if (sh != null and sh.size() > 0) else get_tree().get_nodes_in_group("enemy")
+	if count == 1:
+		var best: Node3D = null
+		var best_d2 := radius_sq
+		for node in candidates:
+			var enemy := node as Node3D
+			if enemy != null and is_instance_valid(enemy):
+				var d2 := enemy.global_position.distance_squared_to(at)
+				if d2 <= best_d2:
+					best_d2 = d2
+					best = enemy
+		var out_one: Array[Node3D] = []
+		if best != null:
+			out_one.append(best)
+		return out_one
+	var scored: Array = []
+	for node in candidates:
 		var enemy := node as Node3D
-		if enemy != null and is_instance_valid(enemy) and enemy.global_position.distance_squared_to(at) <= radius_sq:
-			near.append(enemy)
-	if near.size() > 1 and near.size() > count:
-		near.sort_custom(func(a: Node3D, b: Node3D): return a.global_position.distance_squared_to(at) < b.global_position.distance_squared_to(at))
-		near.resize(count)
-	elif near.size() > 1:
-		near.sort_custom(func(a: Node3D, b: Node3D): return a.global_position.distance_squared_to(at) < b.global_position.distance_squared_to(at))
+		if enemy != null and is_instance_valid(enemy):
+			var d2 := enemy.global_position.distance_squared_to(at)
+			if d2 <= radius_sq:
+				scored.append([d2, enemy])
+	if scored.size() > 1:
+		scored.sort_custom(func(a, b): return a[0] < b[0])
+	var limit := mini(count, scored.size())
+	var near: Array[Node3D] = []
+	for i in limit:
+		near.append(scored[i][1])
 	return near
 
 
 func _strike(enemy: Node3D, kind: String, force: float) -> void:
 	if ctx.spawner != null and is_instance_valid(enemy):
 		ctx.spawner.strike(enemy, kind, force)
+
+
+func _queue_synergy_hit(enemy: Node3D, force: float, synergy_id: String, kind := "") -> bool:
+	if _pending_synergy_strikes.size() >= SYN_STRIKE_QUEUE_CAP:
+		return false
+	if kind == "":
+		_pending_synergy_strikes.append([enemy, force, synergy_id])
+	else:
+		_pending_synergy_strikes.append([enemy, force, synergy_id, kind])
+	return true
+
+
+func _drain_synergy_hits() -> void:
+	if _tick_strikes_sent >= SYN_STRIKE_BATCH:
+		return
+	while not _pending_synergy_strikes.is_empty() and _tick_strikes_sent < SYN_STRIKE_BATCH:
+		var item: Array = _pending_synergy_strikes.pop_front()
+		var raw: Variant = item[0]
+		if not is_instance_valid(raw):
+			continue
+		var enemy := raw as Node3D
+		if enemy == null or (enemy.has_method("is_dead") and enemy.is_dead()):
+			continue
+		if item.size() >= 4 and String(item[3]) == "arc":
+			_strike(enemy, "arc", float(item[1]))
+			_fire(String(item[2]), enemy, enemy.global_position)
+		else:
+			_synergy_hit(enemy, float(item[1]), String(item[2]))
+		_tick_strikes_sent += 1
 
 
 func _synergy_hit(enemy: Node3D, force: float, synergy_id: String) -> void:

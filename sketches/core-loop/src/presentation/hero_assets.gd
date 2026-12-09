@@ -221,7 +221,7 @@ func setup(ctx_ref) -> void:
 	if ctx != null and ctx.get("build") != null and ctx.build.has_signal("shell_air_changed"):
 		ctx.build.shell_air_changed.connect(air_cue)
 	for enemy in get_tree().get_nodes_in_group("enemy"):
-		if enemy.has_node("WardenLook"):
+		if enemy.has_node("WardenLook") and enemy.has_method("look_node") and enemy.has_method("kit_node"):
 			_dress_warden.call_deferred(enemy)
 	if ctx != null:
 		var cosmetics := CosmeticPresentation.new()
@@ -251,7 +251,7 @@ func _on_node_added(node: Node) -> void:
 	var parent := node.get_parent()
 	if parent == null:
 		return
-	if node.get_script() == WardenLook or node.get_script() == WardenKit:
+	if (node.get_script() == WardenLook or node.get_script() == WardenKit) and parent.has_method("look_node") and parent.has_method("kit_node"):
 		_dress_warden.call_deferred(parent)
 	elif node is MeshInstance3D and parent.get_script() == Accretion:
 		InkOutline.apply(node, "pilot")
@@ -534,9 +534,12 @@ func _fit(rec: Dictionary) -> void:
 	var player: Node3D = rec["player"]
 	var id := class_id(player)
 	var paint_id := _equipped_paint(id)
-	var tint = paint_tint(id, paint_id) if paint_id != "" else null
 	var variant := _equipped_variant(id)
+	if rec["class"] == id and rec.get("paint_id", "") == paint_id and rec.get("variant", "") == variant:
+		return
+	var tint = paint_tint(id, paint_id) if paint_id != "" else null
 	if rec["class"] == id and rec.get("tint") == tint and rec.get("variant", "") == variant:
+		rec["paint_id"] = paint_id
 		return
 	for key in ["core", "pod"]:
 		var old = rec[key]
@@ -547,6 +550,7 @@ func _fit(rec: Dictionary) -> void:
 	rec["animator"] = null
 	rec["shell"] = {}
 	rec["class"] = id
+	rec["paint_id"] = paint_id
 	rec["tint"] = tint
 	rec["variant"] = variant
 	var rolling := player.roll_node().get_parent() as MeshInstance3D
@@ -567,6 +571,9 @@ func _fit(rec: Dictionary) -> void:
 			fit_outfit(rec.pilot, outfit, tints)
 
 
+var _tuck_tick := 0
+
+
 func _process(delta: float) -> void:
 	if _prewarm_wait >= 0:
 		_step_prewarm()
@@ -583,7 +590,9 @@ func _process(delta: float) -> void:
 		_steer_pod(rec, player, delta)
 		_step_mecha(rec, player, delta)
 		_step_weapon_rig(rec, delta)
-	_tuck_chunks()
+	if (_tuck_tick % 2) == 0:
+		_tuck_chunks()
+	_tuck_tick += 1
 	for key in _wardens.keys():
 		var rec: Dictionary = _wardens[key]
 		if not is_instance_valid(rec.warden) or not rec.warden.is_inside_tree():
@@ -637,17 +646,32 @@ func _steer_pod(rec: Dictionary, player, delta: float) -> void:
 	if flat.length() > POD_TURN_SPEED:
 		var want := atan2(-v.x, -v.z)
 		pod.rotation.y = lerp_angle(pod.rotation.y, want, 1.0 - exp(-POD_TURN_RATE * delta))
-	var gyro := pod.get_node_or_null("Gyro") as Node3D
+	if rec.get("steer_pod") != pod:
+		rec["steer_pod"] = pod
+		rec["gyro"] = pod.get_node_or_null("Gyro") as Node3D
+		rec["gyro_inner"] = (rec["gyro"] as Node3D).get_node_or_null("GyroInner") as Node3D if rec["gyro"] != null else null
+		rec["weapon_ring"] = pod.get_node_or_null("WeaponRing") as Node3D
+		rec["fairlead"] = pod.get_node_or_null("Fairlead") as Node3D
+		rec["vane_l"] = pod.find_child("VaneL", true, false) as Node3D
+		rec["vane_r"] = pod.find_child("VaneR", true, false) as Node3D
+	var gyro: Node3D = rec.get("gyro")
 	var core = rec["core"]
-	if gyro != null and gyro.has_node("GyroInner") and core != null and is_instance_valid(core):
+	if gyro != null and rec.get("gyro_inner") != null and core != null and is_instance_valid(core):
 		counter_tilt(pod, gyro, core)
 	elif gyro != null and v.length() > 0.01:
 		gyro.rotate_object_local(Vector3.RIGHT, v.length() * delta / 0.98)
-	sync_lattice(core, player.roll_node())
-	BallLooks.ride(ball_look(), player.roll_node())
-	if BallLooks.PLATED.has(ball_look()):
-		var acc_node: Node = player.roll_node().get_node_or_null("Accretion")
-		if acc_node != null:
+	var roll: Node = player.roll_node()
+	var look := ball_look()
+	if rec.get("lattice_core") != core or rec.get("lattice_roll") != roll or int(rec.get("lattice_children", -1)) != roll.get_child_count():
+		rec["lattice_core"] = core
+		rec["lattice_roll"] = roll
+		rec["lattice_children"] = roll.get_child_count()
+		sync_lattice(core, roll)
+	if BallLooks.PLATED.has(look):
+		BallLooks.ride(look, roll)
+		var acc_node: Node = roll.get_node_or_null("Accretion")
+		if acc_node != null and acc_node.get_child_count() != int(rec.get("cutaway_children", -1)):
+			rec["cutaway_children"] = acc_node.get_child_count()
 			_ensure_cutaway_rider_ink(acc_node, rec)
 	var glance = rec.get("glance")
 	if glance != null and is_instance_valid(glance) and ctx != null and ctx.get("camera") != null:
@@ -657,10 +681,6 @@ func _steer_pod(rec: Dictionary, player, delta: float) -> void:
 	if rec["class"] == "demolitions_caster" and ctx != null and ctx.spawner != null and ctx.spawner.get("ultimate") != null:
 		kest = ctx.spawner.ultimate.kest_cage_state()
 		open = float(kest["vent_angle"]) / (PI * 0.5)
-	if rec.get("vanes_pod") != pod:
-		rec["vanes_pod"] = pod
-		rec["vane_l"] = pod.find_child("VaneL", true, false) as Node3D
-		rec["vane_r"] = pod.find_child("VaneR", true, false) as Node3D
 	var vane_rate := 1.0 - exp(-VANE_RATE * delta)
 	var vane_l: Node3D = rec.get("vane_l")
 	if is_instance_valid(vane_l):
@@ -671,14 +691,18 @@ func _steer_pod(rec: Dictionary, player, delta: float) -> void:
 	if not kest.is_empty():
 		var paint_tint: Color = rec.get("shell", {}).get("tints", {}).get("paint", Color.WHITE)
 		apply_kest_state(pod, kest, paint_tint)
-	steer_weapon_ring(pod, _aim_of(v), delta)
+	steer_weapon_ring(pod, _aim_of(v), delta, rec.get("weapon_ring"))
 	var kit = player.kit
+	var carriage: Node3D = rec.get("fairlead")
+	if not is_instance_valid(carriage):
+		carriage = pod.get_node_or_null("Fairlead") as Node3D
+		rec["fairlead"] = carriage
 	if kit.get("hooked") == true:
-		steer_fairlead(pod, kit.anchor, delta)
+		steer_fairlead(pod, kit.anchor, delta, carriage)
 	else:
 		var view = get_parent().get("line_view") if get_parent() != null else null
 		if view != null and view.hanger.visible:
-			steer_fairlead(pod, view.hanger_to, INF if view.hanger_fresh else delta)
+			steer_fairlead(pod, view.hanger_to, INF if view.hanger_fresh else delta, carriage)
 	var face: Vector3 = player.state.get("contact_normal") if player.state.get("grounded") == true else Vector3.UP
 	player.set_meta("carrier_bank", update_carrier_bank(pod, face, delta))
 
@@ -796,8 +820,8 @@ func _aim_of(velocity: Vector3) -> Vector3:
 	return velocity
 
 
-func steer_weapon_ring(pod: Node3D, aim: Vector3, delta: float) -> void:
-	var ring := pod.get_node_or_null("WeaponRing") as Node3D
+func steer_weapon_ring(pod: Node3D, aim: Vector3, delta: float, ring_ref: Node3D = null) -> void:
+	var ring := ring_ref if is_instance_valid(ring_ref) else pod.get_node_or_null("WeaponRing") as Node3D
 	if ring == null or not ring.is_inside_tree():
 		return
 	var pz := pod.global_basis.z
@@ -822,10 +846,10 @@ static func add_fairlead(pod: Node3D) -> Node3D:
 	return carriage
 
 
-func steer_fairlead(pod: Node3D, anchor: Vector3, delta: float) -> void:
+func steer_fairlead(pod: Node3D, anchor: Vector3, delta: float, carriage_ref: Node3D = null) -> void:
 	if not pod.is_inside_tree():
 		return
-	var carriage := pod.get_node_or_null("Fairlead") as Node3D
+	var carriage := carriage_ref if is_instance_valid(carriage_ref) else pod.get_node_or_null("Fairlead") as Node3D
 	if carriage == null:
 		return
 	var pz := pod.global_basis.z
@@ -957,6 +981,10 @@ static func update_carrier_bank(pod: Node3D, normal: Vector3, delta: float) -> B
 		return Basis.IDENTITY
 	var smoothed := CarrierBank.smooth(pod.get_meta("bank_normal", Vector3.UP), normal, delta, BANK_RATE)
 	pod.set_meta("bank_normal", smoothed)
+	var p := pod.global_basis.orthonormalized()
+	var face := p.inverse() * smoothed
+	if CarrierBank.UP.cross(face).length() < CarrierBank.FLAT and pod.get_meta("bank_local", Basis.IDENTITY) == Basis.IDENTITY and pod.get_meta("bank_residual", 0.0) == 0.0:
+		return Basis.IDENTITY
 	var carriers: Array[Node3D] = []
 	for carrier_name in ["WeaponRing", "Fairlead"]:
 		var c := pod.get_node_or_null(carrier_name) as Node3D
@@ -967,8 +995,6 @@ static func update_carrier_bank(pod: Node3D, normal: Vector3, delta: float) -> B
 	if ring != null:
 		var z := _level(pod, ring).z
 		yaw = atan2(z.x, z.z)
-	var p := pod.global_basis.orthonormalized()
-	var face := p.inverse() * smoothed
 	var hull := _bank_hull(pod)
 	var solved := CarrierBank.solve(hull["ring"], yaw, hull["brackets"], face)
 	var angle: float = solved["angle"]
@@ -1506,9 +1532,17 @@ func _on_weapon_part_gained() -> void:
 	var bits := _live_shot_bits()
 	var parts := _live_parts()
 	for rec in _players.values():
+		rec["rig_dirty"] = true
 		var pod: Node3D = rec.get("pod")
 		if pod != null and is_instance_valid(pod):
-			sync_weapon_rig(pod, bits, parts)
+			var rig := sync_weapon_rig(pod, bits, parts)
+			rec["rig_pod"] = pod
+			rec["rig_bits"] = bits
+			rec["rig_look"] = ball_look()
+			rec["rig_parts_count"] = parts.size()
+			rec["rig_parts"] = parts.duplicate()
+			rec["rig_ref"] = rig
+			rec["rig_dirty"] = false
 
 
 func _live_shot_bits() -> int:
@@ -1525,20 +1559,14 @@ func _step_weapon_rig(rec: Dictionary, delta: float) -> void:
 	var pod: Node3D = rec.get("pod")
 	if pod == null or not is_instance_valid(pod):
 		return
-	var bits := _live_shot_bits()
 	var parts := _live_parts()
-	var look := ball_look()
 	var rig: Node3D = rec.get("rig_ref")
-	var need_sync: bool = rec.get("rig_pod") != pod or int(rec.get("rig_bits", -1)) != bits or String(rec.get("rig_look", "")) != look
-	if not need_sync:
-		var prev_parts: Array = rec.get("rig_parts", [])
-		if prev_parts.size() != parts.size():
-			need_sync = true
-		else:
-			for i in parts.size():
-				if prev_parts[i] != parts[i]:
-					need_sync = true
-					break
+	var bits: int = int(rec.get("rig_bits", -1))
+	var look: String = String(rec.get("rig_look", ""))
+	if bits < 0 or (_tuck_tick % 4) == 0 or rec.get("rig_dirty", false) or parts.size() != int(rec.get("rig_parts_count", -1)):
+		bits = _live_shot_bits()
+		look = ball_look()
+	var need_sync: bool = rec.get("rig_dirty", false) or rec.get("rig_pod") != pod or int(rec.get("rig_bits", -1)) != bits or String(rec.get("rig_look", "")) != look or parts.size() != int(rec.get("rig_parts_count", -1))
 	if not need_sync and rig != null and not is_instance_valid(rig):
 		need_sync = true
 	if need_sync:
@@ -1546,8 +1574,10 @@ func _step_weapon_rig(rec: Dictionary, delta: float) -> void:
 		rec["rig_pod"] = pod
 		rec["rig_bits"] = bits
 		rec["rig_look"] = look
+		rec["rig_parts_count"] = parts.size()
 		rec["rig_parts"] = parts.duplicate()
 		rec["rig_ref"] = rig
+		rec["rig_dirty"] = false
 	elif rig == null:
 		var ring := pod.get_node_or_null("WeaponRing") as Node3D
 		if ring != null:
@@ -1558,7 +1588,9 @@ func _step_weapon_rig(rec: Dictionary, delta: float) -> void:
 		return
 	var driver = _live_weapon_driver()
 	var snap: Dictionary = driver.state_snapshot() if driver != null else {}
-	var reduced: bool = MotionPrefs.reduced_motion or PilotAntics.reduced_motion or (profile != null and profile.has_method("get_setting") and bool(profile.get_setting("reduced_motion", false)))
+	if not rec.has("reduced_pref") or (_tuck_tick % 8) == 0:
+		rec["reduced_pref"] = profile != null and profile.has_method("get_setting") and bool(profile.get_setting("reduced_motion", false))
+	var reduced: bool = MotionPrefs.reduced_motion or PilotAntics.reduced_motion or bool(rec["reduced_pref"])
 	rig.step(delta, snap, reduced)
 
 
@@ -2087,7 +2119,16 @@ func _mecha_facts(rec: Dictionary, player) -> Dictionary:
 		for slot in ["weapon", "special", "line"]:
 			ready[slot] = bool(abilities.ready(slot))
 		facts["slot_ready"] = ready
-		if abilities.has_method("slots"):
+		if abilities.has_method("gauge"):
+			var gf := 0.0
+			for sname in ["weapon", "movement", "special", "smash", "line"]:
+				var g = abilities.gauge(sname)
+				if g != null:
+					gf = maxf(gf, float(g.fraction()))
+			if abilities.has_method("cast_fraction"):
+				gf = maxf(gf, float(abilities.cast_fraction()))
+			facts["gauge_fill"] = gf
+		elif abilities.has_method("slots"):
 			for record in abilities.slots():
 				facts["gauge_fill"] = maxf(facts["gauge_fill"], float(record.get("gauge", 0.0)))
 	var spawner = ctx.get("spawner") if ctx != null else null
@@ -2130,6 +2171,8 @@ func dress_chunk(chunk: MeshInstance3D) -> void:
 
 
 func _tuck_chunks() -> void:
+	if _tucked.is_empty():
+		return
 	var i := _tucked.size() - 1
 	while i >= 0:
 		var hero := _tucked[i]
@@ -2138,8 +2181,13 @@ func _tuck_chunks() -> void:
 			i -= 1
 			continue
 		var chunk := hero.get_parent() as Node3D
-		var accretion := chunk.get_parent() as Node3D
-		if accretion != null and accretion.get_script() == Accretion:
+		var accretion: Node3D = (hero.get_meta("tuck_accretion") as Node3D) if hero.has_meta("tuck_accretion") else null
+		if accretion == null or not is_instance_valid(accretion):
+			var p := chunk.get_parent() as Node3D
+			accretion = p if p != null and p.get_script() == Accretion else null
+			if accretion != null:
+				hero.set_meta("tuck_accretion", accretion)
+		if accretion != null:
 			var up := (chunk.global_position - accretion.global_position).normalized().dot(Vector3.UP)
 			hero.scale = Vector3.ONE * (1.0 - smoothstep(TUCK_FROM, TUCK_GONE, up))
 		else:
@@ -2215,6 +2263,8 @@ func _warden_scene(path: String) -> Node3D:
 
 func _dress_warden(warden) -> void:
 	if not is_inside_tree() or not is_instance_valid(warden) or not warden.is_inside_tree() or _wardens.has(warden.get_instance_id()):
+		return
+	if not warden.has_method("look_node") or not warden.has_method("kit_node"):
 		return
 	var look_node = warden.look_node()
 	var kit_node = warden.kit_node()
@@ -2534,13 +2584,24 @@ func _update_warden_body(rec: Dictionary) -> void:
 			var driver = warden.mount_driver
 			var drop: float = float(driver.get("lens_drop")) if driver != null and "lens_drop" in driver else 0.0
 			body.position.y = -warden.HALF_HEIGHT + drop
-	var seam: float = kit_node.seam_material().emission_energy_multiplier
-	for key in rec.materials:
-		if String(key).begins_with("ancient_light"):
-			(rec.materials[key] as StandardMaterial3D).emission_energy_multiplier = 0.0 if key in rec.dark else seam
+	var core_e: float = float(look_node.core_material().emission_energy_multiplier)
+	if absf(core_e - float(rec.get("last_core_e", -1.0))) > 0.002:
+		rec["last_core_e"] = core_e
+		(rec.materials.ancient_light_base as StandardMaterial3D).emission_energy_multiplier = core_e
+	var seam: float = float(kit_node.seam_material().emission_energy_multiplier)
+	if absf(seam - float(rec.get("last_body_seam", -1.0))) > 0.002:
+		rec["last_body_seam"] = seam
+		for key in rec.materials:
+			if String(key).begins_with("ancient_light"):
+				(rec.materials[key] as StandardMaterial3D).emission_energy_multiplier = 0.0 if key in rec.dark else seam
 	var enamel := rec.materials.get("ancient_enamel") as StandardMaterial3D
 	if enamel != null:
-		enamel.albedo_color = Color.WHITE.lerp(look_node.body_material.albedo_color, warden.flash_amount())
+		var flash: float = float(warden.flash_amount())
+		var body_col: Color = look_node.body_material.albedo_color
+		if absf(flash - float(rec.get("last_body_flash", -1.0))) > 0.002 or rec.get("last_body_albedo") != body_col:
+			rec["last_body_flash"] = flash
+			rec["last_body_albedo"] = body_col
+			enamel.albedo_color = Color.WHITE.lerp(body_col, flash)
 	_drive_body(rec)
 	_hold_body(warden.get_instance_id())
 
@@ -2788,6 +2849,9 @@ func _update_mantle(rec: Dictionary) -> void:
 		return
 	var warden = rec.warden
 	var lit: float = 0.0 if warden.staggered() else warden.charge_fraction()
+	if absf(lit - float(rec.get("last_mantle_lit", -1.0))) <= 0.002:
+		return
+	rec["last_mantle_lit"] = lit
 	tool.emission_energy_multiplier = lit * 2.0
 	if tool.albedo_texture != null:
 		tool.emission = Color.WHITE
@@ -3029,40 +3093,64 @@ func _update_warden(rec: Dictionary) -> void:
 		rec.lens.global_basis = kit_node.lens_node().global_basis * Basis(Vector3.UP, PI * 0.5)
 		for shutter in rec.shutters:
 			shutter.node.position = shutter.rest * (1.5 if warden.family_open() else 1.0)
-	rec.materials.ancient_light_base.emission_energy_multiplier = look_node.core_material().emission_energy_multiplier
-	var light: StandardMaterial3D = rec.materials.ancient_light
-	light.emission_energy_multiplier = kit_node.seam_material().emission_energy_multiplier
+	var seam_e: float = kit_node.seam_material().emission_energy_multiplier
+	if absf(seam_e - float(rec.get("last_seam", -1.0))) > 0.002:
+		rec["last_seam"] = seam_e
+		var light: StandardMaterial3D = rec.materials.ancient_light
+		light.emission_energy_multiplier = seam_e
 	var enamel: StandardMaterial3D = rec.materials.ancient_enamel
-	enamel.albedo_color = Color.WHITE.lerp(look_node.body_material.albedo_color, flash)
-	enamel.emission_enabled = flash > 0.0
-	enamel.emission = look_node.body_material.emission
-	enamel.emission_energy_multiplier = look_node.body_material.emission_energy_multiplier
+	var body_mat: StandardMaterial3D = look_node.body_material
+	var body_em: Color = body_mat.emission
+	var body_em_e: float = body_mat.emission_energy_multiplier
+	if absf(flash - float(rec.get("last_flash", -1.0))) > 0.002 or rec.get("last_body_em") != body_em or absf(float(rec.get("last_body_em_e", -1.0)) - body_em_e) > 0.002:
+		rec["last_flash"] = flash
+		rec["last_body_em"] = body_em
+		rec["last_body_em_e"] = body_em_e
+		enamel.albedo_color = Color.WHITE.lerp(body_mat.albedo_color, flash)
+		enamel.emission_enabled = flash > 0.0
+		enamel.emission = EventKinds.role_color("neutral") if not rec.jaws.is_empty() else body_em
+		enamel.emission_energy_multiplier = body_em_e
 	var rim: StandardMaterial3D = rec.materials.ancient_light_jaw
 	var plate: StandardMaterial3D = look_node.plate_material
 	var cued: bool = warden.tint_state != ""
-	rim.emission = plate.emission if cued else Palette.ANCIENT
-	rim.albedo_color = rim.emission
-	rim.emission_energy_multiplier = plate.emission_energy_multiplier if cued else 0.8
-	for seam in rec.seams:
-		seam.node.visible = seam.source.visible
+	if cued != rec.get("last_cued") or (cued and (rim.emission != plate.emission or absf(rim.emission_energy_multiplier - plate.emission_energy_multiplier) > 0.002)):
+		rec["last_cued"] = cued
+		rim.emission = plate.emission if cued else Palette.ANCIENT
+		rim.albedo_color = rim.emission
+		rim.emission_energy_multiplier = plate.emission_energy_multiplier if cued else 0.8
+	if (_tuck_tick % 4) == 0 or warden.chunks_left() != rec.chunks_seen:
+		for seam in rec.seams:
+			var vis: bool = seam.source.visible
+			if seam.node.visible != vis:
+				seam.node.visible = vis
 	if not rec.jaws.is_empty():
 		_update_warden_open(rec)
-	_update_warden_chunks(rec)
+	if warden.chunks_left() != rec.chunks_seen or warden.chunk_cracked() != rec.get("last_cracked", false) or warden.staggered() != rec.get("last_staggered", false):
+		rec["last_cracked"] = warden.chunk_cracked()
+		rec["last_staggered"] = warden.staggered()
+		_update_warden_chunks(rec)
 	_update_mantle(rec)
 
 
 func _update_warden_open(rec: Dictionary) -> void:
 	var warden = rec.warden
 	var look_node = warden.look_node()
-	var lean: float = deg_to_rad(look_node.JAW_OPEN_DEGREES) * look_node.jaw_open()
-	for entry in rec.jaws:
-		var turn := Transform3D(Basis(Vector3.RIGHT, entry.out * lean), entry.pivot)
-		entry.node.transform = turn * Transform3D(Basis.IDENTITY, -entry.pivot) * entry.rest
-	(rec.materials.ancient_enamel as StandardMaterial3D).emission = EventKinds.role_color("neutral")
+	var jaw_open_val: float = float(look_node.jaw_open())
 	var open: bool = warden.staggered()
-	rec.core.visible = open
-	for key in rec.light_rest:
-		(rec.materials[key] as StandardMaterial3D).emission = EventKinds.state_color("open") if open else rec.light_rest[key]
+	if absf(jaw_open_val - float(rec.get("last_jaw_open", -1.0))) > 0.001:
+		rec["last_jaw_open"] = jaw_open_val
+		var lean: float = deg_to_rad(look_node.JAW_OPEN_DEGREES) * jaw_open_val
+		for entry in rec.jaws:
+			var turn := Transform3D(Basis(Vector3.RIGHT, entry.out * lean), entry.pivot)
+			entry.node.transform = turn * Transform3D(Basis.IDENTITY, -entry.pivot) * entry.rest
+	if not rec.get("open_glow_init", false):
+		rec["open_glow_init"] = true
+		(rec.materials.ancient_enamel as StandardMaterial3D).emission = EventKinds.role_color("neutral")
+	if open != rec.get("last_open_core"):
+		rec["last_open_core"] = open
+		rec.core.visible = open
+		for key in rec.light_rest:
+			(rec.materials[key] as StandardMaterial3D).emission = EventKinds.state_color("open") if open else rec.light_rest[key]
 
 
 func _warden_posture_changed(warden: Node3D, _guard: float, _staggered: bool) -> void:

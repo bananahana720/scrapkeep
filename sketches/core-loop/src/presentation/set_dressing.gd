@@ -28,6 +28,7 @@ var map_id := ""
 var seed_value := 0
 var batches: Array[MultiMeshInstance3D] = []
 var _materials: Array[ShaderMaterial] = []
+var _air_materials: Array[ShaderMaterial] = []
 var _protected_count := -1
 var _protected_rects: Array[Vector4] = []
 var _protected_for: Array[ShaderMaterial] = []
@@ -38,6 +39,7 @@ var _ground: Callable
 var _built_for := []
 var last_entry_usec := 0
 var _prep := {}
+var _prep_checked_stage := -1
 var _kept := {}
 const KEPT_PLANS := 3
 var _dress_when_planned := false
@@ -119,10 +121,12 @@ func _build_stage(defer := false) -> void:
 	if planned.has("dust"):
 		_dust = _batch("DustMotes", _quad(Vector2.ONE), planned.dust, Palette.SAND, true)
 		_dust.material_override.set_shader_parameter("opacity", 0.025)
+		_air_materials.append(_dust.material_override)
 	if planned.has("streaks"):
 		var streaks := _batch("SandStreaks", _quad(Vector2(1.8, 0.10)), planned.streaks, Palette.SAND, true)
 		streaks.material_override.set_shader_parameter("ground_streak", true)
 		streaks.material_override.set_shader_parameter("opacity", 0.018)
+		_air_materials.append(streaks.material_override)
 	_update_protection()
 
 func _keep(key: Array, planned: Dictionary) -> void:
@@ -136,7 +140,9 @@ func _clear_children() -> void:
 		child.free()
 	batches.clear()
 	_materials.clear()
+	_air_materials.clear()
 	_dust = null
+	_prep_checked_stage = -1
 
 func _key(stage: int, root: Node3D) -> Array:
 	return [stage, ctx.stages.of(stage).map, Preset.current, root.get_instance_id()]
@@ -161,13 +167,18 @@ func _prepare_next() -> void:
 	if not "maps" in terrain or not terrain.has_method("is_ready") or not "stage" in terrain:
 		return
 	var next: int = terrain.stage + (0 if _dress_when_planned else 1)
+	if _prep.is_empty() and _prep_checked_stage == next and not _dress_when_planned:
+		return
 	var key := _key(next, terrain.geometry_root(next)) if next <= terrain.maps.size() and terrain.is_ready(next) else []
 	if not _prep.is_empty():
 		if _prep.key != key and WorkerThreadPool.is_task_completed(_prep.task):
 			WorkerThreadPool.wait_for_task_completion(_prep.task)
 			_prep = {}
 		return
-	if key.is_empty() or key == _built_for:
+	if key.is_empty():
+		return
+	_prep_checked_stage = next
+	if key == _built_for:
 		return
 	var map = terrain.map_for(next)
 	var rows := map_rows(map)
@@ -553,74 +564,85 @@ func _work(delta: float) -> void:
 	if not visible:
 		return
 	_clock += delta
-	for material in _materials:
-		if material.shader == TARGET_AIR_SHADER:
-			material.set_shader_parameter("effect_clock", _clock)
+	for material in _air_materials:
+		material.set_shader_parameter("effect_clock", _clock)
 	sync_camera(_active_camera())
 
 func _active_camera() -> Camera3D:
 	var camera := get_viewport().get_camera_3d()
 	return camera if camera != null else ctx.camera.cam
 
+var _prot_frame := 0
+
+
 func sync_camera(camera: Camera3D) -> void:
 	visible = _active and ctx.flow.in_play()
 	if _dust != null:
 		_dust.global_transform = camera.global_transform
-	_update_protection(camera)
+	if _prot_frame % 3 == 0 or _protected_for != _materials:
+		_update_protection(camera)
+	_prot_frame += 1
 
 func _update_protection(camera: Camera3D = null) -> void:
 	if _materials.is_empty():
 		return
 	if camera == null:
 		camera = _active_camera()
-	var vp_size := camera.get_viewport().get_visible_rect().size
-	var inv_vp := Vector2(1.0 / maxf(vp_size.x, 1.0), 1.0 / maxf(vp_size.y, 1.0))
 	var cam_inv := camera.global_transform.affine_inverse()
+	var cam_proj := camera.get_camera_projection()
+	var inv_m00 := 1.0 / maxf(absf(cam_proj[0][0]), 0.001)
+	var inv_m11 := 1.0 / maxf(absf(cam_proj[1][1]), 0.001)
 	var eye := camera.global_position
 	var cam_fwd := -camera.global_basis.z
 	var rects: Array[Vector4] = []
 	for enemy in get_tree().get_nodes_in_group("enemy"):
-		_add_rect(rects, camera, enemy, inv_vp, cam_inv, eye, cam_fwd)
+		_add_rect(rects, cam_proj, cam_inv, inv_m00, inv_m11, enemy)
 		if rects.size() > 64:
 			visible = false
 			return
 	for tele in get_tree().get_nodes_in_group("telegraph"):
-		_add_rect(rects, camera, tele, inv_vp, cam_inv, eye, cam_fwd)
+		_add_rect(rects, cam_proj, cam_inv, inv_m00, inv_m11, tele)
 		if rects.size() > 64:
 			visible = false
 			return
-	_add_rect(rects, camera, ctx.player.body(), inv_vp, cam_inv, eye, cam_fwd)
+	_add_rect(rects, cam_proj, cam_inv, inv_m00, inv_m11, ctx.player.body())
 	if rects.size() > 64:
 		visible = false
 		return
-	var scrap := []
-	if ctx.build != null and ctx.build.get("scrap") != null:
-		scrap = ctx.build.scrap.get_children()
-	var pieces: Array[Node3D] = []
-	var distances := PackedFloat64Array()
-	for piece in scrap:
-		if piece is Node3D and piece.is_visible_in_tree():
-			var pos: Vector3 = (piece as Node3D).global_position
-			if (pos - eye).dot(cam_fwd) <= 0.0:
-				continue
-			pieces.append(piece)
-			distances.append(pos.distance_squared_to(eye))
-	var ranked := distances.duplicate()
-	if pieces.size() > 64 - rects.size():
-		ranked.sort()
-	else:
-		ranked = PackedFloat64Array([INF])
-	var taken_upto := -INF
-	var r := 0
-	while rects.size() < 64 and r < ranked.size():
-		var upto := ranked[mini(r + 64 - rects.size(), ranked.size()) - 1]
-		for k in pieces.size():
-			if rects.size() >= 64:
-				break
-			if distances[k] > taken_upto and distances[k] <= upto:
-				_add_rect(rects, camera, pieces[k], inv_vp, cam_inv, eye, cam_fwd)
-		taken_upto = upto
-		r = ranked.bsearch(upto, false)
+	if rects.size() < 32 and ctx.build != null and ctx.build.get("scrap") != null:
+		var scrap: Array = ctx.build.scrap.get_children()
+		var pieces: Array[Node3D] = []
+		var distances := PackedFloat64Array()
+		for piece in scrap:
+			if piece is Node3D and (piece as Node3D).is_visible_in_tree():
+				var pos: Vector3 = (piece as Node3D).global_position
+				var vp := cam_inv * pos
+				if vp.z >= 0.0:
+					continue
+				var depth := -vp.z
+				if absf(vp.x) > depth * inv_m00 + 6.5 or absf(vp.y) > depth * inv_m11 + 6.5:
+					continue
+				pieces.append(piece)
+				distances.append(pos.distance_squared_to(eye))
+		if not pieces.is_empty():
+			var ranked := distances.duplicate()
+			if pieces.size() > 64 - rects.size():
+				ranked.sort()
+			else:
+				ranked = PackedFloat64Array([INF])
+			var taken_upto := -INF
+			var r := 0
+			while rects.size() < 64 and r < ranked.size():
+				var upto := ranked[mini(r + 64 - rects.size(), ranked.size()) - 1]
+				for k in pieces.size():
+					if rects.size() >= 64:
+						break
+					if distances[k] > taken_upto and distances[k] <= upto:
+						var area := _protection_rect_proj(cam_proj, cam_inv, inv_m00, inv_m11, pieces[k].global_position, 2.5)
+						if area.z >= 0.0:
+							rects.append(area)
+				taken_upto = upto
+				r = ranked.bsearch(upto, false)
 	var count := rects.size()
 	while rects.size() < 64:
 		rects.append(Vector4(-1.0, -1.0, -1.0, -1.0))
@@ -633,22 +655,22 @@ func _update_protection(camera: Camera3D = null) -> void:
 		material.set_shader_parameter("protected_count", count)
 		material.set_shader_parameter("protected_rects", rects)
 
-func _add_rect(rects: Array[Vector4], camera: Camera3D, object: Node, inv_vp: Vector2, cam_inv: Transform3D, eye: Vector3, cam_fwd: Vector3) -> void:
-	if not object is Node3D or not object.is_visible_in_tree():
+func _add_rect(rects: Array[Vector4], cam_proj: Projection, cam_inv: Transform3D, inv_m00: float, inv_m11: float, object: Node) -> void:
+	if not object is Node3D or not (object as Node3D).is_visible_in_tree():
 		return
 	if object.is_in_group("telegraph"):
-		_add_telegraph(rects, camera, object, inv_vp, cam_inv, eye, cam_fwd)
+		_add_telegraph(rects, cam_proj, cam_inv, inv_m00, inv_m11, object)
 		return
-	var area := _protection_rect_fast(camera, (object as Node3D).global_position, 2.5, inv_vp, cam_inv, eye, cam_fwd)
+	var area := _protection_rect_proj(cam_proj, cam_inv, inv_m00, inv_m11, (object as Node3D).global_position, 2.5)
 	if area.z >= 0.0:
 		rects.append(area)
 
-func _add_telegraph(rects: Array[Vector4], camera: Camera3D, object: Node, inv_vp: Vector2, cam_inv: Transform3D, eye: Vector3, cam_fwd: Vector3) -> void:
+func _add_telegraph(rects: Array[Vector4], cam_proj: Projection, cam_inv: Transform3D, inv_m00: float, inv_m11: float, object: Node) -> void:
 	var middle: Vector3 = object.center
 	var reach := 3.0
 	if object.is_hostile() or object.shape != 0:
 		reach = maxf(3.0, maxf(object.radius, object.length + object.width))
-		var area := _protection_rect_fast(camera, middle, reach, inv_vp, cam_inv, eye, cam_fwd)
+		var area := _protection_rect_proj(cam_proj, cam_inv, inv_m00, inv_m11, middle, reach)
 		if area.z >= 0.0:
 			rects.append(area)
 		return
@@ -656,11 +678,61 @@ func _add_telegraph(rects: Array[Vector4], camera: Camera3D, object: Node, inv_v
 	var inv_steps := TAU / float(steps)
 	for k in steps:
 		var a := float(k) * inv_steps
-		var area := _protection_rect_fast(camera, middle + Vector3(cos(a), 0.0, sin(a)) * object.radius, reach, inv_vp, cam_inv, eye, cam_fwd)
+		var area := _protection_rect_proj(cam_proj, cam_inv, inv_m00, inv_m11, middle + Vector3(cos(a), 0.0, sin(a)) * object.radius, reach)
 		if area.z >= 0.0:
 			rects.append(area)
 			if rects.size() > 64:
 				return
+
+static func _protection_rect_proj(cam_proj: Projection, cam_inv: Transform3D, inv_m00: float, inv_m11: float, at: Vector3, reach: float) -> Vector4:
+	var view_at := cam_inv * at
+	if view_at.z >= 0.0:
+		return Vector4(-1.0, -1.0, -1.0, -1.0)
+	var depth := -view_at.z
+	var bound := reach * 2.5
+	if depth > bound:
+		if absf(view_at.x) > depth * inv_m00 + bound * 1.15 or absf(view_at.y) > depth * inv_m11 + bound * 1.15:
+			return Vector4(-1.0, -1.0, -1.0, -1.0)
+	var p0 := cam_proj * Vector4(view_at.x, view_at.y, view_at.z, 1.0)
+	var inv_w0 := 1.0 / p0.w
+	var low := Vector2(0.5 + 0.5 * p0.x * inv_w0, 0.5 - 0.5 * p0.y * inv_w0)
+	var high := low
+	var straddles := false
+	var vx := cam_inv.basis.x * reach
+	var vy_lo := cam_inv.basis.y * -0.5
+	var vy_hi := cam_inv.basis.y * (reach * 2.0)
+	var vz := cam_inv.basis.z * reach
+	var px_lo := view_at - vx
+	var px_hi := view_at + vx
+	for ix in 2:
+		var px: Vector3 = px_lo if ix == 0 else px_hi
+		for iy in 2:
+			var pxy: Vector3 = px + (vy_lo if iy == 0 else vy_hi)
+			for iz in 2:
+				var corner: Vector3 = pxy + (-vz if iz == 0 else vz)
+				if corner.z >= 0.0:
+					straddles = true
+					if corner.x < 0.0:
+						low.x = 0.0
+					else:
+						high.x = 1.0
+					if corner.y > 0.0:
+						low.y = 0.0
+					else:
+						high.y = 1.0
+					continue
+				var cp := cam_proj * Vector4(corner.x, corner.y, corner.z, 1.0)
+				var inv_w := 1.0 / cp.w
+				var pt := Vector2(0.5 + 0.5 * cp.x * inv_w, 0.5 - 0.5 * cp.y * inv_w)
+				low = low.min(pt)
+				high = high.max(pt)
+	low -= Vector2(0.015, 0.015)
+	high += Vector2(0.015, 0.015)
+	if high.x < 0.0 or high.y < 0.0 or low.x > 1.0 or low.y > 1.0:
+		return Vector4(-1.0, -1.0, -1.0, -1.0)
+	if straddles:
+		return Vector4(maxf(low.x, 0.0), maxf(low.y, 0.0), minf(high.x, 1.0), minf(high.y, 1.0))
+	return Vector4(low.x, low.y, high.x, high.y)
 
 static func _protection_rect_fast(camera: Camera3D, at: Vector3, reach: float, inv_vp: Vector2, cam_inv: Transform3D, eye: Vector3, cam_fwd: Vector3) -> Vector4:
 	if (at - eye).dot(cam_fwd) <= 0.0:
