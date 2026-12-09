@@ -26,10 +26,18 @@ const ALLY_HEAD_META := "_attack_budget_ally_head"
 const HIVES_META := "_attack_budget_hives"
 
 static var _spatial_query := Callable()
+static var _hives_frame := -1
+static var _hives_root_id := 0
+static var _hives_cache: Array = []
+static var _head_cache := {}
 
 
 static func _reset() -> void:
 	_spatial_query = Callable()
+	_hives_frame = -1
+	_hives_root_id = 0
+	_hives_cache = []
+	_head_cache.clear()
 
 
 static func set_spatial_query(query: Callable) -> void:
@@ -129,9 +137,9 @@ static func _hive_defenders(tree: SceneTree) -> Array:
 	if tree == null or tree.root == null:
 		return []
 	var frame := Engine.get_physics_frames()
-	var cached = tree.root.get_meta(HIVES_META, null)
-	if cached is Array and cached.size() == 2 and int(cached[0]) == frame:
-		return cached[1]
+	var root_id := tree.root.get_instance_id()
+	if _hives_frame == frame and _hives_root_id == root_id:
+		return _hives_cache
 	var hives: Array = []
 	for hive in tree.get_nodes_in_group(ANCHOR_GROUP):
 		if not is_instance_valid(hive):
@@ -141,7 +149,9 @@ static func _hive_defenders(tree: SceneTree) -> Array:
 		if hive.has_method("is_dead") and hive.is_dead():
 			continue
 		hives.append(hive)
-	tree.root.set_meta(HIVES_META, [frame, hives])
+	_hives_frame = frame
+	_hives_root_id = root_id
+	_hives_cache = hives
 	return hives
 
 
@@ -149,10 +159,11 @@ static func _is_head(unit: Node, tree: SceneTree, group: String, meta_key: Strin
 	if tree == null or tree.root == null:
 		return true
 	var frame := Engine.get_physics_frames()
+	var root_id := tree.root.get_instance_id()
 	var mine := _ticket_for(unit, group)
-	var cached = tree.root.get_meta(meta_key, null)
-	if cached is Array and cached.size() == 2 and int(cached[0]) == frame:
-		var head = instance_from_id(int(cached[1]))
+	var cached = _head_cache.get(meta_key)
+	if cached is Array and cached.size() == 3 and int(cached[0]) == root_id and int(cached[1]) == frame:
+		var head = instance_from_id(int(cached[2]))
 		if head != null and is_instance_valid(head) and head.is_in_group(group):
 			if head == unit:
 				return true
@@ -160,7 +171,7 @@ static func _is_head(unit: Node, tree: SceneTree, group: String, meta_key: Strin
 			if _before(head_ticket, mine):
 				return false
 			# `unit` joined this frame with a lower instance id than the cached head.
-			tree.root.set_meta(meta_key, [frame, unit.get_instance_id()])
+			_head_cache[meta_key] = [root_id, frame, unit.get_instance_id()]
 			return true
 	var best: Node = unit
 	var best_ticket := mine
@@ -171,19 +182,19 @@ static func _is_head(unit: Node, tree: SceneTree, group: String, meta_key: Strin
 		if _before(ticket, best_ticket):
 			best = other
 			best_ticket = ticket
-	tree.root.set_meta(meta_key, [frame, best.get_instance_id()])
+	_head_cache[meta_key] = [root_id, frame, best.get_instance_id()]
 	return best == unit
 
 
 static func _invalidate_head(tree: SceneTree, meta_key: String, unit: Node = null) -> void:
-	if tree == null or tree.root == null or not tree.root.has_meta(meta_key):
+	if tree == null or tree.root == null or not _head_cache.has(meta_key):
 		return
 	if unit == null:
-		tree.root.remove_meta(meta_key)
+		_head_cache.erase(meta_key)
 		return
-	var cached = tree.root.get_meta(meta_key, null)
-	if cached is Array and cached.size() == 2 and int(cached[1]) == unit.get_instance_id():
-		tree.root.remove_meta(meta_key)
+	var cached = _head_cache.get(meta_key)
+	if cached is Array and cached.size() == 3 and int(cached[0]) == tree.root.get_instance_id() and int(cached[2]) == unit.get_instance_id():
+		_head_cache.erase(meta_key)
 
 
 static func _ticket_for(unit: Node, group: String) -> Array:
@@ -322,6 +333,7 @@ static func reset_ally(tree: SceneTree) -> void:
 	for node in tree.get_nodes_in_group(ALLY_WAITING):
 		if is_instance_valid(node):
 			node.remove_from_group(ALLY_WAITING)
+	_head_cache.erase(ALLY_HEAD_META)
 	if tree.root != null and tree.root.has_meta(ALLY_LAST_META):
 		tree.root.remove_meta(ALLY_LAST_META)
 	if tree.root != null and tree.root.has_meta(ALLY_HEAD_META):

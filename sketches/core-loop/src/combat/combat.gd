@@ -1730,6 +1730,7 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 		(_lod_far_proxies[k] as Array).clear()
 	if count_changed or tick % 6 == 0 or _lod_ranked_cache.is_empty():
 		_lod_ranked_cache.clear()
+		var candidates: Array[EnemyBase] = []
 		var ranked := []
 		for e in enemies:
 			if not (e is EnemyBase):
@@ -1739,13 +1740,14 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 				continue
 			var d2 := eb.global_position.distance_squared_to(ball)
 			var sticky_bias := 0.85 if eb.lod_tier == EnemyBase.LodTier.NEAR else 1.0
-			ranked.append([d2 * sticky_bias, d2, eb])
-		ranked.sort_custom(func(a, b): return a[0] < b[0])
+			ranked.append([d2 * sticky_bias, candidates.size(), d2])
+			candidates.append(eb)
+		ranked.sort()
 		var near_used := 0
 		var mid_used := 0
 		for entry in ranked:
-			var d2: float = entry[1]
-			var eb: EnemyBase = entry[2]
+			var eb: EnemyBase = candidates[int(entry[1])]
+			var d2: float = entry[2]
 			var prev := eb.lod_tier
 			var priority := eb.is_shadow_caster_kind()
 			var next_tier := EnemyBase.LodTier.MID
@@ -4935,12 +4937,15 @@ func _on_slammed_upgrade(at: Vector3, _strength: float, _flatness: float) -> voi
 
 
 func _pin_step(enemies: Array) -> void:
-	if not _pinned.is_empty():
+	if not _pinned.is_empty() and Engine.get_physics_frames() % 15 == 0:
 		for key in _pinned.keys():
 			if _clock - float(_pinned[key]) > 3.0:
 				_pinned.erase(key)
 	for carrier in enemies:
-		if not _pinnable(carrier) or not (carrier is EnemyBase or carrier.has_method("_knocked_speed")):
+		if carrier is EnemyBase:
+			if (carrier as EnemyBase).is_dead():
+				continue
+		elif not _pinnable(carrier) or not carrier.has_method("_knocked_speed"):
 			continue
 		var speed: float = carrier._knocked_speed()
 		if speed <= Weapons.PIN_MIN_SPEED:

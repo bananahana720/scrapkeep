@@ -55,19 +55,18 @@ func insert(enemy) -> void:
 	var cell := cell_of(node.global_position)
 	_node_cell[id] = cell
 	_all.append(node)
-	var bucket: Array = _cells.get(cell, [])
-	if bucket.is_empty():
-		_cells[cell] = bucket
-	bucket.append(node)
+	if _cells.has(cell):
+		(_cells[cell] as Array).append(node)
+	else:
+		_cells[cell] = [node]
 	if node.get("kind") == "warden":
 		_wardens.append(node)
-	if node.has_meta("pack_seq"):
-		var pack := int(node.get_meta("pack_seq", -1))
-		if pack >= 0:
-			var pack_list: Array = _by_pack.get(pack, [])
-			if pack_list.is_empty():
-				_by_pack[pack] = pack_list
-			pack_list.append(node)
+	var pack := int(node.get_meta("pack_seq", -1))
+	if pack >= 0:
+		if _by_pack.has(pack):
+			(_by_pack[pack] as Array).append(node)
+		else:
+			_by_pack[pack] = [node]
 
 
 func remove(enemy) -> void:
@@ -114,9 +113,10 @@ func query_radius(center: Vector3, radius: float, pad := 2.5, exclude: Object = 
 	var max_cz := floori((center.z + reach) * _inv_cell)
 	for cz in range(min_cz, max_cz + 1):
 		for cx in range(min_cx, max_cx + 1):
-			var bucket: Array = _cells.get(Vector2i(cx, cz), [])
-			if bucket.is_empty():
+			var key := Vector2i(cx, cz)
+			if not _cells.has(key):
 				continue
+			var bucket: Array = _cells[key]
 			for enemy in bucket:
 				if enemy == exclude or not is_instance_valid(enemy):
 					continue
@@ -145,9 +145,10 @@ func query_aabb_xz(min_x: float, min_z: float, max_x: float, max_z: float, pad :
 	var max_cz := floori(hi_z * _inv_cell)
 	for cz in range(min_cz, max_cz + 1):
 		for cx in range(min_cx, max_cx + 1):
-			var bucket: Array = _cells.get(Vector2i(cx, cz), [])
-			if bucket.is_empty():
+			var key := Vector2i(cx, cz)
+			if not _cells.has(key):
 				continue
+			var bucket: Array = _cells[key]
 			for enemy in bucket:
 				if not is_instance_valid(enemy):
 					continue

@@ -119,22 +119,22 @@ def _build_pilot_mesh():
     p.tag("neck", p.cyl, "pilot", 0.11, 0.10, 0.09, segs=10, loc=(0.0, 0.02, 0.12), color=POSSUM_FUR)
 
     # Vest belt & pockets (rigid plates on pelvis / spine_01)
-    p.tag("pelvis", p.box, "hydraulic", (0.38, 0.32, 0.055), loc=(0.0, 0.01, -0.18),
+    p.tag("pelvis", p.box, "pilot", (0.38, 0.32, 0.055), loc=(0.0, 0.01, -0.18),
           color=CHARCOAL, rigid=True)
     for sx in (-1.0, 1.0):
-        p.tag("pelvis", p.box, "hydraulic", (0.08, 0.07, 0.09), loc=(sx * 0.19, 0.08, -0.17),
+        p.tag("pelvis", p.box, "pilot", (0.08, 0.07, 0.09), loc=(sx * 0.19, 0.08, -0.17),
               color=COPPER, rigid=True)
         # Symmetric hind feet resting on cockpit floor
         p.tag("pelvis", p.uv, "pilot", 0.085, u=8, v=6, loc=(sx * 0.14, 0.18, -0.27),
               scale=(0.9, 1.3, 0.65), color=POSSUM_EAR, rigid=True)
 
     # Chest USB lanyard + glowing badge (rigid on spine_02)
-    p.tag("spine_02", p.ring, "hydraulic", 0.095, 0.11, 0.022, segs=12, loc=(0.0, 0.04, 0.02),
+    p.tag("spine_02", p.ring, "pilot", 0.095, 0.11, 0.022, segs=12, loc=(0.0, 0.04, 0.02),
           rot=(math.radians(52.0), 0.0, 0.0), color=PATCH_PINK, rigid=True)
-    p.tag("spine_02", p.box, "hydraulic", (0.062, 0.024, 0.078), loc=(0.0, 0.19, -0.04),
+    p.tag("spine_02", p.box, "pilot", (0.062, 0.024, 0.078), loc=(0.0, 0.19, -0.04),
           color=STEEL, rigid=True)
     for sx, col in ((-0.09, PATCH_PINK), (0.0, COLD_WHITE), (0.09, COPPER)):
-        p.tag("spine_01", p.box, "hydraulic", (0.042, 0.032, 0.085), loc=(sx, 0.21, -0.05),
+        p.tag("spine_01", p.box, "pilot", (0.042, 0.032, 0.085), loc=(sx, 0.21, -0.05),
               rot=(math.radians(-14.0), 0.0, 0.0), color=col, rigid=True)
 
     # Opossum cranium, cream face, pointed snout, pink nose, and lower jaw
@@ -166,11 +166,11 @@ def _build_pilot_mesh():
               rot=(math.radians(78.0), sx * math.radians(24.0), 0.0), color=PATCH_PINK)
 
     # Oversized forehead splicer visor goggles (rigid on goggles bone)
-    p.tag("goggles", p.box, "hydraulic", (0.34, 0.11, 0.092), loc=(0.0, 0.15, 0.295),
+    p.tag("goggles", p.box, "pilot", (0.34, 0.11, 0.092), loc=(0.0, 0.15, 0.295),
           color=CHARCOAL, rigid=True)
     p.tag("goggles", p.box, "class_accent", (0.28, 0.055, 0.058), loc=(0.0, 0.192, 0.295),
           rigid=True)
-    p.tag("goggles", p.ring, "hydraulic", 0.182, 0.196, 0.028, segs=16,
+    p.tag("goggles", p.ring, "pilot", 0.182, 0.196, 0.028, segs=16,
           loc=(0.0, 0.005, 0.292), rot=(math.radians(8.0), 0.0, 0.0),
           color=COPPER, rigid=True)
 
@@ -268,8 +268,8 @@ def _build_tool_mesh(arm):
            rot=(0.0, 0.0, math.radians(-10.0)), color=STEEL)
     tl.box("hydraulic", (0.125, 0.016, 0.092), loc=(0.385, 0.455, 0.145),
            rot=(math.radians(-14.0), 0.0, math.radians(-10.0)), color=STEEL)
-    tl.box("class_accent", (0.100, 0.010, 0.068), loc=(0.382, 0.446, 0.145),
-           rot=(math.radians(-14.0), 0.0, math.radians(-10.0)))
+    tl.box("hydraulic", (0.100, 0.010, 0.068), loc=(0.382, 0.446, 0.145),
+           rot=(math.radians(-14.0), 0.0, math.radians(-10.0)), color=PATCH_PINK)
     # Copper coaxial splice probe
     tl.rod("hydraulic", (0.355, 0.458, 0.098), (0.355, 0.518, 0.102), 0.010, segs=8, color=COPPER)
     bmesh.ops.recalc_face_normals(tl.bm, faces=tl.bm.faces[:])
@@ -479,7 +479,7 @@ def build_pilot_patch(out_path, blend_path=None):
     verts = sum(len(m.data.vertices) for m in meshes)
     draws = sum(len(m.data.materials) for m in meshes)
     print(f"PILOT_PATCH {tris:4d}T {verts:4d}V {draws}D meshes={len(meshes)}")
-    assert tris <= 12000 and len(meshes) == 4
+    assert tris <= 12000 and draws <= 5 and len(meshes) == 4
     return {"tris": tris, "verts": verts, "draws": draws, "meshes": len(meshes)}
 
 

@@ -152,8 +152,9 @@ func step_scatter(delta: float) -> void:
 		if _scatter_mmi != null:
 			_scatter_mmi.visible = false
 		return
-	var kept: Array = []
-	for shard in _scatter_shards:
+	var write := 0
+	for i in _scatter_shards.size():
+		var shard: Dictionary = _scatter_shards[i]
 		var t := float(shard["t"]) + delta
 		var life := float(shard["life"])
 		if t >= life:
@@ -189,8 +190,9 @@ func step_scatter(delta: float) -> void:
 			shard["pos"] = pos
 			shard["vel"] = v
 		shard["size"] = size
-		kept.append(shard)
-	_scatter_shards = kept
+		_scatter_shards[write] = shard
+		write += 1
+	_scatter_shards.resize(write)
 	var visible_n := mini(_scatter_shards.size(), MAX_SCATTER_SHARDS)
 	_scatter_mm.visible_instance_count = visible_n
 	if _scatter_mmi != null:

@@ -36,6 +36,8 @@ OUT_DIR = os.path.join(common.MODELS, "world_one")
 OUT_BASE = os.path.join(OUT_DIR, "shell_patch.glb")
 
 SHELL_BAND = (2600, 6500)
+SHELL_MAX_VERTS = 11500
+RING_SEGMENTS = 24
 LAYER_TRIS = 1500
 PANEL_HALF = 0.14
 PANEL_OUT = 0.905
@@ -143,11 +145,11 @@ def _patch_weapon_ring():
 
 def _patch_gimbal():
     outer = Part("Gyro")
-    outer.ring("rubber", sb.GIMBAL_OUTER[0], sb.GIMBAL_OUTER[1], sb.GIMBAL_DEPTH, sb.RING_SEGMENTS,
+    outer.ring("rubber", sb.GIMBAL_OUTER[0], sb.GIMBAL_OUTER[1], sb.GIMBAL_DEPTH, RING_SEGMENTS,
                rot=(math.pi / 2, 0.0, 0.0))
     sb._sharpen(outer)
     inner = Part("GyroInner")
-    inner.ring("copper", sb.GIMBAL_INNER[0], sb.GIMBAL_INNER[1], sb.GIMBAL_DEPTH, sb.RING_SEGMENTS,
+    inner.ring("copper", sb.GIMBAL_INNER[0], sb.GIMBAL_INNER[1], sb.GIMBAL_DEPTH, RING_SEGMENTS,
                rot=(math.pi / 2, 0.0, 0.0))
     for side in (-1.0, 1.0):
         inner.box("copper", (0.05, sb.GIMBAL_DEPTH + 0.02, sb.GIMBAL_OUTER[1] - sb.GIMBAL_INNER[0]),
@@ -174,20 +176,20 @@ def build():
     common.reset()
     polish.enable(detail=1, bevel=0.0, ao=True, edge=0.18)
 
-    saved = (sb.weapon_ring, sb.gimbal)
-    sb.weapon_ring, sb.gimbal = _patch_weapon_ring, _patch_gimbal
+    saved = (sb.weapon_ring, sb.gimbal, sb.RING_SEGMENTS)
+    sb.weapon_ring, sb.gimbal, sb.RING_SEGMENTS = _patch_weapon_ring, _patch_gimbal, RING_SEGMENTS
     try:
         shell = sb.hoberman(
             "Patch",
             enamel=VERDIGRIS,
             seat=VERDIGRIS,
             pairs=2,
-            hub_sides=6,
-            cap_sides=6,
+            hub_sides=5,
+            cap_sides=5,
             bank=(("GaugeLever", "lever"), ("Slot3", "button")),
         )
     finally:
-        sb.weapon_ring, sb.gimbal = saved
+        sb.weapon_ring, sb.gimbal, sb.RING_SEGMENTS = saved
 
     root, core, pod, ring = shell["root"], shell["core"], shell["pod"], shell["ring"]
     dome = sb.bpy_object(pod, "Dome")
@@ -361,9 +363,12 @@ def build_all(outdir=OUT_DIR):
     shell = build()
     root = shell["root"]
     draws = sum(len(o.data.materials) for o in common.tree(root) if o.type == "MESH")
-    print("SHELL_PATCH_DRAWS", draws)
+    verts = sum(len(o.data.vertices) for o in common.tree(root) if o.type == "MESH")
+    print("SHELL_PATCH_DRAWS", draws, "VERTS", verts)
     if draws > 10:
         raise SystemExit("ShellPatch draws %d > 10" % draws)
+    if verts > SHELL_MAX_VERTS:
+        raise SystemExit("ShellPatch verts %d > %d" % (verts, SHELL_MAX_VERTS))
     sb.finish("Patch", root, shell["core"], shell["pilot"],
               shell_band=SHELL_BAND, pod_obj=shell["pod"],
               out=os.path.join(outdir, "shell_patch.glb"))
