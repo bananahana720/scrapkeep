@@ -99,6 +99,9 @@ void vertex() {
 const _LOOKS := {
 	"puff": ["unshaded, cull_disabled, blend_mix, depth_draw_never", "billboard", """
 uniform vec2 lens_fade = vec2(1.5, 4.0);
+uniform sampler2D erosion_mask : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform float erosion_cutoff = 0.0;
+uniform float erosion_rim = 0.16;
 void fragment() {
 	vec2 p = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y * 2.0);
 	float r = length(p);
@@ -112,7 +115,19 @@ void fragment() {
 	vec3 base = tint.rgb * COLOR.rgb;
 	vec3 shade = mix(base * vec3(0.84, 0.85, 0.9), base * 1.06, lit);
 	float ink = smoothstep(edge - 0.07, edge - 0.02, r);
-	ALBEDO = mix(shade, base * 0.7, ink * 0.5);
+	vec3 col = mix(shade, base * 0.7, ink * 0.5);
+	if (erosion_cutoff > 0.001) {
+		float mask = texture(erosion_mask, UV + vec2(v_seed * 0.73, v_seed * 0.37)).r;
+		float shape = smoothstep(edge, edge * 0.30, r);
+		float field = mask * (0.35 + 0.65 * shape);
+		float thresh = mix(erosion_cutoff, 0.96, v_life * v_life);
+		if (field < thresh) {
+			discard;
+		}
+		float e_ink = 1.0 - smoothstep(0.0, max(erosion_rim, 0.02), field - thresh);
+		col = mix(col, ink_colour, e_ink * 0.65);
+	}
+	ALBEDO = col;
 	ALPHA = tint.a * COLOR.a * smoothstep(lens_fade.x, lens_fade.y, length(VERTEX));
 }
 """],
@@ -287,8 +302,25 @@ static func look_material(kind: String, blend := "mix") -> ShaderMaterial:
 		mat.set_shader_parameter("ink_colour", Palette.CHARCOAL)
 		if kind == "puff":
 			mat.set_shader_parameter("lens_fade", LENS_FADE)
+			mat.set_shader_parameter("erosion_cutoff", 0.0)
+			mat.set_shader_parameter("erosion_rim", 0.16)
 		_shaders[key] = mat
 	return _shaders[key]
+
+
+static func bind_erosion(mat: ShaderMaterial, mask: Texture2D, cutoff := 0.08, rim := 0.16) -> void:
+	if mat == null:
+		return
+	mat.set_shader_parameter("erosion_mask", mask)
+	mat.set_shader_parameter("erosion_cutoff", clampf(cutoff, 0.0, 0.99) if mask != null else 0.0)
+	mat.set_shader_parameter("erosion_rim", maxf(rim, 0.02))
+
+
+static func unbind_erosion(mat: ShaderMaterial) -> void:
+	if mat == null:
+		return
+	mat.set_shader_parameter("erosion_mask", null)
+	mat.set_shader_parameter("erosion_cutoff", 0.0)
 
 
 const HEAT_GROUP := &"fx_heat"
