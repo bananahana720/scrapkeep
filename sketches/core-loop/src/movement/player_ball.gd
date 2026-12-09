@@ -29,6 +29,7 @@ const RAM := "ram"
 const SLAM := "slam"
 const BOW_REACH := 1.0
 const CRUSH_PASS := 0.3
+const SWARM_BOWL_WEIGHT := 0.6
 const STOMP_SPEED := 3.0
 const CC_IGNORED_GAP_MS := 250
 const FACE_TAG_REACH := 12.0
@@ -111,6 +112,7 @@ var _spin_offset := Basis.IDENTITY
 var _frozen := false
 var _was_hooked := false
 var _brake_was_held := false
+var _winch_was_held := false
 var _ctrl_claimed := false
 var _line_state := ""
 var _line_target = null
@@ -129,6 +131,7 @@ var _speed_bank_rest_ticks := 0
 var _speed_bank_rest_braked := false
 var _bow_check_queued := false
 var _crushing := {}
+var _crush_left := {}
 var exceptions
 var _destructibles: Node = null
 var _destructibles_class := Callable()
@@ -640,6 +643,11 @@ func grapple_rig_state() -> Dictionary:
 		"anchor_normal": kit.anchor_normal,
 		"aim": kit.aim,
 		"line_state": kit.line_state,
+		"pole_time": kit.pole_time,
+		"pole_brace": Augments.POLE_BRACE,
+		"pole_snap": Augments.POLE_SNAP,
+		"pole_bracing": Augments.pole_bracing(kit),
+		"grip": kit.grip,
 		"shown_position": shown_position(),
 		"velocity": state.velocity,
 		"chain": chain.snapshot(),
@@ -677,6 +685,7 @@ func _physics_process(delta: float) -> void:
 	_tick_chain(delta)
 	_try_buffered_harpoon()
 	_recheck_bow()
+	_step_crush_timers(delta)
 	_tick_face_tags(delta)
 	_mark_slots()
 
@@ -967,6 +976,9 @@ func verb_ready(verb: String) -> bool:
 				return true
 			return not kit.mounted and (state.grounded or state.coyote > 0.0 or state.air_actions > 0 or kit.plant_time > 0.0)
 		"haul":
+			return not _frozen and not Augments.holding(kit) and not kit.mounted \
+					and not kit.hooked and not in_set_piece()
+		"winch":
 			return not _frozen and not Augments.holding(kit) and kit.hooked \
 					and (not kit.on_body or (kit.line_state == Augments.LINE_LATCHED and Augments.haul_open(kit)))
 		"boost":
@@ -1080,32 +1092,35 @@ func _read_ctrl(delta := 0.0) -> void:
 		kit.slam_buffer = maxf(0.0, kit.slam_buffer - delta)
 	if intent.cancel_pressed or _frozen or kit.mounted or in_set_piece():
 		kit.slam_buffer = 0.0
-	var edge: bool = intent.brake_held and not _brake_was_held
+	var brake_edge: bool = intent.brake_held and not _brake_was_held
 	_brake_was_held = intent.brake_held
+	var winch_edge: bool = intent.winch_held and not _winch_was_held
+	_winch_was_held = intent.winch_held
 	var on_body: bool = kit.hooked and kit.on_body
-	kit.winching = kit.hooked and not on_body and not kit.mounted and intent.brake_held
-	if edge and not _frozen:
+	kit.winching = kit.hooked and not on_body and not kit.mounted and intent.winch_held
+	if winch_edge and not _frozen:
 		if on_body and kit.line_state == Augments.LINE_LATCHED and Augments.holding(kit):
-			_fail("haul", "busy")
+			_fail("winch", "busy")
 		elif on_body and kit.line_state == Augments.LINE_LATCHED and Augments.haul_open(kit):
 			kit.slam_buffer = 0.0
 			Augments.commit_smash(kit, tuning, _rigid.linear_velocity)
 		elif on_body and kit.line_state == Augments.LINE_LATCHED:
-			_fail("haul", _haul_refusal())
+			_fail("winch", _haul_refusal())
 		elif on_body:
-			_fail("haul", "committed")
+			_fail("winch", "committed")
 		elif kit.mounted:
+			_fail("winch", "busy")
+		elif not kit.hooked:
+			_fail("winch", "no_line")
+	if brake_edge and not _frozen:
+		if kit.mounted:
 			_fail("haul", "busy")
-		elif kit.hooked:
-			if kit.on(Augments.SLAM) and not Augments.holding(kit) and not in_set_piece() \
-					and (not state.grounded or state.jump_buffer > 0.0 or intent.jump_pressed or state.velocity.y > 0.5):
-				kit.slam_buffer = Tuning.SLAM_BUFFER_S
-		elif _ctrl_idle():
-			_fail("haul", "no_line")
 		elif kit.on(Augments.SLAM) and not Augments.holding(kit) and not in_set_piece() \
 				and (not state.grounded or state.jump_buffer > 0.0 or intent.jump_pressed or state.velocity.y > 0.5):
 			kit.slam_buffer = Tuning.SLAM_BUFFER_S
-	if line_stands() or kit.mounted:
+		elif _ctrl_idle():
+			_fail("haul", "no_line")
+	if kit.mounted:
 		_ctrl_claimed = true
 	if not intent.brake_held:
 		_ctrl_claimed = false
@@ -1220,14 +1235,18 @@ func _read_mass() -> void:
 
 
 func _pole_exit() -> void:
-	if not Augments.pole_line(kit):
+	if not kit.hooked:
 		return
 	var v: Vector3 = state.velocity
 	var to_body: Vector3 = kit.anchor - ball_position()
 	if to_body.length() < 0.01:
 		return
-	var share := Augments.POLE_EXIT_SABLE if class_def != null and class_def.id == "pylon_engineer" else Augments.POLE_EXIT
-	_rigid.set_velocity_now(Augments.pole_exit(v, to_body.normalized(), share))
+	if Augments.pole_line(kit):
+		var share := Augments.POLE_EXIT_SABLE if class_def != null and class_def.id == "pylon_engineer" else Augments.POLE_EXIT
+		_rigid.set_velocity_now(Augments.pole_exit(v, to_body.normalized(), share))
+	elif not kit.on_body or Augments.anchor_line(kit.anchor_body):
+		var sling_share := Augments.SWING_APEX_IMPULSE
+		_rigid.set_velocity_now(Augments.swing_sling_velocity(v, to_body, kit.rope, sling_share))
 
 
 func _fling() -> void:
@@ -1304,16 +1323,42 @@ func _recheck_bow() -> void:
 		_try_crush(body)
 
 
+func should_bowl_swarm(body: Node3D, speed: float) -> bool:
+	if body == null or not is_instance_valid(body) or not body.is_in_group("enemy"):
+		return false
+	if SpeedTier.of(speed, tuning.tier_cruise()) < SpeedTier.CRUISE:
+		return false
+	if _rebounds_off(body):
+		return false
+	var weight = body.get("weight")
+	return weight != null and float(weight) <= SWARM_BOWL_WEIGHT
+
+
+func _step_crush_timers(delta: float) -> void:
+	if _crush_left.is_empty():
+		return
+	var done: Array = []
+	for id in _crush_left:
+		_crush_left[id] = float(_crush_left[id]) - delta
+		if float(_crush_left[id]) <= 0.0:
+			done.append(id)
+	for id in done:
+		_crush_left.erase(id)
+		_end_crush(int(id))
+
+
 func _try_crush(body: Node3D) -> void:
-	if _frozen or not body.is_in_group("enemy") or state.tier < SpeedTier.CRUISE or not crush_check.is_valid():
+	if _frozen or not body.is_in_group("enemy") or state.tier < SpeedTier.CRUISE:
 		return
 	var id := body.get_instance_id()
 	if _crushing.has(id):
 		return
 	var speed := planar_velocity().length()
-	if not crush_check.call(body, RAM, speed):
+	var bowl := should_bowl_swarm(body, speed)
+	if not bowl and (not crush_check.is_valid() or not crush_check.call(body, RAM, speed)):
 		return
 	_crushing[id] = true
+	_crush_left[id] = CRUSH_PASS
 	if kit.sprinting:
 		kit.sprint_left += tree.knob("crush_refund")
 	exceptions.hold(body)
@@ -1321,16 +1366,25 @@ func _try_crush(body: Node3D) -> void:
 	var landing := _begin_landing(body)
 	if landing:
 		smash_landing = body
+	if bowl:
+		var to_enemy := body.global_position - ball_position()
+		var away := Vector3(to_enemy.x, 0.0, to_enemy.z)
+		var radial := away.normalized() if away.length() > 0.01 else (planar_velocity().normalized() if speed > 0.01 else Vector3.FORWARD)
+		var shove: float = Augments.RAM_KNOCK * _landing_mult if body.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, speed, heft(), _landing_mult)
+		if body.has_method("knock"):
+			body.knock(radial + Vector3.UP * 0.35, shove)
+		if body.has_method("flash"):
+			body.flash()
 	struck.emit(body, RAM, _landing_force(RAM, speed))
 	_bowl_if_killed(body, planar_velocity(), Contact.ram_knock(Augments.RAM_KNOCK, speed, heft(), _landing_mult))
 	if landing:
 		_finish_landing(body, closing)
 	smash_landing = null
-	get_tree().create_timer(CRUSH_PASS, false, true).timeout.connect(_end_crush.bind(id))
 
 
 func _end_crush(id: int) -> void:
 	_crushing.erase(id)
+	_crush_left.erase(id)
 	var body := instance_from_id(id)
 	if is_instance_valid(body) and body is PhysicsBody3D:
 		exceptions.release(body)
@@ -1887,6 +1941,19 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		redline.spend(STOMP, ball_position(), _landing_force(STOMP, -before.y))
 	elif _rebounds_off(enemy) and before.dot(normal) < -Contact.MIN_CLOSING:
 		_rebound(enemy, normal, before, planar, away)
+	elif should_bowl_swarm(enemy, planar):
+		var eid := enemy.get_instance_id()
+		_crushing[eid] = true
+		_crush_left[eid] = CRUSH_PASS
+		exceptions.hold(enemy)
+		set_velocity_now(before)
+		var shove: float = Augments.RAM_KNOCK * _landing_mult if enemy.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, planar, heft(), _landing_mult)
+		enemy.knock(away + Vector3.UP * 0.35, shove)
+		enemy.flash()
+		shockwave.emit(enemy.global_position, 1.0)
+		struck.emit(enemy, RAM, _landing_force(RAM, planar))
+		_bowl_if_killed(enemy, away, shove)
+		redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
 	elif SpeedTier.of(planar, tuning.tier_cruise()) >= SpeedTier.CRUISE:
 		var shove: float = Augments.RAM_KNOCK * _landing_mult if enemy.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, planar, heft(), _landing_mult)
 		enemy.knock(away + Vector3.UP * 0.35, shove)

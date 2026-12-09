@@ -66,7 +66,7 @@ const STRIKE_STOP_FACTS := ["enemy_struck", "boss_weak_point_hit", "multi_kill",
 	"posture_break", "boss_defeated", "piece_shattered", "test", "comfort"]
 const STOP_FLOOR_MS := 4.0
 const STOP_TRIM_FLOOR_MS := 8.0
-const BITE_STOP_MS := 40.0
+const BITE_STOP_MS := 0.0
 const CONTACT_KINDS := ["ram", "stomp", "slam"]
 const THROW_LO := 11.0
 const THROW_STOP_MS := [22.0, 58.0]
@@ -122,6 +122,8 @@ var vfx
 var hook_log: Array = []
 var hit_stop_log: Array = []
 var hit_stop_sink: Callable
+var localized_stop_sink: Callable
+var _pending_localized := {}
 var resolve_of: Callable
 var plating_of: Callable
 var number_sink: Callable
@@ -549,8 +551,10 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var body_plating := float(plating_of.call(enemy)) if plating_of.is_valid() and is_instance_valid(enemy) else -INF
 	var crit := DamageNumbers.is_crit(result, body_plating)
 	var impact := EventKinds.impact(_impact_key(enemy, kind))
+	var impact_dir: Vector3 = (at - player.shown_position()).normalized() if (at - player.shown_position()).length_squared() > 0.0001 else Vector3.FORWARD
 	_hits.append({"at": at + Vector3.UP * 0.6, "contact": _contact_point(enemy, at + Vector3.UP * 0.6), "damage": dealt, "crit": crit, "heavy": impact["stop"] == "heavy", "kind": kind,
-		"stop": impact["stop"] != "none", "shake": float(impact["shake"]), "key": key, "world": at, "throw": _throw_of(kind, force), "absorbed": absorbed})
+		"stop": impact["stop"] != "none", "shake": float(impact["shake"]), "key": key, "world": at, "throw": _throw_of(kind, force), "absorbed": absorbed,
+		"enemy": enemy, "dir": impact_dir, "shear": crit or impact["stop"] == "heavy" or body_plating > 0.0})
 	_queue_flush()
 
 
@@ -630,6 +634,7 @@ func flush() -> void:
 	var stop := maxf(float(landed["stop"]), float(struck["stop"]))
 	if stop > 0.0:
 		request_hit_stop(stop / 1000.0, String(landed["fact"]) if float(landed["stop"]) > float(struck["stop"]) else "enemy_struck")
+	_pending_localized.clear()
 	_flush_kills()
 
 
@@ -684,7 +689,10 @@ func _flush_hits() -> Dictionary:
 	var shake := 0.0
 	var heavy := false
 	var crit := false
+	var shear := false
 	var contact := Vector3.ZERO
+	var impact_dir := Vector3.ZERO
+	var targets: Array = []
 	for i in _hits.size():
 		var hit: Dictionary = _hits[i]
 		var throw := float(hit.get("throw", -1.0))
@@ -694,21 +702,35 @@ func _flush_hits() -> Dictionary:
 				shake = maxf(shake, float(row["crit"]["shake"]))
 		shake = maxf(shake, maxf(hit["shake"], lerpf(THROW_SHAKE[0], THROW_SHAKE[1], throw_share(throw)) if throw >= 0.0 else 0.0))
 		crit = crit or hit["crit"]
+		shear = shear or bool(hit.get("shear", false))
+		var enemy_ref = hit.get("enemy")
+		if enemy_ref is Node and is_instance_valid(enemy_ref) and not targets.has(enemy_ref):
+			targets.append(enemy_ref)
+		if hit.get("dir", Vector3.ZERO) != Vector3.ZERO:
+			impact_dir = Vector3(hit["dir"])
+		if contact == Vector3.ZERO:
+			contact = hit["contact"]
 		if hit["heavy"]:
 			heavy = true
 			contact = hit["at"]
 		if vfx != null and i < MAX_BURSTS:
 			vfx.play_fx("enemy_struck", hit["contact"], DamageNumbers.effect_colour(DamageNumbers.type_of_kind(hit["kind"]), "player", hit["crit"]), "crit" if hit["crit"] else "")
+			if bool(hit.get("shear", false)):
+				vfx.burst("sparks", hit["contact"], Palette.BRASS if hit["crit"] else Palette.AMBER, 8)
 		if not hit.get("absorbed", false):
 			_raise_number(hit["key"], hit["damage"], hit["world"], hit["kind"], hit["crit"])
 	if stop > 0.0:
 		stop += EventKinds.STOP_PER_EXTRA_HIT_MS * mini(_hits.size() - 1, 5)
 		if heavy:
 			stop = _escalate_heavy_stop(stop) if stop >= 32.0 else minf(stop * float(punch_preset()["heavy_stop_mult"]), HEAVY_STOP_CAP_MS)
+		_pending_localized = {"targets": targets, "dir": impact_dir, "at": contact, "shear": shear}
 	if crit and audio != null:
 		audio.play("enemy_struck", 0.0, 1.0, "SFX", String(row["crit"]["sound"]))
 	if crit and not heavy and stop > 0.0:
 		impact_zoom("crit")
+	if not heavy and stop > 0.0 and impact_dir != Vector3.ZERO:
+		_camera("kick", "enemy_struck", impact_dir, 0.14 * float(punch_preset()["bump_kick"]))
+		_camera("punch_fov", "enemy_struck", Vector3.ZERO, -1.8 * float(punch_preset()["impact_zoom_mult"]), 0.14)
 	if heavy:
 		_thump(contact, float(row["heavy"]["kick"]), int(row["heavy"]["dust"]), "enemy_struck")
 		var throw_max := 0.0
@@ -1112,6 +1134,14 @@ func request_hit_stop(seconds: float, fact: String) -> void:
 	_log_push(hook_log, ["hit_stop", fact])
 	if hit_stop_sink.is_valid():
 		hit_stop_sink.call(sent / 1000.0)
+	if localized_stop_sink.is_valid() and not _pending_localized.is_empty():
+		localized_stop_sink.call(
+			sent / 1000.0,
+			_pending_localized.get("targets", []),
+			_pending_localized.get("dir", Vector3.ZERO),
+			_pending_localized.get("at", Vector3.ZERO),
+			bool(_pending_localized.get("shear", false))
+		)
 
 
 func reset_stops() -> void:

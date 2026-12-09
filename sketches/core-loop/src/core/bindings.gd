@@ -22,8 +22,10 @@ const VERBS := {
 		"actions": {"cl_fire": {"button": MOUSE_BUTTON_LEFT, "axis": [JOY_AXIS_TRIGGER_RIGHT, 1]}}},
 	"harpoon": {"intent": "harpoon_pressed", "fail": "dry_tick", "glyph": "key_rmb", "label": "RMB", "icon": "ab_sable_move",
 		"actions": {"cl_harpoon": {"button": MOUSE_BUTTON_RIGHT, "axis": [JOY_AXIS_TRIGGER_LEFT, 1]}}},
-	"haul": {"intent": "brake_held", "fail": "verb_fail_haul", "glyph": "key_ctrl", "label": "Ctrl", "icon": "ab_sable_smash",
+	"haul": {"intent": "brake_held", "fail": "verb_fail_haul", "glyph": "key_ctrl", "label": "Ctrl", "icon": "",
 		"actions": {"cl_haul": {"keys": [KEY_CTRL], "pad": JOY_BUTTON_X}}},
+	"winch": {"intent": "winch_held", "fail": "verb_fail_haul", "glyph": "key_z", "label": "Z", "icon": "ab_sable_smash",
+		"actions": {"cl_winch": {"keys": [KEY_Z], "pad": JOY_BUTTON_BACK}}},
 	"boost": {"intent": "boost_pressed", "fail": "verb_fail_boost", "glyph": "key_shift", "label": "Shift", "icon": "cat_mobility",
 		"actions": {"cl_boost": {"keys": [KEY_SHIFT], "pad": JOY_BUTTON_B}}},
 	"special": {"intent": "special_pressed", "fail": "verb_fail_special", "glyph": "key_f", "label": "F", "icon": "ab_sable_special",
@@ -68,7 +70,9 @@ const READS := {
 	"jump": {"any": "jump", "air": "double jump", "mounted": "slingshot", "set_piece": "bail"},
 	"fire": {"any": "fire", "charging": "release", "set_piece": ""},
 	"harpoon": {"any": "bite", "line_body": "fling", "line_world": "fling", "charging": "cancel", "set_piece": ""},
-	"haul": {"any": "brake", "line_body": "smash", "line_world": "winch", "charging": "brake or slam", "mounted": "refused", "air": "slam",
+	"haul": {"any": "brake", "charging": "brake or slam", "mounted": "refused", "air": "slam",
+		"set_piece": ""},
+	"winch": {"any": "no line", "line_body": "smash", "line_world": "winch", "charging": "refused", "mounted": "refused",
 		"set_piece": ""},
 	"boost": {"any": "go", "mounted": "refused", "set_piece": ""},
 	"interact": {"any": "interact", "mounted": "dismount", "set_piece": ""},
@@ -314,13 +318,27 @@ static func apply_binding(action: String, events: Array) -> void:
 static func apply_saved_bindings(store) -> void:
 	if store == null:
 		return
-	for action in actions():
+	var all_actions := actions()
+	for action in all_actions:
 		if store.binding(action).is_empty() or not InputMap.has_action(action):
 			continue
 		var decoded: Array = store.binding_events(action)
 		if decoded.is_empty():
 			continue
 		apply_binding(action, decoded)
+	# Legacy save migration: if a save predates cl_winch and customized cl_haul, preserve Ctrl/custom haul cleanly
+	# while keeping cl_winch unbound-override safe on its default Z / Back mapping.
+	if all_actions.has("cl_winch") and store.binding("cl_winch").is_empty():
+		var default_winch: Dictionary = all_actions["cl_winch"]
+		var haul_keys := InputMap.action_get_events("cl_haul")
+		var winch_conflict := false
+		for ev in haul_keys:
+			if ev is InputEventKey and ev.physical_keycode in default_winch.get("keys", []):
+				winch_conflict = true
+		if winch_conflict:
+			var fallback := InputEventKey.new()
+			fallback.physical_keycode = KEY_CTRL
+			apply_binding("cl_winch", [fallback])
 
 
 static func held_glyph(pad_buttons: Dictionary = {}, pad_triggers: Dictionary = {}) -> String:

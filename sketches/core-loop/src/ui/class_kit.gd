@@ -73,6 +73,9 @@ const WORDS := {
 	"cannon_creeping_barrage": "creeping barrage",
 	"cannon_plate_mortar": "plate mortar",
 	"tradeoff_remembered_cannon": "Long lanes, needs machines lined up.",
+	"patch_line": "patch line",
+	"jumper_splice": "jumper splice",
+	"tradeoff_line_splicer": "Tight jumper arcs, snaps if slack.",
 }
 
 const EXTRAS := {
@@ -80,7 +83,7 @@ const EXTRAS := {
 	"glide": {"verb": "jump", "icon": "ab_kest_glide", "words": "glide, rocket", "card": true},
 	"pylon": {"verb": "interact", "icon": "ab_sable_mount", "words": "wall mount", "card": false},
 }
-const SLOT_VERBS := {"weapon": "select", "special": "select", "smash": "haul", "line": "select", "ultimate": "ultimate"}
+const SLOT_VERBS := {"weapon": "select", "special": "select", "smash": "winch", "line": "select", "ultimate": "ultimate"}
 const BAR_ROW := ["weapon", "special", "line", "ultimate"]
 
 const FANTASY := {
@@ -90,10 +93,11 @@ const FANTASY := {
 	"tarn": "Claw in close. Clamp, then rend.",
 	"tally": "Tap the circuit. Pull the pack. Discharge.",
 	"remembered_cannon": "The Mind's guns. Call the shot.",
+	"line_splicer": "Tug the lead. Splice it live.",
 }
 
 const DIFFICULTY := {"pylon_engineer": 3, "runner_gunner": 1, "demolitions_caster": 2, "tarn": 2, "tally": 3,
-	"remembered_cannon": 3}
+	"remembered_cannon": 3, "line_splicer": 2}
 const DIFFICULTY_MAX := 3
 
 
@@ -126,7 +130,7 @@ static func keys(def, live := false) -> Array[Dictionary]:
 	else:
 		out.append(_shared(def, "harpoon", "chip", live))
 		out.append(_record(def, AbilityState.MOVEMENT, movement_id, _verb_key("boost", live), "chip"))
-	out.append(_record(def, AbilityState.SMASH, String(def.smash_id), _verb_key("haul", live), "chip"))
+	out.append(_record(def, AbilityState.SMASH, String(def.smash_id), _verb_key("winch", live), "chip"))
 	for grant in movement.get("augments", []):
 		if EXTRAS.has(grant):
 			var extra: Dictionary = EXTRAS[grant]

@@ -4,6 +4,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const HarpoonPhysicsRig := preload("res://src/presentation/harpoon_physics_rig.gd")
+const Harpoon := preload("res://src/movement/harpoon.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const BITE_SPARK_TIME := 0.24
 
@@ -91,6 +92,9 @@ var pop: MeshInstance3D
 var cable_solver: HarpoonPhysicsRig.CableSolver
 var fairlead_spool: HarpoonPhysicsRig.FairleadSpool
 var flight_head: HarpoonPhysicsRig.HarpoonHead
+var hardware_delegated := false
+var swing_arc: MeshInstance3D
+var _swing_arc_material: StandardMaterial3D
 
 var _clock := 0.0
 var _state := "searching"
@@ -133,6 +137,8 @@ func setup(player_ref, camera_ref: Camera3D, events_ref) -> void:
 	pop = _node("SmashPop", _pop_material)
 	_hanger_material = _material()
 	hanger = _node("Hanger", _hanger_material)
+	_swing_arc_material = _material(true)
+	swing_arc = _node("SwingArc", _swing_arc_material)
 	fairlead_spool = HarpoonPhysicsRig.make_spool()
 	fairlead_spool.visible = false
 	add_child(fairlead_spool)
@@ -198,14 +204,16 @@ func step(delta: float) -> void:
 	if player == null or camera == null:
 		return
 	_clock += delta
+	var snap := Harpoon.line_snapshot(player)
 	var kit = player.kit
-	var ball: Vector3 = player.shown_position()
+	var ball: Vector3 = snap.get("shown_position", player.shown_position())
 	_advance(delta)
-	var smash: bool = kit.hooked and kit.line_state == Augments.LINE_SMASH
+	var smash: bool = bool(snap.get("hooked", false)) and int(snap.get("line_state", Augments.LINE_IDLE)) == Augments.LINE_SMASH
 	_smash_age = _smash_age + delta if smash else 0.0
 	_draw_cable(kit, ball, smash, delta)
 	_draw_lock(kit)
-	_draw_latch(kit, ball, delta)
+	_draw_latch(kit, ball, delta, snap)
+	_draw_swing_arc(snap, ball)
 	_draw_pop()
 	_draw_hanger(ball, delta)
 
@@ -428,12 +436,12 @@ func _draw_cable(kit, centre: Vector3, smash: bool, delta: float) -> void:
 		flight_dir = _dry_dir
 	cable.visible = mesh.get_surface_count() > 0
 	if fairlead_spool != null:
-		fairlead_spool.visible = cable.visible
-		if cable.visible:
+		fairlead_spool.visible = cable.visible and not hardware_delegated
+		if fairlead_spool.visible:
 			var angle := cable_solver.spool_angle if cable_solver != null else 0.0
 			fairlead_spool.sync(ball, toward, angle)
 	if flight_head != null:
-		flight_head.visible = show_flight_head and cable.visible
+		flight_head.visible = show_flight_head and cable.visible and not hardware_delegated
 		if flight_head.visible:
 			flight_head.aim_along(flight_tip, flight_dir)
 			flight_head.step_head(delta, flight_live, MotionPrefs.reduced_motion, live, cable_tension)
@@ -544,11 +552,50 @@ func _draw_lock(kit) -> void:
 		var reach := half * BRACKET_TICK * 2.0
 		_bar(mesh, tip, tip - right * corner.x * reach, up, width)
 		_bar(mesh, tip, tip - up * corner.y * reach, right, width)
-	if kit.aim.get("grip", "") == "flail":
+	var lock_grip := String(kit.aim.get("grip", ""))
+	if lock_grip == "flail":
 		_hook_mark(mesh, at - up * half * HOOK_DROP, right, up, half * HOOK_SIZE, width)
+	elif lock_grip == "reel" or (lock_grip == "" and int(kit.aim.get("state", Augments.AIM_NONE)) == Augments.AIM_BODY):
+		# Inward pull chevron ticks (colour-independent REEL carrier)
+		var che := half * 0.45
+		_bar(mesh, at + right * (half + che), at + right * half * 0.72 + up * che * 0.5, up, width)
+		_bar(mesh, at + right * (half + che), at + right * half * 0.72 - up * che * 0.5, up, width)
+		_bar(mesh, at - right * (half + che), at - right * half * 0.72 + up * che * 0.5, up, width)
+		_bar(mesh, at - right * (half + che), at - right * half * 0.72 - up * che * 0.5, up, width)
+	var target_body = kit.aim.get("body")
+	if bool(kit.aim.get("warden_guarded", false)) or Harpoon.is_unstaggered_warden(target_body):
+		# Crossed guard bars for unstaggered Warden lock
+		var diag := half * 0.68
+		_bar(mesh, at - right * diag - up * diag, at + right * diag + up * diag, (up - right).normalized(), width * 1.15)
+		_bar(mesh, at - right * diag + up * diag, at + right * diag - up * diag, (up + right).normalized(), width * 1.15)
 	mesh.surface_end()
-	if kit.aim.get("grip", "") == "pole":
+	if lock_grip == "pole":
 		_circle(mesh, at, half * POLE_RING, camera.global_position)
+
+
+func _draw_swing_arc(snap: Dictionary, ball: Vector3) -> void:
+	if swing_arc == null:
+		return
+	var mesh: ImmediateMesh = swing_arc.mesh
+	mesh.clear_surfaces()
+	var hooked := bool(snap.get("hooked", false))
+	var on_body := bool(snap.get("on_body", false))
+	var aim: Dictionary = snap.get("aim", {})
+	var aim_state := int(aim.get("state", Augments.AIM_NONE))
+	var show_world_swing := (hooked and not on_body) or (not hooked and (aim_state == Augments.AIM_REACH or aim_state == Augments.AIM_ASSIST))
+	swing_arc.visible = show_world_swing
+	if not show_world_swing:
+		return
+	var anchor: Vector3 = snap.get("anchor", Vector3.ZERO) if hooked else aim.get("point", Vector3.ZERO)
+	var rope: float = float(snap.get("rope", ball.distance_to(anchor)))
+	var vel: Vector3 = snap.get("velocity", Vector3.ZERO)
+	var pts := Harpoon.swing_arc_points(ball, vel, anchor, rope, 10)
+	if pts.size() < 2:
+		swing_arc.visible = false
+		return
+	var col := EventKinds.line_color("latched_world" if hooked else "locked")
+	_swing_arc_material.albedo_color = Color(col.r, col.g, col.b, 0.72 if hooked else 0.48)
+	_ribbon_points(mesh, pts, SLACK_RADIUS * 0.65)
 
 
 func _hook_mark(mesh: ImmediateMesh, top: Vector3, right: Vector3, up: Vector3, size: float, width: float) -> void:
@@ -569,7 +616,7 @@ func _add_ink_underlay(parent_node: MeshInstance3D, label: String, over := true)
 	return underlay
 
 
-func _draw_latch(kit, ball: Vector3, delta: float) -> void:
+func _draw_latch(kit, ball: Vector3, delta: float, snap := {}) -> void:
 	var on_body: bool = kit.hooked and kit.on_body
 	var on_world: bool = kit.hooked and not kit.on_body
 	if on_body:
@@ -588,6 +635,16 @@ func _draw_latch(kit, ball: Vector3, delta: float) -> void:
 		_circle(ring, kit.anchor, r, ball)
 		if ring_ink != null:
 			_circle(ring_ink.mesh as ImmediateMesh, kit.anchor, r, ball, 2.2)
+	if on_body and collar != null:
+		var grip := String(snap.get("grip", kit.grip))
+		var mesh: ImmediateMesh = collar.mesh
+		if grip == "pole":
+			var frac := Harpoon.pole_countdown_fraction(snap)
+			var pole_r := collar_radius * collar_scale * (1.25 + 0.35 * frac)
+			_arc(mesh, kit.anchor, pole_r, ball, frac)
+		var grace_frac := Harpoon.chain_grace_fraction(snap)
+		if grace_frac > 0.0:
+			_arc(mesh, kit.anchor, collar_radius * collar_scale * 1.48, ball, grace_frac)
 
 
 func _seat_barb(kit, ball: Vector3, delta: float) -> void:
@@ -603,8 +660,8 @@ func _seat_barb(kit, ball: Vector3, delta: float) -> void:
 		_add_ink_underlay(collar, "CollarInk")
 	var color := EventKinds.line_color("latched_body")
 	_collar_material.albedo_color = color
-	barb.visible = true
-	if barb is HarpoonPhysicsRig.HarpoonHead:
+	barb.visible = not hardware_delegated
+	if barb.visible and barb is HarpoonPhysicsRig.HarpoonHead:
 		var head := barb as HarpoonPhysicsRig.HarpoonHead
 		head.aim_along(kit.anchor, kit.anchor - ball)
 		head.step_head(delta, true, false, color)
@@ -653,6 +710,13 @@ func _draw_pop() -> void:
 
 
 func _circle(mesh: ImmediateMesh, centre: Vector3, radius: float, toward: Vector3, width_scale := 1.0) -> void:
+	_arc(mesh, centre, radius, toward, 1.0, width_scale)
+
+
+func _arc(mesh: ImmediateMesh, centre: Vector3, radius: float, toward: Vector3, fraction: float, width_scale := 1.0) -> void:
+	var segs := maxi(2, ceili(32.0 * clampf(fraction, 0.0, 1.0)))
+	if fraction <= 0.01:
+		return
 	var axis := (toward - centre).normalized()
 	if axis.length_squared() < 0.5:
 		axis = Vector3.UP
@@ -660,8 +724,8 @@ func _circle(mesh: ImmediateMesh, centre: Vector3, radius: float, toward: Vector
 	var depth := maxf(camera.global_position.distance_to(centre), 0.5)
 	var half := MARK_PX * width_scale * depth * 0.5 / focal_px()
 	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
-	for i in 33:
-		var angle := TAU * float(i) / 32.0
+	for i in segs + 1:
+		var angle := TAU * clampf(fraction, 0.0, 1.0) * float(i) / float(segs)
 		var out: Vector3 = basis * Vector3(cos(angle), sin(angle), 0.0)
 		mesh.surface_add_vertex(centre + out * (radius + half))
 		mesh.surface_add_vertex(centre + out * (radius - half))

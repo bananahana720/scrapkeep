@@ -62,6 +62,15 @@ const RIG_SPECS := {
 		"mount_bone": "lock",
 		"head_bones": ["cap"],
 	},
+	"line_splicer": {
+		"pilot": "patch",
+		"line_id": "patch_line",
+		"kind": "shell_hardware",
+		"frame": "Pod",
+		"mount_bone": "",
+		"head_bones": [],
+		"accent": Palette.TURQUOISE,
+	},
 }
 
 const LINE_ID_TO_CLASS := {
@@ -72,6 +81,8 @@ const LINE_ID_TO_CLASS := {
 	"link_clips": "tally",
 	"link_double": "tally",
 	"cannon_lane_charge": "remembered_cannon",
+	"patch_line": "line_splicer",
+	"jumper_splice": "line_splicer",
 }
 
 const DRIVE_RADIUS_M := 0.24
@@ -164,6 +175,8 @@ func setup(ctx_ref, hero_assets_ref = null, line_view_ref = null) -> void:
 	events = ctx.events if ctx != null and "events" in ctx else null
 	hero_assets = hero_assets_ref
 	line_view = line_view_ref
+	if line_view != null and "hardware_delegated" in line_view:
+		line_view.hardware_delegated = true
 	_ensure_containers()
 	_wire_events()
 	_sync_pilot()
@@ -176,6 +189,8 @@ func setup_standalone(player_ref, events_ref = null, hero_assets_ref = null, lin
 	events = events_ref
 	hero_assets = hero_assets_ref
 	line_view = line_view_ref
+	if line_view != null and "hardware_delegated" in line_view:
+		line_view.hardware_delegated = true
 	_ensure_containers()
 	_wire_events()
 	_sync_pilot()
@@ -581,7 +596,8 @@ static func _find_skeleton(root: Node, preferred: String) -> Skeleton3D:
 
 func _build_tally_hardware(muts := {}) -> void:
 	var copper_mat := _hardware_material("tally_copper", Palette.COPPER, 0.65, 0.35, 0.0)
-	var amber_mat := _hardware_material("tally_amber", Palette.AMBER, 0.25, 0.45, 0.35)
+	var accent_color: Color = spec_for(active_class_id).get("accent", Palette.AMBER)
+	var amber_mat := _hardware_material("tally_amber", accent_color, 0.25, 0.45, 0.35)
 	var sheath_mat := _hardware_material("tally_sheath", Palette.CHARCOAL, 0.1, 0.85, 0.0)
 
 	mount_node = Node3D.new()
@@ -846,7 +862,7 @@ func _step_tension_craft(delta: float, state: Dictionary, fresh_hook: bool, head
 		var amat := _materials["tally_amber"] as StandardMaterial3D
 		if amat != null:
 			amat.emission_energy_multiplier = FlashGuard.spike(0.35, 0.35 + 1.85 * _tension_glow)
-	if fresh_hook:
+	if fresh_hook and line_view == null:
 		_bite_spark_age = 0.0
 		if _bite_spark_node == null:
 			_bite_spark_node = MeshInstance3D.new()
@@ -942,6 +958,9 @@ func _pose_head_world(head_pos: Vector3, fairlead: Vector3, normal: Vector3) -> 
 
 func _pose_line(from: Vector3, to: Vector3, show_line: bool, span_len: float) -> void:
 	if line_node == null or not line_node.is_inside_tree():
+		return
+	if line_view != null:
+		line_node.visible = false
 		return
 	line_node.visible = show_line and span_len > 0.05
 	if not line_node.visible:
@@ -1121,6 +1140,17 @@ func _draw_committed_geometry(state: Dictionary, fairlead: Vector3) -> void:
 	var normal: Vector3 = (state.get("anchor_normal", Vector3.UP) as Vector3) if hooked else (aim.get("normal", Vector3.UP) as Vector3)
 	var target = state.get("anchor_body") if hooked else aim.get("body")
 	var phase := "latched" if hooked else "aim"
+	if line_view != null:
+		committed_mesh_node.visible = false
+		_committed_state = {
+			"visible": true,
+			"phase": phase,
+			"from": fairlead,
+			"to": point,
+			"point": point,
+			"target": target,
+		}
+		return
 	var color: Color = EventKinds.line_color("latched_world") if hooked else EventKinds.line_color("locked")
 	if hooked and (String(active_mutations.get("line", "")) == "hot_wire" or String(active_mutations.get("head", "")) == "live_bus"):
 		color = Palette.AMBER

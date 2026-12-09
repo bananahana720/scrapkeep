@@ -6,6 +6,7 @@ var jump_pressed := false
 var jump_held := false
 var boost_pressed := false
 var brake_held := false
+var winch_held := false
 var mount_pressed := false
 var mount_held := false
 var interact_pressed := false
@@ -39,6 +40,7 @@ func clear() -> void:
 	jump_held = false
 	boost_pressed = false
 	brake_held = false
+	winch_held = false
 	mount_pressed = false
 	mount_held = false
 	interact_pressed = false
@@ -107,6 +109,7 @@ class Keyboard:
 		out.shift_held = Input.is_action_pressed("cl_boost")
 		out.shift_released = Input.is_action_just_released("cl_boost")
 		out.brake_held = Input.is_action_pressed("cl_haul")
+		out.winch_held = Input.is_action_pressed("cl_winch")
 		out.mount_pressed = Input.is_action_just_pressed("cl_interact")
 		out.mount_held = Input.is_action_pressed("cl_interact")
 		out.fire_pressed = Input.is_action_just_pressed("cl_fire")

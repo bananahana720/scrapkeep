@@ -5,6 +5,8 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 
 
 const STICKY := 1.5
+const PARALLAX_MIN_CONE_DEG := 32.0
+const CHAIN_GRACE_S := 0.8
 
 
 static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array, from: Vector3,
@@ -15,35 +17,163 @@ static func target(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array
 	var locked := _lock(kit, tuning, space, enemies, from, forward, ball, reach)
 	if not locked.is_empty():
 		return locked
-	return Augments.grapple_target(space, from, forward, ball, reach, assist,
+	var world := Augments.grapple_target(space, from, forward, ball, reach, assist,
 		Augments.WORLD_MASK | Augments.ENEMY_MASK | Augments.STAKE_MASK, false)
+	if int(world.get("state", Augments.AIM_NONE)) != Augments.AIM_NONE:
+		var pt: Vector3 = world.get("point", Vector3.ZERO)
+		var los := space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, pt, Augments.WORLD_MASK))
+		if not los.is_empty():
+			var hit_pt: Vector3 = los["position"]
+			if hit_pt.distance_to(pt) > 0.65:
+				if hit_pt.distance_to(ball) <= reach and (los["normal"] as Vector3).y <= Augments.WALKABLE_Y:
+					world["point"] = hit_pt
+					world["normal"] = los["normal"]
+				else:
+					return Augments.no_aim()
+	return world
 
 
 static func _lock(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array, from: Vector3,
 		forward: Vector3, ball: Vector3, reach: float) -> Dictionary:
 	var cone := deg_to_rad(tuning.f("harpoon_lock_deg"))
+	var ball_cone := maxf(cone * 2.5, deg_to_rad(PARALLAX_MIN_CONE_DEG))
 	var held = kit.lock_body
 	var found: Array = []
 	for enemy in enemies:
 		if not Augments.hookable_body(enemy):
 			continue
 		var centre: Vector3 = enemy.global_position
-		var gap := centre.distance_to(ball)
-		if gap > reach or (centre - ball).dot(forward) <= 0.0:
+		var from_ball := centre - ball
+		var gap := from_ball.length()
+		if gap > reach or from_ball.dot(forward) <= 0.0:
 			continue
-		var angle := forward.angle_to(centre - from)
-		if angle <= cone * (STICKY if enemy == held else 1.0):
-			found.append([angle, enemy])
+		var cam_angle := forward.angle_to(centre - from)
+		var ball_angle := forward.angle_to(from_ball) if gap > 0.05 else 0.0
+		var stick := STICKY if enemy == held else 1.0
+		if cam_angle <= cone * stick and ball_angle <= ball_cone * stick:
+			found.append([cam_angle, enemy])
 	found.sort_custom(func(a, b): return a[0] < b[0])
+	var cam_to_ball := from.distance_to(ball)
 	for entry in found:
 		var enemy: Node3D = entry[1]
-		if space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, enemy.global_position, Augments.WORLD_MASK)).is_empty():
-			kit.lock_body = enemy
-			var away := ball - enemy.global_position
-			return {"state": Augments.AIM_BODY, "point": enemy.global_position,
-				"normal": away.normalized() if away.length() > 0.01 else Vector3.UP, "body": enemy}
+		var target_pos: Vector3 = enemy.global_position
+		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, target_pos, Augments.WORLD_MASK)).is_empty():
+			continue
+		var cam_hit := space.intersect_ray(PhysicsRayQueryParameters3D.create(from, target_pos, Augments.WORLD_MASK))
+		if not cam_hit.is_empty():
+			var hit_dist := from.distance_to(cam_hit["position"] as Vector3)
+			var target_dist := from.distance_to(target_pos)
+			var clear_r := maxf(float(enemy.get("radius")) if enemy.get("radius") != null else 0.8, 0.8)
+			if hit_dist > cam_to_ball + 0.5 and hit_dist < target_dist - clear_r:
+				continue
+		kit.lock_body = enemy
+		var away := ball - target_pos
+		return {"state": Augments.AIM_BODY, "point": target_pos,
+			"normal": away.normalized() if away.length() > 0.01 else Vector3.UP, "body": enemy,
+			"warden_guarded": is_unstaggered_warden(enemy)}
 	kit.lock_body = null
 	return {}
+
+
+static func is_unstaggered_warden(target_body) -> bool:
+	if target_body == null or not is_instance_valid(target_body):
+		return false
+	if String(target_body.get("kind")) != "warden":
+		return false
+	if target_body.has_method("staggered"):
+		return not bool(target_body.staggered())
+	return not bool(target_body.get("staggered"))
+
+
+static func line_snapshot(player) -> Dictionary:
+	if player == null or not is_instance_valid(player):
+		return {}
+	if player.has_method("grapple_rig_state"):
+		return player.grapple_rig_state()
+	var kit = player.get("kit")
+	var pos: Vector3 = player.shown_position() if player.has_method("shown_position") else Vector3.ZERO
+	var st = player.get("state")
+	var ch = player.get("chain")
+	var pole_t := float(kit.get("pole_time")) if kit != null and kit.get("pole_time") != null else 0.0
+	var grip_s := String(kit.get("grip")) if kit != null and kit.get("grip") != null else ""
+	return {
+		"hooked": kit != null and kit.get("hooked") != null and bool(kit.get("hooked")),
+		"on_body": kit != null and kit.get("on_body") != null and bool(kit.get("on_body")),
+		"winching": kit != null and kit.get("winching") != null and bool(kit.get("winching")),
+		"rope": float(kit.get("rope")) if kit != null and kit.get("rope") != null else 0.0,
+		"anchor": kit.get("anchor") if kit != null and kit.get("anchor") != null else Vector3.ZERO,
+		"anchor_body": kit.get("anchor_body") if kit != null else null,
+		"anchor_normal": kit.get("anchor_normal") if kit != null and kit.get("anchor_normal") != null else Vector3.ZERO,
+		"aim": kit.get("aim") if kit != null and kit.get("aim") != null else Augments.no_aim(),
+		"line_state": int(kit.get("line_state")) if kit != null and kit.get("line_state") != null else Augments.LINE_IDLE,
+		"pole_time": pole_t,
+		"pole_brace": Augments.POLE_BRACE,
+		"pole_snap": Augments.POLE_SNAP,
+		"pole_bracing": Augments.pole_line(kit) and pole_t >= Augments.POLE_BRACE if kit != null and kit.get("on_body") != null else false,
+		"grip": grip_s,
+		"shown_position": pos,
+		"velocity": st.get("velocity") if st != null and st.get("velocity") != null else Vector3.ZERO,
+		"chain": ch.snapshot() if ch != null and ch.has_method("snapshot") else {},
+	}
+
+
+static func grip_kind(snap: Dictionary) -> String:
+	if bool(snap.get("hooked", false)):
+		if not bool(snap.get("on_body", false)):
+			return "world"
+		var g := String(snap.get("grip", ""))
+		return g if g != "" else "reel"
+	var aim: Dictionary = snap.get("aim", {})
+	var g := String(aim.get("grip", ""))
+	if g != "":
+		return g
+	var st := int(aim.get("state", Augments.AIM_NONE))
+	if st == Augments.AIM_REACH or st == Augments.AIM_ASSIST:
+		return "world"
+	if st == Augments.AIM_BODY:
+		return "reel"
+	return ""
+
+
+static func pole_countdown_fraction(snap: Dictionary) -> float:
+	if String(snap.get("grip", "")) != "pole" or not bool(snap.get("hooked", false)):
+		return 0.0
+	var brace := float(snap.get("pole_brace", Augments.POLE_BRACE))
+	var snap_w := float(snap.get("pole_snap", Augments.POLE_SNAP))
+	var total := maxf(0.01, brace + snap_w)
+	var left := clampf(total - float(snap.get("pole_time", 0.0)), 0.0, total)
+	return left / total
+
+
+static func chain_grace_fraction(snap: Dictionary) -> float:
+	var chain: Dictionary = snap.get("chain", {})
+	return clampf(float(chain.get("grace_left", 0.0)) / CHAIN_GRACE_S, 0.0, 1.0)
+
+
+static func swing_arc_points(origin: Vector3, velocity: Vector3, anchor: Vector3, rope: float, steps := 10) -> Array[Vector3]:
+	var pts: Array[Vector3] = []
+	var pos := origin
+	var vel := velocity
+	var dist := origin.distance_to(anchor)
+	var tether := maxf(2.0, minf(rope, dist) if rope > 0.1 else dist)
+	var dt := 0.045
+	pts.append(pos)
+	for _i in steps:
+		vel += Vector3.DOWN * 18.0 * dt
+		var to_a := anchor - pos
+		var d := to_a.length()
+		if d >= tether and d > 0.01:
+			var dir := to_a / d
+			var out_v := -vel.dot(dir)
+			if out_v > 0.0:
+				vel += dir * out_v
+		pos += vel * dt
+		var next_to_a := anchor - pos
+		var nd := next_to_a.length()
+		if nd > tether and nd > 0.01:
+			pos = anchor - (next_to_a / nd) * tether
+		pts.append(pos)
+	return pts
 
 
 static func burst_wait(kit) -> float:

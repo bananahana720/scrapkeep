@@ -107,7 +107,7 @@ func _table() -> void:
 	_t.eq("every verb has an action with a key or a button", bare, [])
 	_t.eq("no key is bound to two verbs", duplicated, [])
 	var retired: Array = Bindings.VERBS.keys().filter(func(v): return Bindings.VERBS[v].get("retired", false))
-	_t.eq("twelve rows, the special the one retired", [Bindings.VERBS.size(), retired], [12, ["special"]])
+	_t.eq("thirteen rows, the special the one retired", [Bindings.VERBS.size(), retired], [13, ["special"]])
 	_t.eq("1, 2, 3 are select and Q is ultimate", [Bindings.VERBS["select"]["actions"].keys(), Bindings.VERBS["ultimate"]["actions"].keys(),
 		Bindings.VERBS["ultimate"]["actions"]["cl_ultimate"]["keys"]], [["cl_bay_1", "cl_bay_2", "cl_bay_3"], ["cl_ultimate"], [KEY_Q]])
 	# 2026-10-17 (item tiers and actives): F came back as the active's key, never the special's.
@@ -204,15 +204,14 @@ func _states() -> void:
 	var seen: Array = reached.keys()
 	seen.sort_custom(func(a, b): return order.find(a) < order.find(b))
 	_t.eq("all six states are reachable, highest first", seen, order)
-	_t.check("Ctrl is neither the brake nor the slam while a line stands",
-		not Bindings.reading("haul", "line_body") in ["brake", "slam"] and not Bindings.reading("haul", "line_world") in ["brake", "slam"],
-		"on a body %s, on the world %s" % [Bindings.reading("haul", "line_body"), Bindings.reading("haul", "line_world")])
-	_t.check("Ctrl is the brake on the ground and the slam in the air", Bindings.reading("haul", "ground") == "brake" and Bindings.reading("haul", "air") == "slam",
-		"ground %s, air %s" % [Bindings.reading("haul", "ground"), Bindings.reading("haul", "air")])
-	_t.check("mounted, Ctrl and Shift read as refused, and a charge does not hide the brake from the slam",
-		Bindings.reading("haul", "mounted") == "refused" and Bindings.reading("boost", "mounted") == "refused"
-		and Bindings.reading("haul", "charging") == "brake or slam",
-		"mounted Ctrl %s, Shift %s, charging Ctrl %s" % [Bindings.reading("haul", "mounted"), Bindings.reading("boost", "mounted"), Bindings.reading("haul", "charging")])
+	_t.check("haul reads brake on the ground and slam in the air, while winch owns body smash and world winch",
+		Bindings.reading("haul", "ground") == "brake" and Bindings.reading("haul", "air") == "slam"
+		and Bindings.reading("winch", "line_body") == "smash" and Bindings.reading("winch", "line_world") == "winch",
+		"haul ground=%s air=%s; winch body=%s world=%s" % [Bindings.reading("haul", "ground"), Bindings.reading("haul", "air"), Bindings.reading("winch", "line_body"), Bindings.reading("winch", "line_world")])
+	_t.check("mounted, haul, winch and boost read as refused, and a charge does not hide the brake from the slam",
+		Bindings.reading("haul", "mounted") == "refused" and Bindings.reading("winch", "mounted") == "refused"
+		and Bindings.reading("boost", "mounted") == "refused" and Bindings.reading("haul", "charging") == "brake or slam",
+		"mounted haul=%s winch=%s boost=%s charging haul=%s" % [Bindings.reading("haul", "mounted"), Bindings.reading("winch", "mounted"), Bindings.reading("boost", "mounted"), Bindings.reading("haul", "charging")])
 
 func _press(event: InputEvent) -> void:
 	Input.parse_input_event(event)
@@ -326,7 +325,7 @@ func _readers() -> void:
 		if row["keys"] != Bindings.label(verb) or not caps_ok:
 			verb_rows_ok = false
 			detail.append("%s: keys %s caps %s" % [verb, row["keys"], row["caps"]])
-	_t.check("the field notes list the ten verbs with their table keys, in order", verb_rows_ok and FieldNotes.VERB_ROWS.size() == 10
+	_t.check("the field notes list the eleven verbs with their table keys, in order", verb_rows_ok and FieldNotes.VERB_ROWS.size() == 11
 		and not FieldNotes.VERB_ROWS.any(func(r): return r[0] == "special"), "; ".join(detail))
 	var c_is_consumable: bool = KEY_C in Bindings.EXTRA_ACTIONS.get(Bindings.CONSUMABLE_ACTION, {}).get("keys", [])
 	var named: Array = []

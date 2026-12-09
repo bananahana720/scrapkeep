@@ -2,12 +2,15 @@ extends Control
 
 const AimStyle := preload("res://src/movement/aim_style.gd")
 const Augments := preload("res://src/movement/augments.gd")
+const Harpoon := preload("res://src/movement/harpoon.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
+const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const WordBudget := preload("res://src/ui/word_budget.gd")
 
 const RING := 13.0
 const DIAMOND := 15.0
@@ -422,6 +425,19 @@ func _draw() -> void:
 		draw_arc(centre, HARPOON_RING, 0.0, TAU, 48, ink, HARPOON_WIDTH + 2.4, true)
 		draw_arc(centre, HARPOON_RING, 0.0, TAU, 48, _back(Color(ready, 0.28)), HARPOON_WIDTH, true)
 		draw_arc(centre, HARPOON_RING, -PI * 0.5, -PI * 0.5 + TAU * harpoon_fill, 48, _thin(ready), HARPOON_WIDTH, true)
+	var snap := Harpoon.line_snapshot(player)
+	var grace_frac := Harpoon.chain_grace_fraction(snap)
+	if grace_frac > 0.0:
+		var grace_r := HARPOON_RING + 3.4
+		var grace_col := _thin(EventKinds.role_color("live"))
+		draw_arc(centre, grace_r, -PI * 0.5, -PI * 0.5 + TAU * grace_frac, 48, ink, 3.6, true)
+		draw_arc(centre, grace_r, -PI * 0.5, -PI * 0.5 + TAU * grace_frac, 48, grace_col, 1.8, true)
+	var pole_frac := Harpoon.pole_countdown_fraction(snap)
+	if pole_frac > 0.0:
+		var pole_r := HARPOON_RING - 3.6
+		var pole_col := _thin(EventKinds.line_color("broke" if bool(snap.get("pole_bracing", false)) else "locked"))
+		draw_arc(centre, pole_r, -PI * 0.5, -PI * 0.5 + TAU * pole_frac, 40, ink, 3.4, true)
+		draw_arc(centre, pole_r, -PI * 0.5, -PI * 0.5 + TAU * pole_frac, 40, pole_col, 1.8, true)
 	if gauge > 0.0:
 		draw_arc(centre, GAUGE_RING, 0.0, TAU, 48, ink, GAUGE_WIDTH + UiTokens.EDGE + 1.0, true)
 		draw_arc(centre, GAUGE_RING, -PI * 0.5, -PI * 0.5 + TAU * clampf(gauge, 0.0, 1.0), 48, _thin(gauge_color),
@@ -471,10 +487,56 @@ func _draw() -> void:
 				at + Vector2(0.0, DIAMOND), at + Vector2(-DIAMOND, 0.0), at + Vector2(0.0, -DIAMOND)])
 			draw_polyline(points, ink, 5.2, true)
 			draw_polyline(points, color, 2.6, true)
+	_draw_carrier_signifier(centre, style, ink, color)
 	_draw_cadence(centre)
 	_draw_hit_tick(centre)
 	_draw_deflect_pip(centre)
 	_draw_ack(centre)
+
+
+func _draw_carrier_signifier(centre: Vector2, style: Dictionary, ink: Color, color: Color) -> void:
+	var carrier := String(style.get("carrier_shape", ""))
+	if carrier == "":
+		return
+	var c := _thin(color)
+	match carrier:
+		"reel_chevrons":
+			for side: float in [-1.0, 1.0]:
+				var x: float = side * (RING + 5.0)
+				var pts := PackedVector2Array([
+					centre + Vector2(x + side * 4.0, -5.0),
+					centre + Vector2(x, 0.0),
+					centre + Vector2(x + side * 4.0, 5.0),
+				])
+				draw_polyline(pts, ink, 4.0, true)
+				draw_polyline(pts, c, 2.0, true)
+		"pole_ring":
+			draw_arc(centre, RING + 4.0, 0.0, TAU, 32, ink, 3.2, true)
+			draw_arc(centre, RING + 4.0, 0.0, TAU, 32, c, 1.5, true)
+			for i in 4:
+				var d := Vector2.from_angle(PI * 0.25 + PI * 0.5 * float(i))
+				draw_line(centre + d * (RING + 2.0), centre + d * (RING + 7.5), ink, 3.4)
+				draw_line(centre + d * (RING + 2.5), centre + d * (RING + 7.0), c, 1.6)
+		"flail_hook":
+			var hook := PackedVector2Array([
+				centre + Vector2(0.0, RING + 2.0),
+				centre + Vector2(0.0, RING + 9.0),
+				centre + Vector2(-5.5, RING + 9.0),
+				centre + Vector2(-5.5, RING + 5.0),
+			])
+			draw_polyline(hook, ink, 4.2, true)
+			draw_polyline(hook, c, 2.2, true)
+		"swing_arc":
+			draw_arc(centre, RING + 4.0, PI * 0.15, PI * 0.85, 20, ink, 3.8, true)
+			draw_arc(centre, RING + 4.0, PI * 0.15, PI * 0.85, 20, c, 1.8, true)
+		"ward_x":
+			var d := RING * 0.55
+			draw_line(centre + Vector2(-d, -d), centre + Vector2(d, d), ink, 4.4)
+			draw_line(centre + Vector2(-d, d), centre + Vector2(d, -d), ink, 4.4)
+			draw_line(centre + Vector2(-d, -d), centre + Vector2(d, d), c, 2.2)
+			draw_line(centre + Vector2(-d, d), centre + Vector2(d, -d), c, 2.2)
+			var sz := maxi(UiTokens.CAPTION, WordBudget.CAPTION_MIN_PX)
+			UiDraw.text(self, centre.x - UiDraw.width("GUARDED", sz) * 0.5, centre.y + RING + 18.0, "GUARDED", sz, c)
 
 
 func _draw_hit_tick(centre: Vector2) -> void:

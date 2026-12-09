@@ -45,7 +45,10 @@ const STAKE_GROUP := "sable_stake"
 const MIN_ROPE := 2.5
 const ANCHOR_GROUP := "harpoon_anchor"
 const WORLD_ANCHOR_GROUP := "world_anchor"
-const REEL_GRACE := 0.2
+const REEL_GRACE := 0.25
+const SWING_APEX_IMPULSE := 0.25
+const SWING_APEX_MIN_SPEED := 6.0
+const SWING_TENSION_MARGIN := 0.65
 const LINE_IDLE := 0
 const LINE_LATCHED := 1
 const LINE_SMASH := 2
@@ -738,6 +741,26 @@ static func pole_line(kit) -> bool:
 static func pole_exit(v: Vector3, to_body: Vector3, share: float) -> Vector3:
 	var across := v - to_body * v.dot(to_body)
 	var out := v + across * share
+	if out.length() > POLE_EXIT_CAP:
+		out = out.normalized() * maxf(v.length(), POLE_EXIT_CAP)
+	return out
+
+
+static func swing_sling_velocity(v: Vector3, to_anchor: Vector3, rope: float, share: float,
+		min_speed := SWING_APEX_MIN_SPEED, tension_margin := SWING_TENSION_MARGIN) -> Vector3:
+	var dist := to_anchor.length()
+	if dist < 0.01 or share <= 0.0:
+		return v
+	# Gate apex tangential boost by radial tension (line taut or pulling outward against tether).
+	var dir := to_anchor / dist
+	var radial_out := -v.dot(dir)
+	var taut := dist >= maxf(MIN_ROPE, rope) - tension_margin
+	if not taut and radial_out <= 0.25:
+		return v
+	var across := v - dir * v.dot(dir)
+	if across.length() < min_speed:
+		return v
+	var out := v + across * share + Vector3.UP * (across.length() * share * 0.12)
 	if out.length() > POLE_EXIT_CAP:
 		out = out.normalized() * maxf(v.length(), POLE_EXIT_CAP)
 	return out

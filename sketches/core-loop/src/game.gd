@@ -84,8 +84,9 @@ const MENU_MODULES_FRAMES_APART := 2
 const RESTART_HOLD := 0.5
 const GATE_OUT := 9.0
 const GATE_UP := 15.0
-const HIT_STOP_MAX := 0.06
-const HIT_STOP_SCALE := 0.05
+const HIT_STOP_MIN := 0.035
+const HIT_STOP_MAX := 0.08
+const HIT_STOP_SCALE := 1.0
 const SLOW_MOTION_FLOOR := 0.1
 const SEED := 20260926
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -163,7 +164,7 @@ var summary_latched := false
 var _dead_c_latched := false
 var _hit_stopped := false
 var _stop_ticks_left := -1
-var _scale_before_stop := 1.0
+var _frozen_targets: Dictionary = {}
 var _slow := 1.0
 var last_device := "kbm"
 var frame_smoothing := true
@@ -300,6 +301,8 @@ func _ready() -> void:
 	add_child(ctx.screen_busy)
 	ctx.screen_busy.setup(ctx)
 	presentation = _module(Presentation)
+	if presentation != null and presentation.juice != null:
+		presentation.juice.localized_stop_sink = localized_hit_stop
 	_boot("presentation")
 	apply_saved_display()
 	assert(ctx.terrain != null, "world.setup(ctx) must set ctx.terrain")
@@ -592,6 +595,7 @@ func pilot_unlocked(def) -> bool:
 
 func _exit_tree() -> void:
 	slow_motion(1.0)
+	_unfreeze_frozen_targets()
 	_end_hit_stop()
 	if not test_mode:
 		return
@@ -616,6 +620,7 @@ func _physics_process(delta: float) -> void:
 		_stop_ticks_left -= 1
 		if _stop_ticks_left == 0:
 			_end_hit_stop()
+	_step_frozen_targets(delta)
 	player.drive_basis = camera.yaw_basis()
 	flow.physics_step(delta)
 	if flow.in_play():
@@ -681,25 +686,72 @@ func aim_along(from: Vector3, forward: Vector3) -> Dictionary:
 	return player.kit.aim
 
 
-# Godot reads Engine.time_scale once per frame, so tick-based hit-stop precision requires one tick per frame.
+# Momentum-safe localized hitstop (B4 / EXP-02): never stall Engine.time_scale or player velocity.
 func hit_stop(seconds: float) -> void:
-	if _hit_stopped or seconds <= 0.0 or not flow.in_play():
+	if seconds <= 0.0 or not flow.in_play():
 		return
 	_hit_stopped = true
-	_scale_before_stop = Engine.time_scale
-	Engine.time_scale = HIT_STOP_SCALE
-	var held := minf(seconds, HIT_STOP_MAX)
-	if test_mode and not SimClock.ticks:
-		_stop_ticks_left = maxi(1, floori(held * Engine.physics_ticks_per_second))
+	var held := clampf(seconds, HIT_STOP_MIN, HIT_STOP_MAX)
+	_stop_ticks_left = maxi(1, roundi(held * Engine.physics_ticks_per_second))
+
+
+func localized_hit_stop(seconds: float, targets: Array = [], impact_dir := Vector3.ZERO, impact_at := Vector3.ZERO, shear := false) -> void:
+	if seconds <= 0.0 or not flow.in_play():
 		return
-	var timer := get_tree().create_timer(held, true, false, true)
-	timer.timeout.connect(_end_hit_stop)
+	var held := clampf(seconds * 1.45, 0.054, HIT_STOP_MAX)
+	for target in targets:
+		if target is Node and is_instance_valid(target) and target != player:
+			_freeze_target(target, held)
+	if camera != null and impact_dir.length_squared() > 0.0001:
+		camera.kick(impact_dir.normalized(), 0.22 if shear else 0.14)
+	if shear and presentation != null and presentation.vfx != null and impact_at != Vector3.ZERO:
+		presentation.vfx.burst("sparks", impact_at, Color(0.95, 0.78, 0.34), 10)
+
+
+func _freeze_target(target: Node, seconds: float) -> void:
+	if not is_instance_valid(target) or (target.has_method("is_dead") and target.is_dead()):
+		return
+	var id := target.get_instance_id()
+	if not _frozen_targets.has(id):
+		_frozen_targets[id] = {
+			"node": target,
+			"left": seconds,
+			"was_physics": target.is_physics_processing(),
+		}
+		target.set_physics_process(false)
+	else:
+		_frozen_targets[id]["left"] = maxf(float(_frozen_targets[id]["left"]), seconds)
+	if target.has_method("flash"):
+		target.flash()
+
+
+func _step_frozen_targets(delta: float) -> void:
+	if _frozen_targets.is_empty():
+		return
+	var done: Array = []
+	for id in _frozen_targets:
+		var entry: Dictionary = _frozen_targets[id]
+		entry["left"] = float(entry["left"]) - delta
+		if float(entry["left"]) <= 0.0 or not is_instance_valid(entry.get("node")):
+			done.append(id)
+	for id in done:
+		var entry: Dictionary = _frozen_targets[id]
+		var node = entry.get("node")
+		if is_instance_valid(node) and bool(entry.get("was_physics", true)):
+			node.set_physics_process(true)
+		_frozen_targets.erase(id)
+
+
+func _unfreeze_frozen_targets() -> void:
+	for id in _frozen_targets.keys():
+		var entry: Dictionary = _frozen_targets[id]
+		var node = entry.get("node")
+		if is_instance_valid(node) and bool(entry.get("was_physics", true)):
+			node.set_physics_process(true)
+	_frozen_targets.clear()
 
 
 func _end_hit_stop() -> void:
-	if not _hit_stopped:
-		return
-	Engine.time_scale = _scale_before_stop
 	_stop_ticks_left = -1
 	_hit_stopped = false
 
@@ -708,12 +760,9 @@ func slow_motion(scale: float) -> void:
 	scale = clampf(scale, SLOW_MOTION_FLOOR, 1.0)
 	if is_equal_approx(scale, _slow):
 		return
-	var base := (_scale_before_stop if _hit_stopped else Engine.time_scale) / _slow
+	var base := Engine.time_scale / _slow
 	_slow = scale
-	if _hit_stopped:
-		_scale_before_stop = base * scale
-	else:
-		Engine.time_scale = base * scale
+	Engine.time_scale = base * scale
 	if audio() != null:
 		audio().slowed(scale < 1.0)
 
