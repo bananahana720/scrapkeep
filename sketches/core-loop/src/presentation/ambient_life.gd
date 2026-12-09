@@ -7,8 +7,11 @@ const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const TICK_S := 0.1
-const SPEED_STARTLE_MPS := 18.0
+const SPEED_STARTLE_MPS := 14.0
 const SPEED_STARTLE_LEAD_M := 6.0
+const SPEED_STARTLE_MAX_LEAD_M := 14.0
+const WARDEN_FLUSH_RING_M := 16.0
+const FLIT_SCATTER_LIFT_M := 0.45
 const VIEW_END_M := 140.0
 const ROOF_REACH_M := 14.0
 const ROOF_MIN_M := 1.5
@@ -223,21 +226,38 @@ func _tick(dt: float) -> void:
 func _gather() -> Dictionary:
 	var threats: Array = []
 	var telegraphs: Array = []
+	var seen_nodes := {}
 	for e in get_tree().get_nodes_in_group("enemy"):
 		if is_instance_valid(e) and e is Node3D and not (e.has_method("is_dead") and e.is_dead()):
-			threats.append(e.global_position)
-	for g in get_tree().get_nodes_in_group("telegraph"):
-		if is_instance_valid(g) and g is Node3D and g.is_visible_in_tree():
-			var at: Vector3 = g.center if "center" in g else g.global_position
+			var epos: Vector3 = e.global_position
+			threats.append(epos)
+			if String(e.get("kind")) == "warden" or e.is_in_group("warden"):
+				for dir in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+					threats.append(epos + dir * WARDEN_FLUSH_RING_M)
+	for group_name in ["telegraph", "threat"]:
+		for g in get_tree().get_nodes_in_group(group_name):
+			if not is_instance_valid(g) or not (g is Node3D):
+				continue
+			if group_name == "telegraph" and not g.is_visible_in_tree():
+				continue
+			var gid := g.get_instance_id()
+			if seen_nodes.has(gid):
+				continue
+			seen_nodes[gid] = true
+			var at: Vector3 = g.threat_at() if g.has_method("threat_at") else (g.center if "center" in g else g.global_position)
 			telegraphs.append(at)
 			threats.append(at)
+			_append_hazard_footprint(g, at, telegraphs, threats)
 	var player_pos: Vector3 = ctx.player.shown_position()
 	var player_vel: Vector3 = ctx.player.planar_velocity() if ctx.player != null and ctx.player.has_method("planar_velocity") else Vector3.ZERO
 	_last_player_speed = player_vel.length()
 	if _last_player_speed >= SPEED_STARTLE_MPS:
 		threats.append(player_pos)
 		if player_vel.length_squared() > 0.01:
-			threats.append(player_pos + player_vel.normalized() * SPEED_STARTLE_LEAD_M)
+			var heading := player_vel.normalized()
+			var lead := clampf(_last_player_speed * 0.45, SPEED_STARTLE_LEAD_M, SPEED_STARTLE_MAX_LEAD_M)
+			threats.append(player_pos + heading * (lead * 0.5))
+			threats.append(player_pos + heading * lead)
 	var ground := _ground
 	return {
 		"player": player_pos, "threats": threats, "telegraphs": telegraphs,
@@ -245,6 +265,32 @@ func _gather() -> Dictionary:
 		"reduced": EnemyMotion.motion_scale == 0.0 or MotionPrefs.reduced_motion,
 		"ground": func(x: float, z: float) -> float: return (ground.call(x, z, 0.0) as Vector3).y,
 	}
+
+
+static func _append_hazard_footprint(node: Node3D, at: Vector3, telegraphs: Array, threats: Array) -> void:
+	if not node.has_method("descriptor"):
+		return
+	var d: Dictionary = node.descriptor()
+	var centre: Vector3 = d.get("centre", at)
+	match String(d.get("form", "")):
+		"lane":
+			var dir: Vector3 = d.get("dir", Vector3.ZERO)
+			var flat := Vector3(dir.x, 0.0, dir.z)
+			var span := float(d.get("length", 0.0))
+			if flat.length_squared() > 0.01 and span > 1.0:
+				flat = flat.normalized()
+				for frac: float in [0.45, 0.9]:
+					var pt: Vector3 = centre + flat * (span * frac)
+					telegraphs.append(pt)
+					threats.append(pt)
+		"radial":
+			var r_out := float(d.get("r_out", 0.0))
+			if r_out > 4.0:
+				var rim := r_out * 0.75
+				for dir: Vector3 in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+					var pt: Vector3 = centre + dir * rim
+					telegraphs.append(pt)
+					threats.append(pt)
 
 
 func _draw(alpha: float) -> void:
@@ -316,6 +362,7 @@ func _release_all() -> void:
 	_alive = 0
 	_loop_now.clear()
 	_fade_now.clear()
+	_startle_pulse.clear()
 
 
 func _make(kind: String) -> Node3D:
@@ -382,9 +429,19 @@ func _pose(node: Node3D, m: AmbientPool.Member) -> void:
 		_startle_pulse[m.id] = pulse
 		var hop := sin(pool.clock * 14.0 + float(m.id)) * 0.08 * pulse * EnemyMotion.motion_scale
 		node.scale = Vector3(1.0 - hop * 0.5, 1.0 + hop, 1.0 - hop * 0.5)
+		var is_flier := String(m.row.get("move", "")) == "flit" or String(m.row.get("perch", "")) == "air"
+		if is_flier and m.state == "flee":
+			node.position.y += FLIT_SCATTER_LIFT_M * pulse * EnemyMotion.motion_scale
+			node.rotation.z = sin(pool.clock * 11.0 + float(m.id)) * 0.18 * pulse * EnemyMotion.motion_scale
+			node.rotation.x = -0.14 * pulse * EnemyMotion.motion_scale
+		else:
+			node.rotation.z = 0.0
+			node.rotation.x = -0.07 * pulse * EnemyMotion.motion_scale if m.state == "flee" else 0.0
 	else:
 		_startle_pulse.erase(m.id)
 		node.scale = Vector3.ONE
+		node.rotation.z = 0.0
+		node.rotation.x = 0.0
 	var players: Array = node.get_meta("players")
 	if players.is_empty():
 		return

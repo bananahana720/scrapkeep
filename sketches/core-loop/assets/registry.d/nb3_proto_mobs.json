@@ -1,0 +1,44 @@
+{
+  "note": "PR-PROTO-B (Wave 0C) rebuilt 4 existing World 1 combat enemies and 2 existing Tier-1 ambient wildlife models in place; all 6 paths are already registered in assets/registry.json (and ambient_life.json), so assets is intentionally empty to keep fold_registry.py duplicate-free.",
+  "rebuilt_in_place": [
+    {
+      "path": "res://assets/models/world_one/enemy_chaser.glb",
+      "tris": 3076,
+      "draws": 5,
+      "reference": "NB3 PR-01B enemy_chaser_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/enemy_lobber.glb",
+      "tris": 6332,
+      "draws": 5,
+      "reference": "NB3 PR-01B enemy_lobber_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/enemy_hooker.glb",
+      "tris": 5706,
+      "draws": 3,
+      "reference": "NB3 PR-01B enemy_hooker_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/enemy_plated_brute.glb",
+      "tris": 5308,
+      "draws": 3,
+      "reference": "NB3 PR-01B enemy_plated_brute_ref.png"
+    },
+    {
+      "path": "res://assets/models/ambient/bighorn_lamb.glb",
+      "tris": 4652,
+      "draws": 1,
+      "palette": "NB3 Tier-1 desaturated earth/sandstone/taupe gouache (zero purple/red)",
+      "reference": "NB3 PR-01B ambient_bighorn_lamb_ref.png"
+    },
+    {
+      "path": "res://assets/models/ambient/canyon_wren.glb",
+      "tris": 2588,
+      "draws": 1,
+      "palette": "NB3 Tier-1 desaturated sandstone/ochre/umber/cream gouache (zero purple/red)",
+      "reference": "NB3 PR-01B ambient_canyon_wren_ref.png"
+    }
+  ],
+  "assets": []
+}

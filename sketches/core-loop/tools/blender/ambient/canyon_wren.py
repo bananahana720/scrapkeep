@@ -1,45 +1,100 @@
-"""The Highdraft canyon wren (ambient life record, ambient_kinds.gd "canyon_wren"; issue #149, wave 17).
+"""The Highdraft canyon wren (ambient life record, ambient_kinds.gd "canyon_wren"; NB3 Tier-1 earth-tone rebuild).
 
-A tiny round mauve ball with a cream throat and bib, folded wing lobes on the flanks, a fan of three rounded plum tail
-lobes cocked up and back at a jaunty angle (the silhouette hook), a slender gently down-curved beak with a rounded tip,
-big bright eyes and thin legs with round feet. 0.18 m tall, facing Godot -Z, origin at the feet.
+A plump canyon-ochre songbird with a crisp warm cream throat and chest bib, layered cinnamon-umber folded wing feathers
+on the flanks, a jaunty cocked fan of layered warm umber tail feathers (the silhouette hook), a slender down-curved beak,
+bright espresso eyes with soft catchlights, and delicate taupe legs with spread perching toes. Desaturated warm earth,
+sandstone, and taupe gouache (ZERO purple/lavender, ZERO HAZARD red, ZERO combat outlines). 0.18 m tall, facing Godot -Z,
+origin at the feet.
 
 Bones: root, body (legs, feet), head (beak, eyes), tail (child of body), wing_l, wing_r (children of body, at the shoulder).
-Clips: idle (2.0 s: quick knee-bob dips, tail flicks, head tilts), move (1.2 s: wings out in a quick flutter, flits and the
-scatter flight), react (2.0 s: alarm crouch, tail snapped up, wings flick open to take off; hold-flutter from 0.8 s that
-closes on itself).
+Clips: idle (2.0 s), move (1.2 s), react (2.0 s; seamless hold-flutter loop from 0.8 s).
 
   blender -b --threads 2 --python-exit-code 1 -P tools/blender/ambient/canyon_wren.py -- [--out FILE] [--stills DIR]
 """
 from pathlib import Path
+import os
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import _life
 from _life import Critter
 
+# Approved NB3 Tier-1 neutral sandstone/ochre/cinnamon/taupe gouache palette (ZERO purple/lavender, ZERO HAZARD red)
+EARTH_PALETTE = {
+    "body": "bf8c66",       # warm sandstone-ochre crown, back & flanks
+    "body_shade": "a67452", # warm cinnamon lower flanks & secondary wing coverts
+    "wing": "8a6248",       # muted cinnamon-umber folded wings
+    "tail": "6d4f3d",       # warm umber cocked fanned tail, wingtips & slender curved beak
+    "cream": "efe3d0",      # warm cream-ivory throat bib, chest & eye catchlight
+    "leg": "7d6250",        # desaturated taupe-umber legs & perching toes
+    "eye": "241d19",        # warm dark espresso eyes
+}
+
+
+def _check_earth_palette(critter):
+    """Assert every vertex colour uses EARTH_PALETTE, with zero purple/lavender and zero HAZARD red."""
+    attr = critter.mesh.data.color_attributes["Color"]
+    lin = {tuple(round(x, 3) for x in _life.common.rgba(h)[:3]): name for name, h in EARTH_PALETTE.items()}
+    counts = {}
+    total = 0
+    for poly in critter.mesh.data.polygons:
+        for li in poly.loop_indices:
+            c = tuple(round(x, 3) for x in attr.data[li].color[:3])
+            counts[lin.get(c, "?")] = counts.get(lin.get(c, "?"), 0) + 1
+            total += 1
+    assert "?" not in counts, "vertex colour not from EARTH_PALETTE: %s" % counts
+    for name, hexs in EARTH_PALETTE.items():
+        h, s, _v = _life.hsv(_life.hex_rgb(hexs))
+        assert not (240.0 <= h <= 330.0 and s >= 0.12), "forbidden purple/lavender colour %s (%s)" % (name, hexs)
+        assert not ((h < 14.0 or h > 345.0) and s >= 0.55), "forbidden HAZARD red colour %s (%s)" % (name, hexs)
+    neutral = sum(n for name, n in counts.items() if _life.hsv(_life.hex_rgb(EARTH_PALETTE[name]))[1] < 0.18)
+    return neutral / max(total, 1)
+
+
 life = Critter("canyon_wren")
+life.row["palette"] = dict(EARTH_PALETTE)
+life.check_life = lambda: _check_earth_palette(life)
 
-life.ellipsoid("body", "body", (0, 0.074, 0.006), (0.052, 0.05, 0.058), subsurf=1, u=12, v=6)
-life.ellipsoid("body", "cream", (0, 0.066, -0.03), (0.04, 0.04, 0.034), rot=(-10, 0, 0), subsurf=1, u=8, v=6)
+# Plump tear-drop sandstone-ochre body with warm cinnamon underside and cream chest bib
+life.ellipsoid("body", "body", (0, 0.076, 0.008), (0.051, 0.048, 0.058), rot=(-6, 0, 0), subsurf=1, u=10, v=6)
+life.ellipsoid("body", "body_shade", (0, 0.056, 0.018), (0.042, 0.032, 0.046), rot=(8, 0, 0), subsurf=0, u=10, v=6)
+life.ellipsoid("body", "cream", (0, 0.068, -0.028), (0.041, 0.041, 0.036), rot=(-12, 0, 0), subsurf=1, u=8, v=5)
 
-life.tube("tail", "tail", [(0, 0.085, 0.045), (0, 0.116, 0.068)], [0.02, 0.017], sides=5, subsurf=1)
-for s in (-1, 0, 1):
-    life.ellipsoid("tail", "tail", (0.016 * s, 0.14 + 0.004 * (s == 0), 0.072 + 0.006 * abs(s)),
-                   (0.015, 0.042, 0.01), rot=(16, 0, -24 * s), subsurf=1, u=8, v=4)
+# Jaunty cocked fanned tail: stout tail base + 5 overlapping rounded fan feathers
+life.tube("tail", "body_shade", [(0, 0.086, 0.046), (0, 0.114, 0.068)], [0.021, 0.017], sides=6, subsurf=0)
+for s, shade, y_off, z_off, yaw in (
+    (-1.0, "wing", 0.136, 0.079, 26),
+    (-0.5, "tail", 0.141, 0.075, 13),
+    (0.0, "tail", 0.145, 0.073, 0),
+    (0.5, "tail", 0.141, 0.075, -13),
+    (1.0, "wing", 0.136, 0.079, -26),
+):
+    life.ellipsoid("tail", shade, (0.020 * s, y_off, z_off), (0.012, 0.042, 0.0085),
+                   rot=(18, 0, yaw), subsurf=0, u=8, v=5)
 
-life.ellipsoid("head", "body", (0, 0.122, -0.035), (0.036, 0.034, 0.036), subsurf=1, u=8, v=5)
-life.ellipsoid("head", "cream", (0, 0.108, -0.056), (0.026, 0.02, 0.016), subsurf=1, u=8, v=5)
-life.tube("head", "tail", [(0, 0.125, -0.06), (0, 0.124, -0.082), (0, 0.117, -0.103), (0, 0.105, -0.118)],
-          [0.0085, 0.0072, 0.0058, 0.0042], sides=5, subsurf=1, cap=1.0)
+# Sleek rounded canyon wren head with cream throat patch, bright espresso eyes + catchlights & curved beak
+life.ellipsoid("head", "body", (0, 0.122, -0.034), (0.036, 0.033, 0.037), subsurf=1, u=8, v=5)
+life.ellipsoid("head", "cream", (0, 0.107, -0.055), (0.028, 0.022, 0.019), subsurf=0, u=10, v=6)
+life.tube("head", "tail", [(0, 0.125, -0.060), (0, 0.124, -0.084), (0, 0.117, -0.106), (0, 0.104, -0.122)],
+          [0.0088, 0.0072, 0.0056, 0.0038], sides=6, subsurf=0, cap=1.0)
 for s in (-1, 1):
-    life.ellipsoid("head", "eye", (0.024 * s, 0.13, -0.054), (0.0105, 0.0115, 0.009), subsurf=1, u=8, v=4)
+    life.ellipsoid("head", "eye", (0.024 * s, 0.130, -0.053), (0.0102, 0.0112, 0.009), subsurf=0, u=8, v=5)
+    life.ellipsoid("head", "cream", (0.029 * s, 0.134, -0.059), (0.0032, 0.0036, 0.0028), subsurf=0, u=6, v=4)
 
+# Delicate taupe legs with ankle joints and splayed perching toes grounded at y = 0
 for s in (-1, 1):
-    life.capsule("body", "wing", (0.017 * s, 0.034, 0.0), (0.017 * s, 0.008, -0.008), 0.0055, subsurf=1, u=5, v=3)
-    life.ellipsoid("body", "wing", (0.017 * s, 0.006, -0.012), (0.011, 0.006, 0.02), subsurf=1, u=6, v=4)
+    x = 0.018 * s
+    life.capsule("body", "leg", (x, 0.036, 0.002), (x, 0.008, -0.006), 0.0052, 0.0044, subsurf=0, u=6, v=4)
+    life.capsule("body", "leg", (x, 0.006, -0.006), (x, 0.005, -0.026), 0.0038, 0.0030, subsurf=0, u=6, v=4)
+    life.capsule("body", "leg", (x, 0.006, -0.006), (x + 0.009 * s, 0.005, -0.022), 0.0034, 0.0026, subsurf=0, u=5, v=4)
+    life.capsule("body", "leg", (x, 0.006, -0.006), (x - 0.007 * s, 0.005, -0.022), 0.0034, 0.0026, subsurf=0, u=5, v=4)
+    life.capsule("body", "leg", (x, 0.006, -0.006), (x, 0.005, 0.008), 0.0036, 0.0028, subsurf=0, u=5, v=4)
 
+# Layered folded wings: shoulder covert + terraced secondary + tapered umber primary tip
 for s, bone in ((-1, "wing_l"), (1, "wing_r")):
-    life.ellipsoid(bone, "wing", (0.045 * s, 0.083, 0.014), (0.018, 0.034, 0.05), rot=(-10, 12 * s, 0), subsurf=1, u=8, v=5)
+    life.ellipsoid(bone, "wing", (0.045 * s, 0.085, 0.010), (0.017, 0.032, 0.046), rot=(-10, 12 * s, 0), subsurf=0, u=10, v=6)
+    life.ellipsoid(bone, "body_shade", (0.048 * s, 0.092, -0.004), (0.014, 0.024, 0.030), rot=(-6, 14 * s, 0), subsurf=0, u=8, v=5)
+    life.ellipsoid(bone, "tail", (0.040 * s, 0.075, 0.034), (0.011, 0.019, 0.036), rot=(-16, 10 * s, 0), subsurf=0, u=8, v=5)
 
 life.rig([
     ("root", (0, 0, 0), None),
@@ -99,9 +154,6 @@ for bone in ("body", "head", "tail", "wing_l", "wing_r"):
     react[bone] = [(0, REST), (0.1, SQUASH[bone]), (0.25, SNAP[bone]), (0.5, CROUCH[bone]), (0.8, CROUCH[bone]),
                    (1.0, FLUTTER[bone]), (1.2, CROUCH[bone]), (1.4, FLUTTER[bone]), (1.7, FLUTTER[bone]), (2.0, CROUCH[bone])]
 life.oneshot("react", 2.0, react, loop_from=0.8)
-
-import os
-import _life
 
 if os.environ.get("CANYON_WREN_POSE") and _life.args()["stills"]:
     clip, at = os.environ["CANYON_WREN_POSE"].split(":")

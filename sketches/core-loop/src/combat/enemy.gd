@@ -26,6 +26,8 @@ const RALLY_INTERRUPT_KNOCK := 5.0
 const RING_OUT_WORLD := 3
 const RING_OUT_DROP := 6.0
 const PLAYER_BAIT_WINDOW := 4.0
+const ARRIVAL_LEAD_S := 0.68
+const ARRIVAL_CLOCK_HOLD_FRAMES := 2
 const RING_OUT_KEPT := ["warden", "vault", "miniboss", "reactor_relic", "swarm_remnant", "mind_hand",
 	"foreman", "dispatcher", "splitter", "linker", "rogue_crane", "rogue_skip", "rogue_tender"]
 static var _ring_out_kept := _as_set(RING_OUT_KEPT)
@@ -177,6 +179,10 @@ var _idle_period := 0.0
 var _clips: Node
 var _clips_tried := false
 var _gait: EnemyGait
+var _arrival_ready := true
+var _arrival_seen_s := 0.0
+var _arrival_was_visible := false
+var _arrival_points := PackedVector3Array()
 
 
 func _visual_parent() -> Node3D:
@@ -432,8 +438,83 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	set_collision_layer_value(3, true)
 	set_collision_mask_value(1, true)
 	floor_max_angle = deg_to_rad(60.0)
+	_init_arrival_gate()
 	if has_signal("released"):
 		connect("released", _facts_on_released)
+
+
+func _arrival_calm() -> bool:
+	for candidate in [world_root, world_root.get_parent() if world_root != null else null]:
+		if candidate != null and "ctx" in candidate and candidate.ctx != null and bool(candidate.ctx.get("calm")):
+			return true
+	return false
+
+
+func _init_arrival_gate() -> void:
+	_arrival_seen_s = 0.0
+	_arrival_was_visible = false
+	_arrival_points = PackedVector3Array()
+	if _arrival_calm():
+		_arrival_ready = true
+		set_meta("arrival_state", "live")
+		return
+	_arrival_ready = false
+	set_meta("arrival_state", "entering")
+	set_meta("clocked_out_until", Engine.get_physics_frames() + ARRIVAL_CLOCK_HOLD_FRAMES)
+
+
+func _step_arrival(dt: float) -> void:
+	if _arrival_ready or _dead:
+		return
+	if kind in ["warden", "vault"] or _arrival_calm():
+		_arrival_ready = true
+		set_meta("arrival_state", "live")
+		return
+	var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+	if cam == null:
+		_arrival_ready = true
+		set_meta("arrival_state", "live")
+		return
+	if _arrival_was_visible:
+		_arrival_seen_s += dt
+	_arrival_was_visible = _arrival_visible(cam)
+	if _arrival_seen_s >= ARRIVAL_LEAD_S:
+		_arrival_ready = true
+		set_meta("arrival_state", "live")
+		return
+	set_meta("arrival_state", "entering")
+	var hold_until := Engine.get_physics_frames() + ARRIVAL_CLOCK_HOLD_FRAMES
+	if int(get_meta("clocked_out_until", 0)) < hold_until:
+		set_meta("clocked_out_until", hold_until)
+
+
+func _arrival_visible(cam: Camera3D) -> bool:
+	if not is_visible_in_tree():
+		return false
+	if _arrival_points.is_empty():
+		var h := maxf(half_height, 0.5)
+		var r := maxf(radius, 0.5)
+		_arrival_points = PackedVector3Array([
+			Vector3.ZERO,
+			Vector3(0.0, h, 0.0),
+			Vector3(0.0, -h * 0.8, 0.0),
+			Vector3(r, 0.0, 0.0),
+			Vector3(-r, 0.0, 0.0),
+			Vector3(0.0, 0.0, r),
+			Vector3(0.0, 0.0, -r),
+		])
+	var world := cam.get_world_3d()
+	if world == null or world.direct_space_state == null:
+		return false
+	var space := world.direct_space_state
+	for local in _arrival_points:
+		var point := to_global(local)
+		if cam.is_position_in_frustum(point):
+			var ray := PhysicsRayQueryParameters3D.create(cam.global_position, point, 1)
+			ray.hit_from_inside = true
+			if space.intersect_ray(ray).is_empty():
+				return true
+	return false
 
 
 func _set_health(value: float) -> void:
@@ -1228,6 +1309,7 @@ func _notification(what: int) -> void:
 			_clips_tried = true
 			_clips = EnemyClips.seat(self)
 		var dt := get_physics_process_delta_time()
+		_step_arrival(dt)
 		_bait_clock += dt
 		if _soaked_left > 0.0:
 			_soaked_left = maxf(0.0, _soaked_left - dt)

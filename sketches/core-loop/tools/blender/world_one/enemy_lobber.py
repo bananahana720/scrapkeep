@@ -39,60 +39,129 @@ def frustum(z0, z1, w0, w1, d0, d1):
            [(sx * w1, sy * d1, z1) for sx in (-1, 1) for sy in (-1, 1)]
 
 
-hull(p, "fleet_paint", frustum(-1.30, -0.62, 0.98, 0.98, 1.10, 1.10))
-hull(p, "fleet_paint", frustum(-0.62, 1.15, 0.86, 0.60, 0.86, 0.60))
-hull(p, "fleet_paint", frustum(1.15, 1.42, 1.20, 1.20, 1.20, 1.20))
-hull(p, "fleet_paint", frustum(1.42, 1.58, 0.95, 0.80, 0.95, 0.80))
-p.box("fleet_paint", (0.70, 0.10, 0.75), loc=(0.0, -0.78, 0.15))
-p.box("rubber", (0.52, 0.06, 0.55), loc=(0.0, -0.85, 0.15))
-p.box("fleet_paint", (0.95, 0.30, 0.90), loc=(0.0, 0.85, 0.10))
-p.box("fleet_paint", (0.06, 0.62, 0.70), loc=(0.80, 0.05, -0.20))
-p.box("fleet_paint", (0.06, 0.45, 0.50), loc=(-0.70, -0.20, 0.55), rot=(0.0, 0.0, 0.0))
-p.box("rubber", (1.80, 1.80, 0.13), loc=(0.0, 0.0, -0.10))
-p.box("rubber", (2.05, 2.05, 0.12), loc=(0.0, 0.0, -0.98))
-p.box("rubber", (1.40, 1.40, 0.11), loc=(0.0, 0.0, 0.72))
+# Main armored mortar carriage hull (keep fleet_paint as slot 0!)
+hull(p, "fleet_paint", frustum(-1.28, -0.60, 0.96, 0.96, 1.06, 1.06))
+hull(p, "fleet_paint", frustum(-0.60, 1.14, 0.86, 0.62, 0.86, 0.62))
+hull(p, "fleet_paint", frustum(1.14, 1.44, 1.16, 1.16, 1.16, 1.16))
+hull(p, "fleet_paint", frustum(1.44, 1.62, 0.94, 0.78, 0.94, 0.78))
 
-for sx in (-1, 1):
-    for sy in (-1, 1):
-        p.cyl("rubber", 0.5, 0.5, 0.28, segs=12, loc=(sx * 1.05, sy * 0.68, -1.5), rot=(0.0, math.pi / 2, 0.0))
-        p.cyl("fleet_paint", 0.20, 0.20, 0.06, segs=6, loc=(sx * 1.17, sy * 0.68, -1.5), rot=(0.0, math.pi / 2, 0.0))
-    p.rod("rubber", (sx * 1.0, -0.68, -1.5), (sx * 1.0, 0.68, -1.5), 0.10, segs=6)
-for sx in (-1, 1):
-    for sy in (-1, 1):
-        p.rod("rubber", (sx * 0.98, sy * 1.02, -0.85), (sx * 0.98, sy * 0.98, 1.15), 0.075, segs=5)
+# Crisp hard-surface hatches, armor plates, bustle box, frame straps, wheels, cradle struts & rivets
+with p.region(bevel=0.016, subsurf=0):
+    # Front bolted service hatch + recessed dark-iron inspection frame + latch bar
+    p.box("fleet_paint", (0.76, 0.12, 0.80), loc=(0.0, -0.76, 0.16))
+    p.box("rubber", (0.58, 0.08, 0.60), loc=(0.0, -0.83, 0.16))
+    p.box("fleet_paint", (0.44, 0.06, 0.46), loc=(0.0, -0.86, 0.16))
+    p.box("rubber", (0.36, 0.07, 0.07), loc=(0.0, -0.90, 0.28))
+    # Rear ammunition/ballast bustle box with reinforced iron corner straps
+    p.box("fleet_paint", (0.98, 0.34, 0.94), loc=(0.0, 0.84, 0.12))
+    p.box("rubber", (1.02, 0.10, 0.10), loc=(0.0, 0.98, 0.48))
+    p.box("rubber", (1.02, 0.10, 0.10), loc=(0.0, 0.98, -0.24))
+    # Side bolted armor shields on both flanks
+    p.box("fleet_paint", (0.08, 0.68, 0.76), loc=(0.80, 0.02, -0.14))
+    p.box("fleet_paint", (0.08, 0.68, 0.72), loc=(-0.80, 0.02, -0.14))
+    p.box("fleet_paint", (0.07, 0.50, 0.44), loc=(-0.72, -0.12, 0.56))
+    p.box("fleet_paint", (0.07, 0.50, 0.44), loc=(0.72, -0.12, 0.56))
+    # Horizontal iron belly bands & armored deck apron rails
+    p.box("rubber", (1.76, 1.76, 0.13), loc=(0.0, 0.0, -0.10))
+    p.box("rubber", (2.00, 2.04, 0.13), loc=(0.0, 0.0, -0.96))
+    p.box("rubber", (1.42, 1.42, 0.12), loc=(0.0, 0.0, 0.72))
+    p.box("rubber", (2.30, 2.30, 0.09), loc=(0.0, 0.0, 1.29))
+    # Heavy wheeled undercarriage: wheels, outer rims, bolted hubcaps, axles, leaf-spring blocks
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.cyl("rubber", 0.49, 0.49, 0.28, segs=14, loc=(sx * 1.02, sy * 0.68, -1.50), rot=(0.0, math.pi / 2, 0.0))
+            p.cyl("rubber", 0.36, 0.36, 0.31, segs=12, loc=(sx * 1.02, sy * 0.68, -1.50), rot=(0.0, math.pi / 2, 0.0))
+            p.cyl("fleet_paint", 0.22, 0.18, 0.08, segs=8, loc=(sx * 1.13, sy * 0.68, -1.50), rot=(0.0, math.pi / 2, 0.0))
+            p.box("rubber", (0.14, 0.24, 0.22), loc=(sx * 0.88, sy * 0.68, -1.28))
+        p.rod("rubber", (sx * 0.96, -0.68, -1.50), (sx * 0.96, 0.68, -1.50), 0.10, segs=8)
+        p.rod("rubber", (-0.98, sx * 0.68, -1.50), (0.98, sx * 0.68, -1.50), 0.09, segs=8)
+    # Four corner cage stanchions with foot & deck brackets
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            p.rod("rubber", (sx * 0.98, sy * 1.00, -0.88), (sx * 0.98, sy * 0.96, 1.18), 0.08, segs=6)
+            p.box("rubber", (0.20, 0.20, 0.12), loc=(sx * 0.98, sy * 0.96, 1.12))
+            p.box("rubber", (0.20, 0.20, 0.12), loc=(sx * 0.98, sy * 1.00, -0.84))
+    # Four diagonal cradle struts with mounting bases and curved clamping pads gripping the brass dome
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            n = Vector((sx, sy, 0.0)).normalized()
+            grip = Vector((0.0, 0.0, BULB_Z)) + Vector((n.x * 0.84, n.y * 0.84, -0.34))
+            p.rod("rubber", (sx * 0.74, sy * 0.74, 1.54), tuple(grip), 0.095, segs=8, r2=0.07)
+            p.box("rubber", (0.22, 0.22, 0.12), loc=(sx * 0.74, sy * 0.74, 1.56))
+            p.box("rubber", (0.22, 0.22, 0.24), loc=tuple(grip), rot=(0.0, 0.0, math.atan2(n.y, n.x)))
+    # Collar ring cradling the bottom of the brass dome
+    p.ring("rubber", 0.56, 0.76, 0.16, segs=14, loc=(0.0, 0.0, 1.66))
 
-for sx in (-1, 1):
-    for sy in (-1, 1):
-        n = Vector((sx, sy, 0.0)).normalized()
-        grip = Vector((0.0, 0.0, BULB_Z)) + Vector((n.x * 0.83, n.y * 0.83, -0.35))
-        p.rod("rubber", (sx * 0.72, sy * 0.72, 1.55), tuple(grip), 0.09, segs=6, r2=0.06)
+with p.region(bevel=0.0, subsurf=0):
+    # Rivet studs along the deck apron, front hatch, rear bustle, and wheel hubs
+    for sx in (-1, 1):
+        for sy in (-0.82, -0.30, 0.30, 0.82):
+            p.bolt((sx * 1.15, sy, 1.29), (sx, 0.0, 0.0), r=0.026, h=0.022, segs=5, slot="rubber")
+            p.bolt((sy, sx * 1.15, 1.29), (0.0, sx, 0.0), r=0.026, h=0.022, segs=5, slot="rubber")
+        for sz in (-0.16, 0.48):
+            p.bolt((sx * 0.32, -0.82, sz), (0.0, -1.0, 0.0), r=0.026, h=0.024, segs=5, slot="rubber")
+            p.bolt((sx * 0.40, 1.01, sz), (0.0, 1.0, 0.0), r=0.026, h=0.024, segs=5, slot="rubber")
+        for sy in (-0.68, 0.68):
+            p.bolt((sx * 1.16, sy, -1.50), (sx, 0.0, 0.0), r=0.055, h=0.02, segs=6, slot="rubber")
 
+# Flared heavy mortar barrel (exact origin/tilt preserved for windup + recoil math)
 d = Vector((0.0, -math.sin(TILT), math.cos(TILT)))
 c = Vector((0.0, 0.0, 3.6))
 base, top = c - d * (TUBE_LEN / 2), c + d * (TUBE_LEN / 2)
 tube = Part("LobberBarrel")
 tube.subsurf = 0
-tube.rod("rubber", tuple(base), tuple(top), 0.6, segs=12, r2=0.45)
+tube.bevel = 0.015
+
+# Outer tapered barrel body (stops slightly below muzzle lip so bore reads open)
+tube.rod("rubber", tuple(base), tuple(top - d * 0.22), 0.60, segs=16, r2=0.45)
+# Build a true thick-walled annular muzzle collar around the recessed bore (zmax <= 4.98)
+muzzle_rot = Vector((0, 0, 1)).rotation_difference(d.normalized()).to_euler()
+tube.ring("rubber", 0.32, 0.51, 0.26, segs=16, loc=tuple(top - d * 0.20), rot=tuple(muzzle_rot))
 
 
-def band(t, r, depth):
-    """A ring around the tube t (0 to 1 along its length) with radius r."""
+def band(t, r_out, depth, slot="fleet_paint", segs=16):
+    """A beveled reinforcement collar ring around the mortar barrel."""
     m, _ = common.aim(base + d * (TUBE_LEN * t - depth / 2), base + d * (TUBE_LEN * t + depth / 2))
-    res = bmesh.ops.create_cone(tube.bm, cap_ends=True, cap_tris=False, segments=12, radius1=r, radius2=r,
-                                depth=depth, matrix=m)
-    return tube.paint(tube._faces(res["verts"]), "fleet_paint")
+    res = bmesh.ops.create_cone(tube.bm, cap_ends=True, cap_tris=False, segments=segs,
+                                radius1=r_out, radius2=r_out, depth=depth, matrix=m)
+    return tube.paint(tube._faces(res["verts"]), slot)
 
 
-band(0.18, 0.68, 0.24)
-band(0.55, 0.60, 0.16)
-band(0.97, 0.53, 0.14)
+band(0.16, 0.68, 0.26, "fleet_paint", segs=16)
+band(0.52, 0.61, 0.18, "fleet_paint", segs=16)
+band(0.90, 0.54, 0.15, "fleet_paint", segs=16)
+
+with tube.region(bevel=0.0, subsurf=0):
+    # Twin recoil trunnion bosses on the lower breech collar + radial bolt studs around bands
+    breech_mid = base + d * (TUBE_LEN * 0.16)
+    for s in (-1, 1):
+        tube.cyl("rubber", 0.14, 0.14, 0.24, segs=8, loc=(s * 0.68, breech_mid.y, breech_mid.z),
+                 rot=(0.0, math.pi / 2, 0.0))
+    perp_x = Vector((1.0, 0.0, 0.0))
+    perp_y = d.cross(perp_x).normalized()
+    for t_b, r_b in ((0.16, 0.68), (0.52, 0.61)):
+        ctr = base + d * (TUBE_LEN * t_b)
+        for k in range(8):
+            ang = k * math.tau / 8.0
+            n_dir = perp_x * math.cos(ang) + perp_y * math.sin(ang)
+            tube.bolt(tuple(ctr + n_dir * r_b), tuple(n_dir), r=0.036, h=0.03, segs=5, slot="rubber")
 
 body = p.to_object(parent=root)
 barrel = tube.to_object(origin=tuple(base), parent=root)
 
+# Riveted pressurized spherical brass dome (LobberBulb, radius <= 0.90, single requisition_tag slot)
 b = Part("LobberBulb")
 b.subsurf = 0
-b.ico("requisition_tag", BULB_R, subdiv=2, loc=(0.0, 0.0, BULB_Z))
+b.bevel = 0.0
+b.ico("requisition_tag", 0.84, subdiv=2, loc=(0.0, 0.0, BULB_Z))
+# Equatorial riveted pressure seam belt + top/bottom flange collars (strictly <= 0.895 radius)
+b.ring("requisition_tag", 0.80, 0.88, 0.12, segs=16, loc=(0.0, 0.0, BULB_Z))
+b.ring("requisition_tag", 0.38, 0.48, 0.08, segs=12, loc=(0.0, 0.0, BULB_Z + 0.68))
+b.ring("requisition_tag", 0.38, 0.48, 0.08, segs=12, loc=(0.0, 0.0, BULB_Z - 0.68))
+for k in range(12):
+    ang = k * math.tau / 12.0
+    nx, ny = math.cos(ang), math.sin(ang)
+    b.bolt((nx * 0.855, ny * 0.855, BULB_Z), (nx, ny, 0.0), r=0.028, h=0.024, segs=5, slot="requisition_tag")
 bulb = b.to_object(origin=(0.0, 0.0, BULB_Z), parent=root)
 bpy.context.view_layer.update()
 
