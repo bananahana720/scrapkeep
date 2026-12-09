@@ -1385,8 +1385,8 @@ def build_headframe():
         for k in range(12):
             q = (sx * 8.05, 40.8, 4.0 + 2.0 * k)
             box(s2, vsub(q, (0.07, 0.07, 0.07)), vadd(q, (0.07, 0.07, 0.07)), col("copper_dk"))
-    empties = {"sight_top": (0.0, PIT_WHEEL_Y + PIT_WHEEL_R, 0.0), "warden_anchor": (0.0, 4.0, 0.0),
-               "hoist_high": (0.0, 34.0, 0.0), "sheave_rope": (0.0, 110.0, 0.0)}
+    empties = {"sight_top": (0.0, PIT_WHEEL_Y + PIT_WHEEL_R, 0.0), "beam_root": (0.0, PIT_WHEEL_Y, 0.0),
+               "warden_anchor": (0.0, 4.0, 0.0), "hoist_high": (0.0, 34.0, 0.0), "sheave_rope": (0.0, 110.0, 0.0)}
     return {"base": base, "exempt": exempt, "col": colm, "nodes": [], "empties": empties, "mid": mid, "far": far,
             "shells": (s1, s2), "shell_slot": "steel", "clear": CLEAR}
 

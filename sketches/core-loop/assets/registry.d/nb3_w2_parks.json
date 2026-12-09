@@ -1,0 +1,136 @@
+{
+ "assets": [
+  {
+   "id": "nb3_w2_basalt_strata_albedo.png",
+   "path": "res://assets/textures/pbr/nb3_w2_basalt_strata_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "assets/materials/dig_stone/stone.tres + src/presentation/dig_scenery.gd (NB3_W2_PBR)",
+   "provenance": {
+    "recipe": "gemini-api image -m gemini-nano-banana-3 + tools/nano_banana/process_pbr_suite.py",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w2_basalt_strata_normal.png",
+   "path": "res://assets/textures/pbr/nb3_w2_basalt_strata_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "assets/materials/dig_stone/stone.tres + src/presentation/dig_scenery.gd (NB3_W2_PBR)",
+   "provenance": {
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w2_basalt_strata_roughness.png",
+   "path": "res://assets/textures/pbr/nb3_w2_basalt_strata_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "assets/materials/dig_stone/stone.tres + src/presentation/dig_scenery.gd (NB3_W2_PBR)",
+   "provenance": {
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w2_cinder_slag_albedo.png",
+   "path": "res://assets/textures/pbr/nb3_w2_cinder_slag_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "assets/materials/dig_stone/stone.tres + src/presentation/dig_scenery.gd (NB3_W2_PBR)",
+   "provenance": {
+    "recipe": "gemini-api image -m gemini-nano-banana-3 + tools/nano_banana/process_pbr_suite.py",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w2_cinder_slag_normal.png",
+   "path": "res://assets/textures/pbr/nb3_w2_cinder_slag_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "assets/materials/dig_stone/stone.tres + src/presentation/dig_scenery.gd (NB3_W2_PBR)",
+   "provenance": {
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w2_cinder_slag_roughness.png",
+   "path": "res://assets/textures/pbr/nb3_w2_cinder_slag_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "assets/materials/dig_stone/stone.tres + src/presentation/dig_scenery.gd (NB3_W2_PBR)",
+   "provenance": {
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w2_quarry_iron_albedo.png",
+   "path": "res://assets/textures/pbr/nb3_w2_quarry_iron_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (NB3_W2_PBR)",
+   "provenance": {
+    "recipe": "gemini-api image -m gemini-nano-banana-3 + tools/nano_banana/process_pbr_suite.py",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w2_quarry_iron_normal.png",
+   "path": "res://assets/textures/pbr/nb3_w2_quarry_iron_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (NB3_W2_PBR)",
+   "provenance": {
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w2_quarry_iron_roughness.png",
+   "path": "res://assets/textures/pbr/nb3_w2_quarry_iron_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (NB3_W2_PBR)",
+   "provenance": {
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w2_timber_shoring_albedo.png",
+   "path": "res://assets/textures/pbr/nb3_w2_timber_shoring_albedo.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (NB3_W2_PBR)",
+   "provenance": {
+    "recipe": "gemini-api image -m gemini-nano-banana-3 + tools/nano_banana/process_pbr_suite.py",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w2_timber_shoring_normal.png",
+   "path": "res://assets/textures/pbr/nb3_w2_timber_shoring_normal.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (NB3_W2_PBR)",
+   "provenance": {
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_w2_timber_shoring_roughness.png",
+   "path": "res://assets/textures/pbr/nb3_w2_timber_shoring_roughness.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/presentation/dig_scenery.gd (NB3_W2_PBR)",
+   "provenance": {
+    "recipe": "tools/nano_banana/process_pbr_suite.py (derived from gemini-nano-banana-3 albedo)",
+    "model": "gemini-nano-banana-3"
+   }
+  }
+ ]
+}

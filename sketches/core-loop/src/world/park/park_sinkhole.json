@@ -49,9 +49,9 @@
  "park_rows": [
   {"id": "dig_floor", "element": "ground", "landform": "lava_tube", "society": "none", "at": [0, 0], "y": null, "size": [1600, -100, 1600], "yaw_deg": 0.0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "plateau", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "plateau_tilt", "element": "ground", "landform": "lava_tube", "society": "none", "at": [0, -250], "y": null, "size": [1100, 30.0, 1600], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "ramp", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
-  {"id": "rim_south", "element": "drop", "landform": "sinkhole", "society": "none", "at": [0, 600], "y": null, "size": [400, 100, 1600], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "greybox:drop", "stamp": "plateau", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
-  {"id": "rim_east", "element": "drop", "landform": "sinkhole", "society": "none", "at": [462.5, 325], "y": null, "size": [150, 100, 675], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "greybox:drop", "stamp": "plateau", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
-  {"id": "rim_west", "element": "drop", "landform": "sinkhole", "society": "none", "at": [-462.5, 325], "y": null, "size": [150, 100, 675], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "greybox:drop", "stamp": "plateau", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
+  {"id": "rim_south", "element": "drop", "landform": "sinkhole", "society": "none", "at": [0, 600], "y": null, "size": [400, 100, 1600], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "plateau", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
+  {"id": "rim_east", "element": "drop", "landform": "sinkhole", "society": "none", "at": [462.5, 325], "y": null, "size": [150, 100, 675], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "plateau", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
+  {"id": "rim_west", "element": "drop", "landform": "sinkhole", "society": "none", "at": [-462.5, 325], "y": null, "size": [150, 100, 675], "yaw_deg": 0, "verb": "roll", "ride_fact": "", "home": "", "recipe": "", "stamp": "plateau", "hole": false, "budget": "landform", "routes": [], "fragment": ""},
   {"id": "cinder_cone", "element": "bowl", "landform": "butte", "society": "none", "at": [-660, -700], "y": null, "size": [800, 45, 800], "yaw_deg": 0, "verb": "pump", "ride_fact": "ride_bowl", "home": "", "recipe": "scatter", "stamp": "spire", "hole": false, "budget": "landform", "routes": ["main"], "fragment": "lava_cone_note"},
   {"id": "lava_channel_1", "element": "half_pipe", "landform": "lava_tube", "society": "none", "at": [-645.2, -723.2], "y": null, "size": [51.3, 4, 28], "yaw_deg": 62.6, "verb": "bank", "ride_fact": "", "home": "cinder_burrowers", "recipe": "lava_channel", "fit": "seat", "stamp": "wash", "hole": false, "budget": "landform", "routes": ["main"], "fragment": ""},
   {"id": "lava_channel_2", "element": "half_pipe", "landform": "lava_tube", "society": "none", "at": [-611.6, -699.4], "y": null, "size": [59.47, 4, 28], "yaw_deg": 47.9, "verb": "bank", "ride_fact": "", "home": "", "recipe": "lava_channel", "fit": "seat", "stamp": "wash", "hole": false, "budget": "landform", "routes": ["main"], "fragment": ""},
@@ -645,9 +645,14 @@
   {"id": "caisson_balcony_cache", "activity": "cracked_cache", "site": "east_haulage_9", "at": [115, 255], "pack": [], "pay": {"rarities": ["rare"]}, "bar": "blazing"}
  ],
  "wear_rows": [
-  {"id": "cinder_flow_ruts", "points": [[-660, -730], [-560, -625], [-430, -565], [-260, -605], [-185, -490], [-60, -420], [0, -355]], "width_m": 6.5},
-  {"id": "great_room_lead_ruts", "points": [[0, -355], [75, -260], [10, -175], [-35, -100], [0, -20]], "width_m": 6.0},
-  {"id": "sinkhole_approach_ruts", "points": [[0, 10], [-65, 95], [10, 155], [70, 220], [18, 290]], "width_m": 6.0}
+  {"id": "cinder_flow_ruts", "points": [[-668, -735], [-605, -678], [-538, -615], [-470, -571], [-392, -587], [-303, -600], [-222, -586], [-192, -518], [-179, -449], [-102, -420], [-33, -395], [0, -355]], "width_m": 6.5},
+  {"id": "great_room_lead_ruts", "points": [[12, -348], [49, -323], [79, -290], [95, -249], [81, -208], [46, -182], [2, -173], [-38, -154], [-56, -115], [-42, -76], [0, -48], [0, -20]], "width_m": 6.0},
+  {"id": "sinkhole_approach_ruts", "points": [[0, 2], [-39, 23], [-70, 53], [-82, 94], [-60, 130], [-20, 148], [23, 156], [63, 173], [83, 211], [74, 252], [39, 278], [0, 298]], "width_m": 6.0},
+  {"id": "skylight_carve_ruts", "points": [[26, -342], [68, -326], [108, -306], [142, -278], [162, -246], [166, -206], [148, -164], [120, -133], [88, -105], [51, -77], [14, -50]], "width_m": 5.5},
+  {"id": "west_gallery_carve_ruts", "points": [[-30, -352], [-70, -329], [-110, -313], [-145, -288], [-174, -253], [-187, -214], [-187, -172], [-173, -137], [-145, -103], [-110, -76], [-71, -53], [-31, -31]], "width_m": 5.5},
+  {"id": "east_drift_haul_ruts", "points": [[36, -361], [83, -361], [128, -345], [166, -321], [199, -287], [220, -243], [227, -194], [220, -145], [200, -106], [166, -72], [125, -48], [82, -30], [40, -13]], "width_m": 5.5},
+  {"id": "east_haulage_carve_ruts", "points": [[18, 5], [58, 25], [96, 47], [130, 73], [160, 104], [176, 138], [177, 177], [159, 214], [126, 241], [88, 260], [51, 293], [3, 289]], "width_m": 5.5},
+  {"id": "west_breakthrough_carve_ruts", "points": [[-22, -4], [-56, 25], [-95, 49], [-124, 80], [-145, 116], [-153, 152], [-144, 192], [-118, 225], [-81, 252], [-45, 272], [-6, 298]], "width_m": 5.5}
  ],
  "survival_rows": [
   {"id": "cenote_great_room_yard", "form": "yard", "at": [18, -16]},

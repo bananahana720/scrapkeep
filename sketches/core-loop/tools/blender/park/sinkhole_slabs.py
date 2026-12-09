@@ -20,10 +20,11 @@ Run (memory-capped with prlimit, 12 GiB of address space):
 """
 import argparse
 import json
+import math
 from pathlib import Path
 import sys
 
-from mathutils import Vector
+from mathutils import Euler, Vector
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -38,13 +39,44 @@ MODELS = SKETCH / "assets/models/park"
 LANDFORM = {"tris": 6000, "draws": 2}
 DETAIL = {"tris": 1500, "draws": 1}
 
+SLATE = "4b5663"
 COL = dict(C)
 COL.update({
-    "polish": common.mix("charcoal", "bone", .30),
-    "steel": common.mix("charcoal", "bone", .45),
-    "steel_dark": common.mix("charcoal", "bone", .30),
-    "stencil": common.mix("bone", "sandstone", .15),
+    "basalt": common.mix("charcoal", SLATE, .24),
+    "basalt_dark": common.mix("charcoal", SLATE, .10),
+    "scoria": common.mix("charcoal", "oxide", .26),
+    "polish": common.mix(SLATE, "bone", .38),
+    "steel": common.mix("charcoal", SLATE, .38),
+    "steel_dark": common.mix("charcoal", SLATE, .18),
+    "steel_hi": common.mix(SLATE, "bone", .42),
+    "iron_rust": common.mix("oxide", "charcoal", .45),
+    "stencil": common.mix("bone", "sandstone", .18),
 })
+
+
+def chisel_block(soup, center, size, side_col, top_col, yaw=0.0, roll=0.0, taper=0.76):
+    """A closed chiseled hexagonal volcanic basalt slab with a lighter beveled top face."""
+    hx, hy, hz = size[0] * 0.5, size[1] * 0.5, size[2] * 0.5
+    rot = Euler((0.0, math.radians(yaw), math.radians(roll)), "YXZ").to_matrix()
+    ring_xy = [(-hx, -hz * 0.55), (-hx * 0.55, -hz), (hx * 0.55, -hz), (hx, -hz * 0.55),
+               (hx, hz * 0.55), (hx * 0.55, hz), (-hx * 0.55, hz), (-hx, hz * 0.55)]
+    bot = [soup.add_vert(Vector(center) + rot @ Vector((x, -hy, z))) for x, z in ring_xy]
+    top = [soup.add_vert(Vector(center) + rot @ Vector((x * taper, hy, z * taper))) for x, z in ring_xy]
+    n = len(ring_xy)
+    for k in range(n):
+        k1 = (k + 1) % n
+        soup.outward((bot[k], bot[k1], top[k1], top[k]), center, side_col)
+    soup.outward(tuple(top), center, top_col)
+    soup.outward(tuple(reversed(bot)), center, COL["basalt_dark"])
+
+
+def shoring_rib(soup, x, y, z, side, h, steel_col, timber_col):
+    """An industrial iron-and-timber retaining buttress bracing a slab flank."""
+    soup.box(Vector((x, y + h * 0.5, z)), (0.36, h, 0.36), timber_col)
+    soup.box(Vector((x + side * 0.24, y + h * 0.45, z)), (0.20, h * 0.96, 0.24), timber_col, roll=-side * 22.0)
+    soup.box(Vector((x - side * 0.16, y + h * 0.5, z)), (0.14, h * 0.92, 0.85), steel_col)
+    for by in (y + h * 0.25, y + h * 0.78):
+        soup.box(Vector((x, by, z)), (0.44, 0.12, 0.44), COL["steel_dark"])
 
 RECIPES = {
     "skylight_lip": {"shape": "wedge", "length": 4.0, "height": 0.5, "width": 18.0, "look": "lip"},
@@ -117,9 +149,21 @@ def base_mesh(spec):
     if spec["look"] == "rails":
         for k in range(int(spec["length"] / 0.8)):
             z = -hl + 0.4 + k * 0.8
-            soup.box(Vector((0, spec["height"] - .04, z)), (spec["width"] - 1.0, .12, .3), tint(COL["timber"], .08, k))
+            soup.box(Vector((0, spec["height"] - .04, z)), (spec["width"] - 1.0, .12, .32), tint(COL["timber"], .08, k))
+            # Bolted iron tie-plates pinning each rail to the heavy timber sleeper
+            for rx in (-0.75, 0.75):
+                soup.box(Vector((rx, spec["height"] + .01, z)), (.34, .05, .36), COL["steel_dark"])
         for x in (-0.75, 0.75):
-            soup.box(Vector((x, spec["height"] + .01, 0)), (.14, .1, spec["length"]), COL["copper"])
+            soup.box(Vector((x, spec["height"] + .02, 0)), (.14, .11, spec["length"]), COL["copper"])
+    elif spec["look"] == "cap":
+        # Heavy bolted iron cheek flanges framing both edges of the miners' breach cap
+        for side in (-1, 1):
+            soup.box(Vector((side * (hw + 0.14), spec["height"] * 0.45, 0)), (0.28, spec["height"] * 0.90, spec["length"]), COL["steel_dark"])
+            soup.box(Vector((side * (hw + 0.18), spec["height"] * 0.85, -hl + 0.55)), (0.34, 0.16, 0.90), COL["iron_rust"])
+    elif spec["look"] == "deck":
+        # Low bolted foundry-iron gutter curbs along the great room deck's outer flanks
+        for side in (-1, 1):
+            soup.box(Vector((side * (hw + 0.22), spec["height"] * 0.42, 0)), (0.44, spec["height"] * 0.84, spec["length"]), COL["steel_dark"])
     return soup
 
 
@@ -130,31 +174,47 @@ def col_mesh(spec):
 
 
 def shell1(spec):
-    """Rubble and fittings beside the piece, never on its top: crust blocks off both sides."""
+    """Chiseled volcanic basalt blocks and bolted industrial retaining ribs beside the piece, never on its top."""
     soup = Soup()
     hw, hl = spec["width"] / 2, spec["length"] / 2
     for k in range(6):
         side = -1 if k % 2 else 1
         z = -hl + spec["length"] * (k + .5) / 6
-        sz = .4 + hash01(k, 7, 51) * .7
-        stone = COL["steel_dark"] if spec["look"] == "cap" and k % 3 == 0 else COL["scoria"]
-        soup.box(Vector((side * (hw + .3 + sz / 2), sz * .4, z)), (sz, sz * .8, sz), tint(stone, .1, k),
-                 yaw=hash01(k, 8, 52) * 60)
+        sz = .52 + hash01(k, 7, 51) * .78
+        if spec["look"] == "cap" and k % 2 == 0:
+            shoring_rib(soup, side * (hw + 0.46), 0.0, z, side, 0.95, COL["steel"], COL["timber"])
+        elif spec["look"] in ("lip", "mouth", "breach") and k in (1, 4):
+            shoring_rib(soup, side * (hw + 0.52), 0.0, z, side, 1.05, COL["steel_dark"], COL["timber"])
+        else:
+            side_c = COL["steel_dark"] if spec["look"] == "cap" else tint(COL["basalt"], .12, k)
+            top_c = COL["steel_hi"] if spec["look"] == "cap" else tint(COL["polish"], .08, k + 17)
+            chisel_block(soup, Vector((side * (hw + .42 + sz * .5), sz * .42, z)), (sz, sz * .85, sz * 1.15),
+                         side_c, top_c, yaw=hash01(k, 8, 52) * 55, roll=side * (hash01(k, 9, 53) - .3) * 14)
     return soup
 
 
 def shell2(spec):
-    """Up close: bolts along a cap's near edge, glass flecks on a lip, nothing on the deck or the bed."""
+    """Up close: bolted iron seam clamps & copper rivets along a cap's lip, faceted obsidian rim shards, rail spikes."""
     soup = Soup()
     hw, hl = spec["width"] / 2, spec["length"] / 2
     if spec["look"] in ("cap", "lip", "mouth"):
-        n = int(spec["width"] / 1.5)
+        n = int(spec["width"] / 1.25)
         for k in range(n):
-            x = -hw + 0.75 + k * 1.5
+            x = -hw + 0.62 + k * 1.25
             c = COL["copper"] if spec["look"] == "cap" else COL["polish"]
-            soup.box(Vector((x, spec["height"] + .03, -hl + .25)), (.12, .06, .12), c)
+            soup.box(Vector((x, spec["height"] + .03, -hl + .24)), (.14, .06, .14), c)
+            if spec["look"] == "cap" and k % 2 == 0:
+                soup.box(Vector((x, spec["height"] + .015, -hl + .55)), (.36, .03, .42), COL["steel_hi"])
+    elif spec["look"] == "rails":
+        for k in range(int(spec["length"] / 0.8)):
+            z = -hl + 0.4 + k * 0.8
+            for rx in (-0.90, -0.60, 0.60, 0.90):
+                soup.box(Vector((rx, spec["height"] + .05, z)), (.07, .06, .07), COL["iron_rust"])
     else:
-        soup.box(Vector((hw + .4, .1, 0)), (.2, .2, .2), COL["scoria"])
+        for side in (-1, 1):
+            for k in range(4):
+                z = -hl + spec["length"] * (k + 0.5) / 4
+                soup.box(Vector((side * (hw + .58), .18, z)), (.28, .22, .34), tint(COL["basalt"], .12, k + side * 3), yaw=k * 28)
     return soup
 
 

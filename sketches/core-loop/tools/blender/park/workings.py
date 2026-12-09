@@ -54,12 +54,15 @@ CLASSES = json.loads((Path(common.SKETCH) / "assets/asset_budgets.json").read_te
 STEEP_NY = 0.7
 FOOT_SINK = 0.3
 
-STEEL = ("5a5853", "4f4c48", "33312e")
-STEEL_DK = ("45423e", "3b3936", "2b2724")
-RUST = ("8a4e36", "7a4430", "52301f")
+STEEL = ("46494c", "3c3f42", "24272a")
+STEEL_DK = ("313437", "282b2e", "1a1d20")
+STEEL_HI = ("727679", "62676b", "45494d")
+RUST = ("8c4e32", "784028", "4d2818")
 COPPER = anchors.COPPER
 TIMBER, TIMBER_DARK = anchors.TIMBER, anchors.TIMBER_DARK
 TIMBER_LT = ("9a7650", "8c6d4c", "5a4230")
+BASALT = ("3d3f42", "323538", "202326")
+BASALT_HI = ("5c5a55", "4e4d49", "363634")
 SANDTOP = anchors.SANDTOP
 VARNISH = anchors.VARNISH
 RED = anchors.RED
@@ -67,8 +70,8 @@ ORE = ("a65f43", "9b513a", "6a3626")
 CHRYSO = ("9db398", "8fa38a", "5f7158")
 BOARD = ("e3d3ad", "d2c5a5", "a39373")
 STENCIL = ("2b2724", "2b2724", "2b2724")
-DARK = ("1c1816", "1a1614", "141110")
-IRON = anchors.IRON
+DARK = ("18191b", "141618", "0e1012")
+IRON = ("2d3033", "24272a", "181a1d")
 
 
 def quad_ring(hx, hz, y, cx=0.0, cz=0.0):
@@ -90,60 +93,93 @@ HOPPER_BREAK = 9.4
 GATE_HALF = 1.4
 
 
-def ore_bin_unit(base, s1, s2, cx, cz, hx, hz, top, ladder=True, rivet_step=1.2):
+def ore_bin_unit(base, s1, s2, cx, cz, hx, hz, top, ladder=True, rivet_step=1.2, compact=False):
     """One bin over the rectangle cx +- hx, cz +- hz, rim top at `top`."""
     r = base.rng
     corners = [(cx + sx * (hx - CRIB), cz + sz * (hz - CRIB)) for sx in (-1, 1) for sz in (-1, 1)]
     t = (CRIB_TOP - 0.4) / CRIB_LAYERS
     for k, (px, pz) in enumerate(corners):
-        base.box((px - CRIB, -FOOT_SINK, pz - CRIB), (px + CRIB, 0.4, pz + CRIB), SANDTOP, skip=("-y",), mottle=.12)
-        for layer in range(CRIB_LAYERS):
-            y0 = 0.4 + layer * t
-            tone = TIMBER if (layer + k) % 3 else TIMBER_DARK
-            for off in (-CRIB + .27, CRIB - .27):
-                if layer % 2 == 0:
-                    base.box((px - CRIB, y0, pz + off - .25), (px + CRIB, y0 + t, pz + off + .25), tone, mottle=.14)
-                else:
-                    base.box((px + off - .25, y0, pz - CRIB), (px + off + .25, y0 + t, pz + CRIB), tone, mottle=.14)
+        # Chamfered volcanic basalt plinth under each crib stack
+        ring_solid(base, quad_ring(CRIB, CRIB, -FOOT_SINK, px, pz), quad_ring(CRIB - 0.08, CRIB - 0.08, 0.42, px, pz), BASALT, mottle=.12)
+        if compact:
+            # Heavy timber pier blocks with banded iron retaining collars for 4-bin rows (stays inside 8k tris with bevel polish)
+            base.box((px - CRIB + .06, 0.42, pz - CRIB + .06), (px + CRIB - .06, CRIB_TOP, pz + CRIB - .06), TIMBER if k % 2 == 0 else TIMBER_DARK, mottle=.14)
+            for by in (1.7, 4.3):
+                base.box((max(cx - hx, px - CRIB), by, max(cz - hz, pz - CRIB)),
+                         (min(cx + hx, px + CRIB), by + 0.22, min(cz + hz, pz + CRIB)), IRON, mottle=.04)
+        else:
+            for layer in range(CRIB_LAYERS):
+                y0 = 0.4 + layer * t
+                tone = TIMBER if (layer + k) % 3 else TIMBER_DARK
+                for off in (-CRIB + .27, CRIB - .27):
+                    if layer % 2 == 0:
+                        base.box((px - CRIB, y0, pz + off - .25), (px + CRIB, y0 + t, pz + off + .25), tone, mottle=.14)
+                    else:
+                        base.box((px + off - .25, y0, pz - CRIB), (px + off + .25, y0 + t, pz + CRIB), tone, mottle=.14)
+            # Banded iron retaining collars locking the timber crib corners (clamped within footprint)
+            for by in (1.4, 3.6, 5.4):
+                base.box((max(cx - hx, px - CRIB - 0.03), by, max(cz - hz, pz - CRIB - 0.03)),
+                         (min(cx + hx, px + CRIB + 0.03), by + 0.16, min(cz + hz, pz + CRIB + 0.03)), IRON, mottle=.04)
     xs = sorted({c[0] for c in corners})
     zs = sorted({c[1] for c in corners})
     for x in xs:
         base.box((x - .3, CRIB_TOP, cz - hz + .1), (x + .3, SILL_TOP, cz + hz - .1), STEEL_DK, mottle=.05)
+        # Angled iron knee-gusset ribs bracing crib posts to steel sill beams
+        if not compact:
+            for sz in (-1, 1):
+                z_in = cz + sz * (hz - 2 * CRIB - 0.05)
+                base.prism_x([(z_in, CRIB_TOP), (z_in - sz * 1.15, CRIB_TOP), (z_in, CRIB_TOP - 1.25)], x - 0.16, x + 0.16, IRON, mottle=.05)
     for z in zs:
         base.box((cx - hx + .1, CRIB_TOP, z - .3), (cx + hx - .1, SILL_TOP, z + .3), STEEL_DK, mottle=.05)
     ux, uz = hx - .15, hz - .15
     ring_solid(base, quad_ring(GATE_HALF, GATE_HALF, SILL_TOP - .2, cx, cz), quad_ring(ux, uz, HOPPER_BREAK, cx, cz), STEEL)
+    # Tapered beveled hopper skirt collar at the slope-to-box break
+    ring_solid(base, quad_ring(ux + 0.08, uz + 0.08, HOPPER_BREAK - 0.18, cx, cz), quad_ring(ux, uz, HOPPER_BREAK + 0.12, cx, cz), STEEL_DK, mottle=.05)
     base.box((cx - ux, HOPPER_BREAK, cz - uz), (cx + ux, top - .45, cz + uz), STEEL, skip=("-y",), mottle=.07)
-    base.box((cx - hx, top - .45, cz - hz), (cx + hx, top, cz + hz), STEEL_DK, mottle=.05)
+    # Chamfered top rim cap flange catching key-light edge highlights
+    ring_solid(base, quad_ring(hx, hz, top - .45, cx, cz), quad_ring(hx - 0.08, hz - 0.08, top, cx, cz), STEEL_HI, mottle=.05)
     for y in (HOPPER_BREAK + .25, (HOPPER_BREAK + top) / 2):
-        base.box((cx - ux - .08, y, cz - uz - .08), (cx + ux + .08, y + .3, cz + uz + .08), RUST, mottle=.06)
+        base.box((cx - ux - .08, y, cz - uz - .08), (cx + ux + .08, y + .32, cz + uz + .08), RUST, mottle=.06)
     for sx in (-1, 1):
         for sz in (-1, 1):
             x, z = cx + sx * ux, cz + sz * uz
-            base.box((x - .14, HOPPER_BREAK, z - .14), (x + .14, top - .45, z + .14), STEEL_DK, mottle=.04)
+            base.box((x - .15, HOPPER_BREAK, z - .15), (x + .15, top - .45, z + .15), STEEL_DK, mottle=.04)
+            # Bolted iron vertical retaining rib along each hopper wall corner (clamped within footprint)
+            if not compact:
+                rx0, rx1 = max(cx - hx, x - .22), min(cx + hx, x + .22)
+                rz0, rz1 = max(cz - hz, z - .22), min(cz + hz, z + .22)
+                base.box((rx0, HOPPER_BREAK + 0.1, rz0), (rx1, HOPPER_BREAK + 0.65, rz1), IRON, mottle=.04)
+                base.box((rx0, top - 1.05, rz0), (rx1, top - .45, rz1), IRON, mottle=.04)
     ring_solid(base, quad_ring(hx - .35, hz - .35, top - .5, cx, cz), quad_ring(1.6, 1.6, top - .12, cx, cz), ORE, mottle=.16)
-    for k in range(3):
-        base.rock((cx + r.uniform(-1.4, 1.4), top - .25, cz + r.uniform(-1.4, 1.4)), (.55, .3, .55), CHRYSO)
+    for k in range(4 if not compact else 3):
+        base.rock((cx + r.uniform(-1.6, 1.6), top - .38, cz + r.uniform(-1.6, 1.6)), (.58, .26, .54), CHRYSO if k % 2 == 0 else BASALT_HI)
     base.box((cx - GATE_HALF, CRIB_TOP - .5, cz - GATE_HALF), (cx + GATE_HALF, SILL_TOP - .2, cz + GATE_HALF), STEEL_DK, mottle=.05)
-    base.box((cx - .5, CRIB_TOP - .4, cz - GATE_HALF - .12), (cx + .5, CRIB_TOP + .1, cz - GATE_HALF), COPPER, skip=("+z",), mottle=.05)
+    # Riveted copper-iron gate collar & counterweight quadrant on -z
+    base.box((cx - .62, CRIB_TOP - .44, cz - GATE_HALF - .14), (cx + .62, CRIB_TOP + .16, cz - GATE_HALF), COPPER, skip=("+z",), mottle=.05)
+    base.box((cx - .70, CRIB_TOP - .50, cz - GATE_HALF - .10), (cx + .70, CRIB_TOP + .22, cz - GATE_HALF), IRON, skip=("+z",), mottle=.04)
     base.rod((cx + .3, CRIB_TOP - .15, cz - GATE_HALF - .1), (cx + .3, CRIB_TOP - 1.5, cz - GATE_HALF - .9), .07, COPPER, sides=6)
     lip = cx + hx - .3
     y_in, y_out = CRIB_TOP - .5, CRIB_TOP - 1.7
     base.prism_z([(cx + GATE_HALF - .2, y_in), (lip, y_out), (lip, y_out - .22), (cx + GATE_HALF - .2, y_in - .22)], cz - .9, cz + .9, STEEL)
-    for z0, z1 in ((cz - 1.05, cz - .9), (cz + .9, cz + 1.05)):
-        base.prism_z([(cx + GATE_HALF - .2, y_in - .22), (lip, y_out - .22), (lip, y_out + .6), (cx + GATE_HALF - .2, y_in + .6)], z0, z1, STEEL_DK)
-    base.box((lip, y_out - .3, cz - 1.05), (cx + hx, y_out + .45, cz + 1.05), RUST, mottle=.05)
+    for z0, z1 in ((cz - 1.08, cz - .9), (cz + .9, cz + 1.08)):
+        base.prism_z([(cx + GATE_HALF - .2, y_in - .22), (lip, y_out - .22), (lip, y_out + .65), (cx + GATE_HALF - .2, y_in + .65)], z0, z1, STEEL_DK)
+    # Riveted ore-chute discharge collar flange + hood lip at +x
+    base.box((lip - 0.14, y_out - .34, cz - 1.14), (cx + hx, y_out + .54, cz + 1.14), RUST, mottle=.05)
+    base.box((lip + 0.04, y_out + .42, cz - 1.12), (cx + hx, y_out + .66, cz + 1.12), STEEL_HI, mottle=.04)
     for side in (-1, 1):
         n = max(2, int(2 * hz / 2.5))
         for k in range(1, n):
             z = cz - uz + 2 * uz * k / n
             x = cx + side * ux
-            s1.box((x - .04 if side > 0 else x - .08, HOPPER_BREAK + .55, z - .06), (x + .08 if side > 0 else x + .04, top - .5, z + .06), STEEL_DK, mottle=.03)
+            s1.box((x - .04 if side > 0 else x - .10, HOPPER_BREAK + .55, z - .08), (x + .10 if side > 0 else x + .04, top - .5, z + .08), STEEL_DK, mottle=.03)
+            # Bolted iron flange cleat at mid-height of each retaining rib
+            if not compact:
+                s1.box((x - .04 if side > 0 else x - .13, (HOPPER_BREAK + top) * 0.5 - .12, z - .16), (x + .13 if side > 0 else x + .04, (HOPPER_BREAK + top) * 0.5 + .18, z + .16), IRON, mottle=.03)
         n = max(2, int(2 * hx / 2.5))
         for k in range(1, n):
             x = cx - ux + 2 * ux * k / n
             z = cz + side * uz
-            s1.box((x - .06, HOPPER_BREAK + .55, z - .04 if side > 0 else z - .08), (x + .06, top - .5, z + .08 if side > 0 else z + .04), STEEL_DK, mottle=.03)
+            s1.box((x - .08, HOPPER_BREAK + .55, z - .04 if side > 0 else z - .10), (x + .08, top - .5, z + .10 if side > 0 else z + .04), STEEL_DK, mottle=.03)
     if ladder:
         lx = cx - hx + .12
         for dz in (-.32, .32):
@@ -158,12 +194,12 @@ def ore_bin_unit(base, s1, s2, cx, cz, hx, hz, top, ladder=True, rivet_step=1.2)
             z = cz - hz + .6
             while z < cz + hz - .5:
                 x = cx + side * out
-                s2.box((x - .05 if side > 0 else x - .06, y - .06, z - .06), (x + .06 if side > 0 else x + .05, y + .06, z + .06), STEEL, skip=("-x",) if side > 0 else ("+x",), mottle=.02)
+                s2.box((x - .05 if side > 0 else x - .06, y - .06, z - .06), (x + .06 if side > 0 else x + .05, y + .06, z + .06), STEEL_HI, skip=("-x",) if side > 0 else ("+x",), mottle=.02)
                 z += rivet_step
     for px, pz in corners:
         f = pz + CRIB if pz < cz else pz - CRIB
         for y in (1.5, 4.3):
-            s2.box((px - .1, y, min(f, f + (.04 if pz < cz else -.04))), (px + .1, y + .2, max(f, f + (.04 if pz < cz else -.04))), IRON,
+            s2.box((px - .12, y, min(f, f + (.05 if pz < cz else -.05))), (px + .12, y + .22, max(f, f + (.05 if pz < cz else -.05))), IRON,
                    skip=("-z",) if pz < cz else ("+z",), mottle=.02)
 
 
@@ -178,7 +214,7 @@ ROW_TOP = 13.2
 def ore_bin_row(base, s1, s2):
     for k in range(4):
         cz = -22.5 + ROW_PITCH * (k + .5)
-        ore_bin_unit(base, s1, s2, 0.0, cz, 4.0, 5.0, ROW_TOP, ladder=(k == 0), rivet_step=3.0)
+        ore_bin_unit(base, s1, s2, 0.0, cz, 4.0, 5.0, ROW_TOP, ladder=(k == 0), rivet_step=4.6, compact=True)
         if k:
             z0, z1 = cz - ROW_PITCH / 2 - .7, cz - ROW_PITCH / 2 + .7
             for x in (-3.4, 3.4):
@@ -189,7 +225,7 @@ def ore_bin_row(base, s1, s2):
     z = -21.75
     while z <= 22.0:
         s2.box((-.68, 13.88, z - .04), (.68, 13.94, z + .04), STEEL, skip=("-y",), mottle=.02)
-        z += 1.5
+        z += 2.0
 
 
 SETS = (-3.6, -1.4, 0.8)
@@ -224,16 +260,29 @@ def timber_portal(base, s1, s2):
             base.box((x0, y0 + .02, SETS[0] - .18 + r.uniform(0, .1)), (x1, y0 + CAP_Y[0] / 13, zl1), TIMBER_DARK if k % 2 else TIMBER, skip=(), mottle=.12)
     for s in (-1, 1):
         x0, x1 = sorted((s * POST_X[0], s * 1.5))
-        base.box((x0, 0.0, HEADWALL_Z), (x1, CAP_Y[0], 4.0), RED, mottle=.18)
-    base.box((-1.5, CAP_Y[0], HEADWALL_Z), (1.5, 6.0, 4.0), VARNISH, mottle=.15)
-    for k, y in enumerate((1.4, 3.0, 4.4)):
+        base.box((x0, 0.0, HEADWALL_Z), (x1, CAP_Y[0], 4.0), BASALT, mottle=.16)
+    base.box((-1.5, CAP_Y[0], HEADWALL_Z), (1.5, 6.0, 4.0), BASALT_HI, mottle=.15)
+    # Chiseled stepped volcanic basalt lintel courses & rock cheek blocks framing the portal throat
+    for k, y in enumerate((1.1, 2.7, 4.2)):
         for s in (-1, 1):
-            base.box((s * 1.5 - (.5 if s > 0 else 0), y, HEADWALL_Z - .25), (s * 1.5 + (0 if s > 0 else .5), y + .55, HEADWALL_Z), SANDTOP, skip=("+z",), mottle=.16)
+            pts = [(s * 1.5, y), (s * 1.02, y + 0.06), (s * 1.06, y + .56), (s * 1.46, y + .52)]
+            if s < 0:
+                pts.reverse()
+            base.prism_z(pts, HEADWALL_Z - .26, HEADWALL_Z, BASALT_HI if k % 2 == 0 else BASALT, mottle=.14)
+    # Forged-iron diagonal knee-braces and bolted post collar bands on every timber set
+    for z in SETS:
+        for s in (-1, 1):
+            ix = s * POST_X[0]
+            base.prism_z([(ix, CAP_Y[0]), (ix - s * 0.42, CAP_Y[0]), (ix, CAP_Y[0] - 0.52)], z - 0.12, z + 0.12, IRON, mottle=.04)
+            x0, x1 = sorted((s * POST_X[0] - 0.02, s * POST_X[1] + 0.02))
+            base.box((x0, 2.6, z - .20), (x1, 2.74, z + .20), IRON, mottle=.04)
     base.box((-POST_X[0], 0.0, 2.4), (POST_X[0], CAP_Y[0], 2.45), DARK, mottle=.02)
     for s in (-1, 1):
         base.box((s * POST_X[0] - (.01 if s > 0 else 0), 0.0, HEADWALL_Z), (s * POST_X[0] + (0 if s > 0 else .01), CAP_Y[0], 2.4), DARK, skip=("-z", "+z"), mottle=.02)
     base.box((-POST_X[0], CAP_Y[0] - .01, HEADWALL_Z), (POST_X[0], CAP_Y[0], 2.4), DARK, skip=("-z", "+z"), mottle=.02)
     zf = SETS[0] - .21
+    # Riveted iron brow drip-shield & flange plate framing the stencilled portal board
+    base.box((-1.46, CAP_Y[1] - .04, zf - .12), (1.46, CAP_Y[1] + .02, zf + .02), IRON, mottle=.04)
     base.box((-.75, CAP_Y[0] + .03, zf - .06), (.75, CAP_Y[1] - .03, zf), BOARD, skip=("+z",), mottle=.04)
     ys = (CAP_Y[0] + .08, (CAP_Y[0] + CAP_Y[1]) / 2, CAP_Y[1] - .08)
     for cxd, segs in ((-.22, "abcdef"), (.22, "abcdg")):

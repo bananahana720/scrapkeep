@@ -25,7 +25,7 @@ const LINES := "res://assets/park/park_sinkhole/lines.json"
 const WAYMARKS := ["drop_in", "tube_mouth", "great_room", "landmark"]
 const POCKETS := {"online": "great_room_camp", "risk": "east_chamber_bounty", "reward": "west_chamber_cache", "hidden": "sealed_crosscut"}
 const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon"]
-const RECIPE_LEFT := ["great_room", "east_chamber", "west_chamber", "crosscut_drift", "west_cenote", "sinkhole_walls", "caisson_bowl"]
+const RECIPE_LEFT := ["great_room", "east_chamber", "west_chamber", "crosscut_drift", "west_cenote", "sinkhole_walls", "caisson_bowl", "rim_south", "rim_east", "rim_west"]
 
 var t := T.new("park_park_sinkhole_test")
 
@@ -79,6 +79,12 @@ func _run() -> void:
 			r["recipe"] = ""
 			break
 	t.check("plant: an anchor field with no recipe fails", not pins(p5, graph, lines).is_empty())
+	var p6: Dictionary = park.duplicate(true)
+	for r in p6["park_rows"]:
+		if r["id"] == "rim_south":
+			r["recipe"] = "greybox:drop"
+			break
+	t.check("plant: a greybox drop row fails", not pins(p6, graph, lines).is_empty())
 	var g2: Dictionary = graph.duplicate(true)
 	g2["beacon_ok"] = false
 	t.check("plant: an unqualified beacon fails", not pins(park, g2, lines).is_empty())
@@ -181,10 +187,14 @@ static func pins(park: Dictionary, graph: Dictionary, lines: Dictionary) -> Arra
 	# R10: every row but the ground carries a recipe, so it places at runtime; the rows left on "" are the
 	# stage page's list (site markers with no stamp and no height, and kickers whose _ramp row's stamp is the lip).
 	for r in park["park_rows"]:
+		if String(r.get("recipe", "")).begins_with("greybox:"):
+			out.append("row %s keeps greybox recipe %s" % [r["id"], r["recipe"]])
 		if r["element"] == "ground" or r["id"] in RECIPE_LEFT or r["element"] == "kicker":
 			continue
 		if String(r["recipe"]) == "":
 			out.append("row %s (%s) has no recipe" % [r["id"], r["element"]])
+	if (park.get("wear_rows", []) as Array).size() < 6:
+		out.append("%d wear rows, want at least 6" % (park.get("wear_rows", []) as Array).size())
 	return out
 
 
