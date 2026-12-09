@@ -9,7 +9,7 @@ const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 
 
 const FONT := UiTokens.HEADING
-const ROW := 48.0
+const ROW := 62.0
 const RISE := float(UiTokens.GAP_M)
 const SLAM := 0.09
 const SWELL := 1.22
@@ -17,7 +17,8 @@ const FADE := 0.25
 const OUTLINE := 6
 const WIDTH := 480.0
 const PLATE_PAD_X := 18.0
-const PLATE_PAD_Y := 9.0
+const PLATE_PAD_Y := 5.0
+const BOTTOM_INSET := 6.0
 const ACCENT_W := 4.0
 
 const MAKER_QUIPS := {
@@ -74,8 +75,8 @@ func show_line(words: String, tint: Color, row: int, life: float) -> void:
 
 func layout(size_now: Vector2, rows: int) -> void:
 	var bottom := ScreenRegions.rect("bottom", size_now)
-	size = Vector2(WIDTH, ROW * rows + RISE)
-	position = Vector2(float(UiTokens.GAP_L), bottom.position.y - size.y - float(UiTokens.GAP_XS))
+	size = Vector2(WIDTH, ROW * rows + RISE + PLATE_PAD_Y * 2.0 + BOTTOM_INSET)
+	position = Vector2(float(UiTokens.GAP_L), bottom.position.y - size.y - float(UiTokens.GAP_S))
 
 
 func clear() -> void:
@@ -144,7 +145,7 @@ func _draw() -> void:
 		var alpha := 1.0 - leave
 		var scale_now := 1.0 if UiTokens.reduced_motion or age >= SLAM else lerpf(SWELL, 1.0, age / SLAM)
 		var lift := 0.0 if UiTokens.reduced_motion else RISE * t
-		var base := size.y - ROW * int(line[2]) - lift - font.get_descent(FONT)
+		var base := size.y - PLATE_PAD_Y - BOTTOM_INSET - ROW * int(line[2]) - lift - font.get_descent(FONT)
 		var px := int(round(FONT * scale_now))
 		var words := String(line[0])
 		var text_size := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px)

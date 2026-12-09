@@ -108,7 +108,7 @@ const CORE_WORDS := ["", "Gates may offer rares", "Gates offer rares, relics", "
 const ACH_LAYER := 8
 const ACH_TOTAL := 3.0
 const ACH_TOP := 14.0
-const ACH_FONT := UiTokens.LABEL
+const ACH_FONT := UiTokens.BODY
 const ACH_DETAIL_FONT := UiTokens.CAPTION
 const RECORD_MARK := {"shape": "wave", "tint": Palette.AMBER, "word": ""}
 const TAKE_ICON := "radio_take"
@@ -118,7 +118,7 @@ const TAKE_MARKS := {"b-side": {"id": TAKE_ICON, "tint": Palette.SLATE, "word": 
 const ACHIEVEMENT_MARK := {"shape": "star", "tint": Palette.AMBER, "word": ""}
 const LORE_TOTAL := 3.0
 const LORE_TOP := 66.0
-const CORNER_GAP := float(UiTokens.GAP_XS)
+const CORNER_GAP := float(UiTokens.GAP_S)
 const CORNER_SLIDE := 480.0
 const OBJECTIVE_WORDS := Objectives.MAX_WORDS
 const TOAST_ICON := 26.0
@@ -240,7 +240,7 @@ class ConsumableSlot:
 	const ICON_SIZE := 28.0
 	const NEXT_ICON := 20.0
 	const PIP_RADIUS := 3.0
-	const PIP_GAP := 11.0
+	const PIP_GAP := float(UiTokens.GAP_M)
 	const PIP_Y := 47.0
 	const STRIPE_H := 3.5
 	const CAP_H := 18.0
@@ -621,10 +621,14 @@ func _build_ach_toast() -> void:
 	_ach_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ach_panel.visible = false
 	var plate := UiTokens.nine_patch(UiTokens.Hand.KEEPER)
+	plate.texture_margin_left = 18.0
+	plate.texture_margin_right = 18.0
+	plate.texture_margin_top = 6.0
+	plate.texture_margin_bottom = 6.0
 	plate.content_margin_left = UiTokens.GAP_XXL
 	plate.content_margin_right = UiTokens.GAP_XXL
-	plate.content_margin_top = UiTokens.GAP_L
-	plate.content_margin_bottom = UiTokens.GAP_L
+	plate.content_margin_top = UiTokens.GAP_S
+	plate.content_margin_bottom = UiTokens.GAP_S
 	_ach_panel.add_theme_stylebox_override("panel", plate)
 	layer_node.add_child(_ach_panel)
 	var row := HBoxContainer.new()
@@ -644,7 +648,7 @@ func _build_ach_toast() -> void:
 	row.add_child(word)
 	_ach_word = word
 	var words := VBoxContainer.new()
-	words.add_theme_constant_override("separation", -3)
+	words.add_theme_constant_override("separation", -4)
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(words)
@@ -664,10 +668,14 @@ func _build_lore_pulse() -> void:
 	_lore_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lore_panel.visible = false
 	var plate := UiTokens.nine_patch(UiTokens.Hand.KEEPER)
-	plate.content_margin_left = UiTokens.GAP_XXL
-	plate.content_margin_right = UiTokens.GAP_XXL
-	plate.content_margin_top = UiTokens.GAP_L
-	plate.content_margin_bottom = UiTokens.GAP_L
+	plate.texture_margin_left = 18.0
+	plate.texture_margin_right = 18.0
+	plate.texture_margin_top = 8.0
+	plate.texture_margin_bottom = 8.0
+	plate.content_margin_left = UiTokens.GAP_XL
+	plate.content_margin_right = UiTokens.GAP_XL
+	plate.content_margin_top = UiTokens.GAP_M
+	plate.content_margin_bottom = UiTokens.GAP_M
 	_lore_panel.add_theme_stylebox_override("panel", plate)
 	layer_node.add_child(_lore_panel)
 	var row := HBoxContainer.new()

@@ -12,6 +12,7 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const HeftDial := preload("res://src/ui/heft_dial.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
+const Keycap := preload("res://src/ui/keycap.gd")
 const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 const ShopTile := preload("res://src/ui/shop_tile.gd")
 const CompanionPanel := preload("res://src/ui/companion_panel.gd")
@@ -128,6 +129,12 @@ func _init() -> void:
 	_detail.resized.connect(queue_redraw)
 	_box.add_child(_detail)
 	_leave = ChoiceButton.new("leave", "key_esc", "Leave")
+	var leave_left := ChoiceButton.PAD + Keycap.size_of("key_esc", ChoiceButton.KEY_H).x + ChoiceButton.PAD
+	for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+		_leave.add_theme_stylebox_override(state, _leave_plate(state, leave_left))
+	_leave.add_theme_color_override("font_color", Palette.LEDGER_CREAM)
+	_leave.add_theme_color_override("font_hover_color", UiTokens.TEXT)
+	_leave.add_theme_color_override("font_focus_color", UiTokens.TEXT)
 	_leave.size_flags_horizontal = Control.SIZE_SHRINK_END
 	_leave.pressed.connect(func(): leave_wanted.emit())
 	_leave.mouse_entered.connect(func(): _leave.grab_focus())
@@ -244,7 +251,7 @@ func refresh() -> void:
 	size = Vector2(WIDTH, _box.get_combined_minimum_size().y + PAD * 2.0)
 	if is_inside_tree():
 		var screen := get_viewport_rect().size
-		var bottom_limit := ScreenRegions.rect("bottom", screen).position.y - float(UiTokens.GAP_M)
+		var bottom_limit := ScreenRegions.rect("bottom", screen).position.y - float(UiTokens.GAP_XXL)
 		if position.y + size.y > bottom_limit:
 			position.y = maxf(float(UiTokens.GAP_XL), bottom_limit - size.y)
 	queue_redraw()
@@ -615,6 +622,27 @@ static func _face_plate(state: String, serial: int) -> StyleBox:
 	box.content_margin_bottom = 14.0
 	if state in ["hover", "focus"]:
 		box.border_color = Palette.SAND
+	if state == "focus":
+		box.border_width = 3.0
+		box.bg_color = Color(box.bg_color, 0.0)
+		box.rivets = false
+		box.halftone = false
+	return box
+
+
+static func _leave_plate(state: String, left: float) -> StyleBox:
+	var box = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, 67)
+	box.content_margin_left = left
+	box.content_margin_right = ChoiceButton.PAD * 1.5
+	box.content_margin_top = float(UiTokens.GAP_S)
+	box.content_margin_bottom = float(UiTokens.GAP_S)
+	if state in ["hover", "focus"]:
+		box.border_color = Palette.SAND
+	elif state == "pressed":
+		box.border_color = Palette.AMBER
+		box.border_width = 3.0
+	elif state == "disabled":
+		box.border_color = UiTokens.disabled(Palette.COPPER)
 	if state == "focus":
 		box.border_width = 3.0
 		box.bg_color = Color(box.bg_color, 0.0)
