@@ -38,7 +38,7 @@ func drawn_words() -> PackedStringArray:
 
 
 func _process(delta: float) -> void:
-	if is_visible_in_tree():
+	if is_visible_in_tree() and not UiTokens.reduced_motion:
 		clock += delta
 		queue_redraw()
 

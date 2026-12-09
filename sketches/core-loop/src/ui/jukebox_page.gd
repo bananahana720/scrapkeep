@@ -7,6 +7,7 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
 
 
 const SHELF_COLORS := [Palette.AMBER, Palette.COPPER, Palette.SANDSTONE, Palette.LEDGER]
@@ -52,11 +53,15 @@ func _init() -> void:
 	deck.custom_minimum_size = Vector2(DECK, DECK)
 	deck.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	body.add_child(deck)
+	var crate_frame := PanelContainer.new()
+	crate_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	PageShell.dress_hand_panel(crate_frame, UiTokens.Hand.KEEPER, UiTokens.GAP_M, UiTokens.GAP_M)
+	body.add_child(crate_frame)
 	var crate := ScrollContainer.new()
 	crate.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	crate.follow_focus = true
 	crate.custom_minimum_size = Vector2(0.0, CRATE_H)
-	body.add_child(crate)
+	crate_frame.add_child(crate)
 	_shelves = HBoxContainer.new()
 	_shelves.add_theme_constant_override("separation", 12)
 	_shelves.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -256,15 +261,12 @@ class Sleeve extends Button:
 		found = is_found
 		playing = is_playing
 		text = String(row["name"]) if found else "???"
-		var edge: Color = Palette.ARC if playing else (Palette.BRASS if found and row["rare"] else (Color(tint, 0.7) if found else Color(Palette.SLATE, 0.6)))
+		var hand := UiTokens.Hand.FLEET if found and row["rare"] else UiTokens.Hand.KEEPER
 		for state in ["normal", "hover", "pressed", "disabled"]:
-			var box := ChoiceButton.plate(edge.lightened(0.25) if state == "hover" else edge, 3 if playing else 2, 50.0)
-			box.content_margin_left = 50.0
-			box.content_margin_top = 4.0
-			box.content_margin_bottom = 4.0
-			add_theme_stylebox_override(state, box)
-		add_theme_stylebox_override("focus", ChoiceButton.plate(Palette.ARC if playing else UiTokens.TEXT, 4, 50.0, false))
-		var words: Color = Palette.SAND if found else UiTokens.quiet()
+			var use_state: String = "active" if (playing and state == "normal") else ("disabled" if not found and state == "normal" else state)
+			add_theme_stylebox_override(state, PageShell.button_nine_patch(hand, use_state, 50.0, UiTokens.GAP_M, UiTokens.GAP_XS, UiTokens.GAP_XS))
+		add_theme_stylebox_override("focus", UiTokens.focus_ring(50.0))
+		var words: Color = Palette.AMBER if playing else (Palette.SAND if found else UiTokens.quiet())
 		for key in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 			add_theme_color_override(key, UiTokens.TEXT if key != "font_color" and found else words)
 		queue_redraw()
@@ -288,6 +290,7 @@ class Turntable extends Control:
 	var turn := 0.0
 	var arm := 0.0
 	var stamp_left := 0.0
+	var _plinth_box: StyleBoxTexture
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -313,19 +316,22 @@ class Turntable extends Control:
 			if changed:
 				queue_redraw()
 			return
+		var prev_arm := arm
+		var prev_turn := turn
+		var prev_stamp := stamp_left
 		arm = move_toward(arm, 1.0 if playing() else 0.0, delta * 3.0)
 		if playing() and arm >= 1.0:
 			turn = fmod(turn + delta * TAU * RPM / 60.0, TAU)
 		stamp_left = maxf(0.0, stamp_left - delta)
-		queue_redraw()
+		if not is_equal_approx(arm, prev_arm) or not is_equal_approx(turn, prev_turn) or not is_equal_approx(stamp_left, prev_stamp):
+			queue_redraw()
 
 	func _draw() -> void:
 		var s := size
 		var plinth := Rect2(Vector2.ZERO, s)
-		draw_rect(plinth, Color(Palette.CHARCOAL, 0.95))
-		draw_rect(plinth, Palette.COPPER, false, 3.0)
-		for corner in [Vector2(12, 12), Vector2(s.x - 12, 12), Vector2(12, s.y - 12), Vector2(s.x - 12, s.y - 12)]:
-			draw_circle(corner, 4.0, Palette.COPPER.darkened(0.3))
+		if _plinth_box == null:
+			_plinth_box = PageShell.hand_nine_patch(UiTokens.Hand.KEEPER, UiTokens.GAP_M, UiTokens.GAP_M)
+		draw_style_box(_plinth_box, plinth)
 		var c := Vector2(s.x * 0.44, s.y * 0.54)
 		var r := minf(s.x, s.y) * 0.38
 		draw_circle(c, r + 8.0, Palette.CABLE)

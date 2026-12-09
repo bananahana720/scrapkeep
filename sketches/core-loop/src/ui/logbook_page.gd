@@ -4,7 +4,6 @@ const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
-const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
@@ -87,10 +86,7 @@ func _init() -> void:
 	header.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	header.custom_minimum_size = Vector2(WIDTH, 0.0)
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var head_plate = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, SERIAL)
-	head_plate.tape = 0.5
-	head_plate.set_content_margin_all(UiTokens.GAP_M)
-	header.add_theme_stylebox_override("panel", head_plate)
+	PageShell.dress_hand_panel(header, UiTokens.Hand.KEEPER, UiTokens.GAP_L, UiTokens.GAP_M)
 	add_child(header)
 
 	var hcol := VBoxContainer.new()
@@ -125,9 +121,7 @@ func _init() -> void:
 	list_plate.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	list_plate.custom_minimum_size = Vector2(440.0, 0.0)
 	list_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var lp = ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, SERIAL + 1)
-	lp.set_content_margin_all(UiTokens.GAP_S)
-	list_plate.add_theme_stylebox_override("panel", lp)
+	PageShell.dress_hand_panel(list_plate, UiTokens.Hand.KEEPER, UiTokens.GAP_M, UiTokens.GAP_M)
 	split.add_child(list_plate)
 
 	_scroll = ScrollContainer.new()
@@ -160,7 +154,7 @@ func _init() -> void:
 	detail = Label.new()
 	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	detail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	detail.custom_minimum_size = Vector2(490.0, 0.0)
+	detail.custom_minimum_size = Vector2(460.0, 0.0)
 	detail.add_theme_font_override("font", UiFonts.bold())
 	detail.add_theme_font_size_override("font_size", UiTokens.BODY)
 	detail.add_theme_color_override("font_color", Palette.SAND)
@@ -622,9 +616,7 @@ func _chapter_chase(ch: Dictionary) -> String:
 
 
 func _apply_detail_hand(hand: int) -> void:
-	var plate = ScrapFrame.hand_plate(hand, SERIAL + 2)
-	plate.set_content_margin_all(UiTokens.GAP_L)
-	_detail_panel.add_theme_stylebox_override("panel", plate)
+	PageShell.dress_hand_panel(_detail_panel, hand, UiTokens.GAP_XL, UiTokens.GAP_L)
 	if detail != null:
 		detail.add_theme_font_override("font", UiFonts.face(hand))
 		detail.add_theme_color_override("font_color", UiTokens.HANDS[hand].ink)
@@ -658,7 +650,8 @@ func _row_button(id: String) -> Button:
 	button.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	button.add_theme_font_override("font", UiFonts.bold())
 	button.add_theme_font_size_override("font_size", UiTokens.BODY)
-	PageShell.dress_hand_button(button, UiTokens.Hand.KEEPER, id.hash(), UiTokens.LINE, UiTokens.GAP_XS, 1.5)
+	PageShell.dress_hand_button(button, UiTokens.Hand.KEEPER, id.hash(), UiTokens.LINE, UiTokens.GAP_S, 1.5)
+	PageShell.focus_ring_overlay(button, Palette.AMBER, 2)
 	button.focus_entered.connect(func():
 		if not _suppress_focus_audio:
 			_play_ui("menu_move"))

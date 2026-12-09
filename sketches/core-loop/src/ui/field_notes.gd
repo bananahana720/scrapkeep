@@ -10,7 +10,7 @@ const Bindings := preload("res://src/core/bindings.gd")
 const ControlsDiagram := preload("res://src/ui/controls_diagram.gd")
 const ThreatSheet := preload("res://src/ui/threat_sheet.gd")
 const GrowthSheet := preload("res://src/ui/growth_sheet.gd")
-const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
@@ -122,9 +122,7 @@ func setup(game_ref) -> void:
 	_notes.offset_right = -40.0
 	_notes.offset_bottom = -24.0
 	_notes.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var backing := ScrapFrame.plate(Color(Palette.SAND, 0.3), 5, Color(0.07, 0.08, 0.11, 0.94), 2.0, 0.62)
-	backing.set_content_margin_all(22.0)
-	_notes.add_theme_stylebox_override("panel", backing)
+	PageShell.dress_hand_panel(_notes, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_L)
 	add_child(_notes)
 
 	var box := VBoxContainer.new()
@@ -353,13 +351,8 @@ func _render_notes() -> int:
 func _card(entry: Dictionary, style: Dictionary) -> Control:
 	var card := PanelContainer.new()
 	card.custom_minimum_size = Vector2(420.0, 96.0)
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(0.10, 0.11, 0.14, 0.96)
-	box.border_color = style["color"] if entry["known"] else Color(style["color"], 0.35)
-	box.set_border_width_all(2)
-	box.set_corner_radius_all(UiTokens.RADIUS)
-	box.set_content_margin_all(12.0)
-	card.add_theme_stylebox_override("panel", box)
+	PageShell.dress_hand_panel(card, UiTokens.Hand.KEEPER, UiTokens.GAP_M, UiTokens.GAP_M,
+		Color(1.15, 1.12, 1.04, 1.0) if entry["known"] else Color(0.85, 0.85, 0.88, 0.92))
 	var text := Label.new()
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.add_theme_font_size_override("font_size", UiTokens.CAPTION)

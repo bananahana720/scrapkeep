@@ -7,8 +7,8 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const Radio := preload("res://src/core/radio.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
-const RadioDial := preload("res://src/ui/radio_dial.gd")
 const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
 
 
 const CRATE := Vector2(470.0, 380.0)
@@ -55,11 +55,13 @@ func _init() -> void:
 	body.add_theme_constant_override("separation", 24)
 	body.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(body)
-	_crate = _column(body)
-	_count = _crate.get_parent().get_parent().get_child(0)
-	_tape = _column(body)
-	var tape_col := _tape.get_parent().get_parent()
-	_tape_name = tape_col.get_child(0)
+	var crate_col := _column(body)
+	_crate = crate_col["list"]
+	_count = crate_col["head"]
+	var tape_col_info := _column(body)
+	_tape = tape_col_info["list"]
+	var tape_col: VBoxContainer = tape_col_info["column"]
+	_tape_name = tape_col_info["head"]
 	var tape_head := HBoxContainer.new()
 	tape_head.add_theme_constant_override("separation", UiTokens.GAP_S)
 	tape_head.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -136,12 +138,17 @@ func _play_ui(cue: String) -> void:
 	target.play(cue, 0.0, pitch, "UI", cue, 0 if cue == "menu_move" else 1)
 
 
-func _column(parent: Control) -> VBoxContainer:
+func _column(parent: Control) -> Dictionary:
+	var frame := PanelContainer.new()
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	PageShell.dress_hand_panel(frame, UiTokens.Hand.KEEPER, UiTokens.GAP_M, UiTokens.GAP_M)
+	parent.add_child(frame)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 8)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	parent.add_child(column)
-	column.add_child(UiDraw.label(UiTokens.BODY, UiTokens.TEXT))
+	frame.add_child(column)
+	var head := UiDraw.label(UiTokens.BODY, UiTokens.TEXT)
+	column.add_child(head)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
@@ -151,7 +158,7 @@ func _column(parent: Control) -> VBoxContainer:
 	list.add_theme_constant_override("separation", 4)
 	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scroll.add_child(list)
-	return list
+	return {"column": column, "head": head, "list": list}
 
 
 static func reading(profile, radio) -> Dictionary:
@@ -327,7 +334,6 @@ class TrackRow extends Button:
 		playing = is_playing
 		var t := RadioTakes.track(id)
 		var station := String(t.get("station", ""))
-		var color := RadioDial.tint(String(RadioTakes.station(station).get("color", "SLATE")))
 		focus_mode = Control.FOCUS_ALL
 		mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 		custom_minimum_size = ROW
@@ -336,14 +342,12 @@ class TrackRow extends Button:
 		text = "%s   %s" % [Radio.call_sign(station) if station != "" else "----", t.get("name", id)]
 		add_theme_font_override("font", UiFonts.bold())
 		add_theme_font_size_override("font_size", UiTokens.BODY)
-		var edge: Color = Palette.ARC if playing else (Palette.BRASS if t.get("tier", "") == "legend" else Color(color, 0.7))
+		var hand := UiTokens.Hand.FLEET if t.get("tier", "") == "legend" else UiTokens.Hand.KEEPER
 		for state in ["normal", "hover", "pressed", "disabled"]:
-			var box := ChoiceButton.plate(edge.lightened(0.25) if state == "hover" else edge, 3 if playing else 2, 14.0)
-			box.content_margin_top = 4.0
-			box.content_margin_bottom = 4.0
-			add_theme_stylebox_override(state, box)
-		add_theme_stylebox_override("focus", ChoiceButton.plate(Palette.ARC if playing else UiTokens.TEXT, 4, 14.0, false))
-		var words: Color = Palette.ARC if playing else (UiTokens.quiet() if taped else Palette.SAND)
+			var use_state: String = "active" if (playing and state == "normal") else state
+			add_theme_stylebox_override(state, PageShell.button_nine_patch(hand, use_state, UiTokens.GAP_M, UiTokens.GAP_M, UiTokens.GAP_XS, UiTokens.GAP_XS))
+		add_theme_stylebox_override("focus", UiTokens.focus_ring(UiTokens.GAP_M))
+		var words: Color = Palette.AMBER if playing else (UiTokens.quiet() if taped else Palette.SAND)
 		add_theme_color_override("font_color", words)
 		for key in ["font_hover_color", "font_pressed_color", "font_focus_color"]:
 			add_theme_color_override(key, UiTokens.TEXT)

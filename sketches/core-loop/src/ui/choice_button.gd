@@ -4,6 +4,7 @@ const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
 
 
 const KEY_H := 26.0
@@ -13,7 +14,9 @@ var key := ""
 var action := ""
 var waiting := false
 var alert := false
+var hand: int = UiTokens.Hand.KEEPER
 var _dots := 0.0
+var _backing: PageShell.PlateBacking
 
 
 func _init(action_id := "", key_id := "", words := "") -> void:
@@ -27,6 +30,7 @@ func _init(action_id := "", key_id := "", words := "") -> void:
 	add_theme_color_override("font_pressed_color", Palette.AMBER)
 	set_asking(false)
 	add_theme_color_override("font_disabled_color", UiTokens.disabled(UiTokens.TEXT))
+	_backing = PageShell.attach_plate_backing(self, hand)
 	_plates()
 	custom_minimum_size = Vector2(0.0, UiTokens.TARGET)
 	_name_for_readers()
@@ -35,6 +39,30 @@ func _init(action_id := "", key_id := "", words := "") -> void:
 # Godot enables _process automatically when defined; keep it off unless waiting.
 func _ready() -> void:
 	set_process(waiting)
+
+
+func set_hand(which: int) -> void:
+	hand = which
+	if _backing != null:
+		_backing.hand = which
+		_backing.sync()
+	_plates()
+	queue_redraw()
+
+
+func set_primary_chrome(on: bool) -> void:
+	if _backing != null:
+		_backing.primary_chrome = on
+		_backing.sync()
+
+
+func plate_rect() -> Rect2:
+	return Rect2(Vector2.ZERO, size)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_DRAW and _backing != null:
+		_backing.sync()
 
 
 func _name_for_readers() -> void:
@@ -63,6 +91,8 @@ func set_waiting(on: bool) -> void:
 		alert = false
 	set_process(on)
 	_plates()
+	if _backing != null:
+		_backing.sync()
 	queue_redraw()
 
 
@@ -79,6 +109,8 @@ func set_alert(on: bool) -> void:
 	if not on:
 		set_asking(false)
 	_plates()
+	if _backing != null:
+		_backing.sync()
 	queue_redraw()
 
 
@@ -100,31 +132,43 @@ func _edge() -> Color:
 	return UiTokens.LINE
 
 
+func key_pad() -> float:
+	return float(UiTokens.GAP_XXL) if hand == UiTokens.Hand.ROGUE else PAD
+
+
 func _plates() -> void:
-	var left := PAD * 1.5 if key == "" else PAD + Keycap.size_of(key, KEY_H).x + PAD
-	add_theme_stylebox_override("normal", plate(_edge(), 2 if _edge() == UiTokens.LINE else UiTokens.FOCUS_EDGE, left))
-	add_theme_stylebox_override("hover", plate(Palette.SAND if _edge() == UiTokens.LINE else _edge(), 2 if _edge() == UiTokens.LINE else UiTokens.FOCUS_EDGE, left))
-	add_theme_stylebox_override("pressed", plate(Palette.AMBER, 3, left))
+	var kp := key_pad()
+	var right := float(UiTokens.GAP_XXL) if hand == UiTokens.Hand.ROGUE else PAD * 1.5
+	var left := maxf(kp * 1.5, right) if key == "" else kp + Keycap.size_of(key, KEY_H).x + PAD
+	add_theme_stylebox_override("normal", _transparent_plate(_edge(), left, right))
+	add_theme_stylebox_override("hover", _transparent_plate(Palette.SAND if _edge() == UiTokens.LINE else _edge(), left, right))
+	add_theme_stylebox_override("pressed", _transparent_plate(Palette.AMBER, left, right))
 	add_theme_stylebox_override("focus", UiTokens.focus_ring(left))
-	add_theme_stylebox_override("disabled", plate(UiTokens.disabled(UiTokens.LINE), 2, left))
+	add_theme_stylebox_override("disabled", _transparent_plate(UiTokens.disabled(UiTokens.LINE), left, right))
 
 
-static func plate(edge: Color, width: int, left: float, fill := true) -> StyleBoxFlat:
+static func _transparent_plate(edge: Color, left: float, right := PAD * 1.5) -> StyleBoxFlat:
+	var box := plate(edge, 0, left, false, right)
+	box.border_color = Color.TRANSPARENT
+	return box
+
+
+static func plate(edge: Color, width: int, left: float, fill := true, right := PAD * 1.5) -> StyleBoxFlat:
 	var box := UiTokens.plate(edge, width, fill)
 	box.content_margin_left = left
-	box.content_margin_right = PAD * 1.5
+	box.content_margin_right = right
 	return box
 
 
 func _draw() -> void:
-	var tint := Palette.SAND if not disabled else Color(Palette.SAND, 0.4)
+	var tint := Palette.SAND if not disabled else Color(Palette.SAND, 0.45)
 	if is_hovered() and not disabled:
 		tint = UiTokens.TEXT
 	if waiting:
 		_draw_dots()
 		return
 	if key != "":
-		Keycap.draw(self, Vector2(PAD + Keycap.size_of(key, KEY_H).x * 0.5, size.y * 0.5), key, tint, KEY_H)
+		Keycap.draw(self, Vector2(key_pad() + Keycap.size_of(key, KEY_H).x * 0.5, size.y * 0.5), key, tint, KEY_H)
 
 
 func _draw_dots() -> void:

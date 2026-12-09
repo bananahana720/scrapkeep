@@ -13,6 +13,7 @@ const Keycap := preload("res://src/ui/keycap.gd")
 const BuildRead := preload("res://src/ui/build_read.gd")
 const SettingRow := preload("res://src/ui/setting_row.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
 
 
 const LAYER := 6
@@ -43,6 +44,7 @@ var store
 
 var _root: Control
 var _content: VBoxContainer
+var _menu_frame: PanelContainer
 var _note: Label
 var _page
 var _in_settings := false
@@ -101,14 +103,26 @@ func setup(game_ref) -> void:
 	_note.add_theme_color_override("font_color", Palette.SAND)
 	_note.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_content.add_child(_note)
+	_menu_frame = PanelContainer.new()
+	_menu_frame.name = "PauseDeckPlate"
+	_menu_frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_menu_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	PageShell.dress_hand_panel(_menu_frame, UiTokens.Hand.ROGUE, UiTokens.GAP_XXL, UiTokens.GAP_XL)
+	_content.add_child(_menu_frame)
+	var rows_box := VBoxContainer.new()
+	rows_box.alignment = BoxContainer.ALIGNMENT_CENTER
+	rows_box.add_theme_constant_override("separation", UiTokens.GAP_M)
+	rows_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_menu_frame.add_child(rows_box)
 	for spec in ROWS:
 		var row_key := _key_for_row(spec)
 		var row: ChoiceButton = SettingRow.new(spec["id"], row_key, spec["words"]) if spec["id"] in VALUE_ROWS \
 			else ChoiceButton.new(spec["id"], row_key, spec["words"])
+		row.set_hand(UiTokens.Hand.ROGUE)
 		row.custom_minimum_size.x = WIDTH
 		row.pressed.connect(press.bind(spec["id"]))
 		row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		_content.add_child(row)
+		rows_box.add_child(row)
 		_rows[spec["id"]] = row
 		_order.append(spec["id"])
 	_quit_ring = Control.new()
@@ -349,6 +363,8 @@ func step_arm(delta: float) -> void:
 
 func _enter_settings() -> void:
 	_in_settings = true
+	if _menu_frame != null:
+		_menu_frame.visible = false
 	for id in _order:
 		_rows[id].visible = false
 	build_read.visible = false
@@ -362,6 +378,8 @@ func _leave_settings(focus_settings: bool) -> void:
 		return
 	_in_settings = false
 	_page.visible = false
+	if _menu_frame != null:
+		_menu_frame.visible = true
 	for id in _order:
 		_rows[id].visible = true
 	build_read.visible = true
@@ -391,7 +409,7 @@ func column_width() -> float:
 	var width := WIDTH
 	for id in _order:
 		width = maxf(width, _rows[id].get_combined_minimum_size().x)
-	return width
+	return width + float(UiTokens.GAP_XXXL)
 
 
 func read(id: String) -> Dictionary:
@@ -484,7 +502,8 @@ func _draw_quit_ring() -> void:
 	if key_id == "":
 		return
 	var cap := Keycap.size_of(key_id, ChoiceButton.KEY_H)
-	var centre := Vector2(ChoiceButton.PAD + cap.x * 0.5, row.size.y * 0.5)
+	var kp: float = row.key_pad() if row.has_method("key_pad") else ChoiceButton.PAD
+	var centre := Vector2(kp + cap.x * 0.5, row.size.y * 0.5)
 	var radius := maxf(cap.x, cap.y) * 0.5 + 6.0
 	_quit_ring.draw_arc(centre, radius, 0.0, TAU, 32, Color(Palette.CHARCOAL, 0.6), 4.0)
 	_quit_ring.draw_arc(centre, radius, -PI * 0.5, -PI * 0.5 + TAU * fill, 32, Palette.AMBER, 3.0)

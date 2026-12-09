@@ -6,6 +6,7 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const Sandbox := preload("res://src/world/camp_sandbox.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
 
 
 const MET_PREFIX := "met."
@@ -44,12 +45,17 @@ func _init() -> void:
 	_live = YardPips.new()
 	_live.name = "YardPips"
 	add_child(_live)
+	var frame := PanelContainer.new()
+	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	PageShell.dress_hand_panel(frame, UiTokens.Hand.OLD_WORKS, UiTokens.GAP_M, UiTokens.GAP_M)
+	add_child(frame)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	scroll.follow_focus = true
 	scroll.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	scroll.custom_minimum_size = Vector2((ROW_SIZE.x + 10.0) * COLUMNS + 20.0, LIST_H)
-	add_child(scroll)
+	frame.add_child(scroll)
 	_grid = GridContainer.new()
 	_grid.columns = COLUMNS
 	_grid.add_theme_constant_override("h_separation", ROW_GAP)
@@ -275,15 +281,10 @@ class Row extends Button:
 		met = is_met
 		full = is_full
 		text = Sandbox.name_of(kind)
-		var edge: Color = Color(Palette.SLATE, 0.5)
-		if met:
-			edge = Palette.COPPER if full else UiTokens.LINE
 		for state in ["normal", "hover", "pressed", "disabled"]:
-			var box := ChoiceButton.plate(edge.lightened(0.25) if state == "hover" else edge, 2, 38.0)
-			box.content_margin_top = 4.0
-			box.content_margin_bottom = 4.0
-			add_theme_stylebox_override(state, box)
-		add_theme_stylebox_override("focus", ChoiceButton.plate(UiTokens.TEXT, 4, 38.0, false))
+			var use_state: String = "disabled" if not met else ("active" if met and not full and state == "normal" else state)
+			add_theme_stylebox_override(state, PageShell.button_nine_patch(UiTokens.Hand.OLD_WORKS, use_state, 38.0, UiTokens.GAP_M, UiTokens.GAP_XS, UiTokens.GAP_XS))
+		add_theme_stylebox_override("focus", UiTokens.focus_ring(38.0))
 		var words: Color = Palette.SAND if met else UiTokens.quiet()
 		if met and full:
 			words = UiTokens.quiet()

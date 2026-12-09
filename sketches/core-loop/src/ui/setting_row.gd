@@ -26,6 +26,12 @@ func stack() -> void:
 	add_theme_font_size_override("font_size", UiTokens.BODY)
 	custom_minimum_size.y = LABEL_H + UiTokens.TARGET
 	_plates()
+	if _backing != null:
+		_backing.sync()
+
+
+func plate_rect() -> Rect2:
+	return field_rect()
 
 
 func field_rect() -> Rect2:
@@ -36,12 +42,14 @@ func field_rect() -> Rect2:
 
 func _plates() -> void:
 	if stacked:
-		for pair in [["normal", _edge(), UiTokens.EDGE if _edge() == UiTokens.LINE else UiTokens.FOCUS_EDGE, true],
-				["hover", UiTokens.TEXT if _edge() == UiTokens.LINE else _edge(), UiTokens.EDGE if _edge() == UiTokens.LINE else UiTokens.FOCUS_EDGE, true],
-				["pressed", UiTokens.ACCENT, UiTokens.FOCUS_EDGE, true],
+		for pair in [["normal", _edge(), 0, false],
+				["hover", UiTokens.TEXT if _edge() == UiTokens.LINE else _edge(), 0, false],
+				["pressed", UiTokens.ACCENT, 0, false],
 				["focus", UiTokens.TEXT, UiTokens.FOCUS_EDGE, false],
-				["disabled", UiTokens.disabled(UiTokens.LINE), UiTokens.EDGE, true]]:
+				["disabled", UiTokens.disabled(UiTokens.LINE), 0, false]]:
 			var box := UiTokens.plate(pair[1], pair[2], pair[3])
+			if pair[0] != "focus":
+				box.border_color = Color.TRANSPARENT
 			box.expand_margin_top = -LABEL_H
 			box.content_margin_left = 0.0
 			box.content_margin_right = 0.0
@@ -56,11 +64,11 @@ func _plates() -> void:
 		super()
 		return
 	var left := PAD * 1.5
-	add_theme_stylebox_override("normal", plate(UiTokens.LINE, 2, left))
-	add_theme_stylebox_override("hover", plate(Palette.SAND, 2, left))
-	add_theme_stylebox_override("pressed", plate(Palette.AMBER, 3, left))
+	add_theme_stylebox_override("normal", _transparent_plate(UiTokens.LINE, left))
+	add_theme_stylebox_override("hover", _transparent_plate(Palette.SAND, left))
+	add_theme_stylebox_override("pressed", _transparent_plate(Palette.AMBER, left))
 	add_theme_stylebox_override("focus", UiTokens.focus_ring(left))
-	add_theme_stylebox_override("disabled", plate(UiTokens.disabled(UiTokens.LINE), 2, left))
+	add_theme_stylebox_override("disabled", _transparent_plate(UiTokens.disabled(UiTokens.LINE), left))
 
 
 func show_row(row_words: String, shown_value := "", pip_state := NONE) -> void:
@@ -93,7 +101,8 @@ func _draw() -> void:
 	if pip == NONE and value == "":
 		return
 	var ink := UiTokens.disabled(UiTokens.TEXT) if disabled else (UiTokens.TEXT if is_hovered() or has_focus() else Palette.SAND)
-	var edge := size.x - PAD * 1.5
+	var right_pad := float(UiTokens.GAP_XXL) + 4.0 if hand == UiTokens.Hand.ROGUE else PAD * 1.5
+	var edge := size.x - right_pad
 	if pip != NONE:
 		var centre := Vector2(edge - PIP_R, size.y * 0.5)
 		if pip == ON:
@@ -110,7 +119,8 @@ func _draw_field() -> void:
 	var field := field_rect()
 	var mid := field.position.y + field.size.y * 0.5
 	var ink := UiTokens.disabled(UiTokens.TEXT) if disabled else UiTokens.TEXT
-	var x := UiTokens.GAP_L
+	var inset := float(UiTokens.GAP_XXL) + 4.0 if hand == UiTokens.Hand.ROGUE else float(UiTokens.GAP_XL)
+	var x := inset
 	if pip != NONE:
 		var track := Rect2(Vector2(x, mid - SWITCH.y * 0.5), SWITCH)
 		var r := SWITCH.y * 0.5
@@ -127,9 +137,9 @@ func _draw_field() -> void:
 	if value != "":
 		draw_string(font, Vector2(x, baseline), value, HORIZONTAL_ALIGNMENT_LEFT, -1, UiTokens.LABEL, ink)
 	if disabled:
-		_padlock(Vector2(field.end.x - UiTokens.GAP_L - 16.0, mid - 9.0), ink)
+		_padlock(Vector2(field.end.x - inset - 16.0, mid - 9.0), ink)
 	elif value != "":
-		var right := field.end.x - UiTokens.GAP_L
+		var right := field.end.x - inset
 		_chevron(Vector2(right - CHEVRON * 3.0, mid), -1, ink)
 		_chevron(Vector2(right, mid), 1, ink)
 

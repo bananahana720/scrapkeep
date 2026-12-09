@@ -15,6 +15,8 @@ const CreditsHint := preload("res://src/ui/credits_hint.gd")
 const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const UiFonts := preload("res://src/ui/ui_fonts.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
 
 const WORLD_SECONDS := 12.0
 const ESTABLISH_SECONDS := 2.0
@@ -159,13 +161,35 @@ func _build_view() -> void:
 	_sun.light_energy = WorldLook.ENDING.sun_energy
 	_sun.rotation_degrees = WorldLook.ENDING.sun_rotation
 	_scene.add_child(_sun)
-	_bar_top = _backing(0.0, 0.14, Palette.CHARCOAL)
-	_bar_bottom = _backing(0.73, 1.0, Palette.CHARCOAL)
-	_world_label = _label(UiTokens.LABEL, Palette.SAND)
+	var works: Dictionary = UiTokens.HANDS[UiTokens.Hand.OLD_WORKS]
+	_bar_top = _backing(0.0, 0.14, works.fill)
+	_dress_ceramic_rail(_bar_top, false)
+	_bar_bottom = _backing(0.73, 1.0, works.fill)
+	_dress_ceramic_rail(_bar_bottom, true)
+	_world_label = _label(UiTokens.LABEL, works.ink)
+	_world_label.add_theme_font_override("font", UiFonts.face(UiTokens.Hand.OLD_WORKS, true))
 	_world_label.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_world_label.offset_top = 28.0
+	_world_label.anchor_bottom = 0.135
+	_world_label.offset_top = 0.0
+	_world_label.offset_bottom = 0.0
+	_world_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_world_label.text = String(Worlds.ENDING.title)
-	_copy = _label(UiTokens.LABEL, Palette.SAND)
+	var top_plaque := PanelContainer.new()
+	top_plaque.name = "OldWorksTopPlaque"
+	top_plaque.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	top_plaque.anchor_left = 0.5
+	top_plaque.anchor_right = 0.5
+	top_plaque.anchor_top = 0.1
+	top_plaque.anchor_bottom = 0.88
+	top_plaque.offset_left = -280.0
+	top_plaque.offset_right = 280.0
+	top_plaque.offset_top = 0.0
+	top_plaque.offset_bottom = 0.0
+	PageShell.dress_hand_panel(top_plaque, UiTokens.Hand.OLD_WORKS, UiTokens.GAP_XL, UiTokens.GAP_XS)
+	_bar_top.add_child(top_plaque)
+	_world_label.visibility_changed.connect(func(): top_plaque.visible = _world_label.visible)
+	_copy = _label(UiTokens.LABEL, works.ink)
+	_copy.add_theme_font_override("font", UiFonts.face(UiTokens.Hand.OLD_WORKS))
 	_copy.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_copy.offset_left = 60.0
 	_copy.offset_right = -60.0
@@ -173,7 +197,7 @@ func _build_view() -> void:
 	_copy.offset_bottom = -65.0
 	_copy.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_copy.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_credits_back = _backing(0.0, 1.0, Color(Palette.CHARCOAL, 0.6))
+	_credits_back = _backing(0.0, 1.0, Color(works.fill, 0.6))
 	_credits_back.visible = false
 	_credits_clip = Control.new()
 	_credits_clip.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -182,16 +206,18 @@ func _build_view() -> void:
 	_credits_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_credits_clip.visible = false
 	add_child(_credits_clip)
-	_credits = _label(UiTokens.HEADING, Palette.SAND)
+	_credits = _label(UiTokens.HEADING, works.ink)
+	_credits.add_theme_font_override("font", UiFonts.face(UiTokens.Hand.OLD_WORKS, true))
 	remove_child(_credits)
 	_credits_clip.add_child(_credits)
 	_credits.text = CREDITS
 	_credits.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_credits_band = _backing(0.73, 1.0, Palette.CHARCOAL)
+	_credits_band = _backing(0.73, 1.0, works.fill)
+	_dress_ceramic_rail(_credits_band, true)
 	_credits_band.visible = false
 	_hint_band = ColorRect.new()
 	_hint_band.name = "HintBand"
-	_hint_band.color = Palette.CHARCOAL
+	_hint_band.color = works.fill
 	_hint_band.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
 	_hint_band.offset_top = -HINT_BAND
 	_hint_band.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -243,6 +269,32 @@ func _backing(top: float, bottom: float, color: Color) -> ColorRect:
 	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(rect)
 	return rect
+
+
+func _dress_ceramic_rail(bar: ColorRect, top_edge: bool) -> void:
+	var works: Dictionary = UiTokens.HANDS[UiTokens.Hand.OLD_WORKS]
+	bar.draw.connect(func():
+		var w := bar.size.x
+		var h := bar.size.y
+		if w < 16.0 or h < 8.0:
+			return
+		var y := 2.0 if top_edge else h - 3.0
+		var seam_y := 6.0 if top_edge else h - 7.0
+		var dir := 1.0 if top_edge else -1.0
+		bar.draw_line(Vector2(0.0, y), Vector2(w, y), works.edge, 3.0)
+		var span := minf(w * 0.42, 640.0)
+		var x0 := (w - span) * 0.5
+		var x1 := (w + span) * 0.5
+		var notch := 14.0
+		var pts := PackedVector2Array([
+			Vector2(x0, seam_y),
+			Vector2(w * 0.5 - notch, seam_y),
+			Vector2(w * 0.5 - notch + 5.0, seam_y + 5.0 * dir),
+			Vector2(w * 0.5 + notch - 5.0, seam_y + 5.0 * dir),
+			Vector2(w * 0.5 + notch, seam_y),
+			Vector2(x1, seam_y),
+		])
+		bar.draw_polyline(pts, Color(works.seam, 0.88), 2.0, true))
 
 
 func _build_worlds() -> void:

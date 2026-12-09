@@ -59,6 +59,7 @@ var flashes: Array = []
 
 var _cracks: Array = []
 var _bits: Array = []
+var _card_plate: StyleBoxTexture
 
 
 func _init() -> void:
@@ -244,14 +245,19 @@ static func _partial(path: PackedVector2Array, fraction: float) -> PackedVector2
 
 
 func _plate(rect: Rect2, edge: Color, plate_seed: int, alpha: float, pop := 0.0, double_rim := false) -> void:
-	var rim_color := Palette.VERDIGRIS.lerp(edge, 0.45 + 0.35 * pop).lerp(Color.WHITE, 0.28 * pop)
-	var box = ScrapFrame.plate(rim_color, plate_seed, Color(Palette.CHARCOAL, 0.95), 2.0 + 1.2 * pop,
+	if _card_plate == null:
+		_card_plate = UiTokens.nine_patch(UiTokens.Hand.KEEPER)
+	var lift := 1.0 + 0.18 * pop
+	_card_plate.modulate_color = Color(lift, lift * 0.98, lift * 0.94, alpha)
+	draw_style_box(_card_plate, rect)
+	var rim_color := Palette.COPPER.lerp(edge, 0.55 + 0.3 * pop).lerp(Color.WHITE, 0.25 * pop)
+	var box = ScrapFrame.plate(rim_color, plate_seed, Color(Palette.CHARCOAL, 0.0), 2.0 + 1.2 * pop,
 		0.2 + 0.6 * ScrapFrame.quirk(plate_seed, 8))
 	box.fade = alpha
 	draw_style_box(box, rect)
 	if double_rim:
-		draw_rect(rect.grow(-4.0), _faded(Color(edge.lerp(Color.WHITE, 0.3 * pop), 0.72), alpha), false, 1.5)
-	draw_rect(Rect2(rect.position + Vector2(5.0, 12.0), Vector2(6.0, rect.size.y - 24.0)), _faded(edge.lerp(Color.WHITE, 0.35 * pop), alpha))
+		draw_rect(rect.grow(-5.0), _faded(Color(edge.lerp(Color.WHITE, 0.3 * pop), 0.78), alpha), false, 1.8)
+	draw_rect(Rect2(rect.position + Vector2(6.0, 14.0), Vector2(6.0, rect.size.y - 28.0)), _faded(edge.lerp(Color.WHITE, 0.35 * pop), alpha))
 
 
 func _socket(centre: Vector2, radius: float, icon: String, tint: Color, alpha: float, heart := Color(0, 0, 0, 0)) -> void:

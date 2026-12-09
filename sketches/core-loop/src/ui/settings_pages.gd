@@ -12,6 +12,7 @@ const VolumeRow := preload("res://src/ui/volume_row.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const SettingRow := preload("res://src/ui/setting_row.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
 
 
 signal back_requested
@@ -126,6 +127,7 @@ func setup(game_ref, back_key := "key_esc") -> void:
 	_notice.accessibility_live = AccessibilityServer.LIVE_ASSERTIVE
 	_boxes["controls"].add_child(_notice)
 	back = ChoiceButton.new("back", _back_key, "Back")
+	back.set_hand(UiTokens.Hand.ROGUE)
 	back.custom_minimum_size = Vector2(WIDTH, UiTokens.TARGET)
 	back.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	rows["back"] = back
@@ -315,9 +317,7 @@ func _tab_button(page: String) -> Button:
 	button.text = PAGE_WORDS[page]
 	button.add_theme_font_override("font", UiFonts.bold())
 	button.add_theme_font_size_override("font_size", UiTokens.BODY)
-	button.add_theme_stylebox_override("normal", ChoiceButton.plate(UiTokens.LINE, 2, ChoiceButton.PAD))
-	button.add_theme_stylebox_override("hover", ChoiceButton.plate(Palette.SAND, 2, ChoiceButton.PAD))
-	button.add_theme_stylebox_override("pressed", ChoiceButton.plate(Palette.AMBER, 3, ChoiceButton.PAD))
+	PageShell.dress_hand_button(button, UiTokens.Hand.ROGUE, 40 + page.hash(), UiTokens.HANDS[UiTokens.Hand.ROGUE].edge, UiTokens.GAP_XS)
 	button.custom_minimum_size = Vector2(WIDTH / PAGES.size() - 3.0, UiTokens.TARGET)
 	return button
 
@@ -353,10 +353,7 @@ func show_page(index: int) -> void:
 		var id: String = PAGES[i]
 		_boxes[id].visible = i == _page_index
 		_scrolls[id].visible = i == _page_index
-		var tab: Button = _tabs[id]
-		var tint := Palette.AMBER if i == _page_index else Palette.SAND
-		tab.add_theme_color_override("font_color", tint)
-		tab.add_theme_color_override("font_hover_color", UiTokens.TEXT)
+	PageShell.sync_tabs(_tabs, PAGES[_page_index])
 	_order = _page_ids[PAGES[_page_index]].duplicate()
 	_order.append("back")
 	_hold_height()
@@ -481,6 +478,7 @@ func refresh() -> void:
 
 func _add_plain(id: String, page: String) -> void:
 	var button := SettingRow.new(id, "", "Reset keys" if id == "reset" else id.capitalize())
+	button.set_hand(UiTokens.Hand.ROGUE)
 	button.custom_minimum_size = Vector2(WIDTH, UiTokens.TARGET)
 	if id != "reset":
 		button.stack()
@@ -495,6 +493,7 @@ func _bind_button(id: String) -> Button:
 	var row := row_of(id)
 	var glyph := pad_glyph_of(row) if id.begins_with("pad_") else glyph_of(row)
 	var button := ChoiceButton.new(id, glyph, "")
+	button.set_hand(UiTokens.Hand.ROGUE)
 	button.accessibility_name = "%s, %s %s" % [_caption(id), "pad" if id.begins_with("pad_") else "key", Keycap.label(glyph)]
 	button.pressed.connect(press.bind(id))
 	return button
@@ -502,6 +501,7 @@ func _bind_button(id: String) -> Button:
 
 func _add_fixed(verb: String) -> void:
 	var button := SettingRow.new(verb, "", "")
+	button.set_hand(UiTokens.Hand.ROGUE)
 	button.show_row(verb.capitalize(), Bindings.label(verb))
 	button.disabled = true
 	button.focus_mode = Control.FOCUS_NONE

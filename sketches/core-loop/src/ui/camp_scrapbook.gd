@@ -8,6 +8,7 @@ const ComicPage := preload("res://src/ui/comic_page.gd")
 const CampLines := preload("res://src/core/camp_lines.gd")
 const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
 
 const STATION_ID := "scrapbook"
 const STATION_KEY := "key_b"
@@ -159,13 +160,8 @@ static func show_line(layer: Node, text: String) -> Control:
 	card.add_to_group(LINE_GROUP)
 	card.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.focus_mode = Control.FOCUS_NONE
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(Palette.BRASS.lerp(Palette.LEDGER, 0.55), 0.96)
-	style.border_color = Palette.CHARCOAL
-	style.set_border_width_all(3)
-	style.set_content_margin_all(8)
-	card.add_theme_stylebox_override("panel", style)
-	var label := UiDraw.label(UiTokens.BODY, Palette.CHARCOAL, text, HORIZONTAL_ALIGNMENT_LEFT)
+	PageShell.dress_hand_panel(card, UiTokens.Hand.KEEPER, UiTokens.GAP_M, UiTokens.GAP_S)
+	var label := UiDraw.label(UiTokens.BODY, Palette.LEDGER_CREAM, text, HORIZONTAL_ALIGNMENT_LEFT)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.custom_minimum_size.x = 420.0
 	card.add_child(label)

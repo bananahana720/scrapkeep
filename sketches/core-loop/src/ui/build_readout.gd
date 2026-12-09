@@ -11,6 +11,7 @@ const Attachments := preload("res://src/build/attachments.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
 
 const PIP := 6.0
 const CHIP := 24.0
@@ -69,18 +70,14 @@ func _init() -> void:
 	name = "BuildReadout"
 	text = "Build"
 	focus_mode = Control.FOCUS_NONE
+	PageShell.dress_hand_button(self, UiTokens.Hand.KEEPER, 71, Palette.COPPER, UiTokens.GAP_XS)
 	pressed.connect(_open)
 	_popup = PopupPanel.new()
 	_popup.transparent_bg = true
 	add_child(_popup)
 	var panel := PanelContainer.new()
 	panel.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var plate := StyleBoxFlat.new()
-	plate.bg_color = Palette.CHARCOAL
-	plate.border_color = Palette.SAND
-	plate.set_border_width_all(2)
-	plate.set_content_margin_all(18.0)
-	panel.add_theme_stylebox_override("panel", plate)
+	PageShell.dress_hand_panel(panel, UiTokens.Hand.KEEPER, UiTokens.GAP_L, UiTokens.GAP_L)
 	_popup.add_child(panel)
 	var column := VBoxContainer.new()
 	panel.add_child(column)

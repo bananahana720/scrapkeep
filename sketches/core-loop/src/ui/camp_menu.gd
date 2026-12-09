@@ -9,6 +9,7 @@ const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ChoiceButton := preload("res://src/ui/choice_button.gd")
 const ClassCard := preload("res://src/ui/class_card.gd")
 const CreditsHint := preload("res://src/ui/credits_hint.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
 
 
 const NO_PIECES := "No SPIL-9 pieces yet. They turn up in runs."
@@ -26,6 +27,7 @@ var customize
 var customize_entry: Button
 
 var _lines: VBoxContainer
+var _lines_plate: PanelContainer
 var _strip: HBoxContainer
 var _buttons: HBoxContainer
 var _companion: Button
@@ -37,10 +39,17 @@ func _init() -> void:
 	alignment = BoxContainer.ALIGNMENT_CENTER
 	add_theme_constant_override("separation", 24)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_lines_plate = PanelContainer.new()
+	_lines_plate.name = "CampLedgerPlate"
+	_lines_plate.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_lines_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	PageShell.dress_hand_panel(_lines_plate, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_L)
+	add_child(_lines_plate)
 	_lines = VBoxContainer.new()
 	_lines.alignment = BoxContainer.ALIGNMENT_CENTER
+	_lines.add_theme_constant_override("separation", UiTokens.GAP_XS)
 	_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_lines)
+	_lines_plate.add_child(_lines)
 	_buttons = HBoxContainer.new()
 	_buttons.alignment = BoxContainer.ALIGNMENT_CENTER
 	_buttons.add_theme_constant_override("separation", 16)
@@ -65,14 +74,7 @@ func _init() -> void:
 	add_child(_strip)
 	var plate := PanelContainer.new()
 	plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var box := StyleBoxFlat.new()
-	box.bg_color = Color(UiTokens.INK, UiTokens.PLATE_ALPHA)
-	box.set_corner_radius_all(UiTokens.RADIUS)
-	box.content_margin_left = UiTokens.GAP_M
-	box.content_margin_right = UiTokens.GAP_M
-	box.content_margin_top = UiTokens.GAP_XS
-	box.content_margin_bottom = UiTokens.GAP_XS
-	plate.add_theme_stylebox_override("panel", box)
+	PageShell.dress_hand_panel(plate, UiTokens.Hand.KEEPER, UiTokens.GAP_L, UiTokens.GAP_S)
 	_walk_keys = CreditsHint.new()
 	_walk_keys.name = "WalkKeys"
 	_walk_keys.setup(WALK_HINTS)
@@ -95,6 +97,7 @@ func set_walk(on: bool) -> void:
 		walked = true
 	walk = on
 	_strip.visible = on
+	_lines_plate.visible = not on
 	_lines.visible = not on
 	_buttons.visible = not on
 	if customize_entry != null:
@@ -102,6 +105,7 @@ func set_walk(on: bool) -> void:
 
 
 func page_opened() -> void:
+	_lines_plate.hide()
 	_lines.hide()
 	_buttons.hide()
 	_strip.hide()
@@ -110,6 +114,7 @@ func page_opened() -> void:
 
 
 func page_closed() -> void:
+	_lines_plate.visible = not walk
 	_lines.visible = not walk
 	_buttons.visible = not walk
 	_strip.visible = walk

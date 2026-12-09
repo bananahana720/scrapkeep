@@ -3,7 +3,7 @@ extends Control
 const Palette := preload("res://src/core/palette.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
-const ChoiceButton := preload("res://src/ui/choice_button.gd")
+const PageShell := preload("res://src/ui/page_shell.gd")
 
 
 signal changed(level: float)
@@ -23,6 +23,7 @@ var level := 0.0
 var _hover := false
 var _dragging := false
 var _top := 0.0
+var _plates := {}
 
 
 func _init(bus_name := "", row_words := "", glyph_id := "", width := 420.0) -> void:
@@ -141,10 +142,14 @@ func _draw() -> void:
 	var left := PAD + GLYPH + PAD
 	var field := _field()
 	var mid := field.get_center().y
-	var edge := UiTokens.TEXT if _hover else UiTokens.LINE
-	draw_style_box(ChoiceButton.plate(edge, 2, left), field)
+	var state := "focus" if has_focus() else ("hover" if _hover else "normal")
+	if not _plates.has(state):
+		_plates[state] = PageShell.button_nine_patch(UiTokens.Hand.ROGUE, state)
+	draw_style_box(_plates[state], field)
 	if has_focus():
 		draw_style_box(UiTokens.focus_ring(), field)
+	elif _hover:
+		draw_rect(field.grow(-4.0), Color(Palette.SAND, 0.65), false, 1.5)
 	var ink := UiTokens.TEXT
 	_draw_glyph(Vector2(PAD + GLYPH * 0.5, mid), ink)
 	var font := UiFonts.bold()
