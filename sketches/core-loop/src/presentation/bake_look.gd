@@ -245,20 +245,29 @@ static func tangent_safe(mesh: Mesh) -> Mesh:
 		return mesh.get_meta("bake_safe")
 	var source := mesh as ArrayMesh
 	var fix := []
-	var plain := source.get_blend_shape_count() == 0
+	var plain := true
+	var packed := false
 	for i in source.get_surface_count():
+		var format := source.surface_get_format(i)
+		packed = packed or (format & Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES) != 0
 		fix.append(_tangent_fix(source, i) if _look(source, i) == 1 else 0)
-		plain = plain and (source.surface_get_format(i) & _CUSTOM) == 0
+		plain = plain and (format & _CUSTOM) == 0
 	if (not fix.has(1) and not fix.has(2)) or not plain:
 		mesh.set_meta("bake_tangents_ok", true)
 		return mesh
+	var blend_count := source.get_blend_shape_count()
 	var out := ArrayMesh.new()
 	out.resource_name = source.resource_name
+	out.blend_shape_mode = source.blend_shape_mode
+	for k in blend_count:
+		out.add_blend_shape(source.get_blend_shape_name(k))
 	for i in source.get_surface_count():
 		var arrays := source.surface_get_arrays(i)
+		var blend_shapes: Array = source.surface_get_blend_shape_arrays(i) if blend_count > 0 else []
 		if fix[i] > 0:
 			var normals: PackedVector3Array = arrays[Mesh.ARRAY_NORMAL]
 			var tangents: PackedFloat32Array = arrays[Mesh.ARRAY_TANGENT] if arrays[Mesh.ARRAY_TANGENT] != null else PackedFloat32Array()
+			var had_tangents := (source.surface_get_format(i) & Mesh.ARRAY_FORMAT_TANGENT) != 0
 			tangents.resize(normals.size() * 4)
 			for v in normals.size():
 				var n := normals[v]
@@ -270,7 +279,24 @@ static func tangent_safe(mesh: Mesh) -> Mesh:
 				tangents[v * 4 + 2] = t.z
 				tangents[v * 4 + 3] = 1.0
 			arrays[Mesh.ARRAY_TANGENT] = tangents
-		out.add_surface_from_arrays(source.surface_get_primitive_type(i), arrays, [], _lods(source, i),
+			if not blend_shapes.is_empty():
+				for b in blend_shapes.size():
+					var bs: Array = blend_shapes[b]
+					if not had_tangents or bs[Mesh.ARRAY_TANGENT] == null:
+						bs[Mesh.ARRAY_TANGENT] = tangents.duplicate()
+					else:
+						var bs_tan: PackedFloat32Array = bs[Mesh.ARRAY_TANGENT]
+						var bs_nrms = bs[Mesh.ARRAY_NORMAL]
+						for v in normals.size():
+							var n: Vector3 = bs_nrms[v] if bs_nrms != null else normals[v]
+							if fix[i] == 2 or _bad(Vector3(bs_tan[v * 4], bs_tan[v * 4 + 1], bs_tan[v * 4 + 2]), n):
+								var t := n.cross(Vector3.UP if absf(n.y) < 0.9 else Vector3.RIGHT).normalized()
+								bs_tan[v * 4] = t.x
+								bs_tan[v * 4 + 1] = t.y
+								bs_tan[v * 4 + 2] = t.z
+								bs_tan[v * 4 + 3] = 1.0
+						bs[Mesh.ARRAY_TANGENT] = bs_tan
+		out.add_surface_from_arrays(source.surface_get_primitive_type(i), arrays, blend_shapes, _lods(source, i),
 			source.surface_get_format(i) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
 		if out.get_surface_count() != i + 1:
 			mesh.set_meta("bake_tangents_ok", true)
@@ -278,7 +304,8 @@ static func tangent_safe(mesh: Mesh) -> Mesh:
 		out.surface_set_name(i, source.surface_get_name(i))
 		out.surface_set_material(i, source.surface_get_material(i))
 	out.custom_aabb = source.custom_aabb
-	out.shadow_mesh = source.shadow_mesh
+	if not packed:
+		out.shadow_mesh = source.shadow_mesh
 	out.set_meta("bake_tangents_ok", true)
 	mesh.set_meta("bake_safe", out)
 	return out

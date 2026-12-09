@@ -250,9 +250,10 @@ static func hull(mesh: Mesh) -> Mesh:
 
 
 static func _weld(mesh: Mesh) -> ArrayMesh:
-	if not (mesh is ArrayMesh) or mesh.get_blend_shape_count() > 0:
+	if not (mesh is ArrayMesh):
 		return null
 	var source := mesh as ArrayMesh
+	var blend_count := source.get_blend_shape_count()
 	var surfaces := []
 	var packed := false
 	for i in source.get_surface_count():
@@ -283,6 +284,8 @@ static func _weld(mesh: Mesh) -> ArrayMesh:
 	var out := ArrayMesh.new()
 	out.resource_name = source.resource_name
 	out.blend_shape_mode = source.blend_shape_mode
+	for k in blend_count:
+		out.add_blend_shape(source.get_blend_shape_name(k))
 	for i in surfaces.size():
 		var arrays: Array = surfaces[i]
 		var points: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
@@ -307,9 +310,10 @@ static func _weld(mesh: Mesh) -> ArrayMesh:
 			custom[v * 4 + 2] = welded.z
 			custom[v * 4 + 3] = frame
 		arrays[Mesh.ARRAY_CUSTOM0] = custom
+		var blend_shapes := _welded_blend_shapes(source, i, points, normals, sums) if blend_count > 0 else []
 		var flags := (Mesh.ARRAY_CUSTOM_RGBA_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT) \
 			| (source.surface_get_format(i) & Mesh.ARRAY_FLAG_USE_8_BONE_WEIGHTS)
-		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], _lods(source, i), flags)
+		out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, blend_shapes, _lods(source, i), flags)
 		if out.get_surface_count() != i + 1:
 			return null
 		out.surface_set_name(i, source.surface_get_name(i))
@@ -321,6 +325,51 @@ static func _weld(mesh: Mesh) -> ArrayMesh:
 		out.set_meta("bake_tangents_ok", true)
 	out.set_meta("ink_hull_of", source.get_instance_id())
 	return out
+
+
+static func _welded_blend_shapes(source: ArrayMesh, surface: int, points: PackedVector3Array,
+		normals: PackedVector3Array, sums: Dictionary) -> Array:
+	var blend_shapes: Array = source.surface_get_blend_shape_arrays(surface)
+	if blend_shapes.is_empty():
+		return blend_shapes
+	var weld_groups := {}
+	for v in points.size():
+		var key := points[v].snappedf(WELD)
+		var sum_n: Vector3 = sums.get(key, Vector3.ZERO)
+		if sum_n.length_squared() <= 0.1:
+			continue
+		if normals[v].normalized().dot(sum_n.normalized()) <= 0.1:
+			continue
+		var bucket: PackedInt32Array = weld_groups.get(key, PackedInt32Array())
+		bucket.append(v)
+		weld_groups[key] = bucket
+	for b in blend_shapes.size():
+		var bs: Array = blend_shapes[b]
+		var bs_verts = bs[Mesh.ARRAY_VERTEX]
+		if not (bs_verts is PackedVector3Array):
+			continue
+		var verts: PackedVector3Array = bs_verts
+		var changed := false
+		for key in weld_groups:
+			var bucket: PackedInt32Array = weld_groups[key]
+			if bucket.size() <= 1:
+				continue
+			var first := verts[bucket[0]]
+			var mismatch := false
+			var avg := first
+			for idx in range(1, bucket.size()):
+				var cur := verts[bucket[idx]]
+				if not cur.is_equal_approx(first):
+					mismatch = true
+				avg += cur
+			if mismatch:
+				avg /= float(bucket.size())
+				for idx in bucket:
+					verts[idx] = avg
+				changed = true
+		if changed:
+			bs[Mesh.ARRAY_VERTEX] = verts
+	return blend_shapes
 
 
 static func _line(view: MeshInstance3D, surface: int, role: String, owned: Array) -> bool:
