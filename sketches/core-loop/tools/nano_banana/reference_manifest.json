@@ -117,7 +117,7 @@
       "aspect_ratio": "4:3",
       "image_size": "2K",
       "style_key": "model_4angle_dieselpunk",
-      "prompt": "Reimagine Cannon's boss-mirror mech ball across all four turnaround views. Preserve the petrol-teal spherical Hoberman lattice cage, the massive stepped Old Works cast-ceramic barrel mounted on the left bone-enamel side yoke (smooth ceramic barrel with unlit petrol bands, notched electric ancient-green #9DFF3C recessed seams, and heavy ribbed sliding breech collar), and the twin low rear copper-and-charcoal split ports with closing jaws at 5 and 7 o'clock. Contrast the riveted workshop steel/copper cage and yoke against the seamless carved ceramic barrel with crisp Arcane/Borderlands ink edge craft."
+      "prompt": "Reimagine Cannon's boss-mirror mech ball across all four turnaround views inside four strictly separated equal 2x2 quadrants with crisp straight grey horizontal and vertical dividing lines (keep every model view cleanly centered inside its own quadrant; NEVER let parts cross grid dividers). Preserve the EXACT compact side-barrel length and stubby proportions from the input render (do NOT elongate, stretch, or extend the barrel beyond its tight compact input length beside the ball). Keep the petrol-teal spherical Hoberman lattice cage, the compact stepped Old Works cast-ceramic barrel mounted on the left bone-enamel side yoke (smooth bolt-free ceramic barrel with unlit petrol bands, notched electric ancient-green #9DFF3C recessed seams, and compact ribbed breech collar), and the twin low rear copper-and-charcoal split ports with closing jaws at 5 and 7 o'clock. Contrast the riveted workshop steel/copper cage and yoke against the seamless carved ceramic barrel with crisp Arcane/Borderlands ink edge craft."
     },
     {
       "id": "boss_waking_base",
@@ -128,7 +128,7 @@
       "aspect_ratio": "4:3",
       "image_size": "2K",
       "style_key": "model_4angle_dieselpunk",
-      "prompt": "Reimagine World 2 boss The Waking heavy quarry pit furnace column juggernaut across all four turnaround views. Preserve the exact tall vertical pit-reactor tower silhouette from the input render: flared upper crown hood with four tapered petrol-slate intake louver fins, central structural spine shaft, and hollow open-framed circular combat-seat drum base at the bottom. Elevate with heavy riveted industrial quarry armor plates, bolted structural gusset ribs along the spine and crown collar, heat-scorched exhaust vents with subtle warm amber furnace glow hints inside the base seat, chipped bone-and-petrol enamel bevel wear, and bold Arcane/Borderlands inked panel seams."
+      "prompt": "Reimagine World 2 boss The Waking heavy quarry pit furnace column juggernaut across all four turnaround views with generous top and bottom padding so the entire flared upper bell crown and hollow circular drum base fit completely unclipped inside every quadrant. Preserve the exact tall vertical pit-reactor tower silhouette from the input render: full unclipped flared upper bell crown rim with three tapered petrol-slate intake louver fins, slender central structural spine shaft, and hollow open-framed circular combat-seat drum base at the bottom. Elevate with heavy riveted industrial quarry armor plates, bolted structural gusset ribs along the spine and crown collar, heat-scorched exhaust vents with subtle warm amber furnace glow hints inside the base seat, chipped bone-and-petrol enamel bevel wear, and bold Arcane/Borderlands inked panel seams."
     },
     {
       "id": "boss_mind_base",
@@ -150,7 +150,7 @@
       "aspect_ratio": "4:3",
       "image_size": "2K",
       "style_key": "model_4angle_old_works",
-      "prompt": "Reimagine The Mind's detached field hand (articulated gloved finger-arm with optical iris lens crown) across all four turnaround views. Preserve the segmented curved cylindrical finger links, rolled pale bone cuff band near the top lens mount, multi-lens central optical shutter iris, and flared pedestal foot. Strictly enforce ZERO bolts and ZERO rivets: craft sleek monolithic cast petrol-teal and warm bone ceramic armor segments with refined geometric seam grooves, tactile painted ceramic sheen, crisp graphic ink contours, and glowing ancient-green/cyan lens aperture accents."
+      "prompt": "Reimagine The Mind's detached field hand (monolithic carved-ceramic stalk with optical iris lens crown) across all four turnaround views. Preserve the exact vertical column silhouette, flared circular pedestal foot, pale bone ceramic upper collar band, and multi-lens central optical shutter iris. IMPORTANT OVERRIDE OF INPUT COLLARS: fuse and smooth ALL dark stalk collars from the input render into seamless, continuous carved monolithic ceramic transitions with flush recessed glaze grooves — do NOT turn them into mechanical joints. STRICTLY FORBIDDEN across all four views (front, 3/4, side, rear): ZERO hinge pins, ZERO axle rods, ZERO round side pivot caps, ZERO bezel rivet dots around the lens frame, ZERO mechanical brackets, ZERO bolts, ZERO rivets, and ZERO red or orange trim anywhere (use ONLY petrol-teal, warm bone, charcoal ceramic, and glowing electric ancient-green #9DFF3C / pale-mint lens optics)."
     },
     {
       "id": "warden_swarm",
@@ -172,7 +172,7 @@
       "aspect_ratio": "4:3",
       "image_size": "2K",
       "style_key": "model_4angle_old_works",
-      "prompt": "Reimagine the World 3 Mind Warden monolithic guardian across all four turnaround views. Preserve the exact cantilevered hand-and-perch silhouette from the input render: vertical banded dark-petrol and copper-collared perch pillar resting on a bulbous glowing-lens base orb, crowned by a flat horizontal monolithic ceramic hand extending four long slender parallel fingers forward. Strictly enforce ZERO bolts, ZERO rivets, and ZERO weld seams on the ancient ceramic fingers and body: accentuate sculpted geometric cast-ceramic facets, hairline crazing patina, glowing ancient-green (#9DFF3C) recessed optic seams and base lens, and sharp Arcane/Borderlands ink edge highlights."
+      "prompt": "Reimagine the World 3 Mind Warden monolithic guardian across all four turnaround views. Preserve the exact cantilevered hand-and-perch silhouette from the input render: tall vertical carved perch pillar resting on a smooth spherical glowing-lens base orb, crowned by a flat horizontal monolithic ceramic hand extending four long slender parallel fingers forward. IMPORTANT OVERRIDE OF INPUT RINGS: smooth and fuse ALL stalk segments, wrist bands, and finger joints from the input into continuous, seamlessly cast monolithic petrol-teal and warm bone ceramic with flush carved recessed ancient-green (#9DFF3C) geometric rune seams. STRICTLY FORBIDDEN everywhere: ZERO copper or brass or metal wrist collars, ZERO mechanical knuckle rings, ZERO ribbed dark-metal hydraulic pipes or hoses, ZERO bolts, ZERO rivets, ZERO fasteners, and ZERO red trim — 100% seamless monolithic carved ceramic craft with crisp Arcane/Borderlands ink edge highlights."
     },
     {
       "id": "vfx_fleet_vs_oldworks",
@@ -214,13 +214,11 @@
       "id": "ui_hand_keeper_shop",
       "slice": "ui",
       "title": "UI Hand 1 — KEEPER (ShopCounter & Workshop Chits)",
-      "before": "worlds/ui_before_shop.png",
-      "require_before": false,
       "aspect_ratio": "16:9",
       "image_size": "2K",
       "style_key": "ui_mockup",
       "hands": ["KEEPER"],
-      "prompt": "Reimagine Scrapkeep's ShopCounter overlay in the KEEPER Hand voice: tactile workshop ledger & riveted copper-brass nine-patch frame plates. Use a clean solid deep charcoal interior fill (#242A28, ~92% opacity) bordered by hand-painted hammered copper edges (#B77843), tiny corner brass workshop pins, subtle notched paper-chit corner tabs, and crisp high-contrast warm ledger-cream (#F7F1E3) and sand (#D2C5A5) icons and labels. Show the top wallet bar (scrap counter, heft dial, category tabs with distinct geometric shapes) and a clean grid of illustrated salvage part tiles."
+      "prompt": "Showcase Scrapkeep's KEEPER Hand nine-patch UI chrome for Moss's ShopCounter modal and pinned workshop ledger chits over a clean, softly blurred warm sunlit Camp Hub workshop background (ZERO raw HUD bars, ZERO translucent overlapping gameplay text bleeding through). Strictly honor Scrapkeep's Hand.KEEPER palette so it reads distinctly from FLEET's oxblood-and-brass steel plates: opaque solid deep charcoal flat interior fill (#242A28, 95% opaque) framed by warm hammered satin copper nine-patch borders (#B77843) with tiny brass corner pin tacks, slightly hand-tilted pinned ledger-paper workshop chit cards inside the salvage grid, top wallet strip (scrap counter, circular heft dial, four category tabs with bold color-independent geometric icons), and crisp high-contrast warm ledger-cream (#F7F1E3) and sand (#D2C5A5) labels and detail readout guaranteeing >= 4.5:1 WCAG 2.2 AA contrast."
     },
     {
       "id": "ui_hand_fleet_hud",

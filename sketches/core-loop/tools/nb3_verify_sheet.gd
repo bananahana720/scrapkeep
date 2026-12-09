@@ -126,6 +126,9 @@ func _resolve_glb_path(raw: String) -> String:
 	return raw
 
 
+const FIT_TALL_EXPR := "import bpy,math;from mathutils import Vector\n@bpy.app.handlers.persistent\ndef _nb3_fit_tall(scene,*_):\n cam=scene.camera\n if not cam or cam.type!='CAMERA':return\n lo=Vector((math.inf,)*3);hi=Vector((-math.inf,)*3)\n for o in scene.objects:\n  if o.type!='MESH' or o.name=='Ground' or o.name.endswith('-col'):continue\n  for c in o.bound_box:\n   p=o.matrix_world@Vector(c);lo=Vector(map(min,lo,p));hi=Vector(map(max,hi,p))\n if not math.isfinite(lo.z):return\n span=hi-lo;horiz=max(span.x,span.y,0.1)\n if span.z/horiz<1.35:return\n centre=(lo+hi)/2.0;vec=cam.location-centre;dist=vec.length\n if dist<1e-4:return\n fov_v=2.0*math.atan((cam.data.sensor_width*0.75*0.5)/cam.data.lens)\n need=(span.z*0.5*1.42)/max(math.tan(fov_v*0.5),1e-4)\n if need>dist:\n  cam.location=centre+vec.normalized()*need\n  cam.rotation_euler=(centre-cam.location).to_track_quat('-Z','Y').to_euler()\nbpy.app.handlers.render_pre.append(_nb3_fit_tall)\n"
+
+
 func _run_glb_turnaround() -> int:
 	var glb_path := _resolve_glb_path(_glb)
 	if not FileAccess.file_exists(glb_path):
@@ -136,7 +139,9 @@ func _run_glb_turnaround() -> int:
 	DirAccess.make_dir_recursive_absolute(stills_dir)
 	var script_path := _sketch_root().path_join("tools/blender/glb_stills.py")
 	var args := PackedStringArray([
-		"-b", "--threads", "2", "--python-exit-code", "1", "-P", script_path, "--",
+		"-b", "--threads", "2", "--python-exit-code", "1",
+		"--python-expr", FIT_TALL_EXPR,
+		"-P", script_path, "--",
 		"--glb", glb_path, "--out", stills_dir, "--name", name,
 		"--size", "768", "--samples", "24", "--views", _views,
 	])
