@@ -5,6 +5,7 @@ const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const CraftGeo := preload("res://src/combat/elite_affixes.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
 signal special_tell(moment: String)
 signal wiped(crew: Array)
@@ -108,13 +109,18 @@ static func _build_mend_bead_mesh() -> ArrayMesh:
 		var p0 := Vector3(cos(a0) * r, 0.0, sin(a0) * r)
 		var p1 := Vector3(cos(a1) * r, 0.0, sin(a1) * r)
 		var n_up := (p1 - p0).cross(top - p0).normalized()
-		for p in [p0, p1, top]:
+		var up_pts := [p0, p1, top]
+		var up_uvs := [Vector2(0.0, 0.0), Vector2(1.0, 0.0), Vector2(0.5, 1.0)]
+		for k in 3:
 			st.set_normal(n_up)
-			st.add_vertex(p)
+			st.set_uv(up_uvs[k])
+			st.add_vertex(up_pts[k])
 		var n_dn := (p0 - p1).cross(bot - p1).normalized()
-		for p in [p1, p0, bot]:
+		var dn_pts := [p1, p0, bot]
+		for k in 3:
 			st.set_normal(n_dn)
-			st.add_vertex(p)
+			st.set_uv(up_uvs[k])
+			st.add_vertex(dn_pts[k])
 	return st.commit()
 
 
@@ -136,6 +142,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_base_color = Color.WHITE
 	_material = Palette.solid(_base_color)
 	_material.vertex_color_use_as_albedo = true
+	_material.roughness = 0.88
+	_material.metallic_specular = 0.15
 	_build_body()
 	_build_tethers()
 
@@ -180,12 +188,12 @@ func _fallback_body() -> void:
 	pivot.add_child(body)
 	var mast := MeshInstance3D.new()
 	mast.mesh = CraftGeo.bevel_box(Vector3(0.32, 2.6, 0.32), 0.04)
-	mast.material_override = Palette.solid(Palette.CHARCOAL)
+	mast.material_override = EnemyModelKit.dress_painted(Palette.solid(Palette.CHARCOAL))
 	mast.position = Vector3(0.0, 2.7, 0.0)
 	pivot.add_child(mast)
 	var horn := MeshInstance3D.new()
 	horn.mesh = _build_horn_bell_mesh()
-	_signal_material = Palette.solid(Palette.BRASS, 0.0)
+	_signal_material = EnemyModelKit.dress_painted(Palette.solid(Palette.BRASS, 0.0))
 	horn.material_override = _signal_material
 	horn.position = Vector3(0.0, 4.4, -0.4)
 	horn.rotation.x = PI * 0.5
@@ -243,20 +251,25 @@ static func _ring_mesh() -> ArrayMesh:
 	for i in segments:
 		var a0 := TAU * float(i) / float(segments)
 		var a1 := TAU * float(i + 1) / float(segments)
+		var u0 := float(i) / float(segments)
+		var u1 := float(i + 1) / float(segments)
 		var i0 := Vector3(cos(a0) * inner, 0.0, sin(a0) * inner)
 		var o0 := Vector3(cos(a0) * outer, 0.0, sin(a0) * outer)
 		var i1 := Vector3(cos(a1) * inner, 0.0, sin(a1) * inner)
 		var o1 := Vector3(cos(a1) * outer, 0.0, sin(a1) * outer)
-		for p in [i0, o0, o1, i0, o1, i1]:
+		var pts := [i0, o0, o1, i0, o1, i1]
+		var uvs := [Vector2(u0, 0.0), Vector2(u0, 1.0), Vector2(u1, 1.0), Vector2(u0, 0.0), Vector2(u1, 1.0), Vector2(u1, 0.0)]
+		for k in 6:
 			st.set_normal(Vector3.UP)
-			st.add_vertex(p)
+			st.set_uv(uvs[k])
+			st.add_vertex(pts[k])
 	_sync_ring_mesh = st.commit()
 	return _sync_ring_mesh
 
 
 static func _ring_material() -> StandardMaterial3D:
 	if _sync_ring_material == null:
-		_sync_ring_material = Palette.unshaded(Palette.BRASS)
+		_sync_ring_material = EnemyModelKit.dress_painted(Palette.unshaded(Palette.BRASS), 1.0, false)
 	return _sync_ring_material
 
 
@@ -267,7 +280,7 @@ func _build_tethers() -> void:
 	_tethers.mesh = _tether_mesh
 	_tethers.top_level = true
 	_tethers.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	_tether_material = Palette.solid(Palette.CABLE, 0.0, false)
+	_tether_material = EnemyModelKit.dress_painted(Palette.solid(Palette.CABLE, 0.0, false), 1.0, false)
 	_tether_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_tethers.material_override = _tether_material
 	add_child(_tethers)
@@ -284,7 +297,7 @@ func _build_tethers() -> void:
 	if _horn_pulse_mesh == null:
 		_horn_pulse_mesh = CraftGeo.bevel_ring(0.85, 0.16, 0.12, 18)
 	_horn_pulse.mesh = _horn_pulse_mesh
-	_horn_pulse_mat = Palette.solid(Palette.AMBER, 2.4, false)
+	_horn_pulse_mat = EnemyModelKit.dress_painted(Palette.solid(Palette.AMBER, 2.4, false), 1.4, true)
 	_horn_pulse_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_horn_pulse_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_horn_pulse.material_override = _horn_pulse_mat
@@ -293,7 +306,7 @@ func _build_tethers() -> void:
 	_horn_pulse.rotation.x = PI * 0.5
 	_horn_pulse.visible = false
 	add_child(_horn_pulse)
-	_mend_bead_mat = Palette.solid(Palette.BRASS, 1.8, false)
+	_mend_bead_mat = EnemyModelKit.dress_painted(Palette.solid(Palette.BRASS, 1.8, false), 0.8, true)
 	_mend_bead_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 
 
@@ -715,7 +728,9 @@ func _draw_tethers() -> void:
 		var reel: Vector3 = _reels[i % _reels.size()] if not _reels.is_empty() else TETHER_FALLBACK
 		var from_pt := to_global(reel)
 		var to_pt: Vector3 = members[i].global_position + Vector3.UP * 0.5
+		_tether_mesh.surface_set_uv(Vector2(0.0, 0.5))
 		_tether_mesh.surface_add_vertex(from_pt)
+		_tether_mesh.surface_set_uv(Vector2(1.0, 0.5))
 		_tether_mesh.surface_add_vertex(to_pt)
 		var bead := _mend_beads[i]
 		if is_instance_valid(bead):

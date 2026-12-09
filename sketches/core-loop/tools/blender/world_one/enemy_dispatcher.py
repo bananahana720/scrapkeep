@@ -1,30 +1,15 @@
-"""Dispatcher: a kill-first spawner, the cache body clamped to a perch, wearing a headset,
-with a pneumatic tube that drops a chaser every 8 s.
+"""Dispatcher: a kill-first spawner, the octagonal cache body clamped to a perch, wearing an
+operator headset, with ONE front corrugated pneumatic chute that drops a chaser every 8 s.
 
-ENEMY-PRIORITY.md lever 4: the cache chassis (the vault body) on a perch 6 to 10 m up. It
-drops one chaser at a time, spending the attacker budget, until it is broken; reach it by
-grapple, vault or a long gun. Silhouette: a squat octagonal box up high with a radar paddle
-on top, a headset band over its lid and a fat tube that curls off its front and points down,
-the one enemy whose outline says "things come out of here". It never moves.
-
-Godot metres (X,Y,Z) map to Blender (X,-Z,Y). It faces Godot -Z. The body is the vault's
-octagon (2.88 m across, Y -1.15 to 1.15); four magnet clamps put its floor at Y = -1.5.
-The tube reaches 3.7 m out front, its mouth aimed down and forward and kept above the floor, so any flat perch top
-works; set it with the front toward the drop and the tube clears the edge.
+Godot metres (X,Y,Z) map to Blender (X,-Z,Y). It faces Godot -Z (Blender +Y).
 Three meshes, three surfaces, all opaque vertex colour:
-  DispatcherBody    fleet_paint: the box, lid, clamps, headset and mic boom, ticket printer and
-                    its paper tongue, the tube. Flashes with the enemy.
-  DispatcherRadar   fleet_paint: the radar paddle, skinned to the Radar bone on the mast
-                    head; the idle clip snaps it a quarter turn per beat with the ping.
-  DispatcherSignal  requisition_tag: tube bands and mouth lip, the two eye lenses, the mic
-                    capsule and the beacon. Brass at rest; the runtime lights it for each drop,
-                    with dispatcher_tell (the tube sucks up, then the double ding). No glow is
-                    baked into the file.
-Sockets (empties, no draws): drop_mouth (each chaser spawns here; its -Z is the way out of
-the tube), Beacon, TicketSlot, RadarPivot, perch_foot (centre of the clamp pads).
-Procedural bmesh in this repository; no external meshes or textures.
+  DispatcherBody    fleet_paint: octagonal riveted box, lid, clamp feet, headset & mic boom,
+                    ticket printer & tongue, single front corrugated pneumatic tube.
+  DispatcherRadar   fleet_paint: slatted radar paddle on mast head (Radar bone).
+  DispatcherSignal  requisition_tag: chute flange rings & flared mouth bell, twin eye lenses,
+                    mic capsule & top beacon (brass at rest, runtime lights on tell).
+Sockets: drop_mouth, Beacon, TicketSlot, RadarPivot, perch_foot.
 Rig and clips (idle, tell, break): kill_first_motion.dispatcher.
-Run: blender -b --factory-startup -P <this file> -- [--out file.glb] [--render dir] [--sheet dir]
 """
 import math
 import os
@@ -42,15 +27,21 @@ import polish
 from common import Part
 
 common.reset()
-common.SLOTS["fleet_paint"] = {"vc": True, "rough": 0.8}
-common.SLOTS["requisition_tag"] = {"vc": True, "rough": 0.4, "metal": 0.5}
-polish.enable(detail=1, subsurf=1, bevel_angle=65.0, sharp_angle=65.0)
+common.SLOTS["fleet_paint"] = {"vc": True, "rough": 0.78}
+common.SLOTS["requisition_tag"] = {"vc": True, "rough": 0.38, "metal": 0.55}
+# Explicit chamfers + 24-ray AO (edge=0.0 eliminates live Vulkan UV2 edge_lift cream washout).
+polish.enable(detail=1, subsurf=0, bevel=0.011, bevel_angle=65.0, sharp_angle=65.0, edge=0.0, ao_strength=0.45)
 root = common.empty("Dispatcher")
 
 FLOOR = -1.5
-PETROL = "petrol"
-OXIDE = "9b513a"
-CHAR = "charcoal"
+PETROL = common.mix("petrol", "charcoal", 0.14)
+PETROL_DARK = common.mix("petrol", "charcoal", 0.42)
+PETROL_CAP = common.mix("petrol", "bone", 0.06)
+OXIDE = "944933"
+OXIDE_DARK = common.mix("oxide", "charcoal", 0.30)
+CHAR = "1e2423"
+SLATE = "4d595e"
+WORN = common.mix("charcoal", "bone", 0.55)
 BONE = "bone"
 BRASS = "brass"
 PIVOT = (0.0, 2.3, 0.7)
@@ -70,80 +61,162 @@ def gbox(part, slot, size, loc, color=None, rot=(0, 0, 0)):
 
 
 body = Part("DispatcherBody")
+body.subsurf = 0
+body.bevel = 0.011
 signal = Part("DispatcherSignal")
 signal.subsurf = 0
+signal.bevel = 0.008
 
+# Squat octagonal petrol-teal safe chassis with overhanging beveled lid & heavy charcoal floor plinth
 FOOT = [(-1.25, -1.44), (1.25, -1.44), (1.44, -1.25), (1.44, 1.25),
         (1.25, 1.44), (-1.25, 1.44), (-1.44, 1.25), (-1.44, -1.25)]
-body.prism("fleet_paint", FOOT, 2.3, color=PETROL)
-body.prism("fleet_paint", [(x * 1.04, y * 1.04) for x, y in FOOT], 0.16,
-           matrix=common.mtx(g(0, 1.14, 0)), color=common.mix(PETROL, BONE, 0.14))
-body.prism("fleet_paint", [(x * 1.02, y * 1.02) for x, y in FOOT], 0.14,
-           matrix=common.mtx(g(0, -1.2, 0)), color=CHAR)
-gbox(body, "fleet_paint", (0.05, 0.6, 0.9), loc=g(-1.46, -0.35, 0.35), color=OXIDE)
+body.prism("fleet_paint", FOOT, 2.28, color=PETROL)
+body.prism("fleet_paint", [(x * 1.045, y * 1.045) for x, y in FOOT], 0.18,
+           matrix=common.mtx(g(0, 1.14, 0)), color=PETROL_CAP)
+body.prism("fleet_paint", [(x * 0.94, y * 0.94) for x, y in FOOT], 0.08,
+           matrix=common.mtx(g(0, 1.25, 0)), color=PETROL_DARK)
+body.prism("fleet_paint", [(x * 1.03, y * 1.03) for x, y in FOOT], 0.16,
+           matrix=common.mtx(g(0, -1.20, 0)), color=CHAR)
 
-for sx in (-1, 1):
-    body.cyl("fleet_paint", 0.3, 0.3, 0.08, segs=8, loc=g(sx * 0.52, 0.55, -1.47),
-             rot=(math.pi / 2, 0, 0), color=CHAR)
-    signal.cyl("requisition_tag", 0.19, 0.19, 0.1, segs=8, loc=g(sx * 0.52, 0.55, -1.5),
-               rot=(math.pi / 2, 0, 0), color=BRASS)
-gbox(body, "fleet_paint", (1.0, 0.22, 0.12), loc=g(-0.1, -0.05, -1.48), color=CHAR)
-TONGUE = [(-0.1, -0.05, -1.55), (-0.1, -0.3, -1.76), (0.0, -0.8, -1.66)]
-for a, b in zip(TONGUE, TONGUE[1:]):
-    body.beam("fleet_paint", G(*a), G(*b), 0.5, 0.025, color=BONE)
-
-body.ring("fleet_paint", 1.42, 1.56, 0.2, segs=8, loc=g(0, 0.4, -0.25), rot=(math.pi / 2, 0, 0),
-          arc=(0.0, math.pi), color=CHAR)
-for sx in (-1, 1):
-    body.cyl("fleet_paint", 0.44, 0.44, 0.2, segs=8, loc=g(sx * 1.55, 0.4, -0.25),
-             rot=(0, math.pi / 2, 0), color=CHAR)
-    body.cyl("fleet_paint", 0.3, 0.3, 0.06, segs=8, loc=g(sx * 1.67, 0.4, -0.25),
-             rot=(0, math.pi / 2, 0), color=OXIDE)
-BOOM = [(-1.6, 0.4, -0.25), (-1.55, 0.0, -1.2), (-1.0, -0.2, -1.7), (-0.55, -0.22, -1.78)]
-for a, b in zip(BOOM, BOOM[1:]):
-    body.rod("fleet_paint", G(*a), G(*b), 0.05, segs=4, color=CHAR)
-signal.uv("requisition_tag", 0.11, u=6, v=4, loc=g(*BOOM[-1]), color=BRASS)
-
+# Corner angle-iron vertical strips, recessed rear/side wall panels & bolted side inspection hatch
 for sx in (-1, 1):
     for sz in (-1, 1):
-        body.rod("fleet_paint", G(sx * 0.95, -1.2, sz * 0.95), G(sx * 1.2, -1.36, sz * 1.2), 0.1,
-                 segs=4, color=CHAR)
-        body.cyl("fleet_paint", 0.3, 0.3, 0.08, segs=6, loc=g(sx * 1.2, FLOOR + 0.04, sz * 1.2), color=CHAR)
+        body.box("fleet_paint", (0.12, 0.12, 2.24), loc=g(sx * 1.32, 0.0, sz * 1.32),
+                 rot=(0, 0, math.pi * 0.25), color=SLATE)
+# Rear (+Z Godot) recessed flat backplate (strictly NO second chute on rear!) & side plates
+gbox(body, "fleet_paint", (1.96, 1.72, 0.05), loc=g(0.0, 0.0, 1.445), color=PETROL_DARK)
+gbox(body, "fleet_paint", (0.05, 1.66, 1.84), loc=g(1.445, 0.0, 0.0), color=PETROL_DARK)
+gbox(body, "fleet_paint", (0.05, 1.66, 1.84), loc=g(-1.445, 0.0, 0.0), color=PETROL_DARK)
+# Left side riveted oxide access plaque & latch
+gbox(body, "fleet_paint", (0.07, 0.64, 0.94), loc=g(-1.465, -0.34, 0.32), color=OXIDE)
+gbox(body, "fleet_paint", (0.05, 0.70, 1.00), loc=g(-1.455, -0.34, 0.32), color=CHAR)
 
-TUBE = [(0.62, -0.55, -1.2), (0.62, -0.45, -2.15), (0.62, -0.62, -2.85), (0.62, -0.9, -3.25)]
-for a, b in zip(TUBE, TUBE[1:]):
-    body.rod("fleet_paint", G(*a), G(*b), 0.38, segs=8, color=OXIDE)
-for i, p in enumerate(TUBE[1:-1]):
-    p = Vector(p)
-    body.uv("fleet_paint", 0.38, u=8, v=4, loc=g(*p), color=OXIDE)
-    d = (Vector(TUBE[i + 2]) - p).normalized()
-    signal.rod("requisition_tag", G(*(p + d * 0.08)), G(*(p + d * 0.24)), 0.44, segs=8, color=BRASS)
+# Front face (-Z Godot): twin bolted brass eye lenses (bound to EyeL/EyeR via exact centers),
+# recessed brow plate, ticket printer housing & curled bone paper tongue (Tongue bone).
+gbox(body, "fleet_paint", (1.84, 0.62, 0.06), loc=g(0.0, 0.55, -1.45), color=PETROL_DARK)
+for sx in (-1, 1):
+    body.cyl("fleet_paint", 0.33, 0.31, 0.10, segs=12, loc=g(sx * 0.52, 0.55, -1.47),
+             rot=(math.pi / 2, 0, 0), color=CHAR)
+    body.ring("fleet_paint", 0.22, 0.33, 0.05, segs=12, loc=g(sx * 0.52, 0.55, -1.52),
+              rot=(math.pi / 2, 0, 0), color=SLATE)
+    signal.cyl("requisition_tag", 0.21, 0.19, 0.11, segs=12, loc=g(sx * 0.52, 0.55, -1.50),
+               rot=(math.pi / 2, 0, 0), color=BRASS)
+gbox(body, "fleet_paint", (1.02, 0.26, 0.15), loc=g(-0.10, -0.05, -1.48), color=CHAR)
+gbox(body, "fleet_paint", (0.84, 0.08, 0.12), loc=g(-0.10, -0.05, -1.53), color=SLATE)
+# Straight, cleanly aligned bone receipt tongue emerging from ticket slot (ZERO crooked diagonal slant!)
+TONGUE = [(-0.10, -0.06, -1.55), (-0.10, -0.26, -1.70), (-0.10, -0.58, -1.66)]
+for a, b_pt in zip(TONGUE, TONGUE[1:]):
+    body.beam("fleet_paint", G(*a), G(*b_pt), 0.46, 0.028, color=BONE)
+
+# Overhead operator headset arch, layered heavy ear-cups (charcoal ring + oxide cap) & curved mic boom
+body.ring("fleet_paint", 1.42, 1.56, 0.22, segs=12, loc=g(0, 0.40, -0.25), rot=(math.pi / 2, 0, 0),
+          arc=(0.0, math.pi), color=CHAR)
+body.ring("fleet_paint", 1.48, 1.59, 0.10, segs=12, loc=g(0, 0.40, -0.25), rot=(math.pi / 2, 0, 0),
+          arc=(0.35, math.pi - 0.35), color=SLATE)
+for sx in (-1, 1):
+    body.cyl("fleet_paint", 0.46, 0.44, 0.22, segs=12, loc=g(sx * 1.55, 0.40, -0.25),
+             rot=(0, math.pi / 2, 0), color=CHAR)
+    body.cyl("fleet_paint", 0.32, 0.28, 0.09, segs=12, loc=g(sx * 1.67, 0.40, -0.25),
+             rot=(0, math.pi / 2, 0), color=OXIDE)
+    body.cyl("fleet_paint", 0.12, 0.12, 0.06, segs=8, loc=g(sx * 1.72, 0.40, -0.25),
+             rot=(0, math.pi / 2, 0), color=SLATE)
+BOOM = [(-1.60, 0.40, -0.25), (-1.55, 0.0, -1.20), (-1.00, -0.20, -1.70), (-0.55, -0.22, -1.78)]
+for a, b_pt in zip(BOOM, BOOM[1:]):
+    body.rod("fleet_paint", G(*a), G(*b_pt), 0.052, segs=6, color=CHAR)
+signal.uv("requisition_tag", 0.12, u=8, v=5, loc=g(*BOOM[-1]), color=BRASS)
+
+# Four splayed magnetic perch clamp legs & circular clamp pads (FLOOR = -1.5, bound to Root bone)
+for sx in (-1, 1):
+    for sz in (-1, 1):
+        body.rod("fleet_paint", G(sx * 0.95, -1.18, sz * 0.95), G(sx * 1.20, -1.36, sz * 1.20), 0.115,
+                 segs=6, color=CHAR)
+        body.cyl("fleet_paint", 0.32, 0.28, 0.09, segs=8, loc=g(sx * 1.20, FLOOR + 0.045, sz * 1.20), color=CHAR)
+        body.cyl("fleet_paint", 0.22, 0.22, 0.05, segs=8, loc=g(sx * 1.20, FLOOR + 0.095, sz * 1.20), color=SLATE)
+
+# SINGLE front corrugated pneumatic drop chute (strictly ONLY ONE chute, at front x=+0.62, -Z Godot!)
+# Corrugated rust-oxide hose segments + raised ribbing rings + heavy brass flange collars + flared mouth bell.
+TUBE = [(0.62, -0.55, -1.20), (0.62, -0.45, -2.15), (0.62, -0.62, -2.85), (0.62, -0.90, -3.25)]
+for a, b_pt in zip(TUBE, TUBE[1:]):
+    va, vb = Vector(a), Vector(b_pt)
+    body.rod("fleet_paint", G(*va), G(*vb), 0.37, segs=10, color=OXIDE)
+    # Corrugated accordion bellows ribs along each hose segment
+    seg_d = vb - va
+    for t_rib in (0.24, 0.50, 0.76):
+        p0 = va + seg_d * (t_rib - 0.055)
+        p1 = va + seg_d * (t_rib + 0.055)
+        body.rod("fleet_paint", G(*p0), G(*p1), 0.425, segs=10, color=OXIDE_DARK)
+for i, p_pt in enumerate(TUBE[1:-1]):
+    p_v = Vector(p_pt)
+    body.uv("fleet_paint", 0.39, u=10, v=5, loc=g(*p_v), color=OXIDE)
+    d = (Vector(TUBE[i + 2]) - p_v).normalized()
+    signal.rod("requisition_tag", G(*(p_v + d * 0.05)), G(*(p_v + d * 0.23)), 0.455, segs=10, color=BRASS)
+# Heavy wall mounting collar where chute leaves front box
+body.cyl("fleet_paint", 0.54, 0.54, 0.14, segs=10, loc=g(0.62, -0.55, -1.44), rot=(math.pi / 2, 0, 0), color=CHAR)
 signal.rod("requisition_tag", G(*TUBE[0]) + Vector(g(0, 0, -0.18)), G(*TUBE[0]) + Vector(g(0, 0, -0.42)),
-           0.46, segs=8, color=BRASS)
+           0.47, segs=10, color=BRASS)
 out = (Vector(TUBE[-1]) - Vector(TUBE[-2])).normalized()
 mouth = Vector(TUBE[-1])
-signal.rod("requisition_tag", G(*(mouth - out * 0.12)), G(*(mouth + out * 0.14)), 0.42, segs=8, r2=0.58,
-           color=BRASS)
-body.rod("fleet_paint", G(*(mouth - out * 0.3)), G(*(mouth + out * 0.12)), 0.2, segs=6, r2=0.46, color=CHAR)
+# Watertight double-walled HOLLOW flared brass chute bell (ZERO flat yellow disk cap!) + deep dark charcoal throat bore!
+bell_side = out.cross(Vector((0, 1, 0))).normalized()
+bell_up = bell_side.cross(out).normalized()
+bell_segs = 12
+BELL_PROF = [
+    (-0.16, 0.42), (0.04, 0.52), (0.14, 0.61), (0.16, 0.58),
+    (0.15, 0.50), (0.04, 0.42), (-0.16, 0.34),
+]
+bell_rings = []
+for t_off, rad in BELL_PROF:
+    c_pt = mouth + out * t_off
+    bell_rings.append([signal.bm.verts.new(g(*(c_pt + (bell_side * math.cos(i * math.tau / bell_segs) +
+                                                       bell_up * math.sin(i * math.tau / bell_segs)) * rad)))
+                       for i in range(bell_segs)])
+bell_faces = [signal.bm.faces.new(list(reversed(bell_rings[0]))), signal.bm.faces.new(bell_rings[-1])]
+for lo, hi in zip(bell_rings, bell_rings[1:]):
+    for i in range(bell_segs):
+        j = (i + 1) % bell_segs
+        bell_faces.append(signal.bm.faces.new((lo[i], lo[j], hi[j], hi[i])))
+signal.paint(bell_faces, "requisition_tag", BRASS)
+# Deep recessed dark charcoal inner throat inside the hollow brass bell (reads as a real open pneumatic nozzle!)
+body.rod("fleet_paint", G(*(mouth - out * 0.28)), G(*(mouth + out * 0.04)), 0.32, segs=10, r2=0.41, color="121617")
 
-body.rod("fleet_paint", G(0, 1.15, 0.7), G(*PIVOT), 0.11, segs=6, color=CHAR)
-body.rod("fleet_paint", G(*PIVOT), G(PIVOT[0], PIVOT[1] + 0.55, PIVOT[2]), 0.05, segs=4, color=CHAR)
+# Top radar mast, mounting flange & brass beacon sphere
+body.cyl("fleet_paint", 0.24, 0.18, 0.16, segs=8, loc=g(0, 1.24, 0.70), color=CHAR)
+body.rod("fleet_paint", G(0, 1.18, 0.70), G(*PIVOT), 0.115, segs=8, color=CHAR)
+body.cyl("fleet_paint", 0.16, 0.16, 0.10, segs=8, loc=g(0, 1.80, 0.70), color=SLATE)
+body.rod("fleet_paint", G(*PIVOT), G(PIVOT[0], PIVOT[1] + 0.56, PIVOT[2]), 0.055, segs=6, color=CHAR)
 BEACON = (PIVOT[0], PIVOT[1] + 0.68, PIVOT[2])
-signal.uv("requisition_tag", 0.17, u=6, v=4, loc=g(*BEACON), color=BRASS)
+signal.uv("requisition_tag", 0.18, u=8, v=5, loc=g(*BEACON), color=BRASS)
+
+with body.region(bevel=0.0, subsurf=0):
+    # Crisp un-beveled rivets along front/rear/side upper & lower seams (keeps poly budget tight & crisp!)
+    for rx in (-0.95, 0.0, 0.95):
+        for ry in (-0.98, 0.98):
+            body.paint(body.bolt(g(rx, ry, 1.46), g(0, 0, 1), r=0.036, h=0.024, segs=4, slot="fleet_paint"), "fleet_paint", WORN)
+    for rz in (-0.85, 0.0, 0.85):
+        for sx in (-1, 1):
+            body.paint(body.bolt(g(sx * 1.46, 0.98, rz), g(sx, 0, 0), r=0.036, h=0.024, segs=4, slot="fleet_paint"), "fleet_paint", WORN)
+            body.paint(body.bolt(g(sx * 1.46, -0.98, rz), g(sx, 0, 0), r=0.036, h=0.024, segs=4, slot="fleet_paint"), "fleet_paint", WORN)
+    for rx in (-1.05, 1.05):
+        body.paint(body.bolt(g(rx, 1.14, -1.48), g(0, 0, -1), r=0.036, h=0.024, segs=4, slot="fleet_paint"), "fleet_paint", CHAR)
 
 bmesh.ops.recalc_face_normals(body.bm, faces=body.bm.faces[:])
 bmesh.ops.recalc_face_normals(signal.bm, faces=signal.bm.faces[:])
 body_obj = body.to_object(parent=root)
 signal_obj = signal.to_object(parent=root)
 
+# DispatcherRadar: slatted dieselpunk rotating radar paddle with framed stiffeners
 radar = Part("DispatcherRadar")
 radar.subsurf = 0
+radar.bevel = 0.008
 tilt = (math.radians(-18), 0, 0)
-gbox(radar, "fleet_paint", (1.9, 0.42, 0.08), loc=g(0, 0.2, -0.05), rot=tilt, color=common.mix(PETROL, BONE, 0.3))
-for x in (-0.6, 0.6):
-    gbox(radar, "fleet_paint", (0.06, 0.46, 0.06), loc=g(x, 0.2, -0.1), rot=tilt, color=CHAR)
-radar.cyl("fleet_paint", 0.14, 0.14, 0.16, segs=6, loc=g(0, 0.0, 0), color=CHAR)
+gbox(radar, "fleet_paint", (1.92, 0.44, 0.08), loc=g(0, 0.20, -0.05), rot=tilt, color=common.mix("petrol", "bone", 0.22))
+gbox(radar, "fleet_paint", (1.96, 0.07, 0.11), loc=g(0, 0.40, -0.11), rot=tilt, color=CHAR)
+gbox(radar, "fleet_paint", (1.96, 0.07, 0.11), loc=g(0, 0.01, 0.01), rot=tilt, color=CHAR)
+for x in (-0.90, -0.35, 0.35, 0.90):
+    gbox(radar, "fleet_paint", (0.065, 0.46, 0.10), loc=g(x, 0.20, -0.06), rot=tilt, color=CHAR)
+radar.cyl("fleet_paint", 0.16, 0.16, 0.18, segs=8, loc=g(0, 0.0, 0), color=CHAR)
 bmesh.ops.translate(radar.bm, vec=Vector(g(*PIVOT)), verts=radar.bm.verts)
+bmesh.ops.recalc_face_normals(radar.bm, faces=radar.bm.faces[:])
 radar_obj = radar.to_object(origin=g(*PIVOT), parent=root)
 
 drop = common.empty("drop_mouth", G(*(mouth + out * 0.14)), parent=root)
@@ -182,7 +255,6 @@ if opts["render"]:
     import kill_first_preview
 
     def perch():
-        """Previews only: the dispatcher on a 7 m post top, the ball on the ground below."""
         bpy.ops.mesh.primitive_cylinder_add(vertices=24, radius=1.75, depth=7.0, location=(0, 0, FLOOR - 3.5))
         bpy.context.object.data.materials.append(common._flat("PerchPost", "6f6a5e"))
 

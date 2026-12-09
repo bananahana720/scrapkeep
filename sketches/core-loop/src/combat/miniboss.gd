@@ -6,6 +6,7 @@ const PropMotionRig := preload("res://src/presentation/prop_motion_rig.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
 const HP := 600.0
 const DEFAULT_PLATING := 38.0
@@ -121,16 +122,19 @@ func _build_rank_signifier() -> void:
 	_rank_crown = MeshInstance3D.new()
 	_rank_crown.name = "MinibossRankCrown"
 	_rank_crown.mesh = EliteAffixes.crown_mesh("stamp", 3)
-	_rank_crown_mat = Palette.solid(Palette.BRASS, FlashGuard.spike(1.1, 2.2), false)
+	_rank_crown_mat = EnemyModelKit.dress_painted(Palette.solid(Palette.BRASS, FlashGuard.spike(0.18, 0.34), false), 1.4, true)
+	_rank_crown_mat.vertex_color_use_as_albedo = true
+	_rank_crown_mat.metallic = 0.48
+	_rank_crown_mat.roughness = 0.42
 	_rank_crown.material_override = _rank_crown_mat
-	_rank_crown.position = Vector3(0.0, HALF_HEIGHT + 1.55, 0.0)
+	_rank_crown.position = Vector3(0.0, HALF_HEIGHT + 1.75, 0.0)
 	_rank_crown.scale = Vector3.ONE * 1.45
 	_rank_crown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_rank_ornaments.add_child(_rank_crown)
 	_rank_aura = MeshInstance3D.new()
 	_rank_aura.name = "MinibossAuraRing"
 	_rank_aura.mesh = EliteAffixes.aura_ring_mesh(RADIUS + 1.15)
-	_rank_aura_mat = Palette.solid(Palette.COPPER, FlashGuard.spike(0.8, 1.8), false)
+	_rank_aura_mat = EnemyModelKit.dress_painted(Palette.solid(Palette.COPPER, FlashGuard.spike(0.8, 1.8), false), 1.0, false)
 	_rank_aura_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_rank_aura_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	_rank_aura_mat.albedo_color = Color(Palette.COPPER.r, Palette.COPPER.g, Palette.COPPER.b, FlashGuard.alpha(0.62))
@@ -167,7 +171,7 @@ func _step_rank_signifier(delta: float) -> void:
 		_rank_crown.scale = Vector3.ONE * crown_s
 		_rank_crown_mat.albedo_color = col
 		_rank_crown_mat.emission = col
-		_rank_crown_mat.emission_energy_multiplier = FlashGuard.spike(1.1, (3.2 if weak else 2.2) * phase_boost)
+		_rank_crown_mat.emission_energy_multiplier = FlashGuard.spike(0.22, (1.45 if weak else (0.95 if telegraphing else 0.34)) * phase_boost)
 	if _rank_aura != null and _rank_aura_mat != null:
 		if not calm:
 			_rank_aura.rotate_y(-delta * (1.8 if telegraphing else 0.9) * phase_boost)
@@ -296,7 +300,7 @@ func _begin_attack(to_ball: Vector3) -> void:
 		# It lands as the ring fills, at the end of the crouch and the leap, on ground it can reach.
 		var at := _slam_spot(PackPressure.lead_aim(target, global_position, slam_crouch + SLAM_LEAP, 0.0, 0.0, BODY_CONTACT))
 		_leap_to = Vector3(at.x, terrain.height(at.x, at.z) + HALF_HEIGHT, at.z)
-		_commit_ring(Threat.Type.PROJECTILE, at, SLAM_RADIUS, 4.0)
+		_commit_ring(Threat.Type.INSTANT, at, SLAM_RADIUS, 4.0)
 		telegraph().set_flight(global_position + Vector3.DOWN * HALF_HEIGHT, 4.0 * SLAM_HEIGHT)
 		_enter(State.SLAM_CROUCH)
 	else:
@@ -387,7 +391,7 @@ func _build_model() -> bool:
 	_material.vertex_color_use_as_albedo = true
 	_model_plate_material = _plate_material()
 	_model_plate_material.next_pass = BakeLook.edge_lift()
-	_core_material = Palette.solid(Palette.VERDIGRIS)
+	_core_material = EnemyModelKit.dress_painted(Palette.solid(Palette.VERDIGRIS))
 	for part in parts.meshes:
 		var mi := MeshInstance3D.new()
 		mi.name = part.name
@@ -620,7 +624,7 @@ func _model_pose(delta: float) -> void:
 			var desired := basis.get_rotation_quaternion()
 			basis = Basis(current.slerp(desired, 1.0 - exp(-14.0 * delta))) if delta > 0.0 else Basis(desired)
 		elif bone_name == "MinibossHalo":
-			pos = _pose_rig.transform.affine_inverse() * socket
+			pos = (_pose_rig.transform.affine_inverse() * socket) if weak else Vector3.ZERO
 			basis = body_basis * Basis(Vector3.UP, _clock * 5.0) * rest.basis
 			size = Vector3.ONE if weak else Vector3.ZERO
 		_pose_rig.set_bone_pose_position(index, pos)
@@ -678,7 +682,7 @@ static func hazard_stripe() -> StandardMaterial3D:
 
 
 func _build_armour() -> void:
-	_core_material = Palette.solid(Palette.SAND, 0.4)
+	_core_material = EnemyModelKit.dress_painted(Palette.solid(Palette.SAND, 0.4))
 	_core = MeshInstance3D.new()
 	_core.mesh = EnemyBossCraft.brindle_vent_cap(1.0, 2.0)
 	_core.material_override = _core_material
@@ -695,7 +699,7 @@ func _build_armour() -> void:
 		_plates.append({"node": plate, "side": side})
 	_halo = MeshInstance3D.new()
 	_halo.mesh = EnemyBossCraft.reward_canister_band(1.8, 0.4)
-	_halo.material_override = Palette.unshaded(Palette.SAND)
+	_halo.material_override = EnemyModelKit.dress_painted(Palette.unshaded(Palette.SAND))
 	_halo.position = Vector3.UP * (HALF_HEIGHT + 1.4)
 	_halo.visible = false
 	_visual_parent().add_child(_halo)

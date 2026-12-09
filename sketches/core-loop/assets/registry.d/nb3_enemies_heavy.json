@@ -1,0 +1,65 @@
+{
+  "note": "PR-13 (Wave 3) rebuilt all 8 World 1 Heavy, Elite, Officer, and Old Works combat enemy models in place (1.0000 manifold, zero UV2 edge_lift washout, zero Foreman purple, strict zero-bolt ceramic Old Works enemy_reactor), upgraded all 5 physical 3D elite silhouette crests (stamp, rail, rearblast, arc_fence, slag_wake), fixed foreman.gd 4 flat untextured keys -> 0, and aligned [E03] Miniboss leap slam to Threat.Type.INSTANT. All 8 GLB paths are already registered in assets/registry.json, so assets is intentionally empty to keep fold_registry.py duplicate-free.",
+  "rebuilt_in_place": [
+    {
+      "path": "res://assets/models/world_one/enemy_plated_brute.glb",
+      "tris": 5308,
+      "draws": 3,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01B enemy_plated_brute_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/enemy_deflector.glb",
+      "tris": 3052,
+      "draws": 3,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01B enemy_deflector_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/enemy_dispatcher.glb",
+      "tris": 5948,
+      "draws": 3,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01B enemy_dispatcher_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/enemy_foreman.glb",
+      "tris": 6608,
+      "draws": 3,
+      "manifold": 1.0,
+      "palette": "Warm rust-orange, yellow hard hat, charcoal iron, gleaming brass (ZERO Foreman purple/violet)",
+      "reference": "NB3 PR-01B enemy_foreman_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/enemy_gyro_jammer.glb",
+      "tris": 3792,
+      "draws": 3,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01B enemy_gyro_jammer_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/enemy_miniboss.glb",
+      "tris": 1878,
+      "draws": 3,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01B enemy_miniboss_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/enemy_reactor.glb",
+      "tris": 4096,
+      "assembled_tris": 4792,
+      "draws": 3,
+      "manifold": 1.0,
+      "palette": "Old Works strict zero-bolt smooth cast petrol-jade stoneware ceramic with recessed #9DFF3C ancient-green glow (zero blue light, zero bolts/metal)",
+      "reference": "NB3 PR-01B enemy_reactor_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/enemy_vault.glb",
+      "tris": 1452,
+      "draws": 3,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01B enemy_vault_ref.png"
+    }
+  ],
+  "assets": []
+}

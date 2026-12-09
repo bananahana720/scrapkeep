@@ -12,12 +12,14 @@ import polish
 from common import Part
 
 common.reset()
-polish.enable(detail=1, subsurf=1, bevel_angle=65.0, sharp_angle=65.0)
+# edge=0.0 keeps neutral UV2.y=0.5 so un-beveled fleet_paint arm sleeves never trigger edge_lift cream washout.
+polish.enable(detail=1, subsurf=1, bevel_angle=65.0, sharp_angle=65.0, edge=0.0, ao_strength=0.50)
 root = common.empty("PlatedBrute")
 
 GROUND = -1.1
 CHAR = "charcoal"
 IRON = common.mix("charcoal", "oxide", 0.25)
+CREAM = common.mix("bone", "sandstone", 0.34)
 RIM = "000000"
 BRASS = "brass"
 
@@ -54,7 +56,7 @@ with b.region(bevel=0.014, subsurf=0):
         b.box("paint", (0.10, 0.16, 0.78), loc=(s * 0.66, 0.04, 0.22), color=CHAR)
 bind_new(1)
 
-# Arms: MUST keep the exact unsubdivided 6-sided shoulder-to-fist rod & 2-ring blended sleeve for PC-1 windup tests!
+# Arms: watertight 6-sided shoulder-to-fist rod + closed 2-ring blended sleeve satisfying PC-1 windup tests & 1.0000 manifold!
 for s in (-1, 1):
     b.uv("fleet_paint", 0.29, u=8, v=5, loc=(s * 0.46, 0.0, 0.66))
     with b.region(bevel=0.012, subsurf=0):
@@ -62,35 +64,41 @@ for s in (-1, 1):
     bind_new(1)
     shoulder = Vector((s * 0.48, -0.02, 0.6))
     fist = Vector((s * 0.5, -0.12, -0.4))
+    pad_bone = 2 if s < 0 else 3
     with b.region(bevel=0.0, subsurf=0):
-        faces = b.rod("fleet_paint", shoulder, fist, 0.14, segs=6)
-        pad_bone = 2 if s < 0 else 3
-        bind_new(pad_bone)
         axis = (fist - shoulder).normalized()
-        top = {v for face in faces for v in face.verts
-               if abs((v.co - shoulder).dot(axis)) < 0.00001}
-        top = sorted(top, key=lambda v: math.atan2(v.co.y - shoulder.y, v.co.x - shoulder.x))
+        # Orthonormal frame perpendicular to axis (matches rod ring orientation around shoulder).
+        rot_q = Vector((0.0, 0.0, 1.0)).rotation_difference(axis)
+        top_pts = [shoulder + rot_q @ Vector((0.14 * math.cos(i * math.tau / 6.0),
+                                              0.14 * math.sin(i * math.tau / 6.0), 0.0))
+                   for i in range(6)]
+        top_pts = sorted(top_pts, key=lambda p: math.atan2(p.y - shoulder.y, p.x - shoulder.x))
+        # Closed watertight 2-ring blended shoulder sleeve (bottom cap bone 1, mid 50/50, top cap pad_bone).
         rings = []
-        for offset, pad_weight in ((-0.15, 0.0), (-0.075, 0.5)):
+        for offset, pad_weight in ((-0.15, 0.0), (-0.075, 0.5), (0.0, 1.0)):
             ring = []
-            for vertex in top:
-                lower = b.bm.verts.new(vertex.co + Vector((0, 0, offset)))
-                lower[weights][1] = 1.0 - pad_weight
+            for pt in top_pts:
+                v = b.bm.verts.new(pt + Vector((0.0, 0.0, offset)))
+                if pad_weight < 1.0:
+                    v[weights][1] = 1.0 - pad_weight
                 if pad_weight > 0.0:
-                    lower[weights][pad_bone] = pad_weight
-                ring.append(lower)
+                    v[weights][pad_bone] = pad_weight
+                ring.append(v)
             rings.append(ring)
-        rings.append(top)
+        sleeve_faces = [b.bm.faces.new(list(reversed(rings[0]))), b.bm.faces.new(rings[-1])]
         for lower, upper in zip(rings, rings[1:]):
-            sleeve = [b.bm.faces.new((lower[i], lower[(i + 1) % 6],
-                                    upper[(i + 1) % 6], upper[i])) for i in range(6)]
-            b.paint(sleeve, "fleet_paint")
+            sleeve_faces += [b.bm.faces.new((lower[i], lower[(i + 1) % 6],
+                                             upper[(i + 1) % 6], upper[i])) for i in range(6)]
+        b.paint(sleeve_faces, "fleet_paint")
+        # Separate closed lower arm piston rod starting 10 mm down-axis from shoulder (bound cleanly to pad_bone).
+        b.rod("fleet_paint", shoulder + axis * 0.01, fist, 0.138, segs=6)
+        bind_new(pad_bone)
     # Sculpted dark-iron hydraulic slam-pad hammer head & wrist cuff (bound to pad_bone)
     with b.region(bevel=0.014, subsurf=0):
         b.cyl("paint", 0.18, 0.18, 0.12, segs=8, loc=(s * 0.50, -0.11, -0.26), color=IRON)
         b.box("paint", (0.34, 0.34, 0.24), loc=(s * 0.50, -0.12, -0.44), color=CHAR)
         b.box("paint", (0.38, 0.38, 0.08), loc=(s * 0.50, -0.12, -0.54), color=IRON)
-    bind_new(2 if s < 0 else 3)
+    bind_new(pad_bone)
 
 # Stoplog lifting-beam head/yoke + brass chest nameplate + cast markings
 crew.lifting_beam_head(b, (0, -0.12, 1.0), 0.38)
@@ -128,47 +136,47 @@ body.parent = rig
 p = Part("BrutePlates")
 p.subsurf = 0
 p.bevel = 0.018
-# Front heavy steel ram-shield + recessed center seam panel + heavy brow cornice
-p.box("bare_metal", (2.00, 0.48, 1.88), loc=(0, -1.10, 0.10))
-p.box("bare_metal", (1.36, 0.10, 1.46), loc=(0, -1.35, 0.08))
-p.box("bare_metal", (2.10, 0.62, 0.22), loc=(0, -1.14, 1.02))
+# Front heavy steel ram-shield (warm weathered cream CREAM) + recessed center seam panel + heavy brow cornice
+p.box("bare_metal", (2.00, 0.48, 1.72), loc=(0, -1.10, 0.18), color=CREAM)
+p.box("bare_metal", (1.36, 0.10, 1.34), loc=(0, -1.35, 0.16), color=CREAM)
+p.box("bare_metal", (2.10, 0.62, 0.22), loc=(0, -1.14, 1.02), color=CREAM)
 for s in (-1, 1):
-    # Heavy layered shoulder pauldrons + stepped upper guard + lower shin deflector aprons
-    p.box("bare_metal", (0.70, 1.66, 0.48), loc=(s * 1.14, -0.05, 0.66))
-    p.box("bare_metal", (0.50, 1.38, 0.20), loc=(s * 1.14, -0.05, 0.98))
-    p.box("bare_metal", (0.44, 0.48, 0.50), loc=(s * 0.55, -1.06, -0.85))
-# Rear armored slab + upper cornice
-p.box("bare_metal", (1.50, 0.40, 1.30), loc=(0, 1.00, 0.10))
-p.box("bare_metal", (1.70, 0.30, 0.20), loc=(0, 1.00, 0.85))
+    # Heavy layered shoulder pauldrons + stepped upper guard + compact shin deflector aprons exposing heavy iron boots
+    p.box("bare_metal", (0.70, 1.66, 0.48), loc=(s * 1.14, -0.05, 0.66), color=CREAM)
+    p.box("bare_metal", (0.50, 1.38, 0.20), loc=(s * 1.14, -0.05, 0.98), color=CREAM)
+    p.box("bare_metal", (0.42, 0.44, 0.42), loc=(s * 0.55, -1.06, -0.89), color=CREAM)
+# Rear armored slab raised cleanly to expose the sturdy armored legs & cleated boots from 3/4 and rear!
+p.box("bare_metal", (1.46, 0.38, 1.06), loc=(0, 0.98, 0.28), color=CREAM)
+p.box("bare_metal", (1.68, 0.28, 0.20), loc=(0, 0.98, 0.88), color=CREAM)
 
 with p.region(bevel=0.0, subsurf=0):
-    # Crisp un-beveled glowing rim strips, bolted brackets & corner rivets (calibrated to exact 5308 total tris)
-    p.box("bare_metal", (2.02, 0.06, 0.06), loc=(0, -1.435, 1.135), color=RIM)
-    p.box("bare_metal", (1.96, 0.06, 0.10), loc=(0, -1.37, -0.78), color=RIM)
-    p.box("bare_metal", (1.70, 0.07, 0.06), loc=(0, 1.135, 0.955), color=RIM)
-    # Midline brow keystone lock plate + keystone bolt + rear spine stiffener strap
-    p.box("bare_metal", (0.28, 0.08, 0.26), loc=(0, -1.42, 0.98), color=RIM)
-    p.paint(p.bolt((0, -1.46, 0.98), (0, -1, 0), r=0.07, h=0.045, segs=6), "bare_metal", RIM)
-    p.box("bare_metal", (0.14, 0.07, 1.18), loc=(0, 1.21, 0.12), color=RIM)
+    # Crisp fine-gauge rim seams, bolted gusset brackets & corner rivets (calibrated to exact 5308 total tris!)
+    p.box("bare_metal", (2.02, 0.04, 0.04), loc=(0, -1.435, 1.13), color=RIM)
+    p.box("bare_metal", (1.96, 0.04, 0.06), loc=(0, -1.36, -0.66), color=RIM)
+    p.box("bare_metal", (1.68, 0.05, 0.045), loc=(0, 1.11, 0.975), color=RIM)
+    # Midline brow keystone lock plate + keystone bolt + slim rear spine seam strap
+    p.box("bare_metal", (0.26, 0.06, 0.22), loc=(0, -1.41, 0.98), color=RIM)
+    p.paint(p.bolt((0, -1.45, 0.98), (0, -1, 0), r=0.065, h=0.042, segs=6), "bare_metal", RIM)
+    p.box("bare_metal", (0.065, 0.05, 1.00), loc=(0, 1.175, 0.28), color=RIM)
     for s in (-1, 1):
-        p.box("bare_metal", (0.09, 0.07, 1.56), loc=(s * 0.76, -1.37, 0.10), color=RIM)
-        p.box("bare_metal", (0.07, 0.08, 1.88), loc=(s * 0.985, -1.365, 0.10), color=RIM)
-        p.box("bare_metal", (0.07, 1.40, 0.06), loc=(s * 1.385, -0.05, 1.085), color=RIM)
-        p.box("bare_metal", (0.07, 0.12, 0.50), loc=(s * 1.48, -0.05, 0.66), color=RIM)
-        p.box("bare_metal", (0.46, 0.06, 0.08), loc=(s * 0.55, -1.31, -0.96), color=RIM)
-        # Front upper/lower corner gusset brackets, pauldron flank rib, rear stiffener rib, cheek rivet
-        p.box("bare_metal", (0.22, 0.10, 0.18), loc=(s * 0.88, -1.38, 0.86), color=RIM)
-        p.box("bare_metal", (0.22, 0.10, 0.18), loc=(s * 0.88, -1.38, -0.66), color=RIM)
-        p.box("bare_metal", (0.07, 0.56, 0.12), loc=(s * 1.48, -0.05, 0.44), color=RIM)
-        p.box("bare_metal", (0.10, 0.07, 1.16), loc=(s * 0.52, 1.21, 0.10), color=RIM)
-        p.paint(p.bolt((s * 0.50, -1.40, 0.08), (0, -1, 0), r=0.055, h=0.045, segs=4), "bare_metal", RIM)
-        for z in (-0.54, 0.08, 0.62):
-            p.paint(p.bolt((s * 0.76, -1.40, z), (0, -1, 0), r=0.065, h=0.055, segs=6), "bare_metal", RIM)
+        p.box("bare_metal", (0.048, 0.05, 1.42), loc=(s * 0.74, -1.36, 0.16), color=RIM)
+        p.box("bare_metal", (0.045, 0.06, 1.72), loc=(s * 0.985, -1.355, 0.18), color=RIM)
+        p.box("bare_metal", (0.05, 1.40, 0.045), loc=(s * 1.385, -0.05, 1.08), color=RIM)
+        p.box("bare_metal", (0.05, 0.09, 0.46), loc=(s * 1.48, -0.05, 0.66), color=RIM)
+        p.box("bare_metal", (0.44, 0.045, 0.06), loc=(s * 0.55, -1.29, -0.96), color=RIM)
+        # Front upper/lower corner gusset brackets, pauldron flank rib, slim rear side seam, cheek rivet
+        p.box("bare_metal", (0.22, 0.08, 0.16), loc=(s * 0.88, -1.37, 0.88), color=RIM)
+        p.box("bare_metal", (0.22, 0.08, 0.16), loc=(s * 0.88, -1.37, -0.56), color=RIM)
+        p.box("bare_metal", (0.05, 0.56, 0.08), loc=(s * 1.48, -0.05, 0.44), color=RIM)
+        p.box("bare_metal", (0.055, 0.05, 0.98), loc=(s * 0.54, 1.175, 0.28), color=RIM)
+        p.paint(p.bolt((s * 0.50, -1.40, 0.16), (0, -1, 0), r=0.055, h=0.042, segs=4), "bare_metal", RIM)
+        for z in (-0.42, 0.16, 0.68):
+            p.paint(p.bolt((s * 0.74, -1.39, z), (0, -1, 0), r=0.062, h=0.048, segs=6), "bare_metal", RIM)
         for y in (-0.50, 0.0, 0.45):
-            p.paint(p.bolt((s * 1.14, y, 1.08), (0, 0, 1), r=0.075, h=0.055, segs=6), "bare_metal", RIM)
-    for x in (-0.52, 0.52):
-        for z in (-0.25, 0.35):
-            p.paint(p.bolt((x, 1.20, z), (0, 1, 0), r=0.065, h=0.055, segs=6), "bare_metal", RIM)
+            p.paint(p.bolt((s * 1.14, y, 1.08), (0, 0, 1), r=0.070, h=0.050, segs=6), "bare_metal", RIM)
+    for x in (-0.54, 0.54):
+        p.paint(p.bolt((x, 1.17, 0.55), (0, 1, 0), r=0.060, h=0.048, segs=6), "bare_metal", RIM)
+        p.paint(p.bolt((x, 1.17, -0.02), (0, 1, 0), r=0.060, h=0.048, segs=4), "bare_metal", RIM)
 
 plates = p.to_object(parent=root)
 bpy.context.view_layer.update()
