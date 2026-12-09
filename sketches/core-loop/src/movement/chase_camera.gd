@@ -2,6 +2,7 @@ extends Node3D
 
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const SENSITIVITY := 0.0022
 const STICK_YAW := 2.6
 const STICK_PITCH := 1.6
@@ -15,6 +16,11 @@ const MAX_PUNCH := 20.0
 const FOV_CAP := 88.0
 const FOV_REST := 65.0
 const FOV_FAST := 80.0
+const FOV_BREATHE_MAX := 2.0
+const LOOK_AHEAD_MAX_M := 1.65
+const LOOK_AHEAD_SPEED_START := 6.0
+const LOOK_AHEAD_SPEED_FULL := 36.0
+const LOOK_AHEAD_RATE := 4.5
 const FALL_SPEED := -8.0
 const BIAS_LIMIT := 0.21
 const PROFILE_EASE := 5.0
@@ -94,6 +100,7 @@ var _glance_seconds := 0.0
 var _glance_age := 0.0
 var _glance_from := Vector2.ZERO
 var _glance_drift := 0.0
+var _look_ahead := Vector3.ZERO
 
 
 static func camera_body() -> AnimatableBody3D:
@@ -178,13 +185,23 @@ func snap(heading: Vector3, pitch_value := -0.30) -> void:
 		yaw = atan2(-flat.x, -flat.z)
 	pitch = pitch_value
 	global_position = target.shown_position() + Vector3.UP * 0.8
+	rotation = Vector3(0.0, yaw, 0.0)
+	if arm != null:
+		arm.rotation = Vector3(pitch, 0.0, 0.0)
 	_previous_velocity = target.state.velocity
+	_look_ahead = Vector3.ZERO
 	_kick = Vector3.ZERO
 	_kick_vel = Vector3.ZERO
 	_bank_kick = 0.0
 	_tight = 0.0
 	_contact_lift = 0.0
 	_glance_subject = null
+	if is_inside_tree():
+		reset_physics_interpolation()
+		if arm != null and arm.is_inside_tree():
+			arm.reset_physics_interpolation()
+		if cam != null and cam.is_inside_tree():
+			cam.reset_physics_interpolation()
 
 
 func glance_at(subject: Node3D, seconds := GLANCE_SECONDS) -> void:
@@ -340,7 +357,11 @@ func aim_forward() -> Vector3:
 
 
 func _comfort_scale() -> float:
-	return 0.0 if reduced_motion else motion_scale
+	return 0.0 if (reduced_motion or MotionPrefs.reduced_motion) else motion_scale
+
+
+func look_ahead_offset() -> Vector3:
+	return _look_ahead
 
 
 func set_feel_mode(mode: String) -> void:
@@ -400,7 +421,14 @@ func _process(delta: float) -> void:
 
 	var follow := 1.0 - exp(-lerpf(6.0, 15.0, fraction) * delta)
 	var shoulder := yaw_basis().x * SHOULDER_SIDE + Vector3.UP * SHOULDER_UP
-	var anchor: Vector3 = target.shown_position() + Vector3.UP * 0.8 + shoulder * shoulder_blend
+	var flat_vel := Vector3(velocity.x, 0.0, velocity.z)
+	var flat_speed := flat_vel.length()
+	var lead_target := Vector3.ZERO
+	if not reduced_motion and not MotionPrefs.reduced_motion and flat_speed > LOOK_AHEAD_SPEED_START:
+		var lead_share := clampf((flat_speed - LOOK_AHEAD_SPEED_START) / (LOOK_AHEAD_SPEED_FULL - LOOK_AHEAD_SPEED_START), 0.0, 1.0)
+		lead_target = (flat_vel / flat_speed) * (LOOK_AHEAD_MAX_M * smoothstep(0.0, 1.0, lead_share) * (1.0 - shoulder_blend))
+	_look_ahead = _look_ahead.lerp(lead_target, 1.0 - exp(-LOOK_AHEAD_RATE * delta))
+	var anchor: Vector3 = target.shown_position() + Vector3.UP * 0.8 + _look_ahead + shoulder * shoulder_blend
 	global_position = global_position.lerp(anchor, lerpf(follow, 1.0, shoulder_blend * 0.5))
 	var ease := 1.0 - exp(-4.0 * delta)
 	var speed_arm := lerpf(7.5, 10.5, fraction)
@@ -423,7 +451,8 @@ func _process(delta: float) -> void:
 	arm.spring_length = lerpf(arm.spring_length, lerpf(speed_arm, SHOULDER_ARM, shoulder_blend), maxf(ease, shoulder_blend * 0.25))
 	_punch = move_toward(_punch, 0.0, _punch_decay * delta)
 	var feel: Dictionary = FEEL_PRESETS[feel_mode]
-	var fast_fov := FOV_FAST + float(feel["fov_fast_add"]) * _comfort_scale()
+	var high_speed_breathe := FOV_BREATHE_MAX * smoothstep(0.35, 1.0, fraction) * _comfort_scale()
+	var fast_fov := FOV_FAST + float(feel["fov_fast_add"]) * _comfort_scale() + high_speed_breathe
 	_base_fov = lerpf(_base_fov, lerpf(FOV_REST, fast_fov, fraction), ease)
 
 	rotation = Vector3(0.0, yaw, 0.0)

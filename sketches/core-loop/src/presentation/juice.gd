@@ -402,14 +402,15 @@ func pulse(amount: float) -> void:
 
 
 func _on_landed(impact: float) -> void:
-	squash(clampf(impact / 26.0, 0.0, 0.42), player.state.contact_normal)
+	squash(clampf(impact / 24.0, 0.0, 0.44), player.state.contact_normal)
 	rumble("landed", clampf((impact - 10.0) / 16.0, 0.0, 1.0))
 	if impact > 18.0:
 		_camera("kick", "landed", Vector3.DOWN, impact * 0.012)
 
 
 func _on_jumped(air: bool) -> void:
-	squash(-0.22 if air else -0.28, Vector3.UP)
+	if not _reduced_motion:
+		squash(-0.24 if air else -0.30, Vector3.UP)
 
 
 func _on_slammed(_at: Vector3, strength: float, _flatness: float) -> void:
@@ -431,8 +432,9 @@ func _process(delta: float) -> void:
 	var juice: Node3D = player.juice_node()
 	var basis := _axis_scale(_axis, _squash)
 	var flat: Vector3 = player.planar_velocity()
-	if flat.length() > 1.0:
-		basis = _axis_scale(flat.normalized(), -0.1 * player.speed_fraction()) * basis
+	if not _reduced_motion and flat.length() > 1.0:
+		var smear := lerpf(0.06, 0.20, smoothstep(0.20, 1.0, player.speed_fraction()))
+		basis = _axis_scale(flat.normalized(), -smear) * basis
 	juice.basis = basis.scaled(Vector3.ONE * shell)
 	var ground: Vector3 = player.state.contact_normal if player.state.grounded else Vector3.UP
 	juice.position = -_axis * Tuning.RADIUS * clampf(_squash, -0.3, MAX_SQUASH) * 0.9 * shell + ground * Tuning.RADIUS * (shell - 1.0)

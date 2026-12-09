@@ -1312,7 +1312,7 @@ void fragment() {
 	var _drawn_size := Vector2.ZERO
 
 	func _ready() -> void:
-		set_anchors_preset(Control.PRESET_FULL_RECT)
+		set_anchors_preset(Control.PRESET_TOP_LEFT)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		visible = false
 		_ensure_material()
@@ -1421,10 +1421,54 @@ void fragment() {
 				draw_polygon(shape["poly"], shape["colors"])
 			else:
 				draw_colored_polygon(shape["poly"], shape["color"])
+		if _strength >= 0.72 and _warm_left <= 0:
+			_draw_heavy_comic_accents(_drawn_size)
 		var cost := Time.get_ticks_usec() - began
 		shape_calls += 1
 		shape_usec += cost
 		shape_usec_max = maxi(shape_usec_max, cost)
+
+	func _draw_heavy_comic_accents(rect: Vector2) -> void:
+		var m := minf(rect.x, rect.y)
+		if m < 32.0:
+			return
+		var notch := m * 0.115
+		var ink := Color(INK.r, INK.g, INK.b, 0.90)
+		var corners := [
+			PackedVector2Array([Vector2.ZERO, Vector2(notch * 1.45, 0.0), Vector2(0.0, notch)]),
+			PackedVector2Array([Vector2(rect.x, 0.0), Vector2(rect.x - notch * 1.45, 0.0), Vector2(rect.x, notch)]),
+			PackedVector2Array([rect, Vector2(rect.x - notch * 1.45, rect.y), Vector2(rect.x, rect.y - notch)]),
+			PackedVector2Array([Vector2(0.0, rect.y), Vector2(notch * 1.45, rect.y), Vector2(0.0, rect.y - notch)]),
+		]
+		for poly in corners:
+			drawn += 1
+			draw_colored_polygon(poly, ink)
+		var focus := _focus.clamp(Vector2.ZERO, rect)
+		var cream := Color(Palette.LEDGER_CREAM.r, Palette.LEDGER_CREAM.g, Palette.LEDGER_CREAM.b, FlashGuard.alpha(0.90))
+		var cyan := Color(Palette.ARC.r, Palette.ARC.g, Palette.ARC.b, FlashGuard.alpha(0.84))
+		var deep_band := m * 0.255
+		var phase := float(_seed & 31) * 0.03
+		for k in 8:
+			var angle := phase + TAU * float(k) / 8.0 + 0.21
+			var dir := Vector2(cos(angle), sin(angle))
+			var exit := INF
+			if dir.x > 0.001:
+				exit = minf(exit, (rect.x - focus.x) / dir.x)
+			elif dir.x < -0.001:
+				exit = minf(exit, -focus.x / dir.x)
+			if dir.y > 0.001:
+				exit = minf(exit, (rect.y - focus.y) / dir.y)
+			elif dir.y < -0.001:
+				exit = minf(exit, -focus.y / dir.y)
+			if exit == INF or exit < 1.0:
+				continue
+			var inner := maxf(0.0, exit - deep_band * (0.92 if k % 2 == 0 else 0.78))
+			var half_w := (14.0 if k % 2 == 0 else 10.5) * clampf(_strength, 0.72, 1.15)
+			var side := Vector2(-dir.y, dir.x) * half_w
+			var tip := focus + dir * inner
+			var outer := focus + dir * (exit + half_w * 2.0)
+			drawn += 1
+			draw_colored_polygon(PackedVector2Array([tip, outer + side, outer - side]), cream if k % 2 == 0 else cyan)
 
 	func _shapes(rect: Vector2) -> Array:
 		var out := []

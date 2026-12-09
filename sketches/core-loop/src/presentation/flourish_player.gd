@@ -5,6 +5,7 @@ signal started(id: String)
 
 const Rows := preload("res://src/presentation/flourish_rows.gd")
 const Palette := preload("res://src/core/palette.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Inset := preload("res://src/presentation/flourish_inset.gd")
@@ -250,7 +251,7 @@ func advance(delta: float) -> void:
 			_place_word(entry.node, entry.piece)
 		elif String(entry.piece.kind) == "panels":
 			_reveal_panels(entry)
-	if _lines != null:
+	if _lines != null and String(_lines.get("mode")) != "":
 		_lines.queue_redraw()
 
 
@@ -691,7 +692,8 @@ class Lines extends Control:
 			return
 		var centre := size * 0.5
 		var reach := size.length()
-		var clock: float = player.clock
+		var calm: bool = player.reduced_motion or MotionPrefs.reduced_motion
+		var clock: float = 0.0 if calm else floorf(float(player.clock) * 30.0) / 30.0
 		var primary := Color(tint.r, tint.g, tint.b, 0.28)
 		var bright := Color(1.0, 1.0, 1.0, 0.34)
 		for i in 48:

@@ -1989,6 +1989,11 @@ func _warn_threat(node: Node) -> void:
 		return
 	var db: float = PRIORITY_DB[int(row["priority"])] - PRIORITY_DB[Rows.priority(kind)] - _threat_distance_db(node)
 	var sounded := play(kind, db, 1.0, "SFX", row["sound"])
+	var attack_id := String(node.get("attack_id")) if node.get("attack_id") is String else ""
+	if attack_id != "":
+		var warn_cue := EventKinds.attack_warn_cue(attack_id)
+		if warn_cue != EventKinds.NONE and SfxBank.has_recipe(warn_cue):
+			play(kind, db, 1.0, "SFX", warn_cue)
 	for layer in [node.get("owner_voice"), node.get("mechanic_tag")]:
 		if layer is String and layer != "":
 			play(kind, db, 1.0, "SFX", layer)
@@ -3624,9 +3629,12 @@ func _on_died() -> void:
 func _on_slammed(_at: Vector3, strength: float, flatness: float) -> void:
 	if strength < 0.05:
 		return
-	play("slammed", lerpf(-8.0, 0.0, clampf(strength, 0.0, 1.0)), lerpf(1.1, 0.9, clampf(strength - 0.5, 0.0, 1.0)))
-	var weight := clampf(strength, 0.0, 1.0) * lerpf(0.5, 1.0, clampf(flatness, 0.0, 1.0))
+	var clamped_strength := clampf(strength, 0.0, 1.0)
+	play("slammed", lerpf(-8.0, 0.0, clamped_strength), lerpf(1.1, 0.9, clampf(strength - 0.5, 0.0, 1.0)))
+	var weight := clamped_strength * lerpf(0.5, 1.0, clampf(flatness, 0.0, 1.0))
 	play("slammed", lerpf(-12.0, 0.0, weight), Harmony.ratio(lerpf(0.0, -5.0, weight)), "SFX", "womp")
+	if strength >= 0.75 and flatness >= 0.5:
+		play("slammed", lerpf(-6.0, -1.5, clamped_strength), lerpf(1.06, 0.94, clamped_strength), "SFX", "smash_crack")
 
 
 func _on_launched(_velocity: Vector3) -> void:
@@ -4225,7 +4233,13 @@ const BRINDLE_TELEGRAPHS := {
 func _on_boss_telegraph(attack_id: String, seconds_until: float) -> void:
 	if engine.track == "warden":
 		engine.parameter_danger("boss_attack_telegraphed")
-	play("boss_attack_telegraphed", 0.0, Harmony.ratio(lerpf(3.0, 0.0, clampf(seconds_until / 1.5, 0.0, 1.0))), "SFX", String(BRINDLE_TELEGRAPHS.get(attack_id, "")))
+	var urgency := Harmony.ratio(lerpf(3.0, 0.0, clampf(seconds_until / 1.5, 0.0, 1.0)))
+	var sound_override := String(BRINDLE_TELEGRAPHS.get(attack_id, ""))
+	if sound_override == "":
+		var warn_cue := EventKinds.attack_warn_cue(attack_id)
+		if warn_cue != EventKinds.NONE and SfxBank.has_recipe(warn_cue):
+			sound_override = warn_cue
+	play("boss_attack_telegraphed", 0.0, urgency, "SFX", sound_override)
 
 
 func _on_fight_phase(fight_id: String, phase: int, _phases: int) -> void:
@@ -4247,8 +4261,13 @@ func _on_fight_phase(fight_id: String, phase: int, _phases: int) -> void:
 		_refresh_moment()
 
 
-func _on_attack_cued(_fight_id: String, _attack_id: String, _seconds_until: float) -> void:
-	play("attack_cued")
+func _on_attack_cued(_fight_id: String, attack_id: String, seconds_until: float) -> void:
+	var warn_cue := EventKinds.attack_warn_cue(attack_id)
+	var pitch := Harmony.ratio(lerpf(2.0, 0.0, clampf(seconds_until / 1.2, 0.0, 1.0))) if seconds_until > 0.0 else 1.0
+	if warn_cue != EventKinds.NONE and SfxBank.has_recipe(warn_cue):
+		play("attack_cued", 0.0, pitch, "SFX", warn_cue)
+	else:
+		play("attack_cued", 0.0, pitch)
 
 
 func _on_weak_point(_point_id: String) -> void:

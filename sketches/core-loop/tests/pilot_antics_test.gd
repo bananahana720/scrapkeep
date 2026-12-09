@@ -134,6 +134,9 @@ const SEEK_CAP := 4
 
 
 func _stream(antic, animator: AnimationPlayer, pilot: Node3D, id: String) -> void:
+	var saved_step_hz: float = antic.step_hz
+	_t.eq("%s defaults to STEP_30 decorative cadence" % id, saved_step_hz, PilotAntics.STEP_30)
+	antic.step_hz = PilotAntics.STEP_SMOOTH
 	var skeleton := pilot.find_children("*", "Skeleton3D", true, false)[0] as Skeleton3D
 	skeleton.reset_bone_poses()
 	var rest := _rotations(skeleton)
@@ -188,6 +191,7 @@ func _stream(antic, animator: AnimationPlayer, pilot: Node3D, id: String) -> voi
 			% [id, skeleton.get_bone_name(plant.bone), pop.over, limits[plant.bone]], pop.over > 1.0)
 		antic.apply(1.0)
 	_cost(antic, id)
+	antic.step_hz = saved_step_hz
 	animator.stop()
 	skeleton.reset_bone_poses()
 

@@ -1,5 +1,11 @@
 extends RefCounted
 
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+
+const STEP_SMOOTH := 0.0
+const STEP_30 := 30.0
+const STEP_HZ := STEP_30
+
 const LEVER_DEG := 35.0
 const CRANK_DEG := 180.0
 const PLUNGER_M := 0.06
@@ -116,17 +122,24 @@ func needs_facts() -> bool:
 	return not _rows.is_empty()
 
 
+static func effective_step_hz(rate := STEP_HZ) -> float:
+	if MotionPrefs.reduced_motion or rate <= 0.0:
+		return 0.0
+	return rate
+
+
 func cast(_clip: String, control: String, contact_seconds: float) -> void:
 	var node := _node("Control." + control)
 	if node == null:
 		return
+	var curve := "" if MotionPrefs.reduced_motion else "out_quad"
 	var kind: String = CONTROL_KINDS.get(control, "lever")
 	if kind in PRESS_KINDS:
-		_start(node, "pos", 1, -PLUNGER_M, THROW_S, RETURN_S, contact_seconds)
+		_start(node, "pos", 1, -PLUNGER_M, THROW_S, RETURN_S, contact_seconds, false, curve)
 	elif kind == "crank":
-		_start(node, "rot", 0, CRANK_DEG, THROW_S, RETURN_S, contact_seconds)
+		_start(node, "rot", 0, CRANK_DEG, THROW_S, RETURN_S, contact_seconds, false, curve)
 	else:
-		_start(node, "rot", 0, LEVER_DEG, THROW_S, RETURN_S, contact_seconds)
+		_start(node, "rot", 0, LEVER_DEG, THROW_S, RETURN_S, contact_seconds, false, curve)
 
 
 static func cast_control(pilot_class: String, clip: String) -> String:
@@ -145,10 +158,11 @@ func shot() -> bool:
 
 
 func kick() -> void:
+	var curve := "" if MotionPrefs.reduced_motion else "out_quad"
 	for pedal in ["Control.Pedal.L", "Control.Pedal.R"]:
 		var node := _node(pedal)
 		if node != null:
-			_start(node, "rot", 0, PEDAL_DEG, PEDAL_S, RETURN_S, 0.0)
+			_start(node, "rot", 0, PEDAL_DEG, PEDAL_S, RETURN_S, 0.0, false, curve)
 
 
 func ultimate_started() -> void:
