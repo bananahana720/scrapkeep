@@ -42727,6 +42727,50 @@
    "loader": "src/core/palette.gd:78 (format string textures/%s.webp)"
   },
   {
+   "id": "nb3_plate_fleet.png",
+   "path": "res://assets/textures/ui/nb3_plate_fleet.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/ui_tokens.gd nine_patch()",
+   "provenance": {
+    "recipe": "gemini-api image -m gemini-nano-banana-3 + 9-patch post-process (256x256, M=32, opaque #3E2219 center)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_plate_keeper.png",
+   "path": "res://assets/textures/ui/nb3_plate_keeper.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/ui_tokens.gd nine_patch()",
+   "provenance": {
+    "recipe": "gemini-api image -m gemini-nano-banana-3 + 9-patch post-process (256x256, M=32, opaque #242A28 center)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_plate_old_works.png",
+   "path": "res://assets/textures/ui/nb3_plate_old_works.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/ui_tokens.gd nine_patch()",
+   "provenance": {
+    "recipe": "gemini-api image -m gemini-nano-banana-3 + 9-patch post-process (256x256, M=32, opaque #10262A center, zero bolts, #9DFF3C corner seam)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
+   "id": "nb3_plate_rogue.png",
+   "path": "res://assets/textures/ui/nb3_plate_rogue.png",
+   "class": "texture",
+   "ships": true,
+   "loader": "res://src/ui/ui_tokens.gd nine_patch()",
+   "provenance": {
+    "recipe": "gemini-api image -m gemini-nano-banana-3 + 9-patch post-process (256x256, M=32, opaque #161918 center, rough chalk rule + masking tape corners)",
+    "model": "gemini-nano-banana-3"
+   }
+  },
+  {
    "path": "res://assets/textures/wet-spill-stone.webp",
    "class": "texture",
    "ships": true,
@@ -44413,6 +44457,10 @@
   "nb3_ancient_enamel_ceramic_roughness.png",
   "nb3_packed_sand_floor_normal.png",
   "nb3_pilot_illustrated_fabric_normal.png",
+  "nb3_plate_fleet.png",
+  "nb3_plate_keeper.png",
+  "nb3_plate_old_works.png",
+  "nb3_plate_rogue.png",
   "nb3_riveted_gyro_metal_normal.png",
   "nb3_riveted_gyro_metal_roughness.png",
   "nb3_rusted_salvaged_plate_normal.png",
