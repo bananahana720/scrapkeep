@@ -21,6 +21,43 @@ const ALLY_LAST_META := "ally_attack_budget_last"
 const ALLY_START := 2
 const ALLY_LATE := 3
 const ALLY_MIN_GAP := 0.25
+const HEAD_META := "_attack_budget_head"
+const ALLY_HEAD_META := "_attack_budget_ally_head"
+const HIVES_META := "_attack_budget_hives"
+
+static var _spatial_query := Callable()
+
+
+static func _reset() -> void:
+	_spatial_query = Callable()
+
+
+static func set_spatial_query(query: Callable) -> void:
+	_spatial_query = query
+
+
+static func clear_spatial_query() -> void:
+	_spatial_query = Callable()
+
+
+static func nearby_units(center: Vector3, radius: float, tree: SceneTree = null, group: String = "enemy") -> Array:
+	if _spatial_query.is_valid():
+		var hit = _spatial_query.call(center, radius, group)
+		if hit is Array:
+			return hit
+	if tree == null:
+		return []
+	var out: Array = []
+	var r_sq := radius * radius
+	for node in tree.get_nodes_in_group(group):
+		if not is_instance_valid(node) or not (node is Node3D):
+			continue
+		var pos: Vector3 = (node as Node3D).global_position
+		var dx := pos.x - center.x
+		var dz := pos.z - center.z
+		if dx * dx + dz * dz <= r_sq:
+			out.append(node)
+	return out
 
 
 static func cap_at(heft_class: int, world: int) -> int:
@@ -61,11 +98,10 @@ static func ask(unit: Node) -> bool:
 	if not joins:
 		if not _gap_open(tree):
 			return false
-		var mine := _ticket(unit)
-		for other in tree.get_nodes_in_group(WAITING):
-			if other != unit and _before(_ticket(other), mine):
-				return false
+		if not _is_head(unit, tree, WAITING, HEAD_META):
+			return false
 	unit.remove_from_group(WAITING)
+	_invalidate_head(tree, HEAD_META, unit)
 	unit.add_to_group(ATTACKING)
 	tree.root.set_meta(LAST_META, Engine.get_physics_frames())
 	tree.root.set_meta(VOLLEY_META, volley_of(unit))
@@ -74,14 +110,84 @@ static func ask(unit: Node) -> bool:
 
 static func defends_hive(unit: Node, tree: SceneTree) -> bool:
 	var at: Vector3 = (unit as Node3D).global_position
-	for hive in tree.get_nodes_in_group(ANCHOR_GROUP):
-		if hive.get("kind") != "warden" or hive.get("family") != HIVE_FAMILY or not is_instance_valid(hive):
+	var r_sq := DEFEND_RADIUS * DEFEND_RADIUS
+	for hive in _hive_defenders(tree):
+		if not is_instance_valid(hive):
 			continue
 		if hive.has_method("is_dead") and hive.is_dead():
 			continue
-		if (hive as Node3D).global_position.distance_to(at) <= DEFEND_RADIUS:
+		var hp: Vector3 = (hive as Node3D).global_position
+		var dx := hp.x - at.x
+		var dy := hp.y - at.y
+		var dz := hp.z - at.z
+		if dx * dx + dy * dy + dz * dz <= r_sq:
 			return true
 	return false
+
+
+static func _hive_defenders(tree: SceneTree) -> Array:
+	if tree == null or tree.root == null:
+		return []
+	var frame := Engine.get_physics_frames()
+	var cached = tree.root.get_meta(HIVES_META, null)
+	if cached is Array and cached.size() == 2 and int(cached[0]) == frame:
+		return cached[1]
+	var hives: Array = []
+	for hive in tree.get_nodes_in_group(ANCHOR_GROUP):
+		if not is_instance_valid(hive):
+			continue
+		if hive.get("kind") != "warden" or hive.get("family") != HIVE_FAMILY:
+			continue
+		if hive.has_method("is_dead") and hive.is_dead():
+			continue
+		hives.append(hive)
+	tree.root.set_meta(HIVES_META, [frame, hives])
+	return hives
+
+
+static func _is_head(unit: Node, tree: SceneTree, group: String, meta_key: String) -> bool:
+	if tree == null or tree.root == null:
+		return true
+	var frame := Engine.get_physics_frames()
+	var mine := _ticket_for(unit, group)
+	var cached = tree.root.get_meta(meta_key, null)
+	if cached is Array and cached.size() == 2 and int(cached[0]) == frame:
+		var head = instance_from_id(int(cached[1]))
+		if head != null and is_instance_valid(head) and head.is_in_group(group):
+			if head == unit:
+				return true
+			var head_ticket := _ticket_for(head, group)
+			if _before(head_ticket, mine):
+				return false
+			# `unit` joined this frame with a lower instance id than the cached head.
+			tree.root.set_meta(meta_key, [frame, unit.get_instance_id()])
+			return true
+	var best: Node = unit
+	var best_ticket := mine
+	for other in tree.get_nodes_in_group(group):
+		if other == unit or not is_instance_valid(other):
+			continue
+		var ticket := _ticket_for(other, group)
+		if _before(ticket, best_ticket):
+			best = other
+			best_ticket = ticket
+	tree.root.set_meta(meta_key, [frame, best.get_instance_id()])
+	return best == unit
+
+
+static func _invalidate_head(tree: SceneTree, meta_key: String, unit: Node = null) -> void:
+	if tree == null or tree.root == null or not tree.root.has_meta(meta_key):
+		return
+	if unit == null:
+		tree.root.remove_meta(meta_key)
+		return
+	var cached = tree.root.get_meta(meta_key, null)
+	if cached is Array and cached.size() == 2 and int(cached[1]) == unit.get_instance_id():
+		tree.root.remove_meta(meta_key)
+
+
+static func _ticket_for(unit: Node, group: String) -> Array:
+	return [int(unit.get_meta(group, 0)), unit.get_instance_id()]
 
 
 static func volley_of(unit: Node) -> Array:
@@ -95,7 +201,9 @@ static func _joins_volley(unit: Node, tree: SceneTree) -> bool:
 
 
 static func withdraw(unit: Node) -> void:
-	if unit.is_in_group(WAITING):
+	if unit != null and is_instance_valid(unit) and unit.is_in_group(WAITING):
+		if unit.is_inside_tree():
+			_invalidate_head(unit.get_tree(), HEAD_META, unit)
 		unit.remove_from_group(WAITING)
 
 
@@ -184,11 +292,10 @@ static func ask_ally(unit: Node, heft_class := 1) -> bool:
 		return false
 	if not _ally_gap_open(tree):
 		return false
-	var mine := _ally_ticket(unit)
-	for other in tree.get_nodes_in_group(ALLY_WAITING):
-		if other != unit and _before(_ally_ticket(other), mine):
-			return false
+	if not _is_head(unit, tree, ALLY_WAITING, ALLY_HEAD_META):
+		return false
 	unit.remove_from_group(ALLY_WAITING)
+	_invalidate_head(tree, ALLY_HEAD_META, unit)
 	unit.add_to_group(ALLY_ATTACKING)
 	tree.root.set_meta(ALLY_LAST_META, Engine.get_physics_frames())
 	return true
@@ -196,6 +303,8 @@ static func ask_ally(unit: Node, heft_class := 1) -> bool:
 
 static func withdraw_ally(unit: Node) -> void:
 	if unit != null and is_instance_valid(unit) and unit.is_in_group(ALLY_WAITING):
+		if unit.is_inside_tree():
+			_invalidate_head(unit.get_tree(), ALLY_HEAD_META, unit)
 		unit.remove_from_group(ALLY_WAITING)
 
 
@@ -215,6 +324,8 @@ static func reset_ally(tree: SceneTree) -> void:
 			node.remove_from_group(ALLY_WAITING)
 	if tree.root != null and tree.root.has_meta(ALLY_LAST_META):
 		tree.root.remove_meta(ALLY_LAST_META)
+	if tree.root != null and tree.root.has_meta(ALLY_HEAD_META):
+		tree.root.remove_meta(ALLY_HEAD_META)
 
 
 static func ally_gap_frames() -> int:

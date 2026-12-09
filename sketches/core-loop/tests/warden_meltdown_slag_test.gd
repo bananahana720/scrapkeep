@@ -50,6 +50,8 @@ func _on_hit(amount: float, _push: Vector3) -> void:
 
 
 func _on_phase(facts: Dictionary) -> void:
+	if String(facts.get("geometry", {}).get("form", "")) != "lane":
+		return
 	_phases.append(String(facts["phase"]))
 	_facts.append(facts)
 	if facts["row"] != "W01":
@@ -162,6 +164,7 @@ func _check_flume_origin() -> void:
 		fleet.dress("warden", {"family": Roster.REACTOR, "stage": 1, "fleet": fleet, "plating": 30.0, "hp": 800.0,
 			"mount_driver": driver}))
 	_facts.clear()
+	_phases.clear()
 	warden.attack_phase.connect(_on_phase)
 	_place_ball(warden.global_position + Vector3(0.0, 1.0, 12.0))
 	var guard := 0

@@ -1,6 +1,7 @@
 extends RefCounted
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 
 const ROWS := {
 	"chaser": {"color_role": "hazard", "shape": "bar", "sound": "none", "attacks": {"E01": ["WINDUP"]},
@@ -102,20 +103,36 @@ static func row(kind: String, enemy: Object, attack: String) -> Dictionary:
 		"color_role": spec.color_role, "shape": shape, "lead_seconds": lead, "sound": spec.sound}
 
 
+static func timing_window(kind: String, enemy: Object, attack: String) -> Dictionary:
+	var cue := row(kind, enemy, attack)
+	var startup := float(cue.get("lead_seconds", -1.0)) if not cue.is_empty() else -1.0
+	return TelegraphRecord.window_of(attack if attack != "" else kind, startup)
+
+
+static func remaining_seconds(cue: Dictionary, progress: float) -> float:
+	return TelegraphRecord.remaining_seconds(float(cue.get("lead_seconds", 0.0)), progress)
+
+
 static func has_state_facts(kind: String) -> bool:
 	return kind == "warden" or kind == "swarm_remnant"
 
 
 static func state_facts(enemy: Object) -> Array[Dictionary]:
 	var facts: Array[Dictionary] = []
+	if enemy == null or not is_instance_valid(enemy):
+		return facts
+	if enemy.has_method("attack_facts"):
+		var live_facts: Dictionary = enemy.attack_facts()
+		if not live_facts.is_empty() and String(live_facts.get("phase", "")) == TelegraphRecord.PHASE_STARTUP:
+			return facts
 	var kind: String = enemy.get("kind")
 	if kind == "warden":
 		if enemy.get("_charging"):
 			var family: String = enemy.get("family")
 			var attack := "W01" if family == "reactor" else ("W02" if family == "swarm" else "W04")
-			facts.append({"row": attack, "phase": "windup", "progress": enemy.charge_fraction(), "at": enemy.global_position})
+			facts.append({"row": attack, "phase": TelegraphRecord.PHASE_STARTUP, "progress": TelegraphRecord.phase_progress(float(enemy.charge_fraction()), 1.0), "at": enemy.global_position})
 	elif kind == "swarm_remnant":
 		var swarm = enemy.get("swarm")
 		if swarm != null and swarm.state == swarm.State.LOCKED and swarm.lane() == enemy.telegraph():
-			facts.append({"row": "E17", "phase": "windup", "progress": swarm.t / swarm.LOCK_WARN, "at": enemy.global_position})
+			facts.append({"row": "E17", "phase": TelegraphRecord.PHASE_STARTUP, "progress": TelegraphRecord.phase_progress(float(swarm.t), float(swarm.LOCK_WARN)), "at": enemy.global_position})
 	return facts

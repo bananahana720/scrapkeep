@@ -1,6 +1,14 @@
 extends RefCounted
 
-const Threat := preload("res://src/combat/threat_grammar.gd")
+const PHASE_STARTUP := "windup"
+const PHASE_ACTIVE := "strike"
+const PHASE_RECOVERY := "recover"
+const PHASE_CANCELLED := "cancelled"
+const PHASES := [PHASE_STARTUP, PHASE_ACTIVE, PHASE_RECOVERY, PHASE_CANCELLED]
+enum WindowPhase { STARTUP, ACTIVE, RECOVERY }
+
+const CLIP_FPS := 30.0
+const CLIP_ATTACK_CAP := 0.6
 
 const RECOVERY := 0.75
 const REACTION_FLOOR := 0.4
@@ -77,6 +85,56 @@ const ROWS := {
 		"recovery_before": 0.0, "reason": "The lamps light out along the boom for 1.1 s, then it swings through the lane for 0.6 s: leave the lane, or bowl through it at FAST tier and pop the floats."},
 }
 
+const ACTIVE_SECONDS := {
+	"E01": 0.34,
+	"E02": 0.45,
+	"E05": 3.0,
+	"E06": 2.2,
+	"E07": 2.6,
+	"E08": 2.6,
+	"E09": 0.15,
+	"E10": 2.6,
+	"E11": 1.9,
+	"E12": 3.0,
+	"E13": 0.4,
+	"E14": 0.4,
+	"E15": 2.0,
+	"E16": 5.0,
+	"E17": 1.1,
+	"E18": 5.0,
+	"E19": 1.2,
+	"E20": 0.2,
+	"E21": 3.0,
+	"E22": 1.3,
+	"E23": 2.1,
+	"E24": 1.0,
+	"E25": 0.05,
+	"E26": 0.05,
+	"E27": 3.7,
+	"E30": 2.0,
+	"E31": 0.0,
+	"E32": 0.2,
+	"E33": 3.5,
+	"E40": 0.6,
+}
+
+const SPECIAL_WINDOWS := {
+	"E03": {"kind": "miniboss", "startup": 1.4, "active": 0.0, "recovery": 2.4, "cooldown": 0.0},
+	"E04": {"kind": "miniboss", "startup": 1.0, "active": 0.9, "recovery": 2.4, "cooldown": 0.0},
+	"E34": {"kind": "rogue_crane", "startup": 1.7143, "active": 0.8571, "recovery": 2.5714, "cooldown": 0.0},
+	"E35": {"kind": "rogue_crane", "startup": 2.1429, "active": 0.4286, "recovery": 2.5714, "cooldown": 0.0},
+	"E36": {"kind": "rogue_skip", "startup": 1.6552, "active": 1.6552, "recovery": 2.4828, "cooldown": 0.0},
+	"E37": {"kind": "rogue_skip", "startup": 2.0690, "active": 0.4138, "recovery": 2.4828, "cooldown": 0.0},
+	"E38": {"kind": "rogue_tender", "startup": 1.2, "active": 0.4, "recovery": 2.4, "cooldown": 0.0},
+	"E39": {"kind": "rogue_tender", "startup": 2.0, "active": 0.4, "recovery": 2.4, "cooldown": 0.0},
+	"W01": {"kind": "warden", "startup": 2.0, "active": 0.0, "recovery": 0.0, "cooldown": 6.0},
+	"W02": {"kind": "warden", "startup": 2.0, "active": 0.0, "recovery": 0.0, "cooldown": 6.0},
+	"W03": {"kind": "warden", "startup": 1.2, "active": 1.1, "recovery": 0.0, "cooldown": 2.0},
+	"W04": {"kind": "warden", "startup": 2.0, "active": 0.0, "recovery": 0.0, "cooldown": 6.0},
+	"W06": {"kind": "warden", "startup": 0.0, "active": 8.0, "recovery": 0.0, "cooldown": 8.0},
+	"W07": {"kind": "warden", "startup": 0.0, "active": 0.0, "recovery": 0.0, "cooldown": 0.0},
+}
+
 const PLAYER_STARTED := {
 	"E31": "Prop crew roof drop: a ram on the prop starts it once; the crew has no attack of its own (design-v3/WORLD-ROSTERS.md).",
 }
@@ -115,11 +173,12 @@ static func cooldown(kind: String) -> float:
 	return float(row_of(kind).get("cooldown", 0.0))
 
 
+# Matches Threat.Type.PROJECTILE (2) and Threat.Type.LANE (3) without preloading threat_grammar.gd (avoids L11a cycle via enemy_motion -> windup_rows).
 static func band_of(threat_type: int) -> String:
 	match threat_type:
-		Threat.Type.PROJECTILE:
+		2:
 			return "projectile"
-		Threat.Type.LANE:
+		3:
 			return "ray"
 	return "area_burst"
 
@@ -141,3 +200,130 @@ static func in_band(id: String) -> bool:
 		return false
 	var pre := float(row.get("pre_shoot", 0.0))
 	return pre >= float(band[0]) - 0.0001 and pre <= float(band[1]) + 0.0001
+
+
+static func resolve_id(id_or_kind: String) -> String:
+	if ROWS.has(id_or_kind) or SPECIAL_WINDOWS.has(id_or_kind):
+		return id_or_kind
+	var pack_id := id_of(id_or_kind)
+	if pack_id != "":
+		return pack_id
+	for id in SPECIAL_WINDOWS:
+		if String(SPECIAL_WINDOWS[id]["kind"]) == id_or_kind:
+			return id
+	return ""
+
+
+static func startup_seconds(id_or_kind: String) -> float:
+	var id := resolve_id(id_or_kind)
+	if ROWS.has(id):
+		return float(ROWS[id].get("pre_shoot", 0.0))
+	if SPECIAL_WINDOWS.has(id):
+		return float(SPECIAL_WINDOWS[id].get("startup", 0.0))
+	return 0.0
+
+
+static func active_seconds(id_or_kind: String) -> float:
+	var id := resolve_id(id_or_kind)
+	if ACTIVE_SECONDS.has(id):
+		return float(ACTIVE_SECONDS[id])
+	if SPECIAL_WINDOWS.has(id):
+		return float(SPECIAL_WINDOWS[id].get("active", 0.0))
+	return 0.0
+
+
+static func window_of(id_or_kind: String, startup_override := -1.0, active_override := -1.0, recovery_override := -1.0) -> Dictionary:
+	var id := resolve_id(id_or_kind)
+	var kind := ""
+	var startup := 0.0
+	var active := 0.0
+	var rec := RECOVERY
+	var cd := 0.0
+	if ROWS.has(id):
+		var row: Dictionary = ROWS[id]
+		kind = String(row.get("kind", ""))
+		startup = float(row.get("pre_shoot", 0.0))
+		active = float(ACTIVE_SECONDS.get(id, 0.0))
+		rec = recovery(kind)
+		cd = float(row.get("cooldown", 0.0))
+	elif SPECIAL_WINDOWS.has(id):
+		var row: Dictionary = SPECIAL_WINDOWS[id]
+		kind = String(row.get("kind", ""))
+		startup = float(row.get("startup", 0.0))
+		active = float(row.get("active", 0.0))
+		rec = float(row.get("recovery", 0.0))
+		cd = float(row.get("cooldown", 0.0))
+	if startup_override >= 0.0:
+		startup = startup_override
+	if active_override >= 0.0:
+		active = active_override
+	if recovery_override >= 0.0:
+		rec = recovery_override
+	startup = maxf(0.0, startup)
+	active = maxf(0.0, active)
+	rec = maxf(0.0, rec)
+	return {
+		"id": id,
+		"kind": kind,
+		"startup": startup,
+		"active": active,
+		"recovery": rec,
+		"total": startup + active + rec,
+		"cooldown": maxf(0.0, cd),
+	}
+
+
+static func phase_progress(elapsed: float, duration: float) -> float:
+	if duration <= 0.0:
+		return 1.0 if elapsed > 0.0 else 0.0
+	return clampf(elapsed / duration, 0.0, 1.0)
+
+
+static func remaining_seconds(duration: float, progress: float) -> float:
+	return maxf(0.0, duration * (1.0 - clampf(progress, 0.0, 1.0)))
+
+
+static func sample_window(elapsed: float, startup: float, active: float, rec: float) -> Dictionary:
+	var t := maxf(0.0, elapsed)
+	var s := maxf(0.0, startup)
+	var a := maxf(0.0, active)
+	var r := maxf(0.0, rec)
+	var total := s + a + r
+	var total_progress := phase_progress(t, total)
+	if s > 0.0 and t < s:
+		return {
+			"phase": PHASE_STARTUP,
+			"window_phase": WindowPhase.STARTUP,
+			"progress": phase_progress(t, s),
+			"total_progress": total_progress,
+			"elapsed": t,
+			"remaining": maxf(0.0, s - t),
+		}
+	var after_startup := t - s
+	if a > 0.0 and after_startup < a:
+		return {
+			"phase": PHASE_ACTIVE,
+			"window_phase": WindowPhase.ACTIVE,
+			"progress": phase_progress(after_startup, a),
+			"total_progress": total_progress,
+			"elapsed": after_startup,
+			"remaining": maxf(0.0, a - after_startup),
+		}
+	var after_active := after_startup - a
+	return {
+		"phase": PHASE_RECOVERY,
+		"window_phase": WindowPhase.RECOVERY,
+		"progress": 1.0 if r <= 0.0 else phase_progress(after_active, r),
+		"total_progress": total_progress,
+		"elapsed": maxf(0.0, after_active),
+		"remaining": maxf(0.0, r - after_active),
+	}
+
+
+static func snap_frames(seconds: float, fps := CLIP_FPS) -> int:
+	return maxi(0, roundi(maxf(0.0, seconds) * maxf(fps, 1.0)))
+
+
+static func snap_seconds(seconds: float, fps := CLIP_FPS) -> float:
+	var rate := maxf(fps, 1.0)
+	return float(snap_frames(seconds, rate)) / rate

@@ -22,6 +22,7 @@ const T := preload("res://tests/support/t.gd")
 # kind's warn seconds as its script sets them (both reported, not gated).
 
 const RUNS := 20
+const SPEED := 8
 const AWAY := Vector3(70.0, 0.0, 70.0)
 # The ball sits inside the 6 m core ring but clear of the body (2.8 m plus the ball's 1 m), so a
 # pulse's lift never drops it onto the Warden; a contact would stagger it and stop the clock.
@@ -36,6 +37,7 @@ var _player
 var _combat
 var _source := Intent.Scripted.new()
 var _damage: Array = []
+var _base_ticks := 90
 
 
 func _initialize() -> void:
@@ -48,7 +50,7 @@ func _frames(count: int) -> void:
 
 
 func _seconds(seconds: float) -> int:
-	return roundi(seconds * Engine.physics_ticks_per_second)
+	return roundi(seconds * float(_base_ticks))
 
 
 func _frame() -> int:
@@ -74,8 +76,24 @@ func _run() -> void:
 		if enemy != _game.flow.warden and enemy.get("kind") != "vault":
 			enemy.queue_free()
 	await _frames(2)
+	_base_ticks = Engine.physics_ticks_per_second
+	var paused: Array = []
+	for node in [_game.presentation, _game.hud, _game.screens, _game.notes, _game.panel, _game.camera, _game.world,
+			_game.build, _game.boss, _game.beacon, _game.run_log, _game.codex, _game.progress]:
+		if node != null and node.process_mode != Node.PROCESS_MODE_DISABLED:
+			paused.append([node, node.process_mode])
+			node.process_mode = Node.PROCESS_MODE_DISABLED
+	Engine.physics_ticks_per_second = _base_ticks * SPEED
+	Engine.max_physics_steps_per_frame = SPEED * 2
+	Engine.time_scale = float(SPEED)
+	await _frames(2)
 	await _pulse_and_sheet()
 	await _slag()
+	Engine.time_scale = 1.0
+	Engine.physics_ticks_per_second = _base_ticks
+	for entry in paused:
+		entry[0].process_mode = entry[1]
+	await _frames(2)
 	await _shake()
 	_pack_warns()
 	_t.check("the timing test ran its checks", _t.checks >= 9, "%d checks" % _t.checks)
@@ -199,7 +217,7 @@ func _pulse_and_sheet() -> void:
 		"%d hits outside a pulse tick" % stray.size())
 	print("[report] W01 pulse: charge %.2f s, recovery %.2f s (pulse to the next charge), cooldown %.2f s (cycle)" % [
 		warden.PULSE_TELEGRAPH, warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH, warden.PULSE_CYCLE])
-	var lives := sheet_ticks.map(func(n): return float(n) / Engine.physics_ticks_per_second)
+	var lives := sheet_ticks.map(func(n): return float(n) / float(_base_ticks))
 	print("[report] gates_open sheet: charge %.2f s (the pulse's), live %s s, cooldown %.2f s (cycle)" % [
 		warden.PULSE_TELEGRAPH, lives.slice(0, 3), warden.PULSE_CYCLE])
 	warden.queue_free()
@@ -221,6 +239,8 @@ func _slag() -> void:
 	var pulse_frames: Array = []
 	_game.events.vent_erupted.connect(func(_at: Vector3): pulse_frames.append(_frame()))
 	warden.attack_phase.connect(func(facts: Dictionary):
+		if String(facts.get("geometry", {}).get("form", "")) != "lane":
+			return
 		var id := int(facts["instance"])
 		if not phases.has(id):
 			phases[id] = {"row": String(facts["row"])}

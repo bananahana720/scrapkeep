@@ -567,6 +567,29 @@ func _verify_b2_b3_facts() -> void:
 	var w_cancel := w_events.map(func(f): return String(f["phase"]))
 	_report("b3_warden_stagger_cancel", w_cancel == ["windup", "cancelled"], "W01 cancel=%s" % [w_cancel])
 	warden.free()
+	# 5. B10 TelegraphRecord timing authority + AttackBudget spatial query compatibility
+	var TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
+	var AttackBudget := preload("res://src/combat/attack_budget.gd")
+	var win: Dictionary = TelegraphRecord.window_of("chaser")
+	var s_start: Dictionary = TelegraphRecord.sample_window(0.3, win["startup"], win["active"], win["recovery"])
+	var s_active: Dictionary = TelegraphRecord.sample_window(0.77, win["startup"], win["active"], win["recovery"])
+	var s_rec: Dictionary = TelegraphRecord.sample_window(1.315, win["startup"], win["active"], win["recovery"])
+	var record_ok: bool = win["id"] == "E01" and is_equal_approx(float(win["startup"]), 0.6) \
+		and is_equal_approx(float(win["active"]), 0.34) and is_equal_approx(float(win["recovery"]), TelegraphRecord.RECOVERY) \
+		and s_start["phase"] == TelegraphRecord.PHASE_STARTUP and is_equal_approx(float(s_start["progress"]), 0.5) \
+		and s_active["phase"] == TelegraphRecord.PHASE_ACTIVE and is_equal_approx(float(s_active["progress"]), 0.5) \
+		and s_rec["phase"] == TelegraphRecord.PHASE_RECOVERY and is_equal_approx(float(s_rec["progress"]), 0.5) \
+		and is_equal_approx(TelegraphRecord.remaining_seconds(0.6, 0.25), 0.45) \
+		and TelegraphRecord.snap_frames(0.6) == 18
+	_report("b10_telegraph_record_windows", record_ok, "E01 window=%s start=%s active=%s rec=%s" % [win, s_start, s_active, s_rec])
+	AttackBudget.clear_spatial_query()
+	var probed := []
+	AttackBudget.set_spatial_query(func(at: Vector3, r: float, grp: String) -> Array:
+		probed.append([at, r, grp])
+		return ["spatial_ok"])
+	var nearby: Array = AttackBudget.nearby_units(_ball, 12.0, self, "enemy")
+	AttackBudget.clear_spatial_query()
+	_report("w1_attack_budget_spatial_hook", nearby == ["spatial_ok"] and probed.size() == 1, "nearby=%s" % [nearby])
 	var ok := _failures == 0
 	print("attack_facts_enemy_test: %s" % ("PASS" if ok else "FAIL (%d)" % _failures))
 	_game.free()

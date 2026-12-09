@@ -160,6 +160,21 @@ func _state_path() -> void:
 	_game.presentation._physics_process(0.0)
 	_report("state re-entry", _glyphs() == before + 2, "a later pulse warns again")
 	warden.free()
+	var live_warden = _game.combat.spawn_enemy("warden", _game.ctx.terrain.drop_point(-70.0, -70.0, 2.0))
+	live_warden.set_physics_process(false)
+	live_warden.family = "mind"
+	before = _glyphs()
+	var dt := 1.0 / float(Engine.physics_ticks_per_second)
+	for _i in 600:
+		_game.player.reset_to(live_warden.global_position + Vector3(12.0, 0.0, 0.0))
+		live_warden._physics_process(dt)
+		if live_warden.charge_fraction() > 0.0:
+			break
+	_game.presentation._physics_process(0.0)
+	_game.presentation._physics_process(0.0)
+	_report("attack_phase warden deduped", live_warden.charge_fraction() > 0.0 and _glyphs() == before + 1,
+		"a Warden emitting attack_phase draws once across signal and state polling")
+	live_warden.free()
 	var drone = _game.combat.spawn_enemy("swarm_remnant", _game.ctx.terrain.drop_point(-70.0, -70.0, 2.0))
 	var swarm = drone.swarm
 	for member in swarm.alive():

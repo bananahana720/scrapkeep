@@ -2,6 +2,7 @@ extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
+const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const WarningBound := preload("res://src/combat/warning_bound.gd")
 
 const PRIORITY := Threat.PRIORITY
@@ -192,7 +193,19 @@ func is_spent() -> bool:
 
 func step(delta: float) -> void:
 	age += delta
-	set_progress(age / maxf(warn_seconds, 0.001))
+	set_progress(TelegraphRecord.phase_progress(age, warn_seconds))
+
+
+func timing_progress() -> float:
+	return clampf(progress, 0.0, 1.0)
+
+
+func timing_phase() -> String:
+	return TelegraphRecord.PHASE_ACTIVE if progress >= 1.0 else TelegraphRecord.PHASE_STARTUP
+
+
+func remaining_warn() -> float:
+	return TelegraphRecord.remaining_seconds(warn_seconds, progress)
 
 
 func set_flight(from: Vector3, arc_bump: float) -> void:

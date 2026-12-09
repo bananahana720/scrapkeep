@@ -64,6 +64,7 @@ var auto_banner := true
 var _dismiss_wired := {}
 var _impulse_wired := {}
 var _windup_states := {}
+var _phase_windups := {}
 const BANNER_SCREENS := ["title", "class_select", "summary", "dead", "victory"]
 const SET_KEY := "set:"
 const PILOT_IMPULSE_EVENTS := ["player_hit", "shot_fired", "boss_defeated"]
@@ -218,7 +219,17 @@ func _on_boil_quelled(_at: Vector3) -> void:
 
 
 func _on_windup_phase(facts: Dictionary, enemy: Node) -> void:
+	if facts.is_empty():
+		return
+	var key := "%d:%s" % [enemy.get_instance_id(), String(facts.get("row", ""))]
 	if facts.get("phase", "") != "windup":
+		_phase_windups.erase(key)
+		return
+	var inst := int(facts.get("instance", 0))
+	if inst > 0 and int(_phase_windups.get(key, -1)) == inst:
+		return
+	_phase_windups[key] = inst if inst > 0 else true
+	if _windup_states.has(key):
 		return
 	_show_windup(enemy, facts)
 
@@ -227,7 +238,7 @@ func _show_windup(enemy: Node, facts: Dictionary) -> void:
 	var cue := WindupRows.row(String(enemy.get("kind")), enemy, String(facts.row))
 	if cue.is_empty() or cue.phase == "none":
 		return
-	var remaining: float = cue.lead_seconds * (1.0 - clampf(float(facts.get("progress", 0.0)), 0.0, 1.0))
+	var remaining: float = WindupRows.remaining_seconds(cue, float(facts.get("progress", 0.0)))
 	if remaining <= 0.0:
 		return
 	vfx.glyph("enemy_spawned", facts.at, 1.0, 1.0, remaining, Vector3.ZERO,
@@ -239,6 +250,7 @@ func _show_windup(enemy: Node, facts: Dictionary) -> void:
 func _physics_process(_delta: float) -> void:
 	if ctx == null or not ctx.flow.in_play():
 		_windup_states.clear()
+		_phase_windups.clear()
 		return
 	if not _boils_wired and ctx.spawner != null and ctx.spawner.get("boils") != null:
 		_boils_wired = true
@@ -251,7 +263,7 @@ func _physics_process(_delta: float) -> void:
 		for facts in WindupRows.state_facts(enemy):
 			var key := "%d:%s" % [enemy.get_instance_id(), facts.row]
 			active[key] = true
-			if not _windup_states.has(key):
+			if not _windup_states.has(key) and not _phase_windups.has(key):
 				_show_windup(enemy, facts)
 	_windup_states = active
 

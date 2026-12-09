@@ -285,8 +285,12 @@ static func edge_width(d: Dictionary) -> float:
 	return clampf(float(d.get("r_out", 0.0)) * EDGE_PER_METRE, EDGE_MIN, EDGE_MAX)
 
 
+static func normalized_progress(value: float) -> float:
+	return clampf(value, 0.0, 1.0)
+
+
 static func fill_share(d: Dictionary) -> float:
-	return 1.0 if d.get("live", false) else clampf(float(d.get("progress", 0.0)), 0.0, 1.0)
+	return 1.0 if d.get("live", false) else normalized_progress(float(d.get("progress", 0.0)))
 
 
 static func fill_room(d: Dictionary) -> Vector2:
