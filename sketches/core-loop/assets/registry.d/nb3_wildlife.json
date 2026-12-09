@@ -1,0 +1,116 @@
+{
+ "assets": [],
+ "note": "PR-15 sculptural NB3 rebuilds of all 11 Tier-1 desaturated earth/slate ambient wildlife and local civilian species across Worlds 1, 2, and 3 (all 11 GLBs rebuilt in place; existing ambient_life.json registry ids preserved without duplication).",
+ "rebuilt_in_place": [
+  {
+   "path": "res://assets/models/ambient/bighorn_lamb.glb",
+   "kind": "bighorn_lamb",
+   "tris": 4238,
+   "verts": 4105,
+   "draws": 1,
+   "joints": 11,
+   "sha256": "20716b79a16d1208bc268b83f7076aed859f3d6afce1ba89b4e20cc1a1ae3d47",
+   "reference": "NB3 PR-01B ambient_bighorn_lamb_ref.png"
+  },
+  {
+   "path": "res://assets/models/ambient/canyon_wren.glb",
+   "kind": "canyon_wren",
+   "tris": 3810,
+   "verts": 3306,
+   "draws": 1,
+   "joints": 6,
+   "sha256": "f2cb9a0d1d8d539ea954499be7ad1c38c2080777a254682e29ba805ac928f1fe",
+   "reference": "NB3 PR-01B ambient_canyon_wren_ref.png"
+  },
+  {
+   "path": "res://assets/models/ambient/dam_swift.glb",
+   "kind": "dam_swift",
+   "tris": 3528,
+   "verts": 2889,
+   "draws": 1,
+   "joints": 5,
+   "sha256": "9f4f56c0a5162c6d97185f8953fd17427cc4ad139aadc44b9afa23f05d59e41f",
+   "reference": "NB3 PR-01B ambient_dam_swift_ref.png"
+  },
+  {
+   "path": "res://assets/models/ambient/dusk_quail.glb",
+   "kind": "dusk_quail",
+   "tris": 2888,
+   "verts": 2849,
+   "draws": 1,
+   "joints": 6,
+   "sha256": "42b1db012954d7062db6830612e626ccf477f7f2e1a0be7741a292fd6587be4c",
+   "reference": "NB3 PR-01B ambient_dusk_quail_ref.png"
+  },
+  {
+   "path": "res://assets/models/ambient/horned_lizard.glb",
+   "kind": "horned_lizard",
+   "tris": 3474,
+   "verts": 3519,
+   "draws": 1,
+   "joints": 9,
+   "sha256": "e2114fd8e464dbb4b7b6ed5ef8fda91a7c3d464fa1969bf13d73ae39fb2957f1",
+   "reference": "NB3 PR-01B ambient_horned_lizard_ref.png"
+  },
+  {
+   "path": "res://assets/models/ambient/net_weaver.glb",
+   "kind": "net_weaver",
+   "tris": 5560,
+   "verts": 5453,
+   "draws": 1,
+   "joints": 8,
+   "sha256": "6e48d76845c4ce96964beebe78be9140400ff80ab34cb26af2c048df9f99bf55",
+   "reference": "NB3 PR-01B ambient_net_weaver_ref.png"
+  },
+  {
+   "path": "res://assets/models/ambient/pit_burro.glb",
+   "kind": "pit_burro",
+   "tris": 4970,
+   "verts": 4176,
+   "draws": 1,
+   "joints": 10,
+   "sha256": "4822a290819aa77da63ce34e51b68fcc685f03f5a4f48496f78e25e9374af4c2",
+   "reference": "NB3 PR-01B ambient_pit_burro_ref.png"
+  },
+  {
+   "path": "res://assets/models/ambient/prospector.glb",
+   "kind": "prospector",
+   "tris": 4976,
+   "verts": 4629,
+   "draws": 1,
+   "joints": 8,
+   "sha256": "2ee0802b93e02f078bad1940d4cf3145d98397157ff043a71109f0bb48ae3e87",
+   "reference": "NB3 PR-01B ambient_prospector_ref.png"
+  },
+  {
+   "path": "res://assets/models/ambient/puddle_toad.glb",
+   "kind": "puddle_toad",
+   "tris": 3830,
+   "verts": 3210,
+   "draws": 1,
+   "joints": 7,
+   "sha256": "f179311a06eb90fde39c713818eabf85e776dbbd3ce3fc8568ac96f0d40e4eb4",
+   "reference": "NB3 PR-01B ambient_puddle_toad_ref.png"
+  },
+  {
+   "path": "res://assets/models/ambient/tube_bat.glb",
+   "kind": "tube_bat",
+   "tris": 3892,
+   "verts": 3332,
+   "draws": 1,
+   "joints": 7,
+   "sha256": "46170087f5c248a37809450d65c7ff3725bc3df0b8b39984b78b88b6b248c562",
+   "reference": "NB3 PR-01B ambient_tube_bat_ref.png"
+  },
+  {
+   "path": "res://assets/models/ambient/weir_keeper.glb",
+   "kind": "weir_keeper",
+   "tris": 5198,
+   "verts": 4835,
+   "draws": 1,
+   "joints": 8,
+   "sha256": "3cb0eb5d1d45993cf560a6b0725f1b5a49c939cad9b2fc353e5d189cf28497a9",
+   "reference": "NB3 PR-01B ambient_weir_keeper_ref.png"
+  }
+ ]
+}

@@ -1,16 +1,15 @@
-"""The Highdraft net-weaver (ambient life record, ambient_kinds.gd "net_weaver"; issue #149, wave 17).
+"""The Highdraft net-weaver (ambient life record, ambient_kinds.gd "net_weaver"; NB3 Tier-1 earth-tone rebuild).
 
-A round chubby ringtail in a lilac smock and plum sash, a civilian at rest: sitting cross-legged on the ground and
-weaving a small round hand-net in its lap. Big head, big round ears, huge friendly eyes inside a cream eye-ring mask
-painted on the head mesh, and a long fluffy tail curling round beside it with soft horizontal plum and lilac rings, two close tones so they read as fur and never as hazard stripes (vertex
-colour regions on swept tubes, perpendicular to the tail's length). No posts, no net held up. Soft toy look; palette,
-height and triangle band come from the record. About 0.95 m tall seated, facing Godot -Z, origin at the ground.
+A chubby cross-legged seated ringtail civilian wearing a wrapped weathered-oatmeal linen kimono smock cinched 360 deg
+with a desaturated dusty-sage waist sash, holding a woven hemp-rope fishing-net hammock across its lap with trailing
+cords draping onto the floor left and right. Wide fluffy cream cheek tufts, crisp chestnut-umber ringtail eye masks,
+pointed cream-trimmed ears, and a massive plush S-curved striped ringtail sweeping right and curling upright with crisp
+alternating chestnut-umber and warm-ivory bands. About 0.95 m tall seated, facing Godot -Z, origin at the ground.
 
-Bones: root (legs), body (torso, sash), head (face, ears), arm_l, arm_r, net (children of body), tail (child of root),
-tail_tip (child of tail).
-Clips: idle (2.5 s: weaving paws, head bob, tail sway; slowed it reads as dozing), move (1.8 s: a friendly wave with one
-paw and the tail tip; locals do not walk, the runtime uses it as the greeting), react (2.0 s: startled, then curled into
-a ball wrapped in its own tail like a hammock; a hold from 0.8 s that closes on itself).
+Bones: root (seated robe base, crossed legs, trailing net loops), body (kimono torso, lapels, sage sash), head (face,
+cheek tufts, eye masks, ears), arm_l, arm_r, net (woven lap net), tail (child of root), tail_tip (child of tail).
+Clips: idle (2.5 s: weaving paws, head bob, tail sway), move (1.8 s: friendly wave greeting), react (2.0 s: curled into
+a ball wrapped in its own tail; seamless hold loop from 0.8 s).
 
   blender -b --threads 2 --python-exit-code 1 -P tools/blender/ambient/net_weaver.py -- [--out FILE] [--stills DIR]
 """
@@ -19,93 +18,112 @@ import math
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import bmesh
 from mathutils import Vector
-from _life import Critter, _B, _m
+from _life import Critter
 
 life = Critter("net_weaver")
-FUR = "rings"
 
+# Seated cross-legged oatmeal linen skirt base + chestnut-umber crossed shins & paws grounded at y = 0
+life.ellipsoid("root", "smock", (0, 0.125, 0.0), (0.285, 0.125, 0.250), subsurf=0, u=12, v=6)
+life.ellipsoid("root", "smock_shade", (0, 0.085, 0.025), (0.292, 0.075, 0.242), subsurf=0, u=12, v=5)
+life.capsule("root", "rings", (0.205, 0.095, -0.01), (-0.11, 0.082, -0.235), 0.080, 0.068, subsurf=0, u=7, v=4)
+life.capsule("root", "rings", (-0.205, 0.095, -0.01), (0.11, 0.088, -0.235), 0.080, 0.068, subsurf=0, u=7, v=4)
+life.ellipsoid("root", "rings", (-0.155, 0.062, -0.268), (0.070, 0.056, 0.086), subsurf=0, u=8, v=5)
+life.ellipsoid("root", "rings", (0.155, 0.066, -0.268), (0.070, 0.056, 0.086), subsurf=0, u=8, v=5)
 
-def banded_tube(bone, points, radii, first_light=False, sides=6, run=2, start=0):
-    """A swept tube whose quad rings alternate plum and smock lilac, `run` segments each: bands are perpendicular to the
-    length. Two close tones, not plum and cream: a high-contrast band reads as a stripe (AMBIENT-LIFE.md rule 1)."""
-    p = life.part(bone)
-    before = len(p.bm.faces)
-    life.tube(bone, FUR, points, radii, sides=sides, subsurf=1, cap=0.9)
-    p.bm.faces.ensure_lookup_table()
-    faces = list(p.bm.faces)[before:]
-    segs = len(points) - 1
-    body, caps = faces[:segs * sides], faces[segs * sides:]
-    for i in range(segs):
-        light = ((i + start) // run) % 2 == (0 if first_light else 1)
-        p.paint(body[i * sides:(i + 1) * sides], "critter", life.col("smock" if light else FUR))
-    p.paint(caps[:sides], "critter", life.col(FUR))
-    return p
-
-
-life.ellipsoid("root", "smock", (0, 0.13, 0.0), (0.27, 0.13, 0.24), subsurf=0, u=9, v=5)
-life.capsule("root", FUR, (0.2, 0.1, 0.0), (-0.1, 0.09, -0.24), 0.085, 0.075, subsurf=0, u=6, v=4)
-life.capsule("root", FUR, (-0.2, 0.1, 0.0), (0.1, 0.095, -0.24), 0.085, 0.075, subsurf=0, u=6, v=4)
-life.ellipsoid("root", FUR, (-0.14, 0.085, -0.27), (0.075, 0.065, 0.09), subsurf=0, u=8, v=5)
-life.ellipsoid("root", FUR, (0.14, 0.09, -0.27), (0.075, 0.065, 0.09), subsurf=0, u=8, v=5)
-
-life.ellipsoid("body", "smock", (0, 0.36, 0.0), (0.27, 0.25, 0.25), subsurf=1, u=9, v=5)
-life.ellipsoid("body", "sash", (0, 0.27, 0.0), (0.285, 0.055, 0.265), subsurf=1, u=10, v=3)
-life.ellipsoid("body", "sash", (0, 0.27, -0.27), (0.07, 0.06, 0.05), subsurf=0, u=6, v=4)
+# Grounded soft coiled hemp-rope loops draping naturally from the lap net onto the ground beside both knees
 for s in (-1, 1):
-    life.ellipsoid("body", "sash", (0.06 * s, 0.22, -0.28), (0.04, 0.08, 0.035), rot=(0, 0, -14 * s), subsurf=0, u=6, v=4)
+    life.tube("root", "net",
+              [(0.155 * s, 0.215, -0.255), (0.220 * s, 0.110, -0.235), (0.270 * s, 0.024, -0.210),
+               (0.305 * s, 0.018, -0.145), (0.275 * s, 0.018, -0.095), (0.220 * s, 0.022, -0.125)],
+              [0.015, 0.014, 0.014, 0.013, 0.013, 0.012], sides=6, subsurf=0, cap=0.8)
+    life.tube("root", "net_dark",
+              [(0.135 * s, 0.195, -0.275), (0.205 * s, 0.088, -0.268), (0.260 * s, 0.018, -0.242),
+               (0.285 * s, 0.016, -0.185)],
+              [0.012, 0.012, 0.011, 0.010], sides=5, subsurf=0, cap=0.8)
 
-HC, HR = Vector((0, 0.72, -0.03)), (0.225, 0.2, 0.205)
-hp = life.part("head")
-with hp.region(bevel=0, subsurf=1, detail=1):
-    r = bmesh.ops.create_uvsphere(hp.bm, u_segments=14, v_segments=10, radius=1.0, matrix=_B @ _m(tuple(HC), (0, 0, 0), HR))
-    hp.bm.verts.index_update()
-    hp.bm.faces.index_update()
-    faces = sorted({f for v in r["verts"] for f in v.link_faces}, key=lambda f: f.index)
-    mask = []
-    for f in faces:
-        c = f.calc_center_median()
-        gx, gy, gz = (c.x - HC.x) / HR[0], (c.z - HC.y) / HR[1], (c.y + HC.z) / HR[2]
-        if gz < 0.35:
-            continue
-        ring = ((abs(gx) - 0.43) / 0.36) ** 2 + ((gy - 0.1) / 0.47) ** 2 <= 1.0
-        muzzle = abs(gx) < 0.2 and -0.6 < gy < -0.35
-        if ring or muzzle:
-            mask.append(f)
-    hp.paint(faces, "critter", life.col(FUR))
-    hp.paint(mask, "critter", life.col("cream"))
-life.ellipsoid("head", "eye", (0, 0.665, -0.232), (0.034, 0.025, 0.022), subsurf=0, u=6, v=4)
+# Wrapped linen kimono torso with slim flush V-wrap chest lapels, warm ivory collar & 360-deg dusty sage waist sash
+life.ellipsoid("body", "smock", (0, 0.368, 0.0), (0.268, 0.248, 0.246), subsurf=1, u=12, v=7)
+
+
+def _smock_z(x, y, inset=0.005):
+    k = max(0.05, 1.0 - (x / 0.268) ** 2 - ((y - 0.368) / 0.248) ** 2)
+    return -(0.246 * math.sqrt(k) - inset)
+
+
+life.ellipsoid("body", "cream", (0, 0.562, _smock_z(0, 0.562, 0.015)), (0.098, 0.048, 0.068), subsurf=0, u=8, v=4)
+# Slim flush V-wrap kimono lapels hugging the exact torso curvature (zero floating chest planks!)
+lapel_l = [(-0.088, 0.568), (-0.042, 0.515), (0.004, 0.458), (0.050, 0.398), (0.090, 0.340)]
+lapel_r = [(0.088, 0.568), (0.055, 0.525), (0.020, 0.482), (-0.014, 0.440)]
+life.tube("body", "smock_shade", [(x, y, _smock_z(x, y, 0.005)) for x, y in lapel_l],
+          [0.014, 0.015, 0.015, 0.014, 0.013], sides=6, subsurf=0, cap=0.7)
+life.tube("body", "smock_shade", [(x, y, _smock_z(x, y, 0.005)) for x, y in lapel_r],
+          [0.014, 0.014, 0.014, 0.012], sides=6, subsurf=0, cap=0.7)
+# 360-degree cinched dusty sage waist sash ring + tied front knot & hanging sash tails
+life.lathe("body", "sash", (0, 0.282, 0.0),
+           [(0.282, -0.044), (0.292, 0.0), (0.282, 0.044), (0.248, 0.036), (0.248, -0.036)],
+           sides=16, subsurf=0, closed_loop=True)
+life.ellipsoid("body", "sash_dark", (0, 0.286, -0.270), (0.070, 0.052, 0.046), subsurf=0, u=8, v=5)
 for s in (-1, 1):
-    life.ellipsoid("head", "eye", (0.095 * s, 0.74, -0.19), (0.056, 0.07, 0.034), rot=(0, -8 * s, 0), subsurf=1, u=6, v=3)
-    life.ellipsoid("head", "cream", (0.078 * s, 0.77, -0.218), (0.022, 0.025, 0.012), subsurf=0, u=6, v=4)
-    life.ellipsoid("head", FUR, (0.15 * s, 0.9, -0.02), (0.095, 0.095, 0.045), rot=(0, 18 * s, 0), subsurf=1, u=6, v=3)
-    life.ellipsoid("head", "net", (0.153 * s, 0.9, -0.05), (0.06, 0.062, 0.02), rot=(0, 18 * s, 0), subsurf=0, u=6, v=4)
+    life.ellipsoid("body", "sash_dark", (0.056 * s, 0.232, -0.278), (0.036, 0.076, 0.028), rot=(0, 0, -16 * s), subsurf=0, u=7, v=4)
 
+# Expressive ringtail head: tawny-taupe crown, smoothly blended cream cheek tufts, eye masks & plush rounded ringtail ears
+life.ellipsoid("head", "fur", (0, 0.722, -0.026), (0.205, 0.188, 0.194), subsurf=1, u=12, v=7)
+life.ellipsoid("head", "cream", (0, 0.668, -0.172), (0.094, 0.068, 0.062), subsurf=0, u=10, v=5)
+life.ellipsoid("head", "eye", (0, 0.678, -0.234), (0.034, 0.024, 0.022), subsurf=0, u=7, v=4)
+for s in (-1, 1):
+    # Soft integrated warm-ivory cheek tufts blended snugly into the ringtail head
+    life.ellipsoid("head", "cream", (0.148 * s, 0.664, -0.096), (0.076, 0.058, 0.066), rot=(0, -14 * s, -10 * s), subsurf=0, u=9, v=5)
+    life.ellipsoid("head", "fur", (0.156 * s, 0.708, -0.074), (0.062, 0.048, 0.056), subsurf=0, u=8, v=4)
+    # Crisp dark chestnut-umber ringtail eye mask surrounding large glossy catchlit espresso eyes
+    life.ellipsoid("head", "rings", (0.088 * s, 0.742, -0.162), (0.066, 0.062, 0.046), rot=(0, -14 * s, 10 * s), subsurf=0, u=8, v=5)
+    life.ellipsoid("head", "eye", (0.088 * s, 0.744, -0.196), (0.039, 0.046, 0.025), rot=(0, -10 * s, 0), subsurf=0, u=8, v=5)
+    life.ellipsoid("head", "cream", (0.077 * s, 0.763, -0.218), (0.014, 0.016, 0.009), subsurf=0, u=6, v=4)
+    # Cute plush rounded ringtail ears (no lynx-spike caps!) with warm-ivory inner hollows
+    life.capsule("head", "fur", (0.118 * s, 0.848, -0.015), (0.162 * s, 0.928, -0.012),
+                 0.068, 0.048, subsurf=1, u=8, v=5, squash=(0.95, 0.56))
+    life.ellipsoid("head", "cream", (0.140 * s, 0.888, -0.038), (0.034, 0.048, 0.013), rot=(0, 14 * s, -22 * s), subsurf=0, u=8, v=5)
+
+# Kimono-sleeved arms with draped cuffs & chestnut-umber weaving paws
 for s, bone in ((-1, "arm_l"), (1, "arm_r")):
-    life.capsule(bone, "smock", (0.24 * s, 0.52, -0.02), (0.17 * s, 0.33, -0.2), 0.08, 0.07, subsurf=1, u=8, v=5)
-    life.ellipsoid(bone, FUR, (0.15 * s, 0.31, -0.25), (0.06, 0.05, 0.06), subsurf=1, u=6, v=4)
+    life.capsule(bone, "smock", (0.245 * s, 0.520, -0.02), (0.175 * s, 0.340, -0.20), 0.086, 0.074, subsurf=0, u=8, v=5)
+    life.ellipsoid(bone, "smock_shade", (0.188 * s, 0.355, -0.185), (0.086, 0.055, 0.082), rot=(-32, 0, 12 * s), subsurf=0, u=7, v=4)
+    life.ellipsoid(bone, "rings", (0.155 * s, 0.312, -0.252), (0.058, 0.048, 0.060), subsurf=0, u=8, v=5)
 
-NC = Vector((0, 0.25, -0.31))
-life.ellipsoid("net", "net", tuple(NC), (0.17, 0.045, 0.17), rot=(-8, 0, 0), subsurf=1, u=10, v=4)
-ring = [(NC.x + 0.165 * math.cos(math.tau * i / 6), NC.y + 0.03,
-         NC.z + 0.165 * math.sin(math.tau * i / 6)) for i in range(7)]
-life.tube("net", "sash", ring[:-1] + [ring[0]], [0.024] * 7, sides=5, subsurf=1, cap=0.6)
-for a in (0, 60, 120):
-    t = math.radians(a)
-    c, s_ = math.cos(t), math.sin(t)
-    life.tube("net", "sash", [(NC.x + c * q, NC.y + 0.04, NC.z + s_ * q) for q in (-0.15, 0, 0.15)],
-              [0.017, 0.02, 0.017], sides=5, subsurf=1, cap=0.6)
+# Hero hook 2: soft curved woven hemp-rope hammock draped across the lap (delicate sagging diamond mesh, zero wagon wheel!)
+NC = Vector((0, 0.240, -0.305))
+life.ellipsoid("net", "net", tuple(NC), (0.156, 0.046, 0.130), rot=(-12, 0, 0), subsurf=1, u=12, v=6)
+# Soft sagging braided rim rope draping from left paw across front lap up to right paw
+rim_front = [(-0.152, 0.298, -0.258), (-0.105, 0.254, -0.355), (-0.045, 0.232, -0.415),
+             (0.0, 0.226, -0.428), (0.045, 0.232, -0.415), (0.105, 0.254, -0.355), (0.152, 0.298, -0.258)]
+rim_back = [(-0.148, 0.294, -0.245), (-0.075, 0.278, -0.228), (0.0, 0.272, -0.222),
+            (0.075, 0.278, -0.228), (0.148, 0.294, -0.245)]
+life.tube("net", "net_dark", rim_front, [0.013, 0.014, 0.015, 0.015, 0.015, 0.014, 0.013], sides=6, subsurf=0, cap=0.7)
+life.tube("net", "net_dark", rim_back, [0.011, 0.012, 0.012, 0.012, 0.011], sides=5, subsurf=0, cap=0.7)
+# Curved parallel diagonal diamond-mesh cords conforming smoothly over the hammock drape
+for sign in (-1, 1):
+    for offset in (-0.062, 0.0, 0.062):
+        pts = []
+        for t in (-0.11, -0.055, 0.0, 0.055, 0.11):
+            px = t * 0.82 + offset * 0.65
+            pz = sign * t * 0.65 - offset * 0.52
+            if (px / 0.152) ** 2 + (pz / 0.126) ** 2 > 0.94:
+                continue
+            k = max(0.05, 1.0 - (px / 0.156) ** 2 - (pz / 0.130) ** 2)
+            py = NC.y + 0.044 * math.sqrt(k) - 0.014 * (pz / 0.130) + 0.002
+            pts.append((NC.x + px, py, NC.z + pz))
+        if len(pts) >= 2:
+            life.tube("net", "net_dark", pts, [0.0072] * len(pts), sides=5, subsurf=0, cap=0.6)
 
-TAIL = [(0.12, 0.16, 0.22), (0.24, 0.15, 0.27), (0.38, 0.14, 0.24), (0.5, 0.13, 0.14), (0.55, 0.13, 0.0),
-        (0.54, 0.13, -0.14), (0.48, 0.14, -0.27), (0.4, 0.15, -0.37)]
-TR = [0.07, 0.09, 0.105, 0.115, 0.115, 0.11, 0.1, 0.09]
-TIP = [(0.4, 0.15, -0.37), (0.47, 0.19, -0.46), (0.53, 0.28, -0.5), (0.54, 0.4, -0.48), (0.5, 0.5, -0.43), (0.45, 0.56, -0.38)]
-TIPR = [0.09, 0.09, 0.085, 0.078, 0.065, 0.045]
+# Hero hook 3: massive plush S-curved ringtail sweeping right & curling upright with smooth banded umber/ivory rings
+TAIL = [(0.12, 0.16, 0.22), (0.24, 0.15, 0.27), (0.38, 0.14, 0.24), (0.50, 0.13, 0.14), (0.55, 0.13, 0.0),
+        (0.54, 0.13, -0.14), (0.48, 0.14, -0.27), (0.40, 0.15, -0.37)]
+TR = [0.072, 0.092, 0.106, 0.116, 0.116, 0.110, 0.100, 0.092]
+TIP = [(0.40, 0.15, -0.37), (0.47, 0.19, -0.46), (0.53, 0.28, -0.50), (0.54, 0.40, -0.48), (0.50, 0.50, -0.43), (0.45, 0.56, -0.38)]
+TIPR = [0.092, 0.092, 0.086, 0.078, 0.065, 0.046]
 
 
 def dense(points, radii, n):
-    """Resample a polyline with Catmull-Rom into n points so bands are narrow and even."""
     out, rr = [], []
     P = [Vector(q) for q in points]
     for i in range(len(P) - 1):
@@ -120,9 +138,14 @@ def dense(points, radii, n):
 
 
 tp, tr = dense(TAIL, TR, 2)
-banded_tube("tail", tp, tr, first_light=False, run=2)
+t_cols = ["rings" if (i // 2) % 2 == 0 else "smock" for i in range(len(tp) - 1)]
+life.banded_tube("tail", t_cols, tp, tr, sides=10, subsurf=0, cap=0.9)
+
 ip, ir = dense(TIP, TIPR, 2)
-banded_tube("tail_tip", ip, ir, first_light=False, run=2, start=len(tp) - 1)
+start = len(tp) - 1
+tip_cols = ["rings" if ((i + start) // 2) % 2 == 0 else "smock" for i in range(len(ip) - 1)]
+tip_cols[-1] = "rings"
+life.banded_tube("tail_tip", tip_cols, ip, ir, sides=10, subsurf=0, cap=0.9)
 
 life.rig([
     ("root", (0, 0, 0), None),

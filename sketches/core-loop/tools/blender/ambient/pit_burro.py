@@ -1,12 +1,14 @@
-"""The Dig pit burro (ambient life record, ambient_kinds.gd "pit_burro"; issue #149, wave 17).
+"""The Dig pit burro (ambient life record, ambient_kinds.gd "pit_burro"; NB3 Tier-1 earth-tone rebuild).
 
-The miners left, their burros stayed. A barrel-round lilac-grey body on short stubby legs with soft round hooves, a big
-soft head with a cream muzzle and sleepy eyes, two oversized long rounded ears (the silhouette hook), a short brush
-mane and a tufted tail. 1.3 m tall at the ear tips, facing Godot -Z, origin on the ground. Soft toy look.
+The miners left, their burros stayed. A compact stocky wooden-toy quarry donkey in dusty warm donkey-taupe with
+distinct rounded barrel rump and chest-shoulder volumes, four thick vertical column legs ending in oversized wide
+flat-bottomed dark umber hoof discs, a pale warm-cream muzzle oval with dark nose patch, mellow heavy-lidded eyes,
+a stiff staggered bristly dorsal mane crest + forelock tuft, drooping tufted tail, and huge V-angled rabbit-long
+cupped ears. 1.30 m tall at the ear tips, facing Godot -Z, origin on the ground.
 
-Bones: root, body (tail rides it), head (muzzle, eyes, mane), ear_l, ear_r, tail, leg_fl, leg_fr, leg_bl, leg_br.
-Clips: idle (2.8 s: grazing head dip, ear flicks, tail swish), move (1.2 s: diagonal amble), react (2.0 s: head up, ears
-back, a small hop, turn the rump and hunch; a breathing hold from 0.8 s that closes on itself).
+Bones: root, body, head (muzzle, eyes, eyelids, mane), ear_l, ear_r, tail, leg_fl, leg_fr, leg_bl, leg_br.
+Clips: idle (2.8 s: grazing head dip, ear flicks, tail swish), move (1.2 s: diagonal amble), react (2.0 s: alert hop,
+turn rump and hunch; seamless hold loop from 0.8 s).
 
   blender -b --threads 2 --python-exit-code 1 -P tools/blender/ambient/pit_burro.py -- [--out FILE] [--stills DIR]
 """
@@ -21,32 +23,52 @@ life = Critter("pit_burro")
 
 D = -0.15
 
-life.ellipsoid("body", "body", (0, 0.66 + D, 0.02), (0.28, 0.27, 0.38), subsurf=1, u=10, v=6)
-life.ellipsoid("body", "body", (0, 0.8 + D, -0.24), (0.24, 0.27, 0.3), rot=(-20, 0, 0), subsurf=1, u=10, v=6)
-life.ellipsoid("body", "cream", (0, 0.5 + D, -0.06), (0.2, 0.1, 0.26), subsurf=1, u=6, v=4)
+# Sculpted torso: distinct rounded barrel rump, sunlit dorsal saddle, stout chest-shoulder collar, pale cream belly
+life.ellipsoid("body", "body", (0, 0.65 + D, 0.04), (0.28, 0.26, 0.36), subsurf=1, u=10, v=6)
+life.ellipsoid("body", "body_light", (0, 0.77 + D, 0.02), (0.22, 0.14, 0.30), subsurf=0, u=10, v=5)
+life.ellipsoid("body", "body", (0, 0.74 + D, -0.22), (0.24, 0.25, 0.24), rot=(-18, 0, 0), subsurf=1, u=10, v=6)
+life.ellipsoid("body", "body_light", (0, 0.84 + D, -0.25), (0.18, 0.18, 0.20), rot=(-22, 0, 0), subsurf=0, u=8, v=5)
+life.ellipsoid("body", "body_shade", (0, 0.56 + D, 0.02), (0.25, 0.16, 0.32), subsurf=0, u=10, v=5)
+life.ellipsoid("body", "cream", (0, 0.49 + D, -0.04), (0.19, 0.095, 0.25), subsurf=0, u=8, v=5)
 
-life.ellipsoid("head", "body", (0, 0.93 + D, -0.43), (0.22, 0.2, 0.25), subsurf=1, u=10, v=6)
-life.ellipsoid("head", "cream", (0, 0.86 + D, -0.66), (0.13, 0.1, 0.1), subsurf=1, u=10, v=6)
-life.ellipsoid("head", "hoof", (0, 0.88 + D, -0.755), (0.05, 0.035, 0.03), subsurf=0, u=6, v=4)
+# Big soft head with warm-cream muzzle oval, crisp dark nose patch, mellow heavy-lidded eyes & bristly mane crest
+life.ellipsoid("head", "body", (0, 0.93 + D, -0.43), (0.215, 0.195, 0.245), subsurf=1, u=10, v=6)
+life.ellipsoid("head", "body_light", (0, 1.01 + D, -0.42), (0.155, 0.105, 0.185), subsurf=0, u=8, v=5)
+life.ellipsoid("head", "cream", (0, 0.855 + D, -0.655), (0.132, 0.104, 0.108), subsurf=1, u=10, v=6)
+life.ellipsoid("head", "eye", (0, 0.885 + D, -0.752), (0.056, 0.036, 0.030), subsurf=0, u=8, v=5)
 for s in (-1, 1):
-    life.ellipsoid("head", "eye", (0.17 * s, 0.97 + D, -0.52), (0.05, 0.042, 0.042), rot=(0, 0, 8 * s), subsurf=1, u=6, v=4)
-    life.ellipsoid("head", "body", (0.172 * s, 0.995 + D, -0.52), (0.058, 0.03, 0.05), rot=(0, 0, 8 * s), subsurf=1, u=6, v=4)
-life.tube("head", "mane", [(0, 1.09 + D, -0.44), (0, 1.07 + D, -0.34), (0, 1.0 + D, -0.24)],
-          [0.055, 0.06, 0.06], sides=6, subsurf=1)
-life.tube("body", "mane", [(0, 1.02 + D, -0.27), (0, 0.98 + D, -0.18), (0, 0.93 + D, -0.08)],
-          [0.058, 0.055, 0.045], sides=6, subsurf=1)
+    # Mellow heavy-lidded patient donkey eyes with neatly tucked eyelids & warm catchlights
+    life.ellipsoid("head", "eye", (0.166 * s, 0.962 + D, -0.525), (0.044, 0.038, 0.038), rot=(0, 0, 6 * s), subsurf=0, u=8, v=5)
+    life.ellipsoid("head", "cream", (0.194 * s, 0.966 + D, -0.547), (0.011, 0.012, 0.010), subsurf=0, u=5, v=3)
+    life.ellipsoid("head", "body_shade", (0.164 * s, 0.986 + D, -0.522), (0.049, 0.022, 0.044), rot=(0, 0, 8 * s), subsurf=0, u=8, v=4)
 
+# Stiff short bristly dorsal mane crest (staggered dark-umber tuft wedges + forelock tuft)
+for y, z, r in ((1.10 + D, -0.49, 0.046), (1.12 + D, -0.42, 0.055), (1.10 + D, -0.34, 0.056), (1.05 + D, -0.26, 0.054)):
+    life.ellipsoid("head", "mane", (0, y, z), (0.042, r * 1.15, r * 0.95), rot=(-18, 0, 0), subsurf=0, u=7, v=4)
+for y, z, r in ((1.02 + D, -0.22, 0.054), (0.98 + D, -0.14, 0.050), (0.94 + D, -0.06, 0.044)):
+    life.ellipsoid("body", "mane", (0, y, z), (0.040, r * 1.1, r * 0.95), rot=(-22, 0, 0), subsurf=0, u=7, v=4)
+
+# Hero hook: huge V-angled rabbit-long cupped ears (~42% of height above head) with smooth dark ear backs & tall cream inner hollows
 for s, bone in ((-1, "ear_l"), (1, "ear_r")):
-    life.capsule(bone, "body", (0.1 * s, 1.0 + D, -0.4), (0.28 * s, 1.27 - 0.05, -0.38), 0.1, 0.085, subsurf=1, u=7, v=5, squash=(0.55, 1.0))
-    life.ellipsoid(bone, "cream", (0.135 * s, 1.1 + D, -0.43), (0.022, 0.12, 0.05), rot=(0, 0, -12 * s), subsurf=0, u=6, v=4)
+    life.capsule(bone, "body", (0.105 * s, 1.00 + D, -0.40), (0.265 * s, 1.245, -0.38),
+                 0.092, 0.072, subsurf=1, u=8, v=5, squash=(0.56, 1.0))
+    life.ellipsoid(bone, "hoof", (0.258 * s, 1.242, -0.376), (0.054, 0.068, 0.032), rot=(0, 0, -22 * s), subsurf=1, u=7, v=4)
+    life.ellipsoid(bone, "cream", (0.182 * s, 1.125 + D, -0.432), (0.024, 0.165, 0.046), rot=(0, 8 * s, -22 * s), subsurf=0, u=8, v=5)
 
-legs = {"leg_fl": (-1, -0.2), "leg_fr": (1, -0.2), "leg_bl": (-1, 0.24), "leg_br": (1, 0.24)}
+# Four thick smooth column legs stepping cleanly into oversized flat-bottomed dark umber hoof discs (zero ankle Z-fight!)
+legs = {"leg_fl": (-1, -0.20), "leg_fr": (1, -0.20), "leg_bl": (-1, 0.24), "leg_br": (1, 0.24)}
 for bone, (s, z) in legs.items():
-    life.capsule(bone, "body", (0.15 * s, 0.5 + D, z), (0.15 * s, 0.13, z), 0.12, 0.105, subsurf=1, u=7, v=4)
-    life.ellipsoid(bone, "hoof", (0.15 * s, 0.05, z - 0.01), (0.12, 0.055, 0.13), subsurf=1, u=7, v=4)
+    x = 0.152 * s
+    life.capsule(bone, "body", (x, 0.50 + D, z), (x, 0.088, z), 0.112, 0.094, subsurf=0, u=10, v=5)
+    life.lathe(bone, "hoof", (x, 0.0, z - 0.008),
+               [(0.128, 0.002), (0.132, 0.020), (0.122, 0.078), (0.108, 0.102)],
+               sides=14, subsurf=0, closed_loop=False)
 
-life.tube("tail", "body", [(0, 0.78 + D, 0.38), (0, 0.66 + D, 0.45), (0, 0.52 + D, 0.47)], [0.04, 0.032, 0.026], sides=6, subsurf=1)
-life.ellipsoid("tail", "mane", (0, 0.45 + D, 0.47), (0.055, 0.1, 0.055), subsurf=1, u=8, v=5)
+# Drooping tail ending in a flared dark umber teardrop brush tuft
+life.tube("tail", "body_shade", [(0, 0.77 + D, 0.37), (0, 0.65 + D, 0.45), (0, 0.52 + D, 0.47)],
+          [0.038, 0.030, 0.024], sides=7, subsurf=0, cap=0.8)
+life.ellipsoid("tail", "mane", (0, 0.44 + D, 0.472), (0.056, 0.104, 0.056), subsurf=1, u=8, v=5)
+life.ellipsoid("tail", "hoof", (0, 0.38 + D, 0.474), (0.036, 0.058, 0.036), subsurf=0, u=7, v=4)
 
 life.rig([
     ("root", (0, 0, 0), None),
@@ -55,10 +77,10 @@ life.rig([
     ("ear_l", (-0.1, 1.0 + D, -0.4), "head"),
     ("ear_r", (0.1, 1.0 + D, -0.4), "head"),
     ("tail", (0, 0.78 + D, 0.38), "body"),
-    ("leg_fl", (-0.15, 0.5 + D, -0.2), "root"),
-    ("leg_fr", (0.15, 0.5 + D, -0.2), "root"),
-    ("leg_bl", (-0.15, 0.5 + D, 0.24), "root"),
-    ("leg_br", (0.15, 0.5 + D, 0.24), "root"),
+    ("leg_fl", (-0.152, 0.5 + D, -0.20), "root"),
+    ("leg_fr", (0.152, 0.5 + D, -0.20), "root"),
+    ("leg_bl", (-0.152, 0.5 + D, 0.24), "root"),
+    ("leg_br", (0.152, 0.5 + D, 0.24), "root"),
 ])
 
 REST = {}

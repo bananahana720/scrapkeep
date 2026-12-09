@@ -1,16 +1,14 @@
-"""The Dig tube bat (ambient life record, ambient_kinds.gd "tube_bat"; issue #149, wave 17).
+"""The Dig tube bat (ambient life record, ambient_kinds.gd "tube_bat"; NB3 Tier-1 earth-tone rebuild).
 
-A plum fuzzy ball with big round ears, a tiny cream face and soft scalloped wings (overlapping round lobes, never a
-triangle or a flat shard), unlit. It HANGS upside down: the origin is the feet's grip point at the top of the model
-(where the runtime puts a ceiling perch's origin) and the body hangs below it in -Y, about 0.2 m from grip to ear tips.
-Faces Godot -Z. In the rest pose the wings are wrapped round the body.
+A unified ultra-plump spherical dusty taupe-brown cave furball hanging upside down from ceiling origin (0, 0, 0) into
+-Y (about 0.20 m from grip feet to ear tips). Topped at the ceiling grip by chunky feet with warm-cream circular paw
+pads, crowned at the hanging head by closely-set cupped teardrop ears with cream inner hollows, a warm-cream face patch
+tucked neatly on the front with glossy catchlit espresso eyes and tiny button nose, and folded scalloped parchment-taupe
+leathery cape wings sculpted with raised radiating umber wing-bone ribs and a 3-lobe scalloped hem.
 
-Bones: root (grip point), torso (body centre; bobs and sways, carries the wings), body (ball, face, ears, feet; pitches
-into the flight pose), ear_l, ear_r, wing_l, wing_r (shoulders). Wing roll about Z: 0 hangs wrapped, 90 spreads level,
-130 is up-stroke, 50 is down-stroke (left wing mirrors the sign).
-Clips: idle (2.8 s: slow breathing, a sleepy sway, a small ear twitch), move (1.2 s: three wingbeats, body upright-ish
-head-forward, belly down), react (2.0 s: startled shiver, wings unfold, drop and tip into flight; a hovering flap holds
-from 0.8 s and closes on itself).
+Bones: root (grip point), torso (sways & carries wings), body (furball, face, feet; pitches into flight), ear_l, ear_r,
+wing_l, wing_r.
+Clips: idle (2.8 s), move (1.2 s: flight wingbeats), react (2.0 s: shiver, unfold, drop & hover; hold loop from 0.8 s).
 
   blender -b --threads 2 --python-exit-code 1 -P tools/blender/ambient/tube_bat.py -- [--out FILE] [--stills DIR]
 """
@@ -19,45 +17,62 @@ import math
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _life import Critter
+from _life import Critter, args
 
 life = Critter("tube_bat")
-CY = -0.1
+CY = -0.102
 
-life.ellipsoid("body", "body", (0, CY, 0), (0.064, 0.066, 0.062), subsurf=1, u=10, v=6)
-for cx, cy, cz in ((0.04, -0.07, 0.04), (-0.042, -0.085, 0.036), (0.0, -0.14, 0.05), (-0.036, -0.135, 0.038), (0.038, -0.13, 0.034)):
-    life.ellipsoid("body", "wing", (cx, cy, cz), (0.02, 0.018, 0.018), subsurf=1, u=6, v=3)
+# Smooth unified spherical dusty taupe-brown furball with subtle shaded lower mantle (NO floating pom-poms!)
+life.ellipsoid("body", "body", (0, CY, 0.0), (0.064, 0.066, 0.063), subsurf=1, u=12, v=7)
+life.ellipsoid("body", "body_shade", (0, -0.095, 0.014), (0.056, 0.058, 0.053), subsurf=0, u=10, v=6)
 
-life.ellipsoid("body", "cream", (0, -0.126, -0.05), (0.03, 0.027, 0.016), rot=(-20, 0, 0), subsurf=1, u=8, v=3)
-life.ellipsoid("body", "eye", (0, -0.134, -0.064), (0.0065, 0.005, 0.005), subsurf=1, u=6, v=3)
+# Warm cream face patch tucked cleanly on front, glossy catchlit espresso eyes & tiny button nose
+life.ellipsoid("body", "cream", (0, -0.124, -0.050), (0.033, 0.029, 0.018), rot=(-18, 0, 0), subsurf=0, u=10, v=6)
+life.ellipsoid("body", "eye", (0, -0.132, -0.066), (0.0072, 0.0056, 0.0056), subsurf=0, u=6, v=4)
 for s in (-1, 1):
-    life.ellipsoid("body", "eye", (0.019 * s, -0.117, -0.059), (0.007, 0.0075, 0.005), subsurf=1, u=6, v=4)
+    life.ellipsoid("body", "eye", (0.019 * s, -0.115, -0.060), (0.0085, 0.0092, 0.0064), subsurf=0, u=8, v=5)
+    life.ellipsoid("body", "cream", (0.023 * s, -0.111, -0.065), (0.0026, 0.0029, 0.0022), subsurf=0, u=5, v=3)
 
+# Two clean smooth rounded hanging grip feet at top (y near 0) with soft recessed warm-cream paw pads (zero jagged claws!)
 for s in (-1, 1):
-    life.ellipsoid("body", "body", (0.014 * s, -0.027, 0.0), (0.0125, 0.026, 0.012), subsurf=1, u=6, v=3)
+    fx = 0.021 * s
+    life.ellipsoid("body", "wing_rib", (fx, -0.022, -0.004), (0.014, 0.021, 0.015), subsurf=1, u=8, v=6)
+    life.ellipsoid("body", "cream", (fx, -0.018, -0.015), (0.0082, 0.0105, 0.0055), subsurf=1, u=8, v=5)
 
+# Closely-set cupped upright teardrop ears (pointing -Y while hanging) with dark outer shells & warm-cream inner ovals
 for s, bone in ((-1, "ear_l"), (1, "ear_r")):
-    life.ellipsoid(bone, "body", (0.04 * s, -0.162, -0.018), (0.021, 0.027, 0.013), rot=(0, 0, 22 * s), subsurf=1, u=8, v=5)
-    life.ellipsoid(bone, "cream", (0.04 * s, -0.163, -0.029), (0.012, 0.017, 0.005), rot=(0, 0, 22 * s), subsurf=1, u=6, v=3)
+    life.ellipsoid(bone, "wing_rib", (0.036 * s, -0.165, -0.016), (0.022, 0.031, 0.014), rot=(0, 0, 18 * s), subsurf=1, u=8, v=5)
+    life.ellipsoid(bone, "cream", (0.036 * s, -0.166, -0.027), (0.013, 0.020, 0.006), rot=(0, 0, 18 * s), subsurf=0, u=7, v=4)
 
+# Hero hook: folded scalloped parchment-taupe bat cape wings wrapping snugly around the furball with 4 slender curved ribs
 for s, bone in ((-1, "wing_l"), (1, "wing_r")):
-    sx, sy = 0.058 * s, -0.075
-    life.tube(bone, "body", [(sx, sy, 0.0), (sx + 0.002 * s, -0.172, -0.004)], [0.0095, 0.0075], sides=6, subsurf=1)
-    for phi, length, width in ((6, 0.098, 0.03), (32, 0.088, 0.034), (58, 0.07, 0.03)):
+    sx, sy = 0.052 * s, -0.074
+    # 3 overlapping arched parchment-taupe membrane lobes hugging the flanks smoothly -> crisp 3-lobe scalloped hem
+    for phi, length, width, x_out in ((4, 0.094, 0.022, 0.064), (26, 0.090, 0.023, 0.061), (48, 0.078, 0.021, 0.052)):
         p = math.radians(phi)
-        cy = sy - length / 2 * math.cos(p)
-        cz = length / 2 * math.sin(p)
-        cx = (0.066 - 0.016 * math.sin(p)) * s
-        life.ellipsoid(bone, "wing", (cx, cy, cz), (0.008, length / 2 + 0.006, width), rot=(-phi, 0, 0), subsurf=1, u=6, v=3)
+        cy_l = sy - length * 0.5 * math.cos(p)
+        cz_l = length * 0.5 * math.sin(p) + 0.004
+        cx_l = (x_out - 0.012 * math.sin(p)) * s
+        life.ellipsoid(bone, "wing", (cx_l, cy_l, cz_l), (0.0072, length * 0.50, width),
+                       rot=(-phi, 0, -5 * s), subsurf=0, u=9, v=6)
+    # 4 slender curved wing-bone ribs sweeping strictly flush along the arched parchment membrane (zero detached fence-post!)
+    RIBS = [
+        [(sx, sy, -0.004), (0.066 * s, -0.104, -0.008), (0.064 * s, -0.136, -0.006), (0.054 * s, -0.164, -0.002)],
+        [(sx, sy, 0.002), (0.067 * s, -0.106, 0.012), (0.063 * s, -0.138, 0.018), (0.050 * s, -0.163, 0.022)],
+        [(sx, sy, 0.006), (0.062 * s, -0.105, 0.032), (0.055 * s, -0.134, 0.042), (0.042 * s, -0.156, 0.048)],
+        [(sx, sy, 0.010), (0.052 * s, -0.100, 0.048), (0.042 * s, -0.125, 0.058), (0.030 * s, -0.142, 0.064)],
+    ]
+    for pts in RIBS:
+        life.tube(bone, "wing_rib", pts, [0.0040, 0.0038, 0.0032, 0.0025], sides=6, subsurf=0, cap=0.8)
 
 life.rig([
     ("root", (0, 0, 0), None),
     ("torso", (0, CY, 0), "root"),
     ("body", (0, CY, 0), "torso"),
-    ("ear_l", (-0.04, -0.15, -0.018), "body"),
-    ("ear_r", (0.04, -0.15, -0.018), "body"),
-    ("wing_l", (-0.058, -0.075, 0), "torso"),
-    ("wing_r", (0.058, -0.075, 0), "torso"),
+    ("ear_l", (-0.036, -0.152, -0.016), "body"),
+    ("ear_r", (0.036, -0.152, -0.016), "body"),
+    ("wing_l", (-0.058, -0.072, 0), "torso"),
+    ("wing_r", (0.058, -0.072, 0), "torso"),
 ])
 
 REST = {}
@@ -98,8 +113,6 @@ life.cycle("move", 1.2, flap)
 
 hu_l, hu_r = wings(115, 6)
 hd_l, hd_r = wings(65, -6)
-FLY_POSE = {"rot": FLY}
-HOVER_UP = {"rot": FLY, "scale": (1, 1, 1)}
 react = {
     "torso": [(0, REST), (0.06, {"rot": (0, 0, 4)}), (0.12, {"rot": (0, 0, -4)}), (0.18, {"rot": (0, 0, 3)}),
               (0.24, {"rot": (0, 0, -3)}), (0.3, REST), (0.5, {"loc": (0, -0.03, 0)}),
@@ -119,7 +132,6 @@ react = {
 }
 life.oneshot("react", 2.0, react, loop_from=0.8)
 
-from _life import args
 want_stills = args()["stills"]
 if want_stills:
     i = sys.argv.index("--stills")

@@ -244,7 +244,8 @@ func _tick(m: Member, dt: float, input: Dictionary) -> void:
 	m.loop_speed = 1.0
 	match m.state:
 		"idle", "perch":
-			m.loop = "idle"
+			var greet := not reduced and String(m.row.get("role", "")) == "local" and d_ball < float(m.row["flee_m"])
+			m.loop = "move" if greet else "idle"
 			m.t -= dt
 			m.vel = Vector3.ZERO
 			if m.t <= 0.0:
@@ -324,7 +325,10 @@ func _finish(m: Member, dt: float, flat: Vector2, ground: Callable, before: Vect
 	if m.state == "react" and (m.react_kind == "hide" and m.t > HIDE_RUN_S):
 		goal -= SINK_M
 	if m.state == "react" and m.react_kind == "scatter":
-		goal += FLIGHT_LIFT
+		if m.perch == "ceiling":
+			goal = maxf(0.8, m.hang - 0.5)
+		else:
+			goal += FLIGHT_LIFT
 	m.lift = move_toward(m.lift, goal, dt * 4.0)
 	m.pos = Vector3(flat.x, float(ground.call(flat.x, flat.y)) + m.lift + m.alt, flat.y)
 	if dt > 0.0:

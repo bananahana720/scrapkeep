@@ -350,6 +350,8 @@ func _harvest(h: Hauler) -> void:
 	if h.sensor != null and is_instance_valid(h.sensor):
 		h.sensor.monitoring = false
 		h.sensor.monitorable = false
+	if h.node != null and is_instance_valid(h.node):
+		h.node.set_meta("surge_warning", false)
 	if h.core_mat != null:
 		h.core_mat.albedo_color = Palette.CHARCOAL
 		h.core_mat.emission_enabled = false
@@ -397,6 +399,7 @@ func _arm_discharge(h: Hauler, cause: String) -> bool:
 	h.warn_left = SURGE_WARN_S
 	h.warn_elapsed = 0.0
 	h.trigger_cause = cause
+	h.node.set_meta("surge_warning", true)
 	var terrain_ref: Variant = _terrain if _terrain != null else _height_proxy
 	var tele := Telegraph.secondary_ring(self, terrain_ref, Threat.Type.INSTANT, h.node.global_position, SURGE_RADIUS, SURGE_WARN_S, SURGE_REACH)
 	tele.warn_seconds = SURGE_WARN_S
@@ -459,6 +462,8 @@ func _discharge(h: Hauler, ball_pos: Vector3, ball_vel: Vector3, planar: float, 
 	_clear_telegraph(h)
 	h.state = "patrol"
 	h.cooldown_left = SURGE_COOLDOWN_S
+	if h.node != null and is_instance_valid(h.node):
+		h.node.set_meta("surge_warning", false)
 	if h.core_mat != null:
 		h.core_mat.albedo_color = Palette.ANCIENT
 		h.core_mat.emission_enabled = true
@@ -486,6 +491,7 @@ func _spawn_hauler(index: int, at: Vector3) -> void:
 	root_node.set_meta("allegiance", ALLEGIANCE)
 	root_node.set_meta("machine_kind", MACHINE_KIND)
 	root_node.set_meta("stencil", h.stencil)
+	root_node.set_meta("surge_warning", false)
 	root_node.add_to_group(GROUP_NAME)
 	add_child(root_node)
 	root_node.global_position = h.home

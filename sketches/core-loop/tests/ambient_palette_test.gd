@@ -4,17 +4,17 @@ const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Ambient life colour law (ambient_kinds.gd): lilac means "harmless and alive". (a) every record colour is in the life band
-# or a declared accent that is neutral or in band; (b) every built ambient GLB paints only band or neutral colours, at most
-# NEUTRAL_SHARE neutral, and carries no emission; (c) no enemy, Warden or boss model paints a saturated colour in the band
-# plus a 10 degree margin; (d) every record colour sits at least MIN_GAP CIE76 from the hazard, amber, arc, ancient, brass,
-# rust and copper colours that carry a verb or a threat. Colours are vertex colour (linear in the GLB, so converted to sRGB
-# the way the other asset tests do) times the material albedo.
+# Ambient life colour law (ambient_kinds.gd): Tier-1 desaturated earth/sandstone/taupe/ochre/sage-olive + weathered
+# cliff-slate means "harmless and alive". (a) every record colour is in the Tier-1 life band or a declared accent that
+# is neutral or in band, with zero forbidden purple (240..330 deg); (b) every built ambient GLB paints only band or
+# neutral colours, at most NEUTRAL_SHARE neutral, zero forbidden purple, and carries no emission; (c) no enemy, Warden
+# or boss model paints a saturated Foreman purple (240..330 deg) while warm rust/amber/brass remain valid enemy hues;
+# (d) every record colour sits at least MIN_GAP CIE76 from HAZARD red, ARC cyan, ANCIENT green, and CONSUMED magenta.
+# Colours are vertex colour (linear in the GLB, converted to sRGB) times the material albedo.
 
 const MIN_V := 0.12
 const MIN_GAP := 25.0
-# The enemy-free window around the life band, 240° to 330°: 10° below it, 30° above it toward magenta.
-const ENEMY_MARGIN := Vector2(10.0, 30.0)
+const CONSUMED := Color("d24bc0")
 const ENEMY_CLASSES := ["enemy", "warden_base", "warden_kit"]
 const SKIP := ["/companion/", "camp_pet"]
 const REGISTRY := "res://assets/registry.json"
@@ -44,11 +44,12 @@ func _record() -> void:
 		for name in palette:
 			var c: Color = palette[name]
 			colours += 1
+			_t.check("%s %s has no forbidden purple" % [id, name], not AmbientKinds.is_forbidden_purple(c), _describe(c))
 			if AmbientKinds.ACCENTS.has(name):
 				_t.check("%s %s accent is neutral or in band" % [id, name],
 					AmbientKinds.is_neutral(c) or AmbientKinds.in_band(c), _describe(c))
 			else:
-				_t.check("%s %s is in the life band" % [id, name], AmbientKinds.in_band(c), _describe(c))
+				_t.check("%s %s is in the Tier-1 life band" % [id, name], AmbientKinds.in_band(c), _describe(c))
 	_t.check("the record was read", colours > 0, "%d palette colours" % colours)
 
 
@@ -64,15 +65,20 @@ func _ambient_models() -> void:
 		var sample := _sample(path)
 		_t.check("%s has painted vertices" % id, sample.total > 0, "%d vertices" % sample.total)
 		var outside := 0
+		var purple := 0
 		var neutral := 0
 		for key in sample.counts:
 			var c := _from_key(key)
+			if AmbientKinds.is_forbidden_purple(c):
+				purple += sample.counts[key]
+				_t.check("%s colour %s is not purple" % [id, c.to_html(false)], false, _describe(c))
 			if c.s < AmbientKinds.NEUTRAL_SAT:
 				neutral += sample.counts[key]
 			elif not AmbientKinds.in_band(c):
 				outside += sample.counts[key]
-				_t.check("%s colour %s is in the life band" % [id, c.to_html(false)], false, _describe(c))
-		_t.eq("%s has no vertex colour outside the life band" % id, outside, 0)
+				_t.check("%s colour %s is in the Tier-1 life band" % [id, c.to_html(false)], false, _describe(c))
+		_t.eq("%s has no purple vertex colour" % id, purple, 0)
+		_t.eq("%s has no vertex colour outside the Tier-1 life band" % id, outside, 0)
 		var share: float = float(neutral) / maxf(1.0, float(sample.total))
 		_t.check("%s neutral share is within %.0f%%" % [id, AmbientKinds.NEUTRAL_SHARE * 100.0],
 			share <= AmbientKinds.NEUTRAL_SHARE, "%.1f%% of %d vertices" % [share * 100.0, sample.total])
@@ -92,8 +98,8 @@ func _enemy_side() -> void:
 	for file in DirAccess.get_files_at(BOSS_DIR):
 		if file.get_extension() == "glb":
 			paths[BOSS_DIR + file] = true
-	var lo: float = AmbientKinds.LIFE_HUE.x - ENEMY_MARGIN.x
-	var hi: float = AmbientKinds.LIFE_HUE.y + ENEMY_MARGIN.y
+	var lo: float = AmbientKinds.FORBIDDEN_PURPLE_HUE.x
+	var hi: float = AmbientKinds.FORBIDDEN_PURPLE_HUE.y
 	var checked := 0
 	var colours := 0
 	var nearest := 999.0
@@ -126,8 +132,7 @@ func _enemy_side() -> void:
 # --- (d) reserved colours ---------------------------------------------------------------------------------------------
 
 func _reserved_gap() -> void:
-	var reserved := {"HAZARD": Palette.HAZARD, "AMBER": Palette.AMBER, "ARC": Palette.ARC, "ANCIENT": Palette.ANCIENT,
-		"BRASS": Palette.BRASS, "RUST": Palette.RUST, "COPPER": Palette.COPPER}
+	var reserved := {"HAZARD": Palette.HAZARD, "ARC": Palette.ARC, "ANCIENT": Palette.ANCIENT, "CONSUMED": CONSUMED}
 	var worst := 999.0
 	for id in AmbientKinds.KINDS:
 		var palette: Dictionary = AmbientKinds.KINDS[id].palette
@@ -141,7 +146,7 @@ func _reserved_gap() -> void:
 					nearest = d
 					which = label
 			worst = minf(worst, nearest)
-			_t.check("%s %s is clear of the verb and threat colours" % [id, name], nearest >= MIN_GAP,
+			_t.check("%s %s is clear of HAZARD, ARC, ANCIENT and CONSUMED" % [id, name], nearest >= MIN_GAP,
 				"%s is %.1f from %s (floor %.0f)" % [c.to_html(false), nearest, which, MIN_GAP])
 	print("reserved colours: closest record colour is %.1f CIE76" % worst)
 

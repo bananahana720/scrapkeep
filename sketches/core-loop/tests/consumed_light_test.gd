@@ -3,7 +3,7 @@ extends "res://tools/support/consumed_light_model.gd"
 const T := preload("res://tests/support/t.gd")
 
 # The consumed colour band, lit (L-W19-consumed). Andrew approved a magenta-violet "consumed" band: hue 300 to 330 degrees,
-# saturation 0.6 or more, a steady emissive seam. It must stay apart from the lilac life band (AmbientKinds.LIFE_HUE /
+# saturation 0.6 or more, a steady emissive seam. It must stay apart from the Tier-1 earth life band (AmbientKinds.LIFE_HUE /
 # LIFE_SAT) and clear every warning hue. Those bands are albedo, but the player sees them lit, so this test lights the
 # consumed sample and every in-band life colour under every light look the game uses and checks the bands still part.
 # Lighting's half only: Dressing owns Palette.CONSUMED and ambient_palette_test.
@@ -172,10 +172,10 @@ func _controls() -> void:
 	var iii_hs := lit_hs(imposter, white, 0)
 	_t.check("control iii: a life colour at hue 315 sat 0.7 trips the overlap check", in_consumed_band(iii_hs.x, iii_hs.y),
 		"hue %.1f sat %.3f -> inside the consumed band, caught as planted" % [iii_hs.x, iii_hs.y])
-	# (iv) a consumed colour at hue 270 sat 0.4 sits in the life region and must trip the life-region gate.
-	var in_life := Color.from_hsv(270.0 / 360.0, 0.4, 0.8)
+	# (iv) a consumed colour at earth hue 35 sat 0.35 sits in the Tier-1 life region and must trip the life-region gate.
+	var in_life := Color.from_hsv(35.0 / 360.0, 0.35, 0.8)
 	var iv_hs := lit_hs(in_life, white, 0)
-	_t.check("control iv: a consumed colour at hue 270 sat 0.4 trips the life-region gate", in_life_region(iv_hs.x, iv_hs.y),
+	_t.check("control iv: a colour at hue 35 sat 0.35 trips the life-region gate", in_life_region(iv_hs.x, iv_hs.y),
 		"hue %.1f sat %.3f -> inside the life region, caught as planted" % [iv_hs.x, iv_hs.y])
 	# (v) a life colour equal to the sample has a zero pairwise gap and must fail the pairwise gate.
 	var same := pair_gap(CONSUMED, CONSUMED, white, 0)
@@ -199,12 +199,12 @@ func _controls() -> void:
 	_t.check("edge: hue 330 sat 0.6 is consumed", in_consumed_band(330.0, 0.6), "inclusive on hue 330")
 	_t.check("edge: hue 299.99 and 330.01 are not consumed", not in_consumed_band(299.99, 0.9) and not in_consumed_band(330.01, 0.9), "outside the hue range")
 	_t.check("edge: sat 0.5999 is not consumed", not in_consumed_band(315.0, 0.5999), "just under the floor")
-	_t.check("edge: hue 300 sat 0.55 is life", in_life_region(300.0, 0.55), "inclusive on hue 300 and sat 0.55")
-	_t.check("edge: hue 250 sat 0.15 is life", in_life_region(AmbientKinds.LIFE_HUE.x, AmbientKinds.LIFE_SAT.x), "inclusive on the low edges")
-	_t.check("edge: sat 0.5501 is not life", not in_life_region(280.0, 0.5501), "just over the life ceiling")
-	_t.check("edge: hue 300 is in both hue ranges but no point is in both regions",
-		in_life_region(300.0, 0.55) and in_consumed_band(300.0, 0.6) and not in_life_region(300.0, 0.6) and not in_consumed_band(300.0, 0.55),
-		"the saturation ranges are disjoint (life <= 0.55 < 0.6 <= consumed)")
+	_t.check("edge: earth upper hue edge at sat 0.55 is life", in_life_region(AmbientKinds.LIFE_HUE.y, AmbientKinds.LIFE_SAT.y), "inclusive on upper earth hue and sat 0.55")
+	_t.check("edge: earth lower hue edge at sat 0.15 is life", in_life_region(AmbientKinds.LIFE_HUE.x, AmbientKinds.LIFE_SAT.x), "inclusive on the low edges")
+	_t.check("edge: sat 0.5501 is not life", not in_life_region(35.0, 0.5501), "just over the life ceiling")
+	_t.check("edge: consumed magenta 300..330 is completely disjoint from Tier-1 earth/slate life region",
+		not in_life_region(300.0, 0.55) and in_consumed_band(300.0, 0.6) and not in_life_region(300.0, 0.6) and not in_consumed_band(300.0, 0.55),
+		"earth (15..80) + cliff-slate (195..225) stay completely clear of consumed (300..330)")
 	_t.check("edge: a gap of exactly 25 passes and 24.999 fails", gap_ok(25.0) and not gap_ok(24.999), "inclusive at MIN_GAP")
 	# A constructed pair: two greys whose CIE76 gap is exactly the L* difference. L* 50 and 75 are 25 apart.
 	var grey_lo := Color(_grey_for_lstar(50.0), _grey_for_lstar(50.0), _grey_for_lstar(50.0))
