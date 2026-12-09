@@ -1,11 +1,14 @@
 extends RefCounted
 
 
-const LIFE_HUE := Vector2(250.0, 300.0)
+const LIFE_HUE := Vector2(15.0, 80.0)
 const LIFE_SAT := Vector2(0.15, 0.55)
+const SLATE_HUE := Vector2(195.0, 225.0)
+const SLATE_SAT := Vector2(0.15, 0.26)
+const FORBIDDEN_PURPLE_HUE := Vector2(240.0, 330.0)
 const NEUTRAL_SAT := 0.15
-const NEUTRAL_SHARE := 0.30
-const ACCENTS := ["cream", "eye"]
+const NEUTRAL_SHARE := 0.55
+const ACCENTS := ["cream", "eye", "overalls", "overalls_dk", "bucket", "bucket_rim", "pan", "pan_shade"]
 const ROLES := ["critter", "local"]
 const MOTIONS := ["walk", "hop", "fly"]
 const REACTS := ["hide", "scatter", "duck"]
@@ -27,7 +30,11 @@ const KINDS := {
 	"dusk_quail": {
 		"world": 1, "role": "critter",
 		"model": MODEL_DIR + "dusk_quail.glb", "height_m": 0.32, "tris": [1200, 3000],
-		"palette": {"body": Color("8f84b3"), "wing": Color("74699a"), "plume": Color("5e4a80"), "cream": Color("efe8f2"), "eye": Color("2b2238")},
+		"palette": {
+			"body": Color("998977"), "body_shade": Color("746558"), "belly": Color("b7a790"),
+			"wing": Color("6b5e52"), "plume": Color("493a2f"), "leg": Color("5c4b3e"),
+			"cream": Color("e4dac7"), "eye": Color("2a221d"),
+		},
 		"sound": {"call": SOUND_DIR + "dusk_quail_call.wav", "react": SOUND_DIR + "dusk_quail_react.wav"},
 		"voice": {"call": "three_note_chirp", "react": "wing_whirr"},
 		"call_every": [7.0, 14.0], "volume_db": -18.0,
@@ -38,7 +45,11 @@ const KINDS := {
 	"dam_swift": {
 		"world": 1, "role": "critter",
 		"model": MODEL_DIR + "dam_swift.glb", "height_m": 0.22, "tris": [900, 4000],
-		"palette": {"body": Color("7d70a8"), "wing": Color("5e4a80"), "cream": Color("ece4f1"), "eye": Color("2b2238")},
+		"palette": {
+			"body": Color("75858e"), "body_shade": Color("63737e"), "wing": Color("8c8073"),
+			"wing_dark": Color("6e6256"), "belly": Color("bfb39e"),
+			"cream": Color("e3d9c5"), "eye": Color("2a2624"),
+		},
 		"sound": {"call": SOUND_DIR + "dam_swift_call.wav", "react": SOUND_DIR + "dam_swift_react.wav"},
 		"voice": {"call": "thin_twitter", "react": "flutter_burst"},
 		"call_every": [6.0, 12.0], "volume_db": -20.0,
@@ -49,7 +60,11 @@ const KINDS := {
 	"puddle_toad": {
 		"world": 1, "role": "critter",
 		"model": MODEL_DIR + "puddle_toad.glb", "height_m": 0.24, "tris": [900, 4000],
-		"palette": {"body": Color("8a79c8"), "spots": Color("6e5ea8"), "cream": Color("efe8f2"), "eye": Color("2b2238")},
+		"palette": {
+			"body": Color("aba17e"), "body_shade": Color("897f61"), "spots": Color("826c52"),
+			"spot_dark": Color("6a5843"), "belly": Color("cabfa4"),
+			"cream": Color("ddd3bc"), "eye": Color("2d241c"),
+		},
 		"sound": {"call": SOUND_DIR + "puddle_toad_call.wav", "react": SOUND_DIR + "puddle_toad_react.wav"},
 		"voice": {"call": "low_croak", "react": "water_plop"},
 		"call_every": [8.0, 14.0], "volume_db": -18.0,
@@ -60,7 +75,12 @@ const KINDS := {
 	"weir_keeper": {
 		"world": 1, "role": "local",
 		"model": MODEL_DIR + "weir_keeper.glb", "height_m": 1.1, "tris": [2500, 6000],
-		"palette": {"overalls": Color("9a7fc0"), "hat": Color("6e5a8c"), "tail": Color("5b4a78"), "bucket": Color("7c6fa6"), "cream": Color("ece4ee"), "eye": Color("2b2238")},
+		"palette": {
+			"fur": Color("8d735d"), "overalls": Color("767a7d"), "overalls_dk": Color("5c6063"),
+			"hat": Color("c4a77a"), "hat_band": Color("8a7152"), "tail": Color("5e4637"),
+			"bucket": Color("9d9d98"), "bucket_rim": Color("7d7e7a"), "cheeks": Color("cbb89d"),
+			"cream": Color("ede4d3"), "eye": Color("2b231e"),
+		},
 		"sound": {"call": SOUND_DIR + "weir_keeper_call.wav", "react": SOUND_DIR + "weir_keeper_react.wav"},
 		"voice": {"call": "two_note_whistle", "react": "bucket_clonk"},
 		"call_every": [9.0, 16.0], "volume_db": -17.0,
@@ -73,7 +93,11 @@ const KINDS := {
 	"pit_burro": {
 		"world": 2, "role": "critter",
 		"model": MODEL_DIR + "pit_burro.glb", "height_m": 1.3, "tris": [2500, 6000],
-		"palette": {"body": Color("8d82a3"), "mane": Color("5e4a80"), "hoof": Color("4f3d6e"), "cream": Color("ece4ee"), "eye": Color("2b2238")},
+		"palette": {
+			"body": Color("988a7b"), "body_light": Color("ab9e8e"), "body_shade": Color("7c6e60"),
+			"mane": Color("57473b"), "hoof": Color("47382e"),
+			"cream": Color("dfd7c6"), "eye": Color("322720"),
+		},
 		"sound": {"call": SOUND_DIR + "pit_burro_call.wav", "react": SOUND_DIR + "pit_burro_react.wav"},
 		"voice": {"call": "bray", "react": "hoof_clops"},
 		"call_every": [10.0, 18.0], "volume_db": -17.0,
@@ -84,7 +108,10 @@ const KINDS := {
 	"tube_bat": {
 		"world": 2, "role": "critter",
 		"model": MODEL_DIR + "tube_bat.glb", "height_m": 0.2, "tris": [900, 4000],
-		"palette": {"body": Color("5a4470"), "wing": Color("6e5a8c"), "cream": Color("e8e0ee"), "eye": Color("2b2238")},
+		"palette": {
+			"body": Color("89776a"), "body_shade": Color("6e5f54"), "wing": Color("9a897a"),
+			"wing_rib": Color("55453c"), "cream": Color("dfd6c6"), "eye": Color("2b221d"),
+		},
 		"sound": {"call": SOUND_DIR + "tube_bat_call.wav", "react": SOUND_DIR + "tube_bat_react.wav"},
 		"voice": {"call": "tiny_squeak", "react": "leather_flutter"},
 		"call_every": [8.0, 15.0], "volume_db": -21.0,
@@ -95,7 +122,11 @@ const KINDS := {
 	"horned_lizard": {
 		"world": 2, "role": "critter",
 		"model": MODEL_DIR + "horned_lizard.glb", "height_m": 0.14, "tris": [900, 4000],
-		"palette": {"body": Color("9c86a8"), "nubs": Color("7d6890"), "cream": Color("ece4ee"), "eye": Color("2b2238")},
+		"palette": {
+			"body": Color("c2a07a"), "body_shade": Color("98785f"), "nubs": Color("966246"),
+			"nub_dark": Color("784f3a"), "belly": Color("cbbda5"),
+			"cream": Color("e2d8c7"), "eye": Color("2a211b"),
+		},
 		"sound": {"call": SOUND_DIR + "horned_lizard_call.wav", "react": SOUND_DIR + "horned_lizard_react.wav"},
 		"voice": {"call": "pebble_scratch", "react": "hiss_puff"},
 		"call_every": [9.0, 16.0], "volume_db": -21.0,
@@ -106,7 +137,12 @@ const KINDS := {
 	"prospector": {
 		"world": 2, "role": "local",
 		"model": MODEL_DIR + "prospector.glb", "height_m": 1.0, "tris": [2500, 6000],
-		"palette": {"shirt": Color("7c5ea8"), "hat": Color("5e4a80"), "pan": Color("8d82a3"), "stripe": Color("4f3d6e"), "cream": Color("e8e2ea"), "eye": Color("2b2238")},
+		"palette": {
+			"shirt": Color("c5a066"), "shirt_shade": Color("9a764a"), "trousers": Color("6e5b49"),
+			"hat": Color("827262"), "hat_band": Color("584a3d"), "pan": Color("a4a6a2"),
+			"pan_shade": Color("7d807d"), "stripe": Color("45362c"),
+			"cream": Color("e3dbc9"), "eye": Color("241d19"),
+		},
 		"sound": {"call": SOUND_DIR + "prospector_call.wav", "react": SOUND_DIR + "prospector_react.wav"},
 		"voice": {"call": "hummed_tune", "react": "pan_clatter"},
 		"call_every": [10.0, 18.0], "volume_db": -17.0,
@@ -117,7 +153,11 @@ const KINDS := {
 	"bighorn_lamb": {
 		"world": 3, "role": "critter",
 		"model": MODEL_DIR + "bighorn_lamb.glb", "height_m": 0.7, "tris": [1500, 5000],
-		"palette": {"wool": Color("c9b8e0"), "face": Color("6e5a8c"), "horn": Color("8d82a3"), "cream": Color("efe8f2"), "eye": Color("2b2238")},
+		"palette": {
+			"wool": Color("e3d6bd"), "wool_shade": Color("cabaa0"), "face": Color("988573"),
+			"face_dark": Color("796758"), "horn": Color("a99e8d"), "horn_groove": Color("8e8375"),
+			"hoof": Color("5e483a"), "cream": Color("f0e7d6"), "eye": Color("2a221d"),
+		},
 		"sound": {"call": SOUND_DIR + "bighorn_lamb_call.wav", "react": SOUND_DIR + "bighorn_lamb_react.wav"},
 		"voice": {"call": "bleat", "react": "hoof_taps"},
 		"call_every": [9.0, 16.0], "volume_db": -18.0,
@@ -128,7 +168,11 @@ const KINDS := {
 	"canyon_wren": {
 		"world": 3, "role": "critter",
 		"model": MODEL_DIR + "canyon_wren.glb", "height_m": 0.18, "tris": [900, 4000],
-		"palette": {"body": Color("a07fb8"), "wing": Color("7c5ea8"), "tail": Color("5e4a80"), "cream": Color("efe8f2"), "eye": Color("2b2238")},
+		"palette": {
+			"body": Color("c4946c"), "body_shade": Color("a47858"), "wing": Color("886248"),
+			"tail": Color("6c4e3c"), "leg": Color("795d4a"),
+			"cream": Color("ebe0cd"), "eye": Color("241d19"),
+		},
 		"sound": {"call": SOUND_DIR + "canyon_wren_call.wav", "react": SOUND_DIR + "canyon_wren_react.wav"},
 		"voice": {"call": "falling_whistle", "react": "flutter_burst"},
 		"call_every": [7.0, 13.0], "volume_db": -19.0,
@@ -139,7 +183,12 @@ const KINDS := {
 	"net_weaver": {
 		"world": 3, "role": "local",
 		"model": MODEL_DIR + "net_weaver.glb", "height_m": 0.95, "tris": [2500, 6000],
-		"palette": {"smock": Color("8e72b8"), "rings": Color("5b4a78"), "net": Color("b4a4cc"), "sash": Color("6e5a8c"), "cream": Color("ece4ee"), "eye": Color("2b2238")},
+		"palette": {
+			"fur": Color("a68b70"), "smock": Color("cab493"), "smock_shade": Color("a49073"),
+			"sash": Color("6e755e"), "sash_dark": Color("5a604c"), "rings": Color("654938"),
+			"net": Color("9a7e5c"), "net_dark": Color("755e43"),
+			"cream": Color("e2d9c7"), "eye": Color("2b211c"),
+		},
 		"sound": {"call": SOUND_DIR + "net_weaver_call.wav", "react": SOUND_DIR + "net_weaver_react.wav"},
 		"voice": {"call": "humming_creak", "react": "chitter"},
 		"call_every": [9.0, 16.0], "volume_db": -17.0,
@@ -187,8 +236,18 @@ static func worlds() -> Array:
 
 
 static func in_band(c: Color) -> bool:
+	return in_band_hs(c.h * 360.0, c.s)
+
+
+static func in_band_hs(hue: float, sat: float) -> bool:
+	var warm := hue >= LIFE_HUE.x and hue <= LIFE_HUE.y and sat >= LIFE_SAT.x and sat <= LIFE_SAT.y
+	var slate := hue >= SLATE_HUE.x and hue <= SLATE_HUE.y and sat >= SLATE_SAT.x and sat <= SLATE_SAT.y
+	return warm or slate
+
+
+static func is_forbidden_purple(c: Color) -> bool:
 	var hue := c.h * 360.0
-	return hue >= LIFE_HUE.x and hue <= LIFE_HUE.y and c.s >= LIFE_SAT.x and c.s <= LIFE_SAT.y
+	return c.s >= NEUTRAL_SAT and hue >= FORBIDDEN_PURPLE_HUE.x and hue <= FORBIDDEN_PURPLE_HUE.y
 
 
 static func is_neutral(c: Color) -> bool:

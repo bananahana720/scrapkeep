@@ -158,7 +158,7 @@ static func lit_group(sample: Color, rig: Dictionary, n: int) -> Dictionary:
 
 
 static func in_life_region(hue: float, sat: float) -> bool:
-	return hue >= AmbientKinds.LIFE_HUE.x and hue <= AmbientKinds.LIFE_HUE.y and sat >= AmbientKinds.LIFE_SAT.x and sat <= AmbientKinds.LIFE_SAT.y
+	return AmbientKinds.in_band_hs(hue, sat)
 
 
 static func cell_scale(rig: Dictionary, n: int) -> float:

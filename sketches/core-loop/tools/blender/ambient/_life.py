@@ -13,8 +13,10 @@ Conventions (every recipe follows them):
   - Three baked clips, named exactly idle, move, react. idle and move are seamless loops (cycle); react is a one-shot that
     ends in its hidden/ducked pose and carries a seamless hold loop from `loop_from` (a recipe argument, printed in the export row) to its end, so a runtime that
     loops it re-seeks to loop_from instead of snapping back to standing.
-  - Palette law (ambient_kinds.gd): hue 250 to 300, saturation 0.15 to 0.55, `cream` and `eye` accents, neutrals at most
-    30% of vertices, no emission. check_life() asserts it on the built mesh before the export.
+  - Palette law (ambient_kinds.gd): Tier-1 desaturated earth/sandstone/taupe/ochre/sage-olive (hue 15 to 80, sat 0.15 to 0.55)
+    plus desaturated cliff-slate/pewter (hue 195 to 225, sat 0.15 to 0.26), declared stone/pewter/cream/eye accents,
+    neutrals within NEUTRAL_SHARE, ZERO purple/lilac (240 to 330), ZERO emission, real UVMap and edge=0.0 (zero Vulkan edge_lift washout).
+    check_life() asserts the palette law on the built mesh before export.
 
 A recipe is about 80 lines:
 
@@ -72,13 +74,19 @@ def _record_text():
 
 
 def read_constants():
-    """LIFE_HUE, LIFE_SAT, NEUTRAL_SAT, NEUTRAL_SHARE straight from the record."""
+    """LIFE_HUE, LIFE_SAT, SLATE_HUE, SLATE_SAT, FORBIDDEN_PURPLE_HUE, NEUTRAL_SAT, NEUTRAL_SHARE from the record."""
     text = _record_text()
     hue = re.search(r"const LIFE_HUE := Vector2\(([\d.]+), ([\d.]+)\)", text)
     sat = re.search(r"const LIFE_SAT := Vector2\(([\d.]+), ([\d.]+)\)", text)
+    slate_h = re.search(r"const SLATE_HUE := Vector2\(([\d.]+), ([\d.]+)\)", text)
+    slate_s = re.search(r"const SLATE_SAT := Vector2\(([\d.]+), ([\d.]+)\)", text)
+    purple = re.search(r"const FORBIDDEN_PURPLE_HUE := Vector2\(([\d.]+), ([\d.]+)\)", text)
     return {
         "hue": (float(hue.group(1)), float(hue.group(2))),
         "sat": (float(sat.group(1)), float(sat.group(2))),
+        "slate_hue": (float(slate_h.group(1)), float(slate_h.group(2))) if slate_h else (195.0, 225.0),
+        "slate_sat": (float(slate_s.group(1)), float(slate_s.group(2))) if slate_s else (0.15, 0.26),
+        "purple_hue": (float(purple.group(1)), float(purple.group(2))) if purple else (240.0, 330.0),
         "neutral_sat": float(re.search(r"const NEUTRAL_SAT := ([\d.]+)", text).group(1)),
         "neutral_share": float(re.search(r"const NEUTRAL_SHARE := ([\d.]+)", text).group(1)),
         "accents": re.findall(r'"(\w+)"', re.search(r"const ACCENTS := \[(.*?)\]", text).group(1)),
@@ -115,7 +123,19 @@ def hex_rgb(hexs):
 
 def in_band(rgb, k):
     h, s, _v = hsv(rgb)
-    return k["hue"][0] <= h <= k["hue"][1] and k["sat"][0] <= s <= k["sat"][1]
+    warm = k["hue"][0] <= h <= k["hue"][1] and k["sat"][0] <= s <= k["sat"][1]
+    slate = k["slate_hue"][0] <= h <= k["slate_hue"][1] and k["slate_sat"][0] <= s <= k["slate_sat"][1]
+    return warm or slate
+
+
+def is_forbidden_purple(rgb, k):
+    h, s, _v = hsv(rgb)
+    return s >= k["neutral_sat"] and k["purple_hue"][0] <= h <= k["purple_hue"][1]
+
+
+def is_hazard_red(rgb):
+    h, s, _v = hsv(rgb)
+    return (h < 14.0 or h > 345.0) and s >= 0.55
 
 
 def args():
@@ -145,8 +165,11 @@ class Critter:
         self.rig_ = None
         self.clips = {}
         for name, hexs in self.row["palette"].items():
+            rgb = hex_rgb(hexs)
+            assert not is_forbidden_purple(rgb, self.k), "%s palette %s %s is forbidden purple" % (kind_id, name, hexs)
+            assert not is_hazard_red(rgb), "%s palette %s %s is forbidden HAZARD red" % (kind_id, name, hexs)
             if name not in self.k["accents"]:
-                assert in_band(hex_rgb(hexs), self.k), "%s palette %s %s is outside the life band" % (kind_id, name, hexs)
+                assert in_band(rgb, self.k), "%s palette %s %s is outside the Tier-1 earth/slate band" % (kind_id, name, hexs)
 
     def col(self, name):
         """The record's colour for a palette name, as the hex string Part.paint takes."""
@@ -227,6 +250,115 @@ class Critter:
                 faces.append(p.bm.faces.new((ends[0], rings[0][k], rings[0][j])))
                 faces.append(p.bm.faces.new((ends[1], rings[-1][j], rings[-1][k])))
             verts = [v for ring in rings for v in ring] + ends
+            bmesh.ops.recalc_face_normals(p.bm, faces=faces)
+            self._paint(p, verts, color)
+
+    def banded_tube(self, bone, colors, points, radii, sides=8, subsurf=1, cap=0.9):
+        """A swept tube where each segment i takes colors[i] (crisp alternating rings/ribs for horns & striped tails)."""
+        p = self.part(bone)
+        pts = [Vector(q) for q in points]
+        segs = len(pts) - 1
+        assert len(pts) == len(radii) >= 2 and len(colors) == segs
+        with p.region(bevel=0, subsurf=subsurf, detail=1):
+            rings = []
+            up = Vector((0, 1, 0))
+            for i, q in enumerate(pts):
+                t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+                s = t.cross(up)
+                if s.length < 1e-6:
+                    s = t.cross(Vector((1, 0, 0)))
+                s.normalize()
+                n = s.cross(t)
+                rings.append([p.bm.verts.new(_B @ (q + (s * math.cos(math.tau * j / sides) + n * math.sin(math.tau * j / sides)) * radii[i]))
+                              for j in range(sides)])
+            ends = []
+            for i, sign in ((0, -1), (len(pts) - 1, 1)):
+                t = (pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]).normalized()
+                ends.append(p.bm.verts.new(_B @ (pts[i] + t * sign * radii[i] * cap)))
+            seg_faces = []
+            all_faces = []
+            for i in range(segs):
+                row = []
+                for j in range(sides):
+                    k = (j + 1) % sides
+                    f = p.bm.faces.new((rings[i][j], rings[i][k], rings[i + 1][k], rings[i + 1][j]))
+                    row.append(f)
+                    all_faces.append(f)
+                seg_faces.append(row)
+            cap0, cap1 = [], []
+            for j in range(sides):
+                k = (j + 1) % sides
+                f0 = p.bm.faces.new((ends[0], rings[0][k], rings[0][j]))
+                f1 = p.bm.faces.new((ends[1], rings[-1][j], rings[-1][k]))
+                cap0.append(f0)
+                cap1.append(f1)
+                all_faces.extend((f0, f1))
+            bmesh.ops.recalc_face_normals(p.bm, faces=all_faces)
+            for i, row in enumerate(seg_faces):
+                col = self.col(colors[i]) if colors[i] in self.row["palette"] else colors[i]
+                p.paint(row, SLOT, col)
+            c0 = self.col(colors[0]) if colors[0] in self.row["palette"] else colors[0]
+            c1 = self.col(colors[-1]) if colors[-1] in self.row["palette"] else colors[-1]
+            p.paint(cap0, SLOT, c0)
+            p.paint(cap1, SLOT, c1)
+
+    def frustum(self, bone, color, a, b, r0, r1, sides=12, subsurf=0):
+        """Closed watertight tapered cylinder/frustum from Godot point a (radius r0) to b (radius r1)."""
+        p = self.part(bone)
+        a, b = Vector(a), Vector(b)
+        d = b - a
+        ln = d.length
+        assert ln > 1e-6
+        aim = Vector((0, 0, 1)).rotation_difference(d.normalized()).to_matrix().to_4x4()
+        mat = _B @ Matrix.Translation((a + b) / 2) @ aim
+        with p.region(bevel=0, subsurf=subsurf, detail=1):
+            r = bmesh.ops.create_cone(p.bm, cap_ends=True, cap_tris=True, segments=sides,
+                                      radius1=r0, radius2=r1, depth=ln, matrix=mat)
+            faces = sorted({f for v in r["verts"] for f in v.link_faces}, key=lambda f: f.index)
+            bmesh.ops.recalc_face_normals(p.bm, faces=faces)
+            self._paint(p, r["verts"], color)
+
+    def box(self, bone, color, centre, size, rot=(0, 0, 0), subsurf=0):
+        """Closed watertight box (optionally softened by subsurf) at Godot centre with Godot (sx, sy, sz)."""
+        p = self.part(bone)
+        with p.region(bevel=0, subsurf=subsurf, detail=1):
+            r = bmesh.ops.create_cube(p.bm, size=1.0, matrix=_B @ _m(centre, rot, size))
+            faces = sorted({f for v in r["verts"] for f in v.link_faces}, key=lambda f: f.index)
+            bmesh.ops.recalc_face_normals(p.bm, faces=faces)
+            self._paint(p, r["verts"], color)
+
+    def lathe(self, bone, color, centre, profile, sides=14, rot=(0, 0, 0), subsurf=0, closed_loop=False):
+        """Closed watertight surface of revolution about Godot +Y.
+        If closed_loop=False: profile=[(r, y), ...] with r>0 gets dome/flat pole caps at first & last y.
+        If closed_loop=True: profile=[(r, y), ...] is a closed cross-section (r>0 everywhere, e.g. torus,
+        hollow bowl wall, rolled bucket rim, waist sash)."""
+        p = self.part(bone)
+        mat = _B @ _m(centre, rot, (1, 1, 1))
+        n = len(profile)
+        assert n >= (3 if closed_loop else 2)
+        with p.region(bevel=0, subsurf=subsurf, detail=1):
+            rings = []
+            for r, y in profile:
+                ring = [p.bm.verts.new(mat @ Vector((r * math.cos(math.tau * j / sides), y, r * math.sin(math.tau * j / sides))))
+                        for j in range(sides)]
+                rings.append(ring)
+            faces = []
+            spans = n if closed_loop else n - 1
+            for i in range(spans):
+                nxt = (i + 1) % n
+                for j in range(sides):
+                    k = (j + 1) % sides
+                    faces.append(p.bm.faces.new((rings[i][j], rings[i][k], rings[nxt][k], rings[nxt][j])))
+            verts = [v for ring in rings for v in ring]
+            if not closed_loop:
+                v_bot = p.bm.verts.new(mat @ Vector((0.0, profile[0][1], 0.0)))
+                v_top = p.bm.verts.new(mat @ Vector((0.0, profile[-1][1], 0.0)))
+                verts.extend((v_bot, v_top))
+                for j in range(sides):
+                    k = (j + 1) % sides
+                    faces.append(p.bm.faces.new((v_bot, rings[0][k], rings[0][j])))
+                    faces.append(p.bm.faces.new((v_top, rings[-1][j], rings[-1][k])))
+            bmesh.ops.recalc_face_normals(p.bm, faces=faces)
             self._paint(p, verts, color)
 
     def rig(self, bones):
@@ -249,6 +381,19 @@ class Critter:
         mesh.name = self.id
         mesh.data.name = self.id
         mesh.parent = self.root
+        # Real non-degenerate UVMap so BakeWarm / tangent_safe never drops vertex colours (0.0% UV2 worn > 0.68).
+        uv = mesh.data.uv_layers.new(name="UVMap")
+        scale = 1.0 / max(self.row["height_m"], 0.1)
+        for poly in mesh.data.polygons:
+            nx, ny, nz = abs(poly.normal.x), abs(poly.normal.y), abs(poly.normal.z)
+            for li in poly.loop_indices:
+                pt = mesh.data.vertices[mesh.data.loops[li].vertex_index].co
+                if nz >= nx and nz >= ny:
+                    uv.data[li].uv = (pt.x * scale * 0.5 + 0.5, pt.y * scale * 0.5 + 0.5)
+                elif ny >= nx:
+                    uv.data[li].uv = (pt.x * scale * 0.5 + 0.5, pt.z * scale * 0.5 + 0.5)
+                else:
+                    uv.data[li].uv = (pt.y * scale * 0.5 + 0.5, pt.z * scale * 0.5 + 0.5)
         self.mesh = mesh
         self.rig_ = kfr.Rig(self.root, self.id + "_rig", bones)
         self.rig_._attach(mesh)

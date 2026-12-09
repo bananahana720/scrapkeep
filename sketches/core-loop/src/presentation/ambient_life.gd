@@ -12,6 +12,10 @@ const SPEED_STARTLE_LEAD_M := 6.0
 const SPEED_STARTLE_MAX_LEAD_M := 14.0
 const WARDEN_FLUSH_RING_M := 16.0
 const FLIT_SCATTER_LIFT_M := 0.45
+const CEILING_DROP_LIFT_M := 0.18
+const HOP_STARTLE_LIFT_M := 0.14
+const WORKS_SURGE_RING_M := 7.5
+const PULSE_DEFAULT_S := 1.6
 const VIEW_END_M := 140.0
 const ROOF_REACH_M := 14.0
 const ROOF_MIN_M := 1.5
@@ -47,6 +51,7 @@ var _plan_wait := 0
 var _planner: AmbientHomes.Planner
 var _last_player_speed := 0.0
 var _startle_pulse := {}
+var _hazard_pulses: Array[Dictionary] = []
 
 
 static func reset_for_tests() -> void:
@@ -60,6 +65,7 @@ func setup(context) -> void:
 	ctx.events.stage_content_cleared.connect(_clear_stage)
 	ctx.events.warden_engaged.connect(func(_stage: int): _latched = true)
 	ctx.events.boss_arena_entered.connect(func(): _latched = true)
+	_connect_hazard_events(ctx.events)
 	for i in AmbientKinds.MAX_VOICES:
 		var voice := AudioStreamPlayer3D.new()
 		voice.name = "Voice%d" % i
@@ -73,10 +79,48 @@ func setup(context) -> void:
 		_build_stage(ctx.terrain.stage)
 
 
+func _connect_hazard_events(events: Object) -> void:
+	if events == null:
+		return
+	if events.has_signal("slammed"):
+		events.connect("slammed", func(at: Vector3, _strength: float, _flatness: float): note_hazard_pulse(at, 1.6, true))
+	if events.has_signal("arc_slammed"):
+		events.connect("arc_slammed", func(at: Vector3, _faces: int): note_hazard_pulse(at, 1.6, true))
+	if events.has_signal("skid_smashed"):
+		events.connect("skid_smashed", func(at: Vector3, _hits: int): note_hazard_pulse(at, 1.4, false))
+	if events.has_signal("demo_slammed"):
+		events.connect("demo_slammed", func(at: Vector3): note_hazard_pulse(at, 1.8, true))
+	if events.has_signal("sticky_detonated"):
+		events.connect("sticky_detonated", func(at: Vector3, _crit: bool): note_hazard_pulse(at, 1.6, true))
+	if events.has_signal("bumped"):
+		events.connect("bumped", func(at: Vector3, _normal: Vector3, speed: float):
+			if speed >= SPEED_STARTLE_MPS:
+				note_hazard_pulse(at, 1.2, false))
+	if events.has_signal("enemy_killed"):
+		events.connect("enemy_killed", func(_kind: String, at: Vector3, _scrap_value: int): note_hazard_pulse(at, 1.4, false))
+	if events.has_signal("vent_charging"):
+		events.connect("vent_charging", func(at: Vector3, seconds: float): note_hazard_pulse(at, maxf(1.5, seconds), true))
+	if events.has_signal("vent_erupted"):
+		events.connect("vent_erupted", func(at: Vector3): note_hazard_pulse(at, 2.0, true))
+	if events.has_signal("world_fact"):
+		events.connect("world_fact", func(_kind: String, at: Vector3): note_hazard_pulse(at, 1.8, true))
+	if events.has_signal("event_announced"):
+		events.connect("event_announced", func(_event_id: String, _until: float, at: Vector3): note_hazard_pulse(at, 2.0, true))
+
+
+func note_hazard_pulse(at: Vector3, duration_s := PULSE_DEFAULT_S, hush_calls := true) -> void:
+	if duration_s <= 0.0:
+		return
+	_hazard_pulses.append({"at": at, "left": duration_s, "telegraph": hush_calls})
+	if _hazard_pulses.size() > 24:
+		_hazard_pulses.pop_front()
+
+
 func _stage_entered(stage: int, _retry: bool) -> void:
 	_active = true
 	_latched = false
 	_entries += 1
+	_hazard_pulses.clear()
 	_cancel_plan()
 	if stage == _built_for and pool != null:
 		_build_stage(stage)
@@ -213,6 +257,7 @@ func _process(delta: float) -> void:
 
 
 func _tick(dt: float) -> void:
+	_decay_hazard_pulses(dt)
 	for m in pool.members:
 		_prev[m.id] = [m.pos, m.facing]
 	pool.step(dt, _gather())
@@ -221,6 +266,18 @@ func _tick(dt: float) -> void:
 			_voice(m, "call")
 		if m.wants_react_sound:
 			_voice(m, "react")
+
+
+func _decay_hazard_pulses(dt: float) -> void:
+	if _hazard_pulses.is_empty():
+		return
+	var keep: Array[Dictionary] = []
+	for p in _hazard_pulses:
+		var left: float = float(p["left"]) - dt
+		if left > 0.0:
+			p["left"] = left
+			keep.append(p)
+	_hazard_pulses = keep
 
 
 func _gather() -> Dictionary:
@@ -248,6 +305,21 @@ func _gather() -> Dictionary:
 			telegraphs.append(at)
 			threats.append(at)
 			_append_hazard_footprint(g, at, telegraphs, threats)
+	for shot in get_tree().get_nodes_in_group("enemy_shot"):
+		if is_instance_valid(shot) and shot is Node3D:
+			threats.append((shot as Node3D).global_position)
+	for hauler in get_tree().get_nodes_in_group("neutral_works"):
+		if is_instance_valid(hauler) and hauler is Node3D and bool(hauler.get_meta("surge_warning", false)):
+			var hpos: Vector3 = (hauler as Node3D).global_position
+			telegraphs.append(hpos)
+			threats.append(hpos)
+			for dir in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+				threats.append(hpos + dir * WORKS_SURGE_RING_M)
+	for pulse in _hazard_pulses:
+		var pat: Vector3 = pulse["at"]
+		threats.append(pat)
+		if bool(pulse["telegraph"]):
+			telegraphs.append(pat)
 	var player_pos: Vector3 = ctx.player.shown_position()
 	var player_vel: Vector3 = ctx.player.planar_velocity() if ctx.player != null and ctx.player.has_method("planar_velocity") else Vector3.ZERO
 	_last_player_speed = player_vel.length()
@@ -363,6 +435,7 @@ func _release_all() -> void:
 	_loop_now.clear()
 	_fade_now.clear()
 	_startle_pulse.clear()
+	_hazard_pulses.clear()
 
 
 func _make(kind: String) -> Node3D:
@@ -427,16 +500,43 @@ func _pose(node: Node3D, m: AmbientPool.Member) -> void:
 	if motion_on and startled:
 		var pulse := minf(1.0, float(_startle_pulse.get(m.id, 0.0)) + 0.16)
 		_startle_pulse[m.id] = pulse
-		var hop := sin(pool.clock * 14.0 + float(m.id)) * 0.08 * pulse * EnemyMotion.motion_scale
-		node.scale = Vector3(1.0 - hop * 0.5, 1.0 + hop, 1.0 - hop * 0.5)
-		var is_flier := String(m.row.get("move", "")) == "flit" or String(m.row.get("perch", "")) == "air"
-		if is_flier and m.state == "flee":
-			node.position.y += FLIT_SCATTER_LIFT_M * pulse * EnemyMotion.motion_scale
-			node.rotation.z = sin(pool.clock * 11.0 + float(m.id)) * 0.18 * pulse * EnemyMotion.motion_scale
-			node.rotation.x = -0.14 * pulse * EnemyMotion.motion_scale
-		else:
+		var mscale := EnemyMotion.motion_scale
+		var role := String(m.row.get("role", "critter"))
+		var motion := String(m.row.get("motion", "walk"))
+		if role == "local":
+			# Civilians hunker/brace cleanly into their baked duck-cover animation without critter hopping.
+			var brace := 0.05 * pulse * mscale
+			node.scale = Vector3(1.0 + brace * 0.7, 1.0 - brace, 1.0 + brace * 0.7)
 			node.rotation.z = 0.0
-			node.rotation.x = -0.07 * pulse * EnemyMotion.motion_scale if m.state == "flee" else 0.0
+			node.rotation.x = 0.0
+		elif motion == "fly":
+			var hop := sin(pool.clock * 14.0 + float(m.id)) * 0.06 * pulse * mscale
+			node.scale = Vector3(1.0 - hop * 0.4, 1.0 + hop, 1.0 - hop * 0.4)
+			var airborne := m.state == "flee" or m.react_kind == "scatter"
+			if airborne:
+				if m.perch == "ceiling":
+					if m.state == "flee":
+						node.position.y -= CEILING_DROP_LIFT_M * pulse * mscale
+				elif m.state == "flee":
+					node.position.y += FLIT_SCATTER_LIFT_M * pulse * mscale
+				node.rotation.z = sin(pool.clock * 11.0 + float(m.id)) * 0.18 * pulse * mscale
+				node.rotation.x = -0.14 * pulse * mscale
+			else:
+				node.rotation.z = 0.0
+				node.rotation.x = 0.0
+		elif motion == "hop":
+			var phase := absf(sin(pool.clock * 11.0 + float(m.id)))
+			var stretch := (phase - 0.5) * 0.12 * pulse * mscale
+			node.scale = Vector3(1.0 - stretch * 0.5, 1.0 + stretch, 1.0 - stretch * 0.5)
+			if m.state == "flee":
+				node.position.y += phase * HOP_STARTLE_LIFT_M * pulse * mscale
+			node.rotation.z = 0.0
+			node.rotation.x = -0.08 * pulse * mscale if m.state == "flee" else 0.0
+		else:
+			var hop := sin(pool.clock * 14.0 + float(m.id)) * 0.07 * pulse * mscale
+			node.scale = Vector3(1.0 - hop * 0.5, 1.0 + hop, 1.0 - hop * 0.5)
+			node.rotation.z = 0.0
+			node.rotation.x = -0.07 * pulse * mscale if m.state == "flee" else 0.0
 	else:
 		_startle_pulse.erase(m.id)
 		node.scale = Vector3.ONE

@@ -1,13 +1,13 @@
-"""The Spillway dusk quail (ambient life record, ambient_kinds.gd "dusk_quail"; issue #149, wave 17).
+"""The Spillway dusk quail (ambient life record, ambient_kinds.gd "dusk_quail"; NB3 Tier-1 earth-tone rebuild).
 
-A round teardrop body, stubby legs, a small round head with a cream face mask, and a curled topknot plume that ends in
-a bold teardrop bulb: the silhouette hook. 0.32 m tall to the plume tip, facing Godot -Z, origin on the ground.
-Soft toy look (chunky, bevelled, smooth); palette, height and triangle band come from the record.
+A plump upright-chested desert quail in warm dove-taupe and shaded umber feathers with a soft buff belly, crisp cream
+throat bib and California-quail cheek/eyebrow arcs framing a dark umber face mask, layered scalloped folded wings, a
+short tapered wedge tail, thin taupe legs with 3 splayed forward toes + rear hallux, and the signature forward-curling
+teardrop comma-plume. 0.32 m tall to the plume crest, facing Godot -Z, origin on the ground.
 
-Bones: root, body (tail and wings ride it), head (mask, beak, eyes), plume (child of head), leg_l, leg_r.
-Clips: idle (2.0 s: breathing, a head bob and two pecks), move (1.2 s: scurry, legs blur at 7.5 Hz, body bob),
-react (2.0 s: alert flick, then crouch and flatten, plume laid back; a breathing hold from 0.8 s that closes on itself,
-so a runtime that loops it seeks back to 0.8 s; the quail then hides).
+Bones: root, body (tail and layered wings ride it), head (mask, face arcs, beak, eyes), plume (child of head), leg_l, leg_r.
+Clips: idle (2.0 s: breathing, head bob and two pecks), move (1.2 s: brisk scurry), react (2.0 s: alert flick, crouch
+and flatten, plume laid back; seamless hold loop from 0.8 s).
 
   blender -b --threads 2 --python-exit-code 1 -P tools/blender/ambient/dusk_quail.py -- [--out FILE] [--stills DIR]
 """
@@ -15,36 +15,91 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _life import Critter
+import bmesh
+from _life import Critter, _B, _m
 
 life = Critter("dusk_quail")
 
-life.ellipsoid("body", "body", (0, 0.118, -0.005), (0.078, 0.072, 0.092), subsurf=1, u=12, v=6)
-life.tube("body", "body", [(0, 0.125, 0.05), (0, 0.14, 0.11), (0, 0.158, 0.165)], [0.055, 0.032, 0.012], sides=7, subsurf=1)
-life.ellipsoid("body", "cream", (0, 0.095, -0.045), (0.05, 0.04, 0.045), rot=(-15, 0, 0), subsurf=1, u=7, v=4)
+# Plump upright teardrop torso + continuous plump neck bridging seamlessly into head (zero decapitated air gap!)
+life.ellipsoid("body", "body", (0, 0.122, -0.004), (0.076, 0.074, 0.094), rot=(-10, 0, 0), subsurf=1, u=10, v=6)
+life.ellipsoid("body", "body_shade", (0, 0.148, 0.016), (0.062, 0.042, 0.072), rot=(-14, 0, 0), subsurf=0, u=10, v=6)
+life.ellipsoid("body", "belly", (0, 0.088, -0.022), (0.062, 0.048, 0.074), rot=(-14, 0, 0), subsurf=0, u=10, v=6)
+life.ellipsoid("body", "cream", (0, 0.130, -0.066), (0.046, 0.044, 0.036), rot=(-18, 0, 0), subsurf=0, u=10, v=6)
+# Continuous plump dove-taupe neck + cream throat bridge connecting torso smoothly into head from every angle
+life.tube("body", "body", [(0, 0.132, -0.028), (0, 0.166, -0.048), (0, 0.198, -0.058)],
+          [0.056, 0.044, 0.036], sides=10, subsurf=0, cap=0.8)
+life.tube("body", "cream", [(0, 0.138, -0.066), (0, 0.168, -0.074), (0, 0.190, -0.074)],
+          [0.034, 0.028, 0.022], sides=8, subsurf=0, cap=0.7)
+
+# Clean single tapered wedge tail angled gently upward
+life.tube("body", "body_shade", [(0, 0.124, 0.056), (0, 0.144, 0.112), (0, 0.164, 0.162)],
+          [0.044, 0.028, 0.011], sides=8, subsurf=1, cap=0.85)
+
+# Compact almond folded wings with 3 stepped scalloped feather tiers per flank
 for s in (-1, 1):
-    life.ellipsoid("body", "wing", (0.066 * s, 0.13, 0.018), (0.018, 0.044, 0.07), rot=(8, 0, 6 * s), subsurf=1, u=6, v=4)
+    life.ellipsoid("body", "body_shade", (0.064 * s, 0.140, 0.002), (0.020, 0.036, 0.052),
+                   rot=(6, -6 * s, 8 * s), subsurf=0, u=8, v=5)
+    life.ellipsoid("body", "wing", (0.065 * s, 0.128, 0.024), (0.018, 0.034, 0.060),
+                   rot=(10, -4 * s, 6 * s), subsurf=0, u=8, v=5)
+    life.ellipsoid("body", "plume", (0.054 * s, 0.118, 0.054), (0.013, 0.020, 0.044),
+                   rot=(14, -8 * s, 4 * s), subsurf=0, u=7, v=4)
 
-life.ellipsoid("head", "body", (0, 0.222, -0.07), (0.043, 0.042, 0.043), subsurf=1, u=10, v=6)
-life.ellipsoid("head", "cream", (0, 0.216, -0.099), (0.032, 0.03, 0.016), subsurf=0, u=8, v=4)
-life.tube("head", "plume", [(0, 0.218, -0.108), (0, 0.213, -0.128)], [0.015, 0.007], sides=5, subsurf=1)
+# Smooth sculpted head with flush painted crown, dark mask & cream brow/cheek band (zero stepped cap or pasted twigs!)
+HC, HR = (0, 0.212, -0.060), (0.044, 0.042, 0.046)
+hp = life.part("head")
+with hp.region(bevel=0, subsurf=0, detail=1):
+    # rot=(90,0,0) puts poles along Godot +-Y -> razor-smooth horizontal crown & cream brow rings (zero eye notch!)
+    r = bmesh.ops.create_uvsphere(hp.bm, u_segments=20, v_segments=14, radius=1.0,
+                                  matrix=_B @ _m(HC, (90, 0, 0), (HR[0], HR[2], HR[1])))
+    hp.bm.verts.index_update()
+    hp.bm.faces.index_update()
+    faces = sorted({f for v in r["verts"] for f in v.link_faces}, key=lambda f: f.index)
+    crown, mask, cream_arc = [], [], []
+    for f in faces:
+        c = f.calc_center_median()
+        gx = (c.x - HC[0]) / HR[0]
+        gy = (c.z - HC[1]) / HR[1]
+        gz = (-c.y - HC[2]) / HR[2]
+        if gy > 0.42:
+            crown.append(f)
+        elif gz < -0.35 and -0.45 <= gy <= 0.25 and abs(gx) < 0.72:
+            mask.append(f)
+        elif gz < -0.10 and ((0.25 < gy <= 0.44 and abs(gx) > 0.22) or (-0.62 <= gy < -0.35)):
+            cream_arc.append(f)
+    hp.paint(faces, "critter", life.col("body"))
+    hp.paint(crown, "critter", life.col("body_shade"))
+    hp.paint(mask, "critter", life.col("plume"))
+    hp.paint(cream_arc, "critter", life.col("cream"))
 for s in (-1, 1):
-    life.ellipsoid("head", "eye", (0.027 * s, 0.232, -0.093), (0.012, 0.013, 0.01), subsurf=1, u=5, v=3)
+    # Expressive dark espresso eye with small flush cream catchlight
+    life.ellipsoid("head", "eye", (0.029 * s, 0.217, -0.085), (0.011, 0.012, 0.009), subsurf=0, u=8, v=5)
+    life.ellipsoid("head", "cream", (0.034 * s, 0.220, -0.091), (0.0032, 0.0036, 0.0020), subsurf=0, u=5, v=3)
+life.tube("head", "plume", [(0, 0.207, -0.098), (0, 0.205, -0.116), (0, 0.199, -0.130)],
+          [0.0125, 0.0088, 0.0036], sides=6, subsurf=0, cap=0.9)
 
-life.tube("plume", "plume", [(0, 0.248, -0.062), (0, 0.282, -0.054), (0, 0.304, -0.062), (0, 0.315, -0.085), (0, 0.307, -0.108)],
-          [0.016, 0.014, 0.0125, 0.0155, 0.012], sides=7, subsurf=1)
+# Hero hook: firm crown stalk sweeping gracefully forward into a plump teardrop comma-plume
+life.tube("plume", "plume",
+          [(0, 0.236, -0.058), (0, 0.268, -0.056), (0, 0.294, -0.065), (0, 0.309, -0.084),
+           (0, 0.305, -0.104), (0, 0.290, -0.115)],
+          [0.0120, 0.0102, 0.0094, 0.0124, 0.0172, 0.0132], sides=7, subsurf=1, cap=0.95)
 
+# Thin dark-taupe legs with feathered thigh cuffs + 3 splayed forward toes & rear hallux grounded at y = 0
 for s, bone in ((-1, "leg_l"), (1, "leg_r")):
-    life.capsule(bone, "plume", (0.032 * s, 0.07, 0.008), (0.032 * s, 0.016, -0.004), 0.017, 0.013, subsurf=1, u=6, v=4)
-    life.ellipsoid(bone, "plume", (0.032 * s, 0.009, -0.02), (0.016, 0.009, 0.026), subsurf=0, u=8, v=4)
+    x = 0.030 * s
+    life.ellipsoid(bone, "belly", (x, 0.066, 0.004), (0.020, 0.018, 0.020), subsurf=0, u=7, v=4)
+    life.capsule(bone, "leg", (x, 0.062, 0.004), (x, 0.009, -0.004), 0.0078, 0.0062, subsurf=0, u=6, v=4)
+    life.capsule(bone, "leg", (x, 0.007, -0.004), (x, 0.006, -0.034), 0.0052, 0.0038, subsurf=0, u=6, v=4)
+    life.capsule(bone, "leg", (x, 0.007, -0.004), (x + 0.014 * s, 0.006, -0.028), 0.0046, 0.0034, subsurf=0, u=5, v=4)
+    life.capsule(bone, "leg", (x, 0.007, -0.004), (x - 0.011 * s, 0.006, -0.028), 0.0046, 0.0034, subsurf=0, u=5, v=4)
+    life.capsule(bone, "leg", (x, 0.007, -0.004), (x, 0.006, 0.014), 0.0048, 0.0035, subsurf=0, u=5, v=4)
 
 life.rig([
     ("root", (0, 0, 0), None),
     ("body", (0, 0.118, 0.0), "root"),
     ("head", (0, 0.2, -0.055), "body"),
-    ("plume", (0, 0.252, -0.058), "head"),
-    ("leg_l", (-0.032, 0.07, 0.006), "root"),
-    ("leg_r", (0.032, 0.07, 0.006), "root"),
+    ("plume", (0, 0.252, -0.068), "head"),
+    ("leg_l", (-0.030, 0.066, 0.004), "root"),
+    ("leg_r", (0.030, 0.066, 0.004), "root"),
 ])
 
 REST = {}

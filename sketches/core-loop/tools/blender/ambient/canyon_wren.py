@@ -1,12 +1,11 @@
 """The Highdraft canyon wren (ambient life record, ambient_kinds.gd "canyon_wren"; NB3 Tier-1 earth-tone rebuild).
 
-A plump canyon-ochre songbird with a crisp warm cream throat and chest bib, layered cinnamon-umber folded wing feathers
-on the flanks, a jaunty cocked fan of layered warm umber tail feathers (the silhouette hook), a slender down-curved beak,
-bright espresso eyes with soft catchlights, and delicate taupe legs with spread perching toes. Desaturated warm earth,
-sandstone, and taupe gouache (ZERO purple/lavender, ZERO HAZARD red, ZERO combat outlines). 0.18 m tall, facing Godot -Z,
-origin at the feet.
+A plump canyon-ochre songbird with a crisp warm-cream throat/cheek bib and chest, subtle dark umber lore eye-stripes,
+layered scalloped cinnamon-umber folded wings, a slender gracefully down-curved umber needle beak, bright espresso eyes
+with catchlights, delicate taupe legs with spread perching toes, and a jaunty high-cocked (~58 deg) fan of bold broad
+paddle-shaped overlapping canyon-umber tail feathers. 0.18 m tall, facing Godot -Z, origin at the feet.
 
-Bones: root, body (legs, feet), head (beak, eyes), tail (child of body), wing_l, wing_r (children of body, at the shoulder).
+Bones: root, body (legs, feet), head (beak, cheek bib, eyes), tail (child of body), wing_l, wing_r (shoulders).
 Clips: idle (2.0 s), move (1.2 s), react (2.0 s; seamless hold-flutter loop from 0.8 s).
 
   blender -b --threads 2 --python-exit-code 1 -P tools/blender/ambient/canyon_wren.py -- [--out FILE] [--stills DIR]
@@ -19,69 +18,42 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _life
 from _life import Critter
 
-# Approved NB3 Tier-1 neutral sandstone/ochre/cinnamon/taupe gouache palette (ZERO purple/lavender, ZERO HAZARD red)
-EARTH_PALETTE = {
-    "body": "bf8c66",       # warm sandstone-ochre crown, back & flanks
-    "body_shade": "a67452", # warm cinnamon lower flanks & secondary wing coverts
-    "wing": "8a6248",       # muted cinnamon-umber folded wings
-    "tail": "6d4f3d",       # warm umber cocked fanned tail, wingtips & slender curved beak
-    "cream": "efe3d0",      # warm cream-ivory throat bib, chest & eye catchlight
-    "leg": "7d6250",        # desaturated taupe-umber legs & perching toes
-    "eye": "241d19",        # warm dark espresso eyes
-}
-
-
-def _check_earth_palette(critter):
-    """Assert every vertex colour uses EARTH_PALETTE, with zero purple/lavender and zero HAZARD red."""
-    attr = critter.mesh.data.color_attributes["Color"]
-    lin = {tuple(round(x, 3) for x in _life.common.rgba(h)[:3]): name for name, h in EARTH_PALETTE.items()}
-    counts = {}
-    total = 0
-    for poly in critter.mesh.data.polygons:
-        for li in poly.loop_indices:
-            c = tuple(round(x, 3) for x in attr.data[li].color[:3])
-            counts[lin.get(c, "?")] = counts.get(lin.get(c, "?"), 0) + 1
-            total += 1
-    assert "?" not in counts, "vertex colour not from EARTH_PALETTE: %s" % counts
-    for name, hexs in EARTH_PALETTE.items():
-        h, s, _v = _life.hsv(_life.hex_rgb(hexs))
-        assert not (240.0 <= h <= 330.0 and s >= 0.12), "forbidden purple/lavender colour %s (%s)" % (name, hexs)
-        assert not ((h < 14.0 or h > 345.0) and s >= 0.55), "forbidden HAZARD red colour %s (%s)" % (name, hexs)
-    neutral = sum(n for name, n in counts.items() if _life.hsv(_life.hex_rgb(EARTH_PALETTE[name]))[1] < 0.18)
-    return neutral / max(total, 1)
-
-
 life = Critter("canyon_wren")
-life.row["palette"] = dict(EARTH_PALETTE)
-life.check_life = lambda: _check_earth_palette(life)
 
-# Plump tear-drop sandstone-ochre body with warm cinnamon underside and cream chest bib
+# Plump tear-drop canyon-ochre body with warm cinnamon underside and crisp warm-cream chest bib
 life.ellipsoid("body", "body", (0, 0.076, 0.008), (0.051, 0.048, 0.058), rot=(-6, 0, 0), subsurf=1, u=10, v=6)
 life.ellipsoid("body", "body_shade", (0, 0.056, 0.018), (0.042, 0.032, 0.046), rot=(8, 0, 0), subsurf=0, u=10, v=6)
-life.ellipsoid("body", "cream", (0, 0.068, -0.028), (0.041, 0.041, 0.036), rot=(-12, 0, 0), subsurf=1, u=8, v=5)
+life.ellipsoid("body", "cream", (0, 0.070, -0.028), (0.042, 0.042, 0.036), rot=(-12, 0, 0), subsurf=1, u=8, v=5)
+# Soft rump covert tuft grounding the cocked tail fan base
+life.ellipsoid("body", "body_shade", (0, 0.088, 0.052), (0.026, 0.020, 0.024), subsurf=0, u=7, v=4)
 
-# Jaunty cocked fanned tail: stout tail base + 5 overlapping rounded fan feathers
-life.tube("tail", "body_shade", [(0, 0.086, 0.046), (0, 0.114, 0.068)], [0.021, 0.017], sides=6, subsurf=0)
-for s, shade, y_off, z_off, yaw in (
-    (-1.0, "wing", 0.136, 0.079, 26),
-    (-0.5, "tail", 0.141, 0.075, 13),
-    (0.0, "tail", 0.145, 0.073, 0),
-    (0.5, "tail", 0.141, 0.075, -13),
-    (1.0, "wing", 0.136, 0.079, -26),
+# Hero hook: jaunty high-cocked (~58 deg) fan of plump broad rounded paddle-shaped canyon-umber tail feathers
+life.tube("tail", "body_shade", [(0, 0.086, 0.048), (0, 0.114, 0.068)], [0.022, 0.018], sides=6, subsurf=0)
+for s, shade, y_off, z_off, rx, ry, yaw in (
+    (-1.0, "wing", 0.136, 0.080, 0.0165, 0.042, 26),
+    (-0.5, "tail", 0.143, 0.076, 0.0175, 0.046, 13),
+    (0.0, "tail", 0.148, 0.074, 0.0185, 0.049, 0),
+    (0.5, "tail", 0.143, 0.076, 0.0175, 0.046, -13),
+    (1.0, "wing", 0.136, 0.080, 0.0165, 0.042, -26),
 ):
-    life.ellipsoid("tail", shade, (0.020 * s, y_off, z_off), (0.012, 0.042, 0.0085),
-                   rot=(18, 0, yaw), subsurf=0, u=8, v=5)
+    life.ellipsoid("tail", shade, (0.022 * s, y_off, z_off), (rx, ry, 0.0080),
+                   rot=(22, 0, yaw), subsurf=1, u=8, v=5)
 
-# Sleek rounded canyon wren head with cream throat patch, bright espresso eyes + catchlights & curved beak
-life.ellipsoid("head", "body", (0, 0.122, -0.034), (0.036, 0.033, 0.037), subsurf=1, u=8, v=5)
-life.ellipsoid("head", "cream", (0, 0.107, -0.055), (0.028, 0.022, 0.019), subsurf=0, u=10, v=6)
-life.tube("head", "tail", [(0, 0.125, -0.060), (0, 0.124, -0.084), (0, 0.117, -0.106), (0, 0.104, -0.122)],
-          [0.0088, 0.0072, 0.0056, 0.0038], sides=6, subsurf=0, cap=1.0)
+# Sleek rounded head with higher warm-cream throat/cheek bib, dark lore eye-stripes, catchlit eyes & graceful needle beak
+life.ellipsoid("head", "body", (0, 0.123, -0.034), (0.036, 0.033, 0.037), subsurf=1, u=8, v=5)
+life.ellipsoid("head", "cream", (0, 0.111, -0.052), (0.031, 0.024, 0.022), subsurf=0, u=10, v=6)
+life.tube("head", "tail",
+          [(0, 0.125, -0.060), (0, 0.124, -0.086), (0, 0.117, -0.112), (0, 0.102, -0.132)],
+          [0.0078, 0.0062, 0.0044, 0.0024], sides=6, subsurf=0, cap=1.0)
 for s in (-1, 1):
-    life.ellipsoid("head", "eye", (0.024 * s, 0.130, -0.053), (0.0102, 0.0112, 0.009), subsurf=0, u=8, v=5)
-    life.ellipsoid("head", "cream", (0.029 * s, 0.134, -0.059), (0.0032, 0.0036, 0.0028), subsurf=0, u=6, v=4)
+    # Slim flush dark umber lore eye-stripe tucked strictly onto the head sphere (zero sticking-out temple bars!)
+    life.tube("head", "tail",
+              [(0.015 * s, 0.129, -0.062), (0.025 * s, 0.131, -0.048), (0.026 * s, 0.129, -0.032)],
+              [0.0022, 0.0025, 0.0020], sides=5, subsurf=0, cap=0.7)
+    life.ellipsoid("head", "eye", (0.025 * s, 0.131, -0.053), (0.0102, 0.0112, 0.009), subsurf=0, u=8, v=5)
+    life.ellipsoid("head", "cream", (0.030 * s, 0.135, -0.059), (0.0032, 0.0036, 0.0028), subsurf=0, u=6, v=4)
 
-# Delicate taupe legs with ankle joints and splayed perching toes grounded at y = 0
+# Delicate taupe legs with ankle joints and splayed perching toes grounded cleanly at y = 0
 for s in (-1, 1):
     x = 0.018 * s
     life.capsule("body", "leg", (x, 0.036, 0.002), (x, 0.008, -0.006), 0.0052, 0.0044, subsurf=0, u=6, v=4)
@@ -90,7 +62,7 @@ for s in (-1, 1):
     life.capsule("body", "leg", (x, 0.006, -0.006), (x - 0.007 * s, 0.005, -0.022), 0.0034, 0.0026, subsurf=0, u=5, v=4)
     life.capsule("body", "leg", (x, 0.006, -0.006), (x, 0.005, 0.008), 0.0036, 0.0028, subsurf=0, u=5, v=4)
 
-# Layered folded wings: shoulder covert + terraced secondary + tapered umber primary tip
+# Layered scalloped folded wings: shoulder covert + terraced secondary + tapered umber primary tip
 for s, bone in ((-1, "wing_l"), (1, "wing_r")):
     life.ellipsoid(bone, "wing", (0.045 * s, 0.085, 0.010), (0.017, 0.032, 0.046), rot=(-10, 12 * s, 0), subsurf=0, u=10, v=6)
     life.ellipsoid(bone, "body_shade", (0.048 * s, 0.092, -0.004), (0.014, 0.024, 0.030), rot=(-6, 14 * s, 0), subsurf=0, u=8, v=5)

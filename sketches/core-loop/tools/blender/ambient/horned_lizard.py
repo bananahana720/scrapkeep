@@ -1,49 +1,86 @@
-"""The Dig horned lizard (ambient life record, ambient_kinds.gd "horned_lizard"; issue #149, wave 17).
+"""The Dig horned lizard (ambient life record, ambient_kinds.gd "horned_lizard"; NB3 Tier-1 earth-tone rebuild).
 
-A round flattened mauve cushion of a body (a pancake, never a wedge), a wide round head wearing a crown of soft round
-nubs, little round nubs along the body edge, short splayed legs with round toes, a stubby tail, cream belly and chin, big
-friendly eyes. About 0.14 m tall to the crown, facing Godot -Z, origin on the ground.
+A broad flattened desert pancake-saucer reptile in sun-baked sandstone-ochre with flush cinnamon-sand dorsal bands,
+warm parchment belly rim, four straight splayed stubby tripod legs with tiny clay toe nubs, a short tapered banded
+tail, a broad rounded frog-like head crowned with a tiara of 7 chunky rounded terracotta-clay bead-horns plus 3 matching
+flank fringe beads per side, and huge wide-set eyes ringed in bright parchment-cream sclera over a pale cream chin.
+About 0.14 m tall to the crown, facing Godot -Z, origin on the ground.
 
-Bones: root, body (side nubs, belly, tail ride it), head (crown nubs, eyes), throat (child of head, cream chin), tail
-(child of body), leg_fl, leg_fr, leg_bl, leg_br.
-Clips: idle (2.4 s: basking, two slow head turns, a throat pulse), move (1.2 s: waddling scurry, diagonal legs),
-react (2.0 s: puffs up round, then flattens low as if wedging into a crack; a hold from 0.8 s that closes on itself).
+Bones: root, body (fringe nubs, dorsal bands, belly), head (tiara crown nubs, eyes), throat (cream chin), tail,
+leg_fl, leg_fr, leg_bl, leg_br.
+Clips: idle (2.4 s), move (1.2 s: diagonal waddle), react (2.0 s: puff round then flatten; hold loop from 0.8 s).
 
   blender -b --threads 2 --python-exit-code 1 -P tools/blender/ambient/horned_lizard.py -- [--out FILE] [--stills DIR]
 """
-import math
 from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _life import Critter
+import bmesh
+from _life import Critter, _B, _m
 
 life = Critter("horned_lizard")
 
-life.ellipsoid("body", "body", (0, 0.056, 0.0), (0.088, 0.044, 0.095), subsurf=1, u=9, v=5)
-life.ellipsoid("body", "cream", (0, 0.034, -0.004), (0.068, 0.03, 0.078), subsurf=0, u=10, v=5)
-for i, z in enumerate((-0.03, 0.03)):
+# Broad smooth domed desert pancake-saucer carapace with FLUSH painted cinnamon-sand dorsal bands (zero armadillo ribs!)
+bp = life.part("body")
+with bp.region(bevel=0, subsurf=1, detail=1):
+    r = bmesh.ops.create_uvsphere(bp.bm, u_segments=12, v_segments=8, radius=1.0,
+                                  matrix=_B @ _m((0, 0.056, 0.0), (0, 0, 0), (0.092, 0.044, 0.098)))
+    bp.bm.verts.index_update()
+    bp.bm.faces.index_update()
+    faces = sorted({f for v in r["verts"] for f in v.link_faces}, key=lambda f: f.index)
+    bands = []
+    for f in faces:
+        c = f.calc_center_median()
+        # Blender space: x=Godot x, y=-Godot z, z=Godot y
+        gz, gy = -c.y, (c.z - 0.056) / 0.044
+        if gy > 0.15 and ((-0.046 <= gz <= -0.020) or (0.002 <= gz <= 0.026) or (0.046 <= gz <= 0.068)):
+            bands.append(f)
+    bp.paint(faces, "critter", life.col("body"))
+    bp.paint(bands, "critter", life.col("body_shade"))
+life.ellipsoid("body", "belly", (0, 0.032, -0.004), (0.076, 0.026, 0.084), subsurf=0, u=10, v=5)
+# 3 bold terracotta-clay flank fringe bead-horns protruding along each side of the saucer body
+for i, z in enumerate((-0.036, 0.006, 0.046)):
     for s in (-1, 1):
         r = 0.015 - 0.0015 * i
-        life.ellipsoid("body", "nubs", (0.083 * s, 0.062, z), (r, r * 0.9, r), subsurf=1, u=6, v=4)
+        life.ellipsoid("body", "nubs", (0.086 * s, 0.058, z), (r * 1.10, r * 0.88, r), rot=(0, 0, -14 * s), subsurf=0, u=7, v=4)
+        life.ellipsoid("body", "nub_dark", (0.078 * s, 0.056, z), (r * 0.68, r * 0.70, r * 0.72), subsurf=0, u=6, v=3)
 
-life.tube("tail", "body", [(0, 0.04, 0.085), (0, 0.037, 0.125), (0, 0.034, 0.152)], [0.026, 0.018, 0.01], sides=6, subsurf=1)
+# Smooth tapered banded conical tail (flush painted bands, zero bumps!)
+life.banded_tube("tail", ["body", "body_shade", "body"],
+                 [(0, 0.042, 0.084), (0, 0.038, 0.114), (0, 0.034, 0.140), (0, 0.031, 0.160)],
+                 [0.027, 0.021, 0.015, 0.0085], sides=9, subsurf=0, cap=0.9)
 
-life.ellipsoid("head", "body", (0, 0.082, -0.092), (0.058, 0.044, 0.05), subsurf=1, u=9, v=5)
-life.ellipsoid("throat", "cream", (0, 0.062, -0.116), (0.038, 0.022, 0.03), subsurf=1, u=5, v=3)
+# Broad rounded frog-like head angled slightly up, smooth blended pale cream chin, big sclera-ringed eyes & 7-bead tiara
+life.ellipsoid("head", "body", (0, 0.082, -0.094), (0.060, 0.044, 0.052), rot=(8, 0, 0), subsurf=1, u=10, v=6)
+life.ellipsoid("throat", "cream", (0, 0.062, -0.112), (0.046, 0.024, 0.036), subsurf=0, u=9, v=5)
+life.tube("head", "body_shade",
+          [(-0.036, 0.076, -0.126), (0.0, 0.074, -0.141), (0.036, 0.076, -0.126)],
+          [0.0022, 0.0025, 0.0022], sides=5, subsurf=0, cap=0.7)
 for s in (-1, 1):
-    life.ellipsoid("head", "eye", (0.036 * s, 0.098, -0.122), (0.016, 0.017, 0.013), subsurf=1, u=5, v=3)
-    life.ellipsoid("head", "cream", (0.036 * s, 0.098, -0.117), (0.021, 0.021, 0.013), subsurf=1, u=5, v=3)
-for x, y, z, r in ((0, 0.122, -0.082, 0.015), (0.03, 0.115, -0.08, 0.0135), (-0.03, 0.115, -0.08, 0.0135),
-                   (0.052, 0.103, -0.076, 0.012), (-0.052, 0.103, -0.076, 0.012)):
-    life.ellipsoid("head", "nubs", (x, y, z), (r, r, r), subsurf=1, u=6, v=4)
+    # Prominent bright parchment-cream sclera dome behind glossy dark pupil + tiny catchlight
+    life.ellipsoid("head", "cream", (0.038 * s, 0.098, -0.120), (0.021, 0.021, 0.015), subsurf=0, u=9, v=5)
+    life.ellipsoid("head", "eye", (0.039 * s, 0.099, -0.128), (0.0145, 0.0155, 0.0115), subsurf=0, u=8, v=5)
+    life.ellipsoid("head", "cream", (0.044 * s, 0.105, -0.137), (0.0044, 0.0047, 0.0034), subsurf=0, u=5, v=3)
 
-LEGS = {"leg_fl": (-1, -0.052), "leg_fr": (1, -0.052), "leg_bl": (-1, 0.05), "leg_br": (1, 0.05)}
+# Hero hook: tiara crown of 7 chunky rounded terracotta-clay bead-horns ringing the back of the head
+CROWN = (
+    (0.0, 0.126, -0.082, 0.0165),
+    (0.026, 0.121, -0.081, 0.0150), (-0.026, 0.121, -0.081, 0.0150),
+    (0.048, 0.110, -0.078, 0.0135), (-0.048, 0.110, -0.078, 0.0135),
+    (0.062, 0.094, -0.074, 0.0115), (-0.062, 0.094, -0.074, 0.0115),
+)
+for x, y, z, r in CROWN:
+    life.ellipsoid("head", "nubs", (x, y, z), (r, r * 1.15, r), rot=(-12, 0, 0), subsurf=0, u=7, v=5)
+    life.ellipsoid("head", "nub_dark", (x * 0.92, y - r * 0.55, z), (r * 0.85, r * 0.55, r * 0.85), subsurf=0, u=6, v=3)
+
+# 4 softly tapered splayed stubby tripod legs with rounded soft clay toes grounded cleanly at y = 0
+LEGS = {"leg_fl": (-1, -0.050), "leg_fr": (1, -0.050), "leg_bl": (-1, 0.048), "leg_br": (1, 0.048)}
 for bone, (s, z) in LEGS.items():
-    life.capsule(bone, "body", (0.07 * s, 0.036, z), (0.112 * s, 0.014, z - 0.01 * (1 if z < 0 else -1)), 0.02, 0.016,
-                 subsurf=1, u=5, v=3)
-    for dz in (0.0,):
-        life.ellipsoid(bone, "nubs", (0.12 * s, 0.009, z - 0.012 + dz * 0.8), (0.011, 0.009, 0.011), subsurf=1, u=6, v=4)
+    zf = z - 0.009 * (1 if z < 0 else -1)
+    life.capsule(bone, "body_shade", (0.068 * s, 0.036, z), (0.104 * s, 0.014, zf), 0.019, 0.013, subsurf=0, u=9, v=5)
+    for dt, dz in ((-0.008, -0.009), (0.002, 0.0), (-0.007, 0.009)):
+        life.ellipsoid(bone, "nub_dark", ((0.112 + dt) * s, 0.008, zf + dz), (0.0074, 0.0068, 0.0074), subsurf=0, u=7, v=4)
 
 life.rig([
     ("root", (0, 0, 0), None),
@@ -53,8 +90,8 @@ life.rig([
     ("tail", (0, 0.04, 0.085), "body"),
     ("leg_fl", (-0.07, 0.045, -0.052), "root"),
     ("leg_fr", (0.07, 0.045, -0.052), "root"),
-    ("leg_bl", (-0.07, 0.045, 0.05), "root"),
-    ("leg_br", (0.07, 0.045, 0.05), "root"),
+    ("leg_bl", (-0.07, 0.045, 0.050), "root"),
+    ("leg_br", (0.07, 0.045, 0.050), "root"),
 ])
 
 REST = {}
