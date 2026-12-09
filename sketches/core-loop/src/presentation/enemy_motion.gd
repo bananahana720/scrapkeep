@@ -51,8 +51,20 @@ const TAG_SIZE := Vector3(0.56, 0.055, 0.32)
 const TAG_LIFT := 0.9
 static var _tag_mesh: ArrayMesh
 static var _tag_material: StandardMaterial3D
+static var _shard_mesh: ArrayMesh
+static var _shard_material: StandardMaterial3D
+static var _scatter_materials := {}
 static var _live_tags: Array = []
 static var _enemy_script: GDScript
+
+
+static func reset_for_tests() -> void:
+	_tag_mesh = null
+	_tag_material = null
+	_shard_mesh = null
+	_shard_material = null
+	_scatter_materials.clear()
+	_live_tags.clear()
 
 
 class ShiftOverTag extends Node3D:
@@ -222,7 +234,53 @@ static func _build_tag_material() -> StandardMaterial3D:
 	_tag_material = Palette.solid(Color.WHITE, 0.0)
 	Palette.brass_finish(_tag_material)
 	_tag_material.vertex_color_use_as_albedo = true
+	_tag_material.albedo_texture = Palette.painted_texture()
+	_tag_material.uv1_triplanar = true
+	_tag_material.uv1_scale = Vector3.ONE / 1.4
 	return _tag_material
+
+
+static func _build_shard_mesh() -> ArrayMesh:
+	if _shard_mesh != null:
+		return _shard_mesh
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_st_box(st, Vector3.ZERO, Vector3(0.42, 0.14, 0.34), Palette.RUST)
+	_st_box(st, Vector3(0.0, 0.075, 0.0), Vector3(0.32, 0.04, 0.24), Palette.CHARCOAL)
+	_st_prism(st, Vector3(-0.12, 0.08, 0.08), Vector2(0.032, 0.045), Palette.BRASS)
+	_st_prism(st, Vector3(0.12, 0.08, -0.08), Vector2(0.032, 0.045), Palette.BRASS)
+	_shard_mesh = st.commit()
+	return _shard_mesh
+
+
+static func _build_shard_material() -> StandardMaterial3D:
+	if _shard_material != null:
+		return _shard_material
+	_shard_material = Palette.solid(Color.WHITE, 0.0)
+	_shard_material.vertex_color_use_as_albedo = true
+	_shard_material.albedo_texture = Palette.painted_texture()
+	_shard_material.uv1_triplanar = true
+	_shard_material.uv1_scale = Vector3.ONE / 1.4
+	return _shard_material
+
+
+static func _styled_scatter_material(mat: Material) -> Material:
+	if mat == null:
+		return null
+	if not (mat is StandardMaterial3D):
+		return mat
+	var std := mat as StandardMaterial3D
+	if std.vertex_color_use_as_albedo or std.albedo_texture != null:
+		return std
+	if _scatter_materials.has(std):
+		return _scatter_materials[std]
+	var copy := std.duplicate() as StandardMaterial3D
+	copy.albedo_texture = Palette.painted_texture()
+	if copy.emission_texture == null:
+		copy.uv1_triplanar = true
+		copy.uv1_scale = Vector3.ONE / 1.4
+	_scatter_materials[std] = copy
+	return copy
 
 
 static func pop_shift_tag(enemy: Node3D, kind: String, direction: Vector3, land := Callable()) -> Node3D:
@@ -350,10 +408,10 @@ static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Cal
 		if sources.size() >= 2:
 			var src: Dictionary = sources[i % sources.size()]
 			piece.mesh = src["mesh"]
-			piece.material_override = src["override"]
+			piece.material_override = _styled_scatter_material(src["override"])
 			var overrides: Array = src["surfaces"]
 			for surface in overrides.size():
-				piece.set_surface_override_material(surface, overrides[surface])
+				piece.set_surface_override_material(surface, _styled_scatter_material(overrides[surface]))
 			piece.global_transform = src["xform"]
 			var again := i / sources.size()
 			if again > 0:
@@ -362,10 +420,11 @@ static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Cal
 				piece.basis = turn * xform.basis * REPEAT_SCALE
 				piece.global_position = xform.origin + out * 0.3 * float(again)
 		else:
-			var box := BoxMesh.new()
-			box.size = Vector3.ONE * (0.45 - 0.03 * float(i % 4))
-			piece.mesh = box
-			piece.material_override = BakeLook.unbaked(material)
+			piece.mesh = _build_shard_mesh()
+			var shard_scale := 1.0 - 0.07 * float(i % 4)
+			piece.basis = Basis(Vector3.UP, angle) * Basis.from_scale(Vector3.ONE * shard_scale)
+			var unbaked := BakeLook.unbaked(material)
+			piece.material_override = _styled_scatter_material(unbaked) if unbaked != null else _build_shard_material()
 			piece.position = out * 0.4 + Vector3.UP * 0.6
 		node._pieces.append({"node": piece, "velocity": _throw(node.style, out, throw), "spin": _spin_for(node.style, out), "turn": piece.basis})
 	return node
@@ -390,8 +449,9 @@ static func _parts_of(enemy: Node3D) -> Array:
 		if found is MeshInstance3D and (found as MeshInstance3D).mesh != null:
 			var mi := found as MeshInstance3D
 			var surfaces := []
-			for i in mi.get_surface_override_material_count():
-				surfaces.append(mi.get_surface_override_material(i))
+			for i in mi.mesh.get_surface_count():
+				var ov := mi.get_surface_override_material(i) if i < mi.get_surface_override_material_count() else null
+				surfaces.append(ov if ov != null else mi.get_active_material(i))
 			parts.append({"mesh": mi.mesh, "override": mi.material_override, "surfaces": surfaces,
 				"material": mi.material_override if mi.material_override != null else mi.get_active_material(0), "xform": mi.global_transform})
 		elif found is MultiMeshInstance3D:

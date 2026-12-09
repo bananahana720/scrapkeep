@@ -118,9 +118,20 @@ const GLYPH_AT := Vector3(0.0, -0.05, 1.42)
 const GLYPH_SIZE := 1.5
 
 
+static func _dress_painted(mat: StandardMaterial3D, triplanar := true) -> StandardMaterial3D:
+	if mat == null:
+		return null
+	mat.albedo_texture = Palette.painted_texture()
+	if triplanar:
+		mat.uv1_triplanar = true
+		mat.uv1_scale = Vector3.ONE / 1.4
+	return mat
+
+
 func _build_tool() -> void:
 	_crew.free()
 	var parts := _parts()
+	_dress_painted(_material, true)
 	_windup_rig = parts["rig"].instantiate() as Skeleton3D
 	_visual_parent().add_child(_windup_rig)
 	for bone_name in ["SlamPadLeft", "SlamPadRight"]:
@@ -136,9 +147,13 @@ func _build_tool() -> void:
 	_plate = MeshInstance3D.new()
 	_plate.name = "BrutePlates"
 	_plate.mesh = parts["plates"]
-	_plate.material_override = _plate_material(_rim_mask())
+	_plate.material_override = _dress_painted(_plate_material(_rim_mask()), false)
 	_visual_parent().add_child(_plate)
-	_add_crack(_plate, GLYPH_AT, GLYPH_SIZE).name = "PlateCrack"
+	var crack := _add_crack(_plate, GLYPH_AT, GLYPH_SIZE)
+	crack.name = "PlateCrack"
+	for child in crack.get_children():
+		if child is MeshInstance3D and child.material_override is StandardMaterial3D:
+			_dress_painted(child.material_override as StandardMaterial3D, true)
 	if has_meta("elite_affix"):
 		var affix_id := String(get_meta("elite_affix"))
 		var stat_meta: Dictionary = get_meta("elite_stat", {})
@@ -151,7 +166,7 @@ static func _parts() -> Dictionary:
 	if not _shared.is_empty():
 		return _shared
 	var scene := (load("res://assets/models/world_one/enemy_plated_brute.glb") as PackedScene).instantiate()
-	var charcoal := Palette.solid(Palette.CHARCOAL)
+	var charcoal := _dress_painted(Palette.solid(Palette.CHARCOAL), true)
 	var painted := Palette.solid(Color.WHITE)
 	painted.vertex_color_use_as_albedo = true
 	var flash := -1
@@ -244,7 +259,7 @@ func is_bounty() -> bool:
 
 func carry_bounty(home: Vector3, color: Color) -> void:
 	bounty_home = home
-	var glow := Palette.solid(color, 1.6)
+	var glow := _dress_painted(Palette.solid(color, 1.6), true)
 	_crate = CrackedCache.model_part("CacheChest", self)
 	if _crate != null:
 		_crate.transform = Transform3D(Basis.from_scale(Vector3(0.7, 0.73, 0.95)), Vector3(0.0, 2.35, -0.5))

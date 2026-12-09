@@ -98,7 +98,7 @@ static func rows() -> Array:
 			"A plated brute with this attack added; the affix tightens a stat, not the warn."])
 	var mobs := [
 		["chaser", "E01", "lunge", ["chaser", "LUNGE_TIME"], ["chaser", "DAMAGE"], null, null, "The wind-up is the tell; a hard hit in it breaks the lunge."],
-		["lobber", "E02", "shell", null, ["projectile", "DAMAGE"], null, ["lobber", "TELEGRAPH"], "The record's pre_shoot is the shell's flight. The ring commits at release, after the body charge (TELEGRAPH), so sound lags the body's sight."],
+		["lobber", "E02", "shell", null, ["projectile", "DAMAGE"], null, null, "The record's pre_shoot is the shell's flight; mortar priming emits its threat audio cue on the wind-up declare frame (0 s lag) while the landing ring commits at release."],
 		["plated_brute", "E09", "slam", null, ["plated_brute", "SLAM_DAMAGE"], null, null, ""],
 		["reactor_relic", "E16", "eruption", null, ["reactor_relic", "ERUPT_DAMAGE"], null, null, ""],
 		["kite_drone", "E24", "dive", ["kite_drone", "DIVE"], ["kite_drone", "DIVE_DAMAGE"], null, null, ""],

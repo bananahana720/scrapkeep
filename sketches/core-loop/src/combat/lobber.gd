@@ -42,6 +42,7 @@ var _cluster_clock := 0.0
 var _cluster_dir := Vector3.FORWARD
 var _cluster_dist := 8.0
 var _cluster_tele: Node3D
+var _prime_cue: Node3D
 var _muzzle: MeshInstance3D
 var _muzzle_material: StandardMaterial3D
 var windup_pose_enabled := true
@@ -72,8 +73,8 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	shape.shape = box
 	add_child(shape)
 	_base_color = Palette.VERDIGRIS
-	_material = Palette.solid(BODY_PAINT)
-	_muzzle_material = Palette.solid(Palette.HAZARD, 0.2)
+	_material = _dress_painted(Palette.solid(BODY_PAINT))
+	_muzzle_material = _dress_painted(Palette.solid(Palette.HAZARD, 0.2))
 	var dressing := Node3D.new()
 	dressing.name = "LobberBody"
 	_visual_parent().add_child(dressing)
@@ -101,11 +102,18 @@ static var _warned_asset := false
 static var _shared: Array = []
 
 
+static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
+	mat.albedo_texture = Palette.painted_texture()
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE / 1.4
+	return mat
+
+
 static func _parts() -> Array:
 	if not _shared.is_empty():
 		return _shared
 	var scene := (load(ModelVariants.path("res://assets/models/world_one/enemy_lobber.glb")) as PackedScene).instantiate()
-	var charcoal := Palette.solid(Palette.CHARCOAL)
+	var charcoal := _dress_painted(Palette.solid(Palette.CHARCOAL))
 	for node in scene.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		var mesh: Mesh = mi.mesh.duplicate()
@@ -226,6 +234,7 @@ func _behind_cover() -> bool:
 
 
 func _begin_cluster(to_ball: Vector3) -> void:
+	_clear_prime_cue()
 	_cluster_active = true
 	_cluster_clock = 0.0
 	var flat := Vector3(to_ball.x, 0.0, to_ball.z)
@@ -305,6 +314,42 @@ func _clear_cluster_tele() -> void:
 	if is_instance_valid(_cluster_tele):
 		_cluster_tele.queue_free()
 	_cluster_tele = null
+
+
+class PrimeCue extends Node3D:
+	var owner_voice := "clank"
+	var mechanic_tag := "vault_rise"
+	var warn_seconds := TELEGRAPH
+	var _anchor: WeakRef
+
+	func bind(lobber: Node3D) -> void:
+		_anchor = weakref(lobber)
+		position = lobber.global_position
+		add_to_group(Threat.GROUP)
+
+	func threat_kind() -> String:
+		return "threat_projectile"
+
+	func threat_at() -> Vector3:
+		var host = _anchor.get_ref() if _anchor != null else null
+		return (host as Node3D).global_position if host != null and is_instance_valid(host) else global_position
+
+
+func _begin_prime_cue() -> void:
+	if is_instance_valid(_prime_cue) or _cluster_active or world_root == null or not is_inside_tree():
+		return
+	var cue := PrimeCue.new()
+	cue.name = "LobberPrimeCue"
+	cue.bind(self)
+	world_root.add_child(cue)
+	_prime_cue = cue
+	FxLibrary.burst(world_root, "steam_puff", muzzle_point(), 4)
+
+
+func _clear_prime_cue() -> void:
+	if is_instance_valid(_prime_cue):
+		_prime_cue.queue_free()
+	_prime_cue = null
 
 
 class ClusterWatcher extends Node:
@@ -393,13 +438,18 @@ func _shell_ring() -> Dictionary:
 
 
 func _show_charge(value: float) -> void:
+	var was_charging := charge > 0.0
 	charge = value
 	if value <= 0.0:
+		if was_charging or _prime_cue != null:
+			_clear_prime_cue()
 		if not _muzzle_at_rest:
 			_muzzle_at_rest = true
 			_muzzle_material.emission_energy_multiplier = FlashGuard.spike(0.8, 0.8)
 			_muzzle.scale = Vector3.ONE
 	else:
+		if not was_charging and not _cluster_active:
+			_begin_prime_cue()
 		_muzzle_at_rest = false
 		_muzzle_material.emission_energy_multiplier = FlashGuard.spike(0.8, 0.8 + value * 5.0)
 		_muzzle.scale = Vector3.ONE * (1.0 + value * 0.9)
@@ -443,12 +493,14 @@ func _pose(progress := -1.0) -> void:
 
 
 func _die() -> void:
+	_clear_prime_cue()
 	_cancel_cluster()
 	_pose(0.0)
 	super._die()
 
 
 func _exit_tree() -> void:
+	_clear_prime_cue()
 	_cancel_cluster()
 	_pose(0.0)
 	super._exit_tree()
