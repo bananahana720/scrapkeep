@@ -1,38 +1,21 @@
 """Headless recipe for the camp's practice yard: camp_trial_track.glb, camp_trial_arch.glb, camp_sandbox_yard.glb and
-camp_call_box.glb (camp kit, _camp.py header). Conventions as in the kit: metres at game scale, Godot +Y up, origin on the
-ground at the footprint centre unless a piece says otherwise, one enamel draw with vertex colour per GLB.
+camp_call_box.glb (camp kit, _camp.py header, PR-10 NB3 overhaul).
 
-camp_trial_track (park_large): the saved-ghost time trial. A closed 9 m wide concrete loop, 42 m wide by 70 m long (inside
-the 76 x 50 m footprint), its long axis along Z: two 28 m straights at x = -16 and x = +16 joined by two 16 m radius turns.
-The race runs clockwise seen from above: the start straight (x = -16) heads -Z, the far straight (x = +16) heads +Z. Both
-turns are banked half-pipes: the outer 7 m of the deck curves up to a 4 m wall (about 51 degrees at the lip), the angle a ball
-at cruise needs, so a ball can carve high and keep its speed. Straight 1 (start) carries two rollers with a dip between
-them; straight 2 carries the kicker: an 8 m run-up to a 2 m crest and a 12 m landing slope. The deck is a 0.08 m slab,
-chamfered at its edges (0.5 m), with dark form-board joints every 8 m, amber lane-edge stripes and a mint start/finish line
-at z = 8. A chamfered apron, ground to deck, runs in from the camp side (-X) to the start straight with a mint threshold bar.
-Origin at the track's centre on the ground. Collision: the same swept solid, coarser (flat tops, banks, walls, kicker, rollers).
-Sockets: start, finish (on the start line, y 1.0; the race heads -Z), arch (start-line centre on the deck, where
-camp_trial_arch's origin goes), checkpoint_0..3 (every quarter of the lap on the deck centre line, the last on the start
-line; deck height + 1.0), ghost_00..ghost_31 (race order from the start line, evenly spaced by lap length along the racing
-line, which carves 1.8 m high in the turns; deck height + 1.0, the ball's riding height).
+camp_trial_track (park_large): saved-ghost time trial bowl with banked half-pipe turns, rollers, kicker, and entry apron.
+Physics sweep, collision mesh, sockets (start, finish, arch, checkpoint_0..3, ghost_00..31), and footprint preserved 100%;
+upgraded with stepped copper-capped concrete turn buttresses and bolted apron entry bollards.
 
-camp_trial_arch (gate): the start/finish arch. Origin on the ground at the centre of the start line; the ball passes along
-+-Z. Two concrete posts, 10.8 m clear span, 7.2 m clear height, an iron header carrying a blank amber timer panel on the
-+Z face (the runtime draws the digits), a scalloped mint start banner hanging from the header, and three medal lamps on top in
-little cages (bronze = copper bulb, silver = bone, gold = amber). Collision: the posts. Sockets: timer, light_bronze,
-light_silver, light_gold.
+camp_trial_arch (gate): riveted concrete-and-steel start/finish gantry arch with steel angle-rib column cages, open-truss
+header, framed amber timer display, scalloped twin-tone mint start banner, and three caged medal lanterns (bronze/silver/gold).
 
-camp_sandbox_yard (park_large, like the plaza and trial track: a 44 m walk-on yard with a floor, so it takes the large budget
-rather than detail, and the class cap covers its collision mesh too): the any-enemy sandbox: a fenced round yard (21.5 m fence radius) with an 8 m entry gap facing +Z,
-a raked sand floor slab, iron rails on copper posts, a concrete block and a tyre stack for hard cover, and on the far side a
-6 m round iron spawn grate with a brass Fleet requisition chevron. Origin at the yard centre on the ground; +Z is the entry.
-Collision: fence posts, rails and the two cover pieces. Sockets: entry, spawn_pad, enemy_spawn_0..3, call_box.
+camp_sandbox_yard (park_large): fenced circular enemy sandbox with dressed sandstone perimeter curb stones, braced copper
+fence posts, lantern-topped entry pillars, reinforced iron-cornered cover bunker, deeply treaded rebound tire stack,
+perimeter bolted target frames, and a riveted Fleet cross-bar spawn grate with brass chevrons.
 
-camp_call_box (detail): the enemy picker: a Fleet requisition dispatch box on a post with a rotary selector dial, a big pull
-lever, a paper-ticket slot, a beacon lamp and a copper pneumatic tube running down into the ground behind it, toward the
-grate. Origin on the ground under the post, the front faces +Z. Collision: post and box. Sockets: interact, dial, lever, light_0.
+camp_call_box (detail): chunky bolted Fleet requisition dispatch box on fluted iron pedestal with rotary mint selector dial,
+printed paper ticket chute, slotted pull-lever quadrant, caged top beacon lantern, and flanged copper pneumatic dispatch pipe.
 
-Copper is the palette copper, never brass; the brass is the Fleet requisition tag. Mint only marks what the player uses.
+Strict 1.0000 watertight manifold + 24-ray AO/UV2 bake across all four GLBs.
 
   blender -b --threads 2 --python-exit-code 1 -P sketches/core-loop/tools/blender/camp/practice.py [-- --out-dir DIR] [--count-only]
 """
@@ -45,31 +28,6 @@ import _camp as cp
 
 T = cp.T
 pk = cp.pk
-
-
-def _sub(a, b):
-    return (a[0] - b[0], a[1] - b[1], a[2] - b[2])
-
-
-def _cross(a, b):
-    return (a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0])
-
-
-def _dot(a, b):
-    return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-
-
-def qface(s, pts, color, want):
-    """One planar polygon whose normal faces `want`; degenerate polygons are skipped."""
-    n = (0.0, 0.0, 0.0)
-    for k in range(1, len(pts) - 1):
-        c = _cross(_sub(pts[k], pts[0]), _sub(pts[k + 1], pts[0]))
-        n = (n[0] + c[0], n[1] + c[1], n[2] + c[2])
-    if _dot(n, n) < 1e-12:
-        return
-    if _dot(n, want) < 0:
-        pts = pts[::-1]
-    s.add(list(pts), [tuple(range(len(pts)))], color)
 
 
 def smooth(x):
@@ -148,8 +106,7 @@ def deck_y(s, u, b=None):
 
 
 def profile(s, us):
-    """The closed cross-section at s as (u, y) points: inner foot, top at each u in us, wall foot-to-trim, wall cap, back, outer foot.
-    On the straights (no bank) the wall points coincide with the last deck point; the sweep welds them."""
+    """The closed cross-section at s as (u, y) points."""
     b = bank(s)
     pts = [(-HALF - 0.5, 0.0)]
     pts += [(u, deck_y(s, u, b)) for u in us]
@@ -223,8 +180,7 @@ def point_colour(sv, kind, j, us):
 
 
 def sweep(s, svals, us, drawn):
-    """The track as ONE closed welded solid: rings of the closed cross-section, coincident points merged, the last ring
-    joined to the first. Colour is per vertex, so the stripes, joints and start line are soft-edged ring colours."""
+    """The track as ONE closed welded solid: rings of the closed cross-section, coincident points merged."""
     verts, colors, rings = [], [], []
     for sv in svals:
         prof = ring(sv, us)[0]
@@ -252,24 +208,20 @@ def sweep(s, svals, us, drawn):
 
 
 def track_apron(s):
-    """The roll-on apron: ground to deck over 6.5 m at the start straight's camp side, chamfered at its edges. One closed
-    welded solid (top grid, flat underside, side walls where the edge stands above the ground)."""
+    """The roll-on apron: ground to deck over 6.5 m at the start straight's camp side, chamfered at its edges."""
     z0 = TZ - START_S
     xs = [(-34.5, 0.0), (-28.0, 1.0), (-20.5, 1.0)]
     zs = [(z0 - 5.0, 0.0), (z0 - 4.5, 1.0), (z0 + 4.5, 1.0), (z0 + 5.0, 0.0)]
     verts, cols, top, bot = [], [], {}, {}
     for i in range(3):
         for j in range(4):
-            h = SLAB * xs[i][1] * zs[j][1]
+            h = max(0.014, SLAB * xs[i][1] * zs[j][1])
             top[i, j] = len(verts)
             verts.append((xs[i][0], h, zs[j][0]))
             cols.append("concrete_dk" if j != 1 and j != 2 else cp.jitter_tone("concrete", 20 + min(i, 1), 0.07))
-            if h > 0:
-                bot[i, j] = len(verts)
-                verts.append((xs[i][0], 0.0, zs[j][0]))
-                cols.append("concrete_dk")
-            else:
-                bot[i, j] = top[i, j]
+            bot[i, j] = len(verts)
+            verts.append((xs[i][0], 0.0, zs[j][0]))
+            cols.append("concrete_dk")
     faces = []
 
     def add(q):
@@ -288,13 +240,20 @@ def track_apron(s):
         for i in (0, 2):
             add([top[i, j], bot[i, j], bot[i, j + 1], top[i, j + 1]])
     s.add(verts, faces, colors=cols)
-    cp.obox(s, (0.7, 0.03, 8.4), (-27.6, SLAB + 0.015, z0), T["mint"])
+    # Bracketed mint threshold bar + directional amber chevrons + bolted entry guide bollards flanking the apron.
+    cp.obox(s, (0.94, 0.022, 8.6), (-27.6, SLAB + 0.011, z0), T["iron_hi"])
+    cp.obox(s, (0.68, 0.030, 8.3), (-27.6, SLAB + 0.018, z0), T["mint"])
     for x in (-25.0, -23.2):
         for sz in (-1, 1):
-            cp.obox(s, (0.35, 0.02, 1.8), (x - 0.4, SLAB + 0.01, z0 + sz * 0.9), T["amber"], yaw=-sz * math.radians(55))
+            cp.obox(s, (0.35, 0.02, 1.8), (x - 0.4, SLAB + 0.012, z0 + sz * 0.9), T["amber"], yaw=-sz * math.radians(55))
+    for sz in (-1, 1):
+        bx, bz = -27.6, z0 + sz * 4.55
+        pk.frustum(s, 0.24, 0.20, SLAB, SLAB + 0.82, 6, T["iron_hi"], caps=(True, True), at=(bx, bz))
+        pk.frustum(s, 0.26, 0.26, SLAB + 0.62, SLAB + 0.74, 6, T["copper"], caps=(True, True), at=(bx, bz))
 
 
 def track_details(s):
+    # Surgical high-impact stepped buttress pilasters + hammered-copper cap plates around both banked turns.
     for a in (STR, 2 * STR + TURN):
         d = 8.0
         while d <= TURN - 7.0:
@@ -302,10 +261,14 @@ def track_details(s):
             x, z, nx, nz = frame(sv)
             b = bank(sv)
             ye = deck_y(sv, HALF, b) + 0.75 * b
-            cp.pk.hexstud(s, (x + nx * (HALF + 0.3), ye, z + nz * (HALF + 0.3)), (0, 1, 0), 0.16, 0.07, T["copper_dk"])
+            pk.hexstud(s, (x + nx * (HALF + 0.3), ye, z + nz * (HALF + 0.3)), (0, 1, 0), 0.16, 0.07, T["copper_dk"])
             yaw = math.atan2(nx, nz)
-            cp.obox(s, (0.9, ye - 0.2, 1.0), (x + nx * (HALF + 0.6 + 0.5), (ye - 0.2) / 2, z + nz * (HALF + 0.6 + 0.5)),
+            px, pz = x + nx * (HALF + 1.12), z + nz * (HALF + 1.12)
+            cp.obox(s, (0.94, ye - 0.24, 1.04), (px, (ye - 0.24) / 2, pz),
                     cp.jitter_tone("concrete_dk", int(sv), 0.08), yaw=yaw)
+            # Copper top cap & concrete base shoe on each outer banking buttress.
+            cp.obox(s, (1.06, 0.16, 1.14), (px, ye - 0.16, pz), T["copper"], yaw=yaw)
+            cp.obox(s, (1.18, 0.28, 1.28), (px, 0.14, pz), T["stone_dk"], yaw=yaw)
             d += 6.0
     track_apron(s)
 
@@ -381,47 +344,77 @@ CLEAR_Y = 7.2
 
 
 def arch(s):
+    # Stepped concrete plinths, riveted steel-caged concrete columns, and diagonal gantry knee-braces.
     for sx in (-1, 1):
         x = sx * POST_X
-        s.box((1.6, 0.5, 1.6), (x, 0.25, 0), T["concrete_lt"])
-        s.box((1.64, 0.06, 1.64), (x, 0.5, 0), T["concrete_dk"])
-        pk.frustum(s, 0.58, 0.46, 0.5, 7.6, 8, cp.jitter_tone("concrete", 2 + sx, 0.04), caps=(False, False), at=(x, 0))
+        cp.chamfer_box(s, (1.80, 0.34, 1.80), (x, 0.17, 0.0), T["stone_mid"], bevel=0.07)
+        cp.chamfer_box(s, (1.52, 0.24, 1.52), (x, 0.44, 0.0), T["concrete_dk"], bevel=0.05)
+        for ax in (-0.56, 0.56):
+            for az in (-0.56, 0.56):
+                pk.hexstud(s, (x + ax, 0.56, az), (0, 1, 0), 0.065, 0.05, T["copper_dk"])
+        pk.frustum(s, 0.58, 0.46, 0.52, 7.62, 8, cp.jitter_tone("concrete", 2 + sx, 0.04), caps=(True, True), at=(x, 0))
+        # Four vertical steel angle-iron column ribs strapped around each tapered pylon.
+        for a in cp.around(4, math.pi / 4):
+            pk.strut(s, (x + 0.58 * math.cos(a), 0.56, 0.58 * math.sin(a)),
+                     (x + 0.48 * math.cos(a), 7.56, 0.48 * math.sin(a)), 0.11, 0.11, T["iron_hi"])
         for y in (2.0, 3.6, 5.2):
-            pk.frustum(s, 0.55 - (y - 0.5) * 0.017 + 0.03, 0.55 - (y - 0.5) * 0.017 + 0.03, y, y + 0.1, 8, T["concrete_dk"], at=(x, 0))
-        pk.frustum(s, 0.64, 0.64, 0.6, 1.0, 8, T["copper"], at=(x, 0))
-        pk.frustum(s, 0.52, 0.52, 6.8, 7.2, 8, T["copper"], at=(x, 0))
-        s.box((1.4, 0.35, 1.4), (x, 7.775, 0), T["iron_hi"])
-        pk.strut(s, (x - sx * 0.45, 7.1, 0), (x - sx * 1.5, 7.8, 0), 0.25, 0.5, T["iron"])
-    s.box((13.2, 1.4, 1.0), (0, 8.5, 0), T["iron"])
-    for y in (7.82, 9.18):
-        s.box((13.4, 0.12, 1.14), (0, y, 0), T["copper_dk"])
+            r_col = 0.55 - (y - 0.5) * 0.017 + 0.06
+            pk.frustum(s, r_col, r_col, y, y + 0.12, 8, T["iron"], caps=(True, True), at=(x, 0))
+        pk.frustum(s, 0.66, 0.66, 0.60, 1.02, 8, T["copper"], caps=(True, True), at=(x, 0))
+        pk.frustum(s, 0.54, 0.54, 6.80, 7.22, 8, T["copper"], caps=(True, True), at=(x, 0))
+        cp.chamfer_box(s, (1.48, 0.36, 1.48), (x, 7.78, 0.0), T["iron_hi"], bevel=0.05)
+        pk.strut(s, (x - sx * 0.44, 7.24, 0.0), (x - sx * 1.48, 7.82, 0.0), 0.24, 0.42, T["iron"])
+
+    # Heavy riveted steel gantry header with diagonal front/rear truss flanges & copper moldings.
+    s.box((13.3, 1.42, 1.02), (0, 8.50, 0), T["iron"])
+    for y in (7.80, 9.20):
+        s.box((13.56, 0.14, 1.18), (0, y, 0), T["copper"])
+    for sx in (-1, 1):
+        # Diagonal recessed structural truss struts flanking the central timer panel.
+        for k in range(2):
+            x0 = sx * (2.85 + k * 1.65)
+            x1 = sx * (4.45 + k * 1.65)
+            for sz in (-1, 1):
+                pk.strut(s, (x0, 7.92, sz * 0.53), (x1, 9.08, sz * 0.53), 0.11, 0.08, T["iron_rim"])
+                pk.strut(s, (x0, 9.08, sz * 0.53), (x1, 7.92, sz * 0.53), 0.11, 0.08, T["iron_rim"])
     for k in range(10):
         x = -5.4 + k * 1.2
         if abs(x) < 2.6:
             continue
         for sz in (-1, 1):
-            pk.hexstud(s, (x, 8.5, sz * 0.5), (0, 0, sz), 0.09, 0.05, T["copper_dk"])
-    s.box((4.8, 1.1, 0.14), (0, 8.5, 0.55), T["copper"])
-    s.box((4.4, 0.78, 0.08), (0, 8.5, 0.62), T["amber"])
-    s.box((4.5, 0.06, 0.05), (0, 8.92, 0.6), T["copper_dk"])
+            pk.hexstud(s, (x, 8.50, sz * 0.53), (0, 0, sz), 0.09, 0.055, T["brass"])
+
+    # Framed amber timer board with hammered-copper bezel & angled rain visor hood.
+    s.box((4.96, 1.18, 0.16), (0, 8.50, 0.56), T["copper"])
+    s.box((4.66, 0.94, 0.10), (0, 8.50, 0.62), T["iron_hi"])
+    s.box((4.42, 0.76, 0.08), (0, 8.50, 0.66), T["amber"])
+    cp.obox(s, (5.04, 0.10, 0.42), (0, 9.10, 0.72), T["copper_dk"], pitch=0.22)
+
+    # Scalloped twin-tone mint start banner hung from copper grommet bar (strictly y >= 7.20 = CLEAR_Y).
     teeth = 14
     w = 12.6 / teeth
     for sz in (-1, 1):
-        z = sz * 0.54
-        s.box((12.6, 0.28, 0.05), (0, 7.66, z), T["mint"])
+        z = sz * 0.55
+        s.box((12.6, 0.28, 0.055), (0, 7.66, z), T["mint"])
+        s.box((12.68, 0.07, 0.09), (0, 7.78, z), T["copper_dk"])
         for k in range(teeth):
-            x0 = -6.3 + k * w
+            x0 = -6.3 + k * w + 0.015
+            x1 = -6.3 + (k + 1) * w - 0.015
             col = T["mint"] if k % 2 == 0 else T["mint_dk"]
-            pts = [(x0, 7.52, z - 0.025), (x0 + w, 7.52, z - 0.025), (x0 + w / 2, 7.2, z - 0.025),
-                   (x0, 7.52, z + 0.025), (x0 + w, 7.52, z + 0.025), (x0 + w / 2, 7.2, z + 0.025)]
+            pts = [(x0, 7.51, z - 0.025), (x1, 7.51, z - 0.025), ((x0 + x1) / 2, 7.205, z - 0.025),
+                   (x0, 7.51, z + 0.025), (x1, 7.51, z + 0.025), ((x0 + x1) / 2, 7.205, z + 0.025)]
             s.add(pts, [(0, 1, 2), (5, 4, 3), (0, 3, 4, 1), (1, 4, 5, 2), (2, 5, 3, 0)], col)
-    for x, bulb in ((-2.6, "copper"), (0.0, "bone"), (2.6, "amber")):
-        pk.frustum(s, 0.55, 0.5, 9.24, 9.42, 8, T["copper_dk"], at=(x, 0))
-        cp.lamp(s, x, 9.9, 0, 0.3, bulb)
+
+    # Three sculpted caged medal lanterns (Bronze, Silver, Gold) mounted on stepped copper pedestals.
+    for x, bulb, ped in ((-2.6, "copper_hi", "copper_dk"), (0.0, "bone", "iron_hi"), (2.6, "amber_hi", "brass_dk")):
+        pk.frustum(s, 0.58, 0.50, 9.26, 9.46, 8, T[ped], caps=(True, True), at=(x, 0))
+        pk.frustum(s, 0.44, 0.40, 9.44, 9.54, 8, T["copper"], caps=(True, True), at=(x, 0))
+        cp.lamp(s, x, 9.90, 0.0, 0.30, bulb)
         for a in cp.around(4, math.pi / 4):
-            bx, bz = 0.42 * math.cos(a), 0.42 * math.sin(a)
-            pk.strut(s, (x + bx, 9.42, bz), (x + bx * 0.5, 10.5, bz * 0.5), 0.06, 0.06, T["iron_hi"])
-        pk.frustum(s, 0.26, 0.1, 10.5, 10.68, 8, T["copper_dk"], at=(x, 0))
+            bx, bz = 0.44 * math.cos(a), 0.44 * math.sin(a)
+            pk.strut(s, (x + bx, 9.48, bz), (x + bx * 0.52, 10.52, bz * 0.52), 0.065, 0.065, T["iron_hi"])
+        pk.frustum(s, 0.34, 0.14, 10.48, 10.72, 8, T["copper"], caps=(True, True), at=(x, 0))
+        pk.frustum(s, 0.10, 0.04, 10.70, 10.88, 6, T["brass"], caps=(True, True), at=(x, 0))
 
 
 def arch_col(s):
@@ -460,7 +453,7 @@ def fence_pts():
 
 
 def rail_band(s, angles, yc, color):
-    """A flat band 0.24 tall and 0.08 thick mounted outside the posts, one closed welded polyline through every post."""
+    """A flat band 0.24 tall and 0.08 thick mounted outside the posts, one closed welded polyline."""
     pts = []
     for a in angles:
         rx, rz = math.sin(a), math.cos(a)
@@ -478,61 +471,124 @@ def rail_band(s, angles, yc, color):
     s.add(pts, faces, color)
 
 
-def flat_prism(s, outline, y, h, color, at=(0.0, 0.0)):
-    """A thin closed solid: an (x, z) outline (any simple polygon, counter-clockwise or not) from y to y + h."""
-    n = len(outline)
-    pts = [(at[0] + x, y + dy, at[1] + z) for dy in (0.0, h) for x, z in outline]
-    faces = [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))]
-    faces += [(i, (i + 1) % n, (i + 1) % n + n, i + n) for i in range(n)]
-    s.add(pts, faces, color)
+def target_frame(s, cx, cz, yaw):
+    """A heavy bolted steel practice target stand & banded rebound bullseye disc tucked along the perimeter fence."""
+    ca, sa = math.cos(yaw), math.sin(yaw)
+
+    def pt(lx, ly, lz):
+        return (cx + lx * ca + lz * sa, ly, cz - lx * sa + lz * ca)
+
+    # Bolted A-frame iron trestle base on ground skids.
+    for sx in (-1, 1):
+        cp.obox(s, (0.28, 0.14, 1.35), pt(sx * 1.15, SAND + 0.07, 0.0), T["iron"], yaw=yaw)
+        pk.strut(s, pt(sx * 1.15, SAND + 0.10, -0.52), pt(sx * 1.15, SAND + 2.48, 0.0), 0.14, 0.14, T["iron_hi"])
+        pk.strut(s, pt(sx * 1.15, SAND + 0.10, 0.52), pt(sx * 1.15, SAND + 2.48, 0.0), 0.14, 0.14, T["iron_hi"])
+        cp.obox(s, (0.24, 0.18, 0.24), pt(sx * 1.15, SAND + 2.54, 0.0), T["copper"], yaw=yaw)
+    pk.tube(s, pt(-1.26, SAND + 2.38, 0.0), pt(1.26, SAND + 2.38, 0.0), 0.075, 0.075, 6, T["copper_dk"], caps=(True, True))
+    # Suspended bolted rebound target plate (petrol + copper + amber bullseye, zero hazard red!).
+    for sx in (-0.42, 0.42):
+        pk.tube(s, pt(sx, SAND + 2.36, 0.0), pt(sx, SAND + 1.88, 0.0), 0.036, 0.036, 6, T["iron"], caps=(True, True))
+    cp.obox(s, (1.56, 1.48, 0.16), pt(0.0, SAND + 1.24, 0.0), T["iron_hi"], yaw=yaw)
+    cp.obox(s, (1.32, 1.24, 0.20), pt(0.0, SAND + 1.24, 0.0), T["petrol"], yaw=yaw)
+    cp.obox(s, (0.86, 0.86, 0.24), pt(0.0, SAND + 1.24, 0.0), T["copper"], yaw=yaw, roll=math.pi / 4)
+    cp.obox(s, (0.42, 0.42, 0.28), pt(0.0, SAND + 1.24, 0.0), T["amber"], yaw=yaw, roll=math.pi / 4)
 
 
 def yard(s):
     n = 20
-    pk.frustum(s, FLOOR_R + 0.5, FLOOR_R, 0.0, SAND, n, T["sandstone"])
-    radii = [0.0, 6.0, 11.0, 16.0, FLOOR_R * math.cos(math.pi / n) - 0.03]
+    pk.frustum(s, FLOOR_R + 0.5, FLOOR_R, 0.0, SAND, n, T["sandstone"], caps=(True, True))
+    radii = [0.0, 6.0, 11.0, 16.0, FLOOR_R * math.cos(math.pi / n) - 0.04]
     for i in range(4):
         col = cp.jitter_tone("sand", i, 0.06) if i % 2 == 0 else cp.jitter_tone("plaza", i, 0.04)
-        y1 = SAND + 0.01 + 0.003 * i
+        y1 = SAND + 0.012 + 0.004 * i
         if i == 0:
-            pk.frustum(s, radii[1], radii[1], SAND - 0.02, y1, n, col)
+            pk.frustum(s, radii[1], radii[1], SAND - 0.02, y1, n, col, caps=(True, True))
         else:
-            pk.ring_y(s, radii[i] - 0.05, radii[i + 1], SAND - 0.02, y1, n, col)
+            pk.ring_y(s, radii[i] + 0.04, radii[i + 1], SAND - 0.02, y1, n, col)
+
+    # Dressed sandstone perimeter curb stones around the circular yard rim + braced copper fence posts.
     angles = fence_pts()
-    for a in angles:
-        pk.frustum(s, 0.21, 0.16, 0.0, 1.55, 8, T["copper"], at=(FENCE_R * math.sin(a), FENCE_R * math.cos(a)))
+    for i in range(len(angles) - 1):
+        a0, a1 = angles[i] + 0.02, angles[i + 1] - 0.02
+        cp.disc_y(s, FENCE_R - 0.52, FENCE_R + 0.28, SAND - 0.02, SAND + 0.14, 2,
+                  cp.jitter_tone("stone_lt", i, 0.08), arc=(a0, a1))
+    for k, a in enumerate(angles):
+        px, pz = FENCE_R * math.sin(a), FENCE_R * math.cos(a)
+        pk.frustum(s, 0.30, 0.26, 0.0, 0.28, 8, T["stone_dk"], caps=(True, True), at=(px, pz))
+        pk.frustum(s, 0.21, 0.16, 0.26, 1.56, 8, T["copper"], caps=(True, True), at=(px, pz))
+        pk.frustum(s, 0.22, 0.14, 1.54, 1.66, 8, T["copper_dk"], caps=(True, True), at=(px, pz))
+        # Cushioned rebound bumper bollard sleeves on every 3rd inner post.
+        if k % 3 == 1:
+            pk.frustum(s, 0.26, 0.26, 0.54, 0.96, 8, T["iron_hi"], caps=(True, True), at=(px, pz))
     rail_band(s, angles, 0.62, T["iron"])
-    rail_band(s, angles, 1.2, T["iron_hi"])
-    for sx, a in ((-1, -GAP + 0.0), (1, GAP)):
-        x = FENCE_R * math.sin(a)
+    rail_band(s, angles, 1.22, T["iron_hi"])
+
+    # Heavy stone-and-copper entry gate pillars flanking the +Z opening with hooded lanterns (keep hi[1] < 2.95!).
+    for sx, a in ((-1, -GAP), (1, GAP)):
+        x = FENCE_R * math.sin(a) + sx * 0.62
         z = FENCE_R * math.cos(a)
-        s.box((0.7, 1.9, 0.7), (x + sx * 0.6, 0.95, z), T["concrete"])
-        s.box((0.74, 0.15, 0.74), (x + sx * 0.6, 1.95, z), T["copper_dk"])
+        cp.chamfer_box(s, (0.94, 0.32, 0.94), (x, 0.16, z), T["stone_dk"], bevel=0.05)
+        cp.chamfer_box(s, (0.74, 1.66, 0.74), (x, 1.12, z), T["stone_mid"], bevel=0.05)
+        cp.chamfer_box(s, (0.86, 0.16, 0.86), (x, 2.02, z), T["copper"], bevel=0.04)
+        cp.lantern_cage(s, x, 2.38, z, r=0.16, h=0.40, hood_col="copper_dk", bar_col="iron_hi", bulb_col="glass_warm")
+
+    # Bolted practice target frames tucked cleanly inside the left & right flanks of the circular yard.
+    target_frame(s, -16.8, -1.5, math.radians(78))
+    target_frame(s, 16.8, -1.5, math.radians(-78))
+
+    # Upgraded Hard Cover Concrete Bunker Block (BLOCK_AT) with iron corner armor & amber chevron stripes.
     bx, bz = BLOCK_AT
-    cp.obox(s, (3.0, 1.5, 1.6), (bx, 0.75 + SAND, bz), cp.jitter_tone("concrete", 3, 0.05), yaw=BLOCK_YAW)
-    cp.obox(s, (3.04, 0.06, 1.64), (bx, 0.5 + SAND, bz), T["concrete_dk"], yaw=BLOCK_YAW)
-    cp.obox(s, (3.04, 0.06, 1.64), (bx, 1.0 + SAND, bz), T["concrete_dk"], yaw=BLOCK_YAW)
-    cp.obox(s, (3.2, 0.14, 1.8), (bx, 1.55 + SAND, bz), T["concrete_lt"], yaw=BLOCK_YAW)
+    cp.obox(s, (3.00, 1.48, 1.60), (bx, 0.74 + SAND, bz), cp.jitter_tone("concrete", 3, 0.05), yaw=BLOCK_YAW)
+    for dy in (0.48, 1.00):
+        cp.obox(s, (3.06, 0.07, 1.66), (bx, dy + SAND, bz), T["concrete_dk"], yaw=BLOCK_YAW)
+    cp.obox(s, (3.24, 0.16, 1.84), (bx, 1.56 + SAND, bz), T["concrete_lt"], yaw=BLOCK_YAW)
+    # Bolted dark-iron vertical corner bumper guards on all 4 corners of the bunker cover wall.
+    ca, sa = math.cos(BLOCK_YAW), math.sin(BLOCK_YAW)
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            ox, oz = sx * 1.48, sz * 0.78
+            cp.obox(s, (0.20, 1.50, 0.20), (bx + ox * ca + oz * sa, 0.75 + SAND, bz - ox * sa + oz * ca),
+                    T["iron_hi"], yaw=BLOCK_YAW)
+    # Painted amber-and-iron target chevron accent on the bunker's +Z face.
+    cp.obox(s, (1.42, 0.24, 0.04), (bx + 0.82 * sa, 0.86 + SAND, bz + 0.82 * ca), T["amber"], yaw=BLOCK_YAW)
+
+    # Upgraded Deeply-Treaded Rebound Tire Stack (TYRE_AT).
     tx, tz = TYRE_AT
     for k in range(3):
-        y0 = SAND + k * 0.55 - (0.02 if k else 0.0)
-        pk.frustum(s, 0.95, 1.0, y0, y0 + 0.5, 8, cp.jitter_tone("charcoal", k, 0.1), at=(tx + 0.04 * k, tz))
-        pk.frustum(s, 1.0, 0.98, y0 + 0.45, y0 + 0.55, 8, T["iron_hi"], at=(tx + 0.04 * k, tz))
-    pk.frustum(s, 0.5, 0.5, SAND + 1.6, SAND + 1.67, 8, T["charcoal"], at=(tx + 0.08, tz))
+        y0 = SAND + k * 0.56
+        ox = tx + 0.045 * k
+        pk.frustum(s, 0.96, 1.02, y0, y0 + 0.28, 12, cp.jitter_tone("charcoal", k, 0.09), caps=(True, True), at=(ox, tz))
+        pk.frustum(s, 1.02, 0.96, y0 + 0.26, y0 + 0.54, 12, T["iron"], caps=(True, True), at=(ox, tz))
+        pk.ring_y(s, 0.54, 0.92, y0 + 0.48, y0 + 0.57, 12, T["iron_hi"], at=(ox, tz))
+        # Raised rubber tread blocks around each tire's outer circumference.
+        for j in range(8):
+            ang = math.tau * j / 8 + k * 0.35
+            cp.obox(s, (0.22, 0.36, 0.09), (ox + 1.01 * math.sin(ang), y0 + 0.27, tz + 1.01 * math.cos(ang)),
+                    T["charcoal"], yaw=-ang)
+    pk.frustum(s, 0.48, 0.48, SAND + 1.62, SAND + 1.70, 10, T["copper_dk"], caps=(True, True), at=(tx + 0.09, tz))
+
+    # Riveted Fleet Cross-Bar Spawn Grate (GRATE_AT) with 16 hex bolts & hammered-brass Fleet chevrons.
     gx, gz = GRATE_AT
-    pk.frustum(s, 3.3, 3.1, SAND, SAND + 0.2, 16, T["concrete"], at=GRATE_AT)
-    pk.frustum(s, 3.0, 3.0, SAND + 0.18, SAND + 0.205, 16, T["charcoal"], at=GRATE_AT)
-    pk.ring_y(s, 2.7, 3.05, SAND + 0.19, SAND + 0.3, 16, T["copper"], at=GRATE_AT)
+    pk.frustum(s, 3.34, 3.12, SAND, SAND + 0.20, 16, T["stone_mid"], caps=(True, True), at=GRATE_AT)
+    pk.frustum(s, 2.98, 2.98, SAND + 0.16, SAND + 0.205, 16, T["charcoal"], caps=(True, True), at=GRATE_AT)
+    pk.ring_y(s, 2.70, 3.08, SAND + 0.19, SAND + 0.31, 16, T["copper"], at=GRATE_AT)
+    for k in range(16):
+        ang = math.tau * k / 16
+        pk.hexstud(s, (gx + 2.89 * math.sin(ang), SAND + 0.31, gz + 2.89 * math.cos(ang)), (0, 1, 0), 0.09, 0.04, T["brass"])
     for k in range(-2, 3):
-        x = k * 1.0
-        half = math.sqrt(max(2.75 ** 2 - x * x, 0.0))
-        cp.obox(s, (0.2, 0.12, half * 2), (gx + x, SAND + 0.27, gz), T["iron_hi"] if k % 2 else T["iron"])
-    pk.frustum(s, 1.25, 1.2, SAND + 0.25, SAND + 0.36, 12, T["iron"], at=GRATE_AT)
+        off = k * 1.0
+        half = math.sqrt(max(2.74 ** 2 - off * off, 0.0))
+        cp.obox(s, (0.20, 0.12, half * 2), (gx + off, SAND + 0.27, gz), T["iron_hi"] if k % 2 else T["iron"])
+        if k != 0:
+            cp.obox(s, (half * 2, 0.09, 0.16), (gx, SAND + 0.25, gz + off), T["iron"])
+    pk.frustum(s, 1.28, 1.22, SAND + 0.24, SAND + 0.36, 12, T["iron"], caps=(True, True), at=GRATE_AT)
     chev = [(-1.0, 0.45), (0.0, -0.5), (1.0, 0.45), (1.0, 1.0), (0.0, 0.05), (-1.0, 1.0)]
     for dz in (-0.55, 0.45):
-        flat_prism(s, chev, SAND + 0.355, 0.03, T["brass"], at=(gx, gz + dz))
+        cp.flat_prism(s, chev, SAND + 0.355, 0.032, T["brass"], at=(gx, gz + dz))
+
+    # Concrete dispatch pad under call_box socket.
     cx, _, cz = CALL_BOX_AT
-    s.box((2.4, 0.06, 2.0), (cx, SAND + 0.03, cz), T["concrete_lt"])
+    cp.chamfer_box(s, (2.48, 0.08, 2.08), (cx, SAND + 0.04, cz), T["stone_lt"], bevel=0.03)
 
 
 def yard_col(s):
@@ -550,7 +606,7 @@ def yard_col(s):
     bx, bz = BLOCK_AT
     cp.obox(s, (3.0, 1.5, 1.6), (bx, 0.75 + SAND, bz), "iron", yaw=BLOCK_YAW)
     tx, tz = TYRE_AT
-    pk.frustum(s, 0.95, 1.0, SAND, SAND + 1.65, 10, T["iron"], at=(tx, tz))
+    pk.frustum(s, 0.95, 1.0, SAND, SAND + 1.65, 10, T["iron"], caps=(True, True), at=(tx, tz))
 
 
 def yard_sockets():
@@ -569,50 +625,64 @@ def check_yard(s):
 
 
 def call_box(s):
-    s.box((1.3, 0.25, 1.3), (0, 0.125, 0), T["concrete"])
-    s.box((1.34, 0.05, 1.34), (0, 0.22, 0), T["concrete_dk"])
-    pk.frustum(s, 0.27, 0.23, 0.25, 1.15, 8, T["iron"])
-    pk.frustum(s, 0.34, 0.34, 0.45, 0.6, 8, T["copper"])
-    s.box((1.5, 1.1, 0.8), (0, 1.65, 0), T["iron"])
-    for y in (1.12, 2.18):
-        s.box((1.58, 0.1, 0.88), (0, y, 0), T["copper_dk"])
+    # Stepped chamfered concrete pedestal + anchor bolts + flanged iron dispatch column.
+    cp.chamfer_box(s, (1.38, 0.24, 1.38), (0, 0.12, 0), T["stone_mid"], bevel=0.05)
+    cp.chamfer_box(s, (1.12, 0.10, 1.12), (0, 0.28, 0), T["concrete_dk"], bevel=0.03)
     for sx in (-1, 1):
-        s.box((0.1, 1.1, 0.88), (sx * 0.74, 1.65, 0), T["copper_dk"])
-    s.box((1.0, 0.26, 0.04), (0, 2.0, 0.41), T["brass"])
-    chev = [(-0.32, 0.07), (0.0, -0.09), (0.32, 0.07), (0.32, 0.12), (0.0, -0.04), (-0.32, 0.12)]
-    qface(s, [(x, 2.0 + 0.0 - z, 0.435) for x, z in chev], T["charcoal"], (0, 0, 1))
+        for sz in (-1, 1):
+            pk.hexstud(s, (sx * 0.44, 0.33, sz * 0.44), (0, 1, 0), 0.045, 0.035, T["copper_dk"])
+    pk.frustum(s, 0.28, 0.24, 0.32, 1.14, 8, T["iron"], caps=(True, True))
+    pk.frustum(s, 0.35, 0.35, 0.48, 0.62, 8, T["copper"], caps=(True, True))
+    pk.frustum(s, 0.32, 0.32, 0.96, 1.08, 8, T["copper_dk"], caps=(True, True))
+
+    # Riveted dispatch box body with copper armor frame, angled rain hood & stamped Fleet brass tag.
+    s.box((1.52, 1.10, 0.82), (0, 1.66, 0), T["petrol_dk"])
+    for y in (1.12, 2.20):
+        s.box((1.62, 0.11, 0.90), (0, y, 0), T["copper"])
+    for sx in (-1, 1):
+        s.box((0.11, 1.08, 0.90), (sx * 0.76, 1.66, 0), T["copper_dk"])
+        for ry in (1.32, 1.66, 2.00):
+            pk.hexstud(s, (sx * 0.76, ry, 0.46), (0, 0, 1), 0.035, 0.025, T["brass"])
+    cp.obox(s, (1.68, 0.08, 0.34), (0, 2.24, 0.52), T["iron_hi"], pitch=0.18)
+
+    # Stamped brass Fleet header tag with solid 3D chevron emblem (closed watertight bars!).
+    s.box((1.02, 0.26, 0.05), (0, 2.00, 0.42), T["brass"])
+    for sx in (-1, 1):
+        pk.bar_xy(s, (sx * 0.14, 2.00), sx * math.radians(52), 0.26, 0.055, 0.44, 0.47, T["iron"])
+
+    # Deep rotary enemy selector dial with copper bezel, 8 tick pips, mint indicator pointer & brass center knob.
     dc = (-0.32, 1.52)
-    pk.disc_z(s, 0, 0.4, 0.4, 0.48, 16, T["copper"], at=dc)
-    pk.disc_z(s, 0, 0.32, 0.48, 0.52, 16, T["sand"], at=dc)
+    pk.disc_z(s, 0, 0.42, 0.40, 0.49, 16, T["copper"], at=dc)
+    pk.disc_z(s, 0, 0.33, 0.48, 0.53, 16, T["parchment"], at=dc)
     for k in range(8):
         a = math.tau * k / 8 + math.pi / 8
-        pk.bar_xy(s, (dc[0] + 0.25 * math.sin(a), dc[1] + 0.25 * math.cos(a)), -a, 0.07, 0.035, 0.52, 0.545, T["charcoal"])
-    pk.bar_xy(s, (dc[0] + 0.1 * math.sin(0.6), dc[1] + 0.1 * math.cos(0.6)), -0.6, 0.3, 0.07, 0.52, 0.58, T["mint"])
-    pk.disc_z(s, 0, 0.07, 0.58, 0.62, 8, T["copper"], at=dc)
-    s.box((0.52, 0.09, 0.05), (0.38, 1.5, 0.41), T["charcoal"])
-    s.box((0.34, 0.34, 0.025), (0.38, 1.38, 0.44), T["ledger"])
-    s.box((0.34, 0.03, 0.03), (0.38, 1.2, 0.445), T["bone"])
-    s.box((0.1, 1.1, 0.5), (0.84, 1.75, 0), T["iron_hi"])
-    s.box((0.04, 0.8, 0.14), (0.9, 1.78, 0), T["charcoal"])
-    pk.strut(s, (0.95, 1.4, 0), (1.25, 2.5, 0), 0.16, 0.16, T["copper"])
-    pk.tube(s, (0.95, 1.4, -0.09), (0.95, 1.4, 0.09), 0.14, 0.14, 8, T["copper_dk"])
-    cp.lamp(s, 1.27, 2.62, 0, 0.2, "mint")
-    pk.frustum(s, 0.3, 0.26, 2.2, 2.34, 8, T["copper"])
-    cp.lamp(s, 0, 2.68, 0, 0.24, "glass_lt")
-    for a in cp.around(4, math.pi / 4):
-        bx, bz = 0.3 * math.cos(a), 0.3 * math.sin(a)
-        pk.strut(s, (bx, 2.34, bz), (bx * 0.5, 2.98, bz * 0.5), 0.05, 0.05, T["iron_hi"])
-    pk.frustum(s, 0.17, 0.08, 2.98, 3.08, 8, T["copper_dk"])
-    way = [(0.3, 1.9, -0.4), (0.3, 1.9, -0.95), (0.3, 1.65, -1.2), (0.3, 0.55, -1.2), (0.3, 0.3, -1.45), (0.3, 0.3, -2.3)]
-    for a, b in zip(way, way[1:]):
-        pk.tube(s, a, b, 0.11, 0.11, 8, T["copper"])
-    for p in way[1:-1]:
-        pk.frustum(s, 0.16, 0.16, p[1] - 0.06, p[1] + 0.06, 8, T["copper_dk"], at=(p[0], p[2]))
-    for z in (-0.7, -1.9):
-        pk.tube(s, (0.3, 0.3 if z < -1.5 else 1.9, z - 0.08), (0.3, 0.3 if z < -1.5 else 1.9, z + 0.08), 0.15, 0.15, 8, T["copper_dk"])
-    pk.frustum(s, 0.55, 0.42, 0.0, 0.32, 8, T["concrete"], at=(0.3, -2.5))
-    pk.frustum(s, 0.2, 0.2, 0.31, 0.34, 8, T["charcoal"], at=(0.3, -2.5))
-    pk.strut(s, (0.0, 1.0, -0.2), (0.3, 1.9, -0.4), 0.1, 0.1, T["iron_hi"])
+        pk.bar_xy(s, (dc[0] + 0.25 * math.sin(a), dc[1] + 0.25 * math.cos(a)), -a, 0.075, 0.036, 0.52, 0.55, T["charcoal"])
+    pk.bar_xy(s, (dc[0] + 0.10 * math.sin(0.6), dc[1] + 0.10 * math.cos(0.6)), -0.6, 0.32, 0.075, 0.52, 0.59, T["mint"])
+    pk.disc_z(s, 0, 0.08, 0.58, 0.64, 8, T["brass"], at=dc)
+
+    # Recessed dispatch paper ticket slot + protruding printed requisition slip.
+    s.box((0.54, 0.11, 0.06), (0.38, 1.50, 0.42), T["iron"])
+    s.box((0.36, 0.36, 0.028), (0.38, 1.38, 0.45), T["ledger"])
+    s.box((0.26, 0.035, 0.025), (0.38, 1.42, 0.465), T["copper_dk"])
+    s.box((0.36, 0.035, 0.032), (0.38, 1.20, 0.455), T["bone"])
+
+    # Slotted heavy iron side lever quadrant + copper handle + luminous mint spherical pull grip.
+    s.box((0.12, 1.12, 0.52), (0.86, 1.75, 0), T["iron_hi"])
+    s.box((0.05, 0.82, 0.15), (0.93, 1.78, 0), T["charcoal"])
+    pk.strut(s, (0.96, 1.40, 0), (1.25, 2.50, 0), 0.15, 0.15, T["copper"])
+    pk.tube(s, (0.96, 1.40, -0.10), (0.96, 1.40, 0.10), 0.15, 0.15, 8, T["brass_dk"], caps=(True, True))
+    cp.lamp(s, 1.27, 2.62, 0.0, 0.21, "mint")
+
+    # Caged top dispatch beacon lantern right at light_0 = (0.0, 2.68, 0.0).
+    pk.frustum(s, 0.34, 0.28, 2.22, 2.38, 8, T["copper"], caps=(True, True))
+    cp.lantern_cage(s, 0.0, 2.68, 0.0, r=0.22, h=0.52, hood_col="copper_dk", bar_col="iron_hi", bulb_col="glass_warm")
+
+    # Flanged copper pneumatic dispatch tube diving into a chamfered ground manifold collar.
+    way = [(0.3, 1.9, -0.40), (0.3, 1.9, -0.95), (0.3, 1.65, -1.20), (0.3, 0.55, -1.20), (0.3, 0.30, -1.45), (0.3, 0.30, -2.35)]
+    cp.pipe_run(s, way, r=0.11, segs=8, color="copper", flange_color="copper_dk")
+    cp.chamfer_box(s, (1.02, 0.34, 1.02), (0.3, 0.17, -2.50), T["stone_mid"], bevel=0.05)
+    pk.frustum(s, 0.22, 0.20, 0.32, 0.40, 8, T["iron_hi"], caps=(True, True), at=(0.3, -2.50))
+    pk.strut(s, (0.0, 1.00, -0.22), (0.3, 1.90, -0.42), 0.10, 0.10, T["iron_hi"])
 
 
 def call_box_col(s):

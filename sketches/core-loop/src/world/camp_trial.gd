@@ -254,6 +254,8 @@ func _build_ghost() -> void:
 	var mat := StandardMaterial3D.new()
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.albedo_color = Color(Palette.ARC, 0.3)
+	mat.albedo_texture = Palette.painted_texture(128)
+	mat.uv1_triplanar = true
 	mat.emission_enabled = true
 	mat.emission = Palette.ARC
 	mat.emission_energy_multiplier = 0.6
@@ -280,6 +282,8 @@ func _build_guide() -> void:
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.albedo_color = Color(Palette.ARC, 0.35)
+	mat.albedo_texture = Palette.painted_texture(128)
+	mat.uv1_triplanar = true
 	guide.material_override = mat
 	guide.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	hub.root.add_child(guide)

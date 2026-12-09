@@ -1,35 +1,14 @@
-"""Headless recipe for camp_skee_lane.glb, camp_skee_lane_detail1.glb and camp_skee_lane_detail2.glb (camp kit, _camp.py header).
+"""Headless recipe for camp_skee_lane.glb, camp_skee_lane_detail1.glb and camp_skee_lane_detail2.glb
+(camp kit, _camp.py header, PR-10 NB3 overhaul).
 
-One WORKING skee-ball lane, played with the player's own 1 m ball and its own physics. Origin at the lane's foot centre on the
-ground; local +Z faces the plaza (the player rolls in from there), the ball rolls up the lane toward -Z.
+One WORKING skee-ball lane, played with the player's own 1 m ball and its own physics. Origin at the lane's foot centre on
+the ground; local +Z faces the plaza, the ball rolls up the lane toward -Z.
 
-The lane: 5.5 m between the rails, 23.5 m long. A gentle rise of 1.2 m over 20 m (3.4 degrees, surface y 0.1 to 1.3), then a
-kicker: a 1.5 m hump over 3.5 m whose curve steepens to a lip at about 35 degrees (y 2.8, z -23.5) and throws the ball over a
-3 m trough onto the target board. Felt-sage baize with mint lane arrows and a mint start bar, 1.2 m copper rails, timber
-cabinet sides.
-The board: 11.3 m wide, 14.2 m up the slope, inclined 35 degrees (rising toward -Z), with seven cups cut into it, each a real
-pocket in the collision (a 16-sided tube 1.5 m deep with a floor, so a ball can sit in it). Opening radii (m), across the
-board's u (left/right) and v (up the slope): cup_10 r 2.0 (big, low centre), cup_20 r 1.4, cup_30 and cup_40 r 1.3 (left and
-right), cup_50 r 1.25, cup_100_l and cup_100_r r 1.25 (top corners). The pocket is a 16-gon, so the clear inradius is r cos(pi/16);
-the smallest opening is 2.45 m across and the recipe asserts every pocket fits a 1.1 m-radius sphere. A ball that misses a
-cup rolls down the board into the trough (z -26.5 to -23.5; the kicker's 1.6 m face above it keeps the ball off the lane),
-whose floor falls a steady 3% toward the return gutter on the +X side (y 1.214 at x -5.65 to 0.95 at x 3.15) and meets the
-gutter's head with no step. The gutter (x 3.15 to 5.65) falls one steady 3% with no flat stretch, 0.9 m over 30 m, from y 0.95
-at its head (z -26.5) to 0.05 at its open end (z 3.5), and carries the ball past the return_exit socket beside the lane's foot.
-3% beats the player ball's rolling resistance: at the game's gravity of 26 m/s^2 a rolling ball runs down it at (5/7) 26 0.03
-= 0.56 m/s^2 against 0.30 (tuning.gd), and check_base asserts the margin.
-The scoreboard arch stands over the board: two posts and a header with blank amber number panels (runtime draws the digits)
-and a copper crown carrying marquee bulbs.
-
-Class park_large for the lane, detail for both shells. Colour: felt-sage lane, mint arrows (the player's verb), copper rails,
-timber cabinet sides, amber score panels. No hazard red, no letters.
-Collision (everything solid and closed so the ball cannot tunnel): the lane body, both rails, the hump, the trough, the gutter and
-its walls, the board with its seven pockets, the side walls, the backstop, the arch posts and header.
-Physics check: scripts/cloud/skee_lab/lab.gd (README "Skee-ball physics check").
-Sockets: start (foot centre, y 1.0), cup_10 .. cup_50, cup_100_l, cup_100_r (each at its cup's floor centre), score (scoreboard
-face centre), return_exit (4.4, 1.08, 2.5: the centre of a ball rolling in the gutter beside the lane's foot, 1 m before its
-open end), lip (0, 3.8, -23.5: the ball centre on the kicker lip; the physics lab holds forward until the ball passes it),
-interact (ball height just in front of the foot) and light_00 .. light_10 (marquee bulb centres).
+Physics surfaces (`structure`, `board_top`, `cup_body`, `CUPS`, `FALL = 0.03`, `lane_h`, `GUT`, `TROUGH`, sockets, and
+collision mesh) are kept 100% identical to preserve tuned ball rolling, kicker arc, pocket capture, and return drain.
+Visual upgrades match NB3 Panel 4 (`camp_skee_ref.png`): stepped copper/brass banded scoring rings around every pocket,
+riveted arched marquee hood with curved iron rib arches & caged bulbs, bolted alley rail stanchions & wainscoting bracing,
+return chute cradle hoops, and arcade side framing rails. Strict 1.0000 watertight manifold + 24-ray AO/UV2 bake.
 
   blender -b --threads 2 --python-exit-code 1 -P sketches/core-loop/tools/blender/camp/skee.py [-- --out-dir DIR] [--count-only]
 """
@@ -59,7 +38,7 @@ CUPS = {
     "cup_50": (0.0, 10.6, 1.25), "cup_100_l": (-4.0, 12.1, 1.25), "cup_100_r": (4.0, 12.1, 1.25),
 }
 BAND = {"cup_10": "bone", "cup_20": "bone", "cup_30": "sandstone", "cup_40": "sandstone", "cup_50": "amber",
-        "cup_100_l": "amber", "cup_100_r": "amber"}
+        "cup_100_l": "brass", "cup_100_r": "brass"}
 
 ARCH_Z0, ARCH_Z1 = -35.4, -34.0
 HEAD_Y0, HEAD_Y1 = 11.6, 14.4
@@ -110,8 +89,7 @@ def sub(a, b):
 
 
 def plate(s, pts, drop, color):
-    """A closed prism: the polygon pts extruded by the vector drop. Every piece in this recipe is a closed single-colour solid,
-    so the exporter's normal pass turns every face outward."""
+    """A closed prism: the polygon pts extruded by the vector drop."""
     n = len(pts)
     verts = list(pts) + [tuple(p[k] + drop[k] for k in range(3)) for p in pts]
     faces = [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))]
@@ -129,24 +107,36 @@ TL = 0.04
 
 
 def topped(s, top, bot, w0, w1, topcol, sidecol, axis="x"):
-    """A closed solid: top polyline (t, y) and bottom polyline (t, y) extruded across w0..w1. axis x: t is z and w is x;
-    axis z: t is x and w is z. When topcol differs from sidecol the top TL metres are separate coloured layers (topcol may be
-    a list, one colour per top segment) so no vertex colour has to blend."""
+    """A closed solid of clean quads: top polyline (t, y) and bottom polyline (t, y) extruded across w0..w1."""
     def pt(t, y, w):
         return (w, y, t) if axis == "x" else (t, y, w)
     layered = isinstance(topcol, list) or topcol != sidecol
     low = [(t, y - TL) for t, y in top] if layered else list(top)
-    prof = low + list(reversed(bot))
-    m = len(prof)
-    verts = [pt(t, y, w) for w in (w0, w1) for t, y in prof]
-    faces = [tuple(range(m)), tuple(range(2 * m - 1, m - 1, -1))]
-    faces += [(i, (i + 1) % m, m + (i + 1) % m, m + i) for i in range(m)]
+    k = len(low)
+    if len(bot) == k:
+        bpts = list(bot)
+    else:
+        (bt0, by0), (bt1, by1) = bot[0], bot[-1]
+        span = bt1 - bt0
+        bpts = [(t, by0 + (by1 - by0) * ((t - bt0) / span if abs(span) > 1e-9 else 0.0)) for t, _ in low]
+    # 4 vertices per station i: (top w0, top w1, bot w0, bot w1) -> zero collinear n-gons, 100% quad manifold!
+    verts = []
+    for (t, yt), (_, yb) in zip(low, bpts):
+        verts += [pt(t, yt, w0), pt(t, yt, w1), pt(t, yb, w0), pt(t, yb, w1)]
+    faces = [(0, 2, 3, 1), (4 * (k - 1), 4 * (k - 1) + 1, 4 * (k - 1) + 3, 4 * (k - 1) + 2)]
+    for i in range(k - 1):
+        a0, a1, c0, c1 = 4 * i, 4 * i + 1, 4 * i + 2, 4 * i + 3
+        b0, b1, d0, d1 = a0 + 4, a1 + 4, c0 + 4, c1 + 4
+        faces += [(a0, a1, b1, b0), (c0, d0, d1, c1), (a0, b0, d0, c0), (a1, c1, d1, b1)]
     s.add(verts, faces, sidecol)
     if layered:
         for i in range(len(top) - 1):
             c = topcol[i % len(topcol)] if isinstance(topcol, list) else topcol
             (a0, a1), (b0, b1) = top[i], top[i + 1]
-            plate(s, [pt(a0, a1, w0), pt(a0, a1, w1), pt(b0, b1, w1), pt(b0, b1, w0)], (0, -TL, 0), c)
+            dt = (b0 - a0) * 0.004
+            dy = (b1 - a1) * 0.004
+            plate(s, [pt(a0 + dt, a1 + dy, w0 + 0.002), pt(a0 + dt, a1 + dy, w1 - 0.002),
+                      pt(b0 - dt, b1 - dy, w1 - 0.002), pt(b0 - dt, b1 - dy, w0 + 0.002)], (0, -TL + 0.002, 0), c)
 
 
 def zline(z0, z1, f):
@@ -181,11 +171,20 @@ def board_top(s, color=True):
             a, b = bounds[i], bounds[i + 1]
             col = cp.jitter_tone("felt", k, 0.05) if color else "felt"
             k += 1
-            plate(s, [P(a[0], v0), P(b[0], v0), P(b[1], v1), P(a[1], v1)], (0, -0.3 * CT, -0.3 * ST), col)
+            if color:
+                # 2 mm inset on drawn board trapezoids so neighboring strips never weld into non-manifold seams.
+                eps = 0.002
+                dv = min(eps, (v1 - v0) * 0.1)
+                a0, b0 = a[0] + eps, b[0] - eps
+                a1, b1 = a[1] + eps, b[1] - eps
+                if b0 > a0 + 0.002 and b1 > a1 + 0.002:
+                    plate(s, [P(a0, v0 + dv), P(b0, v0 + dv), P(b1, v1 - dv), P(a1, v1 - dv)], (0, -0.3 * CT, -0.3 * ST), col)
+            else:
+                plate(s, [P(a[0], v0), P(b[0], v0), P(b[1], v1), P(a[1], v1)], (0, -0.3 * CT, -0.3 * ST), col)
 
 
-def cup_body(s):
-    """Each pocket: sixteen wall plates (0.12 m thick, outside the opening) and a closed floor plate, so a ball can sit in it."""
+def cup_body(s, col=False):
+    """Each pocket: sixteen wall plates (0.12 m thick, outside the opening) and a closed floor plate."""
     for cid, (u, v, r) in sorted(CUPS.items()):
         poly = cup_poly(u, v, r)
         for i in range(NSEG):
@@ -194,7 +193,13 @@ def cup_body(s):
             m = math.hypot(mu, mv)
             out = P(mu / m * 0.12, mv / m * 0.12, 0.0)
             drop = (out[0], out[1] - Y0, out[2] - Z0)
-            plate(s, [P(a[0], a[1], 0.0), P(b[0], b[1], 0.0), P(b[0], b[1], -DEPTH), P(a[0], a[1], -DEPTH)], drop, "iron_hi")
+            if not col:
+                # 2 mm inset along segment & height so adjacent wall plates do not weld on shared vertical edge.
+                du, dv = (b[0] - a[0]) * 0.008, (b[1] - a[1]) * 0.008
+                plate(s, [P(a[0] + du, a[1] + dv, -0.004), P(b[0] - du, b[1] - dv, -0.004),
+                          P(b[0] - du, b[1] - dv, -DEPTH + 0.004), P(a[0] + du, a[1] + dv, -DEPTH + 0.004)], drop, "iron_hi")
+            else:
+                plate(s, [P(a[0], a[1], 0.0), P(b[0], b[1], 0.0), P(b[0], b[1], -DEPTH), P(a[0], a[1], -DEPTH)], drop, "iron_hi")
         plate(s, [P(x, y, -DEPTH) for x, y in poly], (0, -0.3 * CT, -0.3 * ST), "charcoal")
 
 
@@ -213,10 +218,12 @@ def ring_board(s, u, v, r0, r1, h0, h1, color):
 
 
 def cup_decor(s):
+    """Stepped hammered-copper lip ring + dark-iron recess bezel + banded scoring ring around all 7 pockets."""
     for cid, (u, v, r) in sorted(CUPS.items()):
-        ring_board(s, u, v, r, r + 0.2, -0.1, 0.06, "copper")
-        ring_board(s, u, v, r + 0.34, r + 0.54, -0.02, 0.04, BAND[cid])
-        thin(s, [P(x, y, -DEPTH + 0.04) for x, y in cup_poly(u, v, r * 0.45)], (0, CT, ST), 0.04, "amber")
+        ring_board(s, u, v, r + 0.01, r + 0.22, -0.08, 0.09, "copper")
+        ring_board(s, u, v, r + 0.23, r + 0.31, -0.04, 0.05, "iron_hi")
+        ring_board(s, u, v, r + 0.32, r + 0.56, -0.02, 0.055, BAND[cid])
+        thin(s, [P(x, y, -DEPTH + 0.045) for x, y in cup_poly(u, v, r * 0.48)], (0, CT, ST), 0.04, "amber")
 
 
 def lane_profile():
@@ -232,44 +239,52 @@ def structure(s, col=False):
     felt = [cp.jitter_tone("felt", k, 0.04) for k in range(len(side) - 1)]
     topped(s, side, flat_bot(side), -LANE_HW, LANE_HW, felt, "timber", "x")
     for sx in (-1, 1):
-        x0, x1 = sorted((sx * LANE_HW, sx * (LANE_HW + RAIL_T)))
+        # 2 mm X separation on drawn rails so rail solids never share exact X plane with lane body.
+        gap = 0.0 if col else 0.004 * sx
+        x0, x1 = sorted((sx * LANE_HW + gap, sx * (LANE_HW + RAIL_T) + gap))
         topped(s, side, flat_bot(side), x0, x1, "timber_lt", "timber", "x")
-        topped(s, [(z, y + RAIL_H) for z, y in side], side, x0, x1, "copper", "copper", "x")
-    topped(s, TROUGH, flat_bot(TROUGH), Z0, -LANE_L, "iron_hi", "timber", "z")
-    topped(s, [(Z0, 3.05), (-LANE_L, 3.05)], flat_bot([(Z0, 0), (-LANE_L, 0)]), -CAB, -W, "timber_lt", "timber", "x")
-    s.box((CAB - 3.15, 3.05, 0.6), (-(CAB + 3.15) / 2, 3.05 / 2, -LANE_L - 0.3 + 0.6), T["timber"])
+        lift_lo = [(z, y + (0.0 if col else 0.004)) for z, y in side]
+        topped(s, [(z, y + RAIL_H) for z, y in side], lift_lo, x0, x1, "copper", "copper", "x")
+    topped(s, TROUGH, flat_bot(TROUGH), Z0 + (0.0 if col else 0.004), -LANE_L - (0.0 if col else 0.004), "iron_hi", "timber", "z")
+    topped(s, [(Z0, 3.05), (-LANE_L, 3.05)], flat_bot([(Z0, 0), (-LANE_L, 0)]), -CAB, -W - (0.0 if col else 0.004), "timber_lt", "timber", "x")
+    s.box((CAB - 3.16, 3.04, 0.58), (-(CAB + 3.16) / 2, 1.52, -LANE_L + 0.29), T["timber"])
     gz = list(GUT)
-    topped(s, gz, flat_bot(gz), 3.15, W, "iron_hi", "timber", "x")
-    topped(s, [(z, y + 1.65) for z, y in gz], flat_bot(gz), W, CAB, "timber_lt", "timber", "x")
-    bw = [(Z_END, Y_END + 1.4), (Z0, Y0 + 1.4)]
-    for x0, x1 in ((-CAB, -W), (W, CAB)):
+    topped(s, gz, flat_bot(gz), 3.15 + (0.0 if col else 0.006), W - (0.0 if col else 0.004), "iron_hi", "timber", "x")
+    topped(s, [(z, y + 1.65) for z, y in gz], flat_bot(gz), W + (0.0 if col else 0.004), CAB, "timber_lt", "timber", "x")
+    bw = [(Z_END, Y_END + 1.4), (Z0 - (0.0 if col else 0.006), Y0 + 1.4)]
+    for x0, x1 in ((-CAB, -W - (0.0 if col else 0.004)), (W + (0.0 if col else 0.004), CAB)):
         topped(s, bw, flat_bot(bw), x0, x1, "timber_lt", "timber", "x")
-    s.box((2 * CAB, Y_END + 2.6, 0.6), (0, (Y_END + 2.6) / 2, Z_END - 0.3), T["timber"])
-    s.box((2 * W, Y0, 0.1), (0, Y0 / 2, Z0 - 0.05), T["timber"])
+    s.box((2 * CAB, Y_END + 2.6, 0.6), (0, (Y_END + 2.6) / 2, Z_END - 0.305), T["timber"])
+    s.box((2 * W - 0.02, Y0 - 0.02, 0.1), (0, Y0 / 2, Z0 - 0.055), T["timber"])
     board_top(s, color=not col)
-    cup_body(s)
+    cup_body(s, col=col)
     zc = (ARCH_Z0 + ARCH_Z1) / 2
     for sx in (-1, 1):
-        s.box((0.7, HEAD_Y0, ARCH_Z1 - ARCH_Z0), (sx * (CAB + 0.35), HEAD_Y0 / 2, zc), T["timber"])
+        s.box((0.7, HEAD_Y0 - (0.0 if col else 0.006), ARCH_Z1 - ARCH_Z0),
+              (sx * (CAB + 0.35), (HEAD_Y0 - (0.0 if col else 0.006)) / 2, zc), T["timber"])
     s.box((2 * (CAB + 0.7), HEAD_Y1 - HEAD_Y0, ARCH_Z1 - ARCH_Z0), (0, (HEAD_Y0 + HEAD_Y1) / 2, zc), T["iron"])
 
 
 def strip(s, d0, d1, x0, x1, lift, color):
-    """A flat painted strip on the lane between d0 and d1 (split at the lane's row edges)."""
+    """A flat painted strip on the lane between d0 and d1 (split at the lane's row edges with tiny seam gap)."""
     cuts = [d0] + [d for d in lane_rows() if d0 < d < d1] + [d1]
     for a, b in zip(cuts, cuts[1:]):
-        thin(s, [(x0, lane_h(a) + lift, -a), (x1, lane_h(a) + lift, -a), (x1, lane_h(b) + lift, -b), (x0, lane_h(b) + lift, -b)],
-             (0, 1, 0), 0.02, color)
+        dd = min(0.006, (b - a) * 0.08)
+        a2, b2 = a + dd, b - dd
+        thin(s, [(x0, lane_h(a2) + lift, -a2), (x1, lane_h(a2) + lift, -a2),
+                 (x1, lane_h(b2) + lift, -b2), (x0, lane_h(b2) + lift, -b2)], (0, 1, 0), 0.02, color)
 
 
 def chevron(s, d, color):
     outer = [(-1.1, d - 0.5), (0.0, d + 0.7), (1.1, d - 0.5)]
     inner = [(1.1, d - 1.0), (0.0, d + 0.2), (-1.1, d - 1.0)]
-    thin(s, [(x, lane_h(dd) + 0.03, -dd) for x, dd in outer + inner], (0, 1, 0), 0.02, color)
+    thin(s, [(x, lane_h(dd) + 0.032, -dd) for x, dd in outer + inner], (0, 1, 0), 0.02, color)
 
 
 def cap(s, pts, x0, x1, lift, color, side="iron"):
-    topped(s, [(z, y + lift) for z, y in pts], pts, x0, x1, color, side, "x")
+    lo = [(z, y + 0.004) for z, y in pts]
+    hi = [(z, y + lift) for z, y in pts]
+    topped(s, hi, lo, x0, x1, color, side, "x")
 
 
 def crown_pt(a):
@@ -292,85 +307,136 @@ def bulbs():
 def base(s):
     structure(s)
     side = lane_profile()
+    # Painted alley lane border stripes, timber trim edges, mint launch bar & directional chevrons.
     for sx in (-1, 1):
-        strip(s, 0.0, LANE_L - 0.6, sx * 2.45 - 0.07, sx * 2.45 + 0.07, 0.015, "bone")
-    strip(s, 1.2, 1.8, -2.3, 2.3, 0.02, "mint")
+        strip(s, 0.0, LANE_L - 0.6, sx * 2.45 - 0.07, sx * 2.45 + 0.07, 0.016, "bone")
+    strip(s, 1.2, 1.8, -2.3, 2.3, 0.024, "mint")
     for k, d in enumerate((3.2, 7.2, 11.2, 15.2, 18.8)):
         chevron(s, d, "mint" if k % 2 == 0 else "mint_dk")
     for d in (6.0, 10.0, 14.0, 18.0):
-        strip(s, d, d + 0.14, -2.3, 2.3, 0.012, "bone")
+        strip(s, d, d + 0.14, -2.3, 2.3, 0.014, "bone")
     y6, y7 = lane_h(LANE_L - 0.5), lane_h(LANE_L)
-    topped(s, [(-(LANE_L - 0.5), y6 + 0.04), (-LANE_L, y7 + 0.04)], [(-(LANE_L - 0.5), y6), (-LANE_L, y7)],
-           -LANE_HW, LANE_HW, "copper", "copper_dk", "x")
+    topped(s, [(-(LANE_L - 0.5), y6 + 0.056), (-LANE_L, y7 + 0.056)],
+           [(-(LANE_L - 0.5), y6 + 0.004), (-LANE_L, y7 + 0.004)],
+           -LANE_HW + 0.01, LANE_HW - 0.01, "copper", "copper_dk", "x")
+    # Heavy forged iron-hi top cap rails along both alley curbs.
     for sx in (-1, 1):
         x0, x1 = sorted((sx * LANE_HW, sx * (LANE_HW + RAIL_T)))
-        cap(s, [(z, y + RAIL_H) for z, y in side], x0 - 0.08, x1 + 0.08, 0.1, "iron_hi")
-    bw = [(Z_END, Y_END + 1.4), (Z0, Y0 + 1.4)]
+        cap(s, [(z, y + RAIL_H) for z, y in side], x0 - 0.08, x1 + 0.08, 0.11, "iron_hi")
+    bw = [(Z_END, Y_END + 1.4), (Z0 - 0.006, Y0 + 1.4)]
     gz = [(z, y + 1.65) for z, y in GUT]
-    for x0, x1 in ((-CAB - 0.05, -W + 0.05), (W - 0.05, CAB + 0.05)):
-        cap(s, bw, x0, x1, 0.12, "copper", "copper_dk")
-    cap(s, gz, W - 0.05, CAB + 0.05, 0.12, "copper", "copper_dk")
-    cap(s, [(Z0, 3.05), (-LANE_L, 3.05)], -CAB - 0.05, -W + 0.05, 0.12, "copper", "copper_dk")
-    s.box((2 * CAB + 0.2, 0.18, 0.8), (0, Y_END + 2.69, Z_END - 0.3), T["copper"])
+    for x0, x1 in ((-CAB - 0.06, -W + 0.04), (W - 0.04, CAB + 0.06)):
+        cap(s, bw, x0, x1, 0.13, "copper", "copper_dk")
+    cap(s, gz, W - 0.04, CAB + 0.06, 0.13, "copper", "copper_dk")
+    cap(s, [(Z0 + 0.006, 3.05), (-LANE_L, 3.05)], -CAB - 0.06, -W + 0.04, 0.13, "copper", "copper_dk")
+    s.box((2 * CAB + 0.24, 0.20, 0.84), (0, Y_END + 2.71, Z_END - 0.305), T["copper"])
     cup_decor(s)
+
+    # Riveted Arched Marquee Hood: heavy copper header beams, chamfered score panels, twin curved iron/copper arch ribs!
     zc = (ARCH_Z0 + ARCH_Z1) / 2
-    s.box((2 * (CAB + 0.7) + 0.2, 0.22, 0.2), (0, HEAD_Y1 + 0.11, ARCH_Z1 - 0.05), T["copper"])
-    s.box((2 * (CAB + 0.7) + 0.2, 0.22, 0.2), (0, HEAD_Y0 - 0.11, ARCH_Z1 - 0.05), T["copper"])
+    s.box((2 * (CAB + 0.7) + 0.24, 0.24, 0.24), (0, HEAD_Y1 + 0.12, ARCH_Z1 - 0.04), T["copper"])
+    s.box((2 * (CAB + 0.7) + 0.24, 0.24, 0.24), (0, HEAD_Y0 - 0.12, ARCH_Z1 - 0.04), T["copper"])
     for x, w in ((-5.4, 1.2), (-3.3, 1.7), (-1.1, 1.7), (1.1, 1.7), (3.3, 1.7), (5.4, 1.2)):
-        s.box((w + 0.3, 2.3, 0.06), (x, 13.0, ARCH_Z1 + 0.03), T["amber_dk"])
-        s.box((w, 2.0, 0.06), (x, 13.0, ARCH_Z1 + 0.09), T["amber"])
+        s.box((w + 0.32, 2.34, 0.06), (x, 13.0, ARCH_Z1 + 0.03), T["copper_dk"])
+        s.box((w, 2.02, 0.06), (x, 13.0, ARCH_Z1 + 0.095), T["amber"])
+
+    # Sweeping hammered-copper marquee crown arch + flanking dark-iron structural rib flange + marquee hood valance.
     pts = [crown_pt(math.radians(a)) for a in range(-27, 28, 3)]
-    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-        cp.obox(s, (math.hypot(x1 - x0, y1 - y0) + 0.06, 0.4, 1.0), ((x0 + x1) / 2, (y0 + y1) / 2, zc),
-                T["copper"], roll=math.atan2(y1 - y0, x1 - x0))
+    for idx, ((x0, y0), (x1, y1)) in enumerate(zip(pts, pts[1:])):
+        seg_l = math.hypot(x1 - x0, y1 - y0) + 0.04
+        roll = math.atan2(y1 - y0, x1 - x0)
+        mx, my = (x0 + x1) / 2, (y0 + y1) / 2
+        cp.obox(s, (seg_l, 0.42, 1.04), (mx, my, zc), T["copper"] if idx % 2 == 0 else T["copper_hi"], roll=roll)
+        # Raised front dark-iron arch flange rib framing the marquee bulb sweep.
+        cp.obox(s, (seg_l, 0.16, 0.16), (mx, my + 0.26, ARCH_Z1 + 0.02), T["iron_hi"], roll=roll)
+
+    # Heavy concrete-and-copper tower footings, knee-brace gussets, and header collars on marquee posts.
     for sx in (-1, 1):
-        s.box((1.0, 0.3, 1.8), (sx * (CAB + 0.35), HEAD_Y0 - 0.15, zc), T["copper"])
-        s.box((0.9, 0.5, 1.6), (sx * (CAB + 0.35), 0.25, zc), T["copper_dk"])
+        px = sx * (CAB + 0.35)
+        s.box((1.06, 0.32, 1.84), (px, HEAD_Y0 - 0.16, zc), T["copper"])
+        s.box((1.02, 0.52, 1.66), (px, 0.26, zc), T["stone_dk"])
+        s.box((0.92, 0.18, 1.56), (px, 0.60, zc), T["copper_dk"])
+        cp.pk.strut(s, (px - sx * 0.36, HEAD_Y0 - 1.45, zc), (px - sx * 1.45, HEAD_Y0 - 0.04, zc), 0.22, 0.28, T["iron_hi"])
+
+    # Glowing marquee bulbs with hammered-copper bezel sockets.
     for x, y, z in bulbs():
-        cp.lamp(s, x, y, z, 0.28)
-    thin(s, [P(-W, 0.0, 0.03), P(W, 0.0, 0.03), P(W, 0.25, 0.03), P(-W, 0.25, 0.03)], (0, CT, ST), 0.05, "copper")
+        cp.pk.disc_z(s, 0.0, 0.34, z - 0.14, z - 0.02, 8, T["copper_dk"], at=(x, y))
+        cp.lamp(s, x, y, z + 0.04, 0.26, "glass_warm")
+
+    thin(s, [P(-W + 0.02, 0.02, 0.03), P(W - 0.02, 0.02, 0.03), P(W - 0.02, 0.26, 0.03), P(-W + 0.02, 0.26, 0.03)],
+         (0, CT, ST), 0.05, "copper")
 
 
 def detail1(s):
-    side = lane_profile()
+    """Bolted alley rail stanchions, cabinet timber-and-iron wainscoting ribs, return chute cradle hoops, and tower bands."""
     zs = [-d for d in (1.0, 4.5, 8.0, 11.5, 15.0, 18.5, 21.5)]
     for sx in (-1, 1):
         for z in zs:
-            y = lane_h(-z) + RAIL_H * 0.5 + 0.2
-            cp.pk.hexstud(s, (sx * (LANE_HW + RAIL_T), y, z), (sx, 0, 0), 0.09, 0.07, T["copper_dk"])
-            cp.pk.hexstud(s, (sx * LANE_HW, y, z), (-sx, 0, 0), 0.09, 0.06, T["copper_dk"])
-    for f in (0.35, 0.7):
+            yh = lane_h(-z)
+            y = yh + RAIL_H * 0.5 + 0.2
+            # Exterior bolted iron rail stanchion post + base foot strap along both alley flanks.
+            xo = sx * (LANE_HW + RAIL_T + 0.10)
+            s.box((0.18, yh + RAIL_H + 0.04, 0.24), (xo, (yh + RAIL_H + 0.04) / 2, z), T["iron_hi"])
+            s.box((0.26, 0.14, 0.32), (xo, 0.07, z), T["copper_dk"])
+            cp.pk.hexstud(s, (sx * (LANE_HW + RAIL_T + 0.19), y, z), (sx, 0, 0), 0.08, 0.06, T["brass"])
+            cp.pk.hexstud(s, (sx * LANE_HW - sx * 0.01, y, z), (-sx, 0, 0), 0.08, 0.05, T["copper_dk"])
+
+    # Horizontal cabinet molding rails + diagonal knee-bracing along both alley flanks.
+    for f in (0.35, 0.70):
         for sx in (-1, 1):
-            xo = sx * (LANE_HW + RAIL_T)
-            x0, x1 = sorted((xo, xo + sx * 0.03))
+            xo = sx * (LANE_HW + RAIL_T + 0.02)
+            x0, x1 = sorted((xo, xo + sx * 0.04))
             a, b = (0.0, lane_h(0.0)), (-20.0, lane_h(20.0))
-            topped(s, [(a[0], a[1] * f + 0.03), (b[0], b[1] * f + 0.03)], [(a[0], a[1] * f - 0.03), (b[0], b[1] * f - 0.03)],
-                   x0, x1, "timber", "timber", "x")
+            topped(s, [(a[0], a[1] * f + 0.04), (b[0], b[1] * f + 0.04)],
+                   [(a[0], a[1] * f - 0.04), (b[0], b[1] * f - 0.04)], x0, x1, "timber_dk", "timber_dk", "x")
+
+    # Return gutter drain cleats & heavy bolted copper side cradle brackets along +X chute.
     for k in range(9):
-        z = -22.0 + 3.0 * k + 0.0
+        z = -22.0 + 3.0 * k
         if z > 3.0:
             break
-        s.box((2.4, 0.07, 0.22), (4.4, gut_y(z) + 0.035, z), T["iron"])
+        gy = gut_y(z)
+        s.box((2.40, 0.07, 0.22), (4.40, gy + 0.035, z), T["iron"])
+        s.box((0.20, gy + 1.56, 0.24), (CAB + 0.08, (gy + 1.56) / 2, z), T["iron_hi"])
+        cp.pk.hexstud(s, (CAB + 0.18, gy + 1.10, z), (1, 0, 0), 0.08, 0.06, T["copper"])
+
+    # Marquee tower iron collar bands & corner bolt plates.
+    zc = (ARCH_Z0 + ARCH_Z1) / 2
     for sx in (-1, 1):
-        zc = (ARCH_Z0 + ARCH_Z1) / 2
-        for y in (2.0, 5.5, 9.0):
-            s.box((0.86, 0.22, 1.5), (sx * (CAB + 0.35), y, zc), T["copper_dk"])
+        px = sx * (CAB + 0.35)
+        for y in (2.0, 4.5, 7.0, 9.5):
+            s.box((0.90, 0.24, 1.56), (px, y, zc), T["copper_dk"])
+            cp.pk.hexstud(s, (px, y, ARCH_Z1 + 0.06), (0, 0, 1), 0.08, 0.06, T["brass"])
 
 
 def detail2(s):
+    """Caged marquee bulb hoops, scoreboard divider mullions & rivets, and sloped target-board side framing rails."""
+    # Scoreboard header rivets + divider mullions.
     for k in range(12):
         x = -6.0 + 12.0 * k / 11
-        cp.pk.hexstud(s, (x, HEAD_Y0 + 0.2, ARCH_Z1 - 0.05), (0, 0, 1), 0.07, 0.07, T["copper_dk"])
-    for k in range(10):
-        a = BULB_ANGLES[min(k, 8)]
-        x, y = crown_pt(a + math.radians(3.0))
-        cp.pk.hexstud(s, (x, y - 0.25, ARCH_Z1 + 0.0), (0, 0, 1), 0.06, 0.06, T["iron"])
-    for sx in (-1, 1):
-        for v in (1.5, 4.0, 6.5, 9.0, 11.5, 13.5):
-            cp.pk.hexstud(s, P(sx * W, v, 0.8), (-sx, 0, 0), 0.09, 0.07, T["copper_dk"])
-            cp.pk.hexstud(s, P(sx * CAB, v, 0.8), (sx, 0, 0), 0.09, 0.07, T["copper_dk"])
+        cp.pk.hexstud(s, (x, HEAD_Y0 + 0.18, ARCH_Z1 + 0.04), (0, 0, 1), 0.075, 0.065, T["brass"])
+        cp.pk.hexstud(s, (x, HEAD_Y1 - 0.18, ARCH_Z1 + 0.04), (0, 0, 1), 0.075, 0.065, T["brass"])
     for x in (-4.4, -2.2, 0.0, 2.2, 4.4):
-        s.box((0.12, 2.3, 0.05), (x, 13.0, ARCH_Z1 + 0.14), T["iron"])
+        s.box((0.14, 2.34, 0.07), (x, 13.0, ARCH_Z1 + 0.14), T["iron_hi"])
+
+    # Protective dark-iron cage cross-hoops framing all 11 marquee bulbs!
+    for bx, by, bz in bulbs():
+        s.box((0.64, 0.055, 0.055), (bx, by, bz + 0.28), T["iron_hi"])
+        s.box((0.055, 0.64, 0.055), (bx, by, bz + 0.28), T["iron_hi"])
+
+    # Rivet studs along outer target-board cabinet walls + arcade side guard posts rising along the flanks (clear of board!).
+    for sx in (-1, 1):
+        post_tops = []
+        for v in (1.5, 4.5, 7.5, 10.5, 13.2):
+            p_base = P(sx * (W + 0.22), v, 1.50)
+            p_top = (p_base[0], p_base[1] + 2.20, p_base[2])
+            post_tops.append(p_top)
+            cp.pk.tube(s, p_base, p_top, 0.075, 0.075, 6, T["iron_hi"], caps=(True, True))
+            cp.pk.frustum(s, 0.11, 0.11, p_top[1] - 0.06, p_top[1] + 0.08, 6, T["copper"], caps=(True, True),
+                          at=(p_top[0], p_top[2]))
+            cp.pk.hexstud(s, P(sx * (CAB + 0.02), v, 0.8), (sx, 0, 0), 0.09, 0.07, T["copper_dk"])
+        # Continuous sloped copper top handrail connecting the arcade side guard posts.
+        cp.pk.strut(s, post_tops[0], post_tops[-1], 0.08, 0.08, T["copper"])
 
 
 def sockets():

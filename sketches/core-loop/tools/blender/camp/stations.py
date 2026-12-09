@@ -1,25 +1,18 @@
 """Headless recipe for camp_trophy_wall.glb and camp_settings_console.glb: the Achievements and Settings stations
-(camp kit, _camp.py header).
+(camp kit, _camp.py header, PR-10 NB3 overhaul).
 
-camp_trophy_wall: the Achievements station. A 12 m wide, 6 m tall copper-framed trophy board (y 1.0 to 6.0) between two
-iron legs on concrete footings, a petrol-dark header band under a short canvas awning, a cog-and-laurel wreath crest on
-top (no text) and two goosenecked lamps over the board. The face holds one dim bone plaque tile per achievement row:
-src/core/achievements.gd ROWS has 61 rows (counted from the table, one `"id": {` line each), laid out 11 columns by 6
-rows left-to-right, top-to-bottom, with 6 plaques in the last row. Two shelf ledges hold trophies: one across the board
-between the third and fourth plaque rows (cups, a ball, a harpoon tip) and one in the empty right end of the last row.
-Plaques are dim on purpose; the runtime lights earned ones. Origin on the ground at the footprint centre, +Z faces the
-plaza. Class gate (2700 tris). Collision: both legs and the board slab (three boxes; the footings are drawn only).
-Sockets: plaque_00..plaque_60 (centre of each plaque face, in table order), board (face centre), interact (front centre,
-ball height), light_0 and light_1 (the two lamp bulbs).
+camp_trophy_wall: the Achievements station. A 12 m wide, 6 m tall riveted copper-framed trophy board (y 1.0 to 6.0)
+between heavy bolted I-beam iron legs on stepped chamfered sandstone/concrete footings, a petrol-dark header band under
+a ribbed canvas awning, a sculpted cog-and-laurel crest on top (no text) and two caged gooseneck workshop lamps.
+Holds 61 dim plaque tiles (11x6, 6 on last row) + two bracketed timber shelves displaying sculpted chalices, banded
+salvage balls, and barbed harpoons. Origin on ground at footprint centre, +Z faces plaza. Class gate.
+Sockets: plaque_00..plaque_60, board, interact, light_0, light_1.
 
-camp_settings_console: the Settings station, a field radio switchboard. A dark iron and petrol cabinet (4 m wide, a ball
-high) with a sloped dial deck, a bank of dials, one big chunky mint knob (the thing you turn), a front of slider slots,
-toggle rows and a patch bay with a few cables, a speaker grille, a telegraph key on a side shelf, a tall antenna mast
-with a small dish and a tip lamp, and a crate stool in front. Origin on the ground at the cabinet centre, +Z faces the
-plaza; the mast stands at the back left. Class detail. Collision: the cabinet box (feet to deck).
-Sockets: interact (in front, ball height) and light_0 (the antenna tip bulb, which the runtime blinks).
-
-Both are ball-scaled, so the cabinet and the board are bigger than a person-scaled prop would be.
+camp_settings_console: the Settings station, a chunky dieselpunk field radio switchboard. Riveted iron & petrol cabinet
+(4 m wide) with sloped analog dial deck, one large knurled mint tuning wheel (the player verb), front slider faders,
+toggle bank, copper-plated patch bay with braided cables, louvered speaker grille, side telegraph keyer shelf, guyed
+lattice-collared antenna mast with parabolic dish and caged tip beacon, and riveted workshop stool.
+Origin on ground at cabinet centre, +Z faces plaza. Class detail. Sockets: interact, light_0.
 
   blender -b --threads 2 --python-exit-code 1 -P sketches/core-loop/tools/blender/camp/stations.py [-- --out-dir DIR] [--count-only]
 """
@@ -46,8 +39,7 @@ def lh(s, x0, x1, y0, y1, z0, z1, color):
 
 
 def lathe(s, prof, n, color, at=(0.0, 0.0)):
-    """A closed welded solid of revolution about +Y: prof is a list of (radius, y) from the bottom up; a radius of 0 is a point
-    on the axis (the first and last entries are normally 0 to close the ends)."""
+    """A closed welded solid of revolution about +Y: prof is a list of (radius, y); radius 0 closes ends."""
     verts, rings = [], []
     for r, y in prof:
         if r <= 0.0:
@@ -66,102 +58,139 @@ def lathe(s, prof, n, color, at=(0.0, 0.0)):
     s.add(verts, faces, color)
 
 
-def cup(s, x, y, z, k, color="copper", k2=1.0):
-    lh(s, x - 0.14, x + 0.14, y, y + 0.05, z - 0.1, z + 0.1, "iron_hi")
-    pk.tube(s, (x, y + 0.05, z), (x, y + 0.2 * k2, z), 0.035, 0.035, 4, T["copper_dk"])
-    pk.frustum(s, 0.06, 0.15, y + 0.2 * k2, y + 0.46 * k2, 8, T[color], caps=(True, True), at=(x, z))
-    lh(s, x - 0.17, x + 0.17, y + 0.34 * k2, y + 0.39 * k2, z - 0.025, z + 0.025, T["copper_dk"])
+def cup(s, x, y, z, color="copper", k2=1.0):
+    cp.chamfer_box(s, (0.30, 0.065, 0.24), (x, y + 0.032, z), T["iron_hi"], bevel=0.015)
+    lathe(s, [(0.0, y + 0.06), (0.09, y + 0.06), (0.04, y + 0.14 * k2), (0.045, y + 0.22 * k2),
+              (0.15, y + 0.34 * k2), (0.17, y + 0.48 * k2), (0.12, y + 0.48 * k2), (0.0, y + 0.46 * k2)],
+          8, T[color], at=(x, z))
+    for sx in (-1, 1):
+        lh(s, x + sx * 0.15 - 0.025, x + sx * 0.15 + 0.025, y + 0.30 * k2, y + 0.44 * k2, z - 0.025, z + 0.025, "brass")
 
 
 def ball(s, x, y, z):
-    lh(s, x - 0.14, x + 0.14, y, y + 0.05, z - 0.12, z + 0.12, "iron_hi")
-    lathe(s, [(0.0, y + 0.05), (0.09, y + 0.05), (0.17, y + 0.14), (0.17, y + 0.27), (0.09, y + 0.36), (0.0, y + 0.36)], 5,
-          T["concrete_lt"], at=(x, z))
-    pk.frustum(s, 0.175, 0.175, y + 0.19, y + 0.22, 5, T["copper"], at=(x, z))
+    cp.chamfer_box(s, (0.30, 0.065, 0.26), (x, y + 0.032, z), T["iron_hi"], bevel=0.015)
+    lathe(s, [(0.0, y + 0.06), (0.10, y + 0.06), (0.18, y + 0.16), (0.18, y + 0.28), (0.10, y + 0.38), (0.0, y + 0.38)],
+          8, T["concrete_lt"], at=(x, z))
+    pk.frustum(s, 0.19, 0.19, y + 0.20, y + 0.24, 8, T["copper"], caps=(True, True), at=(x, z))
 
 
 def harpoon(s, x, y, z):
-    lh(s, x - 0.14, x + 0.14, y, y + 0.05, z - 0.1, z + 0.1, "iron_hi")
-    pk.tube(s, (x, y + 0.05, z), (x, y + 0.3, z), 0.03, 0.03, 4, T["timber_lt"])
-    lathe(s, [(0.0, y + 0.3), (0.1, y + 0.3), (0.0, y + 0.52)], 4, T["iron_hi"], at=(x, z))
+    cp.chamfer_box(s, (0.30, 0.065, 0.24), (x, y + 0.032, z), T["iron_hi"], bevel=0.015)
+    pk.tube(s, (x, y + 0.06, z), (x, y + 0.32, z), 0.032, 0.032, 6, T["timber_lt"], caps=(True, True))
+    pk.frustum(s, 0.055, 0.055, y + 0.27, y + 0.33, 6, T["copper"], caps=(True, True), at=(x, z))
+    lathe(s, [(0.0, y + 0.32), (0.11, y + 0.32), (0.0, y + 0.56)], 6, T["iron_hi"], at=(x, z))
     for sx in (-1, 1):
-        cp.obox(s, (0.035, 0.14, 0.035), (x + sx * 0.08, y + 0.26, z), T["copper"], roll=sx * 0.5)
+        cp.obox(s, (0.038, 0.15, 0.038), (x + sx * 0.085, y + 0.27, z), T["copper"], roll=sx * 0.5)
 
 
 def laurel(s, cx, cy, z):
-    """A cog medallion ringed by a half wreath of leaves; faces +Z."""
-    pk.disc_z(s, 0.0, 0.3, z, z + 0.12, 12, T["copper_dk"], at=(cx, cy))
-    pk.disc_z(s, 0.0, 0.18, z + 0.12, z + 0.16, 8, T["iron"], at=(cx, cy))
-    for i in range(8):
-        a = math.tau * i / 8
-        cp.obox(s, (0.12, 0.13, 0.12), (cx + 0.38 * math.sin(a), cy + 0.38 * math.cos(a), z + 0.06), T["copper"], roll=-a)
+    """A sculpted 10-tooth copper cog medallion ringed by a layered bronze & sage laurel wreath; faces +Z."""
+    pk.disc_z(s, 0.0, 0.38, z, z + 0.14, 12, T["copper"], at=(cx, cy))
+    pk.disc_z(s, 0.0, 0.24, z + 0.13, z + 0.18, 10, T["petrol_dk"], at=(cx, cy))
+    pk.disc_z(s, 0.0, 0.11, z + 0.17, z + 0.22, 8, T["brass"], at=(cx, cy))
+    for i in range(10):
+        a = math.tau * i / 10
+        cp.obox(s, (0.11, 0.14, 0.11), (cx + 0.44 * math.sin(a), cy + 0.44 * math.cos(a), z + 0.07), T["copper_hi"], roll=-a)
     for sx in (-1, 1):
-        for i in range(4):
-            a = math.radians(200 + i * 30) * sx
-            r = 0.75
-            cp.obox(s, (0.12, 0.3, 0.05), (cx + r * math.sin(a), cy + r * math.cos(a), z + 0.04),
-                    T["felt"] if i % 2 else T["copper_dk"], roll=-a - sx * 0.5)
+        for i in range(5):
+            a = math.radians(196 + i * 27) * sx
+            r = 0.78
+            cp.obox(s, (0.14, 0.30, 0.055), (cx + r * math.sin(a), cy + r * math.cos(a), z + 0.05),
+                    T["felt_lt"] if i % 2 else T["copper"], roll=-a - sx * 0.52)
+    cp.obox(s, (0.34, 0.16, 0.07), (cx, cy - 0.76, z + 0.07), T["brass"])
 
 
 def gooseneck(s, x):
-    pts = [(x, 6.0, 0.0), (x, 6.95, 0.0), (x, 7.2, 0.45), (x, 7.05, 1.45)]
-    for a, b in zip(pts, pts[1:]):
-        pk.tube(s, a, b, 0.045, 0.045, 4, T["iron_hi"])
-    lh(s, x - 0.18, x + 0.18, 5.98, 6.04, -0.18, 0.18, "iron_hi")
-    pk.frustum(s, 0.1, 0.3, 6.78, 7.05, 8, T["copper"], at=(x, 1.5))
-    cp.lamp(s, x, 6.76, 1.5, 0.13)
+    cp.pipe_run(s, [(x, 6.00, 0.0), (x, 6.96, 0.0), (x, 7.22, 0.52), (x, 7.12, 1.50), (x, 6.96, 1.50)],
+                r=0.048, segs=6, color="iron_hi", flange_color="copper_dk")
+    cp.chamfer_box(s, (0.40, 0.10, 0.40), (x, 6.03, 0.0), T["iron"], bevel=0.02)
+    pk.frustum(s, 0.36, 0.12, 6.80, 7.04, 10, T["copper"], caps=(True, True), at=(x, 1.50))
+    for i in range(4):
+        a = math.pi / 4 + i * math.pi / 2
+        cp.obox(s, (0.03, 0.26, 0.03), (x + 0.20 * math.cos(a), 6.74, 1.50 + 0.20 * math.sin(a)), T["iron_hi"], yaw=-a)
+    cp.lamp(s, x, 6.76, 1.50, 0.14, "glass_warm")
 
 
 def trophy_wall(s):
+    # Stepped chamfered concrete footings + heavy bolted steel I-beam legs + rear A-frame buttresses.
     for sx in (-1, 1):
-        x0, x1 = sorted((sx * (LEG_X - 0.3), sx * (LEG_X + 0.3)))
-        lh(s, sx * LEG_X - 0.7, sx * LEG_X + 0.7, 0.0, 0.45, -0.9, 0.9, "concrete")
-        lh(s, sx * LEG_X - 0.7, sx * LEG_X + 0.7, 0.4, 0.47, -0.9, 0.9, "concrete_dk")
-        lh(s, x0, x1, 0.45, 6.5, -0.4, 0.4, "iron")
-        lh(s, x0 - 0.04, x1 + 0.04, 6.5, 6.62, -0.44, 0.44, "copper")
-        lh(s, x0 - 0.04, x1 + 0.04, 0.8, 0.9, -0.44, 0.44, "copper_dk")
-        pk.strut(s, (sx * LEG_X, 0.6, 0.45), (sx * 4.9, 1.0, 0.1), 0.2, 0.2, T["iron_hi"])
-        pk.strut(s, (sx * LEG_X, 4.5, -0.4), (sx * LEG_X, 0.45, -2.0), 0.28, 0.28, T["iron_hi"])
-    lh(s, -6.0, 6.0, 1.0, 6.0, -0.25, 0.15, "petrol_dk")
-    for y0, y1 in ((1.0, 1.18), (5.2, 5.28), (5.9, 6.0)):
-        lh(s, -6.05, 6.05, y0, y1, -0.25, 0.27, "copper")
+        lx = sx * LEG_X
+        cp.chamfer_box(s, (1.56, 0.36, 1.96), (lx, 0.18, 0.0), T["stone_mid"], bevel=0.07)
+        cp.chamfer_box(s, (1.20, 0.22, 1.48), (lx, 0.44, 0.0), T["concrete_dk"], bevel=0.05)
+        for ax in (-0.42, 0.42):
+            for az in (-0.54, 0.54):
+                pk.hexstud(s, (lx + ax, 0.55, az), (0, 1, 0), 0.055, 0.045, T["copper_dk"])
+        # I-beam upright: central web + front/back flanges + hammered-copper tie collars.
+        lh(s, lx - 0.14, lx + 0.14, 0.52, 6.55, -0.34, 0.34, "iron")
+        for sz in (-1, 1):
+            lh(s, lx - 0.32, lx + 0.32, 0.52, 6.55, sz * 0.36 - 0.07, sz * 0.36 + 0.07, "iron_hi")
+        for cy, col in ((0.95, "copper_dk"), (3.45, "copper_dk"), (6.58, "copper")):
+            lh(s, lx - 0.38, lx + 0.38, cy - 0.07, cy + 0.07, -0.47, 0.47, col)
+        # Front knee-brace + rear concrete-footed buttress strut.
+        pk.strut(s, (lx, 0.65, 0.44), (sx * 4.85, 1.05, 0.12), 0.20, 0.20, T["iron_hi"])
+        pk.strut(s, (lx, 4.70, -0.42), (lx, 0.34, -2.05), 0.26, 0.26, T["iron_hi"])
+        cp.chamfer_box(s, (0.72, 0.36, 0.72), (lx, 0.18, -2.05), T["stone_dk"], bevel=0.05)
+
+    # Main petrol-dark trophy board framed in heavy beveled hammered copper with brass rivets.
+    lh(s, -6.0, 6.0, 1.0, 6.0, -0.26, 0.15, "petrol_dk")
+    for y0, y1 in ((0.96, 1.18), (5.20, 5.30), (5.88, 6.04)):
+        lh(s, -6.08, 6.08, y0, y1, -0.28, 0.28, "copper")
     for sx in (-1, 1):
-        lh(s, sx * 6.05 - 0.1 if sx < 0 else 5.95, 6.05 if sx > 0 else -5.95, 1.0, 6.0, -0.25, 0.27, "copper")
-    lh(s, -5.9, 5.9, 5.28, 5.9, 0.15, 0.2, "petrol")
-    for i in range(6):
-        lh(s, -5.0 + i * 2.0 - 0.07, -5.0 + i * 2.0 + 0.07, 5.5, 5.64, 0.2, 0.26, "copper_dk")
+        cx = sx * 6.02
+        lh(s, cx - 0.09, cx + 0.09, 1.18, 5.88, -0.28, 0.28, "copper")
+    # Header plaque band with brass rivet row.
+    lh(s, -5.90, 5.90, 5.30, 5.88, 0.14, 0.21, "petrol")
+    for i in range(9):
+        pk.hexstud(s, (-5.2 + i * 1.30, 5.59, 0.22), (0, 0, 1), 0.065, 0.05, T["brass"])
+
+    # 61 achievement plaque tiles (exact socket alignment) + subtle brass row guide strips.
+    for ry in (4.59, 4.03, 2.38, 1.82):
+        lh(s, -5.75, 5.75, ry - 0.018, ry + 0.018, 0.15, 0.185, "copper_dk")
     for k in range(ROWS):
         r, c = divmod(k, COLS)
         x = (c - 5) * PITCH_X
         y = ROW_Y[r]
-        s.box(PLAQUE, (x, y, 0.15 + PLAQUE[2] / 2), cp.jitter_tone("b3a98f", k, 0.1))
-    lh(s, -5.9, 5.9, 2.85, 2.95, 0.15, 0.55, "timber")
-    lh(s, -5.9, 5.9, 2.85, 2.92, 0.55, 0.6, "copper_dk")
-    lh(s, 0.4, 5.9, 1.2, 1.3, 0.15, 0.55, "timber")
-    lh(s, 0.4, 5.9, 1.2, 1.27, 0.55, 0.6, "copper_dk")
-    cup(s, -5.3, 2.95, 0.35, 1)
-    ball(s, -4.0, 2.95, 0.35)
-    harpoon(s, -2.7, 2.95, 0.35)
-    cup(s, -1.3, 2.95, 0.35, 1, "copper_dk", 0.9)
-    cup(s, 0.3, 2.95, 0.35, 1, "copper", 1.1)
-    harpoon(s, 1.8, 2.95, 0.35)
-    ball(s, 3.2, 2.95, 0.35)
-    cup(s, 4.6, 2.95, 0.35, 1, "copper_dk")
-    cup(s, 1.1, 1.3, 0.35, 1, "copper", 0.95)
-    ball(s, 2.3, 1.3, 0.35)
-    harpoon(s, 3.5, 1.3, 0.35)
-    cup(s, 4.7, 1.3, 0.35, 1, "copper_dk", 0.9)
+        s.box(PLAQUE, (x, y, 0.15 + PLAQUE[2] / 2), cp.jitter_tone("b3a98f", k, 0.09))
+
+    # Bracketed weathered timber trophy shelves with hammered-copper lip trim & scrolled wall brackets.
+    lh(s, -5.90, 5.90, 2.84, 2.95, 0.15, 0.56, "timber_lt")
+    lh(s, -5.92, 5.92, 2.84, 2.93, 0.56, 0.62, "copper")
+    for bx in (-4.8, -1.6, 1.6, 4.8):
+        pk.strut(s, (bx, 2.52, 0.16), (bx, 2.84, 0.50), 0.09, 0.09, T["iron_hi"])
+    lh(s, 0.40, 5.90, 1.20, 1.30, 0.15, 0.56, "timber_lt")
+    lh(s, 0.38, 5.92, 1.20, 1.28, 0.56, 0.62, "copper")
+    for bx in (1.2, 3.6, 5.4):
+        pk.strut(s, (bx, 0.96, 0.16), (bx, 1.20, 0.50), 0.08, 0.08, T["iron_hi"])
+
+    # Sculpted trophy collection across both shelves.
+    cup(s, -5.3, 2.95, 0.36, "brass", 1.05)
+    ball(s, -4.0, 2.95, 0.36)
+    harpoon(s, -2.7, 2.95, 0.36)
+    cup(s, -1.3, 2.95, 0.36, "copper_dk", 0.92)
+    cup(s, 0.3, 2.95, 0.36, "copper", 1.12)
+    harpoon(s, 1.8, 2.95, 0.36)
+    ball(s, 3.2, 2.95, 0.36)
+    cup(s, 4.6, 2.95, 0.36, "brass", 0.96)
+    cup(s, 1.1, 1.30, 0.36, "copper", 0.95)
+    ball(s, 2.3, 1.30, 0.36)
+    harpoon(s, 3.5, 1.30, 0.36)
+    cup(s, 4.7, 1.30, 0.36, "copper_dk", 0.92)
+
+    # Ribbed striped overhanging canvas awning with iron rafters & valance trim.
     pitch = math.atan2(0.43, 1.1)
     for i in range(8):
         cx = -6.2 + 1.55 * (i + 0.5)
-        col = T["canvas"] if i % 2 == 0 else T["canvas_dk"]
-        cp.obox(s, (1.55, 0.05, 1.2), (cx, 5.83, 0.82), col, pitch=pitch)
-        cp.obox(s, (1.55, 0.2, 0.05), (cx, 5.6, 1.4), col, pitch=0.0)
-    for sx in (-1, 1):
-        pk.strut(s, (sx * 6.1, 5.95, 0.2), (sx * 6.1, 5.55, 1.4), 0.1, 0.1, T["iron_hi"])
-    pk.disc_z(s, 0.0, 0.92, -0.14, -0.02, 10, T["petrol_dk"], at=(0.0, 6.9))
-    lh(s, -0.3, 0.3, 5.98, 6.3, -0.14, 0.0, "iron_hi")
-    laurel(s, 0.0, 6.9, -0.05)
+        col = T["canvas_lt"] if i % 2 == 0 else T["canvas_dk"]
+        cp.obox(s, (1.50, 0.06, 1.22), (cx, 5.83, 0.82), col, pitch=pitch)
+        cp.obox(s, (1.50, 0.22, 0.06), (cx, 5.60, 1.40), col)
+    for rx in (-6.12, -2.04, 2.04, 6.12):
+        pk.strut(s, (rx, 5.95, 0.22), (rx, 5.55, 1.40), 0.10, 0.10, T["iron_hi"])
+
+    # Hero Cog-and-Laurel Roof Medallion & twin caged gooseneck workshop lamps.
+    pk.disc_z(s, 0.0, 0.96, -0.16, -0.02, 12, T["petrol_dk"], at=(0.0, 6.92))
+    pk.disc_z(s, 0.88, 0.99, -0.17, 0.01, 12, T["copper_dk"], at=(0.0, 6.92))
+    lh(s, -0.34, 0.34, 6.02, 6.32, -0.16, 0.02, "iron_hi")
+    laurel(s, 0.0, 6.92, -0.03)
     gooseneck(s, -3.9)
     gooseneck(s, 3.9)
 
@@ -206,109 +235,153 @@ def on_deck(x, z, off=0.0):
 
 
 def knob(s, x, z, r, h, color, n=8, off=0.0):
-    a = on_deck(x, z, off)
-    b = tuple(a[i] + NORMAL[i] * h for i in range(3))
-    pk.tube(s, a, b, r, r * 0.92, n, T[color], caps=(False, True))
+    a = on_deck(x, z, off - 0.02)
+    b = tuple(on_deck(x, z, off)[i] + NORMAL[i] * h for i in range(3))
+    pk.tube(s, a, b, r, r * 0.92, n, T[color], caps=(True, True))
 
 
 def dial(s, x, z, k):
-    knob(s, x, z, 0.2, 0.05, "copper_dk", 8)
-    knob(s, x, z, 0.15, 0.09, "bone", 8)
-    a = on_deck(x, z, 0.09)
-    ang = (-0.9 + 0.45 * k)
-    p = (a[0] + math.sin(ang) * 0.06, a[1] + 0.03, a[2] - math.cos(ang) * 0.06 * 0.45)
-    cp.obox(s, (0.03, 0.03, 0.12), p, T["iron"], yaw=ang)
+    knob(s, x, z, 0.22, 0.06, "copper", 10)
+    knob(s, x, z, 0.16, 0.095, "parchment", 10)
+    a = on_deck(x, z, 0.10)
+    ang = (-0.9 + 0.55 * k)
+    p = (a[0] + math.sin(ang) * 0.055, a[1] + 0.025, a[2] - math.cos(ang) * 0.055 * 0.45)
+    cp.obox(s, (0.032, 0.032, 0.13), p, T["iron"], yaw=ang)
 
 
 def console(s):
+    # Bolted heavy cast-iron shock feet + riveted steel/petrol switchboard cabinet.
     for sx in (-1, 1):
         for sz in (-1, 1):
-            lh(s, sx * 1.75 - 0.2, sx * 1.75 + 0.2, 0.0, 0.25, sz * 0.5 - 0.2, sz * 0.5 + 0.2, "iron_hi")
-    lh(s, -CAB_X, CAB_X, 0.25, DECK_FRONT_Y, -CAB_Z, CAB_Z, "iron")
-    pts = [(-CAB_X, DECK_FRONT_Y, -CAB_Z), (CAB_X, DECK_FRONT_Y, -CAB_Z), (CAB_X, DECK_FRONT_Y, CAB_Z), (-CAB_X, DECK_FRONT_Y, CAB_Z),
-           (-CAB_X, DECK_BACK_Y, -CAB_Z), (CAB_X, DECK_BACK_Y, -CAB_Z), (CAB_X, DECK_FRONT_Y, CAB_Z), (-CAB_X, DECK_FRONT_Y, CAB_Z)]
+            cp.chamfer_box(s, (0.48, 0.28, 0.46), (sx * 1.74, 0.14, sz * 0.48), T["iron_hi"], bevel=0.04)
+            pk.hexstud(s, (sx * 1.74, 0.28, sz * 0.62), (0, 0, sz), 0.04, 0.03, T["copper_dk"])
+    lh(s, -CAB_X, CAB_X, 0.26, DECK_FRONT_Y, -CAB_Z, CAB_Z, "iron")
+    # Sloped petrol-teal upper deck hood (closed solid prism with tiny 0.02 overlap into base so watertight).
+    pts = [(-CAB_X, DECK_FRONT_Y - 0.02, -CAB_Z), (CAB_X, DECK_FRONT_Y - 0.02, -CAB_Z),
+           (CAB_X, DECK_FRONT_Y - 0.02, CAB_Z), (-CAB_X, DECK_FRONT_Y - 0.02, CAB_Z),
+           (-CAB_X, DECK_BACK_Y, -CAB_Z), (CAB_X, DECK_BACK_Y, -CAB_Z),
+           (CAB_X, DECK_FRONT_Y + 0.02, CAB_Z), (-CAB_X, DECK_FRONT_Y + 0.02, CAB_Z)]
     s.add(pts, [(0, 1, 2, 3), (4, 7, 6, 5), (0, 4, 5, 1), (1, 5, 6, 2), (2, 6, 7, 3), (3, 7, 4, 0)], T["petrol"])
-    lh(s, -CAB_X - 0.04, CAB_X + 0.04, 0.25, 0.4, -CAB_Z - 0.04, CAB_Z + 0.04, "copper_dk")
-    lh(s, -CAB_X - 0.04, CAB_X + 0.04, DECK_FRONT_Y - 0.1, DECK_FRONT_Y, CAB_Z - 0.02, CAB_Z + 0.06, "copper")
-    lh(s, -1.9, -0.95, 0.55, 1.75, CAB_Z, CAB_Z + 0.05, "iron_hi")
+    # Heavy hammered-copper corner angle-iron bumpers & waist moldings.
+    lh(s, -CAB_X - 0.05, CAB_X + 0.05, 0.26, 0.42, -CAB_Z - 0.05, CAB_Z + 0.05, "copper_dk")
+    lh(s, -CAB_X - 0.05, CAB_X + 0.05, DECK_FRONT_Y - 0.11, DECK_FRONT_Y + 0.01, CAB_Z - 0.02, CAB_Z + 0.07, "copper")
+    for sx in (-1, 1):
+        lh(s, sx * CAB_X - 0.07, sx * CAB_X + 0.07, 0.42, DECK_FRONT_Y - 0.11, CAB_Z - 0.07, CAB_Z + 0.07, "iron_hi")
+        for ry in (0.65, 1.15, 1.65):
+            pk.hexstud(s, (sx * CAB_X, ry, CAB_Z + 0.07), (0, 0, 1), 0.036, 0.028, T["brass"])
+
+    # Recessed louvered speaker grille framed in copper.
+    lh(s, -1.88, -0.94, 0.54, 1.74, CAB_Z, CAB_Z + 0.06, "copper_dk")
+    lh(s, -1.82, -1.00, 0.60, 1.68, CAB_Z + 0.05, CAB_Z + 0.08, "iron")
     for i in range(6):
-        lh(s, -1.82, -1.03, 0.65 + i * 0.18, 0.74 + i * 0.18, CAB_Z + 0.05, CAB_Z + 0.09, "charcoal")
-    lh(s, -0.8, 0.45, 1.05, 1.75, CAB_Z, CAB_Z + 0.04, "copper_dk")
+        cp.obox(s, (0.76, 0.085, 0.055), (-1.41, 0.69 + i * 0.175, CAB_Z + 0.095), T["charcoal"], pitch=0.32)
+
+    # Copper-plated patch bay with flanged jacks, brass plugs, and sagging braided patch cables.
+    lh(s, -0.82, 0.48, 1.04, 1.76, CAB_Z, CAB_Z + 0.05, "copper")
     jacks = []
     for r in range(2):
         for c in range(5):
-            x, y = -0.6 + c * 0.25, 1.62 - r * 0.28
+            x, y = -0.62 + c * 0.24, 1.60 - r * 0.30
             jacks.append((x, y))
-            pk.tube(s, (x, y, CAB_Z + 0.04), (x, y, CAB_Z + 0.11), 0.075, 0.075, 6, T["iron"], caps=(False, True))
-    for (x0, y0), (x1, y1), col in ((jacks[0], jacks[8], "oxide"), (jacks[2], jacks[5], "canvas_dk"), (jacks[4], jacks[7], "petrol")):
-        pk.tube(s, (x0, y0, CAB_Z + 0.11), (x0, y0, CAB_Z + 0.22), 0.05, 0.05, 6, T["bone"], caps=(False, True))
-        pk.tube(s, (x1, y1, CAB_Z + 0.11), (x1, y1, CAB_Z + 0.22), 0.05, 0.05, 6, T["bone"], caps=(False, True))
-        mid = ((x0 + x1) / 2 + 0.05, min(y0, y1) - 0.25, CAB_Z + 0.3)
-        pts = [(x0, y0, CAB_Z + 0.22), mid, (x1, y1, CAB_Z + 0.22)]
-        for a, b in zip(pts, pts[1:]):
-            pk.strut(s, a, b, 0.045, 0.045, T[col])
-    lh(s, -0.8, 0.45, 0.5, 0.9, CAB_Z, CAB_Z + 0.04, "iron_hi")
+            pk.tube(s, (x, y, CAB_Z + 0.03), (x, y, CAB_Z + 0.11), 0.072, 0.068, 6, T["iron"], caps=(True, True))
+    for idx, ((x0, y0), (x1, y1), col, sag, out_z) in enumerate((
+        (jacks[0], jacks[8], "oxide", 0.22, 0.29),
+        (jacks[2], jacks[5], "canvas_dk", 0.30, 0.34),
+        (jacks[4], jacks[7], "petrol_lt", 0.24, 0.32),
+        (jacks[1], jacks[9], "copper_dk", 0.36, 0.39),
+    )):
+        pk.tube(s, (x0, y0, CAB_Z + 0.09), (x0, y0, CAB_Z + 0.23), 0.048, 0.048, 6, T["brass"], caps=(True, True))
+        pk.tube(s, (x1, y1, CAB_Z + 0.09), (x1, y1, CAB_Z + 0.23), 0.048, 0.048, 6, T["brass"], caps=(True, True))
+        mid = ((x0 + x1) / 2 + 0.04 * (idx - 1), min(y0, y1) - sag, CAB_Z + out_z)
+        cp.pipe_run(s, [(x0, y0, CAB_Z + 0.21), mid, (x1, y1, CAB_Z + 0.21)], r=0.036, segs=6, color=col, flange_color="iron_hi")
+
+    # Toggle switch bank + precision sliding fader panel.
+    lh(s, -0.82, 0.48, 0.50, 0.94, CAB_Z, CAB_Z + 0.05, "iron_hi")
     for c in range(5):
-        x = -0.65 + c * 0.28
+        x = -0.66 + c * 0.28
         up = 1 if c in (0, 2, 3) else -1
-        pk.tube(s, (x, 0.7, CAB_Z + 0.04), (x, 0.7 + up * 0.12, CAB_Z + 0.18), 0.035, 0.05, 4, T["bone"] if up > 0 else T["concrete_lt"], caps=(False, True))
-    lh(s, 0.75, 1.9, 0.55, 1.75, CAB_Z, CAB_Z + 0.03, "iron_hi")
-    for i, h in enumerate((0.3, 0.75, 0.5, 0.9)):
-        x = 0.95 + i * 0.28
-        lh(s, x - 0.04, x + 0.04, 0.7, 1.6, CAB_Z + 0.03, CAB_Z + 0.05, "charcoal")
-        lh(s, x - 0.11, x + 0.11, 0.7 + h * 0.8 - 0.06, 0.7 + h * 0.8 + 0.06, CAB_Z + 0.05, CAB_Z + 0.12, "copper" if i != 1 else "bone")
+        pk.tube(s, (x, 0.72, CAB_Z + 0.03), (x, 0.72 + up * 0.13, CAB_Z + 0.19), 0.036, 0.048, 6,
+                T["brass"] if up > 0 else T["concrete_lt"], caps=(True, True))
+    lh(s, 0.72, 1.88, 0.54, 1.76, CAB_Z, CAB_Z + 0.04, "iron_hi")
+    for i, h in enumerate((0.28, 0.76, 0.48, 0.88)):
+        x = 0.92 + i * 0.28
+        lh(s, x - 0.04, x + 0.04, 0.68, 1.62, CAB_Z + 0.03, CAB_Z + 0.06, "charcoal")
+        lh(s, x - 0.11, x + 0.11, 0.68 + h * 0.82 - 0.065, 0.68 + h * 0.82 + 0.065, CAB_Z + 0.05, CAB_Z + 0.13,
+           "copper" if i != 1 else "brass")
+
+    # Sloped analog instrument deck: 4 deep copper-bezeled VU & frequency gauges.
     for i, x in enumerate((-1.55, -0.85)):
-        dial(s, x, 0.15, i)
+        dial(s, x, 0.18, i)
     for i, x in enumerate((-1.55, -0.85)):
-        kz = -0.35
-        a = on_deck(x, kz)
-        pk.tube(s, a, tuple(a[j] + NORMAL[j] * 0.06 for j in range(3)), 0.28, 0.28, 8, T["iron"], caps=(False, True))
-        knob(s, x, kz, 0.2, 0.08, "ledger", 8)
-        ang = 0.5 - i * 0.7
-        c = on_deck(x, kz, 0.08)
-        cp.obox(s, (0.03, 0.03, 0.2), (c[0] + math.sin(ang) * 0.08, c[1] + 0.02, c[2] - 0.04), T["iron"], yaw=ang)
-    bx, bz = 0.95, 0.0
-    knob(s, bx, bz, 0.6, 0.06, "iron_hi", 12)
-    for i in range(7):
-        a = math.radians(-120 + i * 40)
-        c = on_deck(bx + 0.52 * math.sin(a), bz - 0.52 * math.cos(a) * 0.9, 0.07)
-        cp.obox(s, (0.05, 0.03, 0.1), c, T["bone"], yaw=a)
-    knob(s, bx, bz, 0.42, 0.14, "mint_dk", 10, off=0.06)
-    knob(s, bx, bz, 0.36, 0.28, "mint", 10, off=0.06)
-    c = on_deck(bx + 0.1, bz - 0.12, 0.34)
-    cp.obox(s, (0.07, 0.04, 0.28), c, T["iron"], yaw=0.5)
-    lh(s, 2.05, 3.1, 1.05, 1.15, -0.45, 0.55, "timber")
-    for z in (-0.35, 0.45):
-        lh(s, 2.1, 2.2, 0.25, 1.05, z - 0.04, z + 0.04, "iron_hi")
-    lh(s, 2.2, 2.8, 1.15, 1.22, -0.1, 0.4, "iron")
-    pk.strut(s, (2.5, 1.3, 0.35), (2.5, 1.38, -0.05), 0.07, 0.04, T["copper"])
-    pk.tube(s, (2.5, 1.38, 0.35), (2.5, 1.5, 0.35), 0.1, 0.09, 6, T["bone"], caps=(False, True))
-    lh(s, 2.45, 2.55, 1.22, 1.3, -0.06, 0.02, "iron_hi")
+        kz = -0.34
+        knob(s, x, kz, 0.28, 0.065, "iron_hi", 10)
+        knob(s, x, kz, 0.21, 0.095, "ledger", 10)
+        ang = 0.55 - i * 0.75
+        c = on_deck(x, kz, 0.10)
+        cp.obox(s, (0.034, 0.034, 0.20), (c[0] + math.sin(ang) * 0.075, c[1] + 0.02, c[2] - 0.04), T["iron"], yaw=ang)
+
+    # Hero knurled luminous mint tuning wheel (the player interaction verb).
+    bx, bz = 0.92, 0.0
+    knob(s, bx, bz, 0.62, 0.065, "iron_hi", 14)
+    for i in range(9):
+        a = math.radians(-128 + i * 32)
+        c = on_deck(bx + 0.53 * math.sin(a), bz - 0.53 * math.cos(a) * 0.9, 0.075)
+        cp.obox(s, (0.048, 0.032, 0.105), c, T["brass"] if i == 4 else T["bone"], yaw=a)
+    knob(s, bx, bz, 0.44, 0.15, "mint_dk", 12, off=0.06)
+    knob(s, bx, bz, 0.37, 0.30, "mint", 12, off=0.06)
+    # 8 knurled grip flutes around the mint wheel + iron pointer bar.
+    for i in range(8):
+        a = math.tau * i / 8
+        kc = on_deck(bx + 0.38 * math.sin(a), bz - 0.38 * math.cos(a) * 0.89, 0.20)
+        cp.obox(s, (0.055, 0.16, 0.055), kc, T["mint_dk"], yaw=a, pitch=0.46)
+    c = on_deck(bx + 0.09, bz - 0.11, 0.36)
+    cp.obox(s, (0.075, 0.045, 0.28), c, T["iron"], yaw=0.5)
+
+    # Side telegraph dispatch shelf with iron brackets, brass Morse keyer & coiled copper headset.
+    lh(s, 2.02, 3.12, 1.05, 1.16, -0.46, 0.56, "timber_lt")
+    for z in (-0.36, 0.46):
+        pk.strut(s, (2.02, 0.48, z), (2.96, 1.05, z), 0.09, 0.09, T["iron_hi"])
+    cp.chamfer_box(s, (0.64, 0.08, 0.52), (2.52, 1.20, 0.14), T["iron"], bevel=0.02)
+    pk.strut(s, (2.52, 1.32, 0.34), (2.52, 1.40, -0.06), 0.075, 0.045, T["copper"])
+    pk.tube(s, (2.52, 1.36, 0.34), (2.52, 1.52, 0.34), 0.105, 0.095, 8, T["brass"], caps=(True, True))
+    lh(s, 2.46, 2.58, 1.22, 1.32, -0.08, 0.02, "iron_hi")
+
+    # Guyed radio mast on chamfered stone footing with copper collars, dipole bars, parabolic dish, and caged beacon.
     mx, mz = -2.6, -0.8
-    pk.tube(s, (mx, 0.0, mz), (mx, 8.0, mz), 0.13, 0.08, 6, T["iron_hi"], caps=(False, True))
-    lh(s, mx - 0.4, mx + 0.4, 0.0, 0.2, mz - 0.4, mz + 0.4, "concrete")
+    cp.chamfer_box(s, (0.88, 0.26, 0.88), (mx, 0.13, mz), T["stone_mid"], bevel=0.06)
+    pk.tube(s, (mx, 0.24, mz), (mx, 8.02, mz), 0.14, 0.082, 8, T["iron_hi"], caps=(True, True))
+    for y in (1.4, 2.8, 4.4, 6.9):
+        pk.frustum(s, 0.155, 0.155, y - 0.06, y + 0.06, 8, T["copper_dk"], caps=(True, True), at=(mx, mz))
     for y in (2.5, 5.0):
-        lh(s, mx - 0.5, mx + 0.5, y, y + 0.07, mz - 0.03, mz + 0.03, "copper")
+        lh(s, mx - 0.62, mx + 0.62, y, y + 0.075, mz - 0.035, mz + 0.035, "copper")
     for ax, az in ((-2.2, -2.2), (0.6, -2.4), (-3.4, 1.4)):
-        pk.strut(s, (mx, 5.0, mz), (mx + ax, 0.1, mz + az), 0.04, 0.04, T["iron"])
-    dy = (mx, 6.2, mz + 0.1)
+        pk.strut(s, (mx, 5.0, mz), (mx + ax, 0.12, mz + az), 0.042, 0.042, T["iron"])
+        cp.chamfer_box(s, (0.24, 0.16, 0.24), (mx + ax, 0.08, mz + az), T["stone_dk"], bevel=0.03)
+    # Parabolic salvage dish aimed toward plaza + tripod feedhorn.
+    dy = (mx, 6.2, mz + 0.12)
     d = (0.0, 0.34, 0.94)
-    back = dy
-    rim = tuple(back[i] + d[i] * 0.3 for i in range(3))
-    pk.tube(s, back, rim, 0.05, 0.6, 8, T["copper_dk"], caps=(False, True))
-    face = tuple(rim[i] + d[i] * 0.01 for i in range(3))
-    pk.tube(s, face, tuple(face[i] + d[i] * 0.02 for i in range(3)), 0.5, 0.5, 8, T["concrete_lt"], caps=(True, True))
-    horn = tuple(rim[i] + d[i] * 0.35 for i in range(3))
-    pk.tube(s, rim, horn, 0.03, 0.07, 6, T["iron"], caps=(False, True))
-    cp.lamp(s, mx, 8.2, mz, 0.15)
-    pk.tube(s, (mx, 8.0, mz), (mx, 8.12, mz), 0.08, 0.1, 6, T["copper"], caps=(False, True))
+    rim = tuple(dy[i] + d[i] * 0.30 for i in range(3))
+    pk.tube(s, dy, rim, 0.08, 0.64, 10, T["copper_dk"], caps=(True, True))
+    face = tuple(rim[i] + d[i] * 0.02 for i in range(3))
+    pk.tube(s, face, tuple(face[i] + d[i] * 0.04 for i in range(3)), 0.54, 0.54, 10, T["concrete_lt"], caps=(True, True))
+    horn = tuple(rim[i] + d[i] * 0.38 for i in range(3))
+    pk.tube(s, rim, horn, 0.038, 0.075, 6, T["iron"], caps=(True, True))
+    # Caged glowing antenna tip beacon right at light_0 = (-2.6, 8.2, -0.8).
+    pk.frustum(s, 0.12, 0.15, 7.98, 8.10, 8, T["copper"], caps=(True, True), at=(mx, mz))
+    cp.lamp(s, mx, 8.20, mz, 0.16, "glass_warm")
+    for i in range(4):
+        a = math.pi / 4 + i * math.pi / 2
+        cp.obox(s, (0.026, 0.28, 0.026), (mx + 0.18 * math.cos(a), 8.22, mz + 0.18 * math.sin(a)), T["iron_hi"], yaw=-a)
+    pk.frustum(s, 0.16, 0.06, 8.34, 8.44, 8, T["copper_dk"], caps=(True, True), at=(mx, mz))
+
+    # Riveted salvage crate stool in front of the radio deck.
     sx, sz = 0.1, 2.0
-    lh(s, sx - 0.45, sx + 0.45, 0.0, 0.8, sz - 0.4, sz + 0.4, "timber")
-    for ox in (-0.45, 0.45):
-        for oz in (-0.4, 0.4):
-            lh(s, sx + ox - 0.05, sx + ox + 0.05, 0.0, 0.8, sz + oz - 0.05, sz + oz + 0.05, "timber_lt")
-    lh(s, sx - 0.5, sx + 0.5, 0.8, 0.87, sz - 0.45, sz + 0.45, "timber_lt")
-    lh(s, sx - 0.3, sx + 0.3, 0.3, 0.5, sz + 0.4, sz + 0.43, "timber_lt")
+    lh(s, sx - 0.44, sx + 0.44, 0.0, 0.80, sz - 0.38, sz + 0.38, "timber")
+    for ox in (-0.43, 0.43):
+        for oz in (-0.37, 0.37):
+            lh(s, sx + ox - 0.06, sx + ox + 0.06, 0.0, 0.80, sz + oz - 0.06, sz + oz + 0.06, "iron_hi")
+    cp.chamfer_box(s, (1.04, 0.10, 0.94), (sx, 0.85, sz), T["timber_lt"], bevel=0.025)
+    lh(s, sx - 0.30, sx + 0.30, 0.32, 0.50, sz + 0.38, sz + 0.42, "copper_dk")
 
 
 def console_col(s):
