@@ -35,6 +35,7 @@ static var _sky_material: ShaderMaterial
 static var _panorama_task := -1
 static var _panorama_out := {}
 static var _kit_ahead := {}
+static var _boss_ceramic_cache := {}
 
 var _saved := {}
 var _greybox: Array[Dictionary] = []
@@ -79,6 +80,7 @@ static func reset_for_tests() -> void:
 	settle()
 	dir = DIR
 	_sky_material = null
+	_boss_ceramic_cache.clear()
 
 
 static func warm_kit() -> bool:
@@ -117,7 +119,35 @@ static func attach(module):
 			child.visible = false
 	dress._apply_environment(module.ctx.terrain, module.ctx.root)
 	module.ctx.events.boss_defeated.connect(dress.restore_environment)
+	dress._align_boss_ceramic.call_deferred()
 	return dress
+
+
+# MindBase/MindKit carry petrol/bone/flute ceramic tints in COLOR_0 multiplied by MindCastWear.
+# BossModel skips vertex_color_use_as_albedo when albedo_texture is present, so align it here
+# with one cached shared override per source material (zero extra draw calls).
+func _align_boss_ceramic() -> void:
+	if _module == null or not is_instance_valid(_module):
+		return
+	var roots: Array[Node] = [_module]
+	if "warden" in _module and _module.warden is Node and is_instance_valid(_module.warden):
+		roots.append(_module.warden)
+	for branch in roots:
+		for view: MeshInstance3D in branch.find_children("*", "MeshInstance3D", true, false):
+			if view.mesh == null:
+				continue
+			for i in view.mesh.get_surface_count():
+				var cur := view.get_surface_override_material(i) as StandardMaterial3D
+				var base := cur if cur != null else (view.mesh.surface_get_material(i) as StandardMaterial3D)
+				if base == null or base.resource_name != "ancient_enamel" or base.vertex_color_use_as_albedo:
+					continue
+				var key := base.get_instance_id()
+				var aligned := _boss_ceramic_cache.get(key) as StandardMaterial3D
+				if aligned == null:
+					aligned = base.duplicate() as StandardMaterial3D
+					aligned.vertex_color_use_as_albedo = true
+					_boss_ceramic_cache[key] = aligned
+				view.set_surface_override_material(i, aligned)
 
 
 func _load_kit() -> Dictionary:
