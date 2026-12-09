@@ -76,6 +76,8 @@ var _beats := 0
 var _strike_wait := 0.0
 var _strike_next := 0
 var _bolt_material: Material
+var _shear_shader: Shader
+var _thermal_shader: Shader
 var _card_layer: CanvasLayer
 var _card_title: Label
 var _card_line: Label
@@ -149,13 +151,8 @@ func _build_shear_streaks() -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.instance_count = count
-	var ribbon := BoxMesh.new()
-	ribbon.size = Vector3(5.2, 0.08, 0.14)
-	mm.mesh = ribbon
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mm.mesh = _shear_ribbon_mesh(6.4, 0.42)
+	var mat := _make_shear_material()
 	var view := MultiMeshInstance3D.new()
 	view.name = "HighdraftWindShear"
 	view.multimesh = mm
@@ -173,9 +170,172 @@ func _build_shear_streaks() -> void:
 		var xf := Transform3D(Basis.IDENTITY, origin)
 		shear_transforms.append(xf)
 		mm.set_instance_transform(i, xf)
-		mm.set_instance_color(i, Color(0.88, 0.94, 0.97, 0.28))
+		mm.set_instance_color(i, Color(0.89, 0.88, 0.80, 0.58))
 	add_child(view)
 	shear_streaks = view
+
+
+static func _shear_ribbon_mesh(length: float, max_width: float) -> ArrayMesh:
+	# Calligraphic curved taper-ribbon mesh (no raw BoxMesh!) tapering to needle whip-tails at both ends.
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 8
+	for i in segs:
+		var u0 := float(i) / float(segs)
+		var u1 := float(i + 1) / float(segs)
+		var x0 := (u0 - 0.5) * length
+		var x1 := (u1 - 0.5) * length
+		var w0 := max_width * sin(u0 * PI)
+		var w1 := max_width * sin(u1 * PI)
+		var bow0 := sin(u0 * TAU) * 0.24
+		var bow1 := sin(u1 * TAU) * 0.24
+		var a0 := Vector3(x0, bow0 - w0 * 0.5, 0.0)
+		var b0 := Vector3(x0, bow0 + w0 * 0.5, 0.0)
+		var a1 := Vector3(x1, bow1 - w1 * 0.5, 0.0)
+		var b1 := Vector3(x1, bow1 + w1 * 0.5, 0.0)
+		for vtx in [[a0, Vector2(0.0, u0)], [b0, Vector2(1.0, u0)], [b1, Vector2(1.0, u1)],
+				[a0, Vector2(0.0, u0)], [b1, Vector2(1.0, u1)], [a1, Vector2(0.0, u1)]]:
+			st.set_normal(Vector3.BACK)
+			st.set_uv(vtx[1])
+			st.add_vertex(vtx[0])
+	return st.commit()
+
+
+func _make_shear_material() -> ShaderMaterial:
+	if _shear_shader == null:
+		_shear_shader = Shader.new()
+		_shear_shader.code = """shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
+uniform sampler2D wind_map : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform vec3 ivory_col : source_color = vec3(0.89, 0.88, 0.80);
+uniform vec3 sky_col : source_color = vec3(0.67, 0.76, 0.78);
+uniform vec3 slate_ink : source_color = vec3(0.20, 0.25, 0.28);
+
+void fragment() {
+	float rib = texture(wind_map, vec2(UV.x * 0.50 + 0.25, UV.y)).r;
+	float across = abs(UV.x * 2.0 - 1.0);
+	float along = smoothstep(0.0, 0.14, UV.y) * smoothstep(1.0, 0.84, UV.y);
+	float field = (0.35 + 0.65 * rib) * (1.0 - across * 0.62) * along;
+	float aa = max(fwidth(field), 0.015);
+	float cut = 0.24;
+	if (field < cut) {
+		discard;
+	}
+	float band = field - cut;
+	float cel_face = smoothstep(0.42 - aa, 0.56 + aa, UV.x);
+	vec3 col = mix(sky_col, ivory_col, cel_face);
+	float rim = 1.0 - smoothstep(0.0, max(0.095, aa * 1.5), band);
+	col = mix(col, slate_ink, rim * 0.86);
+	float near_fade = smoothstep(2.0, 6.0, length(VERTEX));
+	ALBEDO = col;
+	ALPHA = clamp(smoothstep(0.0, 0.06 + aa, band) * 0.90 * near_fade, 0.0, 0.92);
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = _shear_shader
+	var wind := FxLibrary.wind_ribbon()
+	if wind != null:
+		mat.set_shader_parameter("wind_map", wind)
+	return mat
+
+
+func _make_thermal_shader() -> Shader:
+	if _thermal_shader == null:
+		_thermal_shader = Shader.new()
+		_thermal_shader.code = """shader_type spatial;
+render_mode unshaded, cull_disabled, shadows_disabled, depth_draw_never, blend_mix;
+
+uniform sampler2D wind_ribbon_map : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform float fx_time = 0.0;
+uniform float column_height = 40.0;
+uniform float column_radius = 5.0;
+uniform float occupied = 0.0;
+uniform vec4 lift_tint : source_color;
+uniform vec4 edge_tint : source_color;
+uniform float idle_opacity = 0.72;
+uniform float occupied_opacity = 0.92;
+instance uniform float is_ribbon = 1.0;
+
+varying float fade;
+varying float rise_t;
+varying vec2 ribbon_uv;
+varying vec2 mesh_uv;
+
+void vertex() {
+	vec3 local_v = VERTEX;
+	float speed = 4.0 * mix(0.82, 1.24, INSTANCE_CUSTOM.w);
+	float y = mod(INSTANCE_CUSTOM.x * column_height + fx_time * speed, column_height);
+	float rise = y / max(column_height, 0.001);
+	float swirl = mix(0.45, 0.95, occupied);
+	float twist = rise * mix(3.8, 5.2, occupied);
+	float angle = INSTANCE_CUSTOM.y * 6.283185 + fx_time * swirl + twist;
+	float base_r = mix(0.52, 1.16, pow(rise, 0.72)) * column_radius;
+	float radius = mix(0.55, 1.05, INSTANCE_CUSTOM.z) * base_r + sin(rise * 6.283185 + fx_time * 1.8 + INSTANCE_CUSTOM.w * 6.283) * 0.36;
+
+	float c = cos(angle);
+	float s = sin(angle);
+	float stretch_y = is_ribbon > 0.5 ? mix(1.18, 1.48, occupied) * mix(0.88, 1.16, INSTANCE_CUSTOM.w) : 1.55;
+	float stretch_w = is_ribbon > 0.5 ? mix(1.65, 2.05, occupied) : 1.55;
+	float arc_bend = is_ribbon > 0.5 ? local_v.y * 0.22 : 0.0;
+	float a_loc = angle + arc_bend;
+	float ca = cos(a_loc);
+	float sa = sin(a_loc);
+	vec3 spun = vec3(
+		(local_v.x * ca - local_v.z * sa) * stretch_w,
+		local_v.y * stretch_y,
+		(local_v.x * sa + local_v.z * ca) * stretch_w
+	);
+	VERTEX = spun + vec3(c * radius, y, s * radius);
+
+	fade = smoothstep(0.0, 0.06, rise) * (1.0 - smoothstep(0.82, 1.0, rise));
+	rise_t = rise;
+	mesh_uv = UV;
+	// Zoom into ONE bold sweeping stroke channel of wind_ribbon_map.r (instead of squeezing all 5 lines into 2px wires!).
+	float lane = floor(INSTANCE_CUSTOM.y * 4.0) * 0.24 + 0.03;
+	ribbon_uv = vec2(
+		lane + UV.x * 0.22,
+		UV.y * 0.85 - fx_time * 0.55 + INSTANCE_CUSTOM.x * 1.4
+	);
+}
+
+void fragment() {
+	float op = mix(idle_opacity, occupied_opacity, occupied);
+	// True-linear NB3 Highdraft colors: #E3E1CD ivory, #ABC1C8 sky underside, #3A444B slate-ink contour!
+	vec3 slate_ink = vec3(0.042, 0.058, 0.070);
+	if (is_ribbon < 0.5) {
+		// Floating dark-outlined Highdraft sandstone grit chips & wind motes.
+		float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
+		float aa_m = max(fwidth(facing), 0.02);
+		float rim_m = 1.0 - smoothstep(0.28 - aa_m, 0.46 + aa_m, facing);
+		vec3 grit_col = mix(vec3(0.407, 0.533, 0.578), vec3(0.768, 0.720, 0.520), smoothstep(0.42, 0.68, facing));
+		grit_col = mix(grit_col, mix(lift_tint.rgb, vec3(0.85, 0.84, 0.72), 0.45), occupied * 0.42);
+		ALBEDO = mix(grit_col, slate_ink, rim_m * 0.94);
+		ALPHA = clamp(fade * clamp(op * 1.08, 0.0, 0.96), 0.0, 0.96);
+	} else {
+		float brush = texture(wind_ribbon_map, ribbon_uv).r;
+		float across = 1.0 - abs(mesh_uv.x * 2.0 - 1.0);
+		float along = smoothstep(0.0, 0.14, mesh_uv.y) * smoothstep(1.0, 0.84, mesh_uv.y);
+		// Broad cohesive calligraphic cel wind ribbon modulated by v3 wind.R stroke edges (zero 1px wire scratches!).
+		float field = (0.48 * across + 0.62 * brush) * along * smoothstep(0.0, 0.18, across);
+		float aa = max(fwidth(field), 0.015);
+		float cut = 0.24;
+		if (field < cut) {
+			discard;
+		}
+		float band = field - cut;
+		vec3 ivory = vec3(0.768, 0.753, 0.610);
+		vec3 sky_under = vec3(0.407, 0.533, 0.578);
+		float face_t = smoothstep(0.40 - aa, 0.54 + aa, mesh_uv.x * 0.75 + band * 0.45);
+		vec3 col = mix(sky_under, ivory, face_t);
+		col = mix(col, mix(lift_tint.rgb * 0.92, ivory, 0.55), occupied * 0.36);
+		float ink_rim = 1.0 - smoothstep(0.0, max(0.13, aa * 1.6), band);
+		col = mix(col, slate_ink, ink_rim * 0.94);
+		ALBEDO = col;
+		ALPHA = clamp(fade * smoothstep(0.0, 0.05 + aa, band) * clamp(op * 1.08, 0.0, 0.96), 0.0, 0.96);
+	}
+}
+"""
+	return _thermal_shader
 
 
 static func _shader(file: String) -> Shader:
@@ -185,13 +345,16 @@ static func _shader(file: String) -> Shader:
 
 func _thermal(row: Dictionary, shader: Shader) -> void:
 	var material := ShaderMaterial.new()
-	material.shader = shader
+	material.shader = _make_thermal_shader() if shader != null else null
 	material.set_shader_parameter("column_height", row.height)
 	material.set_shader_parameter("column_radius", row.radius)
 	material.set_shader_parameter("lift_tint", EventKinds.world_row("thermal_ride").color)
 	material.set_shader_parameter("edge_tint", Kit.dressing_colour("hd_thermal_edge"))
 	material.set_shader_parameter("idle_opacity", Kit.dressing_alpha("hd_thermal_idle"))
 	material.set_shader_parameter("occupied_opacity", Kit.dressing_alpha("hd_thermal_occupied"))
+	var wind_tex := FxLibrary.wind_ribbon()
+	if wind_tex != null:
+		material.set_shader_parameter("wind_ribbon_map", wind_tex)
 	var mote := preload("res://src/presentation/world23_chunk_craft.gd").get_thermal_mote_mesh()
 	var streak := _lift_chevron()
 	var rng := RandomNumberGenerator.new()
@@ -210,6 +373,7 @@ func _thermal(row: Dictionary, shader: Shader) -> void:
 		view.name = "Motes_%d" % thermals.size() if kind == 0 else "Streaks_%d" % thermals.size()
 		view.multimesh = mm
 		view.material_override = material
+		view.set_instance_shader_parameter("is_ribbon", float(kind))
 		view.position = row.base
 		view.custom_aabb = AABB(Vector3(-row.radius, -1.0, -row.radius), Vector3(row.radius * 2.0, row.height + 2.0, row.radius * 2.0))
 		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -220,19 +384,40 @@ func _thermal(row: Dictionary, shader: Shader) -> void:
 
 
 static func _lift_chevron() -> ArrayMesh:
-	var vertices := PackedVector3Array()
-	var outline := [Vector2(-0.5, -0.35), Vector2(0, 0.35),
-		Vector2(0.5, -0.35), Vector2(0.5, -0.15), Vector2(0, 0.55), Vector2(-0.5, -0.15)]
-	for angle in [0.0, PI * 0.5]:
-		for index in [0, 1, 5, 1, 4, 5, 1, 2, 3, 1, 3, 4]:
-			var point: Vector2 = outline[index]
-			vertices.append(Vector3(cos(angle) * point.x, point.y, sin(angle) * point.x))
-	var arrays := []
-	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	var mesh := ArrayMesh.new()
-	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return mesh
+	# Bold sweeping helical calligraphic wind-ribbon banner (~40 deg helical diagonal pitch, broad camera-readable face!).
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var segs := 12
+	var arc_span := PI * 0.72
+	var arc_r := 1.48
+	var rise_h := 2.35
+	var ribbon_w := 1.22
+	for i in segs:
+		var t0 := float(i) / float(segs)
+		var t1 := float(i + 1) / float(segs)
+		var a0 := (t0 - 0.5) * arc_span
+		var a1 := (t1 - 0.5) * arc_span
+		var w0 := ribbon_w * (0.20 + 0.80 * sin(t0 * PI))
+		var w1 := ribbon_w * (0.20 + 0.80 * sin(t1 * PI))
+		var c0 := Vector3(sin(a0) * arc_r, (t0 - 0.5) * rise_h, (cos(a0) - 0.72) * arc_r)
+		var c1 := Vector3(sin(a1) * arc_r, (t1 - 0.5) * rise_h, (cos(a1) - 0.72) * arc_r)
+		# Orient ribbon breadth cleanly perpendicular to both spiral tangent and outward radial normal so side views see full width!
+		var tan0 := Vector3(cos(a0) * arc_r * arc_span, rise_h, -sin(a0) * arc_r * arc_span).normalized()
+		var tan1 := Vector3(cos(a1) * arc_r * arc_span, rise_h, -sin(a1) * arc_r * arc_span).normalized()
+		var out0 := Vector3(sin(a0), 0.0, cos(a0)).normalized()
+		var out1 := Vector3(sin(a1), 0.0, cos(a1)).normalized()
+		var off0 := out0.cross(tan0).normalized() * w0 * 0.5
+		var off1 := out1.cross(tan1).normalized() * w1 * 0.5
+		var p0 := c0 - off0
+		var p1 := c0 + off0
+		var p2 := c1 + off1
+		var p3 := c1 - off1
+		for vtx in [[p0, Vector2(0.0, t0)], [p1, Vector2(1.0, t0)], [p2, Vector2(1.0, t1)],
+				[p0, Vector2(0.0, t0)], [p2, Vector2(1.0, t1)], [p3, Vector2(0.0, t1)]]:
+			st.set_uv(vtx[1])
+			st.add_vertex(vtx[0])
+	st.generate_normals()
+	return st.commit()
 
 
 func _net_chunk(view: MultiMeshInstance3D, shader: Shader) -> void:

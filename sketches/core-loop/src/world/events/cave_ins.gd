@@ -5,6 +5,8 @@ const Palette := preload("res://src/core/palette.gd")
 const RubbleFall := preload("res://src/world/events/rubble_fall.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const _EROSION_ATLAS := preload("res://assets/textures/fx/nb3_fx_erosion_atlas.png")
+const _RADIAL_MASKS := preload("res://assets/textures/fx/nb3_fx_radial_masks.png")
 
 const RADIUS_M := 4.5
 const WARN_S := 1.2
@@ -21,6 +23,7 @@ var last_at := Vector3.INF
 var _seen := {}
 var _live: Array = []
 var _plume_materials: Array[ShaderMaterial] = []
+var _plume_shader: Shader
 var _since_last := INF
 
 
@@ -124,12 +127,14 @@ func _debris(at: Vector3) -> Node3D:
 		chunk.material_override = s.mat
 		chunk.position = s.pos
 		chunk.rotation = s.rot
+		chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		debris.add_child(chunk)
 
 	var rebar := MeshInstance3D.new()
 	rebar.name = "RubbleRebar"
 	rebar.mesh = _rebar_cluster_mesh()
 	rebar.material_override = CraftPropMeshes.weathered_material(Palette.RUST.darkened(0.25), 0.72, 0.48, 0.0, "cavein_rebar")
+	rebar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	debris.add_child(rebar)
 
 	var plume := MeshInstance3D.new()
@@ -137,6 +142,7 @@ func _debris(at: Vector3) -> Node3D:
 	plume.mesh = _dust_plume_mesh(RADIUS_M * 0.92, 4.4)
 	var plume_mat := _make_plume_material()
 	plume.material_override = plume_mat
+	plume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	plume.position = Vector3(0.0, -0.45, 0.0)
 	debris.add_child(plume)
 	_plume_materials.append(plume_mat)
@@ -214,10 +220,10 @@ static func _dust_plume_mesh(radius: float, height: float) -> ArrayMesh:
 	for ring in rings:
 		var v0 := float(ring) / float(rings)
 		var v1 := float(ring + 1) / float(rings)
-		var r0 := lerpf(radius * 0.48, radius, v0)
-		var r1 := lerpf(radius * 0.48, radius, v1)
-		var y0 := lerpf(-height * 0.55, height * 0.45, v0)
-		var y1 := lerpf(-height * 0.55, height * 0.45, v1)
+		var r0 := lerpf(radius * 0.56, radius * 1.15, v0)
+		var r1 := lerpf(radius * 0.56, radius * 1.15, v1)
+		var y0 := lerpf(-height * 0.45, height * 0.92, v0)
+		var y1 := lerpf(-height * 0.45, height * 0.92, v1)
 		for s in segs:
 			var u0 := float(s) / float(segs)
 			var u1 := float(s + 1) / float(segs)
@@ -247,26 +253,48 @@ static func _dust_plume_mesh(radius: float, height: float) -> ArrayMesh:
 	return st.commit()
 
 
-static func _make_plume_material() -> ShaderMaterial:
-	var shader := Shader.new()
-	shader.code = """shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never;
-uniform vec3 dust_color : source_color = vec3(0.76, 0.62, 0.44);
+func _make_plume_material() -> ShaderMaterial:
+	if _plume_shader == null:
+		_plume_shader = Shader.new()
+		_plume_shader.code = """shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
+uniform sampler2D erosion_map : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform sampler2D radial_map : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform vec3 dust_hi : source_color = vec3(0.88, 0.72, 0.46);
+uniform vec3 dust_mid : source_color = vec3(0.62, 0.48, 0.34);
+uniform vec3 dust_shadow : source_color = vec3(0.28, 0.20, 0.15);
+uniform vec3 ink_col : source_color = vec3(0.11, 0.08, 0.06);
 uniform float motion = 1.0;
 
 void fragment() {
-	float t = TIME * 1.4 * motion;
-	float edge_y = smoothstep(0.0, 0.25, UV.y) * smoothstep(1.0, 0.68, UV.y);
-	float swirl = 0.5 + 0.5 * sin(UV.x * 18.84 + UV.y * 8.0 - t * 2.4);
-	float billow = 0.5 + 0.5 * cos(UV.x * 31.4 - UV.y * 5.0 + t * 1.8);
-	float density = mix(0.42, 1.0, swirl * 0.6 + billow * 0.4);
-	ALBEDO = mix(dust_color * 0.8, dust_color * 1.15, UV.y * 0.6 + swirl * 0.4);
-	ALPHA = clamp(edge_y * density * 0.52, 0.0, 0.72);
+	float t = TIME * 0.48 * motion;
+	float billow = texture(erosion_map, vec2(UV.x * 2.4 + t * 0.22, UV.y * 1.35 - t * 0.55)).r;
+	float puffs = texture(radial_map, vec2(fract(UV.x * 3.0), fract(UV.y * 1.6 - t * 0.45))).r;
+	float crown_wave = 0.72 + 0.26 * sin(UV.x * 18.8495 + t * 1.2) * (0.5 + 0.5 * puffs);
+	float edge_y = smoothstep(0.0, 0.14, UV.y) * (1.0 - smoothstep(crown_wave - 0.16, crown_wave, UV.y));
+	float field = (billow * 0.58 + puffs * 0.52) * edge_y;
+	float aa = max(fwidth(field), 0.015);
+	float cut = 0.22;
+	if (field < cut) {
+		discard;
+	}
+	float band = field - cut;
+	float hi_t = smoothstep(0.22 - aa, 0.34 + aa, band);
+	float mid_t = smoothstep(0.09 - aa, 0.18 + aa, band);
+	float rim_ink = 1.0 - smoothstep(0.0, max(0.095, aa * 1.5), band);
+	vec3 col = mix(dust_shadow, dust_mid, mid_t);
+	col = mix(col, dust_hi, hi_t * (0.45 + 0.55 * UV.y));
+	col = mix(col, ink_col, rim_ink * 0.94);
+	ALBEDO = col;
+	ALPHA = clamp(smoothstep(0.0, 0.06 + aa, band) * 0.92, 0.0, 0.94);
 }
 """
 	var mat := ShaderMaterial.new()
-	mat.shader = shader
-	mat.set_shader_parameter("dust_color", Palette.SANDSTONE.lerp(Palette.SAND, 0.25))
+	mat.shader = _plume_shader
+	mat.set_shader_parameter("erosion_map", _EROSION_ATLAS)
+	mat.set_shader_parameter("radial_map", _RADIAL_MASKS)
+	mat.set_shader_parameter("dust_hi", Palette.SANDSTONE.lerp(Palette.SAND, 0.35))
+	mat.set_shader_parameter("dust_mid", Palette.SANDSTONE.darkened(0.24))
 	mat.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion else 1.0)
 	return mat
 

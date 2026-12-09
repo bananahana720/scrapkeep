@@ -55,8 +55,24 @@ func _is_calm() -> bool:
 	return reduced_motion
 
 
-static func reset_for_tests() -> void:
-	pass
+var _fx_shader: Shader
+
+
+func _make_hero_fx_material(priority: int) -> ShaderMaterial:
+	if _fx_shader == null:
+		_fx_shader = Shader.new()
+		_fx_shader.code = """shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
+void fragment() {
+	vec3 vibrant = min(COLOR.rgb * 1.18 + vec3(0.03), vec3(1.22));
+	ALBEDO = vibrant;
+	ALPHA = COLOR.a;
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = _fx_shader
+	mat.render_priority = priority
+	return mat
 
 
 func setup() -> void:
@@ -66,13 +82,7 @@ func setup() -> void:
 	view.name = "HeroFxLines"
 	view.mesh = _mesh
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.render_priority = PRIORITY
-	view.material_override = mat
+	view.material_override = _make_hero_fx_material(PRIORITY)
 	view.top_level = true
 	add_child(view)
 
@@ -81,14 +91,7 @@ func setup() -> void:
 	ribbon_view.name = "HeroFxRibbons"
 	ribbon_view.mesh = _ribbon_mesh
 	ribbon_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var rmat := StandardMaterial3D.new()
-	rmat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	rmat.vertex_color_use_as_albedo = true
-	rmat.vertex_color_is_srgb = true
-	rmat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	rmat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	rmat.render_priority = PRIORITY
-	ribbon_view.material_override = rmat
+	ribbon_view.material_override = _make_hero_fx_material(PRIORITY)
 	ribbon_view.top_level = true
 	add_child(ribbon_view)
 	set_process(false)

@@ -6,6 +6,8 @@ const Schema := preload("res://src/world/park/park_schema.gd")
 const Rows := preload("res://src/core/event_kinds.gd")
 const ActivityView := preload("res://src/world/activity_view.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const _EROSION_ATLAS := preload("res://assets/textures/fx/nb3_fx_erosion_atlas.png")
+const _WIND_RIBBON := preload("res://assets/textures/fx/nb3_fx_wind_ribbon.png")
 const FOG_ALPHA := 0.14
 const RIM_FEATHER_M := 2.4
 
@@ -23,6 +25,7 @@ var _size := Vector3.ZERO
 var _safe_radius := 0.0
 var _visual: MeshInstance3D
 var _material: ShaderMaterial
+var _fog_shader: Shader
 var _safe_view: Node3D
 var facts: Array = []
 
@@ -42,6 +45,7 @@ func setup(at: Vector3, size: Vector3, safe_radius: float, damage: float, seed_v
 	_visual.mesh = _mist_volume_mesh(_size)
 	_material = _make_fog_material(_centre + Vector3.UP * _size.y * 0.5, _size * 0.5)
 	_visual.material_override = _material
+	_visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_visual)
 	var vpos := _centre + Vector3.UP * _size.y * 0.5
 	if _visual.is_inside_tree():
@@ -197,10 +201,13 @@ static func _add_plane_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3,
 	st.add_vertex(d)
 
 
-static func _make_fog_material(volume_center: Vector3, volume_half: Vector3) -> ShaderMaterial:
-	var shader := Shader.new()
-	shader.code = """shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never;
+func _make_fog_material(volume_center: Vector3, volume_half: Vector3) -> ShaderMaterial:
+	if _fog_shader == null:
+		_fog_shader = Shader.new()
+		_fog_shader.code = """shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
+uniform sampler2D fog_mask : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform sampler2D curl_mask : filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform vec2 safe_at;
 uniform float safe_radius = 6.0;
 uniform float rim_feather = 2.4;
@@ -217,22 +224,46 @@ void vertex() {
 void fragment() {
 	float dist = length(world_at.xz - safe_at);
 	float safe_mask = smoothstep(safe_radius - 0.55, safe_radius + rim_feather, dist);
-	float rim_glow = exp(-pow((dist - safe_radius) / max(0.5, rim_feather * 0.45), 2.0));
+	// Crisp luminous cel safe-zone ring separating safe interior from cel fog!
+	float rim_d = abs(dist - safe_radius);
+	float rim_core = 1.0 - smoothstep(0.18, 0.42, rim_d);
+	float rim_glow = exp(-pow(rim_d / max(0.45, rim_feather * 0.34), 2.0));
+	float rim_border = (1.0 - smoothstep(0.36, 0.56, rim_d)) * smoothstep(0.24, 0.38, rim_d);
 	vec3 rel = abs(world_at - volume_center) / max(volume_half, vec3(0.01));
 	float edge_x = 1.0 - smoothstep(0.76, 1.0, rel.x);
 	float edge_z = 1.0 - smoothstep(0.76, 1.0, rel.z);
-	float edge_y = 1.0 - smoothstep(0.72, 1.0, rel.y);
-	float t = TIME * 0.42 * motion;
-	float wisp_a = 0.5 + 0.5 * sin(world_at.x * 0.24 + t * 1.6 + sin(world_at.z * 0.19 - t * 1.1) * 1.5);
-	float wisp_b = 0.5 + 0.5 * cos(world_at.z * 0.31 - t * 1.3 + world_at.y * 0.45);
-	float mist = mix(0.55, 1.15, wisp_a * 0.62 + wisp_b * 0.38);
-	vec3 col = mix(tint.rgb * 0.88, tint.rgb * 1.24, wisp_a * 0.5 + rim_glow * 0.5);
+	float edge_y = 1.0 - smoothstep(0.74, 1.0, rel.y);
+	float t = TIME * 0.14 * motion;
+	vec2 uv_a = world_at.xz * 0.075 + vec2(t * 0.55, -t * 0.32) + vec2(world_at.y * 0.035);
+	vec2 uv_b = world_at.xz * 0.12 + vec2(-t * 0.42, t * 0.48) - vec2(world_at.y * 0.025);
+	float billow = texture(fog_mask, uv_a).r;
+	float curl = texture(curl_mask, uv_b).g;
+	float mist_field = billow * 0.62 + curl * 0.38;
+	float aa = max(fwidth(mist_field), 0.015);
+	float cel_a = smoothstep(0.28 - aa, 0.38 + aa, mist_field);
+	float cel_b = smoothstep(0.54 - aa, 0.64 + aa, mist_field);
+	float billow_rim = smoothstep(0.22 - aa, 0.28, mist_field) * (1.0 - smoothstep(0.28, 0.36 + aa, mist_field));
+	vec3 deep_fog = vec3(0.36, 0.54, 0.56);
+	vec3 mid_fog = vec3(0.60, 0.77, 0.75);
+	vec3 hi_fog = vec3(0.88, 0.92, 0.84);
+	vec3 col = mix(deep_fog, mid_fog, cel_a);
+	col = mix(col, hi_fog, cel_b * 0.85);
+	col = mix(col, vec3(0.15, 0.22, 0.25), billow_rim * 0.82 * safe_mask);
+	// Luminous aqua-mint -> ivory safe rim framed by dark petrol border
+	vec3 safe_ring_col = mix(vec3(0.58, 0.92, 0.82), vec3(0.92, 0.96, 0.88), rim_core);
+	col = mix(col, safe_ring_col, clamp(rim_glow * 0.85 + rim_core * 0.7, 0.0, 1.0));
+	col = mix(col, vec3(0.09, 0.18, 0.21), rim_border * 0.90);
+	float fog_body = safe_mask * mix(0.22, 0.72, cel_a * 0.55 + cel_b * 0.45);
+	float rim_alpha = clamp(rim_core * 0.90 + rim_border * 0.85 + rim_glow * 0.45, 0.0, 0.92);
+	float a_boost = clamp(tint.a / 0.14, 0.0, 1.4);
 	ALBEDO = col;
-	ALPHA = clamp((safe_mask * mist + rim_glow * 0.32) * edge_x * edge_z * edge_y * tint.a, 0.0, 0.65);
+	ALPHA = clamp(max(fog_body, rim_alpha) * edge_x * edge_z * edge_y * a_boost, 0.0, 0.88);
 }
 """
 	var mat := ShaderMaterial.new()
-	mat.shader = shader
+	mat.shader = _fog_shader
+	mat.set_shader_parameter("fog_mask", _EROSION_ATLAS)
+	mat.set_shader_parameter("curl_mask", _WIND_RIBBON)
 	mat.set_shader_parameter("rim_feather", RIM_FEATHER_M)
 	mat.set_shader_parameter("volume_center", volume_center)
 	mat.set_shader_parameter("volume_half", volume_half)

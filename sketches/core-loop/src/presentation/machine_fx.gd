@@ -40,6 +40,7 @@ const MOMENTS := {
 const WORDS := {"fleet_heavy": "KLANG", "ancient_heavy": "KRZZT", "stagger": "KRNK", "elite": "CLOCKED OUT"}
 const WARM_GLYPHS := "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789!?.,'+-%"
 const ELITE_SIGH := {"steam_puff": 8}
+const ANCIENT_ELITE_SIGH := {"seam_motes": 8, "arc_fizz": 6}
 const WORD_TINT := {"fleet": Palette.BRASS, "ancient": Palette.ANCIENT}
 
 const SPECIALS := {
@@ -162,13 +163,7 @@ func setup(ctx_ref) -> void:
 	_cable_mesh = ImmediateMesh.new()
 	view.mesh = _cable_mesh
 	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.vertex_color_is_srgb = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.blend_mode = BaseMaterial3D.BLEND_MODE_ADD
-	view.material_override = mat
+	view.material_override = _cable_arc_material()
 	root.add_child(view)
 	var events = ctx.events
 	SignalWire.listen(events, "enemy_spawned", _on_spawned)
@@ -228,7 +223,8 @@ func fire(effects: Dictionary, at: Vector3, tint := Color.TRANSPARENT, cls := "P
 		var pool: Array = _fx[id]
 		var p: GPUParticles3D = pool[_fx_next[id]]
 		_fx_next[id] = (_fx_next[id] + 1) % pool.size()
-		FxLibrary.fire(p, id, "enemy_struck", count, at, tint if FxLibrary.SPECS[id]["colour"] == "row" else Color.TRANSPARENT)
+		var fx_style := 2.0 if id == "phase_ring" and tint == Palette.ANCIENT else -1.0
+		FxLibrary.fire(p, id, "enemy_struck", count, at, tint if FxLibrary.SPECS[id]["colour"] == "row" else Color.TRANSPARENT, Vector3.ZERO, fx_style)
 		spawned[id] = spawned.get(id, 0) + 1
 		fired += 1
 	return fired
@@ -558,7 +554,7 @@ func _on_died(at: Vector3, _scrap: int, enemy: Node3D, kind: String, family: Str
 		fire(MOMENTS[family]["chunk"], lifted, Color.TRANSPARENT, "P1")
 		if kill_mark != null:
 			kill_mark.card(at + Vector3.UP * WORD_HEIGHT * 0.8)
-			fire(ELITE_SIGH, at + Vector3.UP * WORD_HEIGHT * 0.5, Color.TRANSPARENT, "P1")
+			fire(ELITE_SIGH if family == "fleet" else ANCIENT_ELITE_SIGH, at + Vector3.UP * WORD_HEIGHT * 0.5, Color.TRANSPARENT, "P1")
 			_note("clock_out", family, at)
 		else:
 			word(WORDS["elite"], at + Vector3.UP * WORD_HEIGHT, WORD_TINT[family], true)
@@ -631,8 +627,9 @@ func _sample_statuses() -> void:
 		var id := enemy.get_instance_id()
 		seen[id] = true
 		var want := {}
+		var status_family := family_of(String(enemy.get("faction"))) if enemy.get("faction") != null else "fleet"
 		if bool(enemy.diegetic_status_active("slag")):
-			want["slag"] = ["steam_jet", 4, _lift(enemy) + 0.5, Palette.AMBER]
+			want["slag"] = ["fuse_sputter" if status_family == "ancient" else "steam_jet", 4, _lift(enemy) + 0.5, Palette.AMBER]
 		if bool(enemy.diegetic_status_active("arc")):
 			want["arc"] = ["arc_crawl", 5, _lift(enemy) * 0.8, Palette.COBALT]
 		var held: Dictionary = _status_emitters.get(id, {})
@@ -923,3 +920,22 @@ func _process(delta: float) -> void:
 
 func alive_follows() -> int:
 	return _follows.size()
+
+
+var _cable_shader: Shader
+
+
+func _cable_arc_material() -> ShaderMaterial:
+	if _cable_shader == null:
+		_cable_shader = Shader.new()
+		_cable_shader.code = """shader_type spatial;
+render_mode unshaded, cull_disabled, blend_add, depth_draw_never;
+void fragment() {
+	vec3 hot = mix(COLOR.rgb * 1.15, vec3(0.99, 0.95, 0.78), 0.35);
+	ALBEDO = hot;
+	ALPHA = COLOR.a;
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = _cable_shader
+	return mat
