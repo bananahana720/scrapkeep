@@ -26,12 +26,16 @@ const MAX_BANK_RAD := deg_to_rad(20.0)
 const MAX_LEAN_RAD := deg_to_rad(16.0)
 const MAX_RECOIL_RAD := deg_to_rad(18.0)
 const GFORCE_MULT := 1.22
+const STEP_SMOOTH := 0.0
+const STEP_30 := 30.0
+const STEP_HZ := STEP_30
 
 var gforce_mult := GFORCE_MULT
 var pilot_class := "pylon_engineer"
 var liveliness_weight := 1.0
 var glance_blend := 0.0
 var reduced_motion_override := -1
+var step_hz := STEP_HZ
 
 var _phase := 0.0
 var _look_yaw := 0.0
@@ -48,6 +52,14 @@ var _secondary_lag := 0.0
 var _secondary_vel := 0.0
 var _throttle := 0.0
 var _pedal_phase := 0.0
+var _step_clock := 0.0
+var _step_bucket := -1
+var _held_phase := 0.0
+var _held_secondary := 0.0
+var _held_bank_sec := 0.0
+var _held_bounce_sec := 0.0
+var _held_recoil_sec := 0.0
+var _has_held := false
 
 var _has_prev_xf := false
 var _prev_origin := Vector3.ZERO
@@ -87,6 +99,12 @@ func is_reduced_motion() -> bool:
 	return PilotAntics.reduced_motion or MotionPrefs.reduced_motion
 
 
+func effective_step_hz(rate := step_hz) -> float:
+	if is_reduced_motion() or rate <= 0.0:
+		return 0.0
+	return rate
+
+
 func profile() -> Dictionary:
 	return SPECIES_PROFILES.get(pilot_class, DEFAULT_PROFILE)
 
@@ -117,6 +135,14 @@ func reset_state() -> void:
 	_secondary_vel = 0.0
 	_throttle = 0.0
 	_pedal_phase = 0.0
+	_step_clock = 0.0
+	_step_bucket = -1
+	_held_phase = 0.0
+	_held_secondary = 0.0
+	_held_bank_sec = 0.0
+	_held_bounce_sec = 0.0
+	_held_recoil_sec = 0.0
+	_has_held = false
 	_has_prev_xf = false
 	_apply_cockpit_controls(0.0)
 
@@ -182,6 +208,27 @@ func step_motion(
 	var speed_norm := clampf(local_velocity.length() / 16.0, 0.0, 1.0)
 	_throttle = lerpf(_throttle, speed_norm, 1.0 - exp(-8.0 * dt))
 	_pedal_phase = fmod(_pedal_phase + dt * (1.5 + speed_norm * 7.5), TAU)
+	var hz := effective_step_hz(step_hz)
+	if hz <= 0.0:
+		_step_clock = 0.0
+		_step_bucket = -1
+		_held_phase = _phase
+		_held_secondary = _secondary_lag
+		_held_bank_sec = _bank
+		_held_bounce_sec = _bounce
+		_held_recoil_sec = _recoil
+		_has_held = true
+	else:
+		var bucket := int(floorf(_step_clock * hz + 1e-6))
+		_step_clock += dt
+		if not _has_held or bucket != _step_bucket:
+			_held_phase = _phase
+			_held_secondary = _secondary_lag
+			_held_bank_sec = _bank
+			_held_bounce_sec = _bounce
+			_held_recoil_sec = _recoil
+			_step_bucket = bucket
+			_has_held = true
 	_apply_cockpit_controls(liveliness_weight)
 
 
@@ -414,23 +461,31 @@ func _process_modification() -> void:
 		_apply_world_axis_rotation(skel, "upper_arm.L", Vector3.RIGHT, (-_recoil * 0.35) * w)
 		_apply_world_axis_rotation(skel, "upper_arm.R", Vector3.RIGHT, (-_recoil * 0.35) * w)
 
+	var sec_phase := _held_phase if _has_held else _phase
+	var sec_lag := _held_secondary if _has_held else _secondary_lag
+	var sec_bank := _held_bank_sec if _has_held else _bank
+	var sec_bounce := _held_bounce_sec if _has_held else _bounce
+	var sec_recoil := _held_recoil_sec if _has_held else _recoil
+	var sec_breath := (sin(sec_phase) * 0.72 + sin(sec_phase * 2.0 + 0.6) * 0.28) * w
+	var sec_sway := sin(sec_phase * 0.5 + 0.9) * deg_to_rad(1.6) * w
+
 	var ear_g := float(prof.ear_gain) * w
-	var ear_lag := (_secondary_lag * 0.65 + breath * deg_to_rad(3.0)) * ear_g
-	_apply_world_axis_rotation(skel, "ear.L", Vector3.BACK, ear_lag + _bank * 0.35 * ear_g)
-	_apply_world_axis_rotation(skel, "ear.R", Vector3.BACK, -ear_lag + _bank * 0.35 * ear_g)
-	_apply_world_axis_rotation(skel, "ear.L", Vector3.RIGHT, (_bounce * 0.55 - _recoil * 0.45) * ear_g)
-	_apply_world_axis_rotation(skel, "ear.R", Vector3.RIGHT, (_bounce * 0.55 - _recoil * 0.45) * ear_g)
+	var ear_lag := (sec_lag * 0.65 + sec_breath * deg_to_rad(3.0)) * ear_g
+	_apply_world_axis_rotation(skel, "ear.L", Vector3.BACK, ear_lag + sec_bank * 0.35 * ear_g)
+	_apply_world_axis_rotation(skel, "ear.R", Vector3.BACK, -ear_lag + sec_bank * 0.35 * ear_g)
+	_apply_world_axis_rotation(skel, "ear.L", Vector3.RIGHT, (sec_bounce * 0.55 - sec_recoil * 0.45) * ear_g)
+	_apply_world_axis_rotation(skel, "ear.R", Vector3.RIGHT, (sec_bounce * 0.55 - sec_recoil * 0.45) * ear_g)
 
 	var crest_g := float(prof.crest_gain) * w
-	_apply_world_axis_rotation(skel, "crest", Vector3.RIGHT, (_secondary_lag * 0.50 + absf(_recoil) * 0.85 + breath * deg_to_rad(2.5)) * crest_g)
-	_apply_world_axis_rotation(skel, "curl.L", Vector3.BACK, (_secondary_lag * 0.45 + sway) * ear_g)
-	_apply_world_axis_rotation(skel, "curl.R", Vector3.BACK, (-_secondary_lag * 0.45 + sway) * ear_g)
+	_apply_world_axis_rotation(skel, "crest", Vector3.RIGHT, (sec_lag * 0.50 + absf(sec_recoil) * 0.85 + sec_breath * deg_to_rad(2.5)) * crest_g)
+	_apply_world_axis_rotation(skel, "curl.L", Vector3.BACK, (sec_lag * 0.45 + sec_sway) * ear_g)
+	_apply_world_axis_rotation(skel, "curl.R", Vector3.BACK, (-sec_lag * 0.45 + sec_sway) * ear_g)
 
 	var gog_g := float(prof.goggles_gain) * w
-	var gog_pitch := clampf((_bounce * 0.22 - _recoil * 0.16) * gog_g, -deg_to_rad(2.5), deg_to_rad(2.5))
+	var gog_pitch := clampf((sec_bounce * 0.22 - sec_recoil * 0.16) * gog_g, -deg_to_rad(2.5), deg_to_rad(2.5))
 	_apply_world_axis_rotation(skel, "goggles", Vector3.RIGHT, gog_pitch)
 
 	var tail_g := float(prof.tail_gain) * w
-	var tail_wag := (sin(_phase * 1.5) * deg_to_rad(5.5) - _bank * 0.75) * tail_g
+	var tail_wag := (sin(sec_phase * 1.5) * deg_to_rad(5.5) - sec_bank * 0.75) * tail_g
 	_apply_world_axis_rotation(skel, "tail.01", Vector3.UP, tail_wag)
 	_apply_world_axis_rotation(skel, "tail.02", Vector3.UP, tail_wag * 1.25)

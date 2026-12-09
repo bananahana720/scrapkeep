@@ -81,7 +81,7 @@ const SHELL_SWING := 0.15
 
 const SPRING := 420.0
 const DAMPING := 17.0
-const MAX_SQUASH := 0.45
+const MAX_SQUASH := 0.50
 const SPRING_STEP := 1.0 / 120.0
 const MAX_SPRING_STEPS := 64
 
@@ -136,8 +136,10 @@ const LOG_CAP := 2048
 
 var _reduced_motion := false
 var _last_shot_feel_ms := -10000
+var _last_coil_ms := -10000
 var _squash := 0.0
 var _squash_velocity := 0.0
+var _squash_hold := 0.0
 var _axis := Vector3.UP
 var _plant_t := -1.0
 var _pylon_parts := {}
@@ -309,8 +311,10 @@ func _reset() -> void:
 		camera.set_lock(null)
 	_squash = 0.0
 	_squash_velocity = 0.0
+	_squash_hold = 0.0
 	_plant_t = -1.0
 	_last_shot_feel_ms = -10000
+	_last_coil_ms = -10000
 	_hits.clear()
 	_kills.clear()
 	_blasts.clear()
@@ -390,10 +394,24 @@ func _rim_flash(tint: Color, scale := 1.0) -> void:
 
 
 func squash(amount: float, axis: Vector3) -> void:
-	_squash = clampf(amount, -MAX_SQUASH, MAX_SQUASH)
+	var boosted := amount * (1.14 if (not _reduced_motion and amount >= 0.28) else 1.0)
+	_squash = clampf(boosted, -MAX_SQUASH, MAX_SQUASH)
 	_squash_velocity = 0.0
+	_squash_hold = 0.052 if (not _reduced_motion and amount >= 0.25) else 0.0
 	if axis.length_squared() > 0.01:
 		_axis = axis.normalized()
+	if not _reduced_motion and amount >= 0.28 and player != null:
+		var now := SimClock.msec()
+		if vfx != null and vfx.has_method("anticipation_coil") and now - _last_coil_ms >= 160:
+			_last_coil_ms = now
+			var base_at: Vector3 = player.shown_position() - _axis * (Tuning.RADIUS * 0.92)
+			var col: Color = player.class_color() if player.has_method("class_color") else Palette.AMBER
+			vfx.anticipation_coil(base_at, _axis, absf(_squash), col)
+		var pod: Node = player.pod_mount() if player.has_method("pod_mount") else null
+		if pod != null:
+			var live := pod.find_child("PilotLiveliness", true, false)
+			if live != null and live.has_method("trigger_landing"):
+				live.trigger_landing(clampf(amount * 2.2, 0.5, 1.8))
 
 
 func pulse(amount: float) -> void:
@@ -402,14 +420,15 @@ func pulse(amount: float) -> void:
 
 
 func _on_landed(impact: float) -> void:
-	squash(clampf(impact / 26.0, 0.0, 0.42), player.state.contact_normal)
+	squash(clampf(impact / 24.0, 0.0, 0.44), player.state.contact_normal)
 	rumble("landed", clampf((impact - 10.0) / 16.0, 0.0, 1.0))
 	if impact > 18.0:
 		_camera("kick", "landed", Vector3.DOWN, impact * 0.012)
 
 
 func _on_jumped(air: bool) -> void:
-	squash(-0.22 if air else -0.28, Vector3.UP)
+	if not _reduced_motion:
+		squash(-0.24 if air else -0.30, Vector3.UP)
 
 
 func _on_slammed(_at: Vector3, strength: float, _flatness: float) -> void:
@@ -431,8 +450,9 @@ func _process(delta: float) -> void:
 	var juice: Node3D = player.juice_node()
 	var basis := _axis_scale(_axis, _squash)
 	var flat: Vector3 = player.planar_velocity()
-	if flat.length() > 1.0:
-		basis = _axis_scale(flat.normalized(), -0.1 * player.speed_fraction()) * basis
+	if not _reduced_motion and flat.length() > 1.0:
+		var smear := lerpf(0.06, 0.20, smoothstep(0.20, 1.0, player.speed_fraction()))
+		basis = _axis_scale(flat.normalized(), -smear) * basis
 	juice.basis = basis.scaled(Vector3.ONE * shell)
 	var ground: Vector3 = player.state.contact_normal if player.state.grounded else Vector3.UP
 	juice.position = -_axis * Tuning.RADIUS * clampf(_squash, -0.3, MAX_SQUASH) * 0.9 * shell + ground * Tuning.RADIUS * (shell - 1.0)
@@ -452,9 +472,12 @@ func step_springs(delta: float) -> void:
 	var spring := float(preset["spring"])
 	var damping := float(preset["damping"])
 	for _i in steps:
-		var accel := -spring * _squash - damping * _squash_velocity
-		_squash_velocity += accel * h
-		_squash += _squash_velocity * h
+		if _squash_hold > 0.0:
+			_squash_hold = maxf(0.0, _squash_hold - h)
+		else:
+			var accel := -spring * _squash - damping * _squash_velocity
+			_squash_velocity += accel * h
+			_squash += _squash_velocity * h
 		var shell_accel := SHELL_RATE * SHELL_RATE * (target - shell) - 2.0 * 0.45 * SHELL_RATE * _shell_velocity
 		_shell_velocity += shell_accel * h
 		shell += _shell_velocity * h
@@ -465,8 +488,9 @@ static func _axis_scale(axis: Vector3, amount: float) -> Basis:
 	var right := Vector3.RIGHT if absf(up.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
 	right = (right - up * right.dot(up)).normalized()
 	var align := Basis(right, up, right.cross(up))
-	var side := 1.0 + amount * 0.5
-	return align * Basis.from_scale(Vector3(side, 1.0 - amount, side)) * align.transposed()
+	var y_scale := clampf(1.0 - amount, 0.44, 1.56)
+	var side := 1.0 / sqrt(y_scale)
+	return align * Basis.from_scale(Vector3(side, y_scale, side)) * align.transposed()
 
 
 func squash_amount() -> float:

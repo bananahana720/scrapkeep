@@ -337,6 +337,16 @@ func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
 	last_spire_vault = {}
 	_rigid.external_accel = Vector3.ZERO
 	_rigid.teleport(point, velocity)
+	if _rigid.is_inside_tree():
+		_rigid.reset_physics_interpolation()
+	if _visual_root != null:
+		if _visual_root.is_inside_tree():
+			_visual_root.global_position = point
+			_visual_root.global_basis = Basis.IDENTITY
+			_visual_root.reset_physics_interpolation()
+		else:
+			_visual_root.position = point
+			_visual_root.basis = Basis.IDENTITY
 
 
 func set_velocity_now(velocity: Vector3, cause := "launched") -> void:
