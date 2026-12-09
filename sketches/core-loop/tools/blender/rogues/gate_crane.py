@@ -21,8 +21,9 @@ import polish
 from common import Part
 
 kit.setup()
-# Explicit hero bevels + UV2 AO/edge bake (sharp_angle=72 shares 45-deg chamfers -> <=4900 V & 1.0000 manifold!)
-polish.enable(detail=1, subsurf=0, bevel=0.0, sharp_angle=72.0, edge=0.16, ao_strength=0.45)
+# Explicit hero chamfers + UV2 24-ray AO bake (edge=0.0 keeps neutral UV2.y=0.5 so BakeLook
+# edge_lift.gdshader keeps full petrol/brass/oxide reads without cream washout on sharp plates).
+polish.enable(detail=1, subsurf=0, bevel=0.0, sharp_angle=72.0, edge=0.0, ao_strength=0.45)
 
 HALF = 3.6
 root = common.empty("GateCrane")
@@ -366,21 +367,19 @@ armour = Part("GateCraneArmour")
 armour.bevel = 0.0
 bind_plate = kit.weights(armour)
 for side, index in [(-1, 4), (1, 5)]:
-    outline = [(side * 0.015, 0.71)]
+    outline = []
     for k in range(7):
         a = math.pi / 2 - math.pi * k / 6
         outline.append((side * (0.015 + 0.715 * math.cos(a)), 0.715 * math.sin(a)))
-    outline.append((side * 0.015, -0.71))
     if side < 0:
         outline.reverse()
     m_main = Matrix.Translation(at(0, -2.40, 5.55)) @ Matrix.Rotation(math.pi / 2, 4, "X")
     armour.prism("part_state", outline, 0.08, matrix=m_main, color=SLATE_MID)
-    # Bright proud brushed-slate steel face panel (reads crisp & light inside the brass drum ring like gate_crane_ref.png!)
-    inner_out = [(side * 0.065, 0.58)]
+    # Bright proud brushed-slate steel face panel (strictly convex D-loop, zero inverted rear-cap normals)
+    inner_out = []
     for k in range(6):
         a = math.pi / 2 - math.pi * k / 5
         inner_out.append((side * (0.065 + 0.57 * math.cos(a)), 0.57 * math.sin(a)))
-    inner_out.append((side * 0.065, -0.58))
     if side < 0:
         inner_out.reverse()
     m_in = Matrix.Translation(at(0, -2.445, 5.55)) @ Matrix.Rotation(math.pi / 2, 4, "X")

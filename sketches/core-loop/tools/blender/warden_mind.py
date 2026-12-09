@@ -73,8 +73,8 @@ DUST = common.mix("petrol", "sandstone", 0.34)
 UNDER = common.mix("petrol", "charcoal", 0.44)
 BONE_CERAMIC = common.mix("bone", "sandstone", 0.28)
 BONE_EDGE = common.mix("petrol", "bone", 0.32)
-COLLAR_OCHRE = common.mix("sandstone", "amber", 0.42)
-COLLAR_DARK = common.mix("charcoal", "oxide", 0.24)
+COLLAR_OCHRE = common.mix("sandstone", "charcoal", 0.44)
+COLLAR_DARK = common.mix("charcoal", "petrol", 0.22)
 GLOVE = "petrol"
 GLOVE_UNDER = IRON
 GLOVE_MARK = "123456"
@@ -405,8 +405,8 @@ def build_body():
         (0.68, 1.32, ENAMEL),
         (0.76, 1.56, IRON),
         (0.86, 1.56, BONE_EDGE),
-        (0.90, 1.44, COLLAR_OCHRE),
-        (1.36, 1.44, COLLAR_OCHRE),
+        (0.90, 1.34, COLLAR_DARK),
+        (1.36, 1.34, COLLAR_DARK),
         (1.40, 1.58, BONE_EDGE),
         (1.52, 1.56, IRON),
         (1.62, 1.18, ENAMEL_DEEP),
@@ -416,18 +416,22 @@ def build_body():
         (2.55, 1.80, ENAMEL_DEEP),
     ], segs=16, slot="ancient_enamel")
 
-    # Recessed dark ceramic groove lines flanking the ochre ceramic glyph band
+    # Recessed dark ceramic groove lines flanking the matte stoneware collar band
     for y in (0.87, 1.39):
         p.on("Hand", p.ring, "rubber", 1.38, 1.52, 0.055, 16, loc=B((0, y, 0)))
 
-    # Carved matte stoneware/ceramic geometric fretwork relief collar band (pure matte ceramic `paint`, zero copper/metal/bolts!)
-    p.on("Hand", p.ring, "paint", 1.38, 1.465, 0.44, 16, loc=B((0, 1.13, 0)), color=COLLAR_OCHRE)
-    for k in range(12):
-        a = k * math.tau / 12.0
-        r_blk = 1.480
-        p.on("Hand", p.box, "paint", (0.18, 0.075, 0.28),
-             loc=B((r_blk * math.cos(a), 1.13, r_blk * math.sin(a))),
-             rot=(0.0, 0.0, -a + math.pi * 0.5), color=COLLAR_DARK if k % 2 else BONE_CERAMIC, alpha=0.0)
+    # Carved matte stoneware/ceramic architectural collar band (pure matte ceramic `paint`, zero metal/bolts/studs!)
+    # Recessed muted stoneware sleeve framed by smooth continuous stoneware moldings + recessed dark ceramic fret grooves.
+    p.on("Hand", p.ring, "paint", 1.35, 1.445, 0.44, 16, loc=B((0, 1.13, 0)), color=COLLAR_OCHRE)
+    for y_lip in (0.945, 1.315):
+        p.on("Hand", p.ring, "paint", 1.37, 1.478, 0.068, 16, loc=B((0, y_lip, 0)), color=COLLAR_OCHRE)
+    p.on("Hand", p.ring, "paint", 1.40, 1.466, 0.052, 16, loc=B((0, 1.13, 0)), color=COLLAR_DARK)
+    for k in range(8):
+        a = k * math.tau / 8.0
+        r_grv = 1.438
+        p.on("Hand", p.box, "rubber", (0.11, 0.044, 0.30),
+             loc=B((r_grv * math.cos(a), 1.13, r_grv * math.sin(a))),
+             rot=(0.0, 0.0, -a + math.pi * 0.5))
 
     # Palm
     bones.append(("Palm", (0.0, 2.9, 0.0), "Hand"))
