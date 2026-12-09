@@ -135,17 +135,21 @@ func _draw() -> void:
 	var w := ICON + GAP + UiDraw.width(title, FONT)
 	var x := (size.x - w) * 0.5
 	var mid := (ICON + 8.0) * 0.5 if not line.is_empty() else size.y * 0.5
-	draw_texture_rect(Icons.texture(icon_id), Rect2(Vector2(x, mid - ICON * 0.5), Vector2(ICON, ICON)), false, Icons.tint(icon_id, color))
-	_words(x + ICON + GAP, mid, title, FONT)
-	var rule_y := ICON + 7.0 if not line.is_empty() else size.y - 1.0
-	draw_line(Vector2(x, rule_y), Vector2(x + w, rule_y), Color(color, 0.6), 2.0)
+	var banner := Rect2(Vector2(x - float(UiTokens.GAP_XL), mid - ICON * 0.5 - float(UiTokens.GAP_M)),
+		Vector2(w + float(UiTokens.GAP_XL) * 2.0, ICON + float(UiTokens.GAP_M) * 2.0))
+	UiDraw.hand_plate(self, banner, UiTokens.Hand.FLEET)
+	UiDraw.icon(self, Icons.texture(icon_id), Rect2(Vector2(x, mid - ICON * 0.5), Vector2(ICON, ICON)), Icons.tint(icon_id, color))
+	_words(x + ICON + GAP, mid - 1.0, title, FONT)
 	if line.is_empty():
 		return
-	var y := ICON + 8.0 + LINE_GAP
+	var y := banner.end.y + LINE_GAP
 	var crew := String(voices(line)["crew"])
 	if not crew.is_empty():
-		_words((size.x - UiDraw.width(crew, LINE_FONT)) * 0.5, y + LINE_FONT * 0.5, crew, LINE_FONT)
-		y += LINE_FONT + LINE_GAP
+		var cw := UiDraw.width(crew, LINE_FONT)
+		var cp := Rect2(Vector2((size.x - cw) * 0.5 - float(UiTokens.GAP_M), y - 2.0), Vector2(cw + float(UiTokens.GAP_M) * 2.0, LINE_FONT + 6.0))
+		UiDraw.pill(self, cp, UiTokens.hand_fill(UiTokens.Hand.ROGUE), UiTokens.hand_edge(UiTokens.Hand.ROGUE))
+		_words((size.x - cw) * 0.5, y + LINE_FONT * 0.5, crew, LINE_FONT)
+		y += LINE_FONT + LINE_GAP + 4.0
 	var memo := memo_size()
 	if memo == Vector2.ZERO:
 		return

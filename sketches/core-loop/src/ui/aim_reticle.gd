@@ -6,6 +6,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
+const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 
 const RING := 13.0
@@ -415,43 +416,61 @@ func _draw() -> void:
 		centre = get_viewport_rect().size * 0.5 + shake_offset()
 		_cover = cover(centre)
 	var color: Color = style["color"]
+	var ink := _back(UiDraw.OUTLINE)
 	if player.kit.on(Augments.GRAPPLE):
 		var ready := EventKinds.line_color("locked")
-		draw_arc(centre, HARPOON_RING, 0.0, TAU, 48, _back(Color(ready, 0.25)), HARPOON_WIDTH)
-		draw_arc(centre, HARPOON_RING, -PI * 0.5, -PI * 0.5 + TAU * harpoon_fill, 48, _thin(ready), HARPOON_WIDTH)
+		draw_arc(centre, HARPOON_RING, 0.0, TAU, 48, ink, HARPOON_WIDTH + 2.4, true)
+		draw_arc(centre, HARPOON_RING, 0.0, TAU, 48, _back(Color(ready, 0.28)), HARPOON_WIDTH, true)
+		draw_arc(centre, HARPOON_RING, -PI * 0.5, -PI * 0.5 + TAU * harpoon_fill, 48, _thin(ready), HARPOON_WIDTH, true)
 	if gauge > 0.0:
-		draw_arc(centre, GAUGE_RING, 0.0, TAU, 48, _back(Color(UiTokens.INK, BACKING_ALPHA)), GAUGE_WIDTH + UiTokens.EDGE)
+		draw_arc(centre, GAUGE_RING, 0.0, TAU, 48, ink, GAUGE_WIDTH + UiTokens.EDGE + 1.0, true)
 		draw_arc(centre, GAUGE_RING, -PI * 0.5, -PI * 0.5 + TAU * clampf(gauge, 0.0, 1.0), 48, _thin(gauge_color),
-			GAUGE_WIDTH + (1.5 if gauge >= 1.0 else 0.0))
+			GAUGE_WIDTH + (1.5 if gauge >= 1.0 else 0.0), true)
 	_draw_meter(centre)
 	match drawn_shape(style):
 		"dot":
+			draw_circle(centre, 4.2, ink)
 			draw_circle(centre, 2.5, color)
 		"cross":
-			draw_line(centre - Vector2(8.0, 0.0), centre + Vector2(8.0, 0.0), color, 2.0)
-			draw_line(centre - Vector2(0.0, 8.0), centre + Vector2(0.0, 8.0), color, 2.0)
+			draw_line(centre - Vector2(9.2, 0.0), centre + Vector2(9.2, 0.0), ink, 4.4)
+			draw_line(centre - Vector2(0.0, 9.2), centre + Vector2(0.0, 9.2), ink, 4.4)
+			draw_line(centre - Vector2(8.0, 0.0), centre + Vector2(8.0, 0.0), color, 2.2)
+			draw_line(centre - Vector2(0.0, 8.0), centre + Vector2(0.0, 8.0), color, 2.2)
 		"ring":
-			draw_circle(centre, RING, _back(Color(color, 0.3)))
-			draw_arc(centre, RING, 0.0, TAU, 40, _thin(color), 2.5)
+			draw_circle(centre, RING, _back(Color(color, 0.24)))
+			draw_arc(centre, RING, 0.0, TAU, 40, ink, 5.0, true)
+			draw_arc(centre, RING, 0.0, TAU, 40, _thin(color), 2.5, true)
+			var brass := _thin(UiTokens.hand_edge(UiTokens.Hand.FLEET))
+			for i in 4:
+				var d := Vector2.from_angle(PI * 0.5 * float(i))
+				draw_line(centre + d * (RING - 1.5), centre + d * (RING + 3.2), ink, 3.6)
+				draw_line(centre + d * (RING - 1.0), centre + d * (RING + 2.5), brass, 1.6)
+			draw_circle(centre, 4.0, ink)
 			draw_circle(centre, 2.5, color)
 		"hollow_ring":
-			draw_arc(centre, RING, 0.0, TAU, 40, _thin(color), 2.5)
+			draw_arc(centre, RING, 0.0, TAU, 40, ink, 5.0, true)
+			draw_arc(centre, RING, 0.0, TAU, 40, _thin(color), 2.5, true)
 		"brackets":
 			var at := centre
 			if camera != null and not camera.is_position_behind(aim["point"]):
 				at = camera.unproject_position(aim["point"])
-			draw_line(centre, at, Color(color, 0.6), 1.5)
+			draw_line(centre, at, ink, 3.4)
+			draw_line(centre, at, Color(color, 0.72), 1.6)
+			draw_circle(centre, 3.6, ink)
 			draw_circle(centre, 2.0, color)
 		"diamond":
 			var at := centre
 			if camera != null and not camera.is_position_behind(aim["point"]):
 				at = camera.unproject_position(aim["point"])
-			draw_line(centre, at, Color(color, 0.6), 1.5)
+			draw_line(centre, at, ink, 3.4)
+			draw_line(centre, at, Color(color, 0.72), 1.6)
+			draw_circle(centre, 3.6, ink)
 			draw_circle(centre, 2.0, color)
 			var points := PackedVector2Array([
 				at + Vector2(0.0, -DIAMOND), at + Vector2(DIAMOND, 0.0),
 				at + Vector2(0.0, DIAMOND), at + Vector2(-DIAMOND, 0.0), at + Vector2(0.0, -DIAMOND)])
-			draw_polyline(points, color, 2.5)
+			draw_polyline(points, ink, 5.2, true)
+			draw_polyline(points, color, 2.6, true)
 	_draw_cadence(centre)
 	_draw_hit_tick(centre)
 	_draw_deflect_pip(centre)
@@ -502,10 +521,12 @@ func _draw_ack(centre: Vector2) -> void:
 	var expand := 0.0 if reduced_motion else (1.0 - frac) * 3.0 * _ack_strength
 	var inner := RING + ACK_INNER + expand
 	var outer := RING + ACK_OUTER + expand
-	var c := _thin(Color(_ack_color, 0.85 * frac))
+	var c := _thin(Color(_ack_color, 0.88 * frac))
+	var ink := _back(Color(UiDraw.OUTLINE, UiDraw.OUTLINE.a * frac))
 	var width := ACK_WIDTH * (0.5 + 0.5 * frac)
 	for i in 4:
 		var dir := Vector2.from_angle(PI * 0.25 + PI * 0.5 * float(i))
+		draw_line(centre + dir * (inner - 0.5), centre + dir * (outer + 0.6), ink, width + 2.0)
 		draw_line(centre + dir * inner, centre + dir * outer, c, width)
 
 

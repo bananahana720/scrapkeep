@@ -51,7 +51,9 @@ func _init(read: Dictionary) -> void:
 	name = "ChasePlate"
 	_said = said(read)
 	var plate = ScrapFrame.hand_plate(UiTokens.Hand.OLD_WORKS, SERIAL)
-	plate.set_content_margin_all(UiTokens.GAP_L)
+	plate.content_margin_left = UiTokens.GAP_XL
+	plate.content_margin_right = UiTokens.GAP_XL
+	plate.content_margin_top = UiTokens.GAP_L
 	plate.content_margin_bottom = UiTokens.GAP_XL
 	add_theme_stylebox_override("panel", plate)
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -62,7 +64,7 @@ func _init(read: Dictionary) -> void:
 	add_child(column)
 	if String(read["next"]) != "":
 		var head := _line(column)
-		head.add_child(_icon("ring", Color(Palette.SLATE, 0.8), ICON))
+		head.add_child(_icon("ring", _works().quiet, ICON))
 		_flap = AchievementsPage.flap(String(read["name"]), UiTokens.LABEL)
 		_flap.name = "Flap"
 		head.add_child(_flap)
@@ -77,6 +79,11 @@ func _init(read: Dictionary) -> void:
 	var count: Dictionary = read["secrets"]
 	if not count.is_empty():
 		if String(read["next"]) != "":
+			var rule := ColorRect.new()
+			rule.color = Color(_works().edge, 0.45)
+			rule.custom_minimum_size = Vector2(0.0, 1.0)
+			rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			column.add_child(rule)
 			var gap := Control.new()
 			gap.custom_minimum_size.y = UiTokens.GAP_S
 			gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -87,7 +94,7 @@ func _init(read: Dictionary) -> void:
 		pips.name = "Pips"
 		for i in int(count["total"]):
 			var found := i < int(count["found"])
-			pips.add_child(_icon("star" if found else "ring", UiTokens.ACCENT if found else Color(Palette.SLATE, 0.8), PIP))
+			pips.add_child(_icon("star" if found else "ring", UiTokens.ACCENT if found else _works().quiet, PIP))
 
 
 func _ready() -> void:

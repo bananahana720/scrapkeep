@@ -1,6 +1,7 @@
 extends Control
 
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const UiDraw := preload("res://src/ui/ui_draw.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 
@@ -11,6 +12,7 @@ const RIM := 2.5
 const EDGE := 3.0
 const LIFT := Vector2(0.0, -38.0)
 const AVOID_GAP := float(UiTokens.GAP_XS)
+const AVOID_HYSTERESIS := float(UiTokens.GAP_S)
 const EMPTY_SHADE := 0.62
 const BANG_HALF := 2.5
 const BANG_TOP := -11.0
@@ -23,6 +25,7 @@ const SPIKE_MIN := 8.0
 const SPIKE_HALF := 12.0
 const BALL_CLEAR := 2.0
 const POINTER_MIN_PX := 14.0
+const POINTER_HIDE_PX := 8.0
 const FILL_COLOR := Palette.HAZARD
 
 var avoid := Rect2()
@@ -30,6 +33,8 @@ var pointer := Vector2.ZERO
 var ball_box := Rect2()
 var run := -1.0
 var _at := Vector2.ZERO
+var _avoided := false
+var _pointer_latched := false
 
 
 func _init() -> void:
@@ -53,11 +58,16 @@ func aim(cam: Camera3D, ball: Vector3, escape: Dictionary) -> void:
 	var dir := Vector2.ZERO
 	var box := Rect2()
 	if cam != null and escape.has("source"):
-		dir = screen_dir(cam, ball, escape["source"])
+		var source: Vector3 = escape["source"]
+		var threshold := POINTER_HIDE_PX if _pointer_latched else POINTER_MIN_PX
+		dir = _screen_dir_threshold(cam, ball, source, threshold)
+		_pointer_latched = dir != Vector2.ZERO
 		if not cam.is_position_behind(ball):
 			var c := cam.unproject_position(ball)
 			var r := (cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS) - c).length()
 			box = Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
+	else:
+		_pointer_latched = false
 	if dir != pointer or box != ball_box:
 		pointer = dir
 		ball_box = box
@@ -65,9 +75,13 @@ func aim(cam: Camera3D, ball: Vector3, escape: Dictionary) -> void:
 
 
 static func screen_dir(cam: Camera3D, ball: Vector3, source: Vector3) -> Vector2:
+	return _screen_dir_threshold(cam, ball, source, POINTER_MIN_PX)
+
+
+static func _screen_dir_threshold(cam: Camera3D, ball: Vector3, source: Vector3, min_px: float) -> Vector2:
 	if not cam.is_position_behind(source):
 		var d := cam.unproject_position(source) - cam.unproject_position(ball)
-		return d.normalized() if d.length() >= POINTER_MIN_PX else Vector2.ZERO
+		return d.normalized() if d.length() >= min_px else Vector2.ZERO
 	var inv := cam.global_transform.affine_inverse()
 	var off := inv * source - inv * ball
 	var flat := Vector2(off.x, -off.y)
@@ -118,8 +132,12 @@ func spike_tip() -> Vector2:
 
 func follow(ball_top: Vector2) -> void:
 	var at := (ball_top + LIFT).round()
-	if _box(at).intersects(avoid):
+	var zone := avoid.grow(AVOID_HYSTERESIS) if _avoided and avoid.has_area() else avoid
+	if zone.has_area() and _box(at).intersects(zone):
+		_avoided = true
 		at.y = floorf(avoid.position.y - HALF - KEYLINE - RIM - AVOID_GAP)
+	else:
+		_avoided = false
 	if at != _at:
 		_at = at
 		queue_redraw()
@@ -172,6 +190,10 @@ func _draw() -> void:
 	var filled := fill_points(inner, run)
 	if filled.size() >= 3:
 		draw_colored_polygon(filled, FILL_COLOR)
-	draw_rect(Rect2(-BANG_HALF, BANG_TOP, BANG_HALF * 2.0, BANG_FOOT - BANG_TOP), UiTokens.TEXT)
-	draw_rect(Rect2(-DOT_SIZE * 0.5, DOT_TOP, DOT_SIZE, DOT_SIZE), UiTokens.TEXT)
+	var bang := Rect2(-BANG_HALF, BANG_TOP, BANG_HALF * 2.0, BANG_FOOT - BANG_TOP)
+	var dot := Rect2(-DOT_SIZE * 0.5, DOT_TOP, DOT_SIZE, DOT_SIZE)
+	draw_rect(bang.grow(1.5), UiDraw.OUTLINE)
+	draw_rect(dot.grow(1.5), UiDraw.OUTLINE)
+	draw_rect(bang, UiTokens.TEXT)
+	draw_rect(dot, UiTokens.TEXT)
 	draw_set_transform(Vector2.ZERO)

@@ -2,6 +2,7 @@ extends Control
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -209,38 +210,43 @@ class Piece extends Control:
 		var fade := clampf((1.0 - p) / 0.2, 0.0, 1.0)
 		var rm := UiTokens.reduced_motion
 		var snap := 1.0 if rm else ease(clampf(age / SNAP_S, 0.0, 1.0), 0.35)
+		var keeper_fill := UiTokens.hand_fill(UiTokens.Hand.KEEPER)
+		var lifted := UiTokens.lift_contrast(color, keeper_fill, 4.5)
 		var backdrop := Rect2(Vector2.ZERO, SIZE)
-		draw_rect(backdrop, Color(color.darkened(0.9), 0.86 * fade))
-		draw_rect(backdrop, Color(color, 0.8 * fade), false, 1.5)
-		var y := GLYPH * 0.5 + 4.0
-		var first := Vector2(GLYPH * 0.5 + 6.0, y)
-		var second := first + Vector2(lerpf(GLYPH * 2.2, GLYPH * 1.18, snap), 0.0)
-		_icon(first, part_icons[0], fade)
-		_icon(second, part_icons[1], fade)
+		UiDraw.hand_plate(self, backdrop, UiTokens.Hand.KEEPER, fade, Color(lifted, 0.65))
+		var y := GLYPH * 0.5 + 8.0
+		var first := Vector2(GLYPH * 0.5 + 10.0, y)
+		var second := first + Vector2(lerpf(GLYPH * 2.1, GLYPH * 1.15, snap), 0.0)
+		_icon(first, part_icons[0], fade, lifted)
+		_icon(second, part_icons[1], fade, lifted)
 		if snap > 0.65:
 			var mid := (first + second) * 0.5
-			draw_line(mid + Vector2(-3.0, 0.0), mid + Vector2(3.0, 0.0), Color(color.lightened(0.45), fade), 2.0)
-			draw_line(mid + Vector2(0.0, -3.0), mid + Vector2(0.0, 3.0), Color(color.lightened(0.45), fade), 2.0)
-		var from := second + Vector2(GLYPH * 0.65, 0.0)
+			draw_line(mid + Vector2(-3.5, 0.0), mid + Vector2(3.5, 0.0), Color(UiDraw.OUTLINE, fade), 4.0)
+			draw_line(mid + Vector2(0.0, -3.5), mid + Vector2(0.0, 3.5), Color(UiDraw.OUTLINE, fade), 4.0)
+			draw_line(mid + Vector2(-3.0, 0.0), mid + Vector2(3.0, 0.0), Color(lifted.lightened(0.35), fade), 2.0)
+			draw_line(mid + Vector2(0.0, -3.0), mid + Vector2(0.0, 3.0), Color(lifted.lightened(0.35), fade), 2.0)
+		var from := second + Vector2(GLYPH * 0.62, 0.0)
 		var reach := 1.0 if rm else clampf((p - 0.16) / 0.18, 0.0, 1.0)
-		var to := from + Vector2(GLYPH * 0.95 * reach, 0.0)
+		var to := from + Vector2(GLYPH * 0.85 * reach, 0.0)
 		if reach > 0.0:
-			draw_line(from, to, Color(color, fade), 3.0)
-			draw_colored_polygon(PackedVector2Array([to + Vector2(7.0, 0.0), to + Vector2(-2.0, -6.0), to + Vector2(-2.0, 6.0)]), Color(color, fade))
+			draw_line(from, to, Color(UiDraw.OUTLINE, fade), 5.2)
+			draw_line(from, to, Color(lifted, fade), 2.8)
+			draw_colored_polygon(PackedVector2Array([to + Vector2(7.0, 0.0), to + Vector2(-2.0, -6.0), to + Vector2(-2.0, 6.0)]), Color(lifted, fade))
 		var pop := 1.0 if rm else clampf((p - 0.34) / 0.16, 0.0, 1.0)
 		if pop > 0.0:
-			_glyph(to + Vector2(GLYPH * 0.78, 0.0), shape, lerpf(0.6, 1.0, pop), fade * pop)
+			_glyph(to + Vector2(GLYPH * 0.72, 0.0), shape, lerpf(0.6, 1.0, pop), fade * pop, lifted)
 		if label != "":
 			var font := UiFonts.bold()
-			var at_label := Vector2(6.0, GLYPH + 24.0)
-			draw_string_outline(font, at_label, label, HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - 12.0, NAME_FONT, 4, Color(color.darkened(0.92), fade))
-			draw_string(font, at_label, label, HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - 12.0, NAME_FONT, Color(color.lightened(0.35), fade))
+			var at_label := Vector2(10.0, GLYPH + 24.0)
+			var text_col := UiTokens.lift_contrast(color.lightened(0.35), keeper_fill, 4.5)
+			draw_string_outline(font, at_label, label, HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - 20.0, NAME_FONT, 4, Color(UiDraw.OUTLINE, fade))
+			draw_string(font, at_label, label, HORIZONTAL_ALIGNMENT_LEFT, SIZE.x - 20.0, NAME_FONT, Color(text_col, fade))
 
-	func _glyph(centre: Vector2, silhouette: String, scale_by: float, alpha: float) -> void:
+	func _glyph(centre: Vector2, silhouette: String, scale_by: float, alpha: float, lifted: Color) -> void:
 		var side := GLYPH * scale_by
-		draw_circle(centre, side * 0.62, Color(color.darkened(0.85), 0.7 * alpha))
-		draw_texture_rect(Icons.shape(silhouette), Rect2(centre - Vector2.ONE * side * 0.5, Vector2.ONE * side), false, Color(color, alpha))
+		UiDraw.badge_circle(self, centre, side * 0.56, UiTokens.hand_fill(UiTokens.Hand.KEEPER).darkened(0.25), lifted, alpha)
+		UiDraw.icon(self, Icons.shape(silhouette), Rect2(centre - Vector2.ONE * side * 0.42, Vector2.ONE * side * 0.84), Color(lifted, alpha))
 
-	func _icon(centre: Vector2, icon: String, alpha: float) -> void:
-		draw_circle(centre, GLYPH * 0.62, Color(color.darkened(0.85), 0.7 * alpha))
-		draw_texture_rect(Icons.texture(icon), Rect2(centre - Vector2.ONE * GLYPH * 0.5, Vector2.ONE * GLYPH), false, Icons.tint(icon, Color(color, alpha)))
+	func _icon(centre: Vector2, icon: String, alpha: float, lifted: Color) -> void:
+		UiDraw.badge_circle(self, centre, GLYPH * 0.54, UiTokens.hand_fill(UiTokens.Hand.KEEPER).darkened(0.25), lifted, alpha)
+		UiDraw.icon(self, Icons.texture(icon), Rect2(centre - Vector2.ONE * GLYPH * 0.42, Vector2.ONE * GLYPH * 0.84), Icons.tint(icon, Color(lifted, alpha)))

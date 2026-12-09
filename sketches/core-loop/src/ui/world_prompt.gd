@@ -2,6 +2,7 @@ extends Label
 
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const UiDraw := preload("res://src/ui/ui_draw.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const Keycap := preload("res://src/ui/keycap.gd")
@@ -36,6 +37,7 @@ var _parsed_from := ""
 var keycap := ""
 var gauge := -1.0
 var _glyph := false
+var _last_sig := ""
 
 
 func _init() -> void:
@@ -202,7 +204,17 @@ func text_width() -> float:
 
 
 func _process(_delta: float) -> void:
-	if visible:
+	if not visible:
+		return
+	var p := parts()
+	var sig := "%s|%s|%s|%s|%s|%.3f|%s|%s|%.1f|%s" % [
+		String(p["title"]), String(p["detail"]), String(p["icon"]),
+		keycap, str(near), gauge, str(owner_placed), str(detail_shown),
+		crossbar_x if is_finite(crossbar_x) else -1.0,
+		get_theme_color("font_color").to_html(true),
+	]
+	if sig != _last_sig:
+		_last_sig = sig
 		queue_redraw()
 
 
@@ -236,26 +248,35 @@ func _draw() -> void:
 		return
 	var rows := drawn_rows()
 	var row_h := maxf(ICON, font.get_height(title_size()))
+	var keeper_fill := UiTokens.hand_fill(UiTokens.Hand.KEEPER)
+	var ink := UiTokens.lift_contrast(color, keeper_fill, 4.5)
+	if extent.y <= 34.0:
+		var pill_rect := Rect2(Vector2(-8.0, -4.0), extent + Vector2(16.0, 8.0))
+		UiDraw.pill(self, pill_rect, keeper_fill, UiTokens.hand_edge(UiTokens.Hand.KEEPER))
+	else:
+		var plate := Rect2(Vector2(-12.0, -8.0), extent + Vector2(24.0, 16.0))
+		UiDraw.hand_plate(self, plate, UiTokens.Hand.KEEPER)
 	var x := (extent.x - float(rows[0]["width"])) * 0.5
 	if keycap != "":
 		var cap := Keycap.size_of(keycap, ICON)
-		Keycap.draw(self, Vector2(x + cap.x * 0.5, row_h * 0.5), keycap, color, ICON)
+		Keycap.draw(self, Vector2(x + cap.x * 0.5, row_h * 0.5), keycap, ink, ICON)
 		x += cap.x + ICON_GAP
 	var icon: String = parts()["icon"]
-	draw_texture_rect(Icons.texture(icon), Rect2(Vector2(x, (row_h - ICON) * 0.5), Vector2(ICON, ICON)), false, Icons.tint(icon, color))
+	UiDraw.icon(self, Icons.texture(icon), Rect2(Vector2(x, (row_h - ICON) * 0.5), Vector2(ICON, ICON)), Icons.tint(icon, ink))
 	if gauge >= 0.0:
 		var centre := Vector2(x + ICON * 0.5, row_h * 0.5)
-		draw_arc(centre, ICON * 0.72, 0.0, TAU, 32, Color(outline, 0.6), 3.0)
-		draw_arc(centre, ICON * 0.72, -PI * 0.5, -PI * 0.5 + TAU * clampf(gauge, 0.0, 1.0), 32, color, 3.0)
+		draw_arc(centre, ICON * 0.72, 0.0, TAU, 32, UiDraw.OUTLINE, 5.2, true)
+		draw_arc(centre, ICON * 0.72, 0.0, TAU, 32, Color(ink, 0.25), 2.8, true)
+		draw_arc(centre, ICON * 0.72, -PI * 0.5, -PI * 0.5 + TAU * clampf(gauge, 0.0, 1.0), 32, ink, 3.0, true)
 	var baseline := (row_h + font.get_ascent(title_size()) - font.get_descent(title_size())) * 0.5
 	var at := Vector2(x + ICON + ICON_GAP, baseline)
 	draw_string_outline(font, at, lines[0], HORIZONTAL_ALIGNMENT_LEFT, -1, title_size(), 6, outline)
-	draw_string(font, at, lines[0], HORIZONTAL_ALIGNMENT_LEFT, -1, title_size(), color)
+	draw_string(font, at, lines[0], HORIZONTAL_ALIGNMENT_LEFT, -1, title_size(), ink)
 	var y := row_h
 	for i in range(1, lines.size()):
 		y += LINE_GAP + font.get_ascent(detail_size())
 		var w: float = rows[i]["width"]
 		var line_at := Vector2((extent.x - w) * 0.5, y)
 		draw_string_outline(font, line_at, lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, detail_size(), 5, outline)
-		draw_string(font, line_at, lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, detail_size(), Color(color, 0.9))
+		draw_string(font, line_at, lines[i], HORIZONTAL_ALIGNMENT_LEFT, -1, detail_size(), Color(ink, 0.92))
 		y += font.get_descent(detail_size())

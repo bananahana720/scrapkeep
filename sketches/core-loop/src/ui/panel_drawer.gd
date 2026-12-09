@@ -18,6 +18,7 @@ func setup(game_ref, tuning_panel_ref) -> void:
 	name = "PanelDrawer"
 	layer = 20
 	_root = PanelContainer.new()
+	_root.theme_type_variation = UiTokens.HAND_VARIATIONS[UiTokens.Hand.FLEET]
 	_root.position = Vector2(380.0, 96.0)
 	add_child(_root)
 	var box := VBoxContainer.new()

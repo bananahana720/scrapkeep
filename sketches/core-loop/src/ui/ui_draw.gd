@@ -5,10 +5,12 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 
 
-const OUTLINE := Color(0.0, 0.0, 0.0, 0.85)
-const TRACK := Color(0.14, 0.16, 0.16, 0.85)
-const ICON_EDGE := 1.5
+const OUTLINE := Color(0.07, 0.055, 0.043, 0.92)
+const TRACK := Color(0.09, 0.11, 0.11, 0.92)
+const ICON_EDGE := 1.6
 const CHAMFER := 6.0
+const COMPACT_PLATE_PX := 88.0
+const COMPACT_PLATE_MIN := 0.46
 
 
 static func width(text: String, font_size: int, numbers := false) -> float:
@@ -40,25 +42,92 @@ static func icon(canvas: CanvasItem, texture: Texture2D, rect: Rect2, tint: Colo
 	canvas.draw_texture_rect(texture, rect, false, tint)
 
 
-static func bar(canvas: CanvasItem, rect: Rect2, fraction: float, color: Color) -> void:
-	canvas.draw_rect(rect.grow(1.5), OUTLINE)
+static func bar(canvas: CanvasItem, rect: Rect2, fraction: float, color: Color, segments := 0) -> void:
+	canvas.draw_rect(rect.grow(2.0), OUTLINE)
 	canvas.draw_rect(rect, TRACK)
-	var fill := Rect2(rect.position, Vector2(rect.size.x * clampf(fraction, 0.0, 1.0), rect.size.y))
-	if fill.size.x > 0.0:
+	var sh_h := minf(2.0, rect.size.y * 0.25)
+	canvas.draw_rect(Rect2(rect.position, Vector2(rect.size.x, sh_h)), Color(0.0, 0.0, 0.0, 0.42))
+	var clamped := clampf(fraction, 0.0, 1.0)
+	var fill := Rect2(rect.position, Vector2(rect.size.x * clamped, rect.size.y))
+	if fill.size.x > 0.5:
 		canvas.draw_rect(fill, color)
+		var hi_h := minf(3.0, fill.size.y * 0.28)
+		var lo_h := minf(2.5, fill.size.y * 0.24)
+		canvas.draw_rect(Rect2(fill.position, Vector2(fill.size.x, hi_h)), color.lightened(0.28))
+		canvas.draw_rect(Rect2(Vector2(fill.position.x, fill.end.y - lo_h), Vector2(fill.size.x, lo_h)), color.darkened(0.28))
+		if clamped > 0.02 and clamped < 0.99:
+			canvas.draw_rect(Rect2(Vector2(fill.end.x - 1.5, fill.position.y), Vector2(1.5, fill.size.y)), color.lightened(0.45))
+	if segments > 1:
+		for i in range(1, segments):
+			var x := rect.position.x + rect.size.x * (float(i) / float(segments))
+			canvas.draw_line(Vector2(x, rect.position.y), Vector2(x, rect.end.y), OUTLINE, 1.6)
 
 
-static func panel(canvas: CanvasItem, rect: Rect2) -> void:
-	var c := CHAMFER
-	var outline := PackedVector2Array([
-		rect.position + Vector2(c, 0.0), Vector2(rect.end.x - c, rect.position.y), Vector2(rect.end.x, rect.position.y + c),
-		rect.end - Vector2(0.0, c), rect.end - Vector2(c, 0.0), Vector2(rect.position.x + c, rect.end.y),
-		Vector2(rect.position.x, rect.end.y - c), rect.position + Vector2(0.0, c)])
-	canvas.draw_colored_polygon(outline, Color(Palette.CHARCOAL, 0.88))
-	var inner := PackedVector2Array()
-	for p in outline:
-		inner.append(p + (rect.get_center() - p).normalized() * 3.0)
-	inner.append(inner[0])
-	canvas.draw_polyline(inner, UiTokens.LINE, 2.0)
-	for corner in [rect.position + Vector2(c, c), Vector2(rect.end.x - c, rect.position.y + c), rect.end - Vector2(c, c), Vector2(rect.position.x + c, rect.end.y - c)]:
-		canvas.draw_circle(corner, 2.0, Palette.SAND)
+static func hand_plate_scale(rect: Rect2) -> float:
+	var side := minf(rect.size.x, rect.size.y)
+	return clampf(side / COMPACT_PLATE_PX, COMPACT_PLATE_MIN, 1.0)
+
+
+static func draw_nine_patch_rid(item: RID, rect: Rect2, which: int = UiTokens.Hand.FLEET, alpha := 1.0, tilt := 0.0, draw_center := true, base_xform := Transform2D.IDENTITY) -> float:
+	var tex := UiTokens.nine_patch_texture(which)
+	if tex == null or rect.size.x <= 2.0 or rect.size.y <= 2.0:
+		return 1.0
+	var s := hand_plate_scale(rect)
+	var m := UiTokens.NINE_PATCH_MARGIN
+	var local := Rect2(Vector2.ZERO, rect.size / s)
+	var xform := Transform2D(0.0, Vector2(s, s), 0.0, rect.position) if is_zero_approx(tilt) \
+		else Transform2D(tilt, rect.get_center()) * Transform2D(0.0, Vector2(s, s), 0.0, -rect.size * 0.5)
+	RenderingServer.canvas_item_add_set_transform(item, base_xform * xform)
+	RenderingServer.canvas_item_add_nine_patch(item, local, Rect2(Vector2.ZERO, tex.get_size()), tex.get_rid(),
+		Vector2(m, m), Vector2(m, m), RenderingServer.NINE_PATCH_STRETCH, RenderingServer.NINE_PATCH_STRETCH,
+		draw_center, Color(1.0, 1.0, 1.0, clampf(alpha, 0.0, 1.0)))
+	RenderingServer.canvas_item_add_set_transform(item, base_xform)
+	return s
+
+
+static func hand_plate(canvas: CanvasItem, rect: Rect2, which: int = UiTokens.Hand.FLEET, alpha := 1.0, accent := Color(0.0, 0.0, 0.0, 0.0), base_xform := Transform2D.IDENTITY) -> float:
+	var s := draw_nine_patch_rid(canvas.get_canvas_item(), rect, which, alpha, 0.0, true, base_xform)
+	if accent.a > 0.0:
+		var inset := 15.0 * s
+		if rect.size.x > inset * 2.0 + 4.0 and rect.size.y > inset * 2.0 + 4.0:
+			canvas.draw_rect(rect.grow(-inset), Color(accent, accent.a * alpha), false, 1.8)
+	return s
+
+
+static func pill(canvas: CanvasItem, rect: Rect2, fill: Color, border: Color, alpha := 1.0) -> void:
+	var c := clampf(minf(rect.size.x, rect.size.y) * 0.24, 3.0, CHAMFER)
+	var outer := chamfer_poly(rect.grow(1.5), c + 1.0)
+	var inner := chamfer_poly(rect, c)
+	canvas.draw_colored_polygon(outer, Color(OUTLINE, OUTLINE.a * alpha))
+	canvas.draw_colored_polygon(inner, Color(fill, fill.a * alpha))
+	var closed := inner.duplicate()
+	closed.append(inner[0])
+	canvas.draw_polyline(closed, Color(border, border.a * alpha), 1.6, true)
+	canvas.draw_line(rect.position + Vector2(c + 2.0, 2.0), Vector2(rect.end.x - c - 2.0, rect.position.y + 2.0),
+		Color(border.lightened(0.35), 0.35 * alpha), 1.0)
+
+
+static func badge_circle(canvas: CanvasItem, center: Vector2, radius: float, fill: Color, border: Color, alpha := 1.0) -> void:
+	canvas.draw_circle(center, radius + 2.0, Color(OUTLINE, OUTLINE.a * alpha))
+	canvas.draw_circle(center, radius, Color(fill, fill.a * alpha))
+	canvas.draw_arc(center, radius - 0.8, 0.0, TAU, 24, Color(border, border.a * alpha), 2.0, true)
+
+
+static func chamfer_poly(rect: Rect2, c: float) -> PackedVector2Array:
+	return PackedVector2Array([
+		rect.position + Vector2(c, 0.0), Vector2(rect.end.x - c, rect.position.y),
+		Vector2(rect.end.x, rect.position.y + c), rect.end - Vector2(0.0, c),
+		rect.end - Vector2(c, 0.0), Vector2(rect.position.x + c, rect.end.y),
+		Vector2(rect.position.x, rect.end.y - c), rect.position + Vector2(0.0, c),
+	])
+
+
+static func panel(canvas: CanvasItem, rect: Rect2, which: int = UiTokens.Hand.FLEET, alpha := 1.0) -> void:
+	if UiTokens.nine_patch_texture(which) != null:
+		hand_plate(canvas, rect, which, alpha)
+		return
+	var outline := chamfer_poly(rect, CHAMFER)
+	canvas.draw_colored_polygon(outline, Color(UiTokens.hand_fill(which), 0.92 * alpha))
+	var closed := outline.duplicate()
+	closed.append(outline[0])
+	canvas.draw_polyline(closed, Color(UiTokens.hand_edge(which), alpha), 2.0, true)

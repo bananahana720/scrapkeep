@@ -223,4 +223,22 @@ func _nine_patch_hands() -> void:
 					if c.a > 0.5 and c.g > 0.55 and c.g - c.b > 0.25:
 						seam_hits += 1
 			_t.check("OLD_WORKS corner slice preserves glowing #9DFF3C seam inlay (%d px)" % seam_hits, seam_hits >= 4, "%d px" % seam_hits)
+		var rail_max_delta := 0.0
+		for y in m:
+			var ref_px := img.get_pixel(128, y)
+			for x in range(m, 256 - m):
+				var px := img.get_pixel(x, y)
+				rail_max_delta = maxf(rail_max_delta, maxf(absf(px.r - ref_px.r), maxf(absf(px.g - ref_px.g), maxf(absf(px.b - ref_px.b), absf(px.a - ref_px.a)))))
+		_t.check("%s stretchable middle rail [32..223] is horizontally invariant (delta=%.4f)" % [label, rail_max_delta],
+			rail_max_delta <= 0.015, "delta=%.4f" % rail_max_delta)
+		var cached_a := UiTokens.nine_patch_cached(which)
+		var cached_b := UiTokens.nine_patch_cached(which)
+		_t.check("%s nine_patch_cached reuses the same StyleBoxTexture instance" % label, cached_a == cached_b and cached_a.texture != null)
+	var rust_raw := UiTokens.Palette.RUST
+	var fleet_fill: Color = UiTokens.HANDS[UiTokens.Hand.FLEET].fill
+	_t.check("planted: raw RUST fails 4.5:1 WCAG AA on FLEET fill (%.2f)" % UiTokens.contrast(rust_raw, fleet_fill),
+		UiTokens.contrast(rust_raw, fleet_fill) < 4.5)
+	var rust_lifted := UiTokens.lift_contrast(rust_raw, fleet_fill, 4.5)
+	_t.check("lift_contrast raises muted RUST to >= 4.5:1 on FLEET fill (%.2f)" % UiTokens.contrast(rust_lifted, fleet_fill),
+		UiTokens.contrast(rust_lifted, fleet_fill) >= 4.5, "%.2f" % UiTokens.contrast(rust_lifted, fleet_fill))
 	_t.check("planted: dim 2.0:1 edge on OLD_WORKS fails 3.0:1 edge check", UiTokens.contrast(Color("244248"), UiTokens.HANDS[UiTokens.Hand.OLD_WORKS].fill) < 3.0)

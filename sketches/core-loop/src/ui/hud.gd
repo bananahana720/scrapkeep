@@ -52,15 +52,16 @@ class CogChip extends Control:
 	const ICON := "res_scrap"
 	const COLOR := Palette.STEEL
 	const HOOK_ICON := "res_heft"
-	const WIDTH := 72.0
-	const PIN_WIDTH := 56.0
+	const WIDTH := 80.0
+	const PIN_WIDTH := 52.0
+	const PAD_X := 10.0
 
 	var amount := 0
 	var hook_class := 0
 
 	func _init() -> void:
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
-		custom_minimum_size = Vector2(WIDTH, 24.0)
+		custom_minimum_size = Vector2(WIDTH, 34.0)
 		size = custom_minimum_size
 
 	func set_amount(value: int) -> void:
@@ -86,12 +87,13 @@ class CogChip extends Control:
 		return [Palette.SAND, Palette.AMBER] if hook_class > 0 else [Palette.SAND]
 
 	func _draw() -> void:
+		UiDraw.hand_plate(self, Rect2(Vector2.ZERO, size), UiTokens.Hand.FLEET)
 		var mid := size.y * 0.5
-		UiDraw.icon(self, Icons.texture(ICON), Rect2(Vector2(0.0, mid - 10.0), Vector2(20.0, 20.0)), Icons.tint(ICON, COLOR))
-		UiDraw.text(self, 26.0, mid, str(amount), UiTokens.BODY, Palette.SAND, true)
+		UiDraw.icon(self, Icons.texture(ICON), Rect2(Vector2(PAD_X, mid - 10.0), Vector2(20.0, 20.0)), Icons.tint(ICON, COLOR))
+		UiDraw.text(self, PAD_X + 25.0, mid, str(amount), UiTokens.BODY, Palette.SAND, true)
 		if hook_class > 0:
-			UiDraw.icon(self, Icons.texture(HOOK_ICON), Rect2(Vector2(WIDTH, mid - 10.0), Vector2(20.0, 20.0)), Icons.tint(HOOK_ICON, Palette.AMBER))
-			UiDraw.text(self, WIDTH + 24.0, mid, RunState.roman(hook_class), UiTokens.BODY, Palette.AMBER, true)
+			UiDraw.icon(self, Icons.texture(HOOK_ICON), Rect2(Vector2(WIDTH - 4.0, mid - 10.0), Vector2(20.0, 20.0)), Icons.tint(HOOK_ICON, Palette.AMBER))
+			UiDraw.text(self, WIDTH + 18.0, mid, RunState.roman(hook_class), UiTokens.BODY, Palette.AMBER, true)
 
 
 const TOAST_IN := 0.12
@@ -229,18 +231,19 @@ const ARMOR_PEAK_FLOOR := 100.0
 class ConsumableSlot:
 	extends Control
 
-	const SLOT_SIZE := Vector2(56.0, 68.0)
-	const DUAL_SIZE := Vector2(94.0, 68.0)
-	const NEXT_W := 34.0
+	const SLOT_SIZE := Vector2(60.0, 82.0)
+	const DUAL_SIZE := Vector2(102.0, 82.0)
+	const BOX_H := 58.0
+	const NEXT_W := 38.0
 	const NEXT_GAP := 4.0
 	const BORDER := 2.0
-	const ICON_SIZE := 32.0
-	const NEXT_ICON := 22.0
-	const PIP_RADIUS := 3.5
-	const PIP_GAP := 12.0
-	const PIP_Y := 56.0
-	const STRIPE_H := 5.0
-	const CAP_H := 16.0
+	const ICON_SIZE := 28.0
+	const NEXT_ICON := 20.0
+	const PIP_RADIUS := 3.0
+	const PIP_GAP := 11.0
+	const PIP_Y := 47.0
+	const STRIPE_H := 3.5
+	const CAP_H := 18.0
 
 	var set_piece := false:
 		set(value):
@@ -328,56 +331,55 @@ class ConsumableSlot:
 	func _draw() -> void:
 		if not showing():
 			return
-		var steel := Palette.SLATE.darkened(0.45)
-		var copper := Palette.COPPER
+		var fleet_fill := UiTokens.hand_fill(UiTokens.Hand.FLEET)
+		var brass := UiTokens.hand_edge(UiTokens.Hand.FLEET)
 		var bone := NixieRail.BONE
 		var main_w := SLOT_SIZE.x
-		var main_rect := Rect2(Vector2.ZERO, Vector2(main_w, size.y))
+		var main_rect := Rect2(Vector2.ZERO, Vector2(main_w, BOX_H))
+		var armed := _duplicator_left > 0.0 or _overload_armed
 		var accent: Color = Consumables.color_of(_held[0]) if not _held.is_empty() else (Palette.AMBER if _duplicator_left > 0.0 else Palette.COPPER)
-		draw_rect(main_rect, Color(steel.r, steel.g, steel.b, 0.94), true)
-		draw_rect(Rect2(BORDER, BORDER, main_w - BORDER * 2.0, STRIPE_H), accent, true)
-		draw_rect(main_rect, Palette.AMBER if (_duplicator_left > 0.0 or _overload_armed) else copper, false, BORDER)
+		UiDraw.hand_plate(self, main_rect, UiTokens.Hand.FLEET, 1.0, Palette.AMBER if armed else Color(0.0, 0.0, 0.0, 0.0))
+		draw_rect(Rect2(14.0, 10.0, main_w - 28.0, STRIPE_H), accent, true)
 		if not _held.is_empty():
 			if _icon != null:
-				var icon_pos := Vector2((main_w - ICON_SIZE) * 0.5, STRIPE_H + 5.0)
-				draw_texture_rect(_icon, Rect2(icon_pos, Vector2(ICON_SIZE, ICON_SIZE)), false, Color.WHITE)
+				var icon_pos := Vector2((main_w - ICON_SIZE) * 0.5, 15.0)
+				UiDraw.icon(self, _icon, Rect2(icon_pos, Vector2(ICON_SIZE, ICON_SIZE)), Color.WHITE)
 			else:
-				draw_circle(Vector2(main_w * 0.5, STRIPE_H + 21.0), 11.0, accent)
-		elif _duplicator_left > 0.0 or _overload_armed:
+				draw_circle(Vector2(main_w * 0.5, 29.0), 10.0, accent)
+		elif armed:
 			var armed_icon := Icons.texture("cons_duplicator_spool" if _duplicator_left > 0.0 else "cons_overload_fuse")
-			var icon_pos := Vector2((main_w - ICON_SIZE) * 0.5, STRIPE_H + 5.0)
-			draw_texture_rect(armed_icon, Rect2(icon_pos, Vector2(ICON_SIZE, ICON_SIZE)), false, accent)
-		var cap_id := Glyphs.consumable()
-		var cap_sz := Keycap.size_of(cap_id, CAP_H)
-		Keycap.draw(self, Vector2(BORDER + cap_sz.x * 0.5 + 2.0, STRIPE_H + CAP_H * 0.5 + 3.0), cap_id, bone, CAP_H)
+			var icon_pos := Vector2((main_w - ICON_SIZE) * 0.5, 15.0)
+			UiDraw.icon(self, armed_icon, Rect2(icon_pos, Vector2(ICON_SIZE, ICON_SIZE)), accent)
 		if _duplicator_left > 0.0:
 			var share := clampf(_duplicator_left / Consumables.DUPLICATOR_WINDOW_S, 0.0, 1.0)
-			draw_rect(Rect2(BORDER + 2.0, size.y - 6.0, (main_w - BORDER * 2.0 - 4.0) * share, 3.0), Palette.AMBER, true)
+			draw_rect(Rect2(13.0, BOX_H - 9.0, (main_w - 26.0) * share, 3.0), Palette.AMBER, true)
 		elif _overload_armed:
-			draw_rect(Rect2(BORDER + 2.0, size.y - 6.0, main_w - BORDER * 2.0 - 4.0, 3.0), Palette.COPPER, true)
+			draw_rect(Rect2(13.0, BOX_H - 9.0, main_w - 26.0, 3.0), Palette.COPPER, true)
 		var pips := maxi(_capacity, _held.size())
 		var span := float(pips - 1) * PIP_GAP
 		var start_x := (main_w - span) * 0.5
 		for i in pips:
 			var center := Vector2(start_x + float(i) * PIP_GAP, PIP_Y)
+			draw_circle(center, PIP_RADIUS + 1.2, UiDraw.OUTLINE)
 			if i < _held.size():
 				var pip_col: Color = bone if i == 0 else Consumables.color_of(_held[i])
 				draw_circle(center, PIP_RADIUS, pip_col)
 			else:
-				draw_circle(center, PIP_RADIUS, steel.darkened(0.35))
-				draw_arc(center, PIP_RADIUS, 0.0, TAU, 16, copper, 1.5)
+				draw_circle(center, PIP_RADIUS, fleet_fill.darkened(0.35))
+				draw_arc(center, PIP_RADIUS, 0.0, TAU, 16, brass, 1.5)
+		var cap_id := Glyphs.consumable()
+		Keycap.draw(self, Vector2(main_w * 0.5, BOX_H + 4.0 + Keycap.cap_height(CAP_H) * 0.5), cap_id, bone, CAP_H)
 		if _held.size() >= 2:
 			var nx := main_w + NEXT_GAP
-			var next_rect := Rect2(Vector2(nx, 10.0), Vector2(NEXT_W, size.y - 10.0))
+			var next_rect := Rect2(Vector2(nx, 8.0), Vector2(NEXT_W, BOX_H - 8.0))
 			var next_accent: Color = Consumables.color_of(_held[1])
-			draw_rect(next_rect, Color(steel.r, steel.g, steel.b, 0.84), true)
-			draw_rect(Rect2(nx + BORDER, 10.0 + BORDER, NEXT_W - BORDER * 2.0, STRIPE_H - 1.0), Color(next_accent, 0.85), true)
-			draw_rect(next_rect, Color(copper, 0.75), false, BORDER)
+			UiDraw.hand_plate(self, next_rect, UiTokens.Hand.FLEET, 0.88)
+			draw_rect(Rect2(nx + 9.0, 15.0, NEXT_W - 18.0, STRIPE_H - 0.5), Color(next_accent, 0.9), true)
 			if _next_icon != null:
-				var nip := Vector2(nx + (NEXT_W - NEXT_ICON) * 0.5, 10.0 + STRIPE_H + 8.0)
-				draw_texture_rect(_next_icon, Rect2(nip, Vector2(NEXT_ICON, NEXT_ICON)), false, Color(1.0, 1.0, 1.0, 0.82))
+				var nip := Vector2(nx + (NEXT_W - NEXT_ICON) * 0.5, 22.0)
+				UiDraw.icon(self, _next_icon, Rect2(nip, Vector2(NEXT_ICON, NEXT_ICON)), Color(1.0, 1.0, 1.0, 0.88))
 			else:
-				draw_circle(Vector2(nx + NEXT_W * 0.5, 10.0 + STRIPE_H + 19.0), 8.0, Color(next_accent, 0.82))
+				draw_circle(Vector2(nx + NEXT_W * 0.5, 32.0), 7.5, Color(next_accent, 0.88))
 
 
 class OutlinedIcon:
@@ -618,9 +620,11 @@ func _build_ach_toast() -> void:
 	_ach_panel = PanelContainer.new()
 	_ach_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_ach_panel.visible = false
-	var plate := UiTokens.plate(UiTokens.ACCENT)
-	plate.content_margin_top = UiTokens.GAP_XS
-	plate.content_margin_bottom = UiTokens.GAP_XS
+	var plate := UiTokens.nine_patch(UiTokens.Hand.KEEPER)
+	plate.content_margin_left = UiTokens.GAP_XXL
+	plate.content_margin_right = UiTokens.GAP_XXL
+	plate.content_margin_top = UiTokens.GAP_L
+	plate.content_margin_bottom = UiTokens.GAP_L
 	_ach_panel.add_theme_stylebox_override("panel", plate)
 	layer_node.add_child(_ach_panel)
 	var row := HBoxContainer.new()
@@ -659,10 +663,11 @@ func _build_lore_pulse() -> void:
 	_lore_panel = PanelContainer.new()
 	_lore_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lore_panel.visible = false
-	var plate := UiTokens.plate(UiTokens.TEXT)
-	plate.content_margin_left = UiTokens.GAP_M
-	plate.content_margin_top = UiTokens.GAP_XS
-	plate.content_margin_bottom = UiTokens.GAP_XS
+	var plate := UiTokens.nine_patch(UiTokens.Hand.KEEPER)
+	plate.content_margin_left = UiTokens.GAP_XXL
+	plate.content_margin_right = UiTokens.GAP_XXL
+	plate.content_margin_top = UiTokens.GAP_L
+	plate.content_margin_bottom = UiTokens.GAP_L
 	_lore_panel.add_theme_stylebox_override("panel", plate)
 	layer_node.add_child(_lore_panel)
 	var row := HBoxContainer.new()
@@ -1819,11 +1824,11 @@ func _build_called_shot_cue() -> void:
 	_toasts.add_child(_called_shot_row)
 	var badge := PanelContainer.new()
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var plate := UiTokens.plate(Palette.AMBER)
-	plate.content_margin_left = UiTokens.GAP_M
-	plate.content_margin_right = UiTokens.GAP_M
-	plate.content_margin_top = UiTokens.GAP_XS
-	plate.content_margin_bottom = UiTokens.GAP_XS
+	var plate := UiTokens.nine_patch(UiTokens.Hand.FLEET)
+	plate.content_margin_left = UiTokens.GAP_XXL
+	plate.content_margin_right = UiTokens.GAP_XXL
+	plate.content_margin_top = UiTokens.GAP_L
+	plate.content_margin_bottom = UiTokens.GAP_L
 	badge.add_theme_stylebox_override("panel", plate)
 	_called_shot_row.add_child(badge)
 	var line := HBoxContainer.new()

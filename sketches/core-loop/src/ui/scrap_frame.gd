@@ -1,6 +1,7 @@
 extends StyleBox
 
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
+const UiDraw := preload("res://src/ui/ui_draw.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 
@@ -26,6 +27,7 @@ var halftone := false
 var dividers := PackedFloat32Array()
 var stamped := false
 var seam := Palette.ANCIENT
+var textured := false
 
 
 static func plate(edge: Color, serial_value: int, fill := Color(Palette.CHARCOAL, 0.94), width := 2.0, tape_at := -1.0) -> StyleBox:
@@ -65,6 +67,7 @@ static func hand_plate(which: int, serial_value: int, kindness := false) -> Styl
 	box.halftone = which == Hand.KEEPER
 	box.tilt = row.tilt * (2.0 * quirk(serial_value, 8) - 1.0)
 	box.stamped = which == Hand.FLEET
+	box.textured = true
 	if which == Hand.OLD_WORKS:
 		box.seam = row.kindness_seam if kindness else row.seam
 	return box
@@ -142,7 +145,63 @@ static func _tape_parts(at: Vector2, angle: float, size: Vector2, alpha: float) 
 
 
 func _draw(item: RID, rect: Rect2) -> void:
+	if textured and kind == Kind.PLATE and bg_color.a > 0.0 and minf(rect.size.x, rect.size.y) >= 32.0 and UiTokens.nine_patch_texture(hand) != null:
+		var lean := 0.0 if UiTokens.reduced_motion or hand != Hand.KEEPER else tilt
+		var alpha := clampf(fade, 0.0, 1.0)
+		var s := UiDraw.draw_nine_patch_rid(item, rect, hand, alpha, lean, true)
+		_emit_textured_overlays(item, rect, s, alpha, lean)
+		return
 	_emit(item, parts(rect))
+
+
+func _emit_textured_overlays(item: RID, rect: Rect2, s: float, alpha: float, lean: float) -> void:
+	var overlays := []
+	var inset := 16.0 * s
+	var p := rect.position
+	var e := rect.end
+	if not _near(border_color, UiTokens.hand_edge(hand)) and rect.size.x > inset * 2.0 + 8.0 and rect.size.y > inset * 2.0 + 8.0:
+		var inner := rect.grow(-inset)
+		var pts := PackedVector2Array([
+			inner.position, Vector2(inner.end.x, inner.position.y), inner.end,
+			Vector2(inner.position.x, inner.end.y), inner.position,
+		])
+		overlays.append(_line("accent", pts, Color(border_color, border_color.a * alpha), 2.0, true))
+	if hand == Hand.KEEPER and tape >= 0.0:
+		var x := lerpf(p.x + 28.0 * s + TAPE.x * 0.5, e.x - 28.0 * s - TAPE.x * 0.5, tape)
+		overlays.append_array(_tape_parts(Vector2(x, p.y + 2.0), (quirk(serial, 6) - 0.5) * 0.24, TAPE, alpha))
+	elif hand == Hand.FLEET:
+		for at in dividers:
+			var y := lerpf(p.y + inset, e.y - inset, clampf(at, 0.0, 1.0))
+			overlays.append(_segment("divider", Vector2(p.x + inset + 4.0, y), Vector2(e.x - inset - 4.0, y), Color(border_color, 0.5 * alpha), 1.0))
+		var stamp_side := 2.0 * (inset + STAMP + STAMP_GAP) + 24.0
+		if stamped and rect.size.x >= stamp_side and rect.size.y >= stamp_side:
+			var radius := STAMP * minf(s, 1.0)
+			var at := e - Vector2(inset + radius + STAMP_GAP, inset + radius + STAMP_GAP)
+			var ring := PackedVector2Array()
+			for i in 25:
+				ring.append(at + Vector2.from_angle(TAU * i / 24.0) * radius)
+			var ink := Color(border_color, 0.42 * alpha)
+			overlays.append(_line("stamp", ring, ink, 1.4, true))
+			var dir := Vector2.from_angle(-0.35 + 0.2 * quirk(serial, 9))
+			overlays.append(_segment("stamp", at - dir * (radius - 3.0), at + dir * (radius - 3.0), ink, 1.8))
+	elif hand == Hand.OLD_WORKS and not _near(seam, Palette.ANCIENT):
+		var y := e.y - inset - 2.0
+		var mid := rect.get_center().x
+		var half := clampf(rect.size.x * 0.04, 3.0, 8.0)
+		overlays.append(_line("seam", PackedVector2Array([
+			Vector2(p.x + inset + 4.0, y), Vector2(mid - half, y), Vector2(mid - half, y - half),
+			Vector2(mid + half, y - half), Vector2(mid + half, y), Vector2(e.x - inset - 4.0, y),
+		]), Color(seam, alpha), 2.2))
+	if overlays.is_empty():
+		return
+	if lean != 0.0:
+		var centre := rect.get_center()
+		for part in overlays:
+			var turned := PackedVector2Array()
+			for point in part.points:
+				turned.append(centre + (point - centre).rotated(lean))
+			part.points = turned
+	_emit(item, overlays)
 
 
 func parts(rect: Rect2) -> Array:
