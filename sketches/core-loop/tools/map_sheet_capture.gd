@@ -379,6 +379,10 @@ func _silhouette_mode(axis: Vector2) -> void:
 	var cam: Camera3D = root.get_viewport().get_camera_3d()
 	cam.environment = _flat_sky()
 	game.player.visible = false
+	for reticle in ["LineView", "GrappleRig"]:
+		var reticle_node := game.presentation.get_node_or_null(reticle) as Node3D
+		if reticle_node != null:
+			reticle_node.visible = false
 	var poses := fight_poses(graph, axis)
 	if poses.size() != COUNTS.size():
 		return _fail("only %d fight poses on %s" % [poses.size(), opts["map"]])

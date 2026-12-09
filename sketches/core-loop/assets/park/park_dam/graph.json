@@ -1,27 +1,27 @@
 {
-  "bake_sha256": "f122358947b585dddfce792d39c419c43188bbe9967bfddf4308a156b19876f2",
+  "bake_sha256": "2f419e797ec63d511e280bde62e62700966febd806d3490c01dc9069ea8bc389",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 1315595,
-  "edges": 307542,
+  "bytes": 1315139,
+  "edges": 307687,
   "first_failed": "",
   "flags": {
     "deck": 0,
-    "door_ok": 40021,
-    "line": 291,
+    "door_ok": 40028,
+    "line": 284,
     "open": 40401,
-    "sight_ok": 8468,
+    "sight_ok": 8302,
     "under": 0
   },
-  "full_visit_m": 2460,
-  "full_visit_ratio": "1.818",
-  "graph_sha256": "1d116e9ebb867042546abd6b22dcc6e568d22bff2096f47c4ebb9832b534f72d",
+  "full_visit_m": 2455,
+  "full_visit_ratio": "1.814",
+  "graph_sha256": "a59a029c5507193fa52eea2d60cba42e30112f740282ee301c64a6fd8ef6f066",
   "line_errors": [],
   "line_path_nodes": 159,
   "longest_est_m": 3144,
   "map": "park_dam",
   "nodes": 40401,
-  "park_sha256": "026df7aa6d07761ebb2577afa2a51addb691320fa1b522590472cfae357f90da",
+  "park_sha256": "cb1a62745622df7127129a76a908bb265d72996e077a68b29b3a626f13716b99",
   "pockets": [
     {
       "clear_ring": [],
@@ -54,12 +54,12 @@
       "clear_ring": [],
       "d_landmark": 367,
       "d_spawn": 1161,
-      "detour_m": 403,
+      "detour_m": 395,
       "door_at": [
         -208,
         400
       ],
-      "door_m": 403,
+      "door_m": 395,
       "flags": [
         "open",
         "door_ok",
@@ -81,12 +81,12 @@
       "clear_ring": [],
       "d_landmark": 445,
       "d_spawn": 1137,
-      "detour_m": 251,
+      "detour_m": 259,
       "door_at": [
         208,
         248
       ],
-      "door_m": 251,
+      "door_m": 259,
       "flags": [
         "open",
         "door_ok",
@@ -109,12 +109,12 @@
       "clear_ring": [],
       "d_landmark": 1045,
       "d_spawn": 315,
-      "detour_m": 103,
+      "detour_m": 101,
       "door_at": [
         -152,
         -384
       ],
-      "door_m": 103,
+      "door_m": 101,
       "flags": [
         "open",
         "door_ok",
@@ -137,12 +137,12 @@
       "clear_ring": [],
       "d_landmark": 352,
       "d_spawn": 1013,
-      "detour_m": 32,
+      "detour_m": 24,
       "door_at": [
         -40,
         256
       ],
-      "door_m": 32,
+      "door_m": 24,
       "flags": [
         "open",
         "door_ok",
@@ -226,7 +226,7 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.818
+      "value": 1.814
     }
   ],
   "tool_sha256": "2cb66aeb43b48997333dce6ae60a901bf653a3e76166efd19a39d9c51109b124",
@@ -353,7 +353,7 @@
         "viable": false
       },
       {
-        "cost": 576.0,
+        "cost": 572.0,
         "d_landmark": 1118.5,
         "name": "hoodoo_stack_9",
         "on_route": false,
@@ -425,7 +425,7 @@
         "viable": true
       },
       {
-        "cost": 354.7,
+        "cost": 354.6,
         "d_landmark": 966.9,
         "name": "dome_24",
         "on_route": false,
@@ -434,7 +434,7 @@
       },
       {
         "cost": 339.4,
-        "d_landmark": 990.8,
+        "d_landmark": 989.9,
         "name": "dome_23",
         "on_route": false,
         "rank": 8,
@@ -476,8 +476,8 @@
         "cost": 204.1,
         "d_landmark": 1120.0,
         "name": "dome_19",
-        "on_route": true,
-        "rank": 0,
+        "on_route": false,
+        "rank": 12,
         "viable": true
       },
       {
@@ -485,7 +485,7 @@
         "d_landmark": 1142.4,
         "name": "dome_18",
         "on_route": false,
-        "rank": 12,
+        "rank": 13,
         "viable": true
       },
       {
@@ -493,7 +493,7 @@
         "d_landmark": 1389.5,
         "name": "dome_12",
         "on_route": false,
-        "rank": 13,
+        "rank": 14,
         "viable": true
       },
       {
@@ -509,7 +509,7 @@
         "d_landmark": 1363.0,
         "name": "dome_1",
         "on_route": false,
-        "rank": 14,
+        "rank": 15,
         "viable": true
       },
       {
@@ -517,7 +517,7 @@
         "d_landmark": 1312.3,
         "name": "dome_2",
         "on_route": false,
-        "rank": 15,
+        "rank": 16,
         "viable": true
       },
       {
@@ -529,11 +529,11 @@
         "viable": true
       }
     ],
-    "count": 118,
+    "count": 119,
     "crossings": {
-      "drop": 47,
+      "drop": 46,
       "ride": 15,
-      "walk": 174
+      "walk": 177
     },
     "hidden": [
       {

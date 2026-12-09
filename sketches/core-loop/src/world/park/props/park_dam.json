@@ -2121,8 +2121,8 @@
    "id": "low_lunch_rock_33",
    "template": "low_lunch_rock",
    "at": [
-    -44,
-    -454
+    -22,
+    -464
    ],
    "yaw_deg": -108,
    "near": "sable line z -458: Three pails on a flat rock and a brittlebush seedling: lunch"
@@ -2131,8 +2131,8 @@
    "id": "low_tool_roll_34",
    "template": "low_tool_roll",
    "at": [
-    -45,
-    -436
+    -28,
+    -448
    ],
    "yaw_deg": 94,
    "near": "dome_19: A survey tripod dropped with its sandbag"
@@ -3396,6 +3396,56 @@
    ],
    "yaw_deg": -141,
    "near": "sunken pump yard floor: one standing elbow"
+  },
+  {
+   "id": "chalk_fork_relay",
+   "template": "chalk_fork",
+   "at": [
+    -114,
+    -418
+   ],
+   "yaw_deg": -74,
+   "near": "shelf relay spur: keeper chalk pointing toward the relay ridge"
+  },
+  {
+   "id": "keeper_bunting_altar",
+   "template": "keeper_bunting",
+   "at": [
+    168,
+    232
+   ],
+   "yaw_deg": 72,
+   "near": "east rim bench approach: keeper bunting framing the altar mouth"
+  },
+  {
+   "id": "chalk_arrow_altar",
+   "template": "chalk_arrow",
+   "at": [
+    146,
+    282
+   ],
+   "yaw_deg": 82,
+   "near": "east haul fork: keeper arrow pointing east toward the bench altar"
+  },
+  {
+   "id": "chalk_arrow_incline",
+   "template": "chalk_arrow",
+   "at": [
+    -10,
+    314
+   ],
+   "yaw_deg": 168,
+   "near": "construction incline shoulder: keeper arrow guiding the yard descent"
+  },
+  {
+   "id": "chalk_fork_apron_e",
+   "template": "chalk_fork",
+   "at": [
+    36,
+    466
+   ],
+   "yaw_deg": -26,
+   "near": "toe apron east flank: keeper chalk between the dam face and powerhouse"
   }
  ],
  "litter": {
@@ -3424,5 +3474,5 @@
   ],
   "seed": 11
  },
- "pin": 1436545036
+ "pin": 4199502947
 }
