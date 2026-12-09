@@ -15,16 +15,26 @@ import os
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import bmesh
 import _life
-from _life import Critter
+from _life import Critter, _B, _m
 
 life = Critter("dam_swift")
 
-# Plump spherical cliff-swallow body: steel-slate mantle, deeper slate back saddle, warm cream breast & buff belly bowl
-life.ellipsoid("body", "body", (0, 0.102, 0.004), (0.088, 0.080, 0.090), subsurf=1, u=12, v=7)
-life.ellipsoid("body", "body_shade", (0, 0.130, 0.024), (0.070, 0.048, 0.072), rot=(-10, 0, 0), subsurf=0, u=10, v=6)
+# Sleek continuous teardrop cliff-swallow body with flush painted upper slate saddle (zero stepped back hump!)
+bp = life.part("body")
+with bp.region(bevel=0, subsurf=0, detail=1):
+    # rot=(90,0,0) aligns poles along Godot +-Y -> razor-smooth horizontal slate saddle ring!
+    r = bmesh.ops.create_uvsphere(bp.bm, u_segments=20, v_segments=14, radius=1.0,
+                                  matrix=_B @ _m((0, 0.102, 0.004), (90, 0, 0), (0.088, 0.090, 0.080)))
+    bp.bm.verts.index_update()
+    bp.bm.faces.index_update()
+    faces = sorted({f for v in r["verts"] for f in v.link_faces}, key=lambda f: f.index)
+    saddle = [f for f in faces if (f.calc_center_median().z - 0.102) / 0.080 > 0.36]
+    bp.paint(faces, "critter", life.col("body"))
+    bp.paint(saddle, "critter", life.col("body_shade"))
 life.ellipsoid("body", "belly", (0, 0.064, -0.024), (0.068, 0.046, 0.062), rot=(-10, 0, 0), subsurf=0, u=10, v=6)
-life.ellipsoid("body", "cream", (0, 0.096, -0.048), (0.060, 0.052, 0.042), rot=(-12, 0, 0), subsurf=0, u=10, v=6)
+life.ellipsoid("body", "cream", (0, 0.096, -0.050), (0.063, 0.054, 0.044), rot=(-12, 0, 0), subsurf=0, u=12, v=6)
 
 # Twin-lobed forked tail with crisp center V-notch + slate rump covert
 life.ellipsoid("body", "body_shade", (0, 0.104, 0.082), (0.040, 0.026, 0.028), subsurf=0, u=8, v=5)
@@ -35,14 +45,22 @@ for s in (-1, 1):
     life.ellipsoid("body", "wing_dark", (0.036 * s, 0.107, 0.130), (0.013, 0.009, 0.026),
                    rot=(0, 22 * s, 0), subsurf=0, u=7, v=4)
 
-# Compact round slate head perched high-front with smooth crown, circular cream face medallion, stubby beak & tucked eyes
-life.ellipsoid("head", "body", (0, 0.174, -0.056), (0.049, 0.044, 0.047), subsurf=1, u=10, v=6)
-life.ellipsoid("head", "body_shade", (0, 0.189, -0.046), (0.040, 0.025, 0.038), subsurf=1, u=8, v=5)
+# Smooth round slate head with flush painted crown shading (zero rear-crown bump!), cream face medallion & tucked eyes
+hp = life.part("head")
+with hp.region(bevel=0, subsurf=0, detail=1):
+    r = bmesh.ops.create_uvsphere(hp.bm, u_segments=18, v_segments=12, radius=1.0,
+                                  matrix=_B @ _m((0, 0.174, -0.056), (90, 0, 0), (0.049, 0.047, 0.044)))
+    hp.bm.verts.index_update()
+    hp.bm.faces.index_update()
+    faces = sorted({f for v in r["verts"] for f in v.link_faces}, key=lambda f: f.index)
+    crown = [f for f in faces if (f.calc_center_median().z - 0.174) / 0.044 > 0.36]
+    hp.paint(faces, "critter", life.col("body"))
+    hp.paint(crown, "critter", life.col("body_shade"))
 life.ellipsoid("head", "cream", (0, 0.165, -0.092), (0.030, 0.024, 0.016), subsurf=0, u=10, v=5)
 life.ellipsoid("head", "wing_dark", (0, 0.170, -0.108), (0.013, 0.0095, 0.015), subsurf=0, u=8, v=5)
 for s in (-1, 1):
     life.ellipsoid("head", "eye", (0.0275 * s, 0.180, -0.084), (0.0105, 0.0118, 0.0088), subsurf=0, u=8, v=5)
-    life.ellipsoid("head", "cream", (0.0315 * s, 0.184, -0.091), (0.0034, 0.0038, 0.0028), subsurf=0, u=5, v=3)
+    life.ellipsoid("head", "cream", (0.0305 * s, 0.183, -0.090), (0.0030, 0.0034, 0.0018), subsurf=0, u=5, v=3)
 
 # Two tiny rounded pebble feet grounded cleanly at y = 0
 for s in (-1, 1):

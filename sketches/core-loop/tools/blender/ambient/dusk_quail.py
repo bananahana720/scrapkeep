@@ -15,15 +15,21 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _life import Critter
+import bmesh
+from _life import Critter, _B, _m
 
 life = Critter("dusk_quail")
 
-# Plump upright teardrop torso: warm dove-taupe core, shaded back saddle, buff belly & crisp cream throat bib
+# Plump upright teardrop torso + continuous plump neck bridging seamlessly into head (zero decapitated air gap!)
 life.ellipsoid("body", "body", (0, 0.122, -0.004), (0.076, 0.074, 0.094), rot=(-10, 0, 0), subsurf=1, u=10, v=6)
-life.ellipsoid("body", "body_shade", (0, 0.152, 0.018), (0.062, 0.044, 0.072), rot=(-14, 0, 0), subsurf=0, u=10, v=6)
+life.ellipsoid("body", "body_shade", (0, 0.148, 0.016), (0.062, 0.042, 0.072), rot=(-14, 0, 0), subsurf=0, u=10, v=6)
 life.ellipsoid("body", "belly", (0, 0.088, -0.022), (0.062, 0.048, 0.074), rot=(-14, 0, 0), subsurf=0, u=10, v=6)
-life.ellipsoid("body", "cream", (0, 0.126, -0.068), (0.044, 0.042, 0.032), rot=(-18, 0, 0), subsurf=0, u=10, v=6)
+life.ellipsoid("body", "cream", (0, 0.130, -0.066), (0.046, 0.044, 0.036), rot=(-18, 0, 0), subsurf=0, u=10, v=6)
+# Continuous plump dove-taupe neck + cream throat bridge connecting torso smoothly into head from every angle
+life.tube("body", "body", [(0, 0.132, -0.028), (0, 0.166, -0.048), (0, 0.198, -0.058)],
+          [0.056, 0.044, 0.036], sides=10, subsurf=0, cap=0.8)
+life.tube("body", "cream", [(0, 0.138, -0.066), (0, 0.168, -0.074), (0, 0.190, -0.074)],
+          [0.034, 0.028, 0.022], sides=8, subsurf=0, cap=0.7)
 
 # Clean single tapered wedge tail angled gently upward
 life.tube("body", "body_shade", [(0, 0.124, 0.056), (0, 0.144, 0.112), (0, 0.164, 0.162)],
@@ -38,28 +44,44 @@ for s in (-1, 1):
     life.ellipsoid("body", "plume", (0.054 * s, 0.118, 0.054), (0.013, 0.020, 0.044),
                    rot=(14, -8 * s, 4 * s), subsurf=0, u=7, v=4)
 
-# Head with California-quail dark face mask, curved cream eyebrow/cheek arcs, conical beak & catchlit espresso eyes
-life.ellipsoid("head", "body", (0, 0.222, -0.068), (0.043, 0.042, 0.045), subsurf=1, u=8, v=5)
-life.ellipsoid("head", "body_shade", (0, 0.242, -0.058), (0.034, 0.024, 0.036), subsurf=0, u=8, v=4)
-life.ellipsoid("head", "plume", (0, 0.214, -0.098), (0.029, 0.025, 0.018), subsurf=0, u=8, v=5)
-life.ellipsoid("head", "cream", (0, 0.194, -0.088), (0.032, 0.018, 0.022), subsurf=0, u=8, v=4)
+# Smooth sculpted head with flush painted crown, dark mask & cream brow/cheek band (zero stepped cap or pasted twigs!)
+HC, HR = (0, 0.212, -0.060), (0.044, 0.042, 0.046)
+hp = life.part("head")
+with hp.region(bevel=0, subsurf=0, detail=1):
+    # rot=(90,0,0) puts poles along Godot +-Y -> razor-smooth horizontal crown & cream brow rings (zero eye notch!)
+    r = bmesh.ops.create_uvsphere(hp.bm, u_segments=20, v_segments=14, radius=1.0,
+                                  matrix=_B @ _m(HC, (90, 0, 0), (HR[0], HR[2], HR[1])))
+    hp.bm.verts.index_update()
+    hp.bm.faces.index_update()
+    faces = sorted({f for v in r["verts"] for f in v.link_faces}, key=lambda f: f.index)
+    crown, mask, cream_arc = [], [], []
+    for f in faces:
+        c = f.calc_center_median()
+        gx = (c.x - HC[0]) / HR[0]
+        gy = (c.z - HC[1]) / HR[1]
+        gz = (-c.y - HC[2]) / HR[2]
+        if gy > 0.42:
+            crown.append(f)
+        elif gz < -0.35 and -0.45 <= gy <= 0.25 and abs(gx) < 0.72:
+            mask.append(f)
+        elif gz < -0.10 and ((0.25 < gy <= 0.44 and abs(gx) > 0.22) or (-0.62 <= gy < -0.35)):
+            cream_arc.append(f)
+    hp.paint(faces, "critter", life.col("body"))
+    hp.paint(crown, "critter", life.col("body_shade"))
+    hp.paint(mask, "critter", life.col("plume"))
+    hp.paint(cream_arc, "critter", life.col("cream"))
 for s in (-1, 1):
-    # Flush slim cream eyebrow & under-eye cheek arcs hugging the head sphere (zero protruding bars!)
-    life.tube("head", "cream", [(0.013 * s, 0.242, -0.098), (0.025 * s, 0.241, -0.088), (0.033 * s, 0.236, -0.075), (0.034 * s, 0.230, -0.062)],
-              [0.0030, 0.0036, 0.0034, 0.0028], sides=5, subsurf=0, cap=0.8)
-    life.tube("head", "cream", [(0.014 * s, 0.201, -0.100), (0.027 * s, 0.205, -0.090), (0.035 * s, 0.210, -0.076), (0.035 * s, 0.214, -0.062)],
-              [0.0030, 0.0036, 0.0034, 0.0028], sides=5, subsurf=0, cap=0.8)
-    # Expressive dark espresso eye with small cream catchlight
-    life.ellipsoid("head", "eye", (0.029 * s, 0.226, -0.092), (0.011, 0.012, 0.0095), subsurf=0, u=8, v=5)
-    life.ellipsoid("head", "cream", (0.034 * s, 0.230, -0.099), (0.0034, 0.0038, 0.0028), subsurf=0, u=5, v=3)
-life.tube("head", "plume", [(0, 0.216, -0.104), (0, 0.214, -0.122), (0, 0.208, -0.136)],
-          [0.013, 0.009, 0.0038], sides=6, subsurf=0, cap=0.9)
+    # Expressive dark espresso eye with small flush cream catchlight
+    life.ellipsoid("head", "eye", (0.029 * s, 0.217, -0.085), (0.011, 0.012, 0.009), subsurf=0, u=8, v=5)
+    life.ellipsoid("head", "cream", (0.034 * s, 0.220, -0.091), (0.0032, 0.0036, 0.0020), subsurf=0, u=5, v=3)
+life.tube("head", "plume", [(0, 0.207, -0.098), (0, 0.205, -0.116), (0, 0.199, -0.130)],
+          [0.0125, 0.0088, 0.0036], sides=6, subsurf=0, cap=0.9)
 
-# Hero hook: firm crown stalk sweeping gracefully forward into a plump teardrop comma-plume (no hairline base pinch!)
+# Hero hook: firm crown stalk sweeping gracefully forward into a plump teardrop comma-plume
 life.tube("plume", "plume",
-          [(0, 0.245, -0.066), (0, 0.274, -0.064), (0, 0.298, -0.072), (0, 0.312, -0.090),
-           (0, 0.308, -0.110), (0, 0.294, -0.121)],
-          [0.0105, 0.0086, 0.0084, 0.0124, 0.0175, 0.0135], sides=7, subsurf=1, cap=0.95)
+          [(0, 0.236, -0.058), (0, 0.268, -0.056), (0, 0.294, -0.065), (0, 0.309, -0.084),
+           (0, 0.305, -0.104), (0, 0.290, -0.115)],
+          [0.0120, 0.0102, 0.0094, 0.0124, 0.0172, 0.0132], sides=7, subsurf=1, cap=0.95)
 
 # Thin dark-taupe legs with feathered thigh cuffs + 3 splayed forward toes & rear hallux grounded at y = 0
 for s, bone in ((-1, "leg_l"), (1, "leg_r")):

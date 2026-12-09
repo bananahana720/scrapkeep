@@ -17,7 +17,9 @@ import math
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _life import Critter
+import bmesh
+from mathutils import Matrix, Vector
+from _life import Critter, _B
 
 life = Critter("pit_burro")
 
@@ -48,12 +50,48 @@ for y, z, r in ((1.10 + D, -0.49, 0.046), (1.12 + D, -0.42, 0.055), (1.10 + D, -
 for y, z, r in ((1.02 + D, -0.22, 0.054), (0.98 + D, -0.14, 0.050), (0.94 + D, -0.06, 0.044)):
     life.ellipsoid("body", "mane", (0, y, z), (0.040, r * 1.1, r * 0.95), rot=(-22, 0, 0), subsurf=0, u=7, v=4)
 
-# Hero hook: huge V-angled rabbit-long cupped ears (~42% of height above head) with smooth dark ear backs & tall cream inner hollows
+# Hero hook: single-mesh sculpted rabbit-long cupped donkey ears with flush recessed cream hollows & clean dark tips
+# (zero ear-tip clipping blotches and zero protruding white inner-ear fins!)
 for s, bone in ((-1, "ear_l"), (1, "ear_r")):
-    life.capsule(bone, "body", (0.105 * s, 1.00 + D, -0.40), (0.265 * s, 1.245, -0.38),
-                 0.092, 0.072, subsurf=1, u=8, v=5, squash=(0.56, 1.0))
-    life.ellipsoid(bone, "hoof", (0.258 * s, 1.242, -0.376), (0.054, 0.068, 0.032), rot=(0, 0, -22 * s), subsurf=1, u=7, v=4)
-    life.ellipsoid(bone, "cream", (0.182 * s, 1.125 + D, -0.432), (0.024, 0.165, 0.046), rot=(0, 8 * s, -22 * s), subsurf=0, u=8, v=5)
+    ep = life.part(bone)
+    a = Vector((0.105 * s, 1.00 + D, -0.40))
+    b = Vector((0.268 * s, 1.258, -0.38))
+    d = b - a
+    half = d.length * 0.5
+    aim = Vector((0, 0, 1)).rotation_difference(d.normalized()).to_matrix().to_4x4()
+    xf = _B @ Matrix.Translation((a + b) * 0.5) @ aim
+    with ep.region(bevel=0, subsurf=0, detail=1):
+        r = bmesh.ops.create_uvsphere(ep.bm, u_segments=16, v_segments=12, radius=1.0, matrix=Matrix.Identity(4))
+        local_pos = {}
+        for v in r["verts"]:
+            lx, ly, lz = v.co.x, v.co.y, v.co.z
+            local_pos[v] = (lx, ly, lz)
+            t = 0.5 * (lz + 1.0)  # 0 at base, 1 at tip
+            rad = 0.088 * (1.0 - 0.24 * t)
+            # Local +Y maps near Godot -Z (front of ear); gently recess the front cupped face inward!
+            cup = 0.0
+            if ly > 0.0 and -0.65 < lz < 0.55:
+                cup = -0.012 * (1.0 - lx * lx) * (1.0 - ((lz + 0.05) / 0.65) ** 2)
+            v.co = Vector((lx * rad * 0.88, ly * rad * 0.44 + cup, lz * (half + 0.055)))
+        ep.bm.verts.index_update()
+        ep.bm.faces.index_update()
+        faces = sorted({f for v in r["verts"] for f in v.link_faces}, key=lambda f: f.index)
+        bmesh.ops.transform(ep.bm, matrix=xf, verts=r["verts"])
+        bmesh.ops.recalc_face_normals(ep.bm, faces=faces)
+        body_f, cream_f, tip_f = [], [], []
+        for f in faces:
+            lz_avg = sum(local_pos[v][2] for v in f.verts) / len(f.verts)
+            n = f.normal
+            # In Blender coords, Godot -Z (front) is +Y!
+            if lz_avg > 0.62:
+                tip_f.append(f)
+            elif n.y > 0.45 and -0.62 < lz_avg <= 0.58:
+                cream_f.append(f)
+            else:
+                body_f.append(f)
+        ep.paint(body_f, "critter", life.col("body"))
+        ep.paint(cream_f, "critter", life.col("cream"))
+        ep.paint(tip_f, "critter", life.col("hoof"))
 
 # Four thick smooth column legs stepping cleanly into oversized flat-bottomed dark umber hoof discs (zero ankle Z-fight!)
 legs = {"leg_fl": (-1, -0.20), "leg_fr": (1, -0.20), "leg_bl": (-1, 0.24), "leg_br": (1, 0.24)}

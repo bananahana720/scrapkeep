@@ -17,7 +17,9 @@ import math
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _life import Critter
+import bmesh
+from mathutils import Vector
+from _life import Critter, _B, _m
 
 life = Critter("weir_keeper")
 
@@ -39,29 +41,71 @@ life.capsule("root", "tail", (-0.286, 0.018, -0.055), (-0.236, 0.018, -0.175), 0
 
 # Seated stone-grey denim overall legs routed cleanly OVER the front-top bucket lip (zero clipping into bucket wall!)
 for s in (-1, 1):
-    # Thigh resting cleanly above the bucket lid out to bent knee past the front rim
     life.capsule("root", "overalls", (0.105 * s, 0.340, -0.025), (0.132 * s, 0.300, -0.248), 0.082, 0.072, subsurf=0, u=8, v=5)
-    # Shin dropping cleanly down in front of the bucket wall to cuffed denim hem + chestnut beaver hind foot
     life.capsule("root", "overalls", (0.132 * s, 0.296, -0.256), (0.128 * s, 0.088, -0.284), 0.070, 0.062, subsurf=0, u=8, v=5)
     life.ellipsoid("root", "overalls_dk", (0.128 * s, 0.095, -0.284), (0.072, 0.022, 0.072), subsurf=0, u=8, v=4)
     life.ellipsoid("root", "tail", (0.128 * s, 0.046, -0.336), (0.072, 0.046, 0.098), subsurf=0, u=8, v=5)
 
-# Plump pear-shaped beaver torso: warm chestnut fur chest/back under neutral stone-grey denim overalls (zero Z-fighting!)
-life.ellipsoid("body", "overalls", (0, 0.425, 0.004), (0.232, 0.145, 0.218), subsurf=1, u=12, v=7)
-life.ellipsoid("body", "fur", (0, 0.538, -0.006), (0.172, 0.120, 0.158), subsurf=1, u=10, v=6)
-# Clean curved denim bib + strictly offset pocket & brass buttons (no sharp coplanar box triangles!)
-life.ellipsoid("body", "overalls", (0, 0.502, -0.140), (0.118, 0.088, 0.056), rot=(8, 0, 0), subsurf=0, u=10, v=6)
-life.ellipsoid("body", "overalls_dk", (0, 0.484, -0.194), (0.054, 0.038, 0.014), rot=(8, 0, 0), subsurf=0, u=8, v=4)
+# Plump pear-shaped beaver torso with FULL-HEIGHT front AND rear stone-grey denim overalls bibs, flush pockets & zero hip lumps!
+bp = life.part("body")
+BODY_PROF = [
+    (0.212, 0.295), (0.234, 0.345), (0.238, 0.405), (0.228, 0.465),
+    (0.208, 0.525), (0.180, 0.580), (0.146, 0.625), (0.112, 0.658),
+]
+SIDES = 24
+with bp.region(bevel=0, subsurf=0, detail=1):
+    mat = _B @ _m((0, 0.0, 0.0), (0, 0, 0), (1.02, 1.0, 0.96))
+    rings = []
+    for rad, yy in BODY_PROF:
+        rings.append([bp.bm.verts.new(mat @ Vector((rad * math.cos(math.tau * j / SIDES), yy, rad * math.sin(math.tau * j / SIDES))))
+                      for j in range(SIDES)])
+    v_bot = bp.bm.verts.new(mat @ Vector((0, BODY_PROF[0][1], 0)))
+    v_top = bp.bm.verts.new(mat @ Vector((0, BODY_PROF[-1][1], 0)))
+    fur_f, ov_f, ovd_f, all_f = [], [], [], []
+    for i in range(len(BODY_PROF) - 1):
+        ymid = 0.5 * (BODY_PROF[i][1] + BODY_PROF[i + 1][1])
+        for j in range(SIDES):
+            k = (j + 1) % SIDES
+            f = bp.bm.faces.new((rings[i][j], rings[i][k], rings[i + 1][k], rings[i + 1][j]))
+            all_f.append(f)
+            ang = math.degrees(math.atan2(math.sin(math.tau * (j + 0.5) / SIDES),
+                                          math.cos(math.tau * (j + 0.5) / SIDES)))
+            # Front = -90 deg, Back = +90 deg
+            if ymid <= 0.468:
+                # Subtle flush hip pocket shading on lower overalls sides (no bulky protruding lumps!)
+                if (0.35 <= ymid <= 0.45) and ((-35 <= ang <= 25) or (ang >= 155) or (ang <= -145)):
+                    ovd_f.append(f)
+                else:
+                    ov_f.append(f)
+            elif ymid <= 0.605:
+                # Full-height front bib (-135..-45) AND full-height rear overalls back bib (+45..+135)!
+                if -112 <= ang <= -68 and 0.47 <= ymid <= 0.545:
+                    ovd_f.append(f)  # flush rectangular chest bib pocket
+                elif (-135 <= ang <= -45) or (45 <= ang <= 135):
+                    ov_f.append(f)
+                else:
+                    fur_f.append(f)
+            else:
+                fur_f.append(f)
+    for j in range(SIDES):
+        k = (j + 1) % SIDES
+        f0 = bp.bm.faces.new((v_bot, rings[0][k], rings[0][j]))
+        f1 = bp.bm.faces.new((v_top, rings[-1][j], rings[-1][k]))
+        all_f.extend((f0, f1))
+        ov_f.append(f0)
+        fur_f.append(f1)
+    bmesh.ops.recalc_face_normals(bp.bm, faces=all_f)
+    bp.paint(fur_f, "critter", life.col("fur"))
+    bp.paint(ov_f, "critter", life.col("overalls"))
+    bp.paint(ovd_f, "critter", life.col("overalls_dk"))
+
+# Continuous broad over-the-shoulder denim straps connecting front bib smoothly to full-height rear bib + brass buttons
 for s in (-1, 1):
-    # Hip pockets & smooth denim shoulder straps hugging the fur shoulders cleanly clear of the arms
-    life.ellipsoid("body", "overalls_dk", (0.184 * s, 0.410, -0.078), (0.052, 0.056, 0.054), rot=(0, 26 * s, 0), subsurf=0, u=7, v=4)
     life.tube("body", "overalls_dk",
-              [(0.076 * s, 0.608, -0.055), (0.082 * s, 0.588, -0.124), (0.078 * s, 0.535, -0.178)],
-              [0.017, 0.017, 0.016], sides=6, subsurf=0, cap=0.7)
-    life.tube("body", "overalls_dk",
-              [(0.076 * s, 0.608, -0.055), (0.080 * s, 0.578, 0.082), (0.095 * s, 0.460, 0.172)],
-              [0.017, 0.017, 0.016], sides=6, subsurf=0, cap=0.7)
-    life.ellipsoid("body", "hat", (0.078 * s, 0.542, -0.194), (0.014, 0.014, 0.009), subsurf=0, u=6, v=4)
+              [(0.080 * s, 0.568, -0.172), (0.084 * s, 0.625, -0.105), (0.084 * s, 0.648, 0.0),
+               (0.084 * s, 0.625, 0.105), (0.080 * s, 0.568, 0.172)],
+              [0.022, 0.022, 0.022, 0.022, 0.022], sides=6, subsurf=0, cap=0.7)
+    life.ellipsoid("body", "hat", (0.080 * s, 0.565, -0.192), (0.014, 0.014, 0.008), subsurf=0, u=6, v=4)
 
 # Hero hook 1: broad flat oval chestnut paddle beaver tail jutting cleanly past the bucket rim (~20 deg down)
 life.tube("tail", "tail", [(0, 0.305, 0.195), (0, 0.268, 0.285)], [0.068, 0.074], sides=8, subsurf=0, cap=0.6)
@@ -74,11 +118,9 @@ life.ellipsoid("head", "cheeks", (0, 0.676, -0.166), (0.088, 0.058, 0.058), subs
 life.ellipsoid("head", "eye", (0, 0.706, -0.222), (0.036, 0.025, 0.022), subsurf=0, u=8, v=5)
 for s in (-1, 1):
     life.ellipsoid("head", "cheeks", (0.100 * s, 0.660, -0.122), (0.078, 0.064, 0.066), subsurf=0, u=9, v=5)
-    # Compact rounded buckteeth tucked neatly beneath the nose (~45% smaller than Round 1!)
     life.box("head", "cream", (0.014 * s, 0.638, -0.210), (0.021, 0.030, 0.014), rot=(-6, 0, 0), subsurf=1)
     life.ellipsoid("head", "eye", (0.086 * s, 0.748, -0.156), (0.025, 0.029, 0.017), subsurf=0, u=8, v=5)
-    life.ellipsoid("head", "cream", (0.095 * s, 0.758, -0.171), (0.0075, 0.0085, 0.005), subsurf=0, u=5, v=3)
-    # Clean non-overlapping ears (inner hollow strictly in front of outer shell -> zero star-clipping!)
+    life.ellipsoid("head", "cream", (0.094 * s, 0.757, -0.170), (0.0068, 0.0076, 0.0038), subsurf=0, u=5, v=3)
     life.ellipsoid("head", "tail", (0.194 * s, 0.798, -0.002), (0.050, 0.052, 0.024), rot=(0, 20 * s, 0), subsurf=0, u=9, v=5)
     life.ellipsoid("head", "cheeks", (0.192 * s, 0.796, -0.025), (0.028, 0.030, 0.012), rot=(0, 20 * s, 0), subsurf=0, u=7, v=4)
 
@@ -93,20 +135,20 @@ life.lathe("hat", "hat_band", (0, 0.918, -0.006),
            [(0.178, -0.016), (0.181, 0.0), (0.178, 0.018), (0.165, 0.016), (0.165, -0.016)],
            sides=14, subsurf=0, closed_loop=True)
 
-# Clean sleeveless chestnut fur arms (zero denim shoulder clipping!) + poised fishing rod staying 100% inside Vulkan frame
-life.capsule("arm_r", "fur", (0.198, 0.548, -0.02), (0.178, 0.435, -0.175), 0.060, 0.052, subsurf=0, u=8, v=5)
-life.ellipsoid("arm_r", "tail", (0.176, 0.430, -0.195), (0.054, 0.048, 0.056), subsurf=0, u=8, v=5)
+# Softly sloped tapered chestnut fur arms emerging smoothly from torso + poised fishing rod & hook well inside Vulkan frame!
+life.capsule("arm_r", "fur", (0.155, 0.548, -0.010), (0.185, 0.438, -0.172), 0.068, 0.052, subsurf=1, u=8, v=5)
+life.ellipsoid("arm_r", "tail", (0.182, 0.432, -0.196), (0.052, 0.046, 0.056), subsurf=0, u=8, v=5)
 life.tube("rod", "tail",
-          [(0.168, 0.438, -0.145), (0.235, 0.405, -0.290), (0.296, 0.368, -0.428), (0.344, 0.330, -0.542)],
+          [(0.172, 0.440, -0.148), (0.232, 0.428, -0.275), (0.288, 0.412, -0.398), (0.332, 0.394, -0.502)],
           [0.015, 0.012, 0.009, 0.006], sides=6, subsurf=0, cap=0.8)
-life.capsule("rod", "hat_band", (0.165, 0.440, -0.138), (0.194, 0.425, -0.205), 0.020, 0.017, subsurf=0, u=6, v=4)
-life.tube("rod", "eye", [(0.344, 0.326, -0.542), (0.344, 0.148, -0.542)], [0.0040, 0.0040], sides=4, subsurf=0, cap=0.5)
+life.capsule("rod", "hat_band", (0.168, 0.442, -0.140), (0.198, 0.436, -0.205), 0.020, 0.017, subsurf=0, u=6, v=4)
+life.tube("rod", "eye", [(0.332, 0.390, -0.502), (0.332, 0.212, -0.502)], [0.0040, 0.0040], sides=4, subsurf=0, cap=0.5)
 life.tube("rod", "bucket",
-          [(0.344, 0.150, -0.542), (0.344, 0.130, -0.542), (0.344, 0.126, -0.528), (0.344, 0.138, -0.522)],
+          [(0.332, 0.214, -0.502), (0.332, 0.194, -0.502), (0.332, 0.190, -0.488), (0.332, 0.202, -0.482)],
           [0.0042, 0.0042, 0.0042, 0.0034], sides=4, subsurf=0, cap=0.7)
 
-life.capsule("arm_l", "fur", (-0.198, 0.548, -0.02), (-0.214, 0.442, -0.175), 0.060, 0.052, subsurf=0, u=8, v=5)
-life.ellipsoid("arm_l", "tail", (-0.216, 0.438, -0.195), (0.056, 0.050, 0.058), subsurf=0, u=8, v=5)
+life.capsule("arm_l", "fur", (-0.155, 0.548, -0.010), (-0.205, 0.442, -0.172), 0.068, 0.052, subsurf=1, u=8, v=5)
+life.ellipsoid("arm_l", "tail", (-0.208, 0.436, -0.196), (0.054, 0.048, 0.058), subsurf=0, u=8, v=5)
 
 life.rig([
     ("root", (0, 0, 0), None),

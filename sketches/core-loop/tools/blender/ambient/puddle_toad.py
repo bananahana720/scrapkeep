@@ -16,22 +16,31 @@ import math
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from _life import Critter
+import bmesh
+from _life import Critter, _B, _m
 
 life = Critter("puddle_toad")
 
 BY, RX, RY, RZ = 0.082, 0.104, 0.076, 0.106
 
-# Squat river-stone dome body: pond-sage upper carapace, shaded lower haunch skirt, pale sand belly
-life.ellipsoid("body", "body", (0, BY, 0), (RX, RY, RZ), subsurf=1, u=12, v=8)
-life.ellipsoid("body", "body_shade", (0, 0.054, 0.012), (0.098, 0.044, 0.096), subsurf=0, u=12, v=6)
-life.ellipsoid("body", "belly", (0, 0.032, -0.020), (0.080, 0.030, 0.084), subsurf=0, u=10, v=5)
+# Single smooth river-stone dome body: rot=(90,0,0) aligns poles to Godot +-Y -> 100% razor-smooth horizontal belly ring!
+bp = life.part("body")
+with bp.region(bevel=0, subsurf=0, detail=1):
+    r = bmesh.ops.create_uvsphere(bp.bm, u_segments=22, v_segments=14, radius=1.0,
+                                  matrix=_B @ _m((0, BY, 0), (90, 0, 0), (RX, RZ, RY)))
+    bp.bm.verts.index_update()
+    bp.bm.faces.index_update()
+    faces = sorted({f for v in r["verts"] for f in v.link_faces}, key=lambda f: f.index)
+    belly_f = [f for f in faces if (f.calc_center_median().z - BY) / RY < -0.34]
+    bp.paint(faces, "critter", life.col("body"))
+    bp.paint(belly_f, "critter", life.col("belly"))
 
-# Delicate flush curved smile crease tucked neatly onto the front snout
-life.tube("body", "eye",
-          [(-0.058, 0.095, -0.078), (-0.030, 0.087, -0.098), (0.0, 0.084, -0.103),
-           (0.030, 0.087, -0.098), (0.058, 0.095, -0.078)],
-          [0.0024, 0.0030, 0.0032, 0.0030, 0.0024], sides=5, subsurf=0, cap=0.8)
+# Clean gentle curved smile crease sitting strictly flush along the front snout contour (zero buried pinpricks!)
+smile_pts = [
+    (-0.056, 0.092, -0.088), (-0.030, 0.085, -0.102), (0.0, 0.083, -0.106),
+    (0.030, 0.085, -0.102), (0.056, 0.092, -0.088),
+]
+life.tube("body", "eye", smile_pts, [0.0026, 0.0033, 0.0035, 0.0033, 0.0026], sides=5, subsurf=0, cap=0.8)
 
 # 3 prominent raised pebble-like dorsal warts breaking the back silhouette + 4 flush mottled back spots
 for x, z, r, h, shade in (
@@ -50,22 +59,22 @@ for x, z, r, h, shade in (
 # Smoothly blended pale sand-cream pulsing throat vocal sac
 life.ellipsoid("throat", "cream", (0, 0.056, -0.072), (0.054, 0.030, 0.036), subsurf=1, u=9, v=5)
 
-# Hero hook: two smooth vertical periscope eye turrets (merged bulbous lower collar + clean smooth pond-sage dome + glossy eyes)
+# Hero hook: two smooth vertical periscope eye turrets (merged bulbous collar + smooth pond-sage dome + crisp flush catchlights)
 for s, bone in ((-1, "eye_l"), (1, "eye_r")):
     ex, ez = 0.050 * s, -0.032
     life.ellipsoid(bone, "body_shade", (ex, 0.142, ez), (0.047, 0.034, 0.047), subsurf=1, u=8, v=5)
     life.ellipsoid(bone, "body", (ex, 0.184, ez), (0.044, 0.049, 0.044), subsurf=1, u=8, v=6)
     life.ellipsoid(bone, "eye", (0.055 * s, 0.188, -0.071), (0.022, 0.025, 0.014), subsurf=0, u=8, v=5)
-    life.ellipsoid(bone, "cream", (0.062 * s, 0.197, -0.082), (0.0066, 0.0074, 0.0048), subsurf=0, u=6, v=4)
+    life.ellipsoid(bone, "cream", (0.058 * s, 0.194, -0.0844), (0.0052, 0.0058, 0.0024), subsurf=0, u=6, v=4)
 
-# Chubby folded hind haunches + soft olive-sage rounded pebble foot pads & blended toe nubs grounded cleanly at y = 0
+# Chubby folded hind haunches + soft olive-sage pebble front paws tucked snugly into lower belly (zero detached foot gap!)
 for s, bone in ((-1, "leg_l"), (1, "leg_r")):
     life.ellipsoid(bone, "body_shade", (0.094 * s, 0.048, 0.036), (0.034, 0.040, 0.052),
                    rot=(0, 8 * s, 10 * s), subsurf=0, u=8, v=5)
     life.ellipsoid(bone, "spots", (0.094 * s, 0.034, 0.058), (0.024, 0.024, 0.036), subsurf=0, u=7, v=4)
-    life.ellipsoid(bone, "body_shade", (0.074 * s, 0.016, -0.068), (0.034, 0.016, 0.038), subsurf=0, u=9, v=5)
+    life.ellipsoid(bone, "body_shade", (0.062 * s, 0.018, -0.056), (0.036, 0.018, 0.042), subsurf=0, u=9, v=5)
     for dt in (-0.016, 0.0, 0.016):
-        life.ellipsoid(bone, "body_shade", ((0.074 + dt * 0.65) * s, 0.011, -0.098 - (0.005 if dt == 0.0 else 0.0)),
+        life.ellipsoid(bone, "body_shade", ((0.064 + dt * 0.65) * s, 0.011, -0.088 - (0.005 if dt == 0.0 else 0.0)),
                        (0.012, 0.010, 0.016), subsurf=0, u=7, v=4)
 
 life.rig([
