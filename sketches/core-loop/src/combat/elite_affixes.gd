@@ -3,9 +3,13 @@ extends RefCounted
 const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
 const FLASH_ALPHA_SHARE := 0.35
 const FLASH_SPIKE_SHARE := 0.30
+const IRON_VC := Color(0.18, 0.20, 0.22, 1.0)
+const TRIM_VC := Color(0.56, 0.58, 0.60, 1.0)
+const CREST_VC := Color(1.0, 1.0, 1.0, 1.0)
 
 
 static func reset_for_tests() -> void:
@@ -100,9 +104,12 @@ static func add_blade(st: SurfaceTool, base: Vector3, tip: Vector3, half_w: floa
 
 
 static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3) -> void:
-	for p in [a, b, c, a, c, d]:
+	var pts := [a, b, c, a, c, d]
+	var uvs := [Vector2(0.0, 0.0), Vector2(1.0, 0.0), Vector2(1.0, 1.0), Vector2(0.0, 0.0), Vector2(1.0, 1.0), Vector2(0.0, 1.0)]
+	for idx in 6:
 		st.set_normal(n)
-		st.add_vertex(p)
+		st.set_uv(uvs[idx])
+		st.add_vertex(pts[idx])
 
 
 static func bevel_box(size: Vector3, bevel := 0.04) -> ArrayMesh:
@@ -207,14 +214,70 @@ static func bevel_ring(radius: float, height: float, thickness := 0.08, segs := 
 	return st.commit()
 
 
-static func crown_mesh(affix_id: String, tier := 1) -> ArrayMesh:
-	var t := clampi(tier, 1, 3)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segs := 16
-	var r_in := 0.56
-	var r_out := 0.72 + 0.06 * float(t - 1)
-	var band_h := 0.14
+static func _col_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, n: Vector3, col: Color) -> void:
+	# Godot SurfaceTool PRIMITIVE_TRIANGLES front face is CLOCKWISE viewed from +n,
+	# i.e. (v1 - v0).cross(v2 - v0).dot(n) < 0. Auto-orient every quad outward!
+	var ccw := (b - a).cross(c - a).dot(n) > 0.0
+	var pts := [a, d, c, a, c, b] if ccw else [a, b, c, a, c, d]
+	var uvs := [Vector2(0.0, 0.0), Vector2(0.0, 1.0), Vector2(1.0, 1.0), Vector2(0.0, 0.0), Vector2(1.0, 1.0), Vector2(1.0, 0.0)] if ccw \
+		else [Vector2(0.0, 0.0), Vector2(1.0, 0.0), Vector2(1.0, 1.0), Vector2(0.0, 0.0), Vector2(1.0, 1.0), Vector2(0.0, 1.0)]
+	for idx in 6:
+		st.set_color(col)
+		st.set_normal(n)
+		st.set_uv(uvs[idx])
+		st.add_vertex(pts[idx])
+
+
+static func _add_blade_col(st: SurfaceTool, base: Vector3, tip: Vector3, half_w: float, half_d: float, col: Color) -> void:
+	var axis := (tip - base).normalized()
+	var up := Vector3.UP if absf(axis.y) < 0.92 else Vector3.RIGHT
+	var u := axis.cross(up).normalized() * half_w
+	var v := axis.cross(u).normalized() * half_d
+	var ring := [base + u, base + v, base - u, base - v]
+	var center := (base + tip) * 0.5
+	for i in 4:
+		var a: Vector3 = ring[i]
+		var b: Vector3 = ring[(i + 1) % 4]
+		var face_mid := (a + b + tip) / 3.0
+		var raw_n := (b - a).cross(tip - a)
+		if raw_n.length_squared() < 1e-8:
+			continue
+		var n := raw_n.normalized()
+		if n.dot(face_mid - center) < 0.0:
+			n = -n
+		var ccw := (b - a).cross(tip - a).dot(n) > 0.0
+		var pts := [a, tip, b] if ccw else [a, b, tip]
+		var uvs := [Vector2(0.0, 0.0), Vector2(0.5, 1.0), Vector2(1.0, 0.0)] if ccw else [Vector2(0.0, 0.0), Vector2(1.0, 0.0), Vector2(0.5, 1.0)]
+		for k in 3:
+			st.set_color(col)
+			st.set_normal(n)
+			st.set_uv(uvs[k])
+			st.add_vertex(pts[k])
+	_col_quad(st, ring[0], ring[1], ring[2], ring[3], -axis, col)
+
+
+static func _add_box_col(st: SurfaceTool, center: Vector3, size: Vector3, yaw: float, col: Color, pitch := 0.0) -> void:
+	var h := size * 0.5
+	var rot := Basis(Vector3.UP, yaw) * Basis(Vector3.RIGHT, pitch)
+	var c := [
+		center + rot * Vector3(-h.x, -h.y, h.z),
+		center + rot * Vector3(h.x, -h.y, h.z),
+		center + rot * Vector3(h.x, h.y, h.z),
+		center + rot * Vector3(-h.x, h.y, h.z),
+		center + rot * Vector3(-h.x, -h.y, -h.z),
+		center + rot * Vector3(h.x, -h.y, -h.z),
+		center + rot * Vector3(h.x, h.y, -h.z),
+		center + rot * Vector3(-h.x, h.y, -h.z),
+	]
+	_col_quad(st, c[0], c[1], c[2], c[3], rot * Vector3.BACK, col)
+	_col_quad(st, c[5], c[4], c[7], c[6], rot * Vector3.FORWARD, col)
+	_col_quad(st, c[1], c[5], c[6], c[2], rot * Vector3.RIGHT, col)
+	_col_quad(st, c[4], c[0], c[3], c[7], rot * Vector3.LEFT, col)
+	_col_quad(st, c[3], c[2], c[6], c[7], rot * Vector3.UP, col)
+	_col_quad(st, c[4], c[5], c[1], c[0], rot * Vector3.DOWN, col)
+
+
+static func _add_solid_collar(st: SurfaceTool, r_in: float, r_out: float, y0: float, y1: float, segs: int, col: Color) -> void:
 	for i in segs:
 		var a0 := TAU * float(i) / float(segs)
 		var a1 := TAU * float(i + 1) / float(segs)
@@ -222,60 +285,176 @@ static func crown_mesh(affix_id: String, tier := 1) -> ArrayMesh:
 		var s0 := sin(a0)
 		var c1 := cos(a1)
 		var s1 := sin(a1)
-		var i0 := Vector3(c0 * r_in, 0.0, s0 * r_in)
-		var o0 := Vector3(c0 * r_out, band_h, s0 * r_out)
-		var i1 := Vector3(c1 * r_in, 0.0, s1 * r_in)
-		var o1 := Vector3(c1 * r_out, band_h, s1 * r_out)
-		var n := (o0 - i0).cross(i1 - i0).normalized()
-		for p in [i0, o0, o1, i0, o1, i1]:
-			st.set_normal(n)
+		var n_out := Vector3(cos((a0 + a1) * 0.5), 0.0, sin((a0 + a1) * 0.5))
+		_col_quad(st, Vector3(c0 * r_out, y0, s0 * r_out), Vector3(c1 * r_out, y0, s1 * r_out),
+			Vector3(c1 * r_out, y1, s1 * r_out), Vector3(c0 * r_out, y1, s0 * r_out), n_out, col)
+		_col_quad(st, Vector3(c1 * r_in, y0, s1 * r_in), Vector3(c0 * r_in, y0, s0 * r_in),
+			Vector3(c0 * r_in, y1, s0 * r_in), Vector3(c1 * r_in, y1, s1 * r_in), -n_out, col)
+		_col_quad(st, Vector3(c0 * r_in, y1, s0 * r_in), Vector3(c0 * r_out, y1, s0 * r_out),
+			Vector3(c1 * r_out, y1, s1 * r_out), Vector3(c1 * r_in, y1, s1 * r_in), Vector3.UP, col)
+		_col_quad(st, Vector3(c0 * r_out, y0, s0 * r_out), Vector3(c0 * r_in, y0, s0 * r_in),
+			Vector3(c1 * r_in, y0, s1 * r_in), Vector3(c1 * r_out, y0, s1 * r_out), Vector3.DOWN, col)
+
+
+static func _add_pylon(st: SurfaceTool, base: Vector3, r_bot: float, r_top: float, height: float, segs: int, col: Color) -> void:
+	for i in segs:
+		var a0 := TAU * float(i) / float(segs)
+		var a1 := TAU * float(i + 1) / float(segs)
+		var c0 := cos(a0)
+		var s0 := sin(a0)
+		var c1 := cos(a1)
+		var s1 := sin(a1)
+		var mid := Vector3(cos((a0 + a1) * 0.5), 0.0, sin((a0 + a1) * 0.5))
+		var b0 := base + Vector3(c0 * r_bot, 0.0, s0 * r_bot)
+		var b1 := base + Vector3(c1 * r_bot, 0.0, s1 * r_bot)
+		var t1 := base + Vector3(c1 * r_top, height, s1 * r_top)
+		var t0 := base + Vector3(c0 * r_top, height, s0 * r_top)
+		var n := (mid * height + Vector3.UP * (r_bot - r_top)).normalized()
+		_col_quad(st, b0, b1, t1, t0, n, col)
+		var top_c := base + Vector3(0.0, height, 0.0)
+		for p in [t0, t1, top_c]:
+			st.set_color(col)
+			st.set_normal(Vector3.UP)
+			st.set_uv(Vector2(0.5, 0.5))
 			st.add_vertex(p)
+		for p in [b1, b0, base]:
+			st.set_color(col)
+			st.set_normal(Vector3.DOWN)
+			st.set_uv(Vector2(0.5, 0.5))
+			st.add_vertex(p)
+
+
+static func crown_mesh(affix_id: String, tier := 1) -> ArrayMesh:
+	var t := clampi(tier, 1, 3)
+	var key := "elite_crown:%s:%d" % [affix_id, t]
+	return EnemyModelKit.cached_mesh(key, func() -> ArrayMesh:
+		return _build_crown_mesh(affix_id, t))
+
+
+static func _build_crown_mesh(affix_id: String, t: int) -> ArrayMesh:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r_in := 0.52
+	var r_out := 0.72 + 0.05 * float(t - 1)
+	var band_h := 0.16
+	# Heavy closed forged-iron mounting collar (reads dark iron beneath bright affix-colored silhouette!)
+	_add_solid_collar(st, r_in, r_out, 0.0, band_h, 12, IRON_VC)
+	_add_solid_collar(st, r_out - 0.03, r_out + 0.04, band_h * 0.2, band_h * 0.85, 12, TRIM_VC)
 	var prongs := 2 + t
 	match affix_id:
 		"stamp":
-			for i in prongs + 2:
-				var a := TAU * float(i) / float(prongs + 2)
-				var base := Vector3(cos(a) * r_out, band_h, sin(a) * r_out)
-				add_blade(st, base, base + Vector3(cos(a) * 0.24, 0.42 + 0.12 * float(t), sin(a) * 0.24), 0.11, 0.08)
+			# HEAVY SQUARED DROP-HAMMER ANVIL PRESS (distinct squared blocky silhouette — ZERO castle spires!)
+			var rams := 4
+			for i in rams:
+				var a := TAU * float(i) / float(rams) + PI * 0.25
+				var dir := Vector3(cos(a), 0.0, sin(a))
+				var ram_h := 0.34 + 0.08 * float(t)
+				var base := dir * (r_out + 0.04) + Vector3(0.0, band_h, 0.0)
+				_add_box_col(st, base + Vector3(0.0, ram_h * 0.45, 0.0), Vector3(0.24, ram_h * 0.90, 0.26), -a, IRON_VC)
+				_add_box_col(st, base + dir * 0.06 + Vector3(0.0, ram_h + 0.08, 0.0), Vector3(0.42, 0.18, 0.36), -a, CREST_VC)
+			# Broad central squared inverted-T drop-hammer press piston + flat horizontal striker head
+			_add_box_col(st, Vector3(0.0, band_h * 0.5, 0.0), Vector3(r_in * 2.05, 0.14, 0.22), 0.0, IRON_VC)
+			_add_box_col(st, Vector3(0.0, band_h * 0.5, 0.0), Vector3(0.22, 0.14, r_in * 2.05), 0.0, IRON_VC)
+			var core_h := 0.54 + 0.12 * float(t)
+			_add_box_col(st, Vector3(0.0, band_h + core_h * 0.45, 0.0), Vector3(0.34, core_h * 0.90, 0.34), 0.0, TRIM_VC)
+			_add_box_col(st, Vector3(0.0, band_h + core_h + 0.12, 0.0), Vector3(0.92 + 0.10 * float(t), 0.24, 0.42), 0.0, CREST_VC)
 		"rail":
-			for side in [-1.0, 1.0]:
-				var base := Vector3(side * r_out, band_h, 0.0)
-				add_blade(st, base, base + Vector3(side * 0.16, 0.36 + 0.12 * float(t), -0.52), 0.09, 0.09)
+			# Twin long forward-swept parallel railgun guide rails with transverse accelerator fins
+			var rail_len := 1.24 + 0.18 * float(t)
+			_add_box_col(st, Vector3(0.0, band_h + 0.10, 0.06), Vector3((r_out + 0.14) * 2.0, 0.18, 0.24), 0.0, IRON_VC)
+			for side: float in [-1.0, 1.0]:
+				var rx: float = side * (r_out + 0.06)
+				_add_box_col(st, Vector3(rx, band_h + 0.28, -rail_len * 0.32),
+					Vector3(0.14, 0.20, rail_len), 0.0, CREST_VC, -0.10)
+				_add_blade_col(st, Vector3(rx, band_h + 0.32, -rail_len * 0.78),
+					Vector3(rx + side * 0.06, band_h + 0.48 + 0.08 * float(t), -rail_len * 1.16), 0.11, 0.11, CREST_VC)
+				for fin_i in 3:
+					var fz := lerpf(0.12, -rail_len * 0.68, float(fin_i) / 2.0)
+					_add_box_col(st, Vector3(rx + side * 0.06, band_h + 0.30 + float(fin_i) * 0.06, fz),
+						Vector3(0.24, 0.30 + 0.04 * float(t), 0.08), 0.0, TRIM_VC)
 				if t >= 2:
-					add_blade(st, base + Vector3(0.0, 0.0, 0.28), base + Vector3(side * 0.12, 0.28 + 0.1 * float(t), 0.62), 0.07, 0.07)
+					_add_blade_col(st, Vector3(rx, band_h + 0.20, 0.24),
+						Vector3(rx + side * 0.20, band_h + 0.50 + 0.08 * float(t), 0.78), 0.09, 0.09, CREST_VC)
 		"rearblast":
-			for i in prongs + 1:
-				var a := lerpf(-1.2, 1.2, float(i) / float(prongs)) + PI
-				var base := Vector3(cos(a) * r_out, band_h, sin(a) * r_out)
-				add_blade(st, base, base + Vector3(cos(a) * 0.48, 0.35 + 0.1 * float(t), sin(a) * 0.48), 0.12, 0.07)
+			# Semicircular rear blast-deflector mantle + UPWARD-SWEPT broad radial exhaust thruster vanes (zero lower clipping!)
+			var vanes := prongs + 2
+			for i in vanes:
+				var u := float(i) / float(vanes - 1)
+				var a := lerpf(-1.22, 1.22, u) + PI * 0.5
+				var dir := Vector3(cos(a), 0.0, sin(a))
+				var reach := 0.56 + 0.12 * float(t)
+				var base := dir * (r_out + 0.02) + Vector3(0.0, band_h + 0.14, 0.0)
+				_add_box_col(st, base + dir * (reach * 0.34) + Vector3(0.0, 0.24, 0.0),
+					Vector3(0.16, 0.28 + 0.06 * float(t), reach * 0.72), atan2(dir.x, dir.z), IRON_VC, -0.34)
+				_add_blade_col(st, base + dir * (reach * 0.30) + Vector3(0.0, 0.26, 0.0),
+					base + dir * (reach * 1.12) + Vector3(0.0, 0.62 + 0.12 * float(t), 0.0), 0.15, 0.09, CREST_VC)
+			_add_box_col(st, Vector3(0.0, band_h + 0.16, r_out * 0.78),
+				Vector3(r_out * 1.55, 0.22, 0.18), 0.0, TRIM_VC)
 		"arc_fence":
-			for side in [-1.0, 1.0]:
-				var base := Vector3(side * (r_out + 0.06), band_h, 0.0)
-				add_blade(st, base, base + Vector3(side * 0.18, 0.68 + 0.14 * float(t), 0.0), 0.08, 0.08)
+			# Heavy dipole bridge + twin tall flanking Tesla coil pylon spires with stacked insulator discs & spark horns
+			_add_box_col(st, Vector3(0.0, band_h + 0.08, 0.0), Vector3((r_out + 0.20) * 2.0, 0.16, 0.20), 0.0, IRON_VC)
+			var pylon_h := 0.80 + 0.16 * float(t)
+			for side: float in [-1.0, 1.0]:
+				var px: float = side * (r_out + 0.14)
+				var base := Vector3(px, band_h, 0.0)
+				_add_pylon(st, base, 0.15, 0.09, pylon_h, 8, IRON_VC)
+				for ring_i in 3:
+					var ry := band_h + lerpf(0.18, pylon_h - 0.12, float(ring_i) / 2.0)
+					var dr := lerpf(0.24, 0.18, float(ring_i) / 2.0)
+					_add_pylon(st, Vector3(px, ry, 0.0), dr, dr * 0.92, 0.075, 8, CREST_VC if ring_i == 2 else TRIM_VC)
+				var top := Vector3(px, band_h + pylon_h, 0.0)
+				_add_blade_col(st, top, top + Vector3(-side * 0.24, 0.30, 0.0), 0.08, 0.08, CREST_VC)
+				_add_blade_col(st, top, top + Vector3(side * 0.16, 0.36, 0.0), 0.08, 0.08, CREST_VC)
 		_:
-			for i in prongs + 1:
-				var a := TAU * float(i) / float(prongs + 1)
-				var base := Vector3(cos(a) * r_out, band_h, sin(a) * r_out)
-				add_blade(st, base, base + Vector3(cos(a) * 0.20, 0.46 + 0.12 * float(t), sin(a) * 0.20), 0.10, 0.08)
+			# SLAG-WAKE: flared wide-lip molten cauldron crucible + 3 sweeping curved ladle pour-spouts & wave horns (ZERO castle spires!)
+			_add_solid_collar(st, r_in + 0.06, r_out + 0.14, band_h, band_h + 0.20, 12, TRIM_VC)
+			for i in 3:
+				var a := TAU * float(i) / 3.0 + PI / 6.0
+				var dir := Vector3(cos(a), 0.0, sin(a))
+				var tang := Vector3(-sin(a), 0.0, cos(a))
+				# Wide outward-flaring molten ladle pour-spout trough
+				_add_box_col(st, dir * (r_out + 0.34) + Vector3(0.0, band_h + 0.18, 0.0),
+					Vector3(0.42, 0.14, 0.62), atan2(dir.x, dir.z), IRON_VC, -0.22)
+				_add_box_col(st, dir * (r_out + 0.42) + Vector3(0.0, band_h + 0.26, 0.0),
+					Vector3(0.32, 0.10, 0.56), atan2(dir.x, dir.z), CREST_VC, -0.28)
+				# Swept tangential crescent slag-wave horn curling sideways around the crucible rim!
+				var h_base := dir * (r_out + 0.12) + Vector3(0.0, band_h + 0.24, 0.0)
+				var h_mid := dir * (r_out + 0.44) + tang * 0.38 + Vector3(0.0, band_h + 0.48 + 0.08 * float(t), 0.0)
+				_add_blade_col(st, h_base, h_mid, 0.16, 0.10, CREST_VC)
+				_add_blade_col(st, h_base, dir * (r_out + 0.32) - tang * 0.28 + Vector3(0.0, band_h + 0.38 + 0.06 * float(t), 0.0),
+					0.12, 0.08, TRIM_VC)
 	return st.commit()
 
 
 static func aura_ring_mesh(radius := 2.0) -> ArrayMesh:
+	var bucket := roundi(radius * 20.0)
+	var key := "elite_aura:%d" % bucket
+	return EnemyModelKit.cached_mesh(key, func() -> ArrayMesh:
+		return _build_aura_ring_mesh(float(bucket) * 0.05))
+
+
+static func _build_aura_ring_mesh(r: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var inner := maxf(0.4, radius - 0.16)
-	var outer := radius + 0.16
-	var segs := 28
+	var inner := maxf(0.4, r - 0.16)
+	var outer := r + 0.16
+	var segs := 32
 	for i in segs:
 		var a0 := TAU * float(i) / float(segs)
 		var a1 := TAU * float(i + 1) / float(segs)
+		var u0 := float(i) / float(segs)
+		var u1 := float(i + 1) / float(segs)
+		var lug := 0.14 if i % 4 == 0 else 0.0
 		var i0 := Vector3(cos(a0) * inner, 0.0, sin(a0) * inner)
-		var o0 := Vector3(cos(a0) * outer, 0.0, sin(a0) * outer)
+		var o0 := Vector3(cos(a0) * (outer + lug), 0.0, sin(a0) * (outer + lug))
 		var i1 := Vector3(cos(a1) * inner, 0.0, sin(a1) * inner)
-		var o1 := Vector3(cos(a1) * outer, 0.0, sin(a1) * outer)
-		for p in [i0, o0, o1, i0, o1, i1]:
+		var o1 := Vector3(cos(a1) * (outer + lug), 0.0, sin(a1) * (outer + lug))
+		var pts := [i0, o0, o1, i0, o1, i1]
+		var uvs := [Vector2(u0, 0.0), Vector2(u0, 1.0), Vector2(u1, 1.0), Vector2(u0, 0.0), Vector2(u1, 1.0), Vector2(u1, 0.0)]
+		for k in 6:
 			st.set_normal(Vector3.UP)
-			st.add_vertex(p)
+			st.set_uv(uvs[k])
+			st.add_vertex(pts[k])
 	return st.commit()
 
 
@@ -295,15 +474,26 @@ static func attach_affix_rig(parent: Node3D, affix_id: String, tier := 1, radius
 	var crown := MeshInstance3D.new()
 	crown.name = "AffixCrown"
 	crown.mesh = crown_mesh(affix_id, t)
-	var crown_mat := Palette.solid(col, _spike(1.0, rank_energy(t), flash_guarded), false)
+	# Cap rest emission luminance strictly below InkOutline.GLOW_LIMIT (0.30) so ALL 5 crests (including high-lum arc_fence!) receive crisp dark InkOutline!
+	var rest_energy := minf(0.14 + 0.04 * float(t), 0.25 / maxf(col.get_luminance(), 0.25))
+	var crown_mat := Palette.solid(col, _spike(rest_energy * 0.65, rest_energy, flash_guarded), false)
+	crown_mat.vertex_color_use_as_albedo = true
+	crown_mat.albedo_texture = Palette.painted_texture()
+	crown_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	crown_mat.uv1_triplanar = true
+	crown_mat.uv1_scale = Vector3.ONE / 1.4
+	crown_mat.metallic = 0.48
+	crown_mat.roughness = 0.42
 	crown.material_override = crown_mat
-	crown.position = Vector3(0.0, half_height + 0.92, 0.0)
+	crown.position = Vector3(0.0, half_height + 0.96, 0.0)
 	crown.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	rig.add_child(crown)
 	var aura := MeshInstance3D.new()
 	aura.name = "AffixAura"
 	aura.mesh = aura_ring_mesh(radius + 0.65)
 	var aura_mat := Palette.solid(col, _spike(0.7, rank_energy(t) * 0.8, flash_guarded), false)
+	aura_mat.albedo_texture = Palette.painted_texture()
+	aura_mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	aura_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	aura_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	aura_mat.albedo_color = Color(col.r, col.g, col.b, _alpha(0.68, flash_guarded))
@@ -330,7 +520,9 @@ static func step_affix_rig(rig: Node3D, delta: float, warn_progress := 0.0, calm
 		crown.scale = Vector3.ONE * s
 		var cmat := crown.material_override as StandardMaterial3D
 		if cmat != null:
-			cmat.emission_energy_multiplier = _spike(1.0, rank_energy(tier) * (1.0 + 0.75 * u), flash_guarded)
+			var col := cue_color(String(rig.get_meta("affix_id", "")))
+			var rest_e := minf(0.14 + 0.04 * float(tier), 0.25 / maxf(col.get_luminance(), 0.25))
+			cmat.emission_energy_multiplier = _spike(rest_e * 0.65, rest_e + rank_energy(tier) * 0.65 * u, flash_guarded)
 	if aura != null:
 		if not reduced:
 			aura.rotate_y(-delta * lerpf(0.8, 3.0, u))

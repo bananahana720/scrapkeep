@@ -8,6 +8,7 @@ static var _slots: Dictionary = {}
 static var _rigs: Dictionary = {}
 static var _sockets: Dictionary = {}
 static var _warned: Dictionary = {}
+static var _meshes: Dictionary = {}
 
 
 static func reset_for_tests() -> void:
@@ -17,6 +18,25 @@ static func reset_for_tests() -> void:
 	_rigs.clear()
 	_sockets.clear()
 	_warned.clear()
+	_meshes.clear()
+
+
+static func cached_mesh(key: String, builder: Callable) -> ArrayMesh:
+	if _meshes.has(key):
+		return _meshes[key] as ArrayMesh
+	var mesh: ArrayMesh = builder.call()
+	if mesh != null:
+		_meshes[key] = mesh
+	return mesh
+
+
+static func dress_painted(mat: StandardMaterial3D, tile := 1.6, triplanar := true) -> StandardMaterial3D:
+	mat.albedo_texture = Palette.painted_texture()
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	if triplanar:
+		mat.uv1_triplanar = true
+		mat.uv1_scale = Vector3.ONE / maxf(0.1, tile)
+	return mat
 
 
 static func painted_material(metallic := 0.0, roughness := -1.0) -> StandardMaterial3D:
@@ -138,7 +158,7 @@ static func slot_meshes(path: String, tag: String, spec: Dictionary) -> Dictiona
 	if packed == null:
 		return {}
 	var scene := packed.instantiate()
-	var charcoal := Palette.solid(Palette.CHARCOAL)
+	var charcoal := dress_painted(Palette.solid(Palette.CHARCOAL))
 	var painted := painted_material()
 	var accent: Material = spec["accent"]
 	var flash := 0

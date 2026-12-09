@@ -155,7 +155,7 @@ static func _get_pod_mesh() -> ArrayMesh:
 
 static func _get_pod_mat() -> StandardMaterial3D:
 	if _pod_mat == null:
-		_pod_mat = Palette.solid(Palette.BRASS, 0.6)
+		_pod_mat = EnemyModelKit.dress_painted(Palette.solid(Palette.BRASS, 0.6))
 	return _pod_mat
 
 
@@ -165,7 +165,7 @@ static func _apply_flush_pod_materials(pod: MeshInstance3D) -> void:
 	var hull_mat := EnemyBossCraft.craft_shader_material(
 		"dispatch_flush_hull", "oil_slicked_iron", Palette.CHARCOAL.lightened(0.06), Palette.RUST, 0.56, 0.42, Palette.HAZARD, 0.35
 	)
-	var band_mat := Palette.solid(Palette.HAZARD, FlashGuard.spike(0.7, 1.35))
+	var band_mat := EnemyModelKit.dress_painted(Palette.solid(Palette.HAZARD, FlashGuard.spike(0.7, 1.35)))
 	pod.material_override = null
 	pod.set_surface_override_material(0, hull_mat)
 	if pod.mesh != null and pod.mesh.get_surface_count() > 1:
@@ -175,10 +175,10 @@ static func _apply_flush_pod_materials(pod: MeshInstance3D) -> void:
 static func _apply_return_pod_materials(pod: MeshInstance3D) -> void:
 	if pod == null:
 		return
-	var hull_mat := Palette.solid(Palette.AMBER, FlashGuard.spike(0.25, 0.55))
+	var hull_mat := EnemyModelKit.dress_painted(Palette.solid(Palette.AMBER, FlashGuard.spike(0.25, 0.55)))
 	hull_mat.metallic = 0.42
 	hull_mat.roughness = 0.38
-	var band_mat := Palette.solid(Palette.SAND, FlashGuard.spike(0.65, 1.25))
+	var band_mat := EnemyModelKit.dress_painted(Palette.solid(Palette.SAND, FlashGuard.spike(0.65, 1.25)))
 	pod.material_override = null
 	pod.set_surface_override_material(0, hull_mat)
 	if pod.mesh != null and pod.mesh.get_surface_count() > 1:
@@ -228,9 +228,9 @@ static func _get_mast_meshes(height: float) -> Dictionary:
 	if _mast_meshes.has(key):
 		return _mast_meshes[key]
 	if _mast_charcoal == null:
-		_mast_charcoal = Palette.solid(Palette.CHARCOAL)
+		_mast_charcoal = EnemyModelKit.dress_painted(Palette.solid(Palette.CHARCOAL))
 	if _mast_rust == null:
-		_mast_rust = Palette.solid(Palette.RUST)
+		_mast_rust = EnemyModelKit.dress_painted(Palette.solid(Palette.RUST))
 	var h := float(key) * 0.1
 	var leg_at := MAST_WIDTH * 0.5 - 0.1
 	var st_frame := SurfaceTool.new()
@@ -332,7 +332,7 @@ func _fallback_body() -> void:
 	var lamp := MeshInstance3D.new()
 	lamp.name = "DispatcherFallbackLamp"
 	lamp.mesh = EnemyBossCraft.brindle_cockpit_console(Vector3(0.5, 0.5, 0.5))
-	_signal_material = Palette.solid(Palette.BRASS, 0.0)
+	_signal_material = EnemyModelKit.dress_painted(Palette.solid(Palette.BRASS, 0.0))
 	lamp.material_override = _signal_material
 	lamp.position = Vector3(0.0, 1.6, 0.0)
 	pivot.add_child(lamp)
