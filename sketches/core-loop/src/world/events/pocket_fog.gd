@@ -6,6 +6,8 @@ const Schema := preload("res://src/world/park/park_schema.gd")
 const Rows := preload("res://src/core/event_kinds.gd")
 const ActivityView := preload("res://src/world/activity_view.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const _EROSION_ATLAS := preload("res://assets/textures/fx/nb3_fx_erosion_atlas.png")
+const _WIND_RIBBON := preload("res://assets/textures/fx/nb3_fx_wind_ribbon.png")
 const FOG_ALPHA := 0.14
 const RIM_FEATHER_M := 2.4
 
@@ -23,6 +25,7 @@ var _size := Vector3.ZERO
 var _safe_radius := 0.0
 var _visual: MeshInstance3D
 var _material: ShaderMaterial
+var _fog_shader: Shader
 var _safe_view: Node3D
 var facts: Array = []
 
@@ -42,6 +45,7 @@ func setup(at: Vector3, size: Vector3, safe_radius: float, damage: float, seed_v
 	_visual.mesh = _mist_volume_mesh(_size)
 	_material = _make_fog_material(_centre + Vector3.UP * _size.y * 0.5, _size * 0.5)
 	_visual.material_override = _material
+	_visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_visual)
 	var vpos := _centre + Vector3.UP * _size.y * 0.5
 	if _visual.is_inside_tree():
@@ -148,10 +152,11 @@ func _sync_motion() -> void:
 
 
 static func _mist_volume_mesh(size: Vector3) -> ArrayMesh:
+	# Tight low-hugging cel fog bank layers emitted top-down so the ground layer (-0.94) + safe-zone ring draws LAST on top!
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var half := size * 0.5
-	var layer_fracs := [-0.34, -0.08, 0.18, 0.42]
+	var layer_fracs := [-0.54, -0.70, -0.84, -0.94]
 	var grid := 10
 	for frac in layer_fracs:
 		var y: float = half.y * float(frac)
@@ -167,16 +172,6 @@ static func _mist_volume_mesh(size: Vector3) -> ArrayMesh:
 				var x1 := lerpf(-half.x, half.x, u1)
 				_add_plane_quad(st, Vector3(x0, y, z0), Vector3(x1, y, z0), Vector3(x1, y, z1), Vector3(x0, y, z1),
 					Vector2(u0, v0), Vector2(u1, v0), Vector2(u1, v1), Vector2(u0, v1))
-	for sx in [-1.0, 1.0]:
-		var x: float = float(sx) * half.x
-		_add_plane_quad(st, Vector3(x, -half.y, -half.z), Vector3(x, -half.y, half.z),
-			Vector3(x, half.y, half.z), Vector3(x, half.y, -half.z),
-			Vector2(0.0, 0.0), Vector2(1.0, 0.0), Vector2(1.0, 1.0), Vector2(0.0, 1.0))
-	for sz in [-1.0, 1.0]:
-		var z: float = float(sz) * half.z
-		_add_plane_quad(st, Vector3(-half.x, -half.y, z), Vector3(half.x, -half.y, z),
-			Vector3(half.x, half.y, z), Vector3(-half.x, half.y, z),
-			Vector2(0.0, 0.0), Vector2(1.0, 0.0), Vector2(1.0, 1.0), Vector2(0.0, 1.0))
 	st.generate_normals()
 	return st.commit()
 
@@ -197,10 +192,13 @@ static func _add_plane_quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3,
 	st.add_vertex(d)
 
 
-static func _make_fog_material(volume_center: Vector3, volume_half: Vector3) -> ShaderMaterial:
-	var shader := Shader.new()
-	shader.code = """shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never;
+func _make_fog_material(volume_center: Vector3, volume_half: Vector3) -> ShaderMaterial:
+	if _fog_shader == null:
+		_fog_shader = Shader.new()
+		_fog_shader.code = """shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
+uniform sampler2D fog_mask : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform sampler2D curl_mask : filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform vec2 safe_at;
 uniform float safe_radius = 6.0;
 uniform float rim_feather = 2.4;
@@ -216,23 +214,58 @@ void vertex() {
 
 void fragment() {
 	float dist = length(world_at.xz - safe_at);
-	float safe_mask = smoothstep(safe_radius - 0.55, safe_radius + rim_feather, dist);
-	float rim_glow = exp(-pow((dist - safe_radius) / max(0.5, rim_feather * 0.45), 2.0));
+	// Low-hugging billowing cel cloud bank framing cleanly OUTSIDE the 100% unobstructed ground safe-zone ring!
+	float floor_y = volume_center.y - volume_half.y;
+	float height_above = max(0.0, world_at.y - floor_y);
+	float open_r = safe_radius + 0.65 + height_above * 0.35;
+	float safe_mask = smoothstep(open_r, open_r + 0.55, dist);
+	// Render ONE razor-crisp unobstructed solid luminous safe-zone border ring on the lowest layer (emitted LAST so always on top!).
+	float ground_band = 1.0 - smoothstep(-0.92, -0.87, (world_at.y - volume_center.y) / max(volume_half.y, 0.01));
+	float rim_d = abs(dist - safe_radius);
+	float rim_fill = (1.0 - smoothstep(0.36, 0.46, rim_d)) * ground_band;
+	float rim_core = (1.0 - smoothstep(0.14, 0.24, rim_d)) * ground_band;
+	float rim_border = (1.0 - smoothstep(0.52, 0.62, rim_d)) * smoothstep(0.30, 0.38, rim_d) * ground_band;
 	vec3 rel = abs(world_at - volume_center) / max(volume_half, vec3(0.01));
-	float edge_x = 1.0 - smoothstep(0.76, 1.0, rel.x);
-	float edge_z = 1.0 - smoothstep(0.76, 1.0, rel.z);
-	float edge_y = 1.0 - smoothstep(0.72, 1.0, rel.y);
-	float t = TIME * 0.42 * motion;
-	float wisp_a = 0.5 + 0.5 * sin(world_at.x * 0.24 + t * 1.6 + sin(world_at.z * 0.19 - t * 1.1) * 1.5);
-	float wisp_b = 0.5 + 0.5 * cos(world_at.z * 0.31 - t * 1.3 + world_at.y * 0.45);
-	float mist = mix(0.55, 1.15, wisp_a * 0.62 + wisp_b * 0.38);
-	vec3 col = mix(tint.rgb * 0.88, tint.rgb * 1.24, wisp_a * 0.5 + rim_glow * 0.5);
+	float t = TIME * 0.14 * motion;
+	vec2 uv_a = world_at.xz * 0.068 + vec2(t * 0.40, -t * 0.24) + vec2(world_at.y * 0.05);
+	vec2 uv_b = world_at.xz * 0.110 + vec2(-t * 0.30, t * 0.36) - vec2(world_at.y * 0.04);
+	float billow = texture(fog_mask, uv_a).r;
+	float curl = texture(curl_mask, uv_b).g;
+	// Organic scalloped cel cloud bank perimeter (ZERO straight box edges, ZERO vertical shark-fins!).
+	float radial_outer = length(rel.xz) + (billow - 0.5) * 0.22;
+	float outer_mask = 1.0 - smoothstep(0.86, 1.08, radial_outer);
+	float mist_field = (0.26 + billow * 0.52 + curl * 0.32) * safe_mask * outer_mask;
+	float aa = clamp(fwidth(mist_field), 0.015, 0.055);
+	float fog_cut = 0.22;
+	float on_ring = max(rim_fill, rim_border);
+	if (mist_field < fog_cut && on_ring < 0.05) {
+		discard;
+	}
+	float band = max(mist_field - fog_cut, 0.0);
+	float cel_a = smoothstep(0.12 - aa, 0.18 + aa, band);
+	float cel_b = smoothstep(0.32 - aa, 0.40 + aa, band);
+	float fog_ink = 1.0 - smoothstep(0.06, max(0.13, aa * 1.9), band);
+	vec3 deep_fog = vec3(0.075, 0.215, 0.235);
+	vec3 mid_fog = vec3(0.220, 0.460, 0.440);
+	vec3 hi_fog = vec3(0.680, 0.780, 0.690);
+	vec3 col = mix(deep_fog, mid_fog, cel_a);
+	col = mix(col, hi_fog, cel_b);
+	col = mix(col, vec3(0.018, 0.042, 0.052), fog_ink * 0.96);
+	float fog_a = mist_field >= fog_cut ? 0.92 * smoothstep(0.0, aa * 1.1, band) : 0.0;
+	// Bold true-linear luminous aqua-mint (#93EBD0) -> bright ivory (#E2E7D4) safe-zone ring framed by dark petrol (#203B44)!
+	vec3 safe_ring_col = mix(vec3(0.160, 0.880, 0.680), vec3(0.860, 0.940, 0.820), rim_core);
+	safe_ring_col = mix(safe_ring_col, vec3(0.014, 0.036, 0.046), rim_border * 0.98);
+	col = mix(col, safe_ring_col, clamp(on_ring * 1.2, 0.0, 1.0));
+	float rim_a = clamp(on_ring * 0.98, 0.0, 0.98);
+	float a_gate = clamp(tint.a / 0.14, 0.0, 1.0);
 	ALBEDO = col;
-	ALPHA = clamp((safe_mask * mist + rim_glow * 0.32) * edge_x * edge_z * edge_y * tint.a, 0.0, 0.65);
+	ALPHA = clamp(max(fog_a, rim_a) * a_gate, 0.0, 0.98);
 }
 """
 	var mat := ShaderMaterial.new()
-	mat.shader = shader
+	mat.shader = _fog_shader
+	mat.set_shader_parameter("fog_mask", _EROSION_ATLAS)
+	mat.set_shader_parameter("curl_mask", _WIND_RIBBON)
 	mat.set_shader_parameter("rim_feather", RIM_FEATHER_M)
 	mat.set_shader_parameter("volume_center", volume_center)
 	mat.set_shader_parameter("volume_half", volume_half)

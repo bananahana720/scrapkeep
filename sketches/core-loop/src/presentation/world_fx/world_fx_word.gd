@@ -28,6 +28,8 @@ static func stamp(parent: Node, word: String, at: Vector3, fill := Palette.LEDGE
 	w.shaded = false
 	w.double_sided = true
 	w.no_depth_test = false
+	w.render_priority = 6
+	w.outline_render_priority = 5
 	if ResourceLoader.exists(FONT_PATH):
 		w.font = load(FONT_PATH)
 	parent.add_child(w)

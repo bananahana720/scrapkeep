@@ -6,6 +6,9 @@ const Hazard := preload("res://src/boss/hazard.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const FloorRule := preload("res://src/combat/floor_rule.gd")
 const WarningGap := preload("res://src/world/events/warning_gap.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const _WIND_RIBBON := preload("res://assets/textures/fx/nb3_fx_wind_ribbon.png")
+const _EROSION_ATLAS := preload("res://assets/textures/fx/nb3_fx_erosion_atlas.png")
 
 const LIVE_S := 0.25
 const REACH_M := 3.5
@@ -35,6 +38,10 @@ var waited := 0
 
 var _slab: Node3D
 var _slab_from := 0.0
+var _impact_ring: MeshInstance3D
+var _impact_mat: ShaderMaterial
+var _impact_shader: Shader
+var _land_age := 0.0
 var _done := false
 var _landed := false
 
@@ -79,6 +86,12 @@ func _physics_process(delta: float) -> void:
 		_slab.global_position.y = lerpf(_slab_from, floor_y + 0.3, t * t)
 	if hazard.is_live():
 		_land()
+	if _landed and _impact_mat != null:
+		_land_age += delta
+		var frac := clampf(_land_age / LIVE_S, 0.0, 1.0)
+		_impact_mat.set_shader_parameter("cutoff", lerpf(0.10, 0.86, frac))
+		if _impact_ring != null:
+			_impact_ring.scale = Vector3.ONE * lerpf(0.55, 1.25, frac)
 	if hazard.is_done():
 		_finish()
 
@@ -122,7 +135,62 @@ func _land() -> void:
 				enemy.take_damage(enemy_damage)
 	if on_crush.is_valid() and crushed.any(func(enemy_id: int) -> bool: return enemy_id != spare_id):
 		on_crush.call(player.ball_position() if player != null and is_instance_valid(player) else centre)
+	if is_inside_tree() and not MotionPrefs.reduced_motion:
+		_spawn_impact_ring(Vector3(centre.x, ground_at(centre) + 0.14, centre.z))
 	landed.emit(crushed, hit_ball)
+
+
+func _spawn_impact_ring(at: Vector3) -> void:
+	if _impact_shader == null:
+		_impact_shader = Shader.new()
+		_impact_shader.code = """shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
+uniform sampler2D shock_map : filter_linear_mipmap, repeat_disable, hint_default_white;
+uniform sampler2D dust_map : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform float cutoff = 0.10;
+void fragment() {
+	float ring = texture(shock_map, UV).b;
+	float grit = texture(dust_map, UV * 1.4).r;
+	float field = ring * (0.72 + 0.34 * grit);
+	float aa = max(fwidth(field), 0.015);
+	if (field < cutoff) {
+		discard;
+	}
+	float band = field - cutoff;
+	float core_t = smoothstep(0.14 - aa, 0.28 + aa, band);
+	float rim_ink = 1.0 - smoothstep(0.0, max(0.10, aa * 1.4), band);
+	vec3 col = mix(vec3(0.52, 0.36, 0.24), vec3(0.90, 0.72, 0.44), core_t);
+	col = mix(col, vec3(0.11, 0.08, 0.06), rim_ink * 0.94);
+	ALBEDO = col;
+	ALPHA = clamp(smoothstep(0.0, 0.05 + aa, band) * 0.92, 0.0, 0.94);
+}
+"""
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var r := maxf(radius * 1.15, 2.0)
+	for vtx in [
+		[Vector3(-r, 0.0, -r), Vector2(0.0, 0.0)],
+		[Vector3(r, 0.0, -r), Vector2(1.0, 0.0)],
+		[Vector3(r, 0.0, r), Vector2(1.0, 1.0)],
+		[Vector3(-r, 0.0, -r), Vector2(0.0, 0.0)],
+		[Vector3(r, 0.0, r), Vector2(1.0, 1.0)],
+		[Vector3(-r, 0.0, r), Vector2(0.0, 1.0)],
+	]:
+		st.set_normal(Vector3.UP)
+		st.set_uv(vtx[1])
+		st.add_vertex(vtx[0])
+	_impact_mat = ShaderMaterial.new()
+	_impact_mat.shader = _impact_shader
+	_impact_mat.set_shader_parameter("shock_map", _WIND_RIBBON)
+	_impact_mat.set_shader_parameter("dust_map", _EROSION_ATLAS)
+	_impact_mat.set_shader_parameter("cutoff", 0.10)
+	_impact_ring = MeshInstance3D.new()
+	_impact_ring.name = "RubbleImpactBurst"
+	_impact_ring.mesh = st.commit()
+	_impact_ring.material_override = _impact_mat
+	_impact_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_impact_ring)
+	_impact_ring.global_position = at
 
 
 func _finish() -> void:

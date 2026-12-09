@@ -46,6 +46,13 @@ func accel() -> Vector3:
 	return Vector3(wind.x, 0.0, wind.y) * WIND * intensity()
 
 
+func gust_factor() -> float:
+	if not live:
+		return 0.0
+	var base := intensity()
+	return clampf(base * (0.82 + 0.18 * sin(elapsed * 2.1)), 0.0, 1.0)
+
+
 func visual_state() -> String:
 	if not live:
 		return "cooling"

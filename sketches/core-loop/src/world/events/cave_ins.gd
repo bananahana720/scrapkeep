@@ -5,6 +5,8 @@ const Palette := preload("res://src/core/palette.gd")
 const RubbleFall := preload("res://src/world/events/rubble_fall.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const _EROSION_ATLAS := preload("res://assets/textures/fx/nb3_fx_erosion_atlas.png")
+const _RADIAL_MASKS := preload("res://assets/textures/fx/nb3_fx_radial_masks.png")
 
 const RADIUS_M := 4.5
 const WARN_S := 1.2
@@ -21,6 +23,7 @@ var last_at := Vector3.INF
 var _seen := {}
 var _live: Array = []
 var _plume_materials: Array[ShaderMaterial] = []
+var _plume_shader: Shader
 var _since_last := INF
 
 
@@ -124,12 +127,14 @@ func _debris(at: Vector3) -> Node3D:
 		chunk.material_override = s.mat
 		chunk.position = s.pos
 		chunk.rotation = s.rot
+		chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		debris.add_child(chunk)
 
 	var rebar := MeshInstance3D.new()
 	rebar.name = "RubbleRebar"
 	rebar.mesh = _rebar_cluster_mesh()
 	rebar.material_override = CraftPropMeshes.weathered_material(Palette.RUST.darkened(0.25), 0.72, 0.48, 0.0, "cavein_rebar")
+	rebar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	debris.add_child(rebar)
 
 	var plume := MeshInstance3D.new()
@@ -137,6 +142,7 @@ func _debris(at: Vector3) -> Node3D:
 	plume.mesh = _dust_plume_mesh(RADIUS_M * 0.92, 4.4)
 	var plume_mat := _make_plume_material()
 	plume.material_override = plume_mat
+	plume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	plume.position = Vector3(0.0, -0.45, 0.0)
 	debris.add_child(plume)
 	_plume_materials.append(plume_mat)
@@ -207,66 +213,123 @@ static func _rebar_cluster_mesh() -> ArrayMesh:
 
 
 static func _dust_plume_mesh(radius: float, height: float) -> ArrayMesh:
+	# Sculpted 3D multi-tiered stack of 15 overlapping cumulus cel dust lobes rising cleanly ABOVE/BEHIND visible rubble!
+	# Zero open tin-can tubes, zero flat top cuts, zero raw SphereMesh primitives (1 single ArrayMesh draw call).
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segs := 18
-	var rings := 4
-	for ring in rings:
-		var v0 := float(ring) / float(rings)
-		var v1 := float(ring + 1) / float(rings)
-		var r0 := lerpf(radius * 0.48, radius, v0)
-		var r1 := lerpf(radius * 0.48, radius, v1)
-		var y0 := lerpf(-height * 0.55, height * 0.45, v0)
-		var y1 := lerpf(-height * 0.55, height * 0.45, v1)
-		for s in segs:
-			var u0 := float(s) / float(segs)
-			var u1 := float(s + 1) / float(segs)
-			var a0 := u0 * TAU
-			var a1 := u1 * TAU
-			var w0 := 1.0 + 0.14 * sin(a0 * 5.0 + v0 * 3.0)
-			var w1 := 1.0 + 0.14 * sin(a1 * 5.0 + v0 * 3.0)
-			var w2 := 1.0 + 0.14 * sin(a1 * 5.0 + v1 * 3.0)
-			var w3 := 1.0 + 0.14 * sin(a0 * 5.0 + v1 * 3.0)
-			var p0 := Vector3(cos(a0) * r0 * w0, y0, sin(a0) * r0 * w0)
-			var p1 := Vector3(cos(a1) * r0 * w1, y0, sin(a1) * r0 * w1)
-			var p2 := Vector3(cos(a1) * r1 * w2, y1, sin(a1) * r1 * w2)
-			var p3 := Vector3(cos(a0) * r1 * w3, y1, sin(a0) * r1 * w3)
-			st.set_uv(Vector2(u0, v0))
-			st.add_vertex(p0)
-			st.set_uv(Vector2(u1, v0))
-			st.add_vertex(p1)
-			st.set_uv(Vector2(u1, v1))
-			st.add_vertex(p2)
-			st.set_uv(Vector2(u0, v0))
-			st.add_vertex(p0)
-			st.set_uv(Vector2(u1, v1))
-			st.add_vertex(p2)
-			st.set_uv(Vector2(u0, v1))
-			st.add_vertex(p3)
-	st.generate_normals()
+	var r := radius
+	var h := height
+	# Tier 1: Lower billowing dust collar (5 plump lobes ringing sides/rear so front grey rubble boulders remain readable!).
+	var collar: Array = [
+		[Vector3(-r * 0.72, h * 0.14, -r * 0.12), Vector3(r * 0.48, h * 0.34, r * 0.46)],
+		[Vector3(r * 0.74, h * 0.12, -r * 0.08), Vector3(r * 0.46, h * 0.32, r * 0.44)],
+		[Vector3(-r * 0.38, h * 0.22, -r * 0.62), Vector3(r * 0.54, h * 0.38, r * 0.50)],
+		[Vector3(r * 0.42, h * 0.20, -r * 0.58), Vector3(r * 0.50, h * 0.36, r * 0.48)],
+		[Vector3(0.0, h * 0.36, -r * 0.22), Vector3(r * 0.62, h * 0.44, r * 0.58)],
+	]
+	# Tier 2: Mid-column swelling cumulus billows climbing cleanly above rubble.
+	var mid: Array = [
+		[Vector3(-r * 0.44, h * 0.66, -r * 0.14), Vector3(r * 0.52, h * 0.42, r * 0.50)],
+		[Vector3(r * 0.46, h * 0.72, -r * 0.10), Vector3(r * 0.50, h * 0.42, r * 0.48)],
+		[Vector3(0.06, h * 0.84, r * 0.12), Vector3(r * 0.56, h * 0.44, r * 0.52)],
+		[Vector3(-r * 0.18, h * 0.96, -r * 0.32), Vector3(r * 0.54, h * 0.44, r * 0.52)],
+		[Vector3(r * 0.24, h * 1.12, -r * 0.18), Vector3(r * 0.52, h * 0.42, r * 0.50)],
+	]
+	# Tier 3: Lush rounded domed cumulus crown + asymmetric upper puff turrets (100% closed rounded top!).
+	var crown: Array = [
+		[Vector3(-r * 0.34, h * 1.28, 0.04), Vector3(r * 0.48, h * 0.38, r * 0.46)],
+		[Vector3(r * 0.32, h * 1.36, -0.06), Vector3(r * 0.44, h * 0.36, r * 0.44)],
+		[Vector3(-0.04, h * 1.48, -0.08), Vector3(r * 0.56, h * 0.44, r * 0.54)],
+		[Vector3(r * 0.18, h * 1.72, 0.06), Vector3(r * 0.36, h * 0.30, r * 0.36)],
+		[Vector3(-r * 0.22, h * 1.66, -0.14), Vector3(r * 0.34, h * 0.28, r * 0.34)],
+	]
+	var lobe_idx := 0
+	for tier in [collar, mid, crown]:
+		for item in tier:
+			_add_cumulus_lobe(st, item[0], item[1], lobe_idx)
+			lobe_idx += 1
 	return st.commit()
 
 
-static func _make_plume_material() -> ShaderMaterial:
-	var shader := Shader.new()
-	shader.code = """shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never;
-uniform vec3 dust_color : source_color = vec3(0.76, 0.62, 0.44);
+static func _add_cumulus_lobe(st: SurfaceTool, center: Vector3, radii: Vector3, seed_id: int) -> void:
+	var rings := 7
+	var segs := 14
+	for iy in rings:
+		var v0 := float(iy) / float(rings)
+		var v1 := float(iy + 1) / float(rings)
+		var phi0 := v0 * PI
+		var phi1 := v1 * PI
+		for ix in segs:
+			var u0 := float(ix) / float(segs)
+			var u1 := float(ix + 1) / float(segs)
+			var th0 := u0 * TAU
+			var th1 := u1 * TAU
+			var p00 := _lobe_pt(center, radii, phi0, th0, seed_id)
+			var p10 := _lobe_pt(center, radii, phi0, th1, seed_id)
+			var p11 := _lobe_pt(center, radii, phi1, th1, seed_id)
+			var p01 := _lobe_pt(center, radii, phi1, th0, seed_id)
+			var n00 := (p00 - center).normalized()
+			var n10 := (p10 - center).normalized()
+			var n11 := (p11 - center).normalized()
+			var n01 := (p01 - center).normalized()
+			for vtx in [[p00, n00, Vector2(u0, v0)], [p11, n11, Vector2(u1, v1)], [p10, n10, Vector2(u1, v0)],
+					[p00, n00, Vector2(u0, v0)], [p01, n01, Vector2(u0, v1)], [p11, n11, Vector2(u1, v1)]]:
+				st.set_normal(vtx[1])
+				st.set_uv(vtx[2])
+				st.add_vertex(vtx[0])
+
+
+static func _lobe_pt(center: Vector3, radii: Vector3, phi: float, th: float, seed_id: int) -> Vector3:
+	var sx := sin(phi) * cos(th)
+	var sy := cos(phi)
+	var sz := sin(phi) * sin(th)
+	var bump := 1.0 + 0.08 * sin(th * 3.0 + float(seed_id) * 1.7) * sin(phi * 2.0)
+	return center + Vector3(sx * radii.x, sy * radii.y, sz * radii.z) * bump
+
+
+func _make_plume_material() -> ShaderMaterial:
+	if _plume_shader == null:
+		_plume_shader = Shader.new()
+		_plume_shader.code = """shader_type spatial;
+render_mode unshaded, cull_back, blend_mix, depth_draw_opaque;
+uniform sampler2D erosion_map : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform sampler2D radial_map : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform vec3 dust_hi : source_color = vec3(0.93, 0.88, 0.75);
+uniform vec3 dust_mid : source_color = vec3(0.77, 0.64, 0.45);
+uniform vec3 dust_shadow : source_color = vec3(0.42, 0.31, 0.22);
+uniform vec3 ink_col : source_color = vec3(0.12, 0.09, 0.07);
 uniform float motion = 1.0;
+varying vec3 v_world_n;
+
+void vertex() {
+	v_world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
 
 void fragment() {
-	float t = TIME * 1.4 * motion;
-	float edge_y = smoothstep(0.0, 0.25, UV.y) * smoothstep(1.0, 0.68, UV.y);
-	float swirl = 0.5 + 0.5 * sin(UV.x * 18.84 + UV.y * 8.0 - t * 2.4);
-	float billow = 0.5 + 0.5 * cos(UV.x * 31.4 - UV.y * 5.0 + t * 1.8);
-	float density = mix(0.42, 1.0, swirl * 0.6 + billow * 0.4);
-	ALBEDO = mix(dust_color * 0.8, dust_color * 1.15, UV.y * 0.6 + swirl * 0.4);
-	ALPHA = clamp(edge_y * density * 0.52, 0.0, 0.72);
+	float t = TIME * 0.22 * motion;
+	float fold = texture(erosion_map, vec2(UV.x * 1.8 + t * 0.15, UV.y * 1.4 - t * 0.28)).r;
+	// Lush 3-band gouache comic cel lighting across 3D cumulus dust domes (ZERO hollow tin-can holes or leopard spots!).
+	vec3 key_dir = normalize(vec3(-0.42, 0.78, 0.46));
+	float ndl = dot(normalize(v_world_n), key_dir) + (fold - 0.5) * 0.24;
+	float aa = clamp(fwidth(ndl), 0.015, 0.055);
+	float hi_t = smoothstep(0.28 - aa, 0.36 + aa, ndl);
+	float mid_t = smoothstep(-0.18 - aa, -0.08 + aa, ndl);
+	float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	// Solid-plateau #1F1711 Fresnel silhouette ink framing every billowing cumulus cloud lobe!
+	float sil_ink = 1.0 - smoothstep(0.22, 0.34, facing);
+	vec3 col = mix(dust_shadow, dust_mid, mid_t);
+	col = mix(col, dust_hi, hi_t);
+	col = mix(col, ink_col, sil_ink * 0.96);
+	ALBEDO = col;
+	ALPHA = 1.0;
 }
 """
 	var mat := ShaderMaterial.new()
-	mat.shader = shader
-	mat.set_shader_parameter("dust_color", Palette.SANDSTONE.lerp(Palette.SAND, 0.25))
+	mat.shader = _plume_shader
+	mat.set_shader_parameter("erosion_map", _EROSION_ATLAS)
+	mat.set_shader_parameter("radial_map", _RADIAL_MASKS)
+	mat.set_shader_parameter("dust_hi", Palette.SANDSTONE.lerp(Palette.SAND, 0.35))
+	mat.set_shader_parameter("dust_mid", Palette.SANDSTONE.darkened(0.24))
 	mat.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion else 1.0)
 	return mat
 

@@ -5,10 +5,13 @@ const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const FxLibrary := preload("res://src/presentation/fx_library.gd")
 
 const SEEK_EVERY := 0.25
 const PLACER_READY := 3
 const MIST_COLOR := Color("dbe7e4")
+
+var _mist_shader: Shader
 
 var stage_root: Node3D
 var map_id := ""
@@ -58,12 +61,7 @@ func _attach_mist_veil(parent_node: Node3D, origin: Vector3, flow_dir: Vector3) 
 	veil.name = "SpillwayMistVeil_%d" % mist_veils.size()
 	veil.mesh = PropMeshes.spillway_mist_veil()
 	veil.scale = Vector3(4.2, 1.35, 2.2)
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.albedo_color = Color(MIST_COLOR, 0.14)
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	mat.cull_mode = BaseMaterial3D.CULL_BACK
-	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
+	var mat := _make_mist_material(float(mist_veils.size()) * 1.3)
 	veil.material_override = mat
 	veil.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	veil.position = origin + Vector3.UP * 1.6
@@ -72,12 +70,63 @@ func _attach_mist_veil(parent_node: Node3D, origin: Vector3, flow_dir: Vector3) 
 	mist_veils.append({"node": veil, "base": veil.position, "dir": dir, "mat": mat, "phase": float(mist_veils.size()) * 1.3})
 
 
+func _make_mist_material(phase: float) -> ShaderMaterial:
+	if _mist_shader == null:
+		_mist_shader = Shader.new()
+		_mist_shader.code = """shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
+uniform sampler2D foam_map : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform vec3 foam_hi : source_color = vec3(0.89, 0.91, 0.83);
+uniform vec3 foam_mid : source_color = vec3(0.36, 0.63, 0.61);
+uniform vec3 foam_ink : source_color = vec3(0.16, 0.21, 0.23);
+uniform float alpha_scale = 0.28;
+uniform float phase = 0.0;
+uniform float motion = 1.0;
+
+void fragment() {
+	float t = TIME * 0.26 * motion + phase;
+	vec2 p = UV * 2.0 - 1.0;
+	float rad = (1.0 - smoothstep(0.14, 0.86, length(p))) * (1.0 - smoothstep(0.58, 0.94, UV.y));
+	vec2 uv_a = UV * vec2(2.0, 1.5) + vec2(t * 0.38, -t * 0.22);
+	vec2 uv_b = UV * vec2(3.0, 2.1) + vec2(-t * 0.20, -t * 0.32);
+	float foam = texture(foam_map, uv_a).g * 0.68 + texture(foam_map, uv_b).g * 0.32;
+	float field = foam * rad;
+	float aa = clamp(fwidth(field), 0.015, 0.055);
+	float cut = 0.32;
+	if (field < cut) {
+		discard;
+	}
+	float band = field - cut;
+	float hi_t = smoothstep(0.14 - aa, 0.26 + aa, band);
+	float rim_t = 1.0 - smoothstep(0.05, max(0.11, aa * 1.6), band);
+	vec3 col = mix(foam_mid, foam_hi, hi_t);
+	col = mix(col, foam_ink, rim_t * 0.94);
+	float near_fade = smoothstep(1.8, 5.2, length(VERTEX));
+	float cel_a = clamp(0.78 + alpha_scale * 0.65, 0.0, 0.95);
+	ALBEDO = col;
+	ALPHA = clamp(cel_a * smoothstep(0.0, aa * 1.2, band) * near_fade, 0.0, 0.95);
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = _mist_shader
+	var wind := FxLibrary.wind_ribbon()
+	if wind != null:
+		mat.set_shader_parameter("foam_map", wind)
+	mat.set_shader_parameter("phase", phase)
+	mat.set_shader_parameter("alpha_scale", 0.28)
+	mat.set_shader_parameter("motion", 1.0)
+	return mat
+
+
 func step_mist(delta: float, reduced_motion := false) -> void:
 	if reduced_motion:
 		for row in mist_veils:
 			var n: MeshInstance3D = row["node"]
 			if is_instance_valid(n):
 				n.position = row["base"]
+			var m = row["mat"]
+			if m is ShaderMaterial:
+				(m as ShaderMaterial).set_shader_parameter("motion", 0.0)
 		return
 	_mist_clock += delta
 	for row in mist_veils:
@@ -88,8 +137,13 @@ func step_mist(delta: float, reduced_motion := false) -> void:
 		var drift := sin(_mist_clock * 0.9 + phase) * 1.4
 		var rise := (0.5 + 0.5 * sin(_mist_clock * 1.3 + phase * 0.7)) * 0.65
 		n.position = (row["base"] as Vector3) + (row["dir"] as Vector3) * drift + Vector3.UP * rise
-		var mat: StandardMaterial3D = row["mat"]
-		mat.albedo_color.a = 0.16 + 0.10 * (0.5 + 0.5 * cos(_mist_clock * 1.1 + phase))
+		var m = row["mat"]
+		var a := 0.24 + 0.12 * (0.5 + 0.5 * cos(_mist_clock * 1.1 + phase))
+		if m is ShaderMaterial:
+			(m as ShaderMaterial).set_shader_parameter("motion", 1.0)
+			(m as ShaderMaterial).set_shader_parameter("alpha_scale", a)
+		elif m is StandardMaterial3D:
+			(m as StandardMaterial3D).albedo_color.a = a
 
 
 func _landmark_place() -> Dictionary:

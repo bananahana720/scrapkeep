@@ -34,6 +34,7 @@ var active := true
 var _stage_root: Node3D
 var _map: RefCounted
 var _shader: Shader
+var _mote_shader: Shader
 var _lamp_materials := {}
 var _player
 var _ctx
@@ -87,11 +88,8 @@ func _build_subterranean_motes() -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.instance_count = count
-	mm.mesh = _mote_box_mesh(Vector3(0.18, 0.18, 0.18))
-	var mat := StandardMaterial3D.new()
-	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	mat.vertex_color_use_as_albedo = true
-	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mm.mesh = _mote_box_mesh(Vector3(0.32, 0.48, 0.32))
+	var mat := _make_mote_material()
 	var view := MultiMeshInstance3D.new()
 	view.name = "DigSubterraneanMotes"
 	view.multimesh = mm
@@ -103,9 +101,10 @@ func _build_subterranean_motes() -> void:
 	mote_transforms.clear()
 	for i in count:
 		var origin := Vector3(rng.randf_range(-42.0, 42.0), rng.randf_range(2.0, 24.0), rng.randf_range(-42.0, 42.0))
-		var spark := (i % 4) == 0
-		var col := Color(0.95, 0.56, 0.22, 0.72) if spark else Color(0.76, 0.72, 0.62, 0.36)
-		var speed := rng.randf_range(0.65, 1.5) if spark else rng.randf_range(0.25, 0.6)
+		var spark := (i % 6) != 0
+		# Vivid molten amber-gold embers (83% incandescent embers, 17% dark charcoal basalt ash).
+		var col := Color(0.99, 0.80, 0.30, 0.96) if spark else Color(0.24, 0.18, 0.14, 0.82)
+		var speed := rng.randf_range(0.75, 1.65) if spark else rng.randf_range(0.28, 0.64)
 		var phase := rng.randf_range(0.0, TAU)
 		_mote_seeds.append({"origin": origin, "speed": speed, "phase": phase, "spark": spark})
 		var xf := Transform3D(Basis.IDENTITY, origin)
@@ -116,25 +115,65 @@ func _build_subterranean_motes() -> void:
 	subterranean_motes = view
 
 
+func _make_mote_material() -> ShaderMaterial:
+	if _mote_shader == null:
+		_mote_shader = Shader.new()
+		_mote_shader.code = """shader_type spatial;
+render_mode unshaded, cull_back, blend_mix, depth_draw_opaque;
+uniform sampler2D slag_mask : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform vec3 ink_colour : source_color = vec3(0.11, 0.08, 0.06);
+
+void fragment() {
+	float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float aa = max(fwidth(facing), 0.02);
+	float spark_flag = step(0.88, COLOR.a);
+	float vein = texture(slag_mask, UV * 1.4).b;
+	float rim = 1.0 - smoothstep(0.28 - aa, 0.46 + aa, facing);
+	// True-linear NB3 Dig molten ember ramp (#D96E2C -> #F09736 -> #F4C155 -> tight #FDEF98 core, zero HDR whiteout!).
+	vec3 ember_deep = vec3(0.694, 0.145, 0.022);
+	vec3 ember_mid = mix(ember_deep, vec3(0.905, 0.485, 0.072), smoothstep(0.28, 0.60, facing + vein * 0.22));
+	vec3 ember = mix(ember_mid, vec3(0.980, 0.840, 0.280), smoothstep(0.68, 0.88, facing + vein * 0.18));
+	// Deep glowing cinder-orange for secondary motes (zero dull flat grey silhouettes!).
+	vec3 cinder = mix(vec3(0.560, 0.085, 0.015), vec3(0.860, 0.280, 0.032), smoothstep(0.32, 0.72, facing + vein * 0.20));
+	vec3 fill = mix(cinder, ember, spark_flag);
+	vec3 edge = vec3(0.260, 0.048, 0.010);
+	ALBEDO = mix(fill, edge, rim * 0.92);
+	ALPHA = COLOR.a;
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = _mote_shader
+	var atlas := FxLibrary.erosion_atlas()
+	if atlas != null:
+		mat.set_shader_parameter("slag_mask", atlas)
+	return mat
+
+
 static func _mote_box_mesh(size: Vector3) -> ArrayMesh:
-	var h := size * 0.5
+	# Faceted teardrop-diamond shard (8 triangles) so Dig embers & volcanic ash read as crisp illustrated chips.
+	var r := maxf(size.x, size.z) * 0.55
+	var top := Vector3(0.0, size.y * 0.72, 0.0)
+	var bot := Vector3(0.0, -size.y * 0.48, 0.0)
+	var ring: Array[Vector3] = [
+		Vector3(r, 0.0, 0.0), Vector3(0.0, 0.0, r), Vector3(-r, 0.0, 0.0), Vector3(0.0, 0.0, -r),
+	]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var box_faces := [
-		[Vector3(1, 0, 0), Vector3(0, 0, -1), Vector3(0, 1, 0)], [Vector3(-1, 0, 0), Vector3(0, 0, 1), Vector3(0, 1, 0)],
-		[Vector3(0, 1, 0), Vector3(1, 0, 0), Vector3(0, 0, -1)], [Vector3(0, -1, 0), Vector3(1, 0, 0), Vector3(0, 0, 1)],
-		[Vector3(0, 0, 1), Vector3(1, 0, 0), Vector3(0, 1, 0)], [Vector3(0, 0, -1), Vector3(-1, 0, 0), Vector3(0, 1, 0)],
-	]
-	for f: Array in box_faces:
-		var n: Vector3 = f[0]
-		var u: Vector3 = f[1]
-		var v: Vector3 = f[2]
-		var corners: Array[Vector3] = []
-		for s: Vector2 in [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]:
-			corners.append((n + u * s.x + v * s.y) * h)
-		for idx in [0, 2, 1, 0, 3, 2]:
-			st.set_normal(n)
-			st.add_vertex(corners[idx])
+	for i in 4:
+		var a: Vector3 = ring[i]
+		var b: Vector3 = ring[(i + 1) % 4]
+		for tri in [[top, b, a], [bot, a, b]]:
+			var v0: Vector3 = tri[0]
+			var v1: Vector3 = tri[1]
+			var v2: Vector3 = tri[2]
+			var n := (v1 - v0).cross(v2 - v0).normalized()
+			if n.dot(v0 + v1 + v2) < 0.0:
+				n = -n
+			for k in 3:
+				var p: Vector3 = tri[k]
+				st.set_normal(n)
+				st.set_uv(Vector2(0.5 + p.x / maxf(r * 2.0, 0.01), 0.5 + p.y / maxf(size.y, 0.01)))
+				st.add_vertex(p)
 	return st.commit()
 
 

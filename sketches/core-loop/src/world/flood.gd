@@ -8,6 +8,8 @@ const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const SluiceValves := preload("res://src/world/sluice_valves.gd")
+const _EROSION_ATLAS := preload("res://assets/textures/fx/nb3_fx_erosion_atlas.png")
+const _WIND_RIBBON := preload("res://assets/textures/fx/nb3_fx_wind_ribbon.png")
 
 
 const DRAG := 2.6
@@ -29,6 +31,9 @@ var _lamp_material: StandardMaterial3D
 var _klaxon_housing: MeshInstance3D
 var _klaxon_beam: MeshInstance3D
 var _beam_material: ShaderMaterial
+var _water_material: ShaderMaterial
+var _water_shader: Shader
+var _beam_shader: Shader
 
 
 static func reset_for_tests() -> void:
@@ -41,7 +46,9 @@ func setup() -> void:
 	_quad = PlaneMesh.new()
 	_plane.name = "WaterSurface"
 	_plane.mesh = _quad
-	_plane.material_override = Palette.water(Palette.water_tone())
+	_water_material = _make_water_material()
+	_plane.material_override = _water_material
+	_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_plane)
 
 	_mast = Node3D.new()
@@ -73,6 +80,7 @@ func setup() -> void:
 	_klaxon_beam.mesh = _klaxon_beam_mesh()
 	_beam_material = _make_beam_material()
 	_klaxon_beam.material_override = _beam_material
+	_klaxon_beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_klaxon_beam.visible = false
 	_lamp_mesh.add_child(_klaxon_beam)
 
@@ -117,6 +125,9 @@ func render() -> void:
 	if not visible:
 		return
 	_plane.position.y = surface_y()
+	var motion := 0.0 if MotionPrefs.reduced_motion else 1.0
+	if _water_material != null:
+		_water_material.set_shader_parameter("motion", motion)
 	var pulse := 0.0
 	var active_klaxon := cycle.klaxon()
 	if active_klaxon:
@@ -129,6 +140,7 @@ func render() -> void:
 			if not MotionPrefs.reduced_motion:
 				_klaxon_beam.rotation.y = Time.get_ticks_msec() * 0.0022
 			if _beam_material != null:
+				_beam_material.set_shader_parameter("motion", motion)
 				_beam_material.set_shader_parameter("intensity", FlashGuard.spike(0.18, 0.18 + pulse * 0.44))
 
 
@@ -198,9 +210,9 @@ static func _klaxon_beam_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var segs := 14
-	var length := 19.0
+	var length := 13.5
 	var r0 := 0.88
-	var r1 := 4.2
+	var r1 := 3.4
 	for side in [-1.0, 1.0]:
 		for s in segs:
 			var a0 := TAU * float(s) / float(segs)
@@ -225,22 +237,90 @@ static func _klaxon_beam_mesh() -> ArrayMesh:
 	return st.commit()
 
 
-static func _make_beam_material() -> ShaderMaterial:
-	var shader := Shader.new()
-	shader.code = """shader_type spatial;
-render_mode unshaded, cull_disabled, depth_draw_never, blend_add;
-uniform vec3 beam_color : source_color = vec3(0.95, 0.68, 0.28);
-uniform float intensity = 0.45;
+func _make_water_material() -> ShaderMaterial:
+	if _water_shader == null:
+		_water_shader = Shader.new()
+		_water_shader.code = """shader_type spatial;
+render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
+uniform sampler2D foam_map : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform sampler2D streak_map : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform vec3 deep_col : source_color = vec3(0.18, 0.40, 0.42);
+uniform vec3 mid_col : source_color = vec3(0.36, 0.63, 0.61);
+uniform vec3 seafoam_col : source_color = vec3(0.68, 0.82, 0.78);
+uniform vec3 crest_col : source_color = vec3(0.89, 0.91, 0.83);
+uniform vec3 ink_col : source_color = vec3(0.16, 0.21, 0.23);
+uniform float motion = 1.0;
+varying vec3 v_world;
+
+void vertex() {
+	v_world = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
 
 void fragment() {
-	float along = smoothstep(0.0, 0.14, UV.x) * (1.0 - smoothstep(0.28, 1.0, UV.x));
-	float fresnel = pow(max(0.0, abs(dot(normalize(NORMAL), normalize(VIEW)))), 1.8);
-	ALBEDO = beam_color;
-	ALPHA = clamp(along * fresnel * intensity, 0.0, 0.42);
+	float t = TIME * 0.16 * motion;
+	vec2 uv_a = v_world.xz * 0.08 + vec2(t * 0.55, t * 0.32);
+	vec2 uv_b = v_world.xz * 0.14 + vec2(-t * 0.35, t * 0.48);
+	float foam_a = texture(foam_map, uv_a).g;
+	float foam_b = texture(foam_map, uv_b).g;
+	float flow = texture(streak_map, v_world.xz * 0.09 + vec2(t * 0.8, -t * 0.25)).a;
+	float f = foam_a * 0.60 + foam_b * 0.26 + flow * 0.24;
+	float aa = max(fwidth(f), 0.015);
+	float mid_t = smoothstep(0.40 - aa, 0.48 + aa, f);
+	float sea_t = smoothstep(0.60 - aa, 0.66 + aa, f);
+	float crest_t = smoothstep(0.73 - aa, 0.78 + aa, f);
+	float ink_t = smoothstep(0.68 - aa, 0.72, f) * (1.0 - smoothstep(0.72, 0.76 + aa, f));
+	vec3 col = mix(deep_col, mid_col, mid_t);
+	col = mix(col, seafoam_col, sea_t);
+	col = mix(col, crest_col, crest_t);
+	col = mix(col, ink_col, ink_t * 0.85);
+	ALBEDO = col;
+	ALPHA = clamp(mix(0.78, 0.95, crest_t), 0.0, 0.96);
 }
 """
 	var mat := ShaderMaterial.new()
-	mat.shader = shader
+	mat.shader = _water_shader
+	mat.set_shader_parameter("foam_map", _WIND_RIBBON)
+	mat.set_shader_parameter("streak_map", _EROSION_ATLAS)
+	mat.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion else 1.0)
+	return mat
+
+
+func _make_beam_material() -> ShaderMaterial:
+	if _beam_shader == null:
+		_beam_shader = Shader.new()
+		_beam_shader.code = """shader_type spatial;
+render_mode unshaded, cull_disabled, depth_draw_never, blend_mix;
+uniform sampler2D streak_map : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform vec3 beam_color : source_color = vec3(0.95, 0.66, 0.24);
+uniform float intensity = 0.45;
+uniform float motion = 1.0;
+
+void fragment() {
+	// Clean longitudinal taper (zero bleed past cone tip) + opaque solid-plateau #1F1D19 comic edge accent!
+	float along = smoothstep(0.0, 0.07, UV.x) * (1.0 - smoothstep(0.50, 0.92, UV.x));
+	float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float cone_edge = smoothstep(0.02, 0.08, facing);
+	float edge_ink = 1.0 - smoothstep(0.14, 0.25, facing);
+	// Crisp hard-stepped radiating amber-orange acoustic arcs (#F4C155 -> #F09736) framed by #1F1D19!
+	float pulse_wave = sin((UV.x * 4.5 - TIME * 1.4 * motion) * 6.283185) * 0.5 + 0.5;
+	float ray = texture(streak_map, vec2(UV.y * 2.2, UV.x * 1.1 - TIME * 0.42 * motion)).a;
+	float band_t = smoothstep(0.42, 0.50, pulse_wave * 0.68 + ray * 0.32);
+	float core_t = smoothstep(0.68, 0.78, pulse_wave * 0.58 + facing * 0.42);
+	vec3 deep_orange = vec3(0.840, 0.220, 0.024);
+	vec3 warm_amber = vec3(0.920, 0.500, 0.070);
+	vec3 gold_core = vec3(0.980, 0.780, 0.220);
+	vec3 col = mix(deep_orange, warm_amber, band_t);
+	col = mix(col, gold_core, core_t * 0.75);
+	col = mix(col, vec3(0.014, 0.012, 0.010), edge_ink * 0.96);
+	float wave_alpha = mix(0.72, 1.0, band_t);
+	ALBEDO = col;
+	ALPHA = clamp(along * cone_edge * max(wave_alpha, edge_ink) * clamp(0.56 + intensity * 0.80, 0.0, 0.92), 0.0, 0.92);
+}
+"""
+	var mat := ShaderMaterial.new()
+	mat.shader = _beam_shader
+	mat.set_shader_parameter("streak_map", _EROSION_ATLAS)
 	mat.set_shader_parameter("beam_color", Palette.AMBER.lerp(Palette.SODIUM, 0.35))
 	mat.set_shader_parameter("intensity", 0.0)
+	mat.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion else 1.0)
 	return mat

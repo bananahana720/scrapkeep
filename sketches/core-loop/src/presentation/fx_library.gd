@@ -7,6 +7,10 @@ const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const SEED := 731
 const CEILING := 800
 const MACHINE_CEILING := 876
+const EROSION_ATLAS_PATH := "res://assets/textures/fx/nb3_fx_erosion_atlas.png"
+const RADIAL_MASKS_PATH := "res://assets/textures/fx/nb3_fx_radial_masks.png"
+const WIND_RIBBON_PATH := "res://assets/textures/fx/nb3_fx_wind_ribbon.png"
+
 const SPECS := {
 	"roll_dust": {"pool": 1, "max": 64, "life": 0.7, "speed": [0.4, 1.4], "spread": 75.0, "gravity": 0.6,
 		"size": 0.42, "colour": "SANDSTONE", "attach": "ball", "blend": "mix", "shape": "point"},
@@ -33,7 +37,7 @@ const SPECS := {
 	"crack_debris": {"pool": 2, "max": 32, "life": 1.0, "speed": [4.0, 9.0], "spread": 50.0, "gravity": -24.0,
 		"size": Vector3(0.28, 0.2, 0.24), "colour": "CHARCOAL", "attach": "world", "blend": "mix", "shape": "point", "spin": 540.0},
 	"cache_ember": {"pool": 2, "max": 24, "life": 1.2, "speed": [1.0, 2.6], "spread": 60.0, "gravity": 0.3,
-		"size": 0.34, "colour": "AMBER", "attach": "persist", "blend": "add", "shape": "point", "glow": 1.3, "warm": true, "owner": "vfx"},
+		"size": 0.62, "colour": "AMBER", "attach": "persist", "blend": "add", "shape": "point", "glow": 1.6, "warm": true, "owner": "vfx"},
 	"cache_wisp": {"pool": 2, "max": 8, "life": 2.4, "speed": [0.4, 0.9], "spread": 15.0, "gravity": 0.5, "scale": [1.0, 1.6],
 		"size": 0.8, "colour": "CHARCOAL", "attach": "persist", "blend": "mix", "shape": "point", "warm": true, "owner": "vfx"},
 	"dig_debris": {"pool": 1, "max": 10, "life": 0.7, "speed": [12.0, 17.0], "spread": 35.0, "gravity": -26.0, "scale": [1.0, 1.8],
@@ -49,13 +53,13 @@ const SPECS := {
 	"steam_jet": {"pool": 16, "max": 10, "life": 0.6, "speed": [3.0, 6.0], "spread": 12.0, "gravity": 0.8, "grow": true,
 		"size": 0.8, "colour": "LEDGER", "alpha": 0.75, "attach": "persist", "blend": "mix", "shape": "point", "owner": "machine"},
 	"brass_spark": {"pool": 6, "max": 16, "life": 0.35, "speed": [6.0, 13.0], "spread": 70.0, "gravity": -16.0,
-		"size": Vector3(0.08, 0.08, 0.5), "colour": "BRASS", "attach": "world", "blend": "add", "shape": "point", "align": true, "glow": 1.2, "owner": "machine"},
+		"size": Vector3(0.28, 0.28, 1.15), "colour": "BRASS", "attach": "world", "blend": "add", "shape": "point", "align": true, "glow": 1.35, "owner": "machine"},
 	"arc_fizz": {"pool": 6, "max": 14, "life": 0.18, "speed": [10.0, 18.0], "spread": 180.0, "gravity": 0.0,
-		"size": Vector3(0.06, 0.06, 0.6), "colour": "ANCIENT", "attach": "world", "blend": "add", "shape": "point", "align": true, "glow": 1.3, "owner": "machine"},
+		"size": Vector3(0.55, 0.55, 1.65), "colour": "ANCIENT", "attach": "world", "blend": "add", "shape": "point", "align": true, "glow": 1.5, "owner": "machine"},
 	"arc_crawl": {"pool": 12, "max": 10, "life": 0.25, "speed": [0.5, 1.5], "spread": 180.0, "gravity": 0.0,
-		"size": 0.18, "colour": "ANCIENT", "attach": "persist", "blend": "add", "shape": "ring", "ring_m": 1.1, "glow": 1.8, "owner": "machine"},
+		"size": 0.72, "colour": "ANCIENT", "attach": "persist", "blend": "add", "shape": "ring", "ring_m": 1.1, "glow": 2.0, "owner": "machine"},
 	"seam_motes": {"pool": 6, "max": 12, "life": 0.9, "speed": [1.0, 3.0], "spread": 25.0, "gravity": 2.5,
-		"size": 0.16, "colour": "ANCIENT", "attach": "world", "blend": "add", "shape": "ring", "ring_m": 0.8, "glow": 1.8, "owner": "machine"},
+		"size": 0.52, "colour": "ANCIENT", "attach": "world", "blend": "add", "shape": "ring", "ring_m": 0.8, "glow": 1.9, "owner": "machine"},
 	"daze_halo": {"pool": 6, "max": 6, "life": 1.2, "speed": [0.0, 0.0], "spread": 0.0, "gravity": 0.0, "local": true, "scale": [2.15, 2.35],
 		"size": 0.6, "colour": "SAND", "attach": "persist", "blend": "mix", "shape": "ring", "ring_m": 1.35, "look": "star", "warm": true, "owner": "machine"},
 	"fuse_sputter": {"pool": 4, "max": 6, "life": 0.3, "speed": [1.5, 3.5], "spread": 50.0, "gravity": -6.0,
@@ -68,12 +72,34 @@ const SPECS := {
 		"size": Vector3(0.34, 0.08, 0.28), "colour": "RUST", "attach": "world", "blend": "mix", "shape": "point", "owner": "machine"},
 }
 
+# Per-spec visual style passed via instance uniform `fx_style` so specs share one GPU shader/material per look
+# while cleanly separating Fleet dieselpunk (1.0), Old Works ancient ceramic/arc (2.0), Dig basalt (2.0 on puff),
+# and Highdraft airy slate (3.0 on puff).
+const SPEC_STYLE := {
+	"steam_puff": 1.0,
+	"steam_jet": 1.0,
+	"cache_wisp": 2.0,
+	"dig_dust": 2.0,
+	"net_dust": 3.0,
+	"brass_spark": 1.0,
+	"cache_ember": 1.0,
+	"fuse_sputter": 1.0,
+	"plate_chunks": 1.0,
+	"phase_ring": 1.0,
+	"arc_fizz": 2.0,
+	"arc_crawl": 2.0,
+	"seam_motes": 2.0,
+	"shell_shards": 2.0,
+}
+
 const _HEAD := """
 shader_type spatial;
 render_mode %s;
 instance uniform vec4 tint : source_color = vec4(1.0);
 // How far a hot particle starts toward white; it cools over its life (FlashGuard.whiten scales it).
 instance uniform float heat = 0.0;
+// 0 = standard/combat, 1 = Fleet dieselpunk/furnace, 2 = Old Works ancient/Dig basalt, 3 = Highdraft airy slate.
+instance uniform float fx_style = 0.0;
 // Palette.CHARCOAL, set from GDScript so the engine converts it to linear light (a literal would not be).
 uniform vec3 ink_colour : source_color;
 varying float v_life;
@@ -100,68 +126,239 @@ const _LOOKS := {
 	"puff": ["unshaded, cull_disabled, blend_mix, depth_draw_never", "billboard", """
 uniform vec2 lens_fade = vec2(1.5, 4.0);
 uniform sampler2D erosion_mask : filter_linear_mipmap, repeat_enable, hint_default_white;
-uniform float erosion_cutoff = 0.0;
-uniform float erosion_rim = 0.16;
+uniform sampler2D radial_mask : filter_linear_mipmap, repeat_disable, hint_default_white;
+uniform float erosion_cutoff = 0.14;
+uniform float erosion_rim = 0.18;
 void fragment() {
-	vec2 p = vec2(UV.x * 2.0 - 1.0, 1.0 - UV.y * 2.0);
+	vec2 uv_p = vec2(v_seed > 0.5 ? (1.0 - UV.x) : UV.x, UV.y);
+	vec2 p = vec2(uv_p.x * 2.0 - 1.0, 1.0 - uv_p.y * 2.0);
 	float r = length(p);
-	float a = atan(p.y, p.x);
-	float edge = 0.8 + 0.09 * sin(a * 5.0 + v_seed * 6.283) + 0.05 * sin(a * 3.0 - v_seed * 17.0);
-	if (r > edge) {
+	float rad_lobe = texture(radial_mask, uv_p).r;
+	float tile_noise = texture(erosion_mask, uv_p * 0.85 + vec2(v_seed * 0.73, v_seed * 0.37)).r;
+	float field = rad_lobe * (0.58 + 0.42 * tile_noise);
+	float aa = max(fwidth(field), 0.015);
+	float thresh = erosion_cutoff > 0.001
+		? mix(erosion_cutoff, 0.90, pow(clamp(v_life, 0.0, 1.0), 1.35))
+		: 0.18;
+	if (field < thresh) {
 		discard;
 	}
-	vec3 n = vec3(p / edge, sqrt(max(0.0, 1.0 - r * r / (edge * edge))));
-	float lit = step(0.25, dot(n, normalize(vec3(-0.45, 0.7, 0.55))));
+	float band = field - thresh;
+	float rim_w = max(erosion_rim, 0.04);
+	// Stepped 3-band gouache cel lighting from upper-left key light.
+	float ndl = dot(normalize(vec3(p * 0.85, sqrt(max(0.04, 1.0 - min(r * r, 0.96))))), normalize(vec3(-0.45, 0.72, 0.52)));
+	float hi_band = smoothstep(0.32 - aa, 0.42 + aa, ndl);
+	float sh_band = 1.0 - smoothstep(-0.22 - aa, -0.08 + aa, ndl);
 	vec3 base = tint.rgb * COLOR.rgb;
-	vec3 shade = mix(base * vec3(0.84, 0.85, 0.9), base * 1.06, lit);
-	float ink = smoothstep(edge - 0.07, edge - 0.02, r);
-	vec3 col = mix(shade, base * 0.7, ink * 0.5);
-	if (erosion_cutoff > 0.001) {
-		float mask = texture(erosion_mask, UV + vec2(v_seed * 0.73, v_seed * 0.37)).r;
-		float shape = smoothstep(edge, edge * 0.30, r);
-		float field = mask * (0.35 + 0.65 * shape);
-		float thresh = mix(erosion_cutoff, 0.96, v_life * v_life);
-		if (field < thresh) {
-			discard;
-		}
-		float e_ink = 1.0 - smoothstep(0.0, max(erosion_rim, 0.02), field - thresh);
-		col = mix(col, ink_colour, e_ink * 0.65);
+	vec3 col_hi = mix(base * 1.15, vec3(0.86, 0.80, 0.66), 0.42);
+	vec3 col_mid = base * 0.82;
+	vec3 col_sh = base * vec3(0.40, 0.35, 0.36);
+	vec3 edge_ink = vec3(0.015, 0.013, 0.011);
+	if (fx_style > 2.5) {
+		// Highdraft airy net dust: true-linear #E3E1CD ivory highlight, #ABC1C8 sky shadow, bold #3A444B slate ink.
+		col_hi = mix(base, vec3(0.768, 0.753, 0.610), 0.72);
+		col_mid = mix(base * 0.82, vec3(0.560, 0.640, 0.620), 0.60);
+		col_sh = mix(base * 0.62, vec3(0.407, 0.533, 0.578), 0.68);
+		edge_ink = vec3(0.024, 0.035, 0.044);
+	} else if (fx_style > 1.5) {
+		// Dig volcanic basalt soot: true dark charcoal (#352B25/#4C372B) with warm rust (#9A5931) & molten under-glow!
+		col_hi = vec3(0.055, 0.035, 0.024);
+		col_mid = vec3(0.032, 0.020, 0.014);
+		col_sh = vec3(0.016, 0.011, 0.008);
+		float under_lit = smoothstep(0.22, -0.55, p.y) * (1.0 - smoothstep(0.0, 0.82, v_life));
+		float ember_rim = (1.0 - smoothstep(0.0, 0.74, v_life)) * smoothstep(rim_w * 0.45, rim_w * 1.10, band) * (1.0 - smoothstep(rim_w * 1.10, rim_w * 2.10, band));
+		col_mid = mix(col_mid, vec3(0.360, 0.115, 0.030), under_lit * 0.88);
+		col_mid = mix(col_mid, vec3(0.920, 0.310, 0.035), ember_rim * 0.82);
+		col_hi = mix(col_hi, vec3(0.480, 0.160, 0.040), under_lit * 0.62);
+		edge_ink = vec3(0.010, 0.007, 0.005);
+	} else if (fx_style > 0.5) {
+		// Fleet pressurized steam & soot: warm parchment highlight, soot-taupe shadow, pitch-black oil flecks.
+		col_hi = mix(base * 1.05, vec3(0.78, 0.68, 0.48), 0.42);
+		col_sh = mix(base * 0.45, vec3(0.095, 0.075, 0.058), 0.58);
+		// Crisp #0E0E0C pitch-black oil & soot splatter flecks near outer dissolving rim.
+		float soot = step(0.58, texture(erosion_mask, uv_p * 2.8 + vec2(v_seed * 0.51, -v_seed * 0.63)).g) * (1.0 - hi_band * 0.65);
+		col_mid = mix(col_mid, vec3(0.012, 0.012, 0.010), soot * 0.78);
+		edge_ink = vec3(0.008, 0.008, 0.007);
 	}
+	vec3 col = mix(col_mid, col_hi, hi_band);
+	col = mix(col, col_sh, sh_band * 0.86);
+	// Solid-plateau comic charcoal keyline framing BOTH outer silhouette and interior cutouts on sunlit sand & dark basalt!
+	float ink_w = max(rim_w * 0.72, aa * 2.2);
+	float e_ink = 1.0 - smoothstep(ink_w * 0.50, ink_w, band);
+	col = mix(col, edge_ink, e_ink * 0.98);
 	ALBEDO = col;
-	ALPHA = tint.a * COLOR.a * smoothstep(lens_fade.x, lens_fade.y, length(VERTEX));
+	// Keep surviving eroded cel islands opaque & crisp inside their ink contour right up to dissolve (no ghostly fade!).
+	float solid_a = smoothstep(0.0, aa * 1.1, band) * smoothstep(0.0, 0.14, COLOR.a) * smoothstep(1.0, 0.92, v_life);
+	float base_a = max(tint.a, 0.92);
+	ALPHA = clamp(base_a * solid_a, 0.0, 0.98) * smoothstep(lens_fade.x, lens_fade.y, length(VERTEX));
 }
 """],
 	"glow": ["unshaded, cull_disabled, blend_add, depth_draw_never", "billboard", """
+uniform sampler2D erosion_mask : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform sampler2D radial_mask : filter_linear_mipmap, repeat_disable, hint_default_white;
+uniform sampler2D wind_mask : filter_linear_mipmap, repeat_disable, hint_default_white;
 void fragment() {
-	float r = length(UV * 2.0 - 1.0);
-	float halo = pow(max(0.0, 1.0 - r), 2.2);
-	float hot = heat * (1.0 - v_life) * (1.0 - smoothstep(0.0, 0.3, r));
-	// The glow multiplier spreads the halo wider instead of clipping it white, so the hue survives on sand.
+	vec2 uv_p = vec2(v_seed > 0.5 ? (1.0 - UV.x) : UV.x, UV.y);
+	vec2 p = uv_p * 2.0 - 1.0;
 	float g = max(COLOR.r, max(COLOR.g, COLOR.b));
-	halo = pow(max(0.0, 1.0 - r), 2.2 / max(g, 1.0));
-	ALBEDO = mix(tint.rgb * min(COLOR.rgb, vec3(1.0)), vec3(1.0), clamp(hot, 0.0, 1.0));
-	ALPHA = tint.a * COLOR.a * halo * 0.8;
+	vec3 base = tint.rgb * min(COLOR.rgb, vec3(1.0));
+	float life_cut = mix(0.08, 0.74, pow(clamp(v_life, 0.0, 1.0), 1.35));
+	float mask = 0.0;
+	vec3 col = base;
+	if (fx_style > 1.5) {
+		// Old Works: crisp forked geometric bolts strictly gated inside radial_mask.g (ZERO full-quad Voronoi spiderweb!).
+		float arc = texture(radial_mask, uv_p).g;
+		float web = texture(erosion_mask, uv_p * 1.25 + vec2(v_seed * 0.67, v_seed * 0.29)).b;
+		vec2 q = abs(p);
+		float diamond = 1.0 - smoothstep(0.18, 0.72, q.x * 1.35 + q.y * 0.85);
+		float bolt = pow(max(arc, 0.0), 0.68) * (0.86 + 0.24 * web);
+		mask = v_seed > 0.65 ? max(bolt, diamond * 0.95) : bolt;
+		float aa = max(fwidth(mask), 0.015);
+		if (mask < life_cut) {
+			discard;
+		}
+		float band = mask - life_cut;
+		float limb_t = smoothstep(0.05 - aa, 0.16 + aa, band);
+		float core_t = smoothstep(0.34 - aa, 0.52 + aa, band);
+		// Split cleanly between vivid saturated #9DEA72 electric lime and #93EBD0 aqua-cyan (zero whiteout!).
+		bool is_lime = v_seed > 0.42;
+		vec3 petrol_rim = vec3(0.020, 0.120, 0.140);
+		vec3 bolt_limb = is_lime ? vec3(0.28, 0.90, 0.06) : vec3(0.06, 0.82, 0.62);
+		vec3 mint_core = is_lime ? vec3(0.56, 0.96, 0.24) : vec3(0.32, 0.94, 0.78);
+		col = mix(petrol_rim, bolt_limb, limb_t);
+		col = mix(col, mint_core, core_t * 0.72);
+		ALBEDO = col;
+		ALPHA = clamp(tint.a * smoothstep(0.0, 0.14, COLOR.a) * smoothstep(0.0, 0.04 + aa, band) * 0.72, 0.0, 0.74);
+	} else if (fx_style > 0.5) {
+		// Dig incandescent molten slag splash & embers: blazing #D96E2C -> #F09736 -> #F4C155 -> #FDEF98 core!
+		float ember = texture(radial_mask, uv_p).b;
+		float drop = 1.0 - smoothstep(0.24, 0.94, length(vec2(p.x * 1.18, p.y * 0.88 - 0.06)));
+		float spark = texture(erosion_mask, uv_p * 1.2 + vec2(v_seed * 0.43, v_seed * 0.81)).b;
+		mask = max(ember * 1.15, drop * (0.68 + 0.40 * spark));
+		float aa = max(fwidth(mask), 0.015);
+		if (mask < life_cut) {
+			discard;
+		}
+		float band = mask - life_cut;
+		float mid_t = smoothstep(0.06 - aa, 0.18 + aa, band);
+		float gold_t = smoothstep(0.20 - aa, 0.36 + aa, band);
+		float core_t = smoothstep(0.38 - aa, 0.56 + aa, band);
+		vec3 slag_red = vec3(0.760, 0.140, 0.018);
+		vec3 molten_orange = vec3(0.950, 0.320, 0.032);
+		vec3 molten_gold = vec3(1.020, 0.580, 0.090);
+		vec3 hot_yellow = vec3(1.060, 0.880, 0.280);
+		col = mix(slag_red, molten_orange, mid_t);
+		col = mix(col, molten_gold, gold_t);
+		col = mix(col, hot_yellow, core_t * 0.85);
+		ALBEDO = col;
+		ALPHA = clamp(tint.a * smoothstep(0.0, 0.16, COLOR.a) * smoothstep(0.0, 0.05 + aa, band) * 0.76, 0.0, 0.80);
+	} else {
+		// Serrated comic shockwave / impact burst (14-spike fracture ring -> angular cinders).
+		float ring = texture(wind_mask, uv_p).b;
+		float shard = texture(erosion_mask, uv_p * 1.2 + vec2(v_seed * 0.31, v_seed * 0.77)).g;
+		mask = ring * (0.76 + 0.24 * shard);
+		float aa = max(fwidth(mask), 0.015);
+		if (mask < life_cut) {
+			discard;
+		}
+		float band = mask - life_cut;
+		float core_t = smoothstep(0.18 - aa, 0.36 + aa, band);
+		float hot = clamp(heat * (1.0 - v_life) * core_t * 0.45, 0.0, 0.55);
+		col = mix(base * 0.85, min(base * 1.15 + vec3(0.04), vec3(1.05)), core_t);
+		ALBEDO = mix(col, vec3(0.98, 0.92, 0.72), hot);
+		ALPHA = tint.a * COLOR.a * smoothstep(0.0, 0.10 + aa, band) * clamp(0.62 + 0.08 * min(g, 2.0), 0.0, 0.74);
+	}
 }
 """],
 	"streak": ["unshaded, cull_disabled, %s", "streak", """
+uniform sampler2D erosion_mask : filter_linear_mipmap, repeat_enable, hint_default_white;
+uniform sampler2D radial_mask : filter_linear_mipmap, repeat_disable, hint_default_white;
 void fragment() {
 	float along = UV.y;
 	float across = abs(UV.x * 2.0 - 1.0);
-	float w = mix(1.0, 0.18, along);
-	float body = 1.0 - smoothstep(w * 0.7, w, across);
-	float tip = 1.0 - smoothstep(0.85, 1.0, 1.0 - along);
-	float core = (1.0 - smoothstep(0.0, w * 0.45, across)) * (1.0 - along);
-	float hot = clamp(heat * (1.0 - v_life) * core * 1.6, 0.0, 1.0);
-	ALBEDO = mix(tint.rgb * %s, vec3(1.0), hot);%s
-	ALPHA = tint.a * COLOR.a * body * tip%s;
+	float w = fx_style > 1.5 ? 0.98 : mix(1.0, 0.28, along);
+	vec2 uv_s = vec2(v_seed > 0.5 ? (1.0 - UV.x) : UV.x, UV.y);
+	float life_cut = mix(0.08, 0.72, pow(clamp(v_life, 0.0, 1.0), 1.30));
+	float mask_val = 0.0;
+	if (fx_style > 1.5) {
+		// Old Works arc_fizz: thick crisp forked geometric lightning gated strictly inside radial_mask.g (ZERO spiderweb!).
+		float arc = texture(radial_mask, uv_s).g;
+		float ridge = texture(erosion_mask, uv_s * vec2(1.1, 1.5) + vec2(v_seed * 0.71, v_seed * 0.19)).b;
+		mask_val = pow(max(arc, 0.0), 0.66) * (0.86 + 0.24 * ridge);
+	} else {
+		// Fleet brass spark & combat streaks: bold directional spearhead cone + axial diamond slivers.
+		float spear = texture(radial_mask, uv_s).b;
+		float slit = texture(erosion_mask, uv_s * vec2(1.4, 0.9) + vec2(v_seed * 0.53, v_seed * 0.27)).a;
+		mask_val = spear * (0.76 + 0.34 * slit);
+	}
+	float aa = max(fwidth(mask_val), 0.015);
+	if (mask_val < life_cut) {
+		discard;
+	}
+	float band = mask_val - life_cut;
+	float body = smoothstep(0.0, aa * 1.1, band) * (1.0 - smoothstep(w * 0.84, w, across));
+	float tip = 1.0 - smoothstep(0.88, 1.0, 1.0 - along);
+	float core = smoothstep(0.26 - aa, 0.44 + aa, band) * (1.0 - along * 0.50);
+	float hot = clamp(heat * (1.0 - v_life) * core * 0.26, 0.0, 0.30);
+	vec3 base_tint = tint.rgb * %s;
+	if (fx_style > 1.5) {
+		// Vivid split between #9DEA72 electric lime and #93EBD0 aqua-cyan forked bolts (zero white capillary bush!).
+		float edge_t = 1.0 - smoothstep(0.04, max(0.11, aa * 1.6), band);
+		bool is_lime = v_seed > 0.40;
+		vec3 bolt_col = is_lime ? vec3(0.28, 0.90, 0.06) : vec3(0.06, 0.82, 0.62);
+		vec3 core_col = is_lime ? vec3(0.56, 0.96, 0.24) : vec3(0.32, 0.94, 0.78);
+		base_tint = mix(bolt_col, core_col, core * 0.70);
+		base_tint = mix(base_tint, vec3(0.020, 0.120, 0.140), edge_t * 0.68);
+		hot *= 0.15;
+	} else if (fx_style > 0.5) {
+		// True-linear Fleet brass sparks (#9B6E40 bronze rim -> #D9A85E brass mid -> #F8E3A1 warm gold core!).
+		vec3 bronze_edge = vec3(0.260, 0.110, 0.032);
+		vec3 brass_mid = vec3(0.740, 0.420, 0.105);
+		vec3 brass_hi = vec3(0.960, 0.760, 0.290);
+		base_tint = mix(bronze_edge, brass_mid, smoothstep(0.05, 0.18, band));
+		base_tint = mix(base_tint, brass_hi, core * 0.85);
+		hot *= 0.18;
+	} else {
+		// Combat crit/spark streaks: deep saturated inner fill so bright amber pops hard inside solid charcoal keyline!
+		vec3 sat_mid = mix(base_tint * 0.88, base_tint * base_tint * 1.35 + base_tint * 0.35, 0.55);
+		base_tint = mix(sat_mid, min(base_tint * 1.25 + vec3(0.08, 0.06, 0.01), vec3(1.08)), core * 0.75);
+		hot *= 0.32;
+	}
+	ALBEDO = mix(base_tint, vec3(1.0), hot);%s
+	ALPHA = clamp(tint.a * smoothstep(0.0, 0.14, COLOR.a) * body * tip * (fx_style > 1.5 ? 0.72 : (fx_style > 0.5 ? 0.78 : 1.0)), 0.0, 0.98)%s;
 }
 """],
 	"chunk": ["diffuse_toon, specular_disabled, cull_back, blend_mix, depth_draw_opaque", "chunk", """
 void fragment() {
-	ALBEDO = tint.rgb * min(COLOR.rgb, vec3(1.0)) * (0.82 + 0.3 * v_seed);
-	ROUGHNESS = 0.9;
-	RIM = 0.25;
-	RIM_TINT = 0.6;
+	float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	float aa = max(fwidth(facing), 0.018);
+	vec3 base = tint.rgb * min(COLOR.rgb, vec3(1.0)) * (0.86 + 0.24 * v_seed);
+	float rim_ink = 1.0 - smoothstep(0.24 - aa, 0.40 + aa, facing);
+	float bevel_hi = smoothstep(0.72 - aa, 0.86 + aa, facing);
+	if (fx_style > 1.5) {
+		// Old Works cast-ceramic shard: crisp petrol-verdigris stone with luminous #9DFF3C/#8BF0D3 fractured glaze edge.
+		vec3 ceramic = mix(base * 0.92, base * 1.18 + vec3(0.03, 0.08, 0.07), bevel_hi);
+		float glaze_seam = smoothstep(0.36, 0.50, facing) * (1.0 - smoothstep(0.50, 0.62, facing));
+		ceramic = mix(ceramic, vec3(0.62, 1.0, 0.28), glaze_seam * 0.55);
+		ALBEDO = mix(ceramic, vec3(0.04, 0.08, 0.08), rim_ink * 0.92);
+		ROUGHNESS = 0.55;
+		RIM = 0.35;
+		RIM_TINT = 0.8;
+	} else if (fx_style > 0.5) {
+		// Fleet rusted iron plate chunk: weathered oxide iron with chipped steel/brass bevel & heavy pitch-ink contour.
+		vec3 iron = mix(base * 0.84, mix(base * 1.18, vec3(0.84, 0.68, 0.36), 0.30), bevel_hi);
+		ALBEDO = mix(iron, vec3(0.03, 0.03, 0.025), rim_ink * 0.94);
+		ROUGHNESS = 0.72;
+		RIM = 0.28;
+		RIM_TINT = 0.55;
+	} else {
+		// Chunky faceted basalt/salvage debris with bold comic charcoal rim.
+		vec3 stone = mix(base * 0.88, base * 1.14, bevel_hi);
+		ALBEDO = mix(stone, ink_colour, rim_ink * 0.90);
+		ROUGHNESS = 0.90;
+		RIM = 0.25;
+		RIM_TINT = 0.6;
+	}
 }
 """],
 	"star": ["unshaded, cull_disabled, blend_mix, depth_draw_opaque", "billboard", """
@@ -181,16 +378,67 @@ void fragment() {
 }
 """],
 	"bead": ["unshaded, cull_disabled, blend_mix, depth_draw_opaque", "billboard", """
+uniform sampler2D radial_mask : filter_linear_mipmap, repeat_disable, hint_default_white;
+uniform sampler2D wind_mask : filter_linear_mipmap, repeat_disable, hint_default_white;
 void fragment() {
-	float r = length(UV * 2.0 - 1.0);
-	if (r > 0.95) {
-		discard;
-	}
+	vec2 uv_p = vec2(v_seed > 0.5 ? (1.0 - UV.x) : UV.x, UV.y);
+	vec2 p = UV * 2.0 - 1.0;
+	float life_cut = mix(0.12, 0.80, pow(clamp(v_life, 0.0, 1.0), 1.25));
 	vec3 base = tint.rgb * COLOR.rgb;
-	float hot = clamp(heat * (1.0 - v_life) * (1.0 - smoothstep(0.0, 0.35, r)), 0.0, 1.0);
-	vec3 fill = mix(base, vec3(1.0), hot);
-	ALBEDO = mix(fill, vec3(0.141, 0.165, 0.157), smoothstep(0.66, 0.72, r));
-	ALPHA = tint.a * COLOR.a;
+	if (fx_style > 1.5) {
+		// Old Works angular geometric chevron & crystal rune ticks (zero circular kiwi slices!).
+		vec2 q = abs(p);
+		float diamond = 1.0 - smoothstep(0.32, 0.82, q.x * 1.25 + q.y * 0.88);
+		float chevron = clamp(1.0 - abs(abs(p.x) * 0.95 - (p.y + 0.38)) / 0.22, 0.0, 1.0) * step(abs(p.x), 0.78) * step(abs(p.y), 0.74);
+		float rune = texture(radial_mask, uv_p).g;
+		float mask = v_seed > 0.45 ? max(chevron * 0.92, rune * 0.88) : max(diamond * 0.95, rune * 0.82);
+		float aa = max(fwidth(mask), 0.016);
+		if (mask < life_cut) {
+			discard;
+		}
+		float band = mask - life_cut;
+		float rim_ink = 1.0 - smoothstep(0.0, max(0.11, aa * 1.4), band);
+		float core_t = smoothstep(0.16 - aa, 0.30 + aa, band);
+		vec3 aqua_face = mix(vec3(0.12, 0.74, 0.54), vec3(0.32, 0.82, 0.14), v_seed * 0.58);
+		vec3 fill = mix(aqua_face, vec3(0.56, 0.90, 0.58), core_t * 0.75);
+		float hot = clamp(heat * (1.0 - v_life) * core_t * 0.22, 0.0, 0.30);
+		fill = mix(fill, vec3(0.92, 1.0, 0.92), hot);
+		ALBEDO = mix(fill, vec3(0.015, 0.042, 0.052), rim_ink * 0.95);
+		ALPHA = clamp(tint.a * smoothstep(0.0, 0.14, COLOR.a), 0.0, 0.96);
+	} else if (fx_style > 0.5) {
+		// Fleet ground ring: crisp charcoal-rimmed oil/dust puffs alternating with fiery amber/brass shards (zero white gears!).
+		float puff_m = texture(radial_mask, uv_p).r;
+		float spark_m = texture(radial_mask, uv_p).b;
+		bool is_spark = v_seed > 0.55;
+		float mask = is_spark ? spark_m : puff_m;
+		float aa = max(fwidth(mask), 0.016);
+		if (mask < life_cut) {
+			discard;
+		}
+		float band = mask - life_cut;
+		float rim_ink = 1.0 - smoothstep(0.0, max(0.12, aa * 1.4), band);
+		float core_t = smoothstep(0.18 - aa, 0.32 + aa, band);
+		vec3 fill = is_spark
+			? mix(vec3(0.74, 0.20, 0.035), vec3(0.92, 0.56, 0.11), core_t)
+			: mix(vec3(0.075, 0.052, 0.036), vec3(0.45, 0.32, 0.17), core_t);
+		ALBEDO = mix(fill, vec3(0.012, 0.012, 0.010), rim_ink * 0.96);
+		ALPHA = clamp(tint.a * smoothstep(0.0, 0.14, COLOR.a), 0.0, 0.96);
+	} else {
+		// Combat serrated explosive shockwave burst: stepped fiery orange-gold inside crisp charcoal ink!
+		float ring = texture(wind_mask, uv_p).b;
+		float aa = max(fwidth(ring), 0.016);
+		if (ring < life_cut) {
+			discard;
+		}
+		float band = ring - life_cut;
+		float rim_ink = 1.0 - smoothstep(0.0, max(0.10, aa * 1.4), band);
+		float core_t = smoothstep(0.18 - aa, 0.32 + aa, band);
+		vec3 fill = mix(mix(base * 0.85, vec3(0.815, 0.100, 0.040), 0.52), mix(base, vec3(0.945, 0.585, 0.145), 0.58), core_t);
+		float hot = clamp(heat * (1.0 - v_life) * core_t * 0.28, 0.0, 0.36);
+		fill = mix(fill, vec3(0.98, 0.88, 0.42), hot);
+		ALBEDO = mix(fill, ink_colour, rim_ink * 0.95);
+		ALPHA = tint.a * COLOR.a;
+	}
 }
 """],
 }
@@ -225,8 +473,34 @@ void vertex() {
 """
 const HEAT := {"glow": 0.55, "streak": 0.7, "bead": 0.35, "puff": 0.0, "chunk": 0.0, "star": 0.0}
 
+const _EROSION_ATLAS: Texture2D = preload(EROSION_ATLAS_PATH)
+const _RADIAL_MASKS: Texture2D = preload(RADIAL_MASKS_PATH)
+const _WIND_RIBBON: Texture2D = preload(WIND_RIBBON_PATH)
+
 static var _shaders := {}
 static var _meshes := {}
+
+
+static func reset_for_tests() -> void:
+	_shaders.clear()
+	_meshes.clear()
+
+
+static func erosion_atlas() -> Texture2D:
+	return _EROSION_ATLAS
+
+
+static func radial_masks() -> Texture2D:
+	return _RADIAL_MASKS
+
+
+static func wind_ribbon() -> Texture2D:
+	return _WIND_RIBBON
+
+
+static func style_of(id: String) -> float:
+	return float(SPEC_STYLE.get(id, 0.0))
+
 
 static func lens_alpha(eye_m: float) -> float:
 	return smoothstep(LENS_FADE.x, LENS_FADE.y, eye_m)
@@ -292,18 +566,43 @@ static func look_material(kind: String, blend := "mix") -> ShaderMaterial:
 		var body: String = row[2]
 		if kind == "streak":
 			modes = modes % ("blend_add, depth_draw_never" if blend == "add" else "blend_mix, depth_draw_opaque")
-			var ink := "\n\tALBEDO = mix(ALBEDO, ink_colour, smoothstep(w * 0.5, w * 0.62, across));"
-			body = body % (["min(COLOR.rgb, vec3(1.0))", "", " * (1.0 - smoothstep(0.0, 1.0, across)) * 0.7"] if blend == "add" else ["COLOR.rgb", ink, ""])
+			var ink := "\n\tfloat s_ink = max(smoothstep(w * 0.48, w * 0.54, across), 1.0 - smoothstep(0.13, max(0.24, aa * 2.2), band));\n\tALBEDO = mix(ALBEDO, ink_colour, s_ink);\n\tALBEDO = mix(ALBEDO, vec3(0.014, 0.013, 0.011), s_ink * 0.88);"
+			body = body % (["min(COLOR.rgb, vec3(1.0))", "", " * (1.0 - smoothstep(0.0, 1.0, across)) * 0.86"] if blend == "add" else ["COLOR.rgb", ink, ""])
 		var vertex: String = {"billboard": _BILLBOARD, "streak": _STREAK_VERTEX, "chunk": _CHUNK_VERTEX}[row[1]]
 		var shader := Shader.new()
 		shader.code = (_HEAD % modes) + vertex + body
 		var mat := ShaderMaterial.new()
 		mat.shader = shader
 		mat.set_shader_parameter("ink_colour", Palette.CHARCOAL)
-		if kind == "puff":
-			mat.set_shader_parameter("lens_fade", LENS_FADE)
-			mat.set_shader_parameter("erosion_cutoff", 0.0)
-			mat.set_shader_parameter("erosion_rim", 0.16)
+		var atlas := erosion_atlas()
+		var rad := radial_masks()
+		var wind := wind_ribbon()
+		match kind:
+			"puff":
+				mat.set_shader_parameter("lens_fade", LENS_FADE)
+				if atlas != null:
+					mat.set_shader_parameter("erosion_mask", atlas)
+				if rad != null:
+					mat.set_shader_parameter("radial_mask", rad)
+				mat.set_shader_parameter("erosion_cutoff", 0.14 if atlas != null else 0.0)
+				mat.set_shader_parameter("erosion_rim", 0.18)
+			"glow":
+				if atlas != null:
+					mat.set_shader_parameter("erosion_mask", atlas)
+				if rad != null:
+					mat.set_shader_parameter("radial_mask", rad)
+				if wind != null:
+					mat.set_shader_parameter("wind_mask", wind)
+			"streak":
+				if atlas != null:
+					mat.set_shader_parameter("erosion_mask", atlas)
+				if rad != null:
+					mat.set_shader_parameter("radial_mask", rad)
+			"bead":
+				if rad != null:
+					mat.set_shader_parameter("radial_mask", rad)
+				if wind != null:
+					mat.set_shader_parameter("wind_mask", wind)
 		_shaders[key] = mat
 	return _shaders[key]
 
@@ -361,11 +660,12 @@ static func look_mesh(kind: String, size, blend := "mix") -> Mesh:
 			mesh = _shard(size if size is Vector3 else Vector3.ONE * float(size))
 		"streak":
 			var quad := QuadMesh.new()
-			quad.size = Vector2(size.x * 2.0, maxf(size.y, size.z)) if size is Vector3 else Vector2.ONE * float(size)
+			quad.size = Vector2(size.x * 2.4, maxf(size.y, size.z) * 1.15) if size is Vector3 else Vector2.ONE * float(size)
 			mesh = quad
 		_:
 			var quad := QuadMesh.new()
-			var d: float = (size.x if size is Vector3 else float(size)) * (1.25 if kind == "puff" else 1.0)
+			var scale_k := 1.42 if kind == "puff" else (1.35 if kind == "bead" or kind == "glow" else 1.0)
+			var d: float = (size.x if size is Vector3 else float(size)) * scale_k
 			quad.size = Vector2(d, d)
 			mesh = quad
 	_meshes[key] = mesh
@@ -474,6 +774,7 @@ static func build(id: String) -> GPUParticles3D:
 	p.process_material = pm
 	p.draw_pass_1 = mesh
 	p.set_meta("fx_look", kind)
+	p.set_instance_shader_parameter("fx_style", style_of(id))
 	if kind == "puff" or kind == "bead" or kind == "star":
 		p.draw_order = GPUParticles3D.DRAW_ORDER_VIEW_DEPTH
 	p.amount = int(s["max"])
@@ -491,13 +792,14 @@ static func build(id: String) -> GPUParticles3D:
 	return p
 
 
-static func fire(p: GPUParticles3D, id: String, kind: String, count: int, at: Vector3, tint := Color.TRANSPARENT, toward := Vector3.ZERO) -> void:
+static func fire(p: GPUParticles3D, id: String, kind: String, count: int, at: Vector3, tint := Color.TRANSPARENT, toward := Vector3.ZERO, style := -1.0) -> void:
 	p.amount_ratio = clampf(float(count) / float(p.amount), 0.0, 1.0)
 	if toward.length() > 0.01 and spec(id).get("forward", false):
 		p.global_transform = Transform3D(Basis.looking_at(toward.normalized(), Vector3.UP), at)
 	else:
 		p.global_transform = Transform3D(Basis.IDENTITY, at)
 	p.set_instance_shader_parameter("tint", tint if tint.a > 0.0 else colour(id, kind))
+	p.set_instance_shader_parameter("fx_style", style if style >= 0.0 else style_of(id))
 	set_heat(p, look(id))
 	p.restart()
 	p.emitting = true
