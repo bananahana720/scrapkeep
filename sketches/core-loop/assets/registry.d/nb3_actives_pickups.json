@@ -1,0 +1,220 @@
+{
+  "note": "PR-16 (Wave 4, actives-pickups) rebuilt all 24 active weapon (10), consumable cartridge/cradle/balloon (11), boss pickup (1), scrap pickups (1, 5 variants), and scrap crate (1) GLBs in place to NB3 PR-01C sculptural craft (24/24 1.0000 watertight manifold, proper box-projected UVMap, 0.0% UV2 edge_lift washout, zero HAZARD #ff5a3c, zero accidental purple, strict zero-bolt Old Works carved stoneware ceramic on act_glass_lance_spear, act_lift_pulse_coil, boss_pickup, and cons_foreman_memo), upgraded runtime active weapon & harpoon materials/FX without upward layer violations, and fixed Combat/RivetKit VolumeIndicator unstyled default MeshInstance3D -> 0. All 24 GLB paths are already registered in assets/registry.json, so assets is intentionally empty to keep fold_registry.py duplicate-free.",
+  "rebuilt_in_place": [
+    {
+      "path": "res://assets/models/actives/act_cutting_torch_nozzle.glb",
+      "tris": 1748,
+      "verts": 2580,
+      "draws": 2,
+      "manifold": 1.0,
+      "faction": "Fleet (Redjaw Workshops)",
+      "reference": "NB3 PR-01C actives_ordnance_4_ref.png (TL)"
+    },
+    {
+      "path": "res://assets/models/actives/act_glass_lance_spear.glb",
+      "tris": 788,
+      "verts": 1178,
+      "draws": 2,
+      "manifold": 1.0,
+      "faction": "Old Works (STRICT ZERO-BOLT carved stoneware + chartreuse-mint crystal)",
+      "reference": "NB3 PR-01C actives_relics_4_ref.png (TL)"
+    },
+    {
+      "path": "res://assets/models/actives/act_lift_pulse_coil.glb",
+      "tris": 1612,
+      "verts": 2486,
+      "draws": 2,
+      "manifold": 1.0,
+      "faction": "Old Works (STRICT ZERO-BOLT carved stoneware turbine + focus arches per #190)",
+      "reference": "NB3 PR-01C actives_relics_4_ref.png (TR)"
+    },
+    {
+      "path": "res://assets/models/actives/act_magnet_sling_buoy.glb",
+      "tris": 1260,
+      "verts": 1982,
+      "draws": 2,
+      "manifold": 1.0,
+      "faction": "Fleet Surplus",
+      "reference": "NB3 PR-01C actives_relics_4_ref.png (BL)"
+    },
+    {
+      "path": "res://assets/models/actives/act_magnet_sling_pod.glb",
+      "tris": 1376,
+      "verts": 1852,
+      "draws": 2,
+      "manifold": 1.0,
+      "faction": "Fleet Surplus",
+      "reference": "NB3 PR-01C actives_relics_4_ref.png (BL)"
+    },
+    {
+      "path": "res://assets/models/actives/act_quake_knock_hammer.glb",
+      "tris": 1324,
+      "verts": 1970,
+      "draws": 2,
+      "manifold": 1.0,
+      "faction": "Fleet (Waking Pneumatic Ram)",
+      "reference": "NB3 PR-01C actives_relics_4_ref.png (BR)"
+    },
+    {
+      "path": "res://assets/models/actives/act_scrap_rocket_pod.glb",
+      "tris": 1728,
+      "verts": 2536,
+      "draws": 2,
+      "manifold": 1.0,
+      "faction": "Fleet (Spillway Works 4-Tube Pod)",
+      "reference": "NB3 PR-01C actives_ordnance_4_ref.png (BL)"
+    },
+    {
+      "path": "res://assets/models/actives/act_silo_battery_missile.glb",
+      "tris": 1512,
+      "verts": 2316,
+      "draws": 2,
+      "manifold": 1.0,
+      "faction": "Fleet Surplus",
+      "reference": "NB3 PR-01C actives_ordnance_4_ref.png (BR)"
+    },
+    {
+      "path": "res://assets/models/actives/act_slag_mortar_pod.glb",
+      "tris": 996,
+      "verts": 1398,
+      "draws": 2,
+      "manifold": 1.0,
+      "faction": "Fleet (Redjaw Workshops)",
+      "reference": "NB3 PR-01C actives_ordnance_4_ref.png (TR)"
+    },
+    {
+      "path": "res://assets/models/actives/act_slag_mortar_shell.glb",
+      "tris": 1300,
+      "verts": 1968,
+      "draws": 2,
+      "manifold": 1.0,
+      "faction": "Fleet (Redjaw Workshops)",
+      "reference": "NB3 PR-01C actives_ordnance_4_ref.png (TR)"
+    },
+    {
+      "path": "res://assets/models/bosses/boss_pickup.glb",
+      "tris": 252,
+      "verts": 416,
+      "draws": 1,
+      "manifold": 1.0,
+      "faction": "Old Works (STRICT ZERO-BOLT carved stoneware cube + equatorial mint fissure per #190)",
+      "reference": "NB3 PR-01C pickups_cartridges_boss_ref.png (TR)"
+    },
+    {
+      "path": "res://assets/models/world_one/scrap_pickups.glb",
+      "tris": 1076,
+      "verts": 1664,
+      "draws": 5,
+      "draws_per_pickup": 1,
+      "variants": {
+        "BentPlate": 136,
+        "GearSegment": 220,
+        "PipeStub": 252,
+        "BoltCluster": 212,
+        "Cog": 256
+      },
+      "manifold": 1.0,
+      "palette": "Salvaged gunmetal steel + bone-worn highlights/teeth (ZERO yellow brass)",
+      "reference": "NB3 PR-01C pickups_cartridges_boss_ref.png (TL)"
+    },
+    {
+      "path": "res://assets/models/scrap_crate.glb",
+      "tris": 848,
+      "verts": 1620,
+      "draws": 2,
+      "manifold": 1.0,
+      "faction": "Fleet",
+      "reference": "NB3 PR-01C pickups_cartridges_boss_ref.png"
+    },
+    {
+      "path": "res://assets/models/consumables/cons_cap_charge.glb",
+      "tris": 1300,
+      "verts": 1996,
+      "draws": 2,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C pickups_cartridges_boss_ref.png (BL)"
+    },
+    {
+      "path": "res://assets/models/consumables/cons_nitro_siphon.glb",
+      "tris": 1024,
+      "verts": 1320,
+      "draws": 2,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C pickups_cartridges_boss_ref.png (BL)"
+    },
+    {
+      "path": "res://assets/models/consumables/cons_anchor_flare.glb",
+      "tris": 1012,
+      "verts": 1334,
+      "draws": 2,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C pickups_cartridges_boss_ref.png (BR)"
+    },
+    {
+      "path": "res://assets/models/consumables/cons_overclock_card.glb",
+      "tris": 504,
+      "verts": 936,
+      "draws": 2,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C pickups_cartridges_boss_ref.png (BR)"
+    },
+    {
+      "path": "res://assets/models/consumables/cons_foreman_memo.glb",
+      "tris": 280,
+      "verts": 400,
+      "draws": 1,
+      "manifold": 1.0,
+      "faction": "Old Works (STRICT ZERO-BOLT ceramic, flat non-emissive KINDNESS #d936b0 stripe only, B6 compliant)",
+      "reference": "NB3 PR-01C pickups_cartridges_boss_ref.png (BL)"
+    },
+    {
+      "path": "res://assets/models/consumables/cons_moss_patch.glb",
+      "tris": 368,
+      "verts": 628,
+      "draws": 2,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C pickups_cartridges_boss_ref.png (BL)"
+    },
+    {
+      "path": "res://assets/models/consumables/cons_scrap_dice.glb",
+      "tris": 1036,
+      "verts": 1512,
+      "draws": 2,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C pickups_cartridges_boss_ref.png"
+    },
+    {
+      "path": "res://assets/models/consumables/cons_duplicator_spool.glb",
+      "tris": 492,
+      "verts": 712,
+      "draws": 2,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C pickups_cartridges_boss_ref.png"
+    },
+    {
+      "path": "res://assets/models/consumables/cons_overload_fuse.glb",
+      "tris": 1124,
+      "verts": 1432,
+      "draws": 2,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C pickups_cartridges_boss_ref.png"
+    },
+    {
+      "path": "res://assets/models/consumables/cons_drop_cradle.glb",
+      "tris": 812,
+      "verts": 1004,
+      "draws": 2,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C pickups_cartridges_boss_ref.png (BR)"
+    },
+    {
+      "path": "res://assets/models/consumables/cons_anchor_balloon.glb",
+      "tris": 1272,
+      "verts": 1680,
+      "draws": 2,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01C pickups_cartridges_boss_ref.png"
+    }
+  ],
+  "assets": []
+}

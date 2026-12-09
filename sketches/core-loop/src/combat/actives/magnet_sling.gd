@@ -115,10 +115,7 @@ func _deploy(bonus: int, scale: float) -> int:
 		buoy_node = MeshInstance3D.new()
 		buoy_node.name = "MagnetSlingBuoy"
 		buoy_node.mesh = build_buoy_mesh()
-		var mat := Palette.solid(ActiveFx.peak(COLOR), 1.4, false)
-		mat.vertex_color_use_as_albedo = true
-		mat.metallic = 0.5
-		mat.roughness = 0.35
+		var mat := ActiveFx.hardware_material(ActiveFx.peak(COLOR), 0.75, false)
 		buoy_node.material_override = mat
 		buoy_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		combat.add_child(buoy_node)

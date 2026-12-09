@@ -42,16 +42,7 @@ static func instantiate_model() -> Node3D:
 	if _model_scene == null and ResourceLoader.exists(MODEL_PATH):
 		_model_scene = ResourceLoader.load(MODEL_PATH) as PackedScene
 	if _model_scene != null:
-		var inst := _model_scene.instantiate() as Node3D
-		for mi in inst.find_children("*", "MeshInstance3D", true, false):
-			var m := (mi as MeshInstance3D).mesh
-			if m != null and m.get_surface_count() > 0:
-				var mat0 := m.surface_get_material(0) as StandardMaterial3D
-				if mat0 != null:
-					mat0.vertex_color_use_as_albedo = true
-					mat0.metallic = 0.45
-					mat0.roughness = 0.32
-		return inst
+		return ActiveFx.dress_model(_model_scene.instantiate() as Node3D, true)
 	return null
 
 
@@ -130,10 +121,9 @@ func _spawn_lance_view(lance: Dictionary) -> Node3D:
 		var mi := MeshInstance3D.new()
 		mi.name = "GlassLanceSpear"
 		mi.mesh = build_lance_mesh()
-		var mat := Palette.solid(ActiveFx.peak(COLOR), 1.8, false)
-		mat.vertex_color_use_as_albedo = true
+		var mat := ActiveFx.hardware_material(ActiveFx.peak(COLOR), 1.4, true)
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.roughness = 0.14
+		mat.roughness = 0.22
 		mi.material_override = mat
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		view = mi

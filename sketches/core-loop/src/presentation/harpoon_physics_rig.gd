@@ -3,6 +3,7 @@ extends RefCounted
 const Palette := preload("res://src/core/palette.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const InkOutline := preload("res://src/presentation/ink_outline.gd")
 
 
 const DEFAULT_SEGMENTS := 20
@@ -279,6 +280,7 @@ class HarpoonHead extends MeshInstance3D:
 
 		core_node = MeshInstance3D.new()
 		core_node.name = "LiveCore"
+		core_node.set_meta("no_ink", true)
 		core_node.mesh = c_mesh
 		_core_mat = Palette.solid(Palette.ARC, 1.35)
 		_core_mat.roughness = 0.25
@@ -403,12 +405,14 @@ class FairleadSpool extends MeshInstance3D:
 static func make_head() -> HarpoonHead:
 	var head := HarpoonHead.new()
 	head.build(body_mesh(), core_mesh(), jaw_mesh(), metal_material())
+	InkOutline.apply(head, "pilot")
 	return head
 
 
 static func make_spool() -> FairleadSpool:
 	var spool := FairleadSpool.new()
 	spool.build(spool_mesh(), spool_material())
+	InkOutline.apply(spool, "pilot")
 	return spool
 
 
@@ -416,8 +420,12 @@ static func metal_material() -> StandardMaterial3D:
 	if _metal_mat == null:
 		_metal_mat = Palette.solid(Color.WHITE, 0.0)
 		_metal_mat.vertex_color_use_as_albedo = true
-		_metal_mat.roughness = 0.42
+		_metal_mat.albedo_texture = Palette.painted_texture(128)
+		_metal_mat.uv1_triplanar = true
+		_metal_mat.uv1_scale = Vector3.ONE * 3.0
+		_metal_mat.roughness = 0.40
 		_metal_mat.metallic = 0.58
+		_metal_mat.metallic_specular = 0.52
 		_metal_mat.rim_enabled = true
 		_metal_mat.rim = 0.45
 		_metal_mat.rim_tint = 0.25
@@ -428,8 +436,12 @@ static func spool_material() -> StandardMaterial3D:
 	if _spool_mat == null:
 		_spool_mat = Palette.solid(Color.WHITE, 0.0)
 		_spool_mat.vertex_color_use_as_albedo = true
-		_spool_mat.roughness = 0.46
+		_spool_mat.albedo_texture = Palette.painted_texture(128)
+		_spool_mat.uv1_triplanar = true
+		_spool_mat.uv1_scale = Vector3.ONE * 3.0
+		_spool_mat.roughness = 0.44
 		_spool_mat.metallic = 0.52
+		_spool_mat.metallic_specular = 0.48
 	return _spool_mat
 
 

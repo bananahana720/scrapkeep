@@ -43,16 +43,7 @@ static func instantiate_model() -> Node3D:
 	if _model_scene == null and ResourceLoader.exists(MODEL_PATH):
 		_model_scene = ResourceLoader.load(MODEL_PATH) as PackedScene
 	if _model_scene != null:
-		var inst := _model_scene.instantiate() as Node3D
-		for mi in inst.find_children("*", "MeshInstance3D", true, false):
-			var m := (mi as MeshInstance3D).mesh
-			if m != null and m.get_surface_count() > 0:
-				var mat0 := m.surface_get_material(0) as StandardMaterial3D
-				if mat0 != null:
-					mat0.vertex_color_use_as_albedo = true
-					mat0.metallic = 0.45
-					mat0.roughness = 0.38
-		return inst
+		return ActiveFx.dress_model(_model_scene.instantiate() as Node3D, true)
 	return null
 
 
@@ -212,23 +203,41 @@ static func build_shock_fan_mesh(half_rad: float) -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var segs := 14
-	var c_front := ActiveFx.peak(Color(COLOR.r, COLOR.g, COLOR.b, 0.82))
-	var c_tail := ActiveFx.peak(Color(COLOR.r, COLOR.g, COLOR.b, 0.12))
+	var c_ink := ActiveFx.peak(Color(Palette.CHARCOAL.r, Palette.CHARCOAL.g, Palette.CHARCOAL.b, 0.88))
+	var c_crest := ActiveFx.peak(Color(Palette.ANCIENT.r, Palette.ANCIENT.g, Palette.ANCIENT.b, 0.90))
+	var c_front := ActiveFx.peak(Color(COLOR.r, COLOR.g, COLOR.b, 0.80))
+	var c_tail := ActiveFx.peak(Color(Palette.VERDIGRIS.r, Palette.VERDIGRIS.g, Palette.VERDIGRIS.b, 0.14))
 	for i in segs:
 		var a0 := lerpf(-half_rad, half_rad, float(i) / float(segs))
 		var a1 := lerpf(-half_rad, half_rad, float(i + 1) / float(segs))
 		var d0 := Vector3(sin(a0), 0.0, -cos(a0))
 		var d1 := Vector3(sin(a1), 0.0, -cos(a1))
-		var out0 := d0 + Vector3(0.0, 0.38, 0.0)
-		var out1 := d1 + Vector3(0.0, 0.38, 0.0)
-		var in0 := d0 * 0.72 + Vector3(0.0, 0.14, 0.0)
-		var in1 := d1 * 0.72 + Vector3(0.0, 0.14, 0.0)
+		var rim0 := d0 * 1.0 + Vector3(0.0, 0.42, 0.0)
+		var rim1 := d1 * 1.0 + Vector3(0.0, 0.42, 0.0)
+		var out0 := d0 * 0.94 + Vector3(0.0, 0.38, 0.0)
+		var out1 := d1 * 0.94 + Vector3(0.0, 0.38, 0.0)
+		var mid0 := d0 * 0.84 + Vector3(0.0, 0.28, 0.0)
+		var mid1 := d1 * 0.84 + Vector3(0.0, 0.28, 0.0)
+		var in0 := d0 * 0.68 + Vector3(0.0, 0.12, 0.0)
+		var in1 := d1 * 0.68 + Vector3(0.0, 0.12, 0.0)
 		st.set_color(c_tail); st.add_vertex(in0)
 		st.set_color(c_tail); st.add_vertex(in1)
-		st.set_color(c_front); st.add_vertex(out1)
+		st.set_color(c_front); st.add_vertex(mid1)
 		st.set_color(c_tail); st.add_vertex(in0)
-		st.set_color(c_front); st.add_vertex(out1)
-		st.set_color(c_front); st.add_vertex(out0)
+		st.set_color(c_front); st.add_vertex(mid1)
+		st.set_color(c_front); st.add_vertex(mid0)
+		st.set_color(c_front); st.add_vertex(mid0)
+		st.set_color(c_front); st.add_vertex(mid1)
+		st.set_color(c_crest); st.add_vertex(out1)
+		st.set_color(c_front); st.add_vertex(mid0)
+		st.set_color(c_crest); st.add_vertex(out1)
+		st.set_color(c_crest); st.add_vertex(out0)
+		st.set_color(c_crest); st.add_vertex(out0)
+		st.set_color(c_crest); st.add_vertex(out1)
+		st.set_color(c_ink); st.add_vertex(rim1)
+		st.set_color(c_crest); st.add_vertex(out0)
+		st.set_color(c_ink); st.add_vertex(rim1)
+		st.set_color(c_ink); st.add_vertex(rim0)
 	st.generate_normals()
 	return st.commit()
 
