@@ -49,7 +49,7 @@ func _init() -> void:
 	name = "AchievementsPage"
 	alignment = BoxContainer.ALIGNMENT_CENTER
 	size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_theme_constant_override("separation", 18)
+	add_theme_constant_override("separation", UiTokens.GAP_L)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var top_pad := Control.new()
 	top_pad.custom_minimum_size.y = float(UiTokens.GAP_M)

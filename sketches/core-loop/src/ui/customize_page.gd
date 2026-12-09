@@ -910,14 +910,14 @@ func layout(screen: Vector2) -> void:
 	_heft_strip.size = Vector2(left_w, HEFT_H)
 	var right_x := screen.x * PREVIEW_SHARE + MARGIN * 0.5
 	var right_w := screen.x - right_x - MARGIN
-	_column.position = Vector2(right_x, HEADER_H)
-	_column.size = Vector2(right_w, screen.y - HEADER_H - MARGIN)
 	var fit := int((right_w + CARD_GAP) / (CARD + CARD_GAP))
 	_grid.columns = clampi(mini(fit, 4 if screen.x >= 1600.0 else 3), 1, 4)
 	var pilot_w: float = rows["pilot"].custom_minimum_size.x
 	var portrait_w: float = (right_w - pilot_w - 6.0 * 6.0) / 6.0
 	for portrait in _portraits.values():
 		portrait.custom_minimum_size = Vector2(minf(PORTRAIT, portrait_w), PORTRAIT)
+	_column.position = Vector2(right_x, HEADER_H)
+	_column.size = Vector2(right_w, screen.y - HEADER_H - MARGIN)
 
 
 func _on_resize() -> void:
