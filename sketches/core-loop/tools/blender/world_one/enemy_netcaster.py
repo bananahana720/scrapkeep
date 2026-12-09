@@ -2,7 +2,9 @@ import math
 import os
 import sys
 
+import bmesh
 import bpy
+from mathutils import Vector
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import common
@@ -11,45 +13,187 @@ import polish
 from common import Part
 
 common.reset()
-polish.enable(detail=1, subsurf=1, bevel_angle=65.0, sharp_angle=65.0)
+# edge=0.0 keeps neutral UV2.y=0.5 so BakeLook edge_lift preserves deep oxide/iron contrast in Vulkan
+polish.enable(detail=1, subsurf=0, bevel=0.0, bevel_angle=65.0, sharp_angle=65.0, edge=0.0, ao_strength=0.45)
 root = common.empty("Netcaster")
 
 GROUND = -1.1
 MAST_X = 1.2
 MAST_Y = 0.3
 MAST_H = 3.6
-TOP = GROUND + MAST_H
+TOP = GROUND + MAST_H  # 2.50 (strictly above net window top z = 2.40!)
 CHAR = "charcoal"
-WORN = common.mix("charcoal", "bone", 0.18)
-IRON = common.mix("charcoal", "oxide", 0.28)
+DARK_IRON = common.mix("charcoal", "oxide", 0.16)
+IRON = common.mix("charcoal", "oxide", 0.24)
+WORN = common.mix("charcoal", "bone", 0.15)
 HAZ = "hazard"
 BRASS = "brass"
 HALF_PI = math.pi / 2
 CREW_Y = -0.35
 
-b = Part("NetcasterBody")
-b.cyl("fleet_paint", 0.40, 0.46, 1.0, segs=10, loc=(0, CREW_Y, -0.6))
-b.cyl("fleet_paint", 0.46, 0.40, 0.9, segs=10, loc=(0, CREW_Y, 0.35))
-crew.screen_head(b, (0, CREW_Y, 1.0), 0.32)
-b.cyl("paint", 0.47, 0.47, 0.10, segs=10, loc=(0, CREW_Y, -0.05), color=CHAR)
-b.box("paint", (0.30, 0.05, 0.20), loc=(0, CREW_Y - 0.46, 0.05), color=BRASS)
-b.cyl("paint", 0.22, 0.22, 0.30, segs=8, loc=(0, CREW_Y + 0.5, 0.1), rot=(0, HALF_PI, 0), color=WORN)
 
-for sx in (-1, 1):
-    x = sx * MAST_X
-    b.cyl("paint", 0.10, 0.07, MAST_H, segs=8, loc=(x, MAST_Y, GROUND + MAST_H / 2), color=CHAR)
-    b.box("paint", (0.60, 0.60, 0.10), loc=(x, MAST_Y, GROUND + 0.05), color=WORN)
-    b.rod("paint", (x, MAST_Y, GROUND + 1.7), (sx * 1.65, MAST_Y, GROUND + 0.1), 0.045, segs=5, color=IRON)
-    for sy in (-1, 1):
-        b.rod("paint", (x, MAST_Y, GROUND + 1.5), (x, MAST_Y + sy * 0.55, GROUND + 0.1), 0.04, segs=5, color=IRON)
-    for i, r in enumerate((0.22, 0.19, 0.16)):
-        b.cyl("paint", r, r, 0.05, segs=10, loc=(x, MAST_Y, TOP + 0.10 + i * 0.12), color=IRON)
-    b.rod("paint", (x, MAST_Y, TOP + 0.4), (x, MAST_Y, TOP + 0.55), 0.04, segs=5, color=CHAR, r2=0.015)
-    b.uv("paint", 0.07, u=6, v=4, loc=(x, MAST_Y, TOP + 0.58), color=HAZ)
-b.box("paint", (2.64, 0.16, 0.16), loc=(0, MAST_Y, TOP), color=CHAR)
-b.box("paint", (2.40, 0.14, 0.10), loc=(0, MAST_Y, GROUND + 0.05), color=WORN)
-crew.cast_number(b, "paint", "19", (0, CREW_Y - 0.419, 0.45), (0, -1, 0), 0.18)
-crew.hired(b, "paint", (0, CREW_Y + 0.425, -0.5), (0, 1, 0), 0.08)
+def lathe_z(part, slot, profile, centre_xy=(0.0, 0.0), segs=18, color=None):
+    """Watertight solid of revolution around Z: profile is [(z, r)] with r=0 at closed ends."""
+    cx, cy = centre_xy
+    rows = []
+    for z, r in profile:
+        if r <= 1e-6:
+            rows.append([part.bm.verts.new(Vector((cx, cy, z)))])
+        else:
+            rows.append([
+                part.bm.verts.new(Vector((cx + r * math.cos(math.tau * k / segs),
+                                          cy + r * math.sin(math.tau * k / segs), z)))
+                for k in range(segs)
+            ])
+    faces = []
+    for r0, r1 in zip(rows, rows[1:]):
+        for k in range(segs):
+            j = (k + 1) % segs
+            if len(r0) == 1:
+                faces.append(part.bm.faces.new((r0[0], r1[j], r1[k])))
+            elif len(r1) == 1:
+                faces.append(part.bm.faces.new((r0[k], r0[j], r1[0])))
+            else:
+                faces.append(part.bm.faces.new((r0[k], r0[j], r1[j], r1[k])))
+    bmesh.ops.recalc_face_normals(part.bm, faces=faces)
+    return part.paint(faces, slot, color)
+
+
+b = Part("NetcasterBody")
+
+# ---------------------------------------------------------------------------
+# 1. SLENDER RIVETED OXIDE BOILER CREW (x=0, y=-0.35, strictly clear of net window y in [0.2, 0.4] & z in [0.8, 2.4]!)
+# ---------------------------------------------------------------------------
+CREW_PROFILE = [
+    (-1.06, 0.0),
+    (-1.06, 0.37),
+    (-0.96, 0.41),
+    (-0.52, 0.45),
+    (-0.08, 0.465),
+    (0.14, 0.465),
+    (0.56, 0.43),
+    (0.76, 0.38),
+    (0.80, 0.28),
+    (0.80, 0.0),
+]
+with b.region(bevel=0.0, subsurf=0):
+    lathe_z(b, "fleet_paint", CREW_PROFILE, centre_xy=(0.0, CREW_Y), segs=18)
+    # Cast-iron foot skirt & three riveted boiler hoops
+    b.ring("paint", 0.36, 0.43, 0.08, segs=18, loc=(0, CREW_Y, GROUND + 0.04), color=CHAR)
+    b.ring("paint", 0.43, 0.47, 0.065, segs=18, loc=(0, CREW_Y, -0.62), color=DARK_IRON)
+    b.ring("paint", 0.45, 0.495, 0.09, segs=18, loc=(0, CREW_Y, -0.05), color=CHAR)
+    b.ring("paint", 0.38, 0.42, 0.065, segs=18, loc=(0, CREW_Y, 0.68), color=DARK_IRON)
+
+# Upgraded Intake-Screen Grille Head (at y = -0.35, well clear of net window y in [0.2, 0.4]!)
+crew.screen_head(b, (0, CREW_Y, 1.00), 0.32)
+
+with b.region(bevel=0.010, subsurf=0):
+    # Vertical riveted boiler seams framing front '19' & rear 'HIRED', brass nameplate, and compact rear power-drum pack (z <= 0.36)
+    for k in range(6):
+        ang = k * math.tau / 6.0
+        nx, ny = math.cos(ang), math.sin(ang)
+        b.box("paint", (0.03, 0.038, 1.48), loc=(nx * 0.455, CREW_Y + ny * 0.455, -0.10),
+              rot=(0, 0, ang), color=DARK_IRON)
+    b.box("paint", (0.32, 0.048, 0.21), loc=(0, CREW_Y - 0.46, 0.06), color=CHAR)
+    b.box("paint", (0.26, 0.045, 0.15), loc=(0, CREW_Y - 0.48, 0.06), color=BRASS)
+    b.cyl("paint", 0.20, 0.20, 0.28, segs=12, loc=(0, CREW_Y + 0.48, 0.08), rot=(0, HALF_PI, 0), color=DARK_IRON)
+    b.cyl("paint", 0.23, 0.23, 0.04, segs=12, loc=(-0.15, CREW_Y + 0.48, 0.08), rot=(0, HALF_PI, 0), color=CHAR)
+    b.cyl("paint", 0.23, 0.23, 0.04, segs=12, loc=(0.15, CREW_Y + 0.48, 0.08), rot=(0, HALF_PI, 0), color=CHAR)
+
+    # ---------------------------------------------------------------------------
+    # 2. TOWERING RIVETED DUAL-GANTRY HIGH-VOLTAGE NET LAUNCHER (x = +-1.2, y = 0.30)
+    # Window clear span: ZERO geometry in x in (-1.09, 1.09), y in (0.2, 0.4), z in (0.8, 2.4)!
+    # ---------------------------------------------------------------------------
+    for sx in (-1, 1):
+        x = sx * MAST_X
+        # Heavy bolted steel baseplate & anchor shoe (grounded at GROUND = -1.1)
+        b.box("paint", (0.62, 0.62, 0.09), loc=(x, MAST_Y, GROUND + 0.045), color=CHAR)
+        b.box("paint", (0.36, 0.36, 0.09), loc=(x, MAST_Y, GROUND + 0.13), color=DARK_IRON)
+        # Main vertical steel lattice mast post (x = +-1.2, r <= 0.095 -> |x| >= 1.105, outside 1.09 window!)
+        b.cyl("paint", 0.095, 0.072, MAST_H, segs=12, loc=(x, MAST_Y, GROUND + MAST_H / 2), color=CHAR)
+        # Bolted horizontal mast splice collars along height (r = 0.096 -> |x| >= 1.104 > 1.09!)
+        for cz in (-0.35, 0.55, 1.45, 2.25):
+            b.cyl("paint", 0.096, 0.096, 0.10, segs=10, loc=(x, MAST_Y, cz), color=DARK_IRON)
+        # Outward diagonal steel A-frame stay + bolted gusset rungs + ground pad (strictly |x| >= 1.15!)
+        b.rod("paint", (x + sx * 0.04, MAST_Y, GROUND + 1.95), (sx * 1.60, MAST_Y, GROUND + 0.09),
+              0.046, segs=8, color=CHAR)
+        b.rod("paint", (x + sx * 0.04, MAST_Y, GROUND + 1.15), (sx * 1.38, MAST_Y, GROUND + 1.15),
+              0.034, segs=6, color=CHAR)
+        b.rod("paint", (x + sx * 0.04, MAST_Y, GROUND + 0.55), (sx * 1.50, MAST_Y, GROUND + 0.55),
+              0.034, segs=6, color=CHAR)
+        b.box("paint", (0.20, 0.24, 0.075), loc=(sx * 1.56, MAST_Y, GROUND + 0.04), color=CHAR)
+        # Compact junction capacitor box & conduit collar on outer mast base (|x| >= 1.24)
+        b.box("paint", (0.12, 0.20, 0.28), loc=(x + sx * 0.14, MAST_Y, GROUND + 0.34), color=CHAR)
+        b.cyl("paint", 0.038, 0.038, 0.20, segs=8, loc=(x + sx * 0.14, MAST_Y, GROUND + 0.58), color=CHAR)
+        # Fore & aft diagonal stabilizer guy struts + ground anchor pads (keep max y <= 0.87 <= 0.90!)
+        for sy in (-1, 1):
+            b.rod("paint", (x, MAST_Y + sy * 0.04, GROUND + 1.60), (x, MAST_Y + sy * 0.46, GROUND + 0.09),
+                  0.040, segs=6, color=CHAR)
+            b.box("paint", (0.18, 0.16, 0.065), loc=(x, MAST_Y + sy * 0.46, GROUND + 0.035), color=CHAR)
+        # Top corner mast-to-girder gusset brackets (z_min = 2.43 > 2.40 -> strictly clear of net window!)
+        b.box("paint", (0.16, 0.18, 0.18), loc=(x, MAST_Y, TOP + 0.08), color=CHAR)
+        # Overhead cable winch pulley wheel tucked at top corner girder (z_min = 2.43 > 2.40!)
+        b.cyl("paint", 0.075, 0.075, 0.07, segs=12, loc=(sx * 1.18, MAST_Y, TOP + 0.08),
+              rot=(HALF_PI, 0, 0), color=BRASS)
+
+    # Overhead riveted steel truss crossbeam girder (z in [2.43, 2.66] -> bottom strictly > 2.40!)
+    b.box("paint", (2.64, 0.13, 0.055), loc=(0, MAST_Y, TOP + 0.01), color=CHAR)
+    b.box("paint", (2.64, 0.13, 0.055), loc=(0, MAST_Y, TOP + 0.16), color=CHAR)
+    b.box("paint", (2.44, 0.07, 0.11), loc=(0, MAST_Y, TOP + 0.085), color=CHAR)
+    # Ground-level bolted sill rail linking both mast bases (z = GROUND + 0.05, well below 0.8!)
+    b.box("paint", (2.40, 0.14, 0.09), loc=(0, MAST_Y, GROUND + 0.045), color=CHAR)
+
+# High-voltage 4-tier ribbed ceramic/iron insulator stacks, corona emitter orbs, truss web struts, & rivets
+with b.region(bevel=0.0, subsurf=0):
+    # Diagonal truss web struts inside the overhead girder (z in [2.46, 2.62] -> strictly above 2.40!)
+    for k in range(8):
+        x0 = -1.12 + k * 0.28
+        x1 = x0 + 0.28
+        z0 = TOP + (0.02 if k % 2 == 0 else 0.16)
+        z1 = TOP + (0.16 if k % 2 == 0 else 0.02)
+        b.beam("paint", (x0, MAST_Y, z0), (x1, MAST_Y, z1), 0.045, 0.10, color=CHAR)
+
+    for sx in (-1, 1):
+        x = sx * MAST_X
+        # Stepped 4-tier ribbed insulator stack atop each mast (z = 2.60..3.04)
+        b.cyl("paint", 0.065, 0.05, 0.50, segs=12, loc=(x, MAST_Y, TOP + 0.34), color=CHAR)
+        for i, r in enumerate((0.22, 0.195, 0.17, 0.14)):
+            cz = TOP + 0.22 + i * 0.095
+            b.cyl("paint", r, r * 0.82, 0.048, segs=14, loc=(x, MAST_Y, cz), color=DARK_IRON if i % 2 == 0 else CHAR)
+            b.ring("paint", r * 0.70, r * 0.92, 0.022, segs=14, loc=(x, MAST_Y, cz + 0.03), color=IRON)
+        # Crown terminal spire & hazard-orange spherical corona emitter (z_max <= 3.19 <= 3.20!)
+        b.rod("paint", (x, MAST_Y, TOP + 0.54), (x, MAST_Y, TOP + 0.62), 0.036, segs=10, color=CHAR, r2=0.018)
+        b.uv("paint", 0.072, u=12, v=8, loc=(x, MAST_Y, TOP + 0.62), color=HAZ)
+        # Side mast splice bolts ONLY on outer/fore/aft faces (never facing inward into net window |x| < 1.09!)
+        for cz in (-0.35, 0.55, 1.45, 2.25):
+            for nx, ny in ((sx, 0.0), (0.0, 1.0), (0.0, -1.0)):
+                b.paint(b.bolt((x + 0.095 * nx, MAST_Y + 0.095 * ny, cz),
+                               (nx, ny, 0), r=0.016, h=0.015, segs=5, slot="paint"), "paint", CHAR)
+
+        # Baseplate anchor bolts & overhead girder corner rivets
+        for dx in (-0.23, 0.23):
+            for dy in (-0.23, 0.23):
+                b.paint(b.bolt((x + dx, MAST_Y + dy, GROUND + 0.09), (0, 0, 1),
+                               r=0.028, h=0.025, segs=6, slot="paint"), "paint", CHAR)
+        for rz in (TOP + 0.02, TOP + 0.16):
+            b.paint(b.bolt((x, MAST_Y - 0.11, rz), (0, -1, 0), r=0.022, h=0.02, segs=5, slot="paint"), "paint", CHAR)
+            b.paint(b.bolt((x, MAST_Y + 0.11, rz), (0, 1, 0), r=0.022, h=0.02, segs=5, slot="paint"), "paint", CHAR)
+
+    # Rivets along crew boiler waist hoop & bottom sill rail
+    for k in range(10):
+        a = k * math.tau / 10.0
+        nx, ny = math.cos(a), math.sin(a)
+        b.paint(b.bolt((nx * 0.49, CREW_Y + ny * 0.49, -0.05), (nx, ny, 0),
+                       r=0.016, h=0.015, segs=5, slot="paint"), "paint", CHAR)
+    for rx in (-0.90, -0.45, 0.0, 0.45, 0.90):
+        b.paint(b.bolt((rx, MAST_Y - 0.09, GROUND + 0.05), (0, -1, 0),
+                       r=0.02, h=0.018, segs=5, slot="paint"), "paint", CHAR)
+        b.paint(b.bolt((rx, MAST_Y - 0.08, TOP + 0.09), (0, -1, 0),
+                       r=0.02, h=0.018, segs=5, slot="paint"), "paint", CHAR)
+
+    crew.cast_number(b, "paint", "19", (0, CREW_Y - 0.425, 0.44), (0, -1, 0), 0.18)
+    crew.hired(b, "paint", (0, CREW_Y + 0.435, -0.50), (0, 1, 0), 0.08)
+
 body = b.to_object(parent=root)
 bpy.context.view_layer.update()
 

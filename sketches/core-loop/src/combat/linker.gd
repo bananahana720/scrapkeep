@@ -10,6 +10,7 @@ const BOOM := 3.6
 const BRACE_SLACK := 1.2
 const LET_GO_MARGIN := 1.0
 const LINK_RANGE := 18.0
+const LINK_WARN := 0.8
 const RELINK_S := 1.0
 const SCAN_S := 0.5
 const DISH_TURN := deg_to_rad(110.0)
@@ -31,6 +32,8 @@ var dish_yaw := 0.0
 
 var _combat
 var _linked := false
+var _bracing := false
+var _brace_t := 0.0
 var _scan := 0.0
 var _relink := 0.0
 var _model: Node3D
@@ -93,7 +96,15 @@ func _physics_process(delta: float) -> void:
 		rotation.y = atan2(-to_partner.z, to_partner.x)
 	_turn_dish(delta)
 	var off_seat := absf(to_partner.length() - BOOM)
-	if off_seat <= BRACE_SLACK and not braced:
+	if _bracing:
+		if off_seat > BRACE_SLACK + LET_GO_MARGIN:
+			_slack()
+		else:
+			_brace_t += delta
+			_light_cable_warn(clampf(_brace_t / LINK_WARN, 0.0, 1.0))
+			if _brace_t >= LINK_WARN:
+				_finish_brace()
+	elif off_seat <= BRACE_SLACK and not braced:
 		_brace()
 	elif off_seat > BRACE_SLACK + LET_GO_MARGIN and braced:
 		_slack()
@@ -222,7 +233,7 @@ func _unlink() -> void:
 	if not _linked:
 		return
 	_linked = false
-	if braced:
+	if braced or _bracing:
 		_slack()
 	if _combat != null:
 		_combat.unguard(partner if is_instance_valid(partner) else null, self)
@@ -231,17 +242,27 @@ func _unlink() -> void:
 
 
 func _brace() -> void:
-	braced = true
-	braces += 1
+	_bracing = true
+	_brace_t = 0.0
 	if ResourceLoader.exists(CUES):
 		load(CUES).tell(self)
 	else:
 		special_tell.emit("tell")
 	_play("brace", "braced")
+	_light_cable_warn(0.25)
+
+
+func _finish_brace() -> void:
+	_bracing = false
+	_brace_t = 0.0
+	braced = true
+	braces += 1
 	_light_cable(true)
 
 
 func _slack() -> void:
+	_bracing = false
+	_brace_t = 0.0
 	braced = false
 	_play("slack", "idle")
 	_light_cable(false)
@@ -263,11 +284,22 @@ func _build_tool() -> void:
 	_play("idle")
 
 
+static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
+	mat.albedo_texture = Palette.painted_texture()
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE / 1.4
+	return mat
+
+
 func _build_model() -> void:
 	_model = (load(MODEL) as PackedScene).instantiate()
 	_model.name = "LinkerModel"
 	_visual_parent().add_child(_model)
-	var painted := Palette.solid(Color.WHITE)
+	_base_color = Color.WHITE
+	_material.albedo_color = _base_color
+	_material.vertex_color_use_as_albedo = true
+	_dress_painted(_material)
+	var painted := _dress_painted(Palette.solid(Color.WHITE))
 	painted.vertex_color_use_as_albedo = true
 	for found in _model.find_children("*", "MeshInstance3D", true, false):
 		var mesh := found as MeshInstance3D
@@ -279,7 +311,9 @@ func _build_model() -> void:
 			if slot == "fleet_paint":
 				mesh.set_surface_override_material(i, _material)
 			elif slot == "requisition_tag" and mesh.name == "LinkerCable":
-				_cable_material = Palette.solid(Palette.BRASS)
+				_cable_material = _dress_painted(Palette.solid(Color.WHITE))
+				_cable_material.vertex_color_use_as_albedo = true
+				Palette.brass_finish(_cable_material)
 				mesh.set_surface_override_material(i, _cable_material)
 			else:
 				mesh.set_surface_override_material(i, painted)
@@ -357,6 +391,14 @@ func _aim_model() -> void:
 	elif is_instance_valid(_dish):
 		_dish.rotation.y = relative
 	_fit_greybox_cable()
+
+
+func _light_cable_warn(progress: float) -> void:
+	if _cable_material == null:
+		return
+	_cable_material.emission_enabled = true
+	_cable_material.emission = Palette.AMBER.lerp(EventKinds.role_color("live"), progress)
+	_cable_material.emission_energy_multiplier = FlashGuard.spike(0.25, lerpf(0.25, PLATE_GLOW_LIVE, progress))
 
 
 func _light_cable(on: bool) -> void:

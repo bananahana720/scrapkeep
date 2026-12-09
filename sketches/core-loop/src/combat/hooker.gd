@@ -117,9 +117,17 @@ var _harpoon: MeshInstance3D
 var _rest_z := 0.0
 
 
+static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
+	mat.albedo_texture = Palette.painted_texture()
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE / 1.4
+	return mat
+
+
 func _build_tool() -> void:
 	_crew.free()
 	_crew = null
+	_dress_painted(_material)
 	var parts := _parts()
 	var dress := Node3D.new()
 	dress.name = "HookerBody"
@@ -141,7 +149,7 @@ static func _parts() -> Dictionary:
 	if not _shared.is_empty():
 		return _shared
 	var scene := (load(ModelVariants.path("res://assets/models/world_one/enemy_hooker.glb")) as PackedScene).instantiate()
-	var painted := Palette.solid(Color.WHITE)
+	var painted := _dress_painted(Palette.solid(Color.WHITE))
 	painted.vertex_color_use_as_albedo = true
 	var flash := 0
 	var meshes := {}

@@ -66,9 +66,17 @@ func _configure(threat: float) -> void:
 	attack_range = 24.0
 
 
+static func _dress_painted(mat: StandardMaterial3D) -> StandardMaterial3D:
+	mat.albedo_texture = Palette.painted_texture()
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE / 1.4
+	return mat
+
+
 func _build_tool() -> void:
 	_crew.free()
 	_crew = null
+	_dress_painted(_material)
 	var parts := _parts()
 	var dress := Node3D.new()
 	dress.name = "NetcasterBody"

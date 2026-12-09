@@ -1,0 +1,80 @@
+{
+  "note": "PR-12 (Wave 3) sculpturally rebuilt 6 World 1 Artillery/Trap/Tether enemies (enemy_bola_thrower, enemy_boom_tender, enemy_catch_trap, enemy_mag_trapper, enemy_netcaster, enemy_linker) and elevated enemy_lobber & enemy_hooker against approved PR-01B 4-angle Nano Banana 3 turnarounds with bold bolted/riveted dieselpunk craft, zero Foreman purple, zero UV2 edge_lift washout (edge=0.0, ao_strength=0.45), and 8/8 strict 1.0000 watertight manifolds (eliminating 2 non-manifold edges on enemy_hooker and 9 non-manifold edges on enemy_boom_tender). Fixed all 3 tripo_variants_test failures (100% PASS), declared LINK_WARN := 0.8 bracing tell in linker.gd (attack_sheet: 59 rows, 0 flagged, 0 problems), and dressed all runtime StandardMaterial3D surfaces across the 7 combat scripts (0 flat untextured keys in live Vulkan LookCensus). All 8 GLB paths are already registered in assets/registry.json, so assets is intentionally empty to keep fold_registry.py duplicate-free.",
+  "rebuilt_in_place": [
+    {
+      "path": "res://assets/models/world_one/enemy_lobber.glb",
+      "recipe": "tools/blender/world_one/enemy_lobber.py",
+      "tris": 7100,
+      "verts": 6088,
+      "draws": 5,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01B enemy_lobber_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/enemy_hooker.glb",
+      "recipe": "tools/blender/world_one/enemy_hooker.py",
+      "tris": 6770,
+      "verts": 6027,
+      "draws": 3,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01B enemy_hooker_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/enemy_bola_thrower.glb",
+      "recipe": "tools/blender/world_one/enemy_bola_thrower.py",
+      "tris": 4160,
+      "verts": 3960,
+      "draws": 3,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01B enemy_bola_thrower_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/enemy_boom_tender.glb",
+      "recipe": "tools/blender/world_one/enemy_boom_tender.py",
+      "tris": 9300,
+      "verts": 10133,
+      "draws": 3,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01B enemy_boom_tender_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/enemy_catch_trap.glb",
+      "recipe": "tools/blender/world_one/enemy_catch_trap.py",
+      "tris": 3136,
+      "verts": 3334,
+      "draws": 3,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01B enemy_catch_trap_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/enemy_mag_trapper.glb",
+      "recipe": "tools/blender/world_one/enemy_mag_trapper.py",
+      "tris": 5072,
+      "verts": 5418,
+      "draws": 6,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01B enemy_mag_trapper_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/enemy_netcaster.glb",
+      "recipe": "tools/blender/world_one/enemy_netcaster.py",
+      "tris": 7172,
+      "verts": 7094,
+      "draws": 2,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01B enemy_netcaster_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/enemy_linker.glb",
+      "recipe": "tools/blender/world_one/enemy_linker.py",
+      "tris": 4380,
+      "verts": 3795,
+      "draws": 3,
+      "joints": 8,
+      "clips": 5,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01B enemy_linker_ref.png"
+    }
+  ],
+  "assets": []
+}
