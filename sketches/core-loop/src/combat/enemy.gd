@@ -14,7 +14,14 @@ const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const WindupPoses := preload("res://src/presentation/windup_poses.gd")
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
+const HordePool := preload("res://src/combat/horde_pool.gd")
 const _Roster := preload("res://src/combat/roster.gd")
+
+enum LodTier { NEAR = 0, MID = 1, FAR = 2 }
+const LOD_MID_STEP_S := 0.05
+const LOD_FAR_STEP_S := 0.10
+const ARRIVAL_RAY_INTERVAL_TICKS := 6
+const OUTLINE_CULL_DIST_M := 70.0
 
 const GRAVITY := 26.0
 const KNOCK_DECAY := 16.0
@@ -60,6 +67,10 @@ const PHASE_CANCELLED := "cancelled"
 const FACTS_UNMAPPED := {}
 static var _attack_serial := 0
 static var _variables_by_script := {}
+static var _arrival_los_cache := {}
+static var _crack_mat: StandardMaterial3D = null
+static var _elite_cue_mats := {}
+static var _ink_70m: ShaderMaterial = null
 
 var kind := "chaser"
 var faction := "fleet"
@@ -185,6 +196,22 @@ var _arrival_ready := true
 var _arrival_seen_s := 0.0
 var _arrival_was_visible := false
 var _arrival_points := PackedVector3Array()
+
+var lod_tier := LodTier.NEAR
+var pooled_archetype := false
+var _is_priority := false
+var _lod_step_accum := 0.0
+var _lod_tick_accum := 0.0
+var _lod_manual_tick := false
+var _lod_geo_cached := false
+var _lod_geos: Array[GeometryInstance3D] = []
+var _lod_colliders: Array[CollisionShape3D] = []
+var _lod_separation := Vector3.ZERO
+var _shader_instances: Array[GeometryInstance3D] = []
+var _last_inst_flash := Vector4(-1.0, -1.0, -1.0, -1.0)
+var _last_inst_emit := Color(-1.0, -1.0, -1.0, -1.0)
+var _last_inst_energy := -1.0
+var _dressed := false
 
 
 func seated_clips() -> Node:
@@ -444,23 +471,38 @@ func _death_direction() -> Vector3:
 
 
 func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_ref := {}) -> void:
+	_dead = false
+	visible = true
+	set_physics_process(true)
+	lod_tier = LodTier.NEAR
+	_lod_step_accum = 0.0
+	_lod_tick_accum = 0.0
+	_lod_manual_tick = false
+	_lod_separation = Vector3.ZERO
 	target = target_ref
 	terrain = terrain_ref
 	world_root = root_ref
 	live = live_ref
 	spec = spec_ref
+	_refresh_priority()
 	_reaction_bus = world_root.get_node_or_null("GameEvents") if world_root != null else null
 	if _reaction_bus != null:
-		_reaction_bus.line_state_changed.connect(_on_reaction_line)
-		_reaction_bus.enemy_struck.connect(_on_reaction_hit)
-	add_to_group("enemy")
+		if not _reaction_bus.line_state_changed.is_connected(_on_reaction_line):
+			_reaction_bus.line_state_changed.connect(_on_reaction_line)
+		if not _reaction_bus.enemy_struck.is_connected(_on_reaction_hit):
+			_reaction_bus.enemy_struck.connect(_on_reaction_hit)
+	if not is_in_group("enemy"):
+		add_to_group("enemy")
 	collision_layer = 0
 	collision_mask = 0
 	set_collision_layer_value(3, true)
 	set_collision_mask_value(1, true)
+	for child in get_children():
+		if child is CollisionShape3D:
+			(child as CollisionShape3D).disabled = false
 	floor_max_angle = deg_to_rad(60.0)
 	_init_arrival_gate()
-	if has_signal("released"):
+	if has_signal("released") and not is_connected("released", _facts_on_released):
 		connect("released", _facts_on_released)
 
 
@@ -509,6 +551,16 @@ func _step_arrival(dt: float) -> void:
 		set_meta("clocked_out_until", hold_until)
 
 
+func _arrival_pack_key() -> String:
+	if has_meta("pack_seq"):
+		return "pack:%d" % int(get_meta("pack_seq", 0))
+	var sw = get("swarm")
+	if sw != null:
+		return "swarm:%d" % sw.get_instance_id()
+	var at := global_position
+	return "cell:%d:%d" % [floori(at.x * 0.125), floori(at.z * 0.125)]
+
+
 func _arrival_visible(cam: Camera3D) -> bool:
 	if not is_visible_in_tree():
 		return false
@@ -524,17 +576,38 @@ func _arrival_visible(cam: Camera3D) -> bool:
 			Vector3(0.0, 0.0, r),
 			Vector3(0.0, 0.0, -r),
 		])
+	var frame := Engine.get_physics_frames()
+	var pack_key := _arrival_pack_key()
+	var cached: Dictionary = _arrival_los_cache.get(pack_key, {})
+	if not cached.is_empty() and frame - int(cached.get("frame", -100)) < ARRIVAL_RAY_INTERVAL_TICKS:
+		return bool(cached.get("visible", false))
 	var world := cam.get_world_3d()
 	if world == null or world.direct_space_state == null:
 		return false
 	var space := world.direct_space_state
-	for local in _arrival_points:
-		var point := to_global(local)
+	var start_idx := int(cached.get("point_idx", 0)) % _arrival_points.size()
+	var seen := false
+	var rays_fired := 0
+	for offset in _arrival_points.size():
+		var idx := (start_idx + offset) % _arrival_points.size()
+		var point := to_global(_arrival_points[idx])
 		if cam.is_position_in_frustum(point):
 			var ray := PhysicsRayQueryParameters3D.create(cam.global_position, point, 1)
 			ray.hit_from_inside = true
-			if space.intersect_ray(ray).is_empty():
-				return true
+			rays_fired += 1
+			seen = space.intersect_ray(ray).is_empty()
+			_arrival_los_cache[pack_key] = {
+				"frame": frame,
+				"visible": seen,
+				"point_idx": (idx + 1) % _arrival_points.size(),
+			}
+			return seen
+	if rays_fired == 0:
+		_arrival_los_cache[pack_key] = {
+			"frame": frame,
+			"visible": false,
+			"point_idx": (start_idx + 1) % _arrival_points.size(),
+		}
 	return false
 
 
@@ -646,11 +719,15 @@ func apply_elite_cue(affix_id: String, cue_color: Color) -> void:
 	var mesh_node := MeshInstance3D.new()
 	mesh_node.name = "Silhouette"
 	mesh_node.mesh = _elite_cue_mesh(affix_id)
-	mesh_node.material_override = Palette.solid(cue_color, 1.6)
+	var ckey := cue_color.to_html(true)
+	if not _elite_cue_mats.has(ckey):
+		_elite_cue_mats[ckey] = Palette.solid(cue_color, 1.6)
+	mesh_node.material_override = _elite_cue_mats[ckey]
 	mesh_node.position = Vector3(0.0, half_height + 0.55, 0.0)
 	cue.add_child(mesh_node)
 	_visual_parent().add_child(cue)
 	_elite_cue = cue
+	_refresh_priority()
 
 
 static func _elite_cue_mesh(affix_id: String) -> ArrayMesh:
@@ -902,12 +979,32 @@ func _die() -> void:
 	collision_layer = 0
 	collision_mask = 0
 	_clear_telegraph()
+	var dir := _death_direction()
 	var land := Callable(terrain, "height") if not ringed_out and is_on_floor() and terrain != null else Callable()
-	if ringed_out or not (is_instance_valid(_clips) and _clips.die(_death_direction(), land)):
-		EnemyMotion.scatter(self, kind, _death_direction(), land)
+	var pool: HordePool = HordePool.for_root(world_root) as HordePool
+	var use_pooled: bool = pooled_archetype and pool != null and pool.is_poolable_kind(kind) \
+		and not (not ringed_out and is_instance_valid(_clips) and lod_tier == LodTier.NEAR)
+	if use_pooled:
+		if not ringed_out:
+			var death_row: Dictionary = WindupRows.ROWS.get(kind, {}).get("death", {})
+			var parts_n := int(death_row.get("parts", 4))
+			var secs := float(death_row.get("seconds", 0.5))
+			var style := String(death_row.get("style", "scatter"))
+			var tag_land := Callable(terrain, "height") if terrain != null else Callable()
+			pool.spawn_death_scatter(global_position, dir, parts_n, secs, style, land if land.is_valid() else tag_land, _base_color)
+			if is_ordinary_kind(kind):
+				EnemyMotion.pop_shift_tag(self, kind, dir, tag_land)
+		died.emit(global_position, scrap_value)
+		visible = false
+		set_physics_process(false)
+		remove_from_group("enemy")
+		pool.recycle_enemy.call_deferred(kind, self)
+		return
+	if ringed_out or not (is_instance_valid(_clips) and _clips.die(dir, land)):
+		EnemyMotion.scatter(self, kind, dir, land)
 	if not ringed_out and is_ordinary_kind(kind):
 		var tag_land := Callable(terrain, "height") if terrain != null else Callable()
-		EnemyMotion.pop_shift_tag(self, kind, _death_direction(), tag_land)
+		EnemyMotion.pop_shift_tag(self, kind, dir, tag_land)
 	died.emit(global_position, scrap_value)
 	queue_free()
 
@@ -922,11 +1019,91 @@ func _exit_tree() -> void:
 	if is_instance_valid(_elite_cue):
 		_elite_cue.queue_free()
 	_elite_cue = null
+	_release_status_rig_to_pool()
+
+
+func _release_status_rig_to_pool() -> void:
 	if is_instance_valid(_status_rig):
+		var pool: HordePool = HordePool.for_root(world_root) as HordePool
+		if pool != null and _status_parts.size() >= 7 and pool.release_status_rig(_status_rig):
+			_status_rig = null
+			_status_parts.clear()
+			_status_arc_mesh = null
+			return
 		_status_rig.queue_free()
 	_status_rig = null
 	_status_parts.clear()
 	_status_arc_mesh = null
+
+
+func reset_for_pool() -> void:
+	_dead = true
+	visible = false
+	set_physics_process(false)
+	set_process(false)
+	collision_layer = 0
+	collision_mask = 0
+	for child in get_children():
+		if child is CollisionShape3D:
+			(child as CollisionShape3D).disabled = true
+	remove_from_group("enemy")
+	remove_from_group("attack_budget")
+	remove_from_group("attack_budget_wait")
+	if is_instance_valid(_reaction_bus):
+		if _reaction_bus.line_state_changed.is_connected(_on_reaction_line):
+			_reaction_bus.line_state_changed.disconnect(_on_reaction_line)
+		if _reaction_bus.enemy_struck.is_connected(_on_reaction_hit):
+			_reaction_bus.enemy_struck.disconnect(_on_reaction_hit)
+	_reaction_bus = null
+	_clear_telegraph()
+	_release_status_rig_to_pool()
+	if is_instance_valid(_elite_cue):
+		_elite_cue.queue_free()
+	_elite_cue = null
+	_knock = Vector3.ZERO
+	velocity = Vector3.ZERO
+	_rally_left = 0.0
+	_flash = 0.0
+	_strike_frames = 0
+	_soaked_left = 0.0
+	_bait_clock = 0.0
+	_player_bait_at = -INF
+	_player_bait_cause = ""
+	_react_row = {}
+	_react_pose = Quaternion.IDENTITY
+	_line_lean = 0.0
+	_line_lean_goal = 0.0
+	_status_active.clear()
+	_status_external.clear()
+	_status_droop = 0.0
+	_atk.clear()
+	knocks = 0
+	wall_slams = 0
+	_walled_knock = -1
+	ringed_out = false
+	_ring_from = INF
+	last_damage_source = ""
+	_lod_step_accum = 0.0
+	_lod_tick_accum = 0.0
+	_lod_manual_tick = false
+	_lod_separation = Vector3.ZERO
+	if is_instance_valid(_clips):
+		_clips.set_physics_process(false)
+	_disconnect_dynamic_signals()
+
+
+func _disconnect_dynamic_signals() -> void:
+	for sig_name in ["hit_player", "died", "attack_phase", "pressure_cue", "fired", "released", "counter_hit"]:
+		if not has_signal(sig_name):
+			continue
+		for conn in get_signal_connection_list(sig_name):
+			var cb: Callable = conn["callable"]
+			if cb.is_valid():
+				disconnect(sig_name, cb)
+	for conn in get_signal_connection_list("tree_exiting"):
+		var cb: Callable = conn["callable"]
+		if cb.is_valid() and cb.get_object() != self and cb.get_method() == &"_forget":
+			disconnect("tree_exiting", cb)
 
 
 func _clear_telegraph() -> void:
@@ -1010,7 +1187,7 @@ func _move(delta: float, desired: Vector3) -> void:
 		_rally_left = 0.0
 	var horizontal := Vector3(_knock.x, 0.0, _knock.z)
 	if horizontal.length() < 1.0:
-		horizontal = _rally_velocity(delta, desired)
+		horizontal = _rally_velocity(delta, desired) + _lod_separation
 	elif _rally_left > 0.0:
 		_rally_left = maxf(0.0, _rally_left - delta)
 	velocity.x = horizontal.x
@@ -1018,6 +1195,23 @@ func _move(delta: float, desired: Vector3) -> void:
 	if _knock.y > 0.0:
 		velocity.y = _knock.y
 		_knock.y = 0.0
+	if lod_tier != LodTier.NEAR:
+		var pos := global_position
+		pos.x += velocity.x * delta
+		pos.z += velocity.z * delta
+		var floor_y: float = terrain.height(pos.x, pos.z) + half_height if terrain != null else pos.y
+		if velocity.y > 0.0 or pos.y > floor_y + 0.05:
+			velocity.y -= GRAVITY * delta
+			pos.y += velocity.y * delta
+			if pos.y <= floor_y:
+				pos.y = floor_y
+				velocity.y = 0.0
+		else:
+			pos.y = floor_y
+			velocity.y = 0.0
+		global_position = pos
+		_knock = _knock.move_toward(Vector3.ZERO, KNOCK_DECAY * delta)
+		return
 	velocity.y -= GRAVITY * delta
 	var grounded := is_on_floor()
 	move_and_slide()
@@ -1124,15 +1318,42 @@ func _rescue() -> void:
 		velocity = Vector3.ZERO
 
 
+func register_shader_instance(gi: GeometryInstance3D) -> void:
+	if gi != null and not _shader_instances.has(gi):
+		_shader_instances.append(gi)
+		_last_inst_energy = -1.0
+
+
+func _push_instance_shader(flash_col: Color, flash_mix: float, emit_col: Color, emit_energy: float) -> void:
+	if _shader_instances.is_empty():
+		return
+	var fv := Vector4(flash_col.r, flash_col.g, flash_col.b, flash_mix)
+	if fv == _last_inst_flash and emit_col == _last_inst_emit and is_equal_approx(emit_energy, _last_inst_energy):
+		return
+	_last_inst_flash = fv
+	_last_inst_emit = emit_col
+	_last_inst_energy = emit_energy
+	for gi in _shader_instances:
+		if is_instance_valid(gi) and gi.is_inside_tree():
+			gi.set_instance_shader_parameter("inst_flash_albedo", fv)
+			gi.set_instance_shader_parameter("inst_emit_color", emit_col)
+			gi.set_instance_shader_parameter("inst_emit_energy", emit_energy)
+
+
 func _update_flash(delta: float) -> void:
-	if _material == null:
+	if _material == null and _shader_instances.is_empty():
 		return
 	if _flash > 0.0:
 		_flash = maxf(0.0, _flash - delta * 2.5)
-		_material.albedo_color = _base_color.lerp(Color(1.0, 1.0, 0.85), FlashGuard.whiten(_flash))
-		_material.emission_enabled = true
-		_material.emission = EventKinds.role_color("neutral")
-		_material.emission_energy_multiplier = FlashGuard.spike(0.0, _flash * 2.0)
+		var w := FlashGuard.whiten(_flash)
+		var e := FlashGuard.spike(0.0, _flash * 2.0)
+		var emit_c := EventKinds.role_color("neutral")
+		_push_instance_shader(Color(1.0, 1.0, 0.85), w, emit_c, e)
+		if _material != null:
+			_material.albedo_color = _base_color.lerp(Color(1.0, 1.0, 0.85), w)
+			_material.emission_enabled = true
+			_material.emission = emit_c
+			_material.emission_energy_multiplier = e
 		if _flash <= 0.0:
 			_apply_rest_look()
 	if _strike_frames > 0:
@@ -1148,13 +1369,18 @@ func _update_flash(delta: float) -> void:
 
 
 func _show_strike(mat: StandardMaterial3D = null, base := Color.WHITE) -> void:
+	var mix_amt := FlashGuard.info(STRIKE_TINT)
+	var energy := FlashGuard.spike(0.0, STRIKE_GLOW)
 	if mat == null:
+		_push_instance_shader(Palette.HAZARD, mix_amt, Palette.HAZARD, energy)
 		mat = _material
 		base = _base_color
-	mat.albedo_color = base.lerp(Palette.HAZARD, FlashGuard.info(STRIKE_TINT))
+	if mat == null:
+		return
+	mat.albedo_color = base.lerp(Palette.HAZARD, mix_amt)
 	mat.emission_enabled = true
 	mat.emission = Palette.HAZARD
-	mat.emission_energy_multiplier = FlashGuard.spike(0.0, STRIKE_GLOW)
+	mat.emission_energy_multiplier = energy
 
 
 func flash_amount() -> float:
@@ -1172,6 +1398,7 @@ func _settle_look() -> void:
 
 
 func _apply_rest_look() -> void:
+	_push_instance_shader(Color(1.0, 1.0, 0.85), 0.0, Color.BLACK, 0.0)
 	if _material == null:
 		return
 	_material.albedo_color = _base_color
@@ -1308,7 +1535,9 @@ func remove_cracks(cracks: Array) -> void:
 func _add_crack(parent: Node3D, at: Vector3, size := 0.9) -> Node3D:
 	var glyph := Node3D.new()
 	glyph.position = at
-	var mat := Palette.unshaded(EventKinds.state_color("will_break"))
+	if _crack_mat == null:
+		_crack_mat = Palette.unshaded(EventKinds.state_color("will_break"))
+	var mat := _crack_mat
 	var bolt := MeshInstance3D.new()
 	bolt.name = "FractureChevron"
 	bolt.mesh = _crack_fracture_mesh()
@@ -1326,28 +1555,209 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_READY:
 		_dress_bake.call_deferred()
 	elif what == NOTIFICATION_PHYSICS_PROCESS:
-		if not _clips_tried:
-			_clips_tried = true
-			_clips = EnemyClips.seat(self)
-		var dt := get_physics_process_delta_time()
+		if _dead:
+			return
+		_lod_base_step(get_physics_process_delta_time())
+
+
+func _lod_base_step(dt: float) -> void:
+	if not _clips_tried:
+		_clips_tried = true
+		_clips = EnemyClips.seat(self)
+		if is_instance_valid(_clips):
+			_clips.set_physics_process(lod_tier == LodTier.NEAR)
+	if lod_tier == LodTier.FAR:
 		_step_arrival(dt)
 		_bait_clock += dt
 		if _soaked_left > 0.0:
 			_soaked_left = maxf(0.0, _soaked_left - dt)
-		_update_status_visuals(dt)
-		_update_reaction(dt)
+		return
+	_step_arrival(dt)
+	_bait_clock += dt
+	if _soaked_left > 0.0:
+		_soaked_left = maxf(0.0, _soaked_left - dt)
+	if lod_tier == LodTier.MID:
 		_facts_poll()
-		if tint_state == "amber" and _pulses():
-			_pulse_rim(dt)
-		elif _glance_left > 0.0:
-			_beat_glance(dt)
+		return
+	_update_status_visuals(dt)
+	_update_reaction(dt)
+	_facts_poll()
+	if tint_state == "amber" and _pulses():
+		_pulse_rim(dt)
+	elif _glance_left > 0.0:
+		_beat_glance(dt)
 
 
 func _dress_bake() -> void:
-	if is_inside_tree():
+	if is_inside_tree() and not _dressed:
+		_dressed = true
 		var owned := owned_materials()
 		BakeLook.dress(self, owned)
-		InkOutline.apply(self, "warden" if kind in ["warden", "miniboss"] else "enemy", owned)
+		var role := "warden" if kind in ["warden", "miniboss"] else "enemy"
+		var kit := load("res://src/combat/enemy_model_kit.gd") as GDScript
+		var use_single_pass := kit != null and bool(kit.single_pass_outline_enabled)
+		if role == "warden" or not use_single_pass:
+			InkOutline.apply(self, role, owned)
+		_cache_lod_nodes()
+		apply_shadow_lod(is_shadow_caster_kind() and lod_tier == LodTier.NEAR)
+		apply_outline_lod(lod_tier == LodTier.NEAR)
+
+
+func _refresh_priority() -> void:
+	_is_priority = kind in ["warden", "miniboss", "vault", "rogue_crane", "rogue_skip", "rogue_tender"] \
+		or not String(spec.get("affix", "")).is_empty() or _elite_cue != null
+
+
+func is_shadow_caster_kind() -> bool:
+	return _is_priority
+
+
+func is_telegraphing() -> bool:
+	return is_instance_valid(_telegraph) or not _atk.is_empty()
+
+
+func _cache_lod_nodes() -> void:
+	if _lod_geo_cached:
+		return
+	_lod_geo_cached = true
+	_lod_geos.clear()
+	_lod_colliders.clear()
+	for node in find_children("*", "GeometryInstance3D", true, false):
+		_lod_geos.append(node as GeometryInstance3D)
+	for child in get_children():
+		if child is CollisionShape3D:
+			_lod_colliders.append(child as CollisionShape3D)
+
+
+func apply_shadow_lod(cast_shadows: bool) -> void:
+	_cache_lod_nodes()
+	var mode := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	for gi in _lod_geos:
+		if is_instance_valid(gi):
+			gi.cast_shadow = mode
+
+
+func apply_outline_lod(near_outline: bool) -> void:
+	if kind in ["warden", "miniboss"]:
+		return
+	var kit := load("res://src/combat/enemy_model_kit.gd") as GDScript
+	if kit != null and kit.single_pass_outline_enabled:
+		return
+	_cache_lod_nodes()
+	var end_dist := OUTLINE_CULL_DIST_M if near_outline else 0.0
+	for gi in _lod_geos:
+		if is_instance_valid(gi) and gi.visibility_range_end == 0.0 and not near_outline:
+			pass
+	if _material != null and _material.next_pass != null and _material.next_pass.has_meta("ink_role"):
+		if not near_outline:
+			_material.next_pass = null
+		elif _ink_70m == null:
+			_ink_70m = InkOutline.ink("enemy").duplicate() as ShaderMaterial
+			_ink_70m.set_shader_parameter("fade_from", 48.0)
+			_ink_70m.set_shader_parameter("fade_to", OUTLINE_CULL_DIST_M)
+			_ink_70m.set_meta("ink_role", "enemy")
+		if near_outline and _material.next_pass != _ink_70m:
+			_material.next_pass = _ink_70m
+	var _unused := end_dist
+
+
+func set_lod_tier(next_tier: int) -> void:
+	if next_tier == lod_tier:
+		return
+	lod_tier = next_tier
+	_lod_step_accum = 0.0
+	_lod_tick_accum = 0.0
+	_cache_lod_nodes()
+	var near := lod_tier == LodTier.NEAR
+	var far := lod_tier == LodTier.FAR
+	if is_instance_valid(_clips):
+		_clips.set_physics_process(near)
+	var show_rig := near or (lod_tier == LodTier.MID and (_is_priority or is_telegraphing() or _flash > 0.0))
+	set_proxy_rendered(not show_rig)
+	if far and is_instance_valid(_status_rig):
+		_status_rig.visible = false
+	set_physics_process(near or _is_priority)
+	if far:
+		collision_layer = 0
+		collision_mask = 0
+		for col in _lod_colliders:
+			if is_instance_valid(col):
+				col.disabled = true
+	else:
+		collision_layer = 0
+		set_collision_layer_value(3, true)
+		collision_mask = 0
+		if near:
+			set_collision_mask_value(1, true)
+		for col in _lod_colliders:
+			if is_instance_valid(col):
+				col.disabled = false
+	apply_shadow_lod(near and is_shadow_caster_kind())
+	apply_outline_lod(near)
+
+
+func step_lod_tick(tick_dt: float, slot_tick: int) -> void:
+	if _dead:
+		return
+	if lod_tier == LodTier.NEAR or _is_priority:
+		if not is_physics_processing():
+			set_physics_process(true)
+		_lod_tick_accum = 0.0
+		return
+	if is_physics_processing():
+		set_physics_process(false)
+	_lod_tick_accum += tick_dt
+	var stride := (3 if is_telegraphing() else 6) if lod_tier == LodTier.MID else 9
+	if (slot_tick + absi(get_instance_id())) % stride != 0:
+		return
+	var step_dt := _lod_tick_accum
+	_lod_tick_accum = 0.0
+	if step_dt <= 0.0:
+		return
+	_lod_base_step(step_dt)
+	if lod_tier == LodTier.FAR and get("swarm") == null:
+		var to_ball := _flat_to_ball()
+		var dist_sq := to_ball.length_squared()
+		var desired := (to_ball / sqrt(dist_sq)) * 4.5 if dist_sq > 1.0 else Vector3.ZERO
+		_move(step_dt, desired)
+		return
+	if has_method("_physics_process"):
+		_lod_manual_tick = true
+		call("_physics_process", step_dt)
+		_lod_manual_tick = false
+
+
+func should_step_lod(delta: float) -> float:
+	if _lod_manual_tick or lod_tier == LodTier.NEAR:
+		return delta
+	var interval := LOD_FAR_STEP_S if lod_tier == LodTier.FAR else LOD_MID_STEP_S
+	_lod_step_accum += delta
+	if _lod_step_accum + 1e-6 < interval:
+		return 0.0
+	var out := _lod_step_accum
+	_lod_step_accum = 0.0
+	return out
+
+
+func set_lod_separation(push: Vector3) -> void:
+	_lod_separation = push
+
+
+func set_proxy_rendered(proxied: bool) -> void:
+	if reaction_pivot != null and is_instance_valid(reaction_pivot):
+		var want_vis := not proxied
+		if reaction_pivot.visible != want_vis:
+			reaction_pivot.visible = want_vis
+
+
+func is_proxy_rendered() -> bool:
+	if reaction_pivot != null and is_instance_valid(reaction_pivot):
+		return not reaction_pivot.visible
+	return lod_tier == LodTier.FAR
+
+
+func far_proxy_transform() -> Transform3D:
+	return Transform3D(global_basis, global_position)
 
 
 func owned_materials() -> Array:
@@ -1785,18 +2195,37 @@ static func warm_status_views() -> Array[Node3D]:
 
 
 func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, stagger_on := false) -> void:
+	var pool: HordePool = HordePool.for_root(world_root) as HordePool
 	if not is_instance_valid(_status_rig):
 		_status_arc_rng.seed = 0x57A7 + int(radius * 100.0)
-		var rig := Node3D.new()
-		rig.name = "DiegeticStatusRig"
-		_visual_parent().add_child(rig)
-		_status_rig = rig
-		_status_parts = {}
-		_status_arc_mesh = null
+		var pooled_rig: Node3D = pool.acquire_status_rig() if pool != null else null
+		if pooled_rig != null:
+			_status_rig = pooled_rig
+			_visual_parent().add_child(pooled_rig)
+			_status_parts = {
+				"frost_collar": pooled_rig.get_node_or_null("FrostRimeCollar"),
+				"frost_glaze": pooled_rig.get_node_or_null("FrostRimGlaze"),
+				"arc_horns": pooled_rig.get_node_or_null("GalvanicSparks"),
+				"arc_lines": pooled_rig.get_node_or_null("ArcFilaments"),
+				"slag_seams": pooled_rig.get_node_or_null("SlagMoltenSeams"),
+				"target_chevron": pooled_rig.get_node_or_null("ExposedTargetChevron"),
+				"heat_wisp": pooled_rig.get_node_or_null("SlagHeatWisp"),
+				"stagger_fracture": pooled_rig.get_node_or_null("StaggerFractureChevron"),
+			}
+			var arc_node := _status_parts.get("arc_lines") as MeshInstance3D
+			_status_arc_mesh = arc_node.mesh as ImmediateMesh if arc_node != null else null
+			_rescale_status_rig()
+		else:
+			var rig := Node3D.new()
+			rig.name = "DiegeticStatusRig"
+			_visual_parent().add_child(rig)
+			_status_rig = rig
+			_status_parts = {}
+			_status_arc_mesh = null
 	var r := maxf(radius, 0.7)
 	var h := maxf(half_height, 0.9)
 
-	if frost_on and not _status_parts.has("frost_collar"):
+	if (frost_on or pool != null) and not _status_parts.has("frost_collar"):
 		var frost_collar := MeshInstance3D.new()
 		frost_collar.name = "FrostRimeCollar"
 		frost_collar.mesh = _frost_collar_mesh()
@@ -1819,7 +2248,7 @@ func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, st
 		_status_parts["frost_collar"] = frost_collar
 		_status_parts["frost_glaze"] = frost_glaze
 
-	if arc_on and not _status_parts.has("arc_horns"):
+	if (arc_on or pool != null) and not _status_parts.has("arc_horns"):
 		var arc_horns := MeshInstance3D.new()
 		arc_horns.name = "GalvanicSparks"
 		arc_horns.mesh = _arc_horns_mesh()
@@ -1841,13 +2270,13 @@ func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, st
 		_status_parts["arc_horns"] = arc_horns
 		_status_parts["arc_lines"] = arc_lines
 
-	if slag_on and not _status_parts.has("slag_seams"):
+	if (slag_on or pool != null) and not _status_parts.has("slag_seams"):
 		var slag_seams := MeshInstance3D.new()
 		slag_seams.name = "SlagMoltenSeams"
 		slag_seams.mesh = _slag_seams_mesh()
 		slag_seams.scale = Vector3(r * 0.98, h * 0.88, r * 0.98)
 		slag_seams.position = Vector3(0.0, 0.0, 0.0)
-		slag_seams.material_override = _status_mat("slag_seams").duplicate()
+		slag_seams.material_override = _status_mat("slag_seams")
 		slag_seams.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		slag_seams.visible = false
 		_status_rig.add_child(slag_seams)
@@ -1875,7 +2304,7 @@ func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, st
 		_status_parts["target_chevron"] = target_chevron
 		_status_parts["heat_wisp"] = heat_wisp
 
-	if stagger_on and not _status_parts.has("stagger_fracture"):
+	if (stagger_on or pool != null) and not _status_parts.has("stagger_fracture"):
 		var stagger_fracture := MeshInstance3D.new()
 		stagger_fracture.name = "StaggerFractureChevron"
 		stagger_fracture.mesh = _crack_fracture_mesh()
@@ -1886,6 +2315,37 @@ func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, st
 		stagger_fracture.visible = false
 		_status_rig.add_child(stagger_fracture)
 		_status_parts["stagger_fracture"] = stagger_fracture
+
+
+func _rescale_status_rig() -> void:
+	var r := maxf(radius, 0.7)
+	var h := maxf(half_height, 0.9)
+	var fc := _status_parts.get("frost_collar") as Node3D
+	if fc != null:
+		fc.scale = Vector3(r * 1.06, h * 0.72, r * 1.06)
+		fc.position = Vector3(0.0, h * 0.34, 0.0)
+	var fg := _status_parts.get("frost_glaze") as Node3D
+	if fg != null:
+		fg.scale = Vector3(r * 1.14, h * 0.96, r * 1.14)
+	var ah := _status_parts.get("arc_horns") as Node3D
+	if ah != null:
+		ah.scale = Vector3(r * 1.05, h * 0.85, r * 1.05)
+		ah.position = Vector3(0.0, h * 0.12, 0.0)
+	var ss := _status_parts.get("slag_seams") as Node3D
+	if ss != null:
+		ss.scale = Vector3(r * 0.98, h * 0.88, r * 0.98)
+	var tc := _status_parts.get("target_chevron") as Node3D
+	if tc != null:
+		tc.scale = Vector3.ONE * clampf(r * 0.72, 0.65, 1.35)
+		tc.position = Vector3(0.0, h + 0.78, 0.0)
+	var hw := _status_parts.get("heat_wisp") as Node3D
+	if hw != null:
+		hw.scale = Vector3(r * 0.85, h * 0.65, r * 0.85)
+		hw.position = Vector3(0.0, h * 0.55, 0.0)
+	var sf := _status_parts.get("stagger_fracture") as Node3D
+	if sf != null:
+		sf.scale = Vector3.ONE * clampf(r * 1.15, 0.95, 1.75)
+		sf.position = Vector3(0.0, h * 0.95, -r * 0.65)
 
 
 func _rebuild_arc_filaments(dense: bool, motion_on: bool, energy_scale: float) -> void:
@@ -2122,3 +2582,7 @@ static func reset_for_tests() -> void:
 	_plate_shaders.clear()
 	_status_mats.clear()
 	_frame_mask = null
+	_arrival_los_cache.clear()
+	_crack_mat = null
+	_elite_cue_mats.clear()
+	_ink_70m = null

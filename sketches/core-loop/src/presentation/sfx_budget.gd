@@ -1,5 +1,7 @@
 extends RefCounted
 
+const THREAT_HARD_CAP := 12
+
 const BUDGET := {
 	"threat": 8,
 	"player": 12,
@@ -61,10 +63,9 @@ func reserve(cls: String, is_playing: Callable) -> Array:
 		if is_playing.call(id):
 			kept.append(id)
 	var evict: Array = []
-	if cls != "threat":
-		var limit: int = int(BUDGET.get(cls, BUDGET["player"]))
-		while kept.size() >= limit:
-			evict.append(kept.pop_front())
+	var limit: int = THREAT_HARD_CAP if cls == "threat" else int(BUDGET.get(cls, BUDGET["player"]))
+	while kept.size() >= limit:
+		evict.append(kept.pop_front())
 	_live[cls] = kept
 	return evict
 

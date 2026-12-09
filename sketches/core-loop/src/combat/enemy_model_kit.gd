@@ -9,6 +9,72 @@ static var _rigs: Dictionary = {}
 static var _sockets: Dictionary = {}
 static var _warned: Dictionary = {}
 static var _meshes: Dictionary = {}
+static var _archetype_mats: Dictionary = {}
+static var _shared_painted: Dictionary = {}
+static var _shared_charcoal: StandardMaterial3D
+static var _archetype_shader_base: Shader
+static var single_pass_outline_enabled := true
+
+const _ARCHETYPE_SHADER_CODE := """shader_type spatial;
+render_mode cull_back, diffuse_burley, specular_schlick_ggx;
+
+uniform vec4 base_albedo : source_color = vec4(1.0, 1.0, 1.0, 1.0);
+uniform bool use_vertex_color = false;
+uniform bool use_painted_tex = true;
+uniform sampler2D painted_tex : source_color, filter_linear_mipmap_anisotropic;
+uniform float tex_scale = 0.5;
+uniform float mat_roughness = 0.8;
+uniform float mat_metallic = 0.0;
+uniform float mat_specular = 0.5;
+uniform bool single_pass_outline = false;
+uniform vec4 ink_color : source_color = vec4(0.08, 0.09, 0.11, 1.0);
+uniform float ink_rim_power = 2.6;
+uniform float ink_fade_from = 48.0;
+uniform float ink_fade_to = 70.0;
+
+instance uniform vec4 inst_flash_albedo = vec4(1.0, 1.0, 0.85, 0.0);
+instance uniform vec4 inst_emit_color = vec4(0.0, 0.0, 0.0, 0.0);
+instance uniform float inst_emit_energy = 0.0;
+
+varying vec3 v_local_pos;
+varying vec3 v_local_nrm;
+varying vec3 v_world_pos;
+
+void vertex() {
+	v_local_pos = VERTEX;
+	v_local_nrm = NORMAL;
+	v_world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+}
+
+void fragment() {
+	vec3 col = base_albedo.rgb;
+	if (use_vertex_color) {
+		col *= COLOR.rgb;
+	}
+	if (use_painted_tex) {
+		vec3 w = abs(normalize(v_local_nrm));
+		w = w / max(w.x + w.y + w.z, 0.0001);
+		vec3 p = v_local_pos * tex_scale;
+		float sx = texture(painted_tex, p.yz).r;
+		float sy = texture(painted_tex, p.xz).r;
+		float sz = texture(painted_tex, p.xy).r;
+		col *= (sx * w.x + sy * w.y + sz * w.z);
+	}
+	col = mix(col, inst_flash_albedo.rgb, clamp(inst_flash_albedo.a, 0.0, 1.0));
+	if (single_pass_outline) {
+		float view_dist = length(CAMERA_POSITION_WORLD - v_world_pos);
+		float dist_fade = 1.0 - smoothstep(ink_fade_from, ink_fade_to, view_dist);
+		float ndv = clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0);
+		float contour = smoothstep(0.45, 0.78, pow(1.0 - ndv, ink_rim_power)) * dist_fade;
+		col = mix(col, ink_color.rgb, contour * 0.92);
+	}
+	ALBEDO = col;
+	EMISSION = inst_emit_color.rgb * inst_emit_energy;
+	ROUGHNESS = mat_roughness;
+	METALLIC = mat_metallic;
+	SPECULAR = mat_specular;
+}
+"""
 
 
 static func reset_for_tests() -> void:
@@ -19,6 +85,11 @@ static func reset_for_tests() -> void:
 	_sockets.clear()
 	_warned.clear()
 	_meshes.clear()
+	_archetype_mats.clear()
+	_shared_painted.clear()
+	_shared_charcoal = null
+	_archetype_shader_base = null
+	single_pass_outline_enabled = true
 
 
 static func cached_mesh(key: String, builder: Callable) -> ArrayMesh:
@@ -49,6 +120,58 @@ static func painted_material(metallic := 0.0, roughness := -1.0) -> StandardMate
 	return painted
 
 
+static func shared_painted_material(metallic := 0.0, roughness := -1.0) -> Material:
+	if single_pass_outline_enabled:
+		var r := roughness if roughness >= 0.0 else 0.78
+		return shared_archetype_material("painted_vcol_%.3f_%.3f" % [metallic, r], {
+			"albedo": Color.WHITE,
+			"use_vertex_color": true,
+			"use_painted_tex": false,
+			"metallic": metallic,
+			"roughness": r,
+			"single_pass_outline": true,
+			"no_ink": true,
+		})
+	var key := "%.3f:%.3f" % [metallic, roughness]
+	if _shared_painted.has(key) and is_instance_valid(_shared_painted[key]):
+		return _shared_painted[key] as StandardMaterial3D
+	var mat := painted_material(metallic, roughness)
+	_shared_painted[key] = mat
+	return mat
+
+
+static func _archetype_shader() -> Shader:
+	if _archetype_shader_base == null:
+		_archetype_shader_base = Shader.new()
+		_archetype_shader_base.code = _ARCHETYPE_SHADER_CODE
+	return _archetype_shader_base
+
+
+static func shared_archetype_material(key: String, opts := {}) -> ShaderMaterial:
+	var single_pass := bool(opts.get("single_pass_outline", single_pass_outline_enabled))
+	var full_key := "%s|sp=%s" % [key, str(single_pass)]
+	if _archetype_mats.has(full_key) and is_instance_valid(_archetype_mats[full_key]):
+		return _archetype_mats[full_key] as ShaderMaterial
+	var mat := ShaderMaterial.new()
+	mat.shader = _archetype_shader()
+	mat.resource_name = "arch_" + key
+	mat.set_shader_parameter("base_albedo", opts.get("albedo", Color.WHITE))
+	mat.set_shader_parameter("use_vertex_color", bool(opts.get("use_vertex_color", false)))
+	mat.set_shader_parameter("use_painted_tex", bool(opts.get("use_painted_tex", true)))
+	mat.set_shader_parameter("painted_tex", Palette.painted_texture())
+	mat.set_shader_parameter("tex_scale", float(opts.get("tex_scale", 0.5)))
+	mat.set_shader_parameter("mat_roughness", float(opts.get("roughness", 0.8)))
+	mat.set_shader_parameter("mat_metallic", float(opts.get("metallic", 0.0)))
+	mat.set_shader_parameter("mat_specular", float(opts.get("specular", 0.5)))
+	mat.set_shader_parameter("single_pass_outline", single_pass)
+	mat.set_shader_parameter("ink_fade_from", float(opts.get("ink_fade_from", 48.0)))
+	mat.set_shader_parameter("ink_fade_to", float(opts.get("ink_fade_to", 70.0)))
+	if single_pass or bool(opts.get("no_ink", false)):
+		mat.set_meta("no_ink", true)
+	_archetype_mats[full_key] = mat
+	return mat
+
+
 static func local_transform(node: Node, root_node: Node) -> Transform3D:
 	var xf := Transform3D.IDENTITY
 	var walk: Node = node
@@ -70,7 +193,7 @@ static func _paint_mesh(source_mesh: Mesh, tag: String, default_flash := -1, fin
 	var mesh: Mesh = source_mesh.duplicate()
 	var flash := default_flash
 	var flashes: Array = []
-	var painted := shared_painted if shared_painted != null else (painted_material() if not finish.is_valid() else null)
+	var painted := shared_painted if shared_painted != null else (shared_painted_material() if not finish.is_valid() else null)
 	for i in mesh.get_surface_count():
 		var surface_material := mesh.surface_get_material(i)
 		if surface_material == null:
@@ -80,6 +203,8 @@ static func _paint_mesh(source_mesh: Mesh, tag: String, default_flash := -1, fin
 			flash = i
 			flashes.append(i)
 		var mat: Material = finish.call(slot) if finish.is_valid() else painted
+		if single_pass_outline_enabled and mat != null and not mat.has_meta("no_ink"):
+			mat.set_meta("no_ink", true)
 		mesh.surface_set_material(i, mat)
 	return {"mesh": mesh, "flash": flash, "flashes": flashes}
 
@@ -98,7 +223,7 @@ static func parts(path: String, tag: String, opts := {}) -> Array:
 		return []
 	var out: Array = []
 	var scene := packed.instantiate()
-	var shared_painted := painted_material() if not finish.is_valid() else null
+	var shared_painted := shared_painted_material() if not finish.is_valid() else null
 	for node in scene.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		var painted := _paint_mesh(mi.mesh, tag, default_flash, finish, shared_painted)
@@ -121,7 +246,7 @@ static func named_parts(path: String, tag: String, spec: Dictionary) -> Dictiona
 	if packed == null:
 		return {}
 	var scene := packed.instantiate()
-	var painted := painted_material()
+	var painted := shared_painted_material()
 	var body_name := String(spec.get("body", ""))
 	var default_flash := int(spec.get("default_flash", 0))
 	var out := {}
@@ -158,8 +283,10 @@ static func slot_meshes(path: String, tag: String, spec: Dictionary) -> Dictiona
 	if packed == null:
 		return {}
 	var scene := packed.instantiate()
-	var charcoal := dress_painted(Palette.solid(Palette.CHARCOAL))
-	var painted := painted_material()
+	if _shared_charcoal == null:
+		_shared_charcoal = dress_painted(Palette.solid(Palette.CHARCOAL))
+	var charcoal := _shared_charcoal
+	var painted := shared_painted_material()
 	var accent: Material = spec["accent"]
 	var flash := 0
 	var meshes := {}
@@ -211,7 +338,7 @@ static func rigged_parts(path: String, tag: String, opts := {}) -> Dictionary:
 			_warn_once("req:" + tag, String(opts.get("missing_mesh_warn", "%s: %s missing" % [tag, req_mesh])))
 			return {}
 	var bake_parents := bool(opts.get("bake_parents", false))
-	var shared_painted := painted_material()
+	var shared_painted := shared_painted_material()
 	var meshes := []
 	for node in scene.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
@@ -244,7 +371,7 @@ static func parts_with_sockets(path: String, tag: String, socket_names: Array, o
 		return {}
 	var scene := packed.instantiate()
 	var finish: Callable = opts.get("finish", Callable())
-	var shared_painted := painted_material() if not finish.is_valid() else null
+	var shared_painted := shared_painted_material() if not finish.is_valid() else null
 	var meshes := []
 	var sockets := {}
 	for node in scene.find_children("*", "Node3D", true, false):

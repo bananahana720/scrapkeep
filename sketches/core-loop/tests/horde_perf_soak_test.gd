@@ -3,6 +3,10 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Director := preload("res://src/world/director.gd")
+const EnemyBase := preload("res://src/combat/enemy.gd")
+const Chaser := preload("res://src/combat/chaser.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const HordePool := preload("res://src/combat/horde_pool.gd")
 const T := preload("res://tests/support/t.gd")
 
 const PACK_ORDER := ["grounded", "strung", "netted", "rebound", "reeled", "wobble", "flung", "cupped"]
@@ -42,6 +46,8 @@ func _run() -> void:
 	var home: Vector3 = _game.ctx.terrain.beacon_point(1) + Vector3(0.0, 0.0, 22.0)
 	var ball: Vector3 = _game.ctx.terrain.drop_point(home.x, home.z, 2.4)
 	_game.player.reset_to(ball)
+	_clear_existing_enemies()
+	await process_frame
 
 	var s4_metrics := await _run_soak_case("s4_horde60", 15, ball)
 	_t.eq("s4_horde60 spawned 60 live mobs", int(s4_metrics["live_mobs"]), 60)
@@ -57,12 +63,27 @@ func _run() -> void:
 	_t.check("s5_horde100 ran across 60/90/120 Hz", int(s5_metrics["hz_count"]) == HZ_RATES.size())
 
 	_reset()
+	await process_frame
 	quit(_t.verdict())
+
+
+func _clear_existing_enemies() -> void:
+	for enemy in get_nodes_in_group("enemy"):
+		if is_instance_valid(enemy):
+			enemy.remove_from_group("enemy")
+			if _game.combat != null:
+				_game.combat.spatial_hash.remove(enemy)
+			enemy.queue_free()
+	if _game.combat != null:
+		_game.combat.horde_pool.clear()
+		_game.combat.spatial_hash.clear()
 
 
 func _run_soak_case(label: String, packs: int, ball: Vector3) -> Dictionary:
 	_spawn_horde(packs, ball)
-	await process_frame
+	_game.ctx.calm = false
+	for _w in 4:
+		await process_frame
 
 	var frame_samples: Array[float] = []
 	var physics_samples: Array[float] = []
@@ -76,6 +97,8 @@ func _run_soak_case(label: String, packs: int, ball: Vector3) -> Dictionary:
 		var t0 := _sim_time
 		for _f in FRAMES_PER_HZ:
 			await physics_frame
+			if _f % 3 == 0:
+				await process_frame
 			var f_ms := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
 			var p_ms := Performance.get_monitor(Performance.TIME_PHYSICS_PROCESS) * 1000.0
 			var draws := Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
@@ -158,5 +181,12 @@ func _reset() -> void:
 	Engine.physics_ticks_per_second = _saved_hz
 	_clear_mobs()
 	if _game != null and is_instance_valid(_game):
+		if _game.combat != null:
+			_game.combat.horde_pool.detach()
+			_game.combat.spatial_hash.clear()
 		_game.queue_free()
 		_game = null
+	EnemyBase.reset_for_tests()
+	Chaser.reset_for_tests()
+	EnemyModelKit.reset_for_tests()
+	HordePool.reset_for_tests()

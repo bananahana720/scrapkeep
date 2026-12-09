@@ -4,6 +4,7 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
 const SPEED := 4.8
 const SPEED_CEILING := 12.0
@@ -94,20 +95,82 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	half_height = 1.5
 	pressure = spec_ref.get("pressure", {})
 	run_speed = clampf(float(spec_ref.get("run_speed", SPEED)), SPEED, SPEED_CEILING)
-	_add_capsule(radius, half_height * 2.0, Palette.RUST).free()
-	_dress_painted(_material, 2.0)
+	state = State.CHASE
+	_clock = 0.0
+	_age = 0.0
+	_rest = 0.0
+	_vault_cd = 0.0
+	_landed = false
+	_vaulting = false
+	_vault_parried = false
+	_interrupted_left = 0.0
+	_cue_clock = 0.0
+	_cue_painted = false
+	_parts_off_rest = false
+	_base_color = Palette.RUST
+	if _mesh != null and is_instance_valid(_mesh):
+		_mesh.rotation = Vector3.ZERO
+		for part_name in _pose_parts:
+			var part: Dictionary = _pose_parts[part_name]
+			if is_instance_valid(part.node):
+				part.node.transform = part.rest
+		_apply_rest_look()
+		return
+	if _material == null:
+		_material = Palette.solid(Palette.RUST)
+	var col_shape := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = radius
+	capsule.height = half_height * 2.0
+	col_shape.shape = capsule
+	add_child(col_shape)
 	_mesh = Node3D.new()
 	_mesh.name = "ChaserBody"
 	_visual_parent().add_child(_mesh)
+	var arch_body := EnemyModelKit.shared_archetype_material("chaser_body", {
+		"albedo": Palette.RUST,
+		"tex_scale": 0.5,
+		"roughness": 0.8,
+		"metallic": 0.0,
+	})
 	for part in _parts():
 		var mi := MeshInstance3D.new()
 		mi.name = part.name
 		mi.mesh = part.mesh
 		mi.transform = part.xform
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		_mesh.add_child(mi)
 		_pose_parts[part.name] = {"node": mi, "rest": part.xform}
 		if part.body >= 0:
-			mi.set_surface_override_material(part.body, _material)
+			mi.set_surface_override_material(part.body, arch_body)
+			register_shader_instance(mi)
+
+
+func reset_for_pool() -> void:
+	super.reset_for_pool()
+	state = State.CHASE
+	_clock = 0.0
+	_age = 0.0
+	_rest = 0.0
+	_vault_cd = 0.0
+	_landed = false
+	_vaulting = false
+	_vault_parried = false
+	_interrupted_left = 0.0
+	_cue_clock = 0.0
+	_cue_painted = false
+	_parts_off_rest = false
+	lunges = 0
+	vaults = 0
+	air_parries = 0
+	landed_attack = ""
+	if _mesh != null and is_instance_valid(_mesh):
+		_mesh.rotation = Vector3.ZERO
+		for part_name in _pose_parts:
+			var part: Dictionary = _pose_parts[part_name]
+			if is_instance_valid(part.node):
+				part.node.transform = part.rest
+	_apply_rest_look()
 
 
 static var _warned_asset := false
@@ -140,9 +203,16 @@ static func _parts() -> Array:
 	if not _shared.is_empty():
 		return _shared
 	var scene := (load(ModelVariants.path("res://assets/models/world_one/enemy_chaser.glb")) as PackedScene).instantiate()
-	var charcoal := _dress_painted(Palette.solid(Palette.CHARCOAL, 0.0, false), 1.8)
+	var charcoal := EnemyModelKit.shared_archetype_material("chaser_charcoal", {
+		"albedo": Palette.CHARCOAL,
+		"tex_scale": 1.0 / 1.8,
+		"roughness": 0.8,
+		"metallic": 0.0,
+	})
 	var visor := _dress_painted(Palette.solid(Palette.BRASS, 0.28, false), 1.6)
 	Palette.brass_finish(visor)
+	if EnemyModelKit.single_pass_outline_enabled:
+		visor.set_meta("no_ink", true)
 	for node in scene.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		var mesh: Mesh = mi.mesh.duplicate()
@@ -175,51 +245,65 @@ func state_name() -> String:
 
 
 func _physics_process(delta: float) -> void:
-	_update_flash(delta)
+	if _dead:
+		return
+	var step_dt := should_step_lod(delta)
+	if step_dt <= 0.0:
+		return
+	_update_flash(step_dt)
 	if not _in_play() or target == null:
 		AttackBudget.withdraw(self)
-		_cue_step(delta)
-		_move(delta, Vector3.ZERO)
+		_cue_step(step_dt)
+		_move(step_dt, Vector3.ZERO)
 		return
-	_cue_advance(delta)
-	_clock += delta
-	_age += delta
-	_rest = maxf(0.0, _rest - delta)
-	_vault_cd = maxf(0.0, _vault_cd - delta)
+	_cue_advance(step_dt)
+	_clock += step_dt
+	_age += step_dt
+	_rest = maxf(0.0, _rest - step_dt)
+	_vault_cd = maxf(0.0, _vault_cd - step_dt)
 	var to_ball := _flat_to_ball()
+	if lod_tier == LodTier.FAR:
+		if state != State.CHASE:
+			_end_attack(State.CHASE)
+		var far_desired := Vector3.ZERO
+		var far_reach := radius + 1.4
+		if to_ball.length_squared() > far_reach * far_reach:
+			far_desired = to_ball.normalized() * _pace()
+		_move(step_dt, far_desired)
+		return
 	match state:
 		State.CHASE:
 			var lead := PackPressure.lead_now(pressure, target)
 			if pressure.get("flanker", false):
-				_flank(delta, to_ball)
+				_flank(step_dt, to_ball)
 			elif lead > 0.0:
-				_lead_chase(delta, to_ball, lead)
+				_lead_chase(step_dt, to_ball, lead)
 			else:
 				var desired := Vector3.ZERO
 				var reach := radius + 1.4
 				var ball_sq := to_ball.length_squared()
 				if ball_sq > reach * reach:
 					desired = to_ball.normalized() * _pace()
-				_move(delta, desired)
+				_move(step_dt, desired)
 				if _rest <= 0.0 and _wants_vault(to_ball):
 					if AttackBudget.ask(self):
 						_begin_vault()
-				elif _rest <= 0.0 and ball_sq < LUNGE_RANGE * LUNGE_RANGE and is_on_floor() and _knocked_speed() < 1.0:
+				elif _rest <= 0.0 and ball_sq < LUNGE_RANGE * LUNGE_RANGE and (lod_tier != LodTier.NEAR or is_on_floor()) and _knocked_speed() < 1.0:
 					if AttackBudget.ask(self):
 						_begin_windup(to_ball)
 				else:
 					AttackBudget.withdraw(self)
 		State.CALL:
-			_move(delta, _toward(_flat(_flank_point() - global_position)))
+			_move(step_dt, _toward(_flat(_flank_point() - global_position)))
 			if _knocked_speed() >= INTERRUPT:
 				_end_attack(State.RECOVER)
 			elif _clock >= PackPressure.PRESSURE_CUE_S:
-				if is_on_floor() and _knocked_speed() < 1.0:
+				if (lod_tier != LodTier.NEAR or is_on_floor()) and _knocked_speed() < 1.0:
 					_begin_windup(_led_aim(1.0))
 				else:
 					_end_attack(State.RECOVER)
 		State.WINDUP:
-			_move(delta, Vector3.ZERO)
+			_move(step_dt, Vector3.ZERO)
 			var tele := telegraph()
 			var dur := VAULT_WINDUP if _vaulting else WINDUP
 			if tele != null:
@@ -242,20 +326,21 @@ func _physics_process(delta: float) -> void:
 				_paint_cue()
 				return
 			if _vaulting:
-				_step_vault(delta, tele)
+				_step_vault(step_dt, tele)
 			else:
-				_move(delta, tele.dir * LUNGE_LENGTH / LUNGE_TIME)
+				_move(step_dt, tele.dir * LUNGE_LENGTH / LUNGE_TIME)
 				var along: float = (global_position - tele.center).dot(tele.dir)
 				tele.run_body(along, hit_reach())
 				_check_hit(tele)
 				if _clock >= LUNGE_TIME or along >= tele.length:
 					_end_attack(State.RECOVER)
 		State.RECOVER:
-			_move(delta, Vector3.ZERO)
+			_move(step_dt, Vector3.ZERO)
 			if _clock >= RECOVER:
 				state = State.CHASE
 				_clock = 0.0
-	_pose()
+	if lod_tier == LodTier.NEAR:
+		_pose()
 	_paint_cue()
 
 
@@ -617,12 +702,16 @@ func _paint_cue() -> void:
 				_apply_rest_look()
 		return
 	_cue_painted = true
-	_material.emission_enabled = true
-	_material.emission = EventKinds.state_color(row)
+	var emit_c := EventKinds.state_color(row)
 	var swing := 1.0
 	if String(EventKinds.state_row(row).get("motion", "none")) == "pulse":
 		swing += PULSE_DEPTH * sin(TAU * PULSE_HZ * _cue_clock)
-	_material.emission_energy_multiplier = PLATE_GLOW_LIVE * swing
+	var energy := PLATE_GLOW_LIVE * swing
+	_push_instance_shader(Color(1.0, 1.0, 0.85), 0.0, emit_c, energy)
+	if _material != null:
+		_material.emission_enabled = true
+		_material.emission = emit_c
+		_material.emission_energy_multiplier = energy
 
 
 func _apply_rest_look() -> void:

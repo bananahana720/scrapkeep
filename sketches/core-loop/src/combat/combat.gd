@@ -64,6 +64,16 @@ const BallRules := preload("res://src/movement/ball_rules.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const HeroFx := preload("res://src/presentation/hero_fx.gd")
+const SpatialHash := preload("res://src/combat/spatial_hash.gd")
+const HordePool := preload("res://src/combat/horde_pool.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+
+const HORDE_NEAR_CAP := 12
+const HORDE_MID_CAP := 16
+const LOD_PRESETS := {
+	"A": {"near_promote": 45.0, "near_demote": 55.0, "far_promote": 105.0, "far_demote": 120.0},
+	"B": {"near_promote": 32.0, "near_demote": 40.0, "far_promote": 75.0, "far_demote": 90.0},
+}
 
 const MUZZLE := 1.25
 const AIM_SLACK := 14.0
@@ -393,6 +403,12 @@ var _pressure_chasers := 0
 var churn
 var boils
 var _strike_stages := {}
+var spatial_hash := SpatialHash.new()
+var horde_pool := HordePool.new()
+var lod_preset := "B"
+var horde_lod_enabled := true
+var horde_lod_threshold := HORDE_NEAR_CAP
+var _lod_far_proxies := {}
 
 
 func _init() -> void:
@@ -412,6 +428,7 @@ func setup(ctx_ref) -> void:
 	ctx = ctx_ref
 	name = "Combat"
 	ctx.spawner = self
+	horde_pool.setup(ctx.root)
 	ground = Ground.new(ctx)
 	fleet = Fleet.new()
 	add_child(fleet)
@@ -623,6 +640,8 @@ func setup(ctx_ref) -> void:
 		_clear_combat_buffs()
 		weapon_driver.reset()
 		_reset_ledger()
+		_lod_last_count = -1
+		_lod_ranked_cache.clear()
 		_rebuild_patterns())
 	ctx.events.beacon_unsealed.connect(func(stage: int):
 		_ledger["warden_slam_hits"][str(stage)] = _warden_slam_hits
@@ -648,32 +667,54 @@ func setup(ctx_ref) -> void:
 			ctx.player.indicator.clear("weapon")
 			ctx.player.indicator.clear("landing"))
 	_rebuild_patterns()
+	var env_preset := OS.get_environment("HORDE_LOD_PRESET")
+	if LOD_PRESETS.has(env_preset):
+		lod_preset = env_preset
+	var env_outline := OS.get_environment("HORDE_OUTLINE_MODE")
+	if env_outline == "next_pass":
+		EnemyModelKit.single_pass_outline_enabled = false
+	elif env_outline == "single":
+		EnemyModelKit.single_pass_outline_enabled = true
 	_declare_codex()
+
+
+func _exit_tree() -> void:
+	spatial_hash.clear()
+	horde_pool.clear()
 
 
 func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF, health_scale: float = 1.0) -> Node3D:
 	var enemy: Node3D
-	match kind:
-		"lobber":
-			enemy = Lobber.new()
-		"miniboss":
-			enemy = Miniboss.new()
-		"warden":
-			enemy = Warden.new()
-		"vault":
-			enemy = Vault.new()
-		"chaser":
-			enemy = Chaser.new()
-		_ when Rogue.ROWS.has(kind):
-			enemy = Rogue.new()
-		_ when fleet.makes(kind):
-			enemy = fleet.make(kind)
-		_:
-			push_warning("spawn_enemy: unknown kind '%s', spawning a chaser" % kind)
-			kind = "chaser"
-			enemy = Chaser.new()
+	var reused_from_pool := false
+	var pooled := horde_pool.acquire_enemy(kind)
+	if pooled != null:
+		enemy = pooled
+		reused_from_pool = true
+	else:
+		match kind:
+			"lobber":
+				enemy = Lobber.new()
+			"miniboss":
+				enemy = Miniboss.new()
+			"warden":
+				enemy = Warden.new()
+			"vault":
+				enemy = Vault.new()
+			"chaser":
+				enemy = Chaser.new()
+			_ when Rogue.ROWS.has(kind):
+				enemy = Rogue.new()
+			_ when fleet.makes(kind):
+				enemy = fleet.make(kind)
+			_:
+				push_warning("spawn_enemy: unknown kind '%s', spawning a chaser" % kind)
+				kind = "chaser"
+				enemy = Chaser.new()
+		if horde_pool.is_poolable_kind(kind) and "pooled_archetype" in enemy:
+			enemy.set("pooled_archetype", true)
 	enemy.position = ctx.root.global_transform.affine_inverse() * at
-	ctx.root.add_child(enemy)
+	if enemy.get_parent() == null:
+		ctx.root.add_child(enemy)
 	if ctx.flow != null and ctx.flow.in_arena:
 		_boss_add_ids[enemy.get_instance_id()] = true
 	var target = Sight.new(ctx.player, self, enemy, kind) if Sight.REACH.has(kind) or fleet.makes(kind) else ctx.player
@@ -724,6 +765,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 			if source != "hazard" and ctx.flow != null and ctx.flow.in_stage():
 				consumables.try_drop_for_counter_kill(kind, where)
 		var id := enemy.get_instance_id()
+		spatial_hash.remove(enemy)
 		consumables.erase_frozen(id)
 		_primed.erase(id)
 		_prow_until.erase(id)
@@ -740,7 +782,9 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 			ally_husks.record_wreck(enemy))
 	if enemy.has_signal("fired"):
 		enemy.fired.connect(_on_lobber_fired.bind(enemy))
-	SpecialCues.attach(enemy)
+	if not reused_from_pool:
+		SpecialCues.attach(enemy)
+	spatial_hash.insert(enemy)
 	ctx.events.enemy_spawned.emit(enemy, kind)
 	fleet.on_spawned(enemy, kind)
 	return enemy
@@ -998,7 +1042,8 @@ func _assist_targets(shape: String, at: Vector3, ball: Vector3, dir: Vector3, ra
 	var found := []
 	var nearest: Node3D = null
 	var best := INF
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var candidates := spatial_hash.query_radius(at, radius * 2.5, 2.5) if (shape != "lane" and spatial_hash.size() > 0) else _enemies_pool()
+	for enemy in candidates:
 		if DamageDoor.dead(enemy) or _fights_posture(enemy):
 			continue
 		var flat: Vector3 = enemy.global_position - at
@@ -1078,7 +1123,8 @@ func _strike_mult(enemy: Node3D, kind: String, cls: String) -> float:
 
 func _primer_mesh(at: Vector3, struck_id: int, dealt: float) -> void:
 	var found := []
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var candidates := spatial_hash.query_radius(at, Companion.PRIMER_MESH_RANGE, 0.5) if spatial_hash.size() > 0 else _enemies_pool()
+	for enemy in candidates:
 		if enemy.get_instance_id() == struck_id or enemy.is_dead() or _fights_posture(enemy):
 			continue
 		var distance: float = enemy.global_position.distance_to(at)
@@ -1556,7 +1602,13 @@ func _physics_process(delta: float) -> void:
 	_tick_upgrades(delta)
 	_step_micro_mutations(delta)
 	_step_escape_lane()
-	var enemies_pre := get_tree().get_nodes_in_group("enemy")
+	var tick := Engine.get_physics_frames()
+	var enemies_raw := get_tree().get_nodes_in_group("enemy")
+	if tick % 2 == 0 or spatial_hash.size() != enemies_raw.size():
+		spatial_hash.rebuild(enemies_raw, tick)
+	var enemies_pre := spatial_hash.all()
+	_step_horde_lod(delta, enemies_pre)
+	horde_pool.step_scatter(delta)
 	_step_consumables(delta, enemies_pre)
 	var intent = ctx.player.intent
 	var weapon := active_weapon()
@@ -1590,12 +1642,13 @@ func _physics_process(delta: float) -> void:
 	_step_line(intent, delta)
 	_step_active_buffer(intent, delta)
 	_step_cannon(delta)
-	var enemies := get_tree().get_nodes_in_group("enemy")
-	_step_verb_items(enemies)
-	_step_cross_synergies(delta, enemies)
-	_step_grapple_mutations(delta, enemies)
-	_step_kinetic_pylon(delta, enemies)
-	_step_kest_fuse_trace(delta, enemies)
+	var enemies := spatial_hash.all()
+	var local_enemies := spatial_hash.query_radius(ctx.player.ball_position(), 42.0) if enemies.size() > 24 else enemies
+	_step_verb_items()
+	_step_cross_synergies(delta, local_enemies)
+	_step_grapple_mutations(delta, local_enemies)
+	_step_kinetic_pylon(delta, local_enemies)
+	_step_kest_fuse_trace(delta, local_enemies)
 	if relic_swaps != null: relic_swaps.step(delta, enemies)
 	var shells := get_tree().get_nodes_in_group("enemy_shot")
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
@@ -1604,25 +1657,135 @@ func _physics_process(delta: float) -> void:
 		_detonate(charge)
 	_step_devices(delta)
 	if ally_husks != null:
-		ally_husks.step(delta, enemies)
+		ally_husks.step(delta, local_enemies)
 	if orbitals != null:
-		orbitals.step(delta, enemies)
+		orbitals.step(delta, local_enemies)
 	_step_deferred_procs()
-	wear_trail.step(delta, enemies)
+	wear_trail.step(delta, local_enemies)
 	PackPressure.observe(ctx.player.planar_velocity(), ctx.player.tuning.f("cruise"))
 	churn.step(delta)
-	boils.step(delta, enemies)
-	_pin_step(enemies)
-	_hulk_step(enemies, delta)
+	boils.step(delta, local_enemies)
+	_pin_step(local_enemies)
+	_hulk_step(local_enemies, delta)
 	_bat_by_ball(shells)
 	_decay_shred(delta)
-	_tint(enemies)
+	if tick % 3 == 0:
+		_tint(local_enemies)
+
+
+func _enemies_pool() -> Array:
+	if spatial_hash.size() > 0:
+		return spatial_hash.all()
+	return get_tree().get_nodes_in_group("enemy")
+
+
+var _lod_last_count := -1
+var _lod_ranked_cache: Array = []
+
+
+func _step_horde_lod(delta: float, enemies: Array) -> void:
+	if enemies.is_empty():
+		_lod_last_count = 0
+		_lod_ranked_cache.clear()
+		horde_pool.update_far_proxies({})
+		return
+	var tick := Engine.get_physics_frames()
+	for e in enemies:
+		if e is EnemyBase:
+			var eb := e as EnemyBase
+			if eb.lod_tier != EnemyBase.LodTier.NEAR:
+				eb.step_lod_tick(delta, tick)
+	var count_changed := enemies.size() != _lod_last_count
+	if not count_changed and tick % 3 != 0 and enemies.size() > 8:
+		return
+	_lod_last_count = enemies.size()
+	var preset: Dictionary = LOD_PRESETS.get(lod_preset, LOD_PRESETS["B"])
+	var near_p2 := float(preset["near_promote"]) * float(preset["near_promote"])
+	var near_d2 := float(preset["near_demote"]) * float(preset["near_demote"])
+	var far_p2 := float(preset["far_promote"]) * float(preset["far_promote"])
+	var far_d2 := float(preset["far_demote"]) * float(preset["far_demote"])
+	var ball: Vector3 = ctx.player.ball_position()
+	if not horde_lod_enabled or enemies.size() <= 8:
+		for e in enemies:
+			if e is EnemyBase:
+				var eb := e as EnemyBase
+				eb.set_lod_tier(EnemyBase.LodTier.NEAR)
+				eb.set_lod_separation(Vector3.ZERO)
+				eb.set_proxy_rendered(false)
+		horde_pool.update_far_proxies({})
+		return
+	for k in _lod_far_proxies:
+		(_lod_far_proxies[k] as Array).clear()
+	if count_changed or tick % 6 == 0 or _lod_ranked_cache.is_empty():
+		_lod_ranked_cache.clear()
+		var ranked := []
+		for e in enemies:
+			if not (e is EnemyBase):
+				continue
+			var eb := e as EnemyBase
+			if eb.is_dead():
+				continue
+			var d2 := eb.global_position.distance_squared_to(ball)
+			var sticky_bias := 0.85 if eb.lod_tier == EnemyBase.LodTier.NEAR else 1.0
+			ranked.append([d2 * sticky_bias, d2, eb])
+		ranked.sort_custom(func(a, b): return a[0] < b[0])
+		var near_used := 0
+		var mid_used := 0
+		for entry in ranked:
+			var d2: float = entry[1]
+			var eb: EnemyBase = entry[2]
+			var prev := eb.lod_tier
+			var priority := eb.is_shadow_caster_kind()
+			var next_tier := EnemyBase.LodTier.MID
+			if priority:
+				next_tier = EnemyBase.LodTier.NEAR
+				near_used += 1
+			elif near_used < HORDE_NEAR_CAP and (d2 <= near_p2 or (prev == EnemyBase.LodTier.NEAR and d2 <= near_d2)):
+				next_tier = EnemyBase.LodTier.NEAR
+				near_used += 1
+			else:
+				var far_by_dist := d2 >= far_d2 or (prev == EnemyBase.LodTier.FAR and d2 >= far_p2)
+				var far_by_cap := mid_used >= HORDE_MID_CAP
+				if far_by_dist or far_by_cap:
+					next_tier = EnemyBase.LodTier.FAR
+				else:
+					next_tier = EnemyBase.LodTier.MID
+					mid_used += 1
+			eb.set_lod_tier(next_tier)
+			_lod_ranked_cache.append(eb)
+	for eb_var in _lod_ranked_cache:
+		if not is_instance_valid(eb_var):
+			continue
+		var eb := eb_var as EnemyBase
+		if eb.is_dead():
+			continue
+		if eb.lod_tier == EnemyBase.LodTier.MID:
+			if (tick + absi(eb.get_instance_id())) % 6 == 0:
+				var push := Vector3.ZERO
+				var pos := eb.global_position
+				for nb in spatial_hash.query_radius(pos, 2.2, 0.2, eb):
+					var away := pos - (nb as Node3D).global_position
+					away.y = 0.0
+					var len_sq := away.length_squared()
+					if len_sq > 0.0001 and len_sq < 4.0:
+						var dist := sqrt(len_sq)
+						push += (away / dist) * (2.0 - dist) * 2.5
+				eb.set_lod_separation(push)
+			eb.set_proxy_rendered(not (eb.is_shadow_caster_kind() or eb.is_telegraphing() or eb.flash_amount() > 0.0))
+		else:
+			eb.set_lod_separation(Vector3.ZERO)
+		if eb.is_proxy_rendered():
+			var arr: Array = _lod_far_proxies.get(eb.kind, [])
+			if arr.is_empty():
+				_lod_far_proxies[eb.kind] = arr
+			arr.append(eb.far_proxy_transform())
+	horde_pool.update_far_proxies(_lod_far_proxies)
 
 
 func _tint(enemies = null) -> void:
 	var punch := punch_now()
 	var ram := ram_punch_now()
-	var pool: Array = enemies if enemies is Array else get_tree().get_nodes_in_group("enemy")
+	var pool: Array = enemies if enemies is Array else _enemies_pool()
 	for enemy in pool:
 		if not is_instance_valid(enemy) or not enemy.has_method("set_tint") or enemy.is_dead() or enemy.plating <= 0.0:
 			continue
@@ -1959,7 +2122,7 @@ func _lay_strip(item: String, from: Vector3, to: Vector3, width: float, damage: 
 
 func _strike_strip(strip: Dictionary, enemies = null) -> void:
 	var shape: Dictionary = strip["shape"]
-	var pool: Array = enemies if enemies is Array else get_tree().get_nodes_in_group("enemy")
+	var pool: Array = enemies if enemies is Array else (spatial_hash.query_segment(shape["from"], shape["to"], float(shape["width"]) * 0.5) if spatial_hash.size() > 0 else _enemies_pool())
 	for enemy in pool:
 		if not is_instance_valid(enemy):
 			continue
@@ -2093,7 +2256,7 @@ func _toll(bell: Dictionary, enemies = null) -> void:
 	var shape: Dictionary = bell["shape"]
 	var color: Color = shape["color"]
 	var hits := 0
-	var pool: Array = enemies if enemies is Array else get_tree().get_nodes_in_group("enemy")
+	var pool: Array = enemies if enemies is Array else _enemies_pool()
 	if bell["mode"] == "gather":
 		_gather_pull(shape["centre"], float(shape["radius"]), pool)
 		effects.ring(shape["centre"], float(shape["radius"]), color)
@@ -2270,7 +2433,8 @@ func _aftershock(shock: Dictionary) -> void:
 	var at: Vector3 = shock["at"]
 	var radius: float = shock["radius"]
 	effects.shockwave(at, radius, ctx.player.class_color())
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var candidates := spatial_hash.query_radius(at, radius, 2.5) if spatial_hash.size() > 0 else _enemies_pool()
+	for enemy in candidates:
 		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 			continue
 		var reach: float = enemy.global_position.distance_to(at)
@@ -2754,6 +2918,8 @@ func _chain(first: Node3D, from: Vector3, bolt: Dictionary, knock_scale := 0.5) 
 
 
 func _nearest(at: Vector3, reach: float, exclude: Array) -> Node3D:
+	if spatial_hash.size() > 0:
+		return spatial_hash.query_nearest(at, reach, exclude)
 	var best: Node3D = null
 	var best_distance := reach
 	for enemy in get_tree().get_nodes_in_group("enemy"):
@@ -2767,6 +2933,8 @@ func _nearest(at: Vector3, reach: float, exclude: Array) -> Node3D:
 
 
 func _nearest_list(at: Vector3, reach: float, limit: int) -> Array:
+	if spatial_hash.size() > 0:
+		return spatial_hash.query_nearest_list(at, reach, limit)
 	var found := []
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		if enemy.is_dead():
@@ -3126,7 +3294,8 @@ func _fire_clamp(f: float, shape: Dictionary) -> void:
 	var seconds := AbilityState.Gauge.scaled(f, Weapons.CLAMP_SECONDS_MIN, Weapons.CLAMP_SECONDS_MAX)
 	var hit := 0
 	var pulled: Array = []
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var candidates := spatial_hash.query_radius(centre, radius, 2.5) if spatial_hash.size() > 0 else _enemies_pool()
+	for enemy in candidates:
 		if enemy.is_dead() or not in_ring(centre, radius, enemy):
 			continue
 		_clamped[enemy.get_instance_id()] = _clock + seconds
@@ -3194,7 +3363,7 @@ func _step_cannon(delta: float) -> void:
 		ctx.player.indicator.clear(AbilityState.LINE)
 	if _cannon.is_empty():
 		return
-	var enemies := get_tree().get_nodes_in_group("enemy")
+	var enemies := _enemies_pool()
 	var kept := []
 	for entry in _cannon:
 		var done := true
@@ -3476,7 +3645,8 @@ func _on_cannon_slammed(at: Vector3, strength: float, _flatness: float) -> void:
 	var landing := _floor_at(at + Vector3.UP)
 	var target := landing + _flat_aim() * 6.0
 	var best := Weapons.RUSH_REACH
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var candidates := spatial_hash.query_radius(landing, Weapons.RUSH_REACH, 0.5) if spatial_hash.size() > 0 else _enemies_pool()
+	for enemy in candidates:
 		if enemy.has_method("is_dead") and enemy.is_dead():
 			continue
 		var d := Vector2(enemy.global_position.x - landing.x, enemy.global_position.z - landing.z).length()
@@ -3903,7 +4073,8 @@ func _line_reel_body(target: Node3D, _fraction: float, mult: float) -> void:
 func _ult_volley(_beat: int, ball: Vector3, aim: Vector3, _heft_mult: float) -> int:
 	var picks: Array = []
 	var bias := deg_to_rad(Ultimate.VOLLEY_BIAS_DEG)
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var candidates := spatial_hash.query_radius(ball, Ultimate.VOLLEY_RADIUS, 0.5) if spatial_hash.size() > 0 else _enemies_pool()
+	for enemy in candidates:
 		if DamageDoor.dead(enemy):
 			continue
 		var gap: float = enemy.global_position.distance_to(ball)
@@ -3934,7 +4105,8 @@ func _ult_landing(at: Vector3, heft_mult: float, chain_mult: float) -> Array:
 	ctx.break_props(at, radius, "ultimate")
 	var hits := 0
 	var dealt := 0.0
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var candidates := spatial_hash.query_radius(at, radius, 0.5) if spatial_hash.size() > 0 else _enemies_pool()
+	for enemy in candidates:
 		if DamageDoor.dead(enemy):
 			continue
 		if enemy.global_position.distance_to(at) > radius:
@@ -4124,7 +4296,8 @@ func _fire_line(f: float, shape: Dictionary) -> void:
 	var hit := 0
 	var from: Vector3 = shape["from"]
 	var to: Vector3 = shape["to"]
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var candidates := spatial_hash.query_segment(from, to, float(shape["width"]) * 0.5) if spatial_hash.size() > 0 else _enemies_pool()
+	for enemy in candidates:
 		if enemy.is_dead() or not in_line(from, to, shape["width"], enemy.global_position, _hull(enemy)):
 			continue
 		if _knob("line_marks") > 0.0:
@@ -4191,7 +4364,8 @@ func _discharge(at: Vector3, speed: float, kind: String, drawn_centre = null, li
 
 func _nearest_in_ring(centre: Vector3, radius: float, limit: int) -> Array:
 	var found := []
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var candidates := spatial_hash.query_radius(centre, radius, 2.5) if spatial_hash.size() > 0 else _enemies_pool()
+	for enemy in candidates:
 		if not enemy.is_dead() and in_ring(centre, radius, enemy):
 			found.append([enemy.global_position.distance_to(centre), enemy])
 	found.sort_custom(func(a, b): return a[0] < b[0])
@@ -4206,7 +4380,8 @@ func _overdrive_blast(at: Vector3, scale := 1.0, shape := {}, radius_scale := 1.
 	var centre: Vector3 = shape.get("centre", at)
 	var pull: bool = _knob("blast_pull") and not _echoing
 	var hit := 0
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var candidates := spatial_hash.query_radius(centre, radius, 2.5) if spatial_hash.size() > 0 else _enemies_pool()
+	for enemy in candidates:
 		if enemy.is_dead() or not in_ring(centre, radius, enemy):
 			continue
 		var away: Vector3 = enemy.global_position - at
@@ -4401,7 +4576,8 @@ func _detonate(charge: Dictionary, snapped := false) -> void:
 	if bool(charge.get("relay_overclock", false)):
 		damage *= 1.55 if has_w52_evolution("command_grid") else 1.35
 	var charge_src: String = charge.get("_source", "weapon")
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var candidates := spatial_hash.query_radius(at, radius * (1.0 + AbilityState.FORGIVENESS), 2.5) if spatial_hash.size() > 0 else _enemies_pool()
+	for enemy in candidates:
 		if enemy.is_dead():
 			continue
 		if (enemy.global_position - at).length() - _hull(enemy) > radius * (1.0 + AbilityState.FORGIVENESS):
@@ -4488,7 +4664,8 @@ func _on_blink(from: Vector3, to: Vector3) -> void:
 	effects.ring(from, 2.5, ClassDef.KEST_COLOR)
 	_start_cloak()
 	if _knob("blink_cut"):
-		for enemy in get_tree().get_nodes_in_group("enemy"):
+		var candidates := spatial_hash.query_segment(from, to, Weapons.BLINK_CUT_WIDTH * 0.5) if spatial_hash.size() > 0 else _enemies_pool()
+		for enemy in candidates:
 			if not enemy.is_dead() and in_line(from, to, Weapons.BLINK_CUT_WIDTH, enemy.global_position, _hull(enemy)):
 				_hit(enemy, "sticky", _patterns[Weapons.STICKY_CHARGE].damage * _damage_mod(Weapons.STICKY_CHARGE), to - from, EventKinds.IMPACT["proc"]["knock"], "", "item_proc", "proc")
 	if _knob("smoke_cloud") > 0.0:
@@ -4760,7 +4937,8 @@ func _pin_step(enemies: Array) -> void:
 		heading = heading.normalized() if heading.length_squared() > 0.01 else Vector3.ZERO
 		if heading == Vector3.ZERO:
 			continue
-		for victim in enemies:
+		var victims: Array = spatial_hash.query_radius(carrier.global_position, _hull(carrier) + Weapons.PIN_RADIUS, 2.5, carrier) if spatial_hash.size() > 0 else enemies
+		for victim in victims:
 			if victim == carrier or not _pinnable(victim) or victim.get("weight") == null:
 				continue
 			var to: Vector3 = victim.global_position - carrier.global_position
@@ -4810,7 +4988,8 @@ func _hulk_step(enemies: Array, delta: float) -> void:
 			continue
 		var heading := vel / speed
 		var at: Vector3 = hulk["at"]
-		for victim in enemies:
+		var victims: Array = spatial_hash.query_radius(at, float(hulk["radius"]) + Weapons.PIN_RADIUS, 2.5) if spatial_hash.size() > 0 else enemies
+		for victim in victims:
 			if not _pinnable(victim) or victim.get("weight") == null or (hulk["hit"] as Dictionary).has(victim.get_instance_id()):
 				continue
 			if victim.has_method("fight") and victim.fight() == "posture":
@@ -4910,7 +5089,8 @@ func _on_lobber_fired(origin: Vector3, landing: Vector3, flight: float, lobber: 
 
 func _on_shell_returned(shell: Node3D) -> void:
 	var ring: Node3D = shell.ring
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var candidates := spatial_hash.query_radius(ring.global_position, float(ring.get("radius")) + 2.0, 2.0) if (is_instance_valid(ring) and ring.get("radius") != null and spatial_hash.size() > 0) else _enemies_pool()
+	for enemy in candidates:
 		if enemy.is_dead() or not is_instance_valid(ring) or not ring.contains(enemy.global_position - Vector3.UP * enemy.half_height):
 			continue
 		var owned: bool = enemy == shell.lobber
@@ -5140,6 +5320,10 @@ func _clear_fight() -> void:
 			node.remove_from_group(group)
 			node.process_mode = Node.PROCESS_MODE_DISABLED
 			node.queue_free()
+	spatial_hash.clear()
+	horde_pool.clear()
+	if ctx != null and ctx.root != null:
+		horde_pool.setup(ctx.root)
 	bolts.clear()
 	_clear_devices()
 	effects.clear()
@@ -5482,7 +5666,8 @@ func _on_world_fact_w47(kind: String, at: Vector3) -> void:
 		var knock := float(row.get("knock", 10.0))
 		effects.shockwave(at, radius, row.get("color", Palette.AMBER))
 		var hits := 0
-		for enemy in get_tree().get_nodes_in_group("enemy"):
+		var candidates := spatial_hash.query_radius(at, radius, 0.5) if spatial_hash.size() > 0 else _enemies_pool()
+		for enemy in candidates:
 			if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 				continue
 			var reach: float = enemy.global_position.distance_to(at)
@@ -5560,7 +5745,8 @@ func _on_thermobaric_slammed(at: Vector3, strength: float, _flatness: float) -> 
 	var launch_r := float(row.get("launch_radius_m", 10.0))
 	var nearby: Array = []
 	var has_heated := false
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var candidates := spatial_hash.query_radius(at, launch_r, 0.5) if spatial_hash.size() > 0 else _enemies_pool()
+	for enemy in candidates:
 		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 			continue
 		if enemy.global_position.distance_to(at) > launch_r:
@@ -6272,7 +6458,8 @@ func _consume_grapple_mut_strike(hit: Dictionary) -> void:
 		effects.arc(ctx.player.ball_position() + Vector3.UP * 0.5, at + Vector3.UP * 0.5, Palette.AMBER)
 		effects.ring(at, 4.5, Palette.AMBER)
 		var arced_to: Node3D = null
-		for other in get_tree().get_nodes_in_group("enemy"):
+		var candidates := spatial_hash.query_radius(at, arc_r, 0.5, enemy) if spatial_hash.size() > 0 else _enemies_pool()
+		for other in candidates:
 			if other == enemy or not is_instance_valid(other) or (other.has_method("is_dead") and other.is_dead()):
 				continue
 			if _fights_posture(other):
@@ -6407,7 +6594,8 @@ func ally_husk_hit(_husk: Node3D, enemy: Node3D, damage: float, origin: Vector3,
 	if ShotBits.has(shot_bits, ShotBits.bit("split")):
 		var best: Node3D = null
 		var best_d := 6.0
-		for other in get_tree().get_nodes_in_group("enemy"):
+		var candidates := spatial_hash.query_radius(enemy.global_position, best_d, 0.5, enemy) if spatial_hash.size() > 0 else _enemies_pool()
+		for other in candidates:
 			if other == enemy or not is_instance_valid(other) or DamageDoor.dead(other):
 				continue
 			var d: float = other.global_position.distance_to(enemy.global_position)
@@ -6704,7 +6892,8 @@ func _pick_ricochet_target(origin: Vector3, exclude: Array) -> Dictionary:
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state if ctx != null and ctx.root != null and ctx.root.is_inside_tree() else null
 	var best := {}
 	var best_score := INF
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var candidates := spatial_hash.query_radius(origin, Weapons.RIVET_RICOCHET_REACH, 0.5) if spatial_hash.size() > 0 else _enemies_pool()
+	for enemy in candidates:
 		if not is_instance_valid(enemy) or DamageDoor.dead(enemy):
 			continue
 		if enemy.get_instance_id() in exclude:
@@ -6856,7 +7045,8 @@ func _detonate_cannon_piton() -> Dictionary:
 		broken = ctx.destructibles.on_piton_breach(anchor, radius, Weapons.CANNON_PITON_MAX_TIER, "cannon_piton_breach")
 	var dmg: float = Weapons.CANNON_PITON_BREACH_DAMAGE * mult * _damage_mod(Weapons.CANNON_LANE)
 	var hits := 0
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var candidates := spatial_hash.query_radius(anchor, radius, 2.5) if spatial_hash.size() > 0 else _enemies_pool()
+	for enemy in candidates:
 		if DamageDoor.dead(enemy) or not in_ring(anchor, radius, enemy):
 			continue
 		var push: Vector3 = enemy.global_position - anchor
@@ -7020,7 +7210,8 @@ func _on_dunk_cashed_in(primary: Node3D, at: Vector3, dunk_damage: float) -> voi
 	var r2 := radius * radius
 	var splash_dmg := dunk_damage * 0.60 * blast_mult
 	var hits := 0
-	for other in get_tree().get_nodes_in_group("enemy"):
+	var candidates := spatial_hash.query_radius(at, radius, 0.5, primary) if spatial_hash.size() > 0 else _enemies_pool()
+	for other in candidates:
 		if other == primary or DamageDoor.dead(other):
 			continue
 		if other.global_position.distance_squared_to(at) > r2:
@@ -7059,7 +7250,8 @@ func _on_contact_slag_vent(primary: Node3D, at: Vector3, kind: String, dealt: fl
 	var red_mult: float = float(redline.spend_bonus_mult()) if (redline != null and redline.has_method("spend_bonus_mult") and hot) else 1.25
 	var burst_dmg := maxf(24.0, dealt * 0.70) * red_mult * (1.30 if has_furnace else 1.0)
 	var hits := 0
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var candidates := spatial_hash.query_radius(at, radius, 0.5) if spatial_hash.size() > 0 else _enemies_pool()
+	for enemy in candidates:
 		if DamageDoor.dead(enemy):
 			continue
 		if enemy.global_position.distance_squared_to(at) > r2:
@@ -7095,7 +7287,8 @@ func _on_redline_detonated(at: Vector3, force: float) -> void:
 	var base_dmg := maxf(force, 24.0) * heft()
 	var shattered := 0
 	var seared := 0
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var candidates := spatial_hash.query_radius(at, radius, 0.5) if spatial_hash.size() > 0 else _enemies_pool()
+	for enemy in candidates:
 		if DamageDoor.dead(enemy):
 			continue
 		if enemy.global_position.distance_squared_to(at) > r2:
@@ -7201,7 +7394,7 @@ func trigger_pack_relay(origin: Vector3, trigger_kind := "relay", enemies: Array
 	var nodes := _collect_pack_relay_nodes()
 	if nodes.is_empty():
 		nodes.append(origin)
-	var pool: Array = enemies if not enemies.is_empty() else get_tree().get_nodes_in_group("enemy")
+	var pool: Array = enemies if not enemies.is_empty() else _enemies_pool()
 	var reach := COMMAND_GRID_RANGE if has_grid else PACK_RELAY_RANGE
 	var target := _pick_pack_relay_target(origin, reach, pool)
 	var hits := 0
@@ -7257,7 +7450,8 @@ func _on_environment_baited_kill(enemy_pos: Vector3, cause: String) -> void:
 	var dmg := BAITED_KILL_DAMAGE * heft() * (1.50 if (has_vent or has_relay) else 1.0)
 	var r2 := BAITED_KILL_RADIUS * BAITED_KILL_RADIUS
 	var hits := 0
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var candidates := spatial_hash.query_radius(enemy_pos, BAITED_KILL_RADIUS, 0.5) if spatial_hash.size() > 0 else _enemies_pool()
+	for enemy in candidates:
 		if DamageDoor.dead(enemy):
 			continue
 		if enemy.global_position.distance_squared_to(enemy_pos) > r2:
