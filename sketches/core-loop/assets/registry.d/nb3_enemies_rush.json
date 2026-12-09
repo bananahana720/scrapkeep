@@ -1,0 +1,63 @@
+{
+  "assets": [],
+  "note": "PR-11 (enemies-rush): in-place NB3 sculptural rebuilds of 7 World 1 Fleet rusher/striker/swarm enemies (enemy_swatter, enemy_ramp_flipper, enemy_splitter, enemy_splitter_piece, enemy_swarm_remnant, enemy_jolt_layer, enemy_winch_drone) plus UV2 edge_lift washout fix & sculptural polish on enemy_chaser (all 8/8 1.0000 manifold, 0 open edges, 0 non-manifold edges, 0.0% UV2 edge_lift washout, strict bolt-free Old Works ceramic + #9DFF3C rune inlay on enemy_swarm_remnant), plus dressing chaser.gd runtime StandardMaterial3D surfaces with Palette.painted_texture() so live Vulkan look_census_run reports chaser.gd == 0 flat untextured keys. All 8 GLB paths remain registered in their existing registry.d fragments.",
+  "rebuilt_in_place": [
+    {
+      "path": "res://assets/models/world_one/enemy_chaser.glb",
+      "tris": 3132,
+      "draws": 5,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01B enemy_chaser_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/enemy_swatter.glb",
+      "tris": 2820,
+      "draws": 3,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01B enemy_swatter_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/enemy_ramp_flipper.glb",
+      "tris": 3536,
+      "draws": 3,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01B enemy_ramp_flipper_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/enemy_splitter.glb",
+      "tris": 6068,
+      "draws": 2,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01B enemy_splitter_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/enemy_splitter_piece.glb",
+      "tris": 898,
+      "draws": 2,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01B enemy_splitter_piece_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/enemy_swarm_remnant.glb",
+      "tris": 442,
+      "draws": 3,
+      "manifold": 1.0,
+      "faction_law": "Old Works strict zero-bolt carved petrol-teal & bone stoneware with #9DFF3C rune inlay",
+      "reference": "NB3 PR-01B enemy_swarm_remnant_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/enemy_jolt_layer.glb",
+      "tris": 6540,
+      "draws": 3,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01B enemy_jolt_layer_ref.png"
+    },
+    {
+      "path": "res://assets/models/world_one/enemy_winch_drone.glb",
+      "tris": 4568,
+      "draws": 4,
+      "manifold": 1.0,
+      "reference": "NB3 PR-01B enemy_winch_drone_ref.png"
+    }
+  ]
+}

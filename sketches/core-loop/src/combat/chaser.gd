@@ -91,6 +91,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	pressure = spec_ref.get("pressure", {})
 	run_speed = clampf(float(spec_ref.get("run_speed", SPEED)), SPEED, SPEED_CEILING)
 	_add_capsule(radius, half_height * 2.0, Palette.RUST).free()
+	_dress_painted(_material, 2.0)
 	_mesh = Node3D.new()
 	_mesh.name = "ChaserBody"
 	_visual_parent().add_child(_mesh)
@@ -109,12 +110,30 @@ static var _warned_asset := false
 static var _shared: Array = []
 
 
+static func _dress_painted(mat: StandardMaterial3D, tile := 2.0) -> StandardMaterial3D:
+	Palette.smooth(mat)
+	mat.albedo_texture = Palette.painted_texture()
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE / maxf(tile, 0.25)
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	return mat
+
+
+static func reset_for_tests() -> void:
+	_shared.clear()
+	_warned_asset = false
+
+
+static func _reset() -> void:
+	reset_for_tests()
+
+
 static func _parts() -> Array:
 	if not _shared.is_empty():
 		return _shared
 	var scene := (load(ModelVariants.path("res://assets/models/world_one/enemy_chaser.glb")) as PackedScene).instantiate()
-	var charcoal := Palette.solid(Palette.CHARCOAL)
-	var visor := Palette.solid(ACCENT, 3.0)
+	var charcoal := _dress_painted(Palette.solid(Palette.CHARCOAL, 0.0, false), 1.8)
+	var visor := _dress_painted(Palette.solid(ACCENT, 3.0, false), 1.6)
 	for node in scene.find_children("*", "MeshInstance3D", true, false):
 		var mi := node as MeshInstance3D
 		var mesh: Mesh = mi.mesh.duplicate()
