@@ -1,27 +1,27 @@
 {
-  "bake_sha256": "0db3b14de95ae481cf9e1cea74819560cc714914d3d0cdfc3942ebb26fdaab73",
+  "bake_sha256": "50a93d1afd52950e24d484dbc8c7b40fc12acb5394d8b8715e70b1308f5102ed",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 1095356,
-  "edges": 315436,
+  "bytes": 1096295,
+  "edges": 315457,
   "first_failed": "",
   "flags": {
     "deck": 796,
-    "door_ok": 40394,
-    "line": 240,
+    "door_ok": 40389,
+    "line": 254,
     "open": 40960,
-    "sight_ok": 9996,
+    "sight_ok": 10043,
     "under": 0
   },
   "full_visit_m": 2193,
   "full_visit_ratio": "1.578",
-  "graph_sha256": "5269f804c37e5c745cf15a61e47ab137260f8571463ec520aa10c7845455de97",
+  "graph_sha256": "a858a25d0e347a23418149ce56d1158363e285fe7406c3328aa7cb2e3bf5c885",
   "line_errors": [],
-  "line_path_nodes": 58,
+  "line_path_nodes": 66,
   "longest_est_m": 2954,
   "map": "park_flume",
   "nodes": 41197,
-  "park_sha256": "3528c6da8c1633c647dfe29c9246369bfb5d2127d19313b3ede1a4ed750419bc",
+  "park_sha256": "5a04212af0f36e1ddb3c54c4bdaade8dc2d33bb1ebeb5ed4334924b6441c3b29",
   "pockets": [
     {
       "clear_ring": [],
@@ -591,7 +591,7 @@
         "viable": false
       },
       {
-        "cost": 439.4,
+        "cost": 438.6,
         "d_landmark": 1004.9,
         "name": "main_canal_kicker",
         "on_route": false,
@@ -751,6 +751,14 @@
         "viable": false
       },
       {
+        "cost": 153.1,
+        "d_landmark": 1249.9,
+        "name": "weir_head_watch",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
         "cost": 143.8,
         "d_landmark": 1242.5,
         "name": "mesa_entry_kicker",
@@ -807,11 +815,11 @@
         "viable": false
       }
     ],
-    "count": 172,
+    "count": 174,
     "crossings": {
-      "drop": 80,
+      "drop": 81,
       "ride": 85,
-      "walk": 247
+      "walk": 250
     },
     "hidden": [
       {

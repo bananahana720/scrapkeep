@@ -48,9 +48,10 @@ RIVET_H = 0.015
 UP = (0.0, 1.0, 0.0)
 
 si.HEX.update({
-    "iron": "3a3430", "iron_hi": "4d453e", "iron_dk": "262220", "plate_a": "5b524a", "plate_b": "665a4d", "plate_c": "534c47",
-    "seam": "1f1c1a", "hazard": "d9a441", "amber": "e8a23a", "amber_dk": "9a5a22", "crib": "8a7660", "crib_dk": "6a5a48",
-    "pail": "7d8f86", "rust": "7a4430", "thermos": "a9553a", "cap": "d8c9a4",
+    "iron": "36312e", "iron_hi": "524a42", "iron_dk": "221e1c", "plate_a": "5c5249", "plate_b": "695b4c", "plate_c": "4e4844",
+    "seam": "1b1816", "hazard": "d8963c", "amber": "e29c38", "amber_dk": "8e521e", "crib": "8a745c", "crib_dk": "635342",
+    "pail": "788c82", "rust": "7e432d", "thermos": "a4543a", "cap": "ebe0c2",
+    "concrete_pad": "9a9386", "concrete_pad_dk": "767066", "curb_cream": "eee3c4", "curb_ochre": "d48e36",
 })
 
 
@@ -124,6 +125,22 @@ def plate_face(s, k):
         if j > 0:
             s.poly([(-k["W"] / 2, ktop(z0, k), z0), (-k["W"] / 2, ktop(z0 + SEAM, k), z0 + SEAM),
                     (k["W"] / 2, ktop(z0 + SEAM, k), z0 + SEAM), (k["W"] / 2, ktop(z0, k), z0)], col("seam"), up=UP)
+    # Sculpted side curbing strips painted flush along both ride edges for clear speed-read at 35+ m/s
+    hw = k["W"] / 2
+    curb_w = min(0.55, 0.06 * k["W"])
+    for sign in (-1, 1):
+        xc0, xc1 = (sign * hw, sign * (hw - curb_w)) if sign < 0 else (sign * (hw - curb_w), sign * hw)
+        n_curb = max(4, int(round((L - LIP_BAND) / 1.8)))
+        for q in range(n_curb):
+            z0c = (L - LIP_BAND) * q / n_curb
+            z1c = (L - LIP_BAND) * (q + 1) / n_curb
+            cc = col("curb_ochre") if q % 2 == 0 else col("curb_cream")
+            nz_c = max(1, math.ceil((z1c - z0c) / 0.5))
+            for sub in range(nz_c):
+                za = z0c + (z1c - z0c) * sub / nz_c
+                zb = z0c + (z1c - z0c) * (sub + 1) / nz_c
+                s.poly([(xc0, ktop(za, k) + PAINT_PROUD * 0.85, za), (xc0, ktop(zb, k) + PAINT_PROUD * 0.85, zb),
+                        (xc1, ktop(zb, k) + PAINT_PROUD * 0.85, zb), (xc1, ktop(za, k) + PAINT_PROUD * 0.85, za)], cc, up=UP)
     z0, z1 = L - LIP_BAND, L
     hw = k["W"] / 2
     n = max(1, round(k["W"]))
@@ -171,9 +188,31 @@ def build_plate_base(k):
     zs = zs_of(k, 0.5)
     solid_sides(s, k, zs, lambda sign, z: dim(col("iron"), 0.9 + 0.2 * rnd(int(z * 10), sign, 3)), col("iron_dk"))
     hw = k["W"] / 2
-    cap = min(0.35, 0.12 * k["H"])
-    s.poly([(-hw, k["H"] - cap, k["L"] + 0.004), (hw, k["H"] - cap, k["L"] + 0.004), (hw, k["H"], k["L"] + 0.004), (-hw, k["H"], k["L"] + 0.004)],
+    cap = min(0.42, 0.14 * k["H"])
+    # Heavy chamfered copper lip collar + steel back-flange ribs (strictly outside x in (-hw,hw) or z > L so ride top is untouched)
+    s.poly([(-hw, k["H"] - cap, k["L"] + 0.006), (hw, k["H"] - cap, k["L"] + 0.006), (hw, k["H"], k["L"] + 0.006), (-hw, k["H"], k["L"] + 0.006)],
            col("copper"), inside=(0.0, k["H"] / 2, k["L"] / 2))
+    # Back vertical architectural steel buttress ribs along z = L..L+0.26
+    n_ribs = max(2, min(6, int(round(k["W"] / 6.0))))
+    for r in range(n_ribs):
+        rx = -hw + k["W"] * (r + 0.5) / n_ribs
+        rh = max(0.3, k["H"] - 0.08)
+        s.box((rx, 0.0, k["L"] + 0.12), (0.34, rh, 0.24), col("iron_hi"))
+        # Hammered copper gusset shoe at rib foot
+        s.box((rx, 0.0, k["L"] + 0.26), (0.56, min(0.55, rh * 0.35), 0.22), col("copper"))
+    # Cheek architectural side ribs & bolted anchor brackets outside +/-hw (strictly below parabola)
+    n_side = max(2, min(5, int(round(k["L"] / 5.5))))
+    for sign in (-1, 1):
+        for q in range(1, n_side + 1):
+            rz = k["L"] * q / (n_side + 0.35)
+            rh = max(0.0, ktop(rz, k) - 0.08)
+            if rh < 0.35:
+                continue
+            s.box((sign * (hw + 0.11), 0.0, rz), (0.22, rh, 0.32), col("iron_hi"))
+            s.box((sign * (hw + 0.24), 0.0, rz), (0.24, min(0.45, rh * 0.4), 0.52), col("concrete_pad_dk"))
+            # Copper top cheek gusset bracket
+            if rh > 0.8:
+                s.box((sign * (hw + 0.15), rh - 0.34, rz), (0.28, 0.26, 0.44), col("copper"))
     s.poly([(-hw, 0.0, 0.0), (hw, 0.0, 0.0), (hw, 0.0, k["L"]), (-hw, 0.0, k["L"])], col("iron_dk"), up=(0.0, -1.0, 0.0))
     return s
 
@@ -222,9 +261,14 @@ def build_plate_d1(k):
             top = ktop(z, k) * 0.85
             if top < 0.3:
                 continue
-            crib_stack(s, sign * (hw + 0.15 + max(0.6, 2.4 * max(0.24, 0.1 * top))), z, top, q + 20 * (sign + 1))
+            cx = sign * (hw + 0.15 + max(0.6, 2.4 * max(0.24, 0.1 * top)))
+            # Sculpted concrete footing pad under each cribbing stack
+            s.box((cx, 0.0, z), (1.75, 0.22, 1.75), col("concrete_pad"))
+            crib_stack(s, cx, z, top, q + 20 * (sign + 1))
     for sign in (-1, 1):
-        lamp(s, sign * (hw + 0.7), k["L"] - 0.25)
+        lx = sign * (hw + 0.72)
+        s.box((lx, 0.0, k["L"] - 0.25), (0.62, 0.24, 0.62), col("concrete_pad_dk"))
+        lamp(s, lx, k["L"] - 0.25)
     assert len(s.t) <= SHELL_BUDGET[0], (s.name, len(s.t))
     return s
 

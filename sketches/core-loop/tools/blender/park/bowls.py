@@ -276,7 +276,10 @@ FINES_RUST = lin(1.0, 0.74, 0.60)
 ROAD = lin(0.60, 0.56, 0.50)
 RUT = lin(0.40, 0.37, 0.34)
 CUT = lin(0.98, 0.76, 0.66)
-STEEL_DARK = lin(0.12, 0.13, 0.13)
+STEEL_DARK = lin(0.14, 0.15, 0.16)
+STEEL_MID = lin(0.28, 0.30, 0.31)
+PLINTH_CONC = lin(0.58, 0.56, 0.50)
+CURB_OCHRE = lin(0.84, 0.58, 0.24)
 COPPER = common.rgba("copper")
 
 
@@ -348,9 +351,23 @@ def build_pole(poles, col, skin, px, pz):
         for k in range(1, sides - 1):
             mesh.tri(ring1[0], ring1[k + 1], ring1[k], (0, 1, 0))
         if mesh is poles:
+            # Stepped concrete anchor pedestal + steel flange collar at pole base
+            box(mesh, px - 0.82, px + 0.82, base_y - 0.15, base_y + 0.42, pz - 0.82, pz + 0.82, PLINTH_CONC)
+            box(mesh, px - 0.56, px + 0.56, base_y + 0.42, base_y + 0.68, pz - 0.56, pz + 0.56, STEEL_MID)
+            # Mid-mast steel stiffening band + high-contrast ochre haul-road reflector collar
+            box(mesh, px - 0.34, px + 0.34, base_y + 3.4, base_y + 3.72, pz - 0.34, pz + 0.34, CURB_OCHRE)
+            box(mesh, px - 0.32, px + 0.32, base_y + 6.8, base_y + 7.05, pz - 0.32, pz + 0.32, STEEL_MID)
             arm_y = base_y + height - 0.5
-            for (x0, x1, y0, y1, z0, z1, color) in ((px, px + 6.0, arm_y, arm_y + 0.22, pz - 0.11, pz + 0.11, COPPER),
-                                                    (px + 5.7, px + 5.9, arm_y - 0.8, arm_y, pz - 0.06, pz + 0.06, COPPER)):
+            # Sculpted cantilevered copper cross-arm with steel clamp collar, angled knee brace, and twin insulator drops
+            for (x0, x1, y0, y1, z0, z1, color) in (
+                (px - 0.34, px + 0.48, arm_y - 0.14, arm_y + 0.36, pz - 0.24, pz + 0.24, STEEL_MID),
+                (px, px + 6.0, arm_y, arm_y + 0.24, pz - 0.12, pz + 0.12, COPPER),
+                (px + 0.25, px + 2.6, arm_y - 1.35, arm_y - 1.12, pz - 0.08, pz + 0.08, STEEL_MID),
+                (px + 2.45, px + 2.68, arm_y - 1.35, arm_y, pz - 0.10, pz + 0.10, STEEL_DARK),
+                (px + 3.4, px + 3.62, arm_y - 0.55, arm_y, pz - 0.07, pz + 0.07, COPPER),
+                (px + 5.68, px + 5.92, arm_y - 0.85, arm_y, pz - 0.07, pz + 0.07, COPPER),
+                (px - 0.28, px + 0.28, base_y + height, base_y + height + 0.24, pz - 0.28, pz + 0.28, COPPER),
+            ):
                 box(mesh, x0, x1, y0, y1, z0, z1, color)
 
 

@@ -62,10 +62,10 @@ RADIUS_15 = LENGTH_SLOT / math.radians(15.0)
 RADIUS_30 = LENGTH_SLOT / math.radians(30.0)
 
 HEX = {
-    "sand": "c6a274", "cream": "e0cfa8", "bone": "d2c5a5", "oxide": "9b513a", "rust": "86492f", "varnish": "3b2b24",
-    "sage": "7f8f66", "juniper": "4b6045", "copper": "b77843", "charcoal": "242a28", "silt": "cdb487",
-    "concrete": "aaa89d", "concrete_dark": "8c8a80", "concrete_pale": "c3c1b6", "joint": "4f4d47", "efflor": "dcd8c8",
-    "board": "b3b1a6",
+    "sand": "c6a072", "cream": "e4d4ae", "bone": "d6c8a6", "oxide": "9c4e36", "rust": "84442a", "varnish": "33251e",
+    "sage": "7a8b62", "juniper": "465b41", "copper": "b77843", "charcoal": "202624", "silt": "cbb182",
+    "concrete": "a6a396", "concrete_dark": "7f7d73", "concrete_pale": "c6c3b6", "joint": "3b3934", "efflor": "e0dbc9",
+    "board": "b2afa2", "curb_ochre": "d69238", "curb_cream": "eee3c4", "steel_rib": "404244",
 }
 
 
@@ -470,9 +470,15 @@ class Concrete(Recipe):
                 if tag == "floor" and x < 1.4:
                     base = shade(base, 0.93)
             if tag == "coping":
-                base = mixc(base, c("concrete_pale"), 0.55)
+                # Painted ochre & cream directional flow curbing band along the poured coping rim
+                stripe = int(s // 3.0) % 2
+                curb_tint = c("curb_ochre") if stripe == 0 else c("curb_cream")
+                base = mixc(base, curb_tint, 0.72)
                 if h01(int(s * 1.7), 21, int(st[0] > 0)) > 0.78:
-                    base = shade(base, 0.8)
+                    base = shade(base, 0.84)
+            if tag == "wall" and u > 8.6:
+                # High-contrast painted coping shoulder band readable at 35+ m/s
+                base = mixc(base, c("curb_cream"), 0.45 * smooth(8.6, 9.6, u))
             if tag == "apron":
                 base = mixc(c("sand"), c("silt"), 0.5 + 0.3 * vnoise(s * 0.2, 4))
             return shade(base, 0.78 + 0.22 * smooth(0.0, 9.0, u))
@@ -762,12 +768,18 @@ def shell_concrete(r, g, which):
         for side in (-1, 1):
             for p in range(10):
                 s0, s1 = 6.0 * p + 0.25, 6.0 * p + 5.75
-                hgt = 0.07 + 0.04 * h01(p, side, 1)
+                hgt = 0.09 + 0.04 * h01(p, side, 1)
                 smp = surface_sample(r, g, side * (crest_x + 0.34), (s0 + s1) / 2)
                 if smp is None:
                     continue
                 pos, _ = smp
-                m.box((pos.x, pos.y + hgt / 2 - 0.02, pos.z), (0.42, hgt, s1 - s0), 0.0, shade(c("concrete_pale"), 0.95 + 0.1 * h01(p, side, 2)))
+                # Sculpted beveled concrete coping cap + riveted steel anchor bracket at every 12 m joint
+                m.box((pos.x, pos.y + hgt / 2 - 0.02, pos.z), (0.50, hgt, s1 - s0), 0.0, c("curb_ochre") if p % 2 == 0 else shade(c("curb_cream"), 0.96))
+                if p in (2, 4, 6, 8):
+                    smp_j = surface_sample(r, g, side * (crest_x + 0.34), 6.0 * p + 0.02)
+                    if smp_j is not None:
+                        pj, _ = smp_j
+                        m.box((pj.x, pj.y + 0.06, pj.z), (0.64, 0.13, 0.44), 0.0, c("steel_rib"))
                 if h01(p, side, 3) > 0.55:
                     m.box((pos.x + side * 0.1, pos.y + hgt + 0.02, pos.z + (h01(p, side, 4) - 0.5) * 3.0), (0.3, 0.05, 0.5), 0.0, c("concrete_dark"))
         jn = len(rows)
@@ -926,7 +938,11 @@ def shell_dropin(r, g, which):
             if smp is None:
                 continue
             pos, _ = smp
-            m.box((pos.x, pos.y + 0.06, pos.z - 0.05), (2 * halfw / n - 0.12, 0.2, 1.3), 0.0, shade(c("concrete"), 0.94 + 0.1 * h01(k, 1)))
+            bw = 2 * halfw / n - 0.12
+            # Sculpted concrete drop-in coping block with alternating ochre/cream flow curbing + steel lip anchor
+            m.box((pos.x, pos.y + 0.06, pos.z - 0.05), (bw, 0.22, 1.38), 0.0, c("curb_ochre") if k % 2 == 0 else shade(c("curb_cream"), 0.94))
+            if k % 2 == 0:
+                m.box((pos.x, pos.y + 0.11, pos.z + 0.56), (bw + 0.04, 0.12, 0.18), 0.0, c("steel_rib"))
         for k in range(14):
             side = 1 if k % 2 else -1
             smp = surface_sample(r, g, side * (1.0 + 4.0 * h01(k, 2, 2)), r.zd + 1.0 + 5.0 * k * 0.5)
