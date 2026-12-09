@@ -53,6 +53,12 @@ const DISTRICT_MIN_DE := 8.0
 const LIVE_MIN_DE := 20.0
 const DISTRICT_KEYS := ["ambient", "fog_tint"]
 const DISTRICTS := {"dam": ["dam_intake", "dam_apron", "dam_pump"], "flume": ["flume_weir", "flume_trestle", "flume_headhouse"]}
+const W2_W3_DISTRICTS := {
+	"pit": {"stage": 3, "world": 2, "map": "park_pit", "time": "noon", "ids": ["pit_moab_rim", "pit_copper_benches", "pit_headframe_collar"]},
+	"sinkhole": {"stage": 4, "world": 2, "map": "park_sinkhole", "time": "afternoon", "ids": ["sinkhole_malpais_tube", "sinkhole_cenote_room", "sinkhole_caisson_gallery"]},
+	"islands": {"stage": 5, "world": 3, "map": "park_islands", "time": "golden", "ids": ["islands_mesas", "islands_fins", "islands_net"]},
+	"crown": {"stage": 6, "world": 3, "map": "park_crown", "time": "dusk", "ids": ["crown_bajada", "crown_hoodoos", "crown_spire"]},
+}
 # wayfinding_rows_test.gd's district rows for the two parks: abutting rects [x, z, w, h].
 const DAM_ROWS := [
 	{"id": "intake", "name": "Intake Catwalks", "rect": [-760, -780, 1520, 580], "grade": "dam_intake"},
@@ -64,23 +70,7 @@ const FLUME_ROWS := [
 	{"id": "trestle", "name": "Trestle Span", "rect": [-780, -280, 1300, 500], "grade": "flume_trestle"},
 	{"id": "headhouse", "name": "Headhouse Overlook", "rect": [-780, 220, 1300, 560], "grade": "flume_headhouse"},
 ]
-const EXPECTED_CHECKS := 83
-# sha256 of var_to_str(WorldLook.stage_look(stage, world, map)) at 1266fec1, the wave's base, for every world 2 and 3
-# stage bare, with its stage map and with the park of its time. Re-pin only with a ruling that unparks the world.
-const PARKED_PINS := {
-	"3 2 ": "b3ac9a2f626b1273f69a206fae4d538e3569fd4fb29e9a7e4f4a5bb50c63f9c1",
-	"3 2 dig": "b3ac9a2f626b1273f69a206fae4d538e3569fd4fb29e9a7e4f4a5bb50c63f9c1",
-	"3 2 park_pit": "039a6b5bd719fb4a9a05fc791b63215a734312efda3bd71dda3a656cec49149b",
-	"4 2 ": "640645db58e35ee89ad01811df2afaf41e3a557173871ff44b3ebf3b64120b30",
-	"4 2 dig_deep": "640645db58e35ee89ad01811df2afaf41e3a557173871ff44b3ebf3b64120b30",
-	"4 2 park_sinkhole": "1f169ab2fdd4fe07dd2ac878e1d8e9a3b5b18fd00a679f4429ec16dbb55fb78c",
-	"5 3 ": "374817e49047012d2d3166f8e9c3590c1b99141b3aa6b0bf340bf7838398e34d",
-	"5 3 highdraft": "374817e49047012d2d3166f8e9c3590c1b99141b3aa6b0bf340bf7838398e34d",
-	"5 3 park_islands": "374817e49047012d2d3166f8e9c3590c1b99141b3aa6b0bf340bf7838398e34d",
-	"6 3 ": "7d2153fd64b292390484574fa28c418f4108ea6eeb7eed30a84364a5bd7a5c4a",
-	"6 3 highdraft_crown": "7d2153fd64b292390484574fa28c418f4108ea6eeb7eed30a84364a5bd7a5c4a",
-	"6 3 park_crown": "7d2153fd64b292390484574fa28c418f4108ea6eeb7eed30a84364a5bd7a5c4a",
-}
+const EXPECTED_CHECKS := 88
 
 var _t := T.new("world_look_acts_test")
 
@@ -250,15 +240,41 @@ func _palette() -> void:
 	_t.check("no act light is purple", not used)
 
 
-# Worlds 2 and 3 are parked: every stage look there is its 1266fec1 one (the noon row is the open pit's, not the bowl's).
+# Worlds 2 and 3 unparked: W2 uses promoted EXP-08 hdri_graded + district grades, W3 uses highdraft HDRI + district grades.
 func _parked() -> void:
-	var moved := []
-	for key: String in PARKED_PINS:
-		var parts := key.split(" ")
-		var look := WorldLook.stage_look(int(parts[0]), int(parts[1]), parts[2])
-		if var_to_str(look).sha256_text() != PARKED_PINS[key]:
-			moved.append(key)
-	_t.check("worlds 2 and 3 keep their ruling ep stage looks", moved.is_empty() and PARKED_PINS.size() == 12, str(moved))
+	var pit := WorldLook.stage_look(3, 2, "park_pit")
+	var sinkhole := WorldLook.stage_look(4, 2, "park_sinkhole")
+	var islands := WorldLook.stage_look(5, 3, "park_islands")
+	var crown := WorldLook.stage_look(6, 3, "park_crown")
+	_t.check("world 2 parks promote hdri_graded lighting",
+		pit.get("sky") == "hdri" and sinkhole.get("sky") == "hdri"
+		and is_equal_approx(float(pit.get("fill", 0.0)), 0.24)
+		and is_equal_approx(float(sinkhole.get("exposure", 0.0)), 0.96)
+		and not pit.get("grade", {}).is_empty() and pit.get("time") == "noon" and sinkhole.get("time") == "afternoon")
+	_t.check("world 3 parks carry windward HDRI and storm cloud look",
+		islands.get("sky") == "hdri" and crown.get("sky") == "hdri"
+		and islands.get("time") == "golden" and crown.get("time") == "dusk"
+		and is_equal_approx(float(islands.get("fill", 0.0)), 0.42) and islands.get("cloud") == Color("efe9dc"))
+	for park_id in W2_W3_DISTRICTS:
+		var spec: Dictionary = W2_W3_DISTRICTS[park_id]
+		var stage_base := WorldLook.stage_look(int(spec.stage), int(spec.world), String(spec.map))
+		var ids: Array = spec.ids
+		var graded_rows := []
+		var w_faults := {}
+		for id: String in ids:
+			var g := WorldLook.district_look(stage_base, id)
+			graded_rows.append(g)
+			var f := law_faults(g)
+			if not f.is_empty():
+				w_faults[id] = f
+		var ok_apply: bool = graded_rows.size() == 3 and range(3).all(func(i: int): return graded_rows[i].get("district") == ids[i])
+		var sep_ok := true
+		for i in graded_rows.size():
+			for j in range(i + 1, graded_rows.size()):
+				if district_distance(graded_rows[i], graded_rows[j]) < DISTRICT_MIN_DE:
+					sep_ok = false
+		_t.check("%s districts exist, apply, separate cleanly, and obey the colour law" % park_id,
+			ok_apply and sep_ok and w_faults.is_empty(), str(w_faults))
 
 
 # Godot's FADE_SELF: a level is hidden past end + end margin and before begin - begin margin, fades over end +- end margin and
@@ -499,8 +515,8 @@ func _districts() -> void:
 	var graded := district_looks()
 	var all_ids: Array = DISTRICTS.dam + DISTRICTS.flume
 	var times := all_ids.map(func(id: String) -> String: return String(WorldLook.DISTRICT_GRADES.get(id, {}).get("time", "")))
-	_t.check("the six World 1 district grades exist: the Dam's three at dawn, the Flume's three at morning",
-		WorldLook.DISTRICT_GRADES.size() == 6 and times == ["dawn", "dawn", "dawn", "morning", "morning", "morning"]
+	_t.check("all 18 W1-W3 district grades exist and W1 keeps dawn/morning",
+		WorldLook.DISTRICT_GRADES.size() == 18 and times == ["dawn", "dawn", "dawn", "morning", "morning", "morning"]
 		and all_ids.all(func(id: String) -> bool: return graded[id].get("district") == id), str(times))
 	for park in DISTRICTS:
 		var ids: Array = DISTRICTS[park]

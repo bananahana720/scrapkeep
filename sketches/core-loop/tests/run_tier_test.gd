@@ -89,26 +89,26 @@ const Cards := preload("res://src/world/director_cards.gd")
 # pins were recorded for PR 845 on a tree without either: all 20 schedules moved; whole-run hashes unchanged (20 of 20 equal
 # BASE_RUN). Recorded with --record-base --section=runtime.
 const BASE_SCHEDULE := [
-	"bb999f4c53c79e6f9f537a8c186262ba00dfca034cd23955f59899071996fa6d",
-	"3e97fc76c7d8689474b3f6617f92008833864dd3c6d98e8661808c79ed6c6c8d",
-	"e722a588728f036c600480e8b9e52e3c5982acde6ee550fa11940e0521d924b0",
-	"30cfd7effc3f47a7a4d6778c82a72861d66a22b7672d82754c0393e5dd269a04",
-	"c52aa145332138c03279f7339ccb32d1a0e2348658ab02b77b13edae62225468",
-	"4948ff3f38b49c1f388207dabd93d561e1391e2637b8828aa39dc3d0106f9c34",
-	"168d2b2d5375b8bde432e40569c448b1e30175e7dfe7422e8aa7bd09991daec2",
-	"ddafd65fb6328f9699392aa694c6364915afbade69968b5892a014b886c38c18",
-	"a40d0c26e5acc4e50402c4d6f9b961e04d8e9a1a1decd16c474590fae760f8bd",
-	"93985dbe7c4380381a3dfcbdd23d9a912603aba3616002c488f332da54a56593",
-	"5cd687861afd5f2710ef948e8471659d0e3b6f675fd413a88f3c1521245d1eb6",
-	"a98ba6f74a1a76d086c83af4c81326152a0c601986267ce708d2b5edcb7ab18c",
-	"b52d9df6270f6433d6f29c5281f0e02bfecfe66443dc54e0a65cf8ee15d1e6b4",
-	"35ede82b16d41f51478aa51fbbceef5b4f1c88c2cc8fa082a177d6f16303f974",
-	"7845cfbae3bc76236d3ba68a73bc04c84c8da8755cc336918f40a0d2191178a1",
-	"b20af9df3aff18797ec3fc680ccc382409c402b1dfc42bf6d16cff343355bbcf",
-	"a97018a0b1ce6f3e73178165ead602f2343e818c38ef60994e097018589f4221",
-	"af6a0e7415927511ecd876f890b4d252d4b4bc5986df5c7748e29f7db4c8bc05",
-	"9b032d2ff377f707107a6d816a5d47611c604e087b92824012d687bb9ab4a970",
-	"d6d5ad4004d9fa6a4e4ca5684627918cc1095024c5d0205b8acdee886a898919",
+	"9c7b110a5dc1283f8dfeb0e6cda5e109f8f07466d5a1ad856a32b1fbfea38bf6",
+	"32e1e5566026ae48e9c6bd6b5100fcda5bdda9237327395c0684781c0696fb36",
+	"e92ffc97f19ccc381b30c32ad03eda7da54f91c04eaec28b776c4b982f8aabf1",
+	"d52137876161f2465d8f385387ba9643fe8bace8eb274aa9ed4305a1b486eb48",
+	"36c5712501789a12d127e68221e1f3ded21259e3e51b3a1e7b94b3a7a759df0c",
+	"da615e89e75d9f3d40fdac7692eed7e041a4e18a65908ad4e29a5d493c95d2de",
+	"1f863fdc0291a99c24948c215dac03658f5b6381fea4046c768a22d801c0e611",
+	"1ba9a4fb5e96b045d366e7f100320f99844637b4d7c3dbb5313c65c08d2ba32f",
+	"824fe5c59d4361a030c3109cea973f2d7c4b851065a1e45cbf3c3cda19a9bac7",
+	"63ff8d9052e49dd5012db7083323bba6e5f0d355bdc1ff877b27761d510eb728",
+	"3ea556ab18b3ec0fc20ee5fed1848a0d70de2dc224e23f3e30aeaedce7e6a4b0",
+	"14d8f62dfff08b2bf23bf8208cdcff3e3123ce5c7bffc6509bff25cf8b17807e",
+	"761da74b1edf4d3be58afffdfd77c8d78ab5721c769626bfe2eba230a96c0bdc",
+	"6b231f2023befc7e9968e5856771026f4279bd9be5eab93cf7329333eaf2e3d1",
+	"1f8bedccd02d0e0cd72d2d9da7d13953d0464af0266cf670de300fef93d0d72d",
+	"a1cce55621ff1ccfe4a189105d553c535aa3b23649cdc426b46207bb1032aac2",
+	"967c8e0be135d6296d8e974dd7ad018a7f54e0127694148e4d730cc7aa41a541",
+	"d17a538fd90ef386ab34a9ad051c800249782a157f1bbfb5b5994acd6681165f",
+	"6af87e8595a6e723b3f6bedf71d96c2fa981a9d757a77e4f7787a34427c1d9db",
+	"ff779f90378b91d694f53bc2bec20276469bfedde21e12c5aab0c8f9e956ed8d",
 ]
 # 2026-10-15 wave-14 re-pin at 8b507ffb (SQ9 speed bank, PC-POOL part rows, SQ19 offer weights and
 # the SQ9 free-rest fix move the default run; schedules unchanged): recorded with --record-base.
@@ -125,26 +125,26 @@ const BASE_SCHEDULE := [
 # stage; whole runs moved on all 20 seeds, schedules unchanged (ruling ai re-pin row). Read from MEASURE
 # (tier0.hash) with a local 600 s child cap.
 const BASE_RUN := [
-	"8babc00b1e94f8338a027d36da9e0dc7ce6812a07df89244b97550b49f6249d7",
-	"04a345f88bbde7098be10a75a3dbbffdeff692606cbff46cd304ae4b46464b3e",
-	"d48320959ef978e6645b664fdbbbc7c000ad7d51e67bcd3a83d2db4140ad422b",
-	"418e4fc535b2d0ede8d4d4769f7016d3c5bccb2ad005d8475ab5973a9af41070",
-	"a93bc14632b12fe977b52349924ceb4901ddfea14b9a68553356ccae35eedb0b",
-	"5385bba92a9ed19fc99efaef06db36b34025df0490b4adef338c97a0ba03e6c7",
-	"8f1329b1071c9d53b64b9d00fc9fd5ff0ba1365cb69e02e0cdb5793c0289a739",
-	"b8860492642475a6e46f795ebb61f2d8dbe2e3a1fc4f64e3e3acbc2e823f68c2",
-	"bc2cea21a1b174bbd9e646b8a3ad86adc1020587b167aab54c605ffa452d6a2f",
-	"0e835a8935cf85a99f1bba486521bdffda65e65c68493bd2b55059a11df41f1d",
-	"a97c3cc34466c5d63a043f75b14f69069b62c6f25d8c27c1145bf5f1624f801e",
-	"54087b68b08bf6961f96ee56c154469654475748bed92eb7a157acbfedf16366",
-	"01e5c4834beaf38e3ffeed03ba666e91800873bdcf10ebcfca1f3619ea631f24",
-	"42fc9850f8ce63e284383b5afe62ea8c3197c71cef1e0ce0caa3f02e6e813b11",
-	"4a71eeaa641f1efbe1b6c9494d9d78331e0d354ae45a1bf605bd5baa27706700",
-	"7a5d88e6ecd72a51aa9b88613ee3b4b876be25816454e1c428bb2ccffa5f1dc2",
-	"16ae84180ab5dc41c87381a0d8ede86f0ae7d59d391150a7b3f9398113be9537",
-	"2beacd55f76784474e3f88392499bc1ee2fff32f058f6ef67e6b5b2946e455cc",
-	"bb08fa81efda6f0f2d955abf4d3c9168dc3f03b44aa0b0fadf87243055005e1d",
-	"bec5276d1095eca34f2d073bc11a705fc450705f728e3e43a2f7b81abe476f3f",
+	"517be2cdf8d07051aac98c9f6a5d698cc308854a8a5d6c57ca4d93266e3d7f82",
+	"87faf5316e4ef67977d3b61013efc54d0376815eb5dc67f8d9f2636710fda986",
+	"76295f58ac6b3d337a7320895e6f9e75add0c0fac8398692f27f007885b72c42",
+	"655ea25ad706ce6aebabe5a134f59b8a259a977baa89d5a846819ee755d2b882",
+	"790b2493e99ea9eb3187385a4808856dd14660387a836ee1571304be7a9dc5d7",
+	"938b47b304523cb3c2817bf6edbdb27e5a1b9a7278ccdfc0366dd98917939ed7",
+	"99849584a2735cd05d5bb4752834423d08bc93e348de065fd9f91bf4c511e808",
+	"e8964558d5e457795d81aed451b3f3b4e41de7f297057dee9e031726eaeff761",
+	"9c092042caff1f3e0b28114e98b760a75c40f3b5f07465fdcef8bc284a7d1c60",
+	"d1663c2d912e01f0fb01c7c35052aa2a6405cd772e0e44c3d57b49b7a77786eb",
+	"7eb1edc01e9c481284947f4a6630aa951b0368102db2e3f74cba9b8b61745a3e",
+	"6802421c7b441642ce9abf4f00977b15ce1acf27e7606adca1f7f571b2a1e65d",
+	"9e41254da9a962bc7214d73b453164eaeca84b5fc75e057944cbf0028f309a1d",
+	"c5596dfc1c97c913d80ff0a1549246727f6e1b95b1781c0faa35abc93143a621",
+	"3cb33fb2c67ddbcf081f15ba64b92134af940c967afd2b32737a396b500d0754",
+	"2f8c85cc4f4151df9198345c9d86a9b7f41264ae29692b353ee0a01b1a8544bf",
+	"43fd2fe6bf4d68413bab36560897e7a982bb70fc6b368f65063406021c0e9822",
+	"139e12d1eb8a0b73224be8a5f1f9b347c338c75080219f5229aa96ac3f7c8b12",
+	"558c99713a304485315ef2b44ef92c35aa070d28ccdfa60dde0a0d1d57f54f91",
+	"cf10de0fef21b5b72c303e51be798f9b82c1afe01cb45325aea380caff42c4b1",
 ]
 # 2026-11-17 Mac pins (ruling eb: the Mac Studio, Apple M5 Max arm64, Godot 4.7.2, is the gate machine). The Mac repeats
 # its own runs exactly, but Apple's sinf and cosf round differently from glibc's (tests/support/platform_pin.gd), so all
@@ -335,12 +335,12 @@ func _component(seed_value: int, tier_value: int) -> Dictionary:
 		var measured := _schedule(d)
 		members += measured.members
 		if not record:
-			# The stage's last clock tier (mobs.clock_tiers_by_stage: +3 on world 1 since wave 37, +2 elsewhere).
-			var last_tier := Director.clock_tiers(d.dial_stage)
-			var cap_expected := mini(Director.HARD_CAP, roundi((6 + 2 * last_tier) * row.threat * row.pressure.pack_scale * config.cap_weight))
-			# The stage's own pace dial (mobs.interval_scale: the flume's 0.7 since W1-31, 1 elsewhere).
+			var last_tier := d.tier()
+			var coeff := d.difficulty_coefficient()
+			var coeff_bonus := int(floor(maxf(0.0, coeff - 1.0) * 6.0))
+			var cap_expected := mini(d.total_cap(), roundi((6 + 2 * last_tier + coeff_bonus) * row.threat * row.pressure.pack_scale * config.cap_weight))
 			var stage_pace := ChallengeDials.stage_mult("mobs.interval_scale", d.dial_stage)
-			var interval_expected := maxf(Director.MIN_INTERVAL, (Director.BASE_INTERVAL - 0.7 * last_tier) / row.threat * row.pressure.interval_scale * stage_pace * config.interval_weight)
+			var interval_expected := maxf(Director.MIN_INTERVAL, (Director.BASE_INTERVAL - 0.45 * float(last_tier)) / (row.threat * (0.75 + 0.25 * maxf(1.0, coeff))) * row.pressure.interval_scale * stage_pace * config.interval_weight)
 			t.eq("independent cap seed %d tier %d stage %d" % [seed_value, tier_value, row.stage], measured.cap, cap_expected)
 			t.near("independent interval seed %d tier %d stage %d" % [seed_value, tier_value, row.stage], measured.interval, interval_expected)
 			# Ruling al: no tier raises enemy health.

@@ -31,7 +31,14 @@ const ROWS := {
 			"volumetric_fog_length": 300.0, "volumetric_fog_ambient_inject": 0.26, "volumetric_fog_sky_affect": 0.0}},
 }
 const PARK_ROWS := {
-	2: {"sky": "hdri", "fill": 0.42, "fill_pitch": -46.0, "fill_color": Color("7ea6d6"), "saturation": 1.24, "air": {}},
+	2: {"sky": "hdri", "background": Color("0f1b2b"), "ambient": Color("4c6b90"), "energy": 0.15,
+		"exposure": 0.96, "saturation": 1.16, "sun_color": Color("ffc882"), "sun_energy": 1.15,
+		"fill": 0.24, "fill_pitch": -48.0, "fill_color": Color("6a94c4"), "air": {},
+		"grade": {"top": Color("182d4a"), "horizon": Color("667c96"), "recolor": 0.72, "highlight": 1.18,
+			"glow": Color("b86e30"), "energy": 0.56},
+		"lamps": {"count": 6, "energy": 6.6, "range": 38.0, "attenuation": 0.90, "every": 0.25}},
+	3: {"sky": "hdri", "fill": 0.42, "fill_pitch": -42.0, "fill_color": Color("88a6ca"),
+		"exposure": 1.06, "saturation": 1.24, "cloud": Color("efe9dc"), "air": {}},
 }
 const PARK_DIR := "res://src/world/park/"
 static var _park_fog := {}
@@ -144,6 +151,42 @@ const DISTRICT_GRADES := {
 	"flume_headhouse": {"time": "morning", "ambient": Color("9cd2e0"), "fog_tint": Color("dcf0ec"),
 		"grade": {"top": Color("98d2ee"), "horizon": Color("fae0b8"), "glow": Color("543616")},
 		"exposure_add": -0.03, "saturation_add": -0.02},
+	"pit_moab_rim": {"time": "noon", "ambient": Color("567498"), "fog_tint": Color("48627a"),
+		"grade": {"top": Color("2c4870"), "horizon": Color("d89254"), "glow": Color("b6682e")},
+		"exposure_add": -0.02, "saturation_add": -0.02},
+	"pit_copper_benches": {"time": "noon", "ambient": Color("6e6c88"), "fog_tint": Color("66585c"),
+		"grade": {"top": Color("324668"), "horizon": Color("e29c5a"), "glow": Color("c47430")},
+		"exposure_add": -0.04, "saturation_add": 0.02},
+	"pit_headframe_collar": {"time": "noon", "ambient": Color("445e82"), "fog_tint": Color("344a64"),
+		"grade": {"top": Color("1c3250"), "horizon": Color("bc7c4a"), "glow": Color("925228")},
+		"exposure_add": -0.06, "saturation_add": -0.04},
+	"sinkhole_malpais_tube": {"time": "afternoon", "ambient": Color("3e5472"), "fog_tint": Color("2d4056"),
+		"grade": {"top": Color("1c2e48"), "horizon": Color("b87442"), "glow": Color("8e4822")},
+		"exposure_add": -0.08, "saturation_add": -0.04},
+	"sinkhole_cenote_room": {"time": "afternoon", "ambient": Color("42708c"), "fog_tint": Color("346074"),
+		"grade": {"top": Color("183e58"), "horizon": Color("8eb2be"), "glow": Color("487686")},
+		"exposure_add": -0.10, "saturation_add": -0.06},
+	"sinkhole_caisson_gallery": {"time": "afternoon", "ambient": Color("526682"), "fog_tint": Color("425268"),
+		"grade": {"top": Color("243854"), "horizon": Color("d48c4e"), "glow": Color("a85e2a")},
+		"exposure_add": -0.05, "saturation_add": -0.02},
+	"islands_mesas": {"time": "golden", "ambient": Color("c8b698"), "fog_tint": Color("e8cfa8"),
+		"grade": {"top": Color("5e84b4"), "horizon": Color("ffd098"), "glow": Color("b87236")},
+		"exposure_add": 0.02, "saturation_add": 0.02},
+	"islands_fins": {"time": "golden", "ambient": Color("8aaac4"), "fog_tint": Color("b8d0de"),
+		"grade": {"top": Color("466ea4"), "horizon": Color("e6c6a2"), "glow": Color("7a5c3a")},
+		"exposure_add": -0.02, "saturation_add": -0.02},
+	"islands_net": {"time": "golden", "ambient": Color("6e86a8"), "fog_tint": Color("94aeca"),
+		"grade": {"top": Color("2c4a7c"), "horizon": Color("d4a67c"), "glow": Color("584638")},
+		"exposure_add": -0.05, "saturation_add": -0.04},
+	"crown_bajada": {"time": "dusk", "ambient": Color("6c7ea2"), "fog_tint": Color("8a94b4"),
+		"grade": {"top": Color("344880"), "horizon": Color("dc9c7c"), "glow": Color("9a5234")},
+		"exposure_add": 0.0, "saturation_add": -0.02},
+	"crown_hoodoos": {"time": "dusk", "ambient": Color("847a96"), "fog_tint": Color("a68c9a"),
+		"grade": {"top": Color("424886"), "horizon": Color("e89872"), "glow": Color("b25c36")},
+		"exposure_add": -0.03, "saturation_add": 0.02},
+	"crown_spire": {"time": "dusk", "ambient": Color("4e648e"), "fog_tint": Color("66789c"),
+		"grade": {"top": Color("223062"), "horizon": Color("b4849a"), "glow": Color("7a424c")},
+		"exposure_add": -0.06, "saturation_add": -0.04},
 }
 const DISTRICT_EVERY_S := 0.25
 const DISTRICT_BLEND_S := 1.5
@@ -299,6 +342,12 @@ static func stage_look(stage: int, world: int, map := "", park_file := {}, look_
 	look.merge(time_row(stage), true)
 	if not time_id(stage).is_empty():
 		look["time"] = time_id(stage)
+	if world == 2 and not park.is_empty():
+		for key in ["energy", "exposure", "saturation", "fill", "sun_energy", "sun_color", "ambient", "grade"]:
+			if park.has(key):
+				look[key] = park[key]
+	if world == 3 and not park.is_empty() and look.get("time", "") == "dusk":
+		look["sun_color"] = Color("f0b478")
 	if base.get("sky") == "dome":
 		look.energy = base.energy
 		look.sun_energy = base.sun_energy
@@ -331,9 +380,11 @@ static func stage_look_proto(stage: int, world: int, map := "", park_file := {},
 
 
 static func district_look(base_look: Dictionary, grade_id: String) -> Dictionary:
-	var spec: Dictionary = DISTRICT_GRADES.get(grade_id, {})
-	if spec.is_empty() and (not w2_proto_variant.is_empty() or base_look.has("w2_proto")):
-		spec = W2_DISTRICT_GRADES.get(grade_id, {})
+	var spec: Dictionary = {}
+	if (not w2_proto_variant.is_empty() or base_look.has("w2_proto")) and W2_DISTRICT_GRADES.has(grade_id):
+		spec = W2_DISTRICT_GRADES[grade_id]
+	if spec.is_empty():
+		spec = DISTRICT_GRADES.get(grade_id, {})
 	if spec.is_empty() or base_look.get("time", "") != spec.time:
 		return base_look
 	var look := base_look.duplicate()

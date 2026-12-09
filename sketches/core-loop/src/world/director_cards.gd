@@ -4,6 +4,24 @@ const I0 := 1.20
 const K := 0.08
 const ELITE_MULTIPLIER := 2.0
 const RELAY_STAKE_MAX := 4
+const NEAR_FIGHTER_CAP := 24
+const HORDE_TOTAL_BASE := 60
+const HORDE_TOTAL_MAX := 112
+const HORDE_STAGE_STEP := 8
+const HORDE_BEACON_STEP := 6
+const ELAPSED_COEFF_RATE := 0.015
+const STAGE_COEFF_STEP := 0.25
+const RISK_BEACON_COEFF_STEP := 0.20
+const SURGE_BANK_SHARE := 0.14
+const ELITE_BANK_SHARE := 0.12
+const HOLDOUT_BANK_SHARE := 0.10
+const SURGE_MIN_BANK := 8.0
+const ELITE_MIN_BANK := 12.0
+const HOLDOUT_MIN_BANK := 10.0
+const SURGE_MAX_BANK := 16.0
+const ELITE_MAX_BANK := 24.0
+const HOLDOUT_MAX_BANK := 16.0
+const RISK_BEACON_CREDIT_BONUS := 14.0
 const RUN_TIERS := {
 	0: {"cap_weight": 1.0, "interval_weight": 1.0, "event_core_multiplier": 1.0, "rare_weight": 1.0},
 	1: {"cap_weight": 1.25, "interval_weight": 0.8, "event_core_multiplier": 1.25, "rare_weight": 1.25,
@@ -78,3 +96,60 @@ static func weight(kinds: Array) -> float:
 
 static func staked(base: float, stakes: int) -> float:
 	return base * (1 + clampi(stakes, 0, RELAY_STAKE_MAX))
+
+
+static func difficulty_coefficient(elapsed_s: float, stage_num := 1, spike := false, risk_beacons := 0) -> float:
+	var time_factor := 1.0 + maxf(0.0, elapsed_s) * ELAPSED_COEFF_RATE
+	var stage_factor := 1.0 + float(maxi(1, stage_num) - 1) * STAGE_COEFF_STEP
+	var spike_factor := 1.25 if spike else 1.0
+	var beacon_factor := 1.0 + float(maxi(0, risk_beacons)) * RISK_BEACON_COEFF_STEP
+	return time_factor * stage_factor * spike_factor * beacon_factor
+
+
+static func continuous_tier(elapsed_s: float, tier_seconds := 45.0) -> int:
+	return maxi(0, int(floor(maxf(0.0, elapsed_s) / maxf(1.0, tier_seconds))))
+
+
+static func near_cap_for(base_cap: int, near_limit := NEAR_FIGHTER_CAP) -> int:
+	return clampi(base_cap, 1, maxi(1, near_limit))
+
+
+static func horde_cap_for(stage_num := 1, coeff := 1.0, risk_beacons := 0, scale_mult := 1.0) -> int:
+	var extra_stage := maxi(0, stage_num - 1) * HORDE_STAGE_STEP
+	var extra_coeff := int(floor(maxf(0.0, coeff - 1.0) * 10.0))
+	var extra_beacons := maxi(0, risk_beacons) * HORDE_BEACON_STEP
+	var raw := int(round(float(HORDE_TOTAL_BASE + extra_stage + extra_coeff + extra_beacons) * maxf(0.5, scale_mult)))
+	return clampi(raw, HORDE_TOTAL_BASE, int(round(float(HORDE_TOTAL_MAX) * maxf(1.0, scale_mult))))
+
+
+static func bank_earmark(income: float, has_elite := true) -> Dictionary:
+	var gain := maxf(0.0, income)
+	return {
+		"surge": gain * SURGE_BANK_SHARE,
+		"elite": gain * ELITE_BANK_SHARE if has_elite else 0.0,
+		"holdout": gain * HOLDOUT_BANK_SHARE,
+	}
+
+
+static func bank_cap(kind: String) -> float:
+	match kind:
+		"surge":
+			return SURGE_MAX_BANK
+		"elite":
+			return ELITE_MAX_BANK
+		"holdout":
+			return HOLDOUT_MAX_BANK
+		_:
+			return 0.0
+
+
+static func bank_threshold(kind: String) -> float:
+	match kind:
+		"surge":
+			return SURGE_MIN_BANK
+		"elite":
+			return ELITE_MIN_BANK
+		"holdout":
+			return HOLDOUT_MIN_BANK
+		_:
+			return INF

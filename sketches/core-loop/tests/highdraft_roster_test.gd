@@ -70,7 +70,9 @@ func _park_ball(at: Vector3) -> void:
 func _grow(heft: float) -> void:
 	var run = game.run
 	run.mass = maxf(0.0, (heft - 1.0 - run.HEFT_PER_PART * run.parts.size()) / run.HEFT_PER_MASS)
-	game.ctx.root.get_node("World").director.heft_class = run.heft_class()
+	var director = game.ctx.root.get_node("World").director
+	director.dial_stage = 6 if heft >= 2.2 else 5
+	director.stage_time = 0.0
 
 
 func _spawn(kind: String, at: Vector3):
@@ -137,8 +139,12 @@ func _check_rows() -> void:
 			var kinds := []
 			for pack in row["packs"]:
 				kinds.append_array(pack["kinds"])
-			t.check("HD-0 stage %d packs drop the anchor crew (%s)" % [stage, table.resource_path.get_file()],
-				not kinds.has("anchor_crew") and kinds.has("ballast_heavy") and kinds.has("gap_net"), str(kinds))
+			if table == AlphaDefs:
+				t.check("HD-0 stage %d packs drop the anchor crew (%s)" % [stage, table.resource_path.get_file()],
+					not kinds.has("anchor_crew") and kinds.has("ballast_heavy") and kinds.has("gap_net"), str(kinds))
+			else:
+				t.check("HD-0 stage %d park packs wire anchor_crew (%s)" % [stage, table.resource_path.get_file()],
+					kinds.has("anchor_crew") and kinds.has("ballast_heavy") and kinds.has("gap_net"), str(kinds))
 			t.check("HD-0 stage %d elite is the Highdraft's (%s)" % [stage, table.resource_path.get_file()],
 				row["elite"]["kinds"] == ["ballast_heavy", "kite_drone", "kite_drone"], str(row["elite"]))
 		# w19: the Spillway has its own elite (design-v3/SPILLWAY-ROSTER.md); the Highdraft's stays out of it.

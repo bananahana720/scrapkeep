@@ -50,12 +50,12 @@ func _check_w2_specs() -> void:
 	var base := WorldLook.stage_look(3, 2, "park_pit")
 	var var_a := WorldLook.stage_look_proto(3, 2, "park_pit", {}, "dome_rim")
 	var var_b := WorldLook.stage_look_proto(3, 2, "park_pit", {}, "hdri_graded")
-	_t.check("WorldLook default stage_look(3, 2) unchanged when w2_proto_variant empty",
-		not base.has("w2_proto") and base.get("sky") == "hdri")
+	_t.check("WorldLook promoted W2 hdri_graded defaults cleanly on stage_look(3, 2)",
+		not base.has("w2_proto") and base.get("sky") == "hdri" and not base.get("grade", {}).is_empty())
 	_t.check("Variant A uses deep-pit dome + rim fog",
 		var_a.get("sky") == "dome" and float(var_a.fog.get("density", 0.0)) > float(var_b.fog.get("density", 0.0)))
 	_t.check("Variant B uses toned-down HDRI + grade",
-		var_b.get("sky") == "hdri" and float(var_b.get("fill", 1.0)) < float(base.get("fill", 0.0)) and not var_b.get("grade", {}).is_empty())
+		var_b.get("sky") == "hdri" and float(var_b.get("fill", 1.0)) <= float(base.get("fill", 1.0)) and float(var_b.get("fill", 1.0)) < 0.30 and not var_b.get("grade", {}).is_empty())
 
 	WorldLook.w2_proto_variant = "hdri_graded"
 	var count_ok := 0

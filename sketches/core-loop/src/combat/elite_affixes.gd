@@ -4,6 +4,7 @@ const Palette := preload("res://src/core/palette.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const WordBudget := preload("res://src/core/word_budget.gd")
 
 const FLASH_ALPHA_SHARE := 0.35
 const FLASH_SPIKE_SHARE := 0.30
@@ -25,7 +26,14 @@ static func _alpha(value: float, flash_guarded: bool) -> float:
 
 const IDS := ["stamp", "rail", "rearblast"]
 const SPATIAL_IDS := ["arc_fence", "slag_wake"]
-const ALL_IDS := ["stamp", "rail", "rearblast", "arc_fence", "slag_wake"]
+const BIOME_IDS := ["pressure_surge", "cave_tremor", "burrow_ambush", "rubble_shell", "verb_brace", "wind_shear", "line_snare"]
+const BIOME_AFFIXES := {
+	1: ["slag_wake", "arc_fence", "pressure_surge"],
+	2: ["cave_tremor", "burrow_ambush", "rubble_shell"],
+	3: ["verb_brace", "wind_shear", "line_snare"],
+}
+const ALL_IDS := ["stamp", "rail", "rearblast", "arc_fence", "slag_wake", "pressure_surge",
+	"cave_tremor", "burrow_ambush", "rubble_shell", "verb_brace", "wind_shear", "line_snare"]
 const PLATED := "plated"
 const NORMAL_MIN_STAGE := 2
 const NORMAL_MIN_TIME := 45.0
@@ -33,42 +41,106 @@ const ROWS := {
 	"stamp": {"name": "Target-stamp Fast Plated Brute", "behaviour": "target_stamp", "stat": "walk_speed",
 		"stats": {"walk_speed": [3.8, 4.4, 5.0]}, "cap": 5.0,
 		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.8, "mechanic_tag": "klaxon",
-		"radius": 2.8, "reach": 2.2, "damage": 10.0, "spatial": false, "cue_color": Palette.HAZARD},
+		"radius": 2.8, "reach": 2.2, "damage": 10.0, "spatial": false, "cue_color": Palette.HAZARD,
+		"biome": 1, "shape_carrier": "anvil_bar", "glyph": "square", "caption": "Stamp", "caption_px": WordBudget.CAPTION_MIN_PX},
 	"rail": {"name": "Rail-strike Quick-rest Plated Brute", "behaviour": "rail_strike", "stat": "rest_seconds",
 		"stats": {"rest_seconds": [2.4, 2.1, 1.8]}, "cap": 2.4,
 		"telegraph": Threat.Type.LANE, "warn_seconds": 0.7, "mechanic_tag": "build_riser",
-		"length": 14.0, "width": 2.4, "reach": 2.2, "damage": 10.0, "spatial": false, "cue_color": Palette.BRASS},
+		"length": 14.0, "width": 2.4, "reach": 2.2, "damage": 10.0, "spatial": false, "cue_color": Palette.BRASS,
+		"biome": 1, "shape_carrier": "twin_rail", "glyph": "arrow", "caption": "Rail", "caption_px": WordBudget.CAPTION_MIN_PX},
 	"rearblast": {"name": "Rear-blast Heavy-shove Plated Brute", "behaviour": "rear_blast", "stat": "slam_shove",
 		"stats": {"slam_shove": [11.0, 13.0, 15.0]}, "cap": 15.0,
 		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.9, "mechanic_tag": "shatter",
-		"radius": 4.0, "offset": 5.0, "reach": 2.2, "damage": 10.0, "spatial": false, "cue_color": Palette.COPPER},
+		"radius": 4.0, "offset": 5.0, "reach": 2.2, "damage": 10.0, "spatial": false, "cue_color": Palette.COPPER,
+		"biome": 1, "shape_carrier": "blast_fan", "glyph": "wedge", "caption": "Blast", "caption_px": WordBudget.CAPTION_MIN_PX},
 }
 const SPATIAL_ROWS := {
-	"arc_fence": {"name": "Arc-fence Spatial Plated Brute", "behaviour": "arc_fence", "stat": "walk_speed",
+	"arc_fence": {"name": "Arc-fence Spillway Elite", "behaviour": "arc_fence", "stat": "walk_speed",
 		"stats": {"walk_speed": [3.6, 4.0, 4.4]}, "cap": 4.4,
 		"telegraph": Threat.Type.LANE, "warn_seconds": 0.75, "mechanic_tag": "zap_hum",
-		"length": 12.0, "width": 2.6, "reach": 2.4, "damage": 10.0, "spatial": true, "cue_color": Palette.ARC},
-	"slag_wake": {"name": "Slag-wake Spatial Plated Brute", "behaviour": "slag_wake", "stat": "slam_shove",
+		"length": 12.0, "width": 2.6, "reach": 2.4, "damage": 10.0, "spatial": true, "cue_color": Palette.ARC,
+		"biome": 1, "shape_carrier": "dipole_pylon", "glyph": "bolt", "caption": "Arc Fence", "caption_px": WordBudget.CAPTION_MIN_PX},
+	"slag_wake": {"name": "Slag-wake Spillway Elite", "behaviour": "slag_wake", "stat": "slam_shove",
 		"stats": {"slam_shove": [10.5, 12.0, 13.5]}, "cap": 13.5,
 		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.8, "mechanic_tag": "chunk_low",
-		"radius": 3.6, "offset": 3.8, "reach": 2.2, "damage": 10.0, "spatial": true, "cue_color": Palette.AMBER},
+		"radius": 3.6, "offset": 3.8, "reach": 2.2, "damage": 10.0, "spatial": true, "cue_color": Palette.AMBER,
+		"biome": 1, "shape_carrier": "spout_crescent", "glyph": "crescent", "caption": "Slag Wake", "caption_px": WordBudget.CAPTION_MIN_PX},
+}
+const BIOME_ROWS := {
+	"pressure_surge": {"name": "Pressure-surge Spillway Elite", "behaviour": "pressure_surge", "stat": "walk_speed",
+		"stats": {"walk_speed": [3.9, 4.5, 5.1]}, "cap": 5.1,
+		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.8, "mechanic_tag": "boiler_burst",
+		"radius": 4.4, "reach": 2.4, "damage": 11.0, "spatial": true, "cue_color": Palette.APRICOT,
+		"biome": 1, "shape_carrier": "valve_ring", "glyph": "ring", "caption": "Surge", "caption_px": WordBudget.CAPTION_MIN_PX},
+	"cave_tremor": {"name": "Cave-tremor Dig Elite", "behaviour": "cave_tremor", "stat": "slam_shove",
+		"stats": {"slam_shove": [11.5, 13.5, 15.5]}, "cap": 15.5,
+		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.85, "mechanic_tag": "rockfall_boom",
+		"radius": 4.8, "reach": 2.6, "damage": 12.0, "spatial": true, "cue_color": Palette.SODIUM,
+		"biome": 2, "shape_carrier": "seismic_chevron", "glyph": "chevron", "caption": "Tremor", "caption_px": WordBudget.CAPTION_MIN_PX},
+	"burrow_ambush": {"name": "Burrow-ambush Dig Elite", "behaviour": "burrow_ambush", "stat": "walk_speed",
+		"stats": {"walk_speed": [4.0, 4.6, 5.2]}, "cap": 5.2,
+		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.75, "mechanic_tag": "warn_burrow",
+		"radius": 3.4, "reach": 2.4, "damage": 11.0, "spatial": true, "cue_color": Palette.RUST,
+		"biome": 2, "shape_carrier": "auger_spiral", "glyph": "diamond", "caption": "Ambush", "caption_px": WordBudget.CAPTION_MIN_PX},
+	"rubble_shell": {"name": "Rubble-shell Dig Elite", "behaviour": "rubble_shell", "stat": "rest_seconds",
+		"stats": {"rest_seconds": [2.2, 1.9, 1.6]}, "cap": 2.2,
+		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.8, "mechanic_tag": "armor_crack",
+		"radius": 3.8, "reach": 2.5, "damage": 12.0, "spatial": true, "cue_color": Palette.SANDSTONE,
+		"biome": 2, "shape_carrier": "hex_bastion", "glyph": "hex", "caption": "Shell", "caption_px": WordBudget.CAPTION_MIN_PX},
+	"verb_brace": {"name": "Verb-brace Highdraft Elite", "behaviour": "verb_brace", "stat": "rest_seconds",
+		"stats": {"rest_seconds": [2.0, 1.75, 1.5]}, "cap": 2.0,
+		"telegraph": Threat.Type.LANE, "warn_seconds": 0.75, "mechanic_tag": "hold_riser",
+		"length": 13.0, "width": 2.8, "reach": 2.5, "damage": 12.0, "spatial": true, "cue_color": Palette.COBALT,
+		"biome": 3, "shape_carrier": "cross_brace", "glyph": "cross", "caption": "Brace", "caption_px": WordBudget.CAPTION_MIN_PX},
+	"wind_shear": {"name": "Wind-shear Highdraft Elite", "behaviour": "wind_shear", "stat": "walk_speed",
+		"stats": {"walk_speed": [4.2, 4.8, 5.4]}, "cap": 5.4,
+		"telegraph": Threat.Type.LANE, "warn_seconds": 0.7, "mechanic_tag": "near_whoosh",
+		"length": 15.0, "width": 2.6, "reach": 2.6, "damage": 11.0, "spatial": true, "cue_color": Palette.ICE,
+		"biome": 3, "shape_carrier": "shear_wing", "glyph": "wing", "caption": "Shear", "caption_px": WordBudget.CAPTION_MIN_PX},
+	"line_snare": {"name": "Line-snare Highdraft Elite", "behaviour": "line_snare", "stat": "slam_shove",
+		"stats": {"slam_shove": [10.0, 12.0, 14.0]}, "cap": 14.0,
+		"telegraph": Threat.Type.INSTANT, "warn_seconds": 0.8, "mechanic_tag": "warn_cut",
+		"radius": 4.2, "reach": 2.4, "damage": 11.0, "spatial": true, "cue_color": Palette.TURQUOISE,
+		"biome": 3, "shape_carrier": "snare_hook", "glyph": "triangle", "caption": "Snare", "caption_px": WordBudget.CAPTION_MIN_PX},
 }
 
 
 static func row(id: String) -> Dictionary:
 	if ROWS.has(id):
 		return ROWS[id]
-	return SPATIAL_ROWS.get(id, {})
+	if SPATIAL_ROWS.has(id):
+		return SPATIAL_ROWS[id]
+	return BIOME_ROWS.get(id, {})
 
 
 static func all_rows() -> Dictionary:
 	var out := ROWS.duplicate()
 	out.merge(SPATIAL_ROWS, true)
+	out.merge(BIOME_ROWS, true)
 	return out
 
 
-static func for_arrival(serial: int) -> String:
+static func biome_ids(world_num: int) -> Array:
+	return BIOME_AFFIXES.get(clampi(world_num, 1, 3), BIOME_AFFIXES[1])
+
+
+static func for_world(world_num: int, serial: int) -> String:
+	var pool := biome_ids(world_num)
+	return String(pool[posmod(serial, pool.size())])
+
+
+static func for_arrival(serial: int, world_num := 0) -> String:
+	if world_num >= 1:
+		return for_world(world_num, serial)
 	return ALL_IDS[posmod(serial, ALL_IDS.size())]
+
+
+static func shape_carrier(id: String) -> String:
+	return String(row(id).get("shape_carrier", ""))
+
+
+static func caption_px(id: String) -> int:
+	return maxi(WordBudget.CAPTION_MIN_PX, int(row(id).get("caption_px", WordBudget.CAPTION_MIN_PX)))
 
 
 static func is_spatial(id: String) -> bool:
@@ -405,6 +477,61 @@ static func _build_crown_mesh(affix_id: String, t: int) -> ArrayMesh:
 				var top := Vector3(px, band_h + pylon_h, 0.0)
 				_add_blade_col(st, top, top + Vector3(-side * 0.24, 0.30, 0.0), 0.08, 0.08, CREST_VC)
 				_add_blade_col(st, top, top + Vector3(side * 0.16, 0.36, 0.0), 0.08, 0.08, CREST_VC)
+		"pressure_surge":
+			# Twin pressurized steam manifolds + ringed relief valve wheel
+			_add_solid_collar(st, r_in + 0.04, r_out + 0.18, band_h, band_h + 0.22, 12, TRIM_VC)
+			for i in 4:
+				var a := TAU * float(i) / 4.0
+				var dir := Vector3(cos(a), 0.0, sin(a))
+				_add_pylon(st, dir * (r_out + 0.12) + Vector3(0.0, band_h, 0.0), 0.14, 0.18, 0.44 + 0.08 * float(t), 8, CREST_VC)
+			_add_box_col(st, Vector3(0.0, band_h + 0.56, 0.0), Vector3(r_out * 1.9, 0.12, 0.20), 0.0, IRON_VC)
+			_add_box_col(st, Vector3(0.0, band_h + 0.56, 0.0), Vector3(0.20, 0.12, r_out * 1.9), 0.0, IRON_VC)
+		"cave_tremor":
+			# Heavy jagged seismic chevrons pointing outward & downward pick teeth
+			for i in 4:
+				var a := TAU * float(i) / 4.0 + PI * 0.25
+				var dir := Vector3(cos(a), 0.0, sin(a))
+				var base := dir * (r_out + 0.04) + Vector3(0.0, band_h + 0.10, 0.0)
+				_add_blade_col(st, base, base + dir * (0.48 + 0.08 * float(t)) + Vector3(0.0, 0.46, 0.0), 0.16, 0.10, CREST_VC)
+				_add_box_col(st, base + dir * 0.22, Vector3(0.28, 0.24, 0.28), -a, IRON_VC)
+		"burrow_ambush":
+			# Stepped conical corkscrew auger drill bit + flared earth-cutter fins
+			_add_pylon(st, Vector3(0.0, band_h, 0.0), r_out * 0.72, 0.10, 0.74 + 0.12 * float(t), 8, CREST_VC)
+			for i in 3:
+				var a := TAU * float(i) / 3.0
+				var dir := Vector3(cos(a), 0.0, sin(a))
+				_add_blade_col(st, dir * (r_in + 0.06) + Vector3(0.0, band_h + 0.18, 0.0),
+					dir * (r_out + 0.40) + Vector3(0.0, band_h + 0.52, 0.0), 0.12, 0.08, TRIM_VC)
+		"rubble_shell":
+			# Thick hexagonal stone bastion plates ringed around a heavy quarry keystone
+			for i in 6:
+				var a := TAU * float(i) / 6.0
+				var dir := Vector3(cos(a), 0.0, sin(a))
+				_add_box_col(st, dir * (r_out + 0.08) + Vector3(0.0, band_h + 0.26, 0.0),
+					Vector3(0.36, 0.46 + 0.06 * float(t), 0.20), -a, CREST_VC if i % 2 == 0 else TRIM_VC)
+			_add_pylon(st, Vector3(0.0, band_h + 0.12, 0.0), r_in * 0.9, r_in * 0.75, 0.36, 6, IRON_VC)
+		"verb_brace":
+			# Tall orthogonal X-girder lock frame & twin vertical stabilizer struts
+			_add_box_col(st, Vector3(0.0, band_h + 0.36, 0.0), Vector3(r_out * 2.1, 0.16, 0.16), PI * 0.25, CREST_VC)
+			_add_box_col(st, Vector3(0.0, band_h + 0.36, 0.0), Vector3(r_out * 2.1, 0.16, 0.16), -PI * 0.25, CREST_VC)
+			for side: float in [-1.0, 1.0]:
+				_add_box_col(st, Vector3(side * (r_out + 0.12), band_h + 0.34, 0.0), Vector3(0.18, 0.68 + 0.08 * float(t), 0.24), 0.0, TRIM_VC)
+		"wind_shear":
+			# Swept high-aspect airfoil glider wings angled sharply into slipstream
+			for side: float in [-1.0, 1.0]:
+				_add_blade_col(st, Vector3(side * r_in, band_h + 0.20, -0.08),
+					Vector3(side * (r_out + 0.68 + 0.10 * float(t)), band_h + 0.56, 0.34), 0.18, 0.07, CREST_VC)
+				_add_blade_col(st, Vector3(side * r_in, band_h + 0.18, 0.12),
+					Vector3(side * (r_out + 0.42), band_h + 0.34, 0.48), 0.11, 0.06, TRIM_VC)
+		"line_snare":
+			# Tri-hook grapnel barbs sweeping outward + tensioned cable ring
+			_add_solid_collar(st, r_out - 0.04, r_out + 0.14, band_h + 0.18, band_h + 0.30, 12, IRON_VC)
+			for i in 3:
+				var a := TAU * float(i) / 3.0
+				var dir := Vector3(cos(a), 0.0, sin(a))
+				var tip := dir * (r_out + 0.52) + Vector3(0.0, band_h + 0.44 + 0.08 * float(t), 0.0)
+				_add_blade_col(st, dir * r_in + Vector3(0.0, band_h + 0.16, 0.0), tip, 0.11, 0.08, CREST_VC)
+				_add_blade_col(st, tip, tip - dir * 0.24 + Vector3(0.0, 0.18, 0.0), 0.08, 0.07, TRIM_VC)
 		_:
 			# SLAG-WAKE: flared wide-lip molten cauldron crucible + 3 sweeping curved ladle pour-spouts & wave horns (ZERO castle spires!)
 			_add_solid_collar(st, r_in + 0.06, r_out + 0.14, band_h, band_h + 0.20, 12, TRIM_VC)
@@ -501,8 +628,49 @@ static func attach_affix_rig(parent: Node3D, affix_id: String, tier := 1, radius
 	aura.position = Vector3(0.0, -half_height + 0.14, 0.0)
 	aura.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	rig.add_child(aura)
+	var carrier_id := shape_carrier(affix_id)
+	var badge := Label3D.new()
+	badge.name = "ShapeCarrier"
+	badge.text = "[%s] %s" % [String(row(affix_id).get("glyph", "ring")).to_upper(), String(row(affix_id).get("caption", affix_id))]
+	badge.font_size = caption_px(affix_id)
+	badge.pixel_size = 0.025
+	badge.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	badge.modulate = col
+	badge.outline_modulate = Palette.CHARCOAL
+	badge.outline_size = 6
+	badge.position = Vector3(0.0, half_height + 1.85, 0.0)
+	badge.set_meta("shape_carrier", carrier_id)
+	badge.set_meta("caption_px", caption_px(affix_id))
+	rig.add_child(badge)
+	rig.set_meta("shape_carrier", carrier_id)
+	rig.set_meta("caption_px", caption_px(affix_id))
 	parent.add_child(rig)
 	return rig
+
+
+static func apply_to_enemy(enemy: Node3D, affix_id: String, affix_world := 1) -> bool:
+	var r := row(affix_id)
+	if enemy == null or r.is_empty():
+		return false
+	var step := clampi(affix_world, 1, 3) - 1
+	if enemy.has_method("apply_elite_affix"):
+		enemy.apply_elite_affix(affix_id, affix_world)
+	else:
+		enemy.set_meta("enemy_name", r.get("name", affix_id))
+		enemy.set_meta("elite_affix", affix_id)
+		var stat_name := String(r.get("stat", ""))
+		var stats: Array = r.get("stats", {}).get(stat_name, [])
+		var stat_val: float = float(stats[step]) if step < stats.size() else 1.0
+		enemy.set_meta("elite_stat", {"id": stat_name, "value": stat_val, "world": step + 1})
+		var radius_v: float = float(enemy.get("radius")) if enemy.get("radius") != null else 1.8
+		var half_h_v: float = float(enemy.get("half_height")) if enemy.get("half_height") != null else 1.6
+		var rig := attach_affix_rig(enemy, affix_id, step + 1, radius_v, half_h_v, false)
+		enemy.set_meta("affix_rig", rig)
+	enemy.set_meta("affix_world", step + 1)
+	enemy.set_meta("affix_biome", int(r.get("biome", step + 1)))
+	enemy.set_meta("affix_shape_carrier", shape_carrier(affix_id))
+	enemy.set_meta("affix_caption_px", caption_px(affix_id))
+	return true
 
 
 static func step_affix_rig(rig: Node3D, delta: float, warn_progress := 0.0, calm := false, flash_guarded := false) -> void:

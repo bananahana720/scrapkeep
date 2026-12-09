@@ -62,9 +62,9 @@ func _check_tiers() -> void:
 		rises_seen.append_array(rises)
 		last = now
 		t += H
-	_report("time tier clamped", highest <= Director.MAX_TIME_TIERS + Director.SPIKE_TIERS and d.tier() == Director.MAX_TIME_TIERS,
-		"after 600 s the clock's tier is %d and the effective tier never passed %d (limit %d)"
-			% [d.tier(), highest, Director.MAX_TIME_TIERS + Director.SPIKE_TIERS])
+	_report("time tier uncapped continuous escalation", highest > 2 + Director.SPIKE_TIERS and d.tier() > 2 and d.difficulty_coefficient() > 1.0,
+		"after 600 s the clock's tier is %d, highest effective %d, diff coeff %.2f"
+			% [d.tier(), highest, d.difficulty_coefficient()])
 	_report("threat_rose honest", wrong.is_empty() and rises_seen.size() == rises_expected and rises_expected > 0,
 		"%d rises, beacon spikes included, and %d announced %s; mismatches %s"
 			% [rises_expected, rises_seen.size(), rises_seen, wrong])
@@ -132,6 +132,7 @@ func _check_cap() -> void:
 	var heavy: int = d.cap()
 	var hp_heavy: float = d.hp_scale()
 	var ceiling := 0
+	var max_total := 0
 	for threat in [1.0, 1.5, 2.1]:
 		for spike in [false, true]:
 			for heft in [1, 3, 5]:
@@ -141,9 +142,10 @@ func _check_cap() -> void:
 				e.heft_class = heft
 				e.stage_time = 600.0
 				ceiling = maxi(ceiling, e.cap())
-	_report("heft raises the crowd", heavy == base + 8 and ceiling <= Director.HARD_CAP and hp_heavy == hp_base,
-		"cap %d at heft class I, %d at class V; highest cap across threat, spike and heft %d (hard cap %d); HP scale %.2f and %.2f"
-			% [base, heavy, ceiling, Director.HARD_CAP, hp_base, hp_heavy])
+				max_total = maxi(max_total, e.total_cap())
+	_report("heft raises the crowd", heavy == base + 8 and ceiling >= 60 and ceiling <= max_total and hp_heavy == hp_base,
+		"cap %d at heft class I, %d at class V; highest cap across threat, spike and heft %d (total cap %d); HP scale %.2f and %.2f"
+			% [base, heavy, ceiling, max_total, hp_base, hp_heavy])
 
 
 func _report(label: String, ok: bool, detail: String) -> void:

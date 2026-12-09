@@ -33,13 +33,24 @@ const ROWS := {
 }
 
 
-const GROWN_CLASS := 3
+const GROWN_STAGE := 6
+const GROWN_RUN_TIER := 1
+const GROWN_EFFECTIVE_TIER := 2
 
 
 static func grown(enemy: Node) -> bool:
-	if enemy == null or enemy.get("world_root") == null:
+	if enemy == null:
+		return false
+	if bool(enemy.get_meta("elite_pack", false)) or enemy.has_meta("elite_affix") or int(enemy.get_meta("affix_world", 0)) >= 1:
+		return true
+	if enemy.get("world_root") == null:
 		return false
 	var world = enemy.world_root.get_node_or_null("World")
 	if world == null or world.get("director") == null:
 		return false
-	return int(world.director.heft_class) >= GROWN_CLASS
+	var director = world.director
+	if int(director.run_tier()) >= GROWN_RUN_TIER:
+		return true
+	if int(director.current_stage()) >= GROWN_STAGE:
+		return true
+	return int(director.effective_tier()) >= GROWN_EFFECTIVE_TIER

@@ -42,10 +42,12 @@ func _run() -> void:
 			var before: int = director.arrivals.size()
 			director._place_pack(at, ["drill_crew", "burrower"], flat, elite)
 			var placed: Array = director.arrivals.slice(before)
-			var plated := placed.filter(func(a: Dictionary): return a.get("affix", "") == EliteAffixes.PLATED)
+			var w2_affixes := EliteAffixes.biome_ids(2)
+			var biome_tagged := placed.filter(func(a: Dictionary): return String(a.get("affix", "")) in w2_affixes)
 			var want: int = placed.size() if world == 2 and elite else 0
-			t.check("world %d %s pack: %d of %d arrive plated" % [world, "elite" if elite else "plain", want, placed.size()],
-				placed.size() > 0 and plated.size() == want, "plated %d" % plated.size())
+			t.check("world %d %s pack: %d of %d arrive with W2 biome affixes (no flat plated fallback)" % [world, "elite" if elite else "plain", want, placed.size()],
+				placed.size() > 0 and biome_tagged.size() == want and placed.all(func(a: Dictionary): return a.get("affix", "") != EliteAffixes.PLATED),
+				"biome_tagged %d" % biome_tagged.size())
 			director.arrivals.resize(before)
 	var unit = game.combat.spawn_enemy("drill_crew", game.ctx.terrain.drop_point(at.x, at.y, 1.5), EliteAffixes.PLATED)
 	t.eq("a plated spawn reads armour plated", unit.armour_class(), "plated")

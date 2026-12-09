@@ -2179,6 +2179,27 @@ func _forfeit_yards() -> void:
 			_yard_forfeit(s)
 
 
+static func miniboss_kind_for_world(world_num: int) -> String:
+	match clampi(world_num, 1, 3):
+		2:
+			return "rogue_skip"
+		3:
+			return "rogue_tender"
+		_:
+			return "miniboss"
+
+
+func carve_near(at: Vector3, reach: float) -> int:
+	var carved := 0
+	for s in sites:
+		if not is_instance_valid(s) or s.wall == null or s.done:
+			continue
+		if Vector2(s.global_position.x - at.x, s.global_position.z - at.z).length() <= reach:
+			_break_wall(s)
+			carved += 1
+	return carved
+
+
 func _relay_miniboss(s: Site) -> void:
 	var zone: Array = s.relay.miniboss_zone()
 	var rng := RandomNumberGenerator.new()
@@ -2186,7 +2207,11 @@ func _relay_miniboss(s: Site) -> void:
 	var angle := rng.randf() * TAU
 	var dist := rng.randf_range(zone[1].x, zone[1].y)
 	var at: Vector2 = (zone[0] as Vector2) + Vector2(cos(angle), sin(angle)) * dist
-	var enemy = ctx.spawner.spawn_enemy("miniboss", ctx.terrain.drop_point(at.x, at.y, BRUTE_DROP))
+	var world_num := int(ctx.stages.world_of(ctx.run.stage)) if ctx.stages != null and ctx.run != null else 1
+	var mb_kind := miniboss_kind_for_world(world_num)
+	var enemy = ctx.spawner.spawn_enemy(mb_kind, ctx.terrain.drop_point(at.x, at.y, BRUTE_DROP))
+	if enemy == null and mb_kind != "miniboss":
+		enemy = ctx.spawner.spawn_enemy("miniboss", ctx.terrain.drop_point(at.x, at.y, BRUTE_DROP))
 	s.minibosses_sent += 1
 	if enemy != null:
 		s.minibosses.append(enemy)

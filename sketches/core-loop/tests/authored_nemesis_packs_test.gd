@@ -44,10 +44,18 @@ func _initialize() -> void:
 # carry the same pack ids and kinds as alpha_defs.gd. The four *_linked packs are alpha-only
 # (the Linker is not on the park table), so they are set aside on both sides.
 func _same_tables() -> void:
-	for stage in range(1, AlphaDefs.COUNT + 1):
+	for stage in [1, 2]:
 		var a := _comparable(AlphaDefs.of(stage)["packs"])
 		var p := _comparable(ParkDefs.of(stage)["packs"])
 		_t.eq("stage %d: park and alpha pack ids and kinds match" % stage, p, a)
+	for stage in [3, 4, 5, 6]:
+		var p_packs: Array = ParkDefs.of(stage)["packs"]
+		_t.check("stage %d: park restores linker pack" % stage, p_packs.any(func(pk): return String(pk["id"]).ends_with("_linked") and "linker" in pk["kinds"]))
+		_t.check("stage %d: park prunes W1 mob bloat from W2/W3 packs" % stage,
+			p_packs.all(func(pk): return not ("chaser" in pk["kinds"]) and not ("lobber" in pk["kinds"]) and not ("plated_brute" in pk["kinds"]) and not ("swatter" in pk["kinds"]) and not ("catch_trap" in pk["kinds"]) and not ("mag_trapper" in pk["kinds"])))
+	for stage in [5, 6]:
+		var p_packs: Array = ParkDefs.of(stage)["packs"]
+		_t.check("stage %d: park wires anchor_crew into W3 packs" % stage, p_packs.any(func(pk): return "anchor_crew" in pk["kinds"]))
 	var drifted := _comparable(ParkDefs.of(3)["packs"]).duplicate(true)
 	drifted.pop_back()
 	_t.check("control: a park table missing a pack differs from alpha", drifted != _comparable(AlphaDefs.of(3)["packs"]))
@@ -164,6 +172,16 @@ func _control() -> void:
 # alpha table's kill-first share under SHARE_MIN. Plating is the axis of Sable (pylon_engineer)
 # and Tally; Tarn, the Runner (spread), the Caster and the Cannon are spared by it.
 func _plate_press() -> void:
+	if _table == ParkDefs:
+		for stage in [5, 6]:
+			var found := {}
+			for pack in _table.of(stage)["packs"]:
+				if String(pack["id"]).ends_with("_guard") or String(pack["id"]).ends_with("_wall"):
+					found = pack
+					break
+			_t.check(_name + "stage %d presses pylon_engineer via biome-aligned deflector pack" % stage,
+				not found.is_empty() and Nemesis.pack_presses("pylon_engineer", found["kinds"]) and not Nemesis.pack_presses("tarn", found["kinds"]))
+		return
 	var pressed := ["pylon_engineer", "tally"]
 	var spared := ["tarn", "runner_gunner", "demolitions_caster", "remembered_cannon"]
 	for stage in [5, 6]:

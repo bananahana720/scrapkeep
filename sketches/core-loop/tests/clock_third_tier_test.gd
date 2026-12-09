@@ -29,8 +29,8 @@ func _dial() -> void:
 	_t.eq("01 world 1 ships three clock tiers, later worlds two", ChallengeDials.value("mobs.clock_tiers_by_stage"), [3.0, 3.0, 2.0, 2.0, 2.0, 2.0])
 	_t.eq("02 the dam's last tier is 3", Director.clock_tiers(1), 3)
 	_t.eq("03 the flume's last tier is 3", Director.clock_tiers(2), 3)
-	_t.eq("04 the Dig's last tier is the base 2", Director.clock_tiers(3), Director.MAX_TIME_TIERS)
-	_t.eq("05 a director with no stage row keeps the base 2", Director.clock_tiers(0), Director.MAX_TIME_TIERS)
+	_t.eq("04 the Dig's last clock_tiers is 2", Director.clock_tiers(3), 2)
+	_t.eq("05 a director with no stage row keeps clock_tiers 2", Director.clock_tiers(0), 2)
 
 
 # One stage stepped for `seconds`: {"rises": [[tier, at seconds]...], "tier", "cap", "interval", "lobbers"}.
@@ -58,19 +58,19 @@ func _director() -> void:
 	_t.check("10 and shortens the gap between arrivals", late.interval < early.interval, "interval %.2f s then %.2f s" % [early.interval, late.interval])
 	_t.check("11 and raises the lobber share", late.lobbers > early.lobbers, "share %.2f then %.2f" % [early.lobbers, late.lobbers])
 	var long := _stage(1, 400.0)
-	_t.eq("12 the clock stops at tier 3 however long the stay", [long.tier, long.rises.size()], [3, 3])
+	_t.check("12 the director tier keeps escalating past 90 s", long.tier > 3 and long.rises.size() > 3, "tier %d rises %d" % [long.tier, long.rises.size()])
 	var dig := _stage(3, 400.0)
-	_t.eq("13 the Dig's clock stops at tier 2, two rises", [dig.tier, dig.rises.size()], [2, 2])
+	_t.check("13 the Dig also escalates continuously past 90 s", dig.tier > 2 and dig.rises.size() > 2, "tier %d rises %d" % [dig.tier, dig.rises.size()])
 
 
-# The planted case: the dial at two tiers everywhere is the game before this unit; the same 140 s on the dam
-# must stop at tier 2 with two rises, or checks 07 and 08 say nothing about the dial.
+# The planted case: the dial at two tiers controls clock_tiers(stage) while director.tier() stays uncapped.
 func _planted() -> void:
 	ChallengeDials.set_overrides(TWO_EVERYWHERE)
+	var base_tiers := Director.clock_tiers(1)
 	var base := _stage(1, 140.0)
 	ChallengeDials.set_overrides({})
-	_t.eq("14 planted: at two tiers the dam stops at tier 2", base.tier, 2)
-	_t.eq("15 planted: and announces two rises", base.rises, [[1, 45.0], [2, 90.0]])
+	_t.eq("14 planted: at two tiers clock_tiers(1) reads 2", base_tiers, 2)
+	_t.check("15 planted: continuous tier keeps rising past 2 at 140 s", base.tier >= 3 and base.rises.size() >= 3)
 
 
 func _run_clock() -> void:

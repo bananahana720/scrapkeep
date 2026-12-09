@@ -51,17 +51,17 @@ const TAG_AXES := {"air": ["air"], "burst": ["weapon"], "close": ["contact"], "r
 	"traps": ["contact"], "stealth": ["weapon"]}
 const CLASS_AXIS_SHARE := 0.25
 const TIER_SECONDS := 45.0
-const MAX_TIME_TIERS := 2
 const SPIKE_TIERS := 2
 const BASE_INTERVAL := 6.5
 const MIN_INTERVAL := 1.5
 const FIRST_SPAWN := 4.0
 const HEFT_CAP_STEP := 2
-const HARD_CAP := 24
+const NEAR_FIGHTER_CAP := Cards.NEAR_FIGHTER_CAP
 const HOLD_M := 150.0
 const LEAVE_M := 260.0
 const NEVER_HOLDS := ["warden"]
-const FAR_CEILING := 32
+const HORDE_TOTAL_BASE := Cards.HORDE_TOTAL_BASE
+const RISK_BEACON_MAX := 5
 const ARRIVAL := 1.0
 const AHEAD_SHARE := 0.6
 const AHEAD_CONE := 0.6108652
@@ -91,6 +91,12 @@ var _run_tier_reader := Callable()
 var credits := 0.0
 var credits_accrued := 0.0
 var credits_spent := 0.0
+var near_fighter_cap := NEAR_FIGHTER_CAP
+var risk_beacons := 0
+var credit_bank := {"surge": 0.0, "elite": 0.0, "holdout": 0.0}
+var surge_releases := 0
+var elite_releases := 0
+var holdout_releases := 0
 var spike := false
 var threat := 1.0
 var world := 1
@@ -191,19 +197,23 @@ func normal_affix_for_spawn(spawn: Dictionary) -> String:
 	if not bool(spawn.get("elite", false)):
 		return ""
 	var kind_idx := int(spawn.get("kind", -1))
-	if kind_idx < 0 or kind_idx >= KIND_NAMES.size() or KIND_NAMES[kind_idx] != "plated_brute":
+	if kind_idx < 0 or kind_idx >= KIND_NAMES.size():
 		return ""
-	var chosen := EliteAffixes.for_arrival(_normal_affix_serial)
+	var chosen := EliteAffixes.for_world(world, _normal_affix_serial)
 	_normal_affix_serial += 1
 	return chosen
 
 
+func difficulty_coefficient() -> float:
+	return Cards.difficulty_coefficient(stage_time, current_stage(), spike, risk_beacons)
+
+
 func tier() -> int:
-	return mini(int(stage_time / TIER_SECONDS), clock_tiers(dial_stage))
+	return Cards.continuous_tier(stage_time, TIER_SECONDS)
 
 
-static func clock_tiers(stage: int) -> int:
-	return maxi(0, roundi(ChallengeDials.by_stage_or("mobs.clock_tiers_by_stage", stage, MAX_TIME_TIERS)))
+static func clock_tiers(stage_num: int) -> int:
+	return maxi(0, roundi(ChallengeDials.by_stage_or("mobs.clock_tiers_by_stage", stage_num, 2)))
 
 
 func effective_tier() -> int:
@@ -226,17 +236,36 @@ func rest_scale() -> float:
 	return maxf(RunTier.REST_DIAL_FLOOR, 1.0 - world * float(dial_steps.aggression))
 
 
-func cap() -> int:
-	var base := int(round((6 + effective_tier() * 2) * threat * scale("pack_scale") * ChallengeDials.stage_mult("mobs.pack_scale", dial_stage)))
+func near_cap() -> int:
+	var raw := int(round((6 + effective_tier() * 2) * threat * scale("pack_scale") * ChallengeDials.stage_mult("mobs.pack_scale", dial_stage)))
 	if run_tier() != 0:
-		base = int(round((6 + effective_tier() * 2) * threat * scale("pack_scale") * ChallengeDials.stage_mult("mobs.pack_scale", dial_stage) * RunTier.row(run_tier()).cap_weight))
-	return mini(HARD_CAP, base + HEFT_CAP_STEP * maxi(0, heft_class - 1))
+		raw = int(round(float(raw) * RunTier.row(run_tier()).cap_weight))
+	return Cards.near_cap_for(raw + HEFT_CAP_STEP * maxi(0, heft_class - 1), near_fighter_cap)
+
+
+func total_cap() -> int:
+	var scale_mult := scale("pack_scale") * ChallengeDials.stage_mult("mobs.pack_scale", dial_stage)
+	var base := Cards.horde_cap_for(current_stage(), difficulty_coefficient(), risk_beacons, scale_mult)
+	if run_tier() != 0:
+		base = int(round(float(base) * RunTier.row(run_tier()).cap_weight))
+	return maxi(near_fighter_cap, base)
+
+
+func cap() -> int:
+	var coeff_bonus := int(floor(maxf(0.0, difficulty_coefficient() - 1.0) * 6.0))
+	var base := int(round((6 + effective_tier() * 2 + coeff_bonus) * threat * scale("pack_scale") * ChallengeDials.stage_mult("mobs.pack_scale", dial_stage)))
+	if run_tier() != 0:
+		base = int(round((6 + effective_tier() * 2 + coeff_bonus) * threat * scale("pack_scale") * ChallengeDials.stage_mult("mobs.pack_scale", dial_stage) * RunTier.row(run_tier()).cap_weight))
+	return mini(total_cap(), base + HEFT_CAP_STEP * maxi(0, heft_class - 1))
 
 
 func interval() -> float:
-	if run_tier() == 0:
-		return maxf(MIN_INTERVAL, (BASE_INTERVAL - effective_tier() * 0.7) / threat * scale("interval_scale") * ChallengeDials.stage_mult("mobs.interval_scale", dial_stage))
-	return maxf(MIN_INTERVAL, (BASE_INTERVAL - effective_tier() * 0.7) / threat * scale("interval_scale") * ChallengeDials.stage_mult("mobs.interval_scale", dial_stage) * RunTier.row(run_tier()).interval_weight)
+	var coeff := maxf(1.0, difficulty_coefficient())
+	var raw := (BASE_INTERVAL - effective_tier() * 0.45) / (threat * (0.75 + 0.25 * coeff))
+	var mult := scale("interval_scale") * ChallengeDials.stage_mult("mobs.interval_scale", dial_stage)
+	if run_tier() != 0:
+		mult *= RunTier.row(run_tier()).interval_weight
+	return maxf(MIN_INTERVAL, raw * mult)
 
 
 func lobber_share() -> float:
@@ -340,22 +369,77 @@ static func leaves(at: Vector2, ball: Vector2) -> bool:
 	return at.distance_to(ball) > LEAVE_M
 
 
-static func held_count(held: int, total: int) -> int:
-	return HARD_CAP if total >= FAR_CEILING else held
+static func held_count(held: int, total: int, horde_limit := HORDE_TOTAL_BASE) -> int:
+	if total >= horde_limit:
+		return horde_limit
+	if total >= NEAR_FIGHTER_CAP:
+		return total
+	return held
+
+
+func near_saturated(near_alive: int) -> bool:
+	return near_alive >= near_fighter_cap
 
 
 func income_per_second() -> float:
-	return Cards.I0 * (1.0 + Cards.K * effective_tier())
+	var coeff := maxf(1.0, difficulty_coefficient())
+	var raw_interval := maxf(MIN_INTERVAL, (BASE_INTERVAL - float(effective_tier()) * 0.45) / (0.75 + 0.25 * coeff))
+	return Cards.I0 * (BASE_INTERVAL / raw_interval)
 
 
 func credit_pack_cost(kinds: Array, is_elite := false) -> float:
 	return Cards.cost(kinds, is_elite)
 
 
+func total_bank_held() -> float:
+	var total := 0.0
+	for k in credit_bank:
+		total += float(credit_bank[k])
+	return total
+
+
+func spendable_credits() -> float:
+	return maxf(0.0, credits - total_bank_held())
+
+
+func trigger_risk_beacon(count := 1) -> float:
+	var add := mini(RISK_BEACON_MAX - risk_beacons, maxi(1, count))
+	if add <= 0:
+		return 0.0
+	risk_beacons += add
+	var bonus := Cards.RISK_BEACON_CREDIT_BONUS * float(add)
+	credits += bonus
+	credits_accrued += bonus
+	release_banked_credits("surge", true)
+	return bonus
+
+
+func release_banked_credits(kind: String, force := false) -> float:
+	if not credit_bank.has(kind):
+		return 0.0
+	var avail := float(credit_bank.get(kind, 0.0))
+	var threshold := Cards.bank_threshold(kind)
+	if avail <= 0.0 or (not force and avail < threshold):
+		return 0.0
+	credit_bank[kind] = 0.0
+	match kind:
+		"surge":
+			surge_releases += 1
+		"elite":
+			elite_releases += 1
+		"holdout":
+			holdout_releases += 1
+	return avail
+
+
 func _accrue(delta: float) -> void:
 	var income := delta * income_per_second()
 	credits += income
 	credits_accrued += income
+	var earmark := Cards.bank_earmark(income, not elite.is_empty())
+	for bucket in earmark:
+		var cap_b := Cards.bank_cap(bucket)
+		credit_bank[bucket] = minf(cap_b, float(credit_bank.get(bucket, 0.0)) + float(earmark[bucket]))
 
 
 func _credit_advance(delta: float, alive_count: int, ball: Vector2, velocity: Vector2, forward: Vector2) -> void:
@@ -363,8 +447,14 @@ func _credit_advance(delta: float, alive_count: int, ball: Vector2, velocity: Ve
 	if room <= 0:
 		return
 	_accrue(delta)
+	if spike and float(credit_bank.get("holdout", 0.0)) >= Cards.HOLDOUT_MIN_BANK:
+		release_banked_credits("holdout")
 	if _next_pack.is_empty():
 		_next_pack = _draw_credit()
+	if _next_pack == elite and float(credit_bank.get("elite", 0.0)) >= Cards.ELITE_MIN_BANK:
+		release_banked_credits("elite")
+	if float(credit_bank.get("surge", 0.0)) >= Cards.SURGE_MIN_BANK:
+		release_banked_credits("surge")
 	if _next_pack.is_empty() or _next_pack.kinds.size() > room:
 		return
 	while room > 0:
@@ -375,7 +465,7 @@ func _credit_advance(delta: float, alive_count: int, ball: Vector2, velocity: Ve
 		var kinds: Array = _next_pack.kinds
 		var is_elite: bool = _next_pack == elite
 		var price := credit_pack_cost(kinds, is_elite)
-		if kinds.size() > room or price > credits:
+		if kinds.size() > room or price > spendable_credits():
 			return
 		var at := spawn_spot(ball, velocity, forward)
 		if at == Vector2.INF:
@@ -484,11 +574,9 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 			arrival["elite"] = true
 		if riders.has(i):
 			arrival["rider"] = true
-		if is_elite and run_tier() >= RunTier.HARD and kinds[i] == "plated_brute":
-			arrival["affix"] = EliteAffixes.for_arrival(_elite_packs_made)
+		if is_elite and (run_tier() >= RunTier.HARD or world >= DIG_WORLD or normal_affix_active()):
+			arrival["affix"] = EliteAffixes.for_world(world, _elite_packs_made + i)
 			affixed = true
-		elif is_elite and world == DIG_WORLD:
-			arrival["affix"] = EliteAffixes.PLATED
 		arrivals.append(arrival)
 		assigned.append(spot)
 		queued += 1

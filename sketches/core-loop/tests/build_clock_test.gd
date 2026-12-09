@@ -91,9 +91,9 @@ func _check_schedule() -> void:
 		clock.stage = stage
 		per_stage = per_stage and clock.tiers() == Director.clock_tiers(stage)
 	_report("difficulty schedule is the director's", RunClock.DIFFICULTY_TICK == Director.TIER_SECONDS
-			and RunClock.DIFFICULTY_TIERS == Director.MAX_TIME_TIERS and per_stage,
+			and RunClock.DIFFICULTY_TIERS == Director.clock_tiers(0) and per_stage,
 		"build %.0f s x %d tiers, director %.0f s x %d; every stage's last tier agrees: %s" % [RunClock.DIFFICULTY_TICK, RunClock.DIFFICULTY_TIERS,
-			Director.TIER_SECONDS, Director.MAX_TIME_TIERS, per_stage])
+			Director.TIER_SECONDS, Director.clock_tiers(0), per_stage])
 
 
 func _check_record() -> void:

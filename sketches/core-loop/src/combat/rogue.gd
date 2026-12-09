@@ -53,6 +53,9 @@ const TURN_SECONDS := 2.0
 const CUE_LEAD := 0.5
 const CUED_TOTAL := CUE_LEAD + ChallengeDials.TELL_FLOOR
 const ATTACK_IDS := {"sweep": "E34", "drop": "E35", "haul": "E36", "dump": "E37", "harpoon": "E38", "whip": "E39"}
+const CARVE_COLLAPSE_REACH := 12.0
+
+signal biome_synergy(rogue_kind: String, verb: String, at: Vector3)
 
 enum State { STALK, WIND, STRIKE, WEAK, TURN, CUE }
 
@@ -63,6 +66,12 @@ var site_scale := 1.0
 var state := State.STALK
 var attack := ""
 var attacks := 0
+var carve_collapse_count := 0
+var wall_carve_active := false
+var last_carve_at := Vector3.INF
+var verb_braced := false
+var perch_drop_active := false
+var perch_drop_count := 0
 var landed_attack := ""
 var weak_windows := 0
 var hits_landed := 0
@@ -130,11 +139,33 @@ func enter_phase(next: int) -> void:
 	_facts_end(true)
 	_clear_telegraph()
 	_out = 0.0
+	wall_carve_active = false
+	verb_braced = false
+	perch_drop_active = false
+	set_meta("verb_braced", false)
 	if _hook != null:
 		_hook.position = _hook_rest
 	_enter(State.TURN)
 	if is_instance_valid(_reaction_bus) and _reaction_bus.has_signal("fight_phase_changed"):
 		_reaction_bus.fight_phase_changed.emit(kind, phase, 2)
+
+
+func _biome_verb() -> String:
+	if kind == "rogue_skip" and attack == "dump":
+		return "wall_carve_collapse"
+	if kind == "rogue_tender" and attack == "harpoon":
+		return "verb_brace"
+	if kind == "rogue_tender" and attack == "whip":
+		return "perch_drop"
+	return ""
+
+
+func _facts_dict(phase_name: String) -> Dictionary:
+	var out := super._facts_dict(phase_name)
+	var verb := _biome_verb()
+	if verb != "":
+		out["biome_synergy"] = verb
+	return out
 
 
 func take_damage(amount: float) -> float:
@@ -185,9 +216,23 @@ func plating_now() -> float:
 
 
 func knock(direction: Vector3, force: float) -> void:
-	if attack == "haul" and (state == State.WIND or state == State.STRIKE):
+	if (attack == "haul" or verb_braced) and (state == State.WIND or state == State.STRIKE):
 		return
 	super.knock(direction, force)
+
+
+func step_sim(delta: float) -> void:
+	_physics_process(delta)
+
+
+func begin_attack_seq(to_ball: Vector3, seq := -1) -> void:
+	if seq >= 0:
+		_next = seq % row.attacks.size()
+	_begin_attack(to_ball)
+
+
+func finish_attack_cleanup() -> void:
+	_clear_telegraph()
 
 
 func _physics_process(delta: float) -> void:
@@ -292,6 +337,12 @@ func _begin_attack(to_ball: Vector3) -> void:
 		"whip":
 			_commit_ring(Threat.Type.INSTANT, global_position, _size("radius"), reach)
 	_facts_manage(telegraph())
+	if not _atk.is_empty():
+		_atk["row"] = String(ATTACK_IDS.get(attack, _atk.get("row", "")))
+	wall_carve_active = kind == "rogue_skip" and attack == "dump"
+	verb_braced = kind == "rogue_tender" and attack == "harpoon"
+	perch_drop_active = kind == "rogue_tender" and attack == "whip"
+	set_meta("verb_braced", verb_braced)
 	_enter(State.WIND)
 
 
@@ -334,10 +385,38 @@ func _strike(delta: float) -> void:
 			_move(delta, Vector3.ZERO)
 			if _hits_this_strike == 0 and t >= 1.0 - delta / maxf(_seconds("strike"), 0.0001):
 				_hits_this_strike = 1
+				if kind == "rogue_skip" and attack == "dump":
+					_trigger_carve_collapse(shape.global_position)
+				elif kind == "rogue_tender" and attack == "whip":
+					_trigger_perch_drop(shape.global_position)
 				if shape.contains(_ball()):
 					var away := _ball() - shape.global_position
 					away.y = 0.0
 					_land(away.normalized() if away.length() > 0.1 else Vector3.ZERO)
+
+
+func _trigger_carve_collapse(at: Vector3) -> void:
+	carve_collapse_count += 1
+	last_carve_at = at
+	biome_synergy.emit(kind, "wall_carve_collapse", at)
+	if world_root != null:
+		var world_node = world_root.get_node_or_null("World")
+		if world_node != null:
+			if world_node.get("activities") != null and world_node.activities.has_method("carve_near"):
+				world_node.activities.carve_near(at, CARVE_COLLAPSE_REACH)
+			if world_node.get("ctx") != null and world_node.ctx.get("events") != null:
+				world_node.ctx.events.world_fact.emit("wall_carve_collapse", at)
+
+
+func _trigger_perch_drop(at: Vector3) -> void:
+	perch_drop_count += 1
+	verb_braced = false
+	set_meta("verb_braced", false)
+	biome_synergy.emit(kind, "verb_brace_perch_drop", at)
+	if world_root != null:
+		var world_node = world_root.get_node_or_null("World")
+		if world_node != null and world_node.get("ctx") != null and world_node.ctx.get("events") != null:
+			world_node.ctx.events.world_fact.emit("perch_dropped", at)
 
 
 func _land(direction: Vector3) -> void:
@@ -353,6 +432,10 @@ func _open_weak_window() -> void:
 	if _hook != null:
 		_hook.position = _hook_rest
 	_out = 0.0
+	wall_carve_active = false
+	verb_braced = false
+	perch_drop_active = false
+	set_meta("verb_braced", false)
 	weak_windows += 1
 	_enter(State.WEAK)
 

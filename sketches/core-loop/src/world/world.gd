@@ -93,6 +93,7 @@ var _picks_opened := {}
 var _picks_waiting: Array[int] = []
 var _class_picks_owed := 0
 var _pressure := -1.0
+var _affix_serial := 0
 const BUILD_REFRESH := 1.0
 var _build_clock := BUILD_REFRESH
 var _vault_pending := false
@@ -690,16 +691,35 @@ func _announced_at(fact: Dictionary) -> Vector3:
 	return at
 
 
+static func miniboss_kind_for_world(world_num: int) -> String:
+	match clampi(world_num, 1, 3):
+		2:
+			return "rogue_skip"
+		3:
+			return "rogue_tender"
+		_:
+			return MINIBOSS_KIND
+
+
+func spawn_miniboss_at(at: Vector2) -> void:
+	_spawn_miniboss(at)
+
+
 func _spawn_miniboss(at: Vector2) -> void:
 	var rect: Rect2 = terrain.map().play_rect
 	var x := clampf(at.x, rect.position.x, rect.end.x)
 	var z := clampf(at.y, rect.position.y, rect.end.y)
-	last_miniboss_at = terrain.drop_point(x, z, 2.4)
+	var world_num: int = director.world if director != null else int(ctx.stages.world_of(ctx.run.stage))
+	var mb_kind := miniboss_kind_for_world(world_num)
+	var drop := ROGUE_CLEARANCE if mb_kind != MINIBOSS_KIND else 2.4
+	last_miniboss_at = terrain.drop_point(x, z, drop)
 	if ctx.calm or not ctx.can_spawn():
 		return
-	var enemy = ctx.spawner.spawn_enemy(MINIBOSS_KIND, last_miniboss_at)
+	var enemy = ctx.spawner.spawn_enemy(mb_kind, last_miniboss_at)
+	if enemy == null and mb_kind != MINIBOSS_KIND:
+		enemy = ctx.spawner.spawn_enemy(MINIBOSS_KIND, terrain.drop_point(x, z, 2.4))
 	if enemy == null:
-		ctx.spawner.spawn_enemy(MINIBOSS_FALLBACK, last_miniboss_at)
+		ctx.spawner.spawn_enemy(MINIBOSS_FALLBACK, terrain.drop_point(x, z, 2.4))
 
 
 func _watch_rogue(ball: Vector3) -> void:
@@ -842,7 +862,7 @@ func director_held() -> int:
 		var kind = enemy.get("kind")
 		if Director.holds(String(kind) if kind != null else "", Vector2(enemy.global_position.x, enemy.global_position.z), ball):
 			held += 1
-	return Director.held_count(held, total)
+	return Director.held_count(held, total, director.total_cap())
 
 
 func _step_director(delta: float) -> void:
@@ -877,7 +897,8 @@ func _step_director(delta: float) -> void:
 		if affix == "":
 			affix = director.normal_affix_for_spawn(spawn)
 		if all_elite and affix == "":
-			affix = "plated"
+			affix = EliteAffixes.for_world(director.world, _affix_serial)
+			_affix_serial += 1
 		var copies := 2 if double_shift and kind_name != "dispatcher" else 1
 		for copy_idx in copies:
 			var offset := Vector2(2.6, 0.0) if copy_idx == 1 else Vector2.ZERO
@@ -888,8 +909,8 @@ func _step_director(delta: float) -> void:
 			else:
 				enemy = ctx.spawner.spawn_enemy(kind_name, terrain.drop_point(at.x + offset.x, at.y + offset.y, 2.4), affix, Vector3.INF, hp_mult)
 			if enemy != null:
-				if affix != "" and affix != EliteAffixes.PLATED and not enemy.has_meta("elite_affix") and enemy.has_method("apply_elite_affix"):
-					enemy.apply_elite_affix(affix, director.world)
+				if affix != "" and not enemy.has_meta("elite_affix"):
+					EliteAffixes.apply_to_enemy(enemy, affix, director.world)
 				enemy.set_meta("pack_seq", int(spawn.get("pack", -1)))
 				locks.note_member(enemy, int(spawn.get("pack", -1)), spawn.get("rider", false))
 			if (spawn.get("elite", false) or all_elite) and enemy != null:
