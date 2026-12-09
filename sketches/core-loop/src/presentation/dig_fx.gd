@@ -101,9 +101,9 @@ func _build_subterranean_motes() -> void:
 	mote_transforms.clear()
 	for i in count:
 		var origin := Vector3(rng.randf_range(-42.0, 42.0), rng.randf_range(2.0, 24.0), rng.randf_range(-42.0, 42.0))
-		var spark := (i % 2) == 0
-		# Vivid molten amber-gold embers (distinct from HAZARD red) + dark comic-inked basalt ash chips.
-		var col := Color(0.99, 0.80, 0.30, 0.96) if spark else Color(0.42, 0.32, 0.25, 0.82)
+		var spark := (i % 6) != 0
+		# Vivid molten amber-gold embers (83% incandescent embers, 17% dark charcoal basalt ash).
+		var col := Color(0.99, 0.80, 0.30, 0.96) if spark else Color(0.24, 0.18, 0.14, 0.82)
 		var speed := rng.randf_range(0.75, 1.65) if spark else rng.randf_range(0.28, 0.64)
 		var phase := rng.randf_range(0.0, TAU)
 		_mote_seeds.append({"origin": origin, "speed": speed, "phase": phase, "spark": spark})
@@ -133,9 +133,10 @@ void fragment() {
 	vec3 ember_deep = vec3(0.694, 0.145, 0.022);
 	vec3 ember_mid = mix(ember_deep, vec3(0.905, 0.485, 0.072), smoothstep(0.28, 0.60, facing + vein * 0.22));
 	vec3 ember = mix(ember_mid, vec3(0.980, 0.840, 0.280), smoothstep(0.68, 0.88, facing + vein * 0.18));
-	vec3 ash = mix(vec3(0.036, 0.024, 0.018), vec3(0.125, 0.072, 0.045), smoothstep(0.45, 0.68, facing));
-	vec3 fill = mix(ash, ember, spark_flag);
-	vec3 edge = mix(vec3(0.018, 0.011, 0.008), vec3(0.320, 0.068, 0.014), spark_flag * 0.72);
+	// Deep glowing cinder-orange for secondary motes (zero dull flat grey silhouettes!).
+	vec3 cinder = mix(vec3(0.560, 0.085, 0.015), vec3(0.860, 0.280, 0.032), smoothstep(0.32, 0.72, facing + vein * 0.20));
+	vec3 fill = mix(cinder, ember, spark_flag);
+	vec3 edge = vec3(0.260, 0.048, 0.010);
 	ALBEDO = mix(fill, edge, rim * 0.92);
 	ALPHA = COLOR.a;
 }

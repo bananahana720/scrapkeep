@@ -78,7 +78,7 @@ const SPECS := {
 const SPEC_STYLE := {
 	"steam_puff": 1.0,
 	"steam_jet": 1.0,
-	"cache_wisp": 1.0,
+	"cache_wisp": 2.0,
 	"dig_dust": 2.0,
 	"net_dust": 3.0,
 	"brass_spark": 1.0,
@@ -150,27 +150,27 @@ void fragment() {
 	float hi_band = smoothstep(0.32 - aa, 0.42 + aa, ndl);
 	float sh_band = 1.0 - smoothstep(-0.22 - aa, -0.08 + aa, ndl);
 	vec3 base = tint.rgb * COLOR.rgb;
-	vec3 col_hi = base * 1.14 + vec3(0.05, 0.04, 0.02);
-	vec3 col_mid = base * 0.96;
-	vec3 col_sh = base * vec3(0.68, 0.67, 0.72);
-	vec3 edge_ink = ink_colour;
+	vec3 col_hi = mix(base * 1.15, vec3(0.86, 0.80, 0.66), 0.42);
+	vec3 col_mid = base * 0.82;
+	vec3 col_sh = base * vec3(0.40, 0.35, 0.36);
+	vec3 edge_ink = vec3(0.015, 0.013, 0.011);
 	if (fx_style > 2.5) {
-		// Highdraft airy net dust: true-linear #E3E1CD ivory highlight, #ABC1C8 sky shadow, #3A444B slate ink.
+		// Highdraft airy net dust: true-linear #E3E1CD ivory highlight, #ABC1C8 sky shadow, bold #3A444B slate ink.
 		col_hi = mix(base, vec3(0.768, 0.753, 0.610), 0.72);
 		col_mid = mix(base * 0.82, vec3(0.560, 0.640, 0.620), 0.60);
 		col_sh = mix(base * 0.62, vec3(0.407, 0.533, 0.578), 0.68);
-		edge_ink = vec3(0.042, 0.058, 0.070);
+		edge_ink = vec3(0.024, 0.035, 0.044);
 	} else if (fx_style > 1.5) {
-		// Dig volcanic basalt dust: true-linear charcoal soot (#4C372B/#352B25) with warm rust (#9A5931) & molten under-glow!
-		col_hi = vec3(0.115, 0.068, 0.044);
-		col_mid = vec3(0.068, 0.038, 0.024);
-		col_sh = vec3(0.032, 0.021, 0.015);
-		float under_lit = smoothstep(0.18, -0.55, p.y) * (1.0 - smoothstep(0.0, 0.78, v_life));
-		float ember_rim = (1.0 - smoothstep(0.0, 0.72, v_life)) * smoothstep(rim_w * 0.20, rim_w * 0.90, band) * (1.0 - smoothstep(rim_w * 0.90, rim_w * 2.0, band));
-		col_mid = mix(col_mid, vec3(0.323, 0.100, 0.030), under_lit * 0.82);
-		col_mid = mix(col_mid, vec3(0.870, 0.285, 0.035), ember_rim * 0.78);
-		col_hi = mix(col_hi, vec3(0.480, 0.160, 0.042), under_lit * 0.58);
-		edge_ink = vec3(0.018, 0.011, 0.008);
+		// Dig volcanic basalt soot: true dark charcoal (#352B25/#4C372B) with warm rust (#9A5931) & molten under-glow!
+		col_hi = vec3(0.055, 0.035, 0.024);
+		col_mid = vec3(0.032, 0.020, 0.014);
+		col_sh = vec3(0.016, 0.011, 0.008);
+		float under_lit = smoothstep(0.22, -0.55, p.y) * (1.0 - smoothstep(0.0, 0.82, v_life));
+		float ember_rim = (1.0 - smoothstep(0.0, 0.74, v_life)) * smoothstep(rim_w * 0.45, rim_w * 1.10, band) * (1.0 - smoothstep(rim_w * 1.10, rim_w * 2.10, band));
+		col_mid = mix(col_mid, vec3(0.360, 0.115, 0.030), under_lit * 0.88);
+		col_mid = mix(col_mid, vec3(0.920, 0.310, 0.035), ember_rim * 0.82);
+		col_hi = mix(col_hi, vec3(0.480, 0.160, 0.040), under_lit * 0.62);
+		edge_ink = vec3(0.010, 0.007, 0.005);
 	} else if (fx_style > 0.5) {
 		// Fleet pressurized steam & soot: warm parchment highlight, soot-taupe shadow, pitch-black oil flecks.
 		col_hi = mix(base * 1.05, vec3(0.78, 0.68, 0.48), 0.42);
@@ -182,15 +182,15 @@ void fragment() {
 	}
 	vec3 col = mix(col_mid, col_hi, hi_band);
 	col = mix(col, col_sh, sh_band * 0.86);
-	// Bold comic ink contour framing BOTH outer cloud silhouette and interior Swiss-cheese cutouts.
-	float ink_w = max(rim_w * (fx_style > 0.5 && fx_style < 2.5 ? 0.58 : 0.48), aa * 1.5);
-	float e_ink = 1.0 - smoothstep(0.0, ink_w, band);
-	col = mix(col, edge_ink, e_ink * 0.96);
+	// Solid-plateau comic charcoal keyline framing BOTH outer silhouette and interior cutouts on sunlit sand & dark basalt!
+	float ink_w = max(rim_w * 0.72, aa * 2.2);
+	float e_ink = 1.0 - smoothstep(ink_w * 0.50, ink_w, band);
+	col = mix(col, edge_ink, e_ink * 0.98);
 	ALBEDO = col;
 	// Keep surviving eroded cel islands opaque & crisp inside their ink contour right up to dissolve (no ghostly fade!).
-	float solid_a = smoothstep(0.0, 0.04 + aa, band) * smoothstep(0.0, 0.14, COLOR.a) * smoothstep(1.0, 0.92, v_life);
-	float base_a = max(tint.a, 0.88);
-	ALPHA = clamp(base_a * solid_a, 0.0, 0.96) * smoothstep(lens_fade.x, lens_fade.y, length(VERTEX));
+	float solid_a = smoothstep(0.0, aa * 1.1, band) * smoothstep(0.0, 0.14, COLOR.a) * smoothstep(1.0, 0.92, v_life);
+	float base_a = max(tint.a, 0.92);
+	ALPHA = clamp(base_a * solid_a, 0.0, 0.98) * smoothstep(lens_fade.x, lens_fade.y, length(VERTEX));
 }
 """],
 	"glow": ["unshaded, cull_disabled, blend_add, depth_draw_never", "billboard", """
@@ -199,54 +199,59 @@ uniform sampler2D radial_mask : filter_linear_mipmap, repeat_disable, hint_defau
 uniform sampler2D wind_mask : filter_linear_mipmap, repeat_disable, hint_default_white;
 void fragment() {
 	vec2 uv_p = vec2(v_seed > 0.5 ? (1.0 - UV.x) : UV.x, UV.y);
+	vec2 p = uv_p * 2.0 - 1.0;
 	float g = max(COLOR.r, max(COLOR.g, COLOR.b));
 	vec3 base = tint.rgb * min(COLOR.rgb, vec3(1.0));
-	float life_cut = mix(0.10, 0.82, pow(clamp(v_life, 0.0, 1.0), 1.15));
+	float life_cut = mix(0.08, 0.74, pow(clamp(v_life, 0.0, 1.0), 1.35));
 	float mask = 0.0;
 	vec3 col = base;
 	if (fx_style > 1.5) {
-		// Old Works: true-linear electric #9DEA72 lime + #93EBD0 aqua-cyan limbs + tight #BEF0C3 core (zero AgX whiteout!).
+		// Old Works: crisp forked geometric bolts strictly gated inside radial_mask.g (ZERO full-quad Voronoi spiderweb!).
 		float arc = texture(radial_mask, uv_p).g;
-		float web = texture(erosion_mask, uv_p * 1.35 + vec2(v_seed * 0.67, v_seed * 0.29)).b;
-		mask = max(arc, arc * 0.58 + web * 0.36);
+		float web = texture(erosion_mask, uv_p * 1.25 + vec2(v_seed * 0.67, v_seed * 0.29)).b;
+		vec2 q = abs(p);
+		float diamond = 1.0 - smoothstep(0.18, 0.72, q.x * 1.35 + q.y * 0.85);
+		float bolt = pow(max(arc, 0.0), 0.68) * (0.86 + 0.24 * web);
+		mask = v_seed > 0.65 ? max(bolt, diamond * 0.95) : bolt;
 		float aa = max(fwidth(mask), 0.015);
 		if (mask < life_cut) {
 			discard;
 		}
 		float band = mask - life_cut;
 		float limb_t = smoothstep(0.05 - aa, 0.16 + aa, band);
-		float core_t = smoothstep(0.32 - aa, 0.48 + aa, band);
-		vec3 petrol_rim = vec3(0.014, 0.055, 0.065);
-		vec3 aqua_limb = mix(vec3(0.10, 0.72, 0.48), vec3(0.26, 0.78, 0.10), v_seed * 0.60);
-		vec3 mint_core = vec3(0.46, 0.88, 0.50);
-		col = mix(petrol_rim, aqua_limb, limb_t);
-		col = mix(col, mint_core, core_t * 0.82);
+		float core_t = smoothstep(0.34 - aa, 0.52 + aa, band);
+		// Split cleanly between vivid saturated #9DEA72 electric lime and #93EBD0 aqua-cyan (zero whiteout!).
+		bool is_lime = v_seed > 0.42;
+		vec3 petrol_rim = vec3(0.020, 0.120, 0.140);
+		vec3 bolt_limb = is_lime ? vec3(0.28, 0.90, 0.06) : vec3(0.06, 0.82, 0.62);
+		vec3 mint_core = is_lime ? vec3(0.56, 0.96, 0.24) : vec3(0.32, 0.94, 0.78);
+		col = mix(petrol_rim, bolt_limb, limb_t);
+		col = mix(col, mint_core, core_t * 0.72);
 		ALBEDO = col;
-		ALPHA = clamp(tint.a * smoothstep(0.0, 0.16, COLOR.a) * smoothstep(0.0, 0.05 + aa, band) * 0.62, 0.0, 0.66);
+		ALPHA = clamp(tint.a * smoothstep(0.0, 0.14, COLOR.a) * smoothstep(0.0, 0.04 + aa, band) * 0.72, 0.0, 0.74);
 	} else if (fx_style > 0.5) {
-		// Dig incandescent molten slag splash & embers: true-linear #D96E2C -> #F09736 -> #F4C155 -> tight #FDEF98 core!
-		vec2 p = uv_p * 2.0 - 1.0;
+		// Dig incandescent molten slag splash & embers: blazing #D96E2C -> #F09736 -> #F4C155 -> #FDEF98 core!
 		float ember = texture(radial_mask, uv_p).b;
-		float drop = 1.0 - smoothstep(0.30, 0.90, length(vec2(p.x * 1.30, p.y * 0.92 - 0.08)));
-		float spark = texture(erosion_mask, uv_p * 1.25 + vec2(v_seed * 0.43, v_seed * 0.81)).b;
-		mask = max(ember, drop * (0.60 + 0.38 * spark));
+		float drop = 1.0 - smoothstep(0.24, 0.94, length(vec2(p.x * 1.18, p.y * 0.88 - 0.06)));
+		float spark = texture(erosion_mask, uv_p * 1.2 + vec2(v_seed * 0.43, v_seed * 0.81)).b;
+		mask = max(ember * 1.15, drop * (0.68 + 0.40 * spark));
 		float aa = max(fwidth(mask), 0.015);
 		if (mask < life_cut) {
 			discard;
 		}
 		float band = mask - life_cut;
-		float mid_t = smoothstep(0.08 - aa, 0.22 + aa, band);
-		float gold_t = smoothstep(0.24 - aa, 0.40 + aa, band);
-		float core_t = smoothstep(0.44 - aa, 0.62 + aa, band);
-		vec3 slag_red = vec3(0.680, 0.125, 0.018);
-		vec3 molten_orange = vec3(0.870, 0.285, 0.030);
-		vec3 molten_gold = vec3(0.910, 0.520, 0.082);
-		vec3 hot_yellow = vec3(0.980, 0.820, 0.260);
+		float mid_t = smoothstep(0.06 - aa, 0.18 + aa, band);
+		float gold_t = smoothstep(0.20 - aa, 0.36 + aa, band);
+		float core_t = smoothstep(0.38 - aa, 0.56 + aa, band);
+		vec3 slag_red = vec3(0.760, 0.140, 0.018);
+		vec3 molten_orange = vec3(0.950, 0.320, 0.032);
+		vec3 molten_gold = vec3(1.020, 0.580, 0.090);
+		vec3 hot_yellow = vec3(1.060, 0.880, 0.280);
 		col = mix(slag_red, molten_orange, mid_t);
 		col = mix(col, molten_gold, gold_t);
 		col = mix(col, hot_yellow, core_t * 0.85);
 		ALBEDO = col;
-		ALPHA = clamp(tint.a * smoothstep(0.0, 0.18, COLOR.a) * smoothstep(0.0, 0.06 + aa, band) * 0.56, 0.0, 0.60);
+		ALPHA = clamp(tint.a * smoothstep(0.0, 0.16, COLOR.a) * smoothstep(0.0, 0.05 + aa, band) * 0.76, 0.0, 0.80);
 	} else {
 		// Serrated comic shockwave / impact burst (14-spike fracture ring -> angular cinders).
 		float ring = texture(wind_mask, uv_p).b;
@@ -271,49 +276,56 @@ uniform sampler2D radial_mask : filter_linear_mipmap, repeat_disable, hint_defau
 void fragment() {
 	float along = UV.y;
 	float across = abs(UV.x * 2.0 - 1.0);
-	float w = fx_style > 1.5 ? 0.98 : mix(1.0, 0.22, along);
+	float w = fx_style > 1.5 ? 0.98 : mix(1.0, 0.28, along);
 	vec2 uv_s = vec2(v_seed > 0.5 ? (1.0 - UV.x) : UV.x, UV.y);
-	float life_cut = mix(0.10, 0.78, pow(clamp(v_life, 0.0, 1.0), 1.15));
+	float life_cut = mix(0.08, 0.72, pow(clamp(v_life, 0.0, 1.0), 1.30));
 	float mask_val = 0.0;
 	if (fx_style > 1.5) {
-		// Old Works arc_fizz: full-width forked polygonal mitered zigzag lightning (joint-break erosion).
+		// Old Works arc_fizz: thick crisp forked geometric lightning gated strictly inside radial_mask.g (ZERO spiderweb!).
 		float arc = texture(radial_mask, uv_s).g;
 		float ridge = texture(erosion_mask, uv_s * vec2(1.1, 1.5) + vec2(v_seed * 0.71, v_seed * 0.19)).b;
-		mask_val = max(arc, arc * 0.62 + ridge * 0.38);
+		mask_val = pow(max(arc, 0.0), 0.66) * (0.86 + 0.24 * ridge);
 	} else {
 		// Fleet brass spark & combat streaks: bold directional spearhead cone + axial diamond slivers.
 		float spear = texture(radial_mask, uv_s).b;
 		float slit = texture(erosion_mask, uv_s * vec2(1.4, 0.9) + vec2(v_seed * 0.53, v_seed * 0.27)).a;
-		mask_val = spear * (0.72 + 0.34 * slit);
+		mask_val = spear * (0.76 + 0.34 * slit);
 	}
 	float aa = max(fwidth(mask_val), 0.015);
 	if (mask_val < life_cut) {
 		discard;
 	}
 	float band = mask_val - life_cut;
-	float body = smoothstep(0.0, 0.06 + aa, band) * (1.0 - smoothstep(w * 0.80, w, across));
+	float body = smoothstep(0.0, aa * 1.1, band) * (1.0 - smoothstep(w * 0.84, w, across));
 	float tip = 1.0 - smoothstep(0.88, 1.0, 1.0 - along);
-	float core = smoothstep(0.26 - aa, 0.44 + aa, band) * (1.0 - along * 0.55);
-	float hot = clamp(heat * (1.0 - v_life) * core * 0.38, 0.0, 0.42);
+	float core = smoothstep(0.26 - aa, 0.44 + aa, band) * (1.0 - along * 0.50);
+	float hot = clamp(heat * (1.0 - v_life) * core * 0.26, 0.0, 0.30);
 	vec3 base_tint = tint.rgb * %s;
 	if (fx_style > 1.5) {
-		// True-linear Old Works #9DEA72 electric lime + #93EBD0 aqua-cyan + small #BEF0C3 core (zero whiteout!).
-		float edge_t = 1.0 - smoothstep(0.0, max(0.09, aa * 1.4), band);
-		vec3 aqua_col = mix(vec3(0.10, 0.74, 0.50), vec3(0.28, 0.80, 0.12), v_seed * 0.58);
-		base_tint = mix(aqua_col, vec3(0.50, 0.88, 0.54), core * 0.68);
-		base_tint = mix(base_tint, vec3(0.018, 0.068, 0.078), edge_t * 0.65);
-		hot *= 0.25;
+		// Vivid split between #9DEA72 electric lime and #93EBD0 aqua-cyan forked bolts (zero white capillary bush!).
+		float edge_t = 1.0 - smoothstep(0.04, max(0.11, aa * 1.6), band);
+		bool is_lime = v_seed > 0.40;
+		vec3 bolt_col = is_lime ? vec3(0.28, 0.90, 0.06) : vec3(0.06, 0.82, 0.62);
+		vec3 core_col = is_lime ? vec3(0.56, 0.96, 0.24) : vec3(0.32, 0.94, 0.78);
+		base_tint = mix(bolt_col, core_col, core * 0.70);
+		base_tint = mix(base_tint, vec3(0.020, 0.120, 0.140), edge_t * 0.68);
+		hot *= 0.15;
 	} else if (fx_style > 0.5) {
 		// True-linear Fleet brass sparks (#9B6E40 bronze rim -> #D9A85E brass mid -> #F8E3A1 warm gold core!).
 		vec3 bronze_edge = vec3(0.260, 0.110, 0.032);
-		vec3 brass_mid = vec3(0.710, 0.390, 0.098);
-		vec3 brass_hi = vec3(0.940, 0.740, 0.280);
+		vec3 brass_mid = vec3(0.740, 0.420, 0.105);
+		vec3 brass_hi = vec3(0.960, 0.760, 0.290);
 		base_tint = mix(bronze_edge, brass_mid, smoothstep(0.05, 0.18, band));
 		base_tint = mix(base_tint, brass_hi, core * 0.85);
-		hot *= 0.22;
+		hot *= 0.18;
+	} else {
+		// Combat crit/spark streaks: deep saturated inner fill so bright amber pops hard inside solid charcoal keyline!
+		vec3 sat_mid = mix(base_tint * 0.88, base_tint * base_tint * 1.35 + base_tint * 0.35, 0.55);
+		base_tint = mix(sat_mid, min(base_tint * 1.25 + vec3(0.08, 0.06, 0.01), vec3(1.08)), core * 0.75);
+		hot *= 0.32;
 	}
 	ALBEDO = mix(base_tint, vec3(1.0), hot);%s
-	ALPHA = tint.a * smoothstep(0.0, 0.14, COLOR.a) * body * tip * (fx_style > 0.5 ? 0.68 : 1.0)%s;
+	ALPHA = clamp(tint.a * smoothstep(0.0, 0.14, COLOR.a) * body * tip * (fx_style > 1.5 ? 0.72 : (fx_style > 0.5 ? 0.78 : 1.0)), 0.0, 0.98)%s;
 }
 """],
 	"chunk": ["diffuse_toon, specular_disabled, cull_back, blend_mix, depth_draw_opaque", "chunk", """
@@ -554,8 +566,8 @@ static func look_material(kind: String, blend := "mix") -> ShaderMaterial:
 		var body: String = row[2]
 		if kind == "streak":
 			modes = modes % ("blend_add, depth_draw_never" if blend == "add" else "blend_mix, depth_draw_opaque")
-			var ink := "\n\tALBEDO = mix(ALBEDO, ink_colour, max(smoothstep(w * 0.5, w * 0.62, across), 1.0 - smoothstep(0.0, max(0.09, aa * 1.4), band)) * 0.92);"
-			body = body % (["min(COLOR.rgb, vec3(1.0))", "", " * (1.0 - smoothstep(0.0, 1.0, across)) * 0.82"] if blend == "add" else ["COLOR.rgb", ink, ""])
+			var ink := "\n\tfloat s_ink = max(smoothstep(w * 0.48, w * 0.54, across), 1.0 - smoothstep(0.13, max(0.24, aa * 2.2), band));\n\tALBEDO = mix(ALBEDO, ink_colour, s_ink);\n\tALBEDO = mix(ALBEDO, vec3(0.014, 0.013, 0.011), s_ink * 0.88);"
+			body = body % (["min(COLOR.rgb, vec3(1.0))", "", " * (1.0 - smoothstep(0.0, 1.0, across)) * 0.86"] if blend == "add" else ["COLOR.rgb", ink, ""])
 		var vertex: String = {"billboard": _BILLBOARD, "streak": _STREAK_VERTEX, "chunk": _CHUNK_VERTEX}[row[1]]
 		var shader := Shader.new()
 		shader.code = (_HEAD % modes) + vertex + body

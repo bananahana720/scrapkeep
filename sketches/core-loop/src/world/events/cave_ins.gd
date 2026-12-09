@@ -213,80 +213,115 @@ static func _rebar_cluster_mesh() -> ArrayMesh:
 
 
 static func _dust_plume_mesh(radius: float, height: float) -> ArrayMesh:
+	# Sculpted 3D multi-tiered stack of 15 overlapping cumulus cel dust lobes rising cleanly ABOVE/BEHIND visible rubble!
+	# Zero open tin-can tubes, zero flat top cuts, zero raw SphereMesh primitives (1 single ArrayMesh draw call).
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segs := 18
-	var rings := 4
-	for ring in rings:
-		var v0 := float(ring) / float(rings)
-		var v1 := float(ring + 1) / float(rings)
-		var r0 := lerpf(radius * 0.56, radius * 1.15, v0)
-		var r1 := lerpf(radius * 0.56, radius * 1.15, v1)
-		var y0 := lerpf(-height * 0.45, height * 0.92, v0)
-		var y1 := lerpf(-height * 0.45, height * 0.92, v1)
-		for s in segs:
-			var u0 := float(s) / float(segs)
-			var u1 := float(s + 1) / float(segs)
-			var a0 := u0 * TAU
-			var a1 := u1 * TAU
-			var w0 := 1.0 + 0.14 * sin(a0 * 5.0 + v0 * 3.0)
-			var w1 := 1.0 + 0.14 * sin(a1 * 5.0 + v0 * 3.0)
-			var w2 := 1.0 + 0.14 * sin(a1 * 5.0 + v1 * 3.0)
-			var w3 := 1.0 + 0.14 * sin(a0 * 5.0 + v1 * 3.0)
-			var p0 := Vector3(cos(a0) * r0 * w0, y0, sin(a0) * r0 * w0)
-			var p1 := Vector3(cos(a1) * r0 * w1, y0, sin(a1) * r0 * w1)
-			var p2 := Vector3(cos(a1) * r1 * w2, y1, sin(a1) * r1 * w2)
-			var p3 := Vector3(cos(a0) * r1 * w3, y1, sin(a0) * r1 * w3)
-			st.set_uv(Vector2(u0, v0))
-			st.add_vertex(p0)
-			st.set_uv(Vector2(u1, v0))
-			st.add_vertex(p1)
-			st.set_uv(Vector2(u1, v1))
-			st.add_vertex(p2)
-			st.set_uv(Vector2(u0, v0))
-			st.add_vertex(p0)
-			st.set_uv(Vector2(u1, v1))
-			st.add_vertex(p2)
-			st.set_uv(Vector2(u0, v1))
-			st.add_vertex(p3)
-	st.generate_normals()
+	var r := radius
+	var h := height
+	# Tier 1: Lower billowing dust collar (5 plump lobes ringing sides/rear so front grey rubble boulders remain readable!).
+	var collar: Array = [
+		[Vector3(-r * 0.72, h * 0.14, -r * 0.12), Vector3(r * 0.48, h * 0.34, r * 0.46)],
+		[Vector3(r * 0.74, h * 0.12, -r * 0.08), Vector3(r * 0.46, h * 0.32, r * 0.44)],
+		[Vector3(-r * 0.38, h * 0.22, -r * 0.62), Vector3(r * 0.54, h * 0.38, r * 0.50)],
+		[Vector3(r * 0.42, h * 0.20, -r * 0.58), Vector3(r * 0.50, h * 0.36, r * 0.48)],
+		[Vector3(0.0, h * 0.36, -r * 0.22), Vector3(r * 0.62, h * 0.44, r * 0.58)],
+	]
+	# Tier 2: Mid-column swelling cumulus billows climbing cleanly above rubble.
+	var mid: Array = [
+		[Vector3(-r * 0.44, h * 0.66, -r * 0.14), Vector3(r * 0.52, h * 0.42, r * 0.50)],
+		[Vector3(r * 0.46, h * 0.72, -r * 0.10), Vector3(r * 0.50, h * 0.42, r * 0.48)],
+		[Vector3(0.06, h * 0.84, r * 0.12), Vector3(r * 0.56, h * 0.44, r * 0.52)],
+		[Vector3(-r * 0.18, h * 0.96, -r * 0.32), Vector3(r * 0.54, h * 0.44, r * 0.52)],
+		[Vector3(r * 0.24, h * 1.12, -r * 0.18), Vector3(r * 0.52, h * 0.42, r * 0.50)],
+	]
+	# Tier 3: Lush rounded domed cumulus crown + asymmetric upper puff turrets (100% closed rounded top!).
+	var crown: Array = [
+		[Vector3(-r * 0.34, h * 1.28, 0.04), Vector3(r * 0.48, h * 0.38, r * 0.46)],
+		[Vector3(r * 0.32, h * 1.36, -0.06), Vector3(r * 0.44, h * 0.36, r * 0.44)],
+		[Vector3(-0.04, h * 1.48, -0.08), Vector3(r * 0.56, h * 0.44, r * 0.54)],
+		[Vector3(r * 0.18, h * 1.72, 0.06), Vector3(r * 0.36, h * 0.30, r * 0.36)],
+		[Vector3(-r * 0.22, h * 1.66, -0.14), Vector3(r * 0.34, h * 0.28, r * 0.34)],
+	]
+	var lobe_idx := 0
+	for tier in [collar, mid, crown]:
+		for item in tier:
+			_add_cumulus_lobe(st, item[0], item[1], lobe_idx)
+			lobe_idx += 1
 	return st.commit()
+
+
+static func _add_cumulus_lobe(st: SurfaceTool, center: Vector3, radii: Vector3, seed_id: int) -> void:
+	var rings := 7
+	var segs := 14
+	for iy in rings:
+		var v0 := float(iy) / float(rings)
+		var v1 := float(iy + 1) / float(rings)
+		var phi0 := v0 * PI
+		var phi1 := v1 * PI
+		for ix in segs:
+			var u0 := float(ix) / float(segs)
+			var u1 := float(ix + 1) / float(segs)
+			var th0 := u0 * TAU
+			var th1 := u1 * TAU
+			var p00 := _lobe_pt(center, radii, phi0, th0, seed_id)
+			var p10 := _lobe_pt(center, radii, phi0, th1, seed_id)
+			var p11 := _lobe_pt(center, radii, phi1, th1, seed_id)
+			var p01 := _lobe_pt(center, radii, phi1, th0, seed_id)
+			var n00 := (p00 - center).normalized()
+			var n10 := (p10 - center).normalized()
+			var n11 := (p11 - center).normalized()
+			var n01 := (p01 - center).normalized()
+			for vtx in [[p00, n00, Vector2(u0, v0)], [p11, n11, Vector2(u1, v1)], [p10, n10, Vector2(u1, v0)],
+					[p00, n00, Vector2(u0, v0)], [p01, n01, Vector2(u0, v1)], [p11, n11, Vector2(u1, v1)]]:
+				st.set_normal(vtx[1])
+				st.set_uv(vtx[2])
+				st.add_vertex(vtx[0])
+
+
+static func _lobe_pt(center: Vector3, radii: Vector3, phi: float, th: float, seed_id: int) -> Vector3:
+	var sx := sin(phi) * cos(th)
+	var sy := cos(phi)
+	var sz := sin(phi) * sin(th)
+	var bump := 1.0 + 0.08 * sin(th * 3.0 + float(seed_id) * 1.7) * sin(phi * 2.0)
+	return center + Vector3(sx * radii.x, sy * radii.y, sz * radii.z) * bump
 
 
 func _make_plume_material() -> ShaderMaterial:
 	if _plume_shader == null:
 		_plume_shader = Shader.new()
 		_plume_shader.code = """shader_type spatial;
-render_mode unshaded, cull_disabled, blend_mix, depth_draw_never;
+render_mode unshaded, cull_back, blend_mix, depth_draw_opaque;
 uniform sampler2D erosion_map : filter_linear_mipmap, repeat_enable, hint_default_white;
 uniform sampler2D radial_map : filter_linear_mipmap, repeat_enable, hint_default_white;
-uniform vec3 dust_hi : source_color = vec3(0.88, 0.72, 0.46);
-uniform vec3 dust_mid : source_color = vec3(0.62, 0.48, 0.34);
-uniform vec3 dust_shadow : source_color = vec3(0.28, 0.20, 0.15);
-uniform vec3 ink_col : source_color = vec3(0.11, 0.08, 0.06);
+uniform vec3 dust_hi : source_color = vec3(0.93, 0.88, 0.75);
+uniform vec3 dust_mid : source_color = vec3(0.77, 0.64, 0.45);
+uniform vec3 dust_shadow : source_color = vec3(0.42, 0.31, 0.22);
+uniform vec3 ink_col : source_color = vec3(0.12, 0.09, 0.07);
 uniform float motion = 1.0;
+varying vec3 v_world_n;
+
+void vertex() {
+	v_world_n = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
+}
 
 void fragment() {
-	float t = TIME * 0.48 * motion;
-	float billow = texture(erosion_map, vec2(UV.x * 2.4 + t * 0.22, UV.y * 1.35 - t * 0.55)).r;
-	float puffs = texture(radial_map, vec2(fract(UV.x * 3.0), fract(UV.y * 1.6 - t * 0.45))).r;
-	float crown_wave = 0.72 + 0.26 * sin(UV.x * 18.8495 + t * 1.2) * (0.5 + 0.5 * puffs);
-	float edge_y = smoothstep(0.0, 0.14, UV.y) * (1.0 - smoothstep(crown_wave - 0.16, crown_wave, UV.y));
-	float field = (billow * 0.58 + puffs * 0.52) * edge_y;
-	float aa = max(fwidth(field), 0.015);
-	float cut = 0.22;
-	if (field < cut) {
-		discard;
-	}
-	float band = field - cut;
-	float hi_t = smoothstep(0.22 - aa, 0.34 + aa, band);
-	float mid_t = smoothstep(0.09 - aa, 0.18 + aa, band);
-	float rim_ink = 1.0 - smoothstep(0.0, max(0.095, aa * 1.5), band);
+	float t = TIME * 0.22 * motion;
+	float fold = texture(erosion_map, vec2(UV.x * 1.8 + t * 0.15, UV.y * 1.4 - t * 0.28)).r;
+	// Lush 3-band gouache comic cel lighting across 3D cumulus dust domes (ZERO hollow tin-can holes or leopard spots!).
+	vec3 key_dir = normalize(vec3(-0.42, 0.78, 0.46));
+	float ndl = dot(normalize(v_world_n), key_dir) + (fold - 0.5) * 0.24;
+	float aa = clamp(fwidth(ndl), 0.015, 0.055);
+	float hi_t = smoothstep(0.28 - aa, 0.36 + aa, ndl);
+	float mid_t = smoothstep(-0.18 - aa, -0.08 + aa, ndl);
+	float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
+	// Solid-plateau #1F1711 Fresnel silhouette ink framing every billowing cumulus cloud lobe!
+	float sil_ink = 1.0 - smoothstep(0.22, 0.34, facing);
 	vec3 col = mix(dust_shadow, dust_mid, mid_t);
-	col = mix(col, dust_hi, hi_t * (0.45 + 0.55 * UV.y));
-	col = mix(col, ink_col, rim_ink * 0.94);
+	col = mix(col, dust_hi, hi_t);
+	col = mix(col, ink_col, sil_ink * 0.96);
 	ALBEDO = col;
-	ALPHA = clamp(smoothstep(0.0, 0.06 + aa, band) * 0.92, 0.0, 0.94);
+	ALPHA = 1.0;
 }
 """
 	var mat := ShaderMaterial.new()

@@ -210,9 +210,9 @@ static func _klaxon_beam_mesh() -> ArrayMesh:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var segs := 14
-	var length := 19.0
+	var length := 13.5
 	var r0 := 0.88
-	var r1 := 4.2
+	var r1 := 3.4
 	for side in [-1.0, 1.0]:
 		for s in segs:
 			var a0 := TAU * float(s) / float(segs)
@@ -296,27 +296,25 @@ uniform float intensity = 0.45;
 uniform float motion = 1.0;
 
 void fragment() {
-	float along = smoothstep(0.0, 0.08, UV.x) * (1.0 - smoothstep(0.55, 1.0, UV.x));
+	// Clean longitudinal taper (zero bleed past cone tip) + opaque solid-plateau #1F1D19 comic edge accent!
+	float along = smoothstep(0.0, 0.07, UV.x) * (1.0 - smoothstep(0.50, 0.92, UV.x));
 	float facing = abs(dot(normalize(NORMAL), normalize(VIEW)));
-	float fresnel = smoothstep(0.10, 0.52, facing);
-	// Graphic cel-stepped radiating acoustic warning wave bands + dark ink accent framing horn cone!
-	float wave = sin((UV.x * 5.0 - TIME * 1.4 * motion) * 6.283185) * 0.5 + 0.5;
-	float ray = texture(streak_map, vec2(UV.y * 2.5, UV.x * 1.2 - TIME * 0.45 * motion)).a;
-	float field = (0.48 + 0.34 * wave + 0.28 * ray) * along * fresnel;
-	float aa = max(fwidth(field), 0.015);
-	float cut = 0.14;
-	if (field < cut) {
-		discard;
-	}
-	float band = field - cut;
-	float hi_t = smoothstep(0.24 - aa, 0.38 + aa, band);
-	float rim_ink = 1.0 - smoothstep(0.0, max(0.075, aa * 1.4), band);
-	vec3 orange_band = mix(beam_color, vec3(0.870, 0.285, 0.032), 0.55);
-	vec3 gold_core = vec3(0.920, 0.540, 0.095);
-	vec3 col = mix(orange_band, gold_core, hi_t);
-	col = mix(col, vec3(0.018, 0.014, 0.011), rim_ink * 0.90);
+	float cone_edge = smoothstep(0.02, 0.08, facing);
+	float edge_ink = 1.0 - smoothstep(0.14, 0.25, facing);
+	// Crisp hard-stepped radiating amber-orange acoustic arcs (#F4C155 -> #F09736) framed by #1F1D19!
+	float pulse_wave = sin((UV.x * 4.5 - TIME * 1.4 * motion) * 6.283185) * 0.5 + 0.5;
+	float ray = texture(streak_map, vec2(UV.y * 2.2, UV.x * 1.1 - TIME * 0.42 * motion)).a;
+	float band_t = smoothstep(0.42, 0.50, pulse_wave * 0.68 + ray * 0.32);
+	float core_t = smoothstep(0.68, 0.78, pulse_wave * 0.58 + facing * 0.42);
+	vec3 deep_orange = vec3(0.840, 0.220, 0.024);
+	vec3 warm_amber = vec3(0.920, 0.500, 0.070);
+	vec3 gold_core = vec3(0.980, 0.780, 0.220);
+	vec3 col = mix(deep_orange, warm_amber, band_t);
+	col = mix(col, gold_core, core_t * 0.75);
+	col = mix(col, vec3(0.014, 0.012, 0.010), edge_ink * 0.96);
+	float wave_alpha = mix(0.72, 1.0, band_t);
 	ALBEDO = col;
-	ALPHA = clamp(smoothstep(0.0, 0.05 + aa, band) * clamp(0.45 + intensity * 0.88, 0.0, 0.88), 0.0, 0.88);
+	ALPHA = clamp(along * cone_edge * max(wave_alpha, edge_ink) * clamp(0.56 + intensity * 0.80, 0.0, 0.92), 0.0, 0.92);
 }
 """
 	var mat := ShaderMaterial.new()
