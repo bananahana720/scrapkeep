@@ -97,6 +97,7 @@ const TOPPLED := ["toppled", "last_toppled"]
 const SWAP_ROW := "spire_top_ramp"
 const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon"]
 const UNPLACED := ["perch_spires", "needles", "hoodoo_forest", "split_spire", "spire_top_ramp"]
+const SCATTER_ROWS := ["watch_butte", "turnstone", "alcove_butte", "signal_butte", "gauntlet_west", "gauntlet_east", "alcove_talus"]
 const PERCH_XZ := [[0.0, 515.0], [39.0, 447.5], [-39.0, 447.5]]
 const PERCH_TOP_M := 12.0
 
@@ -237,6 +238,11 @@ func _run() -> void:
 	var planted := pin_failures(plant)
 	print("[planted] %s" % "; ".join(planted))
 	t.check("planted copy breaks four pins", planted.size() == 4, "%d: %s" % [planted.size(), "; ".join(planted)])
+	var gb_plant: Dictionary = park.duplicate(true)
+	for r in gb_plant["park_rows"]:
+		if String(r["id"]) == "watch_butte":
+			r["recipe"] = ParkRecipes.GREYBOX + "sky_island"
+	t.check("planted greybox row breaks pins (positive control)", not pin_failures(gb_plant).is_empty())
 	var f := FileAccess.open(PLANT_PATH, FileAccess.WRITE)
 	f.store_string(JSON.stringify(plant, " "))
 	f.close()
@@ -301,14 +307,22 @@ static func pin_failures(park: Dictionary) -> Array:
 		var id := String(r["id"])
 		rows[id] = true
 		var recipe := String(r["recipe"])
-		if UNPLACED.has(id):
+		if recipe.begins_with(ParkRecipes.GREYBOX):
+			out.append("%s carries greybox recipe %s (zero greybox allowed)" % [id, recipe])
+		elif UNPLACED.has(id):
 			if recipe != "":
 				out.append("%s carries recipe %s, want none (left unplaced)" % [id, recipe])
 		elif DRESSED.has(id):
 			if recipe != DRESSED[id] or not (ParkRecipes.SENSOR_ONLY.has(recipe) or ResourceLoader.exists(ParkRecipes.GLB_DIR + recipe + ".glb")):
 				out.append("%s carries recipe %s, want %s%s" % [id, recipe, DRESSED[id], "" if ParkRecipes.SENSOR_ONLY.has(DRESSED[id]) else " with its GLB"])
-		elif recipe != "greybox:" + String(r["element"]) and not (r["element"] == "anchor_field" and ParkRecipes.ANCHOR_KITS.has(recipe)):
-			out.append("%s carries recipe %s, want greybox:%s" % [id, recipe, r["element"]])
+		elif SCATTER_ROWS.has(id):
+			if recipe != ParkRecipes.SCATTER_DRESSED:
+				out.append("%s carries recipe %s, want scatter" % [id, recipe])
+		elif String(r["element"]) == "ground":
+			if recipe != "":
+				out.append("%s carries recipe %s, want empty ground recipe" % [id, recipe])
+		elif not (r["element"] == "anchor_field" and ParkRecipes.ANCHOR_KITS.has(recipe)):
+			out.append("%s carries unexpected recipe %s for %s" % [id, recipe, r["element"]])
 		if id.ends_with("_rise"):
 			out.append("reversed-ramp row %s is back" % id)
 		if String(r["element"]) == "kicker" and String(r["stamp"]) != "":

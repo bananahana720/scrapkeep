@@ -48,10 +48,10 @@ SHELL_PROUD = 0.02
 ROPE_H = 0.1
 
 HEX = {
-    "slick_red": "a9553a", "deep_red": "7d3a2a", "cream": "e3d3ad", "sandstone": "c6a274", "oxide": "9b513a",
-    "varnish": "3a2e29", "bone": "d2c5a5", "sage": "6b7a4e", "dry_sage": "8a8a56", "juniper": "4b5c3e", "pine": "3f5238",
+    "slick_red": "a6846a", "deep_red": "866955", "cream": "dfd4bc", "sandstone": "c8b496", "oxide": "9a7860",
+    "varnish": "463d37", "bone": "d2c5a5", "sage": "6b7a4e", "dry_sage": "8a8a56", "juniper": "4b5c3e", "pine": "3f5238",
     "timber": "7a5a3d", "grey_timber": "8c7e6b", "rope": "c9b27c", "rope_dark": "4a4234", "net_cloth": "5a5240",
-    "copper": "b77843", "charcoal": "242a28", "water": "bfe3ea", "mist": "e9f2ef", "balloon_red": "b5503a",
+    "copper": "b77843", "charcoal": "242a28", "water": "bfe3ea", "mist": "e9f2ef", "balloon_red": "a66e54",
     "balloon_cream": "e6d8b4",
 }
 
@@ -264,14 +264,20 @@ def k_top(z):
 
 
 def slick(x, z):
-    """Cross-bedded red and cream slickrock with varnish streaks near the walls."""
+    """Weathered warm sandstone & muted terracotta slickrock with varnish edges and pale caprock lip contrast."""
     w = 0.5 + 0.5 * math.sin(0.85 * x + 0.32 * z + 1.3 * math.sin(0.35 * z + 0.4 * x))
-    t = min(1.0, max(0.0, (w - 0.35) / 0.3))
-    c = lerp(lerp(col("deep_red"), col("slick_red"), 0.5 + 0.5 * math.sin(0.5 * z - 0.7 * x)), col("sandstone"), 0.55 * t)
-    edge = max(0.0, (abs(x) - 5.6) / 1.4)
-    c = lerp(c, col("varnish"), 0.55 * min(1.0, edge) * (0.5 + 0.5 * math.sin(2.2 * z + 7 * x)))
-    if z > K_L - 0.55:
-        c = lerp(c, col("cream"), 0.8)
+    t = min(1.0, max(0.0, (w - 0.18) / 0.64))
+    c = lerp(lerp(col("deep_red"), col("slick_red"), 0.5 + 0.5 * math.sin(0.5 * z - 0.7 * x)), col("sandstone"), 0.62 * t)
+    # Subtle worn racing centerline highlight + dark graphic outer curb framing
+    center_wear = max(0.0, 1.0 - (abs(x) / 4.2) ** 2)
+    c = lerp(c, col("sandstone"), 0.24 * center_wear)
+    edge = max(0.0, (abs(x) - 5.3) / 1.7)
+    c = lerp(c, col("varnish"), 0.56 * min(1.0, edge) * (0.55 + 0.45 * math.sin(2.2 * z + 7 * x)))
+    # Crisp high-speed launch threshold band at the lip (dark warning shadow + bright pale caprock)
+    if K_L - 1.25 < z <= K_L - 0.85:
+        c = lerp(c, col("varnish"), 0.48)
+    elif z > K_L - 0.85:
+        c = lerp(c, col("cream"), 0.82)
     return c
 
 
@@ -308,6 +314,17 @@ def build_kicker_base():
     for sign in (-1, 1):
         wall(s, [(z, k_top(z)) for z in zs], lambda u, y, sg=sign: (sg * hw, y, u), inside, sign)
     wall(s, [(-hw + i * 1.0, K_H) for i in range(15)], lambda u, y: (u, y, K_L), inside, 1)
+    # Sculpted overhanging caprock lip cornice + stepped side stone buttress ribs (outside |x|<=hw ride lane)
+    s.chunk((0.0, K_H - 0.36, K_L + 0.14), (K_W + 0.32, 0.34, 0.28), 0.0, 91, col("cream"), jitter=0.0)
+    s.chunk((0.0, K_H - 0.54, K_L + 0.06), (K_W + 0.18, 0.18, 0.14), 0.0, 92, col("varnish"), jitter=0.0)
+    for sign in (-1, 1):
+        for zb in (4.0, 7.6, 10.6):
+            hb = k_top(zb)
+            if hb > 0.35:
+                s.chunk((sign * (hw + 0.18), 0.0, zb), (0.36, hb * 0.92, 0.75), 0.0, int(zb * 10) + (1 if sign > 0 else 2),
+                        col("sandstone" if zb < 9.0 else "cream"), jitter=0.04, top=0.72)
+                # Structural riveted iron launch-lip clamp strap on the side buttress
+                s.chunk((sign * (hw + 0.26), hb * 0.55, zb), (0.14, 0.16, 0.82), 0.0, int(zb * 7), col("charcoal"), jitter=0.0)
     s.poly([(-hw, 0.0, 0.0), (hw, 0.0, 0.0), (hw, 0.0, K_L), (-hw, 0.0, K_L)], col("sandstone"), up=(0.0, -1.0, 0.0))
     chevrons(s)
     return s
@@ -396,18 +413,28 @@ def net_post_at(s, x, z, solid_col=False):
     s.ring_solid(r0, r1, col("grey_timber"), caps=(False, True))
     if solid_col:
         return
+    # Heavy bolted steel base gusset plinth + 4 structural knee braces at post foot
+    base_col0 = [(x + 0.82 * math.cos(math.tau * i / sides), -0.4, z + 0.82 * math.sin(math.tau * i / sides)) for i in range(sides)]
+    base_col1 = [(x + 0.68 * math.cos(math.tau * i / sides), 0.65, z + 0.68 * math.sin(math.tau * i / sides)) for i in range(sides)]
+    s.ring_solid(base_col0, base_col1, col("charcoal"), caps=(False, True))
+    sx = -1.0 if x > 0 else 1.0
+    sz_in = 1.0 if z < N_Z * 0.5 else -1.0
+    # Diagonal steel gusset knee bracing the timber mast into the deck border
+    s.rope((x + sx * 1.45, 0.05, z), (x + sx * 0.45, 2.2, z), 0.22, 0.18, col("charcoal"))
+    s.rope((x, 0.05, z + sz_in * 1.45), (x, 2.2, z + sz_in * 0.45), 0.22, 0.18, col("charcoal"))
     for k in range(1, 5):
         y = 3.0 * k
-        rr = 0.6 - (0.26 * (y + 0.4) / (N_POST + 0.4)) + 0.05
+        rr = 0.6 - (0.26 * (y + 0.4) / (N_POST + 0.4)) + 0.06
         a = [(x + rr * math.cos(math.tau * i / sides), y, z + rr * math.sin(math.tau * i / sides)) for i in range(sides)]
-        b = [(p[0], y + 0.22, p[2]) for p in a]
-        s.ring_solid(a, b, col("rope"), caps=(False, False))
-    cap0 = [(x + 0.5 * math.cos(math.tau * i / sides), N_POST, z + 0.5 * math.sin(math.tau * i / sides)) for i in range(sides)]
-    cap1 = [(x + 0.3 * math.cos(math.tau * i / sides), N_POST + 0.5, z + 0.3 * math.sin(math.tau * i / sides)) for i in range(sides)]
+        b = [(p[0], y + 0.26, p[2]) for p in a]
+        s.ring_solid(a, b, col("charcoal" if k % 2 == 0 else "rope"), caps=(False, False))
+    cap0 = [(x + 0.54 * math.cos(math.tau * i / sides), N_POST, z + 0.54 * math.sin(math.tau * i / sides)) for i in range(sides)]
+    cap1 = [(x + 0.34 * math.cos(math.tau * i / sides), N_POST + 0.55, z + 0.34 * math.sin(math.tau * i / sides)) for i in range(sides)]
     s.ring_solid(cap0, cap1, col("copper"))
-    sx = -1.0 if x > 0 else 1.0
-    s.box((x + sx * 1.6, 13.0, z), (3.4, 0.28, 0.28), col("timber"))
-    s.cone((x + sx * 3.2, 12.55, z), 0.45, 0.2, 8, col("copper"), r_top=0.45, base=True)
+    # Structural diagonal steel yoke gusset under cross-arm + bolted tension collar
+    s.box((x + sx * 1.6, 13.0, z), (3.5, 0.32, 0.32), col("timber"))
+    s.rope((x + sx * 0.38, 11.4, z), (x + sx * 2.1, 13.0, z), 0.18, 0.16, col("charcoal"))
+    s.cone((x + sx * 3.2, 12.55, z), 0.48, 0.24, 8, col("copper"), r_top=0.48, base=True)
     bc = (x + sx * 3.2, 19.0, z)
     s.rope((x + sx * 3.2, 13.0, z), (bc[0], bc[1] - 2.3, bc[2]), 0.06, 0.05, col("rope_dark"))
     s.sphere(bc, 2.3, 5, 10, [col("balloon_red"), col("balloon_cream")])
@@ -600,6 +627,17 @@ def build_island_base():
         quad = [(x0, y0, I_R - w0 / 2), (x1, y1, I_R - w1 / 2), (x1, y1, I_R + w1 / 2), (x0, y0, I_R + w0 / 2)]
         s.poly(quad, [c0, c1, c1, c0], up=(-1.0, 0.0, 0.0))
         s.poly(quad, [c0, c1, c1, c0], up=(1.0, 0.0, 0.0))
+    # Structural sky-works steel mooring cleats & rim truss brackets around the Hanging Isle cliff rim (outside |x|<18 lane)
+    for m in range(12):
+        a = math.tau * (m + 0.35) / 12.0
+        mx, mz = (I_R - 1.2) * math.cos(a), I_R + (I_R - 1.2) * math.sin(a)
+        if abs(mx) < 20.0:
+            continue
+        ox, oz = (I_R + 1.6) * math.cos(a), I_R + (I_R + 1.6) * math.sin(a)
+        s.chunk((mx, -1.8, mz), (3.2, 1.9, 3.2), a, 600 + m, col("charcoal"), jitter=0.0)
+        s.chunk((ox, -1.1, oz), (2.2, 1.0, 2.6), a, 620 + m, col("copper"), jitter=0.0)
+        # Stepped carved pale stone rim buttress directly under each mooring bracket
+        s.chunk(((I_R - 2.5) * math.cos(a), -8.5, I_R + (I_R - 2.5) * math.sin(a)), (5.5, 6.8, 5.5), a, 640 + m, col("cream"), jitter=0.08, top=0.85)
     for (x, z, h, seed) in i_pine_sites():
         y = i_crown(math.hypot(x, z - I_R))
         s.cone((x, y, z), 0.45, h * 0.3, 4, col("timber"), r_top=0.3)

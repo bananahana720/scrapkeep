@@ -186,6 +186,10 @@ def canal_body(s):
             solid(s, ring if side > 0 else ring[::-1], z0, z1, tone(SLICK, SAND, k + (side > 0), 0.35))
             xa, xb = sorted((side * c["crest_in"], side * c["crest_out"]))
             block(s, xa, xb, c["top"] - 0.04, c["top"], z0 + 0.02, z1 - 0.02, tone(CREAM, SAND, k * 3 + (side > 0), 0.2))
+            # High-contrast sunlit bone grind-rail crown strip + dark riveted joint curb
+            xm = side * ((c["crest_in"] + c["crest_out"]) * 0.5)
+            block(s, xm - 0.34, xm + 0.34, c["top"] - 0.015, c["top"] + 0.008, z0 + 0.04, z1 - 0.04, tone(CREAM, "e8dfc4", k, 0.12))
+            block(s, xa, xb, c["top"] - 0.08, c["top"] - 0.04, z0, z0 + 0.16, tone(IRON, VARNISH, k))
             wall = [(side * (c["floor"] + 0.001), 0.0), (side * (c["crest_in"] + 0.001), c["top"] - 0.04)]
             ring = [wall[0], (wall[0][0] + side * 0.04, wall[0][1]), (wall[1][0] + side * 0.04, wall[1][1]), wall[1]]
             solid(s, ring if side > 0 else ring[::-1], z0 + 0.03, z1 - 0.03, tone(CONCRETE, VARNISH, k + 2 * (side > 0), 0.35))
@@ -286,6 +290,10 @@ def flume_frame(s, z, col, k=0):
     if not col:
         strut(s, (-3.4, f["ground"] + 1.5, z), (3.4, f["under"] - 0.6, z), 0.22, paint(OXIDE, 2))
         strut(s, (3.4, f["ground"] + 1.5, z), (-3.4, f["under"] - 0.6, z), 0.22, paint(OXIDE, 3))
+        # Structural steel diagonal knee gussets bracing the trestle cap beam to each splayed leg
+        for side in (-1, 1):
+            strut(s, (side * 2.95, f["under"] - 2.3, z), (side * 4.1, f["under"] - 0.45, z), 0.24, paint(IRON, 4))
+            block(s, side * 3.1 - 0.22, side * 3.1 + 0.22, f["under"] - 0.8, f["under"] - 0.05, z - 0.42, z + 0.42, paint(DARK, 2))
 
 
 def flume_col(s):
@@ -307,6 +315,8 @@ def flume_body(s):
             solid(s, ring if side > 0 else ring[::-1], z0, z1, tone(CONCRETE, FORM, k + (side > 0), 0.4))
             xa, xb = sorted((side * f["crest_in"], side * f["crest_out"]))
             block(s, xa, xb, f["top"] - 0.04, f["top"], z0 + 0.02, z1 - 0.02, tone(CONCRETE, CREAM, k * 5 + (side > 0), 0.3))
+            xm = side * ((f["crest_in"] + f["crest_out"]) * 0.5)
+            block(s, xm - 0.32, xm + 0.32, f["top"] - 0.015, f["top"] + 0.008, z0 + 0.04, z1 - 0.04, CREAM)
         block(s, -f["wall_in"], f["wall_in"], f["under"], f["floor_y"], z0, z1, tone(VARNISH, CONCRETE, k, 0.5))
     for k, z in enumerate(flume_bents()):
         flume_frame(s, z, False, k)
@@ -382,9 +392,14 @@ def pen_body(s):
     for z in sorted(set(_saddles())):
         block(s, -2.2, 2.2, p["ground"], p["cy"] - p["r"] * 0.55, z - 1.0, z + 1.0, tone(CONCRETE, FORM, int(z)))
         block(s, -2.45, 2.45, p["cy"] - p["r"] * 0.55 - 0.3, p["cy"] - p["r"] * 0.55, z - 1.2, z + 1.2, tone(CONCRETE, FORM, int(z) + 1))
+        # Steel cradle collar straps + pier gusset brackets anchoring the penstock barrel
+        for sx in (-1, 1):
+            block(s, sx * 2.05 - 0.16, sx * 2.05 + 0.16, p["cy"] - p["r"] * 0.55, p["cy"] - 0.2, z - 0.32, z + 0.32, tone(IRON, DARK, int(z)))
     for z, a, b in ((0.0, -1.2, 0.0), (LENGTH, 0.0, 1.2)):
         block(s, -2.2, 2.2, p["ground"], p["cy"] + p["r"] * 0.6, z + a, z + b, tone(CONCRETE, FORM, 9))
     block(s, -p["deck_half"], p["deck_half"], p["deck_y"] - p["deck_thick"], p["deck_y"], 0.0, LENGTH, tone(IRON, DARK, 4, 0.5))
+    # Crisp high-speed bone wear centerline along the penstock catwalk rail deck
+    block(s, -0.34, 0.34, p["deck_y"] - 0.015, p["deck_y"] + 0.008, 0.1, LENGTH - 0.1, CREAM)
     for z in range(3, int(LENGTH), 6):
         for sx in (-0.8, 0.8):
             block(s, sx - 0.08, sx + 0.08, p["cy"] + p["r"] - 0.15, p["deck_y"] - p["deck_thick"], z - 0.08, z + 0.08, tone(IRON, DARK, z))
@@ -456,6 +471,8 @@ def pipe_stand(s, z, col, k=0):
     if not col:
         strut(s, (-1.4, p["tie_y"], z), (p["foot"] - 0.2, p["ground"] + 1.0, z), 0.14, paint(OXIDE, 3))
         strut(s, (1.4, p["tie_y"], z), (-(p["foot"] - 0.2), p["ground"] + 1.0, z), 0.14, paint(OXIDE, 4))
+        for side in (-1, 1):
+            strut(s, (side * 1.48, p["tie_y"] + 0.45, z), (side * 1.42, p["beam_lo"] + 0.2, z), 0.18, paint(IRON, 5))
 
 
 def pipe_col(s):
@@ -483,6 +500,8 @@ def pipe_body(s):
     strut(s, (p["pipe_x"] + 0.4, p["pipe_y"] - 0.3, 60.0), (p["pipe_x"] + 1.0, p["pipe_y"] - 0.3, 60.0), 0.14, tone(IRON, DARK, 6))
     s.add(*_rim(p["pipe_x"] + 1.0, p["pipe_y"] - 0.3, 60.0, 0.32), color=COPPER)
     block(s, -p["deck_half"], p["deck_half"], p["deck_y"] - p["deck_thick"], p["deck_y"], 0.0, LENGTH, tone(IRON, DARK, 7, 0.5))
+    # Crisp high-speed bone wear centerline along the pipeline rail deck
+    block(s, -0.34, 0.34, p["deck_y"] - 0.015, p["deck_y"] + 0.008, 0.1, LENGTH - 0.1, CREAM)
     for z in pipe_stands():
         pipe_stand(s, z, False, int(z))
 

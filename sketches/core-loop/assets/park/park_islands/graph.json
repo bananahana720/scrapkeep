@@ -1,32 +1,32 @@
 {
-  "bake_sha256": "2044325f6e337127a8511313c3d98fe575021251210d2f4d42e1069fbf1cf93c",
+  "bake_sha256": "39e5e0409e40a8f3d8eade40dfc3237297d0446af593e13ed9c16ae1651e3107",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 893474,
-  "edges": 319430,
+  "bytes": 897249,
+  "edges": 326993,
   "first_failed": "",
   "flags": {
     "deck": 1331,
     "door_ok": 39448,
     "line": 439,
     "open": 40572,
-    "sight_ok": 10271,
+    "sight_ok": 10483,
     "under": 0
   },
-  "full_visit_m": 2294,
-  "full_visit_ratio": "1.757",
-  "graph_sha256": "7226b262af3fc59abee96c7fff597fe9a5f4ab66562ea2f6b6c179c504d437e2",
+  "full_visit_m": 2284,
+  "full_visit_ratio": "1.769",
+  "graph_sha256": "4b4afad5c1aeb34427ad73183e57b1116e9bae66878f7f4a063e85b3b2998841",
   "line_errors": [],
   "line_path_nodes": 157,
-  "longest_est_m": 2342,
+  "longest_est_m": 2332,
   "map": "park_islands",
   "nodes": 41732,
-  "park_sha256": "45820b1655601b837efb5ed227c77b07de8b52cc3b3c499c6e1d000ba3fb466c",
+  "park_sha256": "271076be95817ce0115776a3515ed11a438e3c321a70b8f8bdcd868952c78316",
   "pockets": [
     {
       "clear_ring": [],
-      "d_landmark": 451,
-      "d_spawn": 857,
+      "d_landmark": 447,
+      "d_spawn": 846,
       "detour_m": 0,
       "door_at": [
         0,
@@ -52,8 +52,8 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 389,
-      "d_spawn": 1074,
+      "d_landmark": 387,
+      "d_spawn": 1066,
       "detour_m": 208,
       "door_at": [
         208,
@@ -67,7 +67,7 @@
       ],
       "id": "cache_east_wing",
       "kind": "cracked_cache",
-      "nearest_door": 318,
+      "nearest_door": 314,
       "nearest_door_id": "bounty_ore_bench",
       "pay_named": "",
       "pay_rarities": [
@@ -79,8 +79,8 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 685,
-      "d_spawn": 757,
+      "d_landmark": 680,
+      "d_spawn": 751,
       "detour_m": 184,
       "door_at": [
         184,
@@ -94,7 +94,7 @@
       ],
       "id": "bounty_ore_bench",
       "kind": "hauler_bounty",
-      "nearest_door": 318,
+      "nearest_door": 314,
       "nearest_door_id": "cache_east_wing",
       "pay_named": "",
       "pay_rarities": [
@@ -107,8 +107,8 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 1094,
-      "d_spawn": 310,
+      "d_landmark": 1086,
+      "d_spawn": 308,
       "detour_m": 120,
       "door_at": [
         -136,
@@ -135,8 +135,8 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 312,
-      "d_spawn": 1050,
+      "d_landmark": 310,
+      "d_spawn": 1038,
       "detour_m": 64,
       "door_at": [
         -80,
@@ -162,8 +162,8 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 722,
-      "d_spawn": 661,
+      "d_landmark": 717,
+      "d_spawn": 656,
       "detour_m": 112,
       "door_at": [
         112,
@@ -190,8 +190,8 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 1073,
-      "d_spawn": 408,
+      "d_landmark": 1066,
+      "d_spawn": 404,
       "detour_m": 240,
       "door_at": [
         232,
@@ -205,7 +205,7 @@
       ],
       "id": "saddle_seam",
       "kind": "cracked_wall",
-      "nearest_door": 390,
+      "nearest_door": 387,
       "nearest_door_id": "bounty_ore_bench",
       "pay_named": "",
       "pay_rarities": [],
@@ -214,7 +214,7 @@
       "site": "saddle"
     }
   ],
-  "reward_ratio": "0.580",
+  "reward_ratio": "0.582",
   "ride_edges": 25,
   "routes": {
     "carve_net": [],
@@ -233,13 +233,13 @@
   },
   "schema": "scrapkeep-park-graph/1",
   "spawn": {
-    "d_landmark": 1306,
-    "farther_share": "0.130",
+    "d_landmark": 1291,
+    "farther_share": "0.134",
     "ok": true,
     "run": true
   },
-  "spawn_beacon_m": 1306,
-  "spawn_beacon_share": "0.558",
+  "spawn_beacon_m": 1291,
+  "spawn_beacon_share": "0.554",
   "stage_checked": [
     "beacon_ok",
     "spawn"
@@ -249,14 +249,14 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.757
+      "value": 1.769
     }
   ],
   "tool_sha256": "2cb66aeb43b48997333dce6ae60a901bf653a3e76166efd19a39d9c51109b124",
   "zones": {
     "anchors": [
       {
-        "cost": 1424.8,
+        "cost": 1414.5,
         "d_landmark": 354.0,
         "name": "lens_lip",
         "on_route": false,
@@ -264,7 +264,7 @@
         "viable": false
       },
       {
-        "cost": 1349.2,
+        "cost": 1338.7,
         "d_landmark": 389.3,
         "name": "lens_rocks",
         "on_route": false,
@@ -272,7 +272,7 @@
         "viable": true
       },
       {
-        "cost": 1343.1,
+        "cost": 1330.0,
         "d_landmark": 132.8,
         "name": "knuckle_w",
         "on_route": false,
@@ -280,7 +280,7 @@
         "viable": false
       },
       {
-        "cost": 1342.0,
+        "cost": 1329.1,
         "d_landmark": 132.8,
         "name": "knuckle_e",
         "on_route": false,
@@ -288,15 +288,15 @@
         "viable": false
       },
       {
-        "cost": 1310.2,
-        "d_landmark": 503.1,
+        "cost": 1300.6,
+        "d_landmark": 502.9,
         "name": "lens_foot_lip",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 1303.0,
+        "cost": 1292.7,
         "d_landmark": 371.1,
         "name": "roost_foot_lip",
         "on_route": false,
@@ -304,7 +304,7 @@
         "viable": false
       },
       {
-        "cost": 1239.8,
+        "cost": 1225.5,
         "d_landmark": 85.3,
         "name": "keel_rib_e",
         "on_route": true,
@@ -312,7 +312,7 @@
         "viable": false
       },
       {
-        "cost": 1238.4,
+        "cost": 1224.2,
         "d_landmark": 85.3,
         "name": "keel_rib_w",
         "on_route": true,
@@ -320,55 +320,55 @@
         "viable": false
       },
       {
-        "cost": 1160.8,
-        "d_landmark": 143.9,
+        "cost": 1147.2,
+        "d_landmark": 142.6,
         "name": "carve_step_lip_7.2",
         "on_route": true,
         "rank": 0,
         "viable": true
       },
       {
-        "cost": 1139.8,
-        "d_landmark": 574.1,
+        "cost": 1131.5,
+        "d_landmark": 572.8,
         "name": "cage_catch_net",
         "on_route": false,
         "rank": 2,
         "viable": true
       },
       {
-        "cost": 1046.3,
-        "d_landmark": 481.5,
+        "cost": 1037.5,
+        "d_landmark": 479.7,
         "name": "wing_gust_lip_e",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 643.4,
-        "d_landmark": 770.1,
+        "cost": 638.9,
+        "d_landmark": 762.2,
         "name": "fin_west",
         "on_route": false,
         "rank": 3,
         "viable": true
       },
       {
-        "cost": 637.4,
-        "d_landmark": 1120.8,
+        "cost": 633.3,
+        "d_landmark": 1113.4,
         "name": "post_field_lip_3",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 637.2,
-        "d_landmark": 1094.8,
+        "cost": 633.3,
+        "d_landmark": 1090.9,
         "name": "post_field_lip_4",
         "on_route": false,
         "rank": 0,
         "viable": false
       },
       {
-        "cost": 319.1,
+        "cost": 319.4,
         "d_landmark": -1.0,
         "name": "open",
         "on_route": false,
@@ -376,16 +376,8 @@
         "viable": true
       },
       {
-        "cost": 315.7,
-        "d_landmark": 1278.2,
-        "name": "lookout_pine_lip",
-        "on_route": false,
-        "rank": 0,
-        "viable": false
-      },
-      {
-        "cost": 51.5,
-        "d_landmark": 1351.2,
+        "cost": 51.8,
+        "d_landmark": 1336.5,
         "name": "slickrock_run_shelf",
         "on_route": false,
         "rank": 5,
@@ -394,9 +386,9 @@
     ],
     "count": 231,
     "crossings": {
-      "drop": 143,
+      "drop": 90,
       "ride": 21,
-      "walk": 394
+      "walk": 447
     },
     "hidden": [
       {

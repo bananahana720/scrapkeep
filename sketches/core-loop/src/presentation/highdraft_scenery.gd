@@ -48,6 +48,7 @@ static func reset_for_tests() -> void:
 	_cloud_image = null
 	_warned.clear()
 	_coloured.clear()
+	Finishes.reset_for_tests()
 
 
 static func is_highdraft(map) -> bool:
@@ -202,6 +203,7 @@ static func build(stage_root: Node3D, map, contraptions = null, ground := Callab
 	_sky_pieces(scenery)
 	_relief(scenery, stage_root, map)
 	state.fx = HighdraftFx.install(scenery, state, map)
+	Finishes.bind_fx_textures(state.fx)
 	return scenery
 
 
@@ -225,6 +227,7 @@ static func build_park(stage_root: Node3D, map, contraptions = null, ground := C
 	state.sky = scenery.get_node("Sky")
 	_valley(scenery, state, map, ground)
 	state.fx = HighdraftFx.install(scenery, state, map)
+	Finishes.bind_fx_textures(state.fx)
 	return scenery
 
 
@@ -411,7 +414,7 @@ static func _island_mesh(file: String, isle: Dictionary, map, ground: Callable) 
 	built[Mesh.ARRAY_INDEX] = out_indices
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, built)
-	mesh.surface_set_material(0, material)
+	mesh.surface_set_material(0, Finishes.island_material())
 	return mesh
 
 
@@ -575,15 +578,7 @@ static func _relief(scenery: Node3D, stage_root: Node3D, map) -> void:
 
 
 static func _catch_material() -> ShaderMaterial:
-	var material := ShaderMaterial.new()
-	material.shader = preload("res://assets/materials/highdraft/catch_floor.gdshader")
-	material.set_shader_parameter("floor_map", Palette.look_texture("packed-sand-floor", true))
-	material.set_shader_parameter("stone_tint", LOOK["pillar"])
-	material.set_shader_parameter("cord_tint", LOOK["bone"])
-	material.set_shader_parameter("deck_tint", (LOOK["bone"] as Color).lerp(LOOK["charcoal"], 0.45))
-	material.set_shader_parameter("net_height", HighdraftMap.NET_H)
-	material.set_shader_parameter("net_pitch", 4.0)
-	return material
+	return Finishes.catch_floor_material(HighdraftMap.NET_H, 4.0)
 
 
 static func _net_deck(parent: Node3D, map) -> void:
@@ -772,6 +767,31 @@ static func _props(parent: Node3D, map) -> void:
 				parent.add_child(sail)
 				_loop(sail, ["wind", "wind_loop"])
 				_sail_capture(parent, sail)
+			# Place weathered cream sailcloth awnings on visible island flanks (clear of keepouts) for NB3 silhouettes
+			if radius >= 14.0:
+				var max_awnings := 2 if radius >= 16.0 else 1
+				var placed_awnings := 0
+				var flank_angles: Array[float] = [-0.15 * PI, 1.15 * PI, 0.18 * PI, 0.82 * PI, -0.32 * PI, 1.32 * PI]
+				for idx in flank_angles.size() + 24:
+					if placed_awnings >= max_awnings:
+						break
+					var a_ang: float = flank_angles[idx] if idx < flank_angles.size() else rng.randf() * TAU
+					var alt_at := centre + Vector2.from_angle(a_ang) * (radius - rng.randf_range(2.2, 4.4))
+					if SetDressing.blocked(rows, alt_at, 1.5) == "" and alt_at.distance_to(sail_at) >= 6.5:
+						var clear2 := true
+						for other in placed:
+							clear2 = clear2 and other.distance_to(alt_at) >= 4.0
+						if clear2:
+							var awning := _scene("prop_sail.glb")
+							if awning != null:
+								awning.name = "SailAwning_%s_%d" % [id, placed_awnings]
+								awning.position = Vector3(alt_at.x, top, alt_at.y)
+								awning.rotation.y = a_ang + PI * 0.5
+								awning.scale = Vector3(1.38, 1.24, 1.38)
+								parent.add_child(awning)
+								_loop(awning, ["wind", "wind_loop"])
+								placed.append(alt_at)
+								placed_awnings += 1
 		if radius >= 15.0:
 			var taken := placed.duplicate()
 			if found:
