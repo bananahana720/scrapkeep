@@ -13,6 +13,26 @@ const RIM := 0.70
 const RIM_POWER := 3.0
 const SKY_TINT := Color("b4cff0")
 const SKY_GLOW := 1.18
+const BEVEL_CRISP := 0.72
+const RIM_SHADOW_BOOST := 0.35
+# World-aware cool sky-rim & crisp bevel profiles anchored to the PR-01 3-world color script.
+# Every entry keeps a cool blue-biased sky rim (sky.b > sky.r) opposing warm sunlit/furnace keys.
+const WORLD_RIM_STYLES := {
+	"spillway": {"sky": SKY_TINT, "glow": SKY_GLOW, "bevel_crisp": BEVEL_CRISP, "rim_shadow_boost": RIM_SHADOW_BOOST,
+		"rim_scale": 1.0, "edge_scale": 1.0},
+	"dig": {"sky": Color("82b8ee"), "glow": 1.48, "bevel_crisp": 0.78, "rim_shadow_boost": 0.62,
+		"rim_scale": 1.10, "edge_scale": 1.08},
+	"highdraft": {"sky": Color("9cc8f4"), "glow": 1.32, "bevel_crisp": 0.74, "rim_shadow_boost": 0.45,
+		"rim_scale": 1.05, "edge_scale": 1.02},
+	"camp": {"sky": Color("a4c8ec"), "glow": 1.15, "bevel_crisp": 0.68, "rim_shadow_boost": 0.30,
+		"rim_scale": 0.96, "edge_scale": 1.0},
+	"brindle": {"sky": Color("a8cce8"), "glow": 1.16, "bevel_crisp": 0.70, "rim_shadow_boost": 0.32,
+		"rim_scale": 0.98, "edge_scale": 1.0},
+	"waking": {"sky": Color("7eb6f0"), "glow": 1.54, "bevel_crisp": 0.80, "rim_shadow_boost": 0.65,
+		"rim_scale": 1.12, "edge_scale": 1.08},
+	"mind": {"sky": Color("8ea8f2"), "glow": 1.38, "bevel_crisp": 0.76, "rim_shadow_boost": 0.50,
+		"rim_scale": 1.06, "edge_scale": 1.0},
+}
 const BRASS_SLOTS := ["brass", "requisition_tag"]
 const EDGE_LIFT_SHADER := preload("res://assets/shaders/edge_lift.gdshader")
 
@@ -33,7 +53,46 @@ static func edge_lift() -> ShaderMaterial:
 		_lift.set_shader_parameter("rim_power", RIM_POWER)
 		_lift.set_shader_parameter("sky", SKY_TINT)
 		_lift.set_shader_parameter("glow", SKY_GLOW)
+		_lift.set_shader_parameter("bevel_crisp", BEVEL_CRISP)
+		_lift.set_shader_parameter("rim_shadow_boost", RIM_SHADOW_BOOST)
+		_sync_rim_lut(_lift, WORLD_RIM_STYLES["spillway"])
+		_lift.set_meta("rim_world", "spillway")
 	return _lift
+
+
+static func apply_world_rim(world_key: String) -> Dictionary:
+	var key := world_key if WORLD_RIM_STYLES.has(world_key) else "spillway"
+	var style: Dictionary = WORLD_RIM_STYLES[key]
+	var mat := edge_lift()
+	if String(mat.get_meta("rim_world", "")) == key:
+		return style
+	mat.set_meta("rim_world", key)
+	mat.set_shader_parameter("sky", style.sky)
+	mat.set_shader_parameter("glow", float(style.glow))
+	mat.set_shader_parameter("bevel_crisp", float(style.bevel_crisp))
+	mat.set_shader_parameter("rim_shadow_boost", float(style.rim_shadow_boost))
+	_sync_rim_lut(mat, style)
+	return style
+
+
+static func reset_world_rim() -> void:
+	if _lift != null:
+		apply_world_rim("spillway")
+
+
+static func _sync_rim_lut(mat: ShaderMaterial, style: Dictionary) -> void:
+	var sky: Color = style.sky
+	var lin := sky.srgb_to_linear()
+	var img := Image.create_empty(2, 1, false, Image.FORMAT_RGBAF)
+	img.set_pixel(0, 0, Color(lin.r, lin.g, lin.b, float(style.glow)))
+	img.set_pixel(1, 0, Color(float(style.bevel_crisp), float(style.rim_shadow_boost),
+		float(style.get("rim_scale", 1.0)), float(style.get("edge_scale", 1.0))))
+	var lut := mat.get_shader_parameter("world_rim_lut") as ImageTexture
+	if lut == null:
+		lut = ImageTexture.create_from_image(img)
+		mat.set_shader_parameter("world_rim_lut", lut)
+	else:
+		lut.update(img)
 
 
 static func lift_alpha(wear_v: float, facing := 1.0) -> float:
