@@ -156,7 +156,8 @@ func step(delta: float, body: Node3D, velocity: Vector3, foot: float, walking :=
 	if absf(_bank) < 0.0005 and absf(target_bank) < 0.0005:
 		_bank = 0.0
 	var recoil_k := 0.0
-	if _recoil_age >= 0.0:
+	var is_flinching := _recoil_age >= 0.0
+	if is_flinching:
 		if _recoil_age < FLINCH_RISE:
 			recoil_k = _recoil_age / FLINCH_RISE
 		else:
@@ -198,7 +199,7 @@ func step(delta: float, body: Node3D, velocity: Vector3, foot: float, walking :=
 	if slope > 0.001 or angle > 0.0001 or recoil_basis != Basis.IDENTITY:
 		raw_tilt = Transform3D(Basis.IDENTITY, pivot + Vector3.DOWN * sink) * Transform3D(lay * lean * recoil_basis, Vector3.ZERO) * Transform3D(Basis.IDENTITY, -pivot)
 	var hz := effective_step_hz(step_hz)
-	if hz <= 0.0:
+	if hz <= 0.0 or is_flinching:
 		_step_clock = 0.0
 		_step_bucket = -1
 		_has_held = false
