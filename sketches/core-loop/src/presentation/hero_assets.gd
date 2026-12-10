@@ -109,6 +109,7 @@ const DEFAULT_CLASS := "pylon_engineer"
 const CHUNKS_PATH := "res://assets/models/chunks.glb"
 const GATE_PATH := "res://assets/models/reward_gate.glb"
 const CHUNK_BANDS := [[12, "small"], [24, "medium"], [Accretion.MAX_CHUNKS, "large"]]
+const MAX_ACCRETION_MESHES := 24
 const TUCK_FROM := -0.15
 const TUCK_GONE := 0.30
 const POD_TURN_RATE := 10.0
@@ -196,6 +197,8 @@ var _wardens := {}
 var _warden_fragments: Array[MeshInstance3D] = []
 var _mast := {}
 var _tucked: Array[MeshInstance3D] = []
+var _tucked_batches: Array[Node] = []
+var _chunk_batch_templates := {}
 var _warned := {}
 var _reaction_clock := 0.0
 var _reaction_connections: Array = []
@@ -258,11 +261,12 @@ func _on_node_added(node: Node) -> void:
 	if (node.get_script() == WardenLook or node.get_script() == WardenKit) and parent.has_method("look_node") and parent.has_method("kit_node"):
 		_dress_warden.call_deferred(parent)
 	elif node is MeshInstance3D and parent.get_script() == Accretion:
-		InkOutline.apply(node, "pilot")
 		dress_chunk(node)
-	elif node is MeshInstance3D and node.name == Accretion.CRAFTED_NODE and parent.get_parent() != null \
+	elif node is MeshInstance3D and parent.get_parent() != null \
 			and parent.get_parent().get_script() == Accretion:
-		InkOutline.apply(node, "pilot")
+		if node.name == Accretion.CRAFTED_NODE:
+			InkOutline.apply(node, "pilot")
+		_cap_accretion_meshes.call_deferred(parent.get_parent())
 	elif node is Node3D and parent.get_script() == RewardGates:
 		_dress_gate.call_deferred(node)
 
@@ -450,6 +454,7 @@ func attach_player(player: Node3D) -> void:
 			for child in chunk.get_children():
 				if child is MeshInstance3D:
 					dress_chunk(child)
+			_cap_accretion_meshes(chunk)
 
 
 static func class_id(player: Node) -> String:
@@ -2191,10 +2196,20 @@ static func chunk_name(index: int) -> String:
 func dress_chunk(chunk: MeshInstance3D) -> void:
 	if chunk.has_node("HeroChunk"):
 		return
-	var mesh := mesh_named(CHUNKS_PATH, chunk_name(chunk_index(chunk)))
+	var key := chunk_name(chunk_index(chunk))
+	var mesh := mesh_named(CHUNKS_PATH, key)
 	if mesh == null:
+		InkOutline.apply(chunk, "pilot")
 		return
 	hide_placeholder(chunk)
+	var parent := chunk.get_parent()
+	if parent != null and parent.get_script() == Accretion:
+		var marker := Node3D.new()
+		marker.name = "HeroChunk"
+		chunk.add_child(marker)
+		_register_chunk_batch(parent, key, mesh, chunk)
+		_cutaway_rev += 1
+		return
 	var hero := MeshInstance3D.new()
 	hero.name = "HeroChunk"
 	hero.mesh = mesh
@@ -2204,7 +2219,118 @@ func dress_chunk(chunk: MeshInstance3D) -> void:
 	_cutaway_rev += 1
 
 
+func _chunk_batch_template(key: String, source_mesh: Mesh) -> Mesh:
+	if _chunk_batch_templates.has(key):
+		return _chunk_batch_templates[key]
+	var temp := MeshInstance3D.new()
+	temp.mesh = source_mesh
+	paint(temp, {})
+	InkOutline.apply(temp, "pilot")
+	var baked := temp.mesh.duplicate() as Mesh
+	for i in baked.get_surface_count():
+		var mat := temp.get_surface_override_material(i)
+		if mat != null:
+			baked.surface_set_material(i, mat)
+	temp.free()
+	_chunk_batch_templates[key] = baked
+	return baked
+
+
+func _register_chunk_batch(acc_node: Node, key: String, source_mesh: Mesh, chunk: MeshInstance3D) -> void:
+	var batches: Dictionary = acc_node.get_meta("hero_chunk_batches", {})
+	if not batches.has(key) or not is_instance_valid(batches[key]["mm"]):
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = _chunk_batch_template(key, source_mesh)
+		mm.instance_count = Accretion.MAX_CHUNKS
+		mm.visible_instance_count = 0
+		var mm_node := MultiMeshInstance3D.new()
+		mm_node.name = "HeroChunks_" + key
+		mm_node.multimesh = mm
+		mm_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		acc_node.add_child(mm_node)
+		batches[key] = {"mm": mm_node, "chunks": []}
+		acc_node.set_meta("hero_chunk_batches", batches)
+	var list: Array = batches[key]["chunks"]
+	if not list.has(chunk):
+		list.append(chunk)
+	if not _tucked_batches.has(acc_node):
+		_tucked_batches.append(acc_node)
+	_sync_accretion_batches(acc_node)
+
+
+func _sync_accretion_batches(acc_node: Node) -> void:
+	if not is_instance_valid(acc_node):
+		return
+	var batches: Dictionary = acc_node.get_meta("hero_chunk_batches", {})
+	var acc_pos := (acc_node as Node3D).global_position if acc_node.is_inside_tree() else Vector3.ZERO
+	var in_tree := acc_node.is_inside_tree()
+	for key in batches:
+		var rec: Dictionary = batches[key]
+		var mm_node := rec["mm"] as MultiMeshInstance3D
+		if not is_instance_valid(mm_node):
+			continue
+		var chunks: Array = rec["chunks"]
+		var write := 0
+		for i in chunks.size():
+			var c = chunks[i]
+			if not is_instance_valid(c) or (c as Node).is_queued_for_deletion() or (c as Node).get_parent() != acc_node:
+				continue
+			chunks[write] = c
+			var chunk := c as MeshInstance3D
+			var tuck := 1.0
+			if in_tree and chunk.is_inside_tree():
+				var up := (chunk.global_position - acc_pos).normalized().dot(Vector3.UP)
+				tuck = 1.0 - smoothstep(TUCK_FROM, TUCK_GONE, up)
+			mm_node.multimesh.set_instance_transform(write, chunk.transform.scaled_local(Vector3.ONE * tuck))
+			write += 1
+		chunks.resize(write)
+		mm_node.multimesh.visible_instance_count = write
+
+
+func _cap_accretion_meshes(acc_node: Node) -> void:
+	if not is_instance_valid(acc_node):
+		return
+	var hardware: Array[MeshInstance3D] = []
+	var feet: Array[MeshInstance3D] = []
+	for child in acc_node.get_children():
+		if not String(child.name).begins_with("Part_"):
+			continue
+		for mi in child.find_children("*", "MeshInstance3D", true, false):
+			var m := mi as MeshInstance3D
+			if not m.has_meta("hero_saved_layers"):
+				m.set_meta("hero_saved_layers", m.layers)
+			if String(m.name).begins_with("Foot_") or String(m.get_parent().name).begins_with("Foot_"):
+				feet.append(m)
+			else:
+				hardware.append(m)
+	var total := hardware.size() + feet.size()
+	var budget := MAX_ACCRETION_MESHES
+	if total <= budget:
+		for m in hardware:
+			m.layers = int(m.get_meta("hero_saved_layers", 1))
+		for m in feet:
+			m.layers = int(m.get_meta("hero_saved_layers", 1))
+		return
+	var keep_hw := mini(hardware.size(), budget)
+	var hw_start := hardware.size() - keep_hw
+	for i in hardware.size():
+		hardware[i].layers = int(hardware[i].get_meta("hero_saved_layers", 1)) if i >= hw_start else 0
+	var keep_feet := maxi(0, budget - keep_hw)
+	var feet_start := feet.size() - keep_feet
+	for i in feet.size():
+		feet[i].layers = int(feet[i].get_meta("hero_saved_layers", 1)) if i >= feet_start else 0
+
+
 func _tuck_chunks() -> void:
+	var b := _tucked_batches.size() - 1
+	while b >= 0:
+		var acc_node := _tucked_batches[b]
+		if not is_instance_valid(acc_node) or not acc_node.is_inside_tree():
+			_tucked_batches.remove_at(b)
+		else:
+			_sync_accretion_batches(acc_node)
+		b -= 1
 	if _tucked.is_empty():
 		return
 	var i := _tucked.size() - 1

@@ -58,8 +58,6 @@ const ROWS := {
 		"on": "boss_defeated", "count": 1, "need": "world", "min": 3, "max": 3, "beat": "The Mind's guns went quiet. One turned up at the gate, cleaned.", "reward": {"pilot": "remembered_cannon"}},
 	"ledger_balanced": {"name": "Ledger Balanced", "text": "Return one ledger leaf per world to Moss.", "on": "world_fact",
 		"where": {"kind": "ledger_returned"}, "count": 3, "beat": "Three ledger leaves balanced. Tally walked in holding the pen that wrote them.", "reward": {"pilot": "tally"}},
-	"patch_spliced": {"name": "Bench Reopened", "text": "Find all three wire rooms along the trail.", "on": "world_fact",
-		"where": {"kind": "patch_wire_found"}, "count": 3, "hidden": true, "beat": "Chalk marks led straight back to the bench. Patch kept the kettle warm.", "reward": {"pilot": "line_splicer"}},
 	"full_rack": {"name": "Full Rack", "text": "Finish a run holding 10 parts.", "on": "run_ended",
 		"count": 1, "need": "parts", "min": 10, "reward": {"cosmetic": "paint_any_brine"}},
 	"waking_stilled": {"name": "Waking Stilled", "text": "Still the Waking in the Dig.", "on": "boss_defeated",
@@ -164,8 +162,12 @@ const ROWS := {
 	"ach_cannon_old_tune": {"name": "Old Tune", "text": "Quiet the Mind with its own gun.", "on": "synergy_discovered", "where": {"synergy_id": "cannon_old_tune"}, "count": 1, "hidden": true, "reward": {"cosmetic": "shell_cannon_choir"}},
 	# --- end remembered_cannon ---
 	# --- line_splicer (Patch): P-C Patch adds its grant rows here ---
+	"patch_spliced": {"name": "Bench Reopened", "text": "Find all three wire rooms along the trail.", "on": "world_fact",
+		"where": {"kind": "patch_wire_found"}, "count": 3, "hidden": true, "beat": "Chalk marks led straight back to the bench. Patch kept the kettle warm.", "reward": {"pilot": "line_splicer"}},
 	"brindle_mark_patch": {"name": "Patch's Mark", "text": "Rout Brindle flying Patch.", "on": "enemy_killed",
 		"where": {"kind": "brindle"}, "pilot": "line_splicer", "count": 1, "reward": {"world": "1"}},
+	"secret_paint_patch": {"name": "Patch's Second Coat", "text": "Win a run.", "on": "run_ended",
+		"where": {"won": true}, "count": 1, "hidden": true, "reward": {"cosmetic": "paint_patch_chalk"}},
 	# --- end line_splicer ---
 	"secret_paint_sable": {"name": "Sable's Second Coat", "text": "Win a run.", "on": "run_ended",
 		"where": {"won": true}, "count": 1, "hidden": true, "reward": {"cosmetic": "paint_sable_overtime"}},
@@ -179,8 +181,6 @@ const ROWS := {
 		"where": {"won": true}, "count": 1, "hidden": true, "reward": {"cosmetic": "paint_tally_carbon"}},
 	"secret_paint_cannon": {"name": "Cannon's Second Coat", "text": "Win a run.", "on": "run_ended",
 		"where": {"won": true}, "count": 1, "hidden": true, "reward": {"cosmetic": "paint_cannon_velvet"}},
-	"secret_paint_patch": {"name": "Patch's Second Coat", "text": "Win a run.", "on": "run_ended",
-		"where": {"won": true}, "count": 1, "hidden": true, "reward": {"cosmetic": "paint_patch_chalk"}},
 }
 
 const MASTERY_ROWS := {

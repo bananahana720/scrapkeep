@@ -29,9 +29,10 @@ const SFX_FILL := Color("ffd23f")
 const COLUMN_X := 0.03
 const COLUMN_WIDTH := 0.30
 const SLOT_Y := {"left_top": 0.30, "left_low": 0.50}
-const STAMP_OVERLAP := 0.08
-const STAMP_RIGHT := 0.5
-const STAMP_MIN_SHARE := 0.4
+const STAMP_OVERLAP := 0.0
+const STAMP_GAP := 14.0
+const STAMP_RIGHT := 0.58
+const STAMP_MIN_SHARE := 0.25
 const STAMP_CENTRE_Y := 0.40
 const PLAY_VIEW := Rect2(0.34, 0.30, 0.60, 0.28)
 const INSET_VIEW := Rect2(0.715, 0.295, 0.25, 0.32)
@@ -552,9 +553,10 @@ func _stamp(text: String, colour: Color, slot: String) -> Control:
 	if slot == "centre":
 		var screen := _screen()
 		label.position = Vector2(0.5, STAMP_CENTRE_Y) * screen - label.size * 0.5
+		_pop(label, 1.4)
 	else:
 		_seat(label, _stamp_at(label))
-	_pop(label, 1.4)
+		_pop(label, 1.4, 0.0)
 	return label
 
 
@@ -599,9 +601,11 @@ func _stamp_at(label: Control) -> Vector2:
 				top = entry.node
 	if top == null:
 		return _column_at("left_top")
-	var start := top.position.x + top.size.x
+	var top_tilt := top.size.y * absf(sin(deg_to_rad(top.rotation_degrees)))
+	var stamp_tilt := label.size.y * absf(sin(deg_to_rad(label.rotation_degrees)))
+	var start := top.position.x + top.size.x + top_tilt + stamp_tilt + STAMP_GAP * _scale()
 	var limit := minf(screen.x * STAMP_RIGHT, _avoid_right())
-	var room := limit - start
+	var room := maxf(0.0, limit - start)
 	if label.size.x * (1.0 - STAMP_OVERLAP) > room:
 		var share := clampf(room / (label.size.x * (1.0 - STAMP_OVERLAP)), STAMP_MIN_SHARE, 1.0)
 		label.add_theme_font_size_override("font_size", int(label.get_theme_font_size("font_size") * share))
@@ -672,10 +676,10 @@ func _place_word(label: Control, piece: Dictionary) -> bool:
 	return false
 
 
-func _pop(node: Control, from: float) -> void:
+func _pop(node: Control, from: float, pivot_x := 0.5) -> void:
 	if reduced_motion or not is_inside_tree():
 		return
-	node.pivot_offset = node.size * 0.5
+	node.pivot_offset = Vector2(node.size.x * pivot_x, node.size.y * 0.5)
 	node.scale = Vector2.ONE * from
 	var tween := create_tween()
 	tween.tween_property(node, "scale", Vector2.ONE, 0.05).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)

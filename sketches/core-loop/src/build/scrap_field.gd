@@ -112,6 +112,35 @@ const CACHE_COLUMN := 14.0
 const CACHE_HEAR := 45.0
 const SPIN_RANGE := 120.0
 
+class PickupItem:
+	extends RefCounted
+	const KIND_PIECE := 0
+	const KIND_RECOVERY := 1
+	const KIND_COG := 2
+
+	var _field: Node3D
+	var position := Vector3.ZERO
+	var rotation := Vector3.ZERO
+	var scale := Vector3.ONE
+	var mesh: Mesh
+	var material_override: Material
+	var kind := KIND_PIECE
+	var variant := 0
+	var global_position: Vector3:
+		get:
+			if _field != null and is_instance_valid(_field) and _field.is_inside_tree():
+				return _field.global_position + position
+			return position
+		set(value):
+			if _field != null and is_instance_valid(_field) and _field.is_inside_tree():
+				position = value - _field.global_position
+			else:
+				position = value
+
+	func find_children(_pattern: String, _type := "", _recursive := true, _owned := true) -> Array:
+		return []
+
+
 var _value := {}
 var _age := {}
 var _cogs := {}
@@ -120,11 +149,12 @@ var _cog_material: Material
 var _cog_mesh: Mesh
 var _cluster_material: Material
 var _cluster_mesh: Mesh
-var _items: Array[MeshInstance3D] = []
-var _hidden_pool: Array[MeshInstance3D] = []
-var _offtree_pool: Array[MeshInstance3D] = []
-const POOL_CAP := 320
-const WARM_POOL := 160
+var _items: Array = []
+var _piece_mms: Array[MultiMeshInstance3D] = []
+var _recovery_mms: Array[MultiMeshInstance3D] = []
+var _cog_mm: MultiMeshInstance3D
+var _batch_depth := 0
+var _mm_dirty := false
 var _caught := {}
 var _phase := {}
 var _base_y := {}
@@ -155,6 +185,7 @@ func setup() -> void:
 	if _cog_model != null:
 		_cog_mesh = _cog_model
 		_cog_material = _cog_glow()
+	_rebuild_multimeshes()
 
 
 static func _pickup_material(color: Color) -> ShaderMaterial:
@@ -284,6 +315,7 @@ static func _valid_pickup(part: MeshInstance3D) -> bool:
 
 func lay_out(terrain, lines: Array, density: float, rng: RandomNumberGenerator) -> void:
 	clear()
+	_batch_depth += 1
 	for line in lines:
 		var from: Vector2 = line[0]
 		var to: Vector2 = line[1]
@@ -297,7 +329,8 @@ func lay_out(terrain, lines: Array, density: float, rng: RandomNumberGenerator) 
 				var across := (to - from).orthogonal().normalized() * COG_LINE_SIDE
 				var gear := spot + across
 				_add_cog(terrain.drop_point(gear.x, gear.y, 1.4), COG_LINE_VALUE)
-	_prewarm_hidden_pool(WARM_POOL)
+	_batch_depth -= 1
+	_sync_multimeshes()
 
 
 # Scrap along a map's trail, laid to the beat (ruling cd): one piece every spacing_m of ground rolled, in phrases of
@@ -306,8 +339,11 @@ func lay_out(terrain, lines: Array, density: float, rng: RandomNumberGenerator) 
 # trail. A piece is a pickup like any other (1 scrap and 1 mass, and it fires the on-pickup procs), so a whole trail is
 # about 100 mass, a fifth of a heft step: something to follow and hear far more than power.
 func lay_trail(terrain, trail: Dictionary) -> void:
+	_batch_depth += 1
 	for spot in trail_spots(trail, func(x: float, z: float) -> float: return terrain.height(x, z)):
 		_trail[_add(spot + Vector3.UP * TRAIL_OVER_GROUND)] = true
+	_batch_depth -= 1
+	_sync_multimeshes()
 
 
 # Where the trail's pieces still on the field float, in the order laid.
@@ -368,11 +404,120 @@ static func trail_spots(trail: Dictionary, ground: Callable) -> Array[Vector3]:
 
 
 func _exit_tree() -> void:
-	for item in _offtree_pool:
-		if is_instance_valid(item):
-			item.free()
-	_offtree_pool.clear()
-	_hidden_pool.clear()
+	_clear_multimeshes()
+
+
+func _make_multimesh_node(mesh: Mesh, material: Material, capacity: int) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = maxi(1, capacity)
+	mm.visible_instance_count = 0
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visibility_range_end = PICKUP_VIEW_END_M
+	node.visibility_range_end_margin = PICKUP_VIEW_MARGIN_M
+	node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	add_child(node)
+	return node
+
+
+func _clear_multimeshes() -> void:
+	for mm_node in _piece_mms:
+		if is_instance_valid(mm_node):
+			mm_node.queue_free()
+	_piece_mms.clear()
+	for mm_node in _recovery_mms:
+		if is_instance_valid(mm_node):
+			mm_node.queue_free()
+	_recovery_mms.clear()
+	if _cog_mm != null and is_instance_valid(_cog_mm):
+		_cog_mm.queue_free()
+	_cog_mm = null
+
+
+func _rebuild_multimeshes() -> void:
+	_clear_multimeshes()
+	if not _pickup_mesh_cache.is_empty():
+		for mesh in _pickup_mesh_cache:
+			_piece_mms.append(_make_multimesh_node(mesh, _material, maxi(1, max_pieces)))
+		for mesh in _recovery_mesh_cache:
+			_recovery_mms.append(_make_multimesh_node(mesh, _cluster_material, RECOVERY_MAX_CLUSTERS))
+	else:
+		_piece_mms.append(_make_multimesh_node(_mesh, _material, maxi(1, max_pieces)))
+		_recovery_mms.append(_make_multimesh_node(_cluster_mesh, _cluster_material, RECOVERY_MAX_CLUSTERS))
+	_cog_mm = _make_multimesh_node(_cog_mesh, _cog_material, maxi(1, max_gears))
+	_mm_dirty = true
+
+
+func _ensure_multimesh_capacity(mm: MultiMesh, needed: int) -> void:
+	if needed > mm.instance_count:
+		mm.visible_instance_count = 0
+		mm.instance_count = maxi(needed, mm.instance_count * 2)
+
+
+func _sync_multimeshes() -> void:
+	_mm_dirty = false
+	if _cog_mm == null:
+		return
+	var piece_totals: Array[int] = []
+	piece_totals.resize(_piece_mms.size())
+	piece_totals.fill(0)
+	var rec_totals: Array[int] = []
+	rec_totals.resize(_recovery_mms.size())
+	rec_totals.fill(0)
+	var cog_total := 0
+	for entry in _items:
+		if not (entry is PickupItem):
+			continue
+		var item := entry as PickupItem
+		if item.kind == PickupItem.KIND_COG:
+			cog_total += 1
+		elif item.kind == PickupItem.KIND_RECOVERY:
+			var ridx := mini(item.variant, rec_totals.size() - 1)
+			if ridx >= 0:
+				rec_totals[ridx] += 1
+		else:
+			var pidx := mini(item.variant, piece_totals.size() - 1)
+			if pidx >= 0:
+				piece_totals[pidx] += 1
+	for i in _piece_mms.size():
+		_ensure_multimesh_capacity(_piece_mms[i].multimesh, piece_totals[i])
+	for i in _recovery_mms.size():
+		_ensure_multimesh_capacity(_recovery_mms[i].multimesh, rec_totals[i])
+	_ensure_multimesh_capacity(_cog_mm.multimesh, cog_total)
+	var piece_idx: Array[int] = []
+	piece_idx.resize(_piece_mms.size())
+	piece_idx.fill(0)
+	var rec_idx: Array[int] = []
+	rec_idx.resize(_recovery_mms.size())
+	rec_idx.fill(0)
+	var cog_idx := 0
+	for entry in _items:
+		if not (entry is PickupItem):
+			continue
+		var item := entry as PickupItem
+		var xf := Transform3D(Basis.from_euler(item.rotation).scaled(item.scale), item.position)
+		if item.kind == PickupItem.KIND_COG:
+			_cog_mm.multimesh.set_instance_transform(cog_idx, xf)
+			cog_idx += 1
+		elif item.kind == PickupItem.KIND_RECOVERY:
+			var ridx := mini(item.variant, rec_idx.size() - 1)
+			if ridx >= 0:
+				_recovery_mms[ridx].multimesh.set_instance_transform(rec_idx[ridx], xf)
+				rec_idx[ridx] += 1
+		else:
+			var pidx := mini(item.variant, piece_idx.size() - 1)
+			if pidx >= 0:
+				_piece_mms[pidx].multimesh.set_instance_transform(piece_idx[pidx], xf)
+				piece_idx[pidx] += 1
+	for i in _piece_mms.size():
+		_piece_mms[i].multimesh.visible_instance_count = piece_idx[i]
+	for i in _recovery_mms.size():
+		_recovery_mms[i].multimesh.visible_instance_count = rec_idx[i]
+	_cog_mm.multimesh.visible_instance_count = cog_idx
 
 
 func _make_pickup_node(is_panel: bool) -> MeshInstance3D:
@@ -385,58 +530,25 @@ func _make_pickup_node(is_panel: bool) -> MeshInstance3D:
 	return item
 
 
-func _prewarm_hidden_pool(want: int) -> void:
-	var cap := maxi(0, max_pieces + max_gears - _items.size())
-	var target := mini(want, cap)
-	while _hidden_pool.size() < target:
-		var item: MeshInstance3D = _offtree_pool.pop_back() if not _offtree_pool.is_empty() else _make_pickup_node(false)
-		item.mesh = _pickup_mesh_cache[0] if not _pickup_mesh_cache.is_empty() else _mesh
-		item.material_override = _material
-		item.visible = false
-		add_child(item)
-		_hidden_pool.append(item)
+func _prewarm_hidden_pool(_want: int) -> void:
+	pass
 
 
-func _recycle(item: MeshInstance3D, is_panel: bool) -> void:
-	if is_panel or _hidden_pool.size() >= POOL_CAP or item.get_child_count() > 0:
-		item.queue_free()
-		return
-	if _items.size() + _hidden_pool.size() >= max_pieces + max_gears:
-		_detach_to_offtree(item, false)
-		return
-	item.visible = false
-	item.scale = Vector3.ONE
-	item.rotation = Vector3.ZERO
-	if item.has_meta("scrap_variant"):
-		item.remove_meta("scrap_variant")
-	if item.has_meta("bot_side"):
-		item.remove_meta("bot_side")
-	_hidden_pool.append(item)
+func _recycle(item, is_panel: bool) -> void:
+	if (is_panel or item is Node) and is_instance_valid(item):
+		(item as Node).queue_free()
 
 
-func _detach_to_offtree(item: MeshInstance3D, is_panel: bool) -> void:
-	if is_panel or _offtree_pool.size() >= POOL_CAP or item.get_child_count() > 0:
-		item.queue_free()
-		return
-	if item.get_parent() == self:
-		remove_child(item)
-	item.visible = true
-	item.scale = Vector3.ONE
-	item.rotation = Vector3.ZERO
-	if item.has_meta("scrap_variant"):
-		item.remove_meta("scrap_variant")
-	if item.has_meta("bot_side"):
-		item.remove_meta("bot_side")
-	_offtree_pool.append(item)
+func _detach_to_offtree(item, is_panel: bool) -> void:
+	if (is_panel or item is Node) and is_instance_valid(item):
+		(item as Node).queue_free()
 
 
 func clear() -> void:
 	for item in _items:
-		_detach_to_offtree(item, _panels.has(item))
+		if item is Node and is_instance_valid(item):
+			(item as Node).queue_free()
 	_items.clear()
-	for item in _hidden_pool:
-		_detach_to_offtree(item, false)
-	_hidden_pool.clear()
 	_caught.clear()
 	_phase.clear()
 	_base_y.clear()
@@ -448,6 +560,7 @@ func clear() -> void:
 	_panels.clear()
 	_caches.clear()
 	_trail.clear()
+	_sync_multimeshes()
 
 
 # Scrap pieces and recovery clusters on the field; gears and panels are counted apart.
@@ -472,13 +585,15 @@ func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: fl
 			if not _caught.has(item):
 				_caught[item] = _catch_side(item)
 			pulled += 1
+	if pulled > 0:
+		_sync_multimeshes()
 	return pulled
 
 
 # One grey panel dropped at `at`, waiting for the ball like a gear: the panel's own kit plate, lying flat.
 func drop_panel(at: Vector3, panel_id: String, jackpot := false, cache := false) -> void:
 	var plate := ground_plate(panel_id)
-	var item := _add(at + Vector3.UP * 1.2, plate if plate != null else _panel_mesh, _panel_material)
+	var item := _add_panel(at + Vector3.UP * 1.2, plate if plate != null else _panel_mesh, _panel_material)
 	if plate != null:
 		item.material_override = null
 	var column := MeshInstance3D.new()
@@ -561,20 +676,26 @@ func cog_value() -> int:
 
 # `amount` 1-cog gears in a ring around `at`, placed without the rng.
 func drop_cogs(at: Vector3, amount: int) -> void:
+	_batch_depth += 1
 	for i in amount:
 		var angle := TAU * i / float(maxi(1, amount))
 		_add_cog(at + Vector3(cos(angle) * COG_RING, 1.2, sin(angle) * COG_RING), 1)
 	_fold_gears()
+	_batch_depth -= 1
+	_sync_multimeshes()
 
 
 # A Warden's cogs along the same line as its scrap, offset to one side.
 func drop_cogs_line(at: Vector3, heading: Vector3, length: float, amount: int) -> void:
+	_batch_depth += 1
 	var flat := Vector3(heading.x, 0.0, heading.z).normalized()
 	var side := flat.cross(Vector3.UP).normalized() * COG_LINE_SIDE
 	for i in amount:
 		var t := (i + 0.5) / float(maxi(1, amount))
 		_add_cog(at + flat * length * t + side + Vector3.UP * 1.2, 1)
 	_fold_gears()
+	_batch_depth -= 1
+	_sync_multimeshes()
 
 
 # Live recovery clusters, and the scrap they hold.
@@ -595,6 +716,7 @@ func drop_recovery(terrain, from: Vector3, heading: Vector3, amount: int, count:
 	var n := clampi(mini(count, RECOVERY_MAX_CLUSTERS), 0, amount)
 	if n <= 0:
 		return
+	_batch_depth += 1
 	var flat := Vector3(heading.x, 0.0, heading.z).normalized()
 	if flat.length() < 0.1:
 		flat = Vector3.FORWARD
@@ -609,12 +731,17 @@ func drop_recovery(terrain, from: Vector3, heading: Vector3, amount: int, count:
 		var item := _add(terrain.drop_point(spot.x, spot.z, 1.4) if terrain != null else spot, _cluster_mesh, _cluster_material)
 		_value[item] = base + (1 if i < extra else 0)
 		_age[item] = 0.0
+	_batch_depth -= 1
+	_sync_multimeshes()
 
 
 func drop(at: Vector3, amount: int, rng: RandomNumberGenerator) -> void:
+	_batch_depth += 1
 	for i in amount:
 		_add(at + Vector3(rng.randf_range(-2.0, 2.0), 1.2, rng.randf_range(-2.0, 2.0)))
 	_fold_pieces()
+	_batch_depth -= 1
+	_sync_multimeshes()
 
 
 # The heft part of the reach, monotonic in heft and capped at 18 m.
@@ -633,11 +760,14 @@ func pull_scale() -> float:
 
 # Scrap scattered along a line, for a Warden's payout thrown toward the gates.
 func drop_line(at: Vector3, heading: Vector3, length: float, amount: int, rng: RandomNumberGenerator) -> void:
+	_batch_depth += 1
 	var flat := Vector3(heading.x, 0.0, heading.z).normalized()
 	for i in amount:
 		var t := (i + 0.5) / float(maxi(1, amount))
 		_add(at + flat * length * t + Vector3(rng.randf_range(-1.5, 1.5), 1.2, rng.randf_range(-1.5, 1.5)))
 	_fold_pieces()
+	_batch_depth -= 1
+	_sync_multimeshes()
 
 
 # Returns where each piece was taken this tick; the run state owns the total.
@@ -657,10 +787,11 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 	var aware_reach := reach * 1.65
 	var aware_span := maxf(1.0, aware_reach - reach)
 	var off_origin := global_position != Vector3.ZERO
+	var changed := false
 	var i := _items.size() - 1
 	while i >= 0:
-		var item := _items[i]
-		var item_pos := item.global_position if off_origin else item.position
+		var item = _items[i]
+		var item_pos: Vector3 = item.global_position if off_origin else item.position
 		var offset := ball - item_pos
 		var is_caught := _caught.has(item)
 		var is_recovery := _value.has(item)
@@ -671,6 +802,7 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 				_forget(item)
 				_items.remove_at(i)
 				_recycle(item, false)
+				changed = true
 				i -= 1
 				continue
 		var dist_sq := offset.length_squared()
@@ -694,6 +826,7 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 			_items.remove_at(i)
 			_caught.erase(item)
 			_recycle(item, is_panel)
+			changed = true
 		else:
 			if distance < reach and not is_caught:
 				_caught[item] = _catch_side(item)
@@ -710,11 +843,14 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 				else:
 					item.position += move
 				item.scale = Vector3.ONE * clampf(distance / reach, 0.45, 1.0)
+				changed = true
 			elif motion_on and distance <= SPIN_RANGE and _base_y.has(item):
 				var hum_bob := sin(_spin * 1.45 + phase) * 0.11
 				item.position.y = float(_base_y[item]) + hum_bob
+				changed = true
 			elif not motion_on and _base_y.has(item):
 				item.position.y = float(_base_y[item])
+				changed = true
 			# A panel turns upright so its light column stays a column.
 			if distance <= SPIN_RANGE or is_caught:
 				if motion_on:
@@ -732,15 +868,19 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 								lean_pitch = offset.z * inv_flat
 								lean_roll = -offset.x * inv_flat
 						item.rotation = Vector3(spin_now * 0.7 + lean_pitch, spin_now, lean_roll)
+					changed = true
 				else:
 					item.rotation = Vector3.ZERO
+					changed = true
 		i -= 1
+	if changed or _mm_dirty:
+		_sync_multimeshes()
 	return taken
 
 
 # The swirl side of a caught piece: the bot's sign when it set one, else this field's catch serial,
 # so the sign alternates +1, -1, ... in catch order. Runtime identity never reaches the side.
-func _catch_side(item: MeshInstance3D) -> float:
+func _catch_side(item) -> float:
 	if item.has_meta("bot_side"):
 		return float(item.get_meta("bot_side"))
 	var side := 1.0 if _catch_serial % 2 == 0 else -1.0
@@ -748,7 +888,7 @@ func _catch_side(item: MeshInstance3D) -> float:
 	return side
 
 
-func _forget(item: MeshInstance3D) -> void:
+func _forget(item) -> void:
 	_value.erase(item)
 	_age.erase(item)
 	_cogs.erase(item)
@@ -768,7 +908,7 @@ func _piece_total() -> int:
 # Folds the oldest uncaught loose pieces into the newest until the field is at the cap.
 func _fold_pieces() -> void:
 	var over := _piece_total() - max_pieces
-	var newest: MeshInstance3D = null
+	var newest = null
 	var i := _items.size() - 1
 	while i >= 0 and newest == null:
 		if not _cogs.has(_items[i]) and not _value.has(_items[i]) and not _panels.has(_items[i]):
@@ -776,7 +916,7 @@ func _fold_pieces() -> void:
 		i -= 1
 	var j := 0
 	while over > 0 and newest != null and j < _items.size():
-		var item := _items[j]
+		var item = _items[j]
 		if item == newest:
 			break
 		if _cogs.has(item) or _value.has(item) or _panels.has(item) or _caught.has(item) or _trail.has(item):
@@ -792,7 +932,7 @@ func _fold_pieces() -> void:
 # The same for gears: the folded gear's cogs add to the newest gear's value.
 func _fold_gears() -> void:
 	var over := _cogs.size() - max_gears
-	var newest: MeshInstance3D = null
+	var newest = null
 	var i := _items.size() - 1
 	while i >= 0 and newest == null:
 		if _cogs.has(_items[i]):
@@ -800,7 +940,7 @@ func _fold_gears() -> void:
 		i -= 1
 	var j := 0
 	while over > 0 and newest != null and j < _items.size():
-		var item := _items[j]
+		var item = _items[j]
 		if item == newest:
 			break
 		if not _cogs.has(item) or _caught.has(item):
@@ -817,22 +957,30 @@ func _add_cog(at: Vector3, value: int) -> void:
 	_cogs[_add(at, _cog_mesh, _cog_material)] = value
 
 
-func _add(at: Vector3, mesh: Mesh = null, material: Material = null) -> MeshInstance3D:
-	var is_panel := material == _panel_material
-	var item: MeshInstance3D
-	var in_tree := false
-	var reused := false
-	if not is_panel and not _hidden_pool.is_empty():
-		item = _hidden_pool.pop_back()
-		in_tree = true
-		reused = true
-	elif not is_panel and not _offtree_pool.is_empty():
-		item = _offtree_pool.pop_back()
-		reused = true
-	else:
-		item = _make_pickup_node(is_panel)
+func _add_panel(at: Vector3, mesh: Mesh = null, material: Material = null) -> MeshInstance3D:
+	var panel_item := _make_pickup_node(true)
+	panel_item.mesh = mesh if mesh != null else _mesh
+	panel_item.material_override = material if material != null else _material
+	panel_item.position = at
+	panel_item.visible = true
+	add_child(panel_item)
+	_phase[panel_item] = 0.0
+	_base_y[panel_item] = at.y
+	_items.append(panel_item)
+	return panel_item
+
+
+func _add(at: Vector3, mesh: Mesh = null, material: Material = null) -> PickupItem:
+	var item := PickupItem.new()
+	item._field = self
 	item.mesh = mesh if mesh != null else _mesh
 	item.material_override = material if material != null else _material
+	if material == _cog_material or mesh == _cog_mesh:
+		item.kind = PickupItem.KIND_COG
+	elif material == _cluster_material or mesh == _cluster_mesh:
+		item.kind = PickupItem.KIND_RECOVERY
+	else:
+		item.kind = PickupItem.KIND_PIECE
 	if not _pickup_mesh_cache.is_empty() and (mesh == null or mesh == _cluster_mesh):
 		var qx := roundi(at.x * 1000.0)
 		var qy := roundi(at.y * 1000.0)
@@ -841,6 +989,7 @@ func _add(at: Vector3, mesh: Mesh = null, material: Material = null) -> MeshInst
 		h = ((h >> 16) ^ h) * 73244475
 		h = (h >> 16) ^ h
 		var variant := absi(h) % PICKUP_VARIANTS.size()
+		item.variant = variant
 		item.mesh = _recovery_mesh_cache[variant] if mesh == _cluster_mesh else _pickup_mesh_cache[variant]
 		item.set_meta("scrap_variant", PICKUP_VARIANTS[variant])
 	item.position = at
@@ -852,12 +1001,8 @@ func _add(at: Vector3, mesh: Mesh = null, material: Material = null) -> MeshInst
 	ph = (ph >> 16) ^ ph
 	_phase[item] = float(absi(ph) % 628) * 0.01
 	_base_y[item] = at.y
-	if in_tree:
-		item.visible = true
-	else:
-		item.visible = true
-		add_child(item)
-	if reused:
-		item.reset_physics_interpolation()
 	_items.append(item)
+	_mm_dirty = true
+	if _batch_depth == 0:
+		_sync_multimeshes()
 	return item
