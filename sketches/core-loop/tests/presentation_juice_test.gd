@@ -8,8 +8,9 @@ const Palette := preload("res://src/core/palette.gd")
 
 # Juice through the real game: the camera hooks fire for dash, slam and launch; a
 # landing squashes the ball; the hits of one frame send one stop, never above the
-# spine's 60 ms cap, measured on the real Engine.time_scale the spine drives. The
-# damage bands, spacing and budget have their own test, presentation_hitstop_test.
+# spine's 60 ms cap, measured on real localized hitstop (enemy freeze and
+# is_hit_stopped()) while Engine.time_scale stays 1.0. The damage bands, spacing
+# and budget have their own test, presentation_hitstop_test.
 
 var _game
 var _juice
@@ -19,6 +20,9 @@ var _wait_until := 0
 var _enemy: Node3D
 var _stop_started := -1
 var _stop_seen_ms := 0.0
+var _enemy_freeze_started := -1
+var _enemy_freeze_ms := 0.0
+var _min_time_scale := 1.0
 var _sent_before := 0
 
 
@@ -28,16 +32,24 @@ func _initialize() -> void:
 	root.add_child(_game)
 
 
-# Sample the real-time freeze on both physics ticks and render frames: a loaded frame can run
+# Sample localized hitstop on both physics ticks and render frames: a loaded frame can run
 # several physics ticks before the next _process(), so sampling only in _process() can miss the
-# entire 5-tick dip and read 0 ms (w32 gate).
+# entire 3-5 tick stop and read 0 ms (w32 gate).
 func _sample_freeze() -> void:
-	if Engine.time_scale < 1.0:
+	_min_time_scale = minf(_min_time_scale, Engine.time_scale)
+	if _game != null and _game.is_hit_stopped():
 		if _stop_started < 0:
 			_stop_started = Time.get_ticks_usec()
 	elif _stop_started >= 0:
 		_stop_seen_ms = maxf(_stop_seen_ms, (Time.get_ticks_usec() - _stop_started) / 1000.0)
 		_stop_started = -1
+	if is_instance_valid(_enemy):
+		if not _enemy.is_physics_processing():
+			if _enemy_freeze_started < 0:
+				_enemy_freeze_started = Time.get_ticks_usec()
+		elif _enemy_freeze_started >= 0:
+			_enemy_freeze_ms = maxf(_enemy_freeze_ms, (Time.get_ticks_usec() - _enemy_freeze_started) / 1000.0)
+			_enemy_freeze_started = -1
 
 
 func _physics_process(_delta: float) -> bool:
@@ -71,6 +83,7 @@ func _process(_delta: float) -> bool:
 			_game.flow.press_start()
 			_game.flow.choose_class(0)
 			_enemy = Node3D.new()
+			_enemy.set_physics_process(true)
 			_game.add_child(_enemy)
 			_enemy.global_position = _game.player.ball_position() + Vector3(0.0, 0.0, -4.0)
 			_next(100)
@@ -168,8 +181,13 @@ func _process(_delta: float) -> bool:
 				within = within and entry[1] > 0.0 and entry[1] <= Game.HIT_STOP_MAX
 				values.append(entry[1])
 			_check("stop length", within, "every sent stop is under the spine's %.0f ms cap: %s" % [Game.HIT_STOP_MAX * 1000.0, values])
-			_check("real freeze", _stop_seen_ms > 0.0 and _stop_seen_ms < 60.0 + 40.0 and Engine.time_scale == 1.0,
-				"longest observed Engine.time_scale dip %.0f ms (cap 60 ms plus frame granularity), time scale back to 1" % _stop_seen_ms)
+			var lifted: bool = not _game.is_hit_stopped() and _enemy.is_physics_processing()
+			_check("real freeze",
+				_stop_seen_ms > 0.0 and _stop_seen_ms < 60.0 + 40.0
+					and _enemy_freeze_ms > 0.0 and _enemy_freeze_ms < Game.HIT_STOP_MAX * 1000.0 + 40.0
+					and lifted and is_equal_approx(_min_time_scale, 1.0) and is_equal_approx(Engine.time_scale, 1.0),
+				"longest observed localized stop %.0f ms, enemy freeze %.0f ms (caps 60/%.0f ms plus frame granularity), lifted %s, time scale %.2f" % [
+					_stop_seen_ms, _enemy_freeze_ms, Game.HIT_STOP_MAX * 1000.0, lifted, _min_time_scale])
 			print("presentation_juice_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 			_game.free()
 			quit(0 if _failures == 0 else 1)
