@@ -579,7 +579,9 @@ func setup(game_ref) -> void:
 	game.events.stage_content_cleared.connect(func(_reason: String): _waiting_incoming.clear())
 	game.events.part_gained.connect(func(part_id: String, source: String):
 		part_name.show_part(part_id)
-		if game.flow != null and game.flow.in_play() and source != "starting_loadout":
+		if game.flow != null and game.flow.in_play() and source != "starting_loadout" \
+				and not FieldTips.fight_live(game.flow) and not _engaged \
+				and (why_callout == null or not why_callout.fight()):
 			var story := PickupLines.story_line(part_id)
 			if story != "" and pickup_lines != null and pickup_lines.lines.is_empty():
 				pickup_lines.show_line(story, UiTokens.TEXT, 0, 2.2))
@@ -1325,17 +1327,20 @@ func layout(size: Vector2) -> void:
 		if _health != null and _armor != null and _companion != null and _speed != null and _cogs != null:
 			_health.position = Vector2(ability_bar.position.x - BOTTOM_GAP - _health.size.x, slot_mid - _health.bar_mid())
 			_armor.position = Vector2(_health.position.x - BOTTOM_GAP - _armor.size.x, slot_mid - _armor.bar_mid())
-			_companion.position = Vector2(_armor.position.x - BOTTOM_GAP - _companion.size.x, slot_mid - _companion.size.y * 0.5)
+			var left_gauge_x := _armor.position.x if _armor.visible else _health.position.x
+			_companion.position = Vector2(left_gauge_x - BOTTOM_GAP - _companion.size.x, slot_mid - _companion.size.y * 0.5)
 			_speed.position = Vector2(MARGIN, slot_mid - _speed.size.y * 0.5)
 			_cogs.position = Vector2(_speed.position.x + _speed.size.x + BOTTOM_GAP, slot_mid - _cogs.size.y * 0.5)
-			var gauges_from := _health.position.x
-			for gauge in [_armor, _companion]:
-				if gauge.visible:
-					gauges_from = gauge.position.x
+			var gauges_from := _companion.position.x if _companion.visible else left_gauge_x
 			if _cogs.position.x + _cogs.size.x + BOTTOM_GAP > gauges_from:
 				var pair := _speed.size.y + WALLET_GAP + _cogs.size.y
-				_speed.position.y = slot_mid - pair * 0.5
+				var pair_y := slot_mid - pair * 0.5
+				if pair_y < bottom.position.y or pair_y + pair > bottom.end.y:
+					pair_y = bottom.position.y + (bottom.size.y - pair) * 0.5
+				_speed.position.y = pair_y
 				_cogs.position = Vector2(MARGIN, _speed.position.y + _speed.size.y + WALLET_GAP)
+				if _companion.visible and _cogs.position.x + _cogs.size.x + BOTTOM_GAP > _companion.position.x:
+					_companion.position = Vector2(_speed.position.x + _speed.size.x + BOTTOM_GAP, _speed.position.y + (_speed.size.y - _companion.size.y) * 0.5)
 		if chain_counter != null:
 			chain_counter.position = Vector2(ability_bar.position.x + bar_size.x + BOTTOM_GAP, slot_mid - chain_counter.size.y * 0.5)
 	if pickup_lines != null:
