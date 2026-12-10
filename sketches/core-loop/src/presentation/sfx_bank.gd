@@ -467,9 +467,7 @@ static func pilot_quote_id(class_id: String) -> String:
 	return PILOT_QUOTE + class_id
 
 
-const EXTRA_MOTIFS := {
-	"patch": {"family": "class", "cells": [[0, 65, 1], [1, 69, 1], [2, 67, 1], [3, 72, 1], [4, 74, 2]], "voice": "clav", "band": "mallet", "band_octave": 12},
-}
+const EXTRA_MOTIFS := {}
 const EXTRA_CALLERS := {
 	"patch": {"motif": "patch", "voice": "clav", "lift": 12, "pace": 0.9, "bend": 1.2, "mouth": 1.25, "drop": -12, "db": 2.5},
 }
@@ -3287,7 +3285,7 @@ static func _motif_cue_parts(id: String) -> Array:
 	for cue in MOTIF_CUES:
 		var raw := id.trim_prefix(String(cue) + "_")
 		var motif := _pilot_key(raw)
-		if id.begins_with(String(cue) + "_") and (motif in Harmony.CLASS_MOTIFS or EXTRA_MOTIFS.has(motif)):
+		if id.begins_with(String(cue) + "_") and (motif in Harmony.CLASS_MOTIFS or Harmony.motif(motif).get("family", "") == "class" or EXTRA_MOTIFS.has(motif)):
 			return [cue, motif]
 	return []
 

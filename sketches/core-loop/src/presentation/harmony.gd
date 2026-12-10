@@ -99,6 +99,7 @@ const MOTIFS := {
 	"tarn": {"family": "class", "cells": [[0, 50, 1], [2, 50, 1], [3, 51, 1], [4, 57, 3]], "voice": "reese", "band": "fbass", "band_octave": 12},
 	"tally": {"family": "class", "cells": [[0, 62, 1], [1, 64, 1], [2, 65, 1], [3, 67, 1], [5, 74, 3]], "voice": "keys", "band": "beep", "band_octave": 0},
 	"cannon": {"family": "class", "cells": [[0, 59, 2], [2, 64, 1], [3, 67, 1], [4, 74, 4]], "voice": "chime", "band": "talk", "band_octave": 0},
+	"patch": {"family": "class", "cells": [[0, 65, 1], [1, 69, 1], [2, 67, 1], [3, 72, 1], [4, 74, 2]], "voice": "clav", "band": "mallet", "band_octave": 12},
 	"fleet": {"family": "fleet", "cells": [[0, 50, 2], [4, 50, 2], [6, 51, 2], [8, 50, 4]], "voice": "brass", "stamps": [0, 4]},
 	"reactor": {"family": "ancient", "cells": [[0, 44, 16], [0, 56, 16]], "voice": "sub"},
 	"swarm": {"family": "ancient", "cells": [[0, 79, 16]], "chord": [74, 79, 84, 89], "voice": "buzz"},

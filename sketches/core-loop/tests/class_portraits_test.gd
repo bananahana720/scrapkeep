@@ -5,8 +5,8 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const ClassCard := preload("res://src/ui/class_card.gd")
 const Icons := preload("res://src/ui/icons.gd")
 const PORTRAITS := {"pylon_engineer": "cls_sable", "runner_gunner": "cls_rivet", "demolitions_caster": "cls_kest",
-	"tarn": "cls_tarn", "tally": "cls_tally", "remembered_cannon": "cls_cannon"}
-const NEW_GLYPHS := {"cls_tarn": "cross", "cls_tally": "square", "cls_cannon": "lane"}
+	"tarn": "cls_tarn", "tally": "cls_tally", "remembered_cannon": "cls_cannon", "line_splicer": "cls_patch"}
+const NEW_GLYPHS := {"cls_tarn": "cross", "cls_tally": "square", "cls_cannon": "lane", "cls_patch": "wave"}
 const SIDE := 28
 
 
@@ -18,7 +18,7 @@ func _initialize() -> void:
 		t.eq("fallback " + id, Icons.glyph_of(id), NEW_GLYPHS[id])
 	var hashes := {}
 	var classes := ClassDef.all()
-	t.eq("six portraits", classes.size(), PORTRAITS.size())
+	t.eq("seven portraits", classes.size(), PORTRAITS.size())
 	for def in classes:
 		var id := Icons.class_icon_id(def.id)
 		t.eq("mapping " + def.id, id, PORTRAITS.get(def.id, ""))
@@ -38,7 +38,7 @@ func _initialize() -> void:
 			digest.start(HashingContext.HASH_SHA256)
 			digest.update(image.get_data())
 			hashes[id] = digest.finish().hex_encode()
-	t.eq("six raster hashes", hashes.size(), PORTRAITS.size())
+	t.eq("seven raster hashes", hashes.size(), PORTRAITS.size())
 	var ids := hashes.keys()
 	for i in ids.size():
 		for j in range(i + 1, ids.size()):
