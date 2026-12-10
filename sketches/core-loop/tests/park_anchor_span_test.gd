@@ -1,6 +1,6 @@
 extends SceneTree
 # Islands anchor posts (#241 ruling 6330671507 item 2): clear_zones skips a footprint that spans the park
-# (park_recipes.gd spans_park: park_map.gd mesa_edge's rule, a stamped greybox row with no y whose size[2] reaches the
+# (park_recipes.gd spans_park: park_map.gd mesa_edge's rule, a stamped terrain/coping band with no y whose size[2] reaches the
 # play rect's extent on its cross axis), and keeps every route lane.
 # (a) islands places 1,229 posts (it placed 0 of 1,730 before) and its full-width bands are no footprint zone;
 # (b) the other five parks keep their post counts (pinned at b12fd171, unchanged at 74682daf);
@@ -14,14 +14,17 @@ const T := preload("res://tests/support/t.gd")
 # Posts per park at b12fd171 (clear_zones without the span rule; islands was 0), unchanged at 74682daf.
 # Re-pinned 2026-10-30 (clip audit): islands 1229 -> 1172, as anchor_posts drops a lane-edge post within ANCHOR_POST_M
 # of a post already kept (two lanes' edge posts at a joint, or an edge post on a lattice post, drew one post through another).
-const ISLANDS_POSTS := 1172
+# Re-pinned for Phase 2 park expansions: islands 1172 -> 3550 (22 sky_flank_field_* rows added in park_islands.json).
+const ISLANDS_POSTS := 3550
 # Re-pinned 2026-10-23 (#241 gate, comment 6357833993): sinkhole 1281 -> 1282 at B12 #350 (main_tube_upper_post_11i moved
 # to (-27.3, -120.2) and now keeps a post); crown 5618 -> 5620 at B11 #321 (sentinel_36 and sentinel_50 moved and each now keeps a post).
 # Re-pinned 2026-10-26 (unit 10, the dam's canyon walls): dam 6059 -> 5184, because eighteen outskirts fields now stop
 # 12 m short of the walls' feet (park_dam.json hoodoo_1 to saguaro_26), so no post stands on a face.
 # Re-pinned 2026-10-30 for the same edge-post rule: dam 5184 -> 5177, flume 20 -> 16, pit 85 -> 79, sinkhole 1282 -> 1260,
 # crown 5620 -> 5436.
-const PINNED := {"dam": 5168, "flume": 16, "pit": 79, "sinkhole": 1260, "crown": 5436}
+# Re-pinned for Phase 2 park edits: pit 79 -> 62 (canal_saguaros resized [300, 10, 70] -> [260, 10, 44] in park_pit.json);
+# crown 5436 -> 5426 (watch_butte expanded [219, 110, 260] -> [239, 110, 260] at [0, -680.5] in park_crown.json).
+const PINNED := {"dam": 5168, "flume": 16, "pit": 62, "sinkhole": 1260, "crown": 5426}
 
 var _t := T.new("park_anchor_span_test")
 
@@ -82,4 +85,5 @@ func _run() -> void:
 	_t.check("(d) a full-width row with no stamp is a built solid, not a band", not ParkRecipes.spans_park(across_x.merged({"stamp": ""}, true), tall))
 	_t.check("(d) a full-width row with an absolute y is a built solid", not ParkRecipes.spans_park(across_x.merged({"y": 4.0}, true), tall))
 	_t.check("(d) a full-width row on a built recipe keeps out", not ParkRecipes.spans_park(across_x.merged({"recipe": "mesa_lip_kicker"}, true), tall))
+	_t.check("(d) a full-width scatter or unplaced stamped band spans the park", ParkRecipes.spans_park(across_x.merged({"recipe": "scatter"}, true), tall) and ParkRecipes.spans_park(across_x.merged({"recipe": ""}, true), tall))
 	quit(_t.verdict())

@@ -1062,8 +1062,9 @@ static func clear_zones(park: Dictionary) -> Array:
 
 
 static func spans_park(row: Dictionary, park: Dictionary) -> bool:
-	if not park.has("play_rect") or not String(row.get("recipe", "")).begins_with(GREYBOX) \
-			or String(row.get("stamp", "")) == "" or row.get("y") != null:
+	var recipe := String(row.get("recipe", ""))
+	var band := recipe == "" or recipe == SCATTER_DRESSED or recipe.begins_with(GREYBOX) or recipe.begins_with("mesa_shelf_edge")
+	if not park.has("play_rect") or not band or String(row.get("stamp", "")) == "" or row.get("y") != null:
 		return false
 	var rect: Array = park["play_rect"]
 	var yaw := deg_to_rad(float(row.get("yaw_deg", 0.0)))
