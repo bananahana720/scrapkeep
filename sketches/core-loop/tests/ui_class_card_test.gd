@@ -15,9 +15,9 @@ const ClassDef := preload("res://src/core/class_def.gd")
 
 # The class cards that sell a pilot (v3 W12, playtest entry 8). On the real class
 # select, driven by pushed mouse and key events:
-#   - every card shows its class row's bar (1, 2, 3, Q) over its chips (RMB, Shift, Ctrl) with
+#   - every card shows its class row's bar (1, 2, 3, Q) over its chips (RMB, Shift, Z) with
 #     the rows' ability icons, plus its Space extra, and wears the row's screen colour (class_def.gd screen_color);
-#   - the whole screen reads in 75 words or fewer, as it opens (on the first card, PF-40) and with
+#   - the whole screen reads in 80 words or fewer, as it opens (on the first card, PF-40) and with
 #     any one card open: the keycaps are the same on every card, so they read on the open card
 #     only (re-pinned 2026-10-10, unit B2);
 #   - hovering a card opens that card alone: it lifts, its words fade in, its preview
@@ -25,8 +25,8 @@ const ClassDef := preload("res://src/core/class_def.gd")
 #   - with nothing focused, Right opens the first card, Right again the second, and
 #     Enter starts that class.
 
-# 75 since six pilots (wave 15 roster, 2026-10-05); each card rests at 13 words or fewer.
-const CALM_BUDGET := 75
+# 80 since seven pilots (line_splicer added to roster); each card rests at 8 words or fewer.
+const CALM_BUDGET := 80
 const SETTLE := 0.5
 
 var _game
@@ -193,11 +193,11 @@ func _stub(id: String) -> Resource:
 # rows' icons, then its Space extras.
 # Re-pinned 2026-10-10 (wave 13 unit B2, SKILL-BAR section 5): a card shows the bar as it plays,
 # [1 weapon] [2 special] [3 line skill] [Q ultimate], over a chip row [RMB harpoon] [Shift verb]
-# [Ctrl smash] and the Space extras. Sable's harpoon chip is her grapple row and her Shift chip
+# [Z smash] and the Space extras. Sable's harpoon chip is her grapple row and her Shift chip
 # her boost. Was one row of LMB, RMB or Shift, F, Ctrl. The bar cells keep 2 or 3 words; the
-# chips draw an icon and a small keycap and no words, so the six-card row keeps its floor.
+# chips draw an icon and a small keycap and no words, so the seven-card row keeps its floor.
 const BAR_KEYS := ["key_1", "key_2", "key_3", "key_q"]
-const CHIP_KEYS := ["key_rmb", "key_shift", "key_ctrl"]
+const CHIP_KEYS := ["key_rmb", "key_shift", "key_z"]
 
 
 func _icon(id: String) -> String:
