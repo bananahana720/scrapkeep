@@ -660,6 +660,7 @@ func setup(ctx_ref) -> void:
 		_lod_last_count = -1
 		_lod_ranked_cache.clear()
 		_reaction_lean_target = null
+		_sim_tick = 0
 		_rebuild_patterns())
 	ctx.events.beacon_unsealed.connect(func(stage: int):
 		_ledger["warden_slam_hits"][str(stage)] = _warden_slam_hits
@@ -698,6 +699,7 @@ func setup(ctx_ref) -> void:
 
 func _exit_tree() -> void:
 	AttackBudget.clear_spatial_query()
+	AttackBudget.reset_tree(get_tree())
 	_reaction_lean_target = null
 	if ctx != null and is_instance_valid(ctx.root):
 		ctx.root.remove_meta("combat_reaction_dispatch")
@@ -1746,7 +1748,8 @@ func _physics_process(delta: float) -> void:
 	_tick_upgrades(delta)
 	_step_micro_mutations(delta)
 	_step_escape_lane()
-	var tick := Engine.get_physics_frames()
+	var tick := _sim_tick
+	_sim_tick += 1
 	var rebuild_stride := 12 if spatial_hash.size() > HORDE_NEAR_CAP else 2
 	if tick % rebuild_stride == 0 or (spatial_hash.size() <= HORDE_NEAR_CAP and _enemy_group_dirty):
 		var enemies_raw := get_tree().get_nodes_in_group("enemy")
@@ -1881,6 +1884,7 @@ func _enemies_pool() -> Array:
 
 
 var _lod_last_count := -1
+var _sim_tick := 0
 var _lod_ranked_cache: Array = []
 var _horde_mid_cache: Array = []
 var _lod_near_buckets: Array = [[], [], [], [], []]

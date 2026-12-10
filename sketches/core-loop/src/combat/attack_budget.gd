@@ -40,6 +40,26 @@ static func _reset() -> void:
 	_head_cache.clear()
 
 
+static func reset_tree(tree: SceneTree) -> void:
+	_hives_frame = -1
+	_hives_root_id = 0
+	_hives_cache = []
+	_head_cache.clear()
+	if tree == null:
+		return
+	for node in tree.get_nodes_in_group(ATTACKING):
+		if is_instance_valid(node):
+			node.remove_from_group(ATTACKING)
+	for node in tree.get_nodes_in_group(WAITING):
+		if is_instance_valid(node):
+			node.remove_from_group(WAITING)
+	if tree.root != null:
+		for key in [LAST_META, VOLLEY_META, HEAD_META]:
+			if tree.root.has_meta(key):
+				tree.root.remove_meta(key)
+	reset_ally(tree)
+
+
 static func set_spatial_query(query: Callable) -> void:
 	_spatial_query = query
 

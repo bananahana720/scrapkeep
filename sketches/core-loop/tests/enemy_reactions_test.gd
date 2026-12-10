@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const BossTarget := preload("res://src/boss/boss_target.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 const KINDS := ["chaser", "lobber", "mag_trapper", "winch_drone", "deflector", "plated_brute"]
 const T := preload("res://tests/support/t.gd")
 const ReactRows := preload("res://tests/unit/react_rows_case.gd")
@@ -270,6 +271,10 @@ func _cleanup() -> void:
 
 
 func _run() -> void:
+	var prev_ticks := SimClock.ticks
+	var prev_max_steps := Engine.max_physics_steps_per_frame
+	SimClock.ticks = true
+	Engine.max_physics_steps_per_frame = 1
 	_t.eq("physics frame rate", Engine.physics_ticks_per_second, 90)
 	ReactRows.new().run(_t)
 	await _boot()
@@ -280,4 +285,6 @@ func _run() -> void:
 	await _mind_anchor()
 	await _cleanup()
 	_game.free()
+	SimClock.ticks = prev_ticks
+	Engine.max_physics_steps_per_frame = prev_max_steps
 	quit(_t.verdict())

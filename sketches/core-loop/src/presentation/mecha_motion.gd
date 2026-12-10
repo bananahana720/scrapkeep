@@ -502,19 +502,29 @@ func _step_row(index: int, delta: float, facts: Dictionary) -> void:
 		"turn":
 			var target: float = rest.rot[axis] + value * float(row["deg"])
 			var degrees: Vector3 = node.rotation_degrees
-			if absf(degrees[axis] - target) > 0.001:
-				degrees[axis] = lerpf(degrees[axis], target, ease)
+			if absf(degrees[axis] - target) > 1e-5:
+				var next_deg := lerpf(degrees[axis], target, ease)
+				if absf(next_deg - target) <= 1e-5:
+					next_deg = target
+				degrees[axis] = next_deg
 				node.rotation_degrees = degrees
 		"slide":
 			var target: float = rest.pos[axis] + value * float(row["m"])
 			var at: Vector3 = node.position
-			if absf(at[axis] - target) > 0.0001:
-				at[axis] = lerpf(at[axis], target, ease)
+			if absf(at[axis] - target) > 1e-6:
+				var next_pos := lerpf(at[axis], target, ease)
+				if absf(next_pos - target) <= 1e-6:
+					next_pos = target
+				at[axis] = next_pos
 				node.position = at
 		"grow":
 			var target_scale: Vector3 = rest.scale * lerpf(1.0, float(row["scale_val"]), value)
-			if not node.scale.is_equal_approx(target_scale):
-				node.scale = node.scale.lerp(target_scale, ease)
+			var cur_scale: Vector3 = node.scale
+			if not cur_scale.is_equal_approx(target_scale):
+				var next_scale: Vector3 = cur_scale.lerp(target_scale, ease)
+				if next_scale.is_equal_approx(target_scale):
+					next_scale = target_scale
+				node.scale = next_scale
 		"show":
 			var want_vis := value >= 0.5
 			if node.visible != want_vis:
