@@ -35,7 +35,7 @@ func _fresh(line_id: String) -> void:
 	_player.abilities.refill()
 	_player.abilities.snap_back("test")
 	_player._fire_latched = false
-	_player._brake_was_held = false
+	_player._winch_was_held = false
 	_player.bank_last = {}
 	_player._bank_pending = {}
 	_player.set_velocity_now(Vector3.RIGHT * 20.0)
@@ -57,7 +57,7 @@ func _hand(target: Node3D) -> void:
 	if _driver._harpoon_held:
 		_driver.source.hold["harpoon_held"] = true
 	if _driver._harpoon_commit:
-		_driver.source.hold["brake_held"] = true
+		_driver.source.hold["winch_held"] = true
 	_driver._cast_hands()
 	_driver.source.poll(_player.intent)
 	_player._route_slots(DT)
@@ -96,17 +96,17 @@ func _run() -> void:
 	_consume()
 	_t.check("plain bite keeps its body line", _player.kit.hooked and _player.kit.on_body)
 	_t.eq("no Bank Shot cast before haul", _casts, [])
-	_player._brake_was_held = true
+	_player._winch_was_held = true
 	_hand(target)
-	_t.check("held Ctrl must come up before the haul", not _driver._harpoon_commit)
-	_t.check("standing-line hand cannot bank on the Ctrl release tick", not _player.intent.line_pressed)
+	_t.check("held Z must come up before the haul", not _driver._harpoon_commit)
+	_t.check("standing-line hand cannot bank on the Z release tick", not _player.intent.line_pressed)
 	_consume()
-	_t.eq("Ctrl release leaves the latch intact", _player.kit.line_state, Augments.LINE_LATCHED)
+	_t.eq("Z release leaves the latch intact", _player.kit.line_state, Augments.LINE_LATCHED)
 	_hand(target)
-	_t.check("next tick presses Ctrl", _driver._harpoon_commit)
+	_t.check("next tick presses Z", _driver._harpoon_commit)
 	_t.check("Bank Shot waits until the smash is observed", not _player.intent.line_pressed)
 	_consume()
-	_t.eq("real Ctrl grammar commits the smash", _player.kit.line_state, Augments.LINE_SMASH)
+	_t.eq("real Z grammar commits the smash", _player.kit.line_state, Augments.LINE_SMASH)
 	_hand(target)
 	_t.check("observed smash casts Bank Shot", _player.intent.line_pressed)
 	_consume()

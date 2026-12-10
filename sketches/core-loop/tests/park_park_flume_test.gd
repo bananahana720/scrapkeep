@@ -60,7 +60,7 @@ const VALVE_CODEX := "flume_weir_cache"
 const LANDMARK_ID := "penstock_tower"
 const BEACON := [230, 480]
 const WARDEN := {"family": "reactor", "mounting": "flume", "harpoon_anchor": true}
-const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon"]
+const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon", "patch"]
 
 var t := T.new("park_park_flume_test")
 

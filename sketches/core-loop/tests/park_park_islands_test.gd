@@ -34,7 +34,7 @@ const STAGE_SPEC := "res://design-v3/park/stages/5-park_islands.md"
 
 const WAYMARKS := ["drop_in", "saddle", "anvil_rock", "landmark"]
 const POCKETS := {"online": "camp_anvil", "reward": "cache_east_wing", "risk": "bounty_ore_bench", "hidden": "saddle_seam"}
-const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon"]
+const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon", "patch"]
 const DOOR_TO_LINE_M := GraphTool.SIGHT_M
 const SPAWN_M := GraphTool.DOOR_SPAWN_M
 const BEACON_M := GraphTool.DOOR_BEACON_M

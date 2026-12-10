@@ -2831,7 +2831,7 @@ func _anchor_ride(target: Node3D, staggered: bool, ball: Vector3, delta: float) 
 						point, target.stagger_left()])
 		elif above or _anchor_below > DROP_WAIT:
 			_goal = "drop" if above else "haul from below"
-			_harpoon_commit = not game.player._brake_was_held
+			_harpoon_commit = not game.player._winch_was_held
 			_haul_pressed_above = above
 		else:
 			_goal = "drop wait"
@@ -2901,7 +2901,7 @@ func _harpoon_hand(target: Node3D, delta: float) -> void:
 	if kit.hooked and kit.on_body and is_instance_valid(kit.anchor_body):
 		_harpoon_held = true
 		_harpoon_commit = not (kit.on_body and kit.line_state == Augments.LINE_LATCHED \
-			and game.player._brake_was_held)
+			and game.player._winch_was_held)
 		return
 	_harpoon_held = false
 	var swallowed: bool = game.player.frozen() or kit.slingshot.charging
@@ -4893,7 +4893,7 @@ func _drive(steer: Vector3, aim, delta: float) -> void:
 	if _harpoon_held:
 		hold["harpoon_held"] = true
 	if _harpoon_commit:
-		hold["brake_held"] = true
+		hold["winch_held"] = true
 	if on_plate:
 		hold["move"] = Vector2.ZERO
 		hold.erase("shift_held")

@@ -29,7 +29,8 @@ const GRAPH_TOOL := "res://tools/park_graph.gd"
 const LOADER := "res://src/world/park/park_graph.gd"
 const WAYMARKS := ["drop_in", "canal_lip", "switchback_camp", "landmark"]
 const ROLES := {"cache_lip": "reward", "switchback_camp_site": "online", "bench3_altar": "risk", "adit_valve": "hidden"}
-const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon"]
+const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon", "patch"]
+const SKILL_PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon"]
 const Graph := preload("res://src/world/park/park_graph.gd")
 # The reward's least straight distance from any measured line (KD3 fix round): PARK.md 2.12's detour floor, 150 m.
 const REWARD_CLEAR_M := 150.0
@@ -121,7 +122,7 @@ func _run() -> void:
 	# The lines file.
 	t.eq("lines map", lines["map"], MAP)
 	t.eq("lines stage", int(lines["stage"]), 3)
-	t.eq("six pilots", lines["pilots"].keys(), PILOTS)
+	t.eq("seven pilots", lines["pilots"].keys(), PILOTS)
 	for pilot in PILOTS:
 		t.eq("%s line resolves" % pilot, _resolve(graph, park, lines["pilots"][pilot]), [])
 	t.eq("floor line resolves", _resolve(graph, park, lines["floor"]), [])
@@ -152,13 +153,13 @@ func _run() -> void:
 
 	# The skill line: every pilot rides the west cuts and their drifts, rim to floor.
 	var skill: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(SKILL_LINE))
-	t.eq("skill line has six pilots", skill.get("pilots", {}).keys(), PILOTS)
-	for pilot in PILOTS:
+	t.eq("skill line has six pilots", skill.get("pilots", {}).keys(), SKILL_PILOTS)
+	for pilot in SKILL_PILOTS:
 		t.eq("%s skill line resolves" % pilot, _resolve(graph, park, skill["pilots"][pilot], SKILL_WAYMARKS), [])
 	var skipped: Dictionary = skill["pilots"]["kest"].duplicate(true)
 	skipped["waypoints"] = skipped["waypoints"].filter(func(p) -> bool: return not (p is Array and _inside(park, "west_drift_3", p)))
 	t.check("planted: a skill line that skips the barge drift misses a cut", not _missing_cuts(park, skipped).is_empty())
-	for pilot in PILOTS:
+	for pilot in SKILL_PILOTS:
 		t.eq("%s skill line passes every cut and drift" % pilot, _missing_cuts(park, skill["pilots"][pilot]), [])
 	quit(t.verdict())
 

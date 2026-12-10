@@ -24,7 +24,7 @@ const BAKED := "res://assets/park/park_sinkhole"
 const LINES := "res://assets/park/park_sinkhole/lines.json"
 const WAYMARKS := ["drop_in", "tube_mouth", "great_room", "landmark"]
 const POCKETS := {"online": "great_room_camp", "risk": "east_chamber_bounty", "reward": "west_chamber_cache", "hidden": "sealed_crosscut"}
-const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon"]
+const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon", "patch"]
 const RECIPE_LEFT := ["great_room", "east_chamber", "west_chamber", "crosscut_drift", "west_cenote", "sinkhole_walls", "caisson_bowl", "rim_south", "rim_east", "rim_west"]
 
 var t := T.new("park_park_sinkhole_test")

@@ -187,7 +187,7 @@ func _check_hand() -> void:
 	driver._explorer_chain(1.0 / 90.0)
 	driver.source.poll(player.intent)
 	player._read_grammar()
-	_report("hand smash", player.kit.line_state == Augments.LINE_SMASH, "Ctrl commits the second anchor's smash")
+	_report("hand smash", player.kit.line_state == Augments.LINE_SMASH, "Z commits the second anchor's smash")
 	# A committed Warden fight finishes its body line instead of detouring to an add.
 	driver._clear_chain_hand()
 	driver.source.press.clear()
@@ -198,7 +198,7 @@ func _check_hand() -> void:
 	player.kit.rewind_left = 0.0
 	player.chain.reset()
 	player.state.grounded = true
-	player._brake_was_held = false
+	player._winch_was_held = false
 	player.abilities.refill()
 	player.abilities.snap_back("test")
 	player.kit.aim = {"body": first, "point": first.global_position, "normal": Vector3.UP, "state": Augments.AIM_BODY}
@@ -216,7 +216,7 @@ func _check_hand() -> void:
 	driver.source.press["jump_pressed"] = true
 	driver.source.press["shift_pressed"] = true
 	driver._drive(player.ball_position(), first, 1.0 / 90.0)
-	_report("ordinary haul keeps its committed inputs", driver.source.hold.get("brake_held", false)
+	_report("ordinary haul keeps its committed inputs", driver.source.hold.get("winch_held", false)
 		and not driver.source.press.get("jump_pressed", false)
 		and not driver.source.press.get("shift_pressed", false)
 		and not driver.source.hold.get("shift_held", false), "outside an active two-hook hand, jump and boost cannot cancel the haul")
