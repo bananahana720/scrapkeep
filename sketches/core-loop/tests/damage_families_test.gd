@@ -80,7 +80,9 @@ func _physics_process(_delta: float) -> bool:
 # screen and waits for a later hit while the foe is out of view (player_fx.read_word).
 func _crew(offset: float, behind := false) -> Node3D:
 	var terrain = _game.ctx.terrain
-	var at: Vector3 = terrain.spawn_point(1) + Vector3(offset, 0.0, 14.0 if behind else -14.0)
+	var heading: Vector3 = terrain.entry_heading(1)
+	var side := Vector3.UP.cross(heading).normalized()
+	var at: Vector3 = terrain.spawn_point(1) + side * offset + heading * (-14.0 if behind else 14.0)
 	var crew: Node3D = _game.ctx.spawner.spawn_enemy("drill_crew", terrain.drop_point(at.x, at.z, 1.5))
 	crew.set_process(false)
 	crew.set_physics_process(false)

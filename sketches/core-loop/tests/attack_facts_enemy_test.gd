@@ -68,7 +68,7 @@ func _report(check: String, ok: bool, detail: String) -> void:
 
 
 func _physics_process(_delta: float) -> bool:
-	if _game.flow == null:
+	if _game.flow == null or _stage > LAST_STAGE:
 		return false
 	if _stage < 0:
 		_setup()
@@ -409,6 +409,8 @@ func _judge_damage() -> void:
 
 
 func _verify_b2_b3_facts() -> void:
+	_game.run.set_max_hp(99999.0)
+	_game.run.heal(99999.0)
 	var EnemyClipsScript := preload("res://src/presentation/enemy_clips.gd")
 	var MinibossScript := preload("res://src/combat/miniboss.gd")
 	var WardenScript := preload("res://src/combat/warden.gd")
@@ -493,6 +495,7 @@ func _verify_b2_b3_facts() -> void:
 	lead.attack_phase.connect(func(f: Dictionary): swarm_events.append(f))
 	for _i in 900:
 		_game.player.reset_to(_ball)
+		await physics_frame
 		swarm.step(dt, _ball, 0.0)
 		if swarm.state == swarm.State.DIVING:
 			break
@@ -602,4 +605,4 @@ func _finish() -> bool:
 	print("TIMELINE %s" % line)
 	_report("timeline", line.md5_text() == TIMELINE_GOLDEN, "attack timing and lane geometry match base (md5 %s)" % line.md5_text())
 	_verify_b2_b3_facts.call_deferred()
-	return true
+	return false

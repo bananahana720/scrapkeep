@@ -2098,7 +2098,7 @@ func set_proxy_rendered(proxied: bool) -> void:
 	if reaction_pivot != null and is_instance_valid(reaction_pivot):
 		if reaction_pivot.visible != want_vis:
 			reaction_pivot.visible = want_vis
-	for extra_name in [&"ArmourIcon", &"InkTick"]:
+	for extra_name in [&"ArmourIcon", &"InkTick", &"CannonExposure", &"ArcMark"]:
 		var extra := get_node_or_null(NodePath(extra_name)) as Node3D
 		if extra != null and is_instance_valid(extra) and extra.visible != want_vis:
 			extra.visible = want_vis

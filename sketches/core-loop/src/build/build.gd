@@ -265,7 +265,7 @@ func patterns() -> Dictionary:
 
 
 func has_transformer(transformer_id: String) -> bool:
-	return transformer_id in sheet.transformers
+	return not sheet.transformers.is_empty() and transformer_id in sheet.transformers
 
 
 func weapon_mod(key: String) -> float:
@@ -1308,7 +1308,7 @@ func _on_stage_content_cleared(reason: String) -> void:
 
 
 func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
-	if _has_shrapnel_bloom and not ctx.run.last_kill_triggerless:
+	if (_has_shrapnel_bloom or has_transformer("shrapnel_bloom")) and not ctx.run.last_kill_triggerless:
 		_kills.append(at)
 	if not ctx.flow.in_stage():
 		return

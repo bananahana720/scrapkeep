@@ -960,10 +960,6 @@ func is_reel_impact(kind: String, smash: bool) -> bool:
 
 
 func _read_armour(enemy: Node3D, hit: Dictionary, result: Dictionary) -> void:
-	if not bool(result.get("full", false)):
-		if enemy.has_meta("armour_read"):
-			enemy.set_meta("armour_read", "")
-		return
 	var eb := enemy as EnemyBase
 	var armour: String
 	if eb != null:
@@ -972,8 +968,8 @@ func _read_armour(enemy: Node3D, hit: Dictionary, result: Dictionary) -> void:
 			armour = String(DamageFamilies.ARMOUR_OF.get(eb.kind, ""))
 	else:
 		armour = DamageFamilies.armour_of(enemy)
-	var read := DamageFamilies.verdict(armour, hit["kind"], hit["cls"])
-	if read != "" or enemy.has_meta("armour_read"):
+	var read := DamageFamilies.verdict(armour, hit["kind"], hit["cls"]) if bool(result.get("full", false)) else ""
+	if read != "" or armour != "" or enemy.has_meta("armour_read"):
 		enemy.set_meta("armour_read", read)
 	if read == "":
 		return
@@ -4131,8 +4127,7 @@ func _cannon_set_piece_hit(enemy: Node3D, damage: float, at: Vector3, landing: b
 
 func _cannon_expose(enemy: Node3D, window: float, verb: String) -> void:
 	var id := enemy.get_instance_id()
-	var mark_parent: Node3D = enemy.visual_root() if enemy.has_method("visual_root") else enemy
-	var mark: MeshInstance3D = mark_parent.get_node_or_null("CannonExposure")
+	var mark: MeshInstance3D = enemy.get_node_or_null("CannonExposure")
 	if mark == null:
 		if _exposure_mesh == null:
 			var surface := SurfaceTool.new()
@@ -4155,7 +4150,7 @@ func _cannon_expose(enemy: Node3D, window: float, verb: String) -> void:
 		mark = MeshInstance3D.new()
 		mark.name = "CannonExposure"
 		mark.mesh = _exposure_mesh
-		mark_parent.add_child(mark)
+		enemy.add_child(mark)
 	mark.set_instance_shader_parameter("left", 1.0)
 	_exposed[id] = {"until": _clock + window, "verb": verb, "window": window, "mark": mark}
 
@@ -4179,11 +4174,10 @@ func _arc_mark(enemy: Node3D) -> void:
 		return
 	var id := enemy.get_instance_id()
 	var radius := _hull(enemy)
-	var mark_parent: Node3D = enemy.visual_root() if enemy.has_method("visual_root") else enemy
-	var mark: MeshInstance3D = mark_parent.get_node_or_null("ArcMark")
+	var mark: MeshInstance3D = enemy.get_node_or_null("ArcMark")
 	if mark == null or mark.is_queued_for_deletion():
 		mark = arc_mark_view()
-		mark_parent.add_child(mark)
+		enemy.add_child(mark)
 	var parent_scale: Vector3 = enemy.global_basis.get_scale()
 	mark.scale = Vector3(radius / maxf(parent_scale.x, 0.0001), 1.0, radius / maxf(parent_scale.z, 0.0001))
 	mark.set_instance_shader_parameter("left", 1.0)
