@@ -177,7 +177,7 @@ const TRIM_DB := {
 	"lock_tick": -22.0, "dry_tick": -25.0, "line_bite": -7.0, "anchor_clunk": -12.0, "smash_whistle": -9.0, "smash_crack": -3.0,
 	"seal_ratchet": -16.0,
 	"dock_click": -15.0, "line_zip": -10.0, "line_twang": -9.0, "line_hum": -17.0, "find_drip": -14.0, "find_radio": -12.0,
-	"verb_fail_jump": -18.0, "verb_fail_fire": -18.0, "verb_fail_haul": -18.0, "verb_fail_boost": -18.0,
+	"verb_fail_jump": -18.0, "verb_fail_fire": -18.0, "verb_fail_haul": -18.0, "verb_fail_winch": -18.0, "verb_fail_boost": -18.0,
 	"verb_fail_special": -18.0, "verb_fail_interact": -18.0,
 	"verb_fail_select": -18.0, "verb_fail_ultimate": -18.0, "verb_fail_active": -18.0,
 	"verb_fail_roll": -18.0,
@@ -831,6 +831,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 				[_tone(0.03, 900.0, 600.0, "square_dark", 80.0), 0, 0.4]])
 		"verb_fail_haul":
 			return _mix([[_tone(0.14, 110.0, 80.0, "square_dark", 20.0), 0, 1.0], [_noise(0.04, 500.0, 250.0, 60.0), 0, 0.5]])
+		"verb_fail_winch":
+			return _mix([[_tone(0.08, 220.0, 140.0, "saw_dark", 28.0), 0, 1.0], [_noise(0.025, 1600.0, 900.0, 90.0), Synth.seconds(0.03), 0.45]])
 		"verb_fail_boost":
 			return _mix([[_tone(0.18, 420.0, 120.0, "saw_dark", 14.0), 0, 1.0], [_noise(0.16, 2500.0, 700.0, 18.0, 0.01), 0, 0.5]])
 		"verb_fail_special":

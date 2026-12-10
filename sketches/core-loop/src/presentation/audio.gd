@@ -926,11 +926,11 @@ func _process(delta: float) -> void:
 	if slow_poll:
 		_warm_grid_key()
 	_play_due_notes()
+	_tend_hum()
 	if mid_poll:
 		_tend_tally()
 		_tend_cadence()
 		_tend_site_flips()
-		_tend_hum()
 	if slow_poll:
 		_tend_specials()
 	if mid_poll:

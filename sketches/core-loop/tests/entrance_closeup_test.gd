@@ -112,16 +112,20 @@ func _game_checks() -> void:
 	Engine.time_scale = 1.0
 	_game.slow_motion(0.3)
 	_game.hit_stop(0.05)
+	var active_slow: bool = bool(_game.is_hit_stopped())
 	var stopped := Engine.time_scale
 	_game._end_hit_stop()
 	var back := Engine.time_scale
 	_game.hit_stop(0.05)
 	_game.slow_motion(1.0)
+	var active_full: bool = bool(_game.is_hit_stopped())
 	var held := Engine.time_scale
 	_game._end_hit_stop()
-	_t.check("G2 a hit stop inside lifts back to the slowed speed; one that outlasts it, to full speed", is_equal_approx(stopped, _game.HIT_STOP_SCALE)
-			and is_equal_approx(back, 0.3) and is_equal_approx(held, _game.HIT_STOP_SCALE) and is_equal_approx(Engine.time_scale, 1.0),
-		"stop %.2f, back %.2f, held %.2f, after %.2f" % [stopped, back, held, Engine.time_scale])
+	_t.check("G2 a hit stop inside preserves the slowed speed; one that lifts to full speed preserves full speed",
+		active_slow and is_equal_approx(stopped, 0.3) and is_equal_approx(back, 0.3)
+			and active_full and is_equal_approx(held, 1.0) and is_equal_approx(Engine.time_scale, 1.0)
+			and not _game.is_hit_stopped(),
+		"stop %.2f (hit=%s), back %.2f, held %.2f (hit=%s), after %.2f" % [stopped, active_slow, back, held, active_full, Engine.time_scale])
 
 
 func _physics_process(_delta: float) -> bool:
@@ -198,10 +202,13 @@ func _physics_process(_delta: float) -> bool:
 		"panel %s, scale %.2f" % [panel != null, Engine.time_scale])
 	_game.hit_stop(0.05)
 	_frame()
+	var active_in: bool = bool(_game.is_hit_stopped())
 	var stopped := Engine.time_scale
 	_game._end_hit_stop()
-	_t.check("H6 a hit stop inside the window lifts back to the slowed speed", is_equal_approx(stopped, _game.HIT_STOP_SCALE)
-			and is_equal_approx(Engine.time_scale, float(slow["scale"])), "stop %.2f, back %.2f" % [stopped, Engine.time_scale])
+	_t.check("H6 a hit stop inside the window preserves the slowed speed", active_in and not _game.is_hit_stopped()
+			and is_equal_approx(stopped, float(slow["scale"]))
+			and is_equal_approx(Engine.time_scale, float(slow["scale"])),
+		"stop %.2f (hit=%s), back %.2f" % [stopped, active_in, Engine.time_scale])
 	if panel != null:
 		var ship: Node3D = _game.boss.ship
 		var arena: Node3D = _game.boss.arena

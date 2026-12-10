@@ -422,9 +422,10 @@ static func scatter(enemy: Node3D, kind: String, direction: Vector3, land := Cal
 			var src: Dictionary = sources[i % sources.size()]
 			piece.mesh = src["mesh"]
 			piece.material_override = _styled_scatter_material(src["override"])
-			var overrides: Array = src["surfaces"]
-			for surface in overrides.size():
-				piece.set_surface_override_material(surface, _styled_scatter_material(overrides[surface]))
+			if piece.material_override == null:
+				var overrides: Array = src["surfaces"]
+				for surface in overrides.size():
+					piece.set_surface_override_material(surface, _styled_scatter_material(overrides[surface]))
 			piece.global_transform = src["xform"]
 			var again := i / sources.size()
 			if again > 0:
@@ -463,9 +464,10 @@ static func _parts_of(enemy: Node3D) -> Array:
 		if found is MeshInstance3D and (found as MeshInstance3D).mesh != null:
 			var mi := found as MeshInstance3D
 			var surfaces := []
-			for i in mi.mesh.get_surface_count():
-				var ov := mi.get_surface_override_material(i) if i < mi.get_surface_override_material_count() else null
-				surfaces.append(ov if ov != null else mi.get_active_material(i))
+			if mi.material_override == null:
+				for i in mi.mesh.get_surface_count():
+					var ov := mi.get_surface_override_material(i) if i < mi.get_surface_override_material_count() else null
+					surfaces.append(ov if ov != null else mi.get_active_material(i))
 			parts.append({"mesh": mi.mesh, "override": mi.material_override, "surfaces": surfaces,
 				"material": mi.material_override if mi.material_override != null else mi.get_active_material(0), "xform": mi.global_transform})
 		elif found is MultiMeshInstance3D:
