@@ -10,6 +10,7 @@ const MOUSE := ["key_lmb", "key_rmb"]
 const LABELS := {"key_ctrl": "Ctrl", "key_space": "Space", "key_shift": "Shift", "key_tab": "Tab",
 	"pad_a": "A", "pad_b": "B", "pad_x": "X", "pad_y": "Y", "pad_lb": "LB", "pad_rb": "RB",
 	"pad_lt": "LT", "pad_rt": "RT", "pad_ls": "L", "pad_rs": "R", "pad_start": "Start", "pad_back": "Back",
+	"pad_p1": "P1", "pad_p2": "P2", "pad_p3": "P3", "pad_p4": "P4", "pad_misc": "Misc", "pad_touch": "Touch",
 	"key_l3": "L3", "key_r3": "R3",
 	"pad_btn": "Pad", "key_mmb": "MMB", "key_mb4": "MB4", "key_mb5": "MB5", "key_bind": "Bind",
 	"key_comma": ",", "key_period": ".", "key_slash": "/", "key_semicolon": ";",
@@ -28,7 +29,7 @@ static func from_svg(key: String) -> bool:
 
 
 static func label(key: String) -> String:
-	return LABELS.get(key, key.trim_prefix("key_").to_upper())
+	return LABELS.get(key, key.trim_prefix("key_").trim_prefix("pad_").to_upper())
 
 
 const LETTER := 0.58

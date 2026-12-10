@@ -11,6 +11,8 @@ const PAD_BUTTONS := {
 	JOY_BUTTON_BACK: "pad_back", JOY_BUTTON_LEFT_STICK: "key_l3", JOY_BUTTON_RIGHT_STICK: "key_r3",
 	JOY_BUTTON_DPAD_LEFT: "pad_dl", JOY_BUTTON_DPAD_UP: "pad_du", JOY_BUTTON_DPAD_RIGHT: "pad_dr",
 	JOY_BUTTON_DPAD_DOWN: "pad_dd",
+	JOY_BUTTON_MISC1: "pad_misc", JOY_BUTTON_PADDLE1: "pad_p1", JOY_BUTTON_PADDLE2: "pad_p2",
+	JOY_BUTTON_PADDLE3: "pad_p3", JOY_BUTTON_PADDLE4: "pad_p4", JOY_BUTTON_TOUCHPAD: "pad_touch",
 }
 const PAD_TRIGGERS := {JOY_AXIS_TRIGGER_LEFT: "pad_lt", JOY_AXIS_TRIGGER_RIGHT: "pad_rt"}
 const PAD_STICKS := {"roll": "pad_ls", "look": "pad_rs"}

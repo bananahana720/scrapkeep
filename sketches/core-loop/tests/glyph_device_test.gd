@@ -26,6 +26,7 @@ const T := preload("res://tests/support/t.gd")
 # Re-pinned 2026-10-24 (#445, actives on by default): the racked active's F chip is the sixth
 # cap. Re-pinned 2026-10-24 (D-pad glyphs): Glyphs draws the D-pad, so on the pad the number
 # caps read D-pad left, up and right and the active's chip D-pad down.
+# Re-pinned 2026-12-10 (Ctrl split + Paddle1 glyph): smash chip is winch (Z / Paddle1 -> key_z / pad_p1).
 
 var _t := T.new("glyph_device_test")
 var _game
@@ -77,7 +78,7 @@ func _key_event() -> InputEventKey:
 
 
 func _caps() -> void:
-	for pair in [["pad_a", "A"], ["pad_lb", "LB"], ["pad_rt", "RT"], ["pad_ls", "L"], ["key_space", "Space"], ["key_f", "F"]]:
+	for pair in [["pad_a", "A"], ["pad_lb", "LB"], ["pad_rt", "RT"], ["pad_ls", "L"], ["pad_p1", "P1"], ["key_space", "Space"], ["key_f", "F"]]:
 		_t.eq("S4-5 label %s" % pair[0], Keycap.label(pair[0]), pair[1])
 		_t.eq("S4-5 words %s" % pair[0], Array(Keycap.words(pair[0])), [pair[1]])
 	# A D-pad cap is a picture (a cross with its arm lit): square, and no word on the HUD.
@@ -95,7 +96,7 @@ func _defaults_and_pad() -> void:
 	_t.check("S4-1 keyboard defaults are the table glyphs", strays.is_empty(), "strays %s" % [strays])
 	_t.eq("S4-2 cl_retry on the keyboard", Glyphs.of_action("cl_retry", ""), "key_r")
 	Glyphs.device = "pad"
-	var want := {"jump": "pad_a", "haul": "pad_x", "boost": "pad_b", "ultimate": "pad_lb", "interact": "pad_y",
+	var want := {"jump": "pad_a", "haul": "pad_x", "winch": "pad_p1", "boost": "pad_b", "ultimate": "pad_lb", "interact": "pad_y",
 		"fire": "pad_rt", "harpoon": "pad_lt", "roll": "pad_ls", "look": "pad_rs"}
 	for verb in want:
 		_t.eq("S4-2 pad %s" % verb, Glyphs.of(verb), want[verb])
@@ -163,9 +164,9 @@ func _device_switch() -> void:
 	var cam: Camera3D = _game.camera.cam
 	var point := cam.global_position - cam.global_transform.basis.z * 6.0
 	_game.note_device(_key_event())
-	_t.eq("S4-4 bar on the keyboard", _bar_keys(), ["key_1", "key_2", "key_3", "key_shift", "key_ctrl", "key_f"])
+	_t.eq("S4-4 bar on the keyboard", _bar_keys(), ["key_1", "key_2", "key_3", "key_shift", "key_z", "key_f"])
 	_game.note_device(_pad_event())
-	_t.eq("S4-4 bar on the pad", _bar_keys(), ["pad_dl", "pad_du", "pad_dr", "pad_b", "pad_x", "pad_dd"])
+	_t.eq("S4-4 bar on the pad", _bar_keys(), ["pad_dl", "pad_du", "pad_dr", "pad_b", "pad_p1", "pad_dd"])
 	glyphs.new_run()
 	glyphs.step(0.016, _view(point))
 	glyphs._process(0.0)
@@ -173,4 +174,4 @@ func _device_switch() -> void:
 	_game.note_device(_key_event())
 	glyphs._process(0.0)
 	_t.eq("S4-4 prompt back on the keyboard", glyphs._placed.map(func(p): return p["glyph"]), ["key_space"])
-	_t.eq("S4-4 bar back on the keyboard", _bar_keys(), ["key_1", "key_2", "key_3", "key_shift", "key_ctrl", "key_f"])
+	_t.eq("S4-4 bar back on the keyboard", _bar_keys(), ["key_1", "key_2", "key_3", "key_shift", "key_z", "key_f"])
