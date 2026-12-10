@@ -1434,12 +1434,12 @@ func _spawn_kind_of(enemy: Node3D) -> String:
 func _target_class_of_kind(kind: String) -> String:
 	if kind == "warden":
 		return "Warden"
-	if _KINDS_SET.has(kind) or Rogue.ROWS.has(kind):
-		return "enemy"
 	if Roster.is_boss_piece(kind):
 		return "boss"
 	if kind == "vault":
 		return "cache"
+	if _KINDS_SET.has(kind) or Rogue.ROWS.has(kind):
+		return "enemy"
 	if not Roster.is_reinforcement(kind) and not Roster.row(kind).has("priority") and not Roster.is_world_kind(kind):
 		push_warning("_target_class_of_kind: '%s' is neither a v1 kind nor a Fleet reinforcement; counting it under 'adds'" % kind)
 	return "adds"
