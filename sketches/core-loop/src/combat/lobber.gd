@@ -52,6 +52,7 @@ var _cart_rest := Transform3D.IDENTITY
 var _barrel_rest := Transform3D.IDENTITY
 var _muzzle_at_rest := false
 var _parts_off_rest := false
+var _built := false
 
 const TUBE_RAISE := deg_to_rad(26.0)
 const CART_SETTLE := deg_to_rad(4.0)
@@ -66,6 +67,25 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	weight = 3.0
 	radius = 1.3
 	half_height = 2.0
+	shots = 0
+	cluster_shots = 0
+	chain_detonations = 0
+	charge = 0.0
+	recover_left = 0.0
+	_clock = 0.0
+	_cluster_active = false
+	_cluster_clock = 0.0
+	_muzzle_at_rest = false
+	_parts_off_rest = false
+	if _built:
+		if is_instance_valid(_cart):
+			_cart.transform = _cart_rest
+		if is_instance_valid(_barrel):
+			_barrel.transform = _barrel_rest
+		_show_charge(0.0)
+		_pose(0.0)
+		return
+	_built = true
 
 	var shape := CollisionShape3D.new()
 	var box := BoxShape3D.new()
@@ -87,15 +107,26 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 		mi.transform = part.xform
 		if part.bulb:
 			mi.name = "LobberBulb"
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			mi.set_meta("no_shadow", true)
 			mi.set_surface_override_material(0, _muzzle_material)
 			_visual_parent().add_child(mi)
 			_muzzle = mi
 		else:
+			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if part.name != "LobberBody":
+				mi.set_meta("no_shadow", true)
 			mi.set_surface_override_material(part.body, _material)
 			dressing.add_child(mi)
 			if part.name == "LobberBarrel":
 				_barrel = mi
 				_barrel_rest = mi.transform
+
+
+func reset_for_pool() -> void:
+	_cancel_cluster()
+	_show_charge(0.0)
+	super.reset_for_pool()
 
 
 static var _warned_asset := false
@@ -151,8 +182,13 @@ func is_clustering() -> bool:
 
 
 func _physics_process(delta: float) -> void:
-	_update_flash(delta)
-	_move(delta, Vector3.ZERO)
+	if _dead:
+		return
+	var step_dt := should_step_lod(delta)
+	if step_dt <= 0.0:
+		return
+	_update_flash(step_dt)
+	_move(step_dt, Vector3.ZERO)
 	if not _in_play() or target == null or not is_on_floor():
 		if _cluster_active:
 			_cancel_cluster()
@@ -170,15 +206,15 @@ func _physics_process(delta: float) -> void:
 		_show_charge(0.0)
 		return
 	if _cluster_active:
-		_step_cluster(delta)
+		_step_cluster(step_dt)
 		return
-	_clock += delta
+	_clock += step_dt
 	if charge <= 0.0 and AttackBudget.clocked_out(self):
 		AttackBudget.withdraw(self)
 		_clock = minf(_clock, CYCLE - TELEGRAPH)
 	if recovering():
 		AttackBudget.withdraw(self)
-		recover_left = maxf(0.0, recover_left - delta)
+		recover_left = maxf(0.0, recover_left - step_dt)
 		_show_charge(0.0)
 		return
 	if charge <= 0.0 and _clock >= CYCLE - TELEGRAPH and _wants_cluster(to_ball):

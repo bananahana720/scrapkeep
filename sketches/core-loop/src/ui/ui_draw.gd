@@ -37,8 +37,9 @@ static func label(font_size: int, color: Color, words := "", align := HORIZONTAL
 
 
 static func icon(canvas: CanvasItem, texture: Texture2D, rect: Rect2, tint: Color) -> void:
-	for i in 8:
-		canvas.draw_texture_rect(texture, Rect2(rect.position + Vector2.RIGHT.rotated(TAU * i / 8.0) * ICON_EDGE, rect.size), false, OUTLINE)
+	var d := ICON_EDGE * 0.85
+	canvas.draw_texture_rect(texture, Rect2(rect.position + Vector2(-d, -d), rect.size), false, OUTLINE)
+	canvas.draw_texture_rect(texture, Rect2(rect.position + Vector2(d, d), rect.size), false, OUTLINE)
 	canvas.draw_texture_rect(texture, rect, false, tint)
 
 
@@ -74,6 +75,11 @@ static func draw_nine_patch_rid(item: RID, rect: Rect2, which: int = UiTokens.Ha
 		return 1.0
 	var s := hand_plate_scale(rect)
 	var m := UiTokens.NINE_PATCH_MARGIN
+	if is_zero_approx(tilt) and is_equal_approx(s, 1.0) and base_xform == Transform2D.IDENTITY:
+		RenderingServer.canvas_item_add_nine_patch(item, rect, Rect2(Vector2.ZERO, tex.get_size()), tex.get_rid(),
+			Vector2(m, m), Vector2(m, m), RenderingServer.NINE_PATCH_STRETCH, RenderingServer.NINE_PATCH_STRETCH,
+			draw_center, Color(1.0, 1.0, 1.0, clampf(alpha, 0.0, 1.0)))
+		return s
 	var local := Rect2(Vector2.ZERO, rect.size / s)
 	var xform := Transform2D(0.0, Vector2(s, s), 0.0, rect.position) if is_zero_approx(tilt) \
 		else Transform2D(tilt, rect.get_center()) * Transform2D(0.0, Vector2(s, s), 0.0, -rect.size * 0.5)
@@ -102,7 +108,7 @@ static func pill(canvas: CanvasItem, rect: Rect2, fill: Color, border: Color, al
 	canvas.draw_colored_polygon(inner, Color(fill, fill.a * alpha))
 	var closed := inner.duplicate()
 	closed.append(inner[0])
-	canvas.draw_polyline(closed, Color(border, border.a * alpha), 1.6, true)
+	canvas.draw_polyline(closed, Color(border, border.a * alpha), 1.6, false)
 	canvas.draw_line(rect.position + Vector2(c + 2.0, 2.0), Vector2(rect.end.x - c - 2.0, rect.position.y + 2.0),
 		Color(border.lightened(0.35), 0.35 * alpha), 1.0)
 
@@ -110,7 +116,7 @@ static func pill(canvas: CanvasItem, rect: Rect2, fill: Color, border: Color, al
 static func badge_circle(canvas: CanvasItem, center: Vector2, radius: float, fill: Color, border: Color, alpha := 1.0) -> void:
 	canvas.draw_circle(center, radius + 2.0, Color(OUTLINE, OUTLINE.a * alpha))
 	canvas.draw_circle(center, radius, Color(fill, fill.a * alpha))
-	canvas.draw_arc(center, radius - 0.8, 0.0, TAU, 24, Color(border, border.a * alpha), 2.0, true)
+	canvas.draw_arc(center, radius - 0.8, 0.0, TAU, 24, Color(border, border.a * alpha), 2.0, false)
 
 
 static func chamfer_poly(rect: Rect2, c: float) -> PackedVector2Array:
@@ -130,4 +136,4 @@ static func panel(canvas: CanvasItem, rect: Rect2, which: int = UiTokens.Hand.FL
 	canvas.draw_colored_polygon(outline, Color(UiTokens.hand_fill(which), 0.92 * alpha))
 	var closed := outline.duplicate()
 	closed.append(outline[0])
-	canvas.draw_polyline(closed, Color(UiTokens.hand_edge(which), alpha), 2.0, true)
+	canvas.draw_polyline(closed, Color(UiTokens.hand_edge(which), alpha), 2.0, false)

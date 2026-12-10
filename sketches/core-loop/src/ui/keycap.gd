@@ -73,7 +73,7 @@ static func draw(canvas: CanvasItem, at: Vector2, key: String, color: Color, hei
 		canvas.draw_circle(at + Vector2(0.0, 1.0), r + 1.5, UiDraw.OUTLINE)
 		canvas.draw_circle(at + Vector2(0.0, 1.5), r, border.darkened(0.28))
 		canvas.draw_circle(at, r, fill)
-		canvas.draw_arc(at, r - 1.0, 0.0, TAU, 24, border, 2.0, true)
+		canvas.draw_arc(at, r - 1.0, 0.0, TAU, 24, border, 2.0, false)
 	else:
 		var c := clampf(height * 0.2, 3.0, 6.0)
 		var outer := UiDraw.chamfer_poly(rect.grow(1.5), c + 1.0)
@@ -85,7 +85,7 @@ static func draw(canvas: CanvasItem, at: Vector2, key: String, color: Color, hei
 			canvas.draw_colored_polygon(UiDraw.chamfer_poly(face, maxf(1.5, c - 1.5)), fill)
 		var closed := body.duplicate()
 		closed.append(body[0])
-		canvas.draw_polyline(closed, border, 1.8, true)
+		canvas.draw_polyline(closed, border, 1.8, false)
 		if rect.size.x > 10.0:
 			canvas.draw_line(rect.position + Vector2(c + 1.5, 2.5),
 				Vector2(rect.end.x - c - 1.5, rect.position.y + 2.5),

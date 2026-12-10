@@ -47,6 +47,7 @@ var _body: MeshInstance3D
 var _slab: Node3D
 var _seam_material: StandardMaterial3D
 var _seamless := false
+var _swarm_accum := 0.0
 static var _shared: Array = []
 static var _asset_warned := false
 static var _hazard_stripe: StandardMaterial3D
@@ -65,6 +66,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	half_height = 0.3
 	pins_led = 0
 	_seamless = false
+	_swarm_accum = 0.0
 	rotation = Vector3.ZERO
 	if _slab != null and is_instance_valid(_slab):
 		_slab.basis = Basis.IDENTITY
@@ -83,6 +85,7 @@ func reset_for_pool() -> void:
 	index = 0
 	pins_led = 0
 	_seamless = false
+	_swarm_accum = 0.0
 	rotation = Vector3.ZERO
 	if _slab != null and is_instance_valid(_slab):
 		_slab.basis = Basis.IDENTITY
@@ -141,6 +144,14 @@ func drop_formation_lane() -> void:
 func _physics_process(delta: float) -> void:
 	if _dead:
 		return
+	if _lod_horde_active and _lod_horde_rank >= 4 and not _is_priority and not is_telegraphing() and _knocked_speed() < 1.0:
+		_swarm_accum += delta
+		if ((lod_slot_id() + Engine.get_physics_frames()) & 1) != 0:
+			return
+		delta = _swarm_accum
+		_swarm_accum = 0.0
+	else:
+		_swarm_accum = 0.0
 	var step_dt := should_step_lod(delta)
 	if step_dt <= 0.0:
 		return
@@ -158,12 +169,13 @@ func _physics_process(delta: float) -> void:
 				desired = _follow(ball, speed).limit_length(MAX_SPEED)
 			else:
 				desired = (_follow(ball, speed) + _spread()).limit_length(MAX_SPEED)
-				_lead_into_pin()
+				if not _lod_horde_active or (Engine.get_physics_frames() + _unit_serial) % 3 == 0:
+					_lead_into_pin()
 		_:
 			var to_slot: Vector3 = swarm.slot(index) - global_position
 			to_slot.y = 0.0
 			desired = (to_slot * SLOT_GAIN).limit_length(MAX_SPEED)
-			if swarm.state == swarm.State.DIVING:
+			if lod_tier != LodTier.FAR and swarm.state == swarm.State.DIVING:
 				_dive_check(ball)
 	_hover(step_dt, desired)
 
@@ -228,7 +240,18 @@ func _hover(delta: float, desired: Vector3) -> void:
 	var horizontal := Vector3(_knock.x, 0.0, _knock.z)
 	if horizontal.length() < 1.0:
 		horizontal = desired
-	var ground: float = terrain.height(global_position.x, global_position.z) if terrain != null else 0.0
+	var ground := global_position.y
+	if terrain != null:
+		var dx_f := global_position.x - _far_floor_x
+		var dz_f := global_position.z - _far_floor_z
+		var cache_sq := 16.0 if lod_tier == LodTier.FAR else (2.25 if lod_tier == LodTier.MID else 0.25)
+		if _far_floor_x < 1e20 and dx_f * dx_f + dz_f * dz_f < cache_sq:
+			ground = _far_floor_y
+		else:
+			_far_floor_x = global_position.x
+			_far_floor_z = global_position.z
+			_far_floor_y = terrain.height(global_position.x, global_position.z)
+			ground = _far_floor_y
 	var hover := HOVER_HIGH if swarm != null and swarm.flying_high() else HOVER
 	velocity = Vector3(horizontal.x, (ground + hover - global_position.y) * CLIMB + maxf(0.0, _knock.y), horizontal.z)
 	_knock.y = 0.0
@@ -237,7 +260,7 @@ func _hover(delta: float, desired: Vector3) -> void:
 	else:
 		move_and_slide()
 	_knock = _knock.move_toward(Vector3.ZERO, KNOCK_DECAY * delta)
-	if horizontal.length() > 0.5:
+	if not is_proxy_rendered() and horizontal.length() > 0.5:
 		rotation.y = atan2(horizontal.x, horizontal.z)
 
 

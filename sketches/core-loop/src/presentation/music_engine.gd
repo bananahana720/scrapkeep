@@ -1350,31 +1350,49 @@ static func _render_park(row: Dictionary, cell: int, length: int, progress: floa
 	return buf
 
 
+var _sl_dirty := true
+var _dl_dirty := true
+var _hl_dirty := true
+
+
 func render(frames: int) -> void:
 	out_music.resize(frames)
 	out_stinger.resize(frames)
 	out_landmark.resize(frames)
-	_mid.resize(frames)
-	_left.resize(frames)
-	_right.resize(frames)
-	_sl.resize(frames)
-	_sr.resize(frames)
-	_dl.resize(frames)
-	_dr.resize(frames)
-	_hl.resize(frames)
-	_hr.resize(frames)
 	_stingers_live = false
 	_landmark_live = false
 	_dry_live = false
+	if _mid.size() < frames:
+		_mid.resize(frames)
+		_left.resize(frames)
+		_right.resize(frames)
 	_mid.fill(0.0)
 	_left.fill(0.0)
 	_right.fill(0.0)
-	_sl.fill(0.0)
-	_sr.fill(0.0)
-	_dl.fill(0.0)
-	_dr.fill(0.0)
-	_hl.fill(0.0)
-	_hr.fill(0.0)
+	if _sl.size() < frames:
+		_sl.resize(frames)
+		_sr.resize(frames)
+		_sl_dirty = true
+	if _sl_dirty:
+		_sl.fill(0.0)
+		_sr.fill(0.0)
+		_sl_dirty = false
+	if _dl.size() < frames:
+		_dl.resize(frames)
+		_dr.resize(frames)
+		_dl_dirty = true
+	if _dl_dirty:
+		_dl.fill(0.0)
+		_dr.fill(0.0)
+		_dl_dirty = false
+	if _hl.size() < frames:
+		_hl.resize(frames)
+		_hr.resize(frames)
+		_hl_dirty = true
+	if _hl_dirty:
+		_hl.fill(0.0)
+		_hr.fill(0.0)
+		_hl_dirty = false
 	var done := 0
 	while done < frames:
 		_run_due()
@@ -2674,12 +2692,31 @@ func _start(buf: PackedFloat32Array, length: int, layer: int, gain: float, pan: 
 	var band_count := 0
 	if not to_stinger:
 		var oldest: Voice
+		var active_untrimmed := 0
 		for playing: Voice in _voices:
 			if playing.to_stinger:
 				continue
 			band_count += 1
 			if oldest == null and playing.layer == layer and layer not in BASS_LAYERS:
 				oldest = playing
+			if playing.end > playing.pos + 180 and playing.layer != SUB:
+				active_untrimmed += 1
+		if active_untrimmed > 3:
+			var need_trim := active_untrimmed - 3
+			for pass_same in [true, false]:
+				if need_trim <= 0:
+					break
+				for playing: Voice in _voices:
+					if need_trim <= 0:
+						break
+					if playing.to_stinger or playing.layer == SUB or playing.end <= playing.pos + 180:
+						continue
+					if pass_same and playing.layer != layer:
+						continue
+					if not pass_same and playing.pos < 64:
+						continue
+					playing.end = mini(playing.end, playing.pos + 180)
+					need_trim -= 1
 		if band_count >= BAND_VOICE_CAP:
 			if oldest == null:
 				band_voice_rejections += 1
@@ -2750,6 +2787,7 @@ func _mix(offset: int, n: int) -> void:
 	_bass_duck = move_toward(_bass_duck, _bass_duck_target, float(n) / (DUCK_RELEASE if _bass_duck_target > _bass_duck else 300.0))
 	var bass_ducked := bd0 < 1.0 or _bass_duck < 1.0
 	var solo_active := not solo.is_empty()
+	var mid := _mid
 	var finished: Array = []
 	for voice: Voice in _voices:
 		var count := mini(n, voice.end - voice.pos)
@@ -2775,7 +2813,7 @@ func _mix(offset: int, n: int) -> void:
 		elif solo_active:
 			g0 = 0.0
 			g1 = 0.0
-		if g0 <= 0.0001 and g1 <= 0.0001:
+		if maxf(g0, g1) * maxf(absf(voice.gl), absf(voice.gr)) <= 0.001:
 			voice.pos += count
 			if voice.pos >= voice.end:
 				finished.append(voice)
@@ -2795,7 +2833,7 @@ func _mix(offset: int, n: int) -> void:
 			if flat:
 				var m := gl * g0
 				for i in count:
-					_mid[offset + i] += buf[pos + i] * m
+					mid[offset + i] += buf[pos + i] * m
 			else:
 				var dg := (g1 - g0) * inv_n
 				for i in count:
@@ -2803,14 +2841,17 @@ func _mix(offset: int, n: int) -> void:
 					var g := g0 + dg * i
 					if k >= release_at:
 						g *= float(voice.end - k) / RELEASE
-					_mid[offset + i] += buf[k] * g * gl
+					mid[offset + i] += buf[k] * g * gl
 		else:
 			if voice.to_stinger:
 				_stingers_live = true
+				_sl_dirty = true
 			elif vlayer == LANDMARK_HUM:
 				_landmark_live = true
+				_hl_dirty = true
 			elif vlayer == DRY:
 				_dry_live = true
+				_dl_dirty = true
 			var left := _sl if voice.to_stinger else (_hl if vlayer == LANDMARK_HUM else (_dl if vlayer == DRY else _left))
 			var right := _sr if voice.to_stinger else (_hr if vlayer == LANDMARK_HUM else (_dr if vlayer == DRY else _right))
 			if voice.mono:

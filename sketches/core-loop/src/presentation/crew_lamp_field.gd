@@ -85,9 +85,14 @@ func lamps() -> int:
 
 
 const FACE := Basis(Vector3.RIGHT, PI / 2.0)
+var _lamp_accum := 0.032
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_lamp_accum += delta
+	if _lamp_accum < 0.032:
+		return
+	_lamp_accum = 0.0
 	var to_field := global_transform.affine_inverse()
 	for i in _lamps.size():
 		var lamp := _lamps[i]

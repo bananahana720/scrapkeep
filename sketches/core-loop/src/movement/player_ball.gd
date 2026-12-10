@@ -1318,9 +1318,19 @@ func _recheck_bow() -> void:
 	if _bow == null or _frozen or state.tier < SpeedTier.CRUISE:
 		return
 	var bodies := _bow.get_overlapping_bodies()
-	bodies.sort_custom(func(a: Node, b: Node): return b.is_greater_than(a))
+	if bodies.size() > 1:
+		bodies.sort_custom(func(a: Node, b: Node): return b.is_greater_than(a))
+	var hits := 0
 	for body in bodies:
+		var was_crushing := _crushing.has(body.get_instance_id())
 		_try_crush(body)
+		if not was_crushing and _crushing.has(body.get_instance_id()):
+			hits += 1
+			if hits >= 3 and bodies.size() > 3:
+				if not _bow_check_queued:
+					_bow_check_queued = true
+					_flush_bow.call_deferred()
+				return
 
 
 func should_bowl_swarm(body: Node3D, speed: float) -> bool:
@@ -1427,12 +1437,14 @@ func _build_augment_visuals() -> void:
 		fin.name = "VaneFoil"
 		fin.mesh = _build_aero_vane_mesh(side)
 		fin.material_override = wing_material
+		fin.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		wing_root.add_child(fin)
 
 		var spar := MeshInstance3D.new()
 		spar.name = "VaneSpar"
 		spar.mesh = _build_aero_spar_mesh(side)
 		spar.material_override = spar_material
+		spar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		wing_root.add_child(spar)
 
 		var tip := MeshInstance3D.new()
@@ -1455,6 +1467,7 @@ func _build_augment_visuals() -> void:
 	post.name = "CoiledMast"
 	post.mesh = _build_coiled_mast_mesh(Augments.MOUNT_OFFSET)
 	post.material_override = mast_mat
+	post.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_pylon.add_child(post)
 
 	var coil_mat := Palette.solid(Palette.CHARCOAL)
@@ -1464,12 +1477,14 @@ func _build_augment_visuals() -> void:
 	coils.name = "InsulatorCoils"
 	coils.mesh = _build_insulator_coils_mesh(Augments.MOUNT_OFFSET)
 	coils.material_override = coil_mat
+	coils.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_pylon.add_child(coils)
 
 	var plate := MeshInstance3D.new()
 	plate.name = "AnchorPlate"
 	plate.mesh = _build_pylon_plate_mesh()
 	plate.material_override = Palette.solid(class_color(), 1.2)
+	plate.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_plate = plate
 	_pylon.add_child(plate)
 	_pylon.visible = false

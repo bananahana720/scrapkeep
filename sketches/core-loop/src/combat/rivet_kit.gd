@@ -1107,7 +1107,7 @@ func step(delta: float) -> void:
 	_step_cards()
 
 
-const WARM_EVERY := 45
+const WARM_EVERY := 135
 const WARM_REACH := 60.0
 
 

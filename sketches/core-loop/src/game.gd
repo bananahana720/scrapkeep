@@ -774,7 +774,9 @@ func _physics_process(delta: float) -> void:
 	player.drive_basis = camera.yaw_basis()
 	flow.physics_step(delta)
 	if flow.in_play():
-		aim_along(camera.aim_origin(), camera.aim_forward())
+		var horde_on: bool = combat != null and combat.spatial_hash.size() > combat.HORDE_NEAR_CAP
+		if not horde_on or (Engine.get_physics_frames() & 1) == 0 or (player.kit != null and (player.kit.hooked or player.intent.harpoon_pressed or player.intent.harpoon_held)):
+			aim_along(camera.aim_origin(), camera.aim_forward())
 	if experimental_bridge != null and not get_tree().paused:
 		experimental_bridge.live_step(delta)
 
@@ -830,8 +832,11 @@ func restart_hold_fraction() -> float:
 
 
 func aim_along(from: Vector3, forward: Vector3) -> Dictionary:
+	var candidates: Array = combat.spatial_hash.query_radius(player.ball_position(), minf(maxf(player.grapple_range() + 10.0, 32.0), 38.0)) \
+		if combat != null and combat.spatial_hash.size() > combat.HORDE_NEAR_CAP \
+		else get_tree().get_nodes_in_group("enemy")
 	player.kit.aim = Harpoon.target(player.kit, tuning, get_world_3d().direct_space_state,
-		get_tree().get_nodes_in_group("enemy"), from, forward, player.ball_position())
+		candidates, from, forward, player.ball_position())
 	Grip.mark(player.kit.aim, player.heft(), tuning.pole_flail())
 	return player.kit.aim
 

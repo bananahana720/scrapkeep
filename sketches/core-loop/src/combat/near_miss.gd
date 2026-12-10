@@ -100,20 +100,31 @@ func step(delta: float) -> void:
 	if not is_inside_tree() or not ball.is_valid():
 		return
 	var at: Vector3 = ball.call()
-	for node in get_tree().get_nodes_in_group(Threat.GROUP):
-		var id := node.get_instance_id()
-		if not _watch.has(id) and node.has_method("contains") and node.has_method("descriptor"):
-			_watch[id] = {"node": node, "entered": false, "resolved": -1.0, "done": false, "has_run_body": node.has_method("run_body")}
-			node.tree_exiting.connect(_on_exiting.bind(id), CONNECT_ONE_SHOT)
-	for id in _watch.keys():
+	if _watch.is_empty() or (Engine.get_physics_frames() % 6) == 0:
+		for node in get_tree().get_nodes_in_group(Threat.GROUP):
+			var id := node.get_instance_id()
+			if not _watch.has(id) and node.has_method("contains") and node.has_method("descriptor"):
+				_watch[id] = {"node": node, "entered": false, "resolved": -1.0, "done": false, "has_run_body": node.has_method("run_body"), "is_wave": _front_wave(node)}
+				node.tree_exiting.connect(_on_exiting.bind(id), CONNECT_ONE_SHOT)
+	var dead_ids: Array = []
+	for id in _watch:
 		var w: Dictionary = _watch[id]
 		var node: Node = w["node"]
 		if not is_instance_valid(node):
-			_watch.erase(id)
+			dead_ids.append(id)
+			continue
+		var w_done: bool = w["done"]
+		var w_run_body: bool = w["has_run_body"]
+		if w_done and not w_run_body:
+			continue
+		if node is Node3D and (node as Node3D).global_position.distance_squared_to(at) > 2500.0 and not w["entered"]:
 			continue
 		var inside: bool = node.contains(at)
+		var is_wave: bool = w["is_wave"]
+		if not w_done and not w["entered"] and not inside and not is_wave:
+			continue
 		var d := {}
-		if not w["done"]:
+		if not w_done:
 			if w["resolved"] < 0.0:
 				d = node.descriptor()
 				if _landed(node, at, d):
@@ -135,7 +146,7 @@ func step(delta: float) -> void:
 				_fire(id, at)
 			elif _clock - w["resolved"] > grace:
 				w["done"] = true
-		if inside and w["has_run_body"]:
+		if inside and w_run_body:
 			if d.is_empty():
 				d = node.descriptor()
 			if d.has("body_m") and bool(d.get("live", false)) and not _body_arrived(at, d):
@@ -143,6 +154,8 @@ func step(delta: float) -> void:
 				_escape = way_out_reach(d, at)
 				_escape["run"] = 1.0
 				_escape["source"] = source_of(d)
+	for did in dead_ids:
+		_watch.erase(did)
 
 
 func _hold_body_runs(at: Vector3) -> void:
@@ -219,13 +232,13 @@ static func _ahead_of_front(node: Node, at: Vector3, d := {}) -> bool:
 		d = node.descriptor()
 	if not _front_wave(node, d):
 		return false
+	var flat := _flat_from(node, at, d)
+	if flat > float(d.get("r_out", 0.0)) or node.front_radius() - Threat.WAVE_EDGE > flat:
+		return false
 	var terrain = node.get("terrain")
 	var ground: float = node.ground_under(terrain, at) if terrain != null else float(d["centre"].y)
 	var above := at.y - ground
-	if above > float(d.get("reach", 0.0)) or above < -2.0:
-		return false
-	var flat := _flat_from(node, at, d)
-	return flat <= float(d.get("r_out", 0.0)) and node.front_radius() - Threat.WAVE_EDGE <= flat
+	return above <= float(d.get("reach", 0.0)) and above >= -2.0
 
 
 func _resolve(id: int, inside: bool, at: Vector3) -> void:

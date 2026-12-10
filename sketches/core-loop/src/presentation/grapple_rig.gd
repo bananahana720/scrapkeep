@@ -606,6 +606,7 @@ func _build_tally_hardware(muts := {}) -> void:
 	var bracket := MeshInstance3D.new()
 	bracket.name = "TallyClipBracket"
 	bracket.mesh = EnemyBossCraft.brindle_armour_plate(Vector3(0.24, 0.18, 0.28))
+	bracket.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	bracket.material_override = copper_mat
 	bracket.position = Vector3(0.42, 0.08, -0.58)
 	mount_node.add_child(bracket)
@@ -634,11 +635,13 @@ func _build_tally_hardware(muts := {}) -> void:
 		spool.name = "TallyLeadSpool"
 		spool.mesh = HarpoonPhysicsRig.spool_mesh()
 		spool.scale = Vector3.ONE * 0.85
+		spool.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		spool.material_override = copper_mat
 		drive_node.add_child(spool)
 		var spoke := MeshInstance3D.new()
 		spoke.name = "TallySpoolMarker"
 		spoke.mesh = EnemyBossCraft.brindle_armour_plate(Vector3(0.14, 0.24, 0.04))
+		spoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		spoke.material_override = amber_mat
 		drive_node.add_child(spoke)
 	socket_drive.add_child(drive_node)
@@ -652,12 +655,14 @@ func _build_tally_hardware(muts := {}) -> void:
 		lead.name = "TallyPatchLead"
 		lead.mesh = EnemyBossCraft.dig_cable_segment(0.09, 0.09, 1.0)
 		lead.position = Vector3(0.0, 0.0, -0.5)
+		lead.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		lead.material_override = sheath_mat
 		line_node.add_child(lead)
 		var stripe := MeshInstance3D.new()
 		stripe.name = "TallyCopperCore"
 		stripe.mesh = EnemyBossCraft.dig_cable_segment(0.06, 0.06, 1.0)
 		stripe.position = Vector3(0.0, 0.0, -0.5)
+		stripe.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		stripe.material_override = copper_mat
 		line_node.add_child(stripe)
 	line_node.visible = false
@@ -671,6 +676,7 @@ func _build_tally_hardware(muts := {}) -> void:
 		var boot := MeshInstance3D.new()
 		boot.name = "TallyClampBoot"
 		boot.mesh = EnemyBossCraft.brindle_armour_plate(Vector3(0.16, 0.14, 0.22))
+		boot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		boot.position = Vector3(0.0, 0.0, -0.10)
 		boot.material_override = amber_mat
 		head_node.add_child(boot)
@@ -680,6 +686,7 @@ func _build_tally_hardware(muts := {}) -> void:
 			jaw.position = Vector3(0.0, side_sign * 0.04, -0.18)
 			var tooth := MeshInstance3D.new()
 			tooth.mesh = EnemyBossCraft.brindle_armour_plate(Vector3(0.12, 0.05, 0.28))
+			tooth.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			tooth.position = Vector3(0.0, 0.0, -0.14)
 			tooth.material_override = copper_mat
 			jaw.add_child(tooth)

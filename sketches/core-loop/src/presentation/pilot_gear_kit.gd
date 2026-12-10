@@ -700,6 +700,7 @@ static func mount_cockpit_rig(parent_pod: Node3D, accent_color: Color = Palette.
 		root_rig.add_child(yoke)
 	yoke.position = CANONICAL_YOKE_PIVOT
 	yoke.rotation = Vector3.ZERO
+	yoke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	apply_materials(yoke, accent_color)
 	out["yoke"] = yoke
 
@@ -711,6 +712,7 @@ static func mount_cockpit_rig(parent_pod: Node3D, accent_color: Color = Palette.
 		root_rig.add_child(gauges)
 	gauges.position = CANONICAL_DASH_ORIGIN
 	gauges.rotation = Vector3.ZERO
+	gauges.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	apply_materials(gauges, accent_color)
 	out["gauges"] = gauges
 
@@ -723,6 +725,7 @@ static func mount_cockpit_rig(parent_pod: Node3D, accent_color: Color = Palette.
 	throttle.position = Vector3(-0.38, -0.05, -0.44)
 	throttle.scale = Vector3(0.55, 0.72, 0.55)
 	throttle.rotation_degrees = Vector3(180.0, 0.0, 0.0)
+	throttle.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	apply_materials(throttle, accent_color)
 	out["throttle"] = throttle
 
@@ -734,6 +737,7 @@ static func mount_cockpit_rig(parent_pod: Node3D, accent_color: Color = Palette.
 		root_rig.add_child(pedal_l)
 	pedal_l.position = Vector3(-0.16, -0.25, -0.48)
 	pedal_l.rotation_degrees = Vector3(0.0, 180.0, 0.0)
+	pedal_l.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	apply_materials(pedal_l, accent_color)
 	out["pedal_l"] = pedal_l
 
@@ -743,6 +747,7 @@ static func mount_cockpit_rig(parent_pod: Node3D, accent_color: Color = Palette.
 		pedal_r.name = "PedalR"
 		pedal_r.mesh = build_cockpit_pedal_mesh()
 		root_rig.add_child(pedal_r)
+	pedal_r.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	pedal_r.position = Vector3(0.16, -0.25, -0.48)
 	pedal_r.rotation_degrees = Vector3(0.0, 180.0, 0.0)
 	apply_materials(pedal_r, accent_color)

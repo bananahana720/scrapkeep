@@ -49,6 +49,16 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 			_reaction_bus.slammed.connect(_on_player_slammed)
 
 
+func reset_for_pool() -> void:
+	if is_instance_valid(_reaction_bus):
+		if _reaction_bus.jumped.is_connected(_on_player_jumped):
+			_reaction_bus.jumped.disconnect(_on_player_jumped)
+		if _reaction_bus.slammed.is_connected(_on_player_slammed):
+			_reaction_bus.slammed.disconnect(_on_player_slammed)
+	_sky_primed = 0.0
+	super.reset_for_pool()
+
+
 func _configure(threat: float) -> void:
 	_set_health(HP * threat)
 	scrap_value = 4

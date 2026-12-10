@@ -28,6 +28,9 @@ func _init() -> void:
 
 func sync(held: Array) -> RefCounted:
 	var tier := Parts.active_tier()
+	if _primed and tier == _tier and is_same(Synergies.table, _table) and held == _held:
+		last_dirty = []
+		return copy()
 	var dirty: Array = []
 	if not _primed or tier != _tier or not is_same(Synergies.table, _table):
 		dirty = CATEGORIES.duplicate()

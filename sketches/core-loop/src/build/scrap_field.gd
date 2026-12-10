@@ -126,6 +126,14 @@ class PickupItem:
 	var material_override: Material
 	var kind := KIND_PIECE
 	var variant := 0
+	var is_caught := false
+	var is_recovery := false
+	var phase := 0.0
+	var base_y := 0.0
+	var bucket_kind := KIND_PIECE
+	var bucket_idx := 0
+	var mm_slot := -1
+	var mm_dirty := false
 	var global_position: Vector3:
 		get:
 			if _field != null and is_instance_valid(_field) and _field.is_inside_tree():
@@ -153,8 +161,16 @@ var _items: Array = []
 var _piece_mms: Array[MultiMeshInstance3D] = []
 var _recovery_mms: Array[MultiMeshInstance3D] = []
 var _cog_mm: MultiMeshInstance3D
+var _piece_buckets: Array = []
+var _rec_buckets: Array = []
+var _cog_bucket: Array = []
+var _dirty_items: Array[PickupItem] = []
+var _mm_counts_dirty := false
+var _motion_snapped := false
 var _batch_depth := 0
 var _mm_dirty := false
+var _defer_mm_sync := false
+var _last_mm_sync_frame := -1
 var _caught := {}
 var _phase := {}
 var _base_y := {}
@@ -449,6 +465,84 @@ func _rebuild_multimeshes() -> void:
 		_piece_mms.append(_make_multimesh_node(_mesh, _material, maxi(1, max_pieces)))
 		_recovery_mms.append(_make_multimesh_node(_cluster_mesh, _cluster_material, RECOVERY_MAX_CLUSTERS))
 	_cog_mm = _make_multimesh_node(_cog_mesh, _cog_material, maxi(1, max_gears))
+	_piece_buckets.clear()
+	for _i in _piece_mms.size():
+		_piece_buckets.append([])
+	_rec_buckets.clear()
+	for _i in _recovery_mms.size():
+		_rec_buckets.append([])
+	_cog_bucket.clear()
+	_dirty_items.clear()
+	for entry in _items:
+		if entry is PickupItem:
+			var item := entry as PickupItem
+			item.mm_slot = -1
+			item.mm_dirty = false
+			_bucket_add(item)
+	_mm_counts_dirty = true
+	_mm_dirty = true
+
+
+func _mark_mm_dirty(item: PickupItem) -> void:
+	if item.mm_slot < 0:
+		return
+	if not item.mm_dirty:
+		item.mm_dirty = true
+		_dirty_items.append(item)
+	_mm_dirty = true
+
+
+func _bucket_add(item: PickupItem) -> void:
+	if _cog_mm == null or item.mm_slot >= 0:
+		return
+	if item.kind == PickupItem.KIND_COG:
+		item.bucket_kind = PickupItem.KIND_COG
+		item.bucket_idx = 0
+		item.mm_slot = _cog_bucket.size()
+		_cog_bucket.append(item)
+	elif item.kind == PickupItem.KIND_RECOVERY:
+		if _rec_buckets.is_empty():
+			return
+		var ridx := mini(item.variant, _rec_buckets.size() - 1)
+		var bucket: Array = _rec_buckets[ridx]
+		item.bucket_kind = PickupItem.KIND_RECOVERY
+		item.bucket_idx = ridx
+		item.mm_slot = bucket.size()
+		bucket.append(item)
+	else:
+		if _piece_buckets.is_empty():
+			return
+		var pidx := mini(item.variant, _piece_buckets.size() - 1)
+		var bucket: Array = _piece_buckets[pidx]
+		item.bucket_kind = PickupItem.KIND_PIECE
+		item.bucket_idx = pidx
+		item.mm_slot = bucket.size()
+		bucket.append(item)
+	_mm_counts_dirty = true
+	_mark_mm_dirty(item)
+
+
+func _bucket_remove(item: PickupItem) -> void:
+	var slot := item.mm_slot
+	if slot < 0:
+		return
+	var bucket: Array
+	if item.bucket_kind == PickupItem.KIND_COG:
+		bucket = _cog_bucket
+	elif item.bucket_kind == PickupItem.KIND_RECOVERY:
+		bucket = _rec_buckets[item.bucket_idx]
+	else:
+		bucket = _piece_buckets[item.bucket_idx]
+	var last_idx := bucket.size() - 1
+	if slot < last_idx:
+		var tail := bucket[last_idx] as PickupItem
+		bucket[slot] = tail
+		tail.mm_slot = slot
+		_mark_mm_dirty(tail)
+	bucket.pop_back()
+	item.mm_slot = -1
+	item.mm_dirty = false
+	_mm_counts_dirty = true
 	_mm_dirty = true
 
 
@@ -458,66 +552,84 @@ func _ensure_multimesh_capacity(mm: MultiMesh, needed: int) -> void:
 		mm.instance_count = maxi(needed, mm.instance_count * 2)
 
 
+func set_deferred_sync(deferred: bool) -> void:
+	_defer_mm_sync = deferred
+	if not deferred and _mm_dirty:
+		_sync_multimeshes_now()
+
+
+func flush_multimeshes() -> void:
+	if _mm_dirty:
+		_sync_multimeshes_now()
+
+
 func _sync_multimeshes() -> void:
+	if _defer_mm_sync:
+		_mm_dirty = true
+		return
+	_sync_multimeshes_now()
+
+
+func begin_batch() -> void:
+	_batch_depth += 1
+
+
+func end_batch() -> void:
+	_batch_depth = maxi(0, _batch_depth - 1)
+	if _batch_depth == 0:
+		_sync_multimeshes()
+
+
+func _sync_multimeshes_now() -> void:
 	_mm_dirty = false
 	if _cog_mm == null:
 		return
-	var piece_totals: Array[int] = []
-	piece_totals.resize(_piece_mms.size())
-	piece_totals.fill(0)
-	var rec_totals: Array[int] = []
-	rec_totals.resize(_recovery_mms.size())
-	rec_totals.fill(0)
-	var cog_total := 0
-	for entry in _items:
-		if not (entry is PickupItem):
-			continue
-		var item := entry as PickupItem
-		if item.kind == PickupItem.KIND_COG:
-			cog_total += 1
-		elif item.kind == PickupItem.KIND_RECOVERY:
-			var ridx := mini(item.variant, rec_totals.size() - 1)
-			if ridx >= 0:
-				rec_totals[ridx] += 1
-		else:
-			var pidx := mini(item.variant, piece_totals.size() - 1)
-			if pidx >= 0:
-				piece_totals[pidx] += 1
+	var resized := false
 	for i in _piece_mms.size():
-		_ensure_multimesh_capacity(_piece_mms[i].multimesh, piece_totals[i])
+		var bucket: Array = _piece_buckets[i]
+		var mm: MultiMesh = _piece_mms[i].multimesh
+		if bucket.size() > mm.instance_count:
+			mm.visible_instance_count = 0
+			mm.instance_count = maxi(bucket.size(), mm.instance_count * 2)
+			for entry in bucket:
+				_mark_mm_dirty(entry as PickupItem)
+			resized = true
 	for i in _recovery_mms.size():
-		_ensure_multimesh_capacity(_recovery_mms[i].multimesh, rec_totals[i])
-	_ensure_multimesh_capacity(_cog_mm.multimesh, cog_total)
-	var piece_idx: Array[int] = []
-	piece_idx.resize(_piece_mms.size())
-	piece_idx.fill(0)
-	var rec_idx: Array[int] = []
-	rec_idx.resize(_recovery_mms.size())
-	rec_idx.fill(0)
-	var cog_idx := 0
-	for entry in _items:
-		if not (entry is PickupItem):
+		var bucket: Array = _rec_buckets[i]
+		var mm: MultiMesh = _recovery_mms[i].multimesh
+		if bucket.size() > mm.instance_count:
+			mm.visible_instance_count = 0
+			mm.instance_count = maxi(bucket.size(), mm.instance_count * 2)
+			for entry in bucket:
+				_mark_mm_dirty(entry as PickupItem)
+			resized = true
+	if _cog_bucket.size() > _cog_mm.multimesh.instance_count:
+		var mm: MultiMesh = _cog_mm.multimesh
+		mm.visible_instance_count = 0
+		mm.instance_count = maxi(_cog_bucket.size(), mm.instance_count * 2)
+		for entry in _cog_bucket:
+			_mark_mm_dirty(entry as PickupItem)
+		resized = true
+	for item in _dirty_items:
+		item.mm_dirty = false
+		if item.mm_slot < 0:
 			continue
-		var item := entry as PickupItem
-		var xf := Transform3D(Basis.from_euler(item.rotation).scaled(item.scale), item.position)
-		if item.kind == PickupItem.KIND_COG:
-			_cog_mm.multimesh.set_instance_transform(cog_idx, xf)
-			cog_idx += 1
-		elif item.kind == PickupItem.KIND_RECOVERY:
-			var ridx := mini(item.variant, rec_idx.size() - 1)
-			if ridx >= 0:
-				_recovery_mms[ridx].multimesh.set_instance_transform(rec_idx[ridx], xf)
-				rec_idx[ridx] += 1
+		var xf := Transform3D(Basis.IDENTITY, item.position) if (item.rotation == Vector3.ZERO and item.scale == Vector3.ONE) else Transform3D(Basis.from_euler(item.rotation).scaled(item.scale), item.position)
+		if item.bucket_kind == PickupItem.KIND_COG:
+			_cog_mm.multimesh.set_instance_transform(item.mm_slot, xf)
+		elif item.bucket_kind == PickupItem.KIND_RECOVERY:
+			_recovery_mms[item.bucket_idx].multimesh.set_instance_transform(item.mm_slot, xf)
 		else:
-			var pidx := mini(item.variant, piece_idx.size() - 1)
-			if pidx >= 0:
-				_piece_mms[pidx].multimesh.set_instance_transform(piece_idx[pidx], xf)
-				piece_idx[pidx] += 1
-	for i in _piece_mms.size():
-		_piece_mms[i].multimesh.visible_instance_count = piece_idx[i]
-	for i in _recovery_mms.size():
-		_recovery_mms[i].multimesh.visible_instance_count = rec_idx[i]
-	_cog_mm.multimesh.visible_instance_count = cog_idx
+			_piece_mms[item.bucket_idx].multimesh.set_instance_transform(item.mm_slot, xf)
+	_dirty_items.clear()
+	_mm_dirty = false
+	if _mm_counts_dirty or resized:
+		_mm_counts_dirty = false
+		for i in _piece_mms.size():
+			_piece_mms[i].multimesh.visible_instance_count = (_piece_buckets[i] as Array).size()
+		for i in _recovery_mms.size():
+			_recovery_mms[i].multimesh.visible_instance_count = (_rec_buckets[i] as Array).size()
+		_cog_mm.multimesh.visible_instance_count = _cog_bucket.size()
 
 
 func _make_pickup_node(is_panel: bool) -> MeshInstance3D:
@@ -548,7 +660,18 @@ func clear() -> void:
 	for item in _items:
 		if item is Node and is_instance_valid(item):
 			(item as Node).queue_free()
+		elif item is PickupItem:
+			(item as PickupItem).mm_slot = -1
+			(item as PickupItem).mm_dirty = false
 	_items.clear()
+	for bucket in _piece_buckets:
+		(bucket as Array).clear()
+	for bucket in _rec_buckets:
+		(bucket as Array).clear()
+	_cog_bucket.clear()
+	_dirty_items.clear()
+	_mm_counts_dirty = true
+	_mm_dirty = true
 	_caught.clear()
 	_phase.clear()
 	_base_y.clear()
@@ -584,6 +707,10 @@ func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: fl
 			item.global_position = item.global_position.move_toward(from, step_dist)
 			if not _caught.has(item):
 				_caught[item] = _catch_side(item)
+				if item is PickupItem:
+					(item as PickupItem).is_caught = true
+			if item is PickupItem:
+				_mark_mm_dirty(item as PickupItem)
 			pulled += 1
 	if pulled > 0:
 		_sync_multimeshes()
@@ -729,6 +856,7 @@ func drop_recovery(terrain, from: Vector3, heading: Vector3, amount: int, count:
 		var lateral := (t * 2.0 - 1.0) * RECOVERY_SIDE + rng.randf_range(-1.0, 1.0)
 		var spot := from + flat * ahead + side * lateral
 		var item := _add(terrain.drop_point(spot.x, spot.z, 1.4) if terrain != null else spot, _cluster_mesh, _cluster_material)
+		item.is_recovery = true
 		_value[item] = base + (1 if i < extra else 0)
 		_age[item] = 0.0
 	_batch_depth -= 1
@@ -782,25 +910,58 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 	var taken: Array[Vector3] = []
 	var reach := magnet_reach(ball_speed)
 	var home := (HOME_SPEED + ball_speed * HOME_OVER_BALL) * pull_scale()
-	var active_range := maxf(maxf(reach, SPIN_RANGE), COLLECT)
+	var n_items := _items.size()
+	var phys_frame := Engine.get_physics_frames()
+	var idle_mask := 7 if n_items > 128 else (3 if n_items > 16 else 1)
+	var idle_anim_frame := (phys_frame & idle_mask) == 0
+	if motion_on:
+		_motion_snapped = false
+	var spin_cap := 36.0 if n_items > 64 else SPIN_RANGE
+	var need_spin_range := (idle_anim_frame and motion_on) or (not motion_on and not _motion_snapped)
+	var active_range := maxf(maxf(reach, spin_cap) if need_spin_range else reach, COLLECT)
 	var active_sq := active_range * active_range
+	var stride_uncaught := 3 if (n_items > 96 and not need_spin_range) else (2 if (n_items > 64 and not need_spin_range) else 1)
+	var stride_parity := phys_frame % stride_uncaught if stride_uncaught > 1 else 0
 	var aware_reach := reach * 1.65
 	var aware_span := maxf(1.0, aware_reach - reach)
 	var off_origin := global_position != Vector3.ZERO
+	var ball_local := ball - global_position if off_origin else ball
 	var changed := false
-	var i := _items.size() - 1
+	var i := n_items - 1
 	while i >= 0:
 		var item = _items[i]
+		var pi := item as PickupItem
+		var is_caught: bool
+		var is_recovery: bool
+		if pi != null:
+			is_caught = pi.is_caught
+			is_recovery = pi.is_recovery
+			if not is_caught and not is_recovery:
+				if stride_uncaught > 1 and (i % stride_uncaught) != stride_parity:
+					i -= 1
+					continue
+				var ip := pi.position
+				var dx := ball_local.x - ip.x
+				if dx > active_range or dx < -active_range:
+					i -= 1
+					continue
+				var dz := ball_local.z - ip.z
+				if dz > active_range or dz < -active_range:
+					i -= 1
+					continue
+		else:
+			is_caught = not _caught.is_empty() and _caught.has(item)
+			is_recovery = not _value.is_empty() and _value.has(item)
 		var item_pos: Vector3 = item.global_position if off_origin else item.position
 		var offset := ball - item_pos
-		var is_caught := _caught.has(item)
-		var is_recovery := _value.has(item)
 		if is_recovery and not is_caught:
 			_age[item] += delta
 			if _age[item] >= RECOVERY_LIFE:
 				expired_values.append(int(_value[item]))
 				_forget(item)
 				_items.remove_at(i)
+				if pi != null:
+					_bucket_remove(pi)
 				_recycle(item, false)
 				changed = true
 				i -= 1
@@ -811,11 +972,11 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 			continue
 		var distance := sqrt(dist_sq)
 		if distance <= COLLECT or (is_caught and distance <= home * delta):
-			var is_panel := _panels.has(item)
+			var is_panel := pi == null and _panels.has(item)
 			if is_recovery:
 				recovered_values.append(int(_value[item]))
 				recovered.emit(int(_value[item]))
-			elif _cogs.has(item):
+			elif not _cogs.is_empty() and _cogs.has(item):
 				cog_values.append(int(_cogs[item]))
 			elif is_panel:
 				panel_takes.append((_panels[item] as Dictionary).merged({"at": item_pos}))
@@ -824,6 +985,8 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 					taken.append(item_pos)
 			_forget(item)
 			_items.remove_at(i)
+			if pi != null:
+				_bucket_remove(pi)
 			_caught.erase(item)
 			_recycle(item, is_panel)
 			changed = true
@@ -831,8 +994,10 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 			if distance < reach and not is_caught:
 				_caught[item] = _catch_side(item)
 				is_caught = true
-			var phase := float(_phase.get(item, 0.0))
-			var is_panel := _panels.has(item)
+				if pi != null:
+					pi.is_caught = true
+			var phase: float = pi.phase if pi != null else float(_phase.get(item, 0.0))
+			var is_panel := pi == null and _panels.has(item)
 			if is_caught:
 				var far := clampf(distance / reach, 0.0, 1.0)
 				var side := offset.cross(Vector3.UP)
@@ -843,16 +1008,25 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 				else:
 					item.position += move
 				item.scale = Vector3.ONE * clampf(distance / reach, 0.45, 1.0)
+				if pi != null:
+					_mark_mm_dirty(pi)
 				changed = true
-			elif motion_on and distance <= SPIN_RANGE and _base_y.has(item):
+			elif idle_anim_frame and motion_on and distance <= spin_cap and (pi != null or _base_y.has(item)):
 				var hum_bob := sin(_spin * 1.45 + phase) * 0.11
-				item.position.y = float(_base_y[item]) + hum_bob
+				var base_y_val: float = pi.base_y if pi != null else float(_base_y[item])
+				item.position.y = base_y_val + hum_bob
+				if pi != null:
+					_mark_mm_dirty(pi)
 				changed = true
-			elif not motion_on and _base_y.has(item):
-				item.position.y = float(_base_y[item])
-				changed = true
+			elif not motion_on and (pi != null or _base_y.has(item)):
+				var want_y: float = pi.base_y if pi != null else float(_base_y[item])
+				if item.position.y != want_y:
+					item.position.y = want_y
+					if pi != null:
+						_mark_mm_dirty(pi)
+					changed = true
 			# A panel turns upright so its light column stays a column.
-			if distance <= SPIN_RANGE or is_caught:
+			if is_caught or (idle_anim_frame and distance <= spin_cap):
 				if motion_on:
 					var lean_t := 1.0 if is_caught else clampf(1.0 - (distance - reach) / aware_span, 0.0, 1.0)
 					var spin_now := _spin * (1.0 + 0.85 * lean_t) + phase
@@ -868,11 +1042,18 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 								lean_pitch = offset.z * inv_flat
 								lean_roll = -offset.x * inv_flat
 						item.rotation = Vector3(spin_now * 0.7 + lean_pitch, spin_now, lean_roll)
+					if pi != null:
+						_mark_mm_dirty(pi)
 					changed = true
 				else:
-					item.rotation = Vector3.ZERO
-					changed = true
+					if item.rotation != Vector3.ZERO:
+						item.rotation = Vector3.ZERO
+						if pi != null:
+							_mark_mm_dirty(pi)
+						changed = true
 		i -= 1
+	if not motion_on and not _motion_snapped and not changed:
+		_motion_snapped = true
 	if changed or _mm_dirty:
 		_sync_multimeshes()
 	return taken
@@ -925,6 +1106,8 @@ func _fold_pieces() -> void:
 		_units[newest] = int(_units.get(newest, 0)) + 1 + int(_units.get(item, 0))
 		_forget(item)
 		_items.remove_at(j)
+		if item is PickupItem:
+			_bucket_remove(item as PickupItem)
 		_recycle(item, false)
 		over -= 1
 
@@ -949,6 +1132,8 @@ func _fold_gears() -> void:
 		_cogs[newest] = int(_cogs[newest]) + int(_cogs[item])
 		_forget(item)
 		_items.remove_at(j)
+		if item is PickupItem:
+			_bucket_remove(item as PickupItem)
 		_recycle(item, false)
 		over -= 1
 
@@ -999,9 +1184,13 @@ func _add(at: Vector3, mesh: Mesh = null, material: Material = null) -> PickupIt
 	var ph := (px * 73856093) ^ (py * 19349663) ^ (pz * 83492791)
 	ph = ((ph >> 16) ^ ph) * 73244475
 	ph = (ph >> 16) ^ ph
-	_phase[item] = float(absi(ph) % 628) * 0.01
+	var phase_val := float(absi(ph) % 628) * 0.01
+	item.phase = phase_val
+	item.base_y = at.y
+	_phase[item] = phase_val
 	_base_y[item] = at.y
 	_items.append(item)
+	_bucket_add(item)
 	_mm_dirty = true
 	if _batch_depth == 0:
 		_sync_multimeshes()

@@ -459,14 +459,33 @@ func _screen_scale() -> float:
 
 func _refresh() -> void:
 	var sig := [_slide_x(), self_modulate.a, size.x]
+	var core_sig := [_slide_x(), self_modulate.a, size.x]
+	var id_sig := [_tubes.size(), self_modulate.a, size.x]
 	for tube in _tubes:
 		var min_t := float(tube.get("min_timed", MIN_TIMED))
 		var fill := fill_of(tube["left"], tube["total"], min_t)
-		sig.append([tube["id"], roundi(tube["r"]), roundi(_rise(tube)), digit_of(tube["left"], tube["total"], tube["count"], min_t),
-			roundi(fill * GLASS.size.y), roundi(_needle_at(tube)), snappedf(_tube_light(tube), 0.05), snappedf(_digit_light(tube), 0.05)])
+		var digit := digit_of(tube["left"], tube["total"], tube["count"], min_t)
+		var fill_px := roundi(fill * GLASS.size.y)
+		var t_light := snappedf(_tube_light(tube), 0.1)
+		var d_light := snappedf(_digit_light(tube), 0.1)
+		id_sig.append([tube["id"], digit, tube["end_age"] >= 0.0])
+		core_sig.append([tube["id"], roundi(tube["r"]), roundi(_rise(tube)), digit, fill_px, t_light, d_light])
+		sig.append([tube["id"], roundi(tube["r"]), roundi(_rise(tube)), digit,
+			fill_px, roundi(_needle_at(tube) * 0.25), t_light, d_light])
 	if sig != _drawn:
+		var now_ms := Time.get_ticks_msec()
+		if id_sig == _last_id_sig and now_ms - _last_quiver_ms < 90:
+			return
+		_last_id_sig = id_sig
+		_last_core_sig = core_sig
+		_last_quiver_ms = now_ms
 		_drawn = sig
 		queue_redraw()
+
+
+var _last_id_sig: Array = []
+var _last_core_sig: Array = []
+var _last_quiver_ms := -1000
 
 
 func _slide_x() -> float:
@@ -516,101 +535,150 @@ func _draw() -> void:
 	var slide := _slide_x()
 	var ink := BODY.darkened(0.68)
 	var rail := Rect2(slide, RAIL_BAR.position.y, size.x, RAIL_BAR.size.y)
+	var cathodes := cathodes_shown(_screen_scale())
+	# Pass 1: all solid rects (rail + housings + glass + washes + bezels + sides)
 	draw_rect(rail.grow(1.5), ink)
 	draw_rect(rail, BODY)
 	draw_rect(Rect2(rail.position, Vector2(rail.size.x, 3.0)), BODY.lightened(0.14))
+	var tube_ats: Array[Vector2] = []
+	var tube_lights: Array[float] = []
+	var tube_fills: Array[float] = []
+	var tube_inks: Array[Color] = []
+	for tube in _tubes:
+		var at := Vector2(slide + _housing_x(tube), _rise(tube))
+		tube_ats.append(at)
+		var light := _tube_light(tube)
+		tube_lights.append(light)
+		var spec: Dictionary = FILAMENTS[tube["filament"]]
+		var glass := Rect2(at + GLASS.position, GLASS.size)
+		var body_rect := Rect2(at, HOUSING)
+		draw_rect(body_rect.grow(1.5), ink)
+		draw_rect(body_rect, BODY)
+		draw_rect(Rect2(at + Vector2(1.0, 1.0), Vector2(HOUSING.x - 2.0, 3.0)), BODY.lightened(0.14))
+		draw_rect(glass.grow(1.2), ink)
+		var min_t := float(tube.get("min_timed", MIN_TIMED))
+		var fill := fill_of(tube["left"], tube["total"], min_t)
+		tube_fills.append(fill)
+		var ink_col: Color = spec["ink"]
+		if spec.has("cool") and fill >= 0.0:
+			ink_col = (spec["cool"] as Color).lerp(spec["ink"], fill)
+		tube_inks.append(ink_col)
+	# Pass 2: glass gradient polygons
+	var top := Color(BODY.darkened(0.35), 0.94)
+	var low := Color(GLASS_WARM, 0.82)
+	var glass_cols := PackedColorArray([top, top, low, low])
+	for i in _tubes.size():
+		var glass := Rect2(tube_ats[i] + GLASS.position, GLASS.size)
+		draw_polygon(PackedVector2Array([glass.position, Vector2(glass.end.x, glass.position.y), glass.end, Vector2(glass.position.x, glass.end.y)]), glass_cols)
+	# Pass 3: washes + bezels + side frame rects
+	for i in _tubes.size():
+		var at := tube_ats[i]
+		var glass := Rect2(at + GLASS.position, GLASS.size)
+		var fill := tube_fills[i]
+		var light := tube_lights[i]
+		if fill > 0.0:
+			var h := roundf(glass.size.y * fill)
+			draw_rect(Rect2(glass.position.x, glass.end.y - h, glass.size.x, h), Color(tube_inks[i], 0.18 * light))
+		draw_rect(Rect2(glass.position + Vector2(2.5, 2.5), Vector2(glass.size.x * 0.2 - 2.0, glass.size.y * 0.72)), Color(BONE, 0.1))
+		draw_rect(Rect2(at, Vector2(HOUSING.x, BEZEL)), BODY)
+		draw_rect(Rect2(at + Vector2(1.0, 1.0), Vector2(HOUSING.x - 2.0, 2.0)), BODY.lightened(0.16))
+		draw_rect(Rect2(at + Vector2(0.0, BEZEL), Vector2(GLASS.position.x - 1.0, GLASS.size.y)), BODY)
+		draw_rect(Rect2(at + Vector2(GLASS.end.x + 1.0, BEZEL), Vector2(HOUSING.x - GLASS.end.x - 1.0, GLASS.size.y)), BODY)
+	# Pass 4: lines & polylines & arcs
 	draw_line(Vector2(slide, RAIL_BAR.position.y + 0.5), Vector2(slide + size.x, RAIL_BAR.position.y + 0.5), EDGE, 1.2)
 	draw_line(Vector2(slide, RAIL_BAR.end.y - 1.5), Vector2(slide + size.x, RAIL_BAR.end.y - 1.5), TRIM, 1.4)
+	for i in _tubes.size():
+		var tube := _tubes[i]
+		var at := tube_ats[i]
+		var glass := Rect2(at + GLASS.position, GLASS.size)
+		var fill := tube_fills[i]
+		var light := tube_lights[i]
+		var spec: Dictionary = FILAMENTS[tube["filament"]]
+		draw_line(at + Vector2(0.0, 0.5), at + Vector2(HOUSING.x, 0.5), EDGE, 1.2)
+		if fill > 0.0:
+			var h := roundf(glass.size.y * fill)
+			draw_line(Vector2(glass.position.x, glass.end.y - h + 0.75), Vector2(glass.end.x, glass.end.y - h + 0.75), Color(tube_inks[i], 0.58 * light), 1.6)
+		draw_line(Vector2(glass.end.x - 2.5, glass.position.y + 4.0), Vector2(glass.end.x - 2.5, glass.end.y - 6.0), Color(BONE, 0.06), 1.0)
+		draw_line(at + Vector2(0.0, BEZEL - 0.5), at + Vector2(HOUSING.x, BEZEL - 0.5), TRIM, 1.4)
+		draw_line(Vector2(glass.position.x - 1.0, glass.end.y + 0.8), Vector2(glass.end.x + 1.0, glass.end.y + 0.8), TRIM, 1.4)
+		draw_line(at + Vector2(0.8, BEZEL), at + Vector2(0.8, HOUSING.y), Color(EDGE, 0.35), 1.0)
+		draw_line(at + Vector2(HOUSING.x - 0.8, BEZEL), at + Vector2(HOUSING.x - 0.8, HOUSING.y), ink, 1.0)
+		if cathodes and _tubes.size() <= 2:
+			for d in 10:
+				_draw_digit(d, at, Color(EDGE, 0.09), 1.0, false)
+		var min_t := float(tube.get("min_timed", MIN_TIMED))
+		var digit := digit_of(tube["left"], tube["total"], tube["count"], min_t)
+		var lit := _digit_light(tube)
+		if digit >= 0 and lit > 0.0:
+			if _tubes.size() <= 2:
+				_draw_digit(digit, at, Color(GLOW, minf(1.0, 0.2 * lit)), 6.5, false)
+				_draw_digit(digit, at, Color(GLOW, minf(1.0, 0.5 * lit)), 3.2, false)
+			else:
+				_draw_digit(digit, at, Color(GLOW, minf(1.0, 0.38 * lit)), 5.0, false)
+			_draw_digit(digit, at, Color(core_ink(), minf(1.0, lit)), 1.7, false)
+		var band := glass.size.y * FILAMENT_SHARE
+		var fil := Rect2(glass.position.x + 4.0, glass.end.y - band - 1.0, glass.size.x - 8.0, band - 1.0)
+		var wire := tube_inks[i].lerp(EDGE.darkened(0.6), 1.0 - light)
+		for stroke in spec["strokes"]:
+			var pts := PackedVector2Array()
+			for p in stroke:
+				pts.append(fil.position + Vector2(p.x * fil.size.x, p.y * fil.size.y))
+			draw_polyline(pts, Color(wire, 0.34 * maxf(light, 0.3)), 3.2, false)
+			draw_polyline(pts, wire, 1.5, false)
+			if spec.has("core"):
+				draw_polyline(pts, Color(spec["core"], 0.9 * light), 0.75, false)
+		var needle := _needle_at(tube)
+		if needle >= 0.0:
+			var pivot := at + DIAL_PIVOT
+			draw_arc(pivot, DIAL_RADIUS + 1.0, PI, TAU, 12, ink, 3.0, false)
+			draw_arc(pivot, DIAL_RADIUS, PI, TAU, 12, Color(EDGE, 0.65), 1.2, false)
+			var ticks := PackedVector2Array()
+			for ti in 5:
+				var a := PI + PI * float(ti) / 4.0
+				var d := Vector2(cos(a), sin(a))
+				ticks.append(pivot + d * (DIAL_RADIUS - 2.8))
+				ticks.append(pivot + d * (DIAL_RADIUS + 0.4))
+			draw_multiline(ticks, Color(EDGE, 0.7), 1.0, false)
+			var tip := pivot + Vector2(cos(deg_to_rad(-needle)), sin(deg_to_rad(-needle))) * DIAL_RADIUS
+			draw_line(pivot, tip, ink, 3.2, false)
+			draw_line(pivot, tip, Color(NEEDLE, maxf(0.45, light)), 1.6, false)
+	# Pass 5: bolts, screws, and dial caps
 	for bx in [slide + 4.0, slide + size.x - 4.0]:
 		var bp := Vector2(bx, RAIL_BAR.end.y - 5.5)
 		draw_circle(bp, 2.6, ink)
 		draw_circle(bp, 1.7, BOLT)
-		draw_line(bp - Vector2(1.1, 0.0), bp + Vector2(1.1, 0.0), ink, 0.8)
-	var cathodes := cathodes_shown(_screen_scale())
-	for tube in _tubes:
-		_draw_housing(tube, Vector2(slide + _housing_x(tube), _rise(tube)), cathodes)
+	for i in _tubes.size():
+		var at := tube_ats[i]
+		for sx in [3.8, HOUSING.x - 3.8]:
+			var screw := at + Vector2(sx, GLASS.position.y + GLASS.size.y * 0.5)
+			draw_circle(screw, 2.8, ink)
+			draw_circle(screw, 2.0, BOLT)
+		if _needle_at(_tubes[i]) >= 0.0:
+			var pivot := at + DIAL_PIVOT
+			draw_circle(pivot, 2.8, ink)
+			draw_circle(pivot, 2.0, TRIM)
+	var screw_slits := PackedVector2Array()
+	for bx in [slide + 4.0, slide + size.x - 4.0]:
+		var bp := Vector2(bx, RAIL_BAR.end.y - 5.5)
+		screw_slits.append(bp - Vector2(1.1, 0.0))
+		screw_slits.append(bp + Vector2(1.1, 0.0))
+	for i in _tubes.size():
+		var at := tube_ats[i]
+		for sx in [3.8, HOUSING.x - 3.8]:
+			var screw := at + Vector2(sx, GLASS.position.y + GLASS.size.y * 0.5)
+			screw_slits.append(screw - Vector2(1.4, 0.0))
+			screw_slits.append(screw + Vector2(1.4, 0.0))
+	draw_multiline(screw_slits, ink, 0.9, false)
 
 
-func _draw_housing(tube: Dictionary, at: Vector2, cathodes: bool) -> void:
-	var light := _tube_light(tube)
-	var spec: Dictionary = FILAMENTS[tube["filament"]]
-	var glass := Rect2(at + GLASS.position, GLASS.size)
-	var ink := BODY.darkened(0.68)
-	var body_rect := Rect2(at, HOUSING)
-	draw_rect(body_rect.grow(1.5), ink)
-	draw_rect(body_rect, BODY)
-	draw_rect(Rect2(at + Vector2(1.0, 1.0), Vector2(HOUSING.x - 2.0, 3.0)), BODY.lightened(0.14))
-	draw_line(at + Vector2(0.0, 0.5), at + Vector2(HOUSING.x, 0.5), EDGE, 1.2)
-	var top := Color(BODY.darkened(0.35), 0.94)
-	var low := Color(GLASS_WARM, 0.82)
-	draw_rect(glass.grow(1.2), ink)
-	draw_polygon(PackedVector2Array([glass.position, Vector2(glass.end.x, glass.position.y), glass.end, Vector2(glass.position.x, glass.end.y)]),
-		PackedColorArray([top, top, low, low]))
-	var min_t := float(tube.get("min_timed", MIN_TIMED))
-	var fill := fill_of(tube["left"], tube["total"], min_t)
-	var ink_col: Color = spec["ink"]
-	if spec.has("cool") and fill >= 0.0:
-		ink_col = (spec["cool"] as Color).lerp(spec["ink"], fill)
-	if fill > 0.0:
-		var h := roundf(glass.size.y * fill)
-		var wash := Rect2(glass.position.x, glass.end.y - h, glass.size.x, h)
-		draw_rect(wash, Color(ink_col, 0.18 * light))
-		draw_line(Vector2(wash.position.x, wash.position.y + 0.75), Vector2(wash.end.x, wash.position.y + 0.75), Color(ink_col, 0.58 * light), 1.6)
-	if cathodes:
-		for d in 10:
-			_draw_digit(d, at, Color(EDGE, 0.09), 1.0)
-	var digit := digit_of(tube["left"], tube["total"], tube["count"], min_t)
-	var lit := _digit_light(tube)
-	if digit >= 0 and lit > 0.0:
-		_draw_digit(digit, at, Color(GLOW, minf(1.0, 0.2 * lit)), 6.5)
-		_draw_digit(digit, at, Color(GLOW, minf(1.0, 0.5 * lit)), 3.2)
-		_draw_digit(digit, at, Color(core_ink(), minf(1.0, lit)), 1.7)
-	var band := glass.size.y * FILAMENT_SHARE
-	var fil := Rect2(glass.position.x + 4.0, glass.end.y - band - 1.0, glass.size.x - 8.0, band - 1.0)
-	var wire := ink_col.lerp(EDGE.darkened(0.6), 1.0 - light)
-	for stroke in spec["strokes"]:
-		var pts := PackedVector2Array()
-		for p in stroke:
-			pts.append(fil.position + Vector2(p.x * fil.size.x, p.y * fil.size.y))
-		draw_polyline(pts, Color(wire, 0.34 * maxf(light, 0.3)), 3.2, true)
-		draw_polyline(pts, wire, 1.5, true)
-		if spec.has("core"):
-			draw_polyline(pts, Color(spec["core"], 0.9 * light), 0.75, true)
-	draw_rect(Rect2(glass.position + Vector2(2.5, 2.5), Vector2(glass.size.x * 0.2 - 2.0, glass.size.y * 0.72)), Color(BONE, 0.1))
-	draw_line(Vector2(glass.end.x - 2.5, glass.position.y + 4.0), Vector2(glass.end.x - 2.5, glass.end.y - 6.0), Color(BONE, 0.06), 1.0)
-	draw_rect(Rect2(at, Vector2(HOUSING.x, BEZEL)), BODY)
-	draw_rect(Rect2(at + Vector2(1.0, 1.0), Vector2(HOUSING.x - 2.0, 2.0)), BODY.lightened(0.16))
-	draw_line(at + Vector2(0.0, BEZEL - 0.5), at + Vector2(HOUSING.x, BEZEL - 0.5), TRIM, 1.4)
-	draw_line(Vector2(glass.position.x - 1.0, glass.end.y + 0.8), Vector2(glass.end.x + 1.0, glass.end.y + 0.8), TRIM, 1.4)
-	draw_rect(Rect2(at + Vector2(0.0, BEZEL), Vector2(GLASS.position.x - 1.0, GLASS.size.y)), BODY)
-	draw_rect(Rect2(at + Vector2(GLASS.end.x + 1.0, BEZEL), Vector2(HOUSING.x - GLASS.end.x - 1.0, GLASS.size.y)), BODY)
-	draw_line(at + Vector2(0.8, BEZEL), at + Vector2(0.8, HOUSING.y), Color(EDGE, 0.35), 1.0)
-	draw_line(at + Vector2(HOUSING.x - 0.8, BEZEL), at + Vector2(HOUSING.x - 0.8, HOUSING.y), ink, 1.0)
-	for sx in [3.8, HOUSING.x - 3.8]:
-		var screw := at + Vector2(sx, GLASS.position.y + GLASS.size.y * 0.5)
-		draw_circle(screw, 2.8, ink)
-		draw_circle(screw, 2.0, BOLT)
-		draw_line(screw - Vector2(1.4, 0.0), screw + Vector2(1.4, 0.0), ink, 0.9)
-	var needle := _needle_at(tube)
-	if needle >= 0.0:
-		var pivot := at + DIAL_PIVOT
-		draw_arc(pivot, DIAL_RADIUS + 1.0, PI, TAU, 16, ink, 3.0, true)
-		draw_arc(pivot, DIAL_RADIUS, PI, TAU, 16, Color(EDGE, 0.65), 1.2, true)
-		for ti in 5:
-			var a := PI + PI * float(ti) / 4.0
-			var d := Vector2(cos(a), sin(a))
-			draw_line(pivot + d * (DIAL_RADIUS - 2.8), pivot + d * (DIAL_RADIUS + 0.4), Color(EDGE, 0.7), 1.0, true)
-		var tip := pivot + Vector2(cos(deg_to_rad(-needle)), sin(deg_to_rad(-needle))) * DIAL_RADIUS
-		draw_line(pivot, tip, ink, 3.2, true)
-		draw_line(pivot, tip, Color(NEEDLE, maxf(0.45, light)), 1.6, true)
-		draw_circle(pivot, 2.8, ink)
-		draw_circle(pivot, 2.0, TRIM)
+func _draw_housing(_tube: Dictionary, _at: Vector2, _cathodes: bool) -> void:
+	pass
 
 
-func _draw_digit(digit: int, at: Vector2, color: Color, width: float) -> void:
+func _draw_digit(digit: int, at: Vector2, color: Color, width: float, antialiased := true) -> void:
 	var box := Rect2(at + Vector2((HOUSING.x - DIGIT_WIDTH) * 0.5, DIGIT_TOP), Vector2(DIGIT_WIDTH, DIGIT_HEIGHT))
 	for stroke in NIXIE_STROKES[digit]:
 		var pts := PackedVector2Array()
 		for p in stroke:
 			pts.append(box.position + Vector2(p.x * box.size.x, p.y * box.size.y))
-		draw_polyline(pts, color, width, true)
+		draw_polyline(pts, color, width, antialiased)

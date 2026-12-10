@@ -1725,6 +1725,12 @@ var _hud_last_cap := -1.0
 var _hud_last_low_hp := false
 var _hud_ach_accum := 0.0
 var _hud_lore_accum := 0.0
+var _hud_mid_accum := 0.0
+var _hud_slow_accum := 0.0
+var _hud_phys_tick := 0
+var _hud_done_words := ""
+var _hud_last_playing := -1
+var _hud_last_quiet := false
 
 
 func _process(delta: float) -> void:
@@ -1740,8 +1746,11 @@ func _process(delta: float) -> void:
 	pickup_lines.step(delta)
 	_hud_ach_accum += delta
 	_hud_lore_accum += delta
-	var hud_mid: bool = (_hud_poll_tick % 2) == 0
+	_hud_mid_accum += delta
+	_hud_slow_accum += delta
+	var hud_mid: bool = _hud_poll_tick == 0 or _hud_mid_accum >= (0.032 if bool(game.flow.in_arena) else 0.048)
 	if hud_mid:
+		_hud_mid_accum = 0.0
 		_step_curse()
 		_step_ach(_hud_ach_accum)
 		_hud_ach_accum = 0.0
@@ -1752,33 +1761,42 @@ func _process(delta: float) -> void:
 
 	var flow = game.flow
 	var playing: bool = flow.in_play()
-	_sync_called_shot_cue(playing)
+	if hud_mid or not playing:
+		_sync_called_shot_cue(playing)
 	var flow_arena: bool = bool(flow.in_arena)
-	if hud_mid or flow_arena or not playing:
-		place_prompts(size, playing)
-	for piece in _play_pieces:
-		if piece.visible != playing:
-			piece.visible = playing
-	if _plate != null and _plate.visible != playing:
-		_plate.visible = playing
+	var playing_int := 1 if playing else 0
+	if playing_int != _hud_last_playing:
+		_hud_last_playing = playing_int
+		for piece in _play_pieces:
+			if piece.visible != playing:
+				piece.visible = playing
+		if _plate != null and _plate.visible != playing:
+			_plate.visible = playing
 	var want_part_vis: bool = playing and part_name.left > 0.0
 	if part_name.visible != want_part_vis:
 		part_name.visible = want_part_vis
-	if _quiet:
+	if _quiet and not _hud_last_quiet:
+		_hud_last_quiet = true
 		for piece in _quiet_pieces:
 			if piece.visible:
 				piece.visible = false
-	danger_mark.show_run(game.combat.near_miss.standing_in() if playing else -1.0)
-	if playing:
-		danger_mark.aim(game.camera.cam, game.player.shown_position(), game.combat.near_miss.escape())
-	else:
-		danger_mark.aim(null, Vector3.ZERO, {})
-	danger_mark.visible = danger_mark.shown()
+	elif not _quiet:
+		_hud_last_quiet = false
+	if hud_mid or not playing:
+		danger_mark.show_run(game.combat.near_miss.standing_in() if playing else -1.0)
+		if playing:
+			danger_mark.aim(game.camera.cam, game.player.shown_position(), game.combat.near_miss.escape())
+		else:
+			danger_mark.aim(null, Vector3.ZERO, {})
+		danger_mark.visible = danger_mark.shown()
 	_armor.visible = playing and game.run.armor_mode
 	if hud_mid or not playing:
 		_step_companion(playing)
 	if not playing:
+		place_prompts(size, playing)
 		_hud_poll_tick = 0
+		_hud_mid_accum = 0.0
+		_hud_slow_accum = 0.0
 		_hud_last_state = ""
 		_restart.set_fraction(0.0)
 		chain_counter.step(delta, 0)
@@ -1787,7 +1805,11 @@ func _process(delta: float) -> void:
 		consumable_slot.clear()
 		return
 	var flow_state: String = flow.state_name()
-	var hud_slow: bool = flow_arena or (_hud_poll_tick % 2) == 0 or flow_state != _hud_last_state or flow_arena != _hud_last_arena
+	var slow_gap := 0.048 if flow_arena else 0.096
+	var hud_slow: bool = _hud_poll_tick == 0 or (not hud_mid and _hud_slow_accum >= slow_gap) or flow_state != _hud_last_state or flow_arena != _hud_last_arena
+	if hud_slow:
+		_hud_slow_accum = 0.0
+		place_prompts(size, playing)
 	_hud_poll_tick += 1
 	_hud_last_state = flow_state
 	_hud_last_arena = flow_arena
@@ -1851,14 +1873,27 @@ func _process(delta: float) -> void:
 
 	var tint: Color = run.class_def.color if run.class_def != null else Palette.SAND
 	var shape: String = run.class_def.shape if run.class_def != null else "ring"
-	var slots: Array = _slots.slots(game)
-	ability_bar.update_slots(slots, tint, shape)
-	if hud_slow:
-		ability_bar.hide_keys(key_glyphs.shown_glyphs())
-	var next_tip: String = tip_slot(field_tips.showing, slots)
-	if next_tip != _hud_last_tip:
-		_hud_last_tip = next_tip
-		ability_bar.point_at(next_tip)
+	if hud_mid:
+		var slots: Array = _slots.slots(game)
+		ability_bar.update_slots(slots, tint, shape)
+		if hud_slow:
+			ability_bar.hide_keys(key_glyphs.shown_glyphs())
+		var next_tip: String = tip_slot(field_tips.showing, slots)
+		if next_tip != _hud_last_tip:
+			_hud_last_tip = next_tip
+			ability_bar.point_at(next_tip)
+		reticle.gauge = AbilitySlots.gauge_of(slots)
+		var interact = game.world.get("interact") if game.world != null else null
+		if interact != null:
+			reticle.gauge = maxf(reticle.gauge, interact.hold_fraction())
+		reticle.gauge_color = tint
+		var combat = game.get("combat")
+		var driver = combat.get("weapon_driver") if combat != null else null
+		reticle.cadence = driver.state_snapshot() if driver != null else {}
+		reticle.cadence_color = tint
+		_step_ultimate(tint)
+		nixie_rail.set_piece = ability_bar.set_piece
+		consumable_slot.set_piece = ability_bar.set_piece
 	if part_name.visible or danger_mark.visible:
 		var cam: Camera3D = game.camera.cam
 		var top: Vector3 = game.player.shown_position() + cam.global_basis.y * Tuning.RADIUS
@@ -1868,18 +1903,6 @@ func _process(delta: float) -> void:
 			part_name.follow(Vector2(over.x, danger_mark.rect().position.y) if danger_mark.visible else over)
 		else:
 			danger_mark.visible = false
-	reticle.gauge = AbilitySlots.gauge_of(slots)
-	var interact = game.world.get("interact") if game.world != null else null
-	if interact != null:
-		reticle.gauge = maxf(reticle.gauge, interact.hold_fraction())
-	reticle.gauge_color = tint
-	var combat = game.get("combat")
-	var driver = combat.get("weapon_driver") if combat != null else null
-	reticle.cadence = driver.state_snapshot() if driver != null else {}
-	reticle.cadence_color = tint
-	_step_ultimate(tint)
-	nixie_rail.set_piece = ability_bar.set_piece
-	consumable_slot.set_piece = ability_bar.set_piece
 	if hud_slow and not _piece_sizes_match():
 		layout(size)
 
@@ -2019,14 +2042,20 @@ func _physics_process(delta: float) -> void:
 		return
 	if _engaged:
 		_struggle.step(delta)
-	var activities = game.world.activities if game.world != null else null
-	_site = activities.at_hand(game.player.shown_position(), _site if is_instance_valid(_site) else null) if activities != null and game.flow != null and game.flow.in_play() else null
+	_hud_phys_tick += 1
+	var slow_phys: bool = (_hud_phys_tick % 6) == 0
+	if slow_phys:
+		var activities = game.world.activities if game.world != null else null
+		_site = activities.at_hand(game.player.shown_position(), _site if is_instance_valid(_site) else null) if activities != null and game.flow != null and game.flow.in_play() else null
 	if _done.showing() and game.flow != null and game.flow.in_play():
-		_done.step(delta, String(objective_reading()["words"]))
+		if slow_phys or _hud_done_words == "":
+			_hud_done_words = String(objective_reading()["words"])
+		_done.step(delta, _hud_done_words)
 	if _detour_done.showing():
 		_detour_done.step(delta, "")
 	part_name.step(delta)
-	_step_fight_hint()
+	if (_hud_phys_tick % 3) == 0:
+		_step_fight_hint()
 
 
 func _step_fight_hint() -> void:

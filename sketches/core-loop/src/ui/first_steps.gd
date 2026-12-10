@@ -223,8 +223,17 @@ func word_rects() -> Array[Rect2]:
 	return out
 
 
+var _phys_accum := 0.0
+var _proc_accum := 0.0
+
+
 func _physics_process(delta: float) -> void:
-	step(delta)
+	_phys_accum += delta
+	if _phys_accum < 0.032:
+		return
+	var dt := _phys_accum
+	_phys_accum = 0.0
+	step(dt)
 
 
 func _placements() -> Array:
@@ -246,7 +255,13 @@ func _placements() -> Array:
 	return out
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if shown.is_empty() and _placed.is_empty():
+		return
+	_proc_accum += delta
+	if _proc_accum < 0.032 and shown.is_empty() == _placed.is_empty():
+		return
+	_proc_accum = 0.0
 	var now := _placements()
 	if now != _placed:
 		_placed = now

@@ -119,7 +119,10 @@ func _carry(delta: float, player) -> void:
 
 func _swing(player) -> void:
 	var scale := maxf(MIN_SPEED_SCALE, player.state.velocity.length() / player.tuning.tier_cruise())
-	for other in get_tree().get_nodes_in_group("enemy"):
+	var near_enemies: Array = combat.spatial_hash.query_radius(body.global_position, 12.0) \
+		if combat != null and combat.spatial_hash.size() > combat.HORDE_NEAR_CAP \
+		else get_tree().get_nodes_in_group("enemy")
+	for other in near_enemies:
 		if other == body or DamageDoor.dead(other):
 			continue
 		if not _touching(body, other):
@@ -190,7 +193,9 @@ func _fly(delta: float) -> void:
 		f["left"] -= delta
 		if f["left"] <= 0.0 or DamageDoor.dead(node):
 			continue
-		for other in get_tree().get_nodes_in_group("enemy"):
+		var use_hash: bool = combat != null and combat.spatial_hash.size() > combat.HORDE_NEAR_CAP
+		var near_fly: Array = combat.spatial_hash.query_radius(node.global_position, 12.0) if use_hash else get_tree().get_nodes_in_group("enemy")
+		for other in near_fly:
 			if other == node or other == body or not is_instance_valid(other) or f["hit"].has(other.get_instance_id()):
 				continue
 			if other.has_method("is_dead") and other.is_dead():

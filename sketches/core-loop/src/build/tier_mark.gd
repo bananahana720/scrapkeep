@@ -50,49 +50,81 @@ static func foot(rarity: String, mat: Material, size := 1.0) -> Node3D:
 	var ink := _bezel()
 	var root := Node3D.new()
 	root.name = "Foot_" + shape
+	var key := "tier_foot:%s:%.3f" % [shape, size]
+	var mi := MeshInstance3D.new()
+	mi.mesh = PropMeshes.cached_mesh(key, func(): return _build_foot_mesh(shape, size))
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mi.set_surface_override_material(0, body)
+	mi.set_surface_override_material(1, ink)
+	if shape == "star":
+		mi.set_surface_override_material(2, PropMeshes.cached_material("tier_bolt", func(): return Palette.solid(Palette.ARC, 1.35)))
+	root.add_child(mi)
+	return root
+
+
+static func _append_surface(st: SurfaceTool, mesh: ArrayMesh, xf := Transform3D.IDENTITY) -> void:
+	st.append_from(mesh, 0, xf)
+
+
+static func _build_foot_mesh(shape: String, size: float) -> ArrayMesh:
+	var st_body := SurfaceTool.new()
+	st_body.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_ink := SurfaceTool.new()
+	st_ink.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var st_bolt: SurfaceTool = null
 	match shape:
 		"diamond":
-			_add(root, _plate(0.46 * size, 0.07 * size), body)
-			_add(root, _plate(0.51 * size, 0.04 * size), ink, Vector3.DOWN * 0.02 * size)
+			_append_surface(st_body, _plate(0.46 * size, 0.07 * size))
+			_append_surface(st_ink, _plate(0.51 * size, 0.04 * size), Transform3D(Basis.IDENTITY, Vector3.DOWN * 0.02 * size))
 		"star":
+			var arm_m := _plate(0.56 * size, 0.06 * size)
+			var rim_m := _plate(0.61 * size, 0.035 * size)
 			for yaw in [0.0, PI * 0.5]:
-				var arm := _add(root, _plate(0.56 * size, 0.06 * size), body)
-				arm.scale = Vector3(1.0, 1.0, 0.3)
-				arm.rotation.y = yaw
-				var rim := _add(root, _plate(0.61 * size, 0.035 * size), ink, Vector3.DOWN * 0.02 * size)
-				rim.scale = Vector3(1.0, 1.0, 0.36)
-				rim.rotation.y = yaw
-			var bolt := Palette.solid(Palette.ARC, 1.35)
+				_append_surface(st_body, arm_m, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(1.0, 1.0, 0.3)), Vector3.ZERO))
+				_append_surface(st_ink, rim_m, Transform3D(Basis(Vector3.UP, yaw).scaled(Vector3(1.0, 1.0, 0.36)), Vector3.DOWN * 0.02 * size))
+			st_bolt = SurfaceTool.new()
+			st_bolt.begin(Mesh.PRIMITIVE_TRIANGLES)
+			var sph := _sphere(0.07 * size)
 			for k in 4:
 				var a := PI * 0.25 + PI * 0.5 * k
-				_add(root, _sphere(0.07 * size), bolt, Vector3(cos(a), 0.4, sin(a)) * 0.24 * size)
+				_append_surface(st_bolt, sph, Transform3D(Basis.IDENTITY, Vector3(cos(a), 0.4, sin(a)) * 0.24 * size))
 		"crown":
-			_crown(root, 0.36 * size, 0.26 * size, 0.04 * size, body, Vector3.ZERO)
-			_add(root, _torus(0.36 * size, 0.055 * size), ink, Vector3.DOWN * 0.025 * size)
-	for node: MeshInstance3D in root.get_children():
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return root
+			_append_surface(st_body, _torus(0.36 * size, 0.04 * size))
+			var spire_m := _spire_mesh(0.04 * size * 2.2, 0.26 * size)
+			for k in CROWN_POINTS:
+				var a := TAU * k / CROWN_POINTS
+				var at := Vector3(cos(a) * 0.36 * size, 0.26 * size * 0.5, sin(a) * 0.36 * size)
+				_append_surface(st_body, spire_m, Transform3D(Basis.IDENTITY, at))
+			_append_surface(st_ink, _torus(0.36 * size, 0.055 * size), Transform3D(Basis.IDENTITY, Vector3.DOWN * 0.025 * size))
+	var out := st_body.commit()
+	st_ink.commit(out)
+	if st_bolt != null:
+		st_bolt.commit(out)
+	return out
 
 
 static func _sculpted(mat: Material) -> Material:
 	if not mat is StandardMaterial3D:
 		return mat
-	var sculpted := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
-	sculpted.roughness = 0.36
-	sculpted.metallic = 0.32
-	sculpted.rim_enabled = true
-	sculpted.rim = 0.5
-	sculpted.rim_tint = 0.35
-	if sculpted.emission_enabled:
-		sculpted.emission_energy_multiplier = minf(sculpted.emission_energy_multiplier, 0.65)
-	return sculpted
+	var key := "tier_sculpt:%s" % str(mat.get_rid())
+	return PropMeshes.cached_material(key, func():
+		var sculpted := (mat as StandardMaterial3D).duplicate() as StandardMaterial3D
+		sculpted.roughness = 0.36
+		sculpted.metallic = 0.32
+		sculpted.rim_enabled = true
+		sculpted.rim = 0.5
+		sculpted.rim_tint = 0.35
+		if sculpted.emission_enabled:
+			sculpted.emission_energy_multiplier = minf(sculpted.emission_energy_multiplier, 0.65)
+		return sculpted)
 
 
 static func _bezel() -> StandardMaterial3D:
-	var ink := Palette.solid(Palette.CHARCOAL, 0.0, false)
-	ink.roughness = 0.65
-	ink.metallic = 0.25
-	return ink
+	return PropMeshes.cached_material("tier_bezel", func():
+		var ink := Palette.solid(Palette.CHARCOAL, 0.0, false)
+		ink.roughness = 0.65
+		ink.metallic = 0.25
+		return ink) as StandardMaterial3D
 
 
 static func _torus(radius: float, band: float) -> ArrayMesh:

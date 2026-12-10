@@ -11,7 +11,7 @@ const COOLDOWN_SECONDS := 1.0
 const MARK_HEIGHT := 2.6
 const SIZE_FROM := 0.95
 const SIZE_TO := 1.75
-const SYNC_INTERVAL := 0.05
+const SYNC_INTERVAL := 0.08
 
 var ctx
 var vfx
@@ -70,10 +70,14 @@ func sync_all() -> void:
 	if not is_inside_tree():
 		return
 	var seen := {}
-	for node in get_tree().get_nodes_in_group("enemy"):
+	var nodes := get_tree().get_nodes_in_group("enemy")
+	var horde := nodes.size() > 24
+	for node in nodes:
 		if node is Node3D and is_instance_valid(node):
 			var enemy := node as Node3D
 			seen[enemy.get_instance_id()] = true
+			if horde and "lod_tier" in enemy and int(enemy.lod_tier) == 2:
+				continue
 			sync_enemy(enemy)
 	for id in _persistent.keys():
 		if not seen.has(id):

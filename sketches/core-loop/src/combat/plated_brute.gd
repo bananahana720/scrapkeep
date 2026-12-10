@@ -77,6 +77,25 @@ const PAD_PLANT := -0.47
 func _configure(threat: float) -> void:
 	_set_health(HP * threat)
 	plating = float(spec.get("plating", 24.0))
+	plates = 1
+	plates_popped = 0
+	slams = 0
+	charges = 0
+	charge_crashes = 0
+	last_crash_cause = ""
+	landed_attack = ""
+	affix_attacks = 0
+	_affix_attack = false
+	hurls = 0
+	_hurl = false
+	_next_affix = true
+	_charging = false
+	_charge_primed = false
+	_charge_hit_player = false
+	_charge_crashed = false
+	bounty_woken = false
+	bounty_met = false
+	_absorb = false
 	scrap_value = 8
 	weight = 3.0
 	walk_speed = 3.2
@@ -91,6 +110,28 @@ func _configure(threat: float) -> void:
 	var spec_affix := String(spec.get("affix", ""))
 	if spec_affix != "":
 		apply_elite_affix(spec_affix, int(spec.get("affix_world", 1)))
+
+
+func _reset_tool_for_pool() -> void:
+	if is_instance_valid(_plate):
+		_plate.visible = true
+	if is_instance_valid(_affix_rig):
+		_affix_rig.queue_free()
+	_affix_rig = null
+	if has_meta("elite_affix"):
+		var affix_id := String(get_meta("elite_affix"))
+		var stat_meta: Dictionary = get_meta("elite_stat", {})
+		var tier := int(stat_meta.get("world", 1))
+		apply_elite_cue(affix_id, EliteAffixes.cue_color(affix_id))
+		_affix_rig = EliteAffixes.attach_affix_rig(_visual_parent(), affix_id, tier, radius, half_height, FlashGuard.on)
+	_pose()
+
+
+func reset_for_pool() -> void:
+	if is_instance_valid(_affix_rig):
+		_affix_rig.queue_free()
+	_affix_rig = null
+	super.reset_for_pool()
 
 
 func apply_elite_affix(affix_id: String, affix_world := 1) -> bool:

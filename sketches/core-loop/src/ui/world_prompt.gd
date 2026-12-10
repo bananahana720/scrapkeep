@@ -203,9 +203,18 @@ func text_width() -> float:
 	return width
 
 
-func _process(_delta: float) -> void:
+var _poll_accum := 0.0
+
+
+func _process(delta: float) -> void:
 	if not visible:
+		_poll_accum = 0.0
 		return
+	if _last_sig != "":
+		_poll_accum += delta
+		if _poll_accum < 0.048:
+			return
+		_poll_accum = 0.0
 	var p := parts()
 	var sig := "%s|%s|%s|%s|%s|%.3f|%s|%s|%.1f|%s" % [
 		String(p["title"]), String(p["detail"]), String(p["icon"]),

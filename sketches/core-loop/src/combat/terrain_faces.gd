@@ -269,7 +269,7 @@ static func _splice(poly: Array, k: int, other: Array, normal: Vector3) -> Array
 	return joined
 
 const BUCKET := 16.0
-const STALE_TICKS := 450
+const STALE_TICKS := 5400
 
 var _entries := {}
 var _watched := {}

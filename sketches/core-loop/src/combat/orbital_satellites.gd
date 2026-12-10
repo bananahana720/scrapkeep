@@ -27,6 +27,7 @@ const ORBITAL_FURNACE_MULT := 1.45
 const ORBITAL_FURNACE_SLAG_BONUS := 1.5
 
 const MAX_SLAG_ZONES := 6
+const PULSE_MAX_TARGETS := 6
 const SLAG_KILL_CADENCE := 5
 const SLAG_DURATION_S := 4.0
 const SLAG_TICK_S := 0.40
@@ -582,6 +583,44 @@ func _enemies_in_radius(at: Vector3, radius: float, pad := 2.5, exclude: Object 
 	return _live_enemies()
 
 
+func _pulse_targets(at: Vector3, radius: float, max_count: int, exclude: Object = null) -> Array:
+	var candidates := _enemies_in_radius(at, radius, 0.5, exclude)
+	var r2 := radius * radius
+	if _horde_spatial_hash() == null:
+		var out: Array = []
+		for enemy in candidates:
+			if not is_instance_valid(enemy) or enemy == exclude:
+				continue
+			if (enemy as Node3D).global_position.distance_squared_to(at) <= r2:
+				out.append(enemy)
+		return out
+	var near: Array = []
+	var near_d2: PackedFloat32Array = PackedFloat32Array()
+	for enemy in candidates:
+		if not is_instance_valid(enemy) or enemy == exclude:
+			continue
+		if enemy.has_method("is_dead") and enemy.is_dead():
+			continue
+		var d2: float = (enemy as Node3D).global_position.distance_squared_to(at)
+		if d2 > r2:
+			continue
+		if near.size() < max_count:
+			var ins := near.size()
+			while ins > 0 and near_d2[ins - 1] > d2:
+				ins -= 1
+			near.insert(ins, enemy)
+			near_d2.insert(ins, d2)
+		elif d2 < near_d2[max_count - 1]:
+			var ins := max_count - 1
+			while ins > 0 and near_d2[ins - 1] > d2:
+				ins -= 1
+			near.insert(ins, enemy)
+			near_d2.insert(ins, d2)
+			near.resize(max_count)
+			near_d2.resize(max_count)
+	return near
+
+
 func _nearest_enemy(at: Vector3, reach: float, exclude_ids: Array = []) -> Node3D:
 	var best: Node3D = null
 	var best_d := reach
@@ -1050,14 +1089,11 @@ func _maybe_overclocked_circuit(at: Vector3, primary: Node3D) -> void:
 	var dmg := float(row.get("damage_base", 20.0)) * _weapon_damage_scale()
 	_fx_ring(at, radius, Palette.ARC)
 	var hits := 0
-	for enemy in _enemies_in_radius(at, radius, 0.5, primary):
+	for enemy in _pulse_targets(at, radius, PULSE_MAX_TARGETS, primary):
 		var e := enemy as Node3D
-		if e == primary:
-			continue
-		if e.global_position.distance_to(at) <= radius:
-			_fx_arc(at + Vector3.UP * 0.5, e.global_position + Vector3.UP * 0.5, Palette.ARC)
-			_deal_proc(e, dmg, e.global_position - at, 3.0)
-			hits += 1
+		_fx_arc(at + Vector3.UP * 0.5, e.global_position + Vector3.UP * 0.5, Palette.ARC)
+		_deal_proc(e, dmg, e.global_position - at, 3.0)
+		hits += 1
 	_note_proc("overclocked_circuit", {"tier": tier, "radius": radius, "hits": hits, "damage": dmg})
 
 
@@ -1140,12 +1176,11 @@ func _tick_scrap_magnetron() -> void:
 	var dmg := float(row.get("damage_base", 22.0)) * _weapon_damage_scale()
 	_fx_ring(ball, radius, Palette.ARC)
 	var hits := 0
-	for enemy in _enemies_in_radius(ball, radius, 0.5):
+	for enemy in _pulse_targets(ball, radius, PULSE_MAX_TARGETS):
 		var e := enemy as Node3D
-		if e.global_position.distance_to(ball) <= radius:
-			_fx_arc(ball + Vector3.UP * 0.5, e.global_position + Vector3.UP * 0.5, Palette.ARC)
-			_deal_proc(e, dmg, e.global_position - ball, 3.5)
-			hits += 1
+		_fx_arc(ball + Vector3.UP * 0.5, e.global_position + Vector3.UP * 0.5, Palette.ARC)
+		_deal_proc(e, dmg, e.global_position - ball, 3.5)
+		hits += 1
 	_note_proc("scrap_magnetron", {"pickups": _pickup_counter, "hits": hits, "damage": dmg, "radius": radius})
 
 
@@ -1364,7 +1399,7 @@ func _on_enemy_struck(enemy: Node3D, kind: String, _force: float) -> void:
 	var knock := float(row.get("knock", 9.0))
 	_fx_ring(at, radius, Palette.COPPER)
 	var hits := 0
-	for cand in _enemies_in_radius(at, radius, 0.5, enemy):
+	for cand in _pulse_targets(at, radius, PULSE_MAX_TARGETS, enemy):
 		var ce := cand as Node3D
 		if ce == enemy:
 			continue

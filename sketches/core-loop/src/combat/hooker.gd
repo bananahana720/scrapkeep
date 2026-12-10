@@ -425,6 +425,12 @@ func _clear_whip_tele() -> void:
 	_whip_tele = null
 
 
+func reset_for_pool() -> void:
+	_unbind_whip_bus()
+	_clear_whip_tele()
+	super.reset_for_pool()
+
+
 func _exit_tree() -> void:
 	_unbind_whip_bus()
 	_clear_whip_tele()

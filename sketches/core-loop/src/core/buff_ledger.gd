@@ -195,7 +195,7 @@ func step(delta: float) -> void:
 		_flashes = kept
 	if _entries.is_empty():
 		return
-	var before := _visible_snapshot()
+	var before := _visible_structural_snapshot()
 	var expired: Array[Dictionary] = []
 	for id in _entries:
 		var e: Dictionary = _entries[id]
@@ -210,7 +210,7 @@ func step(delta: float) -> void:
 			_entries.erase(e["id"])
 		for e in expired:
 			buff_expired.emit(String(e["id"]))
-	if _visible_snapshot() != before:
+	if _visible_structural_snapshot() != before:
 		buff_changed.emit()
 
 
@@ -328,6 +328,13 @@ static func _shape_for(icon: String, id: String) -> String:
 
 func _visible_snapshot() -> Array[Dictionary]:
 	return active_rows(DEFAULT_LIMIT)
+
+
+func _visible_structural_snapshot() -> Array:
+	var out: Array = []
+	for row in active_rows(DEFAULT_LIMIT):
+		out.append([row["id"], row["kind"], row["stacks"], row["duration_s"], row["short_flash"]])
+	return out
 
 
 func _connect_if(obj: Node, sig: String, fn: Callable) -> void:

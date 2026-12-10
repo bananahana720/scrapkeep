@@ -41,6 +41,22 @@ static func weathered_material(color: Color, roughness := 0.74, metallic := 0.24
 	return mat
 
 
+static func cached_mesh(key: String, builder: Callable) -> ArrayMesh:
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
+	var mesh: ArrayMesh = builder.call()
+	_mesh_cache[key] = mesh
+	return mesh
+
+
+static func cached_material(key: String, builder: Callable) -> Material:
+	if _mat_cache.has(key):
+		return _mat_cache[key]
+	var mat: Material = builder.call()
+	_mat_cache[key] = mat
+	return mat
+
+
 static func _cached(key: String, builder: Callable) -> ArrayMesh:
 	if _mesh_cache.has(key):
 		return _mesh_cache[key]

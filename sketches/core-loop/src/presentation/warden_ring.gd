@@ -59,18 +59,21 @@ func bind(warden: Node3D) -> void:
 		var backing := MeshInstance3D.new()
 		backing.name = "Backing%d" % i
 		backing.material_override = _backing_material
+		backing.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(backing)
 		_backing_meshes.append(backing)
 		var mesh := MeshInstance3D.new()
 		mesh.name = "Arc%d" % i
 		var material := _material()
 		mesh.material_override = material
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(mesh)
 		_arc_meshes.append(mesh)
 		_arc_materials.append(material)
 		var edge := MeshInstance3D.new()
 		edge.name = "Edge%d" % i
 		edge.material_override = material
+		edge.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		add_child(edge)
 		_edge_meshes.append(edge)
 	_back_material = _material()
@@ -79,10 +82,12 @@ func bind(warden: Node3D) -> void:
 	_crack_back = MeshInstance3D.new()
 	_crack_back.name = "CrackBacking"
 	_crack_back.material_override = _back_material
+	_crack_back.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_crack_back)
 	_crack_mark = MeshInstance3D.new()
 	_crack_mark.name = "CrackMark"
 	_crack_mark.material_override = _mark_material
+	_crack_mark.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_mark_material.render_priority = PRIORITY + 2
 	add_child(_crack_mark)
 	for mark: MeshInstance3D in find_children("*", "MeshInstance3D", false, false):

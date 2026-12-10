@@ -70,12 +70,21 @@ func _build_reactor() -> void:
 	for i in 3:
 		var angle := TAU * (i + 0.25) / 3.0
 		var at := Vector3(cos(angle) * 1.9, DECK + 1.2, sin(angle) * 1.9)
-		_mesh(stack_mesh, enamel, at, self, "ReactorStack%d" % i)
-		_mesh(band_mesh, _seam_material, at + Vector3.UP * 1.0, self, "ReactorBand%d" % i)
+		var stack := _mesh(stack_mesh, enamel, at, self, "ReactorStack%d" % i)
+		stack.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		stack.set_meta("no_shadow", true)
+		stack.set_meta("no_ink", true)
+		var band := _mesh(band_mesh, _seam_material, at + Vector3.UP * 1.0, self, "ReactorBand%d" % i)
+		band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		band.set_meta("no_shadow", true)
+		band.set_meta("no_ink", true)
 	_open_node = _mesh(_reactor_dome_mesh(), enamel, Vector3.UP * (DECK + 3.0), self, "ReactorDome")
 	var seam_mesh := _cached_mesh("kit_reactor_seam", func(st: SurfaceTool):
 		_append_ring(st, Vector3.ZERO, 1.12, 1.36, 0.24, 14))
-	_mesh(seam_mesh, _seam_material, Vector3.UP * (DECK + 3.0), self, "ReactorCoreSeam")
+	var core_seam := _mesh(seam_mesh, _seam_material, Vector3.UP * (DECK + 3.0), self, "ReactorCoreSeam")
+	core_seam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	core_seam.set_meta("no_shadow", true)
+	core_seam.set_meta("no_ink", true)
 	_attach_shutter_ring(_open_node, 4, 1.18, Vector3(0.18, 0.92, 0.68), enamel)
 
 
@@ -87,7 +96,10 @@ func _build_hive() -> void:
 		var cell_mesh := _cached_mesh("kit_hive_cell_%.2f" % h, func(st: SurfaceTool):
 			_append_cyl(st, Vector3.ZERO, 0.62, 0.56, h, 6)
 			_append_ring(st, Vector3(0.0, h * 0.44, 0.0), 0.36, 0.58, 0.14, 6))
-		_mesh(cell_mesh, enamel, Vector3(cos(angle) * 1.5, DECK + 2.5, sin(angle) * 1.5), self, "HiveCell%d" % i)
+		var cell := _mesh(cell_mesh, enamel, Vector3(cos(angle) * 1.5, DECK + 2.5, sin(angle) * 1.5), self, "HiveCell%d" % i)
+		cell.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		cell.set_meta("no_shadow", true)
+		cell.set_meta("no_ink", true)
 	var queen_mesh := _cached_mesh("kit_hive_queen", func(st: SurfaceTool):
 		_append_cyl(st, Vector3.ZERO, 0.92, 0.78, 1.6, 6)
 		_append_ring(st, Vector3(0.0, 0.62, 0.0), 0.52, 0.86, 0.22, 6))
@@ -102,9 +114,15 @@ func _build_mind() -> void:
 		_append_ring(st, Vector3(0.0, 0.9, 0.0), 0.18, 0.32, 0.22, 8))
 	var arm := _mesh(rod_mesh, enamel, Vector3(0.6, DECK + 3.2, 0.0), self, "MindArm")
 	arm.rotation.z = 0.25
+	arm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	arm.set_meta("no_shadow", true)
+	arm.set_meta("no_ink", true)
 	var joint_mesh := _cached_mesh("kit_mind_joint", func(st: SurfaceTool):
 		_append_cyl(st, Vector3.ZERO, 0.34, 0.34, 0.56, 10))
-	_mesh(joint_mesh, _seam_material, Vector3(0.2, DECK + 4.7, 0.0), self, "MindJoint")
+	var joint := _mesh(joint_mesh, _seam_material, Vector3(0.2, DECK + 4.7, 0.0), self, "MindJoint")
+	joint.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	joint.set_meta("no_shadow", true)
+	joint.set_meta("no_ink", true)
 	_lens = Node3D.new()
 	_lens.name = "MindLensGimbal"
 	_lens.position = Vector3(0.0, DECK + 5.4, 0.0)
@@ -128,6 +146,9 @@ func _attach_shutter_ring(parent: Node3D, count: int, radius: float, blade_size:
 		parent.add_child(pivot)
 		var leaf := _mesh(blade_mesh, mat, Vector3(blade_size.x * 0.5, 0.0, 0.0), pivot, "KitShutterLeaf%d" % i)
 		leaf.rotation.z = deg_to_rad(PHASE_SHUTTER_DEG[0])
+		leaf.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		leaf.set_meta("no_shadow", true)
+		leaf.set_meta("no_ink", true)
 		_shutters.append(leaf)
 
 

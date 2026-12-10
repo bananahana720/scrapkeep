@@ -102,13 +102,13 @@ var _density_target := 0.0
 var _density_wait := 0.0
 const THREAT_DUCK_SECONDS := 0.45
 const THREAT_DUCK_BOOST := 0.55
-const HORDE_GOVERNED_GLYPH_CAP := 6
-const HORDE_GOVERNED_GLYPH_THREAT_CAP := 3
-const HORDE_MOOK_GLYPH_CAP := 2
+const HORDE_GOVERNED_GLYPH_CAP := 4
+const HORDE_GOVERNED_GLYPH_THREAT_CAP := 2
+const HORDE_MOOK_GLYPH_CAP := 1
 const HORDE_MOOK_THREAT_CAP := 1
-const HORDE_BURST_CAP := 6
+const HORDE_BURST_CAP := 3
 const HORDE_BURST_THREAT_CAP := 2
-const HORDE_FX_CAP := 6
+const HORDE_FX_CAP := 3
 const HORDE_FX_THREAT_CAP := 2
 const MOOK_GLYPH_KINDS := ["enemy_struck", "shot_fired", "strike_deflected"]
 var _threat_duck_until := 0.0
@@ -119,6 +119,10 @@ var _bucket_mook_glyphs := 0
 var _bucket_bursts := 0
 var _bucket_fx := 0
 var _pips_hidden := true
+var _ring_accum := 0.0
+var _trail_accum := 0.0
+var _shot_glyph_at := -INF
+var _struck_glyph_at := -INF
 
 
 class PopGate:
@@ -792,6 +796,10 @@ func _on_dismounted(velocity: Vector3) -> void:
 
 
 func _on_shot(_weapon: String, from: Vector3, to: Vector3) -> void:
+	if ctx != null and is_instance_valid(ctx.root) and bool(ctx.root.get_meta("horde_active", false)):
+		if _clock - _shot_glyph_at < 0.045:
+			return
+		_shot_glyph_at = _clock
 	var dir := to - from
 	glyph("shot_fired", from + dir.normalized() * 0.4, 0.5, 0.9, 0.06, dir, "", player.class_color())
 	glyph("shot_fired", to, 0.5, 1.1, 0.09, Vector3.ZERO, "flash", player.class_color())
@@ -808,6 +816,10 @@ func _hot(kind: String) -> Color:
 func _on_struck(enemy: Node3D, _kind: String, force: float) -> void:
 	if not is_instance_valid(enemy) or not enemy.is_inside_tree():
 		return
+	if force < 20.0 and ctx != null and is_instance_valid(ctx.root) and bool(ctx.root.get_meta("horde_active", false)):
+		if _clock - _struck_glyph_at < 0.045:
+			return
+		_struck_glyph_at = _clock
 	var grow := 1.0 + MIGHT_GLYPH * might
 	var hit_at := enemy.global_position + Vector3.UP * 0.6
 	glyph("enemy_struck", hit_at, 0.4 * grow, clampf(0.8 + force * 0.03, 0.8, 1.6) * grow, 0.14 + 0.08 * might,
@@ -852,10 +864,13 @@ func _make_sparkle() -> CPUParticles3D:
 
 func _on_scrap(amount: int, at: Vector3, _total: int) -> void:
 	var frame := Engine.get_process_frames()
+	var horde_on := ctx != null and is_instance_valid(ctx.root) and bool(ctx.root.get_meta("horde_active", false))
+	if horde_on and frame - _scrap_sparkle_frame < 3:
+		return
 	if frame != _scrap_sparkle_frame:
 		_scrap_sparkle_frame = frame
 		_scrap_sparkle_in_frame = 0
-	if _scrap_sparkle_in_frame >= 2:
+	if _scrap_sparkle_in_frame >= (1 if horde_on else 2):
 		return
 	_scrap_sparkle_in_frame += 1
 	spawned["scrap_collected"] = spawned.get("scrap_collected", 0) + 1
@@ -907,22 +922,30 @@ func _process(delta: float) -> void:
 			g["node"].visible = false
 		else:
 			_draw_glyph(g)
-	for entry in _rings.values():
-		var node: Node3D = entry["node"]
-		if is_instance_valid(node):
-			node.basis = Basis(Vector3.UP, _clock * entry["speed"]) * Basis(Vector3.RIGHT, entry["tilt"])
-			var mat := (node as MeshInstance3D).material_override as StandardMaterial3D
-			if mat != null:
-				mat.albedo_color.a = ring_alpha(_clock - float(entry["born"]))
+	_ring_accum += delta
+	if _ring_accum >= 0.032:
+		_ring_accum = 0.0
+		for entry in _rings.values():
+			var node: Node3D = entry["node"]
+			if is_instance_valid(node):
+				node.basis = Basis(Vector3.UP, _clock * entry["speed"]) * Basis(Vector3.RIGHT, entry["tilt"])
+				var mat := (node as MeshInstance3D).material_override as StandardMaterial3D
+				if mat != null:
+					mat.albedo_color.a = ring_alpha(_clock - float(entry["born"]))
 	_draw_pips(delta)
 	_govern(delta)
 	_emit_pops()
 	var tier: int = player.speed_tier()
 	if _launch_boost > 0.0:
 		tier = SpeedTier.BLAZING
-	if trails:
+	_trail_accum += delta
+	var horde_on := ctx != null and is_instance_valid(ctx.root) and bool(ctx.root.get_meta("horde_active", false))
+	var trail_interval := 0.032 if horde_on else 0.016
+	if trails and _trail_accum >= trail_interval:
+		var step_dt := _trail_accum
+		_trail_accum = 0.0
 		_draw_trail(tier)
-		_draw_lines(tier, delta)
+		_draw_lines(tier, step_dt)
 	_roll_dust()
 
 
@@ -986,10 +1009,13 @@ func _draw_trail(tier: int) -> void:
 	# Two separated concentric arcs (upper warm gold-amber, lower turquoise/cream) with clean gap & balanced solid ink borders.
 	var off_cyan := -0.42
 	var off_gold := 0.56
+	var horde_on := ctx != null and is_instance_valid(ctx.root) and bool(ctx.root.get_meta("horde_active", false))
 	_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, width + ink_border, Palette.CHARCOAL, 0.98, -0.014, off_cyan, true, true)
-	_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, sub_w + ink_border * 0.92, Palette.CHARCOAL, 0.98, -0.014, off_gold, true, true)
+	if not horde_on:
+		_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, sub_w + ink_border * 0.92, Palette.CHARCOAL, 0.98, -0.014, off_gold, true, true)
 	_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, width, cyan_col, FlashGuard.alpha(0.96), 0.012, off_cyan, true, false)
-	_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, width * 0.34, Palette.LEDGER_CREAM, FlashGuard.alpha(0.94), 0.022, off_cyan, true, false)
+	if not horde_on:
+		_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, width * 0.34, Palette.LEDGER_CREAM, FlashGuard.alpha(0.94), 0.022, off_cyan, true, false)
 	_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, sub_w, warm_col, FlashGuard.alpha(0.96), 0.012, off_gold, true, false)
 
 
@@ -1341,11 +1367,10 @@ func kill_look(at: Vector3, scale: float, pilot := Color.TRANSPARENT) -> void:
 		Density.live().apply(Density.class_of_kind("enemy_killed"), 1.0, 1.0, 1.0), punch)
 	var fx := FxLibrary.effects("enemy_killed")
 	var threat := in_threat_window()
-	if threat:
-		_sync_vfx_bucket()
-	if not threat or _bucket_fx < HORDE_FX_THREAT_CAP:
-		if threat:
-			_bucket_fx += 1
+	_sync_vfx_bucket()
+	var fx_cap := HORDE_FX_THREAT_CAP if threat else HORDE_FX_CAP
+	if _bucket_fx < fx_cap:
+		_bucket_fx += 1
 		for id in fx:
 			_fire_fx(id, "enemy_killed", int(ceil(float(fx[id]) * scale)), at + Vector3.UP * 0.6, tint)
 	burst("debris", at + Vector3.UP * 0.5, Palette.CHARCOAL, int(ceil(float(row["debris"]) * scale)))

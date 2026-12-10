@@ -97,6 +97,7 @@ func setup() -> void:
 	_core = MeshInstance3D.new()
 	_core.name = "FresnelCore"
 	_core.mesh = _bulb_mesh(lantern)
+	_core.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_core.material_override = _core_material
 	_core.position = _lens_centre if lantern else Vector3.UP * (MAST_HEIGHT + 1.5)
 	add_child(_core)
@@ -105,6 +106,7 @@ func setup() -> void:
 		var cage := MeshInstance3D.new()
 		cage.name = "FresnelCage"
 		cage.mesh = _fresnel_cage_mesh()
+		cage.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		cage.material_override = _cage_material()
 		cage.position = _core.position
 		add_child(cage)
@@ -112,6 +114,7 @@ func setup() -> void:
 	_collar = MeshInstance3D.new()
 	_collar.name = "ReadinessCollar"
 	_collar.mesh = _collar_mesh()
+	_collar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_collar.material_override = _core_material
 	_collar.position = Vector3.UP * (0.35 if lantern else MAST_HEIGHT - 0.35)
 	_collar.scale = Vector3.ONE * (1.2 if lantern else 1.55)
@@ -123,6 +126,7 @@ func setup() -> void:
 	_ring = MeshInstance3D.new()
 	_ring.name = "ReadinessRing"
 	_ring.mesh = _torus_mesh()
+	_ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_ring.material_override = _ring_material
 	add_child(_ring)
 

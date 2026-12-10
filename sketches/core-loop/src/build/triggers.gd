@@ -172,6 +172,19 @@ class Bus:
 		for root in roots:
 			_pass(root, resolver, rng.randf())
 
+	func run_budgeted(resolver: Callable, rng: RandomNumberGenerator, max_roots: int = 6, carry_cap: int = 18) -> void:
+		if pending.is_empty():
+			return
+		var roots := pending
+		pending = []
+		var count := mini(roots.size(), max_roots)
+		for i in count:
+			_pass(roots[i], resolver, rng.randf())
+		if roots.size() > count and carry_cap > 0:
+			var remain := mini(roots.size() - count, carry_cap)
+			for i in remain:
+				pending.append(roots[count + i])
+
 	func _pass(root: Commitment, resolver: Callable, draw: float) -> void:
 		in_pass = true
 		passes += 1

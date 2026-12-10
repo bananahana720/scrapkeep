@@ -6,7 +6,7 @@ const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
 const MAX_POOLED_ENEMIES_PER_KIND := 96
 const MAX_POOLED_STATUS_RIGS := 64
-const MAX_SCATTER_SHARDS := 256
+const MAX_SCATTER_SHARDS := 80
 const MAX_FAR_PROXIES_PER_KIND := 128
 
 const SCATTER_GRAVITY := 18.0
@@ -21,6 +21,18 @@ const SCATTER_SPIN_STILL := 0.01
 const POOLABLE_KINDS := {
 	"chaser": true,
 	"swarm_remnant": true,
+	"lobber": true,
+	"mag_trapper": true,
+	"bola_thrower": true,
+	"hooker": true,
+	"plated_brute": true,
+	"netcaster": true,
+	"deflector": true,
+	"winch_drone": true,
+	"gyro_jammer": true,
+	"swatter": true,
+	"ramp_flipper": true,
+	"catch_trap": true,
 }
 
 var _root: Node3D
@@ -147,14 +159,24 @@ func spawn_death_scatter(at: Vector3, direction: Vector3, count: int, seconds: f
 		})
 
 
+var _scatter_accum := 0.0
+
+
 func step_scatter(delta: float) -> void:
 	if _scatter_mm == null:
 		return
 	if _scatter_shards.is_empty():
+		_scatter_accum = 0.0
 		_scatter_mm.visible_instance_count = 0
 		if _scatter_mmi != null:
 			_scatter_mmi.visible = false
 		return
+	if _scatter_shards.size() > 12:
+		_scatter_accum += delta
+		if (Engine.get_physics_frames() % 3) != 0:
+			return
+		delta = _scatter_accum
+		_scatter_accum = 0.0
 	var write := 0
 	for i in _scatter_shards.size():
 		var shard: Dictionary = _scatter_shards[i]

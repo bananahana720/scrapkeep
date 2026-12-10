@@ -185,9 +185,18 @@ static func _flat(color: Color, alpha: float) -> StandardMaterial3D:
 
 
 func _build_collar() -> void:
-	_mesh(_collar_mesh(), body_material, Vector3.UP * (_ground + COLLAR_HEIGHT * 0.5), self, "WardenCollar")
-	_mesh(_deck_mesh(), body_material, Vector3.UP * (_ground + (COLLAR_HEIGHT + DECK_HEIGHT) * 0.5), self, "WardenDeck")
-	_mesh(_band_mesh(), _vent_material, Vector3.UP * (_ground + JAW_BOTTOM + 0.3), self, "WardenVentRing")
+	var collar := _mesh(_collar_mesh(), body_material, Vector3.UP * (_ground + COLLAR_HEIGHT * 0.5), self, "WardenCollar")
+	collar.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	collar.set_meta("no_shadow", true)
+	collar.set_meta("no_ink", true)
+	var deck := _mesh(_deck_mesh(), body_material, Vector3.UP * (_ground + (COLLAR_HEIGHT + DECK_HEIGHT) * 0.5), self, "WardenDeck")
+	deck.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	deck.set_meta("no_shadow", true)
+	deck.set_meta("no_ink", true)
+	var vent := _mesh(_band_mesh(), _vent_material, Vector3.UP * (_ground + JAW_BOTTOM + 0.3), self, "WardenVentRing")
+	vent.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	vent.set_meta("no_shadow", true)
+	vent.set_meta("no_ink", true)
 
 
 func _build_jaws() -> void:
@@ -207,7 +216,10 @@ func _build_jaws() -> void:
 		_jaw_plates.append(jaw)
 		_jaw_bottom = jaw.position - jaw.basis * Vector3(0.0, JAW_SIZE.y * 0.5, 0.0)
 		_build_seams(jaw)
-		_mesh(lip_mesh, body_material, Vector3(JAW_RADIUS - 0.2, _ground + JAW_BOTTOM + JAW_SIZE.y + 0.1, 0.0), pivot, "JawLip%d" % i)
+		var lip := _mesh(lip_mesh, body_material, Vector3(JAW_RADIUS - 0.2, _ground + JAW_BOTTOM + JAW_SIZE.y + 0.1, 0.0), pivot, "JawLip%d" % i)
+		lip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		lip.set_meta("no_shadow", true)
+		lip.set_meta("no_ink", true)
 
 
 func _build_seams(jaw: Node3D) -> void:
@@ -224,6 +236,9 @@ func _build_seams(jaw: Node3D) -> void:
 			var seam := _mesh(stroke_mesh, _seam_material, Vector3(stroke[0], stroke[1], JAW_SIZE.z * 0.5 + 0.03), jaw)
 			seam.rotation.z = stroke[2]
 			seam.visible = false
+			seam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			seam.set_meta("no_shadow", true)
+			seam.set_meta("no_ink", true)
 			_seams[level].append(seam)
 
 
@@ -237,8 +252,14 @@ func _build_core() -> void:
 	_core_root.position = Vector3.UP * (_ground + CORE_HEIGHT)
 	add_child(_core_root)
 	_core_material = _glow(_rest_core_color(), 1.2)
-	_mesh(_core_emitter_mesh(), _core_material, Vector3.ZERO, _core_root, "CoreEmitter")
-	_mesh(_core_cage_mesh(), body_material, Vector3.ZERO, _core_root, "CoreManifold")
+	var emitter := _mesh(_core_emitter_mesh(), _core_material, Vector3.ZERO, _core_root, "CoreEmitter")
+	emitter.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	emitter.set_meta("no_shadow", true)
+	emitter.set_meta("no_ink", true)
+	var manifold := _mesh(_core_cage_mesh(), body_material, Vector3.ZERO, _core_root, "CoreManifold")
+	manifold.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	manifold.set_meta("no_shadow", true)
+	manifold.set_meta("no_ink", true)
 	_core_shutters.clear()
 	var leaf_mesh := _shutter_fin_mesh()
 	for i in 4:
@@ -250,6 +271,9 @@ func _build_core() -> void:
 		_core_root.add_child(hinge)
 		var blade := _mesh(leaf_mesh, plate_material, Vector3(0.14, 0.0, 0.0), hinge, "ShutterLeaf%d" % i)
 		blade.rotation.z = deg_to_rad(PHASE_SHUTTER_DEG[0])
+		blade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		blade.set_meta("no_shadow", true)
+		blade.set_meta("no_ink", true)
 		_core_shutters.append(blade)
 
 
@@ -266,15 +290,24 @@ func _build_badge() -> void:
 		var angle := PI * 0.5 - TAU * (i + 0.5) / BADGE_SEGMENTS
 		var segment := _mesh(seg_mesh, _dim_material, Vector3(cos(angle), sin(angle), 0.0) * BADGE_RADIUS, _badge)
 		segment.rotation.z = angle
+		segment.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		segment.set_meta("no_shadow", true)
+		segment.set_meta("no_ink", true)
 		_segments.append(segment)
 	var ring := _mesh(_badge_outline_mesh(), _badge_material(tint, 0.85), Vector3.ZERO, _badge)
 	ring.rotation.x = PI * 0.5
+	ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	ring.set_meta("no_shadow", true)
+	ring.set_meta("no_ink", true)
 	_outline = ring
 	_marker_material = _badge_material(tint, 0.95)
 	var quad := QuadMesh.new()
 	quad.size = Vector2.ONE * MARKER_SIZE
 	var marker := _mesh(quad, _marker_material, Vector3.ZERO, _badge)
 	marker.rotation.z = PI * 0.25
+	marker.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	marker.set_meta("no_shadow", true)
+	marker.set_meta("no_ink", true)
 	if posture_fight():
 		for segment in _segments:
 			(segment as MeshInstance3D).visible = false

@@ -37,7 +37,9 @@ const TAG_COLORS := {
 	"speed": Palette.AMBER, "mass": Palette.RUST,
 }
 
-var _chunks: Array[MeshInstance3D] = []
+var _chunks: Array[Dictionary] = []
+var _chunk_mms: Array[MultiMeshInstance3D] = []
+var _chunks_dirty := false
 var _pieces: Array[Node3D] = []
 var _shown_parts: Array = []
 var _shown_synergies: Array = []
@@ -51,11 +53,13 @@ var _shown_scale_lattice := false
 var lattice := false
 static var _layout := {}
 static var _part_meshes := {}
+static var _piece_materials := {}
 
 
 static func reset_for_tests() -> void:
 	_layout.clear()
 	_part_meshes.clear()
+	_piece_materials.clear()
 
 
 func setup() -> void:
@@ -80,12 +84,14 @@ static func _build_chunk_material() -> StandardMaterial3D:
 
 static func warm_views() -> Array[Node3D]:
 	var out: Array[Node3D] = []
-	var chunk := MeshInstance3D.new()
-	chunk.mesh = CraftedGear.chunk_mesh(0)
-	chunk.material_override = _build_chunk_material()
-	chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	InkOutline.apply(chunk, "pilot")
-	out.append(chunk)
+	var mat := _build_chunk_material()
+	for idx in CraftedGear.CHUNK_VARIANTS.size():
+		var chunk := MeshInstance3D.new()
+		chunk.mesh = CraftedGear.chunk_mesh(idx)
+		chunk.material_override = mat
+		chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		InkOutline.apply(chunk, "pilot")
+		out.append(chunk)
 	return out
 
 
@@ -103,8 +109,10 @@ func set_lattice(on: bool) -> void:
 	scale = Vector3.ONE * shell_scale(_shell_class, lattice)
 	for i in _chunks.size():
 		var pt := chunk_point(i)
-		_chunks[i].position = pt
-		_chunks[i].basis = _facing(pt.normalized()) * Basis(Vector3.UP, float(i) * 1.3)
+		_chunks[i]["pos"] = pt
+		_chunks[i]["basis"] = _facing(pt.normalized()) * Basis(Vector3.UP, float(i) * 1.3)
+	_chunks_dirty = true
+	_sync_chunk_mms()
 
 
 func chunk_point(index: int) -> Vector3:
@@ -198,13 +206,20 @@ func show_build(mass: float, parts: Array, synergies: Array, heft_class := 1) ->
 		_shown_scale_lattice = lattice
 		scale = Vector3.ONE * shell_scale(heft_class, lattice)
 	var want := chunks_for(mass)
+	var trimmed := false
 	while _chunks.size() > want:
-		_chunks.pop_back().queue_free()
+		_chunks.pop_back()
+		trimmed = true
 	var parts_changed: bool = parts.size() != _shown_parts.size() or parts != _shown_parts
 	if _chunks.size() < want or parts_changed:
 		set_process(true)
+	var added := false
 	while _chunks.size() < want:
 		_add_chunk(_chunks.size())
+		added = true
+	if trimmed or added:
+		_chunks_dirty = true
+		_sync_chunk_mms()
 	if parts_changed:
 		_rebuild_pieces(parts)
 	if synergies.size() != _shown_synergies.size() or synergies != _shown_synergies or _halos.size() < Synergies.ROWS.size():
@@ -221,11 +236,21 @@ func show_build(mass: float, parts: Array, synergies: Array, heft_class := 1) ->
 
 
 func fling(count: int, at: Vector3, fx_parent: Node3D) -> void:
-	for i in mini(count, _chunks.size()):
-		var chunk: MeshInstance3D = _chunks.pop_back()
-		var from := chunk.global_position
-		chunk.reparent(fx_parent)
+	var popped := mini(count, _chunks.size())
+	for i in popped:
+		var entry: Dictionary = _chunks.pop_back()
+		var chunk := MeshInstance3D.new()
+		chunk.mesh = CraftedGear.chunk_mesh(int(entry["idx"]))
+		chunk.material_override = _chunk_material
+		chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var from := global_transform * (entry["pos"] as Vector3)
+		fx_parent.add_child(chunk)
+		chunk.global_position = from
+		chunk.basis = global_transform.basis * (entry["basis"] as Basis)
 		_flung.append({"node": chunk, "from": from, "to": at, "t": 0.0})
+	if popped > 0:
+		_chunks_dirty = true
+		_sync_chunk_mms()
 	if not _flung.is_empty():
 		set_process(true)
 
@@ -241,18 +266,54 @@ static func _slot(index: int, count: int, phase := 0.0) -> Vector3:
 	return Vector3(cos(angle) * r, y, sin(angle) * r)
 
 
+func _ensure_chunk_mms() -> void:
+	if not _chunk_mms.is_empty():
+		return
+	var n := CraftedGear.CHUNK_VARIANTS.size()
+	for v in n:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = CraftedGear.chunk_mesh(v)
+		mm.instance_count = MAX_CHUNKS
+		mm.visible_instance_count = 0
+		var mmi := MultiMeshInstance3D.new()
+		mmi.name = "AccretionChunks_%d" % v
+		mmi.multimesh = mm
+		mmi.material_override = _chunk_material
+		mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(mmi)
+		_chunk_mms.append(mmi)
+
+
+func _sync_chunk_mms() -> void:
+	if not _chunks_dirty:
+		return
+	_chunks_dirty = false
+	_ensure_chunk_mms()
+	var n := _chunk_mms.size()
+	var counts: Array[int] = []
+	counts.resize(n)
+	counts.fill(0)
+	for entry in _chunks:
+		var v := posmod(int(entry["idx"]), n)
+		var slot := counts[v]
+		var b := (entry["basis"] as Basis).scaled(Vector3.ONE * float(entry["scale"]))
+		_chunk_mms[v].multimesh.set_instance_transform(slot, Transform3D(b, entry["pos"] as Vector3))
+		counts[v] = slot + 1
+	for v in n:
+		_chunk_mms[v].multimesh.visible_instance_count = counts[v]
+		_chunk_mms[v].visible = counts[v] > 0
+
+
 func _add_chunk(index: int) -> void:
-	var chunk := MeshInstance3D.new()
-	chunk.mesh = CraftedGear.chunk_mesh(index)
-	chunk.material_override = _chunk_material
-	chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var pt := chunk_point(index)
-	chunk.position = pt
-	chunk.basis = _facing(pt.normalized()) * Basis(Vector3.UP, float(index) * 1.3)
-	chunk.scale = Vector3.ONE * POP_SCALE
-	InkOutline.apply(chunk, "pilot")
-	add_child(chunk)
-	_chunks.append(chunk)
+	_chunks.append({
+		"idx": index,
+		"pos": pt,
+		"basis": _facing(pt.normalized()) * Basis(Vector3.UP, float(index) * 1.3),
+		"scale": POP_SCALE,
+	})
+	_chunks_dirty = true
 
 
 func _rebuild_pieces(parts: Array) -> void:
@@ -315,6 +376,20 @@ static func _facing(dir: Vector3) -> Basis:
 	return Basis(side, up, side.cross(up))
 
 
+static func _cached_piece_material(key: String, color: Color, glow: float, roughness: float, metallic: float) -> StandardMaterial3D:
+	if _piece_materials.has(key):
+		return _piece_materials[key]
+	var mat := Palette.solid(color, glow)
+	mat.metallic = metallic
+	mat.roughness = roughness
+	mat.albedo_texture = Palette.painted_texture(128)
+	mat.uv1_triplanar = true
+	mat.uv1_scale = Vector3.ONE * 3.0
+	mat.vertex_color_use_as_albedo = true
+	_piece_materials[key] = mat
+	return mat
+
+
 func _piece(part_id: String) -> Node3D:
 	var d: Resource = Parts.def(part_id)
 	var family: String = d.family if d != null else "stat"
@@ -322,13 +397,7 @@ func _piece(part_id: String) -> Node3D:
 	if rarity == "":
 		rarity = "common"
 	var color: Color = RARITY_COLORS.get(rarity, Palette.COPPER)
-	var mat := Palette.solid(color, 1.4 if rarity != "common" else 0.4)
-	mat.metallic = 0.36
-	mat.roughness = 0.60
-	mat.albedo_texture = Palette.painted_texture(128)
-	mat.uv1_triplanar = true
-	mat.uv1_scale = Vector3.ONE * 3.0
-	mat.vertex_color_use_as_albedo = true
+	var mat := _cached_piece_material("std:" + rarity, color, 1.4 if rarity != "common" else 0.4, 0.60, 0.36)
 	var root := Node3D.new()
 	root.name = "Part_" + part_id
 	var own := _own_shape(part_id, mat)
@@ -343,16 +412,9 @@ func _piece(part_id: String) -> Node3D:
 	crafted.mesh = CraftedGear.part_mesh(part_id, family)
 	var piece_mat := mat
 	if part_id not in ["cross_split", "spiral_wave", "chain_arc"] and family in ["class", "milestone"]:
-		piece_mat = Palette.solid(color, 3.0)
-		piece_mat.metallic = 0.38
-		piece_mat.roughness = 0.54
-		piece_mat.albedo_texture = Palette.painted_texture(128)
-		piece_mat.uv1_triplanar = true
-		piece_mat.uv1_scale = Vector3.ONE * 3.0
-		piece_mat.vertex_color_use_as_albedo = true
+		piece_mat = _cached_piece_material("glow:" + rarity, color, 3.0, 0.54, 0.38)
 	crafted.material_override = piece_mat
 	root.add_child(crafted)
-	InkOutline.apply(crafted, "pilot")
 	var foot := TierMark.foot(rarity, mat)
 	if foot != null:
 		root.add_child(foot)
@@ -433,10 +495,17 @@ func _process(delta: float) -> void:
 		i -= 1
 	var settle := minf(1.0, POP_RATE * delta)
 	var settling := false
-	for chunk in _chunks:
-		if chunk.scale.x > 1.001:
-			chunk.scale = chunk.scale.lerp(Vector3.ONE, settle)
-			settling = settling or chunk.scale.x > 1.001
+	var chunk_moved := false
+	for entry in _chunks:
+		var s := float(entry["scale"])
+		if s > 1.001:
+			var ns := lerpf(s, 1.0, settle)
+			entry["scale"] = ns
+			chunk_moved = true
+			settling = settling or ns > 1.001
+	if chunk_moved:
+		_chunks_dirty = true
+		_sync_chunk_mms()
 	for piece in _pieces:
 		if piece.scale.x > 1.001:
 			piece.scale = piece.scale.lerp(Vector3.ONE, settle)

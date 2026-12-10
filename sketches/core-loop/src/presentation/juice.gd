@@ -534,7 +534,13 @@ func _on_dismounted(velocity: Vector3) -> void:
 
 func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var result := {"dealt": force, "punch": force, "full": true, "part": "", "plating": 0.0}
-	if resolve_of.is_valid() and is_instance_valid(enemy):
+	var used_pending := false
+	if ctx != null and ctx.spawner != null and is_instance_valid(enemy) and ctx.spawner.has_method("pending_strike_result"):
+		var pend_res: Dictionary = ctx.spawner.pending_strike_result(enemy.get_instance_id())
+		if not pend_res.is_empty():
+			result = pend_res
+			used_pending = true
+	if not used_pending and kind != "synergy" and resolve_of.is_valid() and is_instance_valid(enemy):
 		result = resolve_of.call(enemy, kind, force)
 	if not bool(result.get("full", true)):
 		return

@@ -318,9 +318,13 @@ func _init() -> void:
 
 func _log_cue(entry: Array) -> void:
 	cue_log_total += 1
-	if cue_log_cap > 0:
-		while cue_log.size() >= cue_log_cap:
-			cue_log.pop_front()
+	if cue_log_cap > 0 and cue_log.size() >= cue_log_cap:
+		if cue_log_cap >= 512:
+			if cue_log.size() >= cue_log_cap + 256:
+				cue_log = cue_log.slice(cue_log.size() - cue_log_cap + 1)
+		else:
+			while cue_log.size() >= cue_log_cap:
+				cue_log.pop_front()
 	cue_log.push_back(entry)
 
 
@@ -798,11 +802,24 @@ func _live_sfx_voices() -> int:
 	if frame != _live_frame:
 		_live_frame = frame
 		_live_sfx = 0
-		if _sfx != null:
+		if _sfx != null and not _voices.is_empty():
+			var dead_sounds: Array[String] = []
 			for sound in _voices:
-				for id in _voices[sound]:
+				var ids: Array = _voices[sound]
+				var w := 0
+				for i in ids.size():
+					var id: int = ids[i]
 					if _sfx.is_stream_playing(id):
-						_live_sfx += 1
+						ids[w] = id
+						w += 1
+				if w == 0:
+					dead_sounds.append(sound)
+				else:
+					if w < ids.size():
+						ids.resize(w)
+					_live_sfx += w
+			for sound in dead_sounds:
+				_voices.erase(sound)
 	return _live_sfx
 
 
@@ -862,12 +879,17 @@ func note_menu_nav() -> void:
 
 func _step_menu_sounds() -> void:
 	var nav := false
-	for action in MenuSounds.NAV:
-		nav = nav or Input.is_action_pressed(action)
-	for code in MenuSounds.WASD:
-		nav = nav or Input.is_physical_key_pressed(code)
+	var accept := false
+	var cancel := false
+	if Input.is_anything_pressed():
+		for action in MenuSounds.NAV:
+			nav = nav or Input.is_action_pressed(action)
+		for code in MenuSounds.WASD:
+			nav = nav or Input.is_physical_key_pressed(code)
+		accept = Input.is_action_pressed("ui_accept")
+		cancel = Input.is_action_pressed("ui_cancel")
 	var held := get_viewport().gui_get_focus_owner() != null
-	for kind in _menu_sounds.step(nav, Input.is_action_pressed("ui_accept"), Input.is_action_pressed("ui_cancel"), held):
+	for kind in _menu_sounds.step(nav, accept, cancel, held):
 		match kind:
 			"menu_move":
 				play("menu_move", 0.0, 1.0, "UI", "menu_move", 0)
@@ -893,8 +915,8 @@ func _process(delta: float) -> void:
 		else:
 			_start_bake()
 			return
-	var mid_poll := (_poll_step % 2) == 0
-	var slow_poll := (_poll_step % 4) == 0
+	var mid_poll := (_poll_step % 4) == 0
+	var slow_poll := (_poll_step % 8) == 0
 	_poll_step += 1
 	_ear_accum += delta
 	_mix_accum += delta / maxf(Engine.time_scale, 0.05)
@@ -932,7 +954,7 @@ func _process(delta: float) -> void:
 		_tend_set()
 		_tend_ear(_ear_accum)
 		_ear_accum = 0.0
-	_tend_babble()
+		_tend_babble()
 	if _launch_armed and _landing_theme >= 0 and SimClock.msec() - _entered_ms > LANDING_FALLBACK_MS:
 		_land_drop()
 	_pump()
@@ -958,7 +980,7 @@ func _pump(virtual_frames := -1) -> void:
 	if not live_output:
 		var now := _transport_usec()
 		var owed := virtual_frames if virtual_frames >= 0 else int((now - _virtual_usec) * Harmony.RATE / 1000000.0)
-		if owed > 0:
+		if owed > 0 and (virtual_frames >= 0 or SimClock.ticks or owed >= 192):
 			var limit := 192 if virtual_frames < 0 and not SimClock.ticks else 8192
 			var requested := mini(owed, limit)
 			var frames := _park_render_limit(requested)
@@ -991,12 +1013,18 @@ func _pump(virtual_frames := -1) -> void:
 		_ace_pumped_usec = now
 		var target := _ring_capacity if _launch_armed else queue_target
 		frames = mini(ace.frames_to_pump(_music_pb, _ring_capacity, target), _stinger_pb.get_frames_available())
-	var wanted := mini(frames, 8192 if ace_live else 1024)
+	var buffered := _ring_capacity - _music_pb.get_frames_available()
+	var target := _ring_capacity if _launch_armed else queue_target
+	var want_frames := frames if ace_live else maxi(0, target - buffered)
+	var max_chunk := 8192 if ace_live else (512 if buffered * 2 >= queue_target else 768)
+	var wanted := mini(mini(frames, want_frames), max_chunk)
 	frames = _park_render_limit(wanted)
-	if frames > 0:
+	if frames > 0 and (ace_live or frames >= 512 or buffered * 4 < queue_target * 3):
 		_render_music(frames, ace_live)
 		_music_pb.push_buffer(out_music)
 		_stinger_pb.push_buffer(engine.out_stinger)
+	else:
+		frames = 0
 	_park_held = frames < wanted and (_ring_capacity - _music_pb.get_frames_available()) * 2 < queue_target
 	if settle:
 		_skips_seen = _music_pb.get_skips()
@@ -1784,6 +1812,8 @@ func _make_room(kind: String, sound: String) -> void:
 
 func _on_enemy_attack_phase(facts: Dictionary) -> void:
 	if sound_ready and String(facts.get("phase", "")) == "windup":
+		if not _admit_horde_event("enemy_windup", 1):
+			return
 		_make_room("enemy_windup", "threat_window")
 
 
@@ -2117,9 +2147,9 @@ func stop(sound: String) -> void:
 
 
 func _on_node_added(node: Node) -> void:
-	if not (node is Node3D) or node is MeshInstance3D or node is CPUParticles3D or node is CollisionShape3D:
+	if not (node is Node3D) or node is MeshInstance3D or node is MultiMeshInstance3D or node is CPUParticles3D or node is GPUParticles3D or node is CollisionShape3D:
 		return
-	if node.has_signal("attack_phase") and not node.is_connected("attack_phase", _on_enemy_attack_phase):
+	if (node is CharacterBody3D or node.is_in_group("enemy")) and node.has_signal("attack_phase") and not node.is_connected("attack_phase", _on_enemy_attack_phase):
 		node.attack_phase.connect(_on_enemy_attack_phase)
 	if node.has_method("threat_kind"):
 		_warn_threat.call_deferred(node)
@@ -3589,7 +3619,7 @@ func _on_kill(_kind: String, _at: Vector3, _value: int) -> void:
 	if not _admit_horde_event("enemy_killed", 1):
 		return
 	play("enemy_killed")
-	if rung >= STREAK_LAND_RUNG:
+	if rung >= STREAK_LAND_RUNG and _admit_horde_event("kill_warm", 1):
 		_warm_landing(rung)
 	if rung >= 2 and _live_sfx_voices() < 8:
 		var tiers: Array = SfxBank.TIER_CUES["kill_chain_tier"]
@@ -4885,6 +4915,8 @@ func _cannon_play(row: Dictionary) -> void:
 
 
 func _step_cannon_cues() -> void:
+	if _cannon_queue.is_empty():
+		return
 	var waiting: Array = []
 	for row in _cannon_queue:
 		if clock + 0.000001 >= float(row["due"]):
@@ -5293,6 +5325,10 @@ func _in_play_for_rail() -> bool:
 
 
 func _play_rail(kind: String) -> void:
+	if sound_ready:
+		var gap := int(MixRows.MIN_GAP_MS.get(kind, 0))
+		if gap > 0 and Time.get_ticks_msec() - int(_last_start.get(kind, -100000)) < gap:
+			return
 	play(kind, 0.0, 1.0, "UI")
 
 

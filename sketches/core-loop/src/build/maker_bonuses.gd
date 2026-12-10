@@ -47,6 +47,7 @@ var _tremor_ready := 0.0
 var _splinters: Array = []
 var _splinter_budget := SPLINTER_PER_SECOND
 var _tooth_serial := 0
+var _refresh_countdown := 0
 
 
 func _init(owner_build) -> void:
@@ -105,10 +106,16 @@ func note_fire(bonus_id: String, target: Node3D, at: Vector3) -> void:
 
 func step(delta: float) -> void:
 	_clock += delta
-	refresh()
+	if _refresh_countdown <= 0:
+		_refresh_countdown = 12
+		refresh()
+	else:
+		_refresh_countdown -= 1
 	_splinter_budget = minf(SPLINTER_PER_SECOND, _splinter_budget + SPLINTER_PER_SECOND * delta)
-	_step_splinters()
-	_step_teeth(delta)
+	if not _splinters.is_empty():
+		_step_splinters()
+	if not _teeth.is_empty() or has("bench_teeth"):
+		_step_teeth(delta)
 
 
 func _racked_maker() -> String:
@@ -230,7 +237,11 @@ func _step_teeth(delta: float) -> void:
 	else:
 		_rolled = 0.0
 	_last_ball = ball
-	for tooth in _teeth:
+	var tooth_phase := int(Engine.get_physics_frames() % 3)
+	for ti in _teeth.size():
+		if (ti % 3) != tooth_phase:
+			continue
+		var tooth = _teeth[ti]
 		for enemy in build.enemies_near(tooth["at"], TOOTH_REACH, 4):
 			var key := "%d:%d" % [int(tooth["id"]), enemy.get_instance_id()]
 			if float(_bitten.get(key, -INF)) + TOOTH_REBITE > _clock:

@@ -370,7 +370,7 @@ static func _pulsed(core: Color, deeper: Color, d: Dictionary) -> Color:
 	return core.lerp(deeper, LIVE_PULSE_MIX * swing * swing)
 
 
-static func marks(d: Dictionary, motion: bool) -> Array:
+static func marks(d: Dictionary, motion: bool, include_fill := true) -> Array:
 	var out: Array = []
 	if stance(d["tone"]) == "neutral":
 		if not motion:
@@ -382,7 +382,7 @@ static func marks(d: Dictionary, motion: bool) -> Array:
 		_fence(out, d)
 	match int(d["type"]):
 		Type.INSTANT:
-			_instant(d, motion, out)
+			_instant(d, motion, out, include_fill)
 		Type.WAVE:
 			_wave(d, motion, out)
 		Type.PROJECTILE:
@@ -390,6 +390,10 @@ static func marks(d: Dictionary, motion: bool) -> Array:
 		Type.LANE:
 			_lane(d, motion, out)
 	return out
+
+
+static func static_marks(d: Dictionary) -> Array:
+	return marks(d, false, false)
 
 
 static func all_marks(d: Dictionary) -> Array:
@@ -580,19 +584,21 @@ static func _flight_arc(d: Dictionary, grow: float, from := 0.0) -> Dictionary:
 	return {"tris": tris, "points": points, "shares": shares}
 
 
-static func _instant(d: Dictionary, motion: bool, out: Array) -> void:
+static func _instant(d: Dictionary, motion: bool, out: Array, include_fill := true) -> void:
 	var tone: Color = d["tone"]
 	if motion:
 		out.append(_grown_fill(d, "fill", _area_tone(d, FILL_ALPHA)))
 		return
 	var area_a := hostile_area_alpha() if stance(tone) == "hostile" else AREA_ALPHA
 	var edge_a := hostile_edge_alpha() if stance(tone) == "hostile" else EDGE_ALPHA
-	out.append(_mark("area", _area_layer(d, false), _area_tone(d, area_a), _footprint(d)))
+	var fp := _footprint(d)
+	out.append(_mark("area", _area_layer(d, false), _area_tone(d, area_a), fp))
 	_lined(out, "edge", false, Color(tone, edge_a), func(grow: float): return _edge_tris(d, grow),
 		{"r_in": d.get("r_in", 0.0), "r_out": d.get("r_out", 0.0)})
 	if stance(tone) == "hostile":
 		_emit_hostile_ornament(out, d, Color(tone, edge_a))
-	out.append(_mark("solid", "fill", Color.WHITE, _footprint(d)))
+	if include_fill:
+		out.append(_mark("solid", "fill", Color.WHITE, fp))
 
 
 static func _wave(d: Dictionary, motion: bool, out: Array) -> void:
@@ -1149,15 +1155,38 @@ static func _arc(d: Dictionary, r0: float, r1: float, a0: float, a1: float) -> P
 	if r1 <= r0:
 		return tris
 	var c: Vector3 = d["centre"]
+	var cx := c.x
+	var cz := c.z
 	var open: Array = d.get("open", [])
+	var has_open := open.size() == SEGMENTS
 	var span := a1 - a0
 	var segs := maxi(1, int(ceil(absf(span) / TAU * SEGMENTS - 0.001)))
+	tris.resize(segs * 6)
+	var write := 0
+	var b0 := a0
+	var c0 := cos(b0)
+	var s0 := sin(b0)
 	for i in segs:
-		var b0 := a0 + span * i / segs
 		var b1 := a0 + span * (i + 1) / segs
-		if _is_open(open, (b0 + b1) * 0.5):
-			continue
-		_quad(tris, _at(c, b0, r0), _at(c, b0, r1), _at(c, b1, r1), _at(c, b1, r0))
+		var c1 := cos(b1)
+		var s1 := sin(b1)
+		if not has_open or not open[int(floor(wrapf((b0 + b1) * 0.5, 0.0, TAU) / TAU * SEGMENTS)) % SEGMENTS]:
+			var a := Vector3(cx + c0 * r0, 0.0, cz + s0 * r0)
+			var b := Vector3(cx + c0 * r1, 0.0, cz + s0 * r1)
+			var p := Vector3(cx + c1 * r1, 0.0, cz + s1 * r1)
+			var q := Vector3(cx + c1 * r0, 0.0, cz + s1 * r0)
+			tris[write] = a
+			tris[write + 1] = b
+			tris[write + 2] = p
+			tris[write + 3] = a
+			tris[write + 4] = p
+			tris[write + 5] = q
+			write += 6
+		b0 = b1
+		c0 = c1
+		s0 = s1
+	if write < tris.size():
+		tris.resize(write)
 	return tris
 
 
@@ -1171,11 +1200,30 @@ static func _lane_strip(d: Dictionary, from: float, to: float, left: float, righ
 	var tris := PackedVector3Array()
 	if to <= from:
 		return tris
+	var c: Vector3 = d["centre"]
+	var dir: Vector3 = d["dir"]
+	var side := Vector3.UP.cross(dir).normalized()
+	var left_v := side * left
+	var right_v := side * right
 	var steps := maxi(1, int(ceil((to - from) / LANE_STEP)))
+	tris.resize(steps * 6)
+	var write := 0
 	for i in steps:
 		var t0 := lerpf(from, to, float(i) / steps)
 		var t1 := lerpf(from, to, float(i + 1) / steps)
-		_quad(tris, _lane_at(d, t0, left), _lane_at(d, t0, right), _lane_at(d, t1, right), _lane_at(d, t1, left))
+		var b0 := c + dir * t0
+		var b1 := c + dir * t1
+		var a := Vector3(b0.x + left_v.x, 0.0, b0.z + left_v.z)
+		var b := Vector3(b0.x + right_v.x, 0.0, b0.z + right_v.z)
+		var p := Vector3(b1.x + right_v.x, 0.0, b1.z + right_v.z)
+		var q := Vector3(b1.x + left_v.x, 0.0, b1.z + left_v.z)
+		tris[write] = a
+		tris[write + 1] = b
+		tris[write + 2] = p
+		tris[write + 3] = a
+		tris[write + 4] = p
+		tris[write + 5] = q
+		write += 6
 	return tris
 
 
@@ -1211,7 +1259,14 @@ static func _wall(tris: PackedVector3Array, p: Vector3, q: Vector3, h0: float, h
 
 
 static func _quad(tris: PackedVector3Array, a: Vector3, b: Vector3, c: Vector3, d: Vector3) -> void:
-	tris.append_array(PackedVector3Array([a, b, c, a, c, d]))
+	var n := tris.size()
+	tris.resize(n + 6)
+	tris[n] = a
+	tris[n + 1] = b
+	tris[n + 2] = c
+	tris[n + 3] = a
+	tris[n + 4] = c
+	tris[n + 5] = d
 
 
 class Painter:
@@ -1384,31 +1439,56 @@ class Painter:
 
 	func paint(all: Array, layers: Array) -> void:
 		var heights := _heights_under(all, layers)
+		var ground_checked := false
+		var has_ground := false
 		for layer in layers:
-			var verts := PackedVector3Array()
-			var colors := PackedColorArray()
 			var custom := _is_driven(layer)
+			var total := 0
+			for m in all:
+				if m["layer"] == layer:
+					total += (m["tris"] as PackedVector3Array).size()
+			if total == 0:
+				if layer == "fence" and not _layers.has(layer):
+					continue
+				_set_layer(layer, PackedVector3Array(), PackedColorArray(), PackedFloat32Array(), PackedFloat32Array(), false)
+				continue
+			var verts := PackedVector3Array()
+			verts.resize(total)
+			var colors := PackedColorArray()
+			colors.resize(total)
 			var c0 := PackedFloat32Array()
 			var c1 := PackedFloat32Array()
+			var write := 0
 			for m in all:
 				if m["layer"] != layer:
 					continue
 				var tone: Color = m["tone"]
 				var absolute: bool = m["abs"]
-				for v in m["tris"]:
-					if absolute:
-						verts.append(v)
-					else:
+				var mtris: PackedVector3Array = m["tris"]
+				var mlen := mtris.size()
+				if absolute:
+					for k in mlen:
+						verts[write + k] = mtris[k]
+						colors[write + k] = tone
+				else:
+					if not ground_checked:
+						ground_checked = true
+						has_ground = ground.is_valid()
+					for k in mlen:
+						var v := mtris[k]
 						var key := Vector2(v.x, v.z)
-						if not heights.has(key):
-							heights[key] = ground.call(Vector3(v.x, floor_y, v.z)) if ground.is_valid() else floor_y
-						verts.append(Vector3(v.x, heights[key] + lift + v.y, v.z))
-					colors.append(tone)
+						var h: float
+						if heights.has(key):
+							h = heights[key]
+						else:
+							h = ground.call(Vector3(v.x, floor_y, v.z)) if has_ground else floor_y
+							heights[key] = h
+						verts[write + k] = Vector3(v.x, h + lift + v.y, v.z)
+						colors[write + k] = tone
+				write += mlen
 				if custom:
-					_append_custom(c0, m.get("c0"), m["tris"].size())
-					_append_custom(c1, m.get("c1"), m["tris"].size())
-			if layer == "fence" and verts.is_empty() and not _layers.has(layer):
-				continue
+					_append_custom(c0, m.get("c0"), mlen)
+					_append_custom(c1, m.get("c1"), mlen)
 			_set_layer(layer, verts, colors, c0, c1, custom and layer_governed(all, layer))
 
 	func _heights_under(all: Array, layers: Array) -> Dictionary:
@@ -1472,8 +1552,18 @@ class Painter:
 			into.append_array(value)
 			return
 		var per: Vector4 = value if value is Vector4 else Vector4.ZERO
+		var base := into.size()
+		into.resize(base + count * 4)
+		var px := per.x
+		var py := per.y
+		var pz := per.z
+		var pw := per.w
 		for i in count:
-			into.append_array([per.x, per.y, per.z, per.w])
+			var off := base + i * 4
+			into[off] = px
+			into[off + 1] = py
+			into[off + 2] = pz
+			into[off + 3] = pw
 
 	func vertex_count(layer: String) -> int:
 		if not _layers.has(layer) or _layers[layer].mesh == null:
@@ -1566,11 +1656,39 @@ class Painter:
 			add_child(instance)
 			_layers[layer] = instance
 			return instance
+		var is_tinted := layer in TINTED_LAYERS
+		var need_depth_pull := soft_on() and is_tinted
+		if not is_tinted:
+			var striped := layer.begins_with("stripe") and striped_on()
+			var plain_key := "plain:%d:%s:%s:%s" % [_priority(layer), str(layer == "fence"), str(striped), str(soft_on())]
+			var shared_mat: StandardMaterial3D = _held_looks.get(plain_key)
+			if shared_mat == null:
+				shared_mat = StandardMaterial3D.new()
+				shared_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				shared_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+				shared_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				shared_mat.no_depth_test = true
+				shared_mat.vertex_color_use_as_albedo = true
+				shared_mat.vertex_color_is_srgb = true
+				shared_mat.render_priority = _priority(layer)
+				shared_mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+				shared_mat.distance_fade_min_distance = FENCE_CLEAR if layer == "fence" else LENS_CLEAR
+				shared_mat.distance_fade_max_distance = FENCE_FULL if layer == "fence" else LENS_FULL
+				if striped:
+					shared_mat.albedo_texture = stripe_texture()
+					shared_mat.uv1_triplanar = true
+					shared_mat.uv1_world_triplanar = true
+					shared_mat.uv1_scale = Vector3.ONE / (STRIPE_PITCH * sqrt(2.0))
+				_held_looks[plain_key] = shared_mat
+			instance.material_override = shared_mat
+			add_child(instance)
+			_layers[layer] = instance
+			return instance
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.no_depth_test = not (soft_on() and layer in TINTED_LAYERS)
+		mat.no_depth_test = not need_depth_pull
 		if not mat.no_depth_test:
 			_pulls = true
 			set_process(true)
@@ -1604,6 +1722,7 @@ class Flash:
 	var _fill := false
 	var _crack := false
 	var _dust := Callable()
+	var _dust_accum := 0.0
 	var _life := 0.0
 	var _crack_alpha := Callable()
 
@@ -1613,6 +1732,7 @@ class Flash:
 		_crack = not crack.is_empty()
 		_crack_alpha = crack_alpha
 		_dust = dust
+		_dust_accum = 0.0
 		_life = life
 		var layers: Array = []
 		if _fill:
@@ -1631,6 +1751,7 @@ class Flash:
 		if _age >= _life:
 			queue_free()
 			return
+		_dust_accum += delta
 		_show(_age)
 
 	func _show(age: float) -> void:
@@ -1651,9 +1772,11 @@ class Flash:
 				_dust = Callable()
 				_layer("dust").visible = false
 				return
-			var dust: Dictionary = _dust.call(age)
-			paint([dust], ["dust"])
-			tint("dust", Color(1.0, 1.0, 1.0, dust["alpha"]))
+			if age == 0.0 or _dust_accum >= 0.032:
+				_dust_accum = 0.0
+				var dust: Dictionary = _dust.call(age)
+				paint([dust], ["dust"])
+				tint("dust", Color(1.0, 1.0, 1.0, dust["alpha"]))
 
 
 static func crack_alpha(age: float) -> float:
@@ -1762,7 +1885,10 @@ static func flash(parent: Node, d: Dictionary, floor_y: float, lift: float, grou
 	node.ground = ground
 	node.ground_many = ground_many
 	parent.add_child(node)
-	var fill := marks(d, false).filter(func(m): return m["layer"] == "fill") if instant else []
+	var fill: Array = []
+	if instant:
+		var fill_tris := _lane_strip(d, -float(d["back"]), fill_end(d), -float(d["half_width"]), float(d["half_width"])) if d["form"] == "lane" else _footprint(d)
+		fill = [_mark("solid", "fill", Color.WHITE, fill_tris)]
 	var crack := landed.filter(func(m): return m["layer"] == "crack")
 	var puffs: Array = landed[1]["puffs"] if landed.size() > 1 else []
 	for puff in puffs:

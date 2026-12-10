@@ -443,12 +443,70 @@ func heights(points: PackedVector2Array) -> PackedFloat64Array:
 			if centre.distance_to(nearest) > ParkMap.footprint_half_extents(site).length() + 0.01:
 				continue
 		ids.append(id)
+	var roof_map: Dictionary = _cave_roofs.get(i, {})
+	var roofs := roof_map.values()
+	var has_roofs := not roofs.is_empty()
+	var is_park: bool = _is_park[i]
+	var h_arr: PackedFloat32Array = _heights[i]
+	var holes_arr: PackedByteArray = _holes[i]
+	var under_arr: PackedFloat32Array = _under[i]
+	var has_ids := not ids.is_empty()
+	var gh_half := HALF
+	var gh_cells := CELLS
+	var gh_side := SIDE
+	if h_arr.size() == ParkTerrain.SIDE * ParkTerrain.SIDE:
+		gh_half = ParkTerrain.HALF
+		gh_cells = ParkTerrain.CELLS
+		gh_side = ParkTerrain.SIDE
+	var has_holes := not holes_arr.is_empty()
+	var gh_inv_step := 1.0 / STEP
+	var gh_max := float(gh_cells) - 0.001
+	var p_cells := ParkTerrain.CELLS
+	var p_half := ParkTerrain.HALF
 	for k in points.size():
 		var p := points[k]
-		var ground := _floor(i, p.x, p.y)
+		var px := p.x
+		var pz := p.y
+		var ground: float
+		if has_roofs:
+			var roof_y := -INF
+			for roof in roofs:
+				roof_y = maxf(roof_y, roof.surface.height(p))
+			if roof_y > -INF:
+				ground = maxf(roof_y, retained_park_height(h_arr, holes_arr, px, pz))
+			elif is_park:
+				ground = park_height(h_arr, holes_arr, under_arr, px, pz)
+			else:
+				ground = grid_height(h_arr, px, pz)
+		else:
+			var got_hole := false
+			if is_park and has_holes:
+				var hi := clampi(int(floorf((px + p_half) * gh_inv_step)), 0, p_cells - 1)
+				var hj := clampi(int(floorf((pz + p_half) * gh_inv_step)), 0, p_cells - 1)
+				var hk := hj * p_cells + hi
+				if holes_arr[hk] == 1:
+					ground = under_arr[hk]
+					got_hole = true
+			if not got_hole:
+				var gx := clampf((px + gh_half) * gh_inv_step, 0.0, gh_max)
+				var gz := clampf((pz + gh_half) * gh_inv_step, 0.0, gh_max)
+				var gi := int(gx)
+				var gj := int(gz)
+				var fx := gx - gi
+				var fz := gz - gj
+				var base := gj * gh_side + gi
+				var a := h_arr[base]
+				var b := h_arr[base + 1]
+				var c := h_arr[base + gh_side]
+				var dd := h_arr[base + gh_side + 1]
+				if fx + fz <= 1.0:
+					ground = a + (b - a) * fx + (c - a) * fz
+				else:
+					ground = dd + (c - dd) * (1.0 - fx) + (b - dd) * (1.0 - fz)
 		var h := ground
-		for id in ids:
-			h = maxf(h, m.overlay_height(id, p.x, p.y, ground))
+		if has_ids:
+			for id in ids:
+				h = maxf(h, m.overlay_height(id, px, pz, ground))
 		out[k] = h
 	return out
 

@@ -103,13 +103,24 @@ func clear() -> void:
 	queue_redraw()
 
 
+var _redraw_accum := 0.0
+
+
 func step(delta: float) -> void:
 	if lines.is_empty():
+		_redraw_accum = 0.0
 		return
-	for line in lines:
+	var i := lines.size() - 1
+	while i >= 0:
+		var line: Array = lines[i]
 		line[3] = float(line[3]) + delta
-	lines = lines.filter(func(line): return float(line[3]) < float(line[4]))
-	queue_redraw()
+		if float(line[3]) >= float(line[4]):
+			lines.remove_at(i)
+		i -= 1
+	_redraw_accum += delta
+	if lines.is_empty() or _redraw_accum >= 0.032:
+		_redraw_accum = 0.0
+		queue_redraw()
 
 
 func showing() -> bool:

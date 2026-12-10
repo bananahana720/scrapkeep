@@ -199,6 +199,16 @@ func _on_end() -> void:
 	_window = 0.0
 
 
+func reset_for_pool() -> void:
+	if holds != null and is_instance_valid(holds) and holds.ctx != null and holds.ctx.events.jumped.is_connected(_on_jumped):
+		holds.ctx.events.jumped.disconnect(_on_jumped)
+	if is_instance_valid(_wall):
+		_wall.transform = _wall_rest
+	if is_instance_valid(_body):
+		_body.transform = Transform3D.IDENTITY
+	super.reset_for_pool()
+
+
 func _exit_tree() -> void:
 	if is_instance_valid(_rim) and not _rim.is_inside_tree():
 		_rim.free()

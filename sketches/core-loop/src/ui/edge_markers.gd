@@ -80,6 +80,7 @@ var _shown: Array[Dictionary] = []
 var _slide := {}
 var _incoming := {}
 var _edge_latched := {}
+var _breath_bucket := -1
 
 
 func setup(game_ref) -> void:
@@ -688,10 +689,17 @@ static func _on_edge(view: Rect2, centre: Vector2, dir: Vector2) -> Vector2:
 	return centre + dir * reach
 
 
+var _markers_accum := 0.0
+
+
 func _process(delta: float) -> void:
 	if game == null:
 		return
 	step_incoming(delta)
+	_markers_accum += delta
+	if _markers_accum < 0.032 and not _shown.is_empty():
+		return
+	_markers_accum = 0.0
 	note_pockets(get_viewport_rect().size)
 	var now := markers(get_viewport_rect().size)
 	var breathing := false
@@ -699,7 +707,9 @@ func _process(delta: float) -> void:
 		if marker.has("box"):
 			breathing = true
 			break
-	if breathing or now != _shown:
+	var breath_bucket := int(Time.get_ticks_msec() / 50) if breathing else -1
+	if (breathing and breath_bucket != _breath_bucket) or now != _shown:
+		_breath_bucket = breath_bucket
 		_shown = now
 		queue_redraw()
 
@@ -719,10 +729,10 @@ func _draw() -> void:
 		var chevron := PackedVector2Array([tip, tip - dir * s + side * s * 0.8, tip - dir * s * 0.55,
 			tip - dir * s - side * s * 0.8])
 		var ring := PackedVector2Array([chevron[0], chevron[1], chevron[2], chevron[3], chevron[0]])
-		draw_polyline(ring, UiDraw.OUTLINE, 4.2, true)
+		draw_polyline(ring, UiDraw.OUTLINE, 4.2, false)
 		draw_colored_polygon(chevron, color)
-		draw_line(chevron[0], chevron[1], color.lightened(0.32), 1.5, true)
-		draw_polyline(ring, UiDraw.OUTLINE, 1.8, true)
+		draw_line(chevron[0], chevron[1], color.lightened(0.32), 1.5, false)
+		draw_polyline(ring, UiDraw.OUTLINE, 1.8, false)
 		var icon_at := tip - dir * s * ICON_BACK
 		UiDraw.badge_circle(self, icon_at, s * 0.62, fleet_fill, color)
 		UiDraw.icon(self, Icons.texture(marker["icon"]), Rect2(icon_at - Vector2(s, s) * 0.44, Vector2(s, s) * 0.88),
@@ -753,9 +763,9 @@ func _draw_mark(marker: Dictionary) -> void:
 	var point := -1.0 if under else 1.0
 	var tri := PackedVector2Array([stem + Vector2(-6.0, -point), stem + Vector2(6.0, -point), stem + Vector2(0.0, (TAG_GAP + 2.0) * point)])
 	draw_colored_polygon(tri, rogue_fill)
-	draw_line(tri[0], tri[2], UiDraw.OUTLINE, 3.0, true)
-	draw_line(tri[1], tri[2], UiDraw.OUTLINE, 3.0, true)
-	draw_line(tri[0], tri[2], lifted, 1.4, true)
-	draw_line(tri[1], tri[2], lifted, 1.4, true)
+	draw_line(tri[0], tri[2], UiDraw.OUTLINE, 3.0, false)
+	draw_line(tri[1], tri[2], UiDraw.OUTLINE, 3.0, false)
+	draw_line(tri[0], tri[2], lifted, 1.4, false)
+	draw_line(tri[1], tri[2], lifted, 1.4, false)
 	UiDraw.pill(self, chip, rogue_fill, lifted)
 	UiDraw.text(self, chip.position.x + TAG_PAD.x, chip.get_center().y, tag, TAG_FONT, lifted)

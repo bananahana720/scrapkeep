@@ -481,7 +481,7 @@ func _first_enemy(from: Vector3, to: Vector3, bolt_radius: float, snapshot: Arra
 		if not exclude.is_empty() and int(entry["id"]) in exclude:
 			continue
 		var centre: Vector3 = entry["centre"]
-		if enemy.global_position.distance_squared_to(centre) > 0.0001:
+		if enemy.global_position.distance_squared_to(centre) > 0.04:
 			_refresh_entry(entry)
 			if entry["dead"]:
 				continue

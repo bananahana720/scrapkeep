@@ -1815,6 +1815,10 @@ func _screen() -> Vector2:
 	return get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1600.0, 900.0)
 
 
+var _last_enabled_live := -1
+var _last_refusal_vis := -1
+
+
 func _process(delta: float) -> void:
 	_guard = maxf(0.0, _guard - delta)
 	_step_veil_wait(delta)
@@ -1827,6 +1831,8 @@ func _process(delta: float) -> void:
 			else:
 				_close_ending()
 	_step_latch_cue(delta)
+	if not visible and not (_state in MENU_STATES):
+		return
 	_deal_cards(delta)
 	if _glyph_device != Glyphs.device:
 		_sync_class_select_glyphs()
@@ -1843,10 +1849,17 @@ func _update_enabled() -> void:
 	var live := _state in MENU_STATES and _state != "victory" and _guard <= 0.0
 	if _state == "summary" and game != null and game.summary_shut():
 		live = false
-	for row in [_choices, _actions]:
-		for child in row.get_children():
-			(child as BaseButton).disabled = not live
-	_refusal.visible = _state == "title" and _actions.visible and _refusal.text != ""
+	var live_i := 1 if live else 0
+	if live_i != _last_enabled_live:
+		_last_enabled_live = live_i
+		for row in [_choices, _actions]:
+			for child in row.get_children():
+				(child as BaseButton).disabled = not live
+	var want_ref := _state == "title" and _actions.visible and _refusal.text != ""
+	var ref_i := 1 if want_ref else 0
+	if ref_i != _last_refusal_vis:
+		_last_refusal_vis = ref_i
+		_refusal.visible = want_ref
 
 
 func _sync_class_select_glyphs() -> void:

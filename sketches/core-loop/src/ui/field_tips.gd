@@ -58,11 +58,20 @@ func seen(id: String) -> bool:
 	return profile.seen(SEEN_PREFIX + id)
 
 
+var _phys_accum := 0.0
+
+
 func _physics_process(delta: float) -> void:
 	if game == null or game.flow == null or not game.flow.in_play():
+		_phys_accum = 0.0
 		return
+	_phys_accum += delta
+	if _phys_accum < 0.032:
+		return
+	var step_dt := _phys_accum
+	_phys_accum = 0.0
 	_wire()
-	_run_time += delta
+	_run_time += step_dt
 	var player = game.player
 	_track_wall(player.state)
 	var abilities = player.abilities
@@ -104,7 +113,7 @@ func _physics_process(delta: float) -> void:
 			_dismiss_showing()
 	elif not seen("ultimate"):
 		meet("ultimate")
-	_step_showing(delta)
+	_step_showing(step_dt)
 	if showing == "" and not pending.is_empty() and hud.toast_texts().is_empty() and not game.opening.waits("tip") \
 			and not opening_full():
 		_put_up(pending.pop_front())

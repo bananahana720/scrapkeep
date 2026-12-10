@@ -170,6 +170,7 @@ func _view(silhouette: String) -> MultiMeshInstance3D:
 		return _multimeshes[silhouette]
 	var view := MultiMeshInstance3D.new()
 	view.name = "Panels_" + silhouette
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true

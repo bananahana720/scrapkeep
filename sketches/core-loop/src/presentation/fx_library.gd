@@ -701,7 +701,13 @@ static func _shard(size: Vector3) -> ArrayMesh:
 	return st.commit()
 
 
-static func build(id: String) -> GPUParticles3D:
+const BURST_POOL_CAP := 4
+
+
+static func _process_material(id: String) -> ParticleProcessMaterial:
+	var pm_key := "pm:" + id
+	if _meshes.has(pm_key) and is_instance_valid(_meshes[pm_key]):
+		return _meshes[pm_key] as ParticleProcessMaterial
 	var s := spec(id)
 	var pm := ParticleProcessMaterial.new()
 	pm.direction = Vector3(0.0, 0.0, -1.0) if s.get("forward", false) else (Vector3.DOWN if s.get("down", false) else Vector3.UP)
@@ -765,13 +771,20 @@ static func build(id: String) -> GPUParticles3D:
 	elif kind == "glow" or kind == "bead":
 		pm.angle_min = 0.0
 		pm.angle_max = 360.0
+	_meshes[pm_key] = pm
+	return pm
+
+
+static func build(id: String) -> GPUParticles3D:
+	var s := spec(id)
+	var kind := look(id)
 	var mesh := look_mesh(kind, s["size"], s["blend"])
 	if mesh is PrimitiveMesh:
 		mesh.material = _material(id)
 	else:
 		mesh.surface_set_material(0, _material(id))
 	var p := GPUParticles3D.new()
-	p.process_material = pm
+	p.process_material = _process_material(id)
 	p.draw_pass_1 = mesh
 	p.set_meta("fx_look", kind)
 	p.set_instance_shader_parameter("fx_style", style_of(id))
@@ -808,20 +821,31 @@ static func fire(p: GPUParticles3D, id: String, kind: String, count: int, at: Ve
 static func burst(parent: Node, id: String, at: Vector3, count := -1, tint := Color.TRANSPARENT, toward := Vector3.ZERO, isolate := false) -> GPUParticles3D:
 	if parent == null or not parent.is_inside_tree():
 		return null
-	var p := build(id)
-	p.one_shot = true
-	p.explosiveness = float(spec(id).get("explosive", 1.0))
-	parent.add_child(p)
-	if isolate:
-		p.top_level = true
+	var pools: Dictionary = parent.get_meta("_fx_burst_pools") if parent.has_meta("_fx_burst_pools") else {}
+	var entry: Dictionary = pools.get(id, {})
+	if entry.is_empty():
+		var list: Array = []
+		for _i in BURST_POOL_CAP:
+			var inst := build(id)
+			inst.one_shot = true
+			inst.explosiveness = float(spec(id).get("explosive", 1.0))
+			inst.top_level = isolate
+			parent.add_child(inst)
+			list.append(inst)
+		entry = {"list": list, "next": 0}
+		pools[id] = entry
+		parent.set_meta("_fx_burst_pools", pools)
+	var list: Array = entry["list"]
+	var idx: int = int(entry["next"]) % list.size()
+	var p := list[idx] as GPUParticles3D
+	if not is_instance_valid(p) or not p.is_inside_tree():
+		p = build(id)
+		p.one_shot = true
+		p.explosiveness = float(spec(id).get("explosive", 1.0))
+		parent.add_child(p)
+		list[idx] = p
+	entry["next"] = (idx + 1) % list.size()
+	p.top_level = isolate
 	var n := count if count > 0 else int(spec(id)["max"])
 	fire(p, id, "", n, at, tint, toward)
-	var tree := parent.get_tree()
-	if tree != null:
-		var ref: WeakRef = weakref(p)
-		tree.create_timer(p.lifetime + 0.15).timeout.connect(func() -> void:
-			var node: Object = ref.get_ref()
-			if node != null and (node as GPUParticles3D).speed_scale > 0.0:
-				(node as Node).queue_free()
-		)
 	return p

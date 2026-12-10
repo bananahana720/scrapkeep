@@ -335,7 +335,8 @@ func _build() -> void:
 	_painter.motion_class = {Threat.Type.WAVE: "swept", Threat.Type.LANE: "run"}.get(type, "fill")
 	_painter.area_class = "reach" if type == Threat.Type.PROJECTILE else "area"
 	add_child(_painter)
-	_painter.paint(Threat.marks(d, false), Threat.STATIC_LAYERS)
+	var static_full := not _driven or (Threat.Painter.soft_on() and type == Threat.Type.INSTANT)
+	_painter.paint(Threat.marks(d, false) if static_full else Threat.static_marks(d), Threat.STATIC_LAYERS)
 	_paint_motion()
 	_repaint()
 	_cut_bound()

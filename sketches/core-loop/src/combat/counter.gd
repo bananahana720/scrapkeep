@@ -76,6 +76,7 @@ var _strafe := 1.0
 var _crew: MeshInstance3D
 var _stride := Vector3.ZERO
 var _eye: Node3D
+var _crew_built := false
 
 
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
@@ -85,25 +86,71 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	faction = Roster.faction_of(kind)
 	holds = spec.get("holds")
 	fleet = spec.get("fleet")
-	if holds != null:
+	if holds != null and not holds.released.is_connected(_on_hold_released):
 		holds.released.connect(_on_hold_released)
 	_strafe = float(get_meta("bot_strafe")) if has_meta("bot_strafe") else _spawn_order_sign()
+	phase = Phase.ROAM
+	warned = 0
+	caught = 0
+	last_warn = 0.0
+	broken_by = ""
+	caught_live = 0
+	stun_left = 0.0
+	staggers = 0
+	recover_left = 0.0
+	_t = 0.0
+	_stride = Vector3.ZERO
+	rotation = Vector3.ZERO
 	var stage_threat: float = spec.get("stage_threat", threat)
 	_configure(stage_threat)
 	if spec.has("stage_threat"):
 		_set_health(max_hp / stage_threat * threat)
 	keep_far = minf(keep_far, attack_range * 0.9)
 	_rest = first_rest
-	_build_crew()
-	_build_tool()
-	_eye = CrewLamp.fit(reaction_pivot, kind, world_root)
+	if not _crew_built:
+		_crew_built = true
+		_build_crew()
+		_build_tool()
+		_eye = CrewLamp.fit(reaction_pivot, kind, world_root)
+	else:
+		radius = CREW_RADIUS
+		half_height = CREW_HALF
+		if _crew != null and is_instance_valid(_crew):
+			_crew.visible = true
+		_reset_tool_for_pool()
+		if _eye != null and is_instance_valid(_eye):
+			_eye.visible = true
+			_eye.go_out()
 	if walk_speed > 0.0 and not kind in GAIT_SKIP:
-		_gait = EnemyGait.new()
+		if _gait == null:
+			_gait = EnemyGait.new()
 		_gait.steps = not EnemyClips.ROWS.has(kind) and Roster.CHASSIS.get(kind, {}).get("move_class", "") != "airborne"
-		if _reaction_bus != null:
+		_sync_counter_reaction_bus()
+
+
+func set_lod_tier(next_tier: int) -> void:
+	super.set_lod_tier(next_tier)
+	_sync_counter_reaction_bus()
+
+
+func _sync_counter_reaction_bus() -> void:
+	if not is_instance_valid(_reaction_bus):
+		return
+	var want := not _dead and lod_tier == LodTier.NEAR
+	if want:
+		if not _reaction_bus.enemy_killed.is_connected(_on_crew_down):
 			_reaction_bus.enemy_killed.connect(_on_crew_down)
+		if not _reaction_bus.player_hit.is_connected(_on_ball_hit):
 			_reaction_bus.player_hit.connect(_on_ball_hit)
+		if not _reaction_bus.near_miss.is_connected(_on_missed):
 			_reaction_bus.near_miss.connect(_on_missed)
+	else:
+		if _reaction_bus.enemy_killed.is_connected(_on_crew_down):
+			_reaction_bus.enemy_killed.disconnect(_on_crew_down)
+		if _reaction_bus.player_hit.is_connected(_on_ball_hit):
+			_reaction_bus.player_hit.disconnect(_on_ball_hit)
+		if _reaction_bus.near_miss.is_connected(_on_missed):
+			_reaction_bus.near_miss.disconnect(_on_missed)
 
 
 func _spawn_order_sign() -> float:
@@ -378,6 +425,8 @@ func _noticing() -> bool:
 
 
 func _on_crew_down(_kind: String, at: Vector3, _scrap: int) -> void:
+	if _dead or lod_tier != LodTier.NEAR:
+		return
 	var from := Vector3(at.x - global_position.x, 0.0, at.z - global_position.z)
 	if not _noticing() or from.length() > NOTICE_DOWN or from.length() < 0.5:
 		return
@@ -388,14 +437,18 @@ func _on_crew_down(_kind: String, at: Vector3, _scrap: int) -> void:
 
 
 func _on_ball_hit(_amount: float, _source: String) -> void:
+	if _dead or lod_tier != LodTier.NEAR:
+		return
 	if _noticing() and _flat_to_ball().length() <= NOTICE_HIT:
 		_gait.hop()
 
 
 func _on_missed(_threat_kind: String, at: Vector3) -> void:
+	if _dead or lod_tier != LodTier.NEAR:
+		return
 	if not _noticing() or not _just_struck() or global_position.distance_to(at) > NOTICE_MISS:
 		return
-	for other in get_tree().get_nodes_in_group("enemy"):
+	for other in AttackBudget.nearby_units(at, NOTICE_MISS, get_tree(), "enemy"):
 		if other != self and other.has_method("_just_struck") and other._just_struck() \
 				and other.global_position.distance_to(at) < global_position.distance_to(at):
 			return
@@ -424,6 +477,39 @@ func _ahead(seconds: float, reach: float) -> Vector3:
 
 func _player():
 	return holds.player if holds != null else null
+
+
+func _reset_tool_for_pool() -> void:
+	pass
+
+
+func reset_for_pool() -> void:
+	if holds != null and is_instance_valid(holds):
+		if holds.held(self):
+			holds.release(self, "source_gone")
+		if holds.released.is_connected(_on_hold_released):
+			holds.released.disconnect(_on_hold_released)
+	if is_instance_valid(_reaction_bus):
+		if _reaction_bus.enemy_killed.is_connected(_on_crew_down):
+			_reaction_bus.enemy_killed.disconnect(_on_crew_down)
+		if _reaction_bus.player_hit.is_connected(_on_ball_hit):
+			_reaction_bus.player_hit.disconnect(_on_ball_hit)
+		if _reaction_bus.near_miss.is_connected(_on_missed):
+			_reaction_bus.near_miss.disconnect(_on_missed)
+	_on_end()
+	_reset_tool_for_pool()
+	if _eye != null and is_instance_valid(_eye):
+		_eye.go_out()
+	phase = Phase.ROAM
+	_t = 0.0
+	_rest = 0.0
+	stun_left = 0.0
+	recover_left = 0.0
+	broken_by = ""
+	caught_live = 0
+	_stride = Vector3.ZERO
+	rotation = Vector3.ZERO
+	super.reset_for_pool()
 
 
 func _exit_tree() -> void:

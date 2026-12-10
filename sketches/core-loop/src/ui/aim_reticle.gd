@@ -140,7 +140,9 @@ var _d_cam_xform := Transform3D()
 var _d_cam_fov := 0.0
 var _d_cadence := []
 var _d_cadence_color := Color.WHITE
+var _d_pulse_bucket := -1
 var _was_animating := false
+var _anim_redraw_ms := -1000
 var _redraws := 0
 
 
@@ -205,41 +207,58 @@ func _process(delta: float) -> void:
 	var cam_xform := camera.global_transform if has_snap and camera != null else Transform3D()
 	var cam_fov := camera.fov if has_snap and camera != null else 0.0
 	var glyph := q_glyph() if q_shown() else ""
-	var animating := _shake_left > 0.0 or _ack_left > 0.0 or _hit_tick_left > 0.0 or _deflect_pip_left > 0.0 or meter_full
+	var pulse_bucket := int(Time.get_ticks_msec() / 66) if (meter_full and not reduced_motion) else -1
+	var animating := _shake_left > 0.0 or _ack_left > 0.0 or _hit_tick_left > 0.0 or _deflect_pip_left > 0.0 or (meter_full and pulse_bucket != _d_pulse_bucket)
+	var cover_val := snappedf(_cover, 0.05)
+	var harpoon_q := snappedf(harpoon_fill, 0.04)
+	var gauge_q := snappedf(gauge, 0.03)
+	var meter_q := snappedf(meter, 0.03)
+	var grace_q := snappedf(grace_frac, 0.04)
+	var pole_q := snappedf(pole_frac, 0.04)
 	var cadence_now := cadence_key(cadence, _hit_age)
-	var dirty := not _has_drawn or animating or _was_animating \
+	var instant_dirty := not _has_drawn \
 		or aim_state != _d_aim_state or _out_of_range_cached != _d_far \
 		or grip != _d_grip or warden_guarded != _d_warden_guarded \
 		or target_staggered != _d_target_staggered \
-		or grace_frac != _d_grace_frac or pole_frac != _d_pole_frac or pole_bracing != _d_pole_bracing \
+		or pole_bracing != _d_pole_bracing \
 		or hooked != _d_hooked or grapple != _d_grapple \
-		or harpoon_fill != _d_harpoon_fill or gauge != _d_gauge or gauge_color != _d_gauge_color \
-		or meter != _d_meter or meter_full != _d_meter_full or meter_active != _d_meter_active \
-		or meter_color != _d_meter_color or hide_q != _d_hide_q \
-		or _cover != _d_cover or view != _d_view or glyph != _d_glyph \
+		or meter_full != _d_meter_full or meter_active != _d_meter_active \
+		or meter_color != _d_meter_color or gauge_color != _d_gauge_color \
+		or view != _d_view or glyph != _d_glyph \
 		or cadence_now != _d_cadence or cadence_color != _d_cadence_color \
-		or (has_snap and (snap_point != _d_snap_point or cam_xform != _d_cam_xform or cam_fov != _d_cam_fov))
+		or (has_snap and cam_fov != _d_cam_fov)
+	var smooth_dirty := grace_q != _d_grace_frac or pole_q != _d_pole_frac \
+		or harpoon_q != _d_harpoon_fill or gauge_q != _d_gauge \
+		or meter_q != _d_meter or hide_q != _d_hide_q \
+		or cover_val != _d_cover \
+		or (has_snap and (snap_point != _d_snap_point or cam_xform != _d_cam_xform))
+	var now_ms := Time.get_ticks_msec()
+	var smooth_due := (smooth_dirty or animating) and now_ms - _anim_redraw_ms >= 32
+	var anim_due := (not animating and _was_animating) or smooth_due
+	var dirty := instant_dirty or anim_due
 	if dirty:
+		if smooth_dirty or animating:
+			_anim_redraw_ms = now_ms
 		_has_drawn = true
 		_d_aim_state = aim_state
 		_d_far = _out_of_range_cached
 		_d_grip = grip
 		_d_warden_guarded = warden_guarded
 		_d_target_staggered = target_staggered
-		_d_grace_frac = grace_frac
-		_d_pole_frac = pole_frac
+		_d_grace_frac = grace_q
+		_d_pole_frac = pole_q
 		_d_pole_bracing = pole_bracing
 		_d_hooked = hooked
 		_d_grapple = grapple
-		_d_harpoon_fill = harpoon_fill
-		_d_gauge = gauge
+		_d_harpoon_fill = harpoon_q
+		_d_gauge = gauge_q
 		_d_gauge_color = gauge_color
-		_d_meter = meter
+		_d_meter = meter_q
 		_d_meter_full = meter_full
 		_d_meter_active = meter_active
 		_d_meter_color = meter_color
 		_d_hide_q = hide_q
-		_d_cover = _cover
+		_d_cover = cover_val
 		_d_view = view
 		_d_glyph = glyph
 		_d_snap_point = snap_point
@@ -247,6 +266,7 @@ func _process(delta: float) -> void:
 		_d_cam_fov = cam_fov
 		_d_cadence = cadence_now
 		_d_cadence_color = cadence_color
+		_d_pulse_bucket = pulse_bucket
 		_redraws += 1
 		queue_redraw()
 	_drawn_centre = centre
@@ -360,7 +380,6 @@ func pulse(strength := 1.0, color := Color.TRANSPARENT) -> void:
 	_ack_left = ACK_PULSE_S
 	_ack_strength = clampf(strength, 0.25, 1.5)
 	_ack_color = color if color.a > 0.0 else EventKinds.role_color("neutral")
-	queue_redraw()
 
 
 func ack_fraction() -> float:
@@ -371,12 +390,10 @@ func trigger_hit_tick(kill := false, strength := 1.0) -> void:
 	_hit_tick_left = HIT_TICK_S
 	_hit_tick_kill = _hit_tick_kill or kill
 	_hit_tick_strength = clampf(strength, 0.6, 1.5)
-	queue_redraw()
 
 
 func trigger_deflect_pip() -> void:
 	_deflect_pip_left = DEFLECT_PIP_S
-	queue_redraw()
 
 
 func hit_tick_fraction() -> float:
@@ -478,24 +495,24 @@ func _draw() -> void:
 	var ink := _back(UiDraw.OUTLINE)
 	if player.kit.on(Augments.GRAPPLE):
 		var ready := EventKinds.line_color("locked")
-		draw_arc(centre, HARPOON_RING, 0.0, TAU, 48, ink, HARPOON_WIDTH + 2.4, true)
-		draw_arc(centre, HARPOON_RING, 0.0, TAU, 48, _back(Color(ready, 0.28)), HARPOON_WIDTH, true)
-		draw_arc(centre, HARPOON_RING, -PI * 0.5, -PI * 0.5 + TAU * harpoon_fill, 48, _thin(ready), HARPOON_WIDTH, true)
+		draw_arc(centre, HARPOON_RING, 0.0, TAU, 24, ink, HARPOON_WIDTH + 2.4, false)
+		draw_arc(centre, HARPOON_RING, 0.0, TAU, 24, _back(Color(ready, 0.28)), HARPOON_WIDTH, false)
+		draw_arc(centre, HARPOON_RING, -PI * 0.5, -PI * 0.5 + TAU * harpoon_fill, 24, _thin(ready), HARPOON_WIDTH, false)
 	if grace_frac > 0.0:
 		var grace_r := HARPOON_RING + 3.4
 		var grace_col := _thin(EventKinds.role_color("live"))
-		draw_arc(centre, grace_r, -PI * 0.5, -PI * 0.5 + TAU * grace_frac, 48, ink, 3.6, true)
-		draw_arc(centre, grace_r, -PI * 0.5, -PI * 0.5 + TAU * grace_frac, 48, grace_col, 1.8, true)
+		draw_arc(centre, grace_r, -PI * 0.5, -PI * 0.5 + TAU * grace_frac, 24, ink, 3.6, false)
+		draw_arc(centre, grace_r, -PI * 0.5, -PI * 0.5 + TAU * grace_frac, 24, grace_col, 1.8, false)
 	var pole_frac := Harpoon.pole_countdown_fraction(snap)
 	if pole_frac > 0.0:
 		var pole_r := HARPOON_RING - 3.6
 		var pole_col := _thin(EventKinds.line_color("broke" if bool(snap.get("pole_bracing", false)) else "locked"))
-		draw_arc(centre, pole_r, -PI * 0.5, -PI * 0.5 + TAU * pole_frac, 40, ink, 3.4, true)
-		draw_arc(centre, pole_r, -PI * 0.5, -PI * 0.5 + TAU * pole_frac, 40, pole_col, 1.8, true)
+		draw_arc(centre, pole_r, -PI * 0.5, -PI * 0.5 + TAU * pole_frac, 20, ink, 3.4, false)
+		draw_arc(centre, pole_r, -PI * 0.5, -PI * 0.5 + TAU * pole_frac, 20, pole_col, 1.8, false)
 	if gauge > 0.0:
-		draw_arc(centre, GAUGE_RING, 0.0, TAU, 48, ink, GAUGE_WIDTH + UiTokens.EDGE + 1.0, true)
-		draw_arc(centre, GAUGE_RING, -PI * 0.5, -PI * 0.5 + TAU * clampf(gauge, 0.0, 1.0), 48, _thin(gauge_color),
-			GAUGE_WIDTH + (1.5 if gauge >= 1.0 else 0.0), true)
+		draw_arc(centre, GAUGE_RING, 0.0, TAU, 24, ink, GAUGE_WIDTH + UiTokens.EDGE + 1.0, false)
+		draw_arc(centre, GAUGE_RING, -PI * 0.5, -PI * 0.5 + TAU * clampf(gauge, 0.0, 1.0), 24, _thin(gauge_color),
+			GAUGE_WIDTH + (1.5 if gauge >= 1.0 else 0.0), false)
 	_draw_meter(centre)
 	match drawn_shape(style):
 		"dot":
@@ -508,8 +525,8 @@ func _draw() -> void:
 			draw_line(centre - Vector2(0.0, 8.0), centre + Vector2(0.0, 8.0), color, 2.2)
 		"ring":
 			draw_circle(centre, RING, _back(Color(color, 0.24)))
-			draw_arc(centre, RING, 0.0, TAU, 40, ink, 5.0, true)
-			draw_arc(centre, RING, 0.0, TAU, 40, _thin(color), 2.5, true)
+			draw_arc(centre, RING, 0.0, TAU, 20, ink, 5.0, false)
+			draw_arc(centre, RING, 0.0, TAU, 20, _thin(color), 2.5, false)
 			var brass := _thin(UiTokens.hand_edge(UiTokens.Hand.FLEET))
 			for i in 4:
 				var d := Vector2.from_angle(PI * 0.5 * float(i))
@@ -518,8 +535,8 @@ func _draw() -> void:
 			draw_circle(centre, 4.0, ink)
 			draw_circle(centre, 2.5, color)
 		"hollow_ring":
-			draw_arc(centre, RING, 0.0, TAU, 40, ink, 5.0, true)
-			draw_arc(centre, RING, 0.0, TAU, 40, _thin(color), 2.5, true)
+			draw_arc(centre, RING, 0.0, TAU, 20, ink, 5.0, false)
+			draw_arc(centre, RING, 0.0, TAU, 20, _thin(color), 2.5, false)
 		"brackets":
 			var at := centre
 			if camera != null and not camera.is_position_behind(aim["point"]):
@@ -565,8 +582,8 @@ func _draw_carrier_signifier(centre: Vector2, style: Dictionary, ink: Color, col
 				draw_polyline(pts, ink, 4.0, true)
 				draw_polyline(pts, c, 2.0, true)
 		"pole_ring":
-			draw_arc(centre, RING + 4.0, 0.0, TAU, 32, ink, 3.2, true)
-			draw_arc(centre, RING + 4.0, 0.0, TAU, 32, c, 1.5, true)
+			draw_arc(centre, RING + 4.0, 0.0, TAU, 32, ink, 3.2, false)
+			draw_arc(centre, RING + 4.0, 0.0, TAU, 32, c, 1.5, false)
 			for i in 4:
 				var d := Vector2.from_angle(PI * 0.25 + PI * 0.5 * float(i))
 				draw_line(centre + d * (RING + 2.0), centre + d * (RING + 7.5), ink, 3.4)
@@ -581,8 +598,8 @@ func _draw_carrier_signifier(centre: Vector2, style: Dictionary, ink: Color, col
 			draw_polyline(hook, ink, 4.2, true)
 			draw_polyline(hook, c, 2.2, true)
 		"swing_arc":
-			draw_arc(centre, RING + 4.0, PI * 0.15, PI * 0.85, 20, ink, 3.8, true)
-			draw_arc(centre, RING + 4.0, PI * 0.15, PI * 0.85, 20, c, 1.8, true)
+			draw_arc(centre, RING + 4.0, PI * 0.15, PI * 0.85, 20, ink, 3.8, false)
+			draw_arc(centre, RING + 4.0, PI * 0.15, PI * 0.85, 20, c, 1.8, false)
 		"ward_x":
 			var d := RING * 0.55
 			draw_line(centre + Vector2(-d, -d), centre + Vector2(d, d), ink, 4.4)

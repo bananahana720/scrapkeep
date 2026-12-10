@@ -420,10 +420,30 @@ func _draw() -> void:
 	var rects := slot_rects()
 	for entry in slots:
 		var name := slot_name(entry)
-		_draw_slot(entry, rects[name], CHIP_SCALE if is_chip(entry) else 1.0)
+		var rect := _slot_rect(entry, rects[name], CHIP_SCALE if is_chip(entry) else 1.0)
+		var reason := slot_reason(entry)
+		var state: String = entry["state"]
+		var plate_alpha := 0.58 if reason == "empty" else (0.72 if state == "unavailable" else 1.0)
+		UiDraw.hand_plate(self, rect, UiTokens.Hand.FLEET, plate_alpha)
+	for entry in slots:
+		var name := slot_name(entry)
+		_draw_slot_body(entry, rects[name], CHIP_SCALE if is_chip(entry) else 1.0)
 	if not slots.is_empty():
 		_draw_glyph()
 	_draw_pointer()
+
+
+func _slot_rect(entry: Dictionary, rect: Rect2, _scale: float) -> Rect2:
+	var name := slot_name(entry)
+	var look := slot_look(entry)
+	rect.position += shake_offset(name)
+	var left := pulse_left(entry["id"])
+	if left > 0.0:
+		rect = rect.grow(rect.size.x * PULSE_SCALE * 0.5 * sin(PI * (1.0 - left / PULSE_SECONDS)))
+	if look["doubled"]:
+		rect = rect.grow(2.0)
+	rect.position.y -= look["lift"]
+	return rect
 
 
 func _draw_pointer() -> void:
@@ -435,27 +455,20 @@ func _draw_pointer() -> void:
 	var tip := Vector2(rect.get_center().x, rect.end.y)
 	var points := PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), tip])
 	draw_colored_polygon(points, tint)
-	draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[0]]), UiDraw.OUTLINE, 2.5, true)
+	draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[0]]), UiDraw.OUTLINE, 2.5, false)
 
 
-func _draw_slot(entry: Dictionary, rect: Rect2, scale: float) -> void:
+func _draw_slot_body(entry: Dictionary, raw_rect: Rect2, scale: float) -> void:
 	var name := slot_name(entry)
 	var state: String = entry["state"]
 	var look := slot_look(entry)
 	var color: Color = tint if state == "active" else EventKinds.UI_ROWS.get("ability_" + state, {}).get("color", UiTokens.TEXT)
 	var shake := shake_offset(name)
-	rect.position += shake
+	var rect := _slot_rect(entry, raw_rect, scale)
 	var key_centre := Vector2(rect.get_center().x, SLOT + KEY_GAP + KEY_H * 0.5)
 	var left := pulse_left(entry["id"])
-	if left > 0.0:
-		rect = rect.grow(rect.size.x * PULSE_SCALE * 0.5 * sin(PI * (1.0 - left / PULSE_SECONDS)))
-	if look["doubled"]:
-		rect = rect.grow(2.0)
-	rect.position.y -= look["lift"]
 	var radius := int(UiTokens.RADIUS * scale)
 	var reason := slot_reason(entry)
-	var plate_alpha := 0.58 if reason == "empty" else (0.72 if state == "unavailable" else 1.0)
-	UiDraw.hand_plate(self, rect, UiTokens.Hand.FLEET, plate_alpha)
 	var well := rect.grow(-9.5 * scale)
 	if state == "unavailable":
 		draw_rect(well, Color(Palette.VERDIGRIS, 0.45))
@@ -586,13 +599,16 @@ func _draw_hand(rect: Rect2, frac: float) -> void:
 
 func _draw_dashed(rect: Rect2, color: Color) -> void:
 	var corners := [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]
+	var pts := PackedVector2Array()
 	for i in 4:
 		var a: Vector2 = corners[i]
 		var b: Vector2 = corners[(i + 1) % 4]
 		for d in DASHES:
 			var t0 := (d + 0.2) / DASHES
 			var t1 := (d + 0.8) / DASHES
-			draw_line(a.lerp(b, t0), a.lerp(b, t1), color, 2.5)
+			pts.append(a.lerp(b, t0))
+			pts.append(a.lerp(b, t1))
+	draw_multiline(pts, color, 2.5, false)
 
 
 static func _edge(centre: Vector2, half: Vector2, angle: float) -> Vector2:

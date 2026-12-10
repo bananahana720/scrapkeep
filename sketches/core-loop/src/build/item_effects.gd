@@ -569,6 +569,10 @@ func resolve(c, draw: float) -> void:
 				_ready_at[id] = _clock + float(fx["every"])
 
 
+func is_part_ready(part_id: String) -> bool:
+	return _clock >= float(_ready_at.get(part_id, -1.0))
+
+
 func _count(id: String) -> void:
 	procs[id] = procs.get(id, 0) + 1
 

@@ -61,6 +61,7 @@ class Cage extends "res://src/world/device.gd":
 		for child in ring_node.get_children():
 			if child is MeshInstance3D:
 				child.mesh = dash_mesh
+				child.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		var kit := RescueSite.parts()
 		if kit.is_empty():
 			_build_greybox()
@@ -81,6 +82,7 @@ class Cage extends "res://src/world/device.gd":
 		view.position = at
 		view.rotation.y = yaw
 		view.material_override = mat
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		parent.add_child(view)
 		return view
 
@@ -114,6 +116,8 @@ class Cage extends "res://src/world/device.gd":
 			view.name = part.name
 			view.mesh = part.mesh
 			view.transform = part.xform
+			if part.name != "CageFrame":
+				view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if part.name == "CageGate":
 				_bars.add_child(view)
 				_model_gate = view
@@ -276,6 +280,7 @@ static func _scarf() -> Node3D:
 		view.name = source.name
 		view.mesh = source.mesh
 		view.transform = source.transform
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		for i in source.mesh.get_surface_count():
 			var original := source.mesh.surface_get_material(i)
 			var slot := String(original.resource_name) if original != null else ""

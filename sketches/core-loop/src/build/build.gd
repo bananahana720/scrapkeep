@@ -120,6 +120,12 @@ var _last_smash_frame := -1
 var _speed_tier := 0
 var _redraw_defer := false
 var _redraw_dirty := false
+var _redraw_force := true
+var _recompute_parts_sig: Array = []
+var _recompute_tier := -1
+var _recompute_table = null
+var _recompute_player = null
+var _recompute_class_def = null
 var _mass_hp := 0.0
 
 var _trail := 0.0
@@ -160,6 +166,10 @@ var _pending_cogs := 0
 var _cog_defer_streak := 0
 var _pending_synergy_strikes: Array = []
 var _tick_strikes_sent := 0
+var _syn_tick := 0
+var _syn_delta := 0.0
+var _loot_tick := 0
+var _loot_delta := 0.0
 var _lenticular_state := {}
 var _live: Array = []
 var _discovered := {}
@@ -236,7 +246,9 @@ func setup(ctx_ref) -> void:
 		ctx.run.curses_changed.connect(func(_total: int, _key: String): sync_curses())
 	ctx.run.death_save_hook = effects.death_save_hull
 	_sync_scrap_flags()
-	ctx.events.heft_class_changed.connect(func(_c: int, _h: float): _redraw())
+	ctx.events.heft_class_changed.connect(func(_c: int, _h: float):
+		_redraw_force = true
+		_redraw())
 	_connect_triggers()
 	ctx.events.beacon_unsealed.connect(func(_stage: int): clock.warden_broken())
 	ctx.events.warden_engaged.connect(func(_stage: int): clock.warden_engaged())
@@ -484,22 +496,57 @@ func dispatch_lenticular_bus(kind: int, at := Vector3.ZERO) -> int:
 	return Parts.apply_lenticular_bus(bus, _lenticular_held(), field, run, kind, at, loot_rng, _lenticular_state)
 
 
+var _lenticular_cache_dirty := true
+var _lenticular_parts_n := -1
+var _lenticular_panels_n := -1
+var _lenticular_relics_n := -1
+var _lenticular_muts_by_trig := {}
+var _lenticular_bonds_by_trig := {}
+
+
+func _sync_lenticular_cache(run) -> void:
+	var pn: int = run.parts.size()
+	var pan: int = run.panels.size()
+	var rn: int = run.relics.size()
+	if not _lenticular_cache_dirty and pn == _lenticular_parts_n and pan == _lenticular_panels_n and rn == _lenticular_relics_n:
+		return
+	_lenticular_cache_dirty = false
+	_lenticular_parts_n = pn
+	_lenticular_panels_n = pan
+	_lenticular_relics_n = rn
+	_lenticular_muts_by_trig.clear()
+	_lenticular_bonds_by_trig.clear()
+	var held := _lenticular_held()
+	if held.is_empty():
+		return
+	for m in Parts.active_lenticular_mutations(held):
+		var t := String(m.get("trigger", ""))
+		if t != "":
+			if not _lenticular_muts_by_trig.has(t):
+				_lenticular_muts_by_trig[t] = []
+			(_lenticular_muts_by_trig[t] as Array).append(m)
+	for bond in Parts.active_pair_bonds(held):
+		var t := String(bond.get("trigger", ""))
+		if t != "":
+			if not _lenticular_bonds_by_trig.has(t):
+				_lenticular_bonds_by_trig[t] = []
+			(_lenticular_bonds_by_trig[t] as Array).append(bond)
+
+
 func _post_lenticular_commitments(kind: int, at: Vector3, enemy: Node3D = null) -> void:
 	var run = ctx.get("run") if ctx != null else null
 	if bus == null or run == null:
 		return
-	var held := _lenticular_held()
-	if held.is_empty():
+	_sync_lenticular_cache(run)
+	if _lenticular_muts_by_trig.is_empty() and _lenticular_bonds_by_trig.is_empty():
 		return
 	var trigger_name := Triggers.name_of(kind)
-	for m in Parts.active_lenticular_mutations(held):
-		if String(m.get("trigger", "")) != trigger_name:
-			continue
+	var muts: Array = _lenticular_muts_by_trig.get(trigger_name, [])
+	for m in muts:
 		var c_ctx := {"lenticular_spec": m, "out": _lenticular_state}
 		bus.post(Triggers.Commitment.new(kind, "lenticular", 1.0, at, enemy, float(m.get("damage", 0.0)), 0, String(m.get("part_id", "")), c_ctx))
-	for bond in Parts.active_pair_bonds(held):
-		if String(bond.get("trigger", "")) != trigger_name:
-			continue
+	var bonds: Array = _lenticular_bonds_by_trig.get(trigger_name, [])
+	for bond in bonds:
 		var bid := String(bond.get("id", ""))
 		var b_ctx := {"pair_bond_spec": bond, "out": _lenticular_state}
 		bus.post(Triggers.Commitment.new(kind, "lenticular_bond", 1.0, at, enemy, 0.0, 0, bid, b_ctx))
@@ -602,6 +649,8 @@ func resolve_commitment(c: Triggers.Commitment, draw: float) -> void:
 	var eligible: Array = []
 	for entry in entries:
 		var part_id := String(entry["id"])
+		if not effects.is_part_ready(part_id):
+			continue
 		if bus.can_fire(part_id, c.kind):
 			eligible.append(entry)
 	if eligible.is_empty():
@@ -631,20 +680,38 @@ func resolve_commitment(c: Triggers.Commitment, draw: float) -> void:
 
 
 func _step_loot(delta: float) -> void:
+	var _loot_horde: bool = ctx != null and ctx.get("spawner") != null and ctx.spawner.get("spatial_hash") != null and ctx.spawner.spatial_hash.size() > 24
+	if _loot_horde:
+		var t := _loot_tick
+		_loot_tick += 1
+		_loot_delta += delta
+		if (t & 1) != 0:
+			return
+		delta = _loot_delta
+		_loot_delta = 0.0
+	else:
+		_loot_tick = 0
+		_loot_delta = 0.0
 	var tier: int = ctx.player.speed_tier()
 	if tier > _speed_tier:
 		_post(Triggers.Kind.ON_SPEED_TIER_UP, "speed", Triggers.DISCRETE_PROC, ctx.player.ball_position(), null, tier)
 	_speed_tier = tier
 	effects.tick(delta, bus)
-	bus.run(resolve_commitment, loot_rng)
+	var horde_on: bool = ctx != null and ctx.get("spawner") != null and ctx.spawner.get("spatial_hash") != null and ctx.spawner.spatial_hash.size() > 24
+	bus.run_budgeted(resolve_commitment, loot_rng, 1 if horde_on else 2, 10)
 
 
 func recompute() -> void:
+	_lenticular_cache_dirty = true
 	_sync_scrap_flags()
+	var tier := Parts.active_tier()
+	var same_parts: bool = _recompute_tier == tier and is_same(Synergies.table, _recompute_table) and is_same(ctx.player, _recompute_player) and is_same(ctx.run.class_def, _recompute_class_def) and ctx.run.parts == _recompute_parts_sig
 	sheet = stat_cache.sync(ctx.run.parts)
-	_fold_shot_masks()
+	if not same_parts:
+		_fold_shot_masks()
 	_fold_panels()
-	effects.refresh(ctx.run.parts)
+	if not same_parts:
+		effects.refresh(ctx.run.parts)
 	var mass_hp: float = effects.mass_health(ctx.run.mass)
 	if ctx.run.armor_mode:
 		mass_hp = maxf(mass_hp, _mass_hp)
@@ -653,27 +720,35 @@ func recompute() -> void:
 	sheet.apply(ctx.tuning, ctx.run)
 	_apply_shell()
 	sync_curses()
-	effects.apply_abilities(ctx.player)
+	if not same_parts:
+		effects.apply_abilities(ctx.player)
 	scrap.magnet_scale = sheet.magnet * Companion.vacuum_scale(ctx.run.companion)
 	field.shatter_scale = sheet.dial("shatter_damage")
-	for synergy_id in _live:
-		if not synergy_id in sheet.synergies:
-			_fired.erase(synergy_id)
-	for synergy_id in sheet.synergies:
-		if not synergy_id in _live:
-			_on_synergy_live(synergy_id)
-	_live = sheet.synergies.duplicate()
-	_sets_fresh = []
-	for trick_id in sheet.synergies:
-		if Synergies.told_on_wake(trick_id) and not _woken.has(trick_id):
-			_woken[trick_id] = true
-			_sets_fresh.append(trick_id)
-			_discovered[trick_id] = true
-			var codex = _codex()
-			if codex != null:
-				if not _declared:
-					_declare()
-				codex.mark_known(trick_id, PARTICIPANTS)
+	if not same_parts:
+		for synergy_id in _live:
+			if not synergy_id in sheet.synergies:
+				_fired.erase(synergy_id)
+		for synergy_id in sheet.synergies:
+			if not synergy_id in _live:
+				_on_synergy_live(synergy_id)
+		_live = sheet.synergies.duplicate()
+		_sets_fresh = []
+		for trick_id in sheet.synergies:
+			if Synergies.told_on_wake(trick_id) and not _woken.has(trick_id):
+				_woken[trick_id] = true
+				_sets_fresh.append(trick_id)
+				_discovered[trick_id] = true
+				var codex = _codex()
+				if codex != null:
+					if not _declared:
+						_declare()
+					codex.mark_known(trick_id, PARTICIPANTS)
+		_recompute_parts_sig = ctx.run.parts.duplicate()
+		_recompute_tier = tier
+		_recompute_table = Synergies.table
+		_recompute_player = ctx.player
+		_recompute_class_def = ctx.run.class_def
+	_redraw_force = true
 	_redraw()
 
 
@@ -882,6 +957,10 @@ func _redraw() -> void:
 		_redraw_dirty = true
 		return
 	_redraw_dirty = false
+	var need: bool = _redraw_force or accretion.chunk_count() != Accretion.chunks_for(ctx.run.mass)
+	if not need:
+		return
+	_redraw_force = false
 	accretion.show_build(ctx.run.mass, ctx.run.parts, sheet.synergies, ctx.run.heft_class())
 	panel_shell.show_panels(ctx.run.panels, ctx.run.run_seed)
 
@@ -1013,12 +1092,21 @@ func _on_scrap_collected(_amount: int, _at: Vector3, _total: int) -> void:
 		sheet.max_hp_bonus += mass_hp - _mass_hp
 		_mass_hp = mass_hp
 		ctx.run.set_max_hp(HullMark.ceiling(ctx.run, ctx.run.base_max_hp() + sheet.max_hp_bonus))
-	_redraw()
+		_redraw_force = true
+		_redraw()
+	elif accretion.chunk_count() != Accretion.chunks_for(ctx.run.mass):
+		_redraw()
 
 
 func _on_run_started(_class_id_value: String) -> void:
 	_redraw_defer = false
 	_redraw_dirty = false
+	_redraw_force = true
+	_recompute_parts_sig.clear()
+	_recompute_tier = -1
+	_recompute_table = null
+	_recompute_player = null
+	_recompute_class_def = null
 	_relic_fx.clear()
 	_live = []
 	_armed.clear()
@@ -1044,6 +1132,10 @@ func _on_run_started(_class_id_value: String) -> void:
 	_pending_cogs = 0
 	_cog_defer_streak = 0
 	_pending_synergy_strikes.clear()
+	_syn_tick = 0
+	_syn_delta = 0.0
+	_loot_tick = 0
+	_loot_delta = 0.0
 	bus.clear()
 	effects.reset_run()
 	clock.begin_run(_next_modifiers)
@@ -1084,6 +1176,10 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_pending_cogs = 0
 	_cog_defer_streak = 0
 	_pending_synergy_strikes.clear()
+	_syn_tick = 0
+	_syn_delta = 0.0
+	_loot_tick = 0
+	_loot_delta = 0.0
 	_rod_budget = ROD_PER_SECOND
 	_shrapnel_budget = SHRAPNEL_PER_SECOND
 	bus.clear()
@@ -1122,6 +1218,7 @@ func _on_stage_content_cleared(reason: String) -> void:
 	field.clear()
 	_trail = 0.0
 	_pending_pickup_procs.clear()
+	scrap.set_deferred_sync(false)
 	recompute()
 
 
@@ -1133,11 +1230,15 @@ func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
 	var stage_pay := float(ctx.flow.stage_def().get("kill_scrap", 1.0))
 	var amount := int(round(scrap_value * sheet.kill_scrap * stage_pay)) if not scrapless() else 0
 	if kind == "warden":
+		scrap.begin_batch()
 		scrap.drop_line(at, _heading(), WARDEN_LINE, amount, scrap_rng)
 		scrap.drop_cogs_line(at, _heading(), WARDEN_LINE, amount)
+		scrap.end_batch()
 	else:
+		scrap.begin_batch()
 		scrap.drop(at, amount, scrap_rng)
 		scrap.drop_cogs(at, amount)
+		scrap.end_batch()
 	_drop_panel(kind, at)
 	if kind not in ["warden", "vault"] and not scrapless() and ctx.run.override_on("drops_from_wrecks"):
 		if loot_rng.randf() < 0.15:
@@ -1407,6 +1508,7 @@ func _on_scrap_lost(_amount: int, at: Vector3, _total: int, _cause: String) -> v
 	var want := Accretion.chunks_for(ctx.run.mass)
 	if accretion.chunk_count() > want:
 		accretion.fling(accretion.chunk_count() - want, at, ctx.root)
+	_redraw_force = true
 	_redraw()
 
 
@@ -1484,6 +1586,7 @@ func _grant_companion_stub() -> void:
 
 
 func _on_armor_hit(_removed: float, spill: int, _source: String) -> void:
+	_redraw_force = true
 	if scrapless():
 		ctx.run.metrics["destroyed"] += spill
 		_redraw()
@@ -1550,6 +1653,7 @@ func _physics_process(delta: float) -> void:
 	clock.cursed = ctx.run.cursed()
 	clock.advance(delta, ctx.run.run_time, ctx.flow.in_stage())
 	if ctx.flow.in_stage():
+		scrap.set_deferred_sync(true)
 		if _caches_pending:
 			_place_rib_caches()
 		if not scrapless():
@@ -1621,6 +1725,7 @@ func _physics_process(delta: float) -> void:
 	for score in lanes.step(delta):
 		if ctx.codex != null:
 			ctx.codex.mark_discovered(score[0], score[1], PARTICIPANTS)
+	scrap.flush_multimeshes()
 
 
 func _step_fabricators(ball: Vector3, delta: float) -> void:
@@ -1640,8 +1745,9 @@ func _step_elements(ball: Vector3, delta: float) -> void:
 			field.apply(element, ball, "dash")
 		if _trail_ticks % PUFF_EVERY == 0:
 			field.puff(ball)
-	for element in sheet.elements_for("roll_on_water"):
-		field.apply(element, ball, "roll")
+	if Engine.get_physics_frames() % 4 == 0:
+		for element in sheet.elements_for("roll_on_water"):
+			field.apply(element, ball, "roll")
 	for at in _shots:
 		for element in sheet.elements_for("shot"):
 			field.apply(element, at, "shot")
@@ -1674,7 +1780,11 @@ func _arc_burst(at: Vector3, strength: float) -> void:
 
 func _frost_ring(at: Vector3) -> void:
 	field.apply("frost", at, "slam")
-	for i in 6:
+	var existing: int = field.slab_count()
+	if existing >= 40:
+		return
+	var step := 2 if existing >= 24 else 1
+	for i in range(0, 6, step):
 		var angle := TAU * float(i) / 6.0
 		field.apply("frost", at + Vector3(cos(angle), 0.0, sin(angle)) * REFREEZE_RING, "slam")
 
@@ -1692,6 +1802,18 @@ func synergy_read() -> Array:
 
 
 func _step_synergies(ball: Vector3, delta: float) -> void:
+	var horde_on: bool = ctx != null and ctx.get("spawner") != null and ctx.spawner.get("spatial_hash") != null and ctx.spawner.spatial_hash.size() > 24
+	if horde_on:
+		var t := _syn_tick
+		_syn_tick += 1
+		_syn_delta += delta
+		if t % 3 != 0:
+			return
+		delta = _syn_delta
+		_syn_delta = 0.0
+	else:
+		_syn_tick = 0
+		_syn_delta = 0.0
 	if not _rams.is_empty():
 		var at: Vector3 = _rams[0]
 		_rams = _rams.slice(1) if _rams.size() <= 4 else _rams.slice(1, 5)
@@ -1719,7 +1841,9 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 				_fire("shrapnel_bloom", null, at)
 		else:
 			_kills.clear()
-	for impact in _landings:
+	if not _landings.is_empty():
+		var impact: float = _landings[0]
+		_landings.clear()
 		field.flash_ring(ball + Vector3.DOWN * 0.8, GLACIER_RADIUS, ElementField.ICE)
 		var ring_targets := _enemies_near(ball, GLACIER_RADIUS, GLACIER_TARGETS)
 		for enemy in ring_targets:
@@ -1727,7 +1851,6 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 		if ring_targets.is_empty():
 			_fire("glacier_hull", null, ball)
 		_frost_ring(ball)
-	_landings.clear()
 	if has_transformer("tesla_pylon") and (ctx.player.kit.mounted or ctx.player.kit.hooked):
 		_tesla_clock -= delta
 		if _tesla_clock <= 0.0:
@@ -1737,19 +1860,23 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 					field.zap_line(ball, enemy.global_position)
 	else:
 		_tesla_clock = 0.0
-	for id in _pinwheel_cut.keys():
-		_pinwheel_cut[id] -= delta
-		if _pinwheel_cut[id] <= 0.0:
-			_pinwheel_cut.erase(id)
+	var pinwheel_step := (Engine.get_physics_frames() & 3) == 0
+	if pinwheel_step and not _pinwheel_cut.is_empty():
+		var cut_dt := delta * 4.0
+		for id in _pinwheel_cut.keys():
+			_pinwheel_cut[id] -= cut_dt
+			if _pinwheel_cut[id] <= 0.0:
+				_pinwheel_cut.erase(id)
 	if has_transformer("pinwheel") and ctx.player.speed_tier() >= PINWHEEL_TIER:
 		_pinwheel_clock -= delta
 		if _pinwheel_clock <= 0.0:
 			_pinwheel_clock = PINWHEEL_EVERY
 			field.flash_ring(ball, PINWHEEL_RADIUS, Palette.AMBER)
-		for enemy in _enemies_near(ball, PINWHEEL_RADIUS, PINWHEEL_TARGETS):
-			if not _pinwheel_cut.has(enemy.get_instance_id()):
-				_pinwheel_cut[enemy.get_instance_id()] = PINWHEEL_EVERY
-				_queue_synergy_hit(enemy, PINWHEEL_FORCE, "pinwheel")
+		if pinwheel_step:
+			for enemy in _enemies_near(ball, PINWHEEL_RADIUS, PINWHEEL_TARGETS):
+				if not _pinwheel_cut.has(enemy.get_instance_id()):
+					_pinwheel_cut[enemy.get_instance_id()] = PINWHEEL_EVERY
+					_queue_synergy_hit(enemy, PINWHEEL_FORCE, "pinwheel")
 	else:
 		_pinwheel_clock = 0.0
 	_drain_synergy_hits()
@@ -1777,6 +1904,9 @@ func _enemies_near(at: Vector3, radius: float, count: int) -> Array[Node3D]:
 	var radius_sq := radius * radius
 	var spawner = ctx.get("spawner") if ctx != null else null
 	var sh = spawner.get("spatial_hash") if spawner != null else null
+	if sh == null and ctx != null:
+		var combat_ref = ctx.get("combat")
+		sh = combat_ref.get("spatial_hash") if combat_ref != null else null
 	var candidates: Array = sh.query_radius(at, radius, 2.5) if (sh != null and sh.size() > 0) else get_tree().get_nodes_in_group("enemy")
 	if count == 1:
 		var best: Node3D = null
@@ -1792,19 +1922,29 @@ func _enemies_near(at: Vector3, radius: float, count: int) -> Array[Node3D]:
 		if best != null:
 			out_one.append(best)
 		return out_one
-	var scored: Array = []
+	if count <= 0:
+		return []
+	var near: Array[Node3D] = []
+	var near_d2: PackedFloat32Array = PackedFloat32Array()
 	for node in candidates:
 		var enemy := node as Node3D
 		if enemy != null and is_instance_valid(enemy):
 			var d2 := enemy.global_position.distance_squared_to(at)
 			if d2 <= radius_sq:
-				scored.append([d2, enemy])
-	if scored.size() > 1:
-		scored.sort_custom(func(a, b): return a[0] < b[0])
-	var limit := mini(count, scored.size())
-	var near: Array[Node3D] = []
-	for i in limit:
-		near.append(scored[i][1])
+				if near.size() < count:
+					var ins := near.size()
+					while ins > 0 and near_d2[ins - 1] > d2:
+						ins -= 1
+					near.insert(ins, enemy)
+					near_d2.insert(ins, d2)
+				elif d2 < near_d2[count - 1]:
+					var ins := count - 1
+					while ins > 0 and near_d2[ins - 1] > d2:
+						ins -= 1
+					near.insert(ins, enemy)
+					near_d2.insert(ins, d2)
+					near.pop_back()
+					near_d2.resize(count)
 	return near
 
 

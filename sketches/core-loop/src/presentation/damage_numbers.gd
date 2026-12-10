@@ -128,7 +128,13 @@ func add(key: String, value: float, at, type: String, team: String, crit := fals
 		"color": effect_colour(type, team, crit), "age": 0.0, "since": 0.0, "shift": Vector2.ZERO}
 	_numbers.append(fresh)
 	var dealt := team == "player"
-	while _numbers.filter(func(n): return (n["team"] == "player") == dealt).size() > MAX_VISIBLE:
+	while true:
+		var team_count := 0
+		for n in _numbers:
+			if (n["team"] == "player") == dealt:
+				team_count += 1
+		if team_count <= MAX_VISIBLE:
+			break
 		var least := -1
 		for i in _numbers.size():
 			var n: Dictionary = _numbers[i]
@@ -137,6 +143,8 @@ func add(key: String, value: float, at, type: String, team: String, crit := fals
 			if least < 0 or n["value"] < _numbers[least]["value"] \
 					or (n["value"] == _numbers[least]["value"] and n["age"] > _numbers[least]["age"]):
 				least = i
+		if least < 0:
+			break
 		_numbers.remove_at(least)
 	_make_room(fresh)
 
@@ -188,12 +196,26 @@ func start_rect(number: Dictionary) -> Rect2:
 	return Rect2(Vector2(p.x - wide * 0.5, p.y - size - pad), Vector2(wide, size + pad * 2.0))
 
 
+var _redraw_accum := 0.0
+
+
 func step(delta: float) -> void:
-	for number in _numbers:
+	if _numbers.is_empty():
+		_redraw_accum = 0.0
+		return
+	var i := _numbers.size() - 1
+	while i >= 0:
+		var number: Dictionary = _numbers[i]
 		number["age"] += delta
 		number["since"] += delta
-	_numbers = _numbers.filter(func(n): return n["age"] < LIFE_S)
-	queue_redraw()
+		if number["age"] >= LIFE_S:
+			_numbers.remove_at(i)
+		i -= 1
+	_redraw_accum += delta
+	var redraw_gap := 0.048 if _numbers.size() > 4 else 0.032
+	if _numbers.is_empty() or _redraw_accum >= redraw_gap:
+		_redraw_accum = 0.0
+		queue_redraw()
 
 
 func path_rects(except: Dictionary = {}) -> Array[Rect2]:

@@ -38,6 +38,7 @@ var _said := ""
 static var _fits := {}
 var _read := {}
 var _bars := PackedFloat32Array([0.0, 0.0, 0.0, 0.0])
+var _last_draw_sig: Array = []
 
 
 func _init() -> void:
@@ -175,16 +176,24 @@ static func tint(name: String) -> Color:
 	return TINTS.get(name, Palette.ARC)
 
 
+var _dial_accum := 0.0
+
+
 func _process(delta: float) -> void:
 	visible = deck != null and deck.is_live()
 	if not visible:
 		_said = ""
 		_peek = 0.0
+		_dial_accum = 0.0
 		return
 	_swell = maxf(0.0, _swell - delta)
 	_stamp = maxf(0.0, _stamp - delta)
 	_teach = maxf(0.0, _teach - delta)
 	_peek = maxf(0.0, _peek - delta)
+	_dial_accum += delta
+	if _dial_accum < 0.05 and not _last_draw_sig.is_empty():
+		return
+	_dial_accum = 0.0
 	_read = deck.reading()
 	var said := "%s|%s|%s" % [_read.get("call", ""), _read.get("dial", ""), _read.get("line", "")]
 	if said != _said:
@@ -202,7 +211,13 @@ func _process(delta: float) -> void:
 	var screen := get_viewport().get_visible_rect().size
 	var top := ScreenRegions.rect("top", screen)
 	position = Vector2(screen.x - size.x - MARGIN, top.position.y + 12.0)
-	queue_redraw()
+	var draw_sig := [said, String(_read.get("station", "")), String(_read.get("color", "")),
+		bool(_read.get("off", false)), bool(_read.get("pinned", false)),
+		says(), _swell > 0.0, _stamp > 0.0, _teach > 0.0, size.round(), position.round(),
+		roundi(_bars[0] * 32.0), roundi(_bars[1] * 32.0), roundi(_bars[2] * 32.0), roundi(_bars[3] * 32.0)]
+	if draw_sig != _last_draw_sig:
+		_last_draw_sig = draw_sig
+		queue_redraw()
 
 
 func _draw() -> void:

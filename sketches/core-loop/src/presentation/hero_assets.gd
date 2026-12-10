@@ -586,6 +586,7 @@ func _fit(rec: Dictionary) -> void:
 
 
 var _tuck_tick := 0
+var _anim_accum := 0.016
 
 
 func _process(delta: float) -> void:
@@ -594,27 +595,35 @@ func _process(delta: float) -> void:
 	_reaction_clock += delta
 	Bolts.reduce_flashes = FlashGuard.on
 	ScrapField.reduce_flashes = FlashGuard.on
+	_anim_accum += delta
+	var run_anim := _anim_accum >= 0.040
+	var anim_dt := _anim_accum if run_anim else 0.0
+	if run_anim:
+		_anim_accum = 0.0
 	for key in _players.keys():
 		var rec: Dictionary = _players[key]
 		var player = rec["player"]
 		if not is_instance_valid(player):
 			_players.erase(key)
 			continue
-		_fit(rec)
-		_steer_pod(rec, player, delta)
-		_step_mecha(rec, player, delta)
-		_step_weapon_rig(rec, delta)
-		_step_pilot_morphs(rec, delta)
-	if (_tuck_tick % 2) == 0:
-		_tuck_chunks()
-	_tuck_tick += 1
-	for key in _wardens.keys():
-		var rec: Dictionary = _wardens[key]
-		if not is_instance_valid(rec.warden) or not rec.warden.is_inside_tree():
-			_restore_warden(rec)
-			_wardens.erase(key)
-		else:
-			_update_warden(rec)
+		if rec.get("class", "") == "" or (run_anim and (_tuck_tick & 15) == 0):
+			_fit(rec)
+		if run_anim:
+			_steer_pod(rec, player, anim_dt)
+			_step_mecha(rec, player, anim_dt)
+			_step_weapon_rig(rec, anim_dt)
+			_step_pilot_morphs(rec, anim_dt)
+	if run_anim:
+		if (_tuck_tick % 2) == 0:
+			_tuck_chunks()
+		_tuck_tick += 1
+		for key in _wardens.keys():
+			var rec: Dictionary = _wardens[key]
+			if not is_instance_valid(rec.warden) or not rec.warden.is_inside_tree():
+				_restore_warden(rec)
+				_wardens.erase(key)
+			else:
+				_update_warden(rec)
 
 
 func air_cue(_factor: float, rose: bool) -> Node3D:
@@ -1317,6 +1326,10 @@ func fit_shell_into(ball: Node3D, pilot: String, variant: String, heft_class: in
 	BallLooks.dress(ball_look(), rec)
 	if BallLooks.PLATED.has(ball_look()):
 		PilotGearKit.mount_cockpit_rig(pod, tints.get("class", Palette.ARC))
+	for sub_name in ["Gyro", "GyroInner", "Cockpit", "Fairlead"]:
+		var sub := pod.find_child(sub_name, true, false)
+		if sub is GeometryInstance3D:
+			(sub as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	InkOutline.apply(core, "pilot")
 	InkOutline.apply(pod, "pilot")
 	_bank_hull(pod, false)
@@ -1574,14 +1587,16 @@ func _step_weapon_rig(rec: Dictionary, delta: float) -> void:
 	var pod: Node3D = rec.get("pod")
 	if pod == null or not is_instance_valid(pod):
 		return
-	var parts := _live_parts()
 	var rig: Node3D = rec.get("rig_ref")
 	var bits: int = int(rec.get("rig_bits", -1))
 	var look: String = String(rec.get("rig_look", ""))
-	if bits < 0 or (_tuck_tick % 4) == 0 or rec.get("rig_dirty", false) or parts.size() != int(rec.get("rig_parts_count", -1)):
+	var parts: Array = rec.get("rig_parts", [])
+	var need_poll: bool = bits < 0 or (_tuck_tick % 4) == 0 or bool(rec.get("rig_dirty", false))
+	if need_poll:
+		parts = _live_parts()
 		bits = _live_shot_bits()
 		look = ball_look()
-	var need_sync: bool = rec.get("rig_dirty", false) or rec.get("rig_pod") != pod or int(rec.get("rig_bits", -1)) != bits or String(rec.get("rig_look", "")) != look or parts.size() != int(rec.get("rig_parts_count", -1))
+	var need_sync: bool = rec.get("rig_dirty", false) or rec.get("rig_pod") != pod or int(rec.get("rig_bits", -1)) != bits or String(rec.get("rig_look", "")) != look or (need_poll and parts.size() != int(rec.get("rig_parts_count", -1)))
 	if not need_sync and rig != null and not is_instance_valid(rig):
 		need_sync = true
 	if need_sync:
@@ -1834,6 +1849,8 @@ func fit_pilot_into(pod: Node3D, class_id: String, class_color: Color) -> Dictio
 	pod.add_child(pilot)
 	paint(pilot, {"class": class_color})
 	BallLooks.light_pilot(ball_look(), pilot)
+	for child in pilot.find_children("*", "MeshInstance3D", true, false):
+		(child as MeshInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	InkOutline.apply(pilot, "pilot")
 	var animator := pilot.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if animator != null and animator.has_animation("idle_loop"):
@@ -2507,11 +2524,11 @@ void fragment() {
 			rim.mesh = view.mesh
 			rim.material_override = _materials["warden_cool_fill"]
 			rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			rim.set_meta("no_shadow", true)
 			view.add_child(rim)
 	for child in look_node.get_children():
-		if child is MeshInstance3D and child.material_override == look_node.body_material:
-			_hide_warden_mesh(child, rec)
-	_hide_warden_tree(look_node.jaws_node(), rec)
+		if child.name != "Badge":
+			_hide_warden_tree(child, rec)
 	_hide_warden_tree(kit_node, rec)
 	_add_warden_strokes(base, look_node, warden, rec)
 	InkOutline.apply(base, "warden", _warden_owned(rec))
@@ -2579,9 +2596,8 @@ func _dress_warden_body(warden) -> void:
 	var look_node = warden.look_node()
 	var kit_node = warden.kit_node()
 	for child in look_node.get_children():
-		if child is MeshInstance3D and child.material_override == look_node.body_material:
-			_hide_warden_mesh(child, rec)
-	_hide_warden_tree(look_node.jaws_node(), rec)
+		if child.name != "Badge":
+			_hide_warden_tree(child, rec)
 	_hide_warden_tree(kit_node, rec)
 	warden.add_child(body)
 	InkOutline.apply(body, "warden", _warden_owned(rec))
@@ -2632,8 +2648,9 @@ func _paint_body(root: Node, rec: Dictionary) -> void:
 				var own := slot.begins_with("ancient_light") or slot == "ancient_enamel"
 				rec.materials[slot] = material(slot).duplicate() if own else material(slot)
 			_surface_material(mi, i, rec.materials[slot])
-			if slot == "glass":
+			if slot == "glass" or slot.begins_with("ancient_light") or String(mi.name).begins_with("Shutter") or String(mi.name).begins_with("Vent") or String(mi.name) == "Body":
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				mi.set_meta("no_shadow", true)
 
 
 func _own_clip(player: AnimationPlayer, clip: String) -> void:
@@ -3223,6 +3240,9 @@ func _paint_warden(root: Node, rec: Dictionary, kit := false) -> void:
 			if not rec.materials.has(key):
 				rec.materials[key] = material(slot).duplicate() if slot in ["ancient_light", "ancient_enamel"] else material(slot)
 			_surface_material(root, i, rec.materials[key])
+		if not String(root.name) in ["Housing", "Tower", "JawL", "JawR", "Body"]:
+			root.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			root.set_meta("no_shadow", true)
 	for child in root.get_children():
 		_paint_warden(child, rec, kit)
 
@@ -3342,14 +3362,22 @@ func _rig_warden_chunks(base: Node3D, rec: Dictionary) -> void:
 	rec.core.visible = false
 	for i in 4:
 		var segment := base.find_child("ArmourSegment%d" % i, true, false) as MeshInstance3D
+		if segment != null:
+			segment.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		rec.segments.append(segment)
 		if posture:
 			rec.chunk_marks.append(_warden_chunk_mark(segment))
 	for side in ["L", "R"]:
 		var inner := base.get_node("Jaw%s/Inner%s" % [side, side]) as MeshInstance3D
+		if inner != null:
+			inner.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		inner.visible = posture
 		if posture:
 			_paint_warden_inner(inner)
+	for vi in 3:
+		var vent := base.find_child("Vent%d" % vi, true, false) as MeshInstance3D
+		if vent != null:
+			vent.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	if posture:
 		rec.weak.visible = false
 
@@ -3375,6 +3403,7 @@ func _warden_chunk_mark(segment: MeshInstance3D) -> Node3D:
 	var points := [Vector2(-0.22, 0.5), Vector2(0.1, 0.17), Vector2(-0.1, -0.12), Vector2(0.2, -0.5)]
 	for i in 3:
 		var stroke := MeshInstance3D.new()
+		stroke.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		stroke.mesh = PropMeshes.chalk_stroke(0.09, points[i].distance_to(points[i + 1]))
 		stroke.material_override = mat
 		var mid: Vector2 = (points[i] + points[i + 1]) * 0.5

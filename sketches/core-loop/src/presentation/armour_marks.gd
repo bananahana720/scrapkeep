@@ -36,7 +36,11 @@ func setup(ctx_ref, fx_ref = null) -> void:
 	ctx.events.enemy_struck.connect(_on_struck)
 	ctx.events.run_started.connect(func(_class_id: String):
 		_shown = {}
+		_badged_armours = {}
 		stamped.clear())
+
+
+var _badged_armours := {}
 
 
 func known(armour: String) -> bool:
@@ -58,7 +62,8 @@ func _on_struck(enemy: Node3D, _kind: String, _force: float) -> void:
 	var key := armour + ":" + read
 	if not _shown.has(key) and _stamp(enemy, String(READ_STATES.get(read, ""))):
 		_shown[key] = true
-	if known(armour):
+	if known(armour) and not _badged_armours.has(armour):
+		_badged_armours[armour] = true
 		for other in get_tree().get_nodes_in_group("enemy"):
 			if other is Node3D and DamageFamilies.armour_of(other) == armour:
 				_badge(other)

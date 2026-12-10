@@ -50,6 +50,7 @@ func build(activity_id: String, ring_radius: float, tell := {}, tell_audio = nul
 	column.name = "Column"
 	column.mesh = PropMeshes.activity_column_spire(COLUMN_WIDTH, COLUMN_HEIGHT)
 	column.material_override = _column_material(color)
+	column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	column.position = Vector3.UP * COLUMN_HEIGHT * 0.5
 	add_child(column)
 	glyph = _glyph(String(row.get("shape", "none")), color)
@@ -131,6 +132,7 @@ static func _glyph(shape: String, color: Color) -> Node3D:
 		_:
 			view.mesh = PropMeshes.activity_glyph_cube(GLYPH_SIZE)
 	view.material_override = mat
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	root.add_child(view)
 	return root
 
@@ -175,6 +177,7 @@ static func _ring(radius: float, color: Color) -> Node3D:
 		var dash := MeshInstance3D.new()
 		dash.mesh = dash_mesh
 		dash.material_override = mat
+		dash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		dash.position = Vector3(cos(a), 0.06, sin(a)) * radius
 		dash.rotation.y = -a
 		dash.visibility_range_end = RING_VIEW_END_M
@@ -195,6 +198,7 @@ static func gem(id_ref: String) -> Node3D:
 	var beam := MeshInstance3D.new()
 	beam.mesh = PropMeshes.activity_pay_beam(0.35, 14.0)
 	beam.material_override = _unshaded(_veil(color, BEAM_ALPHA))
+	beam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	beam.position = Vector3.UP * 7.0
 	root.add_child(beam)
 	return root

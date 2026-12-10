@@ -340,7 +340,8 @@ func _physics_process(delta: float) -> void:
 				state = State.CHASE
 				_clock = 0.0
 	if lod_tier == LodTier.NEAR:
-		_pose()
+		if not _lod_horde_active or _lod_horde_rank < 6 or state != State.CHASE or (Engine.get_physics_frames() & 1) == 0:
+			_pose()
 	_paint_cue()
 
 
@@ -392,7 +393,7 @@ func _led_aim(lead: float) -> Vector3:
 
 
 func _intercept(lead: float) -> Vector3:
-	var steps := 10
+	var steps := 5 if (_lod_horde_active and _lod_horde_rank >= 4) else 10
 	var max_t := clampf(PackPressure.MAX_LEAD_S * lead, 0.0, PackPressure.MAX_LEAD_S)
 	var ball_at := _ball()
 	var ball_v: Vector3 = target.planar_velocity()

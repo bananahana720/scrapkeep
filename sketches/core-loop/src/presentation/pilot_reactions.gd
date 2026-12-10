@@ -186,6 +186,9 @@ var _blink_timer := 0.0
 var _quirk_phase := 0.0
 var _substep_accum := 0.0
 var _reduced_motion := false
+var _cached_morph_targets: Array = []
+var _has_iris_cached := false
+var _last_applied_weights := {}
 
 
 static func expression_for(event_or_clip: String) -> Dictionary:
@@ -294,9 +297,28 @@ func bind(pilot: Node, class_id := "") -> void:
 	var current: Node = _pilot_ref.get_ref() if _pilot_ref != null else null
 	if current != pilot:
 		_pilot_ref = weakref(pilot) if pilot != null and is_instance_valid(pilot) else null
+		_rebuild_morph_cache(pilot)
 		reset()
 	if class_id != "":
 		_pilot_class = class_id
+
+
+func _rebuild_morph_cache(pilot: Node) -> void:
+	_cached_morph_targets.clear()
+	_has_iris_cached = false
+	_last_applied_weights.clear()
+	if pilot == null or not is_instance_valid(pilot):
+		return
+	for mi in collect_morph_meshes(pilot):
+		var indices := {}
+		for k in STANDARD_MORPHS:
+			var idx := mi.find_blend_shape_by_name(k)
+			if idx >= 0:
+				indices[String(k)] = idx
+				if k == MORPH_APERTURE:
+					_has_iris_cached = true
+		if not indices.is_empty():
+			_cached_morph_targets.append({"mi": mi, "indices": indices})
 
 
 func set_reduced_motion(enabled: bool) -> void:
@@ -332,9 +354,26 @@ func step(delta: float) -> Dictionary:
 		while _substep_accum >= MORPH_SUBSTEP - 1e-6:
 			_substep_accum = maxf(_substep_accum - MORPH_SUBSTEP, 0.0)
 			_step_fixed(MORPH_SUBSTEP)
-	var pilot := _pilot_node()
-	if pilot != null:
-		apply_morph_weights(pilot, _weights)
+	if not _cached_morph_targets.is_empty():
+		var dirty := _last_applied_weights.is_empty()
+		if not dirty:
+			for k in _weights:
+				if absf(float(_weights[k]) - float(_last_applied_weights.get(k, -1.0))) > 0.002:
+					dirty = true
+					break
+		if dirty:
+			for entry in _cached_morph_targets:
+				var mi: MeshInstance3D = entry["mi"]
+				if not is_instance_valid(mi):
+					continue
+				var indices: Dictionary = entry["indices"]
+				for ks in indices:
+					mi.set_blend_shape_value(int(indices[ks]), clampf(float(_weights.get(ks, 0.0)), 0.0, 1.0))
+			_last_applied_weights = _weights.duplicate()
+	else:
+		var pilot := _pilot_node()
+		if pilot != null:
+			apply_morph_weights(pilot, _weights)
 	return _weights.duplicate()
 
 
@@ -358,6 +397,7 @@ func reset() -> void:
 	_blink_timer = 0.0
 	_quirk_phase = 0.0
 	_substep_accum = 0.0
+	_last_applied_weights.clear()
 	var pilot := _pilot_node()
 	if pilot != null:
 		clear_morphs(pilot)
@@ -390,7 +430,7 @@ func _step_fixed(h: float) -> void:
 			blink_target = 1.0 - (_blink_timer - BLINK_CLOSE_S - BLINK_HOLD_S) / BLINK_OPEN_S
 
 	var quirk_idle := 0.0 if _reduced_motion else maxf(0.0, sin(_quirk_phase)) * 0.14
-	var has_iris := has_morph_key(_pilot_node(), MORPH_APERTURE)
+	var has_iris := _has_iris_cached if not _cached_morph_targets.is_empty() else has_morph_key(_pilot_node(), MORPH_APERTURE)
 	var aperture_idle := 0.08 if (has_iris and not _reduced_motion and _blink_timer < BLINK_TOTAL_S) else 0.0
 
 	var targets := {}

@@ -271,7 +271,10 @@ func step(delta: float, view: Dictionary) -> void:
 func vault_anchor() -> Vector3:
 	if not is_inside_tree():
 		return Vector3.INF
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var enemies: Array = game.combat.spatial_hash.query_radius(game.player.shown_position(), 22.0) \
+		if game != null and game.get("combat") != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP \
+		else get_tree().get_nodes_in_group("enemy")
+	for enemy in enemies:
 		if is_instance_valid(enemy) and enemy.get("kind") == "deflector" and enemy.has_method("vault_anchor"):
 			var at: Vector3 = enemy.vault_anchor()
 			if at != Vector3.INF:
@@ -366,15 +369,25 @@ func word_rects() -> Array[Rect2]:
 	return out
 
 
+var _phys_accum := 0.0
+var _proc_accum := 0.0
+
+
 func _physics_process(delta: float) -> void:
 	if game == null:
 		return
 	if not game.flow.in_play():
 		shown = []
+		_phys_accum = 0.0
 		return
+	_phys_accum += delta
+	if _phys_accum < 0.032:
+		return
+	var step_dt := _phys_accum
+	_phys_accum = 0.0
 	var view := view_of(game.player)
 	view["fight"] = FieldTips.fight_live(game.flow)
-	step(delta, view)
+	step(step_dt, view)
 
 
 func _placements() -> Array:
@@ -407,7 +420,13 @@ func _placements() -> Array:
 	return out
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	_proc_accum += delta
+	if shown.is_empty() and _placed.is_empty():
+		return
+	if _proc_accum < 0.032 and shown.is_empty() == _placed.is_empty():
+		return
+	_proc_accum = 0.0
 	var now := _placements()
 	if now != _placed:
 		_placed = now
