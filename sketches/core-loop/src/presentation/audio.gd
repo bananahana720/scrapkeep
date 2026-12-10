@@ -2150,32 +2150,35 @@ func _on_node_added(node: Node) -> void:
 		_warn_threat.call_deferred(node)
 
 
-func _warn_threat(node: Node) -> void:
-	if not is_instance_valid(node) or not node.is_inside_tree() or not node.is_in_group("threat"):
+func _warn_threat(node) -> void:
+	if not is_instance_valid(node) or not (node is Node):
 		return
-	var kind: String = node.threat_kind()
+	var threat := node as Node
+	if threat.is_queued_for_deletion() or not threat.is_inside_tree() or not threat.is_in_group("threat"):
+		return
+	var kind: String = threat.threat_kind()
 	var row: Dictionary = EventKinds.THREAT_ROWS.get(kind, {})
 	if row.is_empty():
 		return
-	var db: float = PRIORITY_DB[int(row["priority"])] - PRIORITY_DB[Rows.priority(kind)] - _threat_distance_db(node)
+	var db: float = PRIORITY_DB[int(row["priority"])] - PRIORITY_DB[Rows.priority(kind)] - _threat_distance_db(threat)
 	var sounded := play(kind, db, 1.0, "SFX", row["sound"])
-	var attack_id := String(node.get("attack_id")) if node.get("attack_id") is String else ""
+	var attack_id := String(threat.get("attack_id")) if threat.get("attack_id") is String else ""
 	if attack_id != "":
 		var warn_cue := EventKinds.attack_warn_cue(attack_id)
 		if warn_cue != EventKinds.NONE and SfxBank.has_recipe(warn_cue):
 			play(kind, db, 1.0, "SFX", warn_cue)
 	if _live_sfx_voices() < 12:
-		for layer in [node.get("owner_voice"), node.get("mechanic_tag")]:
+		for layer in [threat.get("owner_voice"), threat.get("mechanic_tag")]:
 			if layer is String and layer != "":
 				play(kind, db, 1.0, "SFX", layer)
 	if int(row["priority"]) >= 2:
 		engine.duck(0.55, 0.35)
-	if kind in THREAT_RELEASE and node.has_signal("went_live"):
+	if kind in THREAT_RELEASE and threat.has_signal("went_live"):
 		if sounded:
 			var voices: Array = _voices.get(row["sound"], [])
-			lane_hums[node.get_instance_id()] = voices.back() if not voices.is_empty() else -1
-		node.went_live.connect(_release_threat.bind(node, kind), CONNECT_ONE_SHOT)
-		node.tree_exiting.connect(_end_hum.bind(node.get_instance_id()), CONNECT_ONE_SHOT)
+			lane_hums[threat.get_instance_id()] = voices.back() if not voices.is_empty() else -1
+		threat.went_live.connect(_release_threat.bind(threat, kind), CONNECT_ONE_SHOT)
+		threat.tree_exiting.connect(_end_hum.bind(threat.get_instance_id()), CONNECT_ONE_SHOT)
 
 
 func _release_threat(node: Node, kind: String) -> void:
