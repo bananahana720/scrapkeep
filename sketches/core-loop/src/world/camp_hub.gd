@@ -1365,7 +1365,6 @@ func open_shift_contracts() -> void:
 	note.add_theme_color_override("font_color", Palette.AMBER)
 	box.add_child(note)
 
-	var profile = game.ctx.profile if game.ctx != null else null
 	for row in ShiftBoard.contract_offers():
 		var cid := String(row["id"])
 		var btn := ChoiceButton.new()
@@ -1373,7 +1372,7 @@ func open_shift_contracts() -> void:
 		btn.add_theme_font_override("font", UiFonts.bold())
 		btn.add_theme_font_size_override("font_size", 16)
 		btn.pressed.connect(func():
-			var res := ShiftBoard.sign_contract(cid, profile)
+			var res: Dictionary = game.sign_shift_contract(cid) if game != null and game.has_method("sign_shift_contract") else ShiftBoard.sign_contract(cid, camp_store)
 			if bool(res.get("ok", false)):
 				note.text = "Signed: %s" % String(row["title"])
 			else:

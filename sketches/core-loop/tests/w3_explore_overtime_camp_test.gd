@@ -40,7 +40,7 @@ func _run() -> void:
 	_d11_pre_win_secrets_and_world_finds()
 	_d11_universal_overtime()
 	await _live_game_stage_and_camp()
-	ShiftVariants.force([])
+	ShiftVariants.clear_force()
 	quit(_t.verdict())
 
 
@@ -127,6 +127,7 @@ func _d10_interactables_and_trade_contracts() -> void:
 	_t.check("salvage auction 160 cogs rolls high-impact relic/rare part",
 		bool(won_bid.get("ok", false)) and bool(won_bid.get("high_impact", false)) and String(won_bid.get("part_id", "")) != "",
 		str(won_bid))
+	ev.free()
 
 
 func _d10_exp07_promotion_and_vertical_caches() -> void:
@@ -241,6 +242,26 @@ func _live_game_stage_and_camp() -> void:
 	await physics_frame
 	var hub = game.camp_hub
 	_t.check("CampHub built with Shift Contracts station", hub != null and hub.built and hub.zone_ids().has("shift_contracts"))
+	hub.open_shift_contracts()
+	var contracts_page: Control = game.screens.walk_page()
+	var status_line: Label = contracts_page.find_child("StatusLine", true, false) as Label if contracts_page != null else null
+	var locked_btn: Button = null
+	var rush_btn: Button = null
+	if contracts_page != null:
+		for node in contracts_page.find_children("*", "Button", true, false):
+			var btn := node as Button
+			if btn.text.begins_with("Malpais Monsoon Haul"):
+				locked_btn = btn
+			elif btn.text.begins_with("Double Shift Rush"):
+				rush_btn = btn
+	_t.check("ShiftContractsPage renders contract buttons and status line", contracts_page != null and status_line != null and locked_btn != null and rush_btn != null)
+	if locked_btn != null and rush_btn != null and status_line != null:
+		locked_btn.pressed.emit()
+		_t.eq("locked W2 contract reports gated status via game.sign_shift_contract", status_line.text, "Locked until prior world shifts settle.")
+		rush_btn.pressed.emit()
+		_t.eq("open contract signs cleanly via game.sign_shift_contract", status_line.text, "Signed: Double Shift Rush")
+	game.screens.close_walk_page()
+	await process_frame
 	var sandbox: Sandbox = hub.root.get_node_or_null("CampSandbox") if hub != null and hub.root != null else null
 	_t.check("CampSandbox built with all 4 biome practice pads",
 		sandbox != null and Sandbox.biome_pad_ids() == ["water_sheet_ram", "bank_carve_lip", "verb_switch_shield", "chemistry_dummy"])
@@ -312,5 +333,5 @@ func _live_game_stage_and_camp() -> void:
 		game.world.interact.fire(altar_dev)
 		_t.check("firing risk_crown_west_alcove grants bonus cores", int(game.run.bonus_cores) > cores_before, "before=%d after=%d" % [cores_before, int(game.run.bonus_cores)])
 
-	game.queue_free()
+	game.free()
 	await process_frame

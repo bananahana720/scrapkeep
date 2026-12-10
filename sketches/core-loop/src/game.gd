@@ -663,6 +663,10 @@ func open_board_items() -> void:
 		Parts.opened_items[id] = true
 
 
+func sign_shift_contract(contract_id: String) -> Dictionary:
+	return ShiftBoard.sign_contract(contract_id, ctx.profile if ctx != null else null)
+
+
 func _apply_player_run_options(class_id: String) -> void:
 	if bot_driven or ctx == null or ctx.profile == null or run == null:
 		return
