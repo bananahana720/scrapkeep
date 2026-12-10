@@ -1656,34 +1656,7 @@ class Painter:
 			add_child(instance)
 			_layers[layer] = instance
 			return instance
-		var is_tinted := layer in TINTED_LAYERS
-		var need_depth_pull := soft_on() and is_tinted
-		if not is_tinted:
-			var striped := layer.begins_with("stripe") and striped_on()
-			var plain_key := "plain:%d:%s:%s:%s" % [_priority(layer), str(layer == "fence"), str(striped), str(soft_on())]
-			var shared_mat: StandardMaterial3D = _held_looks.get(plain_key)
-			if shared_mat == null:
-				shared_mat = StandardMaterial3D.new()
-				shared_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-				shared_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-				shared_mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-				shared_mat.no_depth_test = true
-				shared_mat.vertex_color_use_as_albedo = true
-				shared_mat.vertex_color_is_srgb = true
-				shared_mat.render_priority = _priority(layer)
-				shared_mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-				shared_mat.distance_fade_min_distance = FENCE_CLEAR if layer == "fence" else LENS_CLEAR
-				shared_mat.distance_fade_max_distance = FENCE_FULL if layer == "fence" else LENS_FULL
-				if striped:
-					shared_mat.albedo_texture = stripe_texture()
-					shared_mat.uv1_triplanar = true
-					shared_mat.uv1_world_triplanar = true
-					shared_mat.uv1_scale = Vector3.ONE / (STRIPE_PITCH * sqrt(2.0))
-				_held_looks[plain_key] = shared_mat
-			instance.material_override = shared_mat
-			add_child(instance)
-			_layers[layer] = instance
-			return instance
+		var need_depth_pull := soft_on() and layer in TINTED_LAYERS
 		var mat := StandardMaterial3D.new()
 		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 		mat.cull_mode = BaseMaterial3D.CULL_DISABLED

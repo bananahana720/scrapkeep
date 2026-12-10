@@ -380,14 +380,18 @@ func _physics_process(delta: float) -> void:
 		shown = []
 		_phys_accum = 0.0
 		return
-	_phys_accum += delta
-	if _phys_accum < 0.032:
-		return
-	var step_dt := _phys_accum
-	_phys_accum = 0.0
+	var horde_on: bool = game.get("combat") != null and game.combat.spatial_hash.size() > 24
+	if horde_on:
+		_phys_accum += delta
+		if _phys_accum < 0.032:
+			return
+		delta = _phys_accum
+		_phys_accum = 0.0
+	else:
+		_phys_accum = 0.0
 	var view := view_of(game.player)
 	view["fight"] = FieldTips.fight_live(game.flow)
-	step(step_dt, view)
+	step(delta, view)
 
 
 func _placements() -> Array:
@@ -421,12 +425,16 @@ func _placements() -> Array:
 
 
 func _process(delta: float) -> void:
-	_proc_accum += delta
 	if shown.is_empty() and _placed.is_empty():
 		return
-	if _proc_accum < 0.032 and shown.is_empty() == _placed.is_empty():
-		return
-	_proc_accum = 0.0
+	var horde_on: bool = game != null and game.get("combat") != null and game.combat.spatial_hash.size() > 24
+	if horde_on:
+		_proc_accum += delta
+		if _proc_accum < 0.032 and shown.is_empty() == _placed.is_empty():
+			return
+		_proc_accum = 0.0
+	else:
+		_proc_accum = 0.0
 	var now := _placements()
 	if now != _placed:
 		_placed = now

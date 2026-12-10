@@ -123,6 +123,7 @@ var _redraw_dirty := false
 var _redraw_force := true
 var _recompute_parts_sig: Array = []
 var _recompute_tier := -1
+var _recompute_shot_mask := -1
 var _recompute_table = null
 var _recompute_player = null
 var _recompute_class_def = null
@@ -698,14 +699,18 @@ func _step_loot(delta: float) -> void:
 	_speed_tier = tier
 	effects.tick(delta, bus)
 	var horde_on: bool = ctx != null and ctx.get("spawner") != null and ctx.spawner.get("spatial_hash") != null and ctx.spawner.spatial_hash.size() > 24
-	bus.run_budgeted(resolve_commitment, loot_rng, 1 if horde_on else 2, 10)
+	if horde_on:
+		bus.run_budgeted(resolve_commitment, loot_rng, 1, 10)
+	else:
+		bus.run(resolve_commitment, loot_rng)
 
 
 func recompute() -> void:
 	_lenticular_cache_dirty = true
 	_sync_scrap_flags()
 	var tier := Parts.active_tier()
-	var same_parts: bool = _recompute_tier == tier and is_same(Synergies.table, _recompute_table) and is_same(ctx.player, _recompute_player) and is_same(ctx.run.class_def, _recompute_class_def) and ctx.run.parts == _recompute_parts_sig
+	var live_mask: int = int(ctx.tuning.f("shot_bits_live")) if ctx != null and ctx.tuning != null else -1
+	var same_parts: bool = _recompute_tier == tier and _recompute_shot_mask == live_mask and is_same(Synergies.table, _recompute_table) and is_same(ctx.player, _recompute_player) and is_same(ctx.run.class_def, _recompute_class_def) and ctx.run.parts == _recompute_parts_sig
 	sheet = stat_cache.sync(ctx.run.parts)
 	if not same_parts:
 		_fold_shot_masks()
@@ -745,6 +750,7 @@ func recompute() -> void:
 					codex.mark_known(trick_id, PARTICIPANTS)
 		_recompute_parts_sig = ctx.run.parts.duplicate()
 		_recompute_tier = tier
+		_recompute_shot_mask = live_mask
 		_recompute_table = Synergies.table
 		_recompute_player = ctx.player
 		_recompute_class_def = ctx.run.class_def

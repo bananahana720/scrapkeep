@@ -164,7 +164,7 @@ func _pose() -> void:
 			_level_from = _aim_angle
 			_recovering = true
 		if _recovering:
-			var recovery := clampf(_t / 0.25, 0.0, 1.0)
+			var recovery := clampf(_t / 0.20, 0.0, 1.0)
 			_aim_angle = _level_from * (1.0 - smoothstep(0.0, 1.0, recovery))
 			var stops := Vector2(ceilf(_coast_from.x / TAU), ceilf(_coast_from.y / TAU)) * TAU
 			_spin = _coast_from.lerp(stops, 1.0 - pow(1.0 - recovery, 3.0))

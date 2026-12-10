@@ -1407,8 +1407,8 @@ func delivered_damage() -> Dictionary:
 	return _ledger
 
 
-func pending_strike_result(enemy_id: int) -> Dictionary:
-	if not _pending.is_empty() and int(_pending.get("id", 0)) == enemy_id:
+func pending_strike_result(enemy: Node3D) -> Dictionary:
+	if is_instance_valid(enemy) and not _pending.is_empty() and int(_pending.get("id", 0)) == enemy.get_instance_id():
 		var pend_res = _pending.get("result")
 		if pend_res is Dictionary:
 			return pend_res
@@ -1754,15 +1754,17 @@ func _physics_process(delta: float) -> void:
 		var tint_slice: Array = []
 		var tint_slot := int(tick % 6)
 		for enemy in mid_range:
+			if not is_instance_valid(enemy):
+				continue
 			if enemy is EnemyBase:
 				var eb := enemy as EnemyBase
 				if eb.lod_tier != EnemyBase.LodTier.FAR and (eb.lod_slot_id() % 6) == tint_slot:
 					tint_slice.append(eb)
-			elif is_instance_valid(enemy):
+			else:
 				tint_slice.append(enemy)
 		if not tint_slice.is_empty():
 			_tint(tint_slice)
-	elif (tick + 2) % 3 == 0:
+	elif mid_range.size() <= 8 or punch_now() != _last_tint_punch or ram_punch_now() != _last_tint_ram or (tick + 2) % 3 == 0:
 		_tint(mid_range)
 
 
@@ -1971,9 +1973,15 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 	horde_pool.update_far_proxies(_lod_far_proxies)
 
 
+var _last_tint_punch := -1.0
+var _last_tint_ram := -1.0
+
+
 func _tint(enemies = null) -> void:
 	var punch := punch_now()
 	var ram := ram_punch_now()
+	_last_tint_punch = punch
+	_last_tint_ram = ram
 	var pool: Array = enemies if enemies is Array else _enemies_pool()
 	for enemy in pool:
 		if not is_instance_valid(enemy) or not enemy.has_method("set_tint") or enemy.is_dead() or enemy.plating <= 0.0:

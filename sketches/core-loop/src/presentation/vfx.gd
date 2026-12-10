@@ -669,9 +669,11 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 		return {}
 	var resolved_class := priority_class if priority_class != "" else Density.class_of_kind(kind)
 	var is_governed := resolved_class in Density.GOVERNED_CLASSES
-	if is_governed:
+	var root_node = ctx.get("root") if ctx != null else null
+	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
+	var threat := in_threat_window()
+	if is_governed and (threat or horde_on):
 		_sync_vfx_bucket()
-		var threat := in_threat_window()
 		if kind in MOOK_GLYPH_KINDS:
 			var mook_cap := HORDE_MOOK_THREAT_CAP if threat else HORDE_MOOK_GLYPH_CAP
 			if _bucket_mook_glyphs >= mook_cap:
@@ -680,7 +682,7 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 		if _bucket_governed_glyphs >= gov_cap:
 			return {}
 	var governed := Density.live().apply(resolved_class, 0.9, 1.0, life)
-	if in_threat_window() and is_governed:
+	if threat and is_governed:
 		governed = Vector3(governed.x * 0.65, governed.y * 0.78, governed.z * 0.75)
 	size_from *= governed.y
 	size_to *= governed.y
@@ -693,9 +695,9 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 			break
 		if g["t"] > slot["t"]:
 			slot = g
-	if is_governed and float(slot["t"]) < 0.15:
+	if is_governed and (threat or horde_on) and float(slot["t"]) < 0.15:
 		return {}
-	if is_governed:
+	if is_governed and (threat or horde_on):
 		_bucket_governed_glyphs += 1
 		if kind in MOOK_GLYPH_KINDS:
 			_bucket_mook_glyphs += 1
@@ -796,7 +798,8 @@ func _on_dismounted(velocity: Vector3) -> void:
 
 
 func _on_shot(_weapon: String, from: Vector3, to: Vector3) -> void:
-	if ctx != null and is_instance_valid(ctx.root) and bool(ctx.root.get_meta("horde_active", false)):
+	var root_node = ctx.get("root") if ctx != null else null
+	if root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false)):
 		if _clock - _shot_glyph_at < 0.045:
 			return
 		_shot_glyph_at = _clock
@@ -816,7 +819,8 @@ func _hot(kind: String) -> Color:
 func _on_struck(enemy: Node3D, _kind: String, force: float) -> void:
 	if not is_instance_valid(enemy) or not enemy.is_inside_tree():
 		return
-	if force < 20.0 and ctx != null and is_instance_valid(ctx.root) and bool(ctx.root.get_meta("horde_active", false)):
+	var root_node2 = ctx.get("root") if ctx != null else null
+	if force < 20.0 and root_node2 != null and is_instance_valid(root_node2) and bool(root_node2.get_meta("horde_active", false)):
 		if _clock - _struck_glyph_at < 0.045:
 			return
 		_struck_glyph_at = _clock
@@ -864,7 +868,8 @@ func _make_sparkle() -> CPUParticles3D:
 
 func _on_scrap(amount: int, at: Vector3, _total: int) -> void:
 	var frame := Engine.get_process_frames()
-	var horde_on := ctx != null and is_instance_valid(ctx.root) and bool(ctx.root.get_meta("horde_active", false))
+	var root_node = ctx.get("root") if ctx != null else null
+	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
 	if horde_on and frame - _scrap_sparkle_frame < 3:
 		return
 	if frame != _scrap_sparkle_frame:
@@ -939,7 +944,8 @@ func _process(delta: float) -> void:
 	if _launch_boost > 0.0:
 		tier = SpeedTier.BLAZING
 	_trail_accum += delta
-	var horde_on := ctx != null and is_instance_valid(ctx.root) and bool(ctx.root.get_meta("horde_active", false))
+	var root_node = ctx.get("root") if ctx != null else null
+	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
 	var trail_interval := 0.032 if horde_on else 0.016
 	if trails and _trail_accum >= trail_interval:
 		var step_dt := _trail_accum
@@ -1009,7 +1015,8 @@ func _draw_trail(tier: int) -> void:
 	# Two separated concentric arcs (upper warm gold-amber, lower turquoise/cream) with clean gap & balanced solid ink borders.
 	var off_cyan := -0.42
 	var off_gold := 0.56
-	var horde_on := ctx != null and is_instance_valid(ctx.root) and bool(ctx.root.get_meta("horde_active", false))
+	var root_node = ctx.get("root") if ctx != null else null
+	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
 	_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, width + ink_border, Palette.CHARCOAL, 0.98, -0.014, off_cyan, true, true)
 	if not horde_on:
 		_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, sub_w + ink_border * 0.92, Palette.CHARCOAL, 0.98, -0.014, off_gold, true, true)
@@ -1367,10 +1374,14 @@ func kill_look(at: Vector3, scale: float, pilot := Color.TRANSPARENT) -> void:
 		Density.live().apply(Density.class_of_kind("enemy_killed"), 1.0, 1.0, 1.0), punch)
 	var fx := FxLibrary.effects("enemy_killed")
 	var threat := in_threat_window()
-	_sync_vfx_bucket()
+	var root_node = ctx.get("root") if ctx != null else null
+	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
+	if threat or horde_on:
+		_sync_vfx_bucket()
 	var fx_cap := HORDE_FX_THREAT_CAP if threat else HORDE_FX_CAP
-	if _bucket_fx < fx_cap:
-		_bucket_fx += 1
+	if (not threat and not horde_on) or _bucket_fx < fx_cap:
+		if threat or horde_on:
+			_bucket_fx += 1
 		for id in fx:
 			_fire_fx(id, "enemy_killed", int(ceil(float(fx[id]) * scale)), at + Vector3.UP * 0.6, tint)
 	burst("debris", at + Vector3.UP * 0.5, Palette.CHARCOAL, int(ceil(float(row["debris"]) * scale)))

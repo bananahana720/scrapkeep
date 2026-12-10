@@ -1745,17 +1745,18 @@ func _process(delta: float) -> void:
 	damage_numbers.step(delta)
 	pickup_lines.step(delta)
 	_hud_ach_accum += delta
-	_hud_lore_accum += delta
+	_step_lore(delta)
+	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP
+	if reticle != null:
+		reticle.horde_active = horde_on
 	_hud_mid_accum += delta
 	_hud_slow_accum += delta
-	var hud_mid: bool = _hud_poll_tick == 0 or _hud_mid_accum >= (0.032 if bool(game.flow.in_arena) else 0.048)
+	var hud_mid: bool = (_hud_poll_tick == 0 or _hud_mid_accum >= (0.032 if bool(game.flow.in_arena) else 0.048)) if horde_on else true
 	if hud_mid:
 		_hud_mid_accum = 0.0
 		_step_curse()
 		_step_ach(_hud_ach_accum)
 		_hud_ach_accum = 0.0
-		_step_lore(_hud_lore_accum)
-		_hud_lore_accum = 0.0
 		_sync_glyphs()
 		_follow_rogue()
 
@@ -1764,6 +1765,8 @@ func _process(delta: float) -> void:
 	if hud_mid or not playing:
 		_sync_called_shot_cue(playing)
 	var flow_arena: bool = bool(flow.in_arena)
+	if hud_mid or flow_arena or not playing:
+		place_prompts(size, playing)
 	var playing_int := 1 if playing else 0
 	if playing_int != _hud_last_playing:
 		_hud_last_playing = playing_int
@@ -1793,7 +1796,6 @@ func _process(delta: float) -> void:
 	if hud_mid or not playing:
 		_step_companion(playing)
 	if not playing:
-		place_prompts(size, playing)
 		_hud_poll_tick = 0
 		_hud_mid_accum = 0.0
 		_hud_slow_accum = 0.0
@@ -1806,10 +1808,9 @@ func _process(delta: float) -> void:
 		return
 	var flow_state: String = flow.state_name()
 	var slow_gap := 0.048 if flow_arena else 0.096
-	var hud_slow: bool = flow_arena or delta <= 0.0 or _hud_poll_tick == 0 or (not hud_mid and _hud_slow_accum >= slow_gap) or flow_state != _hud_last_state or flow_arena != _hud_last_arena
+	var hud_slow: bool = (flow_arena or delta <= 0.0 or _hud_poll_tick == 0 or (not hud_mid and _hud_slow_accum >= slow_gap) or flow_state != _hud_last_state or flow_arena != _hud_last_arena) if horde_on else true
 	if hud_slow:
 		_hud_slow_accum = 0.0
-		place_prompts(size, playing)
 	_hud_poll_tick += 1
 	_hud_last_state = flow_state
 	_hud_last_arena = flow_arena
@@ -1903,7 +1904,7 @@ func _process(delta: float) -> void:
 			part_name.follow(Vector2(over.x, danger_mark.rect().position.y) if danger_mark.visible else over)
 		else:
 			danger_mark.visible = false
-	if hud_slow and not _piece_sizes_match():
+	if not _piece_sizes_match():
 		layout(size)
 
 	var hold: float = game.restart_hold_fraction()
@@ -2043,7 +2044,8 @@ func _physics_process(delta: float) -> void:
 	if _engaged:
 		_struggle.step(delta)
 	_hud_phys_tick += 1
-	var slow_phys: bool = (_hud_phys_tick % 6) == 0
+	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP
+	var slow_phys: bool = not horde_on or (_hud_phys_tick % 6) == 0
 	if slow_phys:
 		var activities = game.world.activities if game.world != null else null
 		_site = activities.at_hand(game.player.shown_position(), _site if is_instance_valid(_site) else null) if activities != null and game.flow != null and game.flow.in_play() else null

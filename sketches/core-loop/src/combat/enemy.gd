@@ -223,6 +223,7 @@ var _lod_horde_rank := 0
 var _lod_horde_active := false
 var _lod_shadow_state := -1
 var _lod_last_step_tick := -1
+var _lod_physics_paused := false
 var _proxy_rendered_cached := false
 var _proxy_rendered_init := false
 var _shader_instances: Array[GeometryInstance3D] = []
@@ -1035,7 +1036,8 @@ func _die() -> void:
 	var land := Callable(terrain, "height") if not ringed_out and is_on_floor() and terrain != null else Callable()
 	var pool: HordePool = HordePool.for_root(world_root) as HordePool
 	var horde_mode: bool = world_root != null and bool(world_root.get_meta("horde_active", false))
-	var use_pooled: bool = pooled_archetype and pool != null and pool.is_poolable_kind(kind) \
+	var poolable := pool != null and (pool.is_poolable_kind(kind) if horde_mode else (kind == "chaser" or kind == "swarm_remnant"))
+	var use_pooled: bool = pooled_archetype and poolable \
 		and (horde_mode or not (not ringed_out and is_instance_valid(_clips) and lod_tier == LodTier.NEAR))
 	if use_pooled or (horde_mode and pool != null):
 		visible = false
@@ -1142,6 +1144,8 @@ func reset_for_pool() -> void:
 				var mark: Node = (parent_node as Node).get_node_or_null(mark_name)
 				if is_instance_valid(mark):
 					mark.free()
+	_lod_last_step_tick = -1
+	_lod_physics_paused = false
 	_knock = Vector3.ZERO
 	velocity = Vector3.ZERO
 	_far_floor_x = INF
@@ -1384,13 +1388,9 @@ func open_ring_out() -> void:
 
 
 func ring_outs_here() -> bool:
-	if terrain == null:
+	if terrain == null or not terrain.has_method("world") or terrain.world() != RING_OUT_WORLD:
 		return false
-	var tid: int = terrain.get_instance_id()
-	if tid != _ring_out_tid:
-		_ring_out_tid = tid
-		_ring_out_cached = terrain.has_method("world") and terrain.world() == RING_OUT_WORLD and not _ring_out_kept.has(kind) and not _Roster.is_boss_piece(kind)
-	return _ring_out_cached
+	return not _ring_out_kept.has(kind) and not _Roster.is_boss_piece(kind)
 
 
 func ring_out() -> void:
@@ -1825,7 +1825,14 @@ func set_lod_tier(next_tier: int) -> void:
 	if far and is_instance_valid(_status_rig):
 		_status_rig.visible = false
 	var near_idle_throttle := near and _lod_horde_active and _lod_horde_rank >= 4 and not _is_priority and not is_telegraphing() and _knocked_speed() < 1.0 and is_on_floor()
-	set_physics_process((near and not near_idle_throttle) or _is_priority)
+	var want_physics := (near and not near_idle_throttle) or _is_priority
+	if want_physics:
+		if _lod_physics_paused and not _dead:
+			_lod_physics_paused = false
+			set_physics_process(true)
+	elif is_physics_processing():
+		_lod_physics_paused = true
+		set_physics_process(false)
 	if far:
 		collision_layer = 0
 		collision_mask = 0
@@ -1859,8 +1866,10 @@ func set_lod_horde_context(rank: int, horde_active: bool) -> void:
 		var throttle_near := horde_active and rank >= 4 and not _is_priority and not is_telegraphing() and _knocked_speed() < 1.0 and is_on_floor()
 		if throttle_near:
 			if is_physics_processing():
+				_lod_physics_paused = true
 				set_physics_process(false)
-		elif not is_physics_processing() and not _dead:
+		elif _lod_physics_paused and not is_physics_processing() and not _dead:
+			_lod_physics_paused = false
 			_lod_last_step_tick = Engine.get_physics_frames()
 			set_physics_process(true)
 
@@ -1869,12 +1878,16 @@ func step_near_due(tick_dt: float, slot_tick: int) -> void:
 	if _dead or lod_tier != LodTier.NEAR:
 		return
 	if _is_priority or not _lod_horde_active or _lod_horde_rank < 4 or is_telegraphing() or _knocked_speed() >= 1.0 or not is_on_floor():
-		if not is_physics_processing():
+		if _lod_physics_paused and not is_physics_processing():
+			_lod_physics_paused = false
 			_lod_last_step_tick = slot_tick
 			set_physics_process(true)
 		return
 	if is_physics_processing():
+		_lod_physics_paused = true
 		set_physics_process(false)
+	elif not _lod_physics_paused:
+		return
 	var elapsed_ticks := maxi(1, slot_tick - _lod_last_step_tick) if _lod_last_step_tick >= 0 else 1
 	_lod_last_step_tick = slot_tick
 	var step_dt := clampf(float(elapsed_ticks) * tick_dt, tick_dt, 0.15)
@@ -1889,7 +1902,10 @@ func step_lod_due(tick_dt: float, slot_tick: int) -> void:
 	if _dead or lod_tier == LodTier.NEAR or _is_priority:
 		return
 	if is_physics_processing():
+		_lod_physics_paused = true
 		set_physics_process(false)
+	elif not _lod_physics_paused:
+		return
 	var elapsed_ticks := maxi(1, slot_tick - _lod_last_step_tick) if _lod_last_step_tick >= 0 else 1
 	_lod_last_step_tick = slot_tick
 	var step_dt := clampf(float(elapsed_ticks) * tick_dt, tick_dt, 0.25)
@@ -1910,12 +1926,16 @@ func step_lod_tick(tick_dt: float, slot_tick: int) -> void:
 	if _dead:
 		return
 	if lod_tier == LodTier.NEAR or _is_priority:
-		if not is_physics_processing():
+		if _lod_physics_paused and not is_physics_processing():
+			_lod_physics_paused = false
 			set_physics_process(true)
 		_lod_tick_accum = 0.0
 		return
 	if is_physics_processing():
+		_lod_physics_paused = true
 		set_physics_process(false)
+	elif not _lod_physics_paused:
+		return
 	_lod_tick_accum += tick_dt
 	var stride := (3 if is_telegraphing() else 6) if lod_tier == LodTier.MID else 9
 	if (slot_tick + _unit_serial) % stride != 0:

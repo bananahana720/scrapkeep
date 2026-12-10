@@ -536,7 +536,7 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var result := {"dealt": force, "punch": force, "full": true, "part": "", "plating": 0.0}
 	var used_pending := false
 	if ctx != null and ctx.spawner != null and is_instance_valid(enemy) and ctx.spawner.has_method("pending_strike_result"):
-		var pend_res: Dictionary = ctx.spawner.pending_strike_result(enemy.get_instance_id())
+		var pend_res: Dictionary = ctx.spawner.pending_strike_result(enemy)
 		if not pend_res.is_empty():
 			result = pend_res
 			used_pending = true
@@ -710,7 +710,7 @@ func _flush_hits() -> Dictionary:
 		crit = crit or hit["crit"]
 		shear = shear or bool(hit.get("shear", false))
 		var enemy_ref = hit.get("enemy")
-		if enemy_ref is Node and is_instance_valid(enemy_ref) and not targets.has(enemy_ref):
+		if is_instance_valid(enemy_ref) and enemy_ref is Node and not targets.has(enemy_ref):
 			targets.append(enemy_ref)
 		if hit.get("dir", Vector3.ZERO) != Vector3.ZERO:
 			impact_dir = Vector3(hit["dir"])

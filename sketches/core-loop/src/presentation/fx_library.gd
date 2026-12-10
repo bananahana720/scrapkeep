@@ -837,8 +837,9 @@ static func burst(parent: Node, id: String, at: Vector3, count := -1, tint := Co
 		parent.set_meta("_fx_burst_pools", pools)
 	var list: Array = entry["list"]
 	var idx: int = int(entry["next"]) % list.size()
-	var p := list[idx] as GPUParticles3D
-	if not is_instance_valid(p) or not p.is_inside_tree():
+	var raw = list[idx]
+	var p: GPUParticles3D = raw as GPUParticles3D if is_instance_valid(raw) else null
+	if p == null or not p.is_inside_tree():
 		p = build(id)
 		p.one_shot = true
 		p.explosiveness = float(spec(id).get("explosive", 1.0))

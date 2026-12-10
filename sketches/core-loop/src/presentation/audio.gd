@@ -318,13 +318,9 @@ func _init() -> void:
 
 func _log_cue(entry: Array) -> void:
 	cue_log_total += 1
-	if cue_log_cap > 0 and cue_log.size() >= cue_log_cap:
-		if cue_log_cap >= 512:
-			if cue_log.size() >= cue_log_cap + 256:
-				cue_log = cue_log.slice(cue_log.size() - cue_log_cap + 1)
-		else:
-			while cue_log.size() >= cue_log_cap:
-				cue_log.pop_front()
+	if cue_log_cap > 0:
+		while cue_log.size() >= cue_log_cap:
+			cue_log.pop_front()
 	cue_log.push_back(entry)
 
 
@@ -879,17 +875,12 @@ func note_menu_nav() -> void:
 
 func _step_menu_sounds() -> void:
 	var nav := false
-	var accept := false
-	var cancel := false
-	if Input.is_anything_pressed():
-		for action in MenuSounds.NAV:
-			nav = nav or Input.is_action_pressed(action)
-		for code in MenuSounds.WASD:
-			nav = nav or Input.is_physical_key_pressed(code)
-		accept = Input.is_action_pressed("ui_accept")
-		cancel = Input.is_action_pressed("ui_cancel")
+	for action in MenuSounds.NAV:
+		nav = nav or Input.is_action_pressed(action)
+	for code in MenuSounds.WASD:
+		nav = nav or Input.is_physical_key_pressed(code)
 	var held := get_viewport().gui_get_focus_owner() != null
-	for kind in _menu_sounds.step(nav, accept, cancel, held):
+	for kind in _menu_sounds.step(nav, Input.is_action_pressed("ui_accept"), Input.is_action_pressed("ui_cancel"), held):
 		match kind:
 			"menu_move":
 				play("menu_move", 0.0, 1.0, "UI", "menu_move", 0)
@@ -920,7 +911,7 @@ func _process(delta: float) -> void:
 	_poll_step += 1
 	_ear_accum += delta
 	_mix_accum += delta / maxf(Engine.time_scale, 0.05)
-	if (mid_poll or (ctx != null and ctx.flow != null and not ctx.flow.in_play())) and is_inside_tree():
+	if is_inside_tree():
 		_step_menu_sounds()
 	engine.pause_gain = 0.45 if get_tree().paused else 1.0
 	if ace != null:
@@ -2062,6 +2053,10 @@ func cue_context() -> Dictionary:
 
 func _admit_horde_event(kind: String, cap := HORDE_MOOK_TICK_CAP) -> bool:
 	if not sound_ready:
+		return true
+	var root_node = ctx.get("root") if ctx != null else null
+	var horde_on: bool = root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
+	if not horde_on:
 		return true
 	var tick_id := int(Engine.get_process_frames())
 	if tick_id != _horde_tick_id:
@@ -4093,6 +4088,7 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 		play("enemy_struck", -2.0, Harmony.ratio(lerpf(0.0, 9.0, 1.0 - _integrity(enemy))), "SFX", "vault_rise")
 		return
 	if not _admit_horde_event("enemy_struck", 1):
+		_pay_beat(enemy, kind)
 		return
 	var contact := kind in ["stomp", "ram", "slam"]
 	var db := lerpf(-6.0, 1.0, clampf(force / 30.0, 0.0, 1.0)) if contact else -5.0

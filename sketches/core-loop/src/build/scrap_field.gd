@@ -920,8 +920,6 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 	var need_spin_range := (idle_anim_frame and motion_on) or (not motion_on and not _motion_snapped)
 	var active_range := maxf(maxf(reach, spin_cap) if need_spin_range else reach, COLLECT)
 	var active_sq := active_range * active_range
-	var stride_uncaught := 3 if (n_items > 96 and not need_spin_range) else (2 if (n_items > 64 and not need_spin_range) else 1)
-	var stride_parity := phys_frame % stride_uncaught if stride_uncaught > 1 else 0
 	var aware_reach := reach * 1.65
 	var aware_span := maxf(1.0, aware_reach - reach)
 	var off_origin := global_position != Vector3.ZERO
@@ -937,9 +935,6 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 			is_caught = pi.is_caught
 			is_recovery = pi.is_recovery
 			if not is_caught and not is_recovery:
-				if stride_uncaught > 1 and (i % stride_uncaught) != stride_parity:
-					i -= 1
-					continue
 				var ip := pi.position
 				var dx := ball_local.x - ip.x
 				if dx > active_range or dx < -active_range:

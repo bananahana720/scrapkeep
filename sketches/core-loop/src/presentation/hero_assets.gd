@@ -606,8 +606,7 @@ func _process(delta: float) -> void:
 		if not is_instance_valid(player):
 			_players.erase(key)
 			continue
-		if rec.get("class", "") == "" or (run_anim and (_tuck_tick & 15) == 0):
-			_fit(rec)
+		_fit(rec)
 		if run_anim:
 			_steer_pod(rec, player, anim_dt)
 			_step_mecha(rec, player, anim_dt)
@@ -1545,8 +1544,9 @@ func _on_weapon_shot_fired() -> void:
 	if _live_weapon_driver() != null:
 		return
 	for rec in _players.values():
-		var pod: Node3D = rec.get("pod")
-		if pod == null or not is_instance_valid(pod):
+		var pod_raw = rec.get("pod")
+		var pod: Node3D = pod_raw as Node3D if is_instance_valid(pod_raw) else null
+		if pod == null:
 			continue
 		var ring := pod.get_node_or_null("WeaponRing") as Node3D
 		if ring == null:
@@ -1561,8 +1561,9 @@ func _on_weapon_part_gained() -> void:
 	var parts := _live_parts()
 	for rec in _players.values():
 		rec["rig_dirty"] = true
-		var pod: Node3D = rec.get("pod")
-		if pod != null and is_instance_valid(pod):
+		var pod_raw = rec.get("pod")
+		var pod: Node3D = pod_raw as Node3D if is_instance_valid(pod_raw) else null
+		if pod != null:
 			var rig := sync_weapon_rig(pod, bits, parts)
 			rec["rig_pod"] = pod
 			rec["rig_bits"] = bits
@@ -1584,10 +1585,12 @@ func _live_parts() -> Array:
 
 
 func _step_weapon_rig(rec: Dictionary, delta: float) -> void:
-	var pod: Node3D = rec.get("pod")
-	if pod == null or not is_instance_valid(pod):
+	var pod_raw = rec.get("pod")
+	var pod: Node3D = pod_raw as Node3D if is_instance_valid(pod_raw) else null
+	if pod == null:
 		return
-	var rig: Node3D = rec.get("rig_ref")
+	var rig_raw = rec.get("rig_ref")
+	var rig: Node3D = rig_raw as Node3D if is_instance_valid(rig_raw) else null
 	var bits: int = int(rec.get("rig_bits", -1))
 	var look: String = String(rec.get("rig_look", ""))
 	var parts: Array = rec.get("rig_parts", [])
@@ -1597,7 +1600,7 @@ func _step_weapon_rig(rec: Dictionary, delta: float) -> void:
 		bits = _live_shot_bits()
 		look = ball_look()
 	var need_sync: bool = rec.get("rig_dirty", false) or rec.get("rig_pod") != pod or int(rec.get("rig_bits", -1)) != bits or String(rec.get("rig_look", "")) != look or (need_poll and parts.size() != int(rec.get("rig_parts_count", -1)))
-	if not need_sync and rig != null and not is_instance_valid(rig):
+	if not need_sync and rig_raw != null and rig == null:
 		need_sync = true
 	if need_sync:
 		rig = sync_weapon_rig(pod, bits, parts)

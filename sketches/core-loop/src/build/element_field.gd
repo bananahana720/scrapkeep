@@ -1079,7 +1079,10 @@ func _evolution_strike(enemy: Node3D, damage: float, source: String) -> bool:
 	if ctx == null or ctx.spawner == null or damage <= 0.0 or not is_instance_valid(enemy) \
 			or (enemy.has_method("is_dead") and enemy.is_dead()):
 		return false
-	ctx.spawner.strike(enemy, EVOLUTION_STRIKE, damage, "", source)
+	if ctx.spawner.get_method_argument_count(&"strike") >= 5:
+		ctx.spawner.strike(enemy, EVOLUTION_STRIKE, damage, "", source)
+	else:
+		ctx.spawner.strike(enemy, EVOLUTION_STRIKE, damage)
 	return true
 
 

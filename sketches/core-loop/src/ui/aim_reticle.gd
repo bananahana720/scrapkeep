@@ -144,6 +144,7 @@ var _d_pulse_bucket := -1
 var _was_animating := false
 var _anim_redraw_ms := -1000
 var _redraws := 0
+var horde_active := false
 
 
 func setup(player_ref, camera_ref: Camera3D) -> void:
@@ -207,8 +208,9 @@ func _process(delta: float) -> void:
 	var cam_xform := camera.global_transform if has_snap and camera != null else Transform3D()
 	var cam_fov := camera.fov if has_snap and camera != null else 0.0
 	var glyph := q_glyph() if q_shown() else ""
-	var pulse_bucket := int(Time.get_ticks_msec() / 66) if (meter_full and not reduced_motion) else -1
-	var animating := _shake_left > 0.0 or _ack_left > 0.0 or _hit_tick_left > 0.0 or _deflect_pip_left > 0.0 or (meter_full and pulse_bucket != _d_pulse_bucket)
+	var horde_on := horde_active
+	var pulse_bucket := int(Time.get_ticks_msec() / 66) if (meter_full and not reduced_motion and horde_on) else -1
+	var animating := _shake_left > 0.0 or _ack_left > 0.0 or _hit_tick_left > 0.0 or _deflect_pip_left > 0.0 or (meter_full and (not horde_on or pulse_bucket != _d_pulse_bucket))
 	var cover_val := snappedf(_cover, 0.05)
 	var harpoon_q := snappedf(harpoon_fill, 0.04)
 	var gauge_q := snappedf(gauge, 0.03)
@@ -233,7 +235,7 @@ func _process(delta: float) -> void:
 		or cover_val != _d_cover \
 		or (has_snap and (snap_point != _d_snap_point or cam_xform != _d_cam_xform))
 	var now_ms := Time.get_ticks_msec()
-	var smooth_due := (smooth_dirty or animating) and now_ms - _anim_redraw_ms >= 32
+	var smooth_due := (animating and (not horde_on or now_ms - _anim_redraw_ms >= 32)) or (smooth_dirty and (not horde_on or now_ms - _anim_redraw_ms >= 32))
 	var anim_due := (not animating and _was_animating) or smooth_due
 	var dirty := instant_dirty or anim_due
 	if dirty:

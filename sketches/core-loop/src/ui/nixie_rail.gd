@@ -473,19 +473,8 @@ func _refresh() -> void:
 		sig.append([tube["id"], roundi(tube["r"]), roundi(_rise(tube)), digit,
 			fill_px, roundi(_needle_at(tube) * 0.25), t_light, d_light])
 	if sig != _drawn:
-		var now_ms := Time.get_ticks_msec()
-		if id_sig == _last_id_sig and now_ms - _last_quiver_ms < 90:
-			return
-		_last_id_sig = id_sig
-		_last_core_sig = core_sig
-		_last_quiver_ms = now_ms
 		_drawn = sig
 		queue_redraw()
-
-
-var _last_id_sig: Array = []
-var _last_core_sig: Array = []
-var _last_quiver_ms := -1000
 
 
 func _slide_x() -> float:
