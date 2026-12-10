@@ -26,7 +26,7 @@ const AbilitySlots := preload("res://src/ui/ability_slots.gd")
 # The cue log, not speakers.
 
 const RELEASE := {"sable": "sable_arpeggio", "rivet": "rivet_hihat_roll", "kest": "kest_low_thump",
-	"tarn": "tarn_latch_tear", "tally": "tally_balance_due", "cannon": "cannon_recall"}
+	"tarn": "tarn_latch_tear", "tally": "tally_balance_due", "cannon": "cannon_recall", "patch": "patch_splice_snap"}
 const HOLDS := {"mag_pit": "hold_pit", "anchor_tether": "hold_tether", "air_net": "hold_net", "bola_wrap": "hold_bola",
 	"gyro_drift": "hold_riser"}
 const ARRIVALS := {"fleet": "fleet_motif", "reactor": "reactor_tick", "swarm": "swarm_lock", "mind": "mind_kest"}
@@ -92,10 +92,14 @@ func _initialize() -> void:
 	_game.presentation = FakePresentation.new()
 	_game.presentation.audio = _audio
 	root.add_child(_game)
+	_run.call_deferred()
 
-	_class_cues()
+
+func _run() -> void:
+	await _class_cues()
 	_holds()
 	_shop()
+	await process_frame
 	_arrivals()
 	_babble()
 	_callout()
@@ -111,6 +115,7 @@ func _class_cues() -> void:
 	var heard: Array = []
 	var ok := true
 	for def in ClassDef.all():
+		await process_frame
 		var motif: String = def.motif
 		# 2026-10-05 (alpha wave 16 cannon-look): every pilot has its own motif; no stand-in skip
 		_events.run_started.emit(def.id)

@@ -548,10 +548,24 @@ func _live_enemies(override: Array = []) -> Array:
 	return out
 
 
+func _horde_spatial_hash():
+	if combat != null and combat.get("spatial_hash") != null and combat.spatial_hash.size() > combat.HORDE_NEAR_CAP:
+		return combat.spatial_hash
+	return null
+
+
+func _enemies_in_radius(at: Vector3, radius: float, pad := 2.5, exclude: Object = null) -> Array:
+	var sh = _horde_spatial_hash()
+	if sh != null:
+		return sh.query_radius(at, radius, pad, exclude)
+	return _live_enemies()
+
+
 func _nearest_enemy(at: Vector3, reach: float, exclude_ids: Array = []) -> Node3D:
 	var best: Node3D = null
 	var best_d := reach
-	for enemy in _live_enemies():
+	var candidates := _enemies_in_radius(at, reach, 0.5)
+	for enemy in candidates:
 		if enemy.get_instance_id() in exclude_ids:
 			continue
 		var d := at.distance_to((enemy as Node3D).global_position)
@@ -629,7 +643,9 @@ func _step_orbitals(delta: float, enemies: Array) -> void:
 			var base_col: Color = Palette.COPPER if furnace else ORBITAL_COLORS[i % ORBITAL_COLORS.size()]
 			var col := base_col.lerp(Palette.AMBER, clampf(0.14 * float(tier), 0.0, 0.45))
 			_satellite_mm.set_instance_color(i, col)
-		for enemy in enemies:
+		var sh_orb = _horde_spatial_hash() if enemies.size() > 16 else null
+		var orb_candidates: Array = sh_orb.query_radius(pos, ORBIT_HIT_RADIUS + 2.5, 0.5) if sh_orb != null else enemies
+		for enemy in orb_candidates:
 			var e := enemy as Node3D
 			var epos := e.global_position
 			var dx := epos.x - pos.x
@@ -668,7 +684,9 @@ func _trigger_gyro_foundry(at: Vector3, primary: Node3D, enemies: Array) -> void
 	_fx_shockwave(at, GYRO_FOUNDRY_RADIUS, Palette.AMBER)
 	var quake_dmg := GYRO_FOUNDRY_DAMAGE * _weapon_damage_scale()
 	var hits := 0
-	for enemy in enemies:
+	var sh_gyro = _horde_spatial_hash() if enemies.size() > 16 else null
+	var candidates: Array = sh_gyro.query_radius(at, GYRO_FOUNDRY_RADIUS, 0.5, primary) if sh_gyro != null else enemies
+	for enemy in candidates:
 		var e := enemy as Node3D
 		if e == primary or (e.has_method("is_dead") and e.is_dead()):
 			continue
@@ -722,7 +740,9 @@ func _step_slag_zones(delta: float, enemies: Array) -> void:
 			zone["tick"] = SLAG_TICK_S
 			var centre: Vector3 = zone["at"]
 			var radius: float = float(zone["radius"])
-			for enemy in enemies:
+			var sh_zone = _horde_spatial_hash() if enemies.size() > 16 else null
+			var zone_candidates: Array = sh_zone.query_radius(centre, radius, 0.5) if sh_zone != null else enemies
+			for enemy in zone_candidates:
 				var e := enemy as Node3D
 				var flat := e.global_position - centre
 				flat.y = 0.0
@@ -819,7 +839,9 @@ func _step_ghost_conductor(enemies: Array) -> void:
 			continue
 		linked += 1
 		var hpos: Vector3 = (husk as Node3D).global_position
-		for enemy in enemies:
+		var sh_line = _horde_spatial_hash() if enemies.size() > 16 else null
+		var line_candidates: Array = sh_line.query_segment(ball, hpos, width * 0.5, 2.5) if sh_line != null else enemies
+		for enemy in line_candidates:
 			var e := enemy as Node3D
 			var eid := e.get_instance_id()
 			if float(_tether_cd.get(eid, -INF)) > _clock:
@@ -872,7 +894,7 @@ func _fire_gatling_vent(record: Dictionary, grow: Dictionary) -> void:
 	var knock := float(grow.get("knock", 6.0))
 	_fx_beam(origin, origin + dir * reach, Palette.BRASS, 0.16)
 	var hits := 0
-	for enemy in _live_enemies():
+	for enemy in _enemies_in_radius(origin, reach, 0.5):
 		var e := enemy as Node3D
 		var to_e := e.global_position - origin
 		var dist := to_e.length()
@@ -941,7 +963,7 @@ func _maybe_prism_refract(bolt: Dictionary, enemy: Node3D, point: Vector3) -> vo
 	var dmg := float(bolt.get("damage", 10.0)) * PRISM_DAMAGE_SHARE * (1.0 if plated else ARC_PRISM_UNPLATED_SHARE)
 	var struck_id := enemy.get_instance_id()
 	var hit_ids := [struck_id]
-	var enemies := _live_enemies()
+	var enemies := _enemies_in_radius(point, PRISM_FAN_REACH, 2.5)
 	var span := deg_to_rad(PRISM_FAN_SPAN_DEG)
 	var total_hits := 0
 	for i in rays:
@@ -1007,7 +1029,7 @@ func _maybe_overclocked_circuit(at: Vector3, primary: Node3D) -> void:
 	var dmg := float(row.get("damage_base", 20.0)) * _weapon_damage_scale()
 	_fx_ring(at, radius, Palette.ARC)
 	var hits := 0
-	for enemy in _live_enemies():
+	for enemy in _enemies_in_radius(at, radius, 0.5, primary):
 		var e := enemy as Node3D
 		if e == primary:
 			continue
@@ -1097,7 +1119,7 @@ func _tick_scrap_magnetron() -> void:
 	var dmg := float(row.get("damage_base", 22.0)) * _weapon_damage_scale()
 	_fx_ring(ball, radius, Palette.ARC)
 	var hits := 0
-	for enemy in _live_enemies():
+	for enemy in _enemies_in_radius(ball, radius, 0.5):
 		var e := enemy as Node3D
 		if e.global_position.distance_to(ball) <= radius:
 			_fx_arc(ball + Vector3.UP * 0.5, e.global_position + Vector3.UP * 0.5, Palette.ARC)
@@ -1125,7 +1147,7 @@ func _on_carved(at: Vector3, seconds: float, _speed: float) -> void:
 			var knock := float(grow.get("knock", 5.0))
 			_fx_ring(at, radius, Palette.COPPER)
 			var hits := 0
-			for enemy in _live_enemies():
+			for enemy in _enemies_in_radius(at, radius, 0.5):
 				var e := enemy as Node3D
 				if e.global_position.distance_to(at) <= radius:
 					_deal_proc(e, dmg, e.global_position - at, knock)
@@ -1158,7 +1180,7 @@ func _fire_basalt_cone(at: Vector3, trigger_kind: String) -> void:
 		var edge: Vector3 = dir.rotated(Vector3.UP, deg_to_rad(BASALT_CONE_HALF_DEG) * float(side))
 		_fx_beam(at + Vector3.UP * 0.4, at + Vector3.UP * 0.4 + edge * BASALT_CONE_REACH, Palette.COPPER, 0.24)
 	var hits := 0
-	for enemy in _live_enemies():
+	for enemy in _enemies_in_radius(at, BASALT_CONE_REACH, 0.5):
 		var e := enemy as Node3D
 		var flat := e.global_position - at
 		flat.y = 0.0
@@ -1196,7 +1218,7 @@ func _release_storm_capacitor(at: Vector3, trigger_kind: String) -> void:
 		if field != null and field.has_method("apply"):
 			field.apply("arc", at, "storm_capacitor")
 		var hits := 0
-		for enemy in _live_enemies():
+		for enemy in _enemies_in_radius(at, STORM_DISCHARGE_RADIUS, 0.5):
 			var e := enemy as Node3D
 			if e.global_position.distance_to(at) <= STORM_DISCHARGE_RADIUS:
 				_fx_arc(at + Vector3.UP * 0.6, e.global_position + Vector3.UP * 0.6, Palette.ARC)
@@ -1220,7 +1242,7 @@ func _on_player_hit(amount: float, _source: String) -> void:
 	var knock := float(row.get("knock", 7.0))
 	_fx_ring(ball, radius, Palette.STEEL)
 	var hits := 0
-	for enemy in _live_enemies():
+	for enemy in _enemies_in_radius(ball, radius, 0.5):
 		var e := enemy as Node3D
 		if e.global_position.distance_to(ball) <= radius:
 			_deal_proc(e, dmg, e.global_position - ball, knock)
@@ -1244,7 +1266,7 @@ func _on_boosted_or_dashed(direction: Vector3) -> void:
 	var knock := float(row.get("knock", 9.0))
 	_fx_ring(vent_at, radius, Palette.COPPER)
 	var hits := 0
-	for enemy in _live_enemies():
+	for enemy in _enemies_in_radius(vent_at, radius, 0.5):
 		var e := enemy as Node3D
 		if e.global_position.distance_to(vent_at) <= radius:
 			_deal_proc(e, dmg, back, knock)
@@ -1264,7 +1286,7 @@ func _on_jumped(air: bool) -> void:
 	var knock := float(row.get("knock", 6.0))
 	_fx_ring(ball, radius, Palette.AMBER)
 	var hits := 0
-	for enemy in _live_enemies():
+	for enemy in _enemies_in_radius(ball, radius, 0.5):
 		var e := enemy as Node3D
 		if e.global_position.distance_to(ball) <= radius:
 			_deal_proc(e, dmg, e.global_position - ball, knock)
@@ -1299,7 +1321,7 @@ func _on_harpoon_smashed(_enemy: Node3D, at: Vector3, _speed: float) -> void:
 	var knock := float(row.get("knock", 7.0))
 	_fx_ring(at, radius, Palette.AMBER)
 	var hits := 0
-	for e in _live_enemies():
+	for e in _enemies_in_radius(at, radius, 0.5):
 		var en := e as Node3D
 		if en.global_position.distance_to(at) <= radius:
 			_deal_proc(en, dmg, en.global_position - at, knock)
@@ -1321,7 +1343,7 @@ func _on_enemy_struck(enemy: Node3D, kind: String, _force: float) -> void:
 	var knock := float(row.get("knock", 9.0))
 	_fx_ring(at, radius, Palette.COPPER)
 	var hits := 0
-	for cand in _live_enemies():
+	for cand in _enemies_in_radius(at, radius, 0.5, enemy):
 		var ce := cand as Node3D
 		if ce == enemy:
 			continue

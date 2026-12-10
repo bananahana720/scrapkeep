@@ -57,7 +57,7 @@ const ACT := [
 		"script": "res://src/ui/ability_bar.gd", "fn": "update_slots", "token": "_pulses[id] = PULSE_SECONDS"},
 	{"facts": ["THREAT_ROWS:threat_instant", "THREAT_ROWS:threat_wave", "THREAT_ROWS:threat_projectile", "THREAT_ROWS:threat_lane"], "traced": true, "what": "a boss Hazard's floor mark, repainted each step in the shared threat grammar",
 		"script": "res://src/boss/hazard.gd", "fn": "step", "token": "_paint(reshaped)",
-		"also": [{"what": "the combat Telegraph's fill advanced each step (the Warden's pulse ring and the crews' telegraphs; audio.gd _warn_threat sounds both kinds)", "script": "res://src/combat/telegraph.gd", "fn": "step", "token": "set_progress(age / maxf(warn_seconds, 0.001))"}]},
+		"also": [{"what": "the combat Telegraph's fill advanced each step (the Warden's pulse ring and the crews' telegraphs; audio.gd _warn_threat sounds both kinds)", "script": "res://src/combat/telegraph.gd", "fn": "step", "token": "set_progress(TelegraphRecord.phase_progress(age, warn_seconds))"}]},
 	{"facts": ["WORLD_ROWS:flood_rising", "WORLD_ROWS:trestle_groan", "WORLD_ROWS:lightning_charge"], "traced": true, "what": "the telegraph mark the natural family lays on the ground at the telegraph action",
 		"script": "res://src/world/events/natural.gd", "fn": "handle", "token": "\"mark\": _mark(row, state.geometry)"},
 	{"facts": ["WORLD_ROWS:ground_slump", "WORLD_ROWS:crust_crack", "WORLD_ROWS:lightning_mark", "WORLD_ROWS:impact_incoming"], "traced": false, "what": "the same natural-family telegraph mark",

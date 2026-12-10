@@ -959,7 +959,7 @@ func _pump(virtual_frames := -1) -> void:
 		var now := _transport_usec()
 		var owed := virtual_frames if virtual_frames >= 0 else int((now - _virtual_usec) * Harmony.RATE / 1000000.0)
 		if owed > 0:
-			var limit := 512 if virtual_frames < 0 and not SimClock.ticks else 8192
+			var limit := 192 if virtual_frames < 0 and not SimClock.ticks else 8192
 			var requested := mini(owed, limit)
 			var frames := _park_render_limit(requested)
 			var elapsed := (owed - requested + frames) * 1000000.0 / Harmony.RATE
@@ -2117,6 +2117,8 @@ func stop(sound: String) -> void:
 
 
 func _on_node_added(node: Node) -> void:
+	if not (node is Node3D) or node is MeshInstance3D or node is CPUParticles3D or node is CollisionShape3D:
+		return
 	if node.has_signal("attack_phase") and not node.is_connected("attack_phase", _on_enemy_attack_phase):
 		node.attack_phase.connect(_on_enemy_attack_phase)
 	if node.has_method("threat_kind"):
@@ -3547,7 +3549,13 @@ func _on_miniboss_gone(enemy: Node) -> void:
 
 
 func _miniboss_survivor() -> Node3D:
-	for enemy in get_tree().get_nodes_in_group("enemy") if is_inside_tree() else []:
+	var spawner = ctx.get("spawner") if ctx != null else null
+	var pool: Array = []
+	if spawner != null and spawner.get("spatial_hash") != null and spawner.spatial_hash.size() > 0:
+		pool = spawner.spatial_hash.all()
+	elif is_inside_tree():
+		pool = get_tree().get_nodes_in_group("enemy")
+	for enemy in pool:
 		if is_instance_valid(enemy) and is_miniboss(String(enemy.get("kind"))) and not enemy.is_dead():
 			return enemy
 	return null
@@ -4356,8 +4364,14 @@ func _on_active_heat(active_id: String, _at: Vector3, fraction: float) -> void:
 		play("active_fired", lerpf(-8.0, 0.0, fraction), Harmony.ratio(lerpf(0.0, 12.0, fraction)), "SFX", sound)
 
 
+var _cadence_shot_frame := -1
+
+
 func _on_shot(weapon_id: String, _from: Vector3, _to: Vector3) -> void:
-	_tend_cadence()
+	var frame := Engine.get_physics_frames()
+	if frame != _cadence_shot_frame:
+		_cadence_shot_frame = frame
+		_tend_cadence()
 	if not _admit_horde_event("shot_fired", 2 if _live_sfx_voices() < 8 else 1):
 		return
 	var cents := _pitch_rng.randf_range(-25.0, 25.0) / 100.0
@@ -4464,7 +4478,12 @@ func sample_run_parameters() -> Dictionary:
 		return {}
 	var at: Vector3 = ctx.player.shown_position()
 	var forward: Vector3 = ctx.aim_forward()
-	var enemies: Array = get_tree().get_nodes_in_group("enemy") if is_inside_tree() else []
+	var enemies: Array = []
+	var spawner = ctx.get("spawner")
+	if spawner != null and spawner.get("spatial_hash") != null and spawner.spatial_hash.size() > 0:
+		enemies = spawner.spatial_hash.query_radius(at, parameter_threat_range)
+	elif is_inside_tree():
+		enemies = get_tree().get_nodes_in_group("enemy")
 	var values := {"threat": run_threat(at, forward, enemies, parameter_threat_weights, parameter_threat_range)}
 	values["speed"] = ctx.player.speed_fraction()
 	values["chain"] = chain_fader(int(ctx.player.chain.combo) if ctx.player.get("chain") != null else 0)

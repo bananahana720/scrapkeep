@@ -10,6 +10,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const Contact := preload("res://src/movement/contact.gd")
 const BallRules := preload("res://src/movement/ball_rules.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const _EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
@@ -72,6 +73,7 @@ static var _arrival_los_cache := {}
 static var _crack_mat: StandardMaterial3D = null
 static var _elite_cue_mats := {}
 static var _ink_70m: ShaderMaterial = null
+static var _horde_tag_frame := -1
 
 var kind := "chaser"
 var faction := "fleet"
@@ -208,6 +210,7 @@ var _lod_geo_cached := false
 var _lod_geos: Array[GeometryInstance3D] = []
 var _lod_colliders: Array[CollisionShape3D] = []
 var _lod_separation := Vector3.ZERO
+var _proxy_rendered_cached := false
 var _shader_instances: Array[GeometryInstance3D] = []
 var _last_inst_flash := Vector4(-1.0, -1.0, -1.0, -1.0)
 var _last_inst_emit := Color(-1.0, -1.0, -1.0, -1.0)
@@ -283,9 +286,7 @@ func react(reaction: String, direction: Vector3, handed := false, struck := true
 	_visual_parent()
 
 
-func _on_reaction_hit(enemy: Node3D, hit: String, _force: float) -> void:
-	if enemy != self:
-		return
+func on_reaction_hit(hit: String, _force: float) -> void:
 	note_player_bait(hit)
 	if _reaction_handed:
 		_reaction_handed = false
@@ -294,12 +295,18 @@ func _on_reaction_hit(enemy: Node3D, hit: String, _force: float) -> void:
 	react(String(EventKinds.impact(hit)["react"]), away)
 
 
+func _on_reaction_hit(enemy: Node3D, hit: String, force: float) -> void:
+	if enemy != self:
+		return
+	on_reaction_hit(hit, force)
+
+
 func _reaction_ball() -> Vector3:
 	var player = target.get("player") if is_instance_valid(target) and "player" in target else target
 	return player.ball_position() if is_instance_valid(player) else global_position
 
 
-func _on_reaction_line(state: String, held: Node3D, _at: Vector3, _cause: String) -> void:
+func on_reaction_line(state: String, held: Node3D, _at: Vector3, _cause: String) -> void:
 	if state.begins_with("chain_"):
 		return
 	if held == self and state in ["latched_body", "smash_committed", "fling", "tether_fling"]:
@@ -313,6 +320,10 @@ func _on_reaction_line(state: String, held: Node3D, _at: Vector3, _cause: String
 			_set_line_lean(-1.0)
 	else:
 		_set_line_lean(0.0)
+
+
+func _on_reaction_line(state: String, held: Node3D, at: Vector3, cause: String) -> void:
+	on_reaction_line(state, held, at, cause)
 
 
 func _set_line_lean(goal: float) -> void:
@@ -492,7 +503,7 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	spec = spec_ref
 	_refresh_priority()
 	_reaction_bus = world_root.get_node_or_null("GameEvents") if world_root != null else null
-	if _reaction_bus != null:
+	if _reaction_bus != null and not world_root.has_meta("combat_reaction_dispatch"):
 		if not _reaction_bus.line_state_changed.is_connected(_on_reaction_line):
 			_reaction_bus.line_state_changed.connect(_on_reaction_line)
 		if not _reaction_bus.enemy_struck.is_connected(_on_reaction_hit):
@@ -988,23 +999,31 @@ func _die() -> void:
 	var dir := _death_direction()
 	var land := Callable(terrain, "height") if not ringed_out and is_on_floor() and terrain != null else Callable()
 	var pool: HordePool = HordePool.for_root(world_root) as HordePool
+	var horde_mode: bool = world_root != null and bool(world_root.get_meta("horde_active", false))
 	var use_pooled: bool = pooled_archetype and pool != null and pool.is_poolable_kind(kind) \
-		and not (not ringed_out and is_instance_valid(_clips) and lod_tier == LodTier.NEAR)
-	if use_pooled:
+		and (horde_mode or not (not ringed_out and is_instance_valid(_clips) and lod_tier == LodTier.NEAR))
+	if use_pooled or (horde_mode and pool != null):
+		visible = false
+		set_physics_process(false)
+		remove_from_group("enemy")
+		var death_pos := global_position
+		died.emit(death_pos, scrap_value)
 		if not ringed_out:
 			var death_row: Dictionary = WindupRows.ROWS.get(kind, {}).get("death", {})
 			var parts_n := int(death_row.get("parts", 4))
 			var secs := float(death_row.get("seconds", 0.5))
 			var style := String(death_row.get("style", "scatter"))
 			var tag_land := Callable(terrain, "height") if terrain != null else Callable()
-			pool.spawn_death_scatter(global_position, dir, parts_n, secs, style, land if land.is_valid() else tag_land, _base_color)
-			if is_ordinary_kind(kind):
-				EnemyMotion.pop_shift_tag(self, kind, dir, tag_land)
-		died.emit(global_position, scrap_value)
-		visible = false
-		set_physics_process(false)
-		remove_from_group("enemy")
-		pool.recycle_enemy.call_deferred(kind, self)
+			pool.spawn_death_scatter(death_pos, dir, parts_n, secs, style, land if land.is_valid() else tag_land, _base_color)
+			var tick := Engine.get_physics_frames()
+			if not horde_mode or (_horde_tag_frame != tick and EnemyMotion.live_tag_count() < EnemyMotion.tag_cap()):
+				_horde_tag_frame = tick
+				if is_ordinary_kind(kind):
+					EnemyMotion.pop_shift_tag(self, kind, dir, tag_land)
+		if use_pooled:
+			pool.recycle_enemy.call_deferred(kind, self)
+		else:
+			queue_free()
 		return
 	if ringed_out or not (is_instance_valid(_clips) and _clips.die(dir, land)):
 		EnemyMotion.scatter(self, kind, dir, land)
@@ -1228,6 +1247,10 @@ func _move(delta: float, desired: Vector3) -> void:
 	if _rings_out(grounded):
 		return
 	_rescue()
+
+
+func is_knocked() -> bool:
+	return _knock.x != 0.0 or _knock.z != 0.0
 
 
 func _knocked_speed() -> float:
@@ -1600,8 +1623,7 @@ func _dress_bake() -> void:
 		var owned := owned_materials()
 		BakeLook.dress(self, owned)
 		var role := "warden" if kind in ["warden", "miniboss"] else "enemy"
-		var kit := load("res://src/combat/enemy_model_kit.gd") as GDScript
-		var use_single_pass := kit != null and bool(kit.single_pass_outline_enabled)
+		var use_single_pass := bool(_EnemyModelKit.single_pass_outline_enabled)
 		if role == "warden" or not use_single_pass:
 			InkOutline.apply(self, role, owned)
 		_cache_lod_nodes()
@@ -1646,8 +1668,7 @@ func apply_shadow_lod(cast_shadows: bool) -> void:
 func apply_outline_lod(near_outline: bool) -> void:
 	if kind in ["warden", "miniboss"]:
 		return
-	var kit := load("res://src/combat/enemy_model_kit.gd") as GDScript
-	if kit != null and kit.single_pass_outline_enabled:
+	if _EnemyModelKit.single_pass_outline_enabled:
 		return
 	_cache_lod_nodes()
 	var end_dist := OUTLINE_CULL_DIST_M if near_outline else 0.0
@@ -1750,6 +1771,7 @@ func set_lod_separation(push: Vector3) -> void:
 
 
 func set_proxy_rendered(proxied: bool) -> void:
+	_proxy_rendered_cached = proxied
 	if reaction_pivot != null and is_instance_valid(reaction_pivot):
 		var want_vis := not proxied
 		if reaction_pivot.visible != want_vis:
@@ -1758,7 +1780,7 @@ func set_proxy_rendered(proxied: bool) -> void:
 
 func is_proxy_rendered() -> bool:
 	if reaction_pivot != null and is_instance_valid(reaction_pivot):
-		return not reaction_pivot.visible
+		return _proxy_rendered_cached
 	return lod_tier == LodTier.FAR
 
 
@@ -2592,3 +2614,4 @@ static func reset_for_tests() -> void:
 	_crack_mat = null
 	_elite_cue_mats.clear()
 	_ink_70m = null
+	_horde_tag_frame = -1

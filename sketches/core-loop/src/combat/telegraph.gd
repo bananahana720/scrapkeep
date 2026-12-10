@@ -47,6 +47,8 @@ var _bound := AABB()
 var _bound_centre := Vector3.ZERO
 var _bound_stale := false
 var bound_merges := 0
+var _last_painted_progress := -1.0
+var _last_painted_age := -1.0
 
 
 static func ring(parent: Node, terrain_ref, threat_type: int, at: Vector3, ring_radius: float, reach := 3.5,
@@ -220,6 +222,14 @@ func set_flight(from: Vector3, arc_bump: float) -> void:
 func set_progress(value: float) -> void:
 	var armed := progress < 1.0
 	progress = clampf(value, 0.0, 1.0)
+	var skip_repaint := _painter != null and _last_painted_progress >= 0.0 \
+		and not (armed and progress >= 1.0) and progress > 0.0 and progress < 1.0
+	if skip_repaint:
+		if type == Threat.Type.WAVE:
+			if _last_painted_age >= 0.0 and age >= _last_painted_age and (age - _last_painted_age) < 0.015:
+				return
+		elif absf(progress - _last_painted_progress) < 0.008:
+			return
 	_repaint()
 	if armed and progress >= 1.0:
 		went_live.emit()
@@ -339,6 +349,8 @@ func _paint_motion() -> void:
 func _repaint() -> void:
 	if _painter == null:
 		return
+	_last_painted_progress = progress
+	_last_painted_age = age
 	var d := descriptor()
 	if _driven:
 		_painter.drive(Threat.drive(d))
