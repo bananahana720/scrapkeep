@@ -595,11 +595,20 @@ func _process(delta: float) -> void:
 	_reaction_clock += delta
 	Bolts.reduce_flashes = FlashGuard.on
 	ScrapField.reduce_flashes = FlashGuard.on
-	_anim_accum += delta
-	var run_anim := _anim_accum >= 0.040
-	var anim_dt := _anim_accum if run_anim else 0.0
-	if run_anim:
-		_anim_accum = 0.0
+	var combat = ctx.get("combat") if ctx != null else null
+	var sh = combat.get("spatial_hash") if combat != null else null
+	var horde_cap = combat.get("HORDE_NEAR_CAP") if combat != null else null
+	var horde_on: bool = sh != null and horde_cap != null and sh.size() > int(horde_cap)
+	var run_anim := true
+	var anim_dt := delta
+	if horde_on:
+		_anim_accum += delta
+		run_anim = _anim_accum >= 0.040
+		anim_dt = _anim_accum if run_anim else 0.0
+		if run_anim:
+			_anim_accum = 0.0
+	else:
+		_anim_accum = 0.016
 	for key in _players.keys():
 		var rec: Dictionary = _players[key]
 		var player = rec["player"]
@@ -1593,13 +1602,12 @@ func _step_weapon_rig(rec: Dictionary, delta: float) -> void:
 	var rig: Node3D = rig_raw as Node3D if is_instance_valid(rig_raw) else null
 	var bits: int = int(rec.get("rig_bits", -1))
 	var look: String = String(rec.get("rig_look", ""))
-	var parts: Array = rec.get("rig_parts", [])
-	var need_poll: bool = bits < 0 or (_tuck_tick % 4) == 0 or bool(rec.get("rig_dirty", false))
+	var parts := _live_parts()
+	var need_poll: bool = bits < 0 or (_tuck_tick % 4) == 0 or bool(rec.get("rig_dirty", false)) or parts.size() != int(rec.get("rig_parts_count", -1))
 	if need_poll:
-		parts = _live_parts()
 		bits = _live_shot_bits()
 		look = ball_look()
-	var need_sync: bool = rec.get("rig_dirty", false) or rec.get("rig_pod") != pod or int(rec.get("rig_bits", -1)) != bits or String(rec.get("rig_look", "")) != look or (need_poll and parts.size() != int(rec.get("rig_parts_count", -1)))
+	var need_sync: bool = rec.get("rig_dirty", false) or rec.get("rig_pod") != pod or int(rec.get("rig_bits", -1)) != bits or String(rec.get("rig_look", "")) != look or parts.size() != int(rec.get("rig_parts_count", -1))
 	if not need_sync and rig_raw != null and rig == null:
 		need_sync = true
 	if need_sync:

@@ -30,7 +30,7 @@ const SHARD_SECONDS := 0.45
 const PUFF_SECONDS := 0.4
 const MAX_ZAPS := 12
 const ZAP_SECONDS := 0.12
-const MAX_FUSIONS := 8
+const MAX_FUSIONS := 24
 const ZONE_MAX_TARGETS := 6
 const FUSION_MAX_TARGETS := 8
 const SHARD_CONE_LENGTH := 7.0
@@ -69,7 +69,6 @@ var _clock := 0.0
 var _statuses := {}
 var _fusions: Array[Dictionary] = []
 var _held := {}
-var _pending_fusion_strikes: Array = []
 var _status_prune_tick := 0
 var _preview_mesh: ArrayMesh
 var _next_slab := 0
@@ -371,7 +370,6 @@ func clear() -> void:
 		if is_instance_valid(fusion["preview"]):
 			fusion["preview"].queue_free()
 	_fusions.clear()
-	_pending_fusion_strikes.clear()
 	_status_prune_tick = 0
 	for id in _held.keys():
 		_release(id)
@@ -1298,12 +1296,15 @@ func _commit_fusion(row: Dictionary, key: String, enemy: Node3D) -> Dictionary:
 func _in_area(fusion: Dictionary) -> Array:
 	var at: Vector3 = fusion["at"]
 	var radius: float = float(fusion["radius"])
+	var r2 := radius * radius
 	var found := []
 	for enemy in _candidates_near(at, radius, 2.5):
 		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 			continue
 		var p: Vector3 = (enemy as Node3D).global_position
-		if Vector2(p.x - at.x, p.z - at.z).length() <= radius and absf(p.y - at.y) <= radius:
+		var dx := p.x - at.x
+		var dz := p.z - at.z
+		if dx * dx + dz * dz <= r2 and absf(p.y - at.y) <= radius:
 			found.append(enemy)
 	return found
 
@@ -1327,26 +1328,19 @@ func _land(fusion: Dictionary) -> void:
 	fusion["landed"] = true
 	fusion["left"] = fusion["seconds"]
 	flash_ring(fusion["at"], fusion["radius"], fusion["colour"])
-	var horde_on := _horde_active()
-	var cap := FUSION_MAX_TARGETS if horde_on else 9999
+	var cap := FUSION_MAX_TARGETS if _horde_active() else 9999
 	var struck := 0
 	for enemy in _in_area(fusion):
 		if struck >= cap:
 			break
 		match fusion["behaviour"]:
 			"lock":
-				if horde_on:
-					_pending_fusion_strikes.append([enemy, fusion["damage"]])
-				else:
-					_fusion_strike(enemy, fusion["damage"])
+				_fusion_strike(enemy, fusion["damage"])
 				if not _elite(enemy):
 					_hold(enemy, fusion["seconds"])
 				struck += 1
 			"overload":
-				if horde_on:
-					_pending_fusion_strikes.append([enemy, fusion["damage"]])
-				else:
-					_fusion_strike(enemy, fusion["damage"])
+				_fusion_strike(enemy, fusion["damage"])
 				struck += 1
 	if fusion["behaviour"] == "grind":
 		_grind(fusion)
@@ -1354,17 +1348,13 @@ func _land(fusion: Dictionary) -> void:
 
 func _grind(fusion: Dictionary) -> void:
 	fusion["beat"] = fusion["interval"]
-	var horde_on := _horde_active()
-	var cap := FUSION_MAX_TARGETS if horde_on else 9999
+	var cap := FUSION_MAX_TARGETS if _horde_active() else 9999
 	var struck := 0
 	for enemy in _in_area(fusion):
 		if struck >= cap:
 			break
 		var dmg := float(fusion["damage"]) * (float(fusion["elite_share"]) if _elite(enemy) else 1.0)
-		if horde_on:
-			_pending_fusion_strikes.append([enemy, dmg])
-		else:
-			_fusion_strike(enemy, dmg)
+		_fusion_strike(enemy, dmg)
 		struck += 1
 
 
@@ -1403,11 +1393,6 @@ func _step_fusions(delta: float) -> void:
 				fusion["preview"].queue_free()
 			_fusions.remove_at(i)
 		i -= 1
-	if not _pending_fusion_strikes.is_empty():
-		var item: Array = _pending_fusion_strikes.pop_front()
-		var target := item[0] as Node3D
-		if is_instance_valid(target) and not (target.has_method("is_dead") and target.is_dead()):
-			_fusion_strike(target, float(item[1]))
 	if not _held.is_empty():
 		for id in _held.keys():
 			if float(_held[id]["until"]) <= _clock or not is_instance_valid(_held[id]["enemy"]):

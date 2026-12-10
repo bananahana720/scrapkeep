@@ -696,9 +696,14 @@ func _process(delta: float) -> void:
 	if game == null:
 		return
 	step_incoming(delta)
-	_markers_accum += delta
-	if _markers_accum < 0.032 and not _shown.is_empty():
-		return
+	var combat = game.get("combat")
+	var sh = combat.get("spatial_hash") if combat != null else null
+	var horde_cap = combat.get("HORDE_NEAR_CAP") if combat != null else null
+	var horde_on: bool = sh != null and horde_cap != null and sh.size() > int(horde_cap)
+	if horde_on and delta > 0.0:
+		_markers_accum += delta
+		if _markers_accum < 0.032 and not _shown.is_empty():
+			return
 	_markers_accum = 0.0
 	note_pockets(get_viewport_rect().size)
 	var now := markers(get_viewport_rect().size)

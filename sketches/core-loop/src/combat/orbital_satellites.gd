@@ -689,6 +689,7 @@ func _step_orbitals(delta: float, enemies: Array) -> void:
 	_satellite_positions.clear()
 	if _satellite_mm != null:
 		_satellite_mm.visible_instance_count = count
+	var sh_orb = _horde_spatial_hash()
 	for i in count:
 		var a := _orbit_angle + TAU * float(i) / float(count)
 		var pos := centre + Vector3(cos(a) * radius, ORBIT_HEIGHT, sin(a) * radius)
@@ -703,7 +704,6 @@ func _step_orbitals(delta: float, enemies: Array) -> void:
 			var base_col: Color = Palette.COPPER if furnace else ORBITAL_COLORS[i % ORBITAL_COLORS.size()]
 			var col := base_col.lerp(Palette.AMBER, clampf(0.14 * float(tier), 0.0, 0.45))
 			_satellite_mm.set_instance_color(i, col)
-		var sh_orb = _horde_spatial_hash() if enemies.size() > 16 else null
 		var orb_candidates: Array = sh_orb.query_radius(pos, ORBIT_HIT_RADIUS + 2.5, 0.5) if sh_orb != null else enemies
 		for enemy in orb_candidates:
 			var e := enemy as Node3D
@@ -744,7 +744,7 @@ func _trigger_gyro_foundry(at: Vector3, primary: Node3D, enemies: Array) -> void
 	_fx_shockwave(at, GYRO_FOUNDRY_RADIUS, Palette.AMBER)
 	var quake_dmg := GYRO_FOUNDRY_DAMAGE * _weapon_damage_scale()
 	var hits := 0
-	var sh_gyro = _horde_spatial_hash() if enemies.size() > 16 else null
+	var sh_gyro = _horde_spatial_hash()
 	var candidates: Array = sh_gyro.query_radius(at, GYRO_FOUNDRY_RADIUS, 0.5, primary) if sh_gyro != null else enemies
 	for enemy in candidates:
 		var e := enemy as Node3D
@@ -800,7 +800,7 @@ func _step_slag_zones(delta: float, enemies: Array) -> void:
 			zone["tick"] = SLAG_TICK_S
 			var centre: Vector3 = zone["at"]
 			var radius: float = float(zone["radius"])
-			var sh_zone = _horde_spatial_hash() if enemies.size() > 16 else null
+			var sh_zone = _horde_spatial_hash()
 			var zone_candidates: Array = sh_zone.query_radius(centre, radius, 0.5) if sh_zone != null else enemies
 			for enemy in zone_candidates:
 				var e := enemy as Node3D
@@ -899,7 +899,7 @@ func _step_ghost_conductor(enemies: Array) -> void:
 			continue
 		linked += 1
 		var hpos: Vector3 = (husk as Node3D).global_position
-		var sh_line = _horde_spatial_hash() if enemies.size() > 16 else null
+		var sh_line = _horde_spatial_hash()
 		var line_candidates: Array = sh_line.query_segment(ball, hpos, width * 0.5, 2.5) if sh_line != null else enemies
 		for enemy in line_candidates:
 			var e := enemy as Node3D

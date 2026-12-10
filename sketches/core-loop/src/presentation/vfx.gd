@@ -1250,11 +1250,15 @@ func _build_bursts() -> void:
 func burst(kind: String, at: Vector3, color: Color, count: int) -> void:
 	if not _bursts.has(kind) or count <= 0 or root == null or not root.is_inside_tree():
 		return
-	_sync_vfx_bucket()
-	var burst_cap := HORDE_BURST_THREAT_CAP if in_threat_window() else HORDE_BURST_CAP
-	if _bucket_bursts >= burst_cap:
-		return
-	_bucket_bursts += 1
+	var root_node = ctx.get("root") if ctx != null else null
+	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
+	var threat := in_threat_window()
+	if threat or horde_on:
+		_sync_vfx_bucket()
+		var burst_cap := HORDE_BURST_THREAT_CAP if threat else HORDE_BURST_CAP
+		if _bucket_bursts >= burst_cap:
+			return
+		_bucket_bursts += 1
 	var pool: Array = _bursts[kind]
 	var p: CPUParticles3D = pool[_burst_next[kind]]
 	_burst_next[kind] = (_burst_next[kind] + 1) % pool.size()
@@ -1293,11 +1297,15 @@ func _build_fx() -> void:
 func play_fx(kind: String, at: Vector3, tint := Color.TRANSPARENT, variant := "", toward := Vector3.ZERO) -> void:
 	if root == null or not root.is_inside_tree():
 		return
-	_sync_vfx_bucket()
-	var fx_cap := HORDE_FX_THREAT_CAP if in_threat_window() else HORDE_FX_CAP
-	if _bucket_fx >= fx_cap:
-		return
-	_bucket_fx += 1
+	var root_node = ctx.get("root") if ctx != null else null
+	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
+	var threat := in_threat_window()
+	if threat or horde_on:
+		_sync_vfx_bucket()
+		var fx_cap := HORDE_FX_THREAT_CAP if threat else HORDE_FX_CAP
+		if _bucket_fx >= fx_cap:
+			return
+		_bucket_fx += 1
 	var effects := FxLibrary.effects(kind, variant)
 	var governed := _govern_fx(kind)
 	for id in effects:

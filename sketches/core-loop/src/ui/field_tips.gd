@@ -8,7 +8,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 
 const TIPS := {
 	"grip": "Stay fast against a wall and it holds you.",
-	"jam": "A pulse shuts picks 2 and 3. A fast, airborne or hooked ball slips it.",
+	"jam": "A pulse shuts slots 2 and 3. A fast, airborne or hooked ball slips it.",
 	"cast": "A pick with a cast time spends nothing if a knock or a second press stops it.",
 	"radio": "Turn the radio or skip a take with the keys on its dial.",
 	"stake": "Hold at the relay mast for a bigger fight and more part rolls.",
