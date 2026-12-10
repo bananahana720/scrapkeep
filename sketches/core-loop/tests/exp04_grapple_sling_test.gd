@@ -7,6 +7,7 @@ const Bindings := preload("res://src/core/bindings.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
+const Warden := preload("res://src/combat/warden.gd")
 
 const RATES := [60, 90, 120]
 
@@ -54,6 +55,10 @@ func _run() -> void:
 	var split_ok := await _check_ctrl_input_split()
 	_t.check("EXP-04 Ctrl input split separates cl_winch (Z) from cl_haul (Ctrl) and keeps legacy saves compatible",
 		split_ok, "split_ok=%s" % split_ok)
+
+	var reticle_ok := await _check_aim_reticle_cache_invalidation()
+	_t.check("EXP-04 AimReticle invalidates cached style and redraws on grip, warden stagger, chain grace, and pole countdown",
+		reticle_ok, "reticle_ok=%s" % reticle_ok)
 
 	var summary := {
 		"experiment": "EXP-04",
@@ -229,4 +234,67 @@ func _check_ctrl_input_split() -> bool:
 	var ok := ctrl_ok and z_ok and ctrl_did_not_winch and winch_did_winch and winch_smashed and legacy_ok
 	if not ok:
 		print("CTRL_SPLIT_FLAGS=", {"ctrl_ok": ctrl_ok, "z_ok": z_ok, "ctrl_did_not_winch": ctrl_did_not_winch, "winch_did_winch": winch_did_winch, "winch_smashed": winch_smashed, "legacy_ok": legacy_ok})
+	return ok
+
+
+func _check_aim_reticle_cache_invalidation() -> bool:
+	var game := Game.new()
+	game.test_mode = true
+	root.add_child(game)
+	await physics_frame
+	game.ctx.calm = true
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	await physics_frame
+	var reticle = game.hud.reticle
+	reticle.visible = true
+	var spawn: Vector3 = game.ctx.terrain.spawn_point(1)
+	var warden := Warden.new()
+	game.add_child(warden)
+	warden.setup(game.player, game.ctx.terrain, game, Callable(), 1.0, {})
+	warden.global_position = spawn + Vector3(0.0, 1.0, -10.0)
+
+	game.player.kit.aim = {"state": Augments.AIM_BODY, "point": warden.global_position, "normal": Vector3.BACK, "body": warden, "grip": "reel"}
+	reticle._process(0.016)
+	var start_carrier := String(reticle.drawn_style().get("carrier_shape", ""))
+	var redraws_0: int = reticle.redraw_count()
+
+	# 1. Warden stagger flips carrier from ward_x to reel_chevrons even when aim["state"] stays AIM_BODY.
+	warden.posture_model().staggered = true
+	reticle._process(0.016)
+	var staggered_carrier := String(reticle.drawn_style().get("carrier_shape", ""))
+	var redraws_1: int = reticle.redraw_count()
+
+	# 2. aim["grip"] flip updates carrier to pole_ring and invalidates dirty.
+	game.player.kit.aim = {"state": Augments.AIM_BODY, "point": warden.global_position, "normal": Vector3.BACK, "body": warden, "grip": "pole"}
+	reticle._process(0.016)
+	var pole_carrier := String(reticle.drawn_style().get("carrier_shape", ""))
+	var redraws_2: int = reticle.redraw_count()
+
+	# 3. Pole countdown progress invalidates dirty while hooked on a pole line.
+	game.player.grapple_to(warden.global_position, Vector3.BACK, warden)
+	game.player.kit.grip = "pole"
+	reticle._process(0.016)
+	var redraws_3: int = reticle.redraw_count()
+	game.player.kit.pole_time += 0.2
+	reticle._process(0.016)
+	var redraws_4: int = reticle.redraw_count()
+	game.player.release_grapple()
+
+	# 4. Chain grace fraction change invalidates dirty.
+	game.player.kit.aim = {"state": Augments.AIM_NONE, "point": Vector3.ZERO, "normal": Vector3.ZERO}
+	reticle._process(0.016)
+	var redraws_5: int = reticle.redraw_count()
+	game.player.chain.grace_left = 0.5
+	reticle._process(0.016)
+	var redraws_6: int = reticle.redraw_count()
+	var grace_style := float(reticle.drawn_style().get("chain_grace", 0.0))
+
+	warden.free()
+	game.free()
+	var ok := start_carrier == "ward_x" and staggered_carrier == "reel_chevrons" and pole_carrier == "pole_ring" \
+		and redraws_1 > redraws_0 and redraws_2 > redraws_1 and redraws_4 > redraws_3 and redraws_6 > redraws_5 and grace_style > 0.0
+	if not ok:
+		print("RETICLE_CACHE_FLAGS=", {"start": start_carrier, "staggered": staggered_carrier, "pole": pole_carrier,
+			"redraws": [redraws_0, redraws_1, redraws_2, redraws_3, redraws_4, redraws_5, redraws_6], "grace_style": grace_style})
 	return ok

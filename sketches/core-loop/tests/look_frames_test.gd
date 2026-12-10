@@ -97,7 +97,7 @@ func _game_checks() -> void:
 	paused = true
 
 	var o := Subjects.frame_options(["--frames=8", "--fps=60", "--speed=30", "--dir=0,0,-1", "--pod-yaw=45", "--contact-normal=1,0,0",
-		"--anchor-rel=0,6,-8", "--squash-tick=3", "--squash=0.4"])
+		"--anchor-rel=0,6,-8", "--squash-tick=8", "--squash=0.4"])
 	var live := _strip(rig, o, at, true)
 	_t.eq("the strip records 8 frames", live["bases"].size(), 8)
 	_t.check("consecutive frames advance the roll", _roll_advances(live["bases"], 30.0 / 60.0 / Tuning.RADIUS), "per-frame turns %s" % [live["turns"]])

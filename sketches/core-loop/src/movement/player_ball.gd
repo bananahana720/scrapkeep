@@ -1946,7 +1946,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		_crushing[eid] = true
 		_crush_left[eid] = CRUSH_PASS
 		exceptions.hold(enemy)
-		set_velocity_now(before)
+		_rigid.set_velocity_now(before)
 		var shove: float = Augments.RAM_KNOCK * _landing_mult if enemy.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, planar, heft(), _landing_mult)
 		enemy.knock(away + Vector3.UP * 0.35, shove)
 		enemy.flash()

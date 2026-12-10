@@ -25,7 +25,7 @@ const VERBS := {
 	"haul": {"intent": "brake_held", "fail": "verb_fail_haul", "glyph": "key_ctrl", "label": "Ctrl", "icon": "",
 		"actions": {"cl_haul": {"keys": [KEY_CTRL], "pad": JOY_BUTTON_X}}},
 	"winch": {"intent": "winch_held", "fail": "verb_fail_haul", "glyph": "key_z", "label": "Z", "icon": "ab_sable_smash",
-		"actions": {"cl_winch": {"keys": [KEY_Z], "pad": JOY_BUTTON_BACK}}},
+		"actions": {"cl_winch": {"keys": [KEY_Z], "pad": JOY_BUTTON_PADDLE1}}},
 	"boost": {"intent": "boost_pressed", "fail": "verb_fail_boost", "glyph": "key_shift", "label": "Shift", "icon": "cat_mobility",
 		"actions": {"cl_boost": {"keys": [KEY_SHIFT], "pad": JOY_BUTTON_B}}},
 	"special": {"intent": "special_pressed", "fail": "verb_fail_special", "glyph": "key_f", "label": "F", "icon": "ab_sable_special",
@@ -327,7 +327,7 @@ static func apply_saved_bindings(store) -> void:
 			continue
 		apply_binding(action, decoded)
 	# Legacy save migration: if a save predates cl_winch and customized cl_haul, preserve Ctrl/custom haul cleanly
-	# while keeping cl_winch unbound-override safe on its default Z / Back mapping.
+	# while keeping cl_winch unbound-override safe on its default Z / Paddle1 mapping.
 	if all_actions.has("cl_winch") and store.binding("cl_winch").is_empty():
 		var default_winch: Dictionary = all_actions["cl_winch"]
 		var haul_keys := InputMap.action_get_events("cl_haul")

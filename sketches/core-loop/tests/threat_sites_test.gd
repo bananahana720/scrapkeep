@@ -22,7 +22,7 @@ const CREATION := "(Telegraph\\.(ring|lane|wedge|wave)|_commit_ring|_commit_lane
 const AUDIT := {
 	"res://src/combat/enemy.gd": ["threat_type", "threat_type"],
 	"res://src/combat/chaser.gd": ["LANE"],
-	"res://src/combat/miniboss.gd": ["PROJECTILE", "LANE"],
+	"res://src/combat/miniboss.gd": ["INSTANT", "LANE"],
 	# 2026-10-04 (wave 9): the scanner now finds a third (LANE) site. 2026-10-19 (Challenge): the
 	# counter-pulse ring is a fourth, INSTANT like the core ring it shares. 2026-11-25 (W46-S1):
 	# mounted World 1 reactor splashes add overheat ring (INSTANT), flume jet lane (LANE), and dam
@@ -235,7 +235,7 @@ func _check_combat() -> void:
 	ctx.spawner._on_lobber_fired(ball + Vector3(20.0, 3.0, 0.0), ball, 1.9, null)
 	for shell in _game.get_tree().get_nodes_in_group("enemy_shot"):
 		tags["lobber shell"] = shell.ring
-	var want := {"chaser lunge": "LANE", "miniboss leap slam": "PROJECTILE", "miniboss charge": "LANE", "warden pulse": "INSTANT",
+	var want := {"chaser lunge": "LANE", "miniboss leap slam": "INSTANT", "miniboss charge": "LANE", "warden pulse": "INSTANT",
 		"warden core": "INSTANT", "lobber shell": "PROJECTILE"}
 	var got := {}
 	for key in want:

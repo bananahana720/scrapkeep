@@ -21,6 +21,7 @@ func _run() -> void:
 	var variant_a: Dictionary = await _measure_pack("A", 1.0, [0.4, 0.6])
 	var variant_b_low: Dictionary = await _measure_pack("B", 1.0, [0.4, 0.7])
 	var variant_b_high_heft: Dictionary = await _measure_elite_feel(2.0, 1.25)
+	var tether_bowl: Dictionary = await _measure_grapple_tether_bowling()
 
 	_t.check("EXP-03 Variant A retains >= 90% ball speed through a 12-mob swarmer pack",
 		float(variant_a["retained_pct"]) >= 90.0 and int(variant_a["punted"]) == PACK_COUNT,
@@ -31,6 +32,9 @@ func _run() -> void:
 	_t.check("EXP-03 Variant B loses speed on 0.7 swarmers at heft=1.0 (<90%) OR breaks heavy-elite feel at heft=2.0 vs Variant A",
 		float(variant_b_low["retained_pct"]) < 90.0 and bool(variant_b_high_heft["variant_a_rebound_kept"]) and not bool(variant_b_high_heft["variant_b_rebound_kept"]),
 		"b_low_retained=%.2f%% high_heft=%s" % [float(variant_b_low["retained_pct"]), str(variant_b_high_heft)])
+	_t.check("EXP-03 active grapple tether survives bowling through a 12-mob swarmer pack",
+		bool(tether_bowl["hooked_after"]) and int(tether_bowl["punted"]) == PACK_COUNT and float(tether_bowl["retained_pct"]) >= 90.0,
+		str(tether_bowl))
 
 	var summary := {
 		"experiment": "EXP-03",
@@ -38,6 +42,7 @@ func _run() -> void:
 		"variant_a": variant_a,
 		"variant_b_base_heft": variant_b_low,
 		"variant_b_high_heft_elite_check": variant_b_high_heft,
+		"grapple_tether_bowling": tether_bowl,
 	}
 	print("EXP03_JSON=" + JSON.stringify(summary))
 	quit(_t.verdict())
@@ -123,6 +128,57 @@ func _measure_pack(variant: String, test_heft: float, weights: Array) -> Diction
 		"retained_pct": retained_pct,
 		"punted": punted,
 		"elite_rebounded": elite_rebounded,
+	}
+
+
+func _measure_grapple_tether_bowling() -> Dictionary:
+	Engine.physics_ticks_per_second = 60
+	var game := Game.new()
+	game.test_mode = true
+	root.add_child(game)
+	await physics_frame
+	game.ctx.calm = true
+	game.flow.press_start()
+	game.flow.choose_class(0)
+	for _s in 12:
+		await physics_frame
+	var start: Vector3 = game.ctx.terrain.drop_point(FLAT_SHELF.x, FLAT_SHELF.z, 1.05)
+	game.player.reset_to(start)
+	game.player.heft_of = func() -> float: return 1.0
+	game.player.crush_check = func(_e, _k, _s) -> bool: return false
+	var pack: Array = []
+	for i in PACK_COUNT:
+		var drone := SwarmRemnant.new()
+		game.add_child(drone)
+		drone.setup(game.player, game.ctx.terrain, game, Callable(), 20.0, {})
+		drone.weight = float([0.4, 0.6][i % 2])
+		var lat := (float(i % 3) - 1.0) * 0.4
+		var ahead := 3.0 + float(i) * 1.1
+		drone.global_position = game.ctx.terrain.drop_point(FLAT_SHELF.x + lat, FLAT_SHELF.z - ahead, 0.3)
+		pack.append(drone)
+
+	await physics_frame
+	game.player.set_velocity_now(Vector3(0.0, 0.0, -ENTRY_SPEED))
+	game.player.grapple_to(start + Vector3(0.0, 40.0, -25.0), Vector3.BACK, null)
+	for _tick in 55:
+		await physics_frame
+
+	var hooked_after := bool(game.player.kit.hooked)
+	var punted := 0
+	for d in pack:
+		if not is_instance_valid(d) or d.is_dead() or d.knocks > 0:
+			punted += 1
+	var exit_speed: float = game.player.planar_velocity().length()
+	var retained_pct := (exit_speed / ENTRY_SPEED) * 100.0
+
+	for d in pack:
+		if is_instance_valid(d):
+			d.free()
+	game.free()
+	return {
+		"hooked_after": hooked_after,
+		"punted": punted,
+		"retained_pct": retained_pct,
 	}
 
 

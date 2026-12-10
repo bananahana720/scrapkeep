@@ -74,6 +74,7 @@ func _process(_delta: float) -> bool:
 	_cut_keys()
 	_dev_keys()
 	_readers()
+	_joy_back_no_conflict()
 	quit(_t.verdict())
 	return true
 
@@ -106,6 +107,21 @@ func _table() -> void:
 				seen_keys[id] = verb
 	_t.eq("every verb has an action with a key or a button", bare, [])
 	_t.eq("no key is bound to two verbs", duplicated, [])
+	var pad_conflicts := []
+	var seen_pads := {}
+	for action in Bindings.actions():
+		var record: Dictionary = Bindings.actions()[action]
+		if not record.has("pad"):
+			continue
+		var pad_btn := int(record["pad"])
+		if pad_btn == JOY_BUTTON_BACK:
+			pad_conflicts.append("%s uses JOY_BUTTON_BACK (reserved for FieldNotes)" % action)
+		if pad_btn == Bindings.CONSUMABLE_PAD or pad_btn == Bindings.SITTING_CHORD_PAD:
+			pad_conflicts.append("%s collides with stick pad button %d" % [action, pad_btn])
+		if seen_pads.has(pad_btn):
+			pad_conflicts.append("pad%d: %s and %s" % [pad_btn, seen_pads[pad_btn], action])
+		seen_pads[pad_btn] = action
+	_t.eq("no action pad button collides with FieldNotes, sticks, or another action", pad_conflicts, [])
 	var retired: Array = Bindings.VERBS.keys().filter(func(v): return Bindings.VERBS[v].get("retired", false))
 	_t.eq("thirteen rows, the special the one retired", [Bindings.VERBS.size(), retired], [13, ["special"]])
 	_t.eq("1, 2, 3 are select and Q is ultimate", [Bindings.VERBS["select"]["actions"].keys(), Bindings.VERBS["ultimate"]["actions"].keys(),
@@ -367,3 +383,38 @@ func _readers() -> void:
 		if not ("key_" + String(record["key"]).to_lower()) in glyphs:
 			bar_strays.append("slot %s shows %s" % [record["slot"], record["key"]])
 	_t.eq("the ability bar's slot keys are the table's", bar_strays, [])
+
+
+func _pad(button: int, pressed: bool) -> InputEventJoypadButton:
+	var event := InputEventJoypadButton.new()
+	event.button_index = button
+	event.pressed = pressed
+	return event
+
+
+func _joy_back_no_conflict() -> void:
+	var winch_pad := int(Bindings.VERBS["winch"]["actions"]["cl_winch"].get("pad", -1))
+	_t.check("winch pad button is valid and does not use JOY_BUTTON_BACK",
+		winch_pad >= 0 and winch_pad != JOY_BUTTON_BACK, "winch_pad=%d" % winch_pad)
+	var back_down := _pad(JOY_BUTTON_BACK, true)
+	_press(back_down)
+	_game.notes._input(back_down)
+	var back_held_notes := bool(_game.notes_held())
+	var back_triggered_winch := Input.is_action_pressed("cl_winch")
+	var back_up := _pad(JOY_BUTTON_BACK, false)
+	_press(back_up)
+	_game.notes._input(back_up)
+	var back_released_notes := not bool(_game.notes_held())
+	var winch_down := _pad(winch_pad, true)
+	_press(winch_down)
+	_game.notes._input(winch_down)
+	var winch_pressed := Input.is_action_pressed("cl_winch")
+	var winch_held_notes := bool(_game.notes_held())
+	var winch_up := _pad(winch_pad, false)
+	_press(winch_up)
+	_game.notes._input(winch_up)
+	_game.hold_notes(false)
+	_t.check("JOY_BUTTON_BACK holds FieldNotes without triggering winch, and winch pad triggers winch without FieldNotes",
+		back_held_notes and not back_triggered_winch and back_released_notes and winch_pressed and not winch_held_notes,
+		"back_notes=%s back_winch=%s back_rel=%s winch=%s winch_notes=%s" % [
+			back_held_notes, back_triggered_winch, back_released_notes, winch_pressed, winch_held_notes])

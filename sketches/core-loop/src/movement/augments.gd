@@ -17,7 +17,7 @@ const RECOIL := "recoil"
 const SLAM := "slam"
 
 const SPECS := [
-	{"key": GRAPPLE, "label": "Grapple", "hint": "RMB fires and holds the line · release lets go · Ctrl hauls"},
+	{"key": GRAPPLE, "label": "Grapple", "hint": "RMB fires and holds the line · release lets go · Z winches"},
 	{"key": PYLON, "label": "Pylon", "hint": "E near a steep face or a close wall hook; hold Space to slingshot"},
 	{"key": VAULT, "label": "Vault kick", "hint": "Space in the air at a steep face"},
 	{"key": SPRINT, "label": "Overdrive sprint", "hint": "hold Shift; crowd control slides off"},
