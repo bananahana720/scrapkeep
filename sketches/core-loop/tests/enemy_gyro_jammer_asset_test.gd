@@ -72,10 +72,17 @@ func _measure(node: Node) -> Dictionary:
 			var vs: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
 			vertices += vs.size()
 			tris += (idx.size() if idx != null else vs.size()) / 3
-			var mat := _mat_of(mi, s) as BaseMaterial3D
-			if mat != null:
-				alpha = alpha or mat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or mat.albedo_color.a < 0.999
-				emission = emission or mat.emission_enabled
+			var mat := _mat_of(mi, s)
+			if mat is BaseMaterial3D:
+				var bmat := mat as BaseMaterial3D
+				alpha = alpha or bmat.transparency != BaseMaterial3D.TRANSPARENCY_DISABLED or bmat.albedo_color.a < 0.999
+				emission = emission or bmat.emission_enabled
+			elif mat is ShaderMaterial:
+				var smat := mat as ShaderMaterial
+				var shader_code := smat.shader.code if smat.shader != null else ""
+				alpha = alpha or smat.shader == null or ("ALPHA =" in shader_code)
+				var emit_e = mi.get_instance_shader_parameter("inst_emit_energy")
+				emission = emission or (emit_e != null and float(emit_e) > 0.001)
 			if arrays[Mesh.ARRAY_COLOR] != null:
 				for c in arrays[Mesh.ARRAY_COLOR] as PackedColorArray:
 					alpha = alpha or c.a < 0.999
@@ -317,11 +324,13 @@ func _check_paint(jammer: Node3D, body: MeshInstance3D) -> void:
 		for s in mi.mesh.get_surface_count():
 			var key := str(mi.name) + ":" + str(s)
 			var slot: String = slots.get(key, "missing")
-			var mat := _mat_of(mi, s) as BaseMaterial3D
+			var mat := _mat_of(mi, s)
 			_check(slot in ["fleet_paint", "paint"] and mat != null and
 				(mat == jammer._material) == (slot == "fleet_paint"), "flash on glb slot " + key)
 			if slot == "paint":
-				_check(mat != null and mat.vertex_color_use_as_albedo, "vertex paint " + key)
+				var has_vc: bool = (mat is BaseMaterial3D and (mat as BaseMaterial3D).vertex_color_use_as_albedo) \
+					or (mat is ShaderMaterial and bool((mat as ShaderMaterial).get_shader_parameter("use_vertex_color")))
+				_check(mat != null and has_vc, "vertex paint " + key)
 	_check(jammer._base_color.is_equal_approx(Palette.RUST) and jammer._material.albedo_color.is_equal_approx(Palette.RUST), "resting oxide body")
 	jammer.flash()
 	jammer._update_flash(0.0)

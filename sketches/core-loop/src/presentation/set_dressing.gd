@@ -402,6 +402,26 @@ static func keepouts(map, stage: int) -> Array:
 		rows.append(_row("activity site", [site.at], 11.0))
 	for row in Interactables.PLACEMENTS.get(stage, []):
 		rows.append(_row("device", [row.at], 7.0))
+	if "park" in map and map.park is Dictionary:
+		for el in map.park.get("elements", []):
+			if not (el is Dictionary):
+				continue
+			var kind := String(el.get("element", ""))
+			if kind == "ground" or kind == "anchor_field":
+				continue
+			var at_arr = el.get("at", [])
+			var sz_arr = el.get("size", [])
+			if at_arr is Array and at_arr.size() >= 2:
+				var rad := 6.0
+				if sz_arr is Array and sz_arr.size() >= 3:
+					rad = maxf(float(sz_arr[0]), float(sz_arr[2])) * 0.5 + 3.0
+				rows.append(_row("park element " + String(el.get("id", kind)), [Vector2(float(at_arr[0]), float(at_arr[1]))], rad))
+		for site_row in map.park.get("sites", []):
+			if site_row is Dictionary:
+				var at_s = site_row.get("at", [])
+				if at_s is Array and at_s.size() >= 2:
+					var fp := float(site_row.get("footprint_m", 12.0)) * 0.5 + 4.0
+					rows.append(_row("park site", [Vector2(float(at_s[0]), float(at_s[1]))], fp))
 	if map.get_script() == Reach:
 		rows.append_array(pilot_rows(load_routes()))
 		rows.append(_arc_row("sweeper ramp", Reach.SWEEP_CENTRE, Reach.SWEEP_ARC, Reach.SWEEP_WIDTH + Reach.SWEEP_BANK, Reach.SWEEP_FROM, Reach.SWEEP_TO))
@@ -573,10 +593,11 @@ func _active_camera() -> Camera3D:
 	return camera if camera != null else ctx.camera.cam
 
 var _prot_frame := 0
+var _prot_hidden := false
 
 
 func sync_camera(camera: Camera3D) -> void:
-	visible = _active and ctx.flow.in_play()
+	visible = _active and ctx.flow.in_play() and not _prot_hidden
 	if _dust != null:
 		_dust.global_transform = camera.global_transform
 	if _prot_frame % 3 == 0 or _protected_for != _materials:
@@ -585,6 +606,10 @@ func sync_camera(camera: Camera3D) -> void:
 
 func _update_protection(camera: Camera3D = null) -> void:
 	if _materials.is_empty():
+		return
+	if get_tree().get_node_count_in_group("enemy") > 48:
+		_prot_hidden = true
+		visible = false
 		return
 	if camera == null:
 		camera = _active_camera()
@@ -598,15 +623,18 @@ func _update_protection(camera: Camera3D = null) -> void:
 	for enemy in get_tree().get_nodes_in_group("enemy"):
 		_add_rect(rects, cam_proj, cam_inv, inv_m00, inv_m11, enemy)
 		if rects.size() > 64:
+			_prot_hidden = true
 			visible = false
 			return
 	for tele in get_tree().get_nodes_in_group("telegraph"):
 		_add_rect(rects, cam_proj, cam_inv, inv_m00, inv_m11, tele)
 		if rects.size() > 64:
+			_prot_hidden = true
 			visible = false
 			return
 	_add_rect(rects, cam_proj, cam_inv, inv_m00, inv_m11, ctx.player.body())
 	if rects.size() > 64:
+		_prot_hidden = true
 		visible = false
 		return
 	if rects.size() < 32 and ctx.build != null and ctx.build.get("scrap") != null:
@@ -648,6 +676,8 @@ func _update_protection(camera: Camera3D = null) -> void:
 		rects.append(Vector4(-1.0, -1.0, -1.0, -1.0))
 	if count == _protected_count and rects == _protected_rects and _materials == _protected_for:
 		return
+	_prot_hidden = false
+	visible = _active and ctx.flow.in_play()
 	_protected_count = count
 	_protected_rects = rects
 	_protected_for = _materials.duplicate()

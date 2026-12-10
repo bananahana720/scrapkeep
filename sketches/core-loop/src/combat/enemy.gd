@@ -18,6 +18,8 @@ const WindupPoses := preload("res://src/presentation/windup_poses.gd")
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
 const HordePool := preload("res://src/combat/horde_pool.gd")
 const _Roster := preload("res://src/combat/roster.gd")
+const _EliteAffixes := preload("res://src/combat/elite_affixes.gd")
+const _MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 enum LodTier { NEAR = 0, MID = 1, FAR = 2 }
 const LOD_MID_STEP_S := 0.05
@@ -74,6 +76,9 @@ static var _crack_mat: StandardMaterial3D = null
 static var _elite_cue_mats := {}
 static var _ink_70m: ShaderMaterial = null
 static var _horde_tag_frame := -1
+static var _next_unit_serial := 0
+
+var _unit_serial := 0
 
 var kind := "chaser"
 var faction := "fleet"
@@ -99,6 +104,10 @@ func anchor_point(point: Vector3, _from = null) -> Vector3:
 
 func anchor_velocity() -> Vector3:
 	return velocity
+
+
+func lod_slot_id() -> int:
+	return _unit_serial
 var radius := 1.0
 var half_height := 1.5
 var tint_state := ""
@@ -210,6 +219,10 @@ var _lod_geo_cached := false
 var _lod_geos: Array[GeometryInstance3D] = []
 var _lod_colliders: Array[CollisionShape3D] = []
 var _lod_separation := Vector3.ZERO
+var _lod_horde_rank := 0
+var _lod_horde_active := false
+var _lod_shadow_state := -1
+var _lod_last_step_tick := -1
 var _proxy_rendered_cached := false
 var _shader_instances: Array[GeometryInstance3D] = []
 var _last_inst_flash := Vector4(-1.0, -1.0, -1.0, -1.0)
@@ -237,6 +250,10 @@ func _visual_parent() -> Node3D:
 		reaction_pivot.name = "ReactionPivot"
 		add_child(reaction_pivot)
 	return reaction_pivot
+
+
+func visual_root() -> Node3D:
+	return _visual_parent()
 
 
 var _ordinary_kind := ""
@@ -488,6 +505,9 @@ func _death_direction() -> Vector3:
 
 
 func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_ref := {}) -> void:
+	if _unit_serial == 0:
+		_next_unit_serial += 1
+		_unit_serial = _next_unit_serial
 	_dead = false
 	visible = true
 	set_physics_process(true)
@@ -573,7 +593,10 @@ func _arrival_pack_key() -> String:
 		return "pack:%d" % int(get_meta("pack_seq", 0))
 	var sw = get("swarm")
 	if sw != null:
-		return "swarm:%d" % sw.get_instance_id()
+		if not sw.has_meta("swarm_serial"):
+			_next_unit_serial += 1
+			sw.set_meta("swarm_serial", _next_unit_serial)
+		return "swarm:%d" % int(sw.get_meta("swarm_serial"))
 	var at := global_position
 	return "cell:%d:%d" % [floori(at.x * 0.125), floori(at.z * 0.125)]
 
@@ -641,6 +664,9 @@ func knock(direction: Vector3, force: float) -> void:
 	if push.length() > Vector3(_knock.x, 0.0, _knock.z).length():
 		_knock = Vector3(push.x, _knock.y, push.z)
 	_knock.y = maxf(_knock.y, maxf(push.y, force * 0.2 / weight))
+	if lod_tier == LodTier.NEAR and not is_physics_processing():
+		_lod_last_step_tick = Engine.get_physics_frames()
+		set_physics_process(true)
 
 
 func flash() -> void:
@@ -981,6 +1007,9 @@ func take_damage(amount: float) -> float:
 	flash()
 	if hp <= 0.0:
 		_die()
+	elif lod_tier == LodTier.NEAR and not is_physics_processing():
+		_lod_last_step_tick = Engine.get_physics_frames()
+		set_physics_process(true)
 	return removed
 
 
@@ -1044,6 +1073,11 @@ func _exit_tree() -> void:
 	if is_instance_valid(_elite_cue):
 		_elite_cue.queue_free()
 	_elite_cue = null
+	if has_meta("affix_rig"):
+		var rig := get_meta("affix_rig") as Node3D
+		if is_instance_valid(rig):
+			rig.queue_free()
+		remove_meta("affix_rig")
 	_release_status_rig_to_pool()
 
 
@@ -1063,6 +1097,7 @@ func _release_status_rig_to_pool() -> void:
 
 func reset_for_pool() -> void:
 	_dead = true
+	_lod_shadow_state = -1
 	visible = false
 	set_physics_process(false)
 	set_process(false)
@@ -1085,6 +1120,20 @@ func reset_for_pool() -> void:
 	if is_instance_valid(_elite_cue):
 		_elite_cue.queue_free()
 	_elite_cue = null
+	if has_meta("affix_rig"):
+		var rig := get_meta("affix_rig") as Node3D
+		if is_instance_valid(rig):
+			rig.queue_free()
+		remove_meta("affix_rig")
+	for meta_key in ["elite_affix", "elite_stat", "elite_shove", "elite_pack", "affix_world", "affix_biome", "affix_shape_carrier", "affix_caption_px"]:
+		if has_meta(meta_key):
+			remove_meta(meta_key)
+	for mark_name in ["CannonExposure", "ArcMark"]:
+		for parent_node in [self, _visual_parent()]:
+			if is_instance_valid(parent_node):
+				var mark: Node = (parent_node as Node).get_node_or_null(mark_name)
+				if is_instance_valid(mark):
+					mark.free()
 	_knock = Vector3.ZERO
 	velocity = Vector3.ZERO
 	_rally_left = 0.0
@@ -1112,6 +1161,9 @@ func reset_for_pool() -> void:
 	_lod_tick_accum = 0.0
 	_lod_manual_tick = false
 	_lod_separation = Vector3.ZERO
+	_lod_horde_rank = 0
+	_lod_horde_active = false
+	_lod_last_step_tick = -1
 	if is_instance_valid(_clips):
 		_clips.set_physics_process(false)
 	_disconnect_dynamic_signals()
@@ -1220,7 +1272,10 @@ func _move(delta: float, desired: Vector3) -> void:
 	if _knock.y > 0.0:
 		velocity.y = _knock.y
 		_knock.y = 0.0
-	if lod_tier != LodTier.NEAR:
+	var glide_tick := lod_tier != LodTier.NEAR
+	if not glide_tick and _lod_horde_active and _lod_horde_rank >= 6 and not _is_priority and not is_telegraphing() and _knocked_speed() < 1.0 and _ring_from == INF and is_on_floor():
+		glide_tick = (Engine.get_physics_frames() + _unit_serial) % 4 != 0
+	if glide_tick:
 		var pos := global_position
 		pos.x += velocity.x * delta
 		pos.z += velocity.z * delta
@@ -1594,7 +1649,7 @@ func _lod_base_step(dt: float) -> void:
 		_clips_tried = true
 		_clips = EnemyClips.seat(self)
 		if is_instance_valid(_clips):
-			_clips.set_physics_process(lod_tier == LodTier.NEAR)
+			_clips.set_physics_process(lod_tier == LodTier.NEAR and (_is_priority or not _lod_horde_active or is_telegraphing() or _lod_horde_rank < 6))
 	if lod_tier == LodTier.FAR:
 		_step_arrival(dt)
 		_bait_clock += dt
@@ -1608,13 +1663,47 @@ func _lod_base_step(dt: float) -> void:
 	if lod_tier == LodTier.MID:
 		_facts_poll()
 		return
-	_update_status_visuals(dt)
-	_update_reaction(dt)
-	_facts_poll()
+	if _lod_horde_active and lod_tier == LodTier.NEAR and not _is_priority and _react_row.is_empty() and _line_lean == 0.0 and not is_telegraphing():
+		var stride := 6 if _lod_horde_rank >= 8 else 3
+		var slot := (Engine.get_physics_frames() + _unit_serial) % stride
+		if slot == 0:
+			var step_dt := dt * float(stride)
+			_update_status_visuals(step_dt)
+			_update_reaction(step_dt)
+			_step_non_brute_affix_rig(step_dt)
+			_facts_poll()
+		elif not _status_active.is_empty() or not _status_external.is_empty() or _soaked_left > 0.0 or _status_droop > 0.0:
+			_update_status_visuals(dt)
+	else:
+		_update_status_visuals(dt)
+		_update_reaction(dt)
+		_step_non_brute_affix_rig(dt)
+		_facts_poll()
 	if tint_state == "amber" and _pulses():
 		_pulse_rim(dt)
 	elif _glance_left > 0.0:
 		_beat_glance(dt)
+
+
+func step_affix_rig(dt: float) -> void:
+	_step_non_brute_affix_rig(dt)
+
+
+func _step_non_brute_affix_rig(dt: float) -> void:
+	if not has_meta("affix_rig"):
+		return
+	var rig := get_meta("affix_rig") as Node3D
+	if not is_instance_valid(rig):
+		remove_meta("affix_rig")
+		return
+	var warn_u := 0.0
+	var ph = get("phase")
+	if ph != null:
+		if int(ph) == 1 and has_method("_warn_progress"):
+			warn_u = clampf(float(call("_warn_progress")), 0.0, 1.0)
+		elif int(ph) == 2:
+			warn_u = 1.0
+	_EliteAffixes.step_affix_rig(rig, dt, warn_u, _MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0, FlashGuard.on)
 
 
 func _dress_bake() -> void:
@@ -1658,6 +1747,10 @@ func _cache_lod_nodes() -> void:
 
 
 func apply_shadow_lod(cast_shadows: bool) -> void:
+	var want := 1 if cast_shadows else 0
+	if _lod_shadow_state == want:
+		return
+	_lod_shadow_state = want
 	_cache_lod_nodes()
 	var mode := GeometryInstance3D.SHADOW_CASTING_SETTING_ON if cast_shadows else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	for gi in _lod_geos:
@@ -1694,16 +1787,18 @@ func set_lod_tier(next_tier: int) -> void:
 	lod_tier = next_tier
 	_lod_step_accum = 0.0
 	_lod_tick_accum = 0.0
+	_lod_last_step_tick = Engine.get_physics_frames()
 	_cache_lod_nodes()
 	var near := lod_tier == LodTier.NEAR
 	var far := lod_tier == LodTier.FAR
 	if is_instance_valid(_clips):
-		_clips.set_physics_process(near)
+		_clips.set_physics_process(near and (_is_priority or not _lod_horde_active or is_telegraphing() or _lod_horde_rank < 6))
 	var show_rig := near or (lod_tier == LodTier.MID and (_is_priority or is_telegraphing() or _flash > 0.0))
 	set_proxy_rendered(not show_rig)
 	if far and is_instance_valid(_status_rig):
 		_status_rig.visible = false
-	set_physics_process(near or _is_priority)
+	var near_idle_throttle := near and _lod_horde_active and _lod_horde_rank >= 8 and not _is_priority and not is_telegraphing() and _knocked_speed() < 1.0 and is_on_floor()
+	set_physics_process((near and not near_idle_throttle) or _is_priority)
 	if far:
 		collision_layer = 0
 		collision_mask = 0
@@ -1719,8 +1814,68 @@ func set_lod_tier(next_tier: int) -> void:
 		for col in _lod_colliders:
 			if is_instance_valid(col):
 				col.disabled = false
-	apply_shadow_lod(near and is_shadow_caster_kind())
+	apply_shadow_lod(near and is_shadow_caster_kind() and (not _lod_horde_active or _lod_horde_rank < 6))
 	apply_outline_lod(near)
+
+
+func set_lod_horde_context(rank: int, horde_active: bool) -> void:
+	_lod_horde_rank = rank
+	_lod_horde_active = horde_active
+	if is_instance_valid(_clips):
+		var want_clips := lod_tier == LodTier.NEAR and (_is_priority or not horde_active or is_telegraphing() or rank < 6)
+		if _clips.is_physics_processing() != want_clips:
+			_clips.set_physics_process(want_clips)
+	if lod_tier == LodTier.NEAR:
+		if is_shadow_caster_kind():
+			apply_shadow_lod(not horde_active or rank < 6)
+		var throttle_near := horde_active and rank >= 8 and not _is_priority and not is_telegraphing() and _knocked_speed() < 1.0 and is_on_floor()
+		if throttle_near:
+			if is_physics_processing():
+				set_physics_process(false)
+		elif not is_physics_processing() and not _dead:
+			_lod_last_step_tick = Engine.get_physics_frames()
+			set_physics_process(true)
+
+
+func step_near_due(tick_dt: float, slot_tick: int) -> void:
+	if _dead or lod_tier != LodTier.NEAR:
+		return
+	if _is_priority or not _lod_horde_active or _lod_horde_rank < 8 or is_telegraphing() or _knocked_speed() >= 1.0 or not is_on_floor():
+		if not is_physics_processing():
+			_lod_last_step_tick = slot_tick
+			set_physics_process(true)
+		return
+	if is_physics_processing():
+		set_physics_process(false)
+	var elapsed_ticks := maxi(1, slot_tick - _lod_last_step_tick) if _lod_last_step_tick >= 0 else 1
+	_lod_last_step_tick = slot_tick
+	var step_dt := clampf(float(elapsed_ticks) * tick_dt, tick_dt, 0.15)
+	_lod_base_step(step_dt)
+	if has_method("_physics_process"):
+		_lod_manual_tick = true
+		call("_physics_process", step_dt)
+		_lod_manual_tick = false
+
+
+func step_lod_due(tick_dt: float, slot_tick: int) -> void:
+	if _dead or lod_tier == LodTier.NEAR or _is_priority:
+		return
+	if is_physics_processing():
+		set_physics_process(false)
+	var elapsed_ticks := maxi(1, slot_tick - _lod_last_step_tick) if _lod_last_step_tick >= 0 else 1
+	_lod_last_step_tick = slot_tick
+	var step_dt := clampf(float(elapsed_ticks) * tick_dt, tick_dt, 0.25)
+	_lod_base_step(step_dt)
+	if lod_tier == LodTier.FAR and get("swarm") == null:
+		var to_ball := _flat_to_ball()
+		var dist_sq := to_ball.length_squared()
+		var desired := (to_ball / sqrt(dist_sq)) * 4.5 if dist_sq > 1.0 else Vector3.ZERO
+		_move(step_dt, desired)
+		return
+	if has_method("_physics_process"):
+		_lod_manual_tick = true
+		call("_physics_process", step_dt)
+		_lod_manual_tick = false
 
 
 func step_lod_tick(tick_dt: float, slot_tick: int) -> void:
@@ -1735,7 +1890,7 @@ func step_lod_tick(tick_dt: float, slot_tick: int) -> void:
 		set_physics_process(false)
 	_lod_tick_accum += tick_dt
 	var stride := (3 if is_telegraphing() else 6) if lod_tier == LodTier.MID else 9
-	if (slot_tick + absi(get_instance_id())) % stride != 0:
+	if (slot_tick + _unit_serial) % stride != 0:
 		return
 	var step_dt := _lod_tick_accum
 	_lod_tick_accum = 0.0
@@ -1755,7 +1910,21 @@ func step_lod_tick(tick_dt: float, slot_tick: int) -> void:
 
 
 func should_step_lod(delta: float) -> float:
-	if _lod_manual_tick or lod_tier == LodTier.NEAR:
+	if _lod_manual_tick:
+		return delta
+	if lod_tier == LodTier.NEAR:
+		if _lod_horde_active and _lod_horde_rank >= 6 and not _is_priority and not is_telegraphing() and _knocked_speed() < 1.0 and is_on_floor():
+			var near_interval := 0.044 if _lod_horde_rank >= 12 else 0.033
+			_lod_step_accum += delta
+			if _lod_step_accum + 1e-6 < near_interval:
+				return 0.0
+			var near_out := _lod_step_accum
+			_lod_step_accum = 0.0
+			return near_out
+		if _lod_step_accum > 0.0:
+			var flushed := delta + _lod_step_accum
+			_lod_step_accum = 0.0
+			return flushed
 		return delta
 	var interval := LOD_FAR_STEP_S if lod_tier == LodTier.FAR else LOD_MID_STEP_S
 	_lod_step_accum += delta
@@ -1772,10 +1941,22 @@ func set_lod_separation(push: Vector3) -> void:
 
 func set_proxy_rendered(proxied: bool) -> void:
 	_proxy_rendered_cached = proxied
+	var want_vis := not proxied
 	if reaction_pivot != null and is_instance_valid(reaction_pivot):
-		var want_vis := not proxied
 		if reaction_pivot.visible != want_vis:
 			reaction_pivot.visible = want_vis
+	for extra_name in [&"ArmourIcon", &"InkTick"]:
+		var extra := get_node_or_null(NodePath(extra_name)) as Node3D
+		if extra != null and is_instance_valid(extra) and extra.visible != want_vis:
+			extra.visible = want_vis
+	if proxied and is_instance_valid(_status_rig) and _status_rig.visible:
+		_status_rig.visible = false
+	if is_instance_valid(_elite_cue) and _elite_cue.visible != want_vis:
+		_elite_cue.visible = want_vis
+	if has_meta("affix_rig"):
+		var rig := get_meta("affix_rig") as Node3D
+		if is_instance_valid(rig) and rig.visible != want_vis:
+			rig.visible = want_vis
 
 
 func is_proxy_rendered() -> bool:
@@ -2032,6 +2213,10 @@ func _sync_diegetic_statuses(dt: float) -> void:
 			_status_rig.visible = false
 			if _status_arc_mesh != null:
 				_status_arc_mesh.clear_surfaces()
+		return
+	if is_proxy_rendered() or lod_tier != LodTier.NEAR:
+		if is_instance_valid(_status_rig):
+			_status_rig.visible = false
 		return
 	var frost_on := bool(_status_active.get("frost", false))
 	var arc_on := bool(_status_active.get("arc", false))
@@ -2615,3 +2800,4 @@ static func reset_for_tests() -> void:
 	_elite_cue_mats.clear()
 	_ink_70m = null
 	_horde_tag_frame = -1
+	_next_unit_serial = 0

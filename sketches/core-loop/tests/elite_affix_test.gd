@@ -40,6 +40,7 @@ func _run() -> void:
 	await _boot()
 	_stats()
 	await _rear_above()
+	await _biome_affix_runtime()
 	if not OS.get_cmdline_user_args().has("--records-only"):
 		for id in EXPECTED:
 			for world in range(1, 4):
@@ -197,6 +198,57 @@ func _rear_above() -> void:
 	await process_frame
 	await process_frame
 	enemy.free()
+
+
+func _biome_affix_runtime() -> void:
+	game.run.run_tier = 1
+	for world_num in [1, 2, 3]:
+		game.world.director.world = world_num
+		for affix_id in Affixes.biome_ids(world_num):
+			var row: Dictionary = Affixes.row(affix_id)
+			var brute = _spawn(affix_id)
+			brute.process_mode = Node.PROCESS_MODE_DISABLED
+			brute.trigger_affix_warn(Vector3.FORWARD * 4.0)
+			var tele = brute.telegraph()
+			t.check("biome affix %s commits telegraph" % affix_id, tele != null)
+			if tele != null:
+				t.eq("biome affix %s telegraph type" % affix_id, tele.type, int(row.telegraph))
+				t.eq("biome affix %s mechanic tag" % affix_id, tele.mechanic_tag, String(row.mechanic_tag))
+				if tele.shape == Telegraph.Shape.RING:
+					t.near("biome affix %s radius" % affix_id, tele.radius, float(row.radius))
+				else:
+					t.near("biome affix %s length" % affix_id, tele.length, float(row.length))
+					t.near("biome affix %s width" % affix_id, tele.width, float(row.width))
+				var inside: Vector3 = tele.center + (tele.dir * tele.length * 0.5 if tele.shape == Telegraph.Shape.LANE else Vector3.ZERO)
+				inside.y = Telegraph.ground_under(game.combat.ground, inside) + 1.05
+				game.player.reset_to(inside)
+				var player_body: Node3D = game.player.body()
+				if player_body != null:
+					player_body.global_position = inside
+				var dmg := []
+				brute.hit_player.connect(func(amount: float, _shove: Vector3): dmg.append(amount))
+				brute.trigger_live()
+				t.eq("biome affix %s deals published damage" % affix_id, dmg, [float(row.damage)])
+			brute.free()
+	var hooker = game.combat.spawn_enemy("hooker", game.ctx.terrain.drop_point(ball_at.x + 5.0, ball_at.z, 1.8))
+	var base_walk := float(hooker.get("walk_speed"))
+	t.check("non-brute apply_to_enemy succeeds", Affixes.apply_to_enemy(hooker, "pressure_surge", 3))
+	t.check("non-brute walk_speed updated", float(hooker.get("walk_speed")) > base_walk)
+	var rig := hooker.get_meta("affix_rig", null) as Node3D
+	t.check("non-brute affix_rig attached under visual_root", is_instance_valid(rig) and rig.get_parent() == hooker.visual_root())
+	var crown := rig.get_node_or_null("AffixCrown") as Node3D if is_instance_valid(rig) else null
+	var rot_before := crown.rotation.y if crown != null else 0.0
+	var prev_reduced: bool = load("res://src/core/motion_prefs.gd").reduced_motion
+	load("res://src/core/motion_prefs.gd").reduced_motion = false
+	hooker.step_affix_rig(0.1)
+	load("res://src/core/motion_prefs.gd").reduced_motion = prev_reduced
+	t.check("non-brute affix_rig steps in _lod_base_step", crown != null and not is_equal_approx(crown.rotation.y, rot_before))
+	hooker.free()
+	var chaser = game.combat.spawn_enemy("chaser", game.ctx.terrain.drop_point(ball_at.x + 7.0, ball_at.z, 1.8))
+	var chaser_base := float(chaser.get("run_speed"))
+	t.check("chaser apply_to_enemy wind_shear succeeds", Affixes.apply_to_enemy(chaser, "wind_shear", 3))
+	t.check("chaser run_speed boosted", float(chaser.get("run_speed")) > chaser_base, "got %.2f base %.2f" % [float(chaser.get("run_speed")), chaser_base])
+	chaser.free()
 
 
 func _solo(id: String, world: int) -> void:

@@ -337,6 +337,12 @@ func _commit(to_ball: Vector3) -> Node3D:
 				return _commit_lane(Threat.Type.LANE, anchor, fence_dir, affix.length, affix.width, affix.reach)
 			"slag_wake":
 				return _commit_ring(Threat.Type.INSTANT, global_position - global_basis.z * float(affix.offset), affix.radius, affix.reach)
+			"pressure_surge", "cave_tremor", "rubble_shell":
+				return _commit_ring(Threat.Type.INSTANT, global_position, affix.radius, affix.reach)
+			"burrow_ambush", "line_snare":
+				return _commit_ring(Threat.Type.INSTANT, _ball(), affix.radius, affix.reach)
+			"verb_brace", "wind_shear":
+				return _commit_lane(Threat.Type.LANE, global_position, to_ball, affix.length, affix.width, affix.reach)
 	if _can_charge(to_ball):
 		_charging = true
 		_charge_primed = false
@@ -362,6 +368,15 @@ func _voice(tele: Node3D) -> void:
 	elif _charging:
 		tele.mechanic_tag = "klaxon"
 		tele.warn_seconds = CHARGE_WARN
+
+
+func trigger_affix_warn(to_ball: Vector3) -> void:
+	_next_affix = true
+	_warn(to_ball)
+
+
+func trigger_live() -> void:
+	_go_live()
 
 
 func _go_live() -> void:

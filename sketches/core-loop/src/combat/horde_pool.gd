@@ -35,6 +35,9 @@ var _scatter_mat: StandardMaterial3D
 
 var _far_proxies := {}
 var _proxy_meshes := {}
+var _far_proxy_mmi: MultiMeshInstance3D
+var _far_proxy_mm: MultiMesh
+var _far_proxy_mesh: ArrayMesh
 
 
 static func for_root(root_node: Node) -> RefCounted:
@@ -207,33 +210,44 @@ func step_scatter(delta: float) -> void:
 func update_far_proxies(proxies_by_kind: Dictionary) -> void:
 	if _root == null or not is_instance_valid(_root):
 		return
-	for kind in _far_proxies:
-		var mmi: MultiMeshInstance3D = _far_proxies[kind]
-		if is_instance_valid(mmi) and mmi.multimesh != null:
-			mmi.multimesh.visible_instance_count = 0
-			mmi.visible = false
+	var total := 0
+	for kind in proxies_by_kind:
+		total += (proxies_by_kind[kind] as Array).size()
+	if total <= 0:
+		if is_instance_valid(_far_proxy_mmi) and _far_proxy_mm != null:
+			_far_proxy_mm.visible_instance_count = 0
+			_far_proxy_mmi.visible = false
+		return
+	var mmi := _ensure_shared_far_proxy(total)
+	if mmi == null or _far_proxy_mm == null:
+		return
+	var idx := 0
+	var cap := _far_proxy_mm.instance_count
 	for kind in proxies_by_kind:
 		var entries: Array = proxies_by_kind[kind]
 		if entries.is_empty():
 			continue
-		var mmi := _ensure_far_proxy(String(kind))
-		if mmi == null or mmi.multimesh == null:
-			continue
-		var mm := mmi.multimesh
-		var count := mini(entries.size(), mm.instance_count)
-		mm.visible_instance_count = count
-		mmi.visible = count > 0
-		for i in count:
-			mm.set_instance_transform(i, entries[i])
+		var k := String(kind)
+		var r := 0.55 if k == "swarm_remnant" else 0.72
+		var h := 0.42 if k == "swarm_remnant" else 1.75
+		var s := Vector3(r * 1.4, h, r * 1.4)
+		var col := Roster.ANCIENT_ENAMEL if k == "swarm_remnant" else Palette.RUST
+		for entry in entries:
+			if idx >= cap:
+				break
+			var xf := entry as Transform3D
+			var scaled := Transform3D(xf.basis.scaled(s), xf.origin)
+			_far_proxy_mm.set_instance_transform(idx, scaled)
+			_far_proxy_mm.set_instance_color(idx, col)
+			idx += 1
+	_far_proxy_mm.visible_instance_count = idx
+	mmi.visible = idx > 0
 
 
 func far_proxy_draw_count() -> int:
-	var n := 0
-	for kind in _far_proxies:
-		var mmi: MultiMeshInstance3D = _far_proxies[kind]
-		if is_instance_valid(mmi) and mmi.visible and mmi.multimesh != null and mmi.multimesh.visible_instance_count > 0:
-			n += mmi.multimesh.mesh.get_surface_count() if mmi.multimesh.mesh != null else 1
-	return n
+	if is_instance_valid(_far_proxy_mmi) and _far_proxy_mmi.visible and _far_proxy_mm != null and _far_proxy_mm.visible_instance_count > 0:
+		return 1
+	return 0
 
 
 func pooled_enemy_count(kind := "") -> int:
@@ -278,6 +292,11 @@ func clear() -> void:
 			mmi.queue_free()
 	_far_proxies.clear()
 	_proxy_meshes.clear()
+	if is_instance_valid(_far_proxy_mmi):
+		_far_proxy_mmi.queue_free()
+	_far_proxy_mmi = null
+	_far_proxy_mm = null
+	_far_proxy_mesh = null
 
 
 func detach() -> void:
@@ -312,26 +331,36 @@ func _ensure_scatter_multimesh() -> void:
 	_root.add_child(_scatter_mmi)
 
 
-func _ensure_far_proxy(kind: String) -> MultiMeshInstance3D:
-	if _far_proxies.has(kind) and is_instance_valid(_far_proxies[kind]):
-		return _far_proxies[kind] as MultiMeshInstance3D
-	var mesh := _proxy_mesh_for(kind)
-	if mesh == null:
-		return null
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.instance_count = MAX_FAR_PROXIES_PER_KIND
-	mm.visible_instance_count = 0
-	mm.mesh = mesh
-	var mmi := MultiMeshInstance3D.new()
-	mmi.name = "HordeFarProxy_" + kind
-	mmi.multimesh = mm
-	mmi.material_override = _proxy_material_for(kind)
-	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	mmi.visible = false
-	_root.add_child(mmi)
-	_far_proxies[kind] = mmi
-	return mmi
+func _ensure_shared_far_proxy(needed: int) -> MultiMeshInstance3D:
+	if not is_instance_valid(_far_proxy_mmi) or _far_proxy_mm == null:
+		if _far_proxy_mesh == null:
+			var st := SurfaceTool.new()
+			st.begin(Mesh.PRIMITIVE_TRIANGLES)
+			_st_box(st, Vector3(0.0, 0.5, 0.0), Vector3.ONE, Color.WHITE)
+			_far_proxy_mesh = st.commit()
+		_far_proxy_mm = MultiMesh.new()
+		_far_proxy_mm.transform_format = MultiMesh.TRANSFORM_3D
+		_far_proxy_mm.use_colors = true
+		_far_proxy_mm.instance_count = maxi(256, needed)
+		_far_proxy_mm.visible_instance_count = 0
+		_far_proxy_mm.mesh = _far_proxy_mesh
+		_far_proxy_mmi = MultiMeshInstance3D.new()
+		_far_proxy_mmi.name = "HordeFarProxyShared"
+		_far_proxy_mmi.multimesh = _far_proxy_mm
+		_far_proxy_mmi.material_override = EnemyModelKit.shared_archetype_material("far_proxy_shared", {
+			"albedo": Color.WHITE,
+			"use_vertex_color": true,
+			"roughness": 0.65,
+			"metallic": 0.1,
+			"single_pass_outline": false,
+			"no_ink": true,
+		})
+		_far_proxy_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_far_proxy_mmi.visible = false
+		_root.add_child(_far_proxy_mmi)
+	elif _far_proxy_mm.instance_count < needed:
+		_far_proxy_mm.instance_count = needed
+	return _far_proxy_mmi
 
 
 static func reset_for_tests() -> void:

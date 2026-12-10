@@ -30,11 +30,11 @@ func _spawn():
 	return actor
 
 
-func _material(mi: MeshInstance3D, surface: int) -> BaseMaterial3D:
+func _material(mi: MeshInstance3D, surface: int) -> Material:
 	var mat: Material = mi.get_surface_override_material(surface)
 	if mat == null:
 		mat = mi.material_override
-	return (mat if mat != null else mi.mesh.surface_get_material(surface)) as BaseMaterial3D
+	return mat if mat != null else mi.mesh.surface_get_material(surface)
 
 
 func _measure(node: Node) -> Dictionary:
@@ -53,8 +53,20 @@ func _measure(node: Node) -> Dictionary:
 			verts += positions.size()
 			tris += (indices.size() if indices != null else positions.size()) / 3
 			var mat := _material(mi, surface)
-			opaque = opaque and mat != null and mat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and mat.albedo_color.a == 1.0
-			emission = emission or (mat != null and mat.emission_enabled)
+			if mat is BaseMaterial3D:
+				var bmat := mat as BaseMaterial3D
+				opaque = opaque and bmat.transparency == BaseMaterial3D.TRANSPARENCY_DISABLED and bmat.albedo_color.a == 1.0
+				emission = emission or bmat.emission_enabled
+			elif mat is ShaderMaterial:
+				var smat := mat as ShaderMaterial
+				var albedo_p = smat.get_shader_parameter("base_albedo")
+				var albedo_a := float(albedo_p.a) if albedo_p is Color else 1.0
+				var shader_code := smat.shader.code if smat.shader != null else ""
+				opaque = opaque and smat.shader != null and not ("ALPHA =" in shader_code) and albedo_a == 1.0
+				var emit_e = mi.get_instance_shader_parameter("inst_emit_energy")
+				emission = emission or (emit_e != null and float(emit_e) > 0.001)
+			else:
+				opaque = false
 			if arrays[Mesh.ARRAY_COLOR] != null:
 				for color in arrays[Mesh.ARRAY_COLOR] as PackedColorArray:
 					opaque = opaque and color.a == 1.0

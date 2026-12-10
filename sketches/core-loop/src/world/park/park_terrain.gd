@@ -248,6 +248,9 @@ static func make_render(parent: Node, label: String) -> Node3D:
 	material.set_shader_param("auto_overlay_texture", GROUND_FLOOR_ID)
 	material.set_shader_param("auto_slope", 1.0)
 	material.set_shader_param("auto_height_reduction", 0.0)
+	material.set_shader_param("enable_projection", true)
+	material.set_shader_param("projection_threshold", 0.87)
+	material.set_shader_param("blend_sharpness", 0.35)
 	material.set_shader_param("noise_texture", patch_noise())
 	dress_floor(node, "")
 	return node
@@ -255,6 +258,11 @@ static func make_render(parent: Node, label: String) -> Node3D:
 
 const FLOOR_PATCHES := {
 	"park_dam": {"scour": Color(0.72, 0.64, 0.57), "stain": Color(0.88, 0.76, 0.64), "scour_scale": 0.05, "stain_scale": 0.11},
+	"park_flume": {"scour": Color(0.74, 0.66, 0.58), "stain": Color(0.89, 0.78, 0.66), "scour_scale": 0.05, "stain_scale": 0.10},
+	"park_pit": {"scour": Color(0.70, 0.61, 0.54), "stain": Color(0.86, 0.74, 0.61), "scour_scale": 0.045, "stain_scale": 0.095},
+	"park_sinkhole": {"scour": Color(0.68, 0.60, 0.54), "stain": Color(0.84, 0.73, 0.62), "scour_scale": 0.048, "stain_scale": 0.10},
+	"park_islands": {"scour": Color(0.73, 0.65, 0.58), "stain": Color(0.90, 0.79, 0.68), "scour_scale": 0.05, "stain_scale": 0.11},
+	"park_crown": {"scour": Color(0.75, 0.68, 0.62), "stain": Color(0.91, 0.82, 0.72), "scour_scale": 0.052, "stain_scale": 0.115},
 }
 const PATCH_NOISE_PX := 256
 static var _patch_noise: Texture2D
@@ -281,7 +289,7 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	material.set_shader_param("macro_variation2", row.get("stain", Color.WHITE))
 	material.set_shader_param("noise1_scale", float(row.get("scour_scale", 0.04)))
 	material.set_shader_param("noise2_scale", float(row.get("stain_scale", 0.076)))
-	material.set_shader_param("macro_variation_slope", 0.0)
+	material.set_shader_param("macro_variation_slope", 0.25 if not row.is_empty() else 0.0)
 
 
 static func ground_assets() -> Object:

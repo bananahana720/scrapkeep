@@ -228,7 +228,7 @@ func _process(delta: float) -> bool:
 		"boot":
 			if _off.has("no-music"):
 				_game.presentation.audio.engine = SilentBand.new()
-			if _game.run_moments != null:
+			if _off.has("no-stills") and _game.run_moments != null:
 				_game.run_moments.stills = false
 			_driver = BotDriver.new(_game, "skipper", RIVET_SEED)
 			if _pilot != "":
@@ -255,7 +255,7 @@ func _process(delta: float) -> bool:
 				_prebake_band()
 				_build_scene()
 				_apply_ablations()
-				if _game.run_moments != null:
+				if _off.has("no-stills") and _game.run_moments != null:
 					_game.run_moments.stills = false
 				_phase = "warm"
 				_frame = 0
@@ -795,17 +795,6 @@ func _build_scene() -> void:
 	_game.camera.snap(Vector3.FORWARD)
 	var ball: Vector3 = _ground(home)
 	var horde := bool(scene.get("horde", false))
-	if horde:
-		if _game.world != null and _game.world.get("director") != null:
-			_game.world.director.paused = true
-			_game.world.director.arrivals.clear()
-		for existing in get_nodes_in_group("enemy"):
-			if not is_instance_valid(existing) or existing is Warden:
-				continue
-			existing.remove_from_group("enemy")
-			if _game.combat != null and _game.combat.get("spatial_hash") != null:
-				_game.combat.spatial_hash.remove(existing)
-			existing.queue_free()
 	var total_packs := int(scene["packs"])
 	for i in total_packs:
 		var row: Dictionary = Director.PACKS[PACK_ORDER[i % PACK_ORDER.size()]]
@@ -818,13 +807,13 @@ func _build_scene() -> void:
 			centre = ball + Vector3(cos(angle) * radius, 0.0, sin(angle) * radius)
 		else:
 			centre = ball + Vector3.FORWARD * (16.0 + 4.0 * float(i / 3)) + Vector3.RIGHT * (-9.0 + 9.0 * float(i % 3))
-		var fourth := "lobber" if horde and i % 2 == 1 else "chaser"
+		var fourth := "swarm_remnant" if horde and i % 2 == 1 else "chaser"
 		var kinds := [row["controller"], row["punisher"], "chaser", fourth]
 		for k in kinds.size():
 			var spot := centre + Vector3.RIGHT * (float(k) - 1.5) * 2.2
 			var enemy: Node3D = _game.ctx.spawner.spawn_enemy(String(kinds[k]), _ground(spot))
 			if enemy != null:
-				_load_slots.append({"node": enemy, "kind": String(kinds[k]), "offset": spot - ball})
+				_load_slots.append({"node": enemy, "kind": String(kinds[k]), "offset": spot - ball, "swarm": enemy.get("swarm")})
 	_commit_threats(scene, ball)
 
 
@@ -892,7 +881,16 @@ func _maintain_load() -> void:
 	for slot in _load_slots:
 		var enemy = slot["node"]
 		if not is_instance_valid(enemy) or enemy.is_queued_for_deletion() or enemy.is_dead():
-			slot["node"] = _game.ctx.spawner.spawn_enemy(slot["kind"], _ground(ball + slot["offset"]))
+			var sw = slot.get("swarm")
+			if slot["kind"] == "swarm_remnant" and sw != null and sw.has_method("lead"):
+				var alive_lead = sw.lead()
+				if is_instance_valid(alive_lead) and not alive_lead.is_dead():
+					slot["node"] = alive_lead
+					continue
+			var respawned = _game.ctx.spawner.spawn_enemy(slot["kind"], _ground(ball + slot["offset"]))
+			slot["node"] = respawned
+			if slot["kind"] == "swarm_remnant" and respawned != null:
+				slot["swarm"] = respawned.get("swarm")
 		elif enemy.global_position.distance_to(ball) > 35.0:
 			enemy.global_position = _ground(ball + slot["offset"])
 

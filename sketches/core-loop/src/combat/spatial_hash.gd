@@ -217,10 +217,12 @@ func query_nearby_wardens(center: Vector3, radius: float) -> Array:
 
 
 func has_earlier_waiting(waiting_nodes: Array, mine_frame: int, mine_id: int, unit: Node) -> bool:
+	var mine_serial := int(unit.lod_slot_id()) if unit != null and unit.has_method("lod_slot_id") else mine_id
 	for other in waiting_nodes:
 		if other == unit or not is_instance_valid(other):
 			continue
 		var wf := int(other.get_meta("attack_budget_wait", 0))
-		if wf < mine_frame or (wf == mine_frame and other.get_instance_id() < mine_id):
+		var other_serial := int(other.lod_slot_id()) if other.has_method("lod_slot_id") else 0
+		if wf < mine_frame or (wf == mine_frame and other_serial < mine_serial):
 			return true
 	return false

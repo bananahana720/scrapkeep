@@ -662,9 +662,23 @@ static func apply_to_enemy(enemy: Node3D, affix_id: String, affix_world := 1) ->
 		var stats: Array = r.get("stats", {}).get(stat_name, [])
 		var stat_val: float = float(stats[step]) if step < stats.size() else 1.0
 		enemy.set_meta("elite_stat", {"id": stat_name, "value": stat_val, "world": step + 1})
+		if stat_name == "walk_speed":
+			if "walk_speed" in enemy:
+				enemy.set("walk_speed", maxf(float(enemy.get("walk_speed")), stat_val))
+			elif "run_speed" in enemy:
+				enemy.set("run_speed", minf(12.0, maxf(float(enemy.get("run_speed")) * maxf(1.0, stat_val / 3.8), stat_val)))
+		elif stat_name == "rest_seconds" and "rest_seconds" in enemy:
+			enemy.set("rest_seconds", minf(float(enemy.get("rest_seconds")), stat_val))
+		elif stat_name == "slam_shove":
+			if "slam_shove" in enemy:
+				enemy.set("slam_shove", stat_val)
+			enemy.set_meta("elite_shove", stat_val)
+		if enemy.has_method("apply_elite_cue"):
+			enemy.apply_elite_cue(affix_id, cue_color(affix_id))
 		var radius_v: float = float(enemy.get("radius")) if enemy.get("radius") != null else 1.8
 		var half_h_v: float = float(enemy.get("half_height")) if enemy.get("half_height") != null else 1.6
-		var rig := attach_affix_rig(enemy, affix_id, step + 1, radius_v, half_h_v, false)
+		var rig_parent: Node3D = enemy.visual_root() if enemy.has_method("visual_root") else enemy
+		var rig := attach_affix_rig(rig_parent, affix_id, step + 1, radius_v, half_h_v, false)
 		enemy.set_meta("affix_rig", rig)
 	enemy.set_meta("affix_world", step + 1)
 	enemy.set_meta("affix_biome", int(r.get("biome", step + 1)))
