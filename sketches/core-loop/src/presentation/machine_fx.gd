@@ -634,9 +634,17 @@ func _on_posture(enemy: Node3D, _posture: float, staggered: bool) -> void:
 		_dazes.erase(id)
 
 
-func _sample_stuns() -> void:
+func _enemy_pool() -> Array:
 	var sp = ctx.get("spawner") if ctx != null else null
-	var pool: Array = sp.spatial_hash.all() if (sp != null and sp.spatial_hash.size() > 0) else get_tree().get_nodes_in_group("enemy")
+	if sp != null and is_instance_valid(sp):
+		var sh = sp.get("spatial_hash")
+		if sh != null and sh.size() > 0:
+			return sh.all()
+	return get_tree().get_nodes_in_group("enemy")
+
+
+func _sample_stuns() -> void:
+	var pool: Array = _enemy_pool()
 	for node in pool:
 		if not is_instance_valid(node) or not (node is Node3D):
 			continue
@@ -665,8 +673,7 @@ func _sample_statuses() -> void:
 		_status_emitters.clear()
 		return
 	var seen := {}
-	var sp = ctx.get("spawner") if ctx != null else null
-	var pool: Array = sp.spatial_hash.all() if (sp != null and sp.spatial_hash.size() > 0) else get_tree().get_nodes_in_group("enemy")
+	var pool: Array = _enemy_pool()
 	for node in pool:
 		if not (node is Node3D) or not is_instance_valid(node) or not node.has_method("diegetic_status_active"):
 			continue
