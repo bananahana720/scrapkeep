@@ -163,7 +163,8 @@ func _init(class_def: Resource = null, key_id := "", width := 420.0) -> void:
 	_tag_row.add_child(role)
 	_details.append(role)
 	_build_alt_row(_tag_row, color)
-	var line := _text(ClassKit.fantasy(def), UiTokens.BODY, Palette.SAND)
+	var fantasy_text := ClassKit.fantasy(def)
+	var line := _text(fantasy_text, _fantasy_size(fantasy_text, width - 2.0 * PAD), Palette.SAND)
 	line.custom_minimum_size = Vector2(0.0, 58.0)
 	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_line = line
@@ -739,6 +740,19 @@ func _cell(record: Dictionary, color: Color, width: float, cap_scale := 1.0, wor
 	_details.append(label)
 	_cells.append({"key": record["key"], "icon": record["icon"], "words": words, "icon_node": icon, "label_node": label, "cap_node": cap, "chip": false, "cap_scale": cap_scale, "color": color})
 	return cell
+
+
+func _fantasy_size(value: String, room: float) -> int:
+	var font := UiFonts.bold()
+	var flags := TextServer.BREAK_MANDATORY | TextServer.BREAK_WORD_BOUND | TextServer.BREAK_ADAPTIVE
+	var size_px := UiTokens.BODY
+	while size_px > UiTokens.CAPTION:
+		var line_h := font.get_height(size_px)
+		var measured := font.get_multiline_string_size(value, HORIZONTAL_ALIGNMENT_CENTER, room, size_px, -1, flags)
+		if measured.y <= line_h * 2.1:
+			break
+		size_px -= 1
+	return size_px
 
 
 func _text(value: String, font_size: int, color: Color) -> Label:

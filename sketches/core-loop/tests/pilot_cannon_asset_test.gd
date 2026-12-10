@@ -18,6 +18,9 @@ extends SceneTree
 # weapon reach cap lifts from 1.48 m to 1.75 m, so BARREL_REACH and BARREL_REACH_CHOIR are both 1.75.
 # BreechCollar rides MainBarrel. The split ports keep their sockets.
 
+# 2026-12-10: Phase 2 upgraded Cannon to all 18 roster clips (`src/presentation/clips/cannon.json`).
+
+const Trigger := preload("res://tests/support/pilot_clip_trigger.gd")
 const PILOT := "res://assets/models/pilot_cannon_anim.glb"
 const SHELL := "res://assets/models/world_one/shell_cannon.glb"
 const CHOIR := "res://assets/models/world_one/shell_cannon_choir.glb"
@@ -144,13 +147,29 @@ func check_rig(pilot: Node3D, raw: Dictionary) -> void:
 		return
 	var player := players[0] as AnimationPlayer
 	var clips := Array(player.get_animation_list()).filter(func(name): return name != "RESET")
-	var lost := CLIPS.keys().filter(func(name): return not name in clips)
-	var unexpected := clips.filter(func(name): return not CLIPS.has(name))
-	check("exact eight clips", clips.size() == 8 and lost.is_empty() and unexpected.is_empty(), "count %d missing %s extra %s" % [clips.size(), lost, unexpected])
+	var wanted := Trigger.required_for("cannon")
+	var lost := wanted.filter(func(name): return not name in clips)
+	var unexpected := clips.filter(func(name): return not wanted.has(name))
+	check("exact eighteen roster clips", clips.size() == wanted.size() and lost.is_empty() and unexpected.is_empty(),
+		"count %d missing %s extra %s" % [clips.size(), lost, unexpected])
 	var raw_names := []
 	for animation in raw.get("animations", []):
 		raw_names.append(animation.get("name", ""))
-	check("eight exported clips", raw_names.size() == 8 and CLIPS.keys().all(func(name): return name in raw_names))
+	var raw_lost := wanted.filter(func(name): return not name in raw_names)
+	var raw_unexpected := raw_names.filter(func(name): return not wanted.has(name))
+	check("eighteen exported clips", raw_names.size() == wanted.size() and raw_lost.is_empty() and raw_unexpected.is_empty(),
+		"count %d missing %s extra %s" % [raw_names.size(), raw_lost, raw_unexpected])
+	var roster_data := Trigger.roster()
+	var ends: Dictionary = roster_data.get("end_frames", {}).get("cannon", {})
+	var fps := float(roster_data.get("fps", 30))
+	for clip in wanted:
+		if not clip in clips:
+			continue
+		var animation := player.get_animation(clip)
+		check("loop suffix " + clip, (animation.loop_mode != Animation.LOOP_NONE) == String(clip).ends_with("_loop"))
+		if ends.has(clip):
+			var expected_len := (float(ends[clip]) - 1.0) / fps
+			check("duration " + clip, absf(animation.length - expected_len) < .001, "%.6f seconds" % animation.length)
 	var rigid := true
 	var skins := {}
 	for mi: MeshInstance3D in meshes(pilot):
