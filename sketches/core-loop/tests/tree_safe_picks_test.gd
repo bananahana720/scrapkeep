@@ -22,7 +22,7 @@ class AbilityFixture extends RefCounted:
 	static var ABILITIES := AbilityState.ABILITIES.duplicate(true)
 
 # Rule: four safe growth picks cannot replace an ability, disable it, lower a knob's
-# default, or undo an earlier pick. Validate all 180 distinct nodes (six pilots' own trees).
+# default, or undo an earlier pick. Validate all 210 distinct nodes (seven pilots' own trees).
 # Tarn's nodes and relics are also checked for dead offers (STRATEGY-SPINE.md:175).
 # Existing tradeoffs are findings, not permission to change content.
 # Decision 3 is pending: numerical decreases are conservatively flagged even when
@@ -36,6 +36,7 @@ const UNSAFE := {
 	"tarn": [],
 	"tally": [],
 	"remembered_cannon": [],
+	"line_splicer": [],
 }
 
 var _failures := 0
@@ -87,7 +88,7 @@ func _initialize() -> void:
 		_report("%s world one" % def.display_name,
 			UpgradeTree.safe_growth_problems(def.id, true) == world_one, "%d reachable-node findings" % world_one.size())
 		_report("%s data preserved" % def.display_name, list == before, "validator never edits nodes")
-	_report("all six pilots", pilots == UNSAFE.keys() and checked == 30 * UNSAFE.size() and distinct.size() == 180,
+	_report("all seven pilots", pilots == UNSAFE.keys() and checked == 30 * UNSAFE.size() and distinct.size() == 30 * UNSAFE.size(),
 		"%d rows, %d distinct nodes, pilots %s" % [checked, distinct.size(), pilots])
 	_dead_offers()
 	_fixtures()

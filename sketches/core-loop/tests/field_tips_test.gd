@@ -483,5 +483,5 @@ func _ultimate_tip() -> void:
 		and plate.bg_color.a >= 0.85 and UiTokens.contrast(shown, plate_bg) >= Hud.TOAST_MIN_CONTRAST
 		and plate.border_color == shown,
 		"plate %s" % [plate])
-	_report("jam tip names slots 2 and 3 rather than picks", FieldTips.TIPS["jam"].contains("slots 2 and 3")
-		and not FieldTips.TIPS["jam"].contains("picks 2 and 3"), FieldTips.TIPS["jam"])
+	_report("jam tip names skills 2 and 3 rather than picks or slots", FieldTips.TIPS["jam"].contains("skills 2 and 3")
+		and not FieldTips.TIPS["jam"].contains("picks 2 and 3") and not FieldTips.TIPS["jam"].contains("slots 2 and 3"), FieldTips.TIPS["jam"])
