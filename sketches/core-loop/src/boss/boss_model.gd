@@ -29,19 +29,41 @@ static func load_scene(path: String, dressed := true) -> Node3D:
 static func reset_for_tests() -> void:
 	_scenes.clear()
 	_coloured.clear()
+	_coloured_meshes.clear()
 
 
 static func colour_view(view: MeshInstance3D) -> void:
 	if view.mesh == null:
 		return
+	var mesh_key := view.mesh.get_instance_id()
+	if _coloured_meshes.has(mesh_key) and is_instance_valid(_coloured_meshes[mesh_key]):
+		view.mesh = _coloured_meshes[mesh_key] as Mesh
+		return
+	var changed := false
+	var mapped: Array[Material] = []
 	for i in view.mesh.get_surface_count():
 		var source := view.mesh.surface_get_material(i)
 		var drawn := _vertex_coloured(source)
+		mapped.append(drawn)
 		if drawn != source:
-			view.set_surface_override_material(i, drawn)
+			changed = true
+	if not changed:
+		return
+	if view.mesh is ArrayMesh:
+		var copy := view.mesh.duplicate(false) as ArrayMesh
+		for i in mapped.size():
+			if mapped[i] != copy.surface_get_material(i):
+				copy.surface_set_material(i, mapped[i])
+		_coloured_meshes[mesh_key] = copy
+		view.mesh = copy
+		return
+	for i in mapped.size():
+		if mapped[i] != view.mesh.surface_get_material(i):
+			view.set_surface_override_material(i, mapped[i])
 
 
 static var _coloured := {}
+static var _coloured_meshes := {}
 
 
 static func _vertex_coloured(source: Material) -> Material:

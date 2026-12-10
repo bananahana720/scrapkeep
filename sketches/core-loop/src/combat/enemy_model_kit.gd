@@ -121,17 +121,6 @@ static func painted_material(metallic := 0.0, roughness := -1.0) -> StandardMate
 
 
 static func shared_painted_material(metallic := 0.0, roughness := -1.0) -> Material:
-	if single_pass_outline_enabled:
-		var r := roughness if roughness >= 0.0 else 0.78
-		return shared_archetype_material("painted_vcol_%.3f_%.3f" % [metallic, r], {
-			"albedo": Color.WHITE,
-			"use_vertex_color": true,
-			"use_painted_tex": false,
-			"metallic": metallic,
-			"roughness": r,
-			"single_pass_outline": true,
-			"no_ink": true,
-		})
 	var key := "%.3f:%.3f" % [metallic, roughness]
 	if _shared_painted.has(key) and is_instance_valid(_shared_painted[key]):
 		return _shared_painted[key] as StandardMaterial3D

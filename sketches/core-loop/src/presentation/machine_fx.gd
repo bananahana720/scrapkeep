@@ -128,7 +128,7 @@ var kill_mark = null
 
 
 func marked(enemy: Node3D) -> bool:
-	return _dazes.has(enemy.get_instance_id())
+	return is_instance_valid(enemy) and _dazes.has(enemy.get_instance_id())
 
 
 func setup(ctx_ref) -> void:
@@ -488,13 +488,21 @@ func _on_spawned(enemy: Node3D, kind: String) -> void:
 
 
 func _forget(enemy: Node3D) -> void:
+	if not is_instance_valid(enemy):
+		_follows = _follows.filter(func(f: Dictionary): return is_instance_valid(f["node"]) and is_instance_valid(f["emitter"]))
+		return
 	if not _follows.is_empty():
 		for f in _follows.duplicate():
-			if f["node"] == enemy:
+			if not is_instance_valid(f["node"]) or f["node"] == enemy:
 				stop_follow(f["emitter"])
 	var id := enemy.get_instance_id()
-	_windups.erase(id)
-	_dazes.erase(id)
+	if _windups.has(id):
+		stop_follow(_windups[id]["emitter"])
+		_windups.erase(id)
+	if _dazes.has(id):
+		for p in _dazes[id]["emitters"]:
+			stop_follow(p)
+		_dazes.erase(id)
 	if _status_emitters.has(id):
 		for key in (_status_emitters[id] as Dictionary):
 			stop_follow(_status_emitters[id][key])
@@ -554,6 +562,24 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 
 
 func _on_died(at: Vector3, _scrap: int, enemy: Node3D, kind: String, family: String) -> void:
+	if not is_instance_valid(enemy):
+		return
+	var id := enemy.get_instance_id()
+	if _windups.has(id):
+		stop_follow(_windups[id]["emitter"])
+		_windups.erase(id)
+	if _dazes.has(id):
+		for p in _dazes[id]["emitters"]:
+			stop_follow(p)
+		_dazes.erase(id)
+	if _status_emitters.has(id):
+		for key in (_status_emitters[id] as Dictionary):
+			stop_follow(_status_emitters[id][key])
+		_status_emitters.erase(id)
+	if not _follows.is_empty():
+		for f in _follows.duplicate():
+			if not is_instance_valid(f["node"]) or f["node"] == enemy:
+				stop_follow(f["emitter"])
 	var special := special_of(enemy)
 	if special != "":
 		special_moment(special, SpecialCues.break_moment(enemy), enemy, at)
@@ -611,7 +637,14 @@ func _on_posture(enemy: Node3D, _posture: float, staggered: bool) -> void:
 func _sample_stuns() -> void:
 	var sp = ctx.get("spawner") if ctx != null else null
 	var pool: Array = sp.spatial_hash.all() if (sp != null and sp.spatial_hash.size() > 0) else get_tree().get_nodes_in_group("enemy")
-	for enemy in pool:
+	for node in pool:
+		if not is_instance_valid(node) or not (node is Node3D):
+			continue
+		var enemy := node as Node3D
+		if not enemy.is_inside_tree() or enemy.is_queued_for_deletion():
+			continue
+		if enemy.has_method("is_dead") and enemy.is_dead():
+			continue
 		var stun = enemy.get("stun_left")
 		if stun == null or float(stun) <= 0.0:
 			continue
@@ -725,6 +758,8 @@ static func _kind_name(kind) -> String:
 
 
 func _on_special_tell(moment: String, enemy: Node3D) -> void:
+	if not is_instance_valid(enemy):
+		return
 	var special := special_of(enemy)
 	if special != "":
 		special_moment(special, moment, enemy)
@@ -903,6 +938,9 @@ func _process(delta: float) -> void:
 	for f in _follows:
 		var node = f["node"]
 		var p: GPUParticles3D = f["emitter"]
+		if not is_instance_valid(p):
+			_busy.erase(p)
+			continue
 		if not is_instance_valid(node) or not node.is_inside_tree() or _clock >= float(f["until"]):
 			p.emitting = false
 			_busy.erase(p)
@@ -913,7 +951,7 @@ func _process(delta: float) -> void:
 	_follows = kept
 	for id in _windups.keys():
 		var w: Dictionary = _windups[id]
-		if not is_instance_valid(w["enemy"]):
+		if not is_instance_valid(w["enemy"]) or not is_instance_valid(w["emitter"]):
 			_windups.erase(id)
 			continue
 		var facts: Dictionary = w["enemy"].attack_facts() if w["enemy"].has_method("attack_facts") else {}
