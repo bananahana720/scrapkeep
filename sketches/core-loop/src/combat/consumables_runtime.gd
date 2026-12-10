@@ -67,6 +67,14 @@ func live_drops() -> Array:
 	return _consumable_drops.filter(func(d): return is_instance_valid(d) and not d.collected)
 
 
+func live_drop_count() -> int:
+	var n := 0
+	for d in _consumable_drops:
+		if is_instance_valid(d) and not d.collected:
+			n += 1
+	return n
+
+
 func memo_exposed(enemy: Node3D) -> bool:
 	return memo_left > 0.0 and enemy != null and _memo_frozen.has(enemy.get_instance_id())
 

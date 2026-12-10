@@ -801,11 +801,18 @@ static func build(id: String) -> GPUParticles3D:
 	p.seed = SEED
 	p.visibility_aabb = AABB(Vector3(-8, -4, -8), Vector3(16, 10, 16))
 	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.visible = false
+	if p.one_shot:
+		p.finished.connect(func():
+			if is_instance_valid(p) and not p.emitting:
+				p.visible = false)
 	p.name = "Fx_%s" % id
 	return p
 
 
 static func fire(p: GPUParticles3D, id: String, kind: String, count: int, at: Vector3, tint := Color.TRANSPARENT, toward := Vector3.ZERO, style := -1.0) -> void:
+	if not p.visible:
+		p.visible = true
 	p.amount_ratio = clampf(float(count) / float(p.amount), 0.0, 1.0)
 	if toward.length() > 0.01 and spec(id).get("forward", false):
 		p.global_transform = Transform3D(Basis.looking_at(toward.normalized(), Vector3.UP), at)

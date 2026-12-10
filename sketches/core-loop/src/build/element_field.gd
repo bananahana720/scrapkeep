@@ -42,6 +42,9 @@ const EVOLUTION_STRIKE := "synergy"
 
 var ctx
 var shatter_scale := 1.0
+var _spawner_cached: Node = null
+var _sh_cached = null
+var _terrain_cached: Node = null
 
 var _providers := {}
 var _dynamic_providers := {}
@@ -56,6 +59,10 @@ var _steam_clouds: Array[Dictionary] = []
 var _shards: Array[Dictionary] = []
 var _puffs: Array[Dictionary] = []
 var _zaps: Array[Dictionary] = []
+var _shard_pool: Array[MeshInstance3D] = []
+var _puff_pool: Array[MeshInstance3D] = []
+var _zap_pool: Array[MeshInstance3D] = []
+var _preview_pool: Array[MeshInstance3D] = []
 var _shard_mesh: ArrayMesh
 var _puff_mesh: ArrayMesh
 var _shard_material: StandardMaterial3D
@@ -365,6 +372,11 @@ func clear() -> void:
 			if is_instance_valid(fx["node"]):
 				fx["node"].queue_free()
 		list.clear()
+	for pool in [_shard_pool, _puff_pool, _zap_pool, _preview_pool]:
+		for node in pool:
+			if is_instance_valid(node):
+				node.queue_free()
+		pool.clear()
 	_statuses.clear()
 	for fusion in _fusions:
 		if is_instance_valid(fusion["preview"]):
@@ -419,23 +431,37 @@ func _sync_provider_orders() -> void:
 
 
 func _horde_active() -> bool:
-	var spawner = ctx.get("spawner") if ctx != null else null
+	var spawner := _spawner_ref()
 	var sh = spawner.get("spatial_hash") if spawner != null else null
 	return sh != null and sh.size() > 24
 
 
-func _candidates_near(at: Vector3, radius: float, pad := 2.5) -> Array:
+func _spawner_ref() -> Node:
+	if is_instance_valid(_spawner_cached):
+		return _spawner_cached
 	var spawner = ctx.get("spawner") if ctx != null else null
-	var sh = spawner.get("spatial_hash") if spawner != null else null
-	if sh != null and sh.size() > 0:
-		return sh.query_radius(at, radius, pad)
+	if spawner is Node:
+		_spawner_cached = spawner
+		return _spawner_cached
+	return spawner as Node
+
+
+func _candidates_near(at: Vector3, radius: float, pad := 2.5) -> Array:
+	if _sh_cached == null:
+		var spawner := _spawner_ref()
+		_sh_cached = spawner.get("spatial_hash") if spawner != null else null
+	if _sh_cached != null and _sh_cached.size() > 0:
+		return _sh_cached.query_radius(at, radius, pad)
 	return get_tree().get_nodes_in_group("enemy") if is_inside_tree() else []
 
 
 func material_at(point: Vector3, reach := REACH) -> Dictionary:
 	for slab in _slabs:
 		var at: Vector3 = slab["at"]
-		if Vector2(point.x - at.x, point.z - at.z).length() <= slab["radius"] \
+		var r: float = float(slab["radius"])
+		var dx := point.x - at.x
+		var dz := point.z - at.z
+		if dx * dx + dz * dz <= r * r \
 				and point.y <= slab["top"] + reach and point.y >= slab["top"] - slab["thickness"] - 1.0:
 			return {"material": "ice", "surface_y": slab["top"], "slab": slab}
 	if _dyn_dirty or _prov_dirty:
@@ -456,8 +482,11 @@ func material_at(point: Vector3, reach := REACH) -> Dictionary:
 			var hit: Dictionary = (provider as Callable).call(point)
 			if hit.has("surface_y") and point.y <= float(hit["surface_y"]) + reach:
 				return {"material": String(hit.get("material", material_id)), "surface_y": float(hit["surface_y"])}
-	if ctx != null and ctx.terrain != null and ctx.terrain.has_method("material_at"):
-		var found: Dictionary = ctx.terrain.material_at(point)
+	var terrain = _terrain_cached if is_instance_valid(_terrain_cached) else (ctx.terrain if ctx != null else null)
+	if terrain != null and _terrain_cached == null and terrain is Node and terrain.has_method("material_at"):
+		_terrain_cached = terrain
+	if terrain != null and (terrain == _terrain_cached or terrain.has_method("material_at")):
+		var found: Dictionary = terrain.material_at(point)
 		if found.has("material") and found.has("surface_y") and point.y <= float(found["surface_y"]) + reach:
 			return {"material": String(found["material"]), "surface_y": float(found["surface_y"])}
 	return {}
@@ -471,14 +500,17 @@ func apply(element_id: String, at: Vector3, source := "") -> Dictionary:
 
 func _steam_cloud_at(point: Vector3, reach := REACH) -> int:
 	var best := -1
-	var best_dist := INF
+	var best_d2 := INF
 	for i in _steam_clouds.size():
 		var cloud: Dictionary = _steam_clouds[i]
 		var at: Vector3 = cloud["at"]
-		var d := Vector2(point.x - at.x, point.z - at.z).length()
-		if d <= float(cloud["radius"]) and point.y >= at.y - 2.0 and point.y <= at.y + reach + 4.0 and d < best_dist:
+		var r: float = float(cloud["radius"])
+		var dx := point.x - at.x
+		var dz := point.z - at.z
+		var d2 := dx * dx + dz * dz
+		if d2 <= r * r and point.y >= at.y - 2.0 and point.y <= at.y + reach + 4.0 and d2 < best_d2:
 			best = i
-			best_dist = d
+			best_d2 = d2
 	return best
 
 
@@ -491,7 +523,7 @@ func _remove_steam_cloud(index: int) -> Dictionary:
 
 
 func _resolve(element_id: String, at: Vector3, source: String) -> Dictionary:
-	var cloud_idx := _steam_cloud_at(at)
+	var cloud_idx := _steam_cloud_at(at) if not _steam_clouds.is_empty() else -1
 	if cloud_idx >= 0:
 		var steam_row := Elements.resolve(element_id, "steam")
 		if not steam_row.is_empty():
@@ -833,13 +865,16 @@ func _slag_aoe(row: Dictionary, result: Dictionary, touch_elem: String) -> void:
 	var damage: float = float(row.get("damage", 20.0))
 	flash_ring(at + Vector3.UP * 0.15, radius, HEAT)
 	var struck := 0
+	var r2 := radius * radius
 	if is_inside_tree():
 		for enemy in _candidates_near(at, radius, 4.0):
 			var node := enemy as Node3D
 			if not is_instance_valid(node) or (node.has_method("is_dead") and node.is_dead()):
 				continue
 			var p: Vector3 = node.global_position
-			if Vector2(p.x - at.x, p.z - at.z).length() <= radius and absf(p.y - at.y) <= REACH + 2.5:
+			var dx := p.x - at.x
+			var dz := p.z - at.z
+			if dx * dx + dz * dz <= r2 and absf(p.y - at.y) <= REACH + 2.5:
 				if _evolution_strike(node, damage, "item_proc"):
 					struck += 1
 				touch(node, touch_elem)
@@ -855,13 +890,16 @@ func _wind_aoe(row: Dictionary, result: Dictionary, touch_elem: String, tint: Co
 	flash_ring(at + Vector3.UP * 0.25, radius, tint)
 	puff(at + Vector3.UP * 0.4)
 	var struck := 0
+	var r2 := radius * radius
 	if is_inside_tree():
 		for enemy in _candidates_near(at, radius, 4.0):
 			var node := enemy as Node3D
 			if not is_instance_valid(node) or (node.has_method("is_dead") and node.is_dead()):
 				continue
 			var p: Vector3 = node.global_position
-			if Vector2(p.x - at.x, p.z - at.z).length() <= radius and absf(p.y - at.y) <= REACH + 4.0:
+			var dx := p.x - at.x
+			var dz := p.z - at.z
+			if dx * dx + dz * dz <= r2 and absf(p.y - at.y) <= REACH + 4.0:
 				if _evolution_strike(node, damage, "item_proc"):
 					struck += 1
 				if touch_elem == "arc":
@@ -905,7 +943,10 @@ func shatter_slabs_in_ring(at: Vector3, radius: float, source := "item_proc") ->
 		i -= 1
 	var struck := 0
 	if shattered > 0:
-		for enemy in get_tree().get_nodes_in_group("enemy"):
+		var check_dead: bool = _sh_cached == null or int(_sh_cached.size()) == 0
+		for enemy in _candidates_near(at, radius, 0.0):
+			if check_dead and (not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead())):
+				continue
 			if (enemy as Node3D).global_position.distance_to(at) <= radius and _evolution_strike(enemy, shatter_damage(), source):
 				struck += 1
 	return {"shattered": shattered, "struck": struck}
@@ -981,7 +1022,7 @@ func _shard_cone(apex: Vector3, dir: Vector3, source: String) -> Dictionary:
 		"damage": shatter_damage(), "struck": []}
 	cone["node"] = _draw_cone(cone)
 	_cone_shards(cone)
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in _candidates_near(apex, SHARD_CONE_LENGTH, 0.0):
 		if in_shard_cone(cone, (enemy as Node3D).global_position) and _evolution_strike(enemy, float(cone["damage"]), source):
 			(cone["struck"] as Array).append(enemy)
 	shard_cone.emit(cone)
@@ -1033,7 +1074,12 @@ func _evict_puffs() -> void:
 		var old: Dictionary = _puffs.pop_front()
 		var old_node = old.get("node")
 		if is_instance_valid(old_node):
-			old_node.queue_free()
+			var mi := old_node as MeshInstance3D
+			if mi != null and _puff_pool.size() < MAX_PUFFS * 2:
+				mi.visible = false
+				_puff_pool.append(mi)
+			else:
+				old_node.queue_free()
 
 
 func _draw_cone(cone: Dictionary) -> MeshInstance3D:
@@ -1073,15 +1119,64 @@ func _cone_shards(cone: Dictionary) -> void:
 		_shards.append({"node": shard, "velocity": (heading + Vector3.UP * 0.2).normalized() * 22.0, "left": SHARD_SECONDS})
 
 
+var _spawner_strike_id := 0
+var _spawner_strike_argc := -1
+
+
 func _evolution_strike(enemy: Node3D, damage: float, source: String) -> bool:
 	if ctx == null or ctx.spawner == null or damage <= 0.0 or not is_instance_valid(enemy) \
 			or (enemy.has_method("is_dead") and enemy.is_dead()):
 		return false
-	if ctx.spawner.get_method_argument_count(&"strike") >= 5:
+	var sp_id: int = ctx.spawner.get_instance_id()
+	if sp_id != _spawner_strike_id:
+		_spawner_strike_id = sp_id
+		_spawner_strike_argc = ctx.spawner.get_method_argument_count(&"strike")
+	if _spawner_strike_argc >= 5:
 		ctx.spawner.strike(enemy, EVOLUTION_STRIKE, damage, "", source)
 	else:
 		ctx.spawner.strike(enemy, EVOLUTION_STRIKE, damage)
 	return true
+
+
+func _acquire_shard() -> MeshInstance3D:
+	while not _shard_pool.is_empty():
+		var cached: MeshInstance3D = _shard_pool.pop_back()
+		if is_instance_valid(cached):
+			cached.visible = true
+			return cached
+	var shard := MeshInstance3D.new()
+	shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	shard.mesh = _shard_mesh
+	shard.material_override = _shard_material
+	add_child(shard)
+	return shard
+
+
+func _acquire_puff() -> MeshInstance3D:
+	while not _puff_pool.is_empty():
+		var cached: MeshInstance3D = _puff_pool.pop_back()
+		if is_instance_valid(cached):
+			cached.scale = Vector3.ONE
+			cached.visible = true
+			return cached
+	var node := MeshInstance3D.new()
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+	return node
+
+
+func _acquire_zap() -> MeshInstance3D:
+	while not _zap_pool.is_empty():
+		var cached: MeshInstance3D = _zap_pool.pop_back()
+		if is_instance_valid(cached):
+			cached.visible = true
+			return cached
+	var node := MeshInstance3D.new()
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.mesh = ImmediateMesh.new()
+	node.material_override = _unshaded_material(Palette.ARC)
+	add_child(node)
+	return node
 
 
 func _burst(at: Vector3) -> void:
@@ -1091,11 +1186,7 @@ func _burst(at: Vector3) -> void:
 			break
 		var angle := TAU * float(n) / n_shards
 		var dir := Vector3(cos(angle), 0.55, sin(angle)).normalized()
-		var shard := MeshInstance3D.new()
-		shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		shard.mesh = _shard_mesh
-		shard.material_override = _shard_material
-		add_child(shard)
+		var shard := _acquire_shard()
 		shard.global_position = at + Vector3.UP * 0.5
 		shard.look_at(at + dir * 4.0 + Vector3.UP * 0.5, Vector3.UP)
 		_shards.append({"node": shard, "velocity": dir * 22.0, "left": SHARD_SECONDS})
@@ -1104,11 +1195,9 @@ func _burst(at: Vector3) -> void:
 func puff(at: Vector3) -> void:
 	if _puffs.size() >= MAX_PUFFS:
 		return
-	var node := MeshInstance3D.new()
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var node := _acquire_puff()
 	node.mesh = _puff_mesh
 	node.material_override = _puff_material
-	add_child(node)
 	if is_inside_tree():
 		node.global_position = at
 	else:
@@ -1119,9 +1208,9 @@ func puff(at: Vector3) -> void:
 func zap_line(from: Vector3, to: Vector3) -> void:
 	if _zaps.size() >= MAX_ZAPS:
 		return
-	var node := MeshInstance3D.new()
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	var line := ImmediateMesh.new()
+	var node := _acquire_zap()
+	var line := node.mesh as ImmediateMesh
+	line.clear_surfaces()
 	line.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
 	var steps := 5
 	for i in steps + 1:
@@ -1131,19 +1220,14 @@ func zap_line(from: Vector3, to: Vector3) -> void:
 			jitter = Vector3(sin(i * 12.9 + _flicker * 40.0), cos(i * 7.3), sin(i * 3.1)) * 0.6
 		line.surface_add_vertex(from.lerp(to, t) + jitter)
 	line.surface_end()
-	node.mesh = line
-	node.material_override = _unshaded_material(Palette.ARC)
-	add_child(node)
 	_zaps.append({"node": node, "left": ZAP_SECONDS})
 
 
 func flash_ring(at: Vector3, radius: float, color: Color) -> void:
 	_evict_puffs()
-	var node := MeshInstance3D.new()
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var node := _acquire_puff()
 	node.mesh = _flash_ring_mesh()
 	node.material_override = _unshaded_material(Color(color, FlashGuard.info(color.a)))
-	add_child(node)
 	if is_inside_tree():
 		node.global_position = at
 	else:
@@ -1238,12 +1322,41 @@ func _on_enemy_struck(enemy: Node3D, kind: String, _force: float) -> void:
 func _touch_near(element_id: String, at: Vector3, radius: float) -> void:
 	if not is_inside_tree():
 		return
-	for enemy in _candidates_near(at, radius, 2.5):
-		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
+	var r2 := radius * radius
+	var y_lim := radius + 1.5
+	var check_dead: bool = _sh_cached == null or int(_sh_cached.size()) == 0
+	for enemy in _candidates_near(at, radius, 0.0):
+		if check_dead and (not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead())):
 			continue
 		var p: Vector3 = (enemy as Node3D).global_position
-		if Vector2(p.x - at.x, p.z - at.z).length() <= radius and absf(p.y - at.y) <= radius + 1.5:
+		var dx := p.x - at.x
+		var dz := p.z - at.z
+		if dx * dx + dz * dz <= r2 and absf(p.y - at.y) <= y_lim:
 			touch(enemy, element_id)
+
+
+func _acquire_preview() -> MeshInstance3D:
+	while not _preview_pool.is_empty():
+		var cached: MeshInstance3D = _preview_pool.pop_back()
+		if is_instance_valid(cached):
+			cached.visible = true
+			return cached
+	var preview := MeshInstance3D.new()
+	preview.name = "FusionPreview"
+	preview.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	preview.mesh = _preview_ring()
+	add_child(preview)
+	return preview
+
+
+func _recycle_preview(preview) -> void:
+	if is_instance_valid(preview):
+		var mi := preview as MeshInstance3D
+		if mi != null:
+			mi.visible = false
+			_preview_pool.append(mi)
+		else:
+			preview.queue_free()
 
 
 func touch(enemy: Node3D, element_id: String) -> Dictionary:
@@ -1262,16 +1375,11 @@ func touch(enemy: Node3D, element_id: String) -> Dictionary:
 func _commit_fusion(row: Dictionary, key: String, enemy: Node3D) -> Dictionary:
 	while _fusions.size() >= MAX_FUSIONS:
 		var old: Dictionary = _fusions.pop_front()
-		if is_instance_valid(old.get("preview")):
-			old["preview"].queue_free()
+		_recycle_preview(old.get("preview"))
 	var at := enemy.global_position
-	var preview := MeshInstance3D.new()
-	preview.name = "FusionPreview"
-	preview.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	preview.mesh = _preview_ring()
+	var preview := _acquire_preview()
 	var colour := fusion_colour(key)
 	preview.material_override = _unshaded_material(Color(colour.r, colour.g, colour.b, 0.7))
-	add_child(preview)
 	preview.global_position = at + Vector3.UP * 0.1
 	preview.scale = Vector3(row["radius"], 1.0, row["radius"])
 	var result := {
@@ -1298,8 +1406,9 @@ func _in_area(fusion: Dictionary) -> Array:
 	var radius: float = float(fusion["radius"])
 	var r2 := radius * radius
 	var found := []
-	for enemy in _candidates_near(at, radius, 2.5):
-		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
+	var check_dead: bool = _sh_cached == null or int(_sh_cached.size()) == 0
+	for enemy in _candidates_near(at, radius, 0.0):
+		if check_dead and (not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead())):
 			continue
 		var p: Vector3 = (enemy as Node3D).global_position
 		var dx := p.x - at.x
@@ -1375,6 +1484,8 @@ func _release(id: int) -> void:
 
 
 func _step_fusions(delta: float) -> void:
+	if _fusions.is_empty() and _held.is_empty() and _statuses.is_empty():
+		return
 	var i := _fusions.size() - 1
 	while i >= 0:
 		var fusion: Dictionary = _fusions[i]
@@ -1389,8 +1500,7 @@ func _step_fusions(delta: float) -> void:
 				if fusion["beat"] <= 0.0:
 					_grind(fusion)
 		if fusion["landed"] and fusion["left"] <= 0.0:
-			if is_instance_valid(fusion["preview"]):
-				fusion["preview"].queue_free()
+			_recycle_preview(fusion["preview"])
 			_fusions.remove_at(i)
 		i -= 1
 	if not _held.is_empty():
@@ -1468,7 +1578,7 @@ func _zap_zone(zone: Dictionary) -> void:
 	var horde_on := _horde_active()
 	var cap := 3 if horde_on else 9999
 	var struck := 0
-	for enemy in _candidates_near(at, radius, 2.5):
+	for enemy in _candidates_near(at, radius, 0.0):
 		if struck >= cap:
 			break
 		if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
@@ -1499,19 +1609,32 @@ func _process(delta: float) -> void:
 			var alpha := 0.85
 			if slab["left"] < slab["fade"]:
 				alpha = 0.35 + 0.5 * (0.5 + 0.5 * sin(_flicker * TAU * FlashGuard.rate(ICE_BLINK_HZ)))
-			mat.albedo_color.a = alpha
+			if absf(mat.albedo_color.a - alpha) > 0.002:
+				mat.albedo_color.a = alpha
+		var want_zone_vis := FlashGuard.blink(fmod(_flicker * 20.0, 1.0) > 0.25)
 		for zone in _zones:
 			var node: MeshInstance3D = zone["node"]
-			if is_instance_valid(node):
-				node.visible = FlashGuard.blink(fmod(_flicker * 20.0, 1.0) > 0.25)
-	for list in [_shards, _puffs, _zaps]:
+			if is_instance_valid(node) and node.visible != want_zone_vis:
+				node.visible = want_zone_vis
+	var lists := [_shards, _puffs, _zaps]
+	var pools := [_shard_pool, _puff_pool, _zap_pool]
+	for li in 3:
+		var list: Array[Dictionary] = lists[li]
+		var pool: Array[MeshInstance3D] = pools[li]
 		var i: int = list.size() - 1
 		while i >= 0:
 			var fx: Dictionary = list[i]
 			fx["left"] -= delta
 			var node: Node3D = fx["node"]
 			if fx["left"] <= 0.0 or not is_instance_valid(node):
-				if is_instance_valid(node):
+				if is_instance_valid(node) and node is MeshInstance3D:
+					var mi := node as MeshInstance3D
+					if li == 0 and mi.mesh != _shard_mesh:
+						mi.queue_free()
+					else:
+						mi.visible = false
+						pool.append(mi)
+				elif is_instance_valid(node):
 					node.queue_free()
 				list.remove_at(i)
 			else:

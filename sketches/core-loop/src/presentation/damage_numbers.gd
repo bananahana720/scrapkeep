@@ -264,6 +264,10 @@ func _screen(number: Dictionary) -> Variant:
 
 
 func _draw() -> void:
+	if _numbers.is_empty():
+		return
+	var font := UiFonts.mono()
+	var items: Array = []
 	for number in _numbers:
 		var p = _screen(number)
 		if p == null:
@@ -276,18 +280,25 @@ func _draw() -> void:
 		var value: float = float(number["value"])
 		var base_size := font_size(value, crit)
 		var pop := pop_scale(age, value, crit, reduced_motion)
-		var draw_size := clampi(roundi(float(base_size) * pop), 1, roundi(float(MEGA_FONT) * BIG_CRIT_POP_PEAK))
+		var raw_size := clampi(roundi(float(base_size) * pop), 1, roundi(float(MEGA_FONT) * BIG_CRIT_POP_PEAK))
+		var draw_size := raw_size if raw_size <= base_size else ((raw_size + 1) & ~1)
 		var text := str(maxi(1, roundi(value)))
-		var font := UiFonts.mono()
 		var lift := float(draw_size - base_size) * 0.35
 		var spot: Vector2 = p + Vector2(-_text_width(number, draw_size) * 0.5, -RISE * t + lift)
 		var style := crit_outline_style(draw_size, crit)
+		items.append([spot, text, draw_size, style, colour])
+	for it in items:
+		var col: Color = it[4]
 		var ink := Palette.CHARCOAL
-		ink.a = colour.a
-		draw_string_outline(font, spot, text, HORIZONTAL_ALIGNMENT_LEFT, -1, draw_size, int(style["ink_px"]), ink)
+		ink.a = col.a
+		draw_string_outline(font, it[0], it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, it[2], int((it[3] as Dictionary)["ink_px"]), ink)
+	for it in items:
+		var style: Dictionary = it[3]
 		var rim_px := int(style["rim_px"])
 		if rim_px > 0:
+			var col: Color = it[4]
 			var rim: Color = style["rim_color"]
-			rim.a = colour.a
-			draw_string_outline(font, spot, text, HORIZONTAL_ALIGNMENT_LEFT, -1, draw_size, rim_px, rim)
-		draw_string(font, spot, text, HORIZONTAL_ALIGNMENT_LEFT, -1, draw_size, colour)
+			rim.a = col.a
+			draw_string_outline(font, it[0], it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, it[2], rim_px, rim)
+	for it in items:
+		draw_string(font, it[0], it[1], HORIZONTAL_ALIGNMENT_LEFT, -1, it[2], it[4])

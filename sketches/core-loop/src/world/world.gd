@@ -775,7 +775,7 @@ func _step_cinder(delta: float, ball: Vector3) -> void:
 
 
 func _on_enemy_killed(_kind: String, at: Vector3, _scrap: int) -> void:
-	if ctx.flow.in_stage():
+	if ctx.flow.in_stage() and codex_world.needs_kill_check():
 		_discover(codex_world.note("kill", {"at": at, "in_water": flood.submersion(at) > 0.0}))
 
 

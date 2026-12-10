@@ -589,16 +589,20 @@ var _tuck_tick := 0
 var _anim_accum := 0.016
 
 
+var _combat_cached = null
+
+
 func _process(delta: float) -> void:
 	if _prewarm_wait >= 0:
 		_step_prewarm()
 	_reaction_clock += delta
 	Bolts.reduce_flashes = FlashGuard.on
 	ScrapField.reduce_flashes = FlashGuard.on
-	var combat = ctx.get("combat") if ctx != null else null
-	var sh = combat.get("spatial_hash") if combat != null else null
-	var horde_cap = combat.get("HORDE_NEAR_CAP") if combat != null else null
-	var horde_on: bool = sh != null and horde_cap != null and sh.size() > int(horde_cap)
+	if not is_instance_valid(_combat_cached):
+		_combat_cached = ctx.get("combat") if ctx != null else null
+	var combat = _combat_cached
+	var sh = combat.spatial_hash if combat != null else null
+	var horde_on: bool = sh != null and sh.size() > 24
 	var run_anim := true
 	var anim_dt := delta
 	if horde_on:
@@ -609,29 +613,36 @@ func _process(delta: float) -> void:
 			_anim_accum = 0.0
 	else:
 		_anim_accum = 0.016
-	for key in _players.keys():
+	var dead_players: Array = []
+	for key in _players:
 		var rec: Dictionary = _players[key]
 		var player = rec["player"]
 		if not is_instance_valid(player):
-			_players.erase(key)
+			dead_players.append(key)
 			continue
-		_fit(rec)
 		if run_anim:
+			_fit(rec)
 			_steer_pod(rec, player, anim_dt)
 			_step_mecha(rec, player, anim_dt)
 			_step_weapon_rig(rec, anim_dt)
 			_step_pilot_morphs(rec, anim_dt)
+	for key in dead_players:
+		_players.erase(key)
 	if run_anim:
 		if (_tuck_tick % 2) == 0:
 			_tuck_chunks()
 		_tuck_tick += 1
-		for key in _wardens.keys():
-			var rec: Dictionary = _wardens[key]
-			if not is_instance_valid(rec.warden) or not rec.warden.is_inside_tree():
-				_restore_warden(rec)
+		if not _wardens.is_empty():
+			var dead_wardens: Array = []
+			for key in _wardens:
+				var rec: Dictionary = _wardens[key]
+				if not is_instance_valid(rec.warden) or not rec.warden.is_inside_tree():
+					_restore_warden(rec)
+					dead_wardens.append(key)
+				else:
+					_update_warden(rec)
+			for key in dead_wardens:
 				_wardens.erase(key)
-			else:
-				_update_warden(rec)
 
 
 func air_cue(_factor: float, rose: bool) -> Node3D:
@@ -740,24 +751,59 @@ func _steer_pod(rec: Dictionary, player, delta: float) -> void:
 
 
 func apply_kest_state(pod: Node3D, state: Dictionary, paint_tint := Color.WHITE) -> void:
-	var ring := pod.get_node_or_null("WeaponRing") as MeshInstance3D
+	var ring := pod.get_meta("_kest_ring", null) as MeshInstance3D
+	if not is_instance_valid(ring):
+		ring = pod.get_node_or_null("WeaponRing") as MeshInstance3D
+		if ring != null:
+			pod.set_meta("_kest_ring", ring)
+			var p_idx := -1
+			for i in ring.mesh.get_surface_count():
+				if slot_of(ring.mesh, i) == "paint":
+					p_idx = i
+					break
+			pod.set_meta("_kest_paint_idx", p_idx)
 	if ring != null:
-		for i in ring.mesh.get_surface_count():
-			if slot_of(ring.mesh, i) == "paint":
-				_swap_material(ring, i, kest_band_material(paint_tint))
-		ring.set_instance_shader_parameter("lit_count", int(state["lit_count"]))
-		ring.set_instance_shader_parameter("heft_class", int(state["heft_class"]))
-	var mortar := pod.get_node_or_null("WeaponRing/Mortar") as MeshInstance3D
+		var p_idx := int(pod.get_meta("_kest_paint_idx", -1))
+		if p_idx >= 0 and pod.get_meta("_kest_tint", null) != paint_tint:
+			pod.set_meta("_kest_tint", paint_tint)
+			_swap_material(ring, p_idx, kest_band_material(paint_tint))
+		var lit_count := int(state["lit_count"])
+		if int(pod.get_meta("_kest_lit", -1)) != lit_count:
+			pod.set_meta("_kest_lit", lit_count)
+			ring.set_instance_shader_parameter("lit_count", lit_count)
+		var heft_class := int(state["heft_class"])
+		if int(pod.get_meta("_kest_heft", -1)) != heft_class:
+			pod.set_meta("_kest_heft", heft_class)
+			ring.set_instance_shader_parameter("heft_class", heft_class)
+	var mortar := pod.get_meta("_kest_mortar", null) as MeshInstance3D
+	if not is_instance_valid(mortar):
+		mortar = pod.get_node_or_null("WeaponRing/Mortar") as MeshInstance3D
+		if mortar != null:
+			pod.set_meta("_kest_mortar", mortar)
+			var a_idx := -1
+			for i in mortar.mesh.get_surface_count():
+				if slot_of(mortar.mesh, i) == "class_accent":
+					a_idx = i
+					break
+			pod.set_meta("_kest_accent_idx", a_idx)
 	if mortar != null:
 		if not mortar.has_meta("kest_rest"):
 			mortar.set_meta("kest_rest", mortar.position)
 		mortar.position = mortar.get_meta("kest_rest") + Vector3.BACK * float(state["mortar_recoil"])
 		mortar.rotation.x = -float(state["mortar_pitch"])
-		for i in mortar.mesh.get_surface_count():
-			if slot_of(mortar.mesh, i) == "class_accent":
-				_swap_material(mortar, i, kest_fuse_material(bool(state["fuse_boost"])))
-		mortar.set_instance_shader_parameter("fuse_glow", float(state["fuse_glow"]))
-		mortar.set_instance_shader_parameter("fuse_loaded", bool(state["fuse_blink"]))
+		var a_idx := int(pod.get_meta("_kest_accent_idx", -1))
+		var fuse_boost := bool(state["fuse_boost"])
+		if a_idx >= 0 and pod.get_meta("_kest_boost", null) != fuse_boost:
+			pod.set_meta("_kest_boost", fuse_boost)
+			_swap_material(mortar, a_idx, kest_fuse_material(fuse_boost))
+		var fuse_glow := float(state["fuse_glow"])
+		if not is_equal_approx(float(pod.get_meta("_kest_glow", -1.0)), fuse_glow):
+			pod.set_meta("_kest_glow", fuse_glow)
+			mortar.set_instance_shader_parameter("fuse_glow", fuse_glow)
+		var fuse_blink := bool(state["fuse_blink"])
+		if pod.get_meta("_kest_blink", null) != fuse_blink:
+			pod.set_meta("_kest_blink", fuse_blink)
+			mortar.set_instance_shader_parameter("fuse_loaded", fuse_blink)
 
 
 func kest_band_material(tint: Color) -> ShaderMaterial:
@@ -896,7 +942,10 @@ static func _bank_local(pod: Node3D) -> Basis:
 
 
 static func _level(pod: Node3D, carrier: Node3D) -> Basis:
-	return (_bank_local(pod).inverse() * carrier.basis).orthonormalized()
+	var bank: Basis = pod.get_meta("bank_local", Basis.IDENTITY)
+	if bank == Basis.IDENTITY:
+		return carrier.basis.orthonormalized()
+	return (bank.inverse() * carrier.basis).orthonormalized()
 
 
 static func carrier_bank(pod: Node3D) -> Basis:
@@ -1011,18 +1060,28 @@ static func add_bracket_carrier(pod: Node3D) -> Node3D:
 static func update_carrier_bank(pod: Node3D, normal: Vector3, delta: float) -> Basis:
 	if not pod.is_inside_tree():
 		return Basis.IDENTITY
-	var smoothed := CarrierBank.smooth(pod.get_meta("bank_normal", Vector3.UP), normal, delta, BANK_RATE)
+	var prev_normal: Vector3 = pod.get_meta("bank_normal", Vector3.UP)
+	if normal == Vector3.UP and prev_normal == Vector3.UP and pod.get_meta("bank_local", Basis.IDENTITY) == Basis.IDENTITY and pod.get_meta("bank_residual", 0.0) == 0.0:
+		return Basis.IDENTITY
+	var smoothed := CarrierBank.smooth(prev_normal, normal, delta, BANK_RATE)
 	pod.set_meta("bank_normal", smoothed)
 	var p := pod.global_basis.orthonormalized()
 	var face := p.inverse() * smoothed
 	if CarrierBank.UP.cross(face).length() < CarrierBank.FLAT and pod.get_meta("bank_local", Basis.IDENTITY) == Basis.IDENTITY and pod.get_meta("bank_residual", 0.0) == 0.0:
 		return Basis.IDENTITY
 	var carriers: Array[Node3D] = []
-	for carrier_name in ["WeaponRing", "Fairlead"]:
-		var c := pod.get_node_or_null(carrier_name) as Node3D
-		if c != null:
-			carriers.append(c)
-	var ring := pod.get_node_or_null("WeaponRing") as Node3D
+	var ring: Node3D = null
+	if pod.has_meta("_bank_carriers"):
+		carriers = pod.get_meta("_bank_carriers")
+		ring = pod.get_meta("_bank_ring") if pod.has_meta("_bank_ring") else null
+	else:
+		for carrier_name in ["WeaponRing", "Fairlead"]:
+			var c := pod.get_node_or_null(carrier_name) as Node3D
+			if c != null:
+				carriers.append(c)
+		ring = pod.get_node_or_null("WeaponRing") as Node3D
+		pod.set_meta("_bank_carriers", carriers)
+		pod.set_meta("_bank_ring", ring)
 	var yaw := 0.0
 	if ring != null:
 		var z := _level(pod, ring).z
@@ -1602,11 +1661,16 @@ func _step_weapon_rig(rec: Dictionary, delta: float) -> void:
 	var rig: Node3D = rig_raw as Node3D if is_instance_valid(rig_raw) else null
 	var bits: int = int(rec.get("rig_bits", -1))
 	var look: String = String(rec.get("rig_look", ""))
-	var parts := _live_parts()
-	var need_poll: bool = bits < 0 or (_tuck_tick % 4) == 0 or bool(rec.get("rig_dirty", false)) or parts.size() != int(rec.get("rig_parts_count", -1))
+	var parts: Array
+	var run = ctx.get("run") if ctx != null else null
+	var run_parts_n: int = (run.parts as Array).size() if run != null and run.get("parts") != null else -1
+	var need_poll: bool = bits < 0 or (_tuck_tick % 4) == 0 or bool(rec.get("rig_dirty", false)) or (run_parts_n >= 0 and run_parts_n != int(rec.get("rig_parts_count", -1)))
 	if need_poll:
+		parts = _live_parts()
 		bits = _live_shot_bits()
 		look = ball_look()
+	else:
+		parts = rec.get("rig_parts", [])
 	var need_sync: bool = rec.get("rig_dirty", false) or rec.get("rig_pod") != pod or int(rec.get("rig_bits", -1)) != bits or String(rec.get("rig_look", "")) != look or parts.size() != int(rec.get("rig_parts_count", -1))
 	if not need_sync and rig_raw != null and rig == null:
 		need_sync = true
@@ -1837,13 +1901,16 @@ func _step_pilot_morphs(rec: Dictionary, delta: float) -> void:
 	var pilot = rec.get("pilot")
 	if pilot == null or not is_instance_valid(pilot):
 		return
-	var drv = PilotReactions.driver_for(pilot, String(rec.get("class", "")))
+	var drv = rec.get("morph_driver")
+	if drv == null:
+		drv = PilotReactions.driver_for(pilot, String(rec.get("class", "")))
+		rec["morph_driver"] = drv
 	if drv != null:
 		if not rec.has("reduced_pref") or (_tuck_tick % 8) == 0:
 			rec["reduced_pref"] = profile != null and profile.has_method("get_setting") and bool(profile.get_setting("reduced_motion", false))
 		var reduced: bool = MotionPrefs.reduced_motion or PilotAntics.reduced_motion or bool(rec.get("reduced_pref", false))
 		drv.set_reduced_motion(reduced)
-		PilotReactions.step_driver(pilot, delta)
+		drv.step(delta)
 
 
 func fit_pilot_into(pod: Node3D, class_id: String, class_color: Color) -> Dictionary:
@@ -2169,9 +2236,17 @@ func _step_mecha(rec: Dictionary, player, delta: float) -> void:
 
 func _mecha_facts(rec: Dictionary, player) -> Dictionary:
 	var velocity: Vector3 = player.state.velocity if player.get("state") != null else Vector3.ZERO
-	var facts := {"pressure": _pressure, "set_piece_phase": _set_piece_phase(rec), "heft_class": _run_heft_class(),
-		"aim": _aim_of(velocity), "idle_still": float(rec.get("still_s", 0.0)) >= MechaMotion.IDLE_STILL_S,
-		"reloading": false, "gauge_fill": 0.0}
+	var facts: Dictionary = rec.get("facts_cache", {})
+	if facts.is_empty():
+		facts = {"slot_ready": {}}
+		rec["facts_cache"] = facts
+	facts["pressure"] = _pressure
+	facts["set_piece_phase"] = _set_piece_phase(rec)
+	facts["heft_class"] = _run_heft_class()
+	facts["aim"] = _aim_of(velocity)
+	facts["idle_still"] = float(rec.get("still_s", 0.0)) >= MechaMotion.IDLE_STILL_S
+	facts["reloading"] = false
+	facts["gauge_fill"] = 0.0
 	var kit = player.get("kit")
 	if kit != null:
 		facts["gliding"] = kit.get("gliding") == true
@@ -2182,10 +2257,9 @@ func _mecha_facts(rec: Dictionary, player) -> Dictionary:
 		var meter = abilities.get("meter")
 		if meter != null:
 			facts["meter_fill"] = float(meter.fraction())
-		var ready := {}
+		var ready: Dictionary = facts["slot_ready"]
 		for slot in ["weapon", "special", "line"]:
 			ready[slot] = bool(abilities.ready(slot))
-		facts["slot_ready"] = ready
 		if abilities.has_method("gauge"):
 			var gf := 0.0
 			for sname in ["weapon", "movement", "special", "smash", "line"]:
@@ -2198,14 +2272,18 @@ func _mecha_facts(rec: Dictionary, player) -> Dictionary:
 		elif abilities.has_method("slots"):
 			for record in abilities.slots():
 				facts["gauge_fill"] = maxf(facts["gauge_fill"], float(record.get("gauge", 0.0)))
-	var spawner = ctx.get("spawner") if ctx != null else null
+	var spawner = ctx.spawner if ctx != null else null
 	if spawner != null and spawner.has_method("line_load"):
 		facts["line_load"] = 0.0 if (spawner.line_load() as Dictionary).is_empty() else 1.0
 	var driver = spawner.get("weapon_driver") if spawner != null else null
-	if driver != null and driver.has_method("state_snapshot"):
-		var cadence: Dictionary = driver.state_snapshot()
-		facts["reloading"] = cadence.get("reloading", false) == true
-		facts["gauge_fill"] = maxf(facts["gauge_fill"], clampf(float(cadence.get("charge", 0.0)), 0.0, 1.0))
+	if driver != null:
+		if driver.has_method("is_reloading"):
+			facts["reloading"] = driver.is_reloading()
+			facts["gauge_fill"] = maxf(facts["gauge_fill"], float(driver.charge_fraction()))
+		elif driver.has_method("state_snapshot"):
+			var cadence: Dictionary = driver.state_snapshot()
+			facts["reloading"] = cadence.get("reloading", false) == true
+			facts["gauge_fill"] = maxf(facts["gauge_fill"], clampf(float(cadence.get("charge", 0.0)), 0.0, 1.0))
 	return facts
 
 
@@ -2291,29 +2369,43 @@ func _sync_accretion_batches(acc_node: Node) -> void:
 	if not is_instance_valid(acc_node):
 		return
 	var batches: Dictionary = acc_node.get_meta("hero_chunk_batches", {})
-	var acc_pos := (acc_node as Node3D).global_position if acc_node.is_inside_tree() else Vector3.ZERO
 	var in_tree := acc_node.is_inside_tree()
+	var up_local := Vector3.UP
+	if in_tree:
+		var b: Basis = (acc_node as Node3D).global_basis
+		up_local = Vector3(b.x.y, b.y.y, b.z.y)
 	for key in batches:
 		var rec: Dictionary = batches[key]
 		var mm_node := rec["mm"] as MultiMeshInstance3D
 		if not is_instance_valid(mm_node):
 			continue
 		var chunks: Array = rec["chunks"]
+		var prev_up = rec.get("last_up")
+		if in_tree and prev_up is Vector3 and (prev_up as Vector3).distance_squared_to(up_local) < 0.002 and int(rec.get("last_n", -1)) == chunks.size():
+			continue
 		var write := 0
+		var need_clean := false
 		for i in chunks.size():
 			var c = chunks[i]
 			if not is_instance_valid(c) or (c as Node).is_queued_for_deletion() or (c as Node).get_parent() != acc_node:
+				need_clean = true
 				continue
-			chunks[write] = c
+			if need_clean:
+				chunks[write] = c
 			var chunk := c as MeshInstance3D
 			var tuck := 1.0
 			if in_tree and chunk.is_inside_tree():
-				var up := (chunk.global_position - acc_pos).normalized().dot(Vector3.UP)
+				var pos := chunk.position
+				var pos_len := pos.length()
+				var up := pos.dot(up_local) / pos_len if pos_len > 0.0001 else 0.0
 				tuck = 1.0 - smoothstep(TUCK_FROM, TUCK_GONE, up)
-			mm_node.multimesh.set_instance_transform(write, chunk.transform.scaled_local(Vector3.ONE * tuck))
+			mm_node.multimesh.set_instance_transform(write, chunk.transform if tuck >= 0.999 else chunk.transform.scaled_local(Vector3.ONE * tuck))
 			write += 1
 		chunks.resize(write)
 		mm_node.multimesh.visible_instance_count = write
+		if in_tree:
+			rec["last_up"] = up_local
+			rec["last_n"] = write
 
 
 func _cap_accretion_meshes(acc_node: Node) -> void:
@@ -3761,9 +3853,13 @@ func _ensure_cutaway_rider_ink(acc_node: Node, rec := {}) -> void:
 			continue
 		var mi := node as MeshInstance3D
 		var sm := mi.material_override as ShaderMaterial
-		if sm != null and sm.next_pass == null:
+		if sm != null and sm.next_pass == null and not mi.has_meta("_cutaway_ink_done"):
+			mi.set_meta("_cutaway_ink_done", true)
 			InkOutline.apply(mi, "pilot")
 		if sm != null and sm.next_pass is ShaderMaterial:
 			var np := sm.next_pass as ShaderMaterial
 			if np.has_meta("ink_role"):
-				np.set_shader_parameter("centre_at", sm.get_shader_parameter("centre_at"))
+				var c_at: Variant = sm.get_shader_parameter("centre_at")
+				if not np.has_meta("_last_centre_at") or np.get_meta("_last_centre_at") != c_at:
+					np.set_meta("_last_centre_at", c_at)
+					np.set_shader_parameter("centre_at", c_at)

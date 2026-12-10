@@ -1007,10 +1007,10 @@ func _pump(virtual_frames := -1) -> void:
 	var buffered := _ring_capacity - _music_pb.get_frames_available()
 	var target := _ring_capacity if _launch_armed else queue_target
 	var want_frames := frames if ace_live else maxi(0, target - buffered)
-	var max_chunk := 8192 if ace_live else (512 if buffered * 2 >= queue_target else 768)
+	var max_chunk := (1024 if buffered < 1536 else 512) if ace_live else (256 if buffered >= 1024 else 512)
 	var wanted := mini(mini(frames, want_frames), max_chunk)
 	frames = _park_render_limit(wanted)
-	if frames > 0 and (ace_live or frames >= 512 or buffered * 4 < queue_target * 3):
+	if frames > 0 and (ace_live or frames >= 192 or buffered * 4 < queue_target * 3):
 		_render_music(frames, ace_live)
 		_music_pb.push_buffer(out_music)
 		_stinger_pb.push_buffer(engine.out_stinger)
@@ -1041,7 +1041,7 @@ func _render_music(frames: int, ace_live: bool) -> void:
 		out_music = music
 	else:
 		out_music = _with_band(music, from)
-	if ace_live:
+	if ace_live and engine.landmark_live():
 		for i in frames:
 			out_music[i] += engine.out_landmark[i]
 
@@ -4114,7 +4114,7 @@ func _grown_layers(db: float) -> void:
 
 
 func _pay_beat(enemy: Node3D, kind: String) -> void:
-	if absf(beat_offset_s()) > ONBEAT_WINDOW_S or engine.clock - _onbeat_at < engine.beat_len() / 2:
+	if engine.clock - _onbeat_at < engine.beat_len() * 0.5 or absf(beat_offset_s()) > ONBEAT_WINDOW_S:
 		return
 	_onbeat_at = engine.clock
 	var stab := SfxBank.rendered(ONBEAT_SOUND)
@@ -4143,8 +4143,11 @@ func beat_offset_s() -> float:
 
 
 func _on_posture_fight(enemy: Node3D) -> bool:
-	return is_instance_valid(enemy) and enemy.has_method("fight") and enemy.fight() == "posture" \
-			and ctx.flow != null and (ctx.flow.get("warden") == enemy or enemy.get("boss") != null)
+	if ctx.flow == null or not is_instance_valid(enemy):
+		return false
+	if ctx.flow.get("warden") != enemy and enemy.get("boss") == null:
+		return false
+	return enemy.has_method("fight") and enemy.fight() == "posture"
 
 
 func _posture_note_ratio(enemy: Node3D) -> float:

@@ -318,6 +318,14 @@ func interrupt(reason: String) -> void:
 			_buffer_s = 0.0
 
 
+func is_reloading() -> bool:
+	return _reloading
+
+
+func charge_fraction() -> float:
+	return clampf(_charge, 0.0, 1.0)
+
+
 func state_snapshot() -> Dictionary:
 	var reload_frac := clampf(_reload_t / _reload_s, 0.0, 1.0) if _reloading and _reload_s > 0.0 else 0.0
 	var slot_ok := _slot_ready if (_trigger == Pattern.TRIGGER_LOB_SNAP or _trigger == Pattern.TRIGGER_STAMP) else true

@@ -359,7 +359,7 @@ func _repaint() -> void:
 		_painter.paint(Threat.marks(d, true), Threat.MOTION_LAYERS)
 		_bound_stale = _bound_stale or _bound.size != Vector3.ZERO
 	var fill := Threat.fill_tint(d)
-	if fill != _fill_tint:
+	if fill != _fill_tint and (_painter.has_layer("fill") or type == Threat.Type.INSTANT):
 		_fill_tint = fill
 		_painter.tint("fill", fill)
 

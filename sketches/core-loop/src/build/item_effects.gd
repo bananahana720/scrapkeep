@@ -174,7 +174,26 @@ func refresh(held: Array) -> void:
 			verbs[effect_id] = d.effect.duplicate(true)
 		if d.trigger == "":
 			continue
-		var entry := {"id": part_id, "def": d, "copies": n, "index": index}
+		var fx: Dictionary = d.effect
+		var do_id: String = String(fx.get("do", ""))
+		var key: String = stack_key(do_id)
+		var has_chance := fx.has("chance")
+		var chance_val: float = stacked(d, "chance", n) * d.proc_coeff if has_chance else 0.0
+		var power_val: float = stacked(d, key, n) if key != "" and key != "chance" else 0.0
+		var entry := {
+			"id": String(part_id),
+			"def": d,
+			"copies": n,
+			"index": index,
+			"fx": fx,
+			"do": do_id,
+			"element": String(fx.get("element", d.element)),
+			"has_chance": has_chance,
+			"chance_val": chance_val,
+			"power_val": power_val,
+			"has_every_cd": fx.has("every") and d.trigger != "timed",
+			"every": float(fx.get("every", 0.0)),
+		}
 		index += 1
 		if d.trigger == "timed":
 			timed.append(entry)
@@ -537,7 +556,7 @@ func note_pin(victim: Node3D, damage: float) -> void:
 		_recent_pins.append({"victim": victim, "t": _clock})
 
 
-func resolve(c, draw: float) -> void:
+func resolve_globals(c) -> void:
 	if c.kind == Triggers.Kind.ON_DAMAGE_TAKEN:
 		_soften(c)
 	if c.kind == Triggers.Kind.ON_HIT and _armed_hit > 0.0 and c.enemy != null and c.base_proc > 0.0:
@@ -547,26 +566,39 @@ func resolve(c, draw: float) -> void:
 		_clear_buff("item_armed_hit")
 		build.item_hit(c.enemy, c.amount * bonus, "")
 		_count("armed_hit")
+
+
+func resolve_entry(entry: Dictionary, c, draw: float) -> void:
+	if c.kind == Triggers.Kind.TIMED and entry["id"] != c.source:
+		return
+	if _clock < float(_ready_at.get(entry["id"], -1.0)):
+		return
+	resolve_entry_ready(entry, c, draw)
+
+
+func resolve_entry_ready(entry: Dictionary, c, draw: float) -> void:
+	if c.kind == Triggers.Kind.TIMED and entry["id"] != c.source:
+		return
+	var d: Resource = entry["def"]
+	var id: String = entry["id"]
+	var fx: Dictionary = entry["fx"]
+	if entry["has_chance"]:
+		var chance: float = float(entry["chance_val"]) * c.base_proc
+		if Triggers.roll(draw, c.index, int(entry["index"])) >= chance:
+			return
+	elif c.base_proc * d.proc_coeff <= 0.0:
+		return
+	var power: float = float(entry["power_val"])
+	if _apply(id, d, fx, c, power, draw, int(entry["index"])):
+		_count(id)
+		if entry["has_every_cd"]:
+			_ready_at[id] = _clock + float(entry["every"])
+
+
+func resolve(c, draw: float) -> void:
+	resolve_globals(c)
 	for entry in by_kind.get(c.kind, []):
-		if c.kind == Triggers.Kind.TIMED and entry["id"] != c.source:
-			continue
-		var d: Resource = entry["def"]
-		var id: String = entry["id"]
-		if _clock < _ready_at.get(id, -1.0):
-			continue
-		var fx: Dictionary = d.effect
-		var key: String = stack_key(fx.get("do", ""))
-		if fx.has("chance"):
-			var chance: float = stacked(d, "chance", entry["copies"]) * c.base_proc * d.proc_coeff
-			if Triggers.roll(draw, c.index, entry["index"]) >= chance:
-				continue
-		elif c.base_proc * d.proc_coeff <= 0.0:
-			continue
-		var power: float = stacked(d, key, entry["copies"]) if key != "" and key != "chance" else 0.0
-		if _apply(id, d, fx, c, power, draw, entry["index"]):
-			_count(id)
-			if fx.has("every") and d.trigger != "timed":
-				_ready_at[id] = _clock + float(fx["every"])
+		resolve_entry(entry, c, draw)
 
 
 func is_part_ready(part_id: String) -> bool:
@@ -868,12 +900,14 @@ func _ping(target: String) -> bool:
 	var at := Vector3.INF
 	if target == "vault":
 		var best := INF
-		for node in build.get_tree().get_nodes_in_group("enemy"):
+		var sp = ctx.spawner
+		var pool: Array = sp.spatial_hash.all() if (sp != null and sp.spatial_hash.size() > 0) else build.get_tree().get_nodes_in_group("enemy")
+		for node in pool:
 			if node is Node3D and is_instance_valid(node) and node.get("kind") == "vault":
-				var dist: float = node.global_position.distance_to(ctx.player.ball_position())
+				var dist: float = (node as Node3D).global_position.distance_squared_to(ctx.player.ball_position())
 				if dist < best:
 					best = dist
-					at = node.global_position
+					at = (node as Node3D).global_position
 	elif ctx.flow.in_stage():
 		at = ctx.terrain.beacon_point(ctx.flow.stage())
 	if at == Vector3.INF:

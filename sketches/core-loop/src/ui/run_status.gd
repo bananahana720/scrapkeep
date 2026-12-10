@@ -75,6 +75,30 @@ func _draw() -> void:
 	var cleared_color := UiTokens.lift_contrast(EventKinds.color("stage_cleared"), fleet_fill, 4.5)
 	var current_color := UiTokens.lift_contrast(EventKinds.color("stage_entered"), fleet_fill, 4.5)
 	var diamond := Icons.shape("diamond")
+	var threat_raw := EventKinds.color("threat_rose")
+	var threat_color := UiTokens.lift_contrast(threat_raw, fleet_fill, 4.5)
+	var foot := size.y - PLATE_PAD_Y - 1.0
+	var hot := threat >= 1 or rising()
+	var bright := Palette.LEDGER_CREAM if rising() and fmod(_rise_left * RISE_HZ, 1.0) >= 0.5 else threat_color
+	var word_w := UiDraw.width(THREAT_WORD, WORD_FONT)
+	var pill_rect := Rect2(Vector2(ox + word_left() - PILL_PAD_X * 0.5, foot - STEP.y - PILL_PAD_Y),
+		Vector2(word_w + PILL_PAD_X, STEP.y + PILL_PAD_Y * 2.0))
+	var pill_fill := Color("2b110d") if hot else Color("23130d")
+	var pill_border := threat_color if hot else UiTokens.hand_edge(UiTokens.Hand.FLEET)
+	# Pass 1: polygons + pill
+	var ring_pts := PackedVector2Array()
+	for i in steps():
+		var step := step_points(i, Vector2(ox + BAR_X, foot))
+		var lit := threat_color if i < steps_lit() else UiDraw.TRACK
+		var col := bright if i == steps_lit() - 1 else lit
+		draw_colored_polygon(step, col)
+		for si in step.size():
+			ring_pts.append(step[si])
+			ring_pts.append(step[(si + 1) % step.size()])
+	UiDraw.pill(self, pill_rect, pill_fill, pill_border)
+	# Pass 2: all icons together
+	var current_centre := Vector2.ZERO
+	var has_current_arc := false
 	for i in stages:
 		var at := Vector2(ox + i * PIP_STEP, oy)
 		var rect := Rect2(at, Vector2(PIP, PIP))
@@ -82,8 +106,8 @@ func _draw() -> void:
 		if n < stage or in_arena:
 			UiDraw.icon(self, diamond, rect, cleared_color)
 		elif n == stage:
-			draw_arc(rect.get_center(), PIP * 0.62, 0.0, TAU, 20, UiDraw.OUTLINE, 3.2, true)
-			draw_arc(rect.get_center(), PIP * 0.62, 0.0, TAU, 20, Palette.BRASS, 1.6, true)
+			current_centre = rect.get_center()
+			has_current_arc = true
 			UiDraw.icon(self, diamond, rect, current_color)
 		else:
 			UiDraw.icon(self, diamond, rect, Color(current_color, 0.35))
@@ -91,28 +115,14 @@ func _draw() -> void:
 		var boss_color := UiTokens.lift_contrast(EventKinds.color("boss_arena_entered"), fleet_fill, 4.5)
 		UiDraw.icon(self, Icons.texture("fac_fleet"), Rect2(Vector2(ox + stages * PIP_STEP, oy - 2.0), Vector2(PIP + 4.0, PIP + 4.0)),
 			Icons.tint("fac_fleet", boss_color if in_arena else Color(boss_color, 0.4)))
-
-	var threat_raw := EventKinds.color("threat_rose")
-	var threat_color := UiTokens.lift_contrast(threat_raw, fleet_fill, 4.5)
-	var foot := size.y - PLATE_PAD_Y - 1.0
-	var hot := threat >= 1 or rising()
-	var bright := Palette.LEDGER_CREAM if rising() and fmod(_rise_left * RISE_HZ, 1.0) >= 0.5 else threat_color
 	UiDraw.icon(self, Icons.texture("res_difficulty"), Rect2(Vector2(ox + 2.0, foot - 13.0), Vector2(15.0, 15.0)),
 		Icons.tint("res_difficulty", threat_color))
-	for i in steps():
-		var step := step_points(i, Vector2(ox + BAR_X, foot))
-		var ring := PackedVector2Array(step)
-		ring.append(step[0])
-		var lit := threat_color if i < steps_lit() else UiDraw.TRACK
-		var col := bright if i == steps_lit() - 1 else lit
-		draw_colored_polygon(step, col)
-		draw_polyline(ring, UiDraw.OUTLINE, 1.8, true)
-	var word_w := UiDraw.width(THREAT_WORD, WORD_FONT)
-	var pill_rect := Rect2(Vector2(ox + word_left() - PILL_PAD_X * 0.5, foot - STEP.y - PILL_PAD_Y),
-		Vector2(word_w + PILL_PAD_X, STEP.y + PILL_PAD_Y * 2.0))
-	var pill_fill := Color("2b110d") if hot else Color("23130d")
-	var pill_border := threat_color if hot else UiTokens.hand_edge(UiTokens.Hand.FLEET)
-	UiDraw.pill(self, pill_rect, pill_fill, pill_border)
+	# Pass 3: polylines & arcs & text
+	if not ring_pts.is_empty():
+		draw_multiline(ring_pts, UiDraw.OUTLINE, 1.8, true)
+	if has_current_arc:
+		draw_arc(current_centre, PIP * 0.62, 0.0, TAU, 20, UiDraw.OUTLINE, 3.2, true)
+		draw_arc(current_centre, PIP * 0.62, 0.0, TAU, 20, Palette.BRASS, 1.6, true)
 	UiDraw.text(self, ox + word_left(), foot - STEP.y * 0.5, THREAT_WORD, WORD_FONT, Palette.SAND)
 
 

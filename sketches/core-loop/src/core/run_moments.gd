@@ -135,6 +135,8 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 
 
 func _on_enemy_struck(_enemy: Node3D, kind: String, force: float) -> void:
+	if _best.has("biggest_hit") and force <= float((_best["biggest_hit"] as Dictionary).get("score", -1.0)):
+		return
 	_offer("biggest_hit", force, {"force": roundi(force), "strike": kind})
 
 

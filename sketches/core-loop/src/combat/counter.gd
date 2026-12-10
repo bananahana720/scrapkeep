@@ -512,6 +512,11 @@ func reset_for_pool() -> void:
 	super.reset_for_pool()
 
 
+func _die() -> void:
+	super._die()
+	_sync_counter_reaction_bus()
+
+
 func _exit_tree() -> void:
 	if holds != null and is_instance_valid(holds) and holds.held(self):
 		holds.release(self, "source_gone")

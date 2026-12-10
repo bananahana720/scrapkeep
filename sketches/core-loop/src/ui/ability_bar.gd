@@ -418,6 +418,7 @@ func word_colors() -> Array[Color]:
 
 func _draw() -> void:
 	var rects := slot_rects()
+	var items := []
 	for entry in slots:
 		var name := slot_name(entry)
 		var rect := _slot_rect(entry, rects[name], CHIP_SCALE if is_chip(entry) else 1.0)
@@ -425,12 +426,168 @@ func _draw() -> void:
 		var state: String = entry["state"]
 		var plate_alpha := 0.58 if reason == "empty" else (0.72 if state == "unavailable" else 1.0)
 		UiDraw.hand_plate(self, rect, UiTokens.Hand.FLEET, plate_alpha)
-	for entry in slots:
-		var name := slot_name(entry)
-		_draw_slot_body(entry, rects[name], CHIP_SCALE if is_chip(entry) else 1.0)
+		items.append([entry, rects[name], CHIP_SCALE if is_chip(entry) else 1.0])
+	_draw_slot_bodies_batched(items)
 	if not slots.is_empty():
 		_draw_glyph()
 	_draw_pointer()
+
+
+func _draw_slot_bodies_batched(items: Array) -> void:
+	var fleet_fill := UiTokens.hand_fill(UiTokens.Hand.FLEET)
+	var fleet_edge := UiTokens.hand_edge(UiTokens.Hand.FLEET)
+	var dash_pts := PackedVector2Array()
+	var dash_cols := PackedColorArray()
+	var hand_out_pts := PackedVector2Array()
+	var hand_in_pts := PackedVector2Array()
+	var hand_centres: Array[Vector2] = []
+	var unavail_out := PackedVector2Array()
+	var unavail_in := PackedVector2Array()
+	var unavail_in_cols := PackedColorArray()
+	var tex_calls: Array = []
+	var sb_calls: Array = []
+	var cap_calls: Array = []
+	var badge_centres: Array[Vector2] = []
+	var unavail_rects: Array[Rect2] = []
+	var sweep_calls: Array = []
+	for it in items:
+		var entry: Dictionary = it[0]
+		var raw_rect: Rect2 = it[1]
+		var scale: float = float(it[2])
+		var name := slot_name(entry)
+		var state: String = entry["state"]
+		var look := slot_look(entry)
+		var color: Color = tint if state == "active" else EventKinds.UI_ROWS.get("ability_" + state, {}).get("color", UiTokens.TEXT)
+		var shake := shake_offset(name)
+		var rect := _slot_rect(entry, raw_rect, scale)
+		var key_centre := Vector2(rect.get_center().x, SLOT + KEY_GAP + KEY_H * 0.5)
+		var left := pulse_left(entry["id"])
+		var radius := int(UiTokens.RADIUS * scale)
+		var reason := slot_reason(entry)
+		var well := rect.grow(-9.5 * scale)
+		if state == "unavailable":
+			unavail_rects.append(well)
+		if reason == "clock":
+			var frac := float(entry["cooldown_frac"])
+			sweep_calls.append([well, frac])
+			if frac >= 1.0 / 360.0:
+				var centre := well.get_center()
+				var angle := -PI * 0.5 + (1.0 - frac) * TAU
+				var tip := centre + Vector2(cos(angle), sin(angle)) * (well.size.x * 0.5 - HAND * 1.5)
+				hand_out_pts.append(centre)
+				hand_out_pts.append(tip)
+				hand_in_pts.append(centre)
+				hand_in_pts.append(tip)
+				hand_centres.append(centre)
+		var icon_alpha: float = {"ready": 1.0, "active": 1.0, "cooling": 0.65 if reason == "clock" else 0.34, "unavailable": 0.3}[state]
+		var icon: String = entry["icon"]
+		tex_calls.append([Icons.texture(icon), rect.grow(-rect.size.x * 0.22), Icons.tint(icon, Color(tint, icon_alpha)), Rect2()])
+		if state == "unavailable":
+			var inset := 11.0 * scale
+			var p0 := rect.position + Vector2(inset, rect.size.y - inset)
+			var p1 := rect.end - Vector2(inset, rect.size.y - inset)
+			unavail_out.append(p0)
+			unavail_out.append(p1)
+			unavail_in.append(p0)
+			unavail_in.append(p1)
+			unavail_in_cols.append(Color(color, 0.95))
+		var flash := flash_color(name)
+		if flash.a > 0.0:
+			sb_calls.append(["wash", well, Color(flash, flash.a * 0.55), radius])
+		var frame_color: Color = tint if left > 0.0 else (Color(flash, 1.0) if flash.a > 0.0 else color)
+		if reason == "empty":
+			var fc := frame_color if flash.a > 0.0 or left > 0.0 else frame_color.lightened(0.28)
+			var r_d := well.grow(-1.0)
+			var corners := [r_d.position, Vector2(r_d.end.x, r_d.position.y), r_d.end, Vector2(r_d.position.x, r_d.end.y)]
+			for ci in 4:
+				var a: Vector2 = corners[ci]
+				var b: Vector2 = corners[(ci + 1) % 4]
+				for d in DASHES:
+					dash_pts.append(a.lerp(b, (d + 0.2) / DASHES))
+					dash_pts.append(a.lerp(b, (d + 0.8) / DASHES))
+					dash_cols.append(fc)
+		elif state == "active" or left > 0.0 or flash.a > 0.0:
+			sb_calls.append(["frame", well, frame_color, maxi(1, radius - 2)])
+		var refund_left := refund_flash_left(name)
+		if refund_left > 0.0:
+			var row: Dictionary = EventKinds.UI_ROWS["cooldown_refunded"]
+			tex_calls.append([Icons.shape(row["shape"]), rect.grow(-rect.size.x * 0.2), Color(row["color"], refund_left / PULSE_SECONDS), Rect2()])
+		if look["doubled"]:
+			sb_calls.append(["outer", rect.grow(3.0), Color(color, 0.8), radius + 2])
+		if left > 0.0:
+			var t := 1.0 - left / PULSE_SECONDS
+			var reach := rect.size.x * (0.7 + 0.5 * t)
+			tex_calls.append([Icons.shape(motif), Rect2(rect.get_center() - Vector2(reach, reach) * 0.5, Vector2(reach, reach)), Color(tint, 0.6 * (1.0 - t)), Rect2()])
+		if name == "line" and line_loaded:
+			var badge := Rect2(Vector2(rect.end.x - BADGE * 0.6, rect.position.y - BADGE * 0.4), Vector2(BADGE, BADGE))
+			badge_centres.append(badge.get_center())
+			tex_calls.append([Icons.texture(Icons.REEL), badge.grow(-2.0), Icons.tint(Icons.REEL, tint), Rect2()])
+		if not key_hidden(entry):
+			cap_calls.append([key_centre + Vector2(shake.x, 0.0), entry["key"], look, KEY_H * scale])
+		var fills := pip_fills(entry)
+		var max_charges := fills.size()
+		if max_charges > 1 or reason == "empty":
+			var step_x := PIP * 3.0
+			var y := SLOT + KEY_GAP + KEY_H + PIP_GAP + PIP
+			var tex: Texture2D = Icons.shape(motif)
+			var ts: Vector2 = tex.get_size() if tex != null else Vector2.ZERO
+			for c in max_charges:
+				var at := Vector2(key_centre.x + (c - (max_charges - 1) * 0.5) * step_x, y)
+				var pip := Rect2(at - Vector2(PIP, PIP) * 1.3, Vector2(PIP, PIP) * 2.6)
+				var fill := fills[c]
+				if fill >= 0.999:
+					tex_calls.append([tex, pip, tint, Rect2()])
+				else:
+					tex_calls.append([tex, pip, Color(tint, 0.25), Rect2()])
+					if fill > 0.01 and ts.x > 0.0 and ts.y > 0.0:
+						var fill_h := pip.size.y * fill
+						var dst := Rect2(Vector2(pip.position.x, pip.end.y - fill_h), Vector2(pip.size.x, fill_h))
+						var src_h := ts.y * fill
+						var src := Rect2(Vector2(0.0, ts.y - src_h), Vector2(ts.x, src_h))
+						tex_calls.append([tex, dst, tint, src])
+	# Emit batched passes by primitive/material family
+	for ur in unavail_rects:
+		draw_rect(ur, Color(Palette.VERDIGRIS, 0.45))
+	for sc in sweep_calls:
+		_draw_sweep(sc[0], sc[1])
+	for bc in badge_centres:
+		UiDraw.badge_circle(self, bc, BADGE * 0.55, fleet_fill, fleet_edge)
+	for tc in tex_calls:
+		var region: Rect2 = tc[3]
+		if region.has_area():
+			draw_texture_rect_region(tc[0], tc[1], region, tc[2])
+		else:
+			UiDraw.icon(self, tc[0], tc[1], tc[2])
+	for sb in sb_calls:
+		if sb[0] == "wash":
+			_sb_wash.bg_color = sb[2]
+			_sb_wash.set_corner_radius_all(int(sb[3]))
+			draw_style_box(_sb_wash, sb[1])
+		elif sb[0] == "frame":
+			_sb_frame.draw_center = false
+			_sb_frame.border_color = sb[2]
+			_sb_frame.set_border_width_all(2)
+			_sb_frame.set_corner_radius_all(int(sb[3]))
+			draw_style_box(_sb_frame, sb[1])
+		else:
+			_sb_outer.draw_center = false
+			_sb_outer.border_color = sb[2]
+			_sb_outer.set_border_width_all(2)
+			_sb_outer.set_corner_radius_all(int(sb[3]))
+			draw_style_box(_sb_outer, sb[1])
+	if not dash_pts.is_empty():
+		draw_multiline_colors(dash_pts, dash_cols, 2.5, false)
+	if not unavail_out.is_empty():
+		draw_multiline(unavail_out, UiDraw.OUTLINE, 5.0)
+		draw_multiline_colors(unavail_in, unavail_in_cols, 2.8)
+	if not hand_out_pts.is_empty():
+		draw_multiline(hand_out_pts, UiDraw.OUTLINE, HAND + 2.2)
+		draw_multiline(hand_in_pts, UiTokens.TEXT, HAND)
+		for hc in hand_centres:
+			draw_circle(hc, HAND * 1.9, UiDraw.OUTLINE)
+			draw_circle(hc, HAND * 1.3, fleet_edge)
+	for cc in cap_calls:
+		_draw_cap(cc[0], cc[1], cc[2], cc[3])
 
 
 func _slot_rect(entry: Dictionary, rect: Rect2, _scale: float) -> Rect2:
@@ -456,92 +613,6 @@ func _draw_pointer() -> void:
 	var points := PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y), tip])
 	draw_colored_polygon(points, tint)
 	draw_polyline(PackedVector2Array([points[0], points[1], points[2], points[0]]), UiDraw.OUTLINE, 2.5, false)
-
-
-func _draw_slot_body(entry: Dictionary, raw_rect: Rect2, scale: float) -> void:
-	var name := slot_name(entry)
-	var state: String = entry["state"]
-	var look := slot_look(entry)
-	var color: Color = tint if state == "active" else EventKinds.UI_ROWS.get("ability_" + state, {}).get("color", UiTokens.TEXT)
-	var shake := shake_offset(name)
-	var rect := _slot_rect(entry, raw_rect, scale)
-	var key_centre := Vector2(rect.get_center().x, SLOT + KEY_GAP + KEY_H * 0.5)
-	var left := pulse_left(entry["id"])
-	var radius := int(UiTokens.RADIUS * scale)
-	var reason := slot_reason(entry)
-	var well := rect.grow(-9.5 * scale)
-	if state == "unavailable":
-		draw_rect(well, Color(Palette.VERDIGRIS, 0.45))
-
-	if reason == "clock":
-		_draw_sweep(well, float(entry["cooldown_frac"]))
-	var icon_alpha: float = {"ready": 1.0, "active": 1.0, "cooling": 0.65 if reason == "clock" else 0.34, "unavailable": 0.3}[state]
-	var icon: String = entry["icon"]
-	UiDraw.icon(self, Icons.texture(icon), rect.grow(-rect.size.x * 0.22), Icons.tint(icon, Color(tint, icon_alpha)))
-	if reason == "clock":
-		_draw_hand(well, float(entry["cooldown_frac"]))
-	if state == "unavailable":
-		var inset := 11.0 * scale
-		draw_line(rect.position + Vector2(inset, rect.size.y - inset), rect.end - Vector2(inset, rect.size.y - inset), UiDraw.OUTLINE, 5.0)
-		draw_line(rect.position + Vector2(inset, rect.size.y - inset), rect.end - Vector2(inset, rect.size.y - inset), Color(color, 0.95), 2.8)
-	var flash := flash_color(name)
-	if flash.a > 0.0:
-		_sb_wash.bg_color = Color(flash, flash.a * 0.55)
-		_sb_wash.set_corner_radius_all(radius)
-		draw_style_box(_sb_wash, well)
-
-	var frame_color: Color = tint if left > 0.0 else (Color(flash, 1.0) if flash.a > 0.0 else color)
-	if reason == "empty":
-		_draw_dashed(well.grow(-1.0), frame_color if flash.a > 0.0 or left > 0.0 else frame_color.lightened(0.28))
-	elif state == "active" or left > 0.0 or flash.a > 0.0:
-		_sb_frame.draw_center = false
-		_sb_frame.border_color = frame_color
-		_sb_frame.set_border_width_all(2)
-		_sb_frame.set_corner_radius_all(maxi(1, radius - 2))
-		draw_style_box(_sb_frame, well)
-	var refund_left := refund_flash_left(name)
-	if refund_left > 0.0:
-		var row: Dictionary = EventKinds.UI_ROWS["cooldown_refunded"]
-		var refund_color := Color(row["color"], refund_left / PULSE_SECONDS)
-		draw_texture_rect(Icons.shape(row["shape"]), rect.grow(-rect.size.x * 0.2), false, refund_color)
-	if look["doubled"]:
-		_sb_outer.draw_center = false
-		_sb_outer.border_color = Color(color, 0.8)
-		_sb_outer.set_border_width_all(2)
-		_sb_outer.set_corner_radius_all(radius + 2)
-		draw_style_box(_sb_outer, rect.grow(3.0))
-
-	if left > 0.0:
-		var t := 1.0 - left / PULSE_SECONDS
-		var reach := rect.size.x * (0.7 + 0.5 * t)
-		draw_texture_rect(Icons.shape(motif), Rect2(rect.get_center() - Vector2(reach, reach) * 0.5, Vector2(reach, reach)), false, Color(tint, 0.6 * (1.0 - t)))
-	if name == "line" and line_loaded:
-		var badge := Rect2(Vector2(rect.end.x - BADGE * 0.6, rect.position.y - BADGE * 0.4), Vector2(BADGE, BADGE))
-		UiDraw.badge_circle(self, badge.get_center(), BADGE * 0.55, UiTokens.hand_fill(UiTokens.Hand.FLEET), UiTokens.hand_edge(UiTokens.Hand.FLEET))
-		UiDraw.icon(self, Icons.texture(Icons.REEL), badge.grow(-2.0), Icons.tint(Icons.REEL, tint))
-	if not key_hidden(entry):
-		_draw_cap(key_centre + Vector2(shake.x, 0.0), entry["key"], look, KEY_H * scale)
-	var fills := pip_fills(entry)
-	var max_charges := fills.size()
-	if max_charges > 1 or reason == "empty":
-		var step_x := PIP * 3.0
-		var y := SLOT + KEY_GAP + KEY_H + PIP_GAP + PIP
-		var tex: Texture2D = Icons.shape(motif)
-		var ts: Vector2 = tex.get_size() if tex != null else Vector2.ZERO
-		for c in max_charges:
-			var at := Vector2(key_centre.x + (c - (max_charges - 1) * 0.5) * step_x, y)
-			var pip := Rect2(at - Vector2(PIP, PIP) * 1.3, Vector2(PIP, PIP) * 2.6)
-			var fill := fills[c]
-			if fill >= 0.999:
-				draw_texture_rect(tex, pip, false, tint)
-			else:
-				draw_texture_rect(tex, pip, false, Color(tint, 0.25))
-				if fill > 0.01 and ts.x > 0.0 and ts.y > 0.0:
-					var fill_h := pip.size.y * fill
-					var dst := Rect2(Vector2(pip.position.x, pip.end.y - fill_h), Vector2(pip.size.x, fill_h))
-					var src_h := ts.y * fill
-					var src := Rect2(Vector2(0.0, ts.y - src_h), Vector2(ts.x, src_h))
-					draw_texture_rect_region(tex, dst, src, tint)
 
 
 func _draw_cap(at: Vector2, key: String, look: Dictionary, height: float) -> void:
@@ -583,32 +654,6 @@ func _draw_sweep(rect: Rect2, frac: float) -> void:
 		points.append(last)
 	if points.size() >= 3:
 		draw_colored_polygon(points, Color(Palette.VERDIGRIS, 0.8))
-
-
-func _draw_hand(rect: Rect2, frac: float) -> void:
-	if frac < 1.0 / 360.0:
-		return
-	var centre := rect.get_center()
-	var angle := -PI * 0.5 + (1.0 - frac) * TAU
-	var tip := centre + Vector2(cos(angle), sin(angle)) * (rect.size.x * 0.5 - HAND * 1.5)
-	draw_line(centre, tip, UiDraw.OUTLINE, HAND + 2.2)
-	draw_line(centre, tip, UiTokens.TEXT, HAND)
-	draw_circle(centre, HAND * 1.9, UiDraw.OUTLINE)
-	draw_circle(centre, HAND * 1.3, UiTokens.hand_edge(UiTokens.Hand.FLEET))
-
-
-func _draw_dashed(rect: Rect2, color: Color) -> void:
-	var corners := [rect.position, Vector2(rect.end.x, rect.position.y), rect.end, Vector2(rect.position.x, rect.end.y)]
-	var pts := PackedVector2Array()
-	for i in 4:
-		var a: Vector2 = corners[i]
-		var b: Vector2 = corners[(i + 1) % 4]
-		for d in DASHES:
-			var t0 := (d + 0.2) / DASHES
-			var t1 := (d + 0.8) / DASHES
-			pts.append(a.lerp(b, t0))
-			pts.append(a.lerp(b, t1))
-	draw_multiline(pts, color, 2.5, false)
 
 
 static func _edge(centre: Vector2, half: Vector2, angle: float) -> Vector2:

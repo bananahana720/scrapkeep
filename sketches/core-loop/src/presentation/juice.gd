@@ -532,19 +532,28 @@ func _on_dismounted(velocity: Vector3) -> void:
 	squash(-0.25, velocity)
 
 
+var _spawner_cached: Node = null
+
+
 func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var result := {"dealt": force, "punch": force, "full": true, "part": "", "plating": 0.0}
 	var used_pending := false
-	if ctx != null and ctx.spawner != null and is_instance_valid(enemy) and ctx.spawner.has_method("pending_strike_result"):
-		var pend_res: Dictionary = ctx.spawner.pending_strike_result(enemy)
-		if not pend_res.is_empty():
-			result = pend_res
-			used_pending = true
+	if is_instance_valid(enemy):
+		if not is_instance_valid(_spawner_cached):
+			var sp = ctx.get("spawner") if ctx != null else null
+			if sp is Node and sp.has_method("pending_strike_result"):
+				_spawner_cached = sp
+		if is_instance_valid(_spawner_cached):
+			var pend_res: Dictionary = _spawner_cached.pending_strike_result(enemy)
+			if not pend_res.is_empty():
+				result = pend_res
+				used_pending = true
 	if not used_pending and kind != "synergy" and resolve_of.is_valid() and is_instance_valid(enemy):
 		result = resolve_of.call(enemy, kind, force)
 	if not bool(result.get("full", true)):
 		return
-	var at: Vector3 = player.shown_position()
+	var player_pos: Vector3 = player.shown_position()
+	var at: Vector3 = player_pos
 	if is_instance_valid(enemy) and enemy.is_inside_tree():
 		at = enemy.global_position
 	var dealt := float(result.get("dealt", force))
@@ -557,10 +566,15 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var body_plating := float(plating_of.call(enemy)) if plating_of.is_valid() and is_instance_valid(enemy) else -INF
 	var crit := DamageNumbers.is_crit(result, body_plating)
 	var impact := EventKinds.impact(_impact_key(enemy, kind))
-	var impact_dir: Vector3 = (at - player.shown_position()).normalized() if (at - player.shown_position()).length_squared() > 0.0001 else Vector3.FORWARD
-	_hits.append({"at": at + Vector3.UP * 0.6, "contact": _contact_point(enemy, at + Vector3.UP * 0.6), "damage": dealt, "crit": crit, "heavy": impact["stop"] == "heavy", "kind": kind,
+	var hit_center := at + Vector3.UP * 0.6
+	var to_ball := player_pos - hit_center
+	var to_ball_len := to_ball.length()
+	var to_ball_dir := to_ball / to_ball_len if to_ball_len > 0.01 else -Vector3.FORWARD
+	var e_rad = enemy.get("radius") if is_instance_valid(enemy) else null
+	var reach := minf(float(e_rad) if e_rad != null else 0.0, to_ball_len * 0.5)
+	_hits.append({"at": hit_center, "contact": hit_center + to_ball_dir * reach, "damage": dealt, "crit": crit, "heavy": impact["stop"] == "heavy", "kind": kind,
 		"stop": impact["stop"] != "none", "shake": float(impact["shake"]), "key": key, "world": at, "throw": _throw_of(kind, force), "absorbed": absorbed,
-		"enemy": enemy, "dir": impact_dir, "shear": crit or impact["stop"] == "heavy" or body_plating > 0.0})
+		"enemy": enemy, "dir": -to_ball_dir, "shear": crit or impact["stop"] == "heavy" or body_plating > 0.0})
 	_queue_flush()
 
 
@@ -622,16 +636,25 @@ func _queue_flush() -> void:
 
 func flush() -> void:
 	_flush_queued = false
-	var caught := _hits.filter(func(h: Dictionary): return h["kind"] == "sticky").size()
+	var caught := 0
+	for h in _hits:
+		if h["kind"] == "sticky":
+			caught += 1
 	var b_row := EventKinds.juice("sticky_detonated")
-	if _blasts.any(func(b: Array): return b[1]):
-		for hit in _hits:
-			if hit["kind"] == "sticky":
-				hit["crit"] = true
-	for blast in _blasts:
-		_camera("punch_fov", "sticky_detonated", Vector3.ZERO,
-			minf(float(b_row["punch_fov"]) + float(b_row["punch_per_enemy"]) * caught, float(b_row["punch_cap"])), 0.3)
-	_blasts.clear()
+	if not _blasts.is_empty():
+		var any_crit := false
+		for b in _blasts:
+			if b[1]:
+				any_crit = true
+				break
+		if any_crit:
+			for hit in _hits:
+				if hit["kind"] == "sticky":
+					hit["crit"] = true
+		for blast in _blasts:
+			_camera("punch_fov", "sticky_detonated", Vector3.ZERO,
+				minf(float(b_row["punch_fov"]) + float(b_row["punch_per_enemy"]) * caught, float(b_row["punch_cap"])), 0.3)
+		_blasts.clear()
 	var landed := _flush_weighed()
 	var struck := _flush_hits()
 	var shake := maxf(float(landed["shake"]), float(struck["shake"]))

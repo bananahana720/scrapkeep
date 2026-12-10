@@ -1723,6 +1723,9 @@ var _hud_last_tip := "__unset__"
 var _hud_last_hp_share := -1.0
 var _hud_last_cap := -1.0
 var _hud_last_low_hp := false
+var _hud_last_armor_share := -1.0
+var _hud_last_armor_flash := false
+var _hud_last_armor_vis := -1
 var _hud_ach_accum := 0.0
 var _hud_lore_accum := 0.0
 var _hud_mid_accum := 0.0
@@ -1792,7 +1795,11 @@ func _process(delta: float) -> void:
 		else:
 			danger_mark.aim(null, Vector3.ZERO, {})
 		danger_mark.visible = danger_mark.shown()
-	_armor.visible = playing and game.run.armor_mode
+	var want_armor_vis: bool = playing and game.run.armor_mode
+	var armor_vis_int := 1 if want_armor_vis else 0
+	if armor_vis_int != _hud_last_armor_vis:
+		_hud_last_armor_vis = armor_vis_int
+		_armor.visible = want_armor_vis
 	if hud_mid or not playing:
 		_step_companion(playing)
 	if not playing:
@@ -1800,6 +1807,9 @@ func _process(delta: float) -> void:
 		_hud_mid_accum = 0.0
 		_hud_slow_accum = 0.0
 		_hud_last_state = ""
+		_hud_last_armor_vis = -1
+		_hud_last_armor_share = -1.0
+		_hud_last_armor_flash = false
 		_restart.set_fraction(0.0)
 		chain_counter.step(delta, 0)
 		chain_counter.visible = false
@@ -1857,8 +1867,12 @@ func _process(delta: float) -> void:
 	if run.armor_mode:
 		_armor_peak = maxf(_armor_peak, run.mass)
 		_armor_flash = maxf(0.0, _armor_flash - delta)
-		_armor.set_reading(clampf(run.mass / _armor_peak, 0.0, 1.0), EventKinds.color("scrap_collected"),
-			"", _armor_flash > 0.0, Palette.AMBER)
+		var armor_share := clampf(run.mass / _armor_peak, 0.0, 1.0)
+		var armor_flash_on := _armor_flash > 0.0
+		if absf(armor_share - _hud_last_armor_share) > 0.0005 or armor_flash_on != _hud_last_armor_flash:
+			_hud_last_armor_share = armor_share
+			_hud_last_armor_flash = armor_flash_on
+			_armor.set_reading(armor_share, EventKinds.color("scrap_collected"), "", armor_flash_on, Palette.AMBER)
 	var tier_now: int = game.player.state.tier
 	if tier_now != _hud_last_tier:
 		_hud_last_tier = tier_now
@@ -1904,7 +1918,7 @@ func _process(delta: float) -> void:
 			part_name.follow(Vector2(over.x, danger_mark.rect().position.y) if danger_mark.visible else over)
 		else:
 			danger_mark.visible = false
-	if not _piece_sizes_match():
+	if (hud_mid or not playing) and not _piece_sizes_match():
 		layout(size)
 
 	var hold: float = game.restart_hold_fraction()

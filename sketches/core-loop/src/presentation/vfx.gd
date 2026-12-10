@@ -89,6 +89,7 @@ var _chain := 0
 var _chain_rung := 0
 var _pip_pop := 0.0
 var edge: Control
+var _root_cached: Node = null
 var might := 0.0
 const MIGHT_GLYPH := 0.15
 var heat := 0.0
@@ -819,8 +820,10 @@ func _hot(kind: String) -> Color:
 func _on_struck(enemy: Node3D, _kind: String, force: float) -> void:
 	if not is_instance_valid(enemy) or not enemy.is_inside_tree():
 		return
-	var root_node2 = ctx.get("root") if ctx != null else null
-	if force < 20.0 and root_node2 != null and is_instance_valid(root_node2) and bool(root_node2.get_meta("horde_active", false)):
+	if not is_instance_valid(_root_cached):
+		_root_cached = ctx.get("root") if ctx != null else null
+	var root_node2 = _root_cached
+	if force < 20.0 and root_node2 != null and bool(root_node2.get_meta("horde_active", false)):
 		if _clock - _struck_glyph_at < 0.045:
 			return
 		_struck_glyph_at = _clock
@@ -940,9 +943,6 @@ func _process(delta: float) -> void:
 	_draw_pips(delta)
 	_govern(delta)
 	_emit_pops()
-	var tier: int = player.speed_tier()
-	if _launch_boost > 0.0:
-		tier = SpeedTier.BLAZING
 	_trail_accum += delta
 	var root_node = ctx.get("root") if ctx != null else null
 	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
@@ -950,7 +950,8 @@ func _process(delta: float) -> void:
 	if trails and _trail_accum >= trail_interval:
 		var step_dt := _trail_accum
 		_trail_accum = 0.0
-		_draw_trail(tier)
+		var tier: int = SpeedTier.BLAZING if _launch_boost > 0.0 else player.speed_tier()
+		_draw_trail(tier, horde_on)
 		_draw_lines(tier, step_dt)
 	_roll_dust()
 
@@ -985,7 +986,7 @@ func _sample_trail_polyline(start_dist: float, samples: int, max_dist := 10.5) -
 	return out
 
 
-func _draw_trail(tier: int) -> void:
+func _draw_trail(tier: int, horde_on := false) -> void:
 	var mesh: ImmediateMesh = _trail.mesh
 	mesh.clear_surfaces()
 	var at: Vector3 = player.shown_position()
@@ -1015,8 +1016,6 @@ func _draw_trail(tier: int) -> void:
 	# Two separated concentric arcs (upper warm gold-amber, lower turquoise/cream) with clean gap & balanced solid ink borders.
 	var off_cyan := -0.42
 	var off_gold := 0.56
-	var root_node = ctx.get("root") if ctx != null else null
-	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
 	_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, width + ink_border, Palette.CHARCOAL, 0.98, -0.014, off_cyan, true, true)
 	if not horde_on:
 		_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, sub_w + ink_border * 0.92, Palette.CHARCOAL, 0.98, -0.014, off_gold, true, true)
@@ -1240,6 +1239,10 @@ func _build_bursts() -> void:
 				p.draw_order = CPUParticles3D.DRAW_ORDER_VIEW_DEPTH
 			p.mesh = mesh
 			p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			p.visible = false
+			p.finished.connect(func():
+				if is_instance_valid(p) and not p.emitting:
+					p.visible = false)
 			p.name = "Burst_%s_%d" % [kind, i]
 			root.add_child(p)
 			pool.append(p)
@@ -1250,8 +1253,10 @@ func _build_bursts() -> void:
 func burst(kind: String, at: Vector3, color: Color, count: int) -> void:
 	if not _bursts.has(kind) or count <= 0 or root == null or not root.is_inside_tree():
 		return
-	var root_node = ctx.get("root") if ctx != null else null
-	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
+	if not is_instance_valid(_root_cached):
+		_root_cached = ctx.get("root") if ctx != null else null
+	var root_node = _root_cached
+	var horde_on := root_node != null and bool(root_node.get_meta("horde_active", false))
 	var threat := in_threat_window()
 	if threat or horde_on:
 		_sync_vfx_bucket()
@@ -1273,6 +1278,8 @@ func burst(kind: String, at: Vector3, color: Color, count: int) -> void:
 	tint.a *= governed.x
 	p.color = tint
 	FxLibrary.set_heat(p)
+	if not p.visible:
+		p.visible = true
 	p.restart()
 	p.emitting = true
 	spawned["burst_" + kind] = spawned.get("burst_" + kind, 0) + 1
@@ -1297,8 +1304,10 @@ func _build_fx() -> void:
 func play_fx(kind: String, at: Vector3, tint := Color.TRANSPARENT, variant := "", toward := Vector3.ZERO) -> void:
 	if root == null or not root.is_inside_tree():
 		return
-	var root_node = ctx.get("root") if ctx != null else null
-	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
+	if not is_instance_valid(_root_cached):
+		_root_cached = ctx.get("root") if ctx != null else null
+	var root_node = _root_cached
+	var horde_on := root_node != null and bool(root_node.get_meta("horde_active", false))
 	var threat := in_threat_window()
 	if threat or horde_on:
 		_sync_vfx_bucket()
@@ -1352,6 +1361,7 @@ func _roll_dust() -> void:
 		_roll.amount_ratio = clampf(rate * _roll.lifetime / float(_roll.amount), 0.0, 1.0)
 	if _roll.emitting != on:
 		_roll.emitting = on
+		_roll.visible = on
 		if on:
 			spawned["fx_roll_dust"] = spawned.get("fx_roll_dust", 0) + 1
 

@@ -195,6 +195,7 @@ func clear() -> void:
 	for id in _fx:
 		for p: GPUParticles3D in _fx[id]:
 			p.emitting = false
+			p.visible = false
 	_busy.clear()
 	_follows.clear()
 	_windups.clear()
@@ -216,6 +217,8 @@ func fire(effects: Dictionary, at: Vector3, tint := Color.TRANSPARENT, cls := "P
 	if root == null or not root.is_inside_tree():
 		return 0
 	var fired := 0
+	var horde_on: bool = root != null and is_instance_valid(root) and bool(root.get_meta("horde_active", false))
+	var phys_frame := Engine.get_physics_frames()
 	for id in effects:
 		var count := _thin(int(effects[id]), _class_of(id, cls))
 		if count <= 0 or not _fx.has(id) or FxLibrary.SPECS[id]["attach"] != "world":
@@ -223,6 +226,12 @@ func fire(effects: Dictionary, at: Vector3, tint := Color.TRANSPARENT, cls := "P
 		var pool: Array = _fx[id]
 		var p: GPUParticles3D = pool[_fx_next[id]]
 		_fx_next[id] = (_fx_next[id] + 1) % pool.size()
+		if horde_on and p.has_meta("_last_fire_frame") and int(p.get_meta("_last_fire_frame")) == phys_frame:
+			spawned[id] = spawned.get(id, 0) + 1
+			fired += 1
+			continue
+		if horde_on:
+			p.set_meta("_last_fire_frame", phys_frame)
 		var fx_style := 2.0 if id == "phase_ring" and tint == Palette.ANCIENT else -1.0
 		FxLibrary.fire(p, id, "enemy_struck", count, at, tint if FxLibrary.SPECS[id]["colour"] == "row" else Color.TRANSPARENT, Vector3.ZERO, fx_style)
 		spawned[id] = spawned.get(id, 0) + 1
@@ -259,6 +268,7 @@ func follow(id: String, node: Node3D, count: int, lift: float, seconds := INF, t
 		if pass_mat is ShaderMaterial:
 			p.set_instance_shader_parameter("tint", tint if tint.a > 0.0 else FxLibrary.colour(id, "enemy_struck"))
 		FxLibrary.set_heat(p, FxLibrary.look(id))
+		p.visible = true
 		p.emitting = true
 		_follows.append({"emitter": p, "node": node, "lift": lift, "until": _clock + seconds, "spin": spin})
 		spawned[id] = spawned.get(id, 0) + 1
@@ -270,6 +280,7 @@ func stop_follow(p: GPUParticles3D) -> void:
 	if p == null:
 		return
 	p.emitting = false
+	p.visible = false
 	_busy.erase(p)
 	_follows = _follows.filter(func(f: Dictionary): return f["emitter"] != p)
 
@@ -477,9 +488,10 @@ func _on_spawned(enemy: Node3D, kind: String) -> void:
 
 
 func _forget(enemy: Node3D) -> void:
-	for f in _follows.duplicate():
-		if f["node"] == enemy:
-			stop_follow(f["emitter"])
+	if not _follows.is_empty():
+		for f in _follows.duplicate():
+			if f["node"] == enemy:
+				stop_follow(f["emitter"])
 	var id := enemy.get_instance_id()
 	_windups.erase(id)
 	_dazes.erase(id)
@@ -597,7 +609,9 @@ func _on_posture(enemy: Node3D, _posture: float, staggered: bool) -> void:
 
 
 func _sample_stuns() -> void:
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var sp = ctx.get("spawner") if ctx != null else null
+	var pool: Array = sp.spatial_hash.all() if (sp != null and sp.spatial_hash.size() > 0) else get_tree().get_nodes_in_group("enemy")
+	for enemy in pool:
 		var stun = enemy.get("stun_left")
 		if stun == null or float(stun) <= 0.0:
 			continue
@@ -618,7 +632,9 @@ func _sample_statuses() -> void:
 		_status_emitters.clear()
 		return
 	var seen := {}
-	for node in get_tree().get_nodes_in_group("enemy"):
+	var sp = ctx.get("spawner") if ctx != null else null
+	var pool: Array = sp.spatial_hash.all() if (sp != null and sp.spatial_hash.size() > 0) else get_tree().get_nodes_in_group("enemy")
+	for node in pool:
 		if not (node is Node3D) or not is_instance_valid(node) or not node.has_method("diegetic_status_active"):
 			continue
 		var enemy := node as Node3D

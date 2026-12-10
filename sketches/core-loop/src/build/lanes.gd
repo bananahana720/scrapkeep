@@ -46,6 +46,8 @@ func note_rebound(enemy: Node3D) -> void:
 
 func step(delta: float) -> Array:
 	clock += delta
+	if _pinned.is_empty() and _bounced.is_empty():
+		return []
 	_found = []
 	for key in _pinned.keys():
 		var row: Dictionary = _pinned[key]

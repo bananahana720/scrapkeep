@@ -387,8 +387,10 @@ static func ride(look: String, roll: Node3D) -> void:
 				node.set_meta(RIDER_META, true)
 				_cut_rider(node, cuts)
 	var centre := roll.global_position if roll.is_inside_tree() else Vector3.ZERO
-	for cut in cuts.values():
-		cut.set_shader_parameter("centre_at", centre)
+	if not state.has("last_centre") or (state["last_centre"] as Vector3) != centre:
+		state["last_centre"] = centre
+		for cut in cuts.values():
+			cut.set_shader_parameter("centre_at", centre)
 
 
 static func _watch(child: Node, roll: Node3D) -> void:

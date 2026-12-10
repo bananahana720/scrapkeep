@@ -58,6 +58,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	faction = Roster.SWARM
 	fleet = spec.get("fleet")
 	swarm = spec.get("swarm")
+	is_swarm = swarm != null
 	_set_health(HP * threat)
 	scrap_value = 1
 	weight = 0.4
@@ -82,6 +83,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 func reset_for_pool() -> void:
 	super.reset_for_pool()
 	swarm = null
+	is_swarm = false
 	fleet = null
 	index = 0
 	pins_led = 0

@@ -238,6 +238,10 @@ var _late_skipped := false
 signal picked(node: Dictionary)
 
 
+func has_procs() -> bool:
+	return not _procs.is_empty()
+
+
 func _init(events_ref = null) -> void:
 	events = events_ref
 

@@ -111,6 +111,10 @@ var _boarded_at := Vector3.INF
 var _barge_at := -INF
 
 
+func needs_kill_check() -> bool:
+	return not _electrified.is_empty()
+
+
 func note(kind: String, data: Dictionary) -> Array:
 	var out := []
 	match kind:

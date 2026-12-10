@@ -77,37 +77,49 @@ class BoneJoint extends RefCounted:
 	var bone := -1
 	var rotation_degrees := Vector3.ZERO:
 		set(value):
-			rotation_degrees = value
-			_write()
+			if value != rotation_degrees:
+				rotation_degrees = value
+				_write_rot()
 	var position := Vector3.ZERO:
 		set(value):
-			position = value
-			_write()
+			if value != position:
+				position = value
+				_write_pos()
 	var scale := Vector3.ONE:
 		set(value):
-			scale = value
-			_write()
+			if value != scale:
+				scale = value
+				_write_scale()
 	var _rest: Transform3D
+	var _rest_frame: Basis
+	var _rest_quat: Quaternion
+	var _rest_scale: Vector3
 
 	func _init(skel: Skeleton3D, index: int) -> void:
 		bone = index
 		_rest = skel.get_bone_rest(index)
-		var frame := _rest.basis.orthonormalized()
-		rotation_degrees = (frame.get_rotation_quaternion().inverse() * skel.get_bone_pose_rotation(index)).get_euler() * (180.0 / PI)
-		position = frame.inverse() * (skel.get_bone_pose_position(index) - _rest.origin)
-		scale = skel.get_bone_pose_scale(index) / _rest.basis.get_scale()
+		_rest_frame = _rest.basis.orthonormalized()
+		_rest_quat = _rest_frame.get_rotation_quaternion()
+		_rest_scale = _rest.basis.get_scale()
+		rotation_degrees = (_rest_quat.inverse() * skel.get_bone_pose_rotation(index)).get_euler() * (180.0 / PI)
+		position = _rest_frame.inverse() * (skel.get_bone_pose_position(index) - _rest.origin)
+		scale = skel.get_bone_pose_scale(index) / _rest_scale
 		skeleton = skel
 
 	func valid() -> bool:
 		return is_instance_valid(skeleton)
 
-	func _write() -> void:
-		if not valid():
-			return
-		var frame := _rest.basis.orthonormalized()
-		skeleton.set_bone_pose_position(bone, _rest.origin + frame * position)
-		skeleton.set_bone_pose_rotation(bone, frame.get_rotation_quaternion() * Quaternion.from_euler(rotation_degrees * (PI / 180.0)))
-		skeleton.set_bone_pose_scale(bone, _rest.basis.get_scale() * scale)
+	func _write_pos() -> void:
+		if valid():
+			skeleton.set_bone_pose_position(bone, _rest.origin + _rest_frame * position)
+
+	func _write_rot() -> void:
+		if valid():
+			skeleton.set_bone_pose_rotation(bone, _rest_quat * Quaternion.from_euler(rotation_degrees * (PI / 180.0)))
+
+	func _write_scale() -> void:
+		if valid():
+			skeleton.set_bone_pose_scale(bone, _rest_scale * scale)
 
 
 func _init(pod: Node3D, core: Node3D, pilot_class: String, machinery: Array = []) -> void:
@@ -392,7 +404,37 @@ func _add_row(row: Dictionary) -> void:
 	if node == null:
 		return
 	_remember(node)
-	_rows.append({"node": node, "fact": fact, "motion": motion, "start": start})
+	var default_axis := "y" if motion == "slide" else "x"
+	var axis: int = AXIS_INDEX.get(String(start.get("axis", default_axis)), 0)
+	var is_pulse := fact in PULSE_FACTS
+	var or_list: Array = []
+	for other in start.get("or", []):
+		or_list.append(String(other))
+	var rest_dict: Dictionary = _rest[node.get_instance_id()]
+	var param_name := StringName(start.get("param", "fill"))
+	_rows.append({
+		"node": node, "fact": fact, "motion": motion, "start": start,
+		"axis": axis, "is_pulse": is_pulse, "or_facts": or_list, "rest": rest_dict,
+		"rate": float(start.get("rate", EASE_RATE)),
+		"deg": float(start.get("deg", 0.0)),
+		"m": float(start.get("m", 0.0)),
+		"scale_val": float(start.get("scale", 1.0)),
+		"deg_s": float(start.get("deg_s", 0.0)),
+		"has_for_s": start.has("for_s"),
+		"for_s": float(start.get("for_s", 0.0)),
+		"has_m": start.has("m"),
+		"throw_s": float(start.get("throw_s", THROW_S)),
+		"return_s": float(start.get("return_s", RETURN_S)),
+		"curve": String(start.get("curve", "")),
+		"lever_deg": float(start.get("deg", LEVER_DEG)),
+		"param_sn": param_name,
+		"every": maxi(1, int(start.get("every", 1))),
+		"phase": posmod(int(start.get("phase", 0)), maxi(1, int(start.get("every", 1)))),
+		"slot_str": _slot_name(start.get("slot", 2)),
+		"max_denom": maxf(float(start.get("max", 1.0)), 0.0001),
+		"phases_arr": Array(start.get("phases", ["windup", "flight"])),
+		"_last_written": NAN,
+	})
 
 
 func _slot_name(slot) -> String:
@@ -402,18 +444,19 @@ func _slot_name(slot) -> String:
 
 
 func _row_value(row: Dictionary, facts: Dictionary) -> float:
-	var value := _fact_value(row.fact, row.start, facts)
-	for other in row.start.get("or", []):
-		value = maxf(value, _fact_value(String(other), row.start, facts))
+	var value := _fact_value_pre(row.fact, row, facts)
+	var or_facts: Array = row.get("or_facts", [])
+	for other in or_facts:
+		value = maxf(value, _fact_value_pre(String(other), row, facts))
 	return value
 
 
 func _row_hits(index: int, row: Dictionary, value: float) -> int:
-	if not row.fact in PULSE_FACTS:
+	if not bool(row.get("is_pulse", false)):
 		return 1 if value >= 0.5 and float(_row_last.get(index, 0.0)) < 0.5 else 0
 	var count := int(_edges.get(row.fact, 0))
-	var every := maxi(1, int(row.start.get("every", 1)))
-	var phase := posmod(int(row.start.get("phase", 0)), every)
+	var every := int(row.get("every", 1))
+	var phase := int(row.get("phase", 0))
 	var first := int(_pulse_count.get(row.fact, 0))
 	var hits := 0
 	for i in count:
@@ -422,20 +465,20 @@ func _row_hits(index: int, row: Dictionary, value: float) -> int:
 	return hits
 
 
-func _fact_value(fact: String, start: Dictionary, facts: Dictionary) -> float:
+func _fact_value_pre(fact: String, row: Dictionary, facts: Dictionary) -> float:
 	match fact:
 		"meter_fill", "line_load", "gauge_fill":
 			return clampf(float(facts.get(fact, 0.0)), 0.0, 1.0)
 		"selected_slot":
-			return 1.0 if String(facts.get("selected_slot", "")) == _slot_name(start.get("slot", 2)) else 0.0
+			return 1.0 if String(facts.get("selected_slot", "")) == String(row["slot_str"]) else 0.0
 		"slot_ready":
-			return 1.0 if bool(facts.get("slot_ready", {}).get(_slot_name(start.get("slot", 2)), false)) else 0.0
+			return 1.0 if bool(facts.get("slot_ready", {}).get(row["slot_str"], false)) else 0.0
 		"pressure":
-			return clampf(float(facts.get("pressure", 0.0)) / maxf(float(start.get("max", 1.0)), 0.0001), 0.0, 1.0)
+			return clampf(float(facts.get("pressure", 0.0)) / float(row["max_denom"]), 0.0, 1.0)
 		"gliding", "cloaked", "reloading", "idle_still":
 			return 1.0 if facts.get(fact, false) == true else 0.0
 		"set_piece_phase":
-			return 1.0 if String(facts.get("set_piece_phase", "idle")) in Array(start.get("phases", ["windup", "flight"])) else 0.0
+			return 1.0 if String(facts.get("set_piece_phase", "idle")) in (row["phases_arr"] as Array) else 0.0
 		"heft_class":
 			return clampf((float(facts.get("heft_class", 1)) - 1.0) / 4.0, 0.0, 1.0)
 		"shot_fired":
@@ -450,46 +493,54 @@ func _step_row(index: int, delta: float, facts: Dictionary) -> void:
 		return
 	var start: Dictionary = row.start
 	var value := _row_value(row, facts)
-	if row.fact in PULSE_FACTS:
+	if bool(row["is_pulse"]):
 		value = 1.0 if _row_hits(index, row, value) > 0 else 0.0
-	var rest: Dictionary = _rest[node.get_instance_id()]
-	var ease := 1.0 - exp(-float(start.get("rate", EASE_RATE)) * delta)
-	var axis: int = AXIS_INDEX.get(String(start.get("axis", "y" if row.motion == "slide" else "x")), 0)
+	var rest: Dictionary = row["rest"]
+	var ease := 1.0 - exp(-float(row["rate"]) * delta)
+	var axis: int = int(row["axis"])
 	match row.motion:
 		"turn":
+			var target: float = rest.rot[axis] + value * float(row["deg"])
 			var degrees: Vector3 = node.rotation_degrees
-			degrees[axis] = lerpf(degrees[axis], rest.rot[axis] + value * float(start.get("deg", 0.0)), ease)
-			node.rotation_degrees = degrees
+			if absf(degrees[axis] - target) > 0.001:
+				degrees[axis] = lerpf(degrees[axis], target, ease)
+				node.rotation_degrees = degrees
 		"slide":
+			var target: float = rest.pos[axis] + value * float(row["m"])
 			var at: Vector3 = node.position
-			at[axis] = lerpf(at[axis], rest.pos[axis] + value * float(start.get("m", 0.0)), ease)
-			node.position = at
+			if absf(at[axis] - target) > 0.0001:
+				at[axis] = lerpf(at[axis], target, ease)
+				node.position = at
 		"grow":
-			node.scale = node.scale.lerp(rest.scale * lerpf(1.0, float(start.get("scale", 1.0)), value), ease)
+			var target_scale: Vector3 = rest.scale * lerpf(1.0, float(row["scale_val"]), value)
+			if not node.scale.is_equal_approx(target_scale):
+				node.scale = node.scale.lerp(target_scale, ease)
 		"show":
-			node.visible = value >= 0.5
+			var want_vis := value >= 0.5
+			if node.visible != want_vis:
+				node.visible = want_vis
 		"spin":
-			var turned := value * float(start.get("deg_s", 0.0)) * delta
-			if start.has("for_s"):
+			var turned := value * float(row["deg_s"]) * delta
+			if bool(row["has_for_s"]):
 				var state := _state(index)
 				if _row_hits(index, row, value) > 0:
-					state.left = maxf(0.0, float(start.for_s))
+					state.left = maxf(0.0, float(row["for_s"]))
 				var run := minf(delta, float(state.get("left", 0.0)))
 				state.left = float(state.get("left", 0.0)) - run
-				turned = float(start.get("deg_s", 0.0)) * run
+				turned = float(row["deg_s"]) * run
 			if turned != 0.0:
 				var degrees: Vector3 = node.rotation_degrees
 				degrees[axis] = wrapf(degrees[axis] + turned, -180.0, 180.0)
 				node.rotation_degrees = degrees
 		"throw":
 			if _row_hits(index, row, value) > 0:
-				var throw_s := float(start.get("throw_s", THROW_S))
-				var return_s := float(start.get("return_s", RETURN_S))
-				var curve := String(start.get("curve", ""))
-				if start.has("m"):
-					_start(node, "pos", AXIS_INDEX.get(String(start.get("axis", "y")), 1), float(start.m), throw_s, return_s, 0.0, false, curve)
+				var throw_s := float(row["throw_s"])
+				var return_s := float(row["return_s"])
+				var curve := String(row["curve"])
+				if bool(row["has_m"]):
+					_start(node, "pos", axis, float(row["m"]), throw_s, return_s, 0.0, false, curve)
 				else:
-					_start(node, "rot", axis, float(start.get("deg", LEVER_DEG)), throw_s, return_s, 0.0, false, curve)
+					_start(node, "rot", axis, float(row["lever_deg"]), throw_s, return_s, 0.0, false, curve)
 		"step":
 			_step_index(index, row, value, delta, axis)
 		"aim":
@@ -498,11 +549,15 @@ func _step_row(index: int, delta: float, facts: Dictionary) -> void:
 				var want := atan2(-aim.x, -aim.z)
 				if _pod.is_inside_tree():
 					want -= _pod.global_rotation.y
-				node.rotation.y = lerp_angle(node.rotation.y, want, ease)
+				if absf(angle_difference(node.rotation.y, want)) > 0.0005:
+					node.rotation.y = lerp_angle(node.rotation.y, want, ease)
 		"param":
-			var geometry := node as GeometryInstance3D
-			if geometry != null:
-				geometry.set_instance_shader_parameter(StringName(start.get("param", "fill")), value * float(start.get("scale", 1.0)))
+			var out_p := value * float(row["scale_val"])
+			if float(row["_last_written"]) != out_p:
+				row["_last_written"] = out_p
+				var geometry := node as GeometryInstance3D
+				if geometry != null:
+					geometry.set_instance_shader_parameter(row["param_sn"] as StringName, out_p)
 	_row_last[index] = value
 
 

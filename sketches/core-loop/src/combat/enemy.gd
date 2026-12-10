@@ -203,6 +203,7 @@ var _idle_clock := -1.0
 var _idle_period := 0.0
 var _clips: Node
 var _clips_tried := false
+var _spec_armour := ""
 var _gait: EnemyGait
 var _arrival_ready := true
 var _arrival_seen_s := 0.0
@@ -211,10 +212,12 @@ var _arrival_points := PackedVector3Array()
 
 var lod_tier := LodTier.NEAR
 var pooled_archetype := false
+var is_swarm := false
 var _is_priority := false
 var _lod_step_accum := 0.0
 var _lod_tick_accum := 0.0
 var _lod_manual_tick := false
+var _has_phys_proc := false
 var _lod_geo_cached := false
 var _lod_geos: Array[GeometryInstance3D] = []
 var _lod_colliders: Array[CollisionShape3D] = []
@@ -527,12 +530,14 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	_lod_step_accum = 0.0
 	_lod_tick_accum = 0.0
 	_lod_manual_tick = false
+	_has_phys_proc = has_method("_physics_process")
 	_lod_separation = Vector3.ZERO
 	target = target_ref
 	terrain = terrain_ref
 	world_root = root_ref
 	live = live_ref
 	spec = spec_ref
+	_spec_armour = String(spec_ref.get("armour", ""))
 	_refresh_priority()
 	_reaction_bus = world_root.get_node_or_null("GameEvents") if world_root != null else null
 	if _reaction_bus != null and not world_root.has_meta("combat_reaction_dispatch"):
@@ -695,10 +700,9 @@ func plating_now() -> float:
 
 
 func armour_class() -> String:
-	var own := String(spec.get("armour", ""))
-	if own == "" and _soaked_left > 0.0:
+	if _spec_armour == "" and _soaked_left > 0.0:
 		return "wet"
-	return own
+	return _spec_armour
 
 
 var _soaked_left := 0.0
@@ -756,6 +760,14 @@ func clear_player_bait() -> void:
 
 func advance_bait_clock(delta: float) -> void:
 	_bait_clock += maxf(0.0, delta)
+
+
+func fight() -> String:
+	return ""
+
+
+func absorbs_hit(_result: Dictionary) -> bool:
+	return false
 
 
 static var _elite_cue_meshes := {}
@@ -1123,9 +1135,14 @@ func reset_for_pool() -> void:
 	set_process(false)
 	collision_layer = 0
 	collision_mask = 0
-	for child in get_children():
-		if child is CollisionShape3D:
-			(child as CollisionShape3D).disabled = true
+	if _lod_geo_cached:
+		for col in _lod_colliders:
+			if is_instance_valid(col):
+				col.disabled = true
+	else:
+		for child in get_children():
+			if child is CollisionShape3D:
+				(child as CollisionShape3D).disabled = true
 	remove_from_group("enemy")
 	remove_from_group("attack_budget")
 	remove_from_group("attack_budget_wait")
@@ -1167,6 +1184,7 @@ func reset_for_pool() -> void:
 	_flash = 0.0
 	_strike_frames = 0
 	_soaked_left = 0.0
+	_spec_armour = ""
 	_bait_clock = 0.0
 	_player_bait_at = -INF
 	_player_bait_cause = ""
@@ -1187,6 +1205,7 @@ func reset_for_pool() -> void:
 	_lod_step_accum = 0.0
 	_lod_tick_accum = 0.0
 	_lod_manual_tick = false
+	_has_phys_proc = has_method("_physics_process")
 	_lod_separation = Vector3.ZERO
 	_lod_horde_rank = 0
 	_lod_horde_active = false
@@ -1196,18 +1215,21 @@ func reset_for_pool() -> void:
 	_disconnect_dynamic_signals()
 
 
+const _DYN_SIGNALS: Array[StringName] = [&"hit_player", &"died", &"attack_phase", &"pressure_cue", &"fired", &"released", &"counter_hit"]
+
+
 func _disconnect_dynamic_signals() -> void:
-	for sig_name in ["hit_player", "died", "attack_phase", "pressure_cue", "fired", "released", "counter_hit"]:
+	for sig_name in _DYN_SIGNALS:
 		if not has_signal(sig_name):
 			continue
 		for conn in get_signal_connection_list(sig_name):
 			var cb: Callable = conn["callable"]
 			if cb.is_valid():
 				disconnect(sig_name, cb)
-	for conn in get_signal_connection_list("tree_exiting"):
+	for conn in get_signal_connection_list(&"tree_exiting"):
 		var cb: Callable = conn["callable"]
 		if cb.is_valid() and cb.get_object() != self and cb.get_method() == &"_forget":
-			disconnect("tree_exiting", cb)
+			disconnect(&"tree_exiting", cb)
 
 
 func _clear_telegraph() -> void:
@@ -1952,7 +1974,7 @@ func step_near_due(tick_dt: float, slot_tick: int) -> void:
 	_lod_last_step_tick = slot_tick
 	var step_dt := clampf(float(elapsed_ticks) * tick_dt, tick_dt, 0.15)
 	_lod_base_step(step_dt)
-	if has_method("_physics_process"):
+	if _has_phys_proc:
 		_lod_manual_tick = true
 		call("_physics_process", step_dt)
 		_lod_manual_tick = false
@@ -1970,13 +1992,13 @@ func step_lod_due(tick_dt: float, slot_tick: int) -> void:
 	_lod_last_step_tick = slot_tick
 	var step_dt := clampf(float(elapsed_ticks) * tick_dt, tick_dt, 0.25)
 	_lod_base_step(step_dt)
-	if lod_tier == LodTier.FAR and get("swarm") == null:
+	if lod_tier == LodTier.FAR and not is_swarm:
 		var to_ball := _flat_to_ball()
 		var dist_sq := to_ball.length_squared()
 		var desired := (to_ball / sqrt(dist_sq)) * 4.5 if dist_sq > 1.0 else Vector3.ZERO
 		_move(step_dt, desired)
 		return
-	if has_method("_physics_process"):
+	if _has_phys_proc:
 		_lod_manual_tick = true
 		call("_physics_process", step_dt)
 		_lod_manual_tick = false
@@ -2005,13 +2027,13 @@ func step_lod_tick(tick_dt: float, slot_tick: int) -> void:
 	if step_dt <= 0.0:
 		return
 	_lod_base_step(step_dt)
-	if lod_tier == LodTier.FAR and get("swarm") == null:
+	if lod_tier == LodTier.FAR and not is_swarm:
 		var to_ball := _flat_to_ball()
 		var dist_sq := to_ball.length_squared()
 		var desired := (to_ball / sqrt(dist_sq)) * 4.5 if dist_sq > 1.0 else Vector3.ZERO
 		_move(step_dt, desired)
 		return
-	if has_method("_physics_process"):
+	if _has_phys_proc:
 		_lod_manual_tick = true
 		call("_physics_process", step_dt)
 		_lod_manual_tick = false
@@ -2056,6 +2078,11 @@ func should_step_lod(delta: float) -> float:
 
 func set_lod_separation(push: Vector3) -> void:
 	_lod_separation = push
+
+
+func clear_lod_separation() -> void:
+	if _lod_separation != Vector3.ZERO:
+		_lod_separation = Vector3.ZERO
 
 
 func set_proxy_rendered(proxied: bool) -> void:

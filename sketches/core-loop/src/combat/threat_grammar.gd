@@ -1285,6 +1285,7 @@ class Painter:
 	var _governed := {}
 	var _layers := {}
 	var _driven_values := {}
+	var _last_pull_cam := Vector3.INF
 
 	static var _stripes := {}
 	# Godot frees a shader when its last material referencing it is freed (~5 ms compile hitch).
@@ -1538,11 +1539,18 @@ class Painter:
 			if last.get("clip") != now["clip"]:
 				instance.set_instance_shader_parameter("clip", now["clip"])
 			if last.get("alpha") != now["alpha"]:
-				instance.set_instance_shader_parameter("alpha_scale", now["alpha"])
+				var a_val := float(now["alpha"])
+				instance.set_instance_shader_parameter("alpha_scale", a_val)
+				instance.visible = a_val > 0.001 and instance.mesh != null
 			_driven_values[layer] = now
 
+	func has_layer(layer: String) -> bool:
+		return _layers.has(layer)
+
 	func tint(layer: String, color: Color) -> void:
-		(_layer(layer).material_override as StandardMaterial3D).albedo_color = color
+		var mat := _layer(layer).material_override as StandardMaterial3D
+		if mat != null and mat.albedo_color != color:
+			mat.albedo_color = color
 
 	func _is_driven(layer: String) -> bool:
 		return driven and layer in DRIVEN_LAYERS
@@ -1578,7 +1586,11 @@ class Painter:
 			_apply_class(layer)
 		if verts.is_empty():
 			instance.mesh = null
+			instance.visible = false
 			return
+		instance.visible = true
+		if layer in TINTED_LAYERS:
+			_last_pull_cam = Vector3.INF
 		var arrays := []
 		arrays.resize(Mesh.ARRAY_MAX)
 		arrays[Mesh.ARRAY_VERTEX] = verts
@@ -1619,20 +1631,25 @@ class Painter:
 		var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
 		if cam == null:
 			return
+		var cam_pos := cam.global_position
+		if _last_pull_cam != Vector3.INF and cam_pos.distance_squared_to(_last_pull_cam) < 0.04:
+			return
+		_last_pull_cam = cam_pos
 		for layer in TINTED_LAYERS:
 			if not _layers.has(layer):
 				continue
 			var instance: MeshInstance3D = _layers[layer]
-			if instance.mesh == null or (instance.material_override as StandardMaterial3D).no_depth_test:
+			if not instance.visible or instance.mesh == null or (instance.material_override as StandardMaterial3D).no_depth_test:
 				continue
 			var middle := instance.global_basis * instance.mesh.get_aabb().get_center()
-			instance.global_position = (cam.global_position - middle).normalized() * DEPTH_PULL
+			instance.global_position = (cam_pos - middle).normalized() * DEPTH_PULL
 
 	var _pulls := false
 
 	# Godot auto-enables _process at _ready for any script defining _process, so gate it here.
 	func _ready() -> void:
 		set_process(_pulls)
+
 
 	func _process(_delta: float) -> void:
 		pull_toward_eye()
@@ -1718,6 +1735,7 @@ class Flash:
 
 	func _ready() -> void:
 		set_process(true)
+
 
 	func _process(delta: float) -> void:
 		_age += delta

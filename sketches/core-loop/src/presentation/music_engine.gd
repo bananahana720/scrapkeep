@@ -1355,6 +1355,10 @@ var _dl_dirty := true
 var _hl_dirty := true
 
 
+func landmark_live() -> bool:
+	return _landmark_live
+
+
 func render(frames: int) -> void:
 	out_music.resize(frames)
 	out_stinger.resize(frames)
@@ -1362,13 +1366,14 @@ func render(frames: int) -> void:
 	_stingers_live = false
 	_landmark_live = false
 	_dry_live = false
-	if _mid.size() < frames:
-		_mid.resize(frames)
-		_left.resize(frames)
-		_right.resize(frames)
-	_mid.fill(0.0)
-	_left.fill(0.0)
-	_right.fill(0.0)
+	if not band_muted:
+		if _mid.size() < frames:
+			_mid.resize(frames)
+			_left.resize(frames)
+			_right.resize(frames)
+		_mid.fill(0.0)
+		_left.fill(0.0)
+		_right.fill(0.0)
 	if _sl.size() < frames:
 		_sl.resize(frames)
 		_sr.resize(frames)
@@ -1401,7 +1406,7 @@ func render(frames: int) -> void:
 			_run_due()
 		var n := mini(frames - done, step_len - posmod(clock - grid_origin, step_len))
 		n = mini(n, _to_next_action())
-		if _pump_depth > 0.0:
+		if not band_muted and _pump_depth > 0.0:
 			var beat := beat_len()
 			var in_beat := posmod(clock - grid_origin, beat)
 			var hold := maxi(PUMP_ATTACK, int(beat * PUMP_HOLD_FRAC))
@@ -2772,6 +2777,9 @@ func _pump_at(sample: int) -> float:
 	return low + (1.0 - low) * (1.0 - (1.0 - x) * (1.0 - x))
 
 
+var _finished_scratch: Array = []
+
+
 func _mix(offset: int, n: int) -> void:
 	var step := float(n) / Harmony.BEAT
 	for layer in _gains.size():
@@ -2788,15 +2796,21 @@ func _mix(offset: int, n: int) -> void:
 	var bass_ducked := bd0 < 1.0 or _bass_duck < 1.0
 	var solo_active := not solo.is_empty()
 	var mid := _mid
-	var finished: Array = []
+	var finished := _finished_scratch
+	finished.clear()
 	for voice: Voice in _voices:
 		var count := mini(n, voice.end - voice.pos)
 		if count <= 0:
 			finished.append(voice)
 			continue
+		var vlayer := voice.layer
+		if band_muted and not voice.to_stinger and vlayer != LANDMARK_HUM:
+			voice.pos += count
+			if voice.pos >= voice.end:
+				finished.append(voice)
+			continue
 		var g0 := 1.0
 		var g1 := 1.0
-		var vlayer := voice.layer
 		if vlayer >= 0:
 			g0 = _start_gains[vlayer]
 			g1 = _gains[vlayer]

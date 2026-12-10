@@ -10,6 +10,7 @@ const Relics := preload("res://src/build/relics.gd")
 const HotwireRules := preload("res://src/build/hotwire_rules.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Worlds := preload("res://src/core/worlds.gd")
+const ElementField := preload("res://src/build/element_field.gd")
 const EnvTags := preload("res://src/build/env_tags.gd")
 const PartResource := preload("res://src/build/part_resource.gd")
 const JuryRigSynergies := preload("res://src/build/jury_rig_synergies.gd")
@@ -973,42 +974,74 @@ static func apply_lenticular_bus(bus, held: Array, element_field = null, run = n
 	return hooked
 
 
+static func resolve_lenticular_spec(spec: Dictionary, c: Triggers.Commitment, out: Dictionary, element_field = null, run = null) -> void:
+	var tags: Array
+	if out.has("lenticular_tags"):
+		tags = out["lenticular_tags"]
+	else:
+		tags = []
+		out["lenticular_tags"] = tags
+	var mid := String(spec.get("id", ""))
+	if mid != "" and not tags.has(mid):
+		tags.append(mid)
+	if String(spec.get("verb_tag", "")) == "curse_synergy" and run != null and run.has_method("curse_damage_bonus"):
+		out["curse_bonus"] = float(run.curse_damage_bonus())
+	if element_field != null:
+		var elem := String(spec.get("element", ""))
+		if elem == "frost":
+			var ef := element_field as ElementField
+			if ef != null:
+				ef.frost_patch(c.at, float(spec.get("radius_m", 2.0)), "lenticular")
+				out["element_applied"] = elem
+			elif element_field.has_method("frost_patch"):
+				element_field.frost_patch(c.at, float(spec.get("radius_m", 2.0)), "lenticular")
+				out["element_applied"] = elem
+		elif elem != "":
+			var ef := element_field as ElementField
+			if ef != null:
+				ef.apply(elem, c.at, "lenticular")
+				out["element_applied"] = elem
+			elif element_field.has_method("apply"):
+				element_field.apply(elem, c.at, "lenticular")
+				out["element_applied"] = elem
+
+
+static func resolve_pair_bond_spec(bspec: Dictionary, c: Triggers.Commitment, out: Dictionary, element_field = null) -> void:
+	var btags: Array = out.get("pair_bonds", [])
+	var bid := String(bspec.get("id", ""))
+	if bid != "" and not btags.has(bid):
+		btags.append(bid)
+		out["pair_bonds"] = btags
+	elif not out.has("pair_bonds"):
+		out["pair_bonds"] = btags
+	if element_field != null:
+		var belem := String(bspec.get("element", ""))
+		if belem == "frost":
+			var ef := element_field as ElementField
+			if ef != null:
+				ef.frost_patch(c.at, 2.5, "lenticular_bond")
+				out["element_applied"] = belem
+			elif element_field.has_method("frost_patch"):
+				element_field.frost_patch(c.at, 2.5, "lenticular_bond")
+				out["element_applied"] = belem
+		elif belem != "":
+			var ef := element_field as ElementField
+			if ef != null:
+				ef.apply(belem, c.at, "lenticular_bond")
+				out["element_applied"] = belem
+			elif element_field.has_method("apply"):
+				element_field.apply(belem, c.at, "lenticular_bond")
+				out["element_applied"] = belem
+
+
 static func resolve_lenticular_commitment(c: Triggers.Commitment, element_field = null, run = null) -> Dictionary:
 	if c == null:
 		return {}
 	var out: Dictionary = c.context.get("out", c.context) as Dictionary
 	if c.context.has("lenticular_spec"):
-		var spec: Dictionary = c.context["lenticular_spec"]
-		var tags: Array = out.get("lenticular_tags", [])
-		var mid := String(spec.get("id", ""))
-		if mid != "" and not mid in tags:
-			tags.append(mid)
-		out["lenticular_tags"] = tags
-		if String(spec.get("verb_tag", "")) == "curse_synergy" and run != null and run.has_method("curse_damage_bonus"):
-			out["curse_bonus"] = float(run.curse_damage_bonus())
-		if element_field != null:
-			var elem := String(spec.get("element", ""))
-			if elem == "frost" and element_field.has_method("frost_patch"):
-				element_field.frost_patch(c.at, float(spec.get("radius_m", 2.0)), "lenticular")
-				out["element_applied"] = elem
-			elif elem != "" and element_field.has_method("apply"):
-				element_field.apply(elem, c.at, "lenticular")
-				out["element_applied"] = elem
+		resolve_lenticular_spec(c.context["lenticular_spec"], c, out, element_field, run)
 	if c.context.has("pair_bond_spec"):
-		var bspec: Dictionary = c.context["pair_bond_spec"]
-		var btags: Array = out.get("pair_bonds", [])
-		var bid := String(bspec.get("id", ""))
-		if bid != "" and not bid in btags:
-			btags.append(bid)
-		out["pair_bonds"] = btags
-		if element_field != null:
-			var belem := String(bspec.get("element", ""))
-			if belem == "frost" and element_field.has_method("frost_patch"):
-				element_field.frost_patch(c.at, 2.5, "lenticular_bond")
-				out["element_applied"] = belem
-			elif belem != "" and element_field.has_method("apply"):
-				element_field.apply(belem, c.at, "lenticular_bond")
-				out["element_applied"] = belem
+		resolve_pair_bond_spec(c.context["pair_bond_spec"], c, out, element_field)
 	return out
 
 

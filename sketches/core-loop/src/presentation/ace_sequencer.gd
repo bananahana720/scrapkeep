@@ -706,9 +706,14 @@ func render(n: int) -> PackedVector2Array:
 		_mix(done, span)
 		done += span
 		clock += span
-	fading = fading.filter(func(v: Voice) -> bool: return v.gain > 0.0 or v.target > 0.0)
-	if not shots.is_empty():
-		shots = shots.filter(func(s: Shot) -> bool: return clock < s.at + s.pcm.size() and (s.env > 0.0 or s.env_target > 0.0))
+	for fi in range(fading.size() - 1, -1, -1):
+		var fv: Voice = fading[fi]
+		if fv.gain <= 0.0 and fv.target <= 0.0:
+			fading.remove_at(fi)
+	for si in range(shots.size() - 1, -1, -1):
+		var fs: Shot = shots[si]
+		if clock >= fs.at + fs.pcm.size() or (fs.env <= 0.0 and fs.env_target <= 0.0):
+			shots.remove_at(si)
 	render_usec += Time.get_ticks_usec() - t0
 	rendered += n
 	return out

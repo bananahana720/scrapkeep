@@ -78,6 +78,7 @@ const LOD_PRESETS := {
 const MUZZLE := 1.25
 const AIM_SLACK := 14.0
 const KINDS := ["chaser", "lobber", "miniboss", "warden", "vault"]
+const _KINDS_SET := {"chaser": true, "lobber": true, "miniboss": true, "warden": true, "vault": true}
 const CONTACT_KINDS := ["stomp", "ram", "slam"]
 const ARC_MARK_FRACTION := 0.10
 const ARC_MARK_SECONDS := 5.0
@@ -133,6 +134,8 @@ const STRIKE_DAMAGE := {
 
 const RANGE_NEAR_M := 6.0
 const RANGE_MID_M := 16.0
+const RANGE_NEAR_SQ := RANGE_NEAR_M * RANGE_NEAR_M
+const RANGE_MID_SQ := RANGE_MID_M * RANGE_MID_M
 
 var ctx
 var fleet
@@ -403,6 +406,7 @@ var _pressure_chasers := 0
 var churn
 var boils
 var _strike_stages := {}
+var _strike_stages_ordered: Array[Callable] = []
 var spatial_hash := SpatialHash.new()
 var horde_pool := HordePool.new()
 var lod_preset := "B"
@@ -418,6 +422,8 @@ func _init() -> void:
 	_strike_stages = {"armour": _door_armour, "caps": _door_caps, "crit": _door_crit,
 		"announce": _door_announce, "plates": _door_plates, "health": _door_health,
 		"execute": _door_execute, "events": _door_events}
+	_strike_stages_ordered = [_door_armour, _door_caps, _door_crit,
+		_door_announce, _door_plates, _door_health, _door_execute, _door_events]
 	door.hook("hit", "primer_mesh", _hook_primer_mesh)
 	door.hook("hit", "companion_ram", _hook_companion_ram)
 	door.hook("hit", "companion_assist", _hook_companion_assist)
@@ -478,6 +484,9 @@ func setup(ctx_ref) -> void:
 	near_miss.add_child(way_out)
 	way_out.setup(near_miss, Callable(ctx.player, "ball_position"), Callable(ground, "height"))
 	_wire_redline()
+	if _arc_mark_mesh == null:
+		var pre_arc := arc_mark_view()
+		pre_arc.free()
 	_specials = {
 		"detonation_gauge": {"geometry": _discharge_geometry, "fire": _fire_discharge},
 		"overdrive_blast": {"geometry": _overdrive_geometry, "fire": _fire_overdrive},
@@ -798,13 +807,14 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 	if enemy.has_signal("counter_hit"):
 		enemy.counter_hit.connect(_on_player_hit.bind("warden_counter"))
 	enemy.died.connect(func(where: Vector3, scrap: int):
-		var source: String = enemy.last_damage_source if "last_damage_source" in enemy else ""
+		var eb := enemy as EnemyBase
+		var source: String = eb.last_damage_source if eb != null else (String(enemy.get("last_damage_source")) if "last_damage_source" in enemy else "")
 		if enemy.has_meta(HazardHits.STRUCK):
 			source = "hazard"
 		if source != "fuse":
 			ctx.run.kill_tags = _kill_tags(enemy, affix_id)
 			ctx.run.record_kill(kind, where, scrap, source)
-			if source != "hazard" and ctx.flow != null and ctx.flow.in_stage() and consumables.live_drops().size() < 8:
+			if source != "hazard" and ctx.flow != null and ctx.flow.in_stage() and consumables.live_drop_count() < 8:
 				consumables.try_drop_for_counter_kill(kind, where)
 		var id := enemy.get_instance_id()
 		spatial_hash.remove(enemy)
@@ -843,9 +853,11 @@ static func _reenter_space(body: CollisionObject3D) -> void:
 
 
 func _kill_tags(enemy: Node3D, affix_id: String) -> Dictionary:
-	var reel_at = enemy.get_meta(REEL_MARK) if enemy.has_meta(REEL_MARK) else null
+	var jackpot := false
+	if enemy.has_meta(REEL_MARK):
+		jackpot = _clock - float(enemy.get_meta(REEL_MARK)) <= REEL_KILL_WINDOW
 	return {"elite": bool(enemy.get_meta("elite_pack", false)) or affix_id != "",
-		"jackpot": reel_at != null and _clock - float(reel_at) <= REEL_KILL_WINDOW,
+		"jackpot": jackpot,
 		"yard": bool(enemy.get_meta("yard_crew", false))}
 
 
@@ -854,22 +866,31 @@ func build_read() -> Dictionary:
 
 
 func strike(enemy: Node3D, kind: String, force: float, part := "", source := "", impact := "", chip := CHIP) -> void:
-	if not is_instance_valid(enemy) or not enemy.has_method("take_damage"):
+	if not is_instance_valid(enemy):
 		return
-	if enemy.has_method("is_dead") and enemy.is_dead():
+	var eb := enemy as EnemyBase
+	if eb != null:
+		if eb.is_dead():
+			return
+	elif not enemy.has_method("take_damage") or (enemy.has_method("is_dead") and enemy.is_dead()):
 		return
-	if ultimate != null and ultimate.active() and kind in CONTACT_KINDS and enemy.has_method("_apply_posture") \
+	var is_contact_kind: bool = kind == "slam" or kind == "ram" or kind == "stomp"
+	if ultimate != null and is_contact_kind and ultimate.active() and enemy.has_method("_apply_posture") \
 			and enemy.has_method("staggered") and not enemy.staggered():
 		ultimate.warden_posture(enemy, resolve(enemy, kind, force, part, 0.0,
 			panel_punch(kind, _classify_source(kind, source if source != "" else _forced_source)), chip))
 		return
-	var dunk := _dunk_bonus(enemy, kind)
-	var reel: bool = ctx != null and ctx.player != null and ctx.player.get("kit") != null \
-		and is_reel_impact(kind, ctx.player.smash_landing == enemy)
-	if ctx != null and ctx.player != null and ctx.player.get("kit") != null and (dunk > 0.0 or reel):
-		enemy.set_meta(REEL_MARK, _clock)
-	var hit := door.pass_hit({"enemy": enemy, "kind": kind, "force": force, "part": part, "source": source,
-		"impact": impact, "dunk": dunk, "chip": chip}, _strike_stages)
+	var dunk := 0.0
+	var reel := false
+	if is_contact_kind:
+		var player_node = ctx.player if ctx != null else null
+		var has_kit: bool = player_node != null and player_node.get("kit") != null
+		dunk = _dunk_bonus(enemy, kind)
+		reel = has_kit and is_reel_impact(kind, player_node.smash_landing == enemy)
+		if has_kit and (dunk > 0.0 or reel):
+			enemy.set_meta(REEL_MARK, _clock)
+	var hit := door.pass_hit_ordered({"enemy": enemy, "kind": kind, "force": force, "part": part, "source": source,
+		"impact": impact, "dunk": dunk, "chip": chip}, _strike_stages_ordered)
 	if reel:
 		_note_reel(enemy, float(hit.get("result", {}).get("dealt", 0.0)))
 
@@ -884,15 +905,27 @@ func _door_armour(hit: Dictionary) -> void:
 		hit["result"] = resolve(hit["enemy"], hit["kind"], hit["force"], hit["part"], 0.0, hit["bonus"], chip)
 
 
+var _override_run_cached = null
+var _override_run_has := false
+
+
 func _door_caps(hit: Dictionary) -> void:
 	var enemy: Node3D = hit["enemy"]
 	var result: Dictionary = hit["result"]
 	result["base_dealt"] = float(result["dealt"])
 	result["dealt"] = float(result["dealt"]) * _strike_mult(enemy, hit["kind"], hit["cls"])
-	if ctx != null and ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("impact_force_2x"):
-		result["dealt"] = float(result["dealt"]) * 2.0
+	if ctx != null and ctx.run != null:
+		if not is_same(ctx.run, _override_run_cached):
+			_override_run_cached = ctx.run
+			_override_run_has = ctx.run.has_method("override_on")
+		if _override_run_has and ctx.run.override_on("impact_force_2x"):
+			result["dealt"] = float(result["dealt"]) * 2.0
 	_read_armour(enemy, hit, result)
-	if enemy.has_method("absorbs_hit") and enemy.absorbs_hit(result):
+	var eb := enemy as EnemyBase
+	if eb != null:
+		if eb.absorbs_hit(result):
+			result["absorbed"] = true
+	elif enemy.has_method("absorbs_hit") and enemy.absorbs_hit(result):
 		result["absorbed"] = true
 	if hit["dunk"] > 0.0:
 		if bool(result.get("absorbed", false)) and enemy.absorbs_hit(
@@ -901,7 +934,7 @@ func _door_caps(hit: Dictionary) -> void:
 		else:
 			ctx.player.dunk.spend(enemy)
 			result["dunk"] = hit["dunk"]
-	if hit["kind"] in CONTACT_KINDS and _exposed.has(enemy.get_instance_id()) \
+	if not _exposed.is_empty() and hit["kind"] in CONTACT_KINDS and _exposed.has(enemy.get_instance_id()) \
 			and float(_exposed[enemy.get_instance_id()]["until"]) <= _clock:
 		_drop_exposed(enemy.get_instance_id())
 	if hit["kind"] == ARC_MARK_KIND:
@@ -913,7 +946,7 @@ func _dunk_bonus(enemy: Node3D, kind: String) -> float:
 		return 0.0
 	var smash: bool = ctx.player.smash_landing == enemy
 	var kit = ctx.player.kit
-	var reeled: bool = kind in ["stomp", "ram", "slam"] and kit.reel_body == enemy and kit.reel_left > 0.0
+	var reeled: bool = (kind == "stomp" or kind == "ram" or kind == "slam") and kit.reel_body == enemy and kit.reel_left > 0.0
 	if not reeled and (not is_reel_impact(kind, smash) or not (smash or kit.anchor_body == enemy)):
 		return 0.0
 	return ctx.player.dunk.peek()
@@ -925,9 +958,21 @@ func is_reel_impact(kind: String, smash: bool) -> bool:
 
 
 func _read_armour(enemy: Node3D, hit: Dictionary, result: Dictionary) -> void:
-	var armour := DamageFamilies.armour_of(enemy)
-	var read := DamageFamilies.verdict(armour, hit["kind"], hit["cls"]) if bool(result.get("full", false)) else ""
-	enemy.set_meta("armour_read", read)
+	if not bool(result.get("full", false)):
+		if enemy.has_meta("armour_read"):
+			enemy.set_meta("armour_read", "")
+		return
+	var eb := enemy as EnemyBase
+	var armour: String
+	if eb != null:
+		armour = eb.armour_class()
+		if armour == "":
+			armour = String(DamageFamilies.ARMOUR_OF.get(eb.kind, ""))
+	else:
+		armour = DamageFamilies.armour_of(enemy)
+	var read := DamageFamilies.verdict(armour, hit["kind"], hit["cls"])
+	if read != "" or enemy.has_meta("armour_read"):
+		enemy.set_meta("armour_read", read)
 	if read == "":
 		return
 	result["dealt"] = float(result["dealt"]) * DamageFamilies.mult(armour, hit["kind"], hit["cls"])
@@ -971,9 +1016,13 @@ func _door_announce(hit: Dictionary) -> void:
 func _door_plates(hit: Dictionary) -> void:
 	var enemy: Node3D = hit["enemy"]
 	var result: Dictionary = hit["result"]
-	if enemy.has_method("on_struck"):
+	var eb := enemy as EnemyBase
+	if eb != null:
+		eb.on_struck(hit["kind"], result["part"], result)
+	elif enemy.has_method("on_struck"):
 		enemy.on_struck(hit["kind"], result["part"], result)
-	if hit["kind"] in ["stomp", "slam"] and float(result["dealt"]) > 0.0 and _target_class(enemy) == "Warden":
+	var hk: String = hit["kind"]
+	if (hk == "stomp" or hk == "slam") and float(result["dealt"]) > 0.0 and _target_class(enemy) == "Warden":
 		_warden_slam_hits += 1
 
 
@@ -1144,14 +1193,18 @@ func _primer_consumes(enemy: Node3D, kind: String, cls: String) -> String:
 
 func _strike_mult(enemy: Node3D, kind: String, cls: String) -> float:
 	var mult := 1.0
-	if kind in CONTACT_KINDS and float(_exposed.get(enemy.get_instance_id(), {}).get("until", -INF)) > _clock:
-		mult *= MindAttacks.BRACE_MULT
+	if not _exposed.is_empty():
+		var id := enemy.get_instance_id()
+		if kind in CONTACT_KINDS:
+			var exp_row = _exposed.get(id)
+			if exp_row != null and float((exp_row as Dictionary).get("until", -INF)) > _clock:
+				mult *= MindAttacks.BRACE_MULT
+		if _arc_marked(enemy):
+			mult *= 1.0 + ARC_MARK_FRACTION
 	if _memo_exposed(enemy):
 		mult *= float(Consumables.row_of(Consumables.FOREMAN_MEMO).get("weak_mult", 1.5))
 	if _primer_consumes(enemy, kind, cls) == "primer_coil":
 		mult *= Companion.PRIMER_COIL_MULT
-	if _arc_marked(enemy):
-		mult *= 1.0 + ARC_MARK_FRACTION
 	if live_bus_charged() and cls != "debris" and kind != "live_bus":
 		mult *= float(Parts.GRAPPLE_MUTATIONS["live_bus"]["bonus_mult"])
 	if _tether_slam_matches(enemy, kind):
@@ -1311,10 +1364,15 @@ func _record_delivered(enemy: Node3D, kind: String, removed: float, dealt: float
 		_ledger["zero_damage_hits"] = int(_ledger["zero_damage_hits"]) + 1
 	_ledger["total"] = float(_ledger["total"]) + removed
 	_ledger["overkill"] = float(_ledger["overkill"]) + maxf(0.0, dealt - removed)
-	_bump(_ledger["by_source"], source, removed)
-	_bump(_ledger["by_action"], kind, removed)
-	_bump(_ledger["by_target_class"], target_class, removed)
-	_bump(_ledger["by_range"], _range_bucket(enemy), removed)
+	var by_src := _ledger["by_source"] as Dictionary
+	by_src[source] = float(by_src.get(source, 0.0)) + removed
+	var by_act := _ledger["by_action"] as Dictionary
+	by_act[kind] = float(by_act.get(kind, 0.0)) + removed
+	var by_cls := _ledger["by_target_class"] as Dictionary
+	by_cls[target_class] = float(by_cls.get(target_class, 0.0)) + removed
+	var bucket := _range_bucket(enemy)
+	var by_rng := _ledger["by_range"] as Dictionary
+	by_rng[bucket] = float(by_rng.get(bucket, 0.0)) + removed
 
 
 func _trail_deal(enemy: Node3D, amount: float, action := "spark", source := "persistent_actor") -> float:
@@ -1349,7 +1407,9 @@ func _classify_source(kind: String, explicit: String) -> String:
 
 
 func _target_class(enemy: Node3D) -> String:
-	return _class_for_id(enemy.get_instance_id(), _spawn_kind_of(enemy))
+	if not _boss_add_ids.is_empty() and _boss_add_ids.has(enemy.get_instance_id()):
+		return "boss_adds"
+	return _target_class_of_kind(_spawn_kind_of(enemy))
 
 
 func _class_for_id(id: int, kind: String) -> String:
@@ -1359,6 +1419,11 @@ func _class_for_id(id: int, kind: String) -> String:
 
 
 func _spawn_kind_of(enemy: Node3D) -> String:
+	var eb := enemy as EnemyBase
+	if eb != null:
+		if eb.spec.has("kind"):
+			return String(eb.spec["kind"])
+		return eb.kind
 	var spec_val = enemy.get("spec")
 	if spec_val is Dictionary and (spec_val as Dictionary).has("kind"):
 		return String((spec_val as Dictionary)["kind"])
@@ -1369,12 +1434,12 @@ func _spawn_kind_of(enemy: Node3D) -> String:
 func _target_class_of_kind(kind: String) -> String:
 	if kind == "warden":
 		return "Warden"
+	if _KINDS_SET.has(kind) or Rogue.ROWS.has(kind):
+		return "enemy"
 	if Roster.is_boss_piece(kind):
 		return "boss"
 	if kind == "vault":
 		return "cache"
-	if kind in KINDS or Rogue.ROWS.has(kind):
-		return "enemy"
 	if not Roster.is_reinforcement(kind) and not Roster.row(kind).has("priority") and not Roster.is_world_kind(kind):
 		push_warning("_target_class_of_kind: '%s' is neither a v1 kind nor a Fleet reinforcement; counting it under 'adds'" % kind)
 	return "adds"
@@ -1383,10 +1448,10 @@ func _target_class_of_kind(kind: String) -> String:
 func _range_bucket(enemy: Node3D) -> String:
 	if ctx == null or ctx.player == null:
 		return "far"
-	var d := enemy.global_position.distance_to(ctx.player.ball_position())
-	if d <= RANGE_NEAR_M:
+	var d2 := enemy.global_position.distance_squared_to(ctx.player.ball_position())
+	if d2 <= RANGE_NEAR_SQ:
 		return "near"
-	if d <= RANGE_MID_M:
+	if d2 <= RANGE_MID_SQ:
 		return "mid"
 	return "far"
 
@@ -1424,12 +1489,17 @@ func resolve(enemy: Node3D, kind: String, force: float, part := "", dunk := 0.0,
 		if dunk == 0.0:
 			dunk = _pending["dunk"]
 		bonus = maxf(bonus, float(_pending.get("bonus", 0.0)))
-	if part == "" and kind in CONTACT_KINDS and enemy.has_method("contact_part"):
-		part = enemy.contact_part(ctx.player.ball_position(), kind)
+	var eb := enemy as EnemyBase
+	if part == "" and kind in CONTACT_KINDS:
+		if eb != null:
+			part = eb.contact_part(ctx.player.ball_position(), kind)
+		elif enemy.has_method("contact_part"):
+			part = enemy.contact_part(ctx.player.ball_position(), kind)
 	if kind == SYNERGY:
 		part = ""
 	var punch := punch_of(kind, force) + dunk + bonus
-	if enemy.has_method("fight") and enemy.fight() == "posture":
+	var fight_kind: String = eb.fight() if eb != null else (String(enemy.fight()) if enemy.has_method("fight") else "")
+	if fight_kind == "posture":
 		var tier: int = SpeedTier.of(force, ctx.player.tuning.tier_cruise()) if kind == "ram" else 0
 		var smash: bool = ctx.player.smash_landing == enemy
 		var judged: Dictionary = enemy.judge_hit(kind, punch, smash, tier, part) \
@@ -1437,14 +1507,14 @@ func resolve(enemy: Node3D, kind: String, force: float, part := "", dunk := 0.0,
 		if not judged.is_empty():
 			judged["reel"] = is_reel_impact(kind, smash)
 			return judged
-	var guard := guard_of(enemy)
+	var guard := guard_of(enemy) if not _guards.is_empty() else null
 	if guard != null and guard.blocks(kind):
 		return {"punch": punch, "plating": guard.DISH_PLATING, "full": false, "dealt": 0.0, "part": part, "shred": false,
 			"guarded": true}
-	var reported: float = enemy.plating_for(kind, part) if enemy.has_method("plating_for") else 0.0
-	var plating := maxf(0.0, reported - shred_of(enemy))
+	var reported: float = eb.plating_for(kind, part) if eb != null else (enemy.plating_for(kind, part) if enemy.has_method("plating_for") else 0.0)
+	var plating := maxf(0.0, reported - (shred_of(enemy) if not _shred.is_empty() else 0.0))
 	var full := punch >= plating
-	var mult: float = enemy.hit_mult(kind, part) if full and enemy.has_method("hit_mult") else 1.0
+	var mult: float = (eb.hit_mult(kind, part) if eb != null else (enemy.hit_mult(kind, part) if enemy.has_method("hit_mult") else 1.0)) if full else 1.0
 	var dealt := punch * mult if full else punch * chip
 	return {"punch": punch, "plating": plating, "full": full, "dealt": dealt, "part": part}
 
@@ -1729,12 +1799,19 @@ func _physics_process(delta: float) -> void:
 	_step_kinetic_pylon(delta, mid_range)
 	_step_kest_fuse_trace(delta, enemies)
 	if relic_swaps != null: relic_swaps.step(delta, mid_range)
-	var shells := get_tree().get_nodes_in_group("enemy_shot")
-	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
-	bolts.step(delta, space, bolt_range, shells)
-	var sticky_pool: Array = enemies if (not horde_active or not sticky.charges.is_empty()) else []
-	for charge in sticky.step(delta, space, sticky_pool):
-		_detonate(charge)
+	var has_bolts: bool = int(bolts.live()) > 0
+	var has_sticky: bool = not sticky.charges.is_empty()
+	var need_bat_shells: bool = ctx.player.speed_tier() >= SpeedTier.CRUISE or (_air_dash_bat_left > 0.0 and _has_micro_mutation("dash_vane"))
+	var shells: Array = get_tree().get_nodes_in_group("enemy_shot") if (has_bolts or need_bat_shells) else []
+	if has_bolts or has_sticky:
+		var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
+		if has_bolts:
+			bolts.step(delta, space, bolt_range, shells)
+		if has_sticky:
+			for charge in sticky.step(delta, space, enemies):
+				_detonate(charge)
+	elif not horde_active:
+		sticky.step(delta, null, [])
 	_step_devices(delta)
 	if ally_husks != null:
 		var husk_enemies: Array = enemies if (not horde_active or ally_husks.husks.is_empty()) else (
@@ -1814,21 +1891,21 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 		for eb in near_now:
 			if is_instance_valid(eb) and not eb.is_dead():
 				eb.step_near_due(delta, tick)
-		var near_outer_now: Array = _lod_near_outer_buckets[tick % 8]
+		var near_outer_now: Array = _lod_near_outer_buckets[(tick + 1) % 8]
 		for eb in near_outer_now:
 			if is_instance_valid(eb) and not eb.is_dead():
 				eb.step_near_due(delta, tick)
 	var count_changed := enemies.size() != _lod_last_count
 	if horde_lod_enabled and enemies.size() > 8 and not _lod_non_near.is_empty():
-		var mid_now: Array = _lod_mid_buckets[tick % 10]
+		var mid_now: Array = _lod_mid_buckets[(tick + 2) % 10]
 		for eb in mid_now:
 			if is_instance_valid(eb) and not eb.is_dead():
 				eb.step_lod_due(delta, tick)
-		var mid_half: Array = _lod_mid_buckets[(tick + 5) % 10]
+		var mid_half: Array = _lod_mid_buckets[(tick + 7) % 10]
 		for eb in mid_half:
 			if is_instance_valid(eb) and not eb.is_dead() and eb.is_telegraphing():
 				eb.step_lod_due(delta, tick)
-		var far_now: Array = _lod_far_buckets[tick % 16]
+		var far_now: Array = _lod_far_buckets[(tick + 3) % 16]
 		for eb in far_now:
 			if is_instance_valid(eb) and not eb.is_dead():
 				eb.step_lod_due(delta, tick)
@@ -1946,6 +2023,7 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 					(_lod_mid_buckets[slot % 10] as Array).append(eb)
 				else:
 					(_lod_far_buckets[slot % 16] as Array).append(eb)
+	var sync_proxies := not horde_lod_enabled or enemies.size() <= HORDE_NEAR_CAP or (tick & 1) == 0 or enemies.size() != _lod_last_count
 	for eb_var in _lod_non_near:
 		if not is_instance_valid(eb_var):
 			continue
@@ -1954,30 +2032,25 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 			continue
 		if eb.lod_tier == EnemyBase.LodTier.MID:
 			if (tick + eb.lod_slot_id()) % 6 == 0:
-				var push := Vector3.ZERO
-				var pos := eb.global_position
-				for nb in spatial_hash.query_radius(pos, 2.2, 0.2, eb):
-					var away := pos - (nb as Node3D).global_position
-					away.y = 0.0
-					var len_sq := away.length_squared()
-					if len_sq > 0.0001 and len_sq < 4.0:
-						var dist := sqrt(len_sq)
-						push += (away / dist) * (2.0 - dist) * 2.5
-				eb.set_lod_separation(push)
-			eb.set_proxy_rendered(not (eb.is_shadow_caster_kind() or eb.is_telegraphing() or eb.flash_amount() > 0.0))
-			if eb.is_proxy_rendered():
+				eb.set_lod_separation(spatial_hash.separation_for(eb.global_position, 2.0, 0.4, eb))
+			var want_proxy := not (eb.is_shadow_caster_kind() or eb.is_telegraphing() or eb.flash_amount() > 0.0)
+			if want_proxy != eb.is_proxy_rendered():
+				eb.set_proxy_rendered(want_proxy)
+				sync_proxies = true
+			if sync_proxies and eb.is_proxy_rendered():
 				var arr: Array = _lod_far_proxies.get(eb.kind, [])
 				if arr.is_empty():
 					_lod_far_proxies[eb.kind] = arr
 				arr.append(eb.far_proxy_transform())
 		elif eb.lod_tier == EnemyBase.LodTier.FAR:
-			eb.set_lod_separation(Vector3.ZERO)
-			if eb.is_proxy_rendered():
+			eb.clear_lod_separation()
+			if sync_proxies and eb.is_proxy_rendered():
 				var arr: Array = _lod_far_proxies.get(eb.kind, [])
 				if arr.is_empty():
 					_lod_far_proxies[eb.kind] = arr
 				arr.append(eb.far_proxy_transform())
-	horde_pool.update_far_proxies(_lod_far_proxies)
+	if sync_proxies:
+		horde_pool.update_far_proxies(_lod_far_proxies)
 
 
 var _last_tint_punch := -1.0
@@ -1998,17 +2071,28 @@ func _tint(enemies = null) -> void:
 
 
 func _add_shred(enemy: Node3D, punch: float) -> void:
-	if enemy.has_method("is_dead") and enemy.is_dead():
-		return
-	if enemy.get("kind") == "warden":
-		return
+	var eb := enemy as EnemyBase
+	if eb != null:
+		if eb.is_dead() or eb.kind == "warden":
+			return
+	else:
+		if enemy.has_method("is_dead") and enemy.is_dead():
+			return
+		if enemy.get("kind") == "warden":
+			return
 	var id := enemy.get_instance_id()
-	var entry: Dictionary = _shred.get(id, {"amount": 0.0, "cap": 0.0, "idle": 0.0})
-	if enemy.has_method("plating_now"):
+	var entry: Dictionary
+	if _shred.has(id):
+		entry = _shred[id]
+	else:
+		entry = {"amount": 0.0, "cap": 0.0, "idle": 0.0}
+		_shred[id] = entry
+	if eb != null:
+		entry["cap"] = maxf(entry["cap"], eb.plating_now())
+	elif enemy.has_method("plating_now"):
 		entry["cap"] = maxf(entry["cap"], enemy.plating_now())
 	entry["amount"] = minf(entry["amount"] + punch * SHRED_PER_PUNCH, entry["cap"])
 	entry["idle"] = 0.0
-	_shred[id] = entry
 	_show_shred(enemy, entry["amount"])
 
 
@@ -2341,6 +2425,8 @@ func _strike_strip(strip: Dictionary, enemies = null) -> void:
 
 
 func _step_verb_items(enemies = null) -> void:
+	if _strips.is_empty() and _bells.is_empty():
+		return
 	if not _strips.is_empty():
 		for strip in _strips.duplicate():
 			if _clock >= float(strip["until"]):
@@ -3083,9 +3169,13 @@ func refuse_cast(slot: String, reason: String) -> void:
 func _hit(enemy: Node3D, kind: String, damage: float, direction: Vector3, knock: float, part := "", source := "", impact := "", chip := CHIP) -> void:
 	var push := Vector3(direction.x, 0.0, direction.z)
 	push = push.normalized() if push.length() > 0.01 else Vector3.FORWARD
-	enemy.knock(push + Vector3.UP * float(EventKinds.impact(impact if impact != "" else kind)["lift"]), knock)
-	if enemy.has_method("react"):
-		enemy.react(String(EventKinds.impact(impact if impact != "" else kind)["react"]), push, true)
+	var imp: Dictionary = EventKinds.impact(impact if impact != "" else kind)
+	enemy.knock(push + Vector3.UP * float(imp["lift"]), knock)
+	var eb := enemy as EnemyBase
+	if eb != null:
+		eb.react(String(imp["react"]), push, true)
+	elif enemy.has_method("react"):
+		enemy.react(String(imp["react"]), push, true)
 	enemy.flash()
 	strike(enemy, kind, damage, part, source, impact, chip)
 	var id := enemy.get_instance_id()
@@ -4052,7 +4142,10 @@ static func _arc_key(id: int) -> String:
 
 
 func _arc_marked(enemy: Node3D) -> bool:
-	return float(_exposed.get(_arc_key(enemy.get_instance_id()), {}).get("until", -INF)) > _clock
+	if _exposed.is_empty():
+		return false
+	var row = _exposed.get(_arc_key(enemy.get_instance_id()))
+	return row != null and float((row as Dictionary).get("until", -INF)) > _clock
 
 
 func _arc_mark(enemy: Node3D) -> void:
@@ -4932,7 +5025,9 @@ func cloak_sight() -> float:
 
 
 func _on_proc_fact(kind: String) -> void:
-	if ctx == null or not ctx.flow.in_play() or ctx.run.class_def == null:
+	if ctx == null or ctx.player == null or ctx.player.tree == null or not ctx.player.tree.has_procs():
+		return
+	if not ctx.flow.in_play() or ctx.run.class_def == null:
 		return
 	if kind == "enemy_killed" and ctx.run.last_kill_triggerless:
 		return
@@ -5413,13 +5508,18 @@ func _on_chain_state(state: String, _target: Node3D, at: Vector3, _cause: String
 
 
 func _detect_before(enemy: Node3D, kind: String, _result: Dictionary) -> void:
-	var target_kind = enemy.get("kind")
-	if kind == "ram" and target_kind == "chaser" and enemy.state_name() == "windup":
+	if kind != "ram":
+		return
+	var eb := enemy as EnemyBase
+	var target_kind: String = eb.kind if eb != null else String(enemy.get("kind"))
+	if target_kind == "chaser" and enemy.state_name() == "windup":
 		_discover("counter_ram", enemy.global_position)
 
 
 func _detect_after(enemy: Node3D, kind: String, result: Dictionary) -> void:
-	if not enemy.has_method("is_dead") or not enemy.is_dead():
+	var eb := enemy as EnemyBase
+	var dead: bool = eb.is_dead() if eb != null else (enemy.has_method("is_dead") and enemy.is_dead())
+	if not dead:
 		return
 	var at: Vector3 = enemy.global_position
 	if kind == "ram" and result["plating"] <= 0.0:
@@ -6410,10 +6510,18 @@ func _fire_sonic_snap_sling(ball: Vector3, vel: Vector3) -> void:
 	})
 
 
+var _grapple_fx_cached = null
+var _destructibles_swing_cached: Node = null
+var _destructibles_has_swing := false
+var _destructibles_last_swing := -1
+
+
 func _step_grapple_mutations(delta: float, enemies: Array) -> void:
 	var held: Array = ctx.run.parts if ctx != null and ctx.run != null else []
-	var fx = ctx.build.get("effects") if ctx != null and ctx.build != null else null
-	var rev: int = int(fx.refresh_rev()) if fx != null and fx.has_method("refresh_rev") else -1
+	if _grapple_fx_cached == null and ctx != null and ctx.build != null:
+		_grapple_fx_cached = ctx.build.effects
+	var fx = _grapple_fx_cached
+	var rev: int = int(fx.refresh_rev()) if fx != null else -1
 	if held.size() != _grapple_sync_size or rev != _grapple_sync_rev:
 		_sync_grapple_mutations()
 	_step_det_cord(enemies)
@@ -6425,11 +6533,18 @@ func _step_grapple_mutations(delta: float, enemies: Array) -> void:
 		_tether_slam_armed.clear()
 	var kit = ctx.player.kit
 	if kit == null or not kit.hooked:
-		if ctx.destructibles != null and ctx.destructibles.has_method("set_swing_heft_bonus"):
-			ctx.destructibles.set_swing_heft_bonus(0)
+		if ctx.destructibles != null:
+			if _destructibles_swing_cached != ctx.destructibles:
+				_destructibles_swing_cached = ctx.destructibles
+				_destructibles_has_swing = ctx.destructibles.has_method("set_swing_heft_bonus")
+				_destructibles_last_swing = -1
+			if _destructibles_has_swing and _destructibles_last_swing != 0:
+				_destructibles_last_swing = 0
+				ctx.destructibles.set_swing_heft_bonus(0)
 		if not _tether_live.is_empty():
 			_on_grapple_released_muts()
 		return
+	_destructibles_last_swing = -1
 	var ball: Vector3 = ctx.player.ball_position()
 	var anchor: Vector3 = kit.anchor
 	var vel: Vector3 = ctx.player.state.velocity
@@ -7157,21 +7272,31 @@ func refresh_kest_fuse_trace(seconds := Weapons.KEST_FUSE_TRACE_HOLD_S) -> void:
 	_kest_trace_left = maxf(_kest_trace_left, maxf(seconds, 0.0))
 
 
+var _kest_trace_cleared := true
+
+
 func _step_kest_fuse_trace(delta: float, enemies: Array) -> void:
-	var hfx = _hero_fx()
 	if ctx == null or ctx.run == null or ctx.run.class_def == null or ctx.run.class_def.id != "demolitions_caster":
 		_kest_trace_left = 0.0
-		last_kest_trace = {}
-		if hfx != null:
-			hfx.clear_kest_fuse_trace()
+		if not _kest_trace_cleared:
+			_kest_trace_cleared = true
+			last_kest_trace = {}
+			var hfx_c = _hero_fx()
+			if hfx_c != null:
+				hfx_c.clear_kest_fuse_trace()
 		return
 	_kest_trace_left = maxf(0.0, _kest_trace_left - delta)
 	var wg = ctx.player.abilities.gauge(AbilityState.WEAPON)
 	var drawing: bool = (wg != null and wg.charging) or bool(ctx.player.air_draw_active)
 	if not drawing and _kest_trace_left <= 0.0:
-		if hfx != null:
-			hfx.clear_kest_fuse_trace()
+		if not _kest_trace_cleared:
+			_kest_trace_cleared = true
+			var hfx_c = _hero_fx()
+			if hfx_c != null:
+				hfx_c.clear_kest_fuse_trace()
 		return
+	_kest_trace_cleared = false
+	var hfx = _hero_fx()
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
 	var eye: Vector3 = ctx.player.ball_position() + Vector3.UP * 0.65
 	var forward: Vector3 = ctx.aim_forward()
@@ -7304,11 +7429,10 @@ func _sync_w52_cache() -> void:
 		return
 	var held: Array = ctx.run.parts
 	var h_size := held.size()
-	var h_hash := held.hash()
-	if h_size == _w52_parts_size and h_hash == _w52_parts_hash:
+	if h_size == _w52_parts_size and held == _w52_parts_snapshot:
 		return
 	_w52_parts_size = h_size
-	_w52_parts_hash = h_hash
+	_w52_parts_hash = 0
 	_w52_parts_snapshot = held.duplicate()
 	_w52_synergy_cache.clear()
 	_w52_evo_cache.clear()
@@ -7583,7 +7707,8 @@ func _pick_pack_relay_target(origin: Vector3, reach: float, enemies: Array) -> N
 func _step_pack_relay(enemies: Array) -> void:
 	if ctx == null or not ctx.flow.in_play() or _clock < _pack_relay_ready_at:
 		return
-	if not has_w52_synergy("pack_relay") and not has_w52_evolution("command_grid"):
+	_sync_w52_cache()
+	if not _w52_synergy_cache.has("pack_relay") and not _w52_evo_cache.has("command_grid"):
 		return
 	var nodes := _collect_pack_relay_nodes()
 	if nodes.is_empty():
@@ -7595,8 +7720,9 @@ func _step_pack_relay(enemies: Array) -> void:
 func trigger_pack_relay(origin: Vector3, trigger_kind := "relay", enemies: Array = []) -> int:
 	if ctx == null or ctx.player == null:
 		return 0
-	var has_relay := has_w52_synergy("pack_relay")
-	var has_grid := has_w52_evolution("command_grid")
+	_sync_w52_cache()
+	var has_relay := _w52_synergy_cache.has("pack_relay")
+	var has_grid := _w52_evo_cache.has("command_grid")
 	if not has_relay and not has_grid:
 		return 0
 	if not _begin_w52_proc():

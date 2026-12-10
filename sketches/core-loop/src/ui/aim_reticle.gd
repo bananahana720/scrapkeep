@@ -218,6 +218,23 @@ func _process(delta: float) -> void:
 	var grace_q := snappedf(grace_frac, 0.04)
 	var pole_q := snappedf(pole_frac, 0.04)
 	var cadence_now := cadence_key(cadence, _hit_age)
+	var cadence_inst_diff := false
+	var cadence_smooth_diff := false
+	if cadence_now != _d_cadence:
+		if not horde_on or _d_cadence.is_empty() or cadence_now.size() != _d_cadence.size() or cadence_now[0] != _d_cadence[0]:
+			cadence_inst_diff = true
+		else:
+			var c_trig: String = String(cadence_now[0])
+			if c_trig == "press" and cadence_now.size() >= 6:
+				cadence_inst_diff = cadence_now[1] != _d_cadence[1] or cadence_now[2] != _d_cadence[2] \
+					or cadence_now[3] != _d_cadence[3] or cadence_now[4] != _d_cadence[4] \
+					or (cadence_now.size() > 6 and cadence_now.slice(6) != _d_cadence.slice(6))
+				cadence_smooth_diff = not cadence_inst_diff and absf(float(cadence_now[5]) - float(_d_cadence[5])) >= 0.04
+			elif c_trig == "tap_charge" and cadence_now.size() >= 3:
+				cadence_inst_diff = cadence_now[2] != _d_cadence[2]
+				cadence_smooth_diff = not cadence_inst_diff and absf(float(cadence_now[1]) - float(_d_cadence[1])) >= 0.04
+			else:
+				cadence_inst_diff = true
 	var instant_dirty := not _has_drawn \
 		or aim_state != _d_aim_state or _out_of_range_cached != _d_far \
 		or grip != _d_grip or warden_guarded != _d_warden_guarded \
@@ -227,12 +244,12 @@ func _process(delta: float) -> void:
 		or meter_full != _d_meter_full or meter_active != _d_meter_active \
 		or meter_color != _d_meter_color or gauge_color != _d_gauge_color \
 		or view != _d_view or glyph != _d_glyph \
-		or cadence_now != _d_cadence or cadence_color != _d_cadence_color \
+		or cadence_inst_diff or cadence_color != _d_cadence_color \
 		or (has_snap and cam_fov != _d_cam_fov)
 	var smooth_dirty := grace_q != _d_grace_frac or pole_q != _d_pole_frac \
 		or harpoon_q != _d_harpoon_fill or gauge_q != _d_gauge \
 		or meter_q != _d_meter or hide_q != _d_hide_q \
-		or cover_val != _d_cover \
+		or cover_val != _d_cover or cadence_smooth_diff \
 		or (has_snap and (snap_point != _d_snap_point or cam_xform != _d_cam_xform))
 	var now_ms := Time.get_ticks_msec()
 	var smooth_due := (animating and (not horde_on or now_ms - _anim_redraw_ms >= 32)) or (smooth_dirty and (not horde_on or now_ms - _anim_redraw_ms >= 32))
@@ -521,19 +538,27 @@ func _draw() -> void:
 			draw_circle(centre, 4.2, ink)
 			draw_circle(centre, 2.5, color)
 		"cross":
-			draw_line(centre - Vector2(9.2, 0.0), centre + Vector2(9.2, 0.0), ink, 4.4)
-			draw_line(centre - Vector2(0.0, 9.2), centre + Vector2(0.0, 9.2), ink, 4.4)
-			draw_line(centre - Vector2(8.0, 0.0), centre + Vector2(8.0, 0.0), color, 2.2)
-			draw_line(centre - Vector2(0.0, 8.0), centre + Vector2(0.0, 8.0), color, 2.2)
+			draw_multiline(PackedVector2Array([
+				centre - Vector2(9.2, 0.0), centre + Vector2(9.2, 0.0),
+				centre - Vector2(0.0, 9.2), centre + Vector2(0.0, 9.2)]), ink, 4.4)
+			draw_multiline(PackedVector2Array([
+				centre - Vector2(8.0, 0.0), centre + Vector2(8.0, 0.0),
+				centre - Vector2(0.0, 8.0), centre + Vector2(0.0, 8.0)]), color, 2.2)
 		"ring":
 			draw_circle(centre, RING, _back(Color(color, 0.24)))
 			draw_arc(centre, RING, 0.0, TAU, 20, ink, 5.0, false)
 			draw_arc(centre, RING, 0.0, TAU, 20, _thin(color), 2.5, false)
 			var brass := _thin(UiTokens.hand_edge(UiTokens.Hand.FLEET))
+			var tick_out := PackedVector2Array()
+			var tick_in := PackedVector2Array()
 			for i in 4:
 				var d := Vector2.from_angle(PI * 0.5 * float(i))
-				draw_line(centre + d * (RING - 1.5), centre + d * (RING + 3.2), ink, 3.6)
-				draw_line(centre + d * (RING - 1.0), centre + d * (RING + 2.5), brass, 1.6)
+				tick_out.append(centre + d * (RING - 1.5))
+				tick_out.append(centre + d * (RING + 3.2))
+				tick_in.append(centre + d * (RING - 1.0))
+				tick_in.append(centre + d * (RING + 2.5))
+			draw_multiline(tick_out, ink, 3.6)
+			draw_multiline(tick_in, brass, 1.6)
 			draw_circle(centre, 4.0, ink)
 			draw_circle(centre, 2.5, color)
 		"hollow_ring":

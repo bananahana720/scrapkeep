@@ -35,17 +35,33 @@ func _draw() -> void:
 	var fleet_fill := UiTokens.hand_fill(UiTokens.Hand.FLEET)
 	UiDraw.hand_plate(self, Rect2(Vector2.ZERO, size), UiTokens.Hand.FLEET)
 	var lit := UiTokens.lift_contrast(SpeedTier.COLORS[clampi(tier, 0, SpeedTier.COLORS.size() - 1)], fleet_fill, 4.5)
+	var out_pts := PackedVector2Array()
+	var fill_pts := PackedVector2Array()
+	var fill_cols := PackedColorArray()
+	var hi_pts := PackedVector2Array()
+	var hi_col := lit.lightened(0.32)
 	for i in SLOTS:
 		var active := i < tier
 		var tint := lit if active else Color(UiTokens.TEXT, UNLIT_ALPHA)
 		var x := PAD_X + i * STEP + CHEVRON * 0.25
 		var y := PAD_Y
-		var arm := PackedVector2Array([
-			Vector2(x, y + CHEVRON * 0.14),
-			Vector2(x + CHEVRON * 0.44, y + CHEVRON * 0.5),
-			Vector2(x, y + CHEVRON * 0.86),
-		])
-		draw_polyline(arm, UiDraw.OUTLINE, 8.0, true)
-		draw_polyline(arm, tint, 4.5, true)
+		var p0 := Vector2(x, y + CHEVRON * 0.14)
+		var p1 := Vector2(x + CHEVRON * 0.44, y + CHEVRON * 0.5)
+		var p2 := Vector2(x, y + CHEVRON * 0.86)
+		out_pts.append(p0)
+		out_pts.append(p1)
+		out_pts.append(p1)
+		out_pts.append(p2)
+		fill_pts.append(p0)
+		fill_pts.append(p1)
+		fill_pts.append(p1)
+		fill_pts.append(p2)
+		fill_cols.append(tint)
+		fill_cols.append(tint)
 		if active:
-			draw_line(arm[0], arm[1], tint.lightened(0.32), 1.6, true)
+			hi_pts.append(p0)
+			hi_pts.append(p1)
+	draw_multiline(out_pts, UiDraw.OUTLINE, 8.0, true)
+	draw_multiline_colors(fill_pts, fill_cols, 4.5, true)
+	if not hi_pts.is_empty():
+		draw_multiline(hi_pts, hi_col, 1.6, true)

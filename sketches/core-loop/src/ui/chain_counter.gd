@@ -126,6 +126,8 @@ func draw_scale() -> float:
 
 func step(delta: float, combo: int) -> void:
 	var was := showing()
+	var prev_combo := _combo
+	var was_animating := _pulse >= 0.0 or _tier_flash >= 0.0 or _fall >= 0.0
 	_since_bump += delta
 	if combo >= 2:
 		_clock += delta
@@ -162,7 +164,8 @@ func step(delta: float, combo: int) -> void:
 			_tier = 0
 			_clock = 0.0
 	visible = showing()
-	if visible or was:
+	var beating := visible and not UiTokens.reduced_motion and float(BEAT_HZ[_tier]) > 0.0
+	if visible != was or (visible and (_combo != prev_combo or was_animating or beating or _pulse >= 0.0 or _tier_flash >= 0.0 or _fall >= 0.0)):
 		queue_redraw()
 
 

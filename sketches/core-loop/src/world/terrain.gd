@@ -371,6 +371,24 @@ func park_all() -> void:
 static func _park(root: Node3D, parked: bool) -> void:
 	root.visible = not parked
 	root.position = Vector3.DOWN * PARK_DEPTH if parked else Vector3.ZERO
+	_set_park_collision(root, parked)
+
+
+static func _set_park_collision(node: Node, parked: bool) -> void:
+	if node is CollisionObject3D:
+		var body := node as CollisionObject3D
+		if parked:
+			if not body.has_meta("_park_col"):
+				body.set_meta("_park_col", [body.collision_layer, body.collision_mask])
+			body.collision_layer = 0
+			body.collision_mask = 0
+		elif body.has_meta("_park_col"):
+			var saved: Array = body.get_meta("_park_col")
+			body.collision_layer = int(saved[0])
+			body.collision_mask = int(saved[1])
+			body.remove_meta("_park_col")
+	for child in node.get_children():
+		_set_park_collision(child, parked)
 
 
 class Reaper extends Node:
@@ -788,9 +806,11 @@ func unregister_field(field) -> void:
 
 
 func _water_material_at(point: Vector3) -> Dictionary:
-	var hit := material_at(point)
-	if String(hit.get("material", "")) == "water":
-		return hit
+	if flood == null or not contains(point) or not flood.in_basin(point):
+		return {}
+	var surface: float = flood.surface_y()
+	if surface > height(point.x, point.z):
+		return {"material": "water", "surface_y": surface}
 	return {}
 
 
@@ -1071,6 +1091,7 @@ func _build_ground(parent: Node3D, m: RefCounted) -> PackedFloat32Array:
 	var view := MeshInstance3D.new()
 	view.mesh = _relief_mesh(relief, heights, colors) if not relief.is_empty() else mesh
 	view.material_override = Palette.ground_material()
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	preload("res://src/presentation/graphics_preset.gd").register_ground(view)
 	var body := StaticBody3D.new()
 	body.name = "Ground"

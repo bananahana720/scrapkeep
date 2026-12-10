@@ -42,6 +42,7 @@ var _status_rig_pool: Array = []
 var _scatter_mmi: MultiMeshInstance3D
 var _scatter_mm: MultiMesh
 var _scatter_shards: Array = []
+var _scatter_free: Array = []
 var _scatter_mesh: ArrayMesh
 var _scatter_mat: StandardMaterial3D
 
@@ -133,30 +134,37 @@ func spawn_death_scatter(at: Vector3, direction: Vector3, count: int, seconds: f
 	var seed_hash := absi(hash(Vector3i(at.round())))
 	var has_ground := land.is_valid()
 	for i in shard_count:
+		var rec: Dictionary
 		if _scatter_shards.size() >= MAX_SCATTER_SHARDS:
-			_scatter_shards.pop_front()
+			rec = _scatter_shards.pop_front() as Dictionary
+		elif not _scatter_free.is_empty():
+			rec = _scatter_free.pop_back() as Dictionary
+		else:
+			rec = {}
 		var angle := TAU * (float(i) + float((seed_hash >> (i % 16)) % 7) / 14.0) / float(shard_count)
-		var out := Vector3(cos(angle), 0.0, sin(angle))
+		var ca := cos(angle)
+		var sa := sin(angle)
+		var out := Vector3(ca, 0.0, sa)
 		var shard_scale := 1.0 - 0.07 * float(i % 4)
-		var turn := Basis(Vector3.UP, angle) * Basis.from_scale(Vector3.ONE * shard_scale)
+		var turn := Basis(Vector3(ca * shard_scale, 0.0, -sa * shard_scale), Vector3(0.0, shard_scale, 0.0), Vector3(sa * shard_scale, 0.0, ca * shard_scale))
 		var pos := at + out * 0.4 + Vector3.UP * 0.6
 		var vel := _throw_vel(style, out, throw)
 		var spin := _spin_vel(style, out)
 		var life := seconds + (SCATTER_LAND_REST if has_ground else 0.0)
-		_scatter_shards.append({
-			"pos": pos,
-			"vel": vel,
-			"spin": spin,
-			"turn": turn,
-			"t": 0.0,
-			"life": life,
-			"seconds": seconds,
-			"style": style,
-			"ground": land,
-			"has_ground": has_ground,
-			"landed": false,
-			"color": tint,
-		})
+		rec["pos"] = pos
+		rec["vel"] = vel
+		rec["spin"] = spin
+		rec["turn"] = turn
+		rec["t"] = 0.0
+		rec["life"] = life
+		rec["seconds"] = seconds
+		rec["style"] = style
+		rec["ground"] = land
+		rec["has_ground"] = has_ground
+		rec["landed"] = false
+		rec["color"] = tint
+		rec["size"] = 1.0
+		_scatter_shards.append(rec)
 
 
 var _scatter_accum := 0.0
@@ -183,6 +191,8 @@ func step_scatter(delta: float) -> void:
 		var t := float(shard["t"]) + delta
 		var life := float(shard["life"])
 		if t >= life:
+			if _scatter_free.size() < MAX_SCATTER_SHARDS:
+				_scatter_free.append(shard)
 			continue
 		shard["t"] = t
 		var has_ground: bool = bool(shard["has_ground"])
@@ -304,6 +314,7 @@ func clear() -> void:
 				rig_node.queue_free()
 	_status_rig_pool.clear()
 	_scatter_shards.clear()
+	_scatter_free.clear()
 	if is_instance_valid(_scatter_mmi):
 		_scatter_mmi.queue_free()
 	_scatter_mmi = null
