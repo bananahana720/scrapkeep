@@ -1806,7 +1806,7 @@ func _process(delta: float) -> void:
 		return
 	var flow_state: String = flow.state_name()
 	var slow_gap := 0.048 if flow_arena else 0.096
-	var hud_slow: bool = _hud_poll_tick == 0 or (not hud_mid and _hud_slow_accum >= slow_gap) or flow_state != _hud_last_state or flow_arena != _hud_last_arena
+	var hud_slow: bool = flow_arena or delta <= 0.0 or _hud_poll_tick == 0 or (not hud_mid and _hud_slow_accum >= slow_gap) or flow_state != _hud_last_state or flow_arena != _hud_last_arena
 	if hud_slow:
 		_hud_slow_accum = 0.0
 		place_prompts(size, playing)
