@@ -20,11 +20,16 @@ class FakeBuild:
 	extends RefCounted
 	var clock := RunClock.new()
 
+class FakeRoot:
+	extends RefCounted
+	var test_mode := true
+
 class FakeCtx:
 	extends RefCounted
 	var events: Node
 	var build
 	var profile
+	var root
 
 class Rig:
 	extends Audio
@@ -290,6 +295,16 @@ func _process(_delta: float) -> bool:
 	elite.free()
 	a._remixes = {}
 	_t.eq("an unrolled run opens on the fight anthem", a._boss_entry("brindle"), "anthem-brindle")
+	a.ctx.root = FakeRoot.new()
+	var test_mode_remixes := 0
+	a.cue_log.clear()
+	for _i in 64:
+		a.new_run_tunes()
+		if a.level_tune(zone31) != "":
+			test_mode_remixes += 1
+	test_mode_remixes += a.cue_log.filter(func(c: Array): return c[0] == "tune_remixes").size()
+	_t.eq("test_mode runs do not roll random remixes", test_mode_remixes, 0)
+	a.ctx.root = null
 
 	var p := _rig(func(_id): return true)
 	p.ctx.build = FakeBuild.new()

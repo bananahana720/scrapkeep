@@ -3407,6 +3407,9 @@ func _champion_gone(id: int) -> void:
 func new_run_tunes() -> void:
 	_moments.clear()
 	_moment_playing = ""
+	if ctx != null and ctx.get("root") != null and bool(ctx.root.get("test_mode")):
+		_remixes = {}
+		return
 	_remix_rng.randomize()
 	_remixes = TuneMoments.roll_remixes(_remix_rng)
 	if not _remixes.is_empty():
