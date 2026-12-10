@@ -5533,7 +5533,8 @@ func _detect_before(enemy: Node3D, kind: String, _result: Dictionary) -> void:
 	if kind != "ram":
 		return
 	var eb := enemy as EnemyBase
-	var target_kind: String = eb.kind if eb != null else String(enemy.get("kind"))
+	var raw_kind = enemy.get("kind")
+	var target_kind: String = eb.kind if eb != null else (String(raw_kind) if raw_kind != null else "")
 	if target_kind == "chaser" and enemy.state_name() == "windup":
 		_discover("counter_ram", enemy.global_position)
 

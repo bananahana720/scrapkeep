@@ -226,6 +226,8 @@ func _spawn(flat: Vector3) -> Node3D:
 	enemy.max_hp = 100000.0
 	enemy.hp = 100000.0
 	enemy.set_physics_process(false)
+	# Keep pinned test targets frozen across knock()/take_damage() LOD wakeups.
+	enemy.set_hitstop_frozen(true, false)
 	return enemy
 
 

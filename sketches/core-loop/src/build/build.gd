@@ -460,7 +460,7 @@ func _post(kind: int, source: String, proc: float, at: Vector3, enemy: Node3D = 
 		origin_part := "", extra_context: Dictionary = {}) -> void:
 	if proc <= 0.0:
 		return
-	var flow = ctx.flow if ctx != null else null
+	var flow = ctx.get("flow") if ctx != null else null
 	if flow != null and not flow.in_play():
 		return
 	bus.post(Triggers.Commitment.new(kind, source, proc, at, enemy, amount, 0, origin_part, extra_context))
@@ -701,7 +701,8 @@ func _connect_triggers() -> void:
 
 func _on_struck_trigger(enemy: Node3D, kind: String, force: float) -> void:
 	_last_strike_kind = kind
-	var at: Vector3 = enemy.global_position if is_instance_valid(enemy) else ctx.player.ball_position()
+	var player_node = ctx.get("player") if ctx != null else null
+	var at: Vector3 = enemy.global_position if is_instance_valid(enemy) else (player_node.ball_position() if player_node != null else Vector3.ZERO)
 	_post(Triggers.Kind.ON_HIT, kind, Triggers.strike_proc(kind), at, enemy, force, _active_proc_part)
 
 
@@ -2034,8 +2035,9 @@ func _enemies_near(at: Vector3, radius: float, count: int) -> Array[Node3D]:
 
 
 func _strike(enemy: Node3D, kind: String, force: float) -> void:
-	if ctx.spawner != null and is_instance_valid(enemy):
-		ctx.spawner.strike(enemy, kind, force)
+	var spawner = ctx.get("spawner") if ctx != null else null
+	if spawner != null and is_instance_valid(enemy):
+		spawner.strike(enemy, kind, force)
 
 
 func _synergy_hit(enemy: Node3D, force: float, synergy_id: String) -> void:
