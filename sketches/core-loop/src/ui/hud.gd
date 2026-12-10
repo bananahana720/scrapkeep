@@ -2048,7 +2048,7 @@ func _on_verb_failed(verb: String, reason: String, _at: Vector3) -> void:
 		"interact":
 			if reason == "full_hull":
 				toast("Full hull", Palette.SAND, "diamond", 2, 1.4)
-		"haul":
+		"haul", "winch":
 			ability_bar.refuse(AbilitySlots.AbilityState.SMASH)
 		"boost":
 			ability_bar.refuse(AbilitySlots.AbilityState.MOVEMENT)

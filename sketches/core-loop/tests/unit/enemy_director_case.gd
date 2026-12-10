@@ -154,7 +154,7 @@ func _class_tilt() -> void:
 			base += int(plain.get(k, 0))
 		if axis == "" or axis_packs.is_empty() or got <= base * 1.3:
 			bad.append("%s axis [%s] drew %d vs %d plain" % [id, axis, got, base])
-	_report("class ids tilt", ids.size() == 6 and bad.is_empty(), "six real pilot ids %s; misses %s" % [ids, bad])
+	_report("class ids tilt", ids.size() == 7 and bad.is_empty(), "seven real pilot ids %s; misses %s" % [ids, bad])
 
 
 func _draw(build: Dictionary) -> Dictionary:

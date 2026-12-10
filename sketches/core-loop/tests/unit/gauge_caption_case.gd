@@ -25,5 +25,5 @@ func run(t) -> void:
 	named.free()
 	var count = Gauge.new("res_scrap", 0.0, false, "SCRAP")
 	count.set_reading(-1.0, Color.WHITE, "12")
-	t.check("a gauge with no bar takes no caption", count.caption == "" and is_equal_approx(count.size.y, Gauge.ICON), "caption '%s', height %.1f" % [count.caption, count.size.y])
+	t.check("a gauge with no bar takes no caption", count.caption == "" and is_equal_approx(count.size.y, Gauge.PLATE_PAD_Y * 2.0 + Gauge.ICON), "caption '%s', height %.1f" % [count.caption, count.size.y])
 	count.free()

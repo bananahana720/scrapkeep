@@ -15,7 +15,7 @@ const FieldTips := preload("res://src/ui/field_tips.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const BOOST_WAIT_MAX := 20.0
 
-const PROMPT_VERBS := ["haul", "interact", "jump", "harpoon", "boost", "ultimate"]
+const PROMPT_VERBS := ["winch", "interact", "jump", "harpoon", "boost", "ultimate"]
 const BALL_VERBS := ["boost", "interact", "jump"]
 const RETICLE_VERBS := ["ultimate"]
 const LETGO := "letgo"
@@ -23,7 +23,7 @@ const LETGO_WORD := "LET GO"
 const READ_AS := {"interact": "mount", "go": "boost", "bite": "hook"}
 const ULTIMATE_WORD := "ULTIMATE"
 const MAX_PROMPTS := 2
-const RETIRE_AFTER := {"harpoon": 3, "haul": 3, "smash": 5, "boost": 3, "interact": 3, "jump": 3, "letgo": 3, "ultimate": 3}
+const RETIRE_AFTER := {"harpoon": 3, "winch": 3, "smash": 5, "boost": 3, "interact": 3, "jump": 3, "letgo": 3, "ultimate": 3}
 const LINE_STAND := 1.5
 const FAIL_RETURN := 3.0
 const IDLE_RETURN := 90.0
@@ -99,7 +99,7 @@ func _on_line_state(state: String, _target, _at: Vector3, _cause: String) -> voi
 
 
 static func verb_of_use(use: String) -> String:
-	return "haul" if use == "smash" else use
+	return "winch" if use == "smash" else use
 
 
 func record_use(use: String) -> void:
@@ -111,19 +111,19 @@ func record_use(use: String) -> void:
 	_revived[verb] = false
 	_first[verb] = false
 	_free[verb] = 0.0
-	if verb == "haul":
+	if verb == "winch":
 		_stood = 0.0
 
 
 func returned(verb: String, reason := "") -> void:
 	if verb in PROMPT_VERBS:
 		_forced[verb] = FAIL_RETURN
-	if verb == "haul" and reason != "unstaggered":
+	if verb == "winch" and reason != "unstaggered":
 		_stood = 0.0
 
 
 func use_key(verb: String, line: String) -> String:
-	return "smash" if verb == "haul" and line == "body" else verb
+	return "smash" if verb == "winch" and line == "body" else verb
 
 
 func retired(verb: String, line := "") -> bool:
@@ -132,7 +132,7 @@ func retired(verb: String, line := "") -> bool:
 
 
 func icon_of(verb: String, line: String) -> String:
-	if verb == "haul" and line == "world":
+	if verb == "winch" and line == "world":
 		return Icons.REEL
 	return Bindings.icon(verb)
 
@@ -140,7 +140,7 @@ func icon_of(verb: String, line: String) -> String:
 func word_for(verb: String, line: String, state := "") -> String:
 	if verb == "harpoon" and profile.uses("harpoon") == 0:
 		return EventKinds.LINE_ROWS["locked"]["word"]
-	if verb == "haul" and line == "body" and profile.uses("smash") == 0:
+	if verb == "winch" and line == "body" and profile.uses("smash") == 0:
 		return EventKinds.LINE_ROWS["latched_body"]["word"]
 	if verb == "ultimate" and profile.uses("ultimate") < RETIRE_AFTER["ultimate"]:
 		return ULTIMATE_WORD
@@ -181,13 +181,13 @@ static func view_of(player) -> Dictionary:
 		"airborne": not player.state.grounded,
 		"fast": player.speed_tier() >= SpeedTier.FAST,
 		"winching": kit.winching,
-		"points": {"harpoon": kit.aim.get("point", Vector3.INF), "haul": kit.anchor, "boost": player.shown_position(),
+		"points": {"harpoon": kit.aim.get("point", Vector3.INF), "winch": kit.anchor, "boost": player.shown_position(),
 			"interact": player.shown_position(), "jump": player.shown_position()},
 	}
 
 
 func _state_of(verb: String, view: Dictionary) -> String:
-	if verb == "haul":
+	if verb == "winch":
 		return Bindings.ball_state(view["line"], false, false, false)
 	return Bindings.ball_state("", view["charging"], view["mounted"], view["airborne"])
 
@@ -220,7 +220,7 @@ func step(delta: float, view: Dictionary) -> void:
 			_forced[verb] = maxf(0.0, _forced[verb] - delta)
 	var line: String = view["line"]
 	if view["winching"] and not _winch_held:
-		record_use("haul")
+		record_use("winch")
 	_winch_held = view["winching"]
 	if line == "" or view["winching"]:
 		_stood = 0.0
@@ -232,7 +232,7 @@ func step(delta: float, view: Dictionary) -> void:
 	_line = line
 	var candidates: Array = []
 	for verb in PROMPT_VERBS:
-		var open: bool = ready[verb] and (verb != "haul" or _stood >= LINE_STAND)
+		var open: bool = ready[verb] and (verb != "winch" or _stood >= LINE_STAND)
 		if not open:
 			continue
 		if _first[verb] or _forced[verb] > 0.0 or _revived[verb] or not retired(verb, line) or (verb == "jump" and vault_open):
@@ -240,7 +240,7 @@ func step(delta: float, view: Dictionary) -> void:
 			assert(word != "", "the %s prompt has no word (a key and an icon alone read as nothing)" % verb)
 			candidates.append({"verb": verb, "state": _state_of(verb, view), "word": word})
 	if line == "world" and _letgo_latch >= 1 and _letgo_latch <= RETIRE_AFTER[LETGO]:
-		candidates.append({"verb": LETGO, "state": _state_of("haul", view), "word": LETGO_WORD})
+		candidates.append({"verb": LETGO, "state": _state_of("winch", view), "word": LETGO_WORD})
 	if candidates.size() > 1:
 		candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 			var ra: int = Bindings.STATES.find(a["state"])
@@ -297,7 +297,7 @@ static func glyph_of(verb: String) -> String:
 func _drawn(prompt: Dictionary) -> bool:
 	if prompt["verb"] in RETICLE_VERBS:
 		return true
-	var world: Vector3 = _points.get("haul" if prompt["verb"] == LETGO else prompt["verb"], Vector3.INF)
+	var world: Vector3 = _points.get("winch" if prompt["verb"] == LETGO else prompt["verb"], Vector3.INF)
 	if world == Vector3.INF:
 		return false
 	var camera = game.get("camera")
@@ -407,7 +407,7 @@ func _placements() -> Array:
 			var gap := (cam.get_viewport().get_visible_rect().size * 0.5 + Vector2(0.0, AimReticle.meter_radius())).round()
 			out.append({"verb": prompt["verb"], "at": gap, "word": prompt["word"], "glyph": glyph_of(prompt["verb"]), "icon": ""})
 			continue
-		var world: Vector3 = _points.get("haul" if prompt["verb"] == LETGO else prompt["verb"], Vector3.INF)
+		var world: Vector3 = _points.get("winch" if prompt["verb"] == LETGO else prompt["verb"], Vector3.INF)
 		var at := cam.unproject_position(world).round()
 		if prompt["verb"] == "jump" and _vault != Vector3.INF:
 			at += AIM_OFFSET
@@ -415,7 +415,7 @@ func _placements() -> Array:
 			at += BALL_OFFSET + Vector2(0.0, STACK * stacked)
 			stacked += 1
 		elif prompt["verb"] == LETGO:
-			at += AIM_OFFSET + Vector2(0.0, STACK if "haul" in shown_prompts() else 0.0)
+			at += AIM_OFFSET + Vector2(0.0, STACK if "winch" in shown_prompts() else 0.0)
 		else:
 			at += AIM_OFFSET
 		out.append({"verb": prompt["verb"], "at": at, "word": prompt["word"],

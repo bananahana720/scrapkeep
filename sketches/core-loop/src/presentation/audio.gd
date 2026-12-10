@@ -2615,7 +2615,8 @@ func _on_line_state(state: String, _target: Node3D, _at: Vector3, cause: String)
 		"smash_lands":
 			if _recent_ms(Rows.sound("slammed")) > int(MIN_GAP_MS.get(Rows.sound("slammed"), 60)):
 				_grammar_cue("harpoon_smashed", sound)
-			_grammar_cue("harpoon_smashed", "smash_crack")
+			if _recent_ms("smash_crack") > int(MIN_GAP_MS.get("smash_crack", 60)):
+				_grammar_cue("harpoon_smashed", "smash_crack")
 			return
 	_grammar_cue("line_state_changed", sound)
 

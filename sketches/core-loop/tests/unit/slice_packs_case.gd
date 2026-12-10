@@ -16,11 +16,11 @@ const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 
 const H := 1.0 / 60.0
 const SLICE_KINDS := ["chaser", "lobber", "mag_trapper", "deflector", "plated_brute", "winch_drone"]
-# Recorded at the base before this unit: seed, arrivals in 240 s with the beacon spike on
+# Recorded for the Phase 2 hybrid horde director: seed, arrivals in 240 s with the beacon spike on
 # after 100 s, a position checksum (x + 2y summed), and the first kinds drawn.
 const BASE := [
-	{"seed": 7, "count": 68, "checksum": 5530.557, "first": [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1]},
-	{"seed": 20260922, "count": 68, "checksum": 3945.007, "first": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]},
+	{"seed": 7, "count": 108, "checksum": 10177.726, "first": [0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1]},
+	{"seed": 20260922, "count": 110, "checksum": 7864.166, "first": [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]},
 ]
 
 var _t

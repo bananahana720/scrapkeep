@@ -15,7 +15,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 # wears the reel on a world line and the smash glyph on a body, E and the slingshot come through
 # the same table. LET GO (the RMB keycap, a fling arrow and the words) rides a line standing on the
 # world for the first three world latches of a profile only, counts toward the two-prompt limit and
-# sorts below the Ctrl winch prompt. These are rule checks over a scripted view; the link from the player's
+# sorts below the Z winch prompt. These are rule checks over a scripted view; the link from the player's
 # verb_ready to the view is checked in harpoon_canon_test.
 
 const DT := 1.0 / 60.0
@@ -68,7 +68,7 @@ static func _view(ready: Array, line := "", airborne := false, winching := false
 	for verb in KeyGlyphs.PROMPT_VERBS:
 		flags[verb] = verb in ready
 	return {"ready": flags, "line": line, "charging": false, "mounted": false, "airborne": airborne, "winching": winching,
-		"points": {"harpoon": Vector3.ONE, "haul": Vector3.ONE, "boost": Vector3.ONE}}
+		"points": {"harpoon": Vector3.ONE, "winch": Vector3.ONE, "boost": Vector3.ONE}}
 
 
 static func _fresh(glyphs, profile) -> void:
@@ -93,12 +93,12 @@ static func _only_when_ready(t, glyphs) -> void:
 
 static func _two_at_most(t, glyphs) -> void:
 	glyphs.new_run()
-	glyphs.step(2.0, _view(["haul", "harpoon", "boost"], "body"))
-	t.eq("three ready: two drawn, the line on the body first", glyphs.shown_verbs(), ["haul", "harpoon"])
+	glyphs.step(2.0, _view(["winch", "harpoon", "boost"], "body"))
+	t.eq("three ready: two drawn, the line on the body first", glyphs.shown_verbs(), ["winch", "harpoon"])
 	t.eq("the first of them is in the highest state", glyphs.shown[0]["state"], "line_body")
 	glyphs.new_run()
-	glyphs.step(2.0, _view(["haul", "harpoon", "boost"], "world"))
-	t.eq("three ready on a world line: the line still wins", glyphs.shown_verbs(), ["haul", "harpoon"])
+	glyphs.step(2.0, _view(["winch", "harpoon", "boost"], "world"))
+	t.eq("three ready on a world line: the line still wins", glyphs.shown_verbs(), ["winch", "harpoon"])
 	t.eq("it is in the world-line state", glyphs.shown[0]["state"], "line_world")
 	glyphs.new_run()
 	glyphs.step(DT, _view(["harpoon", "boost"], "", true))
@@ -146,22 +146,22 @@ static func _retire_and_return(t, glyphs, profile) -> void:
 
 static func _smash_retires_at_five(t, glyphs, profile) -> void:
 	_fresh(glyphs, profile)
-	glyphs.step(3.0, _view(["haul"], "body"))
+	glyphs.step(3.0, _view(["winch"], "body"))
 	glyphs.step(DT, _view([]))
 	for i in 4:
 		profile.add_use("smash")
-	glyphs.step(2.0, _view(["haul"], "body"))
-	t.eq("four smashes do not retire the smash prompt", glyphs.shown_verbs(), ["haul"])
+	glyphs.step(2.0, _view(["winch"], "body"))
+	t.eq("four smashes do not retire the smash prompt", glyphs.shown_verbs(), ["winch"])
 	glyphs.step(DT, _view([]))
 	profile.add_use("smash")
-	glyphs.step(2.0, _view(["haul"], "body"))
+	glyphs.step(2.0, _view(["winch"], "body"))
 	t.eq("five smashes do", glyphs.shown_verbs(), [])
 	_fresh(glyphs, profile)
-	glyphs.step(3.0, _view(["haul"], "world"))
+	glyphs.step(3.0, _view(["winch"], "world"))
 	glyphs.step(DT, _view([]))
 	for i in 3:
-		profile.add_use("haul")
-	glyphs.step(2.0, _view(["haul"], "world"))
+		profile.add_use("winch")
+	glyphs.step(2.0, _view(["winch"], "world"))
 	t.eq("three winches retire the world-line prompt", glyphs.shown_verbs(), [])
 
 
@@ -180,14 +180,14 @@ static func _words(t, glyphs, profile, game) -> void:
 	t.check("and the retired prompt draws no word", not "HOOK" in glyphs.drawn_words(), "words %s" % [glyphs.drawn_words()])
 
 	_fresh(glyphs, profile)
-	glyphs.step(2.0, _view(["haul"], "body"))
+	glyphs.step(2.0, _view(["winch"], "body"))
 	t.check("SMASH rides the haul prompt on a body before the first smash", "SMASH" in glyphs.drawn_words(), "words %s" % [glyphs.drawn_words()])
 	t.eq("SMASH is the LINE_ROWS word", EventKinds.LINE_ROWS["latched_body"]["word"], "SMASH")
 	game.events.line_state_changed.emit("smash_committed", null, Vector3.ZERO, "")
 	t.eq("a committed smash counts a smash on the profile", profile.uses("smash"), 1)
-	glyphs.step(2.0, _view(["haul"], "body"))
+	glyphs.step(2.0, _view(["winch"], "body"))
 	t.check("SMASH still reads on a body after the first smash, as what the key does", "SMASH" in glyphs.drawn_words(), "words %s" % [glyphs.drawn_words()])
-	glyphs.step(2.0, _view(["haul"], "world"))
+	glyphs.step(2.0, _view(["winch"], "world"))
 	t.check("the world-line haul prompt never carries SMASH", not "SMASH" in glyphs.drawn_words(), "words %s" % [glyphs.drawn_words()])
 
 	# E and Space say what the key does where the ball is, before and after the prompt first retires (PF-03).
@@ -205,15 +205,15 @@ static func _words(t, glyphs, profile, game) -> void:
 
 static func _haul_waits(t, glyphs) -> void:
 	glyphs.new_run()
-	glyphs.step(1.0, _view(["haul"], "body"))
+	glyphs.step(1.0, _view(["winch"], "body"))
 	t.eq("the haul prompt waits for the line to stand 1.5 s", glyphs.shown_verbs(), [])
-	glyphs.step(0.6, _view(["haul"], "body"))
-	t.eq("it shows once the line has stood 1.5 s", glyphs.shown_verbs(), ["haul"])
+	glyphs.step(0.6, _view(["winch"], "body"))
+	t.eq("it shows once the line has stood 1.5 s", glyphs.shown_verbs(), ["winch"])
 	glyphs.new_run()
-	glyphs.step(1.0, _view(["haul"], "world"))
-	glyphs.step(DT, _view(["haul"], "world", false, true))
-	glyphs.step(1.0, _view(["haul"], "world"))
-	t.eq("a Ctrl press restarts the wait", glyphs.shown_verbs(), [])
+	glyphs.step(1.0, _view(["winch"], "world"))
+	glyphs.step(DT, _view(["winch"], "world", false, true))
+	glyphs.step(1.0, _view(["winch"], "world"))
+	t.eq("a Z press restarts the wait", glyphs.shown_verbs(), [])
 
 
 # A return counts down only on ticks the verb is ready; the first-availability and 90 s returns
@@ -249,8 +249,8 @@ static func _returns_count_ready_ticks(t, glyphs, profile) -> void:
 
 
 static func _icons_and_ball_verbs(t, glyphs) -> void:
-	t.eq("the haul prompt wears the reel on a world line", glyphs.icon_of("haul", "world"), Icons.REEL)
-	t.eq("the haul prompt wears the smash glyph on a body", glyphs.icon_of("haul", "body"), "ab_sable_smash")
+	t.eq("the haul prompt wears the reel on a world line", glyphs.icon_of("winch", "world"), Icons.REEL)
+	t.eq("the haul prompt wears the smash glyph on a body", glyphs.icon_of("winch", "body"), "ab_sable_smash")
 	t.eq("the mount prompt keeps its turret icon", glyphs.icon_of("interact", ""), "ab_sable_mount")
 	t.eq("the slingshot prompt keeps its launch icon", glyphs.icon_of("jump", ""), "ab_sable_vault")
 	t.check("the reel glyph draws, apart from the smash glyph", Icons.glyph_of(Icons.REEL) == "reel" and Icons.glyph_of(Icons.REEL) != Icons.glyph_of("ab_sable_smash"),
@@ -284,7 +284,7 @@ static func _let_go(t, glyphs, profile, game) -> void:
 	t.check("a line on a body never shows it", not "letgo" in glyphs.shown_prompts(), "shown %s" % [glyphs.shown_prompts()])
 	_fresh(glyphs, profile)
 	game.events.line_state_changed.emit("latched_world", null, Vector3.ZERO, "")
-	glyphs.step(2.0, _view(["haul", "harpoon", "boost"], "world"))
-	t.eq("with the winch prompt up, LET GO takes the second of two prompts, below it", glyphs.shown_prompts(), ["haul", "letgo"])
-	t.eq("the verbs list holds the winch alone", glyphs.shown_verbs(), ["haul"])
-	t.eq("the bar is told both glyphs", glyphs.shown_glyphs(), ["key_ctrl", "key_rmb"])
+	glyphs.step(2.0, _view(["winch", "harpoon", "boost"], "world"))
+	t.eq("with the winch prompt up, LET GO takes the second of two prompts, below it", glyphs.shown_prompts(), ["winch", "letgo"])
+	t.eq("the verbs list holds the winch alone", glyphs.shown_verbs(), ["winch"])
+	t.eq("the bar is told both glyphs", glyphs.shown_glyphs(), ["key_z", "key_rmb"])
