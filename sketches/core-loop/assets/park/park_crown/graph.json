@@ -1,27 +1,27 @@
 {
-  "bake_sha256": "04dfb2d95f13abffa91b09fecce7893f21dccc6de3954bad1c234c18c458c090",
+  "bake_sha256": "42b8c9a896034427a122fc0a3e4fa77b03b6e26aa529ba596a4069d1ced0a959",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 1006443,
-  "edges": 328318,
+  "bytes": 1008629,
+  "edges": 328273,
   "first_failed": "",
   "flags": {
     "deck": 1370,
     "door_ok": 39680,
     "line": 387,
     "open": 40828,
-    "sight_ok": 9107,
+    "sight_ok": 9094,
     "under": 0
   },
   "full_visit_m": 2304,
   "full_visit_ratio": "1.866",
-  "graph_sha256": "96dcae985c3e3187ff3e7e611516f31df549a6bce253651ac6c4a75b417f11b2",
+  "graph_sha256": "c39d2bdc9f92dfdd6b8f9d04f11fec436b74e4463bf52c1aa2f701c7e74ab98e",
   "line_errors": [],
   "line_path_nodes": 150,
   "longest_est_m": 2478,
   "map": "park_crown",
   "nodes": 41771,
-  "park_sha256": "933a065323fd2a7363e9a43d510dd9dbcedc567645b82fa9a8a42b5877d98cd9",
+  "park_sha256": "c11642b5826b162a772d4a9f8078955e9a2227b0020e04f44a7b41fe004dc96f",
   "pockets": [
     {
       "clear_ring": [],
@@ -520,19 +520,19 @@
         "viable": true
       },
       {
-        "cost": 0.0,
-        "d_landmark": 1080.1,
-        "name": "watch_butte_crest",
-        "on_route": true,
-        "rank": 0,
+        "cost": 64.4,
+        "d_landmark": 1297.5,
+        "name": "watch_butte_back",
+        "on_route": false,
+        "rank": 7,
         "viable": true
       }
     ],
-    "count": 72,
+    "count": 74,
     "crossings": {
-      "drop": 30,
+      "drop": 35,
       "ride": 13,
-      "walk": 76
+      "walk": 77
     },
     "hidden": [
       {

@@ -1,27 +1,27 @@
 {
-  "bake_sha256": "ac23aac20995aa05cb8f5b6d0bfe8389ed930091885b6716aed5e640a566e827",
+  "bake_sha256": "8e2433d84bce16fd290f70ce181d3513f9c5f8ff9ec0ab8bb098fc0ad022f6a1",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 947596,
-  "edges": 314876,
+  "bytes": 1013921,
+  "edges": 311991,
   "first_failed": "",
   "flags": {
     "deck": 37,
     "door_ok": 39882,
     "line": 399,
     "open": 40420,
-    "sight_ok": 9785,
+    "sight_ok": 10034,
     "under": 18
   },
   "full_visit_m": 2026,
   "full_visit_ratio": "1.441",
-  "graph_sha256": "371738d7be8af2b5abdd15b57d4b48dc2c927d823ef2a271abc7be533135b7e2",
+  "graph_sha256": "1dc92435914ee557cfccf3aac9d33b7566d9119589824565b7ce982dff1fc09b",
   "line_errors": [],
   "line_path_nodes": 159,
-  "longest_est_m": 2036,
+  "longest_est_m": 2118,
   "map": "park_sinkhole",
   "nodes": 40438,
-  "park_sha256": "34835d7dcd15026aaa07aee9cab66db101e0027e35ffd9b5769a30165b39f1a6",
+  "park_sha256": "00927c18222ba74b45235a454fd3bcb7c4ee4318d53049a8852031be729b88ad",
   "pockets": [
     {
       "clear_ring": [],
@@ -225,7 +225,7 @@
     "run": true
   },
   "spawn_beacon_m": 1405,
-  "spawn_beacon_share": "0.690",
+  "spawn_beacon_share": "0.664",
   "stage_checked": [
     "beacon_ok",
     "spawn"
@@ -266,6 +266,14 @@
         "viable": true
       },
       {
+        "cost": 1196.1,
+        "d_landmark": 236.3,
+        "name": "west_tube_roof",
+        "on_route": false,
+        "rank": 0,
+        "viable": false
+      },
+      {
         "cost": 1182.4,
         "d_landmark": 368.7,
         "name": "east_chamber",
@@ -291,7 +299,7 @@
       },
       {
         "cost": 661.1,
-        "d_landmark": 764.7,
+        "d_landmark": 764.0,
         "name": "trench_granaries",
         "on_route": false,
         "rank": 0,
@@ -308,9 +316,9 @@
     ],
     "count": 187,
     "crossings": {
-      "drop": 32,
+      "drop": 29,
       "ride": 45,
-      "walk": 463
+      "walk": 466
     },
     "hidden": [
       {

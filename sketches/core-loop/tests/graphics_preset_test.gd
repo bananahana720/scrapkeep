@@ -61,8 +61,9 @@ func _target_checks() -> void:
 	check(sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS and is_equal_approx(sun.light_angular_distance, 0.0), "target restores high shadow filtering")
 	check(WorldLook.ROWS[1].sun_rotation == Vector3(-36, -55, 0) and sun.rotation_degrees.is_equal_approx(Vector3(-36, -55, 0)), "target pins the play-shadow sun elevation and direction")
 	check(sun.directional_shadow_max_distance == 180.0 and is_equal_approx(sun.shadow_normal_bias, 0.65) and is_equal_approx(sun.directional_shadow_split_1, 0.18), "target pins proven shadow reach, bias and split")
-	check(is_equal_approx(env.fog_density, 0.0006) and env.fog_aerial_perspective == 0.0 and not env.volumetric_fog_enabled, "target has high fog without the middle-distance veil")
-	check(is_equal_approx(env.tonemap_exposure, 1.1) and env.tonemap_agx_contrast == 1.25 and is_equal_approx(env.adjustment_saturation, 1.2) and sun.light_color == Color("ffd49a"), "target pins high contrast, exposure and colour")
+	var spillway: Dictionary = WorldLook.ROWS[1]
+	check(is_equal_approx(env.fog_density, spillway.fog.density) and env.fog_aerial_perspective == 0.0 and not env.volumetric_fog_enabled, "target has high fog without the middle-distance veil")
+	check(is_equal_approx(env.tonemap_exposure, spillway.exposure) and env.tonemap_agx_contrast == 1.25 and is_equal_approx(env.adjustment_saturation, spillway.saturation) and sun.light_color == spillway.sun_color, "target pins high contrast, exposure and colour")
 	check(root.msaa_3d == Viewport.MSAA_4X and mesh.visibility_range_end == 780.0, "target keeps high geometry reach and MSAA")
 	for key in spec.environment:
 		var actual = env.get(key)

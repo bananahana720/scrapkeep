@@ -451,7 +451,7 @@ static func environment(look: Dictionary, air: bool) -> Dictionary:
 		values["reflected_light_source"] = Environment.REFLECTION_SOURCE_DISABLED
 	elif look.sky == "workshop" or look.sky == "hdri":
 		values["background_mode"] = Environment.BG_SKY
-		values["fog_sky_affect"] = 0.25
+		values["fog_sky_affect"] = 0.72
 		if look.sky == "hdri":
 			values["sky"] = Palette.hdri_sky()
 	return values

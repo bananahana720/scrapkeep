@@ -235,8 +235,10 @@ void fragment() {
 		}
 	} else if (shape == 2) {
 		vec2 q = abs(p);
-		a = step(max(q.x, q.y), 0.96);
-		rim = ink > 0.0 ? step(0.8, max(q.x, q.y)) : 0.0;
+		float chip = max(q.x * 1.15 + q.y * 0.45, q.y * 1.10 + q.x * 0.35);
+		float grit = texture(erosion_mask, uv_p * 1.6 + vec2(v_seed * 0.47, v_seed * 0.83)).g;
+		a = smoothstep(0.86, 0.72, chip - (grit - 0.5) * 0.25);
+		rim = ink > 0.0 ? smoothstep(0.62, 0.80, chip - (grit - 0.5) * 0.25) : 0.0;
 		col *= FRONT_FACING ? 1.0 : 0.72;
 	} else if (shape == 3) {
 		// Scalloped hand-painted Spillway foam rings OR serrated shockwave/relay rings!

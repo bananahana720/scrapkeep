@@ -1689,12 +1689,9 @@ static func _farthest_points(points: PackedVector3Array, count: int) -> PackedVe
 
 static func anchor_draws(row: Dictionary, posts: PackedVector2Array, ground: Callable, node_xf: Transform3D, kit: bool) -> Array:
 	var tall := float(row["size"][1]) + ANCHOR_SINK_M
-	var recipe := String(row.get("recipe", ""))
-	if kit and (recipe == "anchor_saguaro" or recipe == "anchor_hoodoo") and tall < 6.0:
-		tall = 9.5 + ANCHOR_SINK_M
 	var inv := node_xf.affine_inverse()
 	var out := []
-	var y_scale := tall / ANCHOR_AUTHORED_M
+	var stretch := Basis.IDENTITY.scaled(Vector3(1.0, tall / ANCHOR_AUTHORED_M, 1.0))
 	for k in posts.size():
 		var p: Vector2 = posts[k]
 		var bottom := (float(ground.call(p.x, p.y)) if ground.is_valid() else node_xf.origin.y) - ANCHOR_SINK_M
@@ -1702,9 +1699,7 @@ static func anchor_draws(row: Dictionary, posts: PackedVector2Array, ground: Cal
 			out.append(inv * Transform3D(Basis.IDENTITY, Vector3(p.x, bottom + tall * 0.5, p.y)))
 			continue
 		var turn := anchor_turn(row, k)
-		var vary := 0.85 + 0.30 * (float(hash("%s:%d:v" % [row.get("id", ""), k]) % 100) / 99.0)
-		var stretch := Basis.IDENTITY.scaled(Vector3(vary, y_scale * vary, vary))
-		out.append(Transform3D(turn * stretch, inv * Vector3(p.x, bottom + y_scale * vary, p.y)))
+		out.append(Transform3D(turn * stretch, inv * Vector3(p.x, bottom + tall / ANCHOR_AUTHORED_M, p.y)))
 	return out
 
 

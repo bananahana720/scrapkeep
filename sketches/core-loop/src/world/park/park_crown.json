@@ -420,11 +420,11 @@
    "society": "none",
    "at": [
     0,
-    -670.5
+    -680.5
    ],
    "y": null,
    "size": [
-    219,
+    239,
     110,
     260
    ],
@@ -466,7 +466,33 @@
    "ride_fact": "",
    "home": "",
    "recipe": "liner_watch_butte_crest",
-   "stamp": "ramp",
+   "stamp": "talus_ramp",
+   "hole": false,
+   "budget": "landform",
+   "routes": [],
+   "fragment": ""
+  },
+  {
+   "id": "watch_butte_back",
+   "element": "ground",
+   "landform": "butte",
+   "society": "none",
+   "at": [
+    0,
+    -828.0
+   ],
+   "y": null,
+   "size": [
+    100,
+    25,
+    260
+   ],
+   "yaw_deg": 180,
+   "verb": "roll",
+   "ride_fact": "",
+   "home": "",
+   "recipe": "",
+   "stamp": "talus_ramp",
    "hole": false,
    "budget": "landform",
    "routes": [],
@@ -8272,7 +8298,7 @@
    "live_s": 0.0,
    "gap_s": 0.0,
    "fog": {
-    "density": 0.004,
+    "density": 0.0005,
     "color": "#6b5a6e"
    },
    "sky": "storm_build",
@@ -8292,7 +8318,7 @@
    "live_s": 45.0,
    "gap_s": 60.0,
    "fog": {
-    "density": 0.008,
+    "density": 0.0022,
     "color": "#4a4f63"
    },
    "sky": "storm_build",

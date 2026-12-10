@@ -96,6 +96,13 @@ static func offset(f: Dictionary, x: float, z: float) -> float:
 			return h * clampf(minf(side_m, end_m) / maxf(0.3 * h, 0.001), 0.0, 1.0)
 		"ramp":
 			return h * (0.5 - u)
+		"talus_ramp":
+			var cur := h * (0.5 - u)
+			var side_k := clampf(side_m / maxf(0.45 * absf(cur), 0.001), 0.0, 1.0)
+			var back_k := clampf((0.5 + u) * length / 2.0, 0.0, 1.0)
+			return cur * side_k * back_k
+		"talus_mesa":
+			return h * clampf(side_m / maxf(0.25 * absf(h), 0.001), 0.0, 1.0)
 		"ridge":
 			var t := 2.0 * v
 			return h * (1.0 - t * t) * clampf(end_m / (0.5 * width), 0.0, 1.0)

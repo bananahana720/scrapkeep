@@ -7,6 +7,7 @@ const Placement := preload("res://src/world/park/park_placement.gd")
 const Modifier := preload("res://src/world/events/stage_modifier.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
 const Secrets := preload("res://src/core/secrets.gd")
+const Recipes := preload("res://src/world/park/park_recipes.gd")
 const CREDITS := 150
 const CHANCE := 0.25
 const VERTICAL_CACHE_CAP := 4
@@ -196,10 +197,19 @@ static func prepare_vertical_caches(graph, map, from_line := PackedFloat32Array(
 			line_y_n += 1
 	var ref_y: float = line_y_sum / float(maxi(1, line_y_n))
 	var secrets := secret_spots(map.park.map)
+	var zones := Recipes.clear_zones(map.park)
+	var anchor_posts: Array[Vector2] = []
+	for row: Dictionary in Recipes.placed_rows(map.park):
+		if Recipes.is_anchor_field(row):
+			for post: Vector2 in Recipes.anchor_posts(row, zones):
+				anchor_posts.append(post)
 	var out := []
 	for n in range(graph.node_count()):
 		var f: int = graph.flags(n)
 		if f & Graph.OPEN == 0 or f & (Graph.WARDEN | Graph.GUARDED) != 0:
+			continue
+		var d_spawn: float = graph.d_spawn_node(n)
+		if not is_finite(d_spawn) or d_spawn < Placement.DOOR_SPAWN_M:
 			continue
 		var d_line: float = fl[n] if n < fl.size() else INF
 		if not is_finite(d_line) or d_line > VERTICAL_CACHE_MAX_FROM_LINE_M:
@@ -220,6 +230,23 @@ static func prepare_vertical_caches(graph, map, from_line := PackedFloat32Array(
 		if tag == "line_perch" and f & Graph.LINE != 0 and d_line > 0.5:
 			continue
 		var at2 := Vector2(p.x, p.z)
+		var box := Rect2(at2 - Vector2.ONE * 8.0, Vector2.ONE * 16.0)
+		if not map.play_rect.encloses(box):
+			continue
+		if anchor_posts.any(func(ap: Vector2) -> bool: return ap.distance_to(at2) < 14.0):
+			continue
+		if tag == "line_perch":
+			var low := INF
+			var high := -INF
+			var level_ok := true
+			for k in graph.box_nodes(box.position, box.end):
+				if graph.flags(k) & Graph.OPEN == 0 or graph.flags(k) & (Graph.UNDER | Graph.GUARDED | Graph.WARDEN) != 0:
+					level_ok = false
+					break
+				low = minf(low, graph.py[k])
+				high = maxf(high, graph.py[k])
+			if not level_ok or (high - low) > 5.0:
+				continue
 		if keep_out.any(func(k): return at2.distance_to(k.at) <= float(k.radius)):
 			continue
 		if doors.any(func(d): return (d.at if d is Dictionary else d).distance_to(at2) < Placement.DOOR_DOOR_M):

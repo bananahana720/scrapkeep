@@ -135,7 +135,7 @@ void fragment() {
 	float r = length(p);
 	float rad_lobe = texture(radial_mask, uv_p).r;
 	float tile_noise = texture(erosion_mask, uv_p * 0.85 + vec2(v_seed * 0.73, v_seed * 0.37)).r;
-	float field = rad_lobe * (0.58 + 0.42 * tile_noise);
+	float field = rad_lobe * (0.58 + 0.42 * tile_noise) * (1.0 - smoothstep(0.68, 0.98, r));
 	float aa = max(fwidth(field), 0.015);
 	float thresh = erosion_cutoff > 0.001
 		? mix(erosion_cutoff, 0.90, pow(clamp(v_life, 0.0, 1.0), 1.35))
