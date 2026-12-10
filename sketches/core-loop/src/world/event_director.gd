@@ -206,7 +206,7 @@ func advance(delta: float, ball: Vector3, velocity: Vector3, context: Dictionary
 		_advance_park(delta, ball, velocity, context, facts)
 		return facts
 	_advance_flood(delta, facts)
-	_advance_squall(delta, facts)
+	_advance_squall(delta, facts, ball, context.get("field", null))
 	for offer in offers:
 		_advance_offer(offer, delta, ball, velocity, facts)
 	for t in terrain:
@@ -230,7 +230,7 @@ func _advance_flood(delta: float, facts: Array) -> void:
 			facts.append({"kind": "ended", "id": "flood", "outcome": "passed"})
 
 
-func _advance_squall(delta: float, facts: Array) -> void:
+func _advance_squall(delta: float, facts: Array, ball: Vector3 = Vector3.ZERO, field = null) -> void:
 	if squall == null:
 		return
 	match _squall_phase:
@@ -244,10 +244,12 @@ func _advance_squall(delta: float, facts: Array) -> void:
 			_squall_timer -= delta
 			if _squall_timer <= 0.0:
 				_squall_phase = SQUALL_LIVE
+				if field != null:
+					squall.bind_field(field)
 				squall.begin(SQUALL_SECONDS)
 				facts.append({"kind": "started", "id": squall.id})
 		SQUALL_LIVE:
-			if squall.step(delta):
+			if squall.step_field(delta, ball, field):
 				_squall_phase = SQUALL_CALM
 				_squall_timer = rng.randf_range(_squall_gap.x, _squall_gap.y)
 				facts.append({"kind": "ended", "id": squall.id, "outcome": "passed"})

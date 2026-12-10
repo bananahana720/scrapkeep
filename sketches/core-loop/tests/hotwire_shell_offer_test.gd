@@ -123,4 +123,7 @@ func _loot_parity() -> void:
 	# 2026-11-25 W47-W50 re-pin: brass_drum and heavy_breech join Items.TABLE (ids and rows go from 107 to 109),
 	# and W50-ISAAC-PARTS adds 8 expansion parts via all_rows() / AlphaDefs.EXPANSION_PARTS to offer_pool() and
 	# seeded rolls; riveted_shell remains absent from ids, rows, pools and all 50 rolls. Was 43ea16b3 (W45-B2 U7).
-	_check("loot parity", digest == "84cf8b2eafda174f1d7c2c39c31f32b8b4674dcfec6d427b4d79475d653d5b01", "digest matches the W47-W50 pin (2026-11-25: brass_drum + heavy_breech -> 109 ids/rows and 8 W50 expansion parts in pools/rolls; W45-B2 U7 pin was 43ea16b3; U6 pin was b15787f4; W45-B1 pin was afa1d8cc; W20 pin was a7edaf46, W19 pin was afb3d540, SQ19b pin was 4f7ed07d, PC-POOL pin was 7bb9a5f9, SR9 pin was f45eadc3, GP5 pin was a443c521, RR1 pin was e65c5020)")
+	# 2026-12-10 Phase 2 re-pin: ItemGen.ELEMENTS adds "heat" and ItemGen.roll_id draws from
+	# TEMPLATES.keys(), moving the non-leaning sable generated-roll slice while Parts.ids()/rows() stay at 109
+	# and riveted_shell remains absent from ids, rows, pools, and all 50 rolls. Was 84cf8b2e (W47-W50).
+	_check("loot parity", digest == "e2f90a54c4628ec9cd2d6502be27a55d671446e06d212f042bd4cf478d97b838", "digest matches the Phase 2 ItemGen re-pin (2026-12-10: ItemGen adds heat element + TEMPLATES trigger pool, 109 ids/rows; W47-W50 pin was 84cf8b2e; W45-B2 U7 pin was 43ea16b3; U6 pin was b15787f4; W45-B1 pin was afa1d8cc; W20 pin was a7edaf46, W19 pin was afb3d540, SQ19b pin was 4f7ed07d, PC-POOL pin was 7bb9a5f9, SR9 pin was f45eadc3, GP5 pin was a443c521, RR1 pin was e65c5020)")

@@ -149,12 +149,10 @@ var _tesla_clock := 0.0
 var _pinwheel_clock := 0.0
 var _pinwheel_cut := {}
 const PICKUP_PROC_BATCH := 1
-const PICKUP_PROC_QUEUE_CAP := 16
 const WRECK_TARGETS := 4
 const GLACIER_TARGETS := 4
 const ROD_STRIKE_BATCH := 1
 const SYN_STRIKE_BATCH := 1
-const SYN_STRIKE_QUEUE_CAP := 16
 const ARC_TARGETS := 6
 var _pending_pickup_procs: Array[Vector3] = []
 var _pending_rod_shots := 0
@@ -162,6 +160,7 @@ var _pending_cogs := 0
 var _cog_defer_streak := 0
 var _pending_synergy_strikes: Array = []
 var _tick_strikes_sent := 0
+var _lenticular_state := {}
 var _live: Array = []
 var _discovered := {}
 var _armed := {}
@@ -233,6 +232,8 @@ func setup(ctx_ref) -> void:
 	ctx.events.scrap_lost.connect(_on_scrap_lost)
 	ctx.events.line_state_changed.connect(_on_line_state)
 	ctx.run.armor_hit.connect(_on_armor_hit)
+	if ctx.run.has_signal("curses_changed"):
+		ctx.run.curses_changed.connect(func(_total: int, _key: String): sync_curses())
 	ctx.run.death_save_hook = effects.death_save_hull
 	_sync_scrap_flags()
 	ctx.events.heft_class_changed.connect(func(_c: int, _h: float): _redraw())
@@ -361,13 +362,13 @@ func offer_mark(part_id: String) -> String:
 	var held: Array = ctx.run.parts
 	var completes := Parts.completed_by(part_id, held)
 	if completes != "":
-		return "* completes %s *" % Synergies.ROWS[completes]["name"]
+		return "* completes %s *" % String(Synergies.row_any(completes).get("name", completes))
 	var level := Parts.level_of(part_id, held)
 	if level > 0 and level < LEVEL_NAMES.size():
 		return "* level %s *" % LEVEL_NAMES[level]
 	var starts := Parts.started_by(part_id, held) if has_perk("lens") else ""
 	if starts != "":
-		return "* starts %s *" % Synergies.ROWS[starts]["name"]
+		return "* starts %s *" % String(Synergies.row_any(starts).get("name", starts))
 	return ""
 
 
@@ -382,7 +383,7 @@ func item_hit(enemy: Node3D, damage: float, element := "", source_part := "") ->
 	if source_part != "":
 		_active_proc_part = source_part
 	var at := enemy.global_position
-	_strike(enemy, SYNERGY_KIND, damage * sheet.mod("weapon_damage"))
+	_strike(enemy, SYNERGY_KIND, damage * sheet.mod("weapon_damage") * damage_mult())
 	if element != "":
 		field.apply(element, at, "item")
 	_active_proc_part = prev_part
@@ -458,6 +459,66 @@ func _post(kind: int, source: String, proc: float, at: Vector3, enemy: Node3D = 
 	if flow != null and not flow.in_play():
 		return
 	bus.post(Triggers.Commitment.new(kind, source, proc, at, enemy, amount, 0, origin_part, extra_context))
+	if not bus.in_pass and source != "lenticular" and source != "lenticular_bond":
+		_post_lenticular_commitments(kind, at, enemy)
+
+
+func _lenticular_held() -> Array:
+	var held: Array = []
+	var run = ctx.get("run") if ctx != null else null
+	if run == null:
+		return held
+	held.append_array(run.parts)
+	held.append_array(run.panels)
+	for slot in run.relics:
+		var rid := String(run.relics[slot])
+		if rid != "" and not rid in held:
+			held.append(rid)
+	return held
+
+
+func dispatch_lenticular_bus(kind: int, at := Vector3.ZERO) -> int:
+	var run = ctx.get("run") if ctx != null else null
+	if bus == null or bus.in_pass or run == null:
+		return 0
+	return Parts.apply_lenticular_bus(bus, _lenticular_held(), field, run, kind, at, loot_rng, _lenticular_state)
+
+
+func _post_lenticular_commitments(kind: int, at: Vector3, enemy: Node3D = null) -> void:
+	var run = ctx.get("run") if ctx != null else null
+	if bus == null or run == null:
+		return
+	var held := _lenticular_held()
+	if held.is_empty():
+		return
+	var trigger_name := Triggers.name_of(kind)
+	for m in Parts.active_lenticular_mutations(held):
+		if String(m.get("trigger", "")) != trigger_name:
+			continue
+		var c_ctx := {"lenticular_spec": m, "out": _lenticular_state}
+		bus.post(Triggers.Commitment.new(kind, "lenticular", 1.0, at, enemy, float(m.get("damage", 0.0)), 0, String(m.get("part_id", "")), c_ctx))
+	for bond in Parts.active_pair_bonds(held):
+		if String(bond.get("trigger", "")) != trigger_name:
+			continue
+		var bid := String(bond.get("id", ""))
+		var b_ctx := {"pair_bond_spec": bond, "out": _lenticular_state}
+		bus.post(Triggers.Commitment.new(kind, "lenticular_bond", 1.0, at, enemy, 0.0, 0, bid, b_ctx))
+
+
+func _on_lenticular_resolved(c: Triggers.Commitment, _out: Dictionary) -> void:
+	if c == null or not c.context.has("lenticular_spec"):
+		return
+	var spec: Dictionary = c.context["lenticular_spec"]
+	var dmg := float(spec.get("damage", 0.0))
+	if dmg > 0.0 and c.enemy != null and is_instance_valid(c.enemy):
+		item_hit(c.enemy, dmg * c.base_proc, String(spec.get("element", "")), String(spec.get("part_id", c.part_id)))
+	var buffs = ctx.get("buffs") if ctx != null else null
+	if buffs != null and buffs.has_method("post_short_flash") and String(spec.get("hook", "")) == "trigger_bus":
+		var pid := String(spec.get("part_id", c.part_id))
+		var elem := String(spec.get("element", ""))
+		var icon := "el_" + elem if elem != "" else "cat_offense"
+		var life := clampf(float(spec.get("duration_s", 1.2)), 0.4, 2.5)
+		buffs.post_short_flash("lenticular_" + pid, icon, Palette.AMBER, life, "", String(spec.get("name", "")), true)
 
 
 func _connect_triggers() -> void:
@@ -528,6 +589,12 @@ static func _argc(events: Object, signal_name: String) -> int:
 
 
 func resolve_commitment(c: Triggers.Commitment, draw: float) -> void:
+	if c.source == "lenticular" or c.source == "lenticular_bond" \
+			or c.context.has("lenticular_spec") or c.context.has("pair_bond_spec"):
+		var run = ctx.get("run") if ctx != null else null
+		var lent_out := Parts.resolve_lenticular_commitment(c, field, run)
+		_on_lenticular_resolved(c, lent_out)
+		return
 	var entries: Array = effects.by_kind.get(c.kind, [])
 	if entries.is_empty():
 		effects.resolve(c, draw)
@@ -585,6 +652,7 @@ func recompute() -> void:
 	sheet.max_hp_bonus += _mass_hp
 	sheet.apply(ctx.tuning, ctx.run)
 	_apply_shell()
+	sync_curses()
 	effects.apply_abilities(ctx.player)
 	scrap.magnet_scale = sheet.magnet * Companion.vacuum_scale(ctx.run.companion)
 	field.shatter_scale = sheet.dial("shatter_damage")
@@ -898,8 +966,9 @@ func set_element(trick_id: String) -> String:
 func _on_part_gained(part_id: String, source: String) -> void:
 	recompute()
 	for trick_id in _sets_fresh.duplicate():
-		var row: Dictionary = Synergies.ROWS[trick_id]
-		set_completed.emit(trick_id, row["name"], row["text"], row["color"])
+		var row: Dictionary = Synergies.row_any(trick_id)
+		if not row.is_empty():
+			set_completed.emit(trick_id, row["name"], row["text"], row["color"])
 	_grant_evolutions()
 	var d: Resource = Parts.def(part_id)
 	if d != null and d.effect.get("do", "") == "ballast":
@@ -1376,7 +1445,7 @@ func _on_shot_fired(_weapon_id: String, _from: Vector3, to: Vector3) -> void:
 	if not sheet.elements_for("shot").is_empty():
 		_shots.append(to)
 	if has_transformer("linked_spiral"):
-		_note_found("trick:linked_spiral", Synergies.ROWS["linked_spiral"]["found"])
+		_note_found("trick:linked_spiral", String(Synergies.row_any("linked_spiral").get("found", "")))
 
 
 func _heading() -> Vector3:
@@ -1491,8 +1560,7 @@ func _physics_process(delta: float) -> void:
 				var has_pickup_listeners := not (effects.by_kind.get(Triggers.Kind.ON_PICKUP, []) as Array).is_empty()
 				ctx.run.add_scrap(taken.size(), taken[0])
 				if has_pickup_listeners:
-					if _pending_pickup_procs.size() < PICKUP_PROC_QUEUE_CAP:
-						_pending_pickup_procs.append_array(taken.slice(0, PICKUP_PROC_QUEUE_CAP - _pending_pickup_procs.size()))
+					_pending_pickup_procs.append_array(taken)
 				else:
 					_post(Triggers.Kind.ON_PICKUP, "scrap", Triggers.DISCRETE_PROC, taken[0])
 				if has_rod and _rod_budget >= 1.0:
@@ -1598,7 +1666,7 @@ func _resolve_slam(at: Vector3, strength: float) -> void:
 func _arc_burst(at: Vector3, strength: float) -> void:
 	var reach := ARC_RADIUS * (0.6 + 0.4 * strength)
 	field.flash_ring(at + Vector3.DOWN * 0.8, reach, Palette.ARC)
-	var damage: float = ARC_DAMAGE * strength * sheet.mod("weapon_damage")
+	var damage: float = ARC_DAMAGE * strength * sheet.mod("weapon_damage") * damage_mult()
 	for enemy in _enemies_near(at, reach, ARC_TARGETS):
 		_strike(enemy, "arc", damage)
 	field.apply("arc", at, "slam")
@@ -1618,7 +1686,9 @@ func _grant_evolutions() -> void:
 
 
 func synergy_read() -> Array:
-	return sheet.synergies.map(func(key): return {"id": key, "name": Synergies.ROWS[key]["name"], "maker": Synergies.ROWS[key]["maker"]})
+	return sheet.synergies.map(func(key):
+		var row := Synergies.row_any(String(key))
+		return {"id": key, "name": row.get("name", key), "maker": row.get("maker", "")})
 
 
 func _step_synergies(ball: Vector3, delta: float) -> void:
@@ -1663,7 +1733,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 		if _tesla_clock <= 0.0:
 			_tesla_clock = TESLA_EVERY
 			for enemy in _enemies_near(ball, TESLA_REACH, TESLA_TARGETS):
-				if _queue_synergy_hit(enemy, TESLA_DAMAGE * sheet.mod("weapon_damage"), "tesla_pylon", "arc"):
+				if _queue_synergy_hit(enemy, TESLA_DAMAGE * sheet.mod("weapon_damage") * damage_mult(), "tesla_pylon", "arc"):
 					field.zap_line(ball, enemy.global_position)
 	else:
 		_tesla_clock = 0.0
@@ -1676,11 +1746,10 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 		if _pinwheel_clock <= 0.0:
 			_pinwheel_clock = PINWHEEL_EVERY
 			field.flash_ring(ball, PINWHEEL_RADIUS, Palette.AMBER)
-		if _pending_synergy_strikes.size() < SYN_STRIKE_QUEUE_CAP:
-			for enemy in _enemies_near(ball, PINWHEEL_RADIUS, PINWHEEL_TARGETS):
-				if not _pinwheel_cut.has(enemy.get_instance_id()):
-					_pinwheel_cut[enemy.get_instance_id()] = PINWHEEL_EVERY
-					_queue_synergy_hit(enemy, PINWHEEL_FORCE, "pinwheel")
+		for enemy in _enemies_near(ball, PINWHEEL_RADIUS, PINWHEEL_TARGETS):
+			if not _pinwheel_cut.has(enemy.get_instance_id()):
+				_pinwheel_cut[enemy.get_instance_id()] = PINWHEEL_EVERY
+				_queue_synergy_hit(enemy, PINWHEEL_FORCE, "pinwheel")
 	else:
 		_pinwheel_clock = 0.0
 	_drain_synergy_hits()
@@ -1700,7 +1769,7 @@ func _lightning_rod_hit(ball: Vector3, target: Node3D) -> void:
 		return
 	_rod_budget -= 1.0
 	field.zap_line(ball, target.global_position)
-	_strike(target, "arc", ROD_DAMAGE * sheet.mod("weapon_damage"))
+	_strike(target, "arc", ROD_DAMAGE * sheet.mod("weapon_damage") * damage_mult())
 	_fire("lightning_rod", target, target.global_position)
 
 
@@ -1745,8 +1814,6 @@ func _strike(enemy: Node3D, kind: String, force: float) -> void:
 
 
 func _queue_synergy_hit(enemy: Node3D, force: float, synergy_id: String, kind := "") -> bool:
-	if _pending_synergy_strikes.size() >= SYN_STRIKE_QUEUE_CAP:
-		return false
 	if kind == "":
 		_pending_synergy_strikes.append([enemy, force, synergy_id])
 	else:
@@ -1779,6 +1846,22 @@ func _synergy_hit(enemy: Node3D, force: float, synergy_id: String) -> void:
 
 
 var _relic_fx := {}
+
+
+func damage_mult() -> float:
+	var run = ctx.get("run") if ctx != null else null
+	return 1.0 + (float(run.curse_damage_bonus()) if run != null and run.has_method("curse_damage_bonus") else 0.0)
+
+
+func sync_curses() -> void:
+	var run = ctx.get("run") if ctx != null else null
+	if run == null:
+		return
+	if clock != null:
+		clock.cursed = run.cursed()
+	var tuning = ctx.get("tuning") if ctx != null else null
+	if sheet != null and tuning != null:
+		tuning.set_mod("weapon_damage", sheet.mod("weapon_damage") * damage_mult())
 
 
 func _on_relic_gained(_part_id: String, _source: String) -> void:

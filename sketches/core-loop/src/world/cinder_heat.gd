@@ -20,10 +20,17 @@ var _field = null
 var _active_pos := Vector3.ZERO
 var _on_cinder := false
 var _registered := false
+var _owner_key := ""
 
 
 static func reset_for_tests() -> void:
 	pass
+
+
+func _field_owner_key(field) -> String:
+	if _owner_key == "":
+		_owner_key = String(field.next_owner_key("cinder_heat")) if field != null and field.has_method("next_owner_key") else "cinder_heat"
+	return _owner_key
 
 
 func bind_field(field) -> void:
@@ -32,13 +39,14 @@ func bind_field(field) -> void:
 	unbind_field()
 	_field = field
 	if _field != null and _field.has_method("register_dynamic_material"):
-		_field.register_dynamic_material("slag", "cinder_heat_%d" % get_instance_id(), Callable(self, "material_at"))
+		_owner_key = String(_field.next_owner_key("cinder_heat")) if _field.has_method("next_owner_key") else "cinder_heat"
+		_field.register_dynamic_material("slag", _owner_key, Callable(self, "material_at"))
 		_registered = true
 
 
 func unbind_field() -> void:
 	if _field != null and _registered and _field.has_method("unregister_material"):
-		_field.unregister_material("slag", "cinder_heat_%d" % get_instance_id())
+		_field.unregister_material("slag", _field_owner_key(_field))
 	_registered = false
 	_field = null
 

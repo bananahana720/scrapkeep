@@ -930,6 +930,33 @@ func curse_ids() -> Array[String]:
 	return out
 
 
+func active_curses() -> Array[String]:
+	var ids := curse_ids()
+	for offer in trade_memory.get("seen", []):
+		if offer.get("curse", false) and bool(trade_memory.get("decisions", {}).get(str(offer.stage), false)):
+			var stage_key := "trade_stage_%d" % int(offer.stage)
+			if not stage_key in ids:
+				ids.append(stage_key)
+	ids.sort()
+	return ids
+
+
+func sync_curses() -> void:
+	var dirty := false
+	for offer in trade_memory.get("seen", []):
+		if offer.get("curse", false) and bool(trade_memory.get("decisions", {}).get(str(offer.stage), false)):
+			var stage_key := "trade_stage_%d" % int(offer.stage)
+			if not curses.has(stage_key):
+				curses[stage_key] = {
+					"stacks": maxi(1, int(offer.get("tier", 1))),
+					"source": "trade_pocket",
+					"tier": maxi(1, int(offer.get("tier", 1))),
+				}
+				dirty = true
+	if dirty:
+		curses_changed.emit(curse_stacks(), "")
+
+
 func curses_snapshot() -> Dictionary:
 	return curses.duplicate(true)
 

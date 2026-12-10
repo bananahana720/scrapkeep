@@ -12,6 +12,7 @@ var elapsed := 0.0
 var live := false
 var _field = null
 var _registered := false
+var _owner_key := ""
 
 
 static func reset_for_tests() -> void:
@@ -22,19 +23,26 @@ func _init(direction: Vector2) -> void:
 	wind = direction.normalized()
 
 
+func _field_owner_key(field) -> String:
+	if _owner_key == "":
+		_owner_key = String(field.next_owner_key("dust_squall")) if field != null and field.has_method("next_owner_key") else "dust_squall"
+	return _owner_key
+
+
 func bind_field(field) -> void:
 	if _field == field and _registered:
 		return
 	unbind_field()
 	_field = field
 	if _field != null and _field.has_method("register_dynamic_material"):
-		_field.register_dynamic_material("wind", "dust_squall_%d" % get_instance_id(), Callable(self, "material_at"))
+		_owner_key = String(_field.next_owner_key("dust_squall")) if _field.has_method("next_owner_key") else "dust_squall"
+		_field.register_dynamic_material("wind", _owner_key, Callable(self, "material_at"))
 		_registered = true
 
 
 func unbind_field() -> void:
 	if _field != null and _registered and _field.has_method("unregister_material"):
-		_field.unregister_material("wind", "dust_squall_%d" % get_instance_id())
+		_field.unregister_material("wind", _field_owner_key(_field))
 	_registered = false
 	_field = null
 

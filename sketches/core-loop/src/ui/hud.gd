@@ -474,8 +474,8 @@ func setup(game_ref) -> void:
 	_toast_plate = PanelContainer.new()
 	_toast_plate.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var toast_style := UiTokens.plate(UiTokens.LINE)
-	toast_style.content_margin_left = UiTokens.GAP_M
-	toast_style.content_margin_right = UiTokens.GAP_M
+	toast_style.content_margin_left = UiTokens.GAP_L
+	toast_style.content_margin_right = UiTokens.GAP_L
 	toast_style.content_margin_top = UiTokens.GAP_S
 	toast_style.content_margin_bottom = UiTokens.GAP_S
 	_toast_plate.add_theme_stylebox_override("panel", toast_style)
@@ -576,7 +576,12 @@ func setup(game_ref) -> void:
 	game.events.event_started.connect(_end_event_line)
 	game.events.event_announced.connect(_on_event_announced)
 	game.events.stage_content_cleared.connect(func(_reason: String): _waiting_incoming.clear())
-	game.events.part_gained.connect(func(part_id: String, _source: String): part_name.show_part(part_id))
+	game.events.part_gained.connect(func(part_id: String, source: String):
+		part_name.show_part(part_id)
+		if game.flow != null and game.flow.in_play() and source != "starting_loadout":
+			var story := PickupLines.story_line(part_id)
+			if story != "" and pickup_lines != null and pickup_lines.lines.is_empty():
+				pickup_lines.show_line(story, UiTokens.TEXT, 0, 2.2))
 	game.events.warden_engaged.connect(func(_stage: int): _begin_engagement(true))
 	game.events.boss_arena_entered.connect(_seat_boss_plate)
 	game.events.beacon_unsealed.connect(func(_stage: int): _begin_engagement(false))
@@ -1388,7 +1393,26 @@ func buff_rows() -> Array:
 	var buffs = ctx.get("buffs") if ctx != null else null
 	if buffs == null or not buffs.has_method("active_rows"):
 		return []
-	return buffs.active_rows(NixieRail.MAX_TUBES)
+	var rows: Array = buffs.active_rows(NixieRail.MAX_TUBES).duplicate()
+	if buffs.has_method("short_flashes"):
+		var seen := {}
+		for r in rows:
+			if r is Dictionary:
+				seen[String(r.get("id", ""))] = true
+		for f in buffs.short_flashes():
+			if rows.size() >= NixieRail.MAX_TUBES:
+				break
+			if not (f is Dictionary):
+				continue
+			var fid := String(f.get("id", ""))
+			if fid != "" and not seen.has(fid):
+				seen[fid] = true
+				var entry := (f as Dictionary).duplicate()
+				entry["short_flash"] = true
+				if not entry.has("rail_min_s"):
+					entry["rail_min_s"] = 0.25
+				rows.append(entry)
+	return rows
 
 
 func wallet_cogs() -> int:

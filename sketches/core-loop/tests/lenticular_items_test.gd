@@ -17,6 +17,7 @@ const BuildReadout := preload("res://src/ui/build_readout.gd")
 const BuildRead := preload("res://src/ui/build_read.gd")
 const RewardView := preload("res://src/ui/reward_view.gd")
 const PickupLines := preload("res://src/ui/pickup_lines.gd")
+const NixieRail := preload("res://src/ui/nixie_rail.gd")
 const T := preload("res://tests/support/t.gd")
 
 
@@ -117,6 +118,7 @@ func _initialize() -> void:
 	var words := readout.visible_text()
 	t.check("BuildReadout visible_text contains Curse stacks and Maker set",
 		words.contains("Curse stacks") and words.contains("Paired"), words)
+	t.check("BuildReadout renders Part stories cleanly", words.contains(Parts.story_of("hot_rivets")), words)
 	var labels := readout.find_children("*", "Label", true, false)
 	var px_ok := not labels.is_empty()
 	for lbl in labels:
@@ -178,6 +180,25 @@ func _initialize() -> void:
 	var rail := ledger.active_rows()
 	t.eq("post_short_flash pins <3s buff visibly to rail", rail.size(), 1)
 	t.check("rail row pairs tone color with shape carrier", String(rail[0].get("shape", "")) == "spark", str(rail[0]))
+
+	# NixieRail renders pinned/short_flash rows < 3.0 s visibly with color + shape pairing,
+	# while unpinned < 3.0 s rows without short_flash remain rejected by NixieRail.wants_tube().
+	var nr := NixieRail.new()
+	root.add_child(nr)
+	nr.set_rows(rail)
+	t.check("NixieRail accepts pinned <3s short_flash row", NixieRail.wants_tube(rail[0]) and nr.showing(),
+		"wants=%s showing=%s" % [str(NixieRail.wants_tube(rail[0])), str(nr.showing())])
+	t.check("NixieRail pairs filament shape and digit on <3s short_flash",
+		nr.shown_filaments() == ["chain"] and nr.shown_digits() == [2],
+		"fil=%s dig=%s" % [str(nr.shown_filaments()), str(nr.shown_digits())])
+	t.check("NixieRail rejects unpinned <3s row without short_flash",
+		not NixieRail.wants_tube({"id": "unpinned_short", "icon": "cat_defense", "duration_s": 1.2, "left_s": 1.2}), "")
+	nr.free()
+
+	# {Panels,Attachments,Relics}.MICRO_MUTATIONS resolve cleanly through Parts.active_lenticular_mutations.
+	var mixed_muts := Parts.active_lenticular_mutations(["vent_louvre", "bored_chamber", Relics.part_of("quick_fuse")])
+	t.check("Parts.active_lenticular_mutations includes Panels/Attachments/Relics micro-mutations",
+		mixed_muts.size() >= 3, "count=%d" % mixed_muts.size())
 
 	var rem_by_hz: Array = []
 	for hz in [60, 90, 120]:

@@ -1,6 +1,9 @@
 extends SceneTree
 
 const RunState := preload("res://src/core/run_state.gd")
+const Build := preload("res://src/build/build.gd")
+const BuildSheet := preload("res://src/build/build_sheet.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const TradePockets := preload("res://src/world/trade_pockets.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -79,6 +82,24 @@ func _initialize() -> void:
 		"stacks=%d" % trade_run.curse_stacks())
 	trade_run.add_curse("trade_stage_2", 2, "trade_pocket", 2)
 	t.eq("explicit trade_stage_N key deduplicates trade_memory offer", trade_run.curse_stacks(), 2)
+	t.check("active_curses includes trade_stage_2", "trade_stage_2" in trade_run.active_curses(), str(trade_run.active_curses()))
+	trade_run.sync_curses()
+	t.eq("sync_curses keeps stack count deduplicated", trade_run.curse_stacks(), 2)
+
+	# Build.damage_mult & sync_curses wire RunState curse_damage_bonus into Tuning weapon_damage.
+	var cursed_run := _make_run(303)
+	var b := Build.new()
+	var tuning := Tuning.new()
+	b.ctx = {"run": cursed_run, "tuning": tuning}
+	b.sheet = BuildSheet.from_parts([])
+	b.sync_curses()
+	t.near("uncursed Build.damage_mult == 1.0", b.damage_mult(), 1.0, 0.0001)
+	cursed_run.add_curse("ember_mark", 3, "blood_shrine", 2)
+	b.sync_curses()
+	var want_mult := 1.0 + cursed_run.curse_damage_bonus()
+	t.near("cursed Build.damage_mult matches RunState.curse_damage_bonus", b.damage_mult(), want_mult, 0.0001)
+	t.near("Build.sync_curses scales Tuning weapon_damage", tuning.mod("weapon_damage"), want_mult, 0.0001)
+	b.free()
 
 	# 5. Snapshot / restore preserves pre-stage curses and discards transient ones.
 	run.snapshot(Vector3(1.0, 2.0, 3.0), Vector3.ZERO, 0.5)

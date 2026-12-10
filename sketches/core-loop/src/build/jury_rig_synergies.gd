@@ -27,8 +27,14 @@ const AIRFLOW_COOL_CRUISE := 9.0
 const AIRFLOW_COOL_STALL := 2.0
 const COOK_DPS_STALLED := 14.0
 
+const MAX_CHAIN_DEPTH := 3
 const MAX_EVENTS_PER_PASS := 16
+const PROC_DECAY_BASE := 0.5
 const PART_SOURCE_PREFIX := "part:"
+
+
+static func proc_decay(depth: int) -> float:
+	return pow(PROC_DECAY_BASE, float(maxi(depth, 0)))
 
 const PARTS_DIR := "res://src/build/resources/parts"
 const PART_RESOURCE_PATHS: Array[String] = [
@@ -63,6 +69,7 @@ var _synergies_log: Array[Dictionary] = []
 var _dispatch_log: Array[Dictionary] = []
 var _last_band: StringName = BAND_COOL
 var _in_dispatch := false
+var _active_depth := 0
 var _active_dispatch_queue: Array[Dictionary] = []
 var _pending_band_changes: Array[Dictionary] = []
 
@@ -329,10 +336,26 @@ func attempt_redline_vent(origin: Vector3, ball_speed_mps: float, verb: StringNa
 
 func dispatch(trigger: StringName, context: Dictionary = {}) -> Dictionary:
 	if _in_dispatch:
+		var next_depth: int = int(context.get("chain_depth", _active_depth + 1))
+		if next_depth > MAX_CHAIN_DEPTH:
+			return {
+				"trigger": trigger,
+				"deferred": true,
+				"fired": [],
+				"reactions": [],
+				"synergies": [],
+				"chain_hits": [],
+				"heat": heat,
+				"heat_band": heat_band(),
+				"overclock_scale": overclock_scale(),
+				"capped": true,
+				"depth_capped": true,
+			}
 		_active_dispatch_queue.append({
 			"trigger": trigger,
 			"context": context.duplicate(true),
 			"parent_part_id": &"",
+			"depth": next_depth,
 		})
 		return {
 			"trigger": trigger,
@@ -345,13 +368,16 @@ func dispatch(trigger: StringName, context: Dictionary = {}) -> Dictionary:
 			"heat_band": heat_band(),
 			"overclock_scale": overclock_scale(),
 			"capped": false,
+			"depth_capped": false,
 		}
 
 	_in_dispatch = true
+	_active_depth = 0
 	_active_dispatch_queue = [{
 		"trigger": trigger,
 		"context": context.duplicate(true),
 		"parent_part_id": &"",
+		"depth": 0,
 	}]
 	var resolved_keys := {}
 	var fired_parts: Array[Dictionary] = []
@@ -361,21 +387,31 @@ func dispatch(trigger: StringName, context: Dictionary = {}) -> Dictionary:
 	var seen_synergy_keys := {}
 	var events_processed := 0
 	var capped := false
+	var depth_capped := false
+	var max_depth_seen := 0
 
 	var flushed_fired_idx := 0
 	var flushed_syn_idx := 0
 
 	while true:
 		while not _active_dispatch_queue.is_empty():
+			var entry: Dictionary = _active_dispatch_queue.pop_front()
+			var cur_depth: int = int(entry.get("depth", 0))
+			if cur_depth > MAX_CHAIN_DEPTH:
+				depth_capped = true
+				capped = true
+				continue
 			if events_processed >= MAX_EVENTS_PER_PASS:
 				capped = true
 				_active_dispatch_queue.clear()
 				break
-			var entry: Dictionary = _active_dispatch_queue.pop_front()
 			var cur_trig: StringName = entry["trigger"]
 			var cur_ctx: Dictionary = entry["context"]
 			var parent_part_id: StringName = entry["parent_part_id"]
 			events_processed += 1
+			_active_depth = cur_depth
+			max_depth_seen = maxi(max_depth_seen, cur_depth)
+			var decay := proc_decay(cur_depth)
 
 			for part in equipped_parts():
 				if not part.matches_trigger(cur_trig):
@@ -384,7 +420,7 @@ func dispatch(trigger: StringName, context: Dictionary = {}) -> Dictionary:
 				if resolved_keys.has(guard_key):
 					continue
 				resolved_keys[guard_key] = true
-				var outcome := _execute_part(part, cur_ctx)
+				var outcome := _execute_part(part, cur_ctx, decay)
 				fired_parts.append(outcome)
 				reactions_all.append_array(outcome["reactions"])
 				chain_hits.append_array(outcome["chain_hits"])
@@ -394,34 +430,40 @@ func dispatch(trigger: StringName, context: Dictionary = {}) -> Dictionary:
 					if other_part != &"" and other_part != part.id:
 						_record_synergy(synergies_hit, seen_synergy_keys, &"tag_reaction_synergy",
 							other_part, part.id, StringName(r["reaction_id"]),
-							float(r["damage"]) * 0.45, int(r.get("chain_hops", 0)))
+							float(r["damage"]) * 0.45 * decay, int(r.get("chain_hops", 0)))
 
 				for bridged_src in outcome["meta"].get("bridged_sources", []):
 					var other_part := _part_id_from_source(String(bridged_src))
 					if other_part != &"" and other_part != part.id:
 						_record_synergy(synergies_hit, seen_synergy_keys, &"tag_bridge_synergy",
 							other_part, part.id, cur_trig,
-							16.0 * overclock_scale(), 1)
+							16.0 * overclock_scale() * decay, 1)
 
 				if parent_part_id != &"" and parent_part_id != part.id:
 					_record_synergy(synergies_hit, seen_synergy_keys, &"signal_chain_synergy",
 						parent_part_id, part.id, cur_trig,
-						14.0 * overclock_scale(), 0)
+						14.0 * overclock_scale() * decay, 0)
 
 				var outcome_reactions: Array = outcome["reactions"]
 				var ctx_reactions: Array = cur_ctx.get("source_reactions", [])
 				var has_reactions: bool = (not outcome_reactions.is_empty()) or (not ctx_reactions.is_empty())
 				if has_reactions and cur_trig != PartResource.TRIG_ON_TAG_REACTION:
-					_active_dispatch_queue.append({
-						"trigger": PartResource.TRIG_ON_TAG_REACTION,
-						"context": {
-							"origin": cur_ctx.get("origin", Vector3.ZERO),
-							"ball_speed_mps": float(cur_ctx.get("ball_speed_mps", CRUISE_MPS)),
-							"targets": cur_ctx.get("targets", []),
-							"source_reactions": outcome_reactions if not outcome_reactions.is_empty() else ctx_reactions,
-						},
-						"parent_part_id": part.id,
-					})
+					var next_depth := cur_depth + 1
+					if next_depth > MAX_CHAIN_DEPTH:
+						depth_capped = true
+						capped = true
+					else:
+						_active_dispatch_queue.append({
+							"trigger": PartResource.TRIG_ON_TAG_REACTION,
+							"context": {
+								"origin": cur_ctx.get("origin", Vector3.ZERO),
+								"ball_speed_mps": float(cur_ctx.get("ball_speed_mps", CRUISE_MPS)),
+								"targets": cur_ctx.get("targets", []),
+								"source_reactions": outcome_reactions if not outcome_reactions.is_empty() else ctx_reactions,
+							},
+							"parent_part_id": part.id,
+							"depth": next_depth,
+						})
 
 		while flushed_fired_idx < fired_parts.size():
 			var fp: Dictionary = fired_parts[flushed_fired_idx]
@@ -435,12 +477,13 @@ func dispatch(trigger: StringName, context: Dictionary = {}) -> Dictionary:
 			var bc: Dictionary = _pending_band_changes.pop_front()
 			heat_band_changed.emit(bc["old"], bc["new"])
 
-		if _active_dispatch_queue.is_empty() or capped:
+		if _active_dispatch_queue.is_empty() or (capped and _active_dispatch_queue.is_empty()):
 			break
 
 	_active_dispatch_queue.clear()
 	_pending_band_changes.clear()
 	_in_dispatch = false
+	_active_depth = 0
 
 	var receipt := {
 		"trigger": trigger,
@@ -452,6 +495,8 @@ func dispatch(trigger: StringName, context: Dictionary = {}) -> Dictionary:
 		"heat_band": heat_band(),
 		"overclock_scale": overclock_scale(),
 		"capped": capped,
+		"depth_capped": depth_capped,
+		"max_depth_seen": max_depth_seen,
 	}
 	_dispatch_log.append(receipt)
 	return receipt
@@ -517,7 +562,7 @@ static func _part_id_from_source(source_id: String) -> StringName:
 	return StringName(rest)
 
 
-func _execute_part(part: Resource, ctx: Dictionary) -> Dictionary:
+func _execute_part(part: Resource, ctx: Dictionary, decay: float = 1.0) -> Dictionary:
 	var origin: Vector3 = ctx.get("origin", Vector3.ZERO)
 	var dir: Vector3 = ctx.get("dir", Vector3.FORWARD)
 	if dir.length_squared() < 1e-6:
@@ -558,7 +603,7 @@ func _execute_part(part: Resource, ctx: Dictionary) -> Dictionary:
 			var chain_r: float = float(part.params.get("chain_radius_m", 8.5)) * scale
 			var base_hops: int = int(part.params.get("base_hops", 3)) + heat_chain_bonus()
 			var mag_r: float = float(part.params.get("mag_radius_m", 4.2))
-			var blade_dmg: float = float(part.params.get("blade_damage", 18.0)) * scale
+			var blade_dmg: float = float(part.params.get("blade_damage", 18.0)) * scale * decay
 			var mag_deflect_rad := 0.0
 			var nearby_mags: Array[Dictionary] = env_tags.zones_at(target_pos, chain_r, EnvTags.TAG_MAGNETIC)
 			if not nearby_mags.is_empty():
@@ -612,7 +657,7 @@ func _execute_part(part: Resource, ctx: Dictionary) -> Dictionary:
 			)
 			reactions.append_array(r_wet["reactions"])
 			meta["vent_radius_m"] = vent_r
-			meta["vent_damage"] = float(part.params.get("quench_damage", 26.0)) * scale
+			meta["vent_damage"] = float(part.params.get("quench_damage", 26.0)) * scale * decay
 			meta["emitted_tag"] = EnvTags.TAG_COOLANT_BRITTLE
 
 		&"magnetic_flywheel_pulse":
@@ -622,8 +667,8 @@ func _execute_part(part: Resource, ctx: Dictionary) -> Dictionary:
 				EnvTags.make_payload(EnvTags.TAG_MAGNETIC, origin, pulse_r, src_base, scale, ttl_s)
 			)
 			reactions.append_array(r_mag["reactions"])
-			meta["speed_bonus_mps"] = float(part.params.get("speed_bonus_mps", 1.8)) * scale
-			meta["pull_force"] = float(part.params.get("pull_force", 14.0)) * scale
+			meta["speed_bonus_mps"] = float(part.params.get("speed_bonus_mps", 1.8)) * scale * decay
+			meta["pull_force"] = float(part.params.get("pull_force", 14.0)) * scale * decay
 
 		&"grounding_spike_surge":
 			var clean_snap: bool = bool(ctx.get("clean_snap", true))
@@ -661,7 +706,7 @@ func _execute_part(part: Resource, ctx: Dictionary) -> Dictionary:
 				meta["pour_radius_m"] = pour_r
 
 		&"ledger_siphon_bolt":
-			var dmg: float = float(part.params.get("siphon_damage", 28.0)) * scale
+			var dmg: float = float(part.params.get("siphon_damage", 28.0)) * scale * decay
 			var siphoned_tag := &""
 			var bridged_sources: Array[String] = []
 			for z in env_tags.zones_at(origin, 4.5):
@@ -704,7 +749,7 @@ func _execute_part(part: Resource, ctx: Dictionary) -> Dictionary:
 		&"caustic_auger_spray":
 			var target_pos: Vector3 = ctx.get("target_pos", origin + dir * 5.0)
 			var spray_r: float = float(part.params.get("corrosive_radius_m", 6.8)) * scale
-			var auger_dmg: float = float(part.params.get("auger_damage", 22.0)) * scale
+			var auger_dmg: float = float(part.params.get("auger_damage", 22.0)) * scale * decay
 			var ttl_s: float = float(part.params.get("ttl_s", 4.8))
 			if speed < STALL_SPEED_MPS:
 				heat_delta += float(part.params.get("stall_overpressure_heat", 8.0))
@@ -745,7 +790,7 @@ func _execute_part(part: Resource, ctx: Dictionary) -> Dictionary:
 				heat_delta += float(part.params.get("slow_bleed_heat", 6.0))
 			var lance_r: float = float(part.params.get("lance_radius_m", 9.0)) * scale * (1.0 if fast_enough else 0.5)
 			var base_hops: int = int(part.params.get("base_hops", 3)) + heat_chain_bonus()
-			var lance_dmg: float = float(part.params.get("lance_damage", 20.0)) * scale
+			var lance_dmg: float = float(part.params.get("lance_damage", 20.0)) * scale * decay
 			var ttl_s: float = float(part.params.get("ttl_s", 3.5))
 			var bridged_sources: Array[String] = []
 			var bridged := false
@@ -820,7 +865,7 @@ func _execute_part(part: Resource, ctx: Dictionary) -> Dictionary:
 					)
 					reactions.append_array(r_mag["reactions"])
 			meta["wake_segments"] = segs
-			meta["speed_bonus_mps"] = float(part.params.get("speed_bonus_mps", 2.2)) * scale
+			meta["speed_bonus_mps"] = float(part.params.get("speed_bonus_mps", 2.2)) * scale * decay
 			meta["bridged_sources"] = bridged_sources
 
 		&"slurry_quench_manifold":
@@ -834,14 +879,14 @@ func _execute_part(part: Resource, ctx: Dictionary) -> Dictionary:
 				EnvTags.make_payload(EnvTags.TAG_COOLANT_BRITTLE, origin, slurry_r, src_base, scale, ttl_s)
 			)
 			reactions.append_array(r_cool["reactions"])
-			meta["quench_damage"] = float(part.params.get("quench_damage", 22.0)) * scale
+			meta["quench_damage"] = float(part.params.get("quench_damage", 22.0)) * scale * decay
 			meta["slurry_radius_m"] = slurry_r
 			meta["bridged_sources"] = bridged_sources
 
 		&"capacitor_shunt_discharge":
 			var shunt_r: float = float(part.params.get("shunt_radius_m", 6.5)) * scale
 			var ttl_s: float = float(part.params.get("ttl_s", 3.2))
-			var shunt_dmg: float = float(part.params.get("shunt_damage", 18.0)) * scale
+			var shunt_dmg: float = float(part.params.get("shunt_damage", 18.0)) * scale * decay
 			var base_hops: int = int(part.params.get("base_hops", 2)) + heat_chain_bonus()
 			var bridged_sources: Array[String] = []
 			for z in env_tags.zones_at(origin, shunt_r):
@@ -884,6 +929,7 @@ func _execute_part(part: Resource, ctx: Dictionary) -> Dictionary:
 		"heat_delta": heat_delta,
 		"heat_after": heat,
 		"overclock_scale": scale,
+		"proc_decay": decay,
 		"reactions": reactions,
 		"chain_hits": chain_hits,
 		"meta": meta,

@@ -140,7 +140,8 @@ func _check(label: String, kind: String) -> void:
 	_report("%s_aim" % label, _on_target >= 1,
 		"%d of %d shots were sent at a point on the chaser under the reticle" % [_on_target, _shots])
 	_report("%s_hit" % label, hits >= 1, "%d bolt strikes of kind '%s' on the target" % [hits, kind])
-	_report("%s_kill" % label, chaser_kills >= 1 and not is_instance_valid(_target) and _clock < TIMEOUT,
+	var target_dead: bool = (not is_instance_valid(_target)) or (_target.has_method("is_dead") and _target.is_dead())
+	_report("%s_kill" % label, chaser_kills >= 1 and target_dead and _clock < TIMEOUT,
 		"chaser killed %d time(s) with 3 scrap each, %.2f s after fire began (limit %.0f)" % [chaser_kills, _clock, TIMEOUT])
 
 

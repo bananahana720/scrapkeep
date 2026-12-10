@@ -88,8 +88,10 @@ var _tether_cd := {}
 var proc_counts := {}
 var last_proc := {}
 var _local_bus := Triggers.Bus.new()
+var _override_bus: Triggers.Bus = null
 var _proc_rng := RandomNumberGenerator.new()
 var _slag_registered := false
+var _slag_owner_key_cache := ""
 
 
 static func orbit_radius_for(tier: int, stacks := 1) -> float:
@@ -306,6 +308,8 @@ func _field():
 
 
 func _bus() -> Triggers.Bus:
+	if _override_bus != null:
+		return _override_bus
 	var build = ctx.get("build") if ctx != null else null
 	var build_bus = build.get("bus") if build != null else null
 	if build_bus is Triggers.Bus:
@@ -313,8 +317,19 @@ func _bus() -> Triggers.Bus:
 	return _local_bus
 
 
+func bind_bus(bus: Triggers.Bus) -> void:
+	_override_bus = bus
+
+
+func run_bus_proc(part_id: String, trigger_kind: int, at: Vector3, enemy: Node3D, damage: float, body: Callable) -> bool:
+	return _run_bus_proc(part_id, trigger_kind, at, enemy, damage, body)
+
+
 func _slag_owner_key() -> String:
-	return "orbital_slag_%d" % get_instance_id()
+	if _slag_owner_key_cache == "":
+		var field = _field()
+		_slag_owner_key_cache = String(field.next_owner_key("orbital_slag")) if field != null and field.has_method("next_owner_key") else "orbital_slag"
+	return _slag_owner_key_cache
 
 
 func _ensure_slag_provider() -> void:
@@ -345,9 +360,15 @@ func slag_material_at(point: Vector3) -> Dictionary:
 func _run_bus_proc(part_id: String, trigger_kind: int, at: Vector3, enemy: Node3D, damage: float, body: Callable) -> bool:
 	var b := _bus()
 	if b.in_pass:
-		if not b.try_guard(part_id, trigger_kind):
+		var next_depth := b.active_depth() + 1
+		var probe := Triggers.Commitment.new(trigger_kind, "orbital:" + part_id, Triggers.DISCRETE_PROC, at, enemy, damage, next_depth, part_id)
+		if not b.post(probe):
 			return false
-		body.call(Triggers.proc_decay(b.active_depth()))
+		if not b.queue.is_empty() and b.queue[-1] == probe:
+			b.queue.pop_back()
+		b.mark_fired(part_id, trigger_kind)
+		b.max_depth_seen = maxi(b.max_depth_seen, probe.depth)
+		body.call(probe.base_proc)
 		return true
 	var ran := [false]
 	var c := Triggers.Commitment.new(trigger_kind, "orbital:" + part_id, Triggers.DISCRETE_PROC, at, enemy, damage, 0, part_id)

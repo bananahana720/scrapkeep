@@ -63,6 +63,7 @@ var _fusions: Array[Dictionary] = []
 var _held := {}
 var _preview_mesh: ArrayMesh
 var _next_slab := 0
+var _owner_seq := 0
 static var _rime_slab_meshes := {}
 static var _arc_zone_meshes := {}
 static var _steam_vent_meshes := {}
@@ -82,6 +83,11 @@ static func reset_for_tests() -> void:
 
 static func _reset() -> void:
 	reset_for_tests()
+
+
+func next_owner_key(prefix := "dyn") -> String:
+	_owner_seq += 1
+	return "%s_%d" % [prefix, _owner_seq]
 
 
 static func warm_views() -> Array[Node3D]:

@@ -14,6 +14,7 @@ const ShotBits := preload("res://src/build/shot_bits.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
 const MakerSets := preload("res://src/build/maker_sets.gd")
 const Synergies := preload("res://src/build/synergies.gd")
+const PickupLines := preload("res://src/ui/pickup_lines.gd")
 
 const PIP := 6.0
 const CHIP := 24.0
@@ -169,6 +170,19 @@ func show_build(held: Array, loadout := {}, dropped: Array = [], kept: Array = [
 		_line("Curse stacks %d (+%d%% hit bonus)" % [int(curses.get("total_stacks", 0)), bonus_pct])
 	for row in _data["parts"]:
 		_part_row(row)
+	var stories: Dictionary = _data.get("stories", {})
+	if not stories.is_empty():
+		var story_keys := stories.keys()
+		story_keys.sort()
+		var seen_stories := {}
+		for pid in story_keys:
+			var part_key := String(pid)
+			var line := PickupLines.story_line(part_key, Parts.maker_of(part_key))
+			if line == "":
+				line = String(stories[pid])
+			if line != "" and not seen_stories.has(line):
+				seen_stories[line] = true
+				_line(line)
 	if not (kept.is_empty() and dropped.is_empty()):
 		var chips := HBoxContainer.new()
 		chips.name = "ShotBits"

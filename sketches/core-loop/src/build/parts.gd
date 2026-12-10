@@ -845,7 +845,26 @@ const MAKER_STORIES := {
 static func lenticular_mutation(part_id: String) -> Dictionary:
 	if LENTICULAR_MUTATIONS.has(part_id):
 		return (LENTICULAR_MUTATIONS[part_id] as Dictionary).duplicate(true)
-	return micro_mutation(part_id)
+	var base := micro_mutation(part_id)
+	if not base.is_empty():
+		return base
+	if Panels.MICRO_MUTATIONS.has(part_id):
+		var pm := Panels.micro_of(part_id)
+		if not pm.has("part_id"):
+			pm["part_id"] = part_id
+		return pm
+	if Attachments.MICRO_MUTATIONS.has(part_id):
+		var am := Attachments.micro_of(part_id)
+		if not am.has("part_id"):
+			am["part_id"] = part_id
+		return am
+	var relic_key := Relics.relic_of(part_id) if Relics.is_relic(part_id) else part_id
+	if Relics.MICRO_MUTATIONS.has(relic_key):
+		var rm := Relics.micro_of(relic_key)
+		if not rm.has("part_id"):
+			rm["part_id"] = part_id
+		return rm
+	return {}
 
 
 static func lenticular_ids() -> Array:
@@ -855,10 +874,37 @@ static func lenticular_ids() -> Array:
 static func active_lenticular_mutations(held: Array) -> Array:
 	var out: Array = active_micro_mutations(held)
 	var seen := {}
-	for part_id in LENTICULAR_MUTATIONS:
-		if part_id in held and not seen.has(part_id):
-			seen[part_id] = true
-			out.append((LENTICULAR_MUTATIONS[part_id] as Dictionary).duplicate(true))
+	for entry in out:
+		var eid := String((entry as Dictionary).get("part_id", ""))
+		if eid != "":
+			seen[eid] = true
+	for raw_id in held:
+		var pid := String(raw_id)
+		if pid == "" or seen.has(pid):
+			continue
+		if LENTICULAR_MUTATIONS.has(pid):
+			seen[pid] = true
+			out.append((LENTICULAR_MUTATIONS[pid] as Dictionary).duplicate(true))
+		elif Panels.MICRO_MUTATIONS.has(pid):
+			var pm := Panels.micro_of(pid)
+			if not pm.has("part_id"):
+				pm["part_id"] = pid
+			seen[pid] = true
+			out.append(pm)
+		elif Attachments.MICRO_MUTATIONS.has(pid):
+			var am := Attachments.micro_of(pid)
+			if not am.has("part_id"):
+				am["part_id"] = pid
+			seen[pid] = true
+			out.append(am)
+		else:
+			var relic_key := Relics.relic_of(pid) if Relics.is_relic(pid) else pid
+			if Relics.MICRO_MUTATIONS.has(relic_key):
+				var rm := Relics.micro_of(relic_key)
+				if not rm.has("part_id"):
+					rm["part_id"] = pid
+				seen[pid] = true
+				out.append(rm)
 	return out
 
 

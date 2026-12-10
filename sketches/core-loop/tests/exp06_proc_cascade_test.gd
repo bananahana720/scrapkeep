@@ -7,13 +7,16 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Triggers := preload("res://src/build/triggers.gd")
+const PartResource := preload("res://src/build/part_resource.gd")
 const Parts := preload("res://src/build/parts.gd")
 const ElementField := preload("res://src/build/element_field.gd")
 const Elements := preload("res://src/build/elements.gd")
+const EnvTags := preload("res://src/build/env_tags.gd")
 const JuryRigSynergies := preload("res://src/build/jury_rig_synergies.gd")
 const LiveRunBridge := preload("res://src/build/live_run_bridge.gd")
 const CinderHeat := preload("res://src/world/cinder_heat.gd")
 const DustSquall := preload("res://src/world/dust_squall.gd")
+const OrbitalSatellites := preload("res://src/combat/orbital_satellites.gd")
 
 var _t := T.new("exp06_proc_cascade_test")
 
@@ -29,6 +32,7 @@ func _run() -> void:
 	_test_planted_infinite_loop_fault()
 	_test_duplicate_part_trigger_guard_and_budget()
 	_test_graduation_and_tres()
+	_test_orbital_and_jury_rig_bounds()
 	_test_c4_unified_chemistry_and_reset()
 
 
@@ -283,6 +287,97 @@ func _test_duplicate_part_trigger_guard_and_budget() -> void:
 		"distinct_parts=%d last_pass=%d" % [int(distinct_box["count"]), bus.last_pass_events])
 	_t.check("budget_capped == 5", bus.budget_capped == 5,
 		"budget_capped=%d" % bus.budget_capped)
+
+
+func _test_orbital_and_jury_rig_bounds() -> void:
+	# Challenger 1 #2 regression: OrbitalSatellites._run_bus_proc inside an active Triggers.Bus pass
+	# cannot exceed max_chain_depth (3) or max_events_per_pass (16), and applies 0.5^depth decay.
+	var sat := OrbitalSatellites.new()
+	var bus := Triggers.Bus.new()
+	sat.bind_bus(bus)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 313
+
+	# Depth 0 -> depth 1 -> depth 2 orbital inline proc (0.5^2 == 0.25), then depth 3 -> depth 4 refused.
+	var fired_decay := []
+	var overdepth_ok := [true]
+	bus.post(Triggers.Commitment.new(Triggers.Kind.ON_HIT, "chain", 1.0, Vector3.ZERO, null, 1.0, 0, "orb_root"))
+	bus.run(func(c: Triggers.Commitment, _draw: float) -> void:
+		if c.part_id == "orb_root":
+			bus.post(Triggers.Commitment.new(Triggers.Kind.ON_HIT, "synergy", 1.0, Vector3.ZERO, null, 1.0, 1, "orb_mid"))
+		elif c.part_id == "orb_mid":
+			var ok_valid := sat.run_bus_proc("storm_orbit", Triggers.Kind.ON_HIT, Vector3.ZERO, null, 10.0, func(proc: float) -> void:
+				fired_decay.append(proc)
+			)
+			_t.check("Orbital run_bus_proc fires at depth 2 inside active pass", ok_valid, "ok=%s" % str(ok_valid))
+			bus.post(Triggers.Commitment.new(Triggers.Kind.ON_HIT, "synergy", 1.0, Vector3.ZERO, null, 1.0, Triggers.MAX_CHAIN_DEPTH, "orb_deep"))
+		elif c.part_id == "orb_deep":
+			overdepth_ok[0] = sat.run_bus_proc("depth_probe", Triggers.Kind.ON_HIT, Vector3.ZERO, null, 10.0, func(proc: float) -> void:
+				fired_decay.append(proc)
+			)
+	, rng)
+	_t.check("Orbital proc at depth 2 receives 0.5^2 == 0.25 decay",
+		fired_decay.size() == 1 and is_equal_approx(float(fired_decay[0]), 0.25),
+		"decay=%s" % str(fired_decay))
+	_t.check("Orbital run_bus_proc refuses depth > MAX_CHAIN_DEPTH",
+		not bool(overdepth_ok[0]) and bus.depth_capped >= 1 and bus.refused >= 1,
+		"overdepth_ok=%s depth_capped=%d" % [str(overdepth_ok[0]), bus.depth_capped])
+
+	# Budget cap check: 1 root + 15 orbital procs = 16; 16th orbital (17th event) must be refused.
+	bus.reset_stats()
+	var budget_box := {"fired": 0, "refused": 0}
+	bus.post(Triggers.Commitment.new(Triggers.Kind.ON_HIT, "chain", 1.0, Vector3.ZERO, null, 1.0, 0, "orb_budget_root"))
+	bus.run(func(c: Triggers.Commitment, _draw: float) -> void:
+		if c.part_id == "orb_budget_root":
+			for i: int in range(20):
+				var ran := sat.run_bus_proc("orb_part_%d" % i, Triggers.Kind.ON_HIT, Vector3.ZERO, null, 10.0, func(_p: float) -> void:
+					budget_box["fired"] = int(budget_box["fired"]) + 1
+				)
+				if not ran:
+					budget_box["refused"] = int(budget_box["refused"]) + 1
+	, rng)
+	_t.check("Orbital run_bus_proc respects MAX_EVENTS_PER_PASS (16)",
+		int(budget_box["fired"]) == 15 and int(budget_box["refused"]) == 5 and bus.last_pass_events == 16 and bus.budget_capped == 5,
+		"fired=%d refused=%d last=%d cap=%d" % [int(budget_box["fired"]), int(budget_box["refused"]), bus.last_pass_events, bus.budget_capped])
+	sat.free()
+
+	# Track C #7 regression: JuryRigSynergies defines MAX_CHAIN_DEPTH == 3 and 0.5^depth proc decay.
+	_t.check("JuryRigSynergies.MAX_CHAIN_DEPTH == 3", JuryRigSynergies.MAX_CHAIN_DEPTH == 3,
+		"got %d" % JuryRigSynergies.MAX_CHAIN_DEPTH)
+	_t.near("JuryRigSynergies.proc_decay(2) == 0.25", JuryRigSynergies.proc_decay(2), 0.25)
+
+	var rig := JuryRigSynergies.new()
+	var part_arc := JuryRigSynergies.load_part(&"arc_welder_dash")
+	var part_react := PartResource.new()
+	part_react.id = &"test_chain_shunt"
+	part_react.display_name = "Test Chain Shunt"
+	part_react.maker = &"mind_glass"
+	part_react.slot = PartResource.Slot.CORE_HUSK
+	part_react.rarity = &"fleet_grade"
+	part_react.trigger = PartResource.TRIG_ON_TAG_REACTION
+	part_react.effect_id = &"capacitor_shunt_discharge"
+	part_react.params = {"shunt_radius_m": 6.0, "shunt_damage": 20.0, "base_hops": 2, "ttl_s": 3.0}
+	part_react.summary = "Discharges chain shunt on tag reaction."
+	part_react.trade_off = "Adds minor heat on reaction discharge."
+	part_react.visual_tell = "Arc ring pulses."
+	part_react.audio_tell = "Relay snap."
+	rig.equip(part_arc)
+	rig.equip(part_react)
+	rig.env_tags.apply_tag(EnvTags.make_payload(EnvTags.TAG_COOLANT_BRITTLE, Vector3.ZERO, 6.0, "seed_cool", 1.0, 5.0))
+	var rec := rig.dispatch(PartResource.TRIG_ON_DASH, {
+		"origin": Vector3.ZERO,
+		"dir": Vector3.FORWARD,
+		"ball_speed_mps": 16.0,
+		"targets": [{"id": "t1", "pos": Vector3(0.0, 0.0, -3.0)}],
+	})
+	_t.check("JuryRigSynergies records chained reaction depth <= 3",
+		int(rec.get("max_depth_seen", 0)) >= 1 and int(rec.get("max_depth_seen", 0)) <= JuryRigSynergies.MAX_CHAIN_DEPTH,
+		"max_depth=%s" % str(rec.get("max_depth_seen", -1)))
+	var react_outcomes: Array = (rec["fired"] as Array).filter(func(x): return String(x["part_id"]) == "test_chain_shunt")
+	_t.check("JuryRigSynergies depth 1 proc decays by 0.5^1",
+		not react_outcomes.is_empty() and is_equal_approx(float(react_outcomes[0].get("proc_decay", 0.0)), 0.5),
+		"react=%s" % str(react_outcomes))
+	JuryRigSynergies.reset()
 
 
 func _test_graduation_and_tres() -> void:

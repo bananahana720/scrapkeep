@@ -260,8 +260,13 @@ func _add_contraptions() -> void:
 		contraptions[i + 1] = c
 
 
+func _element_field():
+	return ctx.build.field if ctx != null and ctx.get("build") != null else null
+
+
 func _on_stage_entered(stage: int, retry: bool) -> void:
 	cinder_heat.reset()
+	cinder_heat.bind_field(_element_field())
 	if retry:
 		_class_picks_owed = 0
 	Threat.follow_row(ctx.tuning)
@@ -298,6 +303,8 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	HazardHits.set_baited_kill_handler(_on_baited_hazard_kill)
 	_host_neutral_works(stage, map)
 	events = EventDirector.new(_stage_seed, def, map, ctx.tuning.f("cruise"), Callable(terrain, "height"))
+	if events.squall != null and _element_field() != null:
+		events.squall.bind_field(_element_field())
 	event_families = EventFamilies.build(self, events)
 	director = Director.new(_stage_seed ^ 0x5eed)
 	var map_id := String(map.park.get("map", "")) if "park" in map else ""
@@ -335,6 +342,9 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 
 
 func _on_stage_content_cleared(_reason: String) -> void:
+	cinder_heat.unbind_field()
+	if events != null and events.squall != null:
+		events.squall.unbind_field()
 	_release_destructibles()
 	_release_neutral_works()
 	HazardHits.clear_baited_kill_handler()
@@ -569,6 +579,7 @@ func _physics_process(delta: float) -> void:
 		events.set_clock_tier(director.effective_tier())
 		_publish(events.advance(delta, ball, velocity, {
 			"grounded": player.state.grounded, "ball_radius_m": player.Tuning.RADIUS,
+			"field": _element_field(),
 		}.merged(ctx.root.presentation.audio.park_transport(events.stage_time + delta)
 			if ctx.root.get("presentation") != null else {})))
 	if contraptions.has(ctx.flow.stage()) and contraptions[ctx.flow.stage()].live:
@@ -753,7 +764,7 @@ func _watch_ground(delta: float, ball: Vector3) -> void:
 
 
 func _step_cinder(delta: float, ball: Vector3) -> void:
-	var heat := cinder_heat.step(delta, _on_cinder and not ctx.calm, ctx.run.hp)
+	var heat := cinder_heat.step_at(delta, _on_cinder and not ctx.calm, ctx.run.hp, ball, _element_field())
 	contraptions[ctx.flow.stage()].set_cinder_glow(float(heat["glow"]))
 	if String(heat["fact"]) != "":
 		ctx.events.world_fact.emit(String(heat["fact"]), ball)

@@ -89,6 +89,16 @@ const FILAMENTS := {
 		[Vector2(0.5, 0.0), Vector2(0.5, 1.0)]]},
 	"plain": {"ink": Palette.STEEL, "strokes": [[Vector2(0.15, 0.5), Vector2(0.85, 0.5)]]},
 }
+const SHAPE_FILAMENTS := {
+	"hex": "frost",
+	"triangle": "heat",
+	"chevron": "overdrive",
+	"spark": "chain",
+	"shield": "guard",
+	"square": "guard",
+	"ring": "utility",
+	"diamond": "overdrive",
+}
 const KEYWORDS := [
 	["frost", ["frost", "ice", "slow", "chill"]],
 	["heat", ["heat", "fire", "burn"]],
@@ -252,7 +262,7 @@ func housing_rects() -> Array[Rect2]:
 func shown_digits() -> Array[int]:
 	var out: Array[int] = []
 	for tube in _tubes:
-		out.push_front(digit_of(tube["left"], tube["total"], tube["count"]))
+		out.push_front(digit_of(tube["left"], tube["total"], tube["count"], float(tube.get("min_timed", MIN_TIMED))))
 	return out
 
 
@@ -270,9 +280,17 @@ func shown_needles() -> Array[float]:
 	return out
 
 
+static func _min_timed(row: Dictionary) -> float:
+	if bool(row.get("short_flash", false)) or bool(row.get("flash", false)) or bool(row.get("pinned", false)):
+		return maxf(0.05, float(row.get("rail_min_s", 0.25)))
+	if row.has("rail_min_s") and float(row.get("rail_min_s", MIN_TIMED)) < MIN_TIMED:
+		return maxf(0.05, float(row.get("rail_min_s", MIN_TIMED)))
+	return MIN_TIMED
+
+
 static func wants_tube(row: Dictionary) -> bool:
 	var seen := read_row(row)
-	return seen["count"] >= 0 or seen["total"] >= MIN_TIMED
+	return seen["count"] >= 0 or seen["total"] >= float(seen.get("min_timed", MIN_TIMED))
 
 
 static func read_row(row: Dictionary) -> Dictionary:
@@ -282,9 +300,12 @@ static func read_row(row: Dictionary) -> Dictionary:
 			else str(row.get("kind", "")) == "count" or int(row.get("stacks", 0)) > 1
 		if digit:
 			count = int(row.get("stacks", 0))
+	var min_t := _min_timed(row)
 	return {"id": str(row.get("id", "")), "filament": filament_of(row), "count": count,
 		"left": float(row.get("left_s", row.get("seconds_left", 0.0))),
-		"total": float(row.get("duration_s", row.get("seconds_total", 0.0)))}
+		"total": float(row.get("duration_s", row.get("seconds_total", 0.0))),
+		"min_timed": min_t, "short_flash": min_t < MIN_TIMED,
+		"shape": str(row.get("shape", ""))}
 
 
 static func filament_of(row: Dictionary) -> String:
@@ -296,13 +317,16 @@ static func filament_of(row: Dictionary) -> String:
 			for word in entry[1]:
 				if text.contains(word):
 					return entry[0]
+	var sh := str(row.get("shape", "")).to_lower()
+	if SHAPE_FILAMENTS.has(sh):
+		return String(SHAPE_FILAMENTS[sh])
 	return "plain"
 
 
-static func digit_of(left: float, total: float, count: int) -> int:
+static func digit_of(left: float, total: float, count: int, min_timed := MIN_TIMED) -> int:
 	if count >= 0:
 		return mini(count, 9)
-	if total >= MIN_TIMED and left > 0.0 and left <= DIGIT_WINDOW:
+	if total >= min_timed and left > 0.0 and left <= DIGIT_WINDOW:
 		return clampi(ceili(left), 1, 9)
 	return -1
 
@@ -313,8 +337,8 @@ static func brightness_of(left: float, count: int) -> float:
 	return LAST_STEPS[clampi(3 - ceili(left), 0, 2)]
 
 
-static func fill_of(left: float, total: float) -> float:
-	if total < MIN_TIMED:
+static func fill_of(left: float, total: float, min_timed := MIN_TIMED) -> float:
+	if total < min_timed:
 		return -1.0
 	return clampf(left / total, 0.0, 1.0)
 
@@ -372,8 +396,8 @@ static func cathodes_shown(scale: float) -> bool:
 
 
 func _take(tube: Dictionary, row: Dictionary) -> void:
-	for key in ["filament", "left", "total", "count"]:
-		tube[key] = row[key]
+	for key in ["filament", "left", "total", "count", "min_timed", "short_flash", "shape"]:
+		tube[key] = row.get(key)
 
 
 func _make_room() -> bool:
@@ -436,8 +460,9 @@ func _screen_scale() -> float:
 func _refresh() -> void:
 	var sig := [_slide_x(), self_modulate.a, size.x]
 	for tube in _tubes:
-		var fill := fill_of(tube["left"], tube["total"])
-		sig.append([tube["id"], roundi(tube["r"]), roundi(_rise(tube)), digit_of(tube["left"], tube["total"], tube["count"]),
+		var min_t := float(tube.get("min_timed", MIN_TIMED))
+		var fill := fill_of(tube["left"], tube["total"], min_t)
+		sig.append([tube["id"], roundi(tube["r"]), roundi(_rise(tube)), digit_of(tube["left"], tube["total"], tube["count"], min_t),
 			roundi(fill * GLASS.size.y), roundi(_needle_at(tube)), snappedf(_tube_light(tube), 0.05), snappedf(_digit_light(tube), 0.05)])
 	if sig != _drawn:
 		_drawn = sig
@@ -478,7 +503,7 @@ func _digit_light(tube: Dictionary) -> float:
 
 
 func _needle_at(tube: Dictionary) -> float:
-	var fill := fill_of(tube["left"], tube["total"])
+	var fill := fill_of(tube["left"], tube["total"], float(tube.get("min_timed", MIN_TIMED)))
 	if fill < 0.0:
 		return -1.0
 	var deg := needle_deg(fill)
@@ -521,7 +546,8 @@ func _draw_housing(tube: Dictionary, at: Vector2, cathodes: bool) -> void:
 	draw_rect(glass.grow(1.2), ink)
 	draw_polygon(PackedVector2Array([glass.position, Vector2(glass.end.x, glass.position.y), glass.end, Vector2(glass.position.x, glass.end.y)]),
 		PackedColorArray([top, top, low, low]))
-	var fill := fill_of(tube["left"], tube["total"])
+	var min_t := float(tube.get("min_timed", MIN_TIMED))
+	var fill := fill_of(tube["left"], tube["total"], min_t)
 	var ink_col: Color = spec["ink"]
 	if spec.has("cool") and fill >= 0.0:
 		ink_col = (spec["cool"] as Color).lerp(spec["ink"], fill)
@@ -533,7 +559,7 @@ func _draw_housing(tube: Dictionary, at: Vector2, cathodes: bool) -> void:
 	if cathodes:
 		for d in 10:
 			_draw_digit(d, at, Color(EDGE, 0.09), 1.0)
-	var digit := digit_of(tube["left"], tube["total"], tube["count"])
+	var digit := digit_of(tube["left"], tube["total"], tube["count"], min_t)
 	var lit := _digit_light(tube)
 	if digit >= 0 and lit > 0.0:
 		_draw_digit(digit, at, Color(GLOW, minf(1.0, 0.2 * lit)), 6.5)

@@ -24,13 +24,21 @@ const STATES := {
 const SHIELD_REGEN_DELAY := 5.0
 const SHIELD_REGEN_PER_S := 0.10
 
+const CLASS_ALIASES := {
+	"armor": "armour",
+}
 const HAZE_MIX := 0.2
 const HAZE_COLOR := Palette.SANDSTONE
 const READ_REACH := 45.0
 
 
+static func canonical_class_id(id: String) -> String:
+	return String(CLASS_ALIASES.get(id, id))
+
+
 static func colour_of(id: String) -> Color:
-	var row: Dictionary = CLASSES.get(id, {})
+	var canonical := canonical_class_id(id)
+	var row: Dictionary = CLASSES.get(canonical, {})
 	if row.is_empty():
 		push_error("DefenceBars.colour_of: no class named '%s'" % id)
 		return Palette.SAND
@@ -49,7 +57,7 @@ class Pool extends RefCounted:
 	var _since_hit := 0.0
 
 	func _init(id: String, maximum: float) -> void:
-		class_id = id
+		class_id = String(CLASS_ALIASES.get(id, id))
 		max_value = maxf(0.0, maximum)
 		value = max_value
 		broken = max_value == 0.0 and CLASSES[class_id]["breaks"]

@@ -108,6 +108,7 @@ func post(id: String, spec: Dictionary) -> void:
 		"stacks": stacks,
 		"max_stacks": max_stacks,
 		"rail_min_s": rail_min_s,
+		"flash": flash,
 		"order": order,
 	}
 	var becomes_visible := _is_rail_visible(entry) and (existing.is_empty() or not _is_rail_visible(existing))
@@ -152,7 +153,11 @@ func post_short_flash(id: String, icon := "", tone := DEFAULT_TONE, duration_s :
 func short_flashes() -> Array[Dictionary]:
 	var out: Array[Dictionary] = []
 	for f in _flashes:
-		out.append(f.duplicate())
+		var row := f.duplicate()
+		row["kind"] = KIND_TIMER
+		row["rail_min_s"] = SHORT_FLASH_MIN_S
+		row["short_flash"] = true
+		out.append(row)
 	return out
 
 
@@ -297,6 +302,8 @@ static func _to_row(e: Dictionary) -> Dictionary:
 		"frac": frac,
 		"stacks": stacks,
 		"max_stacks": max_stacks,
+		"rail_min_s": float(e.get("rail_min_s", DEFAULT_RAIL_MIN_S)),
+		"short_flash": bool(e.get("flash", false)) or float(e.get("rail_min_s", DEFAULT_RAIL_MIN_S)) < DEFAULT_RAIL_MIN_S,
 		"show_digit": kind == KIND_COUNT or stacks > 1,
 	}
 
