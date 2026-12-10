@@ -262,8 +262,10 @@ func _step_refunds(delta: float) -> void:
 	var was_flashing := not _refund_flashes.is_empty()
 	var hud := get_parent()
 	var game = hud.get("game") if hud != null else null
-	if game != null and game.player != null:
-		for record in game.player.abilities.drain_refunds():
+	var player = game.get("player") if game != null else null
+	var abilities = player.get("abilities") if player != null else null
+	if abilities != null:
+		for record in abilities.drain_refunds():
 			cooldown_refunded(record)
 	for slot in _refund_flashes.keys():
 		_refund_flashes[slot] = maxf(0.0, float(_refund_flashes[slot]) - delta)

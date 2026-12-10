@@ -7,6 +7,7 @@ const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const ArmourMarks := preload("res://src/presentation/armour_marks.gd")
 const StatusMarks := preload("res://src/presentation/status_marks.gd")
 const Palette := preload("res://src/core/palette.gd")
+const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const FieldNotes := preload("res://src/ui/field_notes.gd")
 const HelpPage := preload("res://src/ui/help_page.gd")
@@ -221,10 +222,12 @@ func _check_hud_polish_and_traps() -> void:
 
 	hud._build_called_shot_cue()
 	var badge: PanelContainer = hud._called_shot_row.get_child(0)
-	var sb: StyleBoxFlat = badge.get_theme_stylebox("panel")
-	_report("called_shot cue plate uses AMBER not BRASS", sb.border_color.is_equal_approx(Palette.AMBER)
-			and not sb.border_color.is_equal_approx(Palette.BRASS),
-		"border=%s" % sb.border_color.to_html())
+	var sb: StyleBox = badge.get_theme_stylebox("panel")
+	var fleet_plate: bool = sb is StyleBoxTexture and (sb as StyleBoxTexture).texture == UiTokens.nine_patch_texture(UiTokens.Hand.FLEET)
+	var flat_amber: bool = sb is StyleBoxFlat and (sb as StyleBoxFlat).border_color.is_equal_approx(Palette.AMBER) \
+		and not (sb as StyleBoxFlat).border_color.is_equal_approx(Palette.BRASS)
+	_report("called_shot cue plate uses FLEET nine-patch or AMBER frame", fleet_plate or flat_amber,
+		"style=%s" % [sb.get_class() if sb != null else "null"])
 
 	var e := FakeEnemy.new()
 	_world.add_child(e)

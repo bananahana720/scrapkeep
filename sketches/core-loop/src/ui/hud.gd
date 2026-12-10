@@ -433,6 +433,7 @@ var _quiet_pieces: Array[Control] = []
 var _threat := 0
 var _laid_out := Vector2.ZERO
 var _laid_pieces: Array = []
+var _hud_setup := false
 var layout_runs := 0
 
 
@@ -617,6 +618,7 @@ func setup(game_ref) -> void:
 		_armor_peak = ARMOR_PEAK_FLOOR
 		_health.clear()
 		_armor.clear())
+	_hud_setup = true
 	layout(_screen_size())
 
 
@@ -1053,6 +1055,8 @@ func _on_event_announced(event_id: String, seconds_until: float, _at: Vector3) -
 
 
 func _keep_event_line(delta: float) -> void:
+	if edge_markers == null:
+		return
 	var held: Array = edge_markers.held_ids()
 	for id in _waiting_incoming:
 		if not id in held:
@@ -1277,60 +1281,75 @@ func _project_to_screen(at: Vector3) -> Variant:
 
 func layout(size: Vector2) -> void:
 	_laid_out = size
-	damage_numbers.size = size
+	if damage_numbers != null:
+		damage_numbers.size = size
 	_laid_pieces = _piece_sizes()
 	layout_runs += 1
 	var top := ScreenRegions.rect("top", size)
 	var toasts := ScreenRegions.rect("toasts", size)
 	var bottom := ScreenRegions.rect("bottom", size)
 
-	var objective_size: Vector2 = _objective.extent()
-	_objective.size = Vector2(minf(size.x * 0.5, maxf(objective_size.x, 420.0)), objective_size.y)
-	_objective.position = Vector2((size.x - _objective.size.x) * 0.5, top.position.y + 12.0)
+	if _objective != null:
+		var objective_size: Vector2 = _objective.extent()
+		_objective.size = Vector2(minf(size.x * 0.5, maxf(objective_size.x, 420.0)), objective_size.y)
+		_objective.position = Vector2((size.x - _objective.size.x) * 0.5, top.position.y + 12.0)
 	if _plate != null:
 		var plate_size := _plate_size()
 		_plate.size = plate_size
 		_plate.position = Vector2((size.x - plate_size.x) * 0.5, top.position.y + PLATE_TOP)
-		_objective.position.y = _plate.position.y + plate_size.y + PLATE_GAP
-	part_name.position = Vector2.ZERO
-	part_name.size = size
-	var ring := AimReticle.meter_radius() + AimReticle.METER_WIDTH
-	part_name.avoid = Rect2(size * 0.5 - Vector2.ONE * ring, Vector2.ONE * ring * 2.0)
-	danger_mark.position = Vector2.ZERO
-	danger_mark.size = size
-	danger_mark.avoid = part_name.avoid
-	_status.position = Vector2(MARGIN, top.position.y + 12.0)
+		if _objective != null:
+			_objective.position.y = _plate.position.y + plate_size.y + PLATE_GAP
+	if part_name != null:
+		part_name.position = Vector2.ZERO
+		part_name.size = size
+		var ring := AimReticle.meter_radius() + AimReticle.METER_WIDTH
+		part_name.avoid = Rect2(size * 0.5 - Vector2.ONE * ring, Vector2.ONE * ring * 2.0)
+		if danger_mark != null:
+			danger_mark.position = Vector2.ZERO
+			danger_mark.size = size
+			danger_mark.avoid = part_name.avoid
+	if _status != null:
+		_status.position = Vector2(MARGIN, top.position.y + 12.0)
 
-	var toast_width := minf(TOAST_WIDTH, size.x - 2.0 * MARGIN)
-	_toasts.position = Vector2((size.x - toast_width) * 0.5, toasts.position.y + 2.0)
-	_toasts.custom_minimum_size = Vector2(toast_width, 0.0)
-	_toasts.size = Vector2(toast_width, 0.0)
+	if _toasts != null:
+		var toast_width := minf(TOAST_WIDTH, size.x - 2.0 * MARGIN)
+		_toasts.position = Vector2((size.x - toast_width) * 0.5, toasts.position.y + 2.0)
+		_toasts.custom_minimum_size = Vector2(toast_width, 0.0)
+		_toasts.size = Vector2(toast_width, 0.0)
 
-	var bar_size: Vector2 = ability_bar.bar_size(maxi(ability_bar.slots.size(), AbilityBar.NUMBERED + 2))
-	var bar_y := bottom.position.y + (bottom.size.y - bar_size.y) * 0.5
-	ability_bar.position = Vector2((size.x - bar_size.x) * 0.5, bar_y)
-	var slot_mid := bar_y + AbilityBar.SLOT * 0.5
-	_health.position = Vector2(ability_bar.position.x - BOTTOM_GAP - _health.size.x, slot_mid - _health.bar_mid())
-	_armor.position = Vector2(_health.position.x - BOTTOM_GAP - _armor.size.x, slot_mid - _armor.bar_mid())
-	_companion.position = Vector2(_armor.position.x - BOTTOM_GAP - _companion.size.x, slot_mid - _companion.size.y * 0.5)
-	_speed.position = Vector2(MARGIN, slot_mid - _speed.size.y * 0.5)
-	_cogs.position = Vector2(_speed.position.x + _speed.size.x + BOTTOM_GAP, slot_mid - _cogs.size.y * 0.5)
-	var gauges_from := _health.position.x
-	for gauge in [_armor, _companion]:
-		if gauge.visible:
-			gauges_from = gauge.position.x
-	if _cogs.position.x + _cogs.size.x + BOTTOM_GAP > gauges_from:
-		var pair := _speed.size.y + WALLET_GAP + _cogs.size.y
-		_speed.position.y = slot_mid - pair * 0.5
-		_cogs.position = Vector2(MARGIN, _speed.position.y + _speed.size.y + WALLET_GAP)
-	pickup_lines.layout(size, PanelFx.POP_ROWS)
-	chain_counter.position = Vector2(ability_bar.position.x + bar_size.x + BOTTOM_GAP, slot_mid - chain_counter.size.y * 0.5)
-	nixie_rail.place(Vector2(size.x - MARGIN, bottom.end.y - NixieRail.FLOOR))
-	var cons_right: float = (nixie_rail.piece_rect().position.x - BOTTOM_GAP) if nixie_rail.showing() else (size.x - MARGIN)
-	consumable_slot.place(Vector2(cons_right, bottom.end.y - NixieRail.FLOOR))
+	if ability_bar != null:
+		var bar_size: Vector2 = ability_bar.bar_size(maxi(ability_bar.slots.size(), AbilityBar.NUMBERED + 2))
+		var bar_y := bottom.position.y + (bottom.size.y - bar_size.y) * 0.5
+		ability_bar.position = Vector2((size.x - bar_size.x) * 0.5, bar_y)
+		var slot_mid := bar_y + AbilityBar.SLOT * 0.5
+		if _health != null and _armor != null and _companion != null and _speed != null and _cogs != null:
+			_health.position = Vector2(ability_bar.position.x - BOTTOM_GAP - _health.size.x, slot_mid - _health.bar_mid())
+			_armor.position = Vector2(_health.position.x - BOTTOM_GAP - _armor.size.x, slot_mid - _armor.bar_mid())
+			_companion.position = Vector2(_armor.position.x - BOTTOM_GAP - _companion.size.x, slot_mid - _companion.size.y * 0.5)
+			_speed.position = Vector2(MARGIN, slot_mid - _speed.size.y * 0.5)
+			_cogs.position = Vector2(_speed.position.x + _speed.size.x + BOTTOM_GAP, slot_mid - _cogs.size.y * 0.5)
+			var gauges_from := _health.position.x
+			for gauge in [_armor, _companion]:
+				if gauge.visible:
+					gauges_from = gauge.position.x
+			if _cogs.position.x + _cogs.size.x + BOTTOM_GAP > gauges_from:
+				var pair := _speed.size.y + WALLET_GAP + _cogs.size.y
+				_speed.position.y = slot_mid - pair * 0.5
+				_cogs.position = Vector2(MARGIN, _speed.position.y + _speed.size.y + WALLET_GAP)
+		if chain_counter != null:
+			chain_counter.position = Vector2(ability_bar.position.x + bar_size.x + BOTTOM_GAP, slot_mid - chain_counter.size.y * 0.5)
+	if pickup_lines != null:
+		pickup_lines.layout(size, PanelFx.POP_ROWS)
+	if nixie_rail != null:
+		nixie_rail.place(Vector2(size.x - MARGIN, bottom.end.y - NixieRail.FLOOR))
+		if consumable_slot != null:
+			var cons_right: float = (nixie_rail.piece_rect().position.x - BOTTOM_GAP) if nixie_rail.showing() else (size.x - MARGIN)
+			consumable_slot.place(Vector2(cons_right, bottom.end.y - NixieRail.FLOOR))
 
 
 func _piece_sizes_match() -> bool:
+	if not _hud_setup:
+		return true
 	if _laid_pieces.size() != 12:
 		return false
 	return _laid_pieces[0] == _objective.custom_minimum_size \
@@ -1348,6 +1367,8 @@ func _piece_sizes_match() -> bool:
 
 
 func _piece_sizes() -> Array:
+	if _objective == null or _health == null or _armor == null or ability_bar == null or _cogs == null or _companion == null or consumable_slot == null or nixie_rail == null:
+		return []
 	return [_objective.custom_minimum_size, _health.size, _armor.size, maxi(ability_bar.slots.size(), AbilityBar.NUMBERED + 2), _plate_size(),
 		_cogs.size, _armor.visible, _companion.visible, consumable_slot.showing(), consumable_slot.piece_rect().size.x, nixie_rail.showing(), nixie_rail.piece_rect().size.x]
 
@@ -1739,6 +1760,9 @@ var _hud_last_quiet := false
 func _process(delta: float) -> void:
 	if game == null:
 		return
+	if not _hud_setup:
+		_step_toast(delta)
+		return
 	var size := _screen_size()
 	if size != _laid_out:
 		_hud_poll_tick = 0
@@ -2053,7 +2077,7 @@ func _talk_takes_interact() -> bool:
 
 
 func _physics_process(delta: float) -> void:
-	if game == null:
+	if game == null or not _hud_setup:
 		return
 	if _engaged:
 		_struggle.step(delta)
@@ -2120,6 +2144,8 @@ func quiet(on: bool) -> void:
 
 
 func _step_toast(delta: float) -> void:
+	if launch_card == null or _toast_row == null:
+		return
 	if not launch_card.showing() and not _held_toast.is_empty():
 		_show_toast(_held_toast)
 		_held_toast = {}

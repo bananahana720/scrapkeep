@@ -751,7 +751,7 @@ func _steer_pod(rec: Dictionary, player, delta: float) -> void:
 
 
 func apply_kest_state(pod: Node3D, state: Dictionary, paint_tint := Color.WHITE) -> void:
-	var ring := pod.get_meta("_kest_ring", null) as MeshInstance3D
+	var ring := (pod.get_meta("_kest_ring") as MeshInstance3D) if pod.has_meta("_kest_ring") else null
 	if not is_instance_valid(ring):
 		ring = pod.get_node_or_null("WeaponRing") as MeshInstance3D
 		if ring != null:
@@ -764,7 +764,7 @@ func apply_kest_state(pod: Node3D, state: Dictionary, paint_tint := Color.WHITE)
 			pod.set_meta("_kest_paint_idx", p_idx)
 	if ring != null:
 		var p_idx := int(pod.get_meta("_kest_paint_idx", -1))
-		if p_idx >= 0 and pod.get_meta("_kest_tint", null) != paint_tint:
+		if p_idx >= 0 and (not pod.has_meta("_kest_tint") or pod.get_meta("_kest_tint") != paint_tint):
 			pod.set_meta("_kest_tint", paint_tint)
 			_swap_material(ring, p_idx, kest_band_material(paint_tint))
 		var lit_count := int(state["lit_count"])
@@ -775,7 +775,7 @@ func apply_kest_state(pod: Node3D, state: Dictionary, paint_tint := Color.WHITE)
 		if int(pod.get_meta("_kest_heft", -1)) != heft_class:
 			pod.set_meta("_kest_heft", heft_class)
 			ring.set_instance_shader_parameter("heft_class", heft_class)
-	var mortar := pod.get_meta("_kest_mortar", null) as MeshInstance3D
+	var mortar := (pod.get_meta("_kest_mortar") as MeshInstance3D) if pod.has_meta("_kest_mortar") else null
 	if not is_instance_valid(mortar):
 		mortar = pod.get_node_or_null("WeaponRing/Mortar") as MeshInstance3D
 		if mortar != null:
@@ -793,7 +793,7 @@ func apply_kest_state(pod: Node3D, state: Dictionary, paint_tint := Color.WHITE)
 		mortar.rotation.x = -float(state["mortar_pitch"])
 		var a_idx := int(pod.get_meta("_kest_accent_idx", -1))
 		var fuse_boost := bool(state["fuse_boost"])
-		if a_idx >= 0 and pod.get_meta("_kest_boost", null) != fuse_boost:
+		if a_idx >= 0 and (not pod.has_meta("_kest_boost") or pod.get_meta("_kest_boost") != fuse_boost):
 			pod.set_meta("_kest_boost", fuse_boost)
 			_swap_material(mortar, a_idx, kest_fuse_material(fuse_boost))
 		var fuse_glow := float(state["fuse_glow"])
@@ -801,7 +801,7 @@ func apply_kest_state(pod: Node3D, state: Dictionary, paint_tint := Color.WHITE)
 			pod.set_meta("_kest_glow", fuse_glow)
 			mortar.set_instance_shader_parameter("fuse_glow", fuse_glow)
 		var fuse_blink := bool(state["fuse_blink"])
-		if pod.get_meta("_kest_blink", null) != fuse_blink:
+		if not pod.has_meta("_kest_blink") or pod.get_meta("_kest_blink") != fuse_blink:
 			pod.set_meta("_kest_blink", fuse_blink)
 			mortar.set_instance_shader_parameter("fuse_loaded", fuse_blink)
 

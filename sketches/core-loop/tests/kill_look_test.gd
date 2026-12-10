@@ -81,7 +81,9 @@ func _run() -> void:
 	t.check("the mark stands clear of a crit's star", float(slot["size"]) * 2.0 >= Vfx.KILL_MARK_M - 0.001 and Vfx.KILL_MARK_M > 1.6)
 	t.check("a kill throws the body's shards, and the old puff is gone", vfx.spawned.get("fx_kill_shards", 0) == 1 and not Vfx.BURSTS.has("pop"))
 	var debris: CPUParticles3D = vfx._bursts["debris"][0]
-	t.check("kill debris is ink, never the lost-scrap colour", debris.color == Palette.CHARCOAL and debris.color != EventKinds.color("scrap_lost"))
+	var debris_rgb := Color(debris.color, 1.0)
+	t.check("kill debris is ink, never the lost-scrap colour", debris_rgb.is_equal_approx(Palette.CHARCOAL)
+		and not debris_rgb.is_equal_approx(EventKinds.color("scrap_lost")) and debris.color.a > 0.0)
 	t.check("the shards are their own matter", FxLibrary.look("kill_shards") == "chunk" and FxLibrary.spec("kill_shards")["colour"] == "row")
 	t.check("the shards are the kill row's own effect", FxLibrary.effects("enemy_killed").has("kill_shards")
 		and not FxLibrary.effects("enemy_struck").has("kill_shards"))

@@ -10,7 +10,7 @@ const T := preload("res://tests/support/t.gd")
 # The screens a player sees first and last (wave 11 UI1):
 #   UI1-1 the title's Start is the one filled primary button and the title has no Breath
 #         button; the settings page has one under the ACE music and none under the synth;
-#   UI1-2 class select says how to choose and start, and all six cards share one text baseline;
+#   UI1-2 class select says how to choose and start, and all seven cards share one text baseline;
 #   UI1-3 the ending clears the achievement toasts, its letterbox bars are opaque, the copy is
 #         off the establish frames, and the credits roll never enters the hint band.
 
@@ -72,13 +72,22 @@ func _run() -> void:
 	root.gui_release_focus()
 	for i in 40:
 		await process_frame
-	_t.eq("UI1-2 six cards", cards.size(), 6)
+	_t.eq("UI1-2 seven cards", cards.size(), 7)
+	var no_overlap := true
+	for i in cards.size():
+		var r: Rect2 = cards[i].get_global_rect()
+		if r.position.x < 0.0 or r.end.x > 1600.0:
+			no_overlap = false
+		if i + 1 < cards.size() and r.end.x > cards[i + 1].get_global_rect().position.x + 0.5:
+			no_overlap = false
+	_t.check("UI1-2 seven cards fit viewport without overlap or clipping", no_overlap,
+		str(cards.map(func(c): return c.get_global_rect())))
 	_t.eq("UI1-2 the footer is the Enter cap and start", screens._footer.text(), "Enter start")
 	_t.check("UI1-2 the footer shows", screens._footer.visible)
 	for row in [["name", func(c): return c.name_label()], ["role", func(c): return c.role_label()],
 			["words", func(c): return c.get_child(0).get_child(3)], ["keys", func(c): return c.key_cells()[0]]]:
 		var ys: Array = cards.map(func(c): return snappedf(row[1].call(c).global_position.y - c.global_position.y, 0.5))
-		_t.check("UI1-2 all six cards share one %s baseline" % row[0], ys.all(func(y): return y == ys[0]), str(ys))
+		_t.check("UI1-2 all seven cards share one %s baseline" % row[0], ys.all(func(y): return y == ys[0]), str(ys))
 
 	game.flow.choose_class(1)
 	await _frames(2)

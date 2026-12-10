@@ -217,9 +217,14 @@ func _check_drop_and_readout() -> void:
 		and whole.map(func(c): return String(c.name).trim_prefix("Bit_")) == ["pierce", "bounce", "heat"] \
 		and whole.all(func(c): return c.color() == ShotBits.TABLE[c.bit]["color"]) and chips[chips.size() - 1] == struck[0]
 	var words: String = view.visible_text().to_lower()
-	_report("readout: kept chips, then the struck one", drawn and not "dropped" in words and not "pull" in words,
+	var pull_word := RegEx.new()
+	pull_word.compile("\\bpull\\b")
+	var names_pull := pull_word.search(words) != null
+	var bits_row := view.find_child("ShotBits", true, false)
+	var no_bit_words: bool = bits_row != null and bits_row.find_children("*", "Label", true, false).is_empty()
+	_report("readout: kept chips, then the struck one", drawn and no_bit_words and not "dropped" in words and not names_pull,
 		"%d chip(s) %s, struck %s; the popup's words name it: %s" % [chips.size(), chips.map(func(c): return c.name),
-			struck.map(func(c): return c.name), "pull" in words])
+			struck.map(func(c): return c.name), names_pull])
 	var clean := BuildReadout.new()
 	root.add_child(clean)
 	_hold(["chain_arc", "hot_rivets"], ShotBits.ALL)

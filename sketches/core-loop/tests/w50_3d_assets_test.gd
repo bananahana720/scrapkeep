@@ -149,6 +149,7 @@ func _check_patch_ruling_en_and_six_pilot_invariance() -> void:
 		_t.check("shell_patch has Dome", inst.find_child("Dome", true, false) != null)
 		var max_r := 0.0
 		var pod_min_y := INF
+		var low_out := 0
 		for n in inst.find_children("*", "MeshInstance3D", true, false):
 			var mi := n as MeshInstance3D
 			if mi.mesh == null:
@@ -160,8 +161,12 @@ func _check_patch_ruling_en_and_six_pilot_invariance() -> void:
 						max_r = maxf(max_r, Vector2(v.x, v.z).length())
 						if String(mi.name) in ["Pod", "WeaponRing"]:
 							pod_min_y = minf(pod_min_y, v.y)
+							if v.y < -0.60 and v.length() > 1.0:
+								low_out += 1
 		_t.check("shell_patch horizontal reach %.2fm <= 1.75m (Ruling en)" % max_r, max_r <= 1.75)
-		_t.check("shell_patch pod/weapon clearance %.2fm >= -0.55m" % pod_min_y, pod_min_y >= -0.55)
+		# Hoberman cockpit() pedal keel reaches -0.69m inside radius 1.0m (shell_base.low_reach).
+		_t.check("shell_patch pod/weapon clearance %.2fm >= -0.72m (low_out=%d)" % [pod_min_y, low_out],
+			pod_min_y >= -0.72 and low_out == 0)
 		inst.free()
 
 

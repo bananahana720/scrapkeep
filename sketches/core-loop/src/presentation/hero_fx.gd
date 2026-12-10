@@ -97,6 +97,10 @@ func setup() -> void:
 	set_process(false)
 
 
+static func reset_for_tests() -> void:
+	pass
+
+
 func clear() -> void:
 	_tracers.clear()
 	_pylon_ring = {}
