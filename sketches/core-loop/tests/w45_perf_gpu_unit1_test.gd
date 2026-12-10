@@ -19,7 +19,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	_check_accretion()
-	_check_scrap_field()
+	await _check_scrap_field()
 	_check_warden_ring()
 	quit(_t.verdict())
 
@@ -28,24 +28,32 @@ func _meshes(node: Node) -> Array:
 	return node.find_children("*", "MeshInstance3D", true, false)
 
 
+func _geos(node: Node) -> Array:
+	return node.find_children("*", "GeometryInstance3D", true, false).filter(func(g: GeometryInstance3D) -> bool:
+		return g is MeshInstance3D or g is MultiMeshInstance3D)
+
+
 func _shadowed(node: Node) -> Array:
-	return _meshes(node).filter(func(m: MeshInstance3D) -> bool:
-		return m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF).map(func(m: MeshInstance3D) -> String:
+	return _geos(node).filter(func(m: GeometryInstance3D) -> bool:
+		return m.cast_shadow != GeometryInstance3D.SHADOW_CASTING_SETTING_OFF).map(func(m: GeometryInstance3D) -> String:
 		return str(m.get_path()) if m.is_inside_tree() else String(m.name))
 
 
 func _heavy(node: Node) -> Array:
 	var out := []
-	for m: MeshInstance3D in _meshes(node):
-		if m.mesh is PrimitiveMesh and m.mesh.get_faces().size() / 3 > MAX_PRIM_TRIANGLES:
-			out.append("%s %s %d" % [m.name, m.mesh.get_class(), m.mesh.get_faces().size() / 3])
+	for g: GeometryInstance3D in _geos(node):
+		var mesh: Mesh = g.mesh if g is MeshInstance3D else (
+			(g as MultiMeshInstance3D).multimesh.mesh if g is MultiMeshInstance3D and (g as MultiMeshInstance3D).multimesh != null else null)
+		if mesh is PrimitiveMesh and mesh.get_faces().size() / 3 > MAX_PRIM_TRIANGLES:
+			out.append("%s %s %d" % [g.name, mesh.get_class(), mesh.get_faces().size() / 3])
 	return out
 
 
 func _settle(acc: Node3D) -> int:
 	var frames := 0
+	var dt := 1.0 / float(maxi(1, Engine.physics_ticks_per_second))
 	while acc.is_processing() and frames < 600:
-		acc._process(1.0 / 60.0)
+		acc._process(dt)
 		frames += 1
 	return frames
 
@@ -119,20 +127,30 @@ func _check_scrap_field() -> void:
 	field.drop_recovery(null, far, Vector3.FORWARD, 6, 2, rng)
 	_t.check("no pickup, column or cluster casts a shadow", _shadowed(field).is_empty(), str(_shadowed(field)))
 
-	var near_items: Array = []
-	var far_items: Array = []
-	for item: MeshInstance3D in field.get_children():
-		(far_items if item.position.distance_to(Vector3.ZERO) > ScrapField.SPIN_RANGE else near_items).append(item)
-	var far_before := far_items.map(func(item: Node3D) -> Vector3: return item.rotation)
-	var near_before := near_items.map(func(item: Node3D) -> Vector3: return item.rotation)
+	var near_panels: Array[MeshInstance3D] = []
+	var far_panels: Array[MeshInstance3D] = []
+	var mm_visible := 0
+	for child in field.get_children():
+		if child is MeshInstance3D:
+			var mi := child as MeshInstance3D
+			(far_panels if mi.position.distance_to(Vector3.ZERO) > ScrapField.SPIN_RANGE else near_panels).append(mi)
+		elif child is MultiMeshInstance3D:
+			var mm := (child as MultiMeshInstance3D).multimesh
+			if mm != null and mm.visible_instance_count > 0:
+				mm_visible += mm.visible_instance_count
+	_t.eq("instanced MultiMesh pickups hold the 6 pieces and 2 recovery clusters", mm_visible, 8)
+	var far_before := far_panels.map(func(item: Node3D) -> Vector3: return item.rotation)
+	var near_before := near_panels.map(func(item: Node3D) -> Vector3: return item.rotation)
+	while (Engine.get_physics_frames() & 1) != 0:
+		await physics_frame
 	var ball := Vector3(0.0, 0.0, -40.0)
 	field.step(ball, 0.0, 0.1)
-	var near_turned := range(near_items.size()).all(func(i: int) -> bool:
-		return not (near_items[i] as Node3D).rotation.is_equal_approx(near_before[i]))
-	var far_held := range(far_items.size()).all(func(i: int) -> bool:
-		return (far_items[i] as Node3D).rotation.is_equal_approx(far_before[i]))
-	_t.check("near pickups turn", near_items.size() == 4 and near_turned, "%d near" % near_items.size())
-	_t.check("pickups past SPIN_RANGE hold still", far_items.size() >= 5 and far_held, "%d far" % far_items.size())
+	var near_turned := range(near_panels.size()).all(func(i: int) -> bool:
+		return not near_panels[i].rotation.is_equal_approx(near_before[i]))
+	var far_held := range(far_panels.size()).all(func(i: int) -> bool:
+		return far_panels[i].rotation.is_equal_approx(far_before[i]))
+	_t.check("near pickups turn", near_panels.size() == 1 and near_turned, "%d near" % near_panels.size())
+	_t.check("pickups past SPIN_RANGE hold still", far_panels.size() == 1 and far_held, "%d far" % far_panels.size())
 
 	var taken := 0
 	var panels := 0
@@ -146,6 +164,13 @@ func _check_scrap_field() -> void:
 		field.step(Vector3.ZERO, 0.0, ScrapField.RECOVERY_LIFE / 4.0)
 		expired += field.expired_values.size()
 	_t.check("a far recovery cluster still expires", expired == 2 and field.recovery_count() == 0, "expired %d" % expired)
+	var mm_left := 0
+	for child in field.get_children():
+		if child is MultiMeshInstance3D:
+			var mm := (child as MultiMeshInstance3D).multimesh
+			if mm != null and mm.visible_instance_count > 0:
+				mm_left += mm.visible_instance_count
+	_t.eq("instanced MultiMesh pickups drop to the 3 remaining far pieces", mm_left, 3)
 	field.free()
 
 

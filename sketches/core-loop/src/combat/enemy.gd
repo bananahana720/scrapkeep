@@ -1466,6 +1466,10 @@ func register_shader_instance(gi: GeometryInstance3D) -> void:
 		_last_inst_energy = -1.0
 
 
+func shader_instances() -> Array[GeometryInstance3D]:
+	return _shader_instances.duplicate()
+
+
 func _push_instance_shader(flash_col: Color, flash_mix: float, emit_col: Color, emit_energy: float) -> void:
 	if _shader_instances.is_empty():
 		return

@@ -99,9 +99,11 @@ func _sent() -> Array:
 # What a body draws, in tree order: each visual node's class and path; for a mesh, the mesh (a
 # shared model mesh itself, one made per spawn by its kind), its skin, each surface's active
 # material's shader-relevant state (class, every flag and mode, which textures are set, the bake
-# look) and whether the body owns that material (owned_materials).
+# look) and whether the body owns that paint per-instance (owned_materials or registered
+# shader_instances using instance uniforms).
 func _draws(body: Node) -> Array:
 	var owned: Array = body.owned_materials() if body.has_method("owned_materials") else []
+	var shader_nodes: Array = body.shader_instances() if body.has_method("shader_instances") else []
 	var out := []
 	for node: VisualInstance3D in body.find_children("*", "VisualInstance3D", true, false):
 		var row := {"path": _steady(str(body.get_path_to(node))), "class": node.get_class(), "visible": node.is_visible_in_tree(), "owned": false}
@@ -110,10 +112,14 @@ func _draws(body: Node) -> Array:
 			row["mesh"] = node.mesh.get_instance_id() if node.mesh is ArrayMesh else node.mesh.get_class()
 			row["skin"] = not node.skeleton.is_empty()
 			row["surfaces"] = []
+			var per_instance_shader := node in shader_nodes
 			for i in node.mesh.get_surface_count():
 				var mat: Material = node.get_active_material(i)
 				row.surfaces.append(_shader_state(mat))
-				row.owned = row.owned or mat in owned
+				var instance_painted := per_instance_shader and mat is ShaderMaterial \
+						and (mat as ShaderMaterial).shader != null \
+						and (mat as ShaderMaterial).shader.code.contains("instance uniform")
+				row.owned = row.owned or mat in owned or instance_painted
 		out.append(row)
 	return out
 
