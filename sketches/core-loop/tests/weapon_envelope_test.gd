@@ -31,7 +31,7 @@ const RELOAD_MAX_RATIO := 1.2
 const SPREAD_MIN_RATIO := 3.0
 const CLIP_MIN_RATIO := 3.0
 const GATE_ENVELOPE := false # PC-PACK flips this to true.
-const PILOTS := ["Sable", "Rivet", "Kest", "Tarn", "Tally", "The Cannon"]
+const PILOTS := ["Sable", "Rivet", "Kest", "Tarn", "Tally", "The Cannon", "Patch"]
 const WEAPON_IDS := ["arc_caster", "rapid_laser", "sticky_charge", "claw_sweep", "ledger_reader", "cannon_lane"]
 
 
@@ -74,14 +74,21 @@ func _rows() -> Array:
 
 func _initialize() -> void:
 	var t := T.new("weapon_envelope_test")
+	var classes := ClassDef.all()
 	var rows := _rows()
-	t.eq("one envelope row per pilot weapon", rows.size(), 6)
+	t.eq("one envelope row per pilot", rows.size(), classes.size())
+	t.eq("seven pilot envelope rows", rows.size(), 7)
 	var seen := {}
+	var seen_pilots := {}
 	for r in rows:
 		seen[r["weapon"]] = true
+		seen_pilots[r["pilot"]] = true
+	for def in classes:
+		t.check("pilot %s has an envelope row" % def.display_name, seen_pilots.has(String(def.display_name)), "")
 	for wid in WEAPON_IDS:
 		t.check("weapon %s has an envelope row" % wid, seen.has(wid), "")
-	if rows.size() != 6:
+	t.eq("six distinct pilot weapon rows", seen.size(), WEAPON_IDS.size())
+	if rows.size() != classes.size() or seen.size() != WEAPON_IDS.size():
 		quit(t.verdict())
 		return
 
@@ -89,11 +96,11 @@ func _initialize() -> void:
 	print("ENVELOPE  pilot  weapon  clip(charges)  reload(s/charge)  bolt radius(m)  spread_deg  aim cone(deg, at range)  rate/s  range(m)")
 	for r in rows:
 		for k in ["clip", "reload", "bolt_radius", "spread_deg", "cone_deg", "rate", "range_m"]:
-			t.check("%s %s is finite" % [r["weapon"], k], is_finite(r[k]), str(r[k]))
-		t.check("%s clip is at least one charge" % r["weapon"], r["clip"] >= 1.0, str(r["clip"]))
-		t.check("%s reload is not negative" % r["weapon"], r["reload"] >= 0.0, str(r["reload"]))
-		t.check("%s bolt radius is positive" % r["weapon"], r["bolt_radius"] > 0.0, str(r["bolt_radius"]))
-		t.check("%s aim cone is positive" % r["weapon"], r["cone_deg"] > 0.0, str(r["cone_deg"]))
+			t.check("%s (%s) %s is finite" % [r["pilot"], r["weapon"], k], is_finite(r[k]), str(r[k]))
+		t.check("%s (%s) clip is at least one charge" % [r["pilot"], r["weapon"]], r["clip"] >= 1.0, str(r["clip"]))
+		t.check("%s (%s) reload is not negative" % [r["pilot"], r["weapon"]], r["reload"] >= 0.0, str(r["reload"]))
+		t.check("%s (%s) bolt radius is positive" % [r["pilot"], r["weapon"]], r["bolt_radius"] > 0.0, str(r["bolt_radius"]))
+		t.check("%s (%s) aim cone is positive" % [r["pilot"], r["weapon"]], r["cone_deg"] > 0.0, str(r["cone_deg"]))
 		print("ENVELOPE  %s  %s  %s  %s  %s  %s  %.2f  %s  %s" % [r["pilot"], r["weapon"], r["clip"],
 			r["reload"], r["bolt_radius"], r["spread_deg"], r["cone_deg"], r["rate"], r["range_m"]])
 
@@ -134,7 +141,7 @@ func _initialize() -> void:
 				if line.begins_with("| **%s**" % p) and not rows_md.has(p):
 					rows_md[p] = line
 		t.check("roster table has an Envelope column", header.contains("| Envelope "), header.substr(0, 40))
-		t.eq("roster table has six pilot rows", rows_md.size(), 6)
+		t.eq("roster table has seven pilot rows", rows_md.size(), 7)
 		var col := -1
 		var head_cells := header.split("|")
 		for i in head_cells.size():
@@ -875,7 +882,7 @@ static func _keystone_pattern(t, class_id: String, node_id: String, weapon_id: S
 	return pat
 
 
-# PILOT-CADENCE.md §6.1 (E2-09): all 12 Depth-1 keystones (14 rows including mounted Sable) stay
+# PILOT-CADENCE.md §6.1 (E2-09): all 14 Depth-1 keystones across 7 pilots (18 rows including mounted Sable and Patch) stay
 # strictly under their pilot ceilings and match the documented careless / skilled / max targets.
 func _check_depth1_keystone_envelopes(t) -> void:
 	# 1-2. Rivet: Fan the Hammer & Big Iron (ceiling 75).
@@ -1073,3 +1080,54 @@ func _check_depth1_keystone_envelopes(t) -> void:
 	t.check("c_siege_rail sits within Cannon ceiling 50",
 		ceiling_passes(Weapons.CANNON_LANE, siege_careless) and ceiling_passes(Weapons.CANNON_LANE, siege_max),
 		"careless=%.2f max=%.2f" % [siege_careless, siege_max])
+
+	# 13-14. Patch: Static Flutter & Rail Lance (ball + mounted, ceiling 80).
+	var p_flt_pat := _keystone_pattern(t, "line_splicer", "p_static_flutter", Weapons.ARC_CASTER)
+	var p_flt_careless := _simulate_sable(Weapons.ARC_CASTER, p_flt_pat, "careless", SpeedTier.CRUISE)
+	var p_flt_blazing := _simulate_sable(Weapons.ARC_CASTER, p_flt_pat, "skilled", SpeedTier.BLAZING)
+	var p_flt_max := _sable_max(Weapons.ARC_CASTER, p_flt_pat)
+	print("KEYSTONE_ENVELOPE  p_static_flutter  careless=%.2f  blazing=%.2f  max=%.2f  ceiling=%.0f" % [
+		p_flt_careless, p_flt_blazing, p_flt_max, CEILINGS[Weapons.ARC_CASTER]])
+	t.near("p_static_flutter careless matches 30.0", p_flt_careless, 30.0, 0.8)
+	t.near("p_static_flutter blazing matches 68.8", p_flt_blazing, 68.75, 1.2)
+	t.check("p_static_flutter sits within Patch ceiling 80",
+		ceiling_passes(Weapons.ARC_CASTER, p_flt_careless) and ceiling_passes(Weapons.ARC_CASTER, p_flt_max),
+		"careless=%.2f max=%.2f" % [p_flt_careless, p_flt_max])
+
+	var p_flt_m_pat := _keystone_pattern(t, "line_splicer", "p_static_flutter", Weapons.PYLON_TURRET)
+	var p_flt_m_careless := _simulate_sable(Weapons.PYLON_TURRET, p_flt_m_pat, "careless", SpeedTier.WALK)
+	var p_flt_m_blazing := _simulate_sable(Weapons.PYLON_TURRET, p_flt_m_pat, "skilled", SpeedTier.BLAZING)
+	var p_flt_m_walk := _simulate_sable(Weapons.PYLON_TURRET, p_flt_m_pat, "skilled", SpeedTier.WALK)
+	var p_flt_m_max := _sable_max(Weapons.PYLON_TURRET, p_flt_m_pat)
+	print("KEYSTONE_ENVELOPE  p_static_flutter_mounted  careless=%.2f  blazing=%.2f  after3s=%.2f  max=%.2f  ceiling=%.0f" % [
+		p_flt_m_careless, p_flt_m_blazing, p_flt_m_walk, p_flt_m_max, CEILINGS[Weapons.PYLON_TURRET]])
+	t.near("p_static_flutter mounted blazing matches 75.0", p_flt_m_blazing, 75.0, 1.4)
+	t.near("p_static_flutter mounted after 3s matches 52.9", p_flt_m_walk, 52.94, 1.2)
+	t.check("p_static_flutter mounted sits within Patch ceiling 80",
+		ceiling_passes(Weapons.PYLON_TURRET, p_flt_m_careless) and ceiling_passes(Weapons.PYLON_TURRET, p_flt_m_max),
+		"careless=%.2f max=%.2f" % [p_flt_m_careless, p_flt_m_max])
+
+	var p_lance_pat := _keystone_pattern(t, "line_splicer", "p_rail_lance", Weapons.ARC_CASTER)
+	var p_lance_careless := _simulate_sable(Weapons.ARC_CASTER, p_lance_pat, "careless", SpeedTier.CRUISE)
+	var p_lance_blazing := _simulate_sable(Weapons.ARC_CASTER, p_lance_pat, "skilled", SpeedTier.BLAZING)
+	var p_lance_max := _sable_max(Weapons.ARC_CASTER, p_lance_pat)
+	print("KEYSTONE_ENVELOPE  p_rail_lance  careless=%.2f  blazing=%.2f  max=%.2f  ceiling=%.0f" % [
+		p_lance_careless, p_lance_blazing, p_lance_max, CEILINGS[Weapons.ARC_CASTER]])
+	t.near("p_rail_lance careless matches 26.7", p_lance_careless, 26.67, 0.8)
+	t.near("p_rail_lance blazing matches 64.1", p_lance_blazing, 64.10, 1.0)
+	t.check("p_rail_lance sits within Patch ceiling 80",
+		ceiling_passes(Weapons.ARC_CASTER, p_lance_careless) and ceiling_passes(Weapons.ARC_CASTER, p_lance_max),
+		"careless=%.2f max=%.2f" % [p_lance_careless, p_lance_max])
+
+	var p_lance_m_pat := _keystone_pattern(t, "line_splicer", "p_rail_lance", Weapons.PYLON_TURRET)
+	var p_lance_m_careless := _simulate_sable(Weapons.PYLON_TURRET, p_lance_m_pat, "careless", SpeedTier.WALK)
+	var p_lance_m_blazing := _simulate_sable(Weapons.PYLON_TURRET, p_lance_m_pat, "skilled", SpeedTier.BLAZING)
+	var p_lance_m_walk := _simulate_sable(Weapons.PYLON_TURRET, p_lance_m_pat, "skilled", SpeedTier.WALK)
+	var p_lance_m_max := _sable_max(Weapons.PYLON_TURRET, p_lance_m_pat)
+	print("KEYSTONE_ENVELOPE  p_rail_lance_mounted  careless=%.2f  blazing=%.2f  after3s=%.2f  max=%.2f  ceiling=%.0f" % [
+		p_lance_m_careless, p_lance_m_blazing, p_lance_m_walk, p_lance_m_max, CEILINGS[Weapons.PYLON_TURRET]])
+	t.near("p_rail_lance mounted blazing matches 69.2", p_lance_m_blazing, 69.23, 1.0)
+	t.near("p_rail_lance mounted after 3s matches 42.2", p_lance_m_walk, 42.19, 1.0)
+	t.check("p_rail_lance mounted sits within Patch ceiling 80",
+		ceiling_passes(Weapons.PYLON_TURRET, p_lance_m_careless) and ceiling_passes(Weapons.PYLON_TURRET, p_lance_m_max),
+		"careless=%.2f max=%.2f" % [p_lance_m_careless, p_lance_m_max])
