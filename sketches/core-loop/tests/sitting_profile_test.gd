@@ -4,7 +4,7 @@ const Game := preload("res://src/game.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const T := preload("res://tests/support/t.gd")
 
-# --profile=sitting (SKILL-BAR section 10, B7): all six pilots open on the title, the saved
+# --profile=sitting (SKILL-BAR section 10, B7): all seven pilots open on the title, the saved
 # profile file is byte-identical after a run started under the flag, and the flag fires no
 # unlock achievement. The flag is a launch row, so it is set through the same table a
 # command line would use.
@@ -45,7 +45,7 @@ func _title_text() -> String:
 func _run() -> void:
 	_game.events.achievement_earned.connect(func(id): _earned.append(id))
 	var classes: Array = _game.flow.classes
-	_t.eq("six pilots exist", classes.size(), 6)
+	_t.eq("seven pilots exist", classes.size(), 7)
 	_t.eq("default profile opens one pilot", _open_ids().size(), 1)
 	_t.check("default title has no tag", not _title_text().contains("SITTING"), _title_text())
 	_game.ctx.profile.save()
@@ -54,7 +54,7 @@ func _run() -> void:
 	var parsed: Dictionary = _game.tuning.apply_args(PackedStringArray(["--profile=sitting"]), "launch")
 	_t.check("flag parsed from the launch table", parsed.has("profile") and _game.tuning.sitting(), str(parsed))
 	_game.sitting_save_guard()
-	_t.eq("sitting opens all six", _open_ids().size(), 6)
+	_t.eq("sitting opens all seven", _open_ids().size(), 7)
 	_game.flow.open_class_select()
 	_game.flow.show_title()
 	_t.check("the sitting title stays SCRAPKEEP (the log line records the profile)", _title_text() == "SCRAPKEEP", _title_text())

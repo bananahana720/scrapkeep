@@ -16,15 +16,15 @@ const T := preload("res://tests/support/t.gd")
 # select, with Rivet swapped for a locked copy of its row (as profile_unlock_gate_test does):
 #   - the locked card stays clickable (not disabled), wears the slate plate, greys its
 #     preview, shows a lock, and shows its hint only when open; a click starts nothing and
-#     shakes it; the calm screen still reads in 50 words or fewer;
+#     shakes it; the calm screen still reads in 80 words or fewer;
 #   - unlocking the pilot clears the look on the next visit to the screen;
 #   - a card's paint cycle (swatch click or P on the open card) offers only the paints this
 #     profile owns plus none, saves each pick, and the preview wears the equipped one.
 #   - Tarn's card offers Tarn's own starter paint, no other card offers it, and the swatch,
 #     label and preview show it once equipped.
 
-# 75 since six pilots (wave 15 roster, 2026-10-05); each card rests at 13 words or fewer.
-const CALM_BUDGET := 75
+# 80 since seven pilots (line_splicer added to roster); each card rests at 8 words or fewer.
+const CALM_BUDGET := 80
 const HINT := "Unlock: Win a run."
 
 var _t := T.new("ui_locked_card_test")
@@ -76,7 +76,7 @@ func _run() -> void:
 	await _settle(0.7)
 	var cards: Array = _game.screens.class_cards()
 	var card = cards[1]
-	_t.check("P3-1 the locked card is flagged", cards.size() == 6 and card.locked and range(cards.size()).all(func(j): return j == 1 or not cards[j].locked), "locked %s" % [cards.map(func(c): return c.locked)])
+	_t.check("P3-1 the locked card is flagged", cards.size() == 7 and card.locked and range(cards.size()).all(func(j): return j == 1 or not cards[j].locked), "locked %s" % [cards.map(func(c): return c.locked)])
 	_t.check("P3-1 the locked card is not disabled", not card.disabled, "disabled %s" % card.disabled)
 	var slate: Color = card.get_theme_stylebox("normal").border_color
 	var other: Color = cards[0].get_theme_stylebox("normal").border_color
@@ -88,13 +88,13 @@ func _run() -> void:
 	card.set_locked(true, HINT)
 	await _settle(0.5)
 	var calm := WordBudget.count(_game.screens)
-	_t.check("P3-2 class select at rest reads in 75 words or fewer with a locked card", calm["hud"] > 0 and calm["hud"] <= CALM_BUDGET, "%d words: %s" % [calm["hud"], _text_of("calm")])
+	_t.check("P3-2 class select at rest reads in 80 words or fewer with a locked card", calm["hud"] > 0 and calm["hud"] <= CALM_BUDGET, "%d words: %s" % [calm["hud"], _text_of("calm")])
 	_t.check("P3-1 the hint is not shown at rest", not _text_of("calm").contains("Unlock"), _text_of("calm"))
 	Push.hover(root, card)
 	await _settle(0.7)
 	var open_words := _text_of("open")
 	_t.check("P3-1 the hint shows when the card is open", card.is_open() and open_words.contains(HINT), open_words)
-	# PF-40: at six cards every pilot's real hint (its unlock words, then its beat) wraps to four or
+	# PF-40: at seven cards every pilot's real hint (its unlock words, then its beat) wraps to four or
 	# five lines; on the open card it stays inside the preview and covers neither the name nor the tag.
 	for def in ClassDef.all():
 		if def.starter:
@@ -107,7 +107,7 @@ func _run() -> void:
 		var clear: bool = plate.size.y > 0.0 and not plate.intersects(card.name_label().get_global_rect()) \
 			and not plate.intersects(card.role_label().get_global_rect()) \
 			and plate.position.y >= shell.position.y - 0.5 and plate.end.y <= shell.end.y + 0.5
-		_t.check("PF-40 %s's hint stays on the preview at six cards" % def.display_name, clear,
+		_t.check("PF-40 %s's hint stays on the preview at seven cards" % def.display_name, clear,
 			"plate %s, preview %s, name %s, tag %s" % [plate, shell, card.name_label().get_global_rect(), card.role_label().get_global_rect()])
 	card.set_locked(true, HINT)
 	await _settle(0.3)

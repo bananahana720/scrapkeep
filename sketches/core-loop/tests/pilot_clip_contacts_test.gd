@@ -42,9 +42,9 @@ func _initialize() -> void:
 	t.check("fallback warning names clip", "cast_line" in warning)
 	t.check("fallback warning names table", "src/presentation/clips/rivet.json" in warning)
 	t.check("fallback warning states time", "0.200" in warning)
-	# 2026-10-12 (W13 coordinator): 23 -> 25. Rivet and Tally ship tables (two more checks each);
-	# Sable's eleven new clips are held out under the clip stop rule, so her two clips fall back.
-	t.eq("stated check count", t.checks + 1, 25)
+	# 7 pilots in Hero.PILOTS: 5 with authored cast_special/cast_line contacts (20 checks),
+	# 2 falling back (Cannon and Patch, 4 checks), 6 Rivet/warning checks, and this count check.
+	t.eq("stated check count", t.checks + 1, 31)
 	hero.free()
 	animator.free()
 	quit(t.verdict())

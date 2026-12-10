@@ -24,9 +24,9 @@ const Flow := preload("res://src/core/flow.gd")
 const DRAWS := 200
 const SEED := 20261014
 const POLICIES := ["always-take", "always-skip"]
-# The API check, 11 shared checks (8 tree and card, 3 bot driver), 6 pilots x (5 path checks + 2 policies x 3 checks + 4 save
+# The API check, 11 shared checks (8 tree and card, 3 bot driver), 7 pilots x (5 path checks + 2 policies x 3 checks + 4 save
 # checks), and the count check itself.
-const EXPECTED_CHECKS := 1 + 11 + 6 * (5 + 2 * 3 + 4) + 1
+const EXPECTED_CHECKS := 1 + 11 + 7 * (5 + 2 * 3 + 4) + 1
 
 
 class Bus:
