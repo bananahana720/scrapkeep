@@ -32,10 +32,10 @@ const CAST_CONTROLS := {
 	"tarn": {"cast_special": "ClampLever", "cast_line": "DrumLever"},
 	"tally": {"cast_special": "CardTab.1", "cast_line": "CardTab.2"},
 	"remembered_cannon": {"cast_special": "PlateCrank", "cast_line": "CableClamp"},
-	"line_splicer": {"cast_special": "WireLatch", "cast_line": "FuseHook"},
+	"line_splicer": {"cast_special": "GaugeLever", "cast_line": "Slot3"},
 }
 const CONTROL_KINDS := {"PlateCrank": "crank", "Crank": "crank", "FusePlunger": "plunger", "Plunger": "plunger",
-	"ChargeKey": "key", "CardTab.0": "tab", "CardTab.1": "tab", "CardTab.2": "tab"}
+	"ChargeKey": "key", "Slot3": "button", "CardTab.0": "tab", "CardTab.1": "tab", "CardTab.2": "tab"}
 const PRESS_KINDS := ["plunger", "key", "tab", "button"]
 
 const FACTS := ["meter_fill", "selected_slot", "slot_ready", "pressure", "gliding", "cloaked", "line_load",

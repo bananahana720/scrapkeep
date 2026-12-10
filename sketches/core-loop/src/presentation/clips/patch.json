@@ -943,13 +943,16 @@
   },
   "machinery": [
     {
-      "control": "Control.GaugeLever",
-      "part": "Splice gauge lever",
-      "kind": "lever",
-      "motion": "Pitches +-14 deg forward on splice discharge",
-      "when": "cast_special, cast_line",
-      "spec": "assets/models/world_one/shell_patch.glb",
-      "mesh": "Pod"
+      "node": "Control.GaugeLever",
+      "fact": "gauge_fill",
+      "motion": "turn",
+      "start": {
+        "axis": "x",
+        "deg": 14.0,
+        "rate": 12.0
+      },
+      "source": "assets/models/world_one/shell_patch.glb",
+      "note": "Splice gauge lever pitches forward with gauge_fill and eases home on release or cancel."
     }
   ]
 }
