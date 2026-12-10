@@ -1211,8 +1211,9 @@ static func _project_box(box: AABB, cam: Camera3D, span: Array) -> void:
 
 static func _box_points(xf: Transform3D, box: AABB, cam: Camera3D) -> PackedVector2Array:
 	var points := PackedVector2Array()
-	var forward := -cam.global_transform.basis.z
-	var origin := cam.global_transform.origin
+	var cam_xf: Transform3D = cam.get_global_transform_interpolated() if cam.is_inside_tree() else cam.global_transform
+	var forward := -cam_xf.basis.z
+	var origin := cam_xf.origin
 	var plane := cam.near + NEAR_EPSILON
 	var corners: Array[Vector3] = []
 	var depths: Array[float] = []

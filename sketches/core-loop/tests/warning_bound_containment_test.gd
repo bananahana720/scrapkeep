@@ -296,6 +296,7 @@ func _camera(ball: Vector3, yaw: float) -> Camera3D:
 	var pitch: float = rig.pitch
 	rig.free()
 	var cam := Camera3D.new()
+	cam.physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	_world.add_child(cam)
 	cam.fov = 65.0
 	cam.far = 700.0
