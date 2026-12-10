@@ -78,7 +78,8 @@ func _tables() -> void:
 	_t.eq("F1 sixty-seven achievements", PilotBlocks.shared(Achievements.ids(), "res://src/core/achievements.gd").size(), 67)
 	# 2026-11-11 (systems audit pass D, row 31): four paints for the ach_meta_* grants; was 47.
 	# 2026-11-12 (feature-fit.md row 30): eleven paints for the record-only rows; was 51.
-	_t.eq("F1 sixty-two cosmetics", PilotBlocks.shared(Cosmetics.ids(), "res://src/core/cosmetics.gd").size(), 62)
+	# 2026-12-09 (7th pilot Patch): paint_patch_slate and paint_patch_chalk join shared rows; was 62.
+	_t.eq("F1 sixty-four cosmetics", PilotBlocks.shared(Cosmetics.ids(), "res://src/core/cosmetics.gd").size(), 64)
 	# A pilot's "or" rule row (class_def.gd unlock) pays that pilot through the class row, so its own reward is empty.
 	var or_rows := ClassDef.all().filter(func(d): return d.unlock.has("or")).map(func(d): return ClassDef.unlock_row(String(d.unlock["or"])))
 	var empty := Achievements.ids().filter(func(id): return Achievements.reward_of(id).is_empty() and not or_rows.has(id))

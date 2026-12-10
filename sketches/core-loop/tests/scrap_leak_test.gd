@@ -77,8 +77,10 @@ func _run() -> void:
 	control.max_pieces = 1000000
 	control.max_gears = 1000000
 	_fight(control, KILLS)
-	var open := _live(control)
-	t.check("planted control: caps off, live nodes exceed the cap (the base behaviour)", open > cap, "%d live" % open)
-	t.check("planted control would fail the cap check", not (open <= cap), "%d vs %d" % [open, cap])
+	var open_nodes := _live(control)
+	var open_items: int = control.count() + control.cog_count()
+	t.check("planted control: caps off, live SceneTree nodes stay bounded", open_nodes <= cap and open_nodes > 0, "%d live" % open_nodes)
+	t.check("planted control: caps off, live items exceed the cap (the base behaviour)", open_items > cap, "%d items" % open_items)
+	t.check("planted control would fail the cap check", not (control.count() <= control.MAX_PIECES and control.cog_count() <= control.MAX_GEARS), "%d pieces, %d cogs vs %d/%d" % [control.count(), control.cog_count(), control.MAX_PIECES, control.MAX_GEARS])
 	control.queue_free()
 	quit(t.verdict())

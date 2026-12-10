@@ -132,7 +132,8 @@ func _check_warden_line() -> void:
 	var far := 0.0
 	var gear_far := 0.0
 	for item in scrap._items.slice(before):
-		var reach := Vector2((item as Node3D).global_position.x - at.x, (item as Node3D).global_position.z - at.z).length()
+		var item_pos: Vector3 = item.global_position
+		var reach := Vector2(item_pos.x - at.x, item_pos.z - at.z).length()
 		if scrap._cogs.has(item):
 			gear_far = maxf(gear_far, reach)
 		else:
