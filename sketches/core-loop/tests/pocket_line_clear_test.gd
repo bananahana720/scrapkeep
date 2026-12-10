@@ -4,7 +4,7 @@ extends SceneTree
 # pocket library assigns to a park stage row puts a solid block on an authored rolling line.
 # For every park stage, every row an interior is assigned to (PocketLibrary.for_site) is built unrotated
 # (activities.gd rotates only drawn sites), its collision goes live, and a ball of Tuning.RADIUS
-# plus LINE_SPREAD metres is swept along every authored line of the stage (six pilots and the floor
+# plus LINE_SPREAD metres is swept along every authored line of the stage (seven pilots and the floor
 # line in assets/park/<map>/lines.json) wherever the line comes within the footprint's reach. The
 # sweep covers each leg between consecutive waypoints and the corner the bot cuts from
 # WAYPOINT_REACHED out (tools/bot_driver.gd). Each stage also runs a planted control: a block moved
@@ -50,7 +50,7 @@ func _run() -> void:
 	for stage in STAGES:
 		var park = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % stage))
 		var lines = JSON.parse_string(FileAccess.get_file_as_string("res://assets/park/%s/lines.json" % stage))
-		if not t.check("%s has its park file and seven lines" % stage, park is Dictionary and lines is Dictionary and lines.get("pilots", {}).size() == 6 and lines.has("floor")):
+		if not t.check("%s has its park file and eight lines" % stage, park is Dictionary and lines is Dictionary and lines.get("pilots", {}).size() == 7 and lines.has("floor")):
 			continue
 		var legs := _legs(park, lines)
 		t.check("%s resolves its lines to legs" % stage, legs.size() > 40, str(legs.size()))
