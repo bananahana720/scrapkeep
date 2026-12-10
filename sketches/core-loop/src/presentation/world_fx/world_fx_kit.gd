@@ -128,48 +128,47 @@ void fragment() {
 			contour_ink = vec3(0.028, 0.044, 0.050);
 			edge_weight = 0.94;
 		} else if (style == 4) {
-			// Highdraft stylized sunlit cloud wisps: true-linear #E3E1CD ivory / #ABC1C8 sky + solid-plateau #3A444B slate-ink.
-			float rad_lobe = texture(radial_mask, uv_p).r;
-			float aa = clamp(fwidth(rad_lobe), 0.015, 0.055);
-			float thresh = mix(0.18, 0.78, pow(clamp(v_life, 0.0, 1.0), 1.4));
-			float band = rad_lobe - thresh;
-			a = smoothstep(-aa, aa * 1.2, band);
-			float lit = smoothstep(-0.18, 0.30, -p.y - p.x * 0.3);
-			col = mix(vec3(0.407, 0.533, 0.578), vec3(0.768, 0.753, 0.610), lit);
-			rim = 1.0 - smoothstep(0.065, max(0.135, aa * 1.8), max(band, 0.0));
-			contour_ink = vec3(0.022, 0.032, 0.040);
-			edge_weight = 0.96;
+			// Highdraft soft atmospheric cloud wisps: smooth elliptical falloff (no spotted radial_mask holes or 2D sticker edge).
+			float ell = length(vec2(p.x * 0.78, p.y * 1.45));
+			float wisp = texture(erosion_mask, uv_p * 0.65 + vec2(v_seed * 0.53, v_seed * 0.29)).r;
+			float edge_soft = pow(1.0 - smoothstep(0.05, 0.96, ell), 1.8);
+			float life_fade = sin(clamp(v_life, 0.0, 1.0) * 3.14159);
+			a = edge_soft * (0.72 + 0.28 * wisp) * (0.30 + 0.70 * life_fade) * 0.48;
+			float lit = smoothstep(-0.30, 0.40, -p.y);
+			col = mix(vec3(0.68, 0.64, 0.58), vec3(0.84, 0.80, 0.72), lit);
+			rim = 0.0;
+			edge_weight = 0.0;
 		} else if (style == 5) {
-			// Dig volcanic basalt smoke, vent plume & drill grit: deep charcoal soot + #9A5931 rust under-lit + solid #2B1F19 ink!
+			// Dig volcanic basalt smoke, vent plume & drill grit: soft atmospheric soot + warm under-lit embers.
 			float rad_lobe = texture(radial_mask, uv_p).r;
 			float smoke = texture(erosion_mask, uv_p * 0.85 + vec2(v_seed * 0.73, v_seed * 0.41)).r;
 			float field = rad_lobe * (0.58 + 0.44 * smoke);
-			float aa = clamp(fwidth(field), 0.015, 0.055);
+			float aa = clamp(fwidth(field), 0.025, 0.08);
 			float thresh = mix(0.16, 0.80, pow(clamp(v_life, 0.0, 1.0), 1.3));
 			float band = field - thresh;
-			a = smoothstep(-aa, aa * 1.2, band);
+			a = smoothstep(-aa - 0.05, aa * 1.4 + 0.10, band) * (1.0 - smoothstep(0.65, 1.0, r));
 			float under_lit = smoothstep(0.22, -0.50, p.y);
 			float ember_band = smoothstep(0.06, 0.22, max(band, 0.0)) * (1.0 - smoothstep(0.22, 0.44, max(band, 0.0)));
-			vec3 soot = mix(vec3(0.028, 0.018, 0.013), vec3(0.068, 0.038, 0.024), smoothstep(-0.2, 0.35, -p.y));
-			soot = mix(soot, vec3(0.360, 0.110, 0.030), under_lit * 0.88);
-			col = mix(soot, vec3(0.920, 0.310, 0.035), ember_band * under_lit * 0.82);
-			rim = 1.0 - smoothstep(0.06, max(0.125, aa * 1.8), max(band, 0.0));
-			contour_ink = vec3(0.012, 0.008, 0.006);
-			edge_weight = 0.96;
+			vec3 soot = mix(vec3(0.055, 0.038, 0.030), vec3(0.110, 0.070, 0.050), smoothstep(-0.2, 0.35, -p.y));
+			soot = mix(soot, vec3(0.360, 0.110, 0.030), under_lit * 0.82);
+			col = mix(soot, vec3(0.920, 0.310, 0.035), ember_band * under_lit * 0.75);
+			rim = 1.0 - smoothstep(0.06, max(0.14, aa * 1.8), max(band, 0.0));
+			contour_ink = vec3(0.020, 0.014, 0.012);
+			edge_weight = 0.18;
 		} else if (style == 2) {
-			// Powerhouse / camp gouache smoke & steam (Swiss-cheese erosion + solid-plateau dark contour!).
+			// Powerhouse / vent steam & smoke (soft layered wisp, no stacked pancake outline).
 			float rad_lobe = texture(radial_mask, uv_p).r;
 			float smoke = texture(erosion_mask, uv_p * 0.85 + vec2(v_seed * 0.73, v_seed * 0.41)).r;
 			float field = rad_lobe * (0.60 + 0.40 * smoke);
-			float aa = clamp(fwidth(field), 0.015, 0.055);
+			float aa = clamp(fwidth(field), 0.025, 0.08);
 			float thresh = mix(0.16, 0.80, pow(clamp(v_life, 0.0, 1.0), 1.3));
 			float band = field - thresh;
-			a = smoothstep(-aa, aa * 1.2, band);
+			a = smoothstep(-aa - 0.05, aa * 1.4 + 0.10, band) * (1.0 - smoothstep(0.65, 1.0, r));
 			float lit = smoothstep(-0.18, 0.30, -p.y * 0.85 - p.x * 0.45);
-			col = mix(col * vec3(0.55, 0.52, 0.52), col * 0.96, lit);
-			rim = 1.0 - smoothstep(0.06, max(0.12, aa * 1.8), max(band, 0.0));
-			contour_ink = vec3(0.018, 0.016, 0.014);
-			edge_weight = 0.94;
+			col = mix(col * vec3(0.58, 0.56, 0.56), col * 0.96, lit);
+			rim = 1.0 - smoothstep(0.06, max(0.14, aa * 1.8), max(band, 0.0));
+			contour_ink = vec3(0.030, 0.028, 0.026);
+			edge_weight = 0.18;
 		} else {
 			// Crisp tiny ambient insects/midges (`spill_midges`, `alpha == 1.0`).
 			a = 1.0 - smoothstep(0.55, 0.78, r);
@@ -179,22 +178,20 @@ void fragment() {
 	} else if (shape == 1) {
 		// Directional streaks: Highdraft wind ribbons, Spillway spray crests, Dig sparks, Dust squalls.
 		if (style == 4) {
-			// Highdraft sweeping single-lane calligraphic wind streak with solid-plateau #3A444B slate-ink outline!
+			// Highdraft soft gossamer wind ribbon (feathered cross-section & ends, zero 2D black outline).
 			float bend = sin(p.y * 3.14159) * 0.22 * (v_seed > 0.5 ? 1.0 : -1.0);
 			float along = sin(clamp(UV.y, 0.0, 1.0) * 3.14159);
-			float half_w = max(0.05, 0.58 * pow(along, 0.72));
+			float half_w = max(0.04, 0.38 * pow(along, 0.85));
 			float across_d = 1.0 - clamp(abs(p.x - bend) / half_w, 0.0, 1.0);
 			float lane = floor(v_seed * 4.0) * 0.24 + 0.03;
 			float rib = texture(wind_mask, vec2(lane + UV.x * 0.20, uv_p.y)).r;
-			float field = (0.68 * across_d + 0.34 * rib * across_d) * smoothstep(0.0, 0.14, along);
-			float aa = clamp(fwidth(field), 0.015, 0.055);
-			float band = field - mix(0.18, 0.68, pow(clamp(v_life, 0.0, 1.0), 1.25));
-			a = smoothstep(-aa, aa * 1.1, band);
-			float face = smoothstep(-0.1, 0.25, p.x - bend);
-			col = mix(vec3(0.407, 0.533, 0.578), vec3(0.768, 0.753, 0.610), face);
-			rim = 1.0 - smoothstep(0.075, max(0.15, aa * 1.9), max(band, 0.0));
-			contour_ink = vec3(0.022, 0.032, 0.040);
-			edge_weight = 0.96;
+			float field = (0.52 * across_d * across_d + 0.48 * rib * across_d) * smoothstep(0.0, 0.24, along);
+			float band = field - mix(0.22, 0.72, pow(clamp(v_life, 0.0, 1.0), 1.25));
+			a = smoothstep(-0.14, 0.24, band) * smoothstep(0.0, 0.22, along);
+			float face = smoothstep(-0.12, 0.28, p.x - bend);
+			col = mix(vec3(0.68, 0.75, 0.79), vec3(0.88, 0.88, 0.84), face);
+			rim = 0.0;
+			edge_weight = 0.0;
 		} else if (style == 1) {
 			// Spillway curling water spray & splash crown: crisp opaque #E2E7D4 cream crest -> #5BA19C teal -> solid #343E41 ink!
 			float spray = texture(radial_mask, uv_p).b;
@@ -289,12 +286,17 @@ void fragment() {
 		// Prevent giant near-camera dust squall streaks from photobombing right across the lens!
 		fade *= smoothstep(6.5, 13.0, cam_d);
 	}
+	if (style == 4) {
+		// Keep Highdraft wind ribbons from crossing right in front of the lens or shed foreground.
+		fade *= smoothstep(10.0, 22.0, cam_d);
+	}
 	if (clear_zone) {
 		fade *= smoothstep(clear_radius * 0.55, clear_radius, distance(centre, clear_center));
 	}
-	// Keep purposeful cel-inked FX opaque & crisp (no translucent ghost streaks), while distant haze (style 8) stays invisible near camera.
-	float life_a = smoothstep(0.0, (style == 4 || style == 6) ? 0.015 : 0.16, COLOR.a);
-	float cel_boost = (style == 1 || style == 2 || style == 4 || style == 5 || style == 6 || style == 7) ? max(tint.a, 0.88) * life_a : COLOR.a * tint.a;
+	// Keep cel-inked splash/foam crisp while atmospheric clouds/wind (style 4) and steam/smoke (2, 5) respect translucent alpha.
+	float life_a = smoothstep(0.0, (style == 6) ? 0.015 : 0.22, COLOR.a);
+	float cel_boost = (style == 1 || style == 6 || style == 7) ? max(tint.a, 0.88) * life_a
+		: ((style == 2 || style == 5) ? max(tint.a, 0.42) * life_a : COLOR.a * tint.a * life_a);
 	ALBEDO = col;
 	ALPHA = clamp(a * cel_boost * fade, 0.0, 0.96);
 }

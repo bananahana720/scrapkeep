@@ -123,8 +123,8 @@ const WEDGES := {"kicker": 1.0, "drop": -1.0}
 
 const ANCHOR_PITCH_M := 20.0
 const ANCHOR_POST_M := 8.0
-const ANCHOR_NEAR_END_M := 190.0
-const ANCHOR_LOD_MARGIN_M := 16.0
+const ANCHOR_NEAR_END_M := 420.0
+const ANCHOR_LOD_MARGIN_M := 24.0
 const ANCHOR_CELL_M := 64.0
 const ANCHOR_BATCH_RADIUS_M := 96.0
 const SURFACE_LAYER_M := 0.015
@@ -1469,7 +1469,7 @@ static func _anchor_lod_mesh(source: Mesh) -> ArrayMesh:
 	if _anchor_lod_cache.has(key):
 		return _anchor_lod_cache[key] as ArrayMesh
 	var box := source.get_aabb() if source != null else AABB(Vector3(-0.6, 0.0, -0.6), Vector3(1.2, 10.0, 1.2))
-	var r := maxf(0.35, minf(box.size.x, box.size.z) * 0.45)
+	var r := maxf(0.26, minf(box.size.x, box.size.z) * 0.24)
 	var y0 := box.position.y
 	var y1 := box.end.y
 	var cx := box.position.x + box.size.x * 0.5
@@ -1478,13 +1478,13 @@ static func _anchor_lod_mesh(source: Mesh) -> ArrayMesh:
 	var tint := anchor_source_color(source)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var sides := 4
+	var sides := 8
 	var bot: Array[Vector3] = []
 	var top: Array[Vector3] = []
 	for i in sides:
-		var ang := TAU * float(i) / float(sides) + PI * 0.25
+		var ang := TAU * float(i) / float(sides) + PI / float(sides)
 		bot.append(Vector3(cx + cos(ang) * r, y0, cz + sin(ang) * r))
-		top.append(Vector3(cx + cos(ang) * r * 0.78, y1, cz + sin(ang) * r * 0.78))
+		top.append(Vector3(cx + cos(ang) * r * 0.54, y1, cz + sin(ang) * r * 0.54))
 	for i in sides:
 		var ni := (i + 1) % sides
 		var n := (bot[ni] - bot[i]).cross(top[i] - bot[i]).normalized()
@@ -1494,11 +1494,12 @@ static func _anchor_lod_mesh(source: Mesh) -> ArrayMesh:
 		var u1 := float(i + 1) / float(sides)
 		_lod_tri(st, n, tint, [bot[i], bot[ni], top[ni]], [Vector2(u0, 1.0), Vector2(u1, 1.0), Vector2(u1, 0.0)])
 		_lod_tri(st, n, tint, [bot[i], top[ni], top[i]], [Vector2(u0, 1.0), Vector2(u1, 0.0), Vector2(u0, 0.0)])
-	for cap in [[top, Vector3.UP], [bot, Vector3.DOWN]]:
-		var ring: Array[Vector3] = cap[0]
-		var uv := ring.map(func(p: Vector3) -> Vector2: return Vector2((p.x - cx) / (2.0 * r) + 0.5, (p.z - cz) / (2.0 * r) + 0.5))
-		_lod_tri(st, cap[1], tint, [ring[0], ring[1], ring[2]], [uv[0], uv[1], uv[2]])
-		_lod_tri(st, cap[1], tint, [ring[0], ring[2], ring[3]], [uv[0], uv[2], uv[3]])
+	var top_center := Vector3(cx, y1, cz)
+	var bot_center := Vector3(cx, y0, cz)
+	for i in sides:
+		var ni := (i + 1) % sides
+		_lod_tri(st, Vector3.UP, tint, [top_center, top[i], top[ni]], [Vector2(0.5, 0.5), Vector2(1.0, 0.5), Vector2(0.5, 1.0)])
+		_lod_tri(st, Vector3.DOWN, tint, [bot_center, bot[ni], bot[i]], [Vector2(0.5, 0.5), Vector2(0.5, 1.0), Vector2(1.0, 0.5)])
 	var mesh := st.commit()
 	if source != null and source.get_surface_count() > 0 and source.surface_get_material(0) != null:
 		mesh.surface_set_material(0, source.surface_get_material(0))
@@ -1688,9 +1689,12 @@ static func _farthest_points(points: PackedVector3Array, count: int) -> PackedVe
 
 static func anchor_draws(row: Dictionary, posts: PackedVector2Array, ground: Callable, node_xf: Transform3D, kit: bool) -> Array:
 	var tall := float(row["size"][1]) + ANCHOR_SINK_M
+	var recipe := String(row.get("recipe", ""))
+	if kit and (recipe == "anchor_saguaro" or recipe == "anchor_hoodoo") and tall < 6.0:
+		tall = 9.5 + ANCHOR_SINK_M
 	var inv := node_xf.affine_inverse()
 	var out := []
-	var stretch := Basis.IDENTITY.scaled(Vector3(1.0, tall / ANCHOR_AUTHORED_M, 1.0))
+	var y_scale := tall / ANCHOR_AUTHORED_M
 	for k in posts.size():
 		var p: Vector2 = posts[k]
 		var bottom := (float(ground.call(p.x, p.y)) if ground.is_valid() else node_xf.origin.y) - ANCHOR_SINK_M
@@ -1698,7 +1702,9 @@ static func anchor_draws(row: Dictionary, posts: PackedVector2Array, ground: Cal
 			out.append(inv * Transform3D(Basis.IDENTITY, Vector3(p.x, bottom + tall * 0.5, p.y)))
 			continue
 		var turn := anchor_turn(row, k)
-		out.append(Transform3D(turn * stretch, inv * Vector3(p.x, bottom + tall / ANCHOR_AUTHORED_M, p.y)))
+		var vary := 0.85 + 0.30 * (float(hash("%s:%d:v" % [row.get("id", ""), k]) % 100) / 99.0)
+		var stretch := Basis.IDENTITY.scaled(Vector3(vary, y_scale * vary, vary))
+		out.append(Transform3D(turn * stretch, inv * Vector3(p.x, bottom + y_scale * vary, p.y)))
 	return out
 
 

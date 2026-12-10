@@ -18,7 +18,7 @@ const DRIFT_S := 30.0
 const CARD_SIZE := Vector2(420.0, 120.0)
 const CARD_SINK := 0.12
 const CARD_COLS := 24
-const CARD_HAZE := Color("d8c8dc")
+const CARD_HAZE := Color("9eb0bd")
 const TERRACOTTA := Color("b8664a")
 const FLUME_WATER := Color("4fa9a6")
 const TRESTLE := Color("4a3a30")
@@ -34,8 +34,10 @@ void vertex() {
 #endif
 }
 void fragment() {
+	float edge_x = smoothstep(0.0, 0.22, UV.x) * smoothstep(1.0, 0.78, UV.x);
+	float edge_y = smoothstep(0.0, 0.28, UV.y) * smoothstep(1.0, 0.56, UV.y);
 	ALBEDO = COLOR.rgb;
-	ALPHA = 1.0;
+	ALPHA = clamp(edge_x * edge_y * 0.42, 0.0, 0.42);
 }
 """
 const CARD_PRIORITY := -2
@@ -117,6 +119,12 @@ func _build_card(map, height: Callable, edge: float) -> void:
 		size = Vector2(float(row["size"][0]), float(row["size"][1]))
 	var yaw := deg_to_rad(float(row.get("yaw_deg", 0.0)))
 	var foot := float(height.call(Vector2(clampf(at.x, -edge, edge), clampf(at.y, -edge, edge))))
+	if absf(at.x) > edge and absf(at.y) > edge:
+		foot = minf(foot, minf(
+			float(height.call(Vector2(0.0, clampf(at.y, -edge, edge)))),
+			float(height.call(Vector2(clampf(at.x, -edge, edge), 0.0)))))
+	if (absf(at.x) > edge or absf(at.y) > edge) and foot > 80.0:
+		return
 	card = MeshInstance3D.new()
 	card.name = "FarCard"
 	card.top_level = true
@@ -150,11 +158,11 @@ static func far_card_mesh(size: Vector2) -> ArrayMesh:
 	for i in range(chute.size() - 1):
 		var a: Vector2 = chute[i] * Vector2(w, h)
 		var b: Vector2 = chute[i + 1] * Vector2(w, h)
-		_quad(st, Vector3(a.x, a.y - h * 0.055, 1.0), Vector3(b.x, b.y - h * 0.055, 1.0), Vector3(b.x, b.y, 1.0), Vector3(a.x, a.y, 1.0), water)
-		_quad(st, Vector3(a.x, a.y, 1.2), Vector3(b.x, b.y, 1.2), Vector3(b.x, b.y + h * 0.012, 1.2), Vector3(a.x, a.y + h * 0.012, 1.2), lip)
+		_quad(st, Vector3(a.x, a.y - h * 0.055, 1.0), Vector3(b.x, b.y - h * 0.055, 1.0), Vector3(b.x, b.y, 1.0), Vector3(a.x, a.y, 1.0), water, h)
+		_quad(st, Vector3(a.x, a.y, 1.2), Vector3(b.x, b.y, 1.2), Vector3(b.x, b.y + h * 0.012, 1.2), Vector3(a.x, a.y + h * 0.012, 1.2), lip, h)
 		if i > 0:
 			var x := a.x
-			_quad(st, Vector3(x - w * 0.004, 0.0, 0.6), Vector3(x + w * 0.004, 0.0, 0.6), Vector3(x + w * 0.004, a.y - h * 0.05, 0.6), Vector3(x - w * 0.004, a.y - h * 0.05, 0.6), TRESTLE)
+			_quad(st, Vector3(x - w * 0.004, 0.0, 0.6), Vector3(x + w * 0.004, 0.0, 0.6), Vector3(x + w * 0.004, a.y - h * 0.05, 0.6), Vector3(x - w * 0.004, a.y - h * 0.05, 0.6), TRESTLE, h)
 	return st.commit()
 
 
@@ -173,17 +181,18 @@ static func _profile(st: SurfaceTool, w: float, h: float, top: Callable, low: Co
 		var y0: float = float(top.call(t0)) * e0
 		var y1: float = float(top.call(t1)) * e1
 		var mid := high.lerp(low, 0.35)
-		_quad(st, Vector3(x0, 0.0, z), Vector3(x1, 0.0, z), Vector3(x1, h * 0.3 * e1, z), Vector3(x0, h * 0.3 * e0, z), low)
-		_quad(st, Vector3(x0, h * 0.3 * e0, z), Vector3(x1, h * 0.3 * e1, z), Vector3(x1, y1, z), Vector3(x0, y0, z), mid if k % 2 == 0 else high)
+		_quad(st, Vector3(x0, 0.0, z), Vector3(x1, 0.0, z), Vector3(x1, h * 0.3 * e1, z), Vector3(x0, h * 0.3 * e0, z), low, h, w)
+		_quad(st, Vector3(x0, h * 0.3 * e0, z), Vector3(x1, h * 0.3 * e1, z), Vector3(x1, y1, z), Vector3(x0, y0, z), mid if k % 2 == 0 else high, h, w)
 
 
 static func _taper(t: float) -> float:
 	return smoothstep(0.0, 1.0, clampf(minf(t, 1.0 - t) * 4.0, 0.0, 1.0))
 
 
-static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color) -> void:
+static func _quad(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color, h := 120.0, w := 420.0) -> void:
 	st.set_color(Color(color.srgb_to_linear(), 1.0))
 	for v in [a, b, c, a, c, d]:
+		st.set_uv(Vector2(clampf(v.x / maxf(w, 1.0) + 0.5, 0.0, 1.0), clampf(v.y / maxf(h, 1.0), 0.0, 1.0)))
 		st.add_vertex(v)
 
 
