@@ -1050,22 +1050,44 @@ func _door_events(hit: Dictionary) -> void:
 
 
 func _hook_primer_mesh(hit: Dictionary) -> void:
-	if hit["spent"] == "primer_mesh":
-		_primer_mesh(hit["at"], hit["id"], float(hit["result"]["dealt"]))
+	if String(hit.get("spent", "")) != "primer_mesh":
+		return
+	var enemy = hit.get("enemy", null)
+	if not hit.has("at") and not is_instance_valid(enemy):
+		return
+	var at: Vector3 = hit["at"] if hit.has("at") else (enemy as Node3D).global_position
+	var id: int = int(hit["id"]) if hit.has("id") else (enemy.get_instance_id() if is_instance_valid(enemy) else 0)
+	var result: Dictionary = hit.get("result", {})
+	_primer_mesh(at, id, float(result.get("dealt", 0.0)))
 
 
 func _hook_companion_ram(hit: Dictionary) -> void:
-	_companion_ram(hit["enemy"], hit["kind"], hit["result"])
+	if ctx == null or ctx.run == null:
+		return
+	var kind: String = String(hit.get("kind", ""))
+	if kind == "":
+		return
+	var enemy: Node3D = hit.get("enemy", null) as Node3D
+	var result: Dictionary = hit.get("result", {})
+	_companion_ram(enemy, kind, result)
 
 
 func _hook_companion_assist(hit: Dictionary) -> void:
-	if ctx.run.companion.is_empty() or float(hit["result"].get("dealt", 0.0)) <= 0.0:
+	if ctx == null or ctx.run == null or ctx.run.companion.is_empty():
 		return
-	if is_instance_valid(hit["enemy"]) and _fights_posture(hit["enemy"]):
+	var result: Dictionary = hit.get("result", {})
+	var dealt := float(result.get("dealt", 0.0))
+	if dealt <= 0.0:
 		return
-	var kind: String = hit["kind"]
+	var enemy = hit.get("enemy", null)
+	if is_instance_valid(enemy) and _fights_posture(enemy):
+		return
+	var kind: String = String(hit.get("kind", ""))
+	if kind == "":
+		return
 	if kind == Companion.ASSIST_TRIGGER and assist_ready():
-		_call_assist(hit["at"], float(hit["result"]["dealt"]))
+		var at: Vector3 = hit["at"] if hit.has("at") else ((enemy as Node3D).global_position if is_instance_valid(enemy) else ctx.player.ball_position())
+		_call_assist(at, dealt)
 		return
 	_charge_assist(kind)
 

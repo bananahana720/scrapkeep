@@ -675,9 +675,11 @@ func _sample_statuses() -> void:
 	var seen := {}
 	var pool: Array = _enemy_pool()
 	for node in pool:
-		if not (node is Node3D) or not is_instance_valid(node) or not node.has_method("diegetic_status_active"):
+		if not is_instance_valid(node) or not (node is Node3D) or not node.has_method("diegetic_status_active"):
 			continue
 		var enemy := node as Node3D
+		if not enemy.is_inside_tree() or enemy.is_queued_for_deletion():
+			continue
 		if enemy.has_method("is_dead") and enemy.is_dead():
 			continue
 		var id := enemy.get_instance_id()
@@ -826,7 +828,7 @@ func _draw_cables(delta: float) -> void:
 
 static func _boss_of(enemy: Node) -> String:
 	var holder = enemy.get("fleet")
-	if holder == null or not holder is Object or holder.get_script() == null:
+	if not is_instance_valid(holder) or not (holder is Object) or holder.get_script() == null:
 		return ""
 	return _boss_from_script(holder.get_script())
 
@@ -857,7 +859,7 @@ func _brindle_at() -> Vector3:
 	var boss = ctx.get("boss")
 	for piece in ["scooter", "ship"]:
 		var node = boss.get(piece) if boss != null else null
-		if node is Node3D and is_instance_valid(node) and node.is_inside_tree() and (piece == "ship" or node.visible):
+		if is_instance_valid(node) and node is Node3D and node.is_inside_tree() and (piece == "ship" or node.visible):
 			return node.global_position
 	return _boss_at
 
@@ -893,7 +895,7 @@ func _on_boss_defeated() -> void:
 	var at := _brindle_at() if boss == "brindle" else _boss_at
 	var stub = ctx.get("boss")
 	var warden = stub.get("warden") if stub != null and boss != "brindle" else null
-	if warden is Node3D and is_instance_valid(warden) and warden.is_inside_tree():
+	if is_instance_valid(warden) and warden is Node3D and warden.is_inside_tree():
 		at = warden.global_position
 	boss_fall(boss, at)
 
