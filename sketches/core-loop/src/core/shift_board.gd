@@ -81,6 +81,8 @@ const WORLD_RUNGS := {
 		"when": {"earned": "dig_mark_tally"}, "stamp": "LOGGED", "pays": {"mark": "dig_mark_tally"}},
 	"dig_mark_cannon": {"name": "Cannon's Dig Mark", "text": "Still the Waking flying the Cannon.", "act": 2, "gate_rung": "brindle_routed", "pilot": "remembered_cannon",
 		"when": {"earned": "dig_mark_cannon"}, "stamp": "LOGGED", "pays": {"mark": "dig_mark_cannon"}},
+	"dig_mark_patch": {"name": "Patch's Dig Mark", "text": "Still the Waking flying Patch.", "act": 2, "gate_rung": "brindle_routed", "pilot": "line_splicer",
+		"when": {"earned": "dig_mark_patch"}, "stamp": "LOGGED", "pays": {"mark": "dig_mark_patch"}},
 	"highdraft_reached": {"name": "Highdraft Reached", "text": "Climb into the Highdraft cableways.", "act": 3, "gate_rung": "waking_stilled",
 		"when": {"earned": "highdraft_reached"}, "stamp": "LOGGED", "pays": {"cosmetic": "paint_any_sky"}},
 	"highdraft_warden": {"name": "Crown Breaker", "text": "Break a Mind Warden in the Highdraft.", "act": 3, "gate_rung": "waking_stilled",
@@ -101,6 +103,8 @@ const WORLD_RUNGS := {
 		"when": {"earned": "crown_mark_tally"}, "stamp": "LOGGED", "pays": {"mark": "crown_mark_tally"}},
 	"crown_mark_cannon": {"name": "Cannon's Crown Mark", "text": "Quiet the Mind flying the Cannon.", "act": 3, "gate_rung": "waking_stilled", "pilot": "remembered_cannon",
 		"when": {"earned": "crown_mark_cannon"}, "stamp": "LOGGED", "pays": {"mark": "crown_mark_cannon"}},
+	"crown_mark_patch": {"name": "Patch's Crown Mark", "text": "Quiet the Mind flying Patch.", "act": 3, "gate_rung": "waking_stilled", "pilot": "line_splicer",
+		"when": {"earned": "crown_mark_patch"}, "stamp": "LOGGED", "pays": {"mark": "crown_mark_patch"}},
 	"patch_backdoor": {"name": "Unsigned Trail", "text": "Find all three wire rooms along the trail.", "act": 3, "gate_rung": "brindle_routed",
 		"hidden_until_stamped": true, "when": {"earned": "ach_patch_trail"}, "stamp": "FOUND", "pays": {"mark": "patch_backdoor"}},
 }

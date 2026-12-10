@@ -162,6 +162,7 @@ func _physics_process(_delta: float) -> bool:
 	if ticks == 3:
 		run_policy()
 		_check_a9_morph_driver()
+		_check_live_hero_assets_morphs()
 		print("pilot_reactions_test: %s%s" % ["PASS" if failures == 0 else "FAIL", " (policy fixture only)" if policy_only else ""])
 		game.queue_free()
 		quit(0 if failures == 0 else 1)
@@ -385,3 +386,74 @@ func _check_a9_morph_driver() -> void:
 	cannon_pilot.free()
 	partial_pilot.free()
 	plain_pilot.free()
+
+
+func _pilot_morph_value(pilot: Node, shape_name: StringName) -> float:
+	var best := 0.0
+	for mi in Reactions.collect_morph_meshes(pilot):
+		var idx := mi.find_blend_shape_by_name(shape_name)
+		if idx >= 0:
+			best = maxf(best, mi.get_blend_shape_value(idx))
+	return best
+
+
+func _check_live_hero_assets_morphs() -> void:
+	const ClassPreview := preload("res://src/ui/class_preview.gd")
+	var hero = game.presentation.hero_assets
+	var player = game.player
+
+	# Switch to remembered_cannon and verify live HeroAssets pilot GLB receives A9 morphs.
+	player.fit_class(ClassDef.by_id("remembered_cannon"))
+	hero._process(0.0)
+	var cannon_rec: Dictionary = hero.shell_of(player)
+	var cannon_pilot: Node = cannon_rec.get("pilot")
+	check("live HeroAssets binds PilotReactions driver on pilot", cannon_pilot != null and Reactions.driver_of(cannon_pilot) != null)
+	if cannon_pilot != null:
+		hero._process(20.0)
+		check("live HeroAssets pilot_impulse drives player_hit morphs", hero.pilot_impulse("player_hit") >= 1)
+		for _i in 10:
+			hero._process(0.016)
+		var wince_w := _pilot_morph_value(cannon_pilot, &"wince_squint")
+		var iris_w := _pilot_morph_value(cannon_pilot, &"aperture_iris")
+		check("live Cannon GLB mesh receives non-zero wince_squint & aperture_iris", wince_w > 0.4 and iris_w > 0.3)
+
+		hero._process(20.0)
+		check("live HeroAssets react(boss_defeated) fires", hero.react(player, "boss_defeated"))
+		for _i in 10:
+			hero._process(0.016)
+		var cheer_w := _pilot_morph_value(cannon_pilot, &"cheer_grin")
+		check("live Cannon GLB mesh receives non-zero cheer_grin on boss_defeated", cheer_w > 0.5)
+		finish(cannon_rec)
+
+	# Switching pilot cleanly resets old driver and binds new driver for line_splicer (Patch).
+	player.fit_class(ClassDef.by_id("line_splicer"))
+	hero._process(0.0)
+	check("switching pilot resets previous PilotReactions driver", cannon_pilot == null or not is_instance_valid(cannon_pilot) or Reactions.driver_of(cannon_pilot) == null)
+	var patch_rec: Dictionary = hero.shell_of(player)
+	var patch_pilot: Node = patch_rec.get("pilot")
+	check("live HeroAssets binds PilotReactions driver for line_splicer", patch_pilot != null and Reactions.driver_of(patch_pilot) != null)
+	if patch_pilot != null:
+		hero._process(20.0)
+		game.events.harpoon_smashed.emit(null, Vector3(1, 2, 3), 30.0)
+		for _i in 10:
+			hero._process(0.016)
+		var shout_w := _pilot_morph_value(patch_pilot, &"shout_open")
+		check("live Patch GLB mesh receives non-zero shout_open on harpoon_smashed", shout_w > 0.4)
+		finish(patch_rec)
+
+	# Showcase rig (ClassPreview) binds, steps, and resets PilotReactions cleanly via public API.
+	var preview := ClassPreview.new(ClassDef.by_id("line_splicer"))
+	root.add_child(preview)
+	var pv_pilot: Node = preview.ball.find_child("AnimatedPilot", true, false) if preview.ball != null else null
+	check("ClassPreview binds PilotReactions driver", pv_pilot != null and Reactions.driver_of(pv_pilot) != null)
+	if pv_pilot != null:
+		preview.sitting = true
+		preview.open = 1.0
+		preview.track_focus()
+		for _i in 10:
+			preview._process(0.016)
+		check("ClassPreview steps live morph weights on reaction", _pilot_morph_value(pv_pilot, &"cheer_grin") > 0.5)
+		preview.reset()
+		check("ClassPreview reset() clears PilotReactions driver and morph weights",
+			Reactions.driver_of(pv_pilot) == null and is_zero_approx(_pilot_morph_value(pv_pilot, &"cheer_grin")))
+	preview.free()

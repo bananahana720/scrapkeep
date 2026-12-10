@@ -402,7 +402,7 @@ func _gimbal(pod: MeshInstance3D) -> void:
 				known.append("%s %.4f (recorded %.4f)" % [p, envelope[p], KNOWN_OVER[p]])
 		else:
 			worst = maxf(worst, envelope[p])
-	_t.check("envelope covers six pilots", envelope.size() == 6, str(envelope))
+	_t.check("envelope covers seven pilots", envelope.size() == 7, str(envelope))
 	_t.check("gimbal clears the pilots", lo - worst >= CLEARANCE - 0.0001 and worst > 0.0,
 		"inner ring at %.4f m, widest kept clip outside KNOWN_OVER %.4f m, clearance %.4f (want %.2f)" % [lo, worst, lo - worst, CLEARANCE])
 	_t.check("known over-reach unchanged", known.is_empty(),

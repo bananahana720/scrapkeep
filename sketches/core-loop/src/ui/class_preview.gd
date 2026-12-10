@@ -236,6 +236,8 @@ func _build_shell() -> void:
 func _refit_shell() -> void:
 	if antic != null:
 		antic.seat()
+	if _pilot != null and is_instance_valid(_pilot):
+		PilotReactions.reset_driver(_pilot)
 	var at := _core.transform
 	var facing := _pod.rotation.y
 	for node in [_core, _pod]:
@@ -289,6 +291,8 @@ func _reset_liveliness() -> void:
 		_glance.turn = 0.0
 		if _pilot != null and is_instance_valid(_pilot) and _pilot.is_inside_tree():
 			_glance.observe(false, Vector3.ZERO, 1.0)
+	if _pilot != null and is_instance_valid(_pilot):
+		PilotReactions.reset_driver(_pilot)
 
 
 func _fit_pilot() -> void:
@@ -301,6 +305,9 @@ func _fit_pilot() -> void:
 	_liveliness = _glance.liveliness() if _glance != null else PilotLiveliness.attach(_pilot, _shell_id(def.id))
 	if _liveliness != null:
 		_liveliness.set("reduced_motion_override", 1 if _is_reduced_motion() else 0)
+	var morph_drv = PilotReactions.driver_for(_pilot, _shell_id(def.id))
+	if morph_drv != null:
+		morph_drv.set_reduced_motion(_is_reduced_motion())
 	antic = PilotAntics.new({"holder": ball, "core": _core, "pod": _pod, "pilot": _pilot, "animator": _animator}, _shell_id(def.id))
 	seat_pilot()
 
@@ -316,6 +323,7 @@ func focus_clip() -> String:
 	_animator.advance(0.0)
 	if not _animator.animation_finished.is_connected(_on_clip_finished):
 		_animator.animation_finished.connect(_on_clip_finished)
+	PilotReactions.drive_reaction(_pilot, UNLOCK_CLIP, _shell_id(def.id))
 	return UNLOCK_CLIP
 
 
@@ -488,6 +496,8 @@ func _process(delta: float) -> void:
 		if _liveliness != null and is_instance_valid(_liveliness):
 			_liveliness.set("liveliness_weight", 0.0)
 			_liveliness.reset_state()
+		if _pilot != null and is_instance_valid(_pilot):
+			PilotReactions.reset_driver(_pilot)
 		_frame(smoothstep(0.0, 1.0, open))
 		return
 	_time += delta
@@ -530,6 +540,8 @@ func _step_antic() -> void:
 		var phase := fmod(_time + float(hash(String(def.id)) % 1000) / 1000.0 * ANTIC_PERIOD, ANTIC_PERIOD)
 		t = (phase - (ANTIC_PERIOD - PilotAntics.LENGTH)) / PilotAntics.LENGTH
 	antic.apply(t)
+	if not was_out and antic.out and _pilot != null and is_instance_valid(_pilot) and def != null:
+		PilotReactions.drive_reaction(_pilot, "big_cheer", _shell_id(def.id))
 	if was_out and not antic.out:
 		seat_pilot()
 
@@ -542,6 +554,11 @@ func _step_liveliness(delta: float) -> void:
 		_liveliness.set("liveliness_weight", 0.0 if (out or rm) else 1.0)
 	if _glance != null and is_instance_valid(_glance) and _pilot != null and is_instance_valid(_pilot) and _pilot.is_inside_tree():
 		_glance.observe(not playing() and not out and not rm, _camera.global_position if _camera != null and _camera.is_inside_tree() else Vector3.ZERO, delta)
+	if _pilot != null and is_instance_valid(_pilot):
+		var drv = PilotReactions.driver_for(_pilot, _shell_id(def.id) if def != null else "")
+		if drv != null:
+			drv.set_reduced_motion(rm)
+			PilotReactions.step_driver(_pilot, delta)
 
 
 func looking() -> bool:

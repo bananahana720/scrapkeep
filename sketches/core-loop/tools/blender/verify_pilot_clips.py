@@ -55,6 +55,7 @@ CAP_HAND_M = 0.02
 SPINE = ('pelvis', 'spine_01', 'spine_02', 'neck', 'head')
 SOFT = ('ear.R', 'ear.L', 'tail.01', 'tail.02', 'crest', 'jaw', 'curl.R', 'curl.L')
 HANDS = ('hand.R', 'hand.L')
+STANDARD_MORPHS = ('blink', 'wince_squint', 'cheer_grin', 'brace_grimace', 'shout_open', 'species_quirk')
 FLOAT = 5126
 COMPONENTS = {'SCALAR': 1, 'VEC3': 3, 'VEC4': 4}
 
@@ -269,6 +270,19 @@ def check_structure(doc, binary, blob, base_doc, base_bin, data, pilot, has_tabl
     info['animation_bytes'] = animation_bytes(doc)
     if len(blob) > GLB_CAP or info['animation_bytes'] > ANIM_CAP:
         raise Failure('check 7: size %d bytes (cap %d), animation data %d bytes (cap %d)' % (len(blob), GLB_CAP, info['animation_bytes'], ANIM_CAP))
+    required_morphs = list(STANDARD_MORPHS) + (['aperture_iris'] if pilot == 'cannon' else [])
+    morph_names = set()
+    for mesh in doc.get('meshes', []):
+        names_here = mesh.get('extras', {}).get('targetNames', [])
+        if names_here:
+            primitives = mesh.get('primitives', [])
+            if not primitives or any(len(p.get('targets', [])) < len(names_here) for p in primitives):
+                raise Failure('check 18: mesh %s declares targetNames %s without matching primitive targets' % (mesh.get('name'), names_here))
+            morph_names.update(names_here)
+    missing_morphs = [m for m in required_morphs if m not in morph_names]
+    if missing_morphs:
+        raise Failure('check 18: missing A9 morph targets: %s' % missing_morphs)
+    info['morphs'] = sorted(morph_names)
 
 
 def _hierarchy(doc, joints):

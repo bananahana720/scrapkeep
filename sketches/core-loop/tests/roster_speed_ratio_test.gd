@@ -115,7 +115,7 @@ func _run() -> void:
 	print("declared ratio: cruise %.2fx median enemy (comps start value), fast enemy above %.2fx cruise"
 		% [Roster.RUN_TO_MEDIAN_RATIO, Roster.FAST_ENEMY_RATIO])
 	var pilots := _pilots()
-	_t.eq("six pilots", pilots.size(), 6)
+	_t.eq("seven pilots", pilots.size(), 7)
 	for pilot in pilots:
 		_t.check("pilot speeds finite %s" % pilot["id"], is_finite(pilot["cruise"]) and pilot["cruise"] > 0.0 and pilot["boost"] > pilot["cruise"])
 		print("%s: cruise %.1f (%.2fx median, %.2fx p90), boost %.1f (%.2fx median)"

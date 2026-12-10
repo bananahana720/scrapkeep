@@ -15,6 +15,7 @@ const CosmeticPresentation := preload("res://src/presentation/cosmetic_presentat
 const ClassPreview := preload("res://src/ui/class_preview.gd")
 const PilotGlance := preload("res://src/presentation/pilot_glance.gd")
 const PilotLiveliness := preload("res://src/presentation/pilot_liveliness.gd")
+const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
 const WorldGrade := preload("res://src/presentation/world_grade.gd")
 const CampCraftMeshes := preload("res://src/presentation/craft/camp_craft_meshes.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
@@ -269,6 +270,8 @@ func _notification(what: int) -> void:
 		_sync_viewport_update_mode()
 		_sync_viewport_update_mode.call_deferred()
 	elif what == NOTIFICATION_PREDELETE:
+		if _rec.get("pilot") != null and is_instance_valid(_rec.pilot):
+			PilotReactions.reset_driver(_rec.pilot)
 		if _painter != null:
 			_painter.free()
 		if _decal_view != null:
@@ -420,6 +423,8 @@ func refresh_preview(animate := true) -> void:
 	if key != _look_key or _rec.is_empty():
 		var hop: bool = _look_key != "" and not _look_key.begins_with(pilot + "|")
 		_decal_view._decal = {}
+		if _rec.get("pilot") != null and is_instance_valid(_rec.pilot):
+			PilotReactions.reset_driver(_rec.pilot)
 		if _ball != null:
 			_pivot.remove_child(_ball)
 			_ball.free()
@@ -441,10 +446,15 @@ func refresh_preview(animate := true) -> void:
 				_liveliness.set("reduced_motion_override", 1 if reduced_motion else 0)
 			_rec["glance"] = _glance
 			_rec["liveliness"] = _liveliness
+			var morph_drv = PilotReactions.driver_for(_rec.pilot, pilot)
+			if morph_drv != null:
+				morph_drv.set_reduced_motion(reduced_motion)
+			_rec["morph_driver"] = morph_drv
 		if fitted.get("animator") != null:
 			fitted.animator.stop()
 		_painter.set_heft_class(_rec, preview_heft(), moving)
 		if hop and moving and _rec.pilot != null:
+			PilotReactions.drive_reaction(_rec.pilot, "class_up", pilot)
 			var seat: Vector3 = _rec.pilot.position
 			_rec.pilot.position = seat + Vector3(0.0, 0.5, 0.0)
 			_rec.pilot.create_tween().tween_property(_rec.pilot, "position", seat, HOP_SECONDS).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
@@ -763,6 +773,8 @@ func click_card(card) -> bool:
 	if card.id != "" and _profile.mark_seen(card.id):
 		_seen_dirty = true
 	refresh()
+	if _rec.get("pilot") != null and is_instance_valid(_rec.pilot):
+		PilotReactions.drive_reaction(_rec.pilot, "big_cheer", pilot)
 	var worn := card_for(card.id)
 	if worn != null and not reduced_motion and worn.is_inside_tree():
 		worn.scale = Vector2(0.9, 0.9)
@@ -940,7 +952,8 @@ func layout(screen: Vector2) -> void:
 	var fit := int((right_w + CARD_GAP) / (CARD + CARD_GAP))
 	_grid.columns = clampi(mini(fit, 4 if screen.x >= 1600.0 else 3), 1, 4)
 	var pilot_w: float = rows["pilot"].custom_minimum_size.x
-	var portrait_w: float = (right_w - pilot_w - 6.0 * 6.0) / 6.0
+	var cols := float(maxi(1, ClassDef.all().size()))
+	var portrait_w: float = (right_w - pilot_w - cols * 6.0) / cols
 	for portrait in _portraits.values():
 		portrait.custom_minimum_size = Vector2(minf(PORTRAIT, portrait_w), PORTRAIT)
 	_column.position = Vector2(right_x, HEADER_H)
@@ -959,9 +972,15 @@ func _process(delta: float) -> void:
 		_liveliness.set("reduced_motion_override", 1 if reduced_motion else 0)
 		_liveliness.set("liveliness_weight", 0.0 if reduced_motion else 1.0)
 	if _glance != null and is_instance_valid(_glance):
-		var pilot = _rec.get("pilot")
-		if pilot != null and is_instance_valid(pilot) and (pilot as Node).is_inside_tree():
+		var pilot_node = _rec.get("pilot")
+		if pilot_node != null and is_instance_valid(pilot_node) and (pilot_node as Node).is_inside_tree():
 			_glance.observe(not reduced_motion and not _dragging, _camera.global_position if _camera != null and _camera.is_inside_tree() else Vector3.ZERO, delta)
+	var morph_pilot = _rec.get("pilot")
+	if morph_pilot != null and is_instance_valid(morph_pilot):
+		var drv = PilotReactions.driver_for(morph_pilot, pilot)
+		if drv != null:
+			drv.set_reduced_motion(reduced_motion)
+			PilotReactions.step_driver(morph_pilot, delta)
 	if not reduced_motion and not _dragging and _pivot != null:
 		if _spin_wait > 0.0:
 			_spin_wait = maxf(0.0, _spin_wait - delta)
@@ -990,6 +1009,9 @@ func _reset_liveliness() -> void:
 		var pilot = _rec.get("pilot")
 		if pilot != null and is_instance_valid(pilot) and (pilot as Node).is_inside_tree():
 			_glance.observe(false, Vector3.ZERO, 1.0)
+	var pilot_node = _rec.get("pilot")
+	if pilot_node != null and is_instance_valid(pilot_node):
+		PilotReactions.reset_driver(pilot_node)
 
 
 func _age_new_marks(delta: float) -> void:

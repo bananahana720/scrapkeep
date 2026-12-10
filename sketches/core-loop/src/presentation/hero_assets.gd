@@ -239,6 +239,10 @@ func _exit_tree() -> void:
 		if is_instance_valid(connection.bus) and connection.bus.is_connected(connection.event, connection.callback):
 			connection.bus.disconnect(connection.event, connection.callback)
 	_reaction_connections.clear()
+	for rec in _players.values():
+		var pilot = rec.get("pilot")
+		if pilot != null and is_instance_valid(pilot):
+			PilotReactions.reset_driver(pilot)
 	for rec in _wardens.values():
 		_restore_warden(rec)
 	_wardens.clear()
@@ -541,6 +545,11 @@ func _fit(rec: Dictionary) -> void:
 	if rec["class"] == id and rec.get("tint") == tint and rec.get("variant", "") == variant:
 		rec["paint_id"] = paint_id
 		return
+	var old_pilot = rec.get("pilot")
+	if old_pilot != null and is_instance_valid(old_pilot):
+		PilotReactions.reset_driver(old_pilot)
+	rec["pilot"] = null
+	rec["morph_driver"] = null
 	for key in ["core", "pod"]:
 		var old = rec[key]
 		if old != null and is_instance_valid(old):
@@ -590,6 +599,7 @@ func _process(delta: float) -> void:
 		_steer_pod(rec, player, delta)
 		_step_mecha(rec, player, delta)
 		_step_weapon_rig(rec, delta)
+		_step_pilot_morphs(rec, delta)
 	if (_tuck_tick % 2) == 0:
 		_tuck_chunks()
 	_tuck_tick += 1
@@ -1742,6 +1752,10 @@ func _fit_pilot(rec: Dictionary) -> void:
 	var animator = fitted.get("animator")
 	rec["animator"] = animator
 	rec["pilot"] = pilot
+	rec["morph_driver"] = PilotReactions.driver_for(pilot, rec["class"])
+	if rec["morph_driver"] != null:
+		var reduced: bool = MotionPrefs.reduced_motion or PilotAntics.reduced_motion or bool(rec.get("reduced_pref", false))
+		rec["morph_driver"].set_reduced_motion(reduced)
 	rec["glance"] = PilotGlance.seat(pilot, rec["class"]) if BallLooks.PLATED.has(ball_look()) else null
 	rec["liveliness"] = _dress_live_pilot(rec) if rec["glance"] != null else null
 	rec["reaction"] = ""
@@ -1776,10 +1790,29 @@ func _dress_live_pilot(rec: Dictionary) -> SkeletonModifier3D:
 func pilot_impulse(event: String) -> int:
 	var moved := 0
 	for rec in _players.values():
+		var hit := false
 		var live = rec.get("liveliness")
 		if live != null and is_instance_valid(live) and live.trigger_reaction(event):
+			hit = true
+		var pilot = rec.get("pilot")
+		if pilot != null and is_instance_valid(pilot) and PilotReactions.drive_reaction(pilot, event, String(rec.get("class", ""))):
+			hit = true
+		if hit:
 			moved += 1
 	return moved
+
+
+func _step_pilot_morphs(rec: Dictionary, delta: float) -> void:
+	var pilot = rec.get("pilot")
+	if pilot == null or not is_instance_valid(pilot):
+		return
+	var drv = PilotReactions.driver_for(pilot, String(rec.get("class", "")))
+	if drv != null:
+		if not rec.has("reduced_pref") or (_tuck_tick % 8) == 0:
+			rec["reduced_pref"] = profile != null and profile.has_method("get_setting") and bool(profile.get_setting("reduced_motion", false))
+		var reduced: bool = MotionPrefs.reduced_motion or PilotAntics.reduced_motion or bool(rec.get("reduced_pref", false))
+		drv.set_reduced_motion(reduced)
+		PilotReactions.step_driver(pilot, delta)
 
 
 func fit_pilot_into(pod: Node3D, class_id: String, class_color: Color) -> Dictionary:
@@ -1935,6 +1968,7 @@ func _start_reaction(rec: Dictionary, clip: String, priority: int, blend: float,
 			mecha.cast(clip, contact.control, contact.seconds)
 	var pilot_node = rec.get("pilot")
 	if pilot_node != null and is_instance_valid(pilot_node):
+		PilotReactions.drive_reaction(pilot_node, clip, String(rec.get("class", "")))
 		for outfit_player in pilot_node.find_children("OutfitAnimator", "AnimationPlayer", true, false):
 			if outfit_player.has_animation(clip):
 				outfit_player.play(clip, blend)
@@ -2587,7 +2621,9 @@ func _update_warden_body(rec: Dictionary) -> void:
 	var core_e: float = float(look_node.core_material().emission_energy_multiplier)
 	if absf(core_e - float(rec.get("last_core_e", -1.0))) > 0.002:
 		rec["last_core_e"] = core_e
-		(rec.materials.ancient_light_base as StandardMaterial3D).emission_energy_multiplier = core_e
+		var base_light := rec.materials.get("ancient_light_base") as StandardMaterial3D
+		if base_light != null:
+			base_light.emission_energy_multiplier = core_e
 	var seam: float = float(kit_node.seam_material().emission_energy_multiplier)
 	if absf(seam - float(rec.get("last_body_seam", -1.0))) > 0.002:
 		rec["last_body_seam"] = seam

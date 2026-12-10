@@ -15,6 +15,7 @@ const Worlds := preload("res://src/core/worlds.gd")
 const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
 const PilotGlance := preload("res://src/presentation/pilot_glance.gd")
 const PilotLiveliness := preload("res://src/presentation/pilot_liveliness.gd")
+const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 const PILOTS := [
@@ -395,6 +396,14 @@ func set_reduced_motion(on: bool) -> void:
 		if on and glance != null and is_instance_valid(glance):
 			glance.observe(false, Vector3.ZERO, 1.0)
 			glance.turn = 0.0
+		var pilot = rec.get("pilot")
+		if pilot != null and is_instance_valid(pilot):
+			if on:
+				PilotReactions.reset_driver(pilot)
+			else:
+				var drv = PilotReactions.driver_for(pilot, String(rec.get("class_id", "")))
+				if drv != null:
+					drv.set_reduced_motion(false)
 
 
 func _reset_liveliness() -> void:
@@ -409,6 +418,9 @@ func _reset_liveliness() -> void:
 			var pilot = rec.get("pilot")
 			if pilot != null and is_instance_valid(pilot) and (pilot as Node).is_inside_tree():
 				glance.observe(false, Vector3.ZERO, 1.0)
+		var pilot_node = rec.get("pilot")
+		if pilot_node != null and is_instance_valid(pilot_node):
+			PilotReactions.reset_driver(pilot_node)
 
 
 func _step_liveliness(delta: float) -> void:
@@ -431,6 +443,14 @@ func _step_liveliness(delta: float) -> void:
 		var glance = rec.get("glance")
 		if glance != null and is_instance_valid(glance) and (pilot as Node).is_inside_tree():
 			glance.observe(active and not antic_out and not rm, eye, delta)
+		var was_antic: bool = bool(rec.get("was_antic", false))
+		rec["was_antic"] = antic_out
+		var drv = PilotReactions.driver_for(pilot, String(rec.get("class_id", "")))
+		if drv != null:
+			drv.set_reduced_motion(rm or not active)
+			if antic_out and not was_antic and active and not rm:
+				PilotReactions.drive_reaction(pilot, "big_cheer", String(rec.get("class_id", "")))
+			PilotReactions.step_driver(pilot, delta)
 
 
 func looking() -> bool:
@@ -641,7 +661,10 @@ func _build_shell(row: Dictionary) -> PilotAntics:
 	var live: SkeletonModifier3D = glance.liveliness() if glance != null else PilotLiveliness.attach(fitted.pilot, shell_key)
 	if live != null:
 		live.set("reduced_motion_override", 1 if _reduced_motion() else 0)
-	_deck_pilots.append({"holder": holder, "pilot": fitted.pilot, "glance": glance, "liveliness": live, "class_id": shell_key})
+	var morph_drv = PilotReactions.driver_for(fitted.pilot, shell_key)
+	if morph_drv != null:
+		morph_drv.set_reduced_motion(_reduced_motion())
+	_deck_pilots.append({"holder": holder, "pilot": fitted.pilot, "glance": glance, "liveliness": live, "morph_driver": morph_drv, "was_antic": false, "class_id": shell_key})
 	return PilotAntics.new({"holder": holder, "core": core, "pod": pod, "pilot": fitted.pilot, "animator": fitted.animator}, shell_key)
 
 
@@ -664,6 +687,9 @@ func cast_hero(id := "") -> void:
 			deck_antics.remove_at(antic)
 		for i in range(_deck_pilots.size() - 1, -1, -1):
 			if _deck_pilots[i].get("holder") == spare:
+				var old_pilot = _deck_pilots[i].get("pilot")
+				if old_pilot != null and is_instance_valid(old_pilot):
+					PilotReactions.reset_driver(old_pilot)
 				_deck_pilots.remove_at(i)
 		spare.free()
 		spare = null
