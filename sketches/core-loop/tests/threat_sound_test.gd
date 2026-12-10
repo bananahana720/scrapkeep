@@ -77,6 +77,8 @@ func _check() -> void:
 		var kind: String = cue[0]
 		if not kind in EventKinds.THREAT_ROWS:
 			continue
+		if cue[2] in ["room", "duck", "restore", "stop"]:
+			continue
 		var key := "%s/%s" % [kind, cue[1]]
 		counts[key] = int(counts.get(key, 0)) + 1
 		timing = timing and cue[2] == "now"
