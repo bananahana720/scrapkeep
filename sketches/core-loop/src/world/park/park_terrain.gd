@@ -9,6 +9,7 @@ const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PylonBite := preload("res://src/world/pylon_bite.gd")
 const ParkStamps := preload("res://src/world/park/park_stamps.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const ThreadGuard := preload("res://src/core/thread_guard.gd")
 const GROUND_FLOOR_ID := 0
 const GROUND_STRATA_ID := 1
@@ -256,14 +257,7 @@ static func make_render(parent: Node, label: String) -> Node3D:
 	return node
 
 
-const FLOOR_PATCHES := {
-	"park_dam": {"scour": Color(0.72, 0.64, 0.57), "stain": Color(0.88, 0.76, 0.64), "scour_scale": 0.05, "stain_scale": 0.11},
-	"park_flume": {"scour": Color(0.74, 0.66, 0.58), "stain": Color(0.89, 0.78, 0.66), "scour_scale": 0.05, "stain_scale": 0.10},
-	"park_pit": {"scour": Color(0.70, 0.61, 0.54), "stain": Color(0.86, 0.74, 0.61), "scour_scale": 0.045, "stain_scale": 0.095},
-	"park_sinkhole": {"scour": Color(0.68, 0.60, 0.54), "stain": Color(0.84, 0.73, 0.62), "scour_scale": 0.048, "stain_scale": 0.10},
-	"park_islands": {"scour": Color(0.73, 0.65, 0.58), "stain": Color(0.90, 0.79, 0.68), "scour_scale": 0.05, "stain_scale": 0.11},
-	"park_crown": {"scour": Color(0.75, 0.68, 0.62), "stain": Color(0.91, 0.82, 0.72), "scour_scale": 0.052, "stain_scale": 0.115},
-}
+const FLOOR_PATCHES := ParkDefs.FLOOR_PATCHES
 const PATCH_NOISE_PX := 256
 static var _patch_noise: Texture2D
 

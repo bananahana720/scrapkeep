@@ -1,6 +1,7 @@
 extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 
 # The interact key's vocabulary (LOOP-REDESIGN section 9). One key is interact everywhere, and
 # every interactable belongs to one of five families. A family is one shape, one colour,
@@ -78,35 +79,9 @@ const PLACEMENTS := {
 
 # Verified flat OPEN/DOOR_OK spots on each production park_* stage for D10 interactables,
 # separate from PLACEMENTS so stage_defs map checks remain exact.
-const PARK_PLACEMENTS := {
-	"park_dam": [
-		{"id": "dam_bet_crate", "device": "bet_crate", "at": Vector2(-360.0, -496.0), "face": Vector2(0.0, -1.0)},
-	],
-	"park_flume": [
-		{"id": "flume_bet_crate", "device": "bet_crate", "at": Vector2(-288.0, -496.0), "face": Vector2(0.0, -1.0)},
-	],
-	"park_pit": [
-		{"id": "pit_bet_crate", "device": "bet_crate", "at": Vector2(-280.0, -496.0), "face": Vector2(0.0, -1.0)},
-	],
-	"park_sinkhole": [
-		{"id": "sinkhole_bet_crate", "device": "bet_crate", "at": Vector2(-320.0, -496.0), "face": Vector2(0.0, -1.0)},
-	],
-	"park_islands": [
-		{"id": "islands_bet_crate", "device": "bet_crate", "at": Vector2(-64.0, -488.0), "face": Vector2(0.0, -1.0)},
-	],
-	"park_crown": [
-		{"id": "crown_bet_crate", "device": "bet_crate", "at": Vector2(-200.0, -496.0), "face": Vector2(0.0, -1.0)},
-	],
-}
+const PARK_PLACEMENTS := ParkDefs.PARK_PLACEMENTS
 
-const PARK_RELIC_SPOTS := {
-	"park_dam": Vector2(168.0, -496.0),
-	"park_flume": Vector2(88.0, -496.0),
-	"park_pit": Vector2(88.0, -496.0),
-	"park_sinkhole": Vector2(48.0, -496.0),
-	"park_islands": Vector2(-344.0, 136.0),
-	"park_crown": Vector2(112.0, -496.0),
-}
+const PARK_RELIC_SPOTS := ParkDefs.PARK_RELIC_SPOTS
 
 
 static func placements_for(map_id: String) -> Array:

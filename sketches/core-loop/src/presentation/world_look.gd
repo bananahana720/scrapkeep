@@ -2,6 +2,7 @@ extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
 const BakeLook := preload("res://src/presentation/bake_look.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 
 const ROWS := {
 	1: {"name": "spillway", "sky": "hdri", "background": Color("243b43"),
@@ -342,12 +343,13 @@ static func stage_look(stage: int, world: int, map := "", park_file := {}, look_
 	look.merge(time_row(stage), true)
 	if not time_id(stage).is_empty():
 		look["time"] = time_id(stage)
-	if world == 2 and not park.is_empty():
-		for key in ["energy", "exposure", "saturation", "fill", "sun_energy", "sun_color", "ambient", "grade"]:
+	if not park.is_empty():
+		for key in Worlds.park_keep_time_keys(world):
 			if park.has(key):
 				look[key] = park[key]
-	if world == 3 and not park.is_empty() and look.get("time", "") == "dusk":
-		look["sun_color"] = Color("f0b478")
+		var dusk_sun = Worlds.park_dusk_sun_color(world)
+		if dusk_sun != null and look.get("time", "") == "dusk":
+			look["sun_color"] = dusk_sun
 	if base.get("sky") == "dome":
 		look.energy = base.energy
 		look.sun_energy = base.sun_energy
@@ -356,7 +358,7 @@ static func stage_look(stage: int, world: int, map := "", park_file := {}, look_
 		look.merge(variant, true)
 		look["fog"] = {"density": float(look.fog.get("density", 0.0)), "color": variant.fog_color}
 		look["look_id"] = look_id
-	if world == 2 and not w2_proto_variant.is_empty() and W2_PROTO_VARIANTS.has(w2_proto_variant):
+	if Worlds.park_proto_variants(world) and not w2_proto_variant.is_empty() and W2_PROTO_VARIANTS.has(w2_proto_variant):
 		return stage_look_proto(stage, world, map, park_file, w2_proto_variant, look_id)
 	return look
 
@@ -366,7 +368,7 @@ static func stage_look_proto(stage: int, world: int, map := "", park_file := {},
 	w2_proto_variant = ""
 	var look := stage_look(stage, world, map, park_file, look_id)
 	w2_proto_variant = saved
-	if world != 2 or not W2_PROTO_VARIANTS.has(proto_id):
+	if not Worlds.park_proto_variants(world) or not W2_PROTO_VARIANTS.has(proto_id):
 		return look
 	var proto: Dictionary = W2_PROTO_VARIANTS[proto_id]
 	look.merge(proto, true)

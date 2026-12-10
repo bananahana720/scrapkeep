@@ -19,8 +19,8 @@ const ENDING_LOG_3 := [
 
 const ROWS := [
 	{"id": 1, "name": "Spillway Works", "boss": "brindle", "final": false, "scenery": "spillway_scenery", "world_one_rules": true, "ending_log": ENDING_LOG_1, "hotwire_cap": 1, "panel_drop": {"chance": 0.32, "pity": 0.06}},
-	{"id": 2, "name": "The Dig", "boss": "waking", "final": false, "scenery": "dig_scenery", "world_one_rules": false, "ending_log": ENDING_LOG_2, "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}},
-	{"id": 3, "name": "The Highdraft", "boss": "mind", "final": true, "scenery": "highdraft_scenery", "world_one_rules": false, "ending_log": ENDING_LOG_3, "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}},
+	{"id": 2, "name": "The Dig", "boss": "waking", "final": false, "scenery": "dig_scenery", "world_one_rules": false, "ending_log": ENDING_LOG_2, "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}, "park_keep_time_keys": ["energy", "exposure", "saturation", "fill", "sun_energy", "sun_color", "ambient", "grade"], "park_proto_variants": true},
+	{"id": 3, "name": "The Highdraft", "boss": "mind", "final": true, "scenery": "highdraft_scenery", "world_one_rules": false, "ending_log": ENDING_LOG_3, "hotwire_cap": 2, "panel_drop": {"chance": 0.07, "pity": 0.015}, "park_dusk_sun_color": Color("f0b478")},
 ]
 
 const BOSSES := {
@@ -122,6 +122,19 @@ static func hotwire_cap(world: int) -> int:
 
 static func panel_drop(world: int) -> Dictionary:
 	return row(world).get("panel_drop", {})
+
+
+static func park_keep_time_keys(world: int) -> Array:
+	return row(world).get("park_keep_time_keys", [])
+
+
+static func park_proto_variants(world: int) -> bool:
+	return bool(row(world).get("park_proto_variants", false))
+
+
+static func park_dusk_sun_color(world: int):
+	var r := row(world)
+	return r.get("park_dusk_sun_color") if r.has("park_dusk_sun_color") else null
 
 
 static func boss_of(world: int) -> Dictionary:

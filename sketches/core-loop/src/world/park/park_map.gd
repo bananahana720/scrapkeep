@@ -379,12 +379,15 @@ static func open_to_scatter(row: Dictionary, rect: Rect2) -> String:
 
 static func plain_slope(row: Dictionary) -> bool:
 	var element := String(row.get("element", ""))
-	return element in PLAIN_SLOPES and String(row.get("recipe", "")) == ParkRecipes.GREYBOX + element \
+	var recipe := String(row.get("recipe", ""))
+	var is_plain := (recipe == "" and element != "ground") or recipe == ParkRecipes.GREYBOX + element
+	return element in PLAIN_SLOPES and is_plain \
 		and String(row.get("stamp", "")) != "" and row.get("y") == null
 
 
 static func mesa_edge(row: Dictionary, rect: Rect2) -> bool:
-	if not String(row.get("recipe", "")).begins_with(ParkRecipes.GREYBOX) \
+	var recipe := String(row.get("recipe", ""))
+	if (recipe != "" and not recipe.begins_with(ParkRecipes.GREYBOX)) \
 			or String(row.get("stamp", "")) == "" or row.get("y") != null:
 		return false
 	var dir := _dir(float(row["yaw_deg"]))

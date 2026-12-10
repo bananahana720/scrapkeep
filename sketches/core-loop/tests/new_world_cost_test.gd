@@ -68,7 +68,6 @@ const PINS := {
 	"res://src/world/events/natural.gd": 2,
 	"res://src/world/interactables.gd": 1,
 	"res://src/world/lock_rows.gd": 6,
-	"res://src/world/park/park_terrain.gd": 1,
 	"res://src/world/pockets/pocket_draw.gd": 6,
 	"res://src/world/pockets/pocket_library.gd": 2,
 	"res://src/world/pylon_bite.gd": 1,

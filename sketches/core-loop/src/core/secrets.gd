@@ -5,6 +5,7 @@ const UNLOCK := "first_win"
 const STAGE_ROOMS_PRE_WIN := true
 const LOG_WORD_CAP := 40
 const PilotStory := preload("res://src/core/pilot_story.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 
 const ROOMS := {
 	"spillway_break_room": {
@@ -112,88 +113,7 @@ const FINDS := {
 	},
 }
 # W2/W3 field finds live in WORLD_FINDS so W1 FINDS contracts (spillway_finds_test) remain isolated.
-const WORLD_FINDS := {
-	"pit_drill_seep": {
-		"world": 2, "map": "park_pit", "kind": "crack",
-		"spots": [{"site": "slickrock_4", "at": [-176, -720], "face": [-1, 0]}, {"site": "south_wash", "at": [-304, 720], "face": [-1, 0]}],
-		"name": "Cut Bench Seep",
-		"log": "Pit survey: ground water found the bench cut before the pumps did. Bricked shut; mortar still wet.",
-		"codex": {"id": "dig_pit_seep", "category": "world", "name": "Bench Seep",
-			"hint": "A wet seam along the pit wall.",
-			"clue": "A seeping cracked wall off the pit haul bench + a ram at speed",
-			"text": "Seepage maps every old cut behind the open benches."},
-	},
-	"pit_hoist_radio": {
-		"world": 2, "map": "park_pit", "kind": "radio",
-		"spots": [{"site": "leach_pads", "at": [-16, -680], "face": [-1, 0]}, {"site": "spoil_heap_14", "at": [224, -304], "face": [-1, 0]}],
-		"name": "Hoist Shift Wireless",
-		"log": "Hoist house note: spare wireless left humming behind the timber lagging. Crew counted seven knocks and stopped knocking.",
-		"codex": {"id": "dig_hoist_radio", "category": "world", "name": "Seven Knocks",
-			"hint": "Music ticking under spoil timber.",
-			"clue": "A tune through cracked timber near the leach pads or spoil heap + a ram at speed",
-			"text": "The hoist crews left a live set in the closed drift."},
-	},
-	"sinkhole_cenote_seep": {
-		"world": 2, "map": "park_sinkhole", "kind": "crack",
-		"spots": [{"site": "east_mesa", "at": [376, 104], "face": [-1, 0]}, {"site": "west_cenote", "at": [-328, -176], "face": [0, -1]}],
-		"name": "Caisson Backwash",
-		"log": "Pump crew chalk: caisson bled sideways into the rock room. Door wedged from inside.",
-		"codex": {"id": "dig_cenote_seep", "category": "world", "name": "Backwash Wall",
-			"hint": "Cave water dripping through sealed basalt.",
-			"clue": "A dripping face off the east mesa or west cenote shelf + a ram at speed",
-			"text": "Where the pump caisson lost pressure, the rock opens behind a thin seal."},
-	},
-	"sinkhole_caisson_radio": {
-		"world": 2, "map": "park_sinkhole", "kind": "radio",
-		"spots": [{"site": "bore_apron", "at": [240, 120], "face": [-1, 0]}, {"site": "cinder_cone", "at": [-448, -368], "face": [1, 0]}],
-		"name": "Deep Tube Signal",
-		"log": "Radio check: test carrier repeats every forty seconds inside the sealed bore apron. Signal stronger underground.",
-		"codex": {"id": "dig_tube_radio", "category": "world", "name": "Forty-Second Carrier",
-			"hint": "A steady signal bouncing up from the bore apron.",
-			"clue": "A radio pulse behind a cracked face near the bore apron or cinder cone + a ram at speed",
-			"text": "Relay technicians walled an emergency repeater behind the lower tube rock."},
-	},
-	"islands_truss_seep": {
-		"world": 3, "map": "park_islands", "kind": "crack",
-		"spots": [{"site": "carve_step_1", "at": [-528, 136], "face": [1, 0]}, {"site": "east_wing", "at": [240, 136], "face": [-1, 0]}],
-		"name": "Cloud Condensation Pocket",
-		"log": "Lookout note: net mist pools behind the carve step masonry. Warm grease tin left beside the valve.",
-		"codex": {"id": "highdraft_truss_seep", "category": "world", "name": "Mist Pocket",
-			"hint": "Wet stone above the cloud deck.",
-			"clue": "A damp cracked face off the carve step or east wing + a ram at speed",
-			"text": "Highdraft rigging shelters collect cloud drip behind loose sandstone."},
-	},
-	"islands_lookout_radio": {
-		"world": 3, "map": "park_islands", "kind": "radio",
-		"spots": [{"site": "carve_step_1", "at": [-344, 136], "face": [1, 0]}, {"site": "net_post_run", "at": [56, 136], "face": [0, -1]}],
-		"name": "Roost Signal Box",
-		"log": "Tower diary: anemometer radio keeps ticking winds long after the vane snapped off.",
-		"codex": {"id": "highdraft_roost_radio", "category": "world", "name": "Lost Anemometer",
-			"hint": "Clicking wind gauges from inside the island rock.",
-			"clue": "A radio hum off the island fins or catch net + a ram at speed",
-			"text": "The roost watch bricked their spare storm wireless into the mooring anchorage."},
-	},
-	"crown_meander_seep": {
-		"world": 3, "map": "park_crown", "kind": "crack",
-		"spots": [{"site": "meander_bend", "at": [48, 16], "face": [0, -1]}, {"site": "gauntlet_shelf", "at": [192, 368], "face": [-1, 0]}],
-		"name": "Silt Sluice Locker",
-		"log": "Line log: flash runoff carved a crawlway under the meander bend. Crew hung spare shackles dry.",
-		"codex": {"id": "highdraft_meander_seep", "category": "world", "name": "Runoff Crawlway",
-			"hint": "A slick fissure under the crown meander.",
-			"clue": "A wet cracked face off the meander bend or gauntlet shelf + a ram at speed",
-			"text": "Before the wind dried the Crown, storm runoff hollowed lockers beside the line."},
-	},
-	"crown_apron_radio": {
-		"world": 3, "map": "park_crown", "kind": "radio",
-		"spots": [{"site": "bajada_head", "at": [-568, -496], "face": [1, 0]}, {"site": "bajada_head", "at": [480, -496], "face": [-1, 0]}],
-		"name": "Crown Beacon Relay",
-		"log": "Rigging log: storm beacon hums from a sealed bajada bunker. Power draw unchanged since shutdown.",
-		"codex": {"id": "highdraft_crown_radio", "category": "world", "name": "Sealed Repeater",
-			"hint": "A low beacon tone beneath the bajada rim.",
-			"clue": "A radio wall on the bajada flank + a ram at speed",
-			"text": "Highdraft line riggers buried a backup relay before abandoning the Crown."},
-	},
-}
+const WORLD_FINDS := ParkDefs.WORLD_FINDS
 const DOOR := {
 	"boss": "brindle", "under_s": 720.0, "world": 1, "map": "park_dam", "site": "top_shelf_deck",
 	"at": [-208, -720], "face": [2, 1],
