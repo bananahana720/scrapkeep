@@ -119,6 +119,23 @@ func _live(_delta: float) -> bool:
 	return true
 
 
+func _reset_tool_for_pool() -> void:
+	_landed = false
+	_spin = 0.0
+	_launch = Vector3.ZERO
+	_bump = 0.0
+	_flight_basis = Basis.IDENTITY
+	if _bola != null and is_instance_valid(_bola):
+		_bola.top_level = false
+		_bola.position = Vector3(0.0, CREW_HALF + 1.1, 0.0)
+		_bola.basis = _seat()
+
+
+func reset_for_pool() -> void:
+	_reset_tool_for_pool()
+	super.reset_for_pool()
+
+
 func _on_end() -> void:
 	if _bola != null:
 		_bola.top_level = false

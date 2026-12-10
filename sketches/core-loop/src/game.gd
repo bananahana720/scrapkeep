@@ -873,6 +873,8 @@ func _freeze_target(target: Node, seconds: float) -> void:
 			"left": seconds,
 			"was_physics": target.is_physics_processing(),
 		}
+		if target.has_method("set_hitstop_frozen"):
+			target.set_hitstop_frozen(true)
 		target.set_physics_process(false)
 	else:
 		_frozen_targets[id]["left"] = maxf(float(_frozen_targets[id]["left"]), seconds)
@@ -892,8 +894,12 @@ func _step_frozen_targets(delta: float) -> void:
 	for id in done:
 		var entry: Dictionary = _frozen_targets[id]
 		var node = entry.get("node")
-		if is_instance_valid(node) and bool(entry.get("was_physics", true)):
-			node.set_physics_process(true)
+		if is_instance_valid(node):
+			var was_phys := bool(entry.get("was_physics", true))
+			if node.has_method("set_hitstop_frozen"):
+				node.set_hitstop_frozen(false, was_phys)
+			elif was_phys:
+				node.set_physics_process(true)
 		_frozen_targets.erase(id)
 
 
@@ -901,8 +907,12 @@ func _unfreeze_frozen_targets() -> void:
 	for id in _frozen_targets.keys():
 		var entry: Dictionary = _frozen_targets[id]
 		var node = entry.get("node")
-		if is_instance_valid(node) and bool(entry.get("was_physics", true)):
-			node.set_physics_process(true)
+		if is_instance_valid(node):
+			var was_phys := bool(entry.get("was_physics", true))
+			if node.has_method("set_hitstop_frozen"):
+				node.set_hitstop_frozen(false, was_phys)
+			elif was_phys:
+				node.set_physics_process(true)
 	_frozen_targets.clear()
 
 

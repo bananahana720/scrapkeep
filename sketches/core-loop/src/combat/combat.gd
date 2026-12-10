@@ -399,7 +399,6 @@ var _actions := {}
 var door := DamageDoor.new()
 var _deferred_procs: Array = []
 var _draining_procs := false
-var _tick_proc_hits := 0
 var _pressure_chasers := 0
 var churn
 var boils
@@ -1634,7 +1633,6 @@ func _physics_process(delta: float) -> void:
 	ctx.camera.shoulder_target = 1.0 if playing and ctx.player.kit.mounted else 0.0
 	if not playing or ctx.run.class_def == null:
 		return
-	_tick_proc_hits = 0
 	_clock += delta
 	_since_slingshot += delta
 	var had_overdrive := _overdrive > 0.0
@@ -1669,8 +1667,10 @@ func _physics_process(delta: float) -> void:
 	_step_horde_lod(delta, enemies_pre)
 	horde_pool.step_scatter(delta)
 	var ball_now: Vector3 = ctx.player.ball_position()
-	var local_radius := 34.0 if (ctx.player.kit != null and ctx.player.kit.hooked) else (28.0 if consumables.nitro_left > 0.0 else 16.0)
-	var ball_near_pre := spatial_hash.query_radius(ball_now, local_radius) if enemies_pre.size() > HORDE_NEAR_CAP else enemies_pre
+	var is_hooked: bool = ctx.player.kit != null and ctx.player.kit.hooked
+	var need_ball_near: bool = is_hooked or consumables.nitro_left > 0.0
+	var local_radius := 34.0 if is_hooked else (28.0 if consumables.nitro_left > 0.0 else 16.0)
+	var ball_near_pre: Array = (spatial_hash.query_radius(ball_now, local_radius) if enemies_pre.size() > HORDE_NEAR_CAP else enemies_pre) if consumables.nitro_left > 0.0 else []
 	_step_consumables(delta, ball_near_pre)
 	var intent = ctx.player.intent
 	var weapon := active_weapon()
@@ -1709,31 +1709,43 @@ func _physics_process(delta: float) -> void:
 	var mid_range: Array
 	if horde_active:
 		if (tick & 1) == 0 or _horde_mid_cache.is_empty() or enemies.size() != enemies_pre.size():
-			_horde_mid_cache = spatial_hash.query_radius(ball_now, 28.0)
+			_horde_mid_cache = spatial_hash.query_radius(ball_now, 48.0)
 		mid_range = _horde_mid_cache
 	else:
 		_horde_mid_cache.clear()
 		mid_range = local_enemies
 	var bolt_range := (spatial_hash.query_radius(ball_now, 42.0) if bolts.live() > 0 else []) if horde_active else enemies
-	var ball_near := ball_near_pre if enemies.size() == enemies_pre.size() else (spatial_hash.query_radius(ctx.player.ball_position(), local_radius) if enemies.size() > HORDE_NEAR_CAP else enemies)
+	var ball_near: Array = []
+	if need_ball_near:
+		if not horde_active:
+			ball_near = enemies
+		elif not ball_near_pre.is_empty() and enemies.size() == enemies_pre.size():
+			ball_near = ball_near_pre
+		else:
+			ball_near = spatial_hash.query_radius(ctx.player.ball_position(), local_radius)
 	_step_verb_items()
 	_step_cross_synergies(delta, mid_range)
-	_step_grapple_mutations(delta, ball_near if ctx.player.kit != null and ctx.player.kit.hooked else mid_range)
+	_step_grapple_mutations(delta, ball_near if is_hooked else mid_range)
 	_step_kinetic_pylon(delta, mid_range)
-	_step_kest_fuse_trace(delta, mid_range)
+	_step_kest_fuse_trace(delta, enemies)
 	if relic_swaps != null: relic_swaps.step(delta, mid_range)
 	var shells := get_tree().get_nodes_in_group("enemy_shot")
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
 	bolts.step(delta, space, bolt_range, shells)
-	for charge in sticky.step(delta, space, mid_range):
+	var sticky_pool: Array = enemies if (not horde_active or not sticky.charges.is_empty()) else []
+	for charge in sticky.step(delta, space, sticky_pool):
 		_detonate(charge)
 	_step_devices(delta)
-	if not horde_active or (tick & 1) == 1:
+	if ally_husks != null:
+		var husk_enemies: Array = enemies if (not horde_active or ally_husks.husks.is_empty()) else (
+			spatial_hash.query_radius(ally_husks.husks[0].global_position, 34.0)
+			if ally_husks.husks.size() == 1 and is_instance_valid(ally_husks.husks[0])
+			else enemies
+		)
+		ally_husks.step(delta, husk_enemies)
+	if orbitals != null and (not horde_active or (tick & 1) == 1):
 		var alt_dt := delta * 2.0 if horde_active else delta
-		if ally_husks != null:
-			ally_husks.step(alt_dt, mid_range)
-		if orbitals != null:
-			orbitals.step(alt_dt, mid_range)
+		orbitals.step(alt_dt, mid_range)
 	_step_deferred_procs()
 	if not horde_active or (tick & 1) == 0:
 		var trail_dt := delta * 2.0 if horde_active else delta
@@ -1741,24 +1753,19 @@ func _physics_process(delta: float) -> void:
 		boils.step(trail_dt, mid_range)
 	PackPressure.observe(ctx.player.planar_velocity(), ctx.player.tuning.f("cruise"))
 	churn.step(delta)
-	if not horde_active:
-		_pin_step(mid_range)
-		_hulk_step(mid_range, delta)
-	elif tick % 2 == 0:
-		_pin_step(mid_range)
-	else:
-		_hulk_step(mid_range, delta * 2.0)
+	_pin_step(enemies)
+	_hulk_step(enemies, delta)
 	_bat_by_ball(shells)
 	_decay_shred(delta)
 	if horde_active:
 		var tint_slice: Array = []
 		var tint_slot := int(tick % 6)
-		for enemy in mid_range:
+		for enemy in enemies:
 			if not is_instance_valid(enemy):
 				continue
 			if enemy is EnemyBase:
 				var eb := enemy as EnemyBase
-				if eb.lod_tier != EnemyBase.LodTier.FAR and (eb.lod_slot_id() % 6) == tint_slot:
+				if eb.plating > 0.0 and not eb.is_dead() and (eb.lod_tier == EnemyBase.LodTier.NEAR or not eb.is_proxy_rendered()) and (eb.lod_slot_id() % 6) == tint_slot:
 					tint_slice.append(eb)
 			else:
 				tint_slice.append(enemy)
@@ -2838,15 +2845,12 @@ static func heat_hit(state: Dictionary, id: int, now: float) -> Dictionary:
 
 
 func deal_proc_hit(enemy: Node3D, kind: String, damage: float, direction: Vector3, knock: float, part := "", source := "item_proc", impact := "", chip := CHIP) -> void:
-	if door.in_pass() or (source == "item_proc" and spatial_hash.size() > HORDE_NEAR_CAP and not _draining_procs and _tick_proc_hits >= 2):
+	if door.in_pass():
 		if _draining_procs:
 			return
-		if _deferred_procs.size() < 24:
-			_deferred_procs.append({"enemy": enemy, "kind": kind, "damage": damage, "direction": direction,
-				"knock": knock, "part": part, "source": source, "impact": impact, "chip": chip})
+		_deferred_procs.append({"enemy": enemy, "kind": kind, "damage": damage, "direction": direction,
+			"knock": knock, "part": part, "source": source, "impact": impact, "chip": chip})
 		return
-	if source == "item_proc" and not _draining_procs:
-		_tick_proc_hits += 1
 	_hit(enemy, kind, damage, direction, knock, part, source, impact, chip)
 
 
@@ -2858,12 +2862,6 @@ func _step_deferred_procs() -> void:
 		return
 	var batch := _deferred_procs
 	_deferred_procs = []
-	var horde_on := spatial_hash.size() > HORDE_NEAR_CAP
-	if horde_on and batch.size() > 1:
-		var remain := mini(batch.size() - 1, 22)
-		for i in remain:
-			_deferred_procs.append(batch[1 + i])
-		batch = batch.slice(0, 1)
 	_draining_procs = true
 	for entry in batch:
 		var enemy = entry["enemy"]
@@ -5139,11 +5137,7 @@ func _pin_step(enemies: Array) -> void:
 		for key in _pinned.keys():
 			if _clock - float(_pinned[key]) > 3.0:
 				_pinned.erase(key)
-	var horde_on := spatial_hash.size() > HORDE_NEAR_CAP
-	var pin_budget := 1 if horde_on else (6 if enemies.size() > 8 else 64)
 	for carrier in enemies:
-		if pin_budget <= 0:
-			break
 		if not is_instance_valid(carrier):
 			continue
 		if carrier is EnemyBase:
@@ -5175,9 +5169,6 @@ func _pin_step(enemies: Array) -> void:
 				continue
 			_pinned[key] = _clock
 			_pin(victim, to, speed)
-			pin_budget -= 1
-			if pin_budget <= 0:
-				break
 
 
 func _pin(victim: Node3D, to: Vector3, speed: float, mult := 1.0) -> void:
@@ -5207,32 +5198,29 @@ func _hulk_step(enemies: Array, delta: float) -> void:
 	var stepping := _hulks
 	_hulks = []
 	var live: Array = []
-	var hulk_budget := 1 if spatial_hash.size() > HORDE_NEAR_CAP else (4 if stepping.size() > 4 else 8)
 	for hulk in stepping:
 		var vel: Vector3 = hulk["vel"]
 		var speed := vel.length()
 		hulk["left"] = float(hulk["left"]) - delta
 		if speed <= Weapons.PIN_MIN_SPEED or float(hulk["left"]) <= 0.0:
 			continue
-		if hulk_budget > 0:
-			hulk_budget -= 1
-			var heading := vel / speed
-			var at: Vector3 = hulk["at"]
-			var victims: Array = spatial_hash.query_radius(at, float(hulk["radius"]) + Weapons.PIN_RADIUS, 2.5) if spatial_hash.size() > 0 else enemies
-			for victim in victims:
-				if not _pinnable(victim) or victim.get("weight") == null or (hulk["hit"] as Dictionary).has(victim.get_instance_id()):
-					continue
-				if victim.has_method("fight") and victim.fight() == "posture":
-					continue
-				if victim.get("swarm") != null:
-					continue
-				var to: Vector3 = victim.global_position - at
-				to.y = 0.0
-				if to.length() - float(hulk["radius"]) - _hull(victim) > Weapons.PIN_RADIUS or to.normalized().dot(heading) < 0.5:
-					continue
-				hulk["hit"][victim.get_instance_id()] = true
-				_pin(victim, to, speed, float(hulk["mult"]))
-		hulk["at"] = Vector3(hulk["at"]) + vel * delta
+		var heading := vel / speed
+		var at: Vector3 = hulk["at"]
+		var victims: Array = spatial_hash.query_radius(at, float(hulk["radius"]) + Weapons.PIN_RADIUS, 2.5) if spatial_hash.size() > 0 else enemies
+		for victim in victims:
+			if not _pinnable(victim) or victim.get("weight") == null or (hulk["hit"] as Dictionary).has(victim.get_instance_id()):
+				continue
+			if victim.has_method("fight") and victim.fight() == "posture":
+				continue
+			if victim.get("swarm") != null:
+				continue
+			var to: Vector3 = victim.global_position - at
+			to.y = 0.0
+			if to.length() - float(hulk["radius"]) - _hull(victim) > Weapons.PIN_RADIUS or to.normalized().dot(heading) < 0.5:
+				continue
+			hulk["hit"][victim.get_instance_id()] = true
+			_pin(victim, to, speed, float(hulk["mult"]))
+		hulk["at"] = at + vel * delta
 		hulk["vel"] = vel.move_toward(Vector3.ZERO, EnemyBase.KNOCK_DECAY * delta)
 		live.append(hulk)
 	if _hulks.size() > 12:
@@ -6052,7 +6040,8 @@ func _step_thermobaric_pins(enemies: Array) -> void:
 		var color: Color = pin["color"]
 		effects.shockwave(pos, det_r, color)
 		var hits := 0
-		for other in enemies:
+		var det_candidates := spatial_hash.query_radius(pos, det_r, 2.5) if spatial_hash.size() > HORDE_NEAR_CAP else enemies
+		for other in det_candidates:
 			if not is_instance_valid(other) or (other.has_method("is_dead") and other.is_dead()):
 				continue
 			if other.global_position.distance_to(pos) > det_r:
@@ -6385,7 +6374,8 @@ func _step_det_cord(enemies: Array) -> void:
 		effects.shockwave(at, radius, Palette.BRASS)
 		effects.spark(at, Palette.AMBER)
 		var hits := 0
-		for enemy in enemies:
+		var cord_candidates := spatial_hash.query_radius(at, radius, 2.5) if spatial_hash.size() > HORDE_NEAR_CAP else enemies
+		for enemy in cord_candidates:
 			if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 				continue
 			if enemy.global_position.distance_to(at) > radius + _hull(enemy):
@@ -7185,7 +7175,8 @@ func _step_kest_fuse_trace(delta: float, enemies: Array) -> void:
 	var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
 	var eye: Vector3 = ctx.player.ball_position() + Vector3.UP * 0.65
 	var forward: Vector3 = ctx.aim_forward()
-	last_kest_trace = HeroFx.scan_kest_sightline(space, eye, forward, enemies, ctx.destructibles, Weapons.KEST_FUSE_TRACE_RANGE)
+	var scan_pool: Array = spatial_hash.query_radius(eye, Weapons.KEST_FUSE_TRACE_RANGE) if spatial_hash.size() > HORDE_NEAR_CAP else enemies
+	last_kest_trace = HeroFx.scan_kest_sightline(space, eye, forward, scan_pool, ctx.destructibles, Weapons.KEST_FUSE_TRACE_RANGE)
 	if hfx != null:
 		hfx.set_kest_fuse_trace(last_kest_trace)
 

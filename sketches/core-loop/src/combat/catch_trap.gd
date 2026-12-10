@@ -103,6 +103,18 @@ func _on_broken(_method: String) -> void:
 		fleet.discover("cup_break", _real_ball())
 
 
+func _reset_tool_for_pool() -> void:
+	cupped = 0
+	if _cup != null and is_instance_valid(_cup):
+		_cup.top_level = false
+		_cup.position = Vector3(0.0, CREW_HALF + 0.5, -0.3)
+
+
+func reset_for_pool() -> void:
+	_reset_tool_for_pool()
+	super.reset_for_pool()
+
+
 func _on_end() -> void:
 	if _cup != null:
 		_cup.top_level = false

@@ -40,7 +40,33 @@ func _configure(threat: float) -> void:
 	live_seconds = WINCH + 0.1
 	rest_seconds = 3.5
 	row = row.duplicate()
-	row["breaks"] = (row["breaks"] as Array) + ["speed"]
+	var breaks := (row.get("breaks", []) as Array).duplicate()
+	if not ("speed" in breaks):
+		breaks.append("speed")
+	row["breaks"] = breaks
+
+
+func _reset_tool_for_pool() -> void:
+	winched = 0
+	_pose_phase = Phase.ROAM
+	_spin = Vector2.ZERO
+	_coast_from = Vector2.ZERO
+	_aim_angle = 0.0
+	_level_from = 0.0
+	_idle_from = 0
+	_spin_base = 0.0
+	_recovering = false
+	if _aim != null and is_instance_valid(_aim):
+		_aim.transform = Transform3D.IDENTITY
+	if _rotor != null and is_instance_valid(_rotor):
+		_rotor.transform = _rotor_rest
+	if _drum != null and is_instance_valid(_drum):
+		_drum.transform = _drum_rest
+
+
+func reset_for_pool() -> void:
+	_reset_tool_for_pool()
+	super.reset_for_pool()
 
 
 func _build_tool() -> void:
@@ -121,7 +147,10 @@ func strain() -> float:
 func pack_centre() -> Vector3:
 	var sum := Vector3.ZERO
 	var count := 0
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var candidates: Array = fleet.combat.spatial_hash.query_radius(global_position, PACK_REACH, 0.0, self) \
+		if (fleet != null and fleet.get("combat") != null and fleet.combat.get("spatial_hash") != null and fleet.combat.spatial_hash.size() > 0) \
+		else get_tree().get_nodes_in_group("enemy")
+	for enemy in candidates:
 		if enemy == self or not is_instance_valid(enemy) or enemy.is_dead():
 			continue
 		if enemy.global_position.distance_to(global_position) <= PACK_REACH:

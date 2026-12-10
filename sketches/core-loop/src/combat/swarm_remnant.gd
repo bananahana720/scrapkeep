@@ -2,7 +2,6 @@ extends "res://src/combat/enemy.gd"
 
 const Roster := preload("res://src/combat/roster.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
-const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
 # One swarm-remnant drone (DESIGN-V2 section 10): a small flat cast triangle, the only
 # identical things in the game on purpose (VISUAL-LANGUAGE section 11). Alone it is
@@ -70,7 +69,9 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	rotation = Vector3.ZERO
 	if _slab != null and is_instance_valid(_slab):
 		_slab.basis = Basis.IDENTITY
-		_sync_seam_shader(false)
+		if _seam_material != null:
+			_seam_material.emission_energy_multiplier = SEAM_LIT
+			_seam_material.albedo_color = Roster.ANCIENT_LIGHT
 		_apply_rest_look()
 	else:
 		_build_body()
@@ -89,7 +90,9 @@ func reset_for_pool() -> void:
 	rotation = Vector3.ZERO
 	if _slab != null and is_instance_valid(_slab):
 		_slab.basis = Basis.IDENTITY
-	_sync_seam_shader(false)
+	if _seam_material != null:
+		_seam_material.emission_energy_multiplier = SEAM_LIT
+		_seam_material.albedo_color = Roster.ANCIENT_LIGHT
 	_apply_rest_look()
 
 
@@ -103,21 +106,10 @@ func knock(direction: Vector3, force: float) -> void:
 		swarm.scatter(global_position)
 
 
-func _sync_seam_shader(on: bool) -> void:
-	if _seam == null or not is_instance_valid(_seam) or not _seam.is_inside_tree():
-		return
-	var col := Roster.ANCIENT_LIGHT.darkened(0.6) if on else Roster.ANCIENT_LIGHT
-	var e := SEAM_DIM if on else SEAM_LIT
-	_seam.set_instance_shader_parameter("inst_flash_albedo", Vector4(col.r, col.g, col.b, 1.0))
-	_seam.set_instance_shader_parameter("inst_emit_color", col)
-	_seam.set_instance_shader_parameter("inst_emit_energy", e)
-
-
 # The seam goes dark while the drone follows: hue alone never flips a hostile into an
 # ally, so its edge stays and only the ancient light leaves it.
 func set_seamless(on: bool) -> void:
 	_seamless = on
-	_sync_seam_shader(on)
 	if _seam_material != null:
 		_seam_material.emission_energy_multiplier = SEAM_DIM if on else SEAM_LIT
 		_seam_material.albedo_color = Roster.ANCIENT_LIGHT.darkened(0.6) if on else Roster.ANCIENT_LIGHT
@@ -144,7 +136,7 @@ func drop_formation_lane() -> void:
 func _physics_process(delta: float) -> void:
 	if _dead:
 		return
-	if _lod_horde_active and _lod_horde_rank >= 4 and not _is_priority and not is_telegraphing() and _knocked_speed() < 1.0:
+	if not _lod_manual_tick and _lod_horde_active and _lod_horde_rank >= 4 and not _is_priority and not is_telegraphing() and _knocked_speed() < 1.0:
 		_swarm_accum += delta
 		if ((lod_slot_id() + Engine.get_physics_frames()) & 1) != 0:
 			return
@@ -274,23 +266,13 @@ func _build_body() -> void:
 	_slab.name = "Slab"
 	_visual_parent().add_child(_slab)
 	var parts := _parts()
-	var arch_body := EnemyModelKit.shared_archetype_material("swarm_remnant_body", {
-		"albedo": Color.WHITE,
-		"use_vertex_color": true,
-		"tex_scale": 1.0 / 1.4,
-		"roughness": 0.42,
-		"metallic": 0.14,
-	})
-	var arch_seam := EnemyModelKit.shared_archetype_material("swarm_remnant_seam", {
-		"albedo": Roster.ANCIENT_LIGHT,
-		"use_painted_tex": false,
-		"roughness": 0.5,
-		"metallic": 0.0,
-		"no_ink": true,
-		"single_pass_outline": false,
-	})
 	if not parts.is_empty():
 		_base_color = Color.WHITE
+		_material = Palette.solid(Color.WHITE)
+		_material.vertex_color_use_as_albedo = true
+		_material.roughness = 0.42
+		_material.metallic = 0.14
+		Palette.surface_grain(_material)
 		for part in parts:
 			var mi := MeshInstance3D.new()
 			mi.name = part.name
@@ -298,38 +280,35 @@ func _build_body() -> void:
 			mi.transform = part.xform
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			if part.flash >= 0:
-				mi.set_surface_override_material(part.flash, arch_body)
-				register_shader_instance(mi)
+				mi.set_surface_override_material(part.flash, _material)
 			_slab.add_child(mi)
 			if part.name == "RemnantBody":
 				_body = mi
 			elif part.name == "RemnantSeam":
 				_seam = mi
-				mi.set_surface_override_material(0, arch_seam)
-				_sync_seam_shader(false)
+				_seam_material = (mi.mesh.surface_get_material(0) as StandardMaterial3D).duplicate()
+				mi.set_surface_override_material(0, _seam_material)
 		return
 	var craft = load("res://src/presentation/craft/enemy_boss_craft.gd")
 	_base_color = Roster.ANCIENT_ENAMEL
+	_material = Palette.solid(Roster.ANCIENT_ENAMEL)
+	_material.roughness = 0.42
+	_material.metallic = 0.14
+	Palette.surface_grain(_material)
 	_body = MeshInstance3D.new()
 	_body.name = "RemnantBody"
 	_body.mesh = craft.swarm_remnant_body(SIZE, 0.22)
-	_body.material_override = EnemyModelKit.shared_archetype_material("swarm_remnant_fallback", {
-		"albedo": Roster.ANCIENT_ENAMEL,
-		"tex_scale": 1.0 / 1.4,
-		"roughness": 0.42,
-		"metallic": 0.14,
-	})
+	_body.material_override = _material
 	_body.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	register_shader_instance(_body)
 	_slab.add_child(_body)
 	_seam = MeshInstance3D.new()
 	_seam.name = "RemnantSeam"
 	_seam.mesh = craft.swarm_remnant_seam(SIZE * 0.55, 0.24)
-	_seam.material_override = arch_seam
+	_seam_material = Palette.solid(Roster.ANCIENT_LIGHT, SEAM_LIT)
+	_seam.material_override = _seam_material
 	_seam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_seam.position = Vector3.UP * 0.02
 	_slab.add_child(_seam)
-	_sync_seam_shader(false)
 
 
 static func hazard_stripe() -> StandardMaterial3D:

@@ -224,6 +224,8 @@ var _lod_horde_active := false
 var _lod_shadow_state := -1
 var _lod_last_step_tick := -1
 var _lod_physics_paused := false
+var _hitstop_frozen := false
+var _hitstop_had_lod_pause := false
 var _proxy_rendered_cached := false
 var _proxy_rendered_init := false
 var _shader_instances: Array[GeometryInstance3D] = []
@@ -516,6 +518,9 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 		_next_unit_serial += 1
 		_unit_serial = _next_unit_serial
 	_dead = false
+	_hitstop_frozen = false
+	_hitstop_had_lod_pause = false
+	_lod_physics_paused = false
 	visible = true
 	set_physics_process(true)
 	lod_tier = LodTier.NEAR
@@ -671,7 +676,8 @@ func knock(direction: Vector3, force: float) -> void:
 	if push.length() > Vector3(_knock.x, 0.0, _knock.z).length():
 		_knock = Vector3(push.x, _knock.y, push.z)
 	_knock.y = maxf(_knock.y, maxf(push.y, force * 0.2 / weight))
-	if lod_tier == LodTier.NEAR and not is_physics_processing():
+	if lod_tier == LodTier.NEAR and not _hitstop_frozen and not is_physics_processing():
+		_lod_physics_paused = false
 		_lod_last_step_tick = Engine.get_physics_frames()
 		set_physics_process(true)
 
@@ -1014,7 +1020,8 @@ func take_damage(amount: float) -> float:
 	flash()
 	if hp <= 0.0:
 		_die()
-	elif lod_tier == LodTier.NEAR and not is_physics_processing():
+	elif lod_tier == LodTier.NEAR and not _hitstop_frozen and not is_physics_processing():
+		_lod_physics_paused = false
 		_lod_last_step_tick = Engine.get_physics_frames()
 		set_physics_process(true)
 	return removed
@@ -1026,6 +1033,9 @@ func telegraph() -> Node3D:
 
 func _die() -> void:
 	_dead = true
+	_hitstop_frozen = false
+	_hitstop_had_lod_pause = false
+	_lod_physics_paused = false
 	_rally_left = 0.0
 	_settle_look()
 	_facts_end(true)
@@ -1146,6 +1156,8 @@ func reset_for_pool() -> void:
 					mark.free()
 	_lod_last_step_tick = -1
 	_lod_physics_paused = false
+	_hitstop_frozen = false
+	_hitstop_had_lod_pause = false
 	_knock = Vector3.ZERO
 	velocity = Vector3.ZERO
 	_far_floor_x = INF
@@ -1826,9 +1838,16 @@ func set_lod_tier(next_tier: int) -> void:
 		_status_rig.visible = false
 	var near_idle_throttle := near and _lod_horde_active and _lod_horde_rank >= 4 and not _is_priority and not is_telegraphing() and _knocked_speed() < 1.0 and is_on_floor()
 	var want_physics := (near and not near_idle_throttle) or _is_priority
-	if want_physics:
+	if _hitstop_frozen:
+		if want_physics:
+			_lod_physics_paused = false
+		elif _lod_physics_paused or is_physics_processing():
+			_lod_physics_paused = true
+		set_physics_process(false)
+	elif want_physics:
 		if _lod_physics_paused and not _dead:
 			_lod_physics_paused = false
+			_lod_last_step_tick = Engine.get_physics_frames()
 			set_physics_process(true)
 	elif is_physics_processing():
 		_lod_physics_paused = true
@@ -1852,6 +1871,41 @@ func set_lod_tier(next_tier: int) -> void:
 	apply_outline_lod(near and (not _lod_horde_active or _lod_horde_rank < 6))
 
 
+func set_hitstop_frozen(frozen: bool, restore_physics := true) -> void:
+	_hitstop_frozen = frozen
+	if frozen:
+		_hitstop_had_lod_pause = _lod_physics_paused
+		if is_physics_processing():
+			set_physics_process(false)
+		return
+	var had_lod_pause := _hitstop_had_lod_pause
+	_hitstop_had_lod_pause = false
+	if _dead:
+		_lod_physics_paused = false
+		set_physics_process(false)
+		return
+	if _lod_physics_paused:
+		_lod_last_step_tick = Engine.get_physics_frames()
+		if lod_tier == LodTier.NEAR and (_is_priority or not _lod_horde_active or _lod_horde_rank < 4 or is_telegraphing() or _knocked_speed() >= 1.0 or not is_on_floor()):
+			_lod_physics_paused = false
+			set_physics_process(true)
+		return
+	if restore_physics or had_lod_pause:
+		var near := lod_tier == LodTier.NEAR
+		var near_idle_throttle := near and _lod_horde_active and _lod_horde_rank >= 4 and not _is_priority and not is_telegraphing() and _knocked_speed() < 1.0 and is_on_floor()
+		if (near and not near_idle_throttle) or _is_priority:
+			_lod_last_step_tick = Engine.get_physics_frames()
+			set_physics_process(true)
+		else:
+			_lod_physics_paused = true
+			_lod_last_step_tick = Engine.get_physics_frames()
+			set_physics_process(false)
+
+
+func is_hitstop_frozen() -> bool:
+	return _hitstop_frozen
+
+
 func set_lod_horde_context(rank: int, horde_active: bool) -> void:
 	_lod_horde_rank = rank
 	_lod_horde_active = horde_active
@@ -1864,7 +1918,13 @@ func set_lod_horde_context(rank: int, horde_active: bool) -> void:
 			apply_shadow_lod(not horde_active or rank < 3)
 		apply_outline_lod(not horde_active or rank < 6)
 		var throttle_near := horde_active and rank >= 4 and not _is_priority and not is_telegraphing() and _knocked_speed() < 1.0 and is_on_floor()
-		if throttle_near:
+		if _hitstop_frozen:
+			if throttle_near:
+				_lod_physics_paused = true
+			elif _lod_physics_paused and not _dead:
+				_lod_physics_paused = false
+			set_physics_process(false)
+		elif throttle_near:
 			if is_physics_processing():
 				_lod_physics_paused = true
 				set_physics_process(false)
@@ -1875,7 +1935,7 @@ func set_lod_horde_context(rank: int, horde_active: bool) -> void:
 
 
 func step_near_due(tick_dt: float, slot_tick: int) -> void:
-	if _dead or lod_tier != LodTier.NEAR:
+	if _dead or _hitstop_frozen or lod_tier != LodTier.NEAR:
 		return
 	if _is_priority or not _lod_horde_active or _lod_horde_rank < 4 or is_telegraphing() or _knocked_speed() >= 1.0 or not is_on_floor():
 		if _lod_physics_paused and not is_physics_processing():
@@ -1899,7 +1959,7 @@ func step_near_due(tick_dt: float, slot_tick: int) -> void:
 
 
 func step_lod_due(tick_dt: float, slot_tick: int) -> void:
-	if _dead or lod_tier == LodTier.NEAR or _is_priority:
+	if _dead or _hitstop_frozen or lod_tier == LodTier.NEAR or _is_priority:
 		return
 	if is_physics_processing():
 		_lod_physics_paused = true
@@ -1923,7 +1983,7 @@ func step_lod_due(tick_dt: float, slot_tick: int) -> void:
 
 
 func step_lod_tick(tick_dt: float, slot_tick: int) -> void:
-	if _dead:
+	if _dead or _hitstop_frozen:
 		return
 	if lod_tier == LodTier.NEAR or _is_priority:
 		if _lod_physics_paused and not is_physics_processing():
