@@ -109,12 +109,15 @@ func _reaction_checks() -> void:
 	for i in enemies.size():
 		_t.check("ER-2 ram " + KINDS[i], ram_peaks[i] > gun_peaks[i] + 0.5 and _rest(enemies[i]), "gun %.3f deg; ram %.3f deg; identity after 90 physics frames" % [gun_peaks[i], ram_peaks[i]])
 	# Read the actual contact route: knock() then strike(), outside _hit().
+	# Localized hitstop freezes contact briefly on ram impact, so track the peak across RAM_FRAMES.
 	var contact = enemies[0]
 	contact.knock(Vector3.RIGHT, EventKinds.IMPACT["ram"]["knock"])
 	_game.combat.strike(contact, "ram", 1.0)
-	await _frames(3)
-	_t.check("ER-2 direct ram contact", _tilt(contact) > gun_peaks[0] + 0.5, "%.3f deg from strike()" % _tilt(contact))
-	await _frames(RAM_FRAMES)
+	var direct_peak := 0.0
+	for frame in RAM_FRAMES:
+		await physics_frame
+		direct_peak = maxf(direct_peak, _tilt(contact))
+	_t.check("ER-2 direct ram contact", direct_peak > gun_peaks[0] + 0.5 and _rest(contact), "%.3f deg peak from strike(); identity after 90 physics frames" % direct_peak)
 	for enemy in enemies:
 		enemy.free()
 
