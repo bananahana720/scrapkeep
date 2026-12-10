@@ -84,8 +84,8 @@ const TABLES := {
 }
 
 const GOLDEN_HASHES := {
-	"achievements.ROWS": "2fe66bab0c3ad97443d08468976d42efe9a837880a997861530bee798893485e",
-	"cosmetics.ROWS": "2230dc95ee1c1fc6033e8ff830be418a43a7618288b62bbafddc9ad2d7769359",
+	"achievements.ROWS": "ae7be1db17fef2c0fda0e74e7025e226a4c5e11c91dff0690fa9b0b47e93a8eb",
+	"cosmetics.ROWS": "c9891d6c630fa0127927ee3d725b9864e825d4d446d529f23663ae8a4f920390",
 	"event_kinds.ROWS": "2230d79b9085adb5057d5dbcc34b5c7d289740816b9cc783630c69f0a2939bf8",
 	"event_kinds.LINE_ROWS": "f4a74391a5a9053d404b6ed61a11599d0eace6ae64fd4156611bdbd5daf8d15f",
 	"event_kinds.STATE_ROWS": "3593d9d4f1a83b2869b23f84f4075ebb33a27a4e57cce85846153c1ef54acb85",
@@ -103,8 +103,8 @@ const GOLDEN_HASHES := {
 	"lore_rows.ROWS": "5d8ad2b4450a20aadfa841794e5370ed26f93ec06cb06b8228da11cd6df61882",
 	"music_rows.ROWS": "6ae91061fe62a58b8935f508c4b253ffc8c8bb1cbe2d9167eddbb7c3c3126329",
 	"windup_rows.ROWS": "1a97654a1a06bf8b2a74ab76684234e9b6ede8de04ce0c9a633e6987a88231c5",
-	"upgrade_tree.TREES": "a8c6e6dc2f1c3ce596d84dcb20f2cb2ca66bbd07cfe496897aada6a1c0b47976",
-	"upgrade_tree.WORLD_ONE_NODES": "774dc725900becaf4ee671e855515b69af7a483e32ffe22927b4ad9fc69e1200",
+	"upgrade_tree.TREES": "bee7ab85d0df96a11c1f80036547f16cb8eebdb9b468cf7568d98893ed242b04",
+	"upgrade_tree.WORLD_ONE_NODES": "9f2985f92eaaa34d4eeae7053f51797ed442ed363bbc0d73277fb37002f430c3",
 	"combat.codex_entries.ENTRIES": "2d8af222c22f740e02811fe4f3d0cf56abb2faaaf633a4eb557a4035be8c9474",
 	"boss.codex_entries.ENTRIES": "af05664d7996e33b627540ccdcfb68e2639bced90ef24adb219023a105843b88",
 	"boss.codex_entries.WAKING": "cf77e5e481614790c0c581cf2ffc7cc7ad206802fb7f7adf41ca682c345e808f",
@@ -114,7 +114,7 @@ const GOLDEN_HASHES := {
 	"worlds.ROWS": "aab17e9340ec39b559dffc8ee77e1f63e01f633ae35e85ce4458dc02b3ac9e92",
 	"worlds.BOSSES": "3b5017ee75a74448939a96442ce223c6724e2fad73a2556a3c778ab8c7b0c398",
 	"alpha_defs.DEFS": "9add66e4692d2d69c1745b557e4cca3a2d4ea6c51fd6b34f5e9ad8f260d04207",
-	"park_defs.DEFS": "de5b10a83228fa1b417c5f688d0515caac6d9447d97f68c73c190f2f90b094a1",
+	"park_defs.DEFS": "3f7fb43b2409531dead9b1dd99c51a3c5f5e7e2565d5b2a9d4be22f701c1190d",
 	"slice_defs.DEFS": "fe305bd994533d30d794ac51478f4d9af46899cf33fbf369a152421c28d13db3",
 	"roster.ROWS": "2f1604ee0b9b942e57dd41a18c55f4b06e0e0b427ab6b6d333b4a1a4c4db6572",
 	"pockets.ROWS": "0b0ec94881fb4120daeb6f187a43702d607db57fa26f8fc0602fa26af2da4158",

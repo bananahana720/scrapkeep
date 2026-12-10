@@ -25,6 +25,7 @@ extends SceneTree
 # WeaponRing as its bare_metal surface, which keeps Tarn at 17 draws.
 
 const T := preload("res://tests/support/t.gd")
+const Trigger := preload("res://tests/support/pilot_clip_trigger.gd")
 const PILOT := "res://assets/models/pilot_tarn_anim.glb"
 const SHELL := "res://assets/models/world_one/shell_tarn.glb"
 const CLIPS := {"drop_land": 2.1666667, "big_cheer": 2.8, "wince": 0.5, "slump": 1.5, "phew": 0.8, "brace": 0.6, "heave": 0.8}
@@ -110,30 +111,36 @@ func _rig(scene: Node) -> void:
 	var player := scene.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	var clips: Array = Array(player.get_animation_list()) if player != null else []
 	clips.erase("RESET")
-	var wanted := CLIPS.keys()
-	# 2026-10-18: src/presentation/clips/tarn.json lists idle_loop only, so the GLB carries the seven
-	# kept clips plus that loop (it loops, by its _loop name).
-	wanted.append("idle_loop")
+	var wanted := Trigger.required_for("tarn")
 	clips.sort()
 	wanted.sort()
-	_t.check("exact seven clips plus idle_loop", clips == wanted, "got %s; expected %s" % [clips, wanted])
+	_t.check("exact eighteen roster clips", clips == wanted, "got %s; expected %s" % [clips, wanted])
 	if player == null or skeleton == null:
 		return
 	_t.check("rig scale", scene.scale.is_equal_approx(Vector3.ONE) and skeleton.scale.is_equal_approx(Vector3.ONE), "scale 1")
-	var rigid_vertices := []
+	var skinned_vertices := []
 	for mi: MeshInstance3D in _meshes(scene):
 		if mi.skin == null:
 			continue
 		for surface in mi.mesh.get_surface_count():
 			var arrays: Array = mi.mesh.surface_get_arrays(surface)
+			var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
 			for vertex in arrays[Mesh.ARRAY_VERTEX].size():
-				var bind: int = arrays[Mesh.ARRAY_BONES][vertex * 4]
-				var bone := mi.skin.get_bind_bone(bind)
-				if bone < 0:
-					bone = skeleton.find_bone(mi.skin.get_bind_name(bind))
-				if bone >= 0:
-					rigid_vertices.append([bone, mi.skin.get_bind_pose(bind) * arrays[Mesh.ARRAY_VERTEX][vertex]])
-	_t.check("sampleable skin", rigid_vertices.size() > 0, "%d rigid vertices sampled in bone space" % rigid_vertices.size())
+				var influences := []
+				for k in 4:
+					var w: float = weights[vertex * 4 + k]
+					if w <= .0001:
+						continue
+					var bind: int = bones[vertex * 4 + k]
+					var bone := mi.skin.get_bind_bone(bind)
+					if bone < 0:
+						bone = skeleton.find_bone(mi.skin.get_bind_name(bind))
+					if bone >= 0:
+						influences.append([bone, mi.skin.get_bind_pose(bind) * arrays[Mesh.ARRAY_VERTEX][vertex], w])
+				if not influences.is_empty():
+					skinned_vertices.append(influences)
+	_t.check("sampleable skin", skinned_vertices.size() > 0, "%d skinned vertices sampled in bone space" % skinned_vertices.size())
 	for clip in CLIPS:
 		if not player.has_animation(clip):
 			continue
@@ -172,8 +179,10 @@ func _rig(scene: Node) -> void:
 			var transforms := []
 			for index in skeleton.get_bone_count():
 				transforms.append(skeleton.get_bone_global_pose(index))
-			for vertex in rigid_vertices:
-				var point: Vector3 = transforms[vertex[0]] * vertex[1]
+			for influences in skinned_vertices:
+				var point := Vector3.ZERO
+				for inf in influences:
+					point += (transforms[inf[0]] * inf[1]) * float(inf[2])
 				radius = maxf(radius, point.length())
 			var sides: Array = ["R", "L"] if clip == "brace" else ["L"] if clip == "heave" else ["R"] if clip == "phew" else []
 			for side in sides:
@@ -185,24 +194,50 @@ func _rig(scene: Node) -> void:
 	player.stop()
 	var skinned := 0
 	var bad := 0
+	var smooth_organic := 0
+	var rigid_attachments := 0
+	var bad_attachments := 0
 	for mi: MeshInstance3D in _meshes(scene):
 		if mi.skin != null:
 			skinned += 1
+		var bind_count := mi.skin.get_bind_count() if mi.skin != null else 0
 		for surface in mi.mesh.get_surface_count():
-			var weights = mi.mesh.surface_get_arrays(surface)[Mesh.ARRAY_WEIGHTS]
-			if weights == null or weights.is_empty():
+			var arrays: Array = mi.mesh.surface_get_arrays(surface)
+			var weights = arrays[Mesh.ARRAY_WEIGHTS]
+			var bones = arrays[Mesh.ARRAY_BONES]
+			var mat: Material = mi.mesh.surface_get_material(surface)
+			var slot := mat.resource_name if mat != null else ""
+			var attachment := String(mi.name) == "Cap" or slot == "bare_metal"
+			if weights == null or weights.is_empty() or bones == null or bones.is_empty() or bones.size() != weights.size():
 				bad += 1
 				continue
 			for i in range(0, weights.size(), 4):
-				var ones := 0
+				var active := 0
+				var total := 0.0
+				var vertex_bad := false
 				for j in 4:
-					if absf(weights[i + j] - 1) < .00001:
-						ones += 1
-					elif absf(weights[i + j]) > .00001:
-						bad += 1
-				if ones != 1:
+					var w: float = weights[i + j]
+					if not is_finite(w) or w < 0.0:
+						vertex_bad = true
+					elif w > .0001:
+						active += 1
+						total += w
+						var bind_idx: int = bones[i + j]
+						if bind_idx < 0 or bind_idx >= bind_count:
+							vertex_bad = true
+				if vertex_bad or active < 1 or active > 4 or absf(total - 1.0) > .0001:
 					bad += 1
-	_t.check("one rigid skin", skinned == 2 and bad == 0, "%d skinned meshes (Pilot and Cap), %d invalid weights" % [skinned, bad])
+				elif attachment:
+					if active == 1:
+						rigid_attachments += 1
+					else:
+						bad_attachments += 1
+				elif active > 1:
+					smooth_organic += 1
+	_t.check("smooth organic and rigid attachment skinning",
+		skinned == 2 and bad == 0 and smooth_organic > 0 and rigid_attachments > 0 and bad_attachments == 0,
+		"%d skinned meshes (Pilot and Cap), %d invalid weights, %d smooth organic vertices, %d rigid attachment vertices (%d bad attachments)" % [
+			skinned, bad, smooth_organic, rigid_attachments, bad_attachments])
 	var cap := scene.find_child("Cap", true, false) as MeshInstance3D
 	var off_head := -1
 	if cap != null and cap.skin != null:

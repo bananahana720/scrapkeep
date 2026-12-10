@@ -27,12 +27,14 @@ const KEST := "demolitions_caster"
 const TARN := "tarn"
 const TALLY := "tally"
 const CANNON := "remembered_cannon"
+const PATCH := "line_splicer"
 const STEPS := [
 	["rivet_rescue", RIVET],
 	["dig_rescue", KEST],
 	["brindle_routed", TARN],
 	["third_leaf", TALLY],
 	["mind_quieted", CANNON],
+	["patch_trail", PATCH],
 ]
 
 var _t := T.new("pilot_locks_test")
@@ -95,6 +97,9 @@ func _emit(step: String) -> void:
 		"mind_quieted":
 			events.world_entered.emit(3)
 			events.boss_defeated.emit()
+		"patch_trail":
+			for i in 3:
+				events.world_fact.emit("patch_wire_found", Vector3.ZERO)
 
 
 func _gp5_1_sequence() -> void:
@@ -113,7 +118,21 @@ func _gp5_1_sequence() -> void:
 		_t.eq("GP5-1 %s opens %s and no other" % step, _open(profile), ordered)
 	var reloaded := Profile.new(profile.path)
 	reloaded.load_profile()
-	_t.eq("GP5-1 the saved file holds all six", _open(reloaded), ClassDef.all().map(func(d): return d.id))
+	_t.eq("GP5-1 the saved file holds all seven", _open(reloaded), ClassDef.all().map(func(d): return d.id))
+	var legacy_path := "%s/pilot_locks_legacy_six.json" % _game.storage_dir
+	var f := FileAccess.open(legacy_path, FileAccess.WRITE)
+	f.store_string(JSON.stringify({
+		"schema": Profile.SCHEMA,
+		"generation": 1,
+		"pilots": [RIVET, KEST, TARN, TALLY, CANNON],
+		"achievements": {"rivet_rescued": NOW, "dig_rescued": NOW, "brindle_routed": NOW, "ledger_balanced": NOW, "mind_quieted": NOW},
+	}))
+	f.close()
+	var legacy := Profile.new(legacy_path)
+	_t.check("GP5-1 legacy 6-pilot save loads", legacy.load_profile(), legacy.last_error)
+	var legacy_progress := _progress(legacy)
+	_t.eq("GP5-1 legacy 6-pilot save keeps line_splicer locked", _open(legacy), [SABLE, RIVET, KEST, TARN, TALLY, CANNON])
+	legacy_progress.queue_free()
 	progress.queue_free()
 
 

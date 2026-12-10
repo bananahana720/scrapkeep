@@ -192,7 +192,7 @@ func _pilot(pilot: Node, document: Dictionary) -> void:
 	clips.sort()
 	var expected_clips := preload("res://tests/support/pilot_clip_trigger.gd").required_clips(true)
 	expected_clips.sort()
-	_check("seven named clips", clips == expected_clips,
+	_check("eighteen named clips", clips == expected_clips,
 		"expected %s; imported %s" % [expected_clips, clips])
 	for name in CLIPS:
 		if player == null or not player.has_animation(name):
@@ -235,20 +235,53 @@ func _pilot(pilot: Node, document: Dictionary) -> void:
 					root_motion = maxf(root_motion, delta.origin.length())
 		_check("no root motion " + name, root_motion < 0.00001, "60 Hz translation error %.8f" % root_motion)
 		player.stop()
-	for mi in _meshes(pilot):
+	var smooth_organic := 0
+	var rigid_attachments := 0
+	for mi: MeshInstance3D in _meshes(pilot):
 		_check("skinned " + String(mi.name), mi.skin != null and not mi.skeleton.is_empty())
+		var bind_count: int = mi.skin.get_bind_count() if mi.skin != null else 0
 		for surface in mi.mesh.get_surface_count():
 			var arrays: Array = mi.mesh.surface_get_arrays(surface)
 			var weights: PackedFloat32Array = arrays[Mesh.ARRAY_WEIGHTS]
-			var rigid := not weights.is_empty()
+			var bones: PackedInt32Array = arrays[Mesh.ARRAY_BONES]
+			var mat: Material = mi.mesh.surface_get_material(surface)
+			var slot := mat.resource_name if mat != null else ""
+			var attachment := slot == "bare_metal"
+			var valid := not weights.is_empty() and bones.size() == weights.size()
+			var smooth_surface := 0
+			var rigid_surface := 0
+			var bad_attachment := false
 			for i in range(0, weights.size(), 4):
 				var active := 0
 				var total := 0.0
 				for j in 4:
-					active += 1 if weights[i + j] > 0.001 else 0
-					total += weights[i + j]
-				rigid = rigid and active == 1 and absf(total - 1.0) < 0.001
-			_check("rigid weights " + str(surface), rigid, "one full weight per vertex")
+					var w: float = weights[i + j]
+					if not is_finite(w) or w < 0.0:
+						valid = false
+						continue
+					if w > 0.001:
+						active += 1
+						total += w
+						var bind_idx: int = bones[i + j]
+						if bind_idx < 0 or bind_idx >= bind_count:
+							valid = false
+				valid = valid and active >= 1 and active <= 4 and absf(total - 1.0) < 0.001
+				if active > 1:
+					smooth_surface += 1
+					if attachment:
+						bad_attachment = true
+				elif active == 1:
+					rigid_surface += 1
+			if attachment:
+				rigid_attachments += rigid_surface
+				_check("rigid attachment weights " + str(surface), valid and not bad_attachment and rigid_surface > 0,
+					"%s: %d rigid vertices" % [slot, rigid_surface])
+			else:
+				smooth_organic += smooth_surface
+				_check("normalized skin weights " + str(surface), valid,
+					"%s: <=4 normalized weights/vertex (%d smooth, %d rigid)" % [slot, smooth_surface, rigid_surface])
+	_check("smooth organic skinning", smooth_organic > 0 and rigid_attachments > 0,
+		"%d smooth organic vertices, %d rigid attachment vertices" % [smooth_organic, rigid_attachments])
 	_budget("pilot", pilot, Vector3i(12000, 8100, 5), ["pilot", "rubber", "bare_metal"])
 
 
