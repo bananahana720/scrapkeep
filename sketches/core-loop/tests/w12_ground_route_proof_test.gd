@@ -53,6 +53,8 @@ func _run() -> void:
 
 func _prove(stage: int) -> bool:
 	var terrain = _game.ctx.terrain
+	terrain.use(stage)
+	await physics_frame
 	var stage_root: Node3D = terrain.geometry_root(stage)
 	var spawn: Vector3 = terrain.spawn_point(stage)
 	var beacon: Vector3 = terrain.beacon_point(stage)

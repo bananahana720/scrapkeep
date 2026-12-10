@@ -10,7 +10,7 @@ const T := preload("res://tests/support/t.gd")
 
 # Every station the hub prompts with a key (the pet pen has a zone but no key).
 const KEYED := ["achieve", "camp_ring", "camp_skee", "camp_trial", "dispatch", "gate", "jukebox", "lockers", "logbook", "moss", "radio", "sandbox_call_box",
-	"scrapbook", "settings"]
+	"scrapbook", "settings", "shift_contracts"]
 
 # Rule: from the real title, the main menu's Camp button enters the walk, and every station the hub reports opens its
 # page or starts its activity on its own key and gives the walk back; the list comes from the hub (zone_ids), so a
