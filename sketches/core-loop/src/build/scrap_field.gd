@@ -187,9 +187,11 @@ var _catch_serial := 0
 var _material: Material
 var _mesh: BoxMesh
 var _spin := 0.0
+var _idle_step := 0
 
 
 func setup() -> void:
+	_idle_step = 0
 	_material = Palette.solid(Palette.ARC, 1.6)
 	_mesh = BoxMesh.new()
 	_mesh.size = Vector3(0.8, 0.8, 0.8)
@@ -785,6 +787,7 @@ func clear() -> void:
 	_panels.clear()
 	_caches.clear()
 	_trail.clear()
+	_idle_step = 0
 	_sync_multimeshes()
 
 
@@ -1017,10 +1020,11 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 	var reach := magnet_reach(ball_speed)
 	var home := (HOME_SPEED + ball_speed * HOME_OVER_BALL) * pull_scale()
 	var n_items := _items.size()
-	var phys_frame := Engine.get_physics_frames()
 	var idle_mask := 7 if n_items > 128 else (3 if n_items > 16 else 1)
-	var idle_anim_frame := (phys_frame & idle_mask) == 0
+	var idle_anim_frame := (_idle_step & idle_mask) == 0
 	if motion_on:
+		if delta > 0.0 and n_items > 0:
+			_idle_step += 1
 		_motion_snapped = false
 	var spin_cap := 24.0 if n_items > 64 else SPIN_RANGE
 	var need_spin_range := (idle_anim_frame and motion_on) or (not motion_on and not _motion_snapped)
@@ -1156,7 +1160,7 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 						_mark_mm_dirty(pi)
 					changed = true
 			# A panel turns upright so its light column stays a column.
-			if is_caught or (idle_anim_frame and distance <= spin_cap):
+			if is_caught or (not motion_on and not _motion_snapped) or (idle_anim_frame and distance <= spin_cap):
 				if motion_on:
 					var lean_t := 1.0 if is_caught else clampf(1.0 - (distance - reach) / aware_span, 0.0, 1.0)
 					var spin_now := _spin * (1.0 + 0.85 * lean_t) + phase

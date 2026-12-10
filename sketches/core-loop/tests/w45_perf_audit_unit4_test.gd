@@ -143,8 +143,8 @@ func _check_scrap_field() -> void:
 	field._add(Vector3(0.0, 0.0, 4.0))
 	field._add(Vector3(0.0, 0.0, 40.0))
 
-	var spin_item: MeshInstance3D = field._items[field._items.size() - 1]
-	var far_item: MeshInstance3D = field._items[0]
+	var spin_item: ScrapField.PickupItem = field._items[field._items.size() - 1]
+	var far_item: ScrapField.PickupItem = field._items[0]
 	var far_rot := far_item.rotation
 	var spin_rot := spin_item.rotation
 
@@ -154,7 +154,7 @@ func _check_scrap_field() -> void:
 	_t.check("scrap_field: near pickup inside SPIN_RANGE rotates", not spin_item.rotation.is_equal_approx(spin_rot))
 	_t.check("scrap_field: magnet catches pickup inside reach", field._caught.size() == 1)
 
-	var caught_item: MeshInstance3D = field._caught.keys()[0]
+	var caught_item: ScrapField.PickupItem = field._caught.keys()[0]
 	caught_item.global_position = Vector3(ScrapField.SPIN_RANGE + 50.0, 0.0, 0.0)
 	var before_pull := caught_item.global_position
 	field.step(Vector3.ZERO, 0.0, 0.1)
