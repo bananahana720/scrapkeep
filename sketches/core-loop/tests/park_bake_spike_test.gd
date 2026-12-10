@@ -21,10 +21,8 @@ extends SceneTree
 #   narrow rows  points inside the footprint of a stamped row whose shorter side is at most
 #                NARROW_M: park_sinkhole's 4 m greybox posts, pillars and kicker spires stand 20 m
 #                on one or two 2 m points by design.
-#   KNOWN        park_sinkhole z=400: a 100 m wall, one row thick, for |x| beyond the sinkhole,
-#                ground 0 on both sides. Same fault class as the crown (rim_south's plateau edge
-#                shares the row with the ground south of it). Fixing it is a separate card; this
-#                pin fails once the wall is gone, so the exemption gets deleted with the fix.
+# (The former KNOWN park_sinkhole z=400 wall pin was fixed when rim_south/rim_east/rim_west and
+# dig_floor were updated, and its pin deleted.)
 #
 # The bar: after PW2 the worst unexempted point per map (printed below) is under 9.1 m; the crown
 # wall's excess was 29.9 m.
@@ -43,7 +41,7 @@ const STEP := 2.0
 const HALF := 800.0
 const RIDGE_BAR_M := 12.0
 const NARROW_M := 4.0
-const KNOWN := {"park_sinkhole": {"axis": "z", "z": 400.0}}
+const KNOWN := {}
 # Wave-16 card PARK-SINKHOLE-BAKE: park_sinkhole's channel-fill edge leaves ten 20 m one-cell points
 # (a stamp edge counts as inside, so the fill and the ground beside it share a row). Pinned by exact
 # coordinate (x, z) beside the z=400 line; park_stamps.gd edge rules stay untouched this wave. Each

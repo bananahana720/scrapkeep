@@ -3538,8 +3538,8 @@
    "id": "rim_bones",
    "template": "saguaro_bones",
    "at": [
-    -610,
-    -770
+    -632,
+    -764
    ],
    "yaw_deg": 20,
    "near": "spoil_dump"
@@ -3678,8 +3678,8 @@
    "id": "dump_berm_west_1",
    "template": "saguaro_bones",
    "at": [
-    -588.7,
-    -711.1
+    -614.0,
+    -704.0
    ],
    "yaw_deg": 99,
    "near": "dump_berm_west"
@@ -4323,5 +4323,5 @@
   ],
   "seed": 3
  },
- "pin": 3641795454
+ "pin": 1592084923
 }
