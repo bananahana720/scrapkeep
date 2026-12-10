@@ -18,7 +18,7 @@ const T := preload("res://tests/support/t.gd")
 const GATE_LIVE := true
 const REFERENCE := "pylon_engineer"
 const PILOT_NAMES := {"pylon_engineer": "Sable", "runner_gunner": "Rivet", "demolitions_caster": "Kest",
-	"tarn": "Tarn", "tally": "Tally", "remembered_cannon": "The Cannon"}
+	"tarn": "Tarn", "tally": "Tally", "remembered_cannon": "The Cannon", "line_splicer": "Patch"}
 # A declared ratio cell is written to two decimals, so it matches the code within half a unit.
 const DOC_TOLERANCE := 0.005
 # The live ratio a begun run reads may drift from the declared one by at most this much.
@@ -28,7 +28,7 @@ const LIVE_TOLERANCE := 0.02
 const SPREAD_MIN := 1.5
 const SPREAD_MAX := 2.0
 # Declaration checks; each live pilot adds one ratio and 19 lifecycle checks.
-const EXPECTED_CHECKS := 54
+const EXPECTED_CHECKS := 56
 
 
 func _ratio(def: Resource, ref: Resource, key: String) -> float:
@@ -65,7 +65,7 @@ func _initialize() -> void:
 				for id in PILOT_NAMES:
 					if lines[i].begins_with("| **%s** |" % PILOT_NAMES[id]) and not rows_md.has(id):
 						rows_md[id] = lines[i]
-		t.eq("baseline table has six pilot rows", rows_md.size(), 6)
+		t.eq("baseline table has seven pilot rows", rows_md.size(), 7)
 
 	print("")
 	print("BASELINE  pilot  base_hp  hull ratio  hp_growth  growth ratio  declared hull  declared growth")
@@ -109,7 +109,7 @@ func _initialize() -> void:
 	t.check("heaviest hull is at most %.1fx the lightest" % SPREAD_MAX, spread <= SPREAD_MAX and spread > 0.0, "%.3f" % spread)
 	# The lighter hull never grows faster per heft class than a heavier one.
 	pairs.sort_custom(func(a, b): return a[0] < b[0])
-	var ordered := pairs.size() == 6
+	var ordered := pairs.size() == 7
 	var why := ""
 	for i in range(1, pairs.size()):
 		if pairs[i][1] < pairs[i - 1][1]:
@@ -138,7 +138,7 @@ func _initialize() -> void:
 			t.check("%s begun run reads its hull ratio" % def.id, inside, "%.3f vs %.3f" % [live_ratio, want])
 			_check_growth(t, def, published[def.id].base_hp, published[def.id].hp_growth)
 
-	var expected := (EXPECTED_CHECKS if has_doc else EXPECTED_CHECKS - 39) + (120 if GATE_LIVE else 0)
+	var expected := (EXPECTED_CHECKS if has_doc else EXPECTED_CHECKS - 39) + (20 * defs.size() if GATE_LIVE else 0)
 	t.eq("check count", t.checks, expected)
 	quit(t.verdict())
 

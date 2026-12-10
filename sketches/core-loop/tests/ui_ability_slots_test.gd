@@ -16,7 +16,7 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 
 # The ability bar reads W3's published slots (player.abilities.slots()) through the UI's
 # normaliser (CONTRACTS, Ability slots):
-#   - each pilot's five slots, in bar order (slots 1, 2, 3, then the Shift and Ctrl chips),
+#   - each pilot's five slots, in bar order (slots 1, 2, 3, then the Shift and Z chips),
 #     carry that pilot's ab_ icons (slot 3 wears its row's picture) and key glyph ids, with
 #     every field well formed;
 #   - Rivet's routed special (the router's special_* output, which a pick of 2 and a click
@@ -27,9 +27,9 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 
 const PILOTS := ["sable", "rivet", "kest"]
 # Re-pinned 2026-10-10 (wave 13 unit B2, SKILL-BAR sections 1 and 5): the bar is slots 1, 2
-# and 3 on the number keys, then the Shift and Ctrl chips; the movement chip reads Shift for
+# and 3 on the number keys, then the Shift and Z chips; the movement chip reads Shift for
 # every pilot, Sable included (her chip is her boost). Was LMB, RMB or Shift, F, Ctrl.
-const KEYS := ["key_1", "key_2", "key_3", "key_shift", "key_ctrl"]
+const KEYS := ["key_1", "key_2", "key_3", "key_shift", "key_z"]
 # Re-pinned 2026-10-24 (#445, actives on by default): a run opens with the starter active racked,
 # so its F chip follows the five class slots (active_rack.gd slot_record).
 const ACTIVE_CHIP := {"id": "active_scrap_rocket", "icon": "cat_damage", "key": "key_f"}
@@ -137,8 +137,8 @@ func _check_pulse() -> void:
 	var before: float = bar.pulse_left("overdrive_blast")
 	bar.update_slots([AbilitySlots.slot("overdrive_blast", "ab_rivet_special", "key_f", 0.0, 1, 1, "ready")], Color.WHITE, "chevron")
 	var after: float = bar.pulse_left("overdrive_blast")
-	bar.update_slots([AbilitySlots.slot("shockwave_skid", "ab_rivet_smash", "key_ctrl", 0.0, 1, 1, "unavailable")], Color.WHITE, "chevron")
-	bar.update_slots([AbilitySlots.slot("shockwave_skid", "ab_rivet_smash", "key_ctrl", 0.0, 1, 1, "ready")], Color.WHITE, "chevron")
+	bar.update_slots([AbilitySlots.slot("shockwave_skid", "ab_rivet_smash", "key_z", 0.0, 1, 1, "unavailable")], Color.WHITE, "chevron")
+	bar.update_slots([AbilitySlots.slot("shockwave_skid", "ab_rivet_smash", "key_z", 0.0, 1, 1, "ready")], Color.WHITE, "chevron")
 	var smash: float = bar.pulse_left("shockwave_skid")
 	var motif: String = bar.motif
 	bar.free()

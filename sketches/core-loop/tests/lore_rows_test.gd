@@ -35,7 +35,7 @@ class SixZones extends RefCounted:
 var ZONES: Array = []
 const CAPS := {"exchange": 14, "field_note": 40, "intro": 12}
 const GameEvents := preload("res://src/core/game_events.gd")
-const PILOT_SPEAKERS := ["sable", "rivet", "kest", "tarn", "tally", "cannon"]
+const PILOT_SPEAKERS := ["sable", "rivet", "kest", "tarn", "tally", "cannon", "patch"]
 
 var _failures := 0
 

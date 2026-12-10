@@ -87,7 +87,7 @@ func _check_registry() -> void:
 	_t.check("zone with no stage is rejected", stage_issues.size() == 1, str(stage_issues))
 	_t.check("second line for a boss the world lacks is rejected", _issues_for(rows, "lore.test.wrongboss").size() == 1, str(_issues_for(rows, "lore.test.wrongboss")))
 	var pilots: Array = ClassDef.all().map(func(p): return p.id)
-	_t.eq("six pilots", pilots.size(), 6)
+	_t.eq("seven pilots", pilots.size(), 7)
 	_t.eq("three bosses", ARENA_ZONES.keys().size(), Worlds.BOSSES.size())
 	for boss in Worlds.BOSSES:
 		for pilot in pilots:
@@ -95,7 +95,7 @@ func _check_registry() -> void:
 			_t.check("%s has one threat line for %s" % [boss, pilot], found.size() == 1, str(found.size()))
 			_t.check("%s line for %s sits at the arena zone" % [boss, pilot], found.size() == 1 and found[0]["zone"] == ARENA_ZONES[boss], str(found))
 	var pilot_lines := shipped.filter(func(row): return row["kind"] == "intro" and row.has("pilot"))
-	_t.eq("eighteen threat lines", pilot_lines.size(), 18)
+	_t.eq("twenty-one threat lines", pilot_lines.size(), 21)
 	var early := {"id": "lore.test.early", "kind": "intro", "zone": "1-1", "subject": "brindle", "pilot": "tally", "text": "Too soon."}
 	var stranger := {"id": "lore.test.stranger", "kind": "intro", "zone": "1-2", "subject": "brindle", "pilot": "nobody", "text": "Who?"}
 	var warden_pilot := {"id": "lore.test.wardenpilot", "kind": "intro", "zone": "1-2", "subject": "warden", "pilot": "tally", "text": "Not mine."}

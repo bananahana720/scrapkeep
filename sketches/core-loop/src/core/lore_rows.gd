@@ -138,6 +138,8 @@ const CAMP_QUIPS := [
 		"text": ["Rolled past at speed. Logged as present. Well done.", "One lap of camp. No charge. I checked.", "Ledger says you owe Moss a biscuit. Interest waived."]},
 	{"id": "camp.quip.cannon", "speaker": "cannon", "pilot": "remembered_cannon",
 		"text": ["Good roll. Very efficient. Sorry. Old habit.", "I used to count shots. Now I count biscuits.", "Nice line. I'd have scheduled it. I don't do that now."]},
+	{"id": "camp.quip.patch", "speaker": "patch", "pilot": "line_splicer",
+		"text": ["Cut three command lines before lunch. Kettle stayed warm.", "Left your jumper clips cleaner than I found them. Mostly.", "Do not put me on the roster. Put me near tea."]},
 ]
 
 
@@ -803,6 +805,11 @@ const ROWS := [
 		"text": "Brindle: Ancient ordnance. Yes, I see the shape. Log it as artillery.",
 	},
 	{
+		"id": "lore.reach.intro.brindle.line_splicer", "kind": "intro", "zone": "1-2",
+		"subject": "brindle", "pilot": "line_splicer",
+		"text": "Brindle: Unsigned splicer on my wire. I'll invoice the chalk too.",
+	},
+	{
 		"id": "lore.dig_depths.intro.waking.pylon_engineer", "kind": "intro", "zone": "2-2",
 		"subject": "waking", "pilot": "pylon_engineer",
 		"text": "Waking: Fast fox. Your pylons were planted in my back.",
@@ -833,6 +840,11 @@ const ROWS := [
 		"text": "Waking: I know your rings, old gun. You shook my sleep.",
 	},
 	{
+		"id": "lore.dig_depths.intro.waking.line_splicer", "kind": "intro", "zone": "2-2",
+		"subject": "waking", "pilot": "line_splicer",
+		"text": "Waking: You bridged my quiet wires. Put the chalk away.",
+	},
+	{
 		"id": "lore.highdraft_core.intro.mind.pylon_engineer", "kind": "intro", "zone": "3-2",
 		"subject": "mind", "pilot": "pylon_engineer",
 		"text": "Mind: My gun remembered you, fox. I've hummed you since the Spillway.",
@@ -861,6 +873,11 @@ const ROWS := [
 		"id": "lore.highdraft_core.intro.mind.remembered_cannon", "kind": "intro", "zone": "3-2",
 		"subject": "mind", "pilot": "remembered_cannon",
 		"text": "Mind: You were my gun. Now you play my song backwards.",
+	},
+	{
+		"id": "lore.highdraft_core.intro.mind.line_splicer", "kind": "intro", "zone": "3-2",
+		"subject": "mind", "pilot": "line_splicer",
+		"text": "Mind: You left your time card blank, Patch. I signed it.",
 	},
 ]
 
