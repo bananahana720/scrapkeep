@@ -52,6 +52,7 @@ const REFUSE_REST := 0.5
 const SHATTER_MARGIN := 0.25
 
 signal shockwave(position: Vector3, strength: float)
+signal swing_launched(at: Vector3)
 signal struck(enemy: Node3D, kind: String, force: float)
 
 var tuning
@@ -579,6 +580,13 @@ func crowd_control(kind: String, shove := Vector3.ZERO, interrupts := true) -> b
 
 func grant_immunity(seconds: float) -> void:
 	immune_left = maxf(immune_left, seconds)
+
+
+func bank_air_jump() -> bool:
+	if _frozen or state.grounded or state.air_actions >= 2:
+		return false
+	state.air_actions += 1
+	return true
 
 
 func refresh_air() -> void:
@@ -1246,7 +1254,10 @@ func _pole_exit() -> void:
 		_rigid.set_velocity_now(Augments.pole_exit(v, to_body.normalized(), share))
 	elif not kit.on_body or Augments.anchor_line(kit.anchor_body):
 		var sling_share := Augments.SWING_APEX_IMPULSE
-		_rigid.set_velocity_now(Augments.swing_sling_velocity(v, to_body, kit.rope, sling_share))
+		var launch := Augments.swing_sling_velocity(v, to_body, kit.rope, sling_share)
+		_rigid.set_velocity_now(launch)
+		if not launch.is_equal_approx(v):
+			swing_launched.emit(shown_position())
 
 
 func _fling() -> void:

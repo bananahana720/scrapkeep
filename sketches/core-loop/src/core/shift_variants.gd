@@ -2,6 +2,7 @@ extends RefCounted
 
 
 const AppShell := preload("res://src/core/app_shell.gd")
+const FieldTools := preload("res://src/core/field_tools.gd")
 const ShiftBoard := preload("res://src/core/shift_board.gd")
 const Panels := preload("res://src/build/panels.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -212,6 +213,7 @@ static func attach_run(run, profile, debuts := [], bot_driven := false) -> Array
 			if not contract.is_empty():
 				var variant: String = contract["variant"]
 				run.extra[SIGNED_KEY] = variant
+				FieldTools.borrow(run, profile, int(contract["world"]))
 				active_ids = _sanitize(active_ids + [variant])
 		if active_ids.is_empty():
 			run.extra.erase(RUN_KEY)

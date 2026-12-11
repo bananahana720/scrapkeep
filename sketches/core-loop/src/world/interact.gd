@@ -1,5 +1,6 @@
 extends Node3D
 
+const FieldTools := preload("res://src/core/field_tools.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
 const RiskSites := preload("res://src/world/park/risk_sites.gd")
@@ -33,6 +34,8 @@ const DEVICES := {
 	"blood_shrine": preload("res://src/world/stake_devices.gd"),
 	"healing_ward": preload("res://src/world/stake_devices.gd"),
 }
+
+signal tool_recovered(tool_id: String, at: Vector3)
 
 var ctx
 var devices: Array = []
@@ -204,13 +207,6 @@ func _on_interact_fired_hook(_fam: String, id: String, at: Vector3) -> void:
 	for d in _owned:
 		if not is_instance_valid(d) or d.id != id:
 			continue
-		if d.has_meta("risk_payload"):
-			var payload: Dictionary = d.get_meta("risk_payload")
-			var kind := String(payload.get("kind", ""))
-			if kind == "cursed_altar" and ctx.run.has_method("record_blood_shrine_curse"):
-				ctx.run.record_blood_shrine_curse(int(payload.get("tier", 1)))
-			for _i in int(payload.get("cores", 0)):
-				ctx.run.add_core(id, at)
 		if d.has_meta("world_find"):
 			var fspec: Dictionary = d.get_meta("world_find")
 			var fdata := Secrets.find_entry(String(fspec["find"]))
@@ -394,7 +390,25 @@ func fire(device) -> void:
 
 
 func fired(device) -> void:
+	if device.has_meta("risk_payload") and device.spent:
+		commit_risk(device)
 	ctx.events.interact_fired.emit(device.family, device.id, device.reach_point())
+
+
+func commit_risk(device: Node3D) -> void:
+	if not device in _owned or not device.spent or not device.has_meta("risk_payload") or device.has_meta("risk_paid"):
+		return
+	device.set_meta("risk_paid", true)
+	var payload: Dictionary = device.get_meta("risk_payload")
+	var at: Vector3 = device.reach_point()
+	if payload.kind == "cursed_altar":
+		ctx.run.record_blood_shrine_curse(int(payload.tier))
+	for i in int(payload.get("cores", 0)):
+		ctx.run.add_core(device.id, at)
+	var profile = null if ctx.root.bot_driven else ctx.profile
+	var id := FieldTools.recover(ctx.run, profile, ctx.stages.world_of(ctx.run.stage))
+	if id != "":
+		tool_recovered.emit(id, at)
 
 
 # The one stream of luck a device draws from this stage (a bet, a cache's picks). Its

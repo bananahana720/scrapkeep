@@ -9,6 +9,7 @@ const Fabricators := preload("res://src/build/fabricators.gd")
 const HullMark := preload("res://src/world/hull_mark.gd")
 const StakeDevices := preload("res://src/world/stake_devices.gd")
 const ElementField := preload("res://src/build/element_field.gd")
+const FieldRig := preload("res://src/build/field_rig.gd")
 const Elements := preload("res://src/build/elements.gd")
 const Accretion := preload("res://src/build/accretion.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -82,6 +83,7 @@ var scrap
 var gates
 var fabricators
 var field
+var field_rig := FieldRig.new()
 var accretion
 var panel_shell
 var dropper = Panels.Dropper.new()
@@ -220,6 +222,7 @@ func setup(ctx_ref) -> void:
 	field.name = "ElementField"
 	ctx.root.add_child(field)
 	field.setup(ctx)
+	field_rig.setup(ctx)
 	if ctx.terrain != null and ctx.terrain.has_method("register_with_field"):
 		ctx.terrain.register_with_field(field)
 	field.resolved.connect(_on_element_resolved)
@@ -1475,6 +1478,7 @@ func _on_stage_content_cleared(reason: String) -> void:
 
 
 func reset_queues() -> void:
+	field_rig.reset()
 	_slams.clear()
 	_rams.clear()
 	_kills.clear()
@@ -1826,16 +1830,21 @@ func _on_line_state(id: String, _target: Node3D, at: Vector3, cause: String) -> 
 
 
 func _on_slammed(at: Vector3, strength: float, _flatness: float) -> void:
+	field_rig.slam(at)
 	_slams.append({"at": at, "strength": clampf(strength, 0.3, 1.6)})
 
 
 func _on_landed(impact: float) -> void:
+	field_rig.landed()
 	if has_transformer("glacier_hull") and impact >= GLACIER_IMPACT:
 		_landings.append(impact)
 
 
 func _on_enemy_struck(enemy: Node3D, kind: String, _force: float) -> void:
-	if kind == "ram" and has_transformer("wrecking_ball") and is_instance_valid(enemy):
+	if kind != "ram" or not is_instance_valid(enemy):
+		return
+	field_rig.ram(enemy)
+	if has_transformer("wrecking_ball"):
 		_rams.append(enemy.global_position)
 
 
@@ -1919,6 +1928,7 @@ func _physics_process(delta: float) -> void:
 		return
 	if not _declared:
 		_declare()
+	field_rig.discharge()
 	var run = ctx.run
 	if run != null:
 		_sync_lenticular_cache(run)

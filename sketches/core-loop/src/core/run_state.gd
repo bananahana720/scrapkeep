@@ -1,6 +1,7 @@
 extends RefCounted
 
 
+const FieldTools := preload("res://src/core/field_tools.gd")
 const Companion := preload("res://src/core/companion.gd")
 const Relics := preload("res://src/build/relics.gd")
 const StartPicks := preload("res://src/core/start_picks.gd")
@@ -1096,6 +1097,7 @@ func snapshot(entry_position: Vector3, entry_velocity: Vector3, camera_yaw: floa
 		"relics": relics.duplicate(),
 		"kills": kills,
 		"events_won": events_won.duplicate(),
+		FieldTools.RUN_KEY: FieldTools.active(self),
 		"hotwire": (extra.get("hotwire", {}) as Dictionary).duplicate(true),
 		"start_pick": start_pick.duplicate(true),
 		"run_tier": run_tier,
@@ -1173,6 +1175,7 @@ func restore() -> void:
 	relics = (_snapshot.get("relics", {}) as Dictionary).duplicate()
 	kills = _snapshot["kills"]
 	events_won.assign(_snapshot["events_won"])
+	FieldTools.restore(self, _snapshot.get(FieldTools.RUN_KEY, []))
 	var hotwire: Dictionary = _snapshot.get("hotwire", {})
 	if hotwire.is_empty():
 		extra.erase("hotwire")

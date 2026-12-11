@@ -614,7 +614,14 @@ func _resolve(element_id: String, at: Vector3, source: String) -> Dictionary:
 					_flash_condense(cloud_idx, steam_row, steam_result)
 			resolved.emit(steam_result)
 			return steam_result
-	var hit := material_at(at)
+	return _react(element_id, at, source, material_at(at))
+
+
+func vent_steam(at: Vector3, source: String) -> Dictionary:
+	return _react("heat", at, source, {"material": "water", "surface_y": at.y})
+
+
+func _react(element_id: String, at: Vector3, source: String, hit: Dictionary) -> Dictionary:
 	if hit.is_empty():
 		return {}
 	var row := Elements.resolve(element_id, hit["material"])

@@ -234,6 +234,8 @@ func crumble() -> void:
 
 
 func fire() -> bool:
+	if spent or state == PICKING:
+		return false
 	state = PICKING
 	var lid_target := _lid.position + Vector3(0.0, 0.6, -0.4)
 	var animate := EnemyMotion.motion_scale > 0.0 and is_inside_tree()
@@ -333,6 +335,8 @@ func _watch_pedestals() -> void:
 
 
 func take(index: int) -> void:
+	if spent or index < 0 or index >= offers.size():
+		return
 	taken = offers[index]
 	state = TAKEN
 	spent = true
@@ -343,6 +347,8 @@ func take(index: int) -> void:
 	for p in _pedestals:
 		p["node"].visible = false
 	ctx.run.add_part(taken, "cache")
+	if has_meta("risk_payload"):
+		system.commit_risk(self)
 	ctx.events.world_fact.emit("cache_spent", global_position)
 
 

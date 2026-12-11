@@ -335,6 +335,8 @@ func refusal_label() -> String:
 
 
 func fire() -> bool:
+	if spent:
+		return false
 	if kind == CHALLENGE_DEVICE:
 		last = stack_challenge(ctx.run, reach_point())
 	else:
