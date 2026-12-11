@@ -33,6 +33,7 @@ const SHOT_STAMP := "stamp"
 const SHOT_PULSE := "pulse"
 const SHOT_RAIL := "rail"
 const SHOT_BARRAGE := "barrage"
+const _EMPTY_SHOTS: Array = []
 
 var _weapon := ""
 var _trigger: String = Pattern.DEFAULT_TRIGGER
@@ -103,14 +104,19 @@ var _pending_pulses: Array = []
 var _instant_charge_left := 0.0
 var _fire_seq := 0
 var _last_shot_kind := ""
+var _synced_pattern: Resource = null
 
 
 func step(delta: float, intent, weapon: String, pattern: Resource, rate_hz: float, context: Dictionary = {}) -> Array:
-	var trigger: String = String(pattern.trigger) if pattern != null else Pattern.DEFAULT_TRIGGER
+	var pat: Pattern = pattern as Pattern
+	var trigger: String = pat.trigger if pat != null else (String(pattern.trigger) if pattern != null else Pattern.DEFAULT_TRIGGER)
 	if _weapon != weapon or _trigger != trigger:
 		_switch_weapon(weapon, pattern, trigger)
 	elif pattern != null:
-		_sync_pattern(pattern, false)
+		if pattern == _synced_pattern and pat != null:
+			_sync_pattern_live(pat)
+		else:
+			_sync_pattern(pattern, false)
 	var was_held := _press_held
 	var held: bool = bool(intent.fire_held) if intent != null else false
 	var pressed: bool = bool(intent.fire_pressed) if intent != null else false
@@ -284,6 +290,7 @@ func reset(pattern: Resource = null) -> void:
 	if pattern != null:
 		_sync_pattern(pattern, true)
 	else:
+		_synced_pattern = null
 		_chamber = _mag
 
 
@@ -375,6 +382,55 @@ func set_cooldown_s(seconds: float) -> void:
 	_cooldown = seconds
 
 
+func is_ready() -> bool:
+	var slot_ok := _slot_ready if (_trigger == Pattern.TRIGGER_LOB_SNAP or _trigger == Pattern.TRIGGER_STAMP) else true
+	return _cooldown <= 0.0 and not _reloading and _recover_s <= 0.0 and not _lane_painted and slot_ok
+
+
+func is_reloading() -> bool:
+	return _reloading
+
+
+func reload_time() -> float:
+	return _reload_t
+
+
+func is_held() -> bool:
+	return _press_held
+
+
+func hold_time() -> float:
+	return _hold_s
+
+
+func charge_frac() -> float:
+	return _charge
+
+
+func is_charging() -> bool:
+	return _charging
+
+
+func current_beat() -> int:
+	return _beat
+
+
+func window_state() -> String:
+	return _window_state
+
+
+func is_window_open() -> bool:
+	return _window_state == WINDOW_OPEN
+
+
+func window_time() -> float:
+	return _window_t
+
+
+func snap_token() -> int:
+	return _snap_token
+
+
 static func charge_rate_for_tier(tier: int) -> float:
 	if tier >= SpeedTier.BLAZING:
 		return Weapons.CHARGE_BLAZING_RATE
@@ -424,20 +480,19 @@ static func base_dps(pattern: Resource) -> float:
 
 
 func _step_hold_auto(weapon: String, pattern: Resource, rate_hz: float, pressed: bool, held: bool) -> Array:
-	var shots: Array = []
+	var shots: Array = _EMPTY_SHOTS
 	if rate_hz > 0.0:
 		if held and _cooldown <= 0.0 and pattern != null:
-			shots.append({"kind": SHOT_PLAIN, "weapon": weapon, "damage_mult": 1.0, "pierce": false, "spread_deg": 0.0})
+			shots = [{"kind": SHOT_PLAIN, "weapon": weapon, "damage_mult": 1.0, "pierce": false, "spread_deg": 0.0}]
 			_cooldown += 1.0 / rate_hz
 	elif pressed and _cooldown <= 0.0 and pattern != null:
-		shots.append({"kind": SHOT_PRESS, "weapon": weapon, "damage_mult": 1.0, "pierce": false, "spread_deg": 0.0})
+		shots = [{"kind": SHOT_PRESS, "weapon": weapon, "damage_mult": 1.0, "pierce": false, "spread_deg": 0.0}]
 	if not held:
 		_cooldown = maxf(_cooldown, 0.0)
 	return shots
 
 
 func _step_press(delta: float, weapon: String, pattern: Resource, pressed: bool, held: bool, context: Dictionary) -> Array:
-	var shots: Array = []
 	if pressed:
 		_hold_s = 0.0
 	elif held:
@@ -452,11 +507,15 @@ func _step_press(delta: float, weapon: String, pattern: Resource, pressed: bool,
 		if _recover_s <= EPS:
 			_recover_s = 0.0
 	if pattern == null:
-		return shots
-	var rate_mult: float = maxf(float(context.get("rate_mult", 1.0)), 0.1)
-	var reload_rate_mult: float = maxf(float(context.get("reload_rate_mult", 1.0)), 0.1)
+		return _EMPTY_SHOTS
+	var rate_mult := 1.0
+	var reload_rate_mult := 1.0
+	var sprinting := false
+	if not context.is_empty():
+		rate_mult = maxf(float(context.get("rate_mult", 1.0)), 0.1)
+		reload_rate_mult = maxf(float(context.get("reload_rate_mult", 1.0)), 0.1)
+		sprinting = bool(context.get("sprinting", false))
 	var floor_s: float = _floor_s / rate_mult
-	var sprinting: bool = bool(context.get("sprinting", false))
 
 	if _reloading:
 		_reload_t += delta * reload_rate_mult
@@ -473,8 +532,7 @@ func _step_press(delta: float, weapon: String, pattern: Resource, pressed: bool,
 				_hot_pierce = _mag > 0
 				_buffered = false
 				_buffer_s = 0.0
-				shots.append(_fire_press_round(weapon, floor_s, false, rate_mult))
-				return shots
+				return [_fire_press_round(weapon, floor_s, false, rate_mult)]
 			if _window_state == WINDOW_WAITING:
 				_window_state = WINDOW_SPENT
 			elif _reload_s - _reload_t <= BUFFER_S * reload_rate_mult + EPS:
@@ -491,30 +549,28 @@ func _step_press(delta: float, weapon: String, pattern: Resource, pressed: bool,
 			if _buffered and _chamber > 0:
 				_buffered = false
 				_buffer_s = 0.0
-				shots.append(_fire_press_round(weapon, floor_s, false, rate_mult))
-		return shots
+				return [_fire_press_round(weapon, floor_s, false, rate_mult)]
+		return _EMPTY_SHOTS
 
 	if pressed:
 		if _cooldown <= 0.0 and _loaded():
 			_window_state = WINDOW_IDLE
 			_buffered = false
 			_buffer_s = 0.0
-			shots.append(_fire_press_round(weapon, floor_s, false, rate_mult))
-			return shots
+			return [_fire_press_round(weapon, floor_s, false, rate_mult)]
 		if _cooldown > 0.0 and _cooldown <= BUFFER_S + EPS and _loaded():
 			_latch_buffer()
-			return shots
+			return _EMPTY_SHOTS
 	elif _buffered and _cooldown <= 0.0 and _loaded():
 		_window_state = WINDOW_IDLE
 		_buffered = false
 		_buffer_s = 0.0
-		shots.append(_fire_press_round(weapon, floor_s, false, rate_mult))
-		return shots
+		return [_fire_press_round(weapon, floor_s, false, rate_mult)]
 
 	if (_fan or sprinting) and held and not pressed and _cooldown <= 0.0 and _loaded():
 		_window_state = WINDOW_IDLE
-		shots.append(_fire_press_round(weapon, floor_s, true, rate_mult))
-	return shots
+		return [_fire_press_round(weapon, floor_s, true, rate_mult)]
+	return _EMPTY_SHOTS
 
 
 func _loaded() -> bool:
@@ -574,7 +630,7 @@ func _update_reload_window() -> void:
 
 
 func _step_tap_charge(delta: float, weapon: String, pattern: Resource, pressed: bool, held: bool, released: bool, context: Dictionary) -> Array:
-	var shots: Array = []
+	var shots: Array = _EMPTY_SHOTS
 	if not _pending_pulses.is_empty():
 		var remaining: Array = []
 		for entry in _pending_pulses:
@@ -582,7 +638,10 @@ func _step_tap_charge(delta: float, weapon: String, pattern: Resource, pressed: 
 			if left <= EPS:
 				var out: Dictionary = entry["shot"]
 				out["weapon"] = weapon
-				shots.append(out)
+				if shots == _EMPTY_SHOTS:
+					shots = [out]
+				else:
+					shots.append(out)
 			else:
 				entry["delay"] = left
 				remaining.append(entry)
@@ -598,15 +657,20 @@ func _step_tap_charge(delta: float, weapon: String, pattern: Resource, pressed: 
 		_instant_charge_left = maxf(0.0, _instant_charge_left - delta)
 	if pattern == null:
 		return shots
-	var rate_mult: float = maxf(float(context.get("rate_mult", 1.0)), 0.1)
+	var rate_mult := 1.0
+	var charge_rate := 1.0
+	if not context.is_empty():
+		rate_mult = maxf(float(context.get("rate_mult", 1.0)), 0.1)
+		charge_rate = maxf(float(context.get("charge_rate", 1.0)), 0.1)
 	var floor_s: float = _floor_s / rate_mult
-	var charge_rate: float = maxf(float(context.get("charge_rate", 1.0)), 0.1)
 	var fired_spark := false
 
 	if pressed:
 		if _cooldown <= 0.0 and _recover_s <= 0.0:
 			if _instant_charge_left > 0.0 and weapon == Weapons.ARC_CASTER:
 				_instant_charge_left = 0.0
+				if shots == _EMPTY_SHOTS:
+					shots = []
 				_emit_charged_shot(weapon, 1.0, true, shots)
 				_cooldown = floor_s
 				_recover_s = _recover_cfg_s
@@ -617,8 +681,12 @@ func _step_tap_charge(delta: float, weapon: String, pattern: Resource, pressed: 
 				_charge = 0.0
 				_hold_s = 0.0
 				return shots
-			shots.append({"kind": SHOT_SPARK, "weapon": weapon, "damage_mult": 1.0,
-				"spark_count": _spark_count, "pierce": false, "spread_deg": 0.0, "breaks_props": _breaks_props})
+			var spark := {"kind": SHOT_SPARK, "weapon": weapon, "damage_mult": 1.0,
+				"spark_count": _spark_count, "pierce": false, "spread_deg": 0.0, "breaks_props": _breaks_props}
+			if shots == _EMPTY_SHOTS:
+				shots = [spark]
+			else:
+				shots.append(spark)
 			_cooldown = floor_s
 			_buffered = false
 			_buffer_s = 0.0
@@ -634,6 +702,8 @@ func _step_tap_charge(delta: float, weapon: String, pattern: Resource, pressed: 
 	elif _buffered and _cooldown <= 0.0 and _recover_s <= 0.0:
 		if _instant_charge_left > 0.0 and weapon == Weapons.ARC_CASTER:
 			_instant_charge_left = 0.0
+			if shots == _EMPTY_SHOTS:
+				shots = []
 			_emit_charged_shot(weapon, 1.0, true, shots)
 			_cooldown = floor_s
 			_recover_s = _recover_cfg_s
@@ -644,8 +714,12 @@ func _step_tap_charge(delta: float, weapon: String, pattern: Resource, pressed: 
 			_charge = 0.0
 			_hold_s = 0.0
 			return shots
-		shots.append({"kind": SHOT_SPARK, "weapon": weapon, "damage_mult": 1.0,
-			"spark_count": _spark_count, "pierce": false, "spread_deg": 0.0, "breaks_props": _breaks_props})
+		var spark := {"kind": SHOT_SPARK, "weapon": weapon, "damage_mult": 1.0,
+			"spark_count": _spark_count, "pierce": false, "spread_deg": 0.0, "breaks_props": _breaks_props}
+		if shots == _EMPTY_SHOTS:
+			shots = [spark]
+		else:
+			shots.append(spark)
 		_cooldown = floor_s
 		_buffered = false
 		_buffer_s = 0.0
@@ -672,6 +746,8 @@ func _step_tap_charge(delta: float, weapon: String, pattern: Resource, pressed: 
 				var release_charge := 1.0 if was_instant else _charge
 				if was_instant:
 					_instant_charge_left = 0.0
+				if shots == _EMPTY_SHOTS:
+					shots = []
 				_emit_charged_shot(weapon, release_charge, was_instant, shots)
 				_recover_s = _recover_cfg_s
 			_charge_armed = false
@@ -705,19 +781,23 @@ func _emit_charged_shot(weapon: String, charge_value: float, instant: bool, shot
 
 
 func _step_lob_snap(delta: float, weapon: String, pattern: Resource, pressed: bool, held: bool, released: bool, context: Dictionary) -> Array:
-	var shots: Array = []
 	_cooldown = maxf(0.0, _cooldown - delta)
 	if _cooldown <= EPS:
 		_cooldown = 0.0
 	if not held:
 		_snap_hold_lock = false
 	if pattern == null:
-		return shots
-	var managed: bool = bool(context.get("managed_gauge", false))
-	_slot_ready = bool(context.get("slot_ready", true)) if managed else true
-	if managed:
-		_lob_charging = bool(context.get("lob_charging", false))
-	var rate_mult: float = maxf(float(context.get("rate_mult", 1.0)), 0.1)
+		return _EMPTY_SHOTS
+	var managed := false
+	var rate_mult := 1.0
+	if not context.is_empty():
+		managed = bool(context.get("managed_gauge", false))
+		_slot_ready = bool(context.get("slot_ready", true)) if managed else true
+		if managed:
+			_lob_charging = bool(context.get("lob_charging", false))
+		rate_mult = maxf(float(context.get("rate_mult", 1.0)), 0.1)
+	else:
+		_slot_ready = true
 
 	if _window_state == WINDOW_WAITING or _window_state == WINDOW_OPEN:
 		_window_t += delta
@@ -738,12 +818,11 @@ func _step_lob_snap(delta: float, weapon: String, pattern: Resource, pressed: bo
 			_hold_s = 0.0
 			_buffered = false
 			_buffer_s = 0.0
-			shots.append({
+			return [{
 				"kind": SHOT_SNAP, "weapon": weapon, "damage_mult": _window_mult,
 				"radius_mult": Weapons.STICKY_SNAP_RADIUS_MULT, "knock_mult": Weapons.STICKY_SNAP_KNOCK_MULT,
 				"pierce": false, "spread_deg": 0.0, "token": _snap_token,
-			})
-			return shots
+			}]
 		if _window_state == WINDOW_WAITING:
 			_window_state = WINDOW_SPENT
 
@@ -752,7 +831,7 @@ func _step_lob_snap(delta: float, weapon: String, pattern: Resource, pressed: bo
 			var ready_now: bool = _slot_ready and (_floor_s <= 0.601 or _cooldown <= 0.0)
 			if not ready_now and _cooldown > 0.0 and _cooldown <= BUFFER_S + EPS:
 				_latch_buffer()
-		return shots
+		return _EMPTY_SHOTS
 
 	if not _lob_charging:
 		var want_start: bool = pressed or _buffered or (held and not _snap_hold_lock)
@@ -761,27 +840,25 @@ func _step_lob_snap(delta: float, weapon: String, pattern: Resource, pressed: bo
 			_buffer_s = 0.0
 			if not held:
 				var tok := commit_lob_throw(rate_mult)
-				shots.append({"kind": SHOT_THROW, "weapon": weapon, "damage_mult": 1.0,
-					"pierce": false, "spread_deg": 0.0, "tail_drop": true, "fraction": 0.0, "token": tok})
-				return shots
+				return [{"kind": SHOT_THROW, "weapon": weapon, "damage_mult": 1.0,
+					"pierce": false, "spread_deg": 0.0, "tail_drop": true, "fraction": 0.0, "token": tok}]
 			_lob_charging = true
 			_hold_s = 0.0
 		elif pressed and _cooldown > 0.0 and _cooldown <= BUFFER_S + EPS \
 				and _window_state != WINDOW_OPEN and _window_state != WINDOW_WAITING:
 			_latch_buffer()
-		return shots
+		return _EMPTY_SHOTS
 
 	if held and not released:
 		_hold_s += delta
 		if _hold_s < Weapons.STICKY_CHARGE_MAX + 0.5:
-			return shots
+			return _EMPTY_SHOTS
 	var hold_used := _hold_s
 	var tail_drop := hold_used < Weapons.STICKY_TAIL_HOLD_S
 	var frac := clampf(hold_used / Weapons.STICKY_CHARGE_MAX, 0.0, 1.0)
 	var tok := commit_lob_throw(rate_mult)
-	shots.append({"kind": SHOT_THROW, "weapon": weapon, "damage_mult": 1.0,
-		"pierce": false, "spread_deg": 0.0, "tail_drop": tail_drop, "fraction": frac, "token": tok})
-	return shots
+	return [{"kind": SHOT_THROW, "weapon": weapon, "damage_mult": 1.0,
+		"pierce": false, "spread_deg": 0.0, "tail_drop": tail_drop, "fraction": frac, "token": tok}]
 
 
 func _beat_mult(idx: int) -> float:
@@ -810,7 +887,6 @@ func _next_hit_pierces() -> bool:
 
 
 func _step_beats(delta: float, weapon: String, pattern: Resource, pressed: bool, held: bool, context: Dictionary) -> Array:
-	var shots: Array = []
 	if pressed:
 		_hold_s = 0.0
 	elif held:
@@ -825,9 +901,12 @@ func _step_beats(delta: float, weapon: String, pattern: Resource, pressed: bool,
 		if _recover_s <= EPS:
 			_recover_s = 0.0
 	if pattern == null:
-		return shots
-	var rate_mult: float = maxf(float(context.get("rate_mult", 1.0)), 0.1)
-	var planar_speed: float = clampf(float(context.get("planar_speed", 0.0)), 0.0, Weapons.BEAT_SPEED_CAP)
+		return _EMPTY_SHOTS
+	var rate_mult := 1.0
+	var planar_speed := 0.0
+	if not context.is_empty():
+		rate_mult = maxf(float(context.get("rate_mult", 1.0)), 0.1)
+		planar_speed = clampf(float(context.get("planar_speed", 0.0)), 0.0, Weapons.BEAT_SPEED_CAP)
 	var floor1 := _beat_floor(0, rate_mult)
 	var floor2 := _beat_floor(1, rate_mult)
 	var recover := _recover_cfg_s / rate_mult
@@ -861,13 +940,12 @@ func _step_beats(delta: float, weapon: String, pattern: Resource, pressed: bool,
 				_window_t = 0.0
 				_buffered = false
 				_buffer_s = 0.0
-				shots.append({
+				return [{
 					"kind": SHOT_BEAT_3, "weapon": weapon, "beat": 3,
 					"damage_mult": mult, "knock_mult": _beat_knock_mult, "range_mult": _beat_range_mult,
 					"pierce": p3, "pierce_pass": 1 if p3 else 0,
 					"breaks_props": _breaks_props or _beat_breaks_props, "spread_deg": 0.0,
-				})
-				return shots
+				}]
 			if _window_state == WINDOW_WAITING:
 				_window_state = WINDOW_SPENT
 			elif _cooldown > 0.0 and _cooldown <= BUFFER_S + EPS:
@@ -885,13 +963,13 @@ func _step_beats(delta: float, weapon: String, pattern: Resource, pressed: bool,
 				_beat = 1
 				_beat_t = 0.0
 				_cooldown = floor1
-				shots.append({
+				return [{
 					"kind": SHOT_BEAT_1, "weapon": weapon, "beat": 1,
 					"damage_mult": _beat_mult(0), "knock_mult": 1.0, "range_mult": 1.0,
 					"pierce": p1, "pierce_pass": 1 if p1 else 0,
 					"breaks_props": _breaks_props, "spread_deg": 0.0,
-				})
-		return shots
+				}]
+		return _EMPTY_SHOTS
 
 	if _beat == 0 and _cooldown <= 0.0 and _recover_s <= 0.0:
 		if _window_state == WINDOW_HIT or _window_state == WINDOW_SPENT:
@@ -907,12 +985,12 @@ func _step_beats(delta: float, weapon: String, pattern: Resource, pressed: bool,
 			_cooldown = floor2
 			_window_t = 0.0
 			_window_state = WINDOW_WAITING if _window_s.y > _window_s.x else WINDOW_IDLE
-			shots.append({
+			return [{
 				"kind": SHOT_BEAT_2, "weapon": weapon, "beat": 2,
 				"damage_mult": _beat_mult(1), "knock_mult": 1.0, "range_mult": 1.0,
 				"pierce": p2, "pierce_pass": 1 if p2 else 0,
 				"breaks_props": _breaks_props, "spread_deg": 0.0,
-			})
+			}]
 		else:
 			var p1 := _next_hit_pierces()
 			_beat = 1
@@ -920,22 +998,20 @@ func _step_beats(delta: float, weapon: String, pattern: Resource, pressed: bool,
 			_cooldown = floor1
 			_window_state = WINDOW_IDLE
 			_window_t = 0.0
-			shots.append({
+			return [{
 				"kind": SHOT_BEAT_1, "weapon": weapon, "beat": 1,
 				"damage_mult": _beat_mult(0), "knock_mult": 1.0, "range_mult": 1.0,
 				"pierce": p1, "pierce_pass": 1 if p1 else 0,
 				"breaks_props": _breaks_props, "spread_deg": 0.0,
-			})
-		return shots
+			}]
 	if pressed and not ready_now:
 		var wait_s := maxf(_cooldown, _recover_s)
 		if wait_s <= BUFFER_S + EPS:
 			_latch_buffer()
-	return shots
+	return _EMPTY_SHOTS
 
 
 func _step_stamp(delta: float, weapon: String, pattern: Resource, pressed: bool, held: bool, context: Dictionary) -> Array:
-	var shots: Array = []
 	if pressed:
 		_hold_s = 0.0
 	elif held:
@@ -946,10 +1022,15 @@ func _step_stamp(delta: float, weapon: String, pattern: Resource, pressed: bool,
 	if _cooldown <= EPS:
 		_cooldown = 0.0
 	if pattern == null:
-		return shots
-	var rate_mult: float = maxf(float(context.get("rate_mult", 1.0)), 0.1)
-	var managed: bool = bool(context.get("managed_commit", false))
-	_slot_ready = bool(context.get("slot_ready", true)) if managed else true
+		return _EMPTY_SHOTS
+	var rate_mult := 1.0
+	var managed := false
+	if not context.is_empty():
+		rate_mult = maxf(float(context.get("rate_mult", 1.0)), 0.1)
+		managed = bool(context.get("managed_commit", false))
+		_slot_ready = bool(context.get("slot_ready", true)) if managed else true
+	else:
+		_slot_ready = true
 
 	if _window_state == WINDOW_WAITING or _window_state == WINDOW_OPEN:
 		_window_t += delta * rate_mult
@@ -970,23 +1051,21 @@ func _step_stamp(delta: float, weapon: String, pattern: Resource, pressed: bool,
 			if _cooldown > 0.0:
 				if _cooldown <= BUFFER_S + EPS:
 					_latch_buffer()
-				return shots
-			shots.append(_make_stamp_shot(weapon, false, managed, rate_mult))
-			return shots
+				return _EMPTY_SHOTS
+			return [_make_stamp_shot(weapon, false, managed, rate_mult)]
 		if _cooldown <= 0.0:
 			var is_paid := _window_state == WINDOW_OPEN
 			_buffered = false
 			_buffer_s = 0.0
-			shots.append(_make_stamp_shot(weapon, is_paid, managed, rate_mult))
-			return shots
+			return [_make_stamp_shot(weapon, is_paid, managed, rate_mult)]
 		if _cooldown <= BUFFER_S + EPS:
 			_latch_buffer()
-		return shots
+		return _EMPTY_SHOTS
 	if _buffered and _cooldown <= 0.0:
 		_buffered = false
 		_buffer_s = 0.0
-		shots.append(_make_stamp_shot(weapon, false, managed, rate_mult))
-	return shots
+		return [_make_stamp_shot(weapon, false, managed, rate_mult)]
+	return _EMPTY_SHOTS
 
 
 func _make_stamp_shot(weapon: String, is_paid: bool, managed: bool, rate_mult: float) -> Dictionary:
@@ -1034,7 +1113,6 @@ func _lock_bracket_gap() -> float:
 
 
 func _step_lock(delta: float, weapon: String, pattern: Resource, pressed: bool, held: bool, released: bool, context: Dictionary) -> Array:
-	var shots: Array = []
 	_cooldown = maxf(0.0, _cooldown - delta)
 	if _cooldown <= EPS:
 		_cooldown = 0.0
@@ -1043,10 +1121,13 @@ func _step_lock(delta: float, weapon: String, pattern: Resource, pressed: bool, 
 		if _recover_s <= EPS:
 			_recover_s = 0.0
 	if pattern == null:
-		return shots
-	var rate_mult: float = maxf(float(context.get("rate_mult", 1.0)), 0.1)
+		return _EMPTY_SHOTS
+	var rate_mult := 1.0
+	var recoil_airborne := false
+	if not context.is_empty():
+		rate_mult = maxf(float(context.get("rate_mult", 1.0)), 0.1)
+		recoil_airborne = bool(context.get("recoil_airborne", false))
 	var recover_s: float = _recover_cfg_s / rate_mult
-	var recoil_airborne: bool = bool(context.get("recoil_airborne", false))
 
 	if not _lane_painted:
 		if _recover_s <= 0.0 and _window_state == WINDOW_HIT:
@@ -1059,11 +1140,11 @@ func _step_lock(delta: float, weapon: String, pattern: Resource, pressed: bool, 
 			_window_t = 0.0
 			_window_state = WINDOW_WAITING if _window_s.y > _window_s.x else WINDOW_IDLE
 			if not held or released:
-				shots.append(_release_lock(weapon, pattern, recover_s, recoil_airborne))
-			return shots
+				return [_release_lock(weapon, pattern, recover_s, recoil_airborne)]
+			return _EMPTY_SHOTS
 		if pressed and _recover_s > 0.0 and _recover_s <= BUFFER_S + EPS:
 			_latch_buffer()
-		return shots
+		return _EMPTY_SHOTS
 
 	if held and not released:
 		_hold_s += delta
@@ -1076,10 +1157,9 @@ func _step_lock(delta: float, weapon: String, pattern: Resource, pressed: bool, 
 			_window_state = WINDOW_OPEN
 		else:
 			_window_state = WINDOW_SPENT
-		return shots
+		return _EMPTY_SHOTS
 
-	shots.append(_release_lock(weapon, pattern, recover_s, recoil_airborne))
-	return shots
+	return [_release_lock(weapon, pattern, recover_s, recoil_airborne)]
 
 
 func _release_lock(weapon: String, pattern: Resource, recover_s: float, recoil_airborne := false) -> Dictionary:
@@ -1148,7 +1228,87 @@ func _switch_weapon(weapon: String, pattern: Resource, trigger: String) -> void:
 		_sync_pattern(pattern, true)
 
 
+func _sync_pattern_live(p: Pattern) -> void:
+	match _trigger:
+		Pattern.TRIGGER_PRESS:
+			_mag = p.mag
+			_floor_s = p.floor_s
+			_reload_s = p.reload_s
+			_window_s = p.window_s
+			_window_mult = p.window_mult
+			_fan = p.fan
+			_breaks_props = p.breaks_props
+			if _mag <= 0:
+				_chamber = 0
+				_hot_rounds = 0
+				_hot_pierce = false
+				_reloading = false
+				_reload_t = 0.0
+				_window_state = WINDOW_IDLE
+			else:
+				_chamber = mini(_chamber, _mag)
+				_hot_rounds = mini(_hot_rounds, _chamber)
+				if _hot_rounds <= 0:
+					_hot_pierce = false
+				if _reloading:
+					_update_reload_window()
+		Pattern.TRIGGER_TAP_CHARGE:
+			_floor_s = p.floor_s
+			_charge_s = p.charge_s
+			_charge_min = p.charge_min
+			_tap_threshold_s = p.tap_threshold_s
+			_recover_cfg_s = p.recover_s
+			_spark_count = clampi(p.spark_count, 1, Pattern.MAX_VOLLEY)
+			_charge_bolt_mult = p.charge_bolt_mult
+			_charge_pulses = clampi(p.charge_pulses, 1, Pattern.MAX_CHARGE_PULSES)
+			_charge_pulse_span_s = p.charge_pulse_span_s
+			_charge_pierce = clampi(p.charge_pierce, 0, Pattern.MAX_PIERCE)
+			_charge_no_chain = p.charge_no_chain
+			_breaks_props = p.breaks_props
+		Pattern.TRIGGER_LOB_SNAP:
+			_floor_s = p.floor_s
+			_window_s = p.window_s
+			_window_mult = p.window_mult
+		Pattern.TRIGGER_BEATS:
+			_floor_s = p.floor_s
+			if _beat_floors_s != p.beat_floors_s:
+				_beat_floors_s = p.beat_floors_s.duplicate()
+			_beat_window_s = p.beat_window_s
+			if _beat_mults != p.beat_mults:
+				_beat_mults = p.beat_mults.duplicate()
+			_beat_speed_mult = p.beat_speed_mult
+			_beat_knock_mult = p.beat_knock_mult
+			_beat_range_mult = p.beat_range_mult
+			_window_s = p.window_s
+			_recover_cfg_s = p.recover_s
+			_pierce_every = clampi(p.pierce_every, 0, Pattern.MAX_PIERCE_EVERY)
+			_breaks_props = p.breaks_props
+			_beat_breaks_props = p.beat_breaks_props
+		Pattern.TRIGGER_STAMP:
+			_floor_s = p.floor_s
+			_window_s = p.window_s
+			_window_mult = p.window_mult
+			_cast_cost = maxf(p.cast_cost, Pattern.MIN_CAST_COST)
+			_refund = clampf(p.refund, 0.0, minf(Pattern.MAX_REFUND, _cast_cost))
+			_stamp_streak_bonus = p.stamp_streak_bonus
+			_stamp_streak_cap = p.stamp_streak_cap
+		Pattern.TRIGGER_LOCK:
+			_window_s = p.window_s
+			_recover_cfg_s = p.recover_s
+			_lock_rail_damage = p.lock_rail_damage
+			_lock_barrage_damage = p.lock_barrage_damage
+			_lock_pulse_reach = p.lock_pulse_reach
+			_lock_rail_reach = p.lock_rail_reach
+			_lock_pulse_width_mult = p.lock_pulse_width_mult
+			_lock_rail_width_mult = p.lock_rail_width_mult
+			_lock_barrage_width_mult = p.lock_barrage_width_mult
+			_lock_rail_breaks_props = p.lock_rail_breaks_props
+		_:
+			pass
+
+
 func _sync_pattern(pattern: Resource, reset_chamber := true) -> void:
+	_synced_pattern = pattern
 	_trigger = String(pattern.trigger)
 	_mag = int(pattern.mag)
 	_floor_s = float(pattern.floor_s)
