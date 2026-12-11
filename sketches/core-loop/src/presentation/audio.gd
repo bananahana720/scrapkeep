@@ -3633,7 +3633,7 @@ func _on_kill(_kind: String, _at: Vector3, _value: int) -> void:
 	play("enemy_killed")
 	if rung >= STREAK_LAND_RUNG and _admit_horde_event("kill_warm", 1):
 		_warm_landing(rung)
-	if rung >= 2 and _live_sfx_voices() < 8:
+	if rung >= 1 and _live_sfx_voices() < 8:
 		var tiers: Array = SfxBank.TIER_CUES["kill_chain_tier"]
 		play("enemy_killed", 0.0, 1.0, "SFX", tiers[mini(rung, tiers.size()) - 1])
 
