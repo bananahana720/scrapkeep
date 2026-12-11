@@ -12,6 +12,7 @@ const UiDraw := preload("res://src/ui/ui_draw.gd")
 
 const AimReticle := preload("res://src/ui/aim_reticle.gd")
 const FieldTips := preload("res://src/ui/field_tips.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const BOOST_WAIT_MAX := 20.0
 
@@ -48,6 +49,7 @@ var _line := ""
 var _points := {}
 var _vault := Vector3.INF
 var _placed: Array = []
+var _left_of_anchor := {}
 var _was_drawn := {}
 var _boost_wait := 0.0
 
@@ -74,6 +76,10 @@ func setup(game_ref, profile_ref) -> void:
 
 
 func new_run() -> void:
+	_left_of_anchor.clear()
+	if not _placed.is_empty():
+		_placed.clear()
+		queue_redraw()
 	for verb in PROMPT_VERBS:
 		_forced[verb] = 0.0
 		_unused[verb] = 0.0
@@ -354,23 +360,61 @@ func word_rects() -> Array[Rect2]:
 	if not visible or shown.is_empty():
 		return out
 	var placed := _placed if not _placed.is_empty() else _placements()
-	var h := maxf(KEY_H, float(WORD_SIZE))
 	for item in placed:
-		var at: Vector2 = item["at"]
-		var cap_sz := Keycap.size_of(item["glyph"], KEY_H)
-		var left := at.x - cap_sz.x * 0.5
-		var right := at.x + cap_sz.x * 0.5
-		if item["verb"] == LETGO or item["icon"] != "":
-			right += 5.0 + KEY_H * 0.9
-		var word: String = item["word"]
-		if word != "":
-			right += 5.0 + UiDraw.width(word, WORD_SIZE)
-		out.append(Rect2(Vector2(left, at.y - h * 0.5), Vector2(right - left, h)))
+		out.append(item["rect"])
 	return out
 
 
+static func _bounds(item: Dictionary) -> Rect2:
+	var at: Vector2 = item["at"]
+	var size := Keycap.size_of(item["glyph"], KEY_H)
+	var left := at - size * 0.5
+	if item["verb"] == LETGO or item["icon"] != "":
+		size.x += 5.0 + KEY_H * 0.9
+	if item["word"] != "":
+		size.x += 5.0 + UiDraw.width(item["word"], WORD_SIZE)
+	return Rect2(left, size)
+
+
+func _clear_sight(cam: Camera3D, ball: Vector3, placed: Array) -> void:
+	var area := cam.get_viewport().get_visible_rect().grow(-UiTokens.GAP_M)
+	var sight := Rect2(area.get_center(), Vector2.ZERO).grow(AimReticle.meter_radius() + AimReticle.METER_WIDTH)
+	if not cam.is_position_behind(ball):
+		var centre := cam.unproject_position(ball)
+		var rim := cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS)
+		sight = sight.merge(Rect2(centre, Vector2.ZERO).grow(centre.distance_to(rim)))
+	sight = sight.grow(UiTokens.GAP_L)
+	var previous := Rect2()
+	for item in placed:
+		var wanted := _bounds(item)
+		var rect := wanted
+		if previous.has_area() and rect.grow(UiTokens.GAP_S).intersects(previous):
+			rect.position.y = previous.position.y + (-STACK if rect.position.y < previous.position.y else STACK)
+		rect.position.y = clampf(rect.position.y, area.position.y, area.end.y - rect.size.y)
+		var verb: String = item.verb
+		var left_side: bool = _left_of_anchor.get(verb, false)
+		var right := rect.position.x
+		var left: float = item.anchor_x - (wanted.end.x - item.anchor_x)
+		if rect.position.y < sight.end.y and rect.end.y > sight.position.y:
+			if rect.intersects(sight):
+				right = sight.end.x
+			if left + rect.size.x > sight.position.x and left < sight.end.x:
+				left = sight.position.x - rect.size.x
+		if right + rect.size.x > area.end.x and left >= area.position.x:
+			left_side = true
+		elif left < area.position.x or right + rect.size.x <= area.end.x - STACK:
+			left_side = false
+		_left_of_anchor[verb] = left_side
+		rect.position.x = clampf(left if left_side else right, area.position.x, area.end.x - rect.size.x)
+		if previous.has_area() and rect.grow(UiTokens.GAP_XS).intersects(previous):
+			var below := previous.position.y + STACK
+			rect.position.y = below if below + rect.size.y <= area.end.y else previous.position.y - STACK
+		item.at += rect.position - wanted.position
+		item["rect"] = rect
+		previous = rect
+
+
 var _phys_accum := 0.0
-var _proc_accum := 0.0
 
 
 func _physics_process(delta: float) -> void:
@@ -400,15 +444,19 @@ func _placements() -> Array:
 		return out
 	var cam: Camera3D = game.camera.cam
 	var stacked := 0
+	var ball: Vector3 = game.player.shown_position()
 	for prompt in shown:
 		if not _drawn(prompt):
 			continue
 		if prompt["verb"] in RETICLE_VERBS:
 			var gap := (cam.get_viewport().get_visible_rect().size * 0.5 + Vector2(0.0, AimReticle.meter_radius())).round()
-			out.append({"verb": prompt["verb"], "at": gap, "word": prompt["word"], "glyph": glyph_of(prompt["verb"]), "icon": ""})
+			out.append({"verb": prompt["verb"], "at": gap, "anchor_x": gap.x, "word": prompt["word"], "glyph": glyph_of(prompt["verb"]), "icon": ""})
 			continue
 		var world: Vector3 = _points.get("winch" if prompt["verb"] == LETGO else prompt["verb"], Vector3.INF)
+		if prompt["verb"] in BALL_VERBS and not (prompt["verb"] == "jump" and _vault != Vector3.INF):
+			world = ball
 		var at := cam.unproject_position(world).round()
+		var anchor_x := at.x
 		if prompt["verb"] == "jump" and _vault != Vector3.INF:
 			at += AIM_OFFSET
 		elif prompt["verb"] in BALL_VERBS:
@@ -418,23 +466,17 @@ func _placements() -> Array:
 			at += AIM_OFFSET + Vector2(0.0, STACK if "winch" in shown_prompts() else 0.0)
 		else:
 			at += AIM_OFFSET
-		out.append({"verb": prompt["verb"], "at": at, "word": prompt["word"],
+		out.append({"verb": prompt["verb"], "at": at, "anchor_x": anchor_x, "word": prompt["word"],
 			"glyph": glyph_of(prompt["verb"]),
 			"icon": "" if prompt["verb"] == LETGO else icon_of(prompt["verb"], _line)})
+	if not out.is_empty():
+		_clear_sight(cam, ball, out)
 	return out
 
 
-func _process(delta: float) -> void:
+func _process(_delta: float) -> void:
 	if shown.is_empty() and _placed.is_empty():
 		return
-	var horde_on: bool = game != null and game.get("combat") != null and game.combat.spatial_hash.size() > 24
-	if horde_on:
-		_proc_accum += delta
-		if _proc_accum < 0.048 and shown.is_empty() == _placed.is_empty():
-			return
-		_proc_accum = 0.0
-	else:
-		_proc_accum = 0.0
 	var now := _placements()
 	if now != _placed:
 		_placed = now
