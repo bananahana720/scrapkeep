@@ -1183,58 +1183,6 @@ func drop_line(at: Vector3, heading: Vector3, length: float, amount: int, rng: R
 	_sync_multimeshes()
 
 
-# Lightweight panel/cache collection & pull pass used on staggered horde ticks so folded panels
-# and caches collect on the exact tick the ball reaches them without running full scrap scans.
-func step_panels(ball: Vector3, ball_speed: float, delta: float) -> void:
-	panel_takes.clear()
-	if _panels.is_empty():
-		return
-	var motion_on := not MotionPrefs.reduced_motion
-	var reach := magnet_reach(ball_speed)
-	var home := (HOME_SPEED + ball_speed * HOME_OVER_BALL) * pull_scale()
-	var active_sq := maxf(reach, COLLECT) * maxf(reach, COLLECT)
-	var off_origin := global_position != Vector3.ZERO
-	for item in _panels.keys():
-		if not is_instance_valid(item) or not _panels.has(item):
-			continue
-		var is_caught := not _caught.is_empty() and _caught.has(item)
-		var item_pos: Vector3 = item.global_position if off_origin else item.position
-		var offset := ball - item_pos
-		var dist_sq := offset.length_squared()
-		if not is_caught and dist_sq > active_sq:
-			continue
-		var distance := sqrt(dist_sq)
-		if distance <= COLLECT or (is_caught and distance <= home * delta):
-			panel_takes.append((_panels[item] as Dictionary).merged({"at": item_pos}))
-			if not _panel_stacks.is_empty() and _panel_stacks.has(item):
-				for stacked in _panel_stacks[item]:
-					panel_takes.append((stacked as Dictionary).merged({"at": item_pos}))
-			_forget(item)
-			_spatial_remove(item)
-			_items_remove(item)
-			_caught.erase(item)
-			_recycle(item, true)
-		else:
-			if distance < reach and not is_caught:
-				_caught[item] = _catch_side(item)
-				is_caught = true
-			if is_caught:
-				var far := clampf(distance / reach, 0.0, 1.0)
-				var side := Vector3(-offset.z, 0.0, offset.x)
-				side = side.normalized() * float(_caught[item]) if side.length_squared() > 0.0001 else Vector3.ZERO
-				var move := (offset / distance + side * ARC_SIDE * far + Vector3.UP * ARC_LIFT * far) * home * delta
-				if off_origin:
-					item.global_position += move
-				else:
-					item.position += move
-				item.scale = Vector3.ONE * clampf(distance / reach, 0.45, 1.0)
-				if motion_on:
-					var phase := float(_phase.get(item, 0.0))
-					item.rotation = Vector3(0.0, _spin * 1.85 + phase, 0.0)
-				elif item.rotation != Vector3.ZERO:
-					item.rotation = Vector3.ZERO
-
-
 # Returns where each piece was taken this tick; the run state owns the total.
 func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 	_flush_pending_folds()

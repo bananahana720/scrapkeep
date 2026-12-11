@@ -1901,10 +1901,6 @@ func _on_armor_hit(_removed: float, spill: int, _source: String) -> void:
 
 func _step_armor(ball: Vector3, delta: float) -> void:
 	var run = ctx.run
-	for value in scrap.recovered_values:
-		run.recover_mass(value)
-	for value in scrap.expired_values:
-		run.note_spill_expired(value)
 	run.mitigation = effects.damage_reduction
 	run.brace_hook = effects.brace_share_for
 	run.deflect_hook = effects.deflect_for
@@ -1962,12 +1958,12 @@ func _physics_process(delta: float) -> void:
 			_place_rib_caches()
 		if not scrapless():
 			_redraw_defer = true
-			var ran_scrap: bool = not horde_now or (b_tick % 3) == 0
-			var taken: Array[Vector3] = []
-			if ran_scrap:
-				taken = scrap.step(ball, speed, delta * 3.0 if horde_now else delta)
-			else:
-				scrap.step_panels(ball, speed, delta)
+			var taken: Array[Vector3] = scrap.step(ball, speed, delta)
+			if ctx.run.armor_mode:
+				for value in scrap.recovered_values:
+					ctx.run.recover_mass(value)
+				for value in scrap.expired_values:
+					ctx.run.note_spill_expired(value)
 			if not taken.is_empty():
 				var has_rod := _has_lightning_rod
 				var has_pickup_listeners := not (effects.by_kind.get(Triggers.Kind.ON_PICKUP, []) as Array).is_empty()
@@ -2030,7 +2026,7 @@ func _physics_process(delta: float) -> void:
 					_lightning_rod_hit(ball, rod_target)
 			elif not _has_lightning_rod:
 				_pending_rod_shots = 0
-			if ran_scrap and not scrap.cog_values.is_empty():
+			if not scrap.cog_values.is_empty():
 				for value in scrap.cog_values:
 					_pending_cogs += int(value)
 			if _pending_cogs > 0:
@@ -2042,8 +2038,7 @@ func _physics_process(delta: float) -> void:
 					ctx.events.cogs_collected.emit(cog_pay, ctx.run.cogs)
 				else:
 					_cog_defer_streak += 1
-			var had_panel: bool = not scrap.panel_takes.is_empty()
-			if had_panel:
+			if not scrap.panel_takes.is_empty():
 				for take in scrap.panel_takes:
 					ctx.run.add_panel(String(take["id"]), take["at"], bool(take["jackpot"]))
 				scrap.panel_takes.clear()

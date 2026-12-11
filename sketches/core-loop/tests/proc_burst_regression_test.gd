@@ -11,11 +11,19 @@ const Chaser := preload("res://src/combat/chaser.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const HordePool := preload("res://src/combat/horde_pool.gd")
 const Panels := preload("res://src/build/panels.gd")
+const MakerBonuses := preload("res://src/build/maker_bonuses.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 
 var _t := T.new("proc_burst_regression_test")
 var _game
 var _enemies: Array[Node3D] = []
+
+
+class RecoveryDrop:
+	var at: Vector3
+
+	func drop_point(_x: float, _z: float, _height: float) -> Vector3:
+		return at
 
 
 func _initialize() -> void:
@@ -48,6 +56,10 @@ func _run() -> void:
 	await _test_orbital_rapid_proc_burst_drain_and_bound(ball)
 	_clear_enemies()
 	await _test_horde_loose_panel_preservation(ball)
+	_clear_enemies()
+	await _test_horde_recovery(ball)
+	_clear_enemies()
+	await _test_full_tooth_trail(ball)
 	_clear_enemies()
 	await _test_horde_bench_teeth_no_starvation(ball)
 	_clear_enemies()
@@ -368,6 +380,46 @@ func _test_horde_loose_panel_preservation(ball: Vector3) -> void:
 	_game.events.near_miss.emit("charge", ball)
 	_game.events.near_miss.emit("charge", ball)
 	_t.eq("juice._on_near_miss throttles repeat bursts within 120ms in horde mode", juice.rumble_log.size() - r_before, 1)
+
+
+func _test_horde_recovery(ball: Vector3) -> void:
+	_spawn_horde_field(ball, 6, 24)
+	await physics_frame
+	var scrap = _game.build.scrap
+	scrap.clear()
+	var drop := RecoveryDrop.new()
+	drop.at = ball
+	var before := int(_game.run.metrics["recovered"])
+	_t.check("Recovery is tested during an armoured horde", _game.run.armor_mode and _game.build.horde_active())
+	var immediate := 0
+	for i in 12:
+		_game.player.reset_to(ball)
+		scrap.drop_recovery(drop, ball, Vector3.FORWARD, 1, 1, _game.ctx.rng)
+		await physics_frame
+		if int(_game.run.metrics["recovered"]) - before == i + 1:
+			immediate += 1
+	_t.eq("Recovery credits the ball on contact", immediate, 12)
+	for i in 6:
+		await physics_frame
+	_t.eq("All twelve clusters were picked up", scrap.recovery_count(), 0)
+	_t.eq("Every collected cluster returns its mass exactly once", int(_game.run.metrics["recovered"]) - before, 12)
+
+
+func _test_full_tooth_trail(ball: Vector3) -> void:
+	var near := _spawn_horde_field(ball, 6, 24)
+	_set_parts(["pin_setter", "ten_pin", "clean_break"])
+	var makers = _game.build.makers
+	_t.check("Bench Teeth is active in a horde", "bench_teeth" in _game.build.maker_bonuses() and _game.build.horde_active())
+	for i in MakerBonuses.MAX_TEETH - 1:
+		makers.lay_tooth(ball + Vector3.FORWARD * (40.0 + i * MakerBonuses.TOOTH_SPACING))
+	var hp_before: float = near[0].hp
+	makers.lay_tooth(near[0].global_position)
+	for i in ceili(MakerBonuses.TOOTH_LIFE * Engine.physics_ticks_per_second):
+		await physics_frame
+		if int(makers.fires.get("bench_teeth", 0)) > 0:
+			break
+	_t.check("The last tooth in a full trail can bite before it expires",
+		int(makers.fires.get("bench_teeth", 0)) > 0 and float(near[0].hp) < hp_before)
 
 
 func _test_horde_bench_teeth_no_starvation(ball: Vector3) -> void:
