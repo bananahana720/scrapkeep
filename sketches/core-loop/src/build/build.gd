@@ -920,7 +920,7 @@ func _step_loot(delta: float) -> void:
 		bus.run(resolve_commitment, loot_rng, 0)
 
 
-func recompute() -> void:
+func recompute(immediate := false) -> void:
 	_sync_scrap_flags()
 	var tier := Parts.active_tier()
 	var live_mask: int = int(ctx.tuning.f("shot_bits_live")) if ctx != null and ctx.tuning != null else -1
@@ -971,7 +971,7 @@ func recompute() -> void:
 		_recompute_player = ctx.player
 		_recompute_class_def = ctx.run.class_def
 	_redraw_force = true
-	_redraw()
+	_redraw(immediate)
 	_has_lightning_rod = has_transformer("lightning_rod")
 	_has_tesla_pylon = has_transformer("tesla_pylon")
 	_has_shrapnel_bloom = has_transformer("shrapnel_bloom")
@@ -1185,7 +1185,9 @@ func _want_chunks() -> int:
 	return mini(want, 6) if _horde_active() else want
 
 
-func _redraw() -> void:
+func _redraw(immediate := false) -> void:
+	if immediate:
+		_redraw_defer = false
 	if _redraw_defer:
 		_redraw_dirty = true
 		return
@@ -1193,7 +1195,7 @@ func _redraw() -> void:
 	if not need:
 		_redraw_dirty = false
 		return
-	if Engine.is_in_physics_frame() and (_horde_active() or (ctx != null and ctx.flow != null and ctx.flow.in_play())):
+	if not immediate and Engine.is_in_physics_frame() and _horde_active():
 		_redraw_dirty = true
 		if not _redraw_queued:
 			_redraw_queued = true
@@ -1377,6 +1379,7 @@ func _on_run_started(_class_id_value: String) -> void:
 	_redraw_defer = false
 	_redraw_dirty = false
 	_redraw_force = true
+	_redraw_queued = false
 	_recompute_parts_sig.clear()
 	_recompute_tier = -1
 	_recompute_table = null
@@ -1416,7 +1419,7 @@ func _on_run_started(_class_id_value: String) -> void:
 	dropper.reset()
 	kill_log.clear()
 	_no_cells_logged.clear()
-	recompute()
+	recompute(true)
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
@@ -1456,7 +1459,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	scrap.lay_trail(ctx.terrain, ctx.terrain.scrap_trail(stage))
 	scrap.set_deferred_sync(true)
 	fabricators.lay_out(ctx.terrain, stage, _class_id(), ctx.rng, ctx.run.parts)
-	recompute()
+	recompute(true)
 
 
 func _on_stage_content_cleared(reason: String) -> void:
@@ -1470,7 +1473,7 @@ func _on_stage_content_cleared(reason: String) -> void:
 	_trail = 0.0
 	reset_queues()
 	scrap.set_deferred_sync(false)
-	recompute()
+	recompute(true)
 
 
 func reset_queues() -> void:

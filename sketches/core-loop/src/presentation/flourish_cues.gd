@@ -500,6 +500,8 @@ func _end_slow() -> void:
 
 
 func _rise(at: float, seconds: float) -> void:
+	if not _hands_on():
+		return
 	var boss = ctx.get("boss")
 	var ship = boss.get("ship") if boss != null else null
 	var arena = boss.get("arena") if boss != null else null

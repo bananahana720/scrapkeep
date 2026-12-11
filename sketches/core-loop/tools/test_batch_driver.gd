@@ -121,6 +121,7 @@ const PocketFog := preload("res://src/world/events/pocket_fog.gd")
 const CaveIns := preload("res://src/world/events/cave_ins.gd")
 const Flood := preload("res://src/world/flood.gd")
 const Warden := preload("res://src/combat/warden.gd")
+const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 const SHIM_EXTENDS := 'extends "res://tools/test_batch_shim.gd"'
 
 var tree: SceneTree
@@ -345,6 +346,7 @@ func _reset() -> void:
 	CaveIns.reset_for_tests()
 	Flood.reset_for_tests()
 	Warden.reset_for_tests()
+	FlourishPlayer.reduced_motion = false
 	QuietGun.housing_path = QuietGun.HOUSING
 	Swatter.parts_override = []
 
