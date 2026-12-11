@@ -212,7 +212,7 @@ func _sync() -> void:
 		var a_col := arc_color(i)
 		if a_col != _last_arc_cols[i]:
 			_last_arc_cols[i] = a_col
-			_arc_materials[i].albedo_color = a_col
+			_arc_materials[i].albedo_color = arc_color(i)
 		var is_lit := 1 if lit(i) else 0
 		if is_lit != _last_arc_lit[i]:
 			_last_arc_lit[i] = is_lit

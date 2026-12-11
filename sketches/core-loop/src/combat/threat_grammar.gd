@@ -142,7 +142,6 @@ static func reset_for_tests() -> void:
 	visual_proto = DEFAULT_PROTO
 	Painter._look = ""
 	Painter._held_looks.clear()
-	Painter._static_layer_mats.clear()
 	Painter._materials.clear()
 	Painter.materials_built = 0
 	Painter._warmed = false
@@ -1310,7 +1309,6 @@ class Painter:
 		return look_now() in ["classic", "tape"]
 
 	static var _materials := {}
-	static var _static_layer_mats := {}
 	static var materials_built := 0
 	static var _warmed := false
 
@@ -1712,37 +1710,25 @@ class Painter:
 			_layers[layer] = instance
 			return instance
 		var need_depth_pull := soft_on() and layer in TINTED_LAYERS
-		var priority := _priority(layer)
-		var striped := layer.begins_with("stripe") and striped_on()
-		var is_fence := layer == "fence"
-		var mat: StandardMaterial3D
-		if layer != "fill":
-			var mkey := "%d_%s_%s_%s" % [priority, str(need_depth_pull), str(is_fence), str(striped)]
-			if _static_layer_mats.has(mkey):
-				mat = _static_layer_mats[mkey]
-		if mat == null:
-			mat = StandardMaterial3D.new()
-			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-			mat.no_depth_test = not need_depth_pull
-			mat.vertex_color_use_as_albedo = true
-			mat.vertex_color_is_srgb = true
-			mat.render_priority = priority
-			mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-			mat.distance_fade_min_distance = FENCE_CLEAR if is_fence else LENS_CLEAR
-			mat.distance_fade_max_distance = FENCE_FULL if is_fence else LENS_FULL
-			if striped:
-				mat.albedo_texture = stripe_texture()
-				mat.uv1_triplanar = true
-				mat.uv1_world_triplanar = true
-				mat.uv1_scale = Vector3.ONE / (STRIPE_PITCH * sqrt(2.0))
-			if layer != "fill":
-				var mkey := "%d_%s_%s_%s" % [priority, str(need_depth_pull), str(is_fence), str(striped)]
-				_static_layer_mats[mkey] = mat
+		var mat := StandardMaterial3D.new()
+		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+		mat.no_depth_test = not need_depth_pull
 		if not mat.no_depth_test:
 			_pulls = true
 			set_process(true)
+		mat.vertex_color_use_as_albedo = true
+		mat.vertex_color_is_srgb = true
+		mat.render_priority = _priority(layer)
+		mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		mat.distance_fade_min_distance = FENCE_CLEAR if layer == "fence" else LENS_CLEAR
+		mat.distance_fade_max_distance = FENCE_FULL if layer == "fence" else LENS_FULL
+		if layer.begins_with("stripe") and striped_on():
+			mat.albedo_texture = stripe_texture()
+			mat.uv1_triplanar = true
+			mat.uv1_world_triplanar = true
+			mat.uv1_scale = Vector3.ONE / (STRIPE_PITCH * sqrt(2.0))
 		var look := "striped" if mat.albedo_texture != null else "plain"
 		if not _held_looks.has(look):
 			_held_looks[look] = mat
