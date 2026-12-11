@@ -212,6 +212,7 @@ class Slot:
 
 var movement_key: String = KEYS[MOVEMENT]
 var _slots := {}
+var _icons := {}
 var selected := WEAPON
 var _select_held := 0.0
 var ultimate_id := ""
@@ -247,7 +248,16 @@ func bind_buffs(ledger) -> void:
 	_buffs = ledger
 
 
+static func icons_for(def) -> Dictionary:
+	return def.ability_icons if def != null and "ability_icons" in def else {}
+
+
+static func icon_for(icons: Dictionary, name: String, id: String, fallback := "") -> String:
+	return icons.get(name, ABILITIES.get(id, {}).get("icon", fallback)) if id != "" else fallback
+
+
 func fit(def) -> void:
+	_icons = icons_for(def)
 	var ids := {WEAPON: "", MOVEMENT: "", SPECIAL: "", SMASH: "", LINE: ""}
 	ultimate_id = ""
 	if def != null:
@@ -273,7 +283,7 @@ func swap(name: String, id: String) -> void:
 	s.item_charges = old.item_charges
 	s.item_scale = old.item_scale
 	s.id = id
-	s.icon = row.get("icon", "")
+	s.icon = icon_for(_icons, name, id)
 	s.cooldown = row.get("cooldown", 0.0)
 	s.base_duration = row.get("duration", 0.0)
 	s.duration = s.base_duration / attack_speed
@@ -719,7 +729,7 @@ func ultimate() -> Dictionary:
 			state = ACTIVE
 		elif meter.full():
 			state = READY
-	return {"id": ultimate_id, "icon": String(ABILITIES.get(ultimate_id, {}).get("icon", "")),
+	return {"id": ultimate_id, "icon": icon_for(_icons, ULTIMATE, ultimate_id),
 		"key": Bindings.label("ultimate"), "fill": fill, "state": state}
 
 

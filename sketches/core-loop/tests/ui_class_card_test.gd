@@ -189,8 +189,7 @@ func _stub(id: String) -> Resource:
 	return def
 
 
-# Each card's keys are its class row's slots, in the bar's order, with the ability
-# rows' icons, then its Space extras.
+# Pilot art takes precedence over a shared ability's default mark.
 # Re-pinned 2026-10-10 (wave 13 unit B2, SKILL-BAR section 5): a card shows the bar as it plays,
 # [1 weapon] [2 special] [3 line skill] [Q ultimate], over a chip row [RMB harpoon] [Shift verb]
 # [Z smash] and the Space extras. Sable's harpoon chip is her grapple row and her Shift chip
@@ -200,8 +199,9 @@ const BAR_KEYS := ["key_1", "key_2", "key_3", "key_q"]
 const CHIP_KEYS := ["key_rmb", "key_shift", "key_z"]
 
 
-func _icon(id: String) -> String:
-	return String(AbilityState.ABILITIES.get(id, {}).get("icon", ""))
+func _icon(def, slot: String) -> String:
+	var id := String(def.get(slot + "_id"))
+	return def.ability_icons.get(slot, AbilityState.ABILITIES[id].icon)
 
 
 func _check_rows(cards: Array) -> void:
@@ -212,9 +212,9 @@ func _check_rows(cards: Array) -> void:
 		var def = classes[i]
 		var shown: Array = card.keys_shown()
 		var grapple: bool = "grapple" in AbilityState.ABILITIES[def.movement_id].get("augments", [])
-		var want_icons := [_icon(def.weapon_id), _icon(def.special_id), _icon(def.line_id), _icon(def.ultimate_id),
-			_icon(def.movement_id) if grapple else Bindings.icon("harpoon"),
-			Bindings.icon("boost") if grapple else _icon(def.movement_id), _icon(def.smash_id)]
+		var want_icons := [_icon(def, "weapon"), _icon(def, "special"), _icon(def, "line"), _icon(def, "ultimate"),
+			_icon(def, "movement") if grapple else Bindings.icon("harpoon"),
+			Bindings.icon("boost") if grapple else _icon(def, "movement"), _icon(def, "smash")]
 		var want_keys: Array = BAR_KEYS + CHIP_KEYS
 		var slots_ok := shown.size() >= want_keys.size()
 		for j in mini(want_keys.size(), shown.size()):

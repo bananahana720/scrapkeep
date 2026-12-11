@@ -23,6 +23,7 @@ const SABLE_SCREEN := Color("a8c8f0")
 @export var smash_id := ""
 @export var line_id := ""
 @export var ultimate_id := ""
+@export var ability_icons := {}
 @export var color := Color.WHITE
 @export var shape := ""
 @export var motif := ""
@@ -130,7 +131,9 @@ static func all() -> Array[Resource]:
 			"bible_home": "Remembered cannon, the Mind's four families",
 			"unlock": {"by": "boss:mind", "label": "Quiet the Mind. One of its guns remembers you."},
 			"synergy_hooks": PackedStringArray(["on_lane_landed", "on_plate_exposed", "on_rush_ring"])}),
-		make({"id": "line_splicer", "display_name": "Patch", "role": "Line splicer", "species": "moth",
+		make({"id": "line_splicer", "display_name": "Patch", "role": "Line splicer", "species": "possum",
+			"ability_icons": {"weapon": "ab_patch_weapon", "movement": "ab_patch_move", "special": "ab_patch_special",
+				"smash": "ab_patch_smash", "line": "ab_patch_line", "ultimate": "ab_patch_ult"},
 			"pitch": "Bridge dead cable, carry live arc across wide gaps, and snap the whole circuit shut at speed.",
 			"weapon_id": "arc_caster", "movement_id": "grapple", "special_id": "detonation_gauge", "smash_id": "arc_slam", "line_id": "bank_shot", "ultimate_id": "cable_run",
 			"base_hp": 95.0, "hp_growth": 9.0,

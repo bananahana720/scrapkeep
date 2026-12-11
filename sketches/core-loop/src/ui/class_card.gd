@@ -461,16 +461,15 @@ func _show_alt() -> void:
 	var has := not locked and owns_alt()
 	_alt_row.visible = has
 	var current := alt_shown()
-	var icon_id := "rel_alt_loadout" if current == "" else ("rel_" + current)
-	_alt_button.icon = Icons.texture(icon_id)
+	_alt_button.icon = Icons.texture("rel_alt_loadout")
 	if current == "":
 		_alt_button.text = "Stock kit"
 	else:
 		_alt_button.text = String(MetaOptions.alt_loadout(current).get("name", current))
-	_refresh_alt_cells()
+	_refresh_alt_cells(current)
 
 
-func _refresh_alt_cells() -> void:
+func _refresh_alt_cells(current: String) -> void:
 	if def == null or _cells.is_empty():
 		return
 	var recs := ClassKit.card_keys_for(def, _profile, _sitting)
@@ -478,6 +477,8 @@ func _refresh_alt_cells() -> void:
 		var rec: Dictionary = recs[i]
 		var cell: Dictionary = _cells[i]
 		cell["icon"] = String(rec["icon"])
+		if current != "" and rec.get("alt_id") == current:
+			_alt_button.icon = Icons.texture(cell["icon"])
 		if cell.has("icon_node") and is_instance_valid(cell["icon_node"]):
 			var icon_node: TextureRect = cell["icon_node"]
 			icon_node.texture = Icons.texture(cell["icon"])

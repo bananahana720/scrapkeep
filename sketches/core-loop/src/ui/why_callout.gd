@@ -74,6 +74,8 @@ func setup(game_ref, profile_ref) -> void:
 	game = game_ref
 	profile = profile_ref
 	name = "WhyCallout"
+	for row in EventKinds.CAUSE_ROWS.values():
+		Icons.shape(row.shape)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	game.events.cause_fired.connect(_on_fired)

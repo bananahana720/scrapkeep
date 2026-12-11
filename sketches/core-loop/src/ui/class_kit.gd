@@ -140,9 +140,9 @@ static func keys(def, live := false) -> Array[Dictionary]:
 
 
 static func _record(def, slot: String, ability: String, key: String, row_name: String) -> Dictionary:
-	var row: Dictionary = AbilityState.ABILITIES.get(ability, {})
+	var fallback := "ab_%s_%s" % [AbilitySlots.pilot_of(def), AbilitySlots.ROLES.get(slot, slot)]
 	return {"slot": slot, "ability": ability,
-		"icon": row.get("icon", "ab_%s_%s" % [AbilitySlots.pilot_of(def), AbilitySlots.ROLES.get(slot, slot)]),
+		"icon": AbilityState.icon_for(AbilityState.icons_for(def), slot, ability, fallback),
 		"key": key, "words": WORDS.get(ability, ability.replace("_", " ")), "card": true, "row": row_name}
 
 
@@ -179,10 +179,8 @@ static func card_keys_for(def, profile = null, sitting := false) -> Array[Dictio
 			var relic := Relics.row(String(alt.get("relic", "")))
 			var swap_id := String(relic.get("swap", ""))
 			if swap_id != "":
-				var ab: Dictionary = AbilityState.ABILITIES.get(swap_id, {})
 				copy["ability"] = swap_id
-				if ab.has("icon"):
-					copy["icon"] = String(ab["icon"])
+				copy["icon"] = AbilityState.icon_for(AbilityState.icons_for(def), slot, swap_id, copy.icon)
 				copy["words"] = WORDS.get(swap_id, String(alt.get("name", swap_id.replace("_", " "))))
 				copy["swapped"] = true
 				copy["alt_id"] = alt_id
