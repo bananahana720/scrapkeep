@@ -6,6 +6,30 @@ const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const PilotGearKit := preload("res://src/presentation/pilot_gear_kit.gd")
+const Audio := preload("res://src/presentation/audio.gd")
+const SfxBank := preload("res://src/presentation/sfx_bank.gd")
+const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
+const JoltLayerAudio := preload("res://src/presentation/jolt_layer_audio.gd")
+const WorldFxSound := preload("res://src/presentation/world_fx/world_fx_sound.gd")
+const ExperimentalAudioBank := preload("res://src/presentation/experimental_audio_bank.gd")
+const DeckFx := preload("res://src/presentation/deck_fx.gd")
+const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
+const ParkProps := preload("res://src/presentation/park_props.gd")
+const SpillwayScenery := preload("res://src/presentation/spillway_scenery.gd")
+const BakeWarm := preload("res://src/presentation/bake_warm.gd")
+const EnemyBase := preload("res://src/combat/enemy.gd")
+const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
+const BoomTender := preload("res://src/combat/boom_tender.gd")
+const Chaser := preload("res://src/combat/chaser.gd")
+const HordePool := preload("res://src/combat/horde_pool.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
+const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
+const InkOutline := preload("res://src/presentation/ink_outline.gd")
+const WorldLook := preload("res://src/presentation/world_look.gd")
+const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
+const Terrain := preload("res://src/world/terrain.gd")
+const Palette := preload("res://src/core/palette.gd")
 
 
 const SIZE := Vector2i(800, 600)
@@ -168,6 +192,7 @@ func _shoot() -> void:
 	file.close()
 	if blind:
 		printerr("model_render_check: a kind drew under %d pixels, so nothing was judged" % MIN_PIXELS)
+	await _teardown()
 	quit(2 if blind else 0)
 
 
@@ -371,7 +396,48 @@ func _shoot_pilots(terrain, base: Vector3) -> void:
 	file.close()
 	if blind:
 		printerr("model_render_check: a pilot drew under %d pixels, so nothing was judged" % MIN_PIXELS)
+	await _teardown()
 	quit(2 if blind else 0)
+
+
+func _teardown() -> void:
+	paused = false
+	for t in root.find_children("*", "Terrain3D", true, false):
+		if t.has_method("set_camera"):
+			t.set_camera(null)
+	if is_instance_valid(camera):
+		camera.queue_free()
+		camera = null
+	if is_instance_valid(game):
+		game.queue_free()
+		game = null
+	for _f in 3:
+		await process_frame
+	Audio.reset_for_tests()
+	SfxBank.reset_for_tests()
+	FoleyAudio.reset_for_tests()
+	JoltLayerAudio.reset_for_tests()
+	WorldFxSound.reset_for_tests()
+	ExperimentalAudioBank.reset_for_tests()
+	DeckFx.clear_cache()
+	W50AssetHooks.reset_for_tests()
+	ParkProps.reset_for_tests()
+	SpillwayScenery.reset_for_tests()
+	BakeWarm.reset_for_tests()
+	EnemyBase.reset_for_tests()
+	EnemyModelKit.reset_for_tests()
+	BoomTender.reset_for_tests()
+	Chaser.reset_for_tests()
+	HordePool.reset_for_tests()
+	EnemyClips.reset_for_tests()
+	EnemyMotion.reset_for_tests()
+	PropMeshes.reset_for_tests()
+	BallLooks.reset_for_tests()
+	InkOutline.reset_for_tests()
+	WorldLook.reset_for_tests()
+	ParkTerrain.reset_for_tests()
+	Terrain.reset_for_tests()
+	Palette.reset_for_tests(true)
 
 
 static func _node_aabb(node: Node) -> AABB:

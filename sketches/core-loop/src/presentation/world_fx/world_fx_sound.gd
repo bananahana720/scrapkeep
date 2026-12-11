@@ -13,6 +13,7 @@ static var _streams := {}
 
 static func reset_for_tests() -> void:
 	audio = null
+	_streams.clear()
 
 
 static func row(key: String) -> Dictionary:

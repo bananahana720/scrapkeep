@@ -113,6 +113,10 @@ static var _texture_cache: Dictionary = {}
 static var _last_trigger_s: Dictionary = {}
 
 
+static func reset_for_tests() -> void:
+	_reset()
+
+
 static func _reset() -> void:
 	_stream_cache.clear()
 	_texture_cache.clear()

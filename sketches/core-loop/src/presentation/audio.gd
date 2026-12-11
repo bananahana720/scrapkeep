@@ -308,6 +308,7 @@ static func reset_for_tests() -> void:
 		_opening_task = -1
 	_baked = false
 	_bake_done = false
+	_cannon_streams.clear()
 	SfxBank.bake_cancel = false
 	SfxBank.reset_voice_sidecar()
 

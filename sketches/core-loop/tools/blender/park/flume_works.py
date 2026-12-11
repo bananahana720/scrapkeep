@@ -791,23 +791,14 @@ def apron_body(s):
 
 def apron_d1(s):
     L, H, W = APRON
-    k = APRON_BEVEL
-    e = 0.012
-    for j in range(1, 8):
+    e = 0.004
+    for j in (2, 4, 6):
         z = -L / 2 + L * j / 8
-        for sg in (-1, 1):
-            nx_, ny_ = sg / math.hypot(1.0, k), k / math.hypot(1.0, k)
-            rings = []
-            for zz in (z - 0.1, z + 0.1):
-                top = wy(L, H, zz)
-                p0, p1 = (sg * W / 2, 0.0), (sg * (W / 2 - top * k), top)
-                rings.append([(p0[0], p0[1], zz), (p1[0], p1[1], zz), (p1[0] + nx_ * e, p1[1] + ny_ * e, zz), (p0[0] + nx_ * e, p0[1] + ny_ * e, zz)])
-            hull(s, rings[0], rings[1], VARNISH)
-    for i in range(1, 6):
-        x = -W / 2 + W * i / 6
-        z0, z1 = -L / 2 + 3.0, L / 2 - 2.0
-        pts = [(z0, wy(L, H, z0)), (z1, wy(L, H, z1)), (z1, wy(L, H, z1) + e), (z0, wy(L, H, z0) + e)]
-        hull(s, [(x - 0.04, y, z) for z, y in pts], [(x + 0.04, y, z) for z, y in pts], VARNISH)
+        for i in range(1, 5):
+            x = -W / 2 + W * (i + 0.5) / 6
+            pts = [(z - 0.18, wy(L, H, z - 0.18)), (z + 0.18, wy(L, H, z + 0.18)),
+                   (z + 0.18, wy(L, H, z + 0.18) + e), (z - 0.18, wy(L, H, z - 0.18) + e)]
+            hull(s, [(x - 0.45, y, zz) for zz, y in pts], [(x + 0.45, y, zz) for zz, y in pts], VARNISH)
 
 
 def apron_d2(s):
