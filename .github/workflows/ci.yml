@@ -376,10 +376,10 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: sketches/core-loop/.godot
-          key: ${{ runner.os }}-${{ runner.arch }}-godot-import-v2-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-${{ hashFiles('sketches/core-loop/project.godot', 'sketches/core-loop/assets/**', 'sketches/core-loop/**/*.import', 'sketches/core-loop/**/*.uid') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-${{ hashFiles('sketches/core-loop/project.godot', 'sketches/core-loop/assets/**', 'sketches/core-loop/**/*.import', 'sketches/core-loop/**/*.uid') }}
           restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
             ${{ runner.os }}-${{ runner.arch }}-godot-import-v2-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
-            ${{ runner.os }}-${{ runner.arch }}-godot-import-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
 
       - name: Setup pinned Godot and validate import cache
         id: setup-godot
@@ -451,10 +451,10 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: sketches/core-loop/.godot
-          key: ${{ runner.os }}-${{ runner.arch }}-godot-import-v2-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-${{ hashFiles('sketches/core-loop/project.godot', 'sketches/core-loop/assets/**', 'sketches/core-loop/**/*.import', 'sketches/core-loop/**/*.uid') }}
+          key: ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-${{ hashFiles('sketches/core-loop/project.godot', 'sketches/core-loop/assets/**', 'sketches/core-loop/**/*.import', 'sketches/core-loop/**/*.uid') }}
           restore-keys: |
+            ${{ runner.os }}-${{ runner.arch }}-godot-import-v3-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
             ${{ runner.os }}-${{ runner.arch }}-godot-import-v2-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
-            ${{ runner.os }}-${{ runner.arch }}-godot-import-${{ env.GODOT_VERSION }}-${{ env.GODOT_BIN_SHA256 }}-
 
       - name: Setup pinned Godot and validate import cache
         id: setup-godot

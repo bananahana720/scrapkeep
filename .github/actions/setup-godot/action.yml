@@ -69,7 +69,7 @@ runs:
         CLEAN_ON_PUSH_MISS: ${{ inputs.clean-on-push-miss }}
       run: |
         set -euo pipefail
-        if ! node scripts/import-stamp.mjs check --sketch "$SKETCH_DIR"; then
+        if ! node scripts/import-stamp.mjs check --restore-sidecars --sketch "$SKETCH_DIR"; then
           if [[ "$CLEAN_ON_PUSH_MISS" == "true" && "$CACHE_HIT" != "true" ]]; then
             echo "Asset hash changed on push; running clean import to seed immutable cache"
             rm -rf "${SKETCH_DIR}/.godot"
