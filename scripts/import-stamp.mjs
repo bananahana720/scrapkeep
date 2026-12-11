@@ -18,6 +18,7 @@ import { gitOptional, nulSeparated } from "./lib/git.mjs";
 
 export const DEFAULT_SKETCH = "sketches/core-loop";
 const STAMP = "scrapkeep-import.json";
+const SIDECARS = "scrapkeep-sidecars.json";
 const GODOT_ASSET_FILE =
   /(?:^|\/)project\.godot$|\.(?:gd|tscn|tres|glb|png|ogg|wav|ttf|otf|gdshader|json|bin|import|uid)$/i;
 const GD_CACHE_HEADER_RE = /^\s*(?:@tool\b|@abstract\b|@icon\b|class_name\b|extends\b)/;
@@ -113,12 +114,135 @@ export function stampPath(root, sketch = DEFAULT_SKETCH) {
   return path.join(root, sketch, ".godot", STAMP);
 }
 
+export function sidecarsPath(root, sketch = DEFAULT_SKETCH) {
+  return path.join(root, sketch, ".godot", SIDECARS);
+}
+
+function isSafeSidecarRel(rel) {
+  if (typeof rel !== "string" || !rel.endsWith(".import")) return false;
+  if (rel.startsWith("/") || rel.startsWith(".godot/") || rel.includes("\0")) return false;
+  return !rel.split("/").some((part) => part === "" || part === "." || part === "..");
+}
+
+export function captureSidecarImports(root, sketch = DEFAULT_SKETCH) {
+  const listing = git(
+    root,
+    ["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--", sketch],
+    { trim: false },
+  );
+  const files = {};
+  if (!listing) return { version: 1, files };
+  const prefix = sketch.replace(/\/+$/, "") + "/";
+  const entries = nulSeparated(listing)
+    .filter((entry) => entry.startsWith(prefix))
+    .map((entry) => entry.slice(prefix.length))
+    .filter(isSafeSidecarRel)
+    .sort();
+  for (const rel of entries) {
+    const full = path.join(root, sketch, rel);
+    try {
+      files[rel] = readFileSync(full, "utf8");
+    } catch {
+      return null;
+    }
+  }
+  return { version: 1, files };
+}
+
+export function writeSidecarImports(root, sketch = DEFAULT_SKETCH) {
+  const manifest = captureSidecarImports(root, sketch);
+  if (!manifest) return null;
+  const file = sidecarsPath(root, sketch);
+  mkdirSync(path.dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(manifest) + "\n");
+  return Object.keys(manifest.files).length;
+}
+
+export function verifySidecarImports(
+  root,
+  sketch = DEFAULT_SKETCH,
+  { restore = false, expectedCount = null } = {},
+) {
+  if (expectedCount === 0) return { ok: true, restored: 0, reason: "" };
+  const file = sidecarsPath(root, sketch);
+  if (!existsSync(file)) {
+    return {
+      ok: false,
+      restored: 0,
+      reason: `${sketch}/.godot/${SIDECARS} is missing; re-import to capture gitignored .import sidecars`,
+    };
+  }
+  let manifest;
+  try {
+    manifest = JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    return { ok: false, restored: 0, reason: `${sketch}/.godot/${SIDECARS} is not readable JSON` };
+  }
+  if (!manifest || typeof manifest.files !== "object" || Array.isArray(manifest.files)) {
+    return {
+      ok: false,
+      restored: 0,
+      reason: `${sketch}/.godot/${SIDECARS} has no valid files map`,
+    };
+  }
+  const entries = Object.entries(manifest.files);
+  if (expectedCount !== null && entries.length !== expectedCount) {
+    return {
+      ok: false,
+      restored: 0,
+      reason: `${sketch}/.godot/${SIDECARS} lists ${entries.length} sidecars, expected ${expectedCount}`,
+    };
+  }
+  const sketchRoot = path.resolve(root, sketch);
+  let restored = 0;
+  for (const [rel, content] of entries) {
+    if (!isSafeSidecarRel(rel) || typeof content !== "string") {
+      return {
+        ok: false,
+        restored,
+        reason: `${sketch}/.godot/${SIDECARS} has an unsafe sidecar entry: ${rel}`,
+      };
+    }
+    const dest = path.resolve(sketchRoot, rel);
+    if (!dest.startsWith(sketchRoot + path.sep)) {
+      return {
+        ok: false,
+        restored,
+        reason: `${sketch}/.godot/${SIDECARS} escapes sketch root: ${rel}`,
+      };
+    }
+    const source = dest.slice(0, -".import".length);
+    if (!existsSync(source)) {
+      return {
+        ok: false,
+        restored,
+        reason: `${sketch} is missing source asset for sidecar ${rel}`,
+      };
+    }
+    if (!existsSync(dest)) {
+      if (restore) {
+        mkdirSync(path.dirname(dest), { recursive: true });
+        writeFileSync(dest, content);
+        restored++;
+      } else {
+        return {
+          ok: false,
+          restored,
+          reason: `${sketch} is missing gitignored sidecar ${rel}; pass --restore-sidecars or re-import`,
+        };
+      }
+    }
+  }
+  return { ok: true, restored, reason: "" };
+}
+
 export function writeImportStamp(root, sketch = DEFAULT_SKETCH, nowOrOptions = new Date()) {
   const isDate = nowOrOptions instanceof Date;
   const now = isDate ? nowOrOptions : (nowOrOptions?.now ?? new Date());
   const godot =
     !isDate && nowOrOptions && "godot" in nowOrOptions ? nowOrOptions.godot : godotIdentity();
   const state = sketchState(root, sketch);
+  const sidecarCount = writeSidecarImports(root, sketch);
   const file = stampPath(root, sketch);
   mkdirSync(path.dirname(file), { recursive: true });
   writeFileSync(
@@ -128,6 +252,7 @@ export function writeImportStamp(root, sketch = DEFAULT_SKETCH, nowOrOptions = n
         tree: state.tree,
         head: state.head,
         ...(state.importDigest ? { importDigest: state.importDigest } : {}),
+        ...(typeof sidecarCount === "number" ? { sidecarCount } : {}),
         dirty: state.dirty,
         ...(godot ? { godot } : {}),
         at: now.toISOString(),
@@ -141,6 +266,7 @@ export function writeImportStamp(root, sketch = DEFAULT_SKETCH, nowOrOptions = n
 
 export function checkImportStamp(root, sketch = DEFAULT_SKETCH, options = {}) {
   const godot = "godot" in options ? options.godot : godotIdentity();
+  const restoreSidecars = Boolean(options.restoreSidecars);
   const file = stampPath(root, sketch);
   if (!existsSync(path.join(root, sketch, ".godot")))
     return { ok: false, reason: `${sketch} has no .godot folder; it was never imported` };
@@ -178,7 +304,21 @@ export function checkImportStamp(root, sketch = DEFAULT_SKETCH, options = {}) {
       ok: false,
       reason: `${sketch}/.godot was imported with Godot ${stamp.godot}, which differs from ${godot}`,
     };
-  return { ok: true, reason: "" };
+  if (typeof stamp.sidecarCount !== "number") {
+    if (!exactTree || restoreSidecars) {
+      return {
+        ok: false,
+        reason: `${sketch}/.godot stamp has no sidecar .import manifest; re-import to capture gitignored .import files`,
+      };
+    }
+    return { ok: true, reason: "", restoredSidecars: 0 };
+  }
+  const sidecars = verifySidecarImports(root, sketch, {
+    restore: restoreSidecars,
+    expectedCount: stamp.sidecarCount,
+  });
+  if (!sidecars.ok) return { ok: false, reason: sidecars.reason };
+  return { ok: true, reason: "", restoredSidecars: sidecars.restored };
 }
 
 export const REIMPORT_HINT =
@@ -265,11 +405,18 @@ function main(argv) {
   const at = argv.indexOf("--sketch");
   const sketch = at >= 0 ? argv[at + 1] : DEFAULT_SKETCH;
   const doublePass = argv.includes("--double");
+  const restoreSidecars = argv.includes("--restore-sidecars");
   const verb = argv[0];
   if (verb === "check") {
-    const result = checkImportStamp(root, sketch);
+    const result = checkImportStamp(root, sketch, { restoreSidecars });
+    const restoredNote =
+      result.ok && result.restoredSidecars > 0
+        ? ` (restored ${result.restoredSidecars} sidecar .import files)`
+        : "";
     console.log(
-      result.ok ? `import stamp matches HEAD for ${sketch}` : `stale import: ${result.reason}`,
+      result.ok
+        ? `import stamp matches HEAD for ${sketch}${restoredNote}`
+        : `stale import: ${result.reason}`,
     );
     return result.ok ? 0 : 1;
   }

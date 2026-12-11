@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -10,6 +10,7 @@ import {
   hasValidUidCache,
   importSketch,
   isCleanImportPass,
+  sidecarsPath,
   stampPath,
   writeImportStamp,
 } from "./import-stamp.mjs";
@@ -264,6 +265,54 @@ test("importDigest preserves a valid stamp across pure GDScript body edits and b
       ),
       '@icon( "res://x.svg" )\nextends Node\nclass_name X',
     );
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("sidecar .import manifest captures gitignored sidecars, restores missing ones without overwriting tracked files, and fails closed", () => {
+  const { dir, commit } = repo();
+  try {
+    commit("sk/.gitignore", ".godot/\n*.import\n!assets/tracked.glb.import\n");
+    commit("sk/assets/ignored.glb", "glb-bytes");
+    commit("sk/assets/tracked.glb", "glb-bytes-2");
+    commit("sk/assets/tracked.glb.import", "[remap]\ntracked=1\n");
+    writeFileSync(path.join(dir, "sk", "assets", "ignored.glb.import"), "[remap]\nignored=1\n");
+    mkdirSync(path.join(dir, "sk", ".godot"), { recursive: true });
+    writeFileSync(path.join(dir, "sk", ".godot", "uid_cache.bin"), "uid-cache");
+
+    writeImportStamp(dir, "sk");
+    const manifest = JSON.parse(readFileSync(sidecarsPath(dir, "sk"), "utf8"));
+    assert.deepEqual(Object.keys(manifest.files), ["assets/ignored.glb.import"]);
+
+    commit("sk/a.gd", "2\n");
+    rmSync(path.join(dir, "sk", "assets", "ignored.glb.import"));
+    assert.equal(checkImportStamp(dir, "sk").ok, false);
+
+    const restored = checkImportStamp(dir, "sk", { restoreSidecars: true });
+    assert.equal(restored.ok, true);
+    assert.equal(restored.restoredSidecars, 1);
+    assert.equal(
+      readFileSync(path.join(dir, "sk", "assets", "ignored.glb.import"), "utf8"),
+      "[remap]\nignored=1\n",
+    );
+    assert.equal(
+      readFileSync(path.join(dir, "sk", "assets", "tracked.glb.import"), "utf8"),
+      "[remap]\ntracked=1\n",
+    );
+
+    const legacyStamp = JSON.parse(readFileSync(stampPath(dir, "sk"), "utf8"));
+    delete legacyStamp.sidecarCount;
+    writeFileSync(stampPath(dir, "sk"), JSON.stringify(legacyStamp));
+    assert.equal(checkImportStamp(dir, "sk", { restoreSidecars: true }).ok, false);
+
+    writeImportStamp(dir, "sk");
+    writeFileSync(
+      sidecarsPath(dir, "sk"),
+      JSON.stringify({ version: 1, files: { "../escape.import": "bad" } }),
+    );
+    assert.equal(checkImportStamp(dir, "sk", { restoreSidecars: true }).ok, false);
+    assert.equal(existsSync(path.join(dir, "escape.import")), false);
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
