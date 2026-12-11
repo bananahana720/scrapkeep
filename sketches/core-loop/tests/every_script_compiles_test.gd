@@ -44,7 +44,15 @@ func _worker_count() -> int:
 	var raw := OS.get_environment("SCRAPKEEP_COMPILE_WORKERS").strip_edges()
 	if raw.is_valid_int():
 		return clampi(int(raw), 1, MAX_WORKERS)
-	return clampi(OS.get_processor_count(), 1, MAX_WORKERS)
+	var lanes := 1
+	var lanes_raw := OS.get_environment("SCRAPKEEP_TEST_LANES").strip_edges()
+	var smoke_jobs_raw := OS.get_environment("SMOKE_JOBS").strip_edges()
+	if lanes_raw.is_valid_int():
+		lanes = maxi(1, int(lanes_raw))
+	elif smoke_jobs_raw.is_valid_int():
+		lanes = maxi(1, int(smoke_jobs_raw))
+	var share := int(floor(float(OS.get_processor_count()) / float(lanes)))
+	return clampi(share, 1, MAX_WORKERS)
 
 
 func _run_jobs(tree_jobs: Array, scratch_jobs: Array) -> Dictionary:

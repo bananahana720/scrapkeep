@@ -106,4 +106,6 @@ test("ci workflow avoids fetch-depth 0, shards node-tests to 4 with shard-1 ffmp
   const fullJob = jobBlock("godot-full");
   assert.match(fullJob, /shard:\s*\[1,\s*2,.*16\]/);
   assert.match(fullJob, /--shard "\$\{\{ matrix\.shard \}\}\/16"/);
+  assert.match(jobBlock("godot-affected"), /-godot-import-v2-/);
+  assert.match(fullJob, /-godot-import-v2-/);
 });
