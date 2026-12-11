@@ -328,6 +328,7 @@ func reset_to(point: Vector3, velocity := Vector3.ZERO) -> void:
 	_spin_clear()
 	_was_hooked = false
 	_brake_was_held = false
+	_winch_was_held = false
 	_ctrl_claimed = false
 	_line_state = ""
 	_line_target = null
@@ -1126,7 +1127,7 @@ func _read_ctrl(delta := 0.0) -> void:
 		elif kit.on(Augments.SLAM) and not Augments.holding(kit) and not in_set_piece() \
 				and (not state.grounded or state.jump_buffer > 0.0 or intent.jump_pressed or state.velocity.y > 0.5):
 			kit.slam_buffer = Tuning.SLAM_BUFFER_S
-		elif _ctrl_idle():
+		elif not kit.hooked and _ctrl_idle():
 			_fail("haul", "no_line")
 	if kit.mounted:
 		_ctrl_claimed = true

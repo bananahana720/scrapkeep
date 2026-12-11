@@ -13,7 +13,7 @@ const WardenScript := preload("res://src/combat/warden.gd")
 # harpoon_held is the key held, and the release drops the line). It latches a hardpoint from
 # rope range, reels in to the anchor's minimum rope and hangs there while the mounting moves,
 # fires the weapon from the line, is dragged by the moving mounting, holds a line bitten
-# inside the enemy line's drop radius, finds Ctrl does nothing outside a stagger, is shrugged
+# inside the enemy line's drop radius, checks the brake and winch outside a stagger, is shrugged
 # once on a pulse with its swing velocity kept, keeps a line re-bitten onto another hardpoint
 # mid-charge, and finishes with the drop: a haul onto the staggered Warden that removes one
 # chunk. The moving mounting is a test driver through the per-kind hook (KF2 to KF4 supply
@@ -322,7 +322,8 @@ func _bot(stage: int, family: String, hang: float) -> void:
 	if framework:
 		await _drag(family, hoist)
 	await _inside(family)
-	await _ctrl_outside_stagger(family)
+	await _pull_outside_stagger(family, "brake_held")
+	await _pull_outside_stagger(family, "winch_held")
 	if framework:
 		await _shrug(family, hoist)
 		await _rebite(family)
@@ -520,12 +521,12 @@ func _fire(family: String) -> void:
 			posture, _warden.posture(), worst, _ends])
 
 
-# Principle 23: outside a stagger, Ctrl on a hardpoint line commits nothing and the line holds.
-func _ctrl_outside_stagger(family: String) -> void:
+# The hardpoint stays latched until stagger opens the smash window.
+func _pull_outside_stagger(family: String, control: String) -> void:
 	_warden._posture.posture = 0.0
 	var latched := await _latch(_warden.global_position + _out * 14.0 + Vector3.UP * 6.0)
 	_smashed = 0
-	_line_hold({"brake_held": true})
+	_line_hold({control: true})
 	var held := latched
 	var hauled := false
 	for tick in _seconds(0.6):
@@ -534,7 +535,7 @@ func _ctrl_outside_stagger(family: String) -> void:
 		held = held and _held()
 		hauled = hauled or _kit().line_state == Augments.LINE_SMASH
 	_line_hold()
-	_report("%s: Ctrl outside a stagger does nothing" % family, latched and held and not hauled and _smashed == 0
+	_report("%s keeps the line on %s before the stagger" % [family, control], latched and held and not hauled and _smashed == 0
 			and not _warden.staggered(),
 		"latched %s, held %s, hauled %s, smashes %d, staggered %s" % [latched, held, hauled, _smashed, _warden.staggered()])
 
@@ -666,7 +667,7 @@ func _drop(family: String) -> void:
 		await physics_frame
 		held = held and _held()
 	_smashed = 0
-	_line_hold({"brake_held": true})
+	_line_hold({"winch_held": true})
 	for tick in _seconds(1.5):
 		await physics_frame
 		if _smashed > 0:
@@ -692,7 +693,7 @@ func _held_contact_haul(family: String) -> void:
 	_player.grapple_to(_warden.global_position, _out, _warden)
 	_smashed = 0
 	_ends.clear()
-	_line_hold({"brake_held": true})
+	_line_hold({"winch_held": true})
 	for tick in _seconds(0.35):
 		await physics_frame
 		if _smashed > 0:

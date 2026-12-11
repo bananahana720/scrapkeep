@@ -485,7 +485,7 @@ func _lose_chunk() -> bool:
 	_player.grapple_to(top, Vector3.UP, _warden)
 	_source.hold = {"harpoon_held": true}
 	await _frames(2)
-	_source.hold = {"harpoon_held": true, "brake_held": true}
+	_source.hold = {"harpoon_held": true, "winch_held": true}
 	for i in _ticks(1.5):
 		await physics_frame
 		if _smashed > 0 or _warden.chunks_left() < chunks:

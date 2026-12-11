@@ -341,7 +341,7 @@ func _haul_case(from: float, heft: float) -> void:
 	_game.player.grapple_to(origin, Vector3.UP, target)
 	_source.hold = {"harpoon_held": true}
 	await _sim(0.02)
-	_source.hold = {"harpoon_held": true, "brake_held": true}
+	_source.hold = {"harpoon_held": true, "winch_held": true}
 	for tick in roundi(2.0 * Engine.physics_ticks_per_second):
 		await physics_frame
 		if _closing >= 0.0:

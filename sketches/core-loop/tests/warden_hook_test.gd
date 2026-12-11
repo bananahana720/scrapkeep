@@ -219,7 +219,7 @@ func _aim_at(point: Vector3) -> void:
 
 
 # warden_anchor_test's finisher: latch above the open core from a pier-hung hardpoint, hold,
-# then Ctrl hauls; the smash removes a chunk.
+# The winch pulls the ball into the staggered hardpoint and removes a chunk.
 func _drop(warden: Node3D) -> bool:
 	if not await _stagger(warden):
 		return false
@@ -240,7 +240,7 @@ func _drop(warden: Node3D) -> bool:
 	_source.press = {"harpoon_pressed": true}
 	await _frames(_seconds(0.5))
 	_smashed = 0
-	_source.hold = {"harpoon_held": true, "brake_held": true}
+	_source.hold = {"harpoon_held": true, "winch_held": true}
 	for i in _seconds(1.5):
 		await physics_frame
 		if _smashed > 0:

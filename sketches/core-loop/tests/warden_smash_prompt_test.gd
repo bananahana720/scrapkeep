@@ -6,13 +6,8 @@ const Augments := preload("res://src/movement/augments.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const T := preload("res://tests/support/t.gd")
 
-# Codex review w18 (feel #1): on a Warden line the haul prompt read SMASH while Ctrl did nothing
-# until the Warden staggered. Through a real Game and a real Warden line: before the stagger the
-# haul is not ready, the HUD's view of the ball says so, and a Ctrl press is refused out loud
-# (verb_failed "unstaggered") with the line still latched; the SMASH prompt is drawn within a few
-# ticks of the stagger opening (the stand wait ran while the line stood, and the early press does
-# not restart it); inside the stagger the same press commits the smash. A Ctrl on a stake line
-# is refused with its own reason, "stake".
+# A premature pull must leave the line latched and the stand timer intact.
+# Braking never consumes an open smash window.
 
 var _t := T.new("warden_smash_prompt_test")
 var _game
@@ -41,15 +36,15 @@ func _frames(n: int) -> void:
 		await physics_frame
 
 
-func _press_ctrl() -> void:
-	_source.hold = {"harpoon_held": true, "brake_held": true}
+func _press_winch() -> void:
+	_source.hold = {"harpoon_held": true, "winch_held": true}
 	await _frames(2)
 	_source.hold = {"harpoon_held": true}
 	await _frames(1)
 
 
-func _haul_ready() -> Array:
-	return [_player.verb_ready("haul"), bool(KeyGlyphs.view_of(_player)["ready"]["haul"])]
+func _winch_ready() -> Array:
+	return [_player.verb_ready("winch"), bool(KeyGlyphs.view_of(_player)["ready"]["winch"])]
 
 
 func _bite() -> void:
@@ -88,13 +83,13 @@ func _run() -> void:
 	_t.check("a Warden line stands", kit.hooked and kit.on_body and Augments.anchor_line(kit.anchor_body)
 		and kit.line_state == Augments.LINE_LATCHED, "hooked %s state %s" % [kit.hooked, kit.line_state])
 	_t.check("the Warden is not staggered", not _warden.staggered())
-	_t.eq("no smash before the stagger: player and prompt view", _haul_ready(), [false, false])
+	_t.eq("no smash before the stagger: player and prompt view", _winch_ready(), [false, false])
 	_fails.clear()
-	await _press_ctrl()
-	_t.check("Ctrl before the stagger is refused out loud", _fails.has(["haul", "unstaggered"]), str(_fails))
+	await _press_winch()
+	_t.check("Winch before the stagger is refused out loud", _fails.has(["winch", "unstaggered"]), str(_fails))
 	_t.eq("the line holds latched", kit.line_state, Augments.LINE_LATCHED)
 
-	_t.check("no SMASH drawn before the stagger", not _game.hud.key_glyphs.shown_verbs().has("haul"),
+	_t.check("no SMASH drawn before the stagger", not _game.hud.key_glyphs.shown_verbs().has("winch"),
 		str(_game.hud.key_glyphs.shown_verbs()))
 	_warden._posture.staggered = true
 	_warden._posture.stagger_left = 5.0
@@ -102,17 +97,22 @@ func _run() -> void:
 	_t.check("the Warden is staggered", _warden.staggered())
 	var drawn_at := -1
 	for i in 6:
-		if _game.hud.key_glyphs.shown_verbs().has("haul"):
+		if _game.hud.key_glyphs.shown_verbs().has("winch"):
 			drawn_at = i
 			break
 		await _frames(1)
 	_t.check("SMASH is drawn as the stagger opens", drawn_at >= 0, "tick %d of 6" % drawn_at)
-	_t.eq("inside the stagger the smash is ready: player and prompt view", _haul_ready(), [true, true])
+	_t.eq("inside the stagger the smash is ready: player and prompt view", _winch_ready(), [true, true])
 	_fails.clear()
-	await _press_ctrl()
-	_t.check("Ctrl inside the stagger commits the smash", kit.line_state == Augments.LINE_SMASH or not kit.hooked,
+	_source.hold = {"harpoon_held": true, "brake_held": true}
+	await _frames(2)
+	_t.check("Braking leaves a staggered Warden latched", kit.line_state == Augments.LINE_LATCHED and kit.hooked)
+	_t.eq("The smash prompt survives a brake", _winch_ready(), [true, true])
+	_t.check("A brake on a live line cannot report a missing line", not _fails.has(["haul", "no_line"]), str(_fails))
+	await _press_winch()
+	_t.check("Winch inside the stagger commits the smash", kit.line_state == Augments.LINE_SMASH or not kit.hooked,
 		"state %s hooked %s" % [kit.line_state, kit.hooked])
-	_t.check("and is not refused", not _fails.has(["haul", "unstaggered"]), str(_fails))
+	_t.check("and is not refused", not _fails.has(["winch", "unstaggered"]), str(_fails))
 	await _frames(240)
 	_source.hold = {}
 	await _frames(10)
@@ -128,9 +128,9 @@ func _run() -> void:
 	_player.grapple_to(stake.global_position, Vector3.UP, stake)
 	await _frames(2)
 	_t.check("a stake line stands", kit.hooked and kit.anchor_body == stake, "hooked %s" % kit.hooked)
-	_t.eq("no smash on a stake line", _haul_ready(), [false, false])
+	_t.eq("no smash on a stake line", _winch_ready(), [false, false])
 	_fails.clear()
-	await _press_ctrl()
-	_t.check("Ctrl on a stake line is refused as a stake", _fails.has(["haul", "stake"]), str(_fails))
+	await _press_winch()
+	_t.check("Winch on a stake line is refused as a stake", _fails.has(["winch", "stake"]), str(_fails))
 	_game.free()
 	quit(_t.verdict())

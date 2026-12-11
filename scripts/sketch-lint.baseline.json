@@ -1211,7 +1211,7 @@
     "sketches/core-loop/tests/warden_posture_look_test.gd": 10,
     "sketches/core-loop/tests/warden_posture_point_test.gd": 2,
     "sketches/core-loop/tests/warden_posture_sound_test.gd": 5,
-    "sketches/core-loop/tests/warden_posture_test.gd": 15,
+    "sketches/core-loop/tests/warden_posture_test.gd": 5,
     "sketches/core-loop/tests/warden_ratchet_test.gd": 15,
     "sketches/core-loop/tests/warden_reactor_test.gd": 19,
     "sketches/core-loop/tests/warden_sighted_step_test.gd": 1,
