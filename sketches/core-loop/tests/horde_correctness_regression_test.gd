@@ -11,6 +11,7 @@ const BolaThrower := preload("res://src/combat/bola_thrower.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
+const SimClock := preload("res://src/core/sim_clock.gd")
 
 var _t := T.new("horde_correctness_regression_test")
 var _game
@@ -45,6 +46,13 @@ func _run() -> void:
 	_clear_enemies()
 	await _test_horde_no_28m_truncation_and_no_drops(ball)
 	_clear_enemies()
+	await physics_frame
+	await _test_horde_do_rank_and_mid_flip_preserves_far_proxies(ball)
+	_clear_enemies()
+	await physics_frame
+	await _test_horde_60fps_ran_phys_no_starvation(ball)
+	_clear_enemies()
+	await process_frame
 	await _test_pool_resets()
 
 	_game.free()
@@ -329,6 +337,181 @@ func _test_horde_no_28m_truncation_and_no_drops(ball: Vector3) -> void:
 	_t.check("horde ally_husks: husk at 36 m targets and damages enemy at 38 m past 28 m cap",
 		husk_foe.hp < foe_hp0, "hp %.1f -> %.1f" % [foe_hp0, husk_foe.hp])
 	_game.combat.ally_husks.reset()
+
+	for e in enemies:
+		if is_instance_valid(e):
+			e.free()
+
+
+func _test_horde_do_rank_and_mid_flip_preserves_far_proxies(ball: Vector3) -> void:
+	var enemies: Array = []
+	var near_movable = null
+	for i in 8:
+		var ang := TAU * float(i) / 8.0
+		var e = _game.combat.spawn_enemy("chaser", ball + Vector3(cos(ang) * 12.0, 0.0, sin(ang) * 12.0))
+		e.hp = 1000.0
+		e.set_physics_process(false)
+		if i == 0:
+			near_movable = e
+		enemies.append(e)
+	var mid_flip = null
+	for j in 6:
+		var ang := TAU * float(j) / 6.0
+		var me = _game.combat.spawn_enemy("chaser", ball + Vector3(cos(ang) * 54.0, 0.0, sin(ang) * 54.0))
+		me.hp = 1000.0
+		me.set_physics_process(false)
+		if j == 0:
+			mid_flip = me
+		enemies.append(me)
+	for k in 14:
+		var ang := TAU * float(k) / 14.0
+		var fe = _game.combat.spawn_enemy("chaser", ball + Vector3(cos(ang) * 112.0, 0.0, sin(ang) * 112.0))
+		fe.hp = 1000.0
+		fe.set_physics_process(false)
+		enemies.append(fe)
+
+	_game.combat.spatial_hash.rebuild(enemies, Engine.get_physics_frames())
+	for _w in 4:
+		await physics_frame
+
+	var mmi := _game.find_child("HordeFarProxyShared", true, false) as MultiMeshInstance3D
+	var initial_count: int = mmi.multimesh.visible_instance_count if (mmi != null and mmi.multimesh != null) else 0
+	_t.check("horde proxies: initial FAR+MID proxy MultiMesh populated (>= 14)",
+		_game.combat.horde_pool.far_proxy_draw_count() == 1 and initial_count >= 14,
+		"draw_count=%d visible=%d" % [_game.combat.horde_pool.far_proxy_draw_count(), initial_count])
+
+	# Wait until the frame before a do_rank tick: (tick + 13) % 120 == 0,
+	# where (tick + 7) % 48 is guaranteed non-zero. Note physics_frame fires at the start
+	# of each tick before _physics_process, so await one extra physics_frame after the target tick.
+	var guard := 0
+	while int(Engine.get_physics_frames() + 13) % 120 != 0 and guard < 130:
+		await physics_frame
+		guard += 1
+	mid_flip.take_damage(1.0)
+	await physics_frame
+	await physics_frame
+
+	var after_flip_count: int = mmi.multimesh.visible_instance_count if (mmi != null and mmi.multimesh != null) else 0
+	_t.check("horde proxies: MID proxy flip on do_rank tick keeps all FAR proxies visible",
+		_game.combat.horde_pool.far_proxy_draw_count() == 1 and after_flip_count >= 14 and not mid_flip.is_proxy_rendered(),
+		"draw_count=%d visible=%d mid_proxy=%s" % [_game.combat.horde_pool.far_proxy_draw_count(), after_flip_count, mid_flip.is_proxy_rendered()])
+
+	# Move a NEAR enemy out to 115 m (count unchanged), wait for the NEXT do_rank tick to complete,
+	# and verify the newly-FAR proxy syncs immediately.
+	near_movable.global_position = ball + Vector3(115.0, 0.0, 0.0)
+	_game.combat.spatial_hash.rebuild(enemies, Engine.get_physics_frames())
+	await physics_frame
+	guard = 0
+	while int(Engine.get_physics_frames() + 13) % 120 != 0 and guard < 130:
+		await physics_frame
+		guard += 1
+	await physics_frame
+	await physics_frame
+	var after_rerank_count: int = mmi.multimesh.visible_instance_count if (mmi != null and mmi.multimesh != null) else 0
+	_t.check("horde proxies: do_rank tier change with constant enemy count syncs newly-FAR proxy",
+		_game.combat.horde_pool.far_proxy_draw_count() == 1 and after_rerank_count >= after_flip_count + 1,
+		"before=%d after=%d" % [after_flip_count, after_rerank_count])
+
+	for e in enemies:
+		if is_instance_valid(e):
+			e.free()
+
+
+func _test_horde_60fps_ran_phys_no_starvation(ball: Vector3) -> void:
+	var enemies: Array = []
+	for i in 54:
+		var ang := TAU * float(i) / 54.0
+		var dist := 14.0 if i < 10 else (52.0 if i < 24 else 108.0)
+		var e = _game.combat.spawn_enemy("chaser", ball + Vector3(cos(ang) * dist, 0.0, sin(ang) * dist))
+		e.hp = 1000.0
+		e.set_physics_process(false)
+		enemies.append(e)
+	_game.combat.spatial_hash.rebuild(enemies, Engine.get_physics_frames())
+	await physics_frame
+	await process_frame
+
+	var prev_sim_ticks: bool = SimClock.ticks
+	var dt := maxf(0.017, 1.0 / float(Engine.physics_ticks_per_second))
+	var sound = _game.audio()
+	var can_check_clock: bool = sound != null and not sound.sound_ready
+	if can_check_clock:
+		SimClock.ticks = true
+		sound.bake_now()
+		sound._process(dt)
+
+	# Simulate <= 60 FPS: physics_frame increments before EVERY _process(dt) call (ran_phys == true every frame).
+	# 1. HUD advances within <= 4 frames (<= 0.068 s, past 0.055 s HUD_MAX_WAIT_S) and HudCacheViewport redraws.
+	_game.run.cogs += 7
+	var want_cogs: int = _game.run.cogs
+	var hud_vp := _game.hud.find_child("HudCacheViewport", true, false) as SubViewport
+	var vp_redrawn := false
+	var cogs_within_4 := false
+	for h_i in 12:
+		await physics_frame
+		_game.hud._process(dt)
+		if h_i < 4 and _game.hud.wallet_cogs() == want_cogs:
+			cogs_within_4 = true
+		if hud_vp != null and hud_vp.render_target_update_mode == SubViewport.UPDATE_ONCE:
+			vp_redrawn = true
+	_t.check("60fps ran_phys: HUD updates wallet_cogs within <=4 frames and HudCacheViewport redraws",
+		cogs_within_4 and (hud_vp == null or vp_redrawn),
+		"cogs_within_4=%s wallet=%d want=%d vp_redrawn=%s" % [cogs_within_4, _game.hud.wallet_cogs(), want_cogs, vp_redrawn])
+
+	# 2. Audio advances engine.clock within <= 4 frames and runs mid_poll/_tend_mix when ran_phys == true every frame.
+	var audio_ok := false
+	var audio_info := "no_audio"
+	if sound != null and sound.sound_ready:
+		sound.live_output = false
+		sound.mix_db.clear()
+		var clock0: int = sound.engine.clock
+		var clock_advanced := false
+		for a_i in 24:
+			await physics_frame
+			sound._process(dt)
+			if a_i < 4 and sound.engine.clock > clock0:
+				clock_advanced = true
+			if not sound.mix_db.is_empty() and (not can_check_clock or clock_advanced):
+				break
+		var clock_after: int = sound.engine.clock
+		audio_ok = (not can_check_clock or clock_advanced) and not sound.mix_db.is_empty()
+		audio_info = "clock %d -> %d mix_keys=%d" % [clock0, clock_after, sound.mix_db.size()]
+	SimClock.ticks = prev_sim_ticks
+	_t.check("60fps ran_phys: Audio advances engine clock and tends mix without starvation", audio_ok, audio_info)
+
+	# 3. PlayerBall visuals update face_tags cone within <= 4 frames (<= 0.067 s) when ran_phys == true every frame.
+	_game.player.face_tags = [{"point": ball + Vector3(1.0, 0.0, 0.0), "left": 5.0}]
+	_game.player.indicator.clear("faces")
+	for _p_i in 4:
+		await physics_frame
+		_game.player._process(dt)
+	_t.check("60fps ran_phys: PlayerBall face_tags visuals update without starvation",
+		_game.player.indicator.shapes.has("faces"))
+	_game.player.face_tags.clear()
+
+	# 4. HeroAssets steers pod and runs staggered mecha/pilot steps when ran_phys == true every frame.
+	var hero = _game.presentation.hero_assets
+	var pod_mount: Node3D = _game.player.pod_mount()
+	var pod: Node3D = pod_mount.get_child(0) as Node3D if pod_mount != null and pod_mount.get_child_count() > 0 else null
+	var pilot: Node3D = pod.find_child("AnimatedPilot", true, false) as Node3D if pod != null else null
+	var skel_list: Array = pilot.find_children("*", "Skeleton3D", true, false) if pilot != null else []
+	var skel: Skeleton3D = skel_list[0] as Skeleton3D if not skel_list.is_empty() else null
+	var bone_idx: int = skel.find_bone("spine_02") if skel != null else -1
+	var pod_rot0: float = pod.rotation.y if pod != null else 0.0
+	var bone_rot0: Quaternion = skel.get_bone_pose_rotation(bone_idx) if (skel != null and bone_idx >= 0) else Quaternion.IDENTITY
+	var hero_steered := false
+	var hero_stepped := false
+	for _ha_i in 18:
+		await physics_frame
+		_game.player.state.velocity = Vector3(12.0, 0.0, 0.0)
+		hero._process(dt)
+		if pod != null and not is_equal_approx(pod.rotation.y, pod_rot0):
+			hero_steered = true
+		if skel != null and bone_idx >= 0 and bone_rot0.angle_to(skel.get_bone_pose_rotation(bone_idx)) > 0.0001:
+			hero_stepped = true
+	var pod_rot1: float = pod.rotation.y if pod != null else 0.0
+	_t.check("60fps ran_phys: HeroAssets steers pod and runs staggered steps without starvation",
+		pod != null and hero_steered and (skel == null or bone_idx < 0 or hero_stepped),
+		"pod=%s rot %.4f -> %.4f skel=%s stepped=%s" % [pod != null, pod_rot0, pod_rot1, skel != null and bone_idx >= 0, hero_stepped])
 
 	for e in enemies:
 		if is_instance_valid(e):

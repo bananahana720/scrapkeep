@@ -665,8 +665,11 @@ func setup(ctx_ref) -> void:
 		_lod_last_count = -1
 		_lod_last_rank_tick = -100
 		_horde_mid_enemy_count = -1
+		_horde_mid_radius = 0.0
 		_horde_mid_cache.clear()
 		_lod_ranked_cache.clear()
+		_lod_non_near.clear()
+		_lod_mid_list.clear()
 		_reaction_lean_target = null
 		_sim_tick = 0
 		_rebuild_patterns())
@@ -1860,13 +1863,15 @@ func _physics_process(delta: float) -> void:
 		var mid_mask := 15 if enemies.size() > 60 else (7 if enemies.size() > 40 else 3)
 		var mid_target := 5 if enemies.size() > 60 else (3 if enemies.size() > 40 else 1)
 		var mid_radius := 44.0 if is_cards else (38.0 if int(bolts.live()) > 0 else 24.0)
-		if (tick & mid_mask) == mid_target or _horde_mid_cache.is_empty() or _horde_mid_enemy_count != enemies.size():
+		if (tick & mid_mask) == mid_target or _horde_mid_cache.is_empty() or _horde_mid_enemy_count != enemies.size() or mid_radius > _horde_mid_radius:
 			_horde_mid_cache = spatial_hash.query_radius(ball_now, mid_radius)
 			_horde_mid_enemy_count = enemies.size()
+			_horde_mid_radius = mid_radius
 		mid_range = _horde_mid_cache
 	else:
 		_horde_mid_cache.clear()
 		_horde_mid_enemy_count = -1
+		_horde_mid_radius = 0.0
 		mid_range = local_enemies
 	var bolt_range := (mid_range if bolts.live() > 0 else []) if horde_active else enemies
 	var ball_near: Array = []
@@ -1954,6 +1959,7 @@ var _lod_ranked_cache: Array = []
 var _lod_last_rank_tick := -100
 var _horde_mid_cache: Array = []
 var _horde_mid_enemy_count := -1
+var _horde_mid_radius := 0.0
 var _lod_near_buckets: Array = [[], [], [], [], []]
 var _lod_near_outer_buckets: Array = [[], [], [], [], [], [], [], [], [], []]
 var _lod_mid_buckets: Array = [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []]
@@ -2050,8 +2056,7 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 				eb.set_proxy_rendered(false)
 		horde_pool.update_far_proxies({})
 		return
-	for k in _lod_far_proxies:
-		(_lod_far_proxies[k] as Array).clear()
+	var rank_changed := false
 	if do_rank:
 		_lod_ranked_cache.clear()
 		_lod_non_near.clear()
@@ -2116,6 +2121,8 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 				else:
 					next_tier = EnemyBase.LodTier.MID
 					mid_used += 1
+			if next_tier != prev:
+				rank_changed = true
 			eb.set_lod_tier(next_tier)
 			eb.set_lod_horde_context(rank_now, horde_on)
 			_lod_ranked_cache.append(eb)
@@ -2133,36 +2140,38 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 					_lod_mid_list.append(eb)
 					(_lod_mid_buckets[slot % 16] as Array).append(eb)
 				else:
+					eb.clear_lod_separation()
 					(_lod_far_buckets[slot % 30] as Array).append(eb)
-	var sync_proxies := not horde_lod_enabled or enemies.size() <= HORDE_NEAR_CAP or (not do_rank and (tick + 7) % 48 == 0) or count_changed
-	var iter_list: Array[EnemyBase] = _lod_non_near if sync_proxies else _lod_mid_list
-	for eb_var in iter_list:
+	var sync_proxies: bool = not horde_lod_enabled or enemies.size() <= HORDE_NEAR_CAP or (tick + 7) % 48 == 0 or count_changed or rank_changed
+	for eb_var in _lod_mid_list:
 		if not is_instance_valid(eb_var):
 			continue
 		var eb := eb_var as EnemyBase
-		if eb.is_dead():
+		if eb.is_dead() or eb.lod_tier != EnemyBase.LodTier.MID:
 			continue
-		if eb.lod_tier == EnemyBase.LodTier.MID:
-			var sep_mod := 4 if enemies.size() > 60 else 2
-			if (int(tick / 24) + eb.lod_slot_id()) % sep_mod == 0:
-				eb.set_lod_separation(spatial_hash.separation_for(eb.global_position, 2.0, 0.4, eb))
-			var want_proxy := not (eb.is_shadow_caster_kind() or eb.is_telegraphing() or eb.flash_amount() > 0.0)
-			if want_proxy != eb.is_proxy_rendered():
-				eb.set_proxy_rendered(want_proxy)
-				sync_proxies = true
-			if sync_proxies and eb.is_proxy_rendered():
-				var arr: Array = _lod_far_proxies.get(eb.kind, [])
-				if arr.is_empty():
-					_lod_far_proxies[eb.kind] = arr
-				arr.append(eb.far_proxy_transform())
-		elif eb.lod_tier == EnemyBase.LodTier.FAR:
-			eb.clear_lod_separation()
-			if sync_proxies and eb.is_proxy_rendered():
-				var arr: Array = _lod_far_proxies.get(eb.kind, [])
-				if arr.is_empty():
-					_lod_far_proxies[eb.kind] = arr
-				arr.append(eb.far_proxy_transform())
+		var sep_mod := 4 if enemies.size() > 60 else 2
+		if (int(tick / 24) + eb.lod_slot_id()) % sep_mod == 0:
+			eb.set_lod_separation(spatial_hash.separation_for(eb.global_position, 2.0, 0.4, eb))
+		var want_proxy := not (eb.is_shadow_caster_kind() or eb.is_telegraphing() or eb.flash_amount() > 0.0)
+		if want_proxy != eb.is_proxy_rendered():
+			eb.set_proxy_rendered(want_proxy)
+			sync_proxies = true
 	if sync_proxies:
+		for k in _lod_far_proxies:
+			(_lod_far_proxies[k] as Array).clear()
+		for eb_var in _lod_non_near:
+			if not is_instance_valid(eb_var):
+				continue
+			var eb := eb_var as EnemyBase
+			if eb.is_dead():
+				continue
+			if eb.lod_tier == EnemyBase.LodTier.FAR:
+				eb.clear_lod_separation()
+			if (eb.lod_tier == EnemyBase.LodTier.MID or eb.lod_tier == EnemyBase.LodTier.FAR) and eb.is_proxy_rendered():
+				var arr: Array = _lod_far_proxies.get(eb.kind, [])
+				if arr.is_empty():
+					_lod_far_proxies[eb.kind] = arr
+				arr.append(eb.far_proxy_transform())
 		horde_pool.update_far_proxies(_lod_far_proxies)
 
 

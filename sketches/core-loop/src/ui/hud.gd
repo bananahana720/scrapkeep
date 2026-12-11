@@ -444,7 +444,6 @@ var _hud_vpc: SubViewportContainer
 var _hud_vp: SubViewport
 var _hud_vp_dirty := true
 var _hud_vp_accum := 0.048
-var _hud_vp_last_phys := -1
 
 
 func _mark_hud_vp_dirty() -> void:
@@ -1811,6 +1810,9 @@ var _hud_last_playing := -1
 var _hud_last_quiet := false
 
 
+const HUD_FAST_WAIT_S := 0.028
+const HUD_MAX_WAIT_S := 0.055
+
 var _hud_last_pframe := -1
 var _hud_fast_accum := 0.0
 
@@ -1821,13 +1823,13 @@ func _process(delta: float) -> void:
 	if not _hud_setup:
 		_step_toast(delta)
 		return
+	var pf := Engine.get_physics_frames()
+	var ran_phys := pf != _hud_last_pframe
+	_hud_last_pframe = pf
 	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP
 	var playing_now: bool = game.flow != null and game.flow.in_play()
 	var step_dt := delta
 	if horde_on and playing_now and _hud_poll_tick > 0 and delta > 0.0:
-		var pf := Engine.get_physics_frames()
-		var ran_phys := pf != _hud_last_pframe
-		_hud_last_pframe = pf
 		_hud_fast_accum += delta
 		_hud_ach_accum += delta
 		_hud_lore_accum += delta
@@ -1835,7 +1837,7 @@ func _process(delta: float) -> void:
 		_hud_chain_accum += delta
 		_hud_mid_accum += delta
 		_hud_slow_accum += delta
-		if ran_phys or _hud_fast_accum < 0.028:
+		if _hud_fast_accum < HUD_MAX_WAIT_S and (ran_phys or _hud_fast_accum < HUD_FAST_WAIT_S):
 			return
 		step_dt = _hud_fast_accum
 		_hud_fast_accum = 0.0
@@ -1857,11 +1859,9 @@ func _process(delta: float) -> void:
 	if reticle != null:
 		reticle.horde_active = horde_on
 	if _hud_vp != null:
-		var pf := Engine.get_physics_frames()
-		var zero_tick_frame := pf == _hud_vp_last_phys
-		_hud_vp_last_phys = pf
+		var zero_tick_frame := not ran_phys
 		if horde_on:
-			_hud_vp_accum += delta
+			_hud_vp_accum += step_dt
 			if _hud_vp_dirty and ((_hud_vp_accum >= 0.048 and zero_tick_frame) or _hud_vp_accum >= 0.160):
 				_hud_vp_dirty = false
 				_hud_vp_accum = 0.0
@@ -1997,7 +1997,7 @@ func _process(delta: float) -> void:
 		_health.set_reading(hp_share, Palette.SAND, "", low_hp, EventKinds.color("player_hit"))
 	if run.armor_mode:
 		_armor_peak = maxf(_armor_peak, run.mass)
-		_armor_flash = maxf(0.0, _armor_flash - delta)
+		_armor_flash = maxf(0.0, _armor_flash - step_dt)
 		var armor_share := clampf(run.mass / _armor_peak, 0.0, 1.0)
 		var armor_flash_on := _armor_flash > 0.0
 		if absf(armor_share - _hud_last_armor_share) > 0.0005 or armor_flash_on != _hud_last_armor_flash:

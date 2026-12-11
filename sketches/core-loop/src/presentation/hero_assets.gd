@@ -595,6 +595,8 @@ var _tuck_tick := 0
 var _anim_accum := 0.016
 var _anim_stagger_dt := 0.0
 var _anim_stagger_due := false
+var _anim_stagger_wait := 0.0
+var _anim_aux_accum := 0.0
 var _hero_last_pframe := -1
 
 
@@ -627,6 +629,9 @@ func _process(delta: float) -> void:
 			_anim_accum = 0.0
 	else:
 		_anim_accum = 0.016
+		_anim_stagger_due = false
+		_anim_stagger_wait = 0.0
+		_anim_aux_accum = 0.0
 	var run_steer := run_anim
 	var run_steps := run_anim
 	var step_dt := anim_dt
@@ -635,14 +640,24 @@ func _process(delta: float) -> void:
 			run_steps = false
 			_anim_stagger_dt = anim_dt
 			_anim_stagger_due = true
-		elif _anim_stagger_due and not ran_phys:
-			run_steps = true
-			step_dt = _anim_stagger_dt
-			_anim_stagger_due = false
+			_anim_stagger_wait = 0.0
+		elif _anim_stagger_due:
+			_anim_stagger_wait += delta
+			if not ran_phys or _anim_stagger_wait >= 0.048:
+				run_steps = true
+				step_dt = _anim_stagger_dt
+				_anim_stagger_due = false
+				_anim_stagger_wait = 0.0
+			else:
+				run_steps = false
 		else:
 			run_steps = false
-	var run_aux := run_anim if not horde_on else (not ran_phys and (_tuck_tick & 15) == 1 and not run_anim and not run_steps)
-	if horde_on and not ran_phys:
+	if horde_on:
+		_anim_aux_accum += delta
+	var run_aux := run_anim if not horde_on else (((not ran_phys and (_tuck_tick & 15) == 1) or _anim_aux_accum >= 0.160) and not run_anim and not run_steps)
+	if run_aux:
+		_anim_aux_accum = 0.0
+	if horde_on and (not ran_phys or run_steer or run_steps or run_aux):
 		_tuck_tick += 1
 	if not run_steer and not run_steps and not run_aux:
 		return

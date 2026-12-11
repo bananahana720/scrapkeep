@@ -898,6 +898,8 @@ var _au_last_pframe := 0
 var _au_poll_pframe := 0
 var _au_did_poll := false
 var _au_horde_accum := 0.0
+var _au_poll_accum := 0.0
+var _au_consec_phys := 0
 var _au_last_paused := false
 
 
@@ -916,22 +918,33 @@ func _process(delta: float) -> void:
 	var pframe_poll := Engine.get_physics_frames()
 	var ran_phys_poll := pframe_poll != _au_poll_pframe
 	_au_poll_pframe = pframe_poll
+	if ran_phys_poll:
+		_au_consec_phys += 1
+	else:
+		_au_consec_phys = 0
+	var step_dt := delta
 	if _horde_on_cached and not _launch_armed and _cannon_queue.is_empty() and _ace_ahead.is_empty() and (ace == null or not ace.active()):
 		_au_horde_accum += delta
-		var buf_ok := _music_pb == null or (_ring_capacity - _music_pb.get_frames_available()) >= 768
-		if ran_phys_poll or (_au_horde_accum < 0.014 and _notes.is_empty() and buf_ok):
+		var buffered_poll := _ring_capacity - _music_pb.get_frames_available() if _music_pb != null else _ring_capacity
+		var buf_ok := _music_pb == null or buffered_poll >= 768
+		var buf_crit := _music_pb != null and buffered_poll < 256
+		var must_run := buf_crit or (not _notes.is_empty()) or _au_horde_accum >= 0.045
+		if not must_run and (ran_phys_poll or (_au_horde_accum < 0.014 and buf_ok)):
 			return
+		step_dt = _au_horde_accum
 		_au_horde_accum = 0.0
 	else:
 		_au_horde_accum = 0.0
-	var allow_poll := not _horde_on_cached or not ran_phys_poll
+	_au_poll_accum += step_dt
+	var allow_poll := not _horde_on_cached or not ran_phys_poll or _au_poll_accum >= 0.045
 	var mid_poll := allow_poll and (_poll_step % (8 if _horde_on_cached else 4)) == 0
 	var slow_poll := allow_poll and (_poll_step % (24 if _horde_on_cached else 8)) == 0
 	_au_did_poll = mid_poll or slow_poll
 	if allow_poll:
 		_poll_step += 1
-	_ear_accum += delta
-	_mix_accum += delta / maxf(Engine.time_scale, 0.05)
+		_au_poll_accum = 0.0
+	_ear_accum += step_dt
+	_mix_accum += step_dt / maxf(Engine.time_scale, 0.05)
 	var tree := get_tree() if is_inside_tree() else null
 	var paused := tree != null and tree.paused
 	if tree != null and (ctx == null or ctx.flow == null or not ctx.flow.in_play() or paused):
@@ -1040,9 +1053,10 @@ func _pump(virtual_frames := -1) -> void:
 	var pframe := Engine.get_physics_frames()
 	var ran_physics := pframe != _au_last_pframe
 	_au_last_pframe = pframe
-	var defer_horde_audio := not ace_live and not _launch_armed and _horde_on_cached and ((ran_physics and buffered >= 256) or (_au_did_poll and buffered >= 768) or buffered >= 1408)
+	var single_phys_offload := ran_physics and _au_consec_phys < 4
+	var defer_horde_audio := not ace_live and not _launch_armed and _horde_on_cached and ((single_phys_offload and buffered >= 256) or (_au_did_poll and buffered >= 768) or buffered >= 1408)
 	var want_frames := frames if ace_live else maxi(0, target - buffered)
-	var horde_cap := (128 if ran_physics else 384)
+	var horde_cap := 128 if single_phys_offload else (512 if _au_consec_phys >= 4 and buffered < 768 else 384)
 	var max_chunk := (1024 if buffered < 1536 else 512) if ace_live else (horde_cap if _horde_on_cached else (256 if buffered >= 1024 else 384))
 	var wanted := mini(mini(frames, want_frames), max_chunk)
 	frames = _park_render_limit(wanted)

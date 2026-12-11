@@ -1281,7 +1281,7 @@ func _process(delta: float) -> void:
 		var ran_phys := pf != _pb_proc_pframe
 		_pb_proc_pframe = pf
 		_pb_vis_accum += delta
-		if not ran_phys and _pb_vis_accum >= 0.016:
+		if (not ran_phys and _pb_vis_accum >= 0.016) or _pb_vis_accum >= 0.048:
 			_pb_vis_accum = 0.0
 			_update_augment_visuals(shown.origin)
 			_update_aim_cones(shown.origin)
