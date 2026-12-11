@@ -893,7 +893,10 @@ func _step_frozen_targets(delta: float) -> void:
 	for id in _frozen_targets:
 		var entry: Dictionary = _frozen_targets[id]
 		entry["left"] = float(entry["left"]) - delta
-		if float(entry["left"]) <= 0.0 or not is_instance_valid(entry.get("node")):
+		var target = entry.get("node")
+		if is_instance_valid(target) and entry.was_physics and target.has_method("advance_frozen_mount"):
+			target.advance_frozen_mount(delta)
+		if float(entry["left"]) <= 0.0 or not is_instance_valid(target):
 			done.append(id)
 	for id in done:
 		var entry: Dictionary = _frozen_targets[id]

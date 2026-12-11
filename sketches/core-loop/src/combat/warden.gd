@@ -132,6 +132,7 @@ var _guard_paid_scatters := 0
 var _slag_burn := 0.0
 var _lens_clock := 0.0
 var _mount_clock := 0.0
+var _frozen_mount_tick := -1
 var _flaring := -1
 var _shrug_left := -1.0
 var _flare_picked := false
@@ -346,7 +347,8 @@ func _physics_process(delta: float) -> void:
 	if not _in_play() or target == null:
 		return
 	_since_pulse += delta
-	_step_mounting(delta)
+	if _frozen_mount_tick != Engine.get_physics_frames():
+		_step_mounting(delta)
 	_hook("step", [self, delta])
 	var inside := _flat_to_ball().length() <= reach
 	_step_posture(delta)
@@ -732,6 +734,13 @@ func _nearest_hardpoint(offset: Vector3) -> int:
 
 
 var _mount_home := Vector3.INF
+
+
+# A released hoist keeps falling while the hull is frozen on the stagger frame.
+func advance_frozen_mount(delta: float) -> void:
+	if is_hitstop_frozen() and _in_play() and staggered():
+		_frozen_mount_tick = Engine.get_physics_frames()
+		_step_mounting(delta)
 
 
 func _step_mounting(delta: float) -> void:
