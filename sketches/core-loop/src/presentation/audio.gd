@@ -924,7 +924,6 @@ func _process(delta: float) -> void:
 		_tend_mix(_mix_accum)
 		_mix_accum = 0.0
 		_tend_room()
-		_tend_hum()
 	_flush_flow()
 	if mid_poll:
 		_tend_kill_streak()
@@ -932,6 +931,8 @@ func _process(delta: float) -> void:
 		_warm_grid_key()
 	if not _notes.is_empty():
 		_play_due_notes()
+	if hum_on or _line_was in HUM_STATES:
+		_tend_hum()
 	if mid_poll:
 		_tend_tally()
 		_tend_cadence()
