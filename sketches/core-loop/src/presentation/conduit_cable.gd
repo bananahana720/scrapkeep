@@ -179,13 +179,20 @@ var _cable_accum := 0.0
 
 
 func _process(_delta: float) -> void:
-	_cable_accum += _delta
-	if _cable_accum < 0.10:
-		return
-	_cable_accum = 0.0
 	_hold_still(UiTokens.reduced_motion)
-	if not _cables.is_empty():
-		refresh()
+	if _cables.is_empty():
+		_cable_accum = 0.0
+		return
+	var tree := get_tree() if is_inside_tree() else null
+	var horde_on := tree != null and tree.root != null and bool(tree.root.get_meta("horde_active", false))
+	if horde_on and _delta > 0.0:
+		_cable_accum += _delta
+		if _cable_accum < 0.10:
+			return
+		_cable_accum = 0.0
+	else:
+		_cable_accum = 0.0
+	refresh()
 
 
 static func cable_mesh(line: PackedVector2Array, ground: Callable, break_at := -1.0) -> ArrayMesh:

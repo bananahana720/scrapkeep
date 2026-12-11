@@ -183,7 +183,10 @@ var _dial_poll_accum := 0.0
 
 
 func _process(delta: float) -> void:
-	if not visible and delta > 0.0:
+	var tree := get_tree() if is_inside_tree() else null
+	var root := tree.root if tree != null else null
+	var horde_on := root != null and bool(root.get_meta("horde_active", false))
+	if horde_on and not visible and delta > 0.0:
 		_dial_poll_accum += delta
 		if _dial_poll_accum < 0.064:
 			return

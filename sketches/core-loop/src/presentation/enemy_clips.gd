@@ -522,7 +522,8 @@ func _physics_process(delta: float) -> void:
 	var horde_on := enemy.has_method("is_horde_throttled_clip") and bool(enemy.is_horde_throttled_clip())
 	if not AppShell.headless() and not headless and horde_on and clip != "windup" and clip != "attack":
 		_horde_clip_accum += delta
-		if ((Engine.get_physics_frames() + (get_instance_id() & 1)) & 1) != 0:
+		var slot_id := int(enemy.lod_slot_id()) if enemy.has_method("lod_slot_id") else 0
+		if ((Engine.get_physics_frames() + slot_id) & 1) != 0:
 			return
 		delta = _horde_clip_accum
 		_horde_clip_accum = 0.0

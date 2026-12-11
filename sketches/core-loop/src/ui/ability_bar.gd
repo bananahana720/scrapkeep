@@ -212,9 +212,18 @@ func update_slots(list: Array, class_tint: Color, class_shape := "ring") -> void
 		queue_redraw()
 
 
+func _hud_game():
+	var node := get_parent()
+	while node != null:
+		var g = node.get("game")
+		if g != null:
+			return g
+		node = node.get_parent()
+	return null
+
+
 func _ring_ready() -> void:
-	var hud := get_parent()
-	var game = hud.get("game") if hud != null else null
+	var game = _hud_game()
 	var presentation = game.get("presentation") if game != null else null
 	var audio = presentation.get("audio") if presentation != null else null
 	if audio != null and audio.has_method("play"):
@@ -260,8 +269,7 @@ func refund_flash_left(slot: String) -> float:
 
 func _step_refunds(delta: float) -> void:
 	var was_flashing := not _refund_flashes.is_empty()
-	var hud := get_parent()
-	var game = hud.get("game") if hud != null else null
+	var game = _hud_game()
 	var player = game.get("player") if game != null else null
 	var abilities = player.get("abilities") if player != null else null
 	if abilities != null:
