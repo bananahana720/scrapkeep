@@ -1172,7 +1172,7 @@ func held_glyph() -> String:
 
 
 func _register_actions() -> void:
-	Bindings.register_actions()
+	Bindings.register_actions(SittingNotes.wanted())
 
 
 func apply_saved_bindings() -> void:
@@ -1187,7 +1187,7 @@ func reset_bindings() -> void:
 	var store = settings_store()
 	for action in store.bindings.keys():
 		store.clear_binding(action)
-	Bindings.register_actions()
+	_register_actions()
 	camera.apply_look_settings(store)
 
 

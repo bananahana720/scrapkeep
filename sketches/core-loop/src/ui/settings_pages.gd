@@ -17,7 +17,7 @@ const PageShell := preload("res://src/ui/page_shell.gd")
 
 signal back_requested
 
-const VERBS := ["jump", "fire", "harpoon", "haul", "boost", "select_1", "select_2", "select_3", "ultimate", "active", "interact"]
+const VERBS := ["jump", "fire", "harpoon", "winch", "haul", "boost", "select_1", "select_2", "select_3", "ultimate", "active", "interact"]
 const SELECT_ROW := "select_"
 const FIXED := ["roll", "look"]
 const EXTRA_WORDS := {"cl_retry": "New run", "cl_pause": "Pause", "cl_consumable": "Cartridge",
@@ -448,6 +448,9 @@ func pad_glyph_of(verb: String) -> String:
 		if last is InputEventJoypadButton:
 			return pad_cap(last.button_index) if pad_cap(last.button_index) != "" else "pad_a"
 		return String(Glyphs.PAD_TRIGGERS.get(last.axis, "pad_rt"))
+	for event in InputMap.action_get_events(action_of(verb)):
+		if event is InputEventJoypadButton:
+			return pad_cap(event.button_index)
 	var record: Dictionary = Bindings.VERBS[verb_of(verb)]["actions"][action_of(verb)]
 	if record.has("pad"):
 		return String(Glyphs.PAD_BUTTONS.get(record["pad"], "pad_a"))

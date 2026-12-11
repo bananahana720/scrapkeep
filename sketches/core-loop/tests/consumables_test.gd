@@ -89,7 +89,9 @@ func _check_table_assets_and_b6() -> void:
 	_t.check("vertex_color_use_as_albedo patched on cartridge GLB surfaces", vcol_ok)
 	_t.check("zero HAZARD color on consumables", no_hazard)
 	_t.check("B6: Foreman's Memo flat KINDNESS cartridge only, non-emissive, zero floor glow", memo_b6_ok)
-	_t.check("bindings: cl_consumable bound to KEY_C without widening VERBS", Bindings.VERBS.size() == 12 and KEY_C in Bindings.actions().get("cl_consumable", {}).get("keys", []))
+	_t.eq("The winch has its own row among thirteen verbs", [Bindings.VERBS.size(), Bindings.verb_of_action("cl_winch")], [13, "winch"])
+	_t.eq("Cartridges stay outside the verb table", Bindings.verb_of_action("cl_consumable"), "")
+	_t.eq("Only C fires the cartridge from the keyboard", Bindings.actions().get("cl_consumable", {}).get("keys", []), [KEY_C])
 
 
 func _run() -> void:

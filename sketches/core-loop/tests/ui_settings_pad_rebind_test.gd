@@ -93,6 +93,21 @@ func _run() -> void:
 	_t.eq("start: the fire pad row shows RT", _page.row("pad_fire").key, "pad_rt")
 	_t.eq("start: the harpoon pad row shows LT", _page.row("pad_harpoon").key, "pad_lt")
 
+	_t.eq("The standard pad and rear paddle can both pull a line", _pads("cl_winch"), [JOY_BUTTON_RIGHT_STICK, JOY_BUTTON_PADDLE1])
+	var exposed: bool = _page.rows.has("winch") and _page.rows.has("pad_winch")
+	_t.check("Winch is adjustable on both devices", exposed)
+	if exposed:
+		_t.eq("The standard controller prompt describes an available button", _page.row("pad_winch").key, "key_r3")
+		_t.eq("Winch keeps its own key", _page.row("winch").key, "key_z")
+		_page.press("pad_fire")
+		_button(JOY_BUTTON_RIGHT_STICK)
+		_t.check("Moving the stick click first requires freeing it", _page.row("pad_fire").text.contains("Taken") and _page.notice_text().begins_with("Winch uses"))
+		_page.press("pad_winch")
+		_button(JOY_BUTTON_PADDLE1)
+		_t.eq("Committing the paddle-only option frees the stick", _pads("cl_winch"), [JOY_BUTTON_PADDLE1])
+		_t.eq("The saved paddle replaces its standard prompt", _page.row("pad_winch").key, "pad_p1")
+		_t.check("Pad reassignment preserves the keyboard split", _has_key("cl_haul", KEY_CTRL) and _has_key("cl_winch", KEY_Z))
+
 	# A free button commits as pad:<n>.
 	_page.press("pad_jump")
 	_t.check("a pad row waits for a button", _page.capturing(), "capturing")
@@ -175,6 +190,19 @@ func _run() -> void:
 	_t.check("Reset keys restores the pad defaults", _pads("cl_jump") == [JOY_BUTTON_A] and _pads("cl_boost") == [JOY_BUTTON_B] and _triggers("cl_fire") == [JOY_AXIS_TRIGGER_RIGHT] and _triggers("cl_harpoon") == [JOY_AXIS_TRIGGER_LEFT] and _saved().bindings.is_empty(), "bindings %s" % [_saved().bindings])
 	_t.check("the rows show the defaults again", _page.row("pad_jump").key == "pad_a" and _page.row("pad_fire").key == "pad_rt", "%s" % _page.row("pad_jump").key)
 
+	_t.eq("Reset restores the standard winch too", _pads("cl_winch"), [JOY_BUTTON_RIGHT_STICK, JOY_BUTTON_PADDLE1])
+	var legacy = _saved()
+	legacy.merge_binding("cl_fire", [_pad(JOY_BUTTON_RIGHT_STICK)])
+	Bindings.register_actions()
+	Bindings.apply_saved_bindings(legacy)
+	_t.eq("A returning pilot keeps their stick assignment", _pads("cl_fire"), [JOY_BUTTON_RIGHT_STICK])
+	_t.eq("No dual input for an old binding", _pads("cl_winch"), [JOY_BUTTON_PADDLE1])
+	_t.eq("A previous assignment also updates the Controls hint", _page.pad_glyph_of("winch"), "pad_p1")
+	legacy.clear_binding("cl_fire")
+	Bindings.register_actions(true)
+	_t.eq("Recording a playtest keeps both stick clicks free for a marker", _pads("cl_winch"), [JOY_BUTTON_PADDLE1])
+	_t.eq("The marker layout still shows a usable paddle", _page.pad_glyph_of("winch"), "pad_p1")
+	_game.reset_bindings()
 	_game.queue_free()
 	await process_frame
 	quit(_t.verdict())

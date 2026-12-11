@@ -116,7 +116,7 @@ func _run() -> void:
 	# (select_1 to select_3) and the ultimate each have a key row and a pad row.
 	var want := {
 		"display": ["fullscreen", "quality", "reduced_motion", "reduce_flashes", "frame_smoothing", "wide_picture", "back"],
-		"controls": ["jump", "pad_jump", "fire", "pad_fire", "harpoon", "pad_harpoon", "haul", "pad_haul", "boost", "pad_boost",
+		"controls": ["jump", "pad_jump", "fire", "pad_fire", "harpoon", "pad_harpoon", "winch", "pad_winch", "haul", "pad_haul", "boost", "pad_boost",
 			"select_1", "pad_select_1", "select_2", "pad_select_2", "select_3", "pad_select_3", "ultimate", "pad_ultimate",
 			"active", "pad_active", "interact", "pad_interact", "reset", "back"],
 		"look": ["stick_sensitivity", "invert_y", "stick_deadzone", "mouse_sensitivity", "aim_assist", "back"],
