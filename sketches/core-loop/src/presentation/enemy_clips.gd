@@ -501,6 +501,9 @@ func _detach_away_tools() -> void:
 				(child as Node3D).visible = false
 
 
+var _horde_clip_accum := 0.0
+
+
 func _physics_process(delta: float) -> void:
 	if _dying:
 		var death_len := PROCEDURAL_DEATH_LENGTH if _procedural else float(lib.anims.death.length)
@@ -516,6 +519,15 @@ func _physics_process(delta: float) -> void:
 		return
 	if not is_instance_valid(enemy):
 		return
+	var horde_on := enemy.has_method("is_horde_throttled_clip") and bool(enemy.is_horde_throttled_clip())
+	if not AppShell.headless() and not headless and horde_on and clip != "windup" and clip != "attack":
+		_horde_clip_accum += delta
+		if ((Engine.get_physics_frames() + (get_instance_id() & 1)) & 1) != 0:
+			return
+		delta = _horde_clip_accum
+		_horde_clip_accum = 0.0
+	else:
+		_horde_clip_accum = 0.0
 	var at := enemy.global_position
 	if _last_at != Vector3.INF:
 		_rolled += Vector2(at.x - _last_at.x, at.z - _last_at.z).length()

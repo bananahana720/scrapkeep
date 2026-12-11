@@ -405,6 +405,8 @@ class FairleadSpool extends MeshInstance3D:
 static func make_head() -> HarpoonHead:
 	var head := HarpoonHead.new()
 	head.build(body_mesh(), core_mesh(), jaw_mesh(), metal_material())
+	for sub in head.find_children("*", "GeometryInstance3D", true, false):
+		(sub as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	InkOutline.apply(head, "pilot")
 	return head
 
@@ -412,6 +414,8 @@ static func make_head() -> HarpoonHead:
 static func make_spool() -> FairleadSpool:
 	var spool := FairleadSpool.new()
 	spool.build(spool_mesh(), spool_material())
+	for sub in spool.find_children("*", "GeometryInstance3D", true, false):
+		(sub as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	InkOutline.apply(spool, "pilot")
 	return spool
 

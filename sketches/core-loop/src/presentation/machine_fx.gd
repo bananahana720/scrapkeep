@@ -213,13 +213,22 @@ func clear() -> void:
 		_cable_mesh.clear_surfaces()
 
 
+var _horde_fire_frame := -1
+var _horde_fire_count := 0
+
+
 func fire(effects: Dictionary, at: Vector3, tint := Color.TRANSPARENT, cls := "P5") -> int:
 	if root == null or not root.is_inside_tree():
 		return 0
 	var fired := 0
 	var horde_on: bool = root != null and is_instance_valid(root) and bool(root.get_meta("horde_active", false))
 	var phys_frame := Engine.get_physics_frames()
+	if horde_on and phys_frame != _horde_fire_frame:
+		_horde_fire_frame = phys_frame
+		_horde_fire_count = 0
 	for id in effects:
+		if horde_on and _horde_fire_count >= 2:
+			break
 		var count := _thin(int(effects[id]), _class_of(id, cls))
 		if count <= 0 or not _fx.has(id) or FxLibrary.SPECS[id]["attach"] != "world":
 			continue
@@ -232,6 +241,7 @@ func fire(effects: Dictionary, at: Vector3, tint := Color.TRANSPARENT, cls := "P
 			continue
 		if horde_on:
 			p.set_meta("_last_fire_frame", phys_frame)
+			_horde_fire_count += 1
 		var fx_style := 2.0 if id == "phase_ring" and tint == Palette.ANCIENT else -1.0
 		FxLibrary.fire(p, id, "enemy_struck", count, at, tint if FxLibrary.SPECS[id]["colour"] == "row" else Color.TRANSPARENT, Vector3.ZERO, fx_style)
 		spawned[id] = spawned.get(id, 0) + 1
@@ -282,7 +292,11 @@ func stop_follow(p: GPUParticles3D) -> void:
 	p.emitting = false
 	p.visible = false
 	_busy.erase(p)
-	_follows = _follows.filter(func(f: Dictionary): return f["emitter"] != p)
+	var fi := _follows.size() - 1
+	while fi >= 0:
+		if _follows[fi]["emitter"] == p:
+			_follows.remove_at(fi)
+		fi -= 1
 
 
 func _note(moment: String, who: String, at: Vector3) -> void:
@@ -989,7 +1003,7 @@ func _process(delta: float) -> void:
 		var pframe := Engine.get_physics_frames()
 		var ran_phys := pframe != _mfx_last_pframe
 		_mfx_last_pframe = pframe
-		if ran_phys and _mfx_horde_accum < 0.014:
+		if _mfx_horde_accum < (0.048 if ran_phys else 0.032):
 			return
 		step_delta = _mfx_horde_accum
 		_mfx_horde_accum = 0.0
@@ -1014,12 +1028,18 @@ func _process(delta: float) -> void:
 			continue
 		if not is_instance_valid(node) or not node.is_inside_tree() or _clock >= float(f["until"]):
 			p.emitting = false
+			p.visible = false
 			_busy.erase(p)
 			continue
 		var spin := 0.0 if reduced_motion else float(f["spin"]) * _clock
 		p.global_transform = Transform3D(Basis(Vector3.UP, spin), node.global_position + Vector3.UP * float(f["lift"]))
 		kept.append(f)
 	_follows = kept
+	if Engine.get_process_frames() % 12 == 0:
+		for id in _fx:
+			for p: GPUParticles3D in _fx[id]:
+				if p.visible and not p.emitting and not _busy.has(p):
+					p.visible = false
 	for id in _windups.keys():
 		var w: Dictionary = _windups[id]
 		if not is_instance_valid(w["enemy"]) or not is_instance_valid(w["emitter"]):

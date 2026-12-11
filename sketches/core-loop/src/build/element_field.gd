@@ -670,7 +670,8 @@ func _create_surface(surface: Dictionary, result: Dictionary) -> void:
 		var rr := radius + Tuning.RADIUS
 		if dx * dx + dz * dz < rr * rr and bottom < top + BALL_CLEARANCE and bottom > top - thickness - 2.0 * Tuning.RADIUS:
 			top = bottom - BALL_CLEARANCE
-	while _slabs.size() >= MAX_SLABS:
+	var slab_cap := 12 if _horde_active() else MAX_SLABS
+	while _slabs.size() >= slab_cap:
 		_remove_slab(0, false)
 	if _rime_base_mat == null:
 		_rime_base_mat = Palette.solid(ICE, 0.6)
@@ -741,7 +742,8 @@ func _electrify(row: Dictionary, result: Dictionary) -> void:
 			zone["left"] = row["seconds"]
 			result["zone"] = zone
 			return
-	while _zones.size() >= MAX_ZONES:
+	var zone_cap := 3 if _horde_active() else MAX_ZONES
+	while _zones.size() >= zone_cap:
 		var old: Dictionary = _zones.pop_front()
 		if is_instance_valid(old["node"]):
 			old["node"].queue_free()
@@ -1208,7 +1210,8 @@ func _flash_ring_mesh() -> TorusMesh:
 
 
 func _evict_puffs() -> void:
-	while _puffs.size() >= MAX_PUFFS:
+	var cap := 8 if _horde_active() else MAX_PUFFS
+	while _puffs.size() >= cap:
 		var old: Dictionary = _puffs.pop_front()
 		var old_node = old.get("node")
 		if is_instance_valid(old_node):
@@ -1242,16 +1245,14 @@ func _cone_shards(cone: Dictionary) -> void:
 	var apex: Vector3 = cone["at"]
 	var dir: Vector3 = cone["dir"]
 	var half: float = cone["half_angle"]
-	var n_shards := 4 if _horde_active() else SHARDS_PER_SLAB
+	var horde_on := _horde_active()
+	var shard_cap := 12 if horde_on else MAX_SHARDS
+	var n_shards := 4 if horde_on else SHARDS_PER_SLAB
 	for n in n_shards:
-		if _shards.size() >= MAX_SHARDS:
+		if _shards.size() >= shard_cap:
 			break
 		var heading := dir.rotated(Vector3.UP, lerpf(-half, half, float(n) / float(maxi(n_shards - 1, 1))))
-		var shard := MeshInstance3D.new()
-		shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		shard.mesh = _shard_mesh
-		shard.material_override = _shard_material
-		add_child(shard)
+		var shard := _acquire_shard()
 		shard.global_position = apex + Vector3.UP * 0.5
 		shard.look_at(apex + heading * 4.0 + Vector3.UP * 0.5, Vector3.UP)
 		_shards.append({"node": shard, "velocity": (heading + Vector3.UP * 0.2).normalized() * 22.0, "left": SHARD_SECONDS})
@@ -1318,9 +1319,11 @@ func _acquire_zap() -> MeshInstance3D:
 
 
 func _burst(at: Vector3) -> void:
-	var n_shards := 4 if _horde_active() else SHARDS_PER_SLAB
+	var horde_on := _horde_active()
+	var shard_cap := 12 if horde_on else MAX_SHARDS
+	var n_shards := 4 if horde_on else SHARDS_PER_SLAB
 	for n in n_shards:
-		if _shards.size() >= MAX_SHARDS:
+		if _shards.size() >= shard_cap:
 			break
 		var angle := TAU * float(n) / n_shards
 		var dir := Vector3(cos(angle), 0.55, sin(angle)).normalized()
@@ -1331,7 +1334,8 @@ func _burst(at: Vector3) -> void:
 
 
 func puff(at: Vector3) -> void:
-	if _puffs.size() >= MAX_PUFFS:
+	var puff_cap := 8 if _horde_active() else MAX_PUFFS
+	if _puffs.size() >= puff_cap:
 		return
 	var node := _acquire_puff()
 	node.mesh = _puff_mesh
@@ -1344,7 +1348,8 @@ func puff(at: Vector3) -> void:
 
 
 func zap_line(from: Vector3, to: Vector3) -> void:
-	if _zaps.size() >= MAX_ZAPS:
+	var zap_cap := 4 if _horde_active() else MAX_ZAPS
+	if _zaps.size() >= zap_cap:
 		return
 	var node := _acquire_zap()
 	var line := node.mesh as ImmediateMesh
@@ -1678,21 +1683,30 @@ func _preview_ring() -> ArrayMesh:
 
 func step(delta: float) -> void:
 	_clock += delta
-	_step_fusions(delta)
+	var horde_on := _horde_active()
+	if horde_on and Engine.get_physics_frames() % 3 != 1:
+		return
+	var env_dt := delta * 3.0 if horde_on else delta
+	_step_fusions(env_dt)
 	var i := _slabs.size() - 1
 	while i >= 0:
-		_slabs[i]["left"] -= delta
+		_slabs[i]["left"] -= env_dt
 		if _slabs[i]["left"] <= 0.0:
 			_remove_slab(i, false)
 		i -= 1
+	var zaps_done := 0
 	i = _zones.size() - 1
 	while i >= 0:
 		var zone: Dictionary = _zones[i]
-		zone["left"] -= delta
-		zone["clock"] -= delta
+		zone["left"] -= env_dt
+		zone["clock"] -= env_dt
 		if zone["clock"] <= 0.0:
-			zone["clock"] += zone["interval"]
-			_zap_zone(zone)
+			if not horde_on or zaps_done < 1:
+				zone["clock"] += zone["interval"]
+				_zap_zone(zone)
+				zaps_done += 1
+			else:
+				zone["clock"] = 0.0
 		if zone["left"] <= 0.0:
 			if is_instance_valid(zone["node"]):
 				zone["node"].queue_free()
@@ -1701,7 +1715,7 @@ func step(delta: float) -> void:
 	i = _steam_clouds.size() - 1
 	while i >= 0:
 		var cloud: Dictionary = _steam_clouds[i]
-		cloud["left"] -= delta
+		cloud["left"] -= env_dt
 		if ctx != null and ctx.player != null:
 			var ball: Vector3 = ctx.player.ball_position()
 			var at: Vector3 = cloud["at"]
@@ -1727,7 +1741,7 @@ func _zap_zone(zone: Dictionary) -> void:
 	var radius: float = float(zone["radius"])
 	var max_y := float(zone["surface_y"]) + 1.6
 	var horde_on := _horde_active()
-	var cap := 3 if horde_on else 9999
+	var cap := 2 if horde_on else 9999
 	var struck := 0
 	for enemy in _candidates_near(at, radius, 0.0):
 		if struck >= cap:
@@ -1749,13 +1763,23 @@ func _zap_zone(zone: Dictionary) -> void:
 		struck += 1
 
 
+var _ef_last_pframe := -1
+
+
 func _process(delta: float) -> void:
 	_flicker += delta
 	if _slabs.is_empty() and _zones.is_empty() and _shards.is_empty() and _puffs.is_empty() and _zaps.is_empty():
 		_blink_accum = 0.0
 		return
+	var horde_on := _horde_active()
+	var ran_phys := false
+	if horde_on:
+		var pf := Engine.get_physics_frames()
+		ran_phys = pf != _ef_last_pframe
+		_ef_last_pframe = pf
 	_blink_accum += delta
-	if _blink_accum >= 0.032:
+	var blink_every := 0.064 if horde_on else 0.032
+	if (not horde_on or not ran_phys) and _blink_accum >= blink_every:
 		_blink_accum = 0.0
 		for slab in _slabs:
 			if slab["left"] < slab["fade"]:

@@ -426,9 +426,19 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 
 
+var _fn_accum := 0.0
+
+
 func _process(_delta: float) -> void:
 	if game == null:
 		return
+	if not _notes.visible:
+		_fn_accum += _delta
+		if _fn_accum < 0.048:
+			return
+		_fn_accum = 0.0
+	else:
+		_fn_accum = 0.0
 	_notes.visible = game.notes_held()
 	if _notes.visible and _glyph_device != Glyphs.device:
 		_glyph_device = Glyphs.device

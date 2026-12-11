@@ -499,7 +499,19 @@ static func babble_beat(record: Dictionary) -> int:
 	return int(record.get("beat", 0)) + 1
 
 
+var _ws_accum := 0.0
+
+
 func _process(_delta: float) -> void:
+	var tree := get_tree() if is_inside_tree() else null
+	var root := tree.root if tree != null else null
+	if root != null and bool(root.get_meta("horde_active", false)) and not armed:
+		_ws_accum += _delta
+		if _ws_accum < 0.08:
+			return
+		_ws_accum = 0.0
+	else:
+		_ws_accum = 0.0
 	sync_start_card_pointer()
 	_apply_hold()
 	if _held:

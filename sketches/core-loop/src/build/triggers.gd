@@ -185,6 +185,12 @@ class Bus:
 		queue.append(c)
 		return true
 
+	func run_one(root: Commitment, resolver: Callable, rng: RandomNumberGenerator) -> void:
+		if root == null:
+			return
+		_pass(root, resolver, rng.randf())
+
+
 	func run(resolver: Callable, rng: RandomNumberGenerator, max_roots := 0, max_total_events := 0) -> void:
 		if pending.is_empty():
 			return

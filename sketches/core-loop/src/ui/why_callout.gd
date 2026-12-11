@@ -156,7 +156,21 @@ func _on_fired(id: String, target: Node3D, at: Vector3) -> void:
 	_place(piece)
 
 
+var _why_accum := 0.0
+
+
 func _process(delta: float) -> void:
+	var tree := get_tree() if is_inside_tree() else null
+	var root := tree.root if tree != null else null
+	var horde_on := root != null and bool(root.get_meta("horde_active", false))
+	if horde_on and _pieces.is_empty() and delta > 0.0:
+		_why_accum += delta
+		if _why_accum < 0.048:
+			return
+		delta = _why_accum
+		_why_accum = 0.0
+	else:
+		_why_accum = 0.0
 	step(delta)
 
 

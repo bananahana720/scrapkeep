@@ -209,6 +209,8 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 						if kit is Script and not _queue.has(kit):
 							_queue.append(kit)
 				_warm_stage_extras()
+			if not is_warmed():
+				set_process(true)
 			return
 
 
@@ -509,6 +511,8 @@ func _process(_delta: float) -> void:
 	elif not _first_queue.is_empty():
 		_shown = first_view(_first_queue.pop_front(), self)
 		_firsts_done = _first_queue.is_empty()
+	if is_warmed():
+		set_process(false)
 
 
 func _switched_off() -> bool:

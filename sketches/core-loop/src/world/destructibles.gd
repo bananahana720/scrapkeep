@@ -800,7 +800,10 @@ func _queue_visuals() -> void:
 
 
 func _process(delta: float) -> void:
-	_slice(BUILD_SLICE_USEC)
+	var tree := get_tree() if is_inside_tree() else null
+	var root := tree.root if tree != null else null
+	var horde_on := root != null and bool(root.get_meta("horde_active", false))
+	_slice(800 if horde_on else BUILD_SLICE_USEC)
 	_run_fx(delta)
 
 

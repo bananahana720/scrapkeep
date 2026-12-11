@@ -41,6 +41,7 @@ func _init() -> void:
 	var inner_w := maxf(PLATE_WIDTH, word_left() + UiDraw.width(THREAT_WORD, WORD_FONT) + WORD_PAD + PILL_PAD_X)
 	custom_minimum_size = Vector2(inner_w + PLATE_PAD_X * 2.0, PIP + ROW_GAP + 14.0 + PLATE_PAD_Y * 2.0)
 	size = custom_minimum_size
+	set_process(false)
 
 
 func set_status(stage_now: int, stage_count: int, boss_exists: bool, arena: bool, threat_tier: int) -> void:
@@ -52,6 +53,7 @@ func set_status(stage_now: int, stage_count: int, boss_exists: bool, arena: bool
 	in_arena = arena
 	if steps_lit_at(threat_tier) > steps_lit():
 		_rise_left = RISE_BLINK
+		set_process(true)
 	threat = threat_tier
 	_drawn = true
 	queue_redraw()
@@ -65,6 +67,10 @@ func _process(delta: float) -> void:
 	if _rise_left > 0.0:
 		_rise_left = maxf(0.0, _rise_left - delta)
 		queue_redraw()
+		if _rise_left <= 0.0:
+			set_process(false)
+	else:
+		set_process(false)
 
 
 func _draw() -> void:

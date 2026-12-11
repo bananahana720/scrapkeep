@@ -312,7 +312,20 @@ func _on_deflected(enemy: Node3D, _kind: String, _punch: float, _plating: float)
 		_glance_left = GLANCE_SECONDS
 
 
+var _bp_idle_accum := 0.0
+
+
 func _process(delta: float) -> void:
+	var tree := get_tree() if is_inside_tree() else null
+	var root := tree.root if tree != null else null
+	if not active() and not _was_active and root != null and bool(root.get_meta("horde_active", false)) and delta > 0.0:
+		_bp_idle_accum += delta
+		if _bp_idle_accum < 0.048:
+			return
+		delta = _bp_idle_accum
+		_bp_idle_accum = 0.0
+	else:
+		_bp_idle_accum = 0.0
 	var had_glance := _glance_left > 0.0
 	var had_turn := _turn_age >= 0.0
 	advance(delta)

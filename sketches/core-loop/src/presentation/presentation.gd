@@ -326,6 +326,18 @@ func _on_flow_changed(state: String) -> void:
 func _on_synergy(id: String, category: String, first_time: bool) -> void:
 	if not auto_banner or (not first_time and not banner.cards):
 		return
+	var root_node = ctx.get("root") if ctx != null else null
+	if Engine.is_in_physics_frame() and root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false)):
+		_show_synergy_banner.call_deferred(id, category, first_time)
+		return
+	_show_synergy_banner(id, category, first_time)
+
+
+func _show_synergy_banner(id: String, category: String, first_time: bool) -> void:
+	if not is_inside_tree() or banner == null or not is_instance_valid(banner):
+		return
+	if not auto_banner or (not first_time and not banner.cards):
+		return
 	var entry := _codex_entry(id)
 	var title: String = entry.get("name", id.capitalize())
 	banner.show_discovery(title, category, String(entry.get("text", "")), "New synergy" if first_time else "Synergy", id, "synergy_discovered")
@@ -345,8 +357,19 @@ static func part_card(part_id: String) -> Dictionary:
 
 
 func _on_set_completed(set_id: String, title: String, text: String, color: Color) -> void:
-	if auto_banner:
-		banner.show_discovery(title, "build", text, "Set complete", SET_KEY + set_id, "synergy_discovered", color, true)
+	if not auto_banner:
+		return
+	var root_node = ctx.get("root") if ctx != null else null
+	if Engine.is_in_physics_frame() and root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false)):
+		_show_set_banner.call_deferred(set_id, title, text, color)
+		return
+	_show_set_banner(set_id, title, text, color)
+
+
+func _show_set_banner(set_id: String, title: String, text: String, color: Color) -> void:
+	if not is_inside_tree() or banner == null or not is_instance_valid(banner) or not auto_banner:
+		return
+	banner.show_discovery(title, "build", text, "Set complete", SET_KEY + set_id, "synergy_discovered", color, true)
 
 
 func _on_banner_up(key: String) -> void:
@@ -359,6 +382,8 @@ func _codex_entry(id: String) -> Dictionary:
 	var codex = ctx.get("codex")
 	if codex == null:
 		return {}
+	if codex.has_method("entry_info"):
+		return codex.entry_info(id)
 	if codex.has_method("entries"):
 		for entry in codex.entries():
 			if entry.get("id", "") == id:

@@ -31,6 +31,7 @@ var t := 0.0
 var _pieces: Array = []
 var ground := Callable()
 var rest := 0.0
+var _horde_accum := 0.0
 const BOUNCE := 0.3
 const SKID := 0.55
 const SETTLE_SPEED := 0.8
@@ -80,6 +81,7 @@ class ShiftOverTag extends Node3D:
 	var landed := false
 	var _visual: MeshInstance3D
 	var _half_thick := 0.06
+	var _horde_accum := 0.0
 
 	func mount_visual(mesh_ref: ArrayMesh, mat_ref: StandardMaterial3D, initial_turn: Basis) -> void:
 		turn = initial_turn
@@ -103,6 +105,13 @@ class ShiftOverTag extends Node3D:
 		return float(ground.call(global_position.x, global_position.z)) + _half_thick
 
 	func _physics_process(delta: float) -> void:
+		var tree := get_tree()
+		if tree != null and tree.root != null and bool(tree.root.get_meta("horde_active", false)):
+			_horde_accum += delta
+			if (Engine.get_physics_frames() & 1) != 0:
+				return
+			delta = _horde_accum
+			_horde_accum = 0.0
 		t += delta
 		var total := life()
 		var size := clampf((total - t) / (TAG_LIFE * SHRINK), SPECK, 1.0)
@@ -298,7 +307,8 @@ static func pop_shift_tag(enemy: Node3D, kind: String, direction: Vector3, land 
 	if enemy == null or enemy.get_parent() == null or not _is_ordinary_kind(kind):
 		return null
 	_prune_live_tags()
-	var cap := tag_cap()
+	var horde_on := enemy.is_inside_tree() and enemy.get_tree() != null and enemy.get_tree().root != null and bool(enemy.get_tree().root.get_meta("horde_active", false))
+	var cap := mini(tag_cap(), 3) if horde_on else tag_cap()
 	while _live_tags.size() >= cap:
 		var oldest: Node = _live_tags.pop_front()
 		if is_instance_valid(oldest) and not oldest.is_queued_for_deletion():
@@ -508,6 +518,13 @@ func life() -> float:
 
 
 func _physics_process(delta: float) -> void:
+	var tree := get_tree()
+	if tree != null and tree.root != null and bool(tree.root.get_meta("horde_active", false)):
+		_horde_accum += delta
+		if (Engine.get_physics_frames() & 1) != 0:
+			return
+		delta = _horde_accum
+		_horde_accum = 0.0
 	t += delta
 	var size := clampf((1.0 - t / life()) / SHRINK, SPECK, 1.0) if rest == 0.0 \
 		else clampf((life() - t) / (seconds * SHRINK), SPECK, 1.0)

@@ -69,6 +69,13 @@ func _refresh() -> void:
 	_scale_label.text = "Kill drop rate x%s (world %d ordinary kill %.0f%%)" % [str(scale), world, chance * 100.0 * scale]
 
 
+var _drawer_accum := 0.0
+
+
 func _process(_delta: float) -> void:
+	_drawer_accum += _delta
+	if _drawer_accum < 0.08:
+		return
+	_drawer_accum = 0.0
 	if tuning_panel != null:
 		visible = tuning_panel.visible

@@ -259,7 +259,7 @@ func _process(delta: float) -> void:
 		var pframe := Engine.get_physics_frames()
 		var ran_phys := pframe != _gr_last_pframe
 		_gr_last_pframe = pframe
-		if ran_phys and _gr_horde_accum < 0.014:
+		if _gr_horde_accum < (0.022 if ran_phys else 0.015):
 			return
 		var dt := _gr_horde_accum
 		_gr_horde_accum = 0.0

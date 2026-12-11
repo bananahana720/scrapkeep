@@ -175,7 +175,14 @@ func _hold_still(still: bool) -> void:
 	_live.set_shader_parameter("speed", 0.0 if still else BEAD_SPEED)
 
 
+var _cable_accum := 0.0
+
+
 func _process(_delta: float) -> void:
+	_cable_accum += _delta
+	if _cable_accum < 0.10:
+		return
+	_cable_accum = 0.0
 	_hold_still(UiTokens.reduced_motion)
 	if not _cables.is_empty():
 		refresh()

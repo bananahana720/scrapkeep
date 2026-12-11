@@ -39,11 +39,14 @@ func setup(ctx_ref, fx_ref = null) -> void:
 		_shown = {}
 		_badged_armours = {}
 		_badge_queue.clear()
-		stamped.clear())
+		stamped.clear()
+		set_process(false))
+	set_process(false)
 
 
 func _process(_delta: float) -> void:
 	if _badge_queue.is_empty():
+		set_process(false)
 		return
 	var budget := 4
 	while budget > 0 and not _badge_queue.is_empty():
@@ -89,6 +92,7 @@ func _on_struck(enemy: Node3D, _kind: String, _force: float) -> void:
 						immediate += 1
 				elif not other.has_node("ArmourIcon"):
 					_badge_queue.append(other)
+					set_process(true)
 
 
 func _stamp(enemy: Node3D, state: String) -> bool:

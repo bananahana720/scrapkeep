@@ -281,7 +281,7 @@ func _draw() -> void:
 		var base_size := font_size(value, crit)
 		var pop := pop_scale(age, value, crit, reduced_motion)
 		var raw_size := clampi(roundi(float(base_size) * pop), 1, roundi(float(MEGA_FONT) * BIG_CRIT_POP_PEAK))
-		var draw_size := raw_size if raw_size <= base_size else ((raw_size + 1) & ~1)
+		var draw_size := raw_size if raw_size <= base_size else ((raw_size + 2) & ~3)
 		var text := str(maxi(1, roundi(value)))
 		var lift := float(draw_size - base_size) * 0.35
 		var spot: Vector2 = p + Vector2(-_text_width(number, draw_size) * 0.5, -RISE * t + lift)

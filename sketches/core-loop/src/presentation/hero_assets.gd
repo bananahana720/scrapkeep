@@ -595,6 +595,7 @@ var _tuck_tick := 0
 var _anim_accum := 0.016
 var _anim_stagger_dt := 0.0
 var _anim_stagger_due := false
+var _hero_last_pframe := -1
 
 
 var _combat_cached = null
@@ -613,10 +614,14 @@ func _process(delta: float) -> void:
 	var horde_on: bool = sh != null and sh.size() > 24
 	var run_anim := true
 	var anim_dt := delta
+	var ran_phys := false
 	if horde_on:
+		var pf := Engine.get_physics_frames()
+		ran_phys = pf != _hero_last_pframe
+		_hero_last_pframe = pf
 		_anim_accum += delta
-		var anim_interval := 0.064 if sh.size() > 48 else 0.044
-		run_anim = _anim_accum >= anim_interval
+		var anim_interval := 0.095 if sh.size() > 48 else 0.064
+		run_anim = (not ran_phys or _anim_accum >= anim_interval * 1.5) and _anim_accum >= anim_interval
 		anim_dt = _anim_accum if run_anim else 0.0
 		if run_anim:
 			_anim_accum = 0.0
@@ -630,29 +635,34 @@ func _process(delta: float) -> void:
 			run_steps = false
 			_anim_stagger_dt = anim_dt
 			_anim_stagger_due = true
-		elif _anim_stagger_due:
+		elif _anim_stagger_due and not ran_phys:
 			run_steps = true
 			step_dt = _anim_stagger_dt
 			_anim_stagger_due = false
-	var dead_players: Array = []
-	for key in _players:
-		var rec: Dictionary = _players[key]
-		var player = rec["player"]
-		if not is_instance_valid(player):
-			dead_players.append(key)
-			continue
-		if run_steer:
-			_fit(rec)
-			_steer_pod(rec, player, anim_dt)
-		if run_steps:
-			_step_mecha(rec, player, step_dt)
-			_step_weapon_rig(rec, step_dt)
-			_step_pilot_morphs(rec, step_dt)
-	for key in dead_players:
-		_players.erase(key)
-	var run_aux := run_anim if not horde_on else ((_tuck_tick & 3) == 1 and not run_anim and not run_steps)
-	if horde_on:
+		else:
+			run_steps = false
+	var run_aux := run_anim if not horde_on else (not ran_phys and (_tuck_tick & 15) == 1 and not run_anim and not run_steps)
+	if horde_on and not ran_phys:
 		_tuck_tick += 1
+	if not run_steer and not run_steps and not run_aux:
+		return
+	var dead_players: Array = []
+	if run_steer or run_steps:
+		for key in _players:
+			var rec: Dictionary = _players[key]
+			var player = rec["player"]
+			if not is_instance_valid(player):
+				dead_players.append(key)
+				continue
+			if run_steer:
+				_fit(rec)
+				_steer_pod(rec, player, anim_dt)
+			if run_steps:
+				_step_mecha(rec, player, step_dt)
+				_step_weapon_rig(rec, step_dt)
+				_step_pilot_morphs(rec, step_dt)
+		for key in dead_players:
+			_players.erase(key)
 	if run_aux:
 		if horde_on or (_tuck_tick % 2) == 0:
 			_tuck_chunks()
@@ -1345,6 +1355,17 @@ func mount_weapon(pod: Node3D, pilot: String) -> Node3D:
 		return null
 	weapon.name = WEAPON_NODE
 	weapon.transform = Transform3D.IDENTITY
+	for wsub in weapon.find_children("*", "GeometryInstance3D", true, false):
+		(wsub as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		wsub.set_meta("no_shadow", true)
+	if weapon is GeometryInstance3D:
+		(weapon as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		weapon.set_meta("no_shadow", true)
+	var wr := pod.get_node_or_null("WeaponRing")
+	if wr != null:
+		if wr is GeometryInstance3D:
+			(wr as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			wr.set_meta("no_shadow", true)
 	seat.add_child(weapon)
 	return weapon
 
@@ -1419,7 +1440,11 @@ func fit_shell_into(ball: Node3D, pilot: String, variant: String, heft_class: in
 	BallLooks.dress(ball_look(), rec)
 	if BallLooks.PLATED.has(ball_look()):
 		PilotGearKit.mount_cockpit_rig(pod, tints.get("class", Palette.ARC))
-	for sub_name in ["Gyro", "GyroInner", "Cockpit", "Fairlead"]:
+		var cockpit_rig := pod.get_node_or_null("CraftCockpitRig")
+		if cockpit_rig != null:
+			for csub in cockpit_rig.find_children("*", "MeshInstance3D", true, false):
+				csub.set_meta("no_ink", true)
+	for sub_name in ["Gyro", "GyroInner", "Cockpit", "Fairlead", "PodMount"]:
 		var sub := pod.find_child(sub_name, true, false)
 		if sub is GeometryInstance3D:
 			(sub as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -1623,7 +1648,9 @@ func sync_weapon_rig(pod: Node3D, shot_bits_mask: int, part_ids: Array) -> Node3
 				var bare_core := Node.new()
 				BallLooks.dress(ball_look(), {"core": bare_core, "pod": ring_mount})
 				bare_core.free()
-				InkOutline.apply(ring_mount, "pilot")
+				var horde_on := is_inside_tree() and get_tree() != null and get_tree().root != null and bool(get_tree().root.get_meta("horde_active", false))
+				if not horde_on:
+					InkOutline.apply(ring_mount, "pilot")
 			rig.mark_cutaway_dressed()
 	return rig
 
@@ -2673,12 +2700,29 @@ void fragment() {
 			rim.material_override = _materials["warden_cool_fill"]
 			rim.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			rim.set_meta("no_shadow", true)
+			rim.set_meta("no_ink", true)
 			view.add_child(rim)
 	for child in look_node.get_children():
 		if child.name != "Badge":
 			_hide_warden_tree(child, rec)
 	_hide_warden_tree(kit_node, rec)
 	_add_warden_strokes(base, look_node, warden, rec)
+	for w_part in ["JawL", "JawR", "Tower"]:
+		var wp := base.get_node_or_null(w_part)
+		if wp != null:
+			if wp is GeometryInstance3D:
+				(wp as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				wp.set_meta("no_shadow", true)
+			for wsub in wp.find_children("*", "GeometryInstance3D", true, false):
+				(wsub as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				wsub.set_meta("no_shadow", true)
+	for ksub in kit.find_children("*", "GeometryInstance3D", true, false):
+		(ksub as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ksub.set_meta("no_shadow", true)
+	for nsub in base.find_children("*", "MeshInstance3D", true, false):
+		var nname := String(nsub.name)
+		if nname == "JawL" or nname == "JawR" or nname.begins_with("Vent") or nname.begins_with("Inner") or nname.begins_with("ArmourSegment"):
+			nsub.set_meta("no_ink", true)
 	InkOutline.apply(base, "warden", _warden_owned(rec))
 	_wardens[warden.get_instance_id()] = rec
 	warden.fit_camera_shell()
@@ -2748,6 +2792,10 @@ func _dress_warden_body(warden) -> void:
 			_hide_warden_tree(child, rec)
 	_hide_warden_tree(kit_node, rec)
 	warden.add_child(body)
+	for bsub in body.find_children("*", "MeshInstance3D", true, false):
+		var bname := String(bsub.name)
+		if bname.begins_with("Vent") or bname.begins_with("Inner") or bname.begins_with("ArmourSegment"):
+			bsub.set_meta("no_ink", true)
 	InkOutline.apply(body, "warden", _warden_owned(rec))
 	var id: int = warden.get_instance_id()
 	for p in rec.players:
@@ -3288,11 +3336,13 @@ func _add_warden_strokes(base: Node3D, look: Node3D, cue_owner: Node3D, rec: Dic
 				seam.position *= 0.4
 				seam.position.z = 0.04
 				seam.scale *= 0.5
+				seam.set_meta("no_ink", true)
 				panel.add_child(seam)
 				_fit_warden_stroke(seam, jaw, faces)
 				rec.seams.append({"node": seam, "source": old})
 		var crack: Node3D = cue_owner.add_crack(panel, Vector3(0, 0, 0.08), 0.8)
 		for stroke in crack.get_children():
+			stroke.set_meta("no_ink", true)
 			_fit_warden_stroke(stroke, jaw, faces)
 		rec.cracks.append(crack)
 

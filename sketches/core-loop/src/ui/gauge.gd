@@ -110,7 +110,20 @@ func word_colors() -> Array[Color]:
 	return [color]
 
 
+var _gauge_accum := 0.0
+
+
 func _process(delta: float) -> void:
+	var tree := get_tree() if is_inside_tree() else null
+	var root := tree.root if tree != null else null
+	if root != null and bool(root.get_meta("horde_active", false)) and delta > 0.0:
+		_gauge_accum += delta
+		if _gauge_accum < 0.032:
+			return
+		delta = _gauge_accum
+		_gauge_accum = 0.0
+	else:
+		_gauge_accum = 0.0
 	_clock += delta
 	var draining := _lost_left > 0.0
 	_lost_left = maxf(0.0, _lost_left - delta)

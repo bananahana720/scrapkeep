@@ -28,6 +28,7 @@ func setup(ctx_ref, flourish_player) -> void:
 	name = "SpillwayStory"
 	ctx = ctx_ref
 	player = flourish_player
+	set_process(false)
 	var events = ctx.events
 	events.run_started.connect(_on_run_started)
 	events.boss_defeated.connect(_on_boss_defeated)
@@ -150,6 +151,7 @@ func _on_world_entered(world: int) -> void:
 	if world == WORLD + 1 and _brindle_beaten:
 		_brindle_beaten = false
 		_clear_due = true
+		set_process(true)
 		if ctx.get("screen_busy") != null:
 			ctx.screen_busy.request(CLEAR_KEY, true)
 		if ctx.stages.worlds().size() <= 1:
@@ -159,6 +161,8 @@ func _on_world_entered(world: int) -> void:
 func _process(_delta: float) -> void:
 	if _clear_due:
 		_ask_clear()
+	else:
+		set_process(false)
 
 
 func _ask_clear() -> void:

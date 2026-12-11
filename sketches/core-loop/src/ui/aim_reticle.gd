@@ -181,16 +181,19 @@ func reading() -> Dictionary:
 func _process(delta: float) -> void:
 	if player == null:
 		return
-	step(delta)
 	if not is_visible_in_tree():
+		step(delta)
 		return
 	if horde_active and delta > 0.0 and _has_drawn:
 		_reticle_poll_accum += delta
-		if _reticle_poll_accum < 0.036:
+		if _reticle_poll_accum < 0.032:
 			return
+		var step_dt := _reticle_poll_accum
 		_reticle_poll_accum = 0.0
+		step(step_dt)
 	else:
 		_reticle_poll_accum = 0.0
+		step(delta)
 	var aim := reading()
 	_refresh_out_of_range(aim)
 	var view := get_viewport_rect().size

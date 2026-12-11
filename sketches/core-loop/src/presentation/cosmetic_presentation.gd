@@ -67,9 +67,22 @@ func effective(pilot: String, slot: String) -> Dictionary:
 	return resolver.resolve(id, assets)
 
 
+var _cos_accum := 0.0
+
+
 func _process(delta: float) -> void:
 	if ctx == null or ctx.player == null:
 		return
+	var tree := get_tree() if is_inside_tree() else null
+	var horde_on := tree != null and tree.root != null and bool(tree.root.get_meta("horde_active", false))
+	if horde_on and delta > 0.0:
+		_cos_accum += delta
+		if _cos_accum < 0.064:
+			return
+		delta = _cos_accum
+		_cos_accum = 0.0
+	else:
+		_cos_accum = 0.0
 	var rec: Dictionary = hero.shell_of(ctx.player)
 	if rec.is_empty():
 		_clear_cards()

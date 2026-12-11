@@ -111,7 +111,17 @@ func busy() -> bool:
 	return not card.is_empty() or not ceremony.is_empty() or not flashes.is_empty()
 
 
+var _rv_accum := 0.0
+
+
 func _process(_delta: float) -> void:
+	if not visible and not busy():
+		_rv_accum += _delta
+		if _rv_accum < 0.048:
+			return
+		_rv_accum = 0.0
+	else:
+		_rv_accum = 0.0
 	visible = busy()
 	if visible:
 		queue_redraw()

@@ -590,6 +590,8 @@ func _init_arrival_gate() -> void:
 func _step_arrival(dt: float) -> void:
 	if _arrival_ready or _dead:
 		return
+	if _lod_horde_active and lod_tier != LodTier.NEAR and not is_telegraphing():
+		return
 	if kind in ["warden", "vault"] or _arrival_calm():
 		_arrival_ready = true
 		set_meta("arrival_state", "live")
@@ -688,6 +690,7 @@ func knock(direction: Vector3, force: float) -> void:
 	if push.length() > Vector3(_knock.x, 0.0, _knock.z).length():
 		_knock = Vector3(push.x, _knock.y, push.z)
 	_knock.y = maxf(_knock.y, maxf(push.y, force * 0.2 / weight))
+	_track_knocked()
 	if _lod_physics_paused and lod_tier == LodTier.NEAR and not _hitstop_frozen and not is_physics_processing():
 		_lod_physics_paused = false
 		_lod_last_step_tick = Engine.get_physics_frames()
@@ -1140,6 +1143,7 @@ func _release_status_rig_to_pool() -> void:
 func reset_for_pool() -> void:
 	_dead = true
 	_lod_shadow_state = -1
+	_status_dense = false
 	visible = false
 	set_physics_process(false)
 	set_process(false)
@@ -1183,6 +1187,7 @@ func reset_for_pool() -> void:
 				if is_instance_valid(mark):
 					mark.free()
 	_lod_last_step_tick = -1
+	set_proxy_rendered(false)
 	_lod_physics_paused = false
 	_hitstop_frozen = false
 	_hitstop_had_lod_pause = false
@@ -1345,7 +1350,7 @@ func _move(delta: float, desired: Vector3) -> void:
 		if terrain != null:
 			var dx_f := pos.x - _far_floor_x
 			var dz_f := pos.z - _far_floor_z
-			var floor_cache_sq := 16.0 if lod_tier == LodTier.FAR else 2.25
+			var floor_cache_sq := 64.0 if lod_tier == LodTier.FAR else 4.0
 			if _far_floor_x < 1e20 and dx_f * dx_f + dz_f * dz_f < floor_cache_sq:
 				floor_y = _far_floor_y
 			else:
@@ -1375,6 +1380,24 @@ func _move(delta: float, desired: Vector3) -> void:
 	if _rings_out(grounded):
 		return
 	_rescue()
+
+
+static var _knocked_watch: Array = []
+
+
+func _track_knocked() -> void:
+	if not _knocked_watch.has(self):
+		_knocked_watch.append(self)
+
+
+static func knocked_candidates() -> Array:
+	var i := _knocked_watch.size() - 1
+	while i >= 0:
+		var eb = _knocked_watch[i]
+		if not is_instance_valid(eb) or eb._dead or (eb._knock.x == 0.0 and eb._knock.z == 0.0):
+			_knocked_watch.remove_at(i)
+		i -= 1
+	return _knocked_watch
 
 
 func is_knocked() -> bool:
@@ -1726,9 +1749,8 @@ func _lod_base_step(dt: float) -> void:
 		_clips_tried = true
 		_clips = EnemyClips.seat(self)
 		if is_instance_valid(_clips):
-			_clips.set_physics_process(lod_tier == LodTier.NEAR and (_is_priority or not _lod_horde_active or is_telegraphing() or _lod_horde_rank < 6))
+			_clips.set_physics_process(lod_tier == LodTier.NEAR and (_is_priority or not _lod_horde_active or is_telegraphing() or _lod_horde_rank < 3))
 	if lod_tier == LodTier.FAR:
-		_step_arrival(dt)
 		_bait_clock += dt
 		if _soaked_left > 0.0:
 			_soaked_left = maxf(0.0, _soaked_left - dt)
@@ -1742,7 +1764,7 @@ func _lod_base_step(dt: float) -> void:
 			_facts_poll()
 		return
 	if _lod_horde_active and lod_tier == LodTier.NEAR and not _is_priority and _react_row.is_empty() and _line_lean == 0.0 and not is_telegraphing():
-		var stride := 6 if _lod_horde_rank >= 8 else 3
+		var stride := 6 if _lod_horde_rank >= 6 else 3
 		var slot := (Engine.get_physics_frames() + _unit_serial) % stride
 		if slot == 0:
 			var step_dt := dt * float(stride)
@@ -1750,8 +1772,6 @@ func _lod_base_step(dt: float) -> void:
 			_update_reaction(step_dt)
 			_step_non_brute_affix_rig(step_dt)
 			_facts_poll()
-		elif not _status_active.is_empty() or not _status_external.is_empty() or _soaked_left > 0.0 or _status_droop > 0.0:
-			_update_status_visuals(dt)
 	else:
 		_update_status_visuals(dt)
 		_update_reaction(dt)
@@ -1803,12 +1823,20 @@ func _refresh_priority() -> void:
 		or not String(spec.get("affix", "")).is_empty() or _elite_cue != null
 
 
+func is_horde_throttled_clip() -> bool:
+	return _lod_horde_active and not _is_priority
+
+
 func is_shadow_caster_kind() -> bool:
 	return _is_priority
 
 
 func is_telegraphing() -> bool:
 	return is_instance_valid(_telegraph) or not _atk.is_empty()
+
+
+func cache_lod_nodes() -> void:
+	_cache_lod_nodes()
 
 
 func _cache_lod_nodes() -> void:
@@ -1842,10 +1870,6 @@ func apply_outline_lod(near_outline: bool) -> void:
 	if _EnemyModelKit.single_pass_outline_enabled:
 		return
 	_cache_lod_nodes()
-	var end_dist := OUTLINE_CULL_DIST_M if near_outline else 0.0
-	for gi in _lod_geos:
-		if is_instance_valid(gi) and gi.visibility_range_end == 0.0 and not near_outline:
-			pass
 	if _material != null and _material.next_pass != null and _material.next_pass.has_meta("ink_role"):
 		if not near_outline:
 			_material.next_pass = null
@@ -1856,7 +1880,6 @@ func apply_outline_lod(near_outline: bool) -> void:
 			_ink_70m.set_meta("ink_role", "enemy")
 		if near_outline and _material.next_pass != _ink_70m:
 			_material.next_pass = _ink_70m
-	var _unused := end_dist
 
 
 func set_lod_tier(next_tier: int) -> void:
@@ -1872,12 +1895,12 @@ func set_lod_tier(next_tier: int) -> void:
 	var near := lod_tier == LodTier.NEAR
 	var far := lod_tier == LodTier.FAR
 	if is_instance_valid(_clips):
-		_clips.set_physics_process(near and (_is_priority or not _lod_horde_active or is_telegraphing() or _lod_horde_rank < 6))
+		_clips.set_physics_process(near and (_is_priority or not _lod_horde_active or is_telegraphing() or _lod_horde_rank < 3))
 	var show_rig := near or (lod_tier == LodTier.MID and (_is_priority or is_telegraphing()))
 	set_proxy_rendered(not show_rig)
 	if far and is_instance_valid(_status_rig):
 		_status_rig.visible = false
-	var near_idle_throttle := near and _lod_horde_active and _lod_horde_rank >= 4 and not _is_priority and not is_telegraphing() and is_on_floor() and _knocked_speed() < (2.0 if _lod_horde_rank >= 8 else 1.0)
+	var near_idle_throttle := near and _lod_horde_active and _lod_horde_rank >= 3 and not _is_priority and not is_telegraphing() and is_on_floor() and _knocked_speed() < (3.0 if _lod_horde_rank >= 8 else 1.0)
 	var want_physics := (near and not near_idle_throttle) or _is_priority
 	if _hitstop_frozen:
 		if want_physics:
@@ -1909,7 +1932,7 @@ func set_lod_tier(next_tier: int) -> void:
 			if is_instance_valid(col):
 				col.disabled = false
 	apply_shadow_lod(near and is_shadow_caster_kind() and (not _lod_horde_active or _lod_horde_rank < 2))
-	apply_outline_lod(near and (not _lod_horde_active or _lod_horde_rank < 4))
+	apply_outline_lod(near and (not _lod_horde_active or _lod_horde_rank < 3))
 
 
 func set_hitstop_frozen(frozen: bool, restore_physics := true) -> void:
@@ -1927,13 +1950,13 @@ func set_hitstop_frozen(frozen: bool, restore_physics := true) -> void:
 		return
 	if _lod_physics_paused:
 		_lod_last_step_tick = Engine.get_physics_frames()
-		if lod_tier == LodTier.NEAR and (_is_priority or not _lod_horde_active or _lod_horde_rank < 4 or is_telegraphing() or not is_on_floor() or _knocked_speed() >= (2.0 if _lod_horde_rank >= 8 else 1.0)):
+		if lod_tier == LodTier.NEAR and (_is_priority or not _lod_horde_active or _lod_horde_rank < 3 or is_telegraphing() or not is_on_floor() or _knocked_speed() >= (3.0 if _lod_horde_rank >= 8 else 1.0)):
 			_lod_physics_paused = false
 			set_physics_process(true)
 		return
 	if restore_physics or had_lod_pause:
 		var near := lod_tier == LodTier.NEAR
-		var near_idle_throttle := near and _lod_horde_active and _lod_horde_rank >= 4 and not _is_priority and not is_telegraphing() and is_on_floor() and _knocked_speed() < (2.0 if _lod_horde_rank >= 8 else 1.0)
+		var near_idle_throttle := near and _lod_horde_active and _lod_horde_rank >= 3 and not _is_priority and not is_telegraphing() and is_on_floor() and _knocked_speed() < (3.0 if _lod_horde_rank >= 8 else 1.0)
 		if (near and not near_idle_throttle) or _is_priority:
 			_lod_last_step_tick = Engine.get_physics_frames()
 			set_physics_process(true)
@@ -1952,7 +1975,7 @@ func _sync_near_telegraph_lod() -> void:
 		return
 	var tele := is_telegraphing()
 	if is_instance_valid(_clips):
-		var want_clips := _is_priority or not _lod_horde_active or tele or _lod_horde_rank < 4
+		var want_clips := _is_priority or not _lod_horde_active or tele or _lod_horde_rank < 3
 		if _clips.is_physics_processing() != want_clips:
 			_clips.set_physics_process(want_clips)
 	if not _hitstop_frozen and _lod_physics_paused and not is_physics_processing() and tele:
@@ -1962,10 +1985,12 @@ func _sync_near_telegraph_lod() -> void:
 
 
 func set_lod_horde_context(rank: int, horde_active: bool) -> void:
+	var prev_active := _lod_horde_active
 	_lod_horde_rank = rank
 	_lod_horde_active = horde_active
+	_status_dense = horde_active
 	if lod_tier != LodTier.NEAR:
-		if is_instance_valid(_clips) and _clips.is_physics_processing():
+		if prev_active != horde_active and is_instance_valid(_clips) and _clips.is_physics_processing():
 			_clips.set_physics_process(false)
 		return
 	var tele := is_telegraphing()
@@ -1976,7 +2001,7 @@ func set_lod_horde_context(rank: int, horde_active: bool) -> void:
 	if true:
 		if is_shadow_caster_kind():
 			apply_shadow_lod(not horde_active or rank < 2)
-		apply_outline_lod(not horde_active or rank < 4)
+		apply_outline_lod(not horde_active or rank < 3)
 		var throttle_near := horde_active and rank >= 3 and not _is_priority and not tele and is_on_floor() and _knocked_speed() < (3.0 if rank >= 8 else 1.0)
 		if _hitstop_frozen:
 			if throttle_near:
@@ -2035,9 +2060,10 @@ func step_lod_due(tick_dt: float, slot_tick: int) -> void:
 		return
 	var elapsed_ticks := maxi(1, slot_tick - _lod_last_step_tick) if _lod_last_step_tick >= 0 else 1
 	_lod_last_step_tick = slot_tick
-	var step_dt := clampf(float(elapsed_ticks) * tick_dt, tick_dt, 0.25)
+	var max_step := 0.70 if lod_tier == LodTier.FAR else 0.25
+	var step_dt := clampf(float(elapsed_ticks) * tick_dt, tick_dt, max_step)
 	_lod_base_step(step_dt)
-	if lod_tier == LodTier.FAR and not is_swarm:
+	if lod_tier == LodTier.FAR and (not is_swarm or not is_telegraphing()):
 		var to_ball := _flat_to_ball()
 		var dist_sq := to_ball.length_squared()
 		var desired := (to_ball / sqrt(dist_sq)) * 4.5 if dist_sq > 1.0 else Vector3.ZERO
@@ -2072,7 +2098,7 @@ func step_lod_tick(tick_dt: float, slot_tick: int) -> void:
 	if step_dt <= 0.0:
 		return
 	_lod_base_step(step_dt)
-	if lod_tier == LodTier.FAR and not is_swarm:
+	if lod_tier == LodTier.FAR and (not is_swarm or not is_telegraphing()):
 		var to_ball := _flat_to_ball()
 		var dist_sq := to_ball.length_squared()
 		var desired := (to_ball / sqrt(dist_sq)) * 4.5 if dist_sq > 1.0 else Vector3.ZERO
@@ -2100,7 +2126,7 @@ func should_step_lod(delta: float) -> float:
 				var u_out := _lod_step_accum
 				_lod_step_accum = 0.0
 				return u_out
-			var near_interval := 0.066 if _lod_horde_rank >= 12 else 0.044
+			var near_interval := 0.066 if _lod_horde_rank >= 8 else 0.050
 			_lod_step_accum += delta
 			if _lod_step_accum + 1e-6 < near_interval:
 				return 0.0
@@ -2410,7 +2436,7 @@ func _sync_diegetic_statuses(dt: float) -> void:
 			if _status_arc_mesh != null:
 				_status_arc_mesh.clear_surfaces()
 		return
-	if is_proxy_rendered() or lod_tier != LodTier.NEAR:
+	if is_proxy_rendered() or lod_tier != LodTier.NEAR or (_status_dense and _lod_horde_active and not _is_priority and _lod_horde_rank >= 10):
 		if is_instance_valid(_status_rig):
 			_status_rig.visible = false
 		return
@@ -2447,9 +2473,10 @@ func _sync_diegetic_statuses(dt: float) -> void:
 			var amat := arc_horns.material_override as StandardMaterial3D
 			if amat != null:
 				amat.emission_energy_multiplier = 1.8 * energy_scale
+	var arc_lines_on := arc_on and not (dense and _lod_horde_active and not _is_priority and _lod_horde_rank >= 3)
 	if arc_lines != null:
-		arc_lines.visible = arc_on
-		if arc_on:
+		arc_lines.visible = arc_lines_on
+		if arc_lines_on:
 			var step_s := FlashGuard.period(STATUS_ARC_STEP_S)
 			_status_arc_tick += dt
 			var need_init := _status_arc_mesh != null and _status_arc_mesh.get_surface_count() == 0
@@ -2470,8 +2497,9 @@ func _sync_diegetic_statuses(dt: float) -> void:
 			if smat != null:
 				smat.emission_energy_multiplier = FlashGuard.spike(0.8, 2.0 * energy_scale * pulse)
 	if target_chevron != null:
-		target_chevron.visible = slag_on
-		if slag_on:
+		var show_chev := slag_on and not (dense and _lod_horde_active and not _is_priority and _lod_horde_rank >= 4)
+		target_chevron.visible = show_chev
+		if show_chev:
 			var bob := 0.10 * sin(_status_clock * 4.4) if motion_on else 0.0
 			target_chevron.position.y = half_height + 0.78 + bob
 			if motion_on:
@@ -2980,6 +3008,7 @@ static func _heat_wisp_mesh() -> ArrayMesh:
 
 
 static func reset_for_tests() -> void:
+	_knocked_watch.clear()
 	_elite_cue_meshes.clear()
 	_crack_fracture_mesh_cache = null
 	_frost_collar_mesh_cache = null

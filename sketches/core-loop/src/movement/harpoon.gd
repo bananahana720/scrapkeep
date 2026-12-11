@@ -54,7 +54,11 @@ static func _lock(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array,
 			found.append([cam_angle, enemy])
 	found.sort_custom(func(a, b): return a[0] < b[0])
 	var cam_to_ball := from.distance_to(ball)
+	var checks := 0
 	for entry in found:
+		checks += 1
+		if checks > 4:
+			break
 		var enemy: Node3D = entry[1]
 		var target_pos: Vector3 = enemy.global_position
 		if not space.intersect_ray(PhysicsRayQueryParameters3D.create(ball, target_pos, Augments.WORLD_MASK)).is_empty():

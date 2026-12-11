@@ -685,7 +685,20 @@ func _on_cinder(c: Dictionary, ball: Vector3) -> bool:
 	return false
 
 
+var _contr_accum := 0.0
+
+
 func _process(delta: float) -> void:
+	var tree := get_tree() if is_inside_tree() else null
+	var root := tree.root if tree != null else null
+	if _puffs.is_empty() and root != null and bool(root.get_meta("horde_active", false)):
+		_contr_accum += delta
+		if _contr_accum < 0.032:
+			return
+		delta = _contr_accum
+		_contr_accum = 0.0
+	else:
+		_contr_accum = 0.0
 	for p in _puffs.duplicate():
 		p["left"] -= delta
 		var node = p.get("node")

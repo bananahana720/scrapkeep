@@ -1261,12 +1261,30 @@ func _fling() -> void:
 	_rigid.set_velocity_now(flung)
 
 
+var _pb_proc_pframe := -1
+var _pb_vis_accum := 0.0
+
+
 func _process(delta: float) -> void:
 	var shown := shown_transform()
 	_visual_root.global_position = shown.origin
 	_visual_root.global_basis = Basis.IDENTITY
-	_update_augment_visuals(shown.origin)
-	_update_aim_cones(shown.origin)
+	var tree := get_tree() if is_inside_tree() else null
+	var root := tree.root if tree != null else null
+	var horde_on := root != null and bool(root.get_meta("horde_active", false))
+	if not horde_on:
+		_pb_vis_accum = 0.0
+		_update_augment_visuals(shown.origin)
+		_update_aim_cones(shown.origin)
+	else:
+		var pf := Engine.get_physics_frames()
+		var ran_phys := pf != _pb_proc_pframe
+		_pb_proc_pframe = pf
+		_pb_vis_accum += delta
+		if not ran_phys and _pb_vis_accum >= 0.016:
+			_pb_vis_accum = 0.0
+			_update_augment_visuals(shown.origin)
+			_update_aim_cones(shown.origin)
 	_roll = _drawn_basis(shown.basis, delta)
 	_mesh.basis = (_squash_basis() if builtin_squash else Basis.IDENTITY) * _roll
 

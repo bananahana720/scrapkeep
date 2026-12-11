@@ -28,6 +28,9 @@ var clock := 0.0
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	custom_minimum_size = Vector2(1080.0, 340.0)
+	set_process(false)
+	ready.connect(func(): set_process(is_visible_in_tree()))
+	visibility_changed.connect(func(): set_process(is_visible_in_tree() if is_inside_tree() else visible))
 
 
 func drawn_words() -> PackedStringArray:

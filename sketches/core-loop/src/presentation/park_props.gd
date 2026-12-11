@@ -1550,22 +1550,33 @@ func _kick(delta: float) -> void:
 		prop_kicked.emit(kick["at"], kick["mode"], kick["speed"], kick["tags"])
 
 
+var _kick_accum := 0.0
+
+
 func _process(_delta: float) -> void:
 	var started := Time.get_ticks_usec()
 	last_steps = PackedStringArray()
+	var horde_on := is_inside_tree() and get_tree() != null and get_tree().root != null and bool(get_tree().root.get_meta("horde_active", false))
+	var slice_budget := 800 if horde_on else BUILD_SLICE_USEC
+	var free_budget := 400 if horde_on else FREE_SLICE_USEC
 	if not _dying.is_empty():
-		_reap(FREE_SLICE_USEC)
+		_reap(free_budget)
 	if _pending and ctx.terrain.is_ready(ctx.terrain.stage):
 		_build_stage()
 	if _task >= 0 and WorkerThreadPool.is_task_completed(_task):
 		_take()
 	if not _reads.is_empty():
-		_read_meshes(BUILD_SLICE_USEC)
+		_read_meshes(slice_budget)
 	elif not _jobs.is_empty():
-		_slice(BUILD_SLICE_USEC)
+		_slice(slice_budget)
 	elif _task < 0 and not _pending:
 		_prepare_next()
-	_kick(_delta)
+	_kick_accum += _delta
+	var kick_every := 0.032 if horde_on else 0.016
+	if _kick_accum >= kick_every:
+		var kdt := _kick_accum
+		_kick_accum = 0.0
+		_kick(kdt)
 	last_process_usec = Time.get_ticks_usec() - started
 	last_process_frame = Engine.get_process_frames()
 

@@ -370,10 +370,10 @@ func step(delta: float) -> void:
 	if _glyph_t < GLYPH_SLIDE:
 		_glyph_t = minf(GLYPH_SLIDE, _glyph_t + delta)
 		glyph_x = lerpf(_glyph_from, _glyph_to, smoothstep(0.0, 1.0, _glyph_t / GLYPH_SLIDE))
-	if not _pulses.is_empty() or _was_pulsing or refusing or gliding or (_pointed != "" and not reduced_motion):
+	if not _pulses.is_empty() or _was_pulsing or refusing:
 		_underline_accum = 0.0
 		queue_redraw()
-	elif underline_share() > 0.0:
+	elif gliding or (_pointed != "" and not reduced_motion) or underline_share() > 0.0:
 		_underline_accum += delta
 		if delta <= 0.0 or _underline_accum >= 0.032:
 			_underline_accum = 0.0
@@ -382,9 +382,20 @@ func step(delta: float) -> void:
 
 
 var _underline_accum := 0.0
+var _bar_horde_accum := 0.0
 
 
 func _process(delta: float) -> void:
+	var tree := get_tree() if is_inside_tree() else null
+	var root := tree.root if tree != null else null
+	if root != null and bool(root.get_meta("horde_active", false)) and delta > 0.0:
+		_bar_horde_accum += delta
+		if _bar_horde_accum < 0.020:
+			return
+		delta = _bar_horde_accum
+		_bar_horde_accum = 0.0
+	else:
+		_bar_horde_accum = 0.0
 	step(delta)
 
 

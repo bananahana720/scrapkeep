@@ -795,7 +795,20 @@ func _rolled_off() -> bool:
 	return _game.player != null and _game.player.state.velocity.length() > _game.ctx.tuning.f("cruise")
 
 
+var _moss_accum := 0.0
+
+
 func _process(delta: float) -> void:
+	var tree := get_tree() if is_inside_tree() else null
+	var root := tree.root if tree != null else null
+	if not visible and root != null and bool(root.get_meta("horde_active", false)) and delta > 0.0:
+		_moss_accum += delta
+		if _moss_accum < 0.064:
+			return
+		delta = _moss_accum
+		_moss_accum = 0.0
+	else:
+		_moss_accum = 0.0
 	_tick_call(delta)
 	_tick_turn()
 	if _hello_due > 0 and not _waits():

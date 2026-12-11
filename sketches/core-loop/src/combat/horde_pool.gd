@@ -179,7 +179,7 @@ func step_scatter(delta: float) -> void:
 		if _scatter_mmi != null:
 			_scatter_mmi.visible = false
 		return
-	if _scatter_shards.size() > 12:
+	if _scatter_shards.size() > 4:
 		_scatter_accum += delta
 		if (Engine.get_physics_frames() % 3) != 0:
 			return

@@ -27,6 +27,7 @@ func setup(game_ref) -> void:
 	name = "Opening"
 	game = game_ref
 	process_mode = Node.PROCESS_MODE_PAUSABLE
+	set_process(false)
 	var events = game.events
 	events.run_started.connect(_on_run_started)
 	events.stage_entered.connect(_on_stage_entered)
@@ -50,6 +51,7 @@ func turn() -> String:
 func begin() -> void:
 	finish()
 	live = true
+	set_process(true)
 	_fresh = true
 	_turn = TAKE
 	_turn_age = 0.0
@@ -76,9 +78,11 @@ func _on_stage_entered(_stage: int, retry: bool) -> void:
 
 func _process(delta: float) -> void:
 	if not live:
+		set_process(false)
 		return
 	if not _entered:
 		finish()
+		set_process(false)
 		return
 	step(delta)
 

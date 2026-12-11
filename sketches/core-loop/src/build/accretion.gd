@@ -206,26 +206,56 @@ func shell_class() -> int:
 	return _shell_class
 
 
+var _horde_cached := false
+var _horde_cache_tick := -1
+
+
 func _is_horde_active() -> bool:
-	var cur: Node = self
-	var hops := 0
-	while cur != null and hops < 8:
-		if cur.has_meta("horde_active"):
-			return bool(cur.get_meta("horde_active", false))
-		cur = cur.get_parent()
-		hops += 1
-	if is_inside_tree() and get_tree().root != null:
-		return bool(get_tree().root.get_meta("horde_active", false))
-	return false
+	var tick := Engine.get_physics_frames()
+	if tick == _horde_cache_tick:
+		return _horde_cached
+	_horde_cache_tick = tick
+	var root_node = get_tree().root if is_inside_tree() else null
+	_horde_cached = root_node != null and bool(root_node.get_meta("horde_active", false))
+	return _horde_cached
+
+
+func _sync_chunk_materials(horde: bool) -> void:
+	if InkOutline.enabled and _chunk_lined_material != null:
+		var want_mat: Material = _chunk_material if horde else _chunk_lined_material
+		for i in _chunks.size():
+			var chunk := _chunks[i]
+			if is_instance_valid(chunk) and chunk.material_override != want_mat:
+				var base_mesh := CraftedGear.chunk_mesh(i)
+				if horde:
+					chunk.mesh = base_mesh
+				else:
+					var hulled := InkOutline.hull(base_mesh)
+					chunk.mesh = hulled if hulled != null else base_mesh
+				chunk.material_override = want_mat
+	for piece in _pieces:
+		if not is_instance_valid(piece):
+			continue
+		for sub in piece.get_children():
+			if sub is Node3D and sub.name == "Foot":
+				(sub as Node3D).visible = not horde
+			elif horde and sub is MeshInstance3D:
+				var mi := sub as MeshInstance3D
+				if not mi.get_meta("no_ink", false):
+					mi.set_meta("no_ink", true)
+				if mi.material_override != null:
+					mi.material_override = InkOutline.strip(mi.material_override)
 
 
 func show_build(mass: float, parts: Array, synergies: Array, heft_class := 1) -> void:
+	var horde := _is_horde_active()
+	_sync_chunk_materials(horde)
 	_shell_class = heft_class
 	if heft_class != _shown_scale_class or lattice != _shown_scale_lattice:
 		_shown_scale_class = heft_class
 		_shown_scale_lattice = lattice
 		scale = Vector3.ONE * shell_scale(heft_class, lattice)
-	var want := chunks_for(mass)
+	var want := mini(chunks_for(mass), 6) if horde else chunks_for(mass)
 	while _chunks.size() > want:
 		_chunks.pop_back().queue_free()
 	var parts_changed: bool = parts.size() != _shown_parts.size() or parts != _shown_parts
@@ -275,14 +305,15 @@ static func _slot(index: int, count: int, phase := 0.0) -> Vector3:
 func _add_chunk(index: int) -> void:
 	var chunk := MeshInstance3D.new()
 	var base_mesh := CraftedGear.chunk_mesh(index)
-	if InkOutline.enabled and _chunk_lined_material != null:
+	if InkOutline.enabled and _chunk_lined_material != null and not _is_horde_active():
 		var hulled := InkOutline.hull(base_mesh)
 		chunk.mesh = hulled if hulled != null else base_mesh
 		chunk.material_override = _chunk_lined_material
 	else:
 		chunk.mesh = base_mesh
 		chunk.material_override = _chunk_material
-		InkOutline.apply(chunk, "pilot")
+		if InkOutline.enabled and not _is_horde_active():
+			InkOutline.apply(chunk, "pilot")
 	chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var pt := chunk_point(index)
 	chunk.position = pt
@@ -320,11 +351,16 @@ func _rebuild_pieces(parts: Array) -> void:
 	for i in start_idx:
 		var pos := _pieces[i].position
 		piece_dirs.append(pos.normalized() if pos.length_squared() > 0.0001 else Vector3.UP)
+	var horde_now := _is_horde_active()
 	for i in range(start_idx, shown):
 		var part_id: String = parts[i]
 		var piece := _piece(part_id)
 		for mesh: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
 			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if horde_now:
+				mesh.set_meta("no_ink", true)
+				if mesh.name == "Foot":
+					mesh.visible = false
 		var dir := _clear_piece_dir(i, chunk_dirs, piece_dirs)
 		piece_dirs.append(dir)
 		piece.position = dir * (LATTICE_SEAT if lattice else 0.99)

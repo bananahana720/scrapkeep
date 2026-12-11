@@ -39,6 +39,8 @@ var _story_chapter_hook := Callable()
 var _rogue_by_kind := {}
 var _killed_by_kind := {}
 var _killed_any: Array = []
+var _pending_profile_save := false
+var _pending_save_idle := 0.0
 
 
 func set_story_chapter_hook(resolver: Callable) -> void:
@@ -409,8 +411,11 @@ func _fact(signal_name: String, names: Array, values: Array) -> void:
 		_record_run_habits()
 		WorkOrders.close_run(_run, _profile, _wo_tracker, is_bot, _is_sitting())
 		_close_shift()
-	if SAVE_POINTS.has(signal_name) and _profile.can_save:
-		_profile.save()
+	if SAVE_POINTS.has(signal_name):
+		if _pending_profile_save:
+			flush_pending_io()
+		elif _profile.can_save:
+			_profile.save()
 	if signal_name == "run_ended":
 		_won = false
 
@@ -590,7 +595,45 @@ func _earn_now(id: String, row: Dictionary) -> bool:
 	for kind in reward:
 		_grant_reward(id, String(kind), String(reward[kind]))
 	open_met_pilots()
-	if not _profile.save():
+	if _should_defer_save():
+		_pending_profile_save = true
+		_pending_save_idle = 0.0
+		set_process(true)
+	elif not _profile.save():
 		warnings += 1
 		push_warning("progress: %s earned but not saved: %s" % [id, _profile.last_error])
 	return true
+
+
+func _should_defer_save() -> bool:
+	if not Engine.is_in_physics_frame() or not is_inside_tree():
+		return false
+	var root_node = get_tree().root if get_tree() != null else null
+	return root_node != null and bool(root_node.get_meta("horde_active", false))
+
+
+func flush_pending_io() -> void:
+	_pending_save_idle = 0.0
+	if _pending_profile_save and _profile != null:
+		_pending_profile_save = false
+		if _profile.can_save and not _profile.save():
+			warnings += 1
+			push_warning("progress: deferred save failed: %s" % _profile.last_error)
+
+
+func _process(delta: float) -> void:
+	if not _pending_profile_save:
+		set_process(false)
+		return
+	var root_node = get_tree().root if is_inside_tree() and get_tree() != null else null
+	if root_node != null and bool(root_node.get_meta("horde_active", false)):
+		_pending_save_idle = 0.0
+		return
+	_pending_save_idle += delta
+	if _pending_save_idle >= 1.5:
+		flush_pending_io()
+		set_process(false)
+
+
+func _exit_tree() -> void:
+	flush_pending_io()

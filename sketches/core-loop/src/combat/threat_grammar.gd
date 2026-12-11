@@ -1659,7 +1659,11 @@ class Painter:
 		return PRIORITY
 
 	func pull_toward_eye() -> void:
-		if not is_visible_in_tree():
+		if not visible or not is_visible_in_tree():
+			return
+		var tree := get_tree()
+		var horde_on := tree != null and tree.root != null and bool(tree.root.get_meta("horde_active", false))
+		if horde_on and _last_pull_cam != Vector3.INF and (Engine.get_frames_drawn() + absi(roundi(centre.x + centre.z))) % 3 != 0:
 			return
 		var cam := get_viewport().get_camera_3d()
 		if cam == null:
@@ -1752,6 +1756,7 @@ class Flash:
 	var _crack := false
 	var _dust := Callable()
 	var _dust_accum := 0.0
+	var _show_accum := 0.0
 	var _life := 0.0
 	var _crack_alpha := Callable()
 
@@ -1762,6 +1767,7 @@ class Flash:
 		_crack_alpha = crack_alpha
 		_dust = dust
 		_dust_accum = 0.0
+		_show_accum = 0.0
 		_life = life
 		var layers: Array = []
 		if _fill:
@@ -1782,6 +1788,13 @@ class Flash:
 			queue_free()
 			return
 		_dust_accum += delta
+		var tree := get_tree()
+		var horde_on := tree != null and tree.root != null and bool(tree.root.get_meta("horde_active", false))
+		if horde_on:
+			_show_accum += delta
+			if _show_accum < 0.024:
+				return
+			_show_accum = 0.0
 		_show(_age)
 
 	func _show(age: float) -> void:

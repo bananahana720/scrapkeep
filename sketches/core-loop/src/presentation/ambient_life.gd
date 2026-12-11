@@ -51,6 +51,7 @@ var _plan_wait := 0
 var _planner: AmbientHomes.Planner
 var _last_player_speed := 0.0
 var _startle_pulse := {}
+var _draw_accum := 0.0
 var _hazard_pulses: Array[Dictionary] = []
 
 
@@ -248,12 +249,22 @@ func _process(delta: float) -> void:
 	visible = _active and ctx.flow.in_play() and not (hiding and (pool == null or pool.drawn().is_empty()))
 	if pool == null or not visible:
 		return
+	var tree := get_tree() if is_inside_tree() else null
+	var horde_on := tree != null and tree.root != null and bool(tree.root.get_meta("horde_active", false))
+	var tick_step := TICK_S * 2.0 if horde_on else TICK_S
 	_since += delta
-	if _since >= TICK_S:
+	if _since >= tick_step:
 		var dt := _since
 		_since = 0.0
 		_tick(dt)
-	_draw(clampf(_since / TICK_S, 0.0, 1.0))
+	if horde_on and delta > 0.0:
+		_draw_accum += delta
+		if _draw_accum < 0.032:
+			return
+		_draw_accum = 0.0
+	else:
+		_draw_accum = 0.0
+	_draw(clampf(_since / tick_step, 0.0, 1.0))
 
 
 func _tick(dt: float) -> void:
@@ -284,7 +295,8 @@ func _gather() -> Dictionary:
 	var threats: Array = []
 	var telegraphs: Array = []
 	var seen_nodes := {}
-	for e in get_tree().get_nodes_in_group("enemy"):
+	var tree_ref := get_tree()
+	for e in tree_ref.get_nodes_in_group("enemy"):
 		if is_instance_valid(e) and e is Node3D and not (e.has_method("is_dead") and e.is_dead()):
 			var epos: Vector3 = e.global_position
 			threats.append(epos)
@@ -305,16 +317,18 @@ func _gather() -> Dictionary:
 			telegraphs.append(at)
 			threats.append(at)
 			_append_hazard_footprint(g, at, telegraphs, threats)
-	for shot in get_tree().get_nodes_in_group("enemy_shot"):
-		if is_instance_valid(shot) and shot is Node3D:
-			threats.append((shot as Node3D).global_position)
-	for hauler in get_tree().get_nodes_in_group("neutral_works"):
-		if is_instance_valid(hauler) and hauler is Node3D and bool(hauler.get_meta("surge_warning", false)):
-			var hpos: Vector3 = (hauler as Node3D).global_position
-			telegraphs.append(hpos)
-			threats.append(hpos)
-			for dir in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
-				threats.append(hpos + dir * WORKS_SURGE_RING_M)
+	if tree_ref.get_node_count_in_group("enemy_shot") > 0:
+		for shot in tree_ref.get_nodes_in_group("enemy_shot"):
+			if is_instance_valid(shot) and shot is Node3D:
+				threats.append((shot as Node3D).global_position)
+	if tree_ref.get_node_count_in_group("neutral_works") > 0:
+		for hauler in tree_ref.get_nodes_in_group("neutral_works"):
+			if is_instance_valid(hauler) and hauler is Node3D and bool(hauler.get_meta("surge_warning", false)):
+				var hpos: Vector3 = (hauler as Node3D).global_position
+				telegraphs.append(hpos)
+				threats.append(hpos)
+				for dir in [Vector3.RIGHT, Vector3.LEFT, Vector3.FORWARD, Vector3.BACK]:
+					threats.append(hpos + dir * WORKS_SURGE_RING_M)
 	for pulse in _hazard_pulses:
 		var pat: Vector3 = pulse["at"]
 		threats.append(pat)

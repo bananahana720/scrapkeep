@@ -987,6 +987,10 @@ func _build_interior(s: Site) -> void:
 		var view := ModelKit.part(POCKET_KIT, POCKET_PARTS, "PocketBlock", holder)
 		if view != null:
 			view.scale = size / POCKET_BLOCK
+			for sub in view.find_children("*", "GeometryInstance3D", true, false):
+				(sub as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			if view is GeometryInstance3D:
+				(view as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			PropMeshes.weather_node_materials(view, 3.6)
 			continue
 		holder.free()

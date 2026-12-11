@@ -440,6 +440,24 @@ var _laid_out := Vector2.ZERO
 var _laid_pieces: Array = []
 var _hud_setup := false
 var layout_runs := 0
+var _hud_vpc: SubViewportContainer
+var _hud_vp: SubViewport
+var _hud_vp_dirty := true
+var _hud_vp_accum := 0.048
+var _hud_vp_last_phys := -1
+
+
+func _mark_hud_vp_dirty() -> void:
+	_hud_vp_dirty = true
+
+
+func _mount_hud_piece(ctrl: Control) -> void:
+	if _hud_vp != null:
+		_hud_vp.add_child(ctrl)
+		ctrl.draw.connect(_mark_hud_vp_dirty)
+		ctrl.visibility_changed.connect(_mark_hud_vp_dirty)
+	else:
+		add_child(ctrl)
 
 
 func setup(game_ref) -> void:
@@ -448,23 +466,40 @@ func setup(game_ref) -> void:
 	add_to_group(PlayerFx.KEEP_GROUP)
 	profile = UiProfile.new(game.storage_dir)
 
+	var vp_size := _screen_size()
+	_hud_vpc = SubViewportContainer.new()
+	_hud_vpc.name = "HudCacheContainer"
+	_hud_vpc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_hud_vpc.stretch = true
+	_hud_vpc.size = vp_size
+	add_child(_hud_vpc)
+	_hud_vp = SubViewport.new()
+	_hud_vp.name = "HudCacheViewport"
+	_hud_vp.transparent_bg = true
+	_hud_vp.gui_disable_input = true
+	_hud_vp.handle_input_locally = false
+	_hud_vp.msaa_2d = Viewport.MSAA_DISABLED
+	_hud_vp.size = Vector2i(maxi(1, int(vp_size.x)), maxi(1, int(vp_size.y)))
+	_hud_vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	_hud_vpc.add_child(_hud_vp)
+
 	edge_markers = EdgeMarkers.new()
 	add_child(edge_markers)
 	edge_markers.setup(game)
 	key_glyphs = KeyGlyphs.new()
-	add_child(key_glyphs)
+	_mount_hud_piece(key_glyphs)
 	key_glyphs.setup(game, profile)
 	first_steps = FirstSteps.new()
-	add_child(first_steps)
+	_mount_hud_piece(first_steps)
 	first_steps.setup(game, profile)
 	field_tips = FieldTips.new()
 	add_child(field_tips)
 	field_tips.setup(game, profile, self)
 
 	_objective = ObjectiveView.new()
-	add_child(_objective)
+	_mount_hud_piece(_objective)
 	_status = RunStatus.new()
-	add_child(_status)
+	_mount_hud_piece(_status)
 
 	_toasts = VBoxContainer.new()
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -507,23 +542,23 @@ func setup(game_ref) -> void:
 	_restart.set_anchors_preset(Control.PRESET_FULL_RECT)
 
 	ability_bar = AbilityBar.new()
-	add_child(ability_bar)
+	_mount_hud_piece(ability_bar)
 	ability_bar.hidden_source = key_glyphs.shown_glyphs
 	_speed = SpeedGlyph.new()
-	add_child(_speed)
+	_mount_hud_piece(_speed)
 	_health = Gauge.new("res_health", HEALTH_BAR, true, HEALTH_WORD)
-	add_child(_health)
+	_mount_hud_piece(_health)
 	_armor = Gauge.new("res_mass", ARMOR_BAR, true, ARMOR_WORD)
-	add_child(_armor)
+	_mount_hud_piece(_armor)
 	_armor.visible = false
 	_cogs = CogChip.new()
-	add_child(_cogs)
+	_mount_hud_piece(_cogs)
 	chain_counter = ChainCounter.new()
-	add_child(chain_counter)
+	_mount_hud_piece(chain_counter)
 	nixie_rail = NixieRail.new()
-	add_child(nixie_rail)
+	_mount_hud_piece(nixie_rail)
 	consumable_slot = ConsumableSlot.new()
-	add_child(consumable_slot)
+	_mount_hud_piece(consumable_slot)
 	damage_numbers = DamageNumbers.new()
 	damage_numbers.project = _project_to_screen
 	damage_numbers.keep_off = func() -> Dictionary:
@@ -540,11 +575,11 @@ func setup(game_ref) -> void:
 	_companion.custom_minimum_size = Vector2(TOAST_ICON, TOAST_ICON)
 	_companion.size = Vector2(TOAST_ICON, TOAST_ICON)
 	_companion.visible = false
-	add_child(_companion)
+	_mount_hud_piece(_companion)
 	game.run.armor_hit.connect(func(_removed: float, _spill: int, _source: String): _armor_flash = ARMOR_FLASH)
 
 	reticle = AimReticle.new()
-	add_child(reticle)
+	_mount_hud_piece(reticle)
 	reticle.setup(game.player, game.camera.cam)
 	game.events.verb_failed.connect(_on_verb_failed)
 	game.events.strike_deflected.connect(_on_strike_deflected)
@@ -1288,6 +1323,13 @@ func _project_to_screen(at: Vector3) -> Variant:
 
 func layout(size: Vector2) -> void:
 	_laid_out = size
+	_hud_vp_dirty = true
+	if _hud_vpc != null and _hud_vpc.size != size:
+		_hud_vpc.size = size
+	if _hud_vp != null:
+		var vp_i := Vector2i(maxi(1, int(size.x)), maxi(1, int(size.y)))
+		if _hud_vp.size != vp_i:
+			_hud_vp.size = vp_i
 	if damage_numbers != null:
 		damage_numbers.size = size
 	_laid_pieces = _piece_sizes()
@@ -1759,6 +1801,8 @@ var _hud_last_armor_flash := false
 var _hud_last_armor_vis := -1
 var _hud_ach_accum := 0.0
 var _hud_lore_accum := 0.0
+var _hud_pickup_accum := 0.0
+var _hud_chain_accum := 0.0
 var _hud_mid_accum := 0.0
 var _hud_slow_accum := 0.0
 var _hud_phys_tick := 0
@@ -1767,30 +1811,75 @@ var _hud_last_playing := -1
 var _hud_last_quiet := false
 
 
+var _hud_last_pframe := -1
+var _hud_fast_accum := 0.0
+
+
 func _process(delta: float) -> void:
 	if game == null:
 		return
 	if not _hud_setup:
 		_step_toast(delta)
 		return
+	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP
+	var playing_now: bool = game.flow != null and game.flow.in_play()
+	var step_dt := delta
+	if horde_on and playing_now and _hud_poll_tick > 0 and delta > 0.0:
+		var pf := Engine.get_physics_frames()
+		var ran_phys := pf != _hud_last_pframe
+		_hud_last_pframe = pf
+		_hud_fast_accum += delta
+		_hud_ach_accum += delta
+		_hud_lore_accum += delta
+		_hud_pickup_accum += delta
+		_hud_chain_accum += delta
+		_hud_mid_accum += delta
+		_hud_slow_accum += delta
+		if ran_phys or _hud_fast_accum < 0.028:
+			return
+		step_dt = _hud_fast_accum
+		_hud_fast_accum = 0.0
+	else:
+		_hud_fast_accum = 0.0
+		_hud_ach_accum += delta
+		_hud_lore_accum += delta
+		_hud_pickup_accum += delta
+		_hud_chain_accum += delta
+		_hud_mid_accum += delta
+		_hud_slow_accum += delta
 	var size := _screen_size()
 	if size != _laid_out:
 		_hud_poll_tick = 0
 		layout(size)
-	_step_toast(delta)
-	_glance_toast_left = maxf(0.0, _glance_toast_left - delta)
-	damage_numbers.step(delta)
-	pickup_lines.step(delta)
-	_hud_ach_accum += delta
-	_step_lore(delta)
-	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP
+	_step_toast(step_dt)
+	_glance_toast_left = maxf(0.0, _glance_toast_left - step_dt)
+	damage_numbers.step(step_dt)
 	if reticle != null:
 		reticle.horde_active = horde_on
-	_hud_mid_accum += delta
-	_hud_slow_accum += delta
-	var hud_mid: bool = (_hud_poll_tick == 0 or _hud_mid_accum >= (0.032 if bool(game.flow.in_arena) else 0.048)) if horde_on else true
+	if _hud_vp != null:
+		var pf := Engine.get_physics_frames()
+		var zero_tick_frame := pf == _hud_vp_last_phys
+		_hud_vp_last_phys = pf
+		if horde_on:
+			_hud_vp_accum += delta
+			if _hud_vp_dirty and ((_hud_vp_accum >= 0.048 and zero_tick_frame) or _hud_vp_accum >= 0.160):
+				_hud_vp_dirty = false
+				_hud_vp_accum = 0.0
+				_hud_vp.render_target_update_mode = SubViewport.UPDATE_ONCE
+			elif _hud_vp.render_target_update_mode == SubViewport.UPDATE_WHEN_VISIBLE:
+				_hud_vp.render_target_update_mode = SubViewport.UPDATE_DISABLED
+		else:
+			_hud_vp_dirty = true
+			_hud_vp_accum = 0.048
+			if _hud_vp.render_target_update_mode != SubViewport.UPDATE_WHEN_VISIBLE:
+				_hud_vp.render_target_update_mode = SubViewport.UPDATE_WHEN_VISIBLE
+	var hud_mid: bool = (_hud_poll_tick == 0 or _hud_mid_accum >= (0.088 if bool(game.flow.in_arena) else 0.104)) if horde_on else true
 	if hud_mid:
 		_hud_mid_accum = 0.0
+		pickup_lines.step(_hud_pickup_accum)
+		_hud_pickup_accum = 0.0
+		_step_lore(_hud_lore_accum)
+		_hud_lore_accum = 0.0
 		_step_curse()
 		_step_ach(_hud_ach_accum)
 		_hud_ach_accum = 0.0
@@ -1840,25 +1929,33 @@ func _process(delta: float) -> void:
 		_hud_poll_tick = 0
 		_hud_mid_accum = 0.0
 		_hud_slow_accum = 0.0
+		_hud_pickup_accum = 0.0
+		_hud_lore_accum = 0.0
+		_hud_chain_accum = 0.0
 		_hud_last_state = ""
 		_hud_last_armor_vis = -1
 		_hud_last_armor_share = -1.0
 		_hud_last_armor_flash = false
 		_restart.set_fraction(0.0)
+		_restart.visible = false
+		pickup_lines.step(delta)
+		_step_lore(delta)
 		chain_counter.step(delta, 0)
 		chain_counter.visible = false
 		nixie_rail.clear()
 		consumable_slot.clear()
 		return
 	var flow_state: String = flow.state_name()
-	var slow_gap := 0.048 if flow_arena else 0.096
-	var hud_slow: bool = (delta <= 0.0 or _hud_poll_tick == 0 or (not hud_mid and _hud_slow_accum >= slow_gap) or flow_state != _hud_last_state or flow_arena != _hud_last_arena) if horde_on else true
+	var slow_gap := 0.096 if flow_arena else 0.144
+	var hud_slow: bool = (delta <= 0.0 or _hud_poll_tick == 0 or (not hud_mid and _hud_slow_accum >= slow_gap) or (not hud_mid and (flow_state != _hud_last_state or flow_arena != _hud_last_arena))) if horde_on else true
 	if hud_slow:
 		_hud_slow_accum = 0.0
 	_hud_poll_tick += 1
 	_hud_last_state = flow_state
 	_hud_last_arena = flow_arena
-	chain_counter.step(delta, game.player.chain.combo)
+	if hud_mid:
+		chain_counter.step(_hud_chain_accum, game.player.chain.combo)
+		_hud_chain_accum = 0.0
 	var run = game.run
 	if hud_slow:
 		var rows := buff_rows()
@@ -1959,8 +2056,9 @@ func _process(delta: float) -> void:
 		layout(size)
 
 	var hold: float = game.restart_hold_fraction()
-	_restart.set_fraction(hold)
-	_restart.visible = hold > 0.0
+	if hold > 0.0 or _restart.visible:
+		_restart.set_fraction(hold)
+		_restart.visible = hold > 0.0
 
 
 static func tip_slot(tip: String, slots: Array) -> String:

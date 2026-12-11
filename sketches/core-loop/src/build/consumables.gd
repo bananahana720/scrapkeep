@@ -753,9 +753,11 @@ class Cradle:
 		patched_surfaces = patched
 		_cradle_node = cradle_node
 		_cradle_node.name = "DropCradle"
+		_disable_shadows(_cradle_node)
 		add_child(_cradle_node)
 		_cartridge_node = cart_node
 		_cartridge_node.name = "Cartridge"
+		_disable_shadows(_cartridge_node)
 		if socket != null:
 			socket.add_child(_cartridge_node)
 			_cartridge_base_y = 0.0
@@ -766,6 +768,18 @@ class Cradle:
 
 	func bind_cartridge(cart_node: Node3D) -> void:
 		_cartridge_node = cart_node
+		_disable_shadows(_cartridge_node)
+
+	static func _disable_shadows(root: Node) -> void:
+		if root == null:
+			return
+		var stack: Array[Node] = [root]
+		while not stack.is_empty():
+			var n: Node = stack.pop_back()
+			if n is GeometryInstance3D:
+				(n as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			for ch in n.get_children():
+				stack.append(ch)
 
 
 	func step(delta: float, ball_pos: Vector3, run) -> bool:

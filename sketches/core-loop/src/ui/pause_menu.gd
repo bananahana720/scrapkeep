@@ -64,6 +64,7 @@ var _glyph_sig := ""
 
 func _init() -> void:
 	name = "PauseMenu"
+	set_process(false)
 
 
 func _ready() -> void:
@@ -232,6 +233,7 @@ func open() -> void:
 	if _open or not can_open():
 		return
 	_open = true
+	set_process(true)
 	if not game.pause_toggled():
 		game.toggle_pause()
 	game.capture_mouse(false)
@@ -629,6 +631,8 @@ func _process(delta: float) -> void:
 	if not _open:
 		_quit_down = false
 		_quit_held = 0.0
+		if not visible:
+			set_process(false)
 		return
 	sync_glyphs()
 	step_quit(delta)

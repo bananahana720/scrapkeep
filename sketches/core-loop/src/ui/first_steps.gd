@@ -267,9 +267,17 @@ func _placements() -> Array:
 	return out
 
 
+var _fs_idle_accum := 0.0
+
+
 func _process(delta: float) -> void:
 	if shown.is_empty() and _placed.is_empty():
+		_fs_idle_accum += delta
+		if _fs_idle_accum < 0.048:
+			return
+		_fs_idle_accum = 0.0
 		return
+	_fs_idle_accum = 0.0
 	_proc_accum += delta
 	if _proc_accum < 0.032 and shown.is_empty() == _placed.is_empty():
 		return

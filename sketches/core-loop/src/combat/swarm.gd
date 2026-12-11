@@ -129,7 +129,7 @@ func step(delta: float, ball: Vector3, ball_speed: float) -> void:
 			centre = centre.move_toward(Vector3(want.x, centre.y, want.z), FORM_SPEED * delta)
 			if _rest <= 0.0 and (_in_slots() or t >= FORM_MAX) and to_ball.length() < STANDOFF * 1.8:
 				var first = lead()
-				if first != null and first.lod_tier != first.LodTier.FAR:
+				if first != null and first.lod_tier == first.LodTier.NEAR:
 					_lock(ball)
 		State.LOCKED:
 			var lane := lane()

@@ -180,6 +180,7 @@ var _haze_materials: Array[ShaderMaterial] = []
 var _bounce_lights: Array[Dictionary] = []
 var _soft_disc: ImageTexture
 var _anim_time := 0.0
+var _horde_accum := 0.0
 
 
 func _ready() -> void:
@@ -187,6 +188,15 @@ func _ready() -> void:
 
 
 func _process(delta: float) -> void:
+	var tree := get_tree()
+	if tree != null and tree.root != null and bool(tree.root.get_meta("horde_active", false)):
+		_horde_accum += delta
+		if _horde_accum < 0.032:
+			return
+		delta = _horde_accum
+		_horde_accum = 0.0
+	else:
+		_horde_accum = 0.0
 	step_atmosphere(delta)
 
 

@@ -1815,7 +1815,18 @@ func _screen() -> Vector2:
 	return get_viewport().get_visible_rect().size if is_inside_tree() else Vector2(1600.0, 900.0)
 
 
+var _screens_play_accum := 0.0
+
+
 func _process(delta: float) -> void:
+	if not visible and not (_state in MENU_STATES) and not ending_open() and _guard <= 0.0:
+		_screens_play_accum += delta
+		if _screens_play_accum < 0.064:
+			return
+		delta = _screens_play_accum
+		_screens_play_accum = 0.0
+	else:
+		_screens_play_accum = 0.0
 	_guard = maxf(0.0, _guard - delta)
 	_step_veil_wait(delta)
 	_step_still_wait()

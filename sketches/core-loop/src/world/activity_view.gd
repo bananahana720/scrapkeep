@@ -113,7 +113,8 @@ func ring_role(role: String) -> void:
 		return
 	var mat := _solid(EventKinds.role_color(role), COLUMN_ENERGY)
 	for dash in ring.get_children():
-		(dash as MeshInstance3D).material_override = mat
+		if dash is GeometryInstance3D:
+			(dash as GeometryInstance3D).material_override = mat
 
 
 func lit() -> bool:
@@ -172,18 +173,21 @@ static func _ring(radius: float, color: Color) -> Node3D:
 	var out := Node3D.new()
 	var mat := _solid(color, COLUMN_ENERGY)
 	var dash_mesh := PropMeshes.activity_ring_dash(radius * TAU / float(RING_DASHES * 2))
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = dash_mesh
+	mm.instance_count = RING_DASHES
 	for k in RING_DASHES:
 		var a := TAU * k / float(RING_DASHES)
-		var dash := MeshInstance3D.new()
-		dash.mesh = dash_mesh
-		dash.material_override = mat
-		dash.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		dash.position = Vector3(cos(a), 0.06, sin(a)) * radius
-		dash.rotation.y = -a
-		dash.visibility_range_end = RING_VIEW_END_M
-		dash.visibility_range_end_margin = RING_VIEW_MARGIN_M
-		dash.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-		out.add_child(dash)
+		mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, -a), Vector3(cos(a), 0.06, sin(a)) * radius))
+	var mmi := MultiMeshInstance3D.new()
+	mmi.multimesh = mm
+	mmi.material_override = mat
+	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mmi.visibility_range_end = RING_VIEW_END_M
+	mmi.visibility_range_end_margin = RING_VIEW_MARGIN_M
+	mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	out.add_child(mmi)
 	return out
 
 

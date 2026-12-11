@@ -295,7 +295,8 @@ func _process(_delta: float) -> void:
 		if _had_lines:
 			_lines.mesh.clear_surfaces()
 			_had_lines = false
-		_draw_bracket(Vector3.ZERO)
+		if immune() or _bracket.visible:
+			_draw_bracket(Vector3.ZERO)
 		return
 	var ball: Vector3 = player.shown_position()
 	var mesh: ImmediateMesh = _lines.mesh

@@ -378,7 +378,6 @@ func _run_bus_proc(part_id: String, trigger_kind: int, at: Vector3, enemy: Node3
 		return true
 	var ran := [false]
 	var c := Triggers.Commitment.new(trigger_kind, "orbital:" + part_id, Triggers.DISCRETE_PROC, at, enemy, damage, 0, part_id)
-	b.post(c)
 	var resolver := func(comm: Triggers.Commitment, draw: float) -> void:
 		if comm == c:
 			ran[0] = true
@@ -387,7 +386,7 @@ func _run_bus_proc(part_id: String, trigger_kind: int, at: Vector3, enemy: Node3
 		var build = ctx.get("build") if ctx != null else null
 		if build != null and build.has_method("resolve_commitment"):
 			build.resolve_commitment(comm, draw)
-	b.run(resolver, _proc_rng)
+	b.run_one(c, resolver, _proc_rng)
 	return ran[0]
 
 
@@ -598,8 +597,10 @@ func _drain_pending_procs(limit := PENDING_PROC_DRAIN_PER_TICK) -> void:
 	while idx < n and drained < limit:
 		var job: Array = _pending_procs[idx]
 		idx += 1
+		if not is_instance_valid(job[0]):
+			continue
 		var enemy := job[0] as Node3D
-		if not is_instance_valid(enemy):
+		if enemy == null:
 			continue
 		var eb := enemy as EnemyBase
 		if eb != null:
@@ -772,6 +773,7 @@ func _step_orbitals(delta: float, enemies: Array) -> void:
 	if _satellite_mm != null:
 		_satellite_mm.visible_instance_count = count
 	var sh_orb = _horde_spatial_hash()
+	var orb_hits := 0
 	for i in count:
 		var a := _orbit_angle + TAU * float(i) / float(count)
 		var pos := centre + Vector3(cos(a) * radius, ORBIT_HEIGHT, sin(a) * radius)
@@ -786,8 +788,12 @@ func _step_orbitals(delta: float, enemies: Array) -> void:
 			var base_col: Color = Palette.COPPER if furnace else ORBITAL_COLORS[i % ORBITAL_COLORS.size()]
 			var col := base_col.lerp(Palette.AMBER, clampf(0.14 * float(tier), 0.0, 0.45))
 			_satellite_mm.set_instance_color(i, col)
+		if sh_orb != null and orb_hits >= 2:
+			continue
 		var orb_candidates: Array = sh_orb.query_radius(pos, ORBIT_HIT_RADIUS + 2.5, 0.5) if sh_orb != null else enemies
 		for enemy in orb_candidates:
+			if sh_orb != null and orb_hits >= 2:
+				break
 			var e := enemy as Node3D
 			var epos := e.global_position
 			var dx := epos.x - pos.x
@@ -804,6 +810,7 @@ func _step_orbitals(delta: float, enemies: Array) -> void:
 			if d2 > reach * reach:
 				continue
 			_satellite_hit_cd[eid] = _clock + ORBIT_HIT_COOLDOWN
+			orb_hits += 1
 			var tangent := Vector3(-sin(a), 0.0, cos(a))
 			_run_bus_proc("orbital_flywheel", Triggers.Kind.ON_HIT, pos, e, dmg, func(proc_scale: float) -> void:
 				var scaled_dmg := dmg * proc_scale
@@ -829,11 +836,16 @@ func _trigger_gyro_foundry(at: Vector3, primary: Node3D, enemies: Array) -> void
 	var sh_gyro = _horde_spatial_hash()
 	var candidates: Array = sh_gyro.query_radius(at, GYRO_FOUNDRY_RADIUS, 0.5, primary) if sh_gyro != null else enemies
 	for enemy in candidates:
+		if sh_gyro != null and hits >= 3:
+			break
 		var e := enemy as Node3D
 		if e == primary or (e.has_method("is_dead") and e.is_dead()):
 			continue
 		if e.global_position.distance_to(at) <= GYRO_FOUNDRY_RADIUS:
-			_deal_proc(e, quake_dmg, e.global_position - at, 5.5)
+			if sh_gyro != null:
+				_enqueue_pending_proc(e, quake_dmg, 5.5, at, Palette.AMBER)
+			else:
+				_deal_proc(e, quake_dmg, e.global_position - at, 5.5)
 			hits += 1
 	if ctx != null and ctx.has_method("break_props"):
 		ctx.break_props(at, GYRO_FOUNDRY_RADIUS, "gyro_foundry")

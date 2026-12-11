@@ -23,6 +23,7 @@ var ground: Callable
 var _watch
 var _mesh := ImmediateMesh.new()
 var _clock := 0.0
+var _wo_accum := 0.0
 
 
 func _init() -> void:
@@ -54,6 +55,15 @@ func _process(delta: float) -> void:
 		paint({}, Vector3.ZERO)
 		return
 	_clock += delta
+	var tree := get_tree() if is_inside_tree() else null
+	var horde_on := tree != null and tree.root != null and bool(tree.root.get_meta("horde_active", false))
+	if horde_on and delta > 0.0:
+		_wo_accum += delta
+		if _wo_accum < 0.048:
+			return
+		_wo_accum = 0.0
+	else:
+		_wo_accum = 0.0
 	paint(_watch.escape(), ball.call())
 
 

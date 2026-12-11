@@ -57,6 +57,8 @@ func setup(tuning_ref) -> void:
 
 	visible = false
 	_refresh()
+	set_process(false)
+	visibility_changed.connect(func(): set_process(visible))
 
 
 func _process(_delta: float) -> void:

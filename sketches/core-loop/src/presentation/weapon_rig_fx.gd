@@ -46,6 +46,7 @@ var _heat := 0.0
 var _last_fire_seq := -1
 var _last_sig := ""
 var _cutaway_dressed := false
+var _horde_ink_stripped := false
 
 static var _mesh_cache := {}
 
@@ -184,6 +185,21 @@ func on_shot_fired(shot_kind := "plain", strength := 1.0) -> void:
 
 
 func step(delta: float, driver_snap: Dictionary = {}, reduced_motion := false) -> void:
+	if not _horde_ink_stripped and is_inside_tree() and get_tree() != null and get_tree().root != null and bool(get_tree().root.get_meta("horde_active", false)):
+		_horde_ink_stripped = true
+		for scope in [_ring_mount, _carriage]:
+			if scope != null and is_instance_valid(scope):
+				for sub in scope.find_children("*", "MeshInstance3D", true, false):
+					var mi := sub as MeshInstance3D
+					mi.set_meta("no_ink", true)
+					if mi.material_override != null:
+						mi.material_override = InkOutline.strip(mi.material_override)
+					elif mi.mesh != null:
+						for si in mi.mesh.get_surface_count():
+							var ov := mi.get_surface_override_material(si)
+							var src := ov if ov != null else mi.mesh.surface_get_material(si)
+							if src != null and src.next_pass != null:
+								mi.set_surface_override_material(si, InkOutline.strip(src))
 	var dt := clampf(delta, 0.0, 0.08)
 	if not driver_snap.is_empty():
 		var seq := int(driver_snap.get("fire_seq", -1))
@@ -279,6 +295,7 @@ func _rebuild_attachments() -> void:
 	_ring_mount = null
 	_carriage = null
 	_cutaway_dressed = false
+	_horde_ink_stripped = false
 	if _active_mods.is_empty():
 		return
 	_ring_mount = Node3D.new()
@@ -290,11 +307,15 @@ func _rebuild_attachments() -> void:
 	for mod_id in _active_mods:
 		var built := _build_mod(mod_id)
 		if built != null:
+			for sub in built.find_children("*", "GeometryInstance3D", true, false):
+				(sub as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			var target := _ring_mount if mod_id in ["chain_arc", "frost"] else _carriage
 			target.add_child(built)
 			_mod_nodes[mod_id] = built
-	InkOutline.apply(_ring_mount, "pilot", _heat_materials)
-	InkOutline.apply(_carriage, "pilot", _heat_materials)
+	var horde_now := is_inside_tree() and get_tree() != null and get_tree().root != null and bool(get_tree().root.get_meta("horde_active", false))
+	if not horde_now:
+		InkOutline.apply(_ring_mount, "pilot", _heat_materials)
+		InkOutline.apply(_carriage, "pilot", _heat_materials)
 	_apply_kinematics(1.0)
 	_apply_heat_glow()
 

@@ -779,7 +779,7 @@ func _physics_process(delta: float) -> void:
 	flow.physics_step(delta)
 	if flow.in_play():
 		var horde_on: bool = combat != null and combat.spatial_hash.size() > combat.HORDE_NEAR_CAP
-		if not horde_on or (Engine.get_physics_frames() & 1) == 0 or (player.kit != null and (player.kit.hooked or player.intent.harpoon_pressed or player.intent.harpoon_held)):
+		if not horde_on or (Engine.get_physics_frames() % 6) == 5 or (player.kit != null and (player.kit.hooked or player.intent.harpoon_pressed or player.intent.harpoon_held)):
 			aim_along(camera.aim_origin(), camera.aim_forward())
 	if experimental_bridge != null and not get_tree().paused:
 		experimental_bridge.live_step(delta)

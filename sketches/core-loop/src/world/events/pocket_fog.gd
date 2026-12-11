@@ -111,7 +111,19 @@ func _event(action: String, row: Dictionary, _context: Dictionary) -> void:
 			_visual.visible = false
 
 
+var _pfog_accum := 0.0
+
+
 func _process(_delta: float) -> void:
+	if not active and not announced:
+		return
+	var tree := get_tree() if is_inside_tree() else null
+	var root := tree.root if tree != null else null
+	if root != null and bool(root.get_meta("horde_active", false)):
+		_pfog_accum += _delta
+		if _pfog_accum < 0.064:
+			return
+		_pfog_accum = 0.0
 	_sync_motion()
 
 

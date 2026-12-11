@@ -570,7 +570,20 @@ func _clutter_batch(label: String, mesh: Mesh, buffer: PackedFloat32Array) -> Mu
 	batches.append(view)
 	return view
 
+var _sd_idle_accum := 0.0
+
+
 func _process(delta: float) -> void:
+	var tree := get_tree() if is_inside_tree() else null
+	var root := tree.root if tree != null else null
+	if (_prot_hidden or not visible) and _prep.is_empty() and root != null and bool(root.get_meta("horde_active", false)):
+		_sd_idle_accum += delta
+		if _sd_idle_accum < 0.10:
+			return
+		delta = _sd_idle_accum
+		_sd_idle_accum = 0.0
+	else:
+		_sd_idle_accum = 0.0
 	var started := Time.get_ticks_usec()
 	_work(delta)
 	last_process_usec = Time.get_ticks_usec() - started

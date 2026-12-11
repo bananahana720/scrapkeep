@@ -171,6 +171,9 @@ func _init() -> void:
 	_backdrop = ColorRect.new()
 	_backdrop.color = Color(Palette.CHARCOAL, 0.94)
 	_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	set_process(false)
+	ready.connect(func(): set_process(is_visible_in_tree()))
+	visibility_changed.connect(func(): set_process(is_visible_in_tree() if is_inside_tree() else visible))
 	add_child(_backdrop)
 	_title = _label("CUSTOMIZE", UiTokens.HEADING)
 	_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT

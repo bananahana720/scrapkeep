@@ -475,21 +475,24 @@ func _first_enemy(from: Vector3, to: Vector3, bolt_radius: float, snapshot: Arra
 	for entry in snapshot:
 		if entry["dead"]:
 			continue
+		if not exclude.is_empty() and int(entry["id"]) in exclude:
+			continue
+		var centre: Vector3 = entry["centre"]
+		var bound_reach: float = float(entry["bound"]) + bolt_radius + span
+		if centre.distance_squared_to(from) > bound_reach * bound_reach:
+			continue
 		var enemy = entry["enemy"]
 		if not is_instance_valid(enemy) or enemy.is_dead():
 			entry["dead"] = true
 			continue
-		if not exclude.is_empty() and int(entry["id"]) in exclude:
-			continue
-		var centre: Vector3 = entry["centre"]
 		if enemy.global_position.distance_squared_to(centre) > 0.04:
 			_refresh_entry(entry)
 			if entry["dead"]:
 				continue
 			centre = entry["centre"]
-		var bound_reach: float = float(entry["bound"]) + bolt_radius + span
-		if centre.distance_squared_to(from) > bound_reach * bound_reach:
-			continue
+			bound_reach = float(entry["bound"]) + bolt_radius + span
+			if centre.distance_squared_to(from) > bound_reach * bound_reach:
+				continue
 		for weak in entry["weak"]:
 			var at: Vector3 = weak["at"]
 			var near := Geometry3D.get_closest_point_to_segment(at, from, to)

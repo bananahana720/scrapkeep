@@ -45,6 +45,7 @@ func setup(ctx_ref, audio_ref) -> void:
 	audio = audio_ref
 	name = "PanelFx"
 	ctx.events.panel_gained.connect(_on_panel_gained)
+	set_process(false)
 	ctx.events.run_started.connect(_on_run_started)
 
 
@@ -89,6 +90,7 @@ func _on_panel_gained(panel_id: String, _count: int, _at: Vector3, jackpot: bool
 
 
 func _wait(panel_id: String, jackpot: bool) -> void:
+	set_process(true)
 	if _waiting.size() < POP_ROWS:
 		_waiting.append([panel_id, jackpot, 1])
 		return
@@ -131,12 +133,21 @@ func next_pop_row() -> int:
 	for row in POP_ROWS:
 		if float(_row_left[row]) <= 0.0:
 			_row_left[row] = ROW_HOLD
+			set_process(true)
 			return row
 	return -1
 
 
 func _process(delta: float) -> void:
+	var any_active := false
 	for row in _row_left.size():
-		_row_left[row] = maxf(float(_row_left[row]) - delta, 0.0)
+		var left := maxf(float(_row_left[row]) - delta, 0.0)
+		_row_left[row] = left
+		if left > 0.0:
+			any_active = true
 	if not _waiting.is_empty():
 		_release()
+		if not _waiting.is_empty():
+			any_active = true
+	if not any_active:
+		set_process(false)

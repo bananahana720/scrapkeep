@@ -677,6 +677,7 @@ static func mount_pilot_wearables(pilot: Node, accent_color: Color = Palette.ARC
 			bone_rest_inv * (spec.offset as Vector3)
 		)
 		apply_materials(mi, accent_color)
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ba.add_child(mi)
 		out[String(spec.key)] = ba
 	return out

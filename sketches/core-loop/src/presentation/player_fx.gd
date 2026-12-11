@@ -513,6 +513,8 @@ func _boon(at: Vector3) -> void:
 	var p: GPUParticles3D = _boons[_boon_next]
 	_boon_next = (_boon_next + 1) % _boons.size()
 	var pm := p.process_material as ParticleProcessMaterial
+	if not p.visible:
+		p.visible = true
 	FxLibrary.fire(p, "", "", boon_count(might), at, _glow(heat_tint(dominant_color()), 1.1 + 0.7 * heat_k(might)))
 	spawned["boon"] = spawned.get("boon", 0) + 1
 
@@ -1685,6 +1687,8 @@ func _draw_overdrive(delta: float) -> void:
 	if _flecks.emitting != on:
 		FxLibrary.set_heat(_flecks)
 		FxLibrary.set_heat(_embers)
+		_flecks.visible = on
+		_embers.visible = on
 		_flecks.emitting = on
 		_embers.emitting = on
 
@@ -1757,6 +1761,7 @@ func _draw_carve() -> void:
 		_carve.amount_ratio = clampf((0.35 + 0.65 * steep) * (0.7 + 0.3 * might) * fast, 0.1, 1.0)
 	if _carve.emitting != on:
 		FxLibrary.set_heat(_carve)
+		_carve.visible = on
 		_carve.emitting = on
 		if on:
 			spawned["carve"] = spawned.get("carve", 0) + 1
@@ -1770,6 +1775,8 @@ func column(tint: Color, at := Vector3.INF) -> void:
 	p.set_instance_shader_parameter("tint", _glow(heat_tint(tint), 1.15))
 	p.amount_ratio = clampf(0.5 + 0.5 * might, 0.0, 1.0)
 	FxLibrary.set_heat(p)
+	if not p.visible:
+		p.visible = true
 	p.restart()
 	p.emitting = true
 	spawned["column"] = spawned.get("column", 0) + 1
@@ -1793,6 +1800,11 @@ func _emitter(pm: ParticleProcessMaterial, shape: PrimitiveMesh, amount: int, li
 	p.explosiveness = 1.0 if one_shot else 0.0
 	p.local_coords = false
 	p.emitting = false
+	p.visible = false
+	if one_shot:
+		p.finished.connect(func():
+			if is_instance_valid(p) and not p.emitting:
+				p.visible = false)
 	p.use_fixed_seed = true
 	p.seed = FxLibrary.SEED
 	p.visibility_aabb = AABB(Vector3(-10, -6, -10), Vector3(20, 14, 20))
@@ -2293,7 +2305,7 @@ func _process(delta: float) -> void:
 		var pframe := Engine.get_physics_frames()
 		var ran_phys := pframe != _pfx_last_pframe
 		_pfx_last_pframe = pframe
-		if ran_phys and _pfx_horde_accum < 0.014:
+		if _pfx_horde_accum < (0.048 if ran_phys else 0.032):
 			return
 		step_delta = _pfx_horde_accum
 		_pfx_horde_accum = 0.0

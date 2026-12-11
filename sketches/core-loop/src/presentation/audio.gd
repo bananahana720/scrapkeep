@@ -897,6 +897,8 @@ var _mix_accum := 0.0
 var _au_last_pframe := 0
 var _au_poll_pframe := 0
 var _au_did_poll := false
+var _au_horde_accum := 0.0
+var _au_last_paused := false
 
 
 func _process(delta: float) -> void:
@@ -914,19 +916,31 @@ func _process(delta: float) -> void:
 	var pframe_poll := Engine.get_physics_frames()
 	var ran_phys_poll := pframe_poll != _au_poll_pframe
 	_au_poll_pframe = pframe_poll
+	if _horde_on_cached and not _launch_armed and _cannon_queue.is_empty() and _ace_ahead.is_empty() and (ace == null or not ace.active()):
+		_au_horde_accum += delta
+		var buf_ok := _music_pb == null or (_ring_capacity - _music_pb.get_frames_available()) >= 768
+		if ran_phys_poll or (_au_horde_accum < 0.014 and _notes.is_empty() and buf_ok):
+			return
+		_au_horde_accum = 0.0
+	else:
+		_au_horde_accum = 0.0
 	var allow_poll := not _horde_on_cached or not ran_phys_poll
-	var mid_poll := allow_poll and (_poll_step % (6 if _horde_on_cached else 4)) == 0
-	var slow_poll := allow_poll and (_poll_step % (12 if _horde_on_cached else 8)) == 0
+	var mid_poll := allow_poll and (_poll_step % (8 if _horde_on_cached else 4)) == 0
+	var slow_poll := allow_poll and (_poll_step % (24 if _horde_on_cached else 8)) == 0
 	_au_did_poll = mid_poll or slow_poll
 	if allow_poll:
 		_poll_step += 1
 	_ear_accum += delta
 	_mix_accum += delta / maxf(Engine.time_scale, 0.05)
-	if is_inside_tree() and (ctx == null or ctx.flow == null or not ctx.flow.in_play() or get_tree().paused):
+	var tree := get_tree() if is_inside_tree() else null
+	var paused := tree != null and tree.paused
+	if tree != null and (ctx == null or ctx.flow == null or not ctx.flow.in_play() or paused):
 		_step_menu_sounds()
-	engine.pause_gain = 0.45 if get_tree().paused else 1.0
-	if ace != null:
-		ace.pause_gain = engine.pause_gain
+	if paused != _au_last_paused:
+		_au_last_paused = paused
+		engine.pause_gain = 0.45 if paused else 1.0
+		if ace != null:
+			ace.pause_gain = engine.pause_gain
 	if mid_poll:
 		var r_node = ctx.get("root") if ctx != null else null
 		if r_node != null and is_instance_valid(r_node):
@@ -976,10 +990,11 @@ func _pump(virtual_frames := -1) -> void:
 		_ace_arrival_stage = 0
 		_ace_arrival_at = -1
 		_ace_return(stage, engine.next_bar())
-	if ace != null:
-		ace.set_fight_floor(_ace_fight_floor())
-		_answer_release()
 	var ace_live := ace != null and ace.active()
+	if ace != null and (ace_live or ace.lead_returned):
+		if ace_live:
+			ace.set_fight_floor(_ace_fight_floor())
+		_answer_release()
 	_hand_over_band()
 	_release_grid()
 	if _summary_due >= 0 and engine.clock >= _summary_due:
@@ -987,7 +1002,7 @@ func _pump(virtual_frames := -1) -> void:
 	if not live_output:
 		var now := _transport_usec()
 		var owed := virtual_frames if virtual_frames >= 0 else int((now - _virtual_usec) * Harmony.RATE / 1000000.0)
-		if owed > 0 and (virtual_frames >= 0 or SimClock.ticks or owed >= 192):
+		if owed > 0 and (virtual_frames >= 0 or SimClock.ticks or owed >= 384):
 			var limit := 192 if virtual_frames < 0 and not SimClock.ticks else 8192
 			var requested := mini(owed, limit)
 			var frames := _park_render_limit(requested)
@@ -1025,15 +1040,16 @@ func _pump(virtual_frames := -1) -> void:
 	var pframe := Engine.get_physics_frames()
 	var ran_physics := pframe != _au_last_pframe
 	_au_last_pframe = pframe
-	var defer_horde_audio := not ace_live and not _launch_armed and _horde_on_cached and ((ran_physics and buffered >= 512) or (_au_did_poll and buffered >= 1280))
+	var defer_horde_audio := not ace_live and not _launch_armed and _horde_on_cached and ((ran_physics and buffered >= 256) or (_au_did_poll and buffered >= 768) or buffered >= 1408)
 	var want_frames := frames if ace_live else maxi(0, target - buffered)
-	var horde_cap := (128 if ran_physics else (192 if buffered >= 1536 else 256))
+	var horde_cap := (128 if ran_physics else 384)
 	var max_chunk := (1024 if buffered < 1536 else 512) if ace_live else (horde_cap if _horde_on_cached else (256 if buffered >= 1024 else 384))
 	var wanted := mini(mini(frames, want_frames), max_chunk)
 	frames = _park_render_limit(wanted)
-	if defer_horde_audio or (not ace_live and not _launch_armed and _horde_on_cached and buffered >= 2560):
+	if defer_horde_audio:
 		frames = 0
-	if frames > 0 and (ace_live or frames >= 192 or buffered * 4 < queue_target * 3):
+	var min_push := 384 if _horde_on_cached else 192
+	if frames > 0 and (ace_live or frames >= min_push or buffered * 4 < queue_target * 3):
 		_render_music(frames, ace_live)
 		_music_pb.push_buffer(out_music)
 		_stinger_pb.push_buffer(engine.out_stinger)
@@ -2277,7 +2293,11 @@ func _connect_all(events) -> void:
 			_play_site_flip("cracked_cache:%d,%d" % [roundi(at.x), roundi(at.z)])
 		else:
 			_play_site_flip("activity:%s:%d,%d" % [id, roundi(at.x), roundi(at.z)]))
-	events.synergy_discovered.connect(func(id: String, _category: String, _first: bool): tune_found(id))
+	events.synergy_discovered.connect(func(id: String, _category: String, _first: bool):
+		if Engine.is_in_physics_frame() and is_inside_tree() and get_tree().root != null and bool(get_tree().root.get_meta("horde_active", false)):
+			call_deferred("tune_found", id)
+		else:
+			tune_found(id))
 	events.flow_changed.connect(_on_flow_changed)
 	events.world_entered.connect(func(world: int): _flow_queue.append(["world", world]))
 	events.stage_entered.connect(_on_stage_entered)
@@ -2911,6 +2931,8 @@ func _book_park_drop(event_id: String, cue: Dictionary) -> void:
 
 
 func _guard_park_bookings() -> void:
+	if _park_cues.is_empty():
+		return
 	var director = _park_director()
 	if director == null:
 		return

@@ -120,6 +120,10 @@ func category_of(id: String) -> String:
 	return _entries[id]["category"] if _entries.has(id) else "build"
 
 
+func entry_info(id: String) -> Dictionary:
+	return (_entries[id] as Dictionary).duplicate() if _entries.has(id) else {}
+
+
 func entries(category := "", profile = null) -> Array:
 	var list: Array = []
 	var known_cb := Callable(self, "known")
@@ -396,7 +400,8 @@ func _process(delta: float) -> void:
 	if not in_play:
 		flush_pending_io()
 		return
-	var root_node = flow.get("root")
+	var flow_ctx = flow.get("ctx") if flow != null else null
+	var root_node = flow_ctx.get("root") if flow_ctx != null else (flow.get("root") if flow != null else null)
 	if root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false)):
 		_pending_idle = 0.0
 		return
@@ -412,7 +417,8 @@ func _exit_tree() -> void:
 func _should_defer_io() -> bool:
 	if not Engine.is_in_physics_frame() or flow == null or not flow.has_method("in_play") or not flow.in_play():
 		return false
-	var root_node = flow.get("root")
+	var flow_ctx = flow.get("ctx")
+	var root_node = flow_ctx.get("root") if flow_ctx != null else flow.get("root")
 	return root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
 
 

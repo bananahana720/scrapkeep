@@ -105,15 +105,29 @@ static func _watch_reach_sq(d: Dictionary, is_wave: bool) -> float:
 	return 2500.0
 
 
+var _horde_accum := 0.0
+
+
 func step(delta: float) -> void:
 	_clock += delta
-	_standing = -1.0
-	_escape = {}
 	if _hit_pending:
 		_hit_pending = false
 		_last_hit = _clock
 	if not is_inside_tree() or not ball.is_valid():
+		_standing = -1.0
+		_escape = {}
 		return
+	var root_node = get_tree().root
+	if root_node != null and bool(root_node.get_meta("horde_active", false)):
+		_horde_accum += delta
+		if (Engine.get_physics_frames() & 1) != 0:
+			return
+		delta = _horde_accum
+		_horde_accum = 0.0
+	else:
+		_horde_accum = 0.0
+	_standing = -1.0
+	_escape = {}
 	var at: Vector3 = ball.call()
 	var group_count := get_tree().get_node_count_in_group(Threat.GROUP)
 	if group_count != _last_group_count or (Engine.get_physics_frames() % 24) == 0:

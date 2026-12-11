@@ -107,10 +107,10 @@ const HORDE_GOVERNED_GLYPH_CAP := 2
 const HORDE_GOVERNED_GLYPH_THREAT_CAP := 1
 const HORDE_MOOK_GLYPH_CAP := 1
 const HORDE_MOOK_THREAT_CAP := 1
-const HORDE_BURST_CAP := 2
-const HORDE_BURST_THREAT_CAP := 2
-const HORDE_FX_CAP := 2
-const HORDE_FX_THREAT_CAP := 2
+const HORDE_BURST_CAP := 1
+const HORDE_BURST_THREAT_CAP := 1
+const HORDE_FX_CAP := 1
+const HORDE_FX_THREAT_CAP := 1
 const MOOK_GLYPH_KINDS := ["enemy_struck", "shot_fired", "strike_deflected"]
 var _threat_duck_until := 0.0
 var _threat_node_wired := false
@@ -327,6 +327,11 @@ func _on_core(_source: String, at: Vector3, _count: int) -> void:
 
 
 func _on_synergy(id: String, category: String, _first_time: bool) -> void:
+	if not is_instance_valid(_root_cached):
+		_root_cached = ctx.get("root") if ctx != null else null
+	if Engine.is_in_physics_frame() and ((_root_cached != null and bool(_root_cached.get_meta("horde_active", false))) or (ctx != null and ctx.flow != null and ctx.flow.in_play())):
+		add_ring.call_deferred(id, CodexStyle.category_color(category))
+		return
 	add_ring(id, CodexStyle.category_color(category))
 
 
@@ -981,7 +986,7 @@ func _process(delta: float) -> void:
 		var pframe := Engine.get_physics_frames()
 		var ran_phys := pframe != _vfx_last_pframe
 		_vfx_last_pframe = pframe
-		if ran_phys and _horde_step_accum < 0.014:
+		if _horde_step_accum < (0.048 if ran_phys else 0.032):
 			return
 		step_delta = _horde_step_accum
 		_horde_step_accum = 0.0

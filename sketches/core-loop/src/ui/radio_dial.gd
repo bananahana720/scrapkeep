@@ -179,7 +179,17 @@ static func tint(name: String) -> Color:
 var _dial_accum := 0.0
 
 
+var _dial_poll_accum := 0.0
+
+
 func _process(delta: float) -> void:
+	if not visible and delta > 0.0:
+		_dial_poll_accum += delta
+		if _dial_poll_accum < 0.064:
+			return
+		_dial_poll_accum = 0.0
+	else:
+		_dial_poll_accum = 0.0
 	visible = deck != null and deck.is_live()
 	if not visible:
 		_said = ""

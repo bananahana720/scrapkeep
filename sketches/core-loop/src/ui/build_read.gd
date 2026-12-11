@@ -38,6 +38,9 @@ func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	PageShell.dress_hand_panel(self, UiTokens.Hand.KEEPER, UiTokens.GAP_L, UiTokens.GAP_M)
 	custom_minimum_size = Vector2(VIEW.x + UiTokens.GAP_XL, 0)
+	set_process(false)
+	ready.connect(func(): set_process(is_visible_in_tree()))
+	visibility_changed.connect(func(): set_process(is_visible_in_tree() if is_inside_tree() else visible))
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", UiTokens.GAP_XS)
 	add_child(box)

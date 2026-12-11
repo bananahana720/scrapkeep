@@ -107,7 +107,7 @@ func note_fire(bonus_id: String, target: Node3D, at: Vector3) -> void:
 func step(delta: float) -> void:
 	_clock += delta
 	if _refresh_countdown <= 0:
-		_refresh_countdown = 12
+		_refresh_countdown = 24
 		refresh()
 	else:
 		_refresh_countdown -= 1
@@ -200,29 +200,40 @@ func _is_crit(enemy: Node3D, result: Dictionary) -> bool:
 
 
 func _step_splinters() -> void:
-	var due := []
-	for s in _splinters:
-		if float(s["at"]) <= _clock:
-			due.append(s)
-	for s in due:
-		_splinters.erase(s)
+	var horde_on := ctx.root != null and bool(ctx.root.get_meta("horde_active", false))
+	var fired := 0
+	var i := _splinters.size() - 1
+	while i >= 0:
+		var s: Dictionary = _splinters[i]
+		if float(s["at"]) > _clock:
+			i -= 1
+			continue
+		_splinters.remove_at(i)
 		var target: Node3D = s["enemy"].get_ref()
 		if not is_instance_valid(target) or (target.has_method("is_dead") and target.is_dead()):
 			var near: Array = build.enemies_near(s["where"], SPLINTER_REACH, 1)
 			target = near[0] if not near.is_empty() else null
-		if target == null:
-			continue
-		var fx = _effects()
-		if fx != null:
-			fx.arc(s["where"] + Vector3.UP * 1.5, target.global_position + Vector3.UP * 0.6, Palette.VERDIGRIS)
-		build.item_hit(target, float(s["damage"]) / maxf(0.01, build.sheet.mod("weapon_damage")))
-		note_fire("noticed", target, target.global_position)
+		if target != null:
+			var fx = _effects()
+			if fx != null:
+				fx.arc(s["where"] + Vector3.UP * 1.5, target.global_position + Vector3.UP * 0.6, Palette.VERDIGRIS)
+			build.item_hit(target, float(s["damage"]) / maxf(0.01, build.sheet.mod("weapon_damage")))
+			note_fire("noticed", target, target.global_position)
+			fired += 1
+			if horde_on and fired >= 1:
+				break
+		i -= 1
 
 
 func _step_teeth(delta: float) -> void:
-	for tooth in _teeth:
-		tooth["life"] -= delta
-	_teeth = _teeth.filter(func(tooth): return float(tooth["life"]) > 0.0)
+	var p_idx := _teeth.size() - 1
+	while p_idx >= 0:
+		var t_life := float(_teeth[p_idx]["life"]) - delta
+		if t_life <= 0.0:
+			_teeth.remove_at(p_idx)
+		else:
+			_teeth[p_idx]["life"] = t_life
+		p_idx -= 1
 	if _teeth.is_empty():
 		_bitten.clear()
 	if not has("bench_teeth") or not ctx.flow.in_play():
@@ -238,11 +249,18 @@ func _step_teeth(delta: float) -> void:
 		_rolled = 0.0
 	_last_ball = ball
 	var tooth_phase := int(Engine.get_physics_frames() % 3)
+	var horde_on := ctx.root != null and bool(ctx.root.get_meta("horde_active", false))
+	var tooth_hits := 0
+	var tooth_cap := 1 if horde_on else 9999
+	var scanned := 0
 	for ti in _teeth.size():
 		if (ti % 3) != tooth_phase:
 			continue
+		if horde_on and (tooth_hits >= tooth_cap or scanned >= 2):
+			break
+		scanned += 1
 		var tooth = _teeth[ti]
-		for enemy in build.enemies_near(tooth["at"], TOOTH_REACH, 4):
+		for enemy in build.enemies_near(tooth["at"], TOOTH_REACH, 2 if horde_on else 4):
 			var key := "%d:%d" % [int(tooth["id"]), enemy.get_instance_id()]
 			if float(_bitten.get(key, -INF)) + TOOTH_REBITE > _clock:
 				continue
@@ -252,6 +270,9 @@ func _step_teeth(delta: float) -> void:
 			if fx != null:
 				fx.spark(tooth["at"] + Vector3.UP * 0.4, Palette.RUST)
 			note_fire("bench_teeth", enemy, tooth["at"])
+			tooth_hits += 1
+			if horde_on and tooth_hits >= tooth_cap:
+				break
 
 
 func _carving() -> bool:

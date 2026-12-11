@@ -124,6 +124,7 @@ var _speed_tier := 0
 var _redraw_defer := false
 var _redraw_dirty := false
 var _redraw_force := true
+var _redraw_queued := false
 var _recompute_parts_sig: Array = []
 var _recompute_tier := -1
 var _recompute_shot_mask := -1
@@ -164,9 +165,9 @@ const GLACIER_TARGETS := 4
 const ROD_STRIKE_BATCH := 1
 const ARC_TARGETS := 6
 const HORDE_BUS_ROOT_BUDGET := 14
-const HORDE_BUS_STEADY_ROOTS := 2
+const HORDE_BUS_STEADY_ROOTS := 1
 const HORDE_BUS_EVENT_BUDGET := 22
-const HORDE_BUS_STEADY_EVENTS := 4
+const HORDE_BUS_STEADY_EVENTS := 2
 const HORDE_BUS_BACKLOG_EVENTS := 28
 const HORDE_SLAM_BUDGET := 2
 const HORDE_SYNERGY_STRIKE_BUDGET := 9
@@ -178,6 +179,9 @@ const HORDE_LAND_BUDGET := 1
 var _pending_rod_shots := 0
 var _pending_cogs := 0
 var _cog_defer_streak := 0
+var _horde_pickup_count := 0
+var _horde_pickup_at := Vector3.ZERO
+var _horde_pickup_lent := false
 var _lenticular_state := {}
 var _live: Array = []
 var _discovered := {}
@@ -270,6 +274,8 @@ func setup(ctx_ref) -> void:
 	ctx.events.stage_cleared.connect(_on_stage_cleared_contracts)
 	ctx.events.world_fact.connect(_on_world_fact_overrides)
 	makers.setup()
+	if _codex() != null and not _declared:
+		_declare()
 
 
 func pattern_level(pattern_id: String) -> int:
@@ -525,6 +531,8 @@ var _director_cached = null
 var _run_cached = null
 var _stage_pay_stage := -1
 var _stage_pay_cached := 1.0
+var _horde_loot_accum := 0.0
+var _lenticular_tag_set := {}
 
 
 var _lenticular_panel_set := {}
@@ -597,6 +605,7 @@ func _sync_lenticular_cache(run) -> void:
 					"dmg": float(ms.get("damage", 0.0)),
 					"elem": elem,
 					"pid": pid,
+					"fk": "frost:%.2f" % float(ms.get("radius_m", 2.0)) if elem == "frost" else elem,
 					"is_bus": String(ms.get("hook", "")) == "trigger_bus",
 					"flash_id": "lenticular_" + pid,
 					"flash_icon": "el_" + elem if elem != "" else "cat_offense",
@@ -775,6 +784,7 @@ func resolve_commitment(c: Triggers.Commitment, draw: float) -> void:
 			_lent_ef_seen.clear()
 		var cell_x := roundi(c.at.x * 0.5)
 		var cell_z := roundi(c.at.z * 0.5)
+		var cell_key := (cell_x & 0xFFFF) | ((cell_z & 0xFFFF) << 16)
 		var applied_elems := {}
 		var batched_hit_dmg := 0.0
 		var batched_hit_part := ""
@@ -787,23 +797,27 @@ func resolve_commitment(c: Triggers.Commitment, draw: float) -> void:
 				if elem == "":
 					ef_arg = field
 				elif elem == "frost":
-					var fk := "frost:%.2f" % float(mspec.get("radius_m", 2.0))
+					var fk: String = String(meta["fk"]) if has_metas else ("frost:%.2f" % float(mspec.get("radius_m", 2.0)))
 					if not applied_elems.has(fk):
 						applied_elems[fk] = true
-						var fcell := "%s:%d:%d" % [fk, cell_x, cell_z]
-						if not _lent_ef_seen.has(fcell):
-							_lent_ef_seen[fcell] = true
+						var seen_d: Dictionary = _lent_ef_seen.get(fk, {})
+						if not seen_d.has(cell_key):
+							seen_d[cell_key] = true
+							_lent_ef_seen[fk] = seen_d
 							ef_arg = field
 				elif not applied_elems.has(elem):
 					applied_elems[elem] = true
-					var ecell := "%s:%d:%d" % [elem, cell_x, cell_z]
-					if not _lent_ef_seen.has(ecell):
-						_lent_ef_seen[ecell] = true
+					var seen_e: Dictionary = _lent_ef_seen.get(elem, {})
+					if not seen_e.has(cell_key):
+						seen_e[cell_key] = true
+						_lent_ef_seen[elem] = seen_e
 						ef_arg = field
 			var mid := String(mspec.get("id", ""))
 			var vtag := String(mspec.get("verb_tag", ""))
-			if ef_arg != null or vtag == "curse_synergy" or not _lenticular_state.has("lenticular_tags") or (mid != "" and not (_lenticular_state["lenticular_tags"] as Array).has(mid)):
+			if ef_arg != null or vtag == "curse_synergy" or mid == "" or not _lenticular_tag_set.has(mid):
 				Parts.resolve_lenticular_spec(mspec, c, _lenticular_state, ef_arg, run)
+				if mid != "":
+					_lenticular_tag_set[mid] = true
 			if not meta.is_empty():
 				var dmg := float(meta["dmg"])
 				if dmg > 0.0 and (has_field or elem == ""):
@@ -812,7 +826,7 @@ func resolve_commitment(c: Triggers.Commitment, draw: float) -> void:
 						var pid := String(meta["pid"])
 						batched_hit_part = pid if pid != "" else c.part_id
 					_on_lenticular_spec_resolved(c, mspec, buffs, meta, true, false)
-				else:
+				elif bool(meta["is_bus"]):
 					_on_lenticular_spec_resolved(c, mspec, buffs, meta, has_field and elem != "")
 			else:
 				var dmg := float(mspec.get("damage", 0.0))
@@ -821,7 +835,7 @@ func resolve_commitment(c: Triggers.Commitment, draw: float) -> void:
 					if batched_hit_part == "":
 						batched_hit_part = String(mspec.get("part_id", c.part_id))
 					_on_lenticular_spec_resolved(c, mspec, buffs, meta, true, false)
-				else:
+				elif String(mspec.get("hook", "")) == "trigger_bus":
 					_on_lenticular_spec_resolved(c, mspec, buffs, meta, has_field and elem != "")
 		if batched_hit_dmg > 0.0 and c.enemy != null and is_instance_valid(c.enemy):
 			item_hit(c.enemy, batched_hit_dmg * c.base_proc, "", batched_hit_part)
@@ -837,15 +851,17 @@ func resolve_commitment(c: Triggers.Commitment, draw: float) -> void:
 					var bfk := "frost:2.50"
 					if not applied_elems.has(bfk):
 						applied_elems[bfk] = true
-						var bfcell := "%s:%d:%d" % [bfk, cell_x, cell_z]
-						if not _lent_ef_seen.has(bfcell):
-							_lent_ef_seen[bfcell] = true
+						var seen_bf: Dictionary = _lent_ef_seen.get(bfk, {})
+						if not seen_bf.has(cell_key):
+							seen_bf[cell_key] = true
+							_lent_ef_seen[bfk] = seen_bf
 							bf_arg = field
 				elif not applied_elems.has(belem):
 					applied_elems[belem] = true
-					var bcell := "%s:%d:%d" % [belem, cell_x, cell_z]
-					if not _lent_ef_seen.has(bcell):
-						_lent_ef_seen[bcell] = true
+					var seen_be: Dictionary = _lent_ef_seen.get(belem, {})
+					if not seen_be.has(cell_key):
+						seen_be[cell_key] = true
+						_lent_ef_seen[belem] = seen_be
 						bf_arg = field
 			Parts.resolve_pair_bond_spec(bspec, c, _lenticular_state, bf_arg)
 		return
@@ -855,7 +871,7 @@ func resolve_commitment(c: Triggers.Commitment, draw: float) -> void:
 		var lent_out := Parts.resolve_lenticular_commitment(c, field, run)
 		_on_lenticular_resolved(c, lent_out)
 		return
-	if c.kind == Triggers.Kind.ON_DAMAGE_TAKEN or c.kind == Triggers.Kind.ON_HIT:
+	if c.kind == Triggers.Kind.ON_DAMAGE_TAKEN or (c.kind == Triggers.Kind.ON_HIT and effects.has_armed_hit()):
 		effects.resolve_globals(c)
 	var entries: Array = effects.by_kind.get(c.kind, [])
 	if entries.is_empty():
@@ -888,11 +904,17 @@ func _step_loot(delta: float) -> void:
 	if tier > _speed_tier:
 		_post(Triggers.Kind.ON_SPEED_TIER_UP, "speed", Triggers.DISCRETE_PROC, ctx.player.ball_position(), null, tier)
 	_speed_tier = tier
-	effects.tick(delta, bus)
-	if _horde_active():
-		var pend_n: int = bus.pending.size()
-		var root_budget := HORDE_BUS_ROOT_BUDGET if pend_n > 6 else HORDE_BUS_STEADY_ROOTS
-		var event_budget := HORDE_BUS_BACKLOG_EVENTS if pend_n > 24 else (HORDE_BUS_EVENT_BUDGET if pend_n > 6 else HORDE_BUS_STEADY_EVENTS)
+	var horde_now := _horde_active()
+	var pend_n: int = bus.pending.size()
+	if horde_now and pend_n == 0 and (Engine.get_physics_frames() & 1) == 0:
+		_horde_loot_accum += delta
+		return
+	var step_dt := delta + _horde_loot_accum
+	_horde_loot_accum = 0.0
+	effects.tick(step_dt, bus)
+	if horde_now:
+		var root_budget := 16 if pend_n > 16 else (6 if pend_n > 4 else HORDE_BUS_STEADY_ROOTS)
+		var event_budget := 32 if pend_n > 16 else (12 if pend_n > 4 else HORDE_BUS_STEADY_EVENTS)
 		bus.run(resolve_commitment, loot_rng, root_budget, event_budget)
 	else:
 		bus.run(resolve_commitment, loot_rng, 0)
@@ -1139,6 +1161,8 @@ func _on_tread_struck(enemy: Node3D, kind: String, force: float) -> void:
 
 func _step_tread(delta: float) -> void:
 	_tread_recovery = maxf(0.0, _tread_recovery - delta)
+	if _tread_hits.is_empty():
+		return
 	var hits := _tread_hits
 	_tread_hits = []
 	var prev_part := _active_proc_part
@@ -1156,14 +1180,41 @@ func _apply_shell() -> void:
 	_note_air_factor()
 
 
+func _want_chunks() -> int:
+	var want := Accretion.chunks_for(ctx.run.mass)
+	return mini(want, 6) if _horde_active() else want
+
+
 func _redraw() -> void:
 	if _redraw_defer:
 		_redraw_dirty = true
 		return
-	_redraw_dirty = false
-	var need: bool = _redraw_force or accretion.chunk_count() != Accretion.chunks_for(ctx.run.mass)
+	var need: bool = _redraw_force or accretion.chunk_count() != _want_chunks()
 	if not need:
+		_redraw_dirty = false
 		return
+	if Engine.is_in_physics_frame() and (_horde_active() or (ctx != null and ctx.flow != null and ctx.flow.in_play())):
+		_redraw_dirty = true
+		if not _redraw_queued:
+			_redraw_queued = true
+			_flush_horde_redraw.call_deferred()
+		return
+	_redraw_dirty = false
+	_redraw_force = false
+	accretion.show_build(ctx.run.mass, ctx.run.parts, sheet.synergies, ctx.run.heft_class())
+	panel_shell.show_panels(ctx.run.panels, ctx.run.run_seed)
+
+
+func _flush_horde_redraw() -> void:
+	_redraw_queued = false
+	if not is_inside_tree() or ctx == null or ctx.run == null or accretion == null or panel_shell == null:
+		return
+	if _redraw_defer:
+		return
+	if not (_redraw_force or accretion.chunk_count() != _want_chunks()):
+		_redraw_dirty = false
+		return
+	_redraw_dirty = false
 	_redraw_force = false
 	accretion.show_build(ctx.run.mass, ctx.run.parts, sheet.synergies, ctx.run.heft_class())
 	panel_shell.show_panels(ctx.run.panels, ctx.run.run_seed)
@@ -1297,17 +1348,18 @@ func _on_scrap_collected(_amount: int, _at: Vector3, _total: int) -> void:
 		sheet.max_hp_bonus += mass_hp - _mass_hp
 		_mass_hp = mass_hp
 		ctx.run.set_max_hp(HullMark.ceiling(ctx.run, ctx.run.base_max_hp() + sheet.max_hp_bonus))
-		_redraw_force = true
 		if horde:
 			var ftick := Engine.get_physics_frames()
-			if _redraw_defer or ftick - _horde_redraw_tick < 18:
+			if _redraw_defer or ftick - _horde_redraw_tick < 24:
 				_redraw_dirty = true
 			else:
+				_redraw_force = true
 				_horde_redraw_tick = ftick
 				_redraw()
 		else:
+			_redraw_force = true
 			_redraw()
-	elif accretion.chunk_count() != Accretion.chunks_for(ctx.run.mass):
+	elif accretion.chunk_count() != _want_chunks():
 		if horde:
 			var ftick := Engine.get_physics_frames()
 			if _redraw_defer or ftick - _horde_redraw_tick < 18:
@@ -1432,6 +1484,9 @@ func reset_queues() -> void:
 	_pending_rod_shots = 0
 	_pending_cogs = 0
 	_cog_defer_streak = 0
+	_horde_pickup_count = 0
+	_horde_pickup_at = Vector3.ZERO
+	_horde_pickup_lent = false
 	_lent_ef_frame = -1
 	_lent_ef_seen.clear()
 	_rod_budget = ROD_PER_SECOND
@@ -1888,11 +1943,15 @@ func _physics_process(delta: float) -> void:
 		_glide_seen = gliding_now
 		if shell_fitted():
 			_refresh_air_mod()
+	var horde_now := _horde_active()
+	var b_tick := Engine.get_physics_frames()
 	_step_tread(delta)
-	makers.step(delta)
+	if not horde_now or b_tick % 6 == 5:
+		makers.step(delta * 6.0 if horde_now else delta)
 	_rod_budget = minf(ROD_PER_SECOND, _rod_budget + ROD_PER_SECOND * delta)
 	_shrapnel_budget = minf(SHRAPNEL_PER_SECOND, _shrapnel_budget + SHRAPNEL_PER_SECOND * delta)
-	scrap.magnet_scale = sheet.magnet * effects.magnet_boost()
+	if not horde_now or (b_tick % 3) == 0:
+		scrap.magnet_scale = sheet.magnet * effects.magnet_boost()
 	clock.paused = shop.clock_paused()
 	clock.cursed = ctx.run.cursed()
 	clock.advance(delta, ctx.run.run_time, ctx.flow.in_stage())
@@ -1903,15 +1962,24 @@ func _physics_process(delta: float) -> void:
 			_place_rib_caches()
 		if not scrapless():
 			_redraw_defer = true
-			var taken: Array[Vector3] = scrap.step(ball, speed, delta)
+			var ran_scrap: bool = not horde_now or (b_tick % 3) == 0
+			var taken: Array[Vector3] = []
+			if ran_scrap:
+				taken = scrap.step(ball, speed, delta * 3.0 if horde_now else delta)
 			if not taken.is_empty():
 				var has_rod := _has_lightning_rod
 				var has_pickup_listeners := not (effects.by_kind.get(Triggers.Kind.ON_PICKUP, []) as Array).is_empty()
 				ctx.run.add_scrap(taken.size(), taken[0])
+				var horde_pick := _horde_active()
 				if has_pickup_listeners:
-					if _horde_active() and taken.size() > 1:
-						var batch_proc := Triggers.DISCRETE_PROC * minf(float(taken.size()), 4.0)
-						_post(Triggers.Kind.ON_PICKUP, "scrap", batch_proc, taken[0])
+					if horde_pick:
+						_horde_pickup_count += taken.size()
+						_horde_pickup_at = taken[0]
+						_horde_pickup_lent = false
+						if _horde_pickup_count >= 4 or (Engine.get_physics_frames() & 3) == 0:
+							var batch_proc := Triggers.DISCRETE_PROC * minf(float(_horde_pickup_count), 4.0)
+							_horde_pickup_count = 0
+							_post(Triggers.Kind.ON_PICKUP, "scrap", batch_proc, _horde_pickup_at)
 					elif taken.size() <= 3:
 						for pos in taken:
 							_post(Triggers.Kind.ON_PICKUP, "scrap", Triggers.DISCRETE_PROC, pos)
@@ -1927,9 +1995,21 @@ func _physics_process(delta: float) -> void:
 						or not (_lenticular_bonds_by_kind[Triggers.Kind.ON_PICKUP] as Array).is_empty()
 					)
 					if has_lent_pickup:
-						_post(Triggers.Kind.ON_PICKUP, "scrap", Triggers.DISCRETE_PROC, taken[0])
+						if horde_pick:
+							_horde_pickup_count += taken.size()
+							_horde_pickup_at = taken[0]
+							_horde_pickup_lent = true
+							if _horde_pickup_count >= 4 or (Engine.get_physics_frames() & 3) == 0:
+								_horde_pickup_count = 0
+								_post(Triggers.Kind.ON_PICKUP, "scrap", Triggers.DISCRETE_PROC, _horde_pickup_at)
+						else:
+							_post(Triggers.Kind.ON_PICKUP, "scrap", Triggers.DISCRETE_PROC, taken[0])
 				if has_rod and _rod_budget >= 1.0:
 					_pending_rod_shots = mini(_pending_rod_shots + taken.size(), int(ROD_PER_SECOND))
+			if taken.is_empty() and _horde_pickup_count > 0 and (Engine.get_physics_frames() & 3) == 0:
+				var pend_proc := Triggers.DISCRETE_PROC if _horde_pickup_lent else Triggers.DISCRETE_PROC * minf(float(_horde_pickup_count), 4.0)
+				_horde_pickup_count = 0
+				_post(Triggers.Kind.ON_PICKUP, "scrap", pend_proc, _horde_pickup_at)
 			if taken.is_empty() and _pending_rod_shots > 0 and _has_lightning_rod and _rod_budget >= 1.0:
 				var rod_target: Node3D = null
 				var rod_queried := false
@@ -1948,7 +2028,7 @@ func _physics_process(delta: float) -> void:
 					_lightning_rod_hit(ball, rod_target)
 			elif not _has_lightning_rod:
 				_pending_rod_shots = 0
-			if not scrap.cog_values.is_empty():
+			if ran_scrap and not scrap.cog_values.is_empty():
 				for value in scrap.cog_values:
 					_pending_cogs += int(value)
 			if _pending_cogs > 0:
@@ -1960,29 +2040,39 @@ func _physics_process(delta: float) -> void:
 					ctx.events.cogs_collected.emit(cog_pay, ctx.run.cogs)
 				else:
 					_cog_defer_streak += 1
-			var had_panel: bool = not scrap.panel_takes.is_empty()
+			var had_panel: bool = ran_scrap and not scrap.panel_takes.is_empty()
 			if had_panel:
 				for take in scrap.panel_takes:
 					ctx.run.add_panel(String(take["id"]), take["at"], bool(take["jackpot"]))
 			_redraw_defer = false
 			if _redraw_dirty:
 				var ftick := Engine.get_physics_frames()
-				if not _horde_active() or (ftick - _horde_redraw_tick >= 24):
+				if not horde_now or ((ftick % 24) == 11 and ftick - _horde_redraw_tick >= 24):
 					_horde_redraw_tick = ftick
 					_redraw()
-			_step_fabricators(ball, delta)
+		var horde_tick := horde_now
+		var ftick := Engine.get_physics_frames()
+		if not horde_tick or (ftick % 6) == 2:
+			var world_dt := delta * 6.0 if horde_tick else delta
+			_step_fabricators(ball, world_dt)
+	var horde_out := horde_now
+	var ftick_out := Engine.get_physics_frames()
+	if not horde_out or (ftick_out % 6) == 2:
+		var out_dt := delta * 6.0 if horde_out else delta
 		if ctx.run.armor_mode:
-			_step_armor(ball, delta)
+			_step_armor(ball, out_dt)
 		if gates.step(ball, _heading()):
 			ctx.events.reward_offered.emit(gates.offers)
 	_step_elements(ball, delta)
 	_step_synergies(ball, delta)
 	field.step(delta)
 	_step_loot(delta)
-	for score in lanes.step(delta):
-		if ctx.codex != null:
-			ctx.codex.mark_discovered(score[0], score[1], PARTICIPANTS)
-	scrap.flush_multimeshes()
+	if not horde_now or (b_tick % 5) == 4:
+		for score in lanes.step(delta * 5.0 if horde_now else delta):
+			if ctx.codex != null:
+				ctx.codex.mark_discovered(score[0], score[1], PARTICIPANTS)
+	if not horde_now or (b_tick % 3) == 2:
+		scrap.flush_multimeshes()
 
 
 func _step_fabricators(ball: Vector3, delta: float) -> void:
@@ -1995,6 +2085,8 @@ func _step_fabricators(ball: Vector3, delta: float) -> void:
 
 
 func _step_elements(ball: Vector3, delta: float) -> void:
+	if _trail <= 0.0 and _shots.is_empty() and _slams.is_empty() and Engine.get_physics_frames() % 4 != 0:
+		return
 	if _trail > 0.0:
 		_trail -= delta
 		_trail_ticks += 1
@@ -2046,10 +2138,13 @@ func _arc_burst(at: Vector3, strength: float) -> void:
 
 func _frost_ring(at: Vector3) -> void:
 	field.apply("frost", at, "slam")
+	var horde := _horde_active()
+	if horde:
+		return
 	var existing: int = field.slab_count()
 	if existing >= 40:
 		return
-	var step := 2 if (existing >= 24 or _horde_active()) else 1
+	var step := 2 if existing >= 24 else 1
 	for i in range(0, 6, step):
 		var angle := TAU * float(i) / 6.0
 		field.apply("frost", at + Vector3(cos(angle), 0.0, sin(angle)) * REFREEZE_RING, "slam")
@@ -2179,9 +2274,10 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 				hits += 1
 	else:
 		_tesla_clock = 0.0
-	if not _pinwheel_cut.is_empty():
+	if not _pinwheel_cut.is_empty() and (not horde or (Engine.get_physics_frames() & 3) == 0):
+		var cut_dt := delta * 4.0 if horde else delta
 		for id in _pinwheel_cut.keys():
-			_pinwheel_cut[id] -= delta
+			_pinwheel_cut[id] -= cut_dt
 			if _pinwheel_cut[id] <= 0.0:
 				_pinwheel_cut.erase(id)
 	if _has_pinwheel and ctx.player.speed_tier() >= PINWHEEL_TIER:
@@ -2189,7 +2285,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 		if _pinwheel_clock <= 0.0:
 			_pinwheel_clock = PINWHEEL_EVERY
 			field.flash_ring(ball, PINWHEEL_RADIUS, Palette.AMBER)
-		if Engine.get_physics_frames() % 3 == 0:
+		if (not horde and Engine.get_physics_frames() % 3 == 0) or (horde and Engine.get_physics_frames() % 6 == 0):
 			var hits := 0
 			for enemy in _enemies_near(ball, PINWHEEL_RADIUS, PINWHEEL_TARGETS):
 				if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):

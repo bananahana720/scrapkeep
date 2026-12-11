@@ -192,7 +192,24 @@ func set_rows(rows: Array) -> void:
 	_refresh()
 
 
+var _nixie_horde_accum := 0.0
+
+
 func _process(delta: float) -> void:
+	if not visible:
+		set_process(false)
+		_nixie_horde_accum = 0.0
+		return
+	var tree := get_tree() if is_inside_tree() else null
+	var root := tree.root if tree != null else null
+	if root != null and bool(root.get_meta("horde_active", false)) and delta > 0.0:
+		_nixie_horde_accum += delta
+		if _nixie_horde_accum < 0.024:
+			return
+		delta = _nixie_horde_accum
+		_nixie_horde_accum = 0.0
+	else:
+		_nixie_horde_accum = 0.0
 	advance(delta)
 
 

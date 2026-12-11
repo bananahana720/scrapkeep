@@ -325,7 +325,20 @@ func _sync() -> void:
 			a.set_quality(low, reduced_motion)
 
 
+var _wfx_accum := 0.0
+
+
 func _process(delta: float) -> void:
+	var tree := get_tree() if is_inside_tree() else null
+	var root := tree.root if tree != null else null
+	if root != null and bool(root.get_meta("horde_active", false)) and delta > 0.0:
+		_wfx_accum += delta
+		if _wfx_accum < 0.025:
+			return
+		delta = _wfx_accum
+		_wfx_accum = 0.0
+	else:
+		_wfx_accum = 0.0
 	_follow()
 	_step_wake(delta)
 	_rank_wait -= delta

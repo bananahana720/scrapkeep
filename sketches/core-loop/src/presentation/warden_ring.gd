@@ -167,12 +167,24 @@ func phase_visual_state() -> Dictionary:
 	}
 
 
+var _ring_accum := 0.0
+
+
 func _process(delta: float) -> void:
 	if not MotionPrefs.reduced_motion:
 		_clock += delta
 	if _fit_wait > 0:
 		_fit_wait -= 1
 		return
+	var tree := get_tree() if is_inside_tree() else null
+	var horde_on := tree != null and tree.root != null and bool(tree.root.get_meta("horde_active", false))
+	if horde_on and delta > 0.0:
+		_ring_accum += delta
+		if _ring_accum < 0.032:
+			return
+		_ring_accum = 0.0
+	else:
+		_ring_accum = 0.0
 	_sync()
 
 

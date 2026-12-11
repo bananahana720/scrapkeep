@@ -89,6 +89,8 @@ var _lamp_accum := 0.032
 
 
 func _process(delta: float) -> void:
+	if _lamps.is_empty():
+		return
 	if _lamps.size() > 12:
 		_lamp_accum += delta
 		if _lamp_accum < 0.032:

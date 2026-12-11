@@ -219,17 +219,28 @@ func set_flight(from: Vector3, arc_bump: float) -> void:
 	_cut_bound()
 
 
+func _horde_active() -> bool:
+	if not is_inside_tree():
+		return false
+	var tree := get_tree()
+	return tree != null and tree.root != null and bool(tree.root.get_meta("horde_active", false))
+
+
 func set_progress(value: float) -> void:
 	var armed := progress < 1.0
 	progress = clampf(value, 0.0, 1.0)
 	var skip_repaint := _painter != null and _last_painted_progress >= 0.0 \
 		and not (armed and progress >= 1.0) and progress > 0.0 and progress < 1.0
 	if skip_repaint:
+		var horde_on := _horde_active()
 		if type == Threat.Type.WAVE:
-			if _last_painted_age >= 0.0 and age >= _last_painted_age and (age - _last_painted_age) < 0.045:
+			var wave_gap := 0.095 if horde_on else 0.045
+			if _last_painted_age >= 0.0 and age >= _last_painted_age and (age - _last_painted_age) < wave_gap:
 				return
-		elif absf(progress - _last_painted_progress) < 0.032:
-			return
+		else:
+			var prog_gap := (0.050 if _driven else 0.085) if horde_on else 0.032
+			if absf(progress - _last_painted_progress) < prog_gap:
+				return
 	_repaint()
 	if armed and progress >= 1.0:
 		went_live.emit()

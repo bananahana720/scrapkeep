@@ -347,6 +347,9 @@ func _physics_process(delta: float) -> void:
 
 func _lead_chase(delta: float, to_ball: Vector3, lead: float) -> void:
 	_move(delta, _toward(_intercept(lead)))
+	if lod_tier != LodTier.NEAR:
+		AttackBudget.withdraw(self)
+		return
 	if _rest <= 0.0 and _wants_vault(to_ball):
 		if AttackBudget.ask(self):
 			_begin_vault()

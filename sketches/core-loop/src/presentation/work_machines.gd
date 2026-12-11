@@ -302,11 +302,26 @@ static func _paint(root: Node) -> void:
 		view.mesh = _painted[source]
 
 
+var _wm_accum := 0.0
+
+
 func _process(delta: float) -> void:
-	_tick(minf(delta, 0.1))
+	if machines.is_empty():
+		return
+	var tree := get_tree() if is_inside_tree() else null
+	var horde_on := tree != null and tree.root != null and bool(tree.root.get_meta("horde_active", false))
+	if horde_on and delta > 0.0:
+		_wm_accum += delta
+		if _wm_accum < 0.040:
+			return
+		delta = _wm_accum
+		_wm_accum = 0.0
+	else:
+		_wm_accum = 0.0
+	_tick(minf(delta, 0.1), horde_on)
 
 
-func _tick(delta: float) -> void:
+func _tick(delta: float, horde_on := false) -> void:
 	if machines.is_empty():
 		return
 	var motion_on := EnemyMotion.motion_scale > 0.0 and not MotionPrefs.reduced_motion
@@ -324,7 +339,8 @@ func _tick(delta: float) -> void:
 				ball_pos = player.shown_position()
 			if player.has_method("planar_velocity"):
 				ball_speed = player.planar_velocity().length()
-		foes = get_tree().get_nodes_in_group("enemy") if is_inside_tree() else []
+		if not horde_on:
+			foes = get_tree().get_nodes_in_group("enemy") if is_inside_tree() else []
 	var react_r2 := REACT_RADIUS_M * REACT_RADIUS_M
 	for m in machines:
 		var want_cadence := 1.0

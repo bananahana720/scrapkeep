@@ -138,9 +138,10 @@ func drop_formation_lane() -> void:
 func _physics_process(delta: float) -> void:
 	if _dead:
 		return
-	if not _lod_manual_tick and _lod_horde_active and _lod_horde_rank >= 4 and not _is_priority and not is_telegraphing() and _knocked_speed() < 1.0:
+	if not _lod_manual_tick and _lod_horde_active and _lod_horde_rank >= 2 and not _is_priority and not is_telegraphing() and _knocked_speed() < 1.0:
 		_swarm_accum += delta
-		if (lod_slot_id() + Engine.get_physics_frames()) % 3 != 0:
+		var stride := 8 if _lod_horde_rank >= 8 else 6
+		if (lod_slot_id() + Engine.get_physics_frames()) % stride != 0:
 			return
 		delta = _swarm_accum
 		_swarm_accum = 0.0
@@ -159,7 +160,7 @@ func _physics_process(delta: float) -> void:
 	var desired := Vector3.ZERO
 	match swarm.state:
 		swarm.State.SCATTERED:
-			if lod_tier == LodTier.FAR or (_lod_horde_active and (lod_tier != LodTier.NEAR or _lod_horde_rank >= 6)):
+			if lod_tier == LodTier.FAR or (_lod_horde_active and (lod_tier != LodTier.NEAR or _lod_horde_rank >= 2)):
 				desired = _follow(ball, speed).limit_length(MAX_SPEED)
 			else:
 				desired = (_follow(ball, speed) + _spread()).limit_length(MAX_SPEED)
@@ -225,6 +226,7 @@ func _lead_into_pin() -> void:
 		pins_led += 1
 		_knock = to.normalized() * (Weapons.PIN_MIN_SPEED + PIN_LAUNCH)
 		velocity = Vector3(_knock.x, velocity.y, _knock.z)
+		_track_knocked()
 		if fleet != null:
 			fleet.on_follower_launched(self, enemy)
 		return

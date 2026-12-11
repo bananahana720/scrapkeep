@@ -602,6 +602,10 @@ func resolve(c, draw: float) -> void:
 		resolve_entry(entry, c, draw)
 
 
+func has_armed_hit() -> bool:
+	return _armed_hit > 0.0
+
+
 func is_part_ready(part_id: String) -> bool:
 	return _clock >= float(_ready_at.get(part_id, -1.0))
 

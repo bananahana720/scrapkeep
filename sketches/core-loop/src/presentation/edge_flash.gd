@@ -27,6 +27,7 @@ func _init() -> void:
 	name = "EdgeFlash"
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	set_anchors_preset(Control.PRESET_FULL_RECT)
+	set_process(false)
 
 
 func flash(toward: Vector2, tint: Color, strength: float, seconds: float) -> void:
@@ -38,6 +39,7 @@ func flash(toward: Vector2, tint: Color, strength: float, seconds: float) -> voi
 	_left = _life
 	alpha = _peak
 	_notch_left = NOTCH_S if direction != Vector2.ZERO else 0.0
+	set_process(true)
 	queue_redraw()
 
 
@@ -55,6 +57,7 @@ func pulse_rim(tint: Color, strength: float, seconds: float, band := ACCENT_BAND
 	_left = _life
 	alpha = _peak
 	_notch_left = 0.0
+	set_process(true)
 	queue_redraw()
 
 
@@ -79,11 +82,14 @@ func weight(edge: Vector2) -> float:
 
 func _process(delta: float) -> void:
 	if _left <= 0.0 and _notch_left <= 0.0:
+		set_process(false)
 		return
 	_left = maxf(0.0, _left - delta)
 	_notch_left = maxf(0.0, _notch_left - delta)
 	alpha = _peak * ease(_left / _life, 0.6) if _life > 0.0 else 0.0
 	queue_redraw()
+	if _left <= 0.0 and _notch_left <= 0.0:
+		set_process(false)
 
 
 static func notch_points(toward: Vector2, view: Vector2) -> PackedVector2Array:
