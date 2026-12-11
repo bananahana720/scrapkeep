@@ -47,6 +47,7 @@ var _tremor_ready := 0.0
 var _splinters: Array = []
 var _splinter_budget := SPLINTER_PER_SECOND
 var _tooth_serial := 0
+var _tooth_cursor := 0
 var _refresh_countdown := 0
 
 
@@ -74,6 +75,7 @@ func reset() -> void:
 	_signature = ""
 	_announced.clear()
 	_spare_armed = false
+	_tooth_cursor = 0
 	_clear_flight()
 
 
@@ -150,6 +152,7 @@ func _clear_flight() -> void:
 	_teeth.clear()
 	_bitten.clear()
 	_splinters.clear()
+	_tooth_cursor = 0
 	_last_ball = Vector3.INF
 	_rolled = 0.0
 
@@ -248,16 +251,20 @@ func _step_teeth(delta: float) -> void:
 	else:
 		_rolled = 0.0
 	_last_ball = ball
-	var tooth_phase := int(Engine.get_physics_frames() % 3)
-	var horde_on := ctx.root != null and bool(ctx.root.get_meta("horde_active", false))
+	var n := _teeth.size()
+	if n == 0:
+		_tooth_cursor = 0
+		return
+	var horde_on: bool = (ctx.root != null and bool(ctx.root.get_meta("horde_active", false))) or (build != null and build.has_method("horde_active") and bool(build.horde_active()))
 	var tooth_hits := 0
 	var tooth_cap := 1 if horde_on else 9999
+	var scan_cap := mini(n, 2 if horde_on else maxi(1, ceili(float(n) / 3.0)))
+	var start := _tooth_cursor % n
 	var scanned := 0
-	for ti in _teeth.size():
-		if (ti % 3) != tooth_phase:
-			continue
-		if horde_on and (tooth_hits >= tooth_cap or scanned >= 2):
+	for offset in scan_cap:
+		if horde_on and tooth_hits >= tooth_cap:
 			break
+		var ti := (start + offset) % n
 		scanned += 1
 		var tooth = _teeth[ti]
 		for enemy in build.enemies_near(tooth["at"], TOOTH_REACH, 2 if horde_on else 4):
@@ -273,6 +280,7 @@ func _step_teeth(delta: float) -> void:
 			tooth_hits += 1
 			if horde_on and tooth_hits >= tooth_cap:
 				break
+	_tooth_cursor = (start + maxi(1, scanned)) % n
 
 
 func _carving() -> bool:

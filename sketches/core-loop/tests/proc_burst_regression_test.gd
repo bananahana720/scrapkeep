@@ -49,6 +49,8 @@ func _run() -> void:
 	_clear_enemies()
 	await _test_horde_loose_panel_preservation(ball)
 	_clear_enemies()
+	await _test_horde_bench_teeth_no_starvation(ball)
+	_clear_enemies()
 	await _test_reset_clears_all_queues(ball)
 
 	_reset()
@@ -366,6 +368,57 @@ func _test_horde_loose_panel_preservation(ball: Vector3) -> void:
 	_game.events.near_miss.emit("charge", ball)
 	_game.events.near_miss.emit("charge", ball)
 	_t.eq("juice._on_near_miss throttles repeat bursts within 120ms in horde mode", juice.rumble_log.size() - r_before, 1)
+
+
+func _test_horde_bench_teeth_no_starvation(ball: Vector3) -> void:
+	var near := _spawn_horde_field(ball, 6, 24)
+	await physics_frame
+	var build = _game.build
+	build.makers.reset()
+	_set_parts(["pin_setter", "ten_pin", "clean_break"])
+	var bonuses: Array = build.maker_bonuses()
+	_t.check("bench_teeth active under horde mode", build.horde_active() and "bench_teeth" in bonuses,
+		"horde=%s bonuses=%s" % [str(build.horde_active()), str(bonuses)])
+
+	# 1 tooth: previously phase-locked to index 2 when makers.step runs on b_tick % 6 == 5.
+	var hp0: float = near[0].hp
+	var fires0 := int(build.makers.fires.get("bench_teeth", 0))
+	build.makers.lay_tooth(near[0].global_position)
+	for _f in 12:
+		await physics_frame
+	_t.check("1 tooth triggers cleanly in horde mode without phase lock",
+		near[0].hp < hp0 and int(build.makers.fires.get("bench_teeth", 0)) > fires0,
+		"hp=%.1f->%.1f fires=%d->%d" % [hp0, near[0].hp, fires0, int(build.makers.fires.get("bench_teeth", 0))])
+
+	# 2 teeth on separate targets: both teeth get scanned fairly across staggered steps.
+	build.makers.reset()
+	_set_parts(["pin_setter", "ten_pin", "clean_break"])
+	build.maker_bonuses()
+	var hp1: float = near[1].hp
+	var hp2: float = near[2].hp
+	var fires1 := int(build.makers.fires.get("bench_teeth", 0))
+	build.makers.lay_tooth(near[1].global_position)
+	build.makers.lay_tooth(near[2].global_position)
+	for _f in 18:
+		await physics_frame
+	_t.check("2 teeth both trigger cleanly in horde mode",
+		near[1].hp < hp1 and near[2].hp < hp2 and int(build.makers.fires.get("bench_teeth", 0)) >= fires1 + 2,
+		"hp1=%.1f->%.1f hp2=%.1f->%.1f fires=%d" % [hp1, near[1].hp, hp2, near[2].hp, int(build.makers.fires.get("bench_teeth", 0))])
+
+	# 6 teeth where only the 6th sits under an enemy: cursor rotates through all teeth without starving tail indices.
+	build.makers.reset()
+	_set_parts(["pin_setter", "ten_pin", "clean_break"])
+	build.maker_bonuses()
+	var hp3: float = near[3].hp
+	for i in 5:
+		build.makers.lay_tooth(ball + Vector3(80.0 + float(i) * 3.0, 0.0, 80.0))
+	build.makers.lay_tooth(near[3].global_position)
+	for _f in 24:
+		await physics_frame
+	_t.check("6th tooth triggers cleanly via rotating cursor in horde mode",
+		near[3].hp < hp3,
+		"hp3=%.1f->%.1f teeth=%d" % [hp3, near[3].hp, build.makers.teeth().size()])
+	build.makers.reset()
 
 
 func _test_reset_clears_all_queues(ball: Vector3) -> void:

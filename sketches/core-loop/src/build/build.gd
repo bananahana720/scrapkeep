@@ -1966,6 +1966,8 @@ func _physics_process(delta: float) -> void:
 			var taken: Array[Vector3] = []
 			if ran_scrap:
 				taken = scrap.step(ball, speed, delta * 3.0 if horde_now else delta)
+			else:
+				scrap.step_panels(ball, speed, delta)
 			if not taken.is_empty():
 				var has_rod := _has_lightning_rod
 				var has_pickup_listeners := not (effects.by_kind.get(Triggers.Kind.ON_PICKUP, []) as Array).is_empty()
@@ -2040,10 +2042,11 @@ func _physics_process(delta: float) -> void:
 					ctx.events.cogs_collected.emit(cog_pay, ctx.run.cogs)
 				else:
 					_cog_defer_streak += 1
-			var had_panel: bool = ran_scrap and not scrap.panel_takes.is_empty()
+			var had_panel: bool = not scrap.panel_takes.is_empty()
 			if had_panel:
 				for take in scrap.panel_takes:
 					ctx.run.add_panel(String(take["id"]), take["at"], bool(take["jackpot"]))
+				scrap.panel_takes.clear()
 			_redraw_defer = false
 			if _redraw_dirty:
 				var ftick := Engine.get_physics_frames()
