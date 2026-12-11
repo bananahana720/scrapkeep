@@ -43,7 +43,7 @@ static func reset_for_tests() -> void:
 
 
 static func warm_materials() -> Array[Material]:
-	return [_build_water_material(), _build_beam_material()]
+	return [water_material(), _build_beam_material()]
 
 
 func setup() -> void:
@@ -52,7 +52,7 @@ func setup() -> void:
 	_quad = PlaneMesh.new()
 	_plane.name = "WaterSurface"
 	_plane.mesh = _quad
-	_water_material = _make_water_material()
+	_water_material = water_material()
 	_plane.material_override = _water_material
 	_plane.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(_plane)
@@ -243,11 +243,7 @@ static func _klaxon_beam_mesh() -> ArrayMesh:
 	return st.commit()
 
 
-func _make_water_material() -> ShaderMaterial:
-	return _build_water_material()
-
-
-static func _build_water_material() -> ShaderMaterial:
+static func water_material(banks := false) -> ShaderMaterial:
 	if _water_shader == null:
 		_water_shader = Shader.new()
 		_water_shader.code = """shader_type spatial;
@@ -260,6 +256,7 @@ uniform vec3 seafoam_col : source_color = vec3(0.68, 0.82, 0.78);
 uniform vec3 crest_col : source_color = vec3(0.89, 0.91, 0.83);
 uniform vec3 ink_col : source_color = vec3(0.16, 0.21, 0.23);
 uniform float motion = 1.0;
+uniform bool banks = false;
 varying vec3 v_world;
 
 void vertex() {
@@ -283,12 +280,20 @@ void fragment() {
 	col = mix(col, seafoam_col, sea_t);
 	col = mix(col, crest_col, crest_t);
 	col = mix(col, ink_col, ink_t * 0.85);
+	float opacity = clamp(mix(0.78, 0.95, crest_t), 0.0, 0.96);
+	if (banks) {
+		float edge = min(min(UV.x, 1.0 - UV.x), 3.0 * min(UV.y, 1.0 - UV.y));
+		float shore = edge - 0.028 * (flow + foam_b);
+		opacity *= smoothstep(0.0, 0.05, shore);
+		col = mix(col, crest_col, 0.78 * (1.0 - smoothstep(0.04, 0.08, shore)));
+	}
 	ALBEDO = col;
-	ALPHA = clamp(mix(0.78, 0.95, crest_t), 0.0, 0.96);
+	ALPHA = opacity;
 }
 """
 	var mat := ShaderMaterial.new()
 	mat.shader = _water_shader
+	mat.set_shader_parameter("banks", banks)
 	mat.set_shader_parameter("foam_map", _WIND_RIBBON)
 	mat.set_shader_parameter("streak_map", _EROSION_ATLAS)
 	mat.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion else 1.0)

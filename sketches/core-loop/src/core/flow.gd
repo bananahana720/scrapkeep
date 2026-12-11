@@ -421,10 +421,10 @@ func _begin_run(chosen: Resource) -> void:
 		ctx.profile.set_last_pilot(chosen.id)
 	Secrets.roll_door(ctx.profile)
 	var variant_debuts := ShiftVariants.consume_debuts(ctx.profile, _is_bot())
-	_save_profile("profile_door_save")
 	ctx.run.route_seed = int(ctx.tuning.base("route_seed")) if ctx.tuning != null else 0
 	ctx.run.begin(chosen)
 	ShiftVariants.attach_run(ctx.run, ctx.profile, variant_debuts, _is_bot())
+	_save_profile("profile_door_save")
 	_seed_companion()
 	_taken_part = ""
 	ctx.events.run_started.emit(chosen.id)

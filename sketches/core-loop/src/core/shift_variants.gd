@@ -14,12 +14,8 @@ const HIGHDRAFT_ECLIPSE := "highdraft_eclipse"
 
 const BUILT := [OVERTIME, DAM_NIGHT_SHIFT, CREW_SHORT, MALPAIS_MONSOON, HIGHDRAFT_ECLIPSE]
 
-const WORLD_VARIANT_GATES := {
-	MALPAIS_MONSOON: "waking_stilled",
-	HIGHDRAFT_ECLIPSE: "highdraft_reached",
-}
-
 const RUN_KEY := "shift_variants"
+const SIGNED_KEY := "signed_shift_variant"
 const OVERTIME_PAID_KEY := "overtime_panel_stage"
 
 const DEBUT_STAT_PREFIX := "shift.variant_seen."
@@ -59,6 +55,7 @@ const MONSOON_CACHES := {
 	"park_pit": {
 		"id": "cracked_cache",
 		"row": "monsoon_pit_cache",
+		"runoff": true,
 		"site": "leach_pads",
 		"at": Vector2(240.0, -760.0),
 		"face": Vector2(-1.0, 0.0),
@@ -67,6 +64,7 @@ const MONSOON_CACHES := {
 	"park_sinkhole": {
 		"id": "cracked_cache",
 		"row": "monsoon_sinkhole_cache",
+		"runoff": true,
 		"site": "west_trench",
 		"at": Vector2(-568.0, 104.0),
 		"face": Vector2(1.0, 0.0),
@@ -156,7 +154,7 @@ static func open_for(profile) -> Array:
 	for id in BUILT:
 		if id in open_all:
 			out.append(id)
-		elif WORLD_VARIANT_GATES.has(id) and profile.earned(String(WORLD_VARIANT_GATES[id])):
+		elif ShiftBoard.VARIANT_GATES.has(id) and profile.earned(String(ShiftBoard.VARIANT_GATES[id])):
 			out.append(id)
 	return out
 
@@ -208,6 +206,13 @@ static func attach_run(run, profile, debuts := [], bot_driven := false) -> Array
 	var active_ids := resolve_run(profile, int(run.run_seed) if run != null else 0, debuts, bot_driven)
 	if run != null:
 		run.extra.erase(OVERTIME_PAID_KEY)
+		run.extra.erase(SIGNED_KEY)
+		if not bot_driven and forced() == null:
+			var contract := ShiftBoard.take_contract(profile)
+			if not contract.is_empty():
+				var variant: String = contract["variant"]
+				run.extra[SIGNED_KEY] = variant
+				active_ids = _sanitize(active_ids + [variant])
 		if active_ids.is_empty():
 			run.extra.erase(RUN_KEY)
 		else:
@@ -284,13 +289,20 @@ static func on_stage_retry(run) -> void:
 static func claim_overtime_panel(run) -> String:
 	if run == null or not has(run, OVERTIME):
 		return ""
-	if int(run.extra.get(OVERTIME_PAID_KEY, 0)) > 0:
-		return ""
 	var stage_now := int(run.stage)
+	var paid := int(run.extra.get(OVERTIME_PAID_KEY, 0))
+	if paid >= stage_now or (paid > 0 and run.extra.get(SIGNED_KEY) != OVERTIME):
+		return ""
 	run.extra[OVERTIME_PAID_KEY] = stage_now
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([int(run.run_seed), stage_now, "overtime_panel"])
 	return Panels.draw(rng, String(run.class_id()))
+
+
+static func loose_scrap_value(run, count: int) -> int:
+	if run.extra.get(SIGNED_KEY) == HIGHDRAFT_ECLIPSE and ParkDefs.world_of(int(run.stage)) == 3 and has(run, HIGHDRAFT_ECLIPSE):
+		return count * 2
+	return count
 
 
 static func dam_shop_open(run, stage := -1) -> bool:

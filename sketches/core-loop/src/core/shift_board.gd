@@ -494,13 +494,19 @@ static func validate_world_rungs(all_grants: Dictionary, tunes: Array, rows_to_c
 	return problems
 
 
+const NEXT_CONTRACT := "next_shift_contract"
+const VARIANT_GATES := {
+	"malpais_monsoon": "waking_stilled",
+	"highdraft_eclipse": "highdraft_reached",
+}
+
 const CONTRACT_OFFERS := [
 	{"id": "overtime_rush", "title": "Double Shift Rush", "world": 1, "variant": "overtime",
-		"summary": "Wake Wardens early; earn one bonus panel per cleared lock."},
+		"summary": "Wardens wake early. Earn a panel at every lock."},
 	{"id": "monsoon_haul", "title": "Malpais Monsoon Haul", "world": 2, "variant": "malpais_monsoon",
-		"summary": "Storm runoff feeds wet channels and spawns one extra vault cache."},
+		"summary": "Faster crews guard a wet vault on each Dig map."},
 	{"id": "highdraft_eclipse", "title": "Highdraft Eclipse", "world": 3, "variant": "highdraft_eclipse",
-		"summary": "Fast cadence across ridge thermals; higher elite density and double scrap yield."},
+		"summary": "More elites. Loose scrap counts twice in Highdraft."},
 ]
 
 
@@ -515,17 +521,51 @@ static func contract_offer(id: String) -> Dictionary:
 	return {}
 
 
+static func contract_open(row: Dictionary, profile) -> bool:
+	if row.is_empty():
+		return false
+	var gate := String(VARIANT_GATES.get(row["variant"], ""))
+	return gate == "" or (profile != null and profile.earned(gate))
+
+
+static func next_contract(profile) -> Dictionary:
+	if profile == null:
+		return {}
+	var id = profile.camp_get(NEXT_CONTRACT, "")
+	if not id is String or id.is_empty():
+		return {}
+	var row := contract_offer(id)
+	return row if contract_open(row, profile) else {}
+
+
 static func sign_contract(id: String, profile = null) -> Dictionary:
 	var row := contract_offer(id)
 	if row.is_empty():
 		return {"ok": false, "reason": "unknown_contract"}
-	var variant := String(row["variant"])
-	var variants := load("res://src/core/shift_variants.gd")
-	var open := true
-	if profile != null and variants != null and variant in ["malpais_monsoon", "highdraft_eclipse"]:
-		open = variant in variants.open_for(profile)
-	if not open:
+	if not contract_open(row, profile):
 		return {"ok": false, "reason": "locked", "contract": row}
-	if variants != null and variants.has_method("force"):
-		variants.force([variant])
-	return {"ok": true, "contract": row, "variant": variant}
+	if profile != null and not _save_contract(profile, id):
+		return {"ok": false, "reason": "save_failed"}
+	return {"ok": true, "contract": row, "variant": row["variant"]}
+
+
+static func withdraw_contract(profile) -> bool:
+	return profile != null and _save_contract(profile, "")
+
+
+static func _save_contract(profile, id: String) -> bool:
+	var previous = profile.camp_get(NEXT_CONTRACT, "")
+	if previous == id:
+		return true
+	profile.camp_set(NEXT_CONTRACT, id)
+	if profile.can_save and not profile.save():
+		profile.camp_set(NEXT_CONTRACT, previous)
+		return false
+	return true
+
+
+static func take_contract(profile) -> Dictionary:
+	var row := next_contract(profile)
+	if not row.is_empty():
+		profile.camp_set(NEXT_CONTRACT, "")
+	return row

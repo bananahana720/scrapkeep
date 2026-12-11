@@ -1,6 +1,7 @@
 extends Node
 
 const Companion := preload("res://src/core/companion.gd")
+const ShiftVariants := preload("res://src/core/shift_variants.gd")
 const ScrapField := preload("res://src/build/scrap_field.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const CalledShot := preload("res://src/build/called_shot.gd")
@@ -1967,7 +1968,7 @@ func _physics_process(delta: float) -> void:
 			if not taken.is_empty():
 				var has_rod := _has_lightning_rod
 				var has_pickup_listeners := not (effects.by_kind.get(Triggers.Kind.ON_PICKUP, []) as Array).is_empty()
-				ctx.run.add_scrap(taken.size(), taken[0])
+				ctx.run.add_scrap(ShiftVariants.loose_scrap_value(ctx.run, taken.size()), taken[0])
 				var horde_pick := _horde_active()
 				if has_pickup_listeners:
 					if horde_pick:

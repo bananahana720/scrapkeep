@@ -1,6 +1,7 @@
 extends Node3D
 
 const ActivityView := preload("res://src/world/activity_view.gd")
+const MonsoonRunoff := preload("res://src/world/monsoon_runoff.gd")
 const Companion := preload("res://src/core/companion.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Cards := preload("res://src/world/director_cards.gd")
@@ -495,6 +496,10 @@ func _enter_stage(retry: bool) -> void:
 		else:
 			_arm(site)
 			last_entry_adopted += 1
+		if entry.spec.get("runoff", false):
+			var runoff := MonsoonRunoff.new()
+			site.add_child(runoff)
+			runoff.setup(ctx)
 		sites.append(site)
 	if not ahead.is_empty():
 		_uncover(ahead)
