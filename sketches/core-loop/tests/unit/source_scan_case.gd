@@ -151,6 +151,12 @@ func run(t) -> void:
 	t.eq("case-insensitive pattern bypasses prefilter and finds flow.gd", ci_scan["found"], ["res://src/core/flow.gd"])
 	var la_scan := _scan(["res://src/core"], "func(?=.*warden_fight_live)")
 	t.eq("non-adjacent positive lookahead finds flow.gd", la_scan["found"], ["res://src/core/flow.gd"])
+	var many: PackedStringArray = []
+	for k in range(30):
+		many.append("marker_overflow_%02d" % k)
+	many.append("marker_here")
+	var over_scan := _scan([good], "\\b(" + "|".join(many) + ")\\b")
+	t.eq("wide alternation overflow prefilter finds deep.gd cleanly", over_scan["found"], [good.path_join("deep.gd")])
 	SourceScan.reset_for_tests()
 	var after_reset := _scan(["res://src/core"], "(?m)^func warden_fight_live\\b")
 	t.eq("scan after reset_for_tests still finds flow.gd", after_reset["found"], ["res://src/core/flow.gd"])

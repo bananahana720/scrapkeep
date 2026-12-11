@@ -275,8 +275,13 @@ static func _branch_prefilter(p: String) -> Array[String]:
 				if merged.size() > 24:
 					overflow = true
 	if overflow:
-		return [common_pfx] if common_pfx.length() >= 1 else empty
+		return _one(common_pfx) if common_pfx.length() >= 1 else empty
 	return merged
+
+
+static func _one(s: String) -> Array[String]:
+	var out: Array[String] = [s]
+	return out
 
 
 static func _common_prefix(a: String, b: String) -> String:
@@ -501,15 +506,15 @@ static func _seq_prefilter(seq: String) -> Array[String]:
 	if _lit_rank(lit) > _lit_rank(best_single):
 		best_single = lit
 	if _lit_rank(best_single) >= 13:
-		return [best_single]
+		return _one(best_single)
 	if not best_alts.is_empty() and _min_len(best_alts) >= 3:
 		return best_alts
 	if _lit_rank(best_single) >= 12:
-		return [best_single]
+		return _one(best_single)
 	if not best_alts.is_empty() and _min_len(best_alts) >= 2:
 		return best_alts
 	if best_single.length() >= 3:
-		return [best_single]
+		return _one(best_single)
 	return empty
 
 
