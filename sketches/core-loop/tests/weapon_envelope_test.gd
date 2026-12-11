@@ -163,6 +163,7 @@ func _initialize() -> void:
 # PILOT-CADENCE.md §1 (Ruling ek, E1-06, E2-01, E2-02): numerical cadence simulation and DPS ceilings.
 const SIM_DT := 0.001
 const SIM_CYCLES := 20
+const MAX_SWEEP_WORKERS := 4
 const TALLY_BURST_KEY := "ledger_reader_burst_1s"
 const CEILINGS := {
 	Weapons.RAPID_LASER: 75.0,
@@ -191,34 +192,38 @@ static func _simulate_rivet(pattern: Resource, skilled: bool, rate_mult := 1.0, 
 	var mash_step := 0.05
 	var max_steps := 120000
 	var step_idx := 0
+	var intent := Intent.new()
+	var ctx := {"rate_mult": rate_mult, "sprinting": sprinting}
+	var rate_hz := float(pattern.rate) * rate_mult
+	var pat_dmg := float(pattern.damage)
 	while reloads < SIM_CYCLES and step_idx < max_steps:
 		step_idx += 1
-		var snap: Dictionary = drv.state_snapshot()
-		var intent := Intent.new()
+		intent.fire_pressed = false
+		intent.fire_held = false
+		intent.fire_released = false
 		if sprinting:
 			intent.fire_held = true
-			if not bool(snap["held"]):
+			if not drv.is_held():
 				intent.fire_pressed = true
-			if bool(snap["reloading"]) and skilled and bool(snap["window_open"]):
+			if drv.is_reloading() and skilled and drv.is_window_open():
 				intent.fire_pressed = true
 		elif skilled:
-			if bool(snap["reloading"]):
-				if bool(snap["window_open"]):
+			if drv.is_reloading():
+				if drv.is_window_open():
 					intent.fire_pressed = true
-			elif bool(snap["ready"]):
+			elif drv.is_ready():
 				intent.fire_pressed = true
 		else:
 			if mash_clock <= 0.0:
 				intent.fire_pressed = true
 				mash_clock += mash_step
 			mash_clock -= SIM_DT
-		var shots: Array = drv.step(SIM_DT, intent, Weapons.RAPID_LASER, pattern, float(pattern.rate) * rate_mult,
-			{"rate_mult": rate_mult, "sprinting": sprinting})
+		var shots: Array = drv.step(SIM_DT, intent, Weapons.RAPID_LASER, pattern, rate_hz, ctx)
 		if reloads >= 2:
 			total_t += SIM_DT
 			for s in shots:
-				total_dmg += float(pattern.damage) * float(s.get("damage_mult", 1.0))
-		var now_reloading := bool(drv.state_snapshot()["reloading"])
+				total_dmg += pat_dmg * float(s.get("damage_mult", 1.0))
+		var now_reloading := drv.is_reloading()
 		if not was_reloading and now_reloading:
 			reloads += 1
 		was_reloading = now_reloading
@@ -235,33 +240,38 @@ static func _simulate_sable(weapon_id: String, pattern: Resource, mode: String, 
 	var holding := false
 	var max_steps := 120000
 	var step_idx := 0
+	var intent := Intent.new()
+	var ctx := {"rate_mult": 1.0, "charge_rate": charge_rate}
+	var rate_hz := float(pattern.rate)
+	var pat_dmg := float(pattern.damage)
+	var careless := mode == "careless"
 	while cycles < SIM_CYCLES and step_idx < max_steps:
 		step_idx += 1
-		var snap: Dictionary = drv.state_snapshot()
-		var intent := Intent.new()
+		intent.fire_pressed = false
+		intent.fire_held = false
+		intent.fire_released = false
 		var cycle_end := false
-		if mode == "careless":
-			if bool(snap["ready"]):
+		if careless:
+			if drv.is_ready():
 				intent.fire_pressed = true
 				cycle_end = true
 		else:
 			if holding:
-				if float(snap["charge"]) >= 0.9999:
+				if drv.charge_frac() >= 0.9999:
 					intent.fire_released = true
 					holding = false
 					cycle_end = true
 				else:
 					intent.fire_held = true
-			elif bool(snap["ready"]):
+			elif drv.is_ready():
 				intent.fire_pressed = true
 				intent.fire_held = true
 				holding = true
-		var shots: Array = drv.step(SIM_DT, intent, weapon_id, pattern, float(pattern.rate),
-			{"rate_mult": 1.0, "charge_rate": charge_rate})
+		var shots: Array = drv.step(SIM_DT, intent, weapon_id, pattern, rate_hz, ctx)
 		if cycles >= 2:
 			total_t += SIM_DT
 			for s in shots:
-				total_dmg += float(pattern.damage) * float(s.get("damage_mult", 1.0)) * float(s.get("spark_count", 1))
+				total_dmg += pat_dmg * float(s.get("damage_mult", 1.0)) * float(s.get("spark_count", 1))
 		if cycle_end:
 			cycles += 1
 	return total_dmg / maxf(total_t, 0.0001)
@@ -278,22 +288,25 @@ static func _simulate_rivet_press_at(pattern: Resource, press_at: float) -> floa
 	var was_reloading := false
 	var pressed_this_reload := false
 	var step_idx := 0
+	var intent := Intent.new()
+	var ctx := {"rate_mult": 1.0}
+	var rate_hz := float(pattern.rate)
+	var pat_dmg := float(pattern.damage)
 	while reloads < 8 and step_idx < 60000:
 		step_idx += 1
-		var snap: Dictionary = drv.state_snapshot()
-		var intent := Intent.new()
-		if bool(snap["reloading"]):
-			if not pressed_this_reload and float(snap["reload_t"]) + SIM_DT * 0.5 >= press_at:
+		intent.fire_pressed = false
+		if drv.is_reloading():
+			if not pressed_this_reload and drv.reload_time() + SIM_DT * 0.5 >= press_at:
 				intent.fire_pressed = true
 				pressed_this_reload = true
-		elif bool(snap["ready"]):
+		elif drv.is_ready():
 			intent.fire_pressed = true
-		var shots: Array = drv.step(SIM_DT, intent, Weapons.RAPID_LASER, pattern, float(pattern.rate), {"rate_mult": 1.0})
+		var shots: Array = drv.step(SIM_DT, intent, Weapons.RAPID_LASER, pattern, rate_hz, ctx)
 		if reloads >= 2:
 			total_t += SIM_DT
 			for s in shots:
-				total_dmg += float(pattern.damage) * float(s.get("damage_mult", 1.0))
-		var now_reloading := bool(drv.state_snapshot()["reloading"])
+				total_dmg += pat_dmg * float(s.get("damage_mult", 1.0))
+		var now_reloading := drv.is_reloading()
 		if not was_reloading and now_reloading:
 			reloads += 1
 			pressed_this_reload = false
@@ -312,48 +325,91 @@ static func _simulate_sable_release_at(weapon_id: String, pattern: Resource, rel
 	var cycles := 0
 	var holding := false
 	var step_idx := 0
+	var intent := Intent.new()
+	var ctx := {"rate_mult": 1.0, "charge_rate": charge_rate}
+	var rate_hz := float(pattern.rate)
+	var pat_dmg := float(pattern.damage)
 	while cycles < 12 and step_idx < 60000:
 		step_idx += 1
-		var snap: Dictionary = drv.state_snapshot()
-		var intent := Intent.new()
+		intent.fire_pressed = false
+		intent.fire_held = false
 		var cycle_end := false
 		if holding:
-			var at := float(snap["charge"])
-			if at + 0.00001 >= release_at or (not bool(snap["charging"]) and float(snap["hold"]) > 2.0):
+			var at := drv.charge_frac()
+			if at + 0.00001 >= release_at or (not drv.is_charging() and drv.hold_time() > 2.0):
 				holding = false
 				cycle_end = true
 			else:
 				intent.fire_held = true
-		elif bool(snap["ready"]):
+		elif drv.is_ready():
 			intent.fire_pressed = true
 			intent.fire_held = true
 			holding = true
-		var shots: Array = drv.step(SIM_DT, intent, weapon_id, pattern, float(pattern.rate),
-			{"rate_mult": 1.0, "charge_rate": charge_rate})
+		var shots: Array = drv.step(SIM_DT, intent, weapon_id, pattern, rate_hz, ctx)
 		if cycles >= 2:
 			total_t += SIM_DT
 			for s in shots:
-				total_dmg += float(pattern.damage) * float(s.get("damage_mult", 1.0)) * float(s.get("spark_count", 1))
+				total_dmg += pat_dmg * float(s.get("damage_mult", 1.0)) * float(s.get("spark_count", 1))
 		if cycle_end:
 			cycles += 1
 	return total_dmg / maxf(total_t, 0.0001)
 
 
-static func _rivet_max(pattern: Resource) -> float:
+static func _sweep_workers() -> int:
+	var raw := OS.get_environment("SCRAPKEEP_ENVELOPE_WORKERS").strip_edges()
+	if raw.is_valid_int():
+		return clampi(int(raw), 1, 8)
+	return clampi(OS.get_processor_count(), 1, MAX_SWEEP_WORKERS)
+
+
+static func _parallel_max(jobs: Array) -> float:
+	var count := jobs.size()
+	if count == 0:
+		return 0.0
+	var workers := mini(_sweep_workers(), count)
+	if workers <= 1:
+		var best := 0.0
+		for fn in jobs:
+			best = maxf(best, float((fn as Callable).call()))
+		return best
+	var partials: Array[float] = []
+	partials.resize(workers)
+	var tasks: Array[int] = []
+	for w in workers:
+		var start := (count * w) / workers
+		var stop := (count * (w + 1)) / workers
+		tasks.append(WorkerThreadPool.add_task(func() -> void:
+			var local_best := 0.0
+			for i in range(start, stop):
+				local_best = maxf(local_best, float((jobs[i] as Callable).call()))
+			partials[w] = local_best
+		))
+	for id in tasks:
+		WorkerThreadPool.wait_for_task_completion(id)
 	var best := 0.0
+	for v in partials:
+		best = maxf(best, v)
+	return best
+
+
+static func _rivet_max(pattern: Resource) -> float:
+	var jobs: Array = []
 	var at := 0.0
 	while at <= float(pattern.reload_s) + 0.001:
-		best = maxf(best, _simulate_rivet_press_at(pattern, at))
+		var probe := at
+		jobs.append(func() -> float: return _simulate_rivet_press_at(pattern, probe))
 		at += 0.02
-	return best
+	return _parallel_max(jobs)
 
 
 static func _sable_max(weapon_id: String, pattern: Resource) -> float:
-	var best := 0.0
+	var jobs: Array = []
 	for tier in [SpeedTier.WALK, SpeedTier.CRUISE, SpeedTier.FAST, SpeedTier.BLAZING]:
 		for i in 16:
-			best = maxf(best, _simulate_sable_release_at(weapon_id, pattern, 0.25 + 0.05 * i, tier))
-	return best
+			var rel := 0.25 + 0.05 * i
+			var t_val: int = tier
+			jobs.append(func() -> float: return _simulate_sable_release_at(weapon_id, pattern, rel, t_val))
+	return _parallel_max(jobs)
 
 
 # Kest cook-and-snap simulation (PILOT-CADENCE §3.3): careless throws every floor (no snap),
@@ -370,10 +426,14 @@ static func _simulate_kest(pattern: Resource, skilled: bool, press_at := -1.0, h
 	var hold_elapsed := 0.0
 	var step_idx := 0
 	var max_steps := 120000
+	var intent := Intent.new()
+	var rate_hz := float(pattern.rate)
+	var throw_dmg := float(pattern.damage) * float(maxi(int(pattern.count), 1))
 	while throws < SIM_CYCLES and step_idx < max_steps:
 		step_idx += 1
-		var snap: Dictionary = drv.state_snapshot()
-		var intent := Intent.new()
+		intent.fire_pressed = false
+		intent.fire_held = false
+		intent.fire_released = false
 		if holding:
 			hold_elapsed += SIM_DT
 			if hold_elapsed >= hold_s:
@@ -381,7 +441,7 @@ static func _simulate_kest(pattern: Resource, skilled: bool, press_at := -1.0, h
 				holding = false
 			else:
 				intent.fire_held = true
-		elif bool(snap["ready"]):
+		elif drv.is_ready():
 			intent.fire_pressed = true
 			if hold_s > 0.0:
 				intent.fire_held = true
@@ -389,23 +449,22 @@ static func _simulate_kest(pattern: Resource, skilled: bool, press_at := -1.0, h
 				hold_elapsed = 0.0
 			pressed_window = false
 		elif not pressed_window:
-			var win := String(snap["window"])
+			var win := drv.window_state()
 			if press_at >= 0.0:
 				if (win == WeaponDriver.WINDOW_WAITING or win == WeaponDriver.WINDOW_OPEN) \
-						and float(snap["window_t"]) + SIM_DT * 0.5 >= press_at:
+						and drv.window_time() + SIM_DT * 0.5 >= press_at:
 					intent.fire_pressed = true
 					pressed_window = true
-			elif skilled and bool(snap["window_open"]):
+			elif skilled and win == WeaponDriver.WINDOW_OPEN:
 				intent.fire_pressed = true
 				pressed_window = true
-		var shots: Array = drv.step(SIM_DT, intent, Weapons.STICKY_CHARGE, pattern, float(pattern.rate))
+		var shots: Array = drv.step(SIM_DT, intent, Weapons.STICKY_CHARGE, pattern, rate_hz)
 		if throws >= 2:
 			total_t += SIM_DT
 		for s in shots:
 			if String(s["kind"]) == WeaponDriver.SHOT_THROW:
 				throws += 1
 				if throws < SIM_CYCLES:
-					var throw_dmg := float(pattern.damage) * float(maxi(int(pattern.count), 1))
 					live_charges.append({"token": int(s["token"]), "dmg": throw_dmg, "counted": throws >= 2, "snapped": false})
 			elif String(s["kind"]) == WeaponDriver.SHOT_SNAP:
 				var tok := int(s["token"])
@@ -415,13 +474,14 @@ static func _simulate_kest(pattern: Resource, skilled: bool, press_at := -1.0, h
 						if bool(c["counted"]):
 							total_dmg += float(c["dmg"]) * float(s["damage_mult"])
 		# Plain detonation for any unsnapped charge once its window closes (or next throw begins).
-		if throws >= 2:
+		if throws >= 2 and not live_charges.is_empty():
+			var cur_tok := drv.snap_token()
+			var spent := drv.window_state() == WeaponDriver.WINDOW_SPENT
 			var keep: Array = []
 			for c in live_charges:
 				if bool(c["snapped"]):
 					continue
-				if int(c["token"]) < int(drv.state_snapshot()["snap_token"]) \
-						or String(drv.state_snapshot()["window"]) == WeaponDriver.WINDOW_SPENT:
+				if int(c["token"]) < cur_tok or spent:
 					if bool(c["counted"]):
 						total_dmg += float(c["dmg"])
 				else:
@@ -434,13 +494,15 @@ static func _simulate_kest(pattern: Resource, skilled: bool, press_at := -1.0, h
 
 
 static func _kest_max(pattern: Resource) -> float:
-	var best := 0.0
+	var jobs: Array = []
 	for hold_s in [0.0, 0.15, 0.30]:
 		var at := 0.0
 		while at <= float(pattern.floor_s) + 0.001:
-			best = maxf(best, _simulate_kest(pattern, false, at, hold_s))
+			var probe := at
+			var h: float = hold_s
+			jobs.append(func() -> float: return _simulate_kest(pattern, false, probe, h))
 			at += 0.05
-	return best
+	return _parallel_max(jobs)
 
 
 # Tarn three-beat simulation (PILOT-CADENCE §3.4): careless mashes every 0.05 s (beats 1 & 2,
@@ -456,36 +518,38 @@ static func _simulate_tarn(pattern: Resource, skilled: bool, speed_mps := 14.0, 
 	var pressed_b2_win := false
 	var step_idx := 0
 	var max_steps := 120000
+	var intent := Intent.new()
+	var ctx := {"rate_mult": 1.0, "planar_speed": speed_mps}
+	var rate_hz := float(pattern.rate)
+	var pat_dmg := float(pattern.damage)
 	while cycles < SIM_CYCLES and step_idx < max_steps:
 		step_idx += 1
-		var snap: Dictionary = drv.state_snapshot()
-		var intent := Intent.new()
-		var beat := int(snap["beat"])
+		intent.fire_pressed = false
+		var beat := drv.current_beat()
 		if press_at >= 0.0:
 			if beat == 2:
-				if not pressed_b2_win and float(snap["window_t"]) + SIM_DT * 0.5 >= press_at:
+				if not pressed_b2_win and drv.window_time() + SIM_DT * 0.5 >= press_at:
 					intent.fire_pressed = true
 					pressed_b2_win = true
-			elif bool(snap["ready"]):
+			elif drv.is_ready():
 				intent.fire_pressed = true
 				pressed_b2_win = false
 		elif skilled:
 			if beat == 2:
-				if bool(snap["window_open"]):
+				if drv.is_window_open():
 					intent.fire_pressed = true
-			elif bool(snap["ready"]):
+			elif drv.is_ready():
 				intent.fire_pressed = true
 		else:
 			if mash_clock <= 0.0:
 				intent.fire_pressed = true
 				mash_clock += mash_step
 			mash_clock -= SIM_DT
-		var shots: Array = drv.step(SIM_DT, intent, Weapons.CLAW_SWEEP, pattern, float(pattern.rate),
-			{"rate_mult": 1.0, "planar_speed": speed_mps})
+		var shots: Array = drv.step(SIM_DT, intent, Weapons.CLAW_SWEEP, pattern, rate_hz, ctx)
 		if cycles >= 2:
 			total_t += SIM_DT
 			for s in shots:
-				total_dmg += float(pattern.damage) * float(s.get("damage_mult", 1.0)) * float(s.get("spark_count", 1))
+				total_dmg += pat_dmg * float(s.get("damage_mult", 1.0)) * float(s.get("spark_count", 1))
 		for s in shots:
 			if int(s.get("beat", 0)) == 1:
 				cycles += 1
@@ -493,13 +557,15 @@ static func _simulate_tarn(pattern: Resource, skilled: bool, speed_mps := 14.0, 
 
 
 static func _tarn_max(pattern: Resource) -> float:
-	var best := 0.0
+	var jobs: Array = []
 	for spd in [0.0, 14.0, 30.0, 50.0]:
 		var at := 0.0
 		while at <= 0.75:
-			best = maxf(best, _simulate_tarn(pattern, false, spd, at))
+			var probe := at
+			var s_val: float = spd
+			jobs.append(func() -> float: return _simulate_tarn(pattern, false, s_val, probe))
 			at += 0.05
-	return best
+	return _parallel_max(jobs)
 
 
 # Tally stamp simulation (PILOT-CADENCE.md §3.5): fractional pressure (cap 3.0, continuous 0.5/s
@@ -520,11 +586,14 @@ static func _simulate_tally(pattern: Resource, mode: String, press_at := -1.0, s
 	var pressed_win := false
 	var waiting_refill := false
 	var step_count := int(round(sim_s / SIM_DT))
+	var intent := Intent.new()
+	var ctx := {"managed_commit": true, "slot_ready": false}
+	var pat_dmg := float(pattern.damage)
+	var target_t: float = float(pattern.window_s.x) if mode == "chain_open" else float(pattern.window_s.y) - SIM_DT
 	for _step in step_count:
 		pressure = minf(max_p, pressure + refill_per_s * SIM_DT)
-		var snap: Dictionary = drv.state_snapshot()
-		var win := String(snap["window"])
-		var intent := Intent.new()
+		var win := drv.window_state()
+		intent.fire_pressed = false
 		if mode == "careless":
 			if mash_clock <= 0.0 and pressure + AbilityState.PRESSURE_EPS >= cost:
 				intent.fire_pressed = true
@@ -536,31 +605,30 @@ static func _simulate_tally(pattern: Resource, mode: String, press_at := -1.0, s
 					waiting_refill = false
 			if not waiting_refill:
 				if win == WeaponDriver.WINDOW_WAITING or win == WeaponDriver.WINDOW_OPEN:
-					var target_t: float = float(pattern.window_s.x) if mode == "chain_open" else float(pattern.window_s.y) - SIM_DT
-					if float(snap["window_t"]) + SIM_DT * 1.1 >= target_t:
+					if drv.window_time() + SIM_DT * 1.1 >= target_t:
 						if pressure + AbilityState.PRESSURE_EPS >= cost:
 							intent.fire_pressed = true
 						else:
 							waiting_refill = true
-				elif bool(snap["ready"]) and pressure + AbilityState.PRESSURE_EPS >= cost:
+				elif drv.is_ready() and pressure + AbilityState.PRESSURE_EPS >= cost:
 					intent.fire_pressed = true
 		elif mode == "max_burst":
 			if win == WeaponDriver.WINDOW_OPEN:
 				if pressure + AbilityState.PRESSURE_EPS >= cost:
 					intent.fire_pressed = true
-			elif win == WeaponDriver.WINDOW_IDLE and bool(snap["ready"]) and pressure + AbilityState.PRESSURE_EPS >= cost:
+			elif win == WeaponDriver.WINDOW_IDLE and drv.is_ready() and pressure + AbilityState.PRESSURE_EPS >= cost:
 				intent.fire_pressed = true
 		elif press_at >= 0.0:
 			if win == WeaponDriver.WINDOW_WAITING or win == WeaponDriver.WINDOW_OPEN:
-				if not pressed_win and float(snap["window_t"]) + SIM_DT * 0.5 >= press_at \
+				if not pressed_win and drv.window_time() + SIM_DT * 0.5 >= press_at \
 						and pressure + AbilityState.PRESSURE_EPS >= cost:
 					intent.fire_pressed = true
 					pressed_win = true
-			elif bool(snap["ready"]) and pressure + AbilityState.PRESSURE_EPS >= cost:
+			elif drv.is_ready() and pressure + AbilityState.PRESSURE_EPS >= cost:
 				intent.fire_pressed = true
 				pressed_win = false
-		var shots: Array = drv.step(SIM_DT, intent, Weapons.LEDGER_READER, pattern, 0.0,
-			{"managed_commit": true, "slot_ready": pressure + AbilityState.PRESSURE_EPS >= cost})
+		ctx["slot_ready"] = pressure + AbilityState.PRESSURE_EPS >= cost
+		var shots: Array = drv.step(SIM_DT, intent, Weapons.LEDGER_READER, pattern, 0.0, ctx)
 		for s in shots:
 			var scost: float = maxf(float(s["cast_cost"]), Pattern.MIN_CAST_COST)
 			if pressure + AbilityState.PRESSURE_EPS < scost:
@@ -571,7 +639,7 @@ static func _simulate_tally(pattern: Resource, mode: String, press_at := -1.0, s
 			if is_paid:
 				var ref: float = clampf(float(s["refund"]), 0.0, scost)
 				pressure = minf(max_p, pressure + ref)
-			var dmg: float = float(pattern.damage) * float(s["damage_mult"])
+			var dmg: float = pat_dmg * float(s["damage_mult"])
 			if float(s.get("streak_bonus", 0.0)) > 0.0:
 				dmg += float(s["streak_bonus"])
 				if float(s.get("streak_cap", 0.0)) > 0.0:
@@ -610,26 +678,29 @@ static func _simulate_cannon(pattern: Resource, release_at: float) -> float:
 	var holding := false
 	var max_steps := 120000
 	var step_idx := 0
+	var intent := Intent.new()
+	var rate_hz := float(pattern.rate)
 	while cycles < SIM_CYCLES and step_idx < max_steps:
 		step_idx += 1
-		var snap: Dictionary = drv.state_snapshot()
-		var intent := Intent.new()
+		intent.fire_pressed = false
+		intent.fire_held = false
+		intent.fire_released = false
 		var ended := false
 		if holding:
-			if float(snap["hold"]) + SIM_DT * 0.5 >= release_at:
+			if drv.hold_time() + SIM_DT * 0.5 >= release_at:
 				intent.fire_released = true
 				holding = false
 				ended = true
 			else:
 				intent.fire_held = true
-		elif bool(snap["ready"]):
+		elif drv.is_ready():
 			intent.fire_pressed = true
 			if release_at <= SIM_DT * 0.5:
 				ended = true
 			else:
 				intent.fire_held = true
 				holding = true
-		var shots: Array = drv.step(SIM_DT, intent, Weapons.CANNON_LANE, pattern, float(pattern.rate))
+		var shots: Array = drv.step(SIM_DT, intent, Weapons.CANNON_LANE, pattern, rate_hz)
 		if cycles >= 2:
 			total_t += SIM_DT
 			for s in shots:
@@ -640,12 +711,13 @@ static func _simulate_cannon(pattern: Resource, release_at: float) -> float:
 
 
 static func _cannon_max(pattern: Resource) -> float:
-	var best := 0.0
+	var jobs: Array = []
 	var at := 0.0
 	while at <= 0.80:
-		best = maxf(best, _simulate_cannon(pattern, at))
+		var probe := at
+		jobs.append(func() -> float: return _simulate_cannon(pattern, probe))
 		at += 0.02
-	return best
+	return _parallel_max(jobs)
 
 
 func _check_cadence_envelopes(t) -> void:

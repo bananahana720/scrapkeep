@@ -147,6 +147,20 @@ func run(t) -> void:
 	t.eq("a clean scan of src/core records no failure", got["failed"], [])
 	t.eq("a clean scan of src/core finds flow.gd", got["found"], ["res://src/core/flow.gd"])
 
+	var ci_scan := _scan(["res://src/core"], "(?i)WARDEN_FIGHT_LIVE")
+	t.eq("case-insensitive pattern bypasses prefilter and finds flow.gd", ci_scan["found"], ["res://src/core/flow.gd"])
+	var la_scan := _scan(["res://src/core"], "func(?=.*warden_fight_live)")
+	t.eq("non-adjacent positive lookahead finds flow.gd", la_scan["found"], ["res://src/core/flow.gd"])
+	var many: PackedStringArray = []
+	for k in range(30):
+		many.append("marker_overflow_%02d" % k)
+	many.append("marker_here")
+	var over_scan := _scan([good], "\\b(" + "|".join(many) + ")\\b")
+	t.eq("wide alternation overflow prefilter finds deep.gd cleanly", over_scan["found"], [good.path_join("deep.gd")])
+	SourceScan.reset_for_tests()
+	var after_reset := _scan(["res://src/core"], "(?m)^func warden_fight_live\\b")
+	t.eq("scan after reset_for_tests still finds flow.gd", after_reset["found"], ["res://src/core/flow.gd"])
+
 	DirAccess.remove_absolute(no_scripts.path_join("notes.txt"))
 	DirAccess.remove_absolute(blank.path_join("blank.gd"))
 	DirAccess.remove_absolute(good.path_join("deep.gd"))

@@ -311,21 +311,31 @@ static func bind_run(run) -> void:
 
 
 static func active_tier() -> int:
-	var run = _run_ref.get_ref() if _run_ref != null else null
+	if _run_ref == null:
+		return 0
+	var run = _run_ref.get_ref()
 	return run.selected_run_tier() if run != null else 0
 
 static var _rows := {}
 static var _all_rows := {}
 static var seams := {}
 static var opened_items := {}
+static var _offer_epoch := 0
+static var _offer_ops_cache := {}
+static var _cached_seams_size := -1
+static var _cached_opened_size := -1
 
 
 static func set_seams(next: Dictionary) -> void:
 	seams = next
+	_offer_epoch += 1
+	_offer_ops_cache.clear()
 
 
 static func set_opened_items(next: Dictionary) -> void:
 	opened_items = next
+	_offer_epoch += 1
+	_offer_ops_cache.clear()
 
 
 static func reset_for_tests() -> void:
@@ -333,6 +343,10 @@ static func reset_for_tests() -> void:
 	_run_ref = null
 	seams = {}
 	opened_items = {}
+	_offer_epoch = 0
+	_offer_ops_cache.clear()
+	_cached_seams_size = -1
+	_cached_opened_size = -1
 
 
 static func rows() -> Dictionary:
@@ -370,7 +384,10 @@ static func rarity_of(part_id: String) -> String:
 
 static func row(part_id: String, tier := -1) -> Dictionary:
 	var base := _base_row(part_id)
-	return RunTier.effective_part(part_id, base, active_tier() if tier < 0 else tier)
+	var t := active_tier() if tier < 0 else tier
+	if t == RunTier.BASE:
+		return base
+	return RunTier.effective_part(part_id, base, t)
 
 
 static func _base_row(part_id: String) -> Dictionary:
@@ -452,10 +469,14 @@ static func level_of(part_id: String, held: Array) -> int:
 
 
 static func maxed(part_id: String, held: Array) -> bool:
+	if held.size() < PartDef.MAX_LEVEL:
+		return false
 	return level_of(part_id, held) >= PartDef.MAX_LEVEL
 
 
 static func stacked_out(part_id: String, held: Array) -> bool:
+	if held.is_empty():
+		return false
 	if maxed(part_id, held):
 		return true
 	var d: Resource = def(part_id)
@@ -674,20 +695,26 @@ static func started_by(part_id: String, held: Array) -> String:
 
 
 static func offer_ops() -> Dictionary:
-	return {
-		"all_rows": all_rows,
-		"row": row,
-		"def": def,
-		"is_burden": is_burden,
-		"seam_met": seam_met,
-		"opened_items": opened_items.duplicate(),
-		"active_tier": active_tier,
-		"maker_of": maker_of,
-		"maker_counts": maker_counts,
-		"maxed": maxed,
-		"stacked_out": stacked_out,
-		"rarity_of": rarity_of,
-	}
+	if _offer_ops_cache.is_empty() or seams.size() != _cached_seams_size or opened_items.size() != _cached_opened_size:
+		_offer_epoch += 1
+		_cached_seams_size = seams.size()
+		_cached_opened_size = opened_items.size()
+		_offer_ops_cache = {
+			"all_rows": all_rows,
+			"row": row,
+			"def": def,
+			"is_burden": is_burden,
+			"seam_met": seam_met,
+			"opened_items": opened_items.duplicate(),
+			"active_tier": active_tier,
+			"maker_of": maker_of,
+			"maker_counts": maker_counts,
+			"maxed": maxed,
+			"stacked_out": stacked_out,
+			"rarity_of": rarity_of,
+		}
+		PartOffers.bind_standard_ops(_offer_ops_cache, _offer_epoch)
+	return _offer_ops_cache
 
 
 static func offer_pool(class_id: String, rarities: Array) -> Array:

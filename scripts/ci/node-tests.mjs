@@ -87,6 +87,13 @@ export function parseShardSpec(shard) {
   return { index, total };
 }
 
+export const FFMPEG_TESTS = Object.freeze([
+  "scripts/audio-gate.test.mjs",
+  "scripts/brief-check.test.mjs",
+  "scripts/gate/sound-receipts.test.mjs",
+]);
+const FFMPEG_TEST_SET = new Set(FFMPEG_TESTS);
+
 export const DEFAULT_FILE_MS = 500;
 export const DURATION_HINTS_MS = {
   "scripts/sketch-smoke.test.mjs": 7_300,
@@ -154,7 +161,17 @@ export function partitionDurationShards(files, total, hints = DURATION_HINTS_MS)
   const ranked = files
     .map((file, order) => ({ file, order, ms: estimateFileMs(file, hints) }))
     .sort((a, b) => b.ms - a.ms || a.order - b.order);
+  const pinned = [];
+  const rest = [];
   for (const item of ranked) {
+    if (FFMPEG_TEST_SET.has(item.file)) pinned.push(item);
+    else rest.push(item);
+  }
+  for (const item of pinned) {
+    shards[0].files.push(item.file);
+    shards[0].totalMs += item.ms;
+  }
+  for (const item of rest) {
     let lightest = shards[0];
     for (let i = 1; i < shards.length; i++) {
       if (shards[i].totalMs < lightest.totalMs) lightest = shards[i];

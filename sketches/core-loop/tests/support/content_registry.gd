@@ -127,11 +127,15 @@ static func snapshot() -> Dictionary:
 
 static var _pass_depth := 0
 static var _pass := {}
+static var _static_cache := {}
+static var _objectives_cache: Array = []
 
 
 static func reset_for_tests() -> void:
 	_pass_depth = 0
 	_pass.clear()
+	_static_cache.clear()
+	_objectives_cache.clear()
 
 
 static func _begin_pass() -> void:
@@ -151,11 +155,93 @@ static func _cached(key: String, make: Callable):
 
 
 static func _pilot_ids() -> Array:
-	return _cached("pilots", func(): return ClassDef.all().map(func(p): return p.id))
+	if not _static_cache.has("pilots"):
+		_static_cache["pilots"] = ClassDef.all().map(func(p): return p.id)
+	return _static_cache["pilots"]
 
 
 static func _bus() -> Dictionary:
-	return _cached("bus", func(): return Achievements.bus_signals())
+	if not _static_cache.has("bus"):
+		_static_cache["bus"] = Achievements.bus_signals()
+	return _static_cache["bus"]
+
+
+static func _world_ids() -> Array:
+	if not _static_cache.has("worlds"):
+		_static_cache["worlds"] = Worlds.ROWS.map(func(w): return str(w.id))
+	return _static_cache["worlds"]
+
+
+static func _option_ids() -> Array:
+	if not _static_cache.has("options"):
+		_static_cache["options"] = MetaOptions.ids()
+	return _static_cache["options"]
+
+
+static func _part_ids() -> Array:
+	if not _static_cache.has("parts"):
+		_static_cache["parts"] = Parts.rows().keys()
+	return _static_cache["parts"]
+
+
+static func _attack_owners() -> Dictionary:
+	if not _static_cache.has("attack_owners"):
+		_static_cache["attack_owners"] = {
+			"roster": Roster.ROWS.keys(), "faction": Roster.FACTIONS.keys(), "class": _pilot_ids(),
+			"boss": Worlds.BOSSES.keys(), "pilot_any": ["any"], "rogue": Rogue.ROWS.keys(),
+		}
+	return _static_cache["attack_owners"]
+
+
+static func _music_ids() -> Array:
+	if not _static_cache.has("music_ids"):
+		var ids: Array = ["default", "title", "title-a", "title-b", "title-c", "camp", "summary",
+			"1-1", "1-2", "2-1", "2-2", "3-1", "3-2"]
+		ids.append_array(Worlds.BOSSES.keys())
+		ids.append_array(PhaseMusic.TRACKS)
+		ids.append_array(PhaseMusic.PICKED.values())
+		ids.append_array(TuneMoments.TUNES.keys())
+		_static_cache["music_ids"] = ids
+	return _static_cache["music_ids"]
+
+
+static func _windup_roster() -> Array:
+	if not _static_cache.has("windup_roster"):
+		_static_cache["windup_roster"] = Roster.ROWS.keys() + Rogue.ROWS.keys()
+	return _static_cache["windup_roster"]
+
+
+static func _lore_subjects() -> Array:
+	if not _static_cache.has("lore_subjects"):
+		_static_cache["lore_subjects"] = ["warden"] + Worlds.BOSSES.keys()
+	return _static_cache["lore_subjects"]
+
+
+static func _tree_icons() -> Array:
+	if not _static_cache.has("tree_icons"):
+		_static_cache["tree_icons"] = Icons.IDS.keys() + Icons.EXTRA.keys()
+	return _static_cache["tree_icons"]
+
+
+static func _table_ids(tables: Dictionary, table_name: String) -> Array:
+	var key := "ids:" + table_name
+	if not _pass.has(key):
+		_pass[key] = _ids(tables.get(table_name, {}))
+	return _pass[key]
+
+
+static func _earned_cosmetics(tables: Dictionary) -> Dictionary:
+	if not _pass.has("earned_cosmetics"):
+		var out := {}
+		var achievement_rows = tables.get("achievements.ROWS", {})
+		if achievement_rows is Dictionary:
+			for achievement in achievement_rows.values():
+				if achievement is Dictionary and achievement.get("reward") is Dictionary:
+					var cid = achievement.reward.get("cosmetic", "")
+					if cid is String and cid != "":
+						out[cid] = true
+		_pass["earned_cosmetics"] = out
+	return _pass["earned_cosmetics"]
 
 
 static func validate(tables: Dictionary, check_hashes := true) -> Array:
@@ -208,8 +294,10 @@ static func _validate_table(name: String, rows, tables: Dictionary, check_hash: 
 			_validate_row(name, str(id), row, spec.kind, tables, issues)
 		if spec.kind == "music" and not rows.has("default"):
 			_issue(issues, name, "reachable", "default", "resolver requires a fallback row")
-	if check_hash and digest(rows) != GOLDEN_HASHES.get(name, ""):
-		_issue(issues, name, "golden_hash", "table", "observed %s" % digest(rows))
+	if check_hash:
+		var observed := digest(rows)
+		if observed != GOLDEN_HASHES.get(name, ""):
+			_issue(issues, name, "golden_hash", "table", "observed %s" % observed)
 	return issues
 
 
@@ -243,17 +331,18 @@ static func _validate_row(name: String, id: String, row: Dictionary, kind: Strin
 				_ref(issues, name, id, "where", arg, bus.get(row.on, []))
 			if row.has("sum"):
 				_ref(issues, name, id, "sum", row.sum, bus.get(row.on, []))
+			var cosmetic_ids := _table_ids(tables, "cosmetics.ROWS")
 			for reward in row.reward:
-				var targets = (pilots + Achievements.PENDING_PILOTS) if reward == "pilot" else _ids(tables.get("cosmetics.ROWS", {}))
+				var targets = (pilots + Achievements.PENDING_PILOTS) if reward == "pilot" else cosmetic_ids
 				if reward == "world":
-					targets = Worlds.ROWS.map(func(w): return str(w.id))
+					targets = _world_ids()
 				elif reward == "option":
-					targets = MetaOptions.ids()
+					targets = _option_ids()
 				elif reward == "item":
-					targets = Parts.rows().keys()
+					targets = _part_ids()
 				_ref(issues, name, id, "reward kind", reward, Achievements.REWARD_KINDS)
 				_ref(issues, name, id, "reward", row.reward[reward], targets)
-			for problem in Achievements.validate({id: row}, bus, pilots, _ids(tables.get("cosmetics.ROWS", {}))):
+			for problem in Achievements.validate({id: row}, bus, pilots, cosmetic_ids):
 				if not str(problem).begins_with("table:"):
 					_issue(issues, name, "well_formed", id, problem)
 			if row.has("min") and row.has("max") and _type_matches(row.min, NUMBER) and _type_matches(row.max, NUMBER) and row.min > row.max:
@@ -265,12 +354,7 @@ static func _validate_row(name: String, id: String, row: Dictionary, kind: Strin
 			for problem in Cosmetics.validate({id: row}, pilots):
 				if not str(problem).begins_with("table:"):
 					_issue(issues, name, "well_formed", id, problem)
-			var earned: bool = row.starter
-			var achievement_rows = tables.get("achievements.ROWS", {})
-			if achievement_rows is Dictionary:
-				for achievement in achievement_rows.values():
-					if achievement is Dictionary and achievement.get("reward") is Dictionary:
-						earned = earned or achievement.reward.get("cosmetic", "") == id
+			var earned: bool = row.starter or _earned_cosmetics(tables).has(id)
 			if not earned:
 				_issue(issues, name, "reachable", id, "neither starter nor achievement reward")
 		"signals", "events":
@@ -294,7 +378,7 @@ static func _validate_row(name: String, id: String, row: Dictionary, kind: Strin
 				_ref(issues, name, id, "verb", row.verb, Bindings.VERBS)
 		"impact":
 			_ref(issues, name, id, "stop", row.stop, Events.IMPACT_STOPS)
-			_ref(issues, name, id, "react", row.react, _ids(tables.get("event_kinds.REACTIONS", {})))
+			_ref(issues, name, id, "react", row.react, _table_ids(tables, "event_kinds.REACTIONS"))
 			_nonnegative(issues, name, id, row, ["knock", "lift", "shake"])
 		"reactions":
 			_ref(issues, name, id, "reaction", id, Events.IMPACT_REACTS)
@@ -309,15 +393,14 @@ static func _validate_row(name: String, id: String, row: Dictionary, kind: Strin
 			if row.floor != Events.PLACEHOLDER:
 				_ref(issues, name, id, "floor", row.floor, Events.FLOOR_MODES)
 			if row.threat != "":
-				_ref(issues, name, id, "threat", row.threat, _ids(tables.get("event_kinds.THREAT_ROWS", {})))
-			var owners := {"roster": Roster.ROWS.keys(), "faction": Roster.FACTIONS.keys(), "class": pilots,
-				"boss": Worlds.BOSSES.keys(), "pilot_any": ["any"], "rogue": Rogue.ROWS.keys()}
+				_ref(issues, name, id, "threat", row.threat, _table_ids(tables, "event_kinds.THREAT_ROWS"))
+			var owners := _attack_owners()
 			_ref(issues, name, id, "owner_kind", row.owner_kind, owners)
 			_ref(issues, name, id, "owner", row.owner, owners.get(row.owner_kind, []))
 		"objectives":
 			_ref(issues, name, id, "glyph", row.glyph, Icons.IDS)
 			_words(issues, name, id, row.words, 1, Objectives.MAX_WORDS)
-			if not _cached("objectives", func(): return _objective_ids()).has(id):
+			if not _objective_ids().has(id):
 				_issue(issues, name, "reachable", id, "chooser cannot select this id")
 		"lore":
 			_ref(issues, name, id, "kind", row.kind, ["exchange", "field_note", "intro"])
@@ -328,31 +411,31 @@ static func _validate_row(name: String, id: String, row: Dictionary, kind: Strin
 				_shape(name, id, row, {"exchange": TYPE_STRING, "speaker": TYPE_STRING, "skippable": TYPE_BOOL}, issues)
 			elif row.kind == "intro":
 				cap = Lore.INTRO_LINE_WORD_CAP
-				_ref(issues, name, id, "subject", row.get("subject", ""), ["warden"] + Worlds.BOSSES.keys())
+				_ref(issues, name, id, "subject", row.get("subject", ""), _lore_subjects())
 				_intro_zone(issues, name, id, row)
 			_words(issues, name, id, row.text, 1, cap)
 		"music":
 			_ref(issues, name, id, "theme", row.synth_theme, range(Music.THEME_COUNT))
-			_ref(issues, name, id, "music id", id, ["default", "title", "title-a", "title-b", "title-c", "camp", "summary", "1-1", "1-2", "2-1", "2-2", "3-1", "3-2"] + Worlds.BOSSES.keys()
-				+ PhaseMusic.TRACKS + PhaseMusic.PICKED.values() + TuneMoments.TUNES.keys())
+			_ref(issues, name, id, "music id", id, _music_ids())
 			if row.ace_manifest != "" and not (row.ace_manifest.begins_with(Music.ACE_ROOT) and row.ace_manifest.ends_with("/manifest.json") and not ".." in row.ace_manifest):
 				_issue(issues, name, "references", id, "manifest outside optional ACE pack root")
 		"windup":
-			_ref(issues, name, id, "roster", id, Roster.ROWS.keys() + Rogue.ROWS.keys())
+			_ref(issues, name, id, "roster", id, _windup_roster())
 			_ref(issues, name, id, "color_role", row.color_role, Events.COLOR_ROLES)
 			_ref(issues, name, id, "shape", row.shape, Events.SHAPES)
+			var attack_ids := _table_ids(tables, "event_kinds.ATTACK_ROWS")
 			for attack in row.attacks:
 				if attack != Events.NONE:
-					_ref(issues, name, id, "attack", attack, _ids(tables.get("event_kinds.ATTACK_ROWS", {})))
+					_ref(issues, name, id, "attack", attack, attack_ids)
 				if not row.attacks[attack] is Array or not row.attacks[attack].all(func(field): return field is String and field != ""):
 					_issue(issues, name, "well_formed", id, "attack timing fields must be an array of names")
 		"codex":
 			for field in ["name", "hint", "clue", "text"]:
 				if row[field].strip_edges() == "":
 					_issue(issues, name, "well_formed", id, "%s is empty" % field)
-			_ref(issues, name, id, "category", CombatCodex.CATEGORY if name.begins_with("combat.") else BossCodex.CATEGORY, _ids(tables.get("event_kinds.CODEX_CATEGORIES", {})))
+			_ref(issues, name, id, "category", CombatCodex.CATEGORY if name.begins_with("combat.") else BossCodex.CATEGORY, _table_ids(tables, "event_kinds.CODEX_CATEGORIES"))
 		"parts":
-			_ref(issues, name, id, "rarity", row.rarity, _ids(tables.get("item_gen.RARITY", {})))
+			_ref(issues, name, id, "rarity", row.rarity, _table_ids(tables, "item_gen.RARITY"))
 			if row.get("class_id", "") != "":
 				_ref(issues, name, id, "class_id", row.class_id, pilots)
 			for tag in row.tags:
@@ -390,7 +473,7 @@ static func _validate_trees(name: String, rows: Dictionary, spec: Dictionary, is
 			_words(issues, name, id, node.name, 1, Trees.NAME_WORDS)
 			_words(issues, name, id, node.effect, 1, Trees.EFFECT_WORDS)
 			_ref(issues, name, id, "key", node.key, Trees.KEYS)
-			_ref(issues, name, id, "icon", node.icon, Icons.IDS.keys() + Icons.EXTRA.keys())
+			_ref(issues, name, id, "icon", node.icon, _tree_icons())
 			for tag in node.tags:
 				_ref(issues, name, id, "tag", tag, Trees.TAGS)
 			if node.tags.is_empty() or not Trees.OPS.any(func(op): return node.has(op)):
@@ -453,22 +536,32 @@ static func _intro_zone(issues: Array, name: String, id: String, row: Dictionary
 
 
 static func _objective_ids() -> Array:
+	if not _objectives_cache.is_empty():
+		return _objectives_cache
 	var ids := []
-	for state in ["stage", "beacon", "gates", "launch", "boss"]:
+	var seen := {}
+	var probe := func(reading: Dictionary) -> void:
+		var id := Objectives.choose(reading)
+		if id != "" and not seen.has(id):
+			seen[id] = true
+			ids.append(id)
+	for state in ["stage", "beacon"]:
 		for fight in ["plating", "posture"]:
 			for mask in 256:
-				for lesson in ["plate", "caps", "magnet", "unknown"]:
-					for extra in [{}, {"mount": "dam_face"}, {"mount": "flume"},
-							{"phase": 1}, {"phase": 2}, {"phase": 3}, {"phase": 3, "open": true}, {"phase": 4}]:
-						var reading := {"state": state, "fight": fight, "sealed": bool(mask & 1),
-							"engaged": bool(mask & 2), "staggered": bool(mask & 4), "struggling": bool(mask & 8),
-							"distance": 5.0 if mask & 16 else 90.0, "card": bool(mask & 32), "lesson": lesson, "site_at_hand": bool(mask & 32),
-							"yard_locked": bool(mask & 64), "clamp_shut": bool(mask & 128)}
-						reading.merge(extra, true)
-						var id := Objectives.choose(reading)
-						if id != "" and not ids.has(id):
-							ids.append(id)
-	return ids
+				for mount in ["", "dam_face", "flume"]:
+					probe.call({"state": state, "fight": fight, "sealed": bool(mask & 1),
+						"engaged": bool(mask & 2), "staggered": bool(mask & 4), "struggling": bool(mask & 8),
+						"distance": 5.0 if mask & 16 else 90.0, "card": bool(mask & 32), "site_at_hand": bool(mask & 32),
+						"yard_locked": bool(mask & 64), "clamp_shut": bool(mask & 128), "mount": mount})
+	probe.call({"state": "gates"})
+	for card in [false, true]:
+		probe.call({"state": "launch", "card": card})
+	for extra in [{}, {"phase": 1}, {"phase": 2}, {"phase": 3}, {"phase": 3, "open": true}, {"phase": 4}]:
+		var reading := {"state": "boss"}
+		reading.merge(extra, true)
+		probe.call(reading)
+	_objectives_cache = ids
+	return _objectives_cache
 
 
 static func _ids(rows) -> Array:
@@ -503,7 +596,15 @@ static func _issue(issues: Array, name: String, rule: String, id: String, detail
 static func canonical(value) -> String:
 	if value is Dictionary:
 		var keys: Array = value.keys()
-		keys.sort_custom(func(a, b): return a < b if a is String and b is String else canonical(a) < canonical(b))
+		var all_strings := true
+		for key in keys:
+			if not (key is String):
+				all_strings = false
+				break
+		if all_strings:
+			keys.sort()
+		else:
+			keys.sort_custom(func(a, b): return a < b if a is String and b is String else canonical(a) < canonical(b))
 		var pairs := []
 		for key in keys:
 			pairs.append([canonical(key), canonical(value[key])])

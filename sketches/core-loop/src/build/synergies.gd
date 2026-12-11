@@ -8,14 +8,21 @@ const CATEGORY := "build"
 const AT := 2
 
 static var table = null
+static var _table_epoch := 0
+
+
+static func table_epoch() -> int:
+	return _table_epoch
 
 
 static func set_table(next) -> void:
 	table = next
+	_table_epoch += 1
 
 
 static func reset_for_tests() -> void:
 	table = null
+	_table_epoch = 0
 
 const ROWS := {
 	"ballast_rig": {

@@ -92,6 +92,7 @@ const RampFlipper := preload("res://src/combat/ramp_flipper.gd")
 const CosmeticArt := preload("res://tests/support/cosmetic_art.gd")
 const TeardownNoise := preload("res://tests/support/teardown_noise.gd")
 const ContentRegistry := preload("res://tests/support/content_registry.gd")
+const SourceScan := preload("res://tests/support/source_scan.gd")
 const SHIM_EXTENDS := 'extends "res://tools/test_batch_shim.gd"'
 
 var tree: SceneTree
@@ -263,6 +264,7 @@ func _reset() -> void:
 	CosmeticArt.reset_for_tests()
 	TeardownNoise.reset_for_tests()
 	ContentRegistry.reset_for_tests()
+	SourceScan.reset_for_tests()
 	_clear_dir("user://test-%d" % OS.get_process_id())
 	SimClock.ticks = false
 	SimClock.threaded_in_bot_runs = false

@@ -117,6 +117,10 @@ const KIT_PART_CAP := 0.25
 const MOVEMENT_SHARE := 0.12
 const CLASS_MOVEMENT_SHARE := 0.06
 const NEUTRAL_SHELF := ["hot_rivets", "loose_trigger", "long_barrel", "rivet_plating", "rivet_seam", "magnet_spool", "fast_hands"]
+const _NEUTRAL_SHELF_SET := {
+	"hot_rivets": true, "loose_trigger": true, "long_barrel": true,
+	"rivet_plating": true, "rivet_seam": true, "magnet_spool": true, "fast_hands": true,
+}
 const NEUTRAL_LEAN := 4.0
 const NEUTRAL_WEAPON_EASE := 0.1
 const NEUTRAL_REPEAT_CAP := 2
@@ -125,6 +129,16 @@ static var maker_nudge_on := true
 static var archetype_nudge_on := true
 static var answer_nudge_on := true
 static var _answering_by_class := {}
+static var _std_ops := {}
+static var _std_ops_epoch := -1
+static var _std_row_fn: Callable
+static var _std_def_fn: Callable
+static var _std_all_rows: Dictionary = {}
+static var _pool_cache := {}
+static var _bucket_cache := {}
+static var _kit_cache := {}
+static var _harder_cache := {}
+static var _rarity_cache := {}
 
 
 static func reset_for_tests() -> void:
@@ -132,6 +146,49 @@ static func reset_for_tests() -> void:
 	archetype_nudge_on = true
 	answer_nudge_on = true
 	_answering_by_class.clear()
+	_std_ops = {}
+	_std_ops_epoch = -1
+	_std_row_fn = Callable()
+	_std_def_fn = Callable()
+	_std_all_rows = {}
+	_pool_cache.clear()
+	_bucket_cache.clear()
+	_kit_cache.clear()
+	_harder_cache.clear()
+	_rarity_cache.clear()
+
+
+static func bind_standard_ops(ops: Dictionary, epoch: int) -> void:
+	_std_ops = ops
+	_std_ops_epoch = epoch
+	_std_row_fn = ops["row"]
+	_std_def_fn = ops["def"]
+	_std_all_rows = (ops["all_rows"] as Callable).call()
+	_pool_cache.clear()
+	if _bucket_cache.is_empty():
+		for key in _std_all_rows:
+			var r: Dictionary = _std_all_rows[key]
+			_bucket_cache[key] = _compute_bucket(r)
+			_rarity_cache[key] = String(r.get("rarity", "common"))
+
+
+static func _kit_map_for(class_id: String) -> Dictionary:
+	if _kit_cache.has(class_id):
+		return _kit_cache[class_id]
+	var kit_spec: Dictionary = KITS[class_id]
+	var out := {}
+	for key in _std_all_rows:
+		var r: Dictionary = _std_all_rows[key]
+		var matched := String(r.get("class_id", "")) == class_id
+		if not matched:
+			var tags: Array = kit_spec.get(_bucket_cache[key], [])
+			for tag in r.get("tags", []):
+				if tag in tags:
+					matched = true
+					break
+		out[key] = matched
+	_kit_cache[class_id] = out
+	return out
 
 
 static func _answering(class_id: String) -> Dictionary:
@@ -207,39 +264,54 @@ static func is_high_impact(part_id: String, def_fn: Callable) -> bool:
 	return d != null and d.bits != 0 and rung_of(part_id, def_fn) >= RUNG_FLOOR
 
 
-static func offer_pool(class_id: String, rarities: Array, ops: Dictionary) -> Array:
-	rarities = ItemGen.resolve_rarities(rarities)
+static func _offer_pool_raw(class_id: String, rarities: Array, ops: Dictionary) -> Array:
+	var use_cache := _std_ops_epoch >= 0 and is_same(ops, _std_ops)
+	var cache_key := ""
+	if use_cache:
+		cache_key = "%d:%d:%s:%s" % [_std_ops_epoch, Synergies.table_epoch(), class_id, ",".join(rarities)]
+		if _pool_cache.has(cache_key):
+			return _pool_cache[cache_key]
 	var pool: Array = []
-	var all: Dictionary = ops["all_rows"].call()
+	var all: Dictionary = _std_all_rows if use_cache else ops["all_rows"].call()
 	var listed := listed_only()
 	var opened: Dictionary = ops["opened_items"]
 	var is_burden_fn: Callable = ops["is_burden"]
 	var seam_met_fn: Callable = ops["seam_met"]
+	var rarity_set := {}
+	for rr in rarities:
+		rarity_set[rr] = true
 	for key in all:
 		var r: Dictionary = all[key]
 		if listed and not Synergies.table.part_in_play(key) and not opened.has(key):
 			continue
 		if is_burden_fn.call(key):
 			continue
-		if not r["rarity"] in rarities or r.get("shop_only", false) or not seam_met_fn.call(r.get("needs", "")):
+		if not rarity_set.has(r["rarity"]) or r.get("shop_only", false) or not seam_met_fn.call(r.get("needs", "")):
 			continue
 		var only: String = r.get("class_id", "")
 		if only != "" and only != class_id:
 			continue
 		pool.append(key)
+	if use_cache:
+		_pool_cache[cache_key] = pool
 	return pool
+
+
+static func offer_pool(class_id: String, rarities: Array, ops: Dictionary) -> Array:
+	rarities = ItemGen.resolve_rarities(rarities)
+	var raw := _offer_pool_raw(class_id, rarities, ops)
+	return raw.duplicate() if (_std_ops_epoch >= 0 and is_same(ops, _std_ops)) else raw
 
 
 static func odds_for(rarities: Array, class_id: String, ops: Dictionary) -> Array:
 	var live: Array = []
 	for r in ItemGen.resolve_rarities(rarities):
-		if not offer_pool(class_id, [r], ops).is_empty():
+		if not _offer_pool_raw(class_id, [r], ops).is_empty():
 			live.append(r)
 	return ItemGen.odds(live)
 
 
-static func bucket_of(part_id: String, row_fn: Callable) -> String:
-	var r: Dictionary = row_fn.call(part_id)
+static func _compute_bucket(r: Dictionary) -> String:
 	var family := String(r.get("family", ""))
 	var touches := String(r.get("touches", ""))
 	if touches in ["haul", "special"] or family == "class":
@@ -259,47 +331,130 @@ static func bucket_of(part_id: String, row_fn: Callable) -> String:
 	return "skill"
 
 
+static func bucket_of(part_id: String, row_fn: Callable) -> String:
+	if _std_ops_epoch >= 0 and row_fn == _std_row_fn:
+		if _bucket_cache.has(part_id):
+			return _bucket_cache[part_id]
+		var r: Dictionary = _std_all_rows.get(part_id, {})
+		if r.is_empty():
+			r = row_fn.call(part_id)
+			return _compute_bucket(r)
+		var b := _compute_bucket(r)
+		_bucket_cache[part_id] = b
+		return b
+	return _compute_bucket(row_fn.call(part_id))
+
+
 static func in_kit(class_id: String, part_id: String, row_fn: Callable) -> bool:
 	if not KITS.has(class_id):
 		return false
+	if _std_ops_epoch >= 0 and row_fn == _std_row_fn:
+		var cls_cache: Dictionary = _kit_cache.get(class_id, {})
+		if cls_cache.has(part_id):
+			return cls_cache[part_id]
+		var r: Dictionary = _std_all_rows.get(part_id, {})
+		if r.is_empty():
+			r = row_fn.call(part_id)
+			if String(r.get("class_id", "")) == class_id:
+				return true
+			var dyn_tags: Array = KITS[class_id].get(_compute_bucket(r), [])
+			for tag in r.get("tags", []):
+				if tag in dyn_tags:
+					return true
+			return false
+		var matched := String(r.get("class_id", "")) == class_id
+		if not matched:
+			var tags: Array = KITS[class_id].get(bucket_of(part_id, row_fn), [])
+			for tag in r.get("tags", []):
+				if tag in tags:
+					matched = true
+					break
+		if not _kit_cache.has(class_id):
+			_kit_cache[class_id] = {}
+		_kit_cache[class_id][part_id] = matched
+		return matched
 	var r: Dictionary = row_fn.call(part_id)
 	if String(r.get("class_id", "")) == class_id:
 		return true
 	var tags: Array = KITS[class_id].get(bucket_of(part_id, row_fn), [])
-	return r.get("tags", []).any(func(tag): return tag in tags)
+	for tag in r.get("tags", []):
+		if tag in tags:
+			return true
+	return false
+
+
+static func _hits_harder(part_id: String, def_fn: Callable) -> bool:
+	if _std_ops_epoch >= 0 and def_fn == _std_def_fn and _std_all_rows.has(part_id):
+		if _harder_cache.has(part_id):
+			return _harder_cache[part_id]
+		var d: Resource = def_fn.call(part_id)
+		var hard: bool = d.hits_harder()
+		_harder_cache[part_id] = hard
+		return hard
+	return def_fn.call(part_id).hits_harder()
 
 
 static func _neutral_slot(class_id: String, pool: Array, offered: Dictionary, row_fn: Callable) -> Array:
-	return pool.filter(func(key): return key in NEUTRAL_SHELF and not in_kit(class_id, key, row_fn) \
-		and int(offered.get(key, 0)) < NEUTRAL_REPEAT_CAP)
+	var out: Array = []
+	for key in pool:
+		if _NEUTRAL_SHELF_SET.has(key) and not in_kit(class_id, key, row_fn) \
+				and int(offered.get(key, 0)) < NEUTRAL_REPEAT_CAP:
+			out.append(key)
+	return out
 
 
 static func _uncapped(class_id: String, pool: Array, offered: Dictionary, row_fn: Callable) -> Array:
-	return pool.filter(func(key): return not key in NEUTRAL_SHELF or in_kit(class_id, key, row_fn) \
-		or int(offered.get(key, 0)) < NEUTRAL_REPEAT_CAP)
+	if offered.is_empty():
+		return pool
+	var out: Array = []
+	for key in pool:
+		if not _NEUTRAL_SHELF_SET.has(key) or in_kit(class_id, key, row_fn) \
+				or int(offered.get(key, 0)) < NEUTRAL_REPEAT_CAP:
+			out.append(key)
+	return out
 
 
 static func swap_stacked_out(rng: RandomNumberGenerator, class_id: String, held: Array, picks: Array, pool: Array,
 		offered: Dictionary, ops: Dictionary) -> Array:
+	if held.is_empty() or picks.is_empty():
+		return picks.duplicate()
+	var stacked_out_fn: Callable = ops["stacked_out"]
+	var any_stacked := false
+	for key in picks:
+		if stacked_out_fn.call(key, held):
+			any_stacked = true
+			break
+	if not any_stacked:
+		return picks.duplicate()
 	var row_fn: Callable = ops["row"]
 	var def_fn: Callable = ops["def"]
-	var stacked_out_fn: Callable = ops["stacked_out"]
 	var out: Array = []
-	var left: Array = _uncapped(class_id, pool, offered, row_fn).filter(func(key): return not stacked_out_fn.call(key, held) and not key in picks)
+	var left: Array = []
+	for key in _uncapped(class_id, pool, offered, row_fn):
+		if not stacked_out_fn.call(key, held) and not key in picks:
+			left.append(key)
 	for key in picks:
 		if not stacked_out_fn.call(key, held):
 			out.append(key)
 			continue
-		var hard: bool = def_fn.call(key).hits_harder()
-		var shelf: bool = key in NEUTRAL_SHELF
-		var kept: Array = left.filter(func(k): return (not hard or def_fn.call(k).hits_harder()) and (not shelf or k in NEUTRAL_SHELF))
+		var hard := _hits_harder(key, def_fn)
+		var shelf := _NEUTRAL_SHELF_SET.has(key)
+		var kept: Array = []
+		for k in left:
+			if (not hard or _hits_harder(k, def_fn)) and (not shelf or _NEUTRAL_SHELF_SET.has(k)):
+				kept.append(k)
 		if kept.is_empty():
 			kept = left
 		var bucket := bucket_of(key, row_fn)
 		var kit := in_kit(class_id, key, row_fn)
-		var same: Array = kept.filter(func(k): return bucket_of(k, row_fn) == bucket and in_kit(class_id, k, row_fn) == kit)
+		var same: Array = []
+		for k in kept:
+			if bucket_of(k, row_fn) == bucket and in_kit(class_id, k, row_fn) == kit:
+				same.append(k)
 		if same.is_empty():
-			same = kept.filter(func(k): return bucket_of(k, row_fn) == bucket)
+			for k in kept:
+				if bucket_of(k, row_fn) == bucket:
+					same.append(k)
 		if same.is_empty():
 			same = kept
 		if same.is_empty():
@@ -325,80 +480,163 @@ static func slot_weights(rarity: String, class_id: String, pool: Array, offered:
 		nudge: Dictionary, ops: Dictionary) -> Dictionary:
 	var row_fn: Callable = ops["row"]
 	var kit: Dictionary = KITS[class_id]
-	var open := _uncapped(class_id, pool, offered, row_fn)
-	var all: Dictionary = ops["all_rows"].call()
-	var candidates: Array = open.filter(func(key): return String(all.get(key, {}).get("rarity", "common")) == rarity)
+	var is_std := _std_ops_epoch >= 0 and is_same(ops, _std_ops)
+	var all: Dictionary = _std_all_rows if is_std else ops["all_rows"].call()
+	var cls_kit: Dictionary = _kit_map_for(class_id) if is_std else {}
+	var has_offered := not offered.is_empty()
+	var candidates: Array = []
+	var open: Array = []
+	if is_std:
+		for key in pool:
+			var in_k: bool = cls_kit.get(key, false)
+			if has_offered and not in_k and _NEUTRAL_SHELF_SET.has(key) and int(offered.get(key, 0)) >= NEUTRAL_REPEAT_CAP:
+				continue
+			open.append(key)
+			if _rarity_cache.get(key, "common") == rarity:
+				candidates.append(key)
+	else:
+		open = _uncapped(class_id, pool, offered, row_fn)
+		for key in open:
+			var row_entry = all.get(key)
+			var r_str: String = String(row_entry.get("rarity", "common")) if row_entry is Dictionary else "common"
+			if r_str == rarity:
+				candidates.append(key)
 	if candidates.is_empty():
 		candidates = open
 	if candidates.is_empty():
 		return {"candidates": [], "weights": {}}
-	var groups := {"moving": [], "still": [], "shelf": [], "rest": []}
-	for key in candidates:
-		if in_kit(class_id, key, row_fn):
-			groups["moving" if bucket_of(key, row_fn) == "movement" else "still"].append(key)
-		elif key in NEUTRAL_SHELF:
-			groups["shelf"].append(key)
-		else:
-			groups["rest"].append(key)
-	var moving := MOVEMENT_SHARE if kit.has("movement") \
-		else minf(MOVEMENT_SHARE, CLASS_MOVEMENT_SHARE * groups["moving"].size())
-	var neutral := 1.0 - KIT_SHARE
-	var rest_share := neutral * REST_OF_NEUTRAL if not groups["rest"].is_empty() else 0.0
-	var share := {"moving": moving, "still": KIT_SHARE - moving, "shelf": neutral - rest_share, "rest": rest_share}
-	if groups["moving"].is_empty():
-		share["still"] += share["moving"]
-		share["moving"] = 0.0
-	if groups["still"].is_empty():
-		if not groups["shelf"].is_empty():
-			share["shelf"] += share["still"]
-		else:
-			share["rest"] += share["still"]
-		share["still"] = 0.0
-	if groups["shelf"].is_empty():
-		if not groups["still"].is_empty():
-			share["still"] += share["shelf"]
-		else:
-			share["rest"] += share["shelf"]
-		share["shelf"] = 0.0
-	if groups["rest"].is_empty() and share["rest"] > 0.0:
-		share["moving"] += share["rest"]
-		share["rest"] = 0.0
-	var weights := {}
-	for name in groups:
-		var raw := {}
-		var sum := 0.0
-		for key in groups[name]:
+	var moving_list: Array = []
+	var still_list: Array = []
+	var shelf_list: Array = []
+	var rest_list: Array = []
+	var key_buckets := {}
+	if is_std:
+		for key in candidates:
+			var b: String = _bucket_cache[key] if _bucket_cache.has(key) else bucket_of(key, row_fn)
+			key_buckets[key] = b
+			if cls_kit.get(key, false):
+				if b == "movement":
+					moving_list.append(key)
+				else:
+					still_list.append(key)
+			elif _NEUTRAL_SHELF_SET.has(key):
+				shelf_list.append(key)
+			else:
+				rest_list.append(key)
+	else:
+		for key in candidates:
 			var b := bucket_of(key, row_fn)
+			key_buckets[key] = b
+			if in_kit(class_id, key, row_fn):
+				if b == "movement":
+					moving_list.append(key)
+				else:
+					still_list.append(key)
+			elif _NEUTRAL_SHELF_SET.has(key):
+				shelf_list.append(key)
+			else:
+				rest_list.append(key)
+	var moving := MOVEMENT_SHARE if kit.has("movement") \
+		else minf(MOVEMENT_SHARE, CLASS_MOVEMENT_SHARE * moving_list.size())
+	var neutral := 1.0 - KIT_SHARE
+	var rest_share := neutral * REST_OF_NEUTRAL if not rest_list.is_empty() else 0.0
+	var s_moving := moving
+	var s_still := KIT_SHARE - moving
+	var s_shelf := neutral - rest_share
+	var s_rest := rest_share
+	if moving_list.is_empty():
+		s_still += s_moving
+		s_moving = 0.0
+	if still_list.is_empty():
+		if not shelf_list.is_empty():
+			s_shelf += s_still
+		else:
+			s_rest += s_still
+		s_still = 0.0
+	if shelf_list.is_empty():
+		if not still_list.is_empty():
+			s_still += s_shelf
+		else:
+			s_rest += s_shelf
+		s_shelf = 0.0
+	if rest_list.is_empty() and s_rest > 0.0:
+		s_moving += s_rest
+		s_rest = 0.0
+	var weights := {}
+	var has_movement_kit := kit.has("movement")
+	var has_weapon_kit := kit.has("weapon")
+	var has_shelf := not shelf_list.is_empty()
+	var group_lists: Array = [moving_list, still_list, shelf_list, rest_list]
+	var group_shares: Array[float] = [s_moving, s_still, s_shelf, s_rest]
+	for gi in 4:
+		var g_list: Array = group_lists[gi]
+		if g_list.is_empty():
+			continue
+		var g_share: float = group_shares[gi]
+		var sum := 0.0
+		var is_shelf := gi == 2
+		var is_rest := gi == 3
+		for key in g_list:
 			var lean := 1.0
-			if name == "shelf" and kit.has(b) and (b != "weapon" or kit.has("movement")):
-				lean = NEUTRAL_LEAN
-			elif (name == "shelf" or (name == "rest" and not groups["shelf"].is_empty())) and b == "weapon" and not kit.has("weapon"):
-				lean = NEUTRAL_WEAPON_EASE
-			raw[key] = lean / (1.0 + offered.get(key, 0))
-			sum += raw[key]
-		for key in raw:
-			weights[key] = share[name] * raw[key] / sum
+			if is_shelf or is_rest:
+				var b: String = key_buckets[key]
+				if is_shelf and kit.has(b) and (b != "weapon" or has_movement_kit):
+					lean = NEUTRAL_LEAN
+				elif (is_shelf or has_shelf) and b == "weapon" and not has_weapon_kit:
+					lean = NEUTRAL_WEAPON_EASE
+			var val: float = lean / (1.0 + float(offered.get(key, 0))) if has_offered else lean
+			weights[key] = val
+			sum += val
+		for key in g_list:
+			weights[key] = g_share * float(weights[key]) / sum
 	var excess := 0.0
-	for key in groups["moving"] + groups["still"]:
-		if weights[key] > KIT_PART_CAP:
-			excess += weights[key] - KIT_PART_CAP
+	for key in moving_list:
+		var w: float = weights[key]
+		if w > KIT_PART_CAP:
+			excess += w - KIT_PART_CAP
 			weights[key] = KIT_PART_CAP
-	for name in ["shelf", "rest"]:
-		if excess > 0.0 and not groups[name].is_empty():
-			var room := 0.0
-			for key in groups[name]:
-				room += weights[key]
-			for key in groups[name]:
-				weights[key] += excess * (weights[key] / room if room > 0.0 else 1.0 / groups[name].size())
-			excess = 0.0
+	for key in still_list:
+		var w: float = weights[key]
+		if w > KIT_PART_CAP:
+			excess += w - KIT_PART_CAP
+			weights[key] = KIT_PART_CAP
+	if excess > 0.0:
+		for g_list in [shelf_list, rest_list]:
+			if excess > 0.0 and not g_list.is_empty():
+				var room := 0.0
+				for key in g_list:
+					room += float(weights[key])
+				var inv_n := 1.0 / float(g_list.size())
+				for key in g_list:
+					var w: float = weights[key]
+					weights[key] = w + excess * (w / room if room > 0.0 else inv_n)
+				excess = 0.0
 	if not nudge.is_empty():
-		for name in groups:
-			var part: Dictionary = {}
-			for key in groups[name]:
-				part[key] = weights[key]
-			part = nudged(part, nudge, row_fn)
-			for key in part:
-				weights[key] = part[key]
+		for gi in 4:
+			var g_list: Array = group_lists[gi]
+			if g_list.is_empty():
+				continue
+			var touched := false
+			for key in g_list:
+				if nudge.has(key):
+					touched = true
+					break
+			if not touched:
+				continue
+			var before := {}
+			var after := {}
+			for key in g_list:
+				var b: String = key_buckets[key]
+				var w0: float = weights[key]
+				var w1: float = w0 * float(nudge.get(key, 1.0))
+				weights[key] = w1
+				before[b] = float(before.get(b, 0.0)) + w0
+				after[b] = float(after.get(b, 0.0)) + w1
+			for key in g_list:
+				var b: String = key_buckets[key]
+				var ab: float = after[b]
+				if ab > 0.0:
+					weights[key] = float(weights[key]) * (float(before[b]) / ab)
 	return {"candidates": candidates, "weights": weights}
 
 
@@ -426,17 +664,29 @@ static func milestone_for(event_id: String, held: Array) -> String:
 	return MILESTONE_ORDER[0]
 
 
-static func completing_part(held: Array, pool: Array, maker_counts_fn: Callable) -> String:
+static func _completing_wanted(held: Array, maker_counts_fn: Callable) -> Dictionary:
+	if held.is_empty():
+		return {}
 	var counted: Dictionary = maker_counts_fn.call(held)
 	var wanted := {}
 	for trick_id in Synergies.ROWS:
-		var call := Synergies.callout(trick_id)
-		if call.is_empty() or not Synergies.in_play(trick_id) or int(counted.get(Synergies.ROWS[trick_id]["maker"], 0)) != Synergies.AT - 1:
+		var row_s: Dictionary = Synergies.ROWS[trick_id]
+		if not row_s.has("callout") or int(counted.get(row_s["maker"], 0)) != Synergies.AT - 1:
 			continue
+		if not Synergies.in_play(trick_id):
+			continue
+		var call: Dictionary = row_s["callout"]
 		if call["a"] in held and not call["b"] in held:
 			wanted[call["b"]] = true
 		elif call["b"] in held and not call["a"] in held:
 			wanted[call["a"]] = true
+	return wanted
+
+
+static func completing_part(held: Array, pool: Array, maker_counts_fn: Callable) -> String:
+	var wanted := _completing_wanted(held, maker_counts_fn)
+	if wanted.is_empty():
+		return ""
 	for key in pool:
 		if wanted.has(key):
 			return key
@@ -518,19 +768,37 @@ static func _draw_weighted(rng: RandomNumberGenerator, rarities: Array, class_id
 
 static func _ensure_hitter(rng: RandomNumberGenerator, class_id: String, picks: Array, pool: Array,
 		offered: Dictionary, leans: bool, bait: String, ops: Dictionary) -> void:
-	var def_fn: Callable = ops["def"]
-	var row_fn: Callable = ops["row"]
-	if picks.size() < 2 or picks.any(func(key): return def_fn.call(key).hits_harder()):
+	if picks.size() < 2:
 		return
-	var harder: Array = pool.filter(func(key): return def_fn.call(key).hits_harder())
+	var def_fn: Callable = ops["def"]
+	for key in picks:
+		if _hits_harder(key, def_fn):
+			return
+	var row_fn: Callable = ops["row"]
+	var harder: Array = []
+	for key in pool:
+		if _hits_harder(key, def_fn):
+			harder.append(key)
 	if leans:
-		var kit: Array = harder.filter(func(key): return in_kit(class_id, key, row_fn))
-		var still: Array = kit.filter(func(key): return bucket_of(key, row_fn) != "movement")
-		var shelf: Array = _neutral_slot(class_id, harder, offered, row_fn)
-		for side in [still, kit, shelf, _uncapped(class_id, harder, offered, row_fn)]:
-			if not side.is_empty():
-				harder = side
-				break
+		var kit: Array = []
+		var still: Array = []
+		for key in harder:
+			if in_kit(class_id, key, row_fn):
+				kit.append(key)
+				if bucket_of(key, row_fn) != "movement":
+					still.append(key)
+		if not still.is_empty():
+			harder = still
+		elif not kit.is_empty():
+			harder = kit
+		else:
+			var shelf := _neutral_slot(class_id, harder, offered, row_fn)
+			if not shelf.is_empty():
+				harder = shelf
+			else:
+				var uncap := _uncapped(class_id, harder, offered, row_fn)
+				if not uncap.is_empty():
+					harder = uncap
 	var at := picks.size() - 1
 	if leans:
 		var first := 1 if not picks.is_empty() and picks[0] == bait else 0
@@ -555,8 +823,21 @@ static func _ensure_hitter(rng: RandomNumberGenerator, class_id: String, picks: 
 static func roll(rng: RandomNumberGenerator, rarities: Array, class_id: String, held: Array, count: int,
 		exclude: Array, offered: Dictionary, ops: Dictionary) -> Array:
 	rarities = ItemGen.resolve_rarities(rarities)
-	var maxed_fn: Callable = ops["maxed"]
-	var pool: Array = offer_pool(class_id, rarities, ops).filter(func(key): return not key in exclude and not maxed_fn.call(key, held))
+	var base_pool := _offer_pool_raw(class_id, rarities, ops)
+	var pool: Array
+	if exclude.is_empty() and held.size() < PartDef.MAX_LEVEL:
+		pool = base_pool.duplicate()
+	else:
+		var maxed_fn: Callable = ops["maxed"]
+		pool = []
+		var check_ex := not exclude.is_empty()
+		var check_max := held.size() >= PartDef.MAX_LEVEL
+		for key in base_pool:
+			if check_ex and key in exclude:
+				continue
+			if check_max and maxed_fn.call(key, held):
+				continue
+			pool.append(key)
 	var picks: Array = []
 	var leans := KITS.has(class_id)
 	var nudge := answer_nudge(class_id, pool, maker_nudge(held, pool, ops), ops)
@@ -573,17 +854,28 @@ static func roll(rng: RandomNumberGenerator, rarities: Array, class_id: String, 
 
 static func keep_a_neutral(rng: RandomNumberGenerator, class_id: String, picks: Array, pool: Array,
 		offered: Dictionary, first: int, ops: Dictionary) -> void:
-	var row_fn: Callable = ops["row"]
-	var def_fn: Callable = ops["def"]
-	var rarity_of_fn: Callable = ops["rarity_of"]
-	if picks.size() < 2 or picks.any(func(key): return in_kit(class_id, key, row_fn) or key in NEUTRAL_SHELF):
+	if picks.size() < 2:
 		return
-	var shelf := _neutral_slot(class_id, pool.filter(func(key): return not key in picks), offered, row_fn)
+	var row_fn: Callable = ops["row"]
+	for key in picks:
+		if _NEUTRAL_SHELF_SET.has(key) or in_kit(class_id, key, row_fn):
+			return
+	var rest: Array = []
+	for key in pool:
+		if not key in picks:
+			rest.append(key)
+	var shelf := _neutral_slot(class_id, rest, offered, row_fn)
 	if shelf.is_empty():
 		return
-	var hitters: Array = picks.filter(func(key): return def_fn.call(key).hits_harder())
+	var def_fn: Callable = ops["def"]
+	var rarity_of_fn: Callable = ops["rarity_of"]
+	var hitters: Array = []
+	for key in picks:
+		if _hits_harder(key, def_fn):
+			hitters.append(key)
+	var shelf_rarity = rarity_of_fn.call(shelf[0])
 	for i in range(first, picks.size()):
-		if rarity_of_fn.call(picks[i]) != rarity_of_fn.call(shelf[0]):
+		if rarity_of_fn.call(picks[i]) != shelf_rarity:
 			continue
 		if picks.size() < 2 or hitters.size() != 1 or picks[i] != hitters[0]:
 			picks[i] = shelf[rng.randi_range(0, shelf.size() - 1)]
@@ -592,33 +884,57 @@ static func keep_a_neutral(rng: RandomNumberGenerator, class_id: String, picks: 
 
 static func bait(class_id: String, held: Array, pool: Array, offered: Dictionary, count: int, ops: Dictionary) -> String:
 	var maker_counts_fn: Callable = ops["maker_counts"]
+	var wanted := _completing_wanted(held, maker_counts_fn)
+	if wanted.is_empty():
+		return ""
 	if not KITS.has(class_id):
-		return completing_part(held, pool, maker_counts_fn)
+		for key in pool:
+			if wanted.has(key):
+				return key
+		return ""
 	var row_fn: Callable = ops["row"]
 	var open := _uncapped(class_id, pool, offered, row_fn)
-	var near := completing_part(held, _near(class_id, open, row_fn), maker_counts_fn)
-	return near if near != "" or count >= 2 else completing_part(held, open, maker_counts_fn)
+	for key in open:
+		if wanted.has(key) and (_NEUTRAL_SHELF_SET.has(key) or in_kit(class_id, key, row_fn)):
+			return key
+	if count >= 2:
+		return ""
+	for key in open:
+		if wanted.has(key):
+			return key
+	return ""
 
 
 static func _near(class_id: String, pool: Array, row_fn: Callable) -> Array:
-	return pool.filter(func(key): return in_kit(class_id, key, row_fn) or key in NEUTRAL_SHELF)
+	var out: Array = []
+	for key in pool:
+		if _NEUTRAL_SHELF_SET.has(key) or in_kit(class_id, key, row_fn):
+			out.append(key)
+	return out
 
 
 static func maker_nudge(held: Array, pool: Array, ops: Dictionary) -> Dictionary:
-	if not maker_nudge_on:
+	if not maker_nudge_on or held.size() < MAKER_NUDGE_AT:
 		return {}
 	var pieces := {}
-	var table: Dictionary = ops["all_rows"].call()
+	var table: Dictionary = _std_all_rows if (_std_ops_epoch >= 0 and is_same(ops, _std_ops)) else ops["all_rows"].call()
+	var active_makers := {}
 	for part_id in held:
-		var maker := String(table.get(part_id, {}).get("maker", ""))
+		var row_entry = table.get(part_id)
+		var maker := String(row_entry.get("maker", "")) if row_entry is Dictionary else ""
 		if maker != "":
 			if not pieces.has(maker):
 				pieces[maker] = {}
 			pieces[maker][part_id] = true
+			if (pieces[maker] as Dictionary).size() >= MAKER_NUDGE_AT:
+				active_makers[maker] = true
+	if active_makers.is_empty():
+		return {}
 	var out := {}
 	for part_id in pool:
-		var maker := String(table.get(part_id, {}).get("maker", ""))
-		if maker != "" and (pieces.get(maker, {}) as Dictionary).size() >= MAKER_NUDGE_AT and not part_id in held:
+		var row_entry = table.get(part_id)
+		var maker := String(row_entry.get("maker", "")) if row_entry is Dictionary else ""
+		if active_makers.has(maker) and not part_id in held:
 			out[part_id] = MAKER_NUDGE
 	return out
 

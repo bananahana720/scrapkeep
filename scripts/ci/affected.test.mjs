@@ -59,26 +59,34 @@ test("godot sketch change triggers godot and node tests without web build", () =
 
   const hub = classifyAffected(["sketches/core-loop/src/game.gd"]);
   assert.equal(hub.godot, true);
-  assert.equal(hub.godot_shards, 2);
-  assert.equal(hub.godot_matrix, "[1, 2]");
+  assert.equal(hub.godot_shards, 4);
+  assert.equal(hub.godot_matrix, "[1,2,3,4]");
 
   const supportHub = classifyAffected(["sketches/core-loop/tests/support/source_scan.gd"]);
   assert.equal(supportHub.godot, true);
-  assert.equal(supportHub.godot_shards, 2);
-  assert.equal(supportHub.godot_matrix, "[1, 2]");
+  assert.equal(supportHub.godot_shards, 4);
+  assert.equal(supportHub.godot_matrix, "[1,2,3,4]");
 
   const park = classifyAffected(["sketches/core-loop/assets/park/park_dam/lines.json"]);
   assert.equal(park.godot, true);
-  assert.equal(park.godot_shards, 2);
-  assert.equal(park.godot_matrix, "[1, 2]");
+  assert.equal(park.godot_shards, 4);
+  assert.equal(park.godot_matrix, "[1,2,3,4]");
+
+  const threeFiles = Array.from({ length: 3 }, (_, i) => `sketches/core-loop/src/ui/item_${i}.gd`);
+  assert.equal(classifyAffected(threeFiles).godot_shards, 1);
+  assert.equal(classifyAffected(threeFiles).godot_matrix, "[1]");
+
+  const fourFiles = Array.from({ length: 4 }, (_, i) => `sketches/core-loop/src/ui/item_${i}.gd`);
+  assert.equal(classifyAffected(fourFiles).godot_shards, 2);
+  assert.equal(classifyAffected(fourFiles).godot_matrix, "[1,2]");
 
   const sevenFiles = Array.from({ length: 7 }, (_, i) => `sketches/core-loop/src/ui/item_${i}.gd`);
-  assert.equal(classifyAffected(sevenFiles).godot_shards, 1);
-  assert.equal(classifyAffected(sevenFiles).godot_matrix, "[1]");
+  assert.equal(classifyAffected(sevenFiles).godot_shards, 2);
+  assert.equal(classifyAffected(sevenFiles).godot_matrix, "[1,2]");
 
   const eightFiles = Array.from({ length: 8 }, (_, i) => `sketches/core-loop/src/ui/item_${i}.gd`);
-  assert.equal(classifyAffected(eightFiles).godot_shards, 2);
-  assert.equal(classifyAffected(eightFiles).godot_matrix, "[1, 2]");
+  assert.equal(classifyAffected(eightFiles).godot_shards, 4);
+  assert.equal(classifyAffected(eightFiles).godot_matrix, "[1,2,3,4]");
 });
 
 test("sitting-kit and weekly.mjs trigger node and docs surfaces", () => {
@@ -123,8 +131,8 @@ test("CLI --stdin writes github-output and rejects unknown arguments", () => {
     assert.equal(parsed.docs, true);
     assert.equal(parsed.web, false);
     assert.match(readFileSync(out, "utf8"), /godot=true/);
-    assert.match(readFileSync(out, "utf8"), /godot_shards=2/);
-    assert.match(readFileSync(out, "utf8"), /godot_matrix=\[1, 2\]/);
+    assert.match(readFileSync(out, "utf8"), /godot_shards=4/);
+    assert.match(readFileSync(out, "utf8"), /godot_matrix=\[1,2,3,4\]/);
 
     const bad = spawnSync(process.execPath, [affectedScript, "--bogus"], { encoding: "utf8" });
     assert.equal(bad.status, 2);

@@ -937,7 +937,14 @@ function fixedFpsFor(sketchDir, test) {
   }
 }
 
-async function runGodot(sketchDir, test, timeoutMs, onChild = () => {}, fixedFps = null) {
+async function runGodot(
+  sketchDir,
+  test,
+  timeoutMs,
+  onChild = () => {},
+  fixedFps = null,
+  lanes = 1,
+) {
   const started = Date.now();
   const fps = fixedFps ?? fixedFpsFor(sketchDir, test);
   const fpsArgs = fps ? ["--fixed-fps", String(fps)] : [];
@@ -950,7 +957,7 @@ async function runGodot(sketchDir, test, timeoutMs, onChild = () => {}, fixedFps
           binary,
           ["--headless", ...fpsArgs, "--path", sketchDir, "--script", "res://" + test],
           {
-            env,
+            env: { ...env, SCRAPKEEP_TEST_LANES: String(lanes) },
             timeoutMs,
             onChild: (child) => {
               spawned = child;
@@ -1794,7 +1801,7 @@ async function main() {
     inLane(() =>
       shouldStop() || skip()
         ? stopped(test)
-        : runGodot(dir, test, timeoutMs, onChild).then(
+        : runGodot(dir, test, timeoutMs, onChild, null, width).then(
             keepRed(dir === sketchDir ? "head" : "base"),
           ),
     );

@@ -9,10 +9,11 @@ export const KNOWN_FAILING_LEDGER = "project-guide/handoff/KNOWN-FAILING.tsv";
 const WEB_PATTERN =
   /^(index\.html|orchard\.html|vite\.config\.js|package\.json|package-lock\.json|public\/|src\/|server\/|scripts\/check-build\.mjs|scripts\/verify\.mjs)/;
 const GODOT_PATTERN = /^sketches\/core-loop\//;
+const GODOT_MEDIUM_THRESHOLD = 4;
 const GODOT_SHARD_THRESHOLD = 8;
 const GODOT_PARK_PATTERN = /^sketches\/core-loop\/(?:.*\/)?(?:parks?\/|park_[^/]*$)/;
 const GODOT_HUB_PATTERN =
-  /^sketches\/core-loop\/(?:src\/game\.gd|src\/movement\/(?:intent|tuning|augments)\.gd|src\/core\/(?:palette|class_def|event_kinds|game_events|run_state|ability_state|profile|park_defs|stage_defs|sim_clock)\.gd|src\/build\/parts\.gd|src\/combat\/(?:threat_grammar|warden|roster|weapons)\.gd|src\/world\/(?:terrain|director|world)\.gd|src\/presentation\/(?:sfx_bank|harmony|audio|hero_assets)\.gd|tests\/support\/.*\.gd|tools\/bot_driver\.gd)$/;
+  /^sketches\/core-loop\/(?:src\/game\.gd|src\/movement\/(?:intent|tuning|augments)\.gd|src\/core\/(?:palette|class_def|event_kinds|game_events|run_state|ability_state|profile|park_defs|stage_defs|sim_clock)\.gd|src\/build\/(?:parts|part_offers)\.gd|src\/combat\/(?:threat_grammar|warden|roster|weapons)\.gd|src\/world\/(?:terrain|director|world)\.gd|src\/presentation\/(?:sfx_bank|harmony|audio|hero_assets)\.gd|tests\/support\/.*\.gd|tools\/bot_driver\.gd)$/;
 const PACKAGE_PATTERN = /^package(?:-lock)?\.json$/;
 const HANDOFF_DOC_PATTERN =
   /(?:\.md$|^project-guide\/handoff\/(?:STATE\.md|DECISIONS\.md|KNOWN-FAILING\.tsv|WEEKLY\.tsv|shared\/structure-sweep\/(?:pool|units)\.tsv))/;
@@ -61,8 +62,9 @@ export function classifyAffected(changedFiles, { full = false, exists } = {}) {
     godot &&
     (godotFiles.length >= GODOT_SHARD_THRESHOLD ||
       godotFiles.some((f) => GODOT_PARK_PATTERN.test(f) || GODOT_HUB_PATTERN.test(f)));
-  const godot_shards = godotWide ? 2 : 1;
-  const godot_matrix = godot_shards > 1 ? "[1, 2]" : "[1]";
+  const godotMedium = godot && !godotWide && godotFiles.length >= GODOT_MEDIUM_THRESHOLD;
+  const godot_shards = godotWide ? 4 : godotMedium ? 2 : 1;
+  const godot_matrix = JSON.stringify(Array.from({ length: godot_shards }, (_, i) => i + 1));
   const node = workflowTouched || godot || web || files.some(isNodePath);
   const docs = workflowTouched || files.some((file) => isDocsPath(file, exists));
   return {
