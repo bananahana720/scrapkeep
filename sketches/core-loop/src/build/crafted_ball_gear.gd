@@ -80,6 +80,29 @@ static func synergy_ring_mesh(inner_radius: float, outer_radius: float, sides :=
 	return mesh
 
 
+static func synergy_contact_mesh(tint: Color, teeth: int) -> ArrayMesh:
+	var key := "contact:%s:%d" % [tint.to_html(), teeth]
+	if _mesh_cache.has(key):
+		return _mesh_cache[key]
+	var st := _begin()
+	var brass := Color("c79852")
+	var steel := Color("485356")
+	var ink := Color("24323b")
+	add_beveled_box(st, Transform3D(Basis.IDENTITY, Vector3(1.125, 0.0, 0.0)),
+		Vector3(0.11, 0.125, 0.355), 0.018, ink, brass)
+	var stride := 0.225 / teeth
+	for i in teeth:
+		var z := stride * (i + 0.5 - 0.5 * teeth)
+		add_beveled_box(st, Transform3D(Basis.IDENTITY, Vector3(1.185, 0.0, z)),
+			Vector3(0.068, 0.095, stride - 0.016), 0.009, tint, tint.lightened(0.24))
+	for side in [-1.0, 1.0]:
+		var axle := Transform3D(Basis(Vector3.FORWARD, PI * 0.5), Vector3(1.187, 0.0, 0.14 * side))
+		add_cylinder(st, axle, 0.021, 0.026, 0.031, 6, steel, brass)
+	var mesh := _finish(st, "CraftSynergyContact")
+	_mesh_cache[key] = mesh
+	return mesh
+
+
 static func bolt_dart_mesh() -> ArrayMesh:
 	var key := "bolt:fluted_dart"
 	if _mesh_cache.has(key):

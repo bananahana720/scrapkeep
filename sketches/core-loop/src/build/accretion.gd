@@ -42,6 +42,7 @@ var _pieces: Array[Node3D] = []
 var _shown_parts: Array = []
 var _shown_synergies: Array = []
 var _halos := {}
+var _bearing: Node3D
 var _chunk_mesh: Mesh
 var _chunk_material: StandardMaterial3D
 var _chunk_lined_material: Material
@@ -75,9 +76,7 @@ func setup() -> void:
 	if InkOutline.enabled and _chunk_lined_material != null:
 		for ci in CraftedGear.CHUNK_VARIANTS.size():
 			InkOutline.hull(CraftedGear.chunk_mesh(ci))
-	for key in Synergies.ROWS:
-		if not _halos.has(key):
-			_halos[key] = _build_halo(key)
+	_seat_contacts()
 
 
 static func _build_chunk_material() -> StandardMaterial3D:
@@ -268,17 +267,15 @@ func show_build(mass: float, parts: Array, synergies: Array, heft_class := 1) ->
 		_add_chunk(_chunks.size())
 	if parts_changed:
 		_rebuild_pieces(parts)
-	if synergies.size() != _shown_synergies.size() or synergies != _shown_synergies or _halos.size() < Synergies.ROWS.size():
+	if _bearing == null or synergies != _shown_synergies:
+		_seat_contacts()
 		_shown_synergies = synergies.duplicate()
-		var syn_set := {}
-		for key in synergies:
-			syn_set[key] = true
-		for key in Synergies.ROWS:
-			var halo: Node3D = _halos.get(key)
-			if halo == null:
-				halo = _build_halo(key)
-				_halos[key] = halo
-			halo.visible = syn_set.has(key)
+		var seated := false
+		for key in _halos:
+			var halo: Node3D = _halos[key]
+			halo.visible = key in synergies
+			seated = seated or halo.visible
+		_bearing.visible = seated
 
 
 func fling(count: int, at: Vector3, fx_parent: Node3D) -> void:
@@ -479,32 +476,38 @@ static func _own_shape(part_id: String, mat: Material) -> MeshInstance3D:
 	return shape
 
 
-func _build_halo(synergy_id: String) -> Node3D:
-	var halo := Node3D.new()
-	halo.name = "Halo_" + synergy_id
-	var index: int = Synergies.ROWS.keys().find(synergy_id)
-	var tag: String = Synergies.ROWS[synergy_id]["tags"][0]
-	var mat := Palette.unshaded(TAG_COLORS.get(tag, Palette.SAND))
-	var rings: Array = [Vector3(0.35 * index, 0.9 * index, 0.25)]
-	var inner := 1.3 + 0.05 * index
-	var outer := inner + 0.07
-	if synergy_id == "storm_lattice":
-		rings = [Vector3.ZERO, Vector3(PI * 0.5, 0.0, 0.0), Vector3(0.0, 0.0, PI * 0.5)]
-	elif synergy_id == "thermal_shock":
-		mat = Palette.solid(ICE, 2.0)
-		inner = 1.1
-		outer = 1.28
-	var ring_mesh := CraftedGear.synergy_ring_mesh(inner, outer)
-	for rot in rings:
-		var ring := MeshInstance3D.new()
-		ring.mesh = ring_mesh
-		ring.material_override = mat
-		ring.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		ring.rotation = rot
-		halo.add_child(ring)
-	halo.visible = false
-	add_child(halo)
-	return halo
+func _seat_contacts() -> void:
+	if _bearing != null:
+		return
+	_bearing = Node3D.new()
+	_bearing.name = "Halo_Bearing"
+	_bearing.rotation.x = 0.28
+	_bearing.visible = false
+	add_child(_bearing)
+	var band := MeshInstance3D.new()
+	band.mesh = CraftedGear.synergy_ring_mesh(1.104, 1.14, 48)
+	band.material_override = Palette.solid(Palette.BRASS, 0.0, false)
+	band.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_bearing.add_child(band)
+	var finish := Palette.solid(Color.WHITE, 0.0, false)
+	finish.vertex_color_use_as_albedo = true
+	finish.roughness = 0.52
+	finish.metallic = 0.3
+	var rows := Synergies.all_rows()
+	for key in rows:
+		var tag: String = rows[key]["tags"][0]
+		var teeth := 3 if tag in ["arc", "chain", "speed"] else 2 if tag in ["frost", "anchor", "split"] else 1
+		var socket := Node3D.new()
+		socket.name = "Halo_" + key
+		socket.rotation.y = TAU * _halos.size() / rows.size()
+		socket.visible = false
+		_bearing.add_child(socket)
+		_halos[key] = socket
+		var contact := MeshInstance3D.new()
+		contact.mesh = CraftedGear.synergy_contact_mesh(TAG_COLORS.get(tag, Palette.SAND), teeth)
+		contact.material_override = finish
+		contact.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		socket.add_child(contact)
 
 
 func _process(delta: float) -> void:

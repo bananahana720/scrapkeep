@@ -1207,7 +1207,12 @@ func _redraw(immediate := false) -> void:
 		return
 	_redraw_dirty = false
 	_redraw_force = false
-	accretion.show_build(ctx.run.mass, ctx.run.parts, sheet.synergies, ctx.run.heft_class())
+	_show_shell()
+
+
+func _show_shell() -> void:
+	var contacts: Array = sheet.synergies if sheet.w52_synergies.is_empty() else sheet.synergies + sheet.w52_synergies
+	accretion.show_build(ctx.run.mass, ctx.run.parts, contacts, ctx.run.heft_class())
 	panel_shell.show_panels(ctx.run.panels, ctx.run.run_seed)
 
 
@@ -1222,8 +1227,7 @@ func _flush_horde_redraw() -> void:
 		return
 	_redraw_dirty = false
 	_redraw_force = false
-	accretion.show_build(ctx.run.mass, ctx.run.parts, sheet.synergies, ctx.run.heft_class())
-	panel_shell.show_panels(ctx.run.panels, ctx.run.run_seed)
+	_show_shell()
 
 
 func _codex():

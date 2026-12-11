@@ -121,6 +121,12 @@ func _check_crafted_meshes() -> void:
 			pm is ArrayMesh and pst.tris >= 24 and pst.open == 0 and pst.non_manifold == 0 and pst.bad_normals == 0
 			and pst.zero_area == 0 and pst.has_uv and pst.outward,
 			str(pst))
+	for teeth in [1, 2, 3]:
+		var contact := CraftedGear.synergy_contact_mesh(Palette.ARC, teeth)
+		var cst := _manifold_check(contact)
+		_t.check("contact with %d teeth is watertight with outward normals" % teeth,
+			cst.tris >= 24 and cst.open == 0 and cst.non_manifold == 0 and cst.bad_normals == 0
+			and cst.zero_area == 0 and cst.has_uv and cst.outward, str(cst))
 	var ring := CraftedGear.synergy_ring_mesh(1.2, 1.28)
 	var rst := _manifold_check(ring)
 	_t.check("synergy ring is watertight outward manifold ArrayMesh",
