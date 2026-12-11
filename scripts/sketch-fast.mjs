@@ -1166,7 +1166,9 @@ export async function runBootTask({ inLane, shouldStop, run, onStop, stage, log 
     if (!ok) {
       if (log && boot.output) {
         const lines = boot.output.trim().split("\n");
-        log(lines.slice(-40).join("\n"));
+        const shown =
+          lines.length <= 60 ? lines : [...lines.slice(0, 40), "...", ...lines.slice(-20)];
+        log(shown.join("\n"));
       }
       onStop();
     }
