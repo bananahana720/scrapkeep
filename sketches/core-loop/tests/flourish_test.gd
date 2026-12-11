@@ -4,6 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Rows := preload("res://src/presentation/flourish_rows.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
+const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const T := preload("res://tests/support/t.gd")
 const Worlds := preload("res://src/core/worlds.gd")
@@ -141,6 +142,32 @@ func _budget() -> void:
 	_t.check("30 world 1's repeat-run beats are 10 s or less on screen", total <= 10.0, "%.2f s" % total)
 
 
+func _caption_arrow(player, size: Vector2) -> void:
+	var caption := Rect2()
+	for node in player.live_nodes():
+		if node is Control and node.get_meta("flourish_kind", "") == "caption":
+			caption = node.get_global_rect()
+			break
+	var marks = _game.hud.edge_markers
+	var view := EdgeMarkers.view_rect(size)
+	var centre := size * 0.5
+	var home := Vector2(view.position.x, caption.get_center().y)
+	var cam: Camera3D = _game.camera.cam
+	var target := cam.project_position(centre + (home - centre) * 1.5, 20.0)
+	marks.note_incoming("dome_lightning", 6.0, target)
+	var heading := (home - centre).normalized()
+	var arrows: Array = marks.markers(size).filter(func(row):
+		return row.get("icon") == "obj_event" and row.has("dir") and row.dir.dot(heading) > 0.999999)
+	marks.note_incoming("dome_lightning", 0.0, target)
+	if not _t.eq("A warning aimed through a shift note remains on the edge", arrows.size(), 1):
+		return
+	var arrow: Dictionary = arrows.front()
+	var home_box := EdgeMarkers.edge_footprint(home, arrow.dir, arrow.size)
+	var actual := EdgeMarkers.edge_footprint(arrow.at, arrow.dir, arrow.size)
+	_t.check("The offscreen warning clears the visible shift note", home_box.intersects(caption) and not actual.intersects(caption),
+		"note %s, home %s, drawn %s" % [caption, home_box, actual])
+
+
 func _live(player) -> void:
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
@@ -151,6 +178,7 @@ func _live(player) -> void:
 	player.advance(1.6)
 	await _frames(1)
 	var size: Vector2 = root.get_visible_rect().size
+	_caption_arrow(player, size)
 	var clashes: Array = []
 	for node in player.live_nodes():
 		if not node is Control:

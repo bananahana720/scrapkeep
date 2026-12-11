@@ -1763,23 +1763,15 @@ func _zap_zone(zone: Dictionary) -> void:
 		struck += 1
 
 
-var _ef_last_pframe := -1
-
-
 func _process(delta: float) -> void:
 	_flicker += delta
 	if _slabs.is_empty() and _zones.is_empty() and _shards.is_empty() and _puffs.is_empty() and _zaps.is_empty():
 		_blink_accum = 0.0
 		return
 	var horde_on := _horde_active()
-	var ran_phys := false
-	if horde_on:
-		var pf := Engine.get_physics_frames()
-		ran_phys = pf != _ef_last_pframe
-		_ef_last_pframe = pf
 	_blink_accum += delta
 	var blink_every := 0.064 if horde_on else 0.032
-	if (not horde_on or not ran_phys) and _blink_accum >= blink_every:
+	if _blink_accum >= blink_every:
 		_blink_accum = 0.0
 		for slab in _slabs:
 			if slab["left"] < slab["fade"]:

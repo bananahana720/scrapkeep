@@ -1976,7 +1976,10 @@ func _process(delta: float) -> void:
 		edge_markers.keep_clear = _ball_readouts()
 		var signs: Array[Rect2] = []
 		if not edge_markers.gate_points.is_empty():
-			signs = game.build.gates.keep_clear_rects()
+			signs.append_array(game.build.gates.keep_clear_rects())
+		var flourish = game.presentation.flourish if game.presentation != null else null
+		if flourish != null and flourish.playing:
+			signs.append_array(flourish.keep_clear_rects())
 		edge_markers.sign_rects = signs
 		var tbl = game.ctx.stages
 		var world: int = tbl.world_of(run.stage)
