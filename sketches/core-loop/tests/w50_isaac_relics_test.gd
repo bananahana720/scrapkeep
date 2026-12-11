@@ -1,8 +1,7 @@
 extends SceneTree
 
 # W50-ISAAC-RELICS verification suite:
-# Exercises all 6 new World 1 symmetry kit-swap relics (9 -> 15 W1 swaps) and all 6 new
-# World 2 & World 3 transformational kit-swap / RoR2 Survivor Alternate Loadout relics,
+# Exercises World 1 alternate kit swaps and all seven later-world loadouts,
 # undo/duplicate guards, anti-loop bounds (proc depth 1, single repeat, zero movement lockout,
 # zero HAZARD player colour), lifecycle resets, and planted negative controls.
 
@@ -21,7 +20,7 @@ const Weapons := preload("res://src/combat/weapons.gd")
 const T := preload("res://tests/support/t.gd")
 
 const W1_NEW := ["arc_sling", "voltaic_ring", "fan_cylinder", "drill_auger", "thermite_dive", "zip_cluster"]
-const W23_NEW := ["wrecking_chain", "tape_loop", "siege_mortar", "halo_coil", "slotted_rail", "updraft_snare"]
+const W23_NEW := ["wrecking_chain", "tape_loop", "siege_mortar", "halo_coil", "slotted_rail", "updraft_snare", "fuse_train"]
 
 var _t := T.new("w50_isaac_relics_test")
 var _game
@@ -103,9 +102,9 @@ func _noop() -> void:
 func _check_table_and_controls() -> void:
 	_t.eq("full relic table validates (ROWS + ALT_ROWS)", Relics.validate(), [])
 	_t.eq("alt swap relic table validates cleanly", Relics.validate_alt(), [])
-	_t.eq("12 new W50 kit-swap relics registered in ALT_ROWS", Relics.ALT_ROWS.size(), 12)
-	_t.eq("World 1 total kit swaps raised 9 -> 15", Relics.swap_ids(1).size(), 15)
-	_t.eq("World 2 & 3 transformational alt loadouts count", Relics.alt_loadouts().size(), 6)
+	_t.eq("Every alternate kit swap is registered", Relics.ALT_ROWS.size(), 13)
+	_t.eq("World 1 includes both Patch swaps", Relics.swap_ids(1).size(), 17)
+	_t.eq("World 2 & 3 transformational alt loadouts count", Relics.alt_loadouts().size(), 7)
 	# Symmetry check: every pilot has >= 2 W1 swaps and exactly 1 W2/W3 alt loadout.
 	for pilot in Relics.PILOTS:
 		var w1_swaps: Array = Relics.swap_ids(1).filter(func(id): return Relics.fits(id, pilot))
@@ -170,7 +169,7 @@ func _check_table_and_controls() -> void:
 	# Player colour safety guard + planted HAZARD control.
 	_t.check("planted HAZARD player colour rejected", not RelicSwaps.player_color_safe(Palette.HAZARD), "")
 	for c in [ClassDef.SABLE_COLOR, ClassDef.RIVET_COLOR, ClassDef.KEST_COLOR, ClassDef.TARN_COLOR,
-			ClassDef.TALLY_COLOR, ClassDef.CANNON_COLOR, Palette.BRASS, Palette.COPPER, Palette.AMBER, Palette.LEDGER_CREAM]:
+			ClassDef.TALLY_COLOR, ClassDef.CANNON_COLOR, ClassDef.PATCH_COLOR, Palette.BRASS, Palette.COPPER, Palette.AMBER, Palette.LEDGER_CREAM]:
 		_t.check("player colour safe", RelicSwaps.player_color_safe(c), str(c))
 
 

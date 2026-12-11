@@ -8,7 +8,7 @@ const PREFIX := "relic:"
 const MAX_NAME_WORDS := 3
 const MAX_TEXT_WORDS := 8
 const MIN_PER_PILOT := 2
-const PILOTS := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon"]
+const PILOTS := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon", "line_splicer"]
 const VALID_MAKERS := ["waking", "spillway_works", "fleet_surplus", "highdraft_roosts", "mind_glass", "redjaw", "moss"]
 const VALID_WORLDS := [1, 2, 3]
 const RIVET := ["runner_gunner"]
@@ -103,6 +103,18 @@ const ROWS := {
 		"pilots": ["remembered_cannon"], "slot": AbilityState.MOVEMENT, "cooldown": 0.6, "world": 3},
 	"twin_plate": {"maker": "highdraft_roosts", "name": "Twin Plate", "text": "Bank a second plate",
 		"pilots": ["remembered_cannon"], "slot": AbilityState.SPECIAL, "charges": 1, "world": 3},
+	"return_wire": {"maker": "spillway_works", "name": "Return Wire", "text": "Bank shots shock water at both ends",
+		"pilots": ["line_splicer"], "slot": AbilityState.LINE, "swap": "bank_arc", "world": 1, "contact_element": "arc"},
+	"brass_loop": {"maker": "moss", "name": "Brass Loop", "text": "At blazing speed, shots shed lightning rings",
+		"pilots": ["line_splicer"], "slot": AbilityState.WEAPON, "swap": "arc_ring", "world": 1},
+	"fault_tap": {"maker": "waking", "name": "Fault Tap", "text": "Slams spend one charge for a full discharge",
+		"pilots": ["line_splicer"], "slot": AbilityState.SMASH, "swap": "crater_slam", "world": 2},
+	"reserve_bobbin": {"maker": "redjaw", "name": "Reserve Bobbin", "text": "Bank a second discharge",
+		"pilots": ["line_splicer"], "slot": AbilityState.SPECIAL, "charges": 1, "world": 2},
+	"storm_collar": {"maker": "highdraft_roosts", "name": "Storm Collar", "text": "Discharge spins lightning around your hull",
+		"pilots": ["line_splicer"], "slot": AbilityState.SPECIAL, "swap": "halo_discharge", "world": 3},
+	"double_spool": {"maker": "highdraft_roosts", "name": "Double Spool", "text": "Store two Bank Shots",
+		"pilots": ["line_splicer"], "slot": AbilityState.LINE, "charges": 1, "world": 3},
 }
 
 const ALT_ROWS := {
@@ -130,6 +142,8 @@ const ALT_ROWS := {
 		"pilots": RIVET, "slot": AbilityState.LINE, "swap": "rail_vault", "world": 2, "alt_loadout": true},
 	"updraft_snare": {"maker": "spillway_works", "name": "Updraft Snare", "text": "Blasts launch light machines into apex traps",
 		"pilots": ["demolitions_caster"], "slot": AbilityState.SPECIAL, "swap": "snare_detonate", "world": 3, "alt_loadout": true},
+	"fuse_train": {"maker": "redjaw", "name": "Fuse Train", "text": "Ride the wire and scatter three charges",
+		"pilots": ["line_splicer"], "slot": AbilityState.LINE, "swap": "cable_cluster", "world": 2, "alt_loadout": true},
 }
 
 const WORLD_SWAPS := {

@@ -147,8 +147,8 @@ func _check_isaac_ror2_stack() -> void:
 	for pid in AlphaDefs.EXPANSION_PARTS:
 		_t.check("expansion part %s admitted and defined" % pid, AlphaDefs.part_in_play(pid) and Parts.def(pid) != null)
 
-	_t.eq("Relics alt_loadouts == 6 W2/W3 kit swaps", Relics.alt_loadouts().size(), 6)
-	_t.check("Relics.all_ids includes base + ALT_ROWS", Relics.all_ids().size() >= Relics.ROWS.size() + 12)
+	_t.eq("One later-world alternate per pilot", Relics.alt_loadouts().size(), 7)
+	_t.check("Relics.all_ids includes base + ALT_ROWS", Relics.all_ids().size() >= Relics.ROWS.size() + 13)
 
 	_t.eq("RunClock quick break covers all 6 stages", RunClock.QUICK_BREAK_SECONDS, [30.0, 20.0, 28.0, 24.0, 26.0, 22.0])
 	_t.eq("Challenge Stake HP mult strictly 1.0", StakeDevices.CHALLENGE_HP_MULT, 1.0)
@@ -177,8 +177,8 @@ func _check_story_progression_and_wiring() -> void:
 	# WorkOrders + MetaOptions + AltLoadouts -> Relics.part_of() link check.
 	_t.eq("WorkOrders counts (24 crew, 12 shift, 7 licenses)",
 		[WorkOrders.CREW_ORDERS.size(), WorkOrders.SHIFT_ORDERS.size(), WorkOrders.LICENSES.size()], [24, 12, 7])
-	_t.eq("MetaOptions has 6 Override Codes and 9 Alt Loadouts",
-		[MetaOptions.OVERRIDE_CODES.size(), MetaOptions.ALT_LOADOUTS.size()], [6, 9])
+	_t.eq("MetaOptions has 6 Override Codes and 10 Alt Loadouts",
+		[MetaOptions.OVERRIDE_CODES.size(), MetaOptions.ALT_LOADOUTS.size()], [6, 10])
 	for alt_id in MetaOptions.ALT_LOADOUTS:
 		var relic_id := String(MetaOptions.ALT_LOADOUTS[alt_id]["relic"])
 		_t.check("Alt loadout %s maps to live Relics.part_of(%s)" % [alt_id, relic_id],

@@ -284,11 +284,19 @@ func _bank_arc_world(anchor: Vector3, fraction: float, mult: float) -> void:
 
 
 func _spawn_arc_chord(from_pt: Vector3, to_pt: Vector3, mult: float) -> void:
-	if from_pt.distance_to(to_pt) < 0.25:
+	var relic_id := String(Relics.held(ctx.run.parts).get(AbilityState.LINE, ""))
+	var contact := String(Relics.row(relic_id).get("contact_element", ""))
+	var color: Color = ctx.player.class_color()
+	var short := from_pt.distance_to(to_pt) < 0.25
+	if contact != "":
+		ctx.build.apply_element(contact, from_pt, "relic")
+		if not short:
+			ctx.build.apply_element(contact, to_pt, "relic")
+	if short:
 		to_pt = from_pt + combat.flat_aim() * 6.0
 	if _arc_chords.size() >= ARC_CHORD_CAP:
 		_arc_chords.pop_front()
-	var od := _overdrive_for(AbilityState.LINE)
+	var od := Relics.overdrive_of(relic_id)
 	var width := ARC_CHORD_WIDTH * (1.25 if od > 1.0 else 1.0)
 	var dmg: float = ARC_CHORD_DAMAGE * mult * od * combat.damage_mod(Weapons.ARC_CASTER)
 	var rec := {
@@ -298,12 +306,12 @@ func _spawn_arc_chord(from_pt: Vector3, to_pt: Vector3, mult: float) -> void:
 		"damage": dmg,
 		"left": ARC_CHORD_DURATION,
 		"tick": 0.0,
-		"color": ClassDef.SABLE_COLOR,
+		"color": color,
 		"hits": 0,
 	}
 	_arc_chords.append(rec)
-	combat.effects.arc(from_pt + Vector3.UP * 0.5, to_pt + Vector3.UP * 0.5, ClassDef.SABLE_COLOR)
-	_record("bank_arc", {"from": from_pt, "to": to_pt, "width": width, "overdrive": od, "color": ClassDef.SABLE_COLOR})
+	combat.effects.arc(from_pt + Vector3.UP * 0.5, to_pt + Vector3.UP * 0.5, color)
+	_record("bank_arc", {"from": from_pt, "to": to_pt, "width": width, "overdrive": od, "color": color})
 
 
 func _step_arc_chords(delta: float, enemies: Array) -> void:
@@ -317,7 +325,7 @@ func _step_arc_chords(delta: float, enemies: Array) -> void:
 			c["tick"] = ARC_CHORD_TICK
 			var from_pt: Vector3 = c["from"]
 			var to_pt: Vector3 = c["to"]
-			combat.effects.arc(from_pt + Vector3.UP * 0.5, to_pt + Vector3.UP * 0.5, ClassDef.SABLE_COLOR)
+			combat.effects.arc(from_pt + Vector3.UP * 0.5, to_pt + Vector3.UP * 0.5, c["color"])
 			for enemy in enemies:
 				if not _alive(enemy):
 					continue
@@ -594,6 +602,7 @@ func _cable_cluster_world(at: Vector3, fraction: float, mult: float) -> void:
 
 func _drop_wire_cluster(from_pt: Vector3, to_pt: Vector3, mult: float) -> void:
 	var dropped := 0
+	var color: Color = ctx.player.class_color()
 	var od := _overdrive_for(AbilityState.LINE)
 	var count := CLUSTER_COUNT + (1 if od > 1.0 else 0)
 	var dmg: float = Weapons.MINI_DAMAGE * CLUSTER_DAMAGE_MULT * mult * od * combat.damage_mod(Weapons.STICKY_CHARGE)
@@ -603,9 +612,9 @@ func _drop_wire_cluster(from_pt: Vector3, to_pt: Vector3, mult: float) -> void:
 		var charge: Dictionary = combat.sticky.drop(spot, dmg, Weapons.MINI_RADIUS, Weapons.MINI_FUSE, Weapons.MINI_ARM, 0.0, combat.sim_clock())
 		charge["_source"] = "item_proc"
 		charge["_cluster"] = true
-		combat.effects.ring(spot, Weapons.MINI_RADIUS, ClassDef.KEST_COLOR)
+		combat.effects.ring(spot, Weapons.MINI_RADIUS, color)
 		dropped += 1
-	_record("cable_cluster", {"from": from_pt, "to": to_pt, "dropped": dropped, "overdrive": od, "color": ClassDef.KEST_COLOR})
+	_record("cable_cluster", {"from": from_pt, "to": to_pt, "dropped": dropped, "overdrive": od, "color": color})
 
 
 func _tarn_claw():
@@ -798,6 +807,7 @@ func _step_mortars(delta: float) -> void:
 func _fire_halo_discharge(f: float, shape: Dictionary) -> void:
 	combat.fire_discharge(f, shape)
 	var dmg: float = ORBIT_DAMAGE * combat.damage_mod(Weapons.PYLON_TURRET)
+	var color: Color = ctx.player.class_color()
 	_orbit_halo = {
 		"left": ORBIT_DURATION,
 		"angle": 0.0,
@@ -805,10 +815,10 @@ func _fire_halo_discharge(f: float, shape: Dictionary) -> void:
 		"damage": dmg,
 		"cd": {},
 		"hits": 0,
-		"color": ClassDef.SABLE_COLOR,
+		"color": color,
 	}
-	combat.effects.ring(ctx.player.ball_position(), ORBIT_RADIUS, ClassDef.SABLE_COLOR)
-	_record("halo_discharge", {"orbs": ORBIT_ORBS, "radius": ORBIT_RADIUS, "duration": ORBIT_DURATION, "color": ClassDef.SABLE_COLOR})
+	combat.effects.ring(ctx.player.ball_position(), ORBIT_RADIUS, color)
+	_record("halo_discharge", {"orbs": ORBIT_ORBS, "radius": ORBIT_RADIUS, "duration": ORBIT_DURATION, "color": color})
 
 
 func _step_orbit_halo(delta: float, enemies: Array) -> void:
@@ -828,7 +838,7 @@ func _step_orbit_halo(delta: float, enemies: Array) -> void:
 		var orb := ball + Vector3(cos(a) * radius, 0.5, sin(a) * radius)
 		var next_a := base_angle + TAU * float((i + 1) % ORBIT_ORBS) / float(ORBIT_ORBS)
 		var next_orb := ball + Vector3(cos(next_a) * radius, 0.5, sin(next_a) * radius)
-		combat.effects.arc(orb, next_orb, ClassDef.SABLE_COLOR)
+		combat.effects.arc(orb, next_orb, _orbit_halo["color"])
 		for enemy in enemies:
 			if not _alive(enemy):
 				continue

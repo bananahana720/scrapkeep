@@ -122,6 +122,11 @@ const ALT_LOADOUTS := {
 		"name": "Rush Wake", "text": "Rush landings leave a lane behind.",
 		"unlock": {"order": "wo_cannon_2"},
 	},
+	"alt_patch_return_wire": {
+		"pilot": "line_splicer", "slot": "line", "relic": "return_wire", "swap": "bank_arc",
+		"name": "Return Wire", "text": "Bank shots shock water at both ends.",
+		"unlock": {"earned": "brindle_mark_patch"},
+	},
 }
 
 

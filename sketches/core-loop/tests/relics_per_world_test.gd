@@ -12,20 +12,16 @@ const DigDeep := preload("res://src/world/map_dig_deep.gd")
 const Highdraft := preload("res://src/world/map_highdraft.gd")
 const Crown := preload("res://src/world/map_highdraft_crown.gd")
 
-# Each world has its own six relics, two per kit, and each world-2 and world-3 zone holds
+# Each world offers at least two relics per kit. Each world-2 and world-3 zone holds
 # one cache on its map's relic_spot that always offers a relic of that world. On the
 # default table, as Kest in calm: entering stages 3 to 6 puts that cache on the stage's own
 # ground (stage 3's, not stage 2's), with its chest and pedestals built on it.
 
 const KEST := 2
 const PILOT := "demolitions_caster"
-# 2026-10-05 (alpha wave 14 tarn-tree): Tarn's own two rows per world
-# 2026-10-05 (alpha wave 15 tally-tree): Tally's own two rows per world
-# 2026-10-05 (alpha wave 15 cannon-tree): the remembered cannon's own two rows per world
-const KITS := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon"]
+const KITS := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon", "line_splicer"]
 const WORLD_ONE := ["crater_heart", "quick_fuse", "muzzle_heart", "redline_spring", "rain_heart", "long_fuse", "taut_cable", "vice_heart",
-	"gutter_heart", "rake_heart", "oiled_flywheel", "return_spring", "ink_heart", "double_entry", "kick_spring", "brace_pin", "walking_lane", "rush_wake"]
-# W45-B2 U3/U4/U5: Tarn, Tally and Cannon each add two World 1 kit-swap relics (9 World 1 swaps total).
+	"gutter_heart", "rake_heart", "oiled_flywheel", "return_spring", "ink_heart", "double_entry", "kick_spring", "brace_pin", "walking_lane", "rush_wake", "return_wire", "brass_loop"]
 const WORLD_ONE_EXTRA := {"tarn": 2, "tally": 2, "remembered_cannon": 2}
 # Different luck keys for the one cache, so its relic draw is checked over many picks.
 const DRAWS := 12
@@ -97,7 +93,7 @@ func _check_table() -> void:
 	first.sort()
 	var want := WORLD_ONE.duplicate()
 	want.sort()
-	_report("world 1 is the old six plus each new pilot's two", first == want, "%s" % [first])
+	_report("World 1 includes exactly the expected relics for all seven pilots", first == want, "%s" % [first])
 
 
 func _check_maps() -> void:
