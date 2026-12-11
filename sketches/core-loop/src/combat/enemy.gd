@@ -521,10 +521,17 @@ const _EMPTY_DEATH_ROW := {}
 var _terrain_height_cb: Callable
 
 
+static func _claim_slot(root: Node) -> int:
+	var pool := HordePool.for_root(root) as HordePool
+	if pool != null:
+		return pool.next_unit_slot()
+	_next_unit_serial += 1
+	return _next_unit_serial
+
+
 func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_ref := {}) -> void:
-	if _unit_serial == 0:
-		_next_unit_serial += 1
-		_unit_serial = _next_unit_serial
+	if _unit_serial == 0 or world_root != root_ref:
+		_unit_serial = _claim_slot(root_ref)
 	_dead = false
 	_hitstop_frozen = false
 	_hitstop_had_lod_pause = false
@@ -621,8 +628,7 @@ func _arrival_pack_key() -> String:
 	var sw = get("swarm")
 	if sw != null:
 		if not sw.has_meta("swarm_serial"):
-			_next_unit_serial += 1
-			sw.set_meta("swarm_serial", _next_unit_serial)
+			sw.set_meta("swarm_serial", _claim_slot(world_root))
 		return "swarm:%d" % int(sw.get_meta("swarm_serial"))
 	var at := global_position
 	return "cell:%d:%d" % [floori(at.x * 0.125), floori(at.z * 0.125)]

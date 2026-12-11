@@ -62,6 +62,7 @@ class BodyBatch extends MultiMeshInstance3D:
 
 var _root: Node3D
 var _enemy_pools := {}
+var _last_unit_slot := 0
 var _status_rig_pool: Array = []
 
 var _scatter_mmi: MultiMeshInstance3D
@@ -85,6 +86,11 @@ func setup(root_node: Node3D) -> void:
 	_root = root_node
 	if _root != null and is_instance_valid(_root):
 		_root.set_meta("horde_pool", self)
+
+
+func next_unit_slot() -> int:
+	_last_unit_slot += 1
+	return _last_unit_slot
 
 
 func is_poolable_kind(kind: String) -> bool:
@@ -312,6 +318,7 @@ func pooled_status_rig_count() -> int:
 
 
 func clear() -> void:
+	_last_unit_slot = 0
 	for kind in _enemy_pools:
 		for enemy in _enemy_pools[kind]:
 			if is_instance_valid(enemy):
