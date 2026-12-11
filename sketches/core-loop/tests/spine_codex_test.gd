@@ -52,27 +52,27 @@ func _checks() -> void:
 	var base_build: int = codex.entries("build").size()
 	var base_world: int = codex.entries("world").size()
 	var base_enemy: int = codex.entries("enemy").size()
-	codex.declare({"id": "storm_lattice", "category": "build", "name": "Storm Lattice", "hint": "Chain Arc", "clue": "+ something that splits", "text": "Split bolts chain between targets."})
-	codex.declare({"id": "storm_lattice", "category": "build", "name": "Storm Lattice", "hint": "Chain Arc", "clue": "+ something that splits", "text": "Split bolts chain between targets."})
+	codex.declare({"id": "test_build_trick", "category": "build", "name": "Test Build Trick", "hint": "Chain Arc", "clue": "+ something that splits", "text": "Split bolts chain between targets."})
+	codex.declare({"id": "test_build_trick", "category": "build", "name": "Test Build Trick", "hint": "Chain Arc", "clue": "+ something that splits", "text": "Split bolts chain between targets."})
 	codex.declare({"id": "flood_zap", "category": "world", "name": "Live Wire", "hint": "Flood water", "clue": "+ an arc", "text": "Arc on flood water electrifies it."})
 	codex.declare({"id": "test_enemy_trick", "category": "enemy", "name": "Test enemy trick"})
 	codex.declare({"id": "mystery", "category": "dance"})
 	var added := [codex.entries().size() - base_all, codex.entries("build").size() - base_build,
 		codex.entries("world").size() - base_world, codex.entries("enemy").size() - base_enemy]
 	_report("declare", added == [3, 1, 1, 1] and _game.ctx.codex == codex and not codex.entries().any(func(e): return e["id"] == "mystery"),
-		"declaring storm_lattice twice, flood_zap, test_enemy_trick and an unknown category added %s (all, build, world, enemy)" % [added])
+		"declaring test_build_trick twice, flood_zap, test_enemy_trick and an unknown category added %s (all, build, world, enemy)" % [added])
 
 	var scrap_before: int = run.scrap
 	var spot := Vector3(3.0, 20.0, 4.0)
-	var first: bool = codex.mark_discovered("storm_lattice", spot)
-	var again: bool = codex.mark_discovered("storm_lattice", spot)
-	_report("discovery", first and not again and _facts.size() == 1 and _facts[0] == ["storm_lattice", "build", true]
-			and run.scrap - scrap_before == 20 * run.stage and codex.known("storm_lattice"),
+	var first: bool = codex.mark_discovered("test_build_trick", spot)
+	var again: bool = codex.mark_discovered("test_build_trick", spot)
+	_report("discovery", first and not again and _facts.size() == 1 and _facts[0] == ["test_build_trick", "build", true]
+			and run.scrap - scrap_before == 20 * run.stage and codex.known("test_build_trick"),
 		"first call %s, repeat %s, %d fact(s) %s, burst gave %d scrap on stage %d"
 			% [first, again, _facts.size(), _facts, run.scrap - scrap_before, run.stage])
-	var lattice: Array = codex.entries("build").filter(func(e): return e["id"] == "storm_lattice")
-	_report("completion", codex.completion("build") > 0.0 and lattice.size() == 1 and lattice[0]["known"] and not codex.entries("world").filter(func(e): return e["id"] == "flood_zap")[0]["known"],
-		"build %.0f%%, world %.0f%%, storm_lattice known" % [codex.completion("build") * 100.0, codex.completion("world") * 100.0])
+	var trick: Array = codex.entries("build").filter(func(e): return e["id"] == "test_build_trick")
+	_report("completion", codex.completion("build") > 0.0 and trick.size() == 1 and trick[0]["known"] and not codex.entries("world").filter(func(e): return e["id"] == "flood_zap")[0]["known"],
+		"build %.0f%%, world %.0f%%, test_build_trick known" % [codex.completion("build") * 100.0, codex.completion("world") * 100.0])
 
 	var notes = _game.notes
 	var cards: int = notes.render_page("build")
@@ -92,14 +92,14 @@ func _checks() -> void:
 	var log_path: String = _game.storage_dir.path_join(Codex.LOG_FILE)
 	var lines := FileAccess.get_file_as_string(log_path).strip_edges().split("\n")
 	var parsed = JSON.parse_string(lines[0]) if lines.size() > 0 else null
-	_report("developer log", lines.size() == 2 and parsed is Dictionary and parsed["run_id"] == run.run_id and parsed["id"] == "storm_lattice"
+	_report("developer log", lines.size() == 2 and parsed is Dictionary and parsed["run_id"] == run.run_id and parsed["id"] == "test_build_trick"
 			and parsed["category"] == "build" and parsed["participants"] == ["player"] and parsed.has("stage_ticks") and parsed.has("heft") and parsed.has("parts"),
 		"%d line(s); first %s" % [lines.size(), lines[0] if lines.size() > 0 else "none"])
 
 	var reload := Codex.new()
 	root.add_child(reload)
 	reload.setup(_game.events, run, null, _game.storage_dir)
-	_report("saved", reload.known("storm_lattice") and reload.found() == ["frost then a ram shatters"],
+	_report("saved", reload.known("test_build_trick") and reload.found() == ["frost then a ram shatters"],
 		"a fresh codex on the same folder knows %s and found %s" % [reload.discovered(), reload.found()])
 	reload.free()
 
@@ -107,7 +107,7 @@ func _checks() -> void:
 	_game.flow.retry_stage()
 	var rewound: int = run.scrap
 	_facts.clear()
-	codex.mark_discovered("storm_lattice", spot)
+	codex.mark_discovered("test_build_trick", spot)
 	_report("retry rewinds", rewound < burst_scrap and _facts.size() == 1 and run.scrap - rewound == 20 * run.stage,
 		"a retry took the scrap back to %d (from %d) and the rediscovery fired again (%d fact) with a %d scrap burst"
 			% [rewound, burst_scrap, _facts.size(), run.scrap - rewound])
@@ -115,7 +115,7 @@ func _checks() -> void:
 	_game.flow.new_run()
 	_facts.clear()
 	var scrap_new: int = run.scrap
-	var third: bool = codex.mark_discovered("storm_lattice", spot)
+	var third: bool = codex.mark_discovered("test_build_trick", spot)
 	_report("next run", not third and _facts.size() == 1 and _facts[0][2] == false and run.scrap - scrap_new == 20,
 		"a new run rediscovers it: first_time %s, %d fact(s), burst %d scrap" % [third, _facts.size(), run.scrap - scrap_new])
 
