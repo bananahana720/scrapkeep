@@ -306,7 +306,7 @@ func on_prop_kicked(at: Vector3, mode: String, speed: float, tags: Array) -> voi
 	var sound := String(row["metal"] if metal else row["sound"])
 	if audio != null and sound != "":
 		audio.play("prop_kicked", float(row["db"]) + 4.0 * share, _span(row["pitch"], share), "SFX", sound)
-	if vfx != null:
+	if vfx != null and vfx.has_method("burst"):
 		vfx.burst("dust", at - Vector3.UP * 0.4, EventKinds.color("landed"), int(row["dust"]))
 
 
@@ -769,7 +769,7 @@ func _flush_hits() -> Dictionary:
 			contact = hit["at"]
 		if vfx != null and i < MAX_BURSTS:
 			vfx.play_fx("enemy_struck", hit["contact"], DamageNumbers.effect_colour(DamageNumbers.type_of_kind(hit["kind"]), "player", hit["crit"]), "crit" if hit["crit"] else "")
-			if bool(hit.get("shear", false)):
+			if bool(hit.get("shear", false)) and vfx.has_method("burst"):
 				vfx.burst("sparks", hit["contact"], Palette.BRASS if hit["crit"] else Palette.AMBER, 8)
 		if not hit.get("absorbed", false):
 			_raise_number(hit["key"], hit["damage"], hit["world"], hit["kind"], hit["crit"])
@@ -804,7 +804,7 @@ func _thump(at: Vector3, kick: float, dust: int, fact: String) -> void:
 	impact_zoom("enemy_rebounded" if fact == "enemy_rebounded" else "heavy")
 	squash(0.28 * float(preset["move_squash"]), along)
 	_rim_flash(Palette.AMBER, 0.85)
-	if vfx != null:
+	if vfx != null and vfx.has_method("burst"):
 		vfx.burst("dust", at - Vector3.UP * 0.5, EventKinds.color("landed"), dust)
 
 
@@ -923,7 +923,8 @@ func _on_part(part_id: String, _source: String) -> void:
 	if vfx == null:
 		return
 	var row := EventKinds.juice("part_gained")
-	vfx.burst("fountain", player.shown_position() + Vector3.UP * 0.8, part_tint(part_id), int(row["fountain"]))
+	if vfx.has_method("burst"):
+		vfx.burst("fountain", player.shown_position() + Vector3.UP * 0.8, part_tint(part_id), int(row["fountain"]))
 	pulse(0.12)
 
 
@@ -941,13 +942,13 @@ func _on_core(_source: String, at: Vector3, _count: int) -> void:
 	impact_zoom("core_gained")
 	rumble("piece_shattered", 0.8)
 	_rim_flash(EventKinds.color("core_gained"), 0.85)
-	if vfx != null:
+	if vfx != null and vfx.has_method("burst"):
 		vfx.burst("fountain", at + Vector3.UP * 0.6, EventKinds.color("core_gained"), int(EventKinds.juice("core_gained")["fountain"]))
 
 
 func _on_quick_break(_stage: int, _seconds: float, at: Vector3) -> void:
 	pulse(0.12)
-	if vfx != null:
+	if vfx != null and vfx.has_method("burst"):
 		var row := EventKinds.juice("quick_break")
 		vfx.burst("fountain", at + Vector3.UP * float(row["rise"]), EventKinds.color("quick_break"), int(row["fountain"]))
 
@@ -1029,8 +1030,9 @@ func _on_detonated(at: Vector3, crit: bool) -> void:
 	if vfx != null:
 		vfx.glyph("sticky_detonated", at + Vector3.UP * 0.8, 1.0, 4.0, 0.18, Vector3.ZERO, "flash")
 		vfx.glyph("sticky_detonated", at + Vector3.UP * 0.2, 1.0, 9.0, 0.4, Vector3.UP, "ring")
-		vfx.burst("debris", at + Vector3.UP * 0.4, color, int(row["debris"]))
-		vfx.burst("dust", at, EventKinds.color("landed"), int(row["dust"]))
+		if vfx.has_method("burst"):
+			vfx.burst("debris", at + Vector3.UP * 0.4, color, int(row["debris"]))
+			vfx.burst("dust", at, EventKinds.color("landed"), int(row["dust"]))
 	var away: Vector3 = player.shown_position() - at
 	if away.length() < float(row["near_m"]):
 		var dir := away.normalized() if away.length() > 0.1 else Vector3.UP

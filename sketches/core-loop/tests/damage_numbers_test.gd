@@ -171,6 +171,9 @@ class Recorder:
 	func edge_flash(_direction: Vector2, color: Color, _strength: float, _seconds: float) -> void:
 		flash_tint.append(color)
 
+	func burst(_kind: String, _at: Vector3, _color: Color, _count: int) -> void:
+		pass
+
 
 func _live_colour_checks(layer) -> void:
 	var juice = _game.presentation.juice
