@@ -120,6 +120,7 @@ const AmbientKinds := preload("res://src/core/ambient_kinds.gd")
 const PocketFog := preload("res://src/world/events/pocket_fog.gd")
 const CaveIns := preload("res://src/world/events/cave_ins.gd")
 const Flood := preload("res://src/world/flood.gd")
+const Warden := preload("res://src/combat/warden.gd")
 const SHIM_EXTENDS := 'extends "res://tools/test_batch_shim.gd"'
 
 var tree: SceneTree
@@ -343,6 +344,7 @@ func _reset() -> void:
 	PocketFog.reset_for_tests()
 	CaveIns.reset_for_tests()
 	Flood.reset_for_tests()
+	Warden.reset_for_tests()
 	QuietGun.housing_path = QuietGun.HOUSING
 	Swatter.parts_override = []
 

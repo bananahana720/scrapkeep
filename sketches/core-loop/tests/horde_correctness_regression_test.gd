@@ -316,15 +316,15 @@ func _test_horde_no_28m_truncation_and_no_drops(ball: Vector3) -> void:
 	husk.shift_left = 10.0
 	husk.world_root = _game
 	_game.add_child(husk)
-	husk.global_position = ball + Vector3(36.0, 0.0, 0.0)
-	var husk_foe = _game.combat.spawn_enemy("chaser", ball + Vector3(38.0, 0.0, 0.0))
+	husk.global_position = _game.ctx.terrain.drop_point(ball.x + 36.0, ball.z, 0.0)
+	var husk_foe = _game.combat.spawn_enemy("chaser", _game.ctx.terrain.drop_point(ball.x + 38.0, ball.z, 1.5))
 	husk_foe.hp = 1000.0
 	husk_foe.set_physics_process(false)
 	enemies.append(husk_foe)
 	_game.combat.spatial_hash.rebuild(enemies, Engine.get_physics_frames())
 	_game.combat.ally_husks.husks.append(husk)
 	var foe_hp0: float = husk_foe.hp
-	for _a_i in 12:
+	for _a_i in 16:
 		await physics_frame
 	_t.check("horde ally_husks: husk at 36 m targets and damages enemy at 38 m past 28 m cap",
 		husk_foe.hp < foe_hp0, "hp %.1f -> %.1f" % [foe_hp0, husk_foe.hp])

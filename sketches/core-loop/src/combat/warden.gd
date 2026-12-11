@@ -71,6 +71,11 @@ static var warned_variants := {}
 # Godot main-thread load() of warden_swarm.gd stalls ~20 ms; pre-request on loader thread.
 static var _drivers_requested := false
 
+
+static func reset_for_tests() -> void:
+	warned_variants.clear()
+	_drivers_requested = false
+
 var stage := 1
 var reach := DEFAULT_REACH
 var pulses := 0

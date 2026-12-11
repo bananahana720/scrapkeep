@@ -2697,31 +2697,12 @@ func _start(buf: PackedFloat32Array, length: int, layer: int, gain: float, pan: 
 	var band_count := 0
 	if not to_stinger:
 		var oldest: Voice
-		var active_untrimmed := 0
 		for playing: Voice in _voices:
 			if playing.to_stinger:
 				continue
 			band_count += 1
 			if oldest == null and playing.layer == layer and layer not in BASS_LAYERS:
 				oldest = playing
-			if playing.end > playing.pos + 180 and playing.layer != SUB:
-				active_untrimmed += 1
-		if active_untrimmed > 3:
-			var need_trim := active_untrimmed - 3
-			for pass_same in [true, false]:
-				if need_trim <= 0:
-					break
-				for playing: Voice in _voices:
-					if need_trim <= 0:
-						break
-					if playing.to_stinger or playing.layer == SUB or playing.end <= playing.pos + 180:
-						continue
-					if pass_same and playing.layer != layer:
-						continue
-					if not pass_same and playing.pos < 64:
-						continue
-					playing.end = mini(playing.end, playing.pos + 180)
-					need_trim -= 1
 		if band_count >= BAND_VOICE_CAP:
 			if oldest == null:
 				band_voice_rejections += 1
