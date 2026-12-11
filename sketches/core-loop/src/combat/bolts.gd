@@ -46,6 +46,7 @@ var fired := 0
 var _bolts: Array = []
 var _multimesh: MultiMesh
 var _rivet_muzzle_shot := 0
+var _drawn: Array = [Transform3D.IDENTITY, Color.WHITE]
 
 
 static func bolt_mesh() -> ArrayMesh:
@@ -581,6 +582,7 @@ func _process(_delta: float) -> void:
 		return
 	var alpha := crowd_alpha(count)
 	var tail := Density.SHED_STREAK_SCALE if Density.live().sheds("bolt_tails") else 1.0
+	var drawn := _drawn
 	for i in count:
 		var bolt: Dictionary = _bolts[i]
 		var dir: Vector3 = bolt["dir"]
@@ -605,7 +607,8 @@ func _process(_delta: float) -> void:
 		var side := width(bolt)
 		var basis := Basis.looking_at(vis_dir, up_hint) * Basis.from_scale(Vector3(side, side, streak))
 		_multimesh.set_instance_transform(i, Transform3D(basis, head - vis_dir * streak * 0.5))
-		_multimesh.set_instance_color(i, Color(tint(bolt), alpha))
+		drawn[1] = Color(tint(bolt), alpha)
+		_multimesh.set_instance_color(i, drawn[1])
 		_multimesh.set_instance_custom_data(i, custom_data(bolt))
 
 
