@@ -835,6 +835,8 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 			if source != "hazard" and ctx.flow != null and ctx.flow.in_stage() and consumables.live_drop_count() < 8:
 				consumables.try_drop_for_counter_kill(kind, where)
 		var id := enemy.get_instance_id()
+		if enemy is EnemyBase:
+			enemy.track_movement(null)
 		spatial_hash.remove(enemy)
 		_enemy_group_dirty = true
 		consumables.erase_frozen(id)
@@ -859,6 +861,8 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 		if enemy is EnemyBase:
 			(enemy as EnemyBase).cache_lod_nodes()
 	spatial_hash.insert(enemy)
+	if enemy is EnemyBase:
+		enemy.track_movement(spatial_hash)
 	_enemy_group_dirty = true
 	if reused_from_pool and enemy is EnemyBase:
 		var old_eb := enemy as EnemyBase

@@ -58,14 +58,9 @@ func insert(enemy) -> void:
 	var id := node.get_instance_id()
 	if _node_cell.has(id):
 		return
-	var cell := cell_of(node.global_position)
-	_node_cell[id] = cell
+	_enter_cell(node, id, cell_of(node.global_position))
 	_all_idx[id] = _all.size()
 	_all.append(node)
-	if _cells.has(cell):
-		(_cells[cell] as Array).append(node)
-	else:
-		_cells[cell] = [node]
 	var kind_val := eb.kind if eb != null else String(node.get("kind"))
 	if kind_val == "warden":
 		_wardens.append(node)
@@ -77,6 +72,33 @@ func insert(enemy) -> void:
 			_by_pack[pack] = [node]
 
 
+func relocate(node: Node3D) -> void:
+	var id := node.get_instance_id()
+	var before = _node_cell.get(id)
+	if before == null:
+		return
+	var next := cell_of(node.global_position)
+	if next == before:
+		return
+	_leave_cell(node, before)
+	_enter_cell(node, id, next)
+
+
+func _enter_cell(node: Node3D, id: int, cell: Vector2i) -> void:
+	_node_cell[id] = cell
+	if _cells.has(cell):
+		(_cells[cell] as Array).append(node)
+	else:
+		_cells[cell] = [node]
+
+
+func _leave_cell(node: Node3D, cell: Vector2i) -> void:
+	var bucket: Array = _cells[cell]
+	bucket.erase(node)
+	if bucket.is_empty():
+		_cells.erase(cell)
+
+
 func remove(enemy) -> void:
 	if enemy == null or not is_instance_valid(enemy):
 		return
@@ -85,15 +107,7 @@ func remove(enemy) -> void:
 		return
 	var cell: Vector2i = _node_cell[id]
 	_node_cell.erase(id)
-	var bucket = _cells.get(cell)
-	if bucket != null:
-		var b: Array = bucket
-		var bi := b.find(enemy)
-		if bi >= 0:
-			var b_last := b.size() - 1
-			if bi < b_last:
-				b[bi] = b[b_last]
-			b.resize(b_last)
+	_leave_cell(enemy, cell)
 	if _all_idx.has(id):
 		var idx: int = _all_idx[id]
 		_all_idx.erase(id)

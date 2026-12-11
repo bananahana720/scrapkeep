@@ -214,6 +214,7 @@ var lod_tier := LodTier.NEAR
 var pooled_archetype := false
 var is_swarm := false
 var _is_priority := false
+var _movement_index: RefCounted
 var _lod_step_accum := 0.0
 var _lod_tick_accum := 0.0
 var _lod_manual_tick := false
@@ -1735,8 +1736,16 @@ func _add_crack(parent: Node3D, at: Vector3, size := 0.9) -> Node3D:
 	return glyph
 
 
+func track_movement(index: RefCounted) -> void:
+	_movement_index = index
+	set_notify_local_transform(index != null)
+
+
 func _notification(what: int) -> void:
-	if what == NOTIFICATION_READY:
+	if what == NOTIFICATION_LOCAL_TRANSFORM_CHANGED:
+		if _movement_index != null and is_inside_tree():
+			_movement_index.relocate(self)
+	elif what == NOTIFICATION_READY:
 		_dress_bake.call_deferred()
 	elif what == NOTIFICATION_PHYSICS_PROCESS:
 		if _dead:

@@ -67,8 +67,16 @@ func _run() -> void:
 	_t.eq("Every live proxy surface is counted", combat.horde_pool.far_proxy_draw_count(), surfaces)
 	_t.eq("One draw per visible kind", surfaces, ROLES.size())
 	var old: Vector3 = far[0].global_position
-	var moved := old + Vector3.RIGHT * 2.0
+	var moved := old + Vector3.RIGHT * 18.0
 	far[0].global_position = moved
+	var grid = combat.spatial_hash
+	_t.check("A knock across two cells is targetable on the same tick", grid.query_radius(moved, 0.25, 0.0).has(far[0]))
+	_t.check("A sweep covers a new cell before the next crowd sort", grid.query_segment(moved - Vector3.RIGHT, moved + Vector3.RIGHT, 0.4).has(far[0]))
+	for step in 3:
+		far[0].global_position = moved + Vector3.LEFT * 18.0
+		far[0].global_position = moved
+	_t.eq("A returning body occupies one slot after rapid reversals", grid.query_radius(moved, 0.25, 0.0).count(far[0]), 1)
+	_t.eq("Cell changes keep the roster intact", grid.size(), bodies.size() + far.size())
 	for tick in 6:
 		await physics_frame
 	_t.check("A moving proxy keeps up with its hull", _at(moved) and not _at(old))
