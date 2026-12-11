@@ -2114,7 +2114,8 @@ func _tint(enemies = null) -> void:
 			if eb.is_dead() or eb.plating <= 0.0:
 				continue
 			var against: float = ram if eb.has_method("tint_verb") and eb.tint_verb() == "ram" else punch
-			eb.set_tint("amber" if against >= eb.plating_now() else "slate")
+			var eff_plating: float = eb.plating_now() if _shred.is_empty() else maxf(0.0, eb.plating_now() - shred_of(eb))
+			eb.set_tint("amber" if against >= eff_plating else "slate")
 			continue
 		if not enemy.has_method("set_tint") or enemy.is_dead() or enemy.plating <= 0.0:
 			continue

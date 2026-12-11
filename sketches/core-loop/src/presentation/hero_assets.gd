@@ -607,7 +607,7 @@ func _process(delta: float) -> void:
 	if not is_instance_valid(_combat_cached):
 		_combat_cached = ctx.get("spawner") if ctx != null else null
 	var combat = _combat_cached
-	var sh = combat.spatial_hash if combat != null else null
+	var sh = combat.get("spatial_hash") if combat != null else null
 	var horde_on: bool = sh != null and sh.size() > 24
 	var run_anim := true
 	var anim_dt := delta
