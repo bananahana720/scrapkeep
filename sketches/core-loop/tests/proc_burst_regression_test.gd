@@ -10,6 +10,8 @@ const EnemyBase := preload("res://src/combat/enemy.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const HordePool := preload("res://src/combat/horde_pool.gd")
+const Panels := preload("res://src/build/panels.gd")
+const ScrapField := preload("res://src/build/scrap_field.gd")
 
 var _t := T.new("proc_burst_regression_test")
 var _game
@@ -44,6 +46,8 @@ func _run() -> void:
 	await _test_horde_synergy_buckets_and_slams_no_suppression(ball)
 	_clear_enemies()
 	await _test_orbital_rapid_proc_burst_drain_and_bound(ball)
+	_clear_enemies()
+	await _test_horde_loose_panel_preservation(ball)
 	_clear_enemies()
 	await _test_reset_clears_all_queues(ball)
 
@@ -279,6 +283,89 @@ func _test_orbital_rapid_proc_burst_drain_and_bound(ball: Vector3) -> void:
 		sat_ticks += 1
 	_t.check("saturated orbital queue drains completely promptly", orbitals.pending_proc_count() == 0 and sat_ticks <= 12,
 		"remaining=%d ticks=%d" % [orbitals.pending_proc_count(), sat_ticks])
+
+
+func _test_horde_loose_panel_preservation(ball: Vector3) -> void:
+	_spawn_horde_field(ball, 6, 24)
+	await physics_frame
+	var build = _game.build
+	var scrap = build.scrap
+	scrap.clear()
+	_game.run.panels.clear()
+	_t.check("horde mode active on scrap field", build.horde_active() and scrap.horde_active)
+
+	var panel_ids: Array = Panels.ROWS.keys()
+	var drop_origin := ball + Vector3(80.0, 0.0, 0.0)
+	var cache_origin := ball + Vector3(-80.0, 0.0, 0.0)
+	var drop_spots: Array[Vector3] = []
+	var expected_panels := 0
+	var expected_jackpots := 0
+	var caches_n := 3
+	var normal_n := 8
+	var jackpot_n := 2
+
+	for c in caches_n:
+		var spot := cache_origin + Vector3(float(c) * 4.0, 0.0, 0.0)
+		scrap.drop_panel(spot, String(panel_ids[c % panel_ids.size()]), false, true)
+		drop_spots.append(spot)
+		expected_panels += 1
+	for i in normal_n:
+		var spot := drop_origin + Vector3(float(i) * 3.0, 0.0, 0.0)
+		scrap.drop_panel(spot, String(panel_ids[(i + 1) % panel_ids.size()]), false, false)
+		drop_spots.append(spot)
+		expected_panels += 1
+	for j in jackpot_n:
+		var spot := drop_origin + Vector3(0.0, 0.0, 6.0 + float(j) * 3.0)
+		scrap.drop_panel(spot, String(panel_ids[(j + 2) % panel_ids.size()]), true, false)
+		drop_spots.append(spot)
+		expected_panels += 1
+		expected_jackpots += 1
+	var yard_spot := drop_origin + Vector3(4.0, 0.0, 12.0)
+	build.yard_cleared(yard_spot)
+	drop_spots.append(yard_spot)
+	expected_panels += 1
+	var overtime_spot := drop_origin + Vector3(8.0, 0.0, 12.0)
+	build.overtime_paid(overtime_spot, 1)
+	drop_spots.append(overtime_spot)
+	expected_panels += 1
+
+	_t.eq("all 3 caches remain intact without counting against loose cap", scrap.cache_count(), caches_n)
+	_t.check("loose panel draw nodes stay bounded at HORDE_PANEL_CAP while keeping caches",
+		scrap.panel_count() <= ScrapField.HORDE_PANEL_CAP + scrap.cache_count(),
+		"panel_count=%d caches=%d cap=%d" % [scrap.panel_count(), scrap.cache_count(), ScrapField.HORDE_PANEL_CAP])
+	_t.eq("all 15 dropped panels and caches preserve 100% of value on field", scrap.panel_value(), expected_panels)
+
+	var gained_total := [0]
+	var gained_jackpots := [0]
+	var on_gained := func(_id: String, _count: int, _at: Vector3, is_jackpot: bool) -> void:
+		gained_total[0] += 1
+		if is_jackpot:
+			gained_jackpots[0] += 1
+	_game.events.panel_gained.connect(on_gained)
+
+	for spot in drop_spots:
+		if scrap.panel_count() == 0:
+			break
+		_game.player.reset_to(spot + Vector3.UP * 1.2)
+		await physics_frame
+
+	_game.events.panel_gained.disconnect(on_gained)
+	_game.player.reset_to(ball)
+
+	_t.eq("collecting field drains every panel node and cache", scrap.panel_count(), 0)
+	_t.eq("collecting field leaves zero panel value on field", scrap.panel_value(), 0)
+	_t.eq("collecting field drains every cache", scrap.cache_count(), 0)
+	_t.eq("run state receives 100% of all dropped panels, jackpots, yard_cleared, overtime_paid, and caches",
+		_game.run.panels.size(), expected_panels)
+	_t.eq("panel_gained signal fired for every folded and un-folded panel", gained_total[0], expected_panels)
+	_t.eq("jackpot flags preserved across folding", gained_jackpots[0], expected_jackpots)
+
+	# Verify juice._on_near_miss() honors _is_horde_active() throttling in horde mode.
+	var juice = _game.presentation.juice
+	var r_before: int = juice.rumble_log.size()
+	_game.events.near_miss.emit("charge", ball)
+	_game.events.near_miss.emit("charge", ball)
+	_t.eq("juice._on_near_miss throttles repeat bursts within 120ms in horde mode", juice.rumble_log.size() - r_before, 1)
 
 
 func _test_reset_clears_all_queues(ball: Vector3) -> void:

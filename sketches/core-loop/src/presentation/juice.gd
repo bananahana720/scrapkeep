@@ -971,7 +971,7 @@ func _on_quick_break(_stage: int, _seconds: float, at: Vector3) -> void:
 func _on_near_miss(_kind: String, at: Vector3) -> void:
 	var row := EventKinds.juice("near_miss")
 	request_hit_stop(0.0, "near_miss")
-	if vfx != null and vfx.get("horde_on") == true:
+	if _is_horde_active():
 		var now_ms := Time.get_ticks_msec()
 		if now_ms - _near_miss_glyph_ms < 120:
 			return

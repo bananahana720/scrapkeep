@@ -109,6 +109,7 @@ const COG_LINE_SIDE := 1.5
 const COG_RING := 1.8
 var cog_values: Array[int] = []
 var _panels := {}
+var _panel_stacks := {}
 var panel_takes: Array[Dictionary] = []
 var _panel_mesh: Mesh
 var _panel_material: Material
@@ -883,6 +884,7 @@ func clear() -> void:
 	_cogs.clear()
 	_units.clear()
 	_panels.clear()
+	_panel_stacks.clear()
 	_caches.clear()
 	_trail.clear()
 	_idle_step = 0
@@ -897,6 +899,13 @@ func count() -> int:
 
 func panel_count() -> int:
 	return _panels.size()
+
+
+func panel_value() -> int:
+	var total := _panels.size()
+	for stack in _panel_stacks.values():
+		total += (stack as Array).size()
+	return total
 
 
 # Vacuums pickups within `radius` of the line segment [from, to] toward `from` by `step_dist`,
@@ -923,29 +932,77 @@ func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: fl
 	return pulled
 
 
+func _attach_panel_column(item: MeshInstance3D, is_cache := false) -> void:
+	if item.get_child_count() > 0:
+		return
+	var column := MeshInstance3D.new()
+	column.mesh = _cache_column if is_cache else _panel_column
+	column.material_override = _panel_column_material
+	column.position = Vector3.UP * ((CACHE_COLUMN if is_cache else PANEL_COLUMN) * 0.5 + 0.1)
+	column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	item.add_child(column)
+
+
+# Folds oldest uncaught non-cache loose panels onto the newest loose panel so draw nodes stay capped without losing rewards.
+func _fold_panels(host: MeshInstance3D = null) -> void:
+	var loose_total := _panels.size() - _caches.size()
+	var over := loose_total - HORDE_PANEL_CAP
+	if over <= 0:
+		return
+	var n := _items.size()
+	if host == null or not _panels.has(host) or _caches.has(host):
+		var i := n - 1
+		while i >= 0:
+			var cand = _items[i]
+			if _panels.has(cand) and not _caches.has(cand):
+				host = cand as MeshInstance3D
+				break
+			i -= 1
+	if host == null:
+		return
+	var host_stack: Array = _panel_stacks.get(host, []).duplicate()
+	var has_jackpot := bool(_panels[host].get("jackpot", false))
+	var removed := 0
+	var to_remove: Array[int] = []
+	for j in n:
+		var old = _items[j]
+		if old == host or not _panels.has(old) or _caches.has(old) or _caught.has(old):
+			continue
+		var old_entry: Dictionary = _panels[old]
+		if bool(old_entry.get("jackpot", false)):
+			has_jackpot = true
+		host_stack.append({"id": String(old_entry["id"]), "jackpot": bool(old_entry["jackpot"])})
+		if not _panel_stacks.is_empty() and _panel_stacks.has(old):
+			for extra in _panel_stacks[old]:
+				var extra_dict := extra as Dictionary
+				if bool(extra_dict.get("jackpot", false)):
+					has_jackpot = true
+				host_stack.append(extra_dict)
+		_forget(old)
+		_spatial_remove(old)
+		_caught.erase(old)
+		_recycle(old, true)
+		to_remove.append(j)
+		removed += 1
+		if removed >= over:
+			break
+	if not host_stack.is_empty():
+		_panel_stacks[host] = host_stack
+	if has_jackpot:
+		_attach_panel_column(host, false)
+	if not to_remove.is_empty():
+		for k in range(to_remove.size() - 1, -1, -1):
+			_items_remove_at(to_remove[k])
+
+
 # One grey panel dropped at `at`, waiting for the ball like a gear: the panel's own kit plate, lying flat.
 func drop_panel(at: Vector3, panel_id: String, jackpot := false, cache := false) -> void:
-	if horde_active and not cache and _panels.size() >= HORDE_PANEL_CAP:
-		for old in _panels.keys():
-			if not _caches.has(old):
-				_forget(old)
-				_spatial_remove(old)
-				_items_remove(old)
-				_caught.erase(old)
-				_recycle(old, true)
-				if _panels.size() < HORDE_PANEL_CAP:
-					break
 	var plate := ground_plate(panel_id)
 	var item := _add_panel(at + Vector3.UP * 1.2, plate if plate != null else _panel_mesh, _panel_material)
 	if plate != null:
 		item.material_override = null
 	if not horde_active or cache or jackpot:
-		var column := MeshInstance3D.new()
-		column.mesh = _cache_column if cache else _panel_column
-		column.material_override = _panel_column_material
-		column.position = Vector3.UP * ((CACHE_COLUMN if cache else PANEL_COLUMN) * 0.5 + 0.1)
-		column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		item.add_child(column)
+		_attach_panel_column(item, cache)
 	_panels[item] = {"id": panel_id, "jackpot": jackpot}
 	if cache:
 		_caches[item] = at
@@ -958,6 +1015,8 @@ func drop_panel(at: Vector3, panel_id: String, jackpot := false, cache := false)
 		chime.max_distance = CACHE_HEAR
 		chime.autoplay = true
 		item.add_child(chime)
+	elif horde_active and (_panels.size() - _caches.size()) > HORDE_PANEL_CAP:
+		_fold_panels(item)
 
 
 # The kit plate panel_shell.gd bolts onto the ball for this panel, GROUND_PLATE times larger with its own two
@@ -1229,6 +1288,9 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 				cog_values.append(int(_cogs[item]))
 			elif is_panel:
 				panel_takes.append((_panels[item] as Dictionary).merged({"at": item_pos}))
+				if not _panel_stacks.is_empty() and _panel_stacks.has(item):
+					for stacked in _panel_stacks[item]:
+						panel_takes.append((stacked as Dictionary).merged({"at": item_pos}))
 			else:
 				for _unit in 1 + int(_units.get(item, 0)):
 					taken.append(item_pos)
@@ -1389,6 +1451,8 @@ func _forget(item) -> void:
 		_units.erase(item)
 	if not _panels.is_empty():
 		_panels.erase(item)
+	if not _panel_stacks.is_empty():
+		_panel_stacks.erase(item)
 	if not _caches.is_empty():
 		_caches.erase(item)
 	if not _trail.is_empty():
