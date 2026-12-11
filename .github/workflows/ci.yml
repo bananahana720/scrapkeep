@@ -55,6 +55,7 @@ jobs:
             scripts/lib/git.mjs
             scripts/lib/proc.mjs
           sparse-checkout-cone-mode: false
+          fetch-tags: false
           persist-credentials: false
 
       - name: Classify diff
@@ -80,11 +81,12 @@ jobs:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 3
     steps:
-      - name: Checkout (blobless, sparse)
+      - name: Checkout (shallow, blobless, sparse)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           filter: blob:none
-          fetch-depth: 0
+          fetch-depth: 2
+          fetch-tags: false
           sparse-checkout: |
             /*
             !/sketches/core-loop/assets/models/
@@ -121,6 +123,13 @@ jobs:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
+          if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_BASE_SHA" ]] && ! git merge-base "$PR_BASE_SHA" HEAD >/dev/null 2>&1; then
+            HEAD_SHA="$(git rev-parse HEAD)"
+            git fetch --no-tags --filter=blob:none --deepen=50 origin "$HEAD_SHA" "$PR_BASE_SHA" || true
+            if ! git merge-base "$PR_BASE_SHA" HEAD >/dev/null 2>&1; then
+              git fetch --no-tags --filter=blob:none --unshallow origin "$HEAD_SHA" "$PR_BASE_SHA"
+            fi
+          fi
           printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
           node scripts/ci/check-budget.mjs --label lint:js --budget 5 -- npm run lint:js
           if [[ "$EVENT_NAME" == "pull_request" && -n "$PR_BASE_SHA" ]]; then
@@ -139,11 +148,12 @@ jobs:
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 3
     steps:
-      - name: Checkout (blobless, sparse)
+      - name: Checkout (shallow, blobless, sparse)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           filter: blob:none
-          fetch-depth: 0
+          fetch-depth: 1
+          fetch-tags: false
           sparse-checkout: |
             /*
             !/sketches/core-loop/assets/models/
@@ -168,7 +178,7 @@ jobs:
           node scripts/ci/check-budget.mjs --label check:docs --budget 5 -- node scripts/check-docs.mjs
 
   node-tests:
-    name: Node unit tests (${{ matrix.shard }}/2)
+    name: Node unit tests (${{ matrix.shard }}/4)
     needs: changes
     if: needs.changes.outputs.node == 'true'
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -176,13 +186,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        shard: [1, 2, 3, 4]
     steps:
       - name: Checkout (shallow, blobless, sparse)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           filter: blob:none
           fetch-depth: 1
+          fetch-tags: false
           sparse-checkout: |
             /*
             !/sketches/core-loop/assets/models/*
@@ -215,6 +226,7 @@ jobs:
         run: npm ci --no-audit --no-fund --prefer-offline
 
       - name: Detect Ubuntu release for apt cache key
+        if: matrix.shard == 1
         id: os-release
         shell: bash
         run: |
@@ -223,6 +235,7 @@ jobs:
           printf 'version=%s\n' "${VERSION_ID:-unknown}" >> "$GITHUB_OUTPUT"
 
       - name: Restore apt ffmpeg cache
+        if: matrix.shard == 1
         id: ffmpeg-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -230,6 +243,7 @@ jobs:
           key: ${{ runner.os }}-${{ runner.arch }}-ubuntu${{ steps.os-release.outputs.version }}-apt-ffmpeg-v2
 
       - name: Ensure ffprobe/ffmpeg for audio and brief tests
+        if: matrix.shard == 1
         shell: bash
         env:
           DEB_DIR: ${{ runner.temp }}/apt-ffmpeg-debs
@@ -254,13 +268,13 @@ jobs:
             command -v ffprobe >/dev/null 2>&1
           fi
 
-      - name: Run Node test shard ${{ matrix.shard }}/2 in shuffled order (budget 60s, zero retries)
+      - name: Run Node test shard ${{ matrix.shard }}/4 in shuffled order (budget 60s, zero retries)
         env:
           SCRAPKEEP_WHOLE_TESTS: '1'
         run: |
           printf '| Check | Elapsed | Budget | Status |\n| --- | ---: | ---: | --- |\n' >> "$GITHUB_STEP_SUMMARY"
-          node scripts/ci/check-budget.mjs --label "node-tests-${{ matrix.shard }}/2" --budget 60 -- \
-            node scripts/ci/node-tests.mjs --shard "${{ matrix.shard }}/2" --shuffle --seed "${{ github.run_id }}"
+          node scripts/ci/check-budget.mjs --label "node-tests-${{ matrix.shard }}/4" --budget 60 -- \
+            node scripts/ci/node-tests.mjs --shard "${{ matrix.shard }}/4" --shuffle --seed "${{ github.run_id }}"
 
   web-build:
     name: Browser proof build
@@ -274,6 +288,7 @@ jobs:
         with:
           filter: blob:none
           fetch-depth: 1
+          fetch-tags: false
           sparse-checkout: |
             /index.html
             /orchard.html
@@ -328,12 +343,28 @@ jobs:
       matrix:
         shard: ${{ fromJson(github.event_name == 'push' && '[1]' || needs.changes.outputs.godot_matrix) }}
     steps:
-      - name: Checkout (blobless, read-only token for base worktree/promisor)
+      - name: Checkout (shallow, blobless, read-only token for base diff/promisor)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           filter: blob:none
-          fetch-depth: 0
+          fetch-depth: 2
+          fetch-tags: false
           persist-credentials: true
+
+      - name: Ensure PR base commit for diff
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$PR_BASE_SHA" ]] && ! git merge-base "$PR_BASE_SHA" HEAD >/dev/null 2>&1; then
+            HEAD_SHA="$(git rev-parse HEAD)"
+            git fetch --no-tags --filter=blob:none --deepen=50 origin "$HEAD_SHA" "$PR_BASE_SHA" || true
+            if ! git merge-base "$PR_BASE_SHA" HEAD >/dev/null 2>&1; then
+              git fetch --no-tags --filter=blob:none --unshallow origin "$HEAD_SHA" "$PR_BASE_SHA"
+            fi
+          fi
 
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -391,7 +422,7 @@ jobs:
           fi
 
   godot-full:
-    name: Godot full suite (${{ matrix.shard }}/8, duration-balanced)
+    name: Godot full suite (${{ matrix.shard }}/16, duration-balanced)
     needs: changes
     if: github.event_name == 'merge_group' || (github.event_name == 'workflow_dispatch' && inputs.full_suite == true)
     runs-on: ${{ vars.CI_RUNNER_LARGE || vars.CI_RUNNER || 'ubuntu-latest' }}
@@ -399,13 +430,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16]
     steps:
       - name: Checkout (shallow, blobless)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           filter: blob:none
           fetch-depth: 1
+          fetch-tags: false
           persist-credentials: false
 
       - name: Setup Node
@@ -431,13 +463,13 @@ jobs:
           godot-bin-sha256: ${{ env.GODOT_BIN_SHA256 }}
           import-cache-hit: ${{ steps.import-cache.outputs.cache-hit }}
 
-      - name: Run duration-balanced Godot shard ${{ matrix.shard }}/8
+      - name: Run duration-balanced Godot shard ${{ matrix.shard }}/16
         shell: bash
         env:
           GODOT_BIN: ${{ steps.setup-godot.outputs.godot-bin }}
         run: |
           set -euo pipefail
-          tests="$(node scripts/ci/shard-plan.mjs --shard "${{ matrix.shard }}/8")"
+          tests="$(node scripts/ci/shard-plan.mjs --shard "${{ matrix.shard }}/16")"
           node scripts/gate/shard.mjs run --tests "$tests" --out "${{ runner.temp }}/godot-shard-${{ matrix.shard }}"
 
       - name: Publish Godot shard receipt
