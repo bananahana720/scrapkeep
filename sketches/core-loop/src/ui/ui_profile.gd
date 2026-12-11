@@ -11,6 +11,7 @@ var callouts_seen: Array = []
 var discoveries_seen: Array = []
 var last_error := ""
 var _save_blocked := false
+var _pending_save := false
 
 
 func _init(storage_dir := "user://") -> void:
@@ -102,6 +103,23 @@ func _merge_disk() -> void:
 func save() -> void:
 	if _save_blocked:
 		return
+	var loop := Engine.get_main_loop()
+	if loop is SceneTree and (loop as SceneTree).root != null and bool((loop as SceneTree).root.get_meta("horde_active", false)):
+		_pending_save = true
+		return
+	_pending_save = false
+	_merge_disk()
+	if _save_blocked:
+		return
+	var err := SafeStore.write_atomic(path, JSON.stringify({"glyph_uses": glyph_uses, "callouts_seen": callouts_seen, "discoveries_seen": discoveries_seen}, "  "))
+	if err != OK:
+		last_error = error_string(err)
+
+
+func flush_pending() -> void:
+	if not _pending_save or _save_blocked:
+		return
+	_pending_save = false
 	_merge_disk()
 	if _save_blocked:
 		return

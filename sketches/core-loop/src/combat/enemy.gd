@@ -1332,7 +1332,11 @@ func _move(delta: float, desired: Vector3) -> void:
 	if _knock.y > 0.0:
 		velocity.y = _knock.y
 		_knock.y = 0.0
-	var glide_tick := lod_tier != LodTier.NEAR
+	var stationary_on_floor := _lod_horde_active and lod_tier == LodTier.NEAR and horizontal == Vector3.ZERO and _knock.length_squared() < 0.0025 and velocity.y <= 0.0 and is_on_floor()
+	if stationary_on_floor:
+		_knock = Vector3.ZERO
+		return
+	var glide_tick := lod_tier != LodTier.NEAR or (_lod_horde_active and _lod_horde_rank >= 8 and not _is_priority and not is_telegraphing() and is_on_floor() and _knocked_speed() < 1.0 and _flat_to_ball().length_squared() > (64.0 if _lod_horde_rank >= 10 else 144.0))
 	if glide_tick:
 		var pos := global_position
 		pos.x += velocity.x * delta
@@ -1904,8 +1908,8 @@ func set_lod_tier(next_tier: int) -> void:
 		for col in _lod_colliders:
 			if is_instance_valid(col):
 				col.disabled = false
-	apply_shadow_lod(near and is_shadow_caster_kind() and (not _lod_horde_active or _lod_horde_rank < 3))
-	apply_outline_lod(near and (not _lod_horde_active or _lod_horde_rank < 6))
+	apply_shadow_lod(near and is_shadow_caster_kind() and (not _lod_horde_active or _lod_horde_rank < 2))
+	apply_outline_lod(near and (not _lod_horde_active or _lod_horde_rank < 4))
 
 
 func set_hitstop_frozen(frozen: bool, restore_physics := true) -> void:
@@ -1960,16 +1964,20 @@ func _sync_near_telegraph_lod() -> void:
 func set_lod_horde_context(rank: int, horde_active: bool) -> void:
 	_lod_horde_rank = rank
 	_lod_horde_active = horde_active
+	if lod_tier != LodTier.NEAR:
+		if is_instance_valid(_clips) and _clips.is_physics_processing():
+			_clips.set_physics_process(false)
+		return
 	var tele := is_telegraphing()
 	if is_instance_valid(_clips):
-		var want_clips := lod_tier == LodTier.NEAR and (_is_priority or not horde_active or tele or rank < 4)
+		var want_clips := _is_priority or not horde_active or tele or rank < 3
 		if _clips.is_physics_processing() != want_clips:
 			_clips.set_physics_process(want_clips)
-	if lod_tier == LodTier.NEAR:
+	if true:
 		if is_shadow_caster_kind():
-			apply_shadow_lod(not horde_active or rank < 3)
-		apply_outline_lod(not horde_active or rank < 6)
-		var throttle_near := horde_active and rank >= 4 and not _is_priority and not tele and is_on_floor() and _knocked_speed() < (2.0 if rank >= 8 else 1.0)
+			apply_shadow_lod(not horde_active or rank < 2)
+		apply_outline_lod(not horde_active or rank < 4)
+		var throttle_near := horde_active and rank >= 3 and not _is_priority and not tele and is_on_floor() and _knocked_speed() < (3.0 if rank >= 8 else 1.0)
 		if _hitstop_frozen:
 			if throttle_near:
 				_lod_physics_paused = true
@@ -1991,10 +1999,10 @@ func step_near_due(tick_dt: float, slot_tick: int) -> void:
 		return
 	var tele := is_telegraphing()
 	if is_instance_valid(_clips):
-		var want_clips := _is_priority or not _lod_horde_active or tele or _lod_horde_rank < 4
+		var want_clips := _is_priority or not _lod_horde_active or tele or _lod_horde_rank < 3
 		if _clips.is_physics_processing() != want_clips:
 			_clips.set_physics_process(want_clips)
-	if _is_priority or not _lod_horde_active or _lod_horde_rank < 4 or tele or not is_on_floor() or _knocked_speed() >= (2.0 if _lod_horde_rank >= 8 else 1.0):
+	if _is_priority or not _lod_horde_active or _lod_horde_rank < 3 or tele or not is_on_floor() or _knocked_speed() >= (3.0 if _lod_horde_rank >= 8 else 1.0):
 		if _lod_physics_paused and not is_physics_processing():
 			_lod_physics_paused = false
 			_lod_last_step_tick = slot_tick
@@ -2080,14 +2088,14 @@ func should_step_lod(delta: float) -> float:
 	if _lod_manual_tick:
 		return delta
 	if lod_tier == LodTier.NEAR:
-		if _lod_horde_active and _lod_horde_rank >= 4 and not _is_priority:
+		if _lod_horde_active and _lod_horde_rank >= 3 and not _is_priority:
 			var urgent := is_telegraphing() or _knocked_speed() >= 1.0 or not is_on_floor()
 			if urgent:
 				if _lod_horde_rank < 8:
 					_lod_step_accum = 0.0
 					return delta
 				_lod_step_accum += delta
-				if _lod_step_accum + 1e-6 < 0.021:
+				if _lod_step_accum + 1e-6 < 0.032:
 					return 0.0
 				var u_out := _lod_step_accum
 				_lod_step_accum = 0.0

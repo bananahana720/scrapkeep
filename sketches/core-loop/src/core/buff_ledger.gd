@@ -116,6 +116,7 @@ func post(id: String, spec: Dictionary) -> void:
 		and is_equal_approx(float(existing.get("rail_min_s", 0.0)), rail_min_s)
 		and bool(existing.get("flash", false)) == flash
 		and is_equal_approx(float(existing.get("duration_s", 0.0)), duration_s)
+		and is_equal_approx(float(existing.get("left_s", 0.0)), left_s)
 	)
 	var entry := {
 		"id": id,

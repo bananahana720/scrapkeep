@@ -728,7 +728,8 @@ func step_pending_procs() -> void:
 		_pending_procs.clear()
 		return
 	if not _pending_procs.is_empty():
-		_drain_pending_procs(PENDING_PROC_DRAIN_PER_TICK)
+		var lim := 8 if _pending_procs.size() > 6 else 4
+		_drain_pending_procs(lim)
 
 
 func step(delta: float, enemies: Array) -> void:
@@ -739,7 +740,9 @@ func step(delta: float, enemies: Array) -> void:
 			_satellite_mm.visible_instance_count = 0
 		return
 	var sh = _horde_spatial_hash()
-	step_pending_procs()
+	if not _pending_procs.is_empty():
+		var lim := 8 if (_pending_procs.size() > 12 or sh == null) else 2
+		_drain_pending_procs(lim)
 	var live: Array = enemies if sh != null else _live_enemies(enemies)
 	_step_orbitals(delta, live)
 	_step_slag_zones(delta, live)
@@ -861,7 +864,10 @@ func _spawn_slag_zone(at: Vector3) -> void:
 			field.apply("heat", at, "slag_furnace")
 		_fx_ring(at, radius, Palette.COPPER)
 		_note_proc("slag_furnace", {"at": at, "radius": radius, "furnace": furnace})
-		_redraw_slag_zones()
+		if horde_active() and slag_zones.size() > 1:
+			_slag_redraw_left = 0.0
+		else:
+			_redraw_slag_zones()
 	)
 
 
@@ -881,12 +887,18 @@ func _step_slag_zones(delta: float, enemies: Array) -> void:
 			var radius: float = float(zone["radius"])
 			var sh_zone = _horde_spatial_hash()
 			var zone_candidates: Array = sh_zone.query_radius(centre, radius, 0.5) if sh_zone != null else enemies
+			var zone_hits := 0
 			for enemy in zone_candidates:
 				var e := enemy as Node3D
 				var flat := e.global_position - centre
 				flat.y = 0.0
 				if flat.length() <= radius:
-					_deal_proc(e, tick_dmg, flat, 1.5)
+					if sh_zone != null:
+						if zone_hits < 4:
+							_enqueue_pending_proc(e, tick_dmg, 1.5, centre + Vector3.UP * 0.2, Palette.COPPER)
+							zone_hits += 1
+					else:
+						_deal_proc(e, tick_dmg, flat, 1.5)
 					if combat != null and combat.has_method("apply_heat"):
 						combat.apply_heat(e, e.global_position)
 					var field = _field()
@@ -1220,8 +1232,11 @@ func _on_cogs_collected(amount: int, _total: int) -> void:
 			var fx = _effects()
 			var dmg := float(fx.coin_shot_damage()) if fx != null and fx.has_method("coin_shot_damage") else 14.0
 			dmg *= _weapon_damage_scale()
-			_fx_beam(ball + Vector3.UP * 0.5, target.global_position + Vector3.UP * 0.5, Palette.BRASS, 0.20)
-			_deal_proc(target, dmg, target.global_position - ball, 3.5)
+			if _horde_spatial_hash() != null:
+				_enqueue_pending_proc(target, dmg, 3.5, ball + Vector3.UP * 0.5, Palette.BRASS)
+			else:
+				_fx_beam(ball + Vector3.UP * 0.5, target.global_position + Vector3.UP * 0.5, Palette.BRASS, 0.20)
+				_deal_proc(target, dmg, target.global_position - ball, 3.5)
 			_note_proc("debt_collector", {"damage": dmg})
 	_tick_scrap_magnetron()
 
@@ -1239,7 +1254,7 @@ func _on_scrap_collected(amount: int, _at: Vector3, _total: int) -> void:
 			var target := _nearest_enemy(ball, float(mrow.get("reach_m", 10.0)))
 			if target != null:
 				var dmg := float(mrow.get("damage_base", 12.0)) * _weapon_damage_scale()
-				if horde and not _pending_procs.is_empty():
+				if horde:
 					_enqueue_pending_proc(target, dmg, 2.5, ball + Vector3.UP * 0.5, Palette.VERDIGRIS)
 				else:
 					_fx_arc(ball + Vector3.UP * 0.5, target.global_position + Vector3.UP * 0.5, Palette.VERDIGRIS)
@@ -1266,7 +1281,7 @@ func _tick_scrap_magnetron() -> void:
 	var horde := _horde_spatial_hash() != null
 	for enemy in _pulse_targets(ball, radius, PULSE_MAX_TARGETS):
 		var e := enemy as Node3D
-		if horde and hits >= 1:
+		if horde:
 			_enqueue_pending_proc(e, dmg, 3.5, ball + Vector3.UP * 0.5, Palette.ARC)
 		else:
 			_fx_arc(ball + Vector3.UP * 0.5, e.global_position + Vector3.UP * 0.5, Palette.ARC)

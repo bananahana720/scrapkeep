@@ -34,6 +34,7 @@ var _beams: Array = []
 var _flair: Array = []
 var _mesh: ImmediateMesh
 var _arc_rng := RandomNumberGenerator.new()
+var _mesh_accum := 0.0
 
 
 func _init() -> void:
@@ -148,7 +149,6 @@ func live_mark_count() -> int:
 
 
 func _process(delta: float) -> void:
-	_mesh.clear_surfaces()
 	if not _arcs.is_empty():
 		_arcs = _age(_arcs, delta)
 	if not _rings.is_empty():
@@ -160,8 +160,19 @@ func _process(delta: float) -> void:
 	if not _flair.is_empty():
 		_flair = _age(_flair, delta)
 	if _arcs.is_empty() and _rings.is_empty() and _sparks.is_empty() and _beams.is_empty() and _flair.is_empty():
+		_mesh.clear_surfaces()
+		_mesh_accum = 0.0
 		set_process(false)
 		return
+	var total := _arcs.size() + _rings.size() + _sparks.size() + _beams.size() + _flair.size()
+	if total > 0:
+		_mesh_accum += delta
+		if _mesh_accum < 0.022 and _mesh.get_surface_count() > 0:
+			return
+		_mesh_accum = 0.0
+	else:
+		_mesh_accum = 0.0
+	_mesh.clear_surfaces()
 	_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
 	for entry in _arcs:
 		_draw_arc(entry)

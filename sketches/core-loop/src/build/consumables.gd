@@ -200,11 +200,13 @@ const ROWS_W50 := {
 
 static var _packed_cache := {}
 static var _canister_cache := {}
+static var _patched_mesh_cache := {}
 
 
 static func _reset() -> void:
 	_packed_cache.clear()
 	_canister_cache.clear()
+	_patched_mesh_cache.clear()
 
 
 static func reset_for_tests() -> void:
@@ -558,7 +560,15 @@ static func apply_vertex_color_materials(root: Node) -> int:
 		if mi == null or mi.mesh == null:
 			continue
 		var mesh := mi.mesh
+		if _patched_mesh_cache.has(mesh):
+			var cached_entry: Dictionary = _patched_mesh_cache[mesh]
+			var cached_patched := int(cached_entry["patched"])
+			if cached_patched > 0 and cached_entry["mesh"] != null:
+				mi.mesh = cached_entry["mesh"] as Mesh
+				patched += cached_patched
+			continue
 		var mesh_copy: Mesh = null
+		var local_patched := 0
 		for s in mesh.get_surface_count():
 			var mat: Material = mesh.surface_get_material(s)
 			if not (mat is StandardMaterial3D):
@@ -577,9 +587,11 @@ static func apply_vertex_color_materials(root: Node) -> int:
 			if mat_name == "ancient_enamel":
 				copy.emission_enabled = false
 			mesh_copy.surface_set_material(s, copy)
-			patched += 1
+			local_patched += 1
+		_patched_mesh_cache[mesh] = {"mesh": mesh_copy, "patched": local_patched}
 		if mesh_copy != null:
 			mi.mesh = mesh_copy
+			patched += local_patched
 	return patched
 
 
@@ -698,6 +710,18 @@ static func spawn_cradle(cid: String, at: Vector3) -> Cradle:
 	patched += int(cart_res["patched"])
 	cradle.setup_nodes(cid, at, cradle_node, cart_node, socket, patched)
 	return cradle
+
+
+static func warm_views() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	var cradle_node: Node3D = instantiate_model(CRADLE_MODEL, Palette.SLATE)
+	if cradle_node != null:
+		out.append(cradle_node)
+	for cid in all_order():
+		var cart_node: Node3D = instantiate_model(model_path_of(cid), color_of(cid))
+		if cart_node != null:
+			out.append(cart_node)
+	return out
 
 
 static func spawn_balloon(at: Vector3, duration_s := 15.0, radius := 2.8) -> AnchorBalloon:

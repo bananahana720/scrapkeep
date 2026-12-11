@@ -164,13 +164,17 @@ const GLACIER_TARGETS := 4
 const ROD_STRIKE_BATCH := 1
 const ARC_TARGETS := 6
 const HORDE_BUS_ROOT_BUDGET := 14
+const HORDE_BUS_STEADY_ROOTS := 2
 const HORDE_BUS_EVENT_BUDGET := 22
+const HORDE_BUS_STEADY_EVENTS := 4
 const HORDE_BUS_BACKLOG_EVENTS := 28
 const HORDE_SLAM_BUDGET := 2
-const HORDE_SYNERGY_STRIKE_BUDGET := 8
-const HORDE_RAM_BUDGET := 2
-const HORDE_KILL_BUDGET := 2
-const HORDE_LAND_BUDGET := 2
+const HORDE_SYNERGY_STRIKE_BUDGET := 9
+const HORDE_SYNERGY_STEADY_BUDGET := 1
+var _horde_redraw_tick := -100
+const HORDE_RAM_BUDGET := 1
+const HORDE_KILL_BUDGET := 1
+const HORDE_LAND_BUDGET := 1
 var _pending_rod_shots := 0
 var _pending_cogs := 0
 var _cog_defer_streak := 0
@@ -221,6 +225,7 @@ func setup(ctx_ref) -> void:
 	accretion.setup()
 	panel_shell = PanelShell.new()
 	ctx.player.roll_node().add_child(panel_shell)
+	panel_shell.warm_views()
 	bus = Triggers.Bus.new()
 	effects = ItemEffects.new(self)
 	clock = RunClock.new()
@@ -522,16 +527,31 @@ var _stage_pay_stage := -1
 var _stage_pay_cached := 1.0
 
 
+var _lenticular_panel_set := {}
+
+
 func _sync_lenticular_cache(run) -> void:
 	var pn: int = run.parts.size()
 	var pan: int = run.panels.size()
 	var rn: int = run.relics.size()
-	if not _lenticular_cache_dirty and pn == _lenticular_parts_n and pan == _lenticular_panels_n and rn == _lenticular_relics_n:
-		return
+	if not _lenticular_cache_dirty and pn == _lenticular_parts_n and rn == _lenticular_relics_n:
+		if pan == _lenticular_panels_n:
+			return
+		var new_panel := false
+		for pid in run.panels:
+			if not _lenticular_panel_set.has(pid):
+				new_panel = true
+				break
+		if not new_panel:
+			_lenticular_panels_n = pan
+			return
 	_lenticular_cache_dirty = false
 	_lenticular_parts_n = pn
 	_lenticular_panels_n = pan
 	_lenticular_relics_n = rn
+	_lenticular_panel_set.clear()
+	for pid in run.panels:
+		_lenticular_panel_set[pid] = true
 	_lenticular_muts_by_trig.clear()
 	_lenticular_bonds_by_trig.clear()
 	_has_any_lenticular = false
@@ -870,18 +890,21 @@ func _step_loot(delta: float) -> void:
 	_speed_tier = tier
 	effects.tick(delta, bus)
 	if _horde_active():
-		var event_budget := HORDE_BUS_BACKLOG_EVENTS if bus.pending.size() > 48 else HORDE_BUS_EVENT_BUDGET
-		bus.run(resolve_commitment, loot_rng, HORDE_BUS_ROOT_BUDGET, event_budget)
+		var pend_n: int = bus.pending.size()
+		var root_budget := HORDE_BUS_ROOT_BUDGET if pend_n > 6 else HORDE_BUS_STEADY_ROOTS
+		var event_budget := HORDE_BUS_BACKLOG_EVENTS if pend_n > 24 else (HORDE_BUS_EVENT_BUDGET if pend_n > 6 else HORDE_BUS_STEADY_EVENTS)
+		bus.run(resolve_commitment, loot_rng, root_budget, event_budget)
 	else:
 		bus.run(resolve_commitment, loot_rng, 0)
 
 
 func recompute() -> void:
-	_lenticular_cache_dirty = true
 	_sync_scrap_flags()
 	var tier := Parts.active_tier()
 	var live_mask: int = int(ctx.tuning.f("shot_bits_live")) if ctx != null and ctx.tuning != null else -1
 	var same_parts: bool = _recompute_tier == tier and _recompute_shot_mask == live_mask and is_same(Synergies.table, _recompute_table) and is_same(ctx.player, _recompute_player) and is_same(ctx.run.class_def, _recompute_class_def) and ctx.run.parts == _recompute_parts_sig
+	if not same_parts:
+		_lenticular_cache_dirty = true
 	sheet = stat_cache.sync(ctx.run.parts)
 	if not same_parts:
 		_fold_shot_masks()
@@ -1269,14 +1292,31 @@ func _on_scrap_collected(_amount: int, _at: Vector3, _total: int) -> void:
 	var mass_hp: float = effects.mass_health(ctx.run.mass)
 	if ctx.run.armor_mode:
 		mass_hp = maxf(mass_hp, _mass_hp)
+	var horde := _horde_active()
 	if mass_hp != _mass_hp:
 		sheet.max_hp_bonus += mass_hp - _mass_hp
 		_mass_hp = mass_hp
 		ctx.run.set_max_hp(HullMark.ceiling(ctx.run, ctx.run.base_max_hp() + sheet.max_hp_bonus))
 		_redraw_force = true
-		_redraw()
+		if horde:
+			var ftick := Engine.get_physics_frames()
+			if _redraw_defer or ftick - _horde_redraw_tick < 18:
+				_redraw_dirty = true
+			else:
+				_horde_redraw_tick = ftick
+				_redraw()
+		else:
+			_redraw()
 	elif accretion.chunk_count() != Accretion.chunks_for(ctx.run.mass):
-		_redraw()
+		if horde:
+			var ftick := Engine.get_physics_frames()
+			if _redraw_defer or ftick - _horde_redraw_tick < 18:
+				_redraw_dirty = true
+			else:
+				_horde_redraw_tick = ftick
+				_redraw()
+		else:
+			_redraw()
 
 
 func _on_run_started(_class_id_value: String) -> void:
@@ -1857,6 +1897,7 @@ func _physics_process(delta: float) -> void:
 	clock.cursed = ctx.run.cursed()
 	clock.advance(delta, ctx.run.run_time, ctx.flow.in_stage())
 	if ctx.flow.in_stage():
+		scrap.horde_active = _horde_active()
 		scrap.set_deferred_sync(true)
 		if _caches_pending:
 			_place_rib_caches()
@@ -1868,7 +1909,10 @@ func _physics_process(delta: float) -> void:
 				var has_pickup_listeners := not (effects.by_kind.get(Triggers.Kind.ON_PICKUP, []) as Array).is_empty()
 				ctx.run.add_scrap(taken.size(), taken[0])
 				if has_pickup_listeners:
-					if taken.size() <= 3:
+					if _horde_active() and taken.size() > 1:
+						var batch_proc := Triggers.DISCRETE_PROC * minf(float(taken.size()), 4.0)
+						_post(Triggers.Kind.ON_PICKUP, "scrap", batch_proc, taken[0])
+					elif taken.size() <= 3:
 						for pos in taken:
 							_post(Triggers.Kind.ON_PICKUP, "scrap", Triggers.DISCRETE_PROC, pos)
 					else:
@@ -1916,11 +1960,16 @@ func _physics_process(delta: float) -> void:
 					ctx.events.cogs_collected.emit(cog_pay, ctx.run.cogs)
 				else:
 					_cog_defer_streak += 1
-			for take in scrap.panel_takes:
-				ctx.run.add_panel(String(take["id"]), take["at"], bool(take["jackpot"]))
+			var had_panel: bool = not scrap.panel_takes.is_empty()
+			if had_panel:
+				for take in scrap.panel_takes:
+					ctx.run.add_panel(String(take["id"]), take["at"], bool(take["jackpot"]))
 			_redraw_defer = false
 			if _redraw_dirty:
-				_redraw()
+				var ftick := Engine.get_physics_frames()
+				if not _horde_active() or (ftick - _horde_redraw_tick >= 24):
+					_horde_redraw_tick = ftick
+					_redraw()
 			_step_fabricators(ball, delta)
 		if ctx.run.armor_mode:
 			_step_armor(ball, delta)
@@ -2025,15 +2074,18 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 		return
 	var horde := _horde_active()
 	var struck := 0
+	var hit_cap: int = (HORDE_SYNERGY_STRIKE_BUDGET if _pending_synergy_strikes.size() > 10 else HORDE_SYNERGY_STEADY_BUDGET) if horde else 9999
 	if not _pending_synergy_strikes.is_empty():
-		var drain_budget := HORDE_SYNERGY_STRIKE_BUDGET if horde else _pending_synergy_strikes.size()
+		var drain_budget := hit_cap if horde else _pending_synergy_strikes.size()
 		var si := 0
 		var n := _pending_synergy_strikes.size()
 		while si < n and struck < drain_budget:
 			var job: Array = _pending_synergy_strikes[si]
 			si += 1
-			var target := job[0] as Node3D
-			if not is_instance_valid(target) or (target.has_method("is_dead") and target.is_dead()):
+			if not is_instance_valid(job[0]):
+				continue
+			var target: Node3D = job[0] as Node3D
+			if target == null or (target.has_method("is_dead") and target.is_dead()):
 				continue
 			struck += 1
 			var syn_id := String(job[3])
@@ -2059,7 +2111,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 			for enemy in _enemies_near(at, WRECK_RADIUS, WRECK_TARGETS):
 				if enemy.global_position.distance_squared_to(at) > 0.25:
 					wrecked = true
-					if horde and (hits >= 1 or struck > 0):
+					if horde and (hits >= 1 or struck >= hit_cap):
 						_pending_synergy_strikes.append([enemy, SYNERGY_KIND, WRECK_FORCE, "wrecking_ball"])
 					else:
 						_synergy_hit(enemy, WRECK_FORCE, "wrecking_ball")
@@ -2079,7 +2131,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 				var burst_targets := _enemies_near(at, SHRAPNEL_RADIUS, SHRAPNEL_TARGETS)
 				var hits := 0
 				for enemy in burst_targets:
-					if horde and (hits >= 1 or struck > 0):
+					if horde and (hits >= 1 or struck >= hit_cap):
 						_pending_synergy_strikes.append([enemy, SYNERGY_KIND, SHRAPNEL_FORCE, "shrapnel_bloom"])
 					else:
 						_synergy_hit(enemy, SHRAPNEL_FORCE, "shrapnel_bloom")
@@ -2099,7 +2151,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 			var ring_targets := _enemies_near(ball, GLACIER_RADIUS, GLACIER_TARGETS)
 			var hits := 0
 			for enemy in ring_targets:
-				if horde and (hits >= 1 or struck > 0):
+				if horde and (hits >= 1 or struck >= hit_cap):
 					_pending_synergy_strikes.append([enemy, SYNERGY_KIND, impact * 1.5, "glacier_hull"])
 				else:
 					_synergy_hit(enemy, impact * 1.5, "glacier_hull")
@@ -2117,7 +2169,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 			for enemy in _enemies_near(ball, TESLA_REACH, TESLA_TARGETS):
 				if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 					continue
-				if horde and (hits >= 1 or struck > 0):
+				if horde and (hits >= 1 or struck >= hit_cap):
 					_pending_synergy_strikes.append([enemy, "arc", arc_dmg, "tesla_pylon"])
 				else:
 					_strike(enemy, "arc", arc_dmg)
@@ -2144,10 +2196,11 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 					continue
 				if not _pinwheel_cut.has(enemy.get_instance_id()):
 					_pinwheel_cut[enemy.get_instance_id()] = PINWHEEL_EVERY
-					if horde and hits >= 1:
+					if horde and (hits >= 1 or struck >= hit_cap):
 						_pending_synergy_strikes.append([enemy, SYNERGY_KIND, PINWHEEL_FORCE, "pinwheel"])
 					else:
 						_synergy_hit(enemy, PINWHEEL_FORCE, "pinwheel")
+						struck += 1
 					hits += 1
 	else:
 		_pinwheel_clock = 0.0

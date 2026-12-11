@@ -50,6 +50,7 @@ const Synth := preload("res://src/presentation/synth.gd")
 const Footings := preload("res://src/world/park/footings.gd")
 const RescueSite := preload("res://src/world/rescue_site.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
+const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const HighdraftScenery := preload("res://src/presentation/highdraft_scenery.gd")
 const ArenaMindDress := preload("res://src/presentation/arena_mind_dress.gd")
@@ -331,6 +332,8 @@ func _reset() -> void:
 	WorldFx.current = null
 	WorldFxWord.quiet(false)
 	Synth.score_transpose = 0
+	Synth.reset_score_ctx()
+	SfxBank.reset_for_tests()
 	Footings.plant_ignore_lines = false
 	RescueSite.model_path = RescueSite.MODEL
 	RescueSite.scarf_path = RescueSite.SCARF

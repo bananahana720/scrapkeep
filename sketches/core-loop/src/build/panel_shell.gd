@@ -167,6 +167,16 @@ func _patina(index: int) -> Color:
 	return Color(shade, shade, shade)
 
 
+func warm_views() -> void:
+	var seen := {}
+	for prow in Panels.ROWS.values():
+		var sil := String(prow.get("silhouette", "tile"))
+		if seen.has(sil):
+			continue
+		seen[sil] = true
+		_view(sil)
+
+
 func _view(silhouette: String) -> MultiMeshInstance3D:
 	if _multimeshes.has(silhouette):
 		return _multimeshes[silhouette]

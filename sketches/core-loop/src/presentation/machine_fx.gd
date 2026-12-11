@@ -546,6 +546,9 @@ func _on_phase(facts: Dictionary, enemy: Node3D, family: String) -> void:
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	if not is_instance_valid(enemy) or not enemy.is_inside_tree() or kind == "synergy":
 		return
+	var horde_on: bool = root != null and is_instance_valid(root) and bool(root.get_meta("horde_active", false))
+	if horde_on and (kind == "arc" or kind == "pin" or kind == "fusion" or kind == "item_proc"):
+		return
 	var id := enemy.get_instance_id()
 	if _clock - float(_last_hit.get(id, -INF)) < HIT_GAP:
 		return
@@ -971,14 +974,29 @@ func _run_queue() -> void:
 
 
 var _sample_phase := 0
+var _mfx_horde_accum := 0.0
+var _mfx_last_pframe := 0
 
 
 func _process(delta: float) -> void:
 	if root == null:
 		return
 	_clock += delta
+	var horde_on: bool = is_instance_valid(root) and bool(root.get_meta("horde_active", false))
+	var step_delta := delta
+	if horde_on:
+		_mfx_horde_accum += delta
+		var pframe := Engine.get_physics_frames()
+		var ran_phys := pframe != _mfx_last_pframe
+		_mfx_last_pframe = pframe
+		if ran_phys and _mfx_horde_accum < 0.014:
+			return
+		step_delta = _mfx_horde_accum
+		_mfx_horde_accum = 0.0
+	else:
+		_mfx_horde_accum = 0.0
 	reduced_motion = EnemyMotion.motion_scale <= 0.0
-	_sample -= delta
+	_sample -= step_delta
 	if _sample <= 0.0:
 		_sample = SAMPLE_SECONDS * 0.5
 		_sample_phase = (_sample_phase + 1) & 1
@@ -1020,9 +1038,9 @@ func _process(delta: float) -> void:
 			if slot["node"].visible:
 				slot["node"].visible = false
 			continue
-		slot["t"] += delta
+		slot["t"] += step_delta
 		_draw_word(slot)
-	_draw_cables(delta)
+	_draw_cables(step_delta)
 
 
 func alive_follows() -> int:

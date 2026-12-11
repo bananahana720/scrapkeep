@@ -22,6 +22,7 @@ const Accretion := preload("res://src/build/accretion.gd")
 const MindHand := preload("res://src/combat/mind_hand.gd")
 const Panels := preload("res://src/build/panels.gd")
 const PanelShell := preload("res://src/build/panel_shell.gd")
+const Consumables := preload("res://src/build/consumables.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Palette := preload("res://src/core/palette.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
@@ -326,9 +327,15 @@ func _warm_stage_extras() -> void:
 		puff_view.material_override = puff_mat
 		puff_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(puff_view)
+		var seen_sil := {}
+		for pid in Panels.ROWS:
+			var prow: Dictionary = Panels.ROWS[pid]
+			var sil := String(prow.get("silhouette", "tile"))
+			if not seen_sil.has(sil):
+				seen_sil[sil] = true
+				PanelShell.plate_mesh(sil)
+				ScrapField.ground_plate(String(pid))
 		var louvre_mesh := PanelShell.plate_mesh("louvre")
-		for sil in ["collar", "drum", "skirt", "bracket"]:
-			PanelShell.plate_mesh(sil)
 		if louvre_mesh != null:
 			var pmm := MultiMesh.new()
 			pmm.transform_format = MultiMesh.TRANSFORM_3D
@@ -353,7 +360,7 @@ func _warm_stage_extras() -> void:
 		arc_mark.set_instance_shader_parameter("left", 1.0)
 		holder.add_child(arc_mark)
 		W50AssetHooks.warm_views(holder)
-		for view in ElementField.extra_warm_views() + HordePool.warm_views() + LineView.warm_views() + KillMark.warm_views() + ArmourMarks.warm_views():
+		for view in ElementField.extra_warm_views() + HordePool.warm_views() + LineView.warm_views() + KillMark.warm_views() + ArmourMarks.warm_views() + Consumables.warm_views():
 			holder.add_child(view)
 			if view is GeometryInstance3D and view.material_override != null and not _stage_kept.has(view.material_override):
 				_stage_kept.append(view.material_override)

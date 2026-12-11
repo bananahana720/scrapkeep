@@ -248,7 +248,24 @@ func _exit_tree() -> void:
 			events.run_started.disconnect(_on_run_started)
 
 
+var _gr_horde_accum := 0.0
+var _gr_last_pframe := 0
+
+
 func _process(delta: float) -> void:
+	var root_node := get_tree().root if is_inside_tree() else null
+	if root_node != null and bool(root_node.get_meta("horde_active", false)):
+		_gr_horde_accum += delta
+		var pframe := Engine.get_physics_frames()
+		var ran_phys := pframe != _gr_last_pframe
+		_gr_last_pframe = pframe
+		if ran_phys and _gr_horde_accum < 0.014:
+			return
+		var dt := _gr_horde_accum
+		_gr_horde_accum = 0.0
+		step(dt)
+		return
+	_gr_horde_accum = 0.0
 	step(delta)
 
 

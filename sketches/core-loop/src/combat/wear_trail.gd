@@ -50,6 +50,8 @@ func step(delta: float, enemies: Array) -> void:
 		_last_hit.clear()
 		return
 	_clock += delta
+	if patches.is_empty():
+		return
 	for patch in patches:
 		patch["age"] += delta
 	patches = patches.filter(func(p): return p["age"] < LIFE)

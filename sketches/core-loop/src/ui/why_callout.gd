@@ -164,14 +164,17 @@ func step(delta: float) -> void:
 	_calm_left = calm_left_after(_calm_left, delta, get_tree() if is_inside_tree() else null)
 	for id in _since:
 		_since[id] += delta
+	var in_fight := fight()
 	for piece in _pieces.duplicate():
+		var prev_age: float = piece.age
 		piece.age += delta
 		if piece.age >= RUN:
 			_pieces.erase(piece)
 			piece.queue_free()
 		else:
 			_place(piece)
-			piece.queue_redraw()
+			if not in_fight or piece.age < SNAP_S + 0.05 or int(floorf(piece.age * 30.0)) != int(floorf(prev_age * 30.0)):
+				piece.queue_redraw()
 
 
 func _place(piece: Control) -> void:

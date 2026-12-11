@@ -37,6 +37,8 @@ var _wo_tracker := {}
 var _wo_shift_paid := {}
 var _story_chapter_hook := Callable()
 var _rogue_by_kind := {}
+var _killed_by_kind := {}
+var _killed_any: Array = []
 
 
 func set_story_chapter_hook(resolver: Callable) -> void:
@@ -59,11 +61,23 @@ func setup(events, run, profile, now := Callable(), codex = null) -> void:
 				_rogue_by_kind[rk] = String(node_id)
 	_active_rows = Achievements.all_rows() if rows == Achievements.ROWS else rows
 	_rows_on.clear()
+	_killed_by_kind.clear()
+	_killed_any.clear()
 	for id in _active_rows:
-		var on := String(_active_rows[id].get("on", ""))
+		var row: Dictionary = _active_rows[id]
+		var on := String(row.get("on", ""))
 		if not _rows_on.has(on):
 			_rows_on[on] = []
 		_rows_on[on].append(id)
+		if on == "enemy_killed":
+			var where_d: Dictionary = row.get("where", {})
+			if where_d.has("kind"):
+				var wk := String(where_d["kind"])
+				if not _killed_by_kind.has(wk):
+					_killed_by_kind[wk] = []
+				(_killed_by_kind[wk] as Array).append(id)
+			else:
+				_killed_any.append(id)
 	var wanted := {"world_entered": true, "run_started": true, "boss_defeated": true, "trade_taken": true}
 	for on in _rows_on:
 		wanted[on] = true
@@ -376,8 +390,16 @@ func _fact(signal_name: String, names: Array, values: Array) -> void:
 			_profile.add_stat("habit.trade_risk", 1.0)
 		elif tkind == "trade_safe":
 			_profile.add_stat("habit.trade_safe", 1.0)
-	for id in _rows_on.get(signal_name, []):
-		_evaluate(id, fact)
+	if signal_name == "enemy_killed":
+		var kkind := String(fact.get("kind", ""))
+		for id in _killed_any:
+			_evaluate(id, fact)
+		if _killed_by_kind.has(kkind):
+			for id in (_killed_by_kind[kkind] as Array):
+				_evaluate(id, fact)
+	else:
+		for id in _rows_on.get(signal_name, []):
+			_evaluate(id, fact)
 	if not _wo_tracker.is_empty() and _profile != null and not is_bot:
 		var ctx := {"world": _world_now(), "pilot": _run.class_id() if _run != null else "", "run_tier": _run_tier_now()}
 		var done_orders := WorkOrders.eval_fact(_wo_tracker, signal_name, fact, ctx)

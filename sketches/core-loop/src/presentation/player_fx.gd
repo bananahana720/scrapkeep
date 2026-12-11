@@ -2278,27 +2278,44 @@ func _pool_view(id: String, mesh: Mesh, mat: Material, count: int, custom: bool)
 	return view
 
 
+var _pfx_horde_accum := 0.0
+var _pfx_last_pframe := 0
+
+
 func _process(delta: float) -> void:
 	if player == null or root == null:
 		return
 	_clock += delta
-	_might_wait -= delta
+	var horde_on: bool = ctx != null and is_instance_valid(ctx.get("root")) and bool(ctx.root.get_meta("horde_active", false))
+	var step_delta := delta
+	if horde_on:
+		_pfx_horde_accum += delta
+		var pframe := Engine.get_physics_frames()
+		var ran_phys := pframe != _pfx_last_pframe
+		_pfx_last_pframe = pframe
+		if ran_phys and _pfx_horde_accum < 0.014:
+			return
+		step_delta = _pfx_horde_accum
+		_pfx_horde_accum = 0.0
+	else:
+		_pfx_horde_accum = 0.0
+	_might_wait -= step_delta
 	if _might_wait <= 0.0:
 		_might_wait = MIGHT_REFRESH_S
 		refresh_might()
 	for w in _words:
 		if w["t"] >= 1.0:
 			continue
-		w["t"] = minf(1.0, w["t"] + delta / WORD_LIFE)
+		w["t"] = minf(1.0, w["t"] + step_delta / WORD_LIFE)
 		if w["t"] >= 1.0:
 			w["node"].visible = false
 		else:
 			_draw_word(w)
-	_draw_aura(delta)
+	_draw_aura(step_delta)
 	_draw_dunk_glow()
-	_draw_overdrive(delta)
+	_draw_overdrive(step_delta)
 	_draw_carve()
-	_draw_weapon_fx(delta)
+	_draw_weapon_fx(step_delta)
 
 
 class PauseGuard extends Node:

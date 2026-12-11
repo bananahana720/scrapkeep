@@ -447,3 +447,8 @@ static func _poly(c: Vector2, radius: float, n: int, rot: float) -> PackedVector
 	for i in n:
 		pts.append(c + Vector2.from_angle(rot + i * TAU / n) * radius)
 	return pts
+
+
+func _exit_tree() -> void:
+	if profile != null and profile.has_method("flush_pending"):
+		profile.flush_pending()

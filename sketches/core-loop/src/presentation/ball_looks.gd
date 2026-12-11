@@ -382,22 +382,44 @@ static func ride(look: String, roll: Node3D) -> void:
 	if roll == null or not PLATED.has(look):
 		return
 	if not roll.has_meta(RIDER_META):
-		roll.set_meta(RIDER_META, {"cuts": {}, "dirty": true})
+		roll.set_meta(RIDER_META, {"cuts": {}, "by_src": {}, "cut_list": [], "pending": [], "dirty": true})
 		roll.child_entered_tree.connect(_watch.bind(roll))
 		for child in roll.get_children():
 			_watch(child, roll)
 	var state: Dictionary = roll.get_meta(RIDER_META)
 	var cuts: Dictionary = state.cuts
+	var by_src: Dictionary = state.by_src
+	var cut_list: Array = state.cut_list
 	if state.dirty:
 		state.dirty = false
+		(state.pending as Array).clear()
 		for node in roll.find_children("*", "GeometryInstance3D", true, false):
+			if _skip_rider_part(node):
+				continue
 			if not node.has_meta(RIDER_META):
 				node.set_meta(RIDER_META, true)
-				_cut_rider(node, cuts)
+				_cut_rider(node, cuts, by_src, cut_list)
+	elif not (state.pending as Array).is_empty():
+		var pending: Array = state.pending
+		for item in pending:
+			if not is_instance_valid(item) or _skip_rider_node(item):
+				continue
+			if item is GeometryInstance3D:
+				if not item.has_meta(RIDER_META):
+					item.set_meta(RIDER_META, true)
+					_cut_rider(item, cuts, by_src, cut_list)
+			if item is Node:
+				for node in (item as Node).find_children("*", "GeometryInstance3D", true, false):
+					if _skip_rider_part(node):
+						continue
+					if not node.has_meta(RIDER_META):
+						node.set_meta(RIDER_META, true)
+						_cut_rider(node, cuts, by_src, cut_list)
+		pending.clear()
 	var centre := roll.global_position if roll.is_inside_tree() else Vector3.ZERO
 	if not state.has("last_centre") or (state["last_centre"] as Vector3) != centre:
 		state["last_centre"] = centre
-		for cut in cuts.values():
+		for cut in cut_list:
 			cut.set_shader_parameter("centre_at", centre)
 
 
@@ -408,30 +430,49 @@ static func _watch(child: Node, roll: Node3D) -> void:
 		child.child_entered_tree.connect(mark)
 
 
-static func _mark(_node: Node, roll: Node3D) -> void:
+static func _skip_rider_node(node: Node) -> bool:
+	var n := String(node.name)
+	return n.begins_with("Part_") or n.begins_with("Foot_") or n.begins_with("Halo_")
+
+
+static func _skip_rider_part(node: Node) -> bool:
+	if _skip_rider_node(node):
+		return true
+	var p := node.get_parent()
+	return p != null and _skip_rider_node(p)
+
+
+static func _mark(node: Node, roll: Node3D) -> void:
+	if node == null or _skip_rider_part(node):
+		return
 	if is_instance_valid(roll) and roll.has_meta(RIDER_META):
-		roll.get_meta(RIDER_META).dirty = true
+		var state: Dictionary = roll.get_meta(RIDER_META)
+		if not state.dirty:
+			(state.pending as Array).append(node)
 
 
-static func _cut_rider(node: GeometryInstance3D, cuts: Dictionary) -> void:
+static func _cut_rider(node: GeometryInstance3D, cuts: Dictionary, by_src := {}, cut_list := []) -> void:
 	var multi := node as MultiMeshInstance3D
 	var view := node as MeshInstance3D
 	if node.material_override != null:
 		if _takes_window(node.material_override):
-			node.material_override = _rider(cuts, node.material_override)
+			node.material_override = _rider(cuts, node.material_override, by_src, cut_list)
 	elif multi != null and multi.multimesh != null and multi.multimesh.mesh != null:
 		var mesh: Mesh = multi.multimesh.mesh.duplicate()
 		for i in mesh.get_surface_count():
 			if _takes_window(mesh.surface_get_material(i)):
-				mesh.surface_set_material(i, _rider(cuts, mesh.surface_get_material(i)))
+				mesh.surface_set_material(i, _rider(cuts, mesh.surface_get_material(i), by_src, cut_list))
 		multi.multimesh.mesh = mesh
 	elif view != null and view.mesh != null:
 		for i in view.mesh.get_surface_count():
 			if _takes_window(view.get_active_material(i)):
-				view.set_surface_override_material(i, _rider(cuts, view.get_active_material(i)))
+				view.set_surface_override_material(i, _rider(cuts, view.get_active_material(i), by_src, cut_list))
 
 
-static func _rider(cuts: Dictionary, was: Material) -> Material:
+static func _rider(cuts: Dictionary, was: Material, by_src := {}, cut_list := []) -> Material:
+	var src_id := was.get_instance_id()
+	if by_src.has(src_id):
+		return by_src[src_id]
 	var cut := _windowed(was)
 	var key := ""
 	for name in ["vertex_tint", "tint", "metal", "rough", "glow", "paint_tint", "paint_take", "plate", "plate_scale"]:
@@ -439,7 +480,10 @@ static func _rider(cuts: Dictionary, was: Material) -> Material:
 	if not cuts.has(key):
 		cut.set_shader_parameter("held", true)
 		cuts[key] = cut
-	return cuts[key]
+		cut_list.append(cut)
+	var out: Material = cuts[key]
+	by_src[src_id] = out
+	return out
 
 
 static func _canopy() -> ShaderMaterial:

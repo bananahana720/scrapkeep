@@ -1665,8 +1665,11 @@ class Painter:
 		if cam == null:
 			return
 		var cam_pos := cam.global_position
+		var cam_d2 := cam_pos.distance_squared_to(centre)
+		if _last_pull_cam != Vector3.INF and cam_d2 > 25.0 and ((Engine.get_process_frames() + absi(roundi(centre.x + centre.z))) & 1) != 0:
+			return
 		var dist_sq := cam_pos.distance_squared_to(_last_pull_cam) if _last_pull_cam != Vector3.INF else INF
-		var thresh := 0.25 if cam_pos.distance_squared_to(centre) > 36.0 else 0.04
+		var thresh := 0.81 if cam_d2 > 36.0 else 0.04
 		if dist_sq < thresh:
 			return
 		_last_pull_cam = cam_pos

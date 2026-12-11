@@ -593,6 +593,8 @@ func _fit(rec: Dictionary) -> void:
 
 var _tuck_tick := 0
 var _anim_accum := 0.016
+var _anim_stagger_dt := 0.0
+var _anim_stagger_due := false
 
 
 var _combat_cached = null
@@ -613,13 +615,25 @@ func _process(delta: float) -> void:
 	var anim_dt := delta
 	if horde_on:
 		_anim_accum += delta
-		var anim_interval := 0.056 if sh.size() > 48 else 0.040
+		var anim_interval := 0.064 if sh.size() > 48 else 0.044
 		run_anim = _anim_accum >= anim_interval
 		anim_dt = _anim_accum if run_anim else 0.0
 		if run_anim:
 			_anim_accum = 0.0
 	else:
 		_anim_accum = 0.016
+	var run_steer := run_anim
+	var run_steps := run_anim
+	var step_dt := anim_dt
+	if horde_on and sh.size() > 48:
+		if run_anim:
+			run_steps = false
+			_anim_stagger_dt = anim_dt
+			_anim_stagger_due = true
+		elif _anim_stagger_due:
+			run_steps = true
+			step_dt = _anim_stagger_dt
+			_anim_stagger_due = false
 	var dead_players: Array = []
 	for key in _players:
 		var rec: Dictionary = _players[key]
@@ -627,18 +641,23 @@ func _process(delta: float) -> void:
 		if not is_instance_valid(player):
 			dead_players.append(key)
 			continue
-		if run_anim:
+		if run_steer:
 			_fit(rec)
 			_steer_pod(rec, player, anim_dt)
-			_step_mecha(rec, player, anim_dt)
-			_step_weapon_rig(rec, anim_dt)
-			_step_pilot_morphs(rec, anim_dt)
+		if run_steps:
+			_step_mecha(rec, player, step_dt)
+			_step_weapon_rig(rec, step_dt)
+			_step_pilot_morphs(rec, step_dt)
 	for key in dead_players:
 		_players.erase(key)
-	if run_anim:
-		if (_tuck_tick % (4 if horde_on else 2)) == 0:
-			_tuck_chunks()
+	var run_aux := run_anim if not horde_on else ((_tuck_tick & 3) == 1 and not run_anim and not run_steps)
+	if horde_on:
 		_tuck_tick += 1
+	if run_aux:
+		if horde_on or (_tuck_tick % 2) == 0:
+			_tuck_chunks()
+		if not horde_on:
+			_tuck_tick += 1
 		if not _wardens.is_empty():
 			var dead_wardens: Array = []
 			for key in _wardens:
@@ -3864,28 +3883,51 @@ var _cutaway_rev := 0
 
 
 func _ensure_cutaway_rider_ink(acc_node: Node, rec := {}) -> void:
-	var meshes: Array = []
+	var new_meshes: Array = []
 	var child_count := acc_node.get_child_count()
-	if rec.get("cutaway_acc") == acc_node and int(rec.get("cutaway_n", -1)) == child_count and int(rec.get("cutaway_rev", -1)) == _cutaway_rev:
-		meshes = rec.get("cutaway_meshes", [])
+	var prev_n := int(rec.get("cutaway_n", -1))
+	var nps: Array = rec.get("cutaway_nps", [])
+	var seen_np_ids: Dictionary = rec.get("cutaway_np_ids", {})
+	if rec.get("cutaway_acc") == acc_node and prev_n == child_count and int(rec.get("cutaway_rev", -1)) == _cutaway_rev:
+		pass
+	elif rec.get("cutaway_acc") == acc_node and prev_n >= 0 and prev_n < child_count and int(rec.get("cutaway_rev", -1)) == _cutaway_rev:
+		for ci in range(prev_n, child_count):
+			var child := acc_node.get_child(ci)
+			if child is MeshInstance3D:
+				new_meshes.append(child)
+			else:
+				new_meshes.append_array(child.find_children("*", "MeshInstance3D", true, false))
+		rec["cutaway_n"] = child_count
 	else:
-		meshes = acc_node.find_children("*", "MeshInstance3D", true, false)
+		new_meshes = acc_node.find_children("*", "MeshInstance3D", true, false)
+		nps = []
+		seen_np_ids = {}
 		rec["cutaway_acc"] = acc_node
 		rec["cutaway_n"] = child_count
 		rec["cutaway_rev"] = _cutaway_rev
-		rec["cutaway_meshes"] = meshes
-	for node in meshes:
+		rec["cutaway_nps"] = nps
+		rec["cutaway_np_ids"] = seen_np_ids
+	for node in new_meshes:
 		if not is_instance_valid(node):
 			continue
 		var mi := node as MeshInstance3D
 		var sm := mi.material_override as ShaderMaterial
-		if sm != null and sm.next_pass == null and not mi.has_meta("_cutaway_ink_done"):
+		if sm == null:
+			continue
+		if sm.next_pass == null and not mi.has_meta("_cutaway_ink_done"):
 			mi.set_meta("_cutaway_ink_done", true)
 			InkOutline.apply(mi, "pilot")
-		if sm != null and sm.next_pass is ShaderMaterial:
+		if sm.next_pass is ShaderMaterial:
 			var np := sm.next_pass as ShaderMaterial
-			if np.has_meta("ink_role"):
-				var c_at: Variant = sm.get_shader_parameter("centre_at")
-				if not np.has_meta("_last_centre_at") or np.get_meta("_last_centre_at") != c_at:
-					np.set_meta("_last_centre_at", c_at)
-					np.set_shader_parameter("centre_at", c_at)
+			var np_id := np.get_instance_id()
+			if not seen_np_ids.has(np_id):
+				seen_np_ids[np_id] = sm
+				nps.append([np, sm])
+	for pair in nps:
+		var np: ShaderMaterial = pair[0]
+		var sm: ShaderMaterial = pair[1]
+		if is_instance_valid(np) and is_instance_valid(sm) and np.has_meta("ink_role"):
+			var c_at: Variant = sm.get_shader_parameter("centre_at")
+			if not np.has_meta("_last_centre_at") or np.get_meta("_last_centre_at") != c_at:
+				np.set_meta("_last_centre_at", c_at)
+				np.set_shader_parameter("centre_at", c_at)

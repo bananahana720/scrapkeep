@@ -79,6 +79,18 @@ const PICKUP_VIEW_END_M := 300.0
 const PICKUP_VIEW_MARGIN_M := 20.0
 var max_pieces := MAX_PIECES
 var max_gears := MAX_GEARS
+var horde_active := false
+
+
+const HORDE_PANEL_CAP := 8
+
+
+func _piece_cap() -> int:
+	return mini(max_pieces, 96) if (horde_active and max_pieces == MAX_PIECES) else max_pieces
+
+
+func _gear_cap() -> int:
+	return mini(max_gears, 48) if (horde_active and max_gears == MAX_GEARS) else max_gears
 
 var magnet_scale := 1.0
 var heft := 1.0
@@ -680,9 +692,11 @@ func _ensure_multimesh_capacity(mm: MultiMesh, needed: int) -> void:
 
 func _flush_pending_folds() -> void:
 	if _fold_dirty:
-		var slack := 24 if (_defer_mm_sync and max_pieces >= 100) else 0
-		var need_pieces := _piece_total() > max_pieces + slack
-		var need_gears := _cogs.size() > max_gears + (16 if slack > 0 else 0)
+		var p_cap := _piece_cap()
+		var g_cap := _gear_cap()
+		var slack := 24 if (_defer_mm_sync and p_cap >= 100) else 0
+		var need_pieces := _piece_total() > p_cap + slack
+		var need_gears := _cogs.size() > g_cap + (16 if slack > 0 else 0)
 		_fold_dirty = false
 		if need_pieces:
 			_fold_pieces()
@@ -911,16 +925,27 @@ func pull_along_segment(from: Vector3, to: Vector3, radius: float, step_dist: fl
 
 # One grey panel dropped at `at`, waiting for the ball like a gear: the panel's own kit plate, lying flat.
 func drop_panel(at: Vector3, panel_id: String, jackpot := false, cache := false) -> void:
+	if horde_active and not cache and _panels.size() >= HORDE_PANEL_CAP:
+		for old in _panels.keys():
+			if not _caches.has(old):
+				_forget(old)
+				_spatial_remove(old)
+				_items_remove(old)
+				_caught.erase(old)
+				_recycle(old, true)
+				if _panels.size() < HORDE_PANEL_CAP:
+					break
 	var plate := ground_plate(panel_id)
 	var item := _add_panel(at + Vector3.UP * 1.2, plate if plate != null else _panel_mesh, _panel_material)
 	if plate != null:
 		item.material_override = null
-	var column := MeshInstance3D.new()
-	column.mesh = _cache_column if cache else _panel_column
-	column.material_override = _panel_column_material
-	column.position = Vector3.UP * ((CACHE_COLUMN if cache else PANEL_COLUMN) * 0.5 + 0.1)
-	column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	item.add_child(column)
+	if not horde_active or cache or jackpot:
+		var column := MeshInstance3D.new()
+		column.mesh = _cache_column if cache else _panel_column
+		column.material_override = _panel_column_material
+		column.position = Vector3.UP * ((CACHE_COLUMN if cache else PANEL_COLUMN) * 0.5 + 0.1)
+		column.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		item.add_child(column)
 	_panels[item] = {"id": panel_id, "jackpot": jackpot}
 	if cache:
 		_caches[item] = at
@@ -1000,7 +1025,7 @@ func drop_cogs(at: Vector3, amount: int) -> void:
 	for i in amount:
 		var angle := TAU * i / float(maxi(1, amount))
 		_add_cog(at + Vector3(cos(angle) * COG_RING, 1.2, sin(angle) * COG_RING), 1)
-	if _defer_mm_sync and _items.size() <= max_pieces + max_gears + 256:
+	if _defer_mm_sync and _items.size() <= _piece_cap() + _gear_cap() + 128:
 		_fold_dirty = true
 	else:
 		_fold_gears()
@@ -1065,7 +1090,7 @@ func drop(at: Vector3, amount: int, rng: RandomNumberGenerator) -> void:
 	_batch_depth += 1
 	for i in amount:
 		_add(at + Vector3(rng.randf_range(-2.0, 2.0), 1.2, rng.randf_range(-2.0, 2.0)))
-	if _defer_mm_sync and _items.size() <= max_pieces + max_gears + 256:
+	if _defer_mm_sync and _items.size() <= _piece_cap() + _gear_cap() + 128:
 		_fold_dirty = true
 	else:
 		_fold_pieces()
@@ -1134,10 +1159,12 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 		if _grid_cells.is_empty():
 			cands.append_array(_moving_items)
 		else:
-			var x0 := floori((ball_local.x - active_range) / GRID_CELL)
-			var x1 := floori((ball_local.x + active_range) / GRID_CELL)
-			var z0 := floori((ball_local.z - active_range) / GRID_CELL)
-			var z1 := floori((ball_local.z + active_range) / GRID_CELL)
+			var scan_outer := (not horde_active) or (_idle_step % 3) == 0
+			var scan_range := active_range if scan_outer else (COLLECT + 2.0)
+			var x0 := floori((ball_local.x - scan_range) / GRID_CELL)
+			var x1 := floori((ball_local.x + scan_range) / GRID_CELL)
+			var z0 := floori((ball_local.z - scan_range) / GRID_CELL)
+			var z1 := floori((ball_local.z + scan_range) / GRID_CELL)
 			if _items.size() <= 40 or (x1 - x0 + 1) * (z1 - z0 + 1) > _items.size() * 2:
 				cands.append_array(_items)
 			else:
@@ -1379,7 +1406,7 @@ func _piece_total() -> int:
 
 # Folds the oldest uncaught loose pieces into the newest until the field is at the cap.
 func _fold_pieces() -> void:
-	var over := _piece_total() - max_pieces
+	var over := _piece_total() - _piece_cap()
 	if over <= 0:
 		return
 	var newest = null
@@ -1426,7 +1453,7 @@ func _fold_pieces() -> void:
 
 # The same for gears: the folded gear's cogs add to the newest gear's value.
 func _fold_gears() -> void:
-	var over := _cogs.size() - max_gears
+	var over := _cogs.size() - _gear_cap()
 	if over <= 0:
 		return
 	var newest = null

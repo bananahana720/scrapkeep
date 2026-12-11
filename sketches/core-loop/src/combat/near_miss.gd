@@ -92,10 +92,9 @@ static func way_out_reach(d: Dictionary, at: Vector3) -> Dictionary:
 	return {"dir": way.normalized(), "metres": maxf(best, 0.0)}
 
 
-static func _watch_reach_sq(node: Node, is_wave: bool) -> float:
+static func _watch_reach_sq(d: Dictionary, is_wave: bool) -> float:
 	if is_wave:
 		return 2500.0
-	var d: Dictionary = node.descriptor()
 	var form := String(d.get("form", ""))
 	if form == "radial":
 		var r := float(d.get("r_out", 0.0)) + 4.0
@@ -122,8 +121,14 @@ func step(delta: float) -> void:
 		for node in get_tree().get_nodes_in_group(Threat.GROUP):
 			var id := node.get_instance_id()
 			if not _watch.has(id) and node.has_method("contains") and node.has_method("descriptor"):
-				var is_w := _front_wave(node)
-				_watch[id] = {"node": node, "entered": false, "resolved": -1.0, "done": false, "has_run_body": node.has_method("run_body"), "is_wave": is_w, "max_r2": _watch_reach_sq(node, is_w)}
+				var wd: Dictionary = node.descriptor()
+				var is_w := _front_wave(node, wd)
+				var offset := Vector3.ZERO
+				if node is Node3D:
+					var c = wd.get("centre", null)
+					if c is Vector3:
+						offset = (c as Vector3) - (node as Node3D).global_position
+				_watch[id] = {"node": node, "entered": false, "resolved": -1.0, "done": false, "has_run_body": node.has_method("run_body"), "is_wave": is_w, "max_r2": _watch_reach_sq(wd, is_w), "offset": offset}
 				_active_ids.append(id)
 				node.tree_exiting.connect(_on_exiting.bind(id), CONNECT_ONE_SHOT)
 	var write := 0
@@ -142,7 +147,7 @@ func step(delta: float) -> void:
 			continue
 		_active_ids[write] = id
 		write += 1
-		if node is Node3D and (node as Node3D).global_position.distance_squared_to(at) > float(w.get("max_r2", 2500.0)) and not w["entered"]:
+		if node is Node3D and ((node as Node3D).global_position + (w["offset"] as Vector3)).distance_squared_to(at) > float(w.get("max_r2", 2500.0)) and not w["entered"]:
 			continue
 		var inside: bool = node.contains(at)
 		var is_wave: bool = w["is_wave"]

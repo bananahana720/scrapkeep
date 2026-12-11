@@ -72,6 +72,9 @@ func setup() -> void:
 		if InkOutline.apply(probe, "pilot") > 0:
 			_chunk_lined_material = probe.material_override
 		probe.free()
+	if InkOutline.enabled and _chunk_lined_material != null:
+		for ci in CraftedGear.CHUNK_VARIANTS.size():
+			InkOutline.hull(CraftedGear.chunk_mesh(ci))
 	for key in Synergies.ROWS:
 		if not _halos.has(key):
 			_halos[key] = _build_halo(key)
@@ -203,6 +206,19 @@ func shell_class() -> int:
 	return _shell_class
 
 
+func _is_horde_active() -> bool:
+	var cur: Node = self
+	var hops := 0
+	while cur != null and hops < 8:
+		if cur.has_meta("horde_active"):
+			return bool(cur.get_meta("horde_active", false))
+		cur = cur.get_parent()
+		hops += 1
+	if is_inside_tree() and get_tree().root != null:
+		return bool(get_tree().root.get_meta("horde_active", false))
+	return false
+
+
 func show_build(mass: float, parts: Array, synergies: Array, heft_class := 1) -> void:
 	_shell_class = heft_class
 	if heft_class != _shown_scale_class or lattice != _shown_scale_lattice:
@@ -215,7 +231,10 @@ func show_build(mass: float, parts: Array, synergies: Array, heft_class := 1) ->
 	var parts_changed: bool = parts.size() != _shown_parts.size() or parts != _shown_parts
 	if _chunks.size() < want or parts_changed:
 		set_process(true)
-	while _chunks.size() < want:
+	var chunk_cap := want
+	if _is_horde_active():
+		chunk_cap = mini(want, _chunks.size() + 1)
+	while _chunks.size() < chunk_cap:
 		_add_chunk(_chunks.size())
 	if parts_changed:
 		_rebuild_pieces(parts)
@@ -274,17 +293,34 @@ func _add_chunk(index: int) -> void:
 
 
 func _rebuild_pieces(parts: Array) -> void:
-	for piece in _pieces:
-		piece.queue_free()
-	_pieces.clear()
+	var shown := mini(parts.size(), MAX_PIECES)
+	var start_idx := 0
+	var keep_existing := not _pieces.is_empty() and _pieces.size() <= shown
+	if keep_existing:
+		for i in _pieces.size():
+			if i >= _shown_parts.size() or parts[i] != _shown_parts[i] or not is_instance_valid(_pieces[i]):
+				keep_existing = false
+				break
+	if keep_existing:
+		start_idx = _pieces.size()
+		if start_idx > 0 and start_idx < shown:
+			_pieces[start_idx - 1].scale = Vector3.ONE
+	else:
+		for piece in _pieces:
+			piece.queue_free()
+		_pieces.clear()
 	_shown_parts = parts.duplicate()
+	if start_idx >= shown:
+		return
 	var chunk_dirs: Array[Vector3] = []
 	for chunk in _chunks:
 		if is_instance_valid(chunk) and chunk.position.length_squared() > 0.0001:
 			chunk_dirs.append(chunk.position.normalized())
 	var piece_dirs: Array[Vector3] = []
-	var shown := mini(parts.size(), MAX_PIECES)
-	for i in shown:
+	for i in start_idx:
+		var pos := _pieces[i].position
+		piece_dirs.append(pos.normalized() if pos.length_squared() > 0.0001 else Vector3.UP)
+	for i in range(start_idx, shown):
 		var part_id: String = parts[i]
 		var piece := _piece(part_id)
 		for mesh: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
@@ -339,9 +375,6 @@ static func _cached_piece_material(key: String, color: Color, glow: float, rough
 	var mat := Palette.solid(color, glow)
 	mat.metallic = metallic
 	mat.roughness = roughness
-	mat.albedo_texture = Palette.painted_texture(128)
-	mat.uv1_triplanar = true
-	mat.uv1_scale = Vector3.ONE * 3.0
 	mat.vertex_color_use_as_albedo = true
 	_piece_materials[key] = mat
 	return mat
@@ -367,6 +400,7 @@ func _piece(part_id: String) -> Node3D:
 	var crafted := MeshInstance3D.new()
 	crafted.name = CRAFTED_NODE
 	crafted.mesh = CraftedGear.part_mesh(part_id, family)
+	crafted.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var piece_mat := mat
 	if part_id not in ["cross_split", "spiral_wave", "chain_arc"] and family in ["class", "milestone"]:
 		piece_mat = _cached_piece_material("glow:" + rarity, color, 3.0, 0.54, 0.38)
@@ -404,6 +438,7 @@ static func _own_shape(part_id: String, mat: Material) -> MeshInstance3D:
 	var shape := MeshInstance3D.new()
 	shape.name = "Own"
 	shape.mesh = _part_meshes[path]
+	shape.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	shape.material_override = mat
 	return shape
 

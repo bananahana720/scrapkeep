@@ -124,6 +124,7 @@ var _ring_accum := 0.0
 var _trail_accum := 0.0
 var _shot_glyph_at := -INF
 var _struck_glyph_at := -INF
+var _elem_glyph_at := -INF
 var _last_pip_tint := Color(-1, -1, -1, -1)
 var _trail_had_surfaces := false
 
@@ -351,6 +352,11 @@ func _on_cause_fired(id: String, target: Node3D, at: Vector3) -> void:
 	var shape := String(EventKinds.cause_row(id).get("shape", ""))
 	if shape == "":
 		return
+	if not is_instance_valid(_root_cached):
+		_root_cached = ctx.get("root") if ctx != null else null
+	if _root_cached != null and bool(_root_cached.get_meta("horde_active", false)):
+		if _clock - _shot_glyph_at < 0.05:
+			return
 	var where := at
 	if target != null and is_instance_valid(target):
 		where = target.global_position + Vector3.UP * 0.8
@@ -362,9 +368,16 @@ func _on_found() -> void:
 
 
 func _on_element(_element: String, _material: String, behaviour: String, at: Vector3) -> void:
+	if not is_instance_valid(_root_cached):
+		_root_cached = ctx.get("root") if ctx != null else null
+	var horde_on := _root_cached != null and bool(_root_cached.get_meta("horde_active", false))
+	if horde_on and _clock - _elem_glyph_at < 0.06:
+		return
+	if horde_on:
+		_elem_glyph_at = _clock
 	if behaviour == "steam_cloud":
 		glyph("element_resolved", at + Vector3.UP * 0.6, 0.8, 2.8, 0.42, Vector3.UP, "wave", Palette.LEDGER_CREAM)
-		burst("dust", at + Vector3.UP * 0.4, Palette.LEDGER_CREAM, 10)
+		burst("dust", at + Vector3.UP * 0.4, Palette.LEDGER_CREAM, 5 if horde_on else 10)
 		return
 	if behaviour == "flash_melt":
 		glyph("element_resolved", at + Vector3.UP * 0.6, 0.7, 3.2, 0.36, Vector3.ZERO, "star", Palette.SODIUM)
@@ -440,10 +453,14 @@ func impact_shockwave(at: Vector3, speed: float, normal := Vector3.UP, tint := C
 		var base_right := Vector3.RIGHT if absf(axis.dot(Vector3.RIGHT)) < 0.9 else Vector3.FORWARD
 		base_right = (base_right - axis * base_right.dot(axis)).normalized()
 		var base_fwd := base_right.cross(axis).normalized()
-		for k in 3:
-			var ang := float(k) * (TAU / 3.0) + 0.35
-			var ray_dir := (base_right * cos(ang) + base_fwd * sin(ang) + axis * 0.48).normalized()
-			glyph("shockwave_glyph", at + axis * 0.45 + ray_dir * 0.35, 0.85, radius * 0.88, lerpf(0.14, 0.24, intensity), ray_dir, "arc", arc_tint)
+		if not is_instance_valid(_root_cached):
+			_root_cached = ctx.get("root") if ctx != null else null
+		var sw_horde := _root_cached != null and bool(_root_cached.get_meta("horde_active", false))
+		if not sw_horde:
+			for k in 3:
+				var ang := float(k) * (TAU / 3.0) + 0.35
+				var ray_dir := (base_right * cos(ang) + base_fwd * sin(ang) + axis * 0.48).normalized()
+				glyph("shockwave_glyph", at + axis * 0.45 + ray_dir * 0.35, 0.85, radius * 0.88, lerpf(0.14, 0.24, intensity), ray_dir, "arc", arc_tint)
 		glyph("shockwave_glyph", at + axis * 0.5, 0.7, radius * 0.62, lerpf(0.14, 0.22, intensity), Vector3.ZERO, "burst", accent)
 	burst("dust", at + axis * 0.2, Palette.SANDSTONE, int(round(lerpf(6.0, 12.0, intensity))))
 	if intensity >= 0.55:
@@ -676,6 +693,12 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
 	var threat := in_threat_window()
 	if is_governed and (threat or horde_on):
+		if horde_on:
+			if kind in MOOK_GLYPH_KINDS:
+				if _clock - _struck_glyph_at < 0.045:
+					return {}
+			elif _clock - _shot_glyph_at < 0.025:
+				return {}
 		_sync_vfx_bucket()
 		if kind in MOOK_GLYPH_KINDS:
 			var mook_cap := HORDE_MOOK_THREAT_CAP if threat else HORDE_MOOK_GLYPH_CAP
@@ -684,6 +707,11 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 		var gov_cap := HORDE_GOVERNED_GLYPH_THREAT_CAP if threat else HORDE_GOVERNED_GLYPH_CAP
 		if _bucket_governed_glyphs >= gov_cap:
 			return {}
+		if horde_on:
+			if kind in MOOK_GLYPH_KINDS:
+				_struck_glyph_at = _clock
+			else:
+				_shot_glyph_at = _clock
 	var governed := Density.live().apply(resolved_class, 0.9, 1.0, life)
 	if threat and is_governed:
 		governed = Vector3(governed.x * 0.65, governed.y * 0.78, governed.z * 0.75)
@@ -840,9 +868,10 @@ func _on_struck(enemy: Node3D, _kind: String, force: float) -> void:
 			if pframe != _heavy_struck_frame:
 				_heavy_struck_frame = pframe
 				_heavy_struck_count = 0
-			if _heavy_struck_count >= 2:
+			if _heavy_struck_count >= 1 or _clock - _struck_glyph_at < 0.03:
 				return
 			_heavy_struck_count += 1
+			_struck_glyph_at = _clock
 	var grow := 1.0 + MIGHT_GLYPH * might
 	var hit_at := enemy.global_position + Vector3.UP * 0.6
 	glyph("enemy_struck", hit_at, 0.4 * grow, clampf(0.8 + force * 0.03, 0.8, 1.6) * grow, 0.14 + 0.08 * might,
@@ -889,7 +918,7 @@ func _on_scrap(amount: int, at: Vector3, _total: int) -> void:
 	var frame := Engine.get_process_frames()
 	var root_node = ctx.get("root") if ctx != null else null
 	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
-	if horde_on and frame - _scrap_sparkle_frame < 3:
+	if horde_on and frame - _scrap_sparkle_frame < 6:
 		return
 	if frame != _scrap_sparkle_frame:
 		_scrap_sparkle_frame = frame
@@ -933,22 +962,40 @@ func _build_trail() -> void:
 	juice.add_child(_lines)
 
 
+var _horde_step_accum := 0.0
+var _vfx_last_pframe := 0
+
+
 func _process(delta: float) -> void:
 	if player == null:
 		return
 	_clock += delta
 	_launch_boost = maxf(0.0, _launch_boost - delta)
+	if not is_instance_valid(_root_cached):
+		_root_cached = ctx.get("root") if ctx != null else null
+	var root_node = _root_cached
+	var horde_on := root_node != null and bool(root_node.get_meta("horde_active", false))
+	var step_delta := delta
+	if horde_on:
+		_horde_step_accum += delta
+		var pframe := Engine.get_physics_frames()
+		var ran_phys := pframe != _vfx_last_pframe
+		_vfx_last_pframe = pframe
+		if ran_phys and _horde_step_accum < 0.014:
+			return
+		step_delta = _horde_step_accum
+		_horde_step_accum = 0.0
+	else:
+		_horde_step_accum = 0.0
 	for g in _glyphs:
 		if g["t"] >= 1.0:
 			continue
-		g["t"] = minf(1.0, g["t"] + delta / g["life"])
+		g["t"] = minf(1.0, g["t"] + step_delta / g["life"])
 		if g["t"] >= 1.0:
 			g["node"].visible = false
 		else:
 			_draw_glyph(g)
-	var root_node = ctx.get("root") if ctx != null else null
-	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
-	_ring_accum += delta
+	_ring_accum += step_delta
 	if _ring_accum >= (0.048 if horde_on else 0.032):
 		_ring_accum = 0.0
 		for entry in _rings.values():
@@ -958,10 +1005,10 @@ func _process(delta: float) -> void:
 				var mat := (node as MeshInstance3D).material_override as StandardMaterial3D
 				if mat != null:
 					mat.albedo_color.a = ring_alpha(_clock - float(entry["born"]))
-	_draw_pips(delta)
-	_govern(delta)
+	_draw_pips(step_delta)
+	_govern(step_delta)
 	_emit_pops()
-	_trail_accum += delta
+	_trail_accum += step_delta
 	var trail_interval := 0.064 if horde_on else 0.016
 	if trails and _trail_accum >= trail_interval:
 		var step_dt := _trail_accum

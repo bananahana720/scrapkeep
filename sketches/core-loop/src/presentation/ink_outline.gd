@@ -229,6 +229,8 @@ static func drawable(mesh: Mesh, surface: int, mat: Material) -> bool:
 		var shader := (mat as ShaderMaterial).shader
 		if shader == null:
 			return false
+		if shader == BallLooks.CUTAWAY_SHADER_RES:
+			return true
 		var code := shader.code
 		if code == BallLooks.CUTAWAY_SHADER:
 			return true
@@ -420,8 +422,12 @@ static func _chain(mat: Material, role: String, line: ShaderMaterial) -> bool:
 
 
 static func _cutaway(mat: Material) -> bool:
-	return mat is ShaderMaterial and (mat as ShaderMaterial).shader != null \
-		and (mat as ShaderMaterial).shader.code == BallLooks.CUTAWAY_SHADER
+	if not (mat is ShaderMaterial):
+		return false
+	var shader := (mat as ShaderMaterial).shader
+	if shader == null:
+		return false
+	return shader == BallLooks.CUTAWAY_SHADER_RES or shader.code == BallLooks.CUTAWAY_SHADER
 
 
 static func _cut_ink(mat: ShaderMaterial, role: String) -> ShaderMaterial:

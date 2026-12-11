@@ -204,7 +204,24 @@ static func warm_views() -> Array[Node3D]:
 	return out
 
 
+var _lv_horde_accum := 0.0
+var _lv_last_pframe := 0
+
+
 func _process(delta: float) -> void:
+	var root_node := get_tree().root if is_inside_tree() else null
+	if root_node != null and bool(root_node.get_meta("horde_active", false)):
+		_lv_horde_accum += delta
+		var pframe := Engine.get_physics_frames()
+		var ran_phys := pframe != _lv_last_pframe
+		_lv_last_pframe = pframe
+		if ran_phys and _lv_horde_accum < 0.014:
+			return
+		var dt := _lv_horde_accum
+		_lv_horde_accum = 0.0
+		step(dt)
+		return
+	_lv_horde_accum = 0.0
 	step(delta)
 
 

@@ -538,6 +538,14 @@ func _on_dismounted(velocity: Vector3) -> void:
 
 
 var _spawner_cached: Node = null
+var _near_miss_glyph_ms := -1000
+var _root_cached: Node = null
+
+
+func _is_horde_active() -> bool:
+	if not is_instance_valid(_root_cached):
+		_root_cached = ctx.get("root") if ctx != null else null
+	return _root_cached != null and bool(_root_cached.get_meta("horde_active", false))
 
 
 func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
@@ -547,7 +555,8 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 		var sp = ctx.get("spawner") if ctx != null else null
 		if sp is Node and sp.has_method("pending_strike_result"):
 			_spawner_cached = sp
-	if kind == "synergy":
+	var horde_on := _is_horde_active()
+	if kind == "synergy" or (horde_on and (kind == "arc" or kind == "pin" or kind == "fusion" or kind == "item_proc")):
 		var dealt_syn := force
 		if is_instance_valid(_spawner_cached):
 			var pend_syn: Dictionary = _spawner_cached.pending_strike_result(enemy)
@@ -556,6 +565,12 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 					return
 				dealt_syn = float(pend_syn.get("dealt", force))
 		if enemy.is_inside_tree():
+			if horde_on:
+				var now_ms := Time.get_ticks_msec()
+				var last_ms: int = int(enemy.get_meta("_syn_num_ms", -1000))
+				if now_ms - last_ms < 120:
+					return
+				enemy.set_meta("_syn_num_ms", now_ms)
 			_raise_number(_number_key(enemy), dealt_syn, enemy.global_position, kind, false)
 		return
 	var result := {"dealt": force, "punch": force, "full": true, "part": "", "plating": 0.0}
@@ -956,6 +971,11 @@ func _on_quick_break(_stage: int, _seconds: float, at: Vector3) -> void:
 func _on_near_miss(_kind: String, at: Vector3) -> void:
 	var row := EventKinds.juice("near_miss")
 	request_hit_stop(0.0, "near_miss")
+	if vfx != null and vfx.get("horde_on") == true:
+		var now_ms := Time.get_ticks_msec()
+		if now_ms - _near_miss_glyph_ms < 120:
+			return
+		_near_miss_glyph_ms = now_ms
 	_camera("punch_fov", "near_miss", Vector3.ZERO, float(row["punch_fov"]), 0.25)
 	rumble("near_miss")
 	if vfx != null:

@@ -448,7 +448,9 @@ class ClusterWatcher extends Node:
 			FxLibrary.burst(_root, "brass_spark", at, 12)
 			FxLibrary.burst(_root, "spark_core", at, 12, Palette.AMBER)
 		var combat = _target.get("combat") if _target != null and "combat" in _target else null
-		for enemy in get_tree().get_nodes_in_group("enemy"):
+		var sh = combat.get("spatial_hash") if combat != null else null
+		var pool: Array = sh.query_radius(at, CHAIN_BLAST_RADIUS) if sh != null and sh.size() > 24 else get_tree().get_nodes_in_group("enemy")
+		for enemy in pool:
 			if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 				continue
 			var offset: Vector3 = enemy.global_position - at
@@ -474,6 +476,10 @@ func _shell_ring() -> Dictionary:
 
 
 func _show_charge(value: float) -> void:
+	if value <= 0.0 and charge <= 0.0 and _muzzle_at_rest and _prime_cue == null:
+		if _parts_off_rest or (shots > 0 and _clock < POSE_RECOVERY):
+			_pose()
+		return
 	var was_charging := charge > 0.0
 	charge = value
 	if value <= 0.0:

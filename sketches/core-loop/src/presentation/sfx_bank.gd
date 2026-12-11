@@ -291,12 +291,53 @@ static var _samples := {}
 static var _shift := 0
 static var _theme := 0
 static var _lock := Mutex.new()
+static var _bake_ctx := {}
 const THEMED := ["synergy_fanfare"]
 static var _streams := {}
 const RENDERED_DIR := "res://assets/audio/sfx/"
 static var _rendered := {}
 static var _cache_lock := Mutex.new()
 static var bake_cancel := false
+
+
+static func _push_bake_ctx(step: int, shift: int, theme: int) -> Variant:
+	var tid := OS.get_thread_caller_id()
+	_cache_lock.lock()
+	var prev: Variant = _bake_ctx.get(tid)
+	_bake_ctx[tid] = [step, shift, theme]
+	_cache_lock.unlock()
+	return prev
+
+
+static func _pop_bake_ctx(prev: Variant) -> void:
+	var tid := OS.get_thread_caller_id()
+	_cache_lock.lock()
+	if prev == null:
+		_bake_ctx.erase(tid)
+	else:
+		_bake_ctx[tid] = prev
+	_cache_lock.unlock()
+
+
+static func _ctx_step() -> int:
+	_cache_lock.lock()
+	var hit: Variant = _bake_ctx.get(OS.get_thread_caller_id())
+	_cache_lock.unlock()
+	return int((hit as Array)[0]) if hit is Array else Synth.score_step
+
+
+static func _ctx_shift() -> int:
+	_cache_lock.lock()
+	var hit: Variant = _bake_ctx.get(OS.get_thread_caller_id())
+	_cache_lock.unlock()
+	return int((hit as Array)[1]) if hit is Array else _shift
+
+
+static func _ctx_theme() -> int:
+	_cache_lock.lock()
+	var hit: Variant = _bake_ctx.get(OS.get_thread_caller_id())
+	_cache_lock.unlock()
+	return int((hit as Array)[2]) if hit is Array else _theme
 
 
 static func break_midis(variant := 0) -> Array:
@@ -480,6 +521,7 @@ static func reset_for_tests() -> void:
 	_theme = 0
 	bake_cancel = false
 	_cache_lock.lock()
+	_bake_ctx.clear()
 	_voice_tts = false
 	_voice_clips.clear()
 	_samples.clear()
@@ -656,10 +698,12 @@ static func hum_stream() -> AudioStreamWAV:
 static func samples(id: String) -> PackedFloat32Array:
 	if _cache_has(_samples, id):
 		return _cache_get(_samples, id)
-	_lock.lock()
-	var buf: PackedFloat32Array = _cache_get(_samples, id) if _cache_has(_samples, id) else _cache_put(_samples, id, Synth.normalize(_bake(id), 0.9))
-	_lock.unlock()
-	return buf
+	var prev_sfx: Variant = _push_bake_ctx(Harmony.STEP, 0, 0)
+	var prev_synth: Variant = Synth.push_score_ctx(Harmony.STEP, 0)
+	var buf := Synth.normalize(_bake(id), 0.9)
+	Synth.pop_score_ctx(prev_synth)
+	_pop_bake_ctx(prev_sfx)
+	return _cache_put(_samples, id, buf)
 
 
 static func samples_at(id: String, step: int, shift := 0, theme := 0) -> PackedFloat32Array:
@@ -668,28 +712,21 @@ static func samples_at(id: String, step: int, shift := 0, theme := 0) -> PackedF
 	var key := _key_at(id, step, shift, theme)
 	if _cache_has(_samples, key):
 		return _cache_get(_samples, key)
-	_lock.lock()
-	if not _cache_has(_samples, key) and id in EVENT_CUES and not FILE_SOUNDS.has(id) and not id.begins_with(STINGER_PREFIX):
+	if id in EVENT_CUES and not FILE_SOUNDS.has(id) and not id.begins_with(STINGER_PREFIX):
 		var shared := "%s@file@%d" % [id, shift]
 		if not _cache_has(_samples, shared):
 			var recorded := file_samples(id, shift)
 			if not recorded.is_empty():
 				_cache_put(_samples, shared, Synth.normalize(recorded, 0.9))
 		if _cache_has(_samples, shared):
-			_cache_put(_samples, key, _cache_get(_samples, shared))
-	if not _cache_has(_samples, key):
-		if _gridded(id):
-			Synth.score_step = step
-		Synth.score_transpose = shift
-		_shift = shift
-		_theme = theme
-		_cache_put(_samples, key, Synth.normalize(_bake(id), 0.9))
-		Synth.score_step = Harmony.STEP
-		Synth.score_transpose = 0
-		_shift = 0
-		_theme = 0
-	_lock.unlock()
-	return _cache_get(_samples, key)
+			return _cache_put(_samples, key, _cache_get(_samples, shared))
+	var step_now := step if _gridded(id) else Harmony.STEP
+	var prev_sfx: Variant = _push_bake_ctx(step_now, shift, theme)
+	var prev_synth: Variant = Synth.push_score_ctx(step_now, shift)
+	var baked := Synth.normalize(_bake(id), 0.9)
+	Synth.pop_score_ctx(prev_synth)
+	_pop_bake_ctx(prev_sfx)
+	return _cache_put(_samples, key, baked)
 
 
 static func baked_at(id: String, step: int, shift := 0, theme := 0) -> bool:
@@ -713,11 +750,11 @@ static func _gridded(id: String) -> bool:
 
 
 static func _hz(midi: float) -> float:
-	return Harmony.hz(midi + _shift)
+	return Harmony.hz(midi + _ctx_shift())
 
 
 static func _n(instrument: String, midi: int) -> PackedFloat32Array:
-	return Synth.note(instrument, midi + _shift)
+	return Synth.note(instrument, midi + _ctx_shift())
 
 
 static func stream(id: String) -> AudioStreamWAV:
@@ -757,7 +794,7 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return file
 		return _tone(0.12, _hz(62), _hz(62), "sine", 20.0)
 	if id in EVENT_CUES:
-		var recorded := file_samples(id, _shift)
+		var recorded := file_samples(id, _ctx_shift())
 		if not recorded.is_empty():
 			return recorded
 		if base_key(id) != id:
@@ -1143,7 +1180,7 @@ static func _bake(id: String) -> PackedFloat32Array:
 		"active_slag_mortar":
 			return _slag_mortar()
 		"hold_pit", "hold_bola", "hold_tether", "hold_net", "hold_riser":
-			return hold(id.get_slice("_", 1), Synth.score_step * Harmony.STEPS_PER_BEAT * 2)
+			return hold(id.get_slice("_", 1), _ctx_step() * Harmony.STEPS_PER_BEAT * 2)
 		"tenacity_choke":
 			return Synth.drum("choke")
 		"callout_chime":
@@ -1215,7 +1252,7 @@ static func _bake(id: String) -> PackedFloat32Array:
 		"lift_hiss":
 			return _lift_hiss()
 		"crater_hold":
-			return hold("crater", Synth.score_step * Harmony.STEPS_PER_BEAT * 2)
+			return hold("crater", _ctx_step() * Harmony.STEPS_PER_BEAT * 2)
 		"arena_lock_slam":
 			return _arena_lock_slam()
 		"arena_wave_whistle":
@@ -1442,7 +1479,7 @@ static func _find_radio() -> PackedFloat32Array:
 		[19, 70, 1, "lead", 0.5], [20, 69, 4, "lead", 0.6], [24, 67, 2, "lead", 0.55], [26, 69, 2, "lead", 0.55],
 		[28, 62, 4, "lead", 0.5], [4, 0, 1, "brush", 0.3], [12, 0, 1, "brush", 0.3], [20, 0, 1, "brush", 0.3], [28, 0, 1, "brush", 0.3]]
 	var music := Synth.render_score(score, 0.0)
-	var n := 32 * Synth.score_step
+	var n := 32 * _ctx_step()
 	var buf := Synth.buffer(n)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 7
@@ -1504,7 +1541,7 @@ static func _score_class_down() -> Array:
 
 
 static func _score_synergy() -> Array:
-	var head: Array = Harmony.MOTIF_HEADS[clampi(_theme, 0, 2)]
+	var head: Array = Harmony.MOTIF_HEADS[clampi(_ctx_theme(), 0, 2)]
 	var run := [[0, 69], [1, 72], [2, 74], [3, 76], [4, head[0] + 12 if head[0] < 74 else head[0]], [5, head[1] + (12 if head[0] < 74 else 0)],
 		[6, head[2] + (12 if head[0] < 74 else 0)], [7, 85]]
 	var score := []
@@ -1529,7 +1566,7 @@ static func _ceremony_build() -> PackedFloat32Array:
 	var climb := [62, 65, 67, 69, 72, 74, 77, 79]
 	for i in climb.size():
 		score.append([i * 2, climb[i], 2, "bell", 0.28 + 0.04 * i])
-	var n := Synth.score_step * 16
+	var n := _ctx_step() * 16
 	var air := _noise(float(n) / RATE, 400.0, 5200.0, 0.0, 0.001)
 	for i in n:
 		var x := float(i) / n
@@ -1733,7 +1770,7 @@ static func _hum() -> PackedFloat32Array:
 
 static func _klaxon() -> PackedFloat32Array:
 	var parts := []
-	var beat := Synth.score_step * Harmony.STEPS_PER_BEAT
+	var beat := _ctx_step() * Harmony.STEPS_PER_BEAT
 	for pulse in 2:
 		parts.append([_tone(beat * 1.9 / RATE, _hz(53), _hz(50), "square_dark", 1.2), beat * 2 * pulse, 1.0])
 		parts.append([_tone(beat * 1.9 / RATE, _hz(41), _hz(38), "saw_dark", 1.2), beat * 2 * pulse, 0.6])
@@ -1815,7 +1852,7 @@ static func _womp() -> PackedFloat32Array:
 
 
 static func _build_riser() -> PackedFloat32Array:
-	var n := Synth.score_step * Harmony.STEPS_PER_BAR * 2
+	var n := _ctx_step() * Harmony.STEPS_PER_BAR * 2
 	var noise := _noise(float(n) / RATE, 300.0, 6000.0, 0.0, 0.001)
 	var phase := 0.0
 	for i in n:
@@ -1956,7 +1993,7 @@ static func _boss_defeated() -> PackedFloat32Array:
 
 
 static func _riser() -> PackedFloat32Array:
-	var n := Synth.score_step * Harmony.STEPS_PER_BEAT
+	var n := _ctx_step() * Harmony.STEPS_PER_BEAT
 	var noise := _noise(float(n) / RATE, 400.0, 5000.0, 0.0, 0.001)
 	for i in n:
 		var x := float(i) / n
@@ -2091,13 +2128,11 @@ static func _motif_score(id: String, at: int, instrument: String, gain: float, o
 
 static func tally_recipe(id: String, midi := -1, total := false) -> PackedFloat32Array:
 	var direct := midi >= 0
-	var saved := []
+	var prev_sfx: Variant = null
+	var prev_synth: Variant = null
 	if direct:
-		_lock.lock()
-		saved = [Synth.score_step, Synth.score_transpose, _shift]
-		Synth.score_step = Harmony.STEP
-		Synth.score_transpose = 0
-		_shift = 0
+		prev_sfx = _push_bake_ctx(Harmony.STEP, 0, 0)
+		prev_synth = Synth.push_score_ctx(Harmony.STEP, 0)
 	if midi < 0:
 		midi = 50 if id == "plate_tally" else 62
 	var score: Array = [[0, midi, 1, "keys", 0.8]]
@@ -2113,10 +2148,8 @@ static func tally_recipe(id: String, midi := -1, total := false) -> PackedFloat3
 		[_tone(0.025, _hz(midi + 12), _hz(midi), "sine", 100.0), 0, 0.25]])
 	var rendered := Synth.normalize(_mix([[Synth.render_score(score, 0.7), 0, 1.0], [punch, 0, 0.4]]), 0.9)
 	if direct:
-		Synth.score_step = int(saved[0])
-		Synth.score_transpose = int(saved[1])
-		_shift = int(saved[2])
-		_lock.unlock()
+		Synth.pop_score_ctx(prev_synth)
+		_pop_bake_ctx(prev_sfx)
 	return rendered
 
 
@@ -2142,7 +2175,7 @@ static func _sable_release() -> PackedFloat32Array:
 
 
 static func _rivet_release() -> PackedFloat32Array:
-	var step := Synth.score_step
+	var step := _ctx_step()
 	var score := _motif_score("rivet", 0, "clav", 0.8)
 	score.append_array(_motif_score("rivet", 0, "clav", 0.35, 12))
 	score.append_array([[4, 0, 8, "crash", 0.45], [4, 0, 2, "open_hat", 0.7], [4, 0, 2, "kick", 0.6]])
@@ -2163,7 +2196,7 @@ static func _kest_release() -> PackedFloat32Array:
 
 
 static func _tarn_release() -> PackedFloat32Array:
-	var step := Synth.score_step
+	var step := _ctx_step()
 	var score := _motif_score("tarn", 0, "reese", 0.8)
 	score.append_array([[4, 45, 6, "sub808", 0.7], [4, 0, 2, "kick", 0.6], [4, 0, 8, "crash", 0.45]])
 	var parts: Array = [[Synth.render_score(score, 0.9), 0, 1.0]]
@@ -2173,7 +2206,7 @@ static func _tarn_release() -> PackedFloat32Array:
 
 
 static func _tally_release() -> PackedFloat32Array:
-	var step := Synth.score_step
+	var step := _ctx_step()
 	var score := _motif_score("tally", 0, "keys", 0.8)
 	score.append_array([[5, 86, 6, "bell", 0.4], [5, 50, 6, "sub808", 0.6], [5, 0, 2, "kick", 0.5]])
 	var parts: Array = [[Synth.render_score(score, 0.9), 0, 1.0]]
@@ -2184,7 +2217,7 @@ static func _tally_release() -> PackedFloat32Array:
 
 
 static func _cannon_release() -> PackedFloat32Array:
-	var step := Synth.score_step
+	var step := _ctx_step()
 	var score := _motif_score("cannon", 0, "chime", 0.7)
 	score.append_array(_motif_score("cannon", 0, "talk", 0.35, -12))
 	score.append_array([[0, 0, 2, "kick", 0.6], [4, 0, 2, "kick", 0.6], [4, 0, 8, "crash", 0.45], [4, 50, 6, "sub808", 0.6]])
@@ -2195,7 +2228,7 @@ static func _cannon_release() -> PackedFloat32Array:
 
 
 static func _patch_release() -> PackedFloat32Array:
-	var step := Synth.score_step
+	var step := _ctx_step()
 	var score := _motif_score("patch", 0, "clav", 0.82)
 	score.append_array(_motif_score("patch", 0, "mallet", 0.42, 12))
 	score.append_array([[4, 50, 6, "fbass", 0.65], [4, 0, 2, "kick", 0.55]])
@@ -2236,7 +2269,7 @@ static func _break_free(id: String) -> PackedFloat32Array:
 	var a: int = int(cells[0][1]) + 12
 	var b: int = int(cells[cells.size() - 1][1] if key in ["rivet", "tarn", "tally", "patch"] else cells[1][1]) + 12
 	var voice: String = row["voice"]
-	var gap := Synth.score_step
+	var gap := _ctx_step()
 	var parts: Array = [[_noise(0.18, 5200.0, 2600.0, 14.0, 0.001), 0, 0.55], [_cut(_n(voice, a), 0.2), 0, 0.85],
 		[_cut(_n(voice, b), 0.35), gap, 0.9], [_cut(_n("bell", b + 12), 0.4), gap, 0.3]]
 	if key == "patch":
@@ -3194,16 +3227,17 @@ static func _say(speaker: String, text: String) -> PackedFloat32Array:
 		var loaded := load_voice_wav(clip)
 		if not loaded.is_empty():
 			return loaded
-	var plan := _say_plan(speaker, text, Synth.score_step)
+	var plan := _say_plan(speaker, text, _ctx_step())
 	var row := _caller(speaker)
 	var buf := Synth.buffer(roundi((float(plan[1]) + 0.3) * Harmony.RATE))
+	var shift_now := _ctx_shift()
 	for blip in plan[0]:
 		var voice: String = blip[5]
 		var piece: PackedFloat32Array
 		if row.has("mouth") and blip[6] != "":
-			piece = _mouth(int(blip[1]) + int(row.get("drop", 0)) + _shift, float(blip[2]), float(blip[4]), blip[6], float(row["mouth"]))
+			piece = _mouth(int(blip[1]) + int(row.get("drop", 0)) + shift_now, float(blip[2]), float(blip[4]), blip[6], float(row["mouth"]))
 		elif voice == "":
-			piece = _blip(int(blip[1]) + _shift, float(blip[2]), false, float(blip[4]))
+			piece = _blip(int(blip[1]) + shift_now, float(blip[2]), false, float(blip[4]))
 		else:
 			piece = _letter(voice, int(blip[1]), float(blip[2]), float(blip[4]))
 		Synth.add_into(buf, piece, roundi(float(blip[0]) * Harmony.RATE), float(blip[3]))

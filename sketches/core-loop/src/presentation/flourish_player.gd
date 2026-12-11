@@ -191,8 +191,9 @@ func _profile():
 
 func _process(delta: float) -> void:
 	var paused := get_tree().paused
-	_layer.visible = not paused
-	if not paused:
+	if _layer.visible == paused:
+		_layer.visible = not paused
+	if not paused and playing:
 		advance(delta)
 
 

@@ -894,6 +894,9 @@ func _step_menu_sounds() -> void:
 var _poll_step := 0
 var _ear_accum := 0.0
 var _mix_accum := 0.0
+var _au_last_pframe := 0
+var _au_poll_pframe := 0
+var _au_did_poll := false
 
 
 func _process(delta: float) -> void:
@@ -908,9 +911,15 @@ func _process(delta: float) -> void:
 		else:
 			_start_bake()
 			return
-	var mid_poll := (_poll_step % (8 if _horde_on_cached else 4)) == 0
-	var slow_poll := (_poll_step % (16 if _horde_on_cached else 8)) == 0
-	_poll_step += 1
+	var pframe_poll := Engine.get_physics_frames()
+	var ran_phys_poll := pframe_poll != _au_poll_pframe
+	_au_poll_pframe = pframe_poll
+	var allow_poll := not _horde_on_cached or not ran_phys_poll
+	var mid_poll := allow_poll and (_poll_step % (6 if _horde_on_cached else 4)) == 0
+	var slow_poll := allow_poll and (_poll_step % (12 if _horde_on_cached else 8)) == 0
+	_au_did_poll = mid_poll or slow_poll
+	if allow_poll:
+		_poll_step += 1
 	_ear_accum += delta
 	_mix_accum += delta / maxf(Engine.time_scale, 0.05)
 	if is_inside_tree() and (ctx == null or ctx.flow == null or not ctx.flow.in_play() or get_tree().paused):
@@ -1013,11 +1022,16 @@ func _pump(virtual_frames := -1) -> void:
 		frames = mini(ace.frames_to_pump(_music_pb, _ring_capacity, target), _stinger_pb.get_frames_available())
 	var buffered := _ring_capacity - _music_pb.get_frames_available()
 	var target := _ring_capacity if _launch_armed else queue_target
+	var pframe := Engine.get_physics_frames()
+	var ran_physics := pframe != _au_last_pframe
+	_au_last_pframe = pframe
+	var defer_horde_audio := not ace_live and not _launch_armed and _horde_on_cached and ((ran_physics and buffered >= 512) or (_au_did_poll and buffered >= 1280))
 	var want_frames := frames if ace_live else maxi(0, target - buffered)
-	var max_chunk := (1024 if buffered < 1536 else 512) if ace_live else (256 if buffered >= 1024 else 384)
+	var horde_cap := (128 if ran_physics else (192 if buffered >= 1536 else 256))
+	var max_chunk := (1024 if buffered < 1536 else 512) if ace_live else (horde_cap if _horde_on_cached else (256 if buffered >= 1024 else 384))
 	var wanted := mini(mini(frames, want_frames), max_chunk)
 	frames = _park_render_limit(wanted)
-	if not ace_live and not _launch_armed and _horde_on_cached and buffered >= 1792:
+	if defer_horde_audio or (not ace_live and not _launch_armed and _horde_on_cached and buffered >= 2560):
 		frames = 0
 	if frames > 0 and (ace_live or frames >= 192 or buffered * 4 < queue_target * 3):
 		_render_music(frames, ace_live)
@@ -4099,15 +4113,16 @@ func _on_dismounted(velocity: Vector3) -> void:
 
 
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
-	if kind == "synergy":
-		if _admit_horde_event("synergy_hit", 2):
+	if kind == "synergy" or (_horde_on_cached and kind in ["arc", "pin", "fusion", "item_proc"]):
+		if _admit_horde_event("synergy_hit", 3 if _horde_on_cached else 2):
 			play("enemy_struck", -8.0, Harmony.ratio(Harmony.pentatonic_step(_pitch_rng.randi() % 5)), "SFX", "synergy_hit")
 		return
 	if is_instance_valid(enemy) and enemy.get("kind") == "vault":
 		play("enemy_struck", -2.0, Harmony.ratio(lerpf(0.0, 9.0, 1.0 - _integrity(enemy))), "SFX", "vault_rise")
 		return
 	if not _admit_horde_event("enemy_struck", 1):
-		_pay_beat(enemy, kind)
+		if kind in ["stomp", "ram", "slam"]:
+			_pay_beat(enemy, kind)
 		return
 	var contact := kind in ["stomp", "ram", "slam"]
 	var db := lerpf(-6.0, 1.0, clampf(force / 30.0, 0.0, 1.0)) if contact else -5.0

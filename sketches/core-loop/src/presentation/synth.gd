@@ -10,7 +10,42 @@ static var _notes := {}
 static var _lock := Mutex.new()
 static var score_step := Harmony.STEP
 static var score_transpose := 0
+static var _score_ctx := {}
 const HOLD := 90000
+
+
+static func reset_score_ctx() -> void:
+	_lock.lock()
+	_score_ctx.clear()
+	_lock.unlock()
+
+
+static func push_score_ctx(step: int, transpose: int) -> Variant:
+	var tid := OS.get_thread_caller_id()
+	_lock.lock()
+	var prev: Variant = _score_ctx.get(tid)
+	_score_ctx[tid] = [step, transpose]
+	_lock.unlock()
+	return prev
+
+
+static func pop_score_ctx(prev: Variant) -> void:
+	var tid := OS.get_thread_caller_id()
+	_lock.lock()
+	if prev == null:
+		_score_ctx.erase(tid)
+	else:
+		_score_ctx[tid] = prev
+	_lock.unlock()
+
+
+static func _ctx_score() -> Array:
+	_lock.lock()
+	var hit: Variant = _score_ctx.get(OS.get_thread_caller_id())
+	_lock.unlock()
+	if hit is Array:
+		return hit as Array
+	return [score_step, score_transpose]
 
 
 static func _cached(key: String) -> Variant:
@@ -942,7 +977,9 @@ static func choke() -> PackedFloat32Array:
 
 
 static func render_score(score: Array, tail_seconds := 1.0) -> PackedFloat32Array:
-	var step := score_step
+	var sctx := _ctx_score()
+	var step := int(sctx[0])
+	var transpose := int(sctx[1])
 	var last := 0
 	for event in score:
 		last = maxi(last, (int(event[0]) + int(event[2])) * step)
@@ -954,7 +991,7 @@ static func render_score(score: Array, tail_seconds := 1.0) -> PackedFloat32Arra
 		if instrument in DRUMS:
 			add_into(buf, drum(instrument), start, gain)
 			continue
-		var source := note(instrument, int(event[1]) + score_transpose)
+		var source := note(instrument, int(event[1]) + transpose)
 		var length := mini(source.size(), int(event[2]) * step + seconds(0.25))
 		var count := mini(length, buf.size() - start)
 		var release := mini(1200, count)
