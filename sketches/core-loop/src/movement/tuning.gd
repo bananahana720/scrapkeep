@@ -133,6 +133,7 @@ static func bank_share(row: Dictionary, u: float) -> float:
 	return pow((1.0 - u) / (1.0 - hold), float(row["exp"]))
 
 var _values := {}
+var _specs_by_key := {}
 var _mods := {}
 var _adds := {}
 var boost_cooldown_scale := 1.0
@@ -141,6 +142,8 @@ var _launch := {}
 
 func _init() -> void:
 	assert(is_equal_approx(MAX_SLOPE_DOT, BallState.MAX_SLOPE_DOT), "Tuning.MAX_SLOPE_DOT must match BallState.MAX_SLOPE_DOT")
+	for spec in SPECS:
+		_specs_by_key[spec.key] = spec
 	reset()
 	apply_cmdline("start")
 
@@ -301,10 +304,9 @@ func boost_cooldown() -> float:
 
 
 func set_value(key: String, value: float) -> void:
-	for spec in SPECS:
-		if spec["key"] == key:
-			_values[key] = clampf(value, spec["min"], spec["max"])
-			return
+	if _specs_by_key.has(key):
+		var spec: Dictionary = _specs_by_key[key]
+		_values[key] = clampf(value, spec["min"], spec["max"])
 
 
 func on(key: String) -> bool:
@@ -312,10 +314,7 @@ func on(key: String) -> bool:
 
 
 func options_of(key: String) -> Array:
-	for spec in SPECS:
-		if spec["key"] == key:
-			return spec.get("options", [])
-	return []
+	return _specs_by_key[key].get("options", []) if _specs_by_key.has(key) else []
 
 
 func option(key: String) -> String:
