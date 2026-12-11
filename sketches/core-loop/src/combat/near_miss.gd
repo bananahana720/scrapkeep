@@ -9,6 +9,8 @@ var grace := float(EventKinds.juice("near_miss").get("grace_ms", 250)) / 1000.0
 var fired := 0
 
 var _watch := {}
+var _active_ids: Array[int] = []
+var _last_group_count := -1
 var _clock := 0.0
 var _last_hit := -INF
 var _hit_pending := false
@@ -90,6 +92,20 @@ static func way_out_reach(d: Dictionary, at: Vector3) -> Dictionary:
 	return {"dir": way.normalized(), "metres": maxf(best, 0.0)}
 
 
+static func _watch_reach_sq(node: Node, is_wave: bool) -> float:
+	if is_wave:
+		return 2500.0
+	var d: Dictionary = node.descriptor()
+	var form := String(d.get("form", ""))
+	if form == "radial":
+		var r := float(d.get("r_out", 0.0)) + 4.0
+		return r * r if r > 4.0 else 2500.0
+	if form == "lane":
+		var span := maxf(float(d.get("length", 0.0)), float(d.get("back", 0.0))) + float(d.get("half_width", 0.0)) + 4.0
+		return span * span if span > 4.0 else 2500.0
+	return 2500.0
+
+
 func step(delta: float) -> void:
 	_clock += delta
 	_standing = -1.0
@@ -101,24 +117,32 @@ func step(delta: float) -> void:
 		return
 	var at: Vector3 = ball.call()
 	var group_count := get_tree().get_node_count_in_group(Threat.GROUP)
-	if group_count != _watch.size() or (Engine.get_physics_frames() % 24) == 0:
+	if group_count != _last_group_count or (Engine.get_physics_frames() % 24) == 0:
+		_last_group_count = group_count
 		for node in get_tree().get_nodes_in_group(Threat.GROUP):
 			var id := node.get_instance_id()
 			if not _watch.has(id) and node.has_method("contains") and node.has_method("descriptor"):
-				_watch[id] = {"node": node, "entered": false, "resolved": -1.0, "done": false, "has_run_body": node.has_method("run_body"), "is_wave": _front_wave(node)}
+				var is_w := _front_wave(node)
+				_watch[id] = {"node": node, "entered": false, "resolved": -1.0, "done": false, "has_run_body": node.has_method("run_body"), "is_wave": is_w, "max_r2": _watch_reach_sq(node, is_w)}
+				_active_ids.append(id)
 				node.tree_exiting.connect(_on_exiting.bind(id), CONNECT_ONE_SHOT)
-	var dead_ids: Array = []
-	for id in _watch:
-		var w: Dictionary = _watch[id]
+	var write := 0
+	for idx in _active_ids.size():
+		var id: int = _active_ids[idx]
+		var w = _watch.get(id)
+		if w == null:
+			continue
 		var node: Node = w["node"]
 		if not is_instance_valid(node):
-			dead_ids.append(id)
+			_watch.erase(id)
 			continue
 		var w_done: bool = w["done"]
 		var w_run_body: bool = w["has_run_body"]
 		if w_done and not w_run_body:
 			continue
-		if node is Node3D and (node as Node3D).global_position.distance_squared_to(at) > 2500.0 and not w["entered"]:
+		_active_ids[write] = id
+		write += 1
+		if node is Node3D and (node as Node3D).global_position.distance_squared_to(at) > float(w.get("max_r2", 2500.0)) and not w["entered"]:
 			continue
 		var inside: bool = node.contains(at)
 		var is_wave: bool = w["is_wave"]
@@ -155,8 +179,8 @@ func step(delta: float) -> void:
 				_escape = way_out_reach(d, at)
 				_escape["run"] = 1.0
 				_escape["source"] = source_of(d)
-	for did in dead_ids:
-		_watch.erase(did)
+	if write < _active_ids.size():
+		_active_ids.resize(write)
 
 
 func _hold_body_runs(at: Vector3) -> void:

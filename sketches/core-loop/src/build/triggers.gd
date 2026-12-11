@@ -185,7 +185,7 @@ class Bus:
 		queue.append(c)
 		return true
 
-	func run(resolver: Callable, rng: RandomNumberGenerator, max_roots := 0) -> void:
+	func run(resolver: Callable, rng: RandomNumberGenerator, max_roots := 0, max_total_events := 0) -> void:
 		if pending.is_empty():
 			return
 		var roots: Array
@@ -195,8 +195,18 @@ class Bus:
 		else:
 			roots = pending
 			pending = []
-		for root in roots:
-			_pass(root, resolver, rng.randf())
+		var total_events := 0
+		for i in roots.size():
+			_pass(roots[i], resolver, rng.randf())
+			total_events += last_pass_events
+			if max_total_events > 0 and total_events >= max_total_events and i + 1 < roots.size():
+				var rem: Array[Commitment] = []
+				for j in range(i + 1, roots.size()):
+					rem.append(roots[j])
+				if not pending.is_empty():
+					rem.append_array(pending)
+				pending = rem
+				break
 
 	func _pass(root: Commitment, resolver: Callable, draw: float) -> void:
 		in_pass = true

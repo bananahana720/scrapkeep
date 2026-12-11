@@ -596,7 +596,8 @@ func resolve_entry_ready(entry: Dictionary, c, draw: float) -> void:
 
 
 func resolve(c, draw: float) -> void:
-	resolve_globals(c)
+	if c.kind == Triggers.Kind.ON_DAMAGE_TAKEN or (c.kind == Triggers.Kind.ON_HIT and _armed_hit > 0.0 and c.enemy != null and c.base_proc > 0.0):
+		resolve_globals(c)
 	for entry in by_kind.get(c.kind, []):
 		resolve_entry(entry, c, draw)
 
@@ -863,7 +864,8 @@ func _burst(at: Vector3, radius: float, damage: float, element: String, min_impa
 		return false
 	var color: Color = Palette.ARC if element == "arc" else (ElementField.ICE if element == "frost" else Palette.AMBER)
 	build.field.flash_ring(at, radius, color)
-	for enemy in build.enemies_near(at, radius, 6):
+	var target_cap := 4 if build.horde_active() else 6
+	for enemy in build.enemies_near(at, radius, target_cap):
 		build.item_hit(enemy, damage, "")
 	if element != "":
 		build.field.apply(element, at, "item")

@@ -680,9 +680,14 @@ func _ensure_multimesh_capacity(mm: MultiMesh, needed: int) -> void:
 
 func _flush_pending_folds() -> void:
 	if _fold_dirty:
+		var slack := 24 if (_defer_mm_sync and max_pieces >= 100) else 0
+		var need_pieces := _piece_total() > max_pieces + slack
+		var need_gears := _cogs.size() > max_gears + (16 if slack > 0 else 0)
 		_fold_dirty = false
-		_fold_pieces()
-		_fold_gears()
+		if need_pieces:
+			_fold_pieces()
+		if need_gears:
+			_fold_gears()
 
 
 func set_deferred_sync(deferred: bool) -> void:
@@ -746,6 +751,7 @@ func _sync_multimeshes_now() -> void:
 		for entry in _cog_bucket:
 			_mark_mm_dirty(entry as PickupItem)
 		resized = true
+	var cog_mm := _cog_mm.multimesh
 	for item in _dirty_items:
 		item.mm_dirty = false
 		if item.mm_slot < 0:
@@ -763,7 +769,7 @@ func _sync_multimeshes_now() -> void:
 		else:
 			xf = Transform3D(Basis.from_euler(item.rotation).scaled(item.scale), item.position)
 		if item.bucket_kind == PickupItem.KIND_COG:
-			_cog_mm.multimesh.set_instance_transform(item.mm_slot, xf)
+			cog_mm.set_instance_transform(item.mm_slot, xf)
 		elif item.bucket_kind == PickupItem.KIND_RECOVERY:
 			_recovery_mms[item.bucket_idx].multimesh.set_instance_transform(item.mm_slot, xf)
 		else:
@@ -1218,7 +1224,7 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 			var is_panel := pi == null and _panels.has(item)
 			if is_caught:
 				var far := clampf(distance / reach, 0.0, 1.0)
-				var side := offset.cross(Vector3.UP)
+				var side := Vector3(-offset.z, 0.0, offset.x)
 				side = side.normalized() * float(_caught[item]) if side.length_squared() > 0.0001 else Vector3.ZERO
 				var move := (offset / distance + side * ARC_SIDE * far + Vector3.UP * ARC_LIFT * far) * home * delta
 				if off_origin:
@@ -1265,9 +1271,9 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 		i -= 1
 	if motion_on and not _items.is_empty():
 		var total_items := _items.size()
-		var stride_ok := (_idle_step % 3) == 0 if total_items > 24 else (total_items <= 16 or (_idle_step & 1) == 0)
+		var stride_ok := (_idle_step % 4) == 0 if total_items > 100 else ((_idle_step % 3) == 0 if total_items > 24 else (total_items <= 16 or (_idle_step & 1) == 0))
 		if stride_ok:
-			var idle_budget := mini(total_items, 12 if total_items > 24 else (24 if total_items > 16 else IDLE_ANIM_BUDGET))
+			var idle_budget := mini(total_items, 8 if total_items > 100 else (12 if total_items > 24 else (24 if total_items > 16 else IDLE_ANIM_BUDGET)))
 			var spin_cap_sq := spin_cap * spin_cap
 			var has_caught := not _caught.is_empty()
 			for _step_i in idle_budget:

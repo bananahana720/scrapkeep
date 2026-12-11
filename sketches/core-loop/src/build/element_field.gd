@@ -33,6 +33,7 @@ const ZAP_SECONDS := 0.12
 const MAX_FUSIONS := 24
 const ZONE_MAX_TARGETS := 6
 const FUSION_MAX_TARGETS := 8
+const FUSION_HORDE_MAX_TARGETS := 4
 const SHARD_CONE_LENGTH := 7.0
 const SHARD_CONE_DEG := 28.0
 const CROSS_HEIGHT := 2.5
@@ -1570,14 +1571,17 @@ static func fusion_colour(key: String) -> Color:
 
 func _fusion_strike(enemy: Node3D, damage: float) -> void:
 	if ctx != null and ctx.spawner != null and damage > 0.0:
-		ctx.spawner.strike(enemy, Elements.FUSION_STRIKE, damage, "", "item_proc")
+		if _horde_active() and ctx.spawner.has_method("deal_proc_hit"):
+			ctx.spawner.deal_proc_hit(enemy, Elements.FUSION_STRIKE, damage, Vector3.ZERO, 0.0, "", "item_proc")
+		else:
+			ctx.spawner.strike(enemy, Elements.FUSION_STRIKE, damage, "", "item_proc")
 
 
 func _land(fusion: Dictionary) -> void:
 	fusion["landed"] = true
 	fusion["left"] = fusion["seconds"]
 	flash_ring(fusion["at"], fusion["radius"], fusion["colour"])
-	var cap := FUSION_MAX_TARGETS if _horde_active() else 9999
+	var cap := FUSION_HORDE_MAX_TARGETS if _horde_active() else 9999
 	var struck := 0
 	for enemy in _in_area(fusion):
 		if struck >= cap:
@@ -1597,7 +1601,7 @@ func _land(fusion: Dictionary) -> void:
 
 func _grind(fusion: Dictionary) -> void:
 	fusion["beat"] = fusion["interval"]
-	var cap := FUSION_MAX_TARGETS if _horde_active() else 9999
+	var cap := FUSION_HORDE_MAX_TARGETS if _horde_active() else 9999
 	var struck := 0
 	for enemy in _in_area(fusion):
 		if struck >= cap:
@@ -1627,25 +1631,22 @@ func _step_fusions(delta: float) -> void:
 	if _fusions.is_empty() and _held.is_empty() and _statuses.is_empty():
 		return
 	var horde_on := _horde_active()
-	var lands_done := 0
-	var grinds_done := 0
+	var batches_done := 0
 	var i := _fusions.size() - 1
 	while i >= 0:
 		var fusion: Dictionary = _fusions[i]
 		if not fusion["landed"]:
 			fusion["lead_left"] = float(fusion["lead_left"]) - delta
-			if float(fusion["lead_left"]) <= 1.0e-6 and (not horde_on or lands_done < 2):
+			if float(fusion["lead_left"]) <= 1.0e-6 and (not horde_on or batches_done < 1):
 				_land(fusion)
-				lands_done += 1
-				if fusion["behaviour"] == "grind":
-					grinds_done += 1
+				batches_done += 1
 		else:
 			fusion["left"] -= delta
 			if fusion["behaviour"] == "grind" and fusion["left"] > 0.0:
 				fusion["beat"] -= delta
-				if fusion["beat"] <= 0.0 and (not horde_on or grinds_done < 2):
+				if fusion["beat"] <= 0.0 and (not horde_on or batches_done < 1):
 					_grind(fusion)
-					grinds_done += 1
+					batches_done += 1
 		if fusion["landed"] and fusion["left"] <= 0.0:
 			_recycle_preview(fusion["preview"])
 			_fusions.remove_at(i)

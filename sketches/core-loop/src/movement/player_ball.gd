@@ -1749,16 +1749,28 @@ func _smash_demo(at: Vector3, _speed: float) -> void:
 	events.demo_slammed.emit(at)
 
 
+func _enemies_near(at: Vector3, radius: float) -> Array:
+	var parent := get_parent()
+	if parent != null:
+		var combat = parent.get("combat")
+		if combat != null:
+			var sh = combat.get("spatial_hash")
+			if sh != null and sh.size() > 0:
+				return sh.query_radius(at, radius)
+	return get_tree().get_nodes_in_group("enemy")
+
+
 func _smash_rend(at: Vector3, speed: float) -> void:
 	if abilities.cap(AbilityState.SMASH, "mutation", "") == "rend_drag":
 		_drag_in(at)
 		return
 	var strength := clampf(speed / 30.0, 0.4, 1.6)
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var r := slam_radius()
+	for enemy in _enemies_near(at, r):
 		if enemy.has_method("is_dead") and enemy.is_dead():
 			continue
 		var inward: Vector3 = at - enemy.global_position
-		if inward.length() > slam_radius():
+		if inward.length() > r:
 			continue
 		inward.y = 0.0
 		inward = inward.normalized() if inward.length() > 0.01 else Vector3.FORWARD
@@ -1767,11 +1779,12 @@ func _smash_rend(at: Vector3, speed: float) -> void:
 
 
 func _drag_in(at: Vector3) -> void:
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var r := slam_radius()
+	for enemy in _enemies_near(at, r):
 		if enemy.has_method("is_dead") and enemy.is_dead():
 			continue
 		var offset: Vector3 = at - enemy.global_position
-		if offset.length() > slam_radius() or Grip.heft_of(enemy) > heft():
+		if offset.length() > r or Grip.heft_of(enemy) > heft():
 			continue
 		_drags[enemy.get_instance_id()] = {"enemy": weakref(enemy), "to": at, "t": 0.0}
 		enemy.flash()
@@ -1800,10 +1813,11 @@ func _step_drags(delta: float) -> void:
 
 func _smash_stamp(at: Vector3, _speed: float) -> void:
 	var count := 0
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	var r := slam_radius()
+	for enemy in _enemies_near(at, r):
 		if enemy.has_method("is_dead") and enemy.is_dead():
 			continue
-		if (enemy.global_position - at).length() <= slam_radius():
+		if (enemy.global_position - at).length() <= r:
 			count += 1
 	if count > 0 and pressure_grant.is_valid():
 		pressure_grant.call(count)
@@ -1824,16 +1838,25 @@ func tag_faces(at: Vector3) -> int:
 
 
 func _tick_face_tags(delta: float) -> void:
-	for tag in face_tags:
-		tag["left"] -= delta
-	face_tags = face_tags.filter(func(tag): return tag["left"] > 0.0)
+	if face_tags.is_empty():
+		return
+	var write := 0
+	for i in face_tags.size():
+		var tag: Dictionary = face_tags[i]
+		tag["left"] = float(tag["left"]) - delta
+		if float(tag["left"]) > 0.0:
+			if write != i:
+				face_tags[write] = tag
+			write += 1
+	if write < face_tags.size():
+		face_tags.resize(write)
 
 
 func _skid_push(at: Vector3, strength: float, reach := SKID_REACH, inner := SKID_INNER) -> int:
 	var ahead := planar_velocity()
 	ahead = ahead.normalized() if ahead.length() > 0.5 else Vector3.FORWARD
 	var hits := 0
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in _enemies_near(at, reach):
 		var to: Vector3 = enemy.global_position - at
 		to.y = 0.0
 		if not in_skid_cone(to, ahead, reach, inner):
@@ -1898,7 +1921,7 @@ func _redline_blast(at: Vector3, force: float) -> void:
 
 func _push_enemies(at: Vector3, radius: float, force: float, kind: String, knock_mult := 1.0) -> int:
 	var hits := 0
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in _enemies_near(at, radius):
 		var away: Vector3 = enemy.global_position - at
 		var reach := away.length()
 		if reach > radius:

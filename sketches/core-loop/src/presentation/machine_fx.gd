@@ -667,11 +667,14 @@ func _enemy_pool() -> Array:
 
 func _sample_stuns() -> void:
 	var pool: Array = _enemy_pool()
+	var horde := pool.size() > 24
 	for node in pool:
 		if not is_instance_valid(node) or not (node is Node3D):
 			continue
 		var enemy := node as Node3D
 		if not enemy.is_inside_tree() or enemy.is_queued_for_deletion():
+			continue
+		if horde and enemy.has_method("is_proxy_rendered") and enemy.is_proxy_rendered():
 			continue
 		if enemy.has_method("is_dead") and enemy.is_dead():
 			continue
@@ -696,10 +699,13 @@ func _sample_statuses() -> void:
 		return
 	var seen := {}
 	var pool: Array = _enemy_pool()
+	var horde := pool.size() > 24
 	for node in pool:
 		if not is_instance_valid(node) or not (node is Node3D) or not node.has_method("diegetic_status_active"):
 			continue
 		var enemy := node as Node3D
+		if horde and enemy.has_method("is_proxy_rendered") and enemy.is_proxy_rendered():
+			continue
 		if not enemy.is_inside_tree() or enemy.is_queued_for_deletion():
 			continue
 		if enemy.has_method("is_dead") and enemy.is_dead():

@@ -636,7 +636,7 @@ func _process(delta: float) -> void:
 	for key in dead_players:
 		_players.erase(key)
 	if run_anim:
-		if (_tuck_tick % 2) == 0:
+		if (_tuck_tick % (4 if horde_on else 2)) == 0:
 			_tuck_chunks()
 		_tuck_tick += 1
 		if not _wardens.is_empty():
@@ -1671,7 +1671,7 @@ func _step_weapon_rig(rec: Dictionary, delta: float) -> void:
 	var parts: Array
 	var run = ctx.get("run") if ctx != null else null
 	var run_parts_n: int = (run.parts as Array).size() if run != null and run.get("parts") != null else -1
-	var need_poll: bool = bits < 0 or (_tuck_tick % 16) == 0 or bool(rec.get("rig_dirty", false)) or (run_parts_n >= 0 and run_parts_n != int(rec.get("rig_parts_count", -1)))
+	var need_poll: bool = bits < 0 or (_tuck_tick % 32) == 0 or bool(rec.get("rig_dirty", false)) or (run_parts_n >= 0 and run_parts_n != int(rec.get("rig_parts_count", -1)))
 	if need_poll:
 		parts = _live_parts()
 		bits = _live_shot_bits()
