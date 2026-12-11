@@ -1,6 +1,7 @@
 # smoke: fixed-fps=60
 extends SceneTree
 
+const Band := preload("res://src/presentation/ace_sequencer.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Reactions := preload("res://src/presentation/pilot_reactions.gd")
@@ -14,6 +15,10 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	for fps in [60, 90, 120]:
+		for period in [512, 1024]:
+			_t.eq("Music keeps up at %d fps with %d-frame blocks" % [fps, period], _missed_blocks(fps, period), 0)
+	_t.check("The device test hears starvation when the game falls behind", _missed_blocks(60, 512, 384) > 0)
 	var game := Game.new()
 	game.test_mode = true
 	root.add_child(game)
@@ -75,3 +80,25 @@ func _run() -> void:
 	game.free()
 	await process_frame
 	quit(_t.verdict())
+
+
+func _missed_blocks(fps: int, period: int, limit := 8192) -> int:
+	var gen := AudioStreamGenerator.new()
+	gen.mix_rate = Band.RATE
+	gen.buffer_length = 0.1
+	var playback := gen.instantiate_playback() as AudioStreamGeneratorPlayback
+	playback.start(0.0)
+	var capacity := playback.get_frames_available()
+	var samples := PackedVector2Array()
+	var device := 0.0
+	var game := 0.0
+	for frame in fps * 3:
+		while device < game:
+			playback.mix_audio(1.0, period)
+			device += period / AudioServer.get_mix_rate()
+		var refill := mini(limit, Band.frames_to_pump(playback, capacity))
+		if refill > 0:
+			samples.resize(refill)
+			playback.push_buffer(samples)
+		game += 0.05 if frame == fps else 1.0 / fps
+	return playback.get_skips()

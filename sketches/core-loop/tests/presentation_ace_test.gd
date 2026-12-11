@@ -267,7 +267,7 @@ func _device_run(period: int, hitch_us: float) -> Dictionary:
 				if at > head and at - head < beat + 441:
 					pending.append({"t": t_game, "head": head, "at": at, "gap": -1.0, "wait": (at - head) * 1000.0 / Ace.RATE})
 				next_contact += 7370011.0
-			var n: int = seq.frames_to_pump(gp, capacity)
+			var n: int = Ace.frames_to_pump(gp, capacity)
 			if n > 0:
 				gp.push_buffer(seq.render(n))
 			var q := capacity - gp.get_frames_available()

@@ -894,12 +894,9 @@ func _step_menu_sounds() -> void:
 var _poll_step := 0
 var _ear_accum := 0.0
 var _mix_accum := 0.0
-var _au_last_pframe := 0
 var _au_poll_pframe := 0
-var _au_did_poll := false
 var _au_horde_accum := 0.0
 var _au_poll_accum := 0.0
-var _au_consec_phys := 0
 var _au_last_paused := false
 
 
@@ -918,18 +915,12 @@ func _process(delta: float) -> void:
 	var pframe_poll := Engine.get_physics_frames()
 	var ran_phys_poll := pframe_poll != _au_poll_pframe
 	_au_poll_pframe = pframe_poll
-	if ran_phys_poll:
-		_au_consec_phys += 1
-	else:
-		_au_consec_phys = 0
 	var step_dt := delta
 	if _horde_on_cached and not _launch_armed and _cannon_queue.is_empty() and _ace_ahead.is_empty() and (ace == null or not ace.active()):
 		_au_horde_accum += delta
-		var buffered_poll := _ring_capacity - _music_pb.get_frames_available() if _music_pb != null else _ring_capacity
-		var buf_ok := _music_pb == null or buffered_poll >= 768
-		var buf_crit := _music_pb != null and buffered_poll < 256
-		var must_run := buf_crit or (not _notes.is_empty()) or _au_horde_accum >= 0.045
-		if not must_run and (ran_phys_poll or (_au_horde_accum < 0.014 and buf_ok)):
+		if _notes.is_empty() and _au_horde_accum < 0.045 and (ran_phys_poll or _au_horde_accum < 0.014):
+			if live_output:
+				_pump()
 			return
 		step_dt = _au_horde_accum
 		_au_horde_accum = 0.0
@@ -939,7 +930,6 @@ func _process(delta: float) -> void:
 	var allow_poll := not _horde_on_cached or not ran_phys_poll or _au_poll_accum >= 0.045
 	var mid_poll := allow_poll and (_poll_step % (8 if _horde_on_cached else 4)) == 0
 	var slow_poll := allow_poll and (_poll_step % (24 if _horde_on_cached else 8)) == 0
-	_au_did_poll = mid_poll or slow_poll
 	if allow_poll:
 		_poll_step += 1
 		_au_poll_accum = 0.0
@@ -1016,8 +1006,7 @@ func _pump(virtual_frames := -1) -> void:
 		var now := _transport_usec()
 		var owed := virtual_frames if virtual_frames >= 0 else int((now - _virtual_usec) * Harmony.RATE / 1000000.0)
 		if owed > 0 and (virtual_frames >= 0 or SimClock.ticks or owed >= 384):
-			var limit := 192 if virtual_frames < 0 and not SimClock.ticks else 8192
-			var requested := mini(owed, limit)
+			var requested := mini(owed, 8192)
 			var frames := _park_render_limit(requested)
 			var elapsed := (owed - requested + frames) * 1000000.0 / Harmony.RATE
 			_virtual_usec += elapsed if SimClock.ticks else int(elapsed)
@@ -1026,7 +1015,6 @@ func _pump(virtual_frames := -1) -> void:
 		return
 	if _music_pb == null or _stinger_pb == null:
 		return
-	var frames := mini(_music_pb.get_frames_available(), _stinger_pb.get_frames_available())
 	var settle := false
 	if not ace_live:
 		_skips_seen = _music_pb.get_skips()
@@ -1046,29 +1034,13 @@ func _pump(virtual_frames := -1) -> void:
 			_ace_gap_usec = gap
 			_deepen_on_skip()
 		_ace_pumped_usec = now
-		var target := _ring_capacity if _launch_armed else queue_target
-		frames = mini(ace.frames_to_pump(_music_pb, _ring_capacity, target), _stinger_pb.get_frames_available())
-	var buffered := _ring_capacity - _music_pb.get_frames_available()
 	var target := _ring_capacity if _launch_armed else queue_target
-	var pframe := Engine.get_physics_frames()
-	var ran_physics := pframe != _au_last_pframe
-	_au_last_pframe = pframe
-	var single_phys_offload := ran_physics and _au_consec_phys < 4
-	var defer_horde_audio := not ace_live and not _launch_armed and _horde_on_cached and ((single_phys_offload and buffered >= 256) or (_au_did_poll and buffered >= 768) or buffered >= 1408)
-	var want_frames := frames if ace_live else maxi(0, target - buffered)
-	var horde_cap := 128 if single_phys_offload else (512 if _au_consec_phys >= 4 and buffered < 768 else 384)
-	var max_chunk := (1024 if buffered < 1536 else 512) if ace_live else (horde_cap if _horde_on_cached else (256 if buffered >= 1024 else 384))
-	var wanted := mini(mini(frames, want_frames), max_chunk)
-	frames = _park_render_limit(wanted)
-	if defer_horde_audio:
-		frames = 0
-	var min_push := 384 if _horde_on_cached else 192
-	if frames > 0 and (ace_live or frames >= min_push or buffered * 4 < queue_target * 3):
+	var wanted := mini(AceSequencer.frames_to_pump(_music_pb, _ring_capacity, target), _stinger_pb.get_frames_available())
+	var frames := _park_render_limit(wanted)
+	if frames > 0:
 		_render_music(frames, ace_live)
 		_music_pb.push_buffer(out_music)
 		_stinger_pb.push_buffer(engine.out_stinger)
-	else:
-		frames = 0
 	_park_held = frames < wanted and (_ring_capacity - _music_pb.get_frames_available()) * 2 < queue_target
 	if settle:
 		_skips_seen = _music_pb.get_skips()

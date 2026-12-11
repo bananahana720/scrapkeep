@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Harmony := preload("res://src/presentation/harmony.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -46,6 +47,7 @@ func _run() -> void:
 	before = audio.engine.clock
 	ChildRuns.elapse_wall(40)
 	audio._pump()
-	t.check("ordinary headless audio still advances with wall time", audio.engine.clock > before)
+	t.check("a 40 ms device gap advances at least 39 ms of headless music", audio.engine.clock - before >= 0.039 * Harmony.RATE,
+		"rendered %d samples" % (audio.engine.clock - before))
 	audio.free()
 	quit(t.verdict())

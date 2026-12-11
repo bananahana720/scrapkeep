@@ -637,8 +637,9 @@ func audible_sample(queued: int) -> int:
 	return clock - queued - GEN_LEAD - int(round(AudioServer.get_output_latency() * RATE))
 
 
-func frames_to_pump(gp: AudioStreamGeneratorPlayback, capacity: int, target := QUEUE_TARGET) -> int:
-	return clampi(target - (capacity - gp.get_frames_available()), 0, gp.get_frames_available())
+static func frames_to_pump(gp: AudioStreamGeneratorPlayback, capacity: int, target := QUEUE_TARGET) -> int:
+	var free := gp.get_frames_available()
+	return clampi(target - (capacity - free), 0, mini(free, 2048))
 
 
 func advance(n: int) -> void:
