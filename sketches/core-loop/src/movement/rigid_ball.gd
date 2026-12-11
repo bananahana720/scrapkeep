@@ -107,6 +107,7 @@ func teleport(to: Vector3, new_velocity: Vector3) -> void:
 	if not to.is_finite():
 		push_warning("rigid_ball: teleport to a non-finite point refused")
 		return
+	_touching.clear()
 	_pending_position = to
 	# A frozen RigidBody3D acts like a static body and reads linear_velocity as a conveyor speed.
 	# Deferred reset_physics_interpolation prevents a streak from the old spot before the next draw.
@@ -304,11 +305,22 @@ func _note_enemies(body_state: PhysicsDirectBodyState3D) -> void:
 		var body = body_state.get_contact_collider_object(i)
 		if not (body is Node3D and body.is_in_group("enemy")) or now.has(body.get_instance_id()):
 			continue
-		now[body.get_instance_id()] = true
-		if not _touching.has(body.get_instance_id()):
+		var id := body.get_instance_id()
+		now[id] = body
+		if not _touching.has(id):
 			_met.append(body)
 		elif body == landing:
 			_held_landing = body
+		elif body.has_method("is_hitstop_frozen") and body.is_hitstop_frozen():
+			_told[id] = true
+	# During hitstop a moving ball can separate from a frozen hull for a single Jolt step.
+	for id in _touching:
+		if now.has(id):
+			continue
+		var last = _touching[id]
+		if is_instance_valid(last) and last.has_method("is_hitstop_frozen") and last.is_hitstop_frozen():
+			now[id] = last
+			_told[id] = true
 	_touching = now
 	if _met.size() > 1:
 		_met.sort_custom(Contact.meets_first.bind(body_state.transform.origin, landing))
