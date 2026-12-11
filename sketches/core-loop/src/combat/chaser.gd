@@ -4,6 +4,7 @@ const TelegraphRecord := preload("res://src/combat/telegraph_record.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const PackPressure := preload("res://src/combat/pack_pressure.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
+const HordeSkin := preload("res://src/combat/horde_skin.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
 const SPEED := 4.8
@@ -128,7 +129,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_mesh.name = "ChaserBody"
 	_visual_parent().add_child(_mesh)
 	var arch_body := EnemyModelKit.shared_archetype_material("chaser_body", {
-		"albedo": Palette.RUST,
+		"use_vertex_color": true,
 		"tex_scale": 0.5,
 		"roughness": 0.8,
 		"metallic": 0.0,
@@ -217,6 +218,7 @@ static func _parts() -> Array:
 		var mi := node as MeshInstance3D
 		var mesh: Mesh = mi.mesh.duplicate()
 		var body := -1
+		var skin := HordeSkin.new()
 		for i in mesh.get_surface_count():
 			var surface_material := mesh.surface_get_material(i)
 			if surface_material == null and not _warned_asset:
@@ -225,7 +227,12 @@ static func _parts() -> Array:
 			var slot := surface_material.resource_name if surface_material != null else ""
 			if slot == "fleet_paint":
 				body = i
+			var color := Palette.RUST if slot == "fleet_paint" else (Palette.BRASS if slot == "requisition_tag" else Palette.CHARCOAL)
+			skin.add_surface(mesh, i, Transform3D.IDENTITY, color)
 			mesh.surface_set_material(i, visor if slot == "requisition_tag" else charcoal)
+		if body >= 0:
+			mesh = skin.bake()
+			body = 0
 		_shared.append({"name": String(mi.name), "mesh": mesh, "xform": mi.transform, "body": body})
 	scene.free()
 	return _shared

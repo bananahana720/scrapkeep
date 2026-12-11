@@ -1,0 +1,115 @@
+extends SceneTree
+
+const Game := preload("res://src/game.gd")
+const Enemy := preload("res://src/combat/enemy.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const T := preload("res://tests/support/t.gd")
+const ROLES := ["chaser", "hooker", "lobber", "plated_brute", "winch_drone", "netcaster", "swatter"]
+
+var _t := T.new("horde_silhouettes_test")
+var _game
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	_game = Game.new()
+	_game.test_mode = true
+	root.add_child(_game)
+	await process_frame
+	_game.ctx.calm = true
+	_game.flow.press_start()
+	_game.flow.choose_class(0)
+	_game.run.set_max_hp(999999.0)
+	_game.player.source = Intent.Scripted.new()
+	for tick in 10:
+		await physics_frame
+	var combat = _game.combat
+	for e in get_nodes_in_group("enemy"):
+		combat.spatial_hash.remove(e)
+		e.free()
+	combat.horde_pool.clear()
+	await physics_frame
+	var here: Vector3 = _game.player.shown_position()
+	var bodies := []
+	for i in 24:
+		bodies.append(_spawn("chaser", here + Vector3.FORWARD.rotated(Vector3.UP, TAU * i / 24.0) * 10.0))
+	var far := []
+	for i in ROLES.size():
+		for depth in [70.0, 138.0]:
+			far.append(_spawn(ROLES[i], here + Vector3.RIGHT * (4.0 * i - 12.0) + Vector3.FORWARD * depth))
+	for tick in 6:
+		await physics_frame
+	_t.eq("The close fighters have their own real bodies", bodies.filter(func(e): return e.lod_tier == Enemy.LodTier.NEAR and not e.is_proxy_rendered()).size(), 24)
+	var batches := _batches()
+	var surfaces := 0
+	var shown := 0
+	var silhouettes := {}
+	var colors_ok := true
+	var shapes_ok := true
+	for node in batches:
+		var mm: MultiMesh = node.multimesh
+		surfaces += mm.mesh.get_surface_count()
+		shown += mm.visible_instance_count
+		var shape := mm.mesh.get_aabb()
+		var triangles := mm.mesh.get_faces().size() / 3
+		silhouettes[triangles] = true
+		shapes_ok = shapes_ok and triangles > 100 and shape.position.y < 0.0 and shape.end.y > 0.0
+		var arrays := mm.mesh.surface_get_arrays(0)
+		var colors = arrays[Mesh.ARRAY_COLOR]
+		colors_ok = colors_ok and colors != null and _varied(colors)
+	_t.eq("All fourteen distant machines are visible exactly once", shown, far.size())
+	_t.eq("One shared silhouette per kind across both distances", silhouettes.size(), ROLES.size())
+	_t.check("Rigs retain the hull above and below their real pivot", shapes_ok)
+	_t.check("The body and its trim stay distinct", colors_ok)
+	_t.eq("Every live proxy surface is counted", combat.horde_pool.far_proxy_draw_count(), surfaces)
+	_t.eq("One draw per visible kind", surfaces, ROLES.size())
+	var old: Vector3 = far[0].global_position
+	var moved := old + Vector3.RIGHT * 2.0
+	far[0].global_position = moved
+	for tick in 6:
+		await physics_frame
+	_t.check("A moving proxy keeps up with its hull", _at(moved) and not _at(old))
+	far[0].global_position = here + Vector3.RIGHT * 3.0
+	for tick in 12:
+		await physics_frame
+	_t.check("A new close threat gets a physical body before the ball crosses it", far[0].lod_tier == Enemy.LodTier.NEAR and not far[0].is_proxy_rendered() and not _at(moved))
+	_t.eq("Swapping one threat preserves the close budget", (bodies + far).filter(func(e): return e.lod_tier == Enemy.LodTier.NEAR).size(), 24)
+	combat.horde_pool.update_far_proxies({})
+	_t.eq("Nothing from the last pack is left on screen", _batches().size(), 0)
+	_game.free()
+	await process_frame
+	quit(_t.verdict())
+
+
+func _spawn(kind: String, at: Vector3) -> Node3D:
+	var e = _game.combat.spawn_enemy(kind, at)
+	e.set_hitstop_frozen(true)
+	return e
+
+
+func _batches() -> Array:
+	return _game.find_children("HordeFarProxy*", "MultiMeshInstance3D", true, false).filter(func(node): return node.is_visible_in_tree())
+
+
+func _at(point: Vector3) -> bool:
+	for node in _batches():
+		var mm: MultiMesh = node.multimesh
+		for i in mm.visible_instance_count:
+			var pose: Transform3D = node.pose(i)
+			if DisplayServer.get_name() != "headless":
+				_t.check("Rendered hull matches its submitted transform", mm.get_instance_transform(i).is_equal_approx(pose))
+			if (node.global_transform * pose).origin.distance_to(point) < 0.01:
+				return true
+	return false
+
+
+func _varied(colors: PackedColorArray) -> bool:
+	if colors.is_empty():
+		return false
+	for color in colors:
+		if color != colors[0]:
+			return true
+	return false

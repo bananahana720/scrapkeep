@@ -97,7 +97,7 @@ func _test_lod_bands() -> void:
 		if probes[0].lod_tier == EnemyBase.LodTier.MID:
 			break
 		await physics_frame
-	var proxy_batch := _game.find_child("HordeFarProxyShared", true, false) as MultiMeshInstance3D
+	var proxy_batch := _game.find_child("HordeFarProxy_chaser", true, false) as MultiMeshInstance3D
 	var visible := proxy_batch.multimesh.visible_instance_count if proxy_batch and proxy_batch.is_visible_in_tree() else 0
 	_t.eq("After crossing 55 m the fourth fighter joins the visible proxies", visible, 4)
 	_clear_enemies()
@@ -411,42 +411,31 @@ func _test_horde_do_rank_and_mid_flip_preserves_far_proxies(ball: Vector3) -> vo
 	for _w in 4:
 		await physics_frame
 
-	var mmi := _game.find_child("HordeFarProxyShared", true, false) as MultiMeshInstance3D
+	var mmi := _game.find_child("HordeFarProxy_chaser", true, false) as MultiMeshInstance3D
 	var initial_count: int = mmi.multimesh.visible_instance_count if (mmi != null and mmi.multimesh != null) else 0
 	_t.check("horde proxies: initial FAR+MID proxy MultiMesh populated (>= 14)",
 		_game.combat.horde_pool.far_proxy_draw_count() == 1 and initial_count >= 14,
 		"draw_count=%d visible=%d" % [_game.combat.horde_pool.far_proxy_draw_count(), initial_count])
 
-	# Wait until the frame before a do_rank tick: (tick + 13) % 120 == 0,
-	# where (tick + 7) % 48 is guaranteed non-zero. Note physics_frame fires at the start
-	# of each tick before _physics_process, so await one extra physics_frame after the target tick.
-	var guard := 0
-	while int(Engine.get_physics_frames() + 13) % 120 != 0 and guard < 130:
-		await physics_frame
-		guard += 1
 	mid_flip.take_damage(1.0)
 	await physics_frame
 	await physics_frame
-
 	var after_flip_count: int = mmi.multimesh.visible_instance_count if (mmi != null and mmi.multimesh != null) else 0
-	_t.check("horde proxies: MID proxy flip on do_rank tick keeps all FAR proxies visible",
-		_game.combat.horde_pool.far_proxy_draw_count() == 1 and after_flip_count >= 14 and not mid_flip.is_proxy_rendered(),
-		"draw_count=%d visible=%d mid_proxy=%s" % [_game.combat.horde_pool.far_proxy_draw_count(), after_flip_count, mid_flip.is_proxy_rendered()])
+	_t.check("A flashing mid rig leaves its batch without dropping any distant hulls",
+		_game.combat.horde_pool.far_proxy_draw_count() == 1 and after_flip_count >= 14
+			and after_flip_count == initial_count - 1 and not mid_flip.is_proxy_rendered(),
+		"draws=%d visible=%d mid=%s" % [_game.combat.horde_pool.far_proxy_draw_count(), after_flip_count, mid_flip.is_proxy_rendered()])
 
-	# Move a NEAR enemy out to 115 m (count unchanged), wait for the NEXT do_rank tick to complete,
-	# and verify the newly-FAR proxy syncs immediately.
 	near_movable.global_position = ball + Vector3(115.0, 0.0, 0.0)
 	_game.combat.spatial_hash.rebuild(enemies, Engine.get_physics_frames())
-	await physics_frame
-	guard = 0
-	while int(Engine.get_physics_frames() + 13) % 120 != 0 and guard < 130:
+	for tick in 12:
 		await physics_frame
-		guard += 1
-	await physics_frame
-	await physics_frame
+		if near_movable.lod_tier == EnemyBase.LodTier.FAR:
+			break
 	var after_rerank_count: int = mmi.multimesh.visible_instance_count if (mmi != null and mmi.multimesh != null) else 0
-	_t.check("horde proxies: do_rank tier change with constant enemy count syncs newly-FAR proxy",
-		_game.combat.horde_pool.far_proxy_draw_count() == 1 and after_rerank_count >= after_flip_count + 1,
+	_t.check("A newly distant hull joins its batch on the same tick with no change in crowd size",
+		_game.combat.horde_pool.far_proxy_draw_count() == 1 and near_movable.lod_tier == EnemyBase.LodTier.FAR
+			and after_rerank_count >= after_flip_count + 1,
 		"before=%d after=%d" % [after_flip_count, after_rerank_count])
 	_game.combat.lod_preset = default_preset
 
