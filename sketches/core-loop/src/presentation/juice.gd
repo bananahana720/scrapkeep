@@ -158,6 +158,7 @@ var _weighed: Array = []
 var _posture_seen := {}
 var _flush_queued := false
 var _multi_size := 0
+var _number_key_serial := 0
 var _multi_last := -100000
 var _rumble_until := -1
 var _rumble_weak := 0.0
@@ -326,6 +327,7 @@ func _reset() -> void:
 	_weighed.clear()
 	_posture_seen.clear()
 	_multi_size = 0
+	_number_key_serial = 0
 	for ghost in _ghosts:
 		if is_instance_valid(ghost["node"]):
 			ghost["node"].queue_free()
@@ -554,7 +556,7 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 					return
 				dealt_syn = float(pend_syn.get("dealt", force))
 		if enemy.is_inside_tree():
-			_raise_number(str(enemy.get_instance_id()), dealt_syn, enemy.global_position, kind, false)
+			_raise_number(_number_key(enemy), dealt_syn, enemy.global_position, kind, false)
 		return
 	var result := {"dealt": force, "punch": force, "full": true, "part": "", "plating": 0.0}
 	var used_pending := false
@@ -570,7 +572,7 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 	var player_pos: Vector3 = player.shown_position()
 	var at: Vector3 = enemy.global_position if enemy.is_inside_tree() else player_pos
 	var dealt := float(result.get("dealt", force))
-	var key := str(enemy.get_instance_id())
+	var key := _number_key(enemy)
 	var absorbed := bool(result.get("absorbed", false))
 	var body_plating := float(plating_of.call(enemy)) if plating_of.is_valid() and is_instance_valid(enemy) else -INF
 	var crit := DamageNumbers.is_crit(result, body_plating)
@@ -585,6 +587,17 @@ func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
 		"stop": impact["stop"] != "none", "shake": float(impact["shake"]), "key": key, "world": at, "throw": _throw_of(kind, force), "absorbed": absorbed,
 		"enemy": enemy, "dir": -to_ball_dir, "shear": crit or impact["stop"] == "heavy" or body_plating > 0.0})
 	_queue_flush()
+
+
+func _number_key(enemy: Node3D) -> String:
+	if not is_instance_valid(enemy):
+		return ""
+	if enemy.has_meta("_juice_number_key"):
+		return String(enemy.get_meta("_juice_number_key"))
+	_number_key_serial += 1
+	var key := "e%d" % _number_key_serial
+	enemy.set_meta("_juice_number_key", key)
+	return key
 
 
 func _raise_number(key: String, dealt: float, at: Vector3, kind: String, crit: bool) -> void:

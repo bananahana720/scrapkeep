@@ -19,7 +19,7 @@ var stamped: Array[String] = []
 var _shown := {}
 var _icon_mesh: Mesh
 var _icon_material: Material
-var _badge_queue: Array[Node3D] = []
+var _badge_queue: Array = []
 
 
 static func reset_for_tests() -> void:
@@ -47,8 +47,11 @@ func _process(_delta: float) -> void:
 		return
 	var budget := 4
 	while budget > 0 and not _badge_queue.is_empty():
-		var enemy := _badge_queue.pop_back() as Node3D
-		if is_instance_valid(enemy) and not enemy.has_node("ArmourIcon"):
+		var item: Variant = _badge_queue.pop_back()
+		if not is_instance_valid(item) or not (item is Node3D):
+			continue
+		var enemy := item as Node3D
+		if not enemy.has_node("ArmourIcon"):
 			_badge(enemy)
 			budget -= 1
 
@@ -79,7 +82,7 @@ func _on_struck(enemy: Node3D, _kind: String, _force: float) -> void:
 		_badged_armours[armour] = true
 		var immediate := 0
 		for other in get_tree().get_nodes_in_group("enemy"):
-			if other is Node3D and DamageFamilies.armour_of(other) == armour:
+			if is_instance_valid(other) and other is Node3D and DamageFamilies.armour_of(other) == armour:
 				if other == enemy or immediate < 3:
 					_badge(other)
 					if other != enemy:
