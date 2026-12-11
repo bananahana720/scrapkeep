@@ -1819,7 +1819,10 @@ var _screens_play_accum := 0.0
 
 
 func _process(delta: float) -> void:
-	if not visible and not (_state in MENU_STATES) and not ending_open() and _guard <= 0.0:
+	var tree := get_tree() if is_inside_tree() else null
+	var root := tree.root if tree != null else null
+	var horde_on := root != null and bool(root.get_meta("horde_active", false))
+	if horde_on and not visible and not (_state in MENU_STATES) and not ending_open() and _guard <= 0.0 and delta > 0.0:
 		_screens_play_accum += delta
 		if _screens_play_accum < 0.064:
 			return

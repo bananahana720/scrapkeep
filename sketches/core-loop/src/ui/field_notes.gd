@@ -432,7 +432,10 @@ var _fn_accum := 0.0
 func _process(_delta: float) -> void:
 	if game == null:
 		return
-	if not _notes.visible:
+	var tree := get_tree() if is_inside_tree() else null
+	var root := tree.root if tree != null else null
+	var horde_on := root != null and bool(root.get_meta("horde_active", false))
+	if horde_on and not _notes.visible and _delta > 0.0:
 		_fn_accum += _delta
 		if _fn_accum < 0.048:
 			return
