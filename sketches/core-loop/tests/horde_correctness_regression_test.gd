@@ -54,6 +54,7 @@ func _run() -> void:
 	_clear_enemies()
 	await process_frame
 	await _test_pool_resets()
+	await _test_lod_bands()
 
 	_game.free()
 	quit(_t.verdict())
@@ -69,6 +70,37 @@ func _clear_enemies() -> void:
 	if _game.combat != null:
 		_game.combat.horde_pool.clear()
 		_game.combat.spatial_hash.clear()
+
+
+func _test_lod_bands() -> void:
+	_clear_enemies()
+	await physics_frame
+	var ball: Vector3 = _game.player.shown_position()
+	var probes: Array[EnemyBase] = []
+	for distance in [54.0, 56.0, 119.0, 121.0]:
+		var probe = _game.combat.spawn_enemy("chaser", ball + Vector3.RIGHT * distance)
+		probe.set_hitstop_frozen(true)
+		probes.append(probe)
+	for i in 21:
+		var other = _game.combat.spawn_enemy("chaser", ball + Vector3(0.0, 0.0, 8.0 + i))
+		other.set_hitstop_frozen(true)
+	for i in 3:
+		await physics_frame
+	_t.eq("A near fighter stays near just inside 55 m", probes[0].lod_tier, EnemyBase.LodTier.NEAR)
+	_t.eq("Beyond 55 m a fighter switches to mid", probes[1].lod_tier, EnemyBase.LodTier.MID)
+	_t.eq("A fighter stays mid just inside 120 m", probes[2].lod_tier, EnemyBase.LodTier.MID)
+	_t.eq("Beyond 120 m a fighter switches to far", probes[3].lod_tier, EnemyBase.LodTier.FAR)
+	_t.check("The mid fighter remains hittable before its far proxy takes over",
+		probes[2].get_collision_layer_value(3) and not probes[3].get_collision_layer_value(3))
+	probes[0].global_position = ball + Vector3.RIGHT * 80.0
+	for i in 130:
+		if probes[0].lod_tier == EnemyBase.LodTier.MID:
+			break
+		await physics_frame
+	var proxy_batch := _game.find_child("HordeFarProxyShared", true, false) as MultiMeshInstance3D
+	var visible := proxy_batch.multimesh.visible_instance_count if proxy_batch and proxy_batch.is_visible_in_tree() else 0
+	_t.eq("After crossing 55 m the fourth fighter joins the visible proxies", visible, 4)
+	_clear_enemies()
 
 
 func _test_hitstop_lod_guard(ball: Vector3) -> void:
@@ -152,6 +184,9 @@ func _test_near_horde_telegraph_and_airborne_lod(ball: Vector3) -> void:
 	var tele9_step: bool = e9_tele.is_physics_processing() and clips9 != null and clips9.is_physics_processing()
 	e9_tele.set_lod_horde_context(9, true)
 	var tele9_ctx: bool = e9_tele.is_physics_processing() and clips9 != null and clips9.is_physics_processing()
+	for hz in [60, 90, 120]:
+		var tick_dt := 1.0 / float(hz)
+		_t.near("A near windup advances every tick at %d Hz" % hz, e9_tele.should_step_lod(tick_dt), tick_dt, 0.000001)
 	_t.check("NEAR rank=9 telegraphing wakes step_near_due and keeps want_clips=true",
 		idle9_paused and tele9_step and tele9_ctx,
 		"idle_paused=%s tele_step=%s tele_ctx=%s" % [idle9_paused, tele9_step, tele9_ctx])
@@ -344,6 +379,8 @@ func _test_horde_no_28m_truncation_and_no_drops(ball: Vector3) -> void:
 
 
 func _test_horde_do_rank_and_mid_flip_preserves_far_proxies(ball: Vector3) -> void:
+	var default_preset: String = _game.combat.lod_preset
+	_game.combat.lod_preset = "B"
 	var enemies: Array = []
 	var near_movable = null
 	for i in 8:
@@ -411,6 +448,7 @@ func _test_horde_do_rank_and_mid_flip_preserves_far_proxies(ball: Vector3) -> vo
 	_t.check("horde proxies: do_rank tier change with constant enemy count syncs newly-FAR proxy",
 		_game.combat.horde_pool.far_proxy_draw_count() == 1 and after_rerank_count >= after_flip_count + 1,
 		"before=%d after=%d" % [after_flip_count, after_rerank_count])
+	_game.combat.lod_preset = default_preset
 
 	for e in enemies:
 		if is_instance_valid(e):

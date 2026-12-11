@@ -2117,15 +2117,8 @@ func should_step_lod(delta: float) -> float:
 		if _lod_horde_active and _lod_horde_rank >= 3 and not _is_priority:
 			var urgent := is_telegraphing() or _knocked_speed() >= 1.0 or not is_on_floor()
 			if urgent:
-				if _lod_horde_rank < 8:
-					_lod_step_accum = 0.0
-					return delta
-				_lod_step_accum += delta
-				if _lod_step_accum + 1e-6 < 0.032:
-					return 0.0
-				var u_out := _lod_step_accum
 				_lod_step_accum = 0.0
-				return u_out
+				return delta
 			var near_interval := 0.066 if _lod_horde_rank >= 8 else 0.050
 			_lod_step_accum += delta
 			if _lod_step_accum + 1e-6 < near_interval:

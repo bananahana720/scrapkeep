@@ -69,7 +69,7 @@ const HordePool := preload("res://src/combat/horde_pool.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
 const HORDE_NEAR_CAP := 24
-const HORDE_ACTIVE_NEAR_CAP := 8
+const DEFAULT_LOD_PRESET := "A"
 const HORDE_MID_CAP := 14
 const LOD_PRESETS := {
 	"A": {"near_promote": 45.0, "near_demote": 55.0, "far_promote": 105.0, "far_demote": 120.0},
@@ -410,7 +410,7 @@ var _strike_stages := {}
 var _strike_stages_ordered: Array[Callable] = []
 var spatial_hash := SpatialHash.new()
 var horde_pool := HordePool.new()
-var lod_preset := "B"
+var lod_preset := DEFAULT_LOD_PRESET
 var horde_lod_enabled := true
 var horde_lod_threshold := HORDE_NEAR_CAP
 var _lod_far_proxies := {}
@@ -866,15 +866,15 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 		(_lod_far_buckets[old_slot % 30] as Array).erase(old_eb)
 		_lod_mid_list.erase(old_eb)
 		_lod_non_near.erase(old_eb)
-	if horde_lod_enabled and enemy is EnemyBase and spatial_hash.size() > HORDE_ACTIVE_NEAR_CAP + HORDE_MID_CAP:
+	if horde_lod_enabled and enemy is EnemyBase and spatial_hash.size() > HORDE_NEAR_CAP + HORDE_MID_CAP:
 		var eb := enemy as EnemyBase
 		if not eb.is_shadow_caster_kind() and ctx != null and ctx.player != null:
-			var preset: Dictionary = LOD_PRESETS.get(lod_preset, LOD_PRESETS["B"])
+			var preset: Dictionary = LOD_PRESETS.get(lod_preset, LOD_PRESETS[DEFAULT_LOD_PRESET])
 			var near_p := float(preset["near_promote"])
 			var far_p := float(preset["far_promote"])
 			var dist_sq := at.distance_squared_to(ctx.player.ball_position())
 			if dist_sq >= far_p * far_p:
-				eb.set_lod_horde_context(HORDE_ACTIVE_NEAR_CAP + HORDE_MID_CAP, true)
+				eb.set_lod_horde_context(HORDE_NEAR_CAP + HORDE_MID_CAP, true)
 				eb.set_lod_tier(EnemyBase.LodTier.FAR)
 				if not _lod_non_near.has(eb):
 					_lod_non_near.append(eb)
@@ -882,7 +882,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 				if not far_bucket.has(eb):
 					far_bucket.append(eb)
 			elif dist_sq > 196.0:
-				eb.set_lod_horde_context(HORDE_ACTIVE_NEAR_CAP, true)
+				eb.set_lod_horde_context(HORDE_NEAR_CAP, true)
 				eb.set_lod_tier(EnemyBase.LodTier.MID)
 				if dist_sq <= near_p * near_p:
 					eb.set_proxy_rendered(false)
@@ -2029,7 +2029,7 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 	if not do_proxies and enemies.size() > 8:
 		return
 	_lod_last_count = enemies.size()
-	var preset: Dictionary = LOD_PRESETS.get(lod_preset, LOD_PRESETS["B"])
+	var preset: Dictionary = LOD_PRESETS.get(lod_preset, LOD_PRESETS[DEFAULT_LOD_PRESET])
 	var near_p2 := float(preset["near_promote"]) * float(preset["near_promote"])
 	var near_d2 := float(preset["near_demote"]) * float(preset["near_demote"])
 	var far_p2 := float(preset["far_promote"]) * float(preset["far_promote"])
@@ -2109,7 +2109,7 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 				next_tier = EnemyBase.LodTier.NEAR
 				rank_now = near_used
 				near_used += 1
-			elif near_used < HORDE_ACTIVE_NEAR_CAP and (d2 <= near_p2 or (prev == EnemyBase.LodTier.NEAR and d2 <= near_d2)):
+			elif near_used < HORDE_NEAR_CAP and (d2 <= near_p2 or (prev == EnemyBase.LodTier.NEAR and d2 <= near_d2)):
 				next_tier = EnemyBase.LodTier.NEAR
 				rank_now = near_used
 				near_used += 1

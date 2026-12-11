@@ -54,8 +54,8 @@ func _run() -> void:
 	if not extra_kinds.is_empty():
 		print("EXTRA_ENEMIES ", JSON.stringify(extra_kinds))
 	_t.eq("100 live mobs spawned", int(tally["live_mobs"]), 100)
-	_t.check("Near Jolt fighters capped <= 24", int(tally["near_mobs"]) <= 24,
-		"near=%d" % int(tally["near_mobs"]))
+	_t.eq("Dense pack fills all 24 near slots", int(tally["near_mobs"]), 24)
+	_t.eq("All 24 near fighters have a live collision shape and a visible rig", int(tally["near_fighters"]), 24)
 	_t.check("Enemy draws < 120 on 100 mobs", int(tally["total_enemy_draws"]) < 120,
 		"draws=%d (nodes=%d, proxy=%d)" % [int(tally["total_enemy_draws"]), int(tally["node_draws"]), int(tally["proxy_draws"])])
 
@@ -152,6 +152,7 @@ func _spawn_horde(total_packs: int, ball: Vector3) -> void:
 func _count_enemy_draws() -> Dictionary:
 	var live_mobs := 0
 	var near_mobs := 0
+	var near_fighters := 0
 	var mid_mobs := 0
 	var far_mobs := 0
 	var node_draws := 0
@@ -159,25 +160,37 @@ func _count_enemy_draws() -> Dictionary:
 		if not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
 			continue
 		live_mobs += 1
+		var draws := _enemy_surfaces(enemy) if enemy is Node3D and enemy.is_visible_in_tree() else 0
+		node_draws += draws
 		var tier := int(enemy.get("lod_tier")) if "lod_tier" in enemy else 0
 		if tier == EnemyBase.LodTier.NEAR:
 			near_mobs += 1
+			if draws > 0 and enemy is EnemyBase and not enemy.is_proxy_rendered() and _has_collision(enemy):
+				near_fighters += 1
 		elif tier == EnemyBase.LodTier.MID:
 			mid_mobs += 1
 		else:
 			far_mobs += 1
-		if enemy is Node3D and (enemy as Node3D).is_visible_in_tree():
-			node_draws += _enemy_surfaces(enemy)
 	var proxy_draws: int = _game.combat.horde_pool.far_proxy_draw_count()
 	return {
 		"live_mobs": live_mobs,
 		"near_mobs": near_mobs,
+		"near_fighters": near_fighters,
 		"mid_mobs": mid_mobs,
 		"far_mobs": far_mobs,
 		"node_draws": node_draws,
 		"proxy_draws": proxy_draws,
 		"total_enemy_draws": node_draws + proxy_draws,
 	}
+
+
+func _has_collision(enemy: EnemyBase) -> bool:
+	if not enemy.get_collision_layer_value(3) or not enemy.get_collision_mask_value(1):
+		return false
+	for owner_id in enemy.get_shape_owners():
+		if not enemy.is_shape_owner_disabled(owner_id) and enemy.shape_owner_get_shape_count(owner_id) > 0:
+			return true
+	return false
 
 
 func _enemy_surfaces(enemy: Node) -> int:
