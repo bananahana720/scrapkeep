@@ -51,6 +51,7 @@ instance uniform float alpha_scale = 1.0;
 varying flat int drive;
 varying flat float grow;
 varying flat float scaled;
+varying flat float rim;
 varying vec2 offset;
 varying vec2 world_xz;
 varying float v_rel_y;
@@ -65,6 +66,7 @@ void vertex() {
 	drive = int(CUSTOM1.x + 0.5);
 	grow = CUSTOM1.z;
 	scaled = CUSTOM1.y;
+	rim = CUSTOM1.w;
 	vec2 c = centre.xz;
 	if (drive == 3) {
 		if (CUSTOM0.x < clip.z) {
@@ -102,6 +104,14 @@ void fragment() {
 		float r = length(offset);
 		if (r < clip.x - grow || r > clip.y + grow) {
 			discard;
+		}
+		// The two solid lips enclose the exact live interval. Stripe only its interior.
+		if (rim > 0.0 && min(r - clip.x, clip.y - r) > rim + grow) {
+			float across = dot(world_xz, vec2(0.70710678));
+			float stripe = abs(fract(across) - 0.5);
+			if (stripe > 0.085 + grow) {
+				discard;
+			}
 		}
 		if (is_fill > 0.5 && clip.y > 0.25 && clip.y < 1.0e8) {
 			float dist_out = clip.y - r;

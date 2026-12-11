@@ -42,6 +42,7 @@ var lands_on_live := true
 var _body_m := 0.0
 var _body_reach := -1.0
 var _driven := false
+var _fine_lines := false
 var _fill_tint := Color(-1.0, -1.0, -1.0, -1.0)
 var _bound := AABB()
 var _bound_centre := Vector3.ZERO
@@ -264,6 +265,8 @@ func run_body(along: float, reach: float) -> void:
 
 func descriptor() -> Dictionary:
 	var d := {"type": type, "tone": color, "centre": center, "reach": reach_up, "progress": progress, "live": progress >= 1.0}
+	if _fine_lines:
+		d["fine_lines"] = true
 	match shape:
 		Shape.RING:
 			d.merge({"form": "radial", "r_in": 0.0, "r_out": radius, "a0": 0.0, "a1": TAU})
@@ -324,6 +327,8 @@ func _build() -> void:
 	add_to_group("telegraph")
 	if is_hostile():
 		add_to_group(Threat.GROUP)
+		if is_inside_tree():
+			_fine_lines = Threat.close_crowd(get_tree(), center)
 	global_position = center + Vector3.UP * LIFT
 	if not Threat.valid(type):
 		push_error("telegraph committed without an attack type")

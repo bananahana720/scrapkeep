@@ -61,6 +61,11 @@ const SHELL_EDGE := 0.6
 const LIVE_LANE := 0.9
 const UNDERLAY := 0.35
 const HOSTILE_UNDERLAY := 0.55
+const FINE_EDGE := 0.15
+const FINE_UNDERLAY := 0.045
+const FINE_RAIL_HALF := 0.026
+const FINE_TOOTH := 0.32
+const FINE_RANGE := 55.0
 const UNDERLAY_ALPHA := 1.0
 const TOOTH_STEP := 2.6
 const TOOTH_MIN := 8
@@ -282,7 +287,17 @@ static func lob_bump(gravity: float, seconds: float) -> float:
 	return 0.5 * gravity * seconds * seconds
 
 
+# Choose the stroke once at commitment so a moving camera cannot change a live tell.
+static func close_crowd(tree: SceneTree, centre: Vector3) -> bool:
+	if tree.get_node_count_in_group("enemy") <= 2 * Density.ENEMY_SCALE and tree.get_node_count_in_group(GROUP) < Density.THREAT_SCALE:
+		return false
+	var camera := tree.root.get_camera_3d()
+	return camera == null or camera.global_position.distance_squared_to(centre) <= FINE_RANGE * FINE_RANGE
+
+
 static func edge_width(d: Dictionary) -> float:
+	if d.has("fine_lines"):
+		return FINE_EDGE
 	return clampf(float(d.get("r_out", 0.0)) * EDGE_PER_METRE, EDGE_MIN, EDGE_MAX)
 
 
@@ -313,7 +328,7 @@ static func outline_width(d: Dictionary) -> float:
 		Type.PROJECTILE:
 			return edge_width(d) * SHELL_EDGE
 		Type.LANE:
-			return RAIL + DASH_HALF
+			return FINE_EDGE if d.has("fine_lines") else RAIL + DASH_HALF
 	return edge_width(d)
 
 
@@ -374,10 +389,10 @@ static func marks(d: Dictionary, motion: bool, include_fill := true) -> Array:
 	var out: Array = []
 	if stance(d["tone"]) == "neutral":
 		if not motion:
-			_lined(out, "outline", false, Color(Palette.SAND, EDGE_ALPHA), func(grow: float): return _dashed_outline(d, grow), {})
+			_lined(d, out, "outline", false, Color(Palette.SAND, EDGE_ALPHA), func(grow: float): return _dashed_outline(d, grow), {})
 		return out
 	if not motion and d.has("owner"):
-		_lined(out, "owner", false, Color(d["owner"], 1.0), func(grow: float): return _owner_ticks(d, grow), {"owner": d["owner"]})
+		_lined(d, out, "owner", false, Color(d["owner"], 1.0), func(grow: float): return _owner_ticks(d, grow), {"owner": d["owner"]})
 	if not motion and int(d["type"]) != Type.WAVE:
 		_fence(out, d)
 	match int(d["type"]):
@@ -486,8 +501,8 @@ static func _driven(m: Dictionary, drive_mode: int, scaled := 0.0, grow := 0.0) 
 	return m
 
 
-static func _driven_lined(out: Array, role: String, hot: Color, build: Callable) -> void:
-	var under: Dictionary = build.call(UNDERLAY)
+static func _driven_lined(d: Dictionary, out: Array, role: String, hot: Color, build: Callable) -> void:
+	var under: Dictionary = build.call(FINE_UNDERLAY if d.has("fine_lines") else UNDERLAY)
 	under.merge({"role": role + "_under", "layer": "motion_under", "tone": Color(Palette.CHARCOAL, UNDERLAY_ALPHA)}, true)
 	out.append(under)
 	var line: Dictionary = build.call(0.0)
@@ -502,10 +517,13 @@ static func _driven_wave(d: Dictionary, out: Array) -> void:
 	var reach: float = d["reach"]
 	out.append(_driven(_mark("swept", _area_layer(d, true), _area_tone(d, SWEPT_ALPHA), _arc(d, r_in, r_out, 0.0, TAU)), Drive.RADIAL))
 	var hot := Color(bright(d["tone"]), 1.0)
-	_driven_lined(out, "front", hot, func(grow: float):
+	_driven_lined(d, out, "front", hot, func(grow: float):
 		var m := _mark("front", "", hot, _arc(d, r_in - grow, r_out + grow, 0.0, TAU))
-		return _driven(m, Drive.RADIAL, 0.0 if grow > 0.0 else 1.0, grow))
-	_driven_lined(out, "chevrons", hot, func(grow: float):
+		_driven(m, Drive.RADIAL, 0.0 if grow > 0.0 else 1.0, grow)
+		if d.has("fine_lines"):
+			m["c1"].w = FINE_EDGE
+		return m)
+	_driven_lined(d, out, "chevrons", hot, func(grow: float):
 		var tris := PackedVector3Array()
 		var c0 := PackedFloat32Array()
 		for i in RADIAL_CHEVRONS:
@@ -514,7 +532,7 @@ static func _driven_wave(d: Dictionary, out: Array) -> void:
 			var side := Vector3.UP.cross(ray)
 			var tip := _at(c, a, r_out)
 			var start := tris.size()
-			_chevron(tris, tip, ray, CHEVRON_LINE + grow)
+			_chevron(tris, tip, ray, (FINE_EDGE * 0.5 if d.has("fine_lines") else CHEVRON_LINE) + grow)
 			for k in range(start, tris.size()):
 				var off: Vector3 = tris[k] - tip
 				c0.append_array([ray.x, ray.z, off.dot(ray), off.dot(side)])
@@ -524,16 +542,23 @@ static func _driven_wave(d: Dictionary, out: Array) -> void:
 		return m)
 	var wall := PackedVector3Array()
 	var top := PackedVector3Array()
+	var fine := d.has("fine_lines")
+	var half := FINE_RAIL_HALF if fine else rail_half()
+	var posts := PackedFloat32Array()
 	var rays := PackedFloat32Array()
 	for i in CURTAIN_STEPS:
 		var a0 := TAU * i / CURTAIN_STEPS
 		var a1 := TAU * (i + 1) / CURTAIN_STEPS
-		_wall(wall, _at(c, a0, r_out), _at(c, a1, r_out), 0.0, reach)
-		_wall(top, _at(c, a0, r_out), _at(c, a1, r_out), reach - rail_half(), reach + rail_half())
+		var post_end := lerpf(a0, a1, 0.1) if fine else a1
+		_wall(wall, _at(c, a0, r_out), _at(c, post_end, r_out), 0.0, reach)
+		if fine:
+			for a in [a0, a0, post_end, a0, post_end, post_end]:
+				posts.append_array([cos(a), sin(a), 0.0, 0.0])
+		_wall(top, _at(c, a0, r_out), _at(c, a1, r_out), reach - half, reach + half)
 		for a in [a0, a0, a1, a0, a1, a1]:
 			rays.append_array([cos(a), sin(a), 0.0, 0.0])
 	var band := _driven(_mark("band", "motion", Color(hot, BAND_ALPHA), wall, {"height": reach}), Drive.CURTAIN)
-	band["c0"] = rays
+	band["c0"] = posts if fine else rays
 	out.append(band)
 	var band_top := _driven(_mark("band_top", "motion", Color(hot, top_alpha()), top, {"height": reach}), Drive.CURTAIN, 1.0)
 	band_top["c0"] = rays
@@ -593,7 +618,7 @@ static func _instant(d: Dictionary, motion: bool, out: Array, include_fill := tr
 	var edge_a := hostile_edge_alpha() if stance(tone) == "hostile" else EDGE_ALPHA
 	var fp := _footprint(d)
 	out.append(_mark("area", _area_layer(d, false), _area_tone(d, area_a), fp))
-	_lined(out, "edge", false, Color(tone, edge_a), func(grow: float): return _edge_tris(d, grow),
+	_lined(d, out, "edge", false, Color(tone, edge_a), func(grow: float): return _edge_tris(d, grow),
 		{"r_in": d.get("r_in", 0.0), "r_out": d.get("r_out", 0.0)})
 	if stance(tone) == "hostile":
 		_emit_hostile_ornament(out, d, Color(tone, edge_a))
@@ -608,7 +633,7 @@ static func _wave(d: Dictionary, motion: bool, out: Array) -> void:
 		return
 	if not motion:
 		var period := wave_outline_period(tone)
-		_lined(out, "outline", false, Color(tone, OUTLINE_ALPHA), func(grow: float): return _dashed_outline(d, grow, period), {"period": period})
+		_lined(d, out, "outline", false, Color(tone, OUTLINE_ALPHA), func(grow: float): return _dashed_outline(d, grow, period), {"period": period})
 		return
 	var arming := float(d["front"]) < 0.0
 	if not arming:
@@ -627,11 +652,11 @@ static func _wave(d: Dictionary, motion: bool, out: Array) -> void:
 		var f := maxf(float(d["front"]), 0.0)
 		var inner := maxf(r_in, f - WAVE_EDGE)
 		var outer := minf(r_out, f + WAVE_EDGE)
-		_lined(out, "front", true, hot, func(grow: float): return _arc(d, inner - grow, outer + grow, 0.0, TAU),
+		_lined(d, out, "front", true, hot, func(grow: float): return _arc(d, inner - grow, outer + grow, 0.0, TAU),
 			{"radius": f, "inner": inner, "outer": outer})
 		var ahead := f + WAVE_EDGE + 0.3 + CHEVRON_DEPTH
 		if ahead <= r_out:
-			_lined(out, "chevrons", true, hot, func(grow: float): return _radial_chevrons(c, ahead, grow), {"outward": true})
+			_lined(d, out, "chevrons", true, hot, func(grow: float): return _radial_chevrons(c, ahead, grow), {"outward": true})
 		var ring: Array = []
 		for i in 49:
 			ring.append(_at(c, TAU * i / 48.0, clampf(f, r_in, r_out)))
@@ -641,10 +666,10 @@ static func _wave(d: Dictionary, motion: bool, out: Array) -> void:
 	var a0: float = d["a0"]
 	var a1: float = d["a1"]
 	var sweep := signf(a1 - a0) if a1 != a0 else 1.0
-	_lined(out, "front", true, hot, func(grow: float): return _spoke(c, angle, r_in, r_out, WAVE_EDGE + grow),
+	_lined(d, out, "front", true, hot, func(grow: float): return _spoke(c, angle, r_in, r_out, WAVE_EDGE + grow),
 		{"angle": angle, "offset": maxf(float(d["front"]), 0.0)})
 	var tangent := Vector3(-sin(angle), 0.0, cos(angle)) * sweep
-	_lined(out, "chevrons", true, hot, func(grow: float): return _sweep_chevrons(c, angle, r_in, r_out, tangent, grow), {"along": sweep})
+	_lined(d, out, "chevrons", true, hot, func(grow: float): return _sweep_chevrons(c, angle, r_in, r_out, tangent, grow), {"along": sweep})
 	var line: Array = []
 	for i in 9:
 		line.append(_at(c, angle, lerpf(r_in, r_out, i / 8.0)))
@@ -658,7 +683,7 @@ static func _projectile(d: Dictionary, motion: bool, out: Array) -> void:
 	if not motion:
 		out.append(_mark("area", _area_layer(d, false), _area_tone(d, SHELL_AREA_ALPHA), _footprint(d)))
 		var w := outline_width(d)
-		_lined(out, "edge", false, Color(tone, EDGE_ALPHA * 0.8), func(grow: float): return _own_edge_tris(d, grow) if stance(tone) == "owned" else _arc(d, r - w - grow, r + grow, 0.0, TAU),
+		_lined(d, out, "edge", false, Color(tone, EDGE_ALPHA * 0.8), func(grow: float): return _own_edge_tris(d, grow) if stance(tone) == "owned" else _arc(d, r - w - grow, r + grow, 0.0, TAU),
 			{"r_out": r, "centre": c})
 		return
 	if stance(tone) == "hostile":
@@ -687,7 +712,7 @@ static func _lane(d: Dictionary, motion: bool, out: Array) -> void:
 			out.append(_grown_fill(d, "run", run_tone, run_layer))
 			return
 		out.append(_mark("area", _area_layer(d, false), _area_tone(d, area_a), _footprint(d)))
-		_lined(out, "edge", false, Color(tone, edge_a), func(grow: float): return _edge_tris(d, grow),
+		_lined(d, out, "edge", false, Color(tone, edge_a), func(grow: float): return _edge_tris(d, grow),
 			{"half_width": half, "length": length})
 		if stance(tone) == "hostile":
 			_emit_hostile_ornament(out, d, Color(tone, edge_a))
@@ -701,13 +726,13 @@ static func _lane(d: Dictionary, motion: bool, out: Array) -> void:
 		return
 	out.append(_mark("area", _area_layer(d, false), _area_tone(d, area_a), _footprint(d)))
 	var c: Vector3 = d["centre"]
-	_lined(out, "edge", false, Color(tone, edge_a), func(grow: float): return _spoke(c, a0, r_in, r_out, RAIL + grow) + _spoke(c, a1, r_in, r_out, RAIL + grow),
+	_lined(d, out, "edge", false, Color(tone, edge_a), func(grow: float): return _spoke(c, a0, r_in, r_out, RAIL + grow) + _spoke(c, a1, r_in, r_out, RAIL + grow),
 		{"r_out": r_out})
-	_lined(out, "outline", false, Color(tone, edge_a), func(grow: float): return _dashes(d, r_out - RAIL, DASH_HALF + grow, a0, a1), {})
+	_lined(d, out, "outline", false, Color(tone, edge_a), func(grow: float): return _dashes(d, r_out - RAIL, DASH_HALF + grow, a0, a1), {})
 	var mid := (a0 + a1) * 0.5
 	var pull: bool = d.get("pull", false)
 	var toward := Vector3(cos(mid), 0.0, sin(mid)) * (-1.0 if pull else 1.0)
-	_lined(out, "chevrons", false, Color(tone, edge_a), func(grow: float): return _line_chevrons(c, mid, r_in, r_out, toward, grow),
+	_lined(d, out, "chevrons", false, Color(tone, edge_a), func(grow: float): return _line_chevrons(c, mid, r_in, r_out, toward, grow),
 		{"pull": pull})
 
 
@@ -747,6 +772,8 @@ static func _fence(out: Array, d: Dictionary) -> void:
 	var tone: Color = d["tone"]
 	var lines := _boundary(d)
 	var soft_fence := soft()
+	var fine := d.has("fine_lines")
+	var post := POST_HALF * 0.5 if fine else POST_HALF
 	var layer := "fence" if soft_fence else "base"
 	if int(d["type"]) == Type.PROJECTILE:
 		out.append(_mark("band", layer, Color(tone, CLEAR_SPIKE_ALPHA if soft_fence else SPIKE_ALPHA), _spikes(lines, reach), {"height": reach}))
@@ -760,14 +787,14 @@ static func _fence(out: Array, d: Dictionary) -> void:
 			if i == 0 or run >= POST_SPACING:
 				run = 0.0
 				var at: Vector3 = line[i]
-				_wall(posts, at + Vector3(-POST_HALF, 0.0, 0.0), at + Vector3(POST_HALF, 0.0, 0.0), 0.0, reach)
-				_wall(posts, at + Vector3(0.0, 0.0, -POST_HALF), at + Vector3(0.0, 0.0, POST_HALF), 0.0, reach)
+				_wall(posts, at + Vector3(-post, 0.0, 0.0), at + Vector3(post, 0.0, 0.0), 0.0, reach)
+				_wall(posts, at + Vector3(0.0, 0.0, -post), at + Vector3(0.0, 0.0, post), 0.0, reach)
 	if soft_fence:
 		out.append(_mark("band", layer, Color(tone, CLEAR_POST_ALPHA), posts, {"height": reach}))
-		out.append(_mark("band_top", layer, Color(tone, CLEAR_RAIL_ALPHA), _rail(lines, reach, CLEAR_RAIL_HALF), {"height": reach}))
+		out.append(_mark("band_top", layer, Color(tone, CLEAR_RAIL_ALPHA), _rail(lines, reach, FINE_RAIL_HALF if fine else CLEAR_RAIL_HALF), {"height": reach}))
 		return
 	out.append(_mark("band", "base", Color(tone, POST_ALPHA), posts, {"height": reach}))
-	_lined(out, "band_top", false, Color(tone, RAIL_ALPHA), func(grow: float): return _rail(lines, reach, BAND_TOP + grow), {"height": reach})
+	_lined(d, out, "band_top", false, Color(tone, RAIL_ALPHA), func(grow: float): return _rail(lines, reach, (FINE_RAIL_HALF if fine else BAND_TOP) + grow), {"height": reach})
 
 
 static func _spikes(lines: Array, reach: float) -> PackedVector3Array:
@@ -885,8 +912,10 @@ static func _mark(role: String, layer: String, tone: Color, tris: PackedVector3A
 	return m
 
 
-static func _lined(out: Array, role: String, motion: bool, tone: Color, draw: Callable, extra: Dictionary) -> void:
+static func _lined(d: Dictionary, out: Array, role: String, motion: bool, tone: Color, draw: Callable, extra: Dictionary) -> void:
 	var u := underlay_width() if role == "edge" and stance(tone) == "hostile" else UNDERLAY
+	if d.has("fine_lines"):
+		u = minf(u, FINE_UNDERLAY)
 	if u > 0.001:
 		out.append(_mark(role + "_under", "motion_under" if motion else "under", Color(Palette.CHARCOAL, UNDERLAY_ALPHA), draw.call(u), extra))
 	out.append(_mark(role, "motion" if motion else "base", tone, draw.call(0.0), extra))
@@ -925,9 +954,10 @@ static func _edge_tris(d: Dictionary, grow: float) -> PackedVector3Array:
 		var length: float = d["length"]
 		var half: float = d["half_width"]
 		var end_grow := minf(grow, UNDERLAY)
+		var rail := FINE_EDGE * 0.5 if d.has("fine_lines") else RAIL
 		for side in [-1.0, 1.0]:
-			tris.append_array(_lane_strip(d, -back - end_grow, length + end_grow, side * half - RAIL - grow, side * half + RAIL + grow))
-		tris.append_array(_lane_strip(d, length - CAP - end_grow, length + end_grow, -half, half))
+			tris.append_array(_lane_strip(d, -back - end_grow, length + end_grow, side * half - rail - grow, side * half + rail + grow))
+		tris.append_array(_lane_strip(d, length - 2.0 * rail - end_grow, length + end_grow, -half, half))
 		return tris
 	var w := edge_width(d)
 	var r_in: float = d["r_in"]
@@ -950,7 +980,7 @@ static func _emit_hostile_ornament(out: Array, d: Dictionary, tone: Color) -> vo
 	var base_tris := _hostile_ornament_tris(d, 0.0)
 	if base_tris.is_empty():
 		return
-	var u := underlay_width()
+	var u := minf(underlay_width(), FINE_UNDERLAY) if d.has("fine_lines") else underlay_width()
 	if u > 0.001:
 		out.append(_mark("teeth_under", "under", Color(Palette.CHARCOAL, UNDERLAY_ALPHA), _hostile_ornament_tris(d, u), {"ornament": true}))
 	out.append(_mark("teeth", "base", tone, base_tris, {"ornament": true}))
@@ -978,7 +1008,7 @@ static func _append_hostile_ring_ornament(tris: PackedVector3Array, d: Dictionar
 		return
 	var open: Array = d.get("open", [])
 	if visual_proto == "A":
-		var depth := clampf(span * 0.14, TOOTH_DEPTH_MIN, TOOTH_DEPTH_MAX)
+		var depth := FINE_TOOTH if d.has("fine_lines") else clampf(span * 0.14, TOOTH_DEPTH_MIN, TOOTH_DEPTH_MAX)
 		var half_w := depth * TOOTH_HALF_RATIO
 		var out_count := clampi(int(round(absf(a1 - a0) * r_out / TOOTH_STEP)), TOOTH_MIN, TOOTH_MAX)
 		for i in out_count:
@@ -1033,14 +1063,15 @@ static func _append_hostile_lane_ornament(tris: PackedVector3Array, d: Dictionar
 	var dir: Vector3 = Vector3(d["dir"].x, 0.0, d["dir"].z).normalized()
 	var right := Vector3.UP.cross(dir).normalized()
 	if visual_proto == "A":
-		var depth := clampf(half * 0.28, 0.38, 0.78)
+		var depth := FINE_TOOTH if d.has("fine_lines") else clampf(half * 0.28, 0.38, 0.78)
+		var rail := FINE_EDGE * 0.5 if d.has("fine_lines") else RAIL
 		var half_w := depth * TOOTH_HALF_RATIO
 		var count := clampi(int(round((length + back) / TOOTH_STEP)), 3, 18)
 		for side: float in [-1.0, 1.0]:
 			var inward: Vector3 = -right * side
 			for i in count:
 				var along := lerpf(-back + 0.6, length - CAP - 0.6, (i + 0.5) / count)
-				_tooth(tris, _lane_at(d, along, side * (half - RAIL * 0.8)), inward, depth, half_w, grow)
+				_tooth(tris, _lane_at(d, along, side * (half - rail * 0.8)), inward, depth, half_w, grow)
 	elif visual_proto == "B":
 		var inset := minf(0.55, half * 0.28)
 		var inner_rail := RAIL * 0.55
