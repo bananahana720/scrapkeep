@@ -18,14 +18,31 @@ func _initialize() -> void:
 	var t := T.new("every_script_compiles_child")
 	var errors := ErrorRows.new()
 	OS.add_logger(errors)
-	var paths := SourceScan.sources(t, Array(OS.get_cmdline_user_args())).keys()
-	for path in paths:
+	var shard_idx := 0
+	var shard_total := 1
+	var roots: Array = []
+	for arg in OS.get_cmdline_user_args():
+		var s := String(arg)
+		if s.begins_with("--shard="):
+			var parts := s.trim_prefix("--shard=").split("/")
+			if parts.size() == 2 and parts[0].is_valid_int() and parts[1].is_valid_int():
+				shard_idx = int(parts[0]) - 1
+				shard_total = maxi(1, int(parts[1]))
+		else:
+			roots.append(s)
+	var paths := SourceScan.sources(t, roots).keys()
+	var checked := 0
+	for i in paths.size():
+		if shard_total > 1 and (i % shard_total) != shard_idx:
+			continue
+		var path: String = paths[i]
+		checked += 1
 		var seen := errors.rows.size()
 		var script = load(path)
 		if script is Script and script.can_instantiate() and errors.rows.size() == seen:
 			continue
 		t.check(path, false, _first_error(errors.rows, seen, path))
-	t.check("scripts read", not paths.is_empty(), "%d" % paths.size())
+	t.check("scripts read", checked > 0, "%d" % checked)
 	quit(t.verdict())
 
 
