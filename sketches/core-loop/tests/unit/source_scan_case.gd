@@ -157,6 +157,12 @@ func run(t) -> void:
 	many.append("marker_here")
 	var over_scan := _scan([good], "\\b(" + "|".join(many) + ")\\b")
 	t.eq("wide alternation overflow prefilter finds deep.gd cleanly", over_scan["found"], [good.path_join("deep.gd")])
+	var disjoint: PackedStringArray = []
+	for k in range(30):
+		disjoint.append("alt%02d_miss" % k)
+	disjoint.append("marker_here")
+	var disjoint_scan := _scan([good], "\\b(" + "|".join(disjoint) + ")\\b")
+	t.eq("wide alternation with no common prefix falls back cleanly", disjoint_scan["found"], [good.path_join("deep.gd")])
 	SourceScan.reset_for_tests()
 	var after_reset := _scan(["res://src/core"], "(?m)^func warden_fight_live\\b")
 	t.eq("scan after reset_for_tests still finds flow.gd", after_reset["found"], ["res://src/core/flow.gd"])
