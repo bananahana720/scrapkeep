@@ -876,9 +876,8 @@ func _flush_kills() -> void:
 		return
 	var row := EventKinds.juice("enemy_killed")
 	if vfx != null:
-		var pop_n := mini(_kills.size(), 4)
-		for i in pop_n:
-			vfx.kill_pop(_kills[i])
+		for at in _kills:
+			vfx.kill_pop(at)
 	var now := SimClock.msec()
 	var before := _multi_size if now - _multi_last <= int(row["multi_ms"]) else 0
 	_multi_size = before + _kills.size()
