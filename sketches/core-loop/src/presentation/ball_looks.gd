@@ -27,6 +27,14 @@ static var _enamels := {}
 static var _canopy_material: ShaderMaterial
 
 
+static func reset_for_tests() -> void:
+	_shaders.clear()
+	_platings.clear()
+	_inside.clear()
+	_enamels.clear()
+	_canopy_material = null
+
+
 static func ids() -> Array:
 	return [TODAY] + LOOKS.keys()
 

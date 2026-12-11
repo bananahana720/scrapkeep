@@ -479,6 +479,14 @@ static func reset_for_tests() -> void:
 	_shift = 0
 	_theme = 0
 	bake_cancel = false
+	_cache_lock.lock()
+	_voice_tts = false
+	_voice_clips.clear()
+	_samples.clear()
+	_streams.clear()
+	_rendered.clear()
+	_file_present.clear()
+	_cache_lock.unlock()
 
 
 static func _pilot_key(class_id: String) -> String:
