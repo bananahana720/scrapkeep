@@ -257,7 +257,7 @@ func _physics_process(_delta: float) -> void:
 		ctx.spawner.boils.rumbled.connect(_on_boil_rumbled)
 		ctx.spawner.boils.quelled.connect(_on_boil_quelled)
 	var active := {}
-	for enemy in get_tree().get_nodes_in_group("enemy"):
+	for enemy in get_tree().get_nodes_in_group("windup_subject"):
 		if enemy.get("kind") not in ["warden", "swarm_remnant"] or not enemy.has_method("is_dead") or enemy.is_dead():
 			continue
 		for facts in WindupRows.state_facts(enemy):

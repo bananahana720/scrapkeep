@@ -33,6 +33,7 @@ var _dust_materials: Array[ShaderMaterial] = []
 var _surge_materials: Array[ShaderMaterial] = []
 var _base_fog := 0.0009
 var _base_fog_color := Color.WHITE
+var _last_motion_val := -1.0
 
 
 static func reset_for_tests() -> void:
@@ -329,10 +330,12 @@ static func vault_text(plating: float) -> String:
 
 func _process(_delta: float) -> void:
 	var motion := 0.0 if MotionPrefs.reduced_motion else 1.0
-	for mat in _dust_materials:
-		mat.set_shader_parameter("motion", motion)
-	for mat in _surge_materials:
-		mat.set_shader_parameter("motion", motion)
+	if motion != _last_motion_val:
+		_last_motion_val = motion
+		for mat in _dust_materials:
+			mat.set_shader_parameter("motion", motion)
+		for mat in _surge_materials:
+			mat.set_shader_parameter("motion", motion)
 	if director == null:
 		return
 	var pulse := 0.5 + 0.5 * sin(Time.get_ticks_msec() * 0.008)

@@ -73,6 +73,7 @@ var _chirp_lean := 0.0
 var _cheer_impulse := 0.0
 var _startle_impulse := 0.0
 var _bob_offset := 0.0
+var _idle_poll_accum := 0.0
 
 
 static func reset_for_tests() -> void:
@@ -268,10 +269,18 @@ func _seats() -> Array:
 func _process(delta: float) -> void:
 	if ctx == null or ctx.player == null:
 		return
-	_wire()
-	_age_words(delta)
+	if not _wired:
+		_wire()
+	if not _words.is_empty():
+		_age_words(delta)
+	var has_comp := _has_companion()
+	if _key == "" and not has_comp and delta > 0.0:
+		_idle_poll_accum -= delta
+		if _idle_poll_accum > 0.0:
+			return
+		_idle_poll_accum = 0.15
 	var seats := _seats()
-	var key := key_of(seats, _has_companion())
+	var key := key_of(seats, has_comp)
 	if key != _key:
 		_rebuild(seats, key)
 	if key == "":

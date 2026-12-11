@@ -199,6 +199,7 @@ var _mast := {}
 var _tucked: Array[MeshInstance3D] = []
 var _tucked_batches: Array[Node] = []
 var _chunk_batch_templates := {}
+var _cap_pending := {}
 var _warned := {}
 var _reaction_clock := 0.0
 var _reaction_connections: Array = []
@@ -249,6 +250,7 @@ func _exit_tree() -> void:
 	for rec in _wardens.values():
 		_restore_warden(rec)
 	_wardens.clear()
+	_cap_pending.clear()
 	_restore_mast()
 	if get_tree().node_added.is_connected(_on_node_added):
 		get_tree().node_added.disconnect(_on_node_added)
@@ -266,7 +268,11 @@ func _on_node_added(node: Node) -> void:
 			and parent.get_parent().get_script() == Accretion:
 		if node.name == Accretion.CRAFTED_NODE:
 			InkOutline.apply(node, "pilot")
-		_cap_accretion_meshes.call_deferred(parent.get_parent())
+		var acc_node := parent.get_parent()
+		var aid := acc_node.get_instance_id()
+		if not _cap_pending.has(aid):
+			_cap_pending[aid] = true
+			_cap_accretion_meshes.call_deferred(acc_node)
 	elif node is Node3D and parent.get_script() == RewardGates:
 		_dress_gate.call_deferred(node)
 
@@ -599,7 +605,7 @@ func _process(delta: float) -> void:
 	Bolts.reduce_flashes = FlashGuard.on
 	ScrapField.reduce_flashes = FlashGuard.on
 	if not is_instance_valid(_combat_cached):
-		_combat_cached = ctx.get("combat") if ctx != null else null
+		_combat_cached = ctx.get("spawner") if ctx != null else null
 	var combat = _combat_cached
 	var sh = combat.spatial_hash if combat != null else null
 	var horde_on: bool = sh != null and sh.size() > 24
@@ -607,7 +613,8 @@ func _process(delta: float) -> void:
 	var anim_dt := delta
 	if horde_on:
 		_anim_accum += delta
-		run_anim = _anim_accum >= 0.040
+		var anim_interval := 0.056 if sh.size() > 48 else 0.040
+		run_anim = _anim_accum >= anim_interval
 		anim_dt = _anim_accum if run_anim else 0.0
 		if run_anim:
 			_anim_accum = 0.0
@@ -1664,7 +1671,7 @@ func _step_weapon_rig(rec: Dictionary, delta: float) -> void:
 	var parts: Array
 	var run = ctx.get("run") if ctx != null else null
 	var run_parts_n: int = (run.parts as Array).size() if run != null and run.get("parts") != null else -1
-	var need_poll: bool = bits < 0 or (_tuck_tick % 4) == 0 or bool(rec.get("rig_dirty", false)) or (run_parts_n >= 0 and run_parts_n != int(rec.get("rig_parts_count", -1)))
+	var need_poll: bool = bits < 0 or (_tuck_tick % 16) == 0 or bool(rec.get("rig_dirty", false)) or (run_parts_n >= 0 and run_parts_n != int(rec.get("rig_parts_count", -1)))
 	if need_poll:
 		parts = _live_parts()
 		bits = _live_shot_bits()
@@ -2325,6 +2332,23 @@ func dress_chunk(chunk: MeshInstance3D) -> void:
 	_cutaway_rev += 1
 
 
+func warm_chunk_batch_view() -> MultiMeshInstance3D:
+	var source_mesh := mesh_named(CHUNKS_PATH, "chunk_small_0")
+	if source_mesh == null:
+		return null
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = _chunk_batch_template("chunk_small_0", source_mesh)
+	mm.instance_count = 1
+	mm.visible_instance_count = 1
+	mm.set_instance_transform(0, Transform3D.IDENTITY)
+	var mm_node := MultiMeshInstance3D.new()
+	mm_node.name = "HeroChunksWarm"
+	mm_node.multimesh = mm
+	mm_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return mm_node
+
+
 func _chunk_batch_template(key: String, source_mesh: Mesh) -> Mesh:
 	if _chunk_batch_templates.has(key):
 		return _chunk_batch_templates[key]
@@ -2362,7 +2386,8 @@ func _register_chunk_batch(acc_node: Node, key: String, source_mesh: Mesh, chunk
 		list.append(chunk)
 	if not _tucked_batches.has(acc_node):
 		_tucked_batches.append(acc_node)
-	_sync_accretion_batches(acc_node)
+	if not acc_node.is_inside_tree():
+		_sync_accretion_batches(acc_node)
 
 
 func _sync_accretion_batches(acc_node: Node) -> void:
@@ -2411,6 +2436,7 @@ func _sync_accretion_batches(acc_node: Node) -> void:
 func _cap_accretion_meshes(acc_node: Node) -> void:
 	if not is_instance_valid(acc_node):
 		return
+	_cap_pending.erase(acc_node.get_instance_id())
 	var hardware: Array[MeshInstance3D] = []
 	var feet: Array[MeshInstance3D] = []
 	for child in acc_node.get_children():

@@ -183,6 +183,27 @@ static func _material(over := false) -> StandardMaterial3D:
 	return mat
 
 
+static func warm_views() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	im.surface_add_vertex(Vector3.ZERO)
+	im.surface_add_vertex(Vector3(0.02, 0.0, 0.0))
+	im.surface_add_vertex(Vector3(0.0, 0.0, 0.02))
+	im.surface_end()
+	for spec in [[true, false, false], [false, false, false], [false, true, true], [true, true, false]]:
+		var m := _material(bool(spec[0]))
+		if bool(spec[1]):
+			m.emission_enabled = true
+			m.emission_energy_multiplier = 0.0
+		var mi := MeshInstance3D.new()
+		mi.mesh = im
+		mi.material_override = m
+		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if bool(spec[2]) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.append(mi)
+	return out
+
+
 func _process(delta: float) -> void:
 	step(delta)
 

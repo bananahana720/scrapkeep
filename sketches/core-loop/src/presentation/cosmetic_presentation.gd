@@ -26,6 +26,7 @@ var _bay_clock := 0.0
 var set_piece := false
 var _decal_materials := {}
 var _decal_shaders := {}
+var _companion_body_cached: Node = null
 
 
 func setup(context, hook) -> void:
@@ -74,16 +75,34 @@ func _process(delta: float) -> void:
 		_clear_cards()
 		return
 	var pilot: String = rec["class"]
-	_apply_decal(rec, effective(pilot, "decal"))
-	_apply_companion(effective(pilot, "companion_paint"))
-	_apply_companion_skin(effective(pilot, "companion_skin"))
+	var decal_row := effective(pilot, "decal")
+	if not decal_row.is_empty() or not _decal.is_empty():
+		_apply_decal(rec, decal_row)
+	var cp_row := effective(pilot, "companion_paint")
+	if not cp_row.is_empty() or not _companion.is_empty():
+		_apply_companion(cp_row)
+	var cs_row := effective(pilot, "companion_skin")
+	if not cs_row.is_empty() or not _skin.is_empty():
+		_apply_companion_skin(cs_row)
 	_bay_clock += delta
-	_apply_bay_decor(effective(pilot, "bay_decor"))
-	_step_trail(delta, effective(pilot, "trail"))
+	var bay_row := effective(pilot, "bay_decor")
+	if not bay_row.is_empty() or not _bay.is_empty():
+		_apply_bay_decor(bay_row)
+	var trail_row := effective(pilot, "trail")
+	if not trail_row.is_empty() or not _cards.is_empty() or _trail_id != "":
+		_step_trail(delta, trail_row)
+
+
+func _companion_body() -> Node:
+	if is_instance_valid(_companion_body_cached):
+		return _companion_body_cached
+	var parent: Node = hero.get_parent() if hero != null else null
+	_companion_body_cached = parent.get_node_or_null("CompanionBody") if parent != null else null
+	return _companion_body_cached
 
 
 func _apply_companion_skin(row: Dictionary) -> void:
-	var body = hero.get_parent().get_node_or_null("CompanionBody")
+	var body := _companion_body()
 	var model = body.get("_model") if body != null else null
 	var key: String = row.get("asset", "")
 	if _skin.get("model") == model and _skin.get("key", "") == key:
@@ -234,7 +253,7 @@ func _meshes(node: Node) -> Array[MeshInstance3D]:
 
 
 func _apply_companion(row: Dictionary) -> void:
-	var body = hero.get_parent().get_node_or_null("CompanionBody")
+	var body := _companion_body()
 	var model = body.get("_model") if body != null else null
 	var key: String = row.get("asset", "")
 	if _companion.get("model") == model and _companion.get("key", "") == key:

@@ -118,7 +118,8 @@ func step(delta: float) -> void:
 			lines.remove_at(i)
 		i -= 1
 	_redraw_accum += delta
-	if lines.is_empty() or _redraw_accum >= 0.032:
+	var redraw_gap := 0.048 if lines.size() > 1 else 0.032
+	if lines.is_empty() or _redraw_accum >= redraw_gap:
 		_redraw_accum = 0.0
 		queue_redraw()
 

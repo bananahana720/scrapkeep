@@ -63,8 +63,8 @@ func aim(cam: Camera3D, ball: Vector3, escape: Dictionary) -> void:
 		dir = _screen_dir_threshold(cam, ball, source, threshold)
 		_pointer_latched = dir != Vector2.ZERO
 		if not cam.is_position_behind(ball):
-			var c := cam.unproject_position(ball)
-			var r := (cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS) - c).length()
+			var c := cam.unproject_position(ball).round()
+			var r := roundf((cam.unproject_position(ball + cam.global_basis.x * Tuning.RADIUS) - c).length())
 			box = Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0)
 	else:
 		_pointer_latched = false

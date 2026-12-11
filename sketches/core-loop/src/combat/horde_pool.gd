@@ -482,3 +482,50 @@ static func _build_shard_mesh() -> ArrayMesh:
 	_st_box(st, Vector3.ZERO, Vector3(0.42, 0.14, 0.34), Palette.RUST)
 	_st_box(st, Vector3(0.0, 0.075, 0.0), Vector3(0.32, 0.04, 0.24), Palette.CHARCOAL)
 	return st.commit()
+
+
+static func warm_views() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	var fp_st := SurfaceTool.new()
+	fp_st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	_st_box(fp_st, Vector3(0.0, 0.5, 0.0), Vector3.ONE, Color.WHITE)
+	var fp_mm := MultiMesh.new()
+	fp_mm.transform_format = MultiMesh.TRANSFORM_3D
+	fp_mm.use_colors = true
+	fp_mm.mesh = fp_st.commit()
+	fp_mm.instance_count = 1
+	fp_mm.visible_instance_count = 1
+	fp_mm.set_instance_transform(0, Transform3D.IDENTITY)
+	fp_mm.set_instance_color(0, Color.WHITE)
+	var fp_mmi := MultiMeshInstance3D.new()
+	fp_mmi.multimesh = fp_mm
+	fp_mmi.material_override = EnemyModelKit.shared_archetype_material("far_proxy_shared", {
+		"albedo": Color.WHITE,
+		"use_vertex_color": true,
+		"roughness": 0.65,
+		"metallic": 0.1,
+		"single_pass_outline": false,
+		"no_ink": true,
+	})
+	fp_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.append(fp_mmi)
+
+	var sc_mat := Palette.solid(Color.WHITE, 0.0)
+	sc_mat.vertex_color_use_as_albedo = true
+	sc_mat.albedo_texture = Palette.painted_texture()
+	sc_mat.uv1_triplanar = true
+	sc_mat.uv1_scale = Vector3.ONE / 1.4
+	var sc_mm := MultiMesh.new()
+	sc_mm.transform_format = MultiMesh.TRANSFORM_3D
+	sc_mm.use_colors = true
+	sc_mm.mesh = _build_shard_mesh()
+	sc_mm.instance_count = 1
+	sc_mm.visible_instance_count = 1
+	sc_mm.set_instance_transform(0, Transform3D.IDENTITY)
+	sc_mm.set_instance_color(0, Palette.RUST)
+	var sc_mmi := MultiMeshInstance3D.new()
+	sc_mmi.multimesh = sc_mm
+	sc_mmi.material_override = sc_mat
+	sc_mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.append(sc_mmi)
+	return out

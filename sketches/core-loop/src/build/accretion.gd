@@ -44,6 +44,7 @@ var _shown_synergies: Array = []
 var _halos := {}
 var _chunk_mesh: Mesh
 var _chunk_material: StandardMaterial3D
+var _chunk_lined_material: Material
 var _flung: Array[Dictionary] = []
 var _shell_class := 1
 var _shown_scale_class := -1
@@ -64,6 +65,13 @@ func setup() -> void:
 	name = "Accretion"
 	_chunk_mesh = CraftedGear.chunk_mesh(0)
 	_chunk_material = _build_chunk_material()
+	if InkOutline.enabled:
+		var probe := MeshInstance3D.new()
+		probe.mesh = _chunk_mesh
+		probe.material_override = _chunk_material
+		if InkOutline.apply(probe, "pilot") > 0:
+			_chunk_lined_material = probe.material_override
+		probe.free()
 	for key in Synergies.ROWS:
 		if not _halos.has(key):
 			_halos[key] = _build_halo(key)
@@ -247,14 +255,20 @@ static func _slot(index: int, count: int, phase := 0.0) -> Vector3:
 
 func _add_chunk(index: int) -> void:
 	var chunk := MeshInstance3D.new()
-	chunk.mesh = CraftedGear.chunk_mesh(index)
-	chunk.material_override = _chunk_material
+	var base_mesh := CraftedGear.chunk_mesh(index)
+	if InkOutline.enabled and _chunk_lined_material != null:
+		var hulled := InkOutline.hull(base_mesh)
+		chunk.mesh = hulled if hulled != null else base_mesh
+		chunk.material_override = _chunk_lined_material
+	else:
+		chunk.mesh = base_mesh
+		chunk.material_override = _chunk_material
+		InkOutline.apply(chunk, "pilot")
 	chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var pt := chunk_point(index)
 	chunk.position = pt
 	chunk.basis = _facing(pt.normalized()) * Basis(Vector3.UP, float(index) * 1.3)
 	chunk.scale = Vector3.ONE * POP_SCALE
-	InkOutline.apply(chunk, "pilot")
 	add_child(chunk)
 	_chunks.append(chunk)
 

@@ -19,6 +19,7 @@ var stamped: Array[String] = []
 var _shown := {}
 var _icon_mesh: Mesh
 var _icon_material: Material
+var _badge_queue: Array[Node3D] = []
 
 
 static func reset_for_tests() -> void:
@@ -37,7 +38,19 @@ func setup(ctx_ref, fx_ref = null) -> void:
 	ctx.events.run_started.connect(func(_class_id: String):
 		_shown = {}
 		_badged_armours = {}
+		_badge_queue.clear()
 		stamped.clear())
+
+
+func _process(_delta: float) -> void:
+	if _badge_queue.is_empty():
+		return
+	var budget := 4
+	while budget > 0 and not _badge_queue.is_empty():
+		var enemy := _badge_queue.pop_back() as Node3D
+		if is_instance_valid(enemy) and not enemy.has_node("ArmourIcon"):
+			_badge(enemy)
+			budget -= 1
 
 
 var _badged_armours := {}
@@ -64,9 +77,15 @@ func _on_struck(enemy: Node3D, _kind: String, _force: float) -> void:
 		_shown[key] = true
 	if known(armour) and not _badged_armours.has(armour):
 		_badged_armours[armour] = true
+		var immediate := 0
 		for other in get_tree().get_nodes_in_group("enemy"):
 			if other is Node3D and DamageFamilies.armour_of(other) == armour:
-				_badge(other)
+				if other == enemy or immediate < 3:
+					_badge(other)
+					if other != enemy:
+						immediate += 1
+				elif not other.has_node("ArmourIcon"):
+					_badge_queue.append(other)
 
 
 func _stamp(enemy: Node3D, state: String) -> bool:

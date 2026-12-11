@@ -117,7 +117,8 @@ func pass_hit(hit: Dictionary, stages: Dictionary) -> Dictionary:
 func _raised(hit: Dictionary, event: String) -> bool:
 	match event:
 		"deflect":
-			return not bool(hit.get("result", {}).get("full", true))
+			var res = hit.get("result")
+			return not (res is Dictionary and bool((res as Dictionary).get("full", true)))
 		"kill":
 			return bool(hit.get("killed", false))
 	return true

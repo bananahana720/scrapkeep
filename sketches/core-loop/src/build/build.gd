@@ -118,6 +118,8 @@ const LOOT_SEED := 20260927
 var _active_proc_part := ""
 var _last_strike_kind := ""
 var _last_smash_frame := -1
+var _lent_ef_frame := -1
+var _lent_ef_seen := {}
 var _speed_tier := 0
 var _redraw_defer := false
 var _redraw_dirty := false
@@ -135,6 +137,7 @@ var _trail_ticks := 0
 var _slams: Array[Dictionary] = []
 var _rams: Array[Vector3] = []
 var _kills: Array[Vector3] = []
+var _pending_synergy_strikes: Array = []
 var _landings: Array[float] = []
 var _shots: Array[Vector3] = []
 var _rod_budget := ROD_PER_SECOND
@@ -463,6 +466,11 @@ func _post(kind: int, source: String, proc: float, at: Vector3, enemy: Node3D = 
 	var flow = ctx.get("flow") if ctx != null else null
 	if flow != null and not flow.in_play():
 		return
+	if not bus.in_pass and _horde_active():
+		if (kind == Triggers.Kind.ON_HIT or kind == Triggers.Kind.ON_PICKUP) and bus.pending.size() >= 5:
+			return
+		if (kind == Triggers.Kind.ON_KILL or kind == Triggers.Kind.ON_ELEMENT_REACT) and bus.pending.size() >= 8:
+			return
 	bus.post(Triggers.Commitment.new(kind, source, proc, at, enemy, amount, 0, origin_part, extra_context))
 	if _has_any_lenticular and not bus.in_pass and source != "lenticular" and source != "lenticular_bond":
 		_post_lenticular_commitments(kind, at, enemy)
@@ -618,10 +626,10 @@ func _post_lenticular_commitments(kind: int, at: Vector3, enemy: Node3D = null) 
 	bus.post(Triggers.Commitment.new(kind, "lenticular", 1.0, at, enemy, 0.0, 0, "", batch_ctx))
 
 
-func _on_lenticular_spec_resolved(c: Triggers.Commitment, spec: Dictionary, buffs_in = null, meta: Dictionary = {}, elem_already_applied := false) -> void:
+func _on_lenticular_spec_resolved(c: Triggers.Commitment, spec: Dictionary, buffs_in = null, meta: Dictionary = {}, elem_already_applied := false, do_hit := true) -> void:
 	if not meta.is_empty():
 		var dmg := float(meta["dmg"])
-		if dmg > 0.0 and c.enemy != null and is_instance_valid(c.enemy):
+		if do_hit and dmg > 0.0 and c.enemy != null and is_instance_valid(c.enemy):
 			var pid := String(meta["pid"])
 			item_hit(c.enemy, dmg * c.base_proc, "" if elem_already_applied else String(meta["elem"]), pid if pid != "" else c.part_id)
 		if bool(meta["is_bus"]) and buffs_in != null:
@@ -645,7 +653,7 @@ func _on_lenticular_spec_resolved(c: Triggers.Commitment, spec: Dictionary, buff
 				buffs_in.post_short_flash(fid, String(meta["flash_icon"]), Palette.AMBER, float(meta["flash_life"]), "", String(meta["name"]), true)
 		return
 	var dmg := float(spec.get("damage", 0.0))
-	if dmg > 0.0 and c.enemy != null and is_instance_valid(c.enemy):
+	if do_hit and dmg > 0.0 and c.enemy != null and is_instance_valid(c.enemy):
 		item_hit(c.enemy, dmg * c.base_proc, "" if elem_already_applied else String(spec.get("element", "")), String(spec.get("part_id", c.part_id)))
 	var buffs = buffs_in if buffs_in != null else (ctx.get("buffs") if ctx != null else null)
 	if buffs != null and buffs.has_method("post_short_flash") and String(spec.get("hook", "")) == "trigger_bus":
@@ -738,13 +746,85 @@ func resolve_commitment(c: Triggers.Commitment, draw: float) -> void:
 		var metas: Array = c.context.get("lenticular_mut_metas", [])
 		var has_metas := metas.size() == muts.size()
 		var has_field := field != null
+		var frame := Engine.get_physics_frames()
+		if frame != _lent_ef_frame:
+			_lent_ef_frame = frame
+			_lent_ef_seen.clear()
+		var cell_x := roundi(c.at.x * 0.5)
+		var cell_z := roundi(c.at.z * 0.5)
+		var applied_elems := {}
+		var batched_hit_dmg := 0.0
+		var batched_hit_part := ""
 		for i in muts.size():
 			var mspec := muts[i] as Dictionary
-			Parts.resolve_lenticular_spec(mspec, c, _lenticular_state, field, run)
-			_on_lenticular_spec_resolved(c, mspec, buffs, metas[i] if has_metas else {}, has_field)
+			var meta: Dictionary = metas[i] if has_metas else {}
+			var elem := String(meta["elem"]) if has_metas else String(mspec.get("element", ""))
+			var ef_arg = null
+			if has_field:
+				if elem == "":
+					ef_arg = field
+				elif elem == "frost":
+					var fk := "frost:%.2f" % float(mspec.get("radius_m", 2.0))
+					if not applied_elems.has(fk):
+						applied_elems[fk] = true
+						var fcell := "%s:%d:%d" % [fk, cell_x, cell_z]
+						if not _lent_ef_seen.has(fcell):
+							_lent_ef_seen[fcell] = true
+							ef_arg = field
+				elif not applied_elems.has(elem):
+					applied_elems[elem] = true
+					var ecell := "%s:%d:%d" % [elem, cell_x, cell_z]
+					if not _lent_ef_seen.has(ecell):
+						_lent_ef_seen[ecell] = true
+						ef_arg = field
+			var mid := String(mspec.get("id", ""))
+			var vtag := String(mspec.get("verb_tag", ""))
+			if ef_arg != null or vtag == "curse_synergy" or not _lenticular_state.has("lenticular_tags") or (mid != "" and not (_lenticular_state["lenticular_tags"] as Array).has(mid)):
+				Parts.resolve_lenticular_spec(mspec, c, _lenticular_state, ef_arg, run)
+			if not meta.is_empty():
+				var dmg := float(meta["dmg"])
+				if dmg > 0.0 and (has_field or elem == ""):
+					batched_hit_dmg += dmg
+					if batched_hit_part == "":
+						var pid := String(meta["pid"])
+						batched_hit_part = pid if pid != "" else c.part_id
+					_on_lenticular_spec_resolved(c, mspec, buffs, meta, true, false)
+				else:
+					_on_lenticular_spec_resolved(c, mspec, buffs, meta, has_field and elem != "")
+			else:
+				var dmg := float(mspec.get("damage", 0.0))
+				if dmg > 0.0 and (has_field or elem == ""):
+					batched_hit_dmg += dmg
+					if batched_hit_part == "":
+						batched_hit_part = String(mspec.get("part_id", c.part_id))
+					_on_lenticular_spec_resolved(c, mspec, buffs, meta, true, false)
+				else:
+					_on_lenticular_spec_resolved(c, mspec, buffs, meta, has_field and elem != "")
+		if batched_hit_dmg > 0.0 and c.enemy != null and is_instance_valid(c.enemy):
+			item_hit(c.enemy, batched_hit_dmg * c.base_proc, "", batched_hit_part)
 		var bonds: Array = c.context.get("lenticular_bonds", [])
 		for b in bonds:
-			Parts.resolve_pair_bond_spec(b as Dictionary, c, _lenticular_state, field)
+			var bspec := b as Dictionary
+			var belem := String(bspec.get("element", ""))
+			var bf_arg = null
+			if has_field:
+				if belem == "":
+					bf_arg = field
+				elif belem == "frost":
+					var bfk := "frost:2.50"
+					if not applied_elems.has(bfk):
+						applied_elems[bfk] = true
+						var bfcell := "%s:%d:%d" % [bfk, cell_x, cell_z]
+						if not _lent_ef_seen.has(bfcell):
+							_lent_ef_seen[bfcell] = true
+							bf_arg = field
+				elif not applied_elems.has(belem):
+					applied_elems[belem] = true
+					var bcell := "%s:%d:%d" % [belem, cell_x, cell_z]
+					if not _lent_ef_seen.has(bcell):
+						_lent_ef_seen[bcell] = true
+						bf_arg = field
+			Parts.resolve_pair_bond_spec(bspec, c, _lenticular_state, bf_arg)
 		return
 	if c.source == "lenticular" or c.source == "lenticular_bond" \
 			or c.context.has("lenticular_spec") or c.context.has("pair_bond_spec"):
@@ -786,7 +866,7 @@ func _step_loot(delta: float) -> void:
 		_post(Triggers.Kind.ON_SPEED_TIER_UP, "speed", Triggers.DISCRETE_PROC, ctx.player.ball_position(), null, tier)
 	_speed_tier = tier
 	effects.tick(delta, bus)
-	bus.run(resolve_commitment, loot_rng)
+	bus.run(resolve_commitment, loot_rng, 1 if _horde_active() else 0)
 
 
 func recompute() -> void:
@@ -1226,6 +1306,7 @@ func _on_run_started(_class_id_value: String) -> void:
 	_pending_rod_shots = 0
 	_pending_cogs = 0
 	_cog_defer_streak = 0
+	_pending_synergy_strikes.clear()
 	bus.clear()
 	effects.reset_run()
 	clock.begin_run(_next_modifiers)
@@ -1265,6 +1346,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	_pending_rod_shots = 0
 	_pending_cogs = 0
 	_cog_defer_streak = 0
+	_pending_synergy_strikes.clear()
 	_rod_budget = ROD_PER_SECOND
 	_shrapnel_budget = SHRAPNEL_PER_SECOND
 	bus.clear()
@@ -1757,8 +1839,15 @@ func _physics_process(delta: float) -> void:
 				var has_pickup_listeners := not (effects.by_kind.get(Triggers.Kind.ON_PICKUP, []) as Array).is_empty()
 				ctx.run.add_scrap(taken.size(), taken[0])
 				if has_pickup_listeners:
-					for pos in taken:
-						_post(Triggers.Kind.ON_PICKUP, "scrap", Triggers.DISCRETE_PROC, pos)
+					if taken.size() <= 3:
+						for pos in taken:
+							_post(Triggers.Kind.ON_PICKUP, "scrap", Triggers.DISCRETE_PROC, pos)
+					else:
+						var posts := 3
+						var step_i := maxi(1, taken.size() / posts)
+						var batch_proc := Triggers.DISCRETE_PROC * minf(float(taken.size()) / float(posts), 4.0)
+						for p_idx in posts:
+							_post(Triggers.Kind.ON_PICKUP, "scrap", batch_proc, taken[mini(p_idx * step_i, taken.size() - 1)])
 				else:
 					_post(Triggers.Kind.ON_PICKUP, "scrap", Triggers.DISCRETE_PROC, taken[0])
 				if has_rod and _rod_budget >= 1.0:
@@ -1767,7 +1856,8 @@ func _physics_process(delta: float) -> void:
 				var rod_target: Node3D = null
 				var rod_queried := false
 				var rod_sent := 0
-				while _pending_rod_shots > 0 and rod_sent < ROD_STRIKE_BATCH and _rod_budget >= 1.0:
+				var rod_cap: int = 1 if _horde_active() else ROD_STRIKE_BATCH
+				while _pending_rod_shots > 0 and rod_sent < rod_cap and _rod_budget >= 1.0:
 					if not rod_queried or not is_instance_valid(rod_target) or (rod_target.has_method("is_dead") and rod_target.is_dead()):
 						rod_queried = true
 						var targets := _enemies_near(ball, ROD_REACH, 1)
@@ -1836,9 +1926,17 @@ func _step_elements(ball: Vector3, delta: float) -> void:
 		for element in sheet.elements_for("shot"):
 			field.apply(element, at, "shot")
 	_shots.clear()
-	for slam in _slams:
-		_resolve_slam(slam["at"], slam["strength"])
-	_slams.clear()
+	var horde := _horde_active()
+	if not _slams.is_empty():
+		if horde and _slams.size() > 1:
+			var slam: Dictionary = _slams.pop_front()
+			_resolve_slam(slam["at"], slam["strength"])
+			if _slams.size() > 3:
+				_slams.resize(3)
+		else:
+			for slam in _slams:
+				_resolve_slam(slam["at"], slam["strength"])
+			_slams.clear()
 
 
 func _resolve_slam(at: Vector3, strength: float) -> void:
@@ -1857,8 +1955,14 @@ func _arc_burst(at: Vector3, strength: float) -> void:
 	var reach := ARC_RADIUS * (0.6 + 0.4 * strength)
 	field.flash_ring(at + Vector3.DOWN * 0.8, reach, Palette.ARC)
 	var damage: float = ARC_DAMAGE * strength * sheet.mod("weapon_damage") * damage_mult()
+	var horde := _horde_active()
+	var hits := 0
 	for enemy in _enemies_near(at, reach, ARC_TARGETS):
-		_strike(enemy, "arc", damage)
+		if horde and hits >= 1:
+			_pending_synergy_strikes.append([enemy, "arc", damage, "arc_burst"])
+		else:
+			_strike(enemy, "arc", damage)
+		hits += 1
 	field.apply("arc", at, "slam")
 
 
@@ -1886,58 +1990,107 @@ func synergy_read() -> Array:
 
 
 func _step_synergies(ball: Vector3, delta: float) -> void:
-	if _rams.is_empty() and _kills.is_empty() and _landings.is_empty() and not _has_tesla_pylon and not _has_pinwheel and _pinwheel_cut.is_empty():
+	if _rams.is_empty() and _kills.is_empty() and _landings.is_empty() and _pending_synergy_strikes.is_empty() and not _has_tesla_pylon and not _has_pinwheel and _pinwheel_cut.is_empty():
 		_tesla_clock = 0.0
 		_pinwheel_clock = 0.0
 		return
-	if not _rams.is_empty():
+	var horde := _horde_active()
+	var burst_done := false
+	if not _pending_synergy_strikes.is_empty():
+		if horde and _pending_synergy_strikes.size() > 12:
+			_pending_synergy_strikes.resize(12)
+		var drain_n := 1 if horde else (2 if _pending_synergy_strikes.size() > 6 else 1)
+		for _di in mini(drain_n, _pending_synergy_strikes.size()):
+			var job: Array = _pending_synergy_strikes.pop_front()
+			var target := job[0] as Node3D
+			if not is_instance_valid(target) or (target.has_method("is_dead") and target.is_dead()):
+				continue
+			var syn_id := String(job[3])
+			if syn_id == "tesla_pylon":
+				_strike(target, String(job[1]), float(job[2]))
+				_fire(syn_id, target, target.global_position)
+				field.zap_line(ball, target.global_position)
+			elif syn_id == "arc_burst":
+				_strike(target, String(job[1]), float(job[2]))
+			else:
+				_synergy_hit(target, float(job[2]), syn_id)
+		burst_done = true
+	if not _rams.is_empty() and not (horde and burst_done):
 		var at: Vector3 = _rams[0]
 		_rams.remove_at(0)
 		if _rams.size() > 4:
 			_rams.resize(4)
 		field.flash_ring(at, WRECK_RADIUS, Palette.AMBER)
 		var wrecked := false
+		var hits := 0
 		for enemy in _enemies_near(at, WRECK_RADIUS, WRECK_TARGETS):
-			if enemy.global_position.distance_to(at) > 0.5:
+			if enemy.global_position.distance_squared_to(at) > 0.25:
 				wrecked = true
-				_synergy_hit(enemy, WRECK_FORCE, "wrecking_ball")
+				if horde and hits >= 1:
+					_pending_synergy_strikes.append([enemy, SYNERGY_KIND, WRECK_FORCE, "wrecking_ball"])
+				else:
+					_synergy_hit(enemy, WRECK_FORCE, "wrecking_ball")
+				hits += 1
 		if not wrecked:
 			_fire("wrecking_ball", null, at)
+		burst_done = true
 	if not _kills.is_empty():
 		if _shrapnel_budget >= 1.0:
-			var at: Vector3 = _kills[0]
-			_kills.remove_at(0)
-			if _kills.size() > int(SHRAPNEL_PER_SECOND):
+			if not (horde and burst_done):
+				var at: Vector3 = _kills[0]
+				_kills.remove_at(0)
+				if _kills.size() > int(SHRAPNEL_PER_SECOND):
+					_kills.resize(int(SHRAPNEL_PER_SECOND))
+				_shrapnel_budget -= 1.0
+				field.shard_burst(at)
+				var burst_targets := _enemies_near(at, SHRAPNEL_RADIUS, SHRAPNEL_TARGETS)
+				var hits := 0
+				for enemy in burst_targets:
+					if horde and hits >= 1:
+						_pending_synergy_strikes.append([enemy, SYNERGY_KIND, SHRAPNEL_FORCE, "shrapnel_bloom"])
+					else:
+						_synergy_hit(enemy, SHRAPNEL_FORCE, "shrapnel_bloom")
+					hits += 1
+				if burst_targets.is_empty():
+					_fire("shrapnel_bloom", null, at)
+				burst_done = true
+			elif _kills.size() > int(SHRAPNEL_PER_SECOND):
 				_kills.resize(int(SHRAPNEL_PER_SECOND))
-			_shrapnel_budget -= 1.0
-			field.shard_burst(at)
-			var burst_targets := _enemies_near(at, SHRAPNEL_RADIUS, SHRAPNEL_TARGETS)
-			for enemy in burst_targets:
-				_synergy_hit(enemy, SHRAPNEL_FORCE, "shrapnel_bloom")
-			if burst_targets.is_empty():
-				_fire("shrapnel_bloom", null, at)
 		else:
 			_kills.clear()
-	for impact in _landings:
-		field.flash_ring(ball + Vector3.DOWN * 0.8, GLACIER_RADIUS, ElementField.ICE)
-		var ring_targets := _enemies_near(ball, GLACIER_RADIUS, GLACIER_TARGETS)
-		for enemy in ring_targets:
-			_synergy_hit(enemy, impact * 1.5, "glacier_hull")
-		if ring_targets.is_empty():
-			_fire("glacier_hull", null, ball)
+	if not _landings.is_empty() and not (horde and burst_done):
+		for impact in _landings:
+			field.flash_ring(ball + Vector3.DOWN * 0.8, GLACIER_RADIUS, ElementField.ICE)
+			var ring_targets := _enemies_near(ball, GLACIER_RADIUS, GLACIER_TARGETS)
+			var hits := 0
+			for enemy in ring_targets:
+				if horde and hits >= 1:
+					_pending_synergy_strikes.append([enemy, SYNERGY_KIND, impact * 1.5, "glacier_hull"])
+				else:
+					_synergy_hit(enemy, impact * 1.5, "glacier_hull")
+				hits += 1
+			if ring_targets.is_empty():
+				_fire("glacier_hull", null, ball)
 		_frost_ring(ball)
-	_landings.clear()
+		_landings.clear()
+		burst_done = true
 	if _has_tesla_pylon and (ctx.player.kit.mounted or ctx.player.kit.hooked):
 		_tesla_clock -= delta
-		if _tesla_clock <= 0.0:
+		if _tesla_clock <= 0.0 and not (horde and burst_done):
 			_tesla_clock = TESLA_EVERY
 			var arc_dmg: float = TESLA_DAMAGE * float(sheet.mod("weapon_damage")) * damage_mult()
+			var hits := 0
 			for enemy in _enemies_near(ball, TESLA_REACH, TESLA_TARGETS):
 				if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 					continue
-				_strike(enemy, "arc", arc_dmg)
-				_fire("tesla_pylon", enemy, enemy.global_position)
-				field.zap_line(ball, enemy.global_position)
+				if horde and hits >= 1:
+					_pending_synergy_strikes.append([enemy, "arc", arc_dmg, "tesla_pylon"])
+				else:
+					_strike(enemy, "arc", arc_dmg)
+					_fire("tesla_pylon", enemy, enemy.global_position)
+					field.zap_line(ball, enemy.global_position)
+				hits += 1
+			burst_done = true
 	else:
 		_tesla_clock = 0.0
 	if not _pinwheel_cut.is_empty():
@@ -1950,12 +2103,18 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 		if _pinwheel_clock <= 0.0:
 			_pinwheel_clock = PINWHEEL_EVERY
 			field.flash_ring(ball, PINWHEEL_RADIUS, Palette.AMBER)
-		for enemy in _enemies_near(ball, PINWHEEL_RADIUS, PINWHEEL_TARGETS):
-			if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
-				continue
-			if not _pinwheel_cut.has(enemy.get_instance_id()):
-				_pinwheel_cut[enemy.get_instance_id()] = PINWHEEL_EVERY
-				_synergy_hit(enemy, PINWHEEL_FORCE, "pinwheel")
+		if Engine.get_physics_frames() % 3 == 0 and not (horde and burst_done):
+			var hits := 0
+			for enemy in _enemies_near(ball, PINWHEEL_RADIUS, PINWHEEL_TARGETS):
+				if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
+					continue
+				if not _pinwheel_cut.has(enemy.get_instance_id()):
+					_pinwheel_cut[enemy.get_instance_id()] = PINWHEEL_EVERY
+					if horde and hits >= 1:
+						_pending_synergy_strikes.append([enemy, SYNERGY_KIND, PINWHEEL_FORCE, "pinwheel"])
+					else:
+						_synergy_hit(enemy, PINWHEEL_FORCE, "pinwheel")
+					hits += 1
 	else:
 		_pinwheel_clock = 0.0
 
@@ -1979,6 +2138,17 @@ func _lightning_rod_hit(ball: Vector3, target: Node3D) -> void:
 
 
 var _sh_cached = null
+
+
+func _horde_active() -> bool:
+	if _sh_cached == null and ctx != null:
+		var spawner = ctx.spawner
+		if spawner != null:
+			_sh_cached = spawner.get("spatial_hash")
+		if _sh_cached == null:
+			var combat_ref = ctx.get("combat")
+			_sh_cached = combat_ref.get("spatial_hash") if combat_ref != null else null
+	return _sh_cached != null and _sh_cached.size() > 24
 
 
 func _enemies_near(at: Vector3, radius: float, count: int) -> Array[Node3D]:

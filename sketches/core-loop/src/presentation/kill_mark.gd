@@ -346,3 +346,23 @@ func _draw(slot: Dictionary) -> void:
 	mat.set_shader_parameter("progress", t)
 	var spin_mult := 0.0 if reduced_motion else (1.4 if mode == MODE_FUSION else (0.5 if mode == MODE_SHOCKWAVE else 1.0))
 	mat.set_shader_parameter("turn", (CARD_TILT if mode == MODE_CARD else slot["seed"] + SPIN * spin_mult * t))
+
+
+static func warm_views() -> Array[Node3D]:
+	var shader := Shader.new()
+	shader.code = _SHADER
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.render_priority = RENDER_PRIORITY
+	mat.set_shader_parameter("INK", Palette.CHARCOAL)
+	mat.set_shader_parameter("LEDGER", Palette.LEDGER)
+	mat.set_shader_parameter("RUST", Palette.RUST)
+	mat.set_shader_parameter("accent", Palette.LEDGER_CREAM)
+	mat.set_shader_parameter("alpha", 0.01)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.1, 0.1)
+	var node := MeshInstance3D.new()
+	node.mesh = quad
+	node.material_override = mat
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return [node]

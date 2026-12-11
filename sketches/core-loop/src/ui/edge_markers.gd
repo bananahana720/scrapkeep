@@ -120,6 +120,8 @@ func note_incoming(event_id: String, seconds: float, at: Vector3) -> void:
 
 
 func step_incoming(delta: float) -> void:
+	if _incoming.is_empty():
+		return
 	for id in _incoming.keys():
 		var entry: Dictionary = _incoming[id]
 		if not entry.has("offer_left"):
@@ -702,7 +704,7 @@ func _process(delta: float) -> void:
 	var horde_on: bool = sh != null and horde_cap != null and sh.size() > int(horde_cap)
 	if horde_on and delta > 0.0:
 		_markers_accum += delta
-		if _markers_accum < 0.032 and not _shown.is_empty():
+		if _markers_accum < 0.064:
 			return
 	_markers_accum = 0.0
 	note_pockets(get_viewport_rect().size)
@@ -712,7 +714,7 @@ func _process(delta: float) -> void:
 		if marker.has("box"):
 			breathing = true
 			break
-	var breath_bucket := int(Time.get_ticks_msec() / 50) if breathing else -1
+	var breath_bucket := int(Time.get_ticks_msec() / 80) if breathing else -1
 	if (breathing and breath_bucket != _breath_bucket) or now != _shown:
 		_breath_bucket = breath_bucket
 		_shown = now

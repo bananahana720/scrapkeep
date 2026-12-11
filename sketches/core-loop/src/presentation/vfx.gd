@@ -103,13 +103,13 @@ var _density_target := 0.0
 var _density_wait := 0.0
 const THREAT_DUCK_SECONDS := 0.45
 const THREAT_DUCK_BOOST := 0.55
-const HORDE_GOVERNED_GLYPH_CAP := 4
-const HORDE_GOVERNED_GLYPH_THREAT_CAP := 2
+const HORDE_GOVERNED_GLYPH_CAP := 2
+const HORDE_GOVERNED_GLYPH_THREAT_CAP := 1
 const HORDE_MOOK_GLYPH_CAP := 1
 const HORDE_MOOK_THREAT_CAP := 1
-const HORDE_BURST_CAP := 3
+const HORDE_BURST_CAP := 2
 const HORDE_BURST_THREAT_CAP := 2
-const HORDE_FX_CAP := 3
+const HORDE_FX_CAP := 2
 const HORDE_FX_THREAT_CAP := 2
 const MOOK_GLYPH_KINDS := ["enemy_struck", "shot_fired", "strike_deflected"]
 var _threat_duck_until := 0.0
@@ -124,6 +124,8 @@ var _ring_accum := 0.0
 var _trail_accum := 0.0
 var _shot_glyph_at := -INF
 var _struck_glyph_at := -INF
+var _last_pip_tint := Color(-1, -1, -1, -1)
+var _trail_had_surfaces := false
 
 
 class PopGate:
@@ -817,16 +819,30 @@ func _hot(kind: String) -> Color:
 	return Color(c.r * k, c.g * k, c.b * k, c.a)
 
 
+var _heavy_struck_frame := -1
+var _heavy_struck_count := 0
+
+
 func _on_struck(enemy: Node3D, _kind: String, force: float) -> void:
 	if not is_instance_valid(enemy) or not enemy.is_inside_tree():
 		return
 	if not is_instance_valid(_root_cached):
 		_root_cached = ctx.get("root") if ctx != null else null
 	var root_node2 = _root_cached
-	if force < 20.0 and root_node2 != null and bool(root_node2.get_meta("horde_active", false)):
-		if _clock - _struck_glyph_at < 0.045:
-			return
-		_struck_glyph_at = _clock
+	var horde_on := root_node2 != null and bool(root_node2.get_meta("horde_active", false))
+	if horde_on:
+		if force < 20.0:
+			if _clock - _struck_glyph_at < 0.045:
+				return
+			_struck_glyph_at = _clock
+		else:
+			var pframe := Engine.get_physics_frames()
+			if pframe != _heavy_struck_frame:
+				_heavy_struck_frame = pframe
+				_heavy_struck_count = 0
+			if _heavy_struck_count >= 2:
+				return
+			_heavy_struck_count += 1
 	var grow := 1.0 + MIGHT_GLYPH * might
 	var hit_at := enemy.global_position + Vector3.UP * 0.6
 	glyph("enemy_struck", hit_at, 0.4 * grow, clampf(0.8 + force * 0.03, 0.8, 1.6) * grow, 0.14 + 0.08 * might,
@@ -930,8 +946,10 @@ func _process(delta: float) -> void:
 			g["node"].visible = false
 		else:
 			_draw_glyph(g)
+	var root_node = ctx.get("root") if ctx != null else null
+	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
 	_ring_accum += delta
-	if _ring_accum >= 0.032:
+	if _ring_accum >= (0.048 if horde_on else 0.032):
 		_ring_accum = 0.0
 		for entry in _rings.values():
 			var node: Node3D = entry["node"]
@@ -944,9 +962,7 @@ func _process(delta: float) -> void:
 	_govern(delta)
 	_emit_pops()
 	_trail_accum += delta
-	var root_node = ctx.get("root") if ctx != null else null
-	var horde_on := root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
-	var trail_interval := 0.032 if horde_on else 0.016
+	var trail_interval := 0.064 if horde_on else 0.016
 	if trails and _trail_accum >= trail_interval:
 		var step_dt := _trail_accum
 		_trail_accum = 0.0
@@ -988,7 +1004,9 @@ func _sample_trail_polyline(start_dist: float, samples: int, max_dist := 10.5) -
 
 func _draw_trail(tier: int, horde_on := false) -> void:
 	var mesh: ImmediateMesh = _trail.mesh
-	mesh.clear_surfaces()
+	if _trail_had_surfaces:
+		mesh.clear_surfaces()
+		_trail_had_surfaces = false
 	var at: Vector3 = player.shown_position()
 	_trail_points.push_front([at, _clock])
 	var keep: float = TRAIL_SECONDS[clampi(tier, 0, 3)]
@@ -1005,6 +1023,7 @@ func _draw_trail(tier: int, horde_on := false) -> void:
 	var pts := _sample_trail_polyline(1.22, 22, minf(ball_dist * 0.72, 10.5))
 	if pts.size() < 4:
 		return
+	_trail_had_surfaces = true
 	if reduced:
 		_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, width, tier_color, 0.30, 0.0, 0.0, false, false)
 		return
@@ -1586,10 +1605,12 @@ func _draw_pips(delta: float) -> void:
 	var top := float(EventKinds.juice("enemy_killed").get("chain_cap", 7))
 	var charge := clampf(_chain_rung / top, 0.0, 1.0)
 	var pip_tint := EventKinds.color("enemy_killed").lerp(EventKinds.color("part_gained"), minf(charge * 1.6, 1.0)).lerp(Palette.LEDGER_CREAM, maxf(0.0, charge - 0.7) * 2.0)
-	if _pip_mat is ShaderMaterial:
-		(_pip_mat as ShaderMaterial).set_shader_parameter("tint", pip_tint)
-	elif _pip_mat is StandardMaterial3D:
-		(_pip_mat as StandardMaterial3D).albedo_color = pip_tint
+	if pip_tint != _last_pip_tint:
+		_last_pip_tint = pip_tint
+		if _pip_mat is ShaderMaterial:
+			(_pip_mat as ShaderMaterial).set_shader_parameter("tint", pip_tint)
+		elif _pip_mat is StandardMaterial3D:
+			(_pip_mat as StandardMaterial3D).albedo_color = pip_tint
 	var centre: Vector3 = player.shown_position() + Vector3.UP * PIP_HEIGHT
 	var spin_rate := 2.2 + 1.4 * charge
 	var orbit_r := PIP_RADIUS + 0.14 * _pip_pop + 0.08 * charge

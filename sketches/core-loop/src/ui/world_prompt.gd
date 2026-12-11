@@ -204,6 +204,7 @@ func text_width() -> float:
 
 
 var _poll_accum := 0.0
+var _last_font_color := Color(-1, -1, -1, -1)
 
 
 func _process(delta: float) -> void:
@@ -212,18 +213,19 @@ func _process(delta: float) -> void:
 		return
 	if _last_sig != "":
 		_poll_accum += delta
-		if _poll_accum < 0.048:
+		if _poll_accum < 0.096:
 			return
 		_poll_accum = 0.0
 	var p := parts()
-	var sig := "%s|%s|%s|%s|%s|%.3f|%s|%s|%.1f|%s" % [
+	var font_col := get_theme_color("font_color")
+	var sig := "%s|%s|%s|%s|%s|%.3f|%s|%s|%.1f" % [
 		String(p["title"]), String(p["detail"]), String(p["icon"]),
 		keycap, str(near), gauge, str(owner_placed), str(detail_shown),
 		crossbar_x if is_finite(crossbar_x) else -1.0,
-		get_theme_color("font_color").to_html(true),
 	]
-	if sig != _last_sig:
+	if sig != _last_sig or not font_col.is_equal_approx(_last_font_color):
 		_last_sig = sig
+		_last_font_color = font_col
 		queue_redraw()
 
 

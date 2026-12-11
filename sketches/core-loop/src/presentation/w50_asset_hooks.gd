@@ -509,3 +509,28 @@ func _clear_live_props() -> void:
 			if is_instance_valid(n):
 				(n as Node).queue_free()
 	_pools.clear()
+
+
+static func warm_views(holder: Node3D) -> void:
+	var paths: Array[String] = [
+		"res://assets/models/consumables/cons_drop_cradle.glb",
+		"res://assets/models/consumables/cons_anchor_flare.glb",
+		"res://assets/models/consumables/cons_overclock_card.glb",
+		"res://assets/models/consumables/cons_nitro_siphon.glb",
+		"res://assets/models/consumables/cons_foreman_memo.glb",
+		"res://assets/models/consumables/cons_cap_charge.glb",
+		"res://assets/models/consumables/cons_moss_patch.glb",
+		"res://assets/models/consumables/cons_anchor_balloon.glb",
+	]
+	for p in CONSUMABLE_MODELS.values():
+		if not paths.has(String(p)):
+			paths.append(String(p))
+	for p in RELIC_VFX_MODELS.values():
+		if not paths.has(String(p)):
+			paths.append(String(p))
+	for path in paths:
+		if not ResourceLoader.exists(path):
+			continue
+		var inst := instantiate_prop(path, "WarmProp", true)
+		if inst != null:
+			holder.add_child(inst)

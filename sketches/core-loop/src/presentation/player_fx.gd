@@ -178,6 +178,9 @@ var _mote_flare := 0.0
 var _mote_arrive := {}
 var _rim: MeshInstance3D
 var _rim_mat: ShaderMaterial
+var _last_rim_heat := -1.0
+var _last_rim_col := Color(-1, -1, -1, -1)
+var _last_rim_pilot := Color(-1, -1, -1, -1)
 var _flecks: GPUParticles3D
 var _embers: GPUParticles3D
 var _carve: GPUParticles3D
@@ -353,7 +356,7 @@ func dunk_glow_color() -> Color:
 func _draw_dunk_glow() -> void:
 	var dunk = player.get("dunk")
 	if _dunk_glow == null or dunk == null or not dunk.held():
-		if _dunk_glow != null:
+		if _dunk_glow != null and _dunk_glow.visible:
 			_dunk_glow.visible = false
 		return
 	var record: Dictionary = dunk.charge
@@ -1320,7 +1323,7 @@ void fragment() {
 		_ensure_material()
 		if not AppShell.headless():
 			_warm_left = 2
-			modulate.a = 0.0
+			modulate.a = 0.004
 			size = Vector2(4.0, 4.0)
 			visible = true
 			queue_redraw()
@@ -1417,6 +1420,10 @@ void fragment() {
 			return
 		var began := Time.get_ticks_usec()
 		_drawn_size = get_viewport_rect().size
+		if _warm_left > 0 and _left <= 0:
+			drawn = 1
+			draw_colored_polygon(PackedVector2Array([Vector2.ZERO, Vector2(2.0, 0.0), Vector2(0.0, 2.0)]), Color(1.0, 1.0, 1.0, 0.01))
+			return
 		for shape in _shapes(_drawn_size):
 			drawn += 1
 			if shape.has("colors"):
@@ -1644,9 +1651,11 @@ func _draw_overdrive(delta: float) -> void:
 	var on := heat > 0.01
 	var shell := shell_heat() if _shell_band > 0 else 0.0
 	var lit := maxf(heat, shell)
-	_rim.visible = lit > 0.01
+	var show_rim := lit > 0.01
+	if _rim.visible != show_rim:
+		_rim.visible = show_rim
 	var ball: Vector3 = player.shown_position()
-	if lit > 0.01:
+	if show_rim:
 		_rim.global_position = ball
 		var red = player.get("redline")
 		var shell_wins: bool = shell > 0.0 and (heat < shell or red.hot())
@@ -1654,10 +1663,19 @@ func _draw_overdrive(delta: float) -> void:
 		var kettle := 0.0
 		if red != null:
 			kettle = (1.0 if red.kettle_live() else 0.0) if FlashGuard.on else red.kettle_pulse()
-		_rim_mat.set_shader_parameter("heat", FlashGuard.spike(lit, lerpf(lit, 1.0, kettle)))
-		_rim_mat.set_shader_parameter("rim", rim.lerp(Palette.HAZARD, kettle))
+		var rim_heat := FlashGuard.spike(lit, lerpf(lit, 1.0, kettle))
+		var rim_col := rim.lerp(Palette.HAZARD, kettle)
+		if rim_heat != _last_rim_heat:
+			_last_rim_heat = rim_heat
+			_rim_mat.set_shader_parameter("heat", rim_heat)
+		if rim_col != _last_rim_col:
+			_last_rim_col = rim_col
+			_rim_mat.set_shader_parameter("rim", rim_col)
 	if on:
-		_rim_mat.set_shader_parameter("pilot", player.class_color())
+		var pilot_col: Color = player.class_color()
+		if pilot_col != _last_rim_pilot:
+			_last_rim_pilot = pilot_col
+			_rim_mat.set_shader_parameter("pilot", pilot_col)
 		if speed > 1.0:
 			var basis := Basis.looking_at(-v / speed, Vector3.UP if absf(v.y / speed) < 0.95 else Vector3.RIGHT)
 			_flecks.global_transform = Transform3D(basis, ball - v / speed * 0.9)

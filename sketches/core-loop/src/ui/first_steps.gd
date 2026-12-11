@@ -40,6 +40,7 @@ var _was_drawn := {}
 var _glance := {}
 var _contact := {}
 var _plate_shown := false
+var _plate_retired := false
 
 
 func setup(game_ref, profile_ref) -> void:
@@ -61,6 +62,7 @@ func new_run() -> void:
 	shown = []
 	_was_drawn = {}
 	_glance = {}
+	_plate_retired = false
 
 
 func retired(id: String) -> bool:
@@ -107,7 +109,10 @@ func step(delta: float) -> void:
 
 
 func _on_glanced(enemy: Node3D, _kind: String, punch: float, plating: float) -> void:
-	if game == null or not game.flow.in_play() or retired("plate") or not is_instance_valid(enemy):
+	if _plate_retired or game == null or not game.flow.in_play() or not is_instance_valid(enemy):
+		return
+	if retired("plate"):
+		_plate_retired = true
 		return
 	if enemy.get("tint_state") != "slate":
 		return
@@ -123,7 +128,10 @@ func _on_glanced(enemy: Node3D, _kind: String, punch: float, plating: float) -> 
 
 func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 	_contact = {}
-	if game == null or retired("plate") or not is_instance_valid(enemy):
+	if _plate_retired or game == null or not is_instance_valid(enemy):
+		return
+	if retired("plate"):
+		_plate_retired = true
 		return
 	var hit := _settled(enemy, kind, force)
 	if hit.is_empty():
@@ -138,6 +146,10 @@ func _settled(enemy: Node3D, kind: String, force: float) -> Dictionary:
 	var spawner = game.ctx.spawner if game.get("ctx") != null else null
 	if spawner == null or not spawner.has_method("resolve") or not kind in spawner.CONTACT_KINDS:
 		return {}
+	if spawner.has_method("pending_strike_result"):
+		var pend: Dictionary = spawner.pending_strike_result(enemy)
+		if not pend.is_empty():
+			return pend
 	return spawner.resolve(enemy, kind, force)
 
 

@@ -37,6 +37,9 @@ var _zone := ""
 var _guard_open := false
 var _visibility_fn := Callable()
 var _margin_fn := Callable()
+var _pending_save := false
+var _pending_logs: Array = []
+var _pending_idle := 0.0
 
 
 func setup(events_ref, run_ref, flow_ref, dir: String) -> void:
@@ -49,6 +52,10 @@ func setup(events_ref, run_ref, flow_ref, dir: String) -> void:
 	events.run_started.connect(_on_run_started)
 	events.stage_entered.connect(_on_stage_entered)
 	events.stage_content_cleared.connect(_on_stage_content_cleared)
+	if events.has_signal("stage_cleared"):
+		events.stage_cleared.connect(func(_stage: int): flush_pending_io())
+	if events.has_signal("run_ended"):
+		events.run_ended.connect(func(_won: bool): flush_pending_io())
 	_connect_lore()
 
 
@@ -240,6 +247,7 @@ func mark_found(text: String, category := "world", participants: Array = ["playe
 
 
 func _on_run_started(_class_id: String) -> void:
+	flush_pending_io()
 	_run_seen = {}
 	_run_found = {}
 	_run_discoveries = []
@@ -263,6 +271,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 
 
 func _on_stage_content_cleared(reason: String) -> void:
+	flush_pending_io()
 	if reason == "arena":
 		_stage_seen_before_arena.append_array(_attempt_seen)
 		_stage_found_before_arena.append_array(_attempt_found)
@@ -366,6 +375,7 @@ func _log(fields: Dictionary) -> void:
 
 
 func settle_run_log(outcome: String, totals: Dictionary) -> void:
+	flush_pending_io()
 	if run == null:
 		return
 	var profile = _profile()
@@ -379,7 +389,54 @@ func settle_run_log(outcome: String, totals: Dictionary) -> void:
 		last_error = "run tallies not saved: %s" % profile.last_error
 
 
+func _process(delta: float) -> void:
+	if not _pending_save and _pending_logs.is_empty():
+		return
+	var in_play: bool = flow != null and flow.has_method("in_play") and flow.in_play()
+	if not in_play:
+		flush_pending_io()
+		return
+	var root_node = flow.get("root")
+	if root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false)):
+		_pending_idle = 0.0
+		return
+	_pending_idle += delta
+	if _pending_idle >= 2.0:
+		flush_pending_io()
+
+
+func _exit_tree() -> void:
+	flush_pending_io()
+
+
+func _should_defer_io() -> bool:
+	if not Engine.is_in_physics_frame() or flow == null or not flow.has_method("in_play") or not flow.in_play():
+		return false
+	var root_node = flow.get("root")
+	return root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
+
+
+func flush_pending_io() -> void:
+	_pending_idle = 0.0
+	if _pending_save:
+		_pending_save = false
+		_write_save_now()
+	if not _pending_logs.is_empty():
+		var queued := _pending_logs.duplicate()
+		_pending_logs.clear()
+		for row in queued:
+			_append_line_now(String(row[0]), String(row[1]))
+
+
 func append_line(path: String, text: String) -> bool:
+	if _should_defer_io():
+		_pending_logs.append([path, text])
+		_pending_idle = 0.0
+		return true
+	return _append_line_now(path, text)
+
+
+func _append_line_now(path: String, text: String) -> bool:
 	var err := SafeStore.append_line(path, text)
 	if err != OK:
 		log_error = "cannot write %s: %s" % [path, error_string(err)]
@@ -411,6 +468,16 @@ func _load() -> void:
 
 
 func _save() -> void:
+	if _save_blocked:
+		return
+	if _should_defer_io():
+		_pending_save = true
+		_pending_idle = 0.0
+		return
+	_write_save_now()
+
+
+func _write_save_now() -> void:
 	if _save_blocked:
 		return
 	var path := storage_dir.path_join(STATE_FILE)

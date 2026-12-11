@@ -34,6 +34,7 @@ var in_arena := false
 var threat := 0
 var _rise_left := 0.0
 var _drawn := false
+var _last_blink_on := false
 
 
 func _init() -> void:
@@ -64,7 +65,10 @@ func rising() -> bool:
 func _process(delta: float) -> void:
 	if _rise_left > 0.0:
 		_rise_left = maxf(0.0, _rise_left - delta)
-		queue_redraw()
+		var blink_on := _rise_left > 0.0 and fmod(_rise_left * RISE_HZ, 1.0) >= 0.5
+		if blink_on != _last_blink_on or _rise_left == 0.0:
+			_last_blink_on = blink_on
+			queue_redraw()
 
 
 func _draw() -> void:

@@ -53,6 +53,7 @@ var ctx
 var views := {}
 var leaving: Array[MeshInstance3D] = []
 var _clock := 0.0
+var _fade_wait := 0.0
 var _last_eye := Vector3.INF
 var _furnace: Array = [0, null]
 var _visited := {}
@@ -370,10 +371,13 @@ func _process(delta: float) -> void:
 			list.append(furnace)
 		sync(list, true)
 	leave(delta)
-	var viewport := get_viewport()
-	var camera := viewport.get_camera_3d() if viewport != null else null
-	if camera != null:
-		fade_for(camera.global_position)
+	_fade_wait -= delta
+	if _fade_wait <= 0.0:
+		_fade_wait = 0.064
+		var viewport := get_viewport()
+		var camera := viewport.get_camera_3d() if viewport != null else null
+		if camera != null:
+			fade_for(camera.global_position)
 
 
 func _furnace_now() -> Dictionary:

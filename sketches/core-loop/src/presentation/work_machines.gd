@@ -78,10 +78,12 @@ const ROWS_PATH := "res://src/presentation/work_machine_rows.json"
 static var _rows := {}
 
 
+const CADENCE_SCAN_S := 0.1
 var ctx
 var map_id := ""
 var machines: Array = []
 var _built_for := -1
+var _cadence_wait := 0.0
 static var _scenes := {}
 
 
@@ -305,33 +307,54 @@ func _process(delta: float) -> void:
 
 
 func _tick(delta: float) -> void:
+	if machines.is_empty():
+		return
 	var motion_on := EnemyMotion.motion_scale > 0.0 and not MotionPrefs.reduced_motion
-	var player = ctx.get("player") if ctx != null else null
+	_cadence_wait -= delta
+	var scan_due := _cadence_wait <= 0.0
+	if scan_due:
+		_cadence_wait = CADENCE_SCAN_S
 	var ball_pos := Vector3.INF
 	var ball_speed := 0.0
-	if player != null and is_instance_valid(player):
-		if player.has_method("shown_position"):
-			ball_pos = player.shown_position()
-		if player.has_method("planar_velocity"):
-			ball_speed = player.planar_velocity().length()
-	var foes: Array = get_tree().get_nodes_in_group("enemy") if is_inside_tree() else []
+	var foes: Array = []
+	if scan_due and motion_on:
+		var player = ctx.get("player") if ctx != null else null
+		if player != null and is_instance_valid(player):
+			if player.has_method("shown_position"):
+				ball_pos = player.shown_position()
+			if player.has_method("planar_velocity"):
+				ball_speed = player.planar_velocity().length()
+		foes = get_tree().get_nodes_in_group("enemy") if is_inside_tree() else []
+	var react_r2 := REACT_RADIUS_M * REACT_RADIUS_M
 	for m in machines:
 		var want_cadence := 1.0
-		if motion_on and is_instance_valid(m.root):
+		if not motion_on:
+			m["want_cadence"] = 1.0
+		elif scan_due and is_instance_valid(m.root):
 			var pos: Vector3 = (m.root as Node3D).global_position
 			var bonus := 0.0
 			if ball_pos.is_finite():
-				var d_ball := Vector2(ball_pos.x - pos.x, ball_pos.z - pos.z).length()
-				if d_ball <= REACT_RADIUS_M:
-					var prox := 1.0 - d_ball / REACT_RADIUS_M
+				var dx_b := ball_pos.x - pos.x
+				var dz_b := ball_pos.z - pos.z
+				var d2_ball := dx_b * dx_b + dz_b * dz_b
+				if d2_ball <= react_r2:
+					var prox := 1.0 - sqrt(d2_ball) / REACT_RADIUS_M
 					bonus += clampf(ball_speed / SPEED_REF_MPS, 0.0, 1.0) * 0.45 * prox
 			var near_foes := 0
 			for foe in foes:
 				if is_instance_valid(foe) and foe is Node3D and not (foe.has_method("is_dead") and foe.is_dead()):
-					if Vector2(foe.global_position.x - pos.x, foe.global_position.z - pos.z).length() <= REACT_RADIUS_M:
+					var fpos: Vector3 = (foe as Node3D).global_position
+					var dx := fpos.x - pos.x
+					var dz := fpos.z - pos.z
+					if dx * dx + dz * dz <= react_r2:
 						near_foes += 1
+						if near_foes >= 3:
+							break
 			bonus += minf(0.30, float(near_foes) * 0.10)
 			want_cadence = clampf(1.0 + bonus, 1.0, MAX_CADENCE_MULT)
+			m["want_cadence"] = want_cadence
+		else:
+			want_cadence = float(m.get("want_cadence", 1.0))
 		var cadence := lerpf(float(m.get("cadence", 1.0)), want_cadence, minf(1.0, delta * 4.0) if delta > 0.0 else 1.0)
 		m["cadence"] = cadence
 		var step_dt := delta * cadence
@@ -355,6 +378,9 @@ func _apply(m: Dictionary, delta: float) -> void:
 
 
 func _conveyor(m: Dictionary, run: float) -> void:
+	if m.get("last_run", NAN) == run:
+		return
+	m["last_run"] = run
 	var placed := buckets(m.kind, run)
 	for pair in [["BeltFull", "full"], ["BeltEmpty", "empty"]]:
 		if not m.nodes.has(pair[0]):

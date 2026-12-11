@@ -897,7 +897,8 @@ var _mix_accum := 0.0
 
 func _process(delta: float) -> void:
 	clock += delta
-	_step_cannon_cues()
+	if not _cannon_queue.is_empty():
+		_step_cannon_cues()
 	if not _ace_ahead.is_empty():
 		_settle_ace_ahead()
 	if not sound_ready:
@@ -906,27 +907,31 @@ func _process(delta: float) -> void:
 		else:
 			_start_bake()
 			return
-	var mid_poll := (_poll_step % 4) == 0
-	var slow_poll := (_poll_step % 8) == 0
+	var mid_poll := (_poll_step % (8 if _horde_on_cached else 4)) == 0
+	var slow_poll := (_poll_step % (16 if _horde_on_cached else 8)) == 0
 	_poll_step += 1
 	_ear_accum += delta
 	_mix_accum += delta / maxf(Engine.time_scale, 0.05)
-	if is_inside_tree():
+	if is_inside_tree() and (ctx == null or ctx.flow == null or not ctx.flow.in_play() or get_tree().paused):
 		_step_menu_sounds()
 	engine.pause_gain = 0.45 if get_tree().paused else 1.0
 	if ace != null:
 		ace.pause_gain = engine.pause_gain
 	if mid_poll:
+		var r_node = ctx.get("root") if ctx != null else null
+		if r_node != null and is_instance_valid(r_node):
+			_horde_on_cached = bool(r_node.get_meta("horde_active", false))
 		_tend_mix(_mix_accum)
 		_mix_accum = 0.0
 		_tend_room()
+		_tend_hum()
 	_flush_flow()
 	if mid_poll:
 		_tend_kill_streak()
 	if slow_poll:
 		_warm_grid_key()
-	_play_due_notes()
-	_tend_hum()
+	if not _notes.is_empty():
+		_play_due_notes()
 	if mid_poll:
 		_tend_tally()
 		_tend_cadence()
@@ -1007,9 +1012,11 @@ func _pump(virtual_frames := -1) -> void:
 	var buffered := _ring_capacity - _music_pb.get_frames_available()
 	var target := _ring_capacity if _launch_armed else queue_target
 	var want_frames := frames if ace_live else maxi(0, target - buffered)
-	var max_chunk := (1024 if buffered < 1536 else 512) if ace_live else (256 if buffered >= 1024 else 512)
+	var max_chunk := (1024 if buffered < 1536 else 512) if ace_live else (256 if buffered >= 1024 else 384)
 	var wanted := mini(mini(frames, want_frames), max_chunk)
 	frames = _park_render_limit(wanted)
+	if not ace_live and not _launch_armed and _horde_on_cached and buffered >= 1792:
+		frames = 0
 	if frames > 0 and (ace_live or frames >= 192 or buffered * 4 < queue_target * 3):
 		_render_music(frames, ace_live)
 		_music_pb.push_buffer(out_music)
@@ -1757,6 +1764,7 @@ const HORDE_MOOK_TICK_CAP := 1
 const HORDE_GATED_ENEMY_KINDS := ["enemy_rebounded", "enemy_pinned", "swarm_scattered", "tenacity_gained",
 	"shield_vaulted", "hold_broken", "hold_ended", "enemy_ringed_out"]
 var _horde_tick_id := -1
+var _horde_on_cached := false
 var _horde_sfx_count := 0
 var _horde_kind_counts := {}
 
@@ -2054,16 +2062,16 @@ func cue_context() -> Dictionary:
 func _admit_horde_event(kind: String, cap := HORDE_MOOK_TICK_CAP) -> bool:
 	if not sound_ready:
 		return true
-	var root_node = ctx.get("root") if ctx != null else null
-	var horde_on: bool = root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
-	if not horde_on:
-		return true
 	var tick_id := int(Engine.get_process_frames())
 	if tick_id != _horde_tick_id:
 		_horde_tick_id = tick_id
 		_horde_sfx_count = 0
 		_horde_kind_counts.clear()
-	var total_cap := 1 if _live_sfx_voices() >= 12 else HORDE_SFX_TICK_CAP
+		var root_node = ctx.get("root") if ctx != null else null
+		_horde_on_cached = root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
+	if not _horde_on_cached:
+		return true
+	var total_cap := 1 if _live_sfx_voices() >= 8 else HORDE_SFX_TICK_CAP
 	if _horde_sfx_count >= total_cap:
 		return false
 	var count := int(_horde_kind_counts.get(kind, 0))
@@ -3139,6 +3147,8 @@ func _on_scrap(amount: int, _at: Vector3, _total: int) -> void:
 
 func _on_cogs(amount: int, _total: int) -> void:
 	var rung: int = cog_streak.bump(Time.get_ticks_msec())
+	if not _admit_horde_event("cogs_collected", 1):
+		return
 	play("cogs_collected", minf(amount, 5.0) * 0.6, Harmony.ratio(Harmony.pentatonic_step(rung)))
 
 

@@ -15,7 +15,7 @@ const CLEARANCE := 0.6
 const BAND := 1.0
 const BACKING := 0.5
 const LIFT := 0.12
-const STEPS := 14
+const STEPS := 10
 const CRACK_REACH := 0.55
 const CRACK_SWING := 0.45
 const CRACK_BACKING := 0.5
@@ -23,8 +23,8 @@ const CRACK_MARK := 0.2
 const OUTLINE := 0.2
 const CRACK_AT := [0.08, 0.5, 0.92]
 const PRIORITY := -3
-const REBUILD_FRAMES := 6
-const REBUILD_M := 0.5
+const REBUILD_FRAMES := 12
+const REBUILD_M := 1.2
 const FIRST_FIT_FRAMES := 2
 const CHEVRON_OUTER_OFFSET := 0.85
 
@@ -47,6 +47,11 @@ var _since_build := 0
 var _fit_wait := 0
 var _phase := 1
 var _clock := 0.0
+var _last_backing_col := Color(-1, -1, -1, -1)
+var _last_mark_col := Color(-1, -1, -1, -1)
+var _last_back_col := Color(-1, -1, -1, -1)
+var _last_arc_cols: Array[Color] = []
+var _last_arc_lit: Array[int] = []
 
 
 func bind(warden: Node3D) -> void:
@@ -192,19 +197,39 @@ func _sync() -> void:
 		_build(foot)
 	elif global_position != foot:
 		global_position = foot
-	_backing_material.albedo_color = crack_backing()
+	var b_col := crack_backing()
+	if b_col != _last_backing_col:
+		_last_backing_col = b_col
+		_backing_material.albedo_color = b_col
+		_back_material.albedo_color = b_col
+	if _last_arc_cols.size() != ARCS:
+		_last_arc_cols.resize(ARCS)
+		_last_arc_lit.resize(ARCS)
+		for i in ARCS:
+			_last_arc_cols[i] = Color(-1, -1, -1, -1)
+			_last_arc_lit[i] = -1
 	for i in ARCS:
-		_arc_materials[i].albedo_color = arc_color(i)
-		_arc_meshes[i].visible = lit(i)
-		_edge_meshes[i].visible = not lit(i)
+		var a_col := arc_color(i)
+		if a_col != _last_arc_cols[i]:
+			_last_arc_cols[i] = a_col
+			_arc_materials[i].albedo_color = a_col
+		var is_lit := 1 if lit(i) else 0
+		if is_lit != _last_arc_lit[i]:
+			_last_arc_lit[i] = is_lit
+			_arc_meshes[i].visible = is_lit == 1
+			_edge_meshes[i].visible = is_lit == 0
 	var cracked := cracked_arc()
 	if cracked != _crack_index:
 		_crack_index = cracked
 		_build_crack()
-	_crack_back.visible = cracked >= 0
-	_crack_mark.visible = cracked >= 0
-	_back_material.albedo_color = crack_backing()
-	_mark_material.albedo_color = crack_color()
+	var crack_vis := cracked >= 0
+	if _crack_back.visible != crack_vis:
+		_crack_back.visible = crack_vis
+		_crack_mark.visible = crack_vis
+	var m_col := crack_color()
+	if m_col != _last_mark_col:
+		_last_mark_col = m_col
+		_mark_material.albedo_color = m_col
 	_sync_phase_chevrons()
 
 

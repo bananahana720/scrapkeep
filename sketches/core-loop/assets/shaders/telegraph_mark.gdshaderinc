@@ -17,10 +17,10 @@
 //   4 chevron: tip at radius clip.z along ray CUSTOM0.xy, offset CUSTOM0.zw in tip frame
 //   5 curtain: on ray CUSTOM0.xy at radius clip.w, height baked
 #ifdef DEPTH_AWARE
-render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx, unshaded;
+render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded;
 uniform float depth_pull = 0.3;
 #else
-render_mode blend_mix, depth_draw_opaque, cull_disabled, diffuse_burley, specular_schlick_ggx, unshaded, depth_test_disabled;
+render_mode blend_mix, depth_draw_opaque, cull_disabled, unshaded, depth_test_disabled;
 #endif
 
 #ifdef STRIPES

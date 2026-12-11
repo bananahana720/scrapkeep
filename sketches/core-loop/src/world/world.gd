@@ -101,6 +101,8 @@ var _was_grounded := true
 var _on_barge := false
 var cinder_heat := CinderHeat.new()
 var _on_cinder := false
+var _director_scan_tick := 0
+var _director_alive_cached := -1
 
 
 func setup(ctx_ref) -> void:
@@ -454,7 +456,7 @@ func _on_baited_hazard_kill(info: Dictionary) -> void:
 
 func _on_enemy_struck(enemy: Node3D, kind: String, _force: float) -> void:
 	cinder_heat.struck()
-	if is_instance_valid(enemy) and enemy.has_method("note_player_bait"):
+	if is_instance_valid(enemy) and not enemy.has_method("on_reaction_hit") and enemy.has_method("note_player_bait"):
 		enemy.note_player_bait(kind)
 
 
@@ -595,7 +597,8 @@ func _physics_process(delta: float) -> void:
 	if not calm_bay and not riding:
 		_watch_rogue(ball)
 	_watch_layer(delta, ball)
-	flood.render()
+	if flood.visible:
+		flood.render()
 	if not ctx.calm and not calm_bay:
 		player.add_external_accel(flood.external_accel(ball, velocity) + events.push(ball, velocity))
 	if not calm_bay:
@@ -841,6 +844,8 @@ func _spawn_vault() -> void:
 
 func _author_director(def := {}) -> void:
 	director.author(def, ctx.stages)
+	_director_scan_tick = 0
+	_director_alive_cached = -1
 
 
 func director_alive() -> int:
@@ -883,8 +888,11 @@ func _step_director(delta: float) -> void:
 	if _build_clock >= BUILD_REFRESH and ctx.spawner != null and ctx.spawner.has_method("build_read"):
 		_build_clock = 0.0
 		director.build = ctx.spawner.build_read()
-	_dismiss_left_packs()
-	var alive := director_held()
+	_director_scan_tick += 1
+	if _director_alive_cached < 0 or _director_alive_cached <= 24 or (_director_scan_tick % 6) == 0 or not director.arrivals.is_empty():
+		_dismiss_left_packs()
+		_director_alive_cached = director_held()
+	var alive := _director_alive_cached
 	var ball: Vector3 = ctx.player.ball_position()
 	var v: Vector3 = ctx.player.state.velocity
 	var forward: Vector3 = ctx.heading()

@@ -467,9 +467,9 @@ func _advance_park(delta: float, ball: Vector3, velocity: Vector3, context: Dict
 	_park_tier = int(context.get("clock_tier", _park_tier))
 	for phase in context.get("warden_phases", []):
 		notify_warden_phase(phase)
-	var ctx := context.duplicate(true)
+	var ctx := context.duplicate(false)
 	ctx.merge({"clock_s": stage_time, "ball": ball, "velocity": velocity, "delta_s": delta,
-		"grounded": context.get("grounded", ball.y <= float(_park_height.call(ball.x, ball.z)) + float(context.get("ball_radius_m", 1.2)))}, true)
+		"grounded": context.get("grounded", ball.y <= float(_park_height.call(ball.x, ball.z)) + float(context.get("ball_radius_m", 1.2)))}, false)
 	for state in _park_states:
 		state.context = ctx
 		if state.phase == LIVE:

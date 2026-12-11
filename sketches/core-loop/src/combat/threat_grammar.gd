@@ -18,7 +18,7 @@ const PRIORITY := 40
 const LIVE_PRIORITY := PRIORITY + 1
 const LINE_UNDER_PRIORITY := PRIORITY - 1
 const LINE_PRIORITY := PRIORITY + 2
-const SEGMENTS := 72
+const SEGMENTS := 48
 const AREA_ALPHA := 0.1
 const HOSTILE_AREA_ALPHA := 0.22
 const EDGE_ALPHA := 0.95
@@ -142,6 +142,7 @@ static func reset_for_tests() -> void:
 	visual_proto = DEFAULT_PROTO
 	Painter._look = ""
 	Painter._held_looks.clear()
+	Painter._static_layer_mats.clear()
 	Painter._materials.clear()
 	Painter.materials_built = 0
 	Painter._warmed = false
@@ -199,7 +200,7 @@ const DRIVEN_LAYERS := ["stripe", "stripe_motion", "motion", "motion_under"]
 
 enum Drive { PASS, RADIAL, LANE, DOTS, CHEVRON, CURTAIN }
 const FAR := 1.0e9
-const CURTAIN_STEPS := 48
+const CURTAIN_STEPS := 24
 const FILL_STENCIL := {"fill": 1, "area": 2, "swept": 4, "run": 8, "live": 16, "reach": 32}
 const FILL_SORT := {"area": -6000.0, "reach": -5000.0, "fill": -4000.0, "run": -3000.0, "swept": -2000.0, "live": -1000.0}
 
@@ -1309,6 +1310,7 @@ class Painter:
 		return look_now() in ["classic", "tape"]
 
 	static var _materials := {}
+	static var _static_layer_mats := {}
 	static var materials_built := 0
 	static var _warmed := false
 
@@ -1406,6 +1408,33 @@ class Painter:
 			instance.set_instance_shader_parameter("clip", Vector4.ZERO)
 			instance.set_instance_shader_parameter("alpha_scale", 0.0)
 			holder.add_child(instance)
+		var tri_arrays := []
+		tri_arrays.resize(Mesh.ARRAY_MAX)
+		tri_arrays[Mesh.ARRAY_VERTEX] = PackedVector3Array([Vector3.ZERO, Vector3(0.01, 0.0, 0.0), Vector3(0.0, 0.0, 0.01)])
+		tri_arrays[Mesh.ARRAY_COLOR] = PackedColorArray([Color.WHITE, Color.WHITE, Color.WHITE])
+		var tri_mesh := ArrayMesh.new()
+		tri_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tri_arrays)
+		for rp in [PRIORITY, LINE_PRIORITY, LINE_UNDER_PRIORITY]:
+			for nd in [true, false]:
+				var smat := StandardMaterial3D.new()
+				smat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+				smat.cull_mode = BaseMaterial3D.CULL_DISABLED
+				smat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+				smat.no_depth_test = nd
+				smat.vertex_color_use_as_albedo = true
+				smat.vertex_color_is_srgb = true
+				smat.render_priority = rp
+				smat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+				smat.distance_fade_min_distance = LENS_CLEAR
+				smat.distance_fade_max_distance = LENS_FULL
+				_held_looks["warm_%d_%s" % [rp, str(nd)]] = smat
+				var si := MeshInstance3D.new()
+				si.top_level = true
+				si.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+				si.extra_cull_margin = 16384.0
+				si.mesh = tri_mesh
+				si.material_override = smat
+				holder.add_child(si)
 		_free_after_frames(holder, 3)
 		return holder
 
@@ -1491,6 +1520,8 @@ class Painter:
 					_append_custom(c0, m.get("c0"), mlen)
 					_append_custom(c1, m.get("c1"), mlen)
 			_set_layer(layer, verts, colors, c0, c1, custom and layer_governed(all, layer))
+
+	var _layer_middles := {}
 
 	func _heights_under(all: Array, layers: Array) -> Dictionary:
 		var heights := {}
@@ -1604,6 +1635,8 @@ class Painter:
 		var mesh := ArrayMesh.new()
 		mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays, [], {}, flags)
 		instance.mesh = mesh
+		if layer in TINTED_LAYERS:
+			_layer_middles[layer] = mesh.get_aabb().get_center()
 
 	func _fill_class(layer: String) -> String:
 		if not layer.begins_with("stripe"):
@@ -1628,11 +1661,15 @@ class Painter:
 		return PRIORITY
 
 	func pull_toward_eye() -> void:
-		var cam := get_viewport().get_camera_3d() if is_inside_tree() else null
+		if not is_visible_in_tree():
+			return
+		var cam := get_viewport().get_camera_3d()
 		if cam == null:
 			return
 		var cam_pos := cam.global_position
-		if _last_pull_cam != Vector3.INF and cam_pos.distance_squared_to(_last_pull_cam) < 0.04:
+		var dist_sq := cam_pos.distance_squared_to(_last_pull_cam) if _last_pull_cam != Vector3.INF else INF
+		var thresh := 0.25 if cam_pos.distance_squared_to(centre) > 36.0 else 0.04
+		if dist_sq < thresh:
 			return
 		_last_pull_cam = cam_pos
 		for layer in TINTED_LAYERS:
@@ -1641,7 +1678,8 @@ class Painter:
 			var instance: MeshInstance3D = _layers[layer]
 			if not instance.visible or instance.mesh == null or (instance.material_override as StandardMaterial3D).no_depth_test:
 				continue
-			var middle := instance.global_basis * instance.mesh.get_aabb().get_center()
+			var middle_local: Vector3 = _layer_middles.get(layer, Vector3.ZERO)
+			var middle := instance.global_basis * middle_local
 			instance.global_position = (cam_pos - middle).normalized() * DEPTH_PULL
 
 	var _pulls := false
@@ -1674,25 +1712,37 @@ class Painter:
 			_layers[layer] = instance
 			return instance
 		var need_depth_pull := soft_on() and layer in TINTED_LAYERS
-		var mat := StandardMaterial3D.new()
-		mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-		mat.no_depth_test = not need_depth_pull
+		var priority := _priority(layer)
+		var striped := layer.begins_with("stripe") and striped_on()
+		var is_fence := layer == "fence"
+		var mat: StandardMaterial3D
+		if layer != "fill":
+			var mkey := "%d_%s_%s_%s" % [priority, str(need_depth_pull), str(is_fence), str(striped)]
+			if _static_layer_mats.has(mkey):
+				mat = _static_layer_mats[mkey]
+		if mat == null:
+			mat = StandardMaterial3D.new()
+			mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+			mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+			mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+			mat.no_depth_test = not need_depth_pull
+			mat.vertex_color_use_as_albedo = true
+			mat.vertex_color_is_srgb = true
+			mat.render_priority = priority
+			mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+			mat.distance_fade_min_distance = FENCE_CLEAR if is_fence else LENS_CLEAR
+			mat.distance_fade_max_distance = FENCE_FULL if is_fence else LENS_FULL
+			if striped:
+				mat.albedo_texture = stripe_texture()
+				mat.uv1_triplanar = true
+				mat.uv1_world_triplanar = true
+				mat.uv1_scale = Vector3.ONE / (STRIPE_PITCH * sqrt(2.0))
+			if layer != "fill":
+				var mkey := "%d_%s_%s_%s" % [priority, str(need_depth_pull), str(is_fence), str(striped)]
+				_static_layer_mats[mkey] = mat
 		if not mat.no_depth_test:
 			_pulls = true
 			set_process(true)
-		mat.vertex_color_use_as_albedo = true
-		mat.vertex_color_is_srgb = true
-		mat.render_priority = _priority(layer)
-		mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
-		mat.distance_fade_min_distance = FENCE_CLEAR if layer == "fence" else LENS_CLEAR
-		mat.distance_fade_max_distance = FENCE_FULL if layer == "fence" else LENS_FULL
-		if layer.begins_with("stripe") and striped_on():
-			mat.albedo_texture = stripe_texture()
-			mat.uv1_triplanar = true
-			mat.uv1_world_triplanar = true
-			mat.uv1_scale = Vector3.ONE / (STRIPE_PITCH * sqrt(2.0))
 		var look := "striped" if mat.albedo_texture != null else "plain"
 		if not _held_looks.has(look):
 			_held_looks[look] = mat

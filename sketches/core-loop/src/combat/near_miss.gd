@@ -101,7 +101,7 @@ func step(delta: float) -> void:
 		return
 	var at: Vector3 = ball.call()
 	var group_count := get_tree().get_node_count_in_group(Threat.GROUP)
-	if group_count != _watch.size() or (Engine.get_physics_frames() % 6) == 0:
+	if group_count != _watch.size() or (Engine.get_physics_frames() % 24) == 0:
 		for node in get_tree().get_nodes_in_group(Threat.GROUP):
 			var id := node.get_instance_id()
 			if not _watch.has(id) and node.has_method("contains") and node.has_method("descriptor"):

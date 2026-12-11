@@ -185,11 +185,16 @@ class Bus:
 		queue.append(c)
 		return true
 
-	func run(resolver: Callable, rng: RandomNumberGenerator) -> void:
+	func run(resolver: Callable, rng: RandomNumberGenerator, max_roots := 0) -> void:
 		if pending.is_empty():
 			return
-		var roots := pending
-		pending = []
+		var roots: Array
+		if max_roots > 0 and pending.size() > max_roots:
+			roots = pending.slice(0, max_roots)
+			pending = pending.slice(max_roots)
+		else:
+			roots = pending
+			pending = []
 		for root in roots:
 			_pass(root, resolver, rng.randf())
 

@@ -36,6 +36,7 @@ var _board_before: Array = []
 var _wo_tracker := {}
 var _wo_shift_paid := {}
 var _story_chapter_hook := Callable()
+var _rogue_by_kind := {}
 
 
 func set_story_chapter_hook(resolver: Callable) -> void:
@@ -51,6 +52,11 @@ func setup(events, run, profile, now := Callable(), codex = null) -> void:
 	_board_before = ShiftBoard.stamped_ids(profile)
 	_wo_tracker = {}
 	_wo_shift_paid = {}
+	if _rogue_by_kind.is_empty():
+		for node_id in PilotStory.PATCH_TRAIL:
+			var rk := String(PilotStory.PATCH_TRAIL[node_id].get("rogue_kind", ""))
+			if rk != "":
+				_rogue_by_kind[rk] = String(node_id)
 	_active_rows = Achievements.all_rows() if rows == Achievements.ROWS else rows
 	_rows_on.clear()
 	for id in _active_rows:
@@ -341,6 +347,7 @@ func _fact(signal_name: String, names: Array, values: Array) -> void:
 	var fact := {}
 	for i in names.size():
 		fact[names[i]] = values[i]
+	var is_bot := _is_bot_driven()
 	if signal_name == "world_entered":
 		_world = int(fact.get("world", 0))
 	elif signal_name == "run_started":
@@ -351,19 +358,19 @@ func _fact(signal_name: String, names: Array, values: Array) -> void:
 		if _run != null:
 			for sid in WorkOrders.SHIFT_ORDERS:
 				_run.settled.erase(WorkOrders.SETTLE_ORDER_PREFIX + String(sid))
-		_wo_tracker = WorkOrders.begin_run(_run, _profile, _is_bot_driven(), _is_sitting())
+		_wo_tracker = WorkOrders.begin_run(_run, _profile, is_bot, _is_sitting())
 	elif signal_name == "run_ended":
 		_won = bool(fact.get("won", false))
 	elif signal_name == "boss_defeated" and _world_now() >= 1 and _world_now() <= LEDGER_WORLDS:
 		settle(LEDGER_FOUND % _world_now())
-	elif signal_name == "enemy_killed" and not _is_bot_driven():
-		var rogue_id := PilotStory.patch_rogue_for_kind(String(fact.get("kind", "")))
+	elif signal_name == "enemy_killed" and not is_bot:
+		var rogue_id := String(_rogue_by_kind.get(String(fact.get("kind", "")), ""))
 		if rogue_id != "":
 			if _codex != null and _codex.has_method("mark_known"):
 				_codex.mark_known(rogue_id)
 			if _events != null and _events.has_signal("world_fact"):
 				_events.world_fact.emit("rogue_downed", fact.get("at", Vector3.ZERO))
-	elif signal_name == "trade_taken" and _profile != null and not _is_bot_driven():
+	elif signal_name == "trade_taken" and _profile != null and not is_bot:
 		var tkind := String(fact.get("kind", ""))
 		if tkind == "trade_risk":
 			_profile.add_stat("habit.trade_risk", 1.0)
@@ -371,14 +378,14 @@ func _fact(signal_name: String, names: Array, values: Array) -> void:
 			_profile.add_stat("habit.trade_safe", 1.0)
 	for id in _rows_on.get(signal_name, []):
 		_evaluate(id, fact)
-	if not _wo_tracker.is_empty() and _profile != null and not _is_bot_driven():
+	if not _wo_tracker.is_empty() and _profile != null and not is_bot:
 		var ctx := {"world": _world_now(), "pilot": _run.class_id() if _run != null else "", "run_tier": _run_tier_now()}
 		var done_orders := WorkOrders.eval_fact(_wo_tracker, signal_name, fact, ctx)
 		for order_id in done_orders:
 			_complete_work_order(order_id)
 	if signal_name == "run_ended":
 		_record_run_habits()
-		WorkOrders.close_run(_run, _profile, _wo_tracker, _is_bot_driven(), _is_sitting())
+		WorkOrders.close_run(_run, _profile, _wo_tracker, is_bot, _is_sitting())
 		_close_shift()
 	if SAVE_POINTS.has(signal_name) and _profile.can_save:
 		_profile.save()

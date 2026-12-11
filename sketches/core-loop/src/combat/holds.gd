@@ -285,12 +285,22 @@ func _grant_tenacity() -> void:
 	ctx.events.tenacity_gained.emit(TENACITY_IMMUNE)
 
 
+var _had_lines := false
+
+
 func _process(_delta: float) -> void:
 	if player == null:
 		return
+	if active.is_empty():
+		if _had_lines:
+			_lines.mesh.clear_surfaces()
+			_had_lines = false
+		_draw_bracket(Vector3.ZERO)
+		return
 	var ball: Vector3 = player.shown_position()
 	var mesh: ImmediateMesh = _lines.mesh
-	mesh.clear_surfaces()
+	if _had_lines or not active.is_empty():
+		mesh.clear_surfaces()
 	var drew := false
 	for hold in active.values():
 		var source = hold["source"].get_ref()
@@ -303,6 +313,7 @@ func _process(_delta: float) -> void:
 		_stripes(mesh, from, ball)
 	if drew:
 		mesh.surface_end()
+	_had_lines = drew
 	_draw_bracket(ball)
 
 

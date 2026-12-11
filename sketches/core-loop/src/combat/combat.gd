@@ -69,6 +69,7 @@ const HordePool := preload("res://src/combat/horde_pool.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
 const HORDE_NEAR_CAP := 24
+const HORDE_ACTIVE_NEAR_CAP := 24
 const HORDE_MID_CAP := 6
 const LOD_PRESETS := {
 	"A": {"near_promote": 45.0, "near_demote": 55.0, "far_promote": 105.0, "far_demote": 120.0},
@@ -414,6 +415,8 @@ var horde_lod_enabled := true
 var horde_lod_threshold := HORDE_NEAR_CAP
 var _lod_far_proxies := {}
 var _lod_non_near: Array[EnemyBase] = []
+var _lod_mid_list: Array[EnemyBase] = []
+var _plated_enemies: Array = []
 var _enemy_group_dirty := true
 var _reaction_lean_target: Node3D = null
 
@@ -822,17 +825,18 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 		spatial_hash.remove(enemy)
 		_enemy_group_dirty = true
 		consumables.erase_frozen(id)
-		_primed.erase(id)
-		_prow_until.erase(id)
+		if not _primed.is_empty(): _primed.erase(id)
+		if not _prow_until.is_empty(): _prow_until.erase(id)
 		_record_retirement(_class_for_id(id, kind))
-		_clamped.erase(id)
-		_heated.erase(id)
-		_drop_exposed(id)
-		_drop_exposed(_arc_key(id))
-		_boss_add_ids.erase(id)
-		_pendulum_zapped.erase(id)
-		_pulled_recent.erase(id)
-		_hot_wire_cd.erase(id)
+		if not _clamped.is_empty(): _clamped.erase(id)
+		if not _heated.is_empty(): _heated.erase(id)
+		if not _exposed.is_empty():
+			_drop_exposed(id)
+			_drop_exposed(_arc_key(id))
+		if not _boss_add_ids.is_empty(): _boss_add_ids.erase(id)
+		if not _pendulum_zapped.is_empty(): _pendulum_zapped.erase(id)
+		if not _pulled_recent.is_empty(): _pulled_recent.erase(id)
+		if not _hot_wire_cd.is_empty(): _hot_wire_cd.erase(id)
 		if ally_husks != null and ghost_shift_unlocked():
 			ally_husks.record_wreck(enemy))
 	if enemy.has_signal("fired"):
@@ -1060,7 +1064,7 @@ func _hook_primer_mesh(hit: Dictionary) -> void:
 
 
 func _hook_companion_ram(hit: Dictionary) -> void:
-	if ctx == null or ctx.run == null:
+	if ctx == null or ctx.run == null or ctx.run.companion.is_empty():
 		return
 	var kind: String = String(hit.get("kind", ""))
 	if kind == "":
@@ -1155,7 +1159,11 @@ func _assist_targets(shape: String, at: Vector3, ball: Vector3, dir: Vector3, ra
 	var found := []
 	var nearest: Node3D = null
 	var best := INF
-	var candidates := spatial_hash.query_radius(at, radius * 2.5, 2.5) if (shape != "lane" and spatial_hash.size() > 0) else _enemies_pool()
+	var candidates: Array
+	if spatial_hash.size() > 0:
+		candidates = spatial_hash.query_radius(ball + dir * radius, radius * 1.5, 2.5) if shape == "lane" else spatial_hash.query_radius(at, radius * 2.5, 2.5)
+	else:
+		candidates = _enemies_pool()
 	for enemy in candidates:
 		if DamageDoor.dead(enemy) or _fights_posture(enemy):
 			continue
@@ -1197,6 +1205,8 @@ func _primer_hit(enemy: Node3D, kind: String, cls: String, _result := {}) -> Str
 
 
 func _primer_driver(enemy: Node3D, kind: String, cls: String) -> Dictionary:
+	if ctx == null or ctx.run == null or ctx.run.companion.is_empty():
+		return {}
 	var piece := Companion.seated(ctx.run.companion, Companion.CONDUCTIVE_PRIMER)
 	if piece == "" or _fights_posture(enemy):
 		return {}
@@ -1746,7 +1756,7 @@ func _physics_process(delta: float) -> void:
 	_step_escape_lane()
 	var tick := _sim_tick
 	_sim_tick += 1
-	var rebuild_stride := 12 if spatial_hash.size() > HORDE_NEAR_CAP else 2
+	var rebuild_stride := 18 if spatial_hash.size() > HORDE_NEAR_CAP else 2
 	if tick % rebuild_stride == 0 or (spatial_hash.size() <= HORDE_NEAR_CAP and _enemy_group_dirty):
 		var enemies_raw := get_tree().get_nodes_in_group("enemy")
 		spatial_hash.rebuild(enemies_raw, tick)
@@ -1805,7 +1815,7 @@ func _physics_process(delta: float) -> void:
 	else:
 		_horde_mid_cache.clear()
 		mid_range = local_enemies
-	var bolt_range := (spatial_hash.query_radius(ball_now, 42.0) if bolts.live() > 0 else []) if horde_active else enemies
+	var bolt_range := (mid_range if bolts.live() > 0 else []) if horde_active else enemies
 	var ball_near: Array = []
 	if need_ball_near:
 		if not horde_active:
@@ -1818,7 +1828,7 @@ func _physics_process(delta: float) -> void:
 	_step_cross_synergies(delta, mid_range)
 	_step_grapple_mutations(delta, ball_near if is_hooked else mid_range)
 	_step_kinetic_pylon(delta, mid_range)
-	_step_kest_fuse_trace(delta, enemies)
+	_step_kest_fuse_trace(delta, mid_range if horde_active else enemies)
 	if relic_swaps != null: relic_swaps.step(delta, mid_range)
 	var has_bolts: bool = int(bolts.live()) > 0
 	var has_sticky: bool = not sticky.charges.is_empty()
@@ -1857,13 +1867,13 @@ func _physics_process(delta: float) -> void:
 	_decay_shred(delta)
 	if horde_active:
 		var tint_slice: Array = []
-		var tint_slot := int(tick % 6)
-		for enemy in enemies:
+		var tint_slot := int(tick % 8)
+		for enemy in _plated_enemies:
 			if not is_instance_valid(enemy):
 				continue
 			if enemy is EnemyBase:
 				var eb := enemy as EnemyBase
-				if eb.plating > 0.0 and not eb.is_dead() and (eb.lod_tier == EnemyBase.LodTier.NEAR or not eb.is_proxy_rendered()) and (eb.lod_slot_id() % 6) == tint_slot:
+				if eb.plating > 0.0 and not eb.is_dead() and (eb.lod_tier == EnemyBase.LodTier.NEAR or not eb.is_proxy_rendered()) and (eb.tint_state == "" or (eb.lod_slot_id() % 8) == tint_slot):
 					tint_slice.append(eb)
 			else:
 				tint_slice.append(enemy)
@@ -1884,9 +1894,9 @@ var _sim_tick := 0
 var _lod_ranked_cache: Array = []
 var _horde_mid_cache: Array = []
 var _lod_near_buckets: Array = [[], [], [], [], []]
-var _lod_near_outer_buckets: Array = [[], [], [], [], [], [], [], []]
-var _lod_mid_buckets: Array = [[], [], [], [], [], [], [], [], [], []]
-var _lod_far_buckets: Array = [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []]
+var _lod_near_outer_buckets: Array = [[], [], [], [], [], [], [], [], [], []]
+var _lod_mid_buckets: Array = [[], [], [], [], [], [], [], [], [], [], [], []]
+var _lod_far_buckets: Array = [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []]
 var _lod_candidates: Array[EnemyBase] = []
 var _lod_d2 := PackedFloat32Array()
 var _lod_keys := PackedInt64Array()
@@ -1913,21 +1923,21 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 		for eb in near_now:
 			if is_instance_valid(eb) and not eb.is_dead():
 				eb.step_near_due(delta, tick)
-		var near_outer_now: Array = _lod_near_outer_buckets[(tick + 1) % 8]
+		var near_outer_now: Array = _lod_near_outer_buckets[(tick + 1) % 10]
 		for eb in near_outer_now:
 			if is_instance_valid(eb) and not eb.is_dead():
 				eb.step_near_due(delta, tick)
 	var count_changed := enemies.size() != _lod_last_count
 	if horde_lod_enabled and enemies.size() > 8 and not _lod_non_near.is_empty():
-		var mid_now: Array = _lod_mid_buckets[(tick + 2) % 10]
+		var mid_now: Array = _lod_mid_buckets[(tick + 2) % 12]
 		for eb in mid_now:
 			if is_instance_valid(eb) and not eb.is_dead():
 				eb.step_lod_due(delta, tick)
-		var mid_half: Array = _lod_mid_buckets[(tick + 7) % 10]
+		var mid_half: Array = _lod_mid_buckets[(tick + 8) % 12]
 		for eb in mid_half:
 			if is_instance_valid(eb) and not eb.is_dead() and eb.is_telegraphing():
 				eb.step_lod_due(delta, tick)
-		var far_now: Array = _lod_far_buckets[(tick + 3) % 16]
+		var far_now: Array = _lod_far_buckets[(tick + 3) % 20]
 		for eb in far_now:
 			if is_instance_valid(eb) and not eb.is_dead():
 				eb.step_lod_due(delta, tick)
@@ -1939,7 +1949,7 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 				var eb := e as EnemyBase
 				if eb.lod_tier != EnemyBase.LodTier.NEAR:
 					eb.step_lod_tick(delta, tick)
-	var do_rank: bool = (tick + 3) % 20 == 0 or _lod_ranked_cache.is_empty() or absi(enemies.size() - _lod_last_count) >= 6 or (enemies.size() <= HORDE_NEAR_CAP and _lod_last_count > HORDE_NEAR_CAP)
+	var do_rank: bool = (tick + 3) % 30 == 0 or _lod_ranked_cache.is_empty() or absi(enemies.size() - _lod_last_count) >= 6 or (enemies.size() <= HORDE_NEAR_CAP and _lod_last_count > HORDE_NEAR_CAP)
 	var do_proxies: bool = (tick + 1) % 10 == 0 or do_rank
 	if not do_proxies and enemies.size() > 8:
 		return
@@ -1952,6 +1962,8 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 	var ball: Vector3 = ctx.player.ball_position()
 	if not horde_lod_enabled or enemies.size() <= 8:
 		_lod_non_near.clear()
+		_lod_mid_list.clear()
+		_plated_enemies.clear()
 		for b in _lod_near_buckets:
 			(b as Array).clear()
 		for b in _lod_near_outer_buckets:
@@ -1974,6 +1986,8 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 	if do_rank:
 		_lod_ranked_cache.clear()
 		_lod_non_near.clear()
+		_lod_mid_list.clear()
+		_plated_enemies.clear()
 		for b in _lod_near_buckets:
 			(b as Array).clear()
 		for b in _lod_near_outer_buckets:
@@ -1990,11 +2004,16 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 		var candidates_d2 := _lod_d2
 		var rank_keys := _lod_keys
 		for e in enemies:
-			if not is_instance_valid(e) or not (e is EnemyBase):
+			if not is_instance_valid(e):
+				continue
+			if not (e is EnemyBase):
+				_plated_enemies.append(e)
 				continue
 			var eb := e as EnemyBase
 			if eb.is_dead():
 				continue
+			if eb.plating > 0.0:
+				_plated_enemies.append(eb)
 			var d2 := eb.global_position.distance_squared_to(ball)
 			var sticky_bias := 0.85 if eb.lod_tier == EnemyBase.LodTier.NEAR else 1.0
 			var idx := candidates.size()
@@ -2016,7 +2035,7 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 				next_tier = EnemyBase.LodTier.NEAR
 				rank_now = near_used
 				near_used += 1
-			elif near_used < HORDE_NEAR_CAP and (d2 <= near_p2 or (prev == EnemyBase.LodTier.NEAR and d2 <= near_d2)):
+			elif near_used < HORDE_ACTIVE_NEAR_CAP and (d2 <= near_p2 or (prev == EnemyBase.LodTier.NEAR and d2 <= near_d2)):
 				next_tier = EnemyBase.LodTier.NEAR
 				rank_now = near_used
 				near_used += 1
@@ -2034,19 +2053,21 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 			if next_tier == EnemyBase.LodTier.NEAR:
 				eb.set_lod_separation(Vector3.ZERO)
 				if horde_on and (rank_now >= 4 or not eb.is_physics_processing()):
-					if rank_now >= 12:
-						(_lod_near_outer_buckets[eb.lod_slot_id() % 8] as Array).append(eb)
+					if rank_now >= 8:
+						(_lod_near_outer_buckets[eb.lod_slot_id() % 10] as Array).append(eb)
 					else:
 						(_lod_near_buckets[eb.lod_slot_id() % 5] as Array).append(eb)
 			else:
 				_lod_non_near.append(eb)
 				var slot := eb.lod_slot_id()
 				if next_tier == EnemyBase.LodTier.MID:
-					(_lod_mid_buckets[slot % 10] as Array).append(eb)
+					_lod_mid_list.append(eb)
+					(_lod_mid_buckets[slot % 12] as Array).append(eb)
 				else:
-					(_lod_far_buckets[slot % 16] as Array).append(eb)
-	var sync_proxies := not horde_lod_enabled or enemies.size() <= HORDE_NEAR_CAP or (tick & 1) == 0 or enemies.size() != _lod_last_count
-	for eb_var in _lod_non_near:
+					(_lod_far_buckets[slot % 20] as Array).append(eb)
+	var sync_proxies := not horde_lod_enabled or enemies.size() <= HORDE_NEAR_CAP or (tick % 3) == 0 or enemies.size() != _lod_last_count
+	var iter_list: Array[EnemyBase] = _lod_non_near if sync_proxies else _lod_mid_list
+	for eb_var in iter_list:
 		if not is_instance_valid(eb_var):
 			continue
 		var eb := eb_var as EnemyBase
@@ -2086,7 +2107,16 @@ func _tint(enemies = null) -> void:
 	_last_tint_ram = ram
 	var pool: Array = enemies if enemies is Array else _enemies_pool()
 	for enemy in pool:
-		if not is_instance_valid(enemy) or not enemy.has_method("set_tint") or enemy.is_dead() or enemy.plating <= 0.0:
+		if not is_instance_valid(enemy):
+			continue
+		var eb := enemy as EnemyBase
+		if eb != null:
+			if eb.is_dead() or eb.plating <= 0.0:
+				continue
+			var against: float = ram if eb.has_method("tint_verb") and eb.tint_verb() == "ram" else punch
+			eb.set_tint("amber" if against >= eb.plating_now() else "slate")
+			continue
+		if not enemy.has_method("set_tint") or enemy.is_dead() or enemy.plating <= 0.0:
 			continue
 		var against: float = ram if enemy.has_method("tint_verb") and enemy.tint_verb() == "ram" else punch
 		enemy.set_tint("amber" if against >= plating_of(enemy) else "slate")
@@ -5270,7 +5300,12 @@ func _pin_step(enemies: Array) -> void:
 			continue
 		var victims: Array = spatial_hash.query_radius(carrier.global_position, _hull(carrier) + Weapons.PIN_RADIUS, 2.5, carrier) if spatial_hash.size() > 0 else enemies
 		for victim in victims:
-			if victim == carrier or not _pinnable(victim) or victim.get("weight") == null:
+			if victim == carrier:
+				continue
+			if victim is EnemyBase:
+				if (victim as EnemyBase).is_dead():
+					continue
+			elif not _pinnable(victim) or victim.get("weight") == null:
 				continue
 			var to: Vector3 = victim.global_position - carrier.global_position
 			to.y = 0.0

@@ -980,7 +980,7 @@ var _hero_dressed_mats := {}
 func _dress_hero_materials() -> void:
 	if not _hero_dress_dirty and _hero_dress_sig >= 0:
 		_hero_dress_frame += 1
-		if _hero_dress_frame % 30 != 0:
+		if _hero_dress_frame % 120 != 0:
 			return
 	_hero_dress_dirty = false
 	var meshes := find_children("*", "MeshInstance3D", true, false)

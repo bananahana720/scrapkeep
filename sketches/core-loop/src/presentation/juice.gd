@@ -126,6 +126,7 @@ var localized_stop_sink: Callable
 var _pending_localized := {}
 var resolve_of: Callable
 var plating_of: Callable
+var heft_of: Callable
 var number_sink: Callable
 var shell := 1.0
 var stop_scale := 1.0
@@ -206,6 +207,8 @@ func setup(ctx_ref) -> void:
 		resolve_of = Callable(ctx.spawner, "resolve")
 	if ctx.spawner != null and ctx.spawner.has_method("plating_of"):
 		plating_of = Callable(ctx.spawner, "plating_of")
+	if ctx.spawner != null and ctx.spawner.has_method("heft"):
+		heft_of = Callable(ctx.spawner, "heft")
 	var charges = ctx.spawner.get("sticky") if ctx.spawner != null else null
 	if charges != null and charges.has_signal("stuck"):
 		charges.stuck.connect(_on_stuck)
@@ -536,33 +539,39 @@ var _spawner_cached: Node = null
 
 
 func _on_enemy_struck(enemy: Node3D, kind: String, force: float) -> void:
+	if not is_instance_valid(enemy):
+		return
+	if not is_instance_valid(_spawner_cached):
+		var sp = ctx.get("spawner") if ctx != null else null
+		if sp is Node and sp.has_method("pending_strike_result"):
+			_spawner_cached = sp
+	if kind == "synergy":
+		var dealt_syn := force
+		if is_instance_valid(_spawner_cached):
+			var pend_syn: Dictionary = _spawner_cached.pending_strike_result(enemy)
+			if not pend_syn.is_empty():
+				if not bool(pend_syn.get("full", true)) or bool(pend_syn.get("absorbed", false)):
+					return
+				dealt_syn = float(pend_syn.get("dealt", force))
+		if enemy.is_inside_tree():
+			_raise_number(str(enemy.get_instance_id()), dealt_syn, enemy.global_position, kind, false)
+		return
 	var result := {"dealt": force, "punch": force, "full": true, "part": "", "plating": 0.0}
 	var used_pending := false
-	if is_instance_valid(enemy):
-		if not is_instance_valid(_spawner_cached):
-			var sp = ctx.get("spawner") if ctx != null else null
-			if sp is Node and sp.has_method("pending_strike_result"):
-				_spawner_cached = sp
-		if is_instance_valid(_spawner_cached):
-			var pend_res: Dictionary = _spawner_cached.pending_strike_result(enemy)
-			if not pend_res.is_empty():
-				result = pend_res
-				used_pending = true
-	if not used_pending and kind != "synergy" and resolve_of.is_valid() and is_instance_valid(enemy):
+	if is_instance_valid(_spawner_cached):
+		var pend_res: Dictionary = _spawner_cached.pending_strike_result(enemy)
+		if not pend_res.is_empty():
+			result = pend_res
+			used_pending = true
+	if not used_pending and resolve_of.is_valid():
 		result = resolve_of.call(enemy, kind, force)
 	if not bool(result.get("full", true)):
 		return
 	var player_pos: Vector3 = player.shown_position()
-	var at: Vector3 = player_pos
-	if is_instance_valid(enemy) and enemy.is_inside_tree():
-		at = enemy.global_position
+	var at: Vector3 = enemy.global_position if enemy.is_inside_tree() else player_pos
 	var dealt := float(result.get("dealt", force))
-	var key := str(enemy.get_instance_id()) if is_instance_valid(enemy) else ""
+	var key := str(enemy.get_instance_id())
 	var absorbed := bool(result.get("absorbed", false))
-	if kind == "synergy":
-		if not absorbed:
-			_raise_number(key, dealt, at, kind, false)
-		return
 	var body_plating := float(plating_of.call(enemy)) if plating_of.is_valid() and is_instance_valid(enemy) else -INF
 	var crit := DamageNumbers.is_crit(result, body_plating)
 	var impact := EventKinds.impact(_impact_key(enemy, kind))
@@ -590,6 +599,11 @@ func _contact_point(enemy: Node3D, centre: Vector3) -> Vector3:
 
 
 func _impact_key(enemy: Node3D, kind: String) -> String:
+	if is_instance_valid(_spawner_cached) and is_instance_valid(enemy):
+		var last: Dictionary = _spawner_cached.last_impact
+		if not last.is_empty() and int(last.get("enemy", 0)) == enemy.get_instance_id():
+			return String(last["key"])
+		return kind
 	var last = ctx.spawner.get("last_impact") if ctx != null and ctx.spawner != null else null
 	if last is Dictionary and not last.is_empty() and is_instance_valid(enemy) and int(last.get("enemy", 0)) == enemy.get_instance_id():
 		return String(last["key"])
@@ -599,9 +613,7 @@ func _impact_key(enemy: Node3D, kind: String) -> String:
 func _throw_of(kind: String, force: float) -> float:
 	if not kind in CONTACT_KINDS:
 		return -1.0
-	var heft := 1.0
-	if ctx != null and ctx.spawner != null and ctx.spawner.has_method("heft"):
-		heft = float(ctx.spawner.heft())
+	var heft := float(heft_of.call()) if heft_of.is_valid() else (float(ctx.spawner.heft()) if ctx != null and ctx.spawner != null and ctx.spawner.has_method("heft") else 1.0)
 	if kind == "slam":
 		return minf(force * Contact.heft_knock(heft), maxf(force, Contact.KNOCK_CEILING))
 	return Contact.ram_knock(Augments.RAM_KNOCK, force, heft)
@@ -864,8 +876,9 @@ func _flush_kills() -> void:
 		return
 	var row := EventKinds.juice("enemy_killed")
 	if vfx != null:
-		for at in _kills:
-			vfx.kill_pop(at)
+		var pop_n := mini(_kills.size(), 4)
+		for i in pop_n:
+			vfx.kill_pop(_kills[i])
 	var now := SimClock.msec()
 	var before := _multi_size if now - _multi_last <= int(row["multi_ms"]) else 0
 	_multi_size = before + _kills.size()

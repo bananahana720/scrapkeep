@@ -227,7 +227,13 @@ func advance(delta: float) -> void:
 			_hide()
 			return
 	_ease_sockets(delta)
-	_refresh()
+	_redraw_accum += delta
+	if _in_age >= 0.0 or _out_age >= 0.0 or delta <= 0.0 or _redraw_accum >= 0.032:
+		_redraw_accum = 0.0
+		_refresh()
+
+
+var _redraw_accum := 0.0
 
 
 func clear() -> void:
@@ -448,6 +454,7 @@ func _hide() -> void:
 	visible = false
 	set_process(false)
 	_drawn = []
+	_redraw_accum = 0.0
 	_fit()
 
 

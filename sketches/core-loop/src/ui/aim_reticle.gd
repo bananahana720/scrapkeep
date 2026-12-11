@@ -104,6 +104,7 @@ var _hit_tick_strength := 1.0
 var _deflect_pip_left := 0.0
 var _breath_clock := 0.0
 var _cover := 0.0
+var _reticle_poll_accum := 0.0
 const OUT_OF_RANGE_FRAMES := 6
 var _out_of_range_cached := false
 var _cast_frame := -1
@@ -183,6 +184,13 @@ func _process(delta: float) -> void:
 	step(delta)
 	if not is_visible_in_tree():
 		return
+	if horde_active and delta > 0.0 and _has_drawn:
+		_reticle_poll_accum += delta
+		if _reticle_poll_accum < 0.036:
+			return
+		_reticle_poll_accum = 0.0
+	else:
+		_reticle_poll_accum = 0.0
 	var aim := reading()
 	_refresh_out_of_range(aim)
 	var view := get_viewport_rect().size
@@ -252,7 +260,8 @@ func _process(delta: float) -> void:
 		or cover_val != _d_cover or cadence_smooth_diff \
 		or (has_snap and (snap_point != _d_snap_point or cam_xform != _d_cam_xform))
 	var now_ms := Time.get_ticks_msec()
-	var smooth_due := (animating and (not horde_on or now_ms - _anim_redraw_ms >= 32)) or (smooth_dirty and (not horde_on or now_ms - _anim_redraw_ms >= 32))
+	var gap_ms := 48 if horde_on else 32
+	var smooth_due := (animating and (not horde_on or now_ms - _anim_redraw_ms >= gap_ms)) or (smooth_dirty and (not horde_on or now_ms - _anim_redraw_ms >= gap_ms))
 	var anim_due := (not animating and _was_animating) or smooth_due
 	var dirty := instant_dirty or anim_due
 	if dirty:
@@ -303,8 +312,12 @@ func _refresh_out_of_range(aim: Dictionary) -> void:
 	var ball: Vector3 = player.shown_position()
 	var reach: float = player.grapple_range()
 	var now := Engine.get_physics_frames()
-	if _cast_frame >= 0 and now - _cast_frame < OUT_OF_RANGE_FRAMES and at == _cast_camera and ball == _cast_ball and reach == _cast_reach:
-		return
+	if _cast_frame >= 0 and now - _cast_frame < OUT_OF_RANGE_FRAMES:
+		if horde_active:
+			if at.origin.distance_squared_to(_cast_camera.origin) < 0.25 and at.basis.z.dot(_cast_camera.basis.z) > 0.998 and ball.distance_squared_to(_cast_ball) < 0.25 and is_equal_approx(reach, _cast_reach):
+				return
+		elif at == _cast_camera and ball == _cast_ball and reach == _cast_reach:
+			return
 	_cast_frame = now
 	_cast_camera = at
 	_cast_ball = ball

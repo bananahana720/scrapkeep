@@ -256,6 +256,7 @@ class ConsumableSlot:
 	var _icon: Texture2D = null
 	var _next_icon: Texture2D = null
 	var _duplicator_left := 0.0
+	var _drawn_dup_bucket := -1
 	var _overload_armed := false
 
 	func _init() -> void:
@@ -283,9 +284,12 @@ class ConsumableSlot:
 
 	func set_armed(duplicator_left: float, overload_armed: bool) -> void:
 		var clamped := maxf(0.0, duplicator_left)
-		if is_equal_approx(clamped, _duplicator_left) and overload_armed == _overload_armed:
+		var bucket := roundi(clampf(clamped / Consumables.DUPLICATOR_WINDOW_S, 0.0, 1.0) * 30.0) if clamped > 0.0 else -1
+		if bucket == _drawn_dup_bucket and overload_armed == _overload_armed:
+			_duplicator_left = clamped
 			return
 		_duplicator_left = clamped
+		_drawn_dup_bucket = bucket
 		_overload_armed = overload_armed
 		_sync_size()
 
@@ -299,6 +303,7 @@ class ConsumableSlot:
 
 	func clear() -> void:
 		_duplicator_left = 0.0
+		_drawn_dup_bucket = -1
 		_overload_armed = false
 		set_belt([], 1)
 		_sync_size()
@@ -1797,7 +1802,7 @@ func _process(delta: float) -> void:
 	if hud_mid or not playing:
 		_sync_called_shot_cue(playing)
 	var flow_arena: bool = bool(flow.in_arena)
-	if hud_mid or flow_arena or not playing:
+	if hud_mid or not playing:
 		place_prompts(size, playing)
 	var playing_int := 1 if playing else 0
 	if playing_int != _hud_last_playing:
@@ -1847,7 +1852,7 @@ func _process(delta: float) -> void:
 		return
 	var flow_state: String = flow.state_name()
 	var slow_gap := 0.048 if flow_arena else 0.096
-	var hud_slow: bool = (flow_arena or delta <= 0.0 or _hud_poll_tick == 0 or (not hud_mid and _hud_slow_accum >= slow_gap) or flow_state != _hud_last_state or flow_arena != _hud_last_arena) if horde_on else true
+	var hud_slow: bool = (delta <= 0.0 or _hud_poll_tick == 0 or (not hud_mid and _hud_slow_accum >= slow_gap) or flow_state != _hud_last_state or flow_arena != _hud_last_arena) if horde_on else true
 	if hud_slow:
 		_hud_slow_accum = 0.0
 	_hud_poll_tick += 1
@@ -1909,8 +1914,11 @@ func _process(delta: float) -> void:
 	if run.cogs != _hud_last_cogs:
 		_hud_last_cogs = run.cogs
 		_cogs.set_amount(run.cogs)
-	var shop = game.build.get("shop") if game.build != null else null
-	var hook_goal_now: int = shop.hook_goal() if shop != null and not flow.in_arena else 0
+	var hook_goal_now := 0
+	if not flow.in_arena and game.build != null:
+		var shop = game.build.get("shop")
+		if shop != null:
+			hook_goal_now = shop.hook_goal()
 	if hook_goal_now != _hud_last_hook:
 		_hud_last_hook = hook_goal_now
 		_cogs.set_hook(hook_goal_now)
@@ -1938,7 +1946,7 @@ func _process(delta: float) -> void:
 		_step_ultimate(tint)
 		nixie_rail.set_piece = ability_bar.set_piece
 		consumable_slot.set_piece = ability_bar.set_piece
-	if part_name.visible or danger_mark.visible:
+	if (hud_mid or not playing) and (part_name.visible or danger_mark.visible):
 		var cam: Camera3D = game.camera.cam
 		var top: Vector3 = game.player.shown_position() + cam.global_basis.y * Tuning.RADIUS
 		if not cam.is_position_behind(top):

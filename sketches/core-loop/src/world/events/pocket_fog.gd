@@ -27,6 +27,7 @@ var _visual: MeshInstance3D
 var _material: ShaderMaterial
 static var _fog_shader: Shader
 var _safe_view: Node3D
+var _last_motion_on := -1
 var facts: Array = []
 
 
@@ -151,8 +152,12 @@ func stop() -> void:
 
 
 func _sync_motion() -> void:
+	var want := 0 if MotionPrefs.reduced_motion else 1
+	if want == _last_motion_on:
+		return
 	if _material != null:
-		_material.set_shader_parameter("motion", 0.0 if MotionPrefs.reduced_motion else 1.0)
+		_last_motion_on = want
+		_material.set_shader_parameter("motion", float(want))
 
 
 static func _mist_volume_mesh(size: Vector3) -> ArrayMesh:

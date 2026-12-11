@@ -36,6 +36,10 @@ const CaveIns := preload("res://src/world/events/cave_ins.gd")
 const Flood := preload("res://src/world/flood.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const ElementField := preload("res://src/build/element_field.gd")
+const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
+const HordePool := preload("res://src/combat/horde_pool.gd")
+const LineView := preload("res://src/presentation/line_view.gd")
+const KillMark := preload("res://src/presentation/kill_mark.gd")
 const WOG_SIGNAL_SHADER := preload("res://assets/materials/wog_signal.gdshader")
 const CINDER_SHADER := preload("res://assets/materials/dig_stone/cinder.gdshader")
 const CATCH_FLOOR_SHADER := preload("res://assets/materials/highdraft/catch_floor.gdshader")
@@ -308,6 +312,63 @@ func _warm_stage_extras() -> void:
 			holder.add_child(view)
 		for view in ElementField.warm_views():
 			holder.add_child(view)
+		var shard_view := MeshInstance3D.new()
+		shard_view.mesh = ElementField.build_rime_crystal_mesh()
+		var shard_mat := Palette.solid(ElementField.ICE, 2.2)
+		shard_mat.vertex_color_use_as_albedo = true
+		shard_view.material_override = shard_mat
+		shard_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(shard_view)
+		var puff_view := MeshInstance3D.new()
+		puff_view.mesh = ElementField.build_frost_cluster_mesh()
+		var puff_mat := Palette.unshaded(Color(ElementField.FROST.r, ElementField.FROST.g, ElementField.FROST.b, 0.7))
+		puff_mat.vertex_color_use_as_albedo = true
+		puff_view.material_override = puff_mat
+		puff_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(puff_view)
+		var louvre_mesh := PanelShell.plate_mesh("louvre")
+		for sil in ["collar", "drum", "skirt", "bracket"]:
+			PanelShell.plate_mesh(sil)
+		if louvre_mesh != null:
+			var pmm := MultiMesh.new()
+			pmm.transform_format = MultiMesh.TRANSFORM_3D
+			pmm.use_colors = true
+			pmm.mesh = louvre_mesh
+			pmm.instance_count = 1
+			pmm.visible_instance_count = 1
+			pmm.set_instance_transform(0, Transform3D.IDENTITY)
+			pmm.set_instance_color(0, Color.WHITE)
+			var pmmi := MultiMeshInstance3D.new()
+			pmmi.multimesh = pmm
+			pmmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			holder.add_child(pmmi)
+		if ResourceLoader.exists(HeroAssets.CHUNKS_PATH):
+			var ha := HeroAssets.new()
+			var chunk_batch := ha.warm_chunk_batch_view()
+			if chunk_batch != null:
+				holder.add_child(chunk_batch)
+			ha.free()
+		EnemyMotion.warm_views(holder)
+		var arc_mark := Combat.arc_mark_view()
+		arc_mark.set_instance_shader_parameter("left", 1.0)
+		holder.add_child(arc_mark)
+		W50AssetHooks.warm_views(holder)
+		for view in ElementField.extra_warm_views() + HordePool.warm_views() + LineView.warm_views() + KillMark.warm_views() + ArmourMarks.warm_views():
+			holder.add_child(view)
+			if view is GeometryInstance3D and view.material_override != null and not _stage_kept.has(view.material_override):
+				_stage_kept.append(view.material_override)
+		var hchunk_mesh := CraftedGear.chunk_mesh(0)
+		if hchunk_mesh != null:
+			var cmm := MultiMesh.new()
+			cmm.transform_format = MultiMesh.TRANSFORM_3D
+			cmm.mesh = hchunk_mesh
+			cmm.instance_count = 1
+			cmm.visible_instance_count = 1
+			var cmmi := MultiMeshInstance3D.new()
+			cmmi.multimesh = cmm
+			cmmi.material_override = piece_mat
+			cmmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			holder.add_child(cmmi)
 		for ci in 4:
 			var cmesh := CraftedGear.chunk_mesh(ci)
 			if cmesh != null:
@@ -338,7 +399,7 @@ static func warm_wave_shaders(holder: Node3D) -> int:
 		gm.shader = Vfx.GLYPH_SHADER
 		gm.set_shader_parameter("mode", mode)
 		mats.append(gm)
-	for look_spec in [["puff", "mix"], ["glow", "mix"], ["streak", "mix"], ["streak", "add"], ["chunk", "mix"], ["star", "mix"], ["bead", "mix"]]:
+	for look_spec in [["puff", "mix"], ["glow", "mix"], ["glow", "add"], ["streak", "mix"], ["streak", "add"], ["chunk", "mix"], ["star", "mix"], ["bead", "mix"]]:
 		var lm := FxLibrary.look_material(String(look_spec[0]), String(look_spec[1]))
 		if lm != null:
 			mats.append(lm)
@@ -362,6 +423,18 @@ static func warm_wave_shaders(holder: Node3D) -> int:
 		mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		holder.add_child(mi)
 		count += 1
+	for fx_id in FxLibrary.SPECS:
+		var gp := FxLibrary.build(String(fx_id))
+		if gp != null:
+			gp.one_shot = false
+			gp.visible = true
+			gp.amount_ratio = 0.1
+			gp.preprocess = 0.05
+			gp.process_mode = Node.PROCESS_MODE_ALWAYS
+			gp.emitting = true
+			holder.add_child(gp)
+			gp.restart()
+			count += 1
 	return count
 
 

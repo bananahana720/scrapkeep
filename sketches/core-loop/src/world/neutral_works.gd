@@ -289,6 +289,21 @@ func step(delta: float, ball_pos: Vector3, ball_vel: Vector3, cruise_override :=
 	var planar := Vector2(ball_vel.x, ball_vel.z).length()
 	var slams := _slams.duplicate()
 	_slams.clear()
+	var tree := get_tree() if is_inside_tree() else null
+	var shots: Array = tree.get_nodes_in_group("enemy_shot") if tree != null else []
+	var live_threats: Array = []
+	if tree != null:
+		for threat in tree.get_nodes_in_group(Threat.GROUP):
+			if not is_instance_valid(threat) or not threat.has_method("contains"):
+				continue
+			var live := false
+			if threat.has_method("is_live"):
+				live = bool(threat.call("is_live"))
+			elif threat.get("progress") != null:
+				live = float(threat.get("progress")) >= 1.0
+			if live:
+				live_threats.append(threat)
+	var has_aggro_hazards := not shots.is_empty() or not live_threats.is_empty()
 	for h in _haulers:
 		if h.node == null or not is_instance_valid(h.node):
 			continue
@@ -299,7 +314,8 @@ func step(delta: float, ball_pos: Vector3, ball_vel: Vector3, cruise_override :=
 				_step_patrol(h, delta)
 				if _check_harvest(h, ball_pos, planar, live_cruise, slams):
 					continue
-				_check_cross_aggro(h)
+				if has_aggro_hazards:
+					_check_cross_aggro(h, shots, live_threats)
 			"warning":
 				_step_warning(h, delta, ball_pos, ball_vel, planar, live_cruise)
 
@@ -365,28 +381,20 @@ func _harvest(h: Hauler) -> void:
 		_on_harvest.call({"id": h.id, "stencil": h.stencil, "at": h.node.global_position, "cogs": cogs, "scrap": scrap})
 
 
-func _check_cross_aggro(h: Hauler) -> void:
-	if h.cooldown_left > 0.0 or not is_inside_tree():
-		return
-	var tree := get_tree()
-	if tree == null:
+func _check_cross_aggro(h: Hauler, shots: Array, live_threats: Array) -> void:
+	if h.cooldown_left > 0.0:
 		return
 	var at := h.node.global_position
-	for shot in tree.get_nodes_in_group("enemy_shot"):
+	for shot in shots:
 		if shot is Node3D and is_instance_valid(shot):
 			var dist := Vector2((shot as Node3D).global_position.x - at.x, (shot as Node3D).global_position.z - at.z).length()
 			if dist <= SENSOR_RADIUS:
 				_arm_discharge(h, "hostile_fire")
 				return
-	for threat in tree.get_nodes_in_group(Threat.GROUP):
-		if threat == h.telegraph or not is_instance_valid(threat) or not threat.has_method("contains"):
+	for threat in live_threats:
+		if threat == h.telegraph or not is_instance_valid(threat):
 			continue
-		var live := false
-		if threat.has_method("is_live"):
-			live = bool(threat.call("is_live"))
-		elif threat.get("progress") != null:
-			live = float(threat.get("progress")) >= 1.0
-		if live and bool(threat.call("contains", at)):
+		if bool(threat.call("contains", at)):
 			_arm_discharge(h, "world_hazard")
 			return
 

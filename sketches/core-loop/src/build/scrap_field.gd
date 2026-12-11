@@ -137,6 +137,8 @@ class PickupItem:
 	var cached_variant := -1
 	var grid_key := 0
 	var in_grid := false
+	var items_slot := -1
+	var moving_slot := -1
 	var global_position: Vector3:
 		get:
 			if _field != null and is_instance_valid(_field) and _field.is_inside_tree():
@@ -170,15 +172,18 @@ var _cog_bucket: Array = []
 var _dirty_items: Array[PickupItem] = []
 var _pickup_pool: Array[PickupItem] = []
 const PICKUP_POOL_MAX := 512
-const GRID_CELL := 16.0
+const GRID_CELL := 8.0
+const IDLE_ANIM_BUDGET := 32
 var _grid_cells := {}
 var _moving_items: Array = []
 var _step_candidates: Array = []
+var _idle_cursor := 0
 var _mm_counts_dirty := false
 var _motion_snapped := false
 var _batch_depth := 0
 var _mm_dirty := false
 var _defer_mm_sync := false
+var _fold_dirty := false
 var _last_mm_sync_frame := -1
 var _caught := {}
 var _phase := {}
@@ -538,21 +543,79 @@ func _grid_remove(pi: PickupItem) -> void:
 	pi.in_grid = false
 
 
+func _items_append(item) -> void:
+	var idx := _items.size()
+	_items.append(item)
+	if item is PickupItem:
+		(item as PickupItem).items_slot = idx
+
+
+func _items_remove_at(idx: int) -> void:
+	if idx < 0 or idx >= _items.size():
+		return
+	var removed = _items[idx]
+	if removed is PickupItem:
+		(removed as PickupItem).items_slot = -1
+	var last := _items.size() - 1
+	if idx < last:
+		var swapped = _items[last]
+		_items[idx] = swapped
+		if swapped is PickupItem:
+			(swapped as PickupItem).items_slot = idx
+	_items.pop_back()
+
+
+func _items_remove(item) -> void:
+	if item is PickupItem:
+		var pi := item as PickupItem
+		if pi.items_slot >= 0 and pi.items_slot < _items.size() and _items[pi.items_slot] == pi:
+			_items_remove_at(pi.items_slot)
+			return
+	var idx := _items.find(item)
+	if idx >= 0:
+		_items_remove_at(idx)
+
+
+func _moving_append(item) -> void:
+	var idx := _moving_items.size()
+	_moving_items.append(item)
+	if item is PickupItem:
+		(item as PickupItem).moving_slot = idx
+
+
+func _moving_remove(item) -> void:
+	if item is PickupItem:
+		var pi := item as PickupItem
+		var idx := pi.moving_slot
+		if idx >= 0 and idx < _moving_items.size() and _moving_items[idx] == pi:
+			pi.moving_slot = -1
+			var last := _moving_items.size() - 1
+			if idx < last:
+				var swapped = _moving_items[last]
+				_moving_items[idx] = swapped
+				if swapped is PickupItem:
+					(swapped as PickupItem).moving_slot = idx
+			_moving_items.pop_back()
+			return
+		pi.moving_slot = -1
+	_moving_items.erase(item)
+
+
 func _spatial_remove(item) -> void:
 	if item is PickupItem:
 		var pi := item as PickupItem
 		if pi.in_grid:
 			_grid_remove(pi)
 		else:
-			_moving_items.erase(pi)
+			_moving_remove(pi)
 	else:
-		_moving_items.erase(item)
+		_moving_remove(item)
 
 
 func _move_to_dynamic(pi: PickupItem) -> void:
 	if pi.in_grid:
 		_grid_remove(pi)
-		_moving_items.append(pi)
+		_moving_append(pi)
 
 
 func _bucket_add(item: PickupItem) -> void:
@@ -615,13 +678,23 @@ func _ensure_multimesh_capacity(mm: MultiMesh, needed: int) -> void:
 		mm.instance_count = maxi(needed, mm.instance_count * 2)
 
 
+func _flush_pending_folds() -> void:
+	if _fold_dirty:
+		_fold_dirty = false
+		_fold_pieces()
+		_fold_gears()
+
+
 func set_deferred_sync(deferred: bool) -> void:
 	_defer_mm_sync = deferred
-	if not deferred and _mm_dirty:
-		_sync_multimeshes_now()
+	if not deferred:
+		_flush_pending_folds()
+		if _mm_dirty:
+			_sync_multimeshes_now()
 
 
 func flush_multimeshes() -> void:
+	_flush_pending_folds()
 	if _mm_dirty:
 		_sync_multimeshes_now()
 
@@ -734,6 +807,8 @@ func _recycle(item, is_panel: bool) -> void:
 	if pi != null:
 		pi.mm_slot = -1
 		pi.mm_dirty = false
+		pi.items_slot = -1
+		pi.moving_slot = -1
 		if _pickup_pool.size() < PICKUP_POOL_MAX:
 			pi.rotation = Vector3.ZERO
 			pi.scale = Vector3.ONE
@@ -764,6 +839,8 @@ func clear() -> void:
 				pi.is_recovery = false
 				pi.variant = 0
 				pi.in_grid = false
+				pi.items_slot = -1
+				pi.moving_slot = -1
 				_pickup_pool.append(pi)
 	_items.clear()
 	_grid_cells.clear()
@@ -776,6 +853,7 @@ func clear() -> void:
 	_dirty_items.clear()
 	_mm_counts_dirty = true
 	_mm_dirty = true
+	_fold_dirty = false
 	_caught.clear()
 	_phase.clear()
 	_base_y.clear()
@@ -788,6 +866,7 @@ func clear() -> void:
 	_caches.clear()
 	_trail.clear()
 	_idle_step = 0
+	_idle_cursor = 0
 	_sync_multimeshes()
 
 
@@ -890,7 +969,8 @@ func caches() -> Array:
 func clear_caches() -> void:
 	for item in _caches.keys():
 		if is_instance_valid(item):
-			_items.erase(item)
+			_items_remove(item)
+			_moving_remove(item)
 			_forget(item)
 			item.queue_free()
 	_caches.clear()
@@ -914,7 +994,10 @@ func drop_cogs(at: Vector3, amount: int) -> void:
 	for i in amount:
 		var angle := TAU * i / float(maxi(1, amount))
 		_add_cog(at + Vector3(cos(angle) * COG_RING, 1.2, sin(angle) * COG_RING), 1)
-	_fold_gears()
+	if _defer_mm_sync and _items.size() <= max_pieces + max_gears + 256:
+		_fold_dirty = true
+	else:
+		_fold_gears()
 	_batch_depth -= 1
 	_sync_multimeshes()
 
@@ -976,7 +1059,10 @@ func drop(at: Vector3, amount: int, rng: RandomNumberGenerator) -> void:
 	_batch_depth += 1
 	for i in amount:
 		_add(at + Vector3(rng.randf_range(-2.0, 2.0), 1.2, rng.randf_range(-2.0, 2.0)))
-	_fold_pieces()
+	if _defer_mm_sync and _items.size() <= max_pieces + max_gears + 256:
+		_fold_dirty = true
+	else:
+		_fold_pieces()
 	_batch_depth -= 1
 	_sync_multimeshes()
 
@@ -1009,6 +1095,7 @@ func drop_line(at: Vector3, heading: Vector3, length: float, amount: int, rng: R
 
 # Returns where each piece was taken this tick; the run state owns the total.
 func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
+	_flush_pending_folds()
 	var motion_on := not MotionPrefs.reduced_motion
 	if motion_on:
 		_spin += delta * 2.4
@@ -1020,15 +1107,13 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 	var reach := magnet_reach(ball_speed)
 	var home := (HOME_SPEED + ball_speed * HOME_OVER_BALL) * pull_scale()
 	var n_items := _items.size()
-	var idle_mask := 7 if n_items > 128 else (3 if n_items > 16 else 1)
-	var idle_anim_frame := (_idle_step & idle_mask) == 0
 	if motion_on:
 		if delta > 0.0 and n_items > 0:
 			_idle_step += 1
 		_motion_snapped = false
 	var spin_cap := 24.0 if n_items > 64 else SPIN_RANGE
-	var need_spin_range := (idle_anim_frame and motion_on) or (not motion_on and not _motion_snapped)
-	var active_range := maxf(maxf(reach, spin_cap) if need_spin_range else reach, COLLECT)
+	var snap_all := not motion_on and not _motion_snapped
+	var active_range := maxf(maxf(reach, spin_cap) if snap_all else reach, COLLECT)
 	var active_sq := active_range * active_range
 	var aware_reach := reach * 1.65
 	var aware_span := maxf(1.0, aware_reach - reach)
@@ -1037,7 +1122,6 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 	var changed := false
 	var cands := _step_candidates
 	cands.clear()
-	var snap_all := not motion_on and not _motion_snapped
 	if snap_all:
 		cands.append_array(_items)
 	else:
@@ -1048,7 +1132,7 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 			var x1 := floori((ball_local.x + active_range) / GRID_CELL)
 			var z0 := floori((ball_local.z - active_range) / GRID_CELL)
 			var z1 := floori((ball_local.z + active_range) / GRID_CELL)
-			if _items.size() <= 40 or (x1 - x0 + 1) * (z1 - z0 + 1) > _items.size():
+			if _items.size() <= 40 or (x1 - x0 + 1) * (z1 - z0 + 1) > _items.size() * 2:
 				cands.append_array(_items)
 			else:
 				cands.append_array(_moving_items)
@@ -1092,7 +1176,7 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 				expired_values.append(int(_value[item]))
 				_forget(item)
 				_spatial_remove(item)
-				_items.erase(item)
+				_items_remove(item)
 				if pi != null:
 					_bucket_remove(pi)
 				_recycle(item, false)
@@ -1117,7 +1201,7 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 					taken.append(item_pos)
 			_forget(item)
 			_spatial_remove(item)
-			_items.erase(item)
+			_items_remove(item)
 			if pi != null:
 				_bucket_remove(pi)
 			_caught.erase(item)
@@ -1145,13 +1229,6 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 				if pi != null:
 					_mark_mm_dirty(pi)
 				changed = true
-			elif idle_anim_frame and motion_on and distance <= spin_cap and (pi != null or _base_y.has(item)):
-				var hum_bob := sin(_spin * 1.45 + phase) * 0.11
-				var base_y_val: float = pi.base_y if pi != null else float(_base_y[item])
-				item.position.y = base_y_val + hum_bob
-				if pi != null:
-					_mark_mm_dirty(pi)
-				changed = true
 			elif not motion_on and (pi != null or _base_y.has(item)):
 				var want_y: float = pi.base_y if pi != null else float(_base_y[item])
 				if item.position.y != want_y:
@@ -1160,7 +1237,7 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 						_mark_mm_dirty(pi)
 					changed = true
 			# A panel turns upright so its light column stays a column.
-			if is_caught or (not motion_on and not _motion_snapped) or (idle_anim_frame and distance <= spin_cap):
+			if is_caught or (not motion_on and not _motion_snapped):
 				if motion_on:
 					var lean_t := 1.0 if is_caught else clampf(1.0 - (distance - reach) / aware_span, 0.0, 1.0)
 					var spin_now := _spin * (1.0 + 0.85 * lean_t) + phase
@@ -1186,6 +1263,71 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 							_mark_mm_dirty(pi)
 						changed = true
 		i -= 1
+	if motion_on and not _items.is_empty():
+		var total_items := _items.size()
+		var stride_ok := (_idle_step % 3) == 0 if total_items > 24 else (total_items <= 16 or (_idle_step & 1) == 0)
+		if stride_ok:
+			var idle_budget := mini(total_items, 12 if total_items > 24 else (24 if total_items > 16 else IDLE_ANIM_BUDGET))
+			var spin_cap_sq := spin_cap * spin_cap
+			var has_caught := not _caught.is_empty()
+			for _step_i in idle_budget:
+				if _idle_cursor >= total_items:
+					_idle_cursor = 0
+				var item = _items[_idle_cursor]
+				_idle_cursor += 1
+				var pi := item as PickupItem
+				if pi != null:
+					if pi.is_caught:
+						continue
+					var ip := pi.position
+					var dx := ball_local.x - ip.x
+					var dz := ball_local.z - ip.z
+					var flat_sq := dx * dx + dz * dz
+					if flat_sq > spin_cap_sq:
+						continue
+					var dy := ball_local.y - ip.y
+					var d2 := flat_sq + dy * dy
+					if d2 > spin_cap_sq:
+						continue
+					var dist := sqrt(d2)
+					var phase := pi.phase
+					pi.position.y = pi.base_y + sin(_spin * 1.45 + phase) * 0.11
+					var lean_t := clampf(1.0 - (dist - reach) / aware_span, 0.0, 1.0)
+					var spin_now := _spin * (1.0 + 0.85 * lean_t) + phase
+					var lean_pitch := 0.0
+					var lean_roll := 0.0
+					if lean_t > 0.01 and flat_sq > 0.001:
+						var inv_flat := 0.36 * lean_t / sqrt(flat_sq)
+						lean_pitch = dz * inv_flat
+						lean_roll = -dx * inv_flat
+					pi.rotation = Vector3(spin_now * 0.7 + lean_pitch, spin_now, lean_roll)
+					_mark_mm_dirty(pi)
+				else:
+					if has_caught and _caught.has(item):
+						continue
+					var item_pos: Vector3 = item.global_position if off_origin else item.position
+					var offset := ball - item_pos
+					var d2 := offset.length_squared()
+					if d2 > spin_cap_sq:
+						continue
+					var dist := sqrt(d2)
+					var phase := float(_phase.get(item, 0.0))
+					if _base_y.has(item):
+						item.position.y = float(_base_y[item]) + sin(_spin * 1.45 + phase) * 0.11
+					var lean_t := clampf(1.0 - (dist - reach) / aware_span, 0.0, 1.0)
+					var spin_now := _spin * (1.0 + 0.85 * lean_t) + phase
+					if _panels.has(item):
+						item.rotation = Vector3(0.0, spin_now, 0.0)
+					else:
+						var lean_pitch := 0.0
+						var lean_roll := 0.0
+						if lean_t > 0.01:
+							var flat_sq := offset.x * offset.x + offset.z * offset.z
+							if flat_sq > 0.001:
+								var inv_flat := 0.36 * lean_t / sqrt(flat_sq)
+								lean_pitch = offset.z * inv_flat
+								lean_roll = -offset.x * inv_flat
+						item.rotation = Vector3(spin_now * 0.7 + lean_pitch, spin_now, lean_roll)
 	if not motion_on and not _motion_snapped and not changed:
 		_motion_snapped = true
 	if changed or _mm_dirty:
@@ -1272,7 +1414,7 @@ func _fold_pieces() -> void:
 		_units[newest] = newest_units
 	if not to_remove.is_empty():
 		for k in range(to_remove.size() - 1, -1, -1):
-			_items.remove_at(to_remove[k])
+			_items_remove_at(to_remove[k])
 	var _unused_w := write
 
 
@@ -1313,7 +1455,7 @@ func _fold_gears() -> void:
 	_cogs[newest] = newest_cogs
 	if not to_remove.is_empty():
 		for k in range(to_remove.size() - 1, -1, -1):
-			_items.remove_at(to_remove[k])
+			_items_remove_at(to_remove[k])
 
 
 func _add_cog(at: Vector3, value: int) -> void:
@@ -1329,8 +1471,8 @@ func _add_panel(at: Vector3, mesh: Mesh = null, material: Material = null) -> Me
 	add_child(panel_item)
 	_phase[panel_item] = 0.0
 	_base_y[panel_item] = at.y
-	_items.append(panel_item)
-	_moving_items.append(panel_item)
+	_items_append(panel_item)
+	_moving_append(panel_item)
 	return panel_item
 
 
@@ -1381,9 +1523,9 @@ func _add(at: Vector3, mesh: Mesh = null, material: Material = null, explicit_ki
 	item.phase = phase_val
 	item.base_y = at.y
 	item.in_grid = false
-	_items.append(item)
+	_items_append(item)
 	if item.kind == PickupItem.KIND_RECOVERY:
-		_moving_items.append(item)
+		_moving_append(item)
 	else:
 		_grid_add(item)
 	_bucket_add(item)

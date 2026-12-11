@@ -545,3 +545,27 @@ func _physics_process(delta: float) -> void:
 		piece.velocity = v
 	if t >= life():
 		queue_free()
+
+
+static func warm_views(holder: Node3D) -> void:
+	var tag := MeshInstance3D.new()
+	tag.mesh = _build_tag_mesh()
+	tag.material_override = _build_tag_material()
+	tag.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(tag)
+	var shard := MeshInstance3D.new()
+	shard.mesh = _build_shard_mesh()
+	shard.material_override = _build_shard_material()
+	shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	holder.add_child(shard)
+	var quad := QuadMesh.new()
+	quad.size = Vector2(0.1, 0.1)
+	var emissive := Palette.solid(Palette.SLATE, 0.0)
+	emissive.emission_enabled = true
+	emissive.emission = Palette.RUST
+	for base_mat: Material in [Palette.solid(Palette.RUST, 0.0), Palette.solid(Palette.BRASS, 0.0), emissive]:
+		var s := MeshInstance3D.new()
+		s.mesh = quad
+		s.material_override = _styled_scatter_material(base_mat)
+		s.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		holder.add_child(s)

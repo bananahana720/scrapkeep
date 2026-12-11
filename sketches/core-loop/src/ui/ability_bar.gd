@@ -370,10 +370,18 @@ func step(delta: float) -> void:
 	if _glyph_t < GLYPH_SLIDE:
 		_glyph_t = minf(GLYPH_SLIDE, _glyph_t + delta)
 		glyph_x = lerpf(_glyph_from, _glyph_to, smoothstep(0.0, 1.0, _glyph_t / GLYPH_SLIDE))
-	if not _pulses.is_empty() or _was_pulsing or refusing or gliding or underline_share() > 0.0 \
-			or (_pointed != "" and not reduced_motion):
+	if not _pulses.is_empty() or _was_pulsing or refusing or gliding or (_pointed != "" and not reduced_motion):
+		_underline_accum = 0.0
 		queue_redraw()
+	elif underline_share() > 0.0:
+		_underline_accum += delta
+		if delta <= 0.0 or _underline_accum >= 0.032:
+			_underline_accum = 0.0
+			queue_redraw()
 	_was_pulsing = not _pulses.is_empty()
+
+
+var _underline_accum := 0.0
 
 
 func _process(delta: float) -> void:

@@ -18,6 +18,24 @@ var _counts := {}
 var _cut_in := ""
 var _plan_left := 0.0
 var _dirty := false
+var _tick_accum := 0.0
+var _pending_takes_by_sig := {}
+var _pending_takes_profile = null
+
+
+func _sync_pending_takes() -> void:
+	var prof = game.ctx.profile if game != null and game.get("ctx") != null else null
+	if is_same(prof, _pending_takes_profile) and not _pending_takes_by_sig.is_empty():
+		return
+	_pending_takes_profile = prof
+	_pending_takes_by_sig.clear()
+	var by_sig := RadioTakes.by_signal()
+	for sig_name in by_sig:
+		var unfound: Array = []
+		for tid in by_sig[sig_name]:
+			if prof == null or not prof.has_tune(tid):
+				unfound.append(tid)
+		_pending_takes_by_sig[sig_name] = unfound
 
 
 func setup(game_ref) -> void:
@@ -58,6 +76,10 @@ static func _signal_args(events: Object) -> Dictionary:
 
 func _listen(events: Object, on: String, names: Array) -> void:
 	var handler := func(a = null, b = null, c = null, d = null, e = null, f = null):
+		_sync_pending_takes()
+		var pending: Array = _pending_takes_by_sig.get(on, [])
+		if pending.is_empty():
+			return
 		var values := [a, b, c, d, e, f]
 		var args := {}
 		for i in names.size():
@@ -68,7 +90,8 @@ func _listen(events: Object, on: String, names: Array) -> void:
 
 func bus_signal(on: String, args: Dictionary) -> void:
 	var stage := _stage()
-	for id in RadioTakes.by_signal().get(on, []):
+	_sync_pending_takes()
+	for id in _pending_takes_by_sig.get(on, []):
 		if _found(id):
 			continue
 		var rule: Dictionary = RadioTakes.take(id)["found"]
@@ -97,6 +120,7 @@ func find(id: String) -> bool:
 	var profile = game.ctx.profile
 	if RadioTakes.take(id).is_empty() or not profile.hear_tune(id):
 		return false
+	_pending_takes_by_sig.clear()
 	var t := RadioTakes.take(id)
 	if game.hud != null and game.hud.has_method("take_found"):
 		game.hud.take_found(String(t["name"]), Radio.station_name(String(t["station"])), String(t["tier"]))
@@ -223,10 +247,15 @@ func context() -> Dictionary:
 func _process(delta: float) -> void:
 	if not is_live():
 		return
-	var ctx := context()
-	if radio.tick(delta, ctx):
-		_changed()
 	_plan_left -= delta
+	_tick_accum += delta
+	if _tick_accum < 0.05 and _plan_left > 0.0 and delta > 0.0:
+		return
+	var step_dt := _tick_accum
+	_tick_accum = 0.0
+	var ctx := context()
+	if radio.tick(step_dt, ctx):
+		_changed()
 	if _plan_left <= 0.0:
 		_apply(radio.decide(ctx))
 

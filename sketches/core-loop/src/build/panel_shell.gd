@@ -24,11 +24,13 @@ var _twist: Array = []
 var _multimeshes := {}
 var _pop := {}
 static var _meshes := {}
+static var _plate_materials := {}
 static var _sockets: Array[Vector3] = []
 
 
 static func reset_for_tests() -> void:
 	_meshes.clear()
+	_plate_materials.clear()
 	_sockets.clear()
 
 
@@ -211,10 +213,14 @@ static func plate_mesh(silhouette: String) -> Mesh:
 
 
 static func _plate_material(metallic: float, roughness: float) -> StandardMaterial3D:
+	var key := "%.2f:%.2f" % [metallic, roughness]
+	if _plate_materials.has(key):
+		return _plate_materials[key]
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.metallic = metallic
 	mat.roughness = roughness
+	_plate_materials[key] = mat
 	return mat
 
 

@@ -15,10 +15,14 @@ const TAKE_FIELDS := ["id", "name", "station", "parent", "pick", "tier", "world"
 	"bpm", "key", "strength", "seconds", "form", "textures", "references", "caption"]
 
 static var _doc := {}
+static var _takes_by_id := {}
+static var _by_signal := {}
 
 
 static func reset_for_tests() -> void:
 	_doc = {}
+	_takes_by_id.clear()
+	_by_signal.clear()
 
 
 static func doc() -> Dictionary:
@@ -60,10 +64,10 @@ static func take_ids() -> Array:
 
 
 static func take(id: String) -> Dictionary:
-	for t in takes():
-		if t["id"] == id:
-			return t
-	return {}
+	if _takes_by_id.is_empty():
+		for t in takes():
+			_takes_by_id[String(t["id"])] = t
+	return _takes_by_id.get(id, {})
 
 
 static func is_take(id: String) -> bool:
@@ -111,6 +115,8 @@ static func all_ids() -> Array:
 
 
 static func by_signal() -> Dictionary:
+	if not _by_signal.is_empty():
+		return _by_signal
 	var out := {}
 	for t in takes():
 		var on := String(t["found"].get("on", ""))
@@ -119,7 +125,8 @@ static func by_signal() -> Dictionary:
 		if not out.has(on):
 			out[on] = []
 		out[on].append(String(t["id"]))
-	return out
+	_by_signal = out
+	return _by_signal
 
 
 static func counts(rule: Dictionary, args: Dictionary, stage: int) -> bool:

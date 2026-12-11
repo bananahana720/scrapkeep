@@ -516,6 +516,10 @@ func _death_direction() -> Vector3:
 	return away.normalized() if away.length_squared() > 0.0001 else Vector3.ZERO
 
 
+const _EMPTY_DEATH_ROW := {}
+var _terrain_height_cb: Callable
+
+
 func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_ref := {}) -> void:
 	if _unit_serial == 0:
 		_next_unit_serial += 1
@@ -534,6 +538,7 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	_lod_separation = Vector3.ZERO
 	target = target_ref
 	terrain = terrain_ref
+	_terrain_height_cb = Callable(terrain, "height") if terrain != null else Callable()
 	world_root = root_ref
 	live = live_ref
 	spec = spec_ref
@@ -547,6 +552,8 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 			_reaction_bus.enemy_struck.connect(_on_reaction_hit)
 	if not is_in_group("enemy"):
 		add_to_group("enemy")
+	if kind == "warden" or kind == "swarm_remnant":
+		add_to_group("windup_subject")
 	collision_layer = 0
 	collision_mask = 0
 	set_collision_layer_value(3, true)
@@ -1055,7 +1062,7 @@ func _die() -> void:
 	collision_mask = 0
 	_clear_telegraph()
 	var dir := _death_direction()
-	var land := Callable(terrain, "height") if not ringed_out and is_on_floor() and terrain != null else Callable()
+	var land := _terrain_height_cb if not ringed_out and is_on_floor() and terrain != null else Callable()
 	var pool: HordePool = HordePool.for_root(world_root) as HordePool
 	var horde_mode: bool = world_root != null and bool(world_root.get_meta("horde_active", false))
 	var poolable := pool != null and (pool.is_poolable_kind(kind) if horde_mode else (kind == "chaser" or kind == "swarm_remnant"))
@@ -1065,19 +1072,22 @@ func _die() -> void:
 		visible = false
 		set_physics_process(false)
 		remove_from_group("enemy")
+		if kind == "warden" or kind == "swarm_remnant":
+			remove_from_group("windup_subject")
 		var death_pos := global_position
 		died.emit(death_pos, scrap_value)
 		if not ringed_out:
-			var death_row: Dictionary = WindupRows.ROWS.get(kind, {}).get("death", {})
+			var kind_row: Dictionary = WindupRows.ROWS.get(kind, _EMPTY_DEATH_ROW)
+			var death_row: Dictionary = kind_row.get("death", _EMPTY_DEATH_ROW)
 			var parts_n := int(death_row.get("parts", 4))
 			if horde_mode:
 				parts_n = mini(parts_n, 2)
 			var secs := float(death_row.get("seconds", 0.5))
 			var style := String(death_row.get("style", "scatter"))
-			var tag_land := Callable(terrain, "height") if terrain != null else Callable()
+			var tag_land := _terrain_height_cb if terrain != null else Callable()
 			pool.spawn_death_scatter(death_pos, dir, parts_n, secs, style, land if land.is_valid() else tag_land, _base_color)
 			var tick := Engine.get_physics_frames()
-			if not horde_mode or (tick - _horde_tag_frame >= 6 and EnemyMotion.live_tag_count() < EnemyMotion.tag_cap()):
+			if not horde_mode or (tick - _horde_tag_frame >= 24 and EnemyMotion.live_tag_count() < EnemyMotion.tag_cap()):
 				_horde_tag_frame = tick
 				if is_ordinary_kind(kind):
 					EnemyMotion.pop_shift_tag(self, kind, dir, tag_land)
@@ -1144,6 +1154,7 @@ func reset_for_pool() -> void:
 			if child is CollisionShape3D:
 				(child as CollisionShape3D).disabled = true
 	remove_from_group("enemy")
+	remove_from_group("windup_subject")
 	remove_from_group("attack_budget")
 	remove_from_group("attack_budget_wait")
 	if is_instance_valid(_reaction_bus):
@@ -1936,14 +1947,16 @@ func set_lod_horde_context(rank: int, horde_active: bool) -> void:
 	_lod_horde_rank = rank
 	_lod_horde_active = horde_active
 	if is_instance_valid(_clips):
-		var want_clips := lod_tier == LodTier.NEAR and (_is_priority or not horde_active or is_telegraphing() or rank < 4)
+		var want_clips := lod_tier == LodTier.NEAR and (_is_priority or not horde_active or rank < 4)
 		if _clips.is_physics_processing() != want_clips:
 			_clips.set_physics_process(want_clips)
 	if lod_tier == LodTier.NEAR:
 		if is_shadow_caster_kind():
 			apply_shadow_lod(not horde_active or rank < 3)
 		apply_outline_lod(not horde_active or rank < 6)
-		var throttle_near := horde_active and rank >= 4 and not _is_priority and not is_telegraphing() and _knocked_speed() < 1.0 and is_on_floor()
+		var throttle_near := horde_active and rank >= 4 and not _is_priority and (
+			_knocked_speed() < 2.0 if rank >= 8 else (not is_telegraphing() and _knocked_speed() < 1.0 and is_on_floor())
+		)
 		if _hitstop_frozen:
 			if throttle_near:
 				_lod_physics_paused = true
@@ -1963,7 +1976,7 @@ func set_lod_horde_context(rank: int, horde_active: bool) -> void:
 func step_near_due(tick_dt: float, slot_tick: int) -> void:
 	if _dead or _hitstop_frozen or lod_tier != LodTier.NEAR:
 		return
-	if _is_priority or not _lod_horde_active or _lod_horde_rank < 4 or is_telegraphing() or _knocked_speed() >= 1.0 or not is_on_floor():
+	if _is_priority or not _lod_horde_active or _lod_horde_rank < 4 or (_lod_horde_rank < 8 and (is_telegraphing() or _knocked_speed() >= 1.0 or not is_on_floor())) or (_lod_horde_rank >= 8 and _knocked_speed() >= 2.0):
 		if _lod_physics_paused and not is_physics_processing():
 			_lod_physics_paused = false
 			_lod_last_step_tick = slot_tick

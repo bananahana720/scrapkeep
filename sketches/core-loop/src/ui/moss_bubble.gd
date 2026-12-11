@@ -83,6 +83,32 @@ var _deferred_fresh := 0.0
 var _breathe_quiet := CALL_BREATHE_S
 var _beat_wait_from := -1
 var _took_interact := -1000
+var _call_index_ready := false
+var _calls_by_event := {}
+var _pair_events := {}
+var _rogue_by_kind := {}
+var _wire_fact_ids := {}
+
+
+func _ensure_call_index() -> void:
+	if _call_index_ready:
+		return
+	_call_index_ready = true
+	for row in LoreRows.CALLS:
+		var ev := String(row["on"])
+		if not _calls_by_event.has(ev):
+			_calls_by_event[ev] = []
+		(_calls_by_event[ev] as Array).append(row)
+	for pid in PilotStory.PAIRS:
+		var ev := String(PilotStory.PAIRS[pid]["field"]["on"])
+		_pair_events[ev] = true
+	for node_id in PilotStory.PATCH_TRAIL:
+		var node: Dictionary = PilotStory.PATCH_TRAIL[node_id]
+		var rk := String(node.get("rogue_kind", ""))
+		if rk != "":
+			_rogue_by_kind[rk] = String(node_id)
+		if String(node.get("kind", "")) == "wire":
+			_wire_fact_ids[String(node_id)] = true
 
 
 class ExchangeInput extends Node:
@@ -440,19 +466,30 @@ func call_caused(event: String, args: Array) -> Dictionary:
 
 
 func _call_for(event: String, args: Array) -> Dictionary:
+	_ensure_call_index()
+	var has_lore: bool = _calls_by_event.has(event)
+	var has_pair: bool = _pair_events.has(event)
+	var has_rogue: bool = event == "enemy_killed" and args.size() > 0 and _rogue_by_kind.has(String(args[0]))
+	var has_wire: bool = event == "world_fact" and args.size() > 0 and _wire_fact_ids.has(String(args[0]))
+	if not has_lore and not has_pair and not has_rogue and not has_wire:
+		return {}
 	var world: int = _game.ctx.stages.world_of(_game.run.stage)
 	var unlocked: Array = []
-	for def in _game.flow.classes:
-		if _game.pilot_unlocked(def):
-			unlocked.append(String(def.id))
-	var story_row := PilotStory.pick_run_call(
-		event, args, world, _game.run.class_id(), _game.run.run_seed,
-		unlocked, _game.ctx.profile, _game.codex, _calls_played, _pair_call_used
-	)
-	if not story_row.is_empty():
-		return story_row
+	if has_pair or has_lore:
+		for def in _game.flow.classes:
+			if _game.pilot_unlocked(def):
+				unlocked.append(String(def.id))
+	if has_pair or has_rogue or has_wire:
+		var story_row := PilotStory.pick_run_call(
+			event, args, world, _game.run.class_id(), _game.run.run_seed,
+			unlocked, _game.ctx.profile, _game.codex, _calls_played, _pair_call_used
+		)
+		if not story_row.is_empty():
+			return story_row
+	if not has_lore:
+		return {}
 	var pilots: Array = []
-	for row in LoreRows.CALLS:
+	for row in _calls_by_event[event]:
 		if _calls_played.has(row["id"]) or int(row["world"]) != world or not LoreRows.call_matches(row, event, args):
 			continue
 		if not _call_holds(row):

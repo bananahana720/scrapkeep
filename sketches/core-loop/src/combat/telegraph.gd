@@ -226,9 +226,9 @@ func set_progress(value: float) -> void:
 		and not (armed and progress >= 1.0) and progress > 0.0 and progress < 1.0
 	if skip_repaint:
 		if type == Threat.Type.WAVE:
-			if _last_painted_age >= 0.0 and age >= _last_painted_age and (age - _last_painted_age) < 0.015:
+			if _last_painted_age >= 0.0 and age >= _last_painted_age and (age - _last_painted_age) < 0.045:
 				return
-		elif absf(progress - _last_painted_progress) < 0.008:
+		elif absf(progress - _last_painted_progress) < 0.032:
 			return
 	_repaint()
 	if armed and progress >= 1.0:
@@ -359,7 +359,7 @@ func _repaint() -> void:
 		_painter.paint(Threat.marks(d, true), Threat.MOTION_LAYERS)
 		_bound_stale = _bound_stale or _bound.size != Vector3.ZERO
 	var fill := Threat.fill_tint(d)
-	if fill != _fill_tint and (_painter.has_layer("fill") or type == Threat.Type.INSTANT):
+	if fill != _fill_tint and (_painter.has_layer("fill") or (not _driven and type == Threat.Type.INSTANT)):
 		_fill_tint = fill
 		_painter.tint("fill", fill)
 

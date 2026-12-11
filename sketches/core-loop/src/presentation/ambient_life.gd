@@ -246,7 +246,7 @@ func _roof_above(at: Vector2) -> float:
 func _process(delta: float) -> void:
 	var hiding: bool = _latched or ctx.flow.boss_active
 	visible = _active and ctx.flow.in_play() and not (hiding and (pool == null or pool.drawn().is_empty()))
-	if pool == null:
+	if pool == null or not visible:
 		return
 	_since += delta
 	if _since >= TICK_S:

@@ -292,31 +292,64 @@ static func chord(voicing: Array) -> PackedFloat32Array:
 	return buf
 
 
+const _LUT_SIZE := 4096
+const _LUT_MASK := 4095
+const _LUT_QUARTER := 1024
+const _LUT_SCALE := float(_LUT_SIZE) / TAU
+
+
+static func _pad_lut() -> PackedFloat32Array:
+	var hit: Variant = _cached("_pad_lut")
+	if hit != null:
+		return hit
+	var lut := PackedFloat32Array()
+	lut.resize(_LUT_SIZE)
+	for k in _LUT_SIZE:
+		lut[k] = sin(float(k) * TAU / float(_LUT_SIZE))
+	_store("_pad_lut", lut)
+	return lut
+
+
+static func _pad_swell_table() -> PackedFloat32Array:
+	var hit: Variant = _cached("_pad_swell")
+	if hit != null:
+		return hit
+	var swell := PackedFloat32Array()
+	swell.resize(HOLD)
+	for i in HOLD:
+		var t := float(i) * INV_RATE
+		swell[i] = minf(1.0, t * 2.8) * (0.93 + 0.07 * sin(TAU * 0.6 * t)) * 0.14
+	_store("_pad_swell", swell)
+	return swell
+
+
 static func pad_chord(voicing: Array) -> PackedFloat32Array:
 	var key := "pad:%s" % str(voicing)
 	var hit: Variant = _cached(key)
 	if hit != null:
 		return hit
+	var lut := _pad_lut()
+	var swell_arr := _pad_swell_table()
 	var n := HOLD
 	var buf := buffer(n)
 	for midi in voicing:
 		var f := Harmony.hz(midi - 12)
-		var inc1 := TAU * f * 0.9974 * INV_RATE
-		var inc2 := TAU * f * 1.0026 * INV_RATE
-		var p1 := float(midi % 7) * 0.41
-		var p2 := float(midi % 5) * 0.67
+		var inc1 := f * 0.9974 * INV_RATE * float(_LUT_SIZE)
+		var inc2 := f * 1.0026 * INV_RATE * float(_LUT_SIZE)
+		var p1 := float(midi % 7) * 0.41 * _LUT_SCALE
+		var p2 := float(midi % 5) * 0.67 * _LUT_SCALE
 		for i in n:
-			var t := i * INV_RATE
 			p1 += inc1
 			p2 += inc2
-			var swell := minf(1.0, t * 2.8) * (0.93 + 0.07 * sin(TAU * 0.6 * t))
-			var s1 := sin(p1)
-			var c1 := cos(p1)
+			var i1 := int(p1) & _LUT_MASK
+			var i2 := int(p2) & _LUT_MASK
+			var s1 := lut[i1]
+			var c1 := lut[(i1 + _LUT_QUARTER) & _LUT_MASK]
 			var v1 := s1 + 0.68 * s1 * c1 + 0.14 * s1 * (3.0 - 4.0 * s1 * s1)
-			var s2 := sin(p2)
-			var c2 := cos(p2)
+			var s2 := lut[i2]
+			var c2 := lut[(i2 + _LUT_QUARTER) & _LUT_MASK]
 			var v2 := s2 + 0.68 * s2 * c2 + 0.14 * s2 * (3.0 - 4.0 * s2 * s2)
-			buf[i] += (v1 + v2) * swell * 0.14
+			buf[i] += (v1 + v2) * swell_arr[i]
 	var low := 0.0
 	var a := 1.0 - exp(-TAU * 1500.0 * INV_RATE)
 	for i in n:

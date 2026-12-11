@@ -45,6 +45,13 @@ var _frame: StyleBox
 var _frame_hand := NO_HAND
 var _was_active := false
 var _last_sig := ""
+var _poll_accum := 0.0
+var _sig_hand := -1
+var _sig_bar := -1.0
+var _sig_glyph := ""
+var _sig_phase := -1
+var _sig_bank := -1.0
+var _sig_chunks := -1
 
 
 func _init() -> void:
@@ -81,6 +88,8 @@ func unbind() -> void:
 	_frame_hand = NO_HAND
 	_was_active = false
 	_last_sig = ""
+	_poll_accum = 0.0
+	_sig_hand = -1
 	_fit()
 	queue_redraw()
 
@@ -312,15 +321,31 @@ func _process(delta: float) -> void:
 		if _was_active:
 			_was_active = false
 			_last_sig = ""
+			_poll_accum = 0.0
 			queue_redraw()
 		return
-	var sig := "%d|%.3f|%s|%d|%.2f|%s" % [
-		hand(), bar_fraction(), glyph_id(), phase(), bank_cap(),
-		str(pips().size()) + ":" + (str(_warden.chunks_left()) if not rogue() else ""),
-	]
-	if not _was_active or had_glance or _glance_left > 0.0 or had_turn or _turn_age >= 0.0 or sig != _last_sig:
+	var anim_active := not _was_active or had_glance or _glance_left > 0.0 or had_turn or _turn_age >= 0.0
+	if not anim_active and delta > 0.0:
+		_poll_accum += delta
+		if _poll_accum < 0.032:
+			return
+		_poll_accum = 0.0
+	else:
+		_poll_accum = 0.0
+	var h := hand()
+	var b := snappedf(bar_fraction(), 0.001)
+	var g := glyph_id()
+	var ph := phase()
+	var bk := snappedf(bank_cap(), 0.01)
+	var ch: int = -1 if rogue() else int(_warden.chunks_left())
+	if anim_active or h != _sig_hand or b != _sig_bar or g != _sig_glyph or ph != _sig_phase or bk != _sig_bank or ch != _sig_chunks:
 		_was_active = true
-		_last_sig = sig
+		_sig_hand = h
+		_sig_bar = b
+		_sig_glyph = g
+		_sig_phase = ph
+		_sig_bank = bk
+		_sig_chunks = ch
 		queue_redraw()
 
 

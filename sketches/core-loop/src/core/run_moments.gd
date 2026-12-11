@@ -155,7 +155,7 @@ func _on_player_hit(_amount: float, _source: String) -> void:
 
 func _on_player_died() -> void:
 	_pending_death = _moment("near_death", 1.0, {"hull": 0})
-	_grab_into(_pending_death, true)
+	_grab_into(_pending_death, true, true)
 
 
 func _on_part(part_id: String, evolved: int) -> void:
@@ -178,7 +178,7 @@ func _on_posture_changed(enemy: Node3D, _posture: float, staggered: bool) -> voi
 
 func _on_boss_defeated() -> void:
 	_boss_down = _moment("finale", 1.0, {"boss": _boss_name()})
-	_grab_into(_boss_down, true)
+	_grab_into(_boss_down, true, true)
 
 
 func _on_run_ended(won: bool) -> void:
@@ -318,7 +318,59 @@ func _wait_crops() -> void:
 	_crop_jobs.clear()
 
 
-static func _crop_bytes_task(w: int, h: int, bytes: PackedByteArray, out: Dictionary) -> void:
+static func _crop_bytes_task(w: int, h: int, bytes: PackedByteArray, out: Dictionary, fmt_id: int = RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM) -> void:
+	if fmt_id == RenderingDevice.DATA_FORMAT_B8G8R8A8_UNORM or fmt_id == RenderingDevice.DATA_FORMAT_B8G8R8A8_SRGB:
+		var x0 := int(float(w) * SHOT_CROP.position.x)
+		var y0 := int(float(h) * SHOT_CROP.position.y)
+		var cw := maxi(1, int(float(w) * SHOT_CROP.size.x))
+		var ch := maxi(1, int(float(h) * SHOT_CROP.size.y))
+		var tw := SHOT_WIDTH
+		var th := maxi(1, roundi(float(SHOT_WIDTH) * float(ch) / float(cw)))
+		var dst := PackedByteArray()
+		dst.resize(tw * th * 4)
+		var x_src := PackedInt32Array()
+		x_src.resize(tw)
+		for tx in tw:
+			x_src[tx] = mini(w - 1, x0 + (tx * cw) / tw) * 4
+		for ty in th:
+			var sy := mini(h - 1, y0 + (ty * ch) / th)
+			var row_off := sy * w * 4
+			var dst_row := ty * tw * 4
+			for tx in tw:
+				var si := row_off + x_src[tx]
+				var di := dst_row + tx * 4
+				dst[di] = bytes[si + 2]
+				dst[di + 1] = bytes[si + 1]
+				dst[di + 2] = bytes[si]
+				dst[di + 3] = bytes[si + 3]
+		out["shot"] = Image.create_from_data(tw, th, false, Image.FORMAT_RGBA8, dst)
+		return
+	if fmt_id == RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT:
+		var x0 := int(float(w) * SHOT_CROP.position.x)
+		var y0 := int(float(h) * SHOT_CROP.position.y)
+		var cw := maxi(1, int(float(w) * SHOT_CROP.size.x))
+		var ch := maxi(1, int(float(h) * SHOT_CROP.size.y))
+		var tw := SHOT_WIDTH
+		var th := maxi(1, roundi(float(SHOT_WIDTH) * float(ch) / float(cw)))
+		var dst := PackedByteArray()
+		dst.resize(tw * th * 4)
+		var x_src := PackedInt32Array()
+		x_src.resize(tw)
+		for tx in tw:
+			x_src[tx] = mini(w - 1, x0 + (tx * cw) / tw) * 8
+		for ty in th:
+			var sy := mini(h - 1, y0 + (ty * ch) / th)
+			var row_off := sy * w * 8
+			var dst_row := ty * tw * 4
+			for tx in tw:
+				var si := row_off + x_src[tx]
+				var di := dst_row + tx * 4
+				dst[di] = clampi(roundi(bytes.decode_half(si) * 255.0), 0, 255)
+				dst[di + 1] = clampi(roundi(bytes.decode_half(si + 2) * 255.0), 0, 255)
+				dst[di + 2] = clampi(roundi(bytes.decode_half(si + 4) * 255.0), 0, 255)
+				dst[di + 3] = clampi(roundi(bytes.decode_half(si + 6) * 255.0), 0, 255)
+		out["shot"] = Image.create_from_data(tw, th, false, Image.FORMAT_RGBA8, dst)
+		return
 	var raw := Image.create_from_data(w, h, false, Image.FORMAT_RGBA8, bytes)
 	out["shot"] = _crop_and_resize(raw)
 
@@ -367,10 +419,12 @@ func _moment(kind: String, score: float, facts: Dictionary) -> Dictionary:
 		"facts": facts, "shot": null}
 
 
-func _grab_into(row: Dictionary, rare := false) -> void:
-	if not stills or (_shot_wait > 0.0 and not rare) or AppShell.headless() or not is_inside_tree():
+func _grab_into(row: Dictionary, rare := false, force := false) -> void:
+	if not stills or AppShell.headless() or not is_inside_tree():
 		return
-	_shot_wait = SHOT_GAP
+	if not force and (_grabs_pending > 0 or (_shot_wait > 0.0 and (not rare or shots_taken >= MIN_PANELS))):
+		return
+	_shot_wait = 3.0 if (not force and shots_taken >= 2) else SHOT_GAP
 	_grabs_pending += 1
 	row["grabbing"] = true
 	RenderingServer.frame_post_draw.connect(func():
@@ -383,9 +437,10 @@ func _grab_into(row: Dictionary, rare := false) -> void:
 		var rd_tex := RenderingServer.texture_get_rd_texture(vp_tex.get_rid()) if (rd != null and vp_tex != null) else RID()
 		if rd != null and rd_tex.is_valid():
 			var fmt := rd.texture_get_format(rd_tex)
-			if fmt != null and (fmt.format == RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM or fmt.format == RenderingDevice.DATA_FORMAT_R8G8B8A8_SRGB):
+			if fmt != null and (fmt.format == RenderingDevice.DATA_FORMAT_R8G8B8A8_UNORM or fmt.format == RenderingDevice.DATA_FORMAT_R8G8B8A8_SRGB or fmt.format == RenderingDevice.DATA_FORMAT_B8G8R8A8_UNORM or fmt.format == RenderingDevice.DATA_FORMAT_B8G8R8A8_SRGB or fmt.format == RenderingDevice.DATA_FORMAT_R16G16B16A16_SFLOAT):
 				var w := int(fmt.width)
 				var h := int(fmt.height)
+				var fmt_id := int(fmt.format)
 				var err := rd.texture_get_data_async(rd_tex, 0, func(bytes: PackedByteArray) -> void:
 					if not is_instance_valid(self) or bytes.is_empty():
 						if is_instance_valid(self):
@@ -394,7 +449,7 @@ func _grab_into(row: Dictionary, rare := false) -> void:
 						return
 					shots_taken += 1
 					var out := {}
-					var tid := WorkerThreadPool.add_task(_crop_bytes_task.bind(w, h, bytes, out), false, "run_moments crop")
+					var tid := WorkerThreadPool.add_task(_crop_bytes_task.bind(w, h, bytes, out, fmt_id), false, "run_moments crop")
 					_crop_jobs.append({"task": tid, "row": row, "out": out}))
 				if err == OK:
 					return

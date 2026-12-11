@@ -23,6 +23,9 @@ var _last := {}
 var _wound := {}
 var _persistent := {}
 var _pushed := {}
+var _slice_idx := 0
+var _cached_field
+var _cached_combat
 
 
 func setup(ctx_ref, vfx_ref) -> void:
@@ -45,8 +48,43 @@ func _physics_process(delta: float) -> void:
 	_clock += delta
 	_sync_left -= delta
 	if _sync_left <= 0.0:
+		_sync_horde_slice()
+
+
+func _sync_horde_slice() -> void:
+	if not is_inside_tree():
 		_sync_left = SYNC_INTERVAL
+		return
+	var nodes := get_tree().get_nodes_in_group("enemy")
+	if nodes.size() <= 24:
+		_sync_left = SYNC_INTERVAL
+		_slice_idx = 0
 		sync_all()
+		return
+	_sync_left = SYNC_INTERVAL * 0.25
+	_refresh_ctx_refs()
+	var slice := _slice_idx % 4
+	_slice_idx = (_slice_idx + 1) % 4
+	for i in range(slice, nodes.size(), 4):
+		var node = nodes[i]
+		if node is Node3D and is_instance_valid(node):
+			var enemy := node as Node3D
+			if "lod_tier" in enemy and int(enemy.lod_tier) == 2:
+				continue
+			sync_enemy(enemy)
+	if slice == 0:
+		for id in _persistent.keys():
+			if not is_instance_valid(instance_from_id(id)):
+				_persistent.erase(id)
+		for id in _pushed.keys():
+			if not is_instance_valid(instance_from_id(id)):
+				_pushed.erase(id)
+
+
+func _refresh_ctx_refs() -> void:
+	var build = ctx.get("build") if ctx != null else null
+	_cached_field = build.get("field") if build != null else null
+	_cached_combat = ctx.get("combat") if ctx != null else null
 
 
 func marked(enemy: Node3D) -> bool:
@@ -69,6 +107,7 @@ func persistent_count() -> int:
 func sync_all() -> void:
 	if not is_inside_tree():
 		return
+	_refresh_ctx_refs()
 	var seen := {}
 	var nodes := get_tree().get_nodes_in_group("enemy")
 	var horde := nodes.size() > 24
@@ -112,9 +151,12 @@ func sync_enemy(enemy: Node3D) -> Dictionary:
 
 
 func _read_statuses(enemy: Node3D) -> Dictionary:
-	var build = ctx.get("build") if ctx != null else null
-	var field = build.get("field") if build != null else null
-	var combat = ctx.get("combat") if ctx != null else null
+	var field = _cached_field
+	var combat = _cached_combat
+	if field == null and combat == null and ctx != null:
+		var build = ctx.get("build")
+		field = build.get("field") if build != null else null
+		combat = ctx.get("combat")
 	if field != null and field.has_method("enemy_statuses"):
 		return field.enemy_statuses(enemy, combat)
 	return ElementField.query_enemy_statuses(enemy, combat, field)

@@ -2846,8 +2846,37 @@ func _mix(offset: int, n: int) -> void:
 		if voice.mono and not voice.to_stinger and vlayer != DRY and vlayer != LANDMARK_HUM:
 			if flat:
 				var m := gl * g0
-				for i in count:
+				var i := 0
+				while i + 4 <= count:
+					var oi := offset + i
+					var pi := pos + i
+					mid[oi] += buf[pi] * m
+					mid[oi + 1] += buf[pi + 1] * m
+					mid[oi + 2] += buf[pi + 2] * m
+					mid[oi + 3] += buf[pi + 3] * m
+					i += 4
+				while i < count:
 					mid[offset + i] += buf[pos + i] * m
+					i += 1
+			elif pos + count <= release_at:
+				var dg := (g1 - g0) * inv_n
+				var i := 0
+				while i + 4 <= count:
+					var oi := offset + i
+					var pi := pos + i
+					var g_0 := g0 + dg * i
+					var g_1 := g_0 + dg
+					var g_2 := g_1 + dg
+					var g_3 := g_2 + dg
+					mid[oi] += buf[pi] * g_0 * gl
+					mid[oi + 1] += buf[pi + 1] * g_1 * gl
+					mid[oi + 2] += buf[pi + 2] * g_2 * gl
+					mid[oi + 3] += buf[pi + 3] * g_3 * gl
+					i += 4
+				while i < count:
+					var g := g0 + dg * i
+					mid[offset + i] += buf[pos + i] * g * gl
+					i += 1
 			else:
 				var dg := (g1 - g0) * inv_n
 				for i in count:
@@ -2873,10 +2902,56 @@ func _mix(offset: int, n: int) -> void:
 			if flat:
 				var ml := gl * g0
 				var mr := gr * g0
-				for i in count:
+				var i := 0
+				while i + 4 <= count:
+					var oi := offset + i
+					var pi := pos + i
+					var x0 := buf[pi]
+					var x1 := buf[pi + 1]
+					var x2 := buf[pi + 2]
+					var x3 := buf[pi + 3]
+					left[oi] += x0 * ml
+					right[oi] += x0 * mr
+					left[oi + 1] += x1 * ml
+					right[oi + 1] += x1 * mr
+					left[oi + 2] += x2 * ml
+					right[oi + 2] += x2 * mr
+					left[oi + 3] += x3 * ml
+					right[oi + 3] += x3 * mr
+					i += 4
+				while i < count:
 					var x := buf[pos + i]
 					left[offset + i] += x * ml
 					right[offset + i] += x * mr
+					i += 1
+			elif pos + count <= release_at:
+				var dg := (g1 - g0) * inv_n
+				var i := 0
+				while i + 4 <= count:
+					var oi := offset + i
+					var pi := pos + i
+					var g_0 := g0 + dg * i
+					var g_1 := g_0 + dg
+					var g_2 := g_1 + dg
+					var g_3 := g_2 + dg
+					var x0 := buf[pi] * g_0
+					var x1 := buf[pi + 1] * g_1
+					var x2 := buf[pi + 2] * g_2
+					var x3 := buf[pi + 3] * g_3
+					left[oi] += x0 * gl
+					right[oi] += x0 * gr
+					left[oi + 1] += x1 * gl
+					right[oi + 1] += x1 * gr
+					left[oi + 2] += x2 * gl
+					right[oi + 2] += x2 * gr
+					left[oi + 3] += x3 * gl
+					right[oi + 3] += x3 * gr
+					i += 4
+				while i < count:
+					var x := buf[pos + i] * (g0 + dg * i)
+					left[offset + i] += x * gl
+					right[offset + i] += x * gr
+					i += 1
 			else:
 				var dg := (g1 - g0) * inv_n
 				for i in count:
@@ -2940,7 +3015,42 @@ func _mix(offset: int, n: int) -> void:
 					_left[idx] = (h1 + _dl[idx]) * d
 					_right[idx] = (h3 + _dr[idx]) * d
 			else:
-				for i in n:
+				var i := 0
+				while i + 4 <= n:
+					var idx := offset + i
+					var m0 := _mid[idx]
+					h0 += a * (_left[idx] + m0 - h0)
+					h1 += a * (h0 - h1)
+					h2 += a * (_right[idx] + m0 - h2)
+					h3 += a * (h2 - h3)
+					_left[idx] = h1 * d
+					_right[idx] = h3 * d
+					var idx1 := idx + 1
+					var m1 := _mid[idx1]
+					h0 += a * (_left[idx1] + m1 - h0)
+					h1 += a * (h0 - h1)
+					h2 += a * (_right[idx1] + m1 - h2)
+					h3 += a * (h2 - h3)
+					_left[idx1] = h1 * d
+					_right[idx1] = h3 * d
+					var idx2 := idx + 2
+					var m2 := _mid[idx2]
+					h0 += a * (_left[idx2] + m2 - h0)
+					h1 += a * (h0 - h1)
+					h2 += a * (_right[idx2] + m2 - h2)
+					h3 += a * (h2 - h3)
+					_left[idx2] = h1 * d
+					_right[idx2] = h3 * d
+					var idx3 := idx + 3
+					var m3 := _mid[idx3]
+					h0 += a * (_left[idx3] + m3 - h0)
+					h1 += a * (h0 - h1)
+					h2 += a * (_right[idx3] + m3 - h2)
+					h3 += a * (h2 - h3)
+					_left[idx3] = h1 * d
+					_right[idx3] = h3 * d
+					i += 4
+				while i < n:
 					var idx := offset + i
 					var m := _mid[idx]
 					h0 += a * (_left[idx] + m - h0)
@@ -2949,6 +3059,7 @@ func _mix(offset: int, n: int) -> void:
 					h3 += a * (h2 - h3)
 					_left[idx] = h1 * d
 					_right[idx] = h3 * d
+					i += 1
 		else:
 			var d_duck := (_duck - duck_from) * inv_n
 			var d_gate := (_gate - gate_from) * inv_n
@@ -2977,11 +3088,31 @@ func _mix(offset: int, n: int) -> void:
 					_left[idx] = (_left[idx] + m + _dl[idx]) * d
 					_right[idx] = (_right[idx] + m + _dr[idx]) * d
 			else:
-				for i in n:
+				var i := 0
+				while i + 4 <= n:
+					var idx := offset + i
+					var m0 := _mid[idx]
+					_left[idx] = (_left[idx] + m0) * d
+					_right[idx] = (_right[idx] + m0) * d
+					var idx1 := idx + 1
+					var m1 := _mid[idx1]
+					_left[idx1] = (_left[idx1] + m1) * d
+					_right[idx1] = (_right[idx1] + m1) * d
+					var idx2 := idx + 2
+					var m2 := _mid[idx2]
+					_left[idx2] = (_left[idx2] + m2) * d
+					_right[idx2] = (_right[idx2] + m2) * d
+					var idx3 := idx + 3
+					var m3 := _mid[idx3]
+					_left[idx3] = (_left[idx3] + m3) * d
+					_right[idx3] = (_right[idx3] + m3) * d
+					i += 4
+				while i < n:
 					var idx := offset + i
 					var m := _mid[idx]
 					_left[idx] = (_left[idx] + m) * d
 					_right[idx] = (_right[idx] + m) * d
+					i += 1
 		else:
 			var d_duck := (_duck - duck_from) * inv_n
 			var d_gate := (_gate - gate_from) * inv_n
@@ -3019,18 +3150,49 @@ func _finish(frames: int) -> void:
 				r = -(0.75 + 0.25 * tanh((-r - 0.75) * 4.0))
 			out_music[i] = Vector2(l, r)
 	else:
-		for i in frames:
+		var i := 0
+		while i + 4 <= frames:
+			var l0 := _left[i]
+			var r0 := _right[i]
+			if absf(l0) > 0.75:
+				l0 = signf(l0) * (0.75 + 0.25 * tanh((absf(l0) - 0.75) * 4.0))
+			if absf(r0) > 0.75:
+				r0 = signf(r0) * (0.75 + 0.25 * tanh((absf(r0) - 0.75) * 4.0))
+			out_music[i] = Vector2(l0, r0)
+			var i1 := i + 1
+			var l1 := _left[i1]
+			var r1 := _right[i1]
+			if absf(l1) > 0.75:
+				l1 = signf(l1) * (0.75 + 0.25 * tanh((absf(l1) - 0.75) * 4.0))
+			if absf(r1) > 0.75:
+				r1 = signf(r1) * (0.75 + 0.25 * tanh((absf(r1) - 0.75) * 4.0))
+			out_music[i1] = Vector2(l1, r1)
+			var i2 := i + 2
+			var l2 := _left[i2]
+			var r2 := _right[i2]
+			if absf(l2) > 0.75:
+				l2 = signf(l2) * (0.75 + 0.25 * tanh((absf(l2) - 0.75) * 4.0))
+			if absf(r2) > 0.75:
+				r2 = signf(r2) * (0.75 + 0.25 * tanh((absf(r2) - 0.75) * 4.0))
+			out_music[i2] = Vector2(l2, r2)
+			var i3 := i + 3
+			var l3 := _left[i3]
+			var r3 := _right[i3]
+			if absf(l3) > 0.75:
+				l3 = signf(l3) * (0.75 + 0.25 * tanh((absf(l3) - 0.75) * 4.0))
+			if absf(r3) > 0.75:
+				r3 = signf(r3) * (0.75 + 0.25 * tanh((absf(r3) - 0.75) * 4.0))
+			out_music[i3] = Vector2(l3, r3)
+			i += 4
+		while i < frames:
 			var l := _left[i]
 			var r := _right[i]
-			if l > 0.75:
-				l = 0.75 + 0.25 * tanh((l - 0.75) * 4.0)
-			elif l < -0.75:
-				l = -(0.75 + 0.25 * tanh((-l - 0.75) * 4.0))
-			if r > 0.75:
-				r = 0.75 + 0.25 * tanh((r - 0.75) * 4.0)
-			elif r < -0.75:
-				r = -(0.75 + 0.25 * tanh((-r - 0.75) * 4.0))
+			if absf(l) > 0.75:
+				l = signf(l) * (0.75 + 0.25 * tanh((absf(l) - 0.75) * 4.0))
+			if absf(r) > 0.75:
+				r = signf(r) * (0.75 + 0.25 * tanh((absf(r) - 0.75) * 4.0))
 			out_music[i] = Vector2(l, r)
+			i += 1
 	if _stingers_live:
 		for i in frames:
 			out_stinger[i] = Vector2(_soft(_sl[i]), _soft(_sr[i]))

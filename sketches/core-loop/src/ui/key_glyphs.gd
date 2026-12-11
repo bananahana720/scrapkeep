@@ -383,7 +383,7 @@ func _physics_process(delta: float) -> void:
 	var horde_on: bool = game.get("combat") != null and game.combat.spatial_hash.size() > 24
 	if horde_on:
 		_phys_accum += delta
-		if _phys_accum < 0.032:
+		if _phys_accum < 0.064:
 			return
 		delta = _phys_accum
 		_phys_accum = 0.0
@@ -430,7 +430,7 @@ func _process(delta: float) -> void:
 	var horde_on: bool = game != null and game.get("combat") != null and game.combat.spatial_hash.size() > 24
 	if horde_on:
 		_proc_accum += delta
-		if _proc_accum < 0.032 and shown.is_empty() == _placed.is_empty():
+		if _proc_accum < 0.048 and shown.is_empty() == _placed.is_empty():
 			return
 		_proc_accum = 0.0
 	else:

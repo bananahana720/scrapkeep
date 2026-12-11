@@ -87,7 +87,13 @@ func remove(enemy) -> void:
 	_node_cell.erase(id)
 	var bucket = _cells.get(cell)
 	if bucket != null:
-		(bucket as Array).erase(enemy)
+		var b: Array = bucket
+		var bi := b.find(enemy)
+		if bi >= 0:
+			var b_last := b.size() - 1
+			if bi < b_last:
+				b[bi] = b[b_last]
+			b.resize(b_last)
 	if _all_idx.has(id):
 		var idx: int = _all_idx[id]
 		_all_idx.erase(id)
@@ -105,7 +111,13 @@ func remove(enemy) -> void:
 	if enemy.has_meta("pack_seq"):
 		var pack := int(enemy.get_meta("pack_seq", -1))
 		if pack >= 0 and _by_pack.has(pack):
-			(_by_pack[pack] as Array).erase(enemy)
+			var bp: Array = _by_pack[pack]
+			var pi := bp.find(enemy)
+			if pi >= 0:
+				var p_last := bp.size() - 1
+				if pi < p_last:
+					bp[pi] = bp[p_last]
+				bp.resize(p_last)
 
 
 func all() -> Array:
@@ -144,7 +156,10 @@ func separation_for(pos: Vector3, radius: float, pad: float, exclude: Node3D) ->
 				if nb == exclude or not is_instance_valid(nb):
 					continue
 				var nb3 := nb as Node3D
-				if nb3.has_method("is_dead") and nb3.is_dead():
+				if nb3 is EnemyBase:
+					if (nb3 as EnemyBase).is_dead():
+						continue
+				elif nb3.has_method("is_dead") and nb3.is_dead():
 					continue
 				var away := pos - nb3.global_position
 				away.y = 0.0

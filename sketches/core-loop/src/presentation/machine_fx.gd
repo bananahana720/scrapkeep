@@ -492,9 +492,12 @@ func _forget(enemy: Node3D) -> void:
 		_follows = _follows.filter(func(f: Dictionary): return is_instance_valid(f["node"]) and is_instance_valid(f["emitter"]))
 		return
 	if not _follows.is_empty():
-		for f in _follows.duplicate():
+		var fi := _follows.size() - 1
+		while fi >= 0:
+			var f: Dictionary = _follows[fi]
 			if not is_instance_valid(f["node"]) or f["node"] == enemy:
 				stop_follow(f["emitter"])
+			fi -= 1
 	var id := enemy.get_instance_id()
 	if _windups.has(id):
 		stop_follow(_windups[id]["emitter"])
@@ -553,12 +556,17 @@ func _on_struck(enemy: Node3D, kind: String, force: float) -> void:
 		return
 	_hits_window += 1
 	_last_hit[id] = _clock
-	var family := family_of(String(enemy.get("faction"))) if enemy.get("faction") != null else "fleet"
+	var raw_fac = enemy.get("faction")
+	var family := family_of(String(raw_fac)) if raw_fac != null else "fleet"
 	var at := enemy.global_position + Vector3.UP * _lift(enemy)
 	var heavy := force >= 30.0
 	fire(MOMENTS[family]["heavy" if heavy else "hit"], at)
 	if heavy:
 		word(WORDS[family + "_heavy"], at + Vector3.UP * WORD_HEIGHT * 0.6, WORD_TINT[family])
+
+
+var _death_fx_frame := -1
+var _death_fx_count := 0
 
 
 func _on_died(at: Vector3, _scrap: int, enemy: Node3D, kind: String, family: String) -> void:
@@ -577,16 +585,30 @@ func _on_died(at: Vector3, _scrap: int, enemy: Node3D, kind: String, family: Str
 			stop_follow(_status_emitters[id][key])
 		_status_emitters.erase(id)
 	if not _follows.is_empty():
-		for f in _follows.duplicate():
+		var fi := _follows.size() - 1
+		while fi >= 0:
+			var f: Dictionary = _follows[fi]
 			if not is_instance_valid(f["node"]) or f["node"] == enemy:
 				stop_follow(f["emitter"])
+			fi -= 1
 	var special := special_of(enemy)
 	if special != "":
 		special_moment(special, SpecialCues.break_moment(enemy), enemy, at)
 		return
 	var lifted := at + Vector3.UP * 0.8
-	fire(MOMENTS[family]["death"], lifted)
-	_note("death", family, at)
+	var horde_on: bool = root != null and is_instance_valid(root) and bool(root.get_meta("horde_active", false))
+	var pframe := Engine.get_physics_frames()
+	if not horde_on:
+		fire(MOMENTS[family]["death"], lifted)
+		_note("death", family, at)
+	else:
+		if pframe != _death_fx_frame:
+			_death_fx_frame = pframe
+			_death_fx_count = 0
+		if _death_fx_count < 2:
+			_death_fx_count += 1
+			fire(MOMENTS[family]["death"], lifted)
+			_note("death", family, at)
 	var elite := kind == "miniboss" or String(enemy.get_meta("elite_affix", "")) != ""
 	if elite:
 		fire(MOMENTS[family]["chunk"], lifted, Color.TRANSPARENT, "P1")
@@ -796,7 +818,15 @@ func special_moment(special: String, moment: String, enemy: Node3D, at := Vector
 	return special_sound(special, moment)
 
 
+var _cables_had := false
+
+
 func _draw_cables(delta: float) -> void:
+	if _cables.is_empty():
+		if _cables_had:
+			_cable_mesh.clear_surfaces()
+			_cables_had = false
+		return
 	_cable_mesh.clear_surfaces()
 	var kept: Array = []
 	for c in _cables:
@@ -805,7 +835,9 @@ func _draw_cables(delta: float) -> void:
 			kept.append(c)
 	_cables = kept
 	if _cables.is_empty():
+		_cables_had = false
 		return
+	_cables_had = true
 	_cable_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
 	for c in _cables:
 		var from: Vector3 = c["from"]
@@ -932,6 +964,9 @@ func _run_queue() -> void:
 	_queue = later
 
 
+var _sample_phase := 0
+
+
 func _process(delta: float) -> void:
 	if root == null:
 		return
@@ -939,10 +974,13 @@ func _process(delta: float) -> void:
 	reduced_motion = EnemyMotion.motion_scale <= 0.0
 	_sample -= delta
 	if _sample <= 0.0:
-		_sample = SAMPLE_SECONDS
-		_sample_stuns()
-		_sample_statuses()
-		_sample_arrivals()
+		_sample = SAMPLE_SECONDS * 0.5
+		_sample_phase = (_sample_phase + 1) & 1
+		if _sample_phase == 0:
+			_sample_stuns()
+		else:
+			_sample_statuses()
+			_sample_arrivals()
 	var kept: Array = []
 	for f in _follows:
 		var node = f["node"]
