@@ -10,6 +10,7 @@ import {
   discoverTestFiles,
   estimateFileMs,
   EXCLUDED_TESTS,
+  FFMPEG_TESTS,
   partitionDurationShards,
   selectShardFiles,
   shuffleFiles,
@@ -65,6 +66,21 @@ test("selectShardFiles balances known-heavy tests via LPT and preserves disjoint
     ratio <= 1.05,
     `expected balanced shard estimate ratio <= 1.05, got ${ratio.toFixed(3)}`,
   );
+
+  const fourShards = partitionDurationShards(allFiles, 4);
+  const fourTotals = fourShards.map((s) => s.totalMs);
+  const fourRatio = Math.max(...fourTotals) / Math.min(...fourTotals);
+  assert.ok(
+    fourRatio <= 1.05,
+    `expected balanced 4-shard estimate ratio <= 1.05, got ${fourRatio.toFixed(3)}`,
+  );
+  for (const ff of FFMPEG_TESTS) {
+    assert.ok(shards[0].files.includes(ff), `${ff} must pin to shard 1/2`);
+    assert.ok(fourShards[0].files.includes(ff), `${ff} must pin to shard 1/4`);
+    for (let i = 1; i < 4; i++) {
+      assert.ok(!fourShards[i].files.includes(ff), `${ff} must stay off shard ${i + 1}/4`);
+    }
+  }
 
   const heavy = [
     "scripts/sketch-smoke.test.mjs",
