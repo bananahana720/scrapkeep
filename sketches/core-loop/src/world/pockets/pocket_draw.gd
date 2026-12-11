@@ -297,8 +297,13 @@ static func vertical_grapple_caches(prepared: Dictionary, rng: RandomNumberGener
 				continue
 			if out.any(func(prev): return prev.node == c.node or prev.at.distance_to(c.at) < VERTICAL_CACHE_GAP_M):
 				continue
-			if not trade.is_empty() and Vector2(trade.at.x, trade.at.y).distance_to(c.at) < Placement.DOOR_DOOR_M:
-				continue
+			if not trade.is_empty() and trade.has("at"):
+				var trade_at := Vector2(trade.at.x, trade.at.y)
+				var trade_fp := String(trade.get("interior", {}).get("footprint", "small"))
+				var trade_half: float = float(Library.FOOTPRINTS.get(trade_fp, Library.FOOTPRINTS.small)) * 0.5
+				var trade_box := Rect2(trade_at - Vector2.ONE * trade_half, Vector2.ONE * trade_half * 2.0)
+				if _box_distance(trade_box, c.at) <= Placement.RING_M:
+					continue
 			var clear := true
 			for spec in placed_sites:
 				var half: float = Library.FOOTPRINTS[spec.interior.footprint] * 0.5
