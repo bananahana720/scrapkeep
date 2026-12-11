@@ -4,6 +4,7 @@ const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
+const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
 const WinchDrone := preload("res://src/combat/winch_drone.gd")
 const CatchTrap := preload("res://src/combat/catch_trap.gd")
 const BolaThrower := preload("res://src/combat/bola_thrower.gd")
@@ -39,6 +40,8 @@ func _run() -> void:
 	await process_frame
 
 	await _test_hitstop_lod_guard(ball)
+	_clear_enemies()
+	await _test_near_horde_telegraph_and_airborne_lod(ball)
 	_clear_enemies()
 	await _test_horde_no_28m_truncation_and_no_drops(ball)
 	_clear_enemies()
@@ -98,6 +101,84 @@ func _test_hitstop_lod_guard(ball: Vector3) -> void:
 		mid_stayed_frozen and not mid_e.is_hitstop_frozen())
 	near_e.free()
 	mid_e.free()
+
+
+func _test_near_horde_telegraph_and_airborne_lod(ball: Vector3) -> void:
+	var prev_headless: bool = EnemyClips.headless
+	EnemyClips.headless = true
+	var dt := 1.0 / float(Engine.physics_ticks_per_second)
+	# Rank = 5 NEAR non-priority enemy: throttled while idle on floor, wakes clips + physics when telegraphing.
+	var e5 = _game.combat.spawn_enemy("chaser", ball + Vector3(12.0, 0.0, 0.0))
+	e5.hp = 1000.0
+	for _i in 25:
+		if e5.is_on_floor() and e5.seated_clips() != null:
+			break
+		await physics_frame
+	e5.set_lod_tier(EnemyBase.LodTier.NEAR)
+	e5.set_lod_horde_context(5, true)
+	var clips5: Node = e5.seated_clips()
+	var idle5_paused: bool = not e5.is_physics_processing() and clips5 != null and not clips5.is_physics_processing()
+	e5.set_windup_fact_progress(0.25)
+	e5.step_near_due(dt, int(Engine.get_physics_frames()) + 5)
+	var tele5_step: bool = e5.is_physics_processing() and clips5 != null and clips5.is_physics_processing()
+	e5.set_lod_horde_context(5, true)
+	var tele5_ctx: bool = e5.is_physics_processing() and clips5 != null and clips5.is_physics_processing()
+	_t.check("NEAR rank=5 telegraphing keeps want_clips=true and step_near_due active",
+		idle5_paused and tele5_step and tele5_ctx,
+		"idle_paused=%s tele_step=%s tele_ctx=%s" % [idle5_paused, tele5_step, tele5_ctx])
+	e5.free()
+
+	# Rank = 9 NEAR non-priority enemy: throttled while idle on floor, wakes clips + physics when telegraphing.
+	var e9_tele = _game.combat.spawn_enemy("chaser", ball + Vector3(14.0, 0.0, 0.0))
+	e9_tele.hp = 1000.0
+	for _i in 25:
+		if e9_tele.is_on_floor() and e9_tele.seated_clips() != null:
+			break
+		await physics_frame
+	e9_tele.set_lod_tier(EnemyBase.LodTier.NEAR)
+	e9_tele.set_lod_horde_context(9, true)
+	var clips9: Node = e9_tele.seated_clips()
+	var idle9_paused: bool = not e9_tele.is_physics_processing() and clips9 != null and not clips9.is_physics_processing()
+	e9_tele.set_windup_fact_progress(0.25)
+	e9_tele.step_near_due(dt, int(Engine.get_physics_frames()) + 10)
+	var tele9_step: bool = e9_tele.is_physics_processing() and clips9 != null and clips9.is_physics_processing()
+	e9_tele.set_lod_horde_context(9, true)
+	var tele9_ctx: bool = e9_tele.is_physics_processing() and clips9 != null and clips9.is_physics_processing()
+	_t.check("NEAR rank=9 telegraphing wakes step_near_due and keeps want_clips=true",
+		idle9_paused and tele9_step and tele9_ctx,
+		"idle_paused=%s tele_step=%s tele_ctx=%s" % [idle9_paused, tele9_step, tele9_ctx])
+	e9_tele.free()
+
+	# Rank = 9 NEAR non-priority airborne enemy: wakes immediately via step_near_due / set_lod_horde_context rather than stalling 10 ticks.
+	var e9_air = _game.combat.spawn_enemy("chaser", ball + Vector3(16.0, 0.0, 0.0))
+	e9_air.hp = 1000.0
+	for _i in 25:
+		if e9_air.is_on_floor():
+			break
+		await physics_frame
+	e9_air.set_lod_tier(EnemyBase.LodTier.NEAR)
+	e9_air.set_lod_horde_context(9, true)
+	var air_idle_paused: bool = not e9_air.is_physics_processing()
+	e9_air.global_position.y += 4.0
+	e9_air.velocity = Vector3(0.0, 2.0, 0.0)
+	e9_air.move_and_slide()
+	var off_floor: bool = not e9_air.is_on_floor()
+	e9_air.step_near_due(dt, int(Engine.get_physics_frames()) + 10)
+	var air_woke_step: bool = e9_air.is_physics_processing()
+	e9_air.set_lod_horde_context(9, true)
+	var air_kept_ctx: bool = e9_air.is_physics_processing()
+	var y_before: float = e9_air.global_position.y
+	for _k in 4:
+		await physics_frame
+	var moved_in_air: bool = e9_air.global_position.y != y_before
+	_t.check("NEAR rank=9 airborne enemy wakes immediately without stalling for 10 ticks",
+		air_idle_paused and off_floor and air_woke_step and air_kept_ctx and moved_in_air,
+		"paused=%s off_floor=%s woke=%s kept=%s moved=%s" % [air_idle_paused, off_floor, air_woke_step, air_kept_ctx, moved_in_air])
+	e9_air.free()
+	if not prev_headless:
+		EnemyClips.reset_for_tests()
+	else:
+		EnemyClips.headless = prev_headless
 
 
 func _test_horde_no_28m_truncation_and_no_drops(ball: Vector3) -> void:
@@ -296,3 +377,11 @@ func _test_pool_resets() -> void:
 	_t.check("bola_thrower: reset_for_pool clears flight pose and top_level",
 		bola == null or (not bola.top_level and bola.position.is_equal_approx(Vector3(0.0, BolaThrower.CREW_HALF + 1.1, 0.0))))
 	bt.free()
+
+	var pooled_e = _game.combat.spawn_enemy("chaser", Vector3.ZERO)
+	pooled_e.set_meta("_juice_number_key", "e777")
+	var had_key_before: bool = pooled_e.has_meta("_juice_number_key")
+	pooled_e.reset_for_pool()
+	_t.check("enemy: reset_for_pool clears _juice_number_key metadata",
+		had_key_before and not pooled_e.has_meta("_juice_number_key"))
+	pooled_e.free()
