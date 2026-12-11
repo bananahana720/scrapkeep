@@ -29,6 +29,8 @@ const ORBITAL_FURNACE_SLAG_BONUS := 1.5
 
 const MAX_SLAG_ZONES := 6
 const PULSE_MAX_TARGETS := 6
+const PENDING_PROC_DRAIN_PER_TICK := 8
+const PENDING_PROC_COALESCE_AT := 48
 const SLAG_KILL_CADENCE := 5
 const SLAG_DURATION_S := 4.0
 const SLAG_TICK_S := 0.40
@@ -95,8 +97,6 @@ var _proc_rng := RandomNumberGenerator.new()
 var _slag_registered := false
 var _slag_owner_key_cache := ""
 var _pending_procs: Array = []
-var _queued_magnet_spool := 0
-var _queued_magnetron := 0
 
 
 static func orbit_radius_for(tier: int, stacks := 1) -> float:
@@ -301,8 +301,6 @@ func reset_attempt() -> void:
 	_tether_cd.clear()
 	_local_bus.clear()
 	_pending_procs.clear()
-	_queued_magnet_spool = 0
-	_queued_magnetron = 0
 	_unregister_slag_provider()
 	if _satellite_mm != null:
 		_satellite_mm.visible_instance_count = 0
@@ -569,20 +567,55 @@ func _deal_proc(enemy: Node3D, damage: float, dir: Vector3, knock: float) -> voi
 	combat.deal_proc_hit(enemy, combat.SYNERGY, maxf(1.0, damage), push.normalized(), knock, "", "item_proc", "proc")
 
 
-func _drain_pending_procs(limit := 2) -> void:
-	var n := mini(limit, _pending_procs.size())
-	for _i in n:
-		var job: Array = _pending_procs.pop_front()
+func pending_proc_count() -> int:
+	return _pending_procs.size()
+
+
+func horde_active() -> bool:
+	return _horde_spatial_hash() != null
+
+
+func _enqueue_pending_proc(enemy: Node3D, damage: float, knock: float, origin: Vector3, color: Color) -> void:
+	if not is_instance_valid(enemy):
+		return
+	if _pending_procs.size() >= PENDING_PROC_COALESCE_AT:
+		var eid := enemy.get_instance_id()
+		for entry in _pending_procs:
+			var prev := entry[0] as Node3D
+			if is_instance_valid(prev) and prev.get_instance_id() == eid:
+				entry[1] = float(entry[1]) + damage
+				entry[3] = maxf(float(entry[3]), knock)
+				entry[4] = origin
+				entry[5] = color
+				return
+	_pending_procs.append([enemy, damage, Vector3.ZERO, knock, origin, color])
+
+
+func _drain_pending_procs(limit := PENDING_PROC_DRAIN_PER_TICK) -> void:
+	var n := _pending_procs.size()
+	var idx := 0
+	var drained := 0
+	while idx < n and drained < limit:
+		var job: Array = _pending_procs[idx]
+		idx += 1
 		var enemy := job[0] as Node3D
 		if not is_instance_valid(enemy):
 			continue
 		var eb := enemy as EnemyBase
-		if eb != null and eb.is_dead():
+		if eb != null:
+			if eb.is_dead():
+				continue
+		elif enemy.has_method("is_dead") and enemy.is_dead():
 			continue
+		drained += 1
 		var origin := job[4] as Vector3
 		var color := job[5] as Color
 		_fx_arc(origin, enemy.global_position + Vector3.UP * 0.5, color)
 		_deal_proc(enemy, float(job[1]), enemy.global_position - origin, float(job[3]))
+	if idx >= n:
+		_pending_procs.clear()
+	else:
+		_pending_procs = _pending_procs.slice(idx)
 
 
 func _live_enemies(override: Array = []) -> Array:
@@ -690,45 +723,23 @@ func _fx_shockwave(at: Vector3, radius: float, color: Color) -> void:
 		combat.effects.shockwave(at, radius, color)
 
 
+func step_pending_procs() -> void:
+	if not _in_play():
+		_pending_procs.clear()
+		return
+	if not _pending_procs.is_empty():
+		_drain_pending_procs(PENDING_PROC_DRAIN_PER_TICK)
+
+
 func step(delta: float, enemies: Array) -> void:
 	_clock += delta
 	if not _in_play():
 		_pending_procs.clear()
-		_queued_magnet_spool = 0
-		_queued_magnetron = 0
 		if _satellite_mm != null:
 			_satellite_mm.visible_instance_count = 0
 		return
 	var sh = _horde_spatial_hash()
-	if sh != null:
-		if _pending_procs.is_empty():
-			if _queued_magnet_spool > 0:
-				_queued_magnet_spool -= 1
-				var mrow := Parts.micro_mutation_read("magnet_spool")
-				var ball_ms: Vector3 = ctx.player.ball_position()
-				var target := _nearest_enemy(ball_ms, float(mrow.get("reach_m", 10.0)))
-				if target != null:
-					var dmg_ms := float(mrow.get("damage_base", 12.0)) * _weapon_damage_scale()
-					_pending_procs.append([target, dmg_ms, target.global_position - ball_ms, 2.5, ball_ms + Vector3.UP * 0.5, Palette.VERDIGRIS, "magnet_spool", {"count": _scrap_counter, "damage": dmg_ms}])
-			elif _queued_magnetron > 0:
-				_queued_magnetron -= 1
-				var row_m := Synergies.cross_system_row_read("scrap_magnetron")
-				var ball_m: Vector3 = ctx.player.ball_position()
-				var radius_m := float(row_m.get("radius_m", 8.0))
-				var dmg_m := float(row_m.get("damage_base", 22.0)) * _weapon_damage_scale()
-				_fx_ring(ball_m, radius_m, Palette.ARC)
-				var hits_m := 0
-				for enemy in _pulse_targets(ball_m, radius_m, PULSE_MAX_TARGETS):
-					var e := enemy as Node3D
-					_pending_procs.append([e, dmg_m, Vector3.ZERO, 3.5, ball_m + Vector3.UP * 0.5, Palette.ARC])
-					hits_m += 1
-				_note_proc("scrap_magnetron", {"pickups": _pickup_counter, "hits": hits_m, "damage": dmg_m, "radius": radius_m})
-		if _queued_magnet_spool > 4:
-			_queued_magnet_spool = 4
-		if _queued_magnetron > 2:
-			_queued_magnetron = 2
-	if not _pending_procs.is_empty():
-		_drain_pending_procs(1 if sh != null and _pending_procs.size() <= 10 else (2 if _pending_procs.size() > 6 else 1))
+	step_pending_procs()
 	var live: Array = enemies if sh != null else _live_enemies(enemies)
 	_step_orbitals(delta, live)
 	_step_slag_zones(delta, live)
@@ -1161,7 +1172,7 @@ func _maybe_overclocked_circuit(at: Vector3, primary: Node3D) -> void:
 	for enemy in _pulse_targets(at, radius, PULSE_MAX_TARGETS, primary):
 		var e := enemy as Node3D
 		if horde and hits >= 1:
-			_pending_procs.append([e, dmg, Vector3.ZERO, 3.0, at + Vector3.UP * 0.5, Palette.ARC])
+			_enqueue_pending_proc(e, dmg, 3.0, at + Vector3.UP * 0.5, Palette.ARC)
 		else:
 			_fx_arc(at + Vector3.UP * 0.5, e.global_position + Vector3.UP * 0.5, Palette.ARC)
 			_deal_proc(e, dmg, e.global_position - at, 3.0)
@@ -1224,16 +1235,16 @@ func _on_scrap_collected(amount: int, _at: Vector3, _total: int) -> void:
 		var every := maxi(1, int(mrow.get("every_scrap", 5)))
 		_scrap_counter += 1
 		if _scrap_counter % every == 0:
-			if horde:
-				_queued_magnet_spool += 1
-			else:
-				var ball: Vector3 = ctx.player.ball_position()
-				var target := _nearest_enemy(ball, float(mrow.get("reach_m", 10.0)))
-				if target != null:
-					var dmg := float(mrow.get("damage_base", 12.0)) * _weapon_damage_scale()
+			var ball: Vector3 = ctx.player.ball_position()
+			var target := _nearest_enemy(ball, float(mrow.get("reach_m", 10.0)))
+			if target != null:
+				var dmg := float(mrow.get("damage_base", 12.0)) * _weapon_damage_scale()
+				if horde and not _pending_procs.is_empty():
+					_enqueue_pending_proc(target, dmg, 2.5, ball + Vector3.UP * 0.5, Palette.VERDIGRIS)
+				else:
 					_fx_arc(ball + Vector3.UP * 0.5, target.global_position + Vector3.UP * 0.5, Palette.VERDIGRIS)
 					_deal_proc(target, dmg, target.global_position - ball, 2.5)
-					_note_proc("magnet_spool", {"count": _scrap_counter, "damage": dmg})
+				_note_proc("magnet_spool", {"count": _scrap_counter, "damage": dmg})
 	_tick_scrap_magnetron()
 
 
@@ -1247,9 +1258,6 @@ func _tick_scrap_magnetron() -> void:
 		return
 	if not _cd_ready("scrap_magnetron", float(row.get("cooldown_s", 0.50))):
 		return
-	if _horde_spatial_hash() != null:
-		_queued_magnetron += 1
-		return
 	var ball: Vector3 = ctx.player.ball_position()
 	var radius := float(row.get("radius_m", 8.0))
 	var dmg := float(row.get("damage_base", 22.0)) * _weapon_damage_scale()
@@ -1259,7 +1267,7 @@ func _tick_scrap_magnetron() -> void:
 	for enemy in _pulse_targets(ball, radius, PULSE_MAX_TARGETS):
 		var e := enemy as Node3D
 		if horde and hits >= 1:
-			_pending_procs.append([e, dmg, Vector3.ZERO, 3.5, ball + Vector3.UP * 0.5, Palette.ARC])
+			_enqueue_pending_proc(e, dmg, 3.5, ball + Vector3.UP * 0.5, Palette.ARC)
 		else:
 			_fx_arc(ball + Vector3.UP * 0.5, e.global_position + Vector3.UP * 0.5, Palette.ARC)
 			_deal_proc(e, dmg, e.global_position - ball, 3.5)

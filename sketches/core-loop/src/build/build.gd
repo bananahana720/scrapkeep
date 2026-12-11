@@ -163,6 +163,11 @@ const WRECK_TARGETS := 4
 const GLACIER_TARGETS := 4
 const ROD_STRIKE_BATCH := 1
 const ARC_TARGETS := 6
+const HORDE_BUS_ROOT_BUDGET := Triggers.MAX_EVENTS_PER_PASS
+const HORDE_SLAM_BUDGET := 4
+const HORDE_SYNERGY_STRIKE_BUDGET := 12
+const HORDE_RAM_BUDGET := 4
+const HORDE_KILL_BUDGET := 4
 var _pending_rod_shots := 0
 var _pending_cogs := 0
 var _cog_defer_streak := 0
@@ -466,11 +471,6 @@ func _post(kind: int, source: String, proc: float, at: Vector3, enemy: Node3D = 
 	var flow = ctx.get("flow") if ctx != null else null
 	if flow != null and not flow.in_play():
 		return
-	if not bus.in_pass and _horde_active():
-		if (kind == Triggers.Kind.ON_HIT or kind == Triggers.Kind.ON_PICKUP) and bus.pending.size() >= 5:
-			return
-		if (kind == Triggers.Kind.ON_KILL or kind == Triggers.Kind.ON_ELEMENT_REACT) and bus.pending.size() >= 8:
-			return
 	bus.post(Triggers.Commitment.new(kind, source, proc, at, enemy, amount, 0, origin_part, extra_context))
 	if _has_any_lenticular and not bus.in_pass and source != "lenticular" and source != "lenticular_bond":
 		_post_lenticular_commitments(kind, at, enemy)
@@ -866,7 +866,7 @@ func _step_loot(delta: float) -> void:
 		_post(Triggers.Kind.ON_SPEED_TIER_UP, "speed", Triggers.DISCRETE_PROC, ctx.player.ball_position(), null, tier)
 	_speed_tier = tier
 	effects.tick(delta, bus)
-	bus.run(resolve_commitment, loot_rng, 1 if _horde_active() else 0)
+	bus.run(resolve_commitment, loot_rng, HORDE_BUS_ROOT_BUDGET if _horde_active() else 0)
 
 
 func recompute() -> void:
@@ -1303,11 +1303,7 @@ func _on_run_started(_class_id_value: String) -> void:
 	_found.clear()
 	_woken.clear()
 	_refresh_seams()
-	_pending_rod_shots = 0
-	_pending_cogs = 0
-	_cog_defer_streak = 0
-	_pending_synergy_strikes.clear()
-	bus.clear()
+	reset_queues()
 	effects.reset_run()
 	clock.begin_run(_next_modifiers)
 	if ctx.codex != null:
@@ -1337,19 +1333,7 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	if ctx.terrain != null and ctx.terrain.has_method("register_with_field"):
 		ctx.terrain.register_with_field(field)
 	_trail = 0.0
-	_slams.clear()
-	_rams.clear()
-	_kills.clear()
-	_landings.clear()
-	_shots.clear()
-	_pinwheel_cut.clear()
-	_pending_rod_shots = 0
-	_pending_cogs = 0
-	_cog_defer_streak = 0
-	_pending_synergy_strikes.clear()
-	_rod_budget = ROD_PER_SECOND
-	_shrapnel_budget = SHRAPNEL_PER_SECOND
-	bus.clear()
+	reset_queues()
 	effects.reset_stage()
 	clock.enter_stage(stage)
 	lanes.reset()
@@ -1385,8 +1369,46 @@ func _on_stage_content_cleared(reason: String) -> void:
 	gates.close()
 	field.clear()
 	_trail = 0.0
+	reset_queues()
 	scrap.set_deferred_sync(false)
 	recompute()
+
+
+func reset_queues() -> void:
+	_slams.clear()
+	_rams.clear()
+	_kills.clear()
+	_landings.clear()
+	_shots.clear()
+	_pending_synergy_strikes.clear()
+	_pinwheel_cut.clear()
+	_pending_rod_shots = 0
+	_pending_cogs = 0
+	_cog_defer_streak = 0
+	_lent_ef_frame = -1
+	_lent_ef_seen.clear()
+	_rod_budget = ROD_PER_SECOND
+	_shrapnel_budget = SHRAPNEL_PER_SECOND
+	_tesla_clock = 0.0
+	_pinwheel_clock = 0.0
+	if bus != null:
+		bus.clear()
+
+
+func horde_active() -> bool:
+	return _horde_active()
+
+
+func queue_stats() -> Dictionary:
+	return {
+		"slams": _slams.size(),
+		"rams": _rams.size(),
+		"kills": _kills.size(),
+		"landings": _landings.size(),
+		"shots": _shots.size(),
+		"synergy_strikes": _pending_synergy_strikes.size(),
+		"bus_pending": bus.pending.size() if bus != null else 0,
+	}
 
 
 func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
@@ -1928,15 +1950,10 @@ func _step_elements(ball: Vector3, delta: float) -> void:
 	_shots.clear()
 	var horde := _horde_active()
 	if not _slams.is_empty():
-		if horde and _slams.size() > 1:
+		var slam_budget := mini(HORDE_SLAM_BUDGET, _slams.size()) if horde else _slams.size()
+		for _si in slam_budget:
 			var slam: Dictionary = _slams.pop_front()
 			_resolve_slam(slam["at"], slam["strength"])
-			if _slams.size() > 3:
-				_slams.resize(3)
-		else:
-			for slam in _slams:
-				_resolve_slam(slam["at"], slam["strength"])
-			_slams.clear()
 
 
 func _resolve_slam(at: Vector3, strength: float) -> void:
@@ -1995,16 +2012,18 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 		_pinwheel_clock = 0.0
 		return
 	var horde := _horde_active()
-	var burst_done := false
 	if not _pending_synergy_strikes.is_empty():
-		if horde and _pending_synergy_strikes.size() > 12:
-			_pending_synergy_strikes.resize(12)
-		var drain_n := 1 if horde else (2 if _pending_synergy_strikes.size() > 6 else 1)
-		for _di in mini(drain_n, _pending_synergy_strikes.size()):
-			var job: Array = _pending_synergy_strikes.pop_front()
+		var drain_budget := HORDE_SYNERGY_STRIKE_BUDGET if horde else _pending_synergy_strikes.size()
+		var si := 0
+		var struck := 0
+		var n := _pending_synergy_strikes.size()
+		while si < n and struck < drain_budget:
+			var job: Array = _pending_synergy_strikes[si]
+			si += 1
 			var target := job[0] as Node3D
 			if not is_instance_valid(target) or (target.has_method("is_dead") and target.is_dead()):
 				continue
+			struck += 1
 			var syn_id := String(job[3])
 			if syn_id == "tesla_pylon":
 				_strike(target, String(job[1]), float(job[2]))
@@ -2014,33 +2033,34 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 				_strike(target, String(job[1]), float(job[2]))
 			else:
 				_synergy_hit(target, float(job[2]), syn_id)
-		burst_done = true
-	if not _rams.is_empty() and not (horde and burst_done):
-		var at: Vector3 = _rams[0]
-		_rams.remove_at(0)
-		if _rams.size() > 4:
-			_rams.resize(4)
-		field.flash_ring(at, WRECK_RADIUS, Palette.AMBER)
-		var wrecked := false
-		var hits := 0
-		for enemy in _enemies_near(at, WRECK_RADIUS, WRECK_TARGETS):
-			if enemy.global_position.distance_squared_to(at) > 0.25:
-				wrecked = true
-				if horde and hits >= 1:
-					_pending_synergy_strikes.append([enemy, SYNERGY_KIND, WRECK_FORCE, "wrecking_ball"])
-				else:
-					_synergy_hit(enemy, WRECK_FORCE, "wrecking_ball")
-				hits += 1
-		if not wrecked:
-			_fire("wrecking_ball", null, at)
-		burst_done = true
+		if si >= n:
+			_pending_synergy_strikes.clear()
+		else:
+			_pending_synergy_strikes = _pending_synergy_strikes.slice(si)
+	if not _rams.is_empty():
+		var ram_budget := mini(HORDE_RAM_BUDGET, _rams.size()) if horde else _rams.size()
+		for _ri in ram_budget:
+			var at: Vector3 = _rams.pop_front()
+			field.flash_ring(at, WRECK_RADIUS, Palette.AMBER)
+			var wrecked := false
+			var hits := 0
+			for enemy in _enemies_near(at, WRECK_RADIUS, WRECK_TARGETS):
+				if enemy.global_position.distance_squared_to(at) > 0.25:
+					wrecked = true
+					if horde and hits >= 1:
+						_pending_synergy_strikes.append([enemy, SYNERGY_KIND, WRECK_FORCE, "wrecking_ball"])
+					else:
+						_synergy_hit(enemy, WRECK_FORCE, "wrecking_ball")
+					hits += 1
+			if not wrecked:
+				_fire("wrecking_ball", null, at)
 	if not _kills.is_empty():
 		if _shrapnel_budget >= 1.0:
-			if not (horde and burst_done):
-				var at: Vector3 = _kills[0]
-				_kills.remove_at(0)
-				if _kills.size() > int(SHRAPNEL_PER_SECOND):
-					_kills.resize(int(SHRAPNEL_PER_SECOND))
+			var kill_budget := mini(HORDE_KILL_BUDGET, _kills.size()) if horde else _kills.size()
+			var ki := 0
+			while ki < kill_budget and not _kills.is_empty() and _shrapnel_budget >= 1.0:
+				var at: Vector3 = _kills.pop_front()
+				ki += 1
 				_shrapnel_budget -= 1.0
 				field.shard_burst(at)
 				var burst_targets := _enemies_near(at, SHRAPNEL_RADIUS, SHRAPNEL_TARGETS)
@@ -2053,12 +2073,11 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 					hits += 1
 				if burst_targets.is_empty():
 					_fire("shrapnel_bloom", null, at)
-				burst_done = true
-			elif _kills.size() > int(SHRAPNEL_PER_SECOND):
-				_kills.resize(int(SHRAPNEL_PER_SECOND))
+			if _shrapnel_budget < 1.0:
+				_kills.clear()
 		else:
 			_kills.clear()
-	if not _landings.is_empty() and not (horde and burst_done):
+	if not _landings.is_empty():
 		for impact in _landings:
 			field.flash_ring(ball + Vector3.DOWN * 0.8, GLACIER_RADIUS, ElementField.ICE)
 			var ring_targets := _enemies_near(ball, GLACIER_RADIUS, GLACIER_TARGETS)
@@ -2073,10 +2092,9 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 				_fire("glacier_hull", null, ball)
 		_frost_ring(ball)
 		_landings.clear()
-		burst_done = true
 	if _has_tesla_pylon and (ctx.player.kit.mounted or ctx.player.kit.hooked):
 		_tesla_clock -= delta
-		if _tesla_clock <= 0.0 and not (horde and burst_done):
+		if _tesla_clock <= 0.0:
 			_tesla_clock = TESLA_EVERY
 			var arc_dmg: float = TESLA_DAMAGE * float(sheet.mod("weapon_damage")) * damage_mult()
 			var hits := 0
@@ -2090,7 +2108,6 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 					_fire("tesla_pylon", enemy, enemy.global_position)
 					field.zap_line(ball, enemy.global_position)
 				hits += 1
-			burst_done = true
 	else:
 		_tesla_clock = 0.0
 	if not _pinwheel_cut.is_empty():
@@ -2103,7 +2120,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 		if _pinwheel_clock <= 0.0:
 			_pinwheel_clock = PINWHEEL_EVERY
 			field.flash_ring(ball, PINWHEEL_RADIUS, Palette.AMBER)
-		if Engine.get_physics_frames() % 3 == 0 and not (horde and burst_done):
+		if Engine.get_physics_frames() % 3 == 0:
 			var hits := 0
 			for enemy in _enemies_near(ball, PINWHEEL_RADIUS, PINWHEEL_TARGETS):
 				if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):

@@ -1851,9 +1851,12 @@ func _physics_process(delta: float) -> void:
 			else enemies
 		)
 		ally_husks.step(delta, husk_enemies)
-	if orbitals != null and (not horde_active or (tick & 1) == 1):
-		var alt_dt := delta * 2.0 if horde_active else delta
-		orbitals.step(alt_dt, mid_range)
+	if orbitals != null:
+		if not horde_active or (tick & 1) == 1:
+			var alt_dt := delta * 2.0 if horde_active else delta
+			orbitals.step(alt_dt, mid_range)
+		else:
+			orbitals.step_pending_procs()
 	_step_deferred_procs()
 	if not horde_active or (tick & 1) == 0:
 		var trail_dt := delta * 2.0 if horde_active else delta
