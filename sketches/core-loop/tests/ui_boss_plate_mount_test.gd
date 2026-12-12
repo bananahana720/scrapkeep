@@ -107,11 +107,12 @@ func _slice() -> void:
 
 # The world wakes this attempt's rogue as it does in play: a plan whose site is under the ball.
 func _wake_rogue() -> Node3D:
-	var ball: Vector3 = _game.player.global_position
+	var ball: Vector3 = _game.player.shown_position()
 	_game.ctx.calm = false
 	_game.world.rogue_plan = {"kind": "rogue_crane", "site": "test", "at": Vector2(ball.x, ball.z), "radius_m": 12.0, "trigger_m": 20.0}
 	_game.world._watch_rogue(ball)
 	_game.ctx.calm = true
+	_t.check("waking the rogue puts up its plate before the next draw", _plates().size() == 1 and _plates()[0].hand() == UiTokens.Hand.ROGUE)
 	await _frames(3)
 	return _game.world.rogue
 
@@ -144,6 +145,8 @@ func _rogue() -> void:
 	var guard := 0
 	while is_instance_valid(rogue) and not rogue.is_dead() and guard < 120:
 		rogue.take_damage(rogue.max_hp)
+		if not is_instance_valid(rogue) or rogue.is_dead():
+			_t.eq("the killing hit clears the rogue's plate before the next draw", _plates().size(), 0)
 		await _frames(2)
 		guard += 1
 	_t.check("the rogue died", not is_instance_valid(rogue) or rogue.is_dead(), "%d hits" % guard)

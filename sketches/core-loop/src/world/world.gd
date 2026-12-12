@@ -1,5 +1,7 @@
 extends Node
 
+signal rogue_changed
+
 const Terrain := preload("res://src/world/terrain.gd")
 const Flood := preload("res://src/world/flood.gd")
 const Director := preload("res://src/world/director.gd")
@@ -58,7 +60,14 @@ var view
 var launch
 var last_miniboss_at := Vector3.INF
 var rogue_plan := {}
-var rogue: Node3D
+var rogue: Node3D:
+	set(body):
+		if rogue == body:
+			return
+		rogue = body
+		if body != null:
+			body.died.connect(_on_rogue_died.bind(body), CONNECT_ONE_SHOT)
+		rogue_changed.emit()
 var vault: Node3D
 var codex_world := CodexWorld.new()
 var discoveries: Array = []
@@ -356,6 +365,7 @@ func _on_stage_content_cleared(_reason: String) -> void:
 	EventFamilies.release(events, event_families)
 	events = null
 	rogue_plan = {}
+	rogue = null
 	flood.cycle = null
 	flood.configure({}, 0.0, Vector3.ZERO)
 	launch.stop()
@@ -751,6 +761,11 @@ func _watch_rogue(ball: Vector3) -> void:
 	rogue = ctx.spawner.spawn_enemy(String(plan.kind), terrain.drop_point(x, z, ROGUE_CLEARANCE))
 	if rogue != null and rogue.has_method("fit_site"):
 		rogue.fit_site(float(plan.radius_m))
+
+
+func _on_rogue_died(_at: Vector3, _scrap: int, body: Node3D) -> void:
+	if rogue == body:
+		rogue = null
 
 
 func _watch_ground(delta: float, ball: Vector3) -> void:

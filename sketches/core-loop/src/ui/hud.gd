@@ -214,7 +214,6 @@ var _speed: Control
 var _plate: Control
 var _plate_floor := Vector2.ZERO
 var boss_plate: Control
-var _plate_rogue := 0
 var _engaged := false
 var _struggle := Objectives.Struggle.new()
 var _done := Objectives.Done.new()
@@ -593,6 +592,7 @@ func setup(game_ref) -> void:
 	game.events.part_gained.connect(func(part_id: String, _source: String): part_name.show_part(part_id))
 	game.events.warden_engaged.connect(func(_stage: int): _begin_engagement(true))
 	game.events.boss_arena_entered.connect(_seat_boss_plate)
+	game.world.rogue_changed.connect(_on_rogue_changed)
 	game.events.beacon_unsealed.connect(func(_stage: int): _begin_engagement(false))
 	game.events.activity_done.connect(func(id: String, _at: Vector3): _done.note(Objectives.done_words(id, game.world.activities.called(id))))
 	game.events.activity_done.connect(func(id: String, _at: Vector3): _note_detour(id, true))
@@ -987,9 +987,8 @@ func _begin_engagement(engaged: bool) -> void:
 func _seat_boss_plate() -> void:
 	var warden = game.flow.warden if _engaged else _brindle_hull()
 	var posture: bool = is_instance_valid(warden) and warden.has_method("fight") and warden.fight() == "posture"
-	var body = warden if posture else _live_rogue()
-	_plate_rogue = 0 if posture or body == null else body.get_instance_id()
-	if body != null:
+	var body = warden if posture else game.world.rogue
+	if is_instance_valid(body):
 		if boss_plate == null:
 			boss_plate = BossPlate.new()
 		boss_plate.bind(body, _arena_phases() if posture and not _engaged else null)
@@ -1002,16 +1001,8 @@ func _seat_boss_plate() -> void:
 		boss_plate = null
 
 
-func _live_rogue():
-	var rogue = game.world.rogue if game.world != null else null
-	return rogue if is_instance_valid(rogue) and not rogue.is_dead() else null
-
-
-func _follow_rogue() -> void:
-	if boss_plate != null and _plate_rogue == 0:
-		return
-	var rogue = _live_rogue()
-	if (rogue.get_instance_id() if rogue != null else 0) != _plate_rogue:
+func _on_rogue_changed() -> void:
+	if boss_plate == null or boss_plate.rogue():
 		_seat_boss_plate()
 
 
@@ -1805,7 +1796,6 @@ func _process(delta: float) -> void:
 		_step_curse()
 		_step_ach(mid_delta)
 		_sync_glyphs()
-		_follow_rogue()
 
 	if hud_mid or not playing:
 		_sync_called_shot_cue(playing)
