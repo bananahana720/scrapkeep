@@ -1815,12 +1815,12 @@ func _mount_on_bones(scope: Node3D, scene: Node, tints: Dictionary, kind: String
 		var bone := String(bone_of.get(String(part.name), part.name))
 		if part is AnimationPlayer or skeleton.find_bone(bone) < 0:
 			continue
-		scene.remove_child(part)
+		part.owner = null
 		var attach := BoneAttachment3D.new()
 		attach.name = "%s_%s" % [kind.capitalize(), bone]
 		attach.bone_name = bone
 		attach.set_meta("addon", kind)
-		attach.add_child(part)
+		part.reparent(attach, false)
 		if part is Node3D:
 			part.transform = _mount_fit(skeleton, bone) * part.transform
 		skeleton.add_child(attach)
@@ -1830,11 +1830,11 @@ func _mount_on_bones(scope: Node3D, scene: Node, tints: Dictionary, kind: String
 	var player := scene.find_child("AnimationPlayer", false, false) as AnimationPlayer
 	if player != null and not mounts.is_empty():
 		_retarget_clips(player, mounts)
-		scene.remove_child(player)
+		player.owner = null
 		player.name = "%sAnimator" % kind.capitalize()
 		player.set_meta("addon", kind)
 		player.root_node = NodePath("..")
-		skeleton.add_child(player)
+		player.reparent(skeleton, false)
 		mounts.append(player)
 	scene.free()
 	return mounts

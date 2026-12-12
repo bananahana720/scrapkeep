@@ -271,16 +271,22 @@ def tally_eyeshade():
 def tarn_steady_cap():
     o = Outfit("outfit_tarn_steady_cap", ITEMS["outfit_tarn_steady_cap"]["rig"])
     cap = common.Part("SteadyCap")
-    crown = cap.uv("pilot", 1, 16, 7, loc=(0, -.005, .402), scale=(.142, .126, .045), color=STEADY_PETROL)
-    for f in crown:
-        f.smooth = True
-        c = f.calc_center_median()
-        if abs(c.x) < .026 and c.z > .405:
-            cap.paint([f], "pilot", REDJAW)
-    brim = [(.108 * math.cos(a), .100 + .052 * math.sin(a)) for a in [math.pi * k / 8 for k in range(9)]]
-    cap.prism("pilot", brim, .008, matrix=common.mtx((0, 0, .401), (math.radians(-8), 0, 0)), color=STEADY_PETROL)
-    cap.uv("pilot", .016, 8, 4, loc=(0, -.005, .447), scale=(1, 1, .6), color=REDJAW)
-    o.add("head", cap, pivot=(0, -.005, .403), under="Replace_Cap")
+    crown = cap.uv("pilot", 1, 24, 10, loc=(0, .004, .422), scale=(.176, .162, .069), color=STEADY_PETROL)
+    for face in crown:
+        face.smooth = True
+        p = face.calc_center_median()
+        if abs(p.x) < .028 and p.z > .416:
+            cap.paint([face], "pilot", REDJAW)
+    ring_band(cap, "pilot", (0, 0, 0), .166, .154, .387, .408, 24, "charcoal", thick=.016)
+    ring_band(cap, "pilot", (0, 0, 0), .173, .161, .405, .412, 24, "sandstone")
+    brim = [(.135 * math.cos(a), .092 + .134 * math.sin(a)) for a in [math.pi * k / 14 for k in range(15)]]
+    cap.prism("pilot", brim, .014, matrix=common.mtx((0, 0, .413), (math.radians(-10), 0, 0)),
+              color="petrol", side_slot="pilot", side_color="copper")
+    cap.uv("pilot", .016, 8, 4, loc=(0, .004, .49), scale=(1, 1, .6), color="copper")
+    # One brass tooth for each hold Tarn broke to earn the cap.
+    for x in (-.024, 0, .024):
+        cap.box("pilot", (.015, .012, .028), (x, .162, .437), (math.radians(14), 0, -math.atan2(x, .162)), color="brass")
+    o.add("head", cap, pivot=(0, .004, .422), under="Replace_Cap")
     return o.export()
 
 
