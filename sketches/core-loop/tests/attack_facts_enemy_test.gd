@@ -544,7 +544,9 @@ func _verify_b2_b3_facts() -> void:
 	warden.advance_choir_clock(WardenScript.ADAPT_CYCLE)
 	warden._physics_process(dt)
 	var w6_rows := w_events.map(func(f): return "%s:%s" % [f["row"], f["phase"]])
-	_report("b3_warden_w06_choir", w6_rows.has("W06:strike") and w6_rows.has("W06:recover"), "W06=%s" % [w6_rows])
+	var turns := w_events.filter(func(f): return f.row == "W06")
+	_report("b3_warden_w06_choir", w6_rows.has("W06:strike") and w6_rows.has("W06:recover")
+		and turns.size() == 2 and turns[0].instance == turns[1].instance, "W06=%s" % [turns])
 	w_events.clear()
 	warden.variant = ""
 	warden.family = Roster.REACTOR

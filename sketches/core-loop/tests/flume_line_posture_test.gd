@@ -11,22 +11,8 @@ const BossPosture := preload("res://src/combat/boss_posture.gd")
 const WardenReactor := preload("res://src/combat/warden_reactor.gd")
 const T:= preload("res://tests/support/t.gd")
 
-# The stage-2 park Warden (the flume mounting, hung 12 m over the drum floor) breaks from the harpoon
-# line (card FLUME-POSTURE, coordinator ruling FL1; design-v3/wardens/reactor.md:80). A ball latched on
-# the mounted Warden pays posture by each line bolt's damage: the pilot-average base weapon bolt (the
-# mean of the six pilots' rows in Weapons.BASE, computed here, not read from the driver) pays the stage
-# row's other_base, or its other_base_charging while the relic charges (the stock 1.5 and 3.0), times
-# the driver's LINE_PAY since 11 Nov 2026, at the reference heft 1.5 (the second heft class's floor); a heavier ball's
-# bolt pays its heft over 1.5 to the stage's posture curve (2.0) more. While the ball is engaged and latched the bar does not
-# drain, as on the dam. Unlatched, a bolt keeps the generic rule (punch over plating 110, curve 2.0),
-# and a ball that never hits leaves the bar at zero: the camper never breaks it.
-#
-# Ruling FL3 (2026-10-16): the pay is also divided by the pilot's base weapon damage per second and
-# multiplied by Rivet's, so at the reference heft every pilot's base kit fills the bar at Rivet's FL1
-# rate (7.07 posture per second at the stock pay), and a damage part still raises it in proportion.
-#
-# Red at 6d7c7a0c (measured 2026-10-16): the reference bolt paid 0.06 and the latched bar drained.
-# Red at 390d9d4e for the FL3 checks: posture per second followed each weapon's damage per second.
+# While latched, a shot of average starter damage pays Rivet's reference rate.
+# Each distinct starter counts once. The same kit on another pilot leaves every rate intact.
 
 # Run.HEFT_CLASS_AT indexes: the reference heft, then the grown ball.
 const REFERENCE := 1

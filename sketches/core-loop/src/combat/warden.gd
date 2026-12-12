@@ -132,7 +132,7 @@ var _guard_paid_scatters := 0
 var _slag_burn := 0.0
 var _lens_clock := 0.0
 var _mount_clock := 0.0
-var _frozen_mount_tick := -1
+var _frozen_tick := -1
 var _flaring := -1
 var _shrug_left := -1.0
 var _flare_picked := false
@@ -344,11 +344,22 @@ func on_struck(hit_kind: String, part: String, result: Dictionary) -> void:
 func _physics_process(delta: float) -> void:
 	_update_flash(delta)
 	_pose(delta)
+	if _frozen_tick != Engine.get_physics_frames():
+		_step_encounter(delta)
+
+
+# The open core and park machinery keep stage time even while a hit holds the pose.
+func advance_frozen_time(delta: float) -> void:
+	if is_hitstop_frozen() and (staggered() or spec.get("park_landmark", false)):
+		_frozen_tick = Engine.get_physics_frames()
+		_step_encounter(delta)
+
+
+func _step_encounter(delta: float) -> void:
 	if not _in_play() or target == null:
 		return
 	_since_pulse += delta
-	if _frozen_mount_tick != Engine.get_physics_frames():
-		_step_mounting(delta)
+	_step_mounting(delta)
 	_hook("step", [self, delta])
 	var inside := _flat_to_ball().length() <= reach
 	_step_posture(delta)
@@ -565,8 +576,7 @@ func _step_choir(delta: float) -> void:
 	while _lens_clock >= ADAPT_CYCLE:
 		_lens_clock -= ADAPT_CYCLE
 		open_lens = (open_lens + 1) % 3
-		_emit_faction_event("W06", PHASE_STRIKE, family_point_at())
-		_emit_faction_event("W06", PHASE_RECOVER, family_point_at())
+		_emit_faction_event("W06", family_point_at())
 
 
 func _emit_ring_phase(id: int, row: String, phase: String, progress: float, ring: Node3D) -> void:
@@ -577,10 +587,12 @@ func _emit_ring_phase(id: int, row: String, phase: String, progress: float, ring
 		"committed": not geometry.is_empty(), "progress": progress, "geometry": geometry, "at": global_position})
 
 
-func _emit_faction_event(row: String, phase: String, at: Vector3) -> void:
+func _emit_faction_event(row: String, at: Vector3) -> void:
 	_attack_serial += 1
-	attack_phase.emit({"instance": _attack_serial, "row": row, "owner": kind, "phase": phase,
-		"committed": true, "progress": 1.0 if phase != PHASE_WINDUP else 0.0, "geometry": {}, "at": at})
+	var id := _attack_serial
+	for phase in [PHASE_STRIKE, PHASE_RECOVER]:
+		attack_phase.emit({"instance": id, "row": row, "owner": kind, "phase": phase,
+			"committed": true, "progress": 1.0, "geometry": {}, "at": at})
 
 
 func hardpoint_at(index: int) -> Vector3:
@@ -736,13 +748,6 @@ func _nearest_hardpoint(offset: Vector3) -> int:
 var _mount_home := Vector3.INF
 
 
-# A released hoist keeps falling while the hull is frozen on the stagger frame.
-func advance_frozen_time(delta: float) -> void:
-	if is_hitstop_frozen() and _in_play() and staggered():
-		_frozen_mount_tick = Engine.get_physics_frames()
-		_step_mounting(delta)
-
-
 func _step_mounting(delta: float) -> void:
 	if mount_driver == null or delta <= 0.0:
 		mount_velocity = Vector3.ZERO
@@ -792,6 +797,10 @@ func _shrug() -> void:
 	shrugs += 1
 
 
+func pulse_lands_within(delta: float) -> bool:
+	return _charging and _charge_time + delta + 0.000001 >= _charge_len
+
+
 func _step_pulse(delta: float, inside: bool) -> void:
 	if staggered():
 		_step_counter(delta)
@@ -807,13 +816,13 @@ func _step_pulse(delta: float, inside: bool) -> void:
 			ring.set_progress(_charge_time / _charge_len)
 		if is_instance_valid(_core_ring):
 			_core_ring.set_progress(_charge_time / _charge_len)
-		if _charge_time >= _charge_len:
+		if pulse_lands_within(0.0):
 			_pulse()
 		return
 	if not inside:
 		return
 	_pulse_clock += delta
-	if _pulse_clock >= cycle_now() - pulse_telegraph(stage) and _charge_allowed():
+	if _pulse_clock + 0.000001 >= cycle_now() - pulse_telegraph(stage) and _charge_allowed():
 		_charging = true
 		_charge_time = 0.0
 		_charge_len = pulse_telegraph(stage)
@@ -942,8 +951,7 @@ func _pulse() -> void:
 	_facts_phase(PHASE_STRIKE)
 	_clear_telegraph()
 	if family == Roster.REACTOR and last_pulse_lifted:
-		_emit_faction_event("W07", PHASE_STRIKE, global_position)
-		_emit_faction_event("W07", PHASE_RECOVER, global_position)
+		_emit_faction_event("W07", global_position)
 	if is_instance_valid(_core_ring):
 		_core_ring.queue_free()
 	_core_ring = null
@@ -1264,8 +1272,7 @@ func _begin_stagger() -> void:
 			var brace: Dictionary = Habits.BRACES[habit]
 			braced_kinds = brace["kinds"]
 			fleet.mind_adapt(habit, String(brace["icon"]), family_point_at())
-			_emit_faction_event("W06", PHASE_STRIKE, family_point_at())
-			_emit_faction_event("W06", PHASE_RECOVER, family_point_at())
+			_emit_faction_event("W06", family_point_at())
 	if fleet != null:
 		fleet.events().weak_point_opened.emit(family_point(), family_point_at(), _posture.stagger_seconds)
 

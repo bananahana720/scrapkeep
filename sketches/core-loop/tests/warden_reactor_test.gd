@@ -64,9 +64,6 @@ func _run() -> void:
 	_player = _game.player
 	_player.source = _source
 	_combat = _game.ctx.spawner
-	# A hit stop slows Engine.time_scale for wall time, so how many physics ticks a timed window
-	# lasts would depend on CPU speed; tick-counting checks need the stops off.
-	_game.presentation.juice.hit_stop_sink = func(_seconds: float): pass
 	_game.flow.press_start()
 	_game.flow.choose_class(1)
 	await _frames(_seconds(0.4))
@@ -315,7 +312,7 @@ func _flume() -> void:
 	var carried := 0.0
 	var starts: Array = []
 	var phases: Array = []
-	warden.attack_phase.connect(func(facts: Dictionary): phases.append([String(facts["row"]), String(facts["phase"])]))
+	warden.attack_phase.connect(func(facts: Dictionary): phases.append(facts.merged({"tick": Engine.get_physics_frames()})))
 	for n in 3:
 		var lanes: int = warden.slag_lanes.size()
 		warden._pulse_clock = warden.PULSE_CYCLE - warden.PULSE_TELEGRAPH
@@ -334,8 +331,24 @@ func _flume() -> void:
 	_t.check("flume: every slag lane starts at the pour channel", starts.size() == 3 and starts.all(func(d): return d <= 0.1)
 			and pour_off > warden.RADIUS,
 		"lane starts %s m from the pour channel, which is %.1f m from the relic" % [starts, pour_off])
-	_t.check("flume: the lanes stay the W01 attack", not phases.is_empty() and phases.all(func(p): return p[0] == "W01"),
-		"phases %s" % [phases.slice(0, 6)])
+	var lane_ids := {}
+	var craters := {}
+	var bad := []
+	for fact in phases:
+		var id: int = fact.instance
+		if fact.geometry.get("form") == "lane":
+			lane_ids[id] = true
+		if fact.row == "W07" and fact.geometry.is_empty():
+			var key := Vector2i(id, fact.tick)
+			if not craters.has(key):
+				craters[key] = []
+			craters[key].append(fact.phase)
+		elif fact.row != "W01":
+			bad.append(fact.row)
+	_t.check("flume: all three lanes stay the W01 attack", lane_ids.size() == 3 and bad.is_empty(),
+		"lanes %s, unexpected rows %s" % [lane_ids.keys(), bad])
+	_t.check("Each caught pulse has a separate crater that recovers on the same tick",
+		not craters.is_empty() and craters.values().all(func(pair): return pair == ["strike", "recover"]), str(craters))
 	# slag_hop: a ball in the air over a burning lane earns the codex fact.
 	_combat.discovered.erase("slag_hop")
 	var hop := false
@@ -416,8 +429,7 @@ class Recorder:
 			inner.step(warden, delta)
 		sample(warden)
 		ticks += 1
-		if stagger_on_landing and not forced and warden._charging and not warden.staggered() \
-				and warden._charge_time + delta >= warden._charge_len:
+		if stagger_on_landing and not forced and not warden.staggered() and warden.pulse_lands_within(delta):
 			forced = true
 			strike.call(warden)
 			sample(warden)

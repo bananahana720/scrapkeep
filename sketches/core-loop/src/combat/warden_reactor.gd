@@ -64,11 +64,11 @@ class FlumePosture extends "res://src/combat/boss_posture.gd":
 
 const Weapons := preload("res://src/combat/weapons.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
-static var _line_reference := -1.0
 const LINE_REFERENCE_HEFT := 1.5
 const LINE_REFERENCE_WEAPON := "rapid_laser"
 const LINE_PAY := 0.48
 
+var _line_reference := line_reference_damage()
 var gates_opened := 0
 var rides := 0
 var sheet_left := 0.0
@@ -445,13 +445,14 @@ func lane_origin(warden) -> Vector3:
 
 
 static func line_reference_damage() -> float:
-	if _line_reference < 0.0:
-		var total := 0.0
-		var pilots: Array = ClassDef.all()
-		for def in pilots:
-			total += Weapons.base_damage(def.weapon_id)
-		_line_reference = total / pilots.size()
-	return _line_reference
+	# Each starter contributes once, even when two pilots use the same kit.
+	var kits := {}
+	var total := 0.0
+	for pilot in ClassDef.all():
+		if not kits.has(pilot.weapon_id):
+			kits[pilot.weapon_id] = true
+			total += Weapons.base_damage(pilot.weapon_id)
+	return total / kits.size()
 
 
 static func base_dps(weapon: String) -> float:
@@ -505,6 +506,6 @@ func judge_line_bolt(warden, posture, hit: Dictionary, result: Dictionary) -> vo
 	var run = fleet.ctx.run if fleet != null and fleet.ctx != null else null
 	var def = run.class_def if run != null else null
 	var pilot_dps := base_dps(def.weapon_id) if def != null and Weapons.BASE.has(def.weapon_id) else reference_dps
-	result["gain"] = pay * LINE_PAY * float(hit.get("punch", 0.0)) / pilot_dps * reference_dps / line_reference_damage() * share
+	result["gain"] = pay * LINE_PAY * float(hit.get("punch", 0.0)) / pilot_dps * reference_dps / _line_reference * share
 	result["glance"] = false
 	result["full"] = true
