@@ -1,27 +1,27 @@
 {
-  "bake_sha256": "91ad4e8b2f5dea5987c2c8718b93435d7a64307f08edaecf2aaf00ced5c9bd0a",
+  "bake_sha256": "44f5a608d7af2d1343ae10cb7f8e9df9be60642c27899988967f364feec76f98",
   "beacon_ok": true,
   "breaches": [],
-  "bytes": 905741,
-  "edges": 327594,
+  "bytes": 900138,
+  "edges": 328156,
   "first_failed": "",
   "flags": {
     "deck": 1331,
     "door_ok": 39454,
     "line": 433,
     "open": 40572,
-    "sight_ok": 10640,
+    "sight_ok": 10767,
     "under": 0
   },
-  "full_visit_m": 2268,
-  "full_visit_ratio": "1.779",
-  "graph_sha256": "9fdca5e6cecfd885be8a33cd99902fae468a6bc1c30ccf0bb71f7930afdf9ccd",
+  "full_visit_m": 2263,
+  "full_visit_ratio": "1.775",
+  "graph_sha256": "9b91a5ad7ef96c5e5137087c274003f9b602853f378ffd065a5f6bd15363453e",
   "line_errors": [],
   "line_path_nodes": 155,
-  "longest_est_m": 2282,
+  "longest_est_m": 2277,
   "map": "park_islands",
   "nodes": 41732,
-  "park_sha256": "cb0040d558117384fbd8ce06f639b2ab52eda63b88949b21a6dd220600ba79f8",
+  "park_sha256": "20ae3221d05ce28bab6b9be92ed10f63e5bf10e5258b4372847a25d21229bd3e",
   "pockets": [
     {
       "clear_ring": [],
@@ -107,7 +107,7 @@
     },
     {
       "clear_ring": [],
-      "d_landmark": 1086,
+      "d_landmark": 1085,
       "d_spawn": 292,
       "detour_m": 120,
       "door_at": [
@@ -239,7 +239,7 @@
     "run": true
   },
   "spawn_beacon_m": 1275,
-  "spawn_beacon_share": "0.559",
+  "spawn_beacon_share": "0.560",
   "stage_checked": [
     "beacon_ok",
     "spawn"
@@ -249,14 +249,14 @@
       "name": "full_visit_ratio",
       "ok": true,
       "target": "at most 3.0",
-      "value": 1.779
+      "value": 1.775
     }
   ],
   "tool_sha256": "2cb66aeb43b48997333dce6ae60a901bf653a3e76166efd19a39d9c51109b124",
   "zones": {
     "anchors": [
       {
-        "cost": 1398.2,
+        "cost": 1398.3,
         "d_landmark": 354.0,
         "name": "lens_lip",
         "on_route": false,
@@ -272,7 +272,7 @@
         "viable": true
       },
       {
-        "cost": 1313.8,
+        "cost": 1313.7,
         "d_landmark": 132.8,
         "name": "knuckle_w",
         "on_route": false,
@@ -376,11 +376,11 @@
         "viable": true
       }
     ],
-    "count": 230,
+    "count": 229,
     "crossings": {
       "drop": 89,
       "ride": 21,
-      "walk": 447
+      "walk": 444
     },
     "hidden": [
       {

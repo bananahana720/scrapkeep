@@ -21,6 +21,8 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
+const Recipes := preload("res://src/world/park/park_recipes.gd")
+const Stamps := preload("res://src/world/park/park_stamps.gd")
 const Traversal := preload("res://tools/traversal_line.gd")
 const GraphTool := preload("res://tools/park_graph.gd")
 
@@ -79,6 +81,7 @@ func _run() -> void:
 
 	_pin("waymarks", _waymarks(park), _waymarks(_planted(park, "waymarks", ["drop_in", "anvil_rock", "saddle", "landmark"])))
 	_pin("landmark and Warden", _landmark(park), _landmark(_planted_warden(park)))
+	_check_hoodoos(park)
 	_pin("zero greybox rows", _zero_greybox(park), _zero_greybox(_planted_greybox(park)))
 	if has_spec:
 		_pin("step-lip marker geometry", _step_lips(park, spec), _step_lips(_planted_step_lip(park), spec))
@@ -92,6 +95,21 @@ func _run() -> void:
 func _pin(name: String, shipped: Array, planted: Array) -> void:
 	t.check(name + " hold on the shipped stage", shipped.is_empty(), "; ".join(shipped))
 	t.check(name + " fail on the plant (positive control)", not planted.is_empty())
+
+
+func _check_hoodoos(park: Dictionary) -> void:
+	var zones := Recipes.clear_zones(park)
+	var missing := 0
+	var raised := 0
+	for row in park.park_rows:
+		if row.recipe != "anchor_hoodoo" or maxf(row.size[0], row.size[2]) >= Recipes.ANCHOR_PITCH_M:
+			continue
+		if Recipes.anchor_posts(row, zones).is_empty():
+			missing += 1
+		if Stamps.offset(Stamps.frame(row), row.at[0], row.at[1]) > 0.0:
+			raised += 1
+	t.eq("every lone hoodoo stands outside the riding lanes", missing, 0)
+	t.eq("the deck stays level under each hoodoo base", raised, 0)
 
 
 func _waymarks(park: Dictionary) -> Array:
