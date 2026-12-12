@@ -229,6 +229,7 @@ func _drop(warden: Node3D) -> bool:
 	var top: Vector3 = warden.global_position + Vector3.UP * warden.HALF_HEIGHT
 	var from := top + out * 6.0 + Vector3.UP * 8.0
 	_source.hold = {}
+	_player.reset_to(from)
 	_game.camera.snap(warden.global_position - from)
 	for i in _seconds(0.4):
 		_player.reset_to(from)

@@ -307,6 +307,7 @@ func _throw() -> void:
 	warden.set_physics_process(true)
 	await _frames(2)
 	var from: Vector3 = warden.home + Vector3(28.0, 10.0, 0.0)
+	_player.reset_to(from)
 	_game.camera.snap(warden.global_position - from)
 	for i in _ticks(0.4):
 		_player.body().sleeping = false
