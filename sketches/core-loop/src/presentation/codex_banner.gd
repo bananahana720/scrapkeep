@@ -170,8 +170,7 @@ func watch(events) -> void:
 	_events = events
 	if events.has_signal("stage_entered"):
 		events.stage_entered.connect(func(_stage: int, retry: bool):
-			if retry:
-				dismiss(true))
+			dismiss(retry or not cards))
 
 
 func calm() -> bool:
