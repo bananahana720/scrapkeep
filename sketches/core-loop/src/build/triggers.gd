@@ -201,22 +201,14 @@ class Bus:
 		max_events_seen = maxi(max_events_seen, _pass_events)
 		_clear_pass()
 
-	func run(resolver: Callable, rng: RandomNumberGenerator, max_roots := 0, max_total_events := 0) -> void:
-		if pending.is_empty():
-			return
-		var limit := mini(max_roots, pending.size()) if max_roots > 0 else pending.size()
-		var total := 0
-		var consumed := 0
-		while consumed < limit and consumed < pending.size():
-			run_one(pending[consumed], resolver, rng)
-			consumed += 1
-			total += last_pass_events
-			if max_total_events > 0 and total >= max_total_events:
-				break
-		if consumed >= pending.size():
+	func run(resolver: Callable, rng: RandomNumberGenerator, max_roots := 0) -> void:
+		var n := mini(max_roots, pending.size()) if max_roots > 0 else pending.size()
+		for i in n:
+			run_one(pending[i], resolver, rng)
+		if n == pending.size():
 			pending.clear()
-		else:
-			pending = pending.slice(consumed)
+		elif n > 0:
+			pending = pending.slice(n)
 
 	func leaked() -> bool:
 		return not in_pass and (not _kinds_by_part.is_empty() or not _queue.is_empty())

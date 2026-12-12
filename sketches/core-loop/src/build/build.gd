@@ -166,14 +166,9 @@ var _pinwheel_cut := {}
 const WRECK_TARGETS := 4
 const GLACIER_TARGETS := 4
 const ARC_TARGETS := 6
-const HORDE_BUS_ROOT_BUDGET := 14
-const HORDE_BUS_STEADY_ROOTS := 1
-const HORDE_BUS_EVENT_BUDGET := 22
-const HORDE_BUS_STEADY_EVENTS := 2
-const HORDE_BUS_BACKLOG_EVENTS := 28
+const HORDE_BUS_ROOT_BUDGET := 12
 const HORDE_SLAM_BUDGET := 2
 const HORDE_SYNERGY_STRIKE_BUDGET := 9
-const HORDE_SYNERGY_STEADY_BUDGET := 1
 var _horde_redraw_tick := -100
 const HORDE_RAM_BUDGET := 1
 const HORDE_KILL_BUDGET := 1
@@ -699,19 +694,13 @@ func _step_loot(delta: float) -> void:
 		post_trigger(Triggers.Kind.ON_SPEED_TIER_UP, "speed", Triggers.DISCRETE_PROC, ctx.player.ball_position(), null, tier)
 	_speed_tier = tier
 	var horde_now := horde_active()
-	var pend_n: int = bus.pending.size()
-	if horde_now and pend_n == 0 and (Engine.get_physics_frames() & 1) == 0:
+	if horde_now and bus.pending.is_empty() and (Engine.get_physics_frames() & 1) == 0:
 		_horde_loot_accum += delta
 		return
 	var step_dt := delta + _horde_loot_accum
 	_horde_loot_accum = 0.0
 	effects.tick(step_dt, bus)
-	if horde_now:
-		var root_budget := 16 if pend_n > 16 else (6 if pend_n > 4 else HORDE_BUS_STEADY_ROOTS)
-		var event_budget := 32 if pend_n > 16 else (12 if pend_n > 4 else HORDE_BUS_STEADY_EVENTS)
-		bus.run(resolve_commitment, loot_rng, root_budget, event_budget)
-	else:
-		bus.run(resolve_commitment, loot_rng, 0)
+	bus.run(resolve_commitment, loot_rng, HORDE_BUS_ROOT_BUDGET if horde_now else 0)
 
 
 func recompute(immediate := false) -> void:
@@ -1945,7 +1934,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 		return
 	var horde := horde_active()
 	var struck := 0
-	var hit_cap: int = (HORDE_SYNERGY_STRIKE_BUDGET if _pending_synergy_strikes.size() > 10 else HORDE_SYNERGY_STEADY_BUDGET) if horde else 9999
+	var hit_cap := clampi(ceili(_pending_synergy_strikes.size() * 0.5), 2, HORDE_SYNERGY_STRIKE_BUDGET) if horde else 9999
 	if not _pending_synergy_strikes.is_empty():
 		var drain_budget := hit_cap if horde else _pending_synergy_strikes.size()
 		var si := 0

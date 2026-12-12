@@ -63,6 +63,8 @@ func _run() -> void:
 	_clear_enemies()
 	await _test_horde_bench_teeth_no_starvation(ball)
 	_clear_enemies()
+	await _test_horde_part_timing(ball)
+	_clear_enemies()
 	await _test_reset_clears_all_queues(ball)
 
 	_reset()
@@ -116,6 +118,34 @@ func _spawn_horde_field(ball: Vector3, near_count := 8, far_count := 22) -> Arra
 func _set_parts(parts: Array) -> void:
 	_game.run.parts.assign(parts)
 	_game.build.recompute()
+
+
+func _test_horde_part_timing(ball: Vector3) -> void:
+	await physics_frame
+	var near := _spawn_horde_field(ball)
+	_set_parts(["focus_lens"])
+	var build = _game.build
+	build.reset_queues()
+	var hits := []
+	var fired := func(enemy: Node3D, kind: String, _force: float):
+		if kind == "synergy":
+			hits.append(enemy)
+	_game.events.enemy_struck.connect(fired)
+	_game.events.enemy_struck.emit(near[0], "turret", 10.0)
+	await physics_frame
+	_t.eq("a lone hit and its lens bonus arrive on the same tick", hits, [near[0]])
+	await physics_frame
+	hits.clear()
+	for foe in near:
+		_game.events.enemy_struck.emit(foe, "turret", 10.0)
+	var first := 0
+	for tick in 4:
+		await physics_frame
+		if tick == 0:
+			first = hits.size()
+	_game.events.enemy_struck.disconnect(fired)
+	_t.check("a burst starts immediately and spreads the follow-up hits", first > 0 and first < near.size(), "%d of %d" % [first, near.size()])
+	_t.eq("all eight lenses hit their original targets in order", hits, near)
 
 
 func _test_horde_bus_burst_no_silent_drop(ball: Vector3) -> void:
