@@ -144,6 +144,8 @@ func _run() -> void:
 				_t.check("Rolling over the left stand grants its part", device.spent and device.taken == device.offers[0] and device.taken in run.parts)
 				game.hud.place_prompts(root.get_visible_rect().size, true)
 				_t.check("Claiming clears the whole display", not game.hud.prompt_rects.keys().any(device.is_ancestor_of))
+				if payload.kind == "double_core_cache":
+					await _through(game, device)
 				var parts: int = run.parts.size()
 				device.take(0)
 				_t.eq("Another contact cannot take the same part", run.parts.size(), parts)
@@ -190,6 +192,29 @@ func _run() -> void:
 	game.free()
 	await process_frame
 	quit(_t.verdict())
+
+
+func _through(game, device) -> void:
+	var shell := device.get_node("CacheShell") as MeshInstance3D
+	var shutter := shell.find_blend_shape_by_name("Open")
+	_t.check("The painted back drops with its collider", shutter >= 0 and is_equal_approx(shell.get_blend_shape_value(shutter), 1.0))
+	var axis: Vector3 = device.global_basis.z
+	for pedestal in Cache.PEDESTALS:
+		var start: Vector3 = device.to_global(Vector3(pedestal.x, 0.0, 20.0))
+		start.y = game.ctx.terrain.height(start.x, start.z) + 1.03
+		game.player.reset_to(start, -axis * 26.0)
+		game.camera.snap(-axis)
+		var speed := -1.0
+		var progress := -20.0
+		for tick in ceili(2.0 * Engine.physics_ticks_per_second):
+			await physics_frame
+			progress = -device.to_local(game.player.shown_position()).z
+			if progress >= 8.0 and speed < 0:
+				speed = -game.player.state.velocity.dot(axis)
+			if progress >= 20.0:
+				break
+		_t.check("Keep rolling through %s lane %.0f" % [device.id, pedestal.x], speed >= 26.0 * 0.90 and progress >= 20.0,
+			"Exit %.2f m/s, travelled %.2f m past the case" % [speed, progress])
 
 
 func _choice_labels(game, device, front: bool) -> void:
@@ -272,8 +297,12 @@ func _open(game, device, payload: Dictionary) -> void:
 				break
 		if not _t.check("%s has a clear run at the wall" % device.id, device.ready_now(), str(device.to_local(player.shown_position()))):
 			return
-		_approach(game, device, 3.0)
 		await _press(game, device)
+		for tick in ceili(0.25 * Engine.physics_ticks_per_second):
+			if device.to_local(player.shown_position()).z <= Cache.HALF_D - 1.0:
+				break
+			await physics_frame
+		_t.check("Taking the entrance keeps the ball rolling", -player.state.velocity.dot(device.global_basis.z) >= 23.4)
 	var picks: Array = device.offers
 	_t.eq("Pick one of three at " + device.id, picks.size(), 3)
 	_t.check("All three rewards change the build at " + device.id, picks.all(func(part): return Parts.is_high_impact(part)), str(picks))

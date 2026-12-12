@@ -63,6 +63,8 @@ var consumable_dropped := ""
 var relic_guaranteed := false
 var relic_chance := RELIC_CHANCE
 var _wall: Node3D
+var _back: Node3D
+var _shell: MeshInstance3D
 var _lid: Node3D
 var _rim_glow: StandardMaterial3D
 var _balloon: StaticBody3D
@@ -133,7 +135,7 @@ func _build_greybox() -> void:
 	var crack_glow := Palette.solid(Palette.AMBER, 0.95)
 	var tall := HEIGHT + SINK
 	var mid := tall * 0.5 - SINK
-	box(Vector3(HALF_W * 2.0 + 2.0, tall, 1.0), Vector3(0.0, mid, -HALF_D - 0.5), concrete, true)
+	_back = box(Vector3(HALF_W * 2.0 + 2.0, tall, 1.0), Vector3(0.0, mid, -HALF_D - 0.5), concrete, true)
 	for s in [-1.0, 1.0]:
 		box(Vector3(1.0, tall, HALF_D * 2.0 + 2.0), Vector3(s * (HALF_W + 0.5), mid, 0.0), concrete, true)
 		box(Vector3(0.45, HEIGHT, 0.65), Vector3(s * (HALF_W + 0.85), HEIGHT * 0.5, HALF_D + 0.75), copper, false)
@@ -258,9 +260,21 @@ func crumble() -> void:
 	var at: Vector3 = _wall.global_position
 	_wall.position += Vector3.DOWN * 400.0
 	_wall.visible = false
+	if spec.has("risk"):
+		if UiTokens.reduced_motion or not is_inside_tree():
+			_lower_shutter(1.0)
+		else:
+			var gate := create_tween().set_process_mode(Tween.TWEEN_PROCESS_PHYSICS)
+			gate.tween_method(_lower_shutter, 0.0, 1.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_rim_glow.emission_energy_multiplier = RIM_GLOW.fired
 	ctx.events.world_fact.emit("wall_crumbled", at)
 	ctx.events.world_fact.emit("route_opened", at)
+
+
+func _lower_shutter(open: float) -> void:
+	_back.position.y = (HEIGHT - SINK) * 0.5 - 8.0 * open
+	if _shell != null:
+		_shell.set_blend_shape_value(_shell.find_blend_shape_by_name("Open"), open)
 
 
 func fire() -> bool:
@@ -402,14 +416,14 @@ func _collision_box(size: Vector3, at: Vector3) -> StaticBody3D:
 func _build_model(kit: Array) -> void:
 	var tall := HEIGHT + SINK
 	var mid := tall * 0.5 - SINK
-	_collision_box(Vector3(HALF_W * 2.0 + 2.0, tall, 1.0), Vector3(0.0, mid, -HALF_D - 0.5))
+	_back = _collision_box(Vector3(HALF_W * 2.0 + 2.0, tall, 1.0), Vector3(0.0, mid, -HALF_D - 0.5))
 	for s in [-1.0, 1.0]:
 		_collision_box(Vector3(1.0, tall, HALF_D * 2.0 + 2.0), Vector3(s * (HALF_W + 0.5), mid, 0.0))
 	_collision_box(Vector3(HALF_W * 2.0 + 2.0, 1.0, HALF_D * 2.0 + 2.0), Vector3(0.0, HEIGHT + 0.5, 0.0))
 	_wall = _collision_box(Vector3(HALF_W * 2.0, tall, 1.0), Vector3(0.0, mid, HALF_D + 0.5))
 	var panel := ModelKit.attach(kit, "CacheWall", _wall)
 	panel.position = Vector3.ZERO
-	ModelKit.attach(kit, "CacheShell", self)
+	_shell = ModelKit.attach(kit, "CacheShell", self)
 	ModelKit.attach(kit, "CacheRoof", self)
 
 

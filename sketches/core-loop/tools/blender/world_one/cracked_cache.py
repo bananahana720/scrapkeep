@@ -150,22 +150,30 @@ for s in (-1, 1):
         box(p, (1.18, 0.46, 12.14), (s * 6.5, y_band, 0.0), "copper", "device_concrete")
     # Recessed horizontal masonry course groove
     box(p, (1.06, 0.14, 11.8), (s * 6.5, 2.70, 0.0), STONE_DEEP, "device_concrete")
-box(p, (13.96, 7.5, 1.0), (0.0, 2.25, -5.5), STONE_MID, "device_concrete")
+shutter = p.bm.verts.layers.int.new("shutter")
+rear = list(box(p, (13.96, 7.5, 1.0), (0.0, 2.25, -5.5), STONE_MID, "device_concrete"))
 for y_band in (0.95, 4.45):
-    box(p, (14.18, 0.46, 1.18), (0.0, y_band, -5.5), "copper", "device_concrete")
+    rear.extend(box(p, (14.18, 0.46, 1.18), (0.0, y_band, -5.5), "copper", "device_concrete"))
 # 4 full-height L-shaped forged dark-iron corner angle guards strictly within x in +-7.12 and y in [-1.49, 5.99]
 for sx in (-1, 1):
     for sz in (-1, 1):
         box(p, (0.90, 7.48, 0.28), (sx * 6.65, 2.25, sz * 5.98), IRON, "device_concrete")
         box(p, (0.28, 7.46, 0.90), (sx * 6.98, 2.25, sz * 5.65), IRON, "device_concrete")
-# Front continuous horizontal copper retaining straps aligned at the EXACT same Y-heights (0.95, 4.45)
-for y_band in (0.95, 4.45):
-    box(p, (14.18, 0.46, 0.20), (0.0, y_band, 6.08), "copper", "device_concrete")
 # 4 chunky riveted rear lid barrel hinges cleanly inset clear of corner guards & within y <= 5.98, z >= -6.20
 for x_h in (-4.65, -1.60, 1.60, 4.65):
-    box(p, (0.86, 1.38, 0.20), (x_h, 5.20, -6.04), "copper", "device_concrete")
-    box(p, (1.02, 0.44, 0.26), (x_h, 5.74, -6.07), IRON, "device_concrete")
-finish(p)
+    rear.extend(box(p, (0.86, 1.38, 0.20), (x_h, 5.20, -6.04), "copper", "device_concrete"))
+    rear.extend(box(p, (1.02, 0.44, 0.26), (x_h, 5.74, -6.07), IRON, "device_concrete"))
+for v in p.verts_of(rear):
+    v[shutter] = 1
+# The back drops into the floor on the two through routes. The frame stays put.
+shell = finish(p)
+shell.shape_key_add(name="Basis", from_mix=False)
+opened = shell.shape_key_add(name="Open", from_mix=False)
+mask = shell.data.attributes["shutter"]
+for i, mark in enumerate(mask.data):
+    if mark.value:
+        opened.data[i].co.z -= 8.0
+shell.data.attributes.remove(mask)
 
 # 2. CacheRoof (device_concrete — 1 draw): monolithic chipped overhanging stone vault lid slab + iron corner brackets
 p = Part("CacheRoof")
@@ -178,6 +186,8 @@ finish(p)
 # 3. CacheWall (device_concrete — 1 draw, pivot at (0, 2.25, 5.5)): tight jagged stone fractures
 #    closing cleanly to all 4 edges (zero black top/bottom voids!) with intense molten amber-gold core glow
 p = Part("CacheWall")
+for y_band in (0.95, 4.45):
+    box(p, (12.15, 0.46, 0.20), (0.0, y_band, 6.08), "copper", "device_concrete")
 # Recessed backing plate painted deep molten amber-gold directly behind the tight branching fissures
 box(p, (11.96, 7.46, 0.62), (0.0, 2.25, 5.42), AMBER_MID, "device_concrete")
 box(p, (7.6, 5.6, 0.24), (-0.2, 2.25, 5.74), AMBER_CORE, "device_concrete")
