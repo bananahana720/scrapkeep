@@ -122,7 +122,7 @@ static func _shell_id(id: String) -> String:
 
 static func _has_shell(id: String) -> bool:
 	var key := _shell_id(id)
-	return HeroAssets.SHELLS.has(key) or HeroAssets.HIDDEN_SHELLS.has(key)
+	return HeroAssets.SHELLS.has(key)
 
 
 func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0)) -> void:

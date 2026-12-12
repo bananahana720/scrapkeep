@@ -28,12 +28,13 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
-	_check_patch_pilot_rig_and_clips()
-	await _check_patch_liveliness_and_60hz_strip()
-	await _check_patch_shell_and_weapon_rig()
-	_check_world1_craft_meshes_and_materials()
-	_check_source_zero_greybox_invariants()
-	_check_showcase_gantry_and_yard_upgrades()
+	for check: Callable in [
+		_check_patch_pilot_rig_and_clips, _check_patch_liveliness_and_60hz_strip,
+		_check_patch_shell_and_weapon_rig, _check_world1_craft_meshes_and_materials,
+		_check_source_zero_greybox_invariants, _check_showcase_gantry_and_yard_upgrades,
+	]:
+		var completed = await check.call()
+		_t.check("%s reached the end" % check.get_method(), completed == true)
 	ShowcaseAssembly.reset_for_tests()
 	PropMeshes.reset_for_tests()
 	CraftedBallGear.clear_cache()
@@ -41,7 +42,7 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-func _check_patch_pilot_rig_and_clips() -> void:
+func _check_patch_pilot_rig_and_clips() -> bool:
 	var p := AuditTool.audit_scene("res://assets/models/pilot_patch_anim.glb", true)
 	_t.check("pilot_patch_anim.glb loads without error", not p.get("missing", false) and not p.get("load_error", false), str(p))
 	_t.eq("pilot_patch_anim.glb has 4 meshes (Pilot, TailBase, TailTip, Tool)", int(p.get("meshes", 0)), 4)
@@ -68,9 +69,10 @@ func _check_patch_pilot_rig_and_clips() -> void:
 	for clip in want_clips:
 		_t.check("pilot_patch_anim has clip %s" % clip, ap != null and ap.has_animation(clip), clip)
 	inst.free()
+	return true
 
 
-func _check_patch_liveliness_and_60hz_strip() -> void:
+func _check_patch_liveliness_and_60hz_strip() -> bool:
 	var stage := Node3D.new()
 	root.add_child(stage)
 	var painter := HeroAssets.previewing()
@@ -110,9 +112,10 @@ func _check_patch_liveliness_and_60hz_strip() -> void:
 	pod.free()
 	painter.free()
 	stage.free()
+	return true
 
 
-func _check_patch_shell_and_weapon_rig() -> void:
+func _check_patch_shell_and_weapon_rig() -> bool:
 	var s := AuditTool.audit_scene("res://assets/models/world_one/shell_patch.glb", false)
 	_t.check("shell_patch.glb is 100% watertight closed manifold within budget",
 		bool(s.get("watertight", false)) and int(s.get("boundary_edges", 1)) == 0
@@ -170,9 +173,10 @@ func _check_patch_shell_and_weapon_rig() -> void:
 	ball.free()
 	painter.free()
 	stage.free()
+	return true
 
 
-func _check_world1_craft_meshes_and_materials() -> void:
+func _check_world1_craft_meshes_and_materials() -> bool:
 	var crafted := {
 		"mend_ward_monolith": PropMeshes.mend_ward_monolith(Vector3(0.9, 2.4, 0.9)),
 		"survey_stake_pole": PropMeshes.survey_stake_pole(3.2),
@@ -215,9 +219,10 @@ func _check_world1_craft_meshes_and_materials() -> void:
 		var dsm := dam_detail.mesh.surface_get_material(0) as StandardMaterial3D
 		_t.check("SpillwayScenery DamDetail uses weathered triplanar texture", dsm != null and dsm.albedo_texture != null and dsm.uv1_triplanar)
 	stage_root.free()
+	return true
 
 
-func _check_source_zero_greybox_invariants() -> void:
+func _check_source_zero_greybox_invariants() -> bool:
 	var zero_prim_files := [
 		"res://src/world/survey_posts.gd",
 		"res://src/world/bowl_approach.gd",
@@ -243,9 +248,10 @@ func _check_source_zero_greybox_invariants() -> void:
 	var hero_src := FileAccess.get_file_as_string("res://src/presentation/hero_assets.gd")
 	_t.check("hero_assets.gd has zero BoxMesh.new() or TorusMesh.new()",
 		not hero_src.contains("BoxMesh.new()") and not hero_src.contains("TorusMesh.new()"))
+	return true
 
 
-func _check_showcase_gantry_and_yard_upgrades() -> void:
+func _check_showcase_gantry_and_yard_upgrades() -> bool:
 	var yard := ArenaBowlYard.new()
 	var stands := MeshInstance3D.new()
 	stands.name = "FleetStands"
@@ -283,3 +289,4 @@ func _check_showcase_gantry_and_yard_upgrades() -> void:
 	_t.check("CraftShowcaseAssembly mounts 12 cantilevered catwalk gusset brackets",
 		gussets != null and gussets.get_child_count() == 12)
 	arena.free()
+	return true

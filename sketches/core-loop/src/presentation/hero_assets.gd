@@ -97,8 +97,6 @@ const SHELLS := {
 	"remembered_cannon": "res://assets/models/world_one/shell_cannon.glb",
 	"line_splicer": "res://assets/models/world_one/shell_patch.glb",
 }
-const HIDDEN_SHELLS := {}
-const BASE_ONLY_SHELLS := {}
 const WEAPONS := {
 	"runner_gunner": "res://assets/models/world_one/rivet_revolvers.glb",
 	"demolitions_caster": "res://assets/models/world_one/kest_clacker.glb",
@@ -464,7 +462,7 @@ func attach_player(player: Node3D) -> void:
 
 static func class_id(player: Node) -> String:
 	var def = player.get("class_def")
-	return def.id if def != null and (SHELLS.has(def.id) or HIDDEN_SHELLS.has(def.id)) else DEFAULT_CLASS
+	return def.id if def != null and SHELLS.has(def.id) else DEFAULT_CLASS
 
 
 func paint_tint(pilot: String, paint_id: String):
@@ -1177,7 +1175,7 @@ var _ready_glow := false
 func _assets() -> Dictionary:
 	if not _shell_assets_read and shell_assets.is_empty():
 		shell_assets = Cosmetics.asset_paths()
-		shell_assets.merge(BallLooks.asset_paths(ball_look(), SHELLS.keys() + HIDDEN_SHELLS.keys()), true)
+		shell_assets.merge(BallLooks.asset_paths(ball_look(), SHELLS.keys()), true)
 	_shell_assets_read = true
 	return shell_assets
 
@@ -1198,9 +1196,9 @@ static func _layer_path(base: String, heft_class: int) -> String:
 
 
 static func shell_path(pilot: String, variant: String, heft_class: int, paths: Dictionary) -> String:
-	if (not SHELLS.has(pilot) and not HIDDEN_SHELLS.has(pilot)) or heft_class < 1 or heft_class > 5:
+	if not SHELLS.has(pilot) or heft_class < 1 or heft_class > 5:
 		return ""
-	var default_path := String(SHELLS.get(pilot, HIDDEN_SHELLS.get(pilot, "")))
+	var default_path := String(SHELLS[pilot])
 	var base := ""
 	if variant == "":
 		base = String(paths.get(pilot, default_path))
@@ -1247,8 +1245,7 @@ func shell_layers(pilot: String, variant: String, paths: Dictionary) -> Array[St
 			_warn_logged("shell_layer:%s:%d" % [use, n], "hero_assets: shell variant '%s' lacks its class %d layer; borrowing the default" % [use, n])
 			path = shell_path(pilot, "", n, paths)
 		if not _loadable(path):
-			if not BASE_ONLY_SHELLS.has(pilot) and not HIDDEN_SHELLS.has(pilot):
-				_warn_logged("shell_default_layer:%s:%d" % [pilot, n], "hero_assets: %s has no class %d layer; nothing shows for it" % [pilot, n])
+			_warn_logged("shell_default_layer:%s:%d" % [pilot, n], "hero_assets: %s has no class %d layer; nothing shows for it" % [pilot, n])
 			path = ""
 		out.append(path)
 	return out

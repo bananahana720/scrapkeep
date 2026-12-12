@@ -351,7 +351,7 @@ const EXTRA_PILOT_COLORS := {"line_splicer": Palette.TURQUOISE}
 
 func _shell(class_id: String, label: String) -> Node3D:
 	var key: String = String(PILOT_ALIASES.get(class_id, class_id))
-	var path: String = String(HeroAssets.SHELLS.get(key, HeroAssets.HIDDEN_SHELLS.get(key, "")))
+	var path: String = String(HeroAssets.SHELLS.get(key, ""))
 	var shell: Node3D = host.visual_scene(path) if path != "" else null
 	var def = ClassDef.by_id(key)
 	var color: Color = def.color if def != null else Color(EXTRA_PILOT_COLORS.get(key, Palette.COPPER))

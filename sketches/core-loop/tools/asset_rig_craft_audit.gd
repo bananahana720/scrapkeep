@@ -56,8 +56,7 @@ func _initialize() -> void:
 
 func _run() -> void:
 	await process_frame
-	var include_hidden := not "--no-hidden" in OS.get_cmdline_user_args()
-	var report := run_audit(root, include_hidden)
+	var report := run_audit(root)
 	var json_text := JSON.stringify(report, "  ")
 	if not _out.is_empty():
 		var dir := _out.get_base_dir()
@@ -72,13 +71,11 @@ func _run() -> void:
 	quit(0)
 
 
-static func run_audit(motion_parent: Node = null, include_hidden: bool = false) -> Dictionary:
-	var pilot_table: Dictionary = HeroAssets.PILOTS.merged(HeroAssets.HIDDEN_PILOTS, true) if include_hidden else HeroAssets.PILOTS
-	var shell_table: Dictionary = HeroAssets.SHELLS.merged(HeroAssets.HIDDEN_SHELLS, true) if include_hidden else HeroAssets.SHELLS
+static func run_audit(motion_parent: Node = null) -> Dictionary:
 	var pilots := {}
 	var bone_union := {}
-	for class_id: String in pilot_table:
-		var path: String = pilot_table[class_id]
+	for class_id: String in HeroAssets.PILOTS:
+		var path: String = HeroAssets.PILOTS[class_id]
 		var entry := audit_scene(path, true)
 		entry["class_id"] = class_id
 		pilots[class_id] = entry
@@ -92,14 +89,14 @@ static func run_audit(motion_parent: Node = null, include_hidden: bool = false) 
 		motion_parent.add_child(stage)
 		var painter := HeroAssets.new()
 		stage.add_child(painter)
-		for class_id: String in pilot_table:
+		for class_id: String in HeroAssets.PILOTS:
 			motion_60hz[class_id] = audit_60hz_motion_strip(stage, painter, class_id)
 		painter.free()
 		stage.free()
 
 	var shells := {}
-	for class_id: String in shell_table:
-		var entry := audit_scene(shell_table[class_id], false)
+	for class_id: String in HeroAssets.SHELLS:
+		var entry := audit_scene(HeroAssets.SHELLS[class_id], false)
 		entry["class_id"] = class_id
 		shells[class_id] = entry
 

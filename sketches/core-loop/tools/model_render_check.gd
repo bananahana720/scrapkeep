@@ -338,7 +338,7 @@ func _shoot_pilots(terrain, base: Vector3) -> void:
 		paused = true
 		var model := model_parts(ball)
 		var code_built: Array = ball.find_children("*", "GeometryInstance3D", true, false).filter(func(g): return not g in model)
-		var authored_path := String(HeroAssets.PILOTS.get(class_id, HeroAssets.HIDDEN_PILOTS.get(class_id, "")))
+		var authored_path := String(HeroAssets.PILOTS.get(class_id, ""))
 		var loaded_path := ModelVariants.path(authored_path)
 		files[class_id] = {"authored": authored_path, "path": loaded_path, "loaded": load(loaded_path) is PackedScene,
 			"parts": model.map(func(g): return String(g.name))}

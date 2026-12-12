@@ -635,7 +635,7 @@ func _build_shell(row: Dictionary) -> PilotAntics:
 	holder.rotation.y = -0.22
 	stage.add_child(holder)
 	var shell_key: String = String(PILOT_ALIASES.get(String(row.id), String(row.id)))
-	var path: String = String(HeroAssets.SHELLS.get(shell_key, HeroAssets.HIDDEN_SHELLS.get(shell_key, "")))
+	var path: String = String(HeroAssets.SHELLS.get(shell_key, ""))
 	var shell := visual_scene(path) if path != "" else null
 	var pod := shell.find_child("Pod", true, false) as Node3D if shell != null else null
 	var core := shell.find_child("Core", true, false) as Node3D if shell != null else null
@@ -713,7 +713,7 @@ func cast_hero(id := "") -> void:
 		holder.scale = Vector3.ONE
 		crew += 1
 	var hero_key: String = String(PILOT_ALIASES.get(id, id))
-	if _hero == null and (HeroAssets.SHELLS.has(hero_key) or HeroAssets.HIDDEN_SHELLS.has(hero_key)):
+	if _hero == null and HeroAssets.SHELLS.has(hero_key):
 		if spare == null:
 			var def = ClassDef.by_id(hero_key)
 			var fallback_color: Color = Color(EXTRA_PILOT_COLORS.get(hero_key, Palette.SAND))
