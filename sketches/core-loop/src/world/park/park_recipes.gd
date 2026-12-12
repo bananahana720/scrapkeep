@@ -1831,7 +1831,6 @@ class Placer extends Node3D:
 	var _pending: Array = []
 	var _held: Array = []
 	var _main_loads: Array = []
-	var _headless_loads := false
 	var main_load_usec_max := 0
 	var _next := 0
 	var _threaded := false
@@ -1853,26 +1852,8 @@ class Placer extends Node3D:
 		_threaded = threaded
 		_landmark = Self.landmark_row(park)
 		_park = park
-		var wanted := []
-		for row: Dictionary in _rows + ([_landmark] if not _landmark.is_empty() else []):
-			for path: String in Self.row_paths(row):
-				if not wanted.has(path):
-					wanted.append(path)
-		if not wanted.is_empty():
-			for role: String in Slots.SLOTS:
-				var slot: Dictionary = Slots.row(role)
-				if String(slot.get("kind", "")) == "resource" and ResourceLoader.exists(String(slot["path"])) and not wanted.has(slot["path"]):
-					wanted.append(String(slot["path"]))
-		# Godot's headless dummy rasterizer mesh RID owner is not thread-safe ("Attempting to initialize the wrong RID"); load on main thread when headless.
-		var headless := AppShell.headless()
-		for path: String in (wanted if threaded and not headless else []):
-			if ResourceLoader.load_threaded_request(path) == OK:
-				_pending.append(path)
-				threaded_loads += 1
-		if threaded and headless:
-			_main_loads = wanted.duplicate()
-			_headless_loads = true
 		if threaded:
+			_queue_models()
 			_task = WorkerThreadPool.add_task(_work_posts, false, "park anchor posts")
 		else:
 			_work_posts()
@@ -1883,6 +1864,35 @@ class Placer extends Node3D:
 			set_process(true)
 		else:
 			finish()
+
+	func _queue_models() -> void:
+		var wanted := {}
+		for row: Dictionary in _rows + ([_landmark] if not _landmark.is_empty() else []):
+			for path: String in Self.row_paths(row):
+				wanted[path] = true
+		if wanted.is_empty():
+			return
+		var headless := AppShell.headless()
+		for slot: Dictionary in Slots.SLOTS.values():
+			if slot.kind != "resource" or not ResourceLoader.exists(slot.path):
+				continue
+			# The dummy renderer owns mesh RIDs on the main thread. Split multi-texture
+			# materials there too, so a single load cannot decode a whole atlas in one tick.
+			if headless:
+				if ResourceLoader.has_cached(slot.path):
+					_held.append(load(slot.path))
+					continue
+				for dep in ResourceLoader.get_dependencies(slot.path):
+					wanted[dep.rsplit("::", true, 1)[-1]] = true
+			wanted[slot.path] = true
+		if headless:
+			_main_loads = wanted.keys()
+			return
+		for path: String in wanted:
+			if ResourceLoader.load_threaded_request(path) == OK:
+				_pending.append(path)
+				threaded_loads += 1
+
 
 	func _work_posts() -> void:
 		_posts = Self.field_posts(_rows, _zones)
@@ -1917,6 +1927,7 @@ class Placer extends Node3D:
 			frame_usec_max = maxi(frame_usec_max, t0 - _last_frame_usec)
 		_last_frame_usec = t0
 		var was := phase
+		var main_load := not _main_loads.is_empty()
 		match phase:
 			Phase.LOADING:
 				_poll_loading(false)
@@ -1924,7 +1935,7 @@ class Placer extends Node3D:
 				if _task == -1 or WorkerThreadPool.is_task_completed(_task):
 					_wait_posts()
 					_build_step(t0 + BUILD_BUDGET_USEC)
-		if was == Phase.LOADING and _headless_loads:
+		if main_load:
 			main_load_usec_max = maxi(main_load_usec_max, Time.get_ticks_usec() - t0)
 		else:
 			_meter(Time.get_ticks_usec() - t0, "%s row %d" % [Phase.keys()[was], _next])
