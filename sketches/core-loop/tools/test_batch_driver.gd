@@ -123,6 +123,16 @@ const Flood := preload("res://src/world/flood.gd")
 const Warden := preload("res://src/combat/warden.gd")
 const FlourishPlayer := preload("res://src/presentation/flourish_player.gd")
 const SHIM_EXTENDS := 'extends "res://tools/test_batch_shim.gd"'
+const RESET_KEYS := [
+	KEY_ESCAPE, KEY_TAB, KEY_BACKTAB, KEY_BACKSPACE, KEY_ENTER, KEY_KP_ENTER,
+	KEY_INSERT, KEY_DELETE, KEY_PAUSE, KEY_PRINT, KEY_HOME, KEY_END,
+	KEY_LEFT, KEY_UP, KEY_RIGHT, KEY_DOWN, KEY_PAGEUP, KEY_PAGEDOWN,
+	KEY_SHIFT, KEY_CTRL, KEY_META, KEY_ALT, KEY_CAPSLOCK,
+	KEY_SPACE, KEY_COMMA, KEY_MINUS, KEY_PERIOD, KEY_SLASH, KEY_SEMICOLON, KEY_EQUAL,
+	KEY_BRACKETLEFT, KEY_BACKSLASH, KEY_BRACKETRIGHT, KEY_QUOTELEFT, KEY_APOSTROPHE,
+	KEY_F1, KEY_F2, KEY_F3, KEY_F4, KEY_F5, KEY_F6,
+	KEY_F7, KEY_F8, KEY_F9, KEY_F10, KEY_F11, KEY_F12,
+]
 
 var tree: SceneTree
 var paths: Array
@@ -141,6 +151,7 @@ var max_fps := Engine.max_fps
 var root_size := Vector2i.ZERO
 var content_scale_size := Vector2i.ZERO
 var content_scale_aspect := Window.CONTENT_SCALE_ASPECT_KEEP
+var mouse_mode := Input.MOUSE_MODE_VISIBLE
 
 
 func _init(owner: SceneTree, list: Array) -> void:
@@ -149,6 +160,7 @@ func _init(owner: SceneTree, list: Array) -> void:
 	root_size = tree.root.size
 	content_scale_size = tree.root.content_scale_size
 	content_scale_aspect = tree.root.content_scale_aspect
+	mouse_mode = Input.mouse_mode
 
 
 func finish(code: int) -> void:
@@ -349,6 +361,60 @@ func _reset() -> void:
 	FlourishPlayer.reduced_motion = false
 	QuietGun.housing_path = QuietGun.HOUSING
 	Swatter.parts_override = []
+	_reset_input()
+
+
+func _reset_input() -> void:
+	var keys := {}
+	for code in RESET_KEYS:
+		keys[code] = true
+	for code in range(KEY_0, KEY_9 + 1):
+		keys[code] = true
+	for code in range(KEY_A, KEY_Z + 1):
+		keys[code] = true
+	for action in InputMap.get_actions():
+		for ev in InputMap.action_get_events(action):
+			if ev is InputEventKey:
+				if ev.keycode != KEY_NONE:
+					keys[ev.keycode] = true
+				if ev.physical_keycode != KEY_NONE:
+					keys[ev.physical_keycode] = true
+	for code in keys:
+		if Input.is_key_pressed(code) or Input.is_physical_key_pressed(code) or Input.is_key_label_pressed(code):
+			var key := InputEventKey.new()
+			key.keycode = code
+			key.physical_keycode = code
+			key.key_label = code
+			key.pressed = false
+			Input.parse_input_event(key)
+	for btn in range(MOUSE_BUTTON_LEFT, MOUSE_BUTTON_XBUTTON2 + 1):
+		if Input.is_mouse_button_pressed(btn):
+			var click := InputEventMouseButton.new()
+			click.button_index = btn
+			click.pressed = false
+			Input.parse_input_event(click)
+	var devices := {0: true}
+	for device in Input.get_connected_joypads():
+		devices[device] = true
+	for device in devices:
+		for btn in range(JOY_BUTTON_SDL_MAX):
+			if Input.is_joy_button_pressed(device, btn):
+				var pad := InputEventJoypadButton.new()
+				pad.device = device
+				pad.button_index = btn
+				pad.pressed = false
+				Input.parse_input_event(pad)
+		for axis in range(JOY_AXIS_MAX):
+			if absf(Input.get_joy_axis(device, axis)) > 0.001:
+				var motion := InputEventJoypadMotion.new()
+				motion.device = device
+				motion.axis = axis
+				motion.axis_value = 0.0
+				Input.parse_input_event(motion)
+	for action in InputMap.get_actions():
+		Input.action_release(action)
+	Input.mouse_mode = mouse_mode
+	Input.flush_buffered_events()
 
 
 static func _clear_dir(path: String) -> void:
