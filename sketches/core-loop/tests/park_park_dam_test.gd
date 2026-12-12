@@ -56,7 +56,7 @@ const UNSTAMPED_OK := ["kicker", "anchor_field"]
 const DRESSED := {"dome_5": "dam_survey_gate_red", "dome_6": "dam_survey_gate_red", "dome_15": "dam_survey_gate_red",
 	"dome_18": "dam_survey_gate_blue", "dome_19": "dam_survey_gate_blue", "dome_24": "dam_survey_gate_blue",
 	"dome_25": "dam_survey_gate_blue", "dome_11": "dam_survey_benchmark",
-	"top_shelf_deck": "scatter",
+	"top_shelf_deck": "scatter", "intake_headworks": "intake_headworks",
 	"dome_1": "scatter", "dome_2": "scatter", "dome_3": "scatter", "dome_4": "scatter",
 	"dome_7": "scatter", "dome_8": "scatter", "dome_9": "scatter", "dome_10": "scatter",
 	"dome_12": "scatter", "dome_13": "scatter", "dome_14": "scatter", "dome_16": "scatter",

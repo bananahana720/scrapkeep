@@ -1,0 +1,88 @@
+{
+ "assets": [
+  {
+   "id": "intake_headworks",
+   "path": "res://assets/models/park/intake_headworks.glb",
+   "class": "park_large",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place_parts",
+   "provenance": {
+    "recipe": "tools/blender/park/intake.py",
+    "notes": "Spillway intake on the Top Shelf drop. The hoist spans the worn lane."
+   },
+   "bounds": {
+    "min": [
+     -19.75,
+     -2,
+     -5.13
+    ],
+    "max": [
+     19.75,
+     43.6,
+     5.13
+    ],
+    "size": [
+     39.5,
+     45.6,
+     10.26
+    ]
+   }
+  },
+  {
+   "id": "intake_headworks_detail1",
+   "path": "res://assets/models/park/intake_headworks_detail1.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place_parts",
+   "provenance": {
+    "recipe": "tools/blender/park/intake.py",
+    "notes": "Spillway intake on the Top Shelf drop. The hoist spans the worn lane."
+   },
+   "bounds": {
+    "min": [
+     -18.425,
+     5.545,
+     -4.61
+    ],
+    "max": [
+     18.425,
+     35.45,
+     4.61
+    ],
+    "size": [
+     36.85,
+     29.905,
+     9.22
+    ]
+   }
+  },
+  {
+   "id": "intake_headworks_detail2",
+   "path": "res://assets/models/park/intake_headworks_detail2.glb",
+   "class": "detail",
+   "ships": true,
+   "loader": "src/world/park/park_recipes.gd place_parts",
+   "provenance": {
+    "recipe": "tools/blender/park/intake.py",
+    "notes": "Spillway intake on the Top Shelf drop. The hoist spans the worn lane."
+   },
+   "bounds": {
+    "min": [
+     -17.1996,
+     6.57,
+     -4.66
+    ],
+    "max": [
+     17.1996,
+     22.8943,
+     4.66
+    ],
+    "size": [
+     34.3992,
+     16.3243,
+     9.32
+    ]
+   }
+  }
+ ]
+}

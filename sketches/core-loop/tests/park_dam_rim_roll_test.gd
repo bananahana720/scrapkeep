@@ -87,10 +87,54 @@ func _run() -> void:
 				low = rise
 				low_at = "%s %d" % [side, s]
 	t.check("every wall's crest stands at least %.0f m over its foot" % RISE_MIN_M, low >= RISE_MIN_M, "lowest %.1f m at %s" % [low, low_at])
+	var rolled := await _drop(false)
+	var slung := await _drop(true)
+	t.check("the overhead line rewards the faster route", slung > 1.5 * rolled, "roll %.1f m/s, sling %.1f m/s" % [rolled, slung])
 	for corner: Array in CORNERS:
 		await _corner(corner)
 	game.free()
 	quit(t.verdict())
+
+
+func _drop(hook: bool) -> float:
+	var terrain = game.ctx.terrain
+	var heading: Vector3 = terrain.entry_heading(1)
+	var start: Vector3 = terrain.spawn_point(1) + Vector3.UP * game.flow.ENTRY_LIFT
+	var speed: float = game.tuning.f("cruise") * game.flow.FIRST_DROP_SPEED
+	var player = game.player
+	player.reset_to(start, heading * speed)
+	game.camera.snap(heading)
+	await physics_frame
+	source.hold = {"move": Vector2.DOWN}
+	var hz := Engine.physics_ticks_per_second
+	var exit_speed := 0.0
+	var caught := false
+	var height := 0.0
+	var distance := 0.0
+	for i in 5 * hz:
+		var at: Vector3 = player.shown_position()
+		distance = (at - start).dot(heading)
+		if hook and i == ceili(0.22 * hz):
+			source.press = {"harpoon_pressed": true}
+			source.hold["harpoon_held"] = true
+		if hook and player.kit.hooked:
+			caught = true
+			source.hold["winch_held"] = distance > 10.0
+			if distance >= 42.0:
+				source.press = {"harpoon_released": true}
+				source.hold = {"move": Vector2.DOWN}
+		if distance >= 40.0 and exit_speed == 0.0:
+			exit_speed = player.state.velocity.dot(heading)
+		if distance >= 47.0:
+			height = maxf(height, at.y - terrain.height(at.x, at.z))
+		if distance >= 62.0:
+			break
+		await physics_frame
+	source.hold = {}
+	if hook:
+		t.check("the starting view catches a line and releases into open air", caught and not player.kit.hooked and height > 3.0, str(height))
+	t.check("driving through the intake clears both piers, hook %s" % hook, distance >= 62.0 and exit_speed >= speed, str(distance))
+	return exit_speed
 
 
 func _corner(sides: Array) -> void:
