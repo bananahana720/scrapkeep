@@ -302,13 +302,29 @@ func _bar_keys() -> void:
 	var shown: Array = glyphs.shown_glyphs()
 	var hidden_now: Array = bar.slots.filter(func(slot): return bar.key_hidden(slot)).map(func(slot): return slot["key"])
 	var want: Array = bar.slots.filter(func(slot): return slot["key"] in shown).map(func(slot): return slot["key"])
-	var words_hidden: bool = not "Z" in bar.drawn_words() and not "Shift" in bar.drawn_words()
+	var words_hidden: bool = not "Z" in bar.drawn_words() and "Shift" in bar.drawn_words()
+	var released := view.duplicate(true)
+	released.line = ""
+	released.ready.winch = false
+	glyphs.step(0.016, released)
+	_hud._process(0.0)
+	var shift: Array = glyphs.shown_glyphs()
+	var boost_only: bool = shift.size() == 1 and not "Shift" in bar.drawn_words() and "Z" in bar.drawn_words()
+	released.ready.ultimate = true
+	glyphs.step(0.016, released)
+	_hud._process(0.0)
+	var both: Array = glyphs.shown_glyphs()
+	var hidden_pair: Array = bar.slots.filter(func(slot): return bar.key_hidden(slot)).map(func(slot): return slot["key"])
+	_report("two prompts hide the corresponding bar and reticle keys",
+		both.size() == 2 and hidden_pair == shift and _hud.reticle.q_glyph() in both and _hud.reticle.hide_q,
+		"prompt keys %s, bar %s, reticle hidden %s" % [both, hidden_pair, _hud.reticle.hide_q])
 	var none := {"ready": {"harpoon": false, "winch": false, "boost": false, "interact": false, "jump": false}, "line": "", "charging": false,
 		"mounted": false, "airborne": false, "winching": false, "points": view["points"]}
 	glyphs.step(0.016, none)
 	_hud._process(0.0)
 	var hidden_after: Array = bar.slots.filter(func(slot): return bar.key_hidden(slot))
-	_report("O1-7 bar keys", shown.size() == 2 and not want.is_empty() and hidden_now == want and words_hidden and hidden_after.is_empty() and "Z" in bar.drawn_words(),
+	_report("O1-7 bar keys", shown == ["key_z"] and hidden_now == want and words_hidden and boost_only
+		and hidden_after.is_empty() and "Z" in bar.drawn_words() and "Shift" in bar.drawn_words() and not _hud.reticle.hide_q,
 		"prompts on %s hide the bar's caps on %s; a tick with none shows all %d again" % [shown, hidden_now, bar.slots.size() - hidden_after.size()])
 	# A prompt whose anchor is behind the camera is not drawn, so the bar keeps its own cap.
 	var behind: Vector3 = cam.global_position + cam.global_transform.basis.z * 5.0
