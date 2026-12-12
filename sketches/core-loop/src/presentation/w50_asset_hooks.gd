@@ -46,6 +46,7 @@ const VERTEX_COLOR_SLOTS := ["paint", "hydraulic", "pilot", "ancient_enamel"]
 
 static var _packed_cache := {}
 static var _orbital_mesh_cache: Mesh = null
+static var _vc_mesh_cache := {}
 
 var ctx
 var _vfx_root: Node3D
@@ -56,6 +57,7 @@ var _clock := 0.0
 static func reset_for_tests() -> void:
 	_packed_cache.clear()
 	_orbital_mesh_cache = null
+	_vc_mesh_cache.clear()
 
 
 static func _reset() -> void:
@@ -110,7 +112,11 @@ static func _apply_vertex_color_materials(root: Node) -> void:
 		var mi := node as MeshInstance3D
 		if mi.mesh == null:
 			continue
-		var mesh_copy: Mesh = mi.mesh.duplicate()
+		if _vc_mesh_cache.has(mi.mesh):
+			mi.mesh = _vc_mesh_cache[mi.mesh] as Mesh
+			continue
+		var orig_mesh := mi.mesh
+		var mesh_copy: Mesh = orig_mesh.duplicate()
 		for i in mesh_copy.get_surface_count():
 			var orig := mesh_copy.surface_get_material(i)
 			var mat: StandardMaterial3D
@@ -125,6 +131,7 @@ static func _apply_vertex_color_materials(root: Node) -> void:
 			if slot == "ancient_enamel":
 				mat.emission_enabled = false
 			mesh_copy.surface_set_material(i, mat)
+		_vc_mesh_cache[orig_mesh] = mesh_copy
 		mi.mesh = mesh_copy
 
 

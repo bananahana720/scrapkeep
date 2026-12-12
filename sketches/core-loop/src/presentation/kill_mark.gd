@@ -185,14 +185,25 @@ var stamp_crisp := STAMP_CRISP
 var reduced_motion := false
 var spawned := {"burst": 0, "card": 0, "fusion": 0, "shockwave": 0, "shift_over": 0}
 
+static var _shared_shader_cache: Shader
 var _slots: Array = []
 var _next := 0
 
 
+static func _shared_shader() -> Shader:
+	if _shared_shader_cache == null:
+		_shared_shader_cache = Shader.new()
+		_shared_shader_cache.code = _SHADER
+	return _shared_shader_cache
+
+
+static func reset_for_tests() -> void:
+	_shared_shader_cache = null
+
+
 func _init() -> void:
 	name = "KillMark"
-	var shader := Shader.new()
-	shader.code = _SHADER
+	var shader := _shared_shader()
 	for i in POOL + 1:
 		var node := MeshInstance3D.new()
 		var quad := QuadMesh.new()
@@ -349,8 +360,7 @@ func _draw(slot: Dictionary) -> void:
 
 
 static func warm_views() -> Array[Node3D]:
-	var shader := Shader.new()
-	shader.code = _SHADER
+	var shader := _shared_shader()
 	var mat := ShaderMaterial.new()
 	mat.shader = shader
 	mat.render_priority = RENDER_PRIORITY

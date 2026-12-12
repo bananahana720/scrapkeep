@@ -290,6 +290,55 @@ static func warm_views() -> Array[Node3D]:
 	return views
 
 
+static func extra_warm_views() -> Array[Node3D]:
+	var views: Array[Node3D] = []
+	var meshes: Array[Mesh] = _pickup_meshes()
+	if not meshes.is_empty():
+		var material := _pickup_material(Palette.ARC)
+		var rec_material := _pickup_material(Palette.AMBER)
+		for mesh in meshes:
+			views.append(_warm_mm_node(mesh, material))
+		for mesh in _recovery_mesh_cache:
+			views.append(_warm_mm_node(mesh, rec_material))
+		if _cog_model != null:
+			views.append(_warm_mm_node(_cog_model, _cog_glow()))
+	var seen_plates := {}
+	for pid in Panels.ids():
+		var plate := ground_plate(String(pid))
+		if plate != null and not seen_plates.has(plate):
+			seen_plates[plate] = true
+			var item := MeshInstance3D.new()
+			item.mesh = plate
+			item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			item.visibility_range_end = PICKUP_VIEW_END_M
+			item.visibility_range_end_margin = PICKUP_VIEW_MARGIN_M
+			item.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+			views.append(item)
+	var beacon := MeshInstance3D.new()
+	beacon.mesh = PropMeshes.scrap_beacon_column(0.16, 0.06, PANEL_COLUMN)
+	beacon.material_override = _beacon_material()
+	beacon.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	views.append(beacon)
+	return views
+
+
+static func _warm_mm_node(mesh: Mesh, material: Material) -> MultiMeshInstance3D:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = 1
+	mm.visible_instance_count = 1
+	mm.set_instance_transform(0, Transform3D.IDENTITY)
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.material_override = material
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	node.visibility_range_end = PICKUP_VIEW_END_M
+	node.visibility_range_end_margin = PICKUP_VIEW_MARGIN_M
+	node.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
+	return node
+
+
 static func _pickup_meshes() -> Array[Mesh]:
 	if _pickup_assets.has(model_path):
 		_pickup_mesh_cache = _pickup_assets[model_path]["meshes"]

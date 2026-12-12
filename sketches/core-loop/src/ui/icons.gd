@@ -90,6 +90,17 @@ static func shape(name: String) -> Texture2D:
 	return _cache[key]
 
 
+static func warm_common() -> void:
+	for id in IDS:
+		if id.begins_with("el_") or id.begins_with("cat_") or id.begins_with("trg_") or id.begins_with("obj_") or id.begins_with("res_") or id.begins_with("fac_"):
+			texture(id)
+	for id in EXTRA:
+		if id.begins_with("cons_") or id.begins_with("el_"):
+			texture(id)
+	for s_name in SHAPES:
+		shape(s_name)
+
+
 static func _static_init() -> void:
 	assert(IDS.size() == 70, "Icons.IDS must keep the 70 canonical ids")
 

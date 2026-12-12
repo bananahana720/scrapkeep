@@ -1355,9 +1355,11 @@ class Painter:
 
 	static func warm_keys() -> Array:
 		var keys := []
+		var stripe_modes := [false, true] if striped_on() else [false]
 		for fill_class in FILL_STENCIL:
 			for governed in [false, true]:
-				keys.append([fill_class, striped_on(), LIVE_PRIORITY if fill_class == "live" else PRIORITY, governed])
+				for s in stripe_modes:
+					keys.append([fill_class, s, LIVE_PRIORITY if fill_class == "live" else PRIORITY, governed])
 		keys.append(["", false, LINE_UNDER_PRIORITY, false])
 		keys.append(["", false, LINE_PRIORITY, false])
 		if soft_on():
@@ -1445,8 +1447,15 @@ class Painter:
 
 	static func _free_after_frames(node: Node, frames: int) -> void:
 		var tree := node.get_tree()
-		for i in frames:
+		if tree == null:
+			return
+		var drawn := 0
+		for _i in 8:
 			await tree.process_frame
+			if Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME) > 0:
+				drawn += 1
+				if drawn >= frames:
+					break
 		if is_instance_valid(node):
 			node.queue_free()
 

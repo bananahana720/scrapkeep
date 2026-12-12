@@ -1385,6 +1385,30 @@ func mount_weapon(pod: Node3D, pilot: String) -> Node3D:
 	return weapon
 
 
+static func warm_shell_views(pilot: String = "runner_gunner") -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	var ha := new()
+	var dummy := Node3D.new()
+	var rec := ha.fit_shell_into(dummy, pilot, "", 5, {})
+	if not rec.is_empty():
+		var roll := Node3D.new()
+		roll.name = "HeroShellWarmRoll"
+		var core: Node3D = rec.get("core") as Node3D
+		var pod: Node3D = rec.get("pod") as Node3D
+		for part in [core, pod]:
+			if part != null:
+				if part.get_parent() != null:
+					part.get_parent().remove_child(part)
+				for sub in part.find_children("*", "Node3D", true, false):
+					(sub as Node3D).visible = true
+				roll.add_child(part)
+		BallLooks.ride(ha.ball_look(), roll)
+		out.append(roll)
+	dummy.free()
+	ha.free()
+	return out
+
+
 func fit_shell_into(ball: Node3D, pilot: String, variant: String, heft_class: int, tints: Dictionary, pod_parent: Node3D = null) -> Dictionary:
 	var paths := _assets()
 	var layers := shell_layers(pilot, variant, paths)
@@ -2394,20 +2418,34 @@ func dress_chunk(chunk: MeshInstance3D) -> void:
 
 
 func warm_chunk_batch_view() -> MultiMeshInstance3D:
-	var source_mesh := mesh_named(CHUNKS_PATH, "chunk_small_0")
-	if source_mesh == null:
-		return null
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = _chunk_batch_template("chunk_small_0", source_mesh)
-	mm.instance_count = 1
-	mm.visible_instance_count = 1
-	mm.set_instance_transform(0, Transform3D.IDENTITY)
-	var mm_node := MultiMeshInstance3D.new()
-	mm_node.name = "HeroChunksWarm"
-	mm_node.multimesh = mm
-	mm_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	return mm_node
+	var views := warm_chunk_batch_views()
+	return views[0] if not views.is_empty() else null
+
+
+func warm_chunk_batch_views() -> Array[MultiMeshInstance3D]:
+	var out: Array[MultiMeshInstance3D] = []
+	var seen := {}
+	for band in CHUNK_BANDS:
+		for sub in 3:
+			var key := "chunk_%s_%d" % [band[1], sub]
+			if seen.has(key):
+				continue
+			seen[key] = true
+			var source_mesh := mesh_named(CHUNKS_PATH, key)
+			if source_mesh == null:
+				continue
+			var mm := MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.mesh = _chunk_batch_template(key, source_mesh)
+			mm.instance_count = 1
+			mm.visible_instance_count = 1
+			mm.set_instance_transform(0, Transform3D.IDENTITY)
+			var mm_node := MultiMeshInstance3D.new()
+			mm_node.name = "HeroChunksWarm_" + key
+			mm_node.multimesh = mm
+			mm_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			out.append(mm_node)
+	return out
 
 
 func _chunk_batch_template(key: String, source_mesh: Mesh) -> Mesh:
@@ -3644,14 +3682,21 @@ func _update_warden_chunks(rec: Dictionary) -> void:
 	if color_changed:
 		rec["chunk_mark_color"] = color
 	for i in 4:
+		if i >= rec.segments.size() or not is_instance_valid(rec.segments[i]):
+			continue
 		rec.segments[i].visible = i >= lost
+		if i >= rec.chunk_marks.size():
+			continue
 		var mark: Node3D = rec.chunk_marks[i]
+		if not is_instance_valid(mark):
+			continue
 		mark.visible = i == lost and warden.chunk_cracked()
 		if color_changed:
 			for stroke in mark.get_children():
-				var mat: StandardMaterial3D = stroke.material_override
-				mat.albedo_color = color
-				mat.emission = color
+				var mat := stroke.material_override as StandardMaterial3D
+				if mat != null:
+					mat.albedo_color = color
+					mat.emission = color
 
 
 func _throw_warden_segment(rec: Dictionary, index: int) -> void:

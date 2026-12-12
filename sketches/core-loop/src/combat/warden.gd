@@ -988,14 +988,18 @@ func _dress_hero_materials() -> void:
 		if _hero_dress_frame % 120 != 0:
 			return
 	_hero_dress_dirty = false
-	var meshes := find_children("*", "MeshInstance3D", true, false)
+	var hero := get_node_or_null("HeroWarden")
+	if hero == null:
+		_hero_dress_sig = 0
+		return
+	var meshes := hero.find_children("*", "MeshInstance3D", true, false)
 	if meshes.size() == _hero_dress_sig:
 		return
 	_hero_dress_sig = meshes.size()
 	var tex := Palette.painted_texture()
 	for node in meshes:
 		var mi := node as MeshInstance3D
-		if mi.mesh == null or (_look != null and _look.is_ancestor_of(mi)):
+		if mi.mesh == null:
 			continue
 		if mi.material_override is StandardMaterial3D:
 			var ov := mi.material_override as StandardMaterial3D

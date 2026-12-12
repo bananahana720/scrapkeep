@@ -214,9 +214,14 @@ func settle(id: String, save := true) -> bool:
 	if _profile != null:
 		if not _profile.settle(id):
 			fresh = false
-		elif fresh and save and _profile.can_save and not _profile.save():
-			warnings += 1
-			push_warning("progress: %s settled but not saved: %s" % [id, _profile.last_error])
+		elif fresh and save:
+			if _should_defer_save():
+				_pending_profile_save = true
+				_pending_save_idle = 0.0
+				set_process(true)
+			elif _profile.can_save and not _profile.save():
+				warnings += 1
+				push_warning("progress: %s settled but not saved: %s" % [id, _profile.last_error])
 	return fresh
 
 
@@ -257,7 +262,11 @@ func grant_once(id: String, kind: String, target: String) -> bool:
 			_profile.unlock_world(target)
 		"item":
 			pass
-	if _profile.can_save and not _profile.save():
+	if _should_defer_save():
+		_pending_profile_save = true
+		_pending_save_idle = 0.0
+		set_process(true)
+	elif _profile.can_save and not _profile.save():
 		warnings += 1
 		push_warning("progress: %s granted but not saved: %s" % [id, _profile.last_error])
 	return true
@@ -486,7 +495,11 @@ func _complete_work_order_now(order_id: String) -> Dictionary:
 		var lic_key := "%s%s:%d" % [WorkOrders.SETTLE_LICENSE_PREFIX, maker, t]
 		if settle(lic_key, false):
 			new_tiers.append(t)
-	if _profile.can_save and not _profile.save():
+	if _should_defer_save():
+		_pending_profile_save = true
+		_pending_save_idle = 0.0
+		set_process(true)
+	elif _profile.can_save and not _profile.save():
 		warnings += 1
 		push_warning("progress: work order %s completed but not saved: %s" % [order_id, _profile.last_error])
 	return {

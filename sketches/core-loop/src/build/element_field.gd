@@ -165,12 +165,15 @@ static func extra_warm_views() -> Array[Node3D]:
 	out.append(cone)
 	var zap := MeshInstance3D.new()
 	var zim := ImmediateMesh.new()
-	zim.surface_begin(Mesh.PRIMITIVE_LINES)
+	zim.surface_begin(Mesh.PRIMITIVE_LINE_STRIP)
 	zim.surface_add_vertex(Vector3.ZERO)
+	zim.surface_add_vertex(Vector3(0.5, 0.5, 0.0))
 	zim.surface_add_vertex(Vector3.UP)
 	zim.surface_end()
 	zap.mesh = zim
-	zap.material_override = Palette.unshaded(Palette.ARC)
+	var zap_mat := Palette.unshaded(Palette.ARC)
+	zap_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	zap.material_override = zap_mat
 	zap.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	out.append(zap)
 	var prev := MeshInstance3D.new()
@@ -185,6 +188,37 @@ static func extra_warm_views() -> Array[Node3D]:
 	prev.material_override = prev_mat
 	prev.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	out.append(prev)
+	var shard := MeshInstance3D.new()
+	shard.mesh = build_rime_crystal_mesh()
+	var shard_mat := Palette.solid(ICE, 2.2)
+	shard_mat.vertex_color_use_as_albedo = true
+	shard.material_override = shard_mat
+	shard.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.append(shard)
+	var puff_mi := MeshInstance3D.new()
+	puff_mi.mesh = build_frost_cluster_mesh()
+	var puff_mat := Palette.unshaded(Color(FROST.r, FROST.g, FROST.b, 0.7))
+	puff_mat.vertex_color_use_as_albedo = true
+	puff_mi.material_override = puff_mat
+	puff_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.append(puff_mi)
+	var ring_mi := MeshInstance3D.new()
+	var ring_t := TorusMesh.new()
+	ring_t.inner_radius = 0.9
+	ring_t.outer_radius = 1.0
+	ring_t.rings = 24
+	ring_t.ring_segments = 12
+	ring_mi.mesh = ring_t
+	ring_mi.material_override = Palette.unshaded(Color(1.0, 1.0, 1.0, 0.5))
+	ring_mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.append(ring_mi)
+	var ring_opaque := MeshInstance3D.new()
+	ring_opaque.mesh = ring_t
+	var ring_op_mat := Palette.unshaded(Color.WHITE)
+	ring_op_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	ring_opaque.material_override = ring_op_mat
+	ring_opaque.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	out.append(ring_opaque)
 	return out
 
 
@@ -1698,10 +1732,14 @@ func _preview_ring() -> ArrayMesh:
 func step(delta: float) -> void:
 	_clock += delta
 	var horde_on := _horde_active()
-	if horde_on and Engine.get_physics_frames() % 3 != 1:
+	var step_mod := int(Engine.get_physics_frames() % 3) if horde_on else 0
+	if horde_on and step_mod == 0:
 		return
 	var env_dt := delta * 3.0 if horde_on else delta
-	_step_fusions(env_dt)
+	if not horde_on or step_mod == 1:
+		_step_fusions(env_dt)
+	if horde_on and step_mod != 2:
+		return
 	var i := _slabs.size() - 1
 	while i >= 0:
 		_slabs[i]["left"] -= env_dt

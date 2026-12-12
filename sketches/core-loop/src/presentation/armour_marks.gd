@@ -48,7 +48,7 @@ func _process(_delta: float) -> void:
 	if _badge_queue.is_empty():
 		set_process(false)
 		return
-	var budget := 4
+	var budget := 2
 	while budget > 0 and not _badge_queue.is_empty():
 		var item: Variant = _badge_queue.pop_back()
 		if not is_instance_valid(item) or not (item is Node3D):
@@ -83,16 +83,12 @@ func _on_struck(enemy: Node3D, _kind: String, _force: float) -> void:
 		_shown[key] = true
 	if known(armour) and not _badged_armours.has(armour):
 		_badged_armours[armour] = true
-		var immediate := 0
+		_badge(enemy)
 		for other in get_tree().get_nodes_in_group("enemy"):
-			if is_instance_valid(other) and other is Node3D and DamageFamilies.armour_of(other) == armour:
-				if other == enemy or immediate < 3:
-					_badge(other)
-					if other != enemy:
-						immediate += 1
-				elif not other.has_node("ArmourIcon"):
-					_badge_queue.append(other)
-					set_process(true)
+			if is_instance_valid(other) and other is Node3D and other != enemy and DamageFamilies.armour_of(other) == armour and not other.has_node("ArmourIcon"):
+				_badge_queue.append(other)
+		if not _badge_queue.is_empty():
+			set_process(true)
 
 
 func _stamp(enemy: Node3D, state: String) -> bool:

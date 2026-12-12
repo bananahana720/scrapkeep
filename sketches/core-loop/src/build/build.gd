@@ -526,15 +526,6 @@ var _lenticular_mut_meta_by_kind: Array = []
 var _lenticular_bonds_by_kind: Array = []
 var _lenticular_batch_ctx_by_kind: Array = []
 var _has_any_lenticular := false
-var _has_lightning_rod := false
-var _has_tesla_pylon := false
-var _has_pinwheel := false
-var _has_shrapnel_bloom := false
-var _has_wrecking_ball := false
-var _has_glacier_hull := false
-var _has_storm_lattice := false
-var _has_linked_spiral := false
-var _has_elements_shot := false
 var _defer_panel_recompute := false
 var _panel_recompute_dirty := false
 var _eligible_scratch: Array = []
@@ -991,15 +982,6 @@ func recompute(immediate := false) -> void:
 		_recompute_class_def = ctx.run.class_def
 	_redraw_force = true
 	_redraw(immediate)
-	_has_lightning_rod = has_transformer("lightning_rod")
-	_has_tesla_pylon = has_transformer("tesla_pylon")
-	_has_shrapnel_bloom = has_transformer("shrapnel_bloom")
-	_has_pinwheel = has_transformer("pinwheel")
-	_has_wrecking_ball = has_transformer("wrecking_ball")
-	_has_glacier_hull = has_transformer("glacier_hull")
-	_has_storm_lattice = has_transformer("storm_lattice")
-	_has_linked_spiral = has_transformer("linked_spiral")
-	_has_elements_shot = not sheet.elements_for("shot").is_empty()
 
 
 func _fold_panels() -> void:
@@ -1545,7 +1527,7 @@ func queue_stats() -> Dictionary:
 
 
 func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
-	if (_has_shrapnel_bloom or has_transformer("shrapnel_bloom")) and not ctx.run.last_kill_triggerless:
+	if has_transformer("shrapnel_bloom") and not ctx.run.last_kill_triggerless:
 		_kills.append(at)
 	if not ctx.flow.in_stage():
 		return
@@ -1860,21 +1842,21 @@ func _on_slammed(at: Vector3, strength: float, _flatness: float) -> void:
 
 
 func _on_landed(impact: float) -> void:
-	if _has_glacier_hull and impact >= GLACIER_IMPACT:
+	if has_transformer("glacier_hull") and impact >= GLACIER_IMPACT:
 		_landings.append(impact)
 
 
 func _on_enemy_struck(enemy: Node3D, kind: String, _force: float) -> void:
-	if kind == "ram" and _has_wrecking_ball and is_instance_valid(enemy):
+	if kind == "ram" and has_transformer("wrecking_ball") and is_instance_valid(enemy):
 		_rams.append(enemy.global_position)
 
 
 func _on_shot_fired(_weapon_id: String, _from: Vector3, to: Vector3) -> void:
-	if _has_storm_lattice:
+	if has_transformer("storm_lattice"):
 		_fire("storm_lattice", null, ctx.player.ball_position())
-	if _has_elements_shot:
+	if not sheet.elements_for("shot").is_empty():
 		_shots.append(to)
-	if _has_linked_spiral:
+	if has_transformer("linked_spiral"):
 		_note_found("trick:linked_spiral", String(Synergies.row_any("linked_spiral").get("found", "")))
 
 
@@ -2000,7 +1982,7 @@ func _physics_process(delta: float) -> void:
 			else:
 				scrap.step_panels(ball, speed, delta)
 			if not taken.is_empty():
-				var has_rod := _has_lightning_rod
+				var has_rod := has_transformer("lightning_rod")
 				var has_pickup_listeners := not (effects.by_kind.get(Triggers.Kind.ON_PICKUP, []) as Array).is_empty()
 				ctx.run.add_scrap(taken.size(), taken[0])
 				var horde_pick := _horde_active()
@@ -2043,7 +2025,7 @@ func _physics_process(delta: float) -> void:
 				var pend_proc := Triggers.DISCRETE_PROC if _horde_pickup_lent else Triggers.DISCRETE_PROC * minf(float(_horde_pickup_count), 4.0)
 				_horde_pickup_count = 0
 				_post(Triggers.Kind.ON_PICKUP, "scrap", pend_proc, _horde_pickup_at)
-			if taken.is_empty() and _pending_rod_shots > 0 and _has_lightning_rod and _rod_budget >= 1.0:
+			if taken.is_empty() and _pending_rod_shots > 0 and has_transformer("lightning_rod") and _rod_budget >= 1.0:
 				var rod_target: Node3D = null
 				var rod_queried := false
 				var rod_sent := 0
@@ -2059,7 +2041,7 @@ func _physics_process(delta: float) -> void:
 					_pending_rod_shots -= 1
 					rod_sent += 1
 					_lightning_rod_hit(ball, rod_target)
-			elif not _has_lightning_rod:
+			elif not has_transformer("lightning_rod"):
 				_pending_rod_shots = 0
 			if ran_scrap and not scrap.cog_values.is_empty():
 				for value in scrap.cog_values:
@@ -2092,12 +2074,12 @@ func _physics_process(delta: float) -> void:
 					_redraw()
 		var horde_tick := horde_now
 		var ftick := Engine.get_physics_frames()
-		if not horde_tick or (ftick % 6) == 2:
+		if not horde_tick or (ftick % 6) == 1:
 			var world_dt := delta * 6.0 if horde_tick else delta
 			_step_fabricators(ball, world_dt)
 	var horde_out := horde_now
 	var ftick_out := Engine.get_physics_frames()
-	if not horde_out or (ftick_out % 6) == 2:
+	if not horde_out or (ftick_out % 6) == 1:
 		var out_dt := delta * 6.0 if horde_out else delta
 		if ctx.run.armor_mode:
 			_step_armor(ball, out_dt)
@@ -2203,7 +2185,7 @@ func synergy_read() -> Array:
 
 
 func _step_synergies(ball: Vector3, delta: float) -> void:
-	if _rams.is_empty() and _kills.is_empty() and _landings.is_empty() and _pending_synergy_strikes.is_empty() and not _has_tesla_pylon and not _has_pinwheel and _pinwheel_cut.is_empty():
+	if _rams.is_empty() and _kills.is_empty() and _landings.is_empty() and _pending_synergy_strikes.is_empty() and not has_transformer("tesla_pylon") and not has_transformer("pinwheel") and _pinwheel_cut.is_empty():
 		_tesla_clock = 0.0
 		_pinwheel_clock = 0.0
 		return
@@ -2295,7 +2277,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 			if ring_targets.is_empty():
 				_fire("glacier_hull", null, ball)
 		_frost_ring(ball)
-	if _has_tesla_pylon and (ctx.player.kit.mounted or ctx.player.kit.hooked):
+	if has_transformer("tesla_pylon") and (ctx.player.kit.mounted or ctx.player.kit.hooked):
 		_tesla_clock -= delta
 		if _tesla_clock <= 0.0:
 			_tesla_clock = TESLA_EVERY
@@ -2320,7 +2302,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 			_pinwheel_cut[id] -= cut_dt
 			if _pinwheel_cut[id] <= 0.0:
 				_pinwheel_cut.erase(id)
-	if _has_pinwheel and ctx.player.speed_tier() >= PINWHEEL_TIER:
+	if has_transformer("pinwheel") and ctx.player.speed_tier() >= PINWHEEL_TIER:
 		_pinwheel_clock -= delta
 		if _pinwheel_clock <= 0.0:
 			_pinwheel_clock = PINWHEEL_EVERY

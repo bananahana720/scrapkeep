@@ -382,6 +382,10 @@ func _show_sheet(warden, alpha := SHEET_ALPHA) -> void:
 	_sheet_view = view
 
 
+static func sheet_material(alpha := SHEET_ALPHA, is_live := true) -> ShaderMaterial:
+	return _make_sheet_material(alpha, is_live)
+
+
 static func _make_sheet_material(alpha: float, is_live: bool) -> ShaderMaterial:
 	if _sheet_shader == null:
 		_sheet_shader = Shader.new()

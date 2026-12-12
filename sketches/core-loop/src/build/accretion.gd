@@ -101,6 +101,20 @@ static func warm_views() -> Array[Node3D]:
 		chunk.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		InkOutline.apply(chunk, "pilot")
 		out.append(chunk)
+	var std_common := _cached_piece_material("std:common", Palette.COPPER, 0.4, 0.60, 0.36)
+	var std_rare := _cached_piece_material("std:rare", Palette.COBALT, 1.4, 0.60, 0.36)
+	var glow_rare := _cached_piece_material("glow:rare", Palette.COBALT, 3.0, 0.54, 0.38)
+	var part_mesh := CraftedGear.part_mesh("stat", "stat")
+	for pmat: StandardMaterial3D in [std_common, std_rare, glow_rare]:
+		var crafted := MeshInstance3D.new()
+		crafted.mesh = part_mesh
+		crafted.material_override = pmat
+		crafted.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		out.append(crafted)
+	for rarity in ["rare", "relic"]:
+		var foot := TierMark.foot(rarity, std_rare)
+		if foot != null:
+			out.append(foot)
 	return out
 
 
@@ -352,23 +366,29 @@ func _rebuild_pieces(parts: Array) -> void:
 		var pos := _pieces[i].position
 		piece_dirs.append(pos.normalized() if pos.length_squared() > 0.0001 else Vector3.UP)
 	var horde_now := _is_horde_active()
-	for i in range(start_idx, shown):
-		var part_id: String = parts[i]
-		var piece := _piece(part_id)
-		for mesh: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
-			mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			if horde_now:
-				mesh.set_meta("no_ink", true)
-				if mesh.name == "Foot":
-					mesh.visible = false
-		var dir := _clear_piece_dir(i, chunk_dirs, piece_dirs)
-		piece_dirs.append(dir)
-		piece.position = dir * (LATTICE_SEAT if lattice else 0.99)
-		piece.basis = _facing(dir)
-		if i == shown - 1:
-			piece.scale = Vector3.ONE * POP_SCALE
-		add_child(piece)
-		_pieces.append(piece)
+	var build_to := mini(shown, start_idx + 2) if horde_now else shown
+	for i in range(start_idx, build_to):
+		_append_piece(i, parts[i], chunk_dirs, piece_dirs, shown, horde_now)
+	if build_to < shown:
+		set_process(true)
+
+
+func _append_piece(index: int, part_id: String, chunk_dirs: Array[Vector3], piece_dirs: Array[Vector3], shown: int, horde_now: bool) -> void:
+	var piece := _piece(part_id)
+	for mesh: MeshInstance3D in piece.find_children("*", "MeshInstance3D", true, false):
+		mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if horde_now:
+			mesh.set_meta("no_ink", true)
+			if mesh.name == "Foot":
+				mesh.visible = false
+	var dir := _clear_piece_dir(index, chunk_dirs, piece_dirs)
+	piece_dirs.append(dir)
+	piece.position = dir * (LATTICE_SEAT if lattice else 0.99)
+	piece.basis = _facing(dir)
+	if index == shown - 1:
+		piece.scale = Vector3.ONE * POP_SCALE
+	add_child(piece)
+	_pieces.append(piece)
 
 
 static func _clear_piece_dir(index: int, chunk_dirs: Array[Vector3], piece_dirs: Array[Vector3]) -> Vector3:
@@ -521,8 +541,22 @@ func _process(delta: float) -> void:
 			var t: float = fx["t"]
 			node.global_position = (fx["from"] as Vector3).lerp(fx["to"], t) + Vector3.UP * 4.0 * t * (1.0 - t)
 		i -= 1
+	var shown_want := mini(_shown_parts.size(), MAX_PIECES)
+	if _pieces.size() < shown_want:
+		var chunk_dirs: Array[Vector3] = []
+		for chunk in _chunks:
+			if is_instance_valid(chunk) and chunk.position.length_squared() > 0.0001:
+				chunk_dirs.append(chunk.position.normalized())
+		var piece_dirs: Array[Vector3] = []
+		for p in _pieces:
+			if is_instance_valid(p) and p.position.length_squared() > 0.0001:
+				piece_dirs.append(p.position.normalized())
+		var horde_now := _is_horde_active()
+		var step_end := mini(shown_want, _pieces.size() + (2 if horde_now else shown_want))
+		for idx in range(_pieces.size(), step_end):
+			_append_piece(idx, String(_shown_parts[idx]), chunk_dirs, piece_dirs, shown_want, horde_now)
 	var settle := minf(1.0, POP_RATE * delta)
-	var settling := false
+	var settling := _pieces.size() < shown_want
 	for chunk in _chunks:
 		if chunk.scale.x > 1.001:
 			chunk.scale = chunk.scale.lerp(Vector3.ONE, settle)

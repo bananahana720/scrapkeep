@@ -601,6 +601,8 @@ func clear() -> void:
 	_combo_word_times.clear()
 	if _frame != null:
 		_frame.hide_now()
+		if not _frame._warmed:
+			_frame.warm_now()
 	if _halo != null:
 		_halo.stop()
 	_halo_spent = false
@@ -1317,18 +1319,22 @@ void fragment() {
 	var shape_usec := 0
 	var shape_usec_max := 0
 	var _drawn_size := Vector2.ZERO
+	var _warmed := false
+
+	func warm_now() -> void:
+		_ensure_material()
+		if not AppShell.headless():
+			_warm_left = maxi(_warm_left, 4)
+			modulate.a = 0.004
+			size = Vector2(4.0, 4.0)
+			visible = true
+			queue_redraw()
 
 	func _ready() -> void:
 		set_anchors_preset(Control.PRESET_TOP_LEFT)
 		mouse_filter = Control.MOUSE_FILTER_IGNORE
 		visible = false
-		_ensure_material()
-		if not AppShell.headless():
-			_warm_left = 2
-			modulate.a = 0.004
-			size = Vector2(4.0, 4.0)
-			visible = true
-			queue_redraw()
+		warm_now()
 
 	func _ensure_material() -> void:
 		if _material != null:
@@ -1344,6 +1350,8 @@ void fragment() {
 		material = _material
 
 	func fire(focus: Vector2, strength: float, seed_value: int, heat_value := 0.0) -> void:
+		_warm_left = 0
+		modulate.a = 1.0
 		_focus = focus
 		_strength = strength
 		_heat = heat_value
@@ -1357,7 +1365,7 @@ void fragment() {
 
 	func hide_now() -> void:
 		_left = 0
-		visible = false
+		visible = _warm_left > 0
 
 	func active() -> bool:
 		return _left > 0
@@ -1423,9 +1431,13 @@ void fragment() {
 		var began := Time.get_ticks_usec()
 		_drawn_size = get_viewport_rect().size
 		if _warm_left > 0 and _left <= 0:
+			_warmed = true
 			drawn = 1
-			draw_colored_polygon(PackedVector2Array([Vector2.ZERO, Vector2(2.0, 0.0), Vector2(0.0, 2.0)]), Color(1.0, 1.0, 1.0, 0.01))
+			var tri := PackedVector2Array([Vector2.ZERO, Vector2(2.0, 0.0), Vector2(0.0, 2.0)])
+			draw_colored_polygon(tri, Color(1.0, 1.0, 1.0, 0.01))
+			draw_polygon(tri, PackedColorArray([Color(1.0, 1.0, 1.0, 0.01), Color(1.0, 1.0, 1.0, 0.01), Color(1.0, 1.0, 1.0, 0.01)]))
 			return
+		_warmed = true
 		for shape in _shapes(_drawn_size):
 			drawn += 1
 			if shape.has("colors"):
@@ -1606,12 +1618,17 @@ void fragment() {
 """
 
 
-func _build_rim() -> void:
+static func _rim_material() -> ShaderMaterial:
 	var shader := Shader.new()
 	shader.code = _RIM_SHADER
-	_rim_mat = ShaderMaterial.new()
-	_rim_mat.shader = shader
-	_rim_mat.render_priority = RENDER_PRIORITY
+	var mat := ShaderMaterial.new()
+	mat.shader = shader
+	mat.render_priority = RENDER_PRIORITY
+	return mat
+
+
+func _build_rim() -> void:
+	_rim_mat = _rim_material()
 	var mesh := SphereMesh.new()
 	mesh.radius = 1.08
 	mesh.height = 2.16
@@ -1918,6 +1935,63 @@ static func _column_material() -> ParticleProcessMaterial:
 	pm.scale_curve = _fade(0.0)
 	pm.alpha_curve = _fade(0.0)
 	return pm
+
+
+static func _make_warm_emitter(pm: ParticleProcessMaterial, shape: PrimitiveMesh, amount: int, life: float, blend: String, one_shot := false) -> GPUParticles3D:
+	var size: Variant = (shape as BoxMesh).size if shape is BoxMesh else shape.height
+	var look := "streak" if size is Vector3 and maxf((size as Vector3).y, (size as Vector3).z) > (size as Vector3).x * 2.0 else "glow"
+	var mesh := FxLibrary.look_mesh(look, size, blend)
+	mesh.material = FxLibrary.look_material(look, blend)
+	if look == "glow":
+		pm.angle_min = 0.0
+		pm.angle_max = 360.0
+	var p := GPUParticles3D.new()
+	p.process_material = pm
+	p.draw_pass_1 = mesh
+	p.set_meta("fx_look", look)
+	p.amount = amount
+	p.lifetime = life
+	p.one_shot = false
+	p.explosiveness = 1.0 if one_shot else 0.0
+	p.preprocess = 0.05
+	p.local_coords = false
+	p.use_fixed_seed = true
+	p.seed = FxLibrary.SEED
+	p.visibility_aabb = AABB(Vector3(-10, -6, -10), Vector3(20, 14, 20))
+	p.visible = true
+	p.emitting = true
+	p.process_mode = Node.PROCESS_MODE_ALWAYS
+	p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	p.set_meta("no_shadow", true)
+	p.set_instance_shader_parameter("tint", Color.WHITE)
+	p.set_instance_shader_parameter("fx_style", 0.0)
+	FxLibrary.set_heat(p, look)
+	return p
+
+
+func warm_canvas() -> void:
+	if is_instance_valid(_frame):
+		_frame.warm_now()
+
+
+static func warm_views() -> Array[Node3D]:
+	var rim_mesh := SphereMesh.new()
+	rim_mesh.radius = 1.08
+	rim_mesh.height = 2.16
+	rim_mesh.radial_segments = 24
+	rim_mesh.rings = 12
+	var rim_view := MeshInstance3D.new()
+	rim_view.mesh = rim_mesh
+	rim_view.material_override = _rim_material()
+	rim_view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	return [
+		_make_warm_emitter(_flecks_material(), _box(Vector3(0.12, 0.12, 0.55)), FLECKS, 0.35, "add", false),
+		_make_warm_emitter(_embers_material(), _ball(0.16), EMBERS, 0.9, "add", false),
+		_make_warm_emitter(_carve_material(), _box(Vector3(0.05, 0.05, 0.4)), CARVE, 0.28, "add", false),
+		_make_warm_emitter(_column_material(), _box(Vector3(0.07, 0.6, 0.07)), COLUMN, 0.8, "add", true),
+		_make_warm_emitter(_boon_material(), _box(Vector3.ONE * 0.16), BOON, 0.3, "add", true),
+		rim_view,
+	]
 
 
 static func _boon_material() -> ParticleProcessMaterial:
