@@ -15,7 +15,6 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import rig_pilot as rig
 import anim_rivet_drop as shared
-import anim_pilot_drop as drop
 import pilot_drop_timing as timing
 
 OUT = rig.ROOT / 'artifacts/anim-reactions'
@@ -99,29 +98,30 @@ def pose(arm, pilot, clip, k):
         height = [1, .94, 1.06, 1.14, 1.14, 1.16, 1.03, 1][k]
         pitch = [0, -10, 6, 12, 12, 16, 3, 0][k]
         yaw = [0, 0, 10, 22, 45, 40, 12, 0][k]
-        widths = [0, .38, .53, .56, .56, .59, .45, 0]
-        lifts = [0, .08, .31, .51, .51, .56, .23, 0]
+        widths = [0, .38, .50, .46, .46, .44, .42, 0]
+        lifts = [0, .08, .28, .45, .45, .49, .23, 0]
         right = (widths[k], .07, lifts[k])
         left = (-widths[k], .07, lifts[k])
         shoulder = .045
-        stretch = 1.35 if k in (3, 4, 5) else 1.1
+        stretch = 1.08 if k in (3, 4, 5) else 1.0
         if pilot == 'rivet' and k == 5:
             left = (-.45, .16, .25)
         if pilot == 'sable':
+            right = (widths[k], .11, lifts[k] * .82)
             left = (-.46, .12, lifts[k] * .6)
             yaw *= .8
         if pilot == 'kest':
-            right = (widths[k] + .03, .0, lifts[k])
-            left = (-widths[k] - .03, .0, lifts[k] - (.12 if k == 5 else 0))
+            right = (widths[k], .12, lifts[k])
+            left = (-widths[k], .12, lifts[k] - (.19 if k == 5 else 0))
     elif clip == 'wince':
         strength = [0, 1, .9, .5, .15, 0][k]
         height = 1 - .20 * strength
         pitch, yaw, roll = -16 * strength, 32 * strength, 13 * strength
         shoulder = .07 * strength
-        right = (.32 + .22 * strength, .2, .05 + .2 * strength)
-        left = (-.32 - .22 * strength, .2, .05 + .2 * strength)
+        right = (.32 + .15 * strength, .2, .05 + .2 * strength)
+        left = (-.32 - .15 * strength, .2, .05 + .2 * strength)
         if pilot == 'kest':
-            right = (.62 * strength + .32 * (1-strength), .06, .13)
+            right = (.32 + .17 * strength, .06, .13)
             left = (-right[0], .06, .13)
         if pilot == 'sable':
             rotate(arm, 'ear.R', (22 * strength, 25 * strength, 0))
@@ -131,8 +131,8 @@ def pose(arm, pilot, clip, k):
         height = 1 - .27 * strength
         pitch, yaw, roll = -26 * strength, 22 * strength, -23 * strength
         shoulder = -.045 * strength
-        right = (.32 + .23 * strength, .13, .05 - .33 * strength)
-        left = (-.32 - .23 * strength, .13, .05 - .33 * strength)
+        right = (.32 + .135 * strength, .16, .05 - .34 * strength)
+        left = (-.32 - .135 * strength, .16, .05 - .34 * strength)
         if pilot == 'sable':
             rotate(arm, 'ear.R', (38 * strength, 40 * strength, 0))
             rotate(arm, 'ear.L', (38 * strength, -40 * strength, 0))
@@ -149,9 +149,9 @@ def pose(arm, pilot, clip, k):
             left, right = (-right[0], right[1], right[2]), (.32, .4, .05)
             yaw = -yaw
         if pilot == 'kest':
-            right = (.53, .03, .30)
+            right = (.46, .11, .28)
         if k == 4:
-            right, left = (.47, .2, -.12), (-.47, .2, -.12)
+            right, left = (.44, .2, -.12), (-.44, .2, -.12)
     elif clip == 'brace':
         strength = [0, 1, 1, .85, .35, 0][k]
         height = 1 - .16 * strength
@@ -170,31 +170,42 @@ def pose(arm, pilot, clip, k):
         if k == 1:
             right, left = (.46, .16, .13), (-.46, .16, .13)
         else:
-            right = (.32 + .22 * strength, .4 - .28 * strength, .05 + .38 * strength)
+            right = (.32 + .12 * strength, .4 - .26 * strength, .05 + .265 * strength)
             left = (-.32 - .14 * strength, .4 - .16 * strength, .05 + .12 * strength)
+        if pilot == 'kest':
+            right = (.36, .27, .12 if k == 1 else .05 + .23 * strength)
         if pilot == 'sable':
             tail = [0, -28, 48, -32, 12, 0][k]
             rotate(arm, 'tail.01', (0, 0, tail))
             rotate(arm, 'tail.02', (0, 0, -tail * .65))
-    drop.body(arm, pitch if clip in ('brace', 'heave') else pitch * .35, pitch, height, 1.0)
+    # Move the shoulders and neck through the jacket. Inheriting a nonuniform
+    # squash through two rotated arm joints turns the hands into sheared ellipses.
+    lean = pitch if clip in ('brace', 'heave') else pitch * .35
+    rotate(arm, 'spine_01', (.55 * lean, 0, 0))
+    rotate(arm, 'spine_02', (.45 * lean, 0, 0))
+    arm.pose.bones['spine_02'].location.z = (height - 1) * .22
+    arm.pose.bones['neck'].location.z = (height - 1) * .32
     rotate(arm, 'head', (pitch, roll, yaw))
     for side in ('R', 'L'):
         arm.pose.bones['shoulder.' + side].location.z = shoulder
     bpy.context.view_layer.update()
     shared.solve_arm(arm, 'R', right, stretch)
     shared.solve_arm(arm, 'L', left, stretch)
-    shared.world_hand(arm, 'R', (0, 0, -25 if pilot == 'kest' else 0))
-    shared.world_hand(arm, 'L', (0, 0, 25 if pilot == 'kest' else 0))
+    wrist = (0, 0, 0)
+    if pilot == 'kest':
+        wrist = (0, 0, -25)
+        if clip == 'big_cheer':
+            wrist = (14, 53, -15)
+        if clip == 'heave':
+            wrist = (5, 24 * strength, -20)
+    shared.world_hand(arm, 'R', wrist)
+    shared.world_hand(arm, 'L', (wrist[0], -wrist[1], -wrist[2]))
     if pilot == 'rivet' and clip == 'big_cheer':
         rotate(arm, 'curl.R', (-65, 0, 0))
         rotate(arm, 'curl.L', (-65, 0, 0))
-    if clip in ('brace', 'heave'):
-        if pilot == 'rivet':
-            rotate(arm, 'curl.R', (-65 * strength, 0, 0))
-            rotate(arm, 'curl.L', (-65 * strength, 0, 0))
-        if pilot == 'kest' and clip == 'heave':
-            shared.world_hand(arm, 'R', (0, -35 * strength, -25 - 35 * strength))
-            shared.world_hand(arm, 'L', (0, 35 * strength, 25 + 35 * strength))
+    if pilot == 'rivet' and clip in ('brace', 'heave'):
+        rotate(arm, 'curl.R', (-65 * strength, 0, 0))
+        rotate(arm, 'curl.L', (-65 * strength, 0, 0))
 
 
 def snapshot(arm):
@@ -208,72 +219,104 @@ def key(arm, frame):
             bone.keyframe_insert(data_path=path, frame=frame, group=bone.name)
 
 
+def reach(arm, side, target, wrist, stretch=1.0):
+    for joint in ('upper_arm.', 'lower_arm.', 'hand.'):
+        arm.pose.bones[joint + side].matrix_basis.identity()
+    shared.solve_arm(arm, side, target, stretch)
+    shared.world_hand(arm, side, wrist)
+
+
+def landing(arm, pilot, rows):
+    point_rows = {}
+
+    def strike(arm, row):
+        shared.apply_row(arm, row)
+        k = row['key']
+        if pilot == 'rivet' and k == 5:
+            for side, sign in (('R', 1), ('L', -1)):
+                reach(arm, side, (.565 * sign, .15, .055), (52, 0, -9 * sign))
+        if pilot == 'rivet' and k in (8, 9):
+            reach(arm, 'R', (.34, .10, .51 if k == 8 else .565), (0, 0, 0), 1.2)
+        if pilot == 'kest' and 5 <= k <= 9:
+            width, depth, lift = [
+                (.405, .14, .045), (.41, .195, .165), (.43, .14, .20),
+                (.46, .14, .20), (.46, .14, .20)
+            ][k - 5]
+            for side, sign in (('R', 1), ('L', -1)):
+                reach(arm, side, (sign * width, depth, lift), (0, -32 * sign, -21 * sign))
+        if pilot == 'kest' and k == 14:
+            reach(arm, 'R', (.39, .25, -.17), (0, 12, 22))
+        if pilot == 'sable' and k in (7, 8, 9):
+            rotate(arm, 'head', (2, 0, -40))
+            arm.pose.bones['shoulder.R'].location.z = .035
+            bpy.context.view_layer.update()
+            at = (.475, .10, .28) if k == 9 else (.505, .10, .30 if k == 7 else .33)
+            reach(arm, 'R', at, (0, -25, -35))
+            rotate(arm, 'tool.R', (155 if k == 9 else -10, 0, -20))
+            point_rows[k] = {'frame': timing.FRAMES[pilot][k - 1], 'bones': snapshot(arm)}
+
+    action = timing.key_action(arm, rows, pilot, strike)
+    action.use_fake_user = True
+    return action, list(point_rows.values())
+
+
+def poses(arm, pilot, clip):
+    arm.animation_data.action = None
+    if pilot not in timing.FRAMES:
+        raise ValueError(f'{pilot} has no reaction sheet here')
+    for bone in arm.pose.bones:
+        bone.rotation_mode = 'XYZ'
+    if clip == 'drop_land':
+        return landing(arm, pilot, drop_rows(pilot))
+    rows = []
+    for index, frame in enumerate(KEYS[clip]):
+        pose(arm, pilot, clip, index)
+        rows.append({'frame': frame, 'seconds': (frame - 1) / 30,
+                     'observation': NOTES[clip][index], 'bones': snapshot(arm)})
+        key(arm, frame)
+    act = arm.animation_data.action
+    act.name = clip
+    act.use_fake_user = True
+    for layer in act.layers:
+        for strip in layer.strips:
+            for bag in strip.channelbags:
+                for curve in bag.fcurves:
+                    for point in curve.keyframe_points:
+                        point.interpolation = 'LINEAR' if clip == 'wince' else 'BEZIER'
+                        point.handle_left_type = point.handle_right_type = 'AUTO_CLAMPED'
+    return act, rows
+
+
+def drop_rows(pilot):
+    return json.loads((HERE / f'{pilot}-drop-poses.json').read_text())['rows']
+
+
 def author(pilot, reference):
     for image in json.loads((OUT / 'inspection-ledger.json').read_text()):
         path = rig.ROOT / image['path']
         assert hashlib.sha256(path.read_bytes()).hexdigest() == image['sha256'], 'Inspected reference changed: ' + str(path)
     out = OUT / pilot
     arm, meshes, shell = rig.build(pilot, out=out)
-    source_rows = json.loads((HERE / f'{pilot}-drop-poses.json').read_text())['rows']
-    action = timing.action(arm, source_rows, pilot, reference / (pilot if pilot != 'rivet' else ''), shared.apply_row)
-    if pilot == 'sable':
-        point_rows = []
-        point_image = OUT / 'keys/sable-point.png'
-        for index in (6, 7, 8):
-            row = source_rows[index]
-            shared.apply_row(arm, row)
-            rotate(arm, 'head', (2, 0, -40))
-            arm.pose.bones['shoulder.R'].location.z = .035
-            bpy.context.view_layer.update()
-            shared.solve_arm(arm, 'R', (.51, .08, .30) if index == 8 else (.61, .04, .34 if index == 6 else .40), 1.22)
-            shared.world_hand(arm, 'R', (0, -25, -35))
-            rotate(arm, 'tool.R', (155 if index == 8 else -10, 0, -20))
-            point_rows.append({'frame': timing.FRAMES[pilot][index], 'bones': snapshot(arm),
-                               'image_sha256': hashlib.sha256(point_image.read_bytes()).hexdigest(),
-                               'observation': 'Rear view chosen: anatomical right point out and up; front mirrors arm. Keep one wrench and original feet. Retract on key 9.'})
-            key(arm, timing.FRAMES[pilot][index])
-            if row['key'] in timing.holds(pilot):
-                key(arm, timing.FRAMES[pilot][index] + timing.holds(pilot)[row['key']])
+    source_rows = drop_rows(pilot)
+    timing.verify_sources(source_rows, reference / (pilot if pilot != 'rivet' else ''))
+    action, point_rows = landing(arm, pilot, source_rows)
+    if point_rows:
+        digest = hashlib.sha256((OUT / 'keys/sable-point.png').read_bytes()).hexdigest()
+        for row in point_rows:
+            row.update(image_sha256=digest, observation='Point out and up with the right wrench, then retract on key 9.')
         (out / 'sable-point-poses.json').write_text(json.dumps(point_rows, indent=2)+'\n')
-        changed_frames = {timing.FRAMES[pilot][i] for i in (6, 7, 8)}
-        changed_frames.add(timing.FRAMES[pilot][7] + timing.holds(pilot)[8])
-        for layer in action.layers:
-            for strip in layer.strips:
-                for bag in strip.channelbags:
-                    for curve in bag.fcurves:
-                        for point in curve.keyframe_points:
-                            if round(point.co.x) in changed_frames:
-                                point.handle_left.y = point.handle_right.y = point.co.y
-                        curve.update()
-    action.use_fake_user = True
     actions = [action]
     tables = {}
-    for clip, frames in KEYS.items():
-        arm.animation_data.action = None
-        rows = []
+    for clip in KEYS:
+        act, rows = poses(arm, pilot, clip)
         if clip in ('brace', 'heave'):
             source = {'source': 'alpha-x1-PR harpoon reaction brief'}
         else:
             image = OUT / 'keys' / f'{clip}.png'
             source = {'image': str(image.relative_to(rig.ROOT)),
                       'image_sha256': hashlib.sha256(image.read_bytes()).hexdigest()}
-        for index, frame in enumerate(frames):
-            pose(arm, pilot, clip, index)
-            rows.append({'frame': frame, 'seconds': (frame-1)/30, **source,
-                         'observation': NOTES[clip][index], 'bones': snapshot(arm)})
-            key(arm, frame)
-        act = arm.animation_data.action
-        act.name = clip
-        act.use_fake_user = True
-        for layer in act.layers:
-            for strip in layer.strips:
-                for bag in strip.channelbags:
-                    for curve in bag.fcurves:
-                        for point in curve.keyframe_points:
-                            point.interpolation = 'LINEAR' if clip == 'wince' else 'BEZIER'
-                            point.handle_left_type = point.handle_right_type = 'AUTO_CLAMPED'
         actions.append(act)
-        tables[clip] = rows
+        tables[clip] = [dict(row, **source) for row in rows]
     checks = []
     for act in actions:
         arm.animation_data.action = act

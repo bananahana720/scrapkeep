@@ -347,7 +347,11 @@ def bake_actions(arm, table, names):
         if existing_act is not None:
             bpy.data.actions.remove(existing_act)
     for name in names:
-        action, snaps = bake(arm, name, table['clips'][name], table)
+        if name in table['clips']:
+            action, snaps = bake(arm, name, table['clips'][name], table)
+        else:
+            import anim_pilot_reactions
+            action, snaps = anim_pilot_reactions.poses(arm, table['pilot'], name)
         track = arm.animation_data.nla_tracks.new()
         track.name = name
         track.strips.new(name, 1, action)

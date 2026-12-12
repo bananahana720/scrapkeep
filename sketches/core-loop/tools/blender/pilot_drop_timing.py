@@ -4,9 +4,9 @@ import bpy
 
 FPS = 30
 FRAMES = {
-    'rivet': [1, 5, 9, 13, 16, 22, 24, 26, 28, 40, 42, 44, 55, 56, 57, 66],
-    'sable': [1, 5, 9, 12, 15, 21, 24, 27, 39, 41, 42, 44, 55, 56, 57, 66],
-    'kest':  [1, 6, 10, 14, 17, 23, 25, 27, 39, 41, 43, 45, 56, 57, 58, 67],
+    'rivet': [1, 5, 9, 13, 16, 22, 24, 26, 28, 40, 42, 44, 56, 60, 64, 66],
+    'sable': [1, 5, 9, 12, 15, 21, 24, 27, 39, 41, 42, 44, 56, 60, 64, 66],
+    'kest':  [1, 6, 10, 14, 17, 23, 25, 27, 39, 41, 43, 45, 57, 61, 65, 67],
 }
 
 
@@ -17,13 +17,22 @@ def holds(pilot):
 
 
 def action(arm, rows, pilot, reference_dir, apply_row):
+    verify_sources(rows, reference_dir)
+    return key_action(arm, rows, pilot, apply_row)
+
+
+def verify_sources(rows, reference_dir):
+    for row in rows:
+        assert hashlib.sha256((reference_dir / row['image']).read_bytes()).hexdigest() == row['image_sha256']
+
+
+def key_action(arm, rows, pilot, apply_row):
     scene = bpy.context.scene
     frames = FRAMES[pilot]
     scene.render.fps = FPS
     scene.frame_start, scene.frame_end = 1, frames[-1]
     events = []
     for row, frame in zip(rows, frames):
-        assert hashlib.sha256((reference_dir / row['image']).read_bytes()).hexdigest() == row['image_sha256']
         events.append((frame, row))
         if row['key'] in holds(pilot):
             events.append((frame + holds(pilot)[row['key']], row))

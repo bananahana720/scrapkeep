@@ -624,130 +624,155 @@
           "frame": 5,
           "hand.R": {
             "at": [
-              0.52,
-              0.3,
-              0.12
+              0.505,
+              0.28,
+              0.08
             ]
           },
           "hand.L": {
             "at": [
-              0.44,
-              0.3,
-              0.12
+              0.21,
+              0.332,
+              0.085
             ]
           },
           "curl.R": -12,
           "curl.L": -12,
           "torso": {
-            "height": 1.38,
-            "yaw": -45
+            "yaw": -24,
+            "roll": 14
           },
-          "note": "Turn toward the right bank and extend the nonrigid torso to 1.38 so both short arms can close together on the raised lever handle, twelve centimetres above the ring plane."
+          "note": "Swing both claws over the lever.",
+          "wrist.R": [
+            15,
+            0,
+            7
+          ],
+          "head": {
+            "yaw": -13,
+            "pitch": -12
+          }
         },
         {
           "frame": 8,
           "hand.R": {
             "at": [
-              0.52,
-              0.3,
-              0.12
+              0.515,
+              0.29,
+              -0.095
             ]
           },
           "hand.L": {
             "at": [
-              0.44,
-              0.3,
-              0.12
+              0.279,
+              0.34,
+              -0.073
             ]
           },
           "curl.R": -12,
           "curl.L": -12,
           "torso": {
-            "height": 1.38,
-            "yaw": -45
+            "yaw": -19,
+            "roll": 21,
+            "pitch": -7
           },
-          "note": "Turn toward the right bank and extend the nonrigid torso to 1.38 so both short arms can close together on the raised lever handle, twelve centimetres above the ring plane."
+          "note": "Catch the handle before the last hard shove.",
+          "wrist.R": [
+            32,
+            0,
+            12
+          ],
+          "head": {
+            "pitch": -10,
+            "yaw": -13
+          }
         },
         {
           "frame": 9,
           "hand.R": {
-            "at": [
-              0.52,
-              0.3,
-              -0.27
+            "control": "Lever",
+            "offset": [
+              0,
+              0,
+              0
             ]
           },
           "hand.L": {
-            "at": [
-              0.44,
-              0.3,
-              -0.27
+            "control": "Lever",
+            "offset": [
+              -0.235,
+              0.04,
+              0.057
             ]
           },
           "curl.R": -25,
           "curl.L": -25,
           "torso": {
-            "height": 1.38,
-            "pitch": 18,
-            "yaw": -45
+            "yaw": -19,
+            "roll": 21,
+            "pitch": -14
           },
           "head": {
-            "pitch": -30
+            "pitch": -10,
+            "yaw": -13
           },
           "shoulder": {
             "lift": 0.008
           },
-          "note": "Both claws drive down together along the lever throw, eight centimetres apart. Brace the spine eighteen degrees into the seat and tuck the chin. Turn the right wrist outward and keep the left wrist forward so both contacts are visible beside the bank despite the low pivot.",
+          "note": "Hook the right claw over the lever and plant the left against the bank.",
           "wrist.R": [
-            0,
-            0,
-            -90
+            52,
+            -4,
+            10
           ],
           "wrist.L": [
-            0,
-            0,
-            0
+            10,
+            4,
+            -45
           ]
         },
         {
           "frame": 12,
           "hand.R": {
-            "at": [
-              0.52,
-              0.3,
-              -0.27
+            "control": "Lever",
+            "offset": [
+              0,
+              0,
+              0
             ]
           },
           "hand.L": {
-            "at": [
-              0.44,
-              0.3,
-              -0.27
+            "control": "Lever",
+            "offset": [
+              -0.235,
+              0.04,
+              0.057
             ]
           },
           "curl.R": -25,
           "curl.L": -25,
           "torso": {
-            "height": 1.38,
-            "pitch": 18,
-            "yaw": -45
+            "yaw": -19,
+            "roll": 21,
+            "pitch": -14
           },
           "head": {
-            "pitch": -30
+            "pitch": -10,
+            "yaw": -13
           },
           "shoulder": {
             "lift": 0.008
           },
-          "note": "Both claws drive down together along the lever throw, eight centimetres apart. Brace the spine eighteen degrees into the seat and tuck the chin. Turn the right wrist outward and keep the left wrist forward so both contacts are visible beside the bank despite the low pivot.",
+          "note": "Hold the lever against the stop.",
           "wrist.R": [
-            0,
-            0,
-            -90
+            52,
+            -4,
+            10
           ],
           "wrist.L": [
-            0,
-            0,
-            0
+            10,
+            4,
+            -45
           ]
         },
         {
@@ -811,34 +836,41 @@
         {
           "frame": 2,
           "hand.R": {
-            "at": [
-              0.52,
-              0.4,
-              0.03
+            "control": "WinchLever",
+            "offset": [
+              0,
+              0.13,
+              0.25
             ]
           },
           "curl.R": -18,
-          "note": "Grip the winch from ring height before one continuous backward pull. The explicit target avoids the low pivot during anticipation."
+          "note": "Hook the right claw over the winch. Keep the other on its grip."
         },
         {
           "frame": 5,
           "hand.R": {
             "at": [
-              0.52,
-              0.4,
-              0.03
+              0.515,
+              0.24,
+              -0.131
             ]
           },
           "curl.R": -18,
-          "note": "Hold. Grip the winch from ring height before one continuous backward pull. The explicit target avoids the low pivot during anticipation."
+          "note": "Put weight behind the pull.",
+          "wrist.R": [
+            9,
+            0,
+            -39
+          ]
         },
         {
           "frame": 6,
           "hand.R": {
-            "at": [
-              0.52,
-              0.18,
-              -0.27
+            "control": "WinchLever",
+            "offset": [
+              0,
+              0,
+              0
             ]
           },
           "curl.R": -30,
@@ -850,20 +882,21 @@
             "pitch": 8,
             "yaw": 40
           },
-          "note": "Pull hard backward and keep the elbow behind the shoulder line. The shoulder turns eight degrees and the spine rocks back five degrees, and the head tips and tracks the pull. Contact remains pinned to the shipped low winch pivot. Rotate the claw outward around the pin to expose it beside the bank rather than behind its rail.",
+          "note": "Haul the lever down and back.",
           "wrist.R": [
+            19,
             0,
-            0,
-            -90
+            -62
           ]
         },
         {
           "frame": 12,
           "hand.R": {
-            "at": [
-              0.52,
-              0.18,
-              -0.27
+            "control": "WinchLever",
+            "offset": [
+              0,
+              0,
+              0
             ]
           },
           "curl.R": -30,
@@ -875,11 +908,11 @@
             "pitch": 8,
             "yaw": 40
           },
-          "note": "Hold. Pull hard backward and keep the elbow behind the shoulder line. The shoulder turns eight degrees and the spine rocks back five degrees, and the head tips and tracks the pull. Contact remains pinned to the shipped low winch pivot. Rotate the claw outward around the pin to expose it beside the bank rather than behind its rail.",
+          "note": "Hold until the line runs tight.",
           "wrist.R": [
+            19,
             0,
-            0,
-            -90
+            -62
           ]
         },
         {

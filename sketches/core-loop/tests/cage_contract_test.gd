@@ -1,11 +1,4 @@
 extends SceneTree
-# 2026-10-10 (PD-0): new. The Hoberman mecha contract every pilot shell inherits (ROSTER-LOOK
-# sections 0 to 8, P-UNITS PD-0 acceptance 1 to 8), checked on the neutral fixture shell.
-# 2026-10-10 (PD-0 fix round): the inner gimbal ring is its own mesh (Gyro > GyroInner) and both
-# rings follow the tumble; the sight cone walks every mesh under Pod and refuses a seeded one;
-# hero_assets.sync_lattice turns the lattice snap on for Hoberman shells only; KNOWN_OVER rows
-# name their owning clip units. EXPECTED_CHECKS 39 -> 45.
-
 # What it checks, in order:
 #   budget     the neutral shell sits inside the shell class: tris, verts and draws (surfaces).
 #   contract   contract_problems() refuses a glass or requisition_tag slot, a Light3D and a
@@ -17,14 +10,14 @@ extends SceneTree
 #              turn while Core tumbles and the inner ring's axis follows the lattice.
 #   pod        no Pod vertex past radius 1.0 below Y -0.6; the sight cone is empty of every Pod
 #              mesh but Gyro, WeaponRing and Dome, and refuses a seeded mesh child inside it.
-#   gimbal     Gyro > GyroInner; both rings clear every pilot outside KNOWN_OVER by 0.03 m, stay
+#   gimbal     Gyro > GyroInner; both rings clear all pilot poses by 0.03 m, stay
 #              inside the lattice inner face and clear the 0.92 landing fold.
 #   chunks     36 chunks on a lattice shell seat within 0.05 m of a hub or strut; the shell
 #              does not scale per class there and still does elsewhere; sync_lattice turns the
 #              snap on for the Hoberman Core and off for a glass shell.
 #   copper     the copper slot is Palette.COPPER, metallic 0.6, roughness 0.4, never tinted.
 # The run must make EXPECTED_CHECKS checks, so an early return or a skipped loop fails it.
-# SCRAPKEEP_ENVELOPE_OUT=<abs path> also writes the per-pilot kept-clip envelope as JSON.
+# SCRAPKEEP_ENVELOPE_OUT=<abs path> also writes the per-pilot envelope as JSON.
 
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const Accretion := preload("res://src/build/accretion.gd")
@@ -52,21 +45,12 @@ const CHUNK_SEAT := 0.05
 const HEAD := Vector3(0.0, 0.20, -0.02)
 const EYES := [Vector3(0.0, 1.06, 3.44), Vector3(0.0, 2.22, 7.17), Vector3(0.0, 3.55, 11.46)]
 const SIGHT_HALF_ANGLE := 35.0
-const KEPT_CLIPS := ["drop_land", "big_cheer", "wince", "slump", "phew", "brace", "heave"]
+const PilotClips := preload("res://tests/support/pilot_clip_trigger.gd")
 const BAD_SLOTS := ["glass", "requisition_tag"]
 # Half the depth of the gimbal rings' plane (Godot Z) plus the clearance: the slab a ring that
 # does not spin would sweep.
 const SLAB := 0.05
-# 2026-10-10 (PD-0): three pilots' kept clips reach past the lattice inner face (0.94 m), so no
-# gimbal ring inside the lattice can clear them; PILOT-CLIPS section 10 assumed every kept clip
-# stays under 0.98 m. Measured here with full skinning at 30 Hz: Rivet's slump swings an arm out
-# to 0.920 m, Sable's big_cheer raises one to 0.925 m, Kest's slump hangs a wing to 1.034 m. The
-# check holds each to its measured reach (no worse) and fails once one fits, so the row is
-# removed when the clip units re-key them. Every other pilot must clear by CLEARANCE.
-# Owners (the clip units that re-key the clip to a reach of 0.80 m or less, inner ring 0.830
-# minus CLEARANCE): runner_gunner (Rivet) PE-RIVET, pylon_engineer (Sable) PE-SABLE,
-# demolitions_caster (Kest) PE-KEST.
-const KNOWN_OVER := {"runner_gunner": 0.9204, "pylon_engineer": 0.9246, "demolitions_caster": 1.0344}
+const SAMPLE_HZ := 60.0
 
 var _t := T.new("cage_contract_test")
 
@@ -393,20 +377,16 @@ func _gimbal(pod: MeshInstance3D) -> void:
 			for v in points(mi, pod):
 				lo = minf(lo, v.length())
 				hi = maxf(hi, v.length())
-	var envelope := kept_envelope()
+	var roster := PilotClips.roster()
+	var clips: Array = roster.kept + roster.new
+	var envelope := _envelope(clips)
 	var worst := 0.0
-	var known := []
-	for p in envelope:
-		if KNOWN_OVER.has(p):
-			if envelope[p] > KNOWN_OVER[p] + 0.001 or envelope[p] < lo - CLEARANCE:
-				known.append("%s %.4f (recorded %.4f)" % [p, envelope[p], KNOWN_OVER[p]])
-		else:
-			worst = maxf(worst, envelope[p])
-	_t.check("envelope covers seven pilots", envelope.size() == 7, str(envelope))
+	for radius in envelope.values():
+		worst = maxf(worst, radius)
+	_t.eq("all pilot clips on the roster", clips.size(), 18)
+	_t.eq("complete motion envelopes for seven pilots", envelope.size(), 7)
 	_t.check("gimbal clears the pilots", lo - worst >= CLEARANCE - 0.0001 and worst > 0.0,
-		"inner ring at %.4f m, widest kept clip outside KNOWN_OVER %.4f m, clearance %.4f (want %.2f)" % [lo, worst, lo - worst, CLEARANCE])
-	_t.check("known over-reach unchanged", known.is_empty(),
-		"KNOWN_OVER pilots no wider than recorded and still not clearing: %s" % [known])
+		"inner ring at %.4f m, clearance %.4f (want %.2f), pilot radii %s" % [lo, lo - worst, CLEARANCE, envelope])
 	_t.check("gimbal inside the lattice", hi <= LATTICE_INNER, "outer ring to %.4f m, lattice inner face %.2f" % [hi, LATTICE_INNER])
 	var lowest := hi / LATTICE_INNER
 	print("FOLD lowest clearing scale %.4f; 0.92 landing fold %s; Cannon 0.85 fold %s" % [lowest,
@@ -415,15 +395,14 @@ func _gimbal(pod: MeshInstance3D) -> void:
 	var out := OS.get_environment("SCRAPKEEP_ENVELOPE_OUT")
 	if out != "":
 		var f := FileAccess.open(out, FileAccess.WRITE)
-		f.store_string(JSON.stringify({"tool": "tests/cage_contract_test.gd", "clips": KEPT_CLIPS, "sample_hz": 30,
+		f.store_string(JSON.stringify({"tool": "tests/cage_contract_test.gd", "clips": clips, "sample_hz": SAMPLE_HZ,
 			"max_radius_m": envelope, "gimbal_inner_m": snappedf(lo, 0.0001), "gimbal_outer_m": snappedf(hi, 0.0001),
 			"clearance_m": snappedf(lo - worst, 0.0001), "lowest_fold_scale": snappedf(lowest, 0.0001)}, "\t"))
 		f.close()
 
 
-# The widest any vertex of each pilot reaches from the pod origin over the seven kept clips,
-# sampled at 30 Hz with each vertex rigid on its first bone (the pilot asset tests' method).
-func kept_envelope() -> Dictionary:
+# Sample the full weighted skin in pod space at rest, on each key and halfway between keys.
+func _envelope(clips: Array) -> Dictionary:
 	var out := {}
 	for class_id in HeroAssets.PILOTS:
 		var scene: Node3D = (load(HeroAssets.PILOTS[class_id]) as PackedScene).instantiate()
@@ -436,7 +415,10 @@ func kept_envelope() -> Dictionary:
 		var sk: Skeleton3D = found[0]
 		var to_root := scene.global_transform.affine_inverse() * sk.global_transform
 		# Each vertex: up to four [bone, bind-space point, weight] terms, linear blend skinning.
-		var verts := []
+		var rigid: Array[PackedVector3Array] = []
+		rigid.resize(sk.get_bone_count())
+		var seams: Array[Array] = []
+		var count := 0
 		for mi: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 			if mi.skin == null:
 				continue
@@ -455,32 +437,43 @@ func kept_envelope() -> Dictionary:
 							bone = sk.find_bone(mi.skin.get_bind_name(bind))
 						if bone >= 0:
 							terms.append([bone, mi.skin.get_bind_pose(bind) * arrays[Mesh.ARRAY_VERTEX][k], weight])
-					if not terms.is_empty():
-						verts.append(terms)
+					if terms.size() == 1 and terms[0][2] == 1.0:
+						rigid[terms[0][0]].append(terms[0][1])
+					elif not terms.is_empty():
+						seams.append(terms)
+					count += 1
 		var r := 0.0
+		var measured := 0
 		var rest := 0.0
 		var worst_clip := ""
 		var worst_at := Vector3.ZERO
 		var slab := 0.0
-		for clip in [""] + KEPT_CLIPS:
+		for clip in [""] + clips:
 			var anim: Animation = null
 			if clip != "":
 				if not player.has_animation(clip):
 					continue
 				anim = player.get_animation(clip)
+				if anim.length <= 0.0:
+					continue
+				measured += 1
 				player.play(clip)
-			var frames := 1 if anim == null else int(ceil(anim.length * 30.0)) + 1
+			var frames := 1 if anim == null else int(ceil(anim.length * SAMPLE_HZ)) + 1
 			for f in frames:
 				if anim != null:
-					player.seek(minf(float(f) / 30.0, anim.length), true)
+					player.seek(minf(float(f) / SAMPLE_HZ, anim.length), true)
 					player.advance(0)
-				var xf := []
+				var xf: Array[Transform3D] = []
+				var points := PackedVector3Array()
 				for b in sk.get_bone_count():
 					xf.append(to_root * (sk.get_bone_global_rest(b) if anim == null else sk.get_bone_global_pose(b)))
-				for terms in verts:
+					points.append_array(xf[b] * rigid[b])
+				for terms in seams:
 					var p := Vector3.ZERO
 					for term in terms:
 						p += ((xf[term[0]] as Transform3D) * (term[1] as Vector3)) * float(term[2])
+					points.append(p)
+				for p: Vector3 in points:
 					if anim == null:
 						rest = maxf(rest, p.length())
 					elif p.length() > r:
@@ -489,8 +482,9 @@ func kept_envelope() -> Dictionary:
 						worst_at = p
 					if anim != null and absf(p.z) < SLAB:
 						slab = maxf(slab, p.length())
-		out[class_id] = snappedf(r, 0.0001)
-		print("ENVELOPE %s %.4f m (rest %.4f, widest in %s at %s; ring-plane slab %.4f) over %d vertices" % [class_id, r, rest, worst_clip, worst_at, slab, verts.size()])
+		if measured == clips.size() and r > 0.0 and rest > 0.0:
+			out[class_id] = maxf(r, rest)
+		print("ENVELOPE %s %.4f m (rest %.4f, widest in %s at %s; ring-plane slab %.4f) over %d vertices" % [class_id, r, rest, worst_clip, worst_at, slab, count])
 		scene.free()
 	return out
 
