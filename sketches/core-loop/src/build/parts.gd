@@ -1166,6 +1166,7 @@ const KITS := {
 	"tarn": {"weapon": ["kinetic"], "defence": ["kinetic", "anchor"]},
 	"tally": {"weapon": ["split"], "defence": ["speed", "mass"]},
 	"remembered_cannon": {"weapon": ["mass"], "skill": ["mass", "kinetic", "speed"]},
+	"line_splicer": {"weapon": ["chain", "anchor"], "skill": ["arc", "chain"]},
 }
 const KIT_SHARE := 0.7
 const REST_OF_NEUTRAL := 0.15
@@ -1526,32 +1527,16 @@ static func stacked_out(part_id: String, held: Array) -> bool:
 	return held.count(part_id) >= int(d.stack_cap)
 
 
-static func _swap_stacked_out(rng: RandomNumberGenerator, class_id: String, held: Array, picks: Array, pool: Array,
-		offered: Dictionary) -> Array:
-	var out: Array = []
-	var left: Array = _uncapped(class_id, pool, offered).filter(func(key): return not stacked_out(key, held) and not key in picks)
-	for key in picks:
-		if not stacked_out(key, held):
-			out.append(key)
+static func _available_parts(pilot: String, rarities: Array, held: Array, exclude: Array, seen: Dictionary, count: int) -> Array:
+	var open := []
+	var preferred := []
+	for key in offer_pool(pilot, rarities):
+		if key in exclude or (key in held and stacked_out(key, held)):
 			continue
-		var hard: bool = def(key).hits_harder()
-		var shelf: bool = key in NEUTRAL_SHELF
-		var kept: Array = left.filter(func(k): return (not hard or def(k).hits_harder()) and (not shelf or k in NEUTRAL_SHELF))
-		if kept.is_empty():
-			kept = left
-		var bucket := bucket_of(key)
-		var kit := in_kit(class_id, key)
-		var same: Array = kept.filter(func(k): return bucket_of(k) == bucket and in_kit(class_id, k) == kit)
-		if same.is_empty():
-			same = kept.filter(func(k): return bucket_of(k) == bucket)
-		if same.is_empty():
-			same = kept
-		if same.is_empty():
-			continue
-		var swap: String = same[rng.randi_range(0, same.size() - 1)]
-		out.append(swap)
-		left.erase(swap)
-	return out
+		open.append(key)
+		if not seen.has(key) or key in held or (in_kit(pilot, key) and bucket_of(key) != "weapon"):
+			preferred.append(key)
+	return preferred if preferred.size() >= count else open
 
 
 static func def_at(part_id: String, level: int) -> Resource:
@@ -1967,7 +1952,7 @@ static func _lean_slot(rng: RandomNumberGenerator, rarity: String, class_id: Str
 		offered: Dictionary, picks: Array, exclude: Array, nudge: Dictionary = {}) -> String:
 	if not listed_only() and rng.randf() < (1.0 - KIT_SHARE) * GENERATED_SHARE:
 		var recipe := ItemGen.roll_id(rng, rarity)
-		return "" if recipe in picks or recipe in exclude else recipe
+		return "" if recipe in picks or recipe in exclude or offered.has(recipe) else recipe
 	var slot := slot_weights(rarity, class_id, pool, offered, nudge)
 	if slot["candidates"].is_empty():
 		return ""
@@ -2081,7 +2066,7 @@ static func milestone_for(event_id: String, held: Array) -> String:
 static func roll(rng: RandomNumberGenerator, rarities: Array, class_id: String, held: Array, count: int,
 		exclude: Array = [], offered: Dictionary = {}) -> Array:
 	rarities = ItemGen.resolve_rarities(rarities)
-	var pool: Array = offer_pool(class_id, rarities).filter(func(key): return not key in exclude and not maxed(key, held))
+	var pool := _available_parts(class_id, rarities, held, exclude, offered, count)
 	return _roll_core(rng, {
 		"rarities": rarities, "class_id": class_id, "held": held, "count": count,
 		"exclude": exclude, "offered": offered, "pool": pool, "full_pool": pool,
@@ -2117,13 +2102,13 @@ static func _roll_core(rng: RandomNumberGenerator, spec: Dictionary) -> Array:
 		var rarity := _pick_rarity_scaled(rng, rarities, rare_mult)
 		if leans:
 			var slot := _lean_slot(rng, rarity, class_id, pool, offered, picks, exclude, nudge)
-			if slot != "":
+			if slot != "" and (not slot in held or not stacked_out(slot, held)):
 				picks.append(slot)
 				pool.erase(slot)
 			continue
 		if not listed_only() and rng.randf() < GENERATED_SHARE:
 			var recipe := ItemGen.roll_id(rng, rarity)
-			if not recipe in picks and not recipe in exclude and not stacked_out(recipe, held):
+			if not recipe in picks and not recipe in exclude and not offered.has(recipe) and not stacked_out(recipe, held):
 				picks.append(recipe)
 			continue
 		var bucket: Array = pool.filter(func(key): return String(all_rows().get(key, {}).get("rarity", "common")) == rarity)
@@ -2164,12 +2149,13 @@ static func _roll_core(rng: RandomNumberGenerator, spec: Dictionary) -> Array:
 			picks[at] = harder[rng.randi_range(0, harder.size() - 1)]
 	if leans and not high_impact:
 		_keep_a_neutral(rng, class_id, picks, pool, offered, 1 if not picks.is_empty() and picks[0] == bait else 0)
-	return _swap_stacked_out(rng, class_id, held, picks, full_pool, offered)
+	return picks
 
 
 static func _keep_a_neutral(rng: RandomNumberGenerator, class_id: String, picks: Array, pool: Array,
 		offered: Dictionary, first: int) -> void:
-	if picks.size() < 2 or picks.any(func(key): return in_kit(class_id, key) or key in NEUTRAL_SHELF):
+	if picks.size() < 2 or picks.any(func(key):
+			return key in NEUTRAL_SHELF or (not ItemGen.is_generated(key) and in_kit(class_id, key))):
 		return
 	var shelf := _neutral_slot(class_id, pool.filter(func(key): return not key in picks), offered)
 	if shelf.is_empty():
@@ -2178,7 +2164,7 @@ static func _keep_a_neutral(rng: RandomNumberGenerator, class_id: String, picks:
 	for i in range(first, picks.size()):
 		if rarity_of(picks[i]) != rarity_of(shelf[0]):
 			continue
-		if picks.size() < 2 or hitters.size() != 1 or picks[i] != hitters[0]:
+		if hitters.size() != 1 or picks[i] != hitters[0]:
 			picks[i] = shelf[rng.randi_range(0, shelf.size() - 1)]
 			return
 
@@ -2400,7 +2386,7 @@ static func completing_archetype_part(held: Array, pool: Array) -> String:
 static func roll_for_stage(rng: RandomNumberGenerator, rarities: Array, class_id: String, held: Array, count: int,
 		stage := 1, exclude: Array = [], offered: Dictionary = {}, high_impact := false) -> Array:
 	rarities = ItemGen.resolve_rarities(rarities)
-	var full_pool: Array = offer_pool(class_id, rarities).filter(func(key): return not key in exclude and not maxed(key, held) and not stacked_out(key, held))
+	var full_pool := _available_parts(class_id, rarities, held, exclude, offered, count)
 	if full_pool.is_empty():
 		return []
 	var pool := full_pool

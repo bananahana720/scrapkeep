@@ -52,6 +52,7 @@ var scrap := 0
 var mass := 0.0
 var bonus_cores := 0
 var pocket_draw_cache := {}
+var part_offers := {}
 var _pocket_draw_entrance_doc := {}
 var trade_memory := TradePockets.memory()
 var curses: Dictionary = {}
@@ -190,6 +191,7 @@ func begin(chosen_class: Resource) -> void:
 	class_rewarded = 1
 	_stage_starts = {}
 	pocket_draw_cache = {}
+	part_offers = {}
 	_pocket_draw_entrance_doc = {}
 	trade_memory = TradePockets.memory()
 	curses = {}
@@ -1077,6 +1079,7 @@ func snapshot(entry_position: Vector3, entry_velocity: Vector3, camera_yaw: floa
 		"trade_memory": trade_memory.duplicate(true),
 		"curses": curses.duplicate(true),
 		"pocket_draw_cache": pocket_draw_cache.duplicate(true),
+		"part_offers": part_offers.duplicate(),
 		"max_hp": max_hp,
 		"hp": hp,
 		"scrap": scrap,
@@ -1148,6 +1151,7 @@ func restore() -> void:
 	cleared = false
 	landed = false
 	_tier_closed = false
+	part_offers = _snapshot.get("part_offers", {}).duplicate()
 	pocket_draw_cache = (_snapshot.get("pocket_draw_cache", pocket_draw_cache) as Dictionary).duplicate(true)
 	trade_memory = (_snapshot.get("trade_memory", TradePockets.memory()) as Dictionary).duplicate(true)
 	curses = _sanitize_curses(_snapshot.get("curses", {}))
@@ -1238,7 +1242,7 @@ const ENTRANCE_KEYS := {
 	"entry_position": "vec3", "entry_velocity": "vec3", "camera_yaw": "num",
 	"tree_picks": "strs", "tree_allowed": "int", "retries_spent": "dict",
 }
-const ENTRANCE_OPTIONAL := {"cogs": "int", "companion": "dict", "settled": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "curses": "dict", "pocket_draw_cache": "dict", "tree_late_skipped": "bool", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "arrived_core": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "carried_core": "int", "core_seat": "str", "brew": "int", "brew_stage": "int"}
+const ENTRANCE_OPTIONAL := {"cogs": "int", "companion": "dict", "settled": "strs", "relics": "dict", "start_pick": "dict", "run_tier": "int", "event_core_grants": "int", "run_tallies": "dict", "seen_wardens": "strs", "trade_memory": "dict", "curses": "dict", "pocket_draw_cache": "dict", "part_offers": "dict", "tree_late_skipped": "bool", "death_save_spent": "bool", "panels": "strs", "consumables": "strs", "consumable_slots": "int", "scrap_ingots": "dict", "arrived_core": "int", "cleared": "bool", "pick_opened": "bool", "landed": "bool", "carried_core": "int", "core_seat": "str", "brew": "int", "brew_stage": "int"}
 
 
 func to_entrance_doc(tree = null) -> Dictionary:
@@ -1298,6 +1302,7 @@ func to_entrance_doc(tree = null) -> Dictionary:
 		"run_tallies": tallies(),
 		"seen_wardens": _seen_wardens.keys(),
 		"pocket_draw_cache": _pocket_draw_entrance_doc,
+		"part_offers": _snapshot.get("part_offers", part_offers).duplicate(),
 		"trade_memory": TradePockets.to_doc(_snapshot.get("trade_memory", trade_memory)),
 	}, true)
 	if not panels.is_empty():
@@ -1324,6 +1329,7 @@ func to_cleared_doc(tree, launch_velocity: Vector3) -> Dictionary:
 	var doc := to_entrance_doc(tree)
 	doc["cleared"] = true
 	doc["entry_velocity"] = [launch_velocity.x, launch_velocity.y, launch_velocity.z]
+	doc["part_offers"] = part_offers.duplicate()
 	doc["trade_memory"] = TradePockets.to_doc(trade_memory)
 	if pick_opened:
 		doc["pick_opened"] = true
@@ -1395,6 +1401,10 @@ static func validate_entrance_doc(doc) -> String:
 	var range_error := _entrance_range_error(doc)
 	if not range_error.is_empty():
 		return range_error
+	for key in doc.get("part_offers", {}):
+		var n = doc.part_offers[key]
+		if not key is String or key.is_empty() or not _entrance_kind_ok(n, "int") or n < 1:
+			return "invalid part offer"
 	if doc.has("pocket_draw_cache"):
 		var draw_error := PocketDraw.validate_doc(doc.pocket_draw_cache, int(doc.stage))
 		if not draw_error.is_empty():
@@ -1566,6 +1576,7 @@ func from_entrance_doc(doc) -> bool:
 	stage_time = 0.0
 	since_damage = 99.0
 	_stage_starts = {}
+	part_offers = doc.get("part_offers", {}).duplicate()
 	pocket_draw_cache = PocketDraw.from_doc(doc.pocket_draw_cache) if doc.has("pocket_draw_cache") else {}
 	trade_memory = TradePockets.from_doc(doc.trade_memory) if doc.has("trade_memory") else TradePockets.memory()
 	curses = _sanitize_curses(doc.get("curses", {}))

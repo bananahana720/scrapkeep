@@ -115,7 +115,6 @@ var shop
 var lanes
 var makers
 var _next_modifiers := {}
-var _offered := {}
 var loot_rng := RandomNumberGenerator.new()
 const LOOT_SEED := 20260927
 var _active_proc_part := ""
@@ -1134,7 +1133,7 @@ func _on_stage_cleared_contracts(_stage: int) -> void:
 
 func note_offered(part_id: String) -> void:
 	if part_id != "":
-		_offered[part_id] = int(_offered.get(part_id, 0)) + 1
+		ctx.run.part_offers[part_id] = int(ctx.run.part_offers.get(part_id, 0)) + 1
 
 
 func _on_world_fact_overrides(kind: String, _at: Vector3) -> void:
@@ -1244,7 +1243,6 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	effects.reset_stage()
 	clock.enter_stage(stage)
 	lanes.reset()
-	_offered = {}
 	_vaults_paid = 0
 	_overtimes_paid = 0
 	loot_rng.seed = hash([LOOT_SEED, ctx.flow.run_key(), stage, "loot"])
@@ -1352,7 +1350,7 @@ func _on_enemy_killed(kind: String, at: Vector3, scrap_value: int) -> void:
 		var vault_rarities := Parts.source_rarities("vault", stage)
 		var vault_rng := _offer_rng("vault_%d" % _vaults_paid)
 		var tree = ctx.player.tree if ctx.player != null else null
-		var picks: Array = Parts.roll_high_impact(vault_rng, vault_rarities, _class_id(), ctx.run.parts, 1, [], _offered, stage, stage >= Parts.WORLD_ESCALATION_STAGE_W2, tree)
+		var picks: Array = Parts.roll_high_impact(vault_rng, vault_rarities, _class_id(), ctx.run.parts, 1, [], ctx.run.part_offers, stage, stage >= Parts.WORLD_ESCALATION_STAGE_W2, tree)
 		if not picks.is_empty() and not scrapless():
 			ctx.run.add_part(picks[0], "vault")
 		ctx.run.add_core("vault", at)
@@ -1401,7 +1399,7 @@ func overtime_paid(at: Vector3, rings: int) -> void:
 	for i in rares:
 		var is_top := rings >= 3 and i == rares - 1
 		var table: Array = ["rare", "relic"] if is_top else ["rare"]
-		var picks: Array = Parts.roll_high_impact(rng, table, _class_id(), ctx.run.parts, 1, [], _offered, stage, is_top, tree)
+		var picks: Array = Parts.roll_high_impact(rng, table, _class_id(), ctx.run.parts, 1, [], ctx.run.part_offers, stage, is_top, tree)
 		if not picks.is_empty():
 			ctx.run.add_part(picks[0], "overtime")
 	if rings >= 3:
@@ -1543,29 +1541,30 @@ func _on_flow_changed(state: String) -> void:
 	var rarities: Array = called_shot.gate_rarities()
 	var call_met: bool = called_shot.high_impact_met()
 	var gate_rng := _offer_rng("gates")
+	var prior: Dictionary = ctx.run.snapshot_value("part_offers") if ctx.run.has_snapshot() else {}
 	var tree = ctx.player.tree if ctx.player != null else null
 	var picks: Array
 	if call_met:
-		picks = Parts.roll_high_impact(gate_rng, rarities, _class_id(), ctx.run.parts, GATE_CHOICES, [], _offered, stage, "relic" in rarities, tree)
+		picks = Parts.roll_high_impact(gate_rng, rarities, _class_id(), ctx.run.parts, GATE_CHOICES, [], prior, stage, "relic" in rarities, tree)
 	elif stage >= Parts.WORLD_ESCALATION_STAGE_W2:
-		picks = Parts.roll_for_stage(gate_rng, rarities, _class_id(), ctx.run.parts, GATE_CHOICES, stage, [], _offered, false)
+		picks = Parts.roll_for_stage(gate_rng, rarities, _class_id(), ctx.run.parts, GATE_CHOICES, stage, [], prior, false)
 	else:
-		picks = Parts.roll_gate(gate_rng, rarities, _class_id(), ctx.run.parts, GATE_CHOICES, stage, _offered)
-	picks = Parts.floor_gate(gate_rng, picks, _class_id(), ctx.run.parts, _offered, GATE_CHOICES)
+		picks = Parts.roll_gate(gate_rng, rarities, _class_id(), ctx.run.parts, GATE_CHOICES, stage, prior)
+	picks = Parts.floor_gate(gate_rng, picks, _class_id(), ctx.run.parts, prior, GATE_CHOICES)
 	var quick: Array = []
 	if clock.quick_break():
-		quick = Parts.roll_for_stage(_offer_rng("quick_break"), rarities, _class_id(), ctx.run.parts, 1, stage, picks, _offered, stage >= Parts.WORLD_ESCALATION_STAGE_W2) \
+		quick = Parts.roll_for_stage(_offer_rng("quick_break"), rarities, _class_id(), ctx.run.parts, 1, stage, picks, prior, stage >= Parts.WORLD_ESCALATION_STAGE_W2) \
 			if stage >= Parts.WORLD_ESCALATION_STAGE_W2 \
-			else Parts.roll(_offer_rng("quick_break"), rarities, _class_id(), ctx.run.parts, 1, picks, _offered)
+			else Parts.roll(_offer_rng("quick_break"), rarities, _class_id(), ctx.run.parts, 1, picks, prior)
 		picks += quick
 	var stake_rolls := StakeDevices.warden_gate_bonus_rolls(ctx.run)
 	if stake_rolls > 0:
 		var stake_rarities: Array = ["rare", "relic"] if stake_rolls >= 2 or stage >= Parts.WORLD_ESCALATION_STAGE_W2 else ["rare"]
-		picks += Parts.roll_high_impact(_offer_rng("challenge_stake"), stake_rarities, _class_id(), ctx.run.parts, stake_rolls, picks, _offered, stage, stake_rolls >= 2, tree)
+		picks += Parts.roll_high_impact(_offer_rng("challenge_stake"), stake_rarities, _class_id(), ctx.run.parts, stake_rolls, picks, prior, stage, stake_rolls >= 2, tree)
 	if ctx.run.override_on("warden_extra_cobalt"):
-		picks += Parts.roll_high_impact(_offer_rng("override_cobalt"), ["rare"], _class_id(), ctx.run.parts, 1, picks, _offered, stage, false, tree)
+		picks += Parts.roll_high_impact(_offer_rng("override_cobalt"), ["rare"], _class_id(), ctx.run.parts, 1, picks, prior, stage, false, tree)
 	for part_id in picks:
-		_offered[part_id] = _offered.get(part_id, 0) + 1
+		note_offered(part_id)
 	picks += _hotwire_gate_ids()
 	var active := active_offer_for_channel("gate", rarities, gate_rng, call_met or stake_rolls > 0) \
 		if (ctx.run.bonus_cores > 0 or call_met or stake_rolls > 0) else ""

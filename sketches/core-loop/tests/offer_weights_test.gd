@@ -6,110 +6,49 @@ const Synergies := preload("res://src/build/synergies.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 
-# SQ19 (wave 14, comps/roboquest/classes-and-perks.md:82, comps/gunfire/heroes-and-ascensions.md:87):
-# each pilot's offers lean to its own kit by Parts.KIT_SHARE, with a neutral shelf that never
-# stalls a build. For every pilot, a greedy and a random bot each see 200 gate draws (10 runs of
-# 4 stages, 5 gates a stage, through Parts.roll_gate with the stage's offered counts) and pick
-# one part a draw. Checks, on the full authored catalogue:
-#   - the weighted share (parts in Parts.in_kit) is inside 60 to 80% for every pilot and bot;
-#   - the top-10 most-offered parts of any two pilots overlap under 50% (of the smaller top list);
-#   - movement is at most 15% of each pilot's offers;
-#   - no neutral shelf part is offered more than Parts.NEUTRAL_REPEAT_CAP times in one stage;
-#   - each pilot's two dominant buckets (Parts.bucket_of) are its declared kit pair; the six
-#     measured pairs hold at least MIN_DISTINCT_PAIRS different pairs and no pair is held by more
-#     than MAX_PILOTS_PER_PAIR pilots (the six kits declare the same, and none declares
-#     UNREACHABLE_PAIR); every pilot's kit holds a common part that hits harder;
-#   - a draw with every kit part excluded still shows a neutral shelf part, and _keep_a_neutral
-#     on its own turns an off-kit draw's plain slot into a shelf part;
-#   - no offer is another class's part;
-#   - every pilot's upgrade tree reaches a depth-4 endpoint in each of its four slots by the last
-#     milestone with both bots.
-# On the alpha list (AlphaDefs.PARTS, the parts the default table offers) the same draws run.
-# 2026-10-15 (wave 14 SQ19b): the list grew from 19 to 45 parts so every kit has commons on it,
-# and the alpha checks are asserted: the weighted share inside 60 to 80% for every pilot and bot,
-# movement at most 15%, the repeat cap, the neutral fallback, no other class's part, and top-10
-# overlap at most ALPHA_OVERLAP_MAX for any two pilots. Tally's movement share is printed against
-# Parts.MOVEMENT_SHARE (12%), and Tally's Winch Pawl must show in Tally's offers and no one else's.
-# At 19 parts the share ran 0.12 to 0.69 and any two top-10s overlapped 0.70 to 1.00.
-# The alpha pairs are asserted at ALPHA_MIN_PAIRS distinct, not MIN_DISTINCT_PAIRS: the fifth
-# pair is Rivet's movement + skill, and on this list Rivet's weapon share stays above its movement
-# share. Movement is held to Parts.MOVEMENT_SHARE of a slot, about 0.10 to 0.11 of Rivet's offers,
-# and the stage-2 pattern guarantee alone puts about 0.09 in weapon (the greedy bot never picks an
-# off-kit pattern, so every stage-2 gate gets one). Measured at SQ19b: weapon 0.113, movement
-# 0.106. The full catalogue reaches it because its skill shelf parts lean Rivet's spare slots
-# away from weapon and defence; on the alpha list the margin is under one point either way.
-# PAIRS (2026-10-15, SQ19, coordinator ruling W8): every two-slot gate draw holds a part that hits
-# harder (build_catalogue_test "gate pairs hit harder"), and no common part that hits harder sits
-# in the defence bucket, so in every pilot's offers weapon + skill + movement is at least 50%. A
-# defence + movement pair needs weapon and skill each below movement, which is at most 15%, so
-# under 45% in all: no pilot can hold that pair, which leaves five reachable pairs for six pilots.
-# W8 rules the pair line as: at least 5 distinct measured pairs, none held by more than two
-# pilots, no pilot declaring defence + movement, and every pilot measuring the pair it declares.
-# A kit with no common hitter puts the hitter of every gate pair off-kit (Tally's old kit measured
-# a 0.37 share), so each kit must hold one.
-# 2026-10-17 (maker sets): the bars above measure the kit lean alone, so these draws run with the
-# maker nudge off (Parts.maker_nudge_on). The nudge keeps every group's and bucket's weight in each
-# slot (maker_sets_case proves that per slot); it moves which piece of a bucket shows, and so the
-# bots' picks and the seeded path. One more pass with it on checks every pilot's bucket shares
-# stay within NUDGE_DRIFT of the pass without it (about two standard errors of a 10-run share).
-# 2026-10-18 (coordinator ruling on #149, nemesis offer lean at 1.5): the alpha list's weighted-share
-# check is the mean over SEEDS seeds (seed 0 is the seed above) against the unchanged SHARE_BAND, with
-# the per-seed min and max printed. One seed near the edge decided it: alpha Tally random read 0.807
-# on one seed, while the base crosses 0.80 on 7 of 20 seeds. Every other check is unchanged.
-# Evidence limit: the offer draw only. Whether each pilot still wins its bot
-# runs is bot_six_*_test's claim, and how the lean feels is Andrew's to play.
-
-const PILOTS := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon"]
+const ClassDef := preload("res://src/core/class_def.gd")
 const BUCKETS := ["weapon", "skill", "defence", "movement"]
 const RUNS := 10
 const STAGES := 4
 const GATES_PER_STAGE := 5
 const CHOICES := 2
 const SHARE_BAND := [0.60, 0.80]
-# 2026-10-17 (Overpowered pays, Parts._swap_stacked_out): a part held at its stack cap is swapped
-# out of the draw, so a greedy bot that has stacked out its kit sees off-kit parts and its share
-# may sit under the band (Tarn measured 0.573 full, 0.568 alpha) (coordinator ruling (a), 22:54Z).
-# The random bot keeps the band.
+# A greedy pilot can exhaust their own parts by stacking them to the cap.
 const GREEDY_SHARE_FLOOR := 0.55
-# 2026-12-04 (W52 catalogue + stage-2 kit pattern + hits_harder guarantees): random bots do not stack out
-# kit parts, nudging measured random-bot kit share to 0.820 full / 0.804 alpha while Parts.KIT_SHARE stays inside [0.60, 0.80].
 const RANDOM_SHARE_CAP := 0.83
-# 2026-10-21 (ruling 11, #149 6274605849): the full list's bar is at most 0.50, as the alpha list's;
-# a stacked-out swap (Parts._swap_stacked_out) lands Tarn on exactly 0.50 with Tally and the Cannon.
 const OVERLAP_MAX := 0.5
 const MOVEMENT_MAX := 0.15
 const TOP := 10
 const MIN_DISTINCT_PAIRS := 5
 const MAX_PILOTS_PER_PAIR := 2
 const UNREACHABLE_PAIR := ["defence", "movement"]
-# 2026-10-15 SQ19b: the alpha list's own bars (see the header).
-# 2026-10-17 (Overpowered pays): 0.50, was 0.40 (coordinator ruling (a), 22:54Z). A stacked-out
-# shelf pick swaps for another shelf part (_keep_a_neutral's promise), so on the 45-part alpha list
-# Demolitions and the Cannon share five top-10 shelf parts (measured 0.50).
 const ALPHA_OVERLAP_MAX := 0.50
 const ALPHA_MIN_PAIRS := 4
 const TALLY_PART := "winch_pawl"
 const NUDGE_DRIFT := 0.03
 const SEEDS := 20
 
+var _pilots: Array[String] = []
 var _t := preload("res://tests/support/t.gd").new("offer_weights_test")
 
 
 func _initialize() -> void:
+	for pilot in ClassDef.all():
+		_pilots.append(pilot.id)
 	Synergies.table = null
 	_t.check("the full catalogue is unlisted", not Parts.listed_only(), "")
 	_t.check("the kit share is a declared constant inside the band",
 		Parts.KIT_SHARE >= SHARE_BAND[0] and Parts.KIT_SHARE <= SHARE_BAND[1], str(Parts.KIT_SHARE))
-	_t.check("every pilot declares a kit of two buckets", PILOTS.all(func(p): return Parts.KITS.has(p) and Parts.KITS[p].size() == 2), "")
+	_t.check("every pilot declares a kit of two buckets", _pilots.all(func(p): return Parts.KITS.has(p) and Parts.KITS[p].size() == 2), "")
 	var declared := {}
-	for pilot in PILOTS:
+	for pilot in _pilots:
 		declared[pilot] = _declared(pilot)
 		_t.check("%s does not declare the unreachable defence + movement pair" % pilot, declared[pilot] != UNREACHABLE_PAIR, str(declared[pilot]))
 		var hitters: Array = Parts.offer_pool(pilot, ["common"]).filter(func(id): return Parts.in_kit(pilot, id) and Parts.def(id).hits_harder())
 		_t.check("%s kit holds a common part that hits harder" % pilot, not hitters.is_empty(), str(hitters))
 	_pair_spread("declared", declared, true)
 	var defence_hitters := {}
-	for pilot in PILOTS:
+	for pilot in _pilots:
 		for id in Parts.offer_pool(pilot, ["common"]):
 			if Parts.def(id).hits_harder() and Parts.bucket_of(id) == "defence":
 				defence_hitters[id] = true
@@ -138,8 +77,8 @@ func _initialize() -> void:
 # pilot -> bot -> stats
 func _measure(label: String) -> Dictionary:
 	var out := {}
-	for pi in PILOTS.size():
-		var pilot: String = PILOTS[pi]
+	for pi in _pilots.size():
+		var pilot: String = _pilots[pi]
 		out[pilot] = {}
 		for bot in ["greedy", "random"]:
 			var rng := RandomNumberGenerator.new()
@@ -178,7 +117,7 @@ func _measure(label: String) -> Dictionary:
 
 # The maker nudge moves no pilot's bucket share by more than NUDGE_DRIFT.
 func _nudge_drift(plain: Dictionary, nudged: Dictionary) -> void:
-	for pilot in PILOTS:
+	for pilot in _pilots:
 		var a := _merged(plain, pilot)
 		var b := _merged(nudged, pilot)
 		var worst := 0.0
@@ -190,7 +129,7 @@ func _nudge_drift(plain: Dictionary, nudged: Dictionary) -> void:
 
 # The weighted kit share of one pilot and bot on SEEDS seeds; seed 0 reads _measure's own seeds.
 func _seed_shares(pilot: String, bot: String) -> Array:
-	var pi := PILOTS.find(pilot)
+	var pi := _pilots.find(pilot)
 	var out: Array = []
 	for k in SEEDS:
 		var rng := RandomNumberGenerator.new()
@@ -278,7 +217,7 @@ func _pair(m: Dictionary) -> Array:
 func _judge(label: String, stats: Dictionary, strict: bool) -> void:
 	var tops := {}
 	var pairs := {}
-	for pilot in PILOTS:
+	for pilot in _pilots:
 		for bot in stats[pilot]:
 			var s: Dictionary = stats[pilot][bot]
 			_t.check("%s %s %s draws" % [label, pilot, bot], s["draws"] == RUNS * STAGES * GATES_PER_STAGE and s["slots"] > s["draws"], "%d draws, %d slots" % [s["draws"], s["slots"]])
@@ -303,20 +242,20 @@ func _judge(label: String, stats: Dictionary, strict: bool) -> void:
 		tops[pilot] = _top(m["counts"])
 		pairs[pilot] = _pair(m)
 		print("[%s %s] top %s pair %s (second above third %s) buckets %s" % [label, pilot, tops[pilot], pairs[pilot][0], pairs[pilot][1], _bucket_shares(m)])
-	for i in PILOTS.size():
-		for j in range(i + 1, PILOTS.size()):
-			var a: Array = tops[PILOTS[i]]
-			var b: Array = tops[PILOTS[j]]
+	for i in _pilots.size():
+		for j in range(i + 1, _pilots.size()):
+			var a: Array = tops[_pilots[i]]
+			var b: Array = tops[_pilots[j]]
 			var shared := a.filter(func(id): return id in b)
 			var overlap := float(shared.size()) / float(maxi(1, mini(a.size(), b.size())))
 			var detail := "%.2f (%d of %d: %s)" % [overlap, shared.size(), mini(a.size(), b.size()), shared]
 			if strict:
-				_t.check("%s top-%d overlap %s and %s at most %.2f" % [label, TOP, PILOTS[i], PILOTS[j], OVERLAP_MAX], overlap <= OVERLAP_MAX + 0.0001, detail)
+				_t.check("%s top-%d overlap %s and %s at most %.2f" % [label, TOP, _pilots[i], _pilots[j], OVERLAP_MAX], overlap <= OVERLAP_MAX + 0.0001, detail)
 			else:
-				_t.check("%s top-%d overlap %s and %s at most %.2f" % [label, TOP, PILOTS[i], PILOTS[j], ALPHA_OVERLAP_MAX],
+				_t.check("%s top-%d overlap %s and %s at most %.2f" % [label, TOP, _pilots[i], _pilots[j], ALPHA_OVERLAP_MAX],
 					overlap <= ALPHA_OVERLAP_MAX + 0.0001, detail)
 	var measured := {}
-	for pilot in PILOTS:
+	for pilot in _pilots:
 		measured[pilot] = pairs[pilot][0]
 		var detail := "%s, declared %s" % [pairs[pilot][0], _declared(pilot)]
 		if strict:
@@ -330,7 +269,7 @@ func _judge(label: String, stats: Dictionary, strict: bool) -> void:
 # pilot -> sorted pair. At least MIN_DISTINCT_PAIRS distinct, none held by over MAX_PILOTS_PER_PAIR.
 func _pair_spread(label: String, pairs: Dictionary, strict: bool) -> void:
 	var holders := {}
-	for pilot in PILOTS:
+	for pilot in _pilots:
 		var key := str(pairs[pilot])
 		holders[key] = holders.get(key, []) + [pilot]
 	var crowded: Array = holders.keys().filter(func(key): return holders[key].size() > MAX_PILOTS_PER_PAIR)
@@ -349,7 +288,7 @@ func _pair_spread(label: String, pairs: Dictionary, strict: bool) -> void:
 func _tally_part(stats: Dictionary) -> void:
 	_t.eq("%s is a Tally class part on the alpha list" % TALLY_PART,
 		[TALLY_PART in AlphaDefs.PARTS, String(Parts.row(TALLY_PART).get("class_id", "")), Parts.bucket_of(TALLY_PART)], [true, "tally", "movement"])
-	for pilot in PILOTS:
+	for pilot in _pilots:
 		var seen := 0
 		for bot in stats[pilot]:
 			seen += int(stats[pilot][bot]["counts"].get(TALLY_PART, 0))
@@ -379,7 +318,7 @@ func _declared(pilot: String) -> Array:
 
 # A draw whose kit parts are all excluded still shows a neutral shelf part.
 func _fallback(label: String) -> void:
-	for pilot in PILOTS:
+	for pilot in _pilots:
 		var pool: Array = Parts.offer_pool(pilot, ["common"])
 		var kit: Array = pool.filter(func(id): return Parts.in_kit(pilot, id))
 		var shown := 0
@@ -398,7 +337,7 @@ func _fallback(label: String) -> void:
 # _fallback draws above exclude the whole kit, so _lean_slot already takes the shelf and they
 # cannot tell whether _keep_a_neutral runs; this check can.
 func _keep_neutral() -> void:
-	for pilot in PILOTS:
+	for pilot in _pilots:
 		var pool: Array = Parts.offer_pool(pilot, ["common"])
 		var off: Array = pool.filter(func(id): return not Parts.in_kit(pilot, id) and not id in Parts.NEUTRAL_SHELF)
 		var hitter: Array = off.filter(func(id): return Parts.def(id).hits_harder())
@@ -436,8 +375,8 @@ const TREE_SLOTS := ["weapon", "movement", "special", "smash"]
 func _trees() -> void:
 	var cap := UpgradeTree.depth_cap(3)
 	_t.eq("the last milestone opens depth 4", cap, UpgradeTree.DEPTHS)
-	for pi in PILOTS.size():
-		var pilot: String = PILOTS[pi]
+	for pi in _pilots.size():
+		var pilot: String = _pilots[pi]
 		var list := UpgradeTree.nodes(pilot)
 		for bot in ["greedy", "random"]:
 			var rng := RandomNumberGenerator.new()

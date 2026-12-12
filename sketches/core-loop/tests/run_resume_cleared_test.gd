@@ -132,6 +132,7 @@ func _run() -> void:
 	# (a) A quit at the gates replays the entrance; the same pair comes back at the break.
 	var resumed: bool = await _resume()
 	run = _game.run
+	_report("leaving before a choice forgets the unclaimed offers", run.part_offers.is_empty(), str(run.part_offers))
 	var replayed: bool = resumed and run.stage == 1 and _game.flow.state_name() == "stage" and _game.flow.sealed and run.cogs == start_cogs
 	_report("a quit at the gates replays the entrance", replayed,
 		"resumed %s at stage %d, flow %s, sealed %s, cogs %d (start %d)" % [resumed, run.stage, _game.flow.state_name(), _game.flow.sealed, run.cogs, start_cogs])
@@ -169,6 +170,14 @@ func _run() -> void:
 	run = _game.run
 	tree = _game.player.tree
 	disk = _disk()
+	_report("the next stage remembers both sides of the last gate", offer.size() >= 2 and
+		offer.slice(0, 2).all(func(id): return run.part_offers.get(id, 0) == 1), str(run.part_offers))
+	var legacy := disk.duplicate(true)
+	legacy.erase("part_offers")
+	var broken := legacy.duplicate(true)
+	broken["part_offers"] = {"old": -1}
+	_report("old saves can omit offers and negative counts are refused",
+		run.validate_entrance_doc(legacy).is_empty() and not run.validate_entrance_doc(broken).is_empty(), "legacy and planted count")
 	_report("a quit in the flight continues at the next entrance", resumed and run.stage == 2 and _game.flow.state_name() == "stage"
 		and run.cogs == earned["cogs"] and Array(run.parts) == earned["parts"] and Array(tree.picks) == earned["picks"]
 		and bool(run.trade_memory.get("risk_taken", false)) and _cleared_count == 1,
