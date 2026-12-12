@@ -7,8 +7,9 @@ const Attachments := preload("res://src/build/attachments.gd")
 const Relics := preload("res://src/build/relics.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const MakerSets := preload("res://src/build/maker_sets.gd")
-const Triggers := preload("res://src/build/triggers.gd")
-const ElementField := preload("res://src/build/element_field.gd")
+const Game := preload("res://src/game.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
+const Intent := preload("res://src/movement/intent.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
 const Palette := preload("res://src/core/palette.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
@@ -73,37 +74,11 @@ func _initialize() -> void:
 	var bonds := Parts.active_pair_bonds(paired_held)
 	t.eq("paired items activate consolidated pair bonds", bonds.size(), 2)
 
-	# 3. Triggers.Bus + ElementField hook integration.
-	var bus := Triggers.Bus.new()
-	var field := ElementField.new()
-	root.add_child(field)
-	field.setup(null)
-	field.register_material("water", func(_p: Vector3) -> Dictionary: return {"material": "water", "surface_y": 0.0})
+	await _fight(t)
 	var run := RunState.new()
 	run.run_seed_override = 202
 	run.begin(null)
-	run.parts.assign(["pylon_capacitor", "cloak_flask", "tracer_round", "load_dividend", "hot_rivets", "slag_rounds"])
 	run.add_curse("ember_mark", 2, "blood_shrine", 2)
-	var hooked := Parts.apply_lenticular_bus(bus, run.parts, field, run, Triggers.Kind.ON_HIT, Vector3(2.0, 0.0, 1.0))
-	t.check("apply_lenticular_bus hooks held mutations and bonds", hooked >= 2, "hooked=%d" % hooked)
-	var cloak_bus := Triggers.Bus.new()
-	var cloak_ctx := {}
-	var cloak_hooked := Parts.apply_lenticular_bus(cloak_bus, run.parts, field, run, Triggers.Kind.ON_CLOAK_BREAK, Vector3(2.0, 0.0, 1.0), null, cloak_ctx)
-	t.check("cloak_flask hooks ON_CLOAK_BREAK onto ElementField", cloak_hooked >= 1 and field.slab_count() >= 1, "cloak=%d slabs=%d" % [cloak_hooked, field.slab_count()])
-	var hit_bus := Triggers.Bus.new()
-	var hit_ctx := {"at": Vector3(2.0, 0.0, 1.0)}
-	Parts.apply_lenticular_bus(hit_bus, run.parts, field, run, Triggers.Kind.ON_HIT, Vector3(2.0, 0.0, 1.0), null, hit_ctx)
-	var tags: Array = hit_ctx.get("lenticular_tags", [])
-	var bond_tags: Array = hit_ctx.get("pair_bonds", [])
-	t.check("on_hit fires lenticular tags, pair bonds, and curse bonus",
-		"curse_dividend_link" in tags and "hot_trace_round" in tags and "slag_rivet_weld" in bond_tags and float(hit_ctx.get("curse_bonus", 0.0)) > 0.0,
-		str(hit_ctx))
-	t.check("element_field reacts frost + heat into steam cloud or painted patch",
-		String(hit_ctx.get("element_applied", "")) == "heat" and (field.steam_cloud_count() >= 1 or field.slab_count() >= 1),
-		"elem=%s clouds=%d slabs=%d" % [String(hit_ctx.get("element_applied", "")), field.steam_cloud_count(), field.slab_count()])
-	field.clear()
-	root.remove_child(field)
-	field.free()
 
 	# 4. C8 BuildReadout & BuildRead unification + WordBudget >= 15 px.
 	var rich_held := ["hot_rivets", "slag_rounds", "gatling_heart", "loose_trigger", "double_feed", "load_dividend", "cracked_plating", "cap_relay"]
@@ -213,3 +188,67 @@ func _initialize() -> void:
 	Parts.reset_for_tests()
 	BuffLedger.reset_for_tests()
 	quit(t.verdict())
+
+
+func _fight(t) -> void:
+	var game := Game.new()
+	game.test_mode = true
+	root.add_child(game)
+	await process_frame
+	game.ctx.calm = true
+	game.bot_driven = false
+	game.player.source = Intent.Scripted.new()
+	game.flow.launch_from_title(ClassDef.by_id("pylon_engineer"))
+	for tick in 8:
+		await physics_frame
+	game.flow.take_start_pick(0)
+	var at: Vector3 = game.player.ball_position()
+	var build = game.build
+	var field = build.field
+	var bus = build.bus
+	field.register_material("water", func(p: Vector3) -> Dictionary:
+		return {"surface_y": at.y} if p.distance_to(at) < 18.0 else {})
+	var reacted := []
+	field.resolved.connect(func(row): reacted.append(row.element))
+	var foe = game.combat.spawn_enemy("chaser", at + Vector3.RIGHT * 1.5)
+	foe.max_hp = 1000.0
+	foe.hp = foe.max_hp
+	game.run.parts.assign(["pylon_capacitor", "cloak_flask", "tracer_round", "load_dividend", "hot_rivets", "slag_rounds"])
+	game.run.add_curse("ember_mark", 2, "blood_shrine", 2)
+	build.recompute(true)
+	bus.clear()
+	field.clear()
+	var mutations := Parts.active_lenticular_mutations(game.run.parts).map(func(row): return row.id)
+	var bonds := Parts.active_pair_bonds(game.run.parts).map(func(row): return row.id)
+	t.check("the fitted parts include hot tracer, curse dividend and slag weld",
+		"hot_trace_round" in mutations and "curse_dividend_link" in mutations and "slag_rivet_weld" in bonds)
+	t.check("the curse dividend reaches live damage", build.damage_mult() > 1.0)
+	game.events.cloak_broken.emit("shot")
+	t.eq("one cloak break queues one extra reaction", bus.pending.size(), 2)
+	bus.run(build.resolve_commitment, build.loot_rng)
+	t.eq("breaking cloak freezes one foothold", field.slab_count(), 1)
+	game.events.enemy_struck.emit(foe, "ram", 25.0)
+	t.eq("all the hit upgrades share one extra roll", bus.pending.size(), 2)
+	bus.run(build.resolve_commitment, build.loot_rng)
+	t.eq("the hot shot melts the ice once", reacted, ["frost", "heat"])
+	t.check("the steam hits the target", field.slab_count() == 0 and foe.hp < foe.max_hp)
+	var flashes: Array = game.ctx.buffs.short_flashes().map(func(row): return row.id)
+	t.check("both hit upgrades light up", "lenticular_load_dividend" in flashes and "lenticular_hot_rivets" in flashes)
+	var damage := []
+	game.events.enemy_struck.connect(func(_enemy, kind, force):
+		if kind == "synergy":
+			damage.append(force))
+	game.run.parts.assign(["focus_lens", "focus_lens"])
+	build.recompute(true)
+	field.clear()
+	game.events.enemy_struck.emit(foe, "ram", 25.0)
+	game.run.parts.clear()
+	build.recompute(true)
+	bus.run(build.resolve_commitment, build.loot_rng)
+	t.eq("the original shot keeps its lens, even after an immediate refit", damage.size(), 1)
+	game.events.enemy_struck.emit(foe, "ram", 25.0)
+	t.eq("subsequent shots get no upgrade roll", bus.pending.size(), 1)
+	bus.run(build.resolve_commitment, build.loot_rng)
+	t.eq("unfitting the lens ends the bonus hit", damage.size(), 1)
+	game.free()
+	await process_frame

@@ -7,7 +7,6 @@ const Intent := preload("res://src/movement/intent.gd")
 const MetaOptions := preload("res://src/core/meta_options.gd")
 const Relics := preload("res://src/build/relics.gd")
 const T := preload("res://tests/support/t.gd")
-const Triggers := preload("res://src/build/triggers.gd")
 
 const PILOT := "line_splicer"
 const PAIRS := [
@@ -158,10 +157,21 @@ func _check_recovery_tools(game) -> void:
 	await physics_frame
 	await physics_frame
 	_t.eq("the hot bobbin vents exactly one steam lift on wet landings", field.steam_cloud_count(), 1)
-	_t.eq("a saved spool and its fitted part still fire once",
-		game.build.dispatch_lenticular_bus(Triggers.Kind.ON_GRAPPLE_RELEASE, at), 1)
-	_t.eq("a saved bobbin and its fitted part still fire once",
-		game.build.dispatch_lenticular_bus(Triggers.Kind.ON_LAND, at), 1)
+	var reactions := []
+	field.resolved.connect(func(row): reactions.append(row.element))
+	field.clear()
+	game.run.relics[Relics.slot_of("double_spool")] = "double_spool"
+	game.run.relics[Relics.slot_of("reserve_bobbin")] = "reserve_bobbin"
+	game.build.sync_relics()
+	game.events.grapple_released.emit()
+	await physics_frame
+	await physics_frame
+	_t.eq("a saved spool and its fitted part still fire once", reactions, ["frost"])
+	field.clear()
+	game.events.landed.emit(8.0)
+	await physics_frame
+	await physics_frame
+	_t.eq("a saved bobbin and its fitted part still fire once", reactions, ["frost", "heat"])
 	game.run.relics.clear()
 	game.run.parts.clear()
 	game.build.sync_relics()
