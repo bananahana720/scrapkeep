@@ -7,10 +7,8 @@ const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const T := preload("res://tests/support/t.gd")
 
-# W46-09: the title poster (its sun and wordmark) thumps on the bar line the player hears. The stage reads it from
-# audio's bar_since_s(): seconds since the last bar line of the sounding grid (the recorded title pack's, about 127 BPM,
-# when it plays), INF while no music sounds. The title plays its music in IDLE, not PLAY. Until audio.gd offers the
-# call, the poster holds still and the live check is skipped by name.
+const Ace := preload("res://src/presentation/ace_sequencer.gd")
+const Harmony := preload("res://src/presentation/harmony.gd")
 
 class Host:
 	extends Node
@@ -96,7 +94,6 @@ func _on_the_bar(host: Host, stage) -> void:
 	_t.check("on the bar line, a full thump", stage.thump() > 0.99)
 
 
-# The real Audio on the title: IDLE, and (once audio.gd offers the call) the poster thumps within one bar.
 func _live_idle(host: Host, stage) -> void:
 	var events := GameEvents.new()
 	var ctx := FakeCtx.new()
@@ -112,16 +109,51 @@ func _live_idle(host: Host, stage) -> void:
 	engine.render(engine.bar_len() * 2)
 	_t.check("the title's music plays in IDLE", engine.mode == MusicEngine.IDLE, "mode %d" % engine.mode)
 	host.audio = audio
-	if not audio.has_method("bar_since_s"):
-		_t.eq("without audio.bar_since_s() the title holds still", stage.thump(), 0.0)
-		_t.skip("the live title thumps within one bar in IDLE", "audio.gd has no bar_since_s() yet (the Sound thread's file)")
-	else:
-		var peak := 0.0
-		var block := maxi(1, engine.bar_len() / 64)
-		for i in 66:
-			engine.render(block)
-			peak = maxf(peak, stage.thump())
-		_t.check("the live title thumps within one bar in IDLE", peak > 0.5, "peak %.2f" % peak)
+	var peak := 0.0
+	var block := maxi(1, engine.bar_len() / 64)
+	for i in 66:
+		engine.render(block)
+		peak = maxf(peak, stage.thump())
+	_t.check("the live title thumps within one bar in IDLE", peak > 0.5, "peak %.2f" % peak)
+	_recorded_grid(audio, stage)
 	host.audio = null
 	audio.free()
 	events.free()
+
+# The recorded menu at 127 BPM and the procedural band at 172 BPM share a playback head.
+func _recorded_grid(audio: Node, stage: Node) -> void:
+	var tape := Ace.new("")
+	tape.mode = "menu"
+	tape.section = "calm"
+	tape.origin = 347
+	tape.grid_beat = 20833
+	tape.grid_bar = tape.grid_beat * 4
+	audio.ace = tape
+	audio.engine.grid = tape
+	audio.live_output = false
+	for tick in [0, 1, 2, 3, 4, 7, 8]:
+		tape.clock = tape.origin + tick * tape.grid_beat
+		audio.engine.clock = tape.clock
+		_t.eq("the poster pulses only on recorded downbeats at beat %d" % tick, stage.thump() > 0.99, tick % 4 == 0)
+	audio.muted = true
+	_t.eq("the poster rests with the music muted", stage.thump(), 0.0)
+	audio.muted = false
+	audio.volumes["Music"] = 0.0
+	_t.eq("the poster rests at zero music volume", stage.thump(), 0.0)
+	audio.volumes["Music"] = 0.8
+	audio.engine.mode = MusicEngine.PLAY
+	for lead in [-1900, 0, 2311, 6650]:
+		tape.clock = tape.origin + tape.grid_bar * 2 + lead
+		audio.engine.clock = tape.clock
+		_t.near("the recorded beat is the contact reference at %d frames" % lead, audio.beat_offset_s(), float(lead) / Harmony.RATE, 0.00001)
+	# An odd beat length cannot be divided into equal integer eighths.
+	for parts in [2, 4]:
+		var base := tape.origin + 257 * tape.grid_beat
+		for i in parts:
+			var line: int = base + i * tape.grid_beat / parts
+			for at in [line - 1, line]:
+				tape.clock = at
+				audio.engine.clock = at
+				_t.eq("division %d/%d stays in sync after 257 beats at %d" % [i, parts, at], audio.next_grid(parts), line)
+	audio.engine.grid = null
+	audio.ace = null

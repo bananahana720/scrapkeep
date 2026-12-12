@@ -633,10 +633,6 @@ func key_at(s: int) -> int:
 	return key
 
 
-func audible_sample(queued: int) -> int:
-	return clock - queued - GEN_LEAD - int(round(AudioServer.get_output_latency() * RATE))
-
-
 static func frames_to_pump(gp: AudioStreamGeneratorPlayback, capacity: int, target := QUEUE_TARGET) -> int:
 	var free := gp.get_frames_available()
 	return clampi(target - (capacity - free), 0, mini(free, 2048))

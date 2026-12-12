@@ -148,6 +148,7 @@ var _ace_task := -1
 var _ace_slot: Array = []
 var _ace_loaded_from := ""
 var _ring_capacity := 0
+var _output_delay := 0
 # Godot headless Dummy audio driver pulls 4096 frames per period.
 var queue_target := AceSequencer.QUEUE_TARGET
 var _skips_seen := 0
@@ -679,6 +680,7 @@ func _start_rings() -> void:
 	_music_pb = _music_player.get_stream_playback()
 	_stinger_pb = _stinger_player.get_stream_playback()
 	_ring_capacity = _music_pb.get_frames_available()
+	_output_delay = AceSequencer.GEN_LEAD + roundi(AudioServer.get_output_latency() * Harmony.RATE)
 	if not (_music_pb.push_buffer(out_music) and _stinger_pb.push_buffer(engine.out_stinger)):
 		push_warning("Music: the first block (%d frames) did not fit the %d-frame ring" % [out_music.size(), _ring_capacity])
 
@@ -788,10 +790,7 @@ func _drop_room_now() -> Dictionary:
 	if owner == null or not valid:
 		_drop_room = []
 		return {}
-	var queued := 0
-	if live_output and _music_pb != null:
-		queued = _ring_capacity - _music_pb.get_frames_available()
-	var heard: int = ace.audible_sample(queued) if owner == ace else maxi(engine.clock - queued, 0)
+	var heard := _heard_sample(owner.clock)
 	if heard >= int(_drop_room[2]):
 		_drop_room = []
 		return {}
@@ -1772,10 +1771,7 @@ func set_breath(style: String) -> void:
 func live_key() -> int:
 	if not ace_playing():
 		return engine.key
-	var queued := 0
-	if live_output and _music_pb != null:
-		queued = _ring_capacity - _music_pb.get_frames_available()
-	return ace.key_at(ace.audible_sample(queued))
+	return ace.key_at(_heard_sample(ace.clock))
 
 
 func _duck(amount: float, hold_seconds: float) -> void:
@@ -2101,7 +2097,7 @@ func call_in(kind: String, speaker: String, text: String) -> float:
 	var step := grid_unit(4)
 	var at := engine.clock + int(CALL_LEAD_S * Harmony.RATE)
 	if SfxBank.caller_on_grid(speaker):
-		at += posmod(next_grid(4) - at, step)
+		at = next_grid(4, at)
 	var id := SfxBank.say_id(speaker, text)
 	SfxBank.keep_said(id)
 	engine.schedule_stinger_at(id, at, 0.0, false, step)
@@ -3723,7 +3719,7 @@ func _on_ace_grid() -> bool:
 
 
 func skill_answer(kind: String, target: Node3D) -> Array:
-	if absf(beat_offset_s()) > ONBEAT_WINDOW_S or engine.clock - _skill_answer_at < engine.beat_len() / 2:
+	if absf(beat_offset_s()) > ONBEAT_WINDOW_S or engine.clock - _skill_answer_at < grid_unit(2):
 		return []
 	_skill_answer_at = engine.clock
 	var big := big_foe(target)
@@ -3761,10 +3757,14 @@ func grid_unit(per_beat: int) -> int:
 	return maxi(1, (ace.grid_beat if _on_ace_grid() else engine.beat_len()) / per_beat)
 
 
-func next_grid(per_beat: int) -> int:
-	var unit := grid_unit(per_beat)
+func next_grid(per_beat: int, from := -1) -> int:
+	# Round the division inside one beat. Repeating a rounded eighth drifts on odd beat lengths.
+	var beat := grid_unit(1)
 	var origin: int = ace.origin if _on_ace_grid() else engine.grid_origin
-	return engine.clock + posmod(origin - engine.clock, unit)
+	var at := maxi(engine.clock, from)
+	var phase := posmod(at - origin, beat)
+	var division := ceili(float(phase * per_beat) / beat)
+	return at - phase + division * beat / per_beat
 
 
 func _next_bar() -> int:
@@ -4047,12 +4047,9 @@ func kest_cue(kind: String, sound: String, grid := "beat", pitch := 1.0) -> int:
 	if grid == "now":
 		_start(kind, sound, SfxBank.stream(sound), gain, keyed_pitch, "SFX")
 		return engine.clock
-	var at := engine.next_beat()
-	if grid == "eighth":
-		var eighth := maxi(1, engine.beat_len() / 2)
-		at = engine.clock + posmod(eighth - posmod(engine.clock - engine.grid_origin, eighth), eighth)
+	var at := next_grid(2) if grid == "eighth" else engine.next_beat()
 	engine.schedule_stinger_at(sound, at, priority_db)
-	_duck(0.6, float(at - engine.clock + SfxBank.STINGER_BEATS.get(sound, 1) * engine.beat_len()) / Harmony.RATE)
+	_duck(0.6, float(at - engine.clock + SfxBank.STINGER_BEATS.get(sound, 1) * grid_unit(1)) / Harmony.RATE)
 	_log_cue([kind, sound, grid, at, keyed_pitch, gain])
 	return at
 
@@ -4212,7 +4209,7 @@ func _grown_layers(db: float) -> void:
 
 
 func _pay_beat(enemy: Node3D, kind: String) -> void:
-	if engine.clock - _onbeat_at < engine.beat_len() * 0.5 or absf(beat_offset_s()) > ONBEAT_WINDOW_S:
+	if engine.clock - _onbeat_at < grid_unit(2) or absf(beat_offset_s()) > ONBEAT_WINDOW_S:
 		return
 	_onbeat_at = engine.clock
 	var stab := SfxBank.rendered(ONBEAT_SOUND)
@@ -4223,21 +4220,37 @@ func _pay_beat(enemy: Node3D, kind: String) -> void:
 	hit_on_beat.emit(enemy, kind)
 
 
+# The renderer can be a bar ahead of the speakers. Only live playback has a queue.
+func _heard_sample(rendered: int) -> int:
+	if not live_output or _music_pb == null:
+		return rendered
+	var queued := _ring_capacity - _music_pb.get_frames_available()
+	var elapsed := roundi(AudioServer.get_time_since_last_mix() * Harmony.RATE)
+	return rendered - maxi(queued - elapsed, 0) - _output_delay
+
+
+func _heard_grid_offset() -> int:
+	if _on_ace_grid():
+		return _heard_sample(ace.clock) - ace.origin
+	return _heard_sample(engine.clock) - engine.next_bar()
+
+
+func bar_since_s() -> float:
+	if not sound_ready or muted or radio_silenced or volumes["Music"] <= 0.0:
+		return INF
+	if engine.band_muted and not _on_ace_grid():
+		return INF
+	return float(posmod(_heard_grid_offset(), _bar_len())) / Harmony.RATE
+
+
 func beat_offset_s() -> float:
 	if beat_offset_hook.is_valid():
 		return beat_offset_hook.call()
 	if not sound_ready or engine.mode != MusicEngine.PLAY:
 		return INF
-	var heard := engine.clock
-	if live_output and _music_pb != null:
-		heard -= _ring_capacity - _music_pb.get_frames_available()
-	var length: int = engine.beat_len()
-	var next: int = engine.next_beat()
-	while next - length > heard:
-		next -= length
-	var to_next := next - heard
-	var from_last := heard - (next - length)
-	return (-float(to_next) if to_next < from_last else float(from_last)) / Harmony.RATE
+	var beat := grid_unit(1)
+	var since := posmod(_heard_grid_offset(), beat)
+	return float(since - beat if 2 * since > beat else since) / Harmony.RATE
 
 
 func _on_posture_fight(enemy: Node3D) -> bool:
@@ -4953,7 +4966,7 @@ func _wire_cannon(events) -> void:
 func _cannon_beat_delay() -> float:
 	var delay := float(engine.next_beat() - engine.clock) / Harmony.RATE
 	if clock - _cannon_threat_at <= 0.2:
-		delay += float(engine.beat_len()) / Harmony.RATE
+		delay += float(grid_unit(1)) / Harmony.RATE
 	return maxf(0.0, delay)
 
 
@@ -4981,7 +4994,7 @@ func _cannon_answer(_habit: String, _icon: String) -> void:
 	if _motif != "cannon":
 		return
 	var quote := SfxBank.stream("mind_cannon")
-	var delay: float = quote.get_length() / Harmony.ratio(live_key()) + float(engine.beat_len()) / Harmony.RATE
+	var delay: float = quote.get_length() / Harmony.ratio(live_key()) + float(grid_unit(1)) / Harmony.RATE
 	_cannon_cue("cannon_answer", Harmony.motif_notes("cannon"), delay, false)
 
 
