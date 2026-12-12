@@ -69,6 +69,7 @@ func _run() -> void:
 	await _lock()
 	await _sentry()
 	await _breakaway()
+	await _double_ram()
 	await _timed_out()
 	await _skipped_when_engaged()
 	await _off()
@@ -354,6 +355,7 @@ func _lock() -> void:
 	for i in 3:
 		await physics_frame
 	_t.check("an escaping ball is sent back in", game.player.state.velocity.x < 0.0, str(game.player.state.velocity))
+	_t.check("coasting into the wall preserves the fight", locks.get_node("ArenaLockWall").scale.is_equal_approx(Vector3.ONE))
 	for w in waves.size():
 		for enemy in crew:
 			_kill(enemy)
@@ -472,6 +474,33 @@ func _enter_yard(game, row: Dictionary) -> void:
 		if game.flow.gate.lock_state != "armed":
 			break
 		await physics_frame
+
+
+func _double_ram() -> void:
+	var game = await _game()
+	var locks = game.flow.gate
+	var row: Dictionary = locks.lock_row()
+	await _enter_yard(game, row)
+	var c: Vector3 = locks.lock_centre
+	var rim := Vector3(c.x + float(row["radius_m"]) - 0.4, c.y + 1.5, c.z)
+	game.camera.snap(Vector3.RIGHT, -0.2)
+	game.player.source.hold = {"move": Vector2(0, 1)}
+	var bumps: Array = []
+	game.events.bumped.connect(func(_point, normal, speed): bumps.append(normal * speed))
+	game.player.reset_to(rim, Vector3(20.0, 0.0, 0.0))
+	for i in 7:
+		await physics_frame
+	_t.check("one medium ram banks the ball at speed", locks.lock_active() and game.player.state.velocity.x < -19.0)
+	_t.check("the bank lands one hit on the right side", bumps.size() == 1 and bumps[0].x < -19.0, str(bumps))
+	var wall = locks.get_node_or_null("ArenaLockWall")
+	_t.check("the rim drops to show the dent", wall != null and wall.scale.y > 0.0 and wall.scale.y < 1.0)
+	game.player.reset_to(rim, Vector3(20.0, 0.0, 0.0))
+	for i in 7:
+		await physics_frame
+	_t.check("a second ram carries through without paying for the crew", not locks.lock_active() and not locks.lock_won and locks.cleared == 0 and game.player.state.velocity.x > 19.0)
+	game.free()
+	paused = false
+	await process_frame
 
 
 func _breakaway() -> void:

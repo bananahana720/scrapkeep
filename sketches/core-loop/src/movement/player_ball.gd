@@ -288,6 +288,10 @@ func planar_velocity() -> Vector3:
 	return Vector3(state.velocity.x, 0.0, state.velocity.z)
 
 
+func drive_heading() -> Vector3:
+	return Rules.wish_direction(intent, drive_basis, state)
+
+
 func add_external_accel(accel: Vector3) -> void:
 	if _frozen:
 		return
@@ -772,7 +776,7 @@ func _tick_speed_bank(delta: float) -> void:
 		if bonus <= 0.0:
 			return
 		if roll_start:
-			var heading := Rules.wish_direction(intent, drive_basis, state)
+			var heading := drive_heading()
 			var target := Vector3(heading.x, 0.0, heading.z).normalized() * float(row["ratio"]) * cruise
 			var push := target - planar
 			_bank_push(push, push.length())

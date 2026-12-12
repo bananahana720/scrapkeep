@@ -1,5 +1,6 @@
 extends Node3D
 
+const Contact := preload("res://src/movement/contact.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
@@ -47,6 +48,7 @@ var _engaged_s := -1.0
 var _clock := 0.0
 var _refused_at := -INF
 var _wall: Node3D
+var _fence_strength := 1.0
 var _wave_marks: Node3D
 var _collar: Node3D
 var _pips: Array[MeshInstance3D] = []
@@ -369,6 +371,7 @@ func _lock(ball: Vector3, beacon: Vector3) -> void:
 	lock_centre.y = ball.y
 	lock_left = float(lock.get("max_s", 60.0))
 	lock_state = "locked"
+	_fence_strength = 1.0
 	_build_wall(radius)
 	_retire_sentry(radius)
 	ctx.events.world_fact.emit("arena_locked", lock_centre)
@@ -476,11 +479,23 @@ func _ride_fence() -> void:
 	if impact <= 0.0:
 		return
 	var y := ball.y - lock_centre.y + WALL_BASE
-	var clear := y - Tuning.RADIUS > WALL_HEIGHT or y + Tuning.RADIUS < 0.0
-	if clear or SpeedTier.of(impact, ctx.player.tuning.tier_cruise()) == SpeedTier.BLAZING:
+	if y - Tuning.RADIUS > _fence_height() or y + Tuning.RADIUS < 0.0:
 		_unlock(false)
-	else:
-		ctx.player.set_velocity_now(velocity.bounce(normal), "arena_wall")
+		return
+	if impact >= Contact.BUMP_MIN_SPEED:
+		var speed := SpeedTier.fraction(impact, ctx.player.tuning.tier_cruise())
+		ctx.events.bumped.emit(ball + normal * Tuning.RADIUS, -normal, impact)
+		if speed >= 1.0 or ctx.player.drive_heading().dot(normal) > 0.0:
+			_fence_strength -= speed * speed
+		if _fence_strength <= 0.0:
+			_unlock(false)
+			return
+		_wall.scale.y = _fence_height() / WALL_HEIGHT
+	ctx.player.set_velocity_now(velocity.bounce(normal), "arena_wall")
+
+
+func _fence_height() -> float:
+	return lerpf(WALL_BASE, WALL_HEIGHT, _fence_strength)
 
 
 const FENCE_ALPHA := 0.3
