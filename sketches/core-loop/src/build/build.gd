@@ -544,7 +544,7 @@ class Reaction:
 	func flash(buffs, now: float) -> void:
 		if buffs == null or flashes.is_empty():
 			return
-		if count > 1 and last_flash >= 0.0 and now >= last_flash and now - last_flash < 0.15:
+		if last_flash >= 0.0 and now >= last_flash and now - last_flash < 0.15:
 			return
 		last_flash = now
 		for f in flashes:
@@ -561,6 +561,7 @@ class PartHit extends Triggers.Commitment:
 
 func _fit_reactions() -> void:
 	_reactions.clear()
+	_reaction_cells.clear()
 	var held: Array = ctx.run.parts + ctx.run.panels
 	for spec in Parts.active_lenticular_mutations(held) + Parts.active_pair_bonds(held):
 		var kind := Triggers.kind_of(spec.get("trigger", ""))
@@ -571,20 +572,19 @@ func _fit_reactions() -> void:
 		_reactions[kind].add(spec)
 
 
-func _apply_elements(entries: Array[Dictionary], at: Vector3, grouped: bool) -> void:
+func _apply_elements(entries: Array[Dictionary], at: Vector3) -> void:
 	if entries.is_empty() or field == null:
 		return
 	var frame := Engine.get_physics_frames()
 	if frame != _reaction_frame:
 		_reaction_frame = frame
 		_reaction_cells.clear()
-	var cell := Vector2i(roundi(at.x * 0.5), roundi(at.z * 0.5))
+	var cell := Vector3i((at * 0.5).round())
 	for row in entries:
-		if grouped:
-			var seen: Dictionary = _reaction_cells.get_or_add(row.key, {})
-			if seen.has(cell):
-				continue
-			seen[cell] = true
+		var seen: Dictionary = _reaction_cells.get_or_add(row.key, {})
+		if seen.has(cell):
+			continue
+		seen[cell] = true
 		if row.element == "frost":
 			field.frost_patch(at, row.radius, row.source)
 		else:
@@ -593,13 +593,11 @@ func _apply_elements(entries: Array[Dictionary], at: Vector3, grouped: bool) -> 
 
 func _resolve_part_hit(hit: PartHit) -> void:
 	var reaction := hit.reaction
-	var grouped := reaction.count > 1
-	_apply_elements(reaction.elements, hit.at, grouped)
+	_apply_elements(reaction.elements, hit.at)
 	if reaction.damage > 0.0 and is_instance_valid(hit.enemy):
-		var element := "" if grouped or reaction.elements.is_empty() else String(reaction.elements[0].element)
-		item_hit(hit.enemy, reaction.damage * hit.base_proc, element, reaction.damage_part)
+		item_hit(hit.enemy, hit.amount * hit.base_proc, "", reaction.damage_part)
 	reaction.flash(ctx.get("buffs"), ctx.run.stage_time)
-	_apply_elements(reaction.links, hit.at, grouped)
+	_apply_elements(reaction.links, hit.at)
 
 
 func _connect_triggers() -> void:

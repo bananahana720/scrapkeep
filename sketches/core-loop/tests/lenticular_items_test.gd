@@ -250,5 +250,13 @@ func _fight(t) -> void:
 	t.eq("subsequent shots get no upgrade roll", bus.pending.size(), 1)
 	bus.run(build.resolve_commitment, build.loot_rng)
 	t.eq("unfitting the lens ends the bonus hit", damage.size(), 1)
+	game.run.parts.assign(["cell_weapon"])
+	build.recompute(true)
+	field.clear()
+	reacted.clear()
+	game.events.enemy_struck.emit(foe, "ram", 25.0)
+	bus.run(build.resolve_commitment, build.loot_rng)
+	t.eq("one hot hit raises one steam cloud", field.steam_cloud_count(), 1)
+	t.eq("the bonus damage does not set off the same reaction again", reacted, ["heat"])
 	game.free()
 	await process_frame
