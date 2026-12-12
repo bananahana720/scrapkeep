@@ -37,6 +37,7 @@ const NET_DAMP := 0.5
 
 var ctx
 var start_card
+var _pick_on_stop := false
 const START_CARD_TOP := 160.0
 const BRIEFING_CENTRE := 0.6
 var beacon
@@ -342,13 +343,16 @@ func show_start_card() -> void:
 	var host = ctx.root.get_node_or_null("Workshop")
 	var interactive: bool = not ctx.root.bot_driven and not (take != null and take.busy())
 	var briefing: bool = host != null and host.armed
+	var was_open := start_pick_open()
 	start_card.set_interactive(interactive)
 	start_card.set_briefing(briefing)
 	start_card.show_picks(ctx.run, ctx.profile)
 	var view := get_viewport().get_visible_rect().size
 	start_card.position = Vector2((view.x - start_card.size.x) * 0.5,
 		maxf(START_CARD_TOP, (view.y - start_card.size.y) * BRIEFING_CENTRE) if briefing else START_CARD_TOP)
-	if not interactive or not in_stage() or (host != null and host.kit_pick_due()) or start_pick_waits():
+	var offered: bool = interactive and in_stage() and start_card.showing() and not (host != null and host.kit_pick_due()) and not start_pick_waits()
+	_pick_on_stop = offered and briefing and not was_open and start_pick_at_yard() and not _pulled_up()
+	if not offered or _pick_on_stop:
 		start_card.hide_card()
 	if host != null:
 		host.sync_start_card_pointer()
@@ -357,6 +361,16 @@ func show_start_card() -> void:
 
 func start_pick_waits() -> bool:
 	return start_pick_at_yard() and gate.yard_ahead()
+
+
+func pick_on_stop() -> bool:
+	return _pick_on_stop
+
+
+func _pulled_up() -> bool:
+	var player = ctx.player
+	return player.intent.brake_held and player.state.grounded and not player.kit.mounted \
+			and player.planar_velocity().length() <= Tuning.BANK_REST * player.tuning.tier_cruise()
 
 
 func start_pick_open() -> bool:
@@ -916,6 +930,9 @@ func physics_step(delta: float) -> void:
 		return
 	if not in_play():
 		return
+	if _pick_on_stop and _pulled_up():
+		show_start_card()
+		return
 	ctx.run.advance(delta, ctx.player.speed_tier() >= SpeedTier.CRUISE)
 	if state == BEACON or state == GATES or state == LAUNCH:
 		_read_boss_ahead()
@@ -1345,6 +1362,7 @@ func objective_text() -> String:
 
 func _set_state(next: int) -> void:
 	if start_card != null and (next not in [STAGE, BEACON] or ctx.run.stage != 1):
+		_pick_on_stop = false
 		start_card.hide_card()
 	if state == next:
 		return

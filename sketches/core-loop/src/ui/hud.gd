@@ -1578,6 +1578,9 @@ func detour_reading(goal: Dictionary) -> Dictionary:
 	var held_run: bool = is_instance_valid(_detour_site) and _detour_site == _site
 	if (held_run or _detour_done.showing()) and goal_id in ["find_warden", "find_activity"]:
 		return _held_detour(held_run)
+	if game.flow.pick_on_stop() and goal_id in ["find_warden", "find_activity", "break_clamp_crews"]:
+		return {"what": "start_pick", "icon": "obj_scrapper", "color": Palette.AMBER,
+			"words": "%s  Brake for gear" % Keycap.label(Glyphs.of("haul")), "distance": -1}
 	if not Objectives.detour_shown(goal_id):
 		return {}
 	var ball: Vector3 = game.player.shown_position()

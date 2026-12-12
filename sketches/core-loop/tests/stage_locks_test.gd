@@ -486,6 +486,8 @@ func _breakaway() -> void:
 	var panels: int = game.build.scrap.panel_count()
 	var c: Vector3 = locks.lock_centre
 	var rim := Vector3(c.x + float(row["radius_m"]) - 0.4, c.y + 3.0, c.z)
+	game.bot_driven = false
+	game.workshop().armed = true
 	game.player.reset_to(rim, Vector3(35.0, 0.0, 0.0))
 	for i in 6:
 		await physics_frame
@@ -493,8 +495,19 @@ func _breakaway() -> void:
 	_t.eq("the fence releases once", _count("arena_unlocked"), 1)
 	_t.check("breaking out leaves the crew in pursuit", crew.all(func(enemy): return is_instance_valid(enemy) and not enemy.has_meta("yard_crew") and not enemy.is_dead()))
 	_t.check("only clearing the yard earns the panel and clamp pip", not locks.lock_won and locks.cleared == 0 and game.build.scrap.panel_count() == panels)
-	_t.check("the breakaway leaves the start pick available", _card_as_played(game))
+	_t.check("the starter stays stowed through the jump", not paused and not game.flow.start_pick_open())
+	if not paused:
+		game.player.reset_to(game.ctx.terrain.drop_point(c.x, c.z, 1.0))
+		for i in 9:
+			await physics_frame
+		_t.check("a landing alone never takes control", not paused and not game.flow.start_pick_open())
+		game.player.source.hold = {"brake_held": true}
+		for i in 5:
+			await physics_frame
+		_t.check("pulling up to choose opens the three offers", paused and game.flow.start_pick_open() and game.flow.start_card.tiles().size() == 3)
+	_t.check("taking the starter hands the game back", game.flow.take_start_pick(0) and not paused and not game.flow.start_pick_open())
 	game.free()
+	paused = false
 	await process_frame
 
 
