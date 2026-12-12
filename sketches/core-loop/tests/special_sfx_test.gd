@@ -14,7 +14,9 @@ var _t := T.new("special_sfx_test")
 
 func _initialize() -> void:
 	var ids: Array = SfxBank.FILE_SOUNDS.keys()
-	_t.eq("17 specials, the hype drop, 5 jolt layer, 4 crown layer, the Mind quote, 8 arrival and 5 Highdraft roster sounds", ids.size(), 41)
+	_t.eq("41 special, score and roster cues plus two field tool sounds", ids.size(), 43)
+	_t.check("signing and backing out have distinct recordings",
+		SfxBank.samples("field_sign") != SfxBank.samples("field_withdraw"))
 	for id in ids:
 		_t.check("%s has a recipe" % id, SfxBank.has_recipe(id))
 		_t.check("%s has a trim" % id, SfxBank.TRIM_DB.has(id))
