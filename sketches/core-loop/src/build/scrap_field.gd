@@ -83,6 +83,7 @@ var horde_active := false
 
 
 const HORDE_PANEL_CAP := 8
+const HORDE_SCRAP_BURST := 3
 
 
 func _piece_cap() -> int:
@@ -1102,18 +1103,15 @@ func cog_value() -> int:
 	return total
 
 
-# `amount` 1-cog gears in a ring around `at`, placed without the rng.
 func drop_cogs(at: Vector3, amount: int) -> void:
-	_batch_depth += 1
-	for i in amount:
-		var angle := TAU * i / float(maxi(1, amount))
-		_add_cog(at + Vector3(cos(angle) * COG_RING, 1.2, sin(angle) * COG_RING), 1)
-	if _defer_mm_sync and _items.size() <= _piece_cap() + _gear_cap() + 128:
-		_fold_dirty = true
+	begin_batch()
+	if horde_active and amount > 0:
+		_add_cog(at + Vector3.UP * 1.2, amount)
 	else:
-		_fold_gears()
-	_batch_depth -= 1
-	_sync_multimeshes()
+		for i in amount:
+			var angle := TAU * i / float(amount)
+			_add_cog(at + Vector3(cos(angle) * COG_RING, 1.2, sin(angle) * COG_RING), 1)
+	_finish_drop()
 
 
 # A Warden's cogs along the same line as its scrap, offset to one side.
@@ -1170,15 +1168,25 @@ func drop_recovery(terrain, from: Vector3, heading: Vector3, amount: int, count:
 
 
 func drop(at: Vector3, amount: int, rng: RandomNumberGenerator) -> void:
-	_batch_depth += 1
+	begin_batch()
+	var pieces := mini(amount, HORDE_SCRAP_BURST) if horde_active else amount
+	# Roll every unit, so crowd size cannot change the next spill or reward.
 	for i in amount:
-		_add(at + Vector3(rng.randf_range(-2.0, 2.0), 1.2, rng.randf_range(-2.0, 2.0)))
+		var offset := Vector3(rng.randf_range(-2.0, 2.0), 1.2, rng.randf_range(-2.0, 2.0))
+		if i < pieces:
+			var piece := _add(at + offset)
+			if i + pieces < amount:
+				_units[piece] = floori(float(amount - 1 - i) / pieces)
+	_finish_drop()
+
+
+func _finish_drop() -> void:
 	if _defer_mm_sync and _items.size() <= _piece_cap() + _gear_cap() + 128:
 		_fold_dirty = true
 	else:
 		_fold_pieces()
-	_batch_depth -= 1
-	_sync_multimeshes()
+		_fold_gears()
+	end_batch()
 
 
 # The heft part of the reach, monotonic in heft and capped at 18 m.

@@ -43,7 +43,40 @@ func _value_of(field) -> Array:
 	return [pieces, field.cog_value()]
 
 
+func _check_bursts() -> void:
+	var field := Field.new()
+	root.add_child(field)
+	field.setup()
+	var scattered := RandomNumberGenerator.new()
+	var bundled := RandomNumberGenerator.new()
+	scattered.seed = 438
+	bundled.seed = scattered.seed
+	for amount in 38:
+		field.horde_active = false
+		field.drop(Vector3.ZERO, amount, scattered)
+		field.clear()
+		field.horde_active = true
+		field.drop(Vector3.ZERO, amount, bundled)
+		field.drop_cogs(Vector3.ZERO, amount)
+		t.check("horde payout of %d uses up to three pieces and one gear" % amount,
+			field.count() == mini(amount, 3) and field.cog_count() == mini(amount, 1))
+		t.eq("the next drop keeps its roll after paying %d" % amount, bundled.state, scattered.state)
+		var coins := 0
+		var scrap := 0
+		for frame in 90:
+			scrap += field.step(Vector3.ZERO, 0.0, 1.0 / 90.0).size()
+			for value in field.cog_values:
+				coins += int(value)
+		t.eq("pulling in %d pays both totals exactly once" % amount, [scrap, coins], [amount, amount])
+		t.eq("no stale payout after pulling in %d" % amount, _value_of(field), [0, 0])
+	_fight(field, KILLS)
+	var want := KILLS * PER_KILL + 40
+	t.eq("horde drops and the Warden line survive folding", _value_of(field), [want, want])
+	field.queue_free()
+
+
 func _run() -> void:
+	_check_bursts()
 	var want := KILLS * PER_KILL + 40
 	var field = Field.new()
 	root.add_child(field)
