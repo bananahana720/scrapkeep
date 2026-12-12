@@ -569,8 +569,9 @@ func _on_tree_offered(_class_id: String, depth: int, choices: Array) -> void:
 		return
 	var choice := ""
 	if tree.world_one and depth == 1 and choices.size() == 2:
-		var roster_n := maxi(ClassDef.all().size(), 1)
-		choice = String(choices[posmod(seed_value + floori(float(seed_value) / float(roster_n)), choices.size())])
+		var pilots := ClassDef.all().size()
+		var lap := floori(float(seed_value) / pilots)
+		choice = String(choices[posmod(posmod(seed_value, pilots) + lap, choices.size())])
 	else:
 		choice = String(choices[_tree_rng.randi() % choices.size()])
 	if tree.pick(choice):

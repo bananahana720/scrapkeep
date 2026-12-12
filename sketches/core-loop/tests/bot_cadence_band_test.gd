@@ -11,10 +11,15 @@ const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
 const T := preload("res://tests/support/t.gd")
 
-# E1-08 / E3-05: SkillBand.window_share dial, band-driven six-pilot cadence hands across
-# baselines and all 12 Depth-1 opposite-feel keystones, Tarn deaf-bot Beat-3 window without
-# audio/beat reads, Expert-only F active hand across all 6 pilots, and World-1 Depth-1/Depth-2
-# tree pair selection (PILOT-CADENCE.md §§2, 3.1-3.6, 6.1-6.2, 8).
+const PAIRS := {
+	"runner_gunner": ["r_fan_hammer", "r_big_iron"],
+	"pylon_engineer": ["s_static_flutter", "s_rail_lance"],
+	"demolitions_caster": ["k_cluster", "k_keg"],
+	"tarn": ["t_saw_flurry", "t_guillotine"],
+	"tally": ["tl_petty_cash", "tl_compound_interest"],
+	"remembered_cannon": ["c_snap_battery", "c_siege_rail"],
+	"line_splicer": ["p_static_flutter", "p_rail_lance"],
+}
 
 const DT := 1.0 / 90.0
 const TRIALS := 2000
@@ -113,7 +118,7 @@ func _run_live() -> void:
 	await _check_world_one_resume_preserves_saved_tree()
 	_check_no_phantom_windows()
 	_check_active_hand()
-	_check_active_hand_all_six_pilots()
+	_check_active_hand_all_pilots()
 
 	_game.free()
 	_game = null
@@ -666,6 +671,8 @@ func _check_depth1_keystones_cadence() -> void:
 		["tally", Weapons.LEDGER_READER, "tl_compound_interest", 89, WeaponDriver.SHOT_STAMP],
 		["remembered_cannon", Weapons.CANNON_LANE, "c_snap_battery", 97, WeaponDriver.SHOT_RAIL],
 		["remembered_cannon", Weapons.CANNON_LANE, "c_siege_rail", 101, WeaponDriver.SHOT_RAIL],
+		["line_splicer", Weapons.ARC_CASTER, "p_static_flutter", 103, WeaponDriver.SHOT_CHARGED],
+		["line_splicer", Weapons.ARC_CASTER, "p_rail_lance", 107, WeaponDriver.SHOT_CHARGED],
 	]
 	for spec in specs:
 		var pilot := String(spec[0])
@@ -704,16 +711,8 @@ func _check_depth1_keystones_cadence() -> void:
 
 
 func _check_world_one_tree_pair_picks() -> void:
-	var expected_pairs := {
-		"runner_gunner": ["r_fan_hammer", "r_big_iron"],
-		"pylon_engineer": ["s_static_flutter", "s_rail_lance"],
-		"demolitions_caster": ["k_cluster", "k_keg"],
-		"tarn": ["t_saw_flurry", "t_guillotine"],
-		"tally": ["tl_petty_cash", "tl_compound_interest"],
-		"remembered_cannon": ["c_snap_battery", "c_siege_rail"],
-	}
 	var tree = _game.player.tree
-	for pilot in expected_pairs:
+	for pilot in PAIRS:
 		var seen_d1 := {}
 		var seen_d2 := {}
 		for sd in [1, 2, 3, 4]:
@@ -738,7 +737,7 @@ func _check_world_one_tree_pair_picks() -> void:
 				"picks=%s path=%s" % [drv.tree_picks, UpgradeTree.path_to(pilot, drv.tree_picks[1], true) if drv.tree_picks.size() >= 2 else []])
 			if drv.tree_picks.size() >= 2:
 				seen_d2[drv.tree_picks[1]] = true
-		var want: Array = expected_pairs[pilot]
+		var want: Array = PAIRS[pilot]
 		_t.check("%s exercises both opposite-feel Depth-1 keystones %s" % [pilot, want],
 			seen_d1.has(want[0]) and seen_d1.has(want[1]), "seen %s" % [seen_d1.keys()])
 		_t.check("%s navigates Depth-2 moved perks cleanly" % pilot,
@@ -758,12 +757,10 @@ func _check_world_one_tree_pair_picks() -> void:
 
 
 func _check_mixed_roster_depth1_coverage() -> void:
-	# Default mixed-roster runs (class_index_for(sd) == sd % 6) across seeds 0..11 must hit
-	# all 12 World-1 Depth-1 opposite-feel keystones exactly once (no parity lock).
 	var roster: Array = ClassDef.all()
 	var counts := {}
 	var tree = _game.player.tree
-	for sd in range(12):
+	for sd in 2 * roster.size():
 		var cidx: int = BotDriver.class_index_for(sd)
 		var pilot := String(roster[cidx].id)
 		tree.world_one = true
@@ -776,17 +773,11 @@ func _check_mixed_roster_depth1_coverage() -> void:
 		if drv.tree_picks.size() == 1:
 			var k := String(drv.tree_picks[0])
 			counts[k] = int(counts.get(k, 0)) + 1
-	var all_twelve := [
-		"r_fan_hammer", "r_big_iron", "s_static_flutter", "s_rail_lance",
-		"k_cluster", "k_keg", "t_saw_flurry", "t_guillotine",
-		"tl_petty_cash", "tl_compound_interest", "c_snap_battery", "c_siege_rail",
-	]
-	var all_once := counts.size() == 12
-	for k in all_twelve:
-		if int(counts.get(k, 0)) != 1:
-			all_once = false
-	_t.check("default mixed-roster seeds 0..11 exercise all 12 World-1 Depth-1 keystones once each",
-		all_once, "counts=%s" % [counts])
+	var expected := {}
+	for pair in PAIRS.values():
+		for id in pair:
+			expected[id] = 1
+	_t.eq("Two passes through the roster take every first upgrade exactly once", counts, expected)
 	tree.reset("pylon_engineer")
 	_game.combat._rebuild_patterns()
 
@@ -897,7 +888,7 @@ func _check_world_one_resume_preserves_saved_tree() -> void:
 		DirAccess.remove_absolute(p)
 
 
-func _check_active_hand_all_six_pilots() -> void:
+func _check_active_hand_all_pilots() -> void:
 	var rack = _game.combat.actives
 	rack.reset()
 	_game.ctx.tuning.set_option("actives", "on")
