@@ -27,6 +27,7 @@ const CALLERS := {
 	"pump_crew": {"hands": "keeper", "icon": "obj_fabricator", "color": Palette.COPPER},
 	"flume_crew": {"hands": "keeper", "icon": "obj_event", "color": Palette.STEEL},
 	"signal_crew": {"hands": "keeper", "icon": "obj_beacon", "color": Palette.LEDGER_CREAM},
+	"bench_crew": {"hands": "keeper", "icon": "obj_part_press", "color": Palette.SANDSTONE},
 	"dig_crew": {"hands": "keeper", "icon": "obj_vault", "color": Palette.COPPER},
 	"caisson_crew": {"hands": "keeper", "icon": "res_heft", "color": Palette.STEEL},
 	"roost_crew": {"hands": "keeper", "icon": "obj_gate", "color": Palette.SANDSTONE},
@@ -34,6 +35,7 @@ const CALLERS := {
 	"unsigned": {"hands": "keeper", "icon": "cls_patch", "color": Palette.STEEL},
 	"patch": {"hands": "keeper", "icon": "cls_patch", "color": Palette.TURQUOISE},
 	"brindle": {"hands": "fleet", "icon": "fac_fleet", "color": Palette.BRASS},
+	"waking": {"hands": "works", "icon": "fac_reactor", "color": Palette.AMBER},
 	"mind": {"hands": "works", "icon": "fac_mind", "color": Palette.ANCIENT},
 }
 

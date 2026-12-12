@@ -1,6 +1,7 @@
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
+const Lore := preload("res://src/core/lore_rows.gd")
 const Tile := preload("res://src/ui/caller_tile.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Icons := preload("res://src/ui/icons.gd")
@@ -40,6 +41,11 @@ func _initialize() -> void:
 	root.add_child(tile)
 	tile.pilots = [Pilot.new("tarn", "Tarn", Palette.RUST), Pilot.new("pylon_engineer", "Sable", Palette.ARC)]
 
+	var cast := Tile.new()
+	cast.pilots = ClassDef.all()
+	var missing: Array = Lore.SPEAKERS.keys().filter(func(id): return cast.look_of(id).is_empty())
+	_t.eq("Every radio voice has a visible caller", missing, [])
+	cast.free()
 	var hands := {}
 	var seen := {}
 	var twins := ""

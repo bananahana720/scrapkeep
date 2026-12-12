@@ -264,9 +264,16 @@ const CALLERS := {
 	"tarn": {"motif": "tarn", "voice": "fbass", "lift": 12, "pace": 1.3, "bend": 0.7, "mouth": 1.2, "db": 2.0},
 	"tally": {"motif": "tally", "lift": 12, "bend": 0.5, "loose": 0.0, "mouth": 1.35, "drop": -12, "db": 4.0},
 	"cannon": {"motif": "cannon", "lift": 12, "bend": 1.5},
+	"patch": {"motif": "patch", "voice": "clav", "lift": 12, "pace": 0.9, "bend": 1.2, "mouth": 1.25, "drop": -12, "db": 2.5},
 	"pump_crew": {"root": 62, "voice": "mallet", "bend": 1.0, "second": -3, "mouth": 1.2, "db": 7.0},
 	"flume_crew": {"root": 64, "voice": "mallet", "bend": 1.0, "second": -3, "mouth": 1.25, "db": 5.5},
 	"signal_crew": {"root": 67, "voice": "mallet", "bend": 1.0, "second": -3, "mouth": 1.3, "db": 5.0},
+	"dig_crew": {"root": 55, "voice": "tom", "bend": -0.8, "second": 2, "mouth": 1.04, "pace": 1.1, "db": 4.0},
+	"bench_crew": {"root": 60, "voice": "clav", "bend": 0.6, "second": -2, "mouth": 1.24, "pace": 0.84, "db": 3.0},
+	"caisson_crew": {"root": 57, "voice": "mallet", "bend": -1.1, "second": 3, "mouth": 1.1, "pace": 1.16, "db": 5.0},
+	"roost_crew": {"root": 69, "voice": "bell", "bend": 1.4, "second": -4, "mouth": 1.36, "pace": 0.82, "db": 3.0},
+	"crown_watch": {"root": 72, "voice": "chime", "bend": 0.45, "second": -5, "mouth": 1.2, "loose": 0.04, "db": 2.0},
+	"waking": {"root": 48, "voice": "bell", "bend": -2.0, "pace": 1.38, "loose": 0.04, "db": 1.0},
 	"brindle": {"motif": "fleet", "lift": 12, "pace": 1.7, "lean": true, "mouth": 0.95, "db": 3.5},
 	"mind": {"root": 74, "voice": PURE, "grid": true, "db": -2.5},
 }
@@ -518,9 +525,6 @@ static func pilot_quote_id(class_id: String) -> String:
 
 
 const EXTRA_MOTIFS := {}
-const EXTRA_CALLERS := {
-	"patch": {"motif": "patch", "voice": "clav", "lift": 12, "pace": 0.9, "bend": 1.2, "mouth": 1.25, "drop": -12, "db": 2.5},
-}
 const PILOT_ALIASES := {"line_splicer": "patch", "unsigned": "patch"}
 
 
@@ -3028,7 +3032,7 @@ static func _grumble(midi: int) -> PackedFloat32Array:
 
 static func say_id(speaker: String, text: String) -> String:
 	var key := _pilot_key(speaker)
-	if not CALLERS.has(key) and not EXTRA_CALLERS.has(key) and not unknown_callers.has(speaker):
+	if not CALLERS.has(key) and not unknown_callers.has(speaker):
 		unknown_callers[speaker] = true
 		push_warning("sfx_bank: no caller row for '%s'; the line uses Moss's voice" % speaker)
 	return "%s%s|%s" % [SAY, key, text]
@@ -3048,10 +3052,7 @@ static func keep_said(id: String) -> void:
 
 
 static func _caller(speaker: String) -> Dictionary:
-	var key := _pilot_key(speaker)
-	if EXTRA_CALLERS.has(key):
-		return EXTRA_CALLERS[key]
-	return CALLERS.get(key, CALLERS[MOSS])
+	return CALLERS.get(_pilot_key(speaker), CALLERS[MOSS])
 
 
 static func caller_on_grid(speaker: String) -> bool:

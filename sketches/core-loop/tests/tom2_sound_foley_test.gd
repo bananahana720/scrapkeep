@@ -128,7 +128,7 @@ func _check_patch_pilot() -> void:
 		_t.eq("patch (%s): motif_accumulate resolves" % motif, Rows.resolve("motif_accumulate", {"motif": motif}), "motif_accumulate_patch")
 		_t.eq("patch (%s): motif_line resolves" % motif, Rows.resolve("motif_line", {"motif": motif}), "motif_line_patch")
 		_t.eq("patch (%s): motif_stinger resolves" % motif, Rows.resolve("motif_stinger", {"motif": motif}), "motif_stinger_patch")
-	_t.check("patch: caller voice registered and non-silent", SfxBank.EXTRA_CALLERS.has("patch") and Synth.peak(SfxBank.samples(SfxBank.say_id("patch", "Splice holds."))) >= 0.1)
+	_t.check("patch: caller voice registered and non-silent", SfxBank.CALLERS.has("patch") and Synth.peak(SfxBank.samples(SfxBank.say_id("patch", "Splice holds."))) >= 0.1)
 	_t.check("patch: MixRows preserves motif voice/gap budgets", MixRows.VOICE_LIMIT.get("motif_accumulate_patch", 0) == 1 and MixRows.MIN_GAP_MS.get("mind_patch", 0) == 600 and MixRows.MIN_GAP_MS.get("motif_line_patch", 0) == 60)
 
 	var ready_set := {}

@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Lore := preload("res://src/core/lore_rows.gd")
 const Game := preload("res://src/game.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const Rows := preload("res://src/presentation/music_rows.gd")
@@ -57,6 +58,8 @@ func _run() -> void:
 
 
 func _voices() -> void:
+	var missing: Array = Lore.SPEAKERS.keys().filter(func(speaker): return speaker != "unsigned" and not Bank.CALLERS.has(speaker))
+	t.eq("Every named voice has its own recording recipe", missing, [])
 	var heard := {}
 	var quiet: Array = []
 	for speaker in Bank.CALLERS:
@@ -79,10 +82,10 @@ func _voices() -> void:
 # said high so they do not turn into the talking growls he ruled out.
 func _mouths() -> void:
 	var mouthed: Array = Bank.CALLERS.keys().filter(func(speaker: String): return Bank.CALLERS[speaker].has("mouth"))
-	t.eq("everyone alive talks through a mouth; the Cannon and the Foreman do not",
-		Bank.CALLERS.keys().filter(func(speaker: String): return not speaker in mouthed), ["cannon", "mind"])
+	t.eq("Only the three machines speak without a mouth",
+		Bank.CALLERS.keys().filter(func(speaker: String): return not speaker in mouthed), ["cannon", "waking", "mind"])
 	var unsaid: Array = mouthed.filter(func(speaker: String): return not _said_by_mouth(speaker))
-	t.check("a mouthed caller's line is its letters said by its own mouth, and the Cannon's is not", unsaid.is_empty() and mouthed.size() == 10
+	t.check("a mouthed caller's line is its letters said by its own mouth, and the Cannon's is not", unsaid.is_empty() and mouthed.size() == 16
 		and not _said_by_mouth("cannon"), "not said by the mouth: %s" % [unsaid])
 	var plan: Array = Bank._say_plan("sable", "Go on")[0]
 	t.check("the chirp stays on the instrument and each letter after it is said", plan.slice(0, 2).all(func(blip: Array): return blip[6] == "" and blip[5] == "bell")
