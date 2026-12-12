@@ -1,3 +1,4 @@
+# smoke: fixed-fps=90 (all contact comparisons run on the same 90 Hz physics clock)
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
