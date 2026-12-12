@@ -171,6 +171,7 @@ var why_callout
 var prompt_rects := {}
 
 var _slots := AbilitySlots.new()
+var _heading: CenterContainer
 var _objective: Control
 var _status: Control
 var _toasts: VBoxContainer
@@ -464,8 +465,14 @@ func setup(game_ref) -> void:
 	add_child(field_tips)
 	field_tips.setup(game, profile, self)
 
+	_heading = CenterContainer.new()
+	_heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	instruments.add_child(_heading)
 	_objective = ObjectiveView.new()
-	instruments.add_child(_objective)
+	_heading.add_child(_objective)
+	launch_card = LaunchCard.new()
+	_heading.add_child(launch_card)
+	launch_card.visibility_changed.connect(func(): _objective.visible = not launch_card.showing())
 	_status = RunStatus.new()
 	instruments.add_child(_status)
 
@@ -473,8 +480,6 @@ func setup(game_ref) -> void:
 	_toasts.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_toasts.add_theme_constant_override("separation", 4)
 	add_child(_toasts)
-	launch_card = LaunchCard.new()
-	_toasts.add_child(launch_card)
 	_toast_row = HBoxContainer.new()
 	_toast_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_toast_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -562,8 +567,8 @@ func setup(game_ref) -> void:
 	add_child(part_name)
 	danger_mark = DangerMark.new()
 	add_child(danger_mark)
-	_play_pieces.assign([_objective, _status, _toasts, ability_bar, _health, _speed, _cogs, reticle, key_glyphs, first_steps, edge_markers, why_callout, damage_numbers, pickup_lines])
-	_quiet_pieces.assign([_toasts, why_callout, damage_numbers, part_name])
+	_play_pieces.assign([_heading, _status, _toasts, ability_bar, _health, _speed, _cogs, reticle, key_glyphs, first_steps, edge_markers, why_callout, damage_numbers, pickup_lines])
+	_quiet_pieces.assign([_heading, _toasts, why_callout, damage_numbers, part_name])
 
 	_build_ach_toast()
 	_build_lore_pulse()
@@ -1267,16 +1272,15 @@ func layout(size: Vector2) -> void:
 	var toasts := ScreenRegions.rect("toasts", size)
 	var bottom := ScreenRegions.rect("bottom", size)
 
-	if _objective != null:
-		var objective_size: Vector2 = _objective.extent()
-		_objective.size = Vector2(minf(size.x * 0.5, maxf(objective_size.x, 420.0)), objective_size.y)
-		_objective.position = Vector2((size.x - _objective.size.x) * 0.5, top.position.y + 12.0)
+	if _heading != null:
+		_heading.reset_size()
+		_heading.position = Vector2((size.x - _heading.size.x) * 0.5, top.position.y + 12.0)
 	if _plate != null:
 		var plate_size := _plate_size()
 		_plate.size = plate_size
 		_plate.position = Vector2((size.x - plate_size.x) * 0.5, top.position.y + PLATE_TOP)
-		if _objective != null:
-			_objective.position.y = _plate.position.y + plate_size.y + PLATE_GAP
+		if _heading != null:
+			_heading.position.y = _plate.position.y + plate_size.y + PLATE_GAP
 	if part_name != null:
 		part_name.position = Vector2.ZERO
 		part_name.size = size
@@ -1333,7 +1337,7 @@ func _piece_sizes_match() -> bool:
 		return true
 	if _laid_pieces.size() != 12:
 		return false
-	return _laid_pieces[0] == _objective.custom_minimum_size \
+	return _laid_pieces[0] == _heading.get_combined_minimum_size() \
 		and _laid_pieces[1] == _health.size \
 		and _laid_pieces[2] == _armor.size \
 		and int(_laid_pieces[3]) == maxi(ability_bar.slots.size(), AbilityBar.NUMBERED + 2) \
@@ -1348,9 +1352,9 @@ func _piece_sizes_match() -> bool:
 
 
 func _piece_sizes() -> Array:
-	if _objective == null or _health == null or _armor == null or ability_bar == null or _cogs == null or _companion == null or consumable_slot == null or nixie_rail == null:
+	if _heading == null or _health == null or _armor == null or ability_bar == null or _cogs == null or _companion == null or consumable_slot == null or nixie_rail == null:
 		return []
-	return [_objective.custom_minimum_size, _health.size, _armor.size, maxi(ability_bar.slots.size(), AbilityBar.NUMBERED + 2), _plate_size(),
+	return [_heading.get_combined_minimum_size(), _health.size, _armor.size, maxi(ability_bar.slots.size(), AbilityBar.NUMBERED + 2), _plate_size(),
 		_cogs.size, _armor.visible, _companion.visible, consumable_slot.showing(), consumable_slot.piece_rect().size.x, nixie_rail.showing(), nixie_rail.piece_rect().size.x]
 
 
@@ -1380,7 +1384,7 @@ func _plate_size() -> Vector2:
 
 func piece_rects() -> Dictionary:
 	return {
-		"top": [_rect_of(_objective), _rect_of(_status)] + ([_rect_of(_plate)] if _plate != null else []),
+		"top": [_rect_of(_heading), _rect_of(_status)] + ([_rect_of(_plate)] if _plate != null else []),
 		"toasts": [_rect_of(_toasts)],
 		"bottom": [_rect_of(ability_bar), _rect_of(_health), _rect_of(_speed), _rect_of(_cogs), _rect_of(chain_counter)]
 			+ ([_rect_of(_armor)] if _armor.visible else [])
@@ -1499,6 +1503,10 @@ func _ball_rect() -> Rect2:
 	var centre := cam.unproject_position(at)
 	var half := centre.distance_to(cam.unproject_position(at + cam.global_basis.x * Tuning.RADIUS))
 	return Rect2(centre - Vector2(half, half), Vector2(half, half) * 2.0)
+
+
+func objective_rect() -> Rect2:
+	return _objective.get_global_rect() if _objective.is_visible_in_tree() else Rect2()
 
 
 func objective_reading() -> Dictionary:
@@ -2143,7 +2151,7 @@ func drop_toast(text: String) -> void:
 func quiet(on: bool) -> void:
 	_quiet = on
 	if on:
-		for piece in [_toast_row, _toasts, why_callout, damage_numbers, part_name, _ach_panel, _lore_panel]:
+		for piece in [_heading, _toast_row, _toasts, why_callout, damage_numbers, part_name, _ach_panel, _lore_panel]:
 			if piece != null and piece.visible:
 				piece.visible = false
 				_quiet_hid.append(piece)

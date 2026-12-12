@@ -166,6 +166,13 @@ func _run() -> void:
 	_t.check("T2 the panel gone, the stage card and the cold open start", opening.turn() == "title" and flourish.playing and flourish.id == "cold_open"
 			and not flourish.short and hud.launch_card.showing(),
 		"turn '%s', flourish %s short %s, stage card %s" % [opening.turn(), flourish.id, flourish.short, hud.launch_card.showing()])
+	var banner: Rect2 = hud.launch_card.get_global_rect()
+	_t.check("the stage name takes the objective's place above the road", hud.launch_card.is_visible_in_tree()
+			and not hud.objective_rect().has_area() and banner.position.y >= 0.0 and banner.position.y <= 16.0
+			and absf(banner.get_center().x - root.get_visible_rect().size.x * 0.5) < 1.0,
+		"stage %s, objective %s" % [banner, hud.objective_rect()])
+	var dial = _game.radio_deck.dial
+	_t.check("the radio enters quietly", dial.is_visible_in_tree() and not dial.says(), "size %s" % dial.target_size())
 	_t.check("M1 Moss and the plate wait for a first run's cold open", opening.waits("moss") and not _moss_up() and not _plate_up(), "")
 
 	_game.player.set_velocity_now(Vector3.ZERO)
@@ -238,6 +245,10 @@ func _run() -> void:
 	_game.events.warden_engaged.emit(1)
 	_t.check("W1 a Warden fight ends the opening, and every voice has heard its turn", waiting and not opening.live and not opening.waits("plate")
 			and _turns == Opening.VOICES, "waiting %s, live %s, turns %s" % [waiting, opening.live, _turns])
+
+	hud.launch_card.visible = false
+	await _frames(2)
+	_t.check("the objective takes over when the stage name clears", hud.objective_rect().has_area(), "objective hidden")
 
 	# A restart under the take's panel, with the title, the cold open and Moss all held.
 	_turns.clear()

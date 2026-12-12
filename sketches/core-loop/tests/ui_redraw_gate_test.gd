@@ -64,6 +64,7 @@ func _process(_delta: float) -> bool:
 	_frame += 1
 	var hud = _game.hud
 	if _frame == 1:
+		hud.launch_card.visible = false
 		_watch("health", hud._health)
 		_watch("part_name", hud.part_name)
 		_watch("objective", hud._objective)
@@ -87,6 +88,7 @@ func _process(_delta: float) -> bool:
 		if rack != null:
 			rack.rack(ActiveDefs.STARTER, true)
 	if _frame == WARM:
+		_report("the idle objective is on screen", hud.objective_rect().has_area(), "objective %s" % hud.objective_rect())
 		_reset()
 		_runs = hud.layout_runs
 	if _frame == WARM + WINDOW:
@@ -110,9 +112,9 @@ func _process(_delta: float) -> bool:
 		return false
 	if _frame == WARM + WINDOW + 4:
 		_report("changed reading", _count("part_name") >= 1, "the part name drew %d times after a pickup" % _count("part_name"))
-		var under: float = _plate.position.y + _plate.size.y + Hud.PLATE_GAP
-		_report("relayout on size", hud.layout_runs > _runs and absf(hud._objective.position.y - under) < 0.5,
-			"layout ran %d times after the plate's minimum size changed, the objective at %.1f against the plate's end plus the gap %.1f" % [hud.layout_runs - _runs, hud._objective.position.y, under])
+		var under: float = _plate.global_position.y + _plate.size.y + Hud.PLATE_GAP
+		_report("relayout on size", hud.layout_runs > _runs and absf(hud.objective_rect().position.y - under) < 0.5,
+			"layout ran %d times after the plate's minimum size changed, the objective at %.1f against the plate's end plus the gap %.1f" % [hud.layout_runs - _runs, hud.objective_rect().position.y, under])
 		var health = hud._health
 		health.set_reading(0.4, health.color, "", false, Color.WHITE)
 		return false

@@ -43,7 +43,7 @@ var _last_draw_sig: Array = []
 
 func _init() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	size = CHIP
+	size = FOLDED
 
 
 func swell() -> void:
@@ -210,8 +210,9 @@ func _process(delta: float) -> void:
 	_read = deck.reading()
 	var said := "%s|%s|%s" % [_read.get("call", ""), _read.get("dial", ""), _read.get("line", "")]
 	if said != _said:
+		if _said != "":
+			_peek = PEEK
 		_said = said
-		_peek = PEEK
 	var engine = deck.music_engine()
 	for i in LAYERS:
 		var want := 0.0

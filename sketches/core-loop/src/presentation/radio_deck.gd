@@ -127,7 +127,7 @@ func find(id: String) -> bool:
 	if _audio != null:
 		_audio.play("bay_jukebox", 0.0, 1.0, "UI")
 	var before := radio.station
-	if radio.premiere(id, context()) and radio.station != before and dial != null:
+	if radio.premiere(id, context()) and radio.station != before and dial != null and not game.opening.live:
 		dial.swell()
 	game.events.radio_take_found.emit(id, String(t["tier"]), String(t["found"].get("on", "")))
 	_save()

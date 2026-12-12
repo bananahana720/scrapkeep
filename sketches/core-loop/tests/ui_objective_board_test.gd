@@ -276,12 +276,13 @@ func _plate() -> void:
 	var sized := Control.new()
 	sized.size = PLATE_SIZE
 	_hud.mount_plate(sized)
-	var sized_rect := Rect2(sized.position, sized.size)
+	var sized_rect := sized.get_global_rect()
+	var goal_y: float = _hud.objective_rect().position.y
 	var sized_ok: bool = sized_rect.size == PLATE_SIZE and absf(sized_rect.get_center().x - _hud._screen_size().x * 0.5) < 0.5 \
-		and _hud._objective.position.y >= sized_rect.end.y
+		and goal_y >= sized_rect.end.y
 	_hud.unmount_plate()
 	sized.free()
-	_report("O1-6 plate sized only by size", sized_ok, "a Control that sets only size %s is placed at %s with the objective under it at y %.1f" % [PLATE_SIZE, sized_rect, _hud._objective.position.y])
+	_report("O1-6 plate sized only by size", sized_ok, "a Control that sets only size %s is placed at %s with the objective under it at y %.1f" % [PLATE_SIZE, sized_rect, goal_y])
 	_report("O1-6 plate", bad.is_empty() and exact,
 		"a 420 by 44 plate at %s: top-centre, objective under it, inside the screen and the top band, no overlap with the other pieces, counted in the word budget, unmount restores %s; problems %s"
 			% [sizes, exact, bad])
