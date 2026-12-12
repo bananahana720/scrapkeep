@@ -169,9 +169,7 @@ func watch(events) -> void:
 		return
 	_events = events
 	if events.has_signal("stage_entered"):
-		events.stage_entered.connect(func(_stage: int, retry: bool):
-			if retry:
-				dismiss(true))
+		events.stage_entered.connect(func(_stage: int, _retry: bool): dismiss(true))
 
 
 func calm() -> bool:

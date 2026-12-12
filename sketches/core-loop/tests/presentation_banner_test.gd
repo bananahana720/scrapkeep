@@ -85,6 +85,10 @@ func _process(_delta: float) -> bool:
 			var crosshair := screen * 0.5
 			var clear: bool = not rect.intersects(top) and not rect.intersects(prompts) and not rect.intersects(hud_toasts) and not rect.has_point(crosshair) and rect.end.x <= screen.x and rect.position.y >= band.position.y
 			_check("own region", clear, "the banner at %s is in the toasts band (%s) beside the HUD toast column (%s), clear of the top band, the prompts and the crosshair" % [rect, band, hud_toasts])
+			_discover("late_room")
+			_check("prior park card queued", _banner.showing() and _banner.queued() == 1, "the second card should wait for the first")
+			_game.events.stage_entered.emit(2, false)
+			_check("new park drops stale cards", not _banner.showing() and _banner.queued() == 0, "nothing from the previous park should be announced here")
 			print("presentation_banner_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 			quit(0 if _failures == 0 else 1)
 			return true
