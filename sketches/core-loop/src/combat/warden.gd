@@ -799,7 +799,7 @@ func _shrug() -> void:
 
 
 func pulse_lands_within(delta: float) -> bool:
-	return _charging and _charge_time + delta + 0.000001 >= _charge_len
+	return _charging and _charge_time + delta >= _charge_len
 
 
 func _step_pulse(delta: float, inside: bool) -> void:
