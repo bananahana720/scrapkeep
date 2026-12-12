@@ -607,6 +607,8 @@ func _process(delta: float) -> void:
 	if _prewarm_wait >= 0:
 		_step_prewarm()
 	_reaction_clock += delta
+	for key in _wardens:
+		_update_warden(_wardens[key])
 	Bolts.reduce_flashes = FlashGuard.on
 	ScrapField.reduce_flashes = FlashGuard.on
 	if not is_instance_valid(_combat_cached):
@@ -683,17 +685,6 @@ func _process(delta: float) -> void:
 			_tuck_chunks()
 		if not horde_on:
 			_tuck_tick += 1
-		if not _wardens.is_empty():
-			var dead_wardens: Array = []
-			for key in _wardens:
-				var rec: Dictionary = _wardens[key]
-				if not is_instance_valid(rec.warden) or not rec.warden.is_inside_tree():
-					_restore_warden(rec)
-					dead_wardens.append(key)
-				else:
-					_update_warden(rec)
-			for key in dead_wardens:
-				_wardens.erase(key)
 
 
 func air_cue(_factor: float, rose: bool) -> Node3D:
@@ -2735,10 +2726,6 @@ void fragment() {
 	for ksub in kit.find_children("*", "GeometryInstance3D", true, false):
 		(ksub as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		ksub.set_meta("no_shadow", true)
-	for nsub in base.find_children("*", "MeshInstance3D", true, false):
-		var nname := String(nsub.name)
-		if nname == "JawL" or nname == "JawR" or nname.begins_with("Vent") or nname.begins_with("Inner") or nname.begins_with("ArmourSegment"):
-			nsub.set_meta("no_ink", true)
 	InkOutline.apply(base, "warden", _warden_owned(rec))
 	_wardens[warden.get_instance_id()] = rec
 	warden.fit_camera_shell()
@@ -2808,10 +2795,6 @@ func _dress_warden_body(warden) -> void:
 			_hide_warden_tree(child, rec)
 	_hide_warden_tree(kit_node, rec)
 	warden.add_child(body)
-	for bsub in body.find_children("*", "MeshInstance3D", true, false):
-		var bname := String(bsub.name)
-		if bname.begins_with("Vent") or bname.begins_with("Inner") or bname.begins_with("ArmourSegment"):
-			bsub.set_meta("no_ink", true)
 	InkOutline.apply(body, "warden", _warden_owned(rec))
 	var id: int = warden.get_instance_id()
 	for p in rec.players:
@@ -3514,11 +3497,11 @@ func _update_warden(rec: Dictionary) -> void:
 		rim.emission = plate.emission if cued else Palette.ANCIENT
 		rim.albedo_color = rim.emission
 		rim.emission_energy_multiplier = plate.emission_energy_multiplier if cued else 0.8
-	if (_tuck_tick % 4) == 0 or warden.chunks_left() != rec.chunks_seen:
+	var levels: int = look_node.lit_levels()
+	if levels != rec.get("lit_levels", -1):
+		rec["lit_levels"] = levels
 		for seam in rec.seams:
-			var vis: bool = seam.source.visible
-			if seam.node.visible != vis:
-				seam.node.visible = vis
+			seam.node.visible = seam.source.visible
 	if not rec.jaws.is_empty():
 		_update_warden_open(rec)
 	if warden.chunks_left() != rec.chunks_seen or warden.chunk_cracked() != rec.get("last_cracked", false) or warden.staggered() != rec.get("last_staggered", false):

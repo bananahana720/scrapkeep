@@ -2469,7 +2469,7 @@ static func warm_status_views() -> Array[Node3D]:
 
 
 func _ensure_status_rig(frost_on := false, arc_on := false, slag_on := false, stagger_on := false) -> void:
-	var pool: HordePool = HordePool.for_root(world_root) as HordePool
+	var pool := HordePool.for_root(world_root) as HordePool if pooled_archetype and _lod_horde_active else null
 	if not is_instance_valid(_status_rig):
 		_status_arc_rng.seed = 0x57A7 + int(radius * 100.0)
 		var pooled_rig: Node3D = pool.acquire_status_rig() if pool != null else null
