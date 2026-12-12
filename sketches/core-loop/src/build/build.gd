@@ -183,6 +183,11 @@ var _stage_pay_stage := -1
 var _stage_pay_cached := 1.0
 var _horde_loot_accum := 0.0
 var _reactions: Dictionary[int, Reaction] = {}
+var _charged_hit: Reaction
+var _hit_count := 0
+var _charge_after := 0
+var _seam := {}
+var _weld_scrap := 0
 var _live: Array = []
 var _discovered := {}
 var _armed := {}
@@ -490,8 +495,21 @@ func post_trigger(kind: int, source: String, proc: float, at: Vector3, enemy: No
 	if flow != null and not flow.in_play():
 		return
 	bus.post(Triggers.Commitment.new(kind, source, proc, at, enemy, amount, 0, origin_part, extra_context))
-	if not bus.in_pass and _reactions.has(kind):
-		bus.post(PartHit.new(kind, _reactions[kind], at, enemy))
+	if bus.in_pass:
+		return
+	var reaction: Reaction = _reactions.get(kind)
+	if kind == Triggers.Kind.ON_HIT:
+		if reaction == null and _charged_hit == null:
+			return
+		if source == SYNERGY_KIND or source == "fusion" or (_combat != null and _combat.pending_item_hit()):
+			return
+		if _charged_hit != null:
+			_hit_count += 1
+			if _hit_count == _charge_after:
+				_hit_count = 0
+				reaction = _charged_hit
+	if reaction != null:
+		bus.post(PartHit.new(kind, reaction, at, enemy))
 
 
 # Fit once when gear changes. A shot already in flight keeps that loadout.
@@ -554,10 +572,24 @@ func _fit_reactions() -> void:
 	_reactions.clear()
 	_reaction_cells.clear()
 	var held: Array = ctx.run.parts + ctx.run.panels
+	_seam = {}
+	_charged_hit = Reaction.new() if "runner_overclock" in held else null
+	if _charged_hit == null:
+		_hit_count = 0
+	if "rivet_seam" not in held:
+		_weld_scrap = 0
 	for spec in Parts.active_lenticular_mutations(held) + Parts.active_pair_bonds(held):
+		if spec.get("part_id") == "rivet_seam":
+			_seam = spec
+			continue
 		var kind := Triggers.kind_of(spec.get("trigger", ""))
 		if kind < 0:
 			continue
+		if kind == Triggers.Kind.ON_HIT and _charged_hit != null:
+			_charged_hit.add(spec)
+			if spec.get("part_id") == "runner_overclock":
+				_charge_after = spec.every
+				continue
 		if not _reactions.has(kind):
 			_reactions[kind] = Reaction.new()
 		_reactions[kind].add(spec)
@@ -1158,6 +1190,8 @@ func _on_scrap_collected(_amount: int, _at: Vector3, _total: int) -> void:
 
 
 func _on_run_started(_class_id_value: String) -> void:
+	_hit_count = 0
+	_weld_scrap = 0
 	_director_cached = null
 	_redraw_defer = false
 	_redraw_dirty = false
@@ -1702,6 +1736,19 @@ func _step_armor(ball: Vector3, delta: float) -> void:
 		run.metrics["reverse_seconds"] += delta
 
 
+func _weld(count: int) -> void:
+	if _seam.is_empty():
+		return
+	_weld_scrap += count
+	if _weld_scrap < _seam.every:
+		return
+	var repairs := floori(float(_weld_scrap) / _seam.every)
+	_weld_scrap %= int(_seam.every)
+	ctx.run.heal(repairs * _seam.heal)
+	if ctx.buffs != null:
+		ctx.buffs.post_short_flash("lenticular_rivet_seam", "cat_defense", Palette.AMBER, 1.2, "", _seam.name, true)
+
+
 func _trigger_pickups(taken: Array[Vector3], horde: bool) -> void:
 	var pickup := Triggers.Kind.ON_PICKUP
 	var per_item: bool = effects.by_kind.has(pickup)
@@ -1737,6 +1784,7 @@ func collect_pickups(ball: Vector3, speed: float, delta: float) -> void:
 		for value in scrap.expired_values:
 			ctx.run.note_spill_expired(value)
 	if not taken.is_empty():
+		_weld(taken.size())
 		ctx.run.add_scrap(ShiftVariants.loose_scrap_value(ctx.run, taken.size()), taken[0])
 	if not taken.is_empty() or _horde_pickup_count > 0:
 		_trigger_pickups(taken, horde_now)

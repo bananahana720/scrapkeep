@@ -528,155 +528,11 @@ const LENTICULAR_MUTATIONS := {
 		"text": "Every fourth hit snaps an extra arc sting.",
 		"every": 4, "damage": 8.0, "reach_m": 6.0,
 	},
-	"vent_baffle": {
-		"id": "baffle_vent", "part_id": "vent_baffle", "name": "Baffle Vent",
-		"hook": "element_field", "trigger": "on_dash", "element": "heat", "verb_tag": "vent_puff",
-		"text": "Boost ignition clears frost beneath and warms the track.",
-		"radius_m": 3.5, "duration_s": 2.0,
-	},
-	"winch_pawl": {
-		"id": "pawl_bite", "part_id": "winch_pawl", "name": "Pawl Bite",
-		"hook": "grapple_verb", "trigger": "on_smash", "verb_tag": "ratchet_tug",
-		"text": "Reel impacts lock a short tug that keeps targets bunched.",
-		"pull_speed": 10.0, "duration_s": 0.8,
-	},
-	"spring_shims": {
-		"id": "shim_hop", "part_id": "spring_shims", "name": "Shim Hop",
-		"hook": "grapple_verb", "trigger": "on_land", "verb_tag": "apex_magnet",
-		"text": "Peak jumps pulse a 4m scrap draw under the hull.",
-		"radius_m": 4.0, "pull_bonus": 1.35,
-	},
-	"live_line": {
-		"id": "live_tracer", "part_id": "live_line", "name": "Live Tracer",
-		"hook": "grapple_verb", "trigger": "on_hit", "element": "arc", "verb_tag": "line_mark",
-		"text": "Line-locked targets spark +12% arc damage on first contact.",
-		"bonus": 0.12, "duration_s": 2.0,
-	},
 	"relay_convergence": {
 		"id": "ring_spark", "part_id": "relay_convergence", "name": "Ring Spark",
 		"hook": "element_field", "trigger": "on_charge_release", "element": "arc", "verb_tag": "relay_arc",
 		"text": "Full relay rings discharge an arc strip across nearby puddles.",
 		"radius_m": 5.5, "damage": 9.0,
-	},
-	"cap_relay": {
-		"id": "cap_discharge", "part_id": "cap_relay", "name": "Cap Discharge",
-		"hook": "trigger_bus", "trigger": "on_charge_release", "element": "arc", "verb_tag": "special_arc",
-		"text": "Banking a special charge vents a 4.5m static spark.",
-		"radius_m": 4.5, "damage": 6.0,
-	},
-	"vault_battery": {
-		"id": "vault_ring", "part_id": "vault_battery", "name": "Vault Ring",
-		"hook": "grapple_verb", "trigger": "on_vault", "verb_tag": "vault_shock",
-		"text": "Vault kicks kick up a 4m knock ring at launch.",
-		"radius_m": 4.0, "knock": 8.0,
-	},
-	"sprint_cell": {
-		"id": "sprint_draft", "part_id": "sprint_cell", "name": "Sprint Draft",
-		"hook": "trigger_bus", "trigger": "on_speed_tier_up", "verb_tag": "slip_wake",
-		"text": "Spending sprint leaves a narrow slip draft behind.",
-		"bonus": 0.08, "duration_s": 1.6,
-	},
-	"cloak_flask": {
-		"id": "mist_seam", "part_id": "cloak_flask", "name": "Mist Seam",
-		"hook": "element_field", "trigger": "on_cloak_break", "element": "frost", "verb_tag": "cloak_frost",
-		"text": "Leaving cloak lays a 3.5m frost patch behind you.",
-		"radius_m": 3.5, "duration_s": 2.5,
-	},
-	"quick_spool": {
-		"id": "fast_wind", "part_id": "quick_spool", "name": "Fast Wind",
-		"hook": "trigger_bus", "trigger": "on_speed_tier_up", "verb_tag": "speed_rewind",
-		"text": "Top speed ticks shave 0.3s off special cooldown.",
-		"shave_s": 0.3,
-	},
-	"reserve_tank": {
-		"id": "reserve_vent", "part_id": "reserve_tank", "name": "Reserve Vent",
-		"hook": "trigger_bus", "trigger": "on_charge_release", "verb_tag": "empty_spark",
-		"text": "Draining the last charge drops an emergency knock puff.",
-		"radius_m": 4.0, "knock": 7.0,
-	},
-	"tracer_round": {
-		"id": "hot_trace_round", "part_id": "tracer_round", "name": "Hot Trace",
-		"hook": "element_field", "trigger": "on_hit", "element": "heat", "verb_tag": "range_sear",
-		"text": "Far hits sear a brief heat dot onto the floor.",
-		"radius_m": 2.2, "duration_s": 1.5,
-	},
-	"light_frame": {
-		"id": "bank_shave", "part_id": "light_frame", "name": "Bank Shave",
-		"hook": "grapple_verb", "trigger": "on_rebound", "verb_tag": "corner_trim",
-		"text": "Sharp wall kicks trim 0.25s off boost cooldown.",
-		"shave_s": 0.25,
-	},
-	"glide_vane": {
-		"id": "rime_glide", "part_id": "glide_vane", "name": "Rime Glide",
-		"hook": "element_field", "trigger": "on_land", "element": "frost", "verb_tag": "glide_chill",
-		"text": "Long glides drop a chilled ring where you touch down.",
-		"radius_m": 3.5, "duration_s": 2.0,
-	},
-	"grapple_coil": {
-		"id": "coil_sweep", "part_id": "grapple_coil", "name": "Coil Sweep",
-		"hook": "grapple_verb", "trigger": "on_smash", "verb_tag": "line_rake",
-		"text": "Long tether pulls sweep loose scrap along the cord.",
-		"reach_m": 5.0,
-	},
-	"anchor_spring": {
-		"id": "anchor_thump", "part_id": "anchor_spring", "name": "Anchor Thump",
-		"hook": "grapple_verb", "trigger": "on_vault", "verb_tag": "vault_slam",
-		"text": "Vault release plants an anchor thump at your takeoff point.",
-		"radius_m": 4.5, "knock": 9.0,
-	},
-	"low_rider": {
-		"id": "slope_hug", "part_id": "low_rider", "name": "Slope Hug",
-		"hook": "trigger_bus", "trigger": "on_land", "verb_tag": "heavy_drop",
-		"text": "Low roll weight turns steep landings into +12% impact shock.",
-		"bonus": 0.12, "radius_m": 4.0,
-	},
-	"rivet_seam": {
-		"id": "seam_patch", "part_id": "rivet_seam", "name": "Seam Patch",
-		"hook": "trigger_bus", "trigger": "on_pickup", "verb_tag": "scrap_mend",
-		"text": "Every fiftieth scrap piece pops a 2 HP weld spark.",
-		"every": 50, "heal": 2.0,
-	},
-	"crush_guard": {
-		"id": "guard_push", "part_id": "crush_guard", "name": "Guard Push",
-		"hook": "trigger_bus", "trigger": "on_damage_taken", "verb_tag": "crush_vent",
-		"text": "Blunted hits push nearby machines back 3m.",
-		"radius_m": 3.5, "knock": 8.0,
-	},
-	"magnet_coil": {
-		"id": "coil_sting", "part_id": "magnet_coil", "name": "Coil Sting",
-		"hook": "grapple_verb", "trigger": "on_pickup", "element": "arc", "verb_tag": "scrap_arc",
-		"text": "Fast scrap pulls crackle a tiny static pop on pickup.",
-		"chance": 0.12, "damage": 4.0,
-	},
-	"fast_hands": {
-		"id": "quick_rig", "part_id": "fast_hands", "name": "Quick Rig",
-		"hook": "trigger_bus", "trigger": "on_pickup", "verb_tag": "rig_haste",
-		"text": "Fresh pickups grant a 1.5s roll-speed flick.",
-		"bonus": 0.08, "duration_s": 1.5,
-	},
-	"cell_weapon": {
-		"id": "weapon_spark_cell", "part_id": "cell_weapon", "name": "Spark Primer",
-		"hook": "element_field", "trigger": "on_hit", "element": "heat", "verb_tag": "slot_heat",
-		"text": "First bolt from each cell leaves a brief heat scorch.",
-		"radius_m": 2.5, "damage": 5.0,
-	},
-	"cell_movement": {
-		"id": "movement_gust_cell", "part_id": "cell_movement", "name": "Draft Primer",
-		"hook": "trigger_bus", "trigger": "on_speed_tier_up", "verb_tag": "slot_gust",
-		"text": "Spent movement cells kick a quick tailwind burst.",
-		"bonus": 0.1, "duration_s": 1.2,
-	},
-	"cell_special": {
-		"id": "special_arc_cell", "part_id": "cell_special", "name": "Arc Primer",
-		"hook": "element_field", "trigger": "on_charge_release", "element": "arc", "verb_tag": "slot_arc",
-		"text": "Charged special releases ping the closest machine with arc.",
-		"reach_m": 7.0, "damage": 7.0,
-	},
-	"cell_smash": {
-		"id": "smash_frost_cell", "part_id": "cell_smash", "name": "Rime Primer",
-		"hook": "element_field", "trigger": "on_smash", "element": "frost", "verb_tag": "slot_frost",
-		"text": "Smash cells chill the floor ring around each impact.",
-		"radius_m": 4.0, "duration_s": 2.0,
 	},
 }
 
@@ -844,6 +700,8 @@ const MAKER_STORIES := {
 static func lenticular_mutation(part_id: String) -> Dictionary:
 	if LENTICULAR_MUTATIONS.has(part_id):
 		return (LENTICULAR_MUTATIONS[part_id] as Dictionary).duplicate(true)
+	if Items.MICRO_MUTATIONS.has(part_id):
+		return Items.micro_of(part_id)
 	var base := micro_mutation(part_id)
 	if not base.is_empty():
 		return base
@@ -866,15 +724,9 @@ static func lenticular_mutation(part_id: String) -> Dictionary:
 	return {}
 
 
-static func lenticular_ids() -> Array:
-	return LENTICULAR_MUTATIONS.keys()
-
-
 static func active_lenticular_mutations(held: Array) -> Array:
-	var out: Array = active_micro_mutations(held)
+	var out := []
 	var seen := {}
-	for entry in out:
-		seen[entry.part_id] = true
 	for id in held:
 		if seen.has(id):
 			continue

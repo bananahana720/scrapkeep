@@ -44,6 +44,14 @@ func _initialize() -> void:
 	t.check("every flat CATALOGUE and Items item has a lenticular micro-mutation", missing_muts.is_empty(), str(missing_muts))
 	t.check("every CATALOGUE and flat Items entry has a maker story", missing_stories.is_empty(), str(missing_stories))
 
+	var discrepancies := []
+	for pid in Parts.CATALOGUE.keys() + Items.flat_item_ids():
+		var listed := Parts.lenticular_mutation(pid)
+		var fitted := Parts.active_lenticular_mutations([pid, pid])
+		if fitted != ([] if listed.is_empty() else [listed]):
+			discrepancies.append(pid)
+	t.check("the description and the fitted effect agree, including duplicate copies", discrepancies.is_empty(), str(discrepancies))
+
 	var panel_missing: Array = []
 	for pid in Panels.ROWS:
 		if Panels.micro_of(pid).is_empty() or Panels.story_of(pid).is_empty():
@@ -258,5 +266,67 @@ func _fight(t) -> void:
 	bus.run(build.resolve_commitment, build.loot_rng)
 	t.eq("one hot hit raises one steam cloud", field.steam_cloud_count(), 1)
 	t.eq("the bonus damage does not set off the same reaction again", reacted, ["heat"])
+	# Check the sting on dry ground first. Water conducts a separate hit.
+	foe.global_position = at + Vector3.RIGHT * 21.0
+	field.clear()
+	game.run.parts.assign(["runner_overclock"])
+	build.recompute(true)
+	bus.clear()
+	damage.clear()
+	var live := []
+	for strike in range(1, 9):
+		if strike == 3:
+			game.run.parts.append("light_frame")
+			build.recompute(true)
+		if strike == 7:
+			game.events.enemy_struck.emit(foe, "fusion", 12.0)
+			bus.run(build.resolve_commitment, build.loot_rng)
+		var before := damage.size()
+		game.events.enemy_struck.emit(foe, "runner", 25.0)
+		bus.run(build.resolve_commitment, build.loot_rng)
+		if damage.size() != before:
+			live.append(strike)
+	t.eq("Overclock counts direct hits through a refit and ignores chain damage", live, [4, 8])
+	t.eq("Overclock has exactly two bonus hits", damage.size(), 2)
+	for strike in 3:
+		game.events.enemy_struck.emit(foe, "ram", 25.0)
+	game.run.parts.clear()
+	build.recompute(true)
+	game.run.parts.assign(["runner_overclock"])
+	build.recompute(true)
+	game.events.enemy_struck.emit(foe, "ram", 25.0)
+	bus.run(build.resolve_commitment, build.loot_rng)
+	t.eq("unfitting Overclock discharges it", damage.size(), 2)
+	foe.global_position = at + Vector3.RIGHT * 1.5
+	reacted.clear()
+	for strike in 3:
+		game.events.enemy_struck.emit(foe, "ram", 25.0)
+	bus.run(build.resolve_commitment, build.loot_rng)
+	t.eq("the fourth hit also conducts through water", reacted, ["arc"])
+	t.eq("water holds one arc zone", field.zone_count(), 1)
+	t.eq("wet ground does not duplicate the instant sting", damage.size(), 3)
+	var before_zaps: float = foe.hp
+	for pulse in 5:
+		field.step(0.25)
+		bus.run(build.resolve_commitment, build.loot_rng)
+	t.check("the charged water hurts the enemy", foe.hp < before_zaps)
+	t.eq("water pulses cannot charge their own Overclock", damage.size(), 3)
+	game.run.parts.assign(["rivet_seam"])
+	build.recompute(true)
+	build.scrap.clear()
+	game.run.hp = game.run.max_hp - 10.0
+	var start_hp: float = game.run.hp
+	var start_scrap: int = game.run.scrap
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 415
+	var welds := []
+	for pieces in [49, 1, 101, 48, 1]:
+		build.scrap.drop_line(at - Vector3.UP * 1.2, Vector3.FORWARD, 0.0, pieces, rng)
+		for tick in 4:
+			build.collect_pickups(at, 0.0, 1.0 / 90.0)
+			bus.run(build.resolve_commitment, build.loot_rng)
+		welds.append(int(game.run.hp - start_hp))
+	t.eq("the hull collected all 200 scrap", game.run.scrap - start_scrap, 200)
+	t.eq("Rivet Seam keeps the remainder and pays both welds from a large haul", welds, [0, 2, 6, 6, 8])
 	game.free()
 	await process_frame

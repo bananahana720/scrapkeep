@@ -1065,7 +1065,7 @@ func _door_announce(hit: Dictionary) -> void:
 	_detect_before(enemy, kind, result)
 	var outer := _pending
 	_pending = {"id": enemy.get_instance_id(), "kind": kind, "force": force, "part": result["part"], "dunk": hit["dunk"],
-		"bonus": hit["bonus"], "result": result}
+		"bonus": hit["bonus"], "result": result, "source": hit["cls"]}
 	hit["hp_before"] = _hp_of(enemy)
 	var outer_impact := last_impact
 	last_impact = {"key": hit["impact"], "enemy": enemy.get_instance_id()} if hit["impact"] != "" else {}
@@ -1561,6 +1561,10 @@ func _reset_ledger() -> void:
 
 func delivered_damage() -> Dictionary:
 	return _ledger
+
+
+func pending_item_hit() -> bool:
+	return _pending.get("source") == "item_proc"
 
 
 func pending_strike_result(enemy: Node3D) -> Dictionary:
