@@ -1,5 +1,7 @@
 extends SceneTree
 
+const ExperimentFiles := preload("res://tests/support/experiment_files.gd")
+
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const PilotGlance := preload("res://src/presentation/pilot_glance.gd")
 const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
@@ -296,29 +298,24 @@ func _check_exp01_secondary_motion_parity_and_clearance() -> void:
 	live_a.setup_spring_bone_prototype(false)
 	var_a_pod.free()
 
-	var exp_dir := "/home/andrew/Projects/scrapkeep/artifacts/local/exp/EXP-01"
-	if DirAccess.dir_exists_absolute("/home/andrew/Projects/scrapkeep"):
-		DirAccess.make_dir_recursive_absolute(exp_dir)
-		var payload := {
-			"experiment": "EXP-01",
-			"winner": "variant_b_verlet_360hz",
-			"variant_a": variant_a,
-			"variant_b": {
-				"substep_hz": 360,
-				"dome_clamp_m": PilotLiveliness.DOME_CLEARANCE_RADIUS_M,
-				"worst_60_vs_90_rad": snappedf(worst_60_90, 0.00001),
-				"worst_60_vs_120_rad": snappedf(worst_60_120, 0.00001),
-				"worst_dome_radius_m": snappedf(worst_dome_b, 0.0001),
-				"min_bounce_rad": snappedf(min_bounce_b, 0.0001),
-				"pilots": variant_b,
-			},
-		}
-		var jf := FileAccess.open(exp_dir.path_join("metrics.json"), FileAccess.WRITE)
-		if jf != null:
-			jf.store_string(JSON.stringify(payload, "\t"))
-		var sf := FileAccess.open(exp_dir.path_join("summary.md"), FileAccess.WRITE)
-		if sf != null:
-			sf.store_string("# EXP-01: 3D Multi-Link Secondary Motion\n\n- **Winner:** Variant B (Deterministic 360 Hz-substepped Verlet `SkeletonModifier3D` with dome radial clamp)\n- **60/90/120 Hz Pose Parity:** worst 60v90 = %.5f rad, worst 60v120 = %.5f rad\n- **Glass Dome Clearance:** worst tip radius = %.4f m (< 0.9800 m)\n- **Visual Bounce:** min peak secondary excursion = %.3f rad\n- **Variant A Comparison:** `SpringBoneSimulator3D` mounted cleanly with 3 `SpringBoneCollisionCapsule3D` colliders (dome radius %.4f m) but depends on variable `SceneTree` delta and lacks outer spherical dome clamping.\n" % [worst_60_90, worst_60_120, worst_dome_b, min_bounce_b, a_dome_r])
+	var exp_dir := ExperimentFiles.directory("EXP-01")
+	var payload := {
+		"experiment": "EXP-01",
+		"winner": "variant_b_verlet_360hz",
+		"variant_a": variant_a,
+		"variant_b": {
+			"substep_hz": 360,
+			"dome_clamp_m": PilotLiveliness.DOME_CLEARANCE_RADIUS_M,
+			"worst_60_vs_90_rad": snappedf(worst_60_90, 0.00001),
+			"worst_60_vs_120_rad": snappedf(worst_60_120, 0.00001),
+			"worst_dome_radius_m": snappedf(worst_dome_b, 0.0001),
+			"min_bounce_rad": snappedf(min_bounce_b, 0.0001),
+			"pilots": variant_b,
+		},
+	}
+	check(ExperimentFiles.write(exp_dir.path_join("metrics.json"), JSON.stringify(payload, "\t")), "write motion metrics")
+	var summary := "# EXP-01: 3D Multi-Link Secondary Motion\n\n- **Winner:** Variant B (Deterministic 360 Hz-substepped Verlet `SkeletonModifier3D` with dome radial clamp)\n- **60/90/120 Hz Pose Parity:** worst 60v90 = %.5f rad, worst 60v120 = %.5f rad\n- **Glass Dome Clearance:** worst tip radius = %.4f m (< 0.9800 m)\n- **Visual Bounce:** min peak secondary excursion = %.3f rad\n- **Variant A Comparison:** `SpringBoneSimulator3D` mounted cleanly with 3 `SpringBoneCollisionCapsule3D` colliders (dome radius %.4f m) but depends on variable `SceneTree` delta and lacks outer spherical dome clamping.\n" % [worst_60_90, worst_60_120, worst_dome_b, min_bounce_b, a_dome_r]
+	check(ExperimentFiles.write(exp_dir.path_join("summary.md"), summary), "write motion summary")
 
 	painter.free()
 	stage.free()

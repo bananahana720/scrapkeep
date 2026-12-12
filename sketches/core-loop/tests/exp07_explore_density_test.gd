@@ -1,5 +1,7 @@
 extends SceneTree
 
+const ExperimentFiles := preload("res://tests/support/experiment_files.gd")
+
 const T := preload("res://tests/support/t.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
@@ -10,7 +12,6 @@ const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 
-const ARTIFACT_DIR := "/home/andrew/Projects/scrapkeep/artifacts/local/exp/EXP-07"
 const SEEDS := [1, 2, 3, 4, 5, 6, 7, 8]
 const BOT_SECONDS := 25.0
 const CRUISE_MPS := 18.0
@@ -301,11 +302,9 @@ func _pick_winner(base_g: Dictionary, a_g: Dictionary, b_g: Dictionary) -> Dicti
 
 
 func _write_artifacts(graph_summary: Dictionary, bot_summary: Dictionary, winner: Dictionary) -> void:
-	DirAccess.make_dir_recursive_absolute(ARTIFACT_DIR)
+	var dir := ExperimentFiles.directory("EXP-07")
 	var doc := {"experiment": "EXP-07", "variants": graph_summary, "bot_stage1": bot_summary, "recommendation": winner}
-	var jf := FileAccess.open(ARTIFACT_DIR + "/results.json", FileAccess.WRITE)
-	jf.store_string(JSON.stringify(doc, "\t"))
-	jf.close()
+	_t.check("write discovery metrics", ExperimentFiles.write(dir.path_join("results.json"), JSON.stringify(doc, "\t")), dir)
 	var lines := [
 		"# EXP-07: Exploration Pocket & Grapple-Cache Density",
 		"",
@@ -326,6 +325,4 @@ func _write_artifacts(graph_summary: Dictionary, bot_summary: Dictionary, winner
 	lines.append("- **Winner:** `%s` (`CAP=%d`, `MIN_DRAWN=%d`) with `Graph.LINE/DECK/UNDER` vertical grapple caches (`vertical_grapple_caches`)." % [winner["winner_id"], int(winner["cap"]), int(winner["min_drawn"])])
 	lines.append("- Effective off-spine yield (`discovered * discovery_rate`): Variant A = `%.2f` vs Variant B = `%.2f`." % [float(winner["a_effective_yield"]), float(winner["b_effective_yield"])])
 	lines.append("- Discovery delta vs Baseline: `+%.2f` sites/stage (`+%.1f s` traversal delta)." % [float(winner["discovery_delta_vs_baseline"]), float(winner["traversal_delta_s"])])
-	var mf := FileAccess.open(ARTIFACT_DIR + "/summary.md", FileAccess.WRITE)
-	mf.store_string("\n".join(lines) + "\n")
-	mf.close()
+	_t.check("write discovery summary", ExperimentFiles.write(dir.path_join("summary.md"), "\n".join(lines) + "\n"), dir)

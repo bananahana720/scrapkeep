@@ -1,5 +1,7 @@
 extends SceneTree
 
+const ExperimentFiles := preload("res://tests/support/experiment_files.gd")
+
 const T := preload("res://tests/support/t.gd")
 const WorldLook := preload("res://src/presentation/world_look.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
@@ -7,7 +9,6 @@ const Palette := preload("res://src/core/palette.gd")
 const Bars := preload("res://src/core/defence_bars.gd")
 const Game := preload("res://src/game.gd")
 
-const ARTIFACT_DIR := "/home/andrew/Projects/scrapkeep/artifacts/local/exp/EXP-08"
 const HAZARD_MIN_DE := 25.0
 const W2_DISTRICTS := {
 	"pit": ["pit_moab_rim", "pit_copper_benches", "pit_headframe_collar"],
@@ -89,7 +90,9 @@ func _check_w2_specs() -> void:
 
 
 func _run_vulkan_capture() -> void:
-	DirAccess.make_dir_recursive_absolute(ARTIFACT_DIR + "/renders")
+	var dir := ExperimentFiles.directory("EXP-08")
+	if not _t.check("prepare district capture folder", DirAccess.make_dir_recursive_absolute(dir.path_join("renders")) == OK, dir):
+		return
 	var vp := root.get_viewport_rid()
 	RenderingServer.viewport_set_measure_render_time(vp, true)
 	var game = Game.new()
@@ -199,15 +202,15 @@ func _run_vulkan_capture() -> void:
 		for _i in 3:
 			await process_frame
 		var near_img := root.get_texture().get_image()
-		var near_path := "%s/renders/%s_near.png" % [ARTIFACT_DIR, v["id"]]
-		near_img.save_png(near_path)
+		var near_path := "%s/renders/%s_near.png" % [dir, v["id"]]
+		_t.check("save near view", near_img.save_png(near_path) == OK, near_path)
 
 		cam.global_transform = cam_far
 		for _i in 3:
 			await process_frame
 		var far_img := root.get_texture().get_image()
-		var far_path := "%s/renders/%s_far.png" % [ARTIFACT_DIR, v["id"]]
-		far_img.save_png(far_path)
+		var far_path := "%s/renders/%s_far.png" % [dir, v["id"]]
+		_t.check("save far view", far_img.save_png(far_path) == OK, far_path)
 
 		for e in spawned:
 			if is_instance_valid(e):
@@ -234,9 +237,8 @@ func _run_vulkan_capture() -> void:
 	cam.free()
 	game.free()
 	await process_frame
-	var f := FileAccess.open(ARTIFACT_DIR + "/render_metrics.json", FileAccess.WRITE)
-	f.store_string(JSON.stringify(render_metrics, "\t"))
-	f.close()
+	_t.check("write district metrics", ExperimentFiles.write(dir.path_join("render_metrics.json"),
+		JSON.stringify(render_metrics, "\t")), dir)
 
 
 static func _luma709(c: Color) -> float:
