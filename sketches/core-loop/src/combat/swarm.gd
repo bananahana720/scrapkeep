@@ -61,8 +61,10 @@ func size() -> int:
 func add(drone: Node3D) -> int:
 	if drones.is_empty():
 		centre = drone.global_position
+	var index := drones.size()
 	drones.append(drone)
-	return drones.size() - 1
+	drone.died.connect(func(_at: Vector3, _value: int): drones[index] = null, CONNECT_ONE_SHOT)
+	return index
 
 
 func alive() -> Array:

@@ -55,6 +55,7 @@ func _run() -> void:
 	await process_frame
 	await _test_pool_resets()
 	await _test_lod_bands()
+	await _test_new_formation(ball)
 
 	_game.free()
 	quit(_t.verdict())
@@ -70,6 +71,35 @@ func _clear_enemies() -> void:
 	if _game.combat != null:
 		_game.combat.horde_pool.clear()
 		_game.combat.spatial_hash.clear()
+
+
+func _test_new_formation(ball: Vector3) -> void:
+	_clear_enemies()
+	var leader = _game.combat.spawn_enemy("swarm_remnant", ball + Vector3.FORWARD * 25.0)
+	var old = leader.swarm
+	for i in 4:
+		_game.combat.spawn_enemy("swarm_remnant", ball + Vector3.LEFT * (17.0 + i * 4.0))
+	for drone in get_nodes_in_group("enemy"):
+		drone.set_hitstop_frozen(true)
+	for tick in 6:
+		await physics_frame
+	leader.take_damage(leader.hp + 1.0)
+	await process_frame
+	await process_frame
+	var fresh = _game.combat.spawn_enemy("swarm_remnant", ball + Vector3.RIGHT * 35.0)
+	_t.check("The rack reuses its retired body in a fresh formation", fresh == leader and fresh.swarm != old and fresh.swarm.lead() == fresh)
+	_t.eq("A fallen leader leaves exactly five drones behind", old.alive().size(), 5)
+	_t.check("The old rack promotes a survivor", old.lead() != fresh and old.lead().swarm == old)
+	old.scatter(ball)
+	_t.check("Scattering one formation leaves its replacement alone", not fresh.is_knocked() and fresh.swarm.scatters == 0)
+
+	var guard = _game.combat.fleet.spawn_guard(ball, ball + Vector3.BACK * 12.0, "chaser")
+	var last = guard.alive()[0]
+	last.take_damage(last.hp + 1.0)
+	await process_frame
+	await process_frame
+	var recruit = _game.combat.spawn_enemy("chaser", ball + Vector3.BACK * 16.0)
+	_t.check("Reusing the last body cannot rebuild a broken guard", recruit == last and guard.alive().is_empty())
 
 
 func _test_lod_bands() -> void:

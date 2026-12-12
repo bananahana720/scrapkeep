@@ -36,6 +36,8 @@ class SingleGuard extends RefCounted:
 
 	func _init(enemy: Node3D) -> void:
 		_enemy = enemy
+		if _enemy != null:
+			_enemy.died.connect(func(_at: Vector3, _value: int): _enemy = null, CONNECT_ONE_SHOT)
 
 	func alive() -> Array:
 		return [_enemy] if is_instance_valid(_enemy) and not _enemy.is_dead() else []
@@ -48,7 +50,6 @@ var combat
 var holds
 var habits := Habits.new()
 var mind_memory: Array = []
-var swarms: Array = []
 var packs: Array = []
 var last_pack := {}
 var scatters := 0
@@ -70,9 +71,7 @@ func setup(ctx_ref, combat_ref) -> void:
 	holds.setup(ctx)
 	habits.bind(ctx.events)
 	ctx.events.run_started.connect(func(_class_id: String): reset_run())
-	ctx.events.stage_entered.connect(func(_stage: int, _retry: bool):
-		swarms.clear()
-		_warm_scripts())
+	ctx.events.stage_entered.connect(_warm_scripts.unbind(2))
 	ctx.events.enemy_pinned.connect(_on_pinned)
 
 
@@ -82,7 +81,6 @@ func events():
 
 func reset_run() -> void:
 	mind_memory.clear()
-	swarms.clear()
 	packs.clear()
 	last_pack = {}
 
@@ -134,7 +132,6 @@ func dress(kind: String, spec: Dictionary) -> Dictionary:
 	if kind == "swarm_remnant":
 		if _joining == null:
 			_joining = Swarm.new(self)
-			swarms.append(_joining)
 		out["swarm"] = _joining
 	return out
 
@@ -159,7 +156,6 @@ func spawn_guard(home: Vector3, at: Vector3, kind := "swarm_remnant") -> Object:
 	if kind != "swarm_remnant":
 		return SingleGuard.new(combat.spawn_enemy(kind, at))
 	_joining = Swarm.new(self, home)
-	swarms.append(_joining)
 	var swarm = _joining
 	combat.spawn_enemy("swarm_remnant", at)
 	_joining = null
