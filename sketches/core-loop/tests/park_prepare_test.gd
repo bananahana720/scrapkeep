@@ -171,9 +171,6 @@ func _check_tick_builds(holder: Node3D) -> void:
 func _wait_ready(terrain, index: int) -> void:
 	var frames := 0
 	while not terrain.is_ready(index) and frames < BUILD_FRAMES_MAX:
-		# Fixed-fps tests can consume the whole frame limit before workers get a timeslice.
-		if frames % 8 == 0:
-			OS.delay_msec(1)
 		await process_frame
 		frames += 1
 
