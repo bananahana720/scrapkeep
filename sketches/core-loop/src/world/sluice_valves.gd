@@ -11,6 +11,9 @@ const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 
 class ValveBiteBody extends StaticBody3D:
+	func anchor_velocity() -> Vector3:
+		return Vector3.ZERO
+
 	func anchor_point(_point: Vector3, _from = null) -> Vector3:
 		return global_position
 

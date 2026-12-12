@@ -795,7 +795,7 @@ class AnchorBalloon:
 	func anchor_velocity() -> Vector3:
 		return Vector3.ZERO
 
-	func anchor_point(_at: Vector3) -> Vector3:
+	func anchor_point(_at: Vector3, _from = null) -> Vector3:
 		if is_instance_valid(_bite_socket) and _bite_socket.is_inside_tree():
 			return _bite_socket.global_position
 		return global_position

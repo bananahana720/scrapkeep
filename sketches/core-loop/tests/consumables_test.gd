@@ -287,6 +287,11 @@ func _check_anchor_flare() -> void:
 		"valid=%s height=%s bites=%s count=%d" % [valid_b, height_ok, bites_360, _combat.active_balloons().size()])
 	# Expire balloon cleanly via time step.
 	if valid_b:
+		_player.grapple_to(balloon.global_position, Vector3.BACK, balloon)
+		_t.check("a hit becomes a live pivot at the balloon's socket",
+			_player.kit.anchor_body == balloon and _player.kit.anchor.is_equal_approx(balloon.anchor_point(Vector3.ZERO))
+			and _player.kit.rope > 14.0 and _player.kit.rope < 23.0, str(_player.kit.anchor))
+		_player.release_grapple()
 		balloon.time_left = 0.01
 		await _sim(3)
 	_t.check("anchor_flare expires cleanly after lifetime", _combat.active_balloons().is_empty())

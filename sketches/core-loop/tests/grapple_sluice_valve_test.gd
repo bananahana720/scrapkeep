@@ -137,6 +137,12 @@ func _check_player_hook_yank_and_chain_pivot() -> void:
 		pb.chain.active() and pb.chain.pivots == 1 and pb.chain.links == 0,
 		str(pb.chain.snapshot()))
 
+	var swing := {"transform": Transform3D(Basis.IDENTITY, bite.global_position + Vector3.RIGHT * 8.0),
+		"step": DT, "linear_velocity": Vector3(10.0, 0.0, 14.0)}
+	Augments.apply(pb.kit, pb.state, pb.tuning, pb.intent, Basis.IDENTITY, swing)
+	t.check("a taut line pulls toward the valve and preserves swing speed",
+		swing.linear_velocity.x < 0.0 and is_equal_approx(swing.linear_velocity.z, 14.0), str(swing.linear_velocity))
+
 	# Mid-swing pull turns wheel about local Z and arms warning state.
 	var warned := false
 	for _i in 20:
