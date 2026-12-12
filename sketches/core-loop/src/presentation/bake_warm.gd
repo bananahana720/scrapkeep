@@ -41,7 +41,6 @@ const PocketFog := preload("res://src/world/events/pocket_fog.gd")
 const CaveIns := preload("res://src/world/events/cave_ins.gd")
 const Flood := preload("res://src/world/flood.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
-const WardenScript := preload("res://src/combat/warden.gd")
 const Effects := preload("res://src/combat/effects.gd")
 const ElementField := preload("res://src/build/element_field.gd")
 const W50AssetHooks := preload("res://src/presentation/w50_asset_hooks.gd")
@@ -215,13 +214,13 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 						var kit = load(sp)
 						if kit is Script and not _queue.has(kit):
 							_queue.append(kit)
-				_warm_stage_extras(world)
+				_warm_stage_extras()
 			if not is_warmed():
 				set_process(true)
 			return
 
 
-func _warm_stage_extras(world: int = 1) -> void:
+func _warm_stage_extras() -> void:
 	if not is_inside_tree():
 		return
 	if not _warm.has("build_cpu"):
@@ -234,10 +233,8 @@ func _warm_stage_extras(world: int = 1) -> void:
 			Accretion.warm_part_mesh(String(id))
 	if not _warm.has("tom_gpu_warm"):
 		_warm["tom_gpu_warm"] = true
-		var ec := load("res://src/presentation/enemy_clips.gd") as GDScript
-		if ec != null:
-			for k in ec.ROWS.keys():
-				ec.library(String(k))
+		for k in EnemyClips.ROWS:
+			EnemyClips.library(String(k))
 		for glb_path in [
 			"res://assets/models/vfx/boss_shutter_vent.glb",
 			"res://assets/models/world_props/w1_sluice_gauge_tower.glb",
@@ -443,39 +440,8 @@ func _warm_stage_extras(world: int = 1) -> void:
 			var pfx: Variant = pres.get("player_fx")
 			if pfx != null and pfx.has_method("warm_canvas"):
 				pfx.warm_canvas()
-	var live_holders: Array[Node3D] = []
-	var world_gpu_key := "world_gpu:%d" % world
-	if not _warm.has(world_gpu_key):
-		_warm[world_gpu_key] = true
-		var ground_ref = ctx.spawner.get("ground") if ctx != null and ctx.spawner != null else null
-		var kits_to_warm: Array = WORLD_KITS.get(world, []).duplicate()
-		if world in [1, 2] and not kits_to_warm.has(WardenScript):
-			kits_to_warm.append(WardenScript)
-		for item in kits_to_warm:
-			if item is Script:
-				warm(item)
-				var kh := Node3D.new()
-				kh.process_mode = Node.PROCESS_MODE_DISABLED
-				holder.add_child(kh)
-				spawn_into(item, kh, ctx.player, ground_ref)
-				live_holders.append(kh)
-		for rig_path in WORLD_RIGS.get(world, []):
-			warm(rig_path)
-			var packed_rig: Variant = _held.get(String(rig_path))
-			if packed_rig is PackedScene:
-				var rh := Node3D.new()
-				rh.process_mode = Node.PROCESS_MODE_DISABLED
-				holder.add_child(rh)
-				var rig_inst := (packed_rig as PackedScene).instantiate()
-				if rig_inst != null:
-					rh.add_child(rig_inst)
-					for body in rig_inst.find_children("*", "CollisionObject3D", true, false):
-						if body is CollisionObject3D:
-							body.collision_layer = 0
-							body.collision_mask = 0
-					death_warm(rh)
 	_uncull(holder)
-	_drop_stage_extra_later(holder, live_holders)
+	_drop_stage_extra_later(holder)
 
 
 static func warm_wave_shaders(holder: Node3D) -> int:
@@ -535,13 +501,11 @@ static func warm_wave_shaders(holder: Node3D) -> int:
 	return count
 
 
-func _drop_stage_extra_later(holder: Node3D, live_holders: Array[Node3D] = []) -> void:
+func _drop_stage_extra_later(holder: Node3D) -> void:
 	var tree := get_tree()
 	if tree == null:
 		return
 	var drawn := 0
-	var glowed := live_holders.is_empty()
-	var want_draws := 3 if glowed else 4
 	for _i in 12:
 		if is_instance_valid(holder) and holder.is_inside_tree():
 			var vp := get_viewport()
@@ -552,16 +516,7 @@ func _drop_stage_extra_later(holder: Node3D, live_holders: Array[Node3D] = []) -
 		await tree.process_frame
 		if Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME) > 0:
 			drawn += 1
-			if not glowed and drawn >= 2 and is_instance_valid(holder):
-				glowed = true
-				for kh in live_holders:
-					if is_instance_valid(kh):
-						for enemy_node in kh.get_children():
-							if enemy_node is Node3D and enemy_node.get("kind") != null:
-								EnemyClips.seat(enemy_node as Node3D)
-						glow_warm(kh)
-				_uncull(holder)
-			if drawn >= want_draws:
+			if drawn >= 3:
 				break
 	if is_instance_valid(holder):
 		holder.queue_free()
