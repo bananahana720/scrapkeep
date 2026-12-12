@@ -343,14 +343,18 @@ func _test_horde_no_28m_truncation_and_no_drops(ball: Vector3) -> void:
 	var defer_before: Array = []
 	for i in 28:
 		defer_before.append(enemies[i].hp)
-	var noop_stage := func(_h: Dictionary) -> void: pass
-	var queue_stage := func(_h: Dictionary) -> void:
+	var event := {"during_hit": false}
+	var queue_stage := func(_target, _kind, _force) -> void:
+		event.during_hit = _game.combat.door.in_pass()
 		for i in 28:
 			_game.combat.deal_proc_hit(enemies[i], "arc", 5.0, Vector3.FORWARD, 0.0, "", "item_proc")
-	_game.combat.door.pass_hit({}, {
-		"armour": queue_stage, "caps": noop_stage, "crit": noop_stage, "announce": noop_stage,
-		"plates": noop_stage, "health": noop_stage, "execute": noop_stage, "events": noop_stage,
-	})
+	_game.ctx.events.enemy_struck.connect(queue_stage, CONNECT_ONE_SHOT)
+	_game.combat.strike(plated_far, "arc", 1.0, "", "weapon")
+	_t.check("a real hit triggers 28 procs inside the damage pass", event.during_hit)
+	var still_waiting := true
+	for i in 28:
+		still_waiting = still_waiting and enemies[i].hp == defer_before[i]
+	_t.check("queued damage stays outside the triggering hit", still_waiting)
 	await physics_frame
 	var drained_all := true
 	for i in 28:

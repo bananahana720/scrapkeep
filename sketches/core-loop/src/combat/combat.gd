@@ -400,14 +400,15 @@ var _sentry := {}
 var _pulse_left := 0.0
 var _cloak_held := 0.0
 var _actions := {}
-var door := DamageDoor.new()
+var door := DamageDoor.new(
+	{"armour": _door_armour, "caps": _door_caps, "crit": _door_crit,
+		"announce": _door_announce, "plates": _door_plates, "health": _door_health,
+		"execute": _door_execute, "events": _door_events})
 var _deferred_procs: Array = []
 var _draining_procs := false
 var _pressure_chasers := 0
 var churn
 var boils
-var _strike_stages := {}
-var _strike_stages_ordered: Array[Callable] = []
 var spatial_hash := SpatialHash.new()
 var horde_pool := HordePool.new()
 var lod_preset := DEFAULT_LOD_PRESET
@@ -420,11 +421,6 @@ var _reaction_lean_target: Node3D = null
 
 
 func _init() -> void:
-	_strike_stages = {"armour": _door_armour, "caps": _door_caps, "crit": _door_crit,
-		"announce": _door_announce, "plates": _door_plates, "health": _door_health,
-		"execute": _door_execute, "events": _door_events}
-	_strike_stages_ordered = [_door_armour, _door_caps, _door_crit,
-		_door_announce, _door_plates, _door_health, _door_execute, _door_events]
 	door.hook("hit", "primer_mesh", _hook_primer_mesh)
 	door.hook("hit", "companion_ram", _hook_companion_ram)
 	door.hook("hit", "companion_assist", _hook_companion_assist)
@@ -948,8 +944,8 @@ func strike(enemy: Node3D, kind: String, force: float, part := "", source := "",
 		reel = has_kit and is_reel_impact(kind, player_node.smash_landing == enemy)
 		if has_kit and (dunk > 0.0 or reel):
 			enemy.set_meta(REEL_MARK, _clock)
-	var hit := door.pass_hit_ordered({"enemy": enemy, "kind": kind, "force": force, "part": part, "source": source,
-		"impact": impact, "dunk": dunk, "chip": chip}, _strike_stages_ordered)
+	var hit := door.pass_hit({"enemy": enemy, "kind": kind, "force": force, "part": part, "source": source,
+		"impact": impact, "dunk": dunk, "chip": chip})
 	if reel:
 		_note_reel(enemy, float(hit.get("result", {}).get("dealt", 0.0)))
 

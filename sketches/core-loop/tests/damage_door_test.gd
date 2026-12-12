@@ -11,7 +11,7 @@ extends SceneTree
 # 3. hooks per event per hit stay at or under HOOK_CAP, and a hook past the cap is refused;
 # 4. the wear trail keeps its bypass: a patch hit removes HP through the door's one health
 #    measure but makes no door pass, runs no hook and publishes no enemy_struck;
-# 5. combat's stage table maps every ORDER stage to its own _door_<stage> method, so the
+# 5. combat's live callbacks match the declared stage names and order, so the
 #    traced order is the order the real stage code ran in (a swapped entry fails);
 # 6. 100 kill-and-respawn cycles leave the run owner's parts, relics, tree picks and
 #    companion unchanged: each cycle kills a chaser through the door, then the owner's own
@@ -29,7 +29,7 @@ const KILL_EVERY := 10
 const DEFLECT_EVERY := 7
 const CYCLES := 100
 const BIG := 1.0e9
-const EXPECTED_CHECKS := 35
+const EXPECTED_CHECKS := 37
 
 var _t := T.new("damage_door_test")
 var _game
@@ -91,6 +91,7 @@ func _run_checks() -> void:
 		return
 	_check_declared(door)
 	_check_mapping(combat, door)
+	_check_subscriptions(combat, door)
 	_check_cap(door)
 	_check_order(combat, door)
 	_check_bypass(combat, door)
@@ -108,21 +109,32 @@ func _check_declared(door) -> void:
 		"health at %d of %d stages; hooks follow the last" % [door.ORDER.find("health"), door.ORDER.size()])
 
 
-# The trace names a stage as pass_hit calls it, so the trace alone cannot tell which code ran
-# under each name: the table is checked against ORDER directly.
 func _check_mapping(combat, door) -> void:
-	var table: Dictionary = combat.get("_strike_stages")
-	var keys: Array = table.keys()
-	keys.sort()
-	var want: Array = door.ORDER.duplicate()
-	want.sort()
-	_t.eq("combat's stage table names exactly the ORDER stages", keys, want)
-	var wrong := []
-	for stage in door.ORDER:
-		var fn: Callable = table.get(stage, Callable())
-		if not fn.is_valid() or fn.get_method() != "_door_" + stage:
-			wrong.append("%s->%s" % [stage, fn.get_method() if fn.is_valid() else "none"])
-	_t.check("each stage runs its own _door_ method", wrong.is_empty(), "mismatched %s" % [wrong])
+	var expected: Array = door.ORDER.map(func(label): return "_door_" + label)
+	var actual := []
+	var bound := true
+	for fn: Callable in door.stages:
+		actual.append(String(fn.get_method()))
+		bound = bound and fn.is_valid() and fn.get_object() == combat
+	_t.eq("the live callbacks run in damage order", actual, expected)
+	_t.check("each stage is bound to the combat owner", bound)
+
+
+func _check_subscriptions(combat, door) -> void:
+	var calls := []
+	var second := func(_hit: Dictionary): calls.append("second")
+	var first := func(_hit: Dictionary):
+		calls.append("first")
+		door.unhook("kill", "first")
+		door.hook("kill", "second", second)
+	door.hook("kill", "first", first)
+	var a := _spawn("chaser", Vector3(0.0, 0.0, 4.0), false)
+	combat.strike(a, "arc", a.max_hp * 10.0, "", "weapon")
+	_t.eq("changing hooks during a strike leaves that hit alone", calls, ["first"])
+	var b := _spawn("chaser", Vector3(0.0, 0.0, 5.0), false)
+	combat.strike(b, "arc", b.max_hp * 10.0, "", "weapon")
+	_t.eq("the next strike uses the replacement hook once", calls, ["first", "second"])
+	door.unhook("kill", "second")
 
 
 # Fills every event to its cap with recording hooks; the production hooks already seated

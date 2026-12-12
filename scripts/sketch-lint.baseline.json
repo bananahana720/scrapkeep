@@ -520,7 +520,7 @@
     "sketches/core-loop/tests/customize_slots_test.gd": 4,
     "sketches/core-loop/tests/dam_gates_test.gd": 2,
     "sketches/core-loop/tests/dam_variety_test.gd": 8,
-    "sketches/core-loop/tests/damage_door_test.gd": 15,
+    "sketches/core-loop/tests/damage_door_test.gd": 14,
     "sketches/core-loop/tests/danger_mark_source_test.gd": 10,
     "sketches/core-loop/tests/danger_read_grammar_test.gd": 5,
     "sketches/core-loop/tests/day_arc_sky_test.gd": 2,
