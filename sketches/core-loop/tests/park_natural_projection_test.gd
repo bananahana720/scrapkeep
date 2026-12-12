@@ -2,6 +2,7 @@ extends SceneTree
 
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const Schema := preload("res://src/world/park/park_schema.gd")
 const T := preload("res://tests/support/t.gd")
 const EventGround := preload("res://src/world/events/event_ground.gd")
@@ -139,7 +140,7 @@ func _hide_on_controls(handler) -> void:
 	var live = game.world.terrain.map()
 	var park_row: Dictionary = {}
 	for candidate in live.park.park_rows:
-		if String(candidate.get("recipe", "")) != "" and not String(candidate.recipe).begins_with("greybox:") \
+		if not ParkRecipes.row_paths(candidate).is_empty() \
 				and game.world.terrain.geometry_root(game.world.terrain.stage).find_child("Park_" + String(candidate.id), true, false) != null:
 			park_row = candidate
 			break
@@ -164,6 +165,7 @@ func _hide_on_controls(handler) -> void:
 	var home: Vector3 = node.position
 	var shown := node.visible
 	var bodies := node.find_children("*", "StaticBody3D", true, false)
+	t.check("the chosen GLB starts with its collider in place", not bodies.is_empty() and (bodies[0] as Node3D).global_position.y > home.y - 10.0)
 	EventGround.set_overlay(game.world, row, record, true)
 	t.check("the swap hides the hide_on row and parks it down", not node.visible and node.position.y < home.y - 300.0, "%s -> %s" % [home, node.position])
 	t.check("its collider body rides the parked node", not bodies.is_empty() and (bodies[0] as Node3D).global_position.y < home.y - 300.0, str(bodies))
