@@ -86,13 +86,13 @@ const SLOT_VERBS := {"weapon": "select", "special": "select", "smash": "winch", 
 const BAR_ROW := ["weapon", "special", "line", "ultimate"]
 
 const FANTASY := {
-	"pylon_engineer": "Plant a beachhead, launch like a cannonball.",
-	"runner_gunner": "Sprint through anything. Fire as you go.",
+	"pylon_engineer": "Vault off walls. Launch from pylons.",
+	"runner_gunner": "Sprint and fire through crowds.",
 	"demolitions_caster": "Vanish in smoke. Light the line.",
 	"tarn": "Claw in close. Clamp, then rend.",
-	"tally": "Tap the circuit. Pull the pack. Discharge.",
-	"remembered_cannon": "The Mind's guns. Call the shot.",
-	"line_splicer": "Join two hooks to shock the gap.",
+	"tally": "Pull them together. Discharge.",
+	"remembered_cannon": "Line them up. Fire downrange.",
+	"line_splicer": "Hook twice. String live wire.",
 }
 
 const DIFFICULTY := {"pylon_engineer": 3, "runner_gunner": 1, "demolitions_caster": 2, "tarn": 2, "tally": 3,

@@ -182,7 +182,7 @@ func _init(class_def: Resource = null, key_id := "", width := 420.0) -> void:
 	box.add_child(moves)
 	var chips := HBoxContainer.new()
 	chips.alignment = BoxContainer.ALIGNMENT_CENTER
-	chips.add_theme_constant_override("separation", 2)
+	chips.add_theme_constant_override("separation", UiTokens.GAP_XS)
 	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	box.add_child(chips)
 	for record in ClassKit.card_keys(def):
