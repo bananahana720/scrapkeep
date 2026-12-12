@@ -147,6 +147,30 @@ func _measure_tick_parity(hz: int) -> Dictionary:
 	return {"hz": hz, "release_speed": release_v.length()}
 
 
+func _check_vertical_winch(player, src, start: Vector3) -> void:
+	var hz := Engine.physics_ticks_per_second
+	for rate in RATES:
+		Engine.physics_ticks_per_second = rate
+		await process_frame
+		var foot := start + Vector3.UP * 6
+		player.reset_to(foot)
+		player.grapple_to(foot + Vector3.UP * 40.0, Vector3.DOWN)
+		src.hold = {"harpoon_held": true, "winch_held": true}
+		var fastest := 0.0
+		for i in 2 * rate:
+			await physics_frame
+			fastest = maxf(fastest, player.state.velocity.y)
+		var rise: float = player.shown_position().y - foot.y
+		_t.check("the winch clears a 20 m terrace in two seconds at %d Hz" % rate,
+			rise > 20.0 and fastest <= player.tuning.f("reel_speed") + 0.01,
+			"rise %.2f m, peak %.2f m/s" % [rise, fastest])
+		player.cut_line()
+		src.hold = {}
+	Engine.physics_ticks_per_second = hz
+	await process_frame
+	player.reset_to(start)
+
+
 func _check_ctrl_input_split() -> bool:
 	var game := Game.new()
 	game.test_mode = true
@@ -197,6 +221,7 @@ func _check_ctrl_input_split() -> bool:
 	# 3. Runtime world winch & body smash respond strictly to winch_held, NOT brake_held.
 	var src := Intent.Scripted.new()
 	game.player.source = src
+	await _check_vertical_winch(game.player, src, start)
 	game.player.grapple_to(start + Vector3(0.0, 6.0, -14.0), Vector3.BACK, null)
 	src.hold = {"harpoon_held": true, "brake_held": true}
 	await physics_frame

@@ -685,7 +685,7 @@ static func _grapple(kit, tuning, intent, body_state, step: float) -> void:
 		if kit.line_state == LINE_SMASH:
 			_haul(kit, tuning, intent, body_state, step)
 		elif anchor_line(kit.anchor_body):
-			_ride_anchor(kit, tuning, intent, body_state, step)
+			_ride(kit, tuning, intent.harpoon_held, body_state, step, kit.anchor_body.anchor_velocity(), Tuning.ANCHOR_MIN_ROPE)
 		elif pole_line(kit):
 			_ride_pole(kit, tuning, intent, body_state, step)
 		elif intent.harpoon_held and kit.grip != "flail":
@@ -693,32 +693,11 @@ static func _grapple(kit, tuning, intent, body_state, step: float) -> void:
 			kit.reel_body = kit.anchor_body
 			kit.reel_left = REEL_GRACE
 		return
-	var to_anchor: Vector3 = kit.anchor - origin
-	var dist := to_anchor.length()
-	if dist < 0.001:
-		return
-	var dir: Vector3 = to_anchor / dist
-	var v: Vector3 = body_state.linear_velocity
-	if kit.winching:
-		kit.rope = maxf(MIN_ROPE, minf(kit.rope, dist))
-		var closing := v.dot(dir)
-		var head := clampf(1.0 - closing / tuning.f("reel_speed"), 0.0, 1.0)
-		if dist > MIN_ROPE:
-			v += dir * tuning.f("reel_force") * head * step
-	if dist > kit.rope:
-		var outward := -v.dot(dir)
-		if outward > 0.0:
-			v += dir * outward
-		v += dir * (dist - kit.rope) * tuning.f("rope_spring")
-	body_state.linear_velocity = v
+	_ride(kit, tuning, kit.winching, body_state, step, Vector3.ZERO, MIN_ROPE)
 
 
 static func anchor_line(body) -> bool:
 	return is_instance_valid(body) and body.is_in_group(ANCHOR_GROUP)
-
-
-static func _ride_anchor(kit, tuning, intent, body_state, step: float) -> void:
-	_ride(kit, tuning, intent, body_state, step, kit.anchor_body.anchor_velocity(), Tuning.ANCHOR_MIN_ROPE)
 
 
 static func _ride_pole(kit, tuning, intent, body_state, step: float) -> void:
@@ -731,7 +710,7 @@ static func _ride_pole(kit, tuning, intent, body_state, step: float) -> void:
 		kit.drop_line("brace")
 		return
 	var carried: Vector3 = body.velocity if body is CharacterBody3D else Vector3.ZERO
-	_ride(kit, tuning, intent, body_state, step, carried, pole_rope(body))
+	_ride(kit, tuning, intent.harpoon_held, body_state, step, carried, pole_rope(body))
 
 
 static func pole_line(kit) -> bool:
@@ -775,15 +754,16 @@ static func pole_rope(body) -> float:
 	return maxf(Tuning.ANCHOR_MIN_ROPE, (float(r) if r != null else 0.0) + Tuning.RADIUS + POLE_CLEAR)
 
 
-static func _ride(kit, tuning, intent, body_state, step: float, carried: Vector3, floor_rope: float) -> void:
+static func _ride(kit, tuning, pull: bool, body_state, step: float, carried: Vector3, floor_rope: float) -> void:
 	var to_anchor: Vector3 = kit.anchor - body_state.transform.origin
 	var dist := to_anchor.length()
 	if dist < 0.001:
 		return
 	var dir := to_anchor / dist
-	if intent.harpoon_held:
+	if pull:
 		_winch_body(kit, tuning, body_state, step, floor_rope)
-		_arrive(kit, tuning, body_state, dir, dist, carried, floor_rope)
+		if kit.on_body:
+			_arrive(kit, tuning, body_state, dir, dist, carried, floor_rope)
 	if dist <= kit.rope:
 		return
 	var v: Vector3 = body_state.linear_velocity
@@ -830,9 +810,9 @@ static func _winch_body(kit, tuning, body_state, step: float, stop := 0.0) -> vo
 		return
 	var dir := to_anchor / dist
 	var v: Vector3 = body_state.linear_velocity
-	var head := clampf(1.0 - v.dot(dir) / tuning.f("reel_speed"), 0.0, 1.0)
 	if dist > stop:
-		v += dir * tuning.f("reel_force") * head * step
+		var gain := clampf(tuning.f("reel_speed") - v.dot(dir), 0.0, tuning.f("reel_force") * step)
+		v += dir * gain
 	kit.rope = maxf(maxf(MIN_ROPE, stop), minf(kit.rope, dist))
 	body_state.linear_velocity = v
 
