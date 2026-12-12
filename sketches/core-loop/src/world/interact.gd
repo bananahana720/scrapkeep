@@ -154,7 +154,7 @@ func _place_park_extras(stage: int) -> void:
 			var wat: Vector2 = w["at"]
 			_spawn_device_on_ground(stage, {"id": wid, "device": "healing_ward", "tier": 1, "pay": "cores", "at": wat, "face": Vector2(0.0, -1.0)})
 		var seed := hash([ctx.rng.seed, ctx.run.run_seed, "world_finds"])
-		for fspec in Secrets.world_find_sites(map_id, seed):
+		for fspec in Secrets.find_sites(map_id, seed, Secrets.WORLD_FINDS):
 			var fid := "find_" + String(fspec["find"])
 			if _owned.any(func(d): return is_instance_valid(d) and d.id == fid):
 				continue

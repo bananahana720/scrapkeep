@@ -147,13 +147,34 @@ func _seeds() -> void:
 
 
 func _sounds() -> void:
-	for id in ["find_drip", "find_radio"]:
+	for id in ["find_drip", "find_radio", "find_patch"]:
 		_t.check("%s has a recipe" % id, SfxBank.has_recipe(id))
 		var wav := SfxBank.loop_stream(id)
 		_t.check("%s loops" % id, wav != null and wav.loop_mode == AudioStreamWAV.LOOP_FORWARD and wav.data.size() > 0)
 		var buf := SfxBank.samples(id)
 		_t.check("%s is not silent" % id, buf.size() > 0 and _peak(buf) > 0.1, "%.2f" % _peak(buf))
 		_t.check("%s seam is quiet" % id, absf(buf[0]) < 0.05 and absf(buf[buf.size() - 1]) < 0.05, "%.3f %.3f" % [buf[0], buf[buf.size() - 1]])
+
+	# Read the keyed signal in 10 ms windows, independently of the note recipe.
+	var signal_buf := SfxBank.samples("find_patch")
+	var beats: Array[int] = []
+	var first := -1
+	var last := -1
+	var run := 0
+	var window := int(SfxBank.RATE * 0.01)
+	for start in range(0, signal_buf.size(), window):
+		if _peak(signal_buf.slice(start, start + window)) > 0.28:
+			if first < 0:
+				first = start
+			last = start
+			run += 1
+		elif run > 0:
+			beats.append(run)
+			run = 0
+	_t.eq("Patch sends four pulses", beats.size(), 4)
+	if beats.size() == 4:
+		_t.check("Short, long, long, short spells P", maxi(beats[0], beats[3]) * 2 < mini(beats[1], beats[2]), str(beats))
+	_t.check("A straight pass at 60 m/s catches a pulse", float(first + signal_buf.size() - last) / SfxBank.RATE < 2.0 * Secrets.RADIO_HEAR_M / 60.0)
 
 
 func _peak(buf: PackedFloat32Array) -> float:

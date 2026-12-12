@@ -379,10 +379,10 @@ const CHAPTERS := [
 	},
 	{
 		"id": "patch.ch4", "cast": "patch", "num": 4, "world": 3,
-		"title": "West Fin Signal",
+		"title": "Highdraft Signal",
 		"accepts": ["patch.wire.w3", "order:wo_patch_3"],
 		"work_order": "wo_patch_3", "alt_loadout": "", "hidden": false,
-		"note": "High on the west fin, Patch aimed a wok dish straight at the Crown Spire and pinned a camp map beside two unmarked radio reels.",
+		"note": "Patch aimed a wok dish straight at the Crown Spire and pinned a camp map beside two unmarked radio reels.",
 		"unlocks_calls": ["call.patch.rogue_tender"], "unlocks_exchanges": [],
 	},
 	{
@@ -763,30 +763,41 @@ const PAIRS := {
 	},
 }
 
+const PATCH_ROGUES := {
+	"rogue_crane": "patch.rogue.w1",
+	"rogue_skip": "patch.rogue.w2",
+	"rogue_tender": "patch.rogue.w3",
+}
+
 const PATCH_TRAIL := {
 	"patch.rogue.w1": {
 		"id": "patch.rogue.w1", "kind": "rogue", "world": 1, "category": "npc",
-		"rogue_kind": "rogue_crane", "reveals": "patch.wire.w1",
+		"reveals": "patch.wire.w1",
 		"name": "Cut Line 14",
 		"hint": "Gate Crane 14 runs on a cut command cable.",
 		"clue": "Down Gate Crane 14 in the Spillway and inspect its frayed line",
-		"log": "Crane 14's command cable was snipped cleanly with insulated shears. A chalk paw-print sticker points toward a bricked room on the dam.",
-		"call": [
-			"Cut its line last Tuesday. Check the bricked wall by powerhouse.",
-			"Crane 14 finally sat down. Warm kettle behind the west rim.",
-			"Snipped that leash with kitchen shears. Brick seam near powerhouse.",
-		],
+		"log": "Crane 14's command cable was snipped cleanly with insulated shears. A paw-print sticker points to a bricked room in the Spillway.",
 	},
 	"patch.wire.w1": {
 		"id": "patch.wire.w1", "kind": "wire", "world": 1, "category": "world",
-		"map": "park_dam", "requires": "patch.rogue.w1",
-		"spots": [
-			{"site": "powerhouse", "at": [120, 530], "face": [0, -1]},
-			{"site": "west_rim_bench", "at": [-236, 192], "face": [-1, -1]},
-		],
+		"requires": "patch.rogue.w1",
+		"spots": {
+			"park_dam": [
+				{"site": "powerhouse", "at": [120, 530], "face": [0, -1],
+					"call": "Snipped that leash with kitchen shears. Check the powerhouse."},
+				{"site": "west_rim_bench", "at": [-236, 192], "face": [-1, -1],
+					"call": "Crane 14 finally sat down. Kettle's on at the west rim."},
+			],
+			"park_flume": [
+				{"site": "weir_mesa", "at": [-560, -620], "face": [-1, 1],
+					"call": "That crane ate my jumper leads. Spares on the weir mesa."},
+				{"site": "south_bench", "at": [-200, 520], "face": [0, -1],
+					"call": "Crane's asleep. Follow the chirping on the south bench."},
+			],
+		},
 		"name": "Warm Kettle Room",
-		"hint": "A faint modem chirp sounds through cracked dam stone.",
-		"clue": "Ram the chirping wall near the powerhouse or west rim bench",
+		"hint": "A faint modem chirp leaks through the masonry.",
+		"clue": "Find the aerial in the Spillway. Ram the wall below it.",
 		"log": "Behind the bricked seam sits a warm kettle, a netbook covered in stickers, and a possum playing very dead beside a spliced cable.",
 		"call": [
 			"Not in. Kettle is yours if you close the bricks behind you.",
@@ -796,27 +807,32 @@ const PATCH_TRAIL := {
 	},
 	"patch.rogue.w2": {
 		"id": "patch.rogue.w2", "kind": "rogue", "world": 2, "category": "npc",
-		"rogue_kind": "rogue_skip", "reveals": "patch.wire.w2",
+		"reveals": "patch.wire.w2",
 		"name": "Cut Line 31",
 		"hint": "Haul Skip 31 still runs an unscheduled ore loop.",
 		"clue": "Down Haul Skip 31 in the Dig and check its brass governor",
 		"log": "Skip 31's governor was shimmed with one of Tally's spare punch-code cards. Chalk arrows lead toward an off-book wire room below.",
-		"call": [
-			"Skip 31 off its loop. Old switchboard waits by barge apron.",
-			"Good hit on 31. Loose wire room tucked near east gallery.",
-			"Shimmed its governor with cardboard and spite. Check the east gallery.",
-		],
 	},
 	"patch.wire.w2": {
 		"id": "patch.wire.w2", "kind": "wire", "world": 2, "category": "world",
-		"map": "park_pit", "alt_map": "park_sinkhole", "requires": "patch.rogue.w2",
-		"spots": [
-			{"site": "barge_apron", "at": [-336, 248], "face": [0, -1]},
-			{"site": "east_gallery", "at": [184, -140], "face": [-1, 0]},
-		],
+		"requires": "patch.rogue.w2",
+		"spots": {
+			"park_pit": [
+				{"site": "barge_apron", "at": [-336, 260], "face": [1, -1],
+					"call": "Skip's off its loop. Try the switchboard by the barge apron."},
+				{"site": "switchback_camp", "at": [184, -140], "face": [-1, 0],
+					"call": "Shimmed that governor with cardboard. Listen near the switchback camp."},
+			],
+			"park_sinkhole": [
+				{"site": "bore_apron", "at": [240, 150], "face": [-1, 0],
+					"call": "Skip threw my switchboard clear across the bore apron. Still chirps."},
+				{"site": "west_cenote", "at": [-318, -205], "face": [1, 0],
+					"call": "Skip's quiet. Hear the echo by the west cenote?"},
+			],
+		},
 		"name": "Tally's Old Board",
-		"hint": "A modem carrier hums behind a sealed Dig gallery.",
-		"clue": "Break the chirping seam by the barge apron or east gallery",
+		"hint": "A modem hums behind the old quarry wall.",
+		"clue": "Follow the chirps in the Dig. Ram the wall below the aerial.",
 		"log": "Tally's old switchboard card sits wired into a brass governor bench. A chalk note reads Borrowed your jumper clips, fixed the echo.",
 		"call": [
 			"Tell Tally I left her clips cleaner than I found them.",
@@ -826,28 +842,32 @@ const PATCH_TRAIL := {
 	},
 	"patch.rogue.w3": {
 		"id": "patch.rogue.w3", "kind": "rogue", "world": 3, "category": "npc",
-		"rogue_kind": "rogue_tender", "reveals": "patch.wire.w3",
+		"reveals": "patch.wire.w3",
 		"name": "Cut Line 7",
 		"hint": "Cable Tender 7 hauls mooring lines for nobody.",
 		"clue": "Down Cable Tender 7 in the Highdraft and trace its spool",
 		"log": "Tender 7's command spool bears a third chalk paw mark and a bearing toward an uncharted Highdraft wire hutch.",
-		"call": [
-			"Tender 7 stopped hauling. West fin hut has my notes.",
-			"Cut that spool loose myself. Check signal butte before the storm.",
-			"Voided Tender 7's service plan. My wok dish faces the west fin.",
-		],
 	},
 	"patch.wire.w3": {
 		"id": "patch.wire.w3", "kind": "wire", "world": 3, "category": "world",
-		"map": "park_islands", "alt_map": "park_crown", "requires": "patch.rogue.w3",
-		"spots": [
-			{"site": "fin_west", "at": [-48, -240], "face": [1, 0]},
-			{"site": "signal_butte", "at": [168, -112], "face": [-1, 1]},
-		],
-		"links_tunes": ["secret-after-hours", "secret-highdraft-rain"],
-		"name": "West Fin Hutch",
+		"requires": "patch.rogue.w3",
+		"spots": {
+			"park_islands": [
+				{"site": "fin_west", "at": [-68, -240], "face": [-1, 0],
+					"call": "Voided the Tender's service plan. Check below the west fin."},
+				{"site": "ore_adit", "at": [168, -112], "face": [-1, 0],
+					"call": "Tender's stopped. Dish is uphill from the ore tunnel."},
+			],
+			"park_crown": [
+				{"site": "signal_butte", "at": [-460, 300], "face": [1, 0],
+					"call": "Cut that spool myself. Check signal butte before the storm."},
+				{"site": "watch_butte", "at": [0, -680], "face": [1, 0],
+					"call": "Tender's out of cable. Tune in on the watch butte."},
+			],
+		},
+		"name": "The Wok Dish",
 		"hint": "A dish cut from a wok points toward the Crown.",
-		"clue": "Break the hidden hutch on the west fin or signal butte",
+		"clue": "In the Highdraft, ram the chirping wall under the aerial.",
 		"log": "A wok dish aims at the Crown beside two unmarked radio reels for after hours and rain. Visitor sheet signed in chalk: later.",
 		"call": [
 			"Two B-sides on the bench. Leave the kettle on at camp.",
@@ -1310,7 +1330,7 @@ static func pick_camp_beat(
 
 static func pick_run_call(
 	event: String, args: Array, world: int, flying_class: String, run_seed: int,
-	unlocked_classes: Array, profile, codex, played_ids: Dictionary, pair_call_used: bool
+	unlocked_classes: Array, profile, codex, played_ids: Dictionary, pair_call_used: bool, map_id := ""
 ) -> Dictionary:
 	if event == "enemy_killed" and args.size() > 0:
 		var rogue_id := patch_rogue_for_kind(String(args[0]))
@@ -1318,18 +1338,21 @@ static func pick_run_call(
 			if played_ids.has(rogue_id):
 				return {}
 			var node: Dictionary = PATCH_TRAIL[rogue_id]
+			var spot := patch_spot(node.reveals, run_seed, map_id)
+			if spot.is_empty():
+				return {}
 			var speaker := "unsigned" if rogue_id == "patch.rogue.w1" and not _chapter_punched(chapter("patch.ch2"), profile, codex) else "patch"
 			return {
 				"kind": "patch_trail",
 				"id": rogue_id,
 				"codex_id": rogue_id,
 				"speaker": speaker,
-				"text": LoreRows.call_text({"id": rogue_id, "text": node["call"]}, run_seed),
+				"text": spot["call"],
 				"consumes_pair_budget": false,
 			}
 	if event == "world_fact" and args.size() > 0:
 		var fact_id := String(args[0])
-		if PATCH_TRAIL.has(fact_id) and String(PATCH_TRAIL[fact_id].get("kind", "")) == "wire" and not played_ids.has(fact_id):
+		if is_wire(fact_id) and not played_ids.has(fact_id):
 			var node: Dictionary = PATCH_TRAIL[fact_id]
 			return {
 				"kind": "patch_trail",
@@ -1453,22 +1476,22 @@ static func patch_node(node_id: String) -> Dictionary:
 	return (PATCH_TRAIL[node_id] as Dictionary).duplicate(true)
 
 
-static func patch_spot(wire_id: String, run_seed: int) -> Dictionary:
+static func patch_spot(wire_id: String, run_seed: int, map_id: String) -> Dictionary:
 	var node: Dictionary = PATCH_TRAIL.get(wire_id, {})
-	var spots: Array = node.get("spots", [])
+	var spots: Array = node.get("spots", {}).get(map_id, [])
 	if spots.is_empty():
 		return {}
 	var rng := RandomNumberGenerator.new()
-	rng.seed = hash("%s:%d" % [wire_id, run_seed])
+	rng.seed = hash([wire_id, map_id, run_seed])
 	return (spots[rng.randi_range(0, spots.size() - 1)] as Dictionary).duplicate(true)
 
 
 static func patch_rogue_for_kind(rogue_kind: String) -> String:
-	for node_id in PATCH_TRAIL:
-		var node: Dictionary = PATCH_TRAIL[node_id]
-		if String(node.get("rogue_kind", "")) == rogue_kind:
-			return String(node_id)
-	return ""
+	return PATCH_ROGUES.get(rogue_kind, "")
+
+
+static func is_wire(id: String) -> bool:
+	return PATCH_TRAIL.has(id) and PATCH_TRAIL[id].kind == "wire"
 
 
 static func foreman_axis_index(axis: String) -> int:
@@ -1734,8 +1757,14 @@ static func validate_tables(
 			problems.append("patch_trail %s: must reveal %s" % [rid, wid])
 		if String(wnode.get("requires", "")) != rid:
 			problems.append("patch_trail %s: must require %s" % [wid, rid])
-		if (wnode.get("spots", []) as Array).size() < 2:
-			problems.append("patch_trail %s: needs at least 2 seeded spots" % wid)
+		var parks: Dictionary = wnode.get("spots", {})
+		if parks.is_empty():
+			problems.append("patch_trail %s: missing parks" % wid)
+		for map_id in parks:
+			if parks[map_id].size() < 2:
+				problems.append("patch_trail %s: needs at least 2 seeded spots" % map_id)
+			for spot in parks[map_id]:
+				_check_text(problems, "patch %s lead" % map_id, String(spot.get("call", "")), CALL_WORD_CAP, false)
 		for nid in [rid, wid]:
 			var n: Dictionary = patch_trail[nid]
 			_check_text(problems, "patch %s log" % nid, String(n.get("log", "")), NOTE_WORDS, false)

@@ -4,6 +4,7 @@ extends SceneTree
 # Pure-data / headless verification of PilotStory, LoreRows W2/W3 additive extensions,
 # CampLines 3rd-arg backward compatibility, and PrologueRows W2/W3 act notes.
 
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const CampLines := preload("res://src/core/camp_lines.gd")
@@ -296,12 +297,12 @@ func _test_patch_trail_determinism() -> void:
 	_t.eq("P6 rogue_skip -> w2", PilotStory.patch_rogue_for_kind("rogue_skip"), "patch.rogue.w2")
 	_t.eq("P6 rogue_tender -> w3", PilotStory.patch_rogue_for_kind("rogue_tender"), "patch.rogue.w3")
 
-	var s1 := PilotStory.patch_spot("patch.wire.w1", 42)
-	var s2 := PilotStory.patch_spot("patch.wire.w1", 42)
+	var s1 := PilotStory.patch_spot("patch.wire.w1", 42, "park_dam")
+	var s2 := PilotStory.patch_spot("patch.wire.w1", 42, "park_dam")
 	_t.eq("P6 patch_spot repeatable for same seed", s1, s2)
 	var seen_sites := {}
 	for seed_n in 64:
-		var spot := PilotStory.patch_spot("patch.wire.w1", seed_n)
+		var spot := PilotStory.patch_spot("patch.wire.w1", seed_n, "park_dam")
 		seen_sites[String(spot.get("site", ""))] = true
 	_t.check("P6 patch_spot shifts across seeds", seen_sites.size() >= 2, str(seen_sites.keys()))
 
@@ -316,10 +317,30 @@ func _test_patch_trail_determinism() -> void:
 	var profile := _fresh_profile()
 	var patch_call := PilotStory.pick_run_call(
 		"enemy_killed", ["rogue_crane", Vector3.ZERO, 30], 1, "pylon_engineer", 7,
-		["pylon_engineer"], profile, codex, {}, false
+		["pylon_engineer"], profile, codex, {}, false, "park_dam"
 	)
 	_t.eq("P6 rogue_crane fires unsigned Patch call", String(patch_call.get("speaker", "")), "unsigned")
 	_t.eq("P6 rogue_crane call id", String(patch_call.get("id", "")), "patch.rogue.w1")
+	var places := {"powerhouse": "powerhouse", "west_rim_bench": "west rim", "weir_mesa": "weir mesa", "south_bench": "south bench",
+		"barge_apron": "barge apron", "switchback_camp": "switchback camp", "bore_apron": "bore apron", "west_cenote": "west cenote",
+		"fin_west": "west fin", "ore_adit": "ore tunnel", "signal_butte": "signal butte", "watch_butte": "watch butte"}
+	for stage in ParkDefs.DEFS:
+		var enemy: String = ["rogue_crane", "rogue_skip", "rogue_tender"][stage.world - 1]
+		var rogue: Dictionary = PilotStory.PATCH_TRAIL["patch.rogue.w%d" % stage.world]
+		var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % stage.map))
+		var sites := {}
+		for seed_n in 64:
+			var call_row := PilotStory.pick_run_call("enemy_killed", [enemy], stage.world, "runner_gunner",
+				seed_n, [], profile, codex, {}, false, stage.map)
+			var spot := PilotStory.patch_spot(rogue.reveals, seed_n, stage.map)
+			if not _t.check("Room and direction in " + stage.map, not spot.is_empty() and not call_row.is_empty()):
+				continue
+			if not sites.has(spot.site):
+				_t.check("%s has %s" % [stage.map, spot.site], park.park_rows.any(func(r): return r.id == spot.site))
+				sites[spot.site] = true
+			_t.check("Radio names the seeded landmark", places[spot.site] in call_row.text.to_lower(),
+				"%s seed %d: %s" % [spot.site, seed_n, call_row.text])
+		_t.eq(stage.map + " visits both landmarks", sites.size(), 2)
 
 
 # Predicate 7: Foreman Habit Ledger Dormancy, Axis Separation & 2-Run Cooldown.

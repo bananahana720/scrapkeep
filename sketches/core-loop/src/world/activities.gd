@@ -179,6 +179,7 @@ var _keep_map
 var _keep_rows: Array = []
 var _piece_paid := false
 var _pending_stage := false
+var _wire_waiting := {}
 var _elite_arrivals := 0
 var _graph
 var _graph_map := ""
@@ -521,6 +522,10 @@ func _use_map(map) -> Dictionary:
 	return {}
 
 
+func _wire_sites() -> Array:
+	return Secrets.patch_wire_sites(_graph_map, ctx.run.run_seed, ctx.get("codex"))
+
+
 func _plan(map, entry_data: Dictionary) -> Dictionary:
 	var out := []
 	var modifier := {}
@@ -552,12 +557,12 @@ func _plan(map, entry_data: Dictionary) -> Dictionary:
 		var sitting: bool = tuning != null and tuning.has_method("sitting") and tuning.sitting()
 		for room_spec in Secrets.stage_room_sites(_graph_map, ctx.get("profile"), sitting):
 			out.append({"kind": "room", "id": "cracked_cache", "at": room_spec["at"], "spec": room_spec, "secret": String(room_spec["secret"])})
-		for find_spec in Secrets.find_sites(_graph_map, hash([ctx.rng.seed, ctx.run.run_seed, "field_finds"])):
-			out.append({"kind": "find", "id": "cracked_cache", "at": find_spec["at"], "spec": find_spec, "find": String(find_spec["find"])})
+		var finds := Secrets.find_sites(_graph_map, hash([ctx.rng.seed, ctx.run.run_seed, "field_finds"]))
+		finds.append_array(_wire_sites())
+		for spec in finds:
+			out.append({"kind": "find", "id": spec.id, "at": spec.at, "spec": spec})
 		for door_spec in Secrets.door_sites(_graph_map, ctx.get("profile")):
 			out.append({"kind": "door", "id": "cracked_cache", "at": door_spec["at"], "spec": door_spec})
-		for wire_spec in Secrets.patch_wire_sites(_graph_map, hash([ctx.rng.seed, ctx.run.run_seed, "patch_wires"]), ctx.get("codex")):
-			out.append({"kind": "patch_wire", "id": "cracked_cache", "at": wire_spec["at"], "spec": wire_spec, "patch_wire": String(wire_spec["patch_wire"])})
 		for variant_spec in ShiftVariants.extra_sites(_graph_map, ctx.run):
 			out.append({"kind": "row", "id": String(variant_spec["id"]), "at": variant_spec["at"], "spec": variant_spec})
 	if _graph != null:
@@ -621,12 +626,10 @@ func _build_entry(entry: Dictionary, modifier: Dictionary) -> Site:
 			_hang_room_log(site, entry.secret)
 		"find":
 			var dressed := Time.get_ticks_usec()
-			_dress_find(site, entry.find)
-			last_entry_steps.append("find %s %.1f" % [entry.find, (Time.get_ticks_usec() - dressed) / 1000.0])
+			_dress_find(site)
+			last_entry_steps.append("find %s %.1f" % [site.row_id, (Time.get_ticks_usec() - dressed) / 1000.0])
 		"door":
 			_dress_door(site)
-		"patch_wire":
-			_dress_patch_wire(site, String(entry.patch_wire))
 		"drawn":
 			site.view.set_sight(float(modifier.get("sight_scale", 1.0)))
 			StageModifier.mark_far(modifier, site)
@@ -753,8 +756,7 @@ func _adopt(ahead: Dictionary, i: int, entry: Dictionary) -> Site:
 
 static func _same_entry(a: Dictionary, b: Dictionary) -> bool:
 	return a.kind == b.kind and a.id == b.id and a.at == b.at and hash(a.spec) == hash(b.spec) \
-		and a.get("secret", "") == b.get("secret", "") and a.get("find", "") == b.get("find", "") \
-		and a.get("patch_wire", "") == b.get("patch_wire", "")
+		and a.get("secret", "") == b.get("secret", "")
 
 
 func _uncover(ahead: Dictionary) -> void:
@@ -783,6 +785,7 @@ func _free_holder(ahead: Dictionary) -> void:
 
 
 func clear() -> void:
+	_wire_waiting = {}
 	for site in sites:
 		if is_instance_valid(site):
 			for device in site.trade_devices:
@@ -1104,27 +1107,21 @@ func _greybox_cache(s: Site) -> void:
 	(back.get_child(1) as GeometryInstance3D).material_overlay = s.fired_glow
 
 
-func _dress_find(s: Site, find_id: String) -> void:
-	var f: Dictionary = Secrets.FINDS[find_id]
-	_hang_board(s, "Find_" + find_id, String(f["name"]), String(f["log"]))
-	s.set_meta("find", find_id)
+func _dress_find(s: Site) -> void:
+	var id := s.row_id
+	var f: Dictionary = Secrets.FINDS[id] if Secrets.FINDS.has(id) else PilotStory.PATCH_TRAIL[id]
+	_hang_board(s, "Find_" + id, f.name, f.log)
+	s.set_meta("find", id)
 	s.view.finish()
-	if ctx.get("codex") != null:
-		ctx.codex.declare(f["codex"])
-	if f["kind"] == "radio":
-		_radio_tell(s)
-	else:
-		_seep_tell(s)
-	_range_tree(s, SITE_VIEW_END_M, s.view)
-
-
-func _dress_patch_wire(s: Site, wire_id: String) -> void:
-	var row: Dictionary = PilotStory.PATCH_TRAIL.get(wire_id, {})
-	_hang_board(s, "PatchWire_" + wire_id, String(row.get("name", wire_id)), String(row.get("log", "")))
-	s.set_meta("patch_wire", wire_id)
-	s.set_meta("find", wire_id)
-	s.view.finish()
-	_seep_tell(s)
+	if f.has("codex") and ctx.get("codex") != null:
+		ctx.codex.declare(f.codex)
+	match f.kind:
+		"wire":
+			_radio_tell(s, "find_patch")
+		"radio":
+			_radio_tell(s, "find_radio")
+		_:
+			_seep_tell(s)
 	_range_tree(s, SITE_VIEW_END_M, s.view)
 
 
@@ -1185,7 +1182,7 @@ func _dress_door(s: Site) -> void:
 	_range_tree(s, SITE_VIEW_END_M, s.view)
 
 
-func _radio_tell(s: Site) -> void:
+func _radio_tell(s: Site, sound: String) -> void:
 	var aerial: Node3D = FindKit.part("FindAerial", s)
 	if aerial != null:
 		aerial.position = Vector3(WALL_HALF_W + 0.5, WALL_HEIGHT, -1.0)
@@ -1193,7 +1190,7 @@ func _radio_tell(s: Site) -> void:
 		aerial = _mesh_box(s, Vector3(0.12, FIND_AERIAL_M, 0.12), Vector3(WALL_HALF_W - 1.0, WALL_HEIGHT + FIND_AERIAL_M * 0.5, -1.0),
 			_solid(Palette.BRASS))
 	aerial.name = "FindAerial"
-	s.wall.add_child(_find_sound("find_radio", Secrets.RADIO_HEAR_M))
+	s.wall.add_child(_find_sound(sound, Secrets.RADIO_HEAR_M))
 
 
 func _find_sound(id: String, reach: float) -> AudioStreamPlayer3D:
@@ -1351,6 +1348,12 @@ func _physics_process(delta: float) -> void:
 			if s.id == "hauler_bounty":
 				_spawn_bounty(s)
 	var ball: Vector3 = ctx.player.ball_position()
+	# A fallen rogue can reveal a room during play. Keep stone out of a rider's path.
+	if not _wire_waiting.is_empty() and Vector2(ball.x, ball.z).distance_to(_wire_waiting.at) > Secrets.RADIO_HEAR_M:
+		var room := _build(_wire_waiting.id, _wire_waiting.at, _wire_waiting)
+		_dress_find(room)
+		sites.append(room)
+		_wire_waiting = {}
 	for s in sites:
 		if not is_instance_valid(s):
 			continue
@@ -1934,6 +1937,10 @@ func _build_surge(s: Site, spec: Dictionary) -> void:
 
 
 func _on_world_fact(kind: String, _at: Vector3) -> void:
+	if kind == "rogue_downed" and _graph_map != "":
+		for spec in _wire_sites():
+			if not sites.any(func(s): return s.row_id == spec.row):
+				_wire_waiting = spec
 	if kind != "sluice_landed":
 		return
 	for s in sites:
@@ -2301,34 +2308,23 @@ func _break_wall(s: Site) -> void:
 		s.fired_glow.emission = Palette.SAND
 		s.fired_glow.emission_energy_multiplier = CACHE_FIRED_GLOW.energy
 	ctx.events.world_fact.emit("wall_crumbled", s.global_position)
-	if s.has_meta("patch_wire"):
-		_found_patch_wire(s)
-	elif s.has_meta("find"):
+	if s.has_meta("find"):
 		_found(s)
 	elif s.has_meta("door") and ctx.get("codex") != null:
 		ctx.codex.mark_discovered(String(Secrets.DOOR["codex"]["id"]), s.pedestal)
 	_finish(s, s.pedestal)
 
 
-func _found_patch_wire(s: Site) -> void:
-	var wire_id := String(s.get_meta("patch_wire"))
-	var tell: Node = s.wall.get_node_or_null("FindTell")
-	if tell != null:
-		tell.queue_free()
-	WorldFx.fire("secret_found", s.pedestal + Vector3.UP)
-	if ctx.get("codex") != null:
-		ctx.codex.mark_discovered(wire_id, s.pedestal)
-	ctx.events.world_fact.emit(wire_id, s.pedestal)
-
-
 func _found(s: Site) -> void:
-	var f: Dictionary = Secrets.FINDS[String(s.get_meta("find"))]
 	var tell: Node = s.wall.get_node_or_null("FindTell")
 	if tell != null:
 		tell.queue_free()
 	WorldFx.fire("secret_found", s.pedestal + Vector3.UP)
+	var wire := PilotStory.is_wire(s.row_id)
 	if ctx.get("codex") != null:
-		ctx.codex.mark_discovered(String(f["codex"]["id"]), s.pedestal)
+		ctx.codex.mark_discovered(s.row_id if wire else Secrets.FINDS[s.row_id].codex.id, s.pedestal)
+	if wire:
+		ctx.events.world_fact.emit(s.row_id, s.pedestal)
 
 
 func _spawn_bounty(s: Site) -> void:

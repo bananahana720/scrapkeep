@@ -37,7 +37,6 @@ var _board_before: Array = []
 var _wo_tracker := {}
 var _wo_shift_paid := {}
 var _story_chapter_hook := Callable()
-var _rogue_by_kind := {}
 var _killed_by_kind := {}
 var _killed_any: Array = []
 var _pending_profile_save := false
@@ -57,11 +56,6 @@ func setup(events, run, profile, now := Callable(), codex = null) -> void:
 	_board_before = ShiftBoard.stamped_ids(profile)
 	_wo_tracker = {}
 	_wo_shift_paid = {}
-	if _rogue_by_kind.is_empty():
-		for node_id in PilotStory.PATCH_TRAIL:
-			var rk := String(PilotStory.PATCH_TRAIL[node_id].get("rogue_kind", ""))
-			if rk != "":
-				_rogue_by_kind[rk] = String(node_id)
 	_active_rows = Achievements.all_rows() if rows == Achievements.ROWS else rows
 	_rows_on.clear()
 	_killed_by_kind.clear()
@@ -391,7 +385,7 @@ func _fact(signal_name: String, names: Array, values: Array) -> void:
 	elif signal_name == "boss_defeated" and _world_now() >= 1 and _world_now() <= LEDGER_WORLDS:
 		settle(LEDGER_FOUND % _world_now())
 	elif signal_name == "enemy_killed" and not is_bot:
-		var rogue_id := String(_rogue_by_kind.get(String(fact.get("kind", "")), ""))
+		var rogue_id := PilotStory.patch_rogue_for_kind(String(fact.get("kind", "")))
 		if rogue_id != "":
 			if _codex != null and _codex.has_method("mark_known"):
 				_codex.mark_known(rogue_id)
@@ -399,7 +393,7 @@ func _fact(signal_name: String, names: Array, values: Array) -> void:
 				_events.world_fact.emit("rogue_downed", fact.get("at", Vector3.ZERO))
 	elif signal_name == "world_fact":
 		var kind := String(fact.get("kind", ""))
-		if PilotStory.PATCH_TRAIL.get(kind, {}).get("kind") == "wire" and not is_bot:
+		if not is_bot and PilotStory.is_wire(kind):
 			if settle(kind, false):
 				new_wire = kind
 			fact.kind = "patch_wire_found"
@@ -548,7 +542,7 @@ func _evaluate(id: String, fact: Dictionary) -> void:
 	if where.get("kind") == "patch_wire_found":
 		var found := 0
 		for key in PilotStory.PATCH_TRAIL:
-			if PilotStory.PATCH_TRAIL[key].kind == "wire" and _profile.is_settled(key):
+			if PilotStory.is_wire(key) and _profile.is_settled(key):
 				found += 1
 		_profile.set_stat(STAT_PREFIX + id, float(found))
 	else:

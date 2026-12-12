@@ -264,16 +264,18 @@ static func open_for_sitting(profile) -> void:
 		profile.unlock_cosmetic(PAINTS[pilot])
 
 
-static func find_sites(map_id: String, seed: int) -> Array:
+static func _find_site(id: String, kind: String, spot: Dictionary) -> Dictionary:
+	return {"id": "cracked_cache", "row": id, "site": spot.site, "find": id, "kind": kind,
+		"at": Vector2(spot.at[0], spot.at[1]), "pay": FIND_PAY.duplicate(true),
+		"face": Vector2(spot.face[0], spot.face[1]).normalized()}
+
+
+static func find_sites(map_id: String, seed: int, rows := FINDS) -> Array:
 	var out := []
-	for id in FINDS:
-		var f: Dictionary = FINDS[id]
-		if f["map"] != map_id:
-			continue
-		var spot: Dictionary = find_spot(id, seed)
-		out.append({"id": "cracked_cache", "row": id, "site": spot["site"], "find": id, "kind": f["kind"],
-			"at": Vector2(float(spot["at"][0]), float(spot["at"][1])), "pay": FIND_PAY.duplicate(true),
-			"face": Vector2(float(spot["face"][0]), float(spot["face"][1])).normalized()})
+	for id in rows:
+		var f: Dictionary = rows[id]
+		if f.map == map_id:
+			out.append(_find_site(id, f.kind, find_spot(id, seed)))
 	return out
 
 
@@ -321,19 +323,6 @@ static func find_entry(id: String) -> Dictionary:
 	if FINDS.has(id):
 		return FINDS[id]
 	return WORLD_FINDS.get(id, {})
-
-
-static func world_find_sites(map_id: String, seed: int) -> Array:
-	var out := []
-	for id in WORLD_FINDS:
-		var f: Dictionary = WORLD_FINDS[id]
-		if f["map"] != map_id:
-			continue
-		var spot: Dictionary = find_spot(id, seed)
-		out.append({"id": "cracked_cache", "row": id, "site": spot["site"], "find": id, "kind": f["kind"],
-			"at": Vector2(float(spot["at"][0]), float(spot["at"][1])), "pay": FIND_PAY.duplicate(true),
-			"face": Vector2(float(spot["face"][0]), float(spot["face"][1])).normalized()})
-	return out
 
 
 static func find_spot(id: String, seed: int) -> Dictionary:
@@ -386,26 +375,17 @@ static func door_sites(map_id: String, profile) -> Array:
 		"face": Vector2(float(DOOR["face"][0]), float(DOOR["face"][1])).normalized()}]
 
 
-static func patch_trail() -> Dictionary:
-	return PilotStory.PATCH_TRAIL
-
-
 static func patch_wire_sites(map_id: String, run_seed: int, codex = null) -> Array:
 	var out := []
 	var known_fn := Callable(codex, "known") if codex != null and codex.has_method("known") else Callable()
 	for node_id in PilotStory.PATCH_TRAIL:
 		var node: Dictionary = PilotStory.PATCH_TRAIL[node_id]
-		if String(node.get("kind", "")) != "wire" or String(node.get("map", "")) != map_id:
+		if node.kind != "wire" or not node.spots.has(map_id):
 			continue
 		if not PilotStory.entry_visible(String(node_id), known_fn):
 			continue
-		var spot := PilotStory.patch_spot(String(node_id), run_seed)
+		var spot := PilotStory.patch_spot(node_id, run_seed, map_id)
 		if spot.is_empty():
 			continue
-		var at_arr: Array = spot.get("at", [0, 0])
-		out.append({
-			"id": "cracked_cache", "row": String(node_id), "site": String(spot.get("site", "")),
-			"patch_wire": String(node_id), "at": Vector2(float(at_arr[0]), float(at_arr[1])),
-			"pay": FIND_PAY.duplicate(true),
-		})
+		out.append(_find_site(node_id, node.kind, spot))
 	return out

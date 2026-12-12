@@ -178,6 +178,7 @@ const TRIM_DB := {
 	"lock_tick": -22.0, "dry_tick": -25.0, "line_bite": -7.0, "anchor_clunk": -12.0, "smash_whistle": -9.0, "smash_crack": -3.0,
 	"seal_ratchet": -16.0,
 	"dock_click": -15.0, "line_zip": -10.0, "line_twang": -9.0, "line_hum": -17.0, "find_drip": -14.0, "find_radio": -12.0,
+	"find_patch": -12.0,
 	"verb_fail_jump": -18.0, "verb_fail_fire": -18.0, "verb_fail_haul": -18.0, "verb_fail_winch": -18.0, "verb_fail_boost": -18.0,
 	"verb_fail_special": -18.0, "verb_fail_interact": -18.0,
 	"verb_fail_select": -18.0, "verb_fail_ultimate": -18.0, "verb_fail_active": -18.0,
@@ -679,7 +680,7 @@ static func _pcm16(data: PackedByteArray, stereo: bool) -> PackedFloat32Array:
 	return out
 
 
-const LOOPED := ["line_hum", "panel_cache", "find_drip", "find_radio",
+const LOOPED := ["line_hum", "panel_cache", "find_drip", "find_radio", "find_patch",
 	"foreman_presence", "dispatcher_presence", "splitter_presence", "linker_presence"]
 
 static func loop_stream(id: String) -> AudioStreamWAV:
@@ -875,6 +876,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _find_drip()
 		"find_radio":
 			return _find_radio()
+		"find_patch":
+			return _find_patch()
 		"verb_fail_jump":
 			return _mix([[_tone(0.06, _hz(70), _hz(70), "sine", 40.0), 0, 1.0], [_tone(0.08, _hz(65), _hz(64), "sine", 35.0), Synth.seconds(0.07), 0.9]])
 		"verb_fail_fire":
@@ -1477,6 +1480,22 @@ static func _find_drip() -> PackedFloat32Array:
 	return _mix([[Synth.buffer(Synth.seconds(length)), 0, 0.0],
 		[_tone(0.14, _hz(97), _hz(90), "sine", 38.0), 0, 1.0],
 		[_tone(0.1, _hz(94), _hz(88), "sine", 46.0), Synth.seconds(1.05), 0.6]])
+
+
+# Patch keys P (.--.) with the first four notes of the splice tune.
+static func _find_patch() -> PackedFloat32Array:
+	var cells := _motif_cells("patch")
+	var units := [1, 3, 3, 1]
+	var parts := [[Synth.buffer(Synth.seconds(1.97)), 0, 0.0], [_noise(0.055, 2100.0, 850.0, 31.0), 0, 0.24]]
+	var at := 0.04
+	for i in units.size():
+		var hz := _hz(float(cells[i][1]) + 12.0)
+		var length := 0.078 * float(units[i])
+		parts.append([_tone(length, hz * 1.025, hz * 0.99, "sine", 1.8), Synth.seconds(at), 0.8])
+		parts.append([_tone(length, hz * 2.05, hz * 1.98, "square_dark", 5.0), Synth.seconds(at), 0.15])
+		at += length + 0.078
+	parts.append([_noise(0.085, 950.0, 1800.0, 28.0), Synth.seconds(at - 0.08), 0.18])
+	return _mix(parts)
 
 
 static func _find_radio() -> PackedFloat32Array:

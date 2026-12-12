@@ -1,11 +1,13 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const PilotStory := preload("res://src/core/pilot_story.gd")
 const Profile := preload("res://src/core/profile.gd")
 const Progress := preload("res://src/core/progress.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Achievements := preload("res://src/core/achievements.gd")
 const Intent := preload("res://src/movement/intent.gd")
+const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const T := preload("res://tests/support/t.gd")
 
 # Play each unlock from an empty save. Check the class cards, their hotkeys and
@@ -116,36 +118,71 @@ func _emit(step: String) -> void:
 			_t.eq("S %s Moss takes one leaf" % step, _game.progress.leaves_returned(), before + 1)
 
 
-# Pilot ids the gate lets start, in class order.
 func _wire_rooms() -> void:
 	_game.screen_key(KEY_1)
 	_game.flow.take_start_pick(0)
 	_game.bot_driven = false
 	var rogues := ["rogue_crane", "rogue_skip", "rogue_tender"]
-	for stage in [1, 1, 1, 3, 5]:
+	var run_seed: int = _game.run.run_seed
+	for stage in range(1, 7):
 		var world: int = _game.ctx.stages.world_of(stage)
 		var wire := "patch.wire.w%d" % world
-		if not _game.codex.known(wire):
-			_game.events.enemy_killed.emit(rogues[world - 1], _game.player.shown_position(), 0)
-		_game.flow.enter_stage(stage, Vector3.ZERO, false)
-		await _frames(6)
-		var rooms: Array = _game.world.activities.sites.filter(func(s): return s.get_meta("patch_wire", "") == wire)
-		if not _t.eq("The rogue reveals one room in world %d" % world, rooms.size(), 1):
-			continue
-		var room = rooms.front()
-		var front: Vector3 = room.global_basis.z
-		var at: Vector3 = room.global_position + front * 8.0
-		at.y = _game.ctx.terrain.height(at.x, at.z) + 1.03
-		_game.player.reset_to(at, -front * 26.0)
-		for tick in ceili(0.6 * Engine.physics_ticks_per_second):
-			await physics_frame
-			if room.done:
+		var map_id: String = _game.ctx.stages.of(stage).map
+		var checked := {}
+		for seed_n in 64:
+			var spot := PilotStory.patch_spot(wire, seed_n, map_id)
+			if spot.is_empty() or checked.has(spot.site):
+				continue
+			checked[spot.site] = true
+			_game.run.run_seed = seed_n
+			await _breach_wire(stage, world, wire, spot, rogues[world - 1])
+			if checked.size() == 2:
 				break
-		_t.check("Ram the wall and find " + wire, room.done and _game.codex.known(wire))
-		_t.eq("Only distinct rooms count", int(_game.progress.count_of("patch_spliced")), world)
-		_t.eq("Patch needs all three wires", _game.ctx.profile.has_pilot(PATCH), world == 3)
+		_t.eq("Both locations in " + map_id, checked.size(), 2)
+	_game.run.run_seed = run_seed
 	_game.bot_driven = true
 	await _back_to_select("Patch")
+
+
+func _breach_wire(stage: int, world: int, wire: String, spot: Dictionary, rogue: String) -> void:
+	_game.flow.enter_stage(stage, Vector3.ZERO, false)
+	await _frames(6)
+	var wall := Vector2(spot.at[0], spot.at[1])
+	var here: Vector3 = _game.player.shown_position()
+	var hidden: bool = not _game.codex.known(wire)
+	if hidden:
+		_t.check("The room needs its clue", not _game.world.activities.sites.any(func(s): return s.row_id == wire))
+		_game.player.reset_to(Vector3(wall.x, _game.ctx.terrain.height(wall.x, wall.y) + 1.03, wall.y))
+	for repeat in 2:
+		_game.events.enemy_killed.emit(rogue, _game.player.shown_position(), 0)
+	await _frames(3)
+	if hidden:
+		_t.check("No wall rises under the ball", not _game.world.activities.sites.any(func(s): return s.row_id == wire))
+		_game.player.reset_to(here)
+		await _frames(3)
+	var rooms: Array = _game.world.activities.sites.filter(func(s): return s.row_id == wire)
+	if not _t.eq("The rogue reveals one room in world %d" % world, rooms.size(), 1):
+		return
+	var room = rooms.front()
+	var tell := room.wall.get_node_or_null("FindTell") as AudioStreamPlayer3D
+	_t.check("Follow the aerial and its local transmission", room.get_node_or_null("FindAerial") != null and tell != null
+		and tell.stream == SfxBank.loop_stream("find_patch") and tell.playing)
+	var front: Vector3 = room.global_basis.z
+	var expected := Vector2(spot.face[0], spot.face[1]).normalized()
+	_t.check("Ram the face named by the clue", Vector2(front.x, front.z).dot(expected) > 0.999
+		and Vector2(room.pedestal.x, room.pedestal.z).distance_to(wall) < 4.0)
+	var at: Vector3 = room.global_position + front * 18.0
+	at.y = _game.ctx.terrain.height(at.x, at.z) + 1.03
+	_game.player.reset_to(at, -front * 26.0)
+	for tick in ceili(1.0 * Engine.physics_ticks_per_second):
+		await physics_frame
+		if room.done:
+			break
+	_t.check("Ram the wall and find " + wire, room.done and _game.codex.known(wire))
+	await _frames(2)
+	_t.check("The transmission ends on discovery", not is_instance_valid(tell) or not tell.playing)
+	_t.eq("Only distinct rooms count", int(_game.progress.count_of("patch_spliced")), world)
+	_t.eq("Patch needs all three wires", _game.ctx.profile.has_pilot(PATCH), world == 3)
 
 
 func _selectable() -> Array:

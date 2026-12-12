@@ -55,11 +55,8 @@ func _fresh_profile() -> Profile:
 
 func _quiet() -> void:
 	_game.ctx.screen_busy.fight_over()
-	_bubble.hush()
-	_bubble._clear_line()
-	_bubble._deferred_call = {}
-	_bubble._deferred_fresh = 0.0
-	_bubble._beat_wait_from = -1
+	_bubble.stand_down()
+	_bubble.hide()
 	_bubble._process(LoreRows.CALL_GAP_S + 2.0)
 
 
@@ -101,6 +98,7 @@ func _run() -> void:
 	_check_urgent_low_hull_immediate()
 	_check_stale_combat_drop_trap()
 	_check_beat_quantized_release()
+	_check_wire_hint()
 	await _check_w2_w3_act_briefings()
 	await _check_stage6_foreman_crown_line()
 
@@ -194,6 +192,26 @@ func _check_beat_quantized_release() -> void:
 	_t.check("Proto S-C releases cleanly on next 172 BPM beat boundary", _said_call("call.spillway.relay"),
 		"bubble '%s'" % _bubble.text)
 	_game.presentation.audio = prev_audio
+
+
+func _check_wire_hint() -> void:
+	# The last radio line just ended. A long fight breaks out before the gap elapses.
+	_bubble.hush()
+	_bubble.hide()
+	var events = _game.events
+	events.pressure_changed.emit(0.85)
+	events.enemy_killed.emit("rogue_crane", Vector3.ZERO, 0)
+	_bubble._process(LoreRows.CALL_GAP_S + 1.0)
+	_t.check("The wire clue stays out of combat", not _bubble.visible)
+	events.activity_done.emit("hold_the_relay", Vector3.ZERO)
+	_game.ctx.screen_busy.fight_over()
+	_bubble._process(MossBubble.CALL_BREATHE_S + 0.1)
+	var spot := PilotStory.patch_spot("patch.wire.w1", _game.run.run_seed, "park_dam")
+	_t.check("The first quiet beat names this run's wall", _bubble.visible and spot["call"] in _bubble.text, _bubble.text)
+	_quiet()
+	events.enemy_killed.emit("rogue_crane", Vector3.ZERO, 0)
+	_bubble._process(0.1)
+	_t.check("The same rogue never repeats the directions", not _bubble.visible)
 
 
 func _check_w2_w3_act_briefings() -> void:

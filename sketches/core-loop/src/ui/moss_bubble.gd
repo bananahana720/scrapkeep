@@ -86,8 +86,6 @@ var _took_interact := -1000
 var _call_index_ready := false
 var _calls_by_event := {}
 var _pair_events := {}
-var _rogue_by_kind := {}
-var _wire_fact_ids := {}
 
 
 func _ensure_call_index() -> void:
@@ -102,13 +100,6 @@ func _ensure_call_index() -> void:
 	for pid in PilotStory.PAIRS:
 		var ev := String(PilotStory.PAIRS[pid]["field"]["on"])
 		_pair_events[ev] = true
-	for node_id in PilotStory.PATCH_TRAIL:
-		var node: Dictionary = PilotStory.PATCH_TRAIL[node_id]
-		var rk := String(node.get("rogue_kind", ""))
-		if rk != "":
-			_rogue_by_kind[rk] = String(node_id)
-		if String(node.get("kind", "")) == "wire":
-			_wire_fact_ids[String(node_id)] = true
 
 
 class ExchangeInput extends Node:
@@ -186,6 +177,11 @@ func _on_run_started(_class_id: String) -> void:
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
+	if not retry:
+		for clue in PilotStory.PATCH_ROGUES.values():
+			_calls_played.erase(clue)
+	if _call.get("kind") == "patch_trail" or _deferred_call.get("kind") == "patch_trail":
+		_end_call()
 	_end_exchange(false)
 	_end_intro()
 	_hello_due = 0
@@ -434,12 +430,18 @@ func _call_event_4(a, b, c, d, event: String) -> void:
 
 
 func call_caused(event: String, args: Array) -> Dictionary:
+	if event == "world_fact" and not args.is_empty() and PilotStory.is_wire(String(args[0])):
+		if _deferred_call.get("kind") == "patch_trail":
+			_deferred_call = {}
 	if event == "player_hit":
 		_breathe_quiet = 0.0
 		_beat_wait_from = -1
-	if _call_quiet < LoreRows.CALL_GAP_S or not _call.is_empty() or not _game.flow.in_play():
+	if not _game.flow.in_play():
 		return {}
-	var row := _call_for(event, args)
+	var lead := event == "enemy_killed" and not args.is_empty() and PilotStory.PATCH_ROGUES.has(args[0])
+	if not lead and (_call_quiet < LoreRows.CALL_GAP_S or not _call.is_empty()):
+		return {}
+	var row := _call_for(event, args, lead)
 	if row.is_empty():
 		return {}
 	if _is_urgent_call(row):
@@ -450,10 +452,13 @@ func call_caused(event: String, args: Array) -> Dictionary:
 		_call_fresh = LoreRows.CALL_FRESH_S
 		_tick_call(0.0)
 		return row
-	if _in_combat():
-		if _deferred_call.is_empty():
+	# A landmark stays useful until the rider opens it or leaves this park.
+	if _deferred_call.get("kind") == "patch_trail" and not lead:
+		return {}
+	if _in_combat() or (lead and not _call_may_speak()):
+		if lead or _deferred_call.is_empty():
 			_deferred_call = row
-			_deferred_fresh = CALL_DEFER_FRESH_S
+			_deferred_fresh = INF if lead else CALL_DEFER_FRESH_S
 			_beat_wait_from = -1
 		return {}
 	_deferred_call = {}
@@ -465,12 +470,11 @@ func call_caused(event: String, args: Array) -> Dictionary:
 	return row
 
 
-func _call_for(event: String, args: Array) -> Dictionary:
+func _call_for(event: String, args: Array, has_rogue: bool) -> Dictionary:
 	_ensure_call_index()
 	var has_lore: bool = _calls_by_event.has(event)
 	var has_pair: bool = _pair_events.has(event)
-	var has_rogue: bool = event == "enemy_killed" and args.size() > 0 and _rogue_by_kind.has(String(args[0]))
-	var has_wire: bool = event == "world_fact" and args.size() > 0 and _wire_fact_ids.has(String(args[0]))
+	var has_wire: bool = event == "world_fact" and args.size() > 0 and PilotStory.is_wire(String(args[0]))
 	if not has_lore and not has_pair and not has_rogue and not has_wire:
 		return {}
 	var world: int = _game.ctx.stages.world_of(_game.run.stage)
@@ -482,7 +486,8 @@ func _call_for(event: String, args: Array) -> Dictionary:
 	if has_pair or has_rogue or has_wire:
 		var story_row := PilotStory.pick_run_call(
 			event, args, world, _game.run.class_id(), _game.run.run_seed,
-			unlocked, _game.ctx.profile, _game.codex, _calls_played, _pair_call_used
+			unlocked, _game.ctx.profile, _game.codex, _calls_played, _pair_call_used,
+			_game.ctx.stages.of(_game.run.stage).get("map", "") if has_rogue else ""
 		)
 		if not story_row.is_empty():
 			return story_row
