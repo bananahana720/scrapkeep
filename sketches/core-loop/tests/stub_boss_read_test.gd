@@ -5,16 +5,9 @@ const BossPlate := preload("res://src/ui/boss_plate.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const T := preload("res://tests/support/t.gd")
 
-# World two's boss, the Waking (waking.gd), runs the stub's fight (a posture Warden on a flat
-# pad) until its own lands. It reads like a fight: the
-# HUD seats the boss plate on ctx.boss's Warden (named for the world's row, four pips), the
-# Warden's posture reaches the bus so the ring draws its arcs and the stagger chord plays,
-# a stagger shows open, and a lost chunk updates the pips and the arcs. The run is the
-# three-world table spine_worlds_test uses, driven to world two's arena through flow.
-#
-# Evidence limit: strikes are judge_hit/on_struck on the Warden, standing in for contacts,
-# and the plate is read through its accessors, not its pixels.
-
+# Follow the real run into the Waking. Direct body strikes isolate the posture meter,
+# opening chord, plate and ring from the separate hatch targeting rules.
+const Waking := preload("res://src/boss/waking.gd")
 const TICK_LIMIT := 60 * 30
 
 var _t := T.new("stub_boss_read_test")
@@ -117,11 +110,13 @@ func _run() -> void:
 	# A smash fills the bar to a stagger.
 	var chords_before := _chords()
 	var strikes := 0
-	while not warden.staggered() and strikes < 8:
+	var max_hits := ceili(BossPosture.FULL / (Waking.HIT_CAP * BossPosture.MULT_MIN))
+	while not warden.staggered() and strikes < max_hits:
 		_strike(warden)
 		strikes += 1
 		await physics_frame
 	await physics_frame
+	_t.eq("ordinary body hits respect the shell cap until the first opening", strikes, max_hits)
 	_t.check("posture_changed fired for the stub's Warden",
 		posture_events.size() > 0 and posture_events.all(func(row): return row[0] == warden), "%d events" % posture_events.size())
 	_t.check("a stagger shows open on the plate and the ring",

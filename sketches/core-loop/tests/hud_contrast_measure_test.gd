@@ -233,11 +233,13 @@ func _initialize() -> void:
 
 	var rd := RadioDial.new()
 	rd.visible = true
+	rd.size = rd.target_size()
 	rd.set("_read", {"call": "YARD", "dial": "104.2", "line": "Signals hold", "color": "ARC", "off": false, "pinned": true})
 	_t.check("W1-118: RadioDial preserves WordBudget by omitting drawn_words()", not rd.has_method("drawn_words"))
 	_t.check("W1-118: folded RadioDial exposes drawn_marks() and empty contrast_words()",
 		rd.drawn_marks() and rd.contrast_words().is_empty())
 	rd.swell()
+	rd.size = rd.target_size()
 	var rd_colors := Capture._word_colors(rd)
 	_t.check("W1-118: active RadioDial exposes contrast_words() and word_colors()",
 		not rd.drawn_marks() and rd.contrast_words().size() >= 3 and rd_colors.size() >= 2)

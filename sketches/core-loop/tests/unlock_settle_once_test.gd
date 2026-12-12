@@ -202,7 +202,7 @@ func _grant_saves_once_never_the_middle() -> void:
 	_t.check("RS4 the one save holds settled and unlocked together", snap["settled"].has("grant:paint_z") and snap["cosmetics"].has("paint_z"), str(snap))
 	progress.free()
 	var earn_spy := _spy()
-	var earner := _progress(earn_spy, RunState.new())
+	var earner := Progress.new()
 	earner.rows = {"row_z": {"on": "run_ended", "reward": {"pilot": "pilot_z"}}}
 	earner.setup(_events, RunState.new(), earn_spy, func(): return 5.0)
 	earner._evaluate("row_z", {})

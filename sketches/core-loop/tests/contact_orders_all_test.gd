@@ -59,7 +59,7 @@ const CONTROL_SETS := [["heavy", "heavy"], ["heavy", "heavy", "stomp"]]
 # through the SAME order (17 Nov). A field that differs there and is not listed fails the test.
 # player._roll is written by _process (a render frame, so its timing is not the game's state); the
 # rest are the run's id, seed, clocks and start pick, drawn fresh per game.
-const NOISE := ["player._roll", "player._spin_set_tick", "run._snapshot", "run._stage_starts", "run.run_id", "run.run_seed", "run.start_pick"]
+const NOISE := ["player._roll", "run._snapshot", "run._stage_starts", "run.run_id", "run.run_seed", "run.start_pick"]
 # A pickup before any damage (a hazard here) lets the scrap absorb part of it (run_state.gd _damage_armored); the
 # game orders them by process order, not by a physics server list, so this pair is not part of
 # the "same state" claim. The test pins that the comparison can see it.
@@ -227,6 +227,9 @@ func _dump(prefix: String, object: Object, into: Dictionary) -> void:
 			continue
 		var name: String = info["name"]
 		var value = object.get(name)
+		# Fresh games start on different global ticks. Compare how many ticks ago each action ran.
+		if name in ["_placed_at", "_spin_set_tick"] and int(value) >= 0:
+			value = Engine.get_physics_frames() - int(value)
 		if value is Object and not (value is Node3D):
 			continue
 		into["%s.%s" % [prefix, name]] = _plain(value)
