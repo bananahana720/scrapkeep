@@ -33,6 +33,7 @@ static func frame(row: Dictionary) -> Dictionary:
 		"across": Vector2(cos(a), -sin(a)),
 		"length": maxf(float(size[0]), 0.001),
 		"height": float(size[1]),
+		"banked": row.get("element", "") == "flow_line",
 		"width": maxf(float(size[2]), 0.001),
 		"ellipse": ELLIPSES.has(String(row["stamp"])),
 	}
@@ -95,7 +96,9 @@ static func offset(f: Dictionary, x: float, z: float) -> float:
 		"mesa":
 			return h * clampf(minf(side_m, end_m) / maxf(0.3 * h, 0.001), 0.0, 1.0)
 		"ramp":
-			return h * (0.5 - u)
+			# A cut through a terrace needs a rideable bank where another line crosses it.
+			var rise := h * (0.5 - u)
+			return maxf(rise, -side_m) if f["banked"] else rise
 		"talus_ramp":
 			var cur := h * (0.5 - u)
 			var side_k := clampf(side_m / maxf(0.45 * absf(cur), 0.001), 0.0, 1.0)

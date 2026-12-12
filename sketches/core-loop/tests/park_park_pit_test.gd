@@ -31,6 +31,7 @@ const WAYMARKS := ["drop_in", "canal_lip", "switchback_camp", "landmark"]
 const ROLES := {"cache_lip": "reward", "switchback_camp_site": "online", "bench3_altar": "risk", "adit_valve": "hidden"}
 const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon", "patch"]
 const SKILL_PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon"]
+const Stamps := preload("res://src/world/park/park_stamps.gd")
 const Graph := preload("res://src/world/park/park_graph.gd")
 # The reward's least straight distance from any measured line (KD3 fix round): PARK.md 2.12's detour floor, 150 m.
 const REWARD_CLEAR_M := 150.0
@@ -60,6 +61,8 @@ func _run() -> void:
 	if not t.check("park file, lines file and graph.bin load", park != null and lines != null and graph != null):
 		quit(t.verdict())
 		return
+
+	_check_chutes(park)
 
 	# Planted controls: each must go red before its pin's green is trusted.
 	DirAccess.make_dir_recursive_absolute(SCRATCH)
@@ -162,6 +165,29 @@ func _run() -> void:
 	for pilot in SKILL_PILOTS:
 		t.eq("%s skill line passes every cut and drift" % pilot, _missing_cuts(park, skill["pilots"][pilot]), [])
 	quit(t.verdict())
+
+
+# At every metre along the haul roads, a ball can carve across either bank.
+func _check_chutes(park: Dictionary) -> void:
+	var roads := 0
+	for row in park.park_rows:
+		if row.element != "flow_line" or row.stamp != "ramp" or row.size[1] >= 0.0:
+			continue
+		roads += 1
+		var f := Stamps.frame(row)
+		var step := 0.0
+		var centre: Vector2 = f.at
+		for metre in range(1, int(f.length)):
+			var lane: Vector2 = centre + f.along * (metre - f.length * 0.5)
+			var last := 0.0
+			for cross in range(-ceili(f.width * 0.5), ceili(f.width * 0.5) + 2):
+				var p: Vector2 = lane + f.across * cross
+				var rise := Stamps.offset(f, p.x, p.y)
+				step = maxf(step, absf(rise - last))
+				last = rise
+		t.check("%s has rideable banks" % row.id, step <= 1.001, "%.2f m rise per metre" % step)
+		t.near("%s keeps its full descent" % row.id, Stamps.offset(f, centre.x, centre.y), f.height * 0.5, 0.01)
+	t.check("the Pit has downhill routes", roads > 0)
 
 
 # The cuts and drifts whose footprint holds none of the line's numeric waypoints.
