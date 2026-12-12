@@ -521,7 +521,7 @@ const EXTRA_MOTIFS := {}
 const EXTRA_CALLERS := {
 	"patch": {"motif": "patch", "voice": "clav", "lift": 12, "pace": 0.9, "bend": 1.2, "mouth": 1.25, "drop": -12, "db": 2.5},
 }
-const PILOT_ALIASES := {"line_splicer": "patch"}
+const PILOT_ALIASES := {"line_splicer": "patch", "unsigned": "patch"}
 
 
 static func reset_for_tests() -> void:
@@ -3031,7 +3031,7 @@ static func say_id(speaker: String, text: String) -> String:
 	if not CALLERS.has(key) and not EXTRA_CALLERS.has(key) and not unknown_callers.has(speaker):
 		unknown_callers[speaker] = true
 		push_warning("sfx_bank: no caller row for '%s'; the line uses Moss's voice" % speaker)
-	return "%s%s|%s" % [SAY, speaker, text]
+	return "%s%s|%s" % [SAY, key, text]
 
 
 static func _said(id: String) -> Array:

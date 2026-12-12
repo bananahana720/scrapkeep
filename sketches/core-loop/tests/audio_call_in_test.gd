@@ -253,6 +253,10 @@ func _moss() -> void:
 		and Bank.trim_db("babble") == Bank.trim_db(Bank.say_id("moss", LINE)) and Synth.peak(Bank.babble(LINE, Bank.BABBLE_RELENT)) < Synth.peak(line),
 		"first letter off his mouth by %.3f, off his old blip by %.3f" % [_fit(line, said), _fit(line, blipped)])
 	Bank.unknown_callers.clear()
+	var unsigned := Bank.samples(Bank.say_id("unsigned", LINE))
+	t.check("Patch sounds the same before the crew learns the name", not unsigned.is_empty()
+		and unsigned == Bank.samples(Bank.say_id("patch", LINE)) and unsigned != Bank.samples(Bank.say_id("moss", LINE))
+		and Bank.unknown_callers.is_empty())
 	var stranger: String = Bank.say_id("nobody", LINE)
 	t.check("a caller with no row gets Moss's voice and one warning", Bank._say_plan("nobody", LINE) == Bank._say_plan("moss", LINE)
 		and Bank.unknown_callers.keys() == ["nobody"] and Bank.trim_db(stranger) == Bank.trim_db(Bank.say_id("moss", LINE)) and not Bank.caller_on_grid("nobody"),

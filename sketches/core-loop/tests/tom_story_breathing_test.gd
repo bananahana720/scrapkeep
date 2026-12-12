@@ -98,7 +98,7 @@ func _run() -> void:
 	_check_urgent_low_hull_immediate()
 	_check_stale_combat_drop_trap()
 	_check_beat_quantized_release()
-	_check_wire_hint()
+	await _check_wire_hint()
 	await _check_w2_w3_act_briefings()
 	await _check_stage6_foreman_crown_line()
 
@@ -208,6 +208,13 @@ func _check_wire_hint() -> void:
 	_bubble._process(MossBubble.CALL_BREATHE_S + 0.1)
 	var spot := PilotStory.patch_spot("patch.wire.w1", _game.run.run_seed, "park_dam")
 	_t.check("The first quiet beat names this run's wall", _bubble.visible and spot["call"] in _bubble.text, _bubble.text)
+	events.world_fact.emit("patch.wire.w1", Vector3.ZERO)
+	for frame in ceili((MossBubble.FADE + 0.15) * Engine.physics_ticks_per_second):
+		await physics_frame
+	_bubble._process(MossBubble.CALL_BREATHE_S + 0.1)
+	_t.check("Opening the wall replaces the directions with the voice inside",
+		_bubble.visible and _bubble.caller() == "patch"
+		and PilotStory.PATCH_TRAIL["patch.wire.w1"]["call"].has(_bubble.text.trim_prefix("Patch: ")), _bubble.text)
 	_quiet()
 	events.enemy_killed.emit("rogue_crane", Vector3.ZERO, 0)
 	_bubble._process(0.1)

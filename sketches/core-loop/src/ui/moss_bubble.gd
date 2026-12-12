@@ -77,7 +77,7 @@ var _pair_call_used := false
 var _call := {}
 var _call_fresh := 0.0
 var _call_quiet := LoreRows.CALL_GAP_S
-var _call_urgent := false
+var _on_air := {}
 var _deferred_call := {}
 var _deferred_fresh := 0.0
 var _breathe_quiet := CALL_BREATHE_S
@@ -160,7 +160,7 @@ func _on_run_started(_class_id: String) -> void:
 	_calls_played.clear()
 	_pair_call_used = false
 	_call = {}
-	_call_urgent = false
+	_on_air = {}
 	_deferred_call = {}
 	_deferred_fresh = 0.0
 	_breathe_quiet = CALL_BREATHE_S
@@ -383,7 +383,7 @@ func stand_down() -> void:
 	_hello_due = 0
 	_hello_retry = false
 	_call = {}
-	_call_urgent = false
+	_on_air = {}
 	_deferred_call = {}
 	_deferred_fresh = 0.0
 	_beat_wait_from = -1
@@ -430,37 +430,33 @@ func _call_event_4(a, b, c, d, event: String) -> void:
 
 
 func call_caused(event: String, args: Array) -> Dictionary:
-	if event == "world_fact" and not args.is_empty() and PilotStory.is_wire(String(args[0])):
-		if _deferred_call.get("kind") == "patch_trail":
-			_deferred_call = {}
 	if event == "player_hit":
 		_breathe_quiet = 0.0
 		_beat_wait_from = -1
 	if not _game.flow.in_play():
 		return {}
 	var lead := event == "enemy_killed" and not args.is_empty() and PilotStory.PATCH_ROGUES.has(args[0])
-	if not lead and (_call_quiet < LoreRows.CALL_GAP_S or not _call.is_empty()):
+	var found := event == "world_fact" and not args.is_empty() and PilotStory.is_wire(String(args[0]))
+	if found:
+		var directions: String = PilotStory.PATCH_TRAIL[args[0]].requires
+		_calls_played[directions] = true
+		if _call_up() and _on_air.get("id") == directions:
+			hush()
+	var trail := lead or found
+	if not trail and (_call_quiet < LoreRows.CALL_GAP_S or not _call.is_empty()):
 		return {}
-	var row := _call_for(event, args, lead)
+	var row := _call_for(event, args, trail)
 	if row.is_empty():
 		return {}
-	if _is_urgent_call(row):
-		_deferred_call = {}
-		_deferred_fresh = 0.0
-		_beat_wait_from = -1
-		_call = row
-		_call_fresh = LoreRows.CALL_FRESH_S
-		_tick_call(0.0)
-		return row
-	# A landmark stays useful until the rider opens it or leaves this park.
-	if _deferred_call.get("kind") == "patch_trail" and not lead:
-		return {}
-	if _in_combat() or (lead and not _call_may_speak()):
-		if lead or _deferred_call.is_empty():
-			_deferred_call = row
-			_deferred_fresh = INF if lead else CALL_DEFER_FRESH_S
-			_beat_wait_from = -1
-		return {}
+	if not _is_urgent_call(row):
+		if _deferred_call.get("kind") == "patch_trail" and not trail:
+			return {}
+		if _in_combat() or (trail and not _call_may_speak()):
+			if trail or _deferred_call.is_empty():
+				_deferred_call = row
+				_deferred_fresh = INF if lead else CALL_DEFER_FRESH_S
+				_beat_wait_from = -1
+			return {}
 	_deferred_call = {}
 	_deferred_fresh = 0.0
 	_beat_wait_from = -1
@@ -470,12 +466,11 @@ func call_caused(event: String, args: Array) -> Dictionary:
 	return row
 
 
-func _call_for(event: String, args: Array, has_rogue: bool) -> Dictionary:
+func _call_for(event: String, args: Array, trail: bool) -> Dictionary:
 	_ensure_call_index()
 	var has_lore: bool = _calls_by_event.has(event)
 	var has_pair: bool = _pair_events.has(event)
-	var has_wire: bool = event == "world_fact" and args.size() > 0 and PilotStory.is_wire(String(args[0]))
-	if not has_lore and not has_pair and not has_rogue and not has_wire:
+	if not has_lore and not has_pair and not trail:
 		return {}
 	var world: int = _game.ctx.stages.world_of(_game.run.stage)
 	var unlocked: Array = []
@@ -483,11 +478,11 @@ func _call_for(event: String, args: Array, has_rogue: bool) -> Dictionary:
 		for def in _game.flow.classes:
 			if _game.pilot_unlocked(def):
 				unlocked.append(String(def.id))
-	if has_pair or has_rogue or has_wire:
+	if has_pair or trail:
 		var story_row := PilotStory.pick_run_call(
 			event, args, world, _game.run.class_id(), _game.run.run_seed,
 			unlocked, _game.ctx.profile, _game.codex, _calls_played, _pair_call_used,
-			_game.ctx.stages.of(_game.run.stage).get("map", "") if has_rogue else ""
+			_game.ctx.stages.of(_game.run.stage).get("map", "") if trail else ""
 		)
 		if not story_row.is_empty():
 			return story_row
@@ -568,7 +563,7 @@ func _call_up() -> bool:
 
 func _end_call() -> void:
 	_call = {}
-	_call_urgent = false
+	_on_air = {}
 	_deferred_call = {}
 	_deferred_fresh = 0.0
 	_beat_wait_from = -1
@@ -587,7 +582,7 @@ func _call_may_speak(urgent := false) -> bool:
 	return not visible and _exchange.is_empty() and _intro_queue.is_empty() and _hello_due == 0
 
 
-func _deliver_call(row: Dictionary, urgent: bool) -> void:
+func _deliver_call(row: Dictionary) -> void:
 	if not _call_holds(row):
 		return
 	_calls_played[row["id"]] = true
@@ -600,7 +595,7 @@ func _deliver_call(row: Dictionary, urgent: bool) -> void:
 		if other["id"] == row["id"] or (row.has("pilot") and row.has("on") and other.has("pilot") and other["on"] == row["on"]):
 			_calls_played[other["id"]] = true
 	_call_quiet = 0.0
-	_call_urgent = urgent
+	_on_air = row
 	var words := LoreRows.call_text(row, _game.run.run_seed)
 	_present(String(row["speaker"]), words, _voice(String(row["speaker"]), words))
 
@@ -611,7 +606,7 @@ func _tick_call(delta: float) -> void:
 	if combat:
 		_breathe_quiet = 0.0
 		_beat_wait_from = -1
-		if _call_up() and not _call_urgent:
+		if _call_up() and not _is_urgent_call(_on_air):
 			hush()
 	else:
 		_breathe_quiet += delta
@@ -620,7 +615,7 @@ func _tick_call(delta: float) -> void:
 		if _call_may_speak(urgent):
 			var row := _call
 			_call = {}
-			_deliver_call(row, urgent)
+			_deliver_call(row)
 			return
 		_call_fresh -= delta
 		if _call_fresh <= 0.0:
@@ -633,7 +628,7 @@ func _tick_call(delta: float) -> void:
 		_deferred_call = {}
 		_deferred_fresh = 0.0
 		_beat_wait_from = -1
-		_deliver_call(held, false)
+		_deliver_call(held)
 		return
 	_deferred_fresh -= delta
 	if _deferred_fresh <= 0.0:
