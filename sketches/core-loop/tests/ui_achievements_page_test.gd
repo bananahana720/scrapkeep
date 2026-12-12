@@ -74,6 +74,9 @@ func _next_toast(bound: float) -> Array[String]:
 func _run() -> void:
 	while _game.flow == null:
 		await process_frame
+	# The title track can be discovered while the player browses the page.
+	for id in TuneRows.ids():
+		_game.audio().knows_tune(String(id))
 	await _frames(5)
 	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
@@ -140,11 +143,6 @@ func _run() -> void:
 	_game.flow.choose_class(0)
 	# The cold open has the floor first (plates wait for a flourish's reading matter); this is about the plates.
 	_game.presentation.flourish.stop_all()
-	# 2026-11-11 (wave 36): every card waits in one line, oldest first (screen_busy.gd), so a record the
-	# band's ear reports around the Warden's break could land ahead of the Warden's earn. This is about
-	# the achievements' order, so the ear already knows every tune and raises no record here.
-	for id in TuneRows.ids():
-		_game.audio().knows_tune(String(id))
 	await _settle(0.5)
 	var hud = _game.hud
 	_game.events.achievement_earned.emit("first_win")

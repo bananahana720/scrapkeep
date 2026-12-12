@@ -102,7 +102,9 @@ func _check_table() -> void:
 	var swaps := Relics.ids().filter(func(id): return int(Relics.row(id)["world"]) == 1 and Relics.swap_of(id) != "" and Relics.fits(id, "tarn"))
 	_t.eq("Tarn has two World 1 swaps", swaps.size(), 2)
 	var all_w1_swaps := Relics.ids().filter(func(id): return int(Relics.row(id)["world"]) == 1 and Relics.swap_of(id) != "")
-	_t.eq("World 1 has 9 kit-swap relics total (U3+U4+U5)", all_w1_swaps.size(), 9)
+	var patch := all_w1_swaps.filter(func(id): return Relics.fits(id, "line_splicer"))
+	_t.eq("Patch can swap both the line and the arc caster", patch, ["return_wire", "brass_loop"])
+	_t.eq("The other six pilots keep nine World 1 swaps", all_w1_swaps.size() - patch.size(), 9)
 	var tarn := Relics.eligible("tarn", {}, null, 1)
 	_t.check("tarn is offered both beside its cooldown relics",
 		"gutter_heart" in tarn and "rake_heart" in tarn and "taut_cable" in tarn and "vice_heart" in tarn, str(tarn))
