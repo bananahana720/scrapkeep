@@ -40,6 +40,7 @@ var _source
 var _failures := 0
 var _phase := "boot"
 var _wait := 0
+var _worst_ring_lag := 0.0
 var _class := 0
 var _adapter := AbilitySlots.new()
 
@@ -98,7 +99,12 @@ func _physics_process(_delta: float) -> bool:
 			if _wait == 20:
 				_source.press["special_pressed"] = true
 				_source.hold["special_held"] = true
+			if _wait > 20 and _wait <= 20 + CHARGE_TICKS:
+				var shown: float = _game.hud.reticle.gauge
+				var actual: float = _game.player.abilities.gauge(AbilityState.SPECIAL).fraction()
+				_worst_ring_lag = maxf(_worst_ring_lag, absf(shown - actual))
 			if _wait == 20 + CHARGE_TICKS:
+				_report("live ring", _worst_ring_lag < 0.012, "worst lag %.3f in %d ticks" % [_worst_ring_lag, CHARGE_TICKS])
 				var list: Array = _adapter.slots(_game)
 				var gauge: float = AbilitySlots.gauge_of(list)
 				var ring: float = _game.hud.reticle.gauge

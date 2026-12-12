@@ -2034,10 +2034,6 @@ func _process(delta: float) -> void:
 		if next_tip != _hud_last_tip:
 			_hud_last_tip = next_tip
 			ability_bar.point_at(next_tip)
-		reticle.gauge = AbilitySlots.gauge_of(slots)
-		var interact = game.world.get("interact") if game.world != null else null
-		if interact != null:
-			reticle.gauge = maxf(reticle.gauge, interact.hold_fraction())
 		reticle.gauge_color = tint
 		var combat = game.get("combat")
 		var driver = combat.get("weapon_driver") if combat != null else null
@@ -2193,6 +2189,9 @@ func _talk_takes_interact() -> bool:
 func _physics_process(delta: float) -> void:
 	if game == null or not _hud_setup:
 		return
+	reticle.gauge = game.player.abilities.charge_fraction()
+	if game.world != null and game.world.interact != null:
+		reticle.gauge = maxf(reticle.gauge, game.world.interact.hold_fraction())
 	if _engaged:
 		_struggle.step(delta)
 	_hud_phys_tick += 1

@@ -737,6 +737,20 @@ func slot_key(name: String) -> String:
 	return movement_key if name == MOVEMENT else KEYS[name]
 
 
+func charge_fraction() -> float:
+	var amount := 0.0
+	for name in SLOTS:
+		amount = maxf(amount, _slot_fraction(name))
+	return amount
+
+
+func _slot_fraction(name: String) -> float:
+	var meter_for_slot := gauge(name)
+	if meter_for_slot != null:
+		return meter_for_slot.fraction()
+	return cast_fraction() if name == casting else 0.0
+
+
 func slots() -> Array:
 	var out := []
 	for name in SLOTS:
@@ -751,7 +765,7 @@ func slots() -> Array:
 			charge_frac = clampf(s.pressure_val - float(full_charges), 0.0, 1.0)
 		var record := {"slot": name, "id": s.id, "icon": s.icon, "key": slot_key(name), "cooldown_frac": frac,
 			"charges": full_charges, "max_charges": s.max_charges, "state": state_of(name),
-			"gauge": s.gauge.fraction() if s.gauge != null else (cast_fraction() if name == casting else 0.0),
+			"gauge": _slot_fraction(name),
 			"number": int(NUMBER.get(name, 0)), "group": "bar" if name in BAR else "chip",
 			"selected": name == selected, "select_left": select_left() if name == selected else 0.0,
 			"pool": pool_of(name), "refill": "contact" if ABILITIES.get(id_of(pool_of(name)), {}).has("pressure") else "time"}
