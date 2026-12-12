@@ -132,7 +132,7 @@ func _run() -> void:
 	cam.global_position = game.ctx.terrain.drop_point(-80, -101, 6.0)
 	cam.look_at(game.ctx.terrain.drop_point(-80, -80, 1.0))
 	var enemy = game.ctx.spawner.spawn_enemy("chaser", game.ctx.terrain.drop_point(-80, -80, 1.2))
-	dressing._update_protection(cam)
+	dressing.sync_camera(cam)
 	var protected: Array = dressing._materials[0].get_shader_parameter("protected_rects")
 	var point := cam.unproject_position(enemy.global_position) / cam.get_viewport().get_visible_rect().size
 	check(protected.any(func(rect): return point.x >= rect.x and point.y >= rect.y and point.x <= rect.z and point.y <= rect.w), "enemy feet are inside dressing/air screen exclusion")
@@ -160,6 +160,14 @@ func _run() -> void:
 		crowd.append(actor)
 	dressing.sync_camera(cam)
 	check(not dressing.visible, "protection overflow hides all dressing and air")
+	for actor in crowd:
+		actor.global_position = cam.global_position + cam.global_basis.z * 20.0
+	dressing.sync_camera(cam)
+	check(dressing.visible, "a crowd behind the camera does not erase the park")
+	for actor in crowd:
+		actor.global_position = enemy.global_position
+	dressing.sync_camera(cam)
+	check(not dressing.visible, "returning to the same crowd protects it on this frame")
 	for actor in crowd:
 		actor.free()
 	dressing.sync_camera(cam)

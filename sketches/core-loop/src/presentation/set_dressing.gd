@@ -89,7 +89,7 @@ func _build_stage(defer := false) -> void:
 	_active = root.visible
 	var key := _key(stage, root)
 	if key == _built_for and get_child_count() > 0:
-		_update_protection()
+		sync_camera(_active_camera())
 		return
 	if not _prep.is_empty() and _prep.key == key and not WorkerThreadPool.is_task_completed(_prep.task):
 		_clear_children()
@@ -127,7 +127,7 @@ func _build_stage(defer := false) -> void:
 		streaks.material_override.set_shader_parameter("ground_streak", true)
 		streaks.material_override.set_shader_parameter("opacity", 0.018)
 		_air_materials.append(streaks.material_override)
-	_update_protection()
+	sync_camera(_active_camera())
 
 func _keep(key: Array, planned: Dictionary) -> void:
 	_kept.erase(key)
@@ -593,39 +593,33 @@ func _work(delta: float) -> void:
 	_prepare_next()
 	if _dress_when_planned and not _prep.is_empty() and WorkerThreadPool.is_task_completed(_prep.task):
 		_build_stage(true)
-	visible = _active and ctx.flow.in_play()
-	if not visible:
+	if not _active or not ctx.flow.in_play():
+		visible = false
 		return
 	_clock += delta
 	for material in _air_materials:
 		material.set_shader_parameter("effect_clock", _clock)
-	sync_camera(_active_camera())
+	sync_camera(_active_camera(), Engine.get_process_frames() % 3 == 0)
 
 func _active_camera() -> Camera3D:
 	var camera := get_viewport().get_camera_3d()
 	return camera if camera != null else ctx.camera.cam
 
-var _prot_frame := 0
 var _prot_hidden := false
 
 
-func sync_camera(camera: Camera3D) -> void:
-	visible = _active and ctx.flow.in_play() and not _prot_hidden
+func sync_camera(camera: Camera3D, refresh := true) -> void:
 	if _dust != null:
 		_dust.global_transform = camera.global_transform
-	if _prot_frame % 3 == 0 or _protected_for != _materials:
+	if refresh or _prot_hidden or _protected_for != _materials:
 		_update_protection(camera)
-	_prot_frame += 1
+	visible = _active and ctx.flow.in_play() and not _prot_hidden
 
-func _update_protection(camera: Camera3D = null) -> void:
+
+func _update_protection(camera: Camera3D) -> void:
 	if _materials.is_empty():
+		_prot_hidden = false
 		return
-	if get_tree().get_node_count_in_group("enemy") > 48:
-		_prot_hidden = true
-		visible = false
-		return
-	if camera == null:
-		camera = _active_camera()
 	var cam_inv := camera.global_transform.affine_inverse()
 	var cam_proj := camera.get_camera_projection()
 	var inv_m00 := 1.0 / maxf(absf(cam_proj[0][0]), 0.001)
@@ -633,23 +627,14 @@ func _update_protection(camera: Camera3D = null) -> void:
 	var eye := camera.global_position
 	var cam_fwd := -camera.global_basis.z
 	var rects: Array[Vector4] = []
-	for enemy in get_tree().get_nodes_in_group("enemy"):
-		_add_rect(rects, cam_proj, cam_inv, inv_m00, inv_m11, enemy)
-		if rects.size() > 64:
-			_prot_hidden = true
-			visible = false
-			return
-	for tele in get_tree().get_nodes_in_group("telegraph"):
-		_add_rect(rects, cam_proj, cam_inv, inv_m00, inv_m11, tele)
-		if rects.size() > 64:
-			_prot_hidden = true
-			visible = false
-			return
 	_add_rect(rects, cam_proj, cam_inv, inv_m00, inv_m11, ctx.player.body())
-	if rects.size() > 64:
-		_prot_hidden = true
-		visible = false
-		return
+	for group in ["enemy", "telegraph"]:
+		for subject in get_tree().get_nodes_in_group(group):
+			_add_rect(rects, cam_proj, cam_inv, inv_m00, inv_m11, subject)
+			if rects.size() > 64:
+				_prot_hidden = true
+				return
+	_prot_hidden = false
 	if rects.size() < 32 and ctx.build != null and ctx.build.get("scrap") != null:
 		var scrap: Array = ctx.build.scrap.get_children()
 		var pieces: Array[Node3D] = []
@@ -689,8 +674,6 @@ func _update_protection(camera: Camera3D = null) -> void:
 		rects.append(Vector4(-1.0, -1.0, -1.0, -1.0))
 	if count == _protected_count and rects == _protected_rects and _materials == _protected_for:
 		return
-	_prot_hidden = false
-	visible = _active and ctx.flow.in_play()
 	_protected_count = count
 	_protected_rects = rects
 	_protected_for = _materials.duplicate()
