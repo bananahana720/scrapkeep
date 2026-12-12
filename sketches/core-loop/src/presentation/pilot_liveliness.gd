@@ -3,6 +3,7 @@ extends SkeletonModifier3D
 
 
 const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
+const PilotGearKit := preload("res://src/presentation/pilot_gear_kit.gd")
 const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
@@ -88,6 +89,7 @@ var _prev_origin := Vector3.ZERO
 var _prev_forward := Vector3.FORWARD
 var _prev_vel := Vector3.ZERO
 
+var _animator: AnimationPlayer
 var _controls := {}
 var _control_rest := {}
 
@@ -106,6 +108,7 @@ static func attach(pilot: Node, class_id := "") -> SkeletonModifier3D:
 		return existing
 	var rig: SkeletonModifier3D = (load("res://src/presentation/pilot_liveliness.gd") as GDScript).new()
 	rig.name = NODE_NAME
+	rig._animator = pilot.find_child("AnimationPlayer", true, false) as AnimationPlayer
 	if class_id != "":
 		rig.set("pilot_class", class_id)
 	skel.add_child(rig)
@@ -650,6 +653,23 @@ func _couple_arm_to_grip(skel: Skeleton3D, upper_name: String, lower_name: Strin
 	_apply_world_axis_rotation(skel, upper_name, rot_axis.normalized(), angle)
 
 
+# Driving yields the upper body to a gesture. The flight poses join at
+# the lap bar, so neither end of that handoff goes through the yoke.
+func driving_weight() -> float:
+	if not is_instance_valid(_animator) or not _animator.is_playing():
+		return 1.0
+	var clip := _animator.current_animation
+	if clip == PilotReactions.BASES.idle.clip:
+		return 1.0
+	var elapsed := _animator.current_animation_position
+	var remaining := _animator.current_animation_length - elapsed
+	if clip in [PilotReactions.BASES.flight.clip, PilotReactions.ROWS.ultimate_peak.clip, PilotReactions.RECOVER.clip]:
+		elapsed = INF
+	if clip in PilotReactions.ENDS_ON_RIDE:
+		remaining = INF
+	return 1.0 - smoothstep(0.0, PilotReactions.BASE_BLEND, minf(elapsed, remaining))
+
+
 func step_now() -> void:
 	_process_modification()
 
@@ -658,8 +678,9 @@ func _process_modification() -> void:
 	var skel := get_skeleton()
 	if skel == null or is_reduced_motion() or liveliness_weight <= 0.001:
 		return
-	var w := liveliness_weight
-	var prof := profile()
+	var w := liveliness_weight * driving_weight()
+	if w <= 0.001:
+		return
 	var breath := _breath_signal() * w
 	var sway := sin(_phase * 0.5 + 0.9) * deg_to_rad(1.6) * w
 
@@ -691,8 +712,8 @@ func _process_modification() -> void:
 	var yoke_node = _controls.get("yoke")
 	if yoke_node is Node3D and is_instance_valid(yoke_node) and (yoke_node as Node3D).is_inside_tree():
 		var yxf := (yoke_node as Node3D).global_transform
-		_couple_arm_to_grip(skel, "upper_arm.L", "lower_arm.L", "hand.L", yxf * Vector3(-0.320, 0.215, 0.020), 0.98 * w)
-		_couple_arm_to_grip(skel, "upper_arm.R", "lower_arm.R", "hand.R", yxf * Vector3(0.320, 0.215, 0.020), 0.98 * w)
+		_couple_arm_to_grip(skel, "upper_arm.L", "lower_arm.L", "hand.L", yxf * PilotGearKit.YOKE_GRIP_LOCAL_L, 0.98 * w)
+		_couple_arm_to_grip(skel, "upper_arm.R", "lower_arm.R", "hand.R", yxf * PilotGearKit.YOKE_GRIP_LOCAL_R, 0.98 * w)
 	else:
 		_apply_world_axis_rotation(skel, "upper_arm.L", Vector3.RIGHT, (-_recoil * 0.35) * w)
 		_apply_world_axis_rotation(skel, "upper_arm.R", Vector3.RIGHT, (-_recoil * 0.35) * w)

@@ -75,6 +75,10 @@ func _process_modification() -> void:
 	var skeleton := get_skeleton()
 	if skeleton == null or turn == 0.0:
 		return
+	var live := liveliness()
+	var weight: float = live.driving_weight() if live != null else 1.0
+	if weight <= 0.001:
+		return
 	for bone_name in SHARES:
 		var bone := skeleton.find_bone(bone_name)
 		if bone < 0:
@@ -83,5 +87,5 @@ func _process_modification() -> void:
 		var upright := Vector3.UP
 		if parent >= 0:
 			upright = skeleton.get_bone_global_pose(parent).basis.get_rotation_quaternion().inverse() * Vector3.UP
-		var twist := Quaternion(upright.normalized(), -turn * REACH * float(SHARES[bone_name]))
+		var twist := Quaternion(upright.normalized(), -turn * REACH * weight * float(SHARES[bone_name]))
 		skeleton.set_bone_pose_rotation(bone, twist * skeleton.get_bone_pose_rotation(bone))

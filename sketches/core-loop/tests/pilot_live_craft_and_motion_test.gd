@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const Dispatcher := preload("res://src/combat/dispatcher.gd")
@@ -206,6 +207,37 @@ func _check_flush_pod_scale() -> void:
 	rig.free()
 
 
+func _check_cast_contacts() -> void:
+	var hero = _game.presentation.hero_assets
+	var checked := 0
+	for pilot in hero.PILOTS:
+		_game.player.fit_class(ClassDef.by_id(pilot))
+		await _frames(2)
+		var rec: Dictionary = hero.shell_of(_game.player)
+		var skel: Skeleton3D = rec.pilot.find_children("*", "Skeleton3D", true, false)[0]
+		var hand := skel.find_bone("hand.R")
+		var player: AnimationPlayer = rec.animator
+		player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
+		for clip in ["cast_special", "cast_line"]:
+			var contact: Dictionary = hero.cast_contact(rec, clip)
+			var control: Node3D = rec.pod.find_child(("Control." + contact.control).replace(".", "_"), true, false)
+			var target: Vector3 = rec.pod.to_local(control.global_position)
+			player.play(clip, 0.0)
+			player.advance(contact.seconds)
+			# The animation pose is provisional. Steering and glance modify it before drawing.
+			var gaps: Array[float] = []
+			var measure := func():
+				var wrist := skel.global_transform * skel.get_bone_global_pose(hand).origin
+				gaps.append(target.distance_to(rec.pod.to_local(wrist)))
+			skel.skeleton_updated.connect(measure)
+			await _frames(2)
+			skel.skeleton_updated.disconnect(measure)
+			_t.check("%s %s reaches the control after steering" % [pilot, clip],
+				not gaps.is_empty() and gaps.max() < 0.01, "hand gaps (m): %s" % [gaps])
+			checked += 1
+	_t.eq("two cockpit actions for every pilot", checked, 14)
+
+
 func _run() -> void:
 	await _boot()
 	await _check_camp_floor_and_turntable()
@@ -218,6 +250,7 @@ func _run() -> void:
 	await _check_live_pilot()
 	await _check_weapon_rig_motion()
 	await _check_flush_pod_scale()
+	await _check_cast_contacts()
 	_game.set_reduced_motion(false)
 	_game.free()
 	quit(_t.verdict())
