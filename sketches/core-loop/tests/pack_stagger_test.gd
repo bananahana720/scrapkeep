@@ -105,7 +105,8 @@ func _window_ticks() -> int:
 
 # The same roll with no enemy on the field: the speed per tick a stagger is held to.
 func _roll() -> void:
-	_game.player.reset_to(_ball_at, Vector3(-BALL_SPEED, 0.0, 0.0))
+	var start: Vector3 = _game.ctx.terrain.drop_point(_ball_at.x - 8.0, _ball_at.z, 1.05)
+	_game.player.reset_to(start, Vector3(-BALL_SPEED, 0.0, 0.0))
 	await _frames(2)
 
 
@@ -134,8 +135,9 @@ func _probe(kind: String) -> Dictionary:
 		if is_instance_valid(enemy):
 			enemy.free()
 		return row
-	# The ball rolls free from the fixed spot, away from the unit, as in the baseline.
+	# Leave space for the roll. A close-range attacker can otherwise be rammed twice.
 	await _roll()
+	_test.check(kind + " remains in its warning before the ram", enemy.phase == Counter.Phase.WARN and not enemy.stunned(), enemy.state_name())
 	var ram: Dictionary = EventKinds.impact("ram")
 	var before := _ball_speed()
 	_game.combat._hit(enemy, "ram", 1.0, Vector3.RIGHT, float(ram["knock"]), "", "", "ram")

@@ -737,7 +737,7 @@ var _mount_home := Vector3.INF
 
 
 # A released hoist keeps falling while the hull is frozen on the stagger frame.
-func advance_frozen_mount(delta: float) -> void:
+func advance_frozen_time(delta: float) -> void:
 	if is_hitstop_frozen() and _in_play() and staggered():
 		_frozen_mount_tick = Engine.get_physics_frames()
 		_step_mounting(delta)

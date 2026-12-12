@@ -889,38 +889,31 @@ func _freeze_target(target: Node, seconds: float) -> void:
 func _step_frozen_targets(delta: float) -> void:
 	if _frozen_targets.is_empty():
 		return
-	var done: Array = []
-	for id in _frozen_targets:
+	for id in _frozen_targets.keys():
 		var entry: Dictionary = _frozen_targets[id]
-		entry["left"] = float(entry["left"]) - delta
-		var target = entry.get("node")
-		if is_instance_valid(target) and entry.was_physics and target.has_method("advance_frozen_mount"):
-			target.advance_frozen_mount(delta)
-		if float(entry["left"]) <= 0.0 or not is_instance_valid(target):
-			done.append(id)
-	for id in done:
-		var entry: Dictionary = _frozen_targets[id]
-		var node = entry.get("node")
-		if is_instance_valid(node):
-			var was_phys := bool(entry.get("was_physics", true))
-			if node.has_method("set_hitstop_frozen"):
-				node.set_hitstop_frozen(false, was_phys)
-			elif was_phys:
-				node.set_physics_process(true)
-		_frozen_targets.erase(id)
+		var target = entry.node
+		if is_instance_valid(target) and entry.was_physics and target.has_method("advance_frozen_time"):
+			target.advance_frozen_time(delta)
+		entry.left -= delta
+		if entry.left <= 0.0 or not is_instance_valid(target):
+			_release_target(id)
 
 
 func _unfreeze_frozen_targets() -> void:
 	for id in _frozen_targets.keys():
-		var entry: Dictionary = _frozen_targets[id]
-		var node = entry.get("node")
-		if is_instance_valid(node):
-			var was_phys := bool(entry.get("was_physics", true))
-			if node.has_method("set_hitstop_frozen"):
-				node.set_hitstop_frozen(false, was_phys)
-			elif was_phys:
-				node.set_physics_process(true)
-	_frozen_targets.clear()
+		_release_target(id)
+
+
+func _release_target(id: int) -> void:
+	var entry: Dictionary = _frozen_targets[id]
+	_frozen_targets.erase(id)
+	var node = entry.node
+	if not is_instance_valid(node):
+		return
+	if node.has_method("set_hitstop_frozen"):
+		node.set_hitstop_frozen(false, entry.was_physics)
+	elif entry.was_physics:
+		node.set_physics_process(true)
 
 
 func is_hit_stopped() -> bool:

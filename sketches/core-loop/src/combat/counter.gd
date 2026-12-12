@@ -66,6 +66,7 @@ var first_rest := 1.5
 var interruptible := true
 var impact_resist := 1.0
 var stun_left := 0.0
+var _stun_tick := -1
 var staggers := 0
 var recovery_seconds := TelegraphRecord.RECOVERY
 var recover_left := 0.0
@@ -96,6 +97,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	broken_by = ""
 	caught_live = 0
 	stun_left = 0.0
+	_stun_tick = -1
 	staggers = 0
 	recover_left = 0.0
 	_t = 0.0
@@ -248,19 +250,43 @@ func _roam(to_ball: Vector3) -> Vector3:
 	return toward.cross(Vector3.UP) * _strafe * walk_speed * 0.5
 
 
+func knock(direction: Vector3, force: float) -> void:
+	super(direction, force)
+	if phase == Phase.WARN and not _dead and _knocked_speed() >= interrupt_speed() and resolve_interrupt([KNOCK_PRIORITY]) == 0:
+		_stagger()
+
+
+# An impact holds the pose, but the opening starts when the knock lands.
+func advance_frozen_time(delta: float) -> void:
+	if stunned() and _in_play() and is_hitstop_frozen():
+		_step_timers(delta)
+
+
+func _step_timers(delta: float) -> void:
+	if stun_left > 0.0:
+		var tick := Engine.get_physics_frames()
+		if tick == _stun_tick:
+			return
+		_stun_tick = tick
+		stun_left -= delta
+		if stun_left < 0.000001:
+			stun_left = 0.0
+	if phase == Phase.ROAM:
+		_rest -= delta
+		recover_left = maxf(0.0, recover_left - delta)
+
+
 func _physics_process(delta: float) -> void:
 	_update_flash(delta)
 	if not _in_play() or target == null:
 		_idle(delta)
 		return
 	_t += delta
-	stun_left = maxf(0.0, stun_left - delta)
+	var open := recovering()
+	_step_timers(delta)
 	var to_ball := _flat_to_ball()
 	match phase:
 		Phase.ROAM:
-			_rest -= delta
-			var open := recovering()
-			recover_left = maxf(0.0, recover_left - delta)
 			var seek := _seek(to_ball)
 			_move(delta, _ramp(delta, Vector3.ZERO if stunned() or open else _roam(seek)))
 			_strode()
@@ -279,8 +305,6 @@ func _physics_process(delta: float) -> void:
 				tele.set_progress(_warn_progress())
 			if tele == null:
 				_end()
-			elif _knocked_speed() >= interrupt_speed() and resolve_interrupt([KNOCK_PRIORITY]) == 0:
-				_stagger()
 			elif _t >= warn_seconds:
 				last_warn = _t
 				phase = Phase.LIVE
@@ -374,6 +398,7 @@ func prime_attack() -> void:
 func _stagger() -> void:
 	_end()
 	staggers += 1
+	_stun_tick = Engine.get_physics_frames()
 	stun_left = STAGGER_WINDOW
 	_rest = maxf(_rest, STAGGER_WINDOW)
 
