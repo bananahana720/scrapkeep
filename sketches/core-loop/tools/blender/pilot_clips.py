@@ -335,16 +335,7 @@ def _fcurves(action):
     return out
 
 
-def build(pilot, table, out_glb, evidence, baseline):
-    arm = next(o for o in bpy.context.scene.objects if o.type == 'ARMATURE')
-    if arm.animation_data is None:
-        arm.animation_data_create()
-    data = verifier.roster()
-    restore_kept(arm, pilot, data, baseline)
-    names = list(table['clips'])
-    stray = [n for n in names if n not in data['new']]
-    if stray:
-        raise TableError('clips %s are not roster roles (rule 2.5: a coordinator change)' % stray)
+def bake_actions(arm, table, names):
     receipts = []
     for track in list(arm.animation_data.nla_tracks):
         if track.name in names or any(s.action and s.action.name in names for s in track.strips):
@@ -360,10 +351,25 @@ def build(pilot, table, out_glb, evidence, baseline):
         track = arm.animation_data.nla_tracks.new()
         track.name = name
         track.strips.new(name, 1, action)
+        track.mute = True
         receipts.extend(snaps)
     for track in arm.animation_data.nla_tracks:
         track.mute = False
     arm.animation_data.action = None
+    return receipts
+
+
+def build(pilot, table, out_glb, evidence, baseline):
+    arm = next(o for o in bpy.context.scene.objects if o.type == 'ARMATURE')
+    if arm.animation_data is None:
+        arm.animation_data_create()
+    data = verifier.roster()
+    restore_kept(arm, pilot, data, baseline)
+    names = list(table['clips'])
+    stray = [n for n in names if n not in data['new']]
+    if stray:
+        raise TableError('clips %s are not roster roles (rule 2.5: a coordinator change)' % stray)
+    receipts = bake_actions(arm, table, names)
     export(arm, out_glb, pilot)
     evidence.mkdir(parents=True, exist_ok=True)
     (evidence / 'poses.json').write_text(json.dumps(receipts) + '\n')

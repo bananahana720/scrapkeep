@@ -2,6 +2,7 @@
 
 From sketches/core-loop:
   blender -b --factory-startup --python-exit-code 1 -P tools/blender/crew/bake.py -- sable out.glb
+  blender -b --factory-startup --python-exit-code 1 -P tools/blender/crew/bake.py -- tally out.glb unlock
 """
 
 import argparse
@@ -15,6 +16,7 @@ import bpy
 HERE = Path(__file__).resolve().parent
 sys.path[:0] = [str(HERE), str(HERE.parent), str(HERE.parents[1] / "tripo")]
 import common
+import pilot_clips
 import pilot_morphs
 import polish
 import sync_pilot_clips
@@ -68,7 +70,24 @@ def keep_bind_pose(donor, mesh):
     mesh.write_bytes(sync_pilot_clips.pack_glb(dst, bytes(binary)))
 
 
-def export(pilot, donor, out):
+def key_actions(arm, pilot, clips, path):
+    for action in list(bpy.data.actions):
+        bpy.data.actions.remove(action)
+    arm.animation_data_create()
+    bpy.context.scene.render.fps = pilot_clips.FPS
+    table = pilot_clips.verifier.pose_table(pilot)
+    pilot_clips.bake_actions(arm, table, clips)
+    bpy.ops.object.select_all(action="DESELECT")
+    arm.select_set(True)
+    bpy.context.view_layer.objects.active = arm
+    bpy.context.scene.frame_set(1)
+    bpy.ops.export_scene.gltf(filepath=str(path), **pilot_clips.EXPORT_COMMON)
+    actions = sync_pilot_clips.read_glb(path)[0]["animations"]
+    if {a["name"] for a in actions} != set(clips):
+        raise ValueError(f"Export changed the requested clip set for {pilot}")
+
+
+def export(pilot, donor, out, clips=()):
     arm = rig_from(donor)
     model = Suit()
     pilot.sculpt(model)
@@ -97,14 +116,18 @@ def export(pilot, donor, out):
     )
     pilot_morphs.compact_glb_morphs(out)
     keep_bind_pose(donor, out)
-    final, stats = sync_pilot_clips.sync_glb(donor, out)
-    return final, stats
+    updates = None
+    if clips:
+        updates = out.with_suffix(".tracks.glb")
+        key_actions(arm, pilot.__name__, clips, updates)
+    return sync_pilot_clips.sync_glb(donor, out, updates)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("pilot", choices=["sable", "rivet", "kest", "tarn", "tally", "cannon", "patch"])
     parser.add_argument("output", type=Path)
+    parser.add_argument("clips", nargs="*", help="Actions to rebake. Other motion is preserved exactly.")
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     pilot = importlib.import_module(args.pilot)
     source = HERE.parents[2] / "assets" / "models" / f"pilot_{args.pilot}_anim.glb"
@@ -113,7 +136,7 @@ def main():
         parser.error("Expected a .glb output file")
     with tempfile.TemporaryDirectory(dir=out.parent) as temp:
         mesh = Path(temp) / out.name
-        final, stats = export(pilot, source, mesh)
+        final, stats = export(pilot, source, mesh, args.clips)
         mesh.write_bytes(final)
         mesh.replace(out)
     print("built", out, stats)

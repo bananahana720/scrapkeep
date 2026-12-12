@@ -203,7 +203,7 @@ def _compact_non_anim(doc: dict, binary: bytes) -> tuple[dict, bytearray]:
     return new_doc, new_bin
 
 
-def sync_glb(authored_path: Path, tripo_path: Path) -> tuple[bytes, dict]:
+def sync_glb(authored_path: Path, tripo_path: Path, updates: Path | None = None) -> tuple[bytes, dict]:
     auth_doc, auth_bin = read_glb(authored_path)
     tripo_doc, tripo_bin = read_glb(tripo_path)
 
@@ -245,7 +245,15 @@ def sync_glb(authored_path: Path, tripo_path: Path) -> tuple[bytes, dict]:
 
     anim_bytes = 0
     seen_anim_accs: set[int] = set()
-    for anim in auth_doc.get("animations", []):
+    # A Blender round trip resamples the whole library, including actions the artist didn't touch.
+    sources = {a["name"]: (a, auth_doc, auth_bin) for a in auth_doc["animations"]}
+    if updates is not None:
+        doc, buf = read_glb(updates)
+        for action in doc["animations"]:
+            if action["name"] not in sources:
+                raise ValueError(f"Unrecognized pilot action {action['name']}")
+            sources[action["name"]] = action, doc, buf
+    for anim, auth_doc, auth_bin in sources.values():
         samplers_out: list[dict] = []
         channels_out: list[dict] = []
         for ch in anim["channels"]:
