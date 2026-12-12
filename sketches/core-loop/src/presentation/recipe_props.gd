@@ -3,6 +3,8 @@ extends RefCounted
 const HighdraftFinishes := preload("res://src/presentation/highdraft_finishes.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 
+const Anchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
+const BEAM_ROOT := "beam_root"
 const META_FADE := "recipe_fade"
 const ROWS := {
 	"ore_cart": {"base": ["res://assets/models/ore_cart_body.glb", "res://assets/models/ore_cart_wheel.glb"], "shells": [["res://assets/models/ore_cart_detail1.glb", 40.0, 4.0], ["res://assets/models/ore_cart_detail2.glb", 15.0, 3.0]]},
@@ -178,6 +180,17 @@ static func prism(at: Vector3, sides: int, r0: float, r1: float, y0: float, y1: 
 			var nb := (out + Vector3.UP).normalized()
 			planes.append(Plane(nb, Vector3(at.x, y1, at.z) + face * (r1 - bevel)))
 	return planes
+
+
+static func place_landmark_effects(parent: Node3D, model: Node, origin: Vector3) -> void:
+	var beam := model.find_child(BEAM_ROOT, true, false) as Node3D
+	if beam != null:
+		parent.set_meta(BEAM_ROOT, origin + relative_transform(beam, model).origin)
+	var spray := model.find_child("spray", true, false) as Node3D
+	if spray != null:
+		var falls := Anchor.make("spill_falls")
+		falls.position = origin + relative_transform(spray, model).origin
+		parent.add_child(falls)
 
 
 static func relative_transform(node: Node3D, top: Node) -> Transform3D:

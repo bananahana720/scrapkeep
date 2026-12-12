@@ -13,6 +13,7 @@ extends SceneTree
 # sensor, advances down the line, and never holds under 2 m/s for more than 0.5 s (PARK.md section 8, the dead-stop rule).
 # Evidence limit: headless physics on the baked collider and the rail maths; no render, no player input, no feel claim.
 
+const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -112,7 +113,7 @@ func _rail_points(id: String) -> PackedVector3Array:
 	var scene := _scene(_path(id, "base"))
 	var named := {}
 	for n: Node3D in scene.find_children(id + "-rail_*", "Node3D", true, false):
-		named[String(n.name)] = ParkRecipes._relative(n, scene).origin
+		named[String(n.name)] = RecipeProps.relative_transform(n, scene).origin
 	scene.free()
 	var keys := named.keys()
 	keys.sort()

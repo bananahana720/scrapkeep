@@ -294,7 +294,7 @@ func _lantern() -> bool:
 	frame.name = "LanternFrame"
 	lens.name = "LanternLens"
 	add_child(frame)
-	lens.transform = _relative(socket, frame)
+	lens.transform = RecipeProps.relative_transform(socket, frame)
 	add_child(lens)
 	for root: Node3D in [frame, lens]:
 		for view: MeshInstance3D in root.find_children("*", "MeshInstance3D", true, false):
@@ -311,7 +311,7 @@ func _lantern() -> bool:
 			if slot == "steel":
 				_state_views.append(view)
 			if root == lens:
-				_lens_centre = lens.transform * _relative(view, lens) * view.mesh.get_aabb().get_center()
+				_lens_centre = lens.transform * RecipeProps.relative_transform(view, lens) * view.mesh.get_aabb().get_center()
 	for shell in RecipeProps.shells("lantern_beacon", self, Transform3D.IDENTITY):
 		var view := shell as MeshInstance3D
 		if view.get_surface_override_material(0) == RecipeProps.slot_material("steel"):
@@ -328,16 +328,6 @@ static func _model(path: String) -> Node3D:
 		_packed_models[path] = load(path) as PackedScene if ResourceLoader.exists(path) else null
 	var packed: PackedScene = _packed_models[path]
 	return packed.instantiate() as Node3D if packed != null else null
-
-
-static func _relative(node: Node3D, top: Node) -> Transform3D:
-	var xf := Transform3D.IDENTITY
-	var walk: Node = node
-	while walk != null and walk != top:
-		if walk is Node3D:
-			xf = (walk as Node3D).transform * xf
-		walk = walk.get_parent()
-	return xf
 
 
 func _paint_state(tint: Color) -> void:

@@ -633,7 +633,7 @@ func _place(stem: String, xf: Transform3D, with_shells := false, key := "") -> N
 		var marker := Marker3D.new()
 		marker.name = node.name
 		markers.add_child(marker)
-		marker.transform = Recipes._relative(node, scene)
+		marker.transform = RecipeProps.relative_transform(node, scene)
 	scene.free()
 	if ON_PLAZA.has(stem):
 		Recipes._lift_drawn(holder, Recipes.SURFACE_LAYER_M)

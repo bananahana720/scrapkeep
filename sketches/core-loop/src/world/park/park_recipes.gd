@@ -144,7 +144,6 @@ const OVER_GREYBOX := ["isle_adit_portal", "isle_tram_head", "isle_keel_rib", "i
 const ANCHOR_AUTHORED_M := 10.0
 const DROP_IN := "drop_in"
 const LANDMARK := "landmark"
-const BEAM_ROOT := "beam_root"
 const ANCIENT_BEAM := "ancient_beam"
 const TIP_SUFFIX := "_tip"
 
@@ -223,11 +222,11 @@ static func authored_ends(scene: Node, lip: bool) -> Dictionary:
 	var exit = null
 	for n: Node3D in scene.find_children("*", "Node3D", true, false):
 		if n.name == SOCKET_ENTRY:
-			entry = _relative(n, scene).origin
+			entry = RecipeProps.relative_transform(n, scene).origin
 		elif n.name == SOCKET_EXIT:
-			exit = _relative(n, scene).origin
+			exit = RecipeProps.relative_transform(n, scene).origin
 		elif n is MeshInstance3D and String(n.name).ends_with(COL_SUFFIX) and (n as MeshInstance3D).mesh != null:
-			var box: AABB = _relative(n, scene) * (n as MeshInstance3D).mesh.get_aabb()
+			var box: AABB = RecipeProps.relative_transform(n, scene) * (n as MeshInstance3D).mesh.get_aabb()
 			col = box if col == null else (col as AABB).merge(box)
 	if col == null:
 		return {}
@@ -382,7 +381,7 @@ static func col_faces(scene: Node) -> PackedVector3Array:
 	var out := PackedVector3Array()
 	for source: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		if source.mesh != null and String(source.name).ends_with(COL_SUFFIX):
-			out.append_array(_relative(source, scene) * _trimesh(source).get_faces())
+			out.append_array(RecipeProps.relative_transform(source, scene) * _trimesh(source).get_faces())
 	return out
 
 
@@ -532,6 +531,9 @@ static func place(row: Dictionary, parent: Node3D, ground := Callable(), publish
 		if p.has(key):
 			parts[key] = _load(p[key])
 	var node := place_parts(row, parts, parent, ground, publish, ridden)
+	if budget == "hero_landmark":
+		for scene: Node in parts["base"]:
+			RecipeProps.place_landmark_effects(node, scene, ride_frame(row)["origin"])
 	for key in parts:
 		for scene: Node in parts[key]:
 			scene.free()
@@ -572,9 +574,8 @@ static func place_landmark(park: Dictionary, parent: Node3D, ground := Callable(
 	var root = null
 	if ResourceLoader.exists(p["base"]):
 		node = place(row, parent, ground)
-		root = _beam_root(p["base"])
-		if root is Vector3:
-			root = ride_frame(row)["origin"] + (root as Vector3)
+		if node.has_meta(RecipeProps.BEAM_ROOT):
+			root = node.get_meta(RecipeProps.BEAM_ROOT)
 	var warden: Dictionary = row.get("warden", {})
 	var anchor_y := float(warden["anchor"][1]) if warden.get("anchor") is Array else -INF
 	if node == null:
@@ -611,24 +612,8 @@ static func _tip_shape(row: Dictionary) -> CollisionShape3D:
 				out = CollisionShape3D.new()
 				out.name = "TipShape"
 				out.shape = _trimesh(source)
-				out.transform = Transform3D(Basis.IDENTITY, ride_frame(row)["origin"]) * _relative(source, scene)
+				out.transform = Transform3D(Basis.IDENTITY, ride_frame(row)["origin"]) * RecipeProps.relative_transform(source, scene)
 		scene.free()
-	return out
-
-
-static var _beam_roots := {}
-
-static func _beam_root(path: String):
-	if _beam_roots.has(path):
-		return _beam_roots[path]
-	var scenes := _load(path)
-	var out = null
-	for scene: Node in scenes:
-		var found := scene.find_child(BEAM_ROOT, true, false)
-		if out == null and found is Node3D:
-			out = _relative(found, scene).origin
-		scene.free()
-	_beam_roots[path] = out
 	return out
 
 
@@ -846,7 +831,7 @@ static func _views(scene: Node, node: Node3D, body: StaticBody3D, at_origin: Tra
 	for source: MeshInstance3D in scene.find_children("*", "MeshInstance3D", true, false):
 		if source.mesh == null:
 			continue
-		var xf := at_origin * _relative(source, scene)
+		var xf := at_origin * RecipeProps.relative_transform(source, scene)
 		if String(source.name).ends_with(COL_SUFFIX):
 			var shape := CollisionShape3D.new()
 			var trimesh := _trimesh(source)
@@ -985,16 +970,6 @@ static func _load(path: String) -> Array:
 		return []
 	var packed := load(path) as PackedScene
 	return [packed.instantiate()] if packed != null else []
-
-
-static func _relative(node: Node3D, top: Node) -> Transform3D:
-	var xf := Transform3D.IDENTITY
-	var walk: Node = node
-	while walk != null and walk != top:
-		if walk is Node3D:
-			xf = (walk as Node3D).transform * xf
-		walk = walk.get_parent()
-	return xf
 
 
 static func placed_rows(park: Dictionary) -> Array:

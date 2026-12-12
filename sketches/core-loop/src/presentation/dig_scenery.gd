@@ -490,10 +490,6 @@ func _parts(path: String) -> Array:
 	return parts
 
 
-static func _relative(node: Node3D, top: Node) -> Transform3D:
-	return RecipeProps.relative_transform(node, top)
-
-
 func _stone(file: String) -> String:
 	return stone_dir + file
 
