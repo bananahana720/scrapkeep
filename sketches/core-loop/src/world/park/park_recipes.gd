@@ -675,13 +675,25 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 		footing_view.set_meta(RecipeProps.META_FADE, true)
 		node.add_child(footing_view)
 		body.add_child(footing["shape"])
-	var mid_end := float(r.get("mid_end", 0.0))
+	# A landmark swaps as one opaque object. Build the coarsest view first
+	# so its dependents go away first when the park unloads in reverse.
+	var coarser: MeshInstance3D
+	for level in ["far", "mid"]:
+		for scene: Node in parts.get(level, []):
+			for view in _views(scene, node, body, at_origin):
+				view.visibility_range_begin = base_end if level == "mid" else float(r.mid_end)
+				view.visibility_range_begin_margin = float(r.base_margin if level == "mid" else r.mid_margin)
+				if coarser != null:
+					view.visibility_parent = view.get_path_to(coarser)
+				coarser = view
 	for scene: Node in parts.get("base", []):
 		for f: Array in fits:
 			for view in _views(scene, node, body, f[0], baked, f[1]):
 				view.position.y += float(f[2])
-				_range(view, 0.0, base_end, float(r.get("base_margin", 0.0)))
-				view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+				if coarser != null:
+					view.visibility_parent = view.get_path_to(coarser)
+				else:
+					_range(view, 0.0, base_end, float(r.get("base_margin", 0.0)))
 	var shell_ranges: Array = r.get("shells", [])
 	var shells: Array = parts.get("shells", [])
 	for k in shells.size():
@@ -691,18 +703,6 @@ static func place_parts(row: Dictionary, parts: Dictionary, parent: Node3D, grou
 				view.position.y += float(f[2])
 				_range(view, 0.0, float(sr[0]), float(sr[1]))
 				view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	for scene: Node in parts.get("mid", []):
-		for f: Array in fits:
-			for view in _views(scene, node, body, f[0], baked, f[1]):
-				view.position.y += float(f[2])
-				_range(view, base_end, mid_end, float(r.get("mid_margin", 0.0)))
-				view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
-	for scene: Node in parts.get("far", []):
-		for f: Array in fits:
-			for view in _views(scene, node, body, f[0], baked, f[1]):
-				view.position.y += float(f[2])
-				_range(view, mid_end, 0.0, 0.0)
-				view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	if baked and fits_seat(row) and DRAPED.has(String(row.get("recipe", ""))) and ground.is_valid():
 		drape(node, row, at_origin, ground)
 	if body.get_shape_owners().is_empty():

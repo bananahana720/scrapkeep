@@ -217,11 +217,18 @@ func _check_glb() -> void:
 	var far_v: GeometryInstance3D = by_name.get("dam_far")
 	_t.check("(d) hero: near, mid and far views", near_v != null and mid_v != null and far_v != null, str(by_name.keys()))
 	if near_v != null and mid_v != null and far_v != null:
-		_t.check("(d) hero: near ends where mid begins", is_equal_approx(near_v.visibility_range_end, float(h["base_end"]))
-			and is_equal_approx(mid_v.visibility_range_begin, float(h["base_end"])), "%s %s" % [near_v.visibility_range_end, mid_v.visibility_range_begin])
-		_t.check("(d) hero: mid ends where far begins and far never ends", is_equal_approx(mid_v.visibility_range_end, float(h["mid_end"]))
-			and is_equal_approx(far_v.visibility_range_begin, float(h["mid_end"])) and far_v.visibility_range_end == 0.0,
-			"%s %s %s" % [mid_v.visibility_range_end, far_v.visibility_range_begin, far_v.visibility_range_end])
+		for step in [[near_v, mid_v, "base"], [mid_v, far_v, "mid"]]:
+			var part: GeometryInstance3D = step[0]
+			var next: GeometryInstance3D = step[1]
+			var level: String = step[2]
+			_t.check("(d) hero: %s stays opaque until its replacement draws" % level,
+				part.get_node_or_null(part.visibility_parent) == next and part.visibility_range_end == 0.0
+				and next.visibility_range_fade_mode == GeometryInstance3D.VISIBILITY_RANGE_FADE_DISABLED)
+			_t.check("(d) hero: %s comes out before its replacement on reverse teardown" % level, part.get_index() > next.get_index())
+			_t.check("(d) hero: %s and its replacement share one range boundary" % level,
+				is_equal_approx(next.visibility_range_begin, float(h[level + "_end"]))
+				and is_equal_approx(next.visibility_range_begin_margin, float(h[level + "_margin"])))
+		_t.check("(d) hero: far never ends", far_v.visibility_range_end == 0.0 and far_v.visibility_parent.is_empty())
 	_t.eq("(d) path convention", ParkRecipes.paths("landmark_dam", "hero_landmark"), {
 		"base": "res://assets/models/park/landmark_dam.glb",
 		"shells": ["res://assets/models/park/landmark_dam_detail1.glb", "res://assets/models/park/landmark_dam_detail2.glb"],
