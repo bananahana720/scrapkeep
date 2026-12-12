@@ -64,15 +64,11 @@ static func fit(run, id: String) -> bool:
 	return true
 
 
-static func recover(run, profile, world: int) -> String:
-	var id := for_world(world)
-	if not fit(run, id):
-		return ""
-	if profile != null and not recovered(profile, id):
-		profile.set_stat("salvaged." + id, 1.0)
-		if profile.can_save and not profile.save():
-			push_warning("Could not save field tool: %s" % profile.last_error)
-	return id
+static func record_recovery(profile, id: String) -> bool:
+	if profile == null or not ROWS.has(id) or recovered(profile, id):
+		return false
+	profile.set_stat("salvaged." + id, 1.0)
+	return true
 
 
 static func borrow(run, profile, world: int) -> void:

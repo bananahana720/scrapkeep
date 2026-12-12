@@ -380,9 +380,8 @@ func commit_risk(device: Node3D) -> void:
 		ctx.run.record_blood_shrine_curse(int(payload.tier))
 	for i in int(payload.get("cores", 0)):
 		ctx.run.add_core(device.id, at)
-	var profile = null if ctx.root.bot_driven else ctx.profile
-	var id := FieldTools.recover(ctx.run, profile, ctx.stages.world_of(ctx.run.stage))
-	if id != "":
+	var id := FieldTools.for_world(ctx.stages.world_of(ctx.run.stage))
+	if FieldTools.fit(ctx.run, id):
 		for site in _owned:
 			if is_instance_valid(site) and (site == device or site.spec.has("risk")):
 				site.dismiss_tool()

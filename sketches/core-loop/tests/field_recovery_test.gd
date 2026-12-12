@@ -56,6 +56,15 @@ func _run() -> void:
 	var run = game.run
 	_t.check("Launch a fresh shift", game.flow.launch_from_title(ClassDef.by_id("pylon_engineer")))
 	game.flow.take_start_pick(0)
+	await physics_frame
+	game.events.field_tool.emit(Gear.RELAY, "fit", Vector3.ZERO)
+	_t.check("A sound alone cannot earn equipment", not Gear.recovered(profile, Gear.RELAY))
+	game.bot_driven = true
+	Gear.fit(run, Gear.RELAY)
+	game.events.field_tool.emit(Gear.RELAY, "fit", Vector3.ZERO)
+	_t.check("Bot equipment stays in the simulation", not Gear.recovered(profile, Gear.RELAY))
+	Gear.restore(run, [])
+	game.bot_driven = false
 	var sounds := []
 	game.events.field_tool.connect(func(id, phase, _at): sounds.append([id, phase]))
 	var completed := 0
@@ -135,6 +144,10 @@ func _run() -> void:
 				device.take(0)
 				_t.eq("Another contact cannot take the same part", run.parts.size(), parts)
 			_t.check("Camp keeps the recovered tool from " + origin, Gear.recovered(profile, tool))
+			if new_tool:
+				game.progress.flush_pending_io()
+				var reopened := Profile.new(profile.path)
+				_t.check("A fresh boot remembers " + tool, reopened.load_profile() and Gear.recovered(reopened, tool))
 			_t.eq("Only one tool per world after " + origin, Gear.active(run).size(), world)
 			_t.check("The right tool works immediately at " + origin, Gear.fitted(run, tool))
 			_t.eq("The paid action grants its core payload", run.bonus_cores, cores + int(payload.cores))

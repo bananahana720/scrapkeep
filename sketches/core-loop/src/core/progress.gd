@@ -3,6 +3,7 @@ extends Node
 
 const Achievements := preload("res://src/core/achievements.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const FieldTools := preload("res://src/core/field_tools.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const ShiftBoard := preload("res://src/core/shift_board.gd")
@@ -96,6 +97,8 @@ func setup(events, run, profile, now := Callable(), codex = null) -> void:
 	for signal_name in wanted:
 		if arg_names.has(signal_name):
 			_connect(signal_name, arg_names[signal_name])
+	if arg_names.has("field_tool"):
+		events.field_tool.connect(_on_field_tool)
 	backfill_rewards()
 	backfill_discoveries()
 	backfill_secrets()
@@ -342,6 +345,13 @@ func _run_tier_now() -> int:
 	if _run.get("run_tier") != null:
 		return int(_run.get("run_tier"))
 	return 0
+
+
+func _on_field_tool(id: String, phase: String, _at: Vector3) -> void:
+	if phase != "fit" or _is_bot_driven() or not FieldTools.fitted(_run, id):
+		return
+	if FieldTools.record_recovery(_profile, id) and _profile.can_save:
+		_save_earned(id)
 
 
 func _is_bot_driven() -> bool:
@@ -595,6 +605,11 @@ func _earn_now(id: String, row: Dictionary) -> bool:
 	for kind in reward:
 		_grant_reward(id, String(kind), String(reward[kind]))
 	open_met_pilots()
+	_save_earned(id)
+	return true
+
+
+func _save_earned(id: String) -> void:
 	if _should_defer_save():
 		_pending_profile_save = true
 		_pending_save_idle = 0.0
@@ -602,7 +617,6 @@ func _earn_now(id: String, row: Dictionary) -> bool:
 	elif not _profile.save():
 		warnings += 1
 		push_warning("progress: %s earned but not saved: %s" % [id, _profile.last_error])
-	return true
 
 
 func _should_defer_save() -> bool:
