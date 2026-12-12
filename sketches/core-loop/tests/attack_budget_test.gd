@@ -68,7 +68,7 @@ func _run() -> void:
 		return
 	var crowd := _crowd_size()
 	var late := AttackBudget.cap_at(LATE_HEFT, LATE_WORLD)
-	_test.check("crowd fills the top tier's cap", crowd > late, "%d units at stage 6, hard run tier, top tier; late cap %d" % [crowd, late])
+	_test.check("the full near crowd exceeds the attack budget", crowd > late, "%d units at stage 6, hard run tier, top tier; late cap %d" % [crowd, late])
 	var uncapped_peaks: Array = []
 	var capped_peaks: Array = []
 	var gaps: Array = []
@@ -210,9 +210,12 @@ func _crowd_size() -> int:
 	source["map"] = ""
 	d.use_row(source, "", func(): return RunTier.HARD)
 	d.threat = float(row.threat)
-	d.stage_time = Director.TIER_SECONDS * (Director.MAX_TIME_TIERS + 1)
+	d.stage_time = Director.TIER_SECONDS * (Director.clock_tiers(6) + 1)
+	d.heft_class = LATE_HEFT
 	d.spike = true
-	return d.cap()
+	_test.eq("all near fighters are in the attack rotation", d.near_cap(), Director.NEAR_FIGHTER_CAP)
+	_test.check("the rest of the horde has its own budget", d.cap() > d.near_cap())
+	return d.near_cap()
 
 
 func _kinds(rng: RandomNumberGenerator, count: int, stage: int) -> Array:

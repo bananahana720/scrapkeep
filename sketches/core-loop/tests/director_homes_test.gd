@@ -177,9 +177,11 @@ func _physics_process(_delta: float) -> bool:
 			return false
 		d = _game.world.director
 		_legacy_ring(d, false)
-		d.stage_time = 1000.0
-		# The dam's clock climbs three tiers (wave 37 unit D3); it was two.
-		_check("legacy time tiers stay capped, at the dam's three", d.tier() == 3, str(d.tier()))
+		_check("the dam shows three clock segments", Director.clock_tiers(1) == 3, str(Director.clock_tiers(1)))
+		for sample in [[0.0, 0], [44.999, 0], [45.0, 1], [135.0, 3], [180.0, 4], [1000.0, 22]]:
+			d.stage_time = sample[0]
+			_check("pressure keeps rising at %.3f s" % d.stage_time, d.tier() == sample[1], str(d.tier()))
+		_check("extra time cannot add near fighters", d.near_cap() <= Director.NEAR_FIGHTER_CAP, str(d.near_cap()))
 		_game.queue_free()
 		if _failures > 0:
 			print("director_homes_test failure count: %d" % _failures)
