@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const LoadSlot := preload("res://tools/load_slot.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
@@ -87,7 +88,7 @@ var _start_usec := 0
 var _phase := "boot"
 var _phase_usec := 0
 var _granted: Array = []
-var _load_slots: Array = []
+var _load_slots: Array[LoadSlot] = []
 var _threats: Array = []
 var _painters: Array = []
 var _warden_note := ""
@@ -810,7 +811,7 @@ func _build_scene() -> void:
 			var spot := centre + Vector3.RIGHT * (float(k) - 1.5) * 2.2
 			var enemy: Node3D = _game.ctx.spawner.spawn_enemy(String(kinds[k]), _ground(spot))
 			if enemy != null:
-				_load_slots.append({"node": enemy, "kind": String(kinds[k]), "offset": spot - ball, "swarm": enemy.get("swarm")})
+				_load_slots.append(LoadSlot.new(enemy, kinds[k], spot - ball))
 	_commit_threats(scene, ball)
 
 
@@ -876,20 +877,7 @@ func _maintain_load() -> void:
 	if is_instance_valid(_game.flow.warden):
 		_game.flow.warden.hp = _game.flow.warden.max_hp
 	for slot in _load_slots:
-		var enemy = slot["node"]
-		if not is_instance_valid(enemy) or enemy.is_queued_for_deletion() or enemy.is_dead():
-			var sw = slot.get("swarm")
-			if slot["kind"] == "swarm_remnant" and sw != null and sw.has_method("lead"):
-				var alive_lead = sw.lead()
-				if is_instance_valid(alive_lead) and not alive_lead.is_dead():
-					slot["node"] = alive_lead
-					continue
-			var respawned = _game.ctx.spawner.spawn_enemy(slot["kind"], _ground(ball + slot["offset"]))
-			slot["node"] = respawned
-			if slot["kind"] == "swarm_remnant" and respawned != null:
-				slot["swarm"] = respawned.get("swarm")
-		elif enemy.global_position.distance_to(ball) > 35.0:
-			enemy.global_position = _ground(ball + slot["offset"])
+		slot.maintain(ball, _game.ctx.spawner, _ground)
 
 
 func _hold_fire() -> void:
@@ -919,7 +907,7 @@ func _hold_fire() -> void:
 
 func _check_load() -> void:
 	var scene: Dictionary = SCENES[_scene_id]
-	var enemies := _load_slots.filter(func(s): return is_instance_valid(s["node"]) and not s["node"].is_queued_for_deletion()).size()
+	var enemies := LoadSlot.living(_load_slots)
 	var threats := _threats.filter(func(n): return is_instance_valid(n) and not n.is_queued_for_deletion()).size()
 	if enemies != int(scene["packs"]) * 4 or threats < int(scene["per_type"]) * 4:
 		_load_ok = false

@@ -2,6 +2,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
+const LoadSlot := preload("res://tools/load_slot.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
 const EnemyClips := preload("res://src/presentation/enemy_clips.gd")
@@ -77,6 +78,7 @@ func _test_new_formation(ball: Vector3) -> void:
 	_clear_enemies()
 	var leader = _game.combat.spawn_enemy("swarm_remnant", ball + Vector3.FORWARD * 25.0)
 	var old = leader.swarm
+	var slot := LoadSlot.new(leader, "swarm_remnant", leader.global_position - ball)
 	for i in 4:
 		_game.combat.spawn_enemy("swarm_remnant", ball + Vector3.LEFT * (17.0 + i * 4.0))
 	for drone in get_nodes_in_group("enemy"):
@@ -90,6 +92,10 @@ func _test_new_formation(ball: Vector3) -> void:
 	_t.check("The rack reuses its retired body in a fresh formation", fresh == leader and fresh.swarm != old and fresh.swarm.lead() == fresh)
 	_t.eq("A fallen leader leaves exactly five drones behind", old.alive().size(), 5)
 	_t.check("The old rack promotes a survivor", old.lead() != fresh and old.lead().swarm == old)
+	_t.eq("The retired life no longer counts in the benchmark", LoadSlot.living([slot]), 0)
+	slot.maintain(ball, _game.combat, func(at: Vector3): return at)
+	_t.check("The same pack keeps its new leader on the field", slot.node == old.lead())
+	_t.eq("Two references to one body count only once", LoadSlot.living([slot, slot]), 1)
 	old.scatter(ball)
 	_t.check("Scattering one formation leaves its replacement alone", not fresh.is_knocked() and fresh.swarm.scatters == 0)
 

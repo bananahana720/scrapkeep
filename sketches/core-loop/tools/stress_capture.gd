@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const LoadSlot := preload("res://tools/load_slot.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Telegraph := preload("res://src/combat/telegraph.gd")
@@ -40,7 +41,6 @@ var _start_usec := 0
 var _phase := "boot"
 var _phase_usec := 0
 var _scene_index := -1
-var _scene_spawned: Array = []
 var _scene_threats: Array = []
 var _busy := false
 var _granted: Array = []
@@ -55,7 +55,7 @@ var _impact_at_sample := [0, 0, 0, 0, 0]
 var _images := {}
 var _render_rid: RID
 var _dry := false
-var _load_slots: Array = []
+var _load_slots: Array[LoadSlot] = []
 var _count_samples: Array = []
 var _errors: Array = []
 var _stage := 1
@@ -253,10 +253,9 @@ func _next_scene() -> void:
 	if _scene_index >= SCENES.size():
 		_analyse()
 		return
-	for node in _scene_spawned + _scene_threats:
+	for node in _load_slots.map(func(slot: LoadSlot): return slot.node) + _scene_threats:
 		if is_instance_valid(node):
 			node.queue_free()
-	_scene_spawned = []
 	_scene_threats = []
 	_load_slots = []
 	_count_samples = []
@@ -279,8 +278,7 @@ func _next_scene() -> void:
 			var spot := centre + right * (float(k) - 1.5) * 2.2
 			var enemy: Node3D = _game.ctx.spawner.spawn_enemy(String(kinds[k]), _ground(spot))
 			if enemy != null:
-				_scene_spawned.append(enemy)
-				_load_slots.append({"node": enemy, "kind": String(kinds[k]), "offset": spot - ball})
+				_load_slots.append(LoadSlot.new(enemy, kinds[k], spot - ball))
 	_spawned_at_start = (_vfx().spawned as Dictionary).duplicate() if _vfx() != null else {}
 	_phase = "play"
 	_phase_usec = Time.get_ticks_usec()
@@ -577,7 +575,7 @@ func _counts() -> Dictionary:
 		"bolts_live": bolts, "bolts_cap": Bolts.MAX_LIVE, "bolts_crowd_start": Bolts.CROWD_START,
 		"combat_marks": combat_marks,
 		"effects_total_mixed_units": effects_total, "pool_cap_subset": cap_sum,
-		"fixture_enemies_live": _load_slots.filter(func(s): return is_instance_valid(s["node"]) and not s["node"].is_queued_for_deletion()).size(),
+		"fixture_enemies_live": LoadSlot.living(_load_slots),
 		"synthetic_threats_live": _scene_threats.filter(func(n): return is_instance_valid(n) and not n.is_queued_for_deletion()).size(),
 		"threat_nodes_total": threats_total, "threat_nodes_in_view": threats_view, "threats_in_view_by_kind": by_kind,
 		"enemies_in_view": enemies_view, "prompts_shown": prompts,
@@ -726,13 +724,7 @@ func _maintain_load() -> void:
 	if is_instance_valid(_game.flow.warden):
 		_game.flow.warden.hp = _game.flow.warden.max_hp
 	for slot in _load_slots:
-		var enemy = slot["node"]
-		if not is_instance_valid(enemy) or enemy.is_queued_for_deletion() or enemy.is_dead():
-			enemy = _game.ctx.spawner.spawn_enemy(slot["kind"], _ground(ball + slot["offset"]))
-			slot["node"] = enemy
-			_scene_spawned.append(enemy)
-		elif enemy.global_position.distance_to(ball) > 35.0:
-			enemy.global_position = _ground(ball + slot["offset"])
+		slot.maintain(ball, _game.ctx.spawner, _ground)
 
 
 func _edge_coverage(imgs: Dictionary, id: String) -> Dictionary:
