@@ -240,7 +240,6 @@ static func make_render(parent: Node, label: String) -> Node3D:
 	node.collision.mode = COLLISION_DISABLED
 	node.region_size = REGION_SIZE
 	node.vertex_spacing = VERTEX_SPACING
-	node.assets = ground_assets()
 	var material: Object = node.material
 	material.auto_shader = true
 	material.set_shader_param("auto_base_texture", GROUND_STRATA_ID)
@@ -275,6 +274,12 @@ static func patch_noise() -> Texture2D:
 
 static func dress_floor(render: Node3D, id: String) -> void:
 	var row: Dictionary = FLOOR_PATCHES.get(id, {})
+	var ground: Dictionary = row.get("ground", {})
+	var base: Dictionary = MaterialSlots.row("ground")
+	var ids: Array = ground.get("maps", [base.textures.floor_map, base.textures.strata_map])
+	if render.assets.get_texture_count() == 0 or render.assets.get_texture(0).name != ids[0]:
+		var metres: Array = ground.get("metres", [GROUND_FLOOR_METRES, float(base.triplanar_scale)])
+		render.assets = ground_assets(ids, metres, ground)
 	var material: Object = render.material
 	material.set_shader_param("enable_macro_variation", not row.is_empty())
 	material.set_shader_param("macro_variation1", row.get("scour", Color.WHITE))
@@ -284,18 +289,17 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	material.set_shader_param("macro_variation_slope", 0.25 if not row.is_empty() else 0.0)
 
 
-static func ground_assets() -> Object:
-	var row: Dictionary = MaterialSlots.row("ground")
+static func ground_assets(ids: Array, metres: Array, ground: Dictionary) -> Object:
 	var assets: Object = ClassDB.instantiate("Terrain3DAssets")
-	var ids: Array = [row.textures.floor_map, row.textures.strata_map]
-	var metres: Array = [GROUND_FLOOR_METRES, float(row.triplanar_scale)]
 	for i in ids.size():
 		var asset: Object = ClassDB.instantiate("Terrain3DTextureAsset")
 		asset.name = ids[i]
-		asset.albedo_texture = Palette.look_texture(ids[i])
-		var n_tex := Palette.look_normal(ids[i])
-		if n_tex != null:
-			asset.normal_texture = n_tex
+		if ground.is_empty():
+			asset.albedo_texture = Palette.look_texture(ids[i])
+		else:
+			asset.albedo_texture = load("res://assets/textures/pbr/nb3_%s_albedo.png" % ids[i])
+			asset.albedo_color = ground.tint
+		asset.normal_texture = Palette.look_normal(ids[i])
 		asset.uv_scale = 2.0 / float(metres[i])
 		assets.set_texture(i, asset)
 	return assets

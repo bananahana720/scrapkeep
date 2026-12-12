@@ -1,16 +1,16 @@
 extends SceneTree
 
-# Gate for the park ground texture: every Terrain3D render node the park build makes carries the
-# `ground` slot's two textures (floor, strata) and the auto-shader setup, not the default
-# checkerboard. Headless Terrain3D draws nothing, so this asserts the resources, not pixels.
+# The park keeps two terrain slots. Loading a different world must change the
+# live slot's artwork even when the old slot is reused.
 
 const Terrain := preload("res://src/world/terrain.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const Palette := preload("res://src/core/palette.gd")
 const T := preload("res://tests/support/t.gd")
 
-class Table:
-	const DEFS := [{"map": "park_sinkhole", "stage": 1, "world": 1}, {"map": "park_flume", "stage": 2, "world": 1}]
+const Table := preload("res://src/core/park_defs.gd")
+const QUARRY := ["w2_cinder_slag", "w2_basalt_strata"]
+const SKY := ["w3_aerial_deck", "w3_cloud_stone"]
 
 class World:
 	extends Node3D
@@ -29,7 +29,7 @@ func _run() -> void:
 	var terrain := Terrain.new(Table)
 	terrain.build(w)
 	var row: Dictionary = MaterialSlots.row("ground")
-	var want := [Palette.look_texture(row.textures.floor_map).resource_path, Palette.look_texture(row.textures.strata_map).resource_path]
+	var sand := [row.textures.floor_map, row.textures.strata_map]
 	# The floor's tile size is the non-park floor's: sandstone.gdshader's own floor_metres default.
 	var shader_text := FileAccess.get_file_as_string("res://src/presentation/sandstone.gdshader")
 	var found := RegEx.create_from_string("uniform float floor_metres = ([0-9.]+);").search(shader_text)
@@ -39,14 +39,23 @@ func _run() -> void:
 	t.check("sandstone.gdshader declares floor_metres", found != null)
 	if found != null:
 		t.near("park floor tile = sandstone floor_metres", floor_metres, float(found.get_string(1)), 0.0001)
-	var metres := [floor_metres, float(row.triplanar_scale)]
+	var worlds := {1: [sand, [floor_metres, float(row.triplanar_scale)]], 2: [QUARRY, [10.0, 8.0]], 3: [SKY, [24.0, 12.0]]}
+	var loaded := {}
 	await process_frame
 	var nodes: Array = w.get_children().filter(func(n): return n.name.begins_with("ParkRender"))
 	t.eq("park build makes two render nodes", nodes.size(), 2)
-	for stage in [1, 2]:
+	for stage in [1, 2, 3, 4, 5, 6, 2, 1]:
+		terrain.prepare(stage)
 		terrain.use(stage)
+		await process_frame
+		var current: Node = terrain.park_ground(stage).terrain3d
+		t.check("the park owns one visible slot", nodes.has(current) and current.visible and nodes.filter(func(n): return n.visible).size() == 1)
+		loaded[current] = Table.world_of(stage)
 		for node in nodes:
-			_check_node(node, want, metres, "stage %d %s" % [stage, node.name])
+			var world: int = loaded.get(node, 1)
+			var label := "stage %d %s" % [stage, node.name]
+			_check_node(node, worlds[world][0], worlds[world][1], label)
+	t.eq("both terrain slots take a turn", loaded.size(), 2)
 	if nodes.size() == 2:
 		t.check("each render node has its own asset list", nodes[0].assets != null and nodes[0].assets != nodes[1].assets)
 	quit(t.verdict())
@@ -61,7 +70,11 @@ func _check_node(node: Node, want: Array, metres: Array, label: String) -> void:
 	t.eq(label + " texture count", assets.get_texture_count(), 2)
 	for i in mini(2, assets.get_texture_count()):
 		var tex: Object = assets.get_texture(i)
-		t.eq(label + " texture %d path" % i, tex.albedo_texture.resource_path if tex.albedo_texture else "", want[i])
+		var id: String = want[i]
+		var path := "res://assets/textures/pbr/nb3_%s_albedo.png" % id if want in [QUARRY, SKY] else Palette.look_texture(id).resource_path
+		t.eq(label + " texture %d path" % i, tex.albedo_texture.resource_path if tex.albedo_texture else "", path)
+		t.eq(label + " texture %d matched normal" % i, tex.normal_texture, Palette.look_normal(id))
+		t.check(label + " has a mipmapped normal", tex.normal_texture != null and tex.normal_texture.get_image().has_mipmaps())
 		t.near(label + " texture %d tile metres" % i, 2.0 / tex.uv_scale, float(metres[i]), 0.001)
 	var material: Object = node.material
 	t.check(label + " auto-shader on", material.auto_shader)

@@ -62,13 +62,15 @@ const PRESSURE := [
 	{"pack_scale": 1.40, "interval_scale": 0.80, "elite_rate": 1.60, "posture_curve": 1.10, "boss_phase_scale": 1.30},
 ]
 
+const QUARRY_GROUND := {"maps": ["w2_cinder_slag", "w2_basalt_strata"], "metres": [10.0, 8.0], "tint": Color(0.63, 0.88, 1.0)}
+const SKY_GROUND := {"maps": ["w3_aerial_deck", "w3_cloud_stone"], "metres": [24.0, 12.0], "tint": Color(0.88, 0.94, 1.0)}
 const FLOOR_PATCHES := {
 	"park_dam": {"scour": Color(0.72, 0.64, 0.57), "stain": Color(0.88, 0.76, 0.64), "scour_scale": 0.05, "stain_scale": 0.11},
 	"park_flume": {"scour": Color(0.74, 0.66, 0.58), "stain": Color(0.89, 0.78, 0.66), "scour_scale": 0.05, "stain_scale": 0.10},
-	"park_pit": {"scour": Color(0.70, 0.61, 0.54), "stain": Color(0.86, 0.74, 0.61), "scour_scale": 0.045, "stain_scale": 0.095},
-	"park_sinkhole": {"scour": Color(0.68, 0.60, 0.54), "stain": Color(0.84, 0.73, 0.62), "scour_scale": 0.048, "stain_scale": 0.10},
-	"park_islands": {"scour": Color(0.73, 0.65, 0.58), "stain": Color(0.90, 0.79, 0.68), "scour_scale": 0.05, "stain_scale": 0.11},
-	"park_crown": {"scour": Color(0.75, 0.68, 0.62), "stain": Color(0.91, 0.82, 0.72), "scour_scale": 0.052, "stain_scale": 0.115},
+	"park_pit": {"ground": QUARRY_GROUND, "scour": Color(0.52, 0.60, 0.69), "stain": Color(0.71, 0.76, 0.83), "scour_scale": 0.045, "stain_scale": 0.095},
+	"park_sinkhole": {"ground": QUARRY_GROUND, "scour": Color(0.52, 0.60, 0.69), "stain": Color(0.71, 0.76, 0.83), "scour_scale": 0.048, "stain_scale": 0.10},
+	"park_islands": {"ground": SKY_GROUND, "scour": Color(0.61, 0.71, 0.78), "stain": Color(0.81, 0.87, 0.96), "scour_scale": 0.05, "stain_scale": 0.11},
+	"park_crown": {"ground": SKY_GROUND, "scour": Color(0.61, 0.71, 0.78), "stain": Color(0.81, 0.87, 0.96), "scour_scale": 0.052, "stain_scale": 0.115},
 }
 
 const PARK_PLACEMENTS := {
