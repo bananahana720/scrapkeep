@@ -32,12 +32,11 @@ const PARK := "park"
 const FLOOR := "floor"
 const FLOOR_CLASS := "rivet"
 const FLOOR_HANDS := ["move", "brake_held"]
-const PARK_DEFS := "res://src/core/park_defs.gd"
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const PARK_LINES := "res://assets/park/%s/lines.json"
 const PARK_OUT := "res://../../artifacts/local/traversal/park"
 const FIXTURE_STAGE := 0
 const FIXTURE_MAP := "park_test"
-const FIXTURE_SWAP := ["\"map\": \"park_dam\"", "\"map\": \"park_test\""]
 const GRAPH_FILE := "res://assets/park/%s/graph.bin"
 const WAYMARK_PASSED := 12.0
 const DROP_EVENT := 4.0
@@ -66,7 +65,6 @@ const BAND_FLOOR := 2.0
 const STALLED_PATH_M := 1.0
 
 static var graph_notes := 0
-static var _park_defs_source := ""
 static var _graphs := {}
 
 
@@ -1019,33 +1017,14 @@ static func floor_hands(hold: Dictionary, press: Dictionary) -> Dictionary:
 
 
 static func use_fixture() -> bool:
-	var script: GDScript = load(PARK_DEFS)
-	if _park_defs_source == "":
-		_park_defs_source = script.source_code
-	var swapped := _park_defs_source.replace(FIXTURE_SWAP[0], FIXTURE_SWAP[1])
-	if swapped == _park_defs_source:
-		return false
-	script.source_code = swapped
-	if script.reload() != OK:
-		return false
-	var defs: Array = script.get_script_constant_map().get("DEFS", [])
-	return not defs.is_empty() and defs[0].get("map") == FIXTURE_MAP
-
-
-static func restore_park_defs() -> void:
-	if _park_defs_source == "":
-		return
-	var script: GDScript = load(PARK_DEFS)
-	script.source_code = _park_defs_source
-	script.reload()
+	var parks := ParkDefs.PARKS.duplicate()
+	parks[0] = {"map": FIXTURE_MAP}
+	ParkDefs.reset(parks)
+	return map_of(1) == FIXTURE_MAP
 
 
 static func map_of(stage: int) -> String:
-	if stage == FIXTURE_STAGE:
-		return FIXTURE_MAP
-	var script: GDScript = load(PARK_DEFS)
-	var defs: Array = script.get_script_constant_map().get("DEFS", [])
-	return String(defs[clampi(stage, 1, defs.size()) - 1].get("map", "")) if not defs.is_empty() else ""
+	return FIXTURE_MAP if stage == FIXTURE_STAGE else ParkDefs.of(stage).map
 
 
 static func open_graph(map_id: String):
@@ -1215,7 +1194,7 @@ func _setup_park() -> bool:
 		printerr("traversal_line: --stage=%d is not 0 (the park_test fixture) or a park table row 1 to 6" % _stage)
 		return false
 	if _stage == FIXTURE_STAGE and not use_fixture():
-		printerr("traversal_line: could not ride park_test as the park table's stage 1 (park_defs.gd stage 1 map is no longer park_dam)")
+		printerr("traversal_line: could not ride park_test as the park table's stage 1")
 		return false
 	_map_id = map_of(_stage)
 	var lines_path := String(_settings.get("lines", PARK_LINES % _map_id))
@@ -1400,7 +1379,7 @@ func _finish() -> void:
 	print("traversal_line: %s%s median flow share %.3f, worst seed %s, written %s to %s"
 		% [_pilot, hands_note, doc["median_flow_share"], doc["worst_seed"], written, path])
 	if _park and _stage == FIXTURE_STAGE:
-		restore_park_defs()
+		ParkDefs.reset()
 	quit((0 if _inconclusive.is_empty() else 3) if written else 1)
 
 

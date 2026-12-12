@@ -200,10 +200,10 @@ static func _static_init() -> void:
 	reset()
 
 
-static func reset() -> void:
+static func reset(parks: Array = PARKS) -> void:
 	var stages := []
 	for i in AlphaDefs.DEFS.size():
-		var stage: Dictionary = AlphaDefs.DEFS[i].merged(PARKS[i], true)
+		var stage: Dictionary = AlphaDefs.DEFS[i].merged(parks[i], true)
 		stage.pressure = PRESSURE[i]
 		stage.make_read_only()
 		stages.append(stage)

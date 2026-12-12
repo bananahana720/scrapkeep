@@ -4,6 +4,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const TraversalLine := preload("res://tools/traversal_line.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const RunLog := preload("res://src/core/run_log.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -310,7 +311,9 @@ func _park_plant_tick(delta: float) -> void:
 	_t.check("the same fixture line without the planted point has 0 dead stops over as long",
 		int(run.get("dead_stops", -1)) == 0 and _ticks >= _park_plant_ticks, "control %s" % detail)
 	_game.free()
-	TraversalLine.restore_park_defs()
+	ParkDefs.reset()
+	for i in ParkDefs.PARKS.size():
+		_t.eq("restore traversal park %d" % (i + 1), TraversalLine.map_of(i + 1), ParkDefs.PARKS[i].map)
 	_start_plant()
 
 
