@@ -21,6 +21,14 @@ func _initialize() -> void:
 	var registered := cues.duplicate()
 	registered.sort()
 	t.eq("the registered keys are exactly the files in the event folder", registered, on_disk)
+	SfxBank.load_events()
+	var worker_samples := {}
+	var task := WorkerThreadPool.add_task(func() -> void:
+		for shift in [0, 1]:
+			for id in cues:
+				worker_samples[[id, shift]] = SfxBank.file_samples(id, shift)
+	)
+	WorkerThreadPool.wait_for_task_completion(task)
 	var empty := 0
 	for id in cues:
 		var path := SfxBank.event_path(id)
@@ -28,6 +36,9 @@ func _initialize() -> void:
 			t.check("%s resolves to a file" % id, false, path)
 			continue
 		var raw := SfxBank.file_samples(id)
+		t.check("%s plays the recording on the first bake" % id, worker_samples[[id, 0]] == raw)
+		var raised := SfxBank.file_samples(id, 1)
+		t.check("%s keeps the recording on a later key change" % id, not raised.is_empty() and raised.size() < raw.size() and worker_samples[[id, 1]] == raised)
 		if raw.is_empty():
 			empty += 1
 			t.check("%s decodes as 16-bit mono PCM" % id, false, path)
@@ -68,9 +79,9 @@ func _tiers() -> void:
 		t.eq("rarity rung %d rings %s" % [rung, rarity[rung]], SfxBank.resolve("rarity_bell", Harmony.ratio(Harmony.pentatonic_step(rung)))["id"], rarity[rung])
 	# A missing tier file plays the base recipe on the caller's rung, pitch kept.
 	var rung3 := Harmony.ratio(Harmony.pentatonic_step(2))
-	SfxBank._file_present["scrap_tick_3"] = false
+	SfxBank._event_waves["scrap_tick_3"] = null
 	var fallback := SfxBank.resolve("scrap_tick", rung3)
-	SfxBank._file_present.erase("scrap_tick_3")
+	SfxBank._event_waves.erase("scrap_tick_3")
 	t.check("a missing tier file keeps the rung's pitch on the base recipe", fallback["id"] == "scrap_tick" and fallback["pitch"] == rung3)
 	var plain := SfxBank.resolve("hurt", 1.25)
 	t.check("an untiered key passes through", plain["id"] == "hurt" and plain["pitch"] == 1.25)

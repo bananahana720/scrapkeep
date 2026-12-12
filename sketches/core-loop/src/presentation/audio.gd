@@ -446,6 +446,7 @@ static func _bake_everything(ids: Array) -> void:
 func _start_bake() -> void:
 	if _baked or _bake_task >= 0:
 		return
+	SfxBank.load_events()
 	_bake_done = false
 	_bake_task = WorkerThreadPool.add_task(_bake_everything.bind(_sound_ids()), true, "presentation audio bake")
 

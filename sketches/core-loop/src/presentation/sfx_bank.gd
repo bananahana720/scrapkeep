@@ -400,18 +400,28 @@ static func resolve(sound: String, pitch: float) -> Dictionary:
 	var index := clampi(rung, 0, files.size() - 1)
 	if sound == "rarity_bell":
 		index = 0 if rung <= 0 else (1 if rung < 5 else 2)
-	if not _has_file(files[index]):
+	if _event_wave(files[index]) == null:
 		return {"id": sound, "pitch": pitch}
 	return {"id": files[index], "pitch": 1.0}
 
 
-static var _file_present := {}
+static var _event_waves := {}
 
 
-static func _has_file(id: String) -> bool:
-	if not _cache_has(_file_present, id):
-		_cache_put(_file_present, id, ResourceLoader.exists(event_path(id)))
-	return _cache_get(_file_present, id)
+static func load_events() -> void:
+	for id in EVENT_CUES:
+		_event_wave(id)
+
+
+static func _event_wave(id: String) -> AudioStreamWAV:
+	if _cache_has(_event_waves, id):
+		return _cache_get(_event_waves, id)
+	var path := event_path(id)
+	if not ResourceLoader.exists(path):
+		return null
+	# A second uncached load on a worker can return null before the main thread polls.
+	var wav := ResourceLoader.load(path, "AudioStreamWAV", ResourceLoader.CACHE_MODE_IGNORE) as AudioStreamWAV
+	return _cache_put(_event_waves, id, wav) if wav != null else null
 
 
 static func _cache_has(cache: Dictionary, key: String) -> bool:
@@ -448,10 +458,7 @@ static func ladder_rung(pitch: float) -> int:
 
 static func _event_samples(id: String, shift := 0) -> PackedFloat32Array:
 	var out := PackedFloat32Array()
-	var path := event_path(id)
-	if not ResourceLoader.exists(path):
-		return out
-	var wav := ResourceLoader.load(path, "AudioStreamWAV", ResourceLoader.CACHE_MODE_IGNORE) as AudioStreamWAV
+	var wav := _event_wave(id)
 	if wav == null or wav.format != AudioStreamWAV.FORMAT_16_BITS or wav.stereo:
 		return out
 	var data := wav.data
@@ -528,7 +535,7 @@ static func reset_for_tests() -> void:
 	_samples.clear()
 	_streams.clear()
 	_rendered.clear()
-	_file_present.clear()
+	_event_waves.clear()
 	_cache_lock.unlock()
 
 
