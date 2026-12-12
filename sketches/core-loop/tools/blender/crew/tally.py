@@ -473,31 +473,28 @@ def outfit(m):
         (-55, 106, 211, 260, SILK),
         (-72, 84, 226, 258, WINE),
     ]
-    last = []
-    for z, width, y, centre, paint in pleats:
-        edge = []
-        for j in range(8):
-            t = j / 3.5 - 1
-            roll = abs(t)
-            edge.append(
-                m.vertex(
-                    (width * t, centre + (y - centre) * roll**2, z - (1 - roll) * min(46, max(0, 25 - z * 0.73))),
-                    paint,
-                    c,
-                )
-            )
-        if last:
-            m.faces.extend((last[i - 1], last[i], edge[i], edge[i - 1]) for i in range(1, 8))
-        last = edge
-    tip = m.vertex((0, 248, -149), SILK, c)
-    m.faces.extend((last[i - 1], last[i], tip) for i in range(1, 8))
+
+    def pleat(p, c, j, a, b):
+        _, _, edge, centre, _ = pleats[-j - 1]
+        p.y += (edge - centre) * a * a
+        p.z -= (1 - abs(a)) * min(46, max(0, 25 - p.z * 0.73))
+        return p, c
+
+    m.loft(
+        c,
+        DYE,
+        [(0, y, z, width, 12, paint) for z, width, _, y, paint in reversed(pleats)],
+        12,
+        form=pleat,
+        tips=[((0, 245, -149), SILK), ((0, 110, 67), WINE)],
+    )
     for k in (0, 1):
         m.plate(
             c,
             [DYE, SILK][k],
             [
-                (-124, -104, 11),
-                (-208, -79, 67),
+                (-124, -104 - 11 * k, 11),
+                (-208, -79 - 14 * k, 67 - 21 * k),
                 (-287, -101, 82 - 69 * k),
                 (-231, -116, 38 - 63 * k),
                 (-226, -122, 26 - 62 * k),
@@ -510,7 +507,7 @@ def outfit(m):
 
 def boots(m, s):
     def cut(rows, n=10):
-        m.loft("pelvis", FUR, [(x * s, y, z, w, d, c) for x, y, z, w, d, c in rows], n, axis=None)
+        m.loft("pelvis", FUR, [(x * s, y, z, w, d, c) for x, y, z, w, d, c in rows], n, axis=Y if n == 12 else None)
 
     cut(
         [
@@ -573,8 +570,7 @@ def arms(m, s, side):
             ]
         ],
         10,
-        axis=None,
-        side=Vector((1, 0, 1)),
+        axis=Vector((s * 0.36, 1, 0.05)).normalized(),
     )
     m.loft(
         fore,
@@ -592,7 +588,7 @@ def arms(m, s, side):
             ]
         ],
         9,
-        axis=None,
+        axis=Vector((0, 0.66, 0.75)).normalized(),
     )
     m.loft(
         hand,

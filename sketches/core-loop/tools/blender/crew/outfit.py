@@ -8,8 +8,8 @@ def legs(m, pads=(SEAM, SEA, TEAL)):
     trim, shell, mark = pads
     for s in (-1, 1):
 
-        def leg(c, rows, s=s):
-            m.loft("pelvis", c, [(s * x, y, z, a, b, paint) for x, y, z, a, b, paint in rows], 10, axis=None)
+        def leg(c, rows, axis=None, s=s):
+            m.loft("pelvis", c, [(s * x, y, z, a, b, paint) for x, y, z, a, b, paint in rows], 10, axis=axis)
 
         leg(
             SEA,
@@ -71,6 +71,7 @@ def legs(m, pads=(SEAM, SEA, TEAL)):
                 (221, 488, -396, 94, 148, SEAM),
                 (221, 514, -393, 90, 138, BOOT),
             ],
+            axis=Vector((0, 1, -0.26)).normalized(),
         )
         # Tread follows the foot, with an inset leather welt.
         m.loft(
@@ -131,7 +132,7 @@ def sleeve(m, s, side, cloth=(SEA, CUFF, TEAL)):
             (s * 326, 347, -28, 61, 62, middle, fore),
         ],
         10,
-        axis=None,
+        axis=Vector((s * 0.57, 1, 0.04)).normalized(),
         side=Vector((1, -s * 0.5, 0.1)),
     )
     m.loft(

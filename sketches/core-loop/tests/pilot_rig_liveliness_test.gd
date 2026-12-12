@@ -69,12 +69,14 @@ func _check_rig_audit_across_all_seven_pilots() -> void:
 	check(int(s.pilots_audited) == 7 and int(s.pilots_with_25_bones) == 7, "all 7 pilot GLBs audit cleanly with 25-bone canonical skeleton")
 	check(int(s.pilots_with_continuous_idle_loop) == 7, "all 7 pilot GLBs have continuous seamless idle_loop")
 	check(int(s.pilots_with_normalized_skin_weights) == 7, "all 7 pilot GLBs have normalized skin weights (sum == 1.0 +- 1e-4, 0 invalid bones)")
-	check(float(s.pilot_mean_manifold_edge_ratio) >= 0.99, "pilot mean manifold edge ratio >= 0.99 (%.4f)" % float(s.pilot_mean_manifold_edge_ratio))
 	check(int(s.gear_kit_watertight) == 6 and int(s.gear_kit_total) == 6, "all 6 PilotGearKit procedural meshes audit 100%% watertight")
 	check(int(s.motion_60hz_audited) == 7 and int(s.motion_60hz_zero_snaps) == 7, "all 7 pilots pass 60 Hz 17-frame motion strip with zero snaps (worst=%.2f deg/f)" % float(s.motion_60hz_worst_ang_vel_deg))
 	check(int(s.shells_audited) == 7 and int(s.weapons_audited) == 2 and int(s.enemies_audited) >= 16, "shells (7), weapons (2), and World 1 enemies (%d) audited" % int(s.enemies_audited))
 	for cid in report.pilots:
 		var p: Dictionary = report.pilots[cid]
+		check(bool(p.watertight) and p.degenerate_tris == 0 and p.inverted_normal_tris == 0 and p.non_unit_normals == 0,
+			"%s closed surfaces (open=%d, non-manifold=%d, degenerate=%d, inverted=%d, invalid normals=%d)" % [
+				cid, p.boundary_edges, p.non_manifold_edges, p.degenerate_tris, p.inverted_normal_tris, p.non_unit_normals])
 		var rp: Dictionary = p.rest_pose
 		check(bool(rp.symmetric_ok) and float(rp.max_lr_symmetry_err_m) <= 0.005, "%s rest pose has bilateral symmetry (err=%.4fm)" % [cid, float(rp.max_lr_symmetry_err_m)])
 		check(bool(p.weights_normalized_ok) and int(p.weight_out_of_tol_verts) == 0 and int(p.invalid_bone_idx_verts) == 0, "%s raw GLB skin weights normalized ([%.5f..%.5f], badIdx=%d)" % [cid, float(p.weight_min_sum), float(p.weight_max_sum), int(p.invalid_bone_idx_verts)])

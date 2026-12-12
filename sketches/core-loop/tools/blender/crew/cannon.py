@@ -361,24 +361,17 @@ def sculpt(m):
         seals(m, s, side)
     m.material("ancient_light")
     m.region = "heart"
-    m.loft("snout", LIME, [(0, 282, 250, 27, 27), (0, 290, 250, 20, 20)], 5, axis=Y)
+    m.loft("snout", LIME, [(0, 286, 250, 27, 27)], 4, axis=Y, tips=[((0, 278, 250), LIME), ((0, 295, 250), LIME)])
     m.region = ""
-    last = []
-    for y, z in [
-        (-190, -401),
-        (-230, -351),
-        (-267, -279),
-        (-280, -207),
-        (-288, -105),
-        (-280, 0),
-        (-269, 83),
-        (-235, 154),
-        (-188, 206),
-    ]:
-        row = [m.vertex((x, y, z), LIME, "spine_01") for x in [-5, 5]]
-        if last:
-            m.faces.append((last[0], last[1], row[1], row[0]))
-        last = row
+    m.loft(
+        "spine_01",
+        LIME,
+        [(0, y, z, 9, 8) for y, z in [(-258, -326), (-287, -184), (-289, -25), (-260, 133)]],
+        3,
+        axis=None,
+        phase=math.pi * 0.5,
+        tips=[((0, -188, -408), LIME), ((0, -174, 212), LIME)],
+    )
 
 
 def expressions(m, obj):

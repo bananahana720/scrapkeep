@@ -5,6 +5,7 @@ import math
 import bpy
 import common
 from mathutils import Vector
+from mathutils.geometry import tessellate_polygon
 
 X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
 INK = "241d24"
@@ -24,6 +25,7 @@ class Suit:
         self.paints = []
         self.bones = []
         self.shapes = {}
+        self.rims = set()
         self.region = ""
         self.surfaces = {0: "pilot"}
 
@@ -81,8 +83,13 @@ class Suit:
     def ovoid(self, bone, color, centre, radius, n=10, steps=5, side=X, axis=Z):
         c = Vector(centre)
         rows = []
+        # Stop the latitude rings short of the pole. Even the smallest triangular
+        # ear of an end cap must cover at least half a square millimetre.
+        arc = math.tau / n
+        unit = 2 * math.sin(arc) * (1 - math.cos(arc)) * radius[0] * radius[1]
+        end = min(1.435, math.acos(math.sqrt(1.8 / unit)))
         for i in range(steps + 1):
-            t = (i / steps - 0.5) * 2.87
+            t = (2 * i / steps - 1) * end
             at = c + axis * (radius[2] * math.sin(t))
             rows.append((*at, radius[0] * math.cos(t), radius[1] * math.cos(t)))
         self.loft(bone, color, rows, n, axis=axis, side=side)
@@ -96,10 +103,30 @@ class Suit:
             front.reverse()
         a = [self.vertex(p, color, bone) for p in front]
         b = [self.vertex(p - thickness * normal, color, bone) for p in front]
-        top = self.vertex(centre + normal * thickness * 0.36, color, bone)
+        # A fan from the centre cuts across notches in the silhouette. Split the
+        # projected shape first, then crown the broadest facet.
+        along = normal.orthogonal().normalized()
+        across = normal.cross(along)
+        flat = [Vector((p.dot(along), p.dot(across))) for p in front]
+        tris = tessellate_polygon([flat])
+
+        def area(face):
+            i, j, k = face
+            return (flat[j] - flat[i]).cross(flat[k] - flat[i])
+
+        crown = max(tris, key=area)
+        i, j, k = crown
+        top = self.vertex((front[i] + front[j] + front[k]) / 3 + normal * thickness * 0.36, color, bone)
+        for tri in tris:
+            i, j, k = tri
+            self.faces.append((b[k], b[j], b[i]))
+            if tri == crown:
+                self.faces.extend(((a[i], a[j], top), (a[j], a[k], top), (a[k], a[i], top)))
+            else:
+                self.faces.append((a[i], a[j], a[k]))
         for i in range(len(front)):
-            self.faces.extend(((a[i - 1], a[i], top), (a[i], a[i - 1], b[i - 1], b[i])))
-        self.faces.append(tuple(reversed(b)))
+            self.rims.add(len(self.faces))
+            self.faces.append((a[i], a[i - 1], b[i - 1], b[i]))
 
     def pose(self, obj, name, regions, move):
         """Move only the landmarks named by the sculpt, in bind space."""
@@ -125,7 +152,7 @@ class Suit:
                 if face.index in self.surfaces:
                     current = slots.index(self.surfaces[face.index])
                 face.material_index = current
-        mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
+        mesh.polygons.foreach_set("use_smooth", [i not in self.rims for i in range(len(mesh.polygons))])
         col = mesh.color_attributes.new(name="Color", type="BYTE_COLOR", domain="CORNER")
         col.data.foreach_set("color", [v for lp in mesh.loops for v in self.paints[lp.vertex_index]])
         mesh.color_attributes.active_color = col

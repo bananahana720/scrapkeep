@@ -192,9 +192,10 @@ def punched_panel(part, centre, width, height, depth, holes=3, strip=None, colou
     spine = strip or width
     sx = cx - width/2 + spine/2
     if spine < width:
-        part.box("paint" if part.name != "Pilot" else "pilot", (width-spine, depth, height),
+        part.box("paint" if part.name != "Pilot" else "pilot", (width-spine, depth * .88, height - .003),
                  loc=(cx+spine/2, cy, cz), color=colour)
     slot = "pilot" if part.name == "Pilot" else "paint"
+    rim = {}
     for row in range(holes):
         z = cz-height/2 + height*(row+.5)/holes
         w, h, radius = spine/2, height/(2*holes), min(spine*.24, height*.065)
@@ -208,7 +209,11 @@ def punched_panel(part, centre, width, height, depth, holes=3, strip=None, colou
                 dx, dz = math.cos(a), math.sin(a)
                 reach = min(w/max(abs(dx), 1e-9), h/max(abs(dz), 1e-9))
                 inner.append(part.bm.verts.new((sx+radius*dx, y, z+radius*dz)))
-                outer.append(part.bm.verts.new((sx+reach*dx, y, z+reach*dz)))
+                point = (sx+reach*dx, y, z+reach*dz)
+                key = tuple(round(v, 7) for v in point)
+                if key not in rim:
+                    rim[key] = part.bm.verts.new(point)
+                outer.append(rim[key])
             rings.append((inner, outer))
         fs = []
         for j in range(len(angles)):
@@ -216,7 +221,10 @@ def punched_panel(part, centre, width, height, depth, holes=3, strip=None, colou
             for inner, outer in rings:
                 fs.append(part.bm.faces.new((inner[j],inner[k],outer[k],outer[j])))
             fs.append(part.bm.faces.new((rings[0][0][j],rings[1][0][j],rings[1][0][k],rings[0][0][k])))
-            fs.append(part.bm.faces.new((rings[0][1][j],rings[0][1][k],rings[1][1][k],rings[1][1][j])))
+            # Neighbouring holes share a rim. Only the outer perimeter needs side walls.
+            a, b = rings[0][1][j], rings[0][1][k]
+            if abs(a.co.z - b.co.z) > 1e-6 or abs(a.co.z - cz) >= height/2 - 1e-6:
+                fs.append(part.bm.faces.new((a, b, rings[1][1][k], rings[1][1][j])))
         part.paint(fs, slot, colour)
 
 
