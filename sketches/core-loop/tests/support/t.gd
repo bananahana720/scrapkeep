@@ -44,7 +44,16 @@ func known_failure(label: String, ok: bool, detail: String = "") -> bool:
 
 
 func eq(label: String, got, want) -> bool:
-	return check(label, got == want, "got %s, want %s" % [var_to_str(got), var_to_str(want)])
+	var comparable: bool = typeof(got) == typeof(want) or got == null or want == null \
+		or ((got is int or got is float) and (want is int or want is float)) \
+		or ((got is String or got is StringName) and (want is String or want is StringName))
+	if comparable and got == want:
+		return check(label, true)
+	return check(label, false, "got %s, want %s" % [_value(got), _value(want)])
+
+
+static func _value(value) -> String:
+	return var_to_str(value) if value is String or value is StringName else str(value)
 
 
 func near(label: String, got: float, want: float, tolerance: float = 0.0001) -> bool:
