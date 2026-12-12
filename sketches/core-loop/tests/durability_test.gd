@@ -286,7 +286,7 @@ func _armor_game_checks() -> void:
 	var mass_before: float = run.mass
 	build.scrap.step(ball, 0.0, 0.02)
 	build._step_armor(ball, 0.02)
-	build._post(build.Triggers.Kind.ON_PICKUP, "control", 1.0, ball)
+	build.post_trigger(build.Triggers.Kind.ON_PICKUP, "control", 1.0, ball)
 	_check("recovered is not fresh", run.mass == mass_before + 4.0 and collected[0] == 0 and run.scrap == 0 and run.metrics["recovered"] == 4.0,
 		"cluster of 4: mass %.0f -> %.0f, scrap_collected %d, wallet %d" % [mass_before, run.mass, collected[0], run.scrap])
 	build.bus.pending.clear()
@@ -295,7 +295,7 @@ func _armor_game_checks() -> void:
 		item.global_position = ball
 	for at in build.scrap.step(ball, 0.0, 0.02):
 		run.add_scrap(1, at)
-		build._post(build.Triggers.Kind.ON_PICKUP, "scrap", 1.0, at)
+		build.post_trigger(build.Triggers.Kind.ON_PICKUP, "scrap", 1.0, at)
 	_check("fresh is a pickup", collected[0] == 1 and run.scrap == 1 and build.bus.pending.size() == 1,
 		"control: a fresh piece fires scrap_collected %d and %d pickup commitment" % [collected[0], build.bus.pending.size()])
 	build.bus.pending.clear()

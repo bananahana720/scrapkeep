@@ -8,10 +8,11 @@ extends SceneTree
 # time. The full 200 x 90 s run is the tool's job, not this test's.
 #
 # It fails on a hard invariant (a non-finite number, a bolt over the cap, a slot past its
-# charge ceiling or under the cooldown floor, a trigger firing twice in one pass, damage
+# charge ceiling or under the cooldown floor, a part repeating the same trigger in one pass, damage
 # reduction past its cap). Speed and kill outliers, stalls and slow ticks are anomalies
 # for HAPPY-ACCIDENTS.md, printed but not failed.
 
+const Triggers := preload("res://src/build/triggers.gd")
 const SEEDS: Array[int] = [1, 2, 3, 4, 5, 6, 7, 8]
 const SECONDS := 20
 const DEFAULT_CONCURRENCY := 4
@@ -204,8 +205,9 @@ func _run() -> void:
 	var code := 0 if all_ok else (worst_code if worst_code != 0 else 1)
 	_report("fuzz slice ran", code == 0 and runs.size() == SEEDS.size() and not script_error and seconds_ok,
 		"exit %d, %d seed records of %d s each, script error %s, every seed ran its span %s" % [code, runs.size(), SECONDS, script_error, seconds_ok])
-	_report("every trigger reached", covered.size() == 12,
-		"%d of 12 kinds fired, %d naturally %s, the rest injected %s" % [covered.size(), natural.size(), natural.keys(), injected.keys()])
+	_report("every trigger reached", covered.size() == Triggers.NAMES.size() and Triggers.NAMES.all(func(k): return covered.has(k)),
+		"%d of %d fired, %d naturally %s, %d by injection %s" % [covered.size(), Triggers.NAMES.size(),
+			natural.size(), natural.keys(), injected.size(), injected.keys()])
 	_report("hard invariants", hard.is_empty(), "violations %s" % [hard])
 	print("[anomalies] %d soft anomalies for HAPPY-ACCIDENTS.md: %s -> PASS" % [soft.size(), soft])
 	_rm_tree(out)

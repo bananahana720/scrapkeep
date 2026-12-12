@@ -42,14 +42,6 @@ static func strike_proc(strike_kind: String) -> float:
 	return STRIKE_PROC.get(strike_kind, UNKNOWN_STRIKE_PROC)
 
 
-static func proc_decay(depth: int) -> float:
-	if depth <= 0:
-		return 1.0
-	if depth <= 8:
-		return 1.0 / float(1 << depth)
-	return pow(PROC_DECAY_BASE, float(depth))
-
-
 static func chain_bit(proc_type: String) -> int:
 	var i := CHAIN_TYPES.find(proc_type)
 	return (1 << i) if i >= 0 else 0
@@ -89,13 +81,19 @@ class Commitment:
 		kind = kind_value
 		source = source_value
 		raw_proc = proc
-		depth = maxi(0, chain_depth)
-		base_proc = proc * ((1.0 / float(1 << depth)) if depth <= 8 else pow(PROC_DECAY_BASE, float(depth)))
+		set_depth(chain_depth)
 		at = where
 		enemy = target
 		amount = size
 		part_id = origin_part
 		context = extra_context
+
+	static func proc_decay(steps: int) -> float:
+		return pow(PROC_DECAY_BASE, maxi(steps, 0))
+
+	func set_depth(value: int) -> void:
+		depth = maxi(0, value)
+		base_proc = raw_proc * proc_decay(depth)
 
 
 class Bus:
@@ -104,9 +102,6 @@ class Bus:
 	var max_chain_depth := MAX_CHAIN_DEPTH
 	var max_events_per_pass := MAX_EVENTS_PER_PASS
 	var pending: Array[Commitment] = []
-	var queue: Array[Commitment] = []
-	var part_guards := {}
-	var _guard_pool := {}
 	var in_pass := false
 	var passes := 0
 	var fired := {}
@@ -114,55 +109,34 @@ class Bus:
 	var depth_capped := 0
 	var budget_capped := 0
 	var duplicate_refused := 0
-	var max_same_kind := 0
 	var max_depth_seen := 0
+	var max_events_seen := 0
 	var last_pass_events := 0
-	var _pass_counts := {}
-	var _count := 0
+	var _queue: Array[Commitment] = []
+	var _kinds_by_part: Dictionary[String, int] = {}
 	var _active_depth := 0
 	var _pass_events := 0
 
-	func active_depth() -> int:
-		return _active_depth
+	func _available(part: String, kind: int) -> bool:
+		return (int(_kinds_by_part.get(part, 0)) & (1 << kind)) == 0
 
-	func can_fire(part: String, kind: int) -> bool:
+	func claim(part: String, kind: int) -> bool:
 		if part == "" or not in_pass:
 			return true
-		var kind_guards = part_guards.get(kind)
-		return kind_guards == null or not (kind_guards as Dictionary).has(part)
-
-	func mark_fired(part: String, kind: int) -> void:
-		if part != "" and in_pass:
-			var kind_guards = part_guards.get(kind)
-			if kind_guards == null:
-				var pooled_d: Dictionary = _guard_pool.get(kind, {})
-				pooled_d[part] = true
-				part_guards[kind] = pooled_d
-				_guard_pool[kind] = pooled_d
-			else:
-				(kind_guards as Dictionary)[part] = true
-
-	func try_guard(part: String, kind: int) -> bool:
-		if not can_fire(part, kind):
-			refused += 1
-			duplicate_refused += 1
+		var bit := 1 << kind
+		var kinds: int = _kinds_by_part.get(part, 0)
+		if kinds & bit:
 			return false
-		mark_fired(part, kind)
+		_kinds_by_part[part] = kinds | bit
 		return true
 
-	static func _decay(d: int) -> float:
-		if d <= 0:
-			return 1.0
-		if d <= 8:
-			return 1.0 / float(1 << d)
-		return pow(PROC_DECAY_BASE, float(d))
+	func _refuse_duplicate() -> bool:
+		refused += 1
+		duplicate_refused += 1
+		return false
 
-	func post(c: Commitment) -> bool:
-		if not in_pass:
-			c.base_proc = c.raw_proc * _decay(c.depth)
-			pending.append(c)
-			return true
-		var next_depth := c.depth if c.depth > _active_depth else _active_depth + 1
+	func _reserve(c: Commitment) -> bool:
+		var next_depth := maxi(c.depth, _active_depth + 1)
 		if next_depth > max_chain_depth:
 			refused += 1
 			depth_capped += 1
@@ -171,115 +145,101 @@ class Bus:
 			refused += 1
 			budget_capped += 1
 			return false
-		if c.part_id != "":
-			var kind_guards = part_guards.get(c.kind)
-			if kind_guards != null and (kind_guards as Dictionary).has(c.part_id):
-				refused += 1
-				duplicate_refused += 1
-				return false
-		c.depth = next_depth
-		c.base_proc = c.raw_proc * _decay(next_depth)
-		c.index = _count
-		_count += 1
+		if c.part_id != "" and not _available(c.part_id, c.kind):
+			return _refuse_duplicate()
+		c.set_depth(next_depth)
+		c.index = _pass_events
 		_pass_events += 1
-		queue.append(c)
+		return true
+
+	func post(c: Commitment) -> bool:
+		if not in_pass:
+			pending.append(c)
+			return true
+		if not _reserve(c):
+			return false
+		_queue.append(c)
+		return true
+
+	func _accept(c: Commitment) -> bool:
+		if not claim(c.part_id, c.kind):
+			return _refuse_duplicate()
+		_active_depth = c.depth
+		max_depth_seen = maxi(max_depth_seen, c.depth)
+		fired[c.kind] = fired.get(c.kind, 0) + 1
+		return true
+
+	func run_inline(c: Commitment, body: Callable) -> bool:
+		var parent_depth := _active_depth
+		if not in_pass or not _reserve(c) or not _accept(c):
+			return false
+		body.call(c.base_proc)
+		_active_depth = parent_depth
 		return true
 
 	func run_one(root: Commitment, resolver: Callable, rng: RandomNumberGenerator) -> void:
 		if root == null:
 			return
-		_pass(root, resolver, rng.randf())
-
+		if root.depth > max_chain_depth:
+			refused += 1
+			depth_capped += 1
+			last_pass_events = 0
+			return
+		var draw := rng.randf()
+		in_pass = true
+		passes += 1
+		_pass_events = 1
+		root.index = 0
+		_queue.append(root)
+		var head := 0
+		while head < _queue.size():
+			var c := _queue[head]
+			head += 1
+			if _accept(c):
+				resolver.call(c, draw)
+		last_pass_events = _pass_events
+		max_events_seen = maxi(max_events_seen, _pass_events)
+		_clear_pass()
 
 	func run(resolver: Callable, rng: RandomNumberGenerator, max_roots := 0, max_total_events := 0) -> void:
 		if pending.is_empty():
 			return
-		var roots: Array
-		if max_roots > 0 and pending.size() > max_roots:
-			roots = pending.slice(0, max_roots)
-			pending = pending.slice(max_roots)
-		else:
-			roots = pending
-			pending = []
-		var total_events := 0
-		for i in roots.size():
-			_pass(roots[i], resolver, rng.randf())
-			total_events += last_pass_events
-			if max_total_events > 0 and total_events >= max_total_events and i + 1 < roots.size():
-				var rem: Array[Commitment] = []
-				for j in range(i + 1, roots.size()):
-					rem.append(roots[j])
-				if not pending.is_empty():
-					rem.append_array(pending)
-				pending = rem
+		var limit := mini(max_roots, pending.size()) if max_roots > 0 else pending.size()
+		var total := 0
+		var consumed := 0
+		while consumed < limit and consumed < pending.size():
+			run_one(pending[consumed], resolver, rng)
+			consumed += 1
+			total += last_pass_events
+			if max_total_events > 0 and total >= max_total_events:
 				break
-
-	func _pass(root: Commitment, resolver: Callable, draw: float) -> void:
-		in_pass = true
-		passes += 1
-		part_guards.clear()
-		_pass_counts.clear()
-		_count = 1
-		_pass_events = 1
-		_active_depth = root.depth
-		root.index = 0
-		root.base_proc = root.raw_proc * _decay(root.depth)
-		max_depth_seen = maxi(max_depth_seen, root.depth)
-		queue.clear()
-		queue.append(root)
-		var q_head := 0
-		while q_head < queue.size():
-			var c: Commitment = queue[q_head]
-			q_head += 1
-			_active_depth = c.depth
-			max_depth_seen = maxi(max_depth_seen, c.depth)
-			if c.part_id != "":
-				var kind_guards = part_guards.get(c.kind)
-				if kind_guards != null and (kind_guards as Dictionary).has(c.part_id):
-					refused += 1
-					duplicate_refused += 1
-					continue
-				if kind_guards == null:
-					var pooled_d: Dictionary = _guard_pool.get(c.kind, {})
-					pooled_d[c.part_id] = true
-					part_guards[c.kind] = pooled_d
-					_guard_pool[c.kind] = pooled_d
-				else:
-					(kind_guards as Dictionary)[c.part_id] = true
-			var n: int = _pass_counts.get(c.kind, 0) + 1
-			_pass_counts[c.kind] = n
-			max_same_kind = maxi(max_same_kind, n)
-			fired[c.kind] = fired.get(c.kind, 0) + 1
-			resolver.call(c, draw)
-		queue.clear()
-		last_pass_events = _pass_events
-		for k in part_guards:
-			(part_guards[k] as Dictionary).clear()
-		part_guards.clear()
-		_active_depth = 0
-		in_pass = false
+		if consumed >= pending.size():
+			pending.clear()
+		else:
+			pending = pending.slice(consumed)
 
 	func leaked() -> bool:
-		return not in_pass and not part_guards.is_empty()
+		return not in_pass and (not _kinds_by_part.is_empty() or not _queue.is_empty())
 
-	func clear() -> void:
-		pending.clear()
-		queue.clear()
-		part_guards = {}
-		_pass_counts = {}
-		_count = 0
+	func _clear_pass() -> void:
+		_queue.clear()
+		_kinds_by_part.clear()
 		_active_depth = 0
 		_pass_events = 0
 		in_pass = false
 
+	func clear() -> void:
+		pending.clear()
+		_clear_pass()
+
 	func reset_stats() -> void:
 		clear()
 		passes = 0
-		fired = {}
+		fired.clear()
 		refused = 0
 		depth_capped = 0
 		budget_capped = 0
 		duplicate_refused = 0
-		max_same_kind = 0
+		max_events_seen = 0
 		max_depth_seen = 0
 		last_pass_events = 0

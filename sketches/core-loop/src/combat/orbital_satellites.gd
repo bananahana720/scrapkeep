@@ -328,7 +328,21 @@ func bind_bus(bus: Triggers.Bus) -> void:
 
 
 func run_bus_proc(part_id: String, trigger_kind: int, at: Vector3, enemy: Node3D, damage: float, body: Callable) -> bool:
-	return _run_bus_proc(part_id, trigger_kind, at, enemy, damage, body)
+	var b := _bus()
+	var c := Triggers.Commitment.new(trigger_kind, "orbital:" + part_id, Triggers.DISCRETE_PROC, at, enemy, damage, 0, part_id)
+	if b.in_pass:
+		return b.run_inline(c, body)
+	var ran := [false]
+	var resolver := func(comm: Triggers.Commitment, draw: float) -> void:
+		if comm == c:
+			ran[0] = true
+			body.call(comm.base_proc)
+			return
+		var build = ctx.get("build") if ctx != null else null
+		if build != null and build.has_method("resolve_commitment"):
+			build.resolve_commitment(comm, draw)
+	b.run_one(c, resolver, _proc_rng)
+	return ran[0]
 
 
 func _slag_owner_key() -> String:
@@ -361,33 +375,6 @@ func slag_material_at(point: Vector3) -> Dictionary:
 		if Vector2(point.x - at.x, point.z - at.z).length() <= r and absf(point.y - at.y) <= ElementField.REACH:
 			return {"material": "slag", "surface_y": at.y}
 	return {}
-
-
-func _run_bus_proc(part_id: String, trigger_kind: int, at: Vector3, enemy: Node3D, damage: float, body: Callable) -> bool:
-	var b := _bus()
-	if b.in_pass:
-		var next_depth := b.active_depth() + 1
-		var probe := Triggers.Commitment.new(trigger_kind, "orbital:" + part_id, Triggers.DISCRETE_PROC, at, enemy, damage, next_depth, part_id)
-		if not b.post(probe):
-			return false
-		if not b.queue.is_empty() and b.queue[-1] == probe:
-			b.queue.pop_back()
-		b.mark_fired(part_id, trigger_kind)
-		b.max_depth_seen = maxi(b.max_depth_seen, probe.depth)
-		body.call(probe.base_proc)
-		return true
-	var ran := [false]
-	var c := Triggers.Commitment.new(trigger_kind, "orbital:" + part_id, Triggers.DISCRETE_PROC, at, enemy, damage, 0, part_id)
-	var resolver := func(comm: Triggers.Commitment, draw: float) -> void:
-		if comm == c:
-			ran[0] = true
-			body.call(comm.base_proc)
-			return
-		var build = ctx.get("build") if ctx != null else null
-		if build != null and build.has_method("resolve_commitment"):
-			build.resolve_commitment(comm, draw)
-	b.run_one(c, resolver, _proc_rng)
-	return ran[0]
 
 
 func resolve_bus_commitment(c: Triggers.Commitment, _draw: float) -> void:
@@ -812,7 +799,7 @@ func _step_orbitals(delta: float, enemies: Array) -> void:
 			_satellite_hit_cd[eid] = _clock + ORBIT_HIT_COOLDOWN
 			orb_hits += 1
 			var tangent := Vector3(-sin(a), 0.0, cos(a))
-			_run_bus_proc("orbital_flywheel", Triggers.Kind.ON_HIT, pos, e, dmg, func(proc_scale: float) -> void:
+			run_bus_proc("orbital_flywheel", Triggers.Kind.ON_HIT, pos, e, dmg, func(proc_scale: float) -> void:
 				var scaled_dmg := dmg * proc_scale
 				_deal_proc(e, scaled_dmg, tangent, ORBIT_KNOCK)
 				_note_proc("orbital_flywheel", {"tier": tier, "count": count, "radius": radius, "damage": scaled_dmg})
@@ -853,7 +840,7 @@ func _trigger_gyro_foundry(at: Vector3, primary: Node3D, enemies: Array) -> void
 
 
 func _spawn_slag_zone(at: Vector3) -> void:
-	_run_bus_proc("slag_furnace", Triggers.Kind.ON_KILL, at, null, SLAG_TICK_DAMAGE, func(_proc_scale: float) -> void:
+	run_bus_proc("slag_furnace", Triggers.Kind.ON_KILL, at, null, SLAG_TICK_DAMAGE, func(_proc_scale: float) -> void:
 		var fx = _effects()
 		var furnace := has_w50_cross_synergy("orbital_furnace")
 		var furnace_row := Synergies.cross_system_row_read("orbital_furnace") if furnace else {}
@@ -1381,7 +1368,7 @@ func _release_storm_capacitor(at: Vector3, trigger_kind: String) -> void:
 	if storm_charges <= 0 or not _has_part("storm_capacitor"):
 		return
 	var trig_kind := Triggers.Kind.ON_SMASH if trigger_kind == "slam" else Triggers.Kind.ON_LAND
-	_run_bus_proc("storm_capacitor", trig_kind, at, null, STORM_BASE_DAMAGE * float(storm_charges), func(proc_scale: float) -> void:
+	run_bus_proc("storm_capacitor", trig_kind, at, null, STORM_BASE_DAMAGE * float(storm_charges), func(proc_scale: float) -> void:
 		var spent := storm_charges
 		storm_charges = 0
 		var fx = _effects()

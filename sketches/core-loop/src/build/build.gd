@@ -454,7 +454,7 @@ func maker_fires_twice() -> bool:
 
 func trigger_stats() -> Dictionary:
 	return {"passes": bus.passes, "fired": bus.fired.duplicate(), "refused": bus.refused,
-		"max_same_kind": bus.max_same_kind, "leaked": bus.leaked(),
+		"max_events_seen": bus.max_events_seen, "leaked": bus.leaked(),
 		"depth_capped": bus.depth_capped, "budget_capped": bus.budget_capped,
 		"duplicate_refused": bus.duplicate_refused, "max_depth_seen": bus.max_depth_seen,
 		"last_pass_events": bus.last_pass_events}
@@ -496,7 +496,7 @@ func _refresh_seams() -> void:
 	}
 
 
-func _post(kind: int, source: String, proc: float, at: Vector3, enemy: Node3D = null, amount := 0.0,
+func post_trigger(kind: int, source: String, proc: float, at: Vector3, enemy: Node3D = null, amount := 0.0,
 		origin_part := "", extra_context: Dictionary = {}) -> void:
 	if proc <= 0.0:
 		return
@@ -611,27 +611,27 @@ func _connect_triggers() -> void:
 	events.enemy_killed.connect(func(_kind: String, at: Vector3, _scrap: int):
 		if ctx.run.last_kill_triggerless:
 			return
-		_post(Triggers.Kind.ON_KILL, _last_strike_kind, Triggers.strike_proc(_last_strike_kind), at))
+		post_trigger(Triggers.Kind.ON_KILL, _last_strike_kind, Triggers.strike_proc(_last_strike_kind), at))
 	for smash in ["slammed", "arc_slammed", "skid_smashed", "demo_slammed"]:
 		if events.has_signal(smash):
 			events.connect(smash, _on_smash_trigger.unbind(_argc(events, smash)))
 	if events.has_signal("enemy_rebounded"):
 		events.enemy_rebounded.connect(func(enemy: Node3D, speed: float):
-			_post(Triggers.Kind.ON_REBOUND, "rebound", Triggers.DISCRETE_PROC, ctx.player.ball_position(), enemy, speed))
+			post_trigger(Triggers.Kind.ON_REBOUND, "rebound", Triggers.DISCRETE_PROC, ctx.player.ball_position(), enemy, speed))
 	if events.has_signal("vault_kicked"):
 		events.vault_kicked.connect(func(at: Vector3, speed: float):
-			_post(Triggers.Kind.ON_VAULT, "vault", Triggers.DISCRETE_PROC, at, null, speed)
+			post_trigger(Triggers.Kind.ON_VAULT, "vault", Triggers.DISCRETE_PROC, at, null, speed)
 			_open_shell_window())
 	if events.has_signal("gauge_released"):
 		events.gauge_released.connect(func(ability_id: String, fraction: float):
-			_post(Triggers.Kind.ON_CHARGE_RELEASE, ability_id, Triggers.DISCRETE_PROC, ctx.player.ball_position(), null, fraction))
+			post_trigger(Triggers.Kind.ON_CHARGE_RELEASE, ability_id, Triggers.DISCRETE_PROC, ctx.player.ball_position(), null, fraction))
 	if events.has_signal("cloak_broken"):
 		events.cloak_broken.connect(func(reason: String):
-			_post(Triggers.Kind.ON_CLOAK_BREAK, reason, Triggers.DISCRETE_PROC, ctx.player.ball_position()))
+			post_trigger(Triggers.Kind.ON_CLOAK_BREAK, reason, Triggers.DISCRETE_PROC, ctx.player.ball_position()))
 	events.landed.connect(func(impact: float):
-		_post(Triggers.Kind.ON_LAND, "land", Triggers.DISCRETE_PROC, ctx.player.ball_position(), null, impact))
+		post_trigger(Triggers.Kind.ON_LAND, "land", Triggers.DISCRETE_PROC, ctx.player.ball_position(), null, impact))
 	events.player_hit.connect(func(amount: float, source: String):
-		_post(Triggers.Kind.ON_DAMAGE_TAKEN, source, Triggers.DISCRETE_PROC, ctx.player.ball_position(), null, amount))
+		post_trigger(Triggers.Kind.ON_DAMAGE_TAKEN, source, Triggers.DISCRETE_PROC, ctx.player.ball_position(), null, amount))
 	if events.has_signal("grapple_released"):
 		events.grapple_released.connect(_on_grapple_released_trigger)
 	if events.has_signal("enemy_pinned"):
@@ -646,12 +646,12 @@ func _on_struck_trigger(enemy: Node3D, kind: String, force: float) -> void:
 	_last_strike_kind = kind
 	var player_node = ctx.get("player") if ctx != null else null
 	var at: Vector3 = enemy.global_position if is_instance_valid(enemy) else (player_node.ball_position() if player_node != null else Vector3.ZERO)
-	_post(Triggers.Kind.ON_HIT, kind, Triggers.strike_proc(kind), at, enemy, force, _active_proc_part)
+	post_trigger(Triggers.Kind.ON_HIT, kind, Triggers.strike_proc(kind), at, enemy, force, _active_proc_part)
 
 
 func _on_grapple_released_trigger() -> void:
 	var at: Vector3 = ctx.player.ball_position()
-	_post(Triggers.Kind.ON_GRAPPLE_RELEASE, "grapple", Triggers.DISCRETE_PROC, at)
+	post_trigger(Triggers.Kind.ON_GRAPPLE_RELEASE, "grapple", Triggers.DISCRETE_PROC, at)
 	for element in sheet.elements_for("grapple"):
 		field.apply(element, at, "grapple")
 	for element in sheet.elements_for("line"):
@@ -663,7 +663,7 @@ func _on_smash_trigger() -> void:
 	if frame == _last_smash_frame:
 		return
 	_last_smash_frame = frame
-	_post(Triggers.Kind.ON_SMASH, "smash", Triggers.DISCRETE_PROC, ctx.player.ball_position(), null, 1.0)
+	post_trigger(Triggers.Kind.ON_SMASH, "smash", Triggers.DISCRETE_PROC, ctx.player.ball_position(), null, 1.0)
 
 
 static func _argc(events: Object, signal_name: String) -> int:
@@ -686,19 +686,16 @@ func resolve_commitment(c: Triggers.Commitment, draw: float) -> void:
 		_eligible_scratch.clear()
 		for entry in entries:
 			var part_id: String = entry["id"]
-			if effects.is_part_ready(part_id) and bus.can_fire(part_id, c.kind):
+			if effects.is_part_ready(part_id) and bus.claim(part_id, c.kind):
 				_eligible_scratch.append(entry)
-		for entry in _eligible_scratch:
-			bus.mark_fired(entry["id"], c.kind)
 		for entry in _eligible_scratch:
 			effects.resolve_entry(entry, c, draw)
 		_eligible_scratch.clear()
 		return
 	for entry in entries:
 		var part_id: String = entry["id"]
-		if (entry["has_every_cd"] and not effects.is_part_ready(part_id)) or not bus.can_fire(part_id, c.kind):
+		if (entry["has_every_cd"] and not effects.is_part_ready(part_id)) or not bus.claim(part_id, c.kind):
 			continue
-		bus.mark_fired(part_id, c.kind)
 		var prev_part := _active_proc_part
 		_active_proc_part = part_id
 		effects.resolve_entry_ready(entry, c, draw)
@@ -708,7 +705,7 @@ func resolve_commitment(c: Triggers.Commitment, draw: float) -> void:
 func _step_loot(delta: float) -> void:
 	var tier: int = ctx.player.speed_tier()
 	if tier > _speed_tier:
-		_post(Triggers.Kind.ON_SPEED_TIER_UP, "speed", Triggers.DISCRETE_PROC, ctx.player.ball_position(), null, tier)
+		post_trigger(Triggers.Kind.ON_SPEED_TIER_UP, "speed", Triggers.DISCRETE_PROC, ctx.player.ball_position(), null, tier)
 	_speed_tier = tier
 	var horde_now := horde_active()
 	var pend_n: int = bus.pending.size()
@@ -1088,7 +1085,7 @@ func _on_element_resolved(result: Dictionary) -> void:
 	if row.has("found"):
 		_note_found("element:" + key, row["found"])
 	var react_part := "element:" + key if key != "" else ""
-	_post(Triggers.Kind.ON_ELEMENT_REACT, String(result.get("behaviour", "react")), Triggers.DISCRETE_PROC,
+	post_trigger(Triggers.Kind.ON_ELEMENT_REACT, String(result.get("behaviour", "react")), Triggers.DISCRETE_PROC,
 		result.get("at", Vector3.ZERO), null, float(result.get("struck", 0)), react_part, result)
 
 
@@ -1097,7 +1094,7 @@ func _on_fused(result: Dictionary) -> void:
 	if not row.is_empty():
 		_note_found("fusion:" + String(result["key"]), Elements.card_text(row))
 	var fusion_key := String(result.get("key", ""))
-	_post(Triggers.Kind.ON_FUSION, String(result.get("behaviour", "fusion")), Triggers.DISCRETE_PROC,
+	post_trigger(Triggers.Kind.ON_FUSION, String(result.get("behaviour", "fusion")), Triggers.DISCRETE_PROC,
 		result.get("at", Vector3.ZERO), null, float(result.get("damage", 0.0)),
 		"fusion:" + fusion_key if fusion_key != "" else "", result)
 
@@ -1794,16 +1791,16 @@ func _physics_process(delta: float) -> void:
 						if _horde_pickup_count >= 4 or (Engine.get_physics_frames() & 3) == 0:
 							var batch_proc := Triggers.DISCRETE_PROC * minf(float(_horde_pickup_count), 4.0)
 							_horde_pickup_count = 0
-							_post(Triggers.Kind.ON_PICKUP, "scrap", batch_proc, _horde_pickup_at)
+							post_trigger(Triggers.Kind.ON_PICKUP, "scrap", batch_proc, _horde_pickup_at)
 					elif taken.size() <= 3:
 						for pos in taken:
-							_post(Triggers.Kind.ON_PICKUP, "scrap", Triggers.DISCRETE_PROC, pos)
+							post_trigger(Triggers.Kind.ON_PICKUP, "scrap", Triggers.DISCRETE_PROC, pos)
 					else:
 						var posts := 3
 						var step_i := maxi(1, taken.size() / posts)
 						var batch_proc := Triggers.DISCRETE_PROC * minf(float(taken.size()) / float(posts), 4.0)
 						for p_idx in posts:
-							_post(Triggers.Kind.ON_PICKUP, "scrap", batch_proc, taken[mini(p_idx * step_i, taken.size() - 1)])
+							post_trigger(Triggers.Kind.ON_PICKUP, "scrap", batch_proc, taken[mini(p_idx * step_i, taken.size() - 1)])
 				else:
 					if _reactions.has(Triggers.Kind.ON_PICKUP):
 						if horde_pick:
@@ -1812,15 +1809,15 @@ func _physics_process(delta: float) -> void:
 							_horde_pickup_lent = true
 							if _horde_pickup_count >= 4 or (Engine.get_physics_frames() & 3) == 0:
 								_horde_pickup_count = 0
-								_post(Triggers.Kind.ON_PICKUP, "scrap", Triggers.DISCRETE_PROC, _horde_pickup_at)
+								post_trigger(Triggers.Kind.ON_PICKUP, "scrap", Triggers.DISCRETE_PROC, _horde_pickup_at)
 						else:
-							_post(Triggers.Kind.ON_PICKUP, "scrap", Triggers.DISCRETE_PROC, taken[0])
+							post_trigger(Triggers.Kind.ON_PICKUP, "scrap", Triggers.DISCRETE_PROC, taken[0])
 				if has_rod and _rod_budget >= 1.0:
 					_pending_rod_shots = mini(_pending_rod_shots + taken.size(), int(ROD_PER_SECOND))
 			if taken.is_empty() and _horde_pickup_count > 0 and (Engine.get_physics_frames() & 3) == 0:
 				var pend_proc := Triggers.DISCRETE_PROC if _horde_pickup_lent else Triggers.DISCRETE_PROC * minf(float(_horde_pickup_count), 4.0)
 				_horde_pickup_count = 0
-				_post(Triggers.Kind.ON_PICKUP, "scrap", pend_proc, _horde_pickup_at)
+				post_trigger(Triggers.Kind.ON_PICKUP, "scrap", pend_proc, _horde_pickup_at)
 			if taken.is_empty() and _pending_rod_shots > 0 and _has_lightning_rod and _rod_budget >= 1.0:
 				var rod_target: Node3D = null
 				var rod_queried := false

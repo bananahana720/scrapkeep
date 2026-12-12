@@ -26,6 +26,38 @@ const OUTLIER := 3.0
 const INJECT_AT := 0.75
 const REDUCTION_CAP := 0.3
 
+class ObservedBus extends Triggers.Bus:
+	var natural := {}
+	var injected := {}
+	var duplicate := ""
+	var _seen := {}
+	var _injection := false
+
+	func run_one(root: Triggers.Commitment, resolver: Callable, rng: RandomNumberGenerator) -> void:
+		_seen.clear()
+		_injection = root.source == "fuzz"
+		super(root, resolver, rng)
+
+	func claim(part: String, kind: int) -> bool:
+		if not super(part, kind):
+			return false
+		if in_pass and not part.is_empty():
+			var key := "%s/%d" % [part, kind]
+			if _seen.has(key):
+				duplicate = key
+			_seen[key] = true
+		return true
+
+	func _accept(c: Triggers.Commitment) -> bool:
+		if not super(c):
+			return false
+		if _injection:
+			injected[c.kind] = true
+		elif c.source != "lenticular":
+			natural[c.kind] = true
+		return true
+
+
 var _settings := {}
 var _seeds: Array[int] = []
 var _seconds := 90.0
@@ -45,8 +77,7 @@ var _heavy_clock := 0.0
 var _stall := 0.0
 var _peak_speed := 0.0
 var _tick_ms: Array[float] = []
-var _natural := {}
-var _injected := {}
+var _observed: ObservedBus
 var _mine: Array[Dictionary] = []
 var _flags := {}
 var _last_usec := 0
@@ -175,8 +206,6 @@ func _next() -> void:
 	_stall = 0.0
 	_peak_speed = 0.0
 	_tick_ms = []
-	_natural = {}
-	_injected = {}
 	_mine = []
 	_flags = {}
 	_last_usec = 0
@@ -191,8 +220,10 @@ func _physics_process(delta: float) -> bool:
 	_last_usec = now
 	if _driver == null:
 		_driver = BotDriver.new(_game, ["skipper", "completionist", "random"][_seeds[_index] % 3], _seeds[_index])
-		_driver.start()
 		_build = _game.ctx.build
+		_observed = ObservedBus.new()
+		_build.bus = _observed
+		_driver.start()
 		return false
 	var ended: bool = _driver.tick(delta)
 	if _game.flow.in_stage() and not _drafted:
@@ -277,12 +308,10 @@ func _check_tick(delta: float) -> void:
 			_flag("floor_" + slot, "%s cooldown %.2f s" % [slot, abilities.cooldown_of(slot)], "0.4 s", "A cooldown slipped under the floor.")
 	if _build.effects.damage_reduction > REDUCTION_CAP + 0.0001:
 		_flag("reduction", "%.2f" % _build.effects.damage_reduction, "%.2f" % REDUCTION_CAP, "Damage reduction passed its hyperbolic cap.")
-	var stats: Dictionary = _build.trigger_stats()
-	if stats["leaked"] or stats["max_same_kind"] > 1:
-		_flag("guard", "leaked %s, same kind %d in a pass" % [stats["leaked"], stats["max_same_kind"]], "1", "A trigger fired twice in one commitment.")
-	for kind in stats["fired"]:
-		if not _injected.has(kind):
-			_natural[kind] = true
+	if _observed.leaked() or not _observed.duplicate.is_empty() or _observed.max_depth_seen > Triggers.MAX_CHAIN_DEPTH \
+			or _observed.max_events_seen > Triggers.MAX_EVENTS_PER_PASS:
+		_flag("guard", "leak %s, duplicate %s, depth %d, events %d" % [_observed.leaked(), _observed.duplicate,
+			_observed.max_depth_seen, _observed.max_events_seen], "one per part and kind", "A trigger chain broke its bounds.")
 	var state: String = _game.flow.state_name()
 	var speed: float = player.planar_velocity().length()
 	if state in ["stage", "beacon"]:
@@ -300,11 +329,10 @@ func _inject_missing() -> void:
 	var ball: Vector3 = _game.player.ball_position()
 	var near: Array = _build.enemies_near(ball, 40.0, 1)
 	var target: Node3D = near[0] if not near.is_empty() else null
-	for kind in 12:
-		if _natural.has(kind):
+	for kind in Triggers.NAMES.size():
+		if _observed.natural.has(kind):
 			continue
-		_injected[kind] = true
-		_build._post(kind, "fuzz", 1.0, target.global_position if target != null else ball, target, 12.0)
+		_build.post_trigger(kind, "fuzz", 1.0, target.global_position if target != null else ball, target, 12.0)
 
 
 func _flag(kind: String, reading: String, cap: String, description: String) -> void:
@@ -322,8 +350,8 @@ func _close(ended: bool) -> void:
 	var p99: float = sorted[int(sorted.size() * 0.99)] if not sorted.is_empty() else 0.0
 	if p99 > TICK_BUDGET_MS:
 		_flag("frame_time", "p99 %.1f ms" % p99, "%.1f ms" % TICK_BUDGET_MS, "Ticks ran over the frame budget.")
-	var natural: Array = _natural.keys().map(func(k): return Triggers.name_of(k))
-	var injected: Array = _injected.keys().map(func(k): return Triggers.name_of(k))
+	var natural: Array = _observed.natural.keys().map(func(k): return Triggers.name_of(k))
+	var injected: Array = _observed.injected.keys().map(func(k): return Triggers.name_of(k))
 	var record := {
 		"seed": _seeds[_index], "class": _game.run.class_id(), "policy": _driver.policy if _driver != null else "",
 		"build": _parts, "size": _parts.size(), "generated": _parts.filter(func(p): return ItemGen.is_generated(p)).size(),
@@ -334,8 +362,8 @@ func _close(ended: bool) -> void:
 	_results.append(record)
 	_anomalies.append_array(_mine)
 	_game.codex.append_line(_out.path_join("fuzz.ndjson"), JSON.stringify(record))
-	print("item_fuzz: seed %d (%s, %d parts) %d ticks, %d kills, peak %.1f m/s, natural %d/12, %d anomalies"
-		% [record["seed"], record["class"], record["size"], _ticks, record["kills"], _peak_speed, natural.size(), _mine.size()])
+	print("item_fuzz: seed %d (%s, %d parts) %d ticks, %d kills, peak %.1f m/s, natural %d/%d, %d anomalies"
+		% [record["seed"], record["class"], record["size"], _ticks, record["kills"], _peak_speed, natural.size(), Triggers.NAMES.size(), _mine.size()])
 	_game.free()
 	_game = null
 	_next()
@@ -377,6 +405,6 @@ func _finish(code := 0) -> void:
 	for r in _results:
 		for k in r["natural"]:
 			natural_all[k] = true
-	print("item_fuzz: %d seeds, %d anomalies, %d of 12 trigger kinds fired naturally somewhere, written to %s"
-		% [_results.size(), _anomalies.size(), natural_all.size(), ProjectSettings.globalize_path(_out)])
+	print("item_fuzz: %d seeds, %d anomalies, %d of %d trigger kinds fired naturally somewhere, written to %s"
+		% [_results.size(), _anomalies.size(), natural_all.size(), Triggers.NAMES.size(), ProjectSettings.globalize_path(_out)])
 	quit(code)

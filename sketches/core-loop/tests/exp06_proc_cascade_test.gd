@@ -41,10 +41,10 @@ func _test_bus_constants_and_decay() -> void:
 	_t.check("MAX_EVENTS_PER_PASS == 16", Triggers.MAX_EVENTS_PER_PASS == 16, "got %d" % Triggers.MAX_EVENTS_PER_PASS)
 	_t.near("strike_proc synergy == 0.5", Triggers.strike_proc("synergy"), 0.5)
 	_t.near("strike_proc fusion == 0.5", Triggers.strike_proc("fusion"), 0.5)
-	_t.near("proc_decay(0) == 1.0", Triggers.proc_decay(0), 1.0)
-	_t.near("proc_decay(1) == 0.5", Triggers.proc_decay(1), 0.5)
-	_t.near("proc_decay(2) == 0.25", Triggers.proc_decay(2), 0.25)
-	_t.near("proc_decay(3) == 0.125", Triggers.proc_decay(3), 0.125)
+	_t.near("proc_decay(0) == 1.0", Triggers.Commitment.proc_decay(0), 1.0)
+	_t.near("proc_decay(1) == 0.5", Triggers.Commitment.proc_decay(1), 0.5)
+	_t.near("proc_decay(2) == 0.25", Triggers.Commitment.proc_decay(2), 0.25)
+	_t.near("proc_decay(3) == 0.125", Triggers.Commitment.proc_decay(3), 0.125)
 	_t.check("ON_ELEMENT_REACT distinct", Triggers.Kind.ON_ELEMENT_REACT >= 12)
 	_t.check("ON_FUSION distinct", Triggers.Kind.ON_FUSION > Triggers.Kind.ON_ELEMENT_REACT)
 	_t.check("ON_GRAPPLE_RELEASE distinct", Triggers.Kind.ON_GRAPPLE_RELEASE > Triggers.Kind.ON_FUSION)
@@ -339,12 +339,30 @@ func _test_orbital_and_jury_rig_bounds() -> void:
 	_t.check("Orbital run_bus_proc respects MAX_EVENTS_PER_PASS (16)",
 		int(budget_box["fired"]) == 15 and int(budget_box["refused"]) == 5 and bus.last_pass_events == 16 and bus.budget_capped == 5,
 		"fired=%d refused=%d last=%d cap=%d" % [int(budget_box["fired"]), int(budget_box["refused"]), bus.last_pass_events, bus.budget_capped])
+	bus.reset_stats()
+	var nested: Array[float] = []
+	var add_deeper := func(proc: float) -> void:
+		nested.append(proc)
+		bus.post(Triggers.Commitment.new(Triggers.Kind.ON_HIT, "queued", 1.0, Vector3.ZERO, null, 0.0, 0, "zap"))
+	var forward := func(proc: float) -> void:
+		nested.append(proc)
+		sat.run_bus_proc("second", Triggers.Kind.ON_HIT, Vector3.ZERO, null, 1.0, add_deeper)
+	bus.post(Triggers.Commitment.new(Triggers.Kind.ON_HIT, "root"))
+	bus.run(func(c: Triggers.Commitment, _draw: float) -> void:
+		if c.source == "root":
+			sat.run_bus_proc("first", c.kind, Vector3.ZERO, null, 1.0, forward)
+			bus.post(Triggers.Commitment.new(Triggers.Kind.ON_KILL, "sibling"))
+		else:
+			nested.append(c.base_proc)
+	, rng)
+	_t.eq("Nested orbitals carry depth into queued hits and restore the parent's depth", nested, [0.5, 0.25, 0.125, 0.5])
+	_t.eq("Each inline and queued event uses one place", bus.last_pass_events, 5)
 	sat.free()
 
 	# Track C #7 regression: JuryRigSynergies defines MAX_CHAIN_DEPTH == 3 and 0.5^depth proc decay.
 	_t.check("JuryRigSynergies.MAX_CHAIN_DEPTH == 3", JuryRigSynergies.MAX_CHAIN_DEPTH == 3,
 		"got %d" % JuryRigSynergies.MAX_CHAIN_DEPTH)
-	_t.near("JuryRigSynergies.proc_decay(2) == 0.25", JuryRigSynergies.proc_decay(2), 0.25)
+	_t.check("Jury chains share the 16-event limit", JuryRigSynergies.MAX_EVENTS_PER_PASS == 16)
 
 	var rig := JuryRigSynergies.new()
 	var part_arc := JuryRigSynergies.load_part(&"arc_welder_dash")

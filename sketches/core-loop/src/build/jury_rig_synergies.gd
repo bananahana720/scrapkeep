@@ -1,6 +1,7 @@
 extends RefCounted
 
 
+const Triggers := preload("res://src/build/triggers.gd")
 const EnvTags := preload("res://src/build/env_tags.gd")
 const PartResource := preload("res://src/build/part_resource.gd")
 
@@ -27,14 +28,10 @@ const AIRFLOW_COOL_CRUISE := 9.0
 const AIRFLOW_COOL_STALL := 2.0
 const COOK_DPS_STALLED := 14.0
 
-const MAX_CHAIN_DEPTH := 3
-const MAX_EVENTS_PER_PASS := 16
-const PROC_DECAY_BASE := 0.5
+const MAX_CHAIN_DEPTH := Triggers.MAX_CHAIN_DEPTH
+const MAX_EVENTS_PER_PASS := Triggers.MAX_EVENTS_PER_PASS
 const PART_SOURCE_PREFIX := "part:"
 
-
-static func proc_decay(depth: int) -> float:
-	return pow(PROC_DECAY_BASE, float(maxi(depth, 0)))
 
 const PARTS_DIR := "res://src/build/resources/parts"
 const PART_RESOURCE_PATHS: Array[String] = [
@@ -411,7 +408,7 @@ func dispatch(trigger: StringName, context: Dictionary = {}) -> Dictionary:
 			events_processed += 1
 			_active_depth = cur_depth
 			max_depth_seen = maxi(max_depth_seen, cur_depth)
-			var decay := proc_decay(cur_depth)
+			var decay := Triggers.Commitment.proc_decay(cur_depth)
 
 			for part in equipped_parts():
 				if not part.matches_trigger(cur_trig):
