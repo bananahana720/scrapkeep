@@ -7,6 +7,7 @@ extends SceneTree
 # still running builds the rest. Fixture: a one-stage table of park_flume built whole (bot ticks); no
 # check here is timed.
 
+const Flow := preload("res://src/core/flow.gd")
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
@@ -25,13 +26,6 @@ class Ctx extends RefCounted:
 	var terrain
 	var stages
 	var flow
-
-
-class QuietFlow extends RefCounted:
-	var quiet := false
-
-	func calm() -> bool:
-		return quiet
 
 
 func _initialize() -> void:
@@ -63,14 +57,16 @@ func _run() -> void:
 	var pass_ = Scenery.ParkPass.new(stepped_root, map, ground, 1)
 	var step := Scenery.ParkBuild.new()
 	step.pass_ = pass_
-	var flow := QuietFlow.new()
+	var flow := Flow.new()
+	holder.add_child(flow)
+	flow.state = Flow.STAGE
 	step.flow = flow
 	pass_.scenery.add_child(step)
 	for n in 5:
 		await process_frame
 	t.check("the stepped pass waits while the stage is not calm", pass_.scenery.get_children().size() == 1
 		and stepped_root.get_node_or_null("Cottonwoods") == null)
-	flow.quiet = true
+	flow.state = Flow.GATES
 	var frames := 0
 	while is_instance_valid(step) and not step.is_queued_for_deletion() and frames < 2000:
 		await process_frame

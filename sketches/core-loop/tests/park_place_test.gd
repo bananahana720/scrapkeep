@@ -17,6 +17,8 @@ extends SceneTree
 # The bus is checked on its own, apart from any sensor: the terrain is the one World.setup builds on a stand-in context,
 # its publish must be a valid Callable, and a probe fact sent through it must arrive once on ctx.events.world_fact.
 
+const Flow := preload("res://src/core/flow.gd")
+const RunState := preload("res://src/core/run_state.gd")
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
@@ -71,7 +73,9 @@ func _run() -> void:
 	holder.add_child(ctx.player)
 	ctx.codex = StandInCodex.new()
 	holder.add_child(ctx.codex)
-	ctx.flow = StandInFlow.new()
+	ctx.run = RunState.new(bus)
+	ctx.flow = Flow.new()
+	ctx.flow.ctx = ctx
 	holder.add_child(ctx.flow)
 	var world := World.new()
 	holder.add_child(world)
@@ -502,27 +506,6 @@ class StandInPlayer extends Node3D:
 
 	func ball_position() -> Vector3:
 		return global_position
-
-
-# No run: no stage is in play, so the world modules' per-frame steps stand idle.
-class StandInFlow extends Node:
-	# StageLocks.setup (#420) hands itself to the flow as its gate.
-	var gate = null
-
-	func in_stage() -> bool:
-		return false
-
-	func stage() -> int:
-		return 1
-
-	func state_name() -> String:
-		return "title"
-
-	func calm() -> bool:
-		return false
-
-	func stage_def() -> Dictionary:
-		return {}
 
 
 class StandInCodex extends Node:

@@ -12,6 +12,7 @@ extends SceneTree
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const World := preload("res://src/world/world.gd")
+const Flow := preload("res://src/core/flow.gd")
 const Context := preload("res://src/core/context.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const RunState := preload("res://src/core/run_state.gd")
@@ -23,14 +24,6 @@ const TABLE := {"DEFS": [{"stage": 1, "world": 1, "map": "park_test"}, {"stage":
 const BUILD_FRAMES_MAX := 6000
 
 var t := T.new("park_prepare_test")
-
-
-# The one flow answer world.gd's build-ahead reads: whether the current stage is calm.
-class QuietFlow extends Node:
-	var quiet := false
-
-	func calm() -> bool:
-		return quiet
 
 
 func _initialize() -> void:
@@ -50,7 +43,9 @@ func _run() -> void:
 	ctx.events = events
 	ctx.run = RunState.new(events)
 	ctx.tuning = Tuning.new()
-	var flow := QuietFlow.new()
+	var flow := Flow.new()
+	flow.ctx = ctx
+	flow.state = Flow.BEACON
 	holder.add_child(flow)
 	ctx.flow = flow
 	var terrain = Terrain.new(TABLE)
@@ -93,7 +88,7 @@ func _run() -> void:
 		world._process(0.0)
 	t.check("they wait while the stage is not calm (the Warden fight)", ahead != null
 		and ahead._unbuilt.size() == ahead.map.contraptions.size())
-	flow.quiet = true
+	flow.state = Flow.GATES
 	var calls := 0
 	while world._building.has(2) and calls < 100:
 		world._process(0.0)
@@ -119,7 +114,7 @@ func _run() -> void:
 	events.flow_changed.emit("gates")
 	var third_ground = terrain.park_ground(3)
 	t.check("the gates opening on stage 2 start stage 3's build", third_ground != null)
-	flow.quiet = false
+	flow.state = Flow.STAGE
 	await _wait_ready(terrain, 3)
 	ctx.run.stage = 3
 	terrain.use(3)
@@ -176,6 +171,9 @@ func _check_tick_builds(holder: Node3D) -> void:
 func _wait_ready(terrain, index: int) -> void:
 	var frames := 0
 	while not terrain.is_ready(index) and frames < BUILD_FRAMES_MAX:
+		# Fixed-fps tests can consume the whole frame limit before workers get a timeslice.
+		if frames % 8 == 0:
+			OS.delay_msec(1)
 		await process_frame
 		frames += 1
 
