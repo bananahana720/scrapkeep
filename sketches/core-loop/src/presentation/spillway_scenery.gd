@@ -1077,9 +1077,10 @@ static func _batch(parent: Node3D, label: String, mesh: Mesh, placements: Array[
 	if label == "SandstoneShoulders":
 		view.material_override = Palette.rock_material()
 	elif label in ["SpillSheets", "Tailrace"]:
-		var flowing := ShaderMaterial.new()
-		flowing.shader = preload("res://src/presentation/spill_water.gdshader")
-		flowing.set_shader_parameter("falling", label == "SpillSheets")
+		var flowing := Palette.slot_material("falling_water") as ShaderMaterial
+		if label == "Tailrace":
+			flowing = flowing.duplicate() as ShaderMaterial
+			flowing.set_shader_parameter("falling", false)
 		view.material_override = flowing
 	elif label == "WaterMist":
 		material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA

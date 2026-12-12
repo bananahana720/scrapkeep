@@ -70,6 +70,26 @@ func _run() -> void:
 			var box := mesh.transform * mesh.get_aabb()
 			t.check("the %s skyline keeps the trees above the rim" % distance, box.end.y > rim + 10.0, str(box))
 			t.check("the %s view keeps the line down to the hand" % distance, box.position.y <= hand_y + 3.1, str(box))
+	var spray = node.find_child("WorldFx_spill_falls", true, false)
+	if t.check("the falls have spray and a voice", spray != null and spray.emitters.size() >= 1 and spray.has_voice()):
+		var point: Vector3 = spray.global_position
+		var height := point.y - float(_ground.call(point.x, point.z))
+		t.check("mist clears the net at full tilt but can be heard from below",
+			height > point.distance_to(node.global_position) * sin(deg_to_rad(WardenMind.TILT_DEGREES)) + WardenMind.ISLAND_SINK
+			and height < float(spray.sound.get_meta("reach_m")), "%.1f m" % height)
+	for view in ["landmark_sky_island", "landmark_sky_island_mid"]:
+		var island: MeshInstance3D = node.get_node(view)
+		var falls := 0
+		for surface in island.mesh.get_surface_count():
+			var mat := island.get_active_material(surface) as ShaderMaterial
+			if mat != null and mat.shader == preload("res://src/presentation/spill_water.gdshader") and mat.get_shader_parameter("falling"):
+				falls += 1
+				if spray != null:
+					var closest := INF
+					for v: Vector3 in island.mesh.surface_get_arrays(surface)[Mesh.ARRAY_VERTEX]:
+						closest = minf(closest, spray.global_position.distance_to(island.to_global(v)))
+					t.check("%s ends in its mist" % view, closest < 2.0, "%.1f m" % closest)
+		t.eq("%s carries one flowing waterfall" % view, falls, 1)
 	var tip: AnimatableBody3D = node.get_node_or_null("IsleTip")
 	if not t.check("the isle's tip is an AnimatableBody3D", tip != null, "proxy %s" % node.get_meta("landmark_proxy", false)):
 		quit(t.verdict())

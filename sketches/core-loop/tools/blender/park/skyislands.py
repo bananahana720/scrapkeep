@@ -592,9 +592,32 @@ def i_pine_sites():
     return out
 
 
-def build_island_base(distant=False):
+def fall_point(spread, u):
+    drop = 301.0 - abs(spread) * (19 - spread)
+    return (-I_R - 6 - (47 + 2 * spread) * u - 17 * u * u,
+            -9 - drop * u * u, I_R + spread * (1 + 2 * u) - 41 * u * u)
+
+
+def island_spill(s, water):
+    def pipe(d, r):
+        return [(-I_R - d, -9 + r * math.cos(i * math.pi / 4), I_R + r * math.sin(i * math.pi / 4)) for i in range(8)]
+
+    s.ring_solid(pipe(-12, 8.2), pipe(7, 7.0), col("charcoal"), caps=(False, False))
+    s.ring_solid(pipe(5, 8.2), pipe(8, 8.2), col("copper"))
+    for spread, shade in [(-4, "mist"), (0, "water"), (4, "8cbec8")]:
+        for k in range(6):
+            u = k / 5
+            x, y, z = fall_point(spread, u)
+            width = (4.2 if spread else 5.7) * (1.07 - 0.87 * u * u)
+            ring = [(x - width, y, z), (x, y, z - width), (x + width, y, z), (x, y, z + width)]
+            if k:
+                water.ring_solid(prev, ring, lerp(col(shade), col("mist"), u * u), caps=(False, False))
+            prev = ring
+
+
+def build_island_base(distant=False, stream=None):
     s = Surf("floating_island")
-    rings = 1 if distant else 10
+    rings = 1 if distant else 8
     for j in range(rings):
         r0, r1 = I_R * j / rings, I_R * (j + 1) / rings
         for n in range(I_SIDES):
@@ -615,18 +638,7 @@ def build_island_base(distant=False):
                 s.poly([r0[n], r0[m], tip], i_band_colour(k, n), inside=(0.0, -i_depth(k) + 5, I_R))
             else:
                 s.poly([r0[n], r0[m], r1[m], r1[n]], i_band_colour(k, n), inside=(ctr[0], (r0[n][1] + r1[n][1]) / 2, ctr[2]))
-    top = (-I_R * 1.0 - 0.6, -2.0, I_R)
-    steps = 8
-    widths = [4.0, 5.0, 6.0, 7.0, 7.5, 6.0, 3.5, 1.0, 0.0]
-    for q in range(steps):
-        y0, y1 = -2.0 - 14.0 * q, -2.0 - 14.0 * (q + 1)
-        x0 = top[0] - 0.012 * (-y0) ** 1.1
-        x1 = top[0] - 0.012 * (-y1) ** 1.1
-        c0, c1 = lerp(col("water"), col("mist"), q / steps), lerp(col("water"), col("mist"), (q + 1) / steps)
-        w0, w1 = widths[q], widths[q + 1]
-        quad = [(x0, y0, I_R - w0 / 2), (x1, y1, I_R - w1 / 2), (x1, y1, I_R + w1 / 2), (x0, y0, I_R + w0 / 2)]
-        s.poly(quad, [c0, c1, c1, c0], up=(-1.0, 0.0, 0.0))
-        s.poly(quad, [c0, c1, c1, c0], up=(1.0, 0.0, 0.0))
+    island_spill(s, s if stream is None else stream)
     # Structural sky-works steel mooring cleats & rim truss brackets around the Hanging Isle cliff rim (outside |x|<18 lane)
     for m in range(12):
         a = math.tau * (m + 0.35) / 12.0

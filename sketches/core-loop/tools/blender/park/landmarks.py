@@ -55,7 +55,7 @@ SKETCH = HERE.parents[2]
 MODELS = SKETCH / "assets/models/park"
 CLASSES = json.loads((SKETCH / "assets/asset_budgets.json").read_text())["classes"]
 HERO, DETAIL = CLASSES["hero_landmark"], CLASSES["detail"]
-SLOTS = ("enamel", "steel", "stone", "elastomer", "glass", "ancient_lens")
+SLOTS = ("enamel", "steel", "stone", "elastomer", "glass", "ancient_lens", "falling_water")
 TAU = math.tau
 UP = (0.0, 1.0, 0.0)
 FLUSH = 0.12
@@ -1799,13 +1799,18 @@ def isle_hoists(s, far):
         beam(s, elbow, p(69, -42), 3.0, 3.0, col("rust"))
 
 
+def isle_skin(view, level, sides, rings):
+    stream = sky.Surf("falling_water") if level != "far" else None
+    with IsleDetail(sides, rings):
+        hull = sky.build_island_base(distant=level != "base", stream=stream)
+    view.parts["elastomer"] = isle_shift(hull, view.name + ":elastomer")
+    if stream is not None:
+        view.parts["falling_water"] = isle_shift(stream, view.name + ":falling_water")
+
+
 def build_sky_island():
     base, exempt, mid, far = View("landmark_sky_island"), View("tether"), View("landmark_sky_island_mid"), View("landmark_sky_island_far")
-    with IsleDetail(72, 44):
-        hull = sky.build_island_base()
-    el = isle_shift(hull, "isle")
-    base.parts["elastomer"] = el
-    el.name = "landmark_sky_island:elastomer"
+    isle_skin(base, "base", 72, 44)
     st, ln = base["steel"], base["ancient_lens"]
     for k in range(6):
         a = TAU * (k + 0.5) / 6
@@ -1826,18 +1831,6 @@ def build_sky_island():
         beam(st, (r * math.sin(a0), 200.0 - collar_d, r * math.cos(a0)), (r * math.sin(a1), 200.0 - collar_d, r * math.cos(a1)),
              0.8, 1.4, col("copper"))
     annulus(ln, (0.0, 0.0), 3.0, 4.2, 200.0 + sky.I_CROWN - 0.02, 200.0 + sky.I_CROWN + 0.02, 16, lambda i: col("lens"), sides=False)
-    fall_x = -sky.I_R - 1.6
-    for k in range(5):
-        y = 200.0 - 112.0 - 8.0 * k
-        w = 6.0 + 4.0 * k
-        for d in ((1.0, 0.0, 0.0), (0.0, 0.0, 1.0)):
-            t = (d[2], 0.0, -d[0]) if d[0] == 0.0 else (0.0, 0.0, 1.0)
-            c0 = (fall_x - 0.02 * k, y, 0.0)
-            pts = [vadd(vadd(c0, t, -w), UP, -w * 0.6), vadd(vadd(c0, t, w), UP, -w * 0.6), vadd(vadd(c0, t, w), UP, w * 0.6),
-                   vadd(vadd(c0, t, -w), UP, w * 0.6)]
-            normal = sky.norm(sky.cross(t, UP))
-            el.poly(pts, lerp(col("mist"), col("water"), 0.2 * k / 5), up=normal)
-            el.poly(list(reversed(pts)), lerp(col("mist"), col("water"), 0.2 * k / 5), up=vscale(normal, -1.0))
     tet = exempt["steel"]
     top = ISLE_TIP
     grip = (0.0, ISLE_HAND_Y + 3.0, 0.0)
@@ -1877,11 +1870,8 @@ def build_sky_island():
 
     isle_hoists(st, False)
     for view, sides, rings in [(mid, 40, 32), (far, 18, 15)]:
-        with IsleDetail(sides, rings):
-            reduced = sky.build_island_base(distant=True)
-        hull = isle_shift(reduced, view.name + ":elastomer")
-        view.parts["elastomer"] = hull
-        rig = hull if view is far else view["steel"]
+        isle_skin(view, "far" if view is far else "mid", sides, rings)
+        rig = view["elastomer"] if view is far else view["steel"]
         isle_hoists(rig, view is far)
         tube(rig, ISLE_TIP, grip, 0.5, 4, col("iron"))
 
@@ -1898,7 +1888,8 @@ def build_sky_island():
             card(s2, [vadd(vadd(p, t, -1.0), UP, -1.0), vadd(vadd(p, t, 1.0), UP, -1.0), vadd(vadd(p, t, 1.0), UP, 1.0),
                       vadd(vadd(p, t, -1.0), UP, 1.0)], col("copper_dk"), n)
     empties = {"sight_top": (0.0, 200.0, 0.0), "beam_root": (0.0, 200.0 + sky.I_CROWN, 0.0),
-               "warden_anchor": (0.0, ISLE_HAND_Y, 0.0), "tip": ISLE_TIP, "pivot": (0.0, 0.0, 0.0)}
+               "warden_anchor": (0.0, ISLE_HAND_Y, 0.0), "tip": ISLE_TIP, "pivot": (0.0, 0.0, 0.0),
+               "spray": vadd(sky.fall_point(0, 1.0), ISLE_SHIFT)}
     tip_glb = {"nodes": [("isle_tip-col-col", [(isle_tip_col(), None)], (0.0, 0.0, 0.0))], "empties": {"tip": ISLE_TIP}}
     return {"base": base, "exempt": View("none"), "col": colm, "nodes": [(exempt, ISLE_TIP)], "empties": empties,
             "mid": mid, "far": far, "shells": (s1, s2), "shell_slot": "elastomer", "clear": ISLE_HAND_CLEAR,
