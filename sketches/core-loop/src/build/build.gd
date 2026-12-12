@@ -124,6 +124,7 @@ var _reaction_frame := -1
 var _reaction_cells := {}
 var _speed_tier := 0
 var _redraw_defer := false
+var _collecting_panels := false
 var _redraw_dirty := false
 var _redraw_force := true
 var _redraw_queued := false
@@ -256,7 +257,9 @@ func setup(ctx_ref) -> void:
 	ctx.events.flow_changed.connect(_on_flow_changed)
 	ctx.events.part_gained.connect(_on_part_gained)
 	ctx.events.part_gained.connect(_on_relic_gained)
-	ctx.events.panel_gained.connect(func(_id: String, _count: int, _at: Vector3, _jackpot: bool): recompute())
+	ctx.events.panel_gained.connect(func(_id: String, _count: int, _at: Vector3, _jackpot: bool):
+		if not _collecting_panels:
+			recompute())
 	ctx.events.scrap_collected.connect(_on_scrap_collected)
 	ctx.events.milestone_won.connect(_on_milestone_won)
 	ctx.events.dashed.connect(_on_dashed)
@@ -1848,9 +1851,14 @@ func _physics_process(delta: float) -> void:
 				else:
 					_cog_defer_streak += 1
 			if not scrap.panel_takes.is_empty():
+				var before := ctx.run.panels.size()
+				_collecting_panels = true
 				for take in scrap.panel_takes:
 					ctx.run.add_panel(String(take["id"]), take["at"], bool(take["jackpot"]))
 				scrap.panel_takes.clear()
+				_collecting_panels = false
+				if ctx.run.panels.size() != before:
+					recompute()
 			_redraw_defer = false
 			if _redraw_dirty:
 				var ftick := Engine.get_physics_frames()

@@ -66,6 +66,7 @@ var _shard_pool: Array[MeshInstance3D] = []
 var _puff_pool: Array[MeshInstance3D] = []
 var _zap_pool: Array[MeshInstance3D] = []
 var _preview_pool: Array[MeshInstance3D] = []
+var _zone_pool: Array[MeshInstance3D] = []
 var _slab_pool: Array[Dictionary] = []
 var _shard_mesh: ArrayMesh
 var _puff_mesh: ArrayMesh
@@ -419,7 +420,7 @@ func clear() -> void:
 			if is_instance_valid(fx["node"]):
 				fx["node"].queue_free()
 		list.clear()
-	for pool in [_shard_pool, _puff_pool, _zap_pool, _preview_pool]:
+	for pool in [_shard_pool, _puff_pool, _zap_pool, _preview_pool, _zone_pool]:
 		for node in pool:
 			if is_instance_valid(node):
 				node.queue_free()
@@ -753,16 +754,29 @@ func _electrify(row: Dictionary, result: Dictionary) -> void:
 	while _zones.size() >= zone_cap:
 		var old: Dictionary = _zones.pop_front()
 		if is_instance_valid(old["node"]):
-			old["node"].queue_free()
-	var node := MeshInstance3D.new()
-	node.name = "ArcZoneMesh"
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+			var old_n := old["node"] as MeshInstance3D
+			if old_n != null and _zone_pool.size() < 16:
+				old_n.visible = false
+				_zone_pool.append(old_n)
+			else:
+				old["node"].queue_free()
+	var node: MeshInstance3D = null
+	while not _zone_pool.is_empty():
+		var cand: MeshInstance3D = _zone_pool.pop_back()
+		if is_instance_valid(cand):
+			node = cand
+			break
+	if node == null:
+		node = MeshInstance3D.new()
+		node.name = "ArcZoneMesh"
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		if _arc_zone_mat == null:
+			_arc_zone_mat = Palette.unshaded(Color(Palette.ARC.r, Palette.ARC.g, Palette.ARC.b, 0.55))
+			_arc_zone_mat.vertex_color_use_as_albedo = true
+		node.material_override = _arc_zone_mat
+		add_child(node)
 	node.mesh = build_arc_zone_mesh(float(row["radius"]))
-	if _arc_zone_mat == null:
-		_arc_zone_mat = Palette.unshaded(Color(Palette.ARC.r, Palette.ARC.g, Palette.ARC.b, 0.55))
-		_arc_zone_mat.vertex_color_use_as_albedo = true
-	node.material_override = _arc_zone_mat
-	add_child(node)
+	node.visible = true
 	node.global_position = at + Vector3.UP * 0.08
 	var zone := {
 		"at": at, "surface_y": at.y, "radius": row["radius"], "left": row["seconds"],
@@ -1716,7 +1730,12 @@ func step(delta: float) -> void:
 				zone["clock"] = 0.0
 		if zone["left"] <= 0.0:
 			if is_instance_valid(zone["node"]):
-				zone["node"].queue_free()
+				var zn := zone["node"] as MeshInstance3D
+				if zn != null and _zone_pool.size() < 16:
+					zn.visible = false
+					_zone_pool.append(zn)
+				else:
+					zone["node"].queue_free()
 			_zones.remove_at(i)
 		i -= 1
 	i = _steam_clouds.size() - 1
