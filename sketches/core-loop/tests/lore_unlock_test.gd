@@ -1,5 +1,3 @@
-# 2026-10-12 FIXTURE-ADAPT: 50e4a6a added codex profile reads; the scene-free flow has no saved profile.
-# 2026-10-12 R4: exercise status/open_entry through a non-null flow.ctx.profile, retaining null-profile lore cases.
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
@@ -8,24 +6,15 @@ const GameEvents := preload("res://src/core/game_events.gd")
 const Codex := preload("res://src/core/codex.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const Secrets := preload("res://src/core/secrets.gd")
 const Intent := preload("res://src/movement/intent.gd")
-
-# Field notes unlock one per lore moment (the seven below), exchange rows on zone entry.
-# A zone can hold more notes than one run's seven moments; later runs find the rest.
-# The codex half runs without a scene; the HUD half boots the game for the pulse.
 
 const DIR := "user://lore_unlock_test/"
 const ZONES := ["1-1", "1-2", "2-1", "2-2", "3-1", "3-2"]
 
-class Table:
-	func world_of(stage: int) -> int:
-		return AlphaDefs.world_of(stage)
-
-	func local(stage: int) -> int:
-		return AlphaDefs.local(stage)
-
 class Ctx:
-	var stages := Table.new()
+	var stages = AlphaDefs
 	var profile = null
 
 class FakeFlow:
@@ -53,6 +42,7 @@ var _found: Array[String] = []
 func _initialize() -> void:
 	_t = T.new("lore_unlock_test")
 	_check_codex()
+	_check_park_notes()
 	_check_profile()
 	_events.free()
 	_codex.free()
@@ -145,6 +135,37 @@ func _check_codex() -> void:
 	reload.setup(_events, null, FakeFlow.new(), DIR)
 	_t.eq("known notes survive a reload", _ids("field_note").filter(func(id): return reload.known(id)), _ids("field_note").filter(func(id): return _codex.known(id)))
 	_t.check("reload kept the exchange rows", reload.known(_ids("exchange", "1-2")[0]))
+	reload.free()
+
+
+func _check_park_notes() -> void:
+	var dir := DIR.path_join("park")
+	_fresh(dir)
+	_codex.flow.ctx.stages = ParkDefs
+	var sites := {}
+	for z in ZONES.size():
+		var stage := z + 1
+		var path := "res://src/world/park/%s.json" % ParkDefs.of(stage).map
+		var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(path))
+		for site in Secrets.plate_sites(park):
+			sites[site.note] = site.row
+		_events.stage_entered.emit(stage, false)
+		for i in _ids("field_note", ZONES[z]).size():
+			_moment(i % 7)
+	_t.eq("the six parks have distinct notes to visit", sites.size(), 36)
+	_t.eq("the fire lookout holds the waterfall log", sites.get("lore.park_islands.note.lookout"), "fire_lookout")
+	_t.eq("the balloon ticket is at the mooring pad", sites.get("lore.park_islands.note.balloon"), "mooring_pad")
+	_t.eq("the tram ticket is at the head of the line", sites.get("lore.park_islands.note.tram"), "tram_head")
+	_t.eq("the charge tally is on the storm collector", sites.get("lore.park_crown.note.fleet"), "crown_collector")
+	var notes := _ids("field_note")
+	_t.eq("events leave all plates worth visiting", _found, notes.filter(func(id): return not sites.has(id)))
+	var paid_once := true
+	for id in sites:
+		paid_once = _codex.file_note(id) and not _codex.file_note(id) and _found.count(id) == 1 and paid_once
+	_t.check("every visit files one new note, once", paid_once)
+	var reload = Codex.new()
+	reload.setup(_events, null, FakeFlow.new(), dir)
+	_t.check("all field notes survive a reload", notes.all(func(id): return reload.known(id)))
 	reload.free()
 
 

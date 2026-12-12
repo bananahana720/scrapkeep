@@ -1,6 +1,7 @@
 extends Node
 
 const SafeStore := preload("res://src/core/safe_store.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const Parts := preload("res://src/build/parts.gd")
 
@@ -334,20 +335,16 @@ func _enter_zone(stage: int) -> void:
 
 
 func _lore_moment() -> void:
-	var zones: Array[String] = []
-	for row in LoreRows.ROWS:
-		if not row["zone"] in zones:
-			zones.append(row["zone"])
-	var here := zones.find(_zone) if _zone in zones else zones.size()
+	var plates := _stage_table() == ParkDefs
 	var earlier := ""
 	for row in LoreRows.ROWS:
-		if row["kind"] != "field_note" or _discovered.has(row["id"]):
+		if row.kind != "field_note" or _discovered.has(row.id) or (plates and row.has("fragment")):
 			continue
-		if row["zone"] == _zone:
-			_mark_lore(row["id"])
+		if row.zone == _zone:
+			_mark_lore(row.id)
 			return
-		if earlier == "" and zones.find(row["zone"]) < here:
-			earlier = row["id"]
+		if earlier == "" and row.zone < _zone:
+			earlier = row.id
 	if earlier != "":
 		_mark_lore(earlier)
 

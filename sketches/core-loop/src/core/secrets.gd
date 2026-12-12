@@ -4,6 +4,7 @@ extends RefCounted
 const UNLOCK := "first_win"
 const STAGE_ROOMS_PRE_WIN := true
 const LOG_WORD_CAP := 40
+const LoreRows := preload("res://src/core/lore_rows.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 
@@ -136,45 +137,6 @@ const WARDS := {
 	"crown_bajada_ward": {"world": 3, "site": "bajada_head", "at": [-384, -496]},
 }
 
-const PLATES := {
-	"dam_era_survey_deck": "lore.park_dam.note.plumb",
-	"dam_era_gate_flags": "lore.park_dam.note.gate_log",
-	"ancient_eye_marks": "lore.park_dam.note.eye",
-	"dam_era_incline_tally": "lore.park_dam.note.incline",
-	"dam_era_haul_sign": "lore.park_dam.note.fleet",
-	"dam_dedication_plaque": "lore.park_dam.note.apron",
-	"dam_era_flume_survey": "lore.park_flume.note.weir",
-	"dam_era_trestle_tag": "lore.park_flume.note.bents",
-	"dam_era_siphon_plate": "lore.park_flume.note.siphon",
-	"dam_era_rim_milepost": "lore.park_flume.note.milepost",
-	"dam_era_boom_tag": "lore.park_flume.note.boom",
-	"dam_era_wasteway_gauge": "lore.park_flume.note.wasteway",
-	"dam_era_annex_dial": "lore.park_flume.note.annex",
-	"headhouse_relic_plate": "lore.park_flume.note.drum",
-	"mining_headframe_cage": "lore.park_pit.note.rope",
-	"mining_dump_tally": "lore.park_pit.note.belt",
-	"mining_haul_grade": "lore.park_pit.note.haul",
-	"mining_bench_survey": "lore.park_pit.note.seam",
-	"mining_tailings_pond": "lore.park_pit.note.devil",
-	"mining_adit_docket": "lore.park_pit.note.fleet",
-	"ancient_brood_count": "lore.park_sinkhole.note.skylight",
-	"lava_cone_note": "lore.park_sinkhole.note.monsoon",
-	"ancient_polish_band": "lore.park_sinkhole.note.echo",
-	"lava_cenote_note": "lore.park_sinkhole.note.ring",
-	"mining_pump_caisson": "lore.park_sinkhole.note.mist",
-	"mining_pump_ticket": "lore.park_sinkhole.note.rack",
-	"ancient_keel_grip": "lore.park_islands.note.tilt",
-	"net_knot_tally": "lore.park_islands.note.lookout",
-	"dam_era_lookout_log": "lore.park_islands.note.balloon",
-	"dam_era_switchback_stones": "lore.park_islands.note.tram",
-	"fleet_mooring_tags": "lore.park_islands.note.fleet",
-	"ancient_crown_count": "lore.park_crown.note.watch",
-	"fleet_kite_mooring": "lore.park_crown.note.masts",
-	"fleet_gauntlet_winch": "lore.park_crown.note.gauntlet",
-	"fleet_dropship_manifest": "lore.park_crown.note.fleet",
-	"net_weaver_hoodoo_knots": "lore.park_crown.note.hoodoos",
-}
-
 const PLATE_NUDGES := {
 	"dam_era_gate_flags": [-4, 3],
 	"dam_dedication_plaque": [0, -2.25],
@@ -292,18 +254,18 @@ static func ward_sites(park: Dictionary) -> Array:
 
 
 static func plate_sites(park: Dictionary) -> Array:
+	var notes := {}
+	for note in LoreRows.ROWS:
+		if note.has("fragment"):
+			notes[note.fragment] = note.id
 	var out := []
-	var landmark: Dictionary = park.get("landmark", {})
-	var fragment := String(landmark.get("fragment", ""))
-	if PLATES.has(fragment):
-		var dock: Array = landmark.get("bay_dock", {}).get("at", landmark.get("beacon", landmark.get("at", [0, 0])))
-		out.append({"fragment": fragment, "note": PLATES[fragment], "row": String(landmark.get("id", "")),
-			"at": Vector2(float(dock[0]), float(dock[1])) + _nudge(fragment)})
-	for row: Dictionary in park.get("park_rows", []):
-		fragment = String(row.get("fragment", ""))
-		if PLATES.has(fragment):
-			out.append({"fragment": fragment, "note": PLATES[fragment], "row": String(row["id"]),
-				"at": Vector2(float(row["at"][0]), float(row["at"][1])) + _nudge(fragment)})
+	for row: Dictionary in [park.get("landmark", {})] + park.get("park_rows", []):
+		var fragment := String(row.get("fragment", ""))
+		if not notes.has(fragment):
+			continue
+		var at: Array = row.get("bay_dock", {}).get("at", row.get("beacon", row["at"]))
+		out.append({"fragment": fragment, "note": notes[fragment], "row": row.id,
+			"at": Vector2(at[0], at[1]) + _nudge(fragment)})
 	return out
 
 

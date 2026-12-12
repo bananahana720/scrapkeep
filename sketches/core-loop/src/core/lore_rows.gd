@@ -173,11 +173,11 @@ const ROWS := [
 		"text": "Yesterday's seal is in my bucket. Take today's.",
 	},
 	{
-		"id": "lore.park_dam.note.gate_log", "kind": "field_note", "zone": "1-1",
+		"id": "lore.park_dam.note.gate_log", "kind": "field_note", "zone": "1-1", "fragment": "dam_era_gate_flags",
 		"text": "Gate log: spillway gates opened four times before breakfast. Wheel chained. Chain still warm.",
 	},
 	{
-		"id": "lore.park_dam.note.plumb", "kind": "field_note", "zone": "1-1",
+		"id": "lore.park_dam.note.plumb", "kind": "field_note", "zone": "1-1", "fragment": "dam_era_survey_deck",
 		"text": "Survey deck: plumb bob hangs toward the dam. Wind from the south. Bob reported to the foreman.",
 	},
 	{
@@ -185,19 +185,19 @@ const ROWS := [
 		"text": "Slot canyon tag: flood line painted at the narrows. Line repainted higher each season. The rim has not moved.",
 	},
 	{
-		"id": "lore.park_dam.note.eye", "kind": "field_note", "zone": "1-1",
+		"id": "lore.park_dam.note.eye", "kind": "field_note", "zone": "1-1", "fragment": "ancient_eye_marks",
 		"text": "Eye inspection: wind through the fin whistles one note. Crew tuned the compressor to match. Compressor now refuses other notes.",
 	},
 	{
-		"id": "lore.park_dam.note.incline", "kind": "field_note", "zone": "1-1",
+		"id": "lore.park_dam.note.incline", "kind": "field_note", "zone": "1-1", "fragment": "dam_era_incline_tally",
 		"text": "Incline ticket: brake shoes replaced. Bucket went down anyway. Bucket came back up full of river.",
 	},
 	{
-		"id": "lore.park_dam.note.apron", "kind": "field_note", "zone": "1-1",
+		"id": "lore.park_dam.note.apron", "kind": "field_note", "zone": "1-1", "fragment": "dam_dedication_plaque",
 		"text": "Toe apron stencil: STAND CLEAR OF THE FACE. Chalk tally underneath counts the balls that didn't.",
 	},
 	{
-		"id": "lore.park_dam.note.fleet", "kind": "field_note", "zone": "1-1",
+		"id": "lore.park_dam.note.fleet", "kind": "field_note", "zone": "1-1", "fragment": "dam_era_haul_sign",
 		"text": "Fleet docket: east bench cleared for landing. Dam listed as surplus concrete. Relic listed twice.",
 	},
 	{
@@ -277,27 +277,27 @@ const ROWS := [
 		"text": "Flask's warm too. You filled it at the weir.",
 	},
 	{
-		"id": "lore.park_flume.note.weir", "kind": "field_note", "zone": "1-2",
+		"id": "lore.park_flume.note.weir", "kind": "field_note", "zone": "1-2", "fragment": "dam_era_flume_survey",
 		"text": "Weir gauge: reservoir steady. Flume carrying more than the weir lets through. Difference logged as rain. No rain.",
 	},
 	{
-		"id": "lore.park_flume.note.bents", "kind": "field_note", "zone": "1-2",
+		"id": "lore.park_flume.note.bents", "kind": "field_note", "zone": "1-2", "fragment": "dam_era_trestle_tag",
 		"text": "Trestle crew: bents numbered downhill. Count comes out one higher walking back up.",
 	},
 	{
-		"id": "lore.park_flume.note.siphon", "kind": "field_note", "zone": "1-2",
+		"id": "lore.park_flume.note.siphon", "kind": "field_note", "zone": "1-2", "fragment": "dam_era_siphon_plate",
 		"text": "Siphon card: water goes under the hollow and comes up warmer. Pipe is cold the whole way.",
 	},
 	{
-		"id": "lore.park_flume.note.milepost", "kind": "field_note", "zone": "1-2",
+		"id": "lore.park_flume.note.milepost", "kind": "field_note", "zone": "1-2", "fragment": "dam_era_rim_milepost",
 		"text": "Rim road milepost: someone painted the bend's depth on it. Crossed out. Painted deeper.",
 	},
 	{
-		"id": "lore.park_flume.note.boom", "kind": "field_note", "zone": "1-2",
+		"id": "lore.park_flume.note.boom", "kind": "field_note", "zone": "1-2", "fragment": "dam_era_boom_tag",
 		"text": "Crane boom log: boom 3 locked for the night. Found swung toward the tower by morning. Lock still on.",
 	},
 	{
-		"id": "lore.park_flume.note.drum", "kind": "field_note", "zone": "1-2",
+		"id": "lore.park_flume.note.drum", "kind": "field_note", "zone": "1-2", "fragment": "headhouse_relic_plate",
 		"text": "Head house log: flume poured onto the drum floor all shift. Floor dry by supper. Drains never fitted.",
 	},
 	{
@@ -305,7 +305,7 @@ const ROWS := [
 		"text": "Fleet tally: flume flow, eleven hundred buckets an hour. Rounded to twelve. Crew asked where the hundred went.",
 	},
 	{
-		"id": "lore.park_flume.note.wasteway", "kind": "field_note", "zone": "1-2",
+		"id": "lore.park_flume.note.wasteway", "kind": "field_note", "zone": "1-2", "fragment": "dam_era_wasteway_gauge",
 		"text": "Wasteway log: weir dumped at first light. Chute ran full for a minute. Floor dry when the crew arrived. Gauge still reading high.",
 	},
 	{
@@ -349,7 +349,7 @@ const ROWS := [
 		"text": "Gorge rope tally: ninety-five metres paid down the bluff to the river. Rope came back wet to the top knot. River is lower than that.",
 	},
 	{
-		"id": "lore.park_flume.note.annex", "kind": "field_note", "zone": "1-2",
+		"id": "lore.park_flume.note.annex", "kind": "field_note", "zone": "1-2", "fragment": "dam_era_annex_dial",
 		"text": "Annex shift: heat exchanger run cold all night to keep the relic calm. Coffee left on it came back boiling.",
 	},
 	{
@@ -395,11 +395,11 @@ const ROWS := [
 		"text": "Good. Put the tools down when it answers.",
 	},
 	{
-		"id": "lore.park_pit.note.haul", "kind": "field_note", "zone": "2-1",
+		"id": "lore.park_pit.note.haul", "kind": "field_note", "zone": "2-1", "fragment": "mining_haul_grade",
 		"text": "Haul road log: last truck down at shift end. Engine heard climbing all night. No truck at the top.",
 	},
 	{
-		"id": "lore.park_pit.note.rope", "kind": "field_note", "zone": "2-1",
+		"id": "lore.park_pit.note.rope", "kind": "field_note", "zone": "2-1", "fragment": "mining_headframe_cage",
 		"text": "Hoist ticket: rope paid out to the collar. Drum kept turning. Rope length now exceeds shaft.",
 	},
 	{
@@ -407,19 +407,19 @@ const ROWS := [
 		"text": "Sheave inspection: both wheels true. One turns when the other stops. Rope not threaded yet.",
 	},
 	{
-		"id": "lore.park_pit.note.devil", "kind": "field_note", "zone": "2-1",
+		"id": "lore.park_pit.note.devil", "kind": "field_note", "zone": "2-1", "fragment": "mining_tailings_pond",
 		"text": "Dust devil report: spun up on bench 2, crossed the floor, climbed the haul road at posted speed.",
 	},
 	{
-		"id": "lore.park_pit.note.seam", "kind": "field_note", "zone": "2-1",
+		"id": "lore.park_pit.note.seam", "kind": "field_note", "zone": "2-1", "fragment": "mining_bench_survey",
 		"text": "Face survey: turquoise seam on the north wall moved a bench lower overnight. Survey pins stayed put.",
 	},
 	{
-		"id": "lore.park_pit.note.belt", "kind": "field_note", "zone": "2-1",
+		"id": "lore.park_pit.note.belt", "kind": "field_note", "zone": "2-1", "fragment": "mining_dump_tally",
 		"text": "Conveyor sign-out: belt stopped for lunch. Lunch tins arrived at the hoist house anyway.",
 	},
 	{
-		"id": "lore.park_pit.note.fleet", "kind": "field_note", "zone": "2-1",
+		"id": "lore.park_pit.note.fleet", "kind": "field_note", "zone": "2-1", "fragment": "mining_adit_docket",
 		"text": "Fleet docket: drill barge assigned to bench 3. Pit listed as a hole, pre-dug. Crew credit withheld.",
 	},
 	{
@@ -493,27 +493,27 @@ const ROWS := [
 		"text": "Then get your boots up on the gallery ring.",
 	},
 	{
-		"id": "lore.park_sinkhole.note.skylight", "kind": "field_note", "zone": "2-2",
+		"id": "lore.park_sinkhole.note.skylight", "kind": "field_note", "zone": "2-2", "fragment": "ancient_brood_count",
 		"text": "Skylight log: noon light through skylight three. Lamp swarm under it went dark. Then lit, one at a time.",
 	},
 	{
-		"id": "lore.park_sinkhole.note.echo", "kind": "field_note", "zone": "2-2",
+		"id": "lore.park_sinkhole.note.echo", "kind": "field_note", "zone": "2-2", "fragment": "ancient_polish_band",
 		"text": "Great room ticket: echo test passed. Shout returned in the foreman's voice. Foreman was outside.",
 	},
 	{
-		"id": "lore.park_sinkhole.note.ring", "kind": "field_note", "zone": "2-2",
+		"id": "lore.park_sinkhole.note.ring", "kind": "field_note", "zone": "2-2", "fragment": "lava_cenote_note",
 		"text": "Gallery ring card: hundred-metre shelf checked. Water mark on the timbers sits above the shelf. Pool has never reached it. Yet.",
 	},
 	{
-		"id": "lore.park_sinkhole.note.mist", "kind": "field_note", "zone": "2-2",
+		"id": "lore.park_sinkhole.note.mist", "kind": "field_note", "zone": "2-2", "fragment": "mining_pump_caisson",
 		"text": "Mist report: cave mist settles in rings above the pool. Ring count matches the pump strokes. Pump is off.",
 	},
 	{
-		"id": "lore.park_sinkhole.note.monsoon", "kind": "field_note", "zone": "2-2",
+		"id": "lore.park_sinkhole.note.monsoon", "kind": "field_note", "zone": "2-2", "fragment": "lava_cone_note",
 		"text": "Monsoon card: rain poured into the sinkhole all afternoon. Pool level unchanged. Gauge noted it was busy.",
 	},
 	{
-		"id": "lore.park_sinkhole.note.rack", "kind": "field_note", "zone": "2-2",
+		"id": "lore.park_sinkhole.note.rack", "kind": "field_note", "zone": "2-2", "fragment": "mining_pump_ticket",
 		"text": "Lamp rack: every lamp hung back facing the sinkhole. The rack faces the door.",
 	},
 	{
@@ -580,15 +580,15 @@ const ROWS := [
 		"text": "Had our initials on it already.",
 	},
 	{
-		"id": "lore.park_islands.note.lookout", "kind": "field_note", "zone": "3-1",
+		"id": "lore.park_islands.note.lookout", "kind": "field_note", "zone": "3-1", "fragment": "dam_era_lookout_log",
 		"text": "Fire lookout log: isle's waterfall seen from the tower. Mist never reaches the net. Net is wet anyway.",
 	},
 	{
-		"id": "lore.park_islands.note.balloon", "kind": "field_note", "zone": "3-1",
+		"id": "lore.park_islands.note.balloon", "kind": "field_note", "zone": "3-1", "fragment": "fleet_cage_manifest",
 		"text": "Balloon lift ticket: envelope patched again. Patch came back sewn in a stitch nobody here knows.",
 	},
 	{
-		"id": "lore.park_islands.note.tram", "kind": "field_note", "zone": "3-1",
+		"id": "lore.park_islands.note.tram", "kind": "field_note", "zone": "3-1", "fragment": "mining_tram_ledger",
 		"text": "Tram ticket: cable sags toward the isle at golden hour. Straightens after dark. Towers not adjusted.",
 	},
 	{
@@ -596,11 +596,11 @@ const ROWS := [
 		"text": "Thermal card: column over the Anvil lifts at golden hour only. Kest's roost crew calls it the evening lift. Logged as weather.",
 	},
 	{
-		"id": "lore.park_islands.note.tilt", "kind": "field_note", "zone": "3-1",
+		"id": "lore.park_islands.note.tilt", "kind": "field_note", "zone": "3-1", "fragment": "ancient_keel_grip",
 		"text": "Pendulum note: isle tipped ten degrees toward the lookout. Then back. Lookout had only waved.",
 	},
 	{
-		"id": "lore.park_islands.note.fleet", "kind": "field_note", "zone": "3-1",
+		"id": "lore.park_islands.note.fleet", "kind": "field_note", "zone": "3-1", "fragment": "fleet_mooring_tags",
 		"text": "Mooring tag: balloon reclassified as cargo. Cargo reclassified as ballast. Ballast keeps trying to leave.",
 	},
 	{
@@ -674,7 +674,7 @@ const ROWS := [
 		"text": "Then roll on the off-beat. Supper's after.",
 	},
 	{
-		"id": "lore.park_crown.note.watch", "kind": "field_note", "zone": "3-2",
+		"id": "lore.park_crown.note.watch", "kind": "field_note", "zone": "3-2", "fragment": "ancient_crown_count",
 		"text": "Watch log: storm cell over the Crown since noon. Wind from every side. Cloud has not moved.",
 	},
 	{
@@ -694,15 +694,15 @@ const ROWS := [
 		"text": "Perch inspection: three spire tops, three palm-wide dishes. Two dry after rain. One warm.",
 	},
 	{
-		"id": "lore.park_crown.note.gauntlet", "kind": "field_note", "zone": "3-2",
+		"id": "lore.park_crown.note.gauntlet", "kind": "field_note", "zone": "3-2", "fragment": "fleet_gauntlet_winch",
 		"text": "Gauntlet net mends: every tear stitched from the Crown side. No crew posted on the Crown side.",
 	},
 	{
-		"id": "lore.park_crown.note.fleet", "kind": "field_note", "zone": "3-2",
+		"id": "lore.park_crown.note.fleet", "kind": "field_note", "zone": "3-2", "fragment": "fleet_collector_tag",
 		"text": "Collector tag: storm delivered twelve strikes. Fleet billed for eleven. The Admiral rounded up.",
 	},
 	{
-		"id": "lore.park_crown.note.hoodoos", "kind": "field_note", "zone": "3-2",
+		"id": "lore.park_crown.note.hoodoos", "kind": "field_note", "zone": "3-2", "fragment": "net_weaver_hoodoo_knots",
 		"text": "Hoodoo count: caps checked after the wind. All present. One cap now faces the other way. Stone underneath has not turned.",
 	},
 	{
@@ -710,7 +710,7 @@ const ROWS := [
 		"text": "Turnstone watch: rock balanced on its point all night. Crew balanced a cup beside it. Cup fell. Rock logged as steady, cup as weather.",
 	},
 	{
-		"id": "lore.park_crown.note.masts", "kind": "field_note", "zone": "3-2",
+		"id": "lore.park_crown.note.masts", "kind": "field_note", "zone": "3-2", "fragment": "fleet_kite_mooring",
 		"text": "Signal mast log: wire strung mast to mast toward the Crown. Message sent down the wire at dusk. Reply came back up it before dark.",
 	},
 	{
