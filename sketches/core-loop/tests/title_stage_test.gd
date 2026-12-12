@@ -46,6 +46,8 @@ func _run() -> void:
 		var shell: Node = display.stage.get_node_or_null(pilot)
 		_t.check(pilot + " has real core, pod and seated pilot", shell != null and shell.find_child("Core", true, false) != null
 			and shell.find_child("Pod", true, false) != null and shell.find_child("AnimatedPilot", true, false) != null)
+		_t.check(pilot + " shows the working cockpit", shell.find_child("CraftCockpitRig", true, false) != null)
+		_on_deck(display, shell)
 	var companion: Node = display.stage.get_node_or_null("SPIL9")
 	var rigs: Array[Node] = companion.find_children("*", "Skeleton3D", true, false) if companion != null else []
 	var rig: Skeleton3D = rigs[0] as Skeleton3D if not rigs.is_empty() else null
@@ -85,9 +87,32 @@ func _run() -> void:
 	_t.eq("play keeps chase camera", game.camera.cam.get_instance_id(), main_camera)
 	game.flow.show_title()
 	_t.check("return to title restores stage", display.active and display.stage.visible and display._layer.visible)
+	for def in game.flow.classes:
+		display.cast_hero(def.id)
+		var actor: Node3D = display.stage.get_node_or_null("HeroShell")
+		for seat in display.PILOTS:
+			if seat.id == def.id:
+				actor = display.stage.get_node(seat.name)
+		if not _t.check(def.id + " has a hero seat", actor != null):
+			continue
+		_on_deck(display, actor)
+		var toward_camera := actor.global_position.direction_to(display.camera.global_position)
+		_t.check(def.id + " faces the camera even between glances", -actor.basis.z.normalized().dot(toward_camera) >= 0.8)
+		_t.check(def.id + " leaves the menu side free", display.camera.unproject_position(actor.global_position).x > display.viewport.size.x * 0.55)
 	game.free()
 	await process_frame
 	quit(_t.verdict())
+
+
+func _on_deck(display: Node, shell: Node3D) -> void:
+	var floor_mesh := display.stage.get_node("Barge").find_child("Hull", true, false) as MeshInstance3D
+	var core := shell.find_child("Core", true, false) as MeshInstance3D
+	var local_at := floor_mesh.to_local(core.global_position)
+	var hit := floor_mesh.mesh.generate_triangle_mesh().intersect_ray(local_at, Vector3.DOWN)
+	if not _t.check(String(shell.name) + " is over the deck", not hit.is_empty()):
+		return
+	var bottom: AABB = core.global_transform * core.mesh.get_aabb()
+	_t.near(String(shell.name) + " rests on the deck floor", bottom.position.y, floor_mesh.to_global(hit.position).y, 0.025)
 
 
 func _capture(game: Node, label: String) -> void:

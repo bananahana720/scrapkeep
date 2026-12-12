@@ -24,9 +24,9 @@ const PILOTS := [
 	{"id": "runner_gunner", "name": "RivetShell", "color": ClassDef.RIVET_COLOR, "at": Vector3(0.0, 1.04, -0.7)},
 	{"id": "demolitions_caster", "name": "KestShell", "color": ClassDef.KEST_COLOR, "at": Vector3(3.5, 1.04, 0.0)},
 ]
-const LOOK := Vector3(0.0, 2.6, 0.0)
-const CAMERA_AT := Vector3(0.6, 5.1, 12.8)
-const COMPANION_AT := Vector3(5.1, 1.7, 1.0)
+const LOOK := Vector3(-0.82, 1.86, 3.5)
+const CAMERA_AT := Vector3(0.1, 2.46, 10.03)
+const COMPANION_AT := Vector3(-2.23, 3.04, 1.25)
 const ANTIC_PERIOD := 11.0
 const ANTIC_DELAY := 4.0
 const LOOK_DIST := 3.4
@@ -68,36 +68,17 @@ var _look_idle := LOOK_HOLD
 var _stick := Vector2.ZERO
 var push := 0.0
 var _push_tween: Tween
-var poster := POSTER
 var hero_id := ""
 var _hero: Node3D
 var _disc: Sprite3D
 var _disc_ink: ShaderMaterial
-const PUSH_RISE := Vector3(-0.6, -1.5, -7.6)
-const PUSH_LOOK := Vector3(0.0, -1.4, 0.0)
+const PUSH_RISE := Vector3(0.3, -0.82, -4.6)
+const PUSH_LOOK := Vector3(1.22, -0.5, -0.15)
 const PUSH_FOV := 24.0
 
-const POSTERS := {
-	"bow": {"at": Vector3(2.4, 1.7, 10.6), "look": Vector3(0.1, 3.0, -2.0), "fov": 42.0,
-		"hero": Vector3(0.4, 1.35, 3.6), "hero_yaw": -0.5, "hero_scale": 1.3,
-		"crew": [Vector3(-3.6, 1.04, -1.6), Vector3(3.4, 1.04, -2.2), Vector3(-0.6, 1.04, -3.2)],
-		"deck": {}, "sun": Vector2(0.5, 0.15), "sun_size": 0.62, "sky": Color("c9552c")},
-	"crest": {"at": Vector3(-6.4, 2.2, 8.6), "look": Vector3(1.8, 3.4, -3.0), "fov": 44.0,
-		"hero": Vector3(-2.2, 1.3, 2.2), "hero_yaw": 0.6, "hero_scale": 1.25,
-		"crew": [Vector3(1.6, 1.04, -1.0), Vector3(4.2, 1.04, 0.6), Vector3(3.0, 1.04, -3.0)],
-		"deck": {"Brindle": [Vector3(26.0, 14.0, -70.0), 2.9, Vector3(2.2, 2.2, 2.2)]},
-		"sun": Vector2(0.62, 0.16), "sun_size": 0.7, "sky": Color("b2402f")},
-	"profile": {"at": Vector3(12.4, 2.0, 1.6), "look": Vector3(-2.0, 3.0, 1.2), "fov": 40.0,
-		"hero": Vector3(3.6, 1.3, 1.8), "hero_yaw": 1.2, "hero_scale": 1.3,
-		"crew": [Vector3(-1.4, 1.04, -1.8), Vector3(-3.6, 1.04, 0.8), Vector3(-0.6, 1.04, 2.6)],
-		"deck": {"Brindle": [Vector3(-60.0, 18.0, -30.0), 1.2, Vector3(2.0, 2.0, 2.0)]},
-		"sun": Vector2(0.36, 0.14), "sun_size": 0.58, "sky": Color("d89048")},
-}
-const POSTER := "bow"
-const SKYLINE := [
-	["SpillwayDam", "res://assets/models/world_one/dam.glb", Vector3(0.0, -262.0, -420.0), 0.0, Vector3(2.4, 2.4, 2.4)],
-]
-const SKYLINE_INK := Color("8e3a2c")
+const HERO_AT := Vector3(0.4, 1.26, 3.35)
+const CREW_AT := [Vector3(-3.02, 0.97, -2.4), Vector3(4.83, 0.97, -4.3), Vector3(-5.35, 0.97, -3.6)]
+const HERO_SCALE := 1.30
 const SUN_DEPTH := 420.0
 const SUN_INK := Color("ffe2a8")
 const SUN_SHADER := """shader_type spatial;
@@ -127,9 +108,6 @@ func setup(ctx) -> void:
 	intro_autoplay = ctx.root != null and not bool(ctx.root.get("bot_driven")) and not bool(ctx.root.get("test_mode")) \
 		and not AppShell.headless() and not "--no-intro" in OS.get_cmdline_user_args()
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	for arg in OS.get_cmdline_user_args():
-		if arg.begins_with("--title-poster=") and POSTERS.has(arg.get_slice("=", 1)):
-			poster = arg.get_slice("=", 1)
 	viewport = SubViewport.new()
 	viewport.name = "TitleViewport"
 	viewport.own_world_3d = true
@@ -143,7 +121,6 @@ func setup(ctx) -> void:
 	_build_deck()
 	_build_heroes()
 	_build_companion()
-	_build_skyline()
 	camera = Camera3D.new()
 	camera.name = "TitleCamera"
 	camera.fov = 48.0
@@ -274,8 +251,6 @@ func _sync_dressing() -> void:
 	_sun.light_energy = WorldLook.TITLE.sun_energy
 	_sun.shadow_enabled = not low
 	_fill.light_energy = WorldLook.TITLE.fill
-	var row: Dictionary = POSTERS[poster]
-	_environment.background_color = row.sky
 	_resize()
 	if intro_playing():
 		viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS if active and _layer.visible else SubViewport.UPDATE_DISABLED
@@ -318,26 +293,25 @@ func stage_environment() -> Environment:
 
 
 func frame() -> void:
-	var row: Dictionary = POSTERS[poster]
-	var drift := Vector3(sin(_clock * 0.12) * 0.35, sin(_clock * 0.17) * 0.08, cos(_clock * 0.12) * 0.12)
+	var drift := Vector3(sin(_clock * 0.12) * 0.13, sin(_clock * 0.17) * 0.06, cos(_clock * 0.12) * 0.12)
 	var rush := push * push
-	camera.position = row.at + drift + PUSH_RISE * rush
-	camera.look_at(row.look + PUSH_LOOK * rush)
-	camera.fov = row.fov + PUSH_FOV * rush
-	_hang_sun(row)
+	camera.position = CAMERA_AT + drift + PUSH_RISE * rush
+	camera.look_at(LOOK + PUSH_LOOK * rush)
+	camera.fov = 39.0 + PUSH_FOV * rush
+	_hang_sun()
 	if look_weight > 0.001 and push <= 0.0:
 		camera.transform = camera.transform.interpolate_with(_orbit(), smoothstep(0.0, 1.0, look_weight))
 
 
-func _hang_sun(row: Dictionary) -> void:
+func _hang_sun() -> void:
 	if _disc == null or not camera.is_inside_tree():
 		return
-	var at: Vector2 = row.sun
+	var at := Vector2(0.64, 0.21)
 	var tall := 2.0 * SUN_DEPTH * tan(deg_to_rad(camera.fov) * 0.5)
 	var aspect := float(viewport.size.x) / maxf(1.0, float(viewport.size.y))
 	var local := Vector3((at.x * 2.0 - 1.0) * tall * 0.5 * aspect, (1.0 - at.y * 2.0) * tall * 0.5, -SUN_DEPTH)
 	_disc.global_transform = Transform3D(camera.global_basis, camera.global_transform * local)
-	_disc.pixel_size = tall * float(row.sun_size) / float(_disc.texture.get_height())
+	_disc.pixel_size = tall * 0.8 / float(_disc.texture.get_height())
 
 
 func thump() -> float:
@@ -563,8 +537,22 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _build_lights() -> void:
 	_environment = Environment.new()
-	_environment.background_mode = Environment.BG_COLOR
-	_environment.background_color = WorldLook.TITLE.background
+	var dawn := WorldLook.grade(WorldLook.TIME_ROWS.dawn)
+	var sky := Sky.new()
+	sky.sky_material = Palette.time_sky_material(load(Palette.HDRI_SKY))
+	for key in dawn:
+		sky.sky_material.set(key, dawn[key])
+	_environment.background_mode = Environment.BG_SKY
+	_environment.sky = sky
+	_environment.sky_rotation.y = -1.44
+	_environment.fog_enabled = true
+	_environment.fog_mode = Environment.FOG_MODE_DEPTH
+	_environment.fog_depth_begin = 13.0
+	_environment.fog_depth_end = 295.0
+	_environment.fog_density = 0.67
+	_environment.fog_depth_curve = 0.94
+	_environment.fog_light_color = Color("dba17b")
+	_environment.fog_sky_affect = 0.07
 	_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	_environment.ambient_light_color = WorldLook.TITLE.ambient
 	_environment.tonemap_mode = WorldGrade.BASE.tonemap_mode
@@ -596,10 +584,15 @@ func _build_lights() -> void:
 
 
 const DECK := [
-	["Barge", "res://assets/models/barge.glb", Vector3(0.0, -1.95, 0.3), 0.0, Vector3(1.0, 1.0, 0.62)],
-	["Brindle", "res://assets/models/bosses/boss_brindle.glb", Vector3(9.0, 6.5, -38.0), 2.5, Vector3(1.6, 1.6, 1.6)],
+	# The rail is 1.95 m high in the mesh. The floor under the crew is at 1 m.
+	["Barge", "res://assets/models/barge.glb", Vector3(0.0, -1.0, 0.3), 0.0, Vector3(1.0, 1.0, 1.23)],
+	["Brindle", "res://assets/models/bosses/boss_brindle.glb", Vector3(-24.5, -7.0, -59.0), 2.5, Vector3.ONE * 1.25],
 	["ToolRack", "res://assets/models/camp/camp_tool_rack.glb", Vector3(-6.2, 0.0, 0.6), 0.5, Vector3.ONE],
-	["Gauge", "res://assets/models/gauge_dial_stand.glb", Vector3(6.4, 0.0, 0.4), -0.4, Vector3.ONE],
+	["Gauge", "res://assets/models/gauge_dial_stand.glb", Vector3(-5.51, 0.0, -5.3), -0.4, Vector3.ONE],
+	["SpillwayDam", "res://assets/models/world_one/dam.glb", Vector3(-21.0, -127.0, -186.0), PI, Vector3.ONE * 1.37],
+	["Crane", "res://assets/models/park/dam_crest_crane.glb", Vector3(17.1, -11.0, -48.0), -0.86, Vector3.ONE * 0.86],
+	["Stacks", "res://assets/models/world_one/poi_furnace_stacks.glb", Vector3(-52.0, -13.0, -105.0), -0.25, Vector3.ONE * 0.77],
+	["Gantry", "res://assets/models/world_one/poi_weighbridge_gantry.glb", Vector3(-14.0, -1.0, -8.0), 1.32, Vector3.ONE * 1.74],
 ]
 
 
@@ -614,18 +607,44 @@ func _build_deck() -> void:
 		model.rotation.y = row[3]
 		model.scale = row[4]
 		TitleIntroPlayer.dress(model, row[1])
+		if model.name == "Barge":
+			var hull := model.find_child("Hull", true, false) as MeshInstance3D
+			var paint := hull.get_active_material(0).duplicate() as StandardMaterial3D
+			Palette.apply_look_pbr(paint, "rusted-salvaged-plate-worn", 3.8, 0.65)
+			hull.set_surface_override_material(0, paint)
 		stage.add_child(model)
 		freeze_visual(model)
 
 
 func _build_heroes() -> void:
-	deck_antics.resize(PILOTS.size())
 	for row in PILOTS:
-		deck_antics[PILOTS.find(row)] = _build_shell(row)
+		deck_antics.append(_build_shell(row))
 
 
 const PILOT_ALIASES := {"patch": "line_splicer"}
 const EXTRA_PILOT_COLORS := {"line_splicer": Palette.TURQUOISE}
+
+
+func seat_shell(holder: Node3D, pilot: String, color: Color) -> Dictionary:
+	var painter := HeroAssets.previewing()
+	var shell: Dictionary = painter.fit_shell_into(holder, pilot, "", 1, {"class": color})
+	if shell.is_empty():
+		painter.free()
+		return {}
+	shell.core.name = "Core"
+	shell.pod.name = "Pod"
+	var fitted: Dictionary = painter.fit_pilot_into(shell.pod, pilot, color)
+	painter.free()
+	freeze_visual(shell.core)
+	freeze_visual(shell.pod)
+	if fitted.is_empty() or not _visual_only(holder):
+		shell.core.free()
+		shell.pod.free()
+		return {}
+	if fitted.animator != null:
+		for skeleton in fitted.pilot.find_children("*", "Skeleton3D", true, false):
+			skeleton.reset_bone_poses()
+	return {"holder": holder, "core": shell.core, "pod": shell.pod, "pilot": fitted.pilot, "animator": fitted.animator}
 
 
 func _build_shell(row: Dictionary) -> PilotAntics:
@@ -635,32 +654,10 @@ func _build_shell(row: Dictionary) -> PilotAntics:
 	holder.rotation.y = -0.22
 	stage.add_child(holder)
 	var shell_key: String = String(PILOT_ALIASES.get(String(row.id), String(row.id)))
-	var path: String = String(HeroAssets.SHELLS.get(shell_key, ""))
-	var shell := visual_scene(path) if path != "" else null
-	var pod := shell.find_child("Pod", true, false) as Node3D if shell != null else null
-	var core := shell.find_child("Core", true, false) as Node3D if shell != null else null
-	if pod == null or core == null:
-		if shell != null:
-			shell.free()
-		warn_missing(path)
-		_fallback_shell(holder, row.color)
-		return null
-	var painter := HeroAssets.new()
-	painter.paint(shell, {"class": row.color})
-	var fitted := painter.fit_pilot_into(pod, shell_key, row.color)
-	painter.free()
-	if not fitted.is_empty() and fitted.animator != null:
-		fitted.animator.stop()
-		for skeleton in fitted.pilot.find_children("*", "Skeleton3D", true, false):
-			skeleton.reset_bone_poses()
-	if not _visual_only(shell):
-		shell.free()
-		warn_missing(String(HeroAssets.PILOTS.get(shell_key, "")))
-		_fallback_shell(holder, row.color)
-		return null
-	holder.add_child(shell)
-	freeze_visual(shell)
+	var fitted := seat_shell(holder, shell_key, row.color)
 	if fitted.is_empty():
+		warn_missing(String(HeroAssets.SHELLS.get(shell_key, "")))
+		_fallback_shell(holder, row.color)
 		return null
 	if fitted.pilot != null and is_instance_valid(fitted.pilot):
 		fitted.pilot.process_mode = Node.PROCESS_MODE_ALWAYS
@@ -672,7 +669,7 @@ func _build_shell(row: Dictionary) -> PilotAntics:
 	if morph_drv != null:
 		morph_drv.set_reduced_motion(_reduced_motion())
 	_deck_pilots.append({"holder": holder, "pilot": fitted.pilot, "glance": glance, "liveliness": live, "morph_driver": morph_drv, "was_antic": false, "class_id": shell_key})
-	return PilotAntics.new({"holder": holder, "core": core, "pod": pod, "pilot": fitted.pilot, "animator": fitted.animator}, shell_key)
+	return PilotAntics.new(fitted, shell_key)
 
 
 func cast_hero(id := "") -> void:
@@ -680,11 +677,6 @@ func cast_hero(id := "") -> void:
 		var root = _ctx.root if _ctx != null else null
 		var def = root.gate_pilot() if root != null and root.has_method("gate_pilot") else null
 		id = String(def.id) if def != null else HeroAssets.DEFAULT_CLASS
-	var row: Dictionary = POSTERS[poster]
-	for line in DECK + SKYLINE:
-		_place(stage.get_node_or_null(String(line[0])), line[2], line[3], line[4])
-	for name in row.deck:
-		_place(stage.get_node_or_null(String(name)), row.deck[name][0], row.deck[name][1], row.deck[name][2])
 	hero_id = id
 	_hero = null
 	var spare: Node3D = stage.get_node_or_null("HeroShell")
@@ -708,8 +700,8 @@ func cast_hero(id := "") -> void:
 		if row_pilot.id == id:
 			_hero = holder
 			continue
-		holder.position = row.crew[crew % row.crew.size()]
-		holder.rotation.y = -0.22
+		holder.position = CREW_AT[crew]
+		holder.rotation.y = PI + (0.51 if crew != 1 else -0.54)
 		holder.scale = Vector3.ONE
 		crew += 1
 	var hero_key: String = String(PILOT_ALIASES.get(id, id))
@@ -717,51 +709,17 @@ func cast_hero(id := "") -> void:
 		if spare == null:
 			var def = ClassDef.by_id(hero_key)
 			var fallback_color: Color = Color(EXTRA_PILOT_COLORS.get(hero_key, Palette.SAND))
-			var antic := _build_shell({"id": hero_key, "name": "HeroShell", "color": def.color if def != null else fallback_color, "at": row.hero})
+			var antic := _build_shell({"id": hero_key, "name": "HeroShell", "color": def.color if def != null else fallback_color, "at": HERO_AT})
 			spare = stage.get_node_or_null("HeroShell")
 			spare.set_meta(&"pilot", id)
 			if antic != null:
 				deck_antics.append(antic)
 		_hero = spare
 	if _hero != null:
-		_hero.position = row.hero
-		_hero.rotation.y = row.hero_yaw
-		_hero.scale = Vector3.ONE * float(row.hero_scale)
+		_hero.position = HERO_AT
+		_hero.rotation.y = PI - 0.41
+		_hero.scale = Vector3.ONE * HERO_SCALE
 	_seat_deck()
-
-
-func _place(model: Node3D, at: Vector3, yaw: float, size: Vector3) -> void:
-	if model == null:
-		return
-	model.position = at
-	model.rotation.y = yaw
-	model.scale = size
-
-
-func use_poster(id: String) -> void:
-	if not POSTERS.has(id):
-		return
-	poster = id
-	cast_hero(hero_id)
-	_sync_dressing()
-	frame()
-
-
-func _build_skyline() -> void:
-	for row in SKYLINE:
-		var model := visual_scene(row[1])
-		if model == null:
-			warn_missing(row[1])
-			continue
-		model.name = row[0]
-		stage.add_child(model)
-		freeze_visual(model)
-		var ink := StandardMaterial3D.new()
-		ink.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-		ink.albedo_color = SKYLINE_INK
-		for view: GeometryInstance3D in model.find_children("*", "GeometryInstance3D", true, false):
-			view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-			view.material_override = ink
 
 
 func _build_sun() -> void:

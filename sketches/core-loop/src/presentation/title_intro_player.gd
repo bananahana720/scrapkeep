@@ -3,7 +3,6 @@ extends Node
 signal finished(id: String, skipped: bool)
 
 const TitleIntros := preload("res://src/presentation/title_intros.gd")
-const HeroAssets := preload("res://src/presentation/hero_assets.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Palette := preload("res://src/core/palette.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
@@ -345,38 +344,21 @@ func _postcard_piece(piece: Dictionary) -> void:
 	_postcard.add_child(model)
 
 
-const PILOT_ALIASES := {"patch": "line_splicer"}
-const EXTRA_PILOT_COLORS := {"line_splicer": Palette.TURQUOISE}
-
-
 func _shell(class_id: String, label: String) -> Node3D:
-	var key: String = String(PILOT_ALIASES.get(class_id, class_id))
-	var path: String = String(HeroAssets.SHELLS.get(key, ""))
-	var shell: Node3D = host.visual_scene(path) if path != "" else null
+	var key: String = String(host.PILOT_ALIASES.get(class_id, class_id))
 	var def = ClassDef.by_id(key)
-	var color: Color = def.color if def != null else Color(EXTRA_PILOT_COLORS.get(key, Palette.COPPER))
-	if shell == null:
-		host.warn_missing(path)
-		return _fallback(label, color)
-	var pod := shell.find_child("Pod", true, false) as Node3D
-	var painter := HeroAssets.new()
-	painter.paint(shell, {"class": color})
-	var fitted := {}
-	if pod != null:
-		fitted = painter.fit_pilot_into(pod, key, color)
-		if not fitted.is_empty() and fitted.animator != null:
-			fitted.animator.stop()
-	painter.free()
+	var color: Color = def.color if def != null else Color(host.EXTRA_PILOT_COLORS.get(key, Palette.COPPER))
 	var holder := Node3D.new()
 	holder.name = label
 	holder.position = Vector3(0.0, 1.04, 0.0)
 	_set.add_child(holder)
-	holder.add_child(shell)
-	host.freeze_visual(shell)
+	var fitted: Dictionary = host.seat_shell(holder, key, color)
+	if fitted.is_empty():
+		holder.free()
+		return _fallback(label, color)
 	_props[label] = holder
-	if label == "Subject" and not fitted.is_empty():
-		_antics = PilotAntics.new({"holder": holder, "core": shell.find_child("Core", true, false), "pod": pod,
-			"pilot": fitted.pilot, "animator": fitted.animator}, key)
+	if label == "Subject":
+		_antics = PilotAntics.new(fitted, key)
 	return holder
 
 
