@@ -233,9 +233,6 @@ var _last_inst_flash := Vector4(-1.0, -1.0, -1.0, -1.0)
 var _last_inst_emit := Color(-1.0, -1.0, -1.0, -1.0)
 var _last_inst_energy := -1.0
 var _dressed := false
-var _far_floor_x := INF
-var _far_floor_z := INF
-var _far_floor_y := 0.0
 var _ring_out_tid := -1
 var _ring_out_cached := false
 
@@ -1042,9 +1039,6 @@ func reset_for_pool() -> void:
 	_hitstop_had_lod_pause = false
 	_knock = Vector3.ZERO
 	velocity = Vector3.ZERO
-	_far_floor_x = INF
-	_far_floor_z = INF
-	_far_floor_y = 0.0
 	_rally_left = 0.0
 	_flash = 0.0
 	_strike_frames = 0
@@ -1194,18 +1188,7 @@ func _move(delta: float, desired: Vector3) -> void:
 		var pos := global_position
 		pos.x += velocity.x * delta
 		pos.z += velocity.z * delta
-		var floor_y := pos.y
-		if terrain != null:
-			var dx_f := pos.x - _far_floor_x
-			var dz_f := pos.z - _far_floor_z
-			var floor_cache_sq := 64.0 if lod_tier == LodTier.FAR else 4.0
-			if _far_floor_x < 1e20 and dx_f * dx_f + dz_f * dz_f < floor_cache_sq:
-				floor_y = _far_floor_y
-			else:
-				_far_floor_x = pos.x
-				_far_floor_z = pos.z
-				_far_floor_y = terrain.height(pos.x, pos.z) + half_height
-				floor_y = _far_floor_y
+		var floor_y: float = terrain.height(pos.x, pos.z) + half_height if terrain != null else pos.y
 		if velocity.y > 0.0 or pos.y > floor_y + 0.05:
 			velocity.y -= GRAVITY * delta
 			pos.y += velocity.y * delta
@@ -1732,8 +1715,6 @@ func set_lod_tier(next_tier: int) -> void:
 	if next_tier == lod_tier:
 		return
 	lod_tier = next_tier
-	_far_floor_x = INF
-	_far_floor_z = INF
 	_lod_step_accum = 0.0
 	_lod_last_step_tick = Engine.get_physics_frames()
 	_cache_lod_nodes()

@@ -236,20 +236,14 @@ func _hover(delta: float, desired: Vector3) -> void:
 	var horizontal := Vector3(_knock.x, 0.0, _knock.z)
 	if horizontal.length() < 1.0:
 		horizontal = desired
-	var ground := global_position.y
-	if terrain != null:
-		var dx_f := global_position.x - _far_floor_x
-		var dz_f := global_position.z - _far_floor_z
-		var cache_sq := 16.0 if lod_tier == LodTier.FAR else (2.25 if lod_tier == LodTier.MID else 0.25)
-		if _far_floor_x < 1e20 and dx_f * dx_f + dz_f * dz_f < cache_sq:
-			ground = _far_floor_y
-		else:
-			_far_floor_x = global_position.x
-			_far_floor_z = global_position.z
-			_far_floor_y = terrain.height(global_position.x, global_position.z)
-			ground = _far_floor_y
+	var pos := global_position
+	var next_x := pos.x + horizontal.x * delta
+	var next_z := pos.z + horizontal.z * delta
+	var ground: float = terrain.height(next_x, next_z) if terrain != null else pos.y - HOVER
 	var hover := HOVER_HIGH if swarm != null and swarm.flying_high() else HOVER
-	velocity = Vector3(horizontal.x, (ground + hover - global_position.y) * CLIMB + maxf(0.0, _knock.y), horizontal.z)
+	var target_y := lerpf(pos.y, ground + hover, minf(1.0, CLIMB * delta))
+	var climb := (maxf(target_y, ground + HOVER) - pos.y) / maxf(delta, 0.000001)
+	velocity = Vector3(horizontal.x, climb + maxf(0.0, _knock.y), horizontal.z)
 	_knock.y = 0.0
 	if lod_tier != LodTier.NEAR:
 		global_position += velocity * delta

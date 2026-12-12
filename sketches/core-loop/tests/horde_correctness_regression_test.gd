@@ -14,6 +14,13 @@ const ClassDef := preload("res://src/core/class_def.gd")
 const AllyHusk := preload("res://src/combat/ally_husk.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 
+class Incline:
+	var at: Vector3
+
+	func height(x: float, _z: float) -> float:
+		return at.y + (at.x - x) * 0.5
+
+
 var _t := T.new("horde_correctness_regression_test")
 var _game
 
@@ -136,6 +143,17 @@ func _test_lod_bands() -> void:
 	var proxy_batch := _game.find_child("HordeFarProxy_chaser", true, false) as MultiMeshInstance3D
 	var visible := proxy_batch.multimesh.visible_instance_count if proxy_batch and proxy_batch.is_visible_in_tree() else 0
 	_t.eq("After crossing 55 m the fourth fighter joins the visible proxies", visible, 4)
+	var far := probes[3]
+	var start := far.global_position
+	var ramp := Incline.new()
+	ramp.at = start - Vector3.UP * far.half_height
+	far.terrain = ramp
+	far.set_hitstop_frozen(false)
+	var tick := Engine.get_physics_frames()
+	for step in range(1, 4):
+		far.step_lod_due(1.0 / 90.0, tick + 10 * step)
+	_t.check("The distant fighter climbed more than a metre", start.x - far.global_position.x > 1.4)
+	_t.near("Each step stays on the ramp", far.global_position.y, ramp.height(far.global_position.x, 0.0) + far.half_height, 0.01)
 	_clear_enemies()
 
 
