@@ -558,7 +558,7 @@
         {"frame": 1, "pose": "rest", "note": "Both paws rest on the yokes."},
         {"frame": 4, "torso": {"height": 0.98, "pitch": -4, "yaw": -10}, "head": {"yaw": -12}, "ears": {"pitch": 8}, "hand.R": {"control": "GaugeLever", "offset": [0.0, 0.0, 0.06]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "tool.R": -15, "note": "Right paw reaches above the gauge lever."},
         {"frame": 7, "torso": {"height": 0.94, "pitch": -8, "yaw": -14}, "head": {"pitch": -4, "yaw": -16}, "ears": {"pitch": 14, "roll": 6}, "tail": 15, "hand.R": {"control": "GaugeLever", "offset": [0, 0, 0]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "wrist.R": [-10, 0, -25], "tool.R": -25, "note": "Right paw throws the gauge lever."},
-        {"frame": 11, "torso": {"height": 0.95, "pitch": -6, "yaw": -10}, "head": {"pitch": -3, "yaw": -10}, "ears": {"pitch": 10}, "tail": 10, "hand.R": {"control": "GaugeLever", "offset": [0.0, 0.03, -0.02]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "wrist.R": [-15, 0, -25], "tool.R": -30, "note": "Hold lever throw through pulse."},
+        {"frame": 11, "torso": {"height": 0.95, "pitch": -6, "yaw": -10}, "head": {"pitch": -3, "yaw": -10}, "ears": {"pitch": 10}, "tail": 10, "hand.R": {"control": "GaugeLever", "offset": [0.0, -0.085, -0.005]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "wrist.R": [-15, 0, -25], "tool.R": -30, "note": "Hold lever throw through pulse."},
         {"frame": 15, "torso": {"height": 0.98, "pitch": -2, "yaw": -4}, "head": {"yaw": -4}, "hand.R": {"at": [0.40, 0.34, -0.05]}, "hand.L": {"control": "Grip.L", "offset": [0, 0, 0]}, "note": "Return right paw toward yoke."},
         {"frame": 19, "pose": "rest", "note": "Exact seated rest."}
       ]

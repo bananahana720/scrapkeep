@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Mecha := preload("res://src/presentation/mecha_motion.gd")
 const Game := preload("res://src/game.gd")
 const Hero := preload("res://src/presentation/hero_assets.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -63,15 +64,24 @@ func _run() -> void:
 					motion.step(1.0 / 90.0)
 				t.check("%s waits for contact with %s" % [class_id, control], found.transform.is_equal_approx(rest))
 				var tip := (skeleton.global_transform * skeleton.get_bone_global_pose(hand)).origin
-				var gap := tip.distance_to(found.global_position)
+				var handle: Node3D = motion.handle(control)
+				var gap := tip.distance_to(handle.global_position) if handle != null else INF
 				t.check("%s reaches %s on the contact frame" % [class_id, control], gap <= 0.010, "%.3f mm" % (gap * 1000.0))
-				motion.step(0.05)
+				var worst := gap
+				for frame in 8:
+					animator.advance(Mecha.THROW_S / 8.0)
+					motion.step(Mecha.THROW_S / 8.0)
+					rec.liveliness.step_now()
+					tip = (skeleton.global_transform * skeleton.get_bone_global_pose(hand)).origin
+					if handle != null:
+						worst = maxf(worst, tip.distance_to(handle.global_position))
+				t.check("%s follows %s through the throw" % [class_id, control], worst <= 0.010, "%.3f mm" % (worst * 1000.0))
 				t.check("%s actuates %s" % [class_id, control], not found.transform.is_equal_approx(rest))
 				motion.step(0.4)
 				t.check("%s releases %s" % [class_id, control], found.transform.is_equal_approx(rest))
 			print("RUNTIME_CONTROL class=%s clip=%s request=Control.%s found=%s" % [class_id, clip, control, found.get_path() if found != null else "ABSENT"])
 		print("RUNTIME_SKIPS class=%s searched=%s + %s lines=%s" % [class_id, pod.get_path(), core.get_path(), motion.skip_lines])
 		t.check(class_id + " never skips Core", not "SKIP control Core" in motion.skip_lines)
-	t.eq("checked the core and both cast controls without skipping for every pilot", t.checks, 2 + 16 * roster.size())
+	t.eq("checked the core and both cast controls without skipping for every pilot", t.checks, 2 + 18 * roster.size())
 	game.queue_free()
 	quit(t.verdict())

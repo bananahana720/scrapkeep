@@ -443,7 +443,7 @@ def compact_glb_morphs(glb_path: str | Path, eps: float = 1e-6) -> dict:
         idx_fmt = "<H" if idx_ctype == 5123 else "<I"
         idx_bytes = b"".join(struct.pack(idx_fmt, k) for k in nz_idx)
         sparse_bytes = len(idx_bytes) + len(nz_val)
-        if nz_idx and sparse_bytes < count * 12:
+        if sparse_bytes < count * 12:
             sparse_specs[acc_id] = (nz_idx, idx_ctype, idx_bytes, bytes(nz_val))
             compacted += 1
 
@@ -492,6 +492,12 @@ def compact_glb_morphs(glb_path: str | Path, eps: float = 1e-6) -> dict:
             nz_idx, idx_ctype, idx_bytes, val_bytes = sparse_specs[acc_id]
             acc.pop("bufferView", None)
             acc.pop("byteOffset", None)
+            if not nz_idx:
+                # glTF accessors without a buffer view start at zero.
+                for bound in ("min", "max"):
+                    if bound in acc:
+                        acc[bound] = [0.0, 0.0, 0.0]
+                continue
             idx_bv = push_view(idx_bytes)
             val_bv = push_view(val_bytes)
             acc["sparse"] = {

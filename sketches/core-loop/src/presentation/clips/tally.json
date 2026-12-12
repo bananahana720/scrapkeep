@@ -562,11 +562,7 @@
             "yaw": -12
           },
           "hand.R": {
-            "at": [
-              0.52,
-              0.3,
-              -0.27
-            ]
+            "control": "CardTab.1"
           },
           "wrist.R": [
             0,
@@ -575,7 +571,7 @@
           ]
         },
         {
-          "frame": 8,
+          "frame": 10,
           "note": "Flat forward card flick emerges above the ring.",
           "torso": {
             "roll": -18
@@ -597,8 +593,8 @@
           ]
         },
         {
-          "frame": 11,
-          "note": "Hold the flat dealt-card silhouette for four frames.",
+          "frame": 12,
+          "note": "Hold the flat dealt-card silhouette.",
           "torso": {
             "roll": -18
           },
@@ -687,11 +683,7 @@
             "yaw": 20
           },
           "hand.R": {
-            "at": [
-              0.52,
-              0.18,
-              -0.27
-            ]
+            "control": "CardTab.2"
           },
           "wrist.R": [
             -90,
@@ -700,7 +692,7 @@
           ]
         },
         {
-          "frame": 5,
+          "frame": 6,
           "note": "Continue the hard downward punch with shoulder compression.",
           "torso": {
             "height": 0.95,
@@ -711,10 +703,11 @@
             "yaw": 20
           },
           "hand.R": {
-            "at": [
-              0.52,
-              0.18,
-              -0.28
+            "control": "CardTab.2",
+            "offset": [
+              0,
+              0,
+              -0.058
             ]
           },
           "wrist.R": [
@@ -724,7 +717,7 @@
           ]
         },
         {
-          "frame": 7,
+          "frame": 8,
           "note": "First upward ticker-tape tug throws the elbow and shoulder above the ring.",
           "torso": {
             "pitch": -2,
@@ -746,7 +739,7 @@
           "curl.R": -30
         },
         {
-          "frame": 9,
+          "frame": 10,
           "note": "Lower the elbow between the two separate tugs, still above the ring.",
           "torso": {
             "pitch": -12,
@@ -765,7 +758,7 @@
           "curl.R": -30
         },
         {
-          "frame": 11,
+          "frame": 12,
           "note": "Second upward ticker-tape tug repeats the full shoulder lift.",
           "torso": {
             "pitch": -2,
@@ -788,7 +781,7 @@
         },
         {
           "frame": 14,
-          "note": "Hold the second tug high for four frames.",
+          "note": "Hold the second tug high before releasing.",
           "torso": {
             "pitch": -2,
             "roll": 18

@@ -132,6 +132,13 @@ static func effective_step_hz(rate := STEP_HZ) -> float:
 	return rate
 
 
+func handle(control: String) -> Node3D:
+	var pivot := _node("Control." + control)
+	if pivot == null:
+		return null
+	return pivot.get_node_or_null("Handle_" + control.replace(".", "_")) as Node3D
+
+
 func cast(_clip: String, control: String, contact_seconds: float) -> void:
 	var node := _node("Control." + control)
 	if node == null:
@@ -266,17 +273,29 @@ func _offset(node, channel: String, axis: int) -> float:
 	return 0.0
 
 
+func _turn(node, degrees: Vector3, rest: Dictionary) -> void:
+	node.rotation_degrees = degrees
+	if rest.has("quarter"):
+		# The 90- and 180-degree poses span any rigid turn about the hinge.
+		var angle := deg_to_rad(degrees.x - float(rest.rot.x))
+		var seat := _pod as MeshInstance3D
+		seat.set_blend_shape_value(rest.quarter, sin(angle))
+		seat.set_blend_shape_value(rest.half, (1.0 - cos(angle) - sin(angle)) * 0.5)
+
+
 func _apply(node, channel: String, axis: int, value: float) -> void:
 	var rest: Dictionary = _rest[node.get_instance_id()]
 	match channel:
 		"rot":
 			var degrees: Vector3 = rest.rot
 			degrees[axis] += value
-			node.rotation_degrees = degrees
+			_turn(node, degrees, rest)
 		"pos":
 			var at: Vector3 = rest.pos
 			at[axis] += value
 			node.position = at
+			if rest.has("press"):
+				(_pod as MeshInstance3D).set_blend_shape_value(rest.press, -value / PLUNGER_M)
 		"scale":
 			node.scale = rest.scale * (1.0 + value)
 
@@ -287,8 +306,21 @@ func _remember(node) -> void:
 		return
 	if node is BoneJoint:
 		_rest[id] = {"rot": Vector3.ZERO, "pos": Vector3.ZERO, "scale": Vector3.ONE}
+		return
+	var rest := {"rot": node.rotation_degrees, "pos": node.position, "scale": node.scale}
+	_rest[id] = rest
+	var seat := _pod as MeshInstance3D
+	if seat == null or seat.mesh == null or not String(node.name).begins_with("Control_"):
+		return
+	var key := seat.find_blend_shape_by_name(node.name)
+	if key < 0:
+		return
+	var half := seat.find_blend_shape_by_name(String(node.name) + "_half")
+	if half < 0:
+		rest.press = key
 	else:
-		_rest[id] = {"rot": node.rotation_degrees, "pos": node.position, "scale": node.scale}
+		rest.quarter = key
+		rest.half = half
 
 
 func _core_valid() -> bool:
@@ -494,7 +526,7 @@ func _step_row(index: int, delta: float, facts: Dictionary) -> void:
 				if absf(next_deg - target) <= 1e-5:
 					next_deg = target
 				degrees[axis] = next_deg
-				node.rotation_degrees = degrees
+				_turn(node, degrees, rest)
 		"slide":
 			var target: float = rest.pos[axis] + value * float(row["m"])
 			var at: Vector3 = node.position

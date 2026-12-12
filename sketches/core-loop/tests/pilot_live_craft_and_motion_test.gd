@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Mecha := preload("res://src/presentation/mecha_motion.gd")
 const Game := preload("res://src/game.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -207,6 +208,33 @@ func _check_flush_pod_scale() -> void:
 	rig.free()
 
 
+func _check_handle_moves(seat: MeshInstance3D, handle: Node3D, contact: Dictionary) -> void:
+	var motion := Mecha.new(seat, null, "")
+	var control := handle.get_parent() as Node3D
+	var hinge := control.transform
+	var grip := hinge * handle.position
+	var rest := seat.bake_mesh_from_current_blend_shape_mix()
+	motion.cast("", contact.control, contact.seconds)
+	motion.step(contact.seconds + Mecha.THROW_S * 0.5)
+	var thrown := seat.bake_mesh_from_current_blend_shape_mix()
+	var turn := control.transform * hinge.affine_inverse()
+	motion.step(Mecha.THROW_S + Mecha.RETURN_S)
+	var released := seat.bake_mesh_from_current_blend_shape_mix()
+	var nearest := INF
+	var error := 0.0
+	for i in rest.get_surface_count():
+		var before: PackedVector3Array = rest.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+		var after: PackedVector3Array = thrown.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+		var back: PackedVector3Array = released.surface_get_arrays(i)[Mesh.ARRAY_VERTEX]
+		for v in before.size():
+			error = maxf(error, before[v].distance_to(back[v]))
+			if before[v].distance_to(after[v]) > 0.001:
+				nearest = minf(nearest, grip.distance_to(before[v]))
+				error = maxf(error, (turn * before[v]).distance_to(after[v]))
+	_t.check("%s moves the visible handle rigidly and returns home" % contact.control,
+		nearest < 0.055 and error < 0.001, "nearest moved vertex %.4f m, drift %.4f m" % [nearest, error])
+
+
 func _check_cast_contacts() -> void:
 	var hero = _game.presentation.hero_assets
 	var checked := 0
@@ -220,8 +248,11 @@ func _check_cast_contacts() -> void:
 		player.callback_mode_process = AnimationMixer.ANIMATION_CALLBACK_MODE_PROCESS_MANUAL
 		for clip in ["cast_special", "cast_line"]:
 			var contact: Dictionary = hero.cast_contact(rec, clip)
-			var control: Node3D = rec.pod.find_child(("Control." + contact.control).replace(".", "_"), true, false)
-			var target: Vector3 = rec.pod.to_local(control.global_position)
+			var handle: Node3D = rec.mecha.handle(contact.control)
+			if not _t.check("%s %s has a grip" % [pilot, clip], handle != null):
+				continue
+			_check_handle_moves(rec.pod, handle, contact)
+			var target: Vector3 = rec.pod.to_local(handle.global_position)
 			player.play(clip, 0.0)
 			player.advance(contact.seconds)
 			# The animation pose is provisional. Steering and glance modify it before drawing.

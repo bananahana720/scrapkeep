@@ -1945,6 +1945,11 @@ func _dress_live_pilot(rec: Dictionary) -> SkeletonModifier3D:
 	if rig == null and pod != null and BallLooks.PLATED.has(ball_look()):
 		PilotGearKit.mount_cockpit_rig(pod, rec.player.class_color())
 	bind_cockpit(live, pod)
+	if live != null:
+		for clip in MechaMotion.CAST_CLIPS:
+			var contact := cast_contact(rec, clip)
+			if not contact.is_empty():
+				live.bind_handle(clip, rec.mecha.handle(contact.control), contact.seconds)
 	return live
 
 

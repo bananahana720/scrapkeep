@@ -40,6 +40,9 @@ def controls(pilot):
         if not (name.startswith('Control.') or name in ('LapBar.R', 'LapBar.L')):
             continue
         matrix = local(node)
+        for child in node.get('children', []):
+            if nodes[child].get('name', '').startswith('Handle.'):
+                matrix = matrix @ local(nodes[child])
         parent = parents.get(i)
         while parent is not None and nodes[parent].get('name') != 'Pod':
             matrix = local(nodes[parent]) @ matrix

@@ -656,10 +656,11 @@
         {
           "frame": 8,
           "hand.R": {
-            "at": [
-              0.515,
-              0.29,
-              -0.095
+            "control": "Lever",
+            "offset": [
+              -0.005,
+              0,
+              0.03
             ]
           },
           "hand.L": {
@@ -737,8 +738,8 @@
             "control": "Lever",
             "offset": [
               0,
-              0,
-              0
+              -0.09,
+              -0.005
             ]
           },
           "hand.L": {
@@ -838,9 +839,9 @@
           "hand.R": {
             "control": "WinchLever",
             "offset": [
-              0,
-              0.13,
-              0.25
+              -0.045,
+              0.115,
+              0.12
             ]
           },
           "curl.R": -18,
@@ -849,10 +850,11 @@
         {
           "frame": 5,
           "hand.R": {
-            "at": [
-              0.515,
-              0.24,
-              -0.131
+            "control": "WinchLever",
+            "offset": [
+              -0.005,
+              0,
+              0.03
             ]
           },
           "curl.R": -18,
@@ -895,7 +897,7 @@
             "control": "WinchLever",
             "offset": [
               0,
-              0,
+              -0.03,
               0
             ]
           },

@@ -5,6 +5,7 @@ extends SkeletonModifier3D
 const PilotAntics := preload("res://src/presentation/pilot_antics.gd")
 const PilotGearKit := preload("res://src/presentation/pilot_gear_kit.gd")
 const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
+const Mecha := preload("res://src/presentation/mecha_motion.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const NODE_NAME := "PilotLiveliness"
@@ -90,6 +91,7 @@ var _prev_forward := Vector3.FORWARD
 var _prev_vel := Vector3.ZERO
 
 var _animator: AnimationPlayer
+var _handles: Dictionary[StringName, Dictionary] = {}
 var _controls := {}
 var _control_rest := {}
 
@@ -674,9 +676,27 @@ func step_now() -> void:
 	_process_modification()
 
 
+func bind_handle(clip: StringName, handle: Node3D, contact: float) -> void:
+	if handle != null:
+		_handles[clip] = {"grip": handle, "contact": contact}
+
+
+func _hold_handle(skel: Skeleton3D) -> void:
+	if not is_instance_valid(_animator) or not _handles.has(_animator.current_animation):
+		return
+	var action: Dictionary = _handles[_animator.current_animation]
+	var elapsed := _animator.current_animation_position - float(action.contact)
+	var hold := smoothstep(-0.035, 0.0, elapsed) * (1.0 - smoothstep(Mecha.THROW_S, 2.0 * Mecha.THROW_S, elapsed))
+	if hold > 0.001 and is_instance_valid(action.grip):
+		_couple_arm_to_grip(skel, "upper_arm.R", "lower_arm.R", "hand.R", action.grip.global_position, hold)
+
+
 func _process_modification() -> void:
 	var skel := get_skeleton()
-	if skel == null or is_reduced_motion() or liveliness_weight <= 0.001:
+	if skel == null or liveliness_weight <= 0.001:
+		return
+	_hold_handle(skel)
+	if is_reduced_motion():
 		return
 	var w := liveliness_weight * driving_weight()
 	if w <= 0.001:

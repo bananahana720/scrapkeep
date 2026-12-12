@@ -1,5 +1,6 @@
 import math
 import random
+from contextlib import contextmanager
 
 import bmesh
 from mathutils import Vector
@@ -165,7 +166,13 @@ def finish(name, root, core_obj, pilot_obj, shell_band=SHELL_TRIS, pod_obj=None,
         print("SIGHT_CONE %s %d solid Pod vertices inside the %.0f degree cone %s"
               % (name, cone, SIGHT_HALF_ANGLE, "ok" if cone == 0 else "OUT"))
         pod_ok = low == 0 and cone == 0
-    common.export(root, out or a["out"] or common.default_out("shell_" + name.lower()))
+    path = out or a["out"] or common.default_out("shell_" + name.lower())
+    if pod_obj is not None:
+        _rig_controls(pod_obj)
+    common.export(root, path)
+    if pod_obj is not None and pod_obj.data.shape_keys:
+        import pilot_morphs
+        pilot_morphs.compact_glb_morphs(path, eps=1e-4)
     if a["render"]:
         common.render_turntable(root, "shell_" + name.lower(), a["render"], [
             ("game", 8.0, 0.30, 65, (1920, 1080), 0.5),
@@ -497,21 +504,66 @@ def gimbal():
     return outer, inner
 
 
+@contextmanager
+def _driven(part, name):
+    """Keep the moving vertices attached to their control through material merges."""
+    bm = part.bm
+    tag = bm.verts.layers.int.new("Control." + name)
+    fixed = set(bm.verts)
+    yield
+    for v in set(bm.verts) - fixed:
+        v[tag] = 1
+
+
+def _rig_controls(pod):
+    from mathutils import Matrix
+    controls = [child for child in pod.children if child.name in pod.data.attributes]
+    if not controls:
+        return
+    pod.shape_key_add(name="Basis", from_mix=False)
+    for control in sorted(controls, key=lambda obj: obj.name):
+        tag = pod.data.attributes[control.name]
+        moving = [i for i, mark in enumerate(tag.data) if mark.value]
+        if not moving or any(tag.data[a].value != tag.data[b].value for a, b in (e.vertices for e in pod.data.edges)):
+            raise ValueError("Empty or torn linkage on " + control.name)
+        name = control.name.replace(".", "_")
+        kind = control.get("kind", "lever")
+        if kind in ("plunger", "button", "key", "tab"):
+            key = pod.shape_key_add(name=name, from_mix=False)
+            for i in moving:
+                key.data[i].co.z -= 0.06
+        else:
+            center = control.location
+            for suffix, angle in (("", math.pi / 2), ("_half", math.pi)):
+                key = pod.shape_key_add(name=name + suffix, from_mix=False)
+                turn = Matrix.Rotation(angle, 3, "X")
+                for i in moving:
+                    key.data[i].co = center + turn @ (key.data[i].co - center)
+        pod.data.attributes.remove(tag)
+
+
+def _handle(point, kind):
+    x, y, z = point
+    if kind == "lever":
+        return (x, y + 0.04, z + 0.18)
+    return (x, y, z + {"button": 0.05, "plunger": 0.17, "crank": 0.11, "tab": 0.06, "key": 0.06}[kind])
+
+
 def _bank_control(p, point, kind):
     x, y, z = point
     if kind == "button":
-        p.cyl("copper", 0.03, 0.03, 0.03, 8, loc=(x, y, z + 0.05))
+        p.cyl("copper", 0.03, 0.03, 0.03, 8, loc=_handle(point, kind))
     elif kind == "plunger":
         p.rod("rubber", (x, y, z), (x, y, z + 0.16), 0.016, 6)
-        p.box("copper", (0.08, 0.02, 0.02), loc=(x, y, z + 0.17))
+        p.box("copper", (0.08, 0.02, 0.02), loc=_handle(point, kind))
     elif kind == "crank":
         p.cyl("rubber", 0.06, 0.06, 0.02, 8, loc=(x - 0.02, y, z + 0.06), rot=(0, math.pi / 2, 0))
         p.rod("copper", (x - 0.03, y, z + 0.11), (x + 0.03, y, z + 0.11), 0.012, 6)
     elif kind in ("key", "tab"):
-        p.box("copper", (0.03, 0.05, 0.08), loc=(x, y, z + 0.06))
+        p.box("copper", (0.03, 0.05, 0.08), loc=_handle(point, kind))
     else:
         p.rod("rubber", (x, y, z), (x, y + 0.04, z + 0.17), 0.014, 6)
-        p.uv("copper", 0.025, 6, 4, loc=(x, y + 0.04, z + 0.18))
+        p.uv("copper", 0.025, 6, 4, loc=_handle(point, kind))
 
 
 def cockpit(seat="bone", bank=(("Slot2", "lever"), ("Slot3", "lever"))):
@@ -531,22 +583,26 @@ def cockpit(seat="bone", bank=(("Slot2", "lever"), ("Slot3", "lever"))):
         p.rod("rubber", (side * gx, 0.30, SEAT_TOP - 0.06), (side * gx, gy, gz - 0.06), 0.02, 6)
         p.rod("rubber", (side * gx, gy, gz - 0.07), (side * gx, gy, gz + 0.07), 0.03, 8)
         px, py, pz = CONTROLS["Pedal.R"]
-        p.box("rubber", (0.09, 0.15, 0.02), loc=(side * px, py, pz + 0.03), rot=(-0.5, 0, 0))
+        with _driven(p, "Pedal.R" if side > 0 else "Pedal.L"):
+            p.box("rubber", (0.09, 0.15, 0.02), loc=(side * px, py, pz + 0.03), rot=(-0.5, 0, 0))
         p.rod("rubber", (side * 0.24, -0.02, SEAT_TOP + 0.02), (side * 0.80, 0, 0), 0.02, 6)
         p.rod("copper", (side * 0.80, 0, 0), (side * 0.89, 0, 0), 0.04, 8)
-    tx, ty, tz = CONTROLS["Trigger"]
-    p.box("copper", (0.02, 0.03, 0.04), loc=(tx, ty, tz))
-    lx = LAP_HANDS["LapBar.R"][0] + 0.12
-    _, ly, lz = LAP_HANDS["LapBar.R"]
-    p.rod("copper", (-lx, ly, lz), (lx, ly, lz), 0.028, 8)
-    hx, hy, hz = CONTROLS["LapBar"]
-    for side in (-1, 1):
-        p.rod("copper", (side * lx, ly, lz), (side * (lx - 0.02), hy, hz), 0.02, 6)
+    with _driven(p, "Trigger"):
+        tx, ty, tz = CONTROLS["Trigger"]
+        p.box("copper", (0.02, 0.03, 0.04), loc=(tx, ty, tz))
+    with _driven(p, "LapBar"):
+        lx = LAP_HANDS["LapBar.R"][0] + 0.12
+        _, ly, lz = LAP_HANDS["LapBar.R"]
+        p.rod("copper", (-lx, ly, lz), (lx, ly, lz), 0.028, 8)
+        hx, hy, hz = CONTROLS["LapBar"]
+        for side in (-1, 1):
+            p.rod("copper", (side * lx, ly, lz), (side * (lx - 0.02), hy, hz), 0.02, 6)
     p.box("rubber", (0.10, 0.26, 0.05), loc=(BANK[0][0], (BANK[0][1] + BANK[1][1]) / 2, BANK[0][2] - 0.02))
     for (name, kind), point in zip(bank, BANK):
         if kind not in BANK_KINDS:
             raise ValueError("unknown bank control kind %s for %s" % (kind, name))
-        _bank_control(p, point, kind)
+        with _driven(p, name):
+            _bank_control(p, point, kind)
     _sharpen(p)
     return p
 
@@ -576,8 +632,13 @@ def hoberman(name, enamel="petrol", seat="bone", pairs=2, bank=(("Slot2", "lever
     lap = bpy_object(pod, "Control.LapBar")
     for hname, point in LAP_HANDS.items():
         common.empty(hname, point, lap)
-    for (cname, _), point in zip(bank, BANK):
-        common.empty("Control." + cname, point, pod)
+    for (cname, kind), point in zip(bank, BANK):
+        pivot = Vector(point)
+        if kind == "crank":
+            pivot.z += 0.06
+        control = common.empty("Control." + cname, pivot, pod)
+        control["kind"] = kind
+        common.empty("Handle." + cname, _handle(point, kind), control)
     common.empty("DecalPlate", (DECAL_PLATE[0][0], DECAL_PLATE[0][1] - DECAL_PLATE[1][1] / 2, DECAL_PLATE[0][2]), pod)
     dome = common.empty("Dome", (0, 0, 0), pod)
     pilot_obj = pilot.to_object((0, 0, 0), dome) if pilot is not None else common.empty("Pilot", (0, 0, 0), dome)
