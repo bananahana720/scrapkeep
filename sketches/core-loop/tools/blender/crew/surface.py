@@ -1,0 +1,125 @@
+"""Cockpit surfaces in millimetres. Positive Y points out of the pilot's visor."""
+
+import math
+
+import bpy
+import common
+from mathutils import Vector
+
+X, Y, Z = Vector((1, 0, 0)), Vector((0, 1, 0)), Vector((0, 0, 1))
+INK = "241d24"
+COPPER, BRASS, GLINT = "9a5534", "dc9c51", "ffe2a5"
+BOOT, HIDE, SEAM = "302936", "6b4230", "b57b4c"
+SEA, CUFF, TEAL = "244956", "397281", "568e92"
+
+
+def blend(a, b, weight):
+    return {a: 1 - weight, b: weight}
+
+
+class Suit:
+    def __init__(self):
+        self.points = []
+        self.faces = []
+        self.paints = []
+        self.bones = []
+        self.shapes = {}
+        self.region = ""
+
+    def vertex(self, p, color, bone):
+        i = len(self.points)
+        self.points.append(Vector(p))
+        self.paints.append(common.rgba(color))
+        self.bones.append({bone: 1} if isinstance(bone, str) else bone)
+        if self.region:
+            self.shapes.setdefault(self.region, []).append(i)
+        return i
+
+    def loft(self, bone, color, rings, n=10, *, axis=Z, side=X, form=None, phase=0.0):
+        """Cross sections are (x,y,z,half-width,half-depth[,paint[,weights]])."""
+        centres = [Vector(r[:3]) for r in rings]
+        last = []
+        for j, row in enumerate(rings):
+            at = centres[j]
+            along = (
+                axis
+                if axis is not None
+                else (centres[min(j + 1, len(rings) - 1)] - centres[max(0, j - 1)]).normalized()
+            )
+            up = along.cross(side).normalized()
+            right = up.cross(along).normalized()
+            assert right.length > 0.9
+            loop = []
+            for k in range(n):
+                t = math.tau * k / n + phase
+                a, b = math.cos(t), math.sin(t)
+                point = at + right * (a * row[3]) + up * (b * row[4])
+                paint = row[5] if len(row) > 5 else color
+                if form:
+                    point, paint = form(point, paint, j, a, b)
+                loop.append(self.vertex(point, paint, row[6] if len(row) > 6 else bone))
+            if last:
+                self.faces.extend((last[i - 1], last[i], loop[i], loop[i - 1]) for i in range(n))
+            else:
+                self.faces.append(tuple(reversed(loop)))
+            last = loop
+        self.faces.append(tuple(last))
+
+    def cord(self, bone, color, rows, n=6, side=X):
+        self.loft(bone, color, [(*r[:3], r[3], r[3], *r[4:]) for r in rows], n, axis=None, side=side)
+
+    def ovoid(self, bone, color, centre, radius, n=10, steps=5, side=X, axis=Z):
+        c = Vector(centre)
+        rows = []
+        for i in range(steps + 1):
+            t = (i / steps - 0.5) * 2.87
+            at = c + axis * (radius[2] * math.sin(t))
+            rows.append((*at, radius[0] * math.cos(t), radius[1] * math.cos(t)))
+        self.loft(bone, color, rows, n, axis=axis, side=side)
+
+    def plate(self, bone, color, path, thickness=5, normal=Y):
+        """Closed, curved patch with a raised centre."""
+        front = [Vector(p) for p in path]
+        centre = sum(front, Vector()) / len(front)
+        winding = sum((a - centre).cross(b - centre).dot(normal) for a, b in zip(front, front[1:] + front[:1]))
+        if winding < 0:
+            front.reverse()
+        a = [self.vertex(p, color, bone) for p in front]
+        b = [self.vertex(p - thickness * normal, color, bone) for p in front]
+        top = self.vertex(centre + normal * thickness * 0.36, color, bone)
+        for i in range(len(front)):
+            self.faces.extend(((a[i - 1], a[i], top), (a[i], a[i - 1], b[i - 1], b[i])))
+        self.faces.append(tuple(reversed(b)))
+
+    def pose(self, obj, name, regions, move):
+        """Move only the landmarks named by the sculpt, in bind space."""
+        key = obj.shape_key_add(name=name, from_mix=False)
+        key.value = 0.0
+        for region in regions:
+            for i in self.shapes[region]:
+                p = self.points[i].copy()
+                move(p, region, 1 if p.x >= 0 else -1)
+                key.data[i].co = p * 0.001
+
+    def build(self, arm, name="Pilot"):
+        mesh = bpy.data.meshes.new(name)
+        mesh.from_pydata([p * 0.001 for p in self.points], [], self.faces)
+        if mesh.validate():
+            raise ValueError(f"{name}: invalid geometry")
+        mesh.materials.append(common.material("pilot"))
+        mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
+        col = mesh.color_attributes.new(name="Color", type="BYTE_COLOR", domain="CORNER")
+        col.data.foreach_set("color", [v for lp in mesh.loops for v in self.paints[lp.vertex_index]])
+        mesh.color_attributes.active_color = col
+        mesh.color_attributes.render_color_index = mesh.color_attributes.active_color_index
+        obj = bpy.data.objects.new(name, mesh)
+        bpy.context.collection.objects.link(obj)
+        groups = {b.name: obj.vertex_groups.new(name=b.name) for b in arm.data.bones}
+        for i, weights in enumerate(self.bones):
+            if abs(sum(weights.values()) - 1) > 1e-5 or min(weights.values()) <= 0:
+                raise ValueError(f"{name}: invalid weights at vertex {i}")
+            for key, w in weights.items():
+                groups[key].add([i], w, "REPLACE")
+        obj.parent = arm
+        obj.modifiers.new("Cockpit", "ARMATURE").object = arm
+        return obj

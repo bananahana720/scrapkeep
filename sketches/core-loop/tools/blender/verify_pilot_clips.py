@@ -272,6 +272,9 @@ def check_structure(doc, binary, blob, base_doc, base_bin, data, pilot, has_tabl
         raise Failure('check 7: size %d bytes (cap %d), animation data %d bytes (cap %d)' % (len(blob), GLB_CAP, info['animation_bytes'], ANIM_CAP))
     required_morphs = list(STANDARD_MORPHS) + (['aperture_iris'] if pilot == 'cannon' else [])
     morph_names = set()
+    for owner in doc.get('nodes', []) + doc.get('meshes', []):
+        if any(owner.get('weights', [])):
+            raise Failure('check 18: %s starts with active expressions %s' % (owner.get('name'), owner['weights']))
     for mesh in doc.get('meshes', []):
         names_here = mesh.get('extras', {}).get('targetNames', [])
         if names_here:
