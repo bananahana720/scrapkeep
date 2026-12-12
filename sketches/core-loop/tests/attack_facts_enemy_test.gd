@@ -84,9 +84,9 @@ func _physics_process(_delta: float) -> bool:
 func _setup() -> void:
 	_ctx = _game.ctx
 	_ctx.calm = true
-	_game.flow.press_start()
-	_game.flow.choose_class(0)
-	_game.run.set_max_hp(99999.0)
+	var pilot: Resource = _game.flow.classes[0].duplicate()
+	pilot.base_hp = 99999.0
+	_game.flow.launch_from_title(pilot)
 	var spawn: Vector3 = _ctx.terrain.spawn_point(1)
 	_ball = _ctx.terrain.drop_point(spawn.x, spawn.z, 1.05)
 
@@ -409,8 +409,7 @@ func _judge_damage() -> void:
 
 
 func _verify_b2_b3_facts() -> void:
-	_game.run.set_max_hp(99999.0)
-	_game.run.heal(99999.0)
+	_game.run.heal(_game.run.max_hp)
 	var EnemyClipsScript := preload("res://src/presentation/enemy_clips.gd")
 	var MinibossScript := preload("res://src/combat/miniboss.gd")
 	var WardenScript := preload("res://src/combat/warden.gd")
@@ -595,6 +594,7 @@ func _verify_b2_b3_facts() -> void:
 	var nearby: Array = AttackBudget.nearby_units(_ball, 12.0, self, "enemy")
 	AttackBudget.clear_spatial_query()
 	_report("w1_attack_budget_spatial_hook", nearby == ["spatial_ok"] and probed.size() == 1, "nearby=%s" % [nearby])
+	_report("target_survived", _game.flow.in_play() and _game.run.alive(), "player hp %.1f" % _game.run.hp)
 	var ok := _failures == 0
 	print("attack_facts_enemy_test: %s" % ("PASS" if ok else "FAIL (%d)" % _failures))
 	_game.free()
