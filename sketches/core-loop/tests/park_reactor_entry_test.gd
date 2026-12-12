@@ -83,7 +83,10 @@ func _outside_contact(previous_entry: bool) -> void:
 		var punch: float = (float(strike[0]) + float(hit.force) * float(strike[1])) * game.run.heft()
 		var base: float = numbers.get("base", {}).get(hit.kind, Posture.BASE[hit.kind])
 		var ratio: float = punch / float(stage.warden_plating)
-		var expected := base * pow(clampf(ratio, numbers.get("mult_min", Posture.MULT_MIN), numbers.get("mult_max", Posture.MULT_MAX)), numbers.get("curve", 1.0))
+		# The Warden can knock scrap off the ball while it waits for the sheet.
+		var growth := minf(game.run.heft() / Run.HEFT_CLASS_AT[2], 1.0)
+		var ordinary := clampf(ratio, numbers.get("mult_min", Posture.MULT_MIN), numbers.get("mult_max", Posture.MULT_MAX))
+		var expected := base * pow(ordinary * growth, numbers.get("curve", 1.0))
 		t.near(label + " receives ordinary stage-owned gain", w.posture() - float(hit.before), expected)
 	game.free()
 	await physics_frame
