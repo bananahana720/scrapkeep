@@ -125,7 +125,7 @@ static func _has_shell(id: String) -> bool:
 	return HeroAssets.SHELLS.has(key)
 
 
-func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0)) -> void:
+func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0), portrait := false) -> void:
 	def = class_def
 	stretch = true
 	custom_minimum_size = size_hint
@@ -136,7 +136,15 @@ func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0)) -> vo
 	_viewport.msaa_3d = Viewport.MSAA_4X
 	_viewport.size = Vector2i(size_hint)
 	add_child(_viewport)
-	_build_stage()
+	_build_stage(portrait)
+	if portrait and def != null:
+		_painter = HeroAssets.previewing()
+		_pod = Node3D.new()
+		_viewport.add_child(_pod)
+		_fit_pilot()
+		_camera.fov = 33.0
+		_camera.transform = Transform3D(Basis(), Vector3(-0.58, 0.39, -1.50)).looking_at(Vector3(0.0, 0.15, 0.0))
+		return
 	if def != null and _has_shell(def.id):
 		_build_shell()
 		_build_props()
@@ -182,7 +190,7 @@ func _rest_phase() -> float:
 	return REST.get(def.id, 0.5) if def != null else 0.5
 
 
-func _build_stage() -> void:
+func _build_stage(portrait: bool) -> void:
 	var tint: Color = def.color if def != null else Palette.SAND
 	_camera = Camera3D.new()
 	var env := Environment.new()
@@ -194,6 +202,8 @@ func _build_stage() -> void:
 	_camera.environment = env
 	_viewport.add_child(_camera)
 	preview_lights(_viewport, tint, true)
+	if portrait:
+		return
 	_mesh(_turntable_floor(), _mat(Palette.CHARCOAL.lerp(Palette.VERDIGRIS, 0.2), 0.0, 1.0, false), Vector3(0.0, -0.05, 0.0)).name = "TurntableFloor"
 	_mesh(_torus(FLOOR - 0.06, FLOOR + 0.02), _mat(tint, 1.0), Vector3.ZERO).name = "TurntableRim"
 
@@ -308,6 +318,9 @@ func _fit_pilot() -> void:
 	var morph_drv = PilotReactions.driver_for(_pilot, _shell_id(def.id))
 	if morph_drv != null:
 		morph_drv.set_reduced_motion(_is_reduced_motion())
+	if ball == null:
+		seat_pilot()
+		return
 	antic = PilotAntics.new({"holder": ball, "core": _core, "pod": _pod, "pilot": _pilot, "animator": _animator}, _shell_id(def.id))
 	seat_pilot()
 

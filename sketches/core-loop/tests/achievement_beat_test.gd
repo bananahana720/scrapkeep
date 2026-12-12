@@ -8,8 +8,7 @@ const Cosmetics := preload("res://src/core/cosmetics.gd")
 
 # ST5-3: every achievement row that unlocks a pilot carries a beat line of at most
 # BEAT_WORDS words, validate refuses a pilot row without one or with one past the cap, the
-# earned toast's text is the name then the beat, and a locked pilot card shows the beat
-# under its condition.
+# earned toast carries the story, and the locked card keeps it a surprise.
 # 2026-10-10 (w13 B5 fix round, re-pin): a beat-less row with a delivered cosmetic reward
 # toasts its name then "New look: <item>" (CUSTOMIZE section 4); validate now gets the real
 # cosmetic ids, and the beat checks filter on validate's beat messages only, so a reward id
@@ -86,9 +85,12 @@ func _run() -> void:
 			continue
 		var id := Achievements.for_pilot(card.def.id)
 		checked += 1
-		_t.check("%s locked card shows the beat under the condition" % card.def.display_name,
-			card.hint_text.ends_with("\n" + Achievements.beat_of(id)) and card.hint_text.begins_with(String(card.def.unlock["label"])),
-			card.hint_text.replace("\n", " / "))
-	_t.check("locked cards checked", checked >= 1, "%d" % checked)
+		var beat := Achievements.beat_of(id)
+		_t.check("%s gives the clue without the outcome" % card.def.display_name,
+			card.hint_text.begins_with(String(card.def.unlock["label"])) and not card.hint_text.contains(beat), card.hint_text)
+		_game.events.achievement_earned.emit(id)
+		_t.check("%s earns the story on the HUD" % card.def.display_name,
+			_game.hud.ach_waiting().has(Achievements.toast_text(id)) and Achievements.toast_text(id).ends_with("\n" + beat), beat)
+	_t.eq("all the missing crew checked", checked, ClassDef.all().size() - 1)
 	_game.free()
 	quit(_t.verdict())

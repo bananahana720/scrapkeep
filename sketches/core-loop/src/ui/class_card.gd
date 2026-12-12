@@ -23,6 +23,9 @@ const MIN_ICON_SIDE := 28.0
 const HEIGHT := 660.0
 const PAD := 18.0
 const PREVIEW_H := 260.0
+const PREVIEW_TOP := PAD + KEY_H + 8.0
+const PITCH_H := 58.0
+const ROW_GAP := 4.0
 const PREVIEW_MIN := 150.0
 const RATE := 9.0
 const CELL_ICON := 28.0
@@ -35,7 +38,7 @@ const WORD_SIZE := UiTokens.CAPTION
 const SHAKE := 0.25
 const HINT_GAP := 2.0
 const HINT_INSET := 4.0
-const LOCK_DIM := 0.4
+const LOCK_DIM := 0.78
 const GREY := """shader_type canvas_item;
 uniform float level = 0.4;
 void fragment() {
@@ -85,6 +88,7 @@ var _cells: Array = []
 var _box: VBoxContainer
 var _fade_rect: ColorRect
 var _preview_h := PREVIEW_H
+var _compact := false
 var _name_label: Label
 var _role_label: Label
 var _line: Label
@@ -108,12 +112,15 @@ var _styles := {}
 var _backing: PageShell.PlateBacking
 
 
-func _init(class_def: Resource = null, key_id := "", width := 420.0) -> void:
+func _init(class_def: Resource = null, key_id := "", width := 420.0, height := HEIGHT) -> void:
 	def = class_def
 	key = key_id
 	focus_mode = Control.FOCUS_ALL
 	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	custom_minimum_size = Vector2(width, HEIGHT)
+	custom_minimum_size = Vector2(width, height)
+	_compact = height < HEIGHT
+	if _compact:
+		_preview_h = height - PREVIEW_TOP - PAD - PITCH_H - TRADEOFF_H - 2.0 * ROW_GAP
 	size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	accessibility_name = String(def.display_name) if def != null else ""
 	var color: Color = ClassDef.screen_color(def.color) if def != null else Palette.SAND
@@ -131,39 +138,40 @@ func _init(class_def: Resource = null, key_id := "", width := 420.0) -> void:
 	box.set_anchors_preset(Control.PRESET_FULL_RECT)
 	box.offset_left = PAD
 	box.offset_right = -PAD
-	box.offset_top = PAD + KEY_H + 8.0
+	box.offset_top = PREVIEW_TOP
 	box.offset_bottom = -PAD
-	box.add_theme_constant_override("separation", 4)
+	box.add_theme_constant_override("separation", int(ROW_GAP))
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
 	_box = box
-	preview = ClassPreview.new(def, Vector2(width - 2.0 * PAD, PREVIEW_H))
+	preview = ClassPreview.new(def, Vector2(width - 2.0 * PAD, _preview_h), _compact)
 	box.add_child(preview)
 	_fade_rect = _fade(width)
 	add_child(_fade_rect)
-	_build_overlay(width, color)
 	_backing = PageShell.attach_plate_backing(self, UiTokens.Hand.KEEPER)
 	_backing.accent_override = color
-	box.add_child(_name_row(color, width))
-	var _tag_row := HBoxContainer.new()
-	_tag_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	_tag_row.add_theme_constant_override("separation", UiTokens.GAP_S)
-	_tag_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	box.add_child(_tag_row)
-	var role := _tagged(_text(ClassKit.role_line(def), UiTokens.CAPTION, Color(Palette.SAND, 0.8)), color, _serial + 1)
-	if role.get_combined_minimum_size().x > width - 2.0 * PAD:
-		role.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		role.custom_minimum_size.x = width - 2.0 * PAD
-	_role_label = role
-	_tag_row.add_child(role)
-	_details.append(role)
-	_build_alt_row(_tag_row, color)
+	var heading := _name_row(color.lightened(0.22) if _compact else color, width)
+	if _compact:
+		add_child(heading)
+		heading.size = Vector2(width - 2.0 * (PAD + KEY_H), PREVIEW_TOP)
+		heading.position.x = PAD + KEY_H
+	else:
+		box.add_child(heading)
+		_build_role(box, width, color)
 	var fantasy_text := ClassKit.fantasy(def)
 	var line := _text(fantasy_text, _fantasy_size(fantasy_text, width - 2.0 * PAD), Palette.SAND)
-	line.custom_minimum_size = Vector2(0.0, 58.0)
+	line.custom_minimum_size.y = PITCH_H
 	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_line = line
 	box.add_child(line)
+	if _compact:
+		_hint = _text("", UiTokens.CAPTION, Palette.AMBER)
+		_hint.add_theme_constant_override("line_spacing", -2)
+		line.add_child(_hint)
+		_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_hint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	else:
+		_build_overlay(width)
 	var tradeoff_slot := Control.new()
 	tradeoff_slot.custom_minimum_size.y = TRADEOFF_H
 	tradeoff_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -176,6 +184,9 @@ func _init(class_def: Resource = null, key_id := "", width := 420.0) -> void:
 	tradeoff_slot.add_child(_tradeoff)
 	_tradeoff.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_details.append(_tradeoff)
+	if _compact:
+		_apply()
+		return
 	var moves := VBoxContainer.new()
 	moves.add_theme_constant_override("separation", 0)
 	moves.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -232,18 +243,18 @@ func tradeoff_text() -> String:
 func overflow() -> float:
 	if _box == null:
 		return 0.0
-	return maxf(0.0, _box.get_combined_minimum_size().y - (HEIGHT - (PAD + KEY_H + 8.0) - PAD))
+	return maxf(0.0, _box.get_combined_minimum_size().y - (custom_minimum_size.y - (PREVIEW_TOP) - PAD))
 
 
 func shrink_preview(by: float) -> void:
-	if preview == null or by <= 0.0:
+	if preview == null or by <= 0.0 or _compact:
 		return
 	_preview_h = maxf(PREVIEW_MIN, PREVIEW_H - by)
 	preview.custom_minimum_size.y = _preview_h
-	var top := PAD + KEY_H + 8.0 + _preview_h - 40.0
+	var top := PREVIEW_TOP + _preview_h - 40.0
 	_seat_hint()
 	_paint_row.position.y = top
-	_fade_rect.position.y = PAD + KEY_H + 8.0 + _preview_h - UiTokens.EDGE
+	_fade_rect.position.y = PREVIEW_TOP + _preview_h - UiTokens.EDGE
 	queue_redraw()
 
 
@@ -264,8 +275,24 @@ func words() -> String:
 	return "%s, %s. %s" % [def.display_name, ClassKit.role_line(def), ClassKit.fantasy(def)] if def != null else ""
 
 
-func _build_overlay(width: float, color: Color) -> void:
-	var top := PAD + KEY_H + 8.0 + PREVIEW_H - 40.0
+func _build_role(box: VBoxContainer, width: float, color: Color) -> void:
+	var tags := HBoxContainer.new()
+	tags.alignment = BoxContainer.ALIGNMENT_CENTER
+	tags.add_theme_constant_override("separation", UiTokens.GAP_S)
+	tags.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(tags)
+	var role := _tagged(_text(ClassKit.role_line(def), UiTokens.CAPTION, Color(Palette.SAND, 0.8)), color, _serial + 1)
+	if role.get_combined_minimum_size().x > width - 2.0 * PAD:
+		role.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		role.custom_minimum_size.x = width - 2.0 * PAD
+	_role_label = role
+	tags.add_child(role)
+	_details.append(role)
+	_build_alt_row(tags, color)
+
+
+func _build_overlay(width: float) -> void:
+	var top := PREVIEW_TOP + _preview_h - 40.0
 	var span := Vector2(width - 2.0 * PAD, 34.0)
 	_hint = _text("", UiTokens.CAPTION, Color(Palette.SAND, 0.9))
 	_hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
@@ -335,7 +362,7 @@ func _build_alt_row(parent: HBoxContainer, color: Color) -> void:
 
 
 func _seat_hint() -> void:
-	var foot := PAD + KEY_H + 8.0 + _preview_h - HINT_GAP
+	var foot := PREVIEW_TOP + _preview_h - HINT_GAP
 	_hint.offset_bottom = foot
 	_hint.offset_top = foot - 34.0
 
@@ -379,7 +406,8 @@ func set_locked(is_locked: bool, hint := "") -> void:
 		preview.material = null
 		if _backing != null:
 			_backing.modulate = Color.WHITE
-	_paint_row.visible = not locked and owns_paint()
+	if _paint_row != null:
+		_paint_row.visible = not locked and owns_paint()
 	if _alt_row != null:
 		_alt_row.visible = not locked and owns_alt()
 	_apply()
@@ -388,7 +416,7 @@ func set_locked(is_locked: bool, hint := "") -> void:
 func bind_profile(profile, sitting := false) -> void:
 	_profile = profile
 	_sitting = sitting
-	if def == null:
+	if _paint_row == null:
 		return
 	_paint_row.visible = not locked and owns_paint()
 	_show_paint()
@@ -466,7 +494,7 @@ func _refresh_alt_cells(current: String) -> void:
 		if cell.has("label_node") and is_instance_valid(cell["label_node"]):
 			var words := String(rec["words"])
 			cell["words"] = words
-			cell["label_node"].text = _move_name(words)
+			cell["label_node"].text = words
 
 
 func paint_options() -> Array:
@@ -600,22 +628,20 @@ func _name_row(color: Color, width: float) -> HBoxContainer:
 	row.add_child(glyph)
 	_lock = LockGlyph.new()
 	_lock.tint = Palette.SLATE
+	_lock.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_lock.custom_minimum_size = Vector2(28.0, 28.0)
 	_lock.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_lock.visible = false
 	row.add_child(_lock)
 	var font_size := UiTokens.HEADING
-	if UiFonts.bold().get_string_size(def.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 38.0 > width - 2.0 * PAD:
+	if _compact or UiFonts.bold().get_string_size(def.display_name, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x + 38.0 > width - 2.0 * PAD:
 		font_size = UiTokens.LABEL
 	var name_label := _text(def.display_name, font_size, color)
 	name_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	name_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_name_label = name_label
 	row.add_child(name_label)
 	return row
-
-
-static func _move_name(words: String) -> String:
-	return "\n".join(words.split(" ", false, 1))
 
 
 func _cell(record: Dictionary, color: Color, chip: bool, room: float) -> BoxContainer:
@@ -639,12 +665,13 @@ func _cell(record: Dictionary, color: Color, chip: bool, room: float) -> BoxCont
 	var data := {"key": key_id, "chip": chip, "icon": record["icon"], "icon_node": icon, "cap_node": cap, "color": color, "words": ""}
 	if not chip:
 		var words: String = record["words"]
-		var label := _text(_move_name(words), WORD_SIZE, Palette.SAND)
+		var label := _text(words, WORD_SIZE, Palette.SAND)
 		label.add_theme_constant_override("line_spacing", -2)
-		label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cell.custom_minimum_size = Vector2(floorf(room), 40.0)
+		cell.custom_minimum_size = Vector2(minf(floorf(room), 216.0), CELL_ICON)
+		cell.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		cell.add_child(label)
 		data["label_node"] = label
 		data["words"] = words
@@ -681,14 +708,17 @@ func _fade(width: float) -> ColorRect:
 	var rule := ColorRect.new()
 	rule.color = Palette.COPPER
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	rule.position = Vector2(PAD, PAD + KEY_H + 8.0 + PREVIEW_H - UiTokens.EDGE)
+	rule.position = Vector2(PAD, PREVIEW_TOP + _preview_h - UiTokens.EDGE)
 	rule.size = Vector2(width - 2.0 * PAD, UiTokens.EDGE)
 	return rule
 
 
 func _backdrop(tint: Color) -> void:
-	var top := PAD + KEY_H + 8.0
+	var top := PREVIEW_TOP
 	var rect := Rect2(Vector2(PAD, top), Vector2(size.x - 2.0 * PAD, _preview_h))
+	if _compact:
+		draw_rect(rect, Palette.CHARCOAL.lerp(tint, 0.18 + 0.08 * openness))
+		return
 	var sky := Palette.VERDIGRIS.lerp(Palette.SAND, 0.35)
 	var warm := Palette.SANDSTONE.darkened(0.45).lerp(tint, 0.15 + 0.1 * openness)
 	var mid := rect.size.y * 0.55
@@ -760,6 +790,9 @@ func _apply() -> void:
 		item.modulate.a = k
 	if preview != null:
 		preview.open = openness
+	if _line != null and _compact:
+		_line.self_modulate.a = float(not is_open())
+		_hint.modulate.a = float(is_open())
 
 
 func _rival_open() -> bool:
@@ -795,6 +828,8 @@ func _draw() -> void:
 	if def == null:
 		return
 	_backdrop(tint)
+	if _compact:
+		return
 	var level := ClassKit.difficulty(def)
 	var right := size.x - PAD - PIP
 	for i in ClassKit.DIFFICULTY_MAX:

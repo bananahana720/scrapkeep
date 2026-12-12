@@ -83,6 +83,22 @@ func _process(_delta: float) -> bool:
 func _check(way: String) -> void:
 	var cards: Array = _game.screens.class_cards()
 	_t.check("%s: the pilot cards are built" % way, cards.size() >= 3, "%d cards" % cards.size())
+	var starter: Rect2 = cards[0].get_global_rect()
+	var waiting := cards.slice(1)
+	var previous := Vector2(-INF, -INF)
+	var ordered := true
+	var clear := true
+	for card in waiting:
+		var bounds: Rect2 = card.get_global_rect()
+		ordered = ordered and (bounds.position.y > previous.y or (bounds.position.y == previous.y and bounds.position.x > previous.x))
+		previous = bounds.position
+		clear = clear and card.locked and bounds.position.x >= starter.end.x and bounds.end.y <= starter.end.y
+		clear = clear and not card.hint_rect().intersects(card.preview.get_global_rect())
+		for other in waiting:
+			clear = clear and (other == card or not bounds.intersects(other.get_global_rect()))
+	_t.check("%s: a first pick gives the playable pilot a full column and reads across the rows" % way,
+		ordered and clear and not cards[0].locked and not cards[0].key_cells().is_empty() and waiting.size() == 6
+			and waiting.all(func(c): return c.size.y * 2.0 <= starter.size.y), str(starter))
 	var spill := 0.0
 	var tallest := 0.0
 	var inside := true

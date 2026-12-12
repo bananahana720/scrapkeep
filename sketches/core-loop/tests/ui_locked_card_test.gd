@@ -84,7 +84,7 @@ func _run() -> void:
 		is_equal_approx(slate.r, Palette.SLATE.r) and is_equal_approx(slate.g, Palette.SLATE.g) and not is_equal_approx(other.r, Palette.SLATE.r), "slate %s other %s" % [slate, other])
 	_t.check("P3-1 the locked preview is greyed", card.preview.material != null and cards[0].preview.material == null, "material")
 	_t.check("P3-1 the lock replaces the role glyph", card._lock.visible and not card._glyph.visible and not cards[0]._lock.visible, "lock")
-	_t.check("P3-1 the hint reads the pilot's unlock label, then its beat", card._hint.text == "Open the cage. The runner never clocked out.\n" + Achievements.beat_of("rivet_rescued"), "hint %s" % card._hint.text)
+	_t.eq("the locked card stops at the clue", card._hint.text, "Open the cage. The runner never clocked out.")
 	card.set_locked(true, HINT)
 	await _settle(0.5)
 	var calm := WordBudget.count(_game.screens)
@@ -94,8 +94,7 @@ func _run() -> void:
 	await _settle(0.7)
 	var open_words := _text_of("open")
 	_t.check("P3-1 the hint shows when the card is open", card.is_open() and open_words.contains(HINT), open_words)
-	# PF-40: at seven cards every pilot's real hint (its unlock words, then its beat) wraps to four or
-	# five lines; on the open card it stays inside the preview and covers neither the name nor the tag.
+	# Stress the narrow card with the full clue and the earned story together.
 	for def in ClassDef.all():
 		if def.starter:
 			continue

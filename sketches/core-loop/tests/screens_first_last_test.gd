@@ -65,6 +65,8 @@ func _run() -> void:
 	screens.toggle_settings()
 	game.dev = was_dev
 
+	for pilot in game.flow.classes:
+		game.ctx.profile.unlock_pilot(pilot.id)
 	game.flow.press_start()
 	await _frames(4)
 	var cards: Array = screens.class_cards()

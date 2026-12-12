@@ -171,8 +171,7 @@ func _check_hints() -> void:
 				want = label if need <= 1 else "%s (%d/%d)" % [label, mini(int(_game.progress.count_of(id)), need), need]
 			_report("hint %s" % def.display_name, id != "" and hint == want, "hint \"%s\" for row %s, want \"%s\"" % [hint, id, want])
 		var beat := Achievements.beat_of(id)
-		var screen_hint: String = _game.screens._unlock_hint(def)
-		_report("screen hint %s" % def.display_name, screen_hint == (hint if hint == "" or beat == "" else "%s\n%s" % [hint, beat]), "screens add the beat: \"%s\"" % screen_hint)
+		_report("save %s's story for the reward" % def.display_name, def.starter or (beat != "" and not hint.contains(beat) and Achievements.toast_text(id).ends_with("\n" + beat)), hint)
 	_report("hint with no row", ClassCard.unlock_hint(_stub("no_such_pilot"), null) == "", "unknown pilot")
 	_report("hint Rivet label", ClassCard.unlock_hint(_game.flow.classes[1], _game.progress) == "Open the cage. The runner never clocked out.", "class row label")
 	_report("hint Kest text", ClassCard.unlock_hint(_game.flow.classes[2], _game.progress) == String(_game.flow.classes[2].unlock["label"]), "class row label")

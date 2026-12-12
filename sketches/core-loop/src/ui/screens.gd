@@ -25,7 +25,6 @@ const CampMenu := preload("res://src/ui/camp_menu.gd")
 const CampScrapbook := preload("res://src/ui/camp_scrapbook.gd")
 const JukeboxPage := preload("res://src/ui/jukebox_page.gd")
 const RadioPage := preload("res://src/ui/radio_page.gd")
-const Achievements := preload("res://src/core/achievements.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const EndingSequence := preload("res://src/ui/ending_sequence.gd")
@@ -101,7 +100,7 @@ var _latch_cue
 var _latch_held := 0.0
 var _latch_glyph := ""
 var _stats: HBoxContainer
-var _choices: HBoxContainer
+var _choices: Control
 var _comic_row: HBoxContainer
 var _actions: HFlowContainer
 var _refusal: Label
@@ -134,7 +133,7 @@ var prologue_enabled := true
 var _prologue_line := -1
 var _level_tries := 0
 var _deck: Array = []
-var _deck_for := ""
+var _deck_for: Array = []
 var _deck_lock := {}
 var _deal_wait := 0.0
 const DEAL_AFTER := 0.6
@@ -188,7 +187,9 @@ func setup(game_ref) -> void:
 	_content.add_child(_stats)
 	_comic_row = _row(TIP_GAP)
 	_content.add_child(_comic_row)
-	_choices = _row(CARD_GAP)
+	_choices = Control.new()
+	_choices.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_choices.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_content.add_child(_choices)
 	_actions = HFlowContainer.new()
 	_actions.alignment = FlowContainer.ALIGNMENT_CENTER
@@ -419,7 +420,7 @@ func _on_flow_changed(state: String) -> void:
 	_unstamp()
 	_stats.visible = true
 	_comic_row.visible = true
-	_choices.visible = true
+	_choices.visible = state == "class_select"
 	_actions.visible = true
 	_fit_actions()
 	for row in [_stats, _comic_row, _choices, _actions]:
@@ -434,7 +435,7 @@ func _on_flow_changed(state: String) -> void:
 		"title":
 			game.flow.saved_run()
 			_show(TITLE, Palette.AMBER, FieldNotes.OBJECTIVE)
-			for row in [_stats, _comic_row, _choices]:
+			for row in [_stats, _comic_row]:
 				row.visible = false
 			if game.flow.continue_ready:
 				_action("continue", "key_c", "Continue")
@@ -456,8 +457,6 @@ func _on_flow_changed(state: String) -> void:
 			_show("", Palette.SAND, PILOT_LINE)
 			for row in [_stats, _comic_row, _actions]:
 				row.visible = false
-			var classes: Array = game.flow.classes
-			_choices.add_theme_constant_override("separation", int(_card_gap(classes.size())))
 			while _deal_card():
 				pass
 			for card in _deck:
@@ -521,7 +520,6 @@ func _on_flow_changed(state: String) -> void:
 				body += "\n" + "\n".join(after)
 			_show("RUN COMPLETE" if game.flow.run_won else "RUN OVER", EventKinds.color("run_ended"), body)
 			_show_memo(memo, "\n".join(after))
-			_choices.visible = false
 			if not game.flow.run_won and game.flow.death_tip != "":
 				_show_tip(game.flow.death_tip)
 			_show_chase()
@@ -1174,12 +1172,6 @@ func _open_first_pilot() -> void:
 func _focus_card(card: Control) -> void:
 	if is_instance_valid(card) and card.is_inside_tree() and card.is_visible_in_tree() and get_viewport().gui_get_focus_owner() == null:
 		card.grab_focus()
-
-
-func _unlock_hint(def) -> String:
-	var hint := ClassCard.unlock_hint(def, game.progress)
-	var beat := Achievements.beat_of(Achievements.for_pilot(def.id))
-	return hint if hint == "" or beat == "" else "%s\n%s" % [hint, beat]
 
 
 func refresh_lab_row() -> void:
@@ -1935,15 +1927,31 @@ func _card_width(count: int) -> float:
 
 func _deal_card() -> bool:
 	var classes: Array = game.flow.classes
-	var width := _card_width(classes.size())
-	var wanted := "%s@%d" % [",".join(classes.map(func(def): return String(def.id))), roundi(width)]
+	var pilots: Array = classes.filter(game.pilot_unlocked)
+	var waiting: Array = classes.filter(func(def): return def not in pilots)
+	var seats := ceili(waiting.size() * 0.5)
+	var columns := pilots.size() + seats
+	var width := floorf(_card_width(columns))
+	var wanted := [classes.duplicate(), pilots, width]
 	if wanted != _deck_for:
 		_drop_deck()
 		_deck_for = wanted
 	if _deck.size() >= classes.size():
 		return false
 	var def = classes[_deck.size()]
-	var card := ClassCard.new(def, "key_%d" % (_deck.size() + 1), width)
+	var gap := _card_gap(columns)
+	var compact: bool = waiting.size() > 1 and def in waiting
+	var height := (ClassCard.HEIGHT - CARD_GAP_TIGHT) * 0.5 if compact else ClassCard.HEIGHT
+	var card := ClassCard.new(def, "key_%d" % (_deck.size() + 1), width, height)
+	var column := pilots.find(def) if waiting.size() > 1 else _deck.size()
+	var row := 0
+	if column < 0:
+		var seat := waiting.find(def)
+		column = pilots.size() + seat % seats
+		row = int(seat >= seats)
+	_choices.custom_minimum_size = Vector2(columns * (width + gap) - gap, ClassCard.HEIGHT)
+	card.size = card.custom_minimum_size
+	card.position = Vector2(column * (width + gap), row * (height + CARD_GAP_TIGHT))
 	card.pressed.connect(_press.bind(card.key))
 	_deck.append(card)
 	_lock_card(card)
@@ -1951,7 +1959,7 @@ func _deal_card() -> bool:
 
 
 func _lock_card(card) -> void:
-	var lock := [not game.pilot_unlocked(card.def), _unlock_hint(card.def)]
+	var lock := [not game.pilot_unlocked(card.def), ClassCard.unlock_hint(card.def, game.progress)]
 	if _deck_lock.get(card) != lock:
 		_deck_lock[card] = lock
 		card.set_locked(lock[0], lock[1])
@@ -1963,7 +1971,7 @@ func _drop_deck() -> void:
 			card.free()
 	_deck.clear()
 	_deck_lock.clear()
-	_deck_for = ""
+	_deck_for = []
 
 
 func _deal_cards(delta: float) -> void:
@@ -1978,7 +1986,8 @@ func _deal_cards(delta: float) -> void:
 			stage.reset_intro_idle()
 	if _deal_wait > 0.0 or (stage != null and stage.intro_playing()):
 		return
-	_deal_card()
+	if _deck.size() < game.flow.classes.size():
+		_deal_card()
 
 
 func _notification(what: int) -> void:
@@ -2011,7 +2020,7 @@ func _level_cards() -> void:
 	get_tree().process_frame.disconnect(_level_cards)
 	if not ready:
 		return
-	_level_text(row)
+	_level_text(row.filter(func(c): return c.role_label() != null))
 	var spill: float = row.reduce(func(m, c): return maxf(m, c.overflow()), 0.0)
 	for card in row:
 		card.shrink_preview(spill)
