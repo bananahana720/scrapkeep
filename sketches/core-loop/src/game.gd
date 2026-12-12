@@ -1514,11 +1514,12 @@ func screen_key(key: int) -> bool:
 				return screens.walk_key(key)
 			if screens.walking():
 				return false
-			if key == KEY_SPACE or key == KEY_ENTER:
-				flow.press_start()
-				return true
-			if key == KEY_C and flow.continue_ready:
+			var accept := key in [KEY_SPACE, KEY_ENTER, KEY_KP_ENTER]
+			if flow.continue_ready and (accept or key == KEY_C):
 				flow.resume_run()
+				return true
+			if accept or (key == KEY_N and flow.continue_ready):
+				flow.press_start()
 				return true
 			if key == KEY_H:
 				screens.toggle_help()

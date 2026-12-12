@@ -4,12 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Push := preload("res://tests/workshop/push.gd")
 
-# RS6: the title offers Continue only when the run store holds a valid unfinished run.
-#   - no file: no Continue, the start button reads Start, C does nothing;
-#   - a saved run: Continue leads the title's buttons; C resumes it, and so does a pad's
-#     d-pad (focus lands on the first button) then A;
-#   - an unreadable, newer-schema or invalid file: the title names its cause, offers New run
-#     only, and C does nothing.
+# A valid stage entrance makes Continue the default. New run stays a separate choice.
 
 const DIR := "user://ui_continue_test/"
 const PATH := DIR + "run.json"
@@ -108,6 +103,26 @@ func _run() -> void:
 	await _frames(2)
 	_report("pad continue", on_continue and _game.flow.state_name() == "stage",
 		"d-pad focus on Continue %s; after A flow %s" % [on_continue, _game.flow.state_name()])
+
+	var run_id: String = _game.run.run_id
+	for key in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+		await _boot()
+		_game.screen_key(key)
+		_report("%s confirms Continue without prior navigation" % OS.get_keycode_string(key),
+			_game.flow.in_play() and _game.run.run_id == run_id, _game.flow.state_name())
+		_report("the title clears before the kit opens", not _game.screens.visible, str(_game.screens.visible))
+	await _boot()
+	var start: Button = _game.screens.button_for("start")
+	_report("the saved menu shows both shortcuts", start.key == "key_n" and _game.screens.button_for("continue").key == "key_space", str(_buttons()))
+	_game.screen_key(KEY_N)
+	_report("N still offers a new pilot", _game.flow.state_name() == "class_select", _game.flow.state_name())
+	await _boot()
+	var confirm := InputEventJoypadButton.new()
+	confirm.button_index = JOY_BUTTON_A
+	confirm.pressed = true
+	root.gui_release_focus()
+	_game.screen_key(_game.pad_screen_key(confirm))
+	_report("A without focus resumes the same run", _game.flow.in_play() and _game.run.run_id == run_id, _game.flow.state_name())
 
 	await _bad_file("corrupt file", "{ not json", "unreadable")
 	await _bad_file("newer schema", JSON.stringify({"schema": 99, "generation": 1, "run": {}}), "newer_schema")

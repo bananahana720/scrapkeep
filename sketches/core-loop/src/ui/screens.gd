@@ -425,9 +425,10 @@ func _on_flow_changed(state: String) -> void:
 			for row in [_stats, _comic_row]:
 				row.visible = false
 			if game.flow.continue_ready:
-				_action("continue", "key_c", "Continue")
-			var saved: bool = game.flow.continue_ready or game.flow.saved_run_cause != ""
-			_action("start", "key_space", "New run" if saved else "Play")
+				_action("continue", "key_space", "Continue")
+				_action("start", "key_n", "New run")
+			else:
+				_action("start", "key_space", "New run" if game.flow.saved_run_cause != "" else "Play")
 			_action("camp", "key_k", "Camp")
 			_action("settings", "key_s", "Settings")
 			_action("help", "key_h", "Help")
@@ -526,14 +527,14 @@ func _on_flow_changed(state: String) -> void:
 				_open_ending()
 	_veil_wait = game.flow.victory_veil if state == "victory" and "victory_veil" in game.flow else 0.0
 	_still_wait = state in END_STATES and game.run_moments != null and game.run_moments.still_pending()
-	if _veil_wait > 0.0 or _still_wait:
-		_hide_for_rout()
+	if _veil_wait > 0.0 or _still_wait or state not in MENU_STATES:
+		_hide_menu()
 	else:
-		_fade(state in MENU_STATES)
+		_fade(true)
 	_update_enabled()
 
 
-func _hide_for_rout() -> void:
+func _hide_menu() -> void:
 	if _tween != null:
 		_tween.kill()
 	_veil.modulate.a = 0.0
