@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const HordePool := preload("res://src/combat/horde_pool.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -15,6 +16,8 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	if DisplayServer.get_name() != "headless":
+		await _test_reassigned_slot()
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -134,6 +137,49 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
+func _test_reassigned_slot() -> void:
+	var camera := Camera3D.new()
+	root.add_child(camera)
+	camera.set_orthogonal(8.0, 0.1, 20.0)
+	camera.position.z = 10.0
+	camera.current = true
+	var mesh := BoxMesh.new()
+	var paint := StandardMaterial3D.new()
+	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	paint.albedo_color = Color.RED
+	mesh.material = paint
+	var batch := HordePool.BodyBatch.new()
+	batch.multimesh = MultiMesh.new()
+	batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+	batch.multimesh.instance_count = 2
+	batch.multimesh.visible_instance_count = 0
+	batch.multimesh.mesh = mesh
+	root.add_child(batch)
+	var left := Node3D.new()
+	var right := Node3D.new()
+	root.add_child(left)
+	root.add_child(right)
+	left.position.x = -3.0
+	right.position.x = 3.0
+	await physics_frame
+	batch.attach(left)
+	batch.attach(right)
+	for tick in 4:
+		await physics_frame
+	await RenderingServer.frame_post_draw
+	await physics_frame
+	batch.detach(left)
+	await RenderingServer.frame_post_draw
+	var image := root.get_texture().get_image()
+	var viewport_point := camera.unproject_position(right.position)
+	var point := Vector2i(viewport_point * Vector2(image.get_size()) / root.get_visible_rect().size)
+	var pixel := image.get_pixelv(point)
+	_t.check("The surviving body stays on the right in the first frame after its neighbour dies",
+		pixel.r > 0.75 and pixel.g < 0.1, str(pixel))
+	for node in [camera, batch, left, right]:
+		node.free()
+
+
 func _overflow(pool) -> void:
 	var extras: Array[Node3D] = []
 	var batch
@@ -149,6 +195,11 @@ func _overflow(pool) -> void:
 		var pose: Transform3D = batch.pose(i) if DisplayServer.get_name() == "headless" else batch.multimesh.get_instance_transform(i)
 		aligned = aligned and pose.is_equal_approx(extras[i].global_transform)
 	_t.check("Growing the batch preserves every earlier machine", aligned)
+	if DisplayServer.get_name() != "headless":
+		var spare_ok := true
+		for i in range(extras.size(), batch.multimesh.instance_count):
+			spare_ok = spare_ok and batch.multimesh.get_instance_transform(i).is_equal_approx(Transform3D.IDENTITY)
+		_t.check("Spare transforms cannot spoil the pack's bounds", spare_ok and batch.get_aabb().is_finite())
 	for body in extras:
 		batch.detach(body)
 		body.free()

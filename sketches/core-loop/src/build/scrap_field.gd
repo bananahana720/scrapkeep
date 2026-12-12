@@ -1,5 +1,6 @@
 extends Node3D
 
+const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Panels := preload("res://src/build/panels.gd")
@@ -126,6 +127,9 @@ const CACHE_COLUMN := 14.0
 const CACHE_HEAR := 45.0
 const SPIN_RANGE := 120.0
 
+enum Upload { CURRENT, MOVE, PLACE }
+
+
 class PickupItem:
 	extends RefCounted
 	const KIND_PIECE := 0
@@ -147,7 +151,7 @@ class PickupItem:
 	var bucket_kind := KIND_PIECE
 	var bucket_idx := 0
 	var mm_slot := -1
-	var mm_dirty := false
+	var upload := Upload.CURRENT
 	var cached_variant := -1
 	var grid_key := 0
 	var in_grid := false
@@ -505,8 +509,7 @@ func _make_multimesh_node(mesh: Mesh, material: Material, capacity: int) -> Mult
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = mesh
-	mm.instance_count = maxi(1, capacity)
-	mm.visible_instance_count = 0
+	InstanceBuffer.reserve(mm, maxi(1, capacity))
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.material_override = material
@@ -555,18 +558,19 @@ func _rebuild_multimeshes() -> void:
 		if entry is PickupItem:
 			var item := entry as PickupItem
 			item.mm_slot = -1
-			item.mm_dirty = false
+			item.upload = Upload.CURRENT
 			_bucket_add(item)
 	_mm_counts_dirty = true
 	_mm_dirty = true
 
 
-func _mark_mm_dirty(item: PickupItem) -> void:
+func _mark_mm_dirty(item: PickupItem, update := Upload.MOVE) -> void:
 	if item.mm_slot < 0:
 		return
-	if not item.mm_dirty:
-		item.mm_dirty = true
+	if item.upload == Upload.CURRENT:
 		_dirty_items.append(item)
+	if update == Upload.PLACE or item.upload == Upload.CURRENT:
+		item.upload = update
 	_mm_dirty = true
 
 
@@ -707,7 +711,7 @@ func _bucket_add(item: PickupItem) -> void:
 		item.mm_slot = bucket.size()
 		bucket.append(item)
 	_mm_counts_dirty = true
-	_mark_mm_dirty(item)
+	_mark_mm_dirty(item, Upload.PLACE)
 
 
 func _bucket_remove(item: PickupItem) -> void:
@@ -726,18 +730,20 @@ func _bucket_remove(item: PickupItem) -> void:
 		var tail := bucket[last_idx] as PickupItem
 		bucket[slot] = tail
 		tail.mm_slot = slot
-		_mark_mm_dirty(tail)
+		_mark_mm_dirty(tail, Upload.PLACE)
 	bucket.pop_back()
 	item.mm_slot = -1
-	item.mm_dirty = false
+	item.upload = Upload.CURRENT
 	_mm_counts_dirty = true
 	_mm_dirty = true
 
 
-func _ensure_multimesh_capacity(mm: MultiMesh, needed: int) -> void:
-	if needed > mm.instance_count:
-		mm.visible_instance_count = 0
-		mm.instance_count = maxi(needed, mm.instance_count * 2)
+func _fit_bucket(mm: MultiMesh, bucket: Array) -> void:
+	if bucket.size() > mm.instance_count:
+		InstanceBuffer.reserve(mm, maxi(bucket.size(), mm.instance_count * 2))
+		for item: PickupItem in bucket:
+			_mark_mm_dirty(item, Upload.PLACE)
+	mm.visible_instance_count = bucket.size()
 
 
 func _flush_pending_folds() -> void:
@@ -789,36 +795,15 @@ func _sync_multimeshes_now() -> void:
 	_mm_dirty = false
 	if _cog_mm == null:
 		return
-	var resized := false
-	for i in _piece_mms.size():
-		var bucket: Array = _piece_buckets[i]
-		var mm: MultiMesh = _piece_mms[i].multimesh
-		if bucket.size() > mm.instance_count:
-			mm.visible_instance_count = 0
-			mm.instance_count = maxi(bucket.size(), mm.instance_count * 2)
-			for entry in bucket:
-				_mark_mm_dirty(entry as PickupItem)
-			resized = true
-	for i in _recovery_mms.size():
-		var bucket: Array = _rec_buckets[i]
-		var mm: MultiMesh = _recovery_mms[i].multimesh
-		if bucket.size() > mm.instance_count:
-			mm.visible_instance_count = 0
-			mm.instance_count = maxi(bucket.size(), mm.instance_count * 2)
-			for entry in bucket:
-				_mark_mm_dirty(entry as PickupItem)
-			resized = true
-	if _cog_bucket.size() > _cog_mm.multimesh.instance_count:
-		var mm: MultiMesh = _cog_mm.multimesh
-		mm.visible_instance_count = 0
-		mm.instance_count = maxi(_cog_bucket.size(), mm.instance_count * 2)
-		for entry in _cog_bucket:
-			_mark_mm_dirty(entry as PickupItem)
-		resized = true
-	var cog_mm := _cog_mm.multimesh
+	if _mm_counts_dirty:
+		_mm_counts_dirty = false
+		for i in _piece_mms.size():
+			_fit_bucket(_piece_mms[i].multimesh, _piece_buckets[i])
+		for i in _recovery_mms.size():
+			_fit_bucket(_recovery_mms[i].multimesh, _rec_buckets[i])
+		_fit_bucket(_cog_mm.multimesh, _cog_bucket)
 	for item in _dirty_items:
-		item.mm_dirty = false
-		if item.mm_slot < 0:
+		if item.mm_slot < 0 or item.upload == Upload.CURRENT:
 			continue
 		var xf: Transform3D
 		if item.rotation == Vector3.ZERO and item.scale == Vector3.ONE:
@@ -832,21 +817,17 @@ func _sync_multimeshes_now() -> void:
 			xf = Transform3D(Basis.from_euler(item.rotation), item.position)
 		else:
 			xf = Transform3D(Basis.from_euler(item.rotation).scaled(item.scale), item.position)
-		if item.bucket_kind == PickupItem.KIND_COG:
-			cog_mm.set_instance_transform(item.mm_slot, xf)
+		var mm := _cog_mm.multimesh
+		if item.bucket_kind == PickupItem.KIND_PIECE:
+			mm = _piece_mms[item.bucket_idx].multimesh
 		elif item.bucket_kind == PickupItem.KIND_RECOVERY:
-			_recovery_mms[item.bucket_idx].multimesh.set_instance_transform(item.mm_slot, xf)
-		else:
-			_piece_mms[item.bucket_idx].multimesh.set_instance_transform(item.mm_slot, xf)
+			mm = _recovery_mms[item.bucket_idx].multimesh
+		mm.set_instance_transform(item.mm_slot, xf)
+		if item.upload == Upload.PLACE:
+			mm.reset_instance_physics_interpolation(item.mm_slot)
+		item.upload = Upload.CURRENT
 	_dirty_items.clear()
 	_mm_dirty = false
-	if _mm_counts_dirty or resized:
-		_mm_counts_dirty = false
-		for i in _piece_mms.size():
-			_piece_mms[i].multimesh.visible_instance_count = (_piece_buckets[i] as Array).size()
-		for i in _recovery_mms.size():
-			_recovery_mms[i].multimesh.visible_instance_count = (_rec_buckets[i] as Array).size()
-		_cog_mm.multimesh.visible_instance_count = _cog_bucket.size()
 
 
 func _make_panel() -> MeshInstance3D:
@@ -872,7 +853,7 @@ func _recycle(item) -> void:
 	var pi := item as PickupItem
 	if pi != null:
 		pi.mm_slot = -1
-		pi.mm_dirty = false
+		pi.upload = Upload.CURRENT
 		pi.items_slot = -1
 		pi.moving_slot = -1
 		if _pickup_pool.size() < PICKUP_POOL_MAX:
@@ -1613,7 +1594,7 @@ func _add(at: Vector3, mesh: Mesh = null, material: Material = null, explicit_ki
 	item.is_caught = false
 	item.is_recovery = false
 	item.mm_slot = -1
-	item.mm_dirty = false
+	item.upload = Upload.CURRENT
 	item.mesh = mesh if mesh != null else _mesh
 	item.material_override = material if material != null else _material
 	if explicit_kind >= 0:

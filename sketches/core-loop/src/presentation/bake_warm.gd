@@ -391,7 +391,7 @@ func _warm_stage_extras(world: int = 1) -> void:
 			cmm.transform_format = MultiMesh.TRANSFORM_3D
 			cmm.mesh = hchunk_mesh
 			cmm.instance_count = 1
-			cmm.visible_instance_count = 1
+			cmm.set_instance_transform(0, Transform3D.IDENTITY)
 			var cmmi := MultiMeshInstance3D.new()
 			cmmi.multimesh = cmm
 			cmmi.material_override = piece_mat

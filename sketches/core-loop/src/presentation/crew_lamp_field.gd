@@ -1,5 +1,6 @@
 extends MultiMeshInstance3D
 
+const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const Palette := preload("res://src/core/palette.gd")
 
 
@@ -57,8 +58,7 @@ func _init() -> void:
 	multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	multimesh.use_custom_data = true
 	multimesh.mesh = lens()
-	multimesh.instance_count = FIELD_ROOM
-	multimesh.visible_instance_count = 0
+	InstanceBuffer.reserve(multimesh, FIELD_ROOM)
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -66,9 +66,10 @@ func join(lamp: Node3D) -> void:
 	if _lamps.has(lamp):
 		return
 	if _lamps.size() >= multimesh.instance_count:
-		multimesh.instance_count *= 2
+		InstanceBuffer.reserve(multimesh, multimesh.instance_count * 2)
 	_lamps.append(lamp)
 	multimesh.visible_instance_count = _lamps.size()
+	_reseat = true
 
 
 func leave(lamp: Node3D) -> void:
@@ -78,6 +79,7 @@ func leave(lamp: Node3D) -> void:
 	_lamps[at] = _lamps[_lamps.size() - 1]
 	_lamps.pop_back()
 	multimesh.visible_instance_count = _lamps.size()
+	_reseat = true
 
 
 func lamps() -> int:
@@ -85,7 +87,8 @@ func lamps() -> int:
 
 
 const FACE := Basis(Vector3.RIGHT, PI / 2.0)
-var _lamp_accum := 0.032
+var _lamp_accum := 0.0
+var _reseat := false
 
 
 func _process(delta: float) -> void:
@@ -93,7 +96,7 @@ func _process(delta: float) -> void:
 		return
 	if _lamps.size() > 12:
 		_lamp_accum += delta
-		if _lamp_accum < 0.032:
+		if _lamp_accum < 0.032 and not _reseat:
 			return
 		_lamp_accum = 0.0
 	var to_field := global_transform.affine_inverse()
@@ -101,6 +104,9 @@ func _process(delta: float) -> void:
 		var lamp := _lamps[i]
 		multimesh.set_instance_transform(i, _placed(to_field, lamp))
 		multimesh.set_instance_custom_data(i, Color(lamp.energy(), lamp.tint(), lamp.danger(), 0.0))
+	if _reseat:
+		multimesh.reset_instances_physics_interpolation()
+		_reseat = false
 
 
 func place(lamp: Node3D) -> Transform3D:

@@ -1,5 +1,6 @@
 extends Node
 
+const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const Palette := preload("res://src/core/palette.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -1560,8 +1561,7 @@ func _build_aura() -> void:
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_colors = true
 	mm.mesh = mesh
-	mm.instance_count = MOTES
-	mm.visible_instance_count = 0
+	InstanceBuffer.reserve(mm, MOTES)
 	_aura = MultiMeshInstance3D.new()
 	_aura.name = "MightAura"
 	_aura.multimesh = mm
@@ -1577,6 +1577,7 @@ func motes_shown() -> int:
 func _draw_aura(delta: float) -> void:
 	var mm := _aura.multimesh
 	var n := _mote_colors.size()
+	var previous := mm.visible_instance_count
 	mm.visible_instance_count = n
 	if n == 0:
 		return
@@ -1602,6 +1603,8 @@ func _draw_aura(delta: float) -> void:
 		mm.set_instance_transform(i, Transform3D(basis, at))
 		var c: Color = heat_tint(_mote_colors[i])
 		mm.set_instance_color(i, c.lerp(Color.WHITE, FlashGuard.whiten(0.6 * _mote_flare)))
+		if i >= previous:
+			mm.reset_instance_physics_interpolation(i)
 
 
 const _RIM_SHADER := """
@@ -2233,6 +2236,7 @@ func _flash(slot: int, at: Vector3) -> void:
 	_flash_pos[slot] = at
 	_flashes.multimesh.set_instance_transform(slot, Transform3D(Basis.from_scale(Vector3.ONE * FLASH_SIZE), at))
 	_flashes.multimesh.set_instance_custom_data(slot, Color(FlashGuard.alpha(1.0), 0, 0, 0))
+	_flashes.multimesh.reset_instance_physics_interpolation(slot)
 	_flashes.visible = true
 	spawned["rivet_flash"] = spawned.get("rivet_flash", 0) + 1
 
@@ -2243,6 +2247,7 @@ func _end_flash(slot: int) -> void:
 	_flash_age[slot] = -1.0
 	_flashes.multimesh.set_instance_transform(slot, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 	_flashes.multimesh.set_instance_custom_data(slot, Color(0, 0, 0, 0))
+	_flashes.multimesh.reset_instance_physics_interpolation(slot)
 
 
 func _step_flashes(delta: float) -> void:
@@ -2268,6 +2273,7 @@ func _eject(at: Vector3, frame: Basis, outboard: float) -> void:
 	_casing_axis[i] = (frame * Vector3(0.3 * outboard, 0.2, 1.0)).normalized()
 	_casing_basis[i] = frame * Basis(Vector3.RIGHT, PI * 0.5)
 	_draw_casing(i)
+	_casings.multimesh.reset_instance_physics_interpolation(i)
 	_casings.visible = true
 	spawned["rivet_casing"] = spawned.get("rivet_casing", 0) + 1
 
@@ -2277,6 +2283,7 @@ func _end_casing(i: int) -> void:
 		return
 	_casing_age[i] = -1.0
 	_casings.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
+	_casings.multimesh.reset_instance_physics_interpolation(i)
 
 
 func _draw_casing(i: int) -> void:

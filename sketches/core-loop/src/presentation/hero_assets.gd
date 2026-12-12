@@ -1,5 +1,6 @@
 extends Node
 
+const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const LineView := preload("res://src/presentation/line_view.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const CarrierBank := preload("res://src/presentation/carrier_bank.gd")
@@ -2462,8 +2463,7 @@ func _register_chunk_batch(acc_node: Node, key: String, source_mesh: Mesh, chunk
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = _chunk_batch_template(key, source_mesh)
-		mm.instance_count = Accretion.MAX_CHUNKS
-		mm.visible_instance_count = 0
+		InstanceBuffer.reserve(mm, Accretion.MAX_CHUNKS)
 		var mm_node := MultiMeshInstance3D.new()
 		mm_node.name = "HeroChunks_" + key
 		mm_node.multimesh = mm
@@ -2498,6 +2498,7 @@ func _sync_accretion_batches(acc_node: Node) -> void:
 		var prev_up = rec.get("last_up")
 		if in_tree and prev_up is Vector3 and (prev_up as Vector3).distance_squared_to(up_local) < 0.002 and int(rec.get("last_n", -1)) == chunks.size():
 			continue
+		var previous := mm_node.multimesh.visible_instance_count
 		var write := 0
 		var need_clean := false
 		for i in chunks.size():
@@ -2515,6 +2516,8 @@ func _sync_accretion_batches(acc_node: Node) -> void:
 				var up := pos.dot(up_local) / pos_len if pos_len > 0.0001 else 0.0
 				tuck = 1.0 - smoothstep(TUCK_FROM, TUCK_GONE, up)
 			mm_node.multimesh.set_instance_transform(write, chunk.transform if tuck >= 0.999 else chunk.transform.scaled_local(Vector3.ONE * tuck))
+			if need_clean or write >= previous:
+				mm_node.multimesh.reset_instance_physics_interpolation(write)
 			write += 1
 		chunks.resize(write)
 		mm_node.multimesh.visible_instance_count = write

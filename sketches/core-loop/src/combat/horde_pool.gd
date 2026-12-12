@@ -1,5 +1,6 @@
 extends RefCounted
 
+const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const Palette := preload("res://src/core/palette.gd")
 const HordeSkin := preload("res://src/combat/horde_skin.gd")
 const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
@@ -42,13 +43,15 @@ class BodyBatch extends MultiMeshInstance3D:
 	func attach(body: Node3D) -> void:
 		var slot := _bodies.size()
 		if slot == multimesh.instance_count:
-			multimesh.instance_count = maxi(1, slot * 2)
+			InstanceBuffer.reserve(multimesh, maxi(1, slot * 2))
 			for i in slot:
 				multimesh.set_instance_transform(i, _poses[i])
+			multimesh.reset_instances_physics_interpolation()
 		_bodies.append(body)
 		_poses.append(body.global_transform)
 		multimesh.set_instance_transform(slot, _poses[slot])
 		multimesh.visible_instance_count = slot + 1
+		multimesh.reset_instance_physics_interpolation(slot)
 		if slot == 0:
 			show()
 
@@ -68,6 +71,7 @@ class BodyBatch extends MultiMeshInstance3D:
 			_bodies[slot] = _bodies[last]
 			_poses[slot] = _poses[last]
 			multimesh.set_instance_transform(slot, _poses[slot])
+			multimesh.reset_instance_physics_interpolation(slot)
 		_bodies.pop_back()
 		_poses.pop_back()
 		multimesh.visible_instance_count = last
@@ -210,6 +214,7 @@ func spawn_death_scatter(at: Vector3, direction: Vector3, count: int, seconds: f
 		rec["landed"] = false
 		rec["color"] = tint
 		rec["size"] = 1.0
+		rec["slot"] = -1
 		_scatter_shards.append(rec)
 
 
@@ -283,6 +288,9 @@ func step_scatter(delta: float) -> void:
 		var xf := Transform3D((shard["turn"] as Basis) * float(shard.get("size", 1.0)), shard["pos"])
 		_scatter_mm.set_instance_transform(i, xf)
 		_scatter_mm.set_instance_color(i, shard["color"])
+		if shard["slot"] != i:
+			_scatter_mm.reset_instance_physics_interpolation(i)
+			shard["slot"] = i
 
 
 func cache_dressing(kind: String, pivot: Node3D) -> void:
@@ -373,8 +381,7 @@ func _ensure_scatter_multimesh() -> void:
 	_scatter_mm = MultiMesh.new()
 	_scatter_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_scatter_mm.use_colors = true
-	_scatter_mm.instance_count = MAX_SCATTER_SHARDS
-	_scatter_mm.visible_instance_count = 0
+	InstanceBuffer.reserve(_scatter_mm, MAX_SCATTER_SHARDS)
 	_scatter_mm.mesh = _scatter_mesh
 	_scatter_mmi = MultiMeshInstance3D.new()
 	_scatter_mmi.name = "PooledDeathScatter"
@@ -403,8 +410,7 @@ func attach_proxy(kind: String, body: Node3D) -> BodyBatch:
 static func _new_batch(geometry: ArrayMesh, count: int) -> BodyBatch:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.instance_count = count
-	mm.visible_instance_count = 0
+	InstanceBuffer.reserve(mm, count)
 	mm.mesh = geometry
 	var batch := BodyBatch.new()
 	batch.multimesh = mm

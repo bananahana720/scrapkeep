@@ -169,6 +169,7 @@ func release(aim: Vector3) -> void:
 	_ring_from[i] = tip()
 	_ring_aim[i] = dir.normalized()
 	_draw_ring(i)
+	_rings.multimesh.reset_instance_physics_interpolation(i)
 	spawned["release"] = spawned.get("release", 0) + 1
 
 
@@ -379,6 +380,7 @@ func _end_ring(i: int) -> void:
 	_ring_age[i] = -1.0
 	_rings.multimesh.set_instance_transform(i, Transform3D(Basis.from_scale(Vector3.ZERO), Vector3.ZERO))
 	_rings.multimesh.set_instance_custom_data(i, Color(0, 0, 0, 0))
+	_rings.multimesh.reset_instance_physics_interpolation(i)
 
 
 func _oldest_ring() -> int:

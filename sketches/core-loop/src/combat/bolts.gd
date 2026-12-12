@@ -1,5 +1,6 @@
 extends Node3D
 
+const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const Density := preload("res://src/presentation/density.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -46,7 +47,6 @@ var fired := 0
 var _bolts: Array = []
 var _multimesh: MultiMesh
 var _rivet_muzzle_shot := 0
-var _drawn: Array = [Transform3D.IDENTITY, Color.WHITE]
 
 
 static func bolt_mesh() -> ArrayMesh:
@@ -113,8 +113,7 @@ func setup() -> void:
 	_multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	_multimesh.use_colors = true
 	_multimesh.use_custom_data = true
-	_multimesh.instance_count = MAX_LIVE
-	_multimesh.visible_instance_count = 0
+	InstanceBuffer.reserve(_multimesh, MAX_LIVE)
 	_multimesh.mesh = bolt_mesh()
 	var view := MultiMeshInstance3D.new()
 	view.multimesh = _multimesh
@@ -172,6 +171,7 @@ func fire(bolt: Dictionary) -> void:
 	bolt["pierce"] = int(bolt.get("pierce", 0))
 	bolt["exclude"] = (bolt.get("exclude", []) as Array).duplicate()
 	bolt["acts"] = 0
+	bolt["draw_slot"] = -1
 	_bolts.append(bolt)
 	fired += 1
 	peak_live = maxi(peak_live, _bolts.size())
@@ -585,7 +585,6 @@ func _process(_delta: float) -> void:
 		return
 	var alpha := crowd_alpha(count)
 	var tail := Density.SHED_STREAK_SCALE if Density.live().sheds("bolt_tails") else 1.0
-	var drawn := _drawn
 	for i in count:
 		var bolt: Dictionary = _bolts[i]
 		var dir: Vector3 = bolt["dir"]
@@ -610,9 +609,11 @@ func _process(_delta: float) -> void:
 		var side := width(bolt)
 		var basis := Basis.looking_at(vis_dir, up_hint) * Basis.from_scale(Vector3(side, side, streak))
 		_multimesh.set_instance_transform(i, Transform3D(basis, head - vis_dir * streak * 0.5))
-		drawn[1] = Color(tint(bolt), alpha)
-		_multimesh.set_instance_color(i, drawn[1])
+		_multimesh.set_instance_color(i, Color(tint(bolt), alpha))
 		_multimesh.set_instance_custom_data(i, custom_data(bolt))
+		if bolt["draw_slot"] != i:
+			_multimesh.reset_instance_physics_interpolation(i)
+			bolt["draw_slot"] = i
 
 
 static func _draw_offset(bolt: Dictionary) -> Vector3:

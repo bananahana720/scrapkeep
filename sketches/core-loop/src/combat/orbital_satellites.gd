@@ -1,5 +1,6 @@
 extends Node3D
 
+const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Synergies := preload("res://src/build/synergies.gd")
@@ -206,8 +207,7 @@ func _build_visuals() -> void:
 	_satellite_mm.transform_format = MultiMesh.TRANSFORM_3D
 	_satellite_mm.use_colors = true
 	_satellite_mm.mesh = build_rotor_drone_mesh()
-	_satellite_mm.instance_count = MAX_SATELLITES
-	_satellite_mm.visible_instance_count = 0
+	InstanceBuffer.reserve(_satellite_mm, MAX_SATELLITES)
 	var sat_mat := StandardMaterial3D.new()
 	sat_mat.vertex_color_use_as_albedo = true
 	sat_mat.vertex_color_is_srgb = true
@@ -757,7 +757,9 @@ func _step_orbitals(delta: float, enemies: Array) -> void:
 	if furnace:
 		dmg *= float(furnace_row.get("bonus_damage_mult", ORBITAL_FURNACE_MULT))
 	_satellite_positions.clear()
+	var previous := 0
 	if _satellite_mm != null:
+		previous = _satellite_mm.visible_instance_count
 		_satellite_mm.visible_instance_count = count
 	var sh_orb = _horde_spatial_hash()
 	var orb_pool: Array = sh_orb.query_radius(centre, radius + ORBIT_HIT_RADIUS + 2.5, 0.5) if sh_orb != null else enemies
@@ -776,6 +778,8 @@ func _step_orbitals(delta: float, enemies: Array) -> void:
 			var base_col: Color = Palette.COPPER if furnace else ORBITAL_COLORS[i % ORBITAL_COLORS.size()]
 			var col := base_col.lerp(Palette.AMBER, clampf(0.14 * float(tier), 0.0, 0.45))
 			_satellite_mm.set_instance_color(i, col)
+			if i >= previous:
+				_satellite_mm.reset_instance_physics_interpolation(i)
 		if sh_orb != null and orb_hits >= 1:
 			continue
 		for enemy in orb_pool:
