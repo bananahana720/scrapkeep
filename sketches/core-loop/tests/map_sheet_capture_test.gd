@@ -4,8 +4,8 @@ extends SceneTree
 # world 1 park's stage graph. Headless, with no game: on the dam and the flume the beam mode gives 8 riding-line poses
 # with finite places and headings, the first at the drop-in, the last two within the tool's NEAR_TOLERANCE_M of 150 m
 # and 50 m from the real beam's foot (the landmark placed through park_recipes), every one apart and with the beam
-# inside MAX_BEARING_DEG of the camera. The dam's lines reach both near reads; the flume's end at its beacon 99 m out,
-# so its 50 m read stands on open sighted ground off the lines and says so (on_line false). The silhouette mode gives
+# inside MAX_BEARING_DEG of the camera. A line has priority within one grid cell. The nearest sighted
+# Flume line misses the 50 m target by 9.46 m, so the last shot uses open ground. The silhouette mode gives
 # one pose a COUNTS row with 2 to 5 machines on ground line nodes, and a control run shows exactly one fewer. Argument
 # parsing, the sheet grid, the bearing helpers and the silhouette compositing are pure; hiding the scene, a machine's
 # drawn box and the fog-proof check run on small built nodes.
@@ -131,6 +131,9 @@ func _beam_poses(map_id: String, graph, park: Dictionary, axis: Vector2, foot_y:
 	t.near("%s pose 8 stands about 50 m out" % map_id, poses[7]["distance_m"], 50.0, Tool.NEAR_TOLERANCE_M)
 	t.eq("%s near reads on the lines" % map_id, [poses[6]["on_line"], poses[7]["on_line"]], [true, map_id != "park_flume"])
 	var f8: int = graph.flags(poses[7]["node"])
+	if not poses[7]["on_line"]:
+		t.check("%s open-ground fallback is off the line and closer than one metre" % map_id,
+			f8 & ParkGraph.LINE == 0 and absf(poses[7]["distance_m"] - 50.0) < 1.0, str(poses[7]))
 	t.check("%s 50 m read stands on open sighted ground the ball can reach" % map_id, f8 & ParkGraph.SIGHT_OK != 0
 		and f8 & (ParkGraph.LINE | ParkGraph.OPEN) != 0 and f8 & ParkGraph.UNDER == 0 and is_finite(graph.d_landmark_node(poses[7]["node"])))
 	var ride_ok := true
