@@ -2795,7 +2795,7 @@ func _tend_hum() -> void:
 	if not standing:
 		_stop_hum()
 		return
-	hum_pitch = hum_ratio(player.shown_position().distance_to(kit.anchor)) if kit.on_body else 1.0
+	hum_pitch = hum_ratio(player.shown_position().distance_to(kit.anchor)) if kit.on_body else pow(2.0, player.swing_gain())
 	if _sfx != null and _hum_voice != AudioStreamPlaybackPolyphonic.INVALID_ID:
 		_sfx.set_stream_pitch_scale(_hum_voice, hum_pitch)
 

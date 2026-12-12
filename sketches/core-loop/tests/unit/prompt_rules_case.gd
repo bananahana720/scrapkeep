@@ -269,8 +269,16 @@ static func _let_go(t, glyphs, profile, game) -> void:
 	glyphs.step(DT, _view(["winch"], "world", true))
 	t.eq("a first swing shows the winch as soon as the hook catches", glyphs.shown_prompts(), ["winch"])
 	t.eq("a first swing names the bound reel key", glyphs.shown_glyphs(), ["key_z"])
-	glyphs.step(DT, _view(["winch"], "world", true, true))
-	t.eq("pressing the winch replaces its prompt with the release", glyphs.shown_prompts(), ["letgo"])
+	var pull := _view(["winch"], "world", true, true)
+	pull.swing_gain = 0.0
+	glyphs.step(DT, pull)
+	t.eq("pulling straight at the hook keeps the winch cue", glyphs.shown_prompts(), ["winch"])
+	pull.swing_gain = 1.0
+	glyphs.step(DT, pull)
+	t.eq("the powered swing replaces the winch cue with the release", glyphs.shown_prompts(), ["letgo"])
+	pull.swing_gain = 0.6
+	glyphs.step(DT, pull)
+	t.eq("the cue stays up as the ball swings past", glyphs.shown_prompts(), ["letgo"])
 	_fresh(glyphs, profile)
 	var shown_on := []
 	for latch in 4:

@@ -111,6 +111,8 @@ func _drop(hook: bool) -> float:
 	var caught := false
 	var height := 0.0
 	var distance := 0.0
+	var cue_at := -1.0
+	var dropped := false
 	for i in 5 * hz:
 		var at: Vector3 = player.shown_position()
 		distance = (at - start).dot(heading)
@@ -119,6 +121,11 @@ func _drop(hook: bool) -> float:
 			source.hold["harpoon_held"] = true
 		if hook and player.kit.hooked:
 			caught = true
+			if "LET GO" in game.hud.key_glyphs.drawn_words():
+				if cue_at < 0.0:
+					cue_at = distance
+			elif cue_at >= 0.0:
+				dropped = true
 			source.hold["winch_held"] = distance > 10.0
 			if distance >= 42.0:
 				source.press = {"harpoon_released": true}
@@ -132,6 +139,8 @@ func _drop(hook: bool) -> float:
 		await physics_frame
 	source.hold = {}
 	if hook:
+		t.check("the release cue waits for the swing and stays visible under the hook",
+			cue_at > 10.0 and cue_at < 40.0 and not dropped, "first seen at %.1f m, lost %s" % [cue_at, dropped])
 		t.check("the starting view catches a line and releases into open air", caught and not player.kit.hooked and height > 3.0, str(height))
 	t.check("driving through the intake clears both piers, hook %s" % hook, distance >= 62.0 and exit_speed >= speed, str(distance))
 	return exit_speed

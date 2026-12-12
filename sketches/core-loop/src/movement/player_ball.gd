@@ -1255,6 +1255,16 @@ func _read_mass() -> void:
 	kit.mass_q = clampf(mass / Augments.MASS_FULL, 0.0, 1.0)
 
 
+# Fraction of the available sling impulse that carries us forward or up.
+func swing_gain() -> float:
+	if not kit.hooked or kit.on_body:
+		return 0.0
+	var v: Vector3 = state.velocity
+	var push := Augments.swing_sling_velocity(v, kit.anchor - ball_position(), kit.rope) - v
+	var travel := Vector3(v.x, maxf(0.0, v.y), v.z)
+	return clampf(push.dot(travel) / maxf(0.01, v.length_squared() * Augments.SWING_APEX_IMPULSE), 0.0, 1.0)
+
+
 func _pole_exit() -> void:
 	if not kit.hooked:
 		return
@@ -1266,8 +1276,7 @@ func _pole_exit() -> void:
 		var share := Augments.POLE_EXIT_SABLE if class_def != null and class_def.id == "pylon_engineer" else Augments.POLE_EXIT
 		_rigid.set_velocity_now(Augments.pole_exit(v, to_body.normalized(), share))
 	elif not kit.on_body or Augments.anchor_line(kit.anchor_body):
-		var sling_share := Augments.SWING_APEX_IMPULSE
-		var launch := Augments.swing_sling_velocity(v, to_body, kit.rope, sling_share)
+		var launch := Augments.swing_sling_velocity(v, to_body, kit.rope)
 		_rigid.set_velocity_now(launch)
 		if not launch.is_equal_approx(v):
 			swing_launched.emit(shown_position())

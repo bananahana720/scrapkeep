@@ -26,6 +26,7 @@ const ULTIMATE_WORD := "ULTIMATE"
 const MAX_PROMPTS := 2
 const RETIRE_AFTER := {"harpoon": 3, "winch": 3, "smash": 5, "boost": 3, "interact": 3, "jump": 3, "letgo": 3, "ultimate": 3}
 const LINE_STAND := 1.5
+const RELEASE_GAIN := 0.8
 const FAIL_RETURN := 3.0
 const IDLE_RETURN := 90.0
 const KEY_H := 28.0
@@ -45,6 +46,7 @@ var _free := {}
 var _letgo_latch := 0
 var _stood := 0.0
 var _winch_held := false
+var _release_cued := false
 var _line := ""
 var _points := {}
 var _vault := Vector3.INF
@@ -94,6 +96,7 @@ func new_run() -> void:
 		_free[verb] = 0.0
 	_stood = 0.0
 	_winch_held = false
+	_release_cued = false
 	_letgo_latch = 0
 	_boost_wait = 0.0
 	shown = []
@@ -193,7 +196,8 @@ static func view_of(player) -> Dictionary:
 		"airborne": not player.state.grounded,
 		"fast": player.speed_tier() >= SpeedTier.FAST,
 		"winching": kit.winching,
-		"points": {"harpoon": kit.aim.get("point", Vector3.INF), "winch": kit.anchor, "boost": player.shown_position(),
+		"swing_gain": player.swing_gain() if kit.winching else 0.0,
+		"points": {"harpoon": kit.aim.get("point", Vector3.INF), "winch": kit.anchor if kit.on_body else player.shown_position(), "boost": player.shown_position(),
 			"interact": player.shown_position(), "jump": player.shown_position()},
 	}
 
@@ -234,6 +238,7 @@ func step(delta: float, view: Dictionary) -> void:
 	if view["winching"] and not _winch_held:
 		record_use("winch")
 	_winch_held = view["winching"]
+	_release_cued = _winch_held and (_release_cued or float(view.get("swing_gain", 0.0)) >= RELEASE_GAIN)
 	if line == "" or view["winching"]:
 		_stood = 0.0
 	else:
@@ -242,16 +247,17 @@ func step(delta: float, view: Dictionary) -> void:
 	if _vault != Vector3.INF:
 		_points["jump"] = _vault
 	_line = line
-	var first_pull: bool = line == "world" and ready["winch"] and profile.uses("winch") == 0 and _stood < LINE_STAND
+	var teach_pull: bool = line == "world" and ready["winch"] and (
+		(_winch_held and not _release_cued) or (profile.uses("winch") == 0 and _stood < LINE_STAND))
 	var candidates: Array = []
 	for verb in PROMPT_VERBS:
-		if not ready[verb] or (verb == "winch" and _stood < LINE_STAND and not first_pull):
+		if not ready[verb] or (verb == "winch" and _stood < LINE_STAND and not teach_pull):
 			continue
 		if _first[verb] or _forced[verb] > 0.0 or _revived[verb] or not retired(verb, line) or (verb == "jump" and vault_open):
 			var word := word_for(verb, line, _word_state(verb, view))
 			assert(word != "", "the %s prompt has no word (a key and an icon alone read as nothing)" % verb)
 			candidates.append({"verb": verb, "state": _state_of(verb, view), "word": word})
-	if line == "world" and not first_pull and _letgo_latch >= 1 and _letgo_latch <= RETIRE_AFTER[LETGO]:
+	if line == "world" and not teach_pull and _letgo_latch >= 1 and _letgo_latch <= RETIRE_AFTER[LETGO]:
 		candidates.append({"verb": LETGO, "state": _state_of("winch", view), "word": LETGO_WORD})
 	if candidates.size() > 1:
 		candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -295,7 +301,7 @@ func vault_anchor() -> Vector3:
 
 
 func prompt_point(verb: String) -> Vector3:
-	return _points.get(verb, Vector3.INF)
+	return _points.get("winch" if verb == LETGO else verb, Vector3.INF)
 
 
 static func _order(verb: String) -> int:
@@ -309,7 +315,7 @@ static func glyph_of(verb: String) -> String:
 func _drawn(prompt: Dictionary) -> bool:
 	if prompt["verb"] in RETICLE_VERBS:
 		return true
-	var world: Vector3 = _points.get("winch" if prompt["verb"] == LETGO else prompt["verb"], Vector3.INF)
+	var world := prompt_point(prompt["verb"])
 	if world == Vector3.INF:
 		return false
 	var camera = game.get("camera")
@@ -459,18 +465,14 @@ func _placements() -> Array:
 			var gap := (cam.get_viewport().get_visible_rect().size * 0.5 + Vector2(0.0, AimReticle.meter_radius())).round()
 			out.append({"verb": prompt["verb"], "at": gap, "anchor_x": gap.x, "word": prompt["word"], "glyph": glyph_of(prompt["verb"]), "icon": ""})
 			continue
-		var world: Vector3 = _points.get("winch" if prompt["verb"] == LETGO else prompt["verb"], Vector3.INF)
-		if prompt["verb"] in BALL_VERBS and not (prompt["verb"] == "jump" and _vault != Vector3.INF):
-			world = ball
-		var at := cam.unproject_position(world).round()
+		var verb: String = prompt.verb
+		var by_ball := (verb in BALL_VERBS and not (verb == "jump" and _vault != Vector3.INF)) \
+			or (_line == "world" and verb in ["winch", LETGO])
+		var at := cam.unproject_position(ball if by_ball else prompt_point(verb)).round()
 		var anchor_x := at.x
-		if prompt["verb"] == "jump" and _vault != Vector3.INF:
-			at += AIM_OFFSET
-		elif prompt["verb"] in BALL_VERBS:
+		if by_ball:
 			at += BALL_OFFSET + Vector2(0.0, STACK * stacked)
 			stacked += 1
-		elif prompt["verb"] == LETGO:
-			at += AIM_OFFSET + Vector2(0.0, STACK if "winch" in shown_prompts() else 0.0)
 		else:
 			at += AIM_OFFSET
 		out.append({"verb": prompt["verb"], "at": at, "anchor_x": anchor_x, "word": prompt["word"],

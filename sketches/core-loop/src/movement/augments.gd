@@ -725,7 +725,7 @@ static func pole_exit(v: Vector3, to_body: Vector3, share: float) -> Vector3:
 	return out
 
 
-static func swing_sling_velocity(v: Vector3, to_anchor: Vector3, rope: float, share: float,
+static func swing_sling_velocity(v: Vector3, to_anchor: Vector3, rope: float, share := SWING_APEX_IMPULSE,
 		min_speed := SWING_APEX_MIN_SPEED, tension_margin := SWING_TENSION_MARGIN) -> Vector3:
 	var dist := to_anchor.length()
 	if dist < 0.01 or share <= 0.0:

@@ -84,6 +84,7 @@ func _run() -> void:
 	_fails()
 	_motifs()
 	await _hum()
+	await _swing()
 	_game.free()
 	quit(_t.verdict())
 
@@ -281,6 +282,27 @@ func _latch(distance: float) -> Node3D:
 	_player.reset_to(ball)
 	_player.grapple_to(target.global_position, Vector3.UP, target)
 	return target
+
+
+func _swing() -> void:
+	var start: Vector3 = _game.ctx.terrain.drop_point(-45.0, 6.0, 32.0)
+	var hook := start + Vector3.UP * 12.0
+	_player.reset_to(start, Vector3.UP * 12.0)
+	_player.grapple_to(hook)
+	await _sim(2)
+	_step(0.0)
+	var under: float = _audio.hum_pitch
+	_t.check("hauling straight in keeps the cable at its resting note", _audio.hum_on and is_equal_approx(under, 1.0), str(under))
+	_player.release_grapple()
+	await _sim(1)
+	_player.reset_to(start, Vector3.RIGHT * 22.0)
+	_player.grapple_to(hook)
+	await _sim(3)
+	_step(0.0)
+	_t.check("the world line rises an octave across the swing", _audio.hum_on and _audio.hum_pitch >= 1.9 and _audio.hum_pitch <= 2.0, str(_audio.hum_pitch))
+	_player.release_grapple()
+	await _sim(1)
+	_t.check("releasing the swing stops the rising note", not _audio.hum_on and is_equal_approx(_audio.hum_pitch, 1.0))
 
 
 func _hum() -> void:
