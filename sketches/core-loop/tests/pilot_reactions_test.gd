@@ -361,6 +361,8 @@ func _check_a9_morph_driver() -> void:
 	Reactions.step_driver(plain_pilot, 0.1)
 	check("A9 null pilot apply_morph_weights returns 0 safely", Reactions.apply_morph_weights(null, {"blink": 1.0}) == 0)
 
+	_check_blinks(cannon_pilot)
+
 	# 60 / 90 / 120 Hz tick parity on standalone driver instances.
 	var traces := {}
 	for hz in [60, 90, 120]:
@@ -386,6 +388,22 @@ func _check_a9_morph_driver() -> void:
 	cannon_pilot.free()
 	partial_pilot.free()
 	plain_pilot.free()
+
+
+func _check_blinks(pilot: Node) -> void:
+	for hz in [60, 90, 120]:
+		var times := {}
+		for def in ClassDef.all():
+			var driver = Reactions.new()
+			driver.bind(pilot, def.id)
+			for frame in range(1, 4 * hz):
+				if float(driver.step(1.0 / hz)["blink"]) > 0.5:
+					times[def.id] = float(frame) / hz
+					break
+		var first := float(times.values().min()) if not times.is_empty() else 0.0
+		var last := float(times.values().max()) if not times.is_empty() else 0.0
+		check("The cast opens with eyes visible and blinks independently at %d Hz" % hz,
+			times.size() == ClassDef.all().size() and first > 1.6 and last - first > 0.5)
 
 
 func _pilot_morph_value(pilot: Node, shape_name: StringName) -> float:

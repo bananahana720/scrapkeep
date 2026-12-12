@@ -294,13 +294,13 @@ static func _reset() -> void:
 
 
 func bind(pilot: Node, class_id := "") -> void:
+	if class_id != "":
+		_pilot_class = class_id
 	var current: Node = _pilot_ref.get_ref() if _pilot_ref != null else null
 	if current != pilot:
 		_pilot_ref = weakref(pilot) if pilot != null and is_instance_valid(pilot) else null
 		_rebuild_morph_cache(pilot)
 		reset()
-	if class_id != "":
-		_pilot_class = class_id
 
 
 func _rebuild_morph_cache(pilot: Node) -> void:
@@ -394,8 +394,9 @@ func reset() -> void:
 	_active_priority = -1
 	_active_left_s = 0.0
 	_active_targets.clear()
-	_blink_timer = 0.0
-	_quirk_phase = 0.0
+	var phase := float(_pilot_class.hash() % 1000) / 1000.0
+	_blink_timer = lerpf(BLINK_TOTAL_S, BLINK_INTERVAL_S * 0.5, phase)
+	_quirk_phase = TAU * phase
 	_substep_accum = 0.0
 	_last_applied_weights.clear()
 	var pilot := _pilot_node()
