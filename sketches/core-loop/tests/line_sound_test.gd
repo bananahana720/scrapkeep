@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const Intent := preload("res://src/movement/intent.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
@@ -287,21 +288,30 @@ func _latch(distance: float) -> Node3D:
 func _swing() -> void:
 	var start: Vector3 = _game.ctx.terrain.drop_point(-45.0, 6.0, 32.0)
 	var hook := start + Vector3.UP * 12.0
+	var controls := Intent.Scripted.new()
+	_player.source = controls
+	_fresh()
+	var juice = _game.presentation.juice
+	var before: int = juice.hook_log.size()
 	_player.reset_to(start, Vector3.UP * 12.0)
 	_player.grapple_to(hook)
 	await _sim(2)
 	_step(0.0)
 	var under: float = _audio.hum_pitch
 	_t.check("hauling straight in keeps the cable at its resting note", _audio.hum_on and is_equal_approx(under, 1.0), str(under))
-	_player.release_grapple()
-	await _sim(1)
+	controls.press = {"harpoon_released": true}
+	await _sim(2)
+	_t.check("slack release has no launch kick", _count("sling_kick") == 0 and not ["punch_fov", "swing_launched"] in juice.hook_log.slice(before))
+	_fresh()
 	_player.reset_to(start, Vector3.RIGHT * 22.0)
 	_player.grapple_to(hook)
 	await _sim(3)
 	_step(0.0)
 	_t.check("the world line rises an octave across the swing", _audio.hum_on and _audio.hum_pitch >= 1.9 and _audio.hum_pitch <= 2.0, str(_audio.hum_pitch))
-	_player.release_grapple()
-	await _sim(1)
+	controls.press = {"harpoon_released": true}
+	await _sim(3)
+	_t.check("a powered release gets one kick and one cable zip", _count("sling_kick", "now") == 1 and _count("line_zip", "now") == 1, str(_audio.cue_log))
+	_t.check("the lens follows the actual launch once", juice.hook_log.slice(before).count(["punch_fov", "swing_launched"]) == 1, str(juice.hook_log.slice(before)))
 	_t.check("releasing the swing stops the rising note", not _audio.hum_on and is_equal_approx(_audio.hum_pitch, 1.0))
 
 

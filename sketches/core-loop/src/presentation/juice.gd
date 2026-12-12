@@ -182,6 +182,7 @@ func setup(ctx_ref) -> void:
 	events.dashed.connect(_on_dashed)
 	events.boosted.connect(_on_boosted)
 	events.launched.connect(_on_launched)
+	SignalWire.listen(player, "swing_launched", _on_swing_launched)
 	events.mounted.connect(_on_mounted)
 	events.dismounted.connect(_on_dismounted)
 	events.enemy_struck.connect(_on_enemy_struck)
@@ -518,6 +519,18 @@ func _on_boosted(direction: Vector3) -> void:
 	_camera("kick", "boosted", -direction, 0.14 * float(preset["bump_kick"]) * couple)
 	squash(-0.16 * float(preset["move_squash"]), direction)
 	rumble("boosted")
+
+
+func _on_swing_launched(_at: Vector3) -> void:
+	var velocity: Vector3 = player.state.velocity
+	var strength := clampf(velocity.length() / 40.0, 0.25, 1.0)
+	var preset := punch_preset()
+	_camera("punch_fov", "swing_launched", velocity, 9.0 * float(preset.move_fov) * strength, 0.38)
+	_camera("kick", "swing_launched", -velocity, 0.32 * float(preset.bump_kick) * strength)
+	squash(-0.22 * float(preset.move_squash) * strength, velocity)
+	rumble("launched", 0.75 * strength)
+	if audio != null:
+		audio.play("line_state_changed", lerpf(-4.0, 3.0, strength), lerpf(0.88, 1.04, strength), "SFX", "sling_kick", 1)
 
 
 func _on_launched(velocity: Vector3) -> void:

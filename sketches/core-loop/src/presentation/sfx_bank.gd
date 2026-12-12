@@ -177,7 +177,7 @@ const TRIM_DB := {
 	"companion_chirp_ready": -8.0, "companion_chirp_spent": -9.0,
 	"lock_tick": -22.0, "dry_tick": -25.0, "line_bite": -7.0, "anchor_clunk": -12.0, "smash_whistle": -9.0, "smash_crack": -3.0,
 	"seal_ratchet": -16.0,
-	"dock_click": -15.0, "line_zip": -10.0, "line_twang": -9.0, "line_hum": -17.0, "find_drip": -14.0, "find_radio": -12.0,
+	"dock_click": -15.0, "line_zip": -10.0, "sling_kick": -5.0, "line_twang": -9.0, "line_hum": -17.0, "find_drip": -14.0, "find_radio": -12.0,
 	"find_patch": -12.0,
 	"verb_fail_jump": -18.0, "verb_fail_fire": -18.0, "verb_fail_haul": -18.0, "verb_fail_winch": -18.0, "verb_fail_boost": -18.0,
 	"verb_fail_special": -18.0, "verb_fail_interact": -18.0,
@@ -872,6 +872,8 @@ static func _bake(id: String) -> PackedFloat32Array:
 			return _mix([[_noise(0.012, 3800.0, 2600.0, 260.0), 0, 0.8], [_tone(0.07, 600.0, 420.0, "square_dark", 55.0), 0, 1.0]])
 		"line_zip":
 			return zip()
+		"sling_kick":
+			return _sling_kick()
 		"line_twang":
 			return twang()
 		"line_hum":
@@ -1450,6 +1452,16 @@ static func crack(variant: int) -> PackedFloat32Array:
 static func clunk() -> PackedFloat32Array:
 	return _mix([[_tone(0.2, 150.0, 60.0, "sine", 18.0), 0, 1.0], [_noise(0.06, 900.0, 350.0, 45.0), 0, 0.7],
 		[_tone(0.3, 200.0, 170.0, "saw_dark", 9.0), Synth.seconds(0.05), 0.35]])
+
+
+static func _sling_kick() -> PackedFloat32Array:
+	return _mix([
+		[_noise(0.036, 1800.0, 530.0, 85.0, 0.0006), 0, 0.78],
+		[_tone(0.21, 138.0, 37.0, "sine", 9.5), 0, 1.0],
+		[_fm(0.19, 310.0, 2.53, 2.4, 26.0, -5.0), Synth.seconds(0.004), 0.36],
+		[_tone(0.22, 235.0, 84.0, "saw_dark", 17.0), Synth.seconds(0.009), 0.52],
+		[_noise(0.56, 1650.0, 100.0, 5.7, 0.055), Synth.seconds(0.025), 1.45],
+	], true)
 
 
 static func zip() -> PackedFloat32Array:

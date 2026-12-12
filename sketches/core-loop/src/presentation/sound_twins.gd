@@ -278,6 +278,8 @@ const NOT_ACT := [
 		"facts": ["site:audio.gd:_step_menu_sounds:menu_move", "site:audio.gd:_step_menu_sounds:menu_confirm", "site:audio.gd:_step_menu_sounds:menu_back"]},
 	{"why": "lands after its warning, which sounded and showed first; the result is already in view", "traced": false,
 		"facts": ["WORLD_ROWS:ground_slump_landed", "WORLD_ROWS:flood_landed", "WORLD_ROWS:fleet_landed", "WORLD_ROWS:cage_landed", "WORLD_ROWS:zipline_landed", "WORLD_ROWS:ancient_erupted", "WORLD_ROWS:boiler_landed", "WORLD_ROWS:lightning_landed", "WORLD_ROWS:crust_crack_landed", "WORLD_ROWS:drain_landed", "WORLD_ROWS:trestle_landed", "WORLD_ROWS:lightning_mark_landed", "WORLD_ROWS:reactor_landed", "WORLD_ROWS:sluice_landed", "WORLD_ROWS:cave_in_swap", "WORLD_ROWS:impact_swap"]},
+	{"why": "a successful sling moves the ball, stretches the shell and kicks the camera with the same impulse", "traced": true,
+		"facts": ["site:juice.gd:_on_swing_launched:sling_kick"]},
 	{"why": "the harpoon line's own state, drawn by the line as the player works it", "traced": false,
 		"facts": ["LINE_ROWS:dry_fire", "LINE_ROWS:latched_world", "LINE_ROWS:latched_body", "LINE_ROWS:smash_committed", "LINE_ROWS:smash_lands", "LINE_ROWS:rewinding", "LINE_ROWS:let_go", "LINE_ROWS:broke", "LINE_ROWS:chain_link", "LINE_ROWS:chain_end", "LINE_ROWS:chain_miss"]},
 	{"why": "a visual state row: the state itself is the drawing, and its sound echoes the player's hit or break", "traced": false,
