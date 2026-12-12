@@ -108,9 +108,9 @@ def dome(part, center, radius):
                   (0, 0, 1), r=0.022, h=0.02)
 
 
-def eye(part, loc, r=0.036):
+def eye(part, loc, r=0.036, segments=(12, 8)):
     x, y, z = loc
-    part.uv("pilot", r, 12, 8, loc=loc, scale=(1, 0.6, 1.1), color="charcoal")
+    part.uv("pilot", r, *segments, loc=loc, scale=(1, 0.6, 1.1), color="charcoal")
     part.box("pilot", (r * 0.5, r * 0.3, r * 0.5), loc=(x + r * 0.3, y + r * 0.85, z + r * 0.35), color="bone")
 
 

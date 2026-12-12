@@ -235,14 +235,14 @@ def emitter_tips():
 def pilot():
     """The in-shell placeholder fox (hidden by fit_pilot_into under the animated rig)."""
     f = Part("Pilot")
-    f.uv("pilot", 0.15, 10, 6, loc=(0, 0.0, -0.12), scale=(1.0, 0.8, 1.1), color="oxide")
-    f.uv("pilot", 0.13, 12, 8, loc=(0, 0.02, 0.17), scale=(1.05, 0.9, 0.95), color="oxide")
-    f.uv("pilot", 0.06, 8, 6, loc=(0, 0.13, 0.13), scale=(0.8, 1.3, 0.6), color="bone")
-    f.uv("pilot", 0.09, 10, 6, loc=(0, 0.0, 0.27), scale=(1.15, 1.1, 0.45), color="petrol")
+    f.uv("pilot", 0.15, loc=(0, 0.0, -0.12), scale=(1.0, 0.8, 1.1), color="oxide")
+    f.uv("pilot", 0.13, loc=(0, 0.02, 0.17), scale=(1.05, 0.9, 0.95), color="oxide")
+    f.uv("pilot", 0.06, loc=(0, 0.13, 0.13), scale=(0.8, 1.3, 0.6), color="bone")
+    f.uv("pilot", 0.09, loc=(0, 0.0, 0.27), scale=(1.15, 1.1, 0.45), color="petrol")
     for side in (-1, 1):
         sb.ear(f, (side * 0.08, -0.01, 0.27), 0.13, 0.09, side * -0.26, "oxide", inner="bone", tip="charcoal")
-        sb.eye(f, (side * 0.05, 0.12, 0.19), 0.022)
-    sb._sharpen(f)
+        sb.eye(f, (side * 0.05, 0.12, 0.19), 0.022, segments=(8, 6))
+    sb._sharpen(f, angle=math.radians(75))
     return f
 
 
