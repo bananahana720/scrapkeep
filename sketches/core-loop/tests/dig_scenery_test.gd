@@ -86,6 +86,16 @@ func _batched(scenery: Node, path: String) -> bool:
 
 
 # Every cart body has four tyres, each at one of the body GLB's socket_wheel_* nodes.
+func _check_lenses() -> void:
+	for id in ["lamp_straight_module", "lamp_curve_module"]:
+		var scene := (load(MECH + id + ".glb") as PackedScene).instantiate()
+		var lens := scene.find_child("Lens", true, false) as MeshInstance3D
+		var rail := scene.find_child("Rail", true, false) as MeshInstance3D
+		t.check(id + " shows the glass below the hood in side view", lens != null and rail != null
+			and lens.get_aabb().position.y < rail.get_aabb().position.y - 0.1)
+		scene.free()
+
+
 func _check_tyres(scenery: Node) -> void:
 	var sockets := []
 	var packed := load(CART + "ore_cart_body.glb") as PackedScene
@@ -166,6 +176,7 @@ func _check_shells(scenery: Node) -> void:
 
 
 func _run() -> void:
+	_check_lenses()
 	# (1) The live game, one-stage Dig: scenery hooked, real meshes, covers skinned.
 	var game := DigGame.new()
 	game.test_mode = true

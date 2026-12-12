@@ -315,13 +315,32 @@ func _park_lamp_row(batches: Dictionary, sites: ParkSites, k: int) -> void:
 	if c >= reach:
 		return
 	var p: Vector2 = centre + f["cross"] * side * (c - 0.4)
-	var xf := Transform3D(Basis(Vector3.UP, ParkSites.yaw_toward(-f["cross"] * side)), Vector3(p.x, floor_y + LAMP_WALL_M, p.y))
-	for m in (2 if curved else 3):
-		var file := "lamp_curve_module.glb" if curved else "lamp_straight_module.glb"
-		if not _put(batches, _mech(file), xf, _line * 0.73, m == 1):
-			break
-		xf = xf * Transform3D(Basis.IDENTITY, Vector3(3.0, 0, -0.35) if curved else Vector3(2.667, 0, 0))
+	var xf := Transform3D(Basis(Vector3.UP, ParkSites.yaw_toward(-f["cross"] * side)), Vector3(p.x, floor_y, p.y))
+	var step := Vector3(3.0, 0, -0.35) if curved else Vector3(2.667, 0, 0)
+	var count := 2 if curved else 3
+	# Keep each hood above its own patch of bank, including the bend in a curved rail.
+	for m in count:
+		var hood := xf * (step * m + Vector3.RIGHT * step.x * 0.5)
+		xf.origin.y = maxf(xf.origin.y, sites.height(Vector2(hood.x, hood.z)) + 3.8)
+	var file := "lamp_curve_module.glb" if curved else "lamp_straight_module.glb"
+	for m in count:
+		if not _put(batches, _mech(file), xf.translated_local(step * m), _line * 0.73, m == 1):
+			return
+	for end in [xf.origin, xf * (step * count)]:
+		_lamp_support(batches, sites, end, xf.basis)
 	_line += 1
+
+
+func _lamp_support(batches: Dictionary, sites: ParkSites, top: Vector3, basis: Basis) -> void:
+	var y := sites.height(Vector2(top.x, top.z)) - 0.4
+	if y >= top.y:
+		return
+	if not batches.has("lamp_posts"):
+		batches["lamp_posts"] = {"name": "lamp_posts", "mesh": BoxMesh.new(), "material": _slot_material("quarry_iron"), "xf": []}
+	var posts: Array = batches["lamp_posts"]["xf"]
+	var rise := top.y - y
+	posts.append(Transform3D(basis.scaled_local(Vector3(0.18, rise, 0.18)), top - Vector3.UP * rise * 0.5))
+	posts.append(Transform3D(basis.scaled_local(Vector3(0.28, 0.3, 0.28)), top))
 
 
 static func _park_seat(sites: ParkSites, at: Vector2, inward: Vector2, half: float) -> Vector2:

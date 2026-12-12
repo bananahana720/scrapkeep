@@ -383,8 +383,12 @@ def build(name,out=None):
             else:
                 s.box(size,center,col)
             PARTS[partname]={"vertex_range":[start,len(s.verts)],"reference_position":list(center),"merged_mesh":"Rail"}
+        s.box((.70,.065,.70),(length/2,-1.095,0),"af7239")
         lens=Surface("Lens","glass",smooth=True)
-        lens.box((.45,.12,.45),(length/2,-1.04,0),"eeeeeb")
+        # Seat the glass in the brass rim and let the bowl catch a side view.
+        profile=[(.24,-1.10),(.28,-1.23),(.15,-1.35)]
+        lens.rings([lambda a,r=r,y=y:(length/2+r*math.cos(a),y,r*math.sin(a)) for r,y in profile],
+                   angles(8,closed=True),"eeeeeb",closed=True,cap_ends=True)
         extra.append(lens)
     elif name=="shell_crescent":
         aa=angles(12,-math.pi,0)

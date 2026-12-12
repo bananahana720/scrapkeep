@@ -78,6 +78,12 @@ func _run() -> void:
 			2:
 				var fx = scenery.get_node("DigFx")
 				_t.check("stage %d hangs lamp lines the lamp pool lights" % stage, fx.lamp_views.size() > 0, "%d lamp views" % fx.lamp_views.size())
+				var low := 0
+				for bulb: Vector3 in fx.lamp_centres:
+					if bulb.y - sites.height(Vector2(bulb.x, bulb.z)) < 2.0:
+						low += 1
+				_t.check("stage %d keeps each lens above a rolling ball" % stage, low == 0 and fx.lamp_centres.size() >= 6,
+					"%d low of %d lenses" % [low, fx.lamp_centres.size()])
 				_t.check("stage %d cut faces raise grit" % stage, fx.faces.size() >= 6 and fx.grit.size() == 2, "%d faces" % fx.faces.size())
 				_t.check("stage %d's dig effects are live on entry" % stage, fx.active and fx.available)
 			3:
