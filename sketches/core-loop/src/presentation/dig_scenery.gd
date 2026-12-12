@@ -170,7 +170,6 @@ func _begin_park(stage_root: Node3D, map, ground: Callable, stage: int) -> Node3
 	stage_root.add_child(_scenery)
 	_fx = DigFx.new()
 	_fx.name = "DigFx"
-	_fx.card_colours = {"bg": Palette.CHARCOAL, "border": Palette.VERDIGRIS, "title": Palette.AMBER, "line": Palette.SAND}
 	_scenery.add_child(_fx)
 	_fx.prepare(stage_root, map)
 	_sites = ParkSites.new(map, ground, stage)

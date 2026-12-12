@@ -4,8 +4,6 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Sequence := preload("res://src/ui/ending_sequence.gd")
 const Contraptions := preload("res://src/world/contraptions.gd")
-const DigFx := preload("res://src/presentation/dig_fx.gd")
-const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const WakingDress := preload("res://src/boss/waking_dress.gd")
 const MindDress := preload("res://src/boss/mind_dress.gd")
 const RadioDial := preload("res://src/ui/radio_dial.gd")
@@ -84,10 +82,7 @@ func _check_park_game() -> void:
 	game.flow.enter_stage(3, Vector3.ZERO, false)
 	await _frames(3)
 	var dig_root: Node3D = game.ctx.terrain.geometry_root(3)
-	var dig_fx = dig_root.get_node_or_null("DigScenery/DigFx")
-	if dig_fx != null and is_instance_valid(dig_fx._card_root):
-		var dig_panel: Control = dig_fx._card_root.get_child(0)
-		_t.check("Dig cold-open card sits cleanly above bottom HUD band", dig_panel.offset_bottom <= -170.0, str(dig_panel.offset_bottom))
+	var dig_story := await _check_story(game, dig_root, "Dig")
 
 	Harness.enter_world(game, 2)
 	await _frames(3)
@@ -99,22 +94,17 @@ func _check_park_game() -> void:
 	if waking_mod != null and is_instance_valid(waking_mod._dress) and is_instance_valid(waking_mod._dress._intro_root):
 		var waking_panel: Control = waking_mod._dress._intro_root.get_child(0)
 		_t.check("Waking intro strip sits cleanly above bottom HUD bar", waking_panel.offset_bottom <= -170.0, str(waking_panel.offset_bottom))
-	if dig_fx != null:
-		_t.check("Dig cold-open card clears on boss entry", not is_instance_valid(dig_fx._card_layer))
+	_t.check("Dig cold-open card clears on boss entry", not is_instance_valid(dig_story))
 
 	game.flow.enter_stage(6, Vector3.ZERO, false)
 	await _frames(3)
 	var crown_root: Node3D = game.ctx.terrain.geometry_root(6)
-	var hd_fx = crown_root.get_node_or_null("HighdraftScenery/WindEffects")
-	if hd_fx != null and is_instance_valid(hd_fx._card_layer):
-		var hd_panel: Control = hd_fx._card_layer.get_node_or_null("ColdOpen")
-		_t.check("Highdraft cold-open card sits cleanly above bottom HUD band", hd_panel != null and hd_panel.offset_bottom <= -170.0,
-			str(hd_panel.offset_bottom if hd_panel != null else 0.0))
+	var hd_story := await _check_story(game, crown_root, "Highdraft")
 
 	Harness.enter_world(game, 3)
 	await _frames(3)
-	if hd_fx != null:
-		_t.check("Highdraft CROWN WORKS card clears on Mind boss entry", not is_instance_valid(hd_fx._card_layer))
+	_t.check("Highdraft cold-open card clears on boss entry", not is_instance_valid(hd_story))
+
 	var mind_plate = game.hud.boss_plate
 	_t.eq("Mind boss plate title is The Mind", mind_plate.plate_name(), "The Mind")
 	var mind_obj: Dictionary = game.hud.objective_reading()
@@ -158,3 +148,21 @@ func _check_park_game() -> void:
 			"shell=%s cam=%s ground=%.1f px=%s" % [seq.shell.position, cam_pos, cam_ground, w1_px])
 		seq.skip()
 	game.free()
+
+
+func _check_story(game: Game, world: Node3D, label: String) -> CanvasLayer:
+	var story := world.find_child(label + "StoryCard", true, false) as CanvasLayer
+	var panels: Array = story.find_children("*", "PanelContainer", true, false) if story != null else []
+	_t.check(label + " has exactly one visible cold-open card", panels.size() == 1 and panels[0].is_visible_in_tree())
+	if panels.is_empty():
+		return story
+	var card: Control = panels[0]
+	_t.check(label + " cold-open card sits above the HUD", card.offset_bottom <= -170.0, str(card.offset_bottom))
+	var menu := game.get_node("PauseMenu")
+	menu.open()
+	await _frames(3)
+	_t.check(label + " pause hides the card and its world tint", paused and not story.visible and not card.is_visible_in_tree())
+	menu.close()
+	await _frames(3)
+	_t.check(label + " resumes the same caption", not paused and is_instance_valid(card) and card.is_visible_in_tree())
+	return story

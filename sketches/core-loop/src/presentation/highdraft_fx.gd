@@ -7,6 +7,7 @@ const Finishes := preload("res://src/presentation/highdraft_finishes.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const Kit := preload("res://src/presentation/world_fx/world_fx_kit.gd")
+const StageCard := preload("res://src/presentation/stage_card.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const StageBeats := preload("res://src/core/stage_beats.gd")
 const SHADER_DIR := "res://assets/materials/highdraft/"
@@ -60,7 +61,6 @@ const BOLT_HEIGHT := 140.0
 const BOLT_SEGMENTS := 9
 const BOLT_WIDTH := 1.1
 const BOLT_COLOUR := Color("e4ecff")
-const CARD_LAYER := 34
 var rings: Array[Dictionary] = []
 var buckets: Array[Dictionary] = []
 var rods: Array[Dictionary] = []
@@ -76,6 +76,8 @@ var _beats := 0
 var _strike_wait := 0.0
 var _strike_next := 0
 var _bolt_material: Material
+var _story: StageCard
+var _events
 static var _shear_shader: Shader
 static var _thermal_shader: Shader
 
@@ -93,16 +95,6 @@ static func warm_materials() -> Array[Material]:
 	if wind != null:
 		thermal.set_shader_parameter("wind_ribbon_map", wind)
 	return [shear, thermal]
-var _card_layer: CanvasLayer
-var _card_title: Label
-var _card_line: Label
-var _card_left := 0.0
-var _tint: ColorRect
-var _tint_from := Color(0, 0, 0, 0)
-var _tint_to := Color(0, 0, 0, 0)
-var _tint_left := 0.0
-var _tint_seconds := 0.0
-var _events
 
 
 func bind_events(events) -> void:
@@ -694,7 +686,8 @@ func _step_valley(delta: float) -> void:
 			gypsum.multimesh.set_instance_transform(i, xf)
 	_step_strikes(delta)
 	_step_bolts(delta)
-	_step_cards(delta)
+	if _story != null:
+		_story.step(delta)
 
 
 func _step_strikes(delta: float) -> void:
@@ -796,108 +789,23 @@ func on_stage_entered(kind: String, retry: bool) -> void:
 	if retry or kind.is_empty():
 		return
 	var card: Dictionary = LoreRows.world_three_cold_open(kind)
-	if not card.is_empty():
-		_show_card(String(card["title"]), "%s: %s" % [String(card["speaker"]), String(card["line"])], float(card["duration_s"]))
 	var fade: Dictionary = StageBeats.LAUNCH_CROSSFADE
-	if kind == String(fade["to_landmark"]):
-		_start_tint(fade["from_tint"], fade["to_tint"], float(fade["seconds"]))
-
-
-func _ensure_layer() -> void:
-	if is_instance_valid(_card_layer):
+	var launch := kind == String(fade["to_landmark"])
+	if card.is_empty() and not launch:
 		return
-	_card_layer = CanvasLayer.new()
-	_card_layer.name = "HighdraftStoryCard"
-	_card_layer.layer = CARD_LAYER
-	add_child(_card_layer)
-
-
-func _show_card(title: String, line: String, seconds: float) -> void:
-	_ensure_layer()
-	var panel := PanelContainer.new()
-	panel.name = "ColdOpen"
-	panel.set_anchors_preset(Control.PRESET_BOTTOM_LEFT)
-	panel.offset_left = 28.0
-	panel.offset_right = 520.0
-	panel.offset_top = -268.0
-	panel.offset_bottom = -172.0
-	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := StyleBoxFlat.new()
-	style.bg_color = Color(0.14, 0.16, 0.16, 0.86)
-	style.border_color = Kit.dressing_colour("hd_thermal_edge")
-	style.border_width_left = 5
-	style.content_margin_left = 16.0
-	style.content_margin_right = 16.0
-	style.content_margin_top = 10.0
-	style.content_margin_bottom = 10.0
-	panel.add_theme_stylebox_override("panel", style)
-	var box := VBoxContainer.new()
-	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	panel.add_child(box)
-	_card_title = Label.new()
-	_card_title.text = title
-	_card_title.add_theme_font_size_override("font_size", 18)
-	_card_title.add_theme_color_override("font_color", Color(0.90, 0.63, 0.27))
-	box.add_child(_card_title)
-	_card_line = Label.new()
-	_card_line.text = line
-	_card_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_card_line.add_theme_font_size_override("font_size", 15)
-	_card_line.add_theme_color_override("font_color", Color(0.82, 0.77, 0.65))
-	box.add_child(_card_line)
-	_card_layer.add_child(panel)
-	_card_left = seconds
-
-
-func _start_tint(from: Color, to: Color, seconds: float) -> void:
-	_ensure_layer()
-	_tint = ColorRect.new()
-	_tint.name = "GoldenDuskTint"
-	_tint.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_tint.color = from
-	_card_layer.add_child(_tint)
-	_card_layer.move_child(_tint, 0)
-	_tint_from = from
-	_tint_to = to
-	_tint_seconds = maxf(0.1, seconds)
-	_tint_left = _tint_seconds
-
-
-func _step_cards(delta: float) -> void:
-	if _card_left > 0.0:
-		_card_left -= delta
-		var panel := _card_layer.get_node_or_null("ColdOpen") as Control if is_instance_valid(_card_layer) else null
-		if panel != null:
-			panel.modulate.a = clampf(_card_left / 0.4, 0.0, 1.0)
-			if _card_left <= 0.0:
-				panel.queue_free()
-	if _tint_left > 0.0 and is_instance_valid(_tint):
-		_tint_left -= delta
-		var t := 1.0 - clampf(_tint_left / _tint_seconds, 0.0, 1.0)
-		_tint.color = _tint_from.lerp(_tint_to, smoothstep(0.0, 1.0, t))
-		if _tint_left <= 0.0:
-			_tint.queue_free()
-			_tint = null
+	_story = StageCard.new()
+	_story.name = "HighdraftStoryCard"
+	add_child(_story)
+	if not card.is_empty():
+		_story.enqueue(card)
+	if launch:
+		_story.crossfade(fade)
 
 
 func _dismiss_cards() -> void:
-	_card_left = 0.0
-	_tint_left = 0.0
-	_tint = null
-	if is_instance_valid(_card_layer):
-		_card_layer.free()
-	_card_layer = null
-
-
-func _input(event: InputEvent) -> void:
-	if _card_left <= 0.0 and _tint_left <= 0.0:
-		return
-	var accept := InputMap.has_action("ui_accept") and event.is_action_pressed("ui_accept")
-	var cancel := InputMap.has_action("ui_cancel") and event.is_action_pressed("ui_cancel")
-	var jump := InputMap.has_action("cl_jump") and event.is_action_pressed("cl_jump")
-	if accept or cancel or jump:
-		_dismiss_cards()
+	if _story != null:
+		_story.free()
+		_story = null
 
 
 func _exit_tree() -> void:
