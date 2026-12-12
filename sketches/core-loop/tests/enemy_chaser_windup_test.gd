@@ -198,12 +198,25 @@ func _interruptions() -> void:
 	_t.check("WC-4 queue_free cleanup", not is_instance_id_valid(freed_id) and _gone(freed_parts) and _rest(fresh), "old posed nodes gone; new instance at rest in two frames")
 	fresh.free()
 	enemy = await _armed()
+	enemy.pooled_archetype = false
 	var dead_id: int = enemy.get_instance_id()
 	var dead_parts := _part_ids(enemy)
 	enemy.take_damage(enemy.hp + 1.0)
 	await _frames(2)
 	fresh = _spawn()
 	_t.check("WC-4 death cleanup", not is_instance_id_valid(dead_id) and _gone(dead_parts) and _rest(fresh))
+	fresh.free()
+	enemy = await _armed()
+	var hull_id: int = enemy.get_instance_id()
+	var parts := _part_ids(enemy)
+	enemy.take_damage(enemy.hp + 1.0)
+	await _frames(2)
+	_t.check("A retired chaser is harmless while waiting for reuse", is_instance_valid(enemy) and enemy.is_dead() \
+			and not enemy.visible and not enemy.is_physics_processing() and not enemy.is_in_group("enemy") \
+			and enemy.collision_layer == 0 and enemy.collision_mask == 0 and _rest(enemy))
+	fresh = _spawn()
+	_t.check("A reused chaser has the same parts and no old windup", fresh.get_instance_id() == hull_id \
+			and _part_ids(fresh) == parts and _rest(fresh) and not fresh.is_dead() and fresh.state == fresh.State.CHASE)
 	fresh.free()
 	enemy = await _armed()
 	var retry_id: int = enemy.get_instance_id()
