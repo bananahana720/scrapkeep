@@ -53,6 +53,7 @@ func _physics_process(_delta: float) -> bool:
 			["shrapnel cap", ["cross_split", "pin_setter"], _set_shrapnel_flood, 2, _check_shrapnel_cap],
 			["wrecking ball", ["double_feed", "hot_rivets"], _set_wreck, 3, _check_wreck],
 			["lightning rod", ["arc_coil", "drop_weight"], _set_rod, 6, _check_rod],
+			["continuous pickups", ["arc_coil", "drop_weight"], _roll_through_scrap, 2, _check_pickups],
 			["tesla pylon", ["focus_lens", "live_line"], _set_tesla, 50, _check_tesla],
 			["pinwheel", ["loose_trigger", "long_barrel"], _set_pinwheel, 12, _check_pinwheel],
 			["glacier hull", ["slag_rounds", "rivet_plating"], _set_glacier, 3, _check_glacier],
@@ -144,6 +145,31 @@ func _set_wreck() -> void:
 func _check_wreck() -> void:
 	_report("wrecking ball", _build.has_transformer("wrecking_ball") and _struck.get("ram", 0) == 1 and _synergy_hits() >= 1,
 		"Double Feed + Hot Rivets: one ram sent a shockwave that struck %d other enemies" % _synergy_hits())
+
+
+func _roll_through_scrap() -> void:
+	_build.scrap.clear()
+	var ball := _ball()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 41
+	var wallet: int = _game.run.cogs
+	_build.scrap.drop_cogs(ball - Vector3(_build.scrap.COG_RING, 1.2, 0.0), 1)
+	for i in 11:
+		if i == 1:
+			_spawn(Vector3(8.0, 0.0, 0.0))
+		_build.scrap.drop_line(ball - Vector3.UP * 1.2, Vector3.FORWARD, 0.0, 4, rng)
+		_build.collect_pickups(ball, 24.0, 1.0 / 90.0)
+		if i == 0:
+			_report("scrap and cog land together", _game.run.cogs == wallet + 1,
+				"wallet %d -> %d before leaving the stage" % [wallet, _game.run.cogs])
+	var arcs := int(_struck.get("arc", 0))
+	_report("the rod fires while rolling through scrap", arcs > 0 and arcs <= int(_build.ROD_PER_SECOND),
+		"ten consecutive pickups, %d strikes" % arcs)
+
+
+func _check_pickups() -> void:
+	_report("the rod keeps its burst limit", int(_struck.get("arc", 0)) <= int(_build.ROD_PER_SECOND),
+		"including the last queued shots: %d" % _struck.get("arc", 0))
 
 
 func _set_rod() -> void:

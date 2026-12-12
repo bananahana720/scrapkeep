@@ -568,7 +568,7 @@
     "sketches/core-loop/tests/dress_gpw_fallback_test.gd": 1,
     "sketches/core-loop/tests/dress_wog_fallback_test.gd": 2,
     "sketches/core-loop/tests/dunk_charge_test.gd": 6,
-    "sketches/core-loop/tests/durability_test.gd": 30,
+    "sketches/core-loop/tests/durability_test.gd": 27,
     "sketches/core-loop/tests/eject_mark_test.gd": 1,
     "sketches/core-loop/tests/elite_affix_test.gd": 13,
     "sketches/core-loop/tests/ending_copy_test.gd": 7,

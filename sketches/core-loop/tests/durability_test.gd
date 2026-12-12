@@ -278,27 +278,27 @@ func _armor_game_checks() -> void:
 	# Recovered scrap restores mass but is not a fresh pickup.
 	var collected := [0]
 	_game.events.scrap_collected.connect(func(_a, _b, _c): collected[0] += 1)
-	var passes_before: int = build.bus.passes
 	var ball: Vector3 = _game.player.ball_position()
-	build.scrap.drop_recovery(null, ball, Vector3(0, 0, 1), 4, 1, _game.ctx.rng)
-	for item in build.scrap._items:
-		item.global_position = ball
+	run.add_part("scrap_geyser", "test")
+	build.recompute()
+	build.bus.clear()
+	build.scrap.drop_recovery(null, ball, Vector3.BACK, 4, 1, _game.ctx.rng)
 	var mass_before: float = run.mass
-	build.scrap.step(ball, 0.0, 0.02)
-	build._step_armor(ball, 0.02)
-	build.post_trigger(build.Triggers.Kind.ON_PICKUP, "control", 1.0, ball)
-	_check("recovered is not fresh", run.mass == mass_before + 4.0 and collected[0] == 0 and run.scrap == 0 and run.metrics["recovered"] == 4.0,
-		"cluster of 4: mass %.0f -> %.0f, scrap_collected %d, wallet %d" % [mass_before, run.mass, collected[0], run.scrap])
-	build.bus.pending.clear()
+	for i in 36:
+		build.collect_pickups(ball + Vector3.BACK * float(i) * 0.5, 25.0, 0.02)
+	_check("recovered is not fresh", run.mass == mass_before + 4.0 and collected[0] == 0 and run.scrap == 0
+			and run.metrics["recovered"] == 4.0 and build.bus.pending.is_empty() and build.scrap.recovery_count() == 0,
+		"cluster of 4: mass %.0f -> %.0f, scrap_collected %d, wallet %d, triggers %d" % [
+			mass_before, run.mass, collected[0], run.scrap, build.bus.pending.size()])
 	build.scrap.drop(ball, 1, _game.ctx.rng)
-	for item in build.scrap._items:
-		item.global_position = ball
-	for at in build.scrap.step(ball, 0.0, 0.02):
-		run.add_scrap(1, at)
-		build.post_trigger(build.Triggers.Kind.ON_PICKUP, "scrap", 1.0, at)
-	_check("fresh is a pickup", collected[0] == 1 and run.scrap == 1 and build.bus.pending.size() == 1,
+	for i in 12:
+		build.collect_pickups(ball, 0.0, 0.02)
+	_check("fresh is a pickup", collected[0] == 1 and run.scrap == 1 and build.bus.pending.size() == 1
+			and build.bus.pending[0].kind == build.Triggers.Kind.ON_PICKUP,
 		"control: a fresh piece fires scrap_collected %d and %d pickup commitment" % [collected[0], build.bus.pending.size()])
-	build.bus.pending.clear()
+	run.remove_part("scrap_geyser")
+	build.recompute()
+	build.bus.clear()
 	# A hit spills clusters into the field and the HUD's armour gauge flashes.
 	var spill_from: float = run.mass
 	run.damage(10.0, "test")

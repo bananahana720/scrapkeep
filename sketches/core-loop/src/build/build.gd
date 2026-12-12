@@ -166,7 +166,6 @@ var _pinwheel_clock := 0.0
 var _pinwheel_cut := {}
 const WRECK_TARGETS := 4
 const GLACIER_TARGETS := 4
-const ROD_STRIKE_BATCH := 1
 const ARC_TARGETS := 6
 const HORDE_BUS_ROOT_BUDGET := 14
 const HORDE_BUS_STEADY_ROOTS := 1
@@ -181,11 +180,8 @@ const HORDE_RAM_BUDGET := 1
 const HORDE_KILL_BUDGET := 1
 const HORDE_LAND_BUDGET := 1
 var _pending_rod_shots := 0
-var _pending_cogs := 0
-var _cog_defer_streak := 0
 var _horde_pickup_count := 0
 var _horde_pickup_at := Vector3.ZERO
-var _horde_pickup_lent := false
 var _has_lightning_rod := false
 var _has_tesla_pylon := false
 var _has_pinwheel := false
@@ -777,6 +773,8 @@ func recompute(immediate := false) -> void:
 	_redraw_force = true
 	_redraw(immediate)
 	_has_lightning_rod = has_transformer("lightning_rod")
+	if not _has_lightning_rod:
+		_pending_rod_shots = 0
 	_has_tesla_pylon = has_transformer("tesla_pylon")
 	_has_shrapnel_bloom = has_transformer("shrapnel_bloom")
 	_has_pinwheel = has_transformer("pinwheel")
@@ -1293,11 +1291,8 @@ func reset_queues() -> void:
 	_pending_synergy_strikes.clear()
 	_pinwheel_cut.clear()
 	_pending_rod_shots = 0
-	_pending_cogs = 0
-	_cog_defer_streak = 0
 	_horde_pickup_count = 0
 	_horde_pickup_at = Vector3.ZERO
-	_horde_pickup_lent = false
 	_reaction_frame = -1
 	_reaction_cells.clear()
 	_rod_budget = ROD_PER_SECOND
@@ -1729,6 +1724,75 @@ func _step_armor(ball: Vector3, delta: float) -> void:
 		run.metrics["reverse_seconds"] += delta
 
 
+func _trigger_pickups(taken: Array[Vector3], horde: bool) -> void:
+	var pickup := Triggers.Kind.ON_PICKUP
+	var per_item: bool = effects.by_kind.has(pickup)
+	if not per_item and not _reactions.has(pickup):
+		_horde_pickup_count = 0
+		return
+	if horde or _horde_pickup_count > 0:
+		if not taken.is_empty():
+			_horde_pickup_count += taken.size()
+			_horde_pickup_at = taken[0]
+		if horde and _horde_pickup_count < 4 and Engine.get_physics_frames() % 4 != 0:
+			return
+		var grouped := mini(_horde_pickup_count, 4) if per_item else 1
+		_horde_pickup_count = 0
+		post_trigger(pickup, "scrap", Triggers.DISCRETE_PROC * grouped, _horde_pickup_at)
+		return
+	var posts := mini(taken.size(), 3) if per_item else 1
+	var weight := minf(float(taken.size()) / posts, 4.0) if per_item else 1.0
+	var stride := taken.size() / posts
+	for i in posts:
+		post_trigger(pickup, "scrap", Triggers.DISCRETE_PROC * weight, taken[i * stride])
+
+
+func collect_pickups(ball: Vector3, speed: float, delta: float) -> void:
+	if scrapless():
+		return
+	var horde_now := horde_active()
+	_redraw_defer = true
+	var taken: Array[Vector3] = scrap.step(ball, speed, delta)
+	if ctx.run.armor_mode:
+		for value in scrap.recovered_values:
+			ctx.run.recover_mass(value)
+		for value in scrap.expired_values:
+			ctx.run.note_spill_expired(value)
+	if not taken.is_empty():
+		ctx.run.add_scrap(ShiftVariants.loose_scrap_value(ctx.run, taken.size()), taken[0])
+	if not taken.is_empty() or _horde_pickup_count > 0:
+		_trigger_pickups(taken, horde_now)
+	if _has_lightning_rod and _rod_budget >= 1.0 and (not taken.is_empty() or _pending_rod_shots > 0):
+		_pending_rod_shots = mini(_pending_rod_shots + taken.size(), int(ROD_PER_SECOND))
+		var targets := enemies_near(ball, ROD_REACH, 1)
+		if targets.is_empty():
+			_pending_rod_shots = 0
+		else:
+			_pending_rod_shots -= 1
+			_lightning_rod_hit(ball, targets[0])
+	if not scrap.cog_values.is_empty():
+		var payout := 0
+		for value in scrap.cog_values:
+			payout += value
+		ctx.run.add_cogs(payout)
+		ctx.events.cogs_collected.emit(payout, ctx.run.cogs)
+	if not scrap.panel_takes.is_empty():
+		var before: int = ctx.run.panels.size()
+		_collecting_panels = true
+		for take in scrap.panel_takes:
+			ctx.run.add_panel(String(take["id"]), take["at"], bool(take["jackpot"]))
+		scrap.panel_takes.clear()
+		_collecting_panels = false
+		if ctx.run.panels.size() != before:
+			recompute()
+	_redraw_defer = false
+	if _redraw_dirty:
+		var ftick := Engine.get_physics_frames()
+		if not horde_now or ((ftick % 24) == 11 and ftick - _horde_redraw_tick >= 24):
+			_horde_redraw_tick = ftick
+			_redraw()
+
+
 func _physics_process(delta: float) -> void:
 	if ctx == null or not ctx.flow.in_play():
 		return
@@ -1770,99 +1834,7 @@ func _physics_process(delta: float) -> void:
 		scrap.set_deferred_sync(true)
 		if _caches_pending:
 			_place_rib_caches()
-		if not scrapless():
-			_redraw_defer = true
-			var taken: Array[Vector3] = scrap.step(ball, speed, delta)
-			if ctx.run.armor_mode:
-				for value in scrap.recovered_values:
-					ctx.run.recover_mass(value)
-				for value in scrap.expired_values:
-					ctx.run.note_spill_expired(value)
-			if not taken.is_empty():
-				var has_rod := _has_lightning_rod
-				var has_pickup_listeners := not (effects.by_kind.get(Triggers.Kind.ON_PICKUP, []) as Array).is_empty()
-				ctx.run.add_scrap(ShiftVariants.loose_scrap_value(ctx.run, taken.size()), taken[0])
-				var horde_pick := horde_active()
-				if has_pickup_listeners:
-					if horde_pick:
-						_horde_pickup_count += taken.size()
-						_horde_pickup_at = taken[0]
-						_horde_pickup_lent = false
-						if _horde_pickup_count >= 4 or (Engine.get_physics_frames() & 3) == 0:
-							var batch_proc := Triggers.DISCRETE_PROC * minf(float(_horde_pickup_count), 4.0)
-							_horde_pickup_count = 0
-							post_trigger(Triggers.Kind.ON_PICKUP, "scrap", batch_proc, _horde_pickup_at)
-					elif taken.size() <= 3:
-						for pos in taken:
-							post_trigger(Triggers.Kind.ON_PICKUP, "scrap", Triggers.DISCRETE_PROC, pos)
-					else:
-						var posts := 3
-						var step_i := maxi(1, taken.size() / posts)
-						var batch_proc := Triggers.DISCRETE_PROC * minf(float(taken.size()) / float(posts), 4.0)
-						for p_idx in posts:
-							post_trigger(Triggers.Kind.ON_PICKUP, "scrap", batch_proc, taken[mini(p_idx * step_i, taken.size() - 1)])
-				else:
-					if _reactions.has(Triggers.Kind.ON_PICKUP):
-						if horde_pick:
-							_horde_pickup_count += taken.size()
-							_horde_pickup_at = taken[0]
-							_horde_pickup_lent = true
-							if _horde_pickup_count >= 4 or (Engine.get_physics_frames() & 3) == 0:
-								_horde_pickup_count = 0
-								post_trigger(Triggers.Kind.ON_PICKUP, "scrap", Triggers.DISCRETE_PROC, _horde_pickup_at)
-						else:
-							post_trigger(Triggers.Kind.ON_PICKUP, "scrap", Triggers.DISCRETE_PROC, taken[0])
-				if has_rod and _rod_budget >= 1.0:
-					_pending_rod_shots = mini(_pending_rod_shots + taken.size(), int(ROD_PER_SECOND))
-			if taken.is_empty() and _horde_pickup_count > 0 and (Engine.get_physics_frames() & 3) == 0:
-				var pend_proc := Triggers.DISCRETE_PROC if _horde_pickup_lent else Triggers.DISCRETE_PROC * minf(float(_horde_pickup_count), 4.0)
-				_horde_pickup_count = 0
-				post_trigger(Triggers.Kind.ON_PICKUP, "scrap", pend_proc, _horde_pickup_at)
-			if taken.is_empty() and _pending_rod_shots > 0 and _has_lightning_rod and _rod_budget >= 1.0:
-				var rod_target: Node3D = null
-				var rod_queried := false
-				var rod_sent := 0
-				var rod_cap: int = 1 if horde_active() else ROD_STRIKE_BATCH
-				while _pending_rod_shots > 0 and rod_sent < rod_cap and _rod_budget >= 1.0:
-					if not rod_queried or not is_instance_valid(rod_target) or (rod_target.has_method("is_dead") and rod_target.is_dead()):
-						rod_queried = true
-						var targets := enemies_near(ball, ROD_REACH, 1)
-						rod_target = targets[0] if not targets.is_empty() else null
-					if rod_target == null:
-						_pending_rod_shots = 0
-						break
-					_pending_rod_shots -= 1
-					rod_sent += 1
-					_lightning_rod_hit(ball, rod_target)
-			elif not _has_lightning_rod:
-				_pending_rod_shots = 0
-			if not scrap.cog_values.is_empty():
-				for value in scrap.cog_values:
-					_pending_cogs += int(value)
-			if _pending_cogs > 0:
-				if taken.is_empty() or _cog_defer_streak >= 1:
-					_cog_defer_streak = 0
-					var cog_pay := _pending_cogs
-					_pending_cogs = 0
-					ctx.run.add_cogs(cog_pay)
-					ctx.events.cogs_collected.emit(cog_pay, ctx.run.cogs)
-				else:
-					_cog_defer_streak += 1
-			if not scrap.panel_takes.is_empty():
-				var before: int = ctx.run.panels.size()
-				_collecting_panels = true
-				for take in scrap.panel_takes:
-					ctx.run.add_panel(String(take["id"]), take["at"], bool(take["jackpot"]))
-				scrap.panel_takes.clear()
-				_collecting_panels = false
-				if ctx.run.panels.size() != before:
-					recompute()
-			_redraw_defer = false
-			if _redraw_dirty:
-				var ftick := Engine.get_physics_frames()
-				if not horde_now or ((ftick % 24) == 11 and ftick - _horde_redraw_tick >= 24):
-					_horde_redraw_tick = ftick
-					_redraw()
+		collect_pickups(ball, speed, delta)
 		var horde_tick := horde_now
 		var ftick := Engine.get_physics_frames()
 		if not horde_tick or (ftick % 6) == 2:
