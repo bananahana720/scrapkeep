@@ -13,6 +13,7 @@ const T := preload("res://tests/support/t.gd")
 const AlphaDefs := preload("res://src/core/alpha_defs.gd")
 const DeathTips := preload("res://src/core/death_tips.gd")
 const FieldTips := preload("res://src/ui/field_tips.gd")
+const LaunchCard := preload("res://src/ui/launch_card.gd")
 const Lanes := preload("res://src/build/lanes.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
@@ -151,9 +152,18 @@ func _strings() -> Array:
 	return out
 
 
-# The park table's place names carry no colon: a name and its tagline read "Name, the tagline".
 func _names(t) -> void:
+	var card := LaunchCard.new()
+	root.add_child(card)
+	var seen := {}
 	for d in ParkDefs.DEFS:
-		t.check("stage %d name '%s' has no colon" % [d["stage"], d["name"]], not String(d["name"]).contains(":"))
-		t.check("stage %d name '%s' names its world first" % [d["stage"], d["name"]],
-			String(d["name"]).split(",")[0] in ["Spillway", "Dig", "Highdraft"])
+		var region: String = Worlds.row(d.world).name
+		var place: String = d.name
+		t.check("stage %d has a short, distinct place name" % d.stage, not place.is_empty()
+			and not place.contains(":") and not place.contains(region) and not seen.has(place), place)
+		card.show_stage(ParkDefs, d.stage, Color.WHITE, "")
+		var words := [place] if seen.has(d.world) else [region, place]
+		t.eq("the world comes before its first stage, once", card.heading(), PackedStringArray(words))
+		seen[d.world] = true
+		seen[place] = true
+	card.free()

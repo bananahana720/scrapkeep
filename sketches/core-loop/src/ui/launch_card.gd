@@ -5,6 +5,7 @@ const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const UiDraw := preload("res://src/ui/ui_draw.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ScrapFrame := preload("res://src/ui/scrap_frame.gd")
+const Worlds := preload("res://src/core/worlds.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 
 
@@ -99,6 +100,12 @@ func extent() -> Vector2:
 
 func showing() -> bool:
 	return visible
+
+
+func show_stage(table, stage: int, tint: Color, subline: String) -> void:
+	var region: int = table.world_of(stage)
+	var entering: bool = stage == table.first_of(region) and table.worlds().size() > 1
+	show_card("obj_beacon", table.of(stage).name, tint, subline, Worlds.row(region).name if entering else "")
 
 
 func show_card(icon: String, text: String, tint: Color, subline := "", world_name := "") -> void:

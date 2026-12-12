@@ -19,7 +19,6 @@ const SpeedGlyph := preload("res://src/ui/speed_glyph.gd")
 const RunStatus := preload("res://src/ui/run_status.gd")
 const ObjectiveView := preload("res://src/ui/objective_view.gd")
 const RestartMeter := preload("res://src/ui/restart_meter.gd")
-const Worlds := preload("res://src/core/worlds.gd")
 const LaunchCard := preload("res://src/ui/launch_card.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const Achievements := preload("res://src/core/achievements.gd")
@@ -1237,13 +1236,8 @@ func _step_curse() -> void:
 
 func _card_for_stage(stage: int) -> void:
 	var modifier := StageModifier.for_stage(game.run, game.ctx.terrain, stage)
-	var table = game.ctx.stages
-	var world: int = table.world_of(stage)
-	var world_name := ""
-	if stage == table.first_of(world) and table.worlds().size() > 1:
-		world_name = Worlds.row(world).get("name", "")
-	launch_card.show_card("obj_beacon", table.of(stage)["name"], EventKinds.color("stage_entered"),
-		StageModifier.card_line(game.run, game.ctx.terrain, stage, game.ctx.profile), world_name)
+	launch_card.show_stage(game.ctx.stages, stage, EventKinds.color("stage_entered"),
+		StageModifier.card_line(game.run, game.ctx.terrain, stage, game.ctx.profile))
 	if not modifier.is_empty() and game.player != null:
 		StageModifier.announce(game.player.shown_position())
 
