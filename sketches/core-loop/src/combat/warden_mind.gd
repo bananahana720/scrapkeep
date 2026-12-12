@@ -93,6 +93,18 @@ func on_pulse(warden, _lifted: bool) -> void:
 	attack_landed.emit("tilt")
 
 
+func on_shrug(warden) -> void:
+	if _swing_at < 0.0:
+		return
+	var player = warden.target
+	# The knuckle stops at the top. Carry its peak swing speed along the rider's exit.
+	var speed := PIVOT_HEIGHT * deg_to_rad(TILT_DEGREES) * PI / (2.0 * SWING_OUT)
+	var v: Vector3 = player.planar_velocity()
+	if v.length() < speed:
+		var heading := v.normalized() if v.length() > 0.1 else tilt_away
+		player.add_velocity(heading * (speed - v.length()))
+
+
 func on_stagger(warden, open: bool) -> void:
 	_charging = false
 	if _mounting == "under_island":

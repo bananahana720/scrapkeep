@@ -86,7 +86,8 @@ func _run() -> void:
 		if id == "idle" or cause != "":
 			_ends.append(cause))
 	_clear_enemies()
-	await _throw()
+	await _throw(Vector3(28.0, 10.0, 0.0))
+	await _throw(Vector3(24.0, 6.0, 0.0))
 	# Frozen, the ball's teleport lands at once, so the hand-stepped Warden sees it.
 	_player.body().freeze = true
 	_hook()
@@ -297,7 +298,7 @@ func _held(warden: Node3D) -> bool:
 
 # A ball latched to a knuckle at the pulse rides the swing and is thrown when it stops. Real
 # physics, the real harpoon press (the lock bites the knuckle facing the ball), the key held.
-func _throw() -> void:
+func _throw(start: Vector3) -> void:
 	var warden := _spawn(5, "", Vector3(0.0, 0.0, 40.0))
 	if not _driver_ok(warden, "under_island: the throw"):
 		warden.queue_free()
@@ -306,7 +307,7 @@ func _throw() -> void:
 	warden.hardpoints = KNUCKLES.duplicate()
 	warden.set_physics_process(true)
 	await _frames(2)
-	var from: Vector3 = warden.home + Vector3(28.0, 10.0, 0.0)
+	var from: Vector3 = warden.home + start
 	_player.reset_to(from)
 	_game.camera.snap(warden.global_position - from)
 	for i in _ticks(0.4):
@@ -356,7 +357,7 @@ func _throw() -> void:
 		"pulse at tick %d, line dropped at tick %d, %.2f s after the pulse, ends %s" % [at_pulse, dropped, after, _ends])
 	t.check("under_island: the throw leaves at 20 m/s or more across the ground", dropped >= 0
 			and _flat(v_drop).length() >= THROW_SPEED,
-		"planar %.1f m/s at the drop (vertical %+.1f), anchor peak %.1f m/s" % [_flat(v_drop).length(), v_drop.y, anchor_peak])
+		"from %s, planar %.1f m/s at the drop (vertical %+.1f), anchor peak %.1f m/s" % [start, _flat(v_drop).length(), v_drop.y, anchor_peak])
 	warden.queue_free()
 	await _frames(2)
 

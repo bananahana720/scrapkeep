@@ -794,6 +794,7 @@ func _shrug() -> void:
 	if flared < 0 or lined_hardpoint() != flared or not target.has_method("cut_line"):
 		return
 	target.cut_line("shrugged")
+	_hook("on_shrug", [self])
 	shrugs += 1
 
 
