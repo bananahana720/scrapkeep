@@ -10,7 +10,7 @@ const T := preload("res://tests/support/t.gd")
 
 # Every station the hub prompts with a key (the pet pen has a zone but no key).
 const KEYED := ["achieve", "camp_ring", "camp_skee", "camp_trial", "dispatch", "gate", "jukebox", "lockers", "logbook", "moss", "radio", "sandbox_call_box",
-	"scrapbook", "settings", "shift_contracts"]
+	"scrapbook", "settings"]
 
 # Rule: from the real title, the main menu's Camp button enters the walk, and every station the hub reports opens its
 # page or starts its activity on its own key and gives the walk back; the list comes from the hub (zone_ids), so a
@@ -114,9 +114,13 @@ func _run() -> void:
 		await _put_in(id)
 		_t.check("%s: the ball is in the zone" % id, _hub.inside(id), str(_hub.inside_ids()))
 		_t.check("%s: the prompt shows" % id, _hub.prompts_shown() and _hub.card_for(id) != null, str(_hub.prompt_words()))
+		if id == "dispatch":
+			_t.eq("the shared board has one prompt", _hub.prompt_words(), ["Work orders"])
 		var state_before: String = flow.state_name()
 		_game.screen_key(keycode)
 		await _frames(3)
+		if id == "dispatch":
+			_t.check("the board opens on jobs for the next run", _screens.work_orders_open() and _screens.work_orders_page().active_tab == "contracts")
 		var activity := _activity()
 		var left: bool = flow.state_name() != state_before
 		var paged: bool = not _screens.walk_live()

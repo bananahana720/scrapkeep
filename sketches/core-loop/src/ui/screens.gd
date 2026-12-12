@@ -714,6 +714,7 @@ func toggle_work_orders() -> void:
 	if opening:
 		_actions.visible = false
 		_show("", Palette.AMBER, "")
+		_work_orders.active_tab = "contracts" if _walking else "orders"
 		_work_orders.visible = true
 		_work_orders.refresh(game.ctx.profile, game.tuning != null and game.tuning.sitting())
 		_sync_walk()
@@ -923,6 +924,8 @@ func walk_page() -> Control:
 func walk_key(key: int) -> bool:
 	if key == KEY_K:
 		toggle_camp()
+		return true
+	if key == KEY_O and game.camp_hub.press_station("dispatch"):
 		return true
 	return game.camp_hub.press_key(key)
 

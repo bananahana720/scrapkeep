@@ -1,5 +1,7 @@
 extends VBoxContainer
 
+const ShiftBoard := preload("res://src/core/shift_board.gd")
+const Gear := preload("res://src/core/field_tools.gd")
 const WorkOrders := preload("res://src/core/work_orders.gd")
 const MetaOptions := preload("res://src/core/meta_options.gd")
 const Achievements := preload("res://src/core/achievements.gd")
@@ -18,8 +20,7 @@ const MenuSounds := preload("res://src/presentation/menu_sounds.gd")
 
 signal back_requested
 
-const TABS := ["orders", "licenses", "overrides"]
-const TAB_WORDS := {"orders": "Orders", "licenses": "Licenses", "overrides": "Overrides"}
+const TABS := {"contracts": "Next run", "orders": "Orders", "licenses": "Licenses", "overrides": "Overrides"}
 const WIDTH := 980.0
 const HEADER_SERIAL := 57
 const OVERRIDE_SERIAL := 71
@@ -101,7 +102,7 @@ func _init() -> void:
 	strip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	top_bar.add_child(strip)
 	for tab_id in TABS:
-		var btn := PageShell.tab_button("Tab_" + tab_id, TAB_WORDS[tab_id], 128.0, UiTokens.BODY, UiTokens.Hand.OLD_WORKS, 90 + tab_id.hash())
+		var btn := PageShell.tab_button("Tab_" + tab_id, TABS[tab_id], 128.0, UiTokens.BODY, UiTokens.Hand.OLD_WORKS, 90 + tab_id.hash())
 		btn.pressed.connect(func(): show_tab(tab_id))
 		strip.add_child(btn)
 		tab_buttons[tab_id] = btn
@@ -230,7 +231,7 @@ func show_tab(tab_id: String) -> void:
 
 
 func step_tab(delta: int) -> void:
-	show_tab(PageShell.step_tab(TABS, active_tab, delta))
+	show_tab(PageShell.step_tab(TABS.keys(), active_tab, delta))
 
 
 func focus_first() -> void:
@@ -299,6 +300,10 @@ func _rebuild() -> void:
 	var total: int = WorkOrders.CREW_ORDERS.size()
 	var active_ov: int = MetaOptions.active_overrides(_profile, false, _sitting).size()
 	match active_tab:
+		"contracts":
+			_pinned_row.visible = false
+			_hints.setup(HINT_PARTS_TOGGLE)
+			_show_contracts()
 		"orders":
 			_header_sub.text = "%d of %d crew orders stamped" % [done, total]
 			_pinned_row.visible = true
@@ -391,6 +396,16 @@ func _order_button(oid: String, pinned: bool, completed: bool, locked: bool) -> 
 	var row: Dictionary = WorkOrders.order(oid)
 	var who := WorkOrders.issuer_label(oid, _profile)
 	var pay := _pay_words(row.get("pays", {}))
+	var btn := _job_button(oid, locked, pinned, completed)
+	var state_word := "Stamped" if completed else ("Pinned" if pinned else ("Locked" if locked else "Pin"))
+	var title := String(row.get("name", oid))
+	var text := String(row.get("text", ""))
+	btn.text = "%s   %s   %s\n%s   %s" % [title, who, state_word, text, pay]
+	btn.pressed.connect(func(): press_order(oid))
+	return btn
+
+
+func _job_button(oid: String, locked: bool, pinned: bool, completed := false) -> Button:
 	var btn := Button.new()
 	btn.name = oid
 	btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -398,10 +413,6 @@ func _order_button(oid: String, pinned: bool, completed: bool, locked: bool) -> 
 	btn.disabled = completed or locked
 	btn.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND if not btn.disabled else Control.CURSOR_ARROW
 	btn.custom_minimum_size = Vector2(WIDTH - 56.0, 56.0)
-	var state_word := "Stamped" if completed else ("Pinned" if pinned else ("Locked" if locked else "Pin"))
-	var title := String(row.get("name", oid))
-	var text := String(row.get("text", ""))
-	btn.text = "%s   %s   %s\n%s   %s" % [title, who, state_word, text, pay]
 	btn.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	btn.add_theme_font_override("font", UiFonts.bold())
 	btn.add_theme_font_size_override("font_size", UiTokens.CAPTION)
@@ -411,11 +422,52 @@ func _order_button(oid: String, pinned: bool, completed: bool, locked: bool) -> 
 	btn.add_theme_color_override("font_focus_color", UiTokens.TEXT)
 	btn.add_theme_color_override("font_disabled_color", Palette.AMBER if completed else UiTokens.quiet())
 	PageShell.dress_hand_button(btn, UiTokens.Hand.KEEPER, oid.hash(), Palette.AMBER if pinned or completed else UiTokens.LINE, UiTokens.GAP_M)
-	btn.pressed.connect(func(): press_order(oid))
 	btn.focus_entered.connect(func():
 		if not _suppress_focus_audio:
 			_play_ui("menu_move"))
 	return btn
+
+
+func _show_contracts() -> void:
+	var signed: Dictionary = ShiftBoard.next_contract(_profile)
+	_header_sub.text = "Choose one job for your next run." if signed.is_empty() else "Signed for one run • " + signed.title
+	for row in ShiftBoard.CONTRACT_OFFERS:
+		var id: String = row.id
+		var open := ShiftBoard.contract_open(row, _profile)
+		var chosen: bool = signed.get("id") == id
+		var kit := Gear.for_world(row.world)
+		var btn := _body.get_node_or_null(id) as Button
+		if btn == null:
+			btn = _job_button(id, not open, false)
+			btn.custom_minimum_size.y = 92.0
+			btn.add_theme_font_size_override("font_size", UiTokens.BODY)
+			btn.icon = Icons.texture(Gear.ROWS[kit].icon)
+			btn.add_theme_constant_override("icon_max_width", 52)
+			btn.add_theme_constant_override("h_separation", UiTokens.GAP_L)
+			btn.pressed.connect(_press_contract.bind(id))
+			_body.add_child(btn)
+			if open:
+				_focus_ring.append(btn)
+		var action := "Withdraw" if chosen else "Sign"
+		var detail: String = row.summary
+		if not open:
+			action = "Locked"
+			detail = ShiftBoard.WORLD_RUNGS[ShiftBoard.VARIANT_GATES[row.variant]].text
+		elif Gear.recovered(_profile, kit):
+			detail += "  Bring " + Gear.ROWS[kit].name + "."
+		btn.text = "%s     %s\n%s" % [row.title, action, detail]
+		btn.add_theme_color_override("font_color", Palette.AMBER if chosen else Palette.SAND)
+
+
+func _press_contract(id: String) -> void:
+	var withdraw: bool = ShiftBoard.next_contract(_profile).get("id") == id
+	var ok: bool = ShiftBoard.withdraw_contract(_profile) if withdraw else ShiftBoard.sign_contract(id, _profile).ok
+	if not ok:
+		_header_sub.text = "Couldn't save. Your last choice still stands."
+		_play_ui("menu_back")
+		return
+	_show_contracts()
+	_play_ui("menu_back" if withdraw else "menu_confirm")
 
 
 func _build_licenses_body() -> void:

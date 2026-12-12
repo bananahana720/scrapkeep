@@ -1,6 +1,7 @@
 extends SceneTree
 
 const ClassDef := preload("res://src/core/class_def.gd")
+const Push := preload("res://tests/workshop/push.gd")
 const Game := preload("res://src/game.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -241,27 +242,43 @@ func _live_game_stage_and_camp() -> void:
 	await physics_frame
 	await physics_frame
 	var hub = game.camp_hub
-	_t.check("CampHub built with Shift Contracts station", hub != null and hub.built and hub.zone_ids().has("shift_contracts"))
-	hub.open_shift_contracts()
-	var contracts_page: Control = game.screens.walk_page()
-	var status_line: Label = contracts_page.find_child("StatusLine", true, false) as Label if contracts_page != null else null
-	var locked_btn: Button = null
-	var rush_btn: Button = null
-	if contracts_page != null:
-		for node in contracts_page.find_children("*", "Button", true, false):
-			var btn := node as Button
-			if btn.text.begins_with("Malpais Monsoon Haul"):
-				locked_btn = btn
-			elif btn.text.begins_with("Double Shift Rush"):
-				rush_btn = btn
-	_t.check("ShiftContractsPage renders contract buttons and status line", contracts_page != null and status_line != null and locked_btn != null and rush_btn != null)
-	if locked_btn != null and rush_btn != null and status_line != null:
-		locked_btn.pressed.emit()
-		_t.eq("locked W2 contract reports gated status via game.sign_shift_contract", status_line.text, "Locked until prior world shifts settle.")
-		rush_btn.pressed.emit()
-		_t.eq("open contract signs cleanly via game.sign_shift_contract", status_line.text, "Signed: Double Shift Rush")
-	game.screens.close_walk_page()
+	_t.check("Camp has one work board", hub != null and hub.built and hub.zone_ids().has("dispatch"))
+	var board_at: Vector3 = hub.zone_position("dispatch")
+	var approach: Vector3 = board_at.direction_to(hub.root.global_position)
+	var stop := board_at + approach * 1.5
+	stop.y = 1.3
+	game.player.reset_to(stop)
+	for tick in 5:
+		await physics_frame
+	_t.eq("one board gives one prompt", hub.prompt_words(), ["Work orders"])
+	Push.key(root, KEY_E)
+	for tick in 3:
+		await process_frame
+	var page = game.screens.work_orders_page()
+	_t.check("interact opens next run on the board", game.screens.work_orders_open() and page.active_tab == "contracts" and not game.screens.walk_live())
+	if game.screens.work_orders_open():
+		var rush := page.find_child("overtime_rush", true, false) as Button
+		var storm := page.find_child("monsoon_haul", true, false) as Button
+		_t.check("three offers show who can sign", rush != null and storm != null and page.find_child("highdraft_eclipse", true, false) != null)
+		if rush != null and storm != null:
+			_t.check("the Dig job tells me what unlocks it", storm.disabled and "the Waking" in storm.text)
+			Push.click(root, storm)
+			_t.eq("clicking locked work cannot sign it", ShiftBoard.next_contract(game.ctx.profile), {})
+			rush.grab_focus()
+			Push.key(root, KEY_ENTER)
+			await process_frame
+			_t.eq("Enter signs the order for the next departure", ShiftBoard.next_contract(game.ctx.profile).get("id"), "overtime_rush")
+			_t.check("the signed order keeps focus and shows how to withdraw", rush.has_focus() and "Withdraw" in rush.text)
+			Push.pad(root, JOY_BUTTON_A)
+			await process_frame
+			_t.eq("a pad can withdraw that order", ShiftBoard.next_contract(game.ctx.profile), {})
+			Push.click(root, rush)
+			_t.eq("one click signs exactly once", ShiftBoard.next_contract(game.ctx.profile).get("id"), "overtime_rush")
+			Push.click(root, rush)
+			_t.eq("the same click withdraws it", ShiftBoard.next_contract(game.ctx.profile), {})
+	Push.key(root, KEY_ESCAPE)
 	await process_frame
+	_t.check("leaving the board gives back the ball", game.screens.walk_live())
 	var sandbox: Sandbox = hub.root.get_node_or_null("CampSandbox") if hub != null and hub.root != null else null
 	_t.check("CampSandbox built with all 4 biome practice pads",
 		sandbox != null and Sandbox.biome_pad_ids() == ["water_sheet_ram", "bank_carve_lip", "verb_switch_shield", "chemistry_dummy"])

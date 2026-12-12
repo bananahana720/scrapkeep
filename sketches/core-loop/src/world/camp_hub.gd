@@ -16,7 +16,6 @@ const PilotStory := preload("res://src/core/pilot_story.gd")
 const ScrapbookStore := preload("res://src/core/scrapbook_store.gd")
 const RadioTakes := preload("res://src/core/radio_takes.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
-const ShiftBoard := preload("res://src/core/shift_board.gd")
 const CallerTile := preload("res://src/ui/caller_tile.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const WorldFxAnchor := preload("res://src/presentation/world_fx/world_fx_anchor.gd")
@@ -819,8 +818,7 @@ func _build_stations() -> void:
 		add_station("radio", console.global_transform * Vector3(-2.6, 1.0, -0.8), "Radio", "key_r", 3.0, func(): screens.toggle_radio())
 	var board: Node3D = _pieces.get("camp_shift_board")
 	if board != null:
-		add_station("dispatch", board.global_position + Vector3(0.0, 1.0, 0.0), "Work orders", "key_o", 3.5, func(): screens.toggle_work_orders())
-		add_station("shift_contracts", board.global_position + Vector3(0.0, 1.0, 0.0), "Contracts", "interact", 3.5, open_shift_contracts)
+		add_station("dispatch", board.global_position + Vector3(0.0, 1.0, 0.0), "Work orders", "interact", 3.5, screens.toggle_work_orders)
 	var tarp: Node3D = _pieces.get("camp_tarp")
 	if tarp != null:
 		add_station("logbook", tarp.global_position + Vector3(0.0, 1.0, 0.0), "Logbook", "key_l", 3.5, func(): screens.toggle_logbook())
@@ -1332,65 +1330,3 @@ static func _record_material(material_name: String, sleeve: bool) -> StandardMat
 	mat.roughness = 0.55 if sleeve else 0.85
 	Palette.apply_look_pbr(mat, "workshop-enamel-painted" if sleeve else "rusted-salvaged-plate", 0.6, 0.42, true)
 	return mat
-
-
-var _contracts_page: Control
-
-
-func open_shift_contracts() -> void:
-	if not walking or game == null or game.screens == null:
-		return
-	if is_instance_valid(_contracts_page):
-		return
-	var panel := PanelContainer.new()
-	panel.name = "ShiftContractsPage"
-	panel.custom_minimum_size = Vector2(560.0, 0.0)
-	panel.add_theme_stylebox_override("panel", UiTokens.plate(Palette.CHARCOAL))
-	var box := VBoxContainer.new()
-	box.add_theme_constant_override("separation", 10)
-	panel.add_child(box)
-
-	var head := Label.new()
-	head.text = "Shift Board Contracts"
-	head.add_theme_font_override("font", UiFonts.bold())
-	head.add_theme_font_size_override("font_size", 24)
-	head.add_theme_color_override("font_color", Palette.SAND)
-	box.add_child(head)
-
-	var note := Label.new()
-	note.name = "StatusLine"
-	note.text = "Sign a shift contract for your next run."
-	note.add_theme_font_override("font", UiFonts.face(1))
-	note.add_theme_font_size_override("font_size", 16)
-	note.add_theme_color_override("font_color", Palette.AMBER)
-	box.add_child(note)
-
-	for row in ShiftBoard.contract_offers():
-		var cid := String(row["id"])
-		var btn := ChoiceButton.new()
-		btn.text = "%s — %s" % [String(row["title"]), String(row["summary"])]
-		btn.add_theme_font_override("font", UiFonts.bold())
-		btn.add_theme_font_size_override("font_size", 16)
-		btn.pressed.connect(func():
-			var res: Dictionary = game.sign_shift_contract(cid) if game != null and game.has_method("sign_shift_contract") else ShiftBoard.sign_contract(cid, camp_store)
-			if bool(res.get("ok", false)):
-				note.text = "Signed: %s" % String(row["title"])
-			else:
-				note.text = "Locked until prior world shifts settle.")
-		box.add_child(btn)
-
-	var close_btn := ChoiceButton.new()
-	close_btn.text = "Back"
-	close_btn.add_theme_font_override("font", UiFonts.bold())
-	close_btn.add_theme_font_size_override("font_size", 18)
-	close_btn.pressed.connect(func():
-		if game.screens.has_method("close_walk_page"):
-			game.screens.close_walk_page())
-	box.add_child(close_btn)
-
-	_contracts_page = panel
-	if game.screens.has_method("open_walk_page"):
-		game.screens.open_walk_page(panel, func():
-			if is_instance_valid(_contracts_page):
-				_contracts_page.queue_free()
-			_contracts_page = null)
