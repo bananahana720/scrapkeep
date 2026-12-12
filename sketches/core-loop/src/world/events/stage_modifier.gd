@@ -7,35 +7,31 @@ const PilotStory := preload("res://src/core/pilot_story.gd")
 const MIN_DRAWN := 4
 const CHANCE := 0.4
 const CAP := 12
-const PROTO_MIN_DRAWN := 4
-const PROTO_CAP_A := 12
-const PROTO_CAP_B := 16
-const PROTO_CAP_WINNER := 12
 const FAR_ANCHORS := 250
 const EFFECTS := ["count_scale", "sight_scale", "far"]
 const LOOKS := ["id", "word", "line", "fx"]
 const WORLD_FX := "res://src/presentation/world_fx/world_fx.gd"
 const WORLD_FX_ANCHOR := "res://src/presentation/world_fx/world_fx_anchor.gd"
 const ROWS := [
-	{"id": "surplus", "word": "Surplus Yard", "line": "Synergistic forecasting win. More pockets.", "fx": "plenty", "count_scale": 2.0},
-	{"id": "lean", "word": "Lean Haul", "line": "More with less. Mostly less. Fewer pockets.", "fx": "scarce", "count_scale": 0.5},
-	{"id": "floodlit", "word": "Floodlit", "line": "Radical transparency deployed. Beacons read far.", "sight_scale": 1.75},
-	{"id": "blackout", "word": "Blackout", "line": "Lighting right-sized for alignment. Beacons read near.", "fx": "hidden", "sight_scale": 0.5},
-	{"id": "far_haul", "word": "Far Haul", "line": "Value relocated to synergistic outer edges.", "far": true},
-	{"id": "overstock", "word": "Overstock", "line": "Inventory scaled to the rims. More pockets.", "fx": "plenty", "count_scale": 1.5, "far": true},
-	{"id": "audit_flare", "word": "Audit Flare", "line": "Full metric visibility mandated. Beacons read far.", "fx": "plenty", "sight_scale": 2.25, "far": true},
-	{"id": "brownout", "word": "Brownout", "line": "Sunsetting redundant light and supply. Fewer pockets.", "fx": "hidden", "count_scale": 0.5, "sight_scale": 0.7},
+	{"id": "surplus", "word": "Surplus Yard", "line": "Clerk counted twice. More pockets.", "fx": "plenty", "count_scale": 2.0},
+	{"id": "lean", "word": "Lean Haul", "line": "Crew took first pick. Fewer pockets.", "fx": "scarce", "count_scale": 0.5},
+	{"id": "floodlit", "word": "Floodlit", "line": "Full lamps. Beacons read far.", "sight_scale": 1.75},
+	{"id": "blackout", "word": "Blackout", "line": "Save the bulbs. Beacons read near.", "fx": "hidden", "sight_scale": 0.5},
+	{"id": "far_haul", "word": "Far Haul", "line": "Check the outer edges.", "far": true},
+	{"id": "overstock", "word": "Overstock", "line": "Search the rim. More pockets.", "fx": "plenty", "count_scale": 1.5, "far": true},
+	{"id": "audit_flare", "word": "Audit Flare", "line": "Rim lights on. Beacons read far.", "fx": "plenty", "sight_scale": 2.25, "far": true},
+	{"id": "brownout", "word": "Brownout", "line": "Dim beacons. Fewer pockets.", "fx": "hidden", "count_scale": 0.5, "sight_scale": 0.7},
 ]
 const NOMINAL := [
-	"Conditions nominal. Morale remains optional.",
-	"Synergistic efficiencies achieved. No action required.",
-	"Everything is aligned. Grateful for your metrics.",
-	"This stage is fully optimised. You're welcome.",
+	"Hook the balloon. Pick one part.",
+	"Cracked walls come out of my pay.",
+	"Breaks require two wheels. Nice try.",
+	"Fuel saved by coasting belongs to management.",
 	"Nothing to report. That is the report.",
-	"Sunsetting friction today. Proceed as scheduled.",
-	"No changes. Stability is our flagship product.",
-	"Alignment up four percent. Gratitude noted.",
-	"Conditions nominal. Thank you for scaling smoothly.",
+	"Return borrowed machinery in one piece, roughly.",
+	"Overhead freight has right of way.",
+	"Lost tools belong to whoever finds them.",
+	"Nobody signed for that dent.",
 ]
 
 
@@ -62,10 +58,6 @@ static func slots(row: Dictionary, stage: int, authored: int, cap := -1, min_dra
 	if base == 0 or not row.has("count_scale"):
 		return base
 	return clampi(ceili(base * float(row.count_scale)), 1, maxi(0, eff_cap - authored))
-
-
-static func proto_slots(row: Dictionary, stage: int, authored: int, cap := PROTO_CAP_WINNER, min_drawn := PROTO_MIN_DRAWN) -> int:
-	return slots(row, stage, authored, cap, min_drawn)
 
 
 static func max_slots(stage: int, authored: int) -> int:

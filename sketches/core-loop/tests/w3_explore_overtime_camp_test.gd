@@ -1,5 +1,7 @@
 extends SceneTree
 
+const Harpoon := preload("res://src/movement/harpoon.gd")
+const CrackedCache := preload("res://src/world/cracked_cache.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Push := preload("res://tests/workshop/push.gd")
 const Game := preload("res://src/game.gd")
@@ -145,8 +147,8 @@ func _d10_exp07_promotion_and_vertical_caches() -> void:
 	var drawn := PocketDraw.stage_sites(graph, map, run, 42, {}, prepared, {}, true)
 	var vcaches := PocketDraw.stage_vertical_caches(run, 1)
 	_t.check("PocketDraw.stage_sites draws pockets within promoted MIN_DRAWN/CAP", drawn.size() >= 1 and drawn.size() <= StageModifier.CAP, str(drawn.size()))
-	_t.check("PocketDraw.stage_sites enables vertical_caches by default across LINE/DECK/UNDER",
-		not vcaches.is_empty() and vcaches.all(func(v): return String(v.get("tag", "")) in ["deck", "under", "line_perch"]),
+	_t.check("Side routes have a hook above every cache, clear of the racing line",
+		not vcaches.is_empty() and vcaches.all(func(v): return v.hook.is_equal_approx(v.at3 + Vector3.UP * PocketDraw.CACHE_HOOK_M) and v.from_line >= PocketDraw.VERTICAL_CACHE_MIN_FROM_LINE_M),
 		str(vcaches.size()))
 	_t.eq("PocketDraw.validate_doc remains green with stage_sites cache", PocketDraw.validate_doc(PocketDraw.to_doc(run.pocket_draw_cache), 1), "")
 
@@ -219,6 +221,51 @@ func _d11_universal_overtime() -> void:
 			_t.check("%s overtime elite is W2-aligned (pit_jaw or drill_crew)" % map_id, elite in ["pit_jaw", "drill_crew"], elite)
 		else:
 			_t.eq("%s overtime elite matches W3 ballast_heavy" % map_id, elite, "ballast_heavy")
+
+
+func _check_cache(game, stage: int) -> void:
+	var planned := PocketDraw.stage_vertical_caches(game.run, stage)
+	var racks: Array = game.world.interact.devices.filter(func(d): return String(d.id).begins_with("vertical_"))
+	_t.check("each drawn grapple cache has one live landing", not planned.is_empty() and racks.size() == planned.size())
+	var live := true
+	for site: Dictionary in planned:
+		var found := racks.filter(func(r): return r.global_position.is_equal_approx(site.at3))
+		if found.size() != 1 or not site.has("hook"):
+			live = false
+			continue
+		var landmark: Node3D = found[0].get_node_or_null("AnchorFlareBalloon")
+		live = live and landmark != null and landmark.global_position.is_equal_approx(site.hook)
+	if not _t.check("the latch and loot land where the route promised", live and not planned.is_empty()):
+		return
+	var first: Dictionary = planned.front()
+	var cache = racks.filter(func(r): return r.global_position.is_equal_approx(first.at3)).front()
+	var balloon: Node3D = cache.get_node("AnchorFlareBalloon")
+	var from: Vector3 = cache.global_position + cache.global_basis.z * 14.0 + Vector3.UP * 2.0
+	game.player.reset_to(from)
+	var space: PhysicsDirectSpaceState3D = game.player.body().get_world_3d().direct_space_state
+	var aim := Harpoon.target(game.player.kit, game.player.tuning, space, [], from, from.direction_to(balloon.global_position), from)
+	if not _t.check("the balloon is a real hook target", aim.get("body") == balloon, str(aim)):
+		return
+	_t.check("aiming does not open the case", cache.offers.is_empty())
+	game.player.grapple_to(aim.point, aim.normal, aim.body)
+	await physics_frame
+	await physics_frame
+	if not _t.check("one hook reveals three parts without choosing for you", cache.offers.size() == 3 and not cache.spent, str(cache.offers)):
+		return
+	var shown: Array = cache.offers.duplicate()
+	game.player.release_grapple()
+	game.player.grapple_to(aim.point, aim.normal, aim.body)
+	await physics_frame
+	_t.eq("a second grapple keeps the same offer", cache.offers, shown)
+	game.player.release_grapple()
+	var entry: Vector3 = cache.to_global(CrackedCache.PEDESTALS[0])
+	entry.y = game.ctx.terrain.height(entry.x, entry.z) + 1.0
+	game.player.reset_to(entry)
+	for tick in 3:
+		await physics_frame
+	_t.check("rolling through the left stand claims the part", cache.spent and cache.taken == shown[0] and shown[0] in game.run.parts, str(shown))
+	cache.take(1)
+	_t.eq("a spent stand cannot pay twice", cache.taken, shown[0])
 
 
 func _live_game_stage_and_camp() -> void:
@@ -331,6 +378,8 @@ func _live_game_stage_and_camp() -> void:
 	_t.check("W2 park_pit spawns W2 healing ward & finds", "ward_pit_wash_ward" in owned_ids and "find_pit_drill_seep" in owned_ids, str(owned_ids))
 	_t.check("W2 park_pit spawns vertical grapple caches", owned_ids.any(func(x): return x.begins_with("vertical_")), str(owned_ids))
 
+	await _check_cache(game, 3)
+
 	# 3) Enter W3 park_crown (stage 6) on fresh Run-1 profile & verify secret room + D10/D11 spawns + cursed altar hook.
 	game.flow.enter_stage(6, Vector3.ZERO, false)
 	await physics_frame
@@ -350,6 +399,7 @@ func _live_game_stage_and_camp() -> void:
 		and "ward_crown_bajada_ward" in w3_ids and "find_crown_meander_seep" in w3_ids
 		and w3_ids.any(func(x): return x.begins_with("vertical_")),
 		str(w3_ids))
+	await _check_cache(game, 6)
 	if altar_dev != null:
 		var cores_before := int(game.run.bonus_cores)
 		game.world.interact.fire(altar_dev)

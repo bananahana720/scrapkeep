@@ -60,25 +60,12 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	var map_id := String(ctx.stages.of(stage).get("map", ""))
 	if Interactables.PLACEMENTS.has(map_id):
 		for spec in Interactables.PLACEMENTS[map_id]:
-			_spawn_device_sync(spec)
+			_spawn_device_on_ground(stage, spec)
 	var m = ctx.terrain.map_for(stage)
 	if "relic_spot" in m or Interactables.relic_spot_for(map_id) != Vector2.INF:
 		_place_relic_cache.call_deferred(stage)
 	if Interactables.PARK_PLACEMENTS.has(map_id) or (m != null and "park" in m):
 		_place_park_extras.call_deferred(stage)
-
-
-func _spawn_device_sync(spec: Dictionary) -> Node3D:
-	var device: Node3D = DEVICES[spec["device"]].new()
-	add_child(device)
-	var at: Vector2 = spec["at"]
-	device.global_position = ctx.terrain.drop_point(at.x, at.y, 0.0)
-	var face: Vector2 = spec.get("face", Vector2(0.0, 1.0))
-	device.rotation.y = atan2(face.x, face.y)
-	device.setup(ctx, self, spec)
-	_owned.append(device)
-	devices.append(device)
-	return device
 
 
 func _spawn_device_on_ground(stage: int, spec: Dictionary, relic_only := false) -> Node3D:
@@ -87,13 +74,13 @@ func _spawn_device_on_ground(stage: int, spec: Dictionary, relic_only := false) 
 		device.relic_guaranteed = true
 	add_child(device)
 	var at: Vector2 = spec["at"]
-	var ground_y := Vector3(at.x, 0.0, at.y)
-	var gc: Callable = ctx.terrain.ground_callable(stage)
-	if gc.is_valid():
-		ground_y = gc.call(at.x, at.y, 0.0)
-	elif spec.has("height"):
-		ground_y = Vector3(at.x, float(spec["height"]), at.y)
-	device.global_position = ground_y
+	if spec.has("at3"):
+		device.global_position = spec.at3
+	elif not ctx.terrain.has_method("ground_callable"):
+		device.global_position = ctx.terrain.drop_point(at.x, at.y, 0.0)
+	else:
+		var ground: Callable = ctx.terrain.ground_callable(stage)
+		device.global_position = ground.call(at.x, at.y, 0.0) if ground.is_valid() else Vector3(at.x, 0.0, at.y)
 	var face: Vector2 = spec.get("face", Vector2(0.0, 1.0))
 	device.rotation.y = atan2(face.x, face.y)
 	device.setup(ctx, self, spec)
@@ -154,16 +141,10 @@ func _place_park_extras(stage: int) -> void:
 				offer.merge({"device": "blood_shrine", "tier": payload.tier, "pay": "health", "owner": "gamble"}, true)
 			_spawn_device_on_ground(stage, offer, payload.kind == "relic_vault")
 		for vc in PocketDraw.stage_vertical_caches(ctx.run, stage):
-			var vid := "vertical_%s_%d" % [String(vc.get("tag", "perch")), int(vc.get("node", 0))]
+			var vid := "vertical_line_perch_%d" % vc.node
 			if _owned.any(func(d): return is_instance_valid(d) and d.id == vid):
 				continue
-			var vat: Vector2 = vc["at"]
-			var vface := (spawn_at - vat).normalized()
-			if vface.length_squared() < 0.01:
-				vface = Vector2(0.0, -1.0)
-			var h := float(vc["at3"].y) if vc.get("at3") is Vector3 else 0.0
-			var vd := _spawn_device_on_ground(stage, {"id": vid, "device": "cracked_cache", "at": vat, "face": vface, "height": h})
-			vd.set_meta("vertical_cache", vc)
+			_spawn_device_on_ground(stage, vc.merged({"id": vid, "device": "cracked_cache"}))
 		for w in Secrets.ward_sites(m.park):
 			if int(w.get("world", 1)) <= 1:
 				continue

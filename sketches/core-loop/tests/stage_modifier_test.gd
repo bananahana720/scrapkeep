@@ -1,14 +1,6 @@
 extends SceneTree
 # smoke: solo timeout=420s (six park graphs prepared, then a park game entering stages 1 to 6)
 
-# Rule (SI3, W13-INTEGRATION-3.md SI3): at most one stage modifier per stage, picked from the run seed
-# and stage alone, shown on the stage card before the stage starts and equal to the one the pocket
-# draw applies. A count row keeps the drawn count within the cap, Far Haul keeps every drawn pocket on
-# the farthest few anchors, a sight row only scales the beacon, no row touches handling over 600
-# stepped ticks, and a draw with no modifier is byte-identical to the draw before SI3.
-# The dam (stage 1) rolls like every other stage since ruling bu (2026-11-09): it draws one pocket,
-# as the flume does, so a row has a draw to act on.
-
 const T := preload("res://tests/support/t.gd")
 const Modifier := preload("res://src/world/events/stage_modifier.gd")
 const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
@@ -23,51 +15,14 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Rules := preload("res://src/movement/ball_rules.gd")
 const BallState := preload("res://src/movement/ball_state.gd")
 
-# SHA-256 of var_to_bytes(draw(...)) for run seeds 0 to 3 per stage, with no modifier, captured before SI3
-# (stages 2-3 on main cf63e622; stages 4-6 re-captured on stage/alpha-w17 27e15952, whose parks changed). A draw with no modifier must still produce exactly these bytes.
-# 2026-10-19, Gate lane: stage 2 re-captured after #126's flume park rewrite (04eb0d00), and stages 5 and 6
-# re-captured because #139's pins already missed the stage it landed on (ecf6f629 draws these same bytes).
-# Stage 6 re-captured again after #170's crown park change (3b7a26f0), on 240520a3.
-# 2026-10-23, World: stage 4 re-captured after #350 moved two park_sinkhole anchor posts and rebaked its graph
-# (B12 2b04b3f3; its parent a777720a still draws d2f652ab..., B12 and f7dbb78c draw fc4abcc4...).
-# 2026-10-23, World: stage 4 re-captured after the wash elbow easing reshaped lava_channel_12, 13 and 21 and rebaked
-# park_sinkhole (fc4abcc4... -> 4b43cd95...; every other check line unchanged).
-# 2026-10-23, World: stage 4 re-captured after the second wash elbow easing (lava_channel_14 and lava_channel_20
-# shortened) and the park_sinkhole rebake (4b43cd95... -> e6afadaa...; every other check line unchanged).
-# 2026-10-24, flume pass two: stage 2 re-captured after #432's flume rows and rebake, with its card 2 extras standing
-# beside the draw (209b49bf... -> 2422257f...; every other check line unchanged).
-# 2026-11-09, ruling bu (the dam joins the roll, camps pay from the pool): every stage re-captured. Stage 1 is
-# new. Stage 2 moved with world 1's level-ground rule (pocket_draw.gd TIDY). Stages 3 to 6 moved only in the
-# drawn camps' pay: with the old pay ({named hot_rivets, common and rare}) put back on each drawn camp, the four
-# hashes were the pins they replace (6b2244ea..., e6afadaa..., d89a37e5..., 01459ce0...), so no site moved.
-# 2026-11-13, two library rows: PR 924 (W1-17) assigned sump_vault to the flume's trestle_cache, so on stages 2 and 4,
-# whose draws held it, its interior carries the assignment (sites unchanged, measured on 1ec89600: stages 1, 3, 5, 6
-# kept their pins). PR 925 (W1-76) added incline_vault, a small secret assigned to the dam, which every other park
-# may draw; the draw picks among the rooms it can afford, so all six stages moved (3f989714... -> 37c6a9b6..., 36c277f7...
-# -> 6a062ee3..., c428c12b... -> 55d86bc8..., de3a6b7c... -> 09e28c2c..., 5b1da6fc... -> 70807e39..., 17825245... ->
-# ee063c31...).
-# 2026-11-15, Gate: stage 1 re-captured after PR 957's dam yard bowl (the apron_yard_bowl row and a lower
-# apron_kicker_ramp in park_dam.json, then the park_dam rebake: 294 line nodes become 291, sight_ok 8428 -> 8422,
-# door_ok 40018 -> 40021), which moved the anchors the draw may use (37c6a9b6... -> ae7ed324...). Bisected on the
-# first-parent stage history: fa2115af (PR 1030) still draws 37c6a9b6..., f99ea994 (the PR 957 merge) draws
-# ae7ed324..., and so does every later head; stages 2 to 6 kept their pins. The dam was baked once more after that
-# (2428bea9 moved apron_kicker_ramp from z 448 to z 476; sight_ok 8422 -> 8425, line and door_ok unchanged), and
-# that bake did not move the draw: the wave 41 gate head e2770d85, which holds it, and this head draw ae7ed324.... The pin sat red for a wave under this
-# test's known-failing row for the stage 5 check, which names only that check.
-# Wave 46 re-cut stage 2 (6a062ee3... -> ab9f5cb2...): the flume map changes stacked in wave 46 (W46-02 and W46-07)
-# moved the flume's no-modifier draw, red on stage head 7975333d; the draw rule is unchanged.
-# Wave 50 re-cut stages 2 to 6 after w50/map-w1-roboquest, w50/map-w2-roboquest, and
-# w50/map-w3-roboquest updated and rebaked park_flume, park_pit, park_sinkhole, park_islands,
-# and park_crown (adding Roboquest authored activities/cables/ramps); stage 1 (park_dam) kept
-# its pin unchanged, and stage 5 park_islands Surplus Yard now draws more pockets cleanly.
-# 2026-12-02, RC qualification: stage 1 re-captured after 08e9f9435 (w50/map-w1-roboquest) rebaked park_dam (stages 2-6 unchanged).
+# The complete unmodified layout of run seeds 0..3 on each park's own graph and room library.
 const GOLDEN := {
-	1: "f321b75138509106dca164aaa37d96eb75d3c69e2141ab5e92f6e2d785d1c8e4",
-	2: "f3e35111528d0c92849327ed451e7f6f25f7f49557ed6c1e98f5c4b39dedbaa8",
-	3: "3b912b0b890133243ee47c8370019e4d1935cff0ebd0f2ef5c95837fa15ee271",
-	4: "48101d40c88bbcb819d04a92a905cb8cd1408888b09a66f4b962731c68f56c1f",
-	5: "c28e441e63a70994b9c9472c56a636fff8cfbc4c8f399f81ac0871e10f59a821",
-	6: "a5cbf2ec164fb6ec87217595a79d7b15acc3949c5712a3bfd83c59d36974df5d",
+	1: "0ae9f8a4d1df37683a389952a9eaffae62f45e2d1078e9a22d8f72fe36385ad5",
+	2: "aa986987bb1ee179fc6b150246f09514ecb1dd05379703e0e0ea1fb9d64454c3",
+	3: "03a8d3b126001a0294969cfaaf10e21f2ca0d0ed2882a93f308cee1afe3f11c7",
+	4: "31c62761bfebe037cb98c51610b9855f16b4d82e5ca26a812cdb375379a9dd4f",
+	5: "810a27734b033304ba7a0a94a9bac33f217a496c6bf10158da2fc76b623dd5df",
+	6: "ae34b393d0c892bd568980bbce4ad07b4885ca38de1973c59469fe243a01b419",
 }
 const PICK_SEEDS := 2000
 const DRAW_SEEDS := 16
@@ -164,11 +119,11 @@ func _picks() -> void:
 			in_cap = in_cap and n >= 1 and n + 3 <= Modifier.CAP and n <= Modifier.max_slots(stage, 3)
 			if row.has("count_scale"):
 				in_cap = in_cap and n != Modifier.base_slots(stage, 3)
-	t.eq("the dam's four authored sites still leave it one drawn pocket", Modifier.base_slots(1, 4), Modifier.MIN_DRAWN)
+	t.eq("the first park keeps four drawn slots", Modifier.base_slots(1, 4), Modifier.MIN_DRAWN)
 	t.check("the dam rolls a modifier at the same rate", absf(float(dam_hits) / PICK_SEEDS - Modifier.CHANCE) <= 0.04, "%d of %d" % [dam_hits, PICK_SEEDS])
-	t.check("stages 2 to 6 keep their drawn counts", range(2, Park.COUNT + 1).all(func(stage): return Modifier.base_slots(stage, 3) == mini(Modifier.CAP, stage + 2) - 3))
+	t.eq("normal routes have four slots until the crown adds a fifth", range(1, Park.COUNT + 1).map(func(stage): return Modifier.base_slots(stage, 3)), [4, 4, 4, 4, 4, 5])
 	t.check("same seed and stage pick the same row", deterministic)
-	t.check("drawn count stays inside the cap of 8 with every row", in_cap)
+	t.check("authored and drawn rooms share the cap on every row", in_cap)
 	var rate := float(hits) / rolls
 	t.check("modifier rate near %.2f on stages 1 to 6" % Modifier.CHANCE, absf(rate - Modifier.CHANCE) <= 0.04, "rate %.3f over %d" % [rate, rolls])
 	t.eq("every row is picked somewhere", seen.size(), Modifier.ROWS.size())
@@ -184,7 +139,7 @@ func _row(id: String) -> Dictionary:
 func _draw(prepared: Dictionary, map, stage: int, s: int, trade: Dictionary, modifier := {}) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([78000, s, stage, "pocket_draw"])
-	return PocketDraw.draw(prepared, map, stage, rng, trade, [], modifier)
+	return PocketDraw.draw_for_world(prepared, map, stage, rng, trade, [], modifier)
 
 
 func _draws(stage: int) -> void:
@@ -192,7 +147,7 @@ func _draws(stage: int) -> void:
 	var graph = Graph.read("res://assets/park/%s/graph.bin" % map.park.map)
 	if not t.check(map.park.map + " graph loads", graph != null):
 		return
-	var prepared: Dictionary = PocketDraw.prepare(graph, map)
+	var prepared: Dictionary = PocketDraw.prepare_world(graph, map)
 	var trade_pool := Trade.candidates(graph, map)
 	var authored: int = Modifier.authored(map)
 	var Run = load("res://src/core/run_state.gd")
@@ -206,6 +161,9 @@ func _draws(stage: int) -> void:
 	var base_sum := 0.0
 	var base_n := 0
 	var docs_ok := true
+	var price_ok := true
+	var ordered := true
+	var reachable := true
 	var far_set := {}
 	for spot in Modifier.far_anchors(prepared):
 		far_set[spot.node] = true
@@ -216,7 +174,7 @@ func _draws(stage: int) -> void:
 		run.stage = stage
 		run.run_seed = s
 		golden.update(var_to_bytes(_draw(prepared, map, stage, s, Trade.stage_site(graph, map, run, 78000, trade_pool))))
-	t.eq("stage %d: no-modifier draw matches main's bytes before SI3" % stage, golden.finish().hex_encode(), GOLDEN[stage])
+	t.eq("stage %d: the complete layout matches the four reference seeds" % stage, golden.finish().hex_encode(), GOLDEN[stage])
 	for s in DRAW_SEEDS:
 		var run = Run.new()
 		run.stage = stage
@@ -227,31 +185,51 @@ func _draws(stage: int) -> void:
 		identical = identical and var_to_bytes(before) == var_to_bytes(off)
 		for id in ["floodlit", "blackout"]:
 			sight_same = sight_same and var_to_bytes(_draw(prepared, map, stage, s, trade, _row(id))) == var_to_bytes(before)
-		counts.base += before.sites.size()
+		var normal_count: int = before.sites.size() + before.vertical_caches.size()
+		counts.base += normal_count
+		cap_ok = cap_ok and normal_count == Modifier.base_slots(stage, authored) and normal_count + authored <= Modifier.CAP
 		for spec in before.sites:
 			base_sum += prepared.from_line[spec.node]
 			base_n += 1
 		for id in ["surplus", "lean"]:
 			var row := _row(id)
 			var drawn := _draw(prepared, map, stage, s, trade, row)
-			counts[id] += drawn.sites.size()
-			cap_ok = cap_ok and drawn.sites.size() <= Modifier.slots(row, stage, authored) and drawn.sites.size() + authored <= Modifier.CAP
+			var count: int = drawn.sites.size() + drawn.vertical_caches.size()
+			counts[id] += count
+			var richer := drawn if id == "surplus" else before
+			var leaner := before if id == "surplus" else drawn
+			ordered = ordered and (count > normal_count if id == "surplus" else count < normal_count)
+			ordered = ordered and leaner.sites.all(func(room): return richer.sites.has(room))
+			ordered = ordered and leaner.vertical_caches.all(func(v): return richer.vertical_caches.has(v))
+			var spent := 0
+			for site in drawn.sites:
+				spent += PocketDraw.cost(site.interior)
+			price_ok = price_ok and drawn.metrics.remaining_credits >= 0 and spent + drawn.metrics.remaining_credits == drawn.metrics.initial_credits
+			for cache in drawn.vertical_caches:
+				reachable = reachable and (graph.flags(cache.node) & Graph.LINE) == 0 and cache.from_line >= 16.0 and cache.from_line <= 42.0 and cache.hook.y > cache.at3.y
+			cap_ok = cap_ok and count == Modifier.slots(row, stage, authored) and count + authored <= Modifier.CAP
 			var cached = Run.new()
 			cached.stage = stage
 			cached.run_seed = s
-			PocketDraw.stage_sites(graph, map, cached, 78000, trade, prepared, row)
+			PocketDraw.stage_sites(graph, map, cached, 78000, trade, prepared, row, true)
 			var doc: Dictionary = JSON.parse_string(JSON.stringify(PocketDraw.to_doc(cached.pocket_draw_cache)))
 			docs_ok = docs_ok and PocketDraw.validate_doc(doc, stage) == ""
+			cached.pocket_draw_cache = PocketDraw.from_doc(doc)
+			var rooms := PocketDraw.stage_sites(graph, map, cached, 78000, trade, prepared, row, true)
+			docs_ok = docs_ok and rooms == drawn.sites and PocketDraw.stage_vertical_caches(cached, stage) == drawn.vertical_caches
 		var far := _draw(prepared, map, stage, s, trade, _row("far_haul"))
 		for spec in far.sites:
 			far_ok = far_ok and far_set.has(spec.node)
 			far_sum += prepared.from_line[spec.node]
 			far_n += 1
 	var label := "stage %d %s" % [stage, map.park.map]
-	t.check(label + ": no modifier draws byte-identically to the draw before SI3", identical)
+	t.check(label + ": no modifier and an empty modifier produce identical bytes", identical)
 	t.check(label + ": sight rows leave the draw byte-identical", sight_same)
-	t.check(label + ": count rows stay within their slots and the cap", cap_ok)
-	t.check(label + ": saved draws with count rows validate", docs_ok)
+	t.check(label + ": each slot holds one room or cache and the whole park respects the cap", cap_ok)
+	t.check(label + ": every room and perch returns after a JSON save", docs_ok)
+	t.check(label + ": only rooms that fit consume credit", price_ok)
+	t.check(label + ": adding supplies keeps every room and cache and adds a destination", ordered)
+	t.check(label + ": caches stand off the road within hook range", reachable)
 	if Modifier.slots(_row("surplus"), stage, authored) > Modifier.base_slots(stage, authored):
 		t.check(label + ": Surplus Yard draws more pockets", counts.surplus > counts.base, "%d against %d over %d seeds" % [counts.surplus, counts.base, DRAW_SEEDS])
 	if Modifier.slots(_row("lean"), stage, authored) < Modifier.base_slots(stage, authored):

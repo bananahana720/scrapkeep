@@ -8,14 +8,18 @@ const Modifier := preload("res://src/world/events/stage_modifier.gd")
 const RogueDirector := preload("res://src/world/rogue_director.gd")
 const Secrets := preload("res://src/core/secrets.gd")
 const Recipes := preload("res://src/world/park/park_recipes.gd")
+const Stamps := preload("res://src/world/park/park_stamps.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+
 const CREDITS := 150
 const CHANCE := 0.25
-const VERTICAL_CACHE_CAP := 4
+const CACHE_HOOK_M := 12.0
 const VERTICAL_CACHE_MIN_Y := 2.5
-const VERTICAL_CACHE_GAP_M := 28.0
-const VERTICAL_CACHE_MIN_FROM_LINE_M := 4.0
+const VERTICAL_CACHE_GAP_M := 72.0
+const CACHE_HALF := 8.0
+const VERTICAL_CACHE_MIN_FROM_LINE_M := CACHE_HALF + Graph.STEP_M
 const VERTICAL_CACHE_MAX_FROM_LINE_M := 42.0
-const PROTO_CREDITS_PER_SLOT := 38
+const CREDITS_PER_SLOT := ceili(float(CREDITS) / Modifier.MIN_DRAWN)
 const TIDY := ["park_dam", "park_flume"]
 const LEVEL_M := 5.0
 const TIDY_W2W3 := {
@@ -50,10 +54,6 @@ static func entries(map, world := 0) -> Array:
 			assigned[entry.id] = true
 	var source: Array = Library.rows_for_world(world) if world > 0 else Library.rows()
 	return source.filter(func(entry): return entry.kind != "trade" and not assigned.has(entry.id))
-
-
-static func entries_for_world(map, world: int) -> Array:
-	return entries(map, world)
 
 
 static func prepare_world(graph, map) -> Dictionary:
@@ -175,158 +175,87 @@ static func prepare(graph, map, include_w2w3 := false) -> Dictionary:
 			out.anchors.append({"node": n, "at": at})
 			out.fits[n] = sizes
 	out.anchors.sort_custom(func(a, b): return out.from_line[a.node] < out.from_line[b.node])
-	out["vertical_anchors"] = prepare_vertical_caches(graph, map, out.from_line, keep_out, doors)
+	out["vertical_anchors"] = _cache_sites(graph, map, line, out.from_line, keep_out, doors)
 	return out
 
 
-static func prepare_vertical_caches(graph, map, from_line := PackedFloat32Array(), keep_out := [], doors := []) -> Array:
-	if graph == null or map == null:
-		return []
-	var fl := from_line
-	if fl.is_empty():
-		var line_nodes := PackedInt32Array()
-		for n in range(graph.node_count()):
-			if graph.flags(n) & Graph.LINE != 0:
-				line_nodes.append(n)
-		fl = graph.search(line_nodes)
-	var line_y_sum := 0.0
-	var line_y_n := 0
-	for n in range(graph.node_count()):
-		if graph.flags(n) & Graph.LINE != 0:
-			line_y_sum += graph.position(n).y
-			line_y_n += 1
-	var ref_y: float = line_y_sum / float(maxi(1, line_y_n))
-	var secrets := secret_spots(map.park.map)
-	var zones := Recipes.clear_zones(map.park)
-	var anchor_posts: Array[Vector2] = []
+static func _cache_sites(graph, map, line: PackedInt32Array, from_line: PackedFloat32Array, keep_out: Array, doors: Array) -> Array:
+	# A deck node describes a route across a structure. It need not have any floor.
+	# Set the loot on open ground and hang the grapple point above it.
+	var occupied := PackedByteArray()
+	occupied.resize(Graph.SIDE * Graph.SIDE)
 	for row: Dictionary in Recipes.placed_rows(map.park):
-		if Recipes.is_anchor_field(row):
-			for post: Vector2 in Recipes.anchor_posts(row, zones):
-				anchor_posts.append(post)
+		var patch := Stamps.frame(row)
+		patch.length += CACHE_HALF * 2.0
+		patch.width += CACHE_HALF * 2.0
+		for n in graph.inside_nodes(patch):
+			occupied[n] = 1
 	var out := []
-	for n in range(graph.node_count()):
-		var f: int = graph.flags(n)
-		if f & Graph.OPEN == 0 or f & (Graph.WARDEN | Graph.GUARDED) != 0:
+	var reach: float = Tuning.new().f("rope_range")
+	for n in occupied.size():
+		var dist := from_line[n]
+		if occupied[n] or dist < VERTICAL_CACHE_MIN_FROM_LINE_M or dist > VERTICAL_CACHE_MAX_FROM_LINE_M:
 			continue
-		var d_spawn: float = graph.d_spawn_node(n)
-		if not is_finite(d_spawn) or d_spawn < Placement.DOOR_SPAWN_M:
-			continue
-		var d_line: float = fl[n] if n < fl.size() else INF
-		if not is_finite(d_line) or d_line > VERTICAL_CACHE_MAX_FROM_LINE_M:
+		var spawn: float = graph.d_spawn_node(n)
+		if not is_finite(spawn) or spawn < Placement.DOOR_SPAWN_M:
 			continue
 		var p: Vector3 = graph.position(n)
-		var height_delta := absf(p.y - ref_y)
-		var tag := ""
-		if f & Graph.DECK != 0:
-			tag = "deck"
-		elif f & Graph.UNDER != 0:
-			tag = "under"
-		elif f & Graph.LINE != 0 and height_delta >= VERTICAL_CACHE_MIN_Y:
-			tag = "line_perch"
-		elif d_line >= VERTICAL_CACHE_MIN_FROM_LINE_M and height_delta >= VERTICAL_CACHE_MIN_Y:
-			tag = "line_perch"
-		if tag == "":
+		var at := Vector2(p.x, p.z)
+		var box := Rect2(at - Vector2.ONE * CACHE_HALF, Vector2.ONE * CACHE_HALF * 2.0)
+		if not map.play_rect.encloses(box) or not _on_ground(graph, box):
 			continue
-		if tag == "line_perch" and f & Graph.LINE != 0 and d_line > 0.5:
+		if keep_out.any(func(k): return _box_distance(box, k.at) <= float(k.radius)):
 			continue
-		var at2 := Vector2(p.x, p.z)
-		var box := Rect2(at2 - Vector2.ONE * 8.0, Vector2.ONE * 16.0)
-		if not map.play_rect.encloses(box):
+		if doors.any(func(d): return _box_distance(box, d.at if d is Dictionary else d) <= Placement.RING_M):
 			continue
-		if anchor_posts.any(func(ap: Vector2) -> bool: return ap.distance_to(at2) < 14.0):
+		var route: Vector3 = graph.position(graph.nearest_in(line, p))
+		var approach := Vector2(route.x, route.z) - at
+		var hook := p + Vector3.UP * CACHE_HOOK_M
+		if approach.length() < VERTICAL_CACHE_MIN_FROM_LINE_M or hook.y - route.y < VERTICAL_CACHE_MIN_Y:
 			continue
-		if tag == "line_perch":
-			var low := INF
-			var high := -INF
-			var level_ok := true
-			for k in graph.box_nodes(box.position, box.end):
-				if graph.flags(k) & Graph.OPEN == 0 or graph.flags(k) & (Graph.UNDER | Graph.GUARDED | Graph.WARDEN) != 0:
-					level_ok = false
-					break
-				low = minf(low, graph.py[k])
-				high = maxf(high, graph.py[k])
-			if not level_ok or (high - low) > 5.0:
-				continue
-		if keep_out.any(func(k): return at2.distance_to(k.at) <= float(k.radius)):
+		if (route + Vector3.UP * Tuning.RADIUS).distance_to(hook) > reach:
 			continue
-		if doors.any(func(d): return (d.at if d is Dictionary else d).distance_to(at2) < Placement.DOOR_DOOR_M):
-			continue
-		if secrets.any(func(s: Vector2): return s.distance_to(at2) <= Placement.RING_M):
-			continue
-		var tier := 0 if tag == "deck" else (1 if tag == "under" else 2)
-		out.append({
-			"node": n,
-			"at": at2,
-			"pos": p,
-			"flags": f,
-			"tag": tag,
-			"tier": tier,
-			"height_delta": height_delta,
-			"from_line": d_line,
-		})
-	out.sort_custom(func(a, b):
-		if a.tier != b.tier:
-			return a.tier < b.tier
-		var sa: float = a.height_delta * 1.5 + a.from_line * 0.4
-		var sb: float = b.height_delta * 1.5 + b.from_line * 0.4
-		return sa > sb or (is_equal_approx(sa, sb) and a.node < b.node))
+		out.append({"node": n, "at": at, "at3": p, "from_line": dist, "face": approach.normalized(),
+			"hook": hook})
 	return out
 
 
-static func vertical_grapple_caches(prepared: Dictionary, rng: RandomNumberGenerator, placed_sites := [], trade := {}, cap := VERTICAL_CACHE_CAP) -> Array:
-	var candidates: Array = prepared.get("vertical_anchors", [])
-	if candidates.is_empty() or cap <= 0:
-		return []
-	var order := candidates.duplicate()
-	if rng != null and order.size() > 1:
-		var top_n := mini(order.size(), cap * 4)
-		var head := order.slice(0, top_n)
-		for i in range(head.size() - 1, 0, -1):
-			var j := rng.randi_range(0, i)
-			var tmp = head[i]
-			head[i] = head[j]
-			head[j] = tmp
-		order = head + order.slice(top_n)
+static func _on_ground(graph, box: Rect2) -> bool:
+	var low := INF
+	var high := -INF
+	for k in graph.box_nodes(box.position, box.end):
+		var bits: int = graph.flags(k)
+		if (bits & Graph.OPEN) == 0 or bits & (Graph.LINE | Graph.UNDER | Graph.GUARDED | Graph.WARDEN):
+			return false
+		low = minf(low, graph.py[k])
+		high = maxf(high, graph.py[k])
+	return high - low <= 2.0
+
+
+static func _perches(prepared: Dictionary, seed_value: int, placed_sites: Array, trade: Dictionary, slots: int) -> Array:
+	var order: Array = prepared.get("vertical_anchors", []).duplicate()
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash([seed_value, "vertical"])
+	var rooms: Array[Rect2] = []
+	var taken := placed_sites.duplicate()
+	if trade.has("at"):
+		taken.append(trade)
+	for site in taken:
+		var size: float = Library.FOOTPRINTS[site.get("interior", {}).get("footprint", "small")]
+		rooms.append(Rect2(site.at - Vector2.ONE * size * 0.5, Vector2.ONE * size))
 	var out := []
-	var seen_tags := {}
-	for pass_idx in 2:
-		for c in order:
-			if out.size() >= cap:
-				break
-			if pass_idx == 0 and seen_tags.has(c.tag):
-				continue
-			if out.any(func(prev): return prev.node == c.node or prev.at.distance_to(c.at) < VERTICAL_CACHE_GAP_M):
-				continue
-			if not trade.is_empty() and trade.has("at"):
-				var trade_at := Vector2(trade.at.x, trade.at.y)
-				var trade_fp := String(trade.get("interior", {}).get("footprint", "small"))
-				var trade_half: float = float(Library.FOOTPRINTS.get(trade_fp, Library.FOOTPRINTS.small)) * 0.5
-				var trade_box := Rect2(trade_at - Vector2.ONE * trade_half, Vector2.ONE * trade_half * 2.0)
-				if _box_distance(trade_box, c.at) <= Placement.RING_M:
-					continue
-			var clear := true
-			for spec in placed_sites:
-				var half: float = Library.FOOTPRINTS[spec.interior.footprint] * 0.5
-				var box := Rect2(spec.at - Vector2.ONE * half, Vector2.ONE * half * 2.0)
-				if _box_distance(box, c.at) <= Placement.RING_M:
-					clear = false
-					break
-			if not clear:
-				continue
-			seen_tags[c.tag] = true
-			out.append({
-				"id": "cracked_cache",
-				"drawn": true,
-				"vertical_cache": true,
-				"tag": c.tag,
-				"node": c.node,
-				"at": c.at,
-				"at3": c.pos,
-				"flags": c.flags,
-				"height_delta": c.height_delta,
-				"from_line": c.from_line,
-			})
+	while not order.is_empty() and out.size() + placed_sites.size() < slots:
+		var index := rng.randi_range(0, order.size() - 1)
+		var c: Dictionary = order[index]
+		order[index] = order.back()
+		order.pop_back()
+		if out.any(func(p): return p.at.distance_to(c.at) < VERTICAL_CACHE_GAP_M):
+			continue
+		if rooms.any(func(room): return _box_distance(room, c.at) <= Placement.RING_M + CACHE_HALF):
+			continue
+		out.append(c)
 	return out
+
 
 static func secret_spots(map_id: String) -> Array:
 	var out := []
@@ -370,109 +299,84 @@ static func _common_pay(entry: Dictionary) -> bool:
 	var pay := _owned_pay(entry)
 	return not Placement._within(Placement._pay(pay).rarities, Placement.PAY_FAR)
 
+
+static func credits(slots: int) -> int:
+	return CREDITS + maxi(0, slots - Modifier.MIN_DRAWN) * CREDITS_PER_SLOT
+
+
+static func _choose(pool: Array, rng: RandomNumberGenerator) -> Dictionary:
+	var total := 0.0
+	for entry in pool:
+		total += float(entry.weight)
+	var roll := rng.randf() * total
+	for entry in pool:
+		roll -= float(entry.weight)
+		if roll < 0.0:
+			return entry
+	return pool.back()
+
+
 static func draw(prepared: Dictionary, map, stage: int, rng: RandomNumberGenerator, trade := {}, anchors: Array = [], modifier := {}, world := 0, stages = null) -> Dictionary:
 	var table = _stages(stages)
-	var result := {"sites": [], "metrics": {"initial_credits": CREDITS, "remaining_credits": CREDITS, "failed_placements": 0, "refunded_credits": 0, "chance_opportunities": 0, "chance_hits": 0, "anchors": prepared.anchors.size()}}
-	if stage < 1 or stage > table.COUNT or map.park.map != table.of(stage).map:
-		return result
-	var slots := Modifier.slots(modifier, stage, Modifier.authored(map))
+	var valid: bool = stage >= 1 and stage <= table.COUNT and map.park.map == table.of(stage).map
+	var slots := Modifier.slots(modifier, stage, Modifier.authored(map)) if valid else 0
+	var budget := credits(slots)
+	var metrics := {"initial_credits": budget, "remaining_credits": budget, "failed_placements": 0, "refunded_credits": 0, "chance_opportunities": 0, "chance_hits": 0, "anchors": prepared.anchors.size()}
+	var placed := []
+	var result := {"sites": placed, "metrics": metrics, "vertical_caches": []}
 	if slots == 0:
 		return result
 	var pool := entries(map, world)
-	var picked := []
-	var available := maxi(CREDITS, slots * PROTO_CREDITS_PER_SLOT) if modifier.has("cap") else CREDITS
-	while picked.size() < slots:
-		var affordable: Array = pool.filter(func(entry): return cost(entry) <= available and (slots > 1 or not _common_pay(entry)) and (not picked.is_empty() or not _common_pay(entry)))
-		if affordable.is_empty():
-			break
-		var total := 0.0
-		for entry in affordable:
-			total += float(entry.weight)
-		var roll := rng.randf() * total
-		var chosen: Dictionary = affordable.back()
-		for entry in affordable:
-			roll -= float(entry.weight)
-			if roll < 0.0:
-				chosen = entry
-				break
-		picked.append(chosen)
-		available -= cost(chosen)
-		pool.erase(chosen)
-	picked.sort_custom(func(a, b): return cost(a) > cost(b) or (cost(a) == cost(b) and a.id < b.id))
 	var far_haul: bool = anchors.is_empty() and modifier.get("far", false)
 	var chance := 1.0 if far_haul else CHANCE
-	var candidates: Array = anchors.duplicate() if not anchors.is_empty() else prepared.anchors.duplicate()
+	var candidates: Array = anchors if not anchors.is_empty() else prepared.anchors.duplicate()
 	if far_haul:
 		candidates = Modifier.far_anchors(prepared)
 	elif anchors.is_empty() and rng.randi_range(0, 1) == 1:
 		candidates.reverse()
-	var pending := false
-	for spot in candidates:
-		if picked.is_empty():
-			break
-		if not pending:
-			result.metrics.chance_opportunities += 1
-			if rng.randf() >= chance:
-				continue
-			result.metrics.chance_hits += 1
-			pending = true
-		var entry: Dictionary = picked.front()
-		var price := cost(entry)
-		result.metrics.remaining_credits -= price
-		var oriented := {}
-		for turn in prepared.fits.get(spot.node, {}).get(entry.footprint, []):
-			var candidate: Dictionary = spot.merged({"turn": turn})
-			if _fits(prepared, entry, candidate, result.sites, trade):
-				oriented = candidate
-				break
-		if oriented.is_empty():
-			result.metrics.failed_placements += 1
-			result.metrics.remaining_credits += price
-			result.metrics.refunded_credits += price
-			continue
-		var spec := Library.site_spec(entry).merged(oriented).merged({"id": entry.activity, "drawn": true, "pay": _owned_pay(entry)})
-		result.sites.append(spec)
-		picked.pop_front()
-		pending = false
 	var far := -INF
-	for spec in result.sites:
-		if not _common_pay(spec.interior):
-			far = maxf(far, prepared.from_line[spec.node])
-	for spec in result.sites.duplicate():
-		if _common_pay(spec.interior) and prepared.from_line[spec.node] >= far:
-			result.sites.erase(spec)
-			result.metrics.failed_placements += 1
-			result.metrics.remaining_credits += cost(spec.interior)
-			result.metrics.refunded_credits += cost(spec.interior)
-			for spot in candidates:
-				if prepared.from_line[spot.node] >= far:
+	var perches: bool = modifier.get("vertical_caches", true) and not prepared.get("vertical_anchors", []).is_empty()
+	var room_limit := maxi(1, slots - 1) if perches else slots
+	while placed.size() < room_limit:
+		var choices := pool.filter(func(e): return cost(e) <= metrics.remaining_credits and (not placed.is_empty() or not _common_pay(e)))
+		if choices.is_empty():
+			break
+		# A richer shift keeps the ordinary route, then spends the surplus.
+		var base_credit: int = metrics.remaining_credits - (budget - CREDITS)
+		var standard := choices.filter(func(e): return cost(e) <= base_credit)
+		var entry := _choose(standard if not standard.is_empty() else choices, rng)
+		pool.erase(entry)
+		var common := _common_pay(entry)
+		var seeking := false
+		for spot in candidates:
+			var dist: float = prepared.from_line[spot.node]
+			if common and dist >= far:
+				continue
+			if not seeking:
+				metrics.chance_opportunities += 1
+				if rng.randf() >= chance:
 					continue
-				result.metrics.remaining_credits -= cost(spec.interior)
-				var replacement := {}
-				for turn in prepared.fits.get(spot.node, {}).get(spec.interior.footprint, []):
-					var candidate: Dictionary = spot.merged({"turn": turn})
-					if _fits(prepared, spec.interior, candidate, result.sites, trade):
-						replacement = spec.merged(candidate, true)
-						break
-				if not replacement.is_empty():
-					result.sites.append(replacement)
-					break
-				result.metrics.failed_placements += 1
-				result.metrics.remaining_credits += cost(spec.interior)
-				result.metrics.refunded_credits += cost(spec.interior)
+				metrics.chance_hits += 1
+				seeking = true
+			for turn in prepared.fits.get(spot.node, {}).get(entry.footprint, []):
+				var candidate: Dictionary = spot.merged({"turn": turn})
+				if not _fits(prepared, entry, candidate, placed, trade):
+					continue
+				placed.append(Library.site_spec(entry).merged(candidate).merged({"id": entry.activity, "drawn": true, "pay": _owned_pay(entry)}))
+				metrics.remaining_credits -= cost(entry)
+				far = maxf(far, dist)
+				seeking = false
+				break
+			if not seeking:
+				break
+			metrics.failed_placements += 1
+			metrics.refunded_credits += cost(entry)
+
 	result.sites.sort_custom(func(a, b): return cost(a.interior) > cost(b.interior) or (cost(a.interior) == cost(b.interior) and a.interior.id < b.interior.id))
-	if modifier.get("vertical_caches", false):
-		var vcap := int(modifier.get("vertical_cache_cap", VERTICAL_CACHE_CAP))
-		result["vertical_caches"] = vertical_grapple_caches(prepared, rng, result.sites, trade, vcap)
+	if perches:
+		result["vertical_caches"] = _perches(prepared, rng.seed, placed, trade, slots)
 	return result
 
-
-static func draw_proto(prepared: Dictionary, map, stage: int, rng: RandomNumberGenerator, cap := Modifier.PROTO_CAP_WINNER, min_drawn := Modifier.PROTO_MIN_DRAWN, trade := {}, extra_modifier := {}, world := 0, stages = null) -> Dictionary:
-	var mod := extra_modifier.duplicate(true)
-	mod["cap"] = cap
-	mod["min_drawn"] = min_drawn
-	mod["vertical_caches"] = true
-	return draw(prepared, map, stage, rng, trade, [], mod, world, stages)
 
 static func draw_for_world(prepared: Dictionary, map, stage: int, rng: RandomNumberGenerator, trade := {}, anchors: Array = [], modifier := {}, stages = null) -> Dictionary:
 	var table = _stages(stages)
@@ -484,22 +388,24 @@ static func stage_sites(graph, map, run, layout_seed: int, trade := {}, prepared
 	if graph == null or map == null or map.park.is_empty() or run.stage < 1 or run.stage > table.COUNT or map.park.map != table.of(run.stage).map:
 		return []
 	var key := str(run.stage)
-	if run.pocket_draw_cache.has(key):
-		return run.pocket_draw_cache[key].sites.duplicate(true)
-	var rng := RandomNumberGenerator.new()
-	rng.seed = hash([layout_seed, run.run_seed, run.stage, "pocket_draw"])
+	var cached: Dictionary = run.pocket_draw_cache.get(key, {})
+	if cached.has("vertical_caches"):
+		return cached.sites.duplicate(true)
 	var layout: Dictionary = prepared
 	if layout.is_empty():
 		layout = prepare_world(graph, map) if world_aware else prepare(graph, map)
-	var eff_mod: Dictionary = modifier.duplicate(true)
-	if not eff_mod.has("vertical_caches"):
-		eff_mod["vertical_caches"] = true
-	var result := draw_for_world(layout, map, run.stage, rng, trade, [], eff_mod, table) if world_aware else draw(layout, map, run.stage, rng, trade, [], eff_mod, 0, table)
-	run.pocket_draw_cache[key] = {
-		"sites": result.sites.duplicate(true),
-		"vertical_caches": result.get("vertical_caches", []).duplicate(true),
-	}
-	return result.sites
+	var draw_seed := hash([layout_seed, run.run_seed, run.stage, "pocket_draw"])
+	if cached.has("sites"):
+		# Older entrances store ground rooms only. The perch stream never consumes a room roll.
+		var slots := Modifier.slots(modifier, run.stage, Modifier.authored(map))
+		cached["vertical_caches"] = _perches(layout, draw_seed, cached.sites, trade, slots) if modifier.get("vertical_caches", true) else []
+		return cached.sites.duplicate(true)
+	var rng := RandomNumberGenerator.new()
+	rng.seed = draw_seed
+	var world := int(table.world_of(run.stage)) if world_aware else 0
+	var result := draw(layout, map, run.stage, rng, trade, [], modifier, world, table)
+	run.pocket_draw_cache[key] = {"sites": result.sites, "vertical_caches": result.get("vertical_caches", [])}
+	return result.sites.duplicate(true)
 
 
 static func stage_vertical_caches(run, stage: int) -> Array:
@@ -575,6 +481,6 @@ static func validate_doc(doc, entrance: int, stages = null) -> String:
 					return "invalid pocket draw position"
 			if Graph.lattice_index(spec.at[0], spec.at[1]) != int(spec.node):
 				return "pocket draw position differs from node"
-		if spent > CREDITS:
+		if spent > credits(Modifier.max_slots(int(key), 3)):
 			return "pocket draw credit exceeded"
 	return ""

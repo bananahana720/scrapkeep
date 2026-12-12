@@ -65,7 +65,7 @@ var relic_chance := RELIC_CHANCE
 var _wall: Node3D
 var _lid: Node3D
 var _rim_glow: StandardMaterial3D
-var _roof: GeometryInstance3D
+var _balloon: StaticBody3D
 var _pedestals: Array = []
 var _inside: Array = []
 var flag: Node3D
@@ -79,23 +79,40 @@ func _init() -> void:
 
 
 func build() -> void:
-	if not relic_guaranteed:
-		var lane := global_position + global_basis.z * LANE_OFFSET
-		if lane_clear(ctx.terrain.map().play_rect, lane, ctx.terrain.height):
-			global_position = lane
-			global_position.y = ctx.terrain.height(lane.x, lane.z)
 	var kit := parts()
-	if kit.is_empty():
-		_build_greybox()
+	var chest := Vector3.ZERO
+	if spec.has("hook"):
+		var consumables := load("res://src/build/consumables.gd") as Script
+		var socket := to_local(spec.hook)
+		_balloon = consumables.spawn_balloon(socket, INF)
+		add_child(_balloon)
+		cylinder(0.065, socket.y, socket * 0.5, Palette.solid(Palette.BRASS))
+		ctx.events.harpoon_bit.connect(_on_hook)
 	else:
-		_build_model(kit)
+		if not relic_guaranteed:
+			var lane := global_position + global_basis.z * LANE_OFFSET
+			if lane_clear(ctx.terrain.map().play_rect, lane, ctx.terrain.height):
+				global_position = lane
+				global_position.y = ctx.terrain.height(lane.x, lane.z)
+		if kit.is_empty():
+			_build_greybox()
+		else:
+			_build_model(kit)
+		display_tool(Vector3(0.0, HEIGHT + 1.0, HALF_D - 0.6), 2.5)
+		_build_rim_glow()
+		ctx.events.slammed.connect(_on_slammed)
+		chest.z = -HALF_D + 1.2
+	chest.y = ground_y(chest)
+	_build_chest(kit, chest)
 	_build_pedestals(kit)
-	display_tool(Vector3(0.0, HEIGHT + 1.0, HALF_D - 0.6), 2.5)
-	_build_rim_glow()
-	ctx.events.slammed.connect(_on_slammed)
 	ctx.events.world_fact.connect(_on_world_fact)
 	if ctx.events.has_signal("interact_fired"):
 		ctx.events.interact_fired.connect(_on_interact_fired)
+
+
+func _on_hook(body: Node3D, _point: Vector3) -> void:
+	if body == _balloon and state == SEALED:
+		system.fire(self)
 
 
 static func lane_clear(rect: Rect2, at: Vector3, height: Callable) -> bool:
@@ -119,14 +136,22 @@ func _build_greybox() -> void:
 	for s in [-1.0, 1.0]:
 		box(Vector3(1.0, tall, HALF_D * 2.0 + 2.0), Vector3(s * (HALF_W + 0.5), mid, 0.0), concrete, true)
 		box(Vector3(0.45, HEIGHT, 0.65), Vector3(s * (HALF_W + 0.85), HEIGHT * 0.5, HALF_D + 0.75), copper, false)
-	_roof = box(Vector3(HALF_W * 2.0 + 2.0, 1.0, HALF_D * 2.0 + 2.0), Vector3(0.0, HEIGHT + 0.5, 0.0), concrete, true).get_child(1)
+	box(Vector3(HALF_W * 2.0 + 2.0, 1.0, HALF_D * 2.0 + 2.0), Vector3(0.0, HEIGHT + 0.5, 0.0), concrete, true)
 	box(Vector3(HALF_W * 2.0 + 2.2, 0.35, 0.3), Vector3(0.0, HEIGHT * 0.55, HALF_D + 1.05), groove)
 	_wall = box(Vector3(HALF_W * 2.0, tall, 1.0), Vector3(0.0, mid, HALF_D + 0.5), PropMeshes.weathered_material(Palette.SANDSTONE, 0.88, 0.08, 0.0, "cache_wall"), true)
 	for k in 3:
 		var crack := box(Vector3(HALF_W * 1.3, 0.22, 1.12), Vector3(0.0, -1.2 + k * 1.6, 0.0), crack_glow, false, _wall)
 		crack.rotation.z = 0.5 - k * 0.45
-	var chest := Vector3(0.0, 0.0, -HALF_D + 1.2)
-	chest.y = ground_y(chest)
+
+
+func _build_chest(kit: Array, chest: Vector3) -> void:
+	if not kit.is_empty():
+		var body := ModelKit.attach(kit, "CacheChest", self)
+		body.position = chest
+		_lid = ModelKit.attach(kit, "CacheLid", self)
+		_lid.position = chest + Vector3.UP * 1.35
+		return
+	var copper := PropMeshes.weathered_material(Palette.COPPER, 0.6, 0.45, 0.0, "cache_trim")
 	box(Vector3(2.0, 1.2, 1.4), chest + Vector3.UP * 0.6, PropMeshes.weathered_material(Palette.VERDIGRIS, 0.72, 0.35, 0.0, "cache_chest"))
 	box(Vector3(2.08, 0.2, 1.48), chest + Vector3.UP * 0.8, copper)
 	_lid = box(Vector3(2.1, 0.3, 1.5), chest + Vector3.UP * 1.35, copper)
@@ -154,12 +179,14 @@ func _build_pedestals(kit: Array) -> void:
 
 
 func stand_down() -> void:
+	if _balloon != null and ctx.events.harpoon_bit.is_connected(_on_hook):
+		ctx.events.harpoon_bit.disconnect(_on_hook)
 	if ctx.events.slammed.is_connected(_on_slammed):
 		ctx.events.slammed.disconnect(_on_slammed)
 
 
 func reach_point() -> Vector3:
-	return global_transform * Vector3(0.0, ground_y(Vector3(0.0, 0.0, -HALF_D + 1.2)) + 1.0, -HALF_D + 1.2)
+	return _lid.global_position - Vector3.UP * 0.35
 
 
 func ready_now() -> bool:
@@ -179,7 +206,7 @@ func visual_state() -> String:
 
 
 func gauge() -> float:
-	return clampf(_approach() / BREAK_SPEED, 0.0, 1.0) if state == SEALED else -1.0
+	return clampf(_approach() / BREAK_SPEED, 0.0, 1.0) if state == SEALED and _wall != null else -1.0
 
 
 func terms() -> String:
@@ -199,7 +226,8 @@ func _approach() -> float:
 func tick(_delta: float) -> void:
 	match state:
 		SEALED:
-			_watch_wall()
+			if _wall != null:
+				_watch_wall()
 		PICKING:
 			_watch_pedestals()
 
@@ -223,7 +251,7 @@ func _on_slammed(at: Vector3, _strength: float, _flatness: float) -> void:
 
 
 func crumble() -> void:
-	if state != SEALED:
+	if state != SEALED or _wall == null:
 		return
 	state = OPEN
 	var at: Vector3 = _wall.global_position
@@ -377,12 +405,6 @@ func _build_model(kit: Array) -> void:
 	panel.position = Vector3.ZERO
 	ModelKit.attach(kit, "CacheShell", self)
 	ModelKit.attach(kit, "CacheRoof", self)
-	var chest := Vector3(0.0, 0.0, -HALF_D + 1.2)
-	chest.y = ground_y(chest)
-	var body := ModelKit.attach(kit, "CacheChest", self)
-	body.position = chest
-	_lid = ModelKit.attach(kit, "CacheLid", self)
-	_lid.position = chest + Vector3.UP * 1.35
 
 
 func _build_rim_glow() -> void:
@@ -428,7 +450,8 @@ func _on_world_fact(kind: String, at: Vector3) -> void:
 	_drop_consumable()
 	if flag != null:
 		return
-	flag = raise_flag(self, to_global(Vector3(-HALF_W + 1.2, HEIGHT + 1.0, HALF_D - 0.6)), UiTokens.reduced_motion)
+	var at_flag := Vector3(-HALF_W + 1.2, HEIGHT + 1.0, HALF_D - 0.6) if _wall != null else Vector3.UP * 1.3
+	flag = raise_flag(self, to_global(at_flag), UiTokens.reduced_motion)
 
 
 func _on_interact_fired(fam: String, device_id: String, _at: Vector3) -> void:

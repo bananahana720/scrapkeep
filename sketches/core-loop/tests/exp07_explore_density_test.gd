@@ -1,4 +1,5 @@
 extends SceneTree
+# smoke: solo timeout=420s (three 25-second drives on the actual park graph)
 
 const ExperimentFiles := preload("res://tests/support/experiment_files.gd")
 
@@ -6,7 +7,6 @@ const T := preload("res://tests/support/t.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkGraph := preload("res://src/world/park/park_graph.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
-const ParkPlacement := preload("res://src/world/park/park_placement.gd")
 const PocketDraw := preload("res://src/world/pockets/pocket_draw.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const Game := preload("res://src/game.gd")
@@ -29,8 +29,8 @@ func _initialize() -> void:
 func _run() -> void:
 	var variants := [
 		{"id": "baseline", "label": "Baseline (CAP=8, MIN_DRAWN=1)", "cap": 8, "min_drawn": 1, "vertical": false},
-		{"id": "variant_a", "label": "Variant A (CAP=12, MIN_DRAWN=4 + LINE/DECK/UNDER caches)", "cap": 12, "min_drawn": 4, "vertical": true},
-		{"id": "variant_b", "label": "Variant B (CAP=16, MIN_DRAWN=4 + LINE/DECK/UNDER caches)", "cap": 16, "min_drawn": 4, "vertical": true},
+		{"id": "variant_a", "label": "Twelve with grapple caches", "cap": 12, "min_drawn": 4, "vertical": true},
+		{"id": "variant_b", "label": "Sixteen with grapple caches", "cap": 16, "min_drawn": 4, "vertical": true},
 	]
 	var prepared_by_stage := {}
 	for stage in range(1, ParkDefs.COUNT + 1):
@@ -63,241 +63,181 @@ func _run() -> void:
 	_t.check("Variant A and B yield zero spine clutter",
 		int(a_g["spine_clutter_total"]) == 0 and int(b_g["spine_clutter_total"]) == 0,
 		"A=%d B=%d" % [int(a_g["spine_clutter_total"]), int(b_g["spine_clutter_total"])])
-	_t.check("vertical grapple caches place across LINE/DECK/UNDER",
-		int(a_g["vertical_caches_total"]) > 0 and int(a_g["vertical_tags"]["deck"]) + int(a_g["vertical_tags"]["under"]) + int(a_g["vertical_tags"]["line_perch"]) == int(a_g["vertical_caches_total"]),
-		str(a_g["vertical_tags"]))
+	for stats in [a_g, b_g]:
+		_t.check("rooms and grapple caches share the cap and every cache has a raised target",
+			stats.invalid_layouts == 0 and stats.vertical_caches_total > 0, str(stats.invalid_layouts))
+		_t.check("extra destinations increase both visits and variety over the baseline",
+			stats.mean_discovered_count > base_g.mean_discovered_count and stats.mean_distinct > base_g.mean_distinct)
 	_t.check("Variant A & B increase off-spine sites over Baseline",
 		float(a_g["mean_offspine_sites"]) > float(base_g["mean_offspine_sites"]) and float(b_g["mean_offspine_sites"]) > float(base_g["mean_offspine_sites"]),
 		"base=%.2f A=%.2f B=%.2f" % [float(base_g["mean_offspine_sites"]), float(a_g["mean_offspine_sites"]), float(b_g["mean_offspine_sites"])])
-	_t.check("StageModifier proto_slots respects CAP=12/16 and MIN_DRAWN=4",
-		StageModifier.proto_slots({}, 1, 4, 12, 4) == 4 and StageModifier.proto_slots({}, 6, 4, 12, 4) == 4
-		and StageModifier.proto_slots({}, 1, 4, 16, 4) == 4 and StageModifier.proto_slots({}, 6, 4, 16, 4) == 4)
+	_t.check("StageModifier slots respects CAP=12/16 and MIN_DRAWN=4",
+		StageModifier.slots({}, 1, 4, 12, 4) == 4 and StageModifier.slots({}, 6, 4, 12, 4) == 4
+		and StageModifier.slots({}, 1, 4, 16, 4) == 4 and StageModifier.slots({}, 6, 4, 16, 4) == 4)
 
 	var winner := _pick_winner(base_g, a_g, b_g)
-	_t.check("StageModifier.PROTO_CAP_WINNER matches EXP-07 winner (%d)" % int(winner["cap"]),
-		StageModifier.PROTO_CAP_WINNER == int(winner["cap"]),
-		"code=%d winner=%d" % [StageModifier.PROTO_CAP_WINNER, int(winner["cap"])])
+	_t.check("StageModifier.CAP matches EXP-07 winner (%d)" % int(winner["cap"]),
+		StageModifier.CAP == int(winner["cap"]),
+		"code=%d winner=%d" % [StageModifier.CAP, int(winner["cap"])])
 
 	_write_artifacts(graph_summary, bot_summary, winner)
 	quit(_t.verdict())
 
 
-func _measure_graph_variant(variant: Dictionary, prepared_by_stage: Dictionary) -> Dictionary:
-	var cap := int(variant["cap"])
-	var min_drawn := int(variant["min_drawn"])
-	var use_vertical := bool(variant["vertical"])
-	var trials := []
-	var sum_slots := 0
-	var sum_drawn := 0
-	var sum_vertical := 0
-	var sum_failed := 0
-	var sum_clutter := 0
-	var sum_discovery := 0.0
-	var sum_discovered_count := 0.0
-	var sum_traversal_s := 0.0
-	var sum_detour_m := 0.0
-	var tag_counts := {"deck": 0, "under": 0, "line_perch": 0}
-	var per_stage := {}
-
-	for stage in prepared_by_stage:
-		var bundle: Dictionary = prepared_by_stage[stage]
-		var map = bundle["map"]
-		var graph = bundle["graph"]
-		var prepared: Dictionary = bundle["prepared"]
-		var authored := StageModifier.authored(map)
-		var st_drawn := 0
-		var st_vert := 0
-		var st_disc := 0.0
-		var st_trav := 0.0
+func _measure_graph_variant(variant: Dictionary, parks: Dictionary) -> Dictionary:
+	var trials := 0
+	var slots := 0
+	var rooms := 0
+	var fails := 0
+	var caches := 0
+	var clutter := 0
+	var visits := 0
+	var distinct := 0
+	var rate := 0.0
+	var seconds := 0.0
+	var detours := 0.0
+	var bad := 0
+	var by_park := {}
+	for stage: int in parks:
+		var park: Dictionary = parks[stage]
+		var graph = park.graph
+		var authored := StageModifier.authored(park.map)
+		var drive := 0.0
+		for n in graph.node_count():
+			if graph.flags(n) & ParkGraph.LINE:
+				drive += ParkGraph.STEP_M / CRUISE_MPS
+		var count := 0
+		var found := 0
+		var types := 0
 		for s in SEEDS:
 			var rng := RandomNumberGenerator.new()
 			rng.seed = hash([20260922, s, stage, "exp07"])
-			var mod := {}
-			if cap != StageModifier.CAP or use_vertical:
-				mod = {"cap": cap, "min_drawn": min_drawn, "vertical_caches": use_vertical}
+			var mod := {"cap": variant.cap, "min_drawn": variant.min_drawn, "vertical_caches": variant.vertical}
 			if s % 2 == 0:
-				mod["count_scale"] = 2.0
-			var req_slots := StageModifier.slots(mod, stage, authored)
-			var res := PocketDraw.draw_for_world(prepared, map, stage, rng, {}, [], mod)
-			var sites: Array = res.get("sites", [])
-			var vcaches: Array = res.get("vertical_caches", [])
-			var clutter := 0
-			var detours := []
-			for sp in sites:
-				var node := int(sp["node"])
-				if (graph.flags(node) & ParkGraph.LINE) != 0:
+				mod.count_scale = 2.0
+			var limit := StageModifier.slots(mod, stage, authored)
+			var layout := PocketDraw.draw_for_world(park.prepared, park.map, stage, rng, {}, [], mod)
+			var targets := []
+			for room in layout.sites:
+				targets.append({"kind": room.interior.id, "dwell": POCKET_DWELL_S, "distance": park.prepared.from_line[room.node]})
+				if graph.flags(room.node) & ParkGraph.LINE:
 					clutter += 1
-				detours.append(float(prepared.from_line[node]))
-			for vc in vcaches:
-				var t := String(vc["tag"])
-				tag_counts[t] = int(tag_counts.get(t, 0)) + 1
-				if (graph.flags(int(vc["node"])) & ParkGraph.LINE) != 0 and float(vc["height_delta"]) < PocketDraw.VERTICAL_CACHE_MIN_Y:
+			for cache in layout.vertical_caches:
+				targets.append({"kind": "grapple", "dwell": CACHE_DWELL_S, "distance": cache.from_line})
+				if graph.flags(cache.node) & ParkGraph.LINE or cache.from_line < 16.0:
 					clutter += 1
-				detours.append(float(vc["from_line"]))
-
-			var route_metrics := _simulate_route(graph, prepared, sites, vcaches)
-			sum_slots += req_slots
-			sum_drawn += sites.size()
-			sum_vertical += vcaches.size()
-			sum_failed += int(res.metrics.failed_placements)
-			sum_clutter += clutter
-			sum_discovery += float(route_metrics["discovery_rate"])
-			sum_discovered_count += float(route_metrics["discovered_count"])
-			sum_traversal_s += float(route_metrics["traversal_time_s"])
-			for d in detours:
-				sum_detour_m += float(d)
-			st_drawn += sites.size()
-			st_vert += vcaches.size()
-			st_disc += float(route_metrics["discovery_rate"])
-			st_trav += float(route_metrics["traversal_time_s"])
-			trials.append({
-				"stage": stage,
-				"map": bundle["map_id"],
-				"seed": s,
-				"requested_slots": req_slots,
-				"drawn_pockets": sites.size(),
-				"vertical_caches": vcaches.size(),
-				"failed_placements": int(res.metrics.failed_placements),
-				"clutter": clutter,
-				"discovery_rate": route_metrics["discovery_rate"],
-				"discovered_count": route_metrics["discovered_count"],
-				"traversal_time_s": route_metrics["traversal_time_s"],
-			})
-		var n := float(SEEDS.size())
-		per_stage[bundle["map_id"]] = {
-			"mean_drawn": snappedf(float(st_drawn) / n, 0.01),
-			"mean_vertical": snappedf(float(st_vert) / n, 0.01),
-			"mean_discovery_rate": snappedf(st_disc / n, 0.001),
-			"mean_traversal_time_s": snappedf(st_trav / n, 0.1),
-		}
-
-	var count := float(maxi(1, trials.size()))
-	var total_items := maxi(1, sum_drawn + sum_vertical)
+				if not cache.has("hook") or cache.hook.y - cache.at3.y < PocketDraw.VERTICAL_CACHE_MIN_Y:
+					bad += 1
+			if targets.is_empty() or targets.size() > limit or targets.size() + authored > int(variant.cap):
+				bad += 1
+			slots += limit
+			rooms += layout.sites.size()
+			caches += layout.vertical_caches.size()
+			fails += layout.metrics.failed_placements
+			var seen := {}
+			var elapsed := drive
+			var reached := 0
+			targets.sort_custom(func(a, b): return a.distance < b.distance)
+			for goal in targets:
+				detours += float(goal.distance)
+				var cost: float = goal.distance * 2.0 / CRUISE_MPS + goal.dwell
+				if elapsed + cost <= EXPLORE_WINDOW_S:
+					seen[goal.kind] = true
+					elapsed += cost
+					reached += 1
+			count += targets.size()
+			found += reached
+			types += seen.size()
+			seconds += elapsed
+			rate += float(reached) / maxi(targets.size(), 1)
+			trials += 1
+		visits += found
+		distinct += types
+		by_park[park.map_id] = {"destinations": count, "visited": found, "distinct": types}
+	var n := float(trials)
 	return {
-		"id": variant["id"],
-		"label": variant["label"],
-		"cap": cap,
-		"min_drawn": min_drawn,
-		"vertical_caches_enabled": use_vertical,
-		"trials": trials.size(),
-		"mean_requested_slots": snappedf(float(sum_slots) / count, 0.01),
-		"mean_drawn_pockets": snappedf(float(sum_drawn) / count, 0.01),
-		"mean_vertical_caches": snappedf(float(sum_vertical) / count, 0.01),
-		"mean_offspine_sites": snappedf(float(sum_drawn + sum_vertical) / count, 0.01),
-		"vertical_caches_total": sum_vertical,
-		"vertical_tags": tag_counts,
-		"failed_placements_total": sum_failed,
-		"spine_clutter_total": sum_clutter,
-		"mean_detour_m": snappedf(sum_detour_m / float(total_items), 0.1),
-		"mean_discovery_rate": snappedf(sum_discovery / count, 0.001),
-		"mean_discovered_count": snappedf(sum_discovered_count / count, 0.01),
-		"mean_traversal_time_s": snappedf(sum_traversal_s / count, 0.1),
-		"per_stage": per_stage,
-	}
-
-
-func _simulate_route(graph, prepared: Dictionary, sites: Array, vcaches: Array) -> Dictionary:
-	var targets := []
-	for sp in sites:
-		targets.append({"node": int(sp["node"]), "dwell_s": POCKET_DWELL_S, "detour_m": float(prepared.from_line[int(sp["node"])])})
-	for vc in vcaches:
-		targets.append({"node": int(vc["node"]), "dwell_s": CACHE_DWELL_S, "detour_m": float(vc["from_line"])})
-	var line_count := 0
-	for n in range(graph.node_count()):
-		if (graph.flags(n) & ParkGraph.LINE) != 0:
-			line_count += 1
-	var spine_m := float(line_count) * ParkGraph.STEP_M
-	var spine_s := spine_m / CRUISE_MPS
-	var time_s := spine_s
-	var discovered := 0
-	targets.sort_custom(func(a, b): return a["detour_m"] < b["detour_m"])
-	for tgt in targets:
-		var trip_s := (float(tgt["detour_m"]) * 2.0) / CRUISE_MPS + float(tgt["dwell_s"])
-		if time_s + trip_s <= EXPLORE_WINDOW_S:
-			time_s += trip_s
-			discovered += 1
-	var total := targets.size()
-	var rate := 1.0 if total == 0 else float(discovered) / float(total)
-	return {
-		"discovery_rate": rate,
-		"discovered_count": discovered,
-		"total_targets": total,
-		"traversal_time_s": time_s,
+		"id": variant.id, "label": variant.label, "cap": variant.cap, "min_drawn": variant.min_drawn,
+		"trials": trials, "invalid_layouts": bad, "spine_clutter_total": clutter,
+		"vertical_caches_total": caches, "failed_placements_total": fails, "per_stage": by_park,
+		"mean_requested_slots": slots / n, "mean_drawn_pockets": rooms / n, "mean_vertical_caches": caches / n,
+		"mean_offspine_sites": (rooms + caches) / n, "mean_discovery_rate": rate / n,
+		"mean_discovered_count": visits / n, "mean_distinct": distinct / n,
+		"mean_detour_m": detours / maxi(1, rooms + caches), "mean_traversal_time_s": seconds / n,
 	}
 
 
 func _measure_bot_stage(variant: Dictionary, bundle: Dictionary) -> Dictionary:
 	var game = Game.new()
+	game.table = "park"
 	game.test_mode = true
 	root.add_child(game)
 	while game.flow == null:
-		await process_frame
+		await physics_frame
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash([20260922, 1, 1, "exp07_bot"])
-	var mod := {}
-	if int(variant["cap"]) != StageModifier.CAP or bool(variant["vertical"]):
-		mod = {"cap": int(variant["cap"]), "min_drawn": int(variant["min_drawn"]), "vertical_caches": bool(variant["vertical"])}
-	var res := PocketDraw.draw_for_world(bundle["prepared"], bundle["map"], 1, rng, {}, [], mod)
-	game.ctx.run.pocket_draw_cache["1"] = {"sites": res.get("sites", []).duplicate(true)}
-
+	var mod := {"cap": variant.cap, "min_drawn": variant.min_drawn, "vertical_caches": variant.vertical}
+	var layout := PocketDraw.draw_for_world(bundle.prepared, bundle.map, 1, rng, {}, [], mod)
+	game.events.run_started.connect(func(_pilot: String):
+		game.run.pocket_draw_cache["1"] = {"sites": layout.sites, "vertical_caches": layout.vertical_caches}
+	, CONNECT_ONE_SHOT)
 	var driver := BotDriver.new(game, "completionist", 1)
-	var entered := []
 	var finished := []
 	game.events.activity_done.connect(func(id: String, _at: Vector3): finished.append(id))
 	driver.start()
-	var step := 1.0 / 90.0
-	var ticks := int(round(BOT_SECONDS / step))
-	var start_pos := Vector3.ZERO
-	var distance_m := 0.0
-	var prev_pos := Vector3.ZERO
-	for i in ticks:
-		if game.player != null:
-			var cur: Vector3 = game.player.shown_position()
-			if i == 0:
-				start_pos = cur
-				prev_pos = cur
-			else:
-				distance_m += cur.distance_to(prev_pos)
-				prev_pos = cur
+	await physics_frame
+	await physics_frame
+	var sites: Array = game.world.activities.sites
+	var rooms := sites.filter(func(s): return s.drawn)
+	var devices: Array = game.world.interact.devices
+	var caches := devices.filter(func(d): return String(d.id).begins_with("vertical_"))
+	_t.check("%s loads the generated rooms in the playable park" % variant.id,
+		not rooms.is_empty() and rooms.size() == layout.sites.size() and layout.sites.all(func(spec):
+			return rooms.any(func(s): return s.interior.id == spec.interior.id)), str(rooms.size()))
+	_t.check("%s spawns exactly the planned grapple caches" % variant.id,
+		caches.size() == layout.vertical_caches.size() and layout.vertical_caches.all(func(vc):
+			return caches.any(func(d): return d.global_position.is_equal_approx(vc.at3))), str(caches.size()))
+	var step := 1.0 / Engine.physics_ticks_per_second
+	var start: Vector3 = game.player.shown_position()
+	var last := start
+	var metres := 0.0
+	var ticks := 0
+	for i in roundi(BOT_SECONDS / step):
 		if driver.tick(step):
 			break
-		if i % 6 == 0:
-			await process_frame
-	var site_count := 0
-	var drawn_count := 0
-	if game.world != null and game.world.activities != null:
-		for s in game.world.activities.sites:
-			site_count += 1
-			if s.drawn:
-				drawn_count += 1
+		await physics_frame
+		var pos: Vector3 = game.player.shown_position()
+		metres += last.distance_to(pos)
+		last = pos
+		ticks += 1
+	_t.check("%s bot drove in the park" % variant.id, metres > 1.0 and ticks > 0, "%.1f m" % metres)
 	var out := {
-		"variant": variant["id"],
-		"bot_seconds": BOT_SECONDS,
-		"total_sites_in_world": site_count,
-		"drawn_pockets_in_world": drawn_count,
-		"vertical_caches_proto": res.get("vertical_caches", []).size(),
+		"variant": variant.id,
+		"bot_seconds": snappedf(ticks * step, 0.01),
+		"total_sites_in_world": sites.size(),
+		"drawn_pockets_in_world": rooms.size(),
+		"vertical_caches_in_world": caches.size(),
 		"activities_done": finished.size(),
-		"distance_traveled_m": snappedf(distance_m, 0.1),
-		"net_displacement_m": snappedf(prev_pos.distance_to(start_pos), 0.1),
+		"distance_traveled_m": snappedf(metres, 0.1),
+		"net_displacement_m": snappedf(last.distance_to(start), 0.1),
 	}
 	game.free()
 	await process_frame
 	return out
 
 
-func _pick_winner(base_g: Dictionary, a_g: Dictionary, b_g: Dictionary) -> Dictionary:
-	# Variant A (CAP=12, MIN_DRAWN=4) avoids over-saturating the 260s explore window and credits while raising discovery & keeping traversal under budget.
-	var a_score := float(a_g["mean_discovered_count"]) * float(a_g["mean_discovery_rate"])
-	var b_score := float(b_g["mean_discovered_count"]) * float(b_g["mean_discovery_rate"])
-	var pick: Dictionary = a_g if a_score >= b_score else b_g
+func _pick_winner(base: Dictionary, a: Dictionary, b: Dictionary) -> Dictionary:
+	# Keep the original visit estimate visible. Repeating a balloon gives loot,
+	# but only the first teaches the player a new way to get it.
+	var a_score: float = a.mean_distinct * a.mean_discovery_rate
+	var b_score: float = b.mean_distinct * b.mean_discovery_rate
+	var pick := a if a_score >= b_score else b
 	return {
-		"winner_id": pick["id"],
-		"cap": pick["cap"],
-		"min_drawn": pick["min_drawn"],
-		"a_effective_yield": snappedf(a_score, 0.01),
-		"b_effective_yield": snappedf(b_score, 0.01),
-		"discovery_delta_vs_baseline": snappedf(float(pick["mean_discovered_count"]) - float(base_g["mean_discovered_count"]), 0.01),
-		"traversal_delta_s": snappedf(float(pick["mean_traversal_time_s"]) - float(base_g["mean_traversal_time_s"]), 0.1),
+		"winner_id": pick.id, "cap": pick.cap, "min_drawn": pick.min_drawn,
+		"a_effective_yield": a.mean_discovered_count * a.mean_discovery_rate,
+		"b_effective_yield": b.mean_discovered_count * b.mean_discovery_rate,
+		"a_distinct_yield": a_score, "b_distinct_yield": b_score,
+		"discovery_delta_vs_baseline": pick.mean_discovered_count - base.mean_discovered_count,
+		"traversal_delta_s": pick.mean_traversal_time_s - base.mean_traversal_time_s,
 	}
 
 
@@ -306,23 +246,20 @@ func _write_artifacts(graph_summary: Dictionary, bot_summary: Dictionary, winner
 	var doc := {"experiment": "EXP-07", "variants": graph_summary, "bot_stage1": bot_summary, "recommendation": winner}
 	_t.check("write discovery metrics", ExperimentFiles.write(dir.path_join("results.json"), JSON.stringify(doc, "\t")), dir)
 	var lines := [
-		"# EXP-07: Exploration Pocket & Grapple-Cache Density",
+		"# Exploration in the six parks",
 		"",
-		"| Variant | CAP / MIN_DRAWN | Drawn Pockets | Vertical Caches (DECK/UNDER/LINE) | Total Off-Spine | Discovery Rate | Discovered/Stage | Traversal Time | Spine Clutter |",
-		"|---|---|---:|---:|---:|---:|---:|---:|---:|",
+		"Half the simulated shifts have extra supplies. Each follows the nearest detours that fit in 260 seconds. Every room design and the first grapple cache count toward variety. The bot column measures a separate drive in Spillway.",
+		"",
+		"| Cap | Rooms | Balloons | Visited | Different | Share visited | Seconds | On road | Bot distance |",
+		"|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
 	]
 	for id in ["baseline", "variant_a", "variant_b"]:
 		var r: Dictionary = graph_summary[id]
-		var t: Dictionary = r["vertical_tags"]
-		lines.append("| %s | %d / %d | %.2f | %.2f (%d/%d/%d) | %.2f | %.1f%% | %.2f | %.1f s | %d |" % [
-			r["label"], int(r["cap"]), int(r["min_drawn"]), float(r["mean_drawn_pockets"]),
-			float(r["mean_vertical_caches"]), int(t["deck"]), int(t["under"]), int(t["line_perch"]),
-			float(r["mean_offspine_sites"]), float(r["mean_discovery_rate"]) * 100.0,
-			float(r["mean_discovered_count"]), float(r["mean_traversal_time_s"]), int(r["spine_clutter_total"]),
-		])
+		lines.append("| %d | %.2f | %.2f | %.2f | %.2f | %.1f%% | %.1f | %d | %.1f m |" % [
+			r.cap, r.mean_drawn_pockets, r.mean_vertical_caches, r.mean_discovered_count,
+			r.mean_distinct, r.mean_discovery_rate * 100.0, r.mean_traversal_time_s, r.spine_clutter_total,
+			bot_summary[id].distance_traveled_m])
 	lines.append("")
-	lines.append("## Recommendation")
-	lines.append("- **Winner:** `%s` (`CAP=%d`, `MIN_DRAWN=%d`) with `Graph.LINE/DECK/UNDER` vertical grapple caches (`vertical_grapple_caches`)." % [winner["winner_id"], int(winner["cap"]), int(winner["min_drawn"])])
-	lines.append("- Effective off-spine yield (`discovered * discovery_rate`): Variant A = `%.2f` vs Variant B = `%.2f`." % [float(winner["a_effective_yield"]), float(winner["b_effective_yield"])])
-	lines.append("- Discovery delta vs Baseline: `+%.2f` sites/stage (`+%.1f s` traversal delta)." % [float(winner["discovery_delta_vs_baseline"]), float(winner["traversal_delta_s"])])
+	lines.append("The %d-site cap gives the higher variety score. Multiplying different discoveries by the share visited gives %.2f for 12 and %.2f for 16. Counting repeat visits gives %.2f and %.2f." % [
+		winner.cap, winner.a_distinct_yield, winner.b_distinct_yield, winner.a_effective_yield, winner.b_effective_yield])
 	_t.check("write discovery summary", ExperimentFiles.write(dir.path_join("summary.md"), "\n".join(lines) + "\n"), dir)
