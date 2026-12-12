@@ -2,6 +2,7 @@ extends RefCounted
 
 const WORLD := 1
 const WORLD_AND_ENEMIES := 5
+const SURFACE_EPSILON := 0.001
 
 
 static func aim(space: PhysicsDirectSpaceState3D, aim_from: Vector3, aim_dir: Vector3,
@@ -17,7 +18,8 @@ static func aim(space: PhysicsDirectSpaceState3D, aim_from: Vector3, aim_dir: Ve
 	var blocked := false
 	if origin.distance_squared_to(point) > 0.01:
 		var cover := space.intersect_ray(PhysicsRayQueryParameters3D.create(origin, point, WORLD))
-		if not cover.is_empty():
+		# Both rays can hit the aimed surface. Only an earlier obstruction is cover.
+		if not cover.is_empty() and (cover.rid != sight.get("rid") or point.distance_to(cover.position) > SURFACE_EPSILON):
 			to = cover["position"]
 			blocked = true
 	return {"point": point, "to": to, "blocked": blocked, "on_enemy": not sight.is_empty() and (sight["collider"] as Node).is_in_group("enemy")}
