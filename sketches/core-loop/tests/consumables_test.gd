@@ -436,27 +436,24 @@ func _check_drop_sources_and_shop() -> void:
 		_combat.live_consumable_drops().size() > drops_before,
 		"drops=%d->%d dead=%s" % [drops_before, _combat.live_consumable_drops().size(), linker.is_dead() if is_instance_valid(linker) else true])
 
-	# 4. Cracked Cache opens and drops a Pocket Consumable once.
 	var cache := CrackedCache.new()
-	cache.id = "test_cache_cons"
-	cache.ctx = _game.ctx
-	cache.system = _game.world.interact if _game.world != null and _game.world.get("interact") != null else null
-	if cache.system != null:
-		_game.ctx.root.add_child(cache)
-		cache.global_position = ball_at + Vector3(20.0, 0.0, 0.0)
-		cache.build()
-		cache.crumble()
-		var before_cache_drops: int = _combat.live_consumable_drops().size()
-		cache.fire()
-		_game.ctx.events.interact_fired.emit(cache.family, cache.id, cache.global_position)
-		await _sim(2)
-		var after_open_drops: int = _combat.live_consumable_drops().size()
-		cache.take(0)
-		await _sim(1)
-		_t.check("cracked cache drops a Pocket Consumable strictly once on open/take",
-			Consumables.is_valid(cache.consumable_dropped) and after_open_drops == before_cache_drops + 1 and _combat.live_consumable_drops().size() == after_open_drops)
-		cache.stand_down()
-		cache.queue_free()
+	var interact = _game.world.interact
+	_game.ctx.root.add_child(cache)
+	cache.global_position = ball_at + Vector3(20.0, 0.0, 0.0)
+	cache.setup(_game.ctx, interact, {"id": "test_cache_cons"})
+	cache.crumble()
+	var before_cache_drops: int = _combat.live_consumable_drops().size()
+	interact.fire(cache)
+	await _sim(2)
+	var after_open_drops: int = _combat.live_consumable_drops().size()
+	_t.check("the open chest offers a choice and clears the key prompt",
+		cache.state == CrackedCache.PICKING and not cache.offers.is_empty() and not cache.prompt.anchor.visible)
+	cache.take(0)
+	await _sim(1)
+	_t.check("cracked cache drops a Pocket Consumable strictly once on open/take",
+		cache.spent and Consumables.is_valid(cache.consumable_dropped) and after_open_drops == before_cache_drops + 1
+		and _combat.live_consumable_drops().size() == after_open_drops)
+	cache.queue_free()
 
 	# 5. Moss's shop stocks cheap cog cartridges & belt slot expansion without changing SHELF_SIZE == 3.
 	var shop: Shop = _build.shop

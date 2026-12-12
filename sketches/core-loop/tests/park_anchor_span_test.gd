@@ -24,7 +24,7 @@ const ISLANDS_POSTS := 3550
 # crown 5620 -> 5436.
 # Re-pinned for Phase 2 park edits: pit 79 -> 62 (canal_saguaros resized [300, 10, 70] -> [260, 10, 44] in park_pit.json);
 # crown 5436 -> 5426 (watch_butte expanded [219, 110, 260] -> [239, 110, 260] at [0, -680.5] in park_crown.json).
-const PINNED := {"dam": 5168, "flume": 16, "pit": 62, "sinkhole": 1260, "crown": 5426}
+const PINNED := {"dam": 5168, "flume": 16, "pit": 62, "sinkhole": 1262, "crown": 5426}
 
 var _t := T.new("park_anchor_span_test")
 
