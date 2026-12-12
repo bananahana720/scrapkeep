@@ -490,8 +490,11 @@ func setup(ctx_ref) -> void:
 	way_out.setup(near_miss, Callable(ctx.player, "ball_position"), Callable(ground, "height"))
 	_wire_redline()
 	if _arc_mark_mesh == null:
+		_arc_ring()
+	for _i in 12:
 		var pre_arc := arc_mark_view()
-		pre_arc.free()
+		pre_arc.visible = false
+		_arc_mark_pool.append(pre_arc)
 	_specials = {
 		"detonation_gauge": {"geometry": _discharge_geometry, "fire": _fire_discharge},
 		"overdrive_blast": {"geometry": _overdrive_geometry, "fire": _fire_overdrive},
@@ -719,6 +722,10 @@ func _exit_tree() -> void:
 		get_tree().root.remove_meta("horde_active")
 	spatial_hash.clear()
 	horde_pool.clear()
+	for mark in _arc_mark_pool:
+		if is_instance_valid(mark):
+			mark.free()
+	_arc_mark_pool.clear()
 
 
 func _dispatch_reaction_hit(enemy: Node3D, hit: String, force: float) -> void:
@@ -4266,6 +4273,7 @@ func _cannon_expose(enemy: Node3D, window: float, verb: String) -> void:
 
 
 static var _arc_mark_mesh: ArrayMesh
+var _arc_mark_pool: Array[MeshInstance3D] = []
 
 
 static func _arc_key(id: int) -> String:
@@ -4286,8 +4294,17 @@ func _arc_mark(enemy: Node3D) -> void:
 	var radius := _hull(enemy)
 	var mark: MeshInstance3D = enemy.get_node_or_null("ArcMark")
 	if mark == null or mark.is_queued_for_deletion():
-		mark = arc_mark_view()
+		while not _arc_mark_pool.is_empty():
+			var pooled_mark: MeshInstance3D = _arc_mark_pool.pop_back()
+			if is_instance_valid(pooled_mark) and not pooled_mark.is_queued_for_deletion():
+				mark = pooled_mark
+				break
+		if mark == null or mark.is_queued_for_deletion():
+			mark = arc_mark_view()
+		mark.visible = true
 		enemy.add_child(mark)
+	else:
+		mark.visible = true
 	var parent_scale: Vector3 = enemy.global_basis.get_scale()
 	mark.scale = Vector3(radius / maxf(parent_scale.x, 0.0001), 1.0, radius / maxf(parent_scale.z, 0.0001))
 	mark.set_instance_shader_parameter("left", 1.0)
@@ -4332,7 +4349,11 @@ func _drop_exposed(key) -> void:
 		if is_instance_valid(mark):
 			if mark.get_parent() != null:
 				mark.get_parent().remove_child(mark)
-			mark.queue_free()
+			if mark is MeshInstance3D and mark.name == "ArcMark" and not mark.is_queued_for_deletion() and _arc_mark_pool.size() < 64:
+				(mark as MeshInstance3D).visible = false
+				_arc_mark_pool.append(mark as MeshInstance3D)
+			else:
+				mark.queue_free()
 	_exposed.erase(key)
 
 

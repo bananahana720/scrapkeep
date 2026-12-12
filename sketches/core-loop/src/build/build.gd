@@ -243,7 +243,11 @@ func setup(ctx_ref) -> void:
 	ctx.events.flow_changed.connect(_on_flow_changed)
 	ctx.events.part_gained.connect(_on_part_gained)
 	ctx.events.part_gained.connect(_on_relic_gained)
-	ctx.events.panel_gained.connect(func(_id: String, _count: int, _at: Vector3, _jackpot: bool): recompute())
+	ctx.events.panel_gained.connect(func(_id: String, _count: int, _at: Vector3, _jackpot: bool):
+		if _defer_panel_recompute:
+			_panel_recompute_dirty = true
+		else:
+			recompute())
 	ctx.events.scrap_collected.connect(_on_scrap_collected)
 	ctx.events.milestone_won.connect(_on_milestone_won)
 	ctx.events.dashed.connect(_on_dashed)
@@ -526,6 +530,13 @@ var _has_lightning_rod := false
 var _has_tesla_pylon := false
 var _has_pinwheel := false
 var _has_shrapnel_bloom := false
+var _has_wrecking_ball := false
+var _has_glacier_hull := false
+var _has_storm_lattice := false
+var _has_linked_spiral := false
+var _has_elements_shot := false
+var _defer_panel_recompute := false
+var _panel_recompute_dirty := false
 var _eligible_scratch: Array = []
 var _director_cached = null
 var _run_cached = null
@@ -533,6 +544,8 @@ var _stage_pay_stage := -1
 var _stage_pay_cached := 1.0
 var _horde_loot_accum := 0.0
 var _lenticular_tag_set := {}
+var _lenticular_bond_tag_set := {}
+var _lent_applied_elems := {}
 
 
 var _lenticular_panel_set := {}
@@ -781,11 +794,13 @@ func resolve_commitment(c: Triggers.Commitment, draw: float) -> void:
 		var frame := Engine.get_physics_frames()
 		if frame != _lent_ef_frame:
 			_lent_ef_frame = frame
-			_lent_ef_seen.clear()
+			for _ef_k in _lent_ef_seen:
+				(_lent_ef_seen[_ef_k] as Dictionary).clear()
 		var cell_x := roundi(c.at.x * 0.5)
 		var cell_z := roundi(c.at.z * 0.5)
 		var cell_key := (cell_x & 0xFFFF) | ((cell_z & 0xFFFF) << 16)
-		var applied_elems := {}
+		var applied_elems := _lent_applied_elems
+		applied_elems.clear()
 		var batched_hit_dmg := 0.0
 		var batched_hit_part := ""
 		for i in muts.size():
@@ -863,7 +878,11 @@ func resolve_commitment(c: Triggers.Commitment, draw: float) -> void:
 						seen_be[cell_key] = true
 						_lent_ef_seen[belem] = seen_be
 						bf_arg = field
-			Parts.resolve_pair_bond_spec(bspec, c, _lenticular_state, bf_arg)
+			var bid := String(bspec.get("id", ""))
+			if bf_arg != null or bid == "" or not _lenticular_bond_tag_set.has(bid):
+				Parts.resolve_pair_bond_spec(bspec, c, _lenticular_state, bf_arg)
+				if bid != "":
+					_lenticular_bond_tag_set[bid] = true
 		return
 	if c.source == "lenticular" or c.source == "lenticular_bond" \
 			or (not c.context.is_empty() and (c.context.has("lenticular_spec") or c.context.has("pair_bond_spec"))):
@@ -976,6 +995,11 @@ func recompute(immediate := false) -> void:
 	_has_tesla_pylon = has_transformer("tesla_pylon")
 	_has_shrapnel_bloom = has_transformer("shrapnel_bloom")
 	_has_pinwheel = has_transformer("pinwheel")
+	_has_wrecking_ball = has_transformer("wrecking_ball")
+	_has_glacier_hull = has_transformer("glacier_hull")
+	_has_storm_lattice = has_transformer("storm_lattice")
+	_has_linked_spiral = has_transformer("linked_spiral")
+	_has_elements_shot = not sheet.elements_for("shot").is_empty()
 
 
 func _fold_panels() -> void:
@@ -1404,6 +1428,10 @@ func _on_run_started(_class_id_value: String) -> void:
 	_discovered.clear()
 	_found.clear()
 	_woken.clear()
+	_lenticular_tag_set.clear()
+	_lenticular_bond_tag_set.clear()
+	_defer_panel_recompute = false
+	_panel_recompute_dirty = false
 	_refresh_seams()
 	reset_queues()
 	effects.reset_run()
@@ -1832,21 +1860,21 @@ func _on_slammed(at: Vector3, strength: float, _flatness: float) -> void:
 
 
 func _on_landed(impact: float) -> void:
-	if has_transformer("glacier_hull") and impact >= GLACIER_IMPACT:
+	if _has_glacier_hull and impact >= GLACIER_IMPACT:
 		_landings.append(impact)
 
 
 func _on_enemy_struck(enemy: Node3D, kind: String, _force: float) -> void:
-	if kind == "ram" and has_transformer("wrecking_ball") and is_instance_valid(enemy):
+	if kind == "ram" and _has_wrecking_ball and is_instance_valid(enemy):
 		_rams.append(enemy.global_position)
 
 
 func _on_shot_fired(_weapon_id: String, _from: Vector3, to: Vector3) -> void:
-	if has_transformer("storm_lattice"):
+	if _has_storm_lattice:
 		_fire("storm_lattice", null, ctx.player.ball_position())
-	if not sheet.elements_for("shot").is_empty():
+	if _has_elements_shot:
 		_shots.append(to)
-	if has_transformer("linked_spiral"):
+	if _has_linked_spiral:
 		_note_found("trick:linked_spiral", String(Synergies.row_any("linked_spiral").get("found", "")))
 
 
@@ -2047,9 +2075,15 @@ func _physics_process(delta: float) -> void:
 					_cog_defer_streak += 1
 			var had_panel: bool = not scrap.panel_takes.is_empty()
 			if had_panel:
+				_defer_panel_recompute = true
+				_panel_recompute_dirty = false
 				for take in scrap.panel_takes:
 					ctx.run.add_panel(String(take["id"]), take["at"], bool(take["jackpot"]))
 				scrap.panel_takes.clear()
+				_defer_panel_recompute = false
+				if _panel_recompute_dirty:
+					_panel_recompute_dirty = false
+					recompute()
 			_redraw_defer = false
 			if _redraw_dirty:
 				var ftick := Engine.get_physics_frames()

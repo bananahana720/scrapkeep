@@ -1321,7 +1321,11 @@ func _build_bow() -> void:
 	_bow.body_entered.connect(_on_bow_entered)
 
 
-func _on_bow_entered(_body: Node3D) -> void:
+func _on_bow_entered(body: Node3D) -> void:
+	if _frozen or state.tier < SpeedTier.CRUISE or body == null or not body.is_in_group("enemy"):
+		return
+	if _crushing.has(body.get_instance_id()):
+		return
 	if not _bow_check_queued:
 		_bow_check_queued = true
 		_flush_bow.call_deferred()
