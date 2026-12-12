@@ -490,7 +490,7 @@ func _post(kind: int, source: String, proc: float, at: Vector3, enemy: Node3D = 
 	if flow != null and not flow.in_play():
 		return
 	bus.post(Triggers.Commitment.new(kind, source, proc, at, enemy, amount, 0, origin_part, extra_context))
-	if _has_any_lenticular and not bus.in_pass and source != "lenticular" and source != "lenticular_bond":
+	if (_has_any_lenticular or _lenticular_cache_dirty) and not bus.in_pass and source != "lenticular" and source != "lenticular_bond":
 		_post_lenticular_commitments(kind, at, enemy)
 
 
@@ -503,7 +503,7 @@ func _lenticular_held() -> Array:
 	held.append_array(run.panels)
 	for slot in run.relics:
 		var rid := String(run.relics[slot])
-		if rid != "" and not rid in held:
+		if rid != "" and rid not in held and Relics.part_of(rid) not in held:
 			held.append(rid)
 	return held
 
@@ -2464,8 +2464,10 @@ func sync_relics() -> void:
 		if want != "":
 			_relic_fx[slot] = _relic_apply(abilities, slot, want)
 		touched = true
-	if touched and ctx.player.has_method("refit"):
-		ctx.player.refit()
+	if touched:
+		_lenticular_cache_dirty = true
+		if ctx.player.has_method("refit"):
+			ctx.player.refit()
 
 
 func _adopt_saved_relics() -> void:

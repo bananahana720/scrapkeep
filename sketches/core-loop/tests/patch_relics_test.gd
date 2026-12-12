@@ -7,6 +7,7 @@ const Intent := preload("res://src/movement/intent.gd")
 const MetaOptions := preload("res://src/core/meta_options.gd")
 const Relics := preload("res://src/build/relics.gd")
 const T := preload("res://tests/support/t.gd")
+const Triggers := preload("res://src/build/triggers.gd")
 
 const PILOT := "line_splicer"
 const PAIRS := [
@@ -60,6 +61,7 @@ func _run() -> void:
 	_t.eq("Return Wire replaces Bank Shot", abilities.id_of(Ability.LINE), "bank_arc")
 	_t.eq("The starting line is issued once", game.run.part_count(Relics.part_of("return_wire")), 1)
 	_check_wire(game)
+	await _check_recovery_tools(game)
 	for pair in PAIRS:
 		for id in pair:
 			game.run.parts.clear()
@@ -127,3 +129,45 @@ func _check_wire(game) -> void:
 	_t.eq("The control still has water to charge", field.material_at(ball).get("material"), "water")
 	cast.on_world.call(anchor, 1.0, 1.0)
 	_t.eq("An ordinary arc chord cannot charge the water", field.zone_count(), 0)
+
+
+func _check_recovery_tools(game) -> void:
+	var field = game.build.field
+	var at: Vector3 = game.player.ball_position()
+	field.register_material("water", func(p: Vector3) -> Dictionary:
+		return {"surface_y": at.y} if p.distance_to(at) < 4.0 else {})
+	game.run.parts.clear()
+	game.run.relics.clear()
+	game.build.sync_relics()
+	field.clear()
+	game.events.grapple_released.emit()
+	game.events.landed.emit(8.0)
+	await physics_frame
+	await physics_frame
+	_t.check("unmodified releases and landings leave water open", field.slab_count() == 0 and field.steam_cloud_count() == 0)
+	_t.check("the spool fits Patch's line", game.run.add_relic("double_spool", "cache"))
+	game.build.sync_relics()
+	game.events.grapple_released.emit()
+	await physics_frame
+	await physics_frame
+	_t.eq("the spare spool freezes a foothold as the line leaves the drum", field.slab_count(), 1)
+	field.clear()
+	_t.check("the reserve winding fits beside the spool", game.run.add_relic("reserve_bobbin", "cache"))
+	game.build.sync_relics()
+	game.events.landed.emit(8.0)
+	await physics_frame
+	await physics_frame
+	_t.eq("the hot bobbin vents exactly one steam lift on wet landings", field.steam_cloud_count(), 1)
+	_t.eq("a saved spool and its fitted part still fire once",
+		game.build.dispatch_lenticular_bus(Triggers.Kind.ON_GRAPPLE_RELEASE, at), 1)
+	_t.eq("a saved bobbin and its fitted part still fire once",
+		game.build.dispatch_lenticular_bus(Triggers.Kind.ON_LAND, at), 1)
+	game.run.relics.clear()
+	game.run.parts.clear()
+	game.build.sync_relics()
+	field.clear()
+	game.events.grapple_released.emit()
+	game.events.landed.emit(8.0)
+	await physics_frame
+	await physics_frame
+	_t.check("unfitting both tools stops the reactions", field.slab_count() == 0 and field.steam_cloud_count() == 0)
