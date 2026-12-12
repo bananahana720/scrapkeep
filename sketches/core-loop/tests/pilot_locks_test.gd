@@ -100,6 +100,11 @@ func _emit(step: String) -> void:
 		"patch_trail":
 			for i in 3:
 				events.world_fact.emit("patch_wire_found", Vector3.ZERO)
+			_t.check("Anonymous finds cannot unlock Patch", not _game.ctx.profile.has_pilot("line_splicer"))
+			_game.bot_driven = false
+			for world in [1, 1, 1, 3, 2]:
+				events.world_fact.emit("patch.wire.w%d" % world, Vector3.ZERO)
+			_game.bot_driven = true
 
 
 func _gp5_1_sequence() -> void:

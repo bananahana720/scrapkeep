@@ -8,15 +8,8 @@ const Achievements := preload("res://src/core/achievements.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The fresh-profile unlock sequence (ROADMAP "Content and progression"): a test-mode game
-# starts on an empty profile under its own storage_dir with Sable alone selectable (P-R21).
-# Bus events then arrive in the game's own order and each reward opens exactly its pilot:
-# the world-one rescue opens Rivet, Brindle opens Tarn, the Dig rescue opens Kest, the Mind
-# opens the remembered cannon and the third ledger leaf handed to Moss opens Tally. Leaf
-# three is found by the world-three boss, which is the Mind (progress.gd LEDGER_FOUND,
-# achievements.gd mind_quieted), so the cannon opens before Tally. After every step the
-# selectable set is checked whole, against the saved file reloaded and the class-select keys
-# and clicks. Nothing writes the profile directly; Moss takes leaves through shop.enter.
+# Play each unlock from an empty save. Check the class cards, their hotkeys and
+# the profile read back from disk after every change.
 
 const SABLE := "pylon_engineer"
 const RIVET := "runner_gunner"
@@ -24,6 +17,7 @@ const KEST := "demolitions_caster"
 const TARN := "tarn"
 const TALLY := "tally"
 const CANNON := "remembered_cannon"
+const PATCH := "line_splicer"
 # A step: its label, the pilot ids it newly opens, and the full selectable set after it.
 const SEQUENCE := [
 	["rivet_rescue", [RIVET], [SABLE, RIVET]],
@@ -33,8 +27,9 @@ const SEQUENCE := [
 	["leaf_two_returned", [], [SABLE, RIVET, KEST, TARN]],
 	["mind_quieted", [CANNON], [SABLE, RIVET, KEST, TARN, CANNON]],
 	["leaf_three_returned", [TALLY], [SABLE, RIVET, KEST, TARN, TALLY, CANNON]],
+	["patch_spliced", [PATCH], [SABLE, RIVET, KEST, TARN, TALLY, CANNON, PATCH]],
 ]
-const PILOT_ROWS_IN_ORDER := ["rivet_rescued", "brindle_routed", "dig_rescued", "mind_quieted", "ledger_balanced"]
+const PILOT_ROWS_IN_ORDER := ["rivet_rescued", "brindle_routed", "dig_rescued", "mind_quieted", "ledger_balanced", "patch_spliced"]
 
 var _t := T.new("profile_unlock_sequence_test")
 var _game
@@ -44,6 +39,7 @@ var _earned: Array = []
 func _initialize() -> void:
 	_game = Game.new()
 	_game.test_mode = true
+	_game.table = "park"
 	root.add_child(_game)
 	_run()
 
@@ -65,7 +61,10 @@ func _run() -> void:
 		_finish()
 		return
 	for step in SEQUENCE:
-		_emit(step[0])
+		if step[0] == "patch_spliced":
+			await _wire_rooms()
+		else:
+			_emit(step[0])
 		var label := "S %s" % step[0]
 		_t.eq("%s selectable set" % label, _selectable(), step[2])
 		_t.eq("%s profile pilots" % label, _profile_pilots(profile), _rewarded(step[2]))
@@ -118,6 +117,37 @@ func _emit(step: String) -> void:
 
 
 # Pilot ids the gate lets start, in class order.
+func _wire_rooms() -> void:
+	_game.screen_key(KEY_1)
+	_game.flow.take_start_pick(0)
+	_game.bot_driven = false
+	var rogues := ["rogue_crane", "rogue_skip", "rogue_tender"]
+	for stage in [1, 1, 1, 3, 5]:
+		var world: int = _game.ctx.stages.world_of(stage)
+		var wire := "patch.wire.w%d" % world
+		if not _game.codex.known(wire):
+			_game.events.enemy_killed.emit(rogues[world - 1], _game.player.shown_position(), 0)
+		_game.flow.enter_stage(stage, Vector3.ZERO, false)
+		await _frames(6)
+		var rooms: Array = _game.world.activities.sites.filter(func(s): return s.get_meta("patch_wire", "") == wire)
+		if not _t.eq("The rogue reveals one room in world %d" % world, rooms.size(), 1):
+			continue
+		var room = rooms.front()
+		var front: Vector3 = room.global_basis.z
+		var at: Vector3 = room.global_position + front * 8.0
+		at.y = _game.ctx.terrain.height(at.x, at.z) + 1.03
+		_game.player.reset_to(at, -front * 26.0)
+		for tick in ceili(0.6 * Engine.physics_ticks_per_second):
+			await physics_frame
+			if room.done:
+				break
+		_t.check("Ram the wall and find " + wire, room.done and _game.codex.known(wire))
+		_t.eq("Only distinct rooms count", int(_game.progress.count_of("patch_spliced")), world)
+		_t.eq("Patch needs all three wires", _game.ctx.profile.has_pilot(PATCH), world == 3)
+	_game.bot_driven = true
+	await _back_to_select("Patch")
+
+
 func _selectable() -> Array:
 	var out: Array = []
 	for def in _game.flow.classes:

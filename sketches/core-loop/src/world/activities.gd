@@ -2319,9 +2319,6 @@ func _found_patch_wire(s: Site) -> void:
 	if ctx.get("codex") != null:
 		ctx.codex.mark_discovered(wire_id, s.pedestal)
 	ctx.events.world_fact.emit(wire_id, s.pedestal)
-	ctx.events.world_fact.emit("patch_wire_found", s.pedestal)
-	if ctx.get("progress") != null and ctx.progress.has_method("settle"):
-		ctx.progress.settle(wire_id)
 
 
 func _found(s: Site) -> void:

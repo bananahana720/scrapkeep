@@ -374,6 +374,7 @@ func _fact(signal_name: String, names: Array, values: Array) -> void:
 	for i in names.size():
 		fact[names[i]] = values[i]
 	var is_bot := _is_bot_driven()
+	var new_wire := ""
 	if signal_name == "world_entered":
 		_world = int(fact.get("world", 0))
 	elif signal_name == "run_started":
@@ -396,6 +397,12 @@ func _fact(signal_name: String, names: Array, values: Array) -> void:
 				_codex.mark_known(rogue_id)
 			if _events != null and _events.has_signal("world_fact"):
 				_events.world_fact.emit("rogue_downed", fact.get("at", Vector3.ZERO))
+	elif signal_name == "world_fact":
+		var kind := String(fact.get("kind", ""))
+		if PilotStory.PATCH_TRAIL.get(kind, {}).get("kind") == "wire" and not is_bot:
+			if settle(kind, false):
+				new_wire = kind
+			fact.kind = "patch_wire_found"
 	elif signal_name == "trade_taken" and _profile != null and not is_bot:
 		var tkind := String(fact.get("kind", ""))
 		if tkind == "trade_risk":
@@ -421,6 +428,8 @@ func _fact(signal_name: String, names: Array, values: Array) -> void:
 		_record_run_habits()
 		WorkOrders.close_run(_run, _profile, _wo_tracker, is_bot, _is_sitting())
 		_close_shift()
+	if new_wire != "" and _profile.can_save and not _profile.earned("patch_spliced"):
+		_save_earned(new_wire)
 	if SAVE_POINTS.has(signal_name):
 		if _pending_profile_save:
 			flush_pending_io()
@@ -536,7 +545,14 @@ func _evaluate(id: String, fact: Dictionary) -> void:
 	var amount := 1.0
 	if row.has("sum"):
 		amount = float(fact.get(row["sum"], 0))
-	_profile.add_stat(STAT_PREFIX + id, amount)
+	if where.get("kind") == "patch_wire_found":
+		var found := 0
+		for key in PilotStory.PATCH_TRAIL:
+			if PilotStory.PATCH_TRAIL[key].kind == "wire" and _profile.is_settled(key):
+				found += 1
+		_profile.set_stat(STAT_PREFIX + id, float(found))
+	else:
+		_profile.add_stat(STAT_PREFIX + id, amount)
 	if _profile.stat(STAT_PREFIX + id) < float(row.get("count", 1)):
 		return
 	if row.has("need") and not _need_met(row):
