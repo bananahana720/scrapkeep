@@ -11,6 +11,8 @@ extends SceneTree
 # site markers carries a recipe (R10), so it places at runtime. pins() is run on planted copies
 # too, and each plant must turn it red.
 
+const Tuning := preload("res://src/movement/tuning.gd")
+const Augments := preload("res://src/movement/augments.gd")
 const T := preload("res://tests/support/t.gd")
 const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkBake := preload("res://tools/park_bake.gd")
@@ -102,6 +104,7 @@ func _run() -> void:
 	# no longer reaches the first floor, the slab is not built, and the plain flat-disc rule fails.
 	var built = GraphLoader.read(BAKED + "/graph.bin")
 	if t.check("graph.bin loads", built != null):
+		await _west_climb(park, built)
 		var beacon: Dictionary = ParkGraphTool.beacon_check(built, park)
 		t.check("the beacon disc judges the brood's pool", beacon["ok"] and not (beacon["pool"] as Dictionary).is_empty(), str(beacon))
 		var deep: Dictionary = park.duplicate(true)
@@ -109,6 +112,33 @@ func _run() -> void:
 		var plain: Dictionary = ParkGraphTool.beacon_check(built, deep)
 		t.check("plant: a pool the pit cannot take falls back to the flat disc and fails", not plain["ok"] and (plain["pool"] as Dictionary).is_empty(), str(plain))
 	quit(t.verdict())
+
+
+func _west_climb(park: Dictionary, graph) -> void:
+	var rows := ParkRecipes.placed_rows(park)
+	var posts := ParkRecipes.field_posts(rows, ParkRecipes.clear_zones(park))
+	var stand := Node3D.new()
+	root.add_child(stand)
+	var chain := {}
+	var ground := func(x: float, z: float) -> float: return graph.position(graph.nearest(Vector3(x, 0, z))).y
+	for i in posts:
+		if String(rows[i].id) in ["west_wall_foot", "west_wall_lip", "west_breakthrough_post_8o"]:
+			var row: Dictionary = rows[i]
+			chain[Vector2(row.at[0], row.at[1])] = ParkRecipes.place_anchor_field(row, stand, ground, [], ParkRecipes.ANCHOR_PITCH_M, posts[i])
+	await physics_frame
+	await physics_frame
+	var feet := Vector3(-280.0, 0.0, 184.0)
+	feet.y = ground.call(feet.x, feet.z) + 1.0
+	var span: float = Tuning.new().f("rope_range")
+	for point in [Vector2(-246, 178), Vector2(-212, 188), Vector2(-187.8, 192.3)]:
+		var high := Vector3(point.x, ground.call(point.x, point.y) + 15.0, point.y)
+		var space := stand.get_world_3d().direct_space_state
+		var hit := Augments.grapple_target(space, feet, feet.direction_to(high), feet, span, 0.0, Augments.WORLD_MASK, false)
+		var surface := space.intersect_ray(PhysicsRayQueryParameters3D.create(feet, high, Augments.WORLD_MASK))
+		t.check("a stock hook can reach the next outcrop above %s" % point, hit.state == Augments.AIM_REACH
+			and chain.has(point) and not surface.is_empty() and chain[point].is_ancestor_of(surface.collider), "%s to %s, got %s" % [feet, high, hit])
+		feet = high
+	stand.queue_free()
 
 
 # JSON numbers parse as floats, so a pinned point compares as a vector, not an Array of ints.
