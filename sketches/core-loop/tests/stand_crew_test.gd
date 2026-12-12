@@ -264,8 +264,10 @@ func _until_tell() -> bool:
 func _freeze_window() -> Dictionary:
 	await process_frame
 	var out := {"frames": 0, "live": 0, "cued": 0}
+	var full_speed := true
 	for i in 12:
-		var frozen := is_equal_approx(Engine.time_scale, Game.HIT_STOP_SCALE)
+		var frozen: bool = game.is_hit_stopped()
+		full_speed = full_speed and is_equal_approx(Engine.time_scale, 1.0)
 		if not frozen and out.frames > 0:
 			break
 		var before := _tells
@@ -275,6 +277,7 @@ func _freeze_window() -> Dictionary:
 		await physics_frame
 		if frozen:
 			out.cued += _tells - before
+	t.check("clash timing leaves the world at full speed", full_speed)
 	return out
 
 
