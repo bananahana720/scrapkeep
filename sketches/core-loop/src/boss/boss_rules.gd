@@ -2,6 +2,7 @@ extends RefCounted
 
 const POSTURE := {"curve": 2.0, "ram_shatters": false, "mult_max": 1.5}
 const MAX_HP := 4.0
+const MIND_FAMILIES := ["lane", "split_lane", "rush", "plate"]
 const PHASE_NAMES := ["Requisition", "Furnace", "Scuttle"]
 const PHASE_MIN_SECONDS := [28.0, 24.0, 22.0]
 const HELD_BANK := 50.0

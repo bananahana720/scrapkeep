@@ -2,7 +2,7 @@ extends "res://src/boss/arena_attacks.gd"
 
 const Rules := preload("res://src/boss/boss_rules.gd")
 
-const FAMILIES := ["lane", "split_lane", "rush", "plate"]
+const FAMILIES := Rules.MIND_FAMILIES
 const ANTHEM_BPM_DELTA := [0, 10, 20]
 const ANTHEM_PHASE_NAMES := ["Read", "Adapt", "Finale"]
 const FINALE_WHOLE_STEP_SEMITONES := 2
