@@ -362,14 +362,8 @@ func _keep_neutral() -> void:
 		_t.eq("%s _keep_a_neutral leaves the draw alone when every shelf part is at its cap" % pilot, held, [hitter[0], plain[0]])
 
 
-# Every pilot's tree reaches a depth-4 endpoint in each of the four slots (weapon, movement,
-# special, smash) by the last milestone, with both bots. Tree picks do not read part offers:
-# UpgradeTree.offered() (src/core/upgrade_tree.gd:455) builds each pair from the tree and the
-# run's earlier picks, and upgrade_tree.gd never calls Parts, so the weighted offers cannot move
-# this result; the walk is over the tree itself. A bot aiming at a slot picks, at each depth, a
-# child whose subtree holds a depth-4 node of that slot: greedy the first such child, random a
-# random one. A positive control: a slot no depth-4 node carries ("line") is never reached.
-const TREE_SLOTS := ["weapon", "movement", "special", "smash"]
+# Patch can specialise in wires all the way to the last milestone.
+const TREE_SLOTS := ["weapon", "movement", "special", "smash", "line"]
 
 
 func _trees() -> void:
@@ -386,9 +380,9 @@ func _trees() -> void:
 				for _run in RUNS:
 					if _walk(list, slot, cap, bot, rng):
 						reached += 1
-				_t.check("%s %s bot reaches a %s endpoint by the last milestone" % [pilot, bot, slot], reached == RUNS,
-					"%d of %d runs, %d nodes" % [reached, RUNS, list.size()])
-			_t.check("%s %s bot never reaches a line endpoint (control)" % [pilot, bot], not _walk(list, "line", cap, bot, rng), "")
+				var expected := 0 if slot == "line" and pilot != "line_splicer" else RUNS
+				_t.eq("%s %s bot runs reaching a %s endpoint" % [pilot, bot, slot], reached, expected)
+			_t.check("%s %s bot cannot reach a missing slot" % [pilot, bot], not _walk(list, "absent", cap, bot, rng))
 
 
 # One run's walk of cap picks toward slot; true when it ends on a depth-4 leaf of that slot.
