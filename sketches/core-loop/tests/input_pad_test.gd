@@ -229,13 +229,18 @@ func _stick() -> void:
 	Input.action_press("cl_look_up", 1.0)
 	for i in 100:
 		_game.step_stick_look(0.1)
-	_t.check("S1-3 up stops at the pitch clamp", is_equal_approx(camera.pitch, 0.55), "pitch %.3f" % camera.pitch)
+	_t.check("stick can aim straight up without flipping", is_equal_approx(camera.pitch, PI * 0.5), "pitch %.3f" % camera.pitch)
 	Input.action_release("cl_look_up")
 	Input.action_press("cl_look_down", 1.0)
 	for i in 100:
 		_game.step_stick_look(0.1)
-	_t.check("S1-3 down stops at the pitch clamp", is_equal_approx(camera.pitch, -1.25), "pitch %.3f" % camera.pitch)
+	_t.check("stick can aim straight down without flipping", is_equal_approx(camera.pitch, -PI * 0.5), "pitch %.3f" % camera.pitch)
 	Input.action_release("cl_look_down")
+	var heading: Basis = camera.yaw_basis()
+	for direction in [1.0, -1.0]:
+		camera.look(Vector2(0, -direction * 10000.0))
+		_t.near("mouse reaches the same vertical limit", camera.pitch, direction * PI * 0.5)
+		_t.check("looking straight up or down keeps steering horizontal", camera.yaw_basis().is_equal_approx(heading))
 
 
 # Run once a run is on: the hold reads cl_retry, the action RB and R both fill.

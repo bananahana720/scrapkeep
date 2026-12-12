@@ -155,8 +155,12 @@ func look(relative: Vector2) -> void:
 		_glance_drift += relative.length()
 		if _glance_drift > GLANCE_BREAK_PX:
 			_glance_subject = null
-	yaw -= relative.x * mouse_sensitivity
-	pitch = clampf(pitch - relative.y * mouse_sensitivity, -1.25, 0.55)
+	_turn(relative * mouse_sensitivity)
+
+
+func _turn(angle: Vector2) -> void:
+	yaw -= angle.x
+	pitch = clampf(pitch - angle.y, -PI * 0.5, PI * 0.5)
 
 
 func look_stick(stick: Vector2, delta: float, on_target := false) -> void:
@@ -165,10 +169,9 @@ func look_stick(stick: Vector2, delta: float, on_target := false) -> void:
 	var shaped := Vector2(pow(stick.x, 3.0), pow(stick.y, 3.0))
 	if on_target:
 		shaped *= 1.0 - assist_friction()
-	yaw -= shaped.x * stick_sensitivity * delta
 	var pitch_rate := STICK_PITCH * (stick_sensitivity / STICK_YAW)
 	var pitch_sign := -1.0 if invert_y else 1.0
-	pitch = clampf(pitch - shaped.y * pitch_rate * delta * pitch_sign, -1.25, 0.55)
+	_turn(shaped * Vector2(stick_sensitivity, pitch_rate * pitch_sign) * delta)
 
 
 func assist_friction() -> float:
@@ -456,7 +459,7 @@ func _process(delta: float) -> void:
 	_base_fov = lerpf(_base_fov, lerpf(FOV_REST, fast_fov, fraction), ease)
 
 	rotation = Vector3(0.0, yaw, 0.0)
-	var arm_pitch := pitch + _pitch_bias + lift
+	var arm_pitch := minf(pitch + _pitch_bias + lift, -MAX_ARM_PITCH)
 	if not is_instance_valid(_contact_subject):
 		_contact_subject = null
 	var subject := _contact_subject
