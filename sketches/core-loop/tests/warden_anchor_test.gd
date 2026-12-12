@@ -230,6 +230,7 @@ func _latch(from: Vector3, velocity := Vector3.ZERO) -> bool:
 	for enemy in get_nodes_in_group("enemy"):
 		if enemy != _warden and enemy.get("kind") != "vault":
 			enemy.queue_free()
+	_player.reset_to(from, velocity)
 	_game.camera.snap(_warden.global_position - from)
 	for i in _seconds(0.4):
 		_player.reset_to(from, velocity)
