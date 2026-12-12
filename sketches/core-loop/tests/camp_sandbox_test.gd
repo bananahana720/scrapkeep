@@ -155,6 +155,7 @@ func _yard() -> void:
 	await physics_frame
 	_t.check("the walk is on", hub.walking and sandbox.walking, "walking")
 	_t.eq("a ball on the plaza may not call", sandbox.refusal("chaser"), "away")
+	await _practice(game, sandbox, yard)
 	await _put(game, yard + Vector3(0.0, 1.5, 5.0))
 	_t.eq("a ball in the yard may call", sandbox.refusal("chaser"), "")
 	_t.eq("an unknown kind is refused", sandbox.refusal("brindle"), "unknown")
@@ -299,6 +300,116 @@ func _yard() -> void:
 
 func _run_reading(game) -> Dictionary:
 	return {"kills": game.run.kills, "hp": game.run.hp, "stage": game.run.stage, "mass": game.run.mass, "state": game.flow.state_name()}
+
+
+func _drive(game, sandbox, id: String, start: Vector3, speed: float) -> Dictionary:
+	var p = game.player
+	var before: int = sandbox.pad_state(id).hits
+	p.reset_to(start, Vector3.FORWARD * speed)
+	var out := {"up": 0.0, "speed": 0.0, "side": 0.0}
+	for i in ceili(Engine.physics_ticks_per_second * 0.62):
+		await physics_frame
+		var v: Vector3 = p.state.velocity
+		out.up = maxf(out.up, v.y)
+		out.speed = maxf(out.speed, -v.z)
+		out.side = maxf(out.side, absf(v.x))
+	out.hits = int(sandbox.pad_state(id).hits) - before
+	return out
+
+
+func _practice(game, sandbox, yard: Vector3) -> void:
+	var at := {}
+	for id in Sandbox.biome_pad_ids():
+		var state: Dictionary = sandbox.pad_state(id)
+		at[id] = state.at
+		var stand: Node3D = state.node
+		_t.check("%s is visible over the sensor in the yard" % id,
+			stand.is_visible_in_tree() and stand.global_position.distance_to(state.at) < 0.01 and
+			stand.global_position.distance_to(yard) + Sandbox.PAD_RADIUS_M < Sandbox.YARD_RADIUS,
+			"%s vs %s" % [stand.global_position, state.at])
+	var water: Vector3 = at.water_sheet_ram
+	var bank: Vector3 = at.bank_carve_lip
+	var start := water + Vector3(0.0, 1.05, 5.75)
+	var slow := await _drive(game, sandbox, "water_sheet_ram", start, 6.0)
+	_t.eq("a slow pass does not burst", slow.hits, 0)
+	await _put(game, yard + Vector3.UP)
+	var rates := Engine.physics_ticks_per_second
+	for hz in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		var surge := await _drive(game, sandbox, "water_sheet_ram", start, 17.0)
+		_t.check("at %d Hz the film accelerates once along the approach" % hz,
+			surge.hits == 1 and surge.speed > 21.0 and surge.speed < 24.0 and surge.side < 0.1, str(surge))
+		var hop := await _drive(game, sandbox, "bank_carve_lip", bank + Vector3(0.0, 1.05, 5.75), 15.0)
+		_t.check("at %d Hz the lip lifts a real rolling ball once" % hz,
+			hop.hits == 1 and hop.up > 7.0 and hop.up < 10.0 and hop.side < 0.1, str(hop))
+		await _put(game, yard + Vector3.UP)
+	Engine.physics_ticks_per_second = rates
+	var approach: Vector3 = (at.bank_carve_lip - at.water_sheet_ram).normalized()
+	var entry: Vector3 = game.camp_hub.socket("camp_sandbox_yard", "entry").origin
+	game.camera.snap(approach, -0.24)
+	await _put(game, entry)
+	var camp = game.screens.camp_page()
+	_t.check("one hint meets the roll at the gate", "Water" in camp.walk_words() and "leave camp" in camp.walk_words(), camp.walk_words())
+	var speed_pad: Vector3 = at.water_sheet_ram
+	var launch: Vector3 = at.bank_carve_lip
+	var before_water: int = sandbox.pad_state("water_sheet_ram").hits
+	var before_lip: int = sandbox.pad_state("bank_carve_lip").hits
+	var soaked = sandbox.stand("chaser", speed_pad + approach.cross(Vector3.UP) * 3.5)
+	soaked.set_physics_process(false)
+	game.player.reset_to(entry, approach * 18.0)
+	var lift := false
+	var cue_seen := false
+	for i in ceili(1.75 * rates):
+		await physics_frame
+		var ball: Vector3 = game.player.shown_position()
+		cue_seen = cue_seen or "Jump" in camp.walk_words()
+		if launch.distance_to(ball) < 4.0 and ball.y > 2.0 and game.player.planar_velocity().dot(approach) > 19.0:
+			lift = true
+	_t.check("the entry runs through both pads to a flying approach on the grate", lift
+		and sandbox.pad_state("water_sheet_ram").hits - before_water == 1
+		and sandbox.pad_state("bank_carve_lip").hits - before_lip == 1, str(game.player.shown_position()))
+	_t.check("the jump cue replaces the burst cue before takeoff", cue_seen, camp.walk_words())
+	_t.check("the water burst soaks a target at the edge of the film", soaked.wet())
+	sandbox.clear()
+	await _put(game, yard + Vector3.UP)
+
+	var shield: Vector3 = at.verb_switch_shield
+	await _put(game, shield + Vector3.UP * 7.0)
+	_t.eq("a high flyover misses the shield", sandbox.pad_state("verb_switch_shield").hits, 0)
+	var dummy: Node3D = sandbox.stand("plated_brute", shield + Vector3.RIGHT * 3.0)
+	dummy.set_physics_process(false)
+	var plates: int = dummy.plates
+	await _put(game, shield + Vector3.UP)
+	for i in ceili(1.2 * rates):
+		await physics_frame
+	var state: Dictionary = sandbox.pad_state("verb_switch_shield")
+	_t.check("the exposed core stays open until another pass",
+		state.hits == 1 and state.shield == "exposed" and dummy.plates < plates, str(state))
+	sandbox.clear()
+	await _put(game, yard + Vector3.UP)
+	await _put(game, shield + Vector3.UP)
+	_t.eq("a fresh pass closes the shell", sandbox.pad_state("verb_switch_shield").hits, 2)
+
+	var lab: Vector3 = at.chemistry_dummy
+	await _put(game, lab + Vector3.UP)
+	_t.eq("first pass heats the plate", sandbox.pad_state("chemistry_dummy").element, "heat")
+	await _put(game, yard + Vector3.UP)
+	var near: Node3D = sandbox.stand("chaser", lab + Vector3.RIGHT * 3.2)
+	var far: Node3D = sandbox.stand("chaser", lab + Vector3.FORWARD * 7.0)
+	near.set_physics_process(false)
+	far.set_physics_process(false)
+	var before: float = near.hp
+	var safe: float = far.hp
+	await _put(game, lab + Vector3.UP)
+	for i in ceili(0.35 * rates):
+		await physics_frame
+	state = sandbox.pad_state("chemistry_dummy")
+	_t.check("heat meets frost in an overload with the combat radius",
+		state.get("reaction", "") == "overload" and (not is_instance_valid(near) or near.hp < before) and far.hp == safe, str(state))
+	_t.eq("an invented element does not claim a reaction", sandbox.trigger_pad("chemistry_dummy", "paint").get("ok", true), false)
+	_t.eq("an invented element does not count an extra pass", sandbox.pad_state("chemistry_dummy").hits, 2)
+	sandbox.clear()
+	await _put(game, yard + Vector3.UP)
 
 
 func _put(game, at: Vector3) -> void:

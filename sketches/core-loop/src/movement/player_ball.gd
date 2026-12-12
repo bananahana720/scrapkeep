@@ -796,7 +796,12 @@ func _tick_speed_bank(delta: float) -> void:
 func _bank_push(planar: Vector3, dv: float) -> void:
 	if absf(dv) < 0.0001 or planar.length_squared() < 0.0001:
 		return
-	var push := planar.normalized() * dv
+	add_velocity(planar.normalized() * dv)
+
+
+func add_velocity(push: Vector3) -> void:
+	if _frozen:
+		return
 	_rigid.apply_central_impulse(push * _rigid.mass)
 	var axis := Rules.roll_axis(push, state.contact_normal if state.grounded else Vector3.UP)
 	if axis != Vector3.ZERO:

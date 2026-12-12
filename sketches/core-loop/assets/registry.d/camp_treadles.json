@@ -1,0 +1,21 @@
+{
+ "assets": [
+  {
+   "id": "camp_treadles",
+   "path": "res://assets/models/camp/camp_treadles.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/camp_sandbox.gd",
+   "provenance": {
+    "recipe": "tools/blender/camp/practice_pads.py",
+    "note": "Camp practice yard. A shared riveted rim with water arrows, sprung lip, split shell, and alternating heat and frost stamps."
+   },
+   "exception": {
+    "tris": 3300,
+    "verts": 8600,
+    "draws": 7
+   },
+   "exception_why": "The kit holds seven interchangeable pieces. A fully assembled pad uses at most 1,892 triangles and four draws, including both moving jaws."
+  }
+ ]
+}
