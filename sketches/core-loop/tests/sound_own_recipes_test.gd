@@ -28,10 +28,10 @@ const ClassDef := preload("res://src/core/class_def.gd")
 # scripts/gate/sound-recipes-receipt.mjs runs this test and turns the output into the receipt.
 
 const PLANT_ID := "plant_recipe_removed"
-const CUES_PINNED := 231
+const CUES_PINNED := 232
 const CLASS_SYMBOLS := ["class_motif", "class_break", "motif_release", "mind_quote", "motif_accumulate", "motif_line", "motif_stinger"]
 # Real recipes the plant checks bake something longer than the fallback blip.
-const REAL_IDS := ["slam_boom", "found_chime", "threat_whistle"]
+const REAL_IDS := ["slam_boom", "found_chime", "threat_whistle", "sling_kick"]
 
 var _t := T.new("sound_own_recipes_test")
 
