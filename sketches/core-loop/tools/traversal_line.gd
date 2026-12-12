@@ -29,8 +29,6 @@ const RIDE_FACTS := ["ride_grapple_line", "ride_chute", "ride_skylight", "ride_g
 const KICKER_LAUNCH := "kicker_launch"
 
 const PARK := "park"
-const PARK_PILOTS := {"sable": "pylon_engineer", "rivet": "runner_gunner", "kest": "demolitions_caster",
-	"tarn": "tarn", "tally": "tally", "cannon": "remembered_cannon"}
 const FLOOR := "floor"
 const FLOOR_CLASS := "rivet"
 const FLOOR_HANDS := ["move", "brake_held"]
@@ -1085,7 +1083,7 @@ var _stage := 1
 var _map_id := ""
 var _lines := {}
 var _line := {}
-var _class_key := ""
+var _pilot_class := ""
 var _floor := false
 
 
@@ -1103,7 +1101,7 @@ func _initialize() -> void:
 			return
 	elif not _pilot in PILOTS:
 		printerr("traversal_line: usage: -- --pilot=sable|rivet|kest [--seeds=1,2,3] [--out=<dir>] [--commit=<sha>] [--trace]"
-			+ " | --table=park --stage=<0-6> --pilot=<sable|rivet|kest|tarn|tally|cannon> [--floor] [--lines=<file>] [--ref=<pilot>]")
+			+ " | --table=park --stage=<0-6> --pilot=<%s> [--floor] [--lines=<file>] [--ref=<pilot>]" % "|".join(ParkSchema.pilot_classes().keys()))
 		quit(2)
 		return
 	var seeds: Array = DEFAULT_SEEDS
@@ -1205,11 +1203,13 @@ func _run_children() -> void:
 
 func _setup_park() -> bool:
 	_floor = _settings.has("floor")
-	_class_key = _pilot if _pilot != "" else (FLOOR_CLASS if _floor else "")
-	if not PARK_PILOTS.has(_class_key):
-		printerr("traversal_line: usage: -- --table=park --stage=<0-6> --pilot=sable|rivet|kest|tarn|tally|cannon [--floor] [--seeds=...] [--out=<dir>] [--lines=<file>] [--ref=<pilot>]")
+	var classes := ParkSchema.pilot_classes()
+	var key := _pilot if _pilot != "" else (FLOOR_CLASS if _floor else "")
+	_pilot_class = classes.get(key, "")
+	if _pilot_class == "":
+		printerr("traversal_line: usage: -- --table=park --stage=<0-6> --pilot=%s [--floor] [--seeds=...] [--out=<dir>] [--lines=<file>] [--ref=<pilot>]" % "|".join(classes.keys()))
 		return false
-	_pilot = FLOOR if _floor else _class_key
+	_pilot = FLOOR if _floor else key
 	_stage = int(_settings.get("stage", "1"))
 	if _stage < FIXTURE_STAGE or _stage > 6:
 		printerr("traversal_line: --stage=%d is not 0 (the park_test fixture) or a park table row 1 to 6" % _stage)
@@ -1348,7 +1348,7 @@ func _start_park_driver() -> bool:
 		quit(2)
 		return false
 	_line = line_of(_lines, _pilot, park)
-	_driver.class_index = BotDriver.class_index_for(_seeds[_index], PARK_PILOTS[_class_key])
+	_driver.class_index = BotDriver.class_index_for(_seeds[_index], _pilot_class)
 	_driver.route = _line["route"]
 	_driver.start()
 	if stage != 1:
@@ -1377,7 +1377,7 @@ func _finish() -> void:
 		contacts_doc = _take_contacts()
 	if _park:
 		doc = park_document(_pilot, _map_id, _stage, _commit(), _runs, _line.get("bar", {}), _floor_ref(out))
-		doc["class"] = PARK_PILOTS[_class_key]
+		doc["class"] = _pilot_class
 		doc["graph"] = "present" if open_graph(_map_id) != null else "missing: progress_m is null"
 	else:
 		var bar: Dictionary = _routes.get("pilots", {}).get(_pilot, {}).get("bar", {})

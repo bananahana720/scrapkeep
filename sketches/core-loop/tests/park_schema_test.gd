@@ -175,7 +175,7 @@ func _planted_rows() -> void:
 # Pilot lines for the fixture, built here (assets/park/park_test/lines.json is KB7's).
 func _fixture_lines() -> Dictionary:
 	var pilots := {}
-	for pilot in ParkSchema.PILOTS:
+	for pilot in ParkSchema.pilot_classes():
 		pilots[pilot] = {"waypoints": ["drop_in", [-150, -400], "wash_camp", [0, -100], "tube", [0, 500], "landmark"],
 			"bar": {"band": "PARK.md section 8", "airborne_share": [0.12, 0.45]}}
 	return {"map": "park_test", "stage": 1, "pilots": pilots,

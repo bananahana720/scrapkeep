@@ -106,7 +106,6 @@ const LANDMARK := "landmark"
 const MIN_WAYMARKS := 3
 const MAX_WAYMARKS := 5
 
-const PILOTS := ["sable", "rivet", "kest", "tarn", "tally", "cannon", "patch"]
 const LINE_BAND := "PARK.md section 8"
 
 const TOP_FIELDS := {
@@ -321,6 +320,13 @@ static func validate(park: Dictionary, ctx: Dictionary = {}) -> Array:
 	return out
 
 
+static func pilot_classes() -> Dictionary[String, String]:
+	var ids: Dictionary[String, String] = {}
+	for pilot in ClassDef.all():
+		ids[pilot.motif] = pilot.id
+	return ids
+
+
 static func validate_lines(lines: Dictionary, park: Dictionary) -> Array:
 	var out := []
 	if not _fields(out, "lines", lines, {"map": "s", "stage": "n", "pilots": "o", "floor": "o"}):
@@ -328,11 +334,12 @@ static func validate_lines(lines: Dictionary, park: Dictionary) -> Array:
 	if lines["map"] != park.get("map"):
 		_add(out, "map", "reference", "lines are for %s, park is %s" % [lines["map"], park.get("map")])
 	var waymarks: Array = park.get("waymarks", [])
-	for pilot in PILOTS:
+	var classes := pilot_classes()
+	for pilot in classes:
 		if not lines["pilots"].has(pilot):
 			_add(out, pilot, "missing", "no line for pilot " + pilot)
 	for pilot in lines["pilots"]:
-		if not PILOTS.has(pilot):
+		if not classes.has(pilot):
 			_add(out, pilot, "enum", "no pilot named " + str(pilot))
 			continue
 		var line = lines["pilots"][pilot]

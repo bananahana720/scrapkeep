@@ -15,7 +15,7 @@ const T := preload("res://tests/support/t.gd")
 # keeps its limits (no reaction under 150 ms, no two verbs inside 0.4 s). Then the run log
 # counts what the harpoon's bus signals report, on this same real game.
 #
-# Then the park measure (PARK.md section 8, unit KB7). On the park_test fixture: the six pilot
+# Then the park measure (PARK.md section 8, unit KB7). On the park_test fixture: the pilot
 # keys name real classes, the fixture's line file passes the schema and resolves through every
 # waymark, the summary names every band and judges its median, the floor line's hands roll and
 # steer only, the fixture rides as the park table's stage 1 and its seed row carries every new
@@ -38,7 +38,7 @@ const DOCUMENT_FIELDS := ["pilot", "table", "commit", "bar", "runs", "median_flo
 const PARK_FIELDS := ["airborne_share", "peak_speed_mps", "tier3_s", "segment_s", "segments_s", "quiet_max_s", "distinct_verbs", "verbs", "progress_m", "length_ratio", "dead_stop_at"]
 const PARK_BANDS := ["reached_warden", "time_to_warden_s", "segment_s", "flow_share", "airborne_share", "dead_stops", "peak_speed_mps", "tier3_s", "quiet_max_s", "max_anchor_gap_m", "distinct_verbs", "length_ratio"]
 const PILOT_CLASSES := {"sable": "pylon_engineer", "rivet": "runner_gunner", "kest": "demolitions_caster",
-	"tarn": "tarn", "tally": "tally", "cannon": "remembered_cannon"}
+	"tarn": "tarn", "tally": "tally", "cannon": "remembered_cannon", "patch": "line_splicer"}
 const FIXTURE_LINES := "res://assets/park/park_test/lines.json"
 const FIXTURE_PARK := "res://src/world/park/park_test.json"
 const FIXTURE_TICKS := 90 * 2
@@ -318,10 +318,11 @@ func _check_pilots() -> void:
 	var roster := {}
 	for row in ClassDef.all():
 		roster[row.id] = true
-	_t.eq("six park pilot keys", TraversalLine.PARK_PILOTS.keys(), PILOT_CLASSES.keys())
+	var classes := ParkSchema.pilot_classes()
+	_t.eq("one park key per pilot", classes.keys(), PILOT_CLASSES.keys())
 	var wrong: Array = []
 	for key in PILOT_CLASSES:
-		if TraversalLine.PARK_PILOTS.get(key) != PILOT_CLASSES[key] or not roster.has(PILOT_CLASSES[key]) \
+		if classes.get(key) != PILOT_CLASSES[key] or not roster.has(PILOT_CLASSES[key]) \
 				or BotDriver.class_index_for(1, PILOT_CLASSES[key]) < 0:
 			wrong.append(key)
 	_t.check("each pilot key names a class_def id the bot can choose", wrong.is_empty(), "wrong %s" % [wrong])
@@ -338,8 +339,8 @@ func _check_fixture_lines() -> void:
 		if (line["route"] as Array).size() >= 2 and (line["waymarks"] as Array).size() == (park.get("waymarks", []) as Array).size():
 			routes += 1
 	var floor_line := TraversalLine.line_of(lines, TraversalLine.FLOOR, park)
-	_t.check("every pilot and the floor resolve to a route through every waymark", routes == 6 and (floor_line["route"] as Array).size() >= 2,
-		"%d of 6 pilot routes, floor route %d points" % [routes, (floor_line["route"] as Array).size()])
+	_t.check("every pilot and the floor resolve to a route through every waymark", routes == PILOT_CLASSES.size() and (floor_line["route"] as Array).size() >= 2,
+		"%d of %d pilot routes, floor route %d points" % [routes, PILOT_CLASSES.size(), (floor_line["route"] as Array).size()])
 	var landmark: Vector2 = floor_line["route"][-1] if (floor_line["route"] as Array).size() > 0 else Vector2.INF
 	_t.eq("the landmark waymark resolves to the engage centre", landmark, Vector2(0, 575))
 
