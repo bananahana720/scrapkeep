@@ -49,6 +49,7 @@ var _line := ""
 var _points := {}
 var _vault := Vector3.INF
 var _placed: Array = []
+var _labels: Array[Node2D] = []
 var _left_of_anchor := {}
 var _was_drawn := {}
 var _boost_wait := 0.0
@@ -59,6 +60,11 @@ func setup(game_ref, profile_ref) -> void:
 	profile = profile_ref
 	set_anchors_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for i in MAX_PROMPTS:
+		var label := Node2D.new()
+		label.draw.connect(_draw_hint.bind(label, i))
+		add_child(label)
+		_labels.append(label)
 	new_run()
 	game.events.run_started.connect(func(_class_id: String): new_run())
 	game.events.line_state_changed.connect(_on_line_state)
@@ -77,9 +83,9 @@ func setup(game_ref, profile_ref) -> void:
 
 func new_run() -> void:
 	_left_of_anchor.clear()
-	if not _placed.is_empty():
-		_placed.clear()
-		queue_redraw()
+	_placed.clear()
+	for label in _labels:
+		label.hide()
 	for verb in PROMPT_VERBS:
 		_forced[verb] = 0.0
 		_unused[verb] = 0.0
@@ -478,29 +484,34 @@ func _placements() -> Array:
 func _process(_delta: float) -> void:
 	if shown.is_empty() and _placed.is_empty():
 		return
-	var now := _placements()
-	if now != _placed:
-		_placed = now
-		queue_redraw()
+	var previous := _placed
+	_placed = _placements()
+	for i in _labels.size():
+		var label := _labels[i]
+		label.visible = i < _placed.size()
+		if not label.visible:
+			continue
+		var item: Dictionary = _placed[i]
+		label.position = item.at
+		if i >= previous.size() or item.glyph != previous[i].glyph or item.word != previous[i].word \
+				or item.icon != previous[i].icon or item.verb != previous[i].verb:
+			label.queue_redraw()
 
 
-func _draw() -> void:
+func _draw_hint(canvas: Node2D, index: int) -> void:
+	if index >= _placed.size():
+		return
+	var placed: Dictionary = _placed[index]
 	var cap_color: Color = EventKinds.UI_ROWS["key_glyph"]["color"]
 	var live := EventKinds.role_color("live")
-	for placed in _placed:
-		var verb: String = placed["verb"]
-		var at: Vector2 = placed["at"]
-		var cap := Keycap.draw(self, at, placed["glyph"], cap_color, KEY_H)
-		var icon_id: String = placed["icon"]
-		var edge := cap.end.x + 5.0
-		if verb == LETGO:
-			var arrow := Rect2(Vector2(edge, at.y - KEY_H * 0.45), Vector2(KEY_H * 0.9, KEY_H * 0.9))
-			draw_texture_rect(Icons.shape("arrow"), arrow, false, live)
-			edge = arrow.end.x + 5.0
-		elif icon_id != "":
-			var icon := Rect2(Vector2(edge, at.y - KEY_H * 0.45), Vector2(KEY_H * 0.9, KEY_H * 0.9))
-			draw_texture_rect(Icons.texture(icon_id), icon, false, Icons.tint(icon_id, live))
-			edge = icon.end.x + 5.0
-		var word: String = placed["word"]
-		if word != "":
-			UiDraw.text(self, edge, at.y, word, WORD_SIZE, live)
+	var cap := Keycap.draw(canvas, Vector2.ZERO, placed.glyph, cap_color, KEY_H)
+	var edge := cap.end.x + 5.0
+	if placed.verb == LETGO or placed.icon != "":
+		var box := Rect2(Vector2(edge, -KEY_H * 0.45), Vector2(KEY_H * 0.9, KEY_H * 0.9))
+		if placed.verb == LETGO:
+			canvas.draw_texture_rect(Icons.shape("arrow"), box, false, live)
+		else:
+			canvas.draw_texture_rect(Icons.texture(placed.icon), box, false, Icons.tint(placed.icon, live))
+		edge = box.end.x + 5.0
+	if placed.word != "":
+		UiDraw.text(canvas, edge, 0.0, placed.word, WORD_SIZE, live)

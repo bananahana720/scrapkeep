@@ -467,22 +467,19 @@ func _test_horde_60fps_ran_phys_no_starvation(ball: Vector3) -> void:
 		sound._process(dt)
 
 	# Simulate <= 60 FPS: physics_frame increments before EVERY _process(dt) call (ran_phys == true every frame).
-	# 1. HUD advances within <= 4 frames (<= 0.068 s, past 0.055 s HUD_MAX_WAIT_S) and HudCacheViewport redraws.
+	# The wallet can poll. Aim and input cues must reach the same frame as the world.
 	_game.run.cogs += 7
 	var want_cogs: int = _game.run.cogs
-	var hud_vp := _game.hud.find_child("HudCacheViewport", true, false) as SubViewport
-	var vp_redrawn := false
 	var cogs_within_4 := false
 	for h_i in 12:
 		await physics_frame
 		_game.hud._process(dt)
 		if h_i < 4 and _game.hud.wallet_cogs() == want_cogs:
 			cogs_within_4 = true
-		if hud_vp != null and hud_vp.render_target_update_mode == SubViewport.UPDATE_ONCE:
-			vp_redrawn = true
-	_t.check("60fps ran_phys: HUD updates wallet_cogs within <=4 frames and HudCacheViewport redraws",
-		cogs_within_4 and (hud_vp == null or vp_redrawn),
-		"cogs_within_4=%s wallet=%d want=%d vp_redrawn=%s" % [cogs_within_4, _game.hud.wallet_cogs(), want_cogs, vp_redrawn])
+	_t.check("60fps ran_phys: wallet updates within four frames", cogs_within_4,
+		"wallet=%d want=%d" % [_game.hud.wallet_cogs(), want_cogs])
+	_t.check("aim and prompts render on the live playfield",
+		_game.hud.reticle.get_viewport() == _game.get_viewport() and _game.hud.key_glyphs.get_viewport() == _game.get_viewport())
 
 	# 2. Audio advances engine.clock within <= 4 frames and runs mid_poll/_tend_mix when ran_phys == true every frame.
 	var audio_ok := false

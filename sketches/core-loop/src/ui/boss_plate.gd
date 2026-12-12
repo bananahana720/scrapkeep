@@ -44,7 +44,6 @@ var _turn_age := -1.0
 var _frame: StyleBox
 var _frame_hand := NO_HAND
 var _was_active := false
-var _last_sig := ""
 var _poll_accum := 0.0
 var _sig_hand := -1
 var _sig_bar := -1.0
@@ -87,7 +86,6 @@ func unbind() -> void:
 	_frame = null
 	_frame_hand = NO_HAND
 	_was_active = false
-	_last_sig = ""
 	_poll_accum = 0.0
 	_sig_hand = -1
 	_fit()
@@ -312,20 +310,9 @@ func _on_deflected(enemy: Node3D, _kind: String, _punch: float, _plating: float)
 		_glance_left = GLANCE_SECONDS
 
 
-var _bp_idle_accum := 0.0
-
-
 func _process(delta: float) -> void:
-	var tree := get_tree() if is_inside_tree() else null
-	var root := tree.root if tree != null else null
-	if not active() and not _was_active and root != null and bool(root.get_meta("horde_active", false)) and delta > 0.0:
-		_bp_idle_accum += delta
-		if _bp_idle_accum < 0.048:
-			return
-		delta = _bp_idle_accum
-		_bp_idle_accum = 0.0
-	else:
-		_bp_idle_accum = 0.0
+	if not _was_active and not active():
+		return
 	var had_glance := _glance_left > 0.0
 	var had_turn := _turn_age >= 0.0
 	advance(delta)
@@ -333,12 +320,12 @@ func _process(delta: float) -> void:
 	if not live:
 		if _was_active:
 			_was_active = false
-			_last_sig = ""
 			_poll_accum = 0.0
 			queue_redraw()
 		return
-	var anim_active := not _was_active or had_glance or _glance_left > 0.0 or had_turn or _turn_age >= 0.0
-	if not anim_active and delta > 0.0:
+	var anim_active := not _was_active or had_turn or _turn_age >= 0.0
+	var glance_edge := had_glance != (_glance_left > 0.0) or (had_glance and _sig_glyph == "posture_step")
+	if not anim_active and not glance_edge and delta > 0.0:
 		_poll_accum += delta
 		if _poll_accum < 0.032:
 			return
