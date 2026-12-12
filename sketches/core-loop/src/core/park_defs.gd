@@ -184,44 +184,31 @@ const WORLD_FINDS := {
 	},
 }
 
-const DEFS := [
-	{"stage": 1, "world": 1, "music": {"theme": 0, "ace": "spillway"}, "warden_family": "reactor", "name": "Spillway, the top shelf", "map": "park_dam", "threat": 1.0,
-		"unlock_base": 2, "ancient": "reactor_relic",
-		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 4.0, "beacon_seconds": 25.0, "beacon_radius": 30.0,
-		"warden_plating": 105.0, "warden_hp": 650.0, "warden_lesson": "",
-		"posture": {"curve": POSTURE_CURVE * PRESSURE[0]["posture_curve"], "ram_shatters": false}, "pressure": PRESSURE[0], "warden_hint": "Break its guard, then smash the core.",
-		"packs": PACKS_DAM, "elite": ELITE_SPILLWAY, "warden_variant": ""},
-	{"stage": 2, "world": 1, "music": {"theme": 1, "ace": "cable_reach"}, "warden_family": "reactor", "name": "Spillway, the flume", "map": "park_flume", "threat": 1.0,
-		"unlock_base": 4, "ancient": "reactor_relic",
-		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 4.0, "beacon_seconds": 25.0, "beacon_radius": 30.0,
-		"warden_plating": 110.0, "warden_hp": 800.0, "warden_lesson": "",
-		"posture": {"curve": POSTURE_CURVE * PRESSURE[1]["posture_curve"], "ram_shatters": false}, "pressure": PRESSURE[1], "warden_hint": "Break its guard, then smash the core.",
-		"packs": PACKS_FLUME, "elite": ELITE_SPILLWAY, "warden_variant": "meltdown"},
-	{"stage": 3, "world": 2, "music": {"theme": 1, "ace": "dig_upper"}, "warden_family": "swarm", "name": "Dig, the upper bench", "map": "park_pit", "threat": 1.1,
-		"unlock_base": 2, "ancient": "swarm_remnant",
-		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 4.5, "beacon_seconds": 25.0, "beacon_radius": 30.0,
-		"warden_plating": 130.0, "warden_hp": 950.0, "warden_lesson": "",
-		"posture": {"curve": POSTURE_CURVE * PRESSURE[2]["posture_curve"], "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55, "heavy_ratio": HIVE_HEAVY_RATIO}, "pressure": PRESSURE[2], "warden_hint": "Bowl through its guard rack, then smash the core.",
-		"packs": PACKS_DIG_BASE, "elite": DIG_ELITE, "warden_variant": ""},
-	{"stage": 4, "world": 2, "music": {"theme": 1, "ace": "dig_deep"}, "warden_family": "swarm", "name": "Dig, the deep works", "map": "park_sinkhole", "threat": 1.2,
-		"unlock_base": 4, "ancient": "swarm_remnant",
-		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 4.5, "beacon_seconds": 25.0, "beacon_radius": 30.0,
-		"warden_plating": 150.0, "warden_hp": 1100.0, "warden_lesson": "",
-		"posture": {"curve": POSTURE_CURVE * PRESSURE[3]["posture_curve"], "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55}, "pressure": PRESSURE[3], "warden_hint": "Bowl through its guard rack, then smash the core.",
-		"packs": PACKS_DEEP_BASE, "elite": DIG_ELITE, "warden_variant": "brood"},
-	{"stage": 5, "world": 3, "music": {"theme": 2, "ace": "highdraft"}, "warden_family": "mind", "name": "Highdraft", "map": "park_islands", "threat": 1.3,
-		"unlock_base": 2, "ancient": "mind_hand",
-		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 5.0, "beacon_seconds": 25.0, "beacon_radius": 30.0,
-		"warden_plating": 170.0, "warden_hp": 1250.0, "warden_lesson": "",
-		"posture": {"curve": POSTURE_CURVE * PRESSURE[4]["posture_curve"], "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55, "drain_rate": 10.5, "ranged_heft_scale": 2.5, "ranged_speed_floor": 0.15, "drain_engaged_pause": true}, "pressure": PRESSURE[4], "warden_hint": "Break its guard, then smash the core.",
-		"packs": PACKS_DRAFT_BASE, "elite": ELITE_HIGHDRAFT, "warden_variant": ""},
-	{"stage": 6, "world": 3, "music": {"theme": 2, "ace": "highdraft_crown"}, "warden_family": "mind", "name": "Highdraft, the crown", "map": "park_crown", "threat": 1.4,
-		"unlock_base": 4, "ancient": "mind_hand",
-		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 5.0, "beacon_seconds": 25.0, "beacon_radius": 30.0,
-		"warden_plating": 190.0, "warden_hp": 1400.0, "warden_lesson": "",
-		"posture": {"curve": POSTURE_CURVE * PRESSURE[5]["posture_curve"], "ram_shatters": false, "contact_gain_scale": 150.0, "contact_gain_floor": 0.55, "drain_rate": 10.5, "ranged_heft_scale": 2.5, "ranged_speed_floor": 0.15, "drain_engaged_pause": true}, "pressure": PRESSURE[5], "warden_hint": "Break its guard, then smash the core.",
-		"packs": PACKS_CROWN_BASE, "elite": ELITE_HIGHDRAFT, "warden_variant": "choir"},
+const PARKS := [
+	{"map": "park_dam"},
+	{"map": "park_flume", "name": "The Flume"},
+	{"map": "park_pit", "packs": PACKS_DIG_BASE},
+	{"map": "park_sinkhole", "packs": PACKS_DEEP_BASE},
+	{"map": "park_islands", "packs": PACKS_DRAFT_BASE},
+	{"map": "park_crown", "packs": PACKS_CROWN_BASE},
 ]
+
+static var DEFS: Array
+
+
+static func _static_init() -> void:
+	reset()
+
+
+static func reset() -> void:
+	var stages := []
+	for i in AlphaDefs.DEFS.size():
+		var stage: Dictionary = AlphaDefs.DEFS[i].merged(PARKS[i], true)
+		stage.pressure = PRESSURE[i]
+		stage.make_read_only()
+		stages.append(stage)
+	stages.make_read_only()
+	DEFS = stages
 
 
 static func of(stage: int) -> Dictionary:

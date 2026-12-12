@@ -40,7 +40,7 @@ var relic_spot := Vector2(9.0, 122.0)
 
 
 func _init() -> void:
-	title = "Highdraft"
+	title = STATION_NAMES.highdraft
 	scatter["per_preset"] = {"small": 4, "medium": 5, "large": 6}
 	spawn = islands()["spawn"]["at"]
 	heading = Vector3(0.0, 0.0, -1.0)

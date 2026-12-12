@@ -11,7 +11,7 @@ const GROUND := {"id": "p_ground_bus", "name": "Ground Bus", "effect": "Both end
 	"icon": "ab_patch_line", "tags": ["traps", "burst"], "knob": {"splice_ground": true}}
 
 const LATE := [
-	{"id": "p_hook_tap", "name": "Hook Tap", "effect": "First catch recharges your next launch", "key": "line",
+	{"id": "p_hook_tap", "name": "Hook Tap", "effect": "First catch cuts two seconds off the wait", "key": "line",
 		"icon": "ab_patch_line", "tags": ["air", "sustain"], "knob": {"splice_refund": 2.0}, "swap": {"ultimate": "ball_lightning"}},
 	{"id": "p_drop_arc", "name": "Drop Arc", "effect": "Slam to fire a second shockwave", "key": "smash",
 		"icon": "ab_patch_smash", "tags": ["air", "burst"], "proc": [{"on": "slammed", "do": "discharge", "scale": 0.5, "gap": 1.0}], "swap": {"ultimate": "outpost"}},
@@ -22,7 +22,7 @@ const LATE := [
 	{"id": "p_split_lead", "name": "Split Lead", "effect": "Twin arcs jump between machines", "key": "weapon",
 		"icon": "ab_patch_weapon", "tags": ["ranged"], "swap": {"ultimate": "ball_lightning"},
 		"pattern": {"arc_caster": {"add": {"count": 1, "chain_jumps": 1}, "min": {"spread_deg": 8.0}, "mul": {"damage": 0.55}}}},
-	{"id": "p_bench_feed", "name": "Bench Feed", "effect": "Catch a machine to recharge your launch", "key": "line",
+	{"id": "p_bench_feed", "name": "Bench Feed", "effect": "Catch a machine. Launch two seconds sooner.", "key": "line",
 		"icon": "ab_patch_line", "tags": ["traps", "sustain"], "knob": {"splice_refund": 2.0}, "swap": {"ultimate": "outpost"}},
 	{"id": "p_winch_tap", "name": "Winch Tap", "effect": "Winch onto walls and bank extra speed", "key": "movement",
 		"icon": "ab_patch_move", "tags": ["mounted", "mobility"], "knob": {"winch_mount": true, "winch_bank": 1.6}, "swap": {"ultimate": "ball_lightning"}},
@@ -49,7 +49,7 @@ const LATE := [
 		"icon": "ab_patch_weapon", "tags": ["ranged"], "pattern": {"arc_caster": {"add": {"chain_range": 7.0}}}, "knob": {"ult_volley": 1}},
 	{"id": "p_loft_turret", "name": "Loft Turret", "effect": "Airborne turret bolts jump two extra times", "key": "weapon",
 		"icon": "ab_patch_weapon", "tags": ["air", "ranged"], "pattern": {"pylon_turret": {"add": {"chain_jumps": 2}}}, "knob": {"ult_beats": 2, "air_turret": true}},
-	{"id": "p_auto_splice", "name": "Auto Splice", "effect": "First catch cuts launch time by three seconds", "key": "line",
+	{"id": "p_auto_splice", "name": "Auto Splice", "effect": "First catch cuts three seconds off the wait", "key": "line",
 		"icon": "ab_patch_line", "tags": ["traps", "sustain"], "knob": {"ult_beats": 2, "splice_refund": 3.0}},
 	{"id": "p_fan_splice", "name": "Fan Splice", "effect": "Spray three arcs from the rolling ball", "key": "weapon",
 		"icon": "ab_patch_weapon", "tags": ["ranged"], "knob": {"ult_volley": 1},

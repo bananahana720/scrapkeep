@@ -27,7 +27,7 @@ const CROWN_POSTS := [
 
 func _init() -> void:
 	super()
-	title = "Highdraft: the crown"
+	title = STATION_NAMES.highdraft_crown
 	var isles := CROWN_ISLANDS
 	spawn = isles["spawn"]["at"]
 	beacon = isles["beacon"]["at"]

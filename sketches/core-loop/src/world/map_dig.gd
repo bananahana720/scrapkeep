@@ -28,7 +28,7 @@ var relic_spot := Vector2(-100.0, -40.0)
 
 
 func _init() -> void:
-	title = "Dig: the upper bench"
+	title = STATION_NAMES.dig
 	spawn = Vector2(0.0, -120.0)
 	heading = Vector3(0.0, 0.0, 1.0)
 	beacon = Vector2(20.0, 90.0)

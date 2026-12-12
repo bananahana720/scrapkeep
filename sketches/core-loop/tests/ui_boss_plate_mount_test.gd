@@ -70,11 +70,20 @@ func _slice() -> void:
 		var plate: Control = up[0]
 		_t.check("it is bound to that Warden and shows its name", plate.active() and plate.drawn_words().size() > 0, "words %s" % [plate.drawn_words()])
 		var screen: Vector2 = _game.hud._screen_size()
-		var mounted := Rect2(plate.position, plate.size)
+		var mounted := plate.get_global_rect()
 		_t.check("it sits top-centre inside the screen", absf(mounted.get_center().x - screen.x * 0.5) < 2.0 and mounted.position.y >= 0.0 and mounted.end.y < screen.y * 0.5,
 			"plate %s on a %s screen" % [mounted, screen])
-		var objective: Control = _game.hud._objective
-		_t.check("the objective plate sits under it", objective.position.y >= mounted.end.y, "objective at y %.0f, plate ends at y %.0f" % [objective.position.y, mounted.end.y])
+		var card: Control = _game.hud.launch_card
+		if card.is_visible_in_tree():
+			_t.check("the station name clears the boss plate", card.get_global_rect().position.y >= mounted.end.y)
+		for tick in Engine.physics_ticks_per_second * 3:
+			if not card.is_visible_in_tree():
+				break
+			await physics_frame
+		await process_frame
+		var objective: Rect2 = _game.hud.objective_rect()
+		_t.check("the objective plate sits under it", objective.has_area() and objective.position.y >= mounted.end.y,
+			"objective %s, plate %s" % [objective, mounted])
 	_game.flow.retry_stage()
 	await _frames(4)
 	_t.eq("a retry takes the plate down", _plates().size(), 0)

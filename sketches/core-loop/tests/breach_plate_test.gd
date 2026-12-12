@@ -56,7 +56,7 @@ func _run() -> void:
 	var world = _game.world
 	var terrain = _game.ctx.terrain
 	var m = terrain.map()
-	_report("Dig map", m.title == "Dig: the upper bench" and world.breach != null, m.title)
+	_report("Dig map", m.title == "Upper Bench" and world.breach != null, m.title)
 	var plate: Dictionary = m.breach_plates[0]
 	var id: String = plate["id"]
 	var drop_to: float = plate["drop_to"]

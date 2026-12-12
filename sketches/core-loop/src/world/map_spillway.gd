@@ -48,7 +48,7 @@ var rescue_sites: Array = []
 
 
 func _init() -> void:
-	title = "Spillway: the top shelf"
+	title = STATION_NAMES.spillway
 	spawn = SPAWN
 	heading = Vector3(0.0, 0.0, 1.0)
 	beacon = BEACON

@@ -4,6 +4,15 @@ extends "res://src/core/stage_table.gd"
 const BOSS := "brindle"
 
 const COUNT := 6
+const STATION_NAMES := {
+	"spillway": "Top Shelf",
+	"reach": "The Cable Reach",
+	"dig": "Upper Bench",
+	"dig_deep": "Deep Works",
+	"highdraft": "Hanging Isles",
+	"highdraft_crown": "The Crown",
+}
+
 
 const SYNERGIES := ["wrecking_ball", "tesla_pylon", "pinwheel", "shrapnel_bloom", "lightning_rod",
 	"ballast_rig", "shatter_crew", "live_wire", "hair_trigger", "storm_front",
@@ -128,19 +137,19 @@ const PRESSURE := [
 ]
 
 const DEFS := [
-	{"stage": 1, "world": 1, "music": {"theme": 0, "ace": "spillway"}, "warden_family": "reactor", "name": "Spillway: the top shelf", "map": "spillway", "threat": 1.0,
+	{"stage": 1, "world": 1, "music": {"theme": 0, "ace": "spillway"}, "warden_family": "reactor", "name": STATION_NAMES.spillway, "map": "spillway", "threat": 1.0,
 		"unlock_base": 2, "ancient": "reactor_relic",
 		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 4.0, "beacon_seconds": 25.0, "beacon_radius": 30.0,
 		"warden_plating": 105.0, "warden_hp": 650.0, "warden_lesson": "",
 		"posture": {"curve": POSTURE_CURVE * PRESSURE[0]["posture_curve"], "ram_shatters": false}, "pressure": PRESSURE[0], "warden_hint": "Break its guard, then smash the core.",
 		"packs": PACKS_DAM, "elite": ELITE_SPILLWAY, "warden_variant": ""},
-	{"stage": 2, "world": 1, "music": {"theme": 1, "ace": "cable_reach"}, "warden_family": "reactor", "name": "The Cable Reach", "map": "reach", "threat": 1.0,
+	{"stage": 2, "world": 1, "music": {"theme": 1, "ace": "cable_reach"}, "warden_family": "reactor", "name": STATION_NAMES.reach, "map": "reach", "threat": 1.0,
 		"unlock_base": 4, "ancient": "reactor_relic",
 		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 4.0, "beacon_seconds": 25.0, "beacon_radius": 30.0,
 		"warden_plating": 110.0, "warden_hp": 800.0, "warden_lesson": "",
 		"posture": {"curve": POSTURE_CURVE * PRESSURE[1]["posture_curve"], "ram_shatters": false}, "pressure": PRESSURE[1], "warden_hint": "Break its guard, then smash the core.",
 		"packs": PACKS_FLUME, "elite": ELITE_SPILLWAY, "warden_variant": "meltdown"},
-	{"stage": 3, "world": 2, "music": {"theme": 1, "ace": "dig_upper"}, "warden_family": "swarm", "name": "Dig: the upper bench", "map": "dig", "threat": 1.1,
+	{"stage": 3, "world": 2, "music": {"theme": 1, "ace": "dig_upper"}, "warden_family": "swarm", "name": STATION_NAMES.dig, "map": "dig", "threat": 1.1,
 		"unlock_base": 2, "ancient": "swarm_remnant",
 		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 4.5, "beacon_seconds": 25.0, "beacon_radius": 30.0,
 		"warden_plating": 130.0, "warden_hp": 950.0, "warden_lesson": "",
@@ -150,7 +159,7 @@ const DEFS := [
 			{"id": "dig_linked", "kinds": ["linker", "drill_crew", "burrower"]},
 			PACKS_DIG_BASE[3], PACKS_DIG_BASE[4], PACKS_DIG_BASE[5], PACKS_DIG_BASE[6],
 		], "elite": DIG_ELITE, "warden_variant": ""},
-	{"stage": 4, "world": 2, "music": {"theme": 1, "ace": "dig_deep"}, "warden_family": "swarm", "name": "Dig: the deep works", "map": "dig_deep", "threat": 1.2,
+	{"stage": 4, "world": 2, "music": {"theme": 1, "ace": "dig_deep"}, "warden_family": "swarm", "name": STATION_NAMES.dig_deep, "map": "dig_deep", "threat": 1.2,
 		"unlock_base": 4, "ancient": "swarm_remnant",
 		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 4.5, "beacon_seconds": 25.0, "beacon_radius": 30.0,
 		"warden_plating": 150.0, "warden_hp": 1100.0, "warden_lesson": "",
@@ -160,7 +169,7 @@ const DEFS := [
 			{"id": "deep_linked", "kinds": ["linker", "drill_crew", "lamp_swarm"]},
 			PACKS_DEEP_BASE[3], PACKS_DEEP_BASE[4], PACKS_DEEP_BASE[5], PACKS_DEEP_BASE[6],
 		], "elite": DIG_ELITE, "warden_variant": "brood"},
-	{"stage": 5, "world": 3, "music": {"theme": 2, "ace": "highdraft"}, "warden_family": "mind", "name": "Highdraft", "map": "highdraft", "threat": 1.3,
+	{"stage": 5, "world": 3, "music": {"theme": 2, "ace": "highdraft"}, "warden_family": "mind", "name": STATION_NAMES.highdraft, "map": "highdraft", "threat": 1.3,
 		"unlock_base": 2, "ancient": "mind_hand",
 		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 5.0, "beacon_seconds": 25.0, "beacon_radius": 30.0,
 		"warden_plating": 170.0, "warden_hp": 1250.0, "warden_lesson": "",
@@ -170,7 +179,7 @@ const DEFS := [
 			{"id": "draft_linked", "kinds": ["linker", "ballast_heavy", "kite_drone"]},
 			PACKS_DRAFT_BASE[3], PACKS_DRAFT_BASE[4], PACKS_DRAFT_BASE[5],
 		], "elite": ELITE_HIGHDRAFT, "warden_variant": ""},
-	{"stage": 6, "world": 3, "music": {"theme": 2, "ace": "highdraft_crown"}, "warden_family": "mind", "name": "Highdraft: the crown", "map": "highdraft_crown", "threat": 1.4,
+	{"stage": 6, "world": 3, "music": {"theme": 2, "ace": "highdraft_crown"}, "warden_family": "mind", "name": STATION_NAMES.highdraft_crown, "map": "highdraft_crown", "threat": 1.4,
 		"unlock_base": 4, "ancient": "mind_hand",
 		"event_mix": {}, "scrap_density": 1.0, "kill_scrap": 5.0, "beacon_seconds": 25.0, "beacon_radius": 30.0,
 		"warden_plating": 190.0, "warden_hp": 1400.0, "warden_lesson": "",

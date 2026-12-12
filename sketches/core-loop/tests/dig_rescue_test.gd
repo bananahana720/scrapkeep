@@ -81,7 +81,7 @@ func _run() -> void:
 	var profile = _game.ctx.profile
 	var kest = ClassDef.by_id("demolitions_caster")
 	var map = _game.ctx.terrain.map()
-	_t.eq("stage 3 is the Dig", map.title, "Dig: the upper bench")
+	_t.eq("stage 3 is the Dig", map.title, "Upper Bench")
 	_t.eq("it stands one cage", _game.world.rescue.cages.size(), 1)
 	_t.check("the dig cage is a registered ally device", _game.world.interact.devices.has(_cage()) and _cage().family == "ally", "devices %s" % [_game.world.interact.devices.size()])
 	var site: Vector2 = map.rescue_sites[0]["at"]

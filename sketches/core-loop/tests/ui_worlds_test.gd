@@ -8,13 +8,9 @@ const T := preload("res://tests/support/t.gd")
 const Worlds := preload("res://src/core/worlds.gd")
 const Harness := preload("res://tests/doubles/module_harness.gd")
 
-# The HUD and screens on a two-world run (the six-stage double), then on the default and
-# slice tables. Entering world two raises a card titled with the world's name before its
-# first stage's card; the status pips count the current world's stages; the dead screen
-# counts stages within the world and the replay label names the world's last stage; the
-# victory and summary words come from the beaten world's boss row. A one-world table shows
-# no world card. UI_WORLDS_DISABLE_CARD=1 turns the world card off, which is how the red
-# run is shown.
+# A world opens with a single sign, world first and stage second. Pips and the death
+# screen count stages within that world. The replay names its last stage, and the boss
+# row supplies victory text. UI_WORLDS_DISABLE_CARD=1 plants a stage-only sign.
 
 const STAND_IN := {"name": "The Stand-in", "title": "STAND-IN ROUTED", "script": "res://src/boss/boss.gd", "kind": "standin",
 	"music": "brindle", "built": true, "victory": "The stand-in is routed.", "epitaph": "The stand-in, routed in a test."}
@@ -44,7 +40,7 @@ var _three_world := 2
 var _three_boss_done := false
 
 # Stages 3 to 6 on the default table, pinned against the terrain's map titles.
-const THREE_TITLES := ["Dig: the upper bench", "Dig: the deep works", "Highdraft", "Highdraft: the crown"]
+const THREE_TITLES := ["Upper Bench", "Deep Works", "Hanging Isles", "The Crown"]
 
 
 func _initialize() -> void:
@@ -71,7 +67,7 @@ func _physics_process(_delta: float) -> bool:
 	_ticks += 1
 	var card = _game.hud.launch_card
 	if card.showing() and (_titles.is_empty() or _titles[-1] != card.title):
-		_titles.append(card.title)
+		_titles.append_array(card.heading())
 	match _phase:
 		"double":
 			return _double_step()
@@ -87,7 +83,9 @@ func _physics_process(_delta: float) -> bool:
 func _start() -> void:
 	_started = true
 	if os_flag("UI_WORLDS_DISABLE_CARD"):
-		_game.events.world_entered.disconnect(_game.hud._on_world_entered)
+		_game.events.stage_entered.connect(func(_stage: int, _retry: bool):
+			var card = _game.hud.launch_card
+			card.show_card(card.icon_id, card.title, card.color, card.line))
 	if _phase == "double":
 		_boss = BossDouble.new()
 		_game.add_child(_boss)
@@ -151,8 +149,8 @@ func _card_checks() -> void:
 	_carded = true
 	var dig := _titles.find("The Dig")
 	var stage_four := _titles.find("Double: the top shelf")
-	_t.check("W6-1 world two raises a card titled The Dig", dig >= 0, "cards seen %s" % [_titles])
-	_t.check("W6-1 The Dig comes before the stage-4 card", dig >= 0 and stage_four > dig, "cards seen %s" % [_titles])
+	_t.check("W6-1 world two names The Dig on arrival", dig >= 0, "cards seen %s" % [_titles])
+	_t.check("W6-1 The Dig comes before the stage-4 name", dig >= 0 and stage_four > dig, "cards seen %s" % [_titles])
 	_t.check("W6-1 world one is announced too on a two-world table", _titles.has("Spillway Works"), "cards seen %s" % [_titles])
 
 
@@ -202,11 +200,11 @@ func _single_step(label: String, stage: int) -> bool:
 		var world: int = tbl.world_of(stage)
 		_t.eq("%s: the pips count the current world's stages" % label, status.stages, tbl.last_of(world) - tbl.first_of(world) + 1)
 		var multi: bool = tbl.worlds().size() > 1
-		_t.check("%s: the world card shows only on a multi-world table" % label,
+		_t.check("%s: the world name shows only on a multi-world table" % label,
 			_titles.has("Spillway Works") == multi, "multi-world %s, cards seen %s" % [multi, _titles])
 	if _ticks == 20:
 		var first_card: String = "Spillway Works" if _game.ctx.stages.worlds().size() > 1 else String(_game.ctx.stages.of(1)["name"])
-		_t.check("%s: the first card up is the world card on a multi-world table, else the stage card" % label,
+		_t.check("%s: the sign starts with the world on a multi-world table, else the stage" % label,
 			not _titles.is_empty() and _titles[0] == first_card, "cards seen %s" % [_titles])
 		_game.free()
 		if _phase == "default":
@@ -245,7 +243,7 @@ func _three_step() -> bool:
 		if stage == 3 or stage == 5:
 			var world_name := "The Dig" if stage == 3 else "The Highdraft"
 			var at := _titles.find(world_name)
-			_t.check("three: stage %d raises the world card %s before its stage card" % [stage, world_name],
+			_t.check("three: stage %d names %s before the stage" % [stage, world_name],
 				at >= 0 and _titles.find(want) > at, "cards seen %s" % [_titles])
 		_three_i += 1
 		_three_entered = false

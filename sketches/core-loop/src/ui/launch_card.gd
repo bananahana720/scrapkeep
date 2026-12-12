@@ -27,6 +27,7 @@ const SERIAL := 47
 
 var icon_id := ""
 var title := ""
+var world := ""
 var line := ""
 var color := Color.WHITE
 var _tween: Tween
@@ -72,8 +73,16 @@ static func word_colour(tint: Color) -> Color:
 	return Color(tint.lerp(BONE, LIGHTEN), 1.0)
 
 
+func heading() -> PackedStringArray:
+	return PackedStringArray([title]) if world.is_empty() else PackedStringArray([world, title])
+
+
+func _world_width() -> float:
+	return 0.0 if world.is_empty() else UiDraw.width(world, LINE_FONT) + GAP * 2.0
+
+
 func extent() -> Vector2:
-	var w := ICON + GAP + UiDraw.width(title, FONT)
+	var w := ICON + GAP + _world_width() + UiDraw.width(title, FONT)
 	if line.is_empty():
 		return Vector2(w, ICON + 8.0)
 	var crew := String(voices(line)["crew"])
@@ -92,9 +101,10 @@ func showing() -> bool:
 	return visible
 
 
-func show_card(icon: String, text: String, tint: Color, subline := "") -> void:
+func show_card(icon: String, text: String, tint: Color, subline := "", world_name := "") -> void:
 	icon_id = icon
 	title = text
+	world = world_name
 	line = subline
 	color = tint
 	custom_minimum_size = extent()
@@ -111,13 +121,16 @@ func show_card(icon: String, text: String, tint: Color, subline := "") -> void:
 
 func extend() -> void:
 	if visible:
-		show_card(icon_id, title, color, line)
+		show_card(icon_id, title, color, line, world)
 
 
 func drawn_words() -> PackedStringArray:
 	if not visible:
 		return PackedStringArray()
-	return PackedStringArray([title]) if line.is_empty() else PackedStringArray([title, line])
+	var words := heading()
+	if not line.is_empty():
+		words.append(line)
+	return words
 
 
 func word_colors() -> Array[Color]:
@@ -132,14 +145,20 @@ func word_colors() -> Array[Color]:
 
 
 func _draw() -> void:
-	var w := ICON + GAP + UiDraw.width(title, FONT)
+	var prefix := _world_width()
+	var w := ICON + GAP + prefix + UiDraw.width(title, FONT)
 	var x := (size.x - w) * 0.5
 	var mid := (ICON + 8.0) * 0.5 if not line.is_empty() else size.y * 0.5
 	var banner := Rect2(Vector2(x - float(UiTokens.GAP_XL), mid - ICON * 0.5 - float(UiTokens.GAP_M)),
 		Vector2(w + float(UiTokens.GAP_XL) * 2.0, ICON + float(UiTokens.GAP_M) * 2.0))
 	UiDraw.hand_plate(self, banner, UiTokens.Hand.FLEET)
 	UiDraw.icon(self, Icons.texture(icon_id), Rect2(Vector2(x, mid - ICON * 0.5), Vector2(ICON, ICON)), Icons.tint(icon_id, color))
-	_words(x + ICON + GAP, mid - 1.0, title, FONT)
+	x += ICON + GAP
+	if not world.is_empty():
+		_words(x, mid, world, LINE_FONT)
+		var divider := Vector2(x + prefix - GAP, mid)
+		draw_line(divider + Vector2.UP * GAP, divider + Vector2.DOWN * GAP, word_colour(color), 2.0)
+	_words(x + prefix, mid - 1.0, title, FONT)
 	if line.is_empty():
 		return
 	var y := banner.end.y + LINE_GAP

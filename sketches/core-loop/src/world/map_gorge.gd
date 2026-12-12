@@ -71,7 +71,7 @@ var marble_path: Array = []
 
 
 func _init() -> void:
-	title = "The Cable Reach"
+	title = STATION_NAMES.reach
 	spawn = SPAWN
 	heading = Vector3(0.0, 0.0, 1.0)
 	beacon = BEACON

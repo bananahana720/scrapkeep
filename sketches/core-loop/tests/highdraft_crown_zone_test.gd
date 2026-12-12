@@ -66,7 +66,7 @@ func _initialize() -> void:
 	_terrain.build(_scene)
 	var map = _terrain.map()
 	_t.check("(1) map fills the ZoneSchema slots", ZoneSchema.validate(map).is_empty(), str(ZoneSchema.validate(map)))
-	_t.eq("(1) title", map.title, "Highdraft: the crown")
+	_t.eq("(1) title", map.title, "The Crown")
 	_check_deck(map)
 	_check_islands(map)
 	_check_route()

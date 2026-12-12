@@ -1,5 +1,6 @@
 extends RefCounted
 
+const STATION_NAMES := preload("res://src/core/alpha_defs.gd").STATION_NAMES
 const Palette := preload("res://src/core/palette.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 

@@ -10,7 +10,7 @@ const Activities := preload("res://src/world/activities.gd")
 # 2026-10-04: SC2/SC3 own only Reach. The rescue site another writer adds does not
 # supply Spillway's missing challenge or secret. SC4 is a proposed coordinator assignment.
 const PENDING := {
-	"1-1": {"name": "Spillway: the top shelf", "unit": "SC4 (proposed Spillway challenge and secret)",
+	"1-1": {"name": "Top Shelf", "unit": "SC4 (proposed Spillway challenge and secret)",
 		"missing": ["combat challenge", "contraption or cache secret"]},
 }
 const CONTRAPTION_KINDS := ["barge", "lift", "launcher", "cable", "valve", "cracked_wall", "thermal"]

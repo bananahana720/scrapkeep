@@ -1,5 +1,6 @@
 extends RefCounted
 
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const ChallengeDials := preload("res://src/core/challenge_dials.gd")
 const BuffLedger := preload("res://src/core/buff_ledger.gd")
 const Game := preload("res://src/game.gd")
@@ -228,6 +229,7 @@ func _reset() -> void:
 	Engine.physics_ticks_per_second = physics_ticks
 	Engine.max_physics_steps_per_frame = max_steps
 	Engine.max_fps = max_fps
+	ParkDefs.reset()
 	ChallengeDials.reset()
 	BuffLedger.reset_for_tests()
 	Game.set_motion_statics(false)
