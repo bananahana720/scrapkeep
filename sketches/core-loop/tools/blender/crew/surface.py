@@ -35,9 +35,10 @@ class Suit:
             self.shapes.setdefault(self.region, []).append(i)
         return i
 
-    def loft(self, bone, color, rings, n=10, *, axis=Z, side=X, form=None, phase=0.0):
+    def loft(self, bone, color, rings, n=10, *, axis=Z, side=X, form=None, phase=0.0, tips=None):
         """Cross sections are (x,y,z,half-width,half-depth[,paint[,weights]])."""
         centres = [Vector(r[:3]) for r in rings]
+        begin = len(self.faces)
         last = []
         for j, row in enumerate(rings):
             at = centres[j]
@@ -64,6 +65,11 @@ class Suit:
                 self.faces.append(tuple(reversed(loop)))
             last = loop
         self.faces.append(tuple(last))
+        if tips:
+            for at, (point, paint) in zip((-1, begin), reversed(tips)):
+                edge = self.faces.pop(at)
+                apex = self.vertex(point, paint, self.bones[edge[0]])
+                self.faces.extend((edge[i - 1], edge[i], apex) for i in range(len(edge)))
 
     def cord(self, bone, color, rows, n=6, side=X):
         self.loft(bone, color, [(*r[:3], r[3], r[3], *r[4:]) for r in rows], n, axis=None, side=side)

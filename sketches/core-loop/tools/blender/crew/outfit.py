@@ -4,7 +4,8 @@ from mathutils import Vector
 from surface import BOOT, BRASS, CUFF, HIDE, INK, SEA, SEAM, TEAL, X, Y, Z, blend
 
 
-def legs(m):
+def legs(m, pads=(SEAM, SEA, TEAL)):
+    trim, shell, mark = pads
     for s in (-1, 1):
 
         def leg(c, rows, s=s):
@@ -28,16 +29,16 @@ def legs(m):
             [
                 (s * 184, 216, -336, 89, 52, INK),
                 (s * 182, 229, -323, 95, 64, HIDE),
-                (s * 181, 237, -298, 96, 65, SEAM),
+                (s * 181, 237, -298, 96, 65, trim),
                 (s * 181, 232, -258, 91, 65, HIDE),
-                (s * 179, 211, -230, 77, 55, SEAM),
+                (s * 179, 211, -230, 77, 55, trim),
                 (s * 179, 200, -212, 57, 40, BOOT),
             ],
             10,
         )
         m.plate(
             "pelvis",
-            SEA,
+            shell,
             [
                 (s * x, y, z)
                 for x, y, z in [
@@ -53,7 +54,7 @@ def legs(m):
         )
         m.plate(
             "pelvis",
-            TEAL,
+            mark,
             [(s * x, y, z) for x, y, z in [(141, 301, -270), (191, 305, -254), (235, 292, -266), (184, 307, -261)]],
             8,
         )

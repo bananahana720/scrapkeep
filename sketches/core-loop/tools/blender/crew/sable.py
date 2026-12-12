@@ -538,17 +538,9 @@ def accessories(arm):
         12,
         axis=None,
         side=Y,
+        tips=[((-4, -78, -286), RUST), ((-393, -327, -227), RUST)],
     )
-
-    def close(m, name, ends):
-        for at, p in zip((-1, 0), reversed(ends)):
-            loop = m.faces.pop(at)
-            ids = m.bones[loop[0]]
-            cen = m.vertex(p, WHITE if p[2] > 0 else RUST, ids)
-            m.faces.extend((loop[i - 1], loop[i], cen) for i in range(len(loop)))
-        m.build(arm, name)
-
-    close(base, "TailBase", ((-4, -78, -286), (-393, -327, -227)))
+    base.build(arm, "TailBase")
 
     def tuft(p, colour, j, a, b):
         if j in (4, 5, 6):
@@ -575,8 +567,9 @@ def accessories(arm):
         axis=None,
         side=Y,
         form=tuft,
+        tips=[((-211, -288, -297), RUST), ((-572, -328, 286), WHITE)],
     )
-    close(brush, "TailTip", ((-211, -288, -297), (-572, -328, 286)))
+    brush.build(arm, "TailTip")
     key = common.Part("Tool")
     key.bevel, key.subsurf = 0, 0
     key.rod("bare_metal", (0.331, 0.401, -0.023), (0.292, 0.396, 0.190), 0.021, 8, r2=0.027)
