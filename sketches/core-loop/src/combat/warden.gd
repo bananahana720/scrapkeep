@@ -823,7 +823,8 @@ func _step_pulse(delta: float, inside: bool) -> void:
 	if not inside:
 		return
 	_pulse_clock += delta
-	if _pulse_clock + 0.000001 >= cycle_now() - pulse_telegraph(stage) and _charge_allowed():
+	var first_tilt_due := mount_driver != null and family == Roster.MIND and pulses == 0 and family_opens > 0
+	if (first_tilt_due or _pulse_clock + 0.000001 >= cycle_now() - pulse_telegraph(stage)) and _charge_allowed():
 		_charging = true
 		_charge_time = 0.0
 		_charge_len = pulse_telegraph(stage)
@@ -1150,7 +1151,7 @@ func judge_hit(hit_kind: String, punch: float, smash: bool, tier: int, part := "
 	_posture.set_monster(monster_build())
 	var result := _posture.judge({"kind": hit_kind, "punch": punch, "plating": plating_for(hit_kind, part), "smash": smash, "tier": tier,
 			"charging": _charging, "frame": Engine.get_physics_frames(), "hp": hp, "max_hp": max_hp, "point": family_point(),
-			"heft": pilot_heft(), "speed_ratio": _ball_speed_ratio()})
+			"heft": pilot_heft(), "speed_ratio": _ball_speed_ratio(), "mount": family if mount_driver != null else ""})
 	if hit_kind == "guard_rack":
 		result["gain"] = GUARD_RACK_POSTURE if not staggered() and Engine.get_physics_frames() != _posture.shatter_frame else 0.0
 		result["glance"] = false

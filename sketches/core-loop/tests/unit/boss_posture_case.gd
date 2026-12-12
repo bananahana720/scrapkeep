@@ -32,6 +32,7 @@ func _stagger(rule) -> void:
 
 func run(t) -> void:
 	_gain(t)
+	_mounted_hits(t)
 	_frame_max(t)
 	_drain(t)
 	_outside_a_stagger(t)
@@ -83,6 +84,31 @@ func _gain(t) -> void:
 	ordinary.set_monster(false)
 	_hit("ram", PLATING * 4.0, ordinary)
 	t.near("a pilot who is no monster keeps the old 1.5 ceiling", ordinary.posture, 45.0)
+
+
+func _mounted_hits(t) -> void:
+	var rule := Posture.new({"contact_gain_scale": 150.0, "contact_gain_floor": 0.55, "curve": 2.0})
+	var hit := {"kind": "ram", "mount": "mind", "heft": 2.2, "plating": PLATING, "speed_ratio": 1.0, "punch": PLATING * 0.55}
+	var full: float = rule.judge(hit).gain
+	t.near("a grown ball at speed can force one opening", full, Posture.FULL)
+	hit.punch = PLATING * 0.54
+	var below: float = rule.judge(hit).gain
+	t.check("just under the opening a ram still moves the bar", below < full and below >= full * 0.95)
+	hit.punch = PLATING * 0.56
+	t.near("overmatch cannot bank a second opening", rule.judge(hit).gain, full)
+	hit.speed_ratio = 0.5
+	t.near("a slower approach still pays half", rule.judge(hit).gain, full / 2.0)
+	hit.heft = 1.1
+	t.near("a light ball earns the smaller share on the same curve", rule.judge(hit).gain, full / 8.0)
+	hit.mount = "reactor"
+	hit.punch = PLATING
+	rule = Posture.new({"curve": 2.0})
+	t.near("mounting the reactor pays for mass on contact", rule.judge(hit).gain, Posture.BASE.ram / 4.0)
+	hit.kind = "runner"
+	t.near("reactor fire keeps its ordinary gain", rule.judge(hit).gain, Posture.OTHER_BASE)
+	hit.kind = "ram"
+	hit.erase("mount")
+	t.near("a free enemy keeps ordinary contact gain", rule.judge(hit).gain, Posture.BASE.ram)
 
 
 func _frame_max(t) -> void:

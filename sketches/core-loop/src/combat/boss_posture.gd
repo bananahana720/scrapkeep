@@ -1,5 +1,8 @@
 extends RefCounted
 
+const Roster := preload("res://src/combat/roster.gd")
+const Run := preload("res://src/core/run_state.gd")
+
 const BASE := {"ram": 30.0, "stomp": 30.0, "slam": 30.0}
 const SMASH_BASE := 45.0
 const OTHER_BASE := 1.5
@@ -118,7 +121,15 @@ func judge(hit: Dictionary) -> Dictionary:
 	if contact:
 		hit_base = smash_base if bool(hit.get("smash", false)) else float(base[kind])
 	var gain := hit_base * pow(clampf(ratio, mult_min, mult_max), curve)
-	if contact and contact_gain_scale > 0.0:
+	var mount := String(hit.get("mount", ""))
+	var heft := float(hit.get("heft", 0.0))
+	if heft > 0.0 and (mount == Roster.MIND or (contact and mount == Roster.REACTOR)):
+		var growth := minf(1.0, heft / Run.HEFT_CLASS_AT[2])
+		if contact and mount == Roster.MIND and contact_gain_floor > 0.0:
+			var speed := clampf(float(hit.get("speed_ratio", 1.0)), ranged_speed_floor, 1.0)
+			gain = FULL * pow(clampf(ratio / contact_gain_floor, 0.0, 1.0), curve) * speed
+		gain *= pow(growth, curve)
+	elif contact and contact_gain_scale > 0.0:
 		gain *= 1.0 + contact_gain_scale * maxf(0.0, clampf(ratio, mult_min, mult_max) - contact_gain_floor)
 	if hit_cap < FULL:
 		gain = minf(gain, cap_for(ratio))
