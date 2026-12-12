@@ -7,6 +7,7 @@ const Parts := preload("res://src/build/parts.gd")
 
 
 const T := preload("res://tests/support/t.gd")
+const TuneRows := preload("res://src/core/tune_rows.gd")
 const ScreenBusy := preload("res://src/ui/screen_busy.gd")
 
 # Nothing talks over a fight (PF-19, wave 36 unit hud). On the real game in a run:
@@ -118,6 +119,9 @@ func _run() -> void:
 		await process_frame
 	await _frames(5)
 	_game.ctx.calm = true
+	# Background playback must not unlock a second record ahead of the two queued cards.
+	for id in TuneRows.ids():
+		_game.audio().knows_tune(id)
 	_game.player.source = Intent.Scripted.new()
 	_game.flow.press_start()
 	_game.flow.choose_class(0)
@@ -182,8 +186,8 @@ func _run() -> void:
 	_game.events.pressure_changed.emit(0.0)
 	var after_death: Array = await _collect(SETTLE_S + SLACK_S + 2.0)
 	_t.check("after a death and a retry a waiting record still shows", "record" in after_death, "seen %s" % [after_death])
-	_t.check("and so does a waiting achievement", "achievement" in after_death or "achievement?" in after_death, "seen %s" % [after_death])
-	await _settle(4.0)
+	after_death.append_array(await _collect(4.0))
+	_t.check("and so does the queued achievement", "achievement" in after_death, "seen %s" % [after_death])
 
 	# A run that ends with cards waiting (a banner card and a crate too) leaves none on the summary.
 	_game.presentation.ceremony.pause_armed = true
