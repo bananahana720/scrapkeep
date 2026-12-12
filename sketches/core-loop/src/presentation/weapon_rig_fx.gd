@@ -12,8 +12,7 @@ const NODE_NAME := "WeaponRigFx"
 const MOD_IDS := ["pierce", "chain_arc", "frost", "split", "spiral_bounce"]
 
 const RECOIL_KICK := 0.19
-const RECOIL_STIFFNESS := 230.0
-const RECOIL_DAMPING := 20.5
+const RECOIL_RETURN_S := 0.2
 const RECOIL_MAX := 0.22
 const REDUCED_RECOIL_SCALE := 0.35
 const RECOIL_MULT := 1.0
@@ -38,8 +37,8 @@ var _ring_mount: Node3D
 var _carriage: Node3D
 var _weapon_ref: Node3D
 
-var _recoil := 0.0
-var _recoil_vel := 0.0
+var _kick := 0.0
+var _kick_left := 0.0
 var _spin_rate := SPIN_IDLE
 var _spin_angle := 0.0
 var _heat := 0.0
@@ -144,7 +143,7 @@ func active_mods() -> Array[String]:
 
 
 func recoil_offset() -> float:
-	return _recoil
+	return _kick * smoothstep(0.0, RECOIL_RETURN_S, _kick_left)
 
 
 func heat_level() -> float:
@@ -178,8 +177,8 @@ func on_shot_fired(shot_kind := "plain", strength := 1.0) -> void:
 	var mult := clampf(strength, 0.5, 1.8) * clampf(recoil_mult, 0.5, 1.45)
 	if shot_kind in ["charged", "rail", "barrage", "hot", "beat_3"]:
 		mult *= 1.35
-	_recoil = minf(RECOIL_MAX, _recoil + RECOIL_KICK * mult)
-	_recoil_vel = maxf(_recoil_vel, 1.45 * mult)
+	_kick = minf(RECOIL_MAX, recoil_offset() + RECOIL_KICK * mult)
+	_kick_left = RECOIL_RETURN_S
 	_spin_rate = minf(SPIN_MAX, _spin_rate + SPIN_KICK * mult)
 	_heat = minf(1.0, _heat + HEAT_KICK * mult)
 
@@ -210,14 +209,7 @@ func step(delta: float, driver_snap: Dictionary = {}, reduced_motion := false) -
 	var charge := clampf(float(driver_snap.get("charge", 0.0)), 0.0, 1.0)
 	var reloading := bool(driver_snap.get("reloading", false))
 
-	if absf(_recoil) > 0.0001 or absf(_recoil_vel) > 0.0001:
-		var accel := -RECOIL_STIFFNESS * _recoil - RECOIL_DAMPING * _recoil_vel
-		_recoil_vel += accel * dt
-		_recoil = clampf(_recoil + _recoil_vel * dt, -0.02, RECOIL_MAX)
-		if absf(_recoil) < 0.0004 and absf(_recoil_vel) < 0.004:
-			_recoil = 0.0
-			_recoil_vel = 0.0
-
+	_kick_left = maxf(0.0, _kick_left - maxf(delta, 0.0))
 	var target_spin := SPIN_IDLE + charge * 6.0 + (4.5 if reloading else 0.0)
 	_spin_rate = lerpf(_spin_rate, target_spin, 1.0 - exp(-SPIN_DECAY * dt))
 	var motion_scale := REDUCED_RECOIL_SCALE if reduced_motion else 1.0
@@ -231,7 +223,7 @@ func step(delta: float, driver_snap: Dictionary = {}, reduced_motion := false) -
 
 
 func _apply_kinematics(motion_scale: float) -> void:
-	var kick := maxf(0.0, _recoil) * motion_scale
+	var kick := recoil_offset() * motion_scale
 	if _carriage != null and is_instance_valid(_carriage):
 		_carriage.position = Vector3(0.0, 0.0, kick)
 	var parent := get_parent() as Node3D
@@ -273,8 +265,8 @@ func _apply_heat_glow() -> void:
 
 
 func reset_fx() -> void:
-	_recoil = 0.0
-	_recoil_vel = 0.0
+	_kick = 0.0
+	_kick_left = 0.0
 	_spin_rate = SPIN_IDLE
 	_spin_angle = 0.0
 	_heat = 0.0

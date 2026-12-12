@@ -298,6 +298,25 @@ func _check_weapon_rig_and_driver() -> void:
 		full_energy > 1.2 and guarded_energy < full_energy * 0.65,
 		"full=%.2f guarded=%.2f" % [full_energy, guarded_energy])
 
+	if carriage != null:
+		for reduced: bool in [false, true]:
+			var samples: Array[float] = []
+			for hz: int in [60, 90, 120]:
+				rig.reset_fx()
+				rig.on_shot_fired()
+				for frame in roundi(hz * 0.1):
+					rig.step(1.0 / hz, {}, reduced)
+				samples.append(carriage.position.z)
+			rig.reset_fx()
+			rig.on_shot_fired()
+			rig.step(0.08, {}, reduced)
+			rig.step(0.02, {}, reduced)
+			samples.append(carriage.position.z)
+			var scale := WeaponRigFx.REDUCED_RECOIL_SCALE if reduced else 1.0
+			_t.check("100 ms into a kick the carriage agrees across frame rates and a late frame (reduced=%s)" % reduced,
+				samples[0] > 0.08 * scale and samples[0] < 0.12 * scale
+				and float(samples.max()) - float(samples.min()) < 0.0001, str(samples))
+
 	holder.free()
 
 
@@ -390,10 +409,13 @@ func _check_six_pilot_rig_clearance() -> void:
 					continue
 				pilot_parts.append({"name": rel, "node": m, "aabb": _pts_aabb(_frame_verts(ring, m))})
 			for recoil_val: float in [0.0, WeaponRigFx.RECOIL_MAX]:
-				rig._recoil = recoil_val
+				rig.reset_fx()
+				if recoil_val > 0.0:
+					rig.on_shot_fired("charged", 1.8)
+				_t.near("fit sweep reaches the requested carriage stop", rig.recoil_offset(), recoil_val, 0.00001)
 				for spin_step in 6:
 					rig._spin_angle = float(spin_step) * TAU / 6.0
-					rig._apply_kinematics(1.0)
+					rig.step(0.0)
 					var rig_boxes := {}
 					for rm in rig_meshes:
 						var rv := _frame_verts(ring, rm)

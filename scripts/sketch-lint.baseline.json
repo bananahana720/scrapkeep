@@ -1217,7 +1217,7 @@
     "sketches/core-loop/tests/warning_bound_containment_test.gd": 1,
     "sketches/core-loop/tests/warning_bound_park_ground_test.gd": 1,
     "sketches/core-loop/tests/wayfinding_rows_test.gd": 4,
-    "sketches/core-loop/tests/weapon_ball_craft_test.gd": 8,
+    "sketches/core-loop/tests/weapon_ball_craft_test.gd": 6,
     "sketches/core-loop/tests/weapon_cadence_test.gd": 62,
     "sketches/core-loop/tests/weapon_driver_test.gd": 3,
     "sketches/core-loop/tests/weapon_envelope_test.gd": 3,
