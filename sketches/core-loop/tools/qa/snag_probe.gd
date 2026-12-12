@@ -162,9 +162,26 @@ func lanes(piece: Dictionary) -> Array:
 
 
 func roll(piece: Dictionary, lane: Dictionary) -> Dictionary:
+	var started := contacts_seen
+	var result := await _roll_from(piece, lane, 0.0)
+	if not result.is_empty() or contacts_seen == started:
+		return result
+	# Jolt can land on either side of a lip between ticks. Sample the same contact
+	# at quarter-tick offsets, ending at the original run-out each time.
+	var stride: float = _game.player.tuning.f("cruise") / Engine.physics_ticks_per_second
+	for phase in [0.5, 0.25, 0.75]:
+		var row := await _roll_from(piece, lane, stride * phase)
+		if row.has("piece"):
+			row["phase"] = phase
+			return row
+	return {}
+
+
+func _roll_from(piece: Dictionary, lane: Dictionary, offset: float) -> Dictionary:
 	var player = _game.player
 	var box: AABB = piece.aabb
-	var from: Vector2 = lane.from
+	var from: Vector2 = lane.from - lane.dir * offset
+	var length_m := float(lane.length_m) + offset
 	var dir2: Vector2 = lane.dir
 	var dir := Vector3(dir2.x, 0.0, dir2.y)
 	var top = _top(Vector3(from.x, 0.0, from.y), box.end.y + 4.0)
@@ -182,7 +199,7 @@ func roll(piece: Dictionary, lane: Dictionary) -> Dictionary:
 	var n := maxi(1, roundi(window_s / dt))
 	var speeds := []
 	var contacts := []
-	var limit := minf(float(lane.length_m) / cruise * 1.6 + 1.0, MAX_LANE_S)
+	var limit := minf(length_m / cruise * 1.6 + 1.0, MAX_LANE_S)
 	var t := 0.0
 	var stalled := 0.0
 	var last: Vector3 = player.ball_position()
@@ -221,7 +238,7 @@ func roll(piece: Dictionary, lane: Dictionary) -> Dictionary:
 			seen["speed_after"] = snappedf(speed, 0.1)
 			seen["t"] = snappedf(t, 0.01)
 			return seen
-		if (Vector2(ball.x, ball.z) - from).dot(dir2) >= float(lane.length_m):
+		if (Vector2(ball.x, ball.z) - from).dot(dir2) >= length_m:
 			return {}
 		stalled = stalled + dt if speed < 0.1 * cruise else 0.0
 		if stalled > 0.6:

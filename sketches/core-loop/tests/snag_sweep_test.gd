@@ -261,7 +261,7 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	var slab_exit_lip: Dictionary = await probe.roll(slab, exit_lane)
-	t.check("ride run-out catches a planted 0.3 m exit-edge lip", slab_exit_lip.has("piece") and slab_exit_lip.lane == "ride", str(slab_exit_lip))
+	t.check("ride run-out catches a planted 0.3 m exit-edge lip", slab_exit_lip.has("piece") and slab_exit_lip.lane == "ride" and slab_exit_lip.hit.ends_with("/ExitLip") and Probe.loss_of(slab_exit_lip) >= 0.5, str(slab_exit_lip))
 	exit_lip.free()
 	var close_wall := _box(fixture, "CloseWall", Vector3(12.0, 10.0, 12.0), FLOOR_AT + Vector3(0, 5.0, 18.0))
 	await physics_frame
@@ -323,7 +323,7 @@ func _run() -> void:
 		await physics_frame
 		var ctl_planted: Dictionary = await probe.roll(ctl_piece, seam_lane)
 		t.check("control lane with planted seam lip: snag caught",
-			ctl_planted.has("piece") and ctl_planted.lane == "control", str(ctl_planted))
+			ctl_planted.has("piece") and ctl_planted.lane == "control" and ctl_planted.hit.ends_with("/PlantedControlSeam") and Probe.loss_of(ctl_planted) >= 0.5, str(ctl_planted))
 		planted_seam.free()
 		await physics_frame
 		await physics_frame
