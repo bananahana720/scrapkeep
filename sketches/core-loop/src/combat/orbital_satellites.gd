@@ -760,6 +760,7 @@ func _step_orbitals(delta: float, enemies: Array) -> void:
 	if _satellite_mm != null:
 		_satellite_mm.visible_instance_count = count
 	var sh_orb = _horde_spatial_hash()
+	var orb_pool: Array = sh_orb.query_radius(centre, radius + ORBIT_HIT_RADIUS + 2.5, 0.5) if sh_orb != null else enemies
 	var orb_hits := 0
 	for i in count:
 		var a := _orbit_angle + TAU * float(i) / float(count)
@@ -775,13 +776,14 @@ func _step_orbitals(delta: float, enemies: Array) -> void:
 			var base_col: Color = Palette.COPPER if furnace else ORBITAL_COLORS[i % ORBITAL_COLORS.size()]
 			var col := base_col.lerp(Palette.AMBER, clampf(0.14 * float(tier), 0.0, 0.45))
 			_satellite_mm.set_instance_color(i, col)
-		if sh_orb != null and orb_hits >= 2:
+		if sh_orb != null and orb_hits >= 1:
 			continue
-		var orb_candidates: Array = sh_orb.query_radius(pos, ORBIT_HIT_RADIUS + 2.5, 0.5) if sh_orb != null else enemies
-		for enemy in orb_candidates:
-			if sh_orb != null and orb_hits >= 2:
+		for enemy in orb_pool:
+			if sh_orb != null and orb_hits >= 1:
 				break
 			var e := enemy as Node3D
+			if not is_instance_valid(e):
+				continue
 			var epos := e.global_position
 			var dx := epos.x - pos.x
 			var dz := epos.z - pos.z
@@ -908,7 +910,7 @@ func _step_slag_zones(delta: float, enemies: Array) -> void:
 	slag_zones = kept
 	_slag_redraw_left -= delta
 	if kept.size() != before_n or _slag_redraw_left <= 0.0:
-		_slag_redraw_left = 0.05
+		_slag_redraw_left = 0.12 if _horde_spatial_hash() != null else 0.05
 		_redraw_slag_zones()
 
 

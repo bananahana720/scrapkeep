@@ -458,6 +458,7 @@ func _mount_hud_piece(ctrl: Control) -> void:
 func setup(game_ref) -> void:
 	game = game_ref
 	layer = 1
+	Icons.warm_common()
 	add_to_group(PlayerFx.KEEP_GROUP)
 	profile = UiProfile.new(game.storage_dir)
 

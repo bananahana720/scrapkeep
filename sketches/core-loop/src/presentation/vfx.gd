@@ -940,7 +940,7 @@ func _on_scrap(amount: int, at: Vector3, _total: int) -> void:
 	p.emitting = true
 
 
-func _build_trail() -> void:
+static func _trail_material() -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true
@@ -950,6 +950,11 @@ func _build_trail() -> void:
 	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	mat.render_priority = TRAIL_PRIORITY
+	return mat
+
+
+func _build_trail() -> void:
+	var mat := _trail_material()
 	var juice: Node3D = player.juice_node()
 	_trail = MeshInstance3D.new()
 	_trail.name = "Trail"
@@ -1607,6 +1612,75 @@ static func burst_ceiling() -> int:
 	for kind in BURSTS:
 		total += int(BURSTS[kind]["pool"]) * int(BURSTS[kind]["max"])
 	return total
+
+
+static func warm_views() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	for kind in BURSTS:
+		var spec: Dictionary = BURSTS[kind]
+		var look: String = BURST_LOOKS[kind]
+		var mesh := FxLibrary.look_mesh(look, spec["size"])
+		if mesh is PrimitiveMesh:
+			mesh.material = FxLibrary.look_material(look)
+		else:
+			mesh.surface_set_material(0, FxLibrary.look_material(look))
+		var p := CPUParticles3D.new()
+		p.one_shot = false
+		p.amount = 1
+		p.lifetime = float(spec["life"])
+		p.explosiveness = 1.0
+		p.mesh = mesh
+		p.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		p.set_meta("no_shadow", true)
+		p.visible = true
+		p.process_mode = Node.PROCESS_MODE_ALWAYS
+		p.emitting = true
+		out.append(p)
+	var pip_mesh := BoxMesh.new()
+	pip_mesh.size = Vector3(0.22, 0.22, 0.22)
+	var pip_mat := ShaderMaterial.new()
+	pip_mat.shader = GLYPH_SHADER
+	pip_mat.render_priority = GLYPH_PRIORITY
+	pip_mat.set_shader_parameter("ink_colour", Palette.CHARCOAL)
+	pip_mat.set_shader_parameter("tint", EventKinds.color("enemy_killed"))
+	pip_mat.set_shader_parameter("alpha", 0.96)
+	pip_mat.set_shader_parameter("heat", 0.0)
+	pip_mat.set_shader_parameter("mode", 1)
+	pip_mesh.material = pip_mat
+	var pip := MeshInstance3D.new()
+	pip.mesh = pip_mesh
+	pip.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	pip.set_meta("no_shadow", true)
+	out.append(pip)
+	var trail_mesh := ImmediateMesh.new()
+	trail_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	trail_mesh.surface_set_color(Color.WHITE)
+	trail_mesh.surface_add_vertex(Vector3.ZERO)
+	trail_mesh.surface_set_color(Color.WHITE)
+	trail_mesh.surface_add_vertex(Vector3(0.05, 0.0, 0.0))
+	trail_mesh.surface_set_color(Color.WHITE)
+	trail_mesh.surface_add_vertex(Vector3(0.0, 0.05, 0.0))
+	trail_mesh.surface_end()
+	var trail := MeshInstance3D.new()
+	trail.mesh = trail_mesh
+	trail.material_override = _trail_material()
+	trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	trail.set_meta("no_shadow", true)
+	out.append(trail)
+	var lines_mesh := ImmediateMesh.new()
+	lines_mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+	lines_mesh.surface_set_color(Color.WHITE)
+	lines_mesh.surface_add_vertex(Vector3.ZERO)
+	lines_mesh.surface_set_color(Color.WHITE)
+	lines_mesh.surface_add_vertex(Vector3(0.0, 0.0, -0.5))
+	lines_mesh.surface_end()
+	var lines := MeshInstance3D.new()
+	lines.mesh = lines_mesh
+	lines.material_override = _trail_material()
+	lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	lines.set_meta("no_shadow", true)
+	out.append(lines)
+	return out
 
 
 func _build_pips() -> void:

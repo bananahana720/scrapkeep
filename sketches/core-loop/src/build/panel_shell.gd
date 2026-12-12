@@ -177,6 +177,33 @@ func warm_views() -> void:
 		_view(sil)
 
 
+static func warm_multimesh_views() -> Array[Node3D]:
+	var out: Array[Node3D] = []
+	var seen := {}
+	for prow in Panels.ROWS.values():
+		var sil := String(prow.get("silhouette", "tile"))
+		if seen.has(sil):
+			continue
+		seen[sil] = true
+		var mesh := plate_mesh(sil)
+		if mesh == null:
+			continue
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.use_colors = true
+		mm.mesh = mesh
+		mm.instance_count = 1
+		mm.visible_instance_count = 1
+		mm.set_instance_transform(0, Transform3D.IDENTITY)
+		mm.set_instance_color(0, Color.WHITE)
+		var view := MultiMeshInstance3D.new()
+		view.name = "Panels_" + sil
+		view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		view.multimesh = mm
+		out.append(view)
+	return out
+
+
 func _view(silhouette: String) -> MultiMeshInstance3D:
 	if _multimeshes.has(silhouette):
 		return _multimeshes[silhouette]

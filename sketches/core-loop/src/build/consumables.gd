@@ -661,10 +661,12 @@ static func warm_views() -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	var cradle_node: Node3D = instantiate_model(CRADLE_MODEL, Palette.SLATE)
 	if cradle_node != null:
+		Cradle._disable_shadows(cradle_node)
 		out.append(cradle_node)
 	for cid in all_order():
 		var cart_node: Node3D = instantiate_model(model_path_of(cid), color_of(cid))
 		if cart_node != null:
+			Cradle._disable_shadows(cart_node)
 			out.append(cart_node)
 	return out
 

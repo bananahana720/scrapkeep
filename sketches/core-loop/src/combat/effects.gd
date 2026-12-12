@@ -59,6 +59,27 @@ func setup() -> void:
 	set_process(false)
 
 
+static func warm_views() -> Array[Node3D]:
+	var view := MeshInstance3D.new()
+	var im := ImmediateMesh.new()
+	im.surface_begin(Mesh.PRIMITIVE_LINES)
+	im.surface_set_color(Color.WHITE)
+	im.surface_add_vertex(Vector3.ZERO)
+	im.surface_set_color(Color.WHITE)
+	im.surface_add_vertex(Vector3.UP * 0.5)
+	im.surface_end()
+	view.mesh = im
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	var mat := StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.vertex_color_use_as_albedo = true
+	mat.vertex_color_is_srgb = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.render_priority = PRIORITY
+	view.material_override = mat
+	return [view]
+
+
 func arc(from: Vector3, to: Vector3, color: Color) -> void:
 	_arcs.append({"from": from, "to": to, "color": color, "life": ARC_LIFE})
 	set_process(true)
