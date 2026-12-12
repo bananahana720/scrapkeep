@@ -298,12 +298,15 @@ func _live_pit():
 func _interruptions() -> void:
 	await _boot()
 	var enemy = await _half_windup()
-	# Real combat ram knocks above Counter.INTERRUPT and drives the existing reaction.
 	var row: Dictionary = EventKinds.impact("ram")
-	_game.combat._hit(enemy, "ram", 1.0, Vector3.RIGHT, row["knock"], "", "", "ram")
+	_game.combat.apply_kit_hit(enemy, "ram", 1.0, Vector3.RIGHT, {"knock": 0.5 * enemy.interrupt_speed(), "impact": "ram"})
+	await physics_frame
 	var pivot_during_warn: Transform3D = enemy.reaction_pivot.transform
 	enemy._pose()
 	var preserves_warn: bool = enemy.phase == 1 and enemy.reaction_pivot.transform == pivot_during_warn
+	_test.check("WG-6 a glancing ram leaves the warning pose and hit reaction together", preserves_warn)
+	_game.combat.apply_kit_hit(enemy, "ram", 1.0, Vector3.RIGHT, {"knock": row["knock"], "impact": "ram"})
+	_test.check("WG-4 a hard ram cancels the attack on contact", enemy.phase == 0 and enemy.stunned())
 	var peak := 0.0
 	for frame in 27:
 		await physics_frame

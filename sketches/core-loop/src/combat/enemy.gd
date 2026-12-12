@@ -680,15 +680,19 @@ func knock(direction: Vector3, force: float) -> void:
 	if _dead or direction.length_squared() < 0.0001:
 		return
 	knocks += 1
+	_apply_knock(direction, force)
+	if _lod_physics_paused and lod_tier == LodTier.NEAR and not _hitstop_frozen and not is_physics_processing():
+		_lod_physics_paused = false
+		_lod_last_step_tick = Engine.get_physics_frames()
+		set_physics_process(true)
+
+
+func _apply_knock(direction: Vector3, force: float) -> void:
 	var push := direction.normalized() * force / weight
 	if push.length() > Vector3(_knock.x, 0.0, _knock.z).length():
 		_knock = Vector3(push.x, _knock.y, push.z)
 	_knock.y = maxf(_knock.y, maxf(push.y, force * 0.2 / weight))
 	_track_knocked()
-	if _lod_physics_paused and lod_tier == LodTier.NEAR and not _hitstop_frozen and not is_physics_processing():
-		_lod_physics_paused = false
-		_lod_last_step_tick = Engine.get_physics_frames()
-		set_physics_process(true)
 
 
 func flash() -> void:

@@ -417,12 +417,9 @@ func perch_height() -> float:
 	return perch_top.y - terrain.height(perch_top.x, perch_top.z) if terrain != null else 0.0
 
 
-func knock(direction: Vector3, force: float) -> void:
-	if _dead or direction.length_squared() < 0.0001:
-		return
+func _apply_knock(direction: Vector3, force: float) -> void:
 	if force > 0.0:
 		ignored_seconds = 0.0
-	knocks += 1
 	var push := Vector3(direction.x, 0.0, direction.z).normalized() * force / weight
 	if push.length() > _knocked_speed():
 		_knock = push

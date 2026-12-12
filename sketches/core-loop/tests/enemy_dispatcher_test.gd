@@ -146,7 +146,10 @@ func _run() -> void:
 	rig = _spawn()
 	rig.hp = 1.0e6
 	await _until(func(): return rig.phase == rig.Phase.WARN)
-	game.combat._hit(rig, "ram", 1.0, Vector3.RIGHT, 60.0, "", "", "ram")
+	game.combat.apply_kit_hit(rig, "ram", 1.0, Vector3.RIGHT, {"knock": 0.1, "impact": "ram"})
+	t.eq("a glancing hit leaves the drop armed", rig.phase, rig.Phase.WARN)
+	game.combat.apply_kit_hit(rig, "ram", 1.0, Vector3.RIGHT, {"knock": 60.0, "impact": "ram"})
+	t.check("the drop breaks on contact, before the hit pause", rig.phase == rig.Phase.ROAM and rig.stunned())
 	await _frames(2)
 	t.eq("a slam in the wind-up breaks the drop", rig.phase, rig.Phase.ROAM)
 	await _frames(120)
