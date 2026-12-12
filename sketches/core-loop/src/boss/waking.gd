@@ -216,7 +216,7 @@ func _physics_process(delta: float) -> void:
 			_combo_left = -1
 	if not _floor_bodies.is_empty() and is_instance_valid(pad) and ctx != null and ctx.player != null:
 		var ball_p: Vector3 = ctx.player.ball_position()
-		var set_piece: bool = ctx.get("combat") != null and ctx.combat.get("ultimate") != null and ctx.combat.ultimate.phase() != "idle"
+		var set_piece: bool = ctx.player.in_set_piece()
 		if not set_piece and ball_p.y < _top() - PAD_THICK:
 			var vel: Vector3 = ctx.player.state.velocity
 			ctx.player.reset_to(rescue_point(ball_p), Vector3(vel.x, 0.0, vel.z))

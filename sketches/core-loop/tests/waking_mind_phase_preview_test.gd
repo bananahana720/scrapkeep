@@ -45,6 +45,23 @@ func _advance_boss(boss, seconds: float, ball: Vector3) -> void:
 		boss._physics_process(DT)
 
 
+func _check_rescue(boss, world: int) -> void:
+	var player = _game.player
+	var original: Callable = player.set_piece_phase
+	var edge: Vector3 = boss.pad.global_position + Vector3.RIGHT * 180.0
+	var probes := [edge]
+	if world == 2:
+		probes.append(boss.pad.global_position + Vector3.DOWN * 15.0)
+	for point in probes:
+		player.set_piece_phase = func(): return "flight"
+		_advance_boss(boss, DT, point)
+		_t.check("world %d leaves a scripted flight alone" % world, player.ball_position().is_equal_approx(point))
+		player.set_piece_phase = original
+		_advance_boss(boss, DT, point)
+		_t.check("world %d recovers a stray ball after landing" % world, not player.ball_position().is_equal_approx(point))
+	player.reset_to(boss.rescue_point())
+
+
 func _outline_marks(preview) -> Dictionary:
 	var roles := []
 	var tris := 0
@@ -59,6 +76,7 @@ func _check_boss_beats(world: int, expected: Array) -> void:
 	Harness.enter_world(_game, world)
 	var boss = Harness.module(_game, world)
 	await physics_frame
+	_check_rescue(boss, world)
 	_t.check("world %d opening phase has no preview" % world, boss.preview() == null)
 	var hud_phases = _game.hud.arena_phases()
 	_t.check("world %d HUD binds FightPhases" % world, hud_phases != null and hud_phases.fight_id == expected[0]["boss"])
