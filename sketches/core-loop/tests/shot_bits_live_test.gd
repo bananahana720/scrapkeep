@@ -772,9 +772,9 @@ func _check_tint() -> void:
 	# The headless renderer keeps no MultiMesh instance data, so read what _process writes.
 	var drawn: Array = []
 	for bolt in bolts.get("_bolts"):
-		var row: Array = Bolts.instance(bolt, 1.0)
-		var c: Color = row[1]
-		drawn.append([Color(c.r, c.g, c.b), snappedf((row[0] as Transform3D).basis.x.length(), 0.0001)])
+		var c := Bolts.drawn_color(bolt, 1.0)
+		var xf := Bolts.drawn_transform(bolt)
+		drawn.append([c, snappedf(xf.basis.x.length(), 0.0001)])
 	bolts.clear()
 	var want_drawn := [[Color.WHITE, Bolts.WIDTH], [ShotBits.TABLE["split"]["color"], Bolts.WIDTH * Bolts.MULTI_BIT_WIDTH],
 		[ShotBits.TABLE["bounce"]["color"], Bolts.WIDTH * Bolts.MULTI_BIT_WIDTH]]

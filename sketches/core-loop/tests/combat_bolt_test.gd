@@ -210,7 +210,7 @@ func _check_muzzle_origin() -> void:
 	bolts.fire(explicit)
 	bolts.fire(plain)
 	var head0 := Bolts.drawn_position(explicit)
-	var xf0: Transform3D = Bolts.instance(explicit, 1.0)[0]
+	var xf0: Transform3D = Bolts.drawn_transform(explicit)
 	var expected_xf0 := side_muzzle - dir * 0.1
 	var start_ok := head0.distance_to(side_muzzle) < 0.0001 and xf0.origin.distance_to(expected_xf0) < 0.0001
 	var head_dists: Array[float] = []
@@ -220,7 +220,7 @@ func _check_muzzle_origin() -> void:
 		explicit["travelled"] = d
 		explicit["shown"] = origin + dir * d
 		head_dists.append(Bolts.drawn_position(explicit).distance_to(explicit["shown"]))
-		var xf_d: Transform3D = Bolts.instance(explicit, 1.0)[0]
+		var xf_d: Transform3D = Bolts.drawn_transform(explicit)
 		xf_dists.append(_line_distance(xf_d.origin, origin, dir))
 	var mono_ok := true
 	for i in range(1, samples.size()):
@@ -230,8 +230,8 @@ func _check_muzzle_origin() -> void:
 	plain["shown"] = origin + dir * Bolts.DRAW_MERGE_M
 	explicit["travelled"] = Bolts.DRAW_MERGE_M
 	explicit["shown"] = origin + dir * Bolts.DRAW_MERGE_M
-	var xf_at_merge: Transform3D = Bolts.instance(explicit, 1.0)[0]
-	var xf_plain_merge: Transform3D = Bolts.instance(plain, 1.0)[0]
+	var xf_at_merge: Transform3D = Bolts.drawn_transform(explicit)
+	var xf_plain_merge: Transform3D = Bolts.drawn_transform(plain)
 	var merge_ok := Bolts.drawn_position(explicit).distance_to(explicit["shown"]) < 1e-6 \
 		and xf_at_merge.origin.distance_to(xf_plain_merge.origin) < 1e-6 \
 		and xf_at_merge.basis.is_equal_approx(xf_plain_merge.basis)
@@ -239,8 +239,8 @@ func _check_muzzle_origin() -> void:
 	explicit["shown"] = origin + dir * (Bolts.DRAW_MERGE_M + 3.0)
 	plain["travelled"] = explicit["travelled"]
 	plain["shown"] = explicit["shown"]
-	var xf_past: Transform3D = Bolts.instance(explicit, 1.0)[0]
-	var xf_plain_past: Transform3D = Bolts.instance(plain, 1.0)[0]
+	var xf_past: Transform3D = Bolts.drawn_transform(explicit)
+	var xf_plain_past: Transform3D = Bolts.drawn_transform(plain)
 	merge_ok = merge_ok and Bolts.drawn_position(explicit).distance_to(explicit["shown"]) < 1e-6 \
 		and xf_past.origin.distance_to(xf_plain_past.origin) < 1e-6
 	_report("muzzle_explicit_merge", start_ok and mono_ok and merge_ok,

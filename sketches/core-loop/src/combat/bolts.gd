@@ -587,29 +587,8 @@ func _process(_delta: float) -> void:
 	var tail := Density.SHED_STREAK_SCALE if Density.live().sheds("bolt_tails") else 1.0
 	for i in count:
 		var bolt: Dictionary = _bolts[i]
-		var dir: Vector3 = bolt["dir"]
-		if dir.length_squared() < 1e-6:
-			dir = Vector3.FORWARD
-		else:
-			dir = dir.normalized()
-		var travelled := float(bolt.get("travelled", 0.0))
-		var streak := minf(maxf(MIN_STREAK, float(bolt["speed"]) * STREAK_SECONDS), maxf(0.2, travelled)) * tail
-		var offset := _draw_offset(bolt)
-		var vis_dir := dir
-		var head: Vector3 = bolt["shown"]
-		if offset.length_squared() > 1e-12 and travelled < DRAW_MERGE_M:
-			var t := clampf(travelled / DRAW_MERGE_M, 0.0, 1.0)
-			head = head + offset * (1.0 - t * t * (3.0 - 2.0 * t))
-			var dw_dd := -6.0 * t * (1.0 - t) / DRAW_MERGE_M
-			var tilt_scale := clampf(travelled / maxf(streak, 0.001), 0.0, 1.0)
-			var tangent := dir + offset * (dw_dd * tilt_scale)
-			if tangent.length_squared() > 1e-6 and tangent.dot(dir) > 0.1:
-				vis_dir = tangent.normalized()
-		var up_hint := Vector3.UP if absf(vis_dir.dot(Vector3.UP)) < 0.98 else Vector3.FORWARD
-		var side := width(bolt)
-		var basis := Basis.looking_at(vis_dir, up_hint) * Basis.from_scale(Vector3(side, side, streak))
-		_multimesh.set_instance_transform(i, Transform3D(basis, head - vis_dir * streak * 0.5))
-		_multimesh.set_instance_color(i, Color(tint(bolt), alpha))
+		_multimesh.set_instance_transform(i, drawn_transform(bolt, tail))
+		_multimesh.set_instance_color(i, drawn_color(bolt, alpha))
 		_multimesh.set_instance_custom_data(i, custom_data(bolt))
 		if bolt["draw_slot"] != i:
 			_multimesh.reset_instance_physics_interpolation(i)
@@ -642,7 +621,11 @@ static func drawn_position(bolt: Dictionary) -> Vector3:
 	return head + offset * _merge_weight(travelled)
 
 
-static func instance(bolt: Dictionary, alpha: float, tail := 1.0) -> Array:
+static func drawn_color(bolt: Dictionary, alpha: float) -> Color:
+	return Color(tint(bolt), alpha)
+
+
+static func drawn_transform(bolt: Dictionary, tail := 1.0) -> Transform3D:
 	var dir: Vector3 = bolt["dir"]
 	if dir.length_squared() < 1e-6:
 		dir = Vector3.FORWARD
@@ -664,4 +647,4 @@ static func instance(bolt: Dictionary, alpha: float, tail := 1.0) -> Array:
 	var up_hint := Vector3.UP if absf(vis_dir.dot(Vector3.UP)) < 0.98 else Vector3.FORWARD
 	var side := width(bolt)
 	var basis := Basis.looking_at(vis_dir, up_hint) * Basis.from_scale(Vector3(side, side, streak))
-	return [Transform3D(basis, head - vis_dir * streak * 0.5), Color(tint(bolt), alpha)]
+	return Transform3D(basis, head - vis_dir * streak * 0.5)

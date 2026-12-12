@@ -551,12 +551,12 @@ func _check_bolts_shader_and_mesh() -> void:
 	var cd_guard := Bolts.custom_data(b)
 	Bolts.reduce_flashes = false
 	bolts._process(0.016)
-	var drawn_inst := Bolts.instance(b, Bolts.crowd_alpha(1))
+	var color := Bolts.drawn_color(b, Bolts.crowd_alpha(1))
 	_t.check("Bolts populates custom_data with ShotBits boost & FlashGuard damping and preserves crowd_alpha",
 		cd_normal.g >= 0.99 and cd_normal.b >= 0.85 and cd_guard.a < cd_normal.a
 		and mm.visible_instance_count == 1 and mm.use_colors
-		and is_equal_approx((drawn_inst[1] as Color).a, Bolts.crowd_alpha(1)),
-		"normal=%s guard=%s vis=%d a=%.2f" % [cd_normal, cd_guard, mm.visible_instance_count, (drawn_inst[1] as Color).a])
+		and is_equal_approx(color.a, Bolts.crowd_alpha(1)),
+		"normal=%s guard=%s vis=%d a=%.2f" % [cd_normal, cd_guard, mm.visible_instance_count, color.a])
 
 	var no_hazard := true
 	for name_key in ShotBits.NAMES:

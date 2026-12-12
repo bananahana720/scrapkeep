@@ -243,10 +243,10 @@ func _check_bolts() -> void:
 	# Zero-dir guard in instance(): finite non-degenerate basis + origin offset along Vector3.FORWARD.
 	var shown := Vector3(1.0, 2.0, 3.0)
 	var zero_bolt := {"dir": Vector3.ZERO, "speed": 40.0, "travelled": 5.0, "shown": shown, "color": Color.WHITE, "bits": 0}
-	var xf_zero: Transform3D = Bolts.instance(zero_bolt, 1.0)[0]
+	var xf_zero: Transform3D = Bolts.drawn_transform(zero_bolt)
 	var right_bolt := zero_bolt.duplicate()
 	right_bolt["dir"] = Vector3.RIGHT
-	var xf_right: Transform3D = Bolts.instance(right_bolt, 1.0)[0]
+	var xf_right: Transform3D = Bolts.drawn_transform(right_bolt)
 	var want_streak := minf(maxf(Bolts.MIN_STREAK, 40.0 * Bolts.STREAK_SECONDS), 5.0)
 	var want_origin := shown - Vector3.FORWARD * want_streak * 0.5
 	_t.check("Bolts.instance handles zero-length dir with finite non-degenerate FORWARD fallback",
