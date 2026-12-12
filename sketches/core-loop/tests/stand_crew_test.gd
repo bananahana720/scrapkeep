@@ -41,7 +41,6 @@ func _run() -> void:
 	Harness.start_run(game)
 	game.run.set_max_hp(999999.0)
 	Harness.enter(game, Vector3(18, 0, 0))
-	await physics_frame
 	game.events.boss_attack_telegraphed.connect(func(_id, _s): _tells += 1)
 	game.events.attack_cued.connect(func(_f, _id, _s): _tells += 1)
 	var arena: Node3D = game.boss.arena
@@ -57,6 +56,7 @@ func _run() -> void:
 	t.check("the boards are one batched mesh, casting no shadow", drawn.size() == 1 and drawn[0] is MultiMeshInstance3D
 		and drawn[0].cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF, "%d drawn nodes" % drawn.size())
 	_rest_in_hand(crew, yard, fans)
+	await _moving_in_hand(crew, yard, fans)
 	await _colliders(crew, yard)
 	_targets(crew, yard)
 	# The tells first, on the fresh fight: a jump back to phase 1 restores its chunks (W46-05) before the turns are played.
@@ -81,6 +81,23 @@ func _rest_in_hand(crew, yard, fans: MultiMeshInstance3D) -> void:
 		var at: Vector3 = crew.board_transform(i).origin
 		near = minf(near, Vector2(at.x, at.z).length())
 	t.check("every board stands behind the rim wall, off the fight's floor", near > 62.0, "nearest %.1f m from the centre" % near)
+
+
+func _moving_in_hand(crew, yard, fans: MultiMeshInstance3D) -> void:
+	var seats: Array = yard.seats[yard.crowds.find(fans)]
+	var lift := 0.0
+	var worst := 0.0
+	for frame in 90:
+		await process_frame
+		for i in crew.board_count():
+			var pose: Transform3D = seats[i].pose
+			lift = maxf(lift, pose.origin.y - seats[i].rest.origin.y)
+			var hand: Vector3 = crew.boards.transform * pose * StandCrew.REST
+			worst = maxf(worst, hand.distance_to(crew.board_transform(i).origin))
+		if lift > 0.05:
+			break
+	t.check("the boards follow the arrival cheer", lift > 0.05 and worst < 0.01,
+		"fan rose %.3f m, worst separation %.3f m" % [lift, worst])
 
 
 # --- No collider -----------------------------------------------------------------------------
@@ -260,9 +277,8 @@ func _until_tell() -> bool:
 
 
 # The freeze, frame by frame: how many physics frames it held, the most boss tells live in any of them, and the
-# tells cued inside it. The deferred ask lands at the end of the turn's frame.
+# tells cued inside it. A single rendered frame can span the entire stop.
 func _freeze_window() -> Dictionary:
-	await process_frame
 	var out := {"frames": 0, "live": 0, "cued": 0}
 	var full_speed := true
 	for i in 12:

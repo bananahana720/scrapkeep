@@ -63,7 +63,7 @@ func seat(crowd: MultiMeshInstance3D, rests: Array) -> void:
 	var row := []
 	for xf: Transform3D in rests:
 		var angle := fposmod(atan2(xf.origin.z, xf.origin.x), TAU)
-		row.append({"rest": xf, "delay": angle / TAU * WAVE_SECONDS})
+		row.append({"rest": xf, "pose": xf, "delay": angle / TAU * WAVE_SECONDS})
 	seats.append(row)
 
 
@@ -133,6 +133,7 @@ func _process(delta: float) -> void:
 					var bounce := absf(sin(TAU * HOP_HZ * t + float(i)))
 					xf = Transform3D(xf.basis.rotated(xf.basis.x.normalized(), 0.12 * envelope * sin(TAU * HOP_HZ * 0.5 * t + i)),
 						xf.origin + Vector3.UP * float(_cheer.hop) * envelope * bounce)
+			s.pose = xf
 			multimesh.set_instance_transform(i, xf)
 	if not live:
 		_cheer = {}

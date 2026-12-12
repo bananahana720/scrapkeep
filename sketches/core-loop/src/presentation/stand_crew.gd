@@ -34,10 +34,8 @@ const SHEET_COLOUR := Color("e8dcc0")
 const CLIP_COLOUR := Color("b08d3c")
 
 var boards: MultiMeshInstance3D
-var _fans: MultiMeshInstance3D
 var _yard: Node
-var _rests: Array[Transform3D] = []
-var _delays := PackedFloat32Array()
+var _seats: Array
 var _posed: Array[Transform3D] = []
 var _beat := {}
 var _clock := 0.0
@@ -124,18 +122,13 @@ func held(i: int) -> Transform3D:
 func _seat(arena: Node3D, yard: Node, fans: MultiMeshInstance3D) -> void:
 	set_process(false)
 	_yard = yard
-	_fans = fans
-	var seats: Array = yard.seats[yard.crowds.find(fans)]
-	var count := seats.size()
+	_seats = yard.seats[yard.crowds.find(fans)]
+	var count := _seats.size()
 	var multi := MultiMesh.new()
 	multi.transform_format = MultiMesh.TRANSFORM_3D
 	multi.mesh = _board_mesh()
 	multi.instance_count = count
-	_delays.resize(count)
 	_posed.resize(count)
-	for i in count:
-		_rests.append(seats[i].rest)
-		_delays[i] = float(seats[i].delay)
 	boards = MultiMeshInstance3D.new()
 	boards.name = "CrewClipboards"
 	boards.multimesh = multi
@@ -263,10 +256,9 @@ func _process(delta: float) -> void:
 
 func _pose_all() -> void:
 	var multimesh := boards.multimesh
-	var hopping: bool = _yard.cheering() != ""
 	var t := _clock - float(_beat.get("start", 0.0))
 	for i in multimesh.instance_count:
-		var fan: Transform3D = _fans.multimesh.get_instance_transform(i) if hopping else _rests[i]
+		var fan: Transform3D = _seats[i].pose
 		_posed[i] = fan * _held(t, i)
 		multimesh.set_instance_transform(i, _posed[i])
 
@@ -286,7 +278,7 @@ func _held(t: float, i: int) -> Transform3D:
 				return up
 			return _blend(up, rest, (t - CLASH_HOLD) / (CLASH_SECONDS - CLASH_HOLD))
 		"score":
-			var u := t - _delays[i]
+			var u := t - float(_seats[i].delay)
 			if u <= 0.0 or u >= SCORE_SECONDS:
 				return rest
 			var reach := minf(1.0, (SCORE_LIFT + SCORE_LIFT_PER_LINK * float(_beat.links)) * boost)
