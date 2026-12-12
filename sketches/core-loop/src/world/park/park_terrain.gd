@@ -91,6 +91,7 @@ var _apron := PackedFloat32Array()
 var _apron_rows := PackedInt32Array()
 var _hole_cells := PackedInt32Array()
 var _tints: Image
+var _deck: Dictionary
 var _regions: Array = []
 var _faces: Array = []
 var _task := -1
@@ -467,10 +468,12 @@ func _load_tints(path: String) -> void:
 	var image := Image.create_from_data(CELLS, CELLS, false, Image.FORMAT_RGBA8, pixels)
 	_tints = feather(image)
 	if _map != null and "park" in _map:
-		paint_wear(_tints, _map.park.get("wear_rows", []))
+		var wear := paint_wear(_tints, _map.park.get("wear_rows", []))
+		if draw_regions and FLOOR_PATCHES.get(map_id, {}).get("ground", {}).get("deck_lanes", false):
+			_deck = wear
 
 
-static func paint_wear(tints: Image, rows: Array) -> void:
+static func paint_wear(tints: Image, rows: Array) -> Dictionary:
 	var origin := Vector2i.ONE * (int(HALF) + FEATHER_MARGIN)
 	var size := tints.get_size()
 	var strength := {}
@@ -511,6 +514,7 @@ static func paint_wear(tints: Image, rows: Array) -> void:
 	for pixel: Vector2i in strength:
 		var amount := float(strength[pixel]) * WEAR_DARKEN
 		tints.set_pixelv(pixel, tints.get_pixelv(pixel).darkened(amount))
+	return strength
 
 
 func _normal_y(i: int, j: int) -> float:
@@ -696,7 +700,16 @@ func _build_region(location: Vector2i) -> Array:
 				high = v
 	var control := PackedInt32Array()
 	control.resize(REGION_SIZE * REGION_SIZE)
-	control.fill(AUTO_BIT)
+	if _deck.is_empty():
+		control.fill(AUTO_BIT)
+	else:
+		var blend: int = Terrain3DUtil.enc_base(GROUND_STRATA_ID) | Terrain3DUtil.enc_overlay(GROUND_FLOOR_ID)
+		control.fill(blend)
+		var rect := Rect2i(x0 + inner + FEATHER_MARGIN, z0 + inner + FEATHER_MARGIN, REGION_SIZE, REGION_SIZE)
+		for pixel: Vector2i in _deck:
+			if rect.has_point(pixel):
+				var local := pixel - rect.position
+				control[local.y * REGION_SIZE + local.x] = blend | Terrain3DUtil.enc_blend(roundi(_deck[pixel] * 255.0))
 	for k in _hole_cells:
 		var px := -inner + 2 * (k % CELLS) - x0
 		var pz := -inner + 2 * (k / CELLS) - z0
@@ -794,6 +807,7 @@ func _build_tile(t: int) -> PackedVector3Array:
 
 func _attach_step(deadline: int) -> void:
 	if _tiles_root == null:
+		_deck.clear()
 		_tiles_root = Node3D.new()
 		_tiles_root.name = "Tiles"
 		add_child(_tiles_root)

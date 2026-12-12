@@ -51,6 +51,18 @@ func _run() -> void:
 		var current: Node = terrain.park_ground(stage).terrain3d
 		t.check("the park owns one visible slot", nodes.has(current) and current.visible and nodes.filter(func(n): return n.visible).size() == 1)
 		loaded[current] = Table.world_of(stage)
+		if Table.world_of(stage) == 3:
+			var data: Object = current.data
+			var lanes: Array = terrain.map().park.wear_rows
+			var decks := 0
+			for lane: Dictionary in lanes:
+				var mid: Array = lane.points[lane.points.size() / 2]
+				var point := Vector3(mid[0], 0.0, mid[1])
+				if not data.get_control_auto(point) and data.get_control_base_id(point) == 1 \
+						and data.get_control_overlay_id(point) == 0 and data.get_control_blend(point) > 0.8:
+					decks += 1
+			t.check("stage %d wears a deck into each haul lane" % stage, decks == lanes.size() and decks > 0, str(decks))
+			t.check("stage %d leaves the shoulder clear" % stage, data.get_control_base_id(Vector3(530.0, 0.0, 430.0)) == 1 and data.get_control_blend(Vector3(530.0, 0.0, 430.0)) == 0.0)
 		for node in nodes:
 			var world: int = loaded.get(node, 1)
 			var label := "stage %d %s" % [stage, node.name]
