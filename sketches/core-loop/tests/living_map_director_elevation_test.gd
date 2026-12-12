@@ -256,8 +256,16 @@ func _check_neutral_works() -> void:
 	HazardHits.clear_baited_kill_handler()
 
 
+func _advance_to_pack(director: Director) -> void:
+	for _step in 30:
+		director.advance(0.5, 0)
+		if not director.arrivals.is_empty():
+			return
+	t.check("pack announced in 15 seconds", false)
+
+
 func _check_normal_behavioral_elites() -> void:
-	for id in ["stamp", "rail", "rearblast", "arc_fence", "slag_wake"]:
+	for id in EliteAffixes.ROWS:
 		var row: Dictionary = EliteAffixes.row(id)
 		t.check("affix %s exists with warn >= 0.7 s" % id, not row.is_empty() and float(row.warn_seconds) >= 0.7)
 		t.check("affix %s has zero HP stat scaling" % id, not row.stats.has("hp") and not row.stats.has("max_hp"))
@@ -268,23 +276,30 @@ func _check_normal_behavioral_elites() -> void:
 	d1.set_run_tier_reader(func(): return 0)
 	d1.dial_stage = 1
 	d1.threat = 1.0
-	d1.stage_time = 10.0
+	d1.elite = {"id": "gate", "kinds": ["plated_brute", "winch_drone"]}
+	d1.authored = [d1.elite]
+	d1.stage_time = Director.TIER_SECONDS - Director.FIRST_SPAWN - Director.ARRIVAL * 0.5
 	t.check("Normal stage 1 before 45 s keeps behavioral affixes off", not d1.normal_affix_active())
-	d1._place_pack(Vector2(30.0, 0.0), ["plated_brute", "winch_drone"], Vector2.ZERO, true)
-	t.check("Normal stage 1 < 45 s elite brute gets no arrival affix", not d1.arrivals[0].has("affix"))
-	t.eq("Normal stage 1 < 45 s normal_affix_for_spawn returns empty", d1.normal_affix_for_spawn(d1.arrivals[0]), "")
-
-	d1.arrivals.clear()
-	d1.stage_time = Director.TIER_SECONDS
+	_advance_to_pack(d1)
+	t.check("neither enemy announces an early affix", d1.arrivals.size() == 2
+		and d1.arrivals.all(func(a): return not a.has("affix")))
+	var before := d1.advance(Director.ARRIVAL, d1.total_cap())
+	t.check("crossing 45 s does not change an announced pack", before.size() == 2
+		and before.all(func(a): return not a.has("affix")), str(before))
 	t.check("Normal stage 1 at >= 45 s enables behavioral affixes", d1.normal_affix_active())
-	var seen_t0: Array[String] = []
-	for _i in 5:
-		var start := d1.arrivals.size()
-		d1._place_pack(Vector2(30.0, 0.0), ["plated_brute", "winch_drone"], Vector2.ZERO, true)
-		t.check("Tier-0 arrival dict stays bit-identical without affix key", not d1.arrivals[start].has("affix"))
-		seen_t0.append(d1.normal_affix_for_spawn(d1.arrivals[start]))
-		t.eq("partner winch_drone gets no normal behavioral affix", d1.normal_affix_for_spawn(d1.arrivals[start + 1]), "")
-	t.eq("Normal stage 1 >= 45 s rotates all 5 behavioral affixes", seen_t0, ["stamp", "rail", "rearblast", "arc_fence", "slag_wake"])
+	var seen: Array[String] = []
+	var partners: Array[String] = []
+	for _i in 6:
+		_advance_to_pack(d1)
+		var announced := d1.arrivals.map(func(a): return a.get("affix", ""))
+		var due := d1.advance(Director.ARRIVAL, d1.total_cap())
+		t.eq("both enemies keep their announced ability", due.map(func(a): return a.get("affix", "")), announced)
+		seen.append(due[0].get("affix", ""))
+		partners.append(due[1].get("affix", ""))
+	t.eq("Spillway elites rotate all three local abilities twice",
+		seen, ["slag_wake", "arc_fence", "pressure_surge", "slag_wake", "arc_fence", "pressure_surge"])
+	t.eq("crew rotate only local abilities",
+		partners, ["arc_fence", "pressure_surge", "slag_wake", "arc_fence", "pressure_surge", "slag_wake"])
 
 	var d2 := Director.new(43)
 	d2.set_run_tier_reader(func(): return 0)
@@ -292,10 +307,23 @@ func _check_normal_behavioral_elites() -> void:
 	d2.threat = 1.25
 	d2.stage_time = 0.0
 	t.check("Normal stage >= 2 enables behavioral affixes at t=0", d2.normal_affix_active())
-	d2._place_pack(Vector2(30.0, 0.0), ["plated_brute", "winch_drone"], Vector2.ZERO, true)
-	t.check("Tier-0 stage 2 arrival dict stays bit-identical", not d2.arrivals[0].has("affix"))
-	t.eq("Normal stage 2 elite brute receives behavioral affix via normal_affix_for_spawn",
-		d2.normal_affix_for_spawn(d2.arrivals[0]), "stamp")
+	d2.elite = d1.elite
+	d2.authored = [d2.elite]
+	_advance_to_pack(d2)
+	t.eq("stage two starts with a slag wake", d2.arrivals[0].get("affix", ""), "slag_wake")
+	t.eq("stage two crew start with a local ability", d2.arrivals[1].get("affix", ""), "arc_fence")
+	d2.all_packs_elite = true
+	d2.advance(Director.ARRIVAL, d2.total_cap())
+	d2.authored = [{"id": "plain", "kinds": ["plated_brute", "chaser"]}]
+	var promoted: Array[String] = []
+	for _i in 3:
+		_advance_to_pack(d2)
+		t.check("all-packs contract announces both added elites before they spawn",
+			d2.arrivals.size() == 2 and d2.arrivals.all(func(a): return a.get("elite", false))
+			and d2.arrivals[1].get("affix", "") in EliteAffixes.biome_ids(1))
+		promoted.append(d2.arrivals[0].get("affix", ""))
+		d2.advance(Director.ARRIVAL, d2.total_cap())
+	t.eq("promoted brutes bring their own equipment", promoted, ["rail", "rearblast", "stamp"])
 	t.near("Normal director hp_scale equals stage threat", d2.hp_scale(), 1.25)
 	d2.set_run_tier_reader(func(): return 1)
 	t.near("HARD director hp_scale still equals stage threat (ruling al)", d2.hp_scale(), 1.25)
@@ -322,14 +350,16 @@ func _check_normal_behavioral_elites() -> void:
 	t.eq("arc_fence Normal brute keeps exact base max_hp (0 HP inflation)", [arc.max_hp, arc.hp], [plain.max_hp, plain.hp])
 	t.eq("slag_wake Normal brute keeps exact base max_hp (0 HP inflation)", [slag.max_hp, slag.hp], [plain.max_hp, plain.hp])
 	t.check("arc_fence brute shows distinct visual cue",
-		arc.elite_cue() != null and String(arc.elite_cue().get_meta("affix_cue_id", "")) == "arc_fence")
+		arc.elite_cue() != null and String(arc.elite_cue().get_meta("affix_id", "")) == "arc_fence")
 	t.check("slag_wake brute shows distinct visual cue",
-		slag.elite_cue() != null and String(slag.elite_cue().get_meta("affix_cue_id", "")) == "slag_wake")
+		slag.elite_cue() != null and String(slag.elite_cue().get_meta("affix_id", "")) == "slag_wake")
 
-	var arc_tele = arc._commit(Vector3(0.0, 0.0, 6.0))
+	arc.trigger_affix_warn(Vector3(0.0, 0.0, 6.0))
+	var arc_tele = arc.telegraph()
 	t.check("arc_fence commits LANE telegraph with warn >= 0.7 s",
 		arc_tele != null and arc_tele.shape == Telegraph.Shape.LANE and arc.warn_seconds >= 0.7)
-	var slag_tele = slag._commit(Vector3(0.0, 0.0, 6.0))
+	slag.trigger_affix_warn(Vector3(0.0, 0.0, 6.0))
+	var slag_tele = slag.telegraph()
 	t.check("slag_wake commits RING telegraph with warn >= 0.7 s",
 		slag_tele != null and slag_tele.shape == Telegraph.Shape.RING and slag.warn_seconds >= 0.7)
 
@@ -350,7 +380,8 @@ func _check_normal_behavioral_elites() -> void:
 	HazardHits.strike(self, func(p: Vector3) -> bool:
 		return Vector2(p.x - world_baited.global_position.x, p.z - world_baited.global_position.z).length() < 1.5,
 		"lightning", 25.0, 5.0, {})
-	game.combat._step_deferred_procs()
+	await physics_frame
+	await physics_frame
 	t.eq("world baited kill handler receives callback", [game.world.baited_kills, world_callbacks.size()], [1, 1])
 	t.check("world baited kill emits environment_baited_kill with source",
 		baited_signals.size() == 1 and baited_signals[0].cause == "lightning", str(baited_signals))

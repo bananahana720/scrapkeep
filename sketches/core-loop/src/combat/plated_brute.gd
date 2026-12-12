@@ -4,7 +4,6 @@ const EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 const SwingArc := preload("res://src/combat/swing_arc.gd")
 const CrackedCache := preload("res://src/world/cracked_cache.gd")
 const FxLibrary := preload("res://src/presentation/fx_library.gd")
-const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 const PLATING_SCALE := 0.6
 const SLAM_RADIUS := 6.0
@@ -107,31 +106,26 @@ func _configure(threat: float) -> void:
 	rest_seconds = 2.8
 	interruptible = false
 	affix = {}
-	var spec_affix := String(spec.get("affix", ""))
-	if spec_affix != "":
-		apply_elite_affix(spec_affix, int(spec.get("affix_world", 1)))
+
+
+func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
+	super(target_ref, terrain_ref, root_ref, live_ref, threat, spec_ref)
+	if not String(spec.get("affix", "")).is_empty():
+		apply_elite_affix(spec.affix, int(spec.get("affix_world", 1)))
 
 
 func _reset_tool_for_pool() -> void:
 	if is_instance_valid(_plate):
 		_plate.visible = true
-	if is_instance_valid(_affix_rig):
-		_affix_rig.queue_free()
-	_affix_rig = null
-	if has_meta("elite_affix"):
-		var affix_id := String(get_meta("elite_affix"))
-		var stat_meta: Dictionary = get_meta("elite_stat", {})
-		var tier := int(stat_meta.get("world", 1))
-		apply_elite_cue(affix_id, EliteAffixes.cue_color(affix_id))
-		_affix_rig = EliteAffixes.attach_affix_rig(_visual_parent(), affix_id, tier, radius, half_height, FlashGuard.on)
 	_pose()
 
 
-func reset_for_pool() -> void:
-	if is_instance_valid(_affix_rig):
-		_affix_rig.queue_free()
-	_affix_rig = null
-	super.reset_for_pool()
+func _affix_progress() -> float:
+	if not _affix_attack:
+		return 0.0
+	if phase == Phase.WARN:
+		return maxf(0.001, _warn_progress())
+	return 1.0 if phase == Phase.LIVE else 0.0
 
 
 func apply_elite_affix(affix_id: String, affix_world := 1) -> bool:
@@ -145,15 +139,12 @@ func apply_elite_affix(affix_id: String, affix_world := 1) -> bool:
 	set_meta("enemy_name", affix.name)
 	set_meta("elite_affix", affix_id)
 	set_meta("elite_stat", {"id": affix.stat, "value": get(affix.stat), "world": step + 1})
-	if _crew != null and is_instance_valid(_crew):
-		apply_elite_cue(affix_id, EliteAffixes.cue_color(affix_id))
-		_affix_rig = EliteAffixes.attach_affix_rig(_visual_parent(), affix_id, step + 1, radius, half_height, FlashGuard.on)
+	apply_elite_cue(affix_id, step + 1)
 	return true
 
 
 static var _warned_asset := false
 static var _shared: Dictionary = {}
-var _affix_rig: Node3D
 
 const GLYPH_AT := Vector3(0.0, -0.05, 1.42)
 const GLYPH_SIZE := 1.5
@@ -195,12 +186,6 @@ func _build_tool() -> void:
 	for child in crack.get_children():
 		if child is MeshInstance3D and child.material_override is StandardMaterial3D:
 			_dress_painted(child.material_override as StandardMaterial3D, true)
-	if has_meta("elite_affix"):
-		var affix_id := String(get_meta("elite_affix"))
-		var stat_meta: Dictionary = get_meta("elite_stat", {})
-		var tier := int(stat_meta.get("world", 1))
-		apply_elite_cue(affix_id, EliteAffixes.cue_color(affix_id))
-		_affix_rig = EliteAffixes.attach_affix_rig(_visual_parent(), affix_id, tier, radius, half_height, FlashGuard.on)
 
 
 static func _parts() -> Dictionary:
@@ -687,6 +672,3 @@ func _pose() -> void:
 	var rear_rest := _windup_rig.get_bone_rest(_rear_bone)
 	var tilt := Basis(Vector3.RIGHT, deg_to_rad(lean_deg) * rear)
 	_windup_rig.set_bone_pose_rotation(_rear_bone, (tilt * rear_rest.basis).get_rotation_quaternion())
-	if _affix_rig != null and is_instance_valid(_affix_rig):
-		var warn_u := clampf(_warn_progress(), 0.0, 1.0) if phase == Phase.WARN else (1.0 if phase == Phase.LIVE else 0.0)
-		EliteAffixes.step_affix_rig(_affix_rig, get_physics_process_delta_time(), warn_u, MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0, FlashGuard.on)

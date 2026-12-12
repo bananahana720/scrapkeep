@@ -1,7 +1,7 @@
 extends RefCounted
 
 const OPEN_PINNED := 5
-const UNTRACED_PINNED := 306
+const UNTRACED_PINNED := 300
 const DANGER_NOT_ACT_PINNED := 1
 
 const WORLD1_FILES := ["boss.gd", "stage_locks.gd", "overtime.gd", "called_shot.gd", "warden.gd", "stub_boss.gd", "miniboss.gd", "rogue.gd", "audio.gd", "juice.gd", "panel_fx.gd", "projectile.gd"]
@@ -126,8 +126,11 @@ const ACT := [
 		"script": "res://src/combat/counter.gd", "fn": "_voice", "token": "tele.mechanic_tag = Roster.voiced("},
 	{"facts": ["roster:swarm_remnant.tag"], "traced": false, "what": "the swarm's formation lane carries the tag",
 		"script": "res://src/combat/swarm_remnant.gd", "fn": "commit_formation_lane", "token": "lane.mechanic_tag = String("},
-	{"facts": ["affix:stamp", "affix:rail", "affix:rearblast"], "traced": false, "what": "the elite brute's telegraph carries the affix tag",
-		"script": "res://src/combat/plated_brute.gd", "fn": "_voice", "token": "tele.mechanic_tag = String(affix.mechanic_tag)"},
+	{"facts": ["affix:stamp", "affix:rail", "affix:rearblast", "affix:arc_fence", "affix:slag_wake", "affix:pressure_surge",
+			"affix:cave_tremor", "affix:burrow_ambush", "affix:rubble_shell", "affix:verb_brace", "affix:wind_shear", "affix:line_snare"],
+		"traced": true, "what": "The floor mark carries the equipment sound. The same attack raises the crest and reveals its name.",
+		"script": "res://src/combat/plated_brute.gd", "fn": "_voice", "token": "tele.mechanic_tag = String(affix.mechanic_tag)",
+		"also": [{"script": "res://src/combat/elite_affixes.gd", "fn": "step_affix_rig", "token": "badge.visible = u > 0.0", "what": "The warning appears above the equipment."}]},
 	{"facts": ["windup:lobber", "windup:hooker", "windup:ramp_flipper", "windup:boom_tender"], "traced": true, "what": "the enemy's windup glyph in its shape and hazard colour, drawn on the same call as the sound",
 		"script": "res://src/presentation/presentation.gd", "fn": "_show_windup", "token": "vfx.glyph(\"enemy_spawned\", facts.at"},
 	{"facts": ["windup:burrower", "windup:drill_crew", "windup:lamp_swarm", "windup:line_cutter", "windup:anchor_crew", "windup:kite_drone"], "traced": false, "what": "the enemy's windup glyph in its shape and hazard colour, drawn on the same call as the sound",
@@ -284,13 +287,13 @@ const NOT_ACT := [
 	{"why": "music, a class motif or a mood sound: the matching state is already on a card, the HUD or the world", "traced": false,
 		"facts": ["bank:babble", "bank:cannon_break", "bank:crater_hold", "bank:door_tick", "bank:kest_break", "bank:lift_hiss", "bank:mind_cannon", "bank:mind_kest", "bank:mind_rivet", "bank:mind_tally", "bank:mind_tarn", "bank:mind_wrong_cannon", "bank:mind_wrong_kest", "bank:mind_wrong_rivet", "bank:mind_wrong_sable", "bank:mind_wrong_tally", "bank:mind_wrong_tarn", "bank:rivet_break", "bank:sable_break", "bank:stinger_world_down5", "bank:stinger_world_up5", "bank:tally_break", "bank:tarn_break"]},
 	{"why": "a special's presence loop, spawn or death sting, or a landing after its warning: already in view or already warned", "traced": false,
-		"facts": ["bank:ballast_brace_slam", "bank:boiler_burst", "bank:cave_in_debris", "bank:dispatcher_break", "bank:dispatcher_presence", "bank:dispatcher_spawn", "bank:fleet_anvil", "bank:foreman_break", "bank:foreman_presence", "bank:foreman_spawn", "bank:gap_net_charge_live", "bank:jolt_layer_break", "bank:jolt_layer_fizzle", "bank:jolt_layer_jam", "bank:jolt_layer_presence", "bank:linker_break", "bank:linker_presence", "bank:linker_spawn", "bank:prop_crew_collapse", "bank:splitter_break_clean", "bank:splitter_break_split", "bank:splitter_presence", "bank:splitter_spawn", "site:prop_crew.gd:_build_tool:prop_crew_presence"]},
+		"facts": ["bank:ballast_brace_slam", "bank:cave_in_debris", "bank:dispatcher_break", "bank:dispatcher_presence", "bank:dispatcher_spawn", "bank:fleet_anvil", "bank:foreman_break", "bank:foreman_presence", "bank:foreman_spawn", "bank:gap_net_charge_live", "bank:jolt_layer_break", "bank:jolt_layer_fizzle", "bank:jolt_layer_jam", "bank:jolt_layer_presence", "bank:linker_break", "bank:linker_presence", "bank:linker_spawn", "bank:prop_crew_collapse", "bank:splitter_break_clean", "bank:splitter_break_split", "bank:splitter_presence", "bank:splitter_spawn", "site:prop_crew.gd:_build_tool:prop_crew_presence"]},
 	{"why": "echo of the ball's own break: destructibles.gd _shatter hides the piece and throws its shards in the same call that plays the family's sound", "traced": true,
 		"facts": ["bank:destructible_masonry", "bank:destructible_scrap", "bank:destructible_steel", "bank:destructible_wood"]},
 	{"why": "in the bank but no code in src/ plays it (checked by literal search): not heard today", "traced": true,
 		"facts": ["bank:ballast_brace_tell", "bank:gap_net_charge_tell"]},
 	{"why": "a stand-in no scanned fact names since wave 44: its rows (demo_slammed, skid_smashed, arc_slammed) now hear their own sound_next and keep it as their `sound` fallback (own_sounds_test checks each row hears its own). zap_hum still plays outside the scan: rows.gd maps electric element reactions to it (roster.gd also names it on the netcaster's row, but Rows.hold_of plays hold_net there)", "traced": true,
-		"facts": ["bank:kest_demo_knock", "bank:rivet_skid_plate", "bank:zap_hum"]},
+		"facts": ["bank:kest_demo_knock", "bank:rivet_skid_plate"]},
 	{"why": "a class's own version of a row's motif cue (ROWS gauge_charging, line_skill_fired, ultimate_peak), heard through Rows.resolve with the class in context; those rows' facts are where it fires and carry its twin", "traced": true,
 		"facts": ["bank:motif_accumulate_sable", "bank:motif_accumulate_rivet", "bank:motif_accumulate_kest", "bank:motif_accumulate_tarn",
 			"bank:motif_accumulate_tally", "bank:motif_accumulate_cannon", "bank:motif_accumulate_patch", "bank:motif_line_sable", "bank:motif_line_rivet", "bank:motif_line_kest",
@@ -298,7 +301,7 @@ const NOT_ACT := [
 			"bank:motif_stinger_kest", "bank:motif_stinger_tarn", "bank:motif_stinger_tally", "bank:motif_stinger_cannon", "bank:motif_stinger_patch"]},
 	{"why": "Patch (line_splicer) pilot kit, elemental status onset, active ability, bat-back return, and world environmental foley cues: echo the player's own action, visible elemental status, or visible world contraption", "traced": true,
 		"facts": ["bank:patch_splice_snap", "bank:patch_break", "bank:mind_patch", "bank:mind_wrong_patch", "bank:near_miss_whip_patch", "bank:pilot_unlocked_patch",
-			"bank:active_magnet_sling", "bank:active_slag_mortar", "bank:bat_return_clang", "bank:slag_sizzle", "bank:armor_crack",
+			"bank:active_magnet_sling", "bank:active_slag_mortar", "bank:bat_return_clang", "bank:slag_sizzle",
 			"bank:foley_w1_valve", "bank:foley_w1_gate", "bank:foley_w1_contraption",
 			"bank:foley_w2_valve", "bank:foley_w2_gate", "bank:foley_w2_contraption",
 			"bank:foley_w3_valve", "bank:foley_w3_gate", "bank:foley_w3_contraption"]},

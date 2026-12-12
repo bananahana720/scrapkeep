@@ -120,16 +120,18 @@ func _test_crafted_meshes() -> void:
 
 
 func _test_elite_affix_crowns_and_reduced_motion_trap() -> void:
-	for id in EliteAffixes.ALL_IDS:
-		var m1 := EliteAffixes.crown_mesh(id, 1)
-		var m3 := EliteAffixes.crown_mesh(id, 3)
-		t.check("crown ArrayMesh built for " + id, m1 is ArrayMesh and m3 is ArrayMesh and m1.get_surface_count() > 0)
+	for id in EliteAffixes.ROWS:
+		var mesh := EliteAffixes.crown_mesh(id)
+		t.check("crown ArrayMesh built for " + id, mesh is ArrayMesh and mesh.get_surface_count() > 0)
 	t.check("rank energy escalates across tiers", EliteAffixes.rank_energy(3) > EliteAffixes.rank_energy(1))
 	var host := Node3D.new()
 	root.add_child(host)
+	var first := EliteAffixes.attach_affix_rig(host, "arc_fence", 1, 1.8, 1.6)
+	var first_crown := first.get_node("AffixCrown") as MeshInstance3D
 	var rig := EliteAffixes.attach_affix_rig(host, "arc_fence", 3, 1.8, 1.6)
 	t.check("elite affix rig attached", rig != null)
 	var crown := rig.get_node("AffixCrown") as MeshInstance3D
+	t.check("higher tiers grow the same piece of equipment", crown.mesh == first_crown.mesh and crown.scale.x > first_crown.scale.x)
 	var yaw_before := crown.rotation.y
 	MotionPrefs.reduced_motion = false
 	EliteAffixes.step_affix_rig(rig, 0.2, 0.8, false)

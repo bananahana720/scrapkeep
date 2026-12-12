@@ -122,7 +122,7 @@ func _build_rank_signifier() -> void:
 	_rank_ornaments.name = "MinibossRankOrnaments"
 	_rank_crown = MeshInstance3D.new()
 	_rank_crown.name = "MinibossRankCrown"
-	_rank_crown.mesh = EliteAffixes.crown_mesh("stamp", 3)
+	_rank_crown.mesh = EliteAffixes.crown_mesh("stamp")
 	_rank_crown_mat = EnemyModelKit.dress_painted(Palette.solid(Palette.BRASS, FlashGuard.spike(0.18, 0.34), false), 1.4, true)
 	_rank_crown_mat.vertex_color_use_as_albedo = true
 	_rank_crown_mat.metallic = 0.48

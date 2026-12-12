@@ -251,15 +251,6 @@ func _check_baited_kill_tether_and_payoff() -> void:
 	_combat.heft_override = -1.0
 
 
-func _mesh_instances_under(node: Node) -> Array[MeshInstance3D]:
-	var out: Array[MeshInstance3D] = []
-	for child in node.get_children():
-		if child is MeshInstance3D:
-			out.append(child as MeshInstance3D)
-		out.append_array(_mesh_instances_under(child))
-	return out
-
-
 func _check_elite_affix_sculpted_silhouettes() -> void:
 	_clear_enemies()
 	var ball: Vector3 = _player.ball_position()
@@ -267,37 +258,31 @@ func _check_elite_affix_sculpted_silhouettes() -> void:
 	var signatures := {}
 	var boxes := {}
 	var brute = _combat.spawn_enemy("plated_brute", at)
-	for affix_id in EliteAffixes.ALL_IDS:
-		brute.apply_elite_cue(affix_id, EliteAffixes.cue_color(affix_id))
+	for affix_id in EliteAffixes.ROWS:
+		var row := EliteAffixes.row(affix_id)
+		var mounted := EliteAffixes.apply_to_enemy(brute, affix_id, row.biome)
 		var cue: Node3D = brute.elite_cue()
-		var meshes := _mesh_instances_under(cue) if cue != null else []
-		var bad_primitives := 0
-		var array_meshes := 0
-		var total_verts := 0
-		var aabb := AABB()
-		var have_box := false
-		for mi in meshes:
-			var m: Mesh = mi.mesh
-			if m is BoxMesh or m is CylinderMesh or m is SphereMesh or m is CapsuleMesh or m is PrismMesh:
-				bad_primitives += 1
-			if m is ArrayMesh:
-				array_meshes += 1
-				var am := m as ArrayMesh
-				for s in am.get_surface_count():
-					total_verts += am.surface_get_array_len(s)
-				var b := am.get_aabb()
-				aabb = b if not have_box else aabb.merge(b)
-				have_box = true
-		_t.check("elite affix %s builds sculpted ArrayMesh silhouette with 0 raw primitives" % affix_id,
-			cue != null and cue.name == "EliteAffixCue"
-			and String(cue.get_meta("affix_cue_id", "")) == affix_id
-			and bad_primitives == 0 and array_meshes >= 1 and total_verts >= 48
-			and aabb.size.x > 0.1 and aabb.size.y > 0.1 and aabb.size.z > 0.1,
-			"bad=%d arr=%d verts=%d aabb=%s" % [bad_primitives, array_meshes, total_verts, aabb])
-		var sig := "%d:%.2f:%.2f:%.2f:%.2f" % [total_verts, aabb.size.x, aabb.size.y, aabb.size.z, aabb.get_center().z]
-		signatures[sig] = affix_id
+		var rigs: Array = brute.visual_root().find_children("EliteAffix*", "Node3D", false, false)
+		_t.check("one rig for %s on re-equip" % affix_id, mounted and rigs == [cue], str(rigs))
+		var crown := cue.get_node_or_null("AffixCrown") as MeshInstance3D
+		var badge := cue.get_node_or_null("ShapeCarrier") as Label3D
+		var mesh := crown.mesh as ArrayMesh if crown != null else null
+		_t.check("one sculpted crown surface and a separate floor ring for " + affix_id,
+			cue.get_meta("affix_id", "") == affix_id and mesh != null and mesh.get_surface_count() == 1
+			and mesh.surface_get_array_len(0) >= 48 and cue.find_children("*", "MeshInstance3D", true, false).size() == 2,
+			str(cue))
+		if mesh == null:
+			return
+		var aabb := mesh.get_aabb()
+		_t.check("solid silhouette for " + affix_id, aabb.size[aabb.size.min_axis_index()] > 0.1, str(aabb))
+		_t.check("resting equipment needs no label for " + affix_id,
+			badge != null and badge.fixed_size and not badge.visible and badge.text == row.caption, str(badge))
+		EliteAffixes.step_affix_rig(cue, 0.1, 1.0)
+		_t.check("warning clears the moving crown for " + affix_id,
+			badge.visible and badge.position.y > (crown.transform * aabb).end.y + 0.25, str(badge.position))
+		signatures[hash(mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX])] = affix_id
 		boxes[affix_id] = aabb
-	_t.eq("all 5 elite affixes produce 5 distinct 3D silhouettes", signatures.size(), 5)
+	_t.eq("each elite has unique geometry", signatures.size(), EliteAffixes.ROWS.size())
 	_t.check("rail dorsal lance is narrow and long fore-to-aft",
 		(boxes["rail"] as AABB).size.x < 0.6 and (boxes["rail"] as AABB).size.z > 1.5,
 		str(boxes["rail"]))
@@ -313,6 +298,6 @@ func _check_elite_affix_sculpted_silhouettes() -> void:
 	_t.check("slag_wake twin exhausts rake aft (-Z)",
 		(boxes["slag_wake"] as AABB).position.z < -0.5 and (boxes["slag_wake"] as AABB).size.x > 1.0,
 		str(boxes["slag_wake"]))
-	brute.apply_elite_cue("", Palette.HAZARD)
+	brute.apply_elite_cue("")
 	_t.check("planted control: empty affix clears elite cue", brute.elite_cue() == null, "")
 	brute.free()

@@ -19,7 +19,6 @@ const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
 const HordePool := preload("res://src/combat/horde_pool.gd")
 const _Roster := preload("res://src/combat/roster.gd")
 const _EliteAffixes := preload("res://src/combat/elite_affixes.gd")
-const _MotionPrefs := preload("res://src/core/motion_prefs.gd")
 
 enum LodTier { NEAR = 0, MID = 1, FAR = 2 }
 const LOD_MID_STEP_S := 0.05
@@ -73,7 +72,6 @@ static var _attack_serial := 0
 static var _variables_by_script := {}
 static var _arrival_los_cache := {}
 static var _crack_mat: StandardMaterial3D = null
-static var _elite_cue_mats := {}
 static var _ink_70m: ShaderMaterial = null
 static var _horde_tag_frame := -1
 static var _next_unit_serial := 0
@@ -787,158 +785,17 @@ func absorbs_hit(_result: Dictionary) -> bool:
 	return false
 
 
-static var _elite_cue_meshes := {}
-
-
-func apply_elite_cue(affix_id: String, cue_color: Color) -> void:
-	if is_instance_valid(_elite_cue):
-		if _elite_cue.get_parent() != null:
-			_elite_cue.get_parent().remove_child(_elite_cue)
-		_elite_cue.queue_free()
-	_elite_cue = null
-	if affix_id == "":
-		return
-	var cue := Node3D.new()
-	cue.name = "EliteAffixCue"
-	cue.set_meta("affix_cue_id", affix_id)
-	var mesh_node := MeshInstance3D.new()
-	mesh_node.name = "Silhouette"
-	mesh_node.mesh = _elite_cue_mesh(affix_id)
-	var ckey := cue_color.to_html(true)
-	if not _elite_cue_mats.has(ckey):
-		_elite_cue_mats[ckey] = Palette.solid(cue_color, 1.6)
-	mesh_node.material_override = _elite_cue_mats[ckey]
-	mesh_node.position = Vector3(0.0, half_height + 0.55, 0.0)
-	cue.add_child(mesh_node)
-	_visual_parent().add_child(cue)
-	_elite_cue = cue
+func apply_elite_cue(affix_id: String, tier := 1) -> void:
+	_clear_elite_cue()
+	if not affix_id.is_empty():
+		_elite_cue = _EliteAffixes.attach_affix_rig(_visual_parent(), affix_id, tier, radius, half_height, FlashGuard.on)
 	_refresh_priority()
 
 
-static func _elite_cue_mesh(affix_id: String) -> ArrayMesh:
-	if _elite_cue_meshes.has(affix_id):
-		return _elite_cue_meshes[affix_id] as ArrayMesh
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	match affix_id:
-		"arc_fence":
-			_sculpt_arc_fence(st)
-		"slag_wake":
-			_sculpt_slag_wake(st)
-		"stamp":
-			_sculpt_stamp(st)
-		"rail":
-			_sculpt_rail(st)
-		"rearblast":
-			_sculpt_rearblast(st)
-		_:
-			_append_loft(st, [
-				_oct_ring(Vector3(0.0, -0.10, 0.0), 0.44, 0.14, 0.04, Basis.IDENTITY),
-				_oct_ring(Vector3(0.0, 0.02, 0.0), 0.50, 0.16, 0.05, Basis.IDENTITY),
-				_oct_ring(Vector3(0.0, 0.14, 0.0), 0.42, 0.12, 0.04, Basis.IDENTITY),
-			])
-	var built := st.commit()
-	_elite_cue_meshes[affix_id] = built
-	return built
-
-
-static func _sculpt_arc_fence(st: SurfaceTool) -> void:
-	for side in [-0.56, 0.56]:
-		_append_loft(st, [
-			_oct_ring(Vector3(side, -0.16, 0.0), 0.20, 0.20, 0.06, Basis.IDENTITY),
-			_oct_ring(Vector3(side, 0.08, 0.0), 0.15, 0.15, 0.05, Basis.IDENTITY),
-			_oct_ring(Vector3(side, 0.26, 0.0), 0.22, 0.22, 0.07, Basis.IDENTITY),
-			_oct_ring(Vector3(side, 0.36, 0.0), 0.13, 0.13, 0.04, Basis.IDENTITY),
-			_oct_ring(Vector3(side, 0.62, 0.0), 0.18, 0.18, 0.05, Basis.IDENTITY),
-			_oct_ring(Vector3(side, 0.72, 0.0), 0.10, 0.10, 0.03, Basis.IDENTITY),
-			_oct_ring(Vector3(side, 1.04, 0.0), 0.04, 0.04, 0.015, Basis.IDENTITY),
-		])
-	var x_basis := Basis(Vector3(0.0, 1.0, 0.0), Vector3(-1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0))
-	_append_loft(st, [
-		_oct_ring(Vector3(-0.62, 0.44, 0.0), 0.07, 0.09, 0.025, x_basis),
-		_oct_ring(Vector3(-0.22, 0.44, 0.0), 0.08, 0.10, 0.03, x_basis),
-		_oct_ring(Vector3(-0.14, 0.44, 0.0), 0.14, 0.15, 0.04, x_basis),
-		_oct_ring(Vector3(0.14, 0.44, 0.0), 0.14, 0.15, 0.04, x_basis),
-		_oct_ring(Vector3(0.22, 0.44, 0.0), 0.08, 0.10, 0.03, x_basis),
-		_oct_ring(Vector3(0.62, 0.44, 0.0), 0.07, 0.09, 0.025, x_basis),
-	])
-
-
-static func _sculpt_slag_wake(st: SurfaceTool) -> void:
-	var rake := Basis(Vector3.RIGHT, deg_to_rad(-26.0))
-	for side in [-0.46, 0.46]:
-		var base := Vector3(side, -0.14, -0.18)
-		_append_loft(st, [
-			_oct_ring(base + rake * Vector3(0.0, 0.0, 0.0), 0.20, 0.22, 0.06, rake),
-			_oct_ring(base + rake * Vector3(0.0, 0.20, 0.0), 0.15, 0.17, 0.05, rake),
-			_oct_ring(base + rake * Vector3(0.0, 0.56, 0.0), 0.14, 0.16, 0.045, rake),
-			_oct_ring(base + rake * Vector3(0.0, 0.72, 0.0), 0.23, 0.26, 0.07, rake),
-			_oct_ring(base + rake * Vector3(0.0, 0.88, 0.0), 0.20, 0.24, 0.06, rake),
-		])
-	var x_basis := Basis(Vector3(0.0, 1.0, 0.0), Vector3(-1.0, 0.0, 0.0), Vector3(0.0, 0.0, 1.0))
-	_append_loft(st, [
-		_oct_ring(Vector3(-0.46, -0.02, -0.22), 0.13, 0.16, 0.04, x_basis),
-		_oct_ring(Vector3(0.0, 0.04, -0.18), 0.17, 0.20, 0.05, x_basis),
-		_oct_ring(Vector3(0.46, -0.02, -0.22), 0.13, 0.16, 0.04, x_basis),
-	])
-
-
-static func _sculpt_stamp(st: SurfaceTool) -> void:
-	_append_loft(st, [
-		_oct_ring(Vector3(0.0, -0.16, -0.08), 0.26, 0.24, 0.07, Basis.IDENTITY),
-		_oct_ring(Vector3(0.0, 0.12, 0.04), 0.22, 0.22, 0.06, Basis.IDENTITY),
-		_oct_ring(Vector3(0.0, 0.34, 0.18), 0.30, 0.28, 0.08, Basis.IDENTITY),
-	])
-	var z_basis := Basis(Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, -1.0), Vector3(0.0, 1.0, 0.0))
-	_append_loft(st, [
-		_oct_ring(Vector3(0.0, 0.44, -0.28), 0.32, 0.18, 0.07, z_basis),
-		_oct_ring(Vector3(0.0, 0.46, 0.06), 0.44, 0.22, 0.08, z_basis),
-		_oct_ring(Vector3(0.0, 0.44, 0.48), 0.62, 0.26, 0.10, z_basis),
-		_oct_ring(Vector3(0.0, 0.40, 0.80), 0.56, 0.22, 0.09, z_basis),
-		_oct_ring(Vector3(0.0, 0.36, 0.96), 0.38, 0.14, 0.06, z_basis),
-	])
-	_append_loft(st, [
-		_oct_ring(Vector3(0.0, 0.64, 0.34), 0.36, 0.34, 0.09, Basis.IDENTITY),
-		_oct_ring(Vector3(0.0, 0.78, 0.40), 0.24, 0.22, 0.07, Basis.IDENTITY),
-	])
-
-
-static func _sculpt_rail(st: SurfaceTool) -> void:
-	_append_loft(st, [
-		_oct_ring(Vector3(0.0, -0.14, 0.04), 0.18, 0.74, 0.06, Basis.IDENTITY),
-		_oct_ring(Vector3(0.0, 0.14, 0.08), 0.16, 0.92, 0.05, Basis.IDENTITY),
-		_oct_ring(Vector3(0.0, 0.46, -0.02), 0.11, 0.82, 0.04, Basis.IDENTITY),
-		_oct_ring(Vector3(0.0, 0.76, -0.22), 0.07, 0.56, 0.025, Basis.IDENTITY),
-		_oct_ring(Vector3(0.0, 0.96, -0.44), 0.035, 0.24, 0.012, Basis.IDENTITY),
-	])
-	var z_basis := Basis(Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, -1.0), Vector3(0.0, 1.0, 0.0))
-	for side in [-0.15, 0.15]:
-		_append_loft(st, [
-			_oct_ring(Vector3(side, 0.24, -0.78), 0.05, 0.06, 0.015, z_basis),
-			_oct_ring(Vector3(side, 0.24, 0.52), 0.06, 0.07, 0.02, z_basis),
-			_oct_ring(Vector3(side, 0.20, 1.08), 0.03, 0.035, 0.01, z_basis),
-		])
-
-
-static func _sculpt_rearblast(st: SurfaceTool) -> void:
-	var z_basis := Basis(Vector3(1.0, 0.0, 0.0), Vector3(0.0, 0.0, -1.0), Vector3(0.0, 1.0, 0.0))
-	_append_loft(st, [
-		_oct_ring(Vector3(0.0, 0.18, 0.16), 0.22, 0.16, 0.06, z_basis),
-		_oct_ring(Vector3(0.0, 0.20, -0.14), 0.36, 0.24, 0.09, z_basis),
-		_oct_ring(Vector3(0.0, 0.24, -0.58), 0.54, 0.34, 0.14, z_basis),
-		_oct_ring(Vector3(0.0, 0.26, -0.96), 0.68, 0.40, 0.17, z_basis),
-		_oct_ring(Vector3(0.0, 0.26, -1.12), 0.60, 0.34, 0.14, z_basis),
-	])
-	_append_loft(st, [
-		_oct_ring(Vector3(0.0, 0.56, -0.44), 0.10, 0.26, 0.03, Basis.IDENTITY),
-		_oct_ring(Vector3(0.0, 0.78, -0.82), 0.06, 0.22, 0.02, Basis.IDENTITY),
-	])
-	for side in [-1.0, 1.0]:
-		var fin_basis := Basis(Vector3.FORWARD, deg_to_rad(side * -32.0))
-		_append_loft(st, [
-			_oct_ring(Vector3(side * 0.52, 0.22, -0.52), 0.06, 0.24, 0.02, fin_basis),
-			_oct_ring(Vector3(side * 0.74, 0.16, -0.88), 0.04, 0.20, 0.015, fin_basis),
-		])
+func _clear_elite_cue() -> void:
+	if is_instance_valid(_elite_cue):
+		_elite_cue.queue_free()
+	_elite_cue = null
 
 
 static func _oct_ring(center: Vector3, hx: float, hz: float, ch: float, basis: Basis) -> Array[Vector3]:
@@ -1122,14 +979,7 @@ func _exit_tree() -> void:
 		_reaction_bus.enemy_struck.disconnect(_on_reaction_hit)
 	_facts_end(true)
 	_clear_telegraph()
-	if is_instance_valid(_elite_cue):
-		_elite_cue.queue_free()
-	_elite_cue = null
-	if has_meta("affix_rig"):
-		var rig := get_meta("affix_rig") as Node3D
-		if is_instance_valid(rig):
-			rig.queue_free()
-		remove_meta("affix_rig")
+	_clear_elite_cue()
 	_release_status_rig_to_pool()
 
 
@@ -1176,14 +1026,7 @@ func reset_for_pool() -> void:
 	_reaction_bus = null
 	_clear_telegraph()
 	_release_status_rig_to_pool()
-	if is_instance_valid(_elite_cue):
-		_elite_cue.queue_free()
-	_elite_cue = null
-	if has_meta("affix_rig"):
-		var rig := get_meta("affix_rig") as Node3D
-		if is_instance_valid(rig):
-			rig.queue_free()
-		remove_meta("affix_rig")
+	_clear_elite_cue()
 	for meta_key in ["elite_affix", "elite_stat", "elite_shove", "elite_pack", "affix_world", "affix_biome", "affix_shape_carrier", "affix_caption_px", "_juice_number_key"]:
 		if has_meta(meta_key):
 			remove_meta(meta_key)
@@ -1785,12 +1628,12 @@ func _lod_base_step(dt: float) -> void:
 			var step_dt := dt * float(stride)
 			_update_status_visuals(step_dt)
 			_update_reaction(step_dt)
-			_step_non_brute_affix_rig(step_dt)
+			step_affix_rig(step_dt)
 			_facts_poll()
 	else:
 		_update_status_visuals(dt)
 		_update_reaction(dt)
-		_step_non_brute_affix_rig(dt)
+		step_affix_rig(dt)
 		_facts_poll()
 	if tint_state == "amber" and _pulses():
 		_pulse_rim(dt)
@@ -1799,24 +1642,12 @@ func _lod_base_step(dt: float) -> void:
 
 
 func step_affix_rig(dt: float) -> void:
-	_step_non_brute_affix_rig(dt)
+	if _elite_cue != null:
+		_EliteAffixes.step_affix_rig(_elite_cue, dt, _affix_progress(), EnemyMotion.motion_scale <= 0.0, FlashGuard.on)
 
 
-func _step_non_brute_affix_rig(dt: float) -> void:
-	if not has_meta("affix_rig"):
-		return
-	var rig := get_meta("affix_rig") as Node3D
-	if not is_instance_valid(rig):
-		remove_meta("affix_rig")
-		return
-	var warn_u := 0.0
-	var ph = get("phase")
-	if ph != null:
-		if int(ph) == 1 and has_method("_warn_progress"):
-			warn_u = clampf(float(call("_warn_progress")), 0.0, 1.0)
-		elif int(ph) == 2:
-			warn_u = 1.0
-	_EliteAffixes.step_affix_rig(rig, dt, warn_u, _MotionPrefs.reduced_motion or EnemyMotion.motion_scale <= 0.0, FlashGuard.on)
+func _affix_progress() -> float:
+	return 0.0
 
 
 func _dress_bake() -> void:
@@ -2181,10 +2012,6 @@ func set_proxy_rendered(proxied: bool) -> void:
 		_status_rig.visible = false
 	if is_instance_valid(_elite_cue) and _elite_cue.visible != want_vis:
 		_elite_cue.visible = want_vis
-	if has_meta("affix_rig"):
-		var rig := get_meta("affix_rig") as Node3D
-		if is_instance_valid(rig) and rig.visible != want_vis:
-			rig.visible = want_vis
 
 
 func is_proxy_rendered() -> bool:
@@ -3017,7 +2844,6 @@ static func _heat_wisp_mesh() -> ArrayMesh:
 
 static func reset_for_tests() -> void:
 	_knocked_watch.clear()
-	_elite_cue_meshes.clear()
 	_crack_fracture_mesh_cache = null
 	_frost_collar_mesh_cache = null
 	_frost_glaze_mesh_cache = null
@@ -3032,7 +2858,6 @@ static func reset_for_tests() -> void:
 	_frame_mask = null
 	_arrival_los_cache.clear()
 	_crack_mat = null
-	_elite_cue_mats.clear()
 	_ink_70m = null
 	_horde_tag_frame = -1
 	_next_unit_serial = 0

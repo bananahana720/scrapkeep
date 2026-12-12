@@ -133,7 +133,7 @@ var _spike_time := 0.0
 var _pack_seq := 0
 var _arrivals_made := 0
 var _elite_packs_made := 0
-var _normal_affix_serial := 0
+var all_packs_elite := false
 var _next_pack := {}
 var _last_pack_id := ""
 var _last_was_elite := false
@@ -189,19 +189,6 @@ func current_stage() -> int:
 
 func normal_affix_active() -> bool:
 	return EliteAffixes.normal_eligible(current_stage(), stage_time)
-
-
-func normal_affix_for_spawn(spawn: Dictionary) -> String:
-	if run_tier() >= RunTier.HARD or not normal_affix_active():
-		return ""
-	if not bool(spawn.get("elite", false)):
-		return ""
-	var kind_idx := int(spawn.get("kind", -1))
-	if kind_idx < 0 or kind_idx >= KIND_NAMES.size():
-		return ""
-	var chosen := EliteAffixes.for_world(world, _normal_affix_serial)
-	_normal_affix_serial += 1
-	return chosen
 
 
 func difficulty_coefficient() -> float:
@@ -539,7 +526,8 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 	else:
 		extra = 0
 	var queued := 0
-	var affixed := false
+	var elite_pack := is_elite or all_packs_elite
+	var affixed := all_packs_elite or (is_elite and (run_tier() >= RunTier.HARD or world >= DIG_WORLD or normal_affix_active()))
 	var heading := (at - ball).normalized() if at.distance_to(ball) > 0.1 else Vector2.RIGHT
 	var side := Vector2(-heading.y, heading.x)
 	var riders := {}
@@ -570,13 +558,16 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 			if spot == Vector2.INF or not _park_safe(spot) or spot.distance_to(ball) < MIN_GAP or not _pack_gap(spot, assigned):
 				continue
 		var arrival := {"kind": kind, "at": spot, "left": ARRIVAL, "pack": _pack_seq}
-		if is_elite:
+		if elite_pack:
 			arrival["elite"] = true
 		if riders.has(i):
 			arrival["rider"] = true
-		if is_elite and (run_tier() >= RunTier.HARD or world >= DIG_WORLD or normal_affix_active()):
-			arrival["affix"] = EliteAffixes.for_world(world, _elite_packs_made + i)
-			affixed = true
+		if affixed:
+			var serial := _elite_packs_made + i
+			if all_packs_elite and not is_elite and kinds[i] == "plated_brute":
+				arrival["affix"] = EliteAffixes.IDS[serial % EliteAffixes.IDS.size()]
+			else:
+				arrival["affix"] = EliteAffixes.for_world(world, serial)
 		arrivals.append(arrival)
 		assigned.append(spot)
 		queued += 1
@@ -584,7 +575,7 @@ func _place_pack(at: Vector2, kinds: Array, ball: Vector2, is_elite := false, ro
 			extras_placed += 1
 	if _park_map == null or queued > 0:
 		_pack_seq += 1
-	if affixed:
+	if affixed and queued > 0:
 		_elite_packs_made += 1
 	return queued
 

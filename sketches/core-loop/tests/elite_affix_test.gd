@@ -49,7 +49,8 @@ func _run() -> void:
 	quit(t.verdict())
 
 func _records() -> void:
-	t.eq("exactly three affixes", Affixes.ROWS.size(), 3)
+	t.eq("all three original brute attacks", Affixes.IDS, EXPECTED.keys())
+	t.eq("twelve pieces of elite equipment", Affixes.ROWS.size(), 12)
 	t.check("tier-0 row unchanged", not RunTier.row(0).has("elite_stats"))
 	t.eq("hard flat elite stat row", RunTier.row(1).get("elite_stats"), {"plating": 30.0})
 	var tags := []
@@ -212,6 +213,9 @@ func _biome_affix_runtime() -> void:
 			var tele = brute.telegraph()
 			t.check("biome affix %s commits telegraph" % affix_id, tele != null)
 			if tele != null:
+				brute.step_affix_rig(0.0)
+				var badge := brute.elite_cue().get_node("ShapeCarrier") as Label3D
+				t.check("biome affix %s announces its own attack" % affix_id, badge.visible and badge.text == row.caption)
 				t.eq("biome affix %s telegraph type" % affix_id, tele.type, int(row.telegraph))
 				t.eq("biome affix %s mechanic tag" % affix_id, tele.mechanic_tag, String(row.mechanic_tag))
 				if tele.shape == Telegraph.Shape.RING:
@@ -234,7 +238,7 @@ func _biome_affix_runtime() -> void:
 	var base_walk := float(hooker.get("walk_speed"))
 	t.check("non-brute apply_to_enemy succeeds", Affixes.apply_to_enemy(hooker, "pressure_surge", 3))
 	t.check("non-brute walk_speed updated", float(hooker.get("walk_speed")) > base_walk)
-	var rig := hooker.get_meta("affix_rig", null) as Node3D
+	var rig := hooker.elite_cue() as Node3D
 	t.check("non-brute affix_rig attached under visual_root", is_instance_valid(rig) and rig.get_parent() == hooker.visual_root())
 	var crown := rig.get_node_or_null("AffixCrown") as Node3D if is_instance_valid(rig) else null
 	var rot_before := crown.rotation.y if crown != null else 0.0
@@ -322,6 +326,8 @@ func _solo(id: String, world: int) -> void:
 		# The next attack remains the original slam.
 		enemy._end()
 		enemy._warn(Vector3.LEFT * 3.0)
+		enemy.step_affix_rig(0.0)
+		t.check("ordinary slam has no affix caption", not enemy.elite_cue().get_node("ShapeCarrier").visible)
 		t.check("original slam retained", not enemy._affix_attack and enemy.telegraph().radius == Brute.SLAM_RADIUS)
 		await process_frame
 		await process_frame

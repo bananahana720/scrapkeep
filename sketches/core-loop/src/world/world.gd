@@ -93,7 +93,6 @@ var _picks_opened := {}
 var _picks_waiting: Array[int] = []
 var _class_picks_owed := 0
 var _pressure := -1.0
-var _affix_serial := 0
 const BUILD_REFRESH := 1.0
 var _build_clock := BUILD_REFRESH
 var _vault_pending := false
@@ -896,6 +895,7 @@ func _step_director(delta: float) -> void:
 	var ball: Vector3 = ctx.player.ball_position()
 	var v: Vector3 = ctx.player.state.velocity
 	var forward: Vector3 = ctx.heading()
+	director.all_packs_elite = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("all_packs_elite")
 	var due: Array = director.advance(delta, alive, Vector2(ball.x, ball.z), Vector2(v.x, v.z), Vector2(forward.x, forward.z))
 	for tier in director.take_threat_rises():
 		ctx.events.threat_rose.emit(tier)
@@ -904,7 +904,6 @@ func _step_director(delta: float) -> void:
 		if Director.KIND_NAMES[arrival["kind"]] == "dispatcher":
 			terrain.prepare_perches()
 			break
-	var all_elite: bool = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("all_packs_elite")
 	var double_shift: bool = ctx.run != null and ctx.run.has_method("override_on") and ctx.run.override_on("half_guard_double_count")
 	var hp_mult := 0.5 if double_shift else 1.0
 	for spawn in due:
@@ -913,11 +912,6 @@ func _step_director(delta: float) -> void:
 		var at: Vector2 = spawn["at"]
 		var kind_name: String = Director.KIND_NAMES[spawn["kind"]]
 		var affix := String(spawn.get("affix", ""))
-		if affix == "":
-			affix = director.normal_affix_for_spawn(spawn)
-		if all_elite and affix == "":
-			affix = EliteAffixes.for_world(director.world, _affix_serial)
-			_affix_serial += 1
 		var copies := 2 if double_shift and kind_name != "dispatcher" else 1
 		for copy_idx in copies:
 			var offset := Vector2(2.6, 0.0) if copy_idx == 1 else Vector2.ZERO
@@ -932,7 +926,7 @@ func _step_director(delta: float) -> void:
 					EliteAffixes.apply_to_enemy(enemy, affix, director.world)
 				enemy.set_meta("pack_seq", int(spawn.get("pack", -1)))
 				locks.note_member(enemy, int(spawn.get("pack", -1)), spawn.get("rider", false))
-			if (spawn.get("elite", false) or all_elite) and enemy != null:
+			if spawn.get("elite", false) and enemy != null:
 				enemy.set_meta("elite_pack", true)
 	var pressure: float = minf(1.0, director.pressure(alive) + events.pressure_bonus())
 	if absf(pressure - _pressure) >= PRESSURE_STEP:

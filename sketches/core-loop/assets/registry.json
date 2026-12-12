@@ -2372,6 +2372,138 @@
    }
   },
   {
+   "id": "elite_crest_arc_fence",
+   "path": "res://assets/models/elite_crests/arc_fence.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/combat/elite_affixes.gd",
+   "provenance": {
+    "recipe": "tools/blender/elite_crests.py",
+    "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
+   }
+  },
+  {
+   "id": "elite_crest_burrow_ambush",
+   "path": "res://assets/models/elite_crests/burrow_ambush.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/combat/elite_affixes.gd",
+   "provenance": {
+    "recipe": "tools/blender/elite_crests.py",
+    "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
+   }
+  },
+  {
+   "id": "elite_crest_cave_tremor",
+   "path": "res://assets/models/elite_crests/cave_tremor.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/combat/elite_affixes.gd",
+   "provenance": {
+    "recipe": "tools/blender/elite_crests.py",
+    "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
+   }
+  },
+  {
+   "id": "elite_crest_line_snare",
+   "path": "res://assets/models/elite_crests/line_snare.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/combat/elite_affixes.gd",
+   "provenance": {
+    "recipe": "tools/blender/elite_crests.py",
+    "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
+   }
+  },
+  {
+   "id": "elite_crest_pressure_surge",
+   "path": "res://assets/models/elite_crests/pressure_surge.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/combat/elite_affixes.gd",
+   "provenance": {
+    "recipe": "tools/blender/elite_crests.py",
+    "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
+   }
+  },
+  {
+   "id": "elite_crest_rail",
+   "path": "res://assets/models/elite_crests/rail.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/combat/elite_affixes.gd",
+   "provenance": {
+    "recipe": "tools/blender/elite_crests.py",
+    "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
+   }
+  },
+  {
+   "id": "elite_crest_rearblast",
+   "path": "res://assets/models/elite_crests/rearblast.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/combat/elite_affixes.gd",
+   "provenance": {
+    "recipe": "tools/blender/elite_crests.py",
+    "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
+   }
+  },
+  {
+   "id": "elite_crest_rubble_shell",
+   "path": "res://assets/models/elite_crests/rubble_shell.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/combat/elite_affixes.gd",
+   "provenance": {
+    "recipe": "tools/blender/elite_crests.py",
+    "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
+   }
+  },
+  {
+   "id": "elite_crest_slag_wake",
+   "path": "res://assets/models/elite_crests/slag_wake.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/combat/elite_affixes.gd",
+   "provenance": {
+    "recipe": "tools/blender/elite_crests.py",
+    "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
+   }
+  },
+  {
+   "id": "elite_crest_stamp",
+   "path": "res://assets/models/elite_crests/stamp.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/combat/elite_affixes.gd",
+   "provenance": {
+    "recipe": "tools/blender/elite_crests.py",
+    "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
+   }
+  },
+  {
+   "id": "elite_crest_verb_brace",
+   "path": "res://assets/models/elite_crests/verb_brace.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/combat/elite_affixes.gd",
+   "provenance": {
+    "recipe": "tools/blender/elite_crests.py",
+    "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
+   }
+  },
+  {
+   "id": "elite_crest_wind_shear",
+   "path": "res://assets/models/elite_crests/wind_shear.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/combat/elite_affixes.gd",
+   "provenance": {
+    "recipe": "tools/blender/elite_crests.py",
+    "concept_reference": "enemies_4angle/enemy_plated_brute_ref.png"
+   }
+  },
+  {
    "id": "fabricator_hoop",
    "path": "res://assets/models/fabricator_hoop.glb",
    "class": "landmark",
@@ -44694,6 +44826,18 @@
   "dry_wash_1500x4x60",
   "dry_wash_1500x4x60_detail1",
   "dry_wash_1500x4x60_detail2",
+  "elite_crest_arc_fence",
+  "elite_crest_burrow_ambush",
+  "elite_crest_cave_tremor",
+  "elite_crest_line_snare",
+  "elite_crest_pressure_surge",
+  "elite_crest_rail",
+  "elite_crest_rearblast",
+  "elite_crest_rubble_shell",
+  "elite_crest_slag_wake",
+  "elite_crest_stamp",
+  "elite_crest_verb_brace",
+  "elite_crest_wind_shear",
   "enemy_anchor_crew",
   "enemy_ballast_heavy",
   "enemy_bola_thrower_tripo",

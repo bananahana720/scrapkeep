@@ -147,7 +147,7 @@ func _check_biome_affixes_and_shape_carriers() -> void:
 				not r.is_empty() and SfxBank.has_recipe(String(r.get("mechanic_tag", "")))
 				and EliteAffixes.shape_carrier(id) != ""
 				and EliteAffixes.caption_px(id) >= WordBudget.CAPTION_MIN_PX
-				and EliteAffixes.crown_mesh(id, 1).get_surface_count() > 0, str(r))
+				and EliteAffixes.crown_mesh(id).get_surface_count() > 0, str(r))
 
 	# Verify non-brute units receive biome affixes and shape carrier nodes (no plated_brute gate, no flat plated W2 fallback).
 	for w in [1, 2, 3]:
