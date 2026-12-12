@@ -5,6 +5,6 @@
   {"id": "pit_mb_mid", "at": [-360, -232], "radius_m": 38, "near": "slickrock_15", "third": "mid", "miniboss": "swarm_remnant"}],
  "risk_rows": [
   {"id": "pit_east_benches", "route": "east_benches", "hazards": ["tailings_slump"], "reward": "east_dive",
-   "payload": {"kind": "relic_vault", "cores": 1, "rarities": ["rare", "relic"], "high_impact": true}},
+   "payload": {"kind": "relic_vault", "cores": 1, "at": [328, 152]}},
   {"id": "pit_eruption_lip", "route": "eruption_lip", "hazards": ["deep_adit_wakes"], "reward": "eruption_lip",
-   "payload": {"kind": "cursed_altar", "tier": 2, "cores": 1, "rarities": ["rare", "relic"], "high_impact": true}}]}
+   "payload": {"kind": "cursed_altar", "tier": 2, "cores": 1, "at": [216, 344]}}]}

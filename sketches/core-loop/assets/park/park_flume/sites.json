@@ -5,4 +5,4 @@
   {"id": "flume_mb_mid", "at": [-104, -96], "radius_m": 40, "near": "rim_road", "third": "mid", "miniboss": "reactor_relic"}],
  "risk_rows": [
   {"id": "flume_rim_bend", "route": "rim_mid", "hazards": ["bend_relic_wakes"], "reward": "rim_flow_drop",
-   "payload": {"kind": "double_core_cache", "cores": 2, "rarities": ["rare"], "high_impact": true}}]}
+   "payload": {"kind": "double_core_cache", "cores": 2, "at": [-56, -80]}}]}

@@ -6,4 +6,4 @@
   {"id": "crown_mb_late", "at": [-16, -48], "radius_m": 38, "near": "meander_bend", "third": "late", "miniboss": "mind_hand"}],
  "risk_rows": [
   {"id": "crown_west_alcove", "route": "west", "hazards": ["needle_strikes"], "reward": "alcove_ledge",
-   "payload": {"kind": "cursed_altar", "tier": 3, "cores": 2, "rarities": ["rare", "relic"], "high_impact": true}}]}
+   "payload": {"kind": "cursed_altar", "tier": 3, "cores": 2, "at": [-216, -96]}}]}

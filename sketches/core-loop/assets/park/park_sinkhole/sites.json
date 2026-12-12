@@ -6,4 +6,4 @@
   {"id": "sinkhole_mb_late", "at": [16, -256], "radius_m": 38, "near": "upper_tube_cap", "third": "late", "miniboss": "swarm_remnant"}],
  "risk_rows": [
   {"id": "sinkhole_west_gallery", "route": "west_gallery", "hazards": ["cenote_drain"], "reward": "west_gallery_kicker",
-   "payload": {"kind": "double_core_cache", "cores": 2, "rarities": ["rare"], "high_impact": true}}]}
+   "payload": {"kind": "double_core_cache", "cores": 2, "at": [-224, -208]}}]}

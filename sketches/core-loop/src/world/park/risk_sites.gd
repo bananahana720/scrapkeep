@@ -212,8 +212,9 @@ static func _risk_rows(out: Array, list, park: Dictionary) -> void:
 			out.append("%s: reward %s is on the shared path" % [id, str(reward)])
 		elif taken.has(spot):
 			out.append("%s: reward %s is also on route %s" % [id, str(reward), taken[spot]])
-		if row.has("payload"):
-			_validate_payload(out, id, row["payload"], rows, acts)
+		var error := _payload_error(row.get("payload"), park)
+		if error != "":
+			out.append("%s: %s" % [id, error])
 	var ids := vias.keys()
 	if ids.size() == 2:
 		var first: Array = vias[ids[0]]
@@ -252,87 +253,33 @@ static func _blocked(graph: ParkGraph, node: int, foot: Dictionary) -> String:
 	return ""
 
 
-static func _validate_payload(out: Array, row_id: String, payload, rows: Dictionary, acts: Dictionary) -> void:
-	if not payload is Dictionary:
-		out.append("%s: payload is not a dictionary" % row_id)
-		return
-	var kind := String(payload.get("kind", ""))
-	if not kind in RISK_PAYLOAD_KINDS:
-		out.append("%s: payload kind %s is not in %s" % [row_id, kind, str(RISK_PAYLOAD_KINDS)])
-	var cores := int(payload.get("cores", 0))
-	if cores < 0 or cores > 4:
-		out.append("%s: payload cores %d out of range" % [row_id, cores])
-	if kind == "cursed_altar":
-		var tier := int(payload.get("tier", 1))
-		if tier < 1 or tier > 3:
-			out.append("%s: cursed_altar tier %d out of 1..3" % [row_id, tier])
-	if payload.has("site"):
-		var s := String(payload["site"])
-		if not rows.has(s) and not acts.has(s):
-			out.append("%s: payload site %s is not a park or activity row" % [row_id, s])
+static func _count(value, limit: int) -> bool:
+	return (value is int or value is float) and value >= 1 and value <= limit and value == floorf(value)
 
 
-static func validate_payloads(sites: Dictionary, park: Dictionary) -> Array:
-	var out := []
-	var rows := _index(park.get("park_rows", []))
-	var acts := _index(park.get("activity_rows", []))
-	var list = sites.get("risk_rows", [])
-	if not list is Array or list.is_empty():
-		return ["risk_rows: missing"]
-	for row in list:
-		if not row is Dictionary:
-			out.append("risk_rows: non-dict entry")
-			continue
-		var rid := String(row.get("id", ""))
-		if not row.has("payload"):
-			out.append("%s: missing risk_rows payload" % rid)
-			continue
-		_validate_payload(out, rid, row["payload"], rows, acts)
-		var reward := String(row.get("reward", ""))
-		var site_id := String(row["payload"].get("site", reward))
-		var target: Dictionary = rows.get(site_id, acts.get(site_id, {}))
-		if not row["payload"].has("at") and (target.is_empty() or not target.get("at") is Array):
-			out.append("%s: payload has no world coordinate" % rid)
-	return out
+static func _payload_error(payload, park: Dictionary) -> String:
+	if not payload is Dictionary or payload.get("kind") not in RISK_PAYLOAD_KINDS:
+		return "missing or unknown reward"
+	if not _count(payload.get("cores"), 4):
+		return "reward needs 1 to 4 cores"
+	if payload.kind == "cursed_altar" and not _count(payload.get("tier"), 3):
+		return "altar needs a price tier"
+	var at = payload.get("at")
+	if not at is Array or at.size() != 2 or not at.all(func(v): return (v is int or v is float) and is_finite(v)):
+		return "missing or invalid reward position"
+	if not _in_rect(_at(payload), park.get("play_rect", [])):
+		return "reward outside play area"
+	return ""
 
 
-static func risk_payloads(map_id: String, park := {}) -> Array:
+static func risk_payloads(map_id: String, park: Dictionary) -> Array:
 	var data: Dictionary = read(map_id).get("data", {})
-	if data.is_empty():
-		return []
-	var rows := _index(park.get("park_rows", []))
-	var acts := _index(park.get("activity_rows", []))
 	var out := []
 	for row in data.get("risk_rows", []):
-		if not row is Dictionary or not row.has("payload") or not row["payload"] is Dictionary:
+		if not row is Dictionary or _payload_error(row.get("payload"), park) != "":
 			continue
-		var p: Dictionary = row["payload"]
-		var reward := String(row.get("reward", ""))
-		var site_id := String(p.get("site", reward))
-		var target: Dictionary = rows.get(site_id, acts.get(site_id, {}))
-		var at := Vector2.ZERO
-		var has_at := false
-		if p.get("at") is Array and p["at"].size() >= 2:
-			at = Vector2(float(p["at"][0]), float(p["at"][1]))
-			has_at = true
-		elif not target.is_empty() and target.get("at") is Array and target["at"].size() >= 2:
-			at = Vector2(float(target["at"][0]), float(target["at"][1]))
-			has_at = true
-		if not has_at:
-			continue
-		var rarities: Array = []
-		for r in p.get("rarities", ["rare"]):
-			rarities.append(String(r))
-		out.append({
-			"id": String(row.get("id", "")),
-			"kind": String(p.get("kind", "relic_vault")),
-			"route": String(row.get("route", "")),
-			"reward": reward,
-			"site": site_id,
-			"at": at,
-			"tier": int(p.get("tier", 1)),
-			"cores": int(p.get("cores", 1)),
-			"rarities": rarities,
-			"high_impact": bool(p.get("high_impact", true)),
-		})
+		var reward: Dictionary = row.payload.duplicate()
+		reward.at = _at(reward)
+		reward.id = row.id
+		out.append(reward)
 	return out

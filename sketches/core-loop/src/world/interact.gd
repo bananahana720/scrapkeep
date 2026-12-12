@@ -83,6 +83,8 @@ func _spawn_device_on_ground(stage: int, spec: Dictionary, relic_only := false) 
 		device.global_position = ground.call(at.x, at.y, 0.0) if ground.is_valid() else Vector3(at.x, 0.0, at.y)
 	var face: Vector2 = spec.get("face", Vector2(0.0, 1.0))
 	device.rotation.y = atan2(face.x, face.y)
+	if relic_only and spec.has("risk"):
+		spec.hook = device.global_position + Vector3.UP * PocketDraw.CACHE_HOOK_M
 	device.setup(ctx, self, spec)
 	_owned.append(device)
 	devices.append(device)
@@ -134,8 +136,6 @@ func _place_park_extras(stage: int) -> void:
 			var face := (spawn_at - pat).normalized()
 			if face.length_squared() < 0.01:
 				face = Vector2(0.0, -1.0)
-			if payload.kind not in RiskSites.RISK_PAYLOAD_KINDS:
-				continue
 			var offer := {"id": pid, "at": pat, "face": face, "risk": payload, "device": "cracked_cache"}
 			if payload.kind == "cursed_altar":
 				offer.merge({"device": "blood_shrine", "tier": payload.tier, "pay": "health", "owner": "gamble"}, true)

@@ -55,7 +55,7 @@ func _d10_risk_payloads() -> void:
 		var g = ParkGraph.read("res://assets/park/%s/graph.bin" % map_id)
 		var sites: Dictionary = RiskSites.read(map_id).get("data", {})
 		_t.eq("%s RiskSites.validate clean" % map_id, RiskSites.validate(sites, map.park, g), [])
-		_t.eq("%s RiskSites.validate_payloads clean" % map_id, RiskSites.validate_payloads(sites, map.park), [])
+		_t.eq("%s each risk route resolves to one prize" % map_id, RiskSites.risk_payloads(map_id, map.park).size(), sites.risk_rows.size())
 		var payloads := RiskSites.risk_payloads(map_id, map.park)
 		_t.check("%s exposes >= 1 risk payload" % map_id, not payloads.is_empty(), str(payloads.size()))
 		for p in payloads:
@@ -70,7 +70,11 @@ func _d10_risk_payloads() -> void:
 	var dam_sites: Dictionary = RiskSites.read("park_dam").get("data", {}).duplicate(true)
 	var no_payload: Dictionary = dam_sites.duplicate(true)
 	(no_payload["risk_rows"][0] as Dictionary).erase("payload")
-	_t.check("planted: missing payload turns validate_payloads RED", not RiskSites.validate_payloads(no_payload, dam_map.park).is_empty())
+	_t.check("a risk route needs a reward", not RiskSites.validate(no_payload, dam_map.park).is_empty())
+	for bad_at in [[], [null, 0], [NAN, 2], [9000, 9000]]:
+		var lost: Dictionary = dam_sites.duplicate(true)
+		lost.risk_rows[0].payload.at = bad_at
+		_t.check("missing or unreachable reward position is rejected", not RiskSites.validate(lost, dam_map.park).is_empty())
 	var bad_kind: Dictionary = dam_sites.duplicate(true)
 	bad_kind["risk_rows"][0]["payload"]["kind"] = "plain_terrain"
 	_t.check("planted: invalid payload kind turns RiskSites.validate RED", not RiskSites.validate(bad_kind, dam_map.park, null).is_empty())

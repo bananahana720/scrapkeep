@@ -5,4 +5,4 @@
   {"id": "dam_mb_mid", "at": [104, 120], "radius_m": 38, "near": "the_eye", "third": "mid", "miniboss": "reactor_relic"}],
  "risk_rows": [
   {"id": "dam_roof_ramp", "route": "roof_ramp_line", "hazards": ["powerhouse_boiler"], "reward": "powerhouse_roof_ramp",
-   "payload": {"kind": "cursed_altar", "tier": 2, "cores": 1, "rarities": ["rare", "relic"], "high_impact": true}}]}
+   "payload": {"kind": "cursed_altar", "tier": 2, "cores": 1, "at": [80, 512]}}]}

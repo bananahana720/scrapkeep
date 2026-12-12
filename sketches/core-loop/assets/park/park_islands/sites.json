@@ -6,4 +6,4 @@
   {"id": "islands_mb_late", "at": [-168, 464], "radius_m": 40, "near": "knuckle_w", "third": "late", "miniboss": "mind_hand"}],
  "risk_rows": [
   {"id": "islands_west_mooring", "route": "west", "hazards": ["mooring_burner_blow"], "reward": "knuckle_w",
-   "payload": {"kind": "relic_vault", "cores": 1, "rarities": ["rare", "relic"], "high_impact": true}}]}
+   "payload": {"kind": "relic_vault", "cores": 1, "at": [-145, 524]}}]}

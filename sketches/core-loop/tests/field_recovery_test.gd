@@ -1,5 +1,9 @@
 extends SceneTree
 
+const Cache := preload("res://src/world/cracked_cache.gd")
+const Interactables := preload("res://src/world/interactables.gd")
+const Parts := preload("res://src/build/parts.gd")
+const Relics := preload("res://src/build/relics.gd")
 const Board := preload("res://src/core/shift_board.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Game := preload("res://src/game.gd")
@@ -68,6 +72,8 @@ func _run() -> void:
 			var origin := String(device.id)
 			var payload: Dictionary = device.spec.risk
 			var cores := int(run.bonus_cores)
+			var seat := Vector2(device.global_position.x, device.global_position.z)
+			_t.check("The prize is on its marked site " + origin, seat.distance_to(payload.at) <= 0.01, str(seat))
 			var gear_before := Gear.active(run)
 			var new_tool := tool not in gear_before
 			var picture = device.get_node_or_null("FieldTool")
@@ -107,14 +113,24 @@ func _run() -> void:
 				interact.fire(device)
 				_t.check("Refusing a fatal price leaves the altar intact", not device.spent and run.bonus_cores == cores)
 				run.hp = run.max_hp
-				interact.fire(device)
+				var curses := int(run.curse_stacks())
+				_approach(game, device, 3.0)
+				await _press(game, device)
 				_t.check("The altar was paid for", device.spent and run.hp < run.max_hp)
+				_t.eq("The curse lands once", run.curse_stacks(), curses + 1)
 			else:
-				device.crumble()
-				interact.fire(device)
+				await _open(game, device, payload)
+				if device.offers.is_empty():
+					_t.check("A player input opens " + origin, false)
+					continue
 				_t.eq("Opening the lid leaves the choice open", run.bonus_cores, cores)
 				_t.eq("Looking at the choices cannot give equipment", Gear.active(run), gear_before)
-				device.take(0)
+				var left: Vector3 = device.to_global(Cache.PEDESTALS.front())
+				left.y = game.ctx.terrain.height(left.x, left.z) + 1.03
+				game.player.reset_to(left)
+				for tick in 4:
+					await physics_frame
+				_t.check("Rolling over the left stand grants its part", device.spent and device.taken == device.offers[0] and device.taken in run.parts)
 				var parts: int = run.parts.size()
 				device.take(0)
 				_t.eq("Another contact cannot take the same part", run.parts.size(), parts)
@@ -157,3 +173,64 @@ func _run() -> void:
 	game.free()
 	await process_frame
 	quit(_t.verdict())
+
+
+func _approach(game, device, advance: float, speed := 0.0) -> void:
+	var front: Vector3 = device.global_basis.z
+	var at: Vector3 = device.global_position + front * advance
+	at.y = game.ctx.terrain.height(at.x, at.z) + 1.03
+	game.player.reset_to(at, -front * speed)
+	game.camera.snap(-front)
+
+
+func _press(game, device) -> void:
+	game.player.source.hold["mount_held"] = true
+	game.player.source.press["interact_pressed"] = true
+	for tick in ceili(Interactables.HOLD_SECONDS * Engine.physics_ticks_per_second) + 3:
+		await physics_frame
+		if device.spent or ("offers" in device and not device.offers.is_empty()):
+			break
+	game.player.source.hold.clear()
+
+
+func _open(game, device, payload: Dictionary) -> void:
+	var player = game.player
+	if payload.kind == "relic_vault":
+		_approach(game, device, 28.0)
+		await physics_frame
+		var buoy = device.get_node_or_null("AnchorFlareBalloon")
+		if not _t.check("%s can be opened from below" % device.id, buoy != null):
+			return
+		var camera = game.camera
+		for frame in 12:
+			await process_frame
+			var dir: Vector3 = camera.aim_origin().direction_to(buoy.global_position)
+			camera.look(Vector2(0, (camera.pitch - asin(dir.y)) / camera.mouse_sensitivity))
+			await physics_frame
+			if player.kit.aim.get("body") == buoy:
+				break
+		if not _t.check("%s has a clear shot up to the latch" % device.id, player.kit.aim.get("body") == buoy,
+				"pitch %.1f° from %s to %s, saw %s" % [rad_to_deg(camera.pitch), camera.aim_origin(), buoy.global_position, player.kit.aim.get("body")]):
+			return
+		player.source.press["harpoon_pressed"] = true
+		player.source.hold["harpoon_held"] = true
+		for tick in 4:
+			await physics_frame
+		player.source.hold.clear()
+		player.release_grapple()
+	else:
+		_approach(game, device, 15.0, 26.0)
+		for tick in ceili(0.6 * Engine.physics_ticks_per_second):
+			await physics_frame
+			if device.ready_now():
+				break
+		if not _t.check("%s has a clear run at the wall" % device.id, device.ready_now(), str(device.to_local(player.shown_position()))):
+			return
+		_approach(game, device, 3.0)
+		await _press(game, device)
+	var picks: Array = device.offers
+	_t.eq("Pick one of three at " + device.id, picks.size(), 3)
+	_t.check("All three rewards change the build at " + device.id, picks.all(func(part): return Parts.is_high_impact(part)), str(picks))
+	var relics := picks.filter(func(part): return Relics.is_relic(part))
+	_t.eq("A usable pilot relic belongs to each vault", relics.size(), 1 if payload.kind == "relic_vault" else 0)
+	_t.check("Every other choice is rare", picks.all(func(part): return Relics.is_relic(part) or Parts.rarity_of(part) == "rare"), str(picks))

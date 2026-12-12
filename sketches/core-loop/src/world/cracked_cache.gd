@@ -88,8 +88,9 @@ func build() -> void:
 		add_child(_balloon)
 		cylinder(0.065, socket.y, socket * 0.5, Palette.solid(Palette.BRASS))
 		ctx.events.harpoon_bit.connect(_on_hook)
+		display_tool(Vector3.UP * 3.5, 2.0)
 	else:
-		if not relic_guaranteed:
+		if not relic_guaranteed and not spec.has("risk"):
 			var lane := global_position + global_basis.z * LANE_OFFSET
 			if lane_clear(ctx.terrain.map().play_rect, lane, ctx.terrain.height):
 				global_position = lane
@@ -281,8 +282,14 @@ func fire() -> bool:
 		var lid_at := _lid.global_position + Vector3.UP * 0.5
 		FxLibrary.burst(self, "brass_spark", lid_at, 14, Palette.BRASS)
 		FxLibrary.burst(self, "steam_puff", lid_at, 6)
-	offers = Parts.roll(system.luck(id), PICK_RARITIES, ctx.run.class_id(), ctx.run.parts, PICKS)
-	var relic := _relic_offer()
+	var relic := ""
+	if spec.has("risk"):
+		offers = Parts.roll_high_impact(system.luck(id), ["rare"], ctx.run.class_id(), ctx.run.parts, PICKS, [], {}, ctx.run.stage)
+		if relic_guaranteed:
+			relic = _relic_offer()
+	else:
+		offers = Parts.roll(system.luck(id), PICK_RARITIES, ctx.run.class_id(), ctx.run.parts, PICKS)
+		relic = _relic_offer()
 	if relic != "":
 		if offers.size() < PICKS:
 			offers.append(relic)
