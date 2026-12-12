@@ -1,3 +1,4 @@
+# smoke: solo (measures the time for a 36-enemy reaction burst)
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
