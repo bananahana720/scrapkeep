@@ -526,22 +526,39 @@ static func arrow_slide(view: Rect2, tip: Vector2, dir: Vector2, span: float, si
 	var tangent := _edge_tangent(view, tip)
 	var low := (view.position - tip).dot(tangent)
 	var high := (view.end - tip).dot(tangent)
-	var clear := func(offset: float, room: float) -> bool:
-		var footprint := edge_footprint(tip + tangent * offset, dir, span).grow(room)
-		return not signs.any(func(sign: Rect2): return sign.intersects(footprint))
+	var foot := edge_footprint(tip, dir, span)
 	if held == 0.0:
-		if clear.call(0.0, 0.0):
+		if _edge_skip(foot, signs, tangent) == 0.0:
 			return 0.0
-	elif held >= low and held <= high and clear.call(held, 0.0):
-		return 0.0 if clear.call(0.0, ARROW_HOLD) else held
+	elif held >= low and held <= high and _edge_skip(edge_footprint(tip + tangent * held, dir, span), signs, tangent) == 0.0:
+		return 0.0 if _edge_skip(foot.grow(ARROW_HOLD), signs, tangent) == 0.0 else held
 	var first := -1.0 if held < 0.0 else 1.0
-	for room in [ARROW_HOLD, 0.0]:
-		for step in range(1, int(ARROW_SLIDE_MAX) + 1):
-			for way in [first, -first]:
-				var offset: float = way * step
-				if offset >= low and offset <= high and clear.call(offset, room):
-					return offset
+	for gap in [ARROW_HOLD, 0.0]:
+		var best := INF
+		for way: float in [first, -first]:
+			var step := 1.0
+			while step <= ARROW_SLIDE_MAX and step < absf(best):
+				var offset := step * way
+				if offset < low or offset > high:
+					break
+				var box := edge_footprint(tip + tangent * offset, dir, span).grow(gap)
+				var jump := _edge_skip(box, signs, tangent * way)
+				if jump == 0.0:
+					best = offset
+					break
+				step += jump
+		if is_finite(best):
+			return best
 	return clampf(held, low, high)
+
+
+static func _edge_skip(box: Rect2, signs: Array[Rect2], along: Vector2) -> float:
+	var jump := 0.0
+	for obstacle in signs:
+		if box.intersects(obstacle):
+			var gap := maxf((obstacle.end - box.position).dot(along), (obstacle.position - box.end).dot(along))
+			jump = maxf(jump, ceilf(gap))
+	return jump
 
 
 static func edge_footprint(tip: Vector2, dir: Vector2, span: float) -> Rect2:
