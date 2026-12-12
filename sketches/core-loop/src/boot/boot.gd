@@ -8,7 +8,6 @@ const AppShell := preload("res://src/core/app_shell.gd")
 const BuildStamp := preload("res://src/core/build_stamp.gd")
 # The drawn name (src/ui/wordmark.gd preloads nothing), so the card stamps the same name as the title.
 const Wordmark := preload("res://src/ui/wordmark.gd")
-const WORDMARK_H := 149.0
 const GAME_SCENE := "res://main.tscn"
 const FONT_PATH := "res://assets/fonts/NotoSans-Bold.ttf"
 # Palette.CHARCOAL and Palette.AMBER, copied: palette.gd pulls the material table with it.
@@ -304,32 +303,20 @@ func _build_card() -> void:
 	vista.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	vista.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_card.add_child(vista)
-	var shadow := GradientTexture2D.new()
-	shadow.gradient = Gradient.new()
-	shadow.gradient.offsets = PackedFloat32Array([0.0, 0.32, 0.65])
-	shadow.gradient.colors = PackedColorArray([Color("101715ee"), Color("101715a8"), Color("10171500")])
-	var shade := TextureRect.new()
-	shade.texture = shadow
-	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	var shade := Wordmark.shade()
+	shade.anchor_right = 0.5
 	_card.add_child(shade)
 	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER_LEFT)
-	box.anchor_left = 0.052
-	box.anchor_right = box.anchor_left
-	box.grow_vertical = Control.GROW_DIRECTION_BOTH
-	box.add_theme_constant_override("separation", 19)
 	_card.add_child(box)
 	var font: Font = load(FONT_PATH) if ResourceLoader.exists(FONT_PATH) else null
-	var title := Wordmark.view(WORDMARK_H)
+	var title := Wordmark.view(0.0)
 	box.add_child(title)
+	Wordmark.fit_menu(box, title)
+	_card.resized.connect(Wordmark.fit_menu.bind(box, title))
 	_play = Button.new()
 	_play.name = "Play"
 	_play.text = "Play"
-	_play.custom_minimum_size = Vector2(383, 69)
-	_play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_play.add_theme_font_size_override("font_size", 30)
-	_play.add_theme_color_override("font_focus_color", AMBER)
-	_play.add_theme_color_override("font_hover_color", AMBER)
+	Wordmark.play_button(_play, AMBER, CHARCOAL)
 	_play.add_theme_color_override("font_disabled_color", AMBER)
 	box.add_child(_play)
 	_status = Label.new()
@@ -347,7 +334,7 @@ func _build_card() -> void:
 	_bar = ProgressBar.new()
 	_bar.show_percentage = false
 	_bar.indeterminate = true
-	_bar.custom_minimum_size = Vector2(383, 6)
+	_bar.custom_minimum_size = Vector2(Wordmark.BUTTON.x, 6)
 	_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var slot := StyleBoxFlat.new()
 	slot.bg_color = CHARCOAL.darkened(0.5)

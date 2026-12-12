@@ -46,8 +46,8 @@ func _run() -> void:
 	_t.eq("the label draws no glyphs of its own", screens._title.get_theme_color("font_color"), Color.TRANSPARENT)
 	_t.check("the wordmark stays inside the label", screens._title.get_global_rect().encloses(screens._wordmark.get_global_rect()),
 		"%s in %s" % [screens._wordmark.get_global_rect(), screens._title.get_global_rect()])
-	_t.check("the band starts below the wordmark", screens._veil.anchor_top > 0.0 and screens._veil.anchor_top < 0.5,
-		str(screens._veil.anchor_top))
+	_t.check("Play rests under the name on the left", screens.button_for("start").position.y >= 0.0
+		and screens._veil.anchor_right <= 0.5 and screens._veil.anchor_left == 0.0)
 	_t.eq("the ready line names the launch set, the open pilots and the run's stages", screens.ready_line(1234),
 		"SCRAPKEEP_MENU_READY ms=1234 profile=default pilots=1/7 stages=6")
 

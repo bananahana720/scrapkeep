@@ -125,6 +125,11 @@ func _run() -> void:
 		stack.append_array(node.get_children())
 	_t.check("after the hand-off every control on the card lets clicks through", is_instance_valid(late_boot) and blocking.is_empty(), str(blocking))
 	_t.check("the title is up and waiting under the fading card", fading_game != null and fading_game.flow.state_name() == "title")
+	await process_frame
+	await process_frame
+	var loading_button: Rect2 = late_boot.find_child("Play", true, false).get_global_rect()
+	var ready_button: Rect2 = fading_game.screens.button_for("start").get_global_rect()
+	_t.check("Play stays in place through hand-off", loading_button.is_equal_approx(ready_button), "%s to %s" % [loading_button, ready_button])
 	late_boot._play.pressed.emit()
 	_t.check("a Play after the hand-off starts the run", fading_game.flow.state_name() == "class_select", fading_game.flow.state_name())
 	frames = 0

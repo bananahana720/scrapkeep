@@ -50,10 +50,22 @@ func set_hand(which: int) -> void:
 	queue_redraw()
 
 
-func set_primary_chrome(on: bool) -> void:
-	if _backing != null:
-		_backing.primary_chrome = on
-		_backing.sync()
+func title_row(primary: bool) -> void:
+	_backing.visible = primary
+	_backing.primary_chrome = primary
+	_backing.sync()
+	if primary:
+		set_meta("primary", true)
+	else:
+		for state in ["normal", "hover", "pressed", "disabled"]:
+			var edge := Palette.AMBER if state == "hover" or state == "pressed" else Color(Palette.SAND, 0.3)
+			add_theme_stylebox_override(state, UiTokens.plate(edge, 1))
+	add_theme_stylebox_override("focus", UiTokens.focus_ring())
+	var inset := Keycap.size_of(key, KEY_H).x + PAD * 2.0
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var box := get_theme_stylebox(state)
+		box.content_margin_left = inset
+		box.content_margin_right = inset
 
 
 func plate_rect() -> Rect2:

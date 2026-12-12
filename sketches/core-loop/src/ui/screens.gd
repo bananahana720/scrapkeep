@@ -53,9 +53,6 @@ const TITLE := "SCRAPKEEP"
 const STAMP_FROM := 1.35
 const STAMP_TIME := 0.18
 const STAMP_TILT := -6.0
-const WORDMARK_H := 176.0
-const WORDMARK_SHARE := 0.17
-const BAND_PAD := UiTokens.GAP_L
 const ENDING_HOLD := 1.0
 const PILOT_LINE := "Loose cannons, all of them. Pick one."
 const COMIC_PAGE_PATH := "res://src/ui/comic_page.gd"
@@ -71,8 +68,6 @@ const TIP_GAP := UiTokens.GAP_XL
 const TIP_SERIAL := 33
 const LATCH_CUE_AFTER := 0.5
 const LATCH_DIM := 0.12
-const PRIMARY_FONT := UiTokens.LABEL
-const PRIMARY_HEIGHT := 60.0
 const BODY_WIDTH := 1000.0
 const MEMO_FONT := UiTokens.BODY
 const MEMO_SERIAL := 48
@@ -83,7 +78,7 @@ var _veil_wait := 0.0
 var _still_wait := false
 
 var _veil: ColorRect
-var _title_deck_chrome: PanelContainer
+var _title_shade := Wordmark.shade()
 var _content: VBoxContainer
 var _title: Label
 var _wordmark: TextureRect
@@ -150,15 +145,8 @@ func setup(game_ref) -> void:
 	_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_veil)
-	_title_deck_chrome = PanelContainer.new()
-	_title_deck_chrome.name = "TitleDeckChrome"
-	_title_deck_chrome.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_title_deck_chrome.visible = false
-	PageShell.dress_hand_panel(_title_deck_chrome, UiTokens.Hand.KEEPER, UiTokens.GAP_L, UiTokens.GAP_S)
-	add_child(_title_deck_chrome)
-	_veil.visibility_changed.connect(func():
-		if not _veil.visible and _title_deck_chrome != null:
-			_title_deck_chrome.visible = false)
+	_veil.add_child(_title_shade)
+	_title_shade.visible = false
 
 	_content = VBoxContainer.new()
 	_content.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -170,7 +158,6 @@ func setup(game_ref) -> void:
 	_content.add_child(_title)
 	_wordmark = Wordmark.dress(_title)
 	_wordmark.visible = false
-	_content.sort_children.connect(_fit_band)
 	_content.minimum_size_changed.connect(_clamp_content)
 	get_viewport().size_changed.connect(_fit_name)
 	_mark = _label(UiTokens.HEADING)
@@ -201,7 +188,7 @@ func setup(game_ref) -> void:
 	_refusal = _label(UiTokens.BODY)
 	_refusal.add_theme_color_override("font_color", Palette.SAND)
 	_refusal.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_refusal.custom_minimum_size = Vector2(1000.0, 0.0)
+	_refusal.custom_minimum_size = Vector2(420.0, 0.0)
 	_refusal.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_refusal.visible = false
 	_content.add_child(_refusal)
@@ -446,7 +433,7 @@ func _on_flow_changed(state: String) -> void:
 			_action("help", "key_h", "Help")
 			_action("achievements", "key_a", "Achievements")
 			if game.ctx.profile != null and not game.ctx.profile.companion().is_empty():
-				_companion_action()
+				_action("companion", "key_m", "Companion")
 			_action("quit", "key_esc", "Quit")
 			_stamp()
 			_announce_ready()
@@ -490,7 +477,7 @@ func _on_flow_changed(state: String) -> void:
 			_action("new", "key_n", "New run")
 			_action("class", "key_c", "Choose pilot")
 			if not game.run.companion.is_empty():
-				_companion_action()
+				_action("companion", "key_m", "Companion")
 			if game.flow.can_replay_final_stage():
 				_action("replay", "key_t", "Replay stage %d" % game.ctx.stages.local(game.flow.final_stage()))
 			_guard = CLICK_GUARD
@@ -533,7 +520,7 @@ func _on_flow_changed(state: String) -> void:
 			_action("again", "key_n", "New run")
 			_action("class", "key_c", "Choose pilot")
 			if not game.run.companion.is_empty():
-				_companion_action()
+				_action("companion", "key_m", "Companion")
 			_action("camp", "key_k", "Camp")
 			if ending:
 				_open_ending()
@@ -550,7 +537,6 @@ func _hide_for_rout() -> void:
 	if _tween != null:
 		_tween.kill()
 	_veil.modulate.a = 0.0
-	_title_deck_chrome.modulate.a = 0.0
 	_content.modulate.a = 0.0
 	visible = false
 
@@ -1395,10 +1381,16 @@ func _show(title: String, color: Color, body: String) -> void:
 	_title.add_theme_color_override("font_outline_color", Palette.CHARCOAL)
 	_title.add_theme_constant_override("outline_size", 0 if named else 4)
 	_wordmark.visible = named
-	_fit_name()
+	_title.custom_minimum_size = Vector2.ZERO
 	_body.text = body
 	_body.visible = body != ""
-	_balance(_body, BODY_WIDTH)
+	_body.add_theme_font_size_override("font_size", UiTokens.CAPTION if named else UiTokens.LABEL)
+	if named:
+		_body.custom_minimum_size.x = 400.0
+	else:
+		_balance(_body, BODY_WIDTH)
+	if named != (_body.get_index() > _refusal.get_index()):
+		_content.move_child(_body, _refusal.get_index() if named else _mark.get_index() + 1)
 	_show_memo("", "")
 
 
@@ -1411,47 +1403,22 @@ func _balance(label: Label, widest: float) -> void:
 
 func _action(id: String, key: String, words: String) -> void:
 	var button := ChoiceButton.new(id, key, words)
-	if id == "quit":
-		button.pressed.connect(func(): if not game.test_mode: get_tree().quit())
+	match id:
+		"quit":
+			button.pressed.connect(func(): if not game.test_mode: get_tree().quit())
+		"companion":
+			button.pressed.connect(func(): game.workshop().open_companion())
+		_:
+			button.pressed.connect(_press.bind(key))
+	var primary: bool = id == "continue" or (id == "start" and not game.flow.continue_ready)
+	if primary:
+		Wordmark.play_button(button, Palette.AMBER, Palette.CHARCOAL)
 	else:
-		button.pressed.connect(_press.bind(key))
-	if id == "start":
-		_make_primary(button)
-	else:
-		_make_quiet(button)
-	_actions.add_child(button)
-
-
-func _make_quiet(button: Button) -> void:
-	button.add_theme_font_size_override("font_size", UiTokens.BODY)
-	button.custom_minimum_size.y = UiTokens.TARGET
-	button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-
-
-func _make_primary(button: Button) -> void:
-	var left := ChoiceButton.PAD + Keycap.size_of(button.key, ChoiceButton.KEY_H).x + ChoiceButton.PAD
-	for state in ["normal", "hover", "pressed", "disabled"]:
-		var box := ChoiceButton.plate(Palette.AMBER, 0, left, false)
-		box.border_color = Color.TRANSPARENT
-		box.bg_color = Palette.AMBER.lightened(0.15) if state == "hover" else Palette.AMBER
-		if state == "disabled":
-			box.bg_color = Color(Palette.AMBER, 0.5)
-		box.content_margin_right = ChoiceButton.PAD * 2.2
-		button.add_theme_stylebox_override(state, box)
-	button.add_theme_stylebox_override("focus", UiTokens.focus_ring(left))
-	for color in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
-		button.add_theme_color_override(color, Palette.CHARCOAL)
-	button.add_theme_font_size_override("font_size", PRIMARY_FONT)
-	button.custom_minimum_size.y = PRIMARY_HEIGHT
-	button.set_meta("primary", true)
-	if button.has_method("set_primary_chrome"):
-		button.set_primary_chrome(true)
-
-
-func _companion_action() -> void:
-	var button := ChoiceButton.new("companion", "key_m", "Companion")
-	button.pressed.connect(func(): game.workshop().open_companion())
-	_make_quiet(button)
+		button.add_theme_font_size_override("font_size", UiTokens.BODY)
+		button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	if _state == "title":
+		button.custom_minimum_size.x = Wordmark.BUTTON.x
+		button.title_row(primary)
 	_actions.add_child(button)
 
 
@@ -1702,11 +1669,9 @@ func _fade(show: bool) -> void:
 		visible = true
 		_content.modulate.a = 0.0
 		_tween.tween_property(_veil, "modulate:a", 1.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		_tween.tween_property(_title_deck_chrome, "modulate:a", 1.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		_tween.tween_property(_content, "modulate:a", 1.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		return
 	_tween.tween_property(_veil, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	_tween.tween_property(_title_deck_chrome, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_tween.tween_property(_content, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_tween.chain().tween_callback(func():
 		if not game.flow.state_name() in MENU_STATES:
@@ -1714,32 +1679,22 @@ func _fade(show: bool) -> void:
 
 
 func _layout_backdrop() -> void:
-	var title_deck: bool = _state == "title" and not (_help.visible or _achievements.visible or _work_orders.visible or _logbook.visible or _settings.visible or _camp.visible or _walking or _jukebox.visible or _radio.visible)
-	_veil.anchor_left = 0.0
-	_veil.anchor_top = 0.0
-	_veil.anchor_right = 1.0
-	_veil.anchor_bottom = 0.5 if title_deck else 1.0
-	_veil.offset_left = 0.0
-	_veil.offset_top = 0.0
-	_veil.offset_right = 0.0
-	_veil.offset_bottom = 0.0
-	_content.anchor_left = 0.0
-	_content.anchor_top = 0.0
-	_content.anchor_right = 1.0
-	_content.anchor_bottom = _veil.anchor_bottom
-	_content.offset_left = 0.0
-	_content.offset_top = 0.0
-	_content.offset_right = 0.0
-	_content.offset_bottom = 0.0
-	_content.add_theme_constant_override("separation", 16 if title_deck else 24)
-	_veil.color = Color(Palette.CHARCOAL, 1.0 if title_deck else 0.84)
-	_title_deck_chrome.visible = title_deck
-	_fit_band()
+	var title := _state == "title" and _actions.visible and not _walking
+	_veil.anchor_right = 0.5 if title else 1.0
+	_veil.color = Color.TRANSPARENT if title else Color(Palette.CHARCOAL, 0.84)
+	_title_shade.visible = title
+	if title:
+		_fit_name()
+	else:
+		_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		_content.add_theme_constant_override("separation", 24)
+		if not _walking:
+			_content.alignment = BoxContainer.ALIGNMENT_CENTER
 
 
 func _fit_name() -> void:
-	var height := minf(WORDMARK_H, _screen().y * WORDMARK_SHARE)
-	_title.custom_minimum_size = Vector2(height * Wordmark.ASPECT, height) if _wordmark.visible else Vector2.ZERO
+	if _title_shade.visible:
+		Wordmark.fit_menu(_content, _title)
 
 
 func _clamp_content() -> void:
@@ -1751,48 +1706,10 @@ func _clamp_content() -> void:
 		_content.offset_bottom = _content.offset_top
 
 
-func _fit_band() -> void:
-	var title_deck := _veil.anchor_bottom < 1.0 and _body.visible
-	var parent_h := _content.size.y / maxf(0.01, _content.anchor_bottom)
-	if not title_deck:
-		_veil.anchor_left = 0.0
-		_veil.anchor_right = 1.0
-		_veil.anchor_top = 0.0
-		if _title_deck_chrome != null:
-			_title_deck_chrome.visible = false
-		return
-	var end := 0.0
-	var left_px := _screen().x
-	var right_px := 0.0
-	for child in _content.get_children():
-		if child is Control and child.visible and child != _title:
-			end = maxf(end, child.position.y + child.size.y)
-			if child.size.x > 1.0:
-				left_px = minf(left_px, child.position.x)
-				right_px = maxf(right_px, child.position.x + child.size.x)
-	var sw := maxf(1.0, _screen().x)
-	if right_px > left_px:
-		_veil.anchor_left = clampf((left_px - float(UiTokens.GAP_XXL)) / sw, 0.0, 0.45)
-		_veil.anchor_right = clampf((right_px + float(UiTokens.GAP_XXL)) / sw, 0.55, 1.0)
-	else:
-		_veil.anchor_left = 0.0
-		_veil.anchor_right = 1.0
-	_veil.anchor_top = clampf((_body.position.y - BAND_PAD) / maxf(1.0, parent_h), 0.0, 0.5)
-	_veil.anchor_bottom = clampf((end + BAND_PAD) / maxf(1.0, parent_h), _veil.anchor_top, 0.5)
-	if _title_deck_chrome != null:
-		_title_deck_chrome.visible = _veil.visible
-		_title_deck_chrome.anchor_left = _veil.anchor_left
-		_title_deck_chrome.anchor_right = _veil.anchor_right
-		_title_deck_chrome.anchor_top = _veil.anchor_top
-		_title_deck_chrome.anchor_bottom = _veil.anchor_bottom
-		_title_deck_chrome.offset_left = 0.0
-		_title_deck_chrome.offset_right = 0.0
-		_title_deck_chrome.offset_top = 0.0
-		_title_deck_chrome.offset_bottom = 0.0
-
-
 func _fit_actions() -> void:
-	_actions.custom_minimum_size.x = minf(_screen().x, NARROW_W) - 2.0 * SIDE
+	var title := _state == "title"
+	_actions.custom_minimum_size.x = Wordmark.BUTTON.x if title else minf(_screen().x, NARROW_W) - 2.0 * SIDE
+	_actions.add_theme_constant_override("v_separation", 6 if title else ACTION_GAP)
 
 
 func _screen() -> Vector2:

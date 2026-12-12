@@ -21,9 +21,7 @@ const RunStore := preload("res://src/core/run_store.gd")
 #   - its Companion button shows only with a piece and opens the companion panel;
 #   - the summary's Camp (K, pad Y) lands on the title with the camp open;
 #   - every camp label is 15 words or fewer;
-#   - the title row never drops a button: the worst case (Continue, New run, Help, Achievements,
-#     Settings, Companion, Camp) wraps onto two centred rows, every button inside
-#     1280 - 2*SIDE, none overlapping, in their order; Camp still opens the camp by focus and K.
+#   - all eight actions still fit beside the crew when a run and a companion are saved.
 
 const LABEL_WORDS := 15
 const EARNED_AT := 1790000000.0
@@ -86,30 +84,18 @@ func _row_dump(screens) -> String:
 	return str(out)
 
 
-# Every title button inside the centred room, no two overlapping, read left to right and row
-# by row in the order they were added. Returns "" or the first fault.
-func _row_fault(screens, room: float) -> String:
-	var mid: float = screens._screen().x / 2.0
-	var buttons: Array = screens._actions.get_children()
-	for i in buttons.size():
-		var r: Rect2 = buttons[i].get_global_rect()
-		if r.position.x < mid - room / 2.0 - 0.5 or r.end.x > mid + room / 2.0 + 0.5:
-			return "%s outside the room" % buttons[i].action
-		for j in range(i + 1, buttons.size()):
-			var q: Rect2 = buttons[j].get_global_rect()
-			if r.intersects(q):
-				return "%s overlaps %s" % [buttons[i].action, buttons[j].action]
-			# Rows by centre line: the primary button stands taller than its neighbours (ui_tokens).
-			if q.get_center().y < r.get_center().y - 0.5 or (absf(q.get_center().y - r.get_center().y) <= 0.5 and q.position.x < r.position.x):
-				return "%s reads before %s" % [buttons[j].action, buttons[i].action]
+func _column_fault(screens) -> String:
+	var room := root.get_visible_rect()
+	room.size.x *= 0.5
+	var previous := Rect2()
+	for button in screens._actions.get_children():
+		var rect: Rect2 = button.get_global_rect()
+		if not room.encloses(rect) or rect.position.y < previous.end.y:
+			return "%s is hidden or out of order" % button.action
+		if previous.has_area() and (previous.position.x != rect.position.x or previous.size.x != rect.size.x):
+			return "%s is out of line" % button.action
+		previous = rect
 	return ""
-
-
-func _rows(screens) -> int:
-	var ys := {}
-	for c in screens._actions.get_children():
-		ys[roundi(c.get_global_rect().get_center().y)] = true
-	return ys.size()
 
 
 func _run() -> void:
@@ -130,8 +116,7 @@ func _run() -> void:
 	_t.eq("the game starts on the title", flow.state_name(), "title")
 	var camp_button = screens.button_for("camp")
 	_t.check("the title has a Camp button on K", camp_button != null and camp_button.key == "key_k", "")
-	var room: float = 1280.0 - 2.0 * screens.SIDE
-	var fault := _row_fault(screens, room)
+	var fault := _column_fault(screens)
 	_t.check("the fresh title buttons with Camp sit inside the room, apart", fault == "", "%s %s" % [fault, _row_dump(screens)])
 	var first = screens._actions.get_child(0)
 	_t.check("Continue or Start stays first on the title", first.action == "continue" or first.action == "start", first.action)
@@ -302,11 +287,10 @@ func _run() -> void:
 	_t.check("no Continue after a finished run", screens.button_for("continue") == null, "")
 	_game.screen_key(KEY_K)
 
-	# Crowded title rows wrap; no button leaves.
 	profile.set_companion(Companion.with_piece({}, "escape_vent"))
 	flow.show_title()
 	await _frames(2)
-	fault = _row_fault(screens, room)
+	fault = _column_fault(screens)
 	_t.check("a title with Companion and Camp keeps every button inside the room, apart",
 		screens.button_for("companion") != null and screens.button_for("camp") != null
 		and screens.button_for("breath") == null and fault == "", "%s %s" % [fault, _row_dump(screens)])
@@ -318,15 +302,11 @@ func _run() -> void:
 	await _frames(2)
 	flow.show_title()
 	await _frames(2)
-	var present := []
-	for action in ["continue", "start", "help", "achievements", "settings", "companion", "camp"]:
-		if screens.button_for(action) != null:
-			present.append(action)
-	_t.eq("the worst-case title keeps all seven buttons", present.size(), 7)
-	fault = _row_fault(screens, room)
+	var present: Array = screens._actions.get_children().map(func(button): return button.action)
+	_t.eq("saved run and companion keep every choice in order", present, ["continue", "start", "camp", "settings", "help", "achievements", "companion", "quit"])
+	fault = _column_fault(screens)
 	_t.check("the worst-case buttons sit inside the room, apart, in order", fault == "", "%s %s" % [fault, _row_dump(screens)])
-	_t.eq("the worst-case row wraps onto two rows", _rows(screens), 2)
-	print("worst-case title row: %s" % _row_dump(screens))
+	_t.check("Continue is primary ahead of New run", screens.button_for("continue").has_meta("primary") and not screens.button_for("start").has_meta("primary"))
 	var crowded_camp = screens.button_for("camp")
 	_t.check("the worst-case Camp is on K", crowded_camp != null and crowded_camp.key == "key_k", "")
 	_game.screen_key(KEY_K)
