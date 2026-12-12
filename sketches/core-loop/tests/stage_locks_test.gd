@@ -25,7 +25,7 @@ const Palette := preload("res://src/core/palette.gd")
 #   spoils its count, a crew of riders alone counts as a plain pack, and the bot hand goes for the
 #   crew's housed members, the crew nearest to a pip first;
 # - lock: on level ground inside within_m of the beacon the yard shuts round the ball with its crew,
-#   the wall turns an escaping ball back, the last crew member down opens it, and the crew counts
+#   the wall banks a slow ball and breaks at top speed, the last crew member down opens it, and the crew counts
 #   toward the gate; its kills roll no panel and the cleared yard pays one (ruling af); the Warden already awake leaves it unfired;
 # - sentry (systems audit pass E): on the dam one lobber lands up the ball's line once, inside the sentry's
 #   circle and before the yard shuts, as a plain enemy that is no crew;
@@ -68,6 +68,7 @@ func _run() -> void:
 	await _left_behind()
 	await _lock()
 	await _sentry()
+	await _breakaway()
 	await _timed_out()
 	await _skipped_when_engaged()
 	await _off()
@@ -321,16 +322,7 @@ func _lock() -> void:
 	# W1-63, W1-77: stage 1's start pick waits for the yard, so the drop holds one thing.
 	_t.check("the start pick waits for the yard", game.flow.start_pick_waits() and game.flow.start_pick_at_yard())
 	_t.check("no start card over the drop", not _card_as_played(game))
-	var beacon: Vector3 = game.flow.beacon.global_position
-	# On the apron past the incline foot: the circle's outer ring there is the incline, where the yard
-	# waits for level ground (PF-46, dam_incline_yard_test).
-	var spot := beacon + Vector3(0.0, 0.0, -float(row["within_m"]) * StageLocks.LOCK_ANY_SLOPE_SHARE + 10.0)
-	var ground: Vector3 = game.ctx.terrain.drop_point(spot.x, spot.z, 1.0)
-	game.player.reset_to(ground, Vector3.ZERO)
-	var waited := 0
-	while locks.lock_state == "armed" and waited < 240:
-		await physics_frame
-		waited += 1
+	await _enter_yard(game, row)
 	_t.eq("the yard shuts once the ball is grounded inside the circle", locks.lock_state, "locked")
 	_t.eq("the slam plays", _count("arena_locked"), 1)
 	var waves: Array = row["waves"]
@@ -339,8 +331,8 @@ func _lock() -> void:
 	_t.check("the wall stands", locks.get_node_or_null("ArenaLockWall") != null)
 	_t.check("objective names the yard", game.flow.objective_text().contains("Yard locked"), game.flow.objective_text())
 	game.hud._process(0.0)
-	_t.eq("the plate says the yard is locked", [game.hud.objective_reading()["id"], game.hud.objective_reading()["words"]],
-			["break_yard_crew", "Break the yard crew"])
+	_t.eq("the yard names the choice", [game.hud.objective_reading()["id"], game.hud.objective_reading()["words"]],
+			["break_yard_crew", "Fight or ram through"])
 	# PF-39 (w37 film 020-022): the row gave no count and nothing pointed at the crew. The plate's
 	# bar fills as the crew goes down, over every wave, and the one edge marker is the crew member nearest.
 	var held: Array = game.hud.edge_markers.targets()
@@ -471,19 +463,46 @@ func _sentry() -> void:
 
 # A yard that runs out its max_s lets its survivors out as plain enemies: no panel for the yard,
 # and a survivor killed on the open map rolls like any kill.
+func _enter_yard(game, row: Dictionary) -> void:
+	# Land on the level apron below the slope where the fight can start.
+	var beacon: Vector3 = game.flow.beacon.global_position
+	var spot := beacon + Vector3(0.0, 0.0, -float(row["within_m"]) * StageLocks.LOCK_ANY_SLOPE_SHARE + 10.0)
+	game.player.reset_to(game.ctx.terrain.drop_point(spot.x, spot.z, 1.0), Vector3.ZERO)
+	for i in 240:
+		if game.flow.gate.lock_state != "armed":
+			break
+		await physics_frame
+
+
+func _breakaway() -> void:
+	var game = await _game()
+	var locks = game.flow.gate
+	var row: Dictionary = locks.lock_row()
+	await _enter_yard(game, row)
+	var crew: Array = locks.crew_alive()
+	_t.check("a full crew stands between the player and a clear", locks.lock_active() and not crew.is_empty())
+	for i in ceili(StageLocks.WALL_RISE * Engine.physics_ticks_per_second) + 1:
+		await physics_frame
+	var panels: int = game.build.scrap.panel_count()
+	var c: Vector3 = locks.lock_centre
+	var rim := Vector3(c.x + float(row["radius_m"]) - 0.4, c.y + 3.0, c.z)
+	game.player.reset_to(rim, Vector3(35.0, 0.0, 0.0))
+	for i in 6:
+		await physics_frame
+	_t.check("a flying ram punches straight through the fence", not locks.lock_active() and game.player.state.velocity.x > 33.0, str(game.player.state.velocity))
+	_t.eq("the fence releases once", _count("arena_unlocked"), 1)
+	_t.check("breaking out leaves the crew in pursuit", crew.all(func(enemy): return is_instance_valid(enemy) and not enemy.has_meta("yard_crew") and not enemy.is_dead()))
+	_t.check("only clearing the yard earns the panel and clamp pip", not locks.lock_won and locks.cleared == 0 and game.build.scrap.panel_count() == panels)
+	_t.check("the breakaway leaves the start pick available", _card_as_played(game))
+	game.free()
+	await process_frame
+
+
 func _timed_out() -> void:
 	var game = await _game()
 	var locks = game.flow.gate
 	var row: Dictionary = LockRows.row("park_dam")["lock"]
-	var beacon: Vector3 = game.flow.beacon.global_position
-	# On the apron past the incline foot: the circle's outer ring there is the incline, where the yard
-	# waits for level ground (PF-46, dam_incline_yard_test).
-	var spot := beacon + Vector3(0.0, 0.0, -float(row["within_m"]) * StageLocks.LOCK_ANY_SLOPE_SHARE + 10.0)
-	game.player.reset_to(game.ctx.terrain.drop_point(spot.x, spot.z, 1.0), Vector3.ZERO)
-	var waited := 0
-	while locks.lock_state == "armed" and waited < 240:
-		await physics_frame
-		waited += 1
+	await _enter_yard(game, row)
 	var crew: Array = locks.crew_alive()
 	_t.check("the timed yard shuts with a crew", locks.lock_state == "locked" and not crew.is_empty())
 	var logged: int = game.build.kill_log.size()

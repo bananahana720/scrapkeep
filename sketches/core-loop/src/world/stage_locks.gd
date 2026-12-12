@@ -1,5 +1,7 @@
 extends Node3D
 
+const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const LockRows := preload("res://src/world/lock_rows.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -15,11 +17,7 @@ const LOCK_ANY_SLOPE_SHARE := 0.75
 const MIN_PACK := 2
 const WALL_HEIGHT := 9.0
 const WALL_RISE := 0.35
-const WALL_SPRING := 60.0
-const WALL_DAMP := 8.0
-const WALL_SLACK := 4.0
-const WALL_BOUNCE := 1.6
-const WALL_ACCEL_CAP := 120.0
+const WALL_BASE := 2.0
 const CREW_RING := 0.6
 const CREW_SPREAD := 0.45 * PI
 const WAVE_TURN := 0.6 * PI
@@ -50,7 +48,6 @@ var _clock := 0.0
 var _refused_at := -INF
 var _wall: Node3D
 var _wave_marks: Node3D
-var _wall_rise := 0.0
 var _collar: Node3D
 var _pips: Array[MeshInstance3D] = []
 var _pip_lit: StandardMaterial3D
@@ -192,7 +189,7 @@ static func _nearest(pool: Array, ball: Vector3, reach: float) -> Node3D:
 
 func objective() -> String:
 	if lock_active():
-		return "Yard locked: break its crew."
+		return "Yard locked. Break the crew or ram through at top speed."
 	if locked() and _engaged_s >= 0.0:
 		return "The Warden's clamp is shut: break %d crews (%d of %d)." % [packs_wanted(), cleared, packs_wanted()]
 	return ""
@@ -339,10 +336,9 @@ func _step_lock(delta: float) -> void:
 				_unlock(false)
 				return
 			lock_left -= delta
-			_hold_ball()
-			if _wall != null and _wall_rise < 1.0:
-				_wall_rise = minf(1.0, _wall_rise + delta / WALL_RISE)
-				_wall.scale = Vector3(1.0, maxf(0.01, _wall_rise), 1.0)
+			_ride_fence()
+			if not lock_active():
+				return
 			if lock_left <= 0.0:
 				_unlock(false)
 			elif crew_alive().is_empty() and _wave_wait < 0.0:
@@ -468,20 +464,23 @@ func _unlock(won: bool) -> void:
 	ctx.flow.show_start_card()
 
 
-func _hold_ball() -> void:
-	var radius := float(lock_row().get("radius_m", 26.0))
-	var ball: Vector3 = ctx.player.ball_position()
+func _ride_fence() -> void:
+	var ball: Vector3 = ctx.player.shown_position()
 	var out := Vector3(ball.x - lock_centre.x, 0.0, ball.z - lock_centre.z)
-	var dist := out.length()
-	if dist <= radius or dist < 0.001:
+	var radius := float(lock_row()["radius_m"])
+	if out.length_squared() <= radius * radius:
 		return
-	var n := out / dist
-	var v: Vector3 = ctx.player.state.velocity
-	var outward := v.dot(n)
-	if dist > radius + WALL_SLACK and outward > 0.0:
-		ctx.player.set_velocity_now(v - n * outward * WALL_BOUNCE, "arena_wall")
+	var normal := out.normalized()
+	var velocity: Vector3 = ctx.player.state.velocity
+	var impact := velocity.dot(normal)
+	if impact <= 0.0:
 		return
-	ctx.player.add_external_accel(-n * minf(WALL_ACCEL_CAP, WALL_SPRING * (dist - radius) + WALL_DAMP * maxf(outward, 0.0)))
+	var y := ball.y - lock_centre.y + WALL_BASE
+	var clear := y - Tuning.RADIUS > WALL_HEIGHT or y + Tuning.RADIUS < 0.0
+	if clear or SpeedTier.of(impact, ctx.player.tuning.tier_cruise()) == SpeedTier.BLAZING:
+		_unlock(false)
+	else:
+		ctx.player.set_velocity_now(velocity.bounce(normal), "arena_wall")
 
 
 const FENCE_ALPHA := 0.3
@@ -492,7 +491,7 @@ func _build_wall(radius: float) -> void:
 	_wall = Node3D.new()
 	_wall.name = "ArenaLockWall"
 	add_child(_wall)
-	_wall.global_position = lock_centre + Vector3.DOWN * 2.0
+	_wall.global_position = lock_centre + Vector3.DOWN * WALL_BASE
 	var shell := MeshInstance3D.new()
 	var tube := CylinderMesh.new()
 	tube.top_radius = radius
@@ -514,8 +513,7 @@ func _build_wall(radius: float) -> void:
 	rim.material_override = Palette.unshaded(Color(Palette.SAND, 0.55))
 	rim.position = Vector3.UP * 1.3
 	_wall.add_child(rim)
-	_wall_rise = 0.0
-	_wall.scale = Vector3(1.0, 0.01, 1.0)
+	rim.create_tween().tween_property(rim, "position:y", WALL_HEIGHT, WALL_RISE).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
 
 static func _fence_material() -> StandardMaterial3D:
