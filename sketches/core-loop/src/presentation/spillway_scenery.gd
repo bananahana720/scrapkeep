@@ -688,7 +688,9 @@ static func _on_stage_built(stage: int, ctx) -> void:
 			continue
 		var root: Node3D = ctx.terrain.geometry_root(stage)
 		var map = ctx.terrain.map_for(stage)
-		if not ParkSites.is_park(map) or int(row.get("world", 0)) != 1 or root.visible or root.get_node_or_null("SpillwayScenery") != null:
+		if not ParkSites.is_park(map) or int(row.get("world", 0)) != 1 or root.get_node_or_null("SpillwayScenery") != null:
+			return
+		if root.visible and (ctx.flow == null or not ctx.flow.can_prepare_stage()):
 			return
 		var pass_ := ParkPass.new(root, map, ctx.terrain.ground_callable(stage), stage)
 		var step := ParkBuild.new()
@@ -704,7 +706,7 @@ class ParkBuild extends Node:
 	var flow
 
 	func _process(_delta: float) -> void:
-		if flow != null and not flow.calm():
+		if flow != null and not flow.can_prepare_stage():
 			return
 		if not pass_.step():
 			finish()

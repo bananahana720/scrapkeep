@@ -50,57 +50,6 @@ const PARK_LAND_FACTS := {
 	"sluice_siren": "sluice_landed",
 }
 
-const FAMILIES_SCRIPT_PATH := "res://src/world/events/families.gd"
-const NATURAL_SCRIPT_PATH := "res://src/world/events/natural.gd"
-static var _prewarmed_stages := {}
-static var _prewarmed_scripts := {}
-
-
-static func reset_prewarm() -> void:
-	_prewarmed_stages.clear()
-	_prewarmed_scripts.clear()
-
-
-static func prewarm_status(stage: int) -> Dictionary:
-	return _prewarmed_stages.get(stage, {})
-
-
-static func prewarm_stage_families(terrain, next_stage: int) -> Dictionary:
-	if _prewarmed_scripts.is_empty():
-		var families_script = load(FAMILIES_SCRIPT_PATH)
-		if families_script != null and "SCRIPTS" in families_script:
-			for family in families_script.SCRIPTS:
-				var path: String = String(families_script.SCRIPTS[family])
-				if ResourceLoader.exists(path):
-					_prewarmed_scripts[family] = load(path)
-	var result := {"stage": next_stage, "scripts_loaded": _prewarmed_scripts.size(), "status": "scripts_only", "key": 0}
-	if terrain == null or next_stage < 1 or not ("maps" in terrain) or next_stage > terrain.maps.size():
-		_prewarmed_stages[next_stage] = result
-		return result
-	if terrain.has_method("is_ready") and not terrain.is_ready(next_stage):
-		if terrain.has_method("prepare"):
-			terrain.prepare(next_stage)
-		result["status"] = "terrain_preparing"
-		_prewarmed_stages[next_stage] = result
-		return result
-	var natural_script = _prewarmed_scripts.get("natural", load(NATURAL_SCRIPT_PATH))
-	if natural_script == null:
-		_prewarmed_stages[next_stage] = result
-		return result
-	var pre: Dictionary = natural_script.prewarm(terrain, next_stage)
-	result["key"] = int(pre.get("key", 0))
-	result["status"] = String(pre.get("status", "non_park"))
-	_prewarmed_stages[next_stage] = result
-	return result
-
-
-static func settle_prewarm() -> void:
-	var natural_script = _prewarmed_scripts.get("natural")
-	if natural_script != null and natural_script.has_method("settle_plans"):
-		natural_script.settle_plans()
-	_prewarmed_stages.clear()
-
-
 var rng := RandomNumberGenerator.new()
 var stage_time := 0.0
 var flood: FloodCycle

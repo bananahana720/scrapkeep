@@ -306,22 +306,7 @@ func _prepare_next() -> void:
 	if not "_cave_roofs" in terrain or terrain.stage >= terrain.maps.size() or not terrain.is_ready(terrain.stage + 1):
 		return
 	_next_checked = true
-	var next: int = terrain.stage + 1
-	var key := _root_key(terrain, next)
-	var map = terrain.map_for(next)
-	if key == 0 or _plans.has(key) or not "park" in map or map.park.is_empty():
-		return
-	for old in _plans.keys():
-		if not is_instance_id_valid(old) and (not _plans[old].has("task") or WorkerThreadPool.is_task_completed(_plans[old].task)):
-			_settle(old)
-			_plans.erase(old)
-	var snapshot := EventGround.snapshot(terrain, next, false)
-	var park: Dictionary = map.park.duplicate(true)
-	var out := {}
-	var work := func() -> void:
-		snapshot.copy_roofs()
-		out.merge(plan(snapshot, park))
-	_plans[key] = {"task": WorkerThreadPool.add_task(work, false, "natural plan"), "out": out, "rows": _rows_hash(map.park), "snapshot": snapshot}
+	prewarm(terrain, terrain.stage + 1)
 
 
 static func prewarm(terrain, next_stage: int) -> Dictionary:

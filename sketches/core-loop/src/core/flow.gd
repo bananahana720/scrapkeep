@@ -17,7 +17,7 @@ const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const StartPickCard := preload("res://src/ui/start_pick_card.gd")
 const VictoryLap := preload("res://src/world/victory_lap.gd")
 const SlagBowl := preload("res://src/boss/arena.gd")
-const EventDirector := preload("res://src/world/event_director.gd")
+const EventFamilies := preload("res://src/world/events/families.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -142,6 +142,10 @@ func calm() -> bool:
 	return state == GATES or state == LAUNCH
 
 
+func can_prepare_stage() -> bool:
+	return state == TITLE or state == CLASS_SELECT or calm()
+
+
 func in_stage() -> bool:
 	return state == STAGE or state == BEACON or state == GATES or state == LAUNCH
 
@@ -180,7 +184,7 @@ func _exit_tree() -> void:
 			script = ResourceLoader.load_threaded_get(path)
 		if script is Script and script.get_script_method_list().any(func(m): return m.name == "settle_arena"):
 			script.call("settle_arena")
-	EventDirector.settle_prewarm()
+	EventFamilies.Natural.settle_plans()
 	SlagBowl.drop_ahead()
 
 
@@ -996,7 +1000,7 @@ func _prewarm_next_stage_events() -> void:
 		return
 	var next_stage: int = ctx.run.stage + 1
 	if next_stage <= int(ctx.stages.COUNT):
-		EventDirector.prewarm_stage_families(ctx.terrain, next_stage)
+		EventFamilies.prepare(ctx.terrain, next_stage)
 
 
 func _resume_after_boss(velocity: Vector3) -> void:

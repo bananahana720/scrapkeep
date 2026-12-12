@@ -386,7 +386,6 @@ func _exit_tree() -> void:
 	if not _owns_shared:
 		return
 	load("res://src/world/director.gd").release_parks()
-	load("res://src/world/events/natural.gd").release_plans()
 	load("res://src/presentation/set_dressing.gd").release_shared()
 	load("res://src/presentation/park_props.gd").release_shared()
 	_interior_block = null

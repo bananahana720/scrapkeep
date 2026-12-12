@@ -13,7 +13,7 @@ const MindAttacks := preload("res://src/boss/mind_attacks.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
-const EventDirector := preload("res://src/world/event_director.gd")
+const EventFamilies := preload("res://src/world/events/families.gd")
 const RewardGates := preload("res://src/build/reward_gates.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Rules := preload("res://src/boss/boss_rules.gd")
@@ -119,8 +119,7 @@ func _run() -> void:
 	await _check_mind_ruling_cu_and_posture()
 
 	_clear_enemies()
-	EventDirector.settle_prewarm()
-	EventDirector.reset_prewarm()
+	EventFamilies.Natural.release_plans()
 	_game.free()
 	quit(_t.verdict())
 
@@ -438,12 +437,14 @@ func _check_mind_husk_counter_hack() -> void:
 
 
 func _check_stage5_event_prewarm() -> void:
-	EventDirector.reset_prewarm()
-	var res: Dictionary = EventDirector.prewarm_stage_families(_game.ctx.terrain, 5)
+	EventFamilies.Natural.release_plans()
+	var terrain = _game.ctx.terrain
+	var res := EventFamilies.prepare(terrain, 5)
+	var scripts := EventFamilies.SCRIPTS.values()
 	_t.check("Stage 5 EventFamilies prewarm loads all 4 event family scripts",
-		int(res.get("scripts_loaded", 0)) == 4 and res.get("stage") == 5,
-		"res=%s" % [str(res)])
-	EventDirector.settle_prewarm()
+		scripts.size() == 4 and scripts.all(func(script): return script.can_instantiate())
+			and terrain.stage == 5 and res.get("status", "") == "non_park", str(res))
+	EventFamilies.Natural.settle_plans()
 
 
 func _check_mind_3phase_anthems() -> void:

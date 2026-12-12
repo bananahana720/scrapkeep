@@ -1,11 +1,19 @@
 extends RefCounted
 
+const Natural := preload("res://src/world/events/natural.gd")
 const SCRIPTS := {
-	"natural": "res://src/world/events/natural.gd",
-	"fleet": "res://src/world/events/fleet.gd",
-	"ancient": "res://src/world/events/ancient.gd",
-	"industrial": "res://src/world/events/industrial.gd",
+	"natural": Natural,
+	"fleet": preload("res://src/world/events/fleet.gd"),
+	"ancient": preload("res://src/world/events/ancient.gd"),
+	"industrial": preload("res://src/world/events/industrial.gd"),
 }
+
+
+static func prepare(terrain, stage: int) -> Dictionary:
+	if not terrain.is_ready(stage):
+		terrain.prepare(stage)
+		return {"status": "terrain_preparing"}
+	return Natural.prewarm(terrain, stage)
 
 
 static func build(world, director) -> Dictionary:
@@ -14,11 +22,7 @@ static func build(world, director) -> Dictionary:
 	if not "park" in map or map.park.is_empty():
 		return handlers
 	for family in SCRIPTS:
-		var path: String = SCRIPTS[family]
-		if not FileAccess.file_exists(path):
-			continue
-		var script: Script = load(path)
-		var handler = script.new()
+		var handler = SCRIPTS[family].new()
 		if handler is Node:
 			world.add_child(handler)
 		handler.setup(world)

@@ -216,7 +216,9 @@ func _on_stage_built(stage: int) -> void:
 	if not terrain.built_threaded(stage) or contraptions.has(stage) or _building.has(stage):
 		return
 	if terrain.geometry_root(stage).visible:
-		return
+		if ctx.flow == null or not ctx.flow.can_prepare_stage():
+			return
+		EventFamilies.prepare(terrain, stage)
 	var m = terrain.maps[stage - 1]
 	if not "contraptions" in m or m.contraptions.is_empty():
 		return
@@ -227,7 +229,7 @@ func _on_stage_built(stage: int) -> void:
 
 
 func _process(_delta: float) -> void:
-	if ctx == null or (ctx.flow != null and not ctx.flow.calm()):
+	if ctx == null or (ctx.flow != null and not ctx.flow.can_prepare_stage()):
 		return
 	for stage in _building:
 		var c = _building[stage]
@@ -431,6 +433,7 @@ func _release_neutral_works() -> void:
 
 
 func _exit_tree() -> void:
+	EventFamilies.Natural.release_plans()
 	_release_neutral_works()
 	HazardHits.clear_baited_kill_handler()
 	if ctx != null and ctx.events != null and is_instance_valid(ctx.events):

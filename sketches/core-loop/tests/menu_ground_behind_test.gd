@@ -12,6 +12,7 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Game := preload("res://src/game.gd")
+const EventFamilies := preload("res://src/world/events/families.gd")
 const Intent := preload("res://src/movement/intent.gd")
 
 const WAIT_TICKS_MAX := 1200
@@ -34,6 +35,17 @@ func _run() -> void:
 	_t.check("stage 1's ground and dressing are built behind the menu", terrain.is_ready(1) and game.presentation.set_dressing.get_child_count() > 0, "%d frames" % waited)
 	_t.check("the title ball sits on stage 1's spawn point", game.player.body().global_position.is_equal_approx(terrain.spawn_point(1)), str(game.player.body().global_position))
 	_check_dressing(game)
+	game.flow.press_start()
+	var park: Node = terrain.geometry_root(1)
+	while waited < WAIT_TICKS_MAX and (not game.world.contraptions.has(1) or park.has_node("SpillwayScenery/ParkBuild")):
+		await process_frame
+		waited += 1
+	_t.check("the pilot menu can finish preparing the Spillway machinery", game.world.contraptions.has(1) and not game.world.contraptions[1].unbuilt(), str(waited))
+	_t.check("Spillway scenery is already standing before the first pilot launches", park.has_node("SpillwayScenery") and not park.has_node("SpillwayScenery/ParkBuild"))
+	EventFamilies.Natural.settle_plans()
+	var prep := EventFamilies.prepare(terrain, 1)
+	_t.check("the park has a plan for its hazards", prep.get("status", "") == "ready" and prep.get("key", 0) == park.get_instance_id(), str(prep))
+	_t.check("construction leaves the pilot decision in place", game.flow.state_name() == "class_select" and game.world.events == null)
 	game.free()
 
 	# The same start with stage 1 built in setup, for where its ball should start.
