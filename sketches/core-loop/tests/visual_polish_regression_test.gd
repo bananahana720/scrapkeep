@@ -67,10 +67,14 @@ func _check_park_game() -> void:
 		"preview=%s alt=%s" % [preview_rect, alt_rect])
 	var discharge_cell: Dictionary = sable._cells[1]
 	var discharge_label: Label = discharge_cell["label_node"]
-	_t.check("Sable ability 2 label disables wrapping so arc discharge never truncates",
-		discharge_label.text == "arc\ndischarge" and discharge_label.autowrap_mode == TextServer.AUTOWRAP_OFF
-		and discharge_label.get_parent().custom_minimum_size.x >= 60.0,
-		"text=%s wrap=%d w=%.1f" % [discharge_label.text, discharge_label.autowrap_mode, discharge_label.get_parent().custom_minimum_size.x])
+	var text_width := discharge_label.get_theme_font("font").get_string_size(
+		"arc discharge", HORIZONTAL_ALIGNMENT_LEFT, -1, discharge_label.get_theme_font_size("font_size")).x
+	_t.check("Sable ability 2 fits arc discharge on one line inside the card",
+		discharge_label.text == "arc discharge" and discharge_label.autowrap_mode == TextServer.AUTOWRAP_OFF
+		and discharge_label.get_parent().custom_minimum_size.x >= 60.0
+		and discharge_label.get_line_count() == 1 and discharge_label.size.x >= text_width
+		and sable.get_global_rect().encloses(discharge_label.get_global_rect()),
+		"text=%s wrap=%d width=%.1f of %.1f" % [discharge_label.text, discharge_label.autowrap_mode, text_width, discharge_label.size.x])
 
 	game.flow.choose_class(0)
 	await _frames(4)

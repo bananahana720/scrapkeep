@@ -666,6 +666,7 @@ func _cell(record: Dictionary, color: Color, chip: bool, room: float) -> BoxCont
 	if not chip:
 		var words: String = record["words"]
 		var label := _text(words, WORD_SIZE, Palette.SAND)
+		label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		label.add_theme_constant_override("line_spacing", -2)
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
