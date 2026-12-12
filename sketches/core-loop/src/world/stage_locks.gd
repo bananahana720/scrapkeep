@@ -110,7 +110,7 @@ func yard_ahead() -> bool:
 
 
 func crew_alive() -> Array:
-	return _crew.map(func(ref: WeakRef): return ref.get_ref()).filter(func(enemy): return _alive(enemy))
+	return _crew.filter(_alive)
 
 
 func yard_fraction() -> float:
@@ -392,6 +392,9 @@ func _land_sentry(ball: Vector3, beacon: Vector3) -> void:
 	var enemy = ctx.spawner.spawn_enemy(String(sentry["kind"]), ctx.terrain.drop_point(spot.x, spot.z, 2.4))
 	if enemy is Node3D:
 		_sentry = weakref(enemy)
+		enemy.died.connect(func(_at, _scrap):
+			if _sentry != null and _sentry.get_ref() == enemy:
+				_sentry = null, CONNECT_ONE_SHOT)
 
 
 func _retire_sentry(radius: float) -> void:
@@ -417,7 +420,8 @@ func _land_wave() -> void:
 		if enemy is Node3D:
 			enemy.set_meta("pack_seq", seq)
 			enemy.set_meta("yard_crew", true)
-			_crew.append(weakref(enemy))
+			_crew.append(enemy)
+			enemy.died.connect(func(_at, _scrap): _crew.erase(enemy), CONNECT_ONE_SHOT)
 
 
 func _wave_spots(wave: int) -> Array[Vector3]:

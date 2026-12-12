@@ -76,6 +76,10 @@ func _run() -> void:
 	chaser.set_diegetic_status("frost", true)
 	await physics_frame
 	var had_rig: bool = chaser.status_rig() != null
+	var tags := {"yard_crew": true, "pack_seq": 987, "elite_pack": true, "hazard_struck": true,
+		"armour_read": "cracked", "panel_reel_at": 0.5, "sandbox_slot": true}
+	for key in tags:
+		chaser.set_meta(key, tags[key])
 	chaser.take_damage(chaser.hp + 10.0)
 	await physics_frame
 	_t.check("Status rig and chaser recycled into HordePool on death",
@@ -86,6 +90,8 @@ func _run() -> void:
 		reacquired == chaser and not reacquired.is_dead() and reacquired.is_in_group("enemy"))
 	if is_instance_valid(reacquired):
 		_spawned.append(reacquired)
+		var left := tags.keys().filter(func(key): return reacquired.has_meta(key))
+		_t.eq("A new life carries no old crew, hazard or hit credit", left, [])
 
 	# Verify SfxBudget caps threat voices at THREAT_HARD_CAP while protecting <= 10
 	var sfx := SfxBudget.new()

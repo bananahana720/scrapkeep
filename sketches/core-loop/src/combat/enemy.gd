@@ -930,12 +930,9 @@ func _die() -> void:
 	_clear_telegraph()
 	var dir := _death_direction()
 	var land := _terrain_height_cb if not ringed_out and is_on_floor() and terrain != null else Callable()
-	var pool: HordePool = HordePool.for_root(world_root) as HordePool
-	var horde_mode: bool = world_root != null and bool(world_root.get_meta("horde_active", false))
-	var poolable := pool != null and (pool.is_poolable_kind(kind) if horde_mode else (kind == "chaser" or kind == "swarm_remnant"))
-	var use_pooled: bool = pooled_archetype and poolable \
-		and (horde_mode or not (not ringed_out and is_instance_valid(_clips) and lod_tier == LodTier.NEAR))
-	if use_pooled or (horde_mode and pool != null):
+	var horde := world_root != null and bool(world_root.get_meta("horde_active", false))
+	var pool := HordePool.for_root(world_root) as HordePool if horde else null
+	if pool != null:
 		visible = false
 		set_physics_process(false)
 		remove_from_group("enemy")
@@ -946,19 +943,16 @@ func _die() -> void:
 		if not ringed_out:
 			var kind_row: Dictionary = WindupRows.ROWS.get(kind, _EMPTY_DEATH_ROW)
 			var death_row: Dictionary = kind_row.get("death", _EMPTY_DEATH_ROW)
-			var parts_n := int(death_row.get("parts", 4))
-			if horde_mode:
-				parts_n = mini(parts_n, 2)
+			var parts_n := mini(int(death_row.get("parts", 4)), 2)
 			var secs := float(death_row.get("seconds", 0.5))
 			var style := String(death_row.get("style", "scatter"))
 			var tag_land := _terrain_height_cb if terrain != null else Callable()
 			pool.spawn_death_scatter(death_pos, dir, parts_n, secs, style, land if land.is_valid() else tag_land, _base_color)
 			var tick := Engine.get_physics_frames()
-			if not horde_mode or (tick - _horde_tag_frame >= 24 and EnemyMotion.live_tag_count() < EnemyMotion.tag_cap()):
+			if tick - _horde_tag_frame >= 24 and is_ordinary_kind(kind) and EnemyMotion.live_tag_count() < EnemyMotion.tag_cap():
 				_horde_tag_frame = tick
-				if is_ordinary_kind(kind):
-					EnemyMotion.pop_shift_tag(self, kind, dir, tag_land)
-		if use_pooled:
+				EnemyMotion.pop_shift_tag(self, kind, dir, tag_land)
+		if pooled_archetype:
 			pool.recycle_enemy.call_deferred(kind, self)
 		else:
 			queue_free()
@@ -997,6 +991,12 @@ func _release_status_rig_to_pool() -> void:
 	_status_arc_mesh = null
 
 
+const LIFE_TAGS: Array[StringName] = [
+	&"elite_affix", &"elite_stat", &"elite_shove", &"elite_pack", &"affix_world", &"affix_biome", &"affix_shape_carrier", &"affix_caption_px",
+	&"yard_crew", &"pack_seq", &"sandbox_slot", &"hazard_struck", &"armour_read", &"panel_reel_at", &"clocked_out_until", &"_juice_number_key",
+]
+
+
 func reset_for_pool() -> void:
 	_dead = true
 	_lod_shadow_state = -1
@@ -1027,7 +1027,7 @@ func reset_for_pool() -> void:
 	_clear_telegraph()
 	_release_status_rig_to_pool()
 	_clear_elite_cue()
-	for meta_key in ["elite_affix", "elite_stat", "elite_shove", "elite_pack", "affix_world", "affix_biome", "affix_shape_carrier", "affix_caption_px", "_juice_number_key"]:
+	for meta_key in LIFE_TAGS:
 		if has_meta(meta_key):
 			remove_meta(meta_key)
 	for mark_name in ["CannonExposure", "ArcMark"]:

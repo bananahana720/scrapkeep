@@ -169,7 +169,7 @@ func water_shown() -> String:
 
 
 func crew_alive() -> Array:
-	return _crew.map(func(ref: WeakRef): return ref.get_ref()).filter(func(e): return _alive(e))
+	return _crew.filter(_alive)
 
 
 func _physics_process(delta: float) -> void:
@@ -276,7 +276,8 @@ func _land_wave() -> void:
 		if enemy is Node3D:
 			enemy.set_meta("pack_seq", OVERTIME_SEQ + rings)
 			enemy.set_meta("yard_crew", true)
-			_crew.append(weakref(enemy))
+			_crew.append(enemy)
+			enemy.died.connect(func(_at, _scrap): _crew.erase(enemy), CONNECT_ONE_SHOT)
 	WaveCross.mark(self, drops, 0.0, WAVE_CROSS_HOLD_S)
 	ctx.events.world_fact.emit("arena_wave", centre)
 

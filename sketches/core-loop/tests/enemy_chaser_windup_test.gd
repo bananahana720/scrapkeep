@@ -206,7 +206,12 @@ func _interruptions() -> void:
 	fresh = _spawn()
 	_t.check("WC-4 death cleanup", not is_instance_id_valid(dead_id) and _gone(dead_parts) and _rest(fresh))
 	fresh.free()
+	_game.player.reset_to(_game.ctx.terrain.drop_point(-78.0, -90.0, 1.8))
+	var crowd: Array[Node3D] = []
+	for i in _game.combat.HORDE_NEAR_CAP:
+		crowd.append(_game.combat.spawn_enemy("chaser", Vector3(-200.0 + 5.0 * i, 75.0, -255.0)))
 	enemy = await _armed()
+	_t.check("The live crowd crossed the reuse threshold", _game.ctx.root.get_meta("horde_active", false))
 	var hull_id: int = enemy.get_instance_id()
 	var parts := _part_ids(enemy)
 	enemy.take_damage(enemy.hp + 1.0)
@@ -218,6 +223,8 @@ func _interruptions() -> void:
 	_t.check("A reused chaser has the same parts and no old windup", fresh.get_instance_id() == hull_id \
 			and _part_ids(fresh) == parts and _rest(fresh) and not fresh.is_dead() and fresh.state == fresh.State.CHASE)
 	fresh.free()
+	for extra in crowd:
+		extra.free()
 	enemy = await _armed()
 	var retry_id: int = enemy.get_instance_id()
 	var retry_parts := _part_ids(enemy)

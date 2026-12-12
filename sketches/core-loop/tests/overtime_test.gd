@@ -124,8 +124,10 @@ func _on() -> void:
 			return m.global_position.y - game.ctx.terrain.height(m.global_position.x, m.global_position.z) >= 1.5))
 	_t.check("the overtime crew is yard crew", crew.all(func(e): return e.has_meta("yard_crew")))
 	_t.eq("a brute among them", crew.filter(func(e): return e.kind == Overtime.ELITE_KIND).size(), 1)
+	var first := crew.size()
 	ot.ring()
 	ot.ring()
+	_t.eq("All three overlapping waves remain in the fight", ot.crew_alive().size(), 3 * first)
 	_t.check("three rings at most", not ot.ring() and ot.rings == Overtime.MAX_RINGS, "rings %d" % ot.rings)
 	_t.eq("each ring is heard", _count("overtime_rung"), 3)
 
