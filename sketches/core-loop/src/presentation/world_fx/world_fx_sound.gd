@@ -87,4 +87,5 @@ static func heard(key: String, p: AudioStreamPlayer3D) -> void:
 static func falloff_db(dist: float, unit: float, reach: float) -> float:
 	if dist >= reach:
 		return -80.0
-	return minf(0.0, linear_to_db(unit / maxf(dist, 0.001)))
+	var fade := 1.0 - smoothstep(maxf(unit, reach * 0.75), reach, dist)
+	return maxf(-80.0, linear_to_db(fade * minf(1.0, unit / maxf(dist, 0.001))))

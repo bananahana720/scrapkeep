@@ -136,9 +136,9 @@ func _process(delta: float) -> void:
 			p.emitting = on and _wants(p)
 			if p.get_meta("world_fx") == pulse_of:
 				if on and not _puffing and voiced and p.emitting and is_visible_in_tree():
-					WorldSound.tend(sound, float(WorldSound.row(set_id)["db"]))
-					sound.play()
-					WorldSound.heard(set_id, sound)
+					if WorldSound.tend(sound, float(WorldSound.row(set_id)["db"])) > WorldSound.SILENT_DB:
+						sound.play()
+						WorldSound.heard(set_id, sound)
 				_puffing = on
 	_tend_sound(delta)
 
@@ -147,12 +147,14 @@ func _tend_sound(delta: float) -> void:
 	if sound == null or WorldSound.row(set_id)["play"] != "loop":
 		return
 	var want := voiced and slotted and not paused and is_visible_in_tree()
+	if want:
+		var r := WorldSound.row(set_id)
+		var db := lerpf(float(r.get("quiet_db", r["db"])), float(r["db"]), level)
+		want = WorldSound.tend(sound, db) > WorldSound.SILENT_DB
 	if not want:
 		if sound.playing:
 			sound.stop()
 		return
-	var r := WorldSound.row(set_id)
-	WorldSound.tend(sound, lerpf(float(r.get("quiet_db", r["db"])), float(r["db"]), level))
 	_loop_wait -= delta
 	if not sound.playing:
 		sound.play()

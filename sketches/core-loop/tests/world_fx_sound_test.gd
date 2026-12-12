@@ -96,6 +96,7 @@ func _files() -> void:
 func _falloff() -> void:
 	t.near("inside unit_m a voice is at its row level", WorldSound.falloff_db(5.0, 10.0, 100.0), 0.0)
 	t.near("twice unit_m is 6 dB down", WorldSound.falloff_db(20.0, 10.0, 100.0), -6.02, 0.01)
+	t.check("the last metre is quiet before the cut", WorldSound.falloff_db(99.0, 10.0, 100.0) < -55.0)
 	t.check("past reach_m it is silent", WorldSound.falloff_db(120.0, 10.0, 100.0) <= -80.0)
 
 
@@ -140,6 +141,14 @@ func _runtime() -> void:
 	var want := float(Specs.SOUNDS["spill_falls"]["db"]) + WorldSound.falloff_db(cam.global_position.distance_to(falls.global_position), 12.0, 110.0) \
 		+ float(MixRows.BUS_DB["Ambient"]) - 5.0 - float(MixRows.BUS_DB["SFX"])
 	t.near("a world cue logs its heard level against the effects bus", float(logged[2]), want, 0.05)
+
+	var lip: Vector3 = falls.position
+	falls.position = Vector3(0, 0, -150)
+	await process_frame
+	t.check("the plume stays visible past earshot without mixing a silent loop", falls.slotted and not falls.sound.playing)
+	falls.position = lip
+	await process_frame
+	t.check("coming back brings the water back once", falls.sound.playing and fake.count("spill_falls") == 2)
 
 	# Calm water is quieter than a climbing flood.
 	near_foam.set_level(1.0)
