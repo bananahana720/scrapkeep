@@ -1,17 +1,13 @@
-# smoke: solo (a skipper bot fights a world 2 stub boss; reads simulated time against a 120 s cap)
+# smoke: solo fixed-fps=90 (the skipper fights the Waking for up to 120 simulated seconds)
 extends SceneTree
 
+const Waking := preload("res://src/boss/waking.gd")
 const Game := preload("res://src/game.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const T := preload("res://tests/support/t.gd")
 
-# A boss with no ship is the stub's one posture Warden on a flat pad (stub_boss.gd). The bot
-# driver fights it with its stage Warden routine. The run starts normally, then jumps to the
-# last stage of world 2 and enters its arena; the flow must leave the boss state with the
-# module defeated inside the budget.
-#
-# Evidence limit: one seed and one class, entered with a placed ball; it says nothing about
-# Brindle or about feel.
+# Enter the Dig's arena with a fresh skipper. The closed shell must yield to ordinary
+# inputs without a ship, a weak point or an enforced wait between floors.
 
 const SEED := 1
 const JUMP_STAGE := 4
@@ -62,7 +58,7 @@ func _finish() -> bool:
 	_done = true
 	var seconds := float(_ticks) / float(Engine.physics_ticks_per_second)
 	var left: bool = _game.flow.state_name() != "boss"
-	_t.check("module is a ship-less stub", _module != null and _module.get("ship") == null,
+	_t.check("the Waking fights without a ship", _module is Waking and _module.get("ship") == null,
 		"boss module %s, ship %s" % [_module, _module.get("ship") if _module != null else "n/a"])
 	_t.check("flow left the boss", left, "state %s after %.1f s of a %d s budget (bot outcome '%s')"
 		% [_game.flow.state_name(), seconds, BUDGET_SECONDS, _driver.outcome])

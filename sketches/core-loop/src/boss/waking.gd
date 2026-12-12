@@ -759,12 +759,14 @@ func _warden_spec() -> Dictionary:
 		base[kind] = float(base[kind]) * POSTURE_GAIN
 	numbers["base"] = base
 	numbers["smash_base"] = float(numbers.get("smash_base", BossPosture.SMASH_BASE)) * POSTURE_GAIN
-	numbers["other_base"] = float(numbers.get("other_base", BossPosture.OTHER_BASE)) * POSTURE_GAIN
-	numbers["other_base_charging"] = float(numbers.get("other_base_charging", BossPosture.OTHER_BASE_CHARGING)) * POSTURE_GAIN
-	numbers["hit_cap"] = HIT_CAP
+	var hatches := _weak_wanted()
+	# Against an unbroken shell each blow is a glance. Sustained fire still builds pressure.
+	numbers["hit_cap"] = HIT_CAP if hatches else HIT_CAP * BossPosture.MULT_MIN
 	numbers["hit_cap_until_stagger"] = true
-	if _weak_wanted():
+	if hatches:
 		numbers["contact_gain_scale"] = 0.0
+		numbers["other_base"] = float(numbers.get("other_base", BossPosture.OTHER_BASE)) * POSTURE_GAIN
+		numbers["other_base_charging"] = float(numbers.get("other_base_charging", BossPosture.OTHER_BASE_CHARGING)) * POSTURE_GAIN
 	spec["posture"] = numbers
 	spec["monster_heft"] = MonsterHeft.waking_threshold()
 	spec["charge_allowed"] = func() -> bool: return clock - _last_warn >= GAP - 0.0001
