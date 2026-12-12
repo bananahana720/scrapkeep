@@ -1,6 +1,9 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const Gear := preload("res://src/core/field_tools.gd")
+const Rows := preload("res://src/presentation/rows.gd")
+const Foley := preload("res://src/presentation/foley_audio.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
@@ -21,22 +24,38 @@ var _checked_bus := false
 
 
 func _initialize() -> void:
-	var ids: Array = []
+	var sounds := {}
 	var silent: Array = []
 	var generic: Array = []
 	for kind in EventKinds.ROWS:
 		var id: String = EventKinds.ROWS[kind]["sound"]
-		if id in ids:
+		if id == "field_tool":
+			for tool in Gear.ROWS:
+				for phase in ["find", "fit", "active", "armed"]:
+					if phase == "armed" and tool != Gear.RELAY:
+						continue
+					var cue := Rows.sound(kind, {"tool": tool, "phase": phase})
+					if cue != "field_%s_%s" % [tool, phase] or sounds.has(cue):
+						generic.append([tool, phase, cue])
+					var imported := Foley.stream(cue)
+					var pcm := AudioStreamWAV.load_from_file(Foley.path(cue))
+					if imported == null or pcm == null or absf(pcm.get_length() - imported.get_length()) > 0.01:
+						silent.append(cue)
+					sounds[cue] = pcm
+		elif not sounds.has(id):
+			if not SfxBank.has_recipe(id):
+				generic.append(id)
+			sounds[id] = SfxBank.stream(id)
+	for id in sounds:
+		var wav: AudioStreamWAV = sounds[id]
+		if wav == null:
+			silent.append(id)
 			continue
-		ids.append(id)
-		var wav := SfxBank.stream(id)
 		var peak := Synth.wav_peak(wav)
-		var seconds := wav.data.size() / 2.0 / wav.mix_rate
+		var seconds := wav.get_length()
 		if peak < 0.1 or seconds < 0.02 or wav.format != AudioStreamWAV.FORMAT_16_BITS:
 			silent.append("%s (peak %.2f, %.2fs)" % [id, peak, seconds])
-		if not SfxBank.has_recipe(id):
-			generic.append(id)
-	_check("baked", silent.is_empty(), "%d kinds, %d sound ids baked, non-silent 16-bit streams; failing %s" % [EventKinds.ROWS.size(), ids.size(), silent])
+	_check("baked", silent.is_empty(), "%d kinds, %d sound ids baked, non-silent 16-bit streams; failing %s" % [EventKinds.ROWS.size(), sounds.size(), silent])
 	_check("recipes", generic.is_empty(), "every sound id has its own recipe; on the fallback blip %s" % [generic])
 
 	var danger := _mean_crossings(DANGER)
