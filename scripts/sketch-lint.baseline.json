@@ -257,7 +257,7 @@
     "sketches/core-loop/tools/park_props_plan.gd": 2,
     "sketches/core-loop/tools/park_reactor_ideal.gd": 10,
     "sketches/core-loop/tools/pattern_dps.gd": 6,
-    "sketches/core-loop/tools/perf_bench.gd": 44,
+    "sketches/core-loop/tools/perf_bench.gd": 40,
     "sketches/core-loop/tools/phase_read_capture.gd": 1,
     "sketches/core-loop/tools/plate_lesson_still.gd": 2,
     "sketches/core-loop/tools/plate_stills.gd": 2,
