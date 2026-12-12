@@ -197,7 +197,6 @@ var _batch_depth := 0
 var _mm_dirty := false
 var _defer_mm_sync := false
 var _fold_dirty := false
-var _last_mm_sync_frame := -1
 var _caught := {}
 var _phase := {}
 var _base_y := {}
@@ -800,7 +799,7 @@ func _sync_multimeshes_now() -> void:
 		_cog_mm.multimesh.visible_instance_count = _cog_bucket.size()
 
 
-func _make_pickup_node(is_panel: bool) -> MeshInstance3D:
+func _make_panel() -> MeshInstance3D:
 	var item := MeshInstance3D.new()
 	item.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	item.visibility_range_end = PICKUP_VIEW_END_M
@@ -809,18 +808,14 @@ func _make_pickup_node(is_panel: bool) -> MeshInstance3D:
 	return item
 
 
-func _prewarm_hidden_pool(_want: int) -> void:
-	pass
-
-
 func _acquire_pickup() -> PickupItem:
 	if not _pickup_pool.is_empty():
 		return _pickup_pool.pop_back()
 	return PickupItem.new()
 
 
-func _recycle(item, is_panel: bool) -> void:
-	if is_panel or item is Node:
+func _recycle(item) -> void:
+	if item is Node:
 		if is_instance_valid(item):
 			(item as Node).queue_free()
 		return
@@ -840,29 +835,9 @@ func _recycle(item, is_panel: bool) -> void:
 			_pickup_pool.append(pi)
 
 
-func _detach_to_offtree(item, is_panel: bool) -> void:
-	if (is_panel or item is Node) and is_instance_valid(item):
-		(item as Node).queue_free()
-
-
 func clear() -> void:
 	for item in _items:
-		if item is Node and is_instance_valid(item):
-			(item as Node).queue_free()
-		elif item is PickupItem:
-			var pi := item as PickupItem
-			pi.mm_slot = -1
-			pi.mm_dirty = false
-			if _pickup_pool.size() < PICKUP_POOL_MAX:
-				pi.rotation = Vector3.ZERO
-				pi.scale = Vector3.ONE
-				pi.is_caught = false
-				pi.is_recovery = false
-				pi.variant = 0
-				pi.in_grid = false
-				pi.items_slot = -1
-				pi.moving_slot = -1
-				_pickup_pool.append(pi)
+		_recycle(item)
 	_items.clear()
 	_grid_cells.clear()
 	_moving_items.clear()
@@ -981,7 +956,7 @@ func _fold_panels(host: MeshInstance3D = null) -> void:
 		_forget(old)
 		_spatial_remove(old)
 		_caught.erase(old)
-		_recycle(old, true)
+		_recycle(old)
 		to_remove.append(j)
 		removed += 1
 		if removed >= over:
@@ -1271,7 +1246,7 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 				_items_remove(item)
 				if pi != null:
 					_bucket_remove(pi)
-				_recycle(item, false)
+				_recycle(item)
 				changed = true
 				i -= 1
 				continue
@@ -1300,7 +1275,7 @@ func step(ball: Vector3, ball_speed: float, delta: float) -> Array[Vector3]:
 			if pi != null:
 				_bucket_remove(pi)
 			_caught.erase(item)
-			_recycle(item, is_panel)
+			_recycle(item)
 			changed = true
 		else:
 			if distance < reach and not is_caught:
@@ -1502,7 +1477,7 @@ func _fold_pieces() -> void:
 			_spatial_remove(item)
 			if pi != null:
 				_bucket_remove(pi)
-			_recycle(item, false)
+			_recycle(item)
 			to_remove.append(j)
 			removed += 1
 			if removed >= over:
@@ -1544,7 +1519,7 @@ func _fold_gears() -> void:
 				_spatial_remove(item)
 				if pi != null:
 					_bucket_remove(pi)
-				_recycle(item, false)
+				_recycle(item)
 				to_remove.append(j)
 				removed += 1
 				if removed >= over:
@@ -1560,7 +1535,7 @@ func _add_cog(at: Vector3, value: int) -> void:
 
 
 func _add_panel(at: Vector3, mesh: Mesh = null, material: Material = null) -> MeshInstance3D:
-	var panel_item := _make_pickup_node(true)
+	var panel_item := _make_panel()
 	panel_item.mesh = mesh if mesh != null else _mesh
 	panel_item.material_override = material if material != null else _material
 	panel_item.position = at

@@ -240,6 +240,15 @@ var _window_entry_state := ""
 
 # Stage 3 counts as live once the director has put its own enemies in (anything but the
 # Warden and the vault), the flood is up and the scrap field and fabricators stand.
+func _pickup_nodes(field: Node) -> int:
+	var active := 0
+	for child in field.get_children():
+		if child is MultiMeshInstance3D and child.multimesh != null and child.multimesh.visible_instance_count == 0:
+			continue
+		active += 1
+	return active
+
+
 func _live_content(report: bool) -> bool:
 	var director_enemies := 0
 	for enemy in get_nodes_in_group("enemy"):
@@ -251,7 +260,7 @@ func _live_content(report: bool) -> bool:
 	var water: float = world.flood.surface_y() - floor_y
 	var scrap: int = _build().scrap.count()
 	var fabs: int = _build().fabricators.records().size()
-	var live: bool = director_enemies >= 2 and water > 3.0 and scrap > 0 and fabs > 0 and is_instance_valid(_game.flow.warden)
+	var live: bool = director_enemies >= 2 and water > 3.0 and scrap > 0 and _pickup_nodes(_build().scrap) > 0 and fabs > 0 and is_instance_valid(_game.flow.warden)
 	if report:
 		_live = {"director": director_enemies, "water": water, "scrap": scrap, "fabs": fabs}
 		_report("stage 3 live", live,
@@ -335,13 +344,14 @@ func _step_window() -> void:
 		"largest push handed to the ball over %d arena ticks was %.3f m/s^2, with the ball held in the old flood basin %d ticks of every %d and the stage flood clock forced high"
 			% [_probe.ticks, _probe.worst, DUNK_TICKS, DUNK_EVERY])
 	var fab_nodes: int = build.fabricators.get_child_count()
-	var scrap_nodes: int = build.scrap.get_child_count()
+	var scrap_nodes := _pickup_nodes(build.scrap)
+	var pickups: int = build.scrap.count() + build.scrap.panel_count() + build.scrap.cog_count()
 	var gate_nodes: int = build.gates.get_child_count()
 	_report("%s no stage scrap or fabricators" % which,
-		build.scrap.count() == 0 and scrap_nodes == 0 and build.fabricators.records().is_empty() and fab_nodes == 0
+		pickups == 0 and scrap_nodes == 0 and build.fabricators.records().is_empty() and fab_nodes == 0
 			and gate_nodes == 0 and not build.gates.is_open() and _scrap_events - w["scrap"] == _discoveries - w["discoveries"],
-		"%d scrap pickups (%d nodes), %d fabricators (%d nodes), %d gate nodes, %d scrap_collected over 5 s against %d discovery bursts"
-			% [build.scrap.count(), scrap_nodes, build.fabricators.records().size(), fab_nodes, gate_nodes, _scrap_events - w["scrap"],
+		"%d pickups (%d active nodes), %d fabricators (%d nodes), %d gate nodes, %d scrap_collected over 5 s against %d discovery bursts"
+			% [pickups, scrap_nodes, build.fabricators.records().size(), fab_nodes, gate_nodes, _scrap_events - w["scrap"],
 				_discoveries - w["discoveries"]])
 	_report("%s stage maps parked" % which, w["maps_seen"] == 0 and w["maps_solid"] == 0 and w["ray_hits"] == 0,
 		"at 5 ticks and at 4.9 s: %d stage maps visible, %d stage colliders in the physics space, %d world-layer hits under the arena"
