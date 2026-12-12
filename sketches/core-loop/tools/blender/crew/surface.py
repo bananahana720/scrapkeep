@@ -25,6 +25,10 @@ class Suit:
         self.bones = []
         self.shapes = {}
         self.region = ""
+        self.surfaces = {0: "pilot"}
+
+    def material(self, slot):
+        self.surfaces[len(self.faces)] = slot
 
     def vertex(self, p, color, bone):
         i = len(self.points)
@@ -112,7 +116,15 @@ class Suit:
         mesh.from_pydata([p * 0.001 for p in self.points], [], self.faces)
         if mesh.validate():
             raise ValueError(f"{name}: invalid geometry")
-        mesh.materials.append(common.material("pilot"))
+        slots = list(dict.fromkeys(self.surfaces.values()))
+        for slot in slots:
+            mesh.materials.append(common.material(slot))
+        if len(slots) > 1:
+            current = 0
+            for face in mesh.polygons:
+                if face.index in self.surfaces:
+                    current = slots.index(self.surfaces[face.index])
+                face.material_index = current
         mesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))
         col = mesh.color_attributes.new(name="Color", type="BYTE_COLOR", domain="CORNER")
         col.data.foreach_set("color", [v for lp in mesh.loops for v in self.paints[lp.vertex_index]])
