@@ -778,6 +778,8 @@ func _physics_process(delta: float) -> void:
 	player.drive_basis = camera.yaw_basis()
 	flow.physics_step(delta)
 	if flow.in_play():
+		if not _first_control_said and keyboard != null and not bot_driven:
+			_say_first_control()
 		aim_along(camera.aim_origin(), camera.aim_forward())
 	if experimental_bridge != null and not get_tree().paused:
 		experimental_bridge.live_step(delta)
@@ -1033,8 +1035,6 @@ func hold_for_dev(on: bool) -> void:
 
 func _on_flow_changed(_state: String) -> void:
 	var playing: bool = flow.in_play()
-	if playing and not launch_take.busy():
-		_say_first_control()
 	if keyboard != null:
 		keyboard.enabled = playing
 		keyboard.walk = false
@@ -1134,7 +1134,7 @@ func _dam_drawn() -> bool:
 
 
 func _say_first_control() -> void:
-	if _first_control_said or bot_driven or not flow.in_play():
+	if get_tree().paused or player.frozen() or launch_take.busy() or not keyboard.enabled or keyboard.held:
 		return
 	_first_control_said = true
 	print("SCRAPKEEP_FIRST_CONTROL ms=%d" % Time.get_ticks_msec())
@@ -1148,7 +1148,6 @@ func _begin_opening() -> void:
 func _on_take_finished() -> void:
 	if flow.in_stage():
 		flow.show_start_card()
-	_say_first_control()
 
 
 func arm_summary_latch() -> void:

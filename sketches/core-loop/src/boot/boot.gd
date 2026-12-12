@@ -112,15 +112,19 @@ func _process(delta: float) -> void:
 
 
 func _poll() -> void:
-	match ResourceLoader.load_threaded_get_status(game_scene):
+	var progress := []
+	match ResourceLoader.load_threaded_get_status(game_scene, progress):
 		ResourceLoader.THREAD_LOAD_LOADED:
 			_loading = false
+			_status.text = "Setting up Camp"
+			await get_tree().process_frame
 			_boot("boot_loaded")
 			_add_game(ResourceLoader.load_threaded_get(game_scene))
 			if _closing:
 				_quit()
 		ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			pass
+			if not progress.is_empty():
+				_status.text = "Loading files  %d%%" % floori(float(progress[0]) * 100.0)
 		_:
 			_loading = false
 			push_warning("boot: threaded load of %s failed; loading it in place" % game_scene)
@@ -154,9 +158,7 @@ func _add_game(scene: PackedScene) -> void:
 		_game = null
 		_broken("the game script of %s did not load" % game_scene)
 		return
-	# The game builds its title stage inside add_child (_ready), and that stage queues the opening
-	# at once, so the hold is a meta read in TitleStage.setup: set before the game enters the tree.
-	# Only a card holds; the in-place path leaves it unset and the opening runs as ever.
+	# The idle timer starts when the card has faded, even on a slow first load.
 	if _card != null:
 		_game.set_meta(&"intro_hold", true)
 	var tree := get_tree()
@@ -293,8 +295,11 @@ func _on_play() -> void:
 		if _game.flow != null and _game.flow.state_name() == "title":
 			_game.flow.press_start()
 		return
+	if _start_wanted:
+		return
 	_start_wanted = true
-	_status.text = "Loading"
+	if _status.text.is_empty():
+		_status.text = "Loading"
 	_play.disabled = true
 	_play.focus_mode = Control.FOCUS_NONE
 
@@ -343,6 +348,7 @@ func _build_card() -> void:
 	_play.add_theme_font_size_override("font_size", 28)
 	_status = Label.new()
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_status.add_theme_font_size_override("font_size", 18)
 	_status.add_theme_color_override("font_color", AMBER)
 	if font != null:
 		title.add_theme_font_override("font", font)

@@ -425,8 +425,7 @@ func _run() -> void:
 # A page that is tall enough to read and lies inside the window.
 func _on_screen(page: Control) -> bool:
 	var rect: Rect2 = page.get_global_rect()
-	var slide: float = _screens._content.position.y  # the page is still sliding in
-	return rect.size.y > 200.0 and rect.position.y - slide >= 0.0 and rect.end.y - slide <= page.get_viewport().get_visible_rect().size.y + 1.0
+	return rect.size.y > 200.0 and rect.position.y >= 0.0 and rect.end.y <= page.get_viewport().get_visible_rect().size.y + 1.0
 
 
 func _pad(button: int) -> InputEventJoypadButton:

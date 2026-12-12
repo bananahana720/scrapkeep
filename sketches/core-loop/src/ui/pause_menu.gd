@@ -617,9 +617,7 @@ func _fade(show: bool) -> void:
 	if show:
 		visible = true
 		_root.modulate.a = 0.0
-		_content.position.y = Screens.SLIDE
 		_tween.tween_property(_root, "modulate:a", 1.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		_tween.tween_property(_content, "position:y", 0.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		return
 	_tween.tween_property(_root, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_tween.chain().tween_callback(func():

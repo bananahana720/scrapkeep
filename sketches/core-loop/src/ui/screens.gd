@@ -40,7 +40,6 @@ const PageShell := preload("res://src/ui/page_shell.gd")
 
 const FADE_IN := 0.3
 const FADE_OUT := 0.25
-const SLIDE := 14.0
 const CLICK_GUARD := 0.5
 const CARD_GAP := 24.0
 const CARD_GAP_TIGHT := 12.0
@@ -59,7 +58,6 @@ const WORDMARK_H := 176.0
 const WORDMARK_SHARE := 0.17
 const BAND_PAD := UiTokens.GAP_L
 const ENDING_HOLD := 1.0
-const PROLOGUE_TITLE := "FIRST SHIFT"
 const PILOT_LINE := "Loose cannons, all of them. Pick one."
 const COMIC_PAGE_PATH := "res://src/ui/comic_page.gd"
 const COMIC_HEIGHT := 0.5
@@ -108,6 +106,8 @@ var _comic_row: HBoxContainer
 var _actions: HFlowContainer
 var _refusal: Label
 var _footer
+var _pilot_controls: HBoxContainer
+var _more: ChoiceButton
 var _breath_row: Button
 var _help
 var _achievements
@@ -204,10 +204,16 @@ func setup(game_ref) -> void:
 	_refusal.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	_refusal.visible = false
 	_content.add_child(_refusal)
+	_pilot_controls = _row(UiTokens.GAP_XL)
+	_pilot_controls.visible = false
+	_content.add_child(_pilot_controls)
 	_footer = CreditsHint.new()
-	_footer.visible = false
-	_footer.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_content.add_child(_footer)
+	_pilot_controls.add_child(_footer)
+	_more = ChoiceButton.new("prologue_next", Glyphs.of("interact"), "More")
+	_more.focus_mode = Control.FOCUS_NONE
+	_more.pressed.connect(advance_prologue)
+	_pilot_controls.add_child(_more)
+	_pilot_controls.custom_minimum_size.y = _more.get_combined_minimum_size().y
 	prologue_enabled = not game.bot_driven
 	if game.ctx.screen_busy != null:
 		game.ctx.screen_busy.add_source(prologue_showing)
@@ -401,7 +407,8 @@ func _on_flow_changed(state: String) -> void:
 	_ending.visible = false
 	_ending_left = 0.0
 	_prologue_line = -1
-	_footer.visible = false
+	_pilot_controls.visible = false
+	_more.visible = false
 	_breath_row.visible = false
 	_refusal.text = ""
 	_tip = null
@@ -459,11 +466,12 @@ func _on_flow_changed(state: String) -> void:
 				_lock_card(card)
 			_queue_level()
 			_sync_class_select_glyphs()
-			_footer.visible = true
+			_pilot_controls.visible = true
 			if _prologue_due():
-				_begin_prologue()
-			else:
-				_open_first_pilot()
+				game.hud.profile.mark_seen(PrologueRows.ID)
+				_prologue_line = 0
+				_show_prologue_line()
+			_open_first_pilot()
 		"dead":
 			var said: String = game.flow.death_cause
 			var memo := ""
@@ -593,15 +601,6 @@ func _prologue_due() -> bool:
 	return profile != null and not profile.seen(PrologueRows.ID)
 
 
-func _begin_prologue() -> void:
-	game.hud.profile.mark_seen(PrologueRows.ID)
-	_prologue_line = 0
-	_choices.visible = false
-	_footer.visible = false
-	_actions.visible = true
-	_show_prologue_line()
-
-
 func prologue_showing() -> bool:
 	return _prologue_line >= 0
 
@@ -612,15 +611,9 @@ func prologue_line() -> int:
 
 func _show_prologue_line() -> void:
 	var row: Dictionary = PrologueRows.ROWS[_prologue_line]
-	_show(PROLOGUE_TITLE, Palette.AMBER, "%s: %s" % [row["speaker"], row["text"]])
-	for child in _actions.get_children():
-		_actions.remove_child(child)
-		child.queue_free()
-	var last := _prologue_line == PrologueRows.ROWS.size() - 1
-	var next := ChoiceButton.new("prologue_next", Glyphs.of("interact"), "Clock in" if last else "Next")
-	next.pressed.connect(advance_prologue)
-	_actions.add_child(next)
-	_fade(true)
+	_show("", Palette.SAND, "%s: %s" % [row["speaker"], row["text"]])
+	_more.text = "Done" if _prologue_line == PrologueRows.ROWS.size() - 1 else "More"
+	_more.visible = true
 
 
 func advance_prologue() -> void:
@@ -634,33 +627,21 @@ func advance_prologue() -> void:
 
 
 func end_prologue() -> void:
-	if not prologue_showing():
-		return
-	_prologue_line = -1
-	for child in _actions.get_children():
-		_actions.remove_child(child)
-		child.queue_free()
-	_show("", Palette.SAND, PILOT_LINE)
-	_actions.visible = false
-	_choices.visible = true
-	_footer.visible = true
-	_queue_level()
-	_fade(true)
-	_open_first_pilot()
+	if prologue_showing():
+		_prologue_line = -1
+		_more.visible = false
+		_show("", Palette.SAND, PILOT_LINE)
 
 
-func _prologue_input(event: InputEvent) -> void:
+func _prologue_input(event: InputEvent) -> bool:
 	if event is InputEventMouseButton:
-		var next := button_for("prologue_next")
-		if next != null and next.get_global_rect().has_point(event.position):
-			return
-	if event.is_action_pressed("cl_interact"):
+		return false
+	if event.is_action_pressed("cl_interact") and not event.is_action_pressed("ui_accept"):
 		advance_prologue()
-	elif event.is_action_pressed("cl_fire") or event.is_action_pressed("cl_harpoon"):
+		return true
+	if event.is_action_pressed("cl_fire") or event.is_action_pressed("cl_harpoon"):
 		end_prologue()
-	elif not (event is InputEventKey and event.pressed):
-		return
-	get_viewport().set_input_as_handled()
+	return false
 
 
 func toggle_help() -> void:
@@ -1292,6 +1273,10 @@ func _ending_closes(event: InputEvent) -> bool:
 
 
 func _input(event: InputEvent) -> void:
+	if _state == "title" and game.presentation != null:
+		var stage = game.presentation.get("title_stage")
+		if stage != null and (not event is InputEventJoypadMotion or absf(event.axis_value) > 0.2):
+			stage.reset_intro_idle()
 	if game.launch_take != null and game.launch_take.busy():
 		get_viewport().set_input_as_handled()
 		return
@@ -1304,8 +1289,8 @@ func _input(event: InputEvent) -> void:
 			_close_ending()
 			get_viewport().set_input_as_handled()
 		return
-	if prologue_showing():
-		_prologue_input(event)
+	if prologue_showing() and _prologue_input(event):
+		get_viewport().set_input_as_handled()
 		return
 	if is_instance_valid(_walk_page):
 		if _backs(event):
@@ -1718,11 +1703,9 @@ func _fade(show: bool) -> void:
 	if show:
 		visible = true
 		_content.modulate.a = 0.0
-		_content.position.y = SLIDE
 		_tween.tween_property(_veil, "modulate:a", 1.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		_tween.tween_property(_title_deck_chrome, "modulate:a", 1.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		_tween.tween_property(_content, "modulate:a", 1.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-		_tween.tween_property(_content, "position:y", 0.0, FADE_IN).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 		return
 	_tween.tween_property(_veil, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
 	_tween.tween_property(_title_deck_chrome, "modulate:a", 0.0, FADE_OUT).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
@@ -1875,9 +1858,7 @@ func _sync_class_select_glyphs() -> void:
 			card.sync_glyphs()
 	if _state == "class_select" and _footer != null:
 		_footer.setup([{"cap": "pad_a", "say": "A"}, {"say": "start"}] if Glyphs.is_pad() else [{"cap": "key_enter", "say": "Enter"}, {"say": "start"}])
-	var next := button_for("prologue_next")
-	if next != null and next.has_method("set_key"):
-		next.set_key(Glyphs.of("interact"))
+	_more.set_key(Glyphs.of("interact"))
 
 
 func _step_latch_cue(delta: float) -> void:
@@ -1916,6 +1897,8 @@ func tip_text() -> String:
 
 
 func button_for(action: String) -> Button:
+	if action == "prologue_next":
+		return _more if prologue_showing() else null
 	if action == "back":
 		if _settings.visible:
 			return _settings.back
@@ -1988,6 +1971,11 @@ func _deal_cards(delta: float) -> void:
 		return
 	_deal_wait = maxf(0.0, _deal_wait - delta)
 	var stage = game.presentation.get("title_stage") if game.presentation != null else null
+	if stage != null:
+		if visible and _actions.visible and not _settings.visible and not overlay_open():
+			stage.step_intro_idle(delta)
+		else:
+			stage.reset_intro_idle()
 	if _deal_wait > 0.0 or (stage != null and stage.intro_playing()):
 		return
 	_deal_card()

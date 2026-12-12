@@ -5,9 +5,9 @@ const ID := "lore.prologue"
 const LINE_WORD_CAP := 14
 
 const ROWS := [
-	{"speaker": "Moss", "text": "Shift note: new ball on the roster. First job is the Spillway."},
-	{"speaker": "Pump crew", "text": "Our runner went down to check the seals. Never clocked out."},
-	{"speaker": "Moss", "text": "Bring them back up. Their card still punches in each morning."},
+	{"speaker": "Moss", "text": "Our runner vanished. Their card still punches in every morning."},
+	{"speaker": "Pump crew", "text": "Last we saw, they were checking the Spillway seals."},
+	{"speaker": "Moss", "text": "I packed two lunches. Bring them back for the other one."},
 ]
 
 const ACT_NOTES := {

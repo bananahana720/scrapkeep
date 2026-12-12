@@ -56,11 +56,12 @@ func _run() -> void:
 	node_added.connect(on_added)
 	var boot = _card()
 	_t.check("the card loads unpaced: the frame cap at LOAD_FPS, the project's saved", Engine.max_fps == boot.LOAD_FPS and int(boot._paced.get("max_fps", -1)) == max_fps, "max_fps %d" % Engine.max_fps)
-	boot._play.pressed.emit()
+	var play: Button = boot._play
+	play.pressed.emit()
 	await process_frame
 	await process_frame
 	_t.check("the card prints TITLE_INTERACTIVE before the game exists", _interactive_ms >= 0 and _interactive_before_game, str(_interactive_ms))
-	_t.check("an early Start shows the loading state", boot._status.text == "Loading" and boot._start_wanted)
+	_t.check("an early Start shows the loading state", boot._status.text.begins_with("Loading") and boot._start_wanted and play.disabled)
 	var game = await _wait_for_game()
 	_t.check("the game hands off as /root/Game and is the current scene", game != null and current_scene == game)
 	if game == null:
@@ -70,7 +71,7 @@ func _run() -> void:
 	node_added.disconnect(on_added)
 	_t.check("the hand-off puts the project's pacing back before the game is added", cap_at_game == [max_fps] and Engine.max_fps == max_fps and boot._paced.is_empty(), "at the game %s, now %d" % [cap_at_game, Engine.max_fps])
 	_t.check("the early Start is honoured after the load", game.flow.state_name() == "class_select", game.flow.state_name())
-	_t.check("the card stopped taking input at the hand-off", boot._card.mouse_filter == Control.MOUSE_FILTER_IGNORE and not boot._play.has_focus())
+	_t.check("the card stopped taking input at the hand-off", boot._card.mouse_filter == Control.MOUSE_FILTER_IGNORE and not play.has_focus())
 	var frames := 0
 	while is_instance_valid(boot) and frames < FRAMES_MAX:
 		await process_frame
@@ -135,7 +136,9 @@ func _run() -> void:
 	_t.check("the fade's end lifts the hold", not stage.intro_hold)
 	await process_frame
 	await process_frame
-	_t.check("the opening plays after the fade", stage.intro_playing())
+	_t.check("the title stays available after the fade", not stage.intro_playing() and not stage._intro_tried)
+	stage.step_intro_idle(stage.INTRO_IDLE_S)
+	_t.check("the opening plays after an idle title", stage.intro_playing())
 	var shown_after: bool = hold_game.ctx.profile.is_seen(TitleIntros.SEEN_PREFIX + "sable") or stage._intro_tried
 	stage.intro.skip()
 	await process_frame
@@ -163,7 +166,7 @@ func _run() -> void:
 	early_game.free()
 	await process_frame
 
-	# 5a. The ordering trap: a hold set after the autoplay was queued still stops it until released.
+	# 5a. A late hold also stops autoplay.
 	var late_game = load("res://main.tscn").instantiate()
 	root.add_child(late_game)
 	var late_stage = late_game.presentation.title_stage
@@ -171,13 +174,15 @@ func _run() -> void:
 	late_stage._intro_tried = false
 	late_stage.show_flow("title")
 	late_stage.intro_hold = true
+	late_stage.step_intro_idle(late_stage.INTRO_IDLE_S)
 	for i in 3:
 		await process_frame
-	_t.check("a hold set after show_flow queued the autoplay still stops it", not late_stage.intro_playing() and not late_stage._intro_tried)
+	_t.check("a hold set after showing the title still stops autoplay", not late_stage.intro_playing() and not late_stage._intro_tried)
 	late_stage.release_intro()
 	await process_frame
 	await process_frame
-	_t.check("release then plays it", late_stage.intro_playing())
+	late_stage.step_intro_idle(late_stage.INTRO_IDLE_S)
+	_t.check("release then permits idle playback", late_stage.intro_playing())
 	late_game.free()
 	await process_frame
 
@@ -200,6 +205,7 @@ func _run() -> void:
 	start_game.flow.show_title()
 	await process_frame
 	await process_frame
+	start_stage.step_intro_idle(start_stage.INTRO_IDLE_S)
 	_t.check("a later return to the title is eligible again", start_stage.intro_playing())
 	start_game.free()
 	await process_frame
@@ -226,7 +232,8 @@ func _run() -> void:
 	plain_stage.show_flow("title")
 	await process_frame
 	await process_frame
-	_t.check("the in-place path's opening is eligible at once", plain_stage.intro_playing())
+	plain_stage.step_intro_idle(plain_stage.INTRO_IDLE_S)
+	_t.check("the in-place path plays after the same idle delay", plain_stage.intro_playing())
 	plain_game.free()
 	await process_frame
 

@@ -20,7 +20,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 #   - the whole screen reads in 80 words or fewer, as it opens (on the first card, PF-40) and with
 #     any one card open: the keycaps are the same on every card, so they read on the open card
 #     only (re-pinned 2026-10-10, unit B2);
-#   - hovering a card opens that card alone: it lifts, its words fade in, its preview
+#   - hovering a card opens that card alone: it brightens, its words fade in, its preview
 #     plays and moves, the others step back; the extra words all belong to it;
 #   - with nothing focused, Right opens the first card, Right again the second, and
 #     Enter starts that class.
@@ -103,7 +103,8 @@ func _process(delta: float) -> bool:
 		"hover_check":
 			var open: Array = cards.map(func(c): return c.is_open())
 			var moved := _travel > 2.0
-			_report("hover opens one", open == _only(cards, 1) and cards[1].openness > 0.95 and cards[1].scale.x > cards[0].scale.x
+			_report("hover opens one", open == _only(cards, 1) and cards[1].openness > 0.95 and cards[1].modulate.r > cards[0].modulate.r
+					and cards.all(func(c): return c.scale == Vector2.ONE)
 					and cards[1].preview.playing() and not cards[0].preview.playing() and moved,
 				"open %s, openness %.2f, scale %.3f vs %.3f, preview playing %s, the shell travelled %.1f m over a loop"
 					% [open, cards[1].openness, cards[1].scale.x, cards[0].scale.x, cards[1].preview.playing(), _travel])

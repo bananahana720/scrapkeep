@@ -18,6 +18,7 @@ const PilotLiveliness := preload("res://src/presentation/pilot_liveliness.gd")
 const PilotReactions := preload("res://src/presentation/pilot_reactions.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
+const INTRO_IDLE_S := 20.0
 const PILOTS := [
 	{"id": "pylon_engineer", "name": "SableShell", "color": ClassDef.SABLE_COLOR, "at": Vector3(-3.5, 1.04, 0.0)},
 	{"id": "runner_gunner", "name": "RivetShell", "color": ClassDef.RIVET_COLOR, "at": Vector3(0.0, 1.04, -0.7)},
@@ -55,6 +56,7 @@ var intro: Node
 var intro_autoplay := true
 var _intro_tried := false
 var intro_hold := false
+var _intro_idle := 0.0
 var _ctx
 var deck_antics: Array = []
 var _deck_pilots: Array = []
@@ -186,23 +188,28 @@ func show_flow(state: String) -> void:
 	if state != "title" and intro_playing():
 		intro.skip()
 	_sync_dressing()
-	if state == "title" and intro_autoplay and not _intro_tried and not intro_hold:
-		_intro_tried = true
-		_autoplay_intro.call_deferred()
-
-
-func _autoplay_intro() -> void:
-	if intro_hold:
-		_intro_tried = false
-		return
-	play_intro()
+	_intro_idle = 0.0
 
 
 func release_intro() -> void:
 	intro_hold = false
-	if _flow_state == "title" and intro_autoplay and not _intro_tried and not intro_playing():
+	_intro_idle = 0.0
+
+
+func reset_intro_idle() -> void:
+	_intro_idle = 0.0
+
+
+func step_intro_idle(delta: float) -> void:
+	if not intro_autoplay or _intro_tried or intro_hold or not active or _flow_state != "title":
+		return
+	if looking():
+		_intro_idle = 0.0
+		return
+	_intro_idle += delta
+	if _intro_idle >= INTRO_IDLE_S:
 		_intro_tried = true
-		_autoplay_intro.call_deferred()
+		play_intro()
 
 
 func intro_playing() -> bool:

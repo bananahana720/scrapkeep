@@ -86,20 +86,18 @@ func _run() -> void:
 	stake_diag.free()
 
 	screens.prologue_enabled = true
-	screens.call("_begin_prologue")
+	_game.flow.press_start()
 	await _frames(2)
 	var next_btn: Button = screens.button_for("prologue_next")
 	_t.eq("prologue next wears rebound key_q", next_btn.key, "key_q")
 	_t.check("planted stale key_e trap on prologue is false", next_btn.key != "key_e", next_btn.key)
 	var before_line: int = screens.prologue_line()
-	screens.call("_prologue_input", _key_event(KEY_E))
+	root.push_input(_key_event(KEY_E))
 	_t.eq("old key_e no longer advances rebound prologue", screens.prologue_line(), before_line)
-	screens.call("_prologue_input", _key_event(KEY_Q))
+	root.push_input(_key_event(KEY_Q))
 	_t.eq("rebound key_q advances prologue", screens.prologue_line(), before_line + 1)
 	screens.end_prologue()
 	screens.prologue_enabled = false
-
-	_game.flow.press_start()
 	_game.flow.choose_class(0)
 	await _frames(4)
 	_game.run.add_consumable("spare_spring")

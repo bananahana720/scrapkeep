@@ -167,11 +167,32 @@ func _hold(game: Node, display) -> void:
 	display.release_intro()
 	_t.check("release lifts the hold", not display.intro_hold)
 	await process_frame
-	_t.check("release starts the opening", display.intro_playing())
+	_t.check("release leaves the menu usable", not display.intro_playing())
+	display.step_intro_idle(display.INTRO_IDLE_S - 1.0)
+	var move := InputEventMouseMotion.new()
+	move.relative = Vector2(6, 0)
+	root.push_input(move)
+	display.step_intro_idle(1.1)
+	_t.check("mouse movement renews the full delay", not display.intro_playing())
+	display.step_intro_idle(display.INTRO_IDLE_S - 2.0)
+	game.screens.toggle_settings()
+	await process_frame
+	await process_frame
+	game.screens.toggle_settings()
+	display.step_intro_idle(1.1)
+	_t.check("visiting settings renews the delay", not display.intro_playing())
+	display.reset_intro_idle()
+	display.step_intro_idle(display.INTRO_IDLE_S - 1.0)
+	var drift := InputEventJoypadMotion.new()
+	drift.axis_value = 0.04
+	root.push_input(drift)
+	display.step_intro_idle(1.1)
+	_t.check("an idle title plays despite slight stick drift", display.intro_playing())
 	display.intro.skip()
 	await process_frame
 	display.release_intro()
 	await process_frame
+	display.step_intro_idle(display.INTRO_IDLE_S)
 	_t.check("a second release starts nothing", not display.intro_playing())
 	# Off the title a release leaves the opening untried.
 	display.intro_hold = true
@@ -179,6 +200,7 @@ func _hold(game: Node, display) -> void:
 	game.flow.press_start()
 	display.release_intro()
 	await process_frame
+	display.step_intro_idle(display.INTRO_IDLE_S)
 	_t.check("release off the title starts nothing", not display.intro_playing() and not display._intro_tried)
 	# Planted control: a hold that is never released shows no opening on the title.
 	display.intro_hold = true

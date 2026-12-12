@@ -24,8 +24,6 @@ const HEIGHT := 660.0
 const PAD := 18.0
 const PREVIEW_H := 260.0
 const PREVIEW_MIN := 150.0
-const LIFT := 0.06
-const BACK := 0.04
 const RATE := 9.0
 const CELL_ICON := 28.0
 const CELL_CAP := 24.0
@@ -757,8 +755,7 @@ func _apply() -> void:
 	var k := smoothstep(0.0, 1.0, openness)
 	var rival := _rival_open()
 	pivot_offset = size * 0.5
-	scale = Vector2.ONE * (1.0 + LIFT * k - (BACK if rival else 0.0))
-	modulate = Color(0.62, 0.62, 0.62) if rival else Color.WHITE
+	modulate = Color(0.78, 0.78, 0.78) if rival else Color.WHITE
 	for item in _details:
 		item.modulate.a = k
 	if preview != null:
