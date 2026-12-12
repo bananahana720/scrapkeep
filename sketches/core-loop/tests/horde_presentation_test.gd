@@ -1,6 +1,7 @@
 # smoke: fixed-fps=60
 extends SceneTree
 
+const Audio := preload("res://src/presentation/audio.gd")
 const Band := preload("res://src/presentation/ace_sequencer.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -28,7 +29,11 @@ func _run() -> void:
 	var audio = game.presentation.audio
 	audio.bake_now()
 	game.flow.press_start()
+	var menu_lead: int = audio.music_lead_frames()
+	_t.eq("The pilot screen can play through a long stage load", _missed_blocks(60, 512, 2048, menu_lead, 1.25), 0)
+	_t.check("The same load empties the play queue", _missed_blocks(60, 512, 2048, Band.QUEUE_TARGET, 1.25) > 0)
 	game.flow.choose_class(0)
+	_t.eq("During play the band responds within the usual lead", audio.music_lead_frames(), Band.QUEUE_TARGET)
 	game.run.set_max_hp(999999.0)
 	game.player.source = Intent.Scripted.new()
 	game.presentation.flourish.stop_all()
@@ -82,10 +87,10 @@ func _run() -> void:
 	quit(_t.verdict())
 
 
-func _missed_blocks(fps: int, period: int, limit := 8192) -> int:
+func _missed_blocks(fps: int, period: int, limit := 8192, target := Band.QUEUE_TARGET, gap := 0.05) -> int:
 	var gen := AudioStreamGenerator.new()
 	gen.mix_rate = Band.RATE
-	gen.buffer_length = 0.1
+	gen.buffer_length = Audio.GEN_BUFFER
 	var playback := gen.instantiate_playback() as AudioStreamGeneratorPlayback
 	playback.start(0.0)
 	var capacity := playback.get_frames_available()
@@ -96,9 +101,9 @@ func _missed_blocks(fps: int, period: int, limit := 8192) -> int:
 		while device < game:
 			playback.mix_audio(1.0, period)
 			device += period / AudioServer.get_mix_rate()
-		var refill := mini(limit, Band.frames_to_pump(playback, capacity))
+		var refill := mini(limit, Band.frames_to_pump(playback, capacity, target))
 		if refill > 0:
 			samples.resize(refill)
 			playback.push_buffer(samples)
-		game += 0.05 if frame == fps else 1.0 / fps
+		game += gap if frame == fps else 1.0 / fps
 	return playback.get_skips()
