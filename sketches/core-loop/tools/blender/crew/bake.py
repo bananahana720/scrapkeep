@@ -103,7 +103,7 @@ def export(pilot, donor, out):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("pilot", choices=["sable", "rivet", "kest", "tarn", "tally"])
+    parser.add_argument("pilot", choices=["sable", "rivet", "kest", "tarn", "tally", "cannon"])
     parser.add_argument("output", type=Path)
     args = parser.parse_args(sys.argv[sys.argv.index("--") + 1 :])
     pilot = importlib.import_module(args.pilot)
