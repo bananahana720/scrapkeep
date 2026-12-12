@@ -36,10 +36,30 @@ func _init() -> void:
 
 func _check_row(def: Resource) -> void:
 	var preview := ClassPreview.new(def)
-	var pod: Node3D = preview._pod
+	var pod := preview.ball.get_node_or_null("HeroPod") as Node3D
 	var pilot := pod.get_node_or_null("AnimatedPilot") if pod != null else null
 	var path: String = pilot.scene_file_path if pilot != null else ""
 	_t.eq(def.id + " pilot scene", path, HeroAssets.PILOTS[def.id])
+	var grip := pod.get_node_or_null("CraftCockpitRig/YokeRig") if pod != null else null
+	var pilot_motion := pilot.find_child("PilotLiveliness", true, false) if pilot != null else null
+	_t.check(def.id + " preview uses the seated pilot's controls",
+		grip != null and pilot_motion != null and pilot_motion.cockpit_control("yoke") == grip)
+	var camera: Camera3D = preview.find_children("*", "Camera3D", true, false).front()
+	var direction := camera.position - preview.ball.position
+	var facing := -pod.basis.z.dot(direction.normalized()) if pod != null else 0.0
+	_t.check(def.id + " looks out of the cockpit at the player", facing > 0.85, str(facing))
+	var start := preview.ball.position
+	preview.open = 1.0
+	for i in 30:
+		preview._process(1.0 / 30.0)
+	_t.check(def.id + " gets a full second in view before the demonstration",
+		preview.ball.visible and preview.ball.position.is_equal_approx(start))
+	var saved_motion := ClassPreview.reduced_motion
+	ClassPreview.reduced_motion = true
+	for i in 12:
+		preview._process(0.25)
+	ClassPreview.reduced_motion = saved_motion
+	_t.check(def.id + " reduced motion keeps the cockpit steady", preview.ball.position.is_equal_approx(start))
 	if def.id in ["tally", "remembered_cannon"]:
 		_t.check(def.id + " not Sable pilot", pilot != null and path != SABLE_PILOT, "scene %s" % path)
 	var placeholders: Array = []
@@ -70,7 +90,7 @@ func _check_row(def: Resource) -> void:
 
 func _check_clips() -> void:
 	var preview := ClassPreview.new(ClassDef.by_id("pylon_engineer"))
-	var animator: AnimationPlayer = preview._animator
+	var animator: AnimationPlayer = preview.find_children("*", "AnimationPlayer", true, false).front()
 	if animator == null:
 		_t.check("preview pilot has an animator", false)
 		preview.free()

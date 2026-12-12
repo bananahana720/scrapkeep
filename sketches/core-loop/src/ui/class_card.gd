@@ -28,6 +28,7 @@ const PITCH_H := 58.0
 const ROW_GAP := 4.0
 const PREVIEW_MIN := 150.0
 const RATE := 9.0
+const MOVE_WIDTH := 216.0
 const CELL_ICON := 28.0
 const CELL_CAP := 24.0
 const PIP := 9.0
@@ -494,7 +495,7 @@ func _refresh_alt_cells(current: String) -> void:
 		if cell.has("label_node") and is_instance_valid(cell["label_node"]):
 			var words := String(rec["words"])
 			cell["words"] = words
-			cell["label_node"].text = words
+			cell["label_node"].text = _move_name(words)
 
 
 func paint_options() -> Array:
@@ -644,6 +645,10 @@ func _name_row(color: Color, width: float) -> HBoxContainer:
 	return row
 
 
+func _move_name(words: String) -> String:
+	return words if custom_minimum_size.x - 2.0 * PAD >= MOVE_WIDTH else "\n".join(words.split(" ", false, 1))
+
+
 func _cell(record: Dictionary, color: Color, chip: bool, room: float) -> BoxContainer:
 	var cell: BoxContainer = VBoxContainer.new() if chip else HBoxContainer.new()
 	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -665,13 +670,13 @@ func _cell(record: Dictionary, color: Color, chip: bool, room: float) -> BoxCont
 	var data := {"key": key_id, "chip": chip, "icon": record["icon"], "icon_node": icon, "cap_node": cap, "color": color, "words": ""}
 	if not chip:
 		var words: String = record["words"]
-		var label := _text(words, WORD_SIZE, Palette.SAND)
+		var label := _text(_move_name(words), WORD_SIZE, Palette.SAND)
 		label.autowrap_mode = TextServer.AUTOWRAP_OFF
 		label.add_theme_constant_override("line_spacing", -2)
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cell.custom_minimum_size = Vector2(minf(floorf(room), 216.0), CELL_ICON)
+		cell.custom_minimum_size = Vector2(minf(floorf(room), MOVE_WIDTH), CELL_ICON)
 		cell.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		cell.add_child(label)
 		data["label_node"] = label

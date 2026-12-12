@@ -211,6 +211,9 @@ func _check_rows(cards: Array) -> void:
 		var card = cards[i]
 		var def = classes[i]
 		var shown: Array = card.keys_shown()
+		var panel: Rect2 = card.get_global_rect()
+		var contained: bool = card.key_cells().all(func(c): return panel.encloses(c.get_global_rect()))
+		_report("%s keeps every key and move name inside the card" % def.display_name, contained, str(panel))
 		var grapple: bool = "grapple" in AbilityState.ABILITIES[def.movement_id].get("augments", [])
 		var want_icons := [_icon(def, "weapon"), _icon(def, "special"), _icon(def, "line"), _icon(def, "ultimate"),
 			_icon(def, "movement") if grapple else Bindings.icon("harpoon"),

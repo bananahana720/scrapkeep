@@ -22,10 +22,11 @@ const REST := {"pylon_engineer": 0.54, "runner_gunner": 0.3, "demolitions_caster
 	"remembered_cannon": 0.22, "tally": 0.3, "line_splicer": 0.44, "patch": 0.44}
 const BOB := 0.08
 const REST_SPIN := 2.5
-const FACE_CAMERA := 0.55
-const NEAR_OFFSET := Vector3(-0.3, 0.5, 5.0)
-const NEAR_LOOK := Vector3(0.0, -0.75, 0.0)
-const NEAR_FOV := 42.0
+const SHOW_FACE := 1.6
+const PULL_BACK := 0.65
+const NEAR_OFFSET := Vector3(0.46, 0.39, 1.83)
+const NEAR_LOOK := Vector3(0.0, 0.19, 0.0)
+const NEAR_FOV := 33.0
 const FOLLOW_OFFSET := Vector3(-0.4, 1.0, 5.9)
 const FOLLOW_LOOK := Vector3(0.0, -0.2, 0.0)
 const FOLLOW_FOV := 44.0
@@ -70,12 +71,12 @@ var _pilot: Node3D
 var _props := {}
 var _last := Vector3.ZERO
 var _heading := 0.0
-var _rest_at := Vector3.ZERO
 var _follow := Vector3.ZERO
 var _time := 0.0
 var _painter
 var _animator: AnimationPlayer
 var _focused := false
+var _watch := 0.0
 var last_focus_clip := ""
 var ui_profile = null
 var antic
@@ -151,8 +152,7 @@ func _init(class_def: Resource = null, size_hint := Vector2(380.0, 260.0), portr
 		clock = _rest_phase() * LOOP
 		_pose(_rest_phase() - 0.01)
 		_pose(_rest_phase())
-		_rest_at = ball.position
-		_follow = _rest_at
+		_follow = ball.position
 		_frame(0.0)
 
 
@@ -170,6 +170,7 @@ func reset() -> void:
 	clock = 0.0
 	_time = 0.0
 	_focused = false
+	_watch = 0.0
 	look_dragging = false
 	look_weight = 0.0
 	_look_idle = LOOK_HOLD
@@ -321,6 +322,7 @@ func _fit_pilot() -> void:
 	if ball == null:
 		seat_pilot()
 		return
+	HeroAssets.bind_cockpit(_liveliness, _pod)
 	antic = PilotAntics.new({"holder": ball, "core": _core, "pod": _pod, "pilot": _pilot, "animator": _animator}, _shell_id(def.id))
 	seat_pilot()
 
@@ -511,31 +513,35 @@ func _process(delta: float) -> void:
 			_liveliness.reset_state()
 		if _pilot != null and is_instance_valid(_pilot):
 			PilotReactions.reset_driver(_pilot)
-		_frame(smoothstep(0.0, 1.0, open))
+		_frame(0.0)
 		return
 	_time += delta
 	_step_antic()
 	_step_liveliness(delta)
 	track_focus()
 	_step_look(delta)
-	if playing():
-		clock += delta
+	var still := _is_reduced_motion()
+	if playing() and not still:
+		_watch = minf(SHOW_FACE + PULL_BACK, _watch + delta)
+		if _watch > SHOW_FACE:
+			clock += delta
 	else:
+		_watch = 0.0 if still else move_toward(_watch, 0.0, 4.0 * delta)
+	if _watch <= SHOW_FACE:
 		clock = _rest_phase() * LOOP
 	_pose(fmod(clock, LOOP) / LOOP)
-	if not playing():
+	if not playing() and not still:
 		ball.position.y += BOB * sin(_time * 2.2)
 		_core.rotate(Vector3.UP.cross(Vector3(sin(_heading), 0.0, cos(_heading))).normalized(), -REST_SPIN * delta)
-		var toward := _camera.global_position - ball.position
-		_pod.rotation.y = lerp_angle(_heading, atan2(-toward.x, -toward.z), FACE_CAMERA)
 	_follow = _follow.lerp(ball.position, 1.0 - exp(-FOLLOW_RATE * delta))
-	_frame(smoothstep(0.0, 1.0, open))
+	_follow = ball.position + (_follow - ball.position).limit_length(0.72)
+	_frame(smoothstep(SHOW_FACE, SHOW_FACE + PULL_BACK, _watch))
 
 
 func _frame(k: float) -> void:
-	var at := (_rest_at + NEAR_OFFSET).lerp(_follow + FOLLOW_OFFSET, k)
+	var at := (ball.position + NEAR_OFFSET).lerp(_follow + FOLLOW_OFFSET, k)
 	_camera.fov = lerpf(NEAR_FOV, FOLLOW_FOV, k)
-	_camera.transform = Transform3D(Basis.looking_at((_rest_at + NEAR_LOOK).lerp(_follow + FOLLOW_LOOK, k) - at), at)
+	_camera.transform = Transform3D(Basis.looking_at((ball.position + NEAR_LOOK).lerp(_follow + FOLLOW_LOOK, k) - at), at)
 	if look_weight > 0.001:
 		var centre := ball.position + Vector3(0.0, 0.3, 0.0)
 		var dir := Vector3(sin(_look.yaw) * cos(_look.pitch), sin(_look.pitch), cos(_look.yaw) * cos(_look.pitch))
@@ -604,6 +610,7 @@ func _pose(t: float) -> void:
 	for prop in _props.values():
 		prop.visible = false
 	ball.visible = true
+	_pod.rotation.y = PI
 	match def.id:
 		"pylon_engineer":
 			_sable(t)
@@ -802,7 +809,7 @@ func _tally(t: float) -> void:
 		ball.position = slam.lerp(start, _span(t, 0.82, 1.0))
 	var surge := _span(t, 0.4, 0.6)
 	if surge > 0.0 and surge < 1.0:
-		_pod.rotation.y = _heading + TAU * 2.0 * _ease_in(surge)
+		_pod.rotation.y += TAU * 2.0 * _ease_in(surge)
 		_show("surge", ball.position + Vector3(0.0, -0.2, 0.0), Vector3.ONE * lerpf(0.7, 1.4, surge), 1.0 - surge * surge)
 	var struck := _span(t, 0.72, 0.84)
 	if struck > 0.0 and struck < 1.0:
@@ -831,7 +838,7 @@ func _tarn(t: float) -> void:
 		ball.position = engage
 		var sweep := _span(t, 0.44, 0.68)
 		if not reduced_motion:
-			_pod.rotation.y = _heading + sin(sweep * TAU * 1.5) * 0.65
+			_pod.rotation.y += sin(sweep * TAU * 1.5) * 0.65
 		for i in 2:
 			var s_phase := _span(t, 0.45 + 0.10 * i, 0.57 + 0.10 * i)
 			if s_phase > 0.0 and s_phase < 1.0:
@@ -942,7 +949,6 @@ func _roll() -> void:
 	var axis := Vector3.UP.cross(step / dist)
 	_core.transform.basis = Basis(axis, dist) * _core.transform.basis
 	_heading = atan2(-step.x, -step.z)
-	_pod.rotation.y = lerp_angle(_pod.rotation.y, _heading, 0.25)
 
 
 func _show(id: String, at: Vector3, scale_by := Vector3.ONE, alpha := 1.0, spin := Vector3.ZERO) -> void:

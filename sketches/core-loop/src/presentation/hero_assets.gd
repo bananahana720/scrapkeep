@@ -1950,15 +1950,20 @@ func _dress_live_pilot(rec: Dictionary) -> SkeletonModifier3D:
 	var rig := pod.get_node_or_null("CraftCockpitRig") if pod != null else null
 	if rig == null and pod != null and BallLooks.PLATED.has(ball_look()):
 		PilotGearKit.mount_cockpit_rig(pod, rec.player.class_color())
-		rig = pod.get_node_or_null("CraftCockpitRig")
-	if live != null and rig != null:
-		var controls := {}
-		for key in COCKPIT_CONTROLS:
-			var node := rig.get_node_or_null(COCKPIT_CONTROLS[key])
-			if node != null:
-				controls[key] = node
-		live.bind_cockpit_controls(controls)
+	bind_cockpit(live, pod)
 	return live
+
+
+static func bind_cockpit(live: SkeletonModifier3D, pod: Node3D) -> void:
+	if live == null or pod == null:
+		return
+	var rig := pod.get_node_or_null("CraftCockpitRig")
+	if rig == null:
+		return
+	var controls := {}
+	for key in COCKPIT_CONTROLS:
+		controls[key] = rig.get_node_or_null(COCKPIT_CONTROLS[key])
+	live.bind_cockpit_controls(controls)
 
 
 func pilot_impulse(event: String) -> int:

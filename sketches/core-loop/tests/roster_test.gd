@@ -67,11 +67,28 @@ func _run() -> void:
 	_check_rewards(ids)
 	_check_kits()
 	await _open_select()
+	_check_words(_game.screens.class_cards())
+	await _check_dpad(_game.screens.class_cards())
+	await _check_locked_keys()
+	for id in ROSTER:
+		_game.ctx.profile.unlock_pilot(id)
+	await _open_select()
 	var cards: Array = _game.screens.class_cards()
 	_check_fit(cards)
 	_check_words(cards)
 	_check_rows(cards, "R8", "seven cards")
 	await _check_tradeoffs(cards)
+	await _check_dpad(cards)
+	_check_preview_floor()
+	await _check_four()
+	await _check_wide()
+	await _check_keys()
+	print("roster_test: %d checks" % _t.checks)
+	_game.free()
+	quit(_t.verdict())
+
+
+func _check_dpad(cards: Array) -> void:
 	root.gui_release_focus()
 	await _frames(2)
 	for i in 6:
@@ -82,13 +99,6 @@ func _run() -> void:
 	Push.pad(root, JOY_BUTTON_DPAD_RIGHT)
 	await _frames(2)
 	_t.check("R5 Right reaches Patch after Cannon", cards.size() == ROSTER.size() and cards[6].has_focus())
-	_check_preview_floor()
-	await _check_four()
-	await _check_wide()
-	await _check_keys()
-	print("roster_test: %d checks" % _t.checks)
-	_game.free()
-	quit(_t.verdict())
 
 
 func _check_rewards(ids: Array) -> void:
@@ -309,17 +319,16 @@ func _check_words(cards: Array) -> void:
 	_t.check("R7 the screen rests at %d words or fewer" % SCREEN_WORDS, screen > 0 and screen <= SCREEN_WORDS, "%d words, per card %s" % [screen, per])
 
 
-func _check_keys() -> void:
+func _check_locked_keys() -> void:
 	_game.screen_key(KEY_6)
 	await _frames(3)
 	_t.eq("R4 KEY_6 on a locked sixth card stays on class select", _game.flow.state_name(), "class_select")
 	_game.screen_key(KEY_7)
 	await _frames(3)
 	_t.eq("R4 KEY_7 keeps a locked Patch on pilot select", _game.flow.state_name(), "class_select")
-	_game.ctx.profile.unlock_pilot(ROSTER[6])
-	_game.ctx.profile.unlock_pilot(ROSTER[4])
-	_game.ctx.profile.unlock_pilot(ROSTER[5])
-	await _open_select()
+
+
+func _check_keys() -> void:
 	_game.screen_key(KEY_5)
 	await _frames(3)
 	_t.eq("R4 KEY_5 starts the fifth pilot", _game.run.class_id(), ROSTER[4])

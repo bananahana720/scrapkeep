@@ -459,10 +459,16 @@ func _on_flow_changed(state: String) -> void:
 				row.visible = false
 			while _deal_card():
 				pass
+			var previous: Control
 			for card in _deck:
 				_choices.add_child(card)
 				card.bind_profile(game.ctx.profile, game.tuning != null and game.tuning.sitting())
 				_lock_card(card)
+				if card.locked:
+					if previous != null and card.position.y > previous.position.y:
+						previous.focus_neighbor_right = previous.get_path_to(card)
+						card.focus_neighbor_left = card.get_path_to(previous)
+					previous = card
 			_queue_level()
 			_sync_class_select_glyphs()
 			_pilot_controls.visible = true
