@@ -57,7 +57,11 @@ func _run() -> void:
 		await process_frame
 	_t.check("a pass begun ahead stops when its stage is freed", phase > 0 and reaped.pass_._phase == phase and kept.pass_._phase > kept_phase,
 		"taken: phase %d then %d; kept: phase %d then %d" % [phase, reaped.pass_._phase, kept_phase, kept.pass_._phase])
-	reaped.root.free()
+	for i in 120:
+		if not is_instance_valid(reaped.root):
+			break
+		await process_frame
+	_t.check("the stage owner finishes freeing the retired scenery", not is_instance_valid(reaped.root))
 	kept.root.free()
 
 	var running := _begin_pass(game, terrain)
