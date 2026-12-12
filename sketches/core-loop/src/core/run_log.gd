@@ -2,6 +2,7 @@ extends Node
 
 
 const LOG_FILE := "runs.ndjson"
+const AbilityState := preload("res://src/core/ability_state.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const EventDirector := preload("res://src/world/event_director.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
@@ -146,7 +147,7 @@ func setup(events_ref, run_ref, player_ref, codex_ref, dir: String) -> void:
 		_line_waiting = true
 		_count_line("loaded"))
 	events.line_skill_fired.connect(func(_id: String, _target: Node3D, _at: Vector3, _on: String):
-		if _id == "bank_shot" and player.kit.line_state != 2:
+		if _id in AbilityState.BANK_LINES and player.kit.line_state != 2:
 			_bank_gain()
 		_count_line("load_bitten" if _line_waiting else "on_line")
 		_line_waiting = false)

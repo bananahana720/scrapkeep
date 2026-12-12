@@ -95,11 +95,9 @@ func tick(delta: float, grounded: bool, hooked: bool) -> Array:
 	miss_left = maxf(0.0, miss_left - delta)
 	if not _active:
 		return []
-	if grounded:
-		if _airborne:
-			return _end("ground", false)
-		return []
-	_airborne = true
+	if grounded and _airborne:
+		return _end("ground", false)
+	_airborne = not grounded
 	if not hooked and grace_left > 0.0:
 		grace_left = maxf(0.0, grace_left - delta)
 		if grace_left <= 0.0:

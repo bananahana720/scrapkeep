@@ -93,7 +93,7 @@ func setup(ctx_ref) -> void:
 	line_view = LineView.new()
 	add_child(line_view)
 	if ctx.camera != null and ctx.camera.cam != null:
-		line_view.setup(ctx.player, ctx.camera.cam, ctx.events)
+		line_view.setup(ctx.player, ctx.camera.cam, ctx.events, ctx.spawner.relic_swaps.active_vfx_snapshot().chords)
 	juice.audio = audio
 	juice.vfx = vfx
 	status_marks = StatusMarks.new()

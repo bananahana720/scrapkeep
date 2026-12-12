@@ -5,19 +5,7 @@ const AbilityState := preload("res://src/core/ability_state.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 
-# The three upgrade trees as data, with no game running: 30 sound nodes each (ids,
-# names of at most 3 words, effects of at most 8, a key, an existing ab_ icon, known ops,
-# procs on real bus facts that cannot loop within a build), 2, 4, 8 and 16 nodes by
-# depth, every one of the 16 leaves reached by four picks through the pick API, the API
-# refusing picks it did not offer, no cooldown or repeat under the 0.4 s floor on any
-# build, and branch_tags read-only.
-#
-# Evidence limit: data and API only. tree_apply_test checks the effects in a live game.
-# Re-pinned 2026-10-10 for the skill bar (design-v3/SKILL-BAR.md sections 1 and 12, wave P-B
-# unit B1): a node's key may be line or ultimate, a swap may name the ultimate, the
-# validators read SWAPPABLE (the five slots plus the ultimate), a swap that replaces the
-# held ultimate with an unrelated row is still refused, and apply_pick puts a swapped
-# ultimate in Q's place without touching a slot.
+# Every leaf needs a legal four-pick path. tree_apply_test checks a live player.
 
 var _failures := 0
 
@@ -53,7 +41,10 @@ func _structure(def) -> void:
 		if not FileAccess.file_exists("res://assets/icons/%s.svg" % list[i]["icon"]):
 			missing.append(list[i]["icon"])
 	_report("%s depths" % def.display_name, by_depth == [0, 2, 4, 8, 16], "nodes by depth 1 to 4: %s" % [by_depth.slice(1)])
-	_report("%s keys" % def.display_name, keys.size() == 4, "keys touched: %s" % [keys.keys()])
+	var required := ["movement", "smash", "special", "weapon"]
+	if def.splices_hooks:
+		required.append("line")
+	_report("%s keys" % def.display_name, keys.size() == required.size() and keys.has_all(required), "keys touched: %s, need %s" % [keys.keys(), required])
 	_report("%s icons" % def.display_name, missing.is_empty(), "icons without an SVG: %s" % [missing])
 	var number_only := []
 	for n in list:

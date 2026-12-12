@@ -67,7 +67,7 @@ func _initialize() -> void:
 func _run() -> void:
 	await process_frame
 	_check_g0_single_chain_and_universal_hook_chain()
-	_check_g1_all_six_pilots_and_glb_contracts()
+	_check_g1_pilot_rig_contracts()
 	_check_drive_turn_payout_and_rewind()
 	_check_actuator_bones_for_all_pilots()
 	_check_actuator_world_space_directions()
@@ -80,7 +80,6 @@ func _run() -> void:
 func _check_g0_single_chain_and_universal_hook_chain() -> void:
 	t.eq("G0 ChainState.MAX_CHAINS_PER_PILOT == 1", ChainState.MAX_CHAINS_PER_PILOT, 1)
 	var classes := ClassDef.all()
-	t.eq("all 6 pilots present", classes.size(), 6)
 	var expected_lines := {
 		"pylon_engineer": "bank_shot",
 		"runner_gunner": "line_drive",
@@ -88,10 +87,12 @@ func _check_g0_single_chain_and_universal_hook_chain() -> void:
 		"tarn": "claw_drag",
 		"tally": "link_clips",
 		"remembered_cannon": "cannon_lane_charge",
+		"line_splicer": "jumper_splice",
 	}
+	t.eq("each pilot has a line", classes.size(), expected_lines.size())
 	for def in classes:
 		var cid := String(def.id)
-		t.eq("pilot %s keeps live line_id" % cid, String(def.line_id), String(expected_lines[cid]))
+		t.eq("pilot %s keeps live line_id" % cid, String(def.line_id), String(expected_lines.get(cid, "missing")))
 		var stub := StubPlayer.new()
 		root.add_child(stub)
 		stub.setup_class(def)
@@ -113,7 +114,7 @@ func _check_g0_single_chain_and_universal_hook_chain() -> void:
 		stub.free()
 
 
-func _check_g1_all_six_pilots_and_glb_contracts() -> void:
+func _check_g1_pilot_rig_contracts() -> void:
 	var expected_frames := {
 		"pylon_engineer": "Pod",
 		"runner_gunner": "Pod/WeaponRing",
@@ -121,11 +122,12 @@ func _check_g1_all_six_pilots_and_glb_contracts() -> void:
 		"tarn": "Pod/WeaponRing",
 		"tally": "Pod",
 		"remembered_cannon": "Pod",
+		"line_splicer": "Pod",
 	}
 	for def in ClassDef.all():
 		var cid := String(def.id)
 		var spec := GrappleRig.spec_for(cid, String(def.line_id))
-		t.eq("spec frame for %s" % cid, String(spec["frame"]), String(expected_frames[cid]))
+		t.eq("spec frame for %s" % cid, String(spec["frame"]), String(expected_frames.get(cid, "missing")))
 		var stub := StubPlayer.new()
 		root.add_child(stub)
 		stub.setup_class(def)

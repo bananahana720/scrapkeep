@@ -22,6 +22,7 @@ const SABLE_SCREEN := Color("a8c8f0")
 @export var special_id := ""
 @export var smash_id := ""
 @export var line_id := ""
+@export var splices_hooks := false
 @export var ultimate_id := ""
 @export var ability_icons := {}
 @export var color := Color.WHITE
@@ -134,8 +135,9 @@ static func all() -> Array[Resource]:
 		make({"id": "line_splicer", "display_name": "Patch", "role": "Line splicer", "species": "possum",
 			"ability_icons": {"weapon": "ab_patch_weapon", "movement": "ab_patch_move", "special": "ab_patch_special",
 				"smash": "ab_patch_smash", "line": "ab_patch_line", "ultimate": "ab_patch_ult"},
-			"pitch": "Bridge dead cable, carry live arc across wide gaps, and snap the whole circuit shut at speed.",
-			"weapon_id": "arc_caster", "movement_id": "grapple", "special_id": "detonation_gauge", "smash_id": "arc_slam", "line_id": "bank_shot", "ultimate_id": "cable_run",
+			"pitch": "Hook two points in quick succession. The wire between them shocks anything it touches.",
+			"weapon_id": "arc_caster", "movement_id": "grapple", "special_id": "detonation_gauge",
+			"smash_id": "arc_slam", "line_id": "jumper_splice", "splices_hooks": true, "ultimate_id": "cable_run",
 			"base_hp": 95.0, "hp_growth": 9.0,
 			"color": PATCH_COLOR, "shape": "wave", "motif": "patch", "sound": "cog_tick",
 			"bible_home": "Patch, unsigned wire splicer",

@@ -138,6 +138,7 @@ func setup(ctx_ref, combat_ref) -> void:
 	ctx = ctx_ref
 	combat = combat_ref
 	_register_dispatches()
+	ctx.player.line_spliced.connect(_on_line_spliced)
 	ctx.events.skid_smashed.connect(_on_skid_smashed)
 	ctx.events.demo_slammed.connect(_on_demo_slammed)
 	ctx.events.stage_entered.connect(func(_stage: int, _retry: bool): reset())
@@ -148,11 +149,12 @@ func setup(ctx_ref, combat_ref) -> void:
 
 
 func _register_dispatches() -> void:
-	combat.register_line_skill("bank_arc", {
-		"on_body": _bank_arc_body,
-		"on_world": _bank_arc_world,
-		"geometry": func(f: float): return combat.bank_geometry(f),
-	})
+	for id in ["bank_arc", "jumper_splice"]:
+		combat.register_line_skill(id, {
+			"on_body": _bank_arc_body.bind(id),
+			"on_world": _bank_arc_world.bind(id),
+			"geometry": func(f: float): return combat.bank_geometry(f),
+		})
 	combat.register_line_skill("cable_cluster", {
 		"on_body": _cable_cluster_body,
 		"on_world": _cable_cluster_world,
@@ -184,6 +186,7 @@ func _register_dispatches() -> void:
 
 func active_vfx_snapshot() -> Dictionary:
 	return {
+		"chords": _arc_chords,
 		"augers": _augers,
 		"orbit_halo": _orbit_halo,
 		"halos": _halos,
@@ -267,74 +270,86 @@ func _track_glide(delta: float) -> void:
 		_glide_left = maxf(0.0, _glide_left - delta)
 
 
-func _bank_arc_body(target: Node3D, fraction: float, mult: float) -> void:
+func _bank_arc_body(target: Node3D, fraction: float, mult: float, id: String) -> void:
 	if Augments.anchor_line(target):
-		_bank_arc_world(ctx.player.kit.anchor, fraction, mult)
+		_bank_arc_world(ctx.player.kit.anchor, fraction, mult, id)
 		return
 	var exit_from: Vector3 = ctx.player.ball_position()
 	var anchor: Vector3 = ctx.player.kit.anchor
 	combat.bank_body(target, fraction, mult)
-	_spawn_arc_chord(anchor, exit_from, mult)
+	_spawn_arc_chord(anchor, exit_from, mult, id)
 
 
-func _bank_arc_world(anchor: Vector3, fraction: float, mult: float) -> void:
+func _bank_arc_world(anchor: Vector3, fraction: float, mult: float, id: String) -> void:
 	var exit_from: Vector3 = ctx.player.ball_position()
 	combat.bank_world(anchor, fraction, mult)
-	_spawn_arc_chord(anchor, exit_from, mult)
+	_spawn_arc_chord(anchor, exit_from, mult, id)
 
 
-func _spawn_arc_chord(from_pt: Vector3, to_pt: Vector3, mult: float) -> void:
-	var relic_id := String(Relics.held(ctx.run.parts).get(AbilityState.LINE, ""))
-	var contact := String(Relics.row(relic_id).get("contact_element", ""))
+func _on_line_spliced(a: Vector3, b: Vector3) -> void:
+	_spawn_arc_chord(a, b, 0.75, "jumper_splice")
+
+
+func _spawn_arc_chord(a: Vector3, b: Vector3, mult: float, id: String) -> void:
 	var color: Color = ctx.player.class_color()
-	var short := from_pt.distance_to(to_pt) < 0.25
-	if contact != "":
-		ctx.build.apply_element(contact, from_pt, "relic")
+	var short := a.distance_squared_to(b) < 0.0625
+	var tree = ctx.player.tree
+	var duration := (ARC_CHORD_DURATION if id == "bank_arc" else 1.0) + ARC_CHORD_TICK * int(tree.knob("splice_pulses"))
+	var od := 1.0
+	var contact := "arc" if tree.knob("splice_ground") else ""
+	if id == "bank_arc":
+		var relic_id := String(Relics.held(ctx.run.parts).get(AbilityState.LINE, ""))
+		od = Relics.overdrive_of(relic_id)
+		contact = String(Relics.row(relic_id).get("contact_element", contact))
+	if not contact.is_empty():
+		ctx.build.apply_element(contact, a, "line")
 		if not short:
-			ctx.build.apply_element(contact, to_pt, "relic")
+			ctx.build.apply_element(contact, b, "line")
 	if short:
-		to_pt = from_pt + combat.flat_aim() * 6.0
+		b = a + combat.flat_aim() * 6.0
+	var width := ARC_CHORD_WIDTH * float(tree.knob("splice_width")) * (1.25 if od > 1.0 else 1.0)
+	var damage: float = ARC_CHORD_DAMAGE * mult * od * combat.damage_mod(Weapons.ARC_CASTER)
 	if _arc_chords.size() >= ARC_CHORD_CAP:
 		_arc_chords.pop_front()
-	var od := Relics.overdrive_of(relic_id)
-	var width := ARC_CHORD_WIDTH * (1.25 if od > 1.0 else 1.0)
-	var dmg: float = ARC_CHORD_DAMAGE * mult * od * combat.damage_mod(Weapons.ARC_CASTER)
-	var rec := {
-		"from": from_pt,
-		"to": to_pt,
-		"width": width,
-		"damage": dmg,
-		"left": ARC_CHORD_DURATION,
-		"tick": 0.0,
-		"color": color,
-		"hits": 0,
-	}
-	_arc_chords.append(rec)
-	combat.effects.arc(from_pt + Vector3.UP * 0.5, to_pt + Vector3.UP * 0.5, color)
-	_record("bank_arc", {"from": from_pt, "to": to_pt, "width": width, "overdrive": od, "color": color})
+	_arc_chords.append({
+		"from": a, "to": b, "width": width, "damage": damage, "left": duration,
+		"tick": 0.0, "period": ARC_CHORD_TICK, "color": color, "hits": 0, "impact": id,
+	})
+	if id == "bank_arc":
+		_record(id, {"from": a, "to": b, "width": width, "overdrive": od, "color": color})
 
 
 func _step_arc_chords(delta: float, enemies: Array) -> void:
-	if _arc_chords.is_empty():
-		return
-	var kept := []
-	for c in _arc_chords:
-		c["left"] = float(c["left"]) - delta
-		c["tick"] = float(c["tick"]) - delta
-		if float(c["tick"]) <= 0.0:
-			c["tick"] = ARC_CHORD_TICK
-			var from_pt: Vector3 = c["from"]
-			var to_pt: Vector3 = c["to"]
-			combat.effects.arc(from_pt + Vector3.UP * 0.5, to_pt + Vector3.UP * 0.5, c["color"])
-			for enemy in enemies:
-				if not _alive(enemy):
-					continue
-				if combat.in_line(from_pt, to_pt, float(c["width"]), enemy.global_position, combat.enemy_hull(enemy)):
-					combat.apply_kit_hit(enemy, "arc", float(c["damage"]), to_pt - from_pt, {"knock": EventKinds.IMPACT["proc"]["knock"], "source": "item_proc", "impact": "bank_arc"})
-					c["hits"] = int(c["hits"]) + 1
-		if float(c["left"]) > 0.0:
-			kept.append(c)
-	_arc_chords = kept
+	for i in range(_arc_chords.size() - 1, -1, -1):
+		var c: Dictionary = _arc_chords[i]
+		c.tick -= minf(delta, c.left)
+		c.left -= delta
+		while c.tick < -0.000001:
+			c.tick += ARC_CHORD_TICK
+			_pulse_chord(c, enemies)
+		if c.left <= 0.000001:
+			_arc_chords.remove_at(i)
+
+
+func _pulse_chord(c: Dictionary, enemies: Array) -> void:
+	var a: Vector3 = c.from
+	var b: Vector3 = c.to
+	combat.effects.arc(a, b, c.color)
+	for enemy in enemies.duplicate():
+		if not _alive(enemy):
+			continue
+		var point: Vector3 = enemy.global_position
+		var radius: float = c.width * 0.5 + combat.enemy_hull(enemy)
+		if point.distance_squared_to(Geometry3D.get_closest_point_to_segment(point, a, b)) > radius * radius:
+			continue
+		combat.apply_kit_hit(enemy, "arc", c.damage, b - a, {
+			"knock": EventKinds.IMPACT["proc"]["knock"], "source": "item_proc", "impact": c.impact,
+		})
+		if c.hits == 0:
+			var refund := float(ctx.player.tree.knob("splice_refund"))
+			if refund > 0.0:
+				ctx.player.abilities.refund(AbilityState.LINE, refund)
+		c.hits += 1
 
 
 func on_weapon_fire(weapon: String, source: String, shot_desc: Dictionary, muzzle: Vector3, forward: Vector3, reach: float, damage: float) -> void:

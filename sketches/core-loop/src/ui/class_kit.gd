@@ -73,9 +73,8 @@ const WORDS := {
 	"cannon_creeping_barrage": "creeping barrage",
 	"cannon_plate_mortar": "plate mortar",
 	"tradeoff_remembered_cannon": "Long lanes, needs machines lined up.",
-	"patch_line": "patch line",
 	"jumper_splice": "jumper splice",
-	"tradeoff_line_splicer": "Tight jumper arcs, snaps if slack.",
+	"tradeoff_line_splicer": "Hook again before the ring empties.",
 }
 
 const EXTRAS := {
@@ -93,7 +92,7 @@ const FANTASY := {
 	"tarn": "Claw in close. Clamp, then rend.",
 	"tally": "Tap the circuit. Pull the pack. Discharge.",
 	"remembered_cannon": "The Mind's guns. Call the shot.",
-	"line_splicer": "Tug the lead. Splice it live.",
+	"line_splicer": "Join two hooks to shock the gap.",
 }
 
 const DIFFICULTY := {"pylon_engineer": 3, "runner_gunner": 1, "demolitions_caster": 2, "tarn": 2, "tally": 3,

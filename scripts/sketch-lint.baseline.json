@@ -1184,7 +1184,7 @@
     "sketches/core-loop/tests/w50_3d_assets_test.gd": 14,
     "sketches/core-loop/tests/w50_isaac_economy_test.gd": 2,
     "sketches/core-loop/tests/w50_isaac_parts_test.gd": 14,
-    "sketches/core-loop/tests/w50_isaac_relics_test.gd": 76,
+    "sketches/core-loop/tests/w50_isaac_relics_test.gd": 72,
     "sketches/core-loop/tests/w50_pockets_w2w3_test.gd": 4,
     "sketches/core-loop/tests/w50_systems_opt_regression_test.gd": 9,
     "sketches/core-loop/tests/w50_ui_stage_d_test.gd": 12,

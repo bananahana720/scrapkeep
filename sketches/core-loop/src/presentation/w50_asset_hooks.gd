@@ -350,7 +350,7 @@ func _process(delta: float) -> void:
 	if ctx == null or _vfx_root == null or not is_instance_valid(_vfx_root):
 		return
 	_clock += delta
-	var combat = ctx.get("combat")
+	var combat = ctx.get("spawner")
 	if combat == null:
 		_hide_all_pools()
 		return

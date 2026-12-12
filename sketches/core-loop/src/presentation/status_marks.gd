@@ -84,7 +84,7 @@ func _sync_horde_slice() -> void:
 func _refresh_ctx_refs() -> void:
 	var build = ctx.get("build") if ctx != null else null
 	_cached_field = build.get("field") if build != null else null
-	_cached_combat = ctx.get("combat") if ctx != null else null
+	_cached_combat = ctx.get("spawner") if ctx != null else null
 
 
 func marked(enemy: Node3D) -> bool:
@@ -151,15 +151,11 @@ func sync_enemy(enemy: Node3D) -> Dictionary:
 
 
 func _read_statuses(enemy: Node3D) -> Dictionary:
-	var field = _cached_field
-	var combat = _cached_combat
-	if field == null and combat == null and ctx != null:
-		var build = ctx.get("build")
-		field = build.get("field") if build != null else null
-		combat = ctx.get("combat")
-	if field != null and field.has_method("enemy_statuses"):
-		return field.enemy_statuses(enemy, combat)
-	return ElementField.query_enemy_statuses(enemy, combat, field)
+	if _cached_field == null and _cached_combat == null:
+		_refresh_ctx_refs()
+	if _cached_field != null and _cached_field.has_method("enemy_statuses"):
+		return _cached_field.enemy_statuses(enemy, _cached_combat)
+	return ElementField.query_enemy_statuses(enemy, _cached_combat, _cached_field)
 
 
 func _on_spawned(enemy: Node3D, _kind: String) -> void:

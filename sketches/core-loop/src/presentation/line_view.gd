@@ -60,6 +60,8 @@ var player
 var camera: Camera3D
 var events
 
+var _chords: Array = []
+var _wire: MeshInstance3D
 var cable: MeshInstance3D
 var cable_taut := false
 var cable_tension := 0.0
@@ -115,7 +117,8 @@ var _ring_material: StandardMaterial3D
 var _pop_material: StandardMaterial3D
 
 
-func setup(player_ref, camera_ref: Camera3D, events_ref) -> void:
+func setup(player_ref, camera_ref: Camera3D, events_ref, live_chords: Array = []) -> void:
+	_chords = live_chords
 	player = player_ref
 	camera = camera_ref
 	events = events_ref
@@ -249,11 +252,61 @@ func step(delta: float) -> void:
 	var smash: bool = bool(snap.get("hooked", false)) and int(snap.get("line_state", Augments.LINE_IDLE)) == Augments.LINE_SMASH
 	_smash_age = _smash_age + delta if smash else 0.0
 	_draw_cable(kit, ball, smash, delta)
+	_draw_wires()
 	_draw_lock(kit)
 	_draw_latch(kit, ball, delta, snap)
 	_draw_swing_arc(snap, ball)
 	_draw_pop()
 	_draw_hanger(ball, delta)
+
+
+func _draw_wires() -> void:
+	if _chords.is_empty():
+		if _wire != null:
+			_wire.visible = false
+		return
+	if _wire == null:
+		var mat := _material()
+		mat.vertex_color_use_as_albedo = true
+		mat.vertex_color_is_srgb = true
+		_wire = _node("LiveWire", mat)
+	var mesh: ImmediateMesh = _wire.mesh
+	mesh.clear_surfaces()
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for chord in _chords:
+		_draw_wire(mesh, chord)
+	mesh.surface_end()
+	_wire.visible = true
+
+
+func _draw_wire(mesh: ImmediateMesh, chord: Dictionary) -> void:
+	var a: Vector3 = chord.from
+	var b: Vector3 = chord.to
+	var along := (b - a).normalized()
+	var eye := camera.global_position - a.lerp(b, 0.5)
+	var side := along.cross(eye).normalized()
+	if side.is_zero_approx():
+		side = camera.global_basis.x
+	var radius := half_width(0.048 * sqrt(float(chord.width)), eye.length())
+	var contact := minf(a.distance_to(b) * 0.1, radius * 3.5)
+	var live: Color = chord.color
+	var ink := EventKinds.role_color("slate").darkened(0.75)
+	mesh.surface_set_color(ink)
+	_bar(mesh, a, b, side, radius * 2.35)
+	mesh.surface_set_color(live)
+	_bar(mesh, a, b, side, radius * 1.35)
+	for end in [a, b]:
+		var travel := along if end == a else -along
+		mesh.surface_set_color(ink)
+		_bar(mesh, end, end + travel * contact, side, radius * 4.5)
+		mesh.surface_set_color(EventKinds.role_color("amber"))
+		_bar(mesh, end + travel * contact * 0.22, end + travel * contact * 0.76, side, radius * 3.8)
+	var beat := clampf(1.0 - float(chord.tick) / float(chord.period), 0.0, 1.0)
+	var spark := a.lerp(b, beat)
+	for sign in [-1.0, 1.0]:
+		var tip: Vector3 = spark + side * sign * radius * 2.35
+		mesh.surface_set_color(live.lightened(0.38))
+		_bar(mesh, tip - along * radius, spark + along * radius, along, radius * 1.65)
 
 
 func _advance(delta: float) -> void:

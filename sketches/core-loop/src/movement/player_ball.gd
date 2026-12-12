@@ -53,6 +53,7 @@ const SHATTER_MARGIN := 0.25
 
 signal shockwave(position: Vector3, strength: float)
 signal swing_launched(at: Vector3)
+signal line_spliced(start: Vector3, end: Vector3)
 signal struck(enemy: Node3D, kind: String, force: float)
 
 var tuning
@@ -600,7 +601,11 @@ func grapple_to(point: Vector3, normal := Vector3.ZERO, body: Node3D = null) -> 
 	if not kit.on(Augments.GRAPPLE):
 		return
 	_clear_speed_bank()
+	var join: bool = class_def != null and class_def.splices_hooks and chain.active() \
+		and (kit.hooked or kit.line_end == "let_go" or chain.grace_left > 0.0)
+	var previous: Vector3 = kit.anchor
 	Augments.attach(kit, ball_position(), point, normal, body)
+	var hook: Vector3 = kit.anchor
 	kit.grip = Grip.of(body, heft(), tuning.pole_flail())
 	events.grapple_fired.emit(point)
 	if body != null:
@@ -609,6 +614,8 @@ func grapple_to(point: Vector3, normal := Vector3.ZERO, body: Node3D = null) -> 
 		events.harpoon_bit.emit(body, point)
 	_publish_chain(chain.link(body != null and not body.is_in_group(Augments.STAKE_GROUP)
 		and not body.is_in_group(Augments.WORLD_ANCHOR_GROUP), state.grounded), body, point)
+	if join and previous.distance_squared_to(hook) >= Augments.MIN_ROPE * Augments.MIN_ROPE:
+		line_spliced.emit(previous, hook)
 
 
 func link_chain(body: Node3D) -> void:
@@ -1913,7 +1920,7 @@ static func in_skid_cone(to: Vector3, ahead: Vector3, reach := SKID_REACH, inner
 
 
 func _update_aim_cones(at: Vector3) -> void:
-	if abilities.selected == AbilityState.LINE and abilities.id_of(AbilityState.LINE) in ["bank_shot", "bank_arc"] and kit.hooked:
+	if abilities.selected == AbilityState.LINE and abilities.id_of(AbilityState.LINE) in AbilityState.BANK_LINES and kit.hooked:
 		indicator.set_shape("bank", bank_geometry())
 	else:
 		indicator.clear("bank")

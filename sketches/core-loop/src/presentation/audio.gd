@@ -193,7 +193,7 @@ var _sfx: AudioStreamPlaybackPolyphonic
 var lane_hums := {}
 var _ui: AudioStreamPlaybackPolyphonic
 var _sfx_player: AudioStreamPlayer
-var _hardware: AudioStreamPlayer3D
+var _hardware: Dictionary[String, AudioStreamPlayer3D] = {}
 var _ui_player: AudioStreamPlayer
 var _voices := {}
 var _sfx_budget := SfxBudget.new()
@@ -1875,36 +1875,46 @@ func _restore_roomed() -> void:
 
 
 func _hear_tool(id: String, phase: String, at: Vector3) -> void:
-	if not live_output:
-		return
-	var sound := Rows.sound("field_tool", {"tool": id, "phase": phase})
-	if sound.is_empty():
+	_play_hardware("field_tool", Rows.sound("field_tool", {"tool": id, "phase": phase}), at, 1.0)
+
+
+func _hear_splice(a: Vector3, b: Vector3) -> void:
+	var at := Geometry3D.get_closest_point_to_segment(ctx.player.shown_position(), a, b)
+	var pitch := clampf(1.24 - a.distance_to(b) * 0.009, 0.78, 1.16)
+	_play_hardware("splice", "field_splice", at, pitch)
+
+
+func _play_hardware(kind: String, sound: String, at: Vector3, pitch: float) -> void:
+	if not live_output or sound.is_empty():
 		return
 	var stream := FoleyAudio.stream(sound)
 	if stream == null:
 		return
-	if _hardware == null:
-		_hardware = FoleyAudio.spatial_player("FieldTool", stream, FoleyAudio.sfx_bus(), -5.0, 32.0, 130.0)
-		add_child(_hardware)
+	var voice: AudioStreamPlayer3D = _hardware.get(kind)
+	if voice == null:
+		voice = FoleyAudio.spatial_player(kind, stream, FoleyAudio.sfx_bus(), -5.0, 32.0, 130.0)
+		_hardware[kind] = voice
+		add_child(voice)
 	else:
-		_hardware.stop()
-		_hardware.stream = stream
-	_hardware.global_position = at
+		voice.stop()
+		voice.stream = stream
+	voice.global_position = at
+	voice.pitch_scale = pitch
 	_tend_hardware()
-	_hardware.play()
-	_log_cue(["field_tool", sound, "spatial", engine.clock, _hardware.volume_db])
+	voice.play()
+	_log_cue([kind, sound, "spatial", engine.clock, voice.volume_db])
 
 
 func _tend_hardware() -> void:
-	if _hardware != null:
-		var level := -5.0 + _room_offset("field_tool")
-		_hardware.volume_db = level
-		_hardware.max_db = level
+	for kind in _hardware:
+		var level := (-9.0 if kind == "splice" else -5.0) + _room_offset("field_tool")
+		var voice: AudioStreamPlayer3D = _hardware[kind]
+		voice.volume_db = level
+		voice.max_db = level
 
 
 func _tend_room() -> void:
-	if _hardware != null and _hardware.playing:
-		_tend_hardware()
+	_tend_hardware()
 	if Time.get_ticks_msec() < _room_until_ms or _sfx == null:
 		return
 	_restore_roomed()
@@ -2458,6 +2468,8 @@ func wire_optional() -> void:
 	_listen_optional(events, "interact_armed", func(family: String, _id: String, _at: Vector3):
 		play("interact_armed", 0.0, 1.0, "SFX", Rows.heard(Interactables.sound(family, "arm"), cue_context())))
 	_listen_optional(events, "field_tool", _hear_tool)
+	if ctx.get("player") != null:
+		_listen_optional(ctx.player, "line_spliced", _hear_splice)
 	_listen_optional(events, "interact_fired", func(family: String, _id: String, _at: Vector3):
 		play("interact_fired", 0.0, 1.0, "SFX", Rows.heard(Interactables.sound(family, "fire"), cue_context())))
 	_listen_optional(events, "ambush_ended", func(_id: String, won: bool, _at: Vector3):

@@ -313,22 +313,31 @@ func _check_undo_and_duplicate_guards() -> void:
 func _check_arc_sling() -> void:
 	_as_pilot("pylon_engineer")
 	var aim := _aim_flat()
-	var anchor := _ball_flat() + aim * 10.0 + Vector3.UP * 2.0
+	var anchor: Vector3 = _player.ball_position() + aim * 10.0 + Vector3.UP * 2.0
 	var mid_enemy := _spawn("chaser", _ball_flat() + aim * 5.0)
 	_equip(AbilityState.LINE, "bank_arc")
 	_player.grapple_to(anchor, Vector3.UP, null)
 	_combat._fire_line_skill("bank_arc", 1.0)
-	_t.eq("bank_arc leaves 1 live conductive chord", _swaps._arc_chords.size(), 1)
-	_t.check("chord colour is player-safe (never HAZARD)", RelicSwaps.player_color_safe(_swaps._arc_chords[0]["color"]), "")
+	_t.eq("bank_arc leaves 1 live conductive chord", _swaps.active_vfx_snapshot().chords.size(), 1)
+	_t.check("chord colour is player-safe (never HAZARD)", RelicSwaps.player_color_safe(_swaps.active_vfx_snapshot().chords[0]["color"]), "")
 	var before := _struck.size()
 	_step_swaps(20)
-	_t.check("conductive chord zaps enemy along swing chord", _struck.size() > before and int(_swaps._arc_chords[0]["hits"]) > 0,
-		"hits=%d" % int(_swaps._arc_chords[0]["hits"]))
+	_t.check("conductive chord zaps enemy along swing chord", _struck.size() > before and int(_swaps.active_vfx_snapshot().chords[0]["hits"]) > 0,
+		"hits=%d" % int(_swaps.active_vfx_snapshot().chords[0]["hits"]))
+	_as_pilot("pylon_engineer")
+	var buried := _ball_flat() + aim * 10.0 + Vector3.UP * 2.0
+	var on_ground := _spawn("chaser", _ball_flat() + aim * 5.0)
+	_equip(AbilityState.LINE, "bank_arc")
+	_player.grapple_to(buried, Vector3.UP, null)
+	_combat._fire_line_skill("bank_arc", 1.0)
+	_step_swaps(20)
+	_t.eq("an arc far below the machine misses despite matching on the map", _swaps.active_vfx_snapshot().chords[0].hits, 0)
+	_t.eq("the untouched machine still has full health", on_ground.hp, on_ground.max_hp)
 	# Planted control: plain bank_shot leaves zero chord arcs.
 	_as_pilot("pylon_engineer")
 	_player.grapple_to(anchor, Vector3.UP, null)
 	_combat._fire_line_skill("bank_shot", 1.0)
-	_t.eq("planted: plain bank_shot leaves no chord arc", _swaps._arc_chords.size(), 0)
+	_t.eq("planted: plain bank_shot leaves no chord arc", _swaps.active_vfx_snapshot().chords.size(), 0)
 	if is_instance_valid(mid_enemy):
 		mid_enemy.queue_free()
 

@@ -10,6 +10,7 @@ const MOVEMENT := "movement"
 const SPECIAL := "special"
 const SMASH := "smash"
 const LINE := "line"
+const BANK_LINES := ["bank_shot", "bank_arc", "jumper_splice"]
 const SLOTS := [WEAPON, MOVEMENT, SPECIAL, SMASH, LINE]
 const BAR := [WEAPON, SPECIAL, LINE]
 const CHIPS := [MOVEMENT, SMASH]
@@ -90,6 +91,7 @@ const ABILITIES := {
 	"line_reel": {"icon": "ab_sable_reel", "cooldown": 8.0, "line": true, "load_seconds": 4.0},
 	"ult_default": {"icon": "ab_sable_reel", "cooldown": 0.0, "paths": ["line", "arc"], "beats": 0},
 	"bank_shot": {"icon": "ab_sable_line", "cooldown": 8.0, "line": true, "load_seconds": 4.0},
+	"jumper_splice": {"icon": "ab_patch_line", "cooldown": 6.0, "line": true, "load_seconds": 4.0},
 	"bank_arc": {"icon": "ab_sable_line", "cooldown": 8.0, "line": true, "load_seconds": 4.0, "mutation": "bank_arc"},
 	"cable_run": {"icon": "ab_sable_ult", "cooldown": 0.0, "paths": ["line", "rail", "arc"]},
 	"ball_lightning": {"icon": "ab_sable_ult", "cooldown": 0.0, "paths": ["arc"], "variant_of": "cable_run", "cast": VARIANT_CAST},

@@ -64,7 +64,7 @@ const RIG_SPECS := {
 	},
 	"line_splicer": {
 		"pilot": "patch",
-		"line_id": "patch_line",
+		"line_id": "jumper_splice",
 		"kind": "shell_hardware",
 		"frame": "Pod",
 		"mount_bone": "",
@@ -81,7 +81,6 @@ const LINE_ID_TO_CLASS := {
 	"link_clips": "tally",
 	"link_double": "tally",
 	"cannon_lane_charge": "remembered_cannon",
-	"patch_line": "line_splicer",
 	"jumper_splice": "line_splicer",
 }
 

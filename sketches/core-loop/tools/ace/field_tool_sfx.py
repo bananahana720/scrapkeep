@@ -108,6 +108,17 @@ def reel(take, at):
 
 
 def takes():
+    wire = Take("splice", 0.44)
+    wire.lug(0.002, 1.58, 0.52)
+    wire.noise(0.009, 0.072, 720, 3900, 2.3, 0.001, 0.012)
+    wire.tone(0.014, A * 2, 0.26, 0.045, 0.001, -136, 0.03)
+    wire.lug(0.051, 0.79, 0.66)
+    wire.noise(0.054, 0.12, 450, 2700, 1.77, 0.001, 0.019, 63.0)
+    for ratio, weight in [(1, 0.37), (2.013, 0.16), (3.08, 0.067), (4.13, 0.037)]:
+        wire.tone(0.056, D * 2 * ratio, weight, 0.115 / ratio, 0.001, 30 * ratio, 0.021)
+    wire.reed(0.07, A * 2, 0.27, 0.083)
+    yield wire
+
     for tool, motion, note in [("pump_relay", pump, A * 2), ("quarry_bellows", vent, D * 2), ("mooring_reel", reel, D * 4)]:
         find = Take(tool + "_find", 0.61)
         motion(find, 0.005)
