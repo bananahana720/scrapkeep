@@ -36,52 +36,6 @@ const POOLABLE_KINDS := {
 	"catch_trap": true,
 }
 
-class BodyBatch extends MultiMeshInstance3D:
-	var _bodies: Array[Node3D] = []
-	var _poses: Array[Transform3D] = []
-
-	func attach(body: Node3D) -> void:
-		var slot := _bodies.size()
-		if slot == multimesh.instance_count:
-			InstanceBuffer.reserve(multimesh, maxi(1, slot * 2))
-			for i in slot:
-				multimesh.set_instance_transform(i, _poses[i])
-			multimesh.reset_instances_physics_interpolation()
-		_bodies.append(body)
-		_poses.append(body.global_transform)
-		multimesh.set_instance_transform(slot, _poses[slot])
-		multimesh.visible_instance_count = slot + 1
-		multimesh.reset_instance_physics_interpolation(slot)
-		if slot == 0:
-			show()
-
-	func follow(body: Node3D) -> void:
-		var slot := _bodies.find(body)
-		if slot < 0:
-			return
-		_poses[slot] = body.global_transform
-		multimesh.set_instance_transform(slot, _poses[slot])
-
-	func detach(body: Node3D) -> void:
-		var slot := _bodies.find(body)
-		if slot < 0:
-			return
-		var last := _bodies.size() - 1
-		if slot != last:
-			_bodies[slot] = _bodies[last]
-			_poses[slot] = _poses[last]
-			multimesh.set_instance_transform(slot, _poses[slot])
-			multimesh.reset_instance_physics_interpolation(slot)
-		_bodies.pop_back()
-		_poses.pop_back()
-		multimesh.visible_instance_count = last
-		if last == 0:
-			hide()
-
-	func pose(index: int) -> Transform3D:
-		return _poses[index]
-
-
 var _root: Node3D
 var _enemy_pools := {}
 var _last_unit_slot := 0
@@ -392,10 +346,10 @@ func _ensure_scatter_multimesh() -> void:
 	_root.add_child(_scatter_mmi)
 
 
-func attach_proxy(kind: String, body: Node3D) -> BodyBatch:
+func attach_proxy(kind: String, body: Node3D) -> InstanceBuffer:
 	if not _proxy_meshes.has(kind) or not is_instance_valid(_root):
 		return null
-	var batch := _far_proxies.get(kind) as BodyBatch
+	var batch := _far_proxies.get(kind) as InstanceBuffer
 	if not is_instance_valid(batch):
 		batch = _new_batch(_proxy_meshes[kind], INITIAL_BATCH_SIZE)
 		batch.name = "HordeFarProxy_" + kind
@@ -407,12 +361,12 @@ func attach_proxy(kind: String, body: Node3D) -> BodyBatch:
 	return batch
 
 
-static func _new_batch(geometry: ArrayMesh, count: int) -> BodyBatch:
+static func _new_batch(geometry: ArrayMesh, count: int) -> InstanceBuffer:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	InstanceBuffer.reserve(mm, count)
 	mm.mesh = geometry
-	var batch := BodyBatch.new()
+	var batch := InstanceBuffer.new()
 	batch.multimesh = mm
 	batch.material_override = EnemyModelKit.shared_archetype_material("horde_paint", {
 		"use_vertex_color": true, "roughness": 0.72, "metallic": 0.1, "single_pass_outline": true,

@@ -1,7 +1,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
-const HordePool := preload("res://src/combat/horde_pool.gd")
+const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
@@ -148,7 +148,7 @@ func _test_reassigned_slot() -> void:
 	paint.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	paint.albedo_color = Color.RED
 	mesh.material = paint
-	var batch := HordePool.BodyBatch.new()
+	var batch := InstanceBuffer.new()
 	batch.multimesh = MultiMesh.new()
 	batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
 	batch.multimesh.instance_count = 2

@@ -197,8 +197,7 @@ var _players := {}
 var _wardens := {}
 var _warden_fragments: Array[MeshInstance3D] = []
 var _mast := {}
-var _tucked: Array[MeshInstance3D] = []
-var _tucked_batches: Array[Node] = []
+var _tucked_batches: Array[ChunkBatch] = []
 var _chunk_batch_templates := {}
 var _cap_pending := {}
 var _warned := {}
@@ -2383,6 +2382,22 @@ static func chunk_name(index: int) -> String:
 	return "chunk_large_%d" % (index % 3)
 
 
+class ChunkBatch extends InstanceBuffer:
+	func transform_for(body: Node3D) -> Transform3D:
+		var pose := body.transform
+		if is_inside_tree():
+			var up := (global_basis * pose.origin).normalized().y
+			pose = pose.scaled_local(Vector3.ONE * (1.0 - smoothstep(TUCK_FROM, TUCK_GONE, up)))
+		return pose
+
+	func release(chunk: MeshInstance3D) -> void:
+		detach(chunk)
+		if not chunk.is_queued_for_deletion():
+			chunk.mesh = multimesh.mesh
+			chunk.material_override = null
+			chunk.layers = 1
+
+
 func dress_chunk(chunk: MeshInstance3D) -> void:
 	if chunk.has_node("HeroChunk"):
 		return
@@ -2391,21 +2406,25 @@ func dress_chunk(chunk: MeshInstance3D) -> void:
 	if mesh == null:
 		InkOutline.apply(chunk, "pilot")
 		return
+	var shell := chunk.get_parent()
+	var batch_name := "HeroChunks_" + key
+	var batch := shell.get_node_or_null(NodePath(batch_name)) as ChunkBatch
+	if batch == null:
+		batch = ChunkBatch.new()
+		batch.name = batch_name
+		batch.multimesh = MultiMesh.new()
+		batch.multimesh.transform_format = MultiMesh.TRANSFORM_3D
+		batch.multimesh.mesh = _chunk_batch_template(key, mesh)
+		InstanceBuffer.reserve(batch.multimesh, Accretion.MAX_CHUNKS / CHUNK_BANDS.size())
+		batch.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		shell.add_child(batch)
+		_tucked_batches.append(batch)
 	hide_placeholder(chunk)
-	var parent := chunk.get_parent()
-	if parent != null and parent.get_script() == Accretion:
-		var marker := Node3D.new()
-		marker.name = "HeroChunk"
-		chunk.add_child(marker)
-		_register_chunk_batch(parent, key, mesh, chunk)
-		_cutaway_rev += 1
-		return
-	var hero := MeshInstance3D.new()
-	hero.name = "HeroChunk"
-	hero.mesh = mesh
-	paint(hero, {})
-	chunk.add_child(hero)
-	_tucked.append(hero)
+	var marker := Node.new()
+	marker.name = "HeroChunk"
+	chunk.add_child(marker)
+	batch.attach(chunk)
+	chunk.tree_exiting.connect(batch.release.bind(chunk), CONNECT_ONE_SHOT)
 	_cutaway_rev += 1
 
 
@@ -2457,75 +2476,6 @@ func _chunk_batch_template(key: String, source_mesh: Mesh) -> Mesh:
 	return baked
 
 
-func _register_chunk_batch(acc_node: Node, key: String, source_mesh: Mesh, chunk: MeshInstance3D) -> void:
-	var batches: Dictionary = acc_node.get_meta("hero_chunk_batches", {})
-	if not batches.has(key) or not is_instance_valid(batches[key]["mm"]):
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = _chunk_batch_template(key, source_mesh)
-		InstanceBuffer.reserve(mm, Accretion.MAX_CHUNKS)
-		var mm_node := MultiMeshInstance3D.new()
-		mm_node.name = "HeroChunks_" + key
-		mm_node.multimesh = mm
-		mm_node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		acc_node.add_child(mm_node)
-		batches[key] = {"mm": mm_node, "chunks": []}
-		acc_node.set_meta("hero_chunk_batches", batches)
-	var list: Array = batches[key]["chunks"]
-	if not list.has(chunk):
-		list.append(chunk)
-	if not _tucked_batches.has(acc_node):
-		_tucked_batches.append(acc_node)
-	if not acc_node.is_inside_tree():
-		_sync_accretion_batches(acc_node)
-
-
-func _sync_accretion_batches(acc_node: Node) -> void:
-	if not is_instance_valid(acc_node):
-		return
-	var batches: Dictionary = acc_node.get_meta("hero_chunk_batches", {})
-	var in_tree := acc_node.is_inside_tree()
-	var up_local := Vector3.UP
-	if in_tree:
-		var b: Basis = (acc_node as Node3D).global_basis
-		up_local = Vector3(b.x.y, b.y.y, b.z.y)
-	for key in batches:
-		var rec: Dictionary = batches[key]
-		var mm_node := rec["mm"] as MultiMeshInstance3D
-		if not is_instance_valid(mm_node):
-			continue
-		var chunks: Array = rec["chunks"]
-		var prev_up = rec.get("last_up")
-		if in_tree and prev_up is Vector3 and (prev_up as Vector3).distance_squared_to(up_local) < 0.002 and int(rec.get("last_n", -1)) == chunks.size():
-			continue
-		var previous := mm_node.multimesh.visible_instance_count
-		var write := 0
-		var need_clean := false
-		for i in chunks.size():
-			var c = chunks[i]
-			if not is_instance_valid(c) or (c as Node).is_queued_for_deletion() or (c as Node).get_parent() != acc_node:
-				need_clean = true
-				continue
-			if need_clean:
-				chunks[write] = c
-			var chunk := c as MeshInstance3D
-			var tuck := 1.0
-			if in_tree and chunk.is_inside_tree():
-				var pos := chunk.position
-				var pos_len := pos.length()
-				var up := pos.dot(up_local) / pos_len if pos_len > 0.0001 else 0.0
-				tuck = 1.0 - smoothstep(TUCK_FROM, TUCK_GONE, up)
-			mm_node.multimesh.set_instance_transform(write, chunk.transform if tuck >= 0.999 else chunk.transform.scaled_local(Vector3.ONE * tuck))
-			if need_clean or write >= previous:
-				mm_node.multimesh.reset_instance_physics_interpolation(write)
-			write += 1
-		chunks.resize(write)
-		mm_node.multimesh.visible_instance_count = write
-		if in_tree:
-			rec["last_up"] = up_local
-			rec["last_n"] = write
-
-
 func _cap_accretion_meshes(aid: int) -> void:
 	_cap_pending.erase(aid)
 	var acc_node := instance_from_id(aid) as Node
@@ -2563,36 +2513,12 @@ func _cap_accretion_meshes(aid: int) -> void:
 
 
 func _tuck_chunks() -> void:
-	var b := _tucked_batches.size() - 1
-	while b >= 0:
-		var acc_node := _tucked_batches[b]
-		if not is_instance_valid(acc_node) or not acc_node.is_inside_tree():
-			_tucked_batches.remove_at(b)
-		else:
-			_sync_accretion_batches(acc_node)
-		b -= 1
-	if _tucked.is_empty():
-		return
-	var i := _tucked.size() - 1
-	while i >= 0:
-		var hero := _tucked[i]
-		if not is_instance_valid(hero) or not hero.is_inside_tree():
-			_tucked.remove_at(i)
-			i -= 1
-			continue
-		var chunk := hero.get_parent() as Node3D
-		var accretion: Node3D = (hero.get_meta("tuck_accretion") as Node3D) if hero.has_meta("tuck_accretion") else null
-		if accretion == null or not is_instance_valid(accretion):
-			var p := chunk.get_parent() as Node3D
-			accretion = p if p != null and p.get_script() == Accretion else null
-			if accretion != null:
-				hero.set_meta("tuck_accretion", accretion)
-		if accretion != null:
-			var up := (chunk.global_position - accretion.global_position).normalized().dot(Vector3.UP)
-			hero.scale = Vector3.ONE * (1.0 - smoothstep(TUCK_FROM, TUCK_GONE, up))
-		else:
-			hero.scale = Vector3.ONE
-		i -= 1
+	for i in range(_tucked_batches.size() - 1, -1, -1):
+		var batch := _tucked_batches[i]
+		if not is_instance_valid(batch):
+			_tucked_batches.remove_at(i)
+		elif batch.visible:
+			batch.refresh()
 
 
 func _dress_gate(gate: Node3D) -> void:

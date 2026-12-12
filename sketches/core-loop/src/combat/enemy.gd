@@ -16,6 +16,7 @@ const WindupRows := preload("res://src/presentation/windup_rows.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const WindupPoses := preload("res://src/presentation/windup_poses.gd")
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
+const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const HordePool := preload("res://src/combat/horde_pool.gd")
 const _Roster := preload("res://src/combat/roster.gd")
 const _EliteAffixes := preload("res://src/combat/elite_affixes.gd")
@@ -223,7 +224,7 @@ var _lod_shadow_state := -1
 var _lod_last_step_tick := -1
 var _lod_physics_paused := false
 var _hitstop_frozen := false
-var _proxy: HordePool.BodyBatch
+var _proxy: InstanceBuffer
 var _shader_instances: Array[GeometryInstance3D] = []
 var _last_inst_flash := Vector4(-1.0, -1.0, -1.0, -1.0)
 var _last_inst_emit := Color(-1.0, -1.0, -1.0, -1.0)

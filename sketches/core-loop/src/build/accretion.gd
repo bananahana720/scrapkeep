@@ -238,7 +238,7 @@ func _sync_chunk_materials(horde: bool) -> void:
 		var want_mat: Material = _chunk_material if horde else _chunk_lined_material
 		for i in _chunks.size():
 			var chunk := _chunks[i]
-			if is_instance_valid(chunk) and chunk.material_override != want_mat:
+			if is_instance_valid(chunk) and chunk.layers != 0 and chunk.material_override != want_mat:
 				var base_mesh := CraftedGear.chunk_mesh(i)
 				if horde:
 					chunk.mesh = base_mesh

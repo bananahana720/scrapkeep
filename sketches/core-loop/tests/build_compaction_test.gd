@@ -81,9 +81,21 @@ func _start_theft() -> void:
 	_state["chunks"] = _build.accretion.chunk_count()
 	_state["taken"] = _game.run.lose_scrap(30, _game.player.ball_position() + Vector3(12.0, 2.0, 0.0), "crane")
 	_state["flung"] = _build.accretion.flung_count()
+	var drawn := 0
+	for child in _game.ctx.root.get_children():
+		if child is MeshInstance3D and child.has_node("HeroChunk") and child.is_visible_in_tree() and child.layers != 0:
+			drawn += 1
+	_report("the crane carries the visible shell pieces away", drawn == _state["flung"] and drawn > 0,
+		"%d drawn of %d in flight" % [drawn, _state["flung"]])
 
 
 func _check_theft() -> void:
+	var drawn := 0
+	for child in _build.accretion.get_children():
+		if child is MultiMeshInstance3D and child.is_visible_in_tree():
+			drawn += child.multimesh.visible_instance_count
+	_report("the shell keeps only the pieces still attached", drawn == _build.accretion.chunk_count(),
+		"%d drawn of %d attached" % [drawn, _build.accretion.chunk_count()])
 	_report("theft drops chunks", _state["taken"] == 30 and _build.accretion.chunk_count() < _state["chunks"] and _state["flung"] > 0
 			and _state["flung"] == _state["chunks"] - _build.accretion.chunk_count(),
 		"lose_scrap(30) took %d mass: chunks %d -> %d, %d flung toward the crane"
