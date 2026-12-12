@@ -20,16 +20,15 @@ const PageShell := preload("res://src/ui/page_shell.gd")
 
 const KEY_H := 28.0
 const MIN_ICON_SIDE := 28.0
-const HEIGHT := 648.0
+const HEIGHT := 660.0
 const PAD := 18.0
 const PREVIEW_H := 260.0
 const PREVIEW_MIN := 150.0
 const LIFT := 0.06
 const BACK := 0.04
 const RATE := 9.0
-const CELL_ICON := 40.0
-const CELL_CAP := 26.0
-const MOUSE_CAP := 36.0
+const CELL_ICON := 28.0
+const CELL_CAP := 24.0
 const PIP := 9.0
 const CHIP_ICON := 24.0
 const CHIP_CAP := 20.0
@@ -85,8 +84,6 @@ var openness := 0.0
 var preview
 var _details: Array[CanvasItem] = []
 var _cells: Array = []
-var _keys_row: VBoxContainer
-var _rows_shown: Array = []
 var _box: VBoxContainer
 var _fade_rect: ColorRect
 var _preview_h := PREVIEW_H
@@ -138,7 +135,7 @@ func _init(class_def: Resource = null, key_id := "", width := 420.0) -> void:
 	box.offset_right = -PAD
 	box.offset_top = PAD + KEY_H + 8.0
 	box.offset_bottom = -PAD
-	box.add_theme_constant_override("separation", 8)
+	box.add_theme_constant_override("separation", 4)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(box)
 	_box = box
@@ -181,34 +178,21 @@ func _init(class_def: Resource = null, key_id := "", width := 420.0) -> void:
 	tradeoff_slot.add_child(_tradeoff)
 	_tradeoff.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_details.append(_tradeoff)
-	var keys := VBoxContainer.new()
-	keys.alignment = BoxContainer.ALIGNMENT_BEGIN
-	keys.add_theme_constant_override("separation", 4)
-	keys.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	keys.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	box.add_child(keys)
-	_keys_row = keys
-	var records := ClassKit.card_keys(def)
-	var bar := records.filter(func(r): return r.get("row", "bar") == "bar")
-	var chips := records.filter(func(r): return r.get("row", "bar") != "bar")
-	for row_records in [bar, chips]:
-		if row_records.is_empty():
-			continue
-		var row := HBoxContainer.new()
-		row.alignment = BoxContainer.ALIGNMENT_CENTER
-		row.add_theme_constant_override("separation", 4)
-		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		keys.add_child(row)
-		var chip: bool = row_records == chips
-		var room: float = width - 2.0 * PAD - 4.0 * (row_records.size() - 1)
-		var fit := _fit_cells(row_records, room / maxf(1.0, row_records.size()), floorf(room))
-		var layout := {} if chip else _cell_layout(row_records, floorf(room), fit["scale"])
-		var keys_in_row: Array = []
-		for i in row_records.size():
-			var record: Dictionary = row_records[i]
-			row.add_child(_chip(record, color, fit["scale"]) if chip else _cell(record, color, float(layout["widths"][i]), fit["scale"], int(layout["word_size"]), bool(layout["wrap"])))
-			keys_in_row.append(record["key"])
-		_rows_shown.append(keys_in_row)
+	var moves := VBoxContainer.new()
+	moves.add_theme_constant_override("separation", 0)
+	moves.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(moves)
+	var chips := HBoxContainer.new()
+	chips.alignment = BoxContainer.ALIGNMENT_CENTER
+	chips.add_theme_constant_override("separation", 2)
+	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	box.add_child(chips)
+	for record in ClassKit.card_keys(def):
+		var chip: bool = record["row"] != "bar"
+		var parent: BoxContainer = chips if chip else moves
+		parent.add_child(_cell(record, color, chip, width - PAD * 2.0))
+	_details.append(moves)
+	_details.append(chips)
 	_apply()
 
 
@@ -217,16 +201,14 @@ func keys_shown() -> Array:
 
 
 func key_rows() -> Array:
-	return _rows_shown.duplicate(true)
+	var rows := [[], []]
+	for cell in _cells:
+		rows[int(cell["chip"])].append(cell["key"])
+	return rows
 
 
 func key_cells() -> Array:
-	var out := []
-	if _keys_row == null:
-		return out
-	for row in _keys_row.get_children():
-		out.append_array(row.get_children())
-	return out
+	return _cells.map(func(c): return c["cap_node"].get_parent())
 
 
 func name_label() -> Label:
@@ -486,8 +468,7 @@ func _refresh_alt_cells(current: String) -> void:
 		if cell.has("label_node") and is_instance_valid(cell["label_node"]):
 			var words := String(rec["words"])
 			cell["words"] = words
-			var gap := words.find(" ")
-			(cell["label_node"] as Label).text = words if gap < 0 else words.left(gap) + "\n" + words.substr(gap + 1)
+			cell["label_node"].text = _move_name(words)
 
 
 func paint_options() -> Array:
@@ -635,111 +616,41 @@ func _name_row(color: Color, width: float) -> HBoxContainer:
 	return row
 
 
-func _fit_cells(records: Array, cell_w: float, room: float) -> Dictionary:
-	var scale := 1.0
-	while scale > 0.5 and _caps_width(records, scale, 0.0) > room:
-		scale -= 0.05
-	var side := cell_w
-	while side > MIN_ICON_SIDE and _caps_width(records, scale, side) > room:
-		side = ceilf(side) - 1.0
-	return {"side": side, "scale": scale}
+static func _move_name(words: String) -> String:
+	return "\n".join(words.split(" ", false, 1))
 
 
-func _caps_width(records: Array, scale: float, side: float) -> float:
-	var total := 0.0
-	for record in records:
-		total += maxf(side, Keycap.size_of(record["key"], _cap_height(record["key"]) * scale).x)
-	return total
-
-
-func _cap_height(key_name: String) -> float:
-	return MOUSE_CAP if Keycap.is_mouse(key_name) else CELL_CAP
-
-
-func _chip(record: Dictionary, color: Color, _cap_scale: float) -> VBoxContainer:
-	var cell := VBoxContainer.new()
-	cell.add_theme_constant_override("separation", UiTokens.GAP_XS)
+func _cell(record: Dictionary, color: Color, chip: bool, room: float) -> BoxContainer:
+	var cell: BoxContainer = VBoxContainer.new() if chip else HBoxContainer.new()
 	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	cell.add_theme_constant_override("separation", 2 if chip else 5)
+	var key_id: String = record["key"]
 	var icon := TextureRect.new()
 	icon.texture = Icons.texture(record["icon"])
 	icon.modulate = Icons.tint(record["icon"], color)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.custom_minimum_size = Vector2(CHIP_ICON, CHIP_ICON)
-	icon.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	icon.custom_minimum_size = Vector2.ONE * (CHIP_ICON if chip else CELL_ICON)
+	icon.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cell.add_child(icon)
-	var cap := KeycapView.new(record["key"], ScrapFrame.wear(color, _serial + record["key"].hash()), CHIP_CAP)
+	var cap := KeycapView.new(key_id, ScrapFrame.wear(color, _serial + key_id.hash()), CHIP_CAP if chip else CELL_CAP)
+	cap.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	cap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	cell.add_child(cap)
-	_details.append(cap)
-	_cells.append({"key": record["key"], "icon": record["icon"], "words": "", "icon_node": icon, "cap_node": cap, "chip": true, "cap_scale": 1.0, "color": color})
-	return cell
-
-
-func _cell_layout(records: Array, room: float, cap_scale: float) -> Dictionary:
-	var font := UiFonts.bold()
-	var word_size := WORD_SIZE
-	var need: Array = []
-	var total := 0.0
-	while word_size >= 10:
-		need.clear()
-		total = 0.0
-		for record in records:
-			var words := String(record["words"])
-			var gap := words.find(" ")
-			var lines: Array = [words] if gap < 0 else [words.left(gap), words.substr(gap + 1)]
-			var text_w := 0.0
-			for part in lines:
-				text_w = maxf(text_w, ceilf(font.get_string_size(String(part), HORIZONTAL_ALIGNMENT_LEFT, -1, word_size).x) + 2.0)
-			var cap_w := Keycap.size_of(String(record["key"]), _cap_height(String(record["key"])) * cap_scale).x
-			var w := maxf(maxf(MIN_ICON_SIDE, cap_w), text_w)
-			need.append(w)
-			total += w
-		if total <= room or word_size == 10:
-			break
-		word_size -= 1
-	var out: Array = []
-	var wrap := total > room
-	if not wrap:
-		var extra := (room - total) / maxf(1.0, float(need.size()))
-		for w in need:
-			out.append(floorf(float(w) + extra))
-	else:
-		var scale := room / maxf(total, 1.0)
-		for w in need:
-			out.append(maxf(MIN_ICON_SIDE, floorf(float(w) * scale)))
-	return {"widths": out, "word_size": word_size, "wrap": wrap}
-
-
-func _cell(record: Dictionary, color: Color, width: float, cap_scale := 1.0, word_size := WORD_SIZE, wrap := false) -> VBoxContainer:
-	var cell := VBoxContainer.new()
-	cell.custom_minimum_size = Vector2(width, 0.0)
-	cell.add_theme_constant_override("separation", 4)
-	cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var icon := TextureRect.new()
-	icon.texture = Icons.texture(record["icon"])
-	icon.modulate = Icons.tint(record["icon"], color)
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var side := minf(CELL_ICON, width)
-	icon.custom_minimum_size = Vector2(side, side)
-	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	cell.add_child(icon)
-	var cap := KeycapView.new(record["key"], ScrapFrame.wear(color, _serial + record["key"].hash()), _cap_height(record["key"]) * cap_scale)
-	cap.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	cap.custom_minimum_size.y = maxf(cap.custom_minimum_size.y, MOUSE_CAP)
-	cell.add_child(cap)
-	_details.append(cap)
-	var words: String = record["words"]
-	var gap := words.find(" ")
-	var label := _text(words if gap < 0 else words.left(gap) + "\n" + words.substr(gap + 1), word_size, Palette.SAND)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if wrap else TextServer.AUTOWRAP_OFF
-	label.custom_minimum_size.y = UiFonts.bold().get_height(WORD_SIZE) * 2.0
-	label.max_lines_visible = 2
-	cell.add_child(label)
-	_details.append(label)
-	_cells.append({"key": record["key"], "icon": record["icon"], "words": words, "icon_node": icon, "label_node": label, "cap_node": cap, "chip": false, "cap_scale": cap_scale, "color": color})
+	cell.add_child(icon if chip else cap)
+	cell.add_child(cap if chip else icon)
+	var data := {"key": key_id, "chip": chip, "icon": record["icon"], "icon_node": icon, "cap_node": cap, "color": color, "words": ""}
+	if not chip:
+		var words: String = record["words"]
+		var label := _text(_move_name(words), WORD_SIZE, Palette.SAND)
+		label.add_theme_constant_override("line_spacing", -2)
+		label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell.custom_minimum_size = Vector2(floorf(room), 40.0)
+		cell.add_child(label)
+		data["label_node"] = label
+		data["words"] = words
+	_cells.append(data)
 	return cell
 
 
@@ -868,29 +779,13 @@ func sync_glyphs() -> void:
 		_alt_cap.set_key("pad_y" if Glyphs.is_pad() else "key_l")
 	if def != null:
 		var records := ClassKit.card_keys(def)
-		var bar := records.filter(func(r): return r.get("row", "bar") == "bar")
-		var chips := records.filter(func(r): return r.get("row", "bar") != "bar")
-		var ordered: Array = []
-		ordered.append_array(bar)
-		ordered.append_array(chips)
-		for i in mini(ordered.size(), _cells.size()):
-			var rec: Dictionary = ordered[i]
+		for i in mini(records.size(), _cells.size()):
 			var cell: Dictionary = _cells[i]
-			var key_id: String = rec["key"]
+			var key_id: String = records[i]["key"]
 			cell["key"] = key_id
-			var cap = cell.get("cap_node")
-			if cap != null:
-				cap.color = ScrapFrame.wear(cell["color"], _serial + key_id.hash())
-				var is_chip := bool(cell.get("chip", false))
-				var cap_scale := float(cell.get("cap_scale", 1.0))
-				var h: float = CHIP_CAP if is_chip else _cap_height(key_id) * cap_scale
-				cap.set_key(key_id, h)
-				if not is_chip:
-					cap.custom_minimum_size.y = maxf(cap.custom_minimum_size.y, MOUSE_CAP * cap_scale)
-		_rows_shown = []
-		for row_records in [bar, chips]:
-			if not row_records.is_empty():
-				_rows_shown.append(row_records.map(func(r): return r["key"]))
+			var cap: KeycapView = cell["cap_node"]
+			cap.color = ScrapFrame.wear(cell["color"], _serial + key_id.hash())
+			cap.set_key(key_id)
 	queue_redraw()
 
 

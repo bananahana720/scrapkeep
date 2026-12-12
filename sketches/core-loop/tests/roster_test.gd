@@ -16,14 +16,9 @@ const Screens := preload("res://src/ui/screens.gd")
 const Push := preload("res://tests/workshop/push.gd")
 const T := preload("res://tests/support/t.gd")
 
-# The six-pilot roster (wave 15): the rows in the order the kit units landed, nothing
-# pending, a full kit and tree each (R1-R3); the number keys and the D-pad reach the fifth
-# and sixth cards (R4-R5); six cards fit one row of the 1600x900 screen at rest (R6) and
-# rest in 13 words each, 75 on the screen (R7); every key row ends on the card's floor with one bottom edge and one preview height (R8), the preview keeps its 160 px floor (R9), and both four-card layouts fit and level the same way (R10).
-
-const ROSTER := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon"]
+const ROSTER := ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon", "line_splicer"]
 const REWARDS := {"tarn": "brindle_routed", "tally": "ledger_balanced", "remembered_cannon": "mind_quieted",
-	"demolitions_caster": "dig_rescued"}
+	"demolitions_caster": "dig_rescued", "line_splicer": "patch_spliced"}
 const SCREEN := Vector2(1600.0, 900.0)
 const CARD_WORDS := 13
 const SCREEN_WORDS := 75
@@ -68,22 +63,25 @@ func _run() -> void:
 	_game.ctx.calm = true
 	_game.player.source = Intent.Scripted.new()
 	var ids: Array = ClassDef.all().map(func(d): return d.id)
-	_t.check("R1 roster in landed order", ids == ROSTER and ClassDef.all().size() == 6, "%s" % [ids])
+	_t.check("R1 roster in landed order", ids == ROSTER and ClassDef.all().size() == ROSTER.size(), "%s" % [ids])
 	_check_rewards(ids)
 	_check_kits()
 	await _open_select()
 	var cards: Array = _game.screens.class_cards()
 	_check_fit(cards)
 	_check_words(cards)
-	_check_rows(cards, "R8", "six cards")
+	_check_rows(cards, "R8", "seven cards")
 	await _check_tradeoffs(cards)
 	root.gui_release_focus()
 	await _frames(2)
 	for i in 6:
 		Push.pad(root, JOY_BUTTON_DPAD_RIGHT)
 		await _frames(2)
-	_t.check("R5 six D-pad Rights reach the sixth card", cards.size() == 6 and cards[5].has_focus(),
+	_t.check("R5 six D-pad Rights reach the sixth card", cards.size() == ROSTER.size() and cards[5].has_focus(),
 		"focus %s" % [cards.map(func(c): return c.has_focus())])
+	Push.pad(root, JOY_BUTTON_DPAD_RIGHT)
+	await _frames(2)
+	_t.check("R5 Right reaches Patch after Cannon", cards.size() == ROSTER.size() and cards[6].has_focus())
 	_check_preview_floor()
 	await _check_four()
 	await _check_wide()
@@ -123,9 +121,9 @@ func _check_kits() -> void:
 
 
 func _check_fit(cards: Array) -> void:
-	_t.check("R6 six cards", cards.size() == 6, "%d cards" % cards.size())
+	_t.check("R6 seven cards", cards.size() == ROSTER.size(), "%d cards" % cards.size())
 	var screen := Rect2(Vector2.ZERO, SCREEN).grow(0.5)
-	var widest := (SCREEN.x - 120.0 - 5.0 * 12.0) / 6.0 + 1.0
+	var widest := (SCREEN.x - 120.0 - 6.0 * 12.0) / 7.0 + 1.0
 	var inside := true
 	var apart := true
 	var narrow := true
@@ -143,6 +141,17 @@ func _check_fit(cards: Array) -> void:
 		var room := rect.grow(0.5)
 		if card.key_cells().is_empty() or not card.key_cells().all(func(c): return room.encloses(c.get_global_rect())):
 			cells_out.append("%s card %s cells %s" % [card.def.id, rect, card.key_cells().map(func(c): return c.get_global_rect())])
+		var skills := 0
+		for cell in card.key_cells():
+			for caption: Label in cell.find_children("*", "Label", true, false):
+				skills += 1
+				var px := caption.get_theme_font_size("font_size")
+				var width := caption.get_theme_font("font").get_multiline_string_size(caption.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x
+				_t.check("%s %s fits at caption size" % [card.def.id, caption.text.replace("\n", " ")],
+					px >= WordBudget.CAPTION_MIN_PX and caption.get_line_count() == caption.get_visible_line_count()
+					and width <= caption.size.x + 0.5 and room.encloses(caption.get_global_rect()),
+					"%d px, needs %.1f of %.1f, shows %d of %d lines" % [px, width, caption.size.x, caption.get_visible_line_count(), caption.get_line_count()])
+		_t.eq("%s shows four labelled moves" % card.def.id, skills, 4)
 		var label: Label = card.name_label()
 		if label == null or not room.encloses(label.get_global_rect()):
 			names_out.append("%s %s" % [card.def.id, label.get_global_rect() if label != null else null])
@@ -153,7 +162,7 @@ func _check_fit(cards: Array) -> void:
 		detail.append("%s %.1f px, name %d px" % [card.def.id, card.size.x, label.get_theme_font_size("font_size") if label != null else 0])
 	_t.check("R6 every card inside the screen", inside, ", ".join(detail))
 	_t.check("R6 no two cards overlap", apart, ", ".join(detail))
-	_t.check("R6 every card at most the six-card width", narrow, "limit %.1f px: %s" % [widest, ", ".join(detail)])
+	_t.check("R6 every card at most the seven-card width", narrow, "limit %.1f px: %s" % [widest, ", ".join(detail)])
 	_t.check("R6 every key cell inside its card", cells_out.is_empty(), "outside: %s" % [cells_out])
 	_t.check("R6 every name inside its card", names_out.is_empty(), "outside: %s" % [names_out])
 	_t.check("R6 every role tag inside its card", roles_out.is_empty(), "outside: %s" % [roles_out])
@@ -246,7 +255,7 @@ func _check_preview_floor() -> void:
 func _check_four() -> void:
 	var all: Array = _game.flow.classes.duplicate()
 	var screen := Rect2(Vector2.ZERO, SCREEN).grow(0.5)
-	for keep in [[0, 1, 2, 3], [2, 3, 4, 5]]:
+	for keep in [[0, 1, 2, 3], [2, 3, 4, 5], [3, 4, 5, 6]]:
 		_game.flow.classes.clear()
 		for i in keep:
 			_game.flow.classes.append(all[i])
@@ -268,10 +277,10 @@ func _check_four() -> void:
 	_game.flow.classes.clear()
 	_game.flow.classes.append_array(all)
 	await _open_select()
-	_t.check("R10 the six cards come back", _game.screens.class_cards().size() == 6, "%d cards" % _game.screens.class_cards().size())
+	_t.check("R10 the seven cards come back", _game.screens.class_cards().size() == ROSTER.size(), "%d cards" % _game.screens.class_cards().size())
 
 
-# R11: at a screen wide enough that six cards' natural width passes CARD_MAX, the cap binds and
+# R11: at a screen wide enough that seven cards' natural width passes CARD_MAX, the cap binds and
 # every card is exactly CARD_MAX wide. The 1600 px checks above never reach the cap.
 func _check_wide() -> void:
 	var before := root.content_scale_size
@@ -280,13 +289,13 @@ func _check_wide() -> void:
 	await _frames(2)
 	await _open_select()
 	var cards: Array = _game.screens.class_cards()
-	var natural := (float(wide.x) - 2.0 * Screens.SIDE - 5.0 * Screens.CARD_GAP_TIGHT) / 6.0
+	var natural := (float(wide.x) - 2.0 * Screens.SIDE - 6.0 * Screens.CARD_GAP_TIGHT) / 7.0
 	var capped := true
 	var widths := []
 	for card in cards:
 		capped = capped and absf(card.size.x - Screens.CARD_MAX) <= 0.5
 		widths.append("%.1f" % card.size.x)
-	_t.check("R11 six cards at %dx%d all sit at the card cap" % [wide.x, wide.y], cards.size() == 6 and natural > Screens.CARD_MAX and capped,
+	_t.check("R11 seven cards at %dx%d all sit at the card cap" % [wide.x, wide.y], cards.size() == ROSTER.size() and natural > Screens.CARD_MAX and capped,
 		"natural %.1f px, cap %.1f px, widths %s" % [natural, Screens.CARD_MAX, ", ".join(widths)])
 	root.content_scale_size = before
 	await _frames(2)
@@ -304,6 +313,10 @@ func _check_keys() -> void:
 	_game.screen_key(KEY_6)
 	await _frames(3)
 	_t.eq("R4 KEY_6 on a locked sixth card stays on class select", _game.flow.state_name(), "class_select")
+	_game.screen_key(KEY_7)
+	await _frames(3)
+	_t.eq("R4 KEY_7 keeps a locked Patch on pilot select", _game.flow.state_name(), "class_select")
+	_game.ctx.profile.unlock_pilot(ROSTER[6])
 	_game.ctx.profile.unlock_pilot(ROSTER[4])
 	_game.ctx.profile.unlock_pilot(ROSTER[5])
 	await _open_select()
@@ -318,3 +331,9 @@ func _check_keys() -> void:
 	_game.screen_key(KEY_6)
 	await _frames(3)
 	_t.eq("R4 KEY_6 starts the sixth pilot", _game.run.class_id(), ROSTER[5])
+	_game.run.damage(99999.0, "test")
+	await _frames(12)
+	await _open_select()
+	_game.screen_key(KEY_7)
+	await _frames(3)
+	_t.eq("R4 KEY_7 starts Patch", _game.run.class_id(), ROSTER[6])
