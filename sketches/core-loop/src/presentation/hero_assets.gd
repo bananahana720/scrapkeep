@@ -272,7 +272,7 @@ func _on_node_added(node: Node) -> void:
 		var aid := acc_node.get_instance_id()
 		if not _cap_pending.has(aid):
 			_cap_pending[aid] = true
-			_cap_accretion_meshes.call_deferred(acc_node)
+			_cap_accretion_meshes.call_deferred(aid)
 	elif node is Node3D and parent.get_script() == RewardGates:
 		_dress_gate.call_deferred(node)
 
@@ -460,7 +460,7 @@ func attach_player(player: Node3D) -> void:
 			for child in chunk.get_children():
 				if child is MeshInstance3D:
 					dress_chunk(child)
-			_cap_accretion_meshes(chunk)
+			_cap_accretion_meshes(chunk.get_instance_id())
 
 
 static func class_id(player: Node) -> String:
@@ -2494,10 +2494,11 @@ func _sync_accretion_batches(acc_node: Node) -> void:
 			rec["last_n"] = write
 
 
-func _cap_accretion_meshes(acc_node: Node) -> void:
-	if not is_instance_valid(acc_node):
+func _cap_accretion_meshes(aid: int) -> void:
+	_cap_pending.erase(aid)
+	var acc_node := instance_from_id(aid) as Node
+	if acc_node == null or acc_node.is_queued_for_deletion():
 		return
-	_cap_pending.erase(acc_node.get_instance_id())
 	var hardware: Array[MeshInstance3D] = []
 	var feet: Array[MeshInstance3D] = []
 	for child in acc_node.get_children():
