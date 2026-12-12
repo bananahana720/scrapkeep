@@ -242,16 +242,16 @@ func step(delta: float, view: Dictionary) -> void:
 	if _vault != Vector3.INF:
 		_points["jump"] = _vault
 	_line = line
+	var first_pull: bool = line == "world" and ready["winch"] and profile.uses("winch") == 0 and _stood < LINE_STAND
 	var candidates: Array = []
 	for verb in PROMPT_VERBS:
-		var open: bool = ready[verb] and (verb != "winch" or _stood >= LINE_STAND)
-		if not open:
+		if not ready[verb] or (verb == "winch" and _stood < LINE_STAND and not first_pull):
 			continue
 		if _first[verb] or _forced[verb] > 0.0 or _revived[verb] or not retired(verb, line) or (verb == "jump" and vault_open):
 			var word := word_for(verb, line, _word_state(verb, view))
 			assert(word != "", "the %s prompt has no word (a key and an icon alone read as nothing)" % verb)
 			candidates.append({"verb": verb, "state": _state_of(verb, view), "word": word})
-	if line == "world" and _letgo_latch >= 1 and _letgo_latch <= RETIRE_AFTER[LETGO]:
+	if line == "world" and not first_pull and _letgo_latch >= 1 and _letgo_latch <= RETIRE_AFTER[LETGO]:
 		candidates.append({"verb": LETGO, "state": _state_of("winch", view), "word": LETGO_WORD})
 	if candidates.size() > 1:
 		candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:

@@ -265,6 +265,13 @@ static func _icons_and_ball_verbs(t, glyphs) -> void:
 
 static func _let_go(t, glyphs, profile, game) -> void:
 	_fresh(glyphs, profile)
+	game.events.line_state_changed.emit("latched_world", null, Vector3.ZERO, "")
+	glyphs.step(DT, _view(["winch"], "world", true))
+	t.eq("a first swing shows the winch as soon as the hook catches", glyphs.shown_prompts(), ["winch"])
+	t.eq("a first swing names the bound reel key", glyphs.shown_glyphs(), ["key_z"])
+	glyphs.step(DT, _view(["winch"], "world", true, true))
+	t.eq("pressing the winch replaces its prompt with the release", glyphs.shown_prompts(), ["letgo"])
+	_fresh(glyphs, profile)
 	var shown_on := []
 	for latch in 4:
 		game.events.line_state_changed.emit("latched_world", null, Vector3.ZERO, "")
