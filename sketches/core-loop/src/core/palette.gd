@@ -126,7 +126,6 @@ static func look_texture(id: String, neutral := false) -> Texture2D:
 	var key := id + (":neutral" if neutral else "")
 	if _look_textures.has(key):
 		return _look_textures[key]
-	_look_jobs.erase(key)
 	var source := load("res://assets/textures/%s.webp" % id) as Texture2D
 	if source == null:
 		push_warning("palette: missing look texture " + id)
@@ -134,67 +133,30 @@ static func look_texture(id: String, neutral := false) -> Texture2D:
 	if not neutral:
 		_look_textures[key] = source
 		return source
-	var job := _neutral_job(source)
-	if job.is_empty():
+	var raw := source.get_image()
+	if raw == null:
 		push_warning("palette: unreadable look texture " + id)
 		return painted_texture(128)
-	_neutral_rows(job, job.image.get_height())
-	return _neutral_done(key, job)
-
-
-const LOOK_ROWS_PER_CALL := 32
-static var _look_jobs := {}
-
-
-static func warm_look(id: String) -> bool:
-	var key := id + ":neutral"
-	if _look_textures.has(key):
-		return true
-	if not _look_jobs.has(key):
-		var source := load("res://assets/textures/%s.webp" % id) as Texture2D
-		var job := _neutral_job(source) if source != null else {}
-		if job.is_empty():
-			_look_textures[key] = look_texture(id, true)
-			return true
-		_look_jobs[key] = job
-		return false
-	var job: Dictionary = _look_jobs[key]
-	if job.row < job.image.get_height():
-		_neutral_rows(job, LOOK_ROWS_PER_CALL)
-		return false
-	_look_jobs.erase(key)
-	_neutral_done(key, job)
-	return true
-
-
-static func _neutral_job(source: Texture2D) -> Dictionary:
-	var image := source.get_image()
-	if image == null:
-		return {}
+	# The headless renderer can return the source texture's backing image.
+	var image := raw.duplicate() as Image
+	image.clear_mipmaps()
 	if image.is_compressed():
 		image.decompress()
 	image.convert(Image.FORMAT_RGB8)
 	var probe := image.duplicate() as Image
 	probe.resize(1, 1, Image.INTERPOLATE_BILINEAR)
-	var mean := probe.get_pixel(0, 0).get_luminance()
-	return {"image": image, "gain": 0.85 / maxf(mean, 0.05), "row": 0}
-
-
-static func _neutral_rows(job: Dictionary, rows: int) -> void:
-	var image: Image = job.image
-	var gain: float = job.gain
-	var end := mini(job.row + rows, image.get_height())
-	for y in range(job.row, end):
-		for x in image.get_width():
-			var c := image.get_pixel(x, y)
-			var l := c.get_luminance()
-			var grey := Color(l, l, l).lerp(c, 0.35)
-			image.set_pixel(x, y, Color(minf(grey.r * gain, 1.0), minf(grey.g * gain, 1.0), minf(grey.b * gain, 1.0)))
-	job.row = end
-
-
-static func _neutral_done(key: String, job: Dictionary) -> Texture2D:
-	var image: Image = job.image
+	var gain := 0.85 / maxf(probe.get_pixel(0, 0).get_luminance(), 0.05)
+	# Keep 35% of each colour and 65% of its Rec. 709 luminance. One native
+	# transform applies the mix and exposure to every RGB triple in the image.
+	var grey := Vector3.ONE * 0.65
+	var tint := Basis(
+		(grey * 0.2126 + Vector3.RIGHT * 0.35) * gain,
+		(grey * 0.7152 + Vector3.UP * 0.35) * gain,
+		(grey * 0.0722 + Vector3.BACK * 0.35) * gain)
+	image.convert(Image.FORMAT_RGBF)
+	var pixels := Transform3D(tint, Vector3.ZERO) * image.get_data().to_vector3_array()
+	image.set_data(image.get_width(), image.get_height(), false, Image.FORMAT_RGBF, pixels.to_byte_array())
+	image.convert(Image.FORMAT_RGBA8)
 	image.generate_mipmaps()
 	var texture := ImageTexture.create_from_image(image)
 	_look_textures[key] = texture
@@ -418,7 +380,6 @@ static func reset_for_tests(drop_textures := false) -> void:
 	_sky_waiting.clear()
 	_sky_texture = null
 	_hdri_sky = null
-	_look_jobs.clear()
 	_slot_materials.clear()
 	_color_constants.clear()
 	_checkers.clear()

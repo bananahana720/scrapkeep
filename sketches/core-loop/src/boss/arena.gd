@@ -131,11 +131,10 @@ static func warm_looks() -> bool:
 	if not _looks_warm:
 		for pair in CHECKERS:
 			Palette.checker_texture(pair[0], pair[1], 4, 64)
+		for id in NEUTRAL_LOOKS:
+			Palette.look_texture(id, true)
 		_looks_warm = true
 		return false
-	for id in NEUTRAL_LOOKS:
-		if not Palette.warm_look(id):
-			return false
 	return true
 
 

@@ -27,7 +27,7 @@ const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const T := preload("res://tests/support/t.gd")
 
 const WORLD_ONE_PARKS := ["res://src/world/park/park_dam.json", "res://src/world/park/park_flume.json"]
-const LOOK_CALL := "(?:look_texture|warm_look)\\(\"([A-Za-z0-9_.-]+)\""
+const LOOK_CALL := "look_texture\\(\"([A-Za-z0-9_.-]+)\""
 
 var _t := T.new("table_invariants_test")
 

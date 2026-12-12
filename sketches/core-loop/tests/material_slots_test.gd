@@ -12,6 +12,7 @@ func check(ok: bool, what: String) -> void:
 
 
 func _initialize() -> void:
+	_check_tint()
 	var roles_ok := true
 	for role in ROLES:
 		roles_ok = roles_ok and Slots.SLOTS.has(role)
@@ -53,7 +54,7 @@ func _initialize() -> void:
 	var rock := Palette.rock_material()
 	check(ground != rock and ground.get_shader_parameter("cliff_only") == false and rock.get_shader_parameter("cliff_only") == true and ground.shader == rock.shader, "ground and rock share the sandstone shader and differ by the cliff flag")
 	var floor_map := ground.get_shader_parameter("floor_map") as Texture2D
-	var probe := floor_map.get_image()
+	var probe := floor_map.get_image().duplicate() as Image
 	if probe.is_compressed():
 		probe.decompress()
 	probe.resize(1, 1, Image.INTERPOLATE_BILINEAR)
@@ -61,6 +62,29 @@ func _initialize() -> void:
 	check(mean.h > 0.07 and mean.h < 0.14 and mean.s > 0.3 and mean.s < 0.65, "the floor map's mean hue stays in the sand band (h %.3f s %.3f)" % [mean.h, mean.s])
 	print("material_slots_test: ", "FAIL" if failed else "PASS")
 	quit(1 if failed else 0)
+
+
+func _check_tint() -> void:
+	var source := Palette.look_texture("packed-sand-floor")
+	var original := source.get_image().duplicate() as Image
+	var tinted := Palette.look_texture("packed-sand-floor", true)
+	check(source.get_image().get_data() == original.get_data(), "preparing paint keeps the original ground texture intact")
+	var image := tinted.get_image()
+	check(tinted == Palette.look_texture("packed-sand-floor", true) and image.has_mipmaps() and image.get_size() == original.get_size(), "the tinted image is shared at full size with distant levels")
+	var probe := original.duplicate() as Image
+	probe.convert(Image.FORMAT_RGB8)
+	probe.resize(1, 1, Image.INTERPOLATE_BILINEAR)
+	var gain := 0.85 / maxf(probe.get_pixel(0, 0).get_luminance(), 0.05)
+	var correct := true
+	for i in 128:
+		var at := Vector2i(i * 79 % original.get_width(), i * 227 % original.get_height())
+		var c := original.get_pixelv(at)
+		var l := c.get_luminance()
+		var target := Color(l, l, l).lerp(c, 0.35) * gain
+		var actual := image.get_pixelv(at)
+		for channel in 3:
+			correct = correct and absf(actual[channel] - minf(target[channel], 1.0)) <= 1.01 / 255.0
+	check(correct, "the tint retains 35% of the colour at the original brightness within one byte")
 
 
 func _unique(items: Array) -> Dictionary:
