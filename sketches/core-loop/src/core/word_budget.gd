@@ -31,10 +31,8 @@ static func _has_alnum(token: String) -> bool:
 static func _walk(node: Node, camera: Camera3D, out: Dictionary) -> void:
 	if node is CanvasLayer and not (node as CanvasLayer).visible:
 		return
-	if node is CanvasItem:
+	if node is CanvasItem and _shown(node):
 		var item := node as CanvasItem
-		if not _shown(item):
-			return
 		var text := ""
 		if item.has_method("drawn_words"):
 			text = " ".join(item.drawn_words())

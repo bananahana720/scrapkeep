@@ -37,8 +37,6 @@ const CHIP_CAP := 20.0
 const TRADEOFF_H := 48.0
 const WORD_SIZE := UiTokens.CAPTION
 const SHAKE := 0.25
-const HINT_GAP := 2.0
-const HINT_INSET := 4.0
 const LOCK_DIM := 0.78
 const GREY := """shader_type canvas_item;
 uniform float level = 0.4;
@@ -165,13 +163,13 @@ func _init(class_def: Resource = null, key_id := "", width := 420.0, height := H
 	line.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_line = line
 	box.add_child(line)
-	if _compact:
-		_hint = _text("", UiTokens.CAPTION, Palette.AMBER)
-		_hint.add_theme_constant_override("line_spacing", -2)
-		line.add_child(_hint)
-		_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_hint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	else:
+	_hint = _text("", UiTokens.CAPTION, Palette.AMBER)
+	_hint.add_theme_constant_override("line_spacing", -2)
+	_hint.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_hint.visible = false
+	line.add_child(_hint)
+	_hint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	if not _compact:
 		_build_overlay(width)
 	var tradeoff_slot := Control.new()
 	tradeoff_slot.custom_minimum_size.y = TRADEOFF_H
@@ -253,7 +251,6 @@ func shrink_preview(by: float) -> void:
 	_preview_h = maxf(PREVIEW_MIN, PREVIEW_H - by)
 	preview.custom_minimum_size.y = _preview_h
 	var top := PREVIEW_TOP + _preview_h - 40.0
-	_seat_hint()
 	_paint_row.position.y = top
 	_fade_rect.position.y = PREVIEW_TOP + _preview_h - UiTokens.EDGE
 	queue_redraw()
@@ -295,22 +292,6 @@ func _build_role(box: VBoxContainer, width: float, color: Color) -> void:
 func _build_overlay(width: float) -> void:
 	var top := PREVIEW_TOP + _preview_h - 40.0
 	var span := Vector2(width - 2.0 * PAD, 34.0)
-	_hint = _text("", UiTokens.CAPTION, Color(Palette.SAND, 0.9))
-	_hint.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
-	_hint.grow_vertical = Control.GROW_DIRECTION_BEGIN
-	var plate := ScrapFrame.hand_plate(UiTokens.Hand.KEEPER, _serial + 2)
-	plate.content_margin_left = 6.0
-	plate.content_margin_right = 6.0
-	plate.content_margin_top = 3.0
-	plate.content_margin_bottom = 3.0
-	_hint.add_theme_stylebox_override("normal", plate)
-	_hint.add_theme_constant_override("line_spacing", -2)
-	_hint.position.x = HINT_INSET
-	_hint.size.x = width - 2.0 * HINT_INSET
-	_hint.visible = false
-	add_child(_hint)
-	_seat_hint()
-	_details.append(_hint)
 	_paint_row = HBoxContainer.new()
 	_paint_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	_paint_row.add_theme_constant_override("separation", 8)
@@ -360,12 +341,6 @@ func _build_alt_row(parent: HBoxContainer, color: Color) -> void:
 	_alt_button.pressed.connect(func(): if openness > 0.5: cycle_alt_loadout())
 	_alt_row.add_child(_alt_button)
 	_details.append(_alt_row)
-
-
-func _seat_hint() -> void:
-	var foot := PREVIEW_TOP + _preview_h - HINT_GAP
-	_hint.offset_bottom = foot
-	_hint.offset_top = foot - 34.0
 
 
 func hint_rect() -> Rect2:
@@ -793,11 +768,11 @@ func _apply() -> void:
 	pivot_offset = size * 0.5
 	modulate = Color(0.78, 0.78, 0.78) if rival else Color.WHITE
 	for item in _details:
-		item.modulate.a = k
+		item.modulate.a = 0.0 if locked else k
 	if preview != null:
 		preview.open = openness
-	if _line != null and _compact:
-		_line.self_modulate.a = float(not is_open())
+	if _line != null:
+		_line.self_modulate.a = float(not (locked and is_open()))
 		_hint.modulate.a = float(is_open())
 
 

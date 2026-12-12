@@ -105,8 +105,8 @@ func _run() -> void:
 		var shell: Rect2 = card.preview.get_global_rect()
 		var clear: bool = plate.size.y > 0.0 and not plate.intersects(card.name_label().get_global_rect()) \
 			and not plate.intersects(card.role_label().get_global_rect()) \
-			and plate.position.y >= shell.position.y - 0.5 and plate.end.y <= shell.end.y + 0.5
-		_t.check("PF-40 %s's hint stays on the preview at seven cards" % def.display_name, clear,
+			and plate.position.y >= shell.end.y and card.get_global_rect().grow(-8.0).encloses(plate)
+		_t.check("PF-40 %s's complete hint fits below the preview at seven cards" % def.display_name, clear,
 			"plate %s, preview %s, name %s, tag %s" % [plate, shell, card.name_label().get_global_rect(), card.role_label().get_global_rect()])
 	card.set_locked(true, HINT)
 	await _settle(0.3)
