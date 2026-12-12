@@ -214,7 +214,6 @@ var is_swarm := false
 var _is_priority := false
 var _movement_index: RefCounted
 var _lod_step_accum := 0.0
-var _lod_tick_accum := 0.0
 var _lod_manual_tick := false
 var _has_phys_proc := false
 var _lod_geo_cached := false
@@ -228,8 +227,7 @@ var _lod_last_step_tick := -1
 var _lod_physics_paused := false
 var _hitstop_frozen := false
 var _hitstop_had_lod_pause := false
-var _proxy_rendered_cached := false
-var _proxy_rendered_init := false
+var _proxy: HordePool.BodyBatch
 var _shader_instances: Array[GeometryInstance3D] = []
 var _last_inst_flash := Vector4(-1.0, -1.0, -1.0, -1.0)
 var _last_inst_emit := Color(-1.0, -1.0, -1.0, -1.0)
@@ -538,7 +536,6 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	set_physics_process(true)
 	lod_tier = LodTier.NEAR
 	_lod_step_accum = 0.0
-	_lod_tick_accum = 0.0
 	_lod_manual_tick = false
 	_has_phys_proc = has_method("_physics_process")
 	_lod_separation = Vector3.ZERO
@@ -919,6 +916,7 @@ func telegraph() -> Node3D:
 
 func _die() -> void:
 	_dead = true
+	set_proxy_rendered(false)
 	_hitstop_frozen = false
 	_hitstop_had_lod_pause = false
 	_lod_physics_paused = false
@@ -967,6 +965,7 @@ func _die() -> void:
 
 
 func _exit_tree() -> void:
+	set_proxy_rendered(false)
 	if is_instance_valid(_reaction_bus) and _reaction_bus.line_state_changed.is_connected(_on_reaction_line):
 		_reaction_bus.line_state_changed.disconnect(_on_reaction_line)
 	if is_instance_valid(_reaction_bus) and _reaction_bus.enemy_struck.is_connected(_on_reaction_hit):
@@ -1069,7 +1068,6 @@ func reset_for_pool() -> void:
 	_ring_from = INF
 	last_damage_source = ""
 	_lod_step_accum = 0.0
-	_lod_tick_accum = 0.0
 	_lod_manual_tick = false
 	_has_phys_proc = has_method("_physics_process")
 	_lod_separation = Vector3.ZERO
@@ -1594,6 +1592,8 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_LOCAL_TRANSFORM_CHANGED:
 		if _movement_index != null and is_inside_tree():
 			_movement_index.relocate(self)
+			if is_instance_valid(_proxy):
+				_proxy.follow(self)
 	elif what == NOTIFICATION_READY:
 		_dress_bake.call_deferred()
 	elif what == NOTIFICATION_PHYSICS_PROCESS:
@@ -1735,7 +1735,6 @@ func set_lod_tier(next_tier: int) -> void:
 	_far_floor_x = INF
 	_far_floor_z = INF
 	_lod_step_accum = 0.0
-	_lod_tick_accum = 0.0
 	_lod_last_step_tick = Engine.get_physics_frames()
 	_cache_lod_nodes()
 	var near := lod_tier == LodTier.NEAR
@@ -1921,41 +1920,6 @@ func step_lod_due(tick_dt: float, slot_tick: int) -> void:
 		_lod_manual_tick = false
 
 
-func step_lod_tick(tick_dt: float, slot_tick: int) -> void:
-	if _dead or _hitstop_frozen:
-		return
-	if lod_tier == LodTier.NEAR or _is_priority:
-		if _lod_physics_paused and not is_physics_processing():
-			_lod_physics_paused = false
-			set_physics_process(true)
-		_lod_tick_accum = 0.0
-		return
-	if is_physics_processing():
-		_lod_physics_paused = true
-		set_physics_process(false)
-	elif not _lod_physics_paused:
-		return
-	_lod_tick_accum += tick_dt
-	var stride := (3 if is_telegraphing() else 6) if lod_tier == LodTier.MID else 9
-	if (slot_tick + _unit_serial) % stride != 0:
-		return
-	var step_dt := _lod_tick_accum
-	_lod_tick_accum = 0.0
-	if step_dt <= 0.0:
-		return
-	_lod_base_step(step_dt)
-	if lod_tier == LodTier.FAR and (not is_swarm or not is_telegraphing()):
-		var to_ball := _flat_to_ball()
-		var dist_sq := to_ball.length_squared()
-		var desired := (to_ball / sqrt(dist_sq)) * 4.5 if dist_sq > 1.0 else Vector3.ZERO
-		_move(step_dt, desired)
-		return
-	if _has_phys_proc:
-		_lod_manual_tick = true
-		call("_physics_process", step_dt)
-		_lod_manual_tick = false
-
-
 func should_step_lod(delta: float) -> float:
 	if _lod_manual_tick:
 		return delta
@@ -1996,10 +1960,18 @@ func clear_lod_separation() -> void:
 
 
 func set_proxy_rendered(proxied: bool) -> void:
-	if _proxy_rendered_init and _proxy_rendered_cached == proxied:
+	if proxied == is_proxy_rendered():
 		return
-	_proxy_rendered_init = true
-	_proxy_rendered_cached = proxied
+	if proxied:
+		var pool := HordePool.for_root(world_root) as HordePool
+		if pool == null or _dead:
+			return
+		_proxy = pool.attach_proxy(kind, self)
+		if _proxy == null:
+			return
+	else:
+		_proxy.detach(self)
+		_proxy = null
 	var want_vis := not proxied
 	if reaction_pivot != null and is_instance_valid(reaction_pivot):
 		if reaction_pivot.visible != want_vis:
@@ -2015,13 +1987,7 @@ func set_proxy_rendered(proxied: bool) -> void:
 
 
 func is_proxy_rendered() -> bool:
-	if reaction_pivot != null and is_instance_valid(reaction_pivot):
-		return _proxy_rendered_cached
-	return lod_tier == LodTier.FAR
-
-
-func far_proxy_transform() -> Transform3D:
-	return Transform3D(global_basis, global_position)
+	return is_instance_valid(_proxy)
 
 
 func owned_materials() -> Array:

@@ -7,7 +7,7 @@ const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 const MAX_POOLED_ENEMIES_PER_KIND := 96
 const MAX_POOLED_STATUS_RIGS := 64
 const MAX_SCATTER_SHARDS := 80
-const MAX_FAR_PROXIES_PER_KIND := 128
+const INITIAL_BATCH_SIZE := 128
 
 const SCATTER_GRAVITY := 18.0
 const SCATTER_SHRINK := 0.5
@@ -36,25 +36,43 @@ const POOLABLE_KINDS := {
 }
 
 class BodyBatch extends MultiMeshInstance3D:
+	var _bodies: Array[Node3D] = []
 	var _poses: Array[Transform3D] = []
 
-	func show_poses(entries: Array) -> void:
-		var count := entries.size()
-		if count > multimesh.instance_count:
-			multimesh.instance_count = maxi(count, multimesh.instance_count * 2)
-			_poses.clear()
-		var previous := _poses.size()
-		if previous != count:
-			_poses.resize(count)
-		for i in count:
-			var pose: Transform3D = entries[i]
-			if i >= previous or _poses[i] != pose:
-				_poses[i] = pose
-				multimesh.set_instance_transform(i, pose)
-		if multimesh.visible_instance_count != count:
-			multimesh.visible_instance_count = count
-		if not visible:
-			visible = true
+	func attach(body: Node3D) -> void:
+		var slot := _bodies.size()
+		if slot == multimesh.instance_count:
+			multimesh.instance_count = maxi(1, slot * 2)
+			for i in slot:
+				multimesh.set_instance_transform(i, _poses[i])
+		_bodies.append(body)
+		_poses.append(body.global_transform)
+		multimesh.set_instance_transform(slot, _poses[slot])
+		multimesh.visible_instance_count = slot + 1
+		if slot == 0:
+			show()
+
+	func follow(body: Node3D) -> void:
+		var slot := _bodies.find(body)
+		if slot < 0:
+			return
+		_poses[slot] = body.global_transform
+		multimesh.set_instance_transform(slot, _poses[slot])
+
+	func detach(body: Node3D) -> void:
+		var slot := _bodies.find(body)
+		if slot < 0:
+			return
+		var last := _bodies.size() - 1
+		if slot != last:
+			_bodies[slot] = _bodies[last]
+			_poses[slot] = _poses[last]
+			multimesh.set_instance_transform(slot, _poses[slot])
+		_bodies.pop_back()
+		_poses.pop_back()
+		multimesh.visible_instance_count = last
+		if last == 0:
+			hide()
 
 	func pose(index: int) -> Transform3D:
 		return _poses[index]
@@ -280,22 +298,6 @@ func has_dressing(kind: String) -> bool:
 	return _proxy_meshes.has(kind)
 
 
-func update_far_proxies(proxies_by_kind: Dictionary) -> void:
-	if not is_instance_valid(_root):
-		return
-	for kind in _far_proxies:
-		if not proxies_by_kind.has(kind) or proxies_by_kind[kind].is_empty():
-			var batch := _far_proxies[kind] as MultiMeshInstance3D
-			if is_instance_valid(batch) and batch.visible:
-				batch.multimesh.visible_instance_count = 0
-				batch.visible = false
-	for kind in proxies_by_kind:
-		var entries: Array = proxies_by_kind[kind]
-		if entries.is_empty() or not _proxy_meshes.has(kind):
-			continue
-		_batch_for(kind, entries.size()).show_poses(entries)
-
-
 func far_proxy_draw_count() -> int:
 	var draws := 0
 	for batch in _far_proxies.values():
@@ -383,15 +385,18 @@ func _ensure_scatter_multimesh() -> void:
 	_root.add_child(_scatter_mmi)
 
 
-func _batch_for(kind: String, needed: int) -> BodyBatch:
+func attach_proxy(kind: String, body: Node3D) -> BodyBatch:
+	if not _proxy_meshes.has(kind) or not is_instance_valid(_root):
+		return null
 	var batch := _far_proxies.get(kind) as BodyBatch
 	if not is_instance_valid(batch):
-		batch = _new_batch(_proxy_meshes[kind], maxi(needed, MAX_FAR_PROXIES_PER_KIND))
+		batch = _new_batch(_proxy_meshes[kind], INITIAL_BATCH_SIZE)
 		batch.name = "HordeFarProxy_" + kind
 		batch.visible = false
 		batch.top_level = true
 		_root.add_child(batch)
 		_far_proxies[kind] = batch
+	batch.attach(body)
 	return batch
 
 

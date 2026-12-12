@@ -69,6 +69,14 @@ func _run() -> void:
 	var old: Vector3 = far[0].global_position
 	var moved := old + Vector3.RIGHT * 18.0
 	far[0].global_position = moved
+	_t.check("The drawing crosses a cell in the same tick as the hull", _at(moved) and not _at(old))
+	var second: Vector3 = far[1].global_position
+	far[0].set_proxy_rendered(false)
+	_t.check("Showing an articulated attack removes its silhouette immediately", not _at(moved) and _at(second))
+	far[1].global_position += Vector3.RIGHT
+	_t.check("The remaining machine still moves after its neighbour leaves", not _at(second) and _at(second + Vector3.RIGHT))
+	far[0].set_proxy_rendered(true)
+	_t.check("Returning from an attack restores just that machine", _at(moved) and _at(second + Vector3.RIGHT))
 	var grid = combat.spatial_hash
 	_t.check("A knock across two cells is targetable on the same tick", grid.query_radius(moved, 0.25, 0.0).has(far[0]))
 	_t.check("A sweep covers a new cell before the next crowd sort", grid.query_segment(moved - Vector3.RIGHT, moved + Vector3.RIGHT, 0.4).has(far[0]))
@@ -85,8 +93,21 @@ func _run() -> void:
 		await physics_frame
 	_t.check("A new close threat gets a physical body before the ball crosses it", far[0].lod_tier == Enemy.LodTier.NEAR and not far[0].is_proxy_rendered() and not _at(moved))
 	_t.eq("Swapping one threat preserves the close budget", (bodies + far).filter(func(e): return e.lod_tier == Enemy.LodTier.NEAR).size(), 24)
-	combat.horde_pool.update_far_proxies({})
+	var target = far[3]
+	var gone: Vector3 = target.global_position
+	target.set_hitstop_frozen(false)
+	target.take_damage(100000.0)
+	_t.check("The last hit removes exactly the struck silhouette", not _at(gone) and _at(far[2].global_position))
+	await process_frame
+	await process_frame
+	_t.eq("The retired machine waits for its next life", combat.horde_pool.pooled_enemy_count("hooker"), 1)
+	var fresh := _spawn("hooker", here + Vector3.BACK * 2.0)
+	_t.check("A distant casualty comes back close with its rig visible", fresh == target and fresh.is_visible_in_tree() and target.reaction_pivot.is_visible_in_tree() and not target.is_proxy_rendered())
+	combat.horde_lod_enabled = false
+	await physics_frame
+	await physics_frame
 	_t.eq("Nothing from the last pack is left on screen", _batches().size(), 0)
+	_overflow(combat.horde_pool)
 	var live_count: int = grid.size()
 	far[1].free()
 	_t.eq("Despawn without a kill leaves the crowd immediately", grid.size(), live_count - 1)
@@ -111,6 +132,27 @@ func _run() -> void:
 	_game.free()
 	await process_frame
 	quit(_t.verdict())
+
+
+func _overflow(pool) -> void:
+	var extras: Array[Node3D] = []
+	var batch
+	for index in 132:
+		var machine := Node3D.new()
+		root.add_child(machine)
+		machine.position = Vector3(-1250.0 + float(index), 8.0, 200.0)
+		batch = pool.attach_proxy("hooker", machine)
+		extras.append(machine)
+	_t.eq("A full batch makes space for the whole pack", batch.multimesh.visible_instance_count, extras.size())
+	var aligned := true
+	for i in extras.size():
+		var pose: Transform3D = batch.pose(i) if DisplayServer.get_name() == "headless" else batch.multimesh.get_instance_transform(i)
+		aligned = aligned and pose.is_equal_approx(extras[i].global_transform)
+	_t.check("Growing the batch preserves every earlier machine", aligned)
+	for body in extras:
+		batch.detach(body)
+		body.free()
+	_t.check("The last retirement hides the batch", not batch.is_visible_in_tree() and batch.multimesh.visible_instance_count == 0)
 
 
 func _spawn(kind: String, at: Vector3) -> Node3D:
