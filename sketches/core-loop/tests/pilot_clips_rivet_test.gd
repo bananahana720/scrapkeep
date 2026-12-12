@@ -89,7 +89,7 @@ func _rows(hero, rec: Dictionary, events, player) -> void:
 	_t.check("slot_cast weapon is filtered out", _playing(rec, "idle_loop") and rec.reaction == "")
 	events.slot_cast.emit("special", "overdrive_blast", Vector3.ZERO)
 	_t.check("slot_cast special plays cast_special", _playing(rec, "cast_special"))
-	var contact: Dictionary = hero._contact_of(rec, "cast_special")
+	var contact: Dictionary = hero.cast_contact(rec, "cast_special")
 	_t.eq("special contacts the lever", contact.control, "Lever")
 	var lever = rec.pod.find_child("Control_Lever", true, false)
 	if lever == null:

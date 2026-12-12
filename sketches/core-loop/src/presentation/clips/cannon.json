@@ -752,11 +752,11 @@
             "yaw": -4
           },
           "hand.R": {
-            "control": "Grip.R",
+            "control": "PlateCrank",
             "offset": [
-              0.0,
-              -0.02,
-              0.04
+              -0.04,
+              0.06,
+              0.1
             ]
           },
           "wrist.R": [
@@ -764,7 +764,7 @@
             0,
             0
           ],
-          "note": "Right paddle cocks up over the firing control."
+          "note": "Reach over the control."
         },
         {
           "frame": 10,
@@ -776,19 +776,14 @@
             "pitch": -6
           },
           "hand.R": {
-            "control": "Trigger",
-            "offset": [
-              0.0,
-              0.0,
-              0.01
-            ]
+            "control": "PlateCrank"
           },
           "wrist.R": [
             12,
             0,
             0
           ],
-          "note": "Paddle strikes the trigger housing cleanly."
+          "note": "Turn the plate crank."
         },
         {
           "frame": 19,
@@ -800,6 +795,11 @@
         "anticipation": 5,
         "contact": 10,
         "peak": 10
+      },
+      "contact": {
+        "frame": 10,
+        "hand": "R",
+        "control": "PlateCrank"
       }
     },
     "cast_line": {
@@ -830,14 +830,14 @@
             "pitch": -4
           },
           "hand.R": {
-            "control": "Grip.R",
+            "control": "CableClamp",
             "offset": [
-              0.0,
-              -0.03,
-              0.03
+              -0.04,
+              0.06,
+              0.1
             ]
           },
-          "note": "Draw right yoke back cleanly."
+          "note": "Reach over the control."
         },
         {
           "frame": 8,
@@ -848,14 +848,9 @@
             "pitch": -5
           },
           "hand.R": {
-            "control": "Grip.R",
-            "offset": [
-              0.0,
-              0.04,
-              -0.01
-            ]
+            "control": "CableClamp"
           },
-          "note": "Punch line forward along firing axis."
+          "note": "Press the cable clamp."
         },
         {
           "frame": 15,
@@ -867,6 +862,11 @@
         "anticipation": 4,
         "contact": 8,
         "peak": 8
+      },
+      "contact": {
+        "frame": 8,
+        "hand": "R",
+        "control": "CableClamp"
       }
     },
     "ult_ready": {

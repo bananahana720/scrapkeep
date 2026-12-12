@@ -5,11 +5,11 @@
    "path": "res://assets/models/pilot_patch_anim.glb",
    "class": "pilot",
    "ships": true,
-   "loader": "src/presentation/hero_assets.gd (HIDDEN_PILOTS['line_splicer'], Ruling dl hidden 7th pilot Patch)",
+   "loader": "src/presentation/hero_assets.gd (PILOTS['line_splicer'])",
    "provenance": {
     "recipe": "tools/blender/pilot_patch.py",
     "spec": "design-v3/pilots/patch.md & Ruling dl",
-    "note": "Patch, the Line Splicer (hidden 7th pilot): Virginia opossum in verdigris harness holding glowing test-card pink #ea7fa0 telemetry pad with curled pink tail. Closed watertight procedural bmesh."
+    "note": "Patch, the Line Splicer: Virginia opossum in verdigris harness holding glowing test-card pink #ea7fa0 telemetry pad with curled pink tail. Closed watertight procedural bmesh."
    }
   },
   {

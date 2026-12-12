@@ -356,9 +356,9 @@
           "hand.R": {
             "control": "GaugeLever",
             "offset": [
-              -0.02,
-              0.0,
-              0.04
+              -0.04,
+              0.06,
+              0.1
             ]
           },
           "wrist.R": [
@@ -366,7 +366,7 @@
             0,
             0
           ],
-          "note": "Right hand reaches cleanly toward the splice gauge lever."
+          "note": "Reach over the control."
         },
         {
           "frame": 10,
@@ -379,19 +379,14 @@
           },
           "goggles": 6,
           "hand.R": {
-            "control": "GaugeLever",
-            "offset": [
-              0.0,
-              0.02,
-              -0.02
-            ]
+            "control": "GaugeLever"
           },
           "wrist.R": [
             14,
             0,
             0
           ],
-          "note": "Snap splice lever forward to discharge arc."
+          "note": "Pull the gauge lever."
         },
         {
           "frame": 19,
@@ -403,6 +398,11 @@
         "anticipation": 5,
         "contact": 10,
         "peak": 10
+      },
+      "contact": {
+        "frame": 10,
+        "hand": "R",
+        "control": "GaugeLever"
       }
     },
     "cast_line": {
@@ -433,14 +433,14 @@
             "pitch": -4
           },
           "hand.R": {
-            "control": "Grip.R",
+            "control": "Slot3",
             "offset": [
-              0.0,
-              -0.03,
-              0.03
+              -0.04,
+              0.06,
+              0.1
             ]
           },
-          "note": "Draw netbook probe hand back along starboard yoke."
+          "note": "Reach over the control."
         },
         {
           "frame": 9,
@@ -452,14 +452,9 @@
           },
           "tail": 10,
           "hand.R": {
-            "control": "Trigger",
-            "offset": [
-              0.0,
-              0.02,
-              0.0
-            ]
+            "control": "Slot3"
           },
-          "note": "Punch splice trigger forward cleanly."
+          "note": "Seat the wire in the splice slot."
         },
         {
           "frame": 16,
@@ -471,6 +466,11 @@
         "anticipation": 5,
         "contact": 9,
         "peak": 9
+      },
+      "contact": {
+        "frame": 9,
+        "hand": "R",
+        "control": "Slot3"
       }
     },
     "ult_ready": {

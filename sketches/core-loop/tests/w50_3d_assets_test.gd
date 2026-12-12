@@ -136,7 +136,7 @@ func _check_icons() -> void:
 func _check_patch_ruling_en_and_six_pilot_invariance() -> void:
 	_t.check("all 7 pilots registered including Patch", HeroAssets.PILOTS.size() == 7 and HeroAssets.SHELLS.size() == 7)
 	_t.check("Patch promoted into HeroAssets.PILOTS and SHELLS",
-		HeroAssets.PILOTS.has("line_splicer") and HeroAssets.SHELLS.has("line_splicer") and not HeroAssets.HIDDEN_PILOTS.has("line_splicer"))
+		HeroAssets.PILOTS.has("line_splicer") and HeroAssets.SHELLS.has("line_splicer") and HeroAssets.PILOTS["line_splicer"] == "res://assets/models/pilot_patch_anim.glb")
 	_t.check("HeroAssets.shell_path resolves Patch",
 		HeroAssets.shell_path("line_splicer", "", 1, {}) == "res://assets/models/world_one/shell_patch.glb")
 	var packed := load("res://assets/models/world_one/shell_patch.glb") as PackedScene

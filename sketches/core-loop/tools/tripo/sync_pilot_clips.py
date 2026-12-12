@@ -308,32 +308,24 @@ def sync_glb(authored_path: Path, tripo_path: Path) -> tuple[bytes, dict]:
     return blob, info
 
 
-def needs_sync(authored_path: Path, tripo_path: Path) -> bool:
-    auth_doc, _ = read_glb(authored_path)
-    tripo_doc, _ = read_glb(tripo_path)
-    auth_clips = sorted(a.get("name", "") for a in auth_doc.get("animations", []))
-    tripo_clips = sorted(a.get("name", "") for a in tripo_doc.get("animations", []))
-    return auth_clips != tripo_clips
-
-
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--pilots", nargs="+", default=list(PILOTS), choices=list(PILOTS))
-    parser.add_argument("--check", action="store_true", help="Exit non-zero if any sibling clip set differs")
+    parser.add_argument("--check", action="store_true", help="Verify authored poses and timing on every sibling")
     args = parser.parse_args(argv)
 
     stale: list[str] = []
     for pilot in args.pilots:
         authored = MODELS / f"pilot_{pilot}_anim.glb"
         tripo = MODELS / f"pilot_{pilot}_anim_tripo.glb"
+        blob, info = sync_glb(authored, tripo)
         if args.check:
-            if needs_sync(authored, tripo):
+            if blob != tripo.read_bytes():
                 stale.append(pilot)
-                print(f"STALE {tripo.name}: clip set differs from {authored.name}")
+                print(f"STALE {tripo.name}: pose or timing differs from {authored.name}")
             else:
                 print(f"OK {tripo.name}")
             continue
-        blob, info = sync_glb(authored, tripo)
         tripo.write_bytes(blob)
         print(
             f"SYNCED {tripo.name}: {info['clips']} clips, "

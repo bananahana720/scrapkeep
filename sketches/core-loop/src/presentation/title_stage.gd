@@ -655,7 +655,7 @@ func _build_shell(row: Dictionary) -> PilotAntics:
 			skeleton.reset_bone_poses()
 	if not _visual_only(shell):
 		shell.free()
-		warn_missing(String(HeroAssets.PILOTS.get(shell_key, HeroAssets.HIDDEN_PILOTS.get(shell_key, ""))))
+		warn_missing(String(HeroAssets.PILOTS.get(shell_key, "")))
 		_fallback_shell(holder, row.color)
 		return null
 	holder.add_child(shell)

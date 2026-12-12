@@ -86,7 +86,6 @@ const PILOTS := {
 	"remembered_cannon": "res://assets/models/pilot_cannon_anim.glb",
 	"line_splicer": "res://assets/models/pilot_patch_anim.glb",
 }
-const HIDDEN_PILOTS := {}
 
 
 const SHELLS := {
@@ -1997,7 +1996,7 @@ func _step_pilot_morphs(rec: Dictionary, delta: float) -> void:
 
 
 func fit_pilot_into(pod: Node3D, class_id: String, class_color: Color) -> Dictionary:
-	var pilot_path := String(PILOTS.get(class_id, HIDDEN_PILOTS.get(class_id, "")))
+	var pilot_path := String(PILOTS.get(class_id, ""))
 	if pilot_path == "":
 		return {}
 	var pilot := _scene(ModelVariants.path(pilot_path)) as Node3D
@@ -2025,7 +2024,7 @@ func _pilot_table(class_id: String) -> Dictionary:
 	if _pilot_tables.has(class_id):
 		return _pilot_tables[class_id]
 	var table := {}
-	var stem := String(PILOTS.get(class_id, HIDDEN_PILOTS.get(class_id, ""))).get_file().trim_prefix("pilot_").trim_suffix("_anim.glb")
+	var stem := String(PILOTS.get(class_id, "")).get_file().trim_prefix("pilot_").trim_suffix("_anim.glb")
 	var path := PILOT_TABLES % stem
 	if stem != "" and FileAccess.file_exists(path):
 		var parsed = JSON.parse_string(FileAccess.get_file_as_string(path))
@@ -2146,7 +2145,7 @@ func _start_reaction(rec: Dictionary, clip: String, priority: int, blend: float,
 	_play(rec, clip, blend, apply)
 	var mecha = rec.get("mecha")
 	if mecha != null and clip in MechaMotion.CAST_CLIPS:
-		var contact := _contact_of(rec, clip)
+		var contact := cast_contact(rec, clip)
 		if not contact.is_empty():
 			mecha.cast(clip, contact.control, contact.seconds)
 	var pilot_node = rec.get("pilot")
@@ -2169,18 +2168,22 @@ func _play(rec: Dictionary, clip: String, blend: float, apply := true) -> void:
 	_note_clip(clip)
 
 
-func _contact_of(rec: Dictionary, clip: String) -> Dictionary:
+func cast_contact(rec: Dictionary, clip: String) -> Dictionary:
 	var table := _pilot_table(rec["class"])
 	var contact: Dictionary = table.get("clips", {}).get(clip, {}).get("contact", {})
-	if contact.has("control") and contact.has("frame"):
-		var fps := float(table.get("fps", 30))
-		return {"control": String(contact.control), "seconds": maxf(0.0, (float(contact.frame) - 1.0) / fps)}
-	var control := MechaMotion.cast_control(rec["class"], clip)
-	if control == "":
+	var control := String(contact.get("control", ""))
+	var fps := float(table.get("fps", 30))
+	var frame := float(contact.get("frame", 0))
+	if control != "" and frame >= 1.0 and fps > 0.0:
+		return {"control": control, "seconds": (frame - 1.0) / fps}
+	var pilot := String(PILOTS.get(rec["class"], "")).get_file().trim_prefix("pilot_").trim_suffix("_anim.glb")
+	var key := "contact:%s:%s" % [rec["class"], clip]
+	var reason := "hero_assets: pilot %s has no valid contact for %s in %s" % [pilot, clip, PILOT_TABLES % pilot]
+	if control.is_empty():
+		_warn_once(key, reason)
 		return {}
-	var pilot := String(PILOTS.get(rec["class"], HIDDEN_PILOTS.get(rec["class"], ""))).get_file().trim_prefix("pilot_").trim_suffix("_anim.glb")
 	var seconds: float = 0.4 * rec.animator.get_animation(clip).length
-	_warn_once("contact:%s:%s" % [rec["class"], clip], "hero_assets: pilot %s class %s has no pose-table contact for %s in %s; control %s falls back to %.3fs at 40 percent" % [pilot, rec["class"], clip, PILOT_TABLES % pilot, control, seconds])
+	_warn_once(key, "%s, %s falls back to %.3fs" % [reason, control, seconds])
 	return {"control": control, "seconds": seconds}
 
 

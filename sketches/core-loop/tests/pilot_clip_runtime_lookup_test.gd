@@ -4,6 +4,16 @@ const Game := preload("res://src/game.gd")
 const Hero := preload("res://src/presentation/hero_assets.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const T := preload("res://tests/support/t.gd")
+const CAST_CONTROLS := {
+	"pylon_engineer": {"cast_special": "GaugeLever", "cast_line": "SpoolBrake"},
+	"runner_gunner": {"cast_special": "Lever", "cast_line": "WinchLever"},
+	"demolitions_caster": {"cast_special": "FusePlunger", "cast_line": "ChargeKey"},
+	"tarn": {"cast_special": "ClampLever", "cast_line": "DrumLever"},
+	"tally": {"cast_special": "CardTab.1", "cast_line": "CardTab.2"},
+	"remembered_cannon": {"cast_special": "PlateCrank", "cast_line": "CableClamp"},
+	"line_splicer": {"cast_special": "GaugeLever", "cast_line": "Slot3"},
+}
+
 var t := T.new("pilot_clip_runtime_lookup_test")
 
 func _initialize() -> void:
@@ -33,12 +43,35 @@ func _run() -> void:
 		var core: Node3D = rec.core
 		t.eq(class_id + " resolves the fitted Core", motion._node("Core"), core)
 		for clip in ["cast_special", "cast_line"]:
-			var control: String = motion.cast_control(class_id, clip)
+			var contact: Dictionary = hero.cast_contact(rec, clip)
+			var control := String(contact.get("control", ""))
+			t.eq("%s %s moves the right control" % [class_id, clip], control, CAST_CONTROLS[class_id][clip])
 			var found: Node3D = motion._node("Control." + control)
 			t.check(class_id + " finds " + control, found != null)
+			if found != null:
+				var animator: AnimationPlayer = rec.animator
+				var skeleton: Skeleton3D = rec.pilot.find_children("*", "Skeleton3D", true, false)[0]
+				var hand := skeleton.find_bone("hand.R")
+				var rest := found.transform
+				if clip == "cast_special":
+					hero.react(game.player, "slot_cast", ["special"])
+				else:
+					hero.react(game.player, "line_skill_fired")
+				t.eq("%s plays %s" % [class_id, clip], animator.current_animation, clip)
+				for tick in roundi(contact.seconds * 90.0):
+					animator.advance(1.0 / 90.0)
+					motion.step(1.0 / 90.0)
+				t.check("%s waits for contact with %s" % [class_id, control], found.transform.is_equal_approx(rest))
+				var tip := (skeleton.global_transform * skeleton.get_bone_global_pose(hand)).origin
+				var gap := tip.distance_to(found.global_position)
+				t.check("%s reaches %s on the contact frame" % [class_id, control], gap <= 0.010, "%.3f mm" % (gap * 1000.0))
+				motion.step(0.05)
+				t.check("%s actuates %s" % [class_id, control], not found.transform.is_equal_approx(rest))
+				motion.step(0.4)
+				t.check("%s releases %s" % [class_id, control], found.transform.is_equal_approx(rest))
 			print("RUNTIME_CONTROL class=%s clip=%s request=Control.%s found=%s" % [class_id, clip, control, found.get_path() if found != null else "ABSENT"])
 		print("RUNTIME_SKIPS class=%s searched=%s + %s lines=%s" % [class_id, pod.get_path(), core.get_path(), motion.skip_lines])
 		t.check(class_id + " never skips Core", not "SKIP control Core" in motion.skip_lines)
-	t.eq("checked the core and both cast controls without skipping for every pilot", t.checks, 2 + 4 * roster.size())
+	t.eq("checked the core and both cast controls without skipping for every pilot", t.checks, 2 + 16 * roster.size())
 	game.queue_free()
 	quit(t.verdict())

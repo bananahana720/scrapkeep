@@ -25,15 +25,6 @@ const LANDING_FOLD := false
 const LANDING_FOLD_SCALE := 0.92
 const LANDING_FOLD_S := 0.25
 const CAST_CLIPS := ["cast_special", "cast_line"]
-const CAST_CONTROLS := {
-	"pylon_engineer": {"cast_special": "GaugeLever", "cast_line": "SpoolBrake"},
-	"runner_gunner": {"cast_special": "Lever", "cast_line": "WinchLever"},
-	"demolitions_caster": {"cast_special": "FusePlunger", "cast_line": "ChargeKey"},
-	"tarn": {"cast_special": "ClampLever", "cast_line": "DrumLever"},
-	"tally": {"cast_special": "CardTab.1", "cast_line": "CardTab.2"},
-	"remembered_cannon": {"cast_special": "PlateCrank", "cast_line": "CableClamp"},
-	"line_splicer": {"cast_special": "GaugeLever", "cast_line": "Slot3"},
-}
 const CONTROL_KINDS := {"PlateCrank": "crank", "Crank": "crank", "FusePlunger": "plunger", "Plunger": "plunger",
 	"ChargeKey": "key", "Slot3": "button", "CardTab.0": "tab", "CardTab.1": "tab", "CardTab.2": "tab"}
 const PRESS_KINDS := ["plunger", "key", "tab", "button"]
@@ -153,10 +144,6 @@ func cast(_clip: String, control: String, contact_seconds: float) -> void:
 		_start(node, "rot", 0, CRANK_DEG, THROW_S, RETURN_S, contact_seconds, false, curve)
 	else:
 		_start(node, "rot", 0, LEVER_DEG, THROW_S, RETURN_S, contact_seconds, false, curve)
-
-
-static func cast_control(pilot_class: String, clip: String) -> String:
-	return String(CAST_CONTROLS.get(pilot_class, {}).get(clip, ""))
 
 
 func shot() -> bool:
