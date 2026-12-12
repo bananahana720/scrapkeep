@@ -154,7 +154,7 @@ static func build_chunked(parent: Node3D, map, ground: Callable, threaded: bool,
 	return node
 
 
-static func chunk_transforms(row: Dictionary, map, ground: Callable, aabb: AABB, ci: int, cj: int, grounds: Array, lane: Dictionary = {}) -> Array[Transform3D]:
+static func chunk_transforms(row: Dictionary, map, ground: Callable, aabb: AABB, ci: int, cj: int, grounds: Array, lane: Dictionary = {}, field: FastNoiseLite = null) -> Array[Transform3D]:
 	var out: Array[Transform3D] = []
 	var rect: Rect2 = chunk_rect(ci, cj).intersection(map.play_rect)
 	if rect.get_area() <= 0.0:
@@ -168,8 +168,9 @@ static func chunk_transforms(row: Dictionary, map, ground: Callable, aabb: AABB,
 	rng.seed = ("%s/%d_%d" % [row["seed"], ci, cj]).hash()
 	var count := int(float(row["density"]) * rect.get_area() / 100.0)
 	var scale_range: Vector2 = row["scale"]
-	var clump: Dictionary = CLUMPS.get(String(map.get("title") if map.get("title") != null else ""), {})
-	var field := _clump_field(clump)
+	var clump := _clumps(map)
+	if field == null and not clump.is_empty():
+		field = _clump_field(clump)
 	if not clump.is_empty():
 		count = int(count / float(clump["keep"]))
 	for i in count:
@@ -194,6 +195,10 @@ static func chunk_transforms(row: Dictionary, map, ground: Callable, aabb: AABB,
 const CLUMPS := {
 	"park_dam": {"seed": 1871, "frequency": 1.0 / 70.0, "keep": 0.36, "gain": 1.6},
 }
+
+
+static func _clumps(map) -> Dictionary:
+	return CLUMPS.get(map.get("title"), {})
 
 
 static func _clump_field(clump: Dictionary) -> FastNoiseLite:
@@ -268,24 +273,23 @@ static func _pack(buffer: PackedFloat32Array, at: int, tr: Transform3D) -> void:
 	buffer[at + 11] = tr.origin.z
 
 
-static func chunk_batches(groups: Array, map, ground: Callable, ci: int, cj: int, lane_mask: Dictionary = {}) -> Array:
+static func chunk_batches(groups: Array, map, ground: Callable, ci: int, cj: int, lane_mask: Dictionary, field: FastNoiseLite) -> Array:
 	var batches := []
 	for group: Dictionary in groups:
-		var source: Dictionary = group["source"]
 		var buffer := PackedFloat32Array()
 		var origins := PackedVector3Array()
 		var grounds := []
 		var bounds := AABB()
 		var first := true
 		for row: Dictionary in group["rows"]:
-			var xfs := chunk_transforms(row, map, ground, source["aabb"], ci, cj, grounds, lane_mask)
+			var xfs := chunk_transforms(row, map, ground, group["aabb"], ci, cj, grounds, lane_mask, field)
 			var at := buffer.size()
 			buffer.resize(at + xfs.size() * FLOATS)
 			for xf in xfs:
-				_pack(buffer, at, xf * (source["local"] as Transform3D))
+				_pack(buffer, at, xf * (group["local"] as Transform3D))
 				at += FLOATS
 				origins.append(xf.origin)
-				var box: AABB = xf * (source["aabb"] as AABB)
+				var box: AABB = xf * (group["aabb"] as AABB)
 				bounds = box if first else bounds.merge(box)
 				first = false
 		if origins.is_empty():
@@ -294,11 +298,43 @@ static func chunk_batches(groups: Array, map, ground: Callable, ci: int, cj: int
 	return batches
 
 
+class Placement extends RefCounted:
+	const Self := preload("res://src/world/scatter.gd")
+	const ParkMapScript := preload("res://src/world/park/park_map.gd")
+	const Tiles := preload("res://src/world/park/park_terrain.gd")
+
+	var map: RefCounted
+	var ground: Callable
+	var rows: Array = []
+	var results: Array = []
+	var worker_chunks := 0
+	var lane_mask := {}
+	var field: FastNoiseLite
+	var _mask_done := false
+	var _lock := Mutex.new()
+
+	func _init(park, floor_at: Callable) -> void:
+		map = park
+		ground = floor_at
+		field = Self._clump_field(Self._clumps(map))
+		results.resize(Tiles.TILE_COUNT)
+
+	func build(c: int) -> void:
+		_lock.lock()
+		if not _mask_done:
+			_mask_done = true
+			if map.get("park") != null and map.get("path") != null:
+				lane_mask = map.scatter["lane_mask"] if map.scatter.has("lane_mask") else ParkMapScript.lane_mask_for(map.path, map.park)
+		if OS.get_thread_caller_id() != OS.get_main_thread_id():
+			worker_chunks += 1
+		_lock.unlock()
+		results[c] = Self.chunk_batches(rows, map, ground, c % Tiles.TILES_PER_SIDE, c / Tiles.TILES_PER_SIDE, lane_mask, field)
+
+
 class Chunked extends Node3D:
 	signal built
 
 	const Self := preload("res://src/world/scatter.gd")
-	const ParkMapScript := preload("res://src/world/park/park_map.gd")
 	const Rows := preload("res://src/world/scatter_rows.gd")
 	const Tiles := preload("res://src/world/park/park_terrain.gd")
 	const Colours := preload("res://src/core/palette.gd")
@@ -309,24 +345,20 @@ class Chunked extends Node3D:
 	enum Phase { IDLE, LOADING, BUILDING, ATTACHING, READY }
 
 	var phase := Phase.IDLE
-	var worker_chunks := 0
+	var _placement: Placement
+	var worker_chunks: int:
+		get: return _placement.worker_chunks
+	var lane_mask: Dictionary:
+		get: return _placement.lane_mask
 	var slowest_usec := 0
 	var slowest_step := ""
 	var start_usec := 0
 	var start_work_usec := 0
 	var slowest_chunk_usec := 0
-	var lane_mask := {}
-	var lane_mask_usec := 0
-	var _mask_done := false
-	var _mask_lock := Mutex.new()
 	var frame_usec_max := 0
 	var _last_frame_usec := 0
-	var _map: RefCounted
-	var _ground: Callable
 	var _groups := []
-	var _results := []
 	var _group := -1
-	var _lock := Mutex.new()
 	var _next := 0
 	var _threaded := false
 	var threaded_loads := 0
@@ -339,8 +371,7 @@ class Chunked extends Node3D:
 		var t0 := Time.get_ticks_usec()
 		# Godot's headless dummy rasterizer mesh RID owner is not thread-safe ("Attempting to initialize the wrong RID"); load on main thread when headless.
 		var loader := threaded and not AppShell.headless()
-		_map = map
-		_ground = ground
+		_placement = Placement.new(map, ground)
 		_threaded = threaded
 		var work0 := Time.get_ticks_usec()
 		var by_kind := {}
@@ -364,7 +395,6 @@ class Chunked extends Node3D:
 				if ResourceLoader.load_threaded_request(String(slot_row["path"]), "Material") == OK:
 					group["material_path"] = String(slot_row["path"])
 					threaded_materials += 1
-		_results.resize(Tiles.TILE_COUNT)
 		if threaded:
 			if threaded_loads + threaded_materials > 0:
 				phase = Phase.LOADING
@@ -378,30 +408,20 @@ class Chunked extends Node3D:
 			_launch()
 			finish()
 
-	func _ensure_lane_mask() -> void:
-		_mask_lock.lock()
-		if not _mask_done:
-			_mask_done = true
-			if _map.get("park") != null and _map.get("path") != null and (_map.scatter as Dictionary).has("lane_mask"):
-				lane_mask = _map.scatter["lane_mask"]
-			elif _map.get("park") != null and _map.get("path") != null:
-				var t0 := Time.get_ticks_usec()
-				lane_mask = ParkMapScript.lane_mask_for(_map.path, _map.park)
-				lane_mask_usec = Time.get_ticks_usec() - t0
-		_mask_lock.unlock()
-
 	func _launch() -> void:
 		_groups = _groups.filter(func(g: Dictionary) -> bool:
 			if (g["source"] as Dictionary).is_empty():
 				push_warning("scatter: %s has no mesh, the kind stays out" % g["spec"])
 				return false
 			return true)
+		for group: Dictionary in _groups:
+			_placement.rows.append({"kind": group.kind, "rows": group.rows, "local": group.source.local, "aabb": group.source.aabb})
 		phase = Phase.BUILDING
 		if _threaded:
-			_group = WorkerThreadPool.add_group_task(_build_chunk, Tiles.TILE_COUNT, WORKERS, false, "scatter chunks %s" % _map.get("title"))
+			_group = WorkerThreadPool.add_group_task(_placement.build, Tiles.TILE_COUNT, WORKERS, false, "scatter chunks %s" % _placement.map.get("title"))
 		else:
 			for c in Tiles.TILE_COUNT:
-				_build_chunk(c)
+				_placement.build(c)
 			phase = Phase.ATTACHING
 
 	func _poll_loading(block: bool) -> void:
@@ -472,21 +492,13 @@ class Chunked extends Node3D:
 			slowest_usec = spent
 			slowest_step = step
 
-	func _build_chunk(c: int) -> void:
-		_ensure_lane_mask()
-		_results[c] = Self.chunk_batches(_groups, _map, _ground, c % Tiles.TILES_PER_SIDE, c / Tiles.TILES_PER_SIDE, lane_mask)
-		if OS.get_thread_caller_id() != OS.get_main_thread_id():
-			_lock.lock()
-			worker_chunks += 1
-			_lock.unlock()
-
 	func _attach_step(deadline: int) -> void:
 		var added := 0
 		while _next < Tiles.TILE_COUNT:
 			if deadline >= 0 and (added >= CHUNKS_PER_FRAME or Time.get_ticks_usec() > deadline):
 				return
 			_attach(_next)
-			_results[_next] = null
+			_placement.results[_next] = null
 			_next += 1
 			added += 1
 		phase = Phase.READY
@@ -494,7 +506,7 @@ class Chunked extends Node3D:
 		built.emit()
 
 	func _attach(c: int) -> void:
-		var batches: Array = _results[c]
+		var batches: Array = _placement.results[c]
 		if batches.is_empty():
 			return
 		var chunk := Node3D.new()
