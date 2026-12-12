@@ -101,7 +101,7 @@ func _dam() -> void:
 	var arrivals := []
 	var gap_ok := true
 	var peak := 0
-	var seen := {}
+	var previous := []
 	var at: Vector3 = _game.ctx.terrain.drop_point(s.global_position.x, s.global_position.z, 1.05)
 	for frame in int(CHARGE_SECONDS * Engine.physics_ticks_per_second):
 		_game.player.reset_to(at, Vector3.ZERO)
@@ -109,13 +109,12 @@ func _dam() -> void:
 		await physics_frame
 		var standing: int = _game.world.activities.relay_standing(s)
 		peak = maxi(peak, standing)
-		var fresh := 0
-		for enemy in s.pack + s.minibosses:
-			if is_instance_valid(enemy) and not seen.has(enemy.get_instance_id()):
-				seen[enemy.get_instance_id()] = true
-				fresh += 1
-		if fresh > 0:
-			arrivals.append(frame)
+		var here: Array = s.pack + s.minibosses
+		for enemy in here:
+			if is_instance_valid(enemy) and not enemy in previous:
+				arrivals.append(frame)
+				break
+		previous = here
 		# Clear the packs each beat so the cap never holds a buy back; minibosses stay.
 		if frame % 30 == 29:
 			for enemy in s.pack + s.minibosses:

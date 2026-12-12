@@ -915,6 +915,7 @@ func _build_site(id: String, at: Vector2, spec: Dictionary) -> Site:
 		_build_interior(s)
 	if s.rule.finishes == "trade":
 		_build_trade(s)
+	s.view.ring.seat(ctx.terrain.height)
 	_range_tree(s, SITE_VIEW_END_M, s.view)
 	return s
 
@@ -1627,6 +1628,7 @@ func _elite_clear(s: Site) -> void:
 		if is_instance_valid(enemy) and enemy != s.brute:
 			enemy.queue_free()
 	s.pack.clear()
+	s.brute = null
 	_finish(s, s.global_position)
 
 
@@ -1642,7 +1644,7 @@ func _spawn_pocket_pack(s: Site, kinds: Array) -> void:
 		var spot: Vector3 = positions[i]
 		var enemy = ctx.spawner.spawn_enemy(String(kinds[i]), ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE))
 		if enemy != null:
-			s.pack.append(enemy)
+			_track_attacker(s.pack, enemy)
 			s.spawn_positions.append(enemy.global_position)
 
 
@@ -1799,10 +1801,25 @@ func _spawn_pack(s: Site) -> void:
 		var spot := s.global_position + Vector3(cos(a), 0.0, sin(a)) * float(s.rule["ring"])
 		var enemy = ctx.spawner.spawn_enemy(kinds[i], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE))
 		if enemy != null:
-			s.pack.append(enemy)
+			_track_attacker(s.pack, enemy)
 	s.started = not s.pack.is_empty()
 	if s.started and s.fog != null:
 		s.fog.begin(1)
+
+
+static func _track_attacker(pack: Array, enemy: Node3D) -> void:
+	pack.append(enemy)
+	# The same body can return in another fight. Keep slots stable if damage is iterating this pack.
+	enemy.died.connect(func(_at: Vector3, _scrap: int):
+		var index := pack.find(enemy)
+		if index >= 0:
+			pack[index] = null, CONNECT_ONE_SHOT)
+
+
+static func _compact_pack(pack: Array) -> void:
+	for index in range(pack.size() - 1, -1, -1):
+		if not is_instance_valid(pack[index]):
+			pack.remove_at(index)
 
 
 static func _alive(pack: Array) -> int:
@@ -1874,7 +1891,7 @@ func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 		s.relay_shown = relay.progress()
 		ctx.events.event_progress.emit(s.id, s.relay_shown)
 	s.view.word.text = relay.status()
-	s.pack = s.pack.filter(func(enemy): return is_instance_valid(enemy) and not (enemy.has_method("is_dead") and enemy.is_dead()))
+	_compact_pack(s.pack)
 	s.relay_wave_s -= delta
 	s.relay_gap_s -= delta
 	var cost := relay_pack_cost(s)
@@ -1984,7 +2001,7 @@ func _relay_pack(s: Site, ball: Vector3) -> void:
 		var spot := s.global_position + Vector3(cos(a), 0.0, sin(a)) * float(s.rule["ring"])
 		var enemy = ctx.spawner.spawn_enemy(kinds[i], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE))
 		if enemy != null:
-			s.pack.append(enemy)
+			_track_attacker(s.pack, enemy)
 	s.relay_gap_s = float(s.rule["pack_gap_s"])
 
 
@@ -2011,9 +2028,12 @@ func _watch_yard(s: Site, delta: float, ball: Vector3) -> void:
 		ctx.events.event_started.emit(s.id)
 	elif s.rule.has("siren_s"):
 		var ground: Vector2 = yard.ground()
-		s.global_position = ctx.terrain.drop_point(ground.x, ground.y, 0.0)
+		var at: Vector3 = ctx.terrain.drop_point(ground.x, ground.y, 0.0)
+		if not s.global_position.is_equal_approx(at):
+			s.global_position = at
+			s.view.ring.seat(ctx.terrain.height)
 	var inside := _planar(ball, s.global_position) <= float(s.rule["ring"])
-	s.pack = s.pack.filter(func(enemy): return is_instance_valid(enemy) and not (enemy.has_method("is_dead") and enemy.is_dead()))
+	_compact_pack(s.pack)
 	s.yard_wait -= delta
 	if s.yard_wait <= 0.0 and not s.yard_owed.is_empty():
 		_yard_arrive(s, ball)
@@ -2062,6 +2082,7 @@ func _muster_lands(s: Site, delta: float, ball: Vector3) -> bool:
 			ctx.events.event_ended.emit(s.id, "canceled")
 		return false
 	s.global_position = ctx.terrain.drop_point(ball.x, ball.z, 0.0)
+	s.view.ring.seat(ctx.terrain.height)
 	s.visible = true
 	return true
 
@@ -2145,7 +2166,7 @@ func _yard_arrive(s: Site, ball: Vector3) -> void:
 	var spot := s.global_position + Vector3(cos(a), 0.0, sin(a)) * float(s.rule["ring"])
 	var enemy = ctx.spawner.spawn_enemy(owed[0], ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE), "", Vector3.INF, owed[1])
 	if enemy != null:
-		s.pack.append(enemy)
+		_track_attacker(s.pack, enemy)
 	s.yard_wait = float(s.rule["arrive_s"])
 
 
@@ -2330,6 +2351,7 @@ func _spawn_bounty(s: Site) -> void:
 func _bounty_died(s: Site, where: Vector3) -> void:
 	if not is_instance_valid(s) or s.done:
 		return
+	s.brute = null
 	_finish(s, Vector3(where.x, ctx.terrain.height(where.x, where.z), where.z))
 
 
@@ -2637,7 +2659,7 @@ func _raise_guard(w: MendWard, ball: Vector3) -> void:
 		var spot := w.global_position + Vector3(cos(a), 0.0, sin(a)) * MendWard.GUARD_M
 		var enemy = ctx.spawner.spawn_enemy(String(MendWard.PACK[i]), ctx.terrain.drop_point(spot.x, spot.z, SPAWN_CLEARANCE))
 		if enemy != null:
-			w.guard.append(enemy)
+			_track_attacker(w.guard, enemy)
 
 
 func _ward_cue(kind: String) -> void:

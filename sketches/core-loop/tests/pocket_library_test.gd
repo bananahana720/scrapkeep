@@ -122,8 +122,17 @@ func _built_stock(entries: Array) -> void:
 		var s = _build(built_entry)
 		var side: float = SIZES[entry.footprint]
 		t.check(entry.id + " built ring scale footprint and tell", s.rule.ring == entry.ring and s.difficulty == SCALE[int(entry.difficulty)] and s.footprint == Vector3(side, 8, side) and s.view.word.text.begins_with(entry.tell.word))
-		var dash: Vector3 = s.view.ring.get_child(0).position
-		t.near(entry.id + " rendered ring radius", Vector2(dash.x, dash.z).length(), entry.ring)
+		var ring: ActivityView.Ring = s.view.ring
+		var floor_at := Callable(game.ctx.terrain, "height")
+		var seated := ring.multimesh.instance_count == ActivityView.RING_DASHES
+		for k in ring.multimesh.instance_count:
+			var pose: Transform3D = ring.dash(k, floor_at)
+			var world: Vector3 = ring.to_global(pose.origin)
+			seated = seated and is_equal_approx(Vector2(pose.origin.x, pose.origin.z).length(), float(entry.ring))
+			seated = seated and absf(world.y - floor_at.call(world.x, world.z) - 0.06) < 0.002
+			if DisplayServer.get_name() != "headless":
+				seated = seated and ring.multimesh.get_instance_transform(k).is_equal_approx(pose)
+		t.check(entry.id + " all ring dashes stand on the ground at the advertised radius", seated)
 		var interior = s.get_node("Interior_" + String(entry.id))
 		t.eq(entry.id + " built authored terrain and entrance markers", interior.get_child_count(), entry.terrain.size() + entry.entrances.size() * 2)
 		_tell_on_entry(entry, s)

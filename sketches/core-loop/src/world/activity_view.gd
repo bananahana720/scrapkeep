@@ -26,7 +26,7 @@ const WORD_WIDTH := 760.0
 var id := ""
 var column: MeshInstance3D
 var glyph: Node3D
-var ring: Node3D
+var ring: Ring
 var word: Label3D
 var shown := true
 var cue_record := {}
@@ -57,7 +57,7 @@ func build(activity_id: String, ring_radius: float, tell := {}, tell_audio = nul
 	glyph.name = "Glyph"
 	glyph.position = Vector3.UP * (COLUMN_HEIGHT + GLYPH_SIZE)
 	add_child(glyph)
-	ring = _ring(ring_radius, color)
+	ring = make_ring(ring_radius, color)
 	ring.name = "Ring"
 	add_child(ring)
 	word = Label3D.new()
@@ -111,10 +111,7 @@ func say(text: String) -> void:
 func ring_role(role: String) -> void:
 	if ring == null:
 		return
-	var mat := _solid(EventKinds.role_color(role), COLUMN_ENERGY)
-	for dash in ring.get_children():
-		if dash is GeometryInstance3D:
-			(dash as GeometryInstance3D).material_override = mat
+	ring.material_override = _solid(EventKinds.role_color(role), COLUMN_ENERGY)
 
 
 func lit() -> bool:
@@ -169,26 +166,45 @@ static func _column_material(color: Color) -> StandardMaterial3D:
 	return _shared[key]
 
 
-static func _ring(radius: float, color: Color) -> Node3D:
-	var out := Node3D.new()
+class Ring extends MultiMeshInstance3D:
+	var radius: float
+
+	func dash(index: int, ground: Callable) -> Transform3D:
+		var angle := TAU * index / RING_DASHES
+		var axes := Basis(Vector3.UP, -angle)
+		var at := axes.x * radius
+		at.y = 0.06
+		if ground.is_valid() and is_inside_tree():
+			var centre := to_global(at)
+			var y := float(ground.call(centre.x, centre.z))
+			at.y += y - global_position.y
+			var next := to_global(at + axes.z)
+			var rise := float(ground.call(next.x, next.z)) - y
+			axes = axes.rotated(axes.x, -atan(rise))
+		return Transform3D(axes, at)
+
+	func seat(ground := Callable()) -> void:
+		for index in multimesh.instance_count:
+			multimesh.set_instance_transform(index, dash(index, ground))
+
+
+static func make_ring(radius: float, color: Color) -> Ring:
 	var mat := _solid(color, COLUMN_ENERGY)
 	var dash_mesh := PropMeshes.activity_ring_dash(radius * TAU / float(RING_DASHES * 2))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.mesh = dash_mesh
 	mm.instance_count = RING_DASHES
-	for k in RING_DASHES:
-		var a := TAU * k / float(RING_DASHES)
-		mm.set_instance_transform(k, Transform3D(Basis(Vector3.UP, -a), Vector3(cos(a), 0.06, sin(a)) * radius))
-	var mmi := MultiMeshInstance3D.new()
+	var mmi := Ring.new()
+	mmi.radius = radius
 	mmi.multimesh = mm
+	mmi.seat()
 	mmi.material_override = mat
 	mmi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	mmi.visibility_range_end = RING_VIEW_END_M
 	mmi.visibility_range_end_margin = RING_VIEW_MARGIN_M
 	mmi.visibility_range_fade_mode = GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF
-	out.add_child(mmi)
-	return out
+	return mmi
 
 
 static func gem(id_ref: String) -> Node3D:

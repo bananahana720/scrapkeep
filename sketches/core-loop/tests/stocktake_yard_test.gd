@@ -62,7 +62,7 @@ func _kill(s) -> void:
 
 
 func _ring_color(s) -> Color:
-	return ((s.view.ring.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D).albedo_color
+	return (s.view.ring.material_override as StandardMaterial3D).albedo_color
 
 
 func _centre(s) -> Vector3:
@@ -163,21 +163,21 @@ func _counts(spec: Dictionary) -> void:
 	var early_gate := false
 	var stood := true
 	var peak_new := 0
-	var seen := {}
+	var seen := []
 	for frame in int((float(s.rule["arrive_s"]) * first.size() + 0.5) * Engine.physics_ticks_per_second):
 		await _hold(_centre(s))
 		var fresh := 0
 		for enemy in s.pack:
-			if is_instance_valid(enemy) and not seen.has(enemy.get_instance_id()):
-				seen[enemy.get_instance_id()] = true
+			if is_instance_valid(enemy) and not enemy.is_dead():
+				seen.append(enemy.kind)
 				fresh += 1
 		peak_new = maxi(peak_new, fresh)
 		early_gate = early_gate or (rule.gate_open and seen.size() < first.size())
 		stood = stood and (rule.gate_open or dress == null or dress.gate_shut())
 		# Each arrival falls the frame it lands, so the floor is empty while machines are still owed.
 		_kill(s)
-	_t.check("rolling in starts count 1 and its machines climb in one at a time", s.started and seen.size() == first.size() and peak_new == 1,
-		"started %s arrived %d of %d, most in one frame %d" % [s.started, seen.size(), first.size(), peak_new])
+	_t.check("rolling in starts count 1 and its machines climb in one at a time", s.started and seen == first and peak_new == 1,
+		"started %s arrived %s of %s, most in one frame %d" % [s.started, seen, first, peak_new])
 	_t.check("the gate stays shut while machines are still owed", not early_gate and stood, "")
 	await _hold(_centre(s))
 	for frame in Engine.physics_ticks_per_second:

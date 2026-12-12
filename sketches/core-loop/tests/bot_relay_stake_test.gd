@@ -132,7 +132,8 @@ func _staked_game(k: int) -> void:
 		"stakes %d charging %s started %s" % [s.relay.stakes, s.relay.charging(), s.started])
 	var at: Vector3 = _game.ctx.terrain.drop_point(s.global_position.x, s.global_position.z, 1.05)
 	var parts_before: int = _game.run.parts.size()
-	var seen := {}
+	var previous := []
+	var arrivals := []
 	var locked_ok := false
 	var late_ok := false
 	for frame in int(CHARGE_SECONDS * Engine.physics_ticks_per_second):
@@ -145,8 +146,9 @@ func _staked_game(k: int) -> void:
 			late_ok = not s.relay.set_stakes(0) and not s.relay.set_stakes(Cards.RELAY_STAKE_MAX)
 			locked_ok = s.relay.stakes == k
 		for enemy in s.pack:
-			if is_instance_valid(enemy):
-				seen[enemy.get_instance_id()] = true
+			if is_instance_valid(enemy) and not enemy in previous:
+				arrivals.append(enemy.kind)
+		previous = s.pack.duplicate()
 		if frame % 30 == 29:
 			for enemy in s.pack + s.minibosses:
 				if is_instance_valid(enemy):
@@ -162,7 +164,10 @@ func _staked_game(k: int) -> void:
 	_t.eq("k=%d: rewards = 1 + k" % k, row.get("rewards"), 1 + k)
 	_t.eq("k=%d: minibosses = 1 + k" % k, s.minibosses_sent, 1 + k)
 	_t.eq("k=%d: the game's own staked() agrees" % k, snappedf(Cards.staked(base, k), 0.01), snappedf(float(row.get("credit", -1.0)), 0.01))
-	_t.eq("k=%d: the credit bought waves x (1 + k) packs" % k, seen.size(), int(s.rule["waves"]) * (1 + k) * s.rule["pack"].size())
+	var expected := []
+	for wave in int(s.rule["waves"]) * (1 + k):
+		expected.append_array(s.rule["pack"])
+	_t.eq("k=%d: the credit bought waves x (1 + k) complete packs in order" % k, arrivals, expected)
 	# Planted negative control: the same readout against the wrong multiplier (k) must not match.
 	_t.check("k=%d: planted control: base x k does not match the credit" % k, absf(float(row.get("credit", -1.0)) - base * k) > 0.01, str(row))
 	var pickup_at: Vector3 = s.pickup.global_position if s.pickup != null else Vector3.INF

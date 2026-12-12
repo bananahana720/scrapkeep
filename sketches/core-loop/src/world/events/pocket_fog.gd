@@ -26,7 +26,7 @@ var _safe_radius := 0.0
 var _visual: MeshInstance3D
 var _material: ShaderMaterial
 static var _fog_shader: Shader
-var _safe_view: Node3D
+var safe_ring: ActivityView.Ring
 var _last_motion_on := -1
 var facts: Array = []
 
@@ -74,13 +74,13 @@ func begin(round_number: int) -> void:
 	_material.set_shader_parameter("safe_at", Vector2(safe.x, safe.z))
 	_material.set_shader_parameter("safe_radius", committed.safe_radius)
 	_sync_motion()
-	_safe_view = ActivityView._ring(committed.safe_radius, Rows.color("event_ended"))
-	add_child(_safe_view)
-	if _safe_view.is_inside_tree():
-		_safe_view.global_position = safe
+	safe_ring = ActivityView.make_ring(committed.safe_radius, Rows.color("event_ended"))
+	add_child(safe_ring)
+	if safe_ring.is_inside_tree():
+		safe_ring.global_position = safe
 	else:
-		_safe_view.position = safe
-	_safe_view.visible = false
+		safe_ring.position = safe
+	safe_ring.visible = false
 
 
 func event_row() -> Dictionary:
@@ -98,7 +98,7 @@ func _event(action: String, row: Dictionary, _context: Dictionary) -> void:
 		"telegraph":
 			committed = row.effect.fog
 			announced = true
-			_safe_view.visible = true
+			safe_ring.visible = true
 		"land":
 			active = true
 			var tint: Color = Rows.world_row("lightning_landed").color
@@ -158,9 +158,9 @@ func stop() -> void:
 	announced = false
 	if _visual != null:
 		_visual.visible = false
-	if is_instance_valid(_safe_view):
-		_safe_view.queue_free()
-	_safe_view = null
+	if is_instance_valid(safe_ring):
+		safe_ring.queue_free()
+	safe_ring = null
 
 
 func _sync_motion() -> void:

@@ -158,7 +158,8 @@ func _camp(stage: int, kind: String, named: String) -> void:
 	activities._finish(s, s.global_position)
 	await _tick(outside, 2)
 	await _tick(_ground(s.global_position), 3)
-	_report("paid once", s.done and s.pickup_taken and s.pickup == null and s.pack == pack
+	_report("paid once", s.done and s.pickup_taken and s.pickup == null and s.pack == [null, null, null]
+		and get_nodes_in_group("enemy").size() == enemies_before
 		and activities.site("enemy_camp") == s and _gained.size() == gained_before + 1
 		and _scrap == [180] and _done.count("enemy_camp") == done_before + 1, "no rebuild, respawn or second payment in stage")
 	_game.flow.retry_stage()

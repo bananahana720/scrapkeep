@@ -405,7 +405,10 @@ func _rounds() -> void:
 			while not s.fog.active:
 				if s.fog.announced and announced_at < 0.0:
 					announced_at = s.fog.director.stage_time
-					saw_geometry = is_instance_valid(s.fog._safe_view) and s.fog._safe_view.is_visible_in_tree() and s.fog._safe_view.get_child_count() > 0 and s.fog._safe_view.global_position == s.fog.committed.safe_at and Activities._alive(s.pack) == 0
+					var ring = s.fog.safe_ring
+					saw_geometry = is_instance_valid(ring) and ring.is_visible_in_tree() and ring.multimesh.mesh != null \
+						and ring.multimesh.instance_count == ActivityView.RING_DASHES and ring.radius == s.fog.committed.safe_radius \
+						and ring.global_position == s.fog.committed.safe_at and Activities._alive(s.pack) == 0
 				acts.step_pocket(s, H, s.global_position)
 			var spawn_at: float = s.fog.director.stage_time
 			visible = visible and s.fog.announced and saw_geometry

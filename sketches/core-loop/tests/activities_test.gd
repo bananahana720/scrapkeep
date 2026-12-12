@@ -191,7 +191,7 @@ func _lit() -> void:
 			and veil.distance_fade_min_distance > 0.0 and veil.distance_fade_max_distance > veil.distance_fade_min_distance,
 			"fade mode %d, %.1f to %.1f m" % [veil.distance_fade_mode, veil.distance_fade_min_distance, veil.distance_fade_max_distance])
 		_t.check("%s's glyph is the row's amber" % id, _rgb(_first_mesh(s.view.glyph).material_override.albedo_color) == _rgb(color), "glyph colour")
-		_t.check("%s's ring is the row's amber" % id, _rgb(_first_mesh(s.view.ring).material_override.albedo_color) == _rgb(color), "ring colour")
+		_t.check("%s's ring is the row's amber" % id, _rgb(s.view.ring.material_override.albedo_color) == _rgb(color), "ring colour")
 		_t.check("%s's word waits until the ball is near" % id, not s.view.word.visible, "word visible at the spawn")
 	var cap = _site("ambush_altar").cap
 	_t.check("the altar cap is brass", cap != null and _rgb(cap.material_override.albedo_color) == _rgb(Palette.BRASS),
@@ -205,7 +205,7 @@ func _lit() -> void:
 	view_b.build("cracked_cache", 6.0)
 	_t.check("two views of one row share the column's mesh and material", view_a.column.mesh == view_b.column.mesh
 		and view_a.column.material_override == view_b.column.material_override)
-	_t.check("and the ring's dash mesh", _first_mesh(view_a.ring).mesh == _first_mesh(view_b.ring).mesh)
+	_t.check("and the ring's dash mesh", view_a.ring.multimesh.mesh == view_b.ring.multimesh.mesh and view_a.ring.multimesh.instance_count == ActivityView.RING_DASHES)
 	view_a.set_sight(1.5)
 	_t.check("a sight scale stretches only its own column",
 		is_equal_approx(view_b.column.mesh.get_aabb().size.y * view_b.column.scale.y, ActivityView.COLUMN_HEIGHT)
@@ -403,7 +403,13 @@ func _ambush() -> void:
 	_t.eq("only the bounty has finished so far", _done.size(), 1)
 	_put(_ground(s.global_position + Vector3(5.0, 0.0, 0.0)))
 	await _hold(2)
-	_kill(s.pack[0])
+	var chaser = s.pack[0]
+	chaser.ringed_out = true
+	_kill(chaser)
+	await _hold(2)
+	var next = _game.combat.spawn_enemy("chaser", _ground(s.global_position + Vector3(22.0, 0.0, 0.0)))
+	_t.check("the pool lent our chaser to a different fight", next == chaser)
+	_t.check("the altar owns no part of that next fight", not next in s.pack)
 	_kill(s.pack[1])
 	await _hold(4)
 	_t.check("two of three dead pays nothing", s.pickup == null and not s.done and _done.count("ambush_altar") == 0,
@@ -411,6 +417,7 @@ func _ambush() -> void:
 	_kill(s.pack[2])
 	await _hold(4)
 	_t.eq("the ambush finishes once", _done.count("ambush_altar"), 1)
+	_kill(next)
 	_t.check("the altar's cap goes dark with its column", not s.cap.visible and not s.view.lit(), "cap visible %s, lit %s" % [s.cap.visible, s.view.lit()])
 	_t.check("one pickup lies within 2 m of the altar", s.pickup != null and _planar(s.pickup.global_position, s.global_position) <= 2.0,
 		"pickup %s" % [s.pickup])
