@@ -216,10 +216,11 @@ func _run() -> void:
 		var bad := _banned_in([String(r["name"]), String(r["text"])])
 		_report(id + " relic words", bad.is_empty(), "%s" % [bad])
 		_report(id + " relic length", _words(String(r["text"])) <= MAX_CARD_WORDS, "\"%s\"" % r["text"])
-		var key := "%s|%s" % [r["text"], r["slot"]]
-		_report(id + " relic unique", not relic_lines.has(key) or String(r["pilots"]) != String(Relics.row(relic_lines[key])["pilots"]),
-			"\"%s\" repeats for the same pilot in %s" % [r["text"], relic_lines.get(key, "")])
-		relic_lines[key] = id
+		for pilot in r["pilots"]:
+			var key := "%s|%s|%s" % [pilot, r["slot"], r["text"]]
+			_report(id + " relic unique", not relic_lines.has(key),
+				"\"%s\" repeats for %s in %s" % [r["text"], pilot, relic_lines.get(key, "")])
+			relic_lines[key] = id
 	# One name per thing, by name: the player's health part is a hull, and nothing on a card calls scrap mass or a stat ballast.
 	_report("rivet hull", Parts.display_name("rivet_plating") == "Rivet Hull" and Parts.rows().has("rivet_plating"),
 		"the health part reads \"%s\" under the unchanged id rivet_plating" % Parts.display_name("rivet_plating"))
