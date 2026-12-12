@@ -7,6 +7,7 @@ const Bindings := preload("res://src/core/bindings.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const SettingsStore := preload("res://src/ui/settings_store.gd")
 const Chaser := preload("res://src/combat/chaser.gd")
+const AimStyle := preload("res://src/movement/aim_style.gd")
 const Warden := preload("res://src/combat/warden.gd")
 
 const RATES := [60, 90, 120]
@@ -257,6 +258,7 @@ func _check_aim_reticle_cache_invalidation() -> bool:
 	game.player.kit.aim = {"state": Augments.AIM_BODY, "point": warden.global_position, "normal": Vector3.BACK, "body": warden, "grip": "reel"}
 	reticle._process(0.016)
 	var start_carrier := String(reticle.drawn_style().get("carrier_shape", ""))
+	game.player.kit.aim["warden_guarded"] = true
 	var redraws_0: int = reticle.redraw_count()
 
 	# 1. Warden stagger flips carrier from ward_x to reel_chevrons even when aim["state"] stays AIM_BODY.
@@ -290,6 +292,16 @@ func _check_aim_reticle_cache_invalidation() -> bool:
 	var redraws_6: int = reticle.redraw_count()
 	var grace_style := float(reticle.drawn_style().get("chain_grace", 0.0))
 
+	var stake := StaticBody3D.new()
+	game.add_child(stake)
+	game.player.kit.aim = {"state": Augments.AIM_BODY, "body": stake, "grip": "pole", "point": spawn}
+	reticle._process(0.016)
+	var stake_style: Dictionary = reticle.drawn_style()
+	_t.check("a stake needs no enemy type to show the pole marker",
+		stake_style.get("carrier_shape") == "pole_ring" and stake_style.get("shape") == "brackets", str(stake_style))
+	stake.free()
+	var expired := AimStyle.of(game.player.kit.aim)
+	_t.check("a freed target cannot leave the guard on", expired.get("warden_guarded") == false, str(expired))
 	warden.free()
 	game.free()
 	var ok := start_carrier == "ward_x" and staggered_carrier == "reel_chevrons" and pole_carrier == "pole_ring" \

@@ -119,7 +119,6 @@ var _d_aim_state := -1
 var _d_far := false
 var _d_grip := ""
 var _d_warden_guarded := false
-var _d_target_staggered := false
 var _d_grace_frac := 0.0
 var _d_pole_frac := 0.0
 var _d_pole_bracing := false
@@ -201,8 +200,7 @@ func _process(delta: float) -> void:
 	_cover = cover(centre)
 	var aim_state: int = aim.get("state", Augments.AIM_NONE)
 	var grip := String(aim.get("grip", ""))
-	var warden_guarded := _warden_guarded(aim)
-	var target_staggered := _target_staggered(aim)
+	var warden_guarded := Harpoon.warden_guarded(aim)
 	var snap := Harpoon.line_snapshot(player)
 	var grace_frac := Harpoon.chain_grace_fraction(snap)
 	var pole_frac := Harpoon.pole_countdown_fraction(snap)
@@ -211,7 +209,7 @@ func _process(delta: float) -> void:
 	var grapple: bool = player.kit.on(Augments.GRAPPLE)
 	if _drawn_style.is_empty() or aim_state != _d_aim_state or _out_of_range_cached != _d_far \
 			or grip != _d_grip or warden_guarded != _d_warden_guarded \
-			or target_staggered != _d_target_staggered or grace_frac != _d_grace_frac:
+			or grace_frac != _d_grace_frac:
 		_drawn_style = AimStyle.of(aim, _out_of_range_cached, grace_frac)
 	var shape := drawn_shape(_drawn_style)
 	var has_snap := shape == "brackets" or shape == "diamond"
@@ -249,7 +247,6 @@ func _process(delta: float) -> void:
 	var instant_dirty := not _has_drawn \
 		or aim_state != _d_aim_state or _out_of_range_cached != _d_far \
 		or grip != _d_grip or warden_guarded != _d_warden_guarded \
-		or target_staggered != _d_target_staggered \
 		or pole_bracing != _d_pole_bracing \
 		or hooked != _d_hooked or grapple != _d_grapple \
 		or meter_full != _d_meter_full or meter_active != _d_meter_active \
@@ -275,7 +272,6 @@ func _process(delta: float) -> void:
 		_d_far = _out_of_range_cached
 		_d_grip = grip
 		_d_warden_guarded = warden_guarded
-		_d_target_staggered = target_staggered
 		_d_grace_frac = grace_q
 		_d_pole_frac = pole_q
 		_d_pole_bracing = pole_bracing
@@ -476,21 +472,6 @@ func _out_of_range(aim: Dictionary) -> bool:
 	return not hit.is_empty() and (hit["position"] as Vector3).distance_to(player.shown_position()) > player.grapple_range()
 
 
-static func _warden_guarded(aim: Dictionary) -> bool:
-	var guarded := bool(aim.get("warden_guarded", false))
-	var target_body = aim.get("body")
-	if not guarded and target_body != null and is_instance_valid(target_body) and String(target_body.get("kind")) == "warden":
-		if target_body.has_method("staggered"):
-			return not bool(target_body.staggered())
-	return guarded
-
-
-static func _target_staggered(aim: Dictionary) -> bool:
-	var target_body = aim.get("body")
-	return target_body != null and is_instance_valid(target_body) \
-		and target_body.has_method("staggered") and bool(target_body.staggered())
-
-
 func drawn_style() -> Dictionary:
 	return _drawn_style.duplicate()
 
@@ -512,14 +493,13 @@ func _draw() -> void:
 	var snap := Harpoon.line_snapshot(player)
 	var grace_frac := Harpoon.chain_grace_fraction(snap)
 	var grip := String(aim.get("grip", ""))
-	var warden_guarded := _warden_guarded(aim)
-	var target_staggered := _target_staggered(aim)
+	var warden_guarded := Harpoon.warden_guarded(aim)
 	var style: Dictionary
 	var centre: Vector2
 	if _prepared_frame == Engine.get_process_frames() and not _drawn_style.is_empty() \
 			and int(aim.get("state", Augments.AIM_NONE)) == _d_aim_state \
 			and grip == _d_grip and warden_guarded == _d_warden_guarded \
-			and target_staggered == _d_target_staggered and grace_frac == _d_grace_frac:
+			and grace_frac == _d_grace_frac:
 		style = _drawn_style
 		centre = _drawn_centre
 	else:

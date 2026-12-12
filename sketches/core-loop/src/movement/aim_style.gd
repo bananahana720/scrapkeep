@@ -1,6 +1,7 @@
 extends RefCounted
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const Harpoon := preload("res://src/movement/harpoon.gd")
 const Augments := preload("res://src/movement/augments.gd")
 
 const STYLES := {
@@ -15,11 +16,7 @@ const FAR_STYLE := {"shape": "hollow_ring", "word": "out of range"}
 static func of(aim: Dictionary, far := false, chain_grace := 0.0) -> Dictionary:
 	var state: int = aim.get("state", Augments.AIM_NONE)
 	var grip := String(aim.get("grip", ""))
-	var warden_guarded := bool(aim.get("warden_guarded", false))
-	var target_body = aim.get("body")
-	if not warden_guarded and target_body != null and is_instance_valid(target_body) and String(target_body.get("kind")) == "warden":
-		if target_body.has_method("staggered"):
-			warden_guarded = not bool(target_body.staggered())
+	var warden_guarded := Harpoon.warden_guarded(aim)
 	var carrier := ""
 	if warden_guarded:
 		carrier = "ward_x"

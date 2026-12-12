@@ -600,8 +600,7 @@ func _draw_lock(kit) -> void:
 		_bar(mesh, at + right * (half + che), at + right * half * 0.72 - up * che * 0.5, up, width)
 		_bar(mesh, at - right * (half + che), at - right * half * 0.72 + up * che * 0.5, up, width)
 		_bar(mesh, at - right * (half + che), at - right * half * 0.72 - up * che * 0.5, up, width)
-	var target_body = kit.aim.get("body")
-	if bool(kit.aim.get("warden_guarded", false)) or Harpoon.is_unstaggered_warden(target_body):
+	if Harpoon.warden_guarded(kit.aim):
 		# Crossed guard bars for unstaggered Warden lock
 		var diag := half * 0.68
 		_bar(mesh, at - right * diag - up * diag, at + right * diag + up * diag, (up - right).normalized(), width * 1.15)

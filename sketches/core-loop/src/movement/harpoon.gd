@@ -73,20 +73,15 @@ static func _lock(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array,
 		kit.lock_body = enemy
 		var away := ball - target_pos
 		return {"state": Augments.AIM_BODY, "point": target_pos,
-			"normal": away.normalized() if away.length() > 0.01 else Vector3.UP, "body": enemy,
-			"warden_guarded": is_unstaggered_warden(enemy)}
+			"normal": away.normalized() if away.length() > 0.01 else Vector3.UP, "body": enemy}
 	kit.lock_body = null
 	return {}
 
 
-static func is_unstaggered_warden(target_body) -> bool:
-	if target_body == null or not is_instance_valid(target_body):
-		return false
-	if String(target_body.get("kind")) != "warden":
-		return false
-	if target_body.has_method("staggered"):
-		return not bool(target_body.staggered())
-	return not bool(target_body.get("staggered"))
+static func warden_guarded(aim: Dictionary) -> bool:
+	var body = aim.get("body")
+	return is_instance_valid(body) and body.get("kind") == "warden" \
+		and body.has_method("staggered") and not body.staggered()
 
 
 static func line_snapshot(player) -> Dictionary:
