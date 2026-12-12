@@ -29,7 +29,7 @@ const INDEPENDENT_PAIRS := [
 	["frost", "frost"], ["frost", "kinetic"], ["frost", "split"], ["frost", "spiral"],
 	["frost", "chain"], ["frost", "anchor"], ["frost", "speed"],
 	["arc", "arc"], ["arc", "kinetic"], ["arc", "split"], ["arc", "spiral"],
-	["arc", "chain"], ["arc", "speed"],
+	["arc", "chain"],
 	["kinetic", "kinetic"], ["kinetic", "spiral"], ["kinetic", "chain"],
 	["kinetic", "anchor"], ["kinetic", "mass"],
 	["split", "split"], ["split", "spiral"], ["split", "anchor"],
@@ -37,7 +37,9 @@ const INDEPENDENT_PAIRS := [
 	["spiral", "spiral"], ["spiral", "anchor"], ["spiral", "mass"],
 	["chain", "chain"], ["chain", "anchor"], ["chain", "speed"], ["chain", "mass"],
 	["anchor", "anchor"], ["anchor", "speed"], ["anchor", "mass"],
-	["speed", "speed"], ["speed", "mass"], ["mass", "mass"],
+	["speed", "speed"], ["mass", "mass"],
+	["heat", "heat"], ["heat", "frost"], ["heat", "arc"], ["heat", "split"], ["heat", "spiral"],
+	["heat", "chain"], ["heat", "anchor"], ["heat", "speed"], ["heat", "mass"],
 ]
 const PROBES := {
 	"probe_linear": {"stack": "linear", "cap": 0.0, "per": 0.1},
@@ -220,6 +222,10 @@ static func pair_outcome(a: String, b: String, independent_pairs: Array = INDEPE
 			continue
 		if (tags[0] == a and tags[1] == b) or (tags[0] == b and tags[1] == a):
 			return "named:" + key
+	for id in Synergies.cross_system_ids():
+		var systems: Array = Synergies.cross_system_row_read(id)["systems"]
+		if (systems[0] == a and systems[1] == b) or (systems[0] == b and systems[1] == a):
+			return "rule:" + id
 	for tags in independent_pairs:
 		if (tags[0] == a and tags[1] == b) or (tags[0] == b and tags[1] == a):
 			return "independent"
@@ -267,6 +273,11 @@ static func compose_arm(run_seed: int, builds: int) -> Dictionary:
 	var held_copies := 0
 	var empty_offers := 0
 	var outcomes := {"named": 0, "rule": 0, "independent": 0}
+	var pairs := {}
+	for a in PartDef.TAGS:
+		pairs[a] = {}
+		for b in PartDef.TAGS:
+			pairs[a][b] = pair_outcome(a, b).get_slice(":", 0)
 	var tag_set_keys := {}
 	var picks_hash := 0
 	for b in builds:
@@ -299,15 +310,15 @@ static func compose_arm(run_seed: int, builds: int) -> Dictionary:
 		var sorted_tags: Array = tags.keys()
 		sorted_tags.sort()
 		tag_set_keys[",".join(sorted_tags)] = true
-		unspecified += unspecified_pairs(sets)
 		for i in sets.size():
 			for j in range(i + 1, sets.size()):
 				for a in sets[i]:
 					for t in sets[j]:
-						var outcome := pair_outcome(String(a), String(t))
-						if outcome != "":
-							var kind := outcome.get_slice(":", 0)
-							outcomes[kind] = outcomes.get(kind, 0) + 1
+						var outcome: String = pairs[a].get(t, "") if pairs.has(a) else ""
+						if outcome.is_empty():
+							unspecified += 1
+						else:
+							outcomes[outcome] += 1
 	return {
 		"seed": run_seed, "builds": builds, "draws": draws,
 		"tag3_share": float(tag3) / maxf(builds, 1),

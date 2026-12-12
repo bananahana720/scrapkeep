@@ -110,7 +110,7 @@ const TABLE := {
 	"clean_break": {"maker": "redjaw", "base": "weapon", "rarity": "rare", "trigger": "on_kill", "stack": "capped", "cap": 1,
 		"tags": ["kinetic", "chain"], "punch": 10.0, "verb": "Kills burst and hit nearby machines", "text": "Each kill bursts, hitting nearby machines",
 		"effect": {"do": "burst", "radius": 6.0, "damage": 10.0}},
-	"tracer_round": {"maker": "fleet_surplus", "touches": "fire", "base": "weapon", "rarity": "common", "stack": "linear", "cap": 5, "tags": ["anchor"],
+	"tracer_round": {"maker": "fleet_surplus", "touches": "fire", "base": "weapon", "rarity": "common", "stack": "linear", "cap": 5, "tags": ["anchor", "heat"],
 		"verb": "Shots reach 8% farther", "text": "+8% weapon range", "mods": {"weapon_range": 1.08}},
 	"impact_driver": {"maker": "redjaw", "touches": "fire", "base": "weapon", "rarity": "rare", "tier": 2, "trigger": "on_rebound", "stack": "linear", "cap": 3,
 		"tags": ["kinetic", "speed"], "punch": 6.0, "verb": "Bounces hit machines like a shot", "text": "Bounces off machines hit like a shot",

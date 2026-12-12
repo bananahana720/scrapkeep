@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Parts := preload("res://src/build/parts.gd")
+const Synergies := preload("res://src/build/synergies.gd")
 const PartDef := preload("res://src/build/part_def.gd")
 const Items := preload("res://src/build/items.gd")
 const ItemGen := preload("res://src/build/item_gen.gd")
@@ -174,11 +175,17 @@ func _check_label() -> void:
 # so no pilot's kit share moves (offer_weights_test); was kinetic 20, spiral 8, chain 9, anchor 20, mass 37
 # 2026-11-24 (wave 46 E2-09): Brass Drum (speed, split) and Heavy Breech (kinetic, mass); was kinetic 22, split 6, speed 32, mass 38
 const TAG_COUNTS := {"frost": 5, "arc": 16, "kinetic": 23, "split": 7, "spiral": 9, "chain": 11, "anchor": 21,
-	"speed": 33, "mass": 39}
+	"speed": 33, "mass": 39, "heat": 1}
 const KINETIC_SHARE_MAX := 0.25
 
 
 func _check_tag_counts() -> void:
+	var info := func(id: String): return {"tags": Parts.tags_of(id)}
+	var heat := ItemGen.make_id("utility", "common", "heat", "on_rebound")
+	for source in ["tracer_round", heat]:
+		_report("heat joins a separate kinetic part",
+			Synergies.cross_system_awake("thermobaric_dunk", [source, "drop_weight"], info)
+				and not Synergies.cross_system_awake("thermobaric_dunk", [source, source], info), source)
 	var counts := {}
 	var total := 0
 	for part_id in Parts.ids():

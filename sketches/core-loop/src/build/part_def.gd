@@ -5,7 +5,7 @@ const Synergies := preload("res://src/build/synergies.gd")
 
 
 const RARITIES := ["common", "rare", "relic", "evolved"]
-const TAGS := ["frost", "arc", "kinetic", "split", "spiral", "chain", "anchor", "speed", "mass"]
+const TAGS := ["frost", "arc", "kinetic", "split", "spiral", "chain", "anchor", "speed", "mass", "heat"]
 
 @export var id := ""
 @export var display_name := ""

@@ -1,6 +1,7 @@
 # smoke: solo timeout=300s (the composition arm rolls 10,000 builds: about 175 s on an idle box)
 extends SceneTree
 
+const ItemGen := preload("res://src/build/item_gen.gd")
 const PartDef := preload("res://src/build/part_def.gd")
 const Parts := preload("res://src/build/parts.gd")
 const BuildSweep := preload("res://tools/build_sweep.gd")
@@ -26,7 +27,7 @@ const BuildSweep := preload("res://tools/build_sweep.gd")
 const EPS := 1e-6
 # A runtime script error aborts a check function without failing the run, so every
 # check must report: fewer than this many verdicts is itself a failure.
-const EXPECTED_REPORTS := 10
+const EXPECTED_REPORTS := 12
 
 var _failures := 0
 var _reports := 0
@@ -37,6 +38,7 @@ func _initialize() -> void:
 	_check_spike_curve()
 	_check_spike_pool_rule()
 	_check_stack_arm()
+	_check_generated_tags()
 	_check_independent_pairs()
 	_check_compose_arm()
 	if _reports != EXPECTED_REPORTS:
@@ -134,16 +136,28 @@ func _ramp(start: float, step: float, accelerate := false) -> Array:
 	return out
 
 
+func _check_generated_tags() -> void:
+	var invalid: Array = []
+	var count := 0
+	for base in ItemGen.GENERATED_BASES:
+		for rarity in ItemGen.RARITIES:
+			for element in ItemGen.ELEMENTS:
+				for trigger in ItemGen.TEMPLATES:
+					var key := ItemGen.make_id(base, rarity, element, trigger)
+					var row := ItemGen.generated_row(key)
+					var tags: Array = row.get("tags", [])
+					count += 1
+					if tags.is_empty() or tags.size() > 2 or (not element.is_empty() and not element in tags) \
+							or not tags.all(func(tag): return tag in PartDef.TAGS):
+						invalid.append(key)
+	_report("all generated recipes use known tags", count > 0 and invalid.is_empty(),
+		"%d recipes, %d invalid %s" % [count, invalid.size(), invalid.slice(0, 3)])
+
+
 func _check_independent_pairs() -> void:
-	# Reflection keeps the red test runnable before the explicit table exists.
-	var script: Script = load("res://tools/build_sweep.gd")
-	var constants: Dictionary = script.get_script_constant_map()
-	if not constants.has("INDEPENDENT_PAIRS"):
-		var count: int = BuildSweep.unspecified_pairs([["frost"], ["frost"]])
-		_report("missing independent pair control fires", false,
-			"INDEPENDENT_PAIRS is missing; frost/frost -> %d unspecified pair, expected 1" % count)
-		return
 	var bad: Array = []
+	_report("heat and kinetic can launch a heated machine", BuildSweep.pair_outcome("heat", "kinetic") == "rule:thermobaric_dunk",
+		"generated heat should reach the same rule as an authored part")
 	var checked := 0
 	for i in PartDef.TAGS.size():
 		for j in range(i, PartDef.TAGS.size()):
@@ -153,13 +167,13 @@ func _check_independent_pairs() -> void:
 			checked += 1
 			if outcome == "" or outcome != BuildSweep.pair_outcome(b, a):
 				bad.append([a, b])
-	for pair in constants["INDEPENDENT_PAIRS"]:
+	for pair in BuildSweep.INDEPENDENT_PAIRS:
 		if BuildSweep.pair_outcome(pair[0], pair[1]) != "independent":
 			bad.append(pair)
-	var reduced: Array = constants["INDEPENDENT_PAIRS"].duplicate(true)
+	var reduced: Array = BuildSweep.INDEPENDENT_PAIRS.duplicate(true)
 	var removed: bool = reduced.has(["frost", "frost"])
 	reduced.erase(["frost", "frost"])
-	var unspecified: int = script.call("unspecified_pairs", [["frost"], ["frost"]], reduced)
+	var unspecified: int = BuildSweep.unspecified_pairs([["frost"], ["frost"]], reduced)
 	var planted := {"tag3_share": 1.0, "unspecified_pairs": unspecified, "offer_repeats": 0}
 	var problems: Array = BuildSweep.compose_problems(planted)
 	_report("missing independent pair control fires", bad.is_empty() and removed and unspecified == 1 and problems.size() == 1,
