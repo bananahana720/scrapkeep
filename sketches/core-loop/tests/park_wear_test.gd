@@ -81,6 +81,18 @@ func _paint_checks(lanes: Array) -> void:
 	_t.check("a diagonal lane is as wide across as its width says", worn >= expected - 1, "%d worn pixels across, about %d expected" % [worn, expected])
 	_t.check("a lane running off the map edge paints its on-map part", _luma(image, ParkTerrain.HALF - 10.0, 0) < GREY - VISIBLE_STEP,
 		"%.3f" % _luma(image, ParkTerrain.HALF - 10.0, 0))
+	var long := _lane("haul", [[-400, 400], [400, 400]])
+	var approach := _image()
+	ParkTerrain.paint_wear(approach, [long])
+	var middle := _luma(approach, 0, 400)
+	for x in [-394, 394]:
+		_t.check("a long lane reads one width inside either entrance %d" % x, absf(_luma(approach, x, 400) - middle) < VISIBLE_STEP)
+	var fork := _image()
+	ParkTerrain.paint_wear(fork, [long, _lane("cross", [[0, 300], [0, 500]])])
+	_t.near("crossings keep the same paint depth", _luma(fork, 0, 400), middle)
+	_t.near("a lane still feathers to bare ground", _luma(fork, 400, 400), GREY)
+	var center := Vector2i.ONE * (fork.get_width() >> 1)
+	_t.near("wear leaves the terrain blend intact", fork.get_pixelv(center + Vector2i(0, 400)).a, fork.get_pixelv(center).a)
 	var edge := int(ParkTerrain.HALF) + ParkTerrain.FEATHER_MARGIN
 	_t.check("a lane running off one edge does not come back on the opposite edge",
 		is_equal_approx(_luma(image, -edge, 0), GREY) and is_equal_approx(_luma(image, 0, -edge), GREY), "%.3f, %.3f" % [_luma(image, -edge, 0), _luma(image, 0, -edge)])

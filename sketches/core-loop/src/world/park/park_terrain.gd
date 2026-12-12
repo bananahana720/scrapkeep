@@ -50,8 +50,6 @@ const WEAR_DARKEN := 0.23
 const WEAR_CORE := 0.25
 const WEAR_RIPPLE := 0.21
 const WEAR_RIPPLE_PER_M := 0.23
-const WEAR_FADE_IN := 0.10
-const WEAR_FADE_OUT_FROM := 0.82
 const COLOR_ALPHA_BYTE := 127
 const BITE_G2 := 4.0 * STEP * STEP * (1.0 / (PylonBite.FACE * PylonBite.FACE) - 1.0)
 const COLLISION_DISABLED := 0
@@ -471,6 +469,7 @@ func _load_tints(path: String) -> void:
 static func paint_wear(tints: Image, rows: Array) -> void:
 	var origin := Vector2i.ONE * (int(HALF) + FEATHER_MARGIN)
 	var size := tints.get_size()
+	var strength := {}
 	for row: Dictionary in rows:
 		var line := PackedVector2Array()
 		for p in row["points"]:
@@ -482,7 +481,7 @@ static func paint_wear(tints: Image, rows: Array) -> void:
 			continue
 		var half_mean: float = float(row["width_m"]) * 0.5
 		var reach := half_mean * (1.0 + WEAR_RIPPLE)
-		var strength := {}
+		var fade := minf(2.0 * half_mean, length * 0.5)
 		var base := 0.0
 		for i in range(1, line.size()):
 			var a := line[i - 1]
@@ -501,17 +500,13 @@ static func paint_wear(tints: Image, rows: Array) -> void:
 					var edge := 1.0 - smoothstep(WEAR_CORE, 1.0, at.distance_to(a + seg * along) / half)
 					if edge <= 0.0:
 						continue
-					var t := arc / length
-					var depth := smoothstep(0.0, WEAR_FADE_IN, t) * (1.0 - smoothstep(WEAR_FADE_OUT_FROM, 1.0, t))
+					var depth := smoothstep(0.0, fade, minf(arc, length - arc))
 					var pixel := Vector2i(x, z) + origin
 					strength[pixel] = maxf(strength.get(pixel, 0.0), depth * edge)
 			base += seg_len
-		for pixel: Vector2i in strength:
-			var tint := tints.get_pixelv(pixel)
-			var old_alpha := tint.a
-			tint = tint.darkened(float(strength[pixel]) * WEAR_DARKEN)
-			tint.a = old_alpha
-			tints.set_pixelv(pixel, tint)
+	for pixel: Vector2i in strength:
+		var amount := float(strength[pixel]) * WEAR_DARKEN
+		tints.set_pixelv(pixel, tints.get_pixelv(pixel).darkened(amount))
 
 
 func _normal_y(i: int, j: int) -> float:
