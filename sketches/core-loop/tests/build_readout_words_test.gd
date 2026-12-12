@@ -41,11 +41,11 @@ func _banned_in(words: String) -> Array:
 	return BANNED.filter(func(word): return word in words)
 
 
-func _press(code: Key) -> void:
+func _press(code: Key, pressed := true) -> void:
 	var key := InputEventKey.new()
 	key.keycode = code
 	key.physical_keycode = code
-	key.pressed = true
+	key.pressed = pressed
 	Input.parse_input_event(key)
 	Input.flush_buffered_events()
 
@@ -187,12 +187,14 @@ func _run() -> void:
 	var opened: bool = view.popup_visible()
 	_press(KEY_ESCAPE)
 	await process_frame
+	_press(KEY_ESCAPE, false)
 	_report("Esc closes the popup", opened and not view.popup_visible(), "open before %s, open after %s" % [opened, view.popup_visible()])
 	view._popup.popup_centered()
 	await process_frame
 	await process_frame
 	_press(KEY_Q)
 	await process_frame
+	_press(KEY_Q, false)
 	_report("another key leaves it open", view.popup_visible(), "Q")
 
 	print("build_readout_words_test: %s (%d checks)" % ["PASS" if _failures == 0 else "FAIL (%d)" % _failures, _checks])
