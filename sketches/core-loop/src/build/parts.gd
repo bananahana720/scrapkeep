@@ -85,7 +85,7 @@ const CATALOGUE := {
 		"text": "+10% jump speed", "icon": "mobility",
 		"rarity": "common", "tier": 1, "family": "mobility", "class_id": "pylon_engineer", "tags": ["spiral"],
 		"mods": {"jump_speed": 1.1}},
-	"drop_weight": {"maker": "moss", "name": "Drop Weight", "verb": "Post-smash, knocked machines hit 25% harder", "pitch": "Knocks hit harder", "touches": "haul",
+	"drop_weight": {"maker": "moss", "name": "Drop Weight", "verb": "Smash collisions hit 25% harder", "pitch": "Knocks hit harder", "touches": "haul",
 		"text": "After a smash, knocked machines hit 25% harder", "icon": "mobility",
 		"rarity": "common", "tier": 1, "family": "mobility", "tags": ["mass"],
 		"trigger": "on_smash", "stack": "linear", "cap": 3,

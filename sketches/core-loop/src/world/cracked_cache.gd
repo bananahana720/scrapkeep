@@ -211,7 +211,7 @@ func gauge() -> float:
 
 
 func terms() -> String:
-	return "three parts"
+	return "pick one part"
 
 
 func broken() -> bool:
@@ -267,6 +267,7 @@ func fire() -> bool:
 	if spent or state == PICKING:
 		return false
 	state = PICKING
+	prompt.anchor.hide()
 	var lid_target := _lid.position + Vector3(0.0, 0.6, -0.4)
 	var animate := EnemyMotion.motion_scale > 0.0 and is_inside_tree()
 	if animate:
@@ -311,12 +312,10 @@ func fire() -> bool:
 			var ptw := ped.create_tween()
 			ptw.tween_interval(float(i) * 0.06)
 			ptw.tween_property(ped, "position:y", top_y, 0.26).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-		var d: Resource = Parts.def(offers[i])
+		var d: Resource = Parts.offer_def(offers[i], ctx.run.parts)
 		var rarity: String = d.rarity if d != null else "common"
 		_set_gem(p["gem"], rarity)
-		var words := Parts.display_name(offers[i]).split(" ", false)
-		var icon: String = "cat_" + (d.icon_category if d != null and d.icon_category != "" else "utility")
-		p["label"].set_parts(" ".join(words.slice(0, WorldPrompt.TITLE_WORDS)), "", icon)
+		p["label"].set_parts(Parts.display_name(offers[i]), d.verb, Parts.icon_of(offers[i]))
 	return true
 
 

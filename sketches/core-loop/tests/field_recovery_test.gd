@@ -134,12 +134,16 @@ func _run() -> void:
 					continue
 				_t.eq("Opening the lid leaves the choice open", run.bonus_cores, cores)
 				_t.eq("Looking at the choices cannot give equipment", Gear.active(run), gear_before)
+				await _choice_labels(game, device, true)
+				await _choice_labels(game, device, false)
 				var left: Vector3 = device.to_global(Cache.PEDESTALS.front())
 				left.y = game.ctx.terrain.height(left.x, left.z) + 1.03
 				game.player.reset_to(left)
 				for tick in 4:
 					await physics_frame
 				_t.check("Rolling over the left stand grants its part", device.spent and device.taken == device.offers[0] and device.taken in run.parts)
+				game.hud.place_prompts(root.get_visible_rect().size, true)
+				_t.check("Claiming clears the whole display", not game.hud.prompt_rects.keys().any(device.is_ancestor_of))
 				var parts: int = run.parts.size()
 				device.take(0)
 				_t.eq("Another contact cannot take the same part", run.parts.size(), parts)
@@ -186,6 +190,35 @@ func _run() -> void:
 	game.free()
 	await process_frame
 	quit(_t.verdict())
+
+
+func _choice_labels(game, device, front: bool) -> void:
+	var heading: Vector3 = device.global_basis.z
+	_approach(game, device, 6.0 if front else -10.0)
+	game.camera.snap(-heading if front else heading, -0.18)
+	for tick in 3:
+		await physics_frame
+	await process_frame
+	game.hud.place_prompts(root.get_visible_rect().size, true)
+	var labels := []
+	for prompt in game.hud.prompt_rects:
+		if device.is_ancestor_of(prompt):
+			labels.append(prompt)
+	labels.sort_custom(func(a, b): return a.position.x < b.position.x)
+	var names: Array = labels.map(func(p): return p.parts().title)
+	var expected: Array = device.offers.map(Parts.display_name)
+	if not front:
+		expected.reverse()
+	var view := "%s from %s" % [device.id, "front" if front else "behind"]
+	_t.eq("Read all three parts in shelf order at " + view, names, expected)
+	for i in labels.size():
+		var prompt = labels[i]
+		var pick: String = device.offers[i if front else 2 - i]
+		var action: String = Parts.offer_def(pick, game.run.parts).verb
+		_t.check("See what the part does at " + view, action != "" and action in prompt.shown_lines(), str(prompt.shown_lines()))
+		_t.check("The letters fit the case at " + view, prompt.text_width() <= prompt.size.x)
+		if i > 0:
+			_t.check("Painted edges clear each other at " + view, labels[i - 1].get_rect().end.x + 24.0 <= prompt.position.x)
 
 
 func _approach(game, device, advance: float, speed := 0.0) -> void:

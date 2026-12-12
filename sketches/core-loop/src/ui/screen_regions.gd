@@ -12,7 +12,7 @@ const SIDE_MARGIN := 0.06
 const TOAST_ROWS := 1
 const MAX_PROMPTS := 3
 const PROMPT_WIDTH := 360.0
-const PROMPT_GAP := 12.0
+const PROMPT_GAP := 28.0
 const PROMPT_GROUP := "world_prompt"
 
 

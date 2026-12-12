@@ -612,14 +612,7 @@ func setup(game_ref) -> void:
 	game.events.event_started.connect(_end_event_line)
 	game.events.event_announced.connect(_on_event_announced)
 	game.events.stage_content_cleared.connect(func(_reason: String): _waiting_incoming.clear())
-	game.events.part_gained.connect(func(part_id: String, source: String):
-		part_name.show_part(part_id)
-		if game.flow != null and game.flow.in_play() and source != "starting_loadout" \
-				and not FieldTips.fight_live(game.flow) and not _engaged \
-				and (why_callout == null or not why_callout.fight()):
-			var story := PickupLines.story_line(part_id)
-			if story != "" and pickup_lines != null and pickup_lines.lines.is_empty():
-				pickup_lines.show_line(story, UiTokens.TEXT, 0, 2.2))
+	game.events.part_gained.connect(func(part_id: String, _source: String): part_name.show_part(part_id))
 	game.events.warden_engaged.connect(func(_stage: int): _begin_engagement(true))
 	game.events.boss_arena_entered.connect(_seat_boss_plate)
 	game.events.beacon_unsealed.connect(func(_stage: int): _begin_engagement(false))
@@ -1682,6 +1675,7 @@ static func _clamp_fraction(gate) -> float:
 
 
 func place_prompts(size: Vector2, playing: bool) -> void:
+	var previous := prompt_rects.keys()
 	prompt_rects.clear()
 	var cam: Camera3D = game.camera.cam
 	var ball: Vector3 = game.player.shown_position()
@@ -1689,26 +1683,26 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 	for prompt in get_tree().get_nodes_in_group(ScreenRegions.PROMPT_GROUP):
 		if prompt.owner_placed:
 			continue
-		prompt.visible = false
 		if not playing or prompt.is_empty():
 			continue
 		var at: Vector3 = prompt.anchor_point()
 		if at == Vector3.INF or cam.is_position_behind(at):
 			continue
-		var d: float = cam.global_position.distance_to(at)
-		if d <= prompt.reach:
+		var d := ball.distance_to(at)
+		if d <= prompt.reach + (1.5 if prompt.visible else 0.0):
 			near.append([d, prompt, at])
 	if near.size() > 1:
 		near.sort_custom(func(a, b): return a[0] < b[0])
 	var taken: Array[Rect2] = []
-	if pickup_lines.rect().has_area():
-		taken.append(pickup_lines.rect())
+	var pickups: Rect2 = pickup_lines.rect()
+	if pickups.has_area():
+		taken.append(pickups)
 	var band_placed := 0
 	for entry in near:
 		if band_placed >= ScreenRegions.MAX_PROMPTS:
 			break
 		var prompt: Label = entry[1]
-		prompt.near = ball.distance_to(entry[2]) <= prompt.detail_range
+		prompt.near = entry[0] <= prompt.detail_range + (1.5 if prompt.near and prompt.visible else 0.0)
 		var spot := prompt_spot(prompt, cam.unproject_position(entry[2]), size, taken)
 		if spot.size == Vector2.ZERO:
 			continue
@@ -1718,6 +1712,9 @@ func place_prompts(size: Vector2, playing: bool) -> void:
 		band_placed += 1
 		taken.append(spot)
 		prompt_rects[prompt] = spot
+	for prompt in previous:
+		if is_instance_valid(prompt) and not prompt.owner_placed and not prompt_rects.has(prompt):
+			prompt.hide()
 
 
 static func prompt_spot(prompt, at: Vector2, size: Vector2, taken: Array[Rect2]) -> Rect2:
@@ -1747,7 +1744,7 @@ static func free_spot(want: Rect2, placed: Array[Rect2], band: Rect2) -> Rect2:
 	for y in rows:
 		for x in xs:
 			var spot := Rect2(Vector2(x, y), want.size)
-			if not band.grow(0.5).encloses(spot) or placed.any(func(r): return r.intersects(spot)):
+			if not band.grow(0.5).encloses(spot) or placed.any(func(r): return r.grow(gap - 0.01).intersects(spot)):
 				continue
 			var cost: float = absf(x - want.position.x) + 4.0 * absf(y - want.position.y)
 			if cost < best_cost:

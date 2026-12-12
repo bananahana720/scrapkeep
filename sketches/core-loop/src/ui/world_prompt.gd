@@ -61,7 +61,7 @@ func attach(anchor_node: Node3D, anchor_offset: Vector3, show_within: float) -> 
 
 
 func anchor_point() -> Vector3:
-	return anchor.global_position + offset if is_instance_valid(anchor) and anchor.is_inside_tree() else Vector3.INF
+	return anchor.global_position + offset if is_instance_valid(anchor) and anchor.is_visible_in_tree() else Vector3.INF
 
 
 func set_parts(title_text: String, detail_text := "", icon_id := DEFAULT_ICON) -> void:

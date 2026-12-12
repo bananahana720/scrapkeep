@@ -130,7 +130,29 @@ func _words(line: String) -> int:
 	return line.split(" ", false).size()
 
 
+func _shelves() -> void:
+	var label := WorldPrompt.new()
+	label.near = true
+	var ids := Parts.all_rows().keys()
+	ids.append_array(Relics.all_ids().map(Relics.part_of))
+	var total := 0
+	for id in ids:
+		var item := Parts.def(id)
+		if item == null:
+			_report(id, false, "Cannot price this part")
+			continue
+		for level in range(1, maxi(1, item.levels.size()) + 1):
+			var part := Parts.def_at(id, level)
+			label.set_parts(Parts.display_name(id), part.verb, Parts.icon_of(id))
+			_report("%s L%d fits on the stand" % [id, level], not part.verb.is_empty() and label.text_width() <= label.shown_extent().x,
+				"%s takes %d px" % [part.verb, label.text_width()])
+			total += 1
+	_report("every offer has a shelf label", total >= ids.size(), "%d offers for %d parts" % [total, ids.size()])
+	label.free()
+
+
 func _run() -> void:
+	_shelves()
 	# Planted failures: each check must go red on a broken row, or its green below means nothing.
 	var broken := ["Pure cost: Stockpile; rebound", "Wrecking Ball evolved: grapple the enemies", "Hit the pocket, may refund and recharge"]
 	_report("plant banned words", _banned_in(broken).size() >= 8, "the banned-word scan found %d hits in a planted row" % _banned_in(broken).size())

@@ -28,7 +28,7 @@ const TABLE := {
 		"effect": {"do": "grant_charge", "slot": "movement", "every": 6.0}},
 
 	"pin_setter": {"maker": "redjaw", "touches": "fire", "base": "weapon", "rarity": "uncommon", "trigger": "on_smash", "stack": "linear", "cap": 3,
-		"tags": ["kinetic"], "punch": 5.0, "bwl": true, "verb": "Post-smash, knocked machines hit 50% harder", "text": "After a smash, knocked machines hit 50% harder",
+		"tags": ["kinetic"], "punch": 5.0, "bwl": true, "verb": "Smash collisions hit 50% harder", "text": "After a smash, knocked machines hit 50% harder",
 		"effect": {"do": "pin_bonus", "bonus": 0.5, "window": 1.5}},
 	"spring_hull": {"maker": "spillway_works", "base": "defense", "rarity": "common", "trigger": "on_rebound", "stack": "linear", "cap": 5,
 		"tags": ["mass", "speed"], "bwl": true, "verb": "Bounces speed you up", "text": "Each bounce adds 15% speed, to a limit",
@@ -40,7 +40,7 @@ const TABLE := {
 		"tags": ["speed"], "bwl": true, "verb": "Bounces refill your air jump", "text": "Bounces refill your air jump",
 		"effect": {"do": "air_jump", "every": 0.5}},
 	"ten_pin": {"maker": "redjaw", "touches": "fire", "base": "weapon", "rarity": "rare", "trigger": "on_smash", "stack": "capped", "cap": 3,
-		"tags": ["kinetic", "chain"], "punch": 10.0, "bwl": true, "verb": "Post-smash, knocked machines knock three more",
+		"tags": ["kinetic", "chain"], "punch": 10.0, "bwl": true, "verb": "Smashes bowl over three more machines",
 		"text": "After a smash, knocked machines knock three more", "effect": {"do": "pin_chain", "count": 3, "speed": 9.0, "window": 1.5}},
 	"ballast_drum": {"maker": "fleet_surplus", "touches": "roll", "base": "defense", "rarity": "common", "stack": "linear", "cap": 5, "tags": ["mass"], "bwl": true,
 		"verb": "Adds 40 heft at once", "text": "Adds 40 heft the moment you take it", "effect": {"do": "ballast", "mass": 40}},

@@ -20,6 +20,8 @@ const PLATE_PAD_X := 18.0
 const PLATE_PAD_Y := 5.0
 const BOTTOM_INSET := 6.0
 const ACCENT_W := 4.0
+const PIP_WIDTH := 14.0
+const PLATE_EXTRA := PLATE_PAD_X * 2.0 + PIP_WIDTH + 10.0
 
 const MAKER_QUIPS := {
 	"louvre": "Fleet Surplus. Vents hot, bills twice.",
@@ -90,9 +92,13 @@ func show_line(words: String, tint: Color, row: int, life: float) -> void:
 	queue_redraw()
 
 
+static func _height(rows: int) -> float:
+	return ROW * rows + RISE + PLATE_PAD_Y * 2.0 + BOTTOM_INSET
+
+
 func layout(size_now: Vector2, rows: int) -> void:
 	var bottom := ScreenRegions.rect("bottom", size_now)
-	size = Vector2(WIDTH, ROW * rows + RISE + PLATE_PAD_Y * 2.0 + BOTTOM_INSET)
+	size = Vector2(WIDTH, _height(rows))
 	position = Vector2(float(UiTokens.GAP_L), bottom.position.y - size.y - float(UiTokens.GAP_S))
 
 
@@ -133,9 +139,12 @@ func rect() -> Rect2:
 		return Rect2()
 	var font := UiFonts.bold()
 	var wide := 0.0
+	var rows := 0
 	for line in lines:
-		wide = maxf(wide, font.get_string_size(String(line[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x * SWELL)
-	return Rect2(position, Vector2(maxf(size.x, wide + OUTLINE), size.y))
+		wide = maxf(wide, font.get_string_size(String(line[0]), HORIZONTAL_ALIGNMENT_LEFT, -1, ceili(FONT * SWELL)).x)
+		rows = maxi(rows, int(line[2]) + 1)
+	var h := _height(rows)
+	return Rect2(position + Vector2.DOWN * (size.y - h), Vector2(maxf(size.x, wide + PLATE_EXTRA), h))
 
 
 func drawn_words() -> PackedStringArray:
@@ -178,16 +187,15 @@ func _draw() -> void:
 		var px := int(round(FONT * scale_now))
 		var words := String(line[0])
 		var text_size := font.get_string_size(words, HORIZONTAL_ALIGNMENT_LEFT, -1, px)
-		var pip_w := 14.0
-		var at := Vector2(PLATE_PAD_X + pip_w + 8.0, base)
+		var at := Vector2(PLATE_PAD_X + PIP_WIDTH + 8.0, base)
 		var tint := UiTokens.lift_contrast(line[1] as Color, keeper_fill, 4.5)
 		var box := Rect2(
 			Vector2(0.0, base - font.get_ascent(px) - PLATE_PAD_Y),
-			Vector2(minf(size.x, text_size.x + PLATE_PAD_X * 2.0 + pip_w + 10.0), font.get_height(px) + PLATE_PAD_Y * 2.0)
+			Vector2(minf(size.x, text_size.x + PLATE_EXTRA), font.get_height(px) + PLATE_PAD_Y * 2.0)
 		)
 		UiDraw.hand_plate(self, box, UiTokens.Hand.KEEPER, alpha)
 		var fg_alpha := FlashGuard.info(alpha)
-		var pip_rect := Rect2(Vector2(PLATE_PAD_X, box.get_center().y - pip_w * 0.5), Vector2(pip_w, pip_w))
+		var pip_rect := Rect2(Vector2(PLATE_PAD_X, box.get_center().y - PIP_WIDTH * 0.5), Vector2(PIP_WIDTH, PIP_WIDTH))
 		UiDraw.icon(self, diamond, pip_rect, Color(tint, fg_alpha))
 		draw_string_outline(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, OUTLINE, Color(UiDraw.OUTLINE, alpha))
 		draw_string(font, at, words, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(tint, fg_alpha))

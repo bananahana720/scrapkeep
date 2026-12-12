@@ -103,7 +103,7 @@ func _check_table() -> void:
 		[AbilityState.SMASH, "stamp_ink", "mind_glass", "Ink Heart"])
 	_t.eq("double entry is the line swap", [Relics.slot_of("double_entry"), Relics.swap_of("double_entry"), Relics.row("double_entry")["maker"], Relics.row("double_entry")["name"]],
 		[AbilityState.LINE, "link_double", "fleet_surplus", "Double Entry"])
-	_t.eq("ink heart text", Relics.row("ink_heart")["text"], "Stamped machines refill pressure on balance due")
+	_t.eq("ink heart text", Relics.row("ink_heart")["text"], "Balance Due gains pressure per stamp")
 	_t.eq("double entry text", Relics.row("double_entry")["text"], "Settled clips jump to one fresh machine")
 	_t.check("both texts say machines or clips, never bodies", not "bodies" in String(Relics.row("ink_heart")["text"]) and not "bodies" in String(Relics.row("double_entry")["text"]), "")
 	_t.eq("the ink stamp keeps the stamp flavour and the smash icon", [AbilityState.ABILITIES["stamp_ink"]["flavour"], AbilityState.ABILITIES["stamp_ink"]["icon"]],
