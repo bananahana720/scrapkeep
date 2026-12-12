@@ -1,6 +1,8 @@
 extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
+const Gear := preload("res://src/core/field_tools.gd")
+const Foley := preload("res://src/presentation/foley_audio.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
@@ -26,13 +28,7 @@ const ClassDef := preload("res://src/core/class_def.gd")
 # scripts/gate/sound-recipes-receipt.mjs runs this test and turns the output into the receipt.
 
 const PLANT_ID := "plant_recipe_removed"
-# The world 1 named cues counted today. A change that adds or drops world 1 cues updates this on purpose.
-# Wave 44: 182 -> 197, the three motif cues (gauge, line skill, ultimate peak) are judged once per class motif, 3 -> 18.
-# Wave 46 A1: 197 -> 202, own cues for kindness_offered, sluice_warning, sluice_open, quick_sync and shift_over.
-# Wave 46 E3-04: 202 -> 219, own cues for 14 pilot cadence facts, 2 Nixie tube rail relay clacks, and site_flip.
-# Wave 52 XP-4: 219 -> 221, own cues for neutral Old Works facts launcher_charging (steam_whistle_rise) and reactor_vented (reactor_vent_sine_plume).
-# Phase 2 W2: 221 -> 227, own cues for biome elite affixes.
-const CUES_PINNED := 227
+const CUES_PINNED := 231
 const CLASS_SYMBOLS := ["class_motif", "class_break", "motif_release", "mind_quote", "motif_accumulate", "motif_line", "motif_stinger"]
 # Real recipes the plant checks bake something longer than the fallback blip.
 const REAL_IDS := ["slam_boom", "found_chime", "threat_whistle"]
@@ -50,6 +46,7 @@ func _initialize() -> void:
 	for cue in _sorted(cues.keys()):
 		var c: Dictionary = cues[cue]
 		print("CUE %s" % JSON.stringify({"cue": cue, "own": c.own, "how": c.how, "plays": c.plays, "facts": c.facts.size(), "fact": c.facts[0]}))
+	_t.eq("every named sound has its own recording or recipe", short, [])
 	_t.eq("the world 1 named cue count is the pinned one", cues.size(), CUES_PINNED)
 	# The plant: one world 1 fact whose cue has a recipe now names an id with no recipe (its recipe removed).
 	var victim := ""
@@ -107,6 +104,9 @@ static func named_cues(facts: Dictionary, w1: Dictionary) -> Dictionary:
 # The contexts a named id is judged in: none for a concrete id; each class motif for a class symbol;
 # each faction, and each class motif under it, for faction_arrival.
 static func _contexts(wanted: String) -> Array:
+	if wanted == "field_tool":
+		var tool := Gear.for_world(1)
+		return ["find", "fit", "armed", "active"].map(func(phase): return {"tool": tool, "phase": phase})
 	var motifs: Array = ClassDef.all().map(func(d): return String(d.motif))
 	if wanted in CLASS_SYMBOLS:
 		return motifs.map(func(m): return {"motif": m})
@@ -136,6 +136,10 @@ static func _own(cue: String, music: bool, fallback: String) -> Dictionary:
 	if music:
 		var has := MusicRows.CUES.has(cue)
 		return {"own": has, "how": "music row" if has else "no music row", "plays": cue if has else "nothing"}
+	if cue.begins_with("field_" + Gear.for_world(1) + "_"):
+		var stream := Foley.stream(cue)
+		var audible := stream != null and not stream.stereo and stream.get_length() > 0.2
+		return {"own": audible, "how": "spatial recording", "plays": cue if audible else "nothing"}
 	if SfxBank.plays_own(cue):
 		return {"own": true, "how": "own sound", "plays": cue}
 	if fallback != "" and fallback != cue:
