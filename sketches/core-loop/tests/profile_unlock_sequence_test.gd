@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Secrets := preload("res://src/core/secrets.gd")
 const Game := preload("res://src/game.gd")
 const PilotStory := preload("res://src/core/pilot_story.gd")
 const Profile := preload("res://src/core/profile.gd")
@@ -148,6 +149,12 @@ func _breach_wire(stage: int, world: int, wire: String, spot: Dictionary, rogue:
 	_game.flow.enter_stage(stage, Vector3.ZERO, false)
 	await _frames(6)
 	var wall := Vector2(spot.at[0], spot.at[1])
+	var spawn: Vector3 = _game.ctx.terrain.spawn_point(stage)
+	var heading: Vector3 = _game.ctx.terrain.entry_heading(stage)
+	var entry := Vector2(spawn.x, spawn.z)
+	var ahead: Vector2 = entry + Vector2(heading.x, heading.z) * _game.ctx.tuning.f("cruise") * 3.0
+	_t.check("Keep the opening roll clear of " + spot.site,
+		wall.distance_to(Geometry2D.get_closest_point_to_segment(wall, entry, ahead)) > Secrets.RADIO_HEAR_M)
 	var here: Vector3 = _game.player.shown_position()
 	var hidden: bool = not _game.codex.known(wire)
 	if hidden:

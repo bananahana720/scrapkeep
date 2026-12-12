@@ -106,7 +106,7 @@ const WORLD_RUNGS := {
 	"crown_mark_patch": {"name": "Patch's Crown Mark", "text": "Quiet the Mind flying Patch.", "act": 3, "gate_rung": "waking_stilled", "pilot": "line_splicer",
 		"when": {"earned": "crown_mark_patch"}, "stamp": "LOGGED", "pays": {"mark": "crown_mark_patch"}},
 	"patch_backdoor": {"name": "Unsigned Trail", "text": "Find all three wire rooms along the trail.", "act": 3, "gate_rung": "brindle_routed",
-		"hidden_until_stamped": true, "when": {"earned": "ach_patch_trail"}, "stamp": "FOUND", "pays": {"mark": "patch_backdoor"}},
+		"hidden_until_stamped": true, "when": {"earned": "patch_spliced"}, "stamp": "FOUND", "pays": {"mark": "patch_backdoor"}},
 }
 
 const WORLD_CARDS := [

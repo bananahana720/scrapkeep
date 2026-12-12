@@ -124,6 +124,12 @@ func _gp5_1_sequence() -> void:
 	var reloaded := Profile.new(profile.path)
 	reloaded.load_profile()
 	_t.eq("GP5-1 the saved file holds all seven", _open(reloaded), ClassDef.all().map(func(d): return d.id))
+	var trail := Profile.new("%s/pilot_locks_trail.json" % _game.storage_dir)
+	_t.check("Legacy trail award saved", trail.load_profile() and trail.earn("ach_patch_trail", NOW) and trail.save())
+	_t.check("Legacy trail keeps its original completion date", trail.load_profile() and trail.earned_at("patch_spliced") == int(NOW))
+	var old_progress := _progress(trail)
+	_t.eq("The old trail earns the same seat", _open(trail), [SABLE, PATCH])
+	old_progress.free()
 	var legacy_path := "%s/pilot_locks_legacy_six.json" % _game.storage_dir
 	var f := FileAccess.open(legacy_path, FileAccess.WRITE)
 	f.store_string(JSON.stringify({

@@ -220,6 +220,20 @@ func _check_wire_hint() -> void:
 	_bubble._process(0.1)
 	_t.check("The same rogue never repeats the directions", not _bubble.visible)
 
+	_game.flow.enter_stage(2, Vector3.ZERO, false)
+	await physics_frame
+	_game.presentation.flourish.stop_all()
+	_bubble._process(0.1)
+	_t.check("The Flume crew is still talking", _bubble.visible and _bubble.caller() != "patch", _bubble.text)
+	events.pressure_changed.emit(0.85)
+	events.enemy_killed.emit("rogue_crane", Vector3.ZERO, 0)
+	_game.ctx.screen_busy.fight_over()
+	_bubble._process(MossBubble.CALL_BREATHE_S + 0.1)
+	_bubble._process(0.5)
+	var flume := PilotStory.patch_spot("patch.wire.w1", _game.run.run_seed, "park_flume")
+	_t.check("A route clue takes the next quiet beat without a key press", _bubble.visible and flume.call in _bubble.text, _bubble.text)
+	_quiet()
+
 
 func _check_w2_w3_act_briefings() -> void:
 	_quiet()

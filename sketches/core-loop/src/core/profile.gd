@@ -622,8 +622,13 @@ func _read() -> Dictionary:
 		doc[key] = parsed[key]
 	doc["schema"] = SCHEMA
 	doc["generation"] = int(doc["generation"])
-	for id in doc["achievements"]:
-		doc["achievements"][id] = int(floorf(doc["achievements"][id]))
+	var earned: Dictionary = doc["achievements"]
+	for id in earned:
+		earned[id] = int(floorf(earned[id]))
+	if earned.has("ach_patch_trail"):
+		var at: int = earned["ach_patch_trail"]
+		earned["patch_spliced"] = mini(at, earned.get("patch_spliced", at))
+		earned.erase("ach_patch_trail")
 	_retire_cosmetics(doc)
 	_sanitize_records(doc)
 	return {"state": "ok", "doc": doc, "from_version": from_version, "bytes": bytes}

@@ -258,6 +258,20 @@ func _game() -> void:
 	var kept := Secrets.WORLD_CODEX[1].filter(func(id): return disk.known(id)).size()
 	_t.eq("the finds are on disk", kept, broken)
 	disk.queue_free()
+	game.bot_driven = false
+	for world in [1, 2, 3]:
+		game.codex.mark_known("patch.rogue.w%d" % world)
+		game.flow.enter_stage(2 * world - 1, Vector3.ZERO, false)
+		await physics_frame
+		var wire := "patch.wire.w%d" % world
+		var sites: Array = game.world.activities.sites.filter(func(s): return s.row_id == wire)
+		_t.eq("One workshop for " + wire, sites.size(), 1)
+		if sites.is_empty():
+			continue
+		var rack: Node3D = sites[0].get_node_or_null("WireRack")
+		var station: String = ["Kettle", "Switchboard", "Dish"][world - 1]
+		_t.check("The workshop contains the " + station, rack != null and rack.get_node_or_null(station) is MeshInstance3D)
+		_t.eq("Patch plays dead only beside the kettle", rack != null and rack.has_node("AnimatedPilot"), world == 1)
 	game.queue_free()
 	await process_frame
 

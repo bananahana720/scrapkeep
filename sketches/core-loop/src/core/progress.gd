@@ -34,6 +34,7 @@ var _rows_on := {}
 var _active_rows := {}
 var _codex
 var _board_before: Array = []
+var _camp_story := {}
 var _wo_tracker := {}
 var _wo_shift_paid := {}
 var _story_chapter_hook := Callable()
@@ -41,6 +42,12 @@ var _killed_by_kind := {}
 var _killed_any: Array = []
 var _pending_profile_save := false
 var _pending_save_idle := 0.0
+
+
+func take_camp_story() -> Dictionary:
+	var story := _camp_story
+	_camp_story = {}
+	return story
 
 
 func set_story_chapter_hook(resolver: Callable) -> void:
@@ -384,6 +391,7 @@ func _fact(signal_name: String, names: Array, values: Array) -> void:
 		_won = false
 		_board_before = ShiftBoard.stamped_ids(_profile)
 		board_line = ""
+		_camp_story.clear()
 		_wo_shift_paid.clear()
 		if _run != null:
 			for sid in WorkOrders.SHIFT_ORDERS:
@@ -451,7 +459,8 @@ func _record_run_habits() -> void:
 		if pilot_id != "":
 			_profile.add_stat("habit.pilot_runs." + pilot_id, 1.0)
 			if _won and _run_tier_now() >= 1:
-				PilotStory.record_overtime(pilot_id, _run_tier_now(), _profile)
+				_camp_story.hard_clear = _run_tier_now()
+				PilotStory.record_overtime(pilot_id, _camp_story.hard_clear, _profile)
 		if _run.has_method("heft_class") and int(_run.call("heft_class")) >= 4:
 			_profile.add_stat("habit.runs_heft_high", 1.0)
 		var is_cursed := false
@@ -470,6 +479,9 @@ func _complete_work_order(order_id: String) -> void:
 		return
 	var result: Variant = _profile.transact(_complete_work_order_now.bind(order_id))
 	if result is Dictionary and not (result as Dictionary).is_empty():
+		_camp_story.order_done = [order_id]
+		if not result.new_license_tiers.is_empty():
+			_camp_story.licenses_up = [result.maker]
 		work_order_changed.emit(order_id, "completed", result)
 		_notify_story_chapters(WorkOrders.SETTLE_ORDER_PREFIX + order_id)
 
@@ -531,6 +543,8 @@ func _notify_story_chapters(trigger_id: String) -> void:
 	if punched is Array:
 		for item in punched:
 			if item is Dictionary:
+				if int(item.get("num", 0)) >= 3:
+					_camp_story.chapter_punched = item
 				story_chapter_punched.emit(String(item.get("cast", "")), int(item.get("num", 0)), String(item.get("id", "")))
 
 
@@ -616,6 +630,8 @@ func _earn(id: String, row: Dictionary) -> void:
 	var silent: bool = Secrets.PAINT_ROWS.values().has(id)
 	if not bool(_profile.transact(_earn_now.bind(id, row))):
 		return
+	if id == "patch_spliced":
+		_camp_story.patch_wires_all = true
 	if not silent:
 		_events.achievement_earned.emit(id)
 	_notify_story_chapters(id)

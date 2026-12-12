@@ -1078,14 +1078,15 @@ func _model_cache(s: Site) -> bool:
 	var front := CrackedCache.HALF_D + 0.5
 	shell.transform = Transform3D(Basis.from_scale(Vector3(1.0, rise, deep)),
 		Vector3(0.0, WALL_HEIGHT - CrackedCache.HEIGHT * rise, -front * deep)) * shell.transform
-	shell.material_overlay = s.fired_glow
 	s.wall = _wall_body(s, Vector3(WALL_HALF_W * 2.0, tall, 1.0), Vector3(0.0, mid, 0.0))
 	var panel := CrackedCache.model_part("CacheWall", s.wall)
 	panel.transform = Transform3D(Basis.from_scale(Vector3(1.0, rise, 1.0)) * panel.basis, Vector3.ZERO)
 	for side in [-1.0, 1.0]:
 		_wall_body(s, Vector3(1.0, tall, WALL_DEPTH), Vector3(side * (WALL_HALF_W + 0.5), mid, -WALL_DEPTH * 0.5))
 	_wall_body(s, Vector3(WALL_HALF_W * 2.0 + 2.0, tall, 1.0), Vector3(0.0, mid, -WALL_DEPTH - 0.5))
-	CrackedCache.model_part("CachePedestal", s).position = s.to_local(s.pedestal)
+	var pedestal := CrackedCache.model_part("CachePedestal", s)
+	pedestal.position = s.to_local(s.pedestal)
+	pedestal.material_overlay = s.fired_glow
 	return true
 
 
@@ -1101,16 +1102,21 @@ func _greybox_cache(s: Site) -> void:
 		crack.rotation.z = 0.5 - k * 0.45
 	for side in [-1.0, 1.0]:
 		_mesh_box(s, Vector3(1.0, tall, WALL_DEPTH), Vector3(side * (WALL_HALF_W + 0.5), mid, -WALL_DEPTH * 0.5), concrete, true)
-	var back := _mesh_box(s, Vector3(WALL_HALF_W * 2.0 + 2.0, tall, 1.0), Vector3(0.0, mid, -WALL_DEPTH - 0.5), concrete, true)
-	_mesh_cylinder(s, 0.8, 0.6, s.to_local(s.pedestal) + Vector3.UP * 0.3, _solid(Palette.CHARCOAL))
+	_mesh_box(s, Vector3(WALL_HALF_W * 2.0 + 2.0, tall, 1.0), Vector3(0.0, mid, -WALL_DEPTH - 0.5), concrete, true)
+	var pedestal := _mesh_cylinder(s, 0.8, 0.6, s.to_local(s.pedestal) + Vector3.UP * 0.3, _solid(Palette.CHARCOAL))
 	load("res://src/presentation/spillway_scenery.gd").dress_props(s, s.view)
-	(back.get_child(1) as GeometryInstance3D).material_overlay = s.fired_glow
+	pedestal.material_overlay = s.fired_glow
 
 
 func _dress_find(s: Site) -> void:
 	var id := s.row_id
 	var f: Dictionary = Secrets.FINDS[id] if Secrets.FINDS.has(id) else PilotStory.PATCH_TRAIL[id]
-	_hang_board(s, "Find_" + id, f.name, f.log)
+	if f.has("workshop") and FindKit.workshop(s, f, Vector3.FORWARD * WALL_DEPTH, ctx):
+		s.name = "Find_" + id
+		_wall_body(s, Vector3(WALL_HALF_W * 2.0, WALL_HEIGHT + WALL_SINK, FindKit.BENCH_DEPTH),
+			Vector3(0.0, (WALL_HEIGHT - WALL_SINK) * 0.5, -WALL_DEPTH + FindKit.BENCH_DEPTH * 0.5))
+	else:
+		_hang_board(s, "Find_" + id, f.name, f.log)
 	s.set_meta("find", id)
 	s.view.finish()
 	if f.has("codex") and ctx.get("codex") != null:
@@ -1324,12 +1330,13 @@ func _wall_body(parent: Node3D, size: Vector3, at: Vector3) -> StaticBody3D:
 	return body
 
 
-func _mesh_cylinder(parent: Node3D, radius: float, height: float, at: Vector3, mat: Material) -> void:
+func _mesh_cylinder(parent: Node3D, radius: float, height: float, at: Vector3, mat: Material) -> MeshInstance3D:
 	var mesh := MeshInstance3D.new()
 	mesh.mesh = PropMeshes.fluted_plume_column(radius, radius, height)
 	mesh.material_override = mat
 	mesh.position = at
 	parent.add_child(mesh)
+	return mesh
 
 
 func _physics_process(delta: float) -> void:

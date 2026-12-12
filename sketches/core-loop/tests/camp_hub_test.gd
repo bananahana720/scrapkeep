@@ -1,5 +1,7 @@
 extends SceneTree
 
+const CampLines := preload("res://src/core/camp_lines.gd")
+const ShiftBoard := preload("res://src/core/shift_board.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Companion := preload("res://src/core/companion.gd")
@@ -419,7 +421,36 @@ func _run() -> void:
 	flow.show_title()
 	await _frames(2)
 	_t.check("the title after Launch is the plain title", not _screens.camp_open() and _screens._actions.visible, "")
+	await _patch_homecoming()
 	quit(_t.verdict())
+
+
+func _patch_homecoming() -> void:
+	_game.bot_driven = false
+	var awards := []
+	_game.events.achievement_earned.connect(func(id: String): awards.append(id))
+	for world in [3, 3, 1, 1]:
+		_game.events.world_fact.emit("patch.wire.w%d" % world, Vector3.ZERO)
+	await _check_wire_line(false)
+	awards.clear()
+	_game.events.world_fact.emit("patch.wire.w2", Vector3.ZERO)
+	_t.eq("One achievement announces the last wire room", awards, ["patch_spliced"])
+	_t.check("The same find recruits Patch and opens the board", _game.ctx.profile.has_pilot("line_splicer")
+		and ShiftBoard.world_rung_stamped("patch_backdoor", _game.ctx.profile))
+	await _check_wire_line(true)
+	_game.events.world_fact.emit("patch.wire.w2", Vector3.ZERO)
+	await _check_wire_line(false)
+
+
+func _check_wire_line(expected: bool) -> void:
+	_game.screen_key(KEY_K)
+	await _frames(4)
+	var card := _hub.get_node_or_null("CampLineLayer/CampLine") as PanelContainer
+	var phrase: String = "" if card == null else card.get_child(0).text
+	_t.check("Camp mentions the trail on the first return after the third distinct room",
+		not phrase.is_empty() and (phrase in CampLines.PATCH_WALL_NOTE) == expected, phrase)
+	_game.screen_key(KEY_K)
+	await _frames(4)
 
 
 # A page that is tall enough to read and lies inside the window.

@@ -172,7 +172,7 @@ opened = shell.shape_key_add(name="Open", from_mix=False)
 mask = shell.data.attributes["shutter"]
 for i, mark in enumerate(mask.data):
     if mark.value:
-        opened.data[i].co.z -= 8.0
+        opened.data[i].co.z = -1.5
 shell.data.attributes.remove(mask)
 
 # 2. CacheRoof (device_concrete — 1 draw): monolithic chipped overhanging stone vault lid slab + iron corner brackets

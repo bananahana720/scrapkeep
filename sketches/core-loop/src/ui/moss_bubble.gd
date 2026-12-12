@@ -448,6 +448,9 @@ func call_caused(event: String, args: Array) -> Dictionary:
 	var row := _call_for(event, args, trail)
 	if row.is_empty():
 		return {}
+	if trail:
+		_hello_due = 0
+		_end_exchange()
 	if not _is_urgent_call(row):
 		if _deferred_call.get("kind") == "patch_trail" and not trail:
 			return {}

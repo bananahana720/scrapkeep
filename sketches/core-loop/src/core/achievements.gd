@@ -218,8 +218,6 @@ const MASTERY_ROWS := {
 		"pilot": "line_splicer", "count": 1, "need": "world", "min": 3, "max": 3, "reward": {}},
 	"ach_rogues_all": {"name": "Off the Books", "text": "Down three rogue machines across the works.", "on": "world_fact",
 		"where": {"kind": "rogue_downed"}, "count": 3, "reward": {}},
-	"ach_patch_trail": {"name": "Signed in Chalk", "text": "Find all three wire rooms along the trail.", "on": "world_fact",
-		"where": {"kind": "patch_wire_found"}, "count": 3, "hidden": true, "reward": {}},
 	"hard_rung_1": {"name": "Hard Rung One", "text": "Win a run on hard rung one.", "on": "run_ended",
 		"where": {"won": true}, "count": 1, "need": "run_tier", "min": 1, "reward": {}},
 	"hard_rung_2": {"name": "Hard Rung Two", "text": "Win a run on hard rung two.", "on": "run_ended",

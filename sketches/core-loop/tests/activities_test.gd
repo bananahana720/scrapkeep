@@ -403,6 +403,11 @@ func _ambush() -> void:
 	_t.eq("only the bounty has finished so far", _done.size(), 1)
 	_put(_ground(s.global_position + Vector3(5.0, 0.0, 0.0)))
 	await _hold(2)
+	var crowd: Array[Node3D] = []
+	for i in _game.combat.HORDE_NEAR_CAP:
+		crowd.append(_game.combat.spawn_enemy("chaser", Vector3(-200.0 + 5.0 * i, 75.0, -255.0)))
+	await _hold(2)
+	_t.check("The altar overlaps a real horde", _game.ctx.root.get_meta("horde_active", false))
 	var chaser = s.pack[0]
 	chaser.ringed_out = true
 	_kill(chaser)
@@ -410,6 +415,8 @@ func _ambush() -> void:
 	var next = _game.combat.spawn_enemy("chaser", _ground(s.global_position + Vector3(22.0, 0.0, 0.0)))
 	_t.check("the pool lent our chaser to a different fight", next == chaser)
 	_t.check("the altar owns no part of that next fight", not next in s.pack)
+	for extra in crowd:
+		extra.free()
 	_kill(s.pack[1])
 	await _hold(4)
 	_t.check("two of three dead pays nothing", s.pickup == null and not s.done and _done.count("ambush_altar") == 0,
@@ -496,6 +503,10 @@ func _cache() -> void:
 	_t.check("the breaking ram, with the gap spent, plays no refused cue", _refused - refused_before == 2, "%d cues" % (_refused - refused_before))
 	_t.check("fired cache has its warm fill", s.fired_glow != null and s.fired_glow.emission_enabled and s.fired_glow.emission_energy_multiplier > 0.0,
 		"glow energy %.2f" % (s.fired_glow.emission_energy_multiplier if s.fired_glow != null else 0.0))
+	var pedestal: MeshInstance3D = s.get_node("CachePedestal")
+	var masonry: MeshInstance3D = s.get_node("CacheShell")
+	_t.check("Only the reward pedestal lights up", pedestal.material_overlay == s.fired_glow
+		and masonry.material_overlay == null)
 	# A per-site light freed on a stage change segfaulted Godot 4.7.2 Forward+ at the next boss entry.
 	_t.check("fired cache adds no dynamic light", s.find_children("*", "Light3D", true, false).is_empty())
 	_t.eq("the cache finishes once", _done.count("cracked_cache"), 1)

@@ -148,7 +148,8 @@ static func attach(hub) -> void:
 		if profile != null and profile.has_method("stat"):
 			for key in ["stages_cleared", "deaths", "kills"]:
 				stats[key] = profile.stat(key)
-		show_line(layer, CampLines.line_for(store.summaries(), stats)))
+		var story: Dictionary = game.progress.take_camp_story() if game.get("progress") != null else {}
+		show_line(layer, CampLines.line_for(store.summaries(), stats, story)))
 	hub.walk_left.connect(func():
 		for card in layer.get_children():
 			card.queue_free())

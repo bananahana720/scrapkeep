@@ -83,9 +83,9 @@ const CHAPTER_BEAT := [
 	"Time card came back heavier. Nobody threw the old stub away.",
 ]
 const PATCH_WALL_NOTE := [
-	"Three wire rooms found, one chalk paw by the fire pit. Kettle still warm.",
-	"Somebody left a coiled jumper cable on the bench. Signed in chalk, no name.",
-	"All three cut lines accounted for. The camp radio tuned itself before dawn.",
+	"Patch brought the kettle. Fly with Patch to string a live wire between two hooks.",
+	"Patch signed the crew sheet with a chalk paw. Two hooks make a live wire.",
+	"The radio plays rain on a tin roof. Patch is ready to roll. Try two quick hooks.",
 ]
 const HARD_CLEAR := [
 	"Overtime shift cleared on the first bell. The ledger needed a thicker pen.",

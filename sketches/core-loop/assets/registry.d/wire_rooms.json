@@ -1,0 +1,21 @@
+{
+ "assets": [
+  {
+   "id": "wire_rooms",
+   "path": "res://assets/models/world_one/wire_rooms.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/find_kit.gd",
+   "provenance": {
+    "recipe": "tools/blender/world_one/wire_rooms.py",
+    "note": "Patch's travelling workshop. A salvaged kettle and netbook, governor with borrowed jumper clips, and wok receiver with twin tape reels."
+   },
+   "exception": {
+    "tris": 4200,
+    "verts": 7600,
+    "draws": 4
+   },
+   "exception_why": "Each wire room places the shared rack and one of three instruments, at most 2048 triangles and two draws together."
+  }
+ ]
+}
