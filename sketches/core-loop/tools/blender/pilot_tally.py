@@ -220,6 +220,16 @@ def punched_panel(part, centre, width, height, depth, holes=3, strip=None, colou
         part.paint(fs, slot, colour)
 
 
+def ledger(p):
+    punched_panel(p,(-.255,.045,-.20),.17,.23,.045,strip=.034,colour=COLOURS["cream"])
+    for x in (-.335,-.178):
+        p.box("pilot",(.012,.049,.23),loc=(x,.045,-.20),color=COLOURS["mulberry"])
+    p.box("pilot",(.17,.049,.012),loc=(-.255,.045,-.309),color=COLOURS["mulberry"])
+    p.box("pilot",(.17,.049,.012),loc=(-.255,.045,-.091),color=COLOURS["mulberry"])
+    p.beam("pilot",(-.286,.014,-.19),(-.201,.014,-.19),.025,.012,color="sandstone")
+    p.box("bare_metal",(.026,.008,.028),loc=(-.215,.073,-.18))
+
+
 def model():
     a = AnimalSurface()
     def head_colour(ps):
@@ -317,14 +327,6 @@ def model():
         (0,.197,-.146),(-.086,.171,-.064),(0,.143,-.022)],
         [(0,1,5),(1,2,5),(2,3,5),(3,4,5),(4,0,5)],"spine_02",
         lambda ps:"cloth_shadow" if sum(p[2] for p in ps)/len(ps)<-.065 else "mulberry",smooth=False)
-    def ledger(p):
-        punched_panel(p,(-.255,.045,-.20),.17,.23,.045,strip=.034,colour=COLOURS["cream"])
-        for x in (-.335,-.178):
-            p.box("pilot",(.012,.049,.23),loc=(x,.045,-.20),color=COLOURS["mulberry"])
-        p.box("pilot",(.17,.049,.012),loc=(-.255,.045,-.309),color=COLOURS["mulberry"])
-        p.box("pilot",(.17,.049,.012),loc=(-.255,.045,-.091),color=COLOURS["mulberry"])
-        p.beam("pilot",(-.286,.014,-.19),(-.201,.014,-.19),.025,.012,color="sandstone")
-        p.box("bare_metal",(.026,.008,.028),loc=(-.215,.073,-.18))
     a.mechanical("ClosedLedger","spine_01",ledger)
     obj=a.finish()
     obj["ledger_bone"]="spine_01"
