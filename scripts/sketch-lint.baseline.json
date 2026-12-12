@@ -1089,7 +1089,7 @@
     "sketches/core-loop/tests/tom_visual_threat_test.gd": 31,
     "sketches/core-loop/tests/tom_world_flourishes_test.gd": 3,
     "sketches/core-loop/tests/tom2_boss_warden_phases_test.gd": 38,
-    "sketches/core-loop/tests/tom2_enemy_attack_vfx_test.gd": 12,
+    "sketches/core-loop/tests/tom2_enemy_attack_vfx_test.gd": 9,
     "sketches/core-loop/tests/tom2_mob_animations_test.gd": 69,
     "sketches/core-loop/tests/tom2_neutral_world_life_test.gd": 15,
     "sketches/core-loop/tests/tom2_status_transforms_test.gd": 9,

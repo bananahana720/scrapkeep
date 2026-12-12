@@ -119,7 +119,7 @@ static func warm_shared() -> void:
 	_get_deck_shape()
 	_get_column_shape(PERCH_HEIGHT)
 	_get_mast_meshes(PERCH_HEIGHT)
-	_get_pod_mesh()
+	pod_mesh()
 	_get_pod_mat()
 	_get_special_cues()
 
@@ -147,7 +147,7 @@ static func _get_column_shape(height: float) -> BoxShape3D:
 	return _column_shapes[key] as BoxShape3D
 
 
-static func _get_pod_mesh() -> ArrayMesh:
+static func pod_mesh() -> ArrayMesh:
 	if _pod_mesh == null:
 		_pod_mesh = EnemyBossCraft.dispatch_pod(POD_RADIUS, POD_RADIUS * 3.0)
 	return _pod_mesh
@@ -159,30 +159,24 @@ static func _get_pod_mat() -> StandardMaterial3D:
 	return _pod_mat
 
 
-static func _apply_flush_pod_materials(pod: MeshInstance3D) -> void:
+static func paint_flush_pod(pod: MeshInstance3D) -> void:
 	if pod == null:
 		return
 	var hull_mat := EnemyBossCraft.craft_shader_material(
 		"dispatch_flush_hull", "oil_slicked_iron", Palette.CHARCOAL.lightened(0.06), Palette.RUST, 0.56, 0.42, Palette.HAZARD, 0.35
 	)
 	var band_mat := EnemyModelKit.dress_painted(Palette.solid(Palette.HAZARD, FlashGuard.spike(0.7, 1.35)))
-	pod.material_override = null
-	pod.set_surface_override_material(0, hull_mat)
-	if pod.mesh != null and pod.mesh.get_surface_count() > 1:
-		pod.set_surface_override_material(1, band_mat)
+	EnemyBossCraft.apply_pair(pod, hull_mat, band_mat)
 
 
-static func _apply_return_pod_materials(pod: MeshInstance3D) -> void:
+static func paint_returned_pod(pod: MeshInstance3D) -> void:
 	if pod == null:
 		return
 	var hull_mat := EnemyModelKit.dress_painted(Palette.solid(Palette.AMBER, FlashGuard.spike(0.25, 0.55)))
 	hull_mat.metallic = 0.42
 	hull_mat.roughness = 0.38
 	var band_mat := EnemyModelKit.dress_painted(Palette.solid(Palette.SAND, FlashGuard.spike(0.65, 1.25)))
-	pod.material_override = null
-	pod.set_surface_override_material(0, hull_mat)
-	if pod.mesh != null and pod.mesh.get_surface_count() > 1:
-		pod.set_surface_override_material(1, band_mat)
+	EnemyBossCraft.apply_pair(pod, hull_mat, band_mat)
 
 
 static func _get_special_cues():
@@ -557,7 +551,7 @@ func _return_cargo_pod() -> void:
 	if moved_pod.get_parent() != null:
 		moved_pod.get_parent().remove_child(moved_pod)
 	moved_pod.position = Vector3.ZERO
-	_apply_return_pod_materials(moved_pod)
+	paint_returned_pod(moved_pod)
 	ret.add_child(moved_pod)
 	ret.pod_node = moved_pod
 	_return_pod = ret
@@ -696,10 +690,10 @@ func _pose() -> void:
 	if _pod == null:
 		_pod = MeshInstance3D.new()
 		_pod.name = "DispatchPod"
-		_pod.mesh = _get_pod_mesh()
+		_pod.mesh = pod_mesh()
 		if _flush_active:
 			_pod.scale = Vector3.ONE * 1.4
-			_apply_flush_pod_materials(_pod)
+			paint_flush_pod(_pod)
 		else:
 			EnemyBossCraft.apply_dispatch_pod_materials(_pod)
 		world_root.add_child(_pod)

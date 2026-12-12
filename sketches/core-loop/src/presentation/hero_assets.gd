@@ -377,15 +377,8 @@ static func slot_of(mesh: Mesh, surface: int) -> String:
 	return mat.resource_name if mat != null else ""
 
 
-static func _surface_material(view: MeshInstance3D, surface: int, mat: Material) -> void:
-	view.set_surface_override_material(surface, mat)
-	var held: Dictionary = view.get_meta("hero_surface_materials", {})
-	held[surface] = mat
-	view.set_meta("hero_surface_materials", held)
-
-
 static func _swap_material(view: MeshInstance3D, surface: int, mat: Material) -> void:
-	_surface_material(view, surface, BallLooks.keep_window(view, surface, mat))
+	Palette.override_surface(view, surface, BallLooks.keep_window(view, surface, mat))
 
 
 func paint(root: Node, tints: Dictionary) -> void:
@@ -405,7 +398,7 @@ func paint(root: Node, tints: Dictionary) -> void:
 				var from: String = SLOTS[slot].get("from", "")
 				if slot == "paint":
 					from = "paint"
-				_surface_material(mi, i, material(slot, tints.get(from, Color.WHITE)))
+				Palette.override_surface(mi, i, material(slot, tints.get(from, Color.WHITE)))
 				if slot == "glass":
 					mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
@@ -2815,7 +2808,7 @@ func _paint_body(root: Node, rec: Dictionary) -> void:
 			if not rec.materials.has(slot):
 				var own := slot.begins_with("ancient_light") or slot == "ancient_enamel"
 				rec.materials[slot] = material(slot).duplicate() if own else material(slot)
-			_surface_material(mi, i, rec.materials[slot])
+			Palette.override_surface(mi, i, rec.materials[slot])
 			if slot == "glass" or slot.begins_with("ancient_light") or String(mi.name).begins_with("Shutter") or String(mi.name).begins_with("Vent") or String(mi.name) == "Body":
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				mi.set_meta("no_shadow", true)
@@ -3185,7 +3178,7 @@ func _paint_mantle(root: Node, rec: Dictionary, seam: Material, tool: Material) 
 				"bare_metal":
 					mat = material(slot)
 			if mat != null:
-				_surface_material(root, i, mat)
+				Palette.override_surface(root, i, mat)
 	for child in root.get_children():
 		_paint_mantle(child, rec, seam, tool)
 
@@ -3409,7 +3402,7 @@ func _paint_warden(root: Node, rec: Dictionary, kit := false) -> void:
 					key += "_jaw" if String(root.name).begins_with("Jaw") or String(root.name).begins_with("ArmourSegment") else "_base"
 			if not rec.materials.has(key):
 				rec.materials[key] = material(slot).duplicate() if slot in ["ancient_light", "ancient_enamel"] else material(slot)
-			_surface_material(root, i, rec.materials[key])
+			Palette.override_surface(root, i, rec.materials[key])
 		if not String(root.name) in ["Housing", "Tower", "JawL", "JawR", "Body"]:
 			root.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			root.set_meta("no_shadow", true)
@@ -3556,7 +3549,7 @@ func _paint_warden_inner(inner: MeshInstance3D) -> void:
 	for surface in inner.mesh.get_surface_count():
 		var col := Palette.CHARCOAL if slot_of(inner.mesh, surface) == "rubber" else EventKinds.role_color("rust").lerp(Palette.CHARCOAL, 0.55)
 		var mat := PropMeshes.weathered_material(col, 0.92, 0.14, 0.0, "warden_inner_" + slot_of(inner.mesh, surface))
-		_surface_material(inner, surface, mat)
+		Palette.override_surface(inner, surface, mat)
 
 
 func _warden_chunk_mark(segment: MeshInstance3D) -> Node3D:
@@ -3632,7 +3625,7 @@ func _throw_warden_segment(rec: Dictionary, index: int) -> void:
 			var mat := material(slot).duplicate() as StandardMaterial3D
 			mat.emission_enabled = false
 			_materials[key] = mat
-		_surface_material(fragment, surface, _materials[key])
+		Palette.override_surface(fragment, surface, _materials[key])
 	add_child(fragment)
 	fragment.global_transform = segment.global_transform
 	var centre := segment.to_global(segment.mesh.get_aabb().get_center())

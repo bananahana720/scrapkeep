@@ -546,15 +546,19 @@ static func dispatch_mast_assembly(height: float, width: float, deck_size: Vecto
 	)
 
 
+static func apply_pair(view: MeshInstance3D, hull: Material, trim: Material) -> void:
+	view.material_override = null
+	Palette.override_surface(view, 0, hull)
+	if view.mesh != null and view.mesh.get_surface_count() > 1:
+		Palette.override_surface(view, 1, trim)
+
+
 static func apply_dispatch_mast_materials(mesh_instance: MeshInstance3D) -> void:
 	if mesh_instance == null:
 		return
 	var iron := craft_shader_material("dispatch_mast_iron", "oil_slicked_iron", Palette.CHARCOAL.lightened(0.06), Palette.SLATE, 0.62, 0.48, Palette.AMBER, 0.0)
 	var oxide := craft_shader_material("dispatch_mast_oxide", "oxidized_hull_plating", Palette.RUST, Palette.COPPER, 0.72, 0.26, Palette.AMBER, 0.0)
-	mesh_instance.material_override = null
-	mesh_instance.set_surface_override_material(0, iron)
-	if mesh_instance.mesh != null and mesh_instance.mesh.get_surface_count() > 1:
-		mesh_instance.set_surface_override_material(1, oxide)
+	apply_pair(mesh_instance, iron, oxide)
 
 
 static func dispatch_pod(radius: float, height: float) -> ArrayMesh:
@@ -584,10 +588,7 @@ static func apply_dispatch_pod_materials(mesh_instance: MeshInstance3D) -> void:
 		return
 	var oxide := craft_shader_material("dispatch_pod_oxide", "oxidized_hull_plating", Palette.RUST, Palette.CHARCOAL, 0.64, 0.32, Palette.AMBER, 1.8)
 	var brass := craft_shader_material("dispatch_pod_brass", "oxidized_hull_plating", Palette.BRASS, Palette.AMBER, 0.42, 0.72, Palette.AMBER, 0.6)
-	mesh_instance.material_override = null
-	mesh_instance.set_surface_override_material(0, oxide)
-	if mesh_instance.mesh != null and mesh_instance.mesh.get_surface_count() > 1:
-		mesh_instance.set_surface_override_material(1, brass)
+	apply_pair(mesh_instance, oxide, brass)
 
 
 static func reactor_spillway_chute(width: float, length: float) -> ArrayMesh:

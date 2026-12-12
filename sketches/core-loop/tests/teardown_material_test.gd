@@ -1,6 +1,7 @@
 extends SceneTree
 
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
+const Dispatcher := preload("res://src/combat/dispatcher.gd")
 const T := preload("res://tests/support/t.gd")
 
 class ErrorLog extends Logger:
@@ -56,5 +57,23 @@ func _run() -> void:
 		parent.free()
 		t.eq(label + " frees with no engine error", error_log.errors, before)
 		t.check(label + " releases the material after its instance", lifetime.get_ref() == null)
+	for returned in [false, true]:
+		var label := "Returned pod" if returned else "Falling pod"
+		var pod := MeshInstance3D.new()
+		pod.mesh = Dispatcher.pod_mesh()
+		Dispatcher.paint_flush_pod(pod)
+		root.add_child(pod)
+		await process_frame
+		if returned:
+			Dispatcher.paint_returned_pod(pod)
+			await process_frame
+		var band: WeakRef = weakref(pod.get_surface_override_material(1))
+		var before := error_log.errors
+		pod.position += Vector3.FORWARD
+		pod.queue_free()
+		for i in 2:
+			await process_frame
+		t.eq(label + " frees with no engine error", error_log.errors, before)
+		t.check(label + " releases its band", band.get_ref() == null)
 	OS.remove_logger(error_log)
 	quit(t.verdict())

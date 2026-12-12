@@ -280,6 +280,14 @@ static func ball_material() -> StandardMaterial3D:
 	return mat
 
 
+static func override_surface(view: MeshInstance3D, surface: int, mat: Material) -> void:
+	# Keep the material through the renderer’s final update, until the instance is destroyed.
+	view.set_surface_override_material(surface, mat)
+	var held: Dictionary = view.get_meta("surface_overrides", {})
+	held[surface] = mat
+	view.set_meta("surface_overrides", held)
+
+
 static func solid(color: Color, emit := 0.0, grain := true) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.albedo_color = color

@@ -144,14 +144,14 @@ func _check_splitter_pop() -> void:
 
 
 func _check_dispatcher_pod() -> void:
-	var pod_mesh := Dispatcher._get_pod_mesh()
+	var pod_mesh := Dispatcher.pod_mesh()
 	_t.check("dispatcher pod mesh is crafted ArrayMesh (no CapsuleMesh)", pod_mesh is ArrayMesh and not _is_raw_greybox(pod_mesh) and pod_mesh.get_surface_count() >= 2)
 	var pod := MeshInstance3D.new()
 	pod.mesh = pod_mesh
-	Dispatcher._apply_flush_pod_materials(pod)
+	Dispatcher.paint_flush_pod(pod)
 	_t.check("dispatcher flush pod preserves distinct two-surface materials",
 		pod.material_override == null and pod.get_surface_override_material(0) != null and pod.get_surface_override_material(1) != null)
-	Dispatcher._apply_return_pod_materials(pod)
+	Dispatcher.paint_returned_pod(pod)
 	var ret_hull := pod.get_surface_override_material(0) as StandardMaterial3D
 	var ret_band := pod.get_surface_override_material(1) as StandardMaterial3D
 	_t.check("dispatcher returned pod uses AMBER/SAND two-surface materials",
