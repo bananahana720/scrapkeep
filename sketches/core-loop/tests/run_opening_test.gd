@@ -217,7 +217,7 @@ func _run() -> void:
 			control_at = Engine.get_physics_frames() - start_frame
 		var stamps: Array = []
 		for node in flourish.live_nodes():
-			if is_instance_valid(node) and node.name == "FlourishStamp" and node.visible:
+			if is_instance_valid(node) and node.get_meta("flourish_kind", "") == "stamp" and node.is_visible_in_tree():
 				stamps.append(node)
 		stamp_seen = stamp_seen or not stamps.is_empty()
 		if not stamps.is_empty() and _moss_up():

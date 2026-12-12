@@ -122,11 +122,11 @@ func _check_row_contracts() -> void:
 	_t.check("13 World 3 repeat-run short budget <= 10.0 s", w3_short <= 10.0, "%.2f s" % w3_short)
 
 	var dig_title: Array = TitleIntros.row("dig").card
-	var dig_card: Array = Rows.pieces("dig_cold_open", false).filter(func(p): return p.kind == "card")[0].card
+	var dig_card: Array = Rows.pieces("dig_cold_open", false)[0].card
 	_t.eq("14 dig_cold_open card stats fresh vs title reel",
 		dig_card.filter(func(f): return f in dig_title), [])
 	var hd_title: Array = TitleIntros.row("highdraft").card
-	var hd_card: Array = Rows.pieces("highdraft_cold_open", false).filter(func(p): return p.kind == "card")[0].card
+	var hd_card: Array = Rows.pieces("highdraft_cold_open", false)[0].card
 	_t.eq("15 highdraft_cold_open card stats fresh vs title reel",
 		hd_card.filter(func(f): return f in hd_title), [])
 

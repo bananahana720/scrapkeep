@@ -105,10 +105,15 @@ func _hazard_celebrations(rows: Dictionary) -> Dictionary:
 	for id in rows:
 		for form in ["full", "short"]:
 			for piece in rows[id].get(form, []):
-				if piece.kind == "stamp" and String(piece.text) in celebrate:
+				var stamp := ""
+				if piece.kind == "stamp":
+					stamp = piece.text
+				elif piece.get("slot") == "ticket":
+					stamp = piece.card[1]
+				if stamp in celebrate:
 					seen += 1
-					if String(piece.get("colour", "HAZARD")) == "HAZARD":
-						bad.append("%s %s %s" % [id, form, piece.text])
+					if piece.get("colour") != "AMBER":
+						bad.append("%s %s %s" % [id, form, stamp])
 	return {"seen": seen, "bad": bad}
 
 

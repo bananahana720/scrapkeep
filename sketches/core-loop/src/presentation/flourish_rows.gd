@@ -11,13 +11,12 @@ const KINDS := ["card", "stamp", "caption", "panels", "sfx_word", "speed_lines",
 const ROWS := {
 	"cold_open": {"priority": 1,
 		"full": [
-			{"kind": "caption", "slot": "ticket", "at": 0.0, "for": 4.0,
+			{"kind": "caption", "slot": "ticket", "colour": "AMBER", "at": 0.0, "for": 4.0,
+				"card": ["PUMP CREW", "CLOCKED IN"],
 				"text": ["Our runner’s card punched in without him.", "His boots are here. He isn’t.", "His kettle’s still warm. Find him."]},
-			{"kind": "card", "slot": "ticket", "at": 0.0, "for": 4.0, "card": ["PUMP CREW"]},
-			{"kind": "stamp", "slot": "ticket", "at": 0.0, "for": 4.0, "text": "CLOCKED IN"},
 		],
 		"short": [
-			{"kind": "stamp", "slot": "ticket", "at": 0.0, "for": 1.8, "text": "CLOCKED IN"},
+			{"kind": "stamp", "slot": "ticket", "colour": "AMBER", "at": 0.0, "for": 1.8, "text": "CLOCKED IN"},
 		]},
 	"rivet_freed": {"priority": 2,
 		"full": [
@@ -136,13 +135,12 @@ const ROWS := {
 		]},
 	"dig_cold_open": {"priority": 1, "on": "cold_open", "world_id": 2,
 		"full": [
-			{"kind": "caption", "slot": "ticket", "at": 0.0, "for": 4.0,
+			{"kind": "caption", "slot": "ticket", "colour": "AMBER", "at": 0.0, "for": 4.0,
+				"card": ["DIG CREW", "BENCH OPEN"],
 				"text": ["If the floor knocks twice, move.", "Hear gravel falling? Keep rolling.", "Watch for cracks under the lamps."]},
-			{"kind": "card", "slot": "ticket", "at": 0.0, "for": 4.0, "card": ["DIG CREW"]},
-			{"kind": "stamp", "slot": "ticket", "at": 0.0, "for": 4.0, "text": "BENCH OPEN"},
 		],
 		"short": [
-			{"kind": "stamp", "slot": "ticket", "at": 0.0, "for": 1.8, "text": "BENCH OPEN"},
+			{"kind": "stamp", "slot": "ticket", "colour": "AMBER", "at": 0.0, "for": 1.8, "text": "BENCH OPEN"},
 		]},
 	"swarm_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2,
 		"full": [
@@ -249,13 +247,12 @@ const ROWS := {
 		]},
 	"highdraft_cold_open": {"priority": 1, "on": "cold_open", "world_id": 3,
 		"full": [
-			{"kind": "caption", "slot": "ticket", "at": 0.0, "for": 4.0,
+			{"kind": "caption", "slot": "ticket", "colour": "AMBER", "at": 0.0, "for": 4.0,
+				"card": ["DECK CREW", "LINES RIGGED"],
 				"text": ["Catch a cable before the wind shifts.", "Aim upwind. Leave room to drift.", "Crosswind ahead. Keep a hook free."]},
-			{"kind": "card", "slot": "ticket", "at": 0.0, "for": 4.0, "card": ["DECK CREW"]},
-			{"kind": "stamp", "slot": "ticket", "at": 0.0, "for": 4.0, "text": "LINES RIGGED"},
 		],
 		"short": [
-			{"kind": "stamp", "slot": "ticket", "at": 0.0, "for": 1.8, "text": "LINES RIGGED"},
+			{"kind": "stamp", "slot": "ticket", "colour": "AMBER", "at": 0.0, "for": 1.8, "text": "LINES RIGGED"},
 		]},
 	"hand_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 3,
 		"full": [

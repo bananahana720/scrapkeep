@@ -180,11 +180,16 @@ func _live(player) -> void:
 	var size: Vector2 = root.get_visible_rect().size
 	_caption_arrow(player, size)
 	var ticket := Rect2()
+	var lines := []
 	for node in player.live_nodes():
+		for label in node.find_children("*", "Label", true, false):
+			if label.is_visible_in_tree():
+				lines.append(label.text)
 		var bounds: Rect2 = node.get_global_rect()
 		ticket = ticket.merge(bounds) if ticket.has_area() else bounds
 	_t.check("one shift ticket keeps the lane ahead of the ball clear",
-		player.live_kinds().size() == 3 and not "sfx_word" in player.live_kinds()
+		player.live_kinds() == ["caption"] and lines.size() == 3 and lines[0] == "PUMP CREW"
+		and lines[1] == "CLOCKED IN" and lines[2] in Rows.pieces("cold_open", false)[0].text
 		and ticket.end.x <= size.x * 0.34 and ticket.size.y <= size.y * 0.17,
 		"%s at %s" % [player.live_kinds(), ticket])
 	var clashes: Array = []
@@ -195,7 +200,7 @@ func _live(player) -> void:
 		for band in ["top", "toasts", "prompts", "bottom"]:
 			if rect.intersects(ScreenRegions.rect(band, size)):
 				clashes.append("%s over %s" % [node.name, band])
-	_t.check("43 nothing over the top, toast, prompts or bottom bands", clashes.is_empty() and player.live_nodes().size() >= 3,
+	_t.check("43 nothing over the top, toast, prompts or bottom bands", clashes.is_empty() and player.live_nodes().size() == 1 and lines.size() == 3,
 		"%d pieces; %s" % [player.live_nodes().size(), clashes])
 	paused = true
 	var before: float = player.clock
@@ -330,15 +335,14 @@ func _order(player) -> void:
 	player.play("cold_open", SEED, {}, "full")
 	player.advance(1.5)
 	await _frames(6)
-	var card: Control = null
-	var stamp: Control = null
+	var header: Array[Rect2] = []
 	for node in player.live_nodes():
-		match String(node.get_meta("flourish_kind", "")):
-			"card": card = node
-			"stamp": stamp = node
-	var cover := card.get_global_rect().intersection(stamp.get_global_rect()).size.x if card != null and stamp != null else -1.0
-	_t.check("68 squeezed by the pick card, the stamp shrinks rather than cover the punch card", card != null and stamp != null
-		and cover <= stamp.size.x * FlourishPlayer.STAMP_OVERLAP + 2.0, "covers %.0f of %.0f px" % [cover, stamp.size.x if stamp else 0.0])
+		for label in node.find_children("*", "Label", true, false):
+			if label.is_visible_in_tree() and label.text in ["PUMP CREW", "CLOCKED IN"]:
+				header.append(label.get_parent().get_global_rect())
+	_t.check("68 the stamp and crew fields stay separate beside the pick card",
+		header.size() == 2 and header[0].has_area() and header[1].has_area()
+		and not header[0].intersects(header[1]), str(header))
 	player.stop_all()
 	layer.free()
 

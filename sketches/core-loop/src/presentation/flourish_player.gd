@@ -449,27 +449,37 @@ func _ticket(piece: Dictionary) -> Control:
 	var s := _scale()
 	var width := floorf(minf(424.0 * s, _column_right() - at.x))
 	var size := maxi(WordBudget.CAPTION_MIN_PX, roundi(21.0 * s))
-	var cap := ceilf(UiFonts.bold().get_height(size) + 20.0 * s)
-	var left := floorf(width * 0.51)
-	var body: bool = piece.kind == "caption"
-	var crew: bool = piece.kind == "card"
-	var panel := _panel(PAPER if body else (INK if crew else Palette.AMBER), 2)
-	panel.name = "Flourish" + String(piece.kind).capitalize()
-	var label := _label(piece.card[0] if crew else piece.text, size, PAPER if crew else INK)
-	if body:
-		at.y += cap
-		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		label.custom_minimum_size.x = width - 28.0 * s
+	var stamp := _colour(piece.colour)
+	var ticket := VBoxContainer.new()
+	ticket.name = "ShiftTicket"
+	ticket.add_theme_constant_override("separation", 0)
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 0)
+	ticket.add_child(header)
+	if piece.kind == "caption":
+		ticket.custom_minimum_size.x = width
+		header.add_child(_ticket_tab(piece.card[0], size, INK, PAPER))
+		header.add_child(_ticket_tab(piece.card[1], size, stamp))
+		var body := _panel(PAPER, 2)
+		var line := _label(piece.text, size, INK)
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size.x = width - 28.0 * s
+		body.add_child(line)
+		ticket.add_child(body)
 	else:
-		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		if not crew and not short:
-			at.x += left
-		width = left if crew else width - left
-	panel.add_child(label)
-	panel.custom_minimum_size = Vector2(width, cap)
-	_overlay.add_child(panel)
-	_seat(panel, at)
-	return panel
+		header.add_child(_ticket_tab(piece.text, size, stamp))
+	_overlay.add_child(ticket)
+	_seat(ticket, at)
+	return ticket
+
+
+func _ticket_tab(text: String, size: int, fill: Color, ink := INK) -> PanelContainer:
+	var tab := _panel(fill, 2)
+	tab.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var label := _label(text, size, ink)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tab.add_child(label)
+	return tab
 
 
 func _card(card: Array, slot: String, accent := "") -> Control:

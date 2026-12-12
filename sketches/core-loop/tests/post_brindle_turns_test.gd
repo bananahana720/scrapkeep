@@ -14,7 +14,7 @@ const T := preload("res://tests/support/t.gd")
 #          one of them shows (nothing is dropped)
 # Evidence limit: headless frames and the nodes' visibility, not how the order reads at the sitting.
 
-const ROWS := ["spillway_clear"]
+const ROWS := ["spillway_clear", "cold_open", "dig_cold_open", "highdraft_cold_open"]
 const LIVE_SECONDS := 22.0
 
 var _t := T.new("post_brindle_turns_test")
@@ -77,7 +77,7 @@ func _run() -> void:
 	_t.check("02 the table has more than one world", _game.ctx.stages.worlds().size() > 1)
 	_game.events.boss_defeated.emit()
 	_game.hud.take_found("Closing Time", "Moss's Back Room", "b-side")
-	_game.events.world_entered.emit(2)
+	_game.flow.enter_stage(_game.ctx.stages.first_of(2), Vector3.ZERO, false)
 	var seen := {}
 	var worst: Array = []
 	var frames := 0
