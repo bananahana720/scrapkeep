@@ -314,34 +314,32 @@ static func prepare() -> void:
 
 
 static func prepare_opening() -> void:
-	_prepare_club(Harmony.PROGRESSION, 0, [12, 19, 22, 24])
-	_prepare_chords(Harmony.PROGRESSION, ["brass", "talk"], 0)
-	_prepare_chords(Harmony.PROGRESSION, ["lead", "brass", "talk"], 1)
-	_prepare_club(Harmony.PROGRESSION, 1, [12, 18, 19, 22])
+	for job in opening_jobs():
+		if SfxBank.bake_cancel:
+			return
+		job.call()
+
+
+static func opening_jobs() -> Array[Callable]:
+	var jobs: Array[Callable] = []
 	for shift in [0, 1]:
-		_prepare_club(Harmony.SINISTER + [Harmony.DOMINANT, Harmony.TRITONE], shift, [12, 18, 19, 22])
+		var leads := ["brass", "talk"] if shift == 0 else ["lead", "brass", "talk"]
+		jobs.append(_prepare_chords.bind(Harmony.PROGRESSION, leads, shift))
+		var offsets := [12, 19, 22, 24] if shift == 0 else [12, 18, 19, 22]
+		jobs.append(_prepare_club.bind(Harmony.PROGRESSION, shift, offsets))
+		jobs.append(_prepare_club.bind(Harmony.SINISTER + [Harmony.DOMINANT, Harmony.TRITONE], shift, [12, 18, 19, 22]))
 	for midi in range(58, 88):
-		if SfxBank.bake_cancel:
-			return
-		Synth.note("choir_ah", midi)
-		Synth.note("choir_oo", midi)
-		Synth.note("keys", midi)
-		Synth.note("talk", midi)
-		Synth.note("tom", midi)
-		Synth.note("beep", midi)
+		for voice in ["choir_ah", "choir_oo", "keys", "talk", "tom", "beep"]:
+			jobs.append(Synth.note.bind(voice, midi))
 	for midi in range(58, 104):
-		if SfxBank.bake_cancel:
-			return
-		Synth.note("bell", midi)
-		Synth.note("mallet", midi)
-		Synth.note("clav", midi)
+		for voice in ["bell", "mallet", "clav"]:
+			jobs.append(Synth.note.bind(voice, midi))
 	for midi in range(34, 72):
-		if SfxBank.bake_cancel:
-			return
-		Synth.note("fbass", midi)
-		Synth.note("reese", midi + 10)
+		jobs.append(Synth.note.bind("fbass", midi))
+		jobs.append(Synth.note.bind("reese", midi + 10))
 	for cell in Harmony.motif("reactor")["cells"]:
-		Synth.note("sub", int(cell[1]))
+		jobs.append(Synth.note.bind("sub", int(cell[1])))
+	return jobs
 
 
 static func _prepare_club(chords: Array, shift: int, reese_offsets: Array) -> void:

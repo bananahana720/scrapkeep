@@ -453,10 +453,9 @@ func _run() -> void:
 		stress_bad.is_empty(), "; ".join(stress_bad))
 
 	Audio._baked = true
-	Audio._bake_done = true
 	driver._reset()
-	t.check("Audio.reset_for_tests clears _baked, _bake_done, and bake tasks",
-		not Audio._baked and not Audio._bake_done and Audio._bake_task == -1 and Audio._rest_task == -1 and Audio._opening_task == -1)
+	t.check("Audio.reset_for_tests clears the ready flag and all bake tasks",
+		not Audio._baked and Audio._bake_task == -1 and Audio._rest_task == -1 and Audio._opening_task == -1)
 
 	InkOutline.enabled = false
 	var held_ink := InkOutline.ink("warden")

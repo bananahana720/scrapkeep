@@ -785,15 +785,14 @@ static func file_backed(id: String) -> bool:
 	return id in EVENT_CUES or FILE_SOUNDS.has(id) or id.begins_with(STINGER_PREFIX)
 
 
-static func bake_all(ids: Array) -> void:
+static func bake_jobs(ids: Array) -> Array[Callable]:
+	load_events()
+	var jobs: Array[Callable] = []
 	for id in ids:
-		if bake_cancel:
-			return
-		stream(id)
+		jobs.append(stream.bind(id))
 	for id in STINGER_BEATS:
-		if bake_cancel:
-			return
-		samples_at(id, Harmony.BOSS_STEP)
+		jobs.append(samples_at.bind(id, Harmony.BOSS_STEP))
+	return jobs
 
 
 static func _bake(id: String) -> PackedFloat32Array:

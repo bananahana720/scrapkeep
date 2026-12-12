@@ -554,17 +554,16 @@ func _test_reset_for_tests_cancels_bake() -> void:
 	var started := Semaphore.new()
 	SfxBank.bake_cancel = false
 	Audio._baked = true
-	Audio._bake_done = true
-	Audio._bake_task = WorkerThreadPool.add_task(func() -> void:
+	Audio._bake_task = WorkerThreadPool.add_group_task(func(_index: int) -> void:
 		started.post()
 		var spins := 0
 		while not SfxBank.bake_cancel and spins < 5000000:
 			spins += 1
 		saw_cancel[0] = SfxBank.bake_cancel
-	, false, "w46_a1_cancel_probe")
+	, 1, 1, false, "w46_a1_cancel_probe")
 	started.wait()
 	Audio.reset_for_tests()
 	_t.check("Audio.reset_for_tests sets SfxBank.bake_cancel before waiting and clears it after",
-		saw_cancel[0] and not SfxBank.bake_cancel and not Audio._baked and not Audio._bake_done
+		saw_cancel[0] and not SfxBank.bake_cancel and not Audio._baked
 		and Audio._bake_task == -1 and Audio._rest_task == -1 and Audio._opening_task == -1,
 		"saw_cancel=%s bake_cancel=%s" % [str(saw_cancel[0]), str(SfxBank.bake_cancel)])

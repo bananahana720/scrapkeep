@@ -292,26 +292,14 @@ var _radio_boss := []
 
 static var _bake_task := -1
 static var _baked := false
-static var _bake_done := false
 static var _rest_task := -1
 static var _opening_task := -1
 
 
 static func reset_for_tests() -> void:
-	SfxBank.bake_cancel = true
-	if _bake_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_bake_task)
-		_bake_task = -1
-	if _rest_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_rest_task)
-		_rest_task = -1
-	if _opening_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_opening_task)
-		_opening_task = -1
+	_reset_bakes()
 	_baked = false
-	_bake_done = false
 	_cannon_streams.clear()
-	SfxBank.bake_cancel = false
 	SfxBank.reset_voice_sidecar()
 
 
@@ -437,27 +425,31 @@ static func _landing_ids(rung: int, tones: Array) -> Array:
 	return ids
 
 
-static func _bake_everything(ids: Array) -> void:
-	SfxBank.bake_all(ids)
-	MusicEngine.prepare()
-	_bake_done = not SfxBank.bake_cancel
+static func _bake_one(index: int, jobs: Array[Callable]) -> void:
+	if not SfxBank.bake_cancel:
+		jobs[index].call()
 
 
 func _start_bake() -> void:
 	if _baked or _bake_task >= 0:
 		return
-	SfxBank.load_events()
-	_bake_done = false
-	_bake_task = WorkerThreadPool.add_task(_bake_everything.bind(_sound_ids()), true, "presentation audio bake")
+	var jobs := SfxBank.bake_jobs(_sound_ids())
+	jobs.push_front(MusicEngine.prepare)
+	_bake_task = WorkerThreadPool.add_group_task(_bake_one.bind(jobs), jobs.size(), 4 if bakes_ahead else 1, true, "sound bank")
+	if bakes_ahead:
+		_start_opening()
+
+
+static func _reset_bank_task() -> void:
+	if _bake_task >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(_bake_task)
+		_bake_task = -1
+		_baked = not SfxBank.bake_cancel
 
 
 static func _poll_bake() -> bool:
-	if _baked:
-		return true
-	if _bake_task >= 0 and WorkerThreadPool.is_task_completed(_bake_task):
-		WorkerThreadPool.wait_for_task_completion(_bake_task)
-		_bake_task = -1
-		_baked = _bake_done
+	if _bake_task >= 0 and WorkerThreadPool.is_group_task_completed(_bake_task):
+		_reset_bank_task()
 	return _baked
 
 
@@ -522,8 +514,10 @@ func _notification(what: int) -> void:
 
 func bake_opening_now() -> void:
 	bake_now()
-	_finish_opening()
-	MusicEngine.prepare_opening()
+	if _opening_task >= 0:
+		_reset_opening_task()
+	else:
+		MusicEngine.prepare_opening()
 	warm_band_gaps()
 
 
@@ -532,12 +526,19 @@ func _ready_for_run() -> void:
 		return
 	if not sound_ready:
 		bake_now()
-	_finish_opening()
+	_reset_opening_task()
 
 
-static func _finish_opening() -> void:
+static func _start_opening() -> void:
 	if _opening_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_opening_task)
+		return
+	var jobs := MusicEngine.opening_jobs()
+	_opening_task = WorkerThreadPool.add_group_task(_bake_one.bind(jobs), jobs.size(), 3, true, "opening music")
+
+
+static func _reset_opening_task() -> void:
+	if _opening_task >= 0:
+		WorkerThreadPool.wait_for_group_task_completion(_opening_task)
 		_opening_task = -1
 
 
@@ -588,20 +589,14 @@ static func _bake_rest_and_gaps() -> void:
 
 
 static func _start_band_bakes() -> void:
-	if _opening_task < 0:
-		_opening_task = WorkerThreadPool.add_task(MusicEngine.prepare_opening, false, "presentation opening band bake")
+	_start_opening()
 	if _rest_task < 0:
 		_rest_task = WorkerThreadPool.add_task(_bake_rest_and_gaps, true, "presentation band bake")
 
 
 func bake_now() -> void:
-	if _bake_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_bake_task)
-		_bake_task = -1
-		_baked = _bake_done
-	if not _baked:
-		_bake_everything(_sound_ids())
-		_baked = _bake_done
+	_start_bake()
+	_reset_bank_task()
 	_on_ready()
 
 
@@ -631,18 +626,23 @@ func _exit_tree() -> void:
 	_stinger_pb = null
 
 
-func _settle_workers() -> void:
-	var started := Time.get_ticks_msec()
-	SfxBank.bake_cancel = true
-	if _bake_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_bake_task)
-		_bake_task = -1
-		_baked = _bake_done
-	_finish_opening()
+static func reset_band_tasks() -> void:
+	_reset_opening_task()
 	if _rest_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_rest_task)
 		_rest_task = -1
+
+
+static func _reset_bakes() -> void:
+	SfxBank.bake_cancel = true
+	_reset_bank_task()
+	reset_band_tasks()
 	SfxBank.bake_cancel = false
+
+
+func _settle_workers() -> void:
+	var started := Time.get_ticks_msec()
+	_reset_bakes()
 	if _ace_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_ace_task)
 		_ace_task = -1
@@ -2033,7 +2033,7 @@ func babble_state(text: String, beat: int) -> String:
 
 static func band_bakes() -> Dictionary:
 	var held := _opening_task >= 0 or _rest_task >= 0
-	var running := (_opening_task >= 0 and not WorkerThreadPool.is_task_completed(_opening_task)) \
+	var running := (_opening_task >= 0 and not WorkerThreadPool.is_group_task_completed(_opening_task)) \
 		or (_rest_task >= 0 and not WorkerThreadPool.is_task_completed(_rest_task))
 	return {"held": held, "running": running}
 
