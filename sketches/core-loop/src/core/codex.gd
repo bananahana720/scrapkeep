@@ -28,7 +28,6 @@ var _found: Array[String] = []
 var _found_category := {}
 var _run_seen := {}
 var _run_found := {}
-var _run_discoveries: Array[String] = []
 var _attempt_seen: Array[String] = []
 var _attempt_found: Array[String] = []
 var _stage_seen_before_arena: Array[String] = []
@@ -108,7 +107,7 @@ func found_category(text: String) -> String:
 
 
 func discovered_this_run() -> Array:
-	return _run_discoveries.duplicate()
+	return _run_seen.keys()
 
 
 func name_of(id: String) -> String:
@@ -118,7 +117,9 @@ func name_of(id: String) -> String:
 
 
 func category_of(id: String) -> String:
-	return _entries[id]["category"] if _entries.has(id) else "build"
+	if _entries.has(id):
+		return _entries[id].category
+	return "world" if id.begins_with("lore.") else "build"
 
 
 func entry_info(id: String) -> Dictionary:
@@ -197,22 +198,14 @@ func completion(category: String) -> float:
 
 
 func mark_discovered(id: String, at := Vector3.ZERO, participants: Array = ["player"]) -> bool:
-	var first_time := not _discovered.has(id)
-	if first_time:
-		_discovered[id] = true
-		_save()
+	var first_this_run := not _run_seen.has(id)
+	var first_time := mark_known(id, participants)
 	if not _entries.has(id):
 		_warn_once("undeclared:" + id, "codex: %s was discovered but never declared" % id)
-	if _run_seen.has(id):
-		return first_time
-	_run_seen[id] = true
-	_run_discoveries.append(id)
-	_attempt_seen.append(id)
-	var category := category_of(id)
-	_log({"kind": "discovered", "category": category, "id": id, "participants": participants})
-	events.synergy_discovered.emit(id, category, first_time)
-	if flow != null and flow.has_method("discovery_burst"):
-		flow.discovery_burst(at)
+	if first_this_run:
+		events.synergy_discovered.emit(id, category_of(id), first_time)
+		if flow != null and flow.has_method("discovery_burst"):
+			flow.discovery_burst(at)
 	return first_time
 
 
@@ -223,7 +216,6 @@ func mark_known(id: String, participants: Array = ["player"]) -> bool:
 		_save()
 	if not _run_seen.has(id):
 		_run_seen[id] = true
-		_run_discoveries.append(id)
 		_attempt_seen.append(id)
 		_log({"kind": "discovered", "category": category_of(id), "id": id, "participants": participants})
 	return first_time
@@ -255,7 +247,6 @@ func _on_run_started(_class_id: String) -> void:
 	flush_pending_io()
 	_run_seen = {}
 	_run_found = {}
-	_run_discoveries = []
 	_attempt_seen = []
 	_attempt_found = []
 	_stage_seen_before_arena = []
@@ -291,7 +282,6 @@ func _on_stage_content_cleared(reason: String) -> void:
 func _rewind(seen: Array, found: Array) -> void:
 	for id in seen:
 		_run_seen.erase(id)
-		_run_discoveries.erase(id)
 	for text in found:
 		_run_found.erase(text)
 

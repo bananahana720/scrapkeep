@@ -163,6 +163,12 @@ func _check_park_notes() -> void:
 	for id in sites:
 		paid_once = _codex.file_note(id) and not _codex.file_note(id) and _found.count(id) == 1 and paid_once
 	_t.check("every visit files one new note, once", paid_once)
+	var first_visit: Array = _codex.discovered_this_run()
+	_t.eq("the run log lists each physical visit once and in order", first_visit, sites.keys())
+	_t.check("field notes count as world discoveries", sites.keys().all(func(id): return _codex.category_of(id) == "world"))
+	_events.stage_entered.emit(ZONES.size(), true)
+	_t.check("a retry rewinds the run log without losing the notes",
+		_codex.discovered_this_run().is_empty() and sites.keys().all(func(id): return _codex.known(id)))
 	var reload = Codex.new()
 	reload.setup(_events, null, FakeFlow.new(), dir)
 	_t.check("all field notes survive a reload", notes.all(func(id): return reload.known(id)))
