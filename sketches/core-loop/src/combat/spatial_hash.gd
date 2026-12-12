@@ -6,12 +6,9 @@ const DEFAULT_CELL_SIZE := 8.0
 var cell_size := DEFAULT_CELL_SIZE
 var _inv_cell := 1.0 / DEFAULT_CELL_SIZE
 var _cells := {}
-var _by_pack := {}
 var _all: Array = []
 var _all_idx := {}
-var _wardens: Array = []
 var _node_cell := {}
-var _tick_frame := -1
 
 
 func _init(p_cell_size := DEFAULT_CELL_SIZE) -> void:
@@ -21,39 +18,26 @@ func _init(p_cell_size := DEFAULT_CELL_SIZE) -> void:
 
 func clear() -> void:
 	_cells.clear()
-	_by_pack.clear()
 	_all.clear()
 	_all_idx.clear()
-	_wardens.clear()
 	_node_cell.clear()
-	_tick_frame = -1
 
 
 func cell_of(pos: Vector3) -> Vector2i:
 	return Vector2i(floori(pos.x * _inv_cell), floori(pos.z * _inv_cell))
 
 
-func rebuild(nodes: Array, frame := -1) -> void:
-	_cells.clear()
-	_by_pack.clear()
-	_all.clear()
-	_all_idx.clear()
-	_wardens.clear()
-	_node_cell.clear()
-	_tick_frame = frame
+func rebuild(nodes: Array) -> void:
+	clear()
 	for enemy in nodes:
 		insert(enemy)
 
 
 func insert(enemy) -> void:
-	if enemy == null or not is_instance_valid(enemy) or not (enemy is Node3D):
+	if not is_instance_valid(enemy) or not enemy is Node3D:
 		return
 	var node := enemy as Node3D
-	if node.is_queued_for_deletion():
-		return
-	var eb := node as EnemyBase
-	var is_dead: bool = eb.is_dead() if eb != null else (node.has_method("is_dead") and bool(node.is_dead()))
-	if is_dead:
+	if not _available(node):
 		return
 	var id := node.get_instance_id()
 	if _node_cell.has(id):
@@ -61,15 +45,8 @@ func insert(enemy) -> void:
 	_enter_cell(node, id, cell_of(node.global_position))
 	_all_idx[id] = _all.size()
 	_all.append(node)
-	var kind_val := eb.kind if eb != null else String(node.get("kind"))
-	if kind_val == "warden":
-		_wardens.append(node)
-	var pack := int(node.get_meta("pack_seq", -1)) if node.has_meta("pack_seq") else -1
-	if pack >= 0:
-		if _by_pack.has(pack):
-			(_by_pack[pack] as Array).append(node)
-		else:
-			_by_pack[pack] = [node]
+	if not node.tree_exiting.is_connected(remove):
+		node.tree_exiting.connect(remove.bind(node), CONNECT_ONE_SHOT)
 
 
 func relocate(node: Node3D) -> void:
@@ -118,36 +95,14 @@ func remove(enemy) -> void:
 			if is_instance_valid(moved):
 				_all_idx[(moved as Object).get_instance_id()] = idx
 		_all.resize(last_idx)
-	if not _wardens.is_empty():
-		var eb := enemy as EnemyBase
-		if (eb != null and eb.kind == "warden") or (eb == null and enemy.get("kind") == "warden"):
-			_wardens.erase(enemy)
-	if enemy.has_meta("pack_seq"):
-		var pack := int(enemy.get_meta("pack_seq", -1))
-		if pack >= 0 and _by_pack.has(pack):
-			var bp: Array = _by_pack[pack]
-			var pi := bp.find(enemy)
-			if pi >= 0:
-				var p_last := bp.size() - 1
-				if pi < p_last:
-					bp[pi] = bp[p_last]
-				bp.resize(p_last)
 
 
 func all() -> Array:
 	return _all
 
 
-func wardens() -> Array:
-	return _wardens
-
-
 func size() -> int:
 	return _all.size()
-
-
-func frame_id() -> int:
-	return _tick_frame
 
 
 func separation_for(pos: Vector3, radius: float, pad: float, exclude: Node3D) -> Vector3:
@@ -184,191 +139,79 @@ func separation_for(pos: Vector3, radius: float, pad: float, exclude: Node3D) ->
 	return push
 
 
+func _candidates(left: float, top: float, right: float, bottom: float) -> Array:
+	var x0 := floori(left * _inv_cell)
+	var x1 := floori(right * _inv_cell)
+	var z0 := floori(top * _inv_cell)
+	var z1 := floori(bottom * _inv_cell)
+	if (x1 - x0 + 1) * (z1 - z0 + 1) > _all.size():
+		return _all
+	var candidates := []
+	for z in range(z0, z1 + 1):
+		for x in range(x0, x1 + 1):
+			var bucket = _cells.get(Vector2i(x, z))
+			if bucket != null:
+				candidates.append_array(bucket)
+	return candidates
+
+
+static func _available(node: Node3D, include_dead := false) -> bool:
+	if node.is_queued_for_deletion():
+		return false
+	if include_dead:
+		return true
+	if node is EnemyBase:
+		return not (node as EnemyBase).is_dead()
+	return not node.has_method("is_dead") or not node.is_dead()
+
+
 func query_radius(center: Vector3, radius: float, pad := 2.5, exclude: Object = null, include_dead := false) -> Array:
 	var out: Array = []
-	var reach := maxf(0.0, radius) + maxf(0.0, pad)
-	var r2 := reach * reach
-	var min_cx := floori((center.x - reach) * _inv_cell)
-	var max_cx := floori((center.x + reach) * _inv_cell)
-	var min_cz := floori((center.z - reach) * _inv_cell)
-	var max_cz := floori((center.z + reach) * _inv_cell)
-	var cell_count := (max_cx - min_cx + 1) * (max_cz - min_cz + 1)
-	if cell_count > _all.size():
-		for enemy in _all:
-			if enemy == exclude or not is_instance_valid(enemy):
-				continue
-			var node := enemy as Node3D
-			if node.is_queued_for_deletion():
-				continue
-			var eb := node as EnemyBase
-			if not include_dead:
-				if eb != null:
-					if eb.is_dead():
-						continue
-				elif node.has_method("is_dead") and node.is_dead():
-					continue
-			var p := node.global_position
-			var dx := p.x - center.x
-			var dz := p.z - center.z
-			if dx * dx + dz * dz <= r2:
-				out.append(node)
-		return out
-	for cz in range(min_cz, max_cz + 1):
-		for cx in range(min_cx, max_cx + 1):
-			var bucket = _cells.get(Vector2i(cx, cz))
-			if bucket == null:
-				continue
-			for enemy in (bucket as Array):
-				if enemy == exclude or not is_instance_valid(enemy):
-					continue
-				var node := enemy as Node3D
-				if node.is_queued_for_deletion():
-					continue
-				var eb := node as EnemyBase
-				if not include_dead:
-					if eb != null:
-						if eb.is_dead():
-							continue
-					elif node.has_method("is_dead") and node.is_dead():
-						continue
-				var p := node.global_position
-				var dx := p.x - center.x
-				var dz := p.z - center.z
-				if dx * dx + dz * dz <= r2:
-					out.append(node)
+	var r := maxf(0.0, radius) + maxf(0.0, pad)
+	var r2 := r * r
+	for node: Node3D in _candidates(center.x - r, center.z - r, center.x + r, center.z + r):
+		if node == exclude or not is_instance_valid(node):
+			continue
+		var d := node.global_position - center
+		if d.x * d.x + d.z * d.z <= r2 and _available(node, include_dead):
+			out.append(node)
 	return out
 
 
-func query_nearest_k(center: Vector3, radius: float, count: int) -> Array[Node3D]:
+func query_nearest_k(center: Vector3, radius: float, count: int, exclude: Array = []) -> Array[Node3D]:
 	if count <= 0 or _cells.is_empty():
 		return []
-	var r2 := radius * radius
-	var min_cx := floori((center.x - radius) * _inv_cell)
-	var max_cx := floori((center.x + radius) * _inv_cell)
-	var min_cz := floori((center.z - radius) * _inv_cell)
-	var max_cz := floori((center.z + radius) * _inv_cell)
-	var cell_count := (max_cx - min_cx + 1) * (max_cz - min_cz + 1)
-	if count == 1:
-		var best: Node3D = null
-		var best_d2 := r2
-		if cell_count > _all.size():
-			for enemy in _all:
-				if not is_instance_valid(enemy):
-					continue
-				var node := enemy as Node3D
-				if node.is_queued_for_deletion():
-					continue
-				var eb := node as EnemyBase
-				if eb != null:
-					if eb.is_dead():
-						continue
-				elif node.has_method("is_dead") and node.is_dead():
-					continue
-				var d2 := node.global_position.distance_squared_to(center)
-				if d2 <= best_d2:
-					best_d2 = d2
-					best = node
-		else:
-			for cz in range(min_cz, max_cz + 1):
-				for cx in range(min_cx, max_cx + 1):
-					var bucket = _cells.get(Vector2i(cx, cz))
-					if bucket == null:
-						continue
-					for enemy in (bucket as Array):
-						if not is_instance_valid(enemy):
-							continue
-						var node := enemy as Node3D
-						if node.is_queued_for_deletion():
-							continue
-						var eb := node as EnemyBase
-						if eb != null:
-							if eb.is_dead():
-								continue
-						elif node.has_method("is_dead") and node.is_dead():
-							continue
-						var d2 := node.global_position.distance_squared_to(center)
-						if d2 <= best_d2:
-							best_d2 = d2
-							best = node
-		var out_one: Array[Node3D] = []
-		if best != null:
-			out_one.append(best)
-		return out_one
+	return nearest_in(_candidates(center.x - radius, center.z - radius, center.x + radius, center.z + radius), center, radius, count, exclude)
+
+
+static func nearest_in(candidates: Array, center: Vector3, radius: float, count: int, exclude: Array) -> Array[Node3D]:
 	var near: Array[Node3D] = []
-	var near_d2: Array[float] = []
-	if cell_count > _all.size():
-		for enemy in _all:
-			if not is_instance_valid(enemy):
-				continue
-			var node := enemy as Node3D
-			if node.is_queued_for_deletion():
-				continue
-			var eb := node as EnemyBase
-			if eb != null:
-				if eb.is_dead():
-					continue
-			elif node.has_method("is_dead") and node.is_dead():
-				continue
-			var d2 := node.global_position.distance_squared_to(center)
-			if d2 <= r2:
-				var n := near.size()
-				if n < count:
-					near.append(node)
-					near_d2.append(d2)
-					var k := n
-					while k > 0 and near_d2[k - 1] > d2:
-						near_d2[k] = near_d2[k - 1]
-						near[k] = near[k - 1]
-						k -= 1
-					near_d2[k] = d2
-					near[k] = node
-				elif d2 < near_d2[count - 1]:
-					var k := count - 1
-					while k > 0 and near_d2[k - 1] > d2:
-						near_d2[k] = near_d2[k - 1]
-						near[k] = near[k - 1]
-						k -= 1
-					near_d2[k] = d2
-					near[k] = node
-	else:
-		for cz in range(min_cz, max_cz + 1):
-			for cx in range(min_cx, max_cx + 1):
-				var bucket = _cells.get(Vector2i(cx, cz))
-				if bucket == null:
-					continue
-				for enemy in (bucket as Array):
-					if not is_instance_valid(enemy):
-						continue
-					var node := enemy as Node3D
-					if node.is_queued_for_deletion():
-						continue
-					var eb := node as EnemyBase
-					if eb != null:
-						if eb.is_dead():
-							continue
-					elif node.has_method("is_dead") and node.is_dead():
-						continue
-					var d2 := node.global_position.distance_squared_to(center)
-					if d2 <= r2:
-						var n := near.size()
-						if n < count:
-							near.append(node)
-							near_d2.append(d2)
-							var k := n
-							while k > 0 and near_d2[k - 1] > d2:
-								near_d2[k] = near_d2[k - 1]
-								near[k] = near[k - 1]
-								k -= 1
-							near_d2[k] = d2
-							near[k] = node
-						elif d2 < near_d2[count - 1]:
-							var k := count - 1
-							while k > 0 and near_d2[k - 1] > d2:
-								near_d2[k] = near_d2[k - 1]
-								near[k] = near[k - 1]
-								k -= 1
-							near_d2[k] = d2
-							near[k] = node
+	if count <= 0:
+		return near
+	var ds: Array[float] = []
+	var limit := radius * radius
+	for node: Node3D in candidates:
+		if not is_instance_valid(node):
+			continue
+		var d := node.global_position.distance_squared_to(center)
+		if d > limit or not _available(node) or node in exclude:
+			continue
+		if count == 1:
+			if near.is_empty():
+				near.append(node)
+			else:
+				near[0] = node
+			limit = d
+			continue
+		var at := ds.bsearch(d, false)
+		if at < count:
+			near.insert(at, node)
+			ds.insert(at, d)
+			if near.size() > count:
+				near.pop_back()
+				ds.pop_back()
+			if near.size() == count:
+				limit = ds[-1]
 	return near
 
 
@@ -378,119 +221,15 @@ func query_aabb_xz(min_x: float, min_z: float, max_x: float, max_z: float, pad :
 	var hi_x := maxf(min_x, max_x) + pad
 	var lo_z := minf(min_z, max_z) - pad
 	var hi_z := maxf(min_z, max_z) + pad
-	var min_cx := floori(lo_x * _inv_cell)
-	var max_cx := floori(hi_x * _inv_cell)
-	var min_cz := floori(lo_z * _inv_cell)
-	var max_cz := floori(hi_z * _inv_cell)
-	var cell_count := (max_cx - min_cx + 1) * (max_cz - min_cz + 1)
-	if cell_count > _all.size():
-		for enemy in _all:
-			if not is_instance_valid(enemy):
-				continue
-			var node := enemy as Node3D
-			if node.is_queued_for_deletion():
-				continue
-			if not include_dead:
-				var eb := node as EnemyBase
-				if eb != null:
-					if eb.is_dead():
-						continue
-				elif node.has_method("is_dead") and node.is_dead():
-					continue
-			var p := node.global_position
-			if p.x >= lo_x and p.x <= hi_x and p.z >= lo_z and p.z <= hi_z:
-				out.append(node)
-		return out
-	for cz in range(min_cz, max_cz + 1):
-		for cx in range(min_cx, max_cx + 1):
-			var bucket = _cells.get(Vector2i(cx, cz))
-			if bucket == null:
-				continue
-			for enemy in (bucket as Array):
-				if not is_instance_valid(enemy):
-					continue
-				var node := enemy as Node3D
-				if node.is_queued_for_deletion():
-					continue
-				if not include_dead:
-					var eb := node as EnemyBase
-					if eb != null:
-						if eb.is_dead():
-							continue
-					elif node.has_method("is_dead") and node.is_dead():
-						continue
-				var p := node.global_position
-				if p.x >= lo_x and p.x <= hi_x and p.z >= lo_z and p.z <= hi_z:
-					out.append(node)
+	for node: Node3D in _candidates(lo_x, lo_z, hi_x, hi_z):
+		if not is_instance_valid(node):
+			continue
+		var p := node.global_position
+		if p.x >= lo_x and p.x <= hi_x and p.z >= lo_z and p.z <= hi_z and _available(node, include_dead):
+			out.append(node)
 	return out
 
 
 func query_segment(from: Vector3, to: Vector3, half_width: float, pad := 2.5, include_dead := false) -> Array:
 	return query_aabb_xz(minf(from.x, to.x), minf(from.z, to.z), maxf(from.x, to.x), maxf(from.z, to.z),
 		maxf(0.0, half_width) + pad, include_dead)
-
-
-func query_nearest(center: Vector3, max_radius: float, exclude: Array = [], predicate := Callable()) -> Node3D:
-	var best: Node3D = null
-	var best_d := max_radius
-	for enemy in query_radius(center, max_radius, 0.0):
-		if enemy in exclude:
-			continue
-		if predicate.is_valid() and not bool(predicate.call(enemy)):
-			continue
-		var d := (enemy as Node3D).global_position.distance_to(center)
-		if d <= best_d:
-			best_d = d
-			best = enemy as Node3D
-	return best
-
-
-func query_nearest_list(center: Vector3, max_radius: float, limit: int, predicate := Callable()) -> Array:
-	var found := []
-	for enemy in query_radius(center, max_radius, 0.0):
-		if predicate.is_valid() and not bool(predicate.call(enemy)):
-			continue
-		var d := (enemy as Node3D).global_position.distance_to(center)
-		if d <= max_radius:
-			found.append([d, enemy])
-	found.sort_custom(func(a, b): return a[0] < b[0])
-	var out := []
-	for i in mini(limit, found.size()):
-		out.append(found[i][1])
-	return out
-
-
-func query_pack(pack_seq: int) -> Array:
-	return _by_pack.get(pack_seq, [])
-
-
-func query_nearby_wardens(center: Vector3, radius: float) -> Array:
-	var out: Array = []
-	var r2 := radius * radius
-	for w in _wardens:
-		if not is_instance_valid(w):
-			continue
-		var node := w as Node3D
-		var eb := node as EnemyBase
-		if node.is_queued_for_deletion():
-			continue
-		if eb != null:
-			if eb.is_dead():
-				continue
-		elif node.has_method("is_dead") and node.is_dead():
-			continue
-		if node.global_position.distance_squared_to(center) <= r2:
-			out.append(node)
-	return out
-
-
-func has_earlier_waiting(waiting_nodes: Array, mine_frame: int, mine_id: int, unit: Node) -> bool:
-	var mine_serial := int(unit.lod_slot_id()) if unit != null and unit.has_method("lod_slot_id") else mine_id
-	for other in waiting_nodes:
-		if other == unit or not is_instance_valid(other):
-			continue
-		var wf := int(other.get_meta("attack_budget_wait", 0))
-		var other_serial := int(other.lod_slot_id()) if other.has_method("lod_slot_id") else 0
-		if wf < mine_frame or (wf == mine_frame and other_serial < mine_serial):
-			return true
-	return false

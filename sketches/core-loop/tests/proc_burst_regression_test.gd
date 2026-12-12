@@ -109,7 +109,7 @@ func _spawn_horde_field(ball: Vector3, near_count := 8, far_count := 22) -> Arra
 		far_e.set_physics_process(false)
 		far_e.set_hitstop_frozen(true, false)
 		_enemies.append(far_e)
-	_game.combat.spatial_hash.rebuild(_enemies, Engine.get_physics_frames())
+	_game.combat.spatial_hash.rebuild(_enemies)
 	return near_list
 
 

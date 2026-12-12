@@ -250,7 +250,7 @@ func _test_horde_no_28m_truncation_and_no_drops(ball: Vector3) -> void:
 	plated_far.set_physics_process(false)
 	enemies.append(plated_far)
 
-	_game.combat.spatial_hash.rebuild(enemies, Engine.get_physics_frames())
+	_game.combat.spatial_hash.rebuild(enemies)
 	for _slot in 8:
 		await physics_frame
 		plated_far.set_physics_process(false)
@@ -303,7 +303,7 @@ func _test_horde_no_28m_truncation_and_no_drops(ball: Vector3) -> void:
 		victim.set_physics_process(false)
 		enemies.append(carrier)
 		enemies.append(victim)
-	_game.combat.spatial_hash.rebuild(enemies, Engine.get_physics_frames())
+	_game.combat.spatial_hash.rebuild(enemies)
 	await physics_frame
 	_t.check("horde _pin_step: 3 knocked carriers all pin victims in one tick",
 		_game.combat.pins - pins_before >= 3, "delta_pins=%d" % (_game.combat.pins - pins_before))
@@ -321,7 +321,7 @@ func _test_horde_no_28m_truncation_and_no_drops(ball: Vector3) -> void:
 		enemies.append(h_src)
 		enemies.append(hv)
 		_game.combat.bowl_hulk(h_src, Vector3.RIGHT, Weapons.PIN_MIN_SPEED + 6.0)
-	_game.combat.spatial_hash.rebuild(enemies, Engine.get_physics_frames())
+	_game.combat.spatial_hash.rebuild(enemies)
 	await physics_frame
 	_t.check("horde _hulk_step: all 3 hulks check collisions without tunneling",
 		_game.combat.pins - hulk_pins_before >= 3, "delta_pins=%d" % (_game.combat.pins - hulk_pins_before))
@@ -335,7 +335,7 @@ func _test_horde_no_28m_truncation_and_no_drops(ball: Vector3) -> void:
 	far_kest.hp = 1000.0
 	far_kest.set_physics_process(false)
 	enemies.append(far_kest)
-	_game.combat.spatial_hash.rebuild(enemies, Engine.get_physics_frames())
+	_game.combat.spatial_hash.rebuild(enemies)
 	_game.combat.refresh_kest_fuse_trace(0.5)
 	_game.player.air_draw_active = true
 	await physics_frame
@@ -364,7 +364,7 @@ func _test_horde_no_28m_truncation_and_no_drops(ball: Vector3) -> void:
 	husk_foe.hp = 1000.0
 	husk_foe.set_physics_process(false)
 	enemies.append(husk_foe)
-	_game.combat.spatial_hash.rebuild(enemies, Engine.get_physics_frames())
+	_game.combat.spatial_hash.rebuild(enemies)
 	_game.combat.ally_husks.husks.append(husk)
 	var foe_hp0: float = husk_foe.hp
 	for _a_i in 16:
@@ -407,7 +407,7 @@ func _test_horde_do_rank_and_mid_flip_preserves_far_proxies(ball: Vector3) -> vo
 		fe.set_physics_process(false)
 		enemies.append(fe)
 
-	_game.combat.spatial_hash.rebuild(enemies, Engine.get_physics_frames())
+	_game.combat.spatial_hash.rebuild(enemies)
 	for _w in 4:
 		await physics_frame
 
@@ -427,7 +427,7 @@ func _test_horde_do_rank_and_mid_flip_preserves_far_proxies(ball: Vector3) -> vo
 		"draws=%d visible=%d mid=%s" % [_game.combat.horde_pool.far_proxy_draw_count(), after_flip_count, mid_flip.is_proxy_rendered()])
 
 	near_movable.global_position = ball + Vector3(115.0, 0.0, 0.0)
-	_game.combat.spatial_hash.rebuild(enemies, Engine.get_physics_frames())
+	_game.combat.spatial_hash.rebuild(enemies)
 	for tick in 12:
 		await physics_frame
 		if near_movable.lod_tier == EnemyBase.LodTier.FAR:
@@ -453,7 +453,7 @@ func _test_horde_60fps_ran_phys_no_starvation(ball: Vector3) -> void:
 		e.hp = 1000.0
 		e.set_physics_process(false)
 		enemies.append(e)
-	_game.combat.spatial_hash.rebuild(enemies, Engine.get_physics_frames())
+	_game.combat.spatial_hash.rebuild(enemies)
 	await physics_frame
 	await process_frame
 

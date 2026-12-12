@@ -87,6 +87,27 @@ func _run() -> void:
 	_t.eq("Swapping one threat preserves the close budget", (bodies + far).filter(func(e): return e.lod_tier == Enemy.LodTier.NEAR).size(), 24)
 	combat.horde_pool.update_far_proxies({})
 	_t.eq("Nothing from the last pack is left on screen", _batches().size(), 0)
+	var live_count: int = grid.size()
+	far[1].free()
+	_t.eq("Despawn without a kill leaves the crowd immediately", grid.size(), live_count - 1)
+	var sample := here + Vector3(1300.0, 120.0, 0.0)
+	var dummies: Array[Node3D] = []
+	for offset in [Vector3.UP * 6.0, Vector3.RIGHT * 3.0, Vector3.LEFT * 4.0, Vector3.BACK * 5.0]:
+		var body := Node3D.new()
+		root.add_child(body)
+		body.global_position = sample + offset
+		grid.insert(body)
+		grid.insert(body)
+		dummies.append(body)
+	_t.eq("The ground ring includes the airborne body", grid.query_radius(sample, 5.0, 0.0).size(), 4)
+	_t.eq("Attacks take real 3D distance through the exact boundary", combat.nearest_enemies(sample, 5.0, 5), dummies.slice(1))
+	_t.eq("Item hits use the same nearest bodies", _game.build.enemies_near(sample, 5.0, 2), dummies.slice(1, 3))
+	_t.eq("The next chain skips its last target", combat.nearest_enemy(sample, 5.0, [dummies[1]]), dummies[2])
+	dummies[1].queue_free()
+	_t.eq("A retiring body cannot catch a hit", combat.nearest_enemy(sample, 5.0), dummies[2])
+	for body in dummies:
+		body.free()
+	_t.eq("Temporary actors leave once without a death signal", grid.size(), live_count - 1)
 	_game.free()
 	await process_frame
 	quit(_t.verdict())

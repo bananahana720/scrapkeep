@@ -1821,7 +1821,7 @@ func _physics_process(delta: float) -> void:
 	var rebuild_stride := 64 if spatial_hash.size() > HORDE_NEAR_CAP else 2
 	if tick % rebuild_stride == 0 or (spatial_hash.size() <= HORDE_NEAR_CAP and _enemy_group_dirty):
 		var enemies_raw := get_tree().get_nodes_in_group("enemy")
-		spatial_hash.rebuild(enemies_raw, tick)
+		spatial_hash.rebuild(enemies_raw)
 		_enemy_group_dirty = false
 	var enemies_pre := spatial_hash.all()
 	var horde_active := enemies_pre.size() > HORDE_NEAR_CAP
@@ -3111,8 +3111,14 @@ func _step_deferred_procs() -> void:
 	_draining_procs = false
 
 
-func nearest_enemies(at: Vector3, reach: float, limit: int) -> Array:
-	return _nearest_list(at, reach, limit)
+func horde_active() -> bool:
+	return spatial_hash.size() > HORDE_NEAR_CAP
+
+
+func nearest_enemies(at: Vector3, reach: float, limit: int, exclude: Array = []) -> Array[Node3D]:
+	if spatial_hash.size() > 0:
+		return spatial_hash.query_nearest_k(at, reach, limit, exclude)
+	return SpatialHash.nearest_in(get_tree().get_nodes_in_group("enemy"), at, reach, limit, exclude)
 
 
 func apply_heat(enemy: Node3D, point: Vector3) -> Dictionary:
@@ -3153,7 +3159,8 @@ func chain_from(first: Node3D, from: Vector3, bolt: Dictionary, knock_scale := 0
 
 
 func nearest_enemy(at: Vector3, reach: float, exclude := []) -> Node3D:
-	return _nearest(at, reach, exclude)
+	var targets := nearest_enemies(at, reach, 1, exclude)
+	return targets.front() if not targets.is_empty() else null
 
 
 static func enemy_hull(enemy: Node3D) -> float:
@@ -3351,7 +3358,7 @@ func _chain(first: Node3D, from: Vector3, bolt: Dictionary, knock_scale := 0.5) 
 		if jump == int(bolt["chain_jumps"]) - 1 and float(bolt.get("lattice_chain_falloff", 0.0)) > 0.0:
 			falloff = bolt["lattice_chain_falloff"]
 		damage *= falloff
-		var next := _nearest(at, bolt["chain_range"], visited)
+		var next := nearest_enemy(at, bolt["chain_range"], visited)
 		if next == null:
 			return first_jump
 		if first_jump == null:
@@ -3362,38 +3369,6 @@ func _chain(first: Node3D, from: Vector3, bolt: Dictionary, knock_scale := 0.5) 
 		_hit(next, bolt["kind"], damage, to - at, bolt["knock"] * knock_scale, "", bolt.get("source", "weapon"))
 		at = to
 	return first_jump
-
-
-func _nearest(at: Vector3, reach: float, exclude: Array) -> Node3D:
-	if spatial_hash.size() > 0:
-		return spatial_hash.query_nearest(at, reach, exclude)
-	var best: Node3D = null
-	var best_distance := reach
-	for enemy in get_tree().get_nodes_in_group("enemy"):
-		if enemy in exclude or enemy.is_dead():
-			continue
-		var distance: float = enemy.global_position.distance_to(at)
-		if distance <= best_distance:
-			best_distance = distance
-			best = enemy
-	return best
-
-
-func _nearest_list(at: Vector3, reach: float, limit: int) -> Array:
-	if spatial_hash.size() > 0:
-		return spatial_hash.query_nearest_list(at, reach, limit)
-	var found := []
-	for enemy in get_tree().get_nodes_in_group("enemy"):
-		if enemy.is_dead():
-			continue
-		var distance: float = enemy.global_position.distance_to(at)
-		if distance <= reach:
-			found.append([distance, enemy])
-	found.sort_custom(func(a, b): return a[0] < b[0])
-	var out := []
-	for i in mini(limit, found.size()):
-		out.append(found[i][1])
-	return out
 
 
 func _knob(name: String):
@@ -4802,7 +4777,7 @@ func _discharge(at: Vector3, speed: float, kind: String, drawn_centre = null, li
 	var count: int = burst["targets"] if limit < 0 else limit
 	var targets: Array
 	if drawn_centre == null:
-		targets = _nearest_list(at, burst["radius"], count)
+		targets = nearest_enemies(at, burst["radius"], count)
 	else:
 		targets = _nearest_in_ring(drawn_centre, burst["radius"], count)
 	var color := Weapons.color(Weapons.PYLON_TURRET)
@@ -4814,7 +4789,7 @@ func _discharge(at: Vector3, speed: float, kind: String, drawn_centre = null, li
 		for enemy in targets:
 			if not is_instance_valid(enemy):
 				continue
-			var next := _nearest(enemy.global_position, Weapons.BASE[Weapons.ARC_CASTER]["chain_range"], targets)
+			var next := nearest_enemy(enemy.global_position, Weapons.BASE[Weapons.ARC_CASTER]["chain_range"], targets)
 			if next != null:
 				effects.arc(enemy.global_position, next.global_position, color)
 				_hit(next, kind, burst["damage"] * 0.5, next.global_position - enemy.global_position, Weapons.BURST_KNOCK * 0.5, "", "", "spill")
@@ -5341,7 +5316,7 @@ func _tick_sentry(delta: float) -> void:
 	if _sentry["next"] > 0.0:
 		return
 	var from: Vector3 = _sentry["at"]
-	var target := _nearest(from, Weapons.SENTRY_REACH, [])
+	var target := nearest_enemy(from, Weapons.SENTRY_REACH, [])
 	if target == null:
 		return
 	var p: Resource = _patterns[Weapons.PYLON_TURRET]
@@ -7301,7 +7276,7 @@ func _step_kinetic_pylon(delta: float, enemies: Array) -> void:
 		_hit(target, "arc", dmg, target.global_position - at, 4.0, "", "persistent_actor")
 		hit_enemies.append(target)
 		dealt_total += dmg
-		var chain_next := _nearest(target.global_position, Weapons.BASE[Weapons.ARC_CASTER]["chain_range"], hit_enemies)
+		var chain_next := nearest_enemy(target.global_position, Weapons.BASE[Weapons.ARC_CASTER]["chain_range"], hit_enemies)
 		if chain_next != null:
 			effects.arc(target.global_position + Vector3.UP * 0.6, chain_next.global_position + Vector3.UP * 0.6, Palette.ARC)
 			_hit(chain_next, "arc", dmg * 0.6, chain_next.global_position - target.global_position, 2.0, "", "persistent_actor")

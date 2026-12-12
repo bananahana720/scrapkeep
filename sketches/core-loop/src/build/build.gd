@@ -78,6 +78,7 @@ const PINWHEEL_TIER := 2
 const PINWHEEL_TARGETS := 4
 
 var ctx
+var _combat
 var scrap
 var gates
 var fabricators
@@ -206,6 +207,7 @@ var _declared := false
 
 func setup(ctx_ref) -> void:
 	ctx = ctx_ref
+	_combat = ctx.spawner
 	name = "Build"
 	Synergies.table = ctx.stages
 	sheet = stat_cache.sync([])
@@ -416,7 +418,7 @@ func offer_mark(part_id: String) -> String:
 
 
 func enemies_near(at: Vector3, radius: float, count: int) -> Array[Node3D]:
-	return _enemies_near(at, radius, count)
+	return _combat.nearest_enemies(at, radius, count) if _combat != null else []
 
 
 func item_hit(enemy: Node3D, damage: float, element := "", source_part := "") -> void:
@@ -708,7 +710,7 @@ func _step_loot(delta: float) -> void:
 	if tier > _speed_tier:
 		_post(Triggers.Kind.ON_SPEED_TIER_UP, "speed", Triggers.DISCRETE_PROC, ctx.player.ball_position(), null, tier)
 	_speed_tier = tier
-	var horde_now := _horde_active()
+	var horde_now := horde_active()
 	var pend_n: int = bus.pending.size()
 	if horde_now and pend_n == 0 and (Engine.get_physics_frames() & 1) == 0:
 		_horde_loot_accum += delta
@@ -987,7 +989,7 @@ func _apply_shell() -> void:
 
 func _want_chunks() -> int:
 	var want := Accretion.chunks_for(ctx.run.mass)
-	return mini(want, 6) if _horde_active() else want
+	return mini(want, 6) if horde_active() else want
 
 
 func _redraw(immediate := false) -> void:
@@ -1000,7 +1002,7 @@ func _redraw(immediate := false) -> void:
 	if not need:
 		_redraw_dirty = false
 		return
-	if not immediate and Engine.is_in_physics_frame() and _horde_active():
+	if not immediate and Engine.is_in_physics_frame() and horde_active():
 		_redraw_dirty = true
 		if not _redraw_queued:
 			_redraw_queued = true
@@ -1154,7 +1156,7 @@ func _on_scrap_collected(_amount: int, _at: Vector3, _total: int) -> void:
 	var mass_hp: float = effects.mass_health(ctx.run.mass)
 	if ctx.run.armor_mode:
 		mass_hp = maxf(mass_hp, _mass_hp)
-	var horde := _horde_active()
+	var horde := horde_active()
 	if mass_hp != _mass_hp:
 		sheet.max_hp_bonus += mass_hp - _mass_hp
 		_mass_hp = mass_hp
@@ -1184,7 +1186,6 @@ func _on_scrap_collected(_amount: int, _at: Vector3, _total: int) -> void:
 
 func _on_run_started(_class_id_value: String) -> void:
 	_director_cached = null
-	_sh_cached = null
 	_redraw_defer = false
 	_redraw_dirty = false
 	_redraw_force = true
@@ -1311,7 +1312,7 @@ func reset_queues() -> void:
 
 
 func horde_active() -> bool:
-	return _horde_active()
+	return _combat != null and _combat.horde_active()
 
 
 func queue_stats() -> Dictionary:
@@ -1755,7 +1756,7 @@ func _physics_process(delta: float) -> void:
 		_glide_seen = gliding_now
 		if shell_fitted():
 			_refresh_air_mod()
-	var horde_now := _horde_active()
+	var horde_now := horde_active()
 	var b_tick := Engine.get_physics_frames()
 	_step_tread(delta)
 	if not horde_now or b_tick % 6 == 5:
@@ -1768,7 +1769,7 @@ func _physics_process(delta: float) -> void:
 	clock.cursed = ctx.run.cursed()
 	clock.advance(delta, ctx.run.run_time, ctx.flow.in_stage())
 	if ctx.flow.in_stage():
-		scrap.horde_active = _horde_active()
+		scrap.horde_active = horde_active()
 		scrap.set_deferred_sync(true)
 		if _caches_pending:
 			_place_rib_caches()
@@ -1784,7 +1785,7 @@ func _physics_process(delta: float) -> void:
 				var has_rod := _has_lightning_rod
 				var has_pickup_listeners := not (effects.by_kind.get(Triggers.Kind.ON_PICKUP, []) as Array).is_empty()
 				ctx.run.add_scrap(ShiftVariants.loose_scrap_value(ctx.run, taken.size()), taken[0])
-				var horde_pick := _horde_active()
+				var horde_pick := horde_active()
 				if has_pickup_listeners:
 					if horde_pick:
 						_horde_pickup_count += taken.size()
@@ -1824,11 +1825,11 @@ func _physics_process(delta: float) -> void:
 				var rod_target: Node3D = null
 				var rod_queried := false
 				var rod_sent := 0
-				var rod_cap: int = 1 if _horde_active() else ROD_STRIKE_BATCH
+				var rod_cap: int = 1 if horde_active() else ROD_STRIKE_BATCH
 				while _pending_rod_shots > 0 and rod_sent < rod_cap and _rod_budget >= 1.0:
 					if not rod_queried or not is_instance_valid(rod_target) or (rod_target.has_method("is_dead") and rod_target.is_dead()):
 						rod_queried = true
-						var targets := _enemies_near(ball, ROD_REACH, 1)
+						var targets := enemies_near(ball, ROD_REACH, 1)
 						rod_target = targets[0] if not targets.is_empty() else null
 					if rod_target == null:
 						_pending_rod_shots = 0
@@ -1916,7 +1917,7 @@ func _step_elements(ball: Vector3, delta: float) -> void:
 		for element in sheet.elements_for("shot"):
 			field.apply(element, at, "shot")
 	_shots.clear()
-	var horde := _horde_active()
+	var horde := horde_active()
 	if not _slams.is_empty():
 		var slam_budget := mini(HORDE_SLAM_BUDGET, _slams.size()) if horde else _slams.size()
 		for _si in slam_budget:
@@ -1940,9 +1941,9 @@ func _arc_burst(at: Vector3, strength: float) -> void:
 	var reach := ARC_RADIUS * (0.6 + 0.4 * strength)
 	field.flash_ring(at + Vector3.DOWN * 0.8, reach, Palette.ARC)
 	var damage: float = ARC_DAMAGE * strength * sheet.mod("weapon_damage") * damage_mult()
-	var horde := _horde_active()
+	var horde := horde_active()
 	var hits := 0
-	for enemy in _enemies_near(at, reach, ARC_TARGETS):
+	for enemy in enemies_near(at, reach, ARC_TARGETS):
 		if horde and hits >= 1:
 			_pending_synergy_strikes.append([enemy, "arc", damage, "arc_burst"])
 		else:
@@ -1953,7 +1954,7 @@ func _arc_burst(at: Vector3, strength: float) -> void:
 
 func _frost_ring(at: Vector3) -> void:
 	field.apply("frost", at, "slam")
-	var horde := _horde_active()
+	var horde := horde_active()
 	if horde:
 		return
 	var existing: int = field.slab_count()
@@ -1982,7 +1983,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 		_tesla_clock = 0.0
 		_pinwheel_clock = 0.0
 		return
-	var horde := _horde_active()
+	var horde := horde_active()
 	var struck := 0
 	var hit_cap: int = (HORDE_SYNERGY_STRIKE_BUDGET if _pending_synergy_strikes.size() > 10 else HORDE_SYNERGY_STEADY_BUDGET) if horde else 9999
 	if not _pending_synergy_strikes.is_empty():
@@ -2018,7 +2019,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 			field.flash_ring(at, WRECK_RADIUS, Palette.AMBER)
 			var wrecked := false
 			var hits := 0
-			for enemy in _enemies_near(at, WRECK_RADIUS, WRECK_TARGETS):
+			for enemy in enemies_near(at, WRECK_RADIUS, WRECK_TARGETS):
 				if enemy.global_position.distance_squared_to(at) > 0.25:
 					wrecked = true
 					if horde and (hits >= 1 or struck >= hit_cap):
@@ -2038,7 +2039,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 				ki += 1
 				_shrapnel_budget -= 1.0
 				field.shard_burst(at)
-				var burst_targets := _enemies_near(at, SHRAPNEL_RADIUS, SHRAPNEL_TARGETS)
+				var burst_targets := enemies_near(at, SHRAPNEL_RADIUS, SHRAPNEL_TARGETS)
 				var hits := 0
 				for enemy in burst_targets:
 					if horde and (hits >= 1 or struck >= hit_cap):
@@ -2058,7 +2059,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 		for _li in land_budget:
 			var impact: float = float(_landings.pop_front())
 			field.flash_ring(ball + Vector3.DOWN * 0.8, GLACIER_RADIUS, ElementField.ICE)
-			var ring_targets := _enemies_near(ball, GLACIER_RADIUS, GLACIER_TARGETS)
+			var ring_targets := enemies_near(ball, GLACIER_RADIUS, GLACIER_TARGETS)
 			var hits := 0
 			for enemy in ring_targets:
 				if horde and (hits >= 1 or struck >= hit_cap):
@@ -2076,7 +2077,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 			_tesla_clock = TESLA_EVERY
 			var arc_dmg: float = TESLA_DAMAGE * float(sheet.mod("weapon_damage")) * damage_mult()
 			var hits := 0
-			for enemy in _enemies_near(ball, TESLA_REACH, TESLA_TARGETS):
+			for enemy in enemies_near(ball, TESLA_REACH, TESLA_TARGETS):
 				if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 					continue
 				if horde and (hits >= 1 or struck >= hit_cap):
@@ -2102,7 +2103,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 			field.flash_ring(ball, PINWHEEL_RADIUS, Palette.AMBER)
 		if (not horde and Engine.get_physics_frames() % 3 == 0) or (horde and Engine.get_physics_frames() % 6 == 0):
 			var hits := 0
-			for enemy in _enemies_near(ball, PINWHEEL_RADIUS, PINWHEEL_TARGETS):
+			for enemy in enemies_near(ball, PINWHEEL_RADIUS, PINWHEEL_TARGETS):
 				if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 					continue
 				if not _pinwheel_cut.has(enemy.get_instance_id()):
@@ -2120,7 +2121,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 func _lightning_rod(ball: Vector3) -> void:
 	if _rod_budget < 1.0:
 		return
-	var targets := _enemies_near(ball, ROD_REACH, 1)
+	var targets := enemies_near(ball, ROD_REACH, 1)
 	if targets.is_empty():
 		return
 	_lightning_rod_hit(ball, targets[0])
@@ -2133,73 +2134,6 @@ func _lightning_rod_hit(ball: Vector3, target: Node3D) -> void:
 	field.zap_line(ball, target.global_position)
 	_strike(target, "arc", ROD_DAMAGE * sheet.mod("weapon_damage") * damage_mult())
 	_fire("lightning_rod", target, target.global_position)
-
-
-var _sh_cached = null
-
-
-func _horde_active() -> bool:
-	if _sh_cached == null and ctx != null:
-		var spawner = ctx.spawner
-		if spawner != null:
-			_sh_cached = spawner.get("spatial_hash")
-		if _sh_cached == null:
-			var combat_ref = ctx.get("combat")
-			_sh_cached = combat_ref.get("spatial_hash") if combat_ref != null else null
-	return _sh_cached != null and _sh_cached.size() > 24
-
-
-func _enemies_near(at: Vector3, radius: float, count: int) -> Array[Node3D]:
-	if count <= 0:
-		return []
-	if _sh_cached == null and ctx != null:
-		var spawner = ctx.spawner
-		if spawner != null:
-			_sh_cached = spawner.get("spatial_hash")
-		if _sh_cached == null:
-			var combat_ref = ctx.get("combat")
-			_sh_cached = combat_ref.get("spatial_hash") if combat_ref != null else null
-	var sh = _sh_cached
-	if sh != null and sh.size() > 0:
-		return sh.query_nearest_k(at, radius, count)
-	var radius_sq := radius * radius
-	var candidates: Array = get_tree().get_nodes_in_group("enemy")
-	if count == 1:
-		var best: Node3D = null
-		var best_d2 := radius_sq
-		for node in candidates:
-			var enemy := node as Node3D
-			if enemy != null and is_instance_valid(enemy):
-				var d2 := enemy.global_position.distance_squared_to(at)
-				if d2 <= best_d2:
-					best_d2 = d2
-					best = enemy
-		var out_one: Array[Node3D] = []
-		if best != null:
-			out_one.append(best)
-		return out_one
-	var near: Array[Node3D] = []
-	var near_d2: PackedFloat32Array = PackedFloat32Array()
-	for node in candidates:
-		var enemy := node as Node3D
-		if enemy != null and is_instance_valid(enemy):
-			var d2 := enemy.global_position.distance_squared_to(at)
-			if d2 <= radius_sq:
-				if near.size() < count:
-					var ins := near.size()
-					while ins > 0 and near_d2[ins - 1] > d2:
-						ins -= 1
-					near.insert(ins, enemy)
-					near_d2.insert(ins, d2)
-				elif d2 < near_d2[count - 1]:
-					var ins := count - 1
-					while ins > 0 and near_d2[ins - 1] > d2:
-						ins -= 1
-					near.insert(ins, enemy)
-					near_d2.insert(ins, d2)
-					near.pop_back()
-					near_d2.resize(count)
-	return near
 
 
 func _strike(enemy: Node3D, kind: String, force: float) -> void:
