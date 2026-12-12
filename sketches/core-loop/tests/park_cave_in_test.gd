@@ -26,7 +26,8 @@ var row: Dictionary
 var descent: Dictionary
 var site: Dictionary
 var point: Vector2
-const BASELINE_B3B840D := 1.363632
+var roof_height: float
+var grade: float
 var before: float
 var previous_drop := 0.0
 var samples := []
@@ -56,6 +57,11 @@ func _run() -> void:
 	row = park.event_rows.filter(func(r): return r.id == "west_roof_cave_in")[0]
 	site = park.park_rows.filter(func(r): return r.id == row.site)[0]
 	point = Vector2(float(site.at[0]), float(site.at[1]))
+	var floor_row: Dictionary = park.park_rows.filter(func(r): return r.id == "dig_floor")[0]
+	var slope: Dictionary = park.park_rows.filter(func(r): return r.id == "plateau_tilt")[0]
+	grade = float(slope.size[1]) / float(slope.size[0])
+	roof_height = float(floor_row.size[1]) + 0.5 * slope.size[1] - grade * (point.y - slope.at[1])
+	t.near("the cave roof sits on the sloped quarry floor", roof_height, -98.63636, 0.05)
 	_prepare_rim(site)
 	before = w.terrain.height(point.x, point.y)
 	await _sample("stage load", 0.0, false)
@@ -116,7 +122,7 @@ func _hold(label: String, ball: Vector3, velocity: Vector3, elapsed: float, ctx:
 		w.events.advance(float(row.effect.fill_s) * 0.5, ball, velocity, ctx)
 		var phase := "%s tick %d" % [label, tick + 1]
 		await _sample(phase, elapsed, true)
-		var expected_y := BASELINE_B3B840D - float(row.effect.depth_m) * elapsed / float(row.effect.fill_s)
+		var expected_y := roof_height - float(row.effect.depth_m) * elapsed / float(row.effect.fill_s)
 		var sample: Dictionary = samples[-1]
 		t.near(phase + " terrain holds", float(sample.height), expected_y, 0.05)
 		t.near(phase + " drawn roof holds", float(sample.drawn), expected_y, 0.05)
@@ -147,8 +153,8 @@ func _sample(label: String, elapsed: float, landed: bool) -> void:
 		var feedback := _mesh_height(handler.active[row.id].mark.get_node("Style"), point)
 		t.near(label + " landing feedback follows roof", feedback, height + 0.15 + 0.3, 0.05)
 	if not landed:
-		t.near(label + " pre-event terrain baseline b3b840d", height, BASELINE_B3B840D, 0.05)
-		t.near(label + " pre-event collider baseline b3b840d", ray_y, BASELINE_B3B840D, 0.05)
+		t.near(label + " pre-event terrain follows the quarry slope", height, roof_height, 0.05)
+		t.near(label + " pre-event collider follows the quarry slope", ray_y, roof_height, 0.05)
 	_sample_rim(label, expected)
 	previous_drop = drop
 
@@ -169,8 +175,13 @@ func _prepare_rim(site: Dictionary) -> void:
 				roof_cells[Vector2i(i, j)] = true
 	t.check("authored site selects committed roof hole cells", not roof_cells.is_empty())
 	var unique := {}
+	var worst := 0.0
 	for cell: Vector2i in roof_cells:
 		var at := Vector2(cell) * 2.0 - Vector2.ONE * 800.0
+		for corner: Vector2i in [Vector2i.ZERO, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.ONE]:
+			var k := cell + corner
+			var expected := roof_height - grade * (at.y + 2.0 * corner.y - point.y)
+			worst = maxf(worst, absf(baseline_grid[k.y * 801 + k.x] - expected))
 		for direction in [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]:
 			if roof_cells.has(cell + direction):
 				continue
@@ -185,6 +196,7 @@ func _prepare_rim(site: Dictionary) -> void:
 				along = Vector2.RIGHT
 			for metre in 3:
 				unique[start + along * metre] = true
+	t.near("every roof vertex follows the slope before the collapse", worst, 0.0, 0.05)
 	# Every 1 m point in all four cells incident to the gate's shared corner.
 	for z in range(254, 259):
 		for x in range(-226, -221):
