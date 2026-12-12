@@ -592,9 +592,9 @@ def i_pine_sites():
     return out
 
 
-def build_island_base():
+def build_island_base(distant=False):
     s = Surf("floating_island")
-    rings = 10
+    rings = 1 if distant else 10
     for j in range(rings):
         r0, r1 = I_R * j / rings, I_R * (j + 1) / rings
         for n in range(I_SIDES):
@@ -640,6 +640,9 @@ def build_island_base():
         s.chunk(((I_R - 2.5) * math.cos(a), -8.5, I_R + (I_R - 2.5) * math.sin(a)), (5.5, 6.8, 5.5), a, 640 + m, col("cream"), jitter=0.08, top=0.85)
     for (x, z, h, seed) in i_pine_sites():
         y = i_crown(math.hypot(x, z - I_R))
+        if distant:
+            s.cone((x, y, z), 0.18 * h, h, 4, col("pine"))
+            continue
         s.cone((x, y, z), 0.45, h * 0.3, 4, col("timber"), r_top=0.3)
         for t in range(3):
             s.cone((x, y + h * (0.22 + 0.22 * t), z), (0.34 - 0.07 * t) * h * 0.5, h * 0.4, 6, lerp(col("pine"), col("juniper"), 0.4 * rnd(seed, t)), spin=rnd(seed, t, 2))

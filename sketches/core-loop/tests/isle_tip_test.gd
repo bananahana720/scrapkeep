@@ -62,6 +62,14 @@ func _run() -> void:
 	if not t.check("the isle carries its rig", rig != null):
 		quit(t.verdict())
 		return
+	var rim: float = _park.landmark.sight_top[1] - node.position.y
+	var hand_y: float = _park.landmark.warden.anchor[1] - node.position.y
+	for distance in ["mid", "far"]:
+		var mesh: MeshInstance3D = node.get_node_or_null("landmark_sky_island_" + distance)
+		if t.check("the isle has a %s view" % distance, mesh != null):
+			var box := mesh.transform * mesh.get_aabb()
+			t.check("the %s skyline keeps the trees above the rim" % distance, box.end.y > rim + 10.0, str(box))
+			t.check("the %s view keeps the line down to the hand" % distance, box.position.y <= hand_y + 3.1, str(box))
 	var tip: AnimatableBody3D = node.get_node_or_null("IsleTip")
 	if not t.check("the isle's tip is an AnimatableBody3D", tip != null, "proxy %s" % node.get_meta("landmark_proxy", false)):
 		quit(t.verdict())

@@ -1777,6 +1777,28 @@ def isle_tip_col():
     return s
 
 
+def isle_hoists(s, far):
+    """Paired winches carry the lifting stays down the outside of the island."""
+    for side, z, height in [(-1, 12.0, 34.0), (1, -24.0, 49.0)]:
+        def p(r, y, depth=0.0):
+            return (r * side, 200.0 + y, z + depth)
+        tip = p(111, height - 4)
+        for x in (46, 80):
+            beam(s, p(x, -2), p(69, height), 3.4, 4.2, col("iron"))
+        beam(s, p(40, height + 3), p(116, height - 4.5), 5.5, 4.5, col("rust"))
+        beam(s, p(79, 5), tip, 2.5, 2.5, col("iron"))
+        tube(s, p(110, height - 4, -3), p(110, height - 4, 3), 6, 8 if not far else 5, col("copper"))
+        if not far:
+            beam(s, p(56, height * 0.52), p(84, height * 0.52), 3.0, 2.2, col("copper"))
+            beam(s, p(40, height + 3), p(40, height - 7), 7.0, 8.0, col("charcoal"))
+            tube(s, p(110, height - 4, -4), p(110, height - 4, 4), 2.5, 8, col("iron"))
+        elbow = p(99, -42)
+        toe = (4.2 * side, -111.0, 0.0)
+        beam(s, tip, elbow, 2.1, 2.1, col("iron"), caps=False)
+        beam(s, elbow, toe, 2.1, 2.1, col("iron"), caps=False)
+        beam(s, elbow, p(69, -42), 3.0, 3.0, col("rust"))
+
+
 def build_sky_island():
     base, exempt, mid, far = View("landmark_sky_island"), View("tether"), View("landmark_sky_island_mid"), View("landmark_sky_island_far")
     with IsleDetail(72, 44):
@@ -1853,57 +1875,15 @@ def build_sky_island():
     last = [vadd(p, ISLE_SHIFT) for p in sky.i_hull_ring(ISLE_COL_RING)]
     colm.poly(list(last), col("sandstone"), inside=(0.0, last[0][1] + 5.0, 0.0))
 
-    with IsleDetail(32, 13):
-        m_el = mid["elastomer"]
-        for k in range(sky.I_RINGS):
-            r0 = [vadd(p, ISLE_SHIFT) for p in sky.i_hull_ring(k)]
-            r1 = [vadd(p, ISLE_SHIFT) for p in sky.i_hull_ring(k + 1)] if k + 1 < sky.I_RINGS else None
-            for n in range(sky.I_SIDES):
-                m = (n + 1) % sky.I_SIDES
-                if r1 is None:
-                    m_el.poly([r0[n], r0[m], ISLE_TIP], sky.i_band_colour(k, n), inside=(0.0, r0[n][1] + 5.0, 0.0))
-                else:
-                    m_el.poly([r0[n], r0[m], r1[m], r1[n]], sky.i_band_colour(k, n), inside=(0.0, (r0[n][1] + r1[n][1]) / 2, 0.0))
-        rim = [vadd(p, ISLE_SHIFT) for p in sky.i_hull_ring(0)]
-        for n in range(sky.I_SIDES):
-            m_el.poly([(0.0, 200.0 + sky.I_CROWN, 0.0), rim[n], rim[(n + 1) % sky.I_SIDES]], col("sage"), up=UP)
-    for k in range(14):
-        a = k * 2.39996
-        rr = 30.0 + 50.0 * ((k + 0.5) / 14) ** 0.5
-        x, z = rr * math.cos(a), rr * math.sin(a)
-        if abs(x) < 18.0:
-            x += 20.0 if x >= 0 else -20.0
-        m_el.cone((x, 200.0 + sky.i_crown(math.hypot(x, z)), z), 7.0, 20.0, 6, col("pine"))
-    for q in range(4):
-        y0, y1 = 198.0 - 28.0 * q, 198.0 - 28.0 * (q + 1)
-        w0, w1 = (4.0, 6.0, 7.0, 4.0, 0.5)[q], (4.0, 6.0, 7.0, 4.0, 0.5)[q + 1]
-        quad = [(fall_x, y0, -w0 / 2), (fall_x, y1, -w1 / 2), (fall_x, y1, w1 / 2), (fall_x, y0, w0 / 2)]
-        m_el.poly(quad, lerp(col("water"), col("mist"), q / 4), up=(-1.0, 0.0, 0.0))
-        m_el.poly(list(reversed(quad)), lerp(col("water"), col("mist"), q / 4), up=(1.0, 0.0, 0.0))
-    for k in range(6):
-        a = TAU * (k + 0.5) / 6
-        p = (isle_hull_r(236.0) + 1.4) * math.sin(a), 200.0 - 236.0, (isle_hull_r(236.0) + 1.4) * math.cos(a)
-        q = (isle_hull_r(298.0) + 1.4) * math.sin(a), 200.0 - 298.0, (isle_hull_r(298.0) + 1.4) * math.cos(a)
-        beam(mid["steel"], p, q, 1.6, 1.1, col("rust"), caps=False)
-    tube(mid["steel"], ISLE_TIP, grip, 0.5, 4, col("iron"))
-
-    fl = far["elastomer"]
-    rings_f = [(0.0, sky.I_R), (40.0, isle_hull_r(40.0)), (110.0, isle_hull_r(110.0)), (200.0, isle_hull_r(200.0)), (270.0, isle_hull_r(270.0))]
-    for (d0, r0), (d1, r1) in zip(rings_f, rings_f[1:]):
-        lo, hi = circle((0.0, 0.0), r1, 200.0 - d1, 24), circle((0.0, 0.0), r0, 200.0 - d0, 24)
-        for n in range(24):
-            m = (n + 1) % 24
-            fl.poly([lo[n], lo[m], hi[m], hi[n]], col(("slick_red", "cream", "oxide", "deep_red")[int(d0 // 70) % 4]),
-                    inside=(0.0, 200.0 - (d0 + d1) / 2, 0.0))
-    last = circle((0.0, 0.0), isle_hull_r(270.0), 200.0 - 270.0, 24)
-    for n in range(24):
-        fl.poly([last[n], last[(n + 1) % 24], ISLE_TIP], col("deep_red"), inside=(0.0, -80.0, 0.0))
-    top_ring = circle((0.0, 0.0), sky.I_R, 200.0, 24)
-    for n in range(24):
-        fl.poly([(0.0, 200.0 + sky.I_CROWN, 0.0), top_ring[n], top_ring[(n + 1) % 24]], col("sage"), up=UP)
-    quad = [(fall_x, 198.0, -2.5), (fall_x, 90.0, -1.0), (fall_x, 90.0, 1.0), (fall_x, 198.0, 2.5)]
-    fl.poly(quad, col("water"), up=(-1.0, 0.0, 0.0))
-    fl.poly(list(reversed(quad)), col("water"), up=(1.0, 0.0, 0.0))
+    isle_hoists(st, False)
+    for view, sides, rings in [(mid, 40, 32), (far, 18, 15)]:
+        with IsleDetail(sides, rings):
+            reduced = sky.build_island_base(distant=True)
+        hull = isle_shift(reduced, view.name + ":elastomer")
+        view.parts["elastomer"] = hull
+        rig = hull if view is far else view["steel"]
+        isle_hoists(rig, view is far)
+        tube(rig, ISLE_TIP, grip, 0.5, 4, col("iron"))
 
     s1 = isle_shift(sky.build_island_d1(), "landmark_sky_island_detail1")
     s2 = isle_shift(sky.build_island_d2(), "landmark_sky_island_detail2")
