@@ -75,19 +75,17 @@ func _run() -> void:
 	_t.check("companion button on the title", _game.screens.button_for("companion") != null, "")
 	await _frames(2)
 	var room: Vector2 = root.get_visible_rect().size
-	var band_w: float = _game.screens.NARROW_W - 2.0 * _game.screens.SIDE
-	var band := Rect2((room.x - band_w) / 2.0, 0.0, band_w, room.y)
-	var rects: Array = []
+	var band := Rect2(0.0, 0.0, room.x * 0.5, room.y)
+	var previous := 0.0
+	var count := 0
 	for child in _game.screens._actions.get_children():
 		if child is Button and child.visible:
-			rects.append((child as Control).get_global_rect())
-	var inside := rects.all(func(r): return band.grow(0.5).encloses(r))
-	var apart := true
-	for a in rects.size():
-		for b in range(a + 1, rects.size()):
-			apart = apart and not (rects[a] as Rect2).grow(-0.5).intersects((rects[b] as Rect2).grow(-0.5))
-	_t.check("title row buttons sit inside the narrow band", rects.size() >= 5 and inside, "%d buttons, band %s, rects %s" % [rects.size(), band, rects])
-	_t.check("title row buttons never overlap", apart, "%s" % [rects])
+			var rect: Rect2 = child.get_global_rect()
+			_t.check("title choice fits beside the pilot", band.encloses(rect), str(rect))
+			_t.check("title choices stack without overlap", rect.position.y >= previous, str(rect))
+			previous = rect.end.y
+			count += 1
+	_t.eq("fresh title with a companion has all seven choices", count, 7)
 	Push.key(root, KEY_M)
 	await _frames(2)
 	_t.check("M on the title opens the profile's owned pieces", panel.is_open() and panel.model.owned.size() == Companion.PIECES.size(), "")

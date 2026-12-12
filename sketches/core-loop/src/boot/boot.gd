@@ -303,8 +303,11 @@ func _build_card() -> void:
 	vista.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	vista.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_card.add_child(vista)
-	var shade := Wordmark.shade()
-	shade.anchor_right = 0.5
+	var shade := ColorRect.new()
+	shade.color = Wordmark.BACKDROP
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	shade.anchor_right = Wordmark.COLUMN
+	shade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_card.add_child(shade)
 	var box := VBoxContainer.new()
 	_card.add_child(box)

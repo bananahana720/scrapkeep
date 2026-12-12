@@ -78,7 +78,6 @@ var _veil_wait := 0.0
 var _still_wait := false
 
 var _veil: ColorRect
-var _title_shade := Wordmark.shade()
 var _content: VBoxContainer
 var _title: Label
 var _wordmark: TextureRect
@@ -145,8 +144,6 @@ func setup(game_ref) -> void:
 	_veil.set_anchors_preset(Control.PRESET_FULL_RECT)
 	_veil.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_veil)
-	_veil.add_child(_title_shade)
-	_title_shade.visible = false
 
 	_content = VBoxContainer.new()
 	_content.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -1681,9 +1678,8 @@ func _fade(show: bool) -> void:
 
 func _layout_backdrop() -> void:
 	var title := _state == "title" and _actions.visible and not _walking
-	_veil.anchor_right = 0.5 if title else 1.0
-	_veil.color = Color.TRANSPARENT if title else Color(Palette.CHARCOAL, 0.84)
-	_title_shade.visible = title
+	_veil.anchor_right = Wordmark.COLUMN if title else 1.0
+	_veil.color = Wordmark.BACKDROP if title else Color(Palette.CHARCOAL, 0.84)
 	if title:
 		_fit_name()
 	else:
@@ -1694,7 +1690,7 @@ func _layout_backdrop() -> void:
 
 
 func _fit_name() -> void:
-	if _title_shade.visible:
+	if _state == "title" and _actions.visible and not _walking:
 		Wordmark.fit_menu(_content, _title)
 
 

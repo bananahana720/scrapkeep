@@ -49,11 +49,8 @@ func _run() -> void:
 			var rect: Rect2 = button.get_global_rect()
 			_t.check("one aligned choice per row at %s" % pixels, rect.position.y >= prev and rect.position.x == first.position.x and rect.size.x == first.size.x and limit.encloses(rect), str(rect))
 			prev = rect.end.y
-		var shade := veil.get_child(0) as TextureRect if veil.get_child_count() else null
-		var backing := Color.TRANSPARENT
-		if shade and shade.texture is GradientTexture2D:
-			backing = shade.texture.gradient.sample(first.end.x / shade.size.x)
-		var worst := Color.WHITE.lerp(backing, backing.a)
+		_t.check("the menu shade covers every choice at %s" % pixels, veil.get_global_rect().encloses(buttons.get_global_rect()), str(veil.get_global_rect()))
+		var worst := Color.WHITE.lerp(veil.color, veil.color.a)
 		for ink in [Palette.AMBER, Palette.SAND, Color.WHITE]:
 			var ratio := (_luminance(ink) + 0.05) / (_luminance(worst) + 0.05)
 			_t.check("title ink contrast is at least 4.5 over brightest stage", ratio >= 4.5, str(ratio))
