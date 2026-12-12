@@ -1942,7 +1942,7 @@
         15.0
       ],
       "yaw_deg": 142.0,
-      "near": "anvil_step_2, A kicked cairn and cobbles in a slickrock cr"
+      "near": "anvil_step_2, fallen cairn in a crack"
     },
     {
       "id": "l023",
@@ -1972,7 +1972,7 @@
         55.0
       ],
       "yaw_deg": -148.0,
-      "near": "anvil_rock, A folded net and a scrap of patch cloth blow"
+      "near": "anvil_rock, folded net caught against the rock"
     },
     {
       "id": "l032",
@@ -2042,7 +2042,7 @@
         296.0
       ],
       "yaw_deg": 68.0,
-      "near": "east_wing, A knee-high cairn with a pine seedling and d"
+      "near": "east_wing, pine seedling at the east cairn"
     },
     {
       "id": "h301",
@@ -2052,7 +2052,7 @@
         20.0
       ],
       "yaw_deg": 27.0,
-      "near": "ore_chute, A patched balloon came down hard; the crew s"
+      "near": "ore_chute, net repair crew beside the downed balloon"
     },
     {
       "id": "h302",
@@ -2072,7 +2072,7 @@
         95.0
       ],
       "yaw_deg": 150.0,
-      "near": "wing_gust_lip_e, The old envelope sprawls downslope with a pi"
+      "near": "wing_gust_lip_e, pine through the old gondola"
     },
     {
       "id": "h304",
@@ -2122,7 +2122,7 @@
         30.0
       ],
       "yaw_deg": 52.0,
-      "near": "anvil_step_2, Relict pines and manzanita crowding a slickr"
+      "near": "anvil_step_2, cairn between the pines"
     },
     {
       "id": "m315",
@@ -2212,7 +2212,7 @@
         15.0
       ],
       "yaw_deg": 43.0,
-      "near": "ore_chute, A rope basket and a stool left where the cre"
+      "near": "ore_chute, tea break at the basket"
     },
     {
       "id": "w324",
@@ -2222,7 +2222,7 @@
         40.0
       ],
       "yaw_deg": 28.0,
-      "near": "anvil_rock, A knee-high cairn with a pine seedling and d"
+      "near": "anvil_rock, a pine at the foot of the cairn"
     },
     {
       "id": "w331",
@@ -2262,7 +2262,7 @@
         215.0
       ],
       "yaw_deg": -74.0,
-      "near": "east_wing, A kicked cairn and cobbles in a slickrock cr"
+      "near": "east_wing, loose stones from a kicked cairn"
     },
     {
       "id": "w337",
@@ -2272,7 +2272,7 @@
         295.0
       ],
       "yaw_deg": -120.0,
-      "near": "east_wing, Spare nets and a rope bale dumped where the "
+      "near": "east_wing, rope bale and spare nets"
     },
     {
       "id": "w338",
@@ -2282,7 +2282,7 @@
         -750.0
       ],
       "yaw_deg": 150.0,
-      "near": "lookout_step_1, Two cobbles and a tuft where the slickrock s"
+      "near": "lookout_step_1, grass between two cobbles"
     },
     {
       "id": "w340",
@@ -2322,7 +2322,7 @@
         -755.0
       ],
       "yaw_deg": -168.0,
-      "near": "lookout_step_1, A rope basket and a stool left where the cre"
+      "near": "lookout_step_1, a stool by the rope basket"
     },
     {
       "id": "w344",
@@ -2558,6 +2558,6 @@
     ],
     "seed": 5
   },
-  "pin": 3968260066,
+  "pin": 662645955,
   "notes": "ground_rows steps (lookout_step_1, lookout_step_2, lookout_step_3, lookout_step_4, run_step_1, run_step_2, run_step_3, run_step_4, run_step_5, saddle_step_1, saddle_step_2, fan_step_1, fan_step_2, fan_step_3, fan_step_4, fan_step_5, fan_step_6, landing_step_1, anvil_step_1, anvil_step_2, anvil_step_3, anvil_step_4, carve_step_1, carve_step_2, carve_step_3, carve_step_4, carve_step_5, carve_step_6, carve_step_7): terrace treads, each a 32 to 50 m deep step-down of 2 to 4 m between kicker lips (park_islands.json row sizes); the tiers and kicker capsules govern them. anvil_face (a 2 m face) is never listed."
 }

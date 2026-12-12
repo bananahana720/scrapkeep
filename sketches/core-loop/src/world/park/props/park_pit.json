@@ -2668,8 +2668,8 @@
    "id": "pit_046",
    "template": "low_scrub",
    "at": [
-    -263.0,
-    -252.0
+    -267.0,
+    -248.0
    ],
    "yaw_deg": -22.6,
    "near": "north_dive_windrow_2: Bursage and cholla thickening along the haul road's edge"
@@ -2738,8 +2738,8 @@
    "id": "pit_095",
    "template": "low_marker",
    "at": [
-    183,
-    -207
+    182.0,
+    -207.0
    ],
    "yaw_deg": 159.2,
    "near": "camp_dive_windrow_3: Bench marker knocked flat, the old bell on its side, lagging"
@@ -2748,8 +2748,8 @@
    "id": "pit_098",
    "template": "low_bell_tail",
    "at": [
-    220,
-    -170
+    212.0,
+    -170.0
    ],
    "yaw_deg": 169.4,
    "near": "camp_dive_windrow_1: The fallen shift bell with its rope tail, a sign board"
@@ -2758,8 +2758,8 @@
    "id": "pit_101",
    "template": "low_scrub",
    "at": [
-    274,
-    -177
+    273.0,
+    -181.0
    ],
    "yaw_deg": 159.2,
    "near": "camp_dive_windrow_1: Bursage and cholla thickening along the haul road's edge"
@@ -2788,8 +2788,8 @@
    "id": "pit_1116",
    "template": "low_cores",
    "at": [
-    -189,
-    -268
+    -184.0,
+    -269.0
    ],
    "yaw_deg": 166.3,
    "near": "haul_ramp_berm: Spilled drill-core trays beside dropped lagging, scrub"
@@ -2828,8 +2828,8 @@
    "id": "pit_120",
    "template": "drill_yard",
    "at": [
-    289,
-    -122
+    294.0,
+    -121.0
    ],
    "yaw_deg": -5.1,
    "near": "bench3_dive_windrow_1: Powder-cut drill rig left in its yard, steels and cuttings"
@@ -2958,8 +2958,8 @@
    "id": "pit_177",
    "template": "lunch_spot",
    "at": [
-    185,
-    181
+    199.0,
+    185.0
    ],
    "yaw_deg": 16.1,
    "near": "east_dive_3_windrow_1, crew lunch spot"
@@ -3488,8 +3488,8 @@
    "id": "pit_922",
    "template": "rope_yard",
    "at": [
-    -201,
-    -327
+    -203.0,
+    -332.0
    ],
    "yaw_deg": -64.5,
    "near": "haul_ramp_berm: Hoist-rope wagon parked by its bell, the long rope coiled"
@@ -3518,8 +3518,8 @@
    "id": "pit_992",
    "template": "assay_post",
    "at": [
-    250,
-    -174
+    250.0,
+    -202.0
    ],
    "yaw_deg": 159.2,
    "near": "camp_dive_windrow_1, assay post at the bench face"
@@ -3528,8 +3528,8 @@
    "id": "pit_993",
    "template": "water_stop",
    "at": [
-    267,
-    -128
+    254.0,
+    -119.0
    ],
    "yaw_deg": -5.1,
    "near": "bench3_dive_windrow_1, haul-road water stop"
@@ -4068,8 +4068,8 @@
    "id": "east_dive_2_windrow_1_2",
    "template": "core_shed",
    "at": [
-    250.4,
-    168.8
+    258.4,
+    181.8
    ],
    "yaw_deg": 129,
    "near": "east_dive_2_windrow_1"
@@ -4198,7 +4198,7 @@
    "id": "rim_haul_ramp_5",
    "template": "drill_steel",
    "at": [
-    -259.9,
+    -249.9,
     -259.9
    ],
    "yaw_deg": 29,
@@ -4323,5 +4323,5 @@
   ],
   "seed": 3
  },
- "pin": 1592084923
+ "pin": 114466609
 }
