@@ -131,6 +131,16 @@ func _run() -> void:
 	_signs = [Rect2(foot.position.x - 30.0, EdgeMarkers.view_rect(size).position.y, foot.size.x + 60.0, EdgeMarkers.view_rect(size).size.y)]
 	var blocked := _arrows(markers, size)
 	_t.check("a sign down the whole edge leaves the arrow drawn", blocked.size() == 1)
+	_signs = []
+	markers.gate_points.append(gate * 1.2)
+	markers.gate_points.append(gate * 1.5)
+	var stacked := _arrows(markers, size)
+	_t.eq("all three forks remain available from the same bearing", stacked.size(), 3)
+	var footprints: Array[Rect2] = []
+	for arrow in stacked:
+		var used := EdgeMarkers.edge_footprint(arrow.at, arrow.dir, arrow.size)
+		_t.check("nearby arrows leave each badge clear", footprints.all(func(r): return not r.intersects(used)), str(footprints, " vs ", used))
+		footprints.append(used)
 	markers.free()
 	cam.free()
 	quit(_t.verdict())

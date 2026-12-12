@@ -32,6 +32,15 @@ func _cage_targets() -> Array:
 	return _game.hud.edge_markers.targets().filter(func(t): return t["kind"] == "rescue_completed")
 
 
+func _side_arrows() -> Array:
+	var cam: Camera3D = _game.camera.cam
+	var was := cam.global_transform
+	cam.global_transform = Transform3D(Basis(Vector3.RIGHT, PI / 2.0), _game.player.shown_position() + Vector3.UP * 8.0)
+	var arrows: Array = _game.hud.edge_markers.markers(root.get_visible_rect().size)
+	cam.global_transform = was
+	return arrows.filter(func(a): return a.get("icon") in [Objectives.glyph("find_activity"), Interactables.row("ally")["icon"]])
+
+
 func _run() -> void:
 	_game = Game.new()
 	_game.test_mode = true
@@ -73,6 +82,8 @@ func _run() -> void:
 	_t.check("the plate draws the goal and the detour", drawn.has(Objectives.words("find_warden")) and drawn.has("Free the runner"), str(drawn))
 	_t.near("the detour row is drawn dim, at the quiet alpha", view.detour_ink().a, Interactables.color("ally").a * UiTokens.QUIET_ALPHA, 0.001)
 	_t.check("the plate grows by the detour row", view.extent().y > view.ICON, str(view.extent()))
+	var choices := _side_arrows()
+	_t.check("the road points to the named cage alone", choices.size() == 1 and choices[0].icon == detour.icon, str(choices.size()))
 	var targets := _cage_targets()
 	_t.check("the cage has an edge target at its foot in its ally colour", targets.size() == 1 \
 		and targets[0]["at"].is_equal_approx(cage.global_position) and targets[0]["color"] == Interactables.color("ally"), str(targets))
@@ -96,6 +107,8 @@ func _run() -> void:
 		return
 	detour = hud.detour_reading(hud.objective_reading())
 	var first = sites[0]
+	choices = _side_arrows()
+	_t.check("after rescue the road points to the named detour", choices.size() == 1 and choices[0].color == detour.color, str(choices.size()))
 	_t.eq("freed, the row names the nearest site by what finishes it", [detour.get("what"), detour.get("words")],
 		[String(first.id), Objectives.activity_words(String(first.id), acts.called(String(first.id)))])
 	_t.eq("the site row's metres", detour.get("distance"), int(ball.distance_to(first.global_position)))

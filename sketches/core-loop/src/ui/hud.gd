@@ -1584,14 +1584,18 @@ func detour_reading(goal: Dictionary) -> Dictionary:
 	if not Objectives.detour_shown(goal_id):
 		return {}
 	var ball: Vector3 = game.player.shown_position()
+	var warden = game.flow.warden if is_instance_valid(game.flow.warden) else null
 	var rescue = game.world.get("rescue")
 	if rescue != null:
 		for waiting in rescue.waiting():
+			var at: Vector3 = waiting["at"]
+			var range_m := EdgeMarkers.FAR + (EdgeMarkers.NEAR if edge_markers.detour_at == at else 0.0)
+			if warden != null and ball.distance_to(at) > range_m and not _ahead_of(ball, at, warden.global_position):
+				continue
 			var cage = rescue.cage(String(waiting["quest"]))
-			return {"what": "cage", "icon": Interactables.row("ally")["icon"], "color": Interactables.color("ally"),
+			return {"what": "cage", "at": at, "icon": Interactables.row("ally")["icon"], "color": Interactables.color("ally"),
 				"words": Objectives.cage_words(cage.terms() if cage != null else ""),
-				"distance": int(ball.distance_to(waiting["at"]))}
-	var warden = game.flow.warden if is_instance_valid(game.flow.warden) else null
+				"distance": int(ball.distance_to(at))}
 	var best = null
 	var best_m := INF
 	for site in edge_markers.unfinished_sites():
@@ -1622,7 +1626,7 @@ static func _ahead_of(ball: Vector3, point: Vector3, goal: Vector3) -> bool:
 
 func _site_row(site, metres: int, words := "") -> Dictionary:
 	var kind := String(site.id)
-	return {"what": kind, "icon": Objectives.glyph("find_activity"),
+	return {"what": kind, "at": site.global_position, "icon": Objectives.glyph("find_activity"),
 		"color": EdgeMarkers.marker_color({"activity": String(site.rule.get("cue", {}).get("view", kind))}),
 		"words": words if words != "" else Objectives.activity_words(kind, game.world.activities.called(kind)), "distance": metres}
 
@@ -1887,10 +1891,13 @@ func _process(delta: float) -> void:
 		_objective.set_detour(detour.get("icon", ""), detour.get("words", ""), detour.get("color", Color.WHITE), detour.get("distance", -1), detour.get("done", ""))
 		edge_markers.objective_id = goal["id"]
 		edge_markers.objective_icon = goal["icon"]
+		edge_markers.detour_at = _site.global_position if goal["id"] == "find_activity" else detour.get("at", Vector3.INF)
 		edge_markers.engaged = _engaged
 		edge_markers.yard_locked = reading["id"] == "break_yard_crew"
 		edge_markers.keep_clear = _ball_readouts()
 		var signs: Array[Rect2] = []
+		for panel in corner_rects():
+			signs.append(panel.rect)
 		if not edge_markers.gate_points.is_empty():
 			signs.append_array(game.build.gates.keep_clear_rects())
 		var flourish = game.presentation.flourish if game.presentation != null else null

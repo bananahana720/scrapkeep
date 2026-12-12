@@ -49,6 +49,7 @@ const MOUNT_ROWS := ["ride_sheet", "line_fight"]
 var game
 var objective_id := ""
 var objective_icon := ""
+var detour_at := Vector3.INF
 var engaged := false
 var yard_locked := false
 var gate_points: Array[Vector3] = []
@@ -432,6 +433,8 @@ func markers(size: Vector2) -> Array[Dictionary]:
 	var next_latched := {}
 	for target in targets():
 		var at: Vector3 = target["at"]
+		if (target.has("activity") or target["kind"] == "rescue_completed") and at != detour_at:
+			continue
 		var projected := cam.unproject_position(at) if not cam.is_position_behind(at) else Vector2.INF
 		var is_mark := bool(target.get("mark", false))
 		var key := _latch_key(target)
@@ -476,6 +479,7 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		taken.append(mark_rect(box, tag, under, shift))
 		out.append({"box": box, "color": group["color"], "tag": tag, "under": under, "shift": shift})
 	var view := view_rect(size)
+	taken.append_array(sign_rects)
 	var slid_now := {}
 	var ball: Vector3 = game.player.shown_position()
 	for target in away:
@@ -492,9 +496,10 @@ func markers(size: Vector2) -> Array[Dictionary]:
 		var near := clampf((ball.distance_to(at) - NEAR) / (FAR - NEAR), 0.0, 1.0)
 		var tip := _on_edge(view, centre, dir)
 		var span := lerpf(MAX_SIZE, MIN_SIZE, near)
-		var offset := arrow_slide(view, tip, dir, span, sign_rects, float(_slide.get(target["at"], 0.0)))
-		slid_now[target["at"]] = offset
+		var offset := arrow_slide(view, tip, dir, span, taken, float(_slide.get(at, 0.0)))
+		slid_now[at] = offset
 		tip += _edge_tangent(view, tip) * offset
+		taken.append(edge_footprint(tip, dir, span))
 		out.append({"at": tip, "dir": dir, "size": span,
 			"color": marker_color(target), "icon": target["icon"]})
 	_slide = slid_now
@@ -543,7 +548,8 @@ static func edge_footprint(tip: Vector2, dir: Vector2, span: float) -> Rect2:
 	var icon := tip - dir * span * ICON_BACK
 	var fin := Vector2(-dir.y, dir.x) * span * 0.8
 	var root := tip - dir * span
-	var bounds := Rect2(icon - Vector2.ONE * span * 0.5, Vector2.ONE * span)
+	var badge := Vector2.ONE * span * 0.62
+	var bounds := Rect2(icon - badge, 2.0 * badge)
 	return bounds.expand(tip).expand(root + fin).expand(root - fin).grow(1.0)
 
 
