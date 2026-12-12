@@ -215,7 +215,7 @@ func step(delta: float, view: Dictionary) -> void:
 	if view.get("fight", false) and profile.uses("ultimate") == 0:
 		ready["ultimate"] = false
 	_boost_wait = BOOST_WAIT_MAX if view.get("fast", true) else _boost_wait + delta
-	if _boost_wait < BOOST_WAIT_MAX:
+	if _boost_wait < BOOST_WAIT_MAX or view.get("learning_drive", false) or view["line"] != "":
 		ready["boost"] = false
 	var vault_open: bool = _vault != Vector3.INF and view.get("jump_possible", true)
 	var vault_only: bool = vault_open and not ready["jump"]
@@ -435,6 +435,7 @@ func _physics_process(delta: float) -> void:
 		_phys_accum = 0.0
 	var view := view_of(game.player)
 	view["fight"] = FieldTips.fight_live(game.flow)
+	view["learning_drive"] = "roll" in game.hud.first_steps.shown_ids()
 	step(delta, view)
 
 

@@ -6,6 +6,7 @@ signal started(id: String)
 const Rows := preload("res://src/presentation/flourish_rows.gd")
 const Palette := preload("res://src/core/palette.gd")
 const MotionPrefs := preload("res://src/core/motion_prefs.gd")
+const WordBudget := preload("res://src/core/word_budget.gd")
 const UiFonts := preload("res://src/ui/ui_fonts.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const Inset := preload("res://src/presentation/flourish_inset.gd")
@@ -360,6 +361,8 @@ func _scale() -> float:
 
 
 func _build(piece: Dictionary) -> Node:
+	if piece.get("slot", "") == "ticket":
+		return _ticket(piece)
 	match String(piece.kind):
 		"card":
 			return _card(piece.card, String(piece.get("slot", "left_top")), String(piece.get("accent", "")))
@@ -438,6 +441,34 @@ func _panel(fill: Color, border: int) -> PanelContainer:
 	box.content_margin_bottom = 10.0 * s
 	panel.add_theme_stylebox_override("panel", box)
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return panel
+
+
+func _ticket(piece: Dictionary) -> Control:
+	var at := _column_at("left_top")
+	var s := _scale()
+	var width := floorf(minf(424.0 * s, _column_right() - at.x))
+	var size := maxi(WordBudget.CAPTION_MIN_PX, roundi(21.0 * s))
+	var cap := ceilf(UiFonts.bold().get_height(size) + 20.0 * s)
+	var left := floorf(width * 0.51)
+	var body: bool = piece.kind == "caption"
+	var crew: bool = piece.kind == "card"
+	var panel := _panel(PAPER if body else (INK if crew else Palette.AMBER), 2)
+	panel.name = "Flourish" + String(piece.kind).capitalize()
+	var label := _label(piece.card[0] if crew else piece.text, size, PAPER if crew else INK)
+	if body:
+		at.y += cap
+		label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		label.custom_minimum_size.x = width - 28.0 * s
+	else:
+		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if not crew and not short:
+			at.x += left
+		width = left if crew else width - left
+	panel.add_child(label)
+	panel.custom_minimum_size = Vector2(width, cap)
+	_overlay.add_child(panel)
+	_seat(panel, at)
 	return panel
 
 

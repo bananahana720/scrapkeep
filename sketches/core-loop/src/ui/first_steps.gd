@@ -17,7 +17,7 @@ const DRIVE_WORD := "DRIVE"
 const SLAM_WORD := "SLAM"
 const CORE_LIFT := Vector3(0.0, 3.0, 0.0)
 const SLAM_REACH := 8.0
-const BALL_OFFSET := Vector2(-24.0, -34.0)
+const BALL_OFFSET := Vector2(-UiTokens.GAP_L, -34.0)
 const KEY_H := 28.0
 const GAP := 6.0
 const WORD_SIZE := UiTokens.BODY
@@ -86,7 +86,7 @@ func step(delta: float) -> void:
 		if _steered >= DRIVE_LEARNED:
 			_drive_done = true
 			profile.add_use("roll")
-		else:
+		elif not player.kit.hooked:
 			_add("roll", player.shown_position(), BALL_OFFSET, "end", _drive_parts())
 	if core_open() and not retired("slam") and not player.slam_key_busy():
 		var parts: Array = [{"key": Glyphs.of("haul")}, {"word": SLAM_WORD}]
@@ -261,23 +261,18 @@ func _placements() -> Array:
 			if not _glance.is_empty() and is_instance_valid(_glance["target"]):
 				out.append(_streak(cam, lesson["world"]))
 			continue
-		var at: Vector2 = cam.unproject_position(lesson["world"]) + lesson["offset"]
+		var point: Vector3 = lesson["world"]
+		if lesson["align"] == "end":
+			point -= cam.global_basis.x * Tuning.RADIUS
+		var at: Vector2 = cam.unproject_position(point) + lesson["offset"]
 		at.x -= row_width(lesson["parts"]) * (1.0 if lesson["align"] == "end" else 0.5)
 		out.append({"at": at.round(), "parts": lesson["parts"]})
 	return out
 
 
-var _fs_idle_accum := 0.0
-
-
 func _process(delta: float) -> void:
 	if shown.is_empty() and _placed.is_empty():
-		_fs_idle_accum += delta
-		if _fs_idle_accum < 0.048:
-			return
-		_fs_idle_accum = 0.0
 		return
-	_fs_idle_accum = 0.0
 	_proc_accum += delta
 	if _proc_accum < 0.032 and shown.is_empty() == _placed.is_empty():
 		return

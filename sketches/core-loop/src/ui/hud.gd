@@ -22,7 +22,6 @@ const RestartMeter := preload("res://src/ui/restart_meter.gd")
 const LaunchCard := preload("res://src/ui/launch_card.gd")
 const StageModifier := preload("res://src/world/events/stage_modifier.gd")
 const Achievements := preload("res://src/core/achievements.gd")
-const Worlds := preload("res://src/core/worlds.gd")
 const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const FirstSteps := preload("res://src/ui/first_steps.gd")
 const FieldTips := preload("res://src/ui/field_tips.gd")
@@ -122,7 +121,6 @@ const CORNER_GAP := float(UiTokens.GAP_S)
 const CORNER_SLIDE := 480.0
 const OBJECTIVE_WORDS := Objectives.MAX_WORDS
 const TOAST_ICON := 26.0
-const WORLD_CARD_BEAT := 1.2
 const PRESENTATION_OWNED := ["synergy_discovered"]
 const CARD_OWNED := ["run_started", "world_entered", "stage_entered", "stage_cleared", "launched", "boss_arena_entered"]
 const NOTABLE := ["scrap_lost"]
@@ -167,8 +165,6 @@ var edge_markers
 var part_name
 var danger_mark
 var launch_card
-var _world_card_at := -1
-var _title_world := 0
 var _title_stage := 0
 var _cursed := false
 var why_callout
@@ -640,7 +636,6 @@ func setup(game_ref) -> void:
 			_done.note(Objectives.done_words(DONE_FACTS[kind]), true, true))
 	game.events.posture_changed.connect(_on_posture)
 	game.events.launched.connect(_on_launched)
-	game.events.world_entered.connect(_on_world_entered)
 	game.events.stage_entered.connect(_on_stage_entered)
 	game.events.threat_rose.connect(func(tier: int): _threat = maxi(_threat, tier))
 	game.events.boss_arena_entered.connect(func():
@@ -652,7 +647,6 @@ func setup(game_ref) -> void:
 			var tint: Color = EventKinds.color("boss_arena_entered") if bool(row.get("card_event_tint", true)) else Palette.ANCIENT
 			launch_card.show_card(icon, title, tint))
 	game.events.run_started.connect(func(_class_id: String):
-		_title_world = 0
 		_title_stage = 0
 		_threat = 0
 		_begin_engagement(false)
@@ -1225,19 +1219,6 @@ func _on_launched(_velocity: Vector3) -> void:
 		_card_for_stage(next)
 
 
-func _on_world_entered(world: int) -> void:
-	if game.opening.waits("title"):
-		_title_world = world
-		return
-	if game.ctx.stages.worlds().size() <= 1:
-		return
-	var row := Worlds.row(world)
-	if row.is_empty():
-		return
-	launch_card.show_card("obj_beacon", String(row["name"]), EventKinds.color("stage_entered"), StageModifier.card_line(game.run, game.ctx.terrain, game.run.stage, game.ctx.profile))
-	_world_card_at = Time.get_ticks_msec()
-
-
 func _on_stage_entered(stage: int, retry: bool) -> void:
 	_threat = 0
 	_waiting_incoming.clear()
@@ -1259,25 +1240,15 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 func _on_turned(voice: String) -> void:
 	if voice != "title":
 		return
-	var world := _title_world
 	var stage := _title_stage
-	_title_world = 0
 	_title_stage = 0
 	if game.run == null or stage != game.run.stage or not game.flow.in_stage():
 		return
-	if world > 0:
-		_on_world_entered(world)
 	_title_for(stage)
 
 
 func _title_for(stage: int) -> void:
-	if _world_card_at >= 0:
-		_world_card_at = -1
-		var run_id := String(game.run.run_id)
-		get_tree().create_timer(WORLD_CARD_BEAT).timeout.connect(func():
-			if game != null and game.run != null and game.run.stage == stage and String(game.run.run_id) == run_id:
-				_card_for_stage(stage))
-	elif launch_card.showing():
+	if launch_card.showing() and launch_card.title == game.ctx.stages.of(stage)["name"]:
 		launch_card.extend()
 	else:
 		_card_for_stage(stage)

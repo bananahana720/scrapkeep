@@ -179,6 +179,14 @@ func _live(player) -> void:
 	await _frames(1)
 	var size: Vector2 = root.get_visible_rect().size
 	_caption_arrow(player, size)
+	var ticket := Rect2()
+	for node in player.live_nodes():
+		var bounds: Rect2 = node.get_global_rect()
+		ticket = ticket.merge(bounds) if ticket.has_area() else bounds
+	_t.check("one shift ticket keeps the lane ahead of the ball clear",
+		player.live_kinds().size() == 3 and not "sfx_word" in player.live_kinds()
+		and ticket.end.x <= size.x * 0.34 and ticket.size.y <= size.y * 0.17,
+		"%s at %s" % [player.live_kinds(), ticket])
 	var clashes: Array = []
 	for node in player.live_nodes():
 		if not node is Control:

@@ -73,6 +73,9 @@ func _physics_process(_delta: float) -> bool:
 	_report("the drive row ends left of the ball", row_end < ball_x,
 		"row ends at x %.0f, ball at x %.0f (the ball verbs' prompts sit to its right)" % [row_end, ball_x])
 	var cam_now: Camera3D = _game.camera.cam
+	var rim: float = cam_now.unproject_position(_game.player.shown_position() - cam_now.global_basis.x * Tuning.RADIUS).x
+	_report("drive leaves the shell visible at the drop", row_end <= rim - lessons.GAP,
+		"drive ends %.0f, shell starts %.0f" % [row_end, rim])
 	var ball_top: float = cam_now.unproject_position(_game.player.shown_position() + cam_now.global_basis.y * Tuning.RADIUS).y
 	var row_top: float = placed[0]["at"].y - lessons.KEY_H * 0.5 if not placed.is_empty() else -INF
 	_game.hud.part_name.show_part("rivet_plating")

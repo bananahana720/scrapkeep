@@ -5,27 +5,19 @@ const MAX_SECONDS := 6.0
 const MAX_SHORT_SECONDS := 2.5
 const PANEL_STEP := 0.6
 const LINE_WORD_CAP := 14
-const SLOTS := ["left_top", "left_low", "column", "centre"]
+const SLOTS := ["ticket", "left_top", "left_low", "column", "centre"]
 const KINDS := ["card", "stamp", "caption", "panels", "sfx_word", "speed_lines", "inset"]
 
 const ROWS := {
 	"cold_open": {"priority": 1,
 		"full": [
-			{"kind": "caption", "at": 0.0, "for": 2.0, "slot": "left_low",
-				"text": ["Dawn. Probably a Tuesday.", "Dawn. Definitely a Wednesday.", "Dawn. The kettle is on."]},
-			{"kind": "caption", "at": 2.0, "for": 2.0, "slot": "left_low",
-				"text": ["Moss's shift note: bring the runner back up.", "Moss's shift note: seals first. Then the runner.",
-					"Moss's shift note: nothing's out of place. Yet.", "Moss's shift note: very tidy out there. Boots on."]},
-			{"kind": "card", "at": 0.6, "for": 4.4, "slot": "left_top",
-				"card": ["PUMP CREW", "Card 0417 · Spillway shift", "Clocked in", "06:00", "Hands on shift", "all", "Runner", "not back yet"]},
-			{"kind": "stamp", "at": 1.4, "for": 2.0, "text": "CLOCKED IN", "colour": "AMBER"},
-			{"kind": "sfx_word", "at": 1.4, "for": 1.2, "text": "KA-CHUNK", "at_share": Vector2(0.62, 0.34)},
-			{"kind": "caption", "at": 4.2, "for": 1.4, "slot": "left_low",
-				"text": ["Moss packed a spare card.", "Moss packed a spare thermos.", "Moss packed two. Just in case.", "Moss packed a broom. For after."]},
+			{"kind": "caption", "slot": "ticket", "at": 0.0, "for": 4.0,
+				"text": ["Our runner’s card punched in without him.", "His boots are here. He isn’t.", "His kettle’s still warm. Find him."]},
+			{"kind": "card", "slot": "ticket", "at": 0.0, "for": 4.0, "card": ["PUMP CREW"]},
+			{"kind": "stamp", "slot": "ticket", "at": 0.0, "for": 4.0, "text": "CLOCKED IN"},
 		],
 		"short": [
-			{"kind": "stamp", "at": 0.0, "for": 1.8, "text": "CLOCKED IN", "colour": "AMBER"},
-			{"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "KA-CHUNK", "at_share": Vector2(0.62, 0.34)},
+			{"kind": "stamp", "slot": "ticket", "at": 0.0, "for": 1.8, "text": "CLOCKED IN"},
 		]},
 	"rivet_freed": {"priority": 2,
 		"full": [
@@ -144,21 +136,13 @@ const ROWS := {
 		]},
 	"dig_cold_open": {"priority": 1, "on": "cold_open", "world_id": 2,
 		"full": [
-			{"kind": "caption", "at": 0.0, "for": 2.0, "slot": "left_low",
-				"text": ["Noon. Underground, so nobody checked.", "Noon. The upper bench is ticking.", "Noon. Six lamps on the rack. Seven lit."]},
-			{"kind": "caption", "at": 2.0, "for": 2.0, "slot": "left_low",
-				"text": ["Moss's shift note: mind the floor. It knocks back.", "Moss's shift note: bring the kestrel up. Watch the seams.",
-					"Moss's shift note: chalk the drifts. Do not wake the drill."]},
-			{"kind": "card", "at": 0.6, "for": 4.4, "slot": "left_top", "accent": "AMBER",
-				"card": ["DIG CREW", "Card 0418 · Upper bench", "Clocked in", "12:00", "Lamps", "7 of 6", "Floor", "knocking politely"]},
-			{"kind": "stamp", "at": 1.4, "for": 2.0, "text": "BENCH OPEN", "colour": "AMBER"},
-			{"kind": "sfx_word", "at": 1.4, "for": 1.2, "text": "CLANK", "at_share": Vector2(0.62, 0.34)},
-			{"kind": "caption", "at": 4.2, "for": 1.4, "slot": "left_low",
-				"text": ["Moss packed spare chalk.", "Moss packed a spare lamp. Just in case.", "Moss packed earplugs. For lower down."]},
+			{"kind": "caption", "slot": "ticket", "at": 0.0, "for": 4.0,
+				"text": ["If the floor knocks twice, move.", "Hear gravel falling? Keep rolling.", "Watch for cracks under the lamps."]},
+			{"kind": "card", "slot": "ticket", "at": 0.0, "for": 4.0, "card": ["DIG CREW"]},
+			{"kind": "stamp", "slot": "ticket", "at": 0.0, "for": 4.0, "text": "BENCH OPEN"},
 		],
 		"short": [
-			{"kind": "stamp", "at": 0.0, "for": 1.8, "text": "BENCH OPEN", "colour": "AMBER"},
-			{"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "CLANK", "at_share": Vector2(0.62, 0.34)},
+			{"kind": "stamp", "slot": "ticket", "at": 0.0, "for": 1.8, "text": "BENCH OPEN"},
 		]},
 	"swarm_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 2,
 		"full": [
@@ -265,21 +249,13 @@ const ROWS := {
 		]},
 	"highdraft_cold_open": {"priority": 1, "on": "cold_open", "world_id": 3,
 		"full": [
-			{"kind": "caption", "at": 0.0, "for": 2.0, "slot": "left_low",
-				"text": ["Golden hour. Mind the gap.", "Golden hour. West cable holding a note.", "Golden hour. Every bearing ends at the Crown."]},
-			{"kind": "caption", "at": 2.0, "for": 2.0, "slot": "left_low",
-				"text": ["Moss's shift note: nets under every gap. Watch the crosswind.", "Moss's shift note: bring the wire-tapper back. Keep your hat.",
-					"Moss's shift note: wind takes wrenches. Check your pockets."]},
-			{"kind": "card", "at": 0.6, "for": 4.4, "slot": "left_top", "accent": "AMBER",
-				"card": ["DECK CREW", "Card 0419 · Cableway shift", "Clocked in", "16:30", "Nets", "rigged", "Crown Spire", "straight ahead"]},
-			{"kind": "stamp", "at": 1.4, "for": 2.0, "text": "LINES RIGGED", "colour": "AMBER"},
-			{"kind": "sfx_word", "at": 1.4, "for": 1.2, "text": "TWANG", "at_share": Vector2(0.62, 0.34)},
-			{"kind": "caption", "at": 4.2, "for": 1.4, "slot": "left_low",
-				"text": ["Moss packed spare spoons.", "Moss packed a lanyard for the wrench.", "Moss packed warm tea. Wind cuts up here."]},
+			{"kind": "caption", "slot": "ticket", "at": 0.0, "for": 4.0,
+				"text": ["Catch a cable before the wind shifts.", "Aim upwind. Leave room to drift.", "Crosswind ahead. Keep a hook free."]},
+			{"kind": "card", "slot": "ticket", "at": 0.0, "for": 4.0, "card": ["DECK CREW"]},
+			{"kind": "stamp", "slot": "ticket", "at": 0.0, "for": 4.0, "text": "LINES RIGGED"},
 		],
 		"short": [
-			{"kind": "stamp", "at": 0.0, "for": 1.8, "text": "LINES RIGGED", "colour": "AMBER"},
-			{"kind": "sfx_word", "at": 0.0, "for": 1.0, "text": "TWANG", "at_share": Vector2(0.62, 0.34)},
+			{"kind": "stamp", "slot": "ticket", "at": 0.0, "for": 1.8, "text": "LINES RIGGED"},
 		]},
 	"hand_warden_reveal": {"priority": 2, "on": "warden_reveal", "world_id": 3,
 		"full": [

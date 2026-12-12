@@ -88,6 +88,11 @@ func _physics_process(_delta: float) -> bool:
 	var after_fast: bool = "boost" in glyphs.shown_verbs()
 	_report("boost waits for the first fast roll", held and still and timed_out and after_fast,
 		"held at the drop %s, still held near the wait %s, shown past the wait %s, shown once fast %s" % [held, still, timed_out, after_fast])
+	for focus in [{"learning_drive": true}, {"line": "world"}, {"line": "body"}]:
+		glyphs.step(0.016, fast.merged(focus, true))
+		_report("boost yields while steering is new or the cable is taut", not "boost" in glyphs.shown_verbs(), str(focus))
+	glyphs.step(0.016, fast)
+	_report("boost returns on release", "boost" in glyphs.shown_verbs(), str(glyphs.shown_verbs()))
 	glyphs.new_run()
 
 	_game.events.line_state_changed.emit("smash_committed", null, Vector3.ZERO, "")

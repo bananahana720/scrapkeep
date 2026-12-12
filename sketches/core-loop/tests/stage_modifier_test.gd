@@ -343,17 +343,12 @@ func _runtime() -> void:
 		for stage in range(1, Park.COUNT + 1):
 			var expected := Modifier.pick(s, stage, Modifier.authored(game.ctx.terrain.map_for(stage)))
 			hud.launch_card.visible = false
-			hud._world_card_at = -1
 			game.flow.enter_stage(stage, Vector3.ZERO, false)
 			await physics_frame
-			# A new world shows its world card first and the stage card a beat later.
-			if hud.launch_card.title != game.ctx.stages.of(stage)["name"]:
-				world_ok = world_ok and hud.launch_card.line == Modifier.memo(s, stage, expected)
+			if stage == game.ctx.stages.first_of(game.ctx.stages.world_of(stage)):
+				world_ok = world_ok and hud.launch_card.line == Modifier.memo(s, stage, expected) \
+					and hud.launch_card.title == game.ctx.stages.of(stage)["name"]
 				world_cards += 1
-				for frame in 600:
-					if hud.launch_card.title == game.ctx.stages.of(stage)["name"]:
-						break
-					await process_frame
 			entries += 1
 			var card_line: String = hud.launch_card.line if hud.launch_card.showing() else "<no card>"
 			var ok: bool = acts.stage_modifier == expected and card_line == Modifier.memo(s, stage, acts.stage_modifier)
