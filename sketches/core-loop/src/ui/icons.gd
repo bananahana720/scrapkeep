@@ -60,7 +60,7 @@ const EXTRA := {"ab_sable_reel": "reel", "res_mass": "heap", "ab_tarn_weapon": "
 }
 
 const SHAPES := {"ring": "ring", "diamond": "diamond", "square": "square", "chevron": "chevron", "arrow": "arrow",
-	"burst": "burst", "bar": "bar", "star": "star", "cross": "cross", "wave": "wave", "core": "core", "lane": "lane", "none": "disc"}
+	"burst": "burst", "bar": "bar", "star": "star", "tag": "tag", "cross": "cross", "wave": "wave", "core": "core", "lane": "lane", "none": "disc"}
 
 static var _cache := {}
 

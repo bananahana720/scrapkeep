@@ -699,6 +699,9 @@ func _build_lore_pulse() -> void:
 	_lore_panel.add_child(row)
 	_lore_cap = KeycapView.new(Glyphs.notes(), Palette.SAND, 24.0)
 	row.add_child(_lore_cap)
+	var caption := _label(UiTokens.BODY)
+	caption.text = "Notes"
+	row.add_child(caption)
 
 
 func _show_lore() -> void:
@@ -757,8 +760,7 @@ func _step_lore(delta: float) -> void:
 	var y := want if _lore_age <= delta else move_toward(_lore_panel.position.y, want, delta * CORNER_SLIDE)
 	_lore_panel.position = Vector2(_screen_size().x - _lore_panel.size.x - MARGIN, y)
 	if _lore_left <= 0.0:
-		_lore_panel.visible = false
-		_free_slot(NOTE_KEY)
+		dismiss_lore()
 
 
 func mount_corner(chip: Control) -> void:
@@ -876,6 +878,10 @@ func clear_achievement_toasts() -> void:
 		_free_slot(_ach_entry["key"])
 	_ach_entry = {}
 	_ach_panel.visible = false
+	dismiss_lore()
+
+
+func dismiss_lore() -> void:
 	_lore_due = false
 	_lore_left = 0.0
 	_lore_panel.visible = false

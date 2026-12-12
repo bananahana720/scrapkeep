@@ -208,6 +208,20 @@ func _check_hud() -> void:
 	_t.check("the pulse holds at 1.5 s", hud.lore_pulse_visible())
 	hud._process(1.6)
 	_t.check("the pulse clears after 3 s of sim time", not hud.lore_pulse_visible())
+	var tab := InputEventKey.new()
+	tab.physical_keycode = KEY_TAB
+	var pad := InputEventJoypadButton.new()
+	pad.button_index = JOY_BUTTON_BACK
+	for press in [tab, pad]:
+		game.notes.show_page(0)
+		game.codex.lore_found.emit("lore.park_dam.note.plumb")
+		press.pressed = true
+		root.push_input(press)
+		_t.check("the prompted button opens the new note", game.notes_held() and game.notes.current_page() == "notes")
+		_t.check("opening the note dismisses its prompt", not hud.lore_pulse_visible())
+		press.pressed = false
+		root.push_input(press)
+		_t.check("releasing the button returns to play", not game.notes_held())
 	root.remove_child(game)
 	game.free()
 	await process_frame

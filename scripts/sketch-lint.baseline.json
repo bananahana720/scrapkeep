@@ -1127,7 +1127,7 @@
     "sketches/core-loop/tests/ui_event_line_test.gd": 8,
     "sketches/core-loop/tests/ui_field_notes_test.gd": 6,
     "sketches/core-loop/tests/ui_locked_card_test.gd": 19,
-    "sketches/core-loop/tests/ui_lore_wiring_test.gd": 9,
+    "sketches/core-loop/tests/ui_lore_wiring_test.gd": 8,
     "sketches/core-loop/tests/ui_main_menu_test.gd": 23,
     "sketches/core-loop/tests/ui_objective_board_test.gd": 15,
     "sketches/core-loop/tests/ui_objective_detour_hold_test.gd": 23,

@@ -12,6 +12,7 @@ const ThreatSheet := preload("res://src/ui/threat_sheet.gd")
 const GrowthSheet := preload("res://src/ui/growth_sheet.gd")
 const PageShell := preload("res://src/ui/page_shell.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 
@@ -117,12 +118,8 @@ func setup(game_ref) -> void:
 
 	_notes = PanelContainer.new()
 	_notes.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_notes.offset_left = 40.0
-	_notes.offset_top = 72.0
-	_notes.offset_right = -40.0
-	_notes.offset_bottom = -24.0
 	_notes.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	PageShell.dress_hand_panel(_notes, UiTokens.Hand.KEEPER, UiTokens.GAP_XL, UiTokens.GAP_L)
+	PageShell.dress_hand_panel(_notes, UiTokens.Hand.KEEPER, UiTokens.GAP_XXXL, UiTokens.GAP_XXL)
 	add_child(_notes)
 
 	var box := VBoxContainer.new()
@@ -204,7 +201,9 @@ func tab_label(page := "") -> String:
 func _tab_icon(page: String) -> Texture2D:
 	if PICTURE_PAGES.has(page):
 		return Icons.texture(PICTURE_PAGES[page]["icon"])
-	if page in ["found", "notes"]:
+	if page == "notes":
+		return Icons.shape("tag")
+	if page == "found":
 		return Icons.shape("star")
 	return Icons.shape(EventKinds.category(page)["shape"])
 
@@ -269,16 +268,14 @@ class TabStrip:
 			var color: Color = notes._tab_color(page)
 			var open: bool = i == notes._page
 			var icon := Rect2(Vector2(x, mid - ICON * 0.5), Vector2(ICON, ICON))
-			draw_texture_rect(notes._tab_icon(page), icon, false, Color(color, 1.0 if open else 0.45))
-			var width := ICON
+			draw_texture_rect(notes._tab_icon(page), icon, false, Color(color, 1.0 if open else 0.72))
 			if open:
-				var label: String = notes.tab_label(page)
-				draw_string(font, Vector2(x + ICON + 8.0, mid + font.get_ascent(FONT) * 0.5 - 2.0), label, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT, color)
-				width += 8.0 + font.get_string_size(label, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT).x
-				draw_line(Vector2(x, H - 1.0), Vector2(x + width, H - 1.0), color, 3.0)
-			_spots.append({"index": i, "rect": Rect2(Vector2(x - 6.0, 0.0), Vector2(width + 12.0, H))})
-			x += width + STEP - ICON
-		Keycap.draw(self, Vector2(x + 4.0 + CAP * 0.5, mid), caps[1], Palette.SAND, CAP)
+				draw_line(Vector2(x, H - 1.0), Vector2(x + ICON, H - 1.0), color, 3.0)
+			_spots.append({"index": i, "rect": Rect2(Vector2(x - 6.0, 0.0), Vector2(ICON + 12.0, H))})
+			x += STEP
+		var cap := Keycap.draw(self, Vector2(x + 4.0 + CAP * 0.5, mid), caps[1], Palette.SAND, CAP)
+		draw_string(font, Vector2(cap.end.x + UiTokens.GAP_XL, mid + font.get_ascent(FONT) * 0.5 - 2.0),
+			notes.tab_label(), HORIZONTAL_ALIGNMENT_LEFT, -1, FONT, Palette.SAND)
 
 
 func render_page(page: String) -> int:
@@ -316,36 +313,52 @@ func render_page(page: String) -> int:
 
 
 func note_entries() -> Array:
-	var listed := []
 	var codex = _codex()
+	if codex == null:
+		return []
+	var notes := {}
 	for row in LoreRows.ROWS:
-		if row["kind"] != "field_note":
-			continue
-		var known: bool = codex != null and codex.known(row["id"])
-		listed.append({"id": row["id"], "known": known, "text": row["text"] if known else ""})
+		if row.kind == "field_note" and codex.known(row.id):
+			notes[row.id] = row
+	var ids: Array = codex.discovered()
+	ids.reverse()
+	var listed := []
+	for id in ids:
+		if notes.has(id):
+			listed.append(notes[id])
 	return listed
 
 
+func _reader() -> RichTextLabel:
+	var list := RichTextLabel.new()
+	list.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	list.bbcode_enabled = true
+	list.add_theme_font_size_override("normal_font_size", UiTokens.LABEL)
+	list.add_theme_font_size_override("bold_font_size", UiTokens.LABEL)
+	list.add_theme_color_override("default_color", Palette.SAND)
+	list.add_theme_font_override("bold_font", UiFonts.face(UiTokens.Hand.KEEPER))
+	list.add_theme_constant_override("line_separation", UiTokens.GAP_XS)
+	_codex_page.add_child(list)
+	return list
+
+
 func _render_notes() -> int:
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_codex_page.add_child(scroll)
-	var lines := VBoxContainer.new()
-	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lines.add_theme_constant_override("separation", 12)
-	scroll.add_child(lines)
-	var listed := note_entries()
-	for i in listed.size():
-		var entry: Dictionary = listed[i]
-		var line := Label.new()
-		line.name = entry["id"]
-		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		line.add_theme_font_size_override("font_size", UiTokens.BODY)
-		line.add_theme_color_override("font_color", Palette.SAND if entry["known"] else UiTokens.quiet())
-		line.text = "%d. %s" % [i + 1, entry["text"] if entry["known"] else "Locked"]
-		lines.add_child(line)
-	return listed.size()
+	var list := _reader()
+	var entries := note_entries()
+	if entries.is_empty():
+		list.text = "Roll over a glowing brass plate to read what the crew left behind."
+		return 0
+	var places := {}
+	for stage in ParkDefs.DEFS:
+		places["%d-%d" % [stage.world, ParkDefs.local(stage.stage)]] = stage.name
+	var notes := PackedStringArray()
+	for row in entries:
+		var title := String(row.text).get_slice(": ", 0)
+		var body := String(row.text).trim_prefix(title + ": ")
+		notes.append("[color=#%s][b]%s[/b][/color]     [font_size=%d]%s[/font_size]\n%s" % [
+			Palette.AMBER.to_html(false), title, UiTokens.BODY, places[row.zone], body.left(1).to_upper() + body.substr(1)])
+	list.text = "\n\n".join(notes)
+	return entries.size()
 
 
 func _card(entry: Dictionary, style: Dictionary) -> Control:
@@ -379,10 +392,7 @@ static func hint_card_text(glyph: String, hint: String, clue: String) -> String:
 
 
 func _render_found(codex) -> int:
-	var list := RichTextLabel.new()
-	list.bbcode_enabled = true
-	list.fit_content = true
-	list.add_theme_font_size_override("normal_font_size", UiTokens.BODY)
+	var list := _reader()
 	var lines := PackedStringArray(["Found by accident, no name yet"])
 	for text in codex.found():
 		var style: Dictionary = EventKinds.category(codex.found_category(text))
@@ -390,60 +400,52 @@ func _render_found(codex) -> int:
 	if codex.found().is_empty():
 		lines.append("Nothing yet. Mix elements, patterns and terrain and see what happens.")
 	list.text = "\n".join(lines)
-	_codex_page.add_child(list)
 	return codex.found().size()
 
 
 func _input(event: InputEvent) -> void:
-	if event is InputEventMouseButton and event.pressed and game != null and game.notes_held() and MOUSE_STEPS.has(event.button_index):
+	if game == null:
+		return
+	var key := event as InputEventKey
+	var pad := event as InputEventJoypadButton
+	if (key and not key.echo and key.physical_keycode == KEY_TAB) or (pad and pad.button_index == JOY_BUTTON_BACK):
+		var menu = game.get_node_or_null("PauseMenu")
+		if event.is_pressed() and menu != null and menu.is_open():
+			return
+		game.hold_notes(event.is_pressed())
+		if event.is_pressed():
+			if game.hud != null and game.hud.lore_pulse_visible():
+				show_page(pages().find("notes"))
+				game.hud.dismiss_lore()
+			else:
+				show_page(_page)
+		get_viewport().set_input_as_handled()
+		return
+	if not game.notes_held() or not event.is_pressed():
+		return
+	if current_page() in ["notes", "found"]:
+		if event is InputEventMouseButton:
+			return
+		if event.is_action_pressed("ui_up", true) or event.is_action_pressed("ui_down", true):
+			var bar := (_codex_page.get_child(0) as RichTextLabel).get_v_scroll_bar()
+			bar.value += (1 if event.is_action_pressed("ui_down", true) else -1) * UiTokens.GAP_XXXL
+			get_viewport().set_input_as_handled()
+			return
+	if key and not key.echo and key.physical_keycode in [KEY_Q, KEY_E]:
+		show_page(_page + (1 if key.physical_keycode == KEY_E else -1))
+	elif pad and pad.button_index in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT]:
+		show_page(_page + (1 if pad.button_index == JOY_BUTTON_DPAD_RIGHT else -1))
+	elif event is InputEventMouseButton and MOUSE_STEPS.has(event.button_index):
 		show_page(_page + MOUSE_STEPS[event.button_index])
-		get_viewport().set_input_as_handled()
+	else:
 		return
-	if event is InputEventJoypadButton:
-		if event.button_index == JOY_BUTTON_BACK:
-			game.hold_notes(event.pressed)
-			if event.pressed:
-				show_page(_page)
-			get_viewport().set_input_as_handled()
-		elif event.pressed and game != null and game.notes_held() and (event.button_index == JOY_BUTTON_DPAD_LEFT or event.button_index == JOY_BUTTON_DPAD_RIGHT):
-			show_page(_page + (1 if event.button_index == JOY_BUTTON_DPAD_RIGHT else -1))
-			get_viewport().set_input_as_handled()
-		return
-	if not (event is InputEventKey) or event.echo:
-		return
-	if event.pressed and game != null and game.notes_held() and (event.physical_keycode == KEY_Q or event.physical_keycode == KEY_E):
-		show_page(_page + (1 if event.physical_keycode == KEY_E else -1))
-		get_viewport().set_input_as_handled()
-		return
-	match event.physical_keycode:
-		KEY_TAB:
-			var menu = game.get_node_or_null("PauseMenu") if game != null else null
-			if menu != null and menu.is_open():
-				return
-			game.hold_notes(event.pressed)
-			if event.pressed:
-				show_page(_page)
-			get_viewport().set_input_as_handled()
-
-
-var _fn_accum := 0.0
+	get_viewport().set_input_as_handled()
 
 
 func _process(_delta: float) -> void:
 	if game == null:
 		return
-	var tree := get_tree() if is_inside_tree() else null
-	var root := tree.root if tree != null else null
-	var horde_on := root != null and bool(root.get_meta("horde_active", false))
-	if horde_on and not _notes.visible and _delta > 0.0:
-		_fn_accum += _delta
-		if _fn_accum < 0.048:
-			return
-		_fn_accum = 0.0
-	else:
-		_fn_accum = 0.0
 	_notes.visible = game.notes_held()
 	if _notes.visible and _glyph_device != Glyphs.device:
 		_glyph_device = Glyphs.device
-		if _tabs != null:
-			_tabs.queue_redraw()
+		_tabs.queue_redraw()

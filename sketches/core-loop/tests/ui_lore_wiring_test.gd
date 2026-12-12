@@ -6,11 +6,6 @@ const LoreRows := preload("res://src/core/lore_rows.gd")
 const Codex := preload("res://src/core/codex.gd")
 const Push := preload("res://tests/workshop/push.gd")
 
-# Lore wiring rule: zone-entry exchanges follow row order, wait for advance, end on
-# the interact key (never Escape or jump), dismiss at cruise speed, play once per zone per run; exchanges are silent in Warden fights and the Warden intro row plays once at engagement (wave 10 ST2). Notes show
-# only saved codex discoveries, with locked empty-text rows in lore-table order.
-# This exercises the real game's bus, input dispatch and rendered Notes labels.
-
 const SETTLE_FRAMES := 12
 
 var _game
@@ -129,7 +124,7 @@ func _physics_process(_delta: float) -> bool:
 				_next("new_run")
 				return false
 			_report("new run restores exchange", _said(spillway[0]), _bubble.text)
-			_report("note survives new run", _game.notes.note_entries()[0]["known"], "saved codex id remains known")
+			_report("note survives new run", _game.notes.note_entries().any(func(row): return row.id == _lines("1-1", "field_note")[0].id), "saved codex id remains known")
 			var warden_intro: Dictionary = _lines("1-1", "intro")[0]
 			_game.flow._read_sighting(_game.flow._warden_at)
 			_report("a Warden sighted during the entry exchange waits it out", _said(spillway[0]), _bubble.text)
@@ -170,17 +165,37 @@ func _check_notes() -> void:
 	saved.free()
 	var notes = _game.notes
 	var entries: Array = notes.note_entries()
-	_report("found note uses codex", entries[0]["known"] and entries[0]["text"] == found["text"], entries[0]["text"])
-	_report("unfound text is empty", not entries[1]["known"] and entries[1]["text"] == "", str(entries[1]))
-	var ordered: bool = entries.size() == lore_notes.size()
-	for i in mini(entries.size(), lore_notes.size()):
-		ordered = ordered and entries[i]["id"] == lore_notes[i]["id"]
-	_report("notes keep row order", ordered, "%d declared note rows" % entries.size())
+	_report("one discovery shows one complete entry", entries.size() == 1 and entries[0].text == found.text, str(entries.size()))
+	_report("unread notes include no text or placeholders", not entries.any(func(row): return row.id == lore_notes[1].id), "second note is still out in the world")
 	_game.hold_notes(true)
 	notes.show_page(notes.pages().find("notes"))
-	var lines = notes._codex_page.get_child(0).get_child(0)
-	_report("Notes page renders found text", notes.current_page() == "notes" and notes.tab_label() == "Notes"
-			and lines.get_child_count() == entries.size() and lines.get_child(0).text.contains(found["text"]), lines.get_child(0).text)
-	_report("locked line renders no lore", lines.get_child(1).text == "2. Locked"
-			and not lines.get_child(1).text.contains(lore_notes[1]["text"]), lines.get_child(1).text)
+	var page := _page_text(notes)
+	_report("Notes opens on the discovery", notes.current_page() == "notes" and notes.tab_label() == "Notes"
+			and page.contains("Spillway gates opened four times before breakfast."), page.left(90))
+	_report("no locked rows or spoilers", not page.contains("Locked") and not page.contains(lore_notes[1].text), page.left(90))
+	var last: Dictionary = lore_notes.back()
+	_game.codex.file_note(last.id)
+	notes.show_page(notes.pages().find("notes"))
+	page = _page_text(notes)
+	entries = notes.note_entries()
+	_report("reading order follows most recent discovery", entries.size() == 2 and entries[0].id == last.id and entries[1].id == found.id,
+		"last authored note acquired second")
+	var top := page.find("Four fingers of the big glove")
+	var earlier := page.find("Spillway gates opened four times")
+	_report("latest note appears above the previous one", top >= 0 and earlier > top, page.left(130))
+	for row in lore_notes:
+		_game.codex.file_note(row.id)
+	notes.show_page(notes.pages().find("notes"))
+	page = _page_text(notes).to_lower()
+	var missing := []
+	for row in lore_notes:
+		var parts := String(row.text).split(": ", true, 1)
+		if not page.contains(parts[0].to_lower()) or not page.contains(parts[1].to_lower()):
+			missing.append(row.id)
+	_report("all collected notes retain their full text", missing.is_empty(), str(missing))
 	_game.hold_notes(false)
+
+
+func _page_text(notes) -> String:
+	var readers: Array = notes.find_children("*", "RichTextLabel", true, false)
+	return readers[0].get_parsed_text() if readers.size() == 1 else ""
