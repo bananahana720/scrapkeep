@@ -451,7 +451,8 @@ func _check_machinery(shell: Node) -> void:
 	HeroAssets.add_fairlead(fitted_pod)
 	var rope := fitted_pod.find_child("RopeExit", true, false) as Node3D
 	var rope_at := to_root(rope, fitted).origin if rope != null else Vector3.ZERO
-	_report("sable rope exit", rope != null and rope.get_parent().name == "Fairlead" and absf(rope_at.length() - 1.06) <= 0.001
+	_report("sable rope exit", rope != null and rope.get_parent().name == "Fairlead" and rope.owner == rope.get_parent().owner
+		and absf(rope_at.length() - 1.06) <= 0.001
 		and absf(rope_at.y) <= 0.001, "RopeExit rides the Fairlead carriage at radius 1.06 on the flat, %s" % rope_at)
 	fitted.free()
 	# Rack: one mesh, one class_accent surface, five index bands in COLOR.r (rail, four wrenches).

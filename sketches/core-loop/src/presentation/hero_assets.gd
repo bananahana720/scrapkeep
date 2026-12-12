@@ -957,6 +957,7 @@ static func add_fairlead(pod: Node3D) -> Node3D:
 	pod.add_child(carriage)
 	var exit := pod.find_child("RopeExit", true, false) as Node3D
 	if exit != null:
+		exit.owner = null
 		exit.reparent(carriage, false)
 		exit.position = Vector3(0.0, 0.0, -LineView.FAIRLEAD_RADIUS)
 		exit.rotation = Vector3.ZERO
