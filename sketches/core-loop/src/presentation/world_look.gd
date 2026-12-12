@@ -33,7 +33,7 @@ const ROWS := {
 }
 const PARK_ROWS := {
 	2: {"sky": "hdri", "background": Color("0f1b2b"), "ambient": Color("4c6b90"), "energy": 0.15,
-		"exposure": 0.96, "saturation": 1.16, "sun_color": Color("ffc882"), "sun_energy": 1.15,
+		"exposure": 0.96, "saturation": 1.2, "sun_color": Color("ffc882"), "sun_energy": 1.15,
 		"fill": 0.24, "fill_pitch": -48.0, "fill_color": Color("6a94c4"), "air": {},
 		"grade": {"top": Color("182d4a"), "horizon": Color("667c96"), "recolor": 0.72, "highlight": 1.18,
 			"glow": Color("b86e30"), "energy": 0.56},
