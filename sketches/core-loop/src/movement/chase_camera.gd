@@ -131,7 +131,8 @@ func setup(target_ref, tuning_ref) -> void:
 	arm.add_child(mount)
 	cam = Camera3D.new()
 	cam.fov = 65.0
-	cam.far = 700.0
+	# Cover the diagonal of a 1,600 m park and the far side of its landmark.
+	cam.far = 2400.0
 	cam.current = true
 	mount.add_child(cam)
 	global_position = target.shown_position()

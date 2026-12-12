@@ -1,5 +1,6 @@
 extends RefCounted
 
+const HighdraftFinishes := preload("res://src/presentation/highdraft_finishes.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 
 const META_FADE := "recipe_fade"
@@ -17,11 +18,14 @@ const ROWS := {
 }
 
 
-static func slot_material(slot_name: String) -> Material:
+static func slot_material(slot_name: String, mesh_name := "") -> Material:
 	if not is_slot_role(slot_name):
 		push_error("recipe_props: '%s' is not a material slot role" % slot_name)
 		return null
-	return load(String(MaterialSlots.row(slot_name)["path"])) as Material
+	var source := load(String(MaterialSlots.row(slot_name)["path"])) as Material
+	if slot_name == "elastomer" and source is BaseMaterial3D:
+		return HighdraftFinishes.park_surface(mesh_name, source)
+	return source
 
 
 static func is_slot_role(slot_name: String) -> bool:

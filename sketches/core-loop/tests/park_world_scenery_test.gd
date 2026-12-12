@@ -45,6 +45,10 @@ func _run() -> void:
 		var world: int = game.ctx.stages.world_of(stage)
 		var stage_root: Node3D = terrain.geometry_root(stage)
 		var id := String(map.park["map"])
+		var eye: Vector3 = terrain.spawn_point(stage)
+		var sight: Array = map.park.landmark.sight_top
+		var reach := eye.distance_to(Vector3(sight[0], sight[1], sight[2]))
+		_t.check("stage %d can show the landmark at the drop" % stage, game.camera.cam.far >= reach, "%.0f m to the top, %.0f m to the clip plane" % [reach, game.camera.cam.far])
 		for other in NODES:
 			_t.eq("stage %d (%s) carries %s only in world %d" % [stage, id, NODES[other], other],
 				stage_root.get_node_or_null(NODES[other]) != null, other == world)
@@ -87,6 +91,7 @@ func _run() -> void:
 				_t.check("stage %d cut faces raise grit" % stage, fx.faces.size() >= 6 and fx.grit.size() == 2, "%d faces" % fx.faces.size())
 				_t.check("stage %d's dig effects are live on entry" % stage, fx.active and fx.available)
 			3:
+				_check_sky_surfaces(stage, stage_root)
 				var presence = scenery.get_node("Presence")
 				_t.check("stage %d skins its thermals with vents and rising air" % stage, presence.thermals.size() > 0 and presence.thermals.size() == game.world.contraptions[stage].thermals.size(),
 					"%d vents" % presence.thermals.size())
@@ -106,6 +111,28 @@ func _run() -> void:
 	game.queue_free()
 	await physics_frame
 	quit(_t.verdict())
+
+
+func _check_sky_surfaces(stage: int, holder: Node) -> void:
+	var deck := 0
+	var net := 0
+	var missing := 0
+	for view: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
+		var shape := String(view.name)
+		if shape.begins_with("net_deck"):
+			net += 1
+		elif shape.begins_with("mesa_lip_kicker") or shape.begins_with("mesa_shelf_edge"):
+			deck += 1
+		else:
+			continue
+		var mat := view.get_active_material(0) as BaseMaterial3D
+		var textile := shape.begins_with("net_deck")
+		var tile := "braided_net" if textile else "cloud_stone"
+		if mat == null or not mat.uv1_world_triplanar or not mat.vertex_color_use_as_albedo or mat.normal_texture == null \
+				or mat.albedo_texture == null or not mat.albedo_texture.resource_path.ends_with(tile + "_albedo.png"):
+			missing += 1
+	_t.check("stage %d keeps the marked stone and net weave across every detail level" % stage, deck > 0 and net > 0 and missing == 0,
+		"%d bare of %d stone and %d net surfaces" % [missing, deck, net])
 
 
 func _bodies(node: Node) -> int:

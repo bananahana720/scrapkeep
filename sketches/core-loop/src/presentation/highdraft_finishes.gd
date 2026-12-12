@@ -387,6 +387,23 @@ static func _apply_pbr(mat: BaseMaterial3D, alb_path: String, nrm_path: String, 
 		mat.roughness_texture_channel = BaseMaterial3D.TEXTURE_CHANNEL_RED
 
 
+static func park_surface(mesh_name: String, source: BaseMaterial3D) -> Material:
+	var rope := mesh_name.begins_with("net_deck")
+	if not rope and not mesh_name.begins_with("mesa_lip_kicker") and not mesh_name.begins_with("mesa_shelf_edge") \
+			and not mesh_name.begins_with("landmark_sky_island") and not mesh_name.begins_with("landmark_spire"):
+		return source
+	var key := "park_net" if rope else "park_stone"
+	if not _pieces.has(key):
+		var mat := source.duplicate() as BaseMaterial3D
+		mat.uv1_world_triplanar = true
+		if rope:
+			_apply_pbr(mat, TEX_BRAIDED_NET_ALBEDO, TEX_BRAIDED_NET_NORMAL, TEX_BRAIDED_NET_ROUGHNESS, 0.10, 0.86)
+		else:
+			_apply_pbr(mat, TEX_CLOUD_STONE_ALBEDO, TEX_CLOUD_STONE_NORMAL, TEX_CLOUD_STONE_ROUGHNESS, 0.06, 1.0)
+		_pieces[key] = mat
+	return _pieces[key]
+
+
 static func for_piece(file: String, source: Material) -> Material:
 	if file == "thermal_air.glb":
 		return thermal_air_material()

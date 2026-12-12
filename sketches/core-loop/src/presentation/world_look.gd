@@ -39,7 +39,7 @@ const PARK_ROWS := {
 			"glow": Color("b86e30"), "energy": 0.56},
 		"lamps": {"count": 6, "energy": 6.6, "range": 38.0, "attenuation": 0.90, "every": 0.25}},
 	3: {"sky": "hdri", "fill": 0.42, "fill_pitch": -42.0, "fill_color": Color("88a6ca"),
-		"exposure": 1.06, "saturation": 1.24, "cloud": Color("efe9dc"), "air": {}},
+		"exposure": 1.06, "saturation": 1.24, "fog_sky_affect": 0.18, "cloud": Color("efe9dc"), "air": {}},
 }
 const PARK_DIR := "res://src/world/park/"
 static var _park_fog := {}
@@ -453,7 +453,7 @@ static func environment(look: Dictionary, air: bool) -> Dictionary:
 		values["reflected_light_source"] = Environment.REFLECTION_SOURCE_DISABLED
 	elif look.sky == "workshop" or look.sky == "hdri":
 		values["background_mode"] = Environment.BG_SKY
-		values["fog_sky_affect"] = 0.72
+		values["fog_sky_affect"] = look.get("fog_sky_affect", 0.72)
 		if look.sky == "hdri":
 			values["sky"] = Palette.hdri_sky()
 	return values

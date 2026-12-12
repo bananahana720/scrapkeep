@@ -867,7 +867,7 @@ static func _views(scene: Node, node: Node3D, body: StaticBody3D, at_origin: Tra
 			var original := source.mesh.surface_get_material(i)
 			var slot := String(original.resource_name) if original != null else ""
 			if RecipeProps.is_slot_role(slot):
-				view.set_surface_override_material(i, RecipeProps.slot_material(slot))
+				view.set_surface_override_material(i, RecipeProps.slot_material(slot, String(source.name)))
 		view.set_meta(RecipeProps.META_FADE, true)
 		node.add_child(view)
 		view.transform = xf
