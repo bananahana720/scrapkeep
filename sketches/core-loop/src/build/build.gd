@@ -1851,7 +1851,7 @@ func _physics_process(delta: float) -> void:
 				else:
 					_cog_defer_streak += 1
 			if not scrap.panel_takes.is_empty():
-				var before := ctx.run.panels.size()
+				var before: int = ctx.run.panels.size()
 				_collecting_panels = true
 				for take in scrap.panel_takes:
 					ctx.run.add_panel(String(take["id"]), take["at"], bool(take["jackpot"]))
