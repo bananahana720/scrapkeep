@@ -113,6 +113,48 @@ func _run() -> void:
 	_check("enemy still locks", on_chaser.get("state") == Augments.AIM_BODY and on_chaser.get("body") == chaser,
 		"lock aim on a chaser: state %s, body %s" % [on_chaser.get("state"), on_chaser.get("body")])
 
+	await _crowd_lock(chaser)
 	print("harpoon_lock_collider_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	_game.free()
 	quit(1 if _failures > 0 else 0)
+
+
+func _crowd_lock(target: Node3D) -> void:
+	var ball := Vector3(0, 180, 0)
+	var reach: float = _player.grapple_range()
+	var eye := ball + Vector3.UP
+	var off_centre := Vector3.FORWARD.rotated(Vector3.UP, deg_to_rad(5))
+	_player.reset_to(ball)
+	target.global_position = ball + Vector3.FORWARD * (reach - 1.0)
+	var aimed: Dictionary = _game.aim_along(eye, off_centre)
+	_check("the last metre of rope works in a quiet lane", aimed.get("body") == target, str(aimed))
+	for i in _combat.HORDE_NEAR_CAP + 1:
+		var other = _combat.spawn_enemy("chaser", ball + Vector3.BACK * (5 + i))
+		other.live = Callable(self, "_never")
+	_player.reset_to(ball)
+	aimed = _game.aim_along(eye, off_centre)
+	_check("a crowd preserves the same lock and rope length", _combat.spatial_hash.size() > _combat.HORDE_NEAR_CAP and aimed.get("body") == target, str(aimed))
+	target.global_position = ball + Vector3.FORWARD * (reach + 1.0)
+	aimed = _game.aim_along(eye, off_centre)
+	_check("the extra metre is out of reach", aimed.get("body") != target, str(aimed))
+
+	var camera = _game.camera
+	camera.set_process(false)
+	camera.arm.set_physics_process_internal(false)
+	(camera.cam.get_parent() as Node3D).global_transform = Transform3D(Basis.looking_at(off_centre, Vector3.UP), eye)
+	camera.cam.transform = Transform3D.IDENTITY
+	target.global_position = ball + Vector3.FORWARD * 28.0
+	var caught := 0
+	for phase in 6:
+		_source.hold = {}
+		_source.press = {"harpoon_released": true}
+		for rest in 4:
+			await physics_frame
+		_player.reset_to(ball)
+		_game.aim_along(eye, Vector3.BACK)
+		_source.hold = {"harpoon_held": true}
+		_source.press = {"harpoon_pressed": true}
+		await physics_frame
+		if _player.kit.hooked and _player.kit.anchor_body == target:
+			caught += 1
+	_check("the first press takes the current aim on every tick", caught == 6, "%d/6 caught" % caught)
