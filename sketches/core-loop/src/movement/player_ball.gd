@@ -1349,7 +1349,8 @@ func _flush_bow() -> void:
 
 
 func _recheck_bow() -> void:
-	if _bow == null or _frozen or state.tier < SpeedTier.CRUISE:
+	# The overlap list still belongs to the previous position during a teleport.
+	if _bow == null or _rigid.placing or _frozen or state.tier < SpeedTier.CRUISE:
 		return
 	var bodies := _bow.get_overlapping_bodies()
 	if bodies.size() > 1:

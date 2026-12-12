@@ -32,7 +32,9 @@ var _pending_velocity = null
 var _active := false
 var _last_fall_speed := 0.0
 var _settle_interpolation := 0
-var placing := false
+var _placed_at := -1
+var placing: bool:
+	get: return _placed_at == Engine.get_physics_frames()
 const CARVE_MIN_S := 0.3
 var _carve_s := 0.0
 var _bump_wait := 0.0
@@ -117,13 +119,8 @@ func teleport(to: Vector3, new_velocity: Vector3) -> void:
 		position = to
 	if not freeze:
 		linear_velocity = new_velocity
-	placing = true
-	_reset_placed.call_deferred()
-
-
-func _reset_placed() -> void:
-	placing = false
-	reset_physics_interpolation()
+	_placed_at = Engine.get_physics_frames()
+	reset_physics_interpolation.call_deferred()
 
 
 func has_floor_contact(min_normal_y: float) -> bool:

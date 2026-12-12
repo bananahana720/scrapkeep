@@ -17,6 +17,12 @@ class Recorder extends PlayerBall:
 			return
 		order.append(String(body.name))
 		payouts[String(body.name)] = rng.randi()
+	func overlap_count() -> int:
+		return _bow.get_overlapping_bodies().size()
+	func sweep() -> void:
+		_recheck_bow()
+	func arrive(body: Node3D) -> void:
+		_on_bow_entered(body)
 	func reset_record() -> void:
 		payouts.clear()
 		order.clear()
@@ -55,13 +61,13 @@ func _run() -> void:
 	for i in 4:
 		await physics_frame
 	await process_frame
-	t.check("real bow overlaps all three enemies", player._bow.get_overlapping_bodies().size() == 3)
+	t.check("real bow overlaps all three enemies", player.overlap_count() == 3)
 	player.state.tier = SpeedTier.CRUISE
 	var baseline := {}
 	for arrival in [[0, 1, 2], [2, 1, 0], [1, 2, 0]]:
 		player.reset_record()
 		for index in arrival:
-			player._on_bow_entered(bodies[index])
+			player.arrive(bodies[index])
 		await process_frame
 		await process_frame
 		t.check("each enemy resolved once %s" % [arrival], player.order.size() == 3)
@@ -70,6 +76,21 @@ func _run() -> void:
 		t.check("seeded payouts repeat for arrivals %s" % [arrival], player.payouts == baseline,
 			"order %s, payouts %s, baseline %s" % [player.order, player.payouts, baseline])
 		player.reset_record()
-		player._recheck_bow()
+		player.sweep()
 		t.check("physics sweep uses the same payout order", player.payouts == baseline)
+	player.reset_record()
+	player.reset_to(Vector3.RIGHT * 50.0, Vector3.LEFT * 14.0)
+	player.state.tier = SpeedTier.CRUISE
+	t.eq("The physics server still reports the old group until it steps", player.overlap_count(), 3)
+	player.sweep()
+	t.check("Moving the ball cannot ram a group left behind", player.order.is_empty())
+	player.arrive(bodies[1])
+	await process_frame
+	t.check("A queued overlap cannot pay out after the move", player.order.is_empty())
+	player.reset_to(Vector3.ZERO)
+	for tick in 4:
+		await physics_frame
+	player.state.tier = SpeedTier.CRUISE
+	player.sweep()
+	t.eq("Returning to a group restores normal contacts", player.payouts, baseline)
 	quit(t.verdict())
