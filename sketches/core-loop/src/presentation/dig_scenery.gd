@@ -43,7 +43,7 @@ const EDGES := [
 
 var _dir_cache := {}
 var _warnings := {}
-var _fx: Node3D
+var _fx: DigFx
 var _cart_bodies: Array[Transform3D] = []
 
 
@@ -493,7 +493,10 @@ func _put(batches: Dictionary, path: String, xf: Transform3D, lamp_phase: float 
 			if lamp_phase >= 0.0 and _fx.available:
 				batches[key]["material"] = _fx.lamp_material(part["slot"], part["material"])
 				batches[key]["custom"] = []
-		batches[key]["xf"].append(xf * part["local"])
+		var placement: Transform3D = xf * part["local"]
+		batches[key]["xf"].append(placement)
+		if lamp_phase >= 0.0 and part["slot"] == "glass":
+			_fx.lamp_centres.append(placement * (part["mesh"] as Mesh).get_aabb().get_center())
 		if batches[key].has("custom"):
 			batches[key]["custom"].append(Color(1.0 if flicker else 0.0, lamp_phase, 0.0, 1.0))
 	return not parts.is_empty()

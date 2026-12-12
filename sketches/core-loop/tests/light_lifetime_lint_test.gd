@@ -106,6 +106,11 @@ func _run() -> void:
 	var lamps: Array = pool.find_children("*", "OmniLight3D", false, false) if pool != null else []
 	_t.check("the Dig's lamp pool is stage-owned with its fixed count", lamps.size() == WorldLook.ROWS[2].lamps.count, "%d lamps" % lamps.size())
 	_t.check("the lamp pool lights the lamps nearest the ball", lamps.any(func(l): return l.visible))
+	var lit := {}
+	for lamp in lamps:
+		if lamp.visible:
+			lit[lamp.global_position] = true
+	_t.check("each pool light reaches a different fixture", lit.size() == WorldLook.ROWS[2].lamps.count, "%d positions" % lit.size())
 	_game.flow.enter_stage(_game.ctx.stages.first_of(2) + 1, Vector3.ZERO, false)
 	await _check("Dig stage change")
 	await _waking_lifetime()

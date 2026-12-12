@@ -19,6 +19,7 @@ static func reset_for_tests() -> void:
 	lamp_shader_path = LAMP_SHADER_PATH
 
 var available := false
+var lamp_centres: Array[Vector3] = []
 var lamp_views: Array[MultiMeshInstance3D] = []
 var faces: Array[Vector3] = []
 var cable_pulses: Array = []

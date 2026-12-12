@@ -536,10 +536,10 @@ static func _on_stage_entered(stage: int, _retry: bool, ctx) -> void:
 
 
 class LampPool extends Node3D:
+	const DigFx := preload("res://src/presentation/dig_fx.gd")
 	var _spec: Dictionary
 	var _stage: Node3D
 	var _player
-	var _lamps := PackedVector3Array()
 	var _lights: Array[OmniLight3D] = []
 	var _wait := 0.0
 
@@ -570,21 +570,16 @@ class LampPool extends Node3D:
 		if _wait > 0.0 or not is_visible_in_tree():
 			return
 		_wait = _spec.every
-		if _lamps.is_empty():
-			for view in _stage.find_children("*", "MultiMeshInstance3D", true, false):
-				if view.has_meta("origins") and String(view.name).contains("lamp"):
-					var origins: PackedVector3Array = view.get_meta("origins")
-					for at in origins:
-						_lamps.append(view.global_transform * at)
-		if _lamps.is_empty() or _player == null:
+		var fx: DigFx = _stage.get_node_or_null("DigScenery/DigFx")
+		if fx == null or _player == null:
 			return
-		var ball: Vector3 = _player.shown_position()
-		var order := Array(_lamps)
+		var ball := fx.to_local(_player.shown_position())
+		var order := fx.lamp_centres.duplicate()
 		order.sort_custom(func(a: Vector3, b: Vector3) -> bool: return a.distance_squared_to(ball) < b.distance_squared_to(ball))
 		for i in _lights.size():
 			_lights[i].visible = i < order.size()
 			if i < order.size():
-				_lights[i].global_position = order[i] + Vector3.DOWN * 1.5
+				_lights[i].global_position = fx.to_global(order[i])
 
 
 class DistrictGrade extends Node3D:
