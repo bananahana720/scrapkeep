@@ -20,7 +20,7 @@
    "provenance": {
     "source": "Scrapkeep World 1 gameplay capture, worlds/w1_spillway_vista",
     "model": "gemini-nano-banana-3",
-    "recipe": "tools/nano_banana/reference_manifest.json, w1_spillway_vista"
+    "recipe": "tools/nano_banana/build_reference_pack.py, w1_spillway_vista_ref.png (SHA-256 66a52070a30e5e2e6ea1a7bd5d2945711da4de6f05c4f1b5c56f4c580580a000), libjpeg-turbo 6/8 decode, quality 94 4:4:4"
    }
   },
   {
