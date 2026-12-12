@@ -10,13 +10,11 @@ const Relics := preload("res://src/build/relics.gd")
 const HotwireRules := preload("res://src/build/hotwire_rules.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Worlds := preload("res://src/core/worlds.gd")
-const ElementField := preload("res://src/build/element_field.gd")
 const EnvTags := preload("res://src/build/env_tags.gd")
 const PartResource := preload("res://src/build/part_resource.gd")
 const JuryRigSynergies := preload("res://src/build/jury_rig_synergies.gd")
 const Panels := preload("res://src/build/panels.gd")
 const Attachments := preload("res://src/build/attachments.gd")
-const Triggers := preload("res://src/build/triggers.gd")
 
 
 const BURDEN_PAYOUT_CAP := 0.75
@@ -876,36 +874,14 @@ static func active_lenticular_mutations(held: Array) -> Array:
 	var out: Array = active_micro_mutations(held)
 	var seen := {}
 	for entry in out:
-		var eid := String((entry as Dictionary).get("part_id", ""))
-		if eid != "":
-			seen[eid] = true
-	for raw_id in held:
-		var pid := String(raw_id)
-		if pid == "" or seen.has(pid):
+		seen[entry.part_id] = true
+	for id in held:
+		if seen.has(id):
 			continue
-		if LENTICULAR_MUTATIONS.has(pid):
-			seen[pid] = true
-			out.append((LENTICULAR_MUTATIONS[pid] as Dictionary).duplicate(true))
-		elif Panels.MICRO_MUTATIONS.has(pid):
-			var pm := Panels.micro_of(pid)
-			if not pm.has("part_id"):
-				pm["part_id"] = pid
-			seen[pid] = true
-			out.append(pm)
-		elif Attachments.MICRO_MUTATIONS.has(pid):
-			var am := Attachments.micro_of(pid)
-			if not am.has("part_id"):
-				am["part_id"] = pid
-			seen[pid] = true
-			out.append(am)
-		else:
-			var relic_key := Relics.relic_of(pid) if Relics.is_relic(pid) else pid
-			if Relics.MICRO_MUTATIONS.has(relic_key):
-				var rm := Relics.micro_of(relic_key)
-				if not rm.has("part_id"):
-					rm["part_id"] = pid
-				seen[pid] = true
-				out.append(rm)
+		seen[id] = true
+		var reaction := lenticular_mutation(id)
+		if not reaction.is_empty():
+			out.append(reaction)
 	return out
 
 
@@ -940,109 +916,6 @@ static func story_of(id_or_part: String) -> String:
 	if m != "":
 		return "Yard-stamped %s work built to outlast the shift." % m.replace("_", " ").capitalize()
 	return ""
-
-
-static func apply_lenticular_bus(bus, held: Array, element_field = null, run = null, kind: int = Triggers.Kind.ON_HIT, at := Vector3.ZERO, rng: RandomNumberGenerator = null, shared_ctx := {}) -> int:
-	if bus == null:
-		return 0
-	var trigger_name := Triggers.name_of(kind)
-	var hooked := 0
-	var active := active_lenticular_mutations(held)
-	var bonds := active_pair_bonds(held)
-	for m in active:
-		if String(m.get("trigger", "")) != trigger_name:
-			continue
-		var c_ctx := {"lenticular_spec": m, "out": shared_ctx}
-		var c := Triggers.Commitment.new(kind, "lenticular", 1.0, at, null, float(m.get("damage", 0.0)), 0, String(m.get("part_id", "")), c_ctx)
-		if bus.post(c):
-			hooked += 1
-	for bond in bonds:
-		if String(bond.get("trigger", "")) != trigger_name:
-			continue
-		var bid := String(bond.get("id", ""))
-		var b_ctx := {"pair_bond_spec": bond, "out": shared_ctx}
-		var bc := Triggers.Commitment.new(kind, "lenticular_bond", 1.0, at, null, 0.0, 0, bid, b_ctx)
-		if bus.post(bc):
-			hooked += 1
-	var local_rng := rng
-	if local_rng == null:
-		local_rng = RandomNumberGenerator.new()
-		local_rng.seed = 1
-	bus.run(func(c: Triggers.Commitment, _draw: float) -> void:
-		resolve_lenticular_commitment(c, element_field, run)
-	, local_rng)
-	return hooked
-
-
-static func resolve_lenticular_spec(spec: Dictionary, c: Triggers.Commitment, out: Dictionary, element_field = null, run = null) -> void:
-	var tags: Array
-	if out.has("lenticular_tags"):
-		tags = out["lenticular_tags"]
-	else:
-		tags = []
-		out["lenticular_tags"] = tags
-	var mid := String(spec.get("id", ""))
-	if mid != "" and not tags.has(mid):
-		tags.append(mid)
-	if String(spec.get("verb_tag", "")) == "curse_synergy" and run != null and run.has_method("curse_damage_bonus"):
-		out["curse_bonus"] = float(run.curse_damage_bonus())
-	if element_field != null:
-		var elem := String(spec.get("element", ""))
-		if elem == "frost":
-			var ef := element_field as ElementField
-			if ef != null:
-				ef.frost_patch(c.at, float(spec.get("radius_m", 2.0)), "lenticular")
-				out["element_applied"] = elem
-			elif element_field.has_method("frost_patch"):
-				element_field.frost_patch(c.at, float(spec.get("radius_m", 2.0)), "lenticular")
-				out["element_applied"] = elem
-		elif elem != "":
-			var ef := element_field as ElementField
-			if ef != null:
-				ef.apply(elem, c.at, "lenticular")
-				out["element_applied"] = elem
-			elif element_field.has_method("apply"):
-				element_field.apply(elem, c.at, "lenticular")
-				out["element_applied"] = elem
-
-
-static func resolve_pair_bond_spec(bspec: Dictionary, c: Triggers.Commitment, out: Dictionary, element_field = null) -> void:
-	var btags: Array = out.get("pair_bonds", [])
-	var bid := String(bspec.get("id", ""))
-	if bid != "" and not btags.has(bid):
-		btags.append(bid)
-		out["pair_bonds"] = btags
-	elif not out.has("pair_bonds"):
-		out["pair_bonds"] = btags
-	if element_field != null:
-		var belem := String(bspec.get("element", ""))
-		if belem == "frost":
-			var ef := element_field as ElementField
-			if ef != null:
-				ef.frost_patch(c.at, 2.5, "lenticular_bond")
-				out["element_applied"] = belem
-			elif element_field.has_method("frost_patch"):
-				element_field.frost_patch(c.at, 2.5, "lenticular_bond")
-				out["element_applied"] = belem
-		elif belem != "":
-			var ef := element_field as ElementField
-			if ef != null:
-				ef.apply(belem, c.at, "lenticular_bond")
-				out["element_applied"] = belem
-			elif element_field.has_method("apply"):
-				element_field.apply(belem, c.at, "lenticular_bond")
-				out["element_applied"] = belem
-
-
-static func resolve_lenticular_commitment(c: Triggers.Commitment, element_field = null, run = null) -> Dictionary:
-	if c == null:
-		return {}
-	var out: Dictionary = c.context.get("out", c.context) as Dictionary
-	if c.context.has("lenticular_spec"):
-		resolve_lenticular_spec(c.context["lenticular_spec"], c, out, element_field, run)
-	if c.context.has("pair_bond_spec"):
-		resolve_pair_bond_spec(c.context["pair_bond_spec"], c, out, element_field)
-	return out
 
 
 const GRAPPLE_MUTATION_PREFIX := "grapple_mut:"

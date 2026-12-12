@@ -23,7 +23,6 @@ const RunClock := preload("res://src/build/run_clock.gd")
 const Shop := preload("res://src/build/shop.gd")
 const Lanes := preload("res://src/build/lanes.gd")
 const RunState := preload("res://src/core/run_state.gd")
-const BuffLedger := preload("res://src/core/buff_ledger.gd")
 const Relics := preload("res://src/build/relics.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const ActiveOffers := preload("res://src/combat/actives/active_offers.gd")
@@ -121,8 +120,8 @@ const LOOT_SEED := 20260927
 var _active_proc_part := ""
 var _last_strike_kind := ""
 var _last_smash_frame := -1
-var _lent_ef_frame := -1
-var _lent_ef_seen := {}
+var _reaction_frame := -1
+var _reaction_cells := {}
 var _speed_tier := 0
 var _redraw_defer := false
 var _redraw_dirty := false
@@ -185,7 +184,17 @@ var _cog_defer_streak := 0
 var _horde_pickup_count := 0
 var _horde_pickup_at := Vector3.ZERO
 var _horde_pickup_lent := false
-var _lenticular_state := {}
+var _has_lightning_rod := false
+var _has_tesla_pylon := false
+var _has_pinwheel := false
+var _has_shrapnel_bloom := false
+var _eligible_scratch: Array = []
+var _director_cached = null
+var _run_cached = null
+var _stage_pay_stage := -1
+var _stage_pay_cached := 1.0
+var _horde_loot_accum := 0.0
+var _reactions: Dictionary[int, Reaction] = {}
 var _live: Array = []
 var _discovered := {}
 var _armed := {}
@@ -490,220 +499,107 @@ func _post(kind: int, source: String, proc: float, at: Vector3, enemy: Node3D = 
 	if flow != null and not flow.in_play():
 		return
 	bus.post(Triggers.Commitment.new(kind, source, proc, at, enemy, amount, 0, origin_part, extra_context))
-	if (_has_any_lenticular or _lenticular_cache_dirty) and not bus.in_pass and source != "lenticular" and source != "lenticular_bond":
-		_post_lenticular_commitments(kind, at, enemy)
+	if not bus.in_pass and _reactions.has(kind):
+		bus.post(PartHit.new(kind, _reactions[kind], at, enemy))
 
 
-func _lenticular_held() -> Array:
-	var held: Array = []
-	var run = ctx.get("run") if ctx != null else null
-	if run == null:
-		return held
-	held.append_array(run.parts)
-	held.append_array(run.panels)
-	for slot in run.relics:
-		var rid := String(run.relics[slot])
-		if rid != "" and rid not in held and Relics.part_of(rid) not in held:
-			held.append(rid)
-	return held
+# Fit once when gear changes. A shot already in flight keeps that loadout.
+class Reaction:
+	var count := 0
+	var first_id := ""
+	var damage := 0.0
+	var damage_part := ""
+	var elements: Array[Dictionary] = []
+	var links: Array[Dictionary] = []
+	var flashes: Array[Dictionary] = []
+	var last_flash := -1.0
 
+	func add(row: Dictionary) -> void:
+		var link := row.has("pair")
+		var id := String(row.id if link else row.part_id)
+		count += 1
+		if count == 1:
+			first_id = id
+		var amount := float(row.get("damage", 0.0))
+		if amount > 0.0:
+			if damage_part == "":
+				damage_part = id
+			damage += amount
+		var element := String(row.get("element", ""))
+		if element != "":
+			var radius := float(row.get("radius_m", 2.5 if link else 2.0))
+			var targets := links if link else elements
+			targets.append({
+				"element": element, "radius": radius,
+				"key": "frost:%.2f" % radius if element == "frost" else element,
+				"source": "lenticular_bond" if link else "lenticular",
+			})
+		if row.get("hook") == "trigger_bus":
+			flashes.append({
+				"id": "lenticular_" + id, "name": row.get("name", ""),
+				"icon": "el_" + element if element != "" else "cat_offense",
+				"life": clampf(float(row.get("duration_s", 1.2)), 0.4, 2.5),
+			})
 
-func dispatch_lenticular_bus(kind: int, at := Vector3.ZERO) -> int:
-	var run = ctx.get("run") if ctx != null else null
-	if bus == null or bus.in_pass or run == null:
-		return 0
-	return Parts.apply_lenticular_bus(bus, _lenticular_held(), field, run, kind, at, loot_rng, _lenticular_state)
-
-
-var _lenticular_cache_dirty := true
-var _lenticular_parts_n := -1
-var _lenticular_panels_n := -1
-var _lenticular_relics_n := -1
-var _lenticular_muts_by_trig := {}
-var _lenticular_bonds_by_trig := {}
-var _lenticular_muts_by_kind: Array = []
-var _lenticular_mut_meta_by_kind: Array = []
-var _lenticular_bonds_by_kind: Array = []
-var _lenticular_batch_ctx_by_kind: Array = []
-var _has_any_lenticular := false
-var _has_lightning_rod := false
-var _has_tesla_pylon := false
-var _has_pinwheel := false
-var _has_shrapnel_bloom := false
-var _eligible_scratch: Array = []
-var _director_cached = null
-var _run_cached = null
-var _stage_pay_stage := -1
-var _stage_pay_cached := 1.0
-var _horde_loot_accum := 0.0
-var _lenticular_tag_set := {}
-
-
-var _lenticular_panel_set := {}
-
-
-func _sync_lenticular_cache(run) -> void:
-	var pn: int = run.parts.size()
-	var pan: int = run.panels.size()
-	var rn: int = run.relics.size()
-	if not _lenticular_cache_dirty and pn == _lenticular_parts_n and rn == _lenticular_relics_n:
-		if pan == _lenticular_panels_n:
+	func flash(buffs, now: float) -> void:
+		if buffs == null or flashes.is_empty():
 			return
-		var new_panel := false
-		for pid in run.panels:
-			if not _lenticular_panel_set.has(pid):
-				new_panel = true
-				break
-		if not new_panel:
-			_lenticular_panels_n = pan
+		if count > 1 and last_flash >= 0.0 and now >= last_flash and now - last_flash < 0.15:
 			return
-	_lenticular_cache_dirty = false
-	_lenticular_parts_n = pn
-	_lenticular_panels_n = pan
-	_lenticular_relics_n = rn
-	_lenticular_panel_set.clear()
-	for pid in run.panels:
-		_lenticular_panel_set[pid] = true
-	_lenticular_muts_by_trig.clear()
-	_lenticular_bonds_by_trig.clear()
-	_has_any_lenticular = false
-	var kind_count := Triggers.Kind.size()
-	if _lenticular_muts_by_kind.size() != kind_count:
-		_lenticular_muts_by_kind.resize(kind_count)
-		_lenticular_mut_meta_by_kind.resize(kind_count)
-		_lenticular_bonds_by_kind.resize(kind_count)
-		_lenticular_batch_ctx_by_kind.resize(kind_count)
-	for k in kind_count:
-		_lenticular_muts_by_kind[k] = []
-		_lenticular_mut_meta_by_kind[k] = []
-		_lenticular_bonds_by_kind[k] = []
-		_lenticular_batch_ctx_by_kind[k] = {}
-	var held := _lenticular_held()
-	if held.is_empty():
+		last_flash = now
+		for f in flashes:
+			buffs.post_short_flash(f.id, f.icon, Palette.AMBER, f.life, "", f.name, true)
+
+
+class PartHit extends Triggers.Commitment:
+	var reaction: Reaction
+
+	func _init(event_kind: int, fitted: Reaction, point: Vector3, target: Node3D) -> void:
+		super(event_kind, "lenticular", 1.0, point, target, fitted.damage, 0, fitted.first_id if fitted.count == 1 else "")
+		reaction = fitted
+
+
+func _fit_reactions() -> void:
+	_reactions.clear()
+	var held: Array = ctx.run.parts + ctx.run.panels
+	for spec in Parts.active_lenticular_mutations(held) + Parts.active_pair_bonds(held):
+		var kind := Triggers.kind_of(spec.get("trigger", ""))
+		if kind < 0:
+			continue
+		if not _reactions.has(kind):
+			_reactions[kind] = Reaction.new()
+		_reactions[kind].add(spec)
+
+
+func _apply_elements(entries: Array[Dictionary], at: Vector3, grouped: bool) -> void:
+	if entries.is_empty() or field == null:
 		return
-	for m in Parts.active_lenticular_mutations(held):
-		var t := String(m.get("trigger", ""))
-		if t != "":
-			if not _lenticular_muts_by_trig.has(t):
-				_lenticular_muts_by_trig[t] = []
-			(_lenticular_muts_by_trig[t] as Array).append(m)
-			_has_any_lenticular = true
-	for bond in Parts.active_pair_bonds(held):
-		var t := String(bond.get("trigger", ""))
-		if t != "":
-			if not _lenticular_bonds_by_trig.has(t):
-				_lenticular_bonds_by_trig[t] = []
-			(_lenticular_bonds_by_trig[t] as Array).append(bond)
-			_has_any_lenticular = true
-	for k in kind_count:
-		var tname := Triggers.name_of(k)
-		if _lenticular_muts_by_trig.has(tname):
-			var muts_k: Array = _lenticular_muts_by_trig[tname]
-			_lenticular_muts_by_kind[k] = muts_k
-			var metas_k: Array = []
-			for m_raw in muts_k:
-				var ms := m_raw as Dictionary
-				var pid := String(ms.get("part_id", ""))
-				var elem := String(ms.get("element", ""))
-				metas_k.append({
-					"dmg": float(ms.get("damage", 0.0)),
-					"elem": elem,
-					"pid": pid,
-					"fk": "frost:%.2f" % float(ms.get("radius_m", 2.0)) if elem == "frost" else elem,
-					"is_bus": String(ms.get("hook", "")) == "trigger_bus",
-					"flash_id": "lenticular_" + pid,
-					"flash_icon": "el_" + elem if elem != "" else "cat_offense",
-					"flash_life": clampf(float(ms.get("duration_s", 1.2)), 0.4, 2.5),
-					"name": String(ms.get("name", "")),
-					"last_gen": -1,
-					"last_id": 0,
-					"last_t": -1.0,
-				})
-			_lenticular_mut_meta_by_kind[k] = metas_k
-		if _lenticular_bonds_by_trig.has(tname):
-			_lenticular_bonds_by_kind[k] = _lenticular_bonds_by_trig[tname]
-		var n_m: int = (_lenticular_muts_by_kind[k] as Array).size()
-		var n_b: int = (_lenticular_bonds_by_kind[k] as Array).size()
-		if n_m + n_b == 1:
-			if n_m == 1:
-				_lenticular_batch_ctx_by_kind[k] = {"lenticular_spec": _lenticular_muts_by_kind[k][0], "out": _lenticular_state}
-			else:
-				_lenticular_batch_ctx_by_kind[k] = {"pair_bond_spec": _lenticular_bonds_by_kind[k][0], "out": _lenticular_state}
+	var frame := Engine.get_physics_frames()
+	if frame != _reaction_frame:
+		_reaction_frame = frame
+		_reaction_cells.clear()
+	var cell := Vector2i(roundi(at.x * 0.5), roundi(at.z * 0.5))
+	for row in entries:
+		if grouped:
+			var seen: Dictionary = _reaction_cells.get_or_add(row.key, {})
+			if seen.has(cell):
+				continue
+			seen[cell] = true
+		if row.element == "frost":
+			field.frost_patch(at, row.radius, row.source)
 		else:
-			_lenticular_batch_ctx_by_kind[k] = {
-				"lenticular_muts": _lenticular_muts_by_kind[k],
-				"lenticular_mut_metas": _lenticular_mut_meta_by_kind[k],
-				"lenticular_bonds": _lenticular_bonds_by_kind[k],
-				"out": _lenticular_state,
-			}
+			field.apply(row.element, at, row.source)
 
 
-func _post_lenticular_commitments(kind: int, at: Vector3, enemy: Node3D = null) -> void:
-	var run = ctx.get("run") if ctx != null else null
-	if bus == null or run == null:
-		return
-	_sync_lenticular_cache(run)
-	if not _has_any_lenticular or kind < 0 or kind >= _lenticular_muts_by_kind.size():
-		return
-	var muts: Array = _lenticular_muts_by_kind[kind]
-	var bonds: Array = _lenticular_bonds_by_kind[kind]
-	if muts.is_empty() and bonds.is_empty():
-		return
-	if muts.size() + bonds.size() == 1:
-		var single_ctx: Dictionary = _lenticular_batch_ctx_by_kind[kind]
-		if not muts.is_empty():
-			var m: Dictionary = muts[0]
-			bus.post(Triggers.Commitment.new(kind, "lenticular", 1.0, at, enemy, float(m.get("damage", 0.0)), 0, String(m.get("part_id", "")), single_ctx))
-		else:
-			var bond: Dictionary = bonds[0]
-			bus.post(Triggers.Commitment.new(kind, "lenticular_bond", 1.0, at, enemy, 0.0, 0, String(bond.get("id", "")), single_ctx))
-		return
-	var batch_ctx: Dictionary = _lenticular_batch_ctx_by_kind[kind]
-	bus.post(Triggers.Commitment.new(kind, "lenticular", 1.0, at, enemy, 0.0, 0, "", batch_ctx))
-
-
-func _on_lenticular_spec_resolved(c: Triggers.Commitment, spec: Dictionary, buffs_in = null, meta: Dictionary = {}, elem_already_applied := false, do_hit := true) -> void:
-	if not meta.is_empty():
-		var dmg := float(meta["dmg"])
-		if do_hit and dmg > 0.0 and c.enemy != null and is_instance_valid(c.enemy):
-			var pid := String(meta["pid"])
-			item_hit(c.enemy, dmg * c.base_proc, "" if elem_already_applied else String(meta["elem"]), pid if pid != "" else c.part_id)
-		if bool(meta["is_bus"]) and buffs_in != null:
-			if buffs_in is BuffLedger:
-				var bl := buffs_in as BuffLedger
-				var bid := bl.get_instance_id()
-				var bgen := bl.step_gen
-				var st_t: float = float(ctx.run.stage_time) if ctx != null and ctx.run != null else 0.0
-				var prev_t: float = float(meta["last_t"])
-				var recently_flashed: bool = prev_t >= 0.0 and st_t > 0.0 and st_t >= prev_t and (st_t - prev_t) < 0.15
-				if not recently_flashed and (int(meta["last_id"]) != bid or int(meta["last_gen"]) != bgen or prev_t < 0.0 or st_t < prev_t or (st_t - prev_t) >= 0.15):
-					meta["last_id"] = bid
-					meta["last_gen"] = bgen
-					meta["last_t"] = st_t
-					var pid := String(meta["pid"])
-					var fid := String(meta["flash_id"]) if pid != "" else ("lenticular_" + c.part_id)
-					bl.post_short_flash(fid, String(meta["flash_icon"]), Palette.AMBER, float(meta["flash_life"]), "", String(meta["name"]), true)
-			elif buffs_in.has_method("post_short_flash"):
-				var pid := String(meta["pid"])
-				var fid := String(meta["flash_id"]) if pid != "" else ("lenticular_" + c.part_id)
-				buffs_in.post_short_flash(fid, String(meta["flash_icon"]), Palette.AMBER, float(meta["flash_life"]), "", String(meta["name"]), true)
-		return
-	var dmg := float(spec.get("damage", 0.0))
-	if do_hit and dmg > 0.0 and c.enemy != null and is_instance_valid(c.enemy):
-		item_hit(c.enemy, dmg * c.base_proc, "" if elem_already_applied else String(spec.get("element", "")), String(spec.get("part_id", c.part_id)))
-	var buffs = buffs_in if buffs_in != null else (ctx.get("buffs") if ctx != null else null)
-	if buffs != null and buffs.has_method("post_short_flash") and String(spec.get("hook", "")) == "trigger_bus":
-		var pid := String(spec.get("part_id", c.part_id))
-		var elem := String(spec.get("element", ""))
-		var icon := "el_" + elem if elem != "" else "cat_offense"
-		var life := clampf(float(spec.get("duration_s", 1.2)), 0.4, 2.5)
-		buffs.post_short_flash("lenticular_" + pid, icon, Palette.AMBER, life, "", String(spec.get("name", "")), true)
-
-
-func _on_lenticular_resolved(c: Triggers.Commitment, _out: Dictionary) -> void:
-	if c == null or not c.context.has("lenticular_spec"):
-		return
-	_on_lenticular_spec_resolved(c, c.context["lenticular_spec"])
+func _resolve_part_hit(hit: PartHit) -> void:
+	var reaction := hit.reaction
+	var grouped := reaction.count > 1
+	_apply_elements(reaction.elements, hit.at, grouped)
+	if reaction.damage > 0.0 and is_instance_valid(hit.enemy):
+		var element := "" if grouped or reaction.elements.is_empty() else String(reaction.elements[0].element)
+		item_hit(hit.enemy, reaction.damage * hit.base_proc, element, reaction.damage_part)
+	reaction.flash(ctx.get("buffs"), ctx.run.stage_time)
+	_apply_elements(reaction.links, hit.at, grouped)
 
 
 func _connect_triggers() -> void:
@@ -775,105 +671,8 @@ static func _argc(events: Object, signal_name: String) -> int:
 
 
 func resolve_commitment(c: Triggers.Commitment, draw: float) -> void:
-	if c.context.has("lenticular_muts") or c.context.has("lenticular_bonds"):
-		var run = ctx.get("run") if ctx != null else null
-		var buffs = ctx.get("buffs") if ctx != null else null
-		var muts: Array = c.context.get("lenticular_muts", [])
-		var metas: Array = c.context.get("lenticular_mut_metas", [])
-		var has_metas := metas.size() == muts.size()
-		var has_field := field != null
-		var frame := Engine.get_physics_frames()
-		if frame != _lent_ef_frame:
-			_lent_ef_frame = frame
-			_lent_ef_seen.clear()
-		var cell_x := roundi(c.at.x * 0.5)
-		var cell_z := roundi(c.at.z * 0.5)
-		var cell_key := (cell_x & 0xFFFF) | ((cell_z & 0xFFFF) << 16)
-		var applied_elems := {}
-		var batched_hit_dmg := 0.0
-		var batched_hit_part := ""
-		for i in muts.size():
-			var mspec := muts[i] as Dictionary
-			var meta: Dictionary = metas[i] if has_metas else {}
-			var elem := String(meta["elem"]) if has_metas else String(mspec.get("element", ""))
-			var ef_arg = null
-			if has_field:
-				if elem == "":
-					ef_arg = field
-				elif elem == "frost":
-					var fk: String = String(meta["fk"]) if has_metas else ("frost:%.2f" % float(mspec.get("radius_m", 2.0)))
-					if not applied_elems.has(fk):
-						applied_elems[fk] = true
-						var seen_d: Dictionary = _lent_ef_seen.get(fk, {})
-						if not seen_d.has(cell_key):
-							seen_d[cell_key] = true
-							_lent_ef_seen[fk] = seen_d
-							ef_arg = field
-				elif not applied_elems.has(elem):
-					applied_elems[elem] = true
-					var seen_e: Dictionary = _lent_ef_seen.get(elem, {})
-					if not seen_e.has(cell_key):
-						seen_e[cell_key] = true
-						_lent_ef_seen[elem] = seen_e
-						ef_arg = field
-			var mid := String(mspec.get("id", ""))
-			var vtag := String(mspec.get("verb_tag", ""))
-			if ef_arg != null or vtag == "curse_synergy" or mid == "" or not _lenticular_tag_set.has(mid):
-				Parts.resolve_lenticular_spec(mspec, c, _lenticular_state, ef_arg, run)
-				if mid != "":
-					_lenticular_tag_set[mid] = true
-			if not meta.is_empty():
-				var dmg := float(meta["dmg"])
-				if dmg > 0.0 and (has_field or elem == ""):
-					batched_hit_dmg += dmg
-					if batched_hit_part == "":
-						var pid := String(meta["pid"])
-						batched_hit_part = pid if pid != "" else c.part_id
-					_on_lenticular_spec_resolved(c, mspec, buffs, meta, true, false)
-				elif bool(meta["is_bus"]):
-					_on_lenticular_spec_resolved(c, mspec, buffs, meta, has_field and elem != "")
-			else:
-				var dmg := float(mspec.get("damage", 0.0))
-				if dmg > 0.0 and (has_field or elem == ""):
-					batched_hit_dmg += dmg
-					if batched_hit_part == "":
-						batched_hit_part = String(mspec.get("part_id", c.part_id))
-					_on_lenticular_spec_resolved(c, mspec, buffs, meta, true, false)
-				elif String(mspec.get("hook", "")) == "trigger_bus":
-					_on_lenticular_spec_resolved(c, mspec, buffs, meta, has_field and elem != "")
-		if batched_hit_dmg > 0.0 and c.enemy != null and is_instance_valid(c.enemy):
-			item_hit(c.enemy, batched_hit_dmg * c.base_proc, "", batched_hit_part)
-		var bonds: Array = c.context.get("lenticular_bonds", [])
-		for b in bonds:
-			var bspec := b as Dictionary
-			var belem := String(bspec.get("element", ""))
-			var bf_arg = null
-			if has_field:
-				if belem == "":
-					bf_arg = field
-				elif belem == "frost":
-					var bfk := "frost:2.50"
-					if not applied_elems.has(bfk):
-						applied_elems[bfk] = true
-						var seen_bf: Dictionary = _lent_ef_seen.get(bfk, {})
-						if not seen_bf.has(cell_key):
-							seen_bf[cell_key] = true
-							_lent_ef_seen[bfk] = seen_bf
-							bf_arg = field
-				elif not applied_elems.has(belem):
-					applied_elems[belem] = true
-					var seen_be: Dictionary = _lent_ef_seen.get(belem, {})
-					if not seen_be.has(cell_key):
-						seen_be[cell_key] = true
-						_lent_ef_seen[belem] = seen_be
-						bf_arg = field
-			Parts.resolve_pair_bond_spec(bspec, c, _lenticular_state, bf_arg)
-		return
-	if c.source == "lenticular" or c.source == "lenticular_bond" \
-			or (not c.context.is_empty() and (c.context.has("lenticular_spec") or c.context.has("pair_bond_spec"))):
-		var run = ctx.get("run") if ctx != null else null
-		var lent_out := Parts.resolve_lenticular_commitment(c, field, run)
-		_on_lenticular_resolved(c, lent_out)
+	if c is PartHit:
+		_resolve_part_hit(c)
 		return
 	if c.kind == Triggers.Kind.ON_DAMAGE_TAKEN or (c.kind == Triggers.Kind.ON_HIT and effects.has_armed_hit()):
 		effects.resolve_globals(c)
@@ -929,12 +728,13 @@ func recompute(immediate := false) -> void:
 	var tier := Parts.active_tier()
 	var live_mask: int = int(ctx.tuning.f("shot_bits_live")) if ctx != null and ctx.tuning != null else -1
 	var same_parts: bool = _recompute_tier == tier and _recompute_shot_mask == live_mask and is_same(Synergies.table, _recompute_table) and is_same(ctx.player, _recompute_player) and is_same(ctx.run.class_def, _recompute_class_def) and ctx.run.parts == _recompute_parts_sig
-	if not same_parts:
-		_lenticular_cache_dirty = true
 	sheet = stat_cache.sync(ctx.run.parts)
 	if not same_parts:
 		_fold_shot_masks()
+	var previous_panels := panel_effective
 	_fold_panels()
+	if not same_parts or panel_effective != previous_panels:
+		_fit_reactions()
 	if not same_parts:
 		effects.refresh(ctx.run.parts)
 	var mass_hp: float = effects.mass_health(ctx.run.mass)
@@ -1499,8 +1299,8 @@ func reset_queues() -> void:
 	_horde_pickup_count = 0
 	_horde_pickup_at = Vector3.ZERO
 	_horde_pickup_lent = false
-	_lent_ef_frame = -1
-	_lent_ef_seen.clear()
+	_reaction_frame = -1
+	_reaction_cells.clear()
 	_rod_budget = ROD_PER_SECOND
 	_shrapnel_budget = SHRAPNEL_PER_SECOND
 	_tesla_clock = 0.0
@@ -1936,9 +1736,6 @@ func _physics_process(delta: float) -> void:
 	if not _declared:
 		_declare()
 	field_rig.discharge()
-	var run = ctx.run
-	if run != null:
-		_sync_lenticular_cache(run)
 	var ball: Vector3 = ctx.player.ball_position()
 	var speed: float = ctx.player.planar_velocity().length()
 	scrap.heft = ctx.run.heft()
@@ -2006,11 +1803,7 @@ func _physics_process(delta: float) -> void:
 						for p_idx in posts:
 							_post(Triggers.Kind.ON_PICKUP, "scrap", batch_proc, taken[mini(p_idx * step_i, taken.size() - 1)])
 				else:
-					var has_lent_pickup := _has_any_lenticular and (
-						not (_lenticular_muts_by_kind[Triggers.Kind.ON_PICKUP] as Array).is_empty()
-						or not (_lenticular_bonds_by_kind[Triggers.Kind.ON_PICKUP] as Array).is_empty()
-					)
-					if has_lent_pickup:
+					if _reactions.has(Triggers.Kind.ON_PICKUP):
 						if horde_pick:
 							_horde_pickup_count += taken.size()
 							_horde_pickup_at = taken[0]
@@ -2465,7 +2258,7 @@ func sync_relics() -> void:
 			_relic_fx[slot] = _relic_apply(abilities, slot, want)
 		touched = true
 	if touched:
-		_lenticular_cache_dirty = true
+		_fit_reactions()
 		if ctx.player.has_method("refit"):
 			ctx.player.refit()
 
