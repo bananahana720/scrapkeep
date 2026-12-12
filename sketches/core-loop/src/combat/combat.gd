@@ -818,7 +818,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 	enemy.setup(target, ground, ctx.root, Callable(ctx.flow, "in_play"), health * health_scale, enemy_spec)
 	if horde_lod_enabled and enemy is EnemyBase and not enemy.is_shadow_caster_kind():
 		horde_pool.cache_dressing(kind, enemy.reaction_pivot)
-	if enemy is CollisionObject3D and not enemy.global_position.is_equal_approx(at):
+	if enemy is CollisionObject3D and (reused_from_pool or not enemy.global_position.is_equal_approx(at)):
 		_reenter_space(enemy)
 	if "threat_level" in enemy:
 		enemy.threat_level = _threat()

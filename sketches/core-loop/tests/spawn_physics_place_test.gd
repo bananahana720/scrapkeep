@@ -40,13 +40,37 @@ func _physics_process(_delta: float) -> bool:
 		_game.flow.choose_class(0)
 		_game.run.set_max_hp(99999.0)
 		return false
-	if _ticks < 12:
-		return false
-	_check_kinds()
-	var code := _t.verdict()
-	print("spawn_physics_place_test: %s" % ("PASS" if code == 0 else "FAIL"))
-	quit(code)
-	return true
+	if _ticks == 12:
+		_check_kinds()
+		_reuse_beside_ball.call_deferred()
+	return false
+
+
+func _reuse_beside_ball() -> void:
+	var combat = _game.combat
+	var slot := Vector3(28.0, 200.0, 0.0)
+	var old = combat.spawn_enemy("chaser", slot)
+	old.set_hitstop_frozen(true)
+	await physics_frame
+	await physics_frame
+	_game.set_meta("horde_active", true)
+	old.take_damage(99999.0)
+	await process_frame
+	await process_frame
+	_game.player.set_frozen(false)
+	_game.player.reset_to(slot + Vector3.LEFT * 1.3)
+	for i in 3:
+		await physics_frame
+	var fresh = combat.spawn_enemy("chaser", slot + Vector3.LEFT * 18.0)
+	_t.check("The same hull returns across the ball", fresh == old and fresh.global_position.x < _game.player.ball_position().x)
+	var server: Transform3D = PhysicsServer3D.body_get_state(fresh.get_rid(), PhysicsServer3D.BODY_STATE_TRANSFORM)
+	_t.check("A recycled body enters at its new position", server.origin.distance_to(fresh.global_position) < 0.01, str(server.origin))
+	var peak := 0.0
+	for i in 4:
+		await physics_frame
+		peak = maxf(peak, _game.player.planar_velocity().length())
+	_t.check("The departing wreck cannot launch a ball beside it", peak < 1.0, "peak %.2f m/s" % peak)
+	quit(_t.verdict())
 
 
 func _check_kinds() -> void:
