@@ -1,36 +1,14 @@
 extends Node
 
-# The project's first scene (Andrew, 18 Oct, launch screen option A): a 2D title card that takes
-# input within about 2 s while the game (main.tscn, the 3D park title) loads behind it. It keeps
-# to the engine's own classes and one font: no preload of game.gd or anything heavy, so it is up
-# before the script load that costs most of a cold boot.
-#
-# The game loads with ONE ResourceLoader.load_threaded_request, polled once per process_frame and
-# never waited on. No script is requested on its own: the preload cycles (combat, player_ball,
-# rivet_kit) deadlock when loaded on separate threads. When it has loaded, the game is added to the
-# root as /root/Game under the card, its 3D title comes up, and the card fades out over FADE_S.
-# A Start picked while loading shows "Loading" and is pressed on the real title once it is up.
-#
-# Tests, bots and every headless run take the old synchronous path: a headless display server
-# (the sketch tests, sketch:fast's 300-frame boot of the main scene, bots) loads and builds the
-# game in place, since a quit in the middle of a threaded load logs script errors for every script
-# it was reading. --boot-card forces the card there (the cloud boot measure); --boot-sync forces the
-# synchronous path anywhere. A test sets force_card / force_sync before adding this scene.
-#
-# A build whose game does not load says so and leaves (_broken): main.tscn still loads when game.gd,
-# or anything it preloads, does not, and its root then comes up as a bare node. Without the check the
-# card fades onto an empty window that never answers. A test points game_scene at a stand-in.
-#
-# Every launch prints the build stamp once (build_stamp.gd, SCRAPKEEP_BUILD), and the card shows it
-# in its bottom right corner. The stamp script preloads nothing, so it costs the card no load.
+# Take input while main.tscn loads on one worker. Loading its interdependent scripts
+# on separate workers can deadlock. Headless launches build synchronously so a
+# frame-limited run cannot quit partway through a threaded load.
 
-# The one headless question (src/core/app_shell.gd). It reads engine classes only and preloads
-# nothing, so the card stays as light as the note above asks.
 const AppShell := preload("res://src/core/app_shell.gd")
 const BuildStamp := preload("res://src/core/build_stamp.gd")
 # The drawn name (src/ui/wordmark.gd preloads nothing), so the card stamps the same name as the title.
 const Wordmark := preload("res://src/ui/wordmark.gd")
-const WORDMARK_H := 132.0
+const WORDMARK_H := 149.0
 const GAME_SCENE := "res://main.tscn"
 const FONT_PATH := "res://assets/fonts/NotoSans-Bold.ttf"
 # Palette.CHARCOAL and Palette.AMBER, copied: palette.gd pulls the material table with it.
@@ -58,6 +36,7 @@ var game_scene := GAME_SCENE
 var _card: Control
 var _play: Button
 var _status: Label
+var _bar: ProgressBar
 var _loading := false
 var _game: Node
 var _start_wanted := false
@@ -112,25 +91,27 @@ func _process(delta: float) -> void:
 
 
 func _poll() -> void:
-	var progress := []
-	match ResourceLoader.load_threaded_get_status(game_scene, progress):
-		ResourceLoader.THREAD_LOAD_LOADED:
-			_loading = false
-			_status.text = "Setting up Camp"
-			await get_tree().process_frame
-			_boot("boot_loaded")
-			_add_game(ResourceLoader.load_threaded_get(game_scene))
-			if _closing:
-				_quit()
-		ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			if not progress.is_empty():
-				_status.text = "Loading files  %d%%" % floori(float(progress[0]) * 100.0)
-		_:
-			_loading = false
-			push_warning("boot: threaded load of %s failed; loading it in place" % game_scene)
-			_add_game(load(game_scene))
-			if _closing:
-				_quit()
+	var state := ResourceLoader.load_threaded_get_status(game_scene)
+	if state == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
+		return
+	_loading = false
+	_boot("boot_loaded")
+	if state == ResourceLoader.THREAD_LOAD_LOADED:
+		await _add_game(ResourceLoader.load_threaded_get(game_scene))
+	else:
+		push_warning("boot: threaded load of %s failed; loading it in place" % game_scene)
+		await _add_game(load(game_scene))
+	if _closing:
+		_quit()
+
+
+func _advance(task: String, completed: int, total: int) -> void:
+	_bar.indeterminate = false
+	_bar.max_value = total + 1
+	_bar.value = completed + 1
+	_status.text = task
+	_boot(task)
+	await get_tree().process_frame
 
 
 func _unpace() -> void:
@@ -152,23 +133,28 @@ func _add_game(scene: PackedScene) -> void:
 	if scene == null:
 		_broken("%s did not load" % game_scene)
 		return
-	_game = scene.instantiate()
-	if _game.get_script() == null:
-		_game.free()
-		_game = null
+	var game = scene.instantiate()
+	if game.get_script() == null:
+		game.free()
 		_broken("the game script of %s did not load" % game_scene)
 		return
-	# The idle timer starts when the card has faded, even on a slow first load.
-	if _card != null:
-		_game.set_meta(&"intro_hold", true)
 	var tree := get_tree()
-	tree.root.add_child(_game)
+	var mode: int = game.process_mode
+	if _card != null:
+		game.set_meta(&"intro_hold", true)
+		game.process_mode = Node.PROCESS_MODE_DISABLED
+	tree.root.add_child(game)
+	if _card != null:
+		await game.prepare(_advance)
+		_bar.value = _bar.max_value
+		game.process_mode = mode
+	_game = game
 	tree.current_scene = _game
 	get_tree().auto_accept_quit = true
 	handed_off.emit(_game)
-	if _start_wanted and _game.flow != null:
-		_game.flow.press_start()
 	_hand_over_input()
+	if _start_wanted:
+		_on_play()
 
 
 # A build that cannot start. With no card (a headless launch, a test, a bot) it exits at once with
@@ -184,6 +170,7 @@ func _broken(why: String) -> void:
 		get_tree().quit(1)
 		return
 	_status.text = "This build did not load. Quit, then install it again."
+	_bar.hide()
 	_play.text = "Quit"
 	_play.disabled = false
 	_play.focus_mode = Control.FOCUS_ALL
@@ -195,12 +182,12 @@ func _broken(why: String) -> void:
 func _hand_over_input() -> void:
 	if _card == null:
 		return
-	var had_focus := _play.has_focus()
+	var had_focus := _play.has_focus() or _start_wanted
 	_ignore_mouse(_card)
 	_play.focus_mode = Control.FOCUS_NONE
 	_play.release_focus()
 	if had_focus and _game.get("screens") != null and _game.flow.state_name() == "title":
-		var start = _game.screens.button_for("start")
+		var start = _game.screens.button_for("continue" if _game.flow.continue_ready else "start")
 		if start != null:
 			start.grab_focus()
 
@@ -230,6 +217,7 @@ func _step_fade(delta: float) -> void:
 
 # The card is gone from the player's eye: the 3D title's opening may now play (title_stage.gd).
 func _fade_done() -> void:
+	_boot("card_clear")
 	_release_intro()
 	queue_free()
 
@@ -267,7 +255,7 @@ func _notification(what: int) -> void:
 	if what != NOTIFICATION_WM_CLOSE_REQUEST:
 		return
 	# A close in the middle of the threaded load waits for it, a frame at a time (_poll).
-	if _loading:
+	if _card != null and _game == null and not _failed:
 		_closing = true
 	else:
 		_quit()
@@ -290,16 +278,15 @@ func _on_play() -> void:
 		_quit()
 		return
 	if _game != null:
-		# Past the hand-off the card is click-through; a Play that still lands (Enter on a held focus)
-		# does what the real title's Play does.
-		if _game.flow != null and _game.flow.state_name() == "title":
-			_game.flow.press_start()
+		# Play was offered before we knew whether there was a run to resume.
+		var flow = _game.flow
+		if flow != null and flow.state_name() == "title" and not flow.continue_ready and flow.saved_run_cause == "":
+			flow.press_start()
 		return
 	if _start_wanted:
 		return
 	_start_wanted = true
-	if _status.text.is_empty():
-		_status.text = "Loading"
+	_play.text = "Play queued"
 	_play.disabled = true
 	_play.focus_mode = Control.FOCUS_NONE
 
@@ -311,56 +298,70 @@ func _build_card() -> void:
 	_card = Control.new()
 	_card.set_anchors_preset(Control.PRESET_FULL_RECT)
 	layer.add_child(_card)
-	var back := ColorRect.new()
-	back.color = CHARCOAL
-	back.set_anchors_preset(Control.PRESET_FULL_RECT)
-	_card.add_child(back)
+	var vista := TextureRect.new()
+	vista.texture = load("res://assets/app/spillway.jpg")
+	vista.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	vista.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	vista.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_card.add_child(vista)
+	var shadow := GradientTexture2D.new()
+	shadow.gradient = Gradient.new()
+	shadow.gradient.offsets = PackedFloat32Array([0.0, 0.32, 0.65])
+	shadow.gradient.colors = PackedColorArray([Color("101715ee"), Color("101715a8"), Color("10171500")])
+	var shade := TextureRect.new()
+	shade.texture = shadow
+	shade.set_anchors_preset(Control.PRESET_FULL_RECT)
+	_card.add_child(shade)
 	var box := VBoxContainer.new()
-	box.set_anchors_preset(Control.PRESET_CENTER)
-	box.grow_horizontal = Control.GROW_DIRECTION_BOTH
+	box.set_anchors_preset(Control.PRESET_CENTER_LEFT)
+	box.anchor_left = 0.052
+	box.anchor_right = box.anchor_left
 	box.grow_vertical = Control.GROW_DIRECTION_BOTH
-	box.alignment = BoxContainer.ALIGNMENT_CENTER
-	box.add_theme_constant_override("separation", 28)
+	box.add_theme_constant_override("separation", 19)
 	_card.add_child(box)
 	var font: Font = load(FONT_PATH) if ResourceLoader.exists(FONT_PATH) else null
-	# The engine splash's ball (assets/app), so the card continues it.
-	var splash_path := "res://assets/app/scrapkeep_splash.png"
-	if ResourceLoader.exists(splash_path):
-		var splash := TextureRect.new()
-		splash.texture = load(splash_path)
-		splash.custom_minimum_size = Vector2(192.0, 192.0)
-		splash.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		splash.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-		box.add_child(splash)
-	var title := Label.new()
-	title.text = "SCRAPKEEP"
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	title.add_theme_font_size_override("font_size", 64)
-	title.add_theme_color_override("font_color", AMBER)
-	# The drawn name (W1-47) when it loads; the plain word stays only as its fallback.
-	if Wordmark.texture() != null:
-		title.add_theme_color_override("font_color", Color.TRANSPARENT)
-		title.custom_minimum_size = Vector2(WORDMARK_H * Wordmark.ASPECT, WORDMARK_H)
-		Wordmark.dress(title)
+	var title := Wordmark.view(WORDMARK_H)
+	box.add_child(title)
 	_play = Button.new()
+	_play.name = "Play"
 	_play.text = "Play"
-	_play.custom_minimum_size = Vector2(240.0, 56.0)
-	_play.add_theme_font_size_override("font_size", 28)
+	_play.custom_minimum_size = Vector2(383, 69)
+	_play.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	_play.add_theme_font_size_override("font_size", 30)
+	_play.add_theme_color_override("font_focus_color", AMBER)
+	_play.add_theme_color_override("font_hover_color", AMBER)
+	_play.add_theme_color_override("font_disabled_color", AMBER)
+	box.add_child(_play)
 	_status = Label.new()
+	_status.name = "Loading"
+	_status.text = "Loading Spillway"
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_status.add_theme_font_size_override("font_size", 18)
-	_status.add_theme_color_override("font_color", AMBER)
+	_status.add_theme_font_size_override("font_size", 21)
+	_status.add_theme_color_override("font_color", Color("fff2d1"))
+	_status.add_theme_constant_override("outline_size", 4)
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	if font != null:
-		title.add_theme_font_override("font", font)
 		_play.add_theme_font_override("font", font)
 		_status.add_theme_font_override("font", font)
-	for node in [title, _play, _status]:
-		box.add_child(node)
+	box.add_child(_status)
+	_bar = ProgressBar.new()
+	_bar.show_percentage = false
+	_bar.indeterminate = true
+	_bar.custom_minimum_size = Vector2(383, 6)
+	_bar.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var slot := StyleBoxFlat.new()
+	slot.bg_color = CHARCOAL.darkened(0.5)
+	_bar.add_theme_stylebox_override("background", slot)
+	var fill := StyleBoxFlat.new()
+	fill.bg_color = AMBER
+	_bar.add_theme_stylebox_override("fill", fill)
+	box.add_child(_bar)
 	var stamp := Label.new()
 	stamp.name = "BuildStamp"
 	stamp.text = BuildStamp.label()
-	stamp.add_theme_font_size_override("font_size", 14)
-	stamp.add_theme_color_override("font_color", Color(AMBER, 0.6))
+	stamp.add_theme_font_size_override("font_size", 15)
+	stamp.add_theme_color_override("font_color", Color("fff2d1"))
+	stamp.add_theme_constant_override("outline_size", 5)
 	stamp.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
 	stamp.grow_horizontal = Control.GROW_DIRECTION_BEGIN
 	stamp.grow_vertical = Control.GROW_DIRECTION_BEGIN

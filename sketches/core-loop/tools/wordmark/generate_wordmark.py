@@ -87,7 +87,7 @@ def halftone(x0, y0, w, h, step, color, fade_from_bottom=True, rng=None):
 def poster():
     rows = letters()
     W, H = 900, 240
-    ox, oy, s = 40, 50, 1.0
+    ox, oy, s = 86, 63, 1.0
     d = word_paths(rows, ox, oy, s)
     far = word_paths(rows, ox + 26, oy + 24, s)
     parts = [

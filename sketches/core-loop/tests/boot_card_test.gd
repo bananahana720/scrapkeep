@@ -9,6 +9,8 @@ extends SceneTree
 # quit on the main scene's 300-frame boot. A build whose game does not load says so and exits with
 # code 1, with and without the card (tests/support/boot_broken_child.gd, one process a case).
 
+const Push := preload("res://tools/support/push.gd")
+const RunStore := preload("res://src/core/run_store.gd")
 const T := preload("res://tests/support/t.gd")
 const TeardownNoise := preload("res://tests/support/teardown_noise.gd")
 const TitleIntros := preload("res://src/presentation/title_intros.gd")
@@ -38,10 +40,22 @@ func _card(force_card := true):
 
 func _wait_for_game() -> Node:
 	var frames := 0
-	while root.get_node_or_null("Game") == null and frames < FRAMES_MAX:
+	while frames < FRAMES_MAX:
+		var scene := root.get_node_or_null("Game")
+		if scene != null and current_scene == scene:
+			return scene
 		await process_frame
 		frames += 1
-	return root.get_node_or_null("Game")
+	return null
+
+
+func _advances(readings: Array[float]) -> bool:
+	var previous := 0.0
+	for value in readings:
+		if value <= previous or value >= 1.0:
+			return false
+		previous = value
+	return previous > 0.0
 
 
 func _run() -> void:
@@ -56,13 +70,31 @@ func _run() -> void:
 	node_added.connect(on_added)
 	var boot = _card()
 	_t.check("the card loads unpaced: the frame cap at LOAD_FPS, the project's saved", Engine.max_fps == boot.LOAD_FPS and int(boot._paced.get("max_fps", -1)) == max_fps, "max_fps %d" % Engine.max_fps)
-	var play: Button = boot._play
+	var play := boot.find_child("Play", true, false) as Button
+	var status := boot.find_child("Loading", true, false) as Label
+	var rail := boot.find_children("*", "ProgressBar", true, false)[0] as ProgressBar
 	play.pressed.emit()
 	await process_frame
 	await process_frame
 	_t.check("the card prints TITLE_INTERACTIVE before the game exists", _interactive_ms >= 0 and _interactive_before_game, str(_interactive_ms))
-	_t.check("an early Start shows the loading state", boot._status.text.begins_with("Loading") and boot._start_wanted and play.disabled)
+	_t.check("an early Start shows the loading state", status.text.begins_with("Loading") and rail.indeterminate and play.disabled)
+	var steps: Array[String] = []
+	var early_updates: Array[String] = []
+	var amounts: Array[float] = []
+	var watch := func():
+		var building := root.get_node_or_null("Game")
+		if building != null and building != current_scene:
+			if building.can_process():
+				early_updates.append(status.text)
+			if not steps.has(status.text):
+				steps.append(status.text)
+				amounts.append(rail.ratio)
+	process_frame.connect(watch)
 	var game = await _wait_for_game()
+	process_frame.disconnect(watch)
+	_t.check("the card can draw real setup phases before the game becomes current", steps.size() >= 3, str(steps))
+	_t.check("setup progresses in order and reaches full only at hand-off", _advances(amounts) and rail.ratio == 1.0, str(amounts))
+	_t.check("the world stays inactive during setup and is live at hand-off", early_updates.is_empty() and game != null and game.can_process())
 	_t.check("the game hands off as /root/Game and is the current scene", game != null and current_scene == game)
 	if game == null:
 		quit(_t.verdict())
@@ -207,12 +239,34 @@ func _run() -> void:
 	await process_frame
 	start_stage.step_intro_idle(start_stage.INTRO_IDLE_S)
 	_t.check("a later return to the title is eligible again", start_stage.intro_playing())
+	start_stage.intro.skip()
+	var path := "user://boot-card-%d.json" % get_instance_id()
+	start_game.flow.store = RunStore.new(path)
+	start_game.flow.press_start()
+	start_game.flow.choose_class(0)
+	await process_frame
+	var saved := FileAccess.get_file_as_bytes(path)
+	_t.check("a real stage entry was saved", not saved.is_empty())
 	start_game.free()
+	paused = false
 	await process_frame
 
-	# 5d. A paused tree under the card (Continue opens the kit pick, which pauses) does not freeze the fade.
+	# A queued Play cannot silently select New run over an existing stage.
+	var use_save := func(node: Node):
+		if node.name == "Game" and node.get_parent() == root:
+			node.run_store_path = path
+	node_added.connect(use_save)
 	var paused_boot = _card()
+	var first := paused_boot.find_child("Play", true, false) as Button
+	first.pressed.emit()
 	var paused_game = await _wait_for_game()
+	node_added.disconnect(use_save)
+	var resume: Button = paused_game.screens.button_for("continue")
+	_t.check("early Play offers the saved run before New run", paused_game.flow.state_name() == "title" and resume != null and resume.has_focus(), paused_game.flow.state_name())
+	_t.check("showing Continue keeps the whole save intact", FileAccess.get_file_as_bytes(path) == saved)
+	if resume != null:
+		Push.key(root, KEY_ENTER)
+	_t.check("Enter follows the highlighted Continue", paused_game.flow.in_play(), paused_game.flow.state_name())
 	paused = true
 	frames = 0
 	while is_instance_valid(paused_boot) and frames < FRAMES_MAX:
@@ -221,6 +275,7 @@ func _run() -> void:
 	_t.check("the card fades and frees with the tree paused", not is_instance_valid(paused_boot), "%d frames" % frames)
 	paused = false
 	paused_game.free()
+	DirAccess.remove_absolute(path)
 	await process_frame
 
 	# 5c. The no-card path never holds.

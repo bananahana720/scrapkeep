@@ -180,6 +180,29 @@ var experimental_override := false
 
 
 func _ready() -> void:
+	# With the card up, Boot drives the same setup over several frames.
+	if not has_meta(&"intro_hold"):
+		prepare()
+
+
+func prepare(report := Callable()) -> void:
+	var tasks: Dictionary[String, Callable] = {
+		"Waking the crew": _prepare_run,
+		"Building the park": _prepare_world,
+		"Stocking the workshop": _prepare_combat,
+		"Fitting the cockpit": _prepare_presentation,
+		"Checking controls": _prepare_controls,
+		"Opening the yard": _prepare_title,
+	}
+	var completed := 0
+	for label in tasks:
+		if report.is_valid():
+			await report.call(label, completed, tasks.size())
+		tasks[label].call()
+		completed += 1
+
+
+func _prepare_run() -> void:
 	_boot("ready")
 	physics_interpolation_mode = Node.PHYSICS_INTERPOLATION_MODE_OFF
 	if not test_mode:
@@ -274,8 +297,12 @@ func _ready() -> void:
 	events.run_started.connect(func(_class_id: String): open_board_items())
 
 	_boot("modules")
+
+
+func _prepare_world() -> void:
 	world = _module(World)
 	_boot("world")
+
 	var hooked_scenery := {}
 	for w in ctx.stages.worlds():
 		var key := Worlds.scenery_of(int(w))
@@ -292,12 +319,18 @@ func _ready() -> void:
 	_boot("world_hooks")
 	combat = _module(Combat)
 	_boot("combat")
+
+
+func _prepare_combat() -> void:
 	build = _module(Build)
 	events.run_started.connect(_apply_player_run_options)
 	events.stage_entered.connect(func(_stage: int, _retry: bool): sync_wave3_hooks())
 	if ResourceLoader.exists(BOSS_PATH):
 		boss = _module(load(BOSS_PATH))
 	_boot("build_boss")
+
+
+func _prepare_presentation() -> void:
 	ctx.screen_busy = ScreenBusy.new()
 	add_child(ctx.screen_busy)
 	ctx.screen_busy.setup(ctx)
@@ -321,6 +354,9 @@ func _ready() -> void:
 	events.flow_changed.connect(_on_flow_changed)
 
 	_boot("flow")
+
+
+func _prepare_controls() -> void:
 	hud = Hud.new()
 	hud.name = "Hud"
 	add_child(hud)
@@ -372,6 +408,9 @@ func _ready() -> void:
 		camera.snap(ctx.terrain.entry_heading(1))
 		ctx.terrain.stage_built.connect(_park_on_title_ground)
 	_boot("ui")
+
+
+func _prepare_title() -> void:
 	_attach_experimental()
 	flow.show_title()
 	_boot("title")
@@ -386,11 +425,15 @@ func _ready() -> void:
 	if FrameLog.wanted() and not test_mode:
 		add_child(FrameLog.new())
 	if _launch_flag("--boot-profile"):
-		for frame in 5:
-			await get_tree().process_frame
-			if not is_inside_tree():
-				return
-			_boot("frame %d" % (frame + 1))
+		_profile_first_frames()
+
+
+func _profile_first_frames() -> void:
+	for frame in 5:
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+		_boot("frame %d" % (frame + 1))
 
 
 func menu_modules() -> void:
@@ -1403,6 +1446,8 @@ func _input(event: InputEvent) -> void:
 			get_viewport().set_input_as_handled()
 		return
 	if not (event is InputEventKey) or not event.pressed or event.echo:
+		return
+	if flow.state_name() == "title" and event.is_action("ui_accept") and get_viewport().gui_get_focus_owner() is BaseButton:
 		return
 	if screen_key(event.physical_keycode):
 		get_viewport().set_input_as_handled()

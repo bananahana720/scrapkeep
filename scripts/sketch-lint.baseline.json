@@ -361,7 +361,7 @@
     "sketches/core-loop/tests/bindings_table_test.gd": 1,
     "sketches/core-loop/tests/blazing_cache_test.gd": 1,
     "sketches/core-loop/tests/body_run_warning_test.gd": 15,
-    "sketches/core-loop/tests/boot_card_test.gd": 16,
+    "sketches/core-loop/tests/boot_card_test.gd": 13,
     "sketches/core-loop/tests/borderlands_look_test.gd": 2,
     "sketches/core-loop/tests/boss_brindle_read_test.gd": 2,
     "sketches/core-loop/tests/boss_bughunt_test.gd": 24,

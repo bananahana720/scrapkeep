@@ -1,0 +1,16 @@
+{
+ "assets": [
+  {
+   "id": "spillway.jpg",
+   "path": "res://assets/app/spillway.jpg",
+   "class": "texture",
+   "ships": true,
+   "loader": "src/boot/boot.gd",
+   "provenance": {
+    "source": "Scrapkeep World 1 gameplay capture, worlds/w1_spillway_vista",
+    "model": "gemini-nano-banana-3",
+    "recipe": "tools/nano_banana/reference_manifest.json, w1_spillway_vista"
+   }
+  }
+ ]
+}
