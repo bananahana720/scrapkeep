@@ -1,5 +1,8 @@
 extends SceneTree
 
+const BuildRead := preload("res://src/ui/build_read.gd")
+const Foley := preload("res://src/presentation/foley_audio.gd")
+const Bank := preload("res://src/presentation/sfx_bank.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Game := preload("res://src/game.gd")
 const Gear := preload("res://src/core/field_tools.gd")
@@ -28,6 +31,22 @@ func _run() -> void:
 	await _relay(game)
 	await _bellows(game)
 	await _reel(game)
+	var read := BuildRead.new()
+	root.add_child(read)
+	read.refresh(game.run)
+	for id in Gear.ROWS:
+		var row: Dictionary = Gear.ROWS[id]
+		_t.check("I can look up the fitted move for " + id, "\n".join(read.lines).contains(row.action))
+		var phases := ["find", "fit", "active"]
+		if id == Gear.RELAY:
+			phases.append("armed")
+		for phase in phases:
+			var cue := "field_%s_%s" % [id, phase]
+			var stream := Foley.stream(cue)
+			_t.check("The tool has its own sound for " + cue, stream != null and stream.get_length() > 0.2 and not stream.stereo)
+	for id in ["field_sign", "field_withdraw"]:
+		_t.check("Filing the orders has a sound", Bank.plays_own(id) and Bank.samples(id).size() > 16000)
+	read.free()
 	game.flow.new_run()
 	await physics_frame
 	_t.eq("A fresh shift starts with no loaned effects", Gear.active(game.run), [])
@@ -81,9 +100,10 @@ func _relay(game) -> void:
 func _clocks(game, pack: Array) -> void:
 	var rig = game.build.field_rig
 	var run = game.run
+	var equipped := Gear.active(run)
 	var pulses := []
 	var log_pulse := func(id: String, phase: String, _at: Vector3): pulses.append([id, phase])
-	rig.sounded.connect(log_pulse)
+	game.events.field_tool.connect(log_pulse)
 	var at: Vector3 = game.player.shown_position()
 	Gear.fit(run, Gear.BELLOWS)
 	for hz in [60, 90, 120]:
@@ -122,9 +142,9 @@ func _clocks(game, pack: Array) -> void:
 		run.advance(step)
 		rig.slam(at)
 		_t.eq("Bellows refill on time" + label, pulses.size(), 2)
-	rig.sounded.disconnect(log_pulse)
+	game.events.field_tool.disconnect(log_pulse)
 	rig.reset()
-	run.extra.erase(Gear.RUN_KEY)
+	Gear.restore(run, equipped)
 
 
 func _bellows(game) -> void:

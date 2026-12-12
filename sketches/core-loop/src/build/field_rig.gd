@@ -13,8 +13,6 @@ const RELAY_BOLT := {
 	"knock": EventKinds.IMPACT["proc"]["knock"],
 }
 
-signal sounded(id: String, phase: String, at: Vector3)
-
 var _ctx
 var _charged_until := -1.0
 var _relay_ready := 0.0
@@ -49,7 +47,7 @@ func ram(enemy: Node3D) -> void:
 		_charged_until = now + PAIR_SECONDS
 		_origin = enemy.global_position
 		_first_hull = enemy.get_instance_id()
-		sounded.emit(Gear.RELAY, "armed", _origin)
+		_ctx.events.field_tool.emit(Gear.RELAY, "armed", _origin)
 	elif _first_hull != enemy.get_instance_id():
 		_pending = {"enemy": enemy, "at": enemy.global_position}
 		_relay_ready = now + RESET_SECONDS
@@ -65,7 +63,7 @@ func discharge() -> void:
 	_ctx.spawner.effects.arc(_origin, at, Palette.ARC)
 	_ctx.spawner.chain_from(enemy, at, RELAY_BOLT)
 	_ctx.build.apply_element("arc", at, Gear.RELAY)
-	sounded.emit(Gear.RELAY, "active", at)
+	_ctx.events.field_tool.emit(Gear.RELAY, "active", at)
 
 
 func slam(at: Vector3) -> void:
@@ -76,7 +74,7 @@ func slam(at: Vector3) -> void:
 		return
 	_vent_ready = now + float(Elements.resolve("heat", "water").seconds)
 	_ctx.build.field.vent_steam(at, Gear.BELLOWS)
-	sounded.emit(Gear.BELLOWS, "active", at)
+	_ctx.events.field_tool.emit(Gear.BELLOWS, "active", at)
 
 
 func landed() -> void:
@@ -88,4 +86,4 @@ func _on_swing(at: Vector3) -> void:
 		return
 	if _ctx.player.bank_air_jump():
 		_reeled = true
-		sounded.emit(Gear.REEL, "active", at)
+		_ctx.events.field_tool.emit(Gear.REEL, "active", at)

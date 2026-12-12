@@ -1,5 +1,7 @@
 extends Node3D
 
+const Gear := preload("res://src/core/field_tools.gd")
+const TOOL_REACH := 58.0
 const Interactables := preload("res://src/world/interactables.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
@@ -28,6 +30,9 @@ var spent := false
 var roll = null
 var prompt: Label
 var _prompt_anchor: Node3D
+var _display: Node3D
+var _tool_id := ""
+var _heard := false
 
 
 func setup(ctx_ref, system_ref, spec_ref: Dictionary) -> void:
@@ -118,17 +123,68 @@ func near(ball: Vector3) -> bool:
 	return roll != null or ball.distance_to(reach_point()) <= Interactables.REACH
 
 
+func display_tool(socket: Vector3, size: float) -> void:
+	if not spec.has("risk"):
+		return
+	var tool := Gear.for_world(ctx.stages.world_of(ctx.run.stage))
+	if tool == "" or Gear.fitted(ctx.run, tool):
+		return
+	_tool_id = tool
+	var scene: PackedScene = load("res://assets/models/field_tools/%s.glb" % tool)
+	_display = scene.instantiate()
+	DevicePropMeshes.apply_paint(_display)
+	_display.name = "FieldTool"
+	add_child(_display)
+	_display.position = socket
+	_display.scale = Vector3.ONE * size
+	prompt.reach = TOOL_REACH
+	prompt.detail_range = 24.0
+
+
+func dismiss_tool() -> void:
+	if _display != null:
+		_display.hide()
+		_display.queue_free()
+		_display = null
+	_tool_id = ""
+	prompt.reach = Interactables.GLYPH_REACH
+	prompt.detail_range = WorldPrompt.DETAIL_RANGE
+
+
+func reward_words() -> String:
+	var count := int(spec.risk.cores)
+	return "%d %s" % [count, "core" if count == 1 else "cores"] if count > 0 else ""
+
+
 func show_prompt(targeted: bool) -> void:
 	_prompt_anchor.global_position = reach_point() + Vector3.UP * 2.2
 	var icon: String = Interactables.row(family)["icon"]
 	if spent and not targeted:
 		prompt.set_interact("", "", "", -1.0)
-	elif targeted:
-		prompt.set_interact(icon, words(), Glyphs.of("interact"), -1.0)
+		return
+	var title := ""
+	var detail := ""
+	if spec.has("risk"):
+		detail = reward_words()
+		if _display != null:
+			var gear: Dictionary = Gear.ROWS[_tool_id]
+			icon = gear.icon
+			title = gear.name
+			var at := _display.global_position
+			if not _heard and ctx.player.ball_position().distance_squared_to(at) <= TOOL_REACH * TOOL_REACH:
+				_heard = true
+				ctx.events.field_tool.emit(_tool_id, "find", at)
+			if targeted:
+				detail = "%s · %s\n%s" % [title, detail, gear.action]
+			else:
+				detail = gear.action
+				_prompt_anchor.global_position = at + Vector3.UP * (_display.scale.y * 1.33 + 0.52)
+	if targeted:
+		prompt.set_interact(icon, words(), Glyphs.of("interact"), -1.0, detail)
 	elif ctx != null and ctx.player != null and near(ctx.player.ball_position()) and refusal_reason(ctx.player.ball_position()) != "":
 		prompt.set_interact(icon, refusal_label(), "", -1.0)
 	else:
-		prompt.set_interact(icon, "", "", gauge() if not ready_now() else -1.0)
+		prompt.set_interact(icon, title, "", gauge() if not ready_now() else -1.0, detail)
 
 
 func stand_down() -> void:

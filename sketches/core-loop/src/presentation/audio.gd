@@ -6,6 +6,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const Synth := preload("res://src/presentation/synth.gd")
+const FoleyAudio := preload("res://src/presentation/foley_audio.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const MusicEngine := preload("res://src/presentation/music_engine.gd")
 const MusicRows := preload("res://src/presentation/music_rows.gd")
@@ -192,6 +193,7 @@ var _sfx: AudioStreamPlaybackPolyphonic
 var lane_hums := {}
 var _ui: AudioStreamPlaybackPolyphonic
 var _sfx_player: AudioStreamPlayer
+var _hardware: AudioStreamPlayer3D
 var _ui_player: AudioStreamPlayer
 var _voices := {}
 var _sfx_budget := SfxBudget.new()
@@ -1814,6 +1816,7 @@ func _make_room(kind: String, sound: String) -> void:
 		_restore_roomed()
 	_room_for = sound
 	_room_until_ms = now_ms + int(hold * 1000.0)
+	_tend_hardware()
 	_room_scanned_ms = now_ms
 	_log_cue([kind, sound, "room", engine.clock, hold, float(row["db"]), row.get("only", [])])
 	if _sfx == null:
@@ -1869,7 +1872,35 @@ func _restore_roomed() -> void:
 	_roomed.clear()
 
 
+func _hear_tool(id: String, phase: String, at: Vector3) -> void:
+	if not live_output:
+		return
+	var sound := "field_" + id + "_" + phase
+	var stream := FoleyAudio.stream(sound)
+	if stream == null:
+		return
+	if _hardware == null:
+		_hardware = FoleyAudio.spatial_player("FieldTool", stream, FoleyAudio.sfx_bus(), -5.0, 32.0, 130.0)
+		add_child(_hardware)
+	else:
+		_hardware.stop()
+		_hardware.stream = stream
+	_hardware.global_position = at
+	_tend_hardware()
+	_hardware.play()
+	_log_cue(["field_tool", sound, "spatial", engine.clock, _hardware.volume_db])
+
+
+func _tend_hardware() -> void:
+	if _hardware != null:
+		var level := -5.0 + _room_offset("field_tool")
+		_hardware.volume_db = level
+		_hardware.max_db = level
+
+
 func _tend_room() -> void:
+	if _hardware != null and _hardware.playing:
+		_tend_hardware()
 	if Time.get_ticks_msec() < _room_until_ms or _sfx == null:
 		return
 	_restore_roomed()
@@ -2423,6 +2454,7 @@ func wire_optional() -> void:
 		ctx.build.shell_air_changed.connect(_on_shell_air)
 	_listen_optional(events, "interact_armed", func(family: String, _id: String, _at: Vector3):
 		play("interact_armed", 0.0, 1.0, "SFX", Rows.heard(Interactables.sound(family, "arm"), cue_context())))
+	_listen_optional(events, "field_tool", _hear_tool)
 	_listen_optional(events, "interact_fired", func(family: String, _id: String, _at: Vector3):
 		play("interact_fired", 0.0, 1.0, "SFX", Rows.heard(Interactables.sound(family, "fire"), cue_context())))
 	_listen_optional(events, "ambush_ended", func(_id: String, won: bool, _at: Vector3):

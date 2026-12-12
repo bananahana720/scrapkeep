@@ -90,6 +90,7 @@ func build() -> void:
 	else:
 		_build_model(kit)
 	_build_pedestals(kit)
+	display_tool(Vector3(0.0, HEIGHT + 1.0, HALF_D - 0.6), 2.5)
 	_build_rim_glow()
 	ctx.events.slammed.connect(_on_slammed)
 	ctx.events.world_fact.connect(_on_world_fact)
@@ -347,7 +348,7 @@ func take(index: int) -> void:
 	for p in _pedestals:
 		p["node"].visible = false
 	ctx.run.add_part(taken, "cache")
-	if has_meta("risk_payload"):
+	if spec.has("risk"):
 		system.commit_risk(self)
 	ctx.events.world_fact.emit("cache_spent", global_position)
 

@@ -7,18 +7,18 @@ const RUN_KEY := "field_tools"
 
 const ROWS := {
 	RELAY: {
-		"world": 1, "name": "Pump Relay", "shape": "wave", "icon": "cmp_primer_coil",
-		"action": "Ram two machines quickly to chain lightning.",
+		"world": 1, "name": "Pump Relay", "shape": "wave", "icon": RELAY,
+		"action": "Ram two machines in 2s for lightning.",
 		"story": "The old pump crew used a second knock to close the circuit.",
 	},
 	BELLOWS: {
-		"world": 2, "name": "Quarry Bellows", "shape": "burst", "icon": "cmp_escape_vent",
+		"world": 2, "name": "Quarry Bellows", "shape": "burst", "icon": BELLOWS,
 		"action": "Slam to leave a steam lift.",
 		"story": "Miners rode these vents home when the cage broke.",
 	},
 	REEL: {
-		"world": 3, "name": "Mooring Reel", "shape": "ring", "icon": "cons_duplicator_spool",
-		"action": "Sling off a taut line to regain a jump.",
+		"world": 3, "name": "Mooring Reel", "shape": "ring", "icon": REEL,
+		"action": "Sling on a taut line to regain a jump.",
 		"story": "The top crew wound a spare turn for the trip back.",
 	},
 }
@@ -44,6 +44,15 @@ static func fitted(run, id: String) -> bool:
 
 static func active(run) -> Array:
 	return ROWS.keys().filter(func(id): return fitted(run, id))
+
+
+static func instructions(run) -> Array[String]:
+	var lines: Array[String] = []
+	if run != null and run.get("extra") is Dictionary:
+		for id in active(run):
+			var tool: Dictionary = ROWS[id]
+			lines.append("%s · %s" % [tool.name, tool.action])
+	return lines
 
 
 static func fit(run, id: String) -> bool:

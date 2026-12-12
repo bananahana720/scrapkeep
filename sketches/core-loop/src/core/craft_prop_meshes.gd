@@ -5,14 +5,52 @@ extends RefCounted
 const Palette := preload("res://src/core/palette.gd")
 
 static var _mesh_cache: Dictionary = {}
+static var _painted: Dictionary[Mesh, Dictionary] = {}
 static var _mat_cache: Dictionary = {}
 static var _wear_shader: Shader = null
 
 
 static func reset_for_tests() -> void:
 	_mesh_cache.clear()
+	_painted.clear()
 	_mat_cache.clear()
 	_wear_shader = null
+
+
+# glTF paint lives on the vertices. Keep the imported resource intact and share
+# one dressed copy across instances, including the headless renderer.
+static func apply_paint(root: Node3D) -> int:
+	var views := root.find_children("*", "MeshInstance3D", true, false)
+	if root is MeshInstance3D:
+		views.append(root)
+	var count := 0
+	for view in views:
+		var mesh: Mesh = view.mesh
+		if mesh == null:
+			continue
+		if not _painted.has(mesh):
+			var painted: Mesh
+			var surfaces := 0
+			for i in mesh.get_surface_count():
+				var base := mesh.surface_get_material(i) as StandardMaterial3D
+				if base == null:
+					continue
+				var slot := base.resource_name.to_lower()
+				if slot not in ["paint", "hydraulic", "ancient_enamel"]:
+					if base.emission_enabled or mesh.surface_get_arrays(i)[Mesh.ARRAY_COLOR] == null:
+						continue
+				if painted == null:
+					painted = mesh.duplicate()
+				var mat := base.duplicate() as StandardMaterial3D
+				mat.vertex_color_use_as_albedo = true
+				if slot == "ancient_enamel":
+					mat.emission_enabled = false
+				painted.surface_set_material(i, mat)
+				surfaces += 1
+			_painted[mesh] = {"mesh": painted if painted != null else mesh, "count": surfaces}
+		view.mesh = _painted[mesh].mesh
+		count += int(_painted[mesh].count)
+	return count
 
 
 static func weathered_material(color: Color, roughness := 0.74, metallic := 0.24, emission_energy := 0.0, tag := "", use_plate := true, tile_m := 3.2) -> StandardMaterial3D:

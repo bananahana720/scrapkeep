@@ -52,21 +52,53 @@ func _run() -> void:
 	var run = game.run
 	_t.check("Launch a fresh shift", game.flow.launch_from_title(ClassDef.by_id("pylon_engineer")))
 	game.flow.take_start_pick(0)
+	var sounds := []
+	game.events.field_tool.connect(func(id, phase, _at): sounds.append([id, phase]))
 	var completed := 0
 	for stage in range(1, 7):
 		if stage != 1:
 			game.flow.enter_stage(stage, Vector3.ZERO, false)
 		for frame in 4:
 			await physics_frame
-		var risks: Array = interact.devices.filter(func(d): return is_instance_valid(d) and d.has_meta("risk_payload"))
+		var risks: Array = interact.devices.filter(func(d): return is_instance_valid(d) and "spec" in d and d.spec.has("risk"))
 		_t.eq("Reachable high-value devices in stage %d" % stage, risks.size(), 2 if stage == 3 else 1)
 		var world: int = game.ctx.stages.world_of(stage)
 		var tool := Gear.for_world(world)
 		for device in risks:
 			var origin := String(device.id)
-			var payload: Dictionary = device.get_meta("risk_payload")
+			var payload: Dictionary = device.spec.risk
 			var cores := int(run.bonus_cores)
 			var gear_before := Gear.active(run)
+			var new_tool := tool not in gear_before
+			var picture = device.get_node_or_null("FieldTool")
+			_t.eq("Only unfitted hardware is on display at " + origin, picture != null and picture.visible, new_tool)
+			if new_tool and picture != null:
+				var paint_count := 0
+				for mesh in picture.find_children("*", "MeshInstance3D", true, false):
+					for surface in mesh.mesh.get_surface_count():
+						var mat = mesh.get_active_material(surface)
+						if mat is StandardMaterial3D and not mat.emission_enabled:
+							paint_count += 1
+							_t.check("The paint survives import on " + tool, mat.vertex_color_use_as_albedo)
+				_t.check("The fitted tool has a painted body", paint_count > 0)
+			var front: Vector3 = device.global_basis.z
+			game.player.reset_to(device.global_position + front * 38.0 + Vector3.UP)
+			for tick in 3:
+				device.show_prompt(false)
+			if new_tool:
+				_t.eq("The first pass names the prize", device.prompt.parts().title, Gear.ROWS[tool].name)
+				_t.eq("One audible invitation each", sounds.count([tool, "find"]), 1)
+				_t.check("The tool is visible before the turn", device.prompt.reach > 38.0)
+			device.show_prompt(true)
+			if payload.kind == "cursed_altar":
+				var cost = "%d HP" % device.offer.cost
+				_t.check("A hold cannot look like a tap", "Hold" in device.prompt.parts().title)
+				var price: String = device.prompt.parts().title
+				_t.check("The deal names both costs before payment", price.contains(cost) and price.to_lower().contains("curse"), price)
+			if new_tool:
+				_t.check("The move is explained at the device", String(device.prompt.parts().detail).contains(Gear.ROWS[tool].action))
+			device.prompt.near = true
+			_t.check("All offer lines fit the plate", device.prompt.text_width() <= device.prompt.shown_extent().x)
 			interact.fired(device)
 			_t.eq("Hearing a signal alone never pays " + origin, run.bonus_cores, cores)
 			_t.eq("No gear before a decision at " + origin, Gear.active(run), gear_before)
@@ -92,6 +124,10 @@ func _run() -> void:
 			_t.eq("The paid action grants its core payload", run.bonus_cores, cores + int(payload.cores))
 			interact.fired(device)
 			_t.eq("Duplicate signals cannot farm cores", run.bonus_cores, cores + int(payload.cores))
+			_t.eq("One answer for each new tool", sounds.count([tool, "fit"]), 1)
+			for site in risks:
+				var display = site.get_node_or_null("FieldTool")
+				_t.check("A fitted tool disappears at every site", display == null or not display.visible)
 			completed += 1
 	_t.eq("All seven recoveries can complete in one run", completed, 7)
 	_t.eq("All three tool identities fit", Gear.active(run), [Gear.RELAY, Gear.BELLOWS, Gear.REEL])

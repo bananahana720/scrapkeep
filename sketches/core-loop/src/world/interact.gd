@@ -35,7 +35,6 @@ const DEVICES := {
 	"healing_ward": preload("res://src/world/stake_devices.gd"),
 }
 
-signal tool_recovered(tool_id: String, at: Vector3)
 
 var ctx
 var devices: Array = []
@@ -148,16 +147,12 @@ func _place_park_extras(stage: int) -> void:
 			var face := (spawn_at - pat).normalized()
 			if face.length_squared() < 0.01:
 				face = Vector2(0.0, -1.0)
-			match String(payload["kind"]):
-				"cursed_altar":
-					var d := _spawn_device_on_ground(stage, {"id": pid, "device": "blood_shrine", "tier": int(payload["tier"]), "pay": "health", "owner": "gamble", "at": pat, "face": face})
-					d.set_meta("risk_payload", payload)
-				"relic_vault":
-					var d := _spawn_device_on_ground(stage, {"id": pid, "device": "cracked_cache", "at": pat, "face": face}, true)
-					d.set_meta("risk_payload", payload)
-				"double_core_cache":
-					var d := _spawn_device_on_ground(stage, {"id": pid, "device": "cracked_cache", "at": pat, "face": face})
-					d.set_meta("risk_payload", payload)
+			if payload.kind not in RiskSites.RISK_PAYLOAD_KINDS:
+				continue
+			var offer := {"id": pid, "at": pat, "face": face, "risk": payload, "device": "cracked_cache"}
+			if payload.kind == "cursed_altar":
+				offer.merge({"device": "blood_shrine", "tier": payload.tier, "pay": "health", "owner": "gamble"}, true)
+			_spawn_device_on_ground(stage, offer, payload.kind == "relic_vault")
 		for vc in PocketDraw.stage_vertical_caches(ctx.run, stage):
 			var vid := "vertical_%s_%d" % [String(vc.get("tag", "perch")), int(vc.get("node", 0))]
 			if _owned.any(func(d): return is_instance_valid(d) and d.id == vid):
@@ -390,16 +385,15 @@ func fire(device) -> void:
 
 
 func fired(device) -> void:
-	if device.has_meta("risk_payload") and device.spent:
-		commit_risk(device)
+	commit_risk(device)
 	ctx.events.interact_fired.emit(device.family, device.id, device.reach_point())
 
 
 func commit_risk(device: Node3D) -> void:
-	if not device in _owned or not device.spent or not device.has_meta("risk_payload") or device.has_meta("risk_paid"):
+	if device not in _owned or not device.spent or not device.spec.has("risk"):
 		return
-	device.set_meta("risk_paid", true)
-	var payload: Dictionary = device.get_meta("risk_payload")
+	var payload: Dictionary = device.spec.risk
+	device.spec.erase("risk")
 	var at: Vector3 = device.reach_point()
 	if payload.kind == "cursed_altar":
 		ctx.run.record_blood_shrine_curse(int(payload.tier))
@@ -408,7 +402,10 @@ func commit_risk(device: Node3D) -> void:
 	var profile = null if ctx.root.bot_driven else ctx.profile
 	var id := FieldTools.recover(ctx.run, profile, ctx.stages.world_of(ctx.run.stage))
 	if id != "":
-		tool_recovered.emit(id, at)
+		for site in _owned:
+			if is_instance_valid(site) and (site == device or site.spec.has("risk")):
+				site.dismiss_tool()
+		ctx.events.field_tool.emit(id, "fit", at)
 
 
 # The one stream of luck a device draws from this stage (a bet, a cache's picks). Its

@@ -1,5 +1,6 @@
 extends RefCounted
 
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const Interact := preload("res://src/world/interact.gd")
@@ -46,8 +47,6 @@ const BALLOON_MODEL := MODEL_DIR + "cons_anchor_balloon.glb"
 const DROP_GROUP := "consumable_drop"
 const BALLOON_GROUP := "consumable_balloon"
 const PICKUP_RADIUS := 2.4
-
-const VERTEX_COLOR_SURFACES: Array[String] = ["paint", "hydraulic", "ancient_enamel"]
 
 const SECONDARY_COUNTER_KINDS: Array[String] = [
 	"boom_tender",
@@ -200,13 +199,11 @@ const ROWS_W50 := {
 
 static var _packed_cache := {}
 static var _canister_cache := {}
-static var _patched_mesh_cache := {}
 
 
 static func _reset() -> void:
 	_packed_cache.clear()
 	_canister_cache.clear()
-	_patched_mesh_cache.clear()
 
 
 static func reset_for_tests() -> void:
@@ -543,58 +540,6 @@ static func roll_for_counter_kill(rng: RandomNumberGenerator, kind: String, forc
 	return roll_id(rng)
 
 
-# Enables vertex_color_use_as_albedo = true on paint/hydraulic/ancient_enamel surfaces
-# (and any non-emissive vertex-colored glTF surface) so Godot 4.7.2 displays baked vertex colors.
-# Uses mesh.duplicate() + surface_set_material() (avoiding Godot 4.7.2 Dummy renderer's null-override
-# warning) and preserves B6: ancient_enamel stays strictly non-emissive.
-static func apply_vertex_color_materials(root: Node) -> int:
-	if root == null:
-		return 0
-	var patched := 0
-	var meshes: Array = []
-	if root is MeshInstance3D:
-		meshes.append(root)
-	meshes.append_array(root.find_children("*", "MeshInstance3D", true, false))
-	for view in meshes:
-		var mi := view as MeshInstance3D
-		if mi == null or mi.mesh == null:
-			continue
-		var mesh := mi.mesh
-		if _patched_mesh_cache.has(mesh):
-			var cached_entry: Dictionary = _patched_mesh_cache[mesh]
-			var cached_patched := int(cached_entry["patched"])
-			if cached_patched > 0 and cached_entry["mesh"] != null:
-				mi.mesh = cached_entry["mesh"] as Mesh
-				patched += cached_patched
-			continue
-		var mesh_copy: Mesh = null
-		var local_patched := 0
-		for s in mesh.get_surface_count():
-			var mat: Material = mesh.surface_get_material(s)
-			if not (mat is StandardMaterial3D):
-				continue
-			var std := mat as StandardMaterial3D
-			var mat_name := String(std.resource_name).to_lower()
-			var arrays := mesh.surface_get_arrays(s)
-			var has_colors: bool = arrays.size() == Mesh.ARRAY_MAX and arrays[Mesh.ARRAY_COLOR] != null and not (arrays[Mesh.ARRAY_COLOR] as PackedColorArray).is_empty()
-			var want := mat_name in VERTEX_COLOR_SURFACES or (has_colors and not std.emission_enabled)
-			if not want:
-				continue
-			if mesh_copy == null:
-				mesh_copy = mesh.duplicate() as Mesh
-			var copy := std.duplicate() as StandardMaterial3D
-			copy.vertex_color_use_as_albedo = true
-			if mat_name == "ancient_enamel":
-				copy.emission_enabled = false
-			mesh_copy.surface_set_material(s, copy)
-			local_patched += 1
-		_patched_mesh_cache[mesh] = {"mesh": mesh_copy, "patched": local_patched}
-		if mesh_copy != null:
-			mi.mesh = mesh_copy
-			patched += local_patched
-	return patched
-
-
 static func _st_tri(st: SurfaceTool, a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
 	st.set_color(col)
 	st.add_vertex(a)
@@ -670,7 +615,7 @@ static func _instantiate_with_count(path: String, fallback_color := Palette.SAND
 	if packed != null:
 		var inst := packed.instantiate()
 		if inst is Node3D:
-			var count := apply_vertex_color_materials(inst)
+			var count := PropMeshes.apply_paint(inst)
 			return {"node": inst as Node3D, "patched": count}
 		if inst != null:
 			inst.free()

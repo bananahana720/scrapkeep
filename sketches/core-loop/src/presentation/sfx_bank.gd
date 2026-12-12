@@ -99,6 +99,7 @@ const KEST_SOUNDS := ["cable_kest_fizz", "cable_kest_set", "cable_kest_blast", "
 	"tick_kest_62", "tick_kest_57", "tick_kest_53", "raid_kest_stinger", "raid_kest_boom", "raid_kest_roll"]
 
 const TRIM_DB := {
+	"field_sign": -3.0, "field_withdraw": -3.0,
 	"ui_tick": -8.0, "hop": -10.0, "boost_whoosh": -6.0, "dash_whoosh": -5.0, "carve_release": -8.0,
 	"land_thud": -6.0, "slam_boom": -1.0, "grapple_clink": -7.0, "grapple_release": -11.0,
 	"core_slam": -1.0, "ultimate_land": -1.0, "kest_demo_knock": -4.0, "rivet_skid_plate": -4.0,
@@ -591,6 +592,7 @@ static func whip_notes(class_id: String) -> Array:
 const SFX_DIR := "res://assets/audio/"
 const SPECIALS := ["foreman", "dispatcher", "splitter", "linker"]
 const FILE_SOUNDS := {
+	"field_sign": "foley/field_sign.wav", "field_withdraw": "foley/field_withdraw.wav",
 	"foreman_presence": "specials/foreman_presence.wav", "foreman_tell": "specials/foreman_tell.wav",
 	"foreman_break": "specials/foreman_break.wav", "foreman_spawn": "specials/foreman_spawn.wav",
 	"dispatcher_presence": "specials/dispatcher_presence.wav", "dispatcher_tell": "specials/dispatcher_tell.wav",

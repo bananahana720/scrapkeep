@@ -70,13 +70,13 @@ func set_parts(title_text: String, detail_text := "", icon_id := DEFAULT_ICON) -
 	queue_redraw()
 
 
-func set_interact(icon_id: String, words: String, key: String, fill: float) -> void:
+func set_interact(icon_id: String, words: String, key: String, fill: float, detail := "") -> void:
 	assert(key == "" or words != "", "a key prompt needs a word beside its icon (PF-03)")
 	_structured = true
 	_glyph = icon_id != ""
 	keycap = key
 	gauge = fill
-	_parts = {"title": words, "detail": "", "icon": icon_id if icon_id != "" else DEFAULT_ICON}
+	_parts = {"title": words, "detail": detail, "icon": icon_id if icon_id != "" else DEFAULT_ICON}
 
 
 static func parse(source: String) -> Dictionary:

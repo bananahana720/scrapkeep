@@ -202,13 +202,13 @@ func _resolve_audio():
 	return null
 
 
-func _play_ui(cue: String) -> void:
+func _play_ui(cue: String, sound := "") -> void:
 	last_audio_cue = cue
 	var target = _resolve_audio()
 	if target == null:
 		return
 	var pitch := _menu_sounds.tactile_pitch(cue)
-	target.play(cue, 0.0, pitch, "UI", cue, 0 if cue == "menu_move" else 1)
+	target.play(cue, 0.0, pitch, "UI", sound if sound != "" else cue, 0 if cue == "menu_move" else 1)
 
 
 func refresh(profile, sitting := false) -> void:
@@ -295,6 +295,7 @@ func _rebuild() -> void:
 	head_start_rows.clear()
 	_focus_ring.clear()
 
+	_body.size_flags_vertical = Control.SIZE_EXPAND_FILL if active_tab == "contracts" else Control.SIZE_SHRINK_BEGIN
 	var state: Dictionary = WorkOrders.camp_state(_profile, _sitting)
 	var done: int = int(state.get("completed_count", 0))
 	var total: int = WorkOrders.CREW_ORDERS.size()
@@ -439,11 +440,19 @@ func _show_contracts() -> void:
 		var btn := _body.get_node_or_null(id) as Button
 		if btn == null:
 			btn = _job_button(id, not open, false)
-			btn.custom_minimum_size.y = 92.0
+			btn.custom_minimum_size.y = 126.0
+			btn.size_flags_vertical = Control.SIZE_EXPAND_FILL
 			btn.add_theme_font_size_override("font_size", UiTokens.BODY)
 			btn.icon = Icons.texture(Gear.ROWS[kit].icon)
-			btn.add_theme_constant_override("icon_max_width", 52)
-			btn.add_theme_constant_override("h_separation", UiTokens.GAP_L)
+			btn.add_theme_constant_override("icon_max_width", 76)
+			btn.add_theme_constant_override("h_separation", UiTokens.GAP_XL)
+			var state := UiDraw.label(UiTokens.LABEL, Palette.AMBER if open else UiTokens.quiet(), "", HORIZONTAL_ALIGNMENT_RIGHT)
+			state.name = "Action"
+			state.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+			btn.add_child(state)
+			state.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+			state.offset_left = -176.0
+			state.offset_right = -UiTokens.GAP_XL
 			btn.pressed.connect(_press_contract.bind(id))
 			_body.add_child(btn)
 			if open:
@@ -454,8 +463,12 @@ func _show_contracts() -> void:
 			action = "Locked"
 			detail = ShiftBoard.WORLD_RUNGS[ShiftBoard.VARIANT_GATES[row.variant]].text
 		elif Gear.recovered(_profile, kit):
-			detail += "  Bring " + Gear.ROWS[kit].name + "."
-		btn.text = "%s     %s\n%s" % [row.title, action, detail]
+			detail += "\n%s · %s" % [Gear.ROWS[kit].name, Gear.ROWS[kit].action]
+		else:
+			detail += "\nRecover the %s to bring it on this job." % Gear.ROWS[kit].name
+		btn.text = "%s\n%s" % [row.title, detail]
+		btn.get_node("Action").text = action
+		btn.accessibility_description = action
 		btn.add_theme_color_override("font_color", Palette.AMBER if chosen else Palette.SAND)
 
 
@@ -467,7 +480,7 @@ func _press_contract(id: String) -> void:
 		_play_ui("menu_back")
 		return
 	_show_contracts()
-	_play_ui("menu_back" if withdraw else "menu_confirm")
+	_play_ui("menu_back" if withdraw else "menu_confirm", "field_withdraw" if withdraw else "field_sign")
 
 
 func _build_licenses_body() -> void:

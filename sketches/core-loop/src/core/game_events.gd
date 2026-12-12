@@ -114,6 +114,7 @@ signal weak_point_opened(point_id: String, at: Vector3, seconds: float)
 
 signal near_miss(kind: String, at: Vector3)
 signal interact_armed(family: String, device_id: String, at: Vector3)
+signal field_tool(id: String, phase: String, at: Vector3)
 signal interact_fired(family: String, device_id: String, at: Vector3)
 signal ambush_ended(device_id: String, won: bool, at: Vector3)
 signal bet_resolved(device_id: String, won: bool, stake: int, at: Vector3)

@@ -266,6 +266,7 @@ func build() -> void:
 			_solid_box(Vector3(1.6, 2.4, 1.6), Vector3.UP * 1.2)
 			var basin := _dress(PropMeshes.stake_shrine_basin(), PropMeshes.weathered_material(Palette.HAZARD.darkened(0.24), 0.72, 0.22, 0.16, "shrine_basin", true, 1.8), "ShrineBasin")
 			basin.position = Vector3.UP * 2.55
+			display_tool(Vector3.UP * 2.71, 1.42)
 		"healing_ward":
 			_dress(PropMeshes.stake_ward_pillar(), PropMeshes.weathered_material(Palette.BRASS.darkened(0.18), 0.50, 0.50, 0.0, "ward_pillar", true, 2.2), "WardPillar")
 			var lantern := _dress(PropMeshes.stake_ward_lantern(), PropMeshes.weathered_material(Palette.ARC.darkened(0.36), 0.94, 0.0, 0.28, "ward_lantern", true, 2.0), "WardLantern")
@@ -314,7 +315,13 @@ func gauge() -> float:
 	return paid_share(offer, ctx.run)
 
 
+func reward_words() -> String:
+	return "%d scrap · %s" % [offer.win, super.reward_words()]
+
+
 func words() -> String:
+	if spec.has("risk"):
+		return "Hold · %d HP +curse" % offer.cost
 	if kind == CHALLENGE_DEVICE:
 		return "Raise stake: +1 Warden roll"
 	return offer_words(offer)

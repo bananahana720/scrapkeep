@@ -262,13 +262,18 @@ func _live_game_stage_and_camp() -> void:
 		_t.check("three offers show who can sign", rush != null and storm != null and page.find_child("highdraft_eclipse", true, false) != null)
 		if rush != null and storm != null:
 			_t.check("the Dig job tells me what unlocks it", storm.disabled and "the Waking" in storm.text)
+			var left := rush.get_node("Action") as Label
+			var right := storm.get_node("Action") as Label
+			_t.check("Locked and available actions line up", left.text == "Sign" and right.text == "Locked"
+				and is_equal_approx(left.get_global_rect().end.x, right.get_global_rect().end.x))
+			_t.check("The loan has to be earned", "Recover the Pump Relay" in rush.text)
 			Push.click(root, storm)
 			_t.eq("clicking locked work cannot sign it", ShiftBoard.next_contract(game.ctx.profile), {})
 			rush.grab_focus()
 			Push.key(root, KEY_ENTER)
 			await process_frame
 			_t.eq("Enter signs the order for the next departure", ShiftBoard.next_contract(game.ctx.profile).get("id"), "overtime_rush")
-			_t.check("the signed order keeps focus and shows how to withdraw", rush.has_focus() and "Withdraw" in rush.text)
+			_t.check("the signed order keeps focus and shows how to withdraw", rush.has_focus() and rush.get_node("Action").text == "Withdraw")
 			Push.pad(root, JOY_BUTTON_A)
 			await process_frame
 			_t.eq("a pad can withdraw that order", ShiftBoard.next_contract(game.ctx.profile), {})

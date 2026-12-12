@@ -663,7 +663,10 @@ CONSUMABLES = {
 
 
 def build_one(name):
-    builder, pol_opts = CONSUMABLES[name]
+    return build_prop(name, *CONSUMABLES[name])
+
+
+def build_prop(name, builder, pol_opts):
     common.reset()
     _register_slots()
     polish.enable(**pol_opts)

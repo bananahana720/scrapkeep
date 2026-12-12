@@ -209,6 +209,8 @@ const ACT := [
 		"script": "res://src/ui/nixie_rail.gd", "fn": "_rise", "token": "return RISE_PX * (1.0 - ease(tube[\"age\"] / RISE, 0.4))"},
 	{"facts": ["UI_ROWS:rail_sink"], "traced": true, "what": "the Nixie tube housing sinks back into the rail socket as the buff expires",
 		"script": "res://src/ui/nixie_rail.gd", "fn": "_rise", "token": "return RISE_PX * minf(1.0, (tube[\"end_age\"] - FADE_DIGIT - COOL) / SINK)"},
+	{"facts": ["ROWS:field_tool"], "traced": true, "what": "the hardware and its name appear above the site before the player turns in",
+		"script": "res://src/world/device.gd", "fn": "show_prompt", "token": "title = gear.name"},
 	{"facts": ["WORLD_ROWS:site_flip"], "traced": true, "what": "the site marker records the quiet finished mark (flag, chalk X, scarf post, wreck or severed cable) on first flip",
 		"script": "res://src/presentation/site_markers.gd", "fn": "mark_visited", "token": "_visited[key] = {"},
 ]
@@ -263,6 +265,8 @@ const NOT_ACT := [
 		"facts": ["ROWS:enemy_spawned"]},
 	{"why": "a menu, shop, camp, ride or tutorial sound: the screen in use shows it", "traced": false,
 		"facts": ["UI_ROWS:callout_scrap", "UI_ROWS:callout_warden", "UI_ROWS:callout_gates", "UI_ROWS:callout_notes", "UI_ROWS:hint_wall_bait", "UI_ROWS:companion_ready", "UI_ROWS:companion_spent", "UI_ROWS:escape_acted", "LOOT_ROWS:shop_entered", "LOOT_ROWS:shop_left", "LOOT_ROWS:shop_bought", "LOOT_ROWS:shop_charge", "LOOT_ROWS:shop_rerolled", "LOOT_ROWS:shop_sold", "LOOT_ROWS:shop_refused", "LOOT_ROWS:moss_beat", "LOOT_ROWS:moss_relent", "LOOT_ROWS:reward_common", "LOOT_ROWS:reward_rare", "LOOT_ROWS:reward_reveal", "LOOT_ROWS:reward_ceremony", "LOOT_ROWS:reward_payoff", "LOOT_ROWS:armor_hit", "LOOT_ROWS:armor_reclaim", "LOOT_ROWS:armor_deflect", "WORLD_ROWS:crater_ride", "WORLD_ROWS:ride_grapple_line", "WORLD_ROWS:ride_glide_drop", "WORLD_ROWS:ride_skylight", "WORLD_ROWS:ride_chute", "WORLD_ROWS:ride_bowl", "WORLD_ROWS:ride_drop", "WORLD_ROWS:ride_ledge", "WORLD_ROWS:ride_hop", "WORLD_ROWS:ride_sheet", "WORLD_ROWS:hoist_ride", "WORLD_ROWS:pool_swell", "WORLD_ROWS:thermal_ride", "WORLD_ROWS:reactor_vented", "WORLD_ROWS:bay_bell", "WORLD_ROWS:bay_jukebox", "WORLD_ROWS:bay_marble_note", "WORLD_ROWS:bay_pins", "WORLD_ROWS:lap_started", "WORLD_ROWS:lap_checkpoint", "WORLD_ROWS:lap_finished"]},
+	{"why": "the work board changes Sign to Withdraw and shows which job is signed", "traced": true,
+		"facts": ["bank:field_sign", "bank:field_withdraw"]},
 	{"why": "a menu move, confirm or back: the page in use shows it, and audio.gd's one frame step (menu_sounds.gd) fires all three for every page", "traced": true,
 		"facts": ["site:audio.gd:_step_menu_sounds:menu_move", "site:audio.gd:_step_menu_sounds:menu_confirm", "site:audio.gd:_step_menu_sounds:menu_back"]},
 	{"why": "lands after its warning, which sounded and showed first; the result is already in view", "traced": false,

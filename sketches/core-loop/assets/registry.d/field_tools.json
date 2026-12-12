@@ -1,0 +1,40 @@
+{
+ "assets": [
+  {
+   "id": "pump_relay",
+   "path": "res://assets/models/field_tools/pump_relay.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/device.gd",
+   "provenance": {
+    "recipe": "tools/blender/field_tools.py",
+    "concept_reference": "parks_contraptions/contraption_gauge_ref.png",
+    "note": "Two porcelain insulators over a pump gauge. Ram a second machine to close the gap."
+   }
+  },
+  {
+   "id": "quarry_bellows",
+   "path": "res://assets/models/field_tools/quarry_bellows.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/device.gd",
+   "provenance": {
+    "recipe": "tools/blender/field_tools.py",
+    "concept_reference": "parks_contraptions/contraption_geyser_vent_ref.png",
+    "note": "A folded leather pump with a lifting grate and crossed struts. The heel drives a steam lift."
+   }
+  },
+  {
+   "id": "mooring_reel",
+   "path": "res://assets/models/field_tools/mooring_reel.glb",
+   "class": "prop",
+   "ships": true,
+   "loader": "src/world/device.gd",
+   "provenance": {
+    "recipe": "tools/blender/field_tools.py",
+    "concept_reference": "enemies_4angle/enemy_winch_drone_ref.png",
+    "note": "A brass reel with a crank and a hanging hook. The last turn buys a second jump."
+   }
+  }
+ ]
+}

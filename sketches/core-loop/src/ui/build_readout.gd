@@ -1,5 +1,6 @@
 extends Button
 
+const Gear := preload("res://src/core/field_tools.gd")
 const Parts := preload("res://src/build/parts.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const PartDef := preload("res://src/build/part_def.gd")
@@ -110,6 +111,7 @@ func _open() -> void:
 			if game != null:
 				var build = game.get("build")
 				var extra_ctx := {"curses": game.run.curse_summary()} if game.run != null and game.run.has_method("curse_summary") else {}
+				extra_ctx.tools = Gear.instructions(game.run)
 				show_build(game.run.parts, {}, build.dropped_shot_bits() if build != null else [],
 					ShotBits.names(build.shot_bits()) if build != null else [], extra_ctx)
 				_popup.popup_centered()
@@ -143,6 +145,8 @@ func show_build(held: Array, loadout := {}, dropped: Array = [], kept: Array = [
 	for child in _rows.get_children():
 		_rows.remove_child(child)
 		child.queue_free()
+	for tool in extra.get("tools", []):
+		_line(tool)
 	if not loadout.is_empty():
 		_data["attachments"] = describe_attachments(loadout)
 		_line(_data["attachments"])
@@ -192,7 +196,7 @@ func show_build(held: Array, loadout := {}, dropped: Array = [], kept: Array = [
 		for bit in dropped:
 			chips.add_child(BitChip.new(String(bit), true))
 		_rows.add_child(chips)
-	if _data["parts"].is_empty() and int(curses.get("total_stacks", 0)) <= 0:
+	if extra.get("tools", []).is_empty() and _data["parts"].is_empty() and int(curses.get("total_stacks", 0)) <= 0:
 		_line("No parts fitted")
 
 
