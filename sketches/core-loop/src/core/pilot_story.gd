@@ -2,6 +2,7 @@ extends RefCounted
 class_name PilotStory
 
 
+const Worlds := preload("res://src/core/worlds.gd")
 const LoreRows := preload("res://src/core/lore_rows.gd")
 const WordBudget := preload("res://src/core/word_budget.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -1665,8 +1666,8 @@ static func validate_tables(
 		if num < 1 or num > CHAPTERS_PER_CAST:
 			problems.append("chapter %s: num %d out of range" % [id, num])
 		var world := int(row.get("world", 0))
-		if world < 1 or world > 3:
-			problems.append("chapter %s: world %d out of 1..3" % [id, world])
+		if Worlds.row(world).is_empty():
+			problems.append("chapter %s: unknown world %d" % [id, world])
 		var is_tally := cast == "tally"
 		_check_text(problems, "chapter %s title" % id, String(row.get("title", "")), TITLE_WORDS, is_tally)
 		_check_text(problems, "chapter %s note" % id, String(row.get("note", "")), NOTE_WORDS, is_tally)
@@ -1743,9 +1744,11 @@ static func validate_tables(
 		if String(payoff.get("links_to", "")) == "":
 			problems.append("pair %s payoff: missing links_to" % pid)
 
-	if patch_trail.size() != 6:
-		problems.append("patch_trail: expected 6 nodes, got %d" % patch_trail.size())
-	for w in [1, 2, 3]:
+	var expected_nodes := 2 * Worlds.ROWS.size()
+	if patch_trail.size() != expected_nodes:
+		problems.append("patch_trail: expected %d nodes, got %d" % [expected_nodes, patch_trail.size()])
+	for world_row in Worlds.ROWS:
+		var w := int(world_row["id"])
 		var rid := "patch.rogue.w%d" % w
 		var wid := "patch.wire.w%d" % w
 		if not patch_trail.has(rid) or not patch_trail.has(wid):

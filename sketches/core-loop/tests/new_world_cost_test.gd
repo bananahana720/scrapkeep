@@ -43,7 +43,7 @@ const PATTERNS := {
 # flow.gd, game.gd, world_fx_specs.gd, screens.gd, and park_schema.gd (99 sites in 32 files).
 const PINS := {
 	"res://src/combat/kest_kit.gd": 1,
-	"res://src/core/pilot_story.gd": 7,
+	"res://src/core/pilot_story.gd": 6,
 	"res://src/core/prologue_rows.gd": 1,
 	"res://src/core/run_tier.gd": 1,
 	"res://src/core/secrets.gd": 11,
