@@ -154,6 +154,14 @@ func _test_lod_bands() -> void:
 		far.step_lod_due(1.0 / 90.0, tick + 10 * step)
 	_t.check("The distant fighter climbed more than a metre", start.x - far.global_position.x > 1.4)
 	_t.near("Each step stays on the ramp", far.global_position.y, ramp.height(far.global_position.x, 0.0) + far.half_height, 0.01)
+	var attacker := probes[2]
+	attacker.set_hitstop_frozen(false)
+	attacker.set_windup_fact_progress(0.25)
+	attacker.global_position = ball + Vector3.RIGHT * 142.0
+	for i in 14:
+		await physics_frame
+	_t.check("Crossing the far boundary keeps a committed attack visible and hittable",
+		attacker.is_telegraphing() and not attacker.is_proxy_rendered() and attacker.get_collision_layer_value(3))
 	_clear_enemies()
 
 
@@ -244,6 +252,13 @@ func _test_near_horde_telegraph_and_airborne_lod(ball: Vector3) -> void:
 	_t.check("NEAR rank=9 telegraphing wakes step_near_due and keeps want_clips=true",
 		idle9_paused and tele9_step and tele9_ctx,
 		"idle_paused=%s tele_step=%s tele_ctx=%s" % [idle9_paused, tele9_step, tele9_ctx])
+	e9_tele.set_lod_tier(EnemyBase.LodTier.MID)
+	e9_tele.set_lod_horde_context(999, true)
+	_t.check("A committed strike keeps its rig and clock past the crowd cut",
+		not e9_tele.is_proxy_rendered() and e9_tele.is_physics_processing() and clips9.is_physics_processing())
+	for hz in [60, 90, 120]:
+		var tick_dt := 1.0 / float(hz)
+		_t.near("A distant windup advances every tick at %d Hz" % hz, e9_tele.should_step_lod(tick_dt), tick_dt, 0.000001)
 	e9_tele.free()
 
 	# Rank = 9 NEAR non-priority airborne enemy: wakes immediately via step_near_due / set_lod_horde_context rather than stalling 10 ticks.

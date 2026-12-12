@@ -2081,7 +2081,7 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 			else:
 				var far_by_dist := d2 >= far_d2 or (prev == EnemyBase.LodTier.FAR and d2 >= far_p2)
 				var far_by_cap := mid_used >= HORDE_MID_CAP
-				if far_by_dist or far_by_cap:
+				if (far_by_dist or far_by_cap) and not eb.is_telegraphing():
 					next_tier = EnemyBase.LodTier.FAR
 				else:
 					next_tier = EnemyBase.LodTier.MID
@@ -2112,7 +2112,7 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 		if eb.is_dead() or eb.lod_tier != EnemyBase.LodTier.MID:
 			continue
 		var sep_mod := 4 if enemies.size() > 60 else 2
-		if (int(tick / 24) + eb.lod_slot_id()) % sep_mod == 0:
+		if (int(tick / 4) + eb.lod_slot_id()) % sep_mod == 0:
 			eb.set_lod_separation(spatial_hash.separation_for(eb.global_position, 2.0, 0.4, eb))
 		var want_proxy := horde_pool.has_dressing(eb.kind) and not (eb.is_shadow_caster_kind() or eb.is_telegraphing() or eb.flash_amount() > 0.0)
 		if want_proxy != eb.is_proxy_rendered():
@@ -2123,10 +2123,6 @@ func _step_distant_buckets(delta: float, tick: int, horde: bool) -> void:
 	var mid_now: Array = _lod_mid_buckets[(tick + 2) % 16]
 	for eb in mid_now:
 		if is_instance_valid(eb) and not eb.is_dead():
-			eb.step_lod_due(delta, tick)
-	var mid_half: Array = _lod_mid_buckets[(tick + 10) % 16]
-	for eb in mid_half:
-		if is_instance_valid(eb) and not eb.is_dead() and eb.is_telegraphing():
 			eb.step_lod_due(delta, tick)
 	var far_now: Array = _lod_far_buckets[(tick + 3) % 30]
 	if horde:
