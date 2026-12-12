@@ -6,6 +6,7 @@ const Bank := preload("res://src/presentation/sfx_bank.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Game := preload("res://src/game.gd")
 const Gear := preload("res://src/core/field_tools.gd")
+const Rows := preload("res://src/presentation/rows.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -41,9 +42,13 @@ func _run() -> void:
 		if id == Gear.RELAY:
 			phases.append("armed")
 		for phase in phases:
-			var cue := "field_%s_%s" % [id, phase]
+			var cue := Rows.sound("field_tool", {"tool": id, "phase": phase})
+			_t.eq("equipment and action pick one physical sound", cue, "field_%s_%s" % [id, phase])
 			var stream := Foley.stream(cue)
 			_t.check("The tool has its own sound for " + cue, stream != null and stream.get_length() > 0.2 and not stream.stereo)
+	_t.eq("no extra chime without a tool", Rows.sound("field_tool"), "")
+	_t.eq("a reel has no arming knock", Rows.sound("field_tool", {"tool": Gear.REEL, "phase": "armed"}), "")
+	_t.eq("unknown equipment cannot select sounds", Rows.sound("field_tool", {"tool": "other", "phase": "fit"}), "")
 	for id in ["field_sign", "field_withdraw"]:
 		_t.check("Filing the orders has a sound", Bank.plays_own(id) and Bank.samples(id).size() > 16000)
 	read.free()

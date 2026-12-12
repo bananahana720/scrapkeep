@@ -1,6 +1,7 @@
 extends RefCounted
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const Gear := preload("res://src/core/field_tools.gd")
 const Palette := preload("res://src/core/palette.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const Roster := preload("res://src/combat/roster.gd")
@@ -49,6 +50,12 @@ static func resolve(id: String, context := {}) -> String:
 	var raw_motif := String(context.get("motif", ""))
 	var motif := String(SfxBank.PILOT_ALIASES.get(raw_motif, raw_motif))
 	match id:
+		"field_tool":
+			var tool: String = context.get("tool", "")
+			var phase: String = context.get("phase", "")
+			if Gear.ROWS.has(tool) and (phase in ["find", "fit", "active"] or (tool == Gear.RELAY and phase == "armed")):
+				return "field_%s_%s" % [tool, phase]
+			return ""
 		"class_motif":
 			return _baked(motif + "_ready") if motif != "" else ""
 		"class_break":

@@ -915,6 +915,9 @@ func _process(delta: float) -> void:
 		else:
 			_start_bake()
 			return
+	# A confirm or cancel can close the last menu before this frame is drawn.
+	if is_inside_tree():
+		_step_menu_sounds()
 	var pframe_poll := Engine.get_physics_frames()
 	var ran_phys_poll := pframe_poll != _au_poll_pframe
 	_au_poll_pframe = pframe_poll
@@ -940,8 +943,6 @@ func _process(delta: float) -> void:
 	_mix_accum += step_dt / maxf(Engine.time_scale, 0.05)
 	var tree := get_tree() if is_inside_tree() else null
 	var paused := tree != null and tree.paused
-	if tree != null and (ctx == null or ctx.flow == null or not ctx.flow.in_play() or paused):
-		_step_menu_sounds()
 	if paused != _au_last_paused:
 		_au_last_paused = paused
 		engine.pause_gain = 0.45 if paused else 1.0
@@ -1876,7 +1877,9 @@ func _restore_roomed() -> void:
 func _hear_tool(id: String, phase: String, at: Vector3) -> void:
 	if not live_output:
 		return
-	var sound := "field_" + id + "_" + phase
+	var sound := Rows.sound("field_tool", {"tool": id, "phase": phase})
+	if sound.is_empty():
+		return
 	var stream := FoleyAudio.stream(sound)
 	if stream == null:
 		return
@@ -2143,11 +2146,10 @@ func _admit(kind: String, sound: String, pitch: float) -> bool:
 	if not sound_ready or sound == "":
 		_log_cue([kind, sound, "skip", -1, pitch])
 		return false
-	var now := Time.get_ticks_msec()
-	if now - int(_last_start.get(sound, -100000)) < int(MIN_GAP_MS.get(sound, 0)):
+	if _recent_ms(sound) < int(MIN_GAP_MS.get(sound, 0)):
 		_log_cue([kind, sound, "skip", -1, pitch])
 		return false
-	_last_start[sound] = now
+	_last_start[sound] = roundi(clock * 1000.0)
 	return true
 
 
@@ -2688,7 +2690,7 @@ func _on_line_state(state: String, _target: Node3D, _at: Vector3, cause: String)
 
 
 func _recent_ms(sound: String) -> int:
-	return Time.get_ticks_msec() - int(_last_start.get(sound, -100000))
+	return roundi(clock * 1000.0) - int(_last_start.get(sound, -100000))
 
 
 func _on_verb_failed(verb: String, _reason: String, _at: Vector3) -> void:
@@ -5401,7 +5403,7 @@ func _in_play_for_rail() -> bool:
 func _play_rail(kind: String) -> void:
 	if sound_ready:
 		var gap := int(MixRows.MIN_GAP_MS.get(kind, 0))
-		if gap > 0 and Time.get_ticks_msec() - int(_last_start.get(kind, -100000)) < gap:
+		if gap > 0 and _recent_ms(kind) < gap:
 			return
 	play(kind, 0.0, 1.0, "UI")
 
