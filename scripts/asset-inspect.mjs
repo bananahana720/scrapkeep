@@ -260,7 +260,6 @@ export function inspectGlb(bytes, selection = {}) {
       `Invalid accessor ${id} normalized flag`,
     );
     const hasBase = a.bufferView !== undefined;
-    check(hasBase || a.sparse !== undefined, `Invalid bufferView reference ${a.bufferView}`);
     let stride = c[0] * width,
       baseOffset = 0;
     if (hasBase) {

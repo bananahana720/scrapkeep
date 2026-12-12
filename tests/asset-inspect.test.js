@@ -637,6 +637,29 @@ test("a park recipe base GLB draws once and carries one -col node", () => {
   assert.equal(r.selection.collision_nodes, 1);
 });
 
+test("a motionless surface can share a morph with no stored deltas", () => {
+  const still = (overrides = {}) =>
+    fixture({
+      edit(doc) {
+        doc.meshes[0].primitives[0].targets = [{ POSITION: doc.accessors.length }];
+        doc.accessors.push({
+          type: "VEC3",
+          count: 3,
+          componentType: 5126,
+          min: [0, 0, 0],
+          max: [0, 0, 0],
+          ...overrides,
+        });
+      },
+    });
+  const result = inspectGlb(still());
+  assert.equal(result.inventory.triangles, 1);
+  assert.equal(result.selection.bounds_status, "unknown_deformed_or_animated");
+  assert.throws(() => inspectGlb(still({ byteOffset: 0 })), /byteOffset without bufferView/);
+  assert.throws(() => inspectGlb(still({ bufferView: 123 })), /bufferView reference/);
+  assert.throws(() => inspectGlb(still({ count: 4 })), /Morph counts must match/);
+});
+
 test("supports valid glTF 2.0 sparse morph and base-present accessors while enforcing bounds", () => {
   const spIdx = Buffer.from([1, 0, 2, 0]);
   const spVal = Buffer.alloc(24);
