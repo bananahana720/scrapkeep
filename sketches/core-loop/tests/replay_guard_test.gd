@@ -45,7 +45,8 @@ func _physics_process(_delta: float) -> bool:
 	_done = true
 	_horde_tick_zero_io()
 	_retry_during_play()
-	_t.eq("all replay cases ran", _completed, 11)
+	_first_failure_backoff()
+	_t.eq("all replay cases ran", _completed, 12)
 	_clean_dir(_dir)
 	quit(_t.verdict())
 	return true
@@ -659,3 +660,172 @@ func _horde_tick_zero_io() -> void:
 	_free_ctx(hctx)
 
 	_completed += 1
+
+
+func _first_failure_backoff() -> void:
+	root.set_meta("horde_active", false)
+	var pilot: Resource = ClassDef.by_id("runner_gunner")
+	var burst_rows := {
+		"a1": {"name": "A1", "on": "beacon_unsealed", "count": 1, "reward": {"cosmetic": "p_a1"}},
+		"a2": {"name": "A2", "on": "world_entered", "count": 1, "reward": {"cosmetic": "p_a2"}},
+		"a3": {"name": "A3", "on": "boss_defeated", "count": 1, "reward": {"cosmetic": "p_a3"}},
+	}
+
+	for hz in [60, 90, 120]:
+		for fault in ["write", "same_run", "distinct_run"]:
+			_awards_during_retry(burst_rows, pilot, hz, fault)
+	for failed in [false, true]:
+		_horde_first_write(burst_rows, pilot, failed)
+	_retry_at_boundary(pilot)
+	_completed += 1
+
+
+func _awards_during_retry(rows: Dictionary, pilot: Resource, hz: int, fault: String) -> void:
+	var tag := "%s_%d" % [fault, hz]
+	var path := _dir.path_join(tag + ".json")
+	var locked := fault != "write"
+	var same_run := fault == "same_run"
+	var profile := Profile.new(path)
+	profile.load_profile()
+	Orders.pin(profile, ORDER)
+	if locked:
+		profile.add_stat(STAMPS, 2.0)
+	profile.save()
+	var ctx := _ctx(profile, 1300 + hz, rows)
+	var peer := {}
+	if locked:
+		var other := Profile.new(path)
+		other.load_profile()
+		peer = _ctx(other, 1400 + hz, rows)
+		if same_run:
+			var entry := _make_entrance(pilot, 1500 + hz, profile, false)
+			_restore_run(ctx, pilot, entry)
+			_restore_run(peer, pilot, entry)
+		else:
+			_start_run(peer, pilot)
+		other.unlock_cosmetic("paint_other")
+	if not same_run:
+		_start_run(ctx, pilot)
+	var progress: Progress = ctx.progress
+	var events: GameEvents = ctx.events
+	root.add_child(progress)
+	var notices: Array = []
+	var orders: Array = []
+	events.achievement_earned.connect(func(id: String): notices.append(id))
+	progress.work_order_changed.connect(func(id: String, _p: String, _s: Dictionary): orders.append(id))
+	var blocker := path + ".lock" if locked else SafeStore.tmp_path(path)
+	profile.lock_stale_s = 60.0
+	DirAccess.make_dir_absolute(blocker)
+	events.beacon_unsealed.emit(1)
+	var failed := progress.warnings == 1 and progress.has_pending_io()
+	if locked:
+		failed = failed and profile.last_error.contains("another game")
+		DirAccess.remove_absolute(blocker)
+		peer.events.trade_taken.emit("trade_risk", Vector3.ZERO)
+		DirAccess.make_dir_absolute(blocker)
+		# An early transaction would now break this lock and read the other writer's paint.
+		profile.lock_stale_s = -1.0
+	_step_hz(progress, 0.5, hz)
+	events.world_entered.emit(1)
+	events.boss_defeated.emit()
+	events.trade_taken.emit("trade_risk", Vector3.ZERO)
+	_step_hz(progress, 0.9, hz)
+	_t.check("first failure holds the whole retry window, awards arrive immediately " + tag,
+		failed and progress.warnings == 1 and progress.has_pending_io() and DirAccess.dir_exists_absolute(blocker)
+		and not profile.has_cosmetic("paint_other") and notices == ["a1", "a2", "a3"] and orders == [ORDER],
+		"warnings=%d notices=%s orders=%s" % [progress.warnings, notices, orders])
+	DirAccess.remove_absolute(blocker)
+	_step_hz(progress, 0.2, hz)
+	var disk := Profile.new(path)
+	var stamps := 1.0 if not locked else (3.0 if same_run else 4.0)
+	_t.check("first retry merges all earnings once and stops polling " + tag,
+		progress.warnings == 1 and not progress.has_pending_io() and not progress.is_processing()
+		and disk.load_profile() and disk.earned("a1") and disk.earned("a2") and disk.earned("a3")
+		and disk.has_cosmetic("p_a1") and disk.has_cosmetic("p_a2") and disk.has_cosmetic("p_a3")
+		and disk.has_cosmetic("paint_other") == locked and profile.has_cosmetic("paint_other") == locked
+		and disk.is_settled("ledger.found.1") and disk.stat(STAMPS) == stamps,
+		"warnings=%d pending=%s stamps=%s" % [progress.warnings, progress.has_pending_io(), disk.stat(STAMPS)])
+	if locked:
+		_free_ctx(peer)
+	_free_ctx(ctx)
+
+
+func _horde_first_write(rows: Dictionary, pilot: Resource, failed: bool) -> void:
+	var path := _dir.path_join("horde_retry_%s.json" % failed)
+	var profile := Profile.new(path)
+	profile.load_profile()
+	Orders.pin(profile, ORDER)
+	profile.save()
+	var ctx := _ctx(profile, 1460, rows)
+	var progress: Progress = ctx.progress
+	var events: GameEvents = ctx.events
+	_start_run(ctx, pilot)
+	root.add_child(progress)
+	root.set_meta("horde_active", true)
+	events.trade_taken.emit("trade_risk", Vector3.ZERO)
+	var deferred := progress.has_pending_io() and progress.warnings == 0
+	root.set_meta("horde_active", false)
+	var blocker := SafeStore.tmp_path(path)
+	if failed:
+		DirAccess.make_dir_absolute(blocker)
+		_step_hz(progress, 1.6, 90)
+		deferred = deferred and progress.warnings == 1
+	events.beacon_unsealed.emit(1)
+	if failed:
+		_step_hz(progress, 1.2, 90)
+		DirAccess.remove_absolute(blocker)
+		_step_hz(progress, 0.4, 90)
+	var disk := Profile.new(path)
+	_t.check("a horde deferral waits for calm, only a failed write starts a retry delay (blocked=%s)" % failed,
+		deferred and progress.warnings == int(failed) and not progress.has_pending_io() and not progress.is_processing()
+		and disk.load_profile() and disk.stat(STAMPS) == 1.0 and disk.has_cosmetic("p_a1"),
+		"deferred=%s warnings=%d pending=%s" % [deferred, progress.warnings, progress.has_pending_io()])
+	_free_ctx(ctx)
+
+
+func _retry_at_boundary(pilot: Resource) -> void:
+	var lpath_sc := _dir.path_join("first_lifecycle.json")
+	var lsp := Profile.new(lpath_sc)
+	lsp.load_profile()
+	lsp.save()
+	var life_rows := {
+		"sc_row": {"name": "SC", "on": "stage_cleared", "count": 1, "reward": {"cosmetic": "p_sc"}},
+		"re_row": {"name": "RE", "on": "run_ended", "count": 1, "reward": {"cosmetic": "p_re"}},
+	}
+	var lsctx := _ctx(lsp, 1470, life_rows)
+	_start_run(lsctx, pilot)
+	var lsprog: Progress = lsctx["progress"]
+	var lsev: GameEvents = lsctx["events"]
+	var lsblocker := SafeStore.tmp_path(lpath_sc)
+	DirAccess.make_dir_absolute(lsblocker)
+	lsev.stage_cleared.emit(1)
+	var ls_w1 := lsprog.warnings
+	lsev.run_ended.emit(true)
+	var ls_w2 := lsprog.warnings
+	DirAccess.remove_absolute(lsblocker)
+	lsev.stage_cleared.emit(2)
+	var lsdisk := Profile.new(lpath_sc)
+	_t.check("lifecycle save points avoid same-signal double-fail yet flush pre-existing pending saves",
+		ls_w1 == 1 and ls_w2 == 2 and lsprog.warnings == 2 and not lsprog.has_pending_io() and not lsprog.is_processing()
+		and lsdisk.load_profile() and lsdisk.has_cosmetic("p_sc") and lsdisk.has_cosmetic("p_re") and lsdisk.stat("habit.runs_total") == 1.0,
+		"w=%s pending=%s" % [[ls_w1, ls_w2, lsprog.warnings], lsprog.has_pending_io()])
+	_free_ctx(lsctx)
+
+	var ppath := _dir.path_join("first_perm_reward.json")
+	var pp := Profile.new(ppath)
+	pp.load_profile()
+	pp.save()
+	var pctx := _ctx(pp, 1480, REWARD_ROWS)
+	_start_run(pctx, pilot)
+	var pprog: Progress = pctx["progress"]
+	var pev: GameEvents = pctx["events"]
+	var pnotices: Array = []
+	pev.achievement_earned.connect(func(id: String): pnotices.append(id))
+	var pfuture := '{"schema": %d, "generation": 9}' % (Profile.SCHEMA + 1)
+	SafeStore.write_atomic(ppath, pfuture)
+	pev.beacon_unsealed.emit(1)
+	_t.check("mid-session permanent refusal during rewarded earn warns once and disarms polling",
+		not pp.can_save and pprog.warnings == 1 and not pprog.has_pending_io() and not pprog.is_processing()
+		and pnotices == [REWARD_ROW] and FileAccess.get_file_as_string(ppath) == pfuture,
+		"can_save=%s w=%d pending=%s notices=%s" % [pp.can_save, pprog.warnings, pprog.has_pending_io(), pnotices])
+	_free_ctx(pctx)

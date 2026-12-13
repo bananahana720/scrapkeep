@@ -188,9 +188,10 @@ func _old_profile_key_still_paid() -> void:
 	_t.check("R-3 the file holds the cosmetic once", _file(path)._doc["cosmetics"].count(PAINT) == 1)
 
 
-# MG-13: on this build, both profile saves of an earn fail and the run file saves the key. After a
-# relaunch, Continue (PR 1093: the run's reward key is not copied into the profile) and the earn again in
-# the continued run, the next launch's backfill_rewards pays the reward, once.
+# MG-13: on this build, the earn's first profile save fails (backing off the second save) and an
+# explicit lifecycle flush fails too while the run file saves the key. After a relaunch, Continue
+# (PR 1093: the run's reward key is not copied into the profile) and the earn again in the continued
+# run, the next launch's backfill_rewards pays the reward, once.
 func _failed_save_continue_backfill() -> void:
 	var path := _path("mg13")
 	var run_path := _path("mg13_run")
@@ -202,8 +203,12 @@ func _failed_save_continue_backfill() -> void:
 	var blocker := SafeStore.tmp_path(path)
 	DirAccess.make_dir_recursive_absolute(blocker)
 	game["events"].boss_defeated.emit()
+	var after_earn: int = game["progress"].warnings
+	game["progress"].flush_pending_io()
 	DirAccess.remove_absolute(blocker)
-	_t.check("MG-13 both profile saves of the earn failed", game["progress"].warnings == 2 and not _file(path).earned(ROW), "warnings %d" % game["progress"].warnings)
+	_t.check("MG-13 earn backs off after one failed save and explicit flush fails too",
+		after_earn == 1 and game["progress"].warnings == 2 and game["progress"].has_pending_io() and not _file(path).earned(ROW),
+		"after_earn %d warnings %d" % [after_earn, game["progress"].warnings])
 	store.save(game["run"].to_entrance_doc())
 	var cont := _launch_and_continue(path, run_path)
 	_t.check("MG-13 the run file carries the key into the continued run", cont["continued"] and cont["run"].settled.has(KEY))

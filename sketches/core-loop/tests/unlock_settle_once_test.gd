@@ -108,7 +108,7 @@ func _union_when_run_doc_and_profile_disagree() -> void:
 
 
 # F-B R-1 (Andrew, 16 Nov: never lost wins): a run document that settled a reward its profile
-# never saved (both profile saves of the earn failed) must not make Continue mark the reward paid
+# never saved must not make Continue mark the reward paid
 # with no unlock. The run's own list still refuses it this run; the next launch pays it, once.
 func _reward_never_settled_without_its_unlock() -> void:
 	var path := _path()
@@ -203,12 +203,15 @@ func _grant_saves_once_never_the_middle() -> void:
 	progress.free()
 	var earn_spy := _spy()
 	var earner := Progress.new()
-	earner.rows = {"row_z": {"on": "run_ended", "reward": {"pilot": "pilot_z"}}}
+	earner.rows = {"row_z": {"on": "run_ended", "reward": {"pilot": "pilot_z", "cosmetic": "paint_z"}}}
 	earner.setup(_events, RunState.new(), earn_spy, func(): return 5.0)
 	earner._evaluate("row_z", {})
-	var first: Dictionary = earn_spy.snaps[0]
-	var whole: bool = first["achievements"].has("row_z") and first["settled"].has("reward:row_z:pilot") and first["pilots"].has("pilot_z")
-	var none: bool = not first["achievements"].has("row_z") and not first["settled"].has("reward:row_z:pilot")
-	_t.check("RS4 the first save of an earn is all or nothing", whole or none, str(first))
-	_t.check("RS4 an earn with a reward saves the grant once, then the earn", earn_spy.snaps.size() == 2, str(earn_spy.snaps.size()))
+	_t.check("one write settles the achievement and all of its rewards", earn_spy.snaps.size() == 1, str(earn_spy.snaps.size()))
+	var first: Dictionary = earn_spy.snaps.front() if not earn_spy.snaps.is_empty() else {}
+	var settled: Array = first.get("settled", [])
+	_t.check("the recorded document includes both receipts and both unlocks",
+		first.get("achievements", {}).has("row_z")
+		and settled.has("reward:row_z:pilot") and settled.has("reward:row_z:pilot:pilot_z")
+		and settled.has("reward:row_z:cosmetic") and settled.has("reward:row_z:cosmetic:paint_z")
+		and first.get("pilots", []).has("pilot_z") and first.get("cosmetics", []).has("paint_z"), str(first))
 	earner.free()

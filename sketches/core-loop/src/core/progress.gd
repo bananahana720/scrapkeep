@@ -44,7 +44,7 @@ var _killed_by_kind := {}
 var _killed_any: Array = []
 var _pending_profile_save := false
 var _pending_save_idle := 0.0
-var _pending_save_wait := SAVE_IDLE_S
+var _pending_save_wait := 0.0
 
 
 func take_camp_story() -> Dictionary:
@@ -147,7 +147,7 @@ func _paid_in_memory(id: String, kind: String, target: String) -> bool:
 	return _is_settled("%s:%s" % [legacy, target]) or (_profile.is_settled(legacy) and not _has_targeted(legacy))
 
 
-func _grant_reward_now(id: String, kind: String, target: String) -> bool:
+func _grant_reward_now(id: String, kind: String, target: String, save := true) -> bool:
 	var legacy := "reward:%s:%s" % [id, kind]
 	var key := "%s:%s" % [legacy, target]
 	if _profile.is_settled(legacy) and not _has_targeted(legacy):
@@ -156,7 +156,7 @@ func _grant_reward_now(id: String, kind: String, target: String) -> bool:
 	if _is_settled(key):
 		return false
 	settle(legacy, false)
-	return grant_once(key, kind, target)
+	return grant_once(key, kind, target, save)
 
 
 func _is_settled(id: String) -> bool:
@@ -275,7 +275,7 @@ func _reconcile_shift_orders() -> void:
 		_wo_tracker["completed"] = done_list
 
 
-func grant_once(id: String, kind: String, target: String) -> bool:
+func grant_once(id: String, kind: String, target: String, save := true) -> bool:
 	if not settle(id, false):
 		return false
 	match kind:
@@ -289,7 +289,8 @@ func grant_once(id: String, kind: String, target: String) -> bool:
 			_profile.unlock_world(target)
 		"item":
 			pass
-	_save_now_or_defer("progress: %s granted but not saved" % id)
+	if save:
+		_save_now_or_defer("progress: %s granted but not saved" % id)
 	return true
 
 
@@ -400,6 +401,7 @@ func _fact(signal_name: String, names: Array, values: Array) -> void:
 		fact[names[i]] = values[i]
 	var is_bot := _is_bot_driven()
 	var new_wire := ""
+	var was_retrying := _in_save_backoff()
 	if signal_name == "world_entered":
 		_world = int(fact.get("world", 0))
 	elif signal_name == "run_started":
@@ -451,18 +453,18 @@ func _fact(signal_name: String, names: Array, values: Array) -> void:
 		var done_orders := WorkOrders.eval_fact(_wo_tracker, signal_name, fact, ctx)
 		for order_id in done_orders:
 			_complete_work_order(order_id)
-	if signal_name == "stage_cleared" and _pending_profile_save:
-		flush_pending_io()
 	if signal_name == "run_ended":
 		_record_run_habits()
 		WorkOrders.close_run(_run, _profile, _wo_tracker, is_bot, _is_sitting())
 		_close_shift()
 	if new_wire != "" and _profile.can_save and not _profile.earned("patch_spliced"):
 		_save_earned(new_wire)
-	if SAVE_POINTS.has(signal_name):
+	if SAVE_POINTS.has(signal_name) or signal_name == "stage_cleared":
 		if _pending_profile_save:
-			flush_pending_io()
-		elif _profile != null and _profile.can_save:
+			# Flush older work here, but give an award that just failed its full retry delay.
+			if was_retrying or not _in_save_backoff():
+				flush_pending_io()
+		elif signal_name != "stage_cleared" and _profile != null and _profile.can_save:
 			_write_profile("progress: could not save at " + signal_name)
 	if signal_name == "run_ended":
 		_won = false
@@ -664,7 +666,7 @@ func _earn_now(id: String, row: Dictionary) -> bool:
 		return false
 	var reward: Dictionary = row.get("reward", {})
 	for kind in reward:
-		_grant_reward(id, String(kind), String(reward[kind]))
+		_grant_reward_now(id, String(kind), String(reward[kind]), false)
 	open_met_pilots()
 	_save_earned(id)
 	return true
@@ -675,9 +677,13 @@ func _save_earned(id: String) -> void:
 
 
 func _transact(change: Callable) -> Variant:
-	if _should_defer_save():
+	if _should_defer_save() or _in_save_backoff():
 		return change.call()
 	return _profile.transact(change)
+
+
+func _in_save_backoff() -> bool:
+	return _pending_save_wait > 0.0 and _profile != null and _profile.can_save
 
 
 func _should_defer_save() -> bool:
@@ -695,7 +701,7 @@ func _set_pending_save(pending: bool) -> void:
 	_pending_profile_save = pending
 	_pending_save_idle = 0.0
 	if not pending:
-		_pending_save_wait = SAVE_IDLE_S
+		_pending_save_wait = 0.0
 	set_process(pending)
 
 
@@ -705,7 +711,7 @@ func _save_now_or_defer(warn_prefix: String, require_can_save := true) -> void:
 		return
 	if _should_defer_save():
 		_set_pending_save(_profile.can_save)
-	elif _pending_save_wait > SAVE_IDLE_S and _profile.can_save:
+	elif _in_save_backoff():
 		return
 	elif _profile.can_save or not require_can_save:
 		_write_profile(warn_prefix)
@@ -715,6 +721,8 @@ func _save_now_or_defer(warn_prefix: String, require_can_save := true) -> void:
 
 func _write_profile(warn_prefix: String) -> void:
 	var saved: bool = _profile.save()
+	if not saved and _profile.can_save and _pending_save_wait <= 0.0:
+		_pending_save_wait = SAVE_IDLE_S
 	_set_pending_save(not saved and _profile.can_save)
 	if not saved:
 		warnings += 1
@@ -739,8 +747,9 @@ func _process(delta: float) -> void:
 		_pending_save_idle = 0.0
 		return
 	_pending_save_idle += maxf(0.0, delta)
-	if _pending_save_idle >= _pending_save_wait:
-		_pending_save_wait = minf(_pending_save_wait * 2.0, SAVE_RETRY_MAX_S)
+	if _pending_save_idle >= maxf(_pending_save_wait, SAVE_IDLE_S):
+		if _pending_save_wait > 0.0:
+			_pending_save_wait = minf(_pending_save_wait * 2.0, SAVE_RETRY_MAX_S)
 		flush_pending_io()
 
 
