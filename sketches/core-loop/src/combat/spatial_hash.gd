@@ -170,12 +170,13 @@ static func _available(node: Node3D, include_dead := false) -> bool:
 	return not node.has_method("is_dead") or not node.is_dead()
 
 
-static func _before(a: Node3D, b: Node3D) -> bool:
+static func target_before(a: Node3D, b: Node3D) -> bool:
 	var pa := a.global_position
 	var pb := b.global_position
 	if pa != pb:
 		return pa < pb
-	return a.get_instance_id() < b.get_instance_id()
+	# Even collocated enemies have a stable scene order across allocation histories.
+	return b.is_greater_than(a)
 
 
 func query_radius(center: Vector3, radius: float, pad := 2.5, exclude: Object = null, include_dead := false) -> Array:
@@ -229,7 +230,7 @@ static func nearest_in(candidates: Array, center: Vector3, radius: float, count:
 		var d := dx * dx + dy * dy + dz * dz
 		if not (d <= limit) or not _available(node) or node in exclude:
 			continue
-		if d == limit and near.size() == count and not _before(node, near[-1]):
+		if d == limit and near.size() == count and not target_before(node, near[-1]):
 			continue
 		if count == 1:
 			if near.is_empty():
@@ -239,7 +240,7 @@ static func nearest_in(candidates: Array, center: Vector3, radius: float, count:
 			limit = d
 			continue
 		var at := ds.bsearch(d, true)
-		while at < ds.size() and ds[at] == d and _before(near[at], node):
+		while at < ds.size() and ds[at] == d and target_before(near[at], node):
 			at += 1
 		if at >= count or (at < near.size() and near[at] == node):
 			continue

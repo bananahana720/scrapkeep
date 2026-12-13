@@ -140,15 +140,15 @@ func _nearest(width: float) -> void:
 	_t.eq("Every freed target leaves the index", grid.size(), 0)
 
 
-static func _id_before(a: Node3D, b: Node3D) -> bool:
-	return a.get_instance_id() < b.get_instance_id()
+static func _sibling_before(a: Node3D, b: Node3D) -> bool:
+	return a.get_index() < b.get_index()
 
 
-static func _id_sorted(nodes: Array) -> Array[Node3D]:
+static func _sibling_sorted(nodes: Array) -> Array[Node3D]:
 	var out: Array[Node3D] = []
 	for item in nodes:
 		out.append(item as Node3D)
-	out.sort_custom(_id_before)
+	out.sort_custom(_sibling_before)
 	return out
 
 
@@ -176,7 +176,7 @@ static func _ref_nearest(nodes: Array, center: Vector3, reach: float, count: int
 		var dz := p.z - center.z
 		var d := dx * dx + dy * dy + dz * dz
 		if d <= limit:
-			ranked.append([d, p, node.get_instance_id(), node])
+			ranked.append([d, p, node.get_index(), node])
 	ranked.sort_custom(_rank_before)
 	for i in mini(count, ranked.size()):
 		out.append(ranked[i][3] as Node3D)
@@ -197,7 +197,7 @@ static func _ref_radius_xz(nodes: Array, center: Vector3, reach: float, exclude:
 		var dz := p.z - center.z
 		if dx * dx + dz * dz <= r2:
 			out.append(node)
-	out.sort_custom(_id_before)
+	out.sort_custom(_sibling_before)
 	return out
 
 
@@ -226,6 +226,8 @@ func _deterministic_ties_and_parity() -> void:
 		arena.add_child(node)
 		node.position = pos
 		core.append(node)
+	# Reverse one collocated pair in the tree without changing allocation or insertion order.
+	arena.move_child(core[1], 0)
 	var decoys: Array[Node3D] = []
 	for i in 160:
 		var far := Node3D.new()
@@ -276,7 +278,7 @@ func _deterministic_ties_and_parity() -> void:
 					grid.relocate(core[6])
 				for reach in reaches:
 					var expected_xz := _ref_radius_xz(core, Vector3.ZERO, reach)
-					var actual_xz := _id_sorted(grid.query_radius(Vector3.ZERO, reach, 0.0))
+					var actual_xz := _sibling_sorted(grid.query_radius(Vector3.ZERO, reach, 0.0))
 					if actual_xz != expected_xz and first.is_empty():
 						first = "radius_xz w=%s decoys=%s ord=%d r=%s want=%s got=%s" % [width, with_decoys, order_idx, reach, expected_xz, actual_xz]
 					radius_cases += 1
@@ -321,7 +323,7 @@ func _deterministic_ties_and_parity() -> void:
 		edge_grid.insert(edge)
 		if edge_grid.query_nearest_k(edge_center, 8.3, 1) != flat_edge:
 			edge_ok = false
-		if _id_sorted(edge_grid.query_radius(edge_center, 8.3, 0.0)) != _ref_radius_xz([edge], edge_center, 8.3):
+		if _sibling_sorted(edge_grid.query_radius(edge_center, 8.3, 0.0)) != _ref_radius_xz([edge], edge_center, 8.3):
 			edge_ok = false
 	# Off-origin signed center with symmetric ties and collocated bodies.
 	var offset_center := Vector3(-7.5, 2.25, 4.5)
@@ -408,10 +410,10 @@ func _negative_radius_and_boundaries() -> void:
 			neg_cases += 1
 		if grid.query_nearest_k(Vector3.ZERO, INF, 6) != inf_ref or SpatialHash.nearest_in(nodes, Vector3.ZERO, INF, 6, []) != inf_ref:
 			inf_ok = false
-		var want_box := _id_sorted([nodes[0], nodes[1], nodes[2], nodes[3]])
-		var got_box := _id_sorted(grid.query_aabb_xz(0.0, 0.0, 5.0, 5.0, 0.0))
+		var want_box := _sibling_sorted([nodes[0], nodes[1], nodes[2], nodes[3]])
+		var got_box := _sibling_sorted(grid.query_aabb_xz(0.0, 0.0, 5.0, 5.0, 0.0))
 		var inv_box := grid.query_aabb_xz(0.0, 0.0, 2.0, 2.0, -5.0)
-		var seg_hits := _id_sorted(grid.query_segment(Vector3.ZERO, Vector3(5.0, 0.0, 5.0), 0.0, 0.0))
+		var seg_hits := _sibling_sorted(grid.query_segment(Vector3.ZERO, Vector3(5.0, 0.0, 5.0), 0.0, 0.0))
 		if got_box != want_box or not inv_box.is_empty() or seg_hits != want_box:
 			box_ok = false
 		dead_actor.dead = true
