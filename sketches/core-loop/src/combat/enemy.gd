@@ -1780,6 +1780,10 @@ func is_hitstop_frozen() -> bool:
 	return _hitstop_frozen
 
 
+func _needs_airborne_wake() -> bool:
+	return not is_on_floor()
+
+
 func _needs_active_physics() -> bool:
 	return false
 
@@ -1796,7 +1800,7 @@ func _sync_step_rate(resume := false) -> void:
 		set_proxy_rendered(false)
 	if _hitstop_frozen:
 		return
-	var full_rate := animate or _needs_active_physics() or (near and (not is_on_floor() or _knocked_speed() >= (3.0 if _lod_horde_rank >= 8 else 1.0)))
+	var full_rate := animate or _needs_active_physics() or (near and (_needs_airborne_wake() or _knocked_speed() >= (3.0 if _lod_horde_rank >= 8 else 1.0)))
 	if not resume and not _lod_physics_paused and not is_physics_processing():
 		return
 	if is_physics_processing() != full_rate or resume:
@@ -1821,7 +1825,7 @@ func step_near_due(tick_dt: float, slot_tick: int) -> void:
 	if _dead or _hitstop_frozen or lod_tier != LodTier.NEAR:
 		return
 	var due := (slot_tick + 1) % 10 == _unit_serial % 10 if _lod_horde_rank >= 8 else slot_tick % 5 == _unit_serial % 5
-	if due or not is_on_floor() or is_telegraphing():
+	if due or _needs_airborne_wake() or is_telegraphing():
 		_sync_step_rate()
 	if _lod_physics_paused:
 		_step_scheduled(tick_dt, slot_tick, due)

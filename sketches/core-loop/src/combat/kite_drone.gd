@@ -137,8 +137,6 @@ func _pose() -> void:
 	elif phase == Phase.LIVE:
 		tension = 1.0
 	var motion := EnemyMotion.motion_scale if EnemyMotion.active() else 0.0
-	if motion > 0.0:
-		_pose_clock += get_physics_process_delta_time()
 	var flap := 0.0
 	var fold_extra := 0.0
 	if motion > 0.0:
@@ -272,6 +270,7 @@ func _on_end() -> void:
 func _start_slipstream(origin: Vector3, dir: Vector3) -> void:
 	_clear_wake()
 	slipstream_active = true
+	_sync_step_rate()
 	slipstream_left = SLIPSTREAM_DURATION
 	slipstream_origin = origin
 	slipstream_dir = dir
@@ -382,11 +381,12 @@ func _diving() -> bool:
 
 
 func _physics_process(delta: float) -> void:
+	if not _lod_manual_tick and _lod_manual_frame == Engine.get_physics_frames():
+		return
 	super(delta)
 	_step_slipstream(delta)
 	if _dead or not _in_play() or target == null:
 		return
-	_retarget -= delta
 	if _retarget <= 0.0:
 		_retarget = RETARGET
 		_pick_ride()
@@ -469,23 +469,39 @@ func on_struck(kind: String, _part: String, _result: Dictionary) -> void:
 		fleet.discover("thermal_dive", global_position)
 
 
+func _needs_active_physics() -> bool:
+	return slipstream_active or super._needs_active_physics()
+
+
+func _needs_airborne_wake() -> bool:
+	return false
+
+
 func _move_body(delta: float, desired: Vector3) -> void:
+	if lod_tier != LodTier.FAR:
+		_retarget -= delta
+		if EnemyMotion.active() and EnemyMotion.motion_scale > 0.0:
+			_pose_clock += delta
 	var horizontal := Vector3(_knock.x, 0.0, _knock.z)
 	if horizontal.length() < 1.0:
 		horizontal = desired
-	if ride_y != INF and phase == Phase.ROAM and horizontal == desired:
+	if ride_y != INF and phase == Phase.ROAM and not stunned() and horizontal == desired:
 		_orbit += CIRCLE_RATE * delta
 		var goal := ride_at + Vector3(cos(_orbit), 0.0, sin(_orbit)) * CIRCLE - global_position
 		goal.y = 0.0
 		horizontal = goal.normalized() * minf(walk_speed, goal.length() / maxf(delta, 0.001)) if goal.length() > 0.05 else Vector3.ZERO
+	var climb := CLIMB
 	if _diving():
 		velocity = Vector3.ZERO
 	else:
 		var ground: float = terrain.height(global_position.x, global_position.z) if terrain != null else 0.0
-		var height := maxf(ground + 2.0, _ball().y + HOVER) if ride_y == INF else ride_y
+		var ball_y := _ball().y if target != null else ground
+		var height := maxf(ground + 2.0, ball_y + HOVER) if ride_y == INF else ride_y
 		velocity = Vector3(horizontal.x, (height - global_position.y) * CLIMB, horizontal.z)
 		if _knock.y > 0.0:
 			velocity.y = _knock.y
+			climb = 0.0
 		_knock.y = 0.0
-	move_and_slide()
-	_knock = _knock.move_toward(Vector3.ZERO, KNOCK_DECAY * delta)
+	_move_hover(delta, climb)
+	if _lod_physics_paused and not _lod_manual_tick and lod_tier != LodTier.FAR and target != null and _in_play():
+		_watch_air_ram()

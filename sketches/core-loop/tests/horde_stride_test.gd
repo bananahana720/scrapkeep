@@ -39,12 +39,37 @@ class Walker:
 
 class Flyer:
 	extends "res://src/combat/winch_drone.gd"
+	var decisions := 0
+	var decision_s := 0.0
+
 	func start(player, stand: Node3D) -> void:
+		var shape := CollisionShape3D.new()
+		shape.shape = SphereShape3D.new()
+		add_child(shape)
 		_setup_common(player, null, stand, func(): return true)
+
 	func _physics_process(delta: float) -> void:
 		var dt := should_step_lod(delta)
 		if dt > 0.0:
+			decisions += 1
+			decision_s += dt
 			_move(dt, Vector3.RIGHT * 3.0)
+
+
+class Kite:
+	extends "res://src/combat/kite_drone.gd"
+	var air_checks := 0
+
+	func start(player, stand: Node3D) -> void:
+		_setup_common(player, null, stand, func(): return true)
+		attack_range = 0.0
+
+	func start_wake() -> void:
+		_start_slipstream(global_position, Vector3.FORWARD)
+
+	func _watch_air_ram() -> void:
+		air_checks += 1
+		super._watch_air_ram()
 
 
 class Crowd:
@@ -79,6 +104,7 @@ func _run() -> void:
 	root.add_child(stand)
 	_solid(stand, Vector3(0, -0.5, 0), Vector3(100, 1, 100))
 	_solid(stand, Vector3(6.5, 1, 0), Vector3(1, 4, 100))
+	_solid(stand, Vector3(6.5, 6.0, -12.0), Vector3(1.0, 4.0, 5.0))
 	for hz in [60, 90, 120]:
 		Engine.physics_ticks_per_second = hz
 		var crowd := Crowd.new()
@@ -148,6 +174,7 @@ func _run() -> void:
 			runner.free()
 		crowd.free()
 		await _test_handoffs(stand, hz, t)
+		await _test_hover(stand, hz, t)
 	Engine.physics_ticks_per_second = old_hz
 	stand.free()
 	quit(t.verdict())
@@ -250,3 +277,74 @@ func _test_handoffs(stand: Node3D, hz: int, t: T) -> void:
 		t.near("stun expiry and release tick recovery once at " + label, walker.recover_left, 0.5 - dt)
 		t.near("the release tick advances the body clock at " + label, walker.player_bait_age(), dt)
 		walker.free()
+
+
+func _test_hover(stand: Node3D, hz: int, t: T) -> void:
+	var dt := 1.0 / float(hz)
+	var flyer := Flyer.new()
+	flyer.position = Vector3(4.0, 5.5, -12.0)
+	flyer.start(self, stand)
+	stand.add_child(flyer)
+	var kite := Kite.new()
+	kite.position = Vector3(0.0, 7.0, 20.0)
+	kite.start(self, stand)
+	stand.add_child(kite)
+	for body in [flyer, kite]:
+		body.set_lod_horde_context(12, true)
+		body.step_near_due(dt, Engine.get_physics_frames())
+	var decisions := flyer.decisions
+	var checks := kite.air_checks
+	var start := flyer.position.x
+	var error := 0.0
+	for tick in 20:
+		await physics_frame
+		flyer.step_near_due(dt, Engine.get_physics_frames())
+		kite.step_near_due(dt, Engine.get_physics_frames())
+		error = maxf(error, absf(flyer.position.x - start - (tick + 1) * 3.0 * dt))
+	t.check("hoverers share the ten-tick schedule at %d Hz" % hz,
+		not flyer.is_physics_processing() and not kite.is_physics_processing() and flyer.decisions - decisions == 2)
+	t.near("hover movement is continuous at %d Hz" % hz, error, 0.0)
+	t.eq("air rams stay live between decisions at %d Hz" % hz, kite.air_checks - checks, 20)
+	kite.start_wake()
+	for tier in [Enemy.LodTier.MID, Enemy.LodTier.FAR]:
+		kite.set_lod_tier(tier)
+		var left := kite.slipstream_left
+		for tick in 3:
+			await physics_frame
+			flyer.step_near_due(dt, Engine.get_physics_frames())
+			kite.step_lod_due(dt, Engine.get_physics_frames())
+		# The first scheduled frame was already consumed before the wake started.
+		var count := 2 if tier == Enemy.LodTier.MID else 3
+		t.near("slipstream stays live in tier %d at %d Hz" % [tier, hz], left - kite.slipstream_left, count * dt)
+	kite.free()
+	for tick in 40:
+		await physics_frame
+		flyer.step_near_due(dt, Engine.get_physics_frames())
+	t.near("near hover still hits the wall at %d Hz" % hz, flyer.position.x, 5.5, 0.01)
+	flyer.set_lod_tier(Enemy.LodTier.FAR)
+	var slot := Engine.get_physics_frames()
+	flyer.position = Vector3(0.0, 7.5, 210.0)
+	for tick in range(1, 11):
+		flyer.step_lod_due(dt, slot + tick)
+	var dense := flyer.position
+	flyer.position = Vector3(0.0, 7.5, 210.0)
+	flyer.step_lod_due(dt, slot + 20)
+	t.near("ten far hover ticks at %d Hz" % hz, 210.0 - dense.z, 45.0 * dt, 0.001)
+	t.near("one sparse hover span matches all ten at %d Hz" % hz, flyer.position.distance_to(dense), 0.0, 0.001)
+	t.check("the winch descends toward its hover height at %d Hz" % hz, dense.y < 7.5 and dense.y > 5.5)
+	flyer.set_lod_tier(Enemy.LodTier.MID)
+	await physics_frame
+	flyer.step_lod_due(dt, Engine.get_physics_frames())
+	var age := flyer.decision_s
+	var waited := 0.0
+	for tick in 5:
+		await physics_frame
+		flyer.step_lod_due(dt, Engine.get_physics_frames())
+		waited += dt
+	flyer.set_windup_fact_progress(0.25)
+	flyer.step_lod_due(dt, Engine.get_physics_frames())
+	t.check("a mid hover attack wakes immediately at %d Hz" % hz, flyer.is_physics_processing())
+	await physics_frame
+	await physics_frame
+	t.near("mid to native hover keeps all elapsed time at %d Hz" % hz, flyer.decision_s - age, waited + dt)
+	flyer.free()

@@ -159,14 +159,17 @@ func pack_centre() -> Vector3:
 	return sum / count if count > 0 else global_position
 
 
+func _needs_airborne_wake() -> bool:
+	return false
+
+
 func _move_body(delta: float, desired: Vector3) -> void:
 	var horizontal := Vector3(_knock.x, 0.0, _knock.z)
 	if horizontal.length() < 1.0:
 		horizontal = desired
 	var ground: float = terrain.height(global_position.x, global_position.z) if terrain != null else 0.0
 	velocity = Vector3(horizontal.x, (ground + HOVER - global_position.y) * CLIMB, horizontal.z)
-	move_and_slide()
-	_knock = _knock.move_toward(Vector3.ZERO, KNOCK_DECAY * delta)
+	_move_hover(delta, CLIMB)
 
 
 func _pose() -> void:
