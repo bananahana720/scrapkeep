@@ -1015,9 +1015,10 @@ func _process(delta: float) -> void:
 	if horde_on:
 		_mfx_horde_accum += delta
 		var pframe := Engine.get_physics_frames()
-		var ran_phys := pframe != _mfx_last_pframe
+		var phys_ticks := pframe - _mfx_last_pframe
+		var ran_phys := phys_ticks != 0
 		_mfx_last_pframe = pframe
-		if _mfx_horde_accum < (0.088 if ran_phys else 0.032):
+		if _mfx_horde_accum < ((0.140 if phys_ticks >= 2 else 0.088) if ran_phys else 0.032):
 			return
 		step_delta = _mfx_horde_accum
 		_mfx_horde_accum = 0.0

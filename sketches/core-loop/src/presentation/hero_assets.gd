@@ -604,13 +604,16 @@ func _process(delta: float) -> void:
 	var run_anim := true
 	var anim_dt := delta
 	var ran_phys := false
+	var phys_ticks := 0
 	if horde_on:
 		var pf := Engine.get_physics_frames()
-		ran_phys = pf != _hero_last_pframe
+		phys_ticks = pf - _hero_last_pframe
+		ran_phys = phys_ticks != 0
 		_hero_last_pframe = pf
 		_anim_accum += delta
 		var anim_interval := 0.095 if sh.size() > 48 else 0.064
-		run_anim = (not ran_phys or _anim_accum >= anim_interval * 1.5) and _anim_accum >= anim_interval
+		var force_mult := 2.4 if phys_ticks >= 2 else 1.5
+		run_anim = (not ran_phys or _anim_accum >= anim_interval * force_mult) and _anim_accum >= anim_interval
 		anim_dt = _anim_accum if run_anim else 0.0
 		if run_anim:
 			_anim_accum = 0.0
@@ -630,7 +633,7 @@ func _process(delta: float) -> void:
 			_anim_stagger_wait = 0.0
 		elif _anim_stagger_due:
 			_anim_stagger_wait += delta
-			if not ran_phys or _anim_stagger_wait >= 0.064:
+			if not ran_phys or _anim_stagger_wait >= (0.120 if phys_ticks >= 2 else 0.064):
 				run_steps = true
 				step_dt = _anim_stagger_dt
 				_anim_stagger_due = false

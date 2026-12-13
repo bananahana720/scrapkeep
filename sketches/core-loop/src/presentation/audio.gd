@@ -981,6 +981,7 @@ var _poll_step := 0
 var _ear_accum := 0.0
 var _mix_accum := 0.0
 var _au_poll_pframe := 0
+var _au_phys_ticks := 0
 var _au_horde_accum := 0.0
 var _au_poll_accum := 0.0
 var _au_last_paused := false
@@ -1003,8 +1004,10 @@ func _process(delta: float) -> void:
 	_poll_band_bakes()
 	# A confirm or cancel can close the last menu before this frame is drawn.
 	var pframe_poll := Engine.get_physics_frames()
-	var ran_phys_poll := pframe_poll != _au_poll_pframe
+	var phys_ticks := pframe_poll - _au_poll_pframe
+	var ran_phys_poll := phys_ticks != 0
 	_au_poll_pframe = pframe_poll
+	_au_phys_ticks = phys_ticks
 	var tree := get_tree() if is_inside_tree() else null
 	var paused := tree != null and tree.paused
 	if is_inside_tree() and not (_horde_on_cached and ran_phys_poll and _flow_state == "stage" and not paused):
@@ -1012,9 +1015,10 @@ func _process(delta: float) -> void:
 	if not _warm_grid_pending.is_empty() and (not _horde_on_cached or not ran_phys_poll):
 		engine.warm_stinger(String(_warm_grid_pending.pop_back()), engine.clock)
 	var step_dt := delta
+	var accum_cap := (0.110 if (live_output and phys_ticks >= 2) else 0.045) if ran_phys_poll else 0.014
 	if _horde_on_cached and not _launch_armed and _cannon_queue.is_empty() and _ace_ahead.is_empty():
 		_au_horde_accum += delta
-		if paused == _au_last_paused and _flow_queue.is_empty() and _au_horde_accum < (0.045 if ran_phys_poll else 0.014):
+		if paused == _au_last_paused and _flow_queue.is_empty() and _au_horde_accum < accum_cap:
 			if not _notes.is_empty():
 				_play_due_notes()
 			if hum_on or _line_was in HUM_STATES:
@@ -1027,7 +1031,8 @@ func _process(delta: float) -> void:
 	else:
 		_au_horde_accum = 0.0
 	_au_poll_accum += step_dt
-	var allow_poll := not _horde_on_cached or (not ran_phys_poll and _au_poll_accum >= 0.020) or _au_poll_accum >= 0.048
+	var poll_cap := 0.120 if (live_output and phys_ticks >= 2) else 0.048
+	var allow_poll := not _horde_on_cached or (not ran_phys_poll and _au_poll_accum >= 0.020) or _au_poll_accum >= poll_cap
 	var mid_poll := allow_poll and (_poll_step % (8 if _horde_on_cached else 4)) == 0
 	var slow_poll := allow_poll and (_poll_step % (24 if _horde_on_cached else 8)) == (4 if _horde_on_cached else 0)
 	if allow_poll:
@@ -1157,6 +1162,8 @@ func _pump(virtual_frames := -1) -> void:
 			_deepen_on_skip()
 		_ace_pumped_usec = now
 	var target := music_lead_frames()
+	if live_output and _horde_on_cached and _au_phys_ticks >= 2 and not _launch_armed and target == queue_target:
+		target = maxi(1920, queue_target - 1024)
 	var wanted := mini(AceSequencer.frames_to_pump(_music_pb, _ring_capacity, target), _stinger_pb.get_frames_available())
 	var frames := _park_render_limit(wanted)
 	if frames > 0:
