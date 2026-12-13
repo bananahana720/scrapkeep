@@ -92,15 +92,20 @@ class WakeDriver:
 	var mode: String
 	var elapsed := 0.0
 	var ticks := 0
+	var retired_at := 0.0
 
 	func _physics_process(delta: float) -> void:
 		ticks += 1
 		elapsed += delta
 		for body in actors:
 			if ticks == 8:
-				if mode == "shrink":
+				if mode == "shrink" or mode == "retired":
 					body.set_lod_tier(Enemy.LodTier.NEAR)
 					body.set_lod_horde_context(0, false)
+					if mode == "retired":
+						if body is Runner:
+							retired_at = body.decision_s
+						body.process_mode = Node.PROCESS_MODE_DISABLED
 					continue
 				if mode == "after":
 					body.step_lod_due(delta, Engine.get_physics_frames())
@@ -219,7 +224,7 @@ func _run() -> void:
 
 
 func _wake_during_tick(stand: Node3D, hz: int, t: T) -> void:
-	for mode in ["before", "after", "shrink"]:
+	for mode in ["before", "after", "shrink", "retired"]:
 		var driver := WakeDriver.new()
 		driver.mode = mode
 		driver.process_physics_priority = -1
@@ -237,6 +242,12 @@ func _wake_during_tick(stand: Node3D, hz: int, t: T) -> void:
 			body.note_player_bait()
 		while driver.ticks < 13:
 			await physics_frame
+		if mode == "retired":
+			t.near("a retired body stays still when the deferred wake arrives at %d Hz" % hz, runner.decision_s, driver.retired_at)
+			runner.free()
+			crew.free()
+			driver.free()
+			continue
 		var want := driver.elapsed
 		var tag := "%s at %d Hz" % [mode, hz]
 		t.near("wake keeps the whole steering interval " + tag, runner.decision_s, want)

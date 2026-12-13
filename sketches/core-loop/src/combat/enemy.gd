@@ -1819,7 +1819,7 @@ func _resume_lod_physics() -> void:
 
 func _finish_lod_wake(frame: int) -> void:
 	# Enabling a node while the tree visits its physics list can miss the current pass.
-	if _dead or _hitstop_frozen or not is_inside_tree() or not is_physics_processing():
+	if _dead or _hitstop_frozen or not is_inside_tree() or not is_physics_processing() or not can_process() or is_queued_for_deletion():
 		return
 	if Engine.get_physics_frames() == frame and _lod_last_step_tick != frame and _lod_manual_frame != frame:
 		notification(NOTIFICATION_PHYSICS_PROCESS)
