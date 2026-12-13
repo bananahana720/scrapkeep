@@ -200,6 +200,7 @@ static func follow_row(tuning) -> void:
 const STATIC_LAYERS := ["under", "stripe", "base", "fill", "fence"]
 const TINTED_LAYERS := ["fill", "crack", "dust"]
 const MOTION_LAYERS := ["motion_under", "stripe_motion", "motion"]
+const ALL_BUILD_LAYERS := ["under", "stripe", "base", "fill", "fence", "motion_under", "stripe_motion", "motion"]
 const DRIVEN_LAYERS := ["stripe", "stripe_motion", "motion", "motion_under"]
 
 enum Drive { PASS, RADIAL, LANE, DOTS, CHEVRON, CURTAIN }
@@ -1305,6 +1306,7 @@ class Painter:
 
 	var ground := Callable()
 	var ground_many := Callable()
+	var flat_ground := false
 	var floor_y := 0.0
 	var lift := 0.2
 	var driven := false
@@ -1508,15 +1510,44 @@ class Painter:
 		return _stripes[tape]
 
 	func paint(all: Array, layers: Array) -> void:
-		var heights := _heights_under(all, layers)
+		var use_batch := false
+		var batch_ys := PackedFloat64Array()
+		if not flat_ground and ground_many.is_valid():
+			var key_count := 0
+			for layer in layers:
+				for m in all:
+					if m["layer"] == layer and not bool(m["abs"]):
+						key_count += (m["tris"] as PackedVector3Array).size()
+			if key_count > 0:
+				var keys := PackedVector2Array()
+				keys.resize(key_count)
+				var kw := 0
+				for layer in layers:
+					for m in all:
+						if m["layer"] == layer and not bool(m["abs"]):
+							var mtris: PackedVector3Array = m["tris"]
+							var mlen := mtris.size()
+							for k in mlen:
+								var v := mtris[k]
+								keys[kw + k] = Vector2(v.x, v.z)
+							kw += mlen
+				batch_ys = ground_many.call(keys)
+				use_batch = batch_ys.size() == key_count
+		var heights := {}
 		var ground_checked := false
 		var has_ground := false
+		var y_read := 0
+		var flat_y := floor_y + lift
 		for layer in layers:
 			var custom := _is_driven(layer)
 			var total := 0
+			var mark_count := 0
+			var single_tone := Color.WHITE
 			for m in all:
 				if m["layer"] == layer:
 					total += (m["tris"] as PackedVector3Array).size()
+					mark_count += 1
+					single_tone = m["tone"]
 			if total == 0:
 				if layer == "fence" and not _layers.has(layer):
 					continue
@@ -1526,6 +1557,9 @@ class Painter:
 			verts.resize(total)
 			var colors := PackedColorArray()
 			colors.resize(total)
+			var fill_single := mark_count == 1
+			if fill_single:
+				colors.fill(single_tone)
 			var c0 := PackedFloat32Array()
 			var c1 := PackedFloat32Array()
 			var write := 0
@@ -1537,9 +1571,29 @@ class Painter:
 				var mtris: PackedVector3Array = m["tris"]
 				var mlen := mtris.size()
 				if absolute:
+					if fill_single and write == 0:
+						verts = mtris.duplicate()
+					else:
+						for k in mlen:
+							verts[write + k] = mtris[k]
+					if not fill_single:
+						for k in mlen:
+							colors[write + k] = tone
+				elif flat_ground:
 					for k in mlen:
-						verts[write + k] = mtris[k]
-						colors[write + k] = tone
+						var v := mtris[k]
+						verts[write + k] = Vector3(v.x, flat_y + v.y, v.z)
+					if not fill_single:
+						for k in mlen:
+							colors[write + k] = tone
+				elif use_batch:
+					for k in mlen:
+						var v := mtris[k]
+						verts[write + k] = Vector3(v.x, batch_ys[y_read + k] + lift + v.y, v.z)
+					y_read += mlen
+					if not fill_single:
+						for k in mlen:
+							colors[write + k] = tone
 				else:
 					if not ground_checked:
 						ground_checked = true
@@ -1554,7 +1608,9 @@ class Painter:
 							h = ground.call(Vector3(v.x, floor_y, v.z)) if has_ground else floor_y
 							heights[key] = h
 						verts[write + k] = Vector3(v.x, h + lift + v.y, v.z)
-						colors[write + k] = tone
+					if not fill_single:
+						for k in mlen:
+							colors[write + k] = tone
 				write += mlen
 				if custom:
 					_append_custom(c0, m.get("c0"), mlen)
@@ -1562,26 +1618,6 @@ class Painter:
 			_set_layer(layer, verts, colors, c0, c1, custom and layer_governed(all, layer))
 
 	var _layer_middles := {}
-
-	func _heights_under(all: Array, layers: Array) -> Dictionary:
-		var heights := {}
-		if not ground_many.is_valid():
-			return heights
-		var keys := PackedVector2Array()
-		for m in all:
-			if m["abs"] or not layers.has(m["layer"]):
-				continue
-			for v in m["tris"]:
-				var key := Vector2(v.x, v.z)
-				if not heights.has(key):
-					heights[key] = keys.size()
-					keys.append(key)
-		var ys: PackedFloat64Array = ground_many.call(keys) if not keys.is_empty() else PackedFloat64Array()
-		if ys.size() != keys.size():
-			return {}
-		for key in keys:
-			heights[key] = ys[heights[key]]
-		return heights
 
 	static func layer_governed(all: Array, layer: String) -> bool:
 		var governed := 0
@@ -1976,9 +2012,22 @@ static func flash(parent: Node, d: Dictionary, floor_y: float, lift: float, grou
 		fill = [_mark("solid", "fill", Color.WHITE, fill_tris)]
 	var crack := landed.filter(func(m): return m["layer"] == "crack")
 	var puffs: Array = landed[1]["puffs"] if landed.size() > 1 else []
-	for puff in puffs:
-		var at: Vector3 = puff[0]
-		puff.append((ground.call(Vector3(at.x, floor_y, at.z)) if ground.is_valid() else floor_y) + lift)
+	if not puffs.is_empty():
+		var puff_ys := PackedFloat64Array()
+		if ground_many.is_valid():
+			var pkeys := PackedVector2Array()
+			pkeys.resize(puffs.size())
+			for pi in puffs.size():
+				var pat: Vector3 = puffs[pi][0]
+				pkeys[pi] = Vector2(pat.x, pat.z)
+			puff_ys = ground_many.call(pkeys)
+		var use_puff_batch := puff_ys.size() == puffs.size()
+		var has_g := ground.is_valid()
+		for pi in puffs.size():
+			var puff: Array = puffs[pi]
+			var at: Vector3 = puff[0]
+			var gy: float = puff_ys[pi] if use_puff_batch else (float(ground.call(Vector3(at.x, floor_y, at.z))) if has_g else floor_y)
+			puff.append(gy + lift)
 	var dust := Callable()
 	if not puffs.is_empty():
 		dust = func(age: float) -> Dictionary: return dust_at(puffs, age)

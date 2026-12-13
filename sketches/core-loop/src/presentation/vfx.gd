@@ -1590,7 +1590,9 @@ func _on_enemy_spawned_duck(enemy: Node3D, _kind: String) -> void:
 
 
 func _on_node_added_duck(node: Node) -> void:
-	if node != null and node.has_signal("attack_phase") and not node.is_connected("attack_phase", _on_enemy_attack_phase_duck):
+	if not (node is Node3D) or node is MeshInstance3D or node is MultiMeshInstance3D or node is CPUParticles3D or node is GPUParticles3D or node is CollisionShape3D:
+		return
+	if node.has_signal("attack_phase") and not node.is_connected("attack_phase", _on_enemy_attack_phase_duck):
 		node.attack_phase.connect(_on_enemy_attack_phase_duck)
 
 

@@ -71,6 +71,7 @@ const FACTS_UNMAPPED := {}
 static var _attack_serial := 0
 static var _variables_by_script := {}
 static var _standard_far_by_script := {}
+static var _facts_row_cache := {}
 static var _arrival_los_cache := {}
 static var _crack_mat: StandardMaterial3D = null
 static var _ink_70m: ShaderMaterial = null
@@ -2123,23 +2124,30 @@ func attack_facts() -> Dictionary:
 func _facts_row(is_lane: bool) -> String:
 	if FACTS_UNMAPPED.has(kind):
 		return ""
-	var found: Array = []
 	var faction_val = get("family")
 	if faction_val == null or String(faction_val) == "":
 		faction_val = get("faction")
-	var faction := String(faction_val) if faction_val != null else ""
+	var fac := String(faction_val) if faction_val != null else ""
+	var cache_key := "%s|%s|%d" % [kind, fac, 1 if is_lane else 0]
+	if _facts_row_cache.has(cache_key):
+		return String(_facts_row_cache[cache_key])
+	var found: Array = []
 	for id in EventKinds.ATTACK_ROWS:
 		var row: Dictionary = EventKinds.ATTACK_ROWS[id]
 		if row["group"] == "enemy" and row["owner_kind"] in ["roster", "rogue"] and row["owner"] == kind:
 			found.append(id)
-		elif kind == "warden" and row["owner_kind"] == "faction" and faction != "" and row["owner"] == faction and String(row["threat"]) != "":
+		elif kind == "warden" and row["owner_kind"] == "faction" and fac != "" and row["owner"] == fac and String(row["threat"]) != "":
 			found.append(id)
-	if found.size() <= 1:
-		return "" if found.is_empty() else found[0]
-	for id in found:
-		if (EventKinds.ATTACK_ROWS[id]["threat"] == "threat_lane") == is_lane:
-			return id
-	return ""
+	var chosen := ""
+	if found.size() == 1:
+		chosen = String(found[0])
+	elif found.size() > 1:
+		for id in found:
+			if (EventKinds.ATTACK_ROWS[id]["threat"] == "threat_lane") == is_lane:
+				chosen = String(id)
+				break
+	_facts_row_cache[cache_key] = chosen
+	return chosen
 
 
 func _facts_begin(tele: Node3D, managed := false) -> void:
@@ -2915,6 +2923,7 @@ static func reset_for_tests() -> void:
 	_attack_serial = 0
 	_variables_by_script.clear()
 	_standard_far_by_script.clear()
+	_facts_row_cache.clear()
 	_plate_shaders.clear()
 	_status_mats.clear()
 	_frame_mask = null

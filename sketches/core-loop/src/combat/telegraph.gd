@@ -343,6 +343,7 @@ func _build() -> void:
 	_painter.floor_y = center.y
 	if aerial:
 		var flat_y := center.y
+		_painter.flat_ground = true
 		_painter.ground = func(_point: Vector3) -> float: return flat_y
 	elif terrain != null:
 		_painter.ground = func(point: Vector3) -> float: return ground_under(terrain, point)
@@ -356,8 +357,11 @@ func _build() -> void:
 	_painter.area_class = "reach" if type == Threat.Type.PROJECTILE else "area"
 	add_child(_painter)
 	var static_full := not _driven or type == Threat.Type.INSTANT
-	_painter.paint(Threat.marks(d, false) if static_full else Threat.static_marks(d), Threat.STATIC_LAYERS)
-	_paint_motion()
+	if not static_full:
+		_painter.paint(Threat.static_marks(d) + Threat.driven_marks(d), Threat.ALL_BUILD_LAYERS)
+	else:
+		_painter.paint(Threat.marks(d, false), Threat.STATIC_LAYERS)
+		_paint_motion()
 	_repaint()
 	_cut_bound()
 
