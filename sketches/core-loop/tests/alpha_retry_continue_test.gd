@@ -105,6 +105,8 @@ func _run() -> void:
 	_game.run.damage(12.0, "test")
 	_game.run.mass += 40.0
 	_game.run.add_cogs(7)
+	_game.codex.mark_discovered("counter_ram")
+	_game.codex.mark_found("first crossing")
 	var tree = _game.player.tree
 	var offer: Array = tree.offered(tree.class_id, tree.picks.size() + 1)
 	var picked: bool = tree.pending() and not offer.is_empty() and tree.pick(offer[0]["id"])
@@ -132,6 +134,25 @@ func _run() -> void:
 		"stage %d (world %d) offered %s resumed %s: %s against saved %s" % [second, second_world, offered, resumed, back, saved])
 	_report("continue refunds nothing", back["spent"] == saved["spent"] and back["save"] == saved["save"] and _spent_disk(1) == int(saved["spent"].get(1, 0)),
 		"retries_spent after the continue %s, saved %s, on disk %d; save flag %s then %s" % [back["spent"], saved["spent"], _spent_disk(1), saved["save"], back["save"]])
+
+	var notes := []
+	_game.events.interaction_found.connect(func(text): notes.append(text))
+	_game.codex.mark_discovered("counter_ram")
+	_game.codex.mark_found("first crossing")
+	_report("Continue keeps the earlier discovery and field note paid", _game.run.mass == back.mass
+		and _game.run.cogs == back.cogs and notes.is_empty(), str(_game.codex.discovered_this_run(), notes))
+	_game.codex.mark_discovered("bank_shot")
+	var earned: int = _game.run.cogs
+	_game.flow.retry_stage()
+	_game.codex.mark_discovered("counter_ram")
+	var previous: int = _game.run.cogs
+	_game.codex.mark_discovered("bank_shot")
+	_report("retry can re-earn only the current attempt's discovery", previous == back.cogs
+		and earned > previous and _game.run.cogs == earned, str(previous, " then ", _game.run.cogs))
+	_game.flow.new_run()
+	var opening: int = _game.run.cogs
+	_game.codex.mark_discovered("counter_ram")
+	_report("a new run earns the first discovery again", _game.run.cogs > opening, str(_game.run.cogs))
 
 	# (c) the world-1 arena: a New Game, clear the last stage, enter the boss, die.
 	_game.free()

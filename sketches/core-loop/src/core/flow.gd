@@ -526,6 +526,8 @@ func resume_run() -> bool:
 	_taken_part = ""
 	ctx.events.run_started.emit(chosen.id)
 	ctx.run.from_entrance_doc(doc)
+	if doc.has("codex_run") and ctx.get("codex") != null:
+		ctx.codex.resume_marks(doc.codex_run)
 	if store is RunStore:
 		_legacy_owner = store.legacy_snapshot()
 	if _save_spend_owed:
@@ -551,6 +553,14 @@ func resume_run() -> bool:
 		enter_stage(ctx.run.stage, Vector3(p[0], p[1], p[2]), false)
 	show_start_card()
 	return true
+
+
+func _entrance_doc(launch_velocity = null) -> Dictionary:
+	var tree = _tree()
+	var doc: Dictionary = ctx.run.to_entrance_doc(tree) if launch_velocity == null else ctx.run.to_cleared_doc(tree, launch_velocity)
+	if ctx.get("codex") != null:
+		doc["codex_run"] = ctx.codex.run_marks()
+	return doc
 
 
 func _tree():
@@ -701,7 +711,7 @@ func enter_stage(index: int, carried: Vector3, retry: bool) -> void:
 	var flat := Vector2(carried.x, carried.z).length()
 	var velocity := heading * flat + Vector3.UP * carried.y
 	ctx.run.snapshot(Vector3.ZERO, velocity, ctx.camera.yaw)
-	var doc: Dictionary = ctx.run.to_entrance_doc(_tree()) if store != null else {}
+	var doc: Dictionary = _entrance_doc() if store != null else {}
 	seed_stage_stream(index)
 	ctx.events.stage_entered.emit(index, retry)
 	var at: Vector3 = ctx.terrain.spawn_point(index) + Vector3.UP * ENTRY_LIFT
@@ -1073,7 +1083,7 @@ func _save_boss_won() -> void:
 	if store == null or ctx.run.over or state != VICTORY:
 		return
 	var v: Vector3 = ctx.player.state.velocity
-	var doc: Dictionary = ctx.run.to_cleared_doc(_tree(), v)
+	var doc: Dictionary = _entrance_doc(v)
 	doc[BOSS_WON_KEY] = true
 	_entrance = doc
 	_save(doc)
@@ -1238,7 +1248,7 @@ func save_cleared(velocity: Vector3) -> void:
 func _save_cleared(velocity: Vector3) -> void:
 	if store == null or ctx.run.over:
 		return
-	_entrance = ctx.run.to_cleared_doc(_tree(), velocity)
+	_entrance = _entrance_doc(velocity)
 	_save(_entrance)
 
 

@@ -110,6 +110,7 @@ func _run() -> void:
 	run.add_part("boost_coil", "test")
 	var held_cogs: int = run.cogs
 	var held_parts: Array = Array(run.parts)
+	_game.codex.mark_known("set_piece")
 	_game.events.boss_defeated.emit()
 	await _frames(60)
 	var in_beat: bool = _game.flow.state_name() == "victory"
@@ -128,6 +129,8 @@ func _run() -> void:
 
 	resumed = await _resume()
 	run = _game.run
+	_report("a boss discovery survives the victory beat and the next entrance",
+		"set_piece" in _game.codex.discovered_this_run(), str(_game.codex.discovered_this_run()))
 	_report("a second Continue pays nothing twice", resumed and run.stage == 4 and not _game.flow.in_arena
 		and run.cogs == held_cogs and Array(run.parts) == held_parts and not RunStore.new(PATH).load().has("boss_won"),
 		"resumed %s at stage %d, cogs %d (held %d), parts %s, marker on disk %s" % [resumed, run.stage, run.cogs, held_cogs,

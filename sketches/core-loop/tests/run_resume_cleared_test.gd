@@ -153,6 +153,7 @@ func _run() -> void:
 	var allowed: int = int(tree.allowed)
 	var gate_part := String(offer[0]) if not offer.is_empty() else ""
 	_game.build.gates.chosen.emit(gate_part)
+	_game.codex.mark_known("loaded_line")
 	_game.events.launched.emit(FLIGHT)
 	await _frames(1)
 	var earned := {"cogs": run.cogs, "parts": Array(run.parts), "seat": run.core_seat, "picks": Array(tree.picks)}
@@ -170,10 +171,13 @@ func _run() -> void:
 	run = _game.run
 	tree = _game.player.tree
 	disk = _disk()
+	_report("a quit during launch retains the cleared stage's discovery",
+		"loaded_line" in _game.codex.discovered_this_run(), str(_game.codex.discovered_this_run()))
 	_report("the next stage remembers both sides of the last gate", offer.size() >= 2 and
 		offer.slice(0, 2).all(func(id): return run.part_offers.get(id, 0) == 1), str(run.part_offers))
 	var legacy := disk.duplicate(true)
 	legacy.erase("part_offers")
+	legacy.erase("codex_run")
 	var broken := legacy.duplicate(true)
 	broken["part_offers"] = {"old": -1}
 	_report("old saves can omit offers and negative counts are refused",
@@ -188,6 +192,10 @@ func _run() -> void:
 		and not disk.get("cleared", false) and not disk.has("carried_core"),
 		"carried %d arrived %d bonus %d, tree allowed %d (saved %d); disk arrived %s cleared %s carried %s" % [run.carried_core,
 			run.arrived_core, run.bonus_cores, int(tree.allowed), allowed, disk.get("arrived_core"), disk.get("cleared"), disk.get("carried_core")])
+
+	var bad_marks := disk.duplicate(true)
+	bad_marks["codex_run"] = {"seen": ["loaded_line", false], "found": []}
+	_report("a malformed run discovery record is refused", not run.validate_entrance_doc(bad_marks).is_empty(), "mixed IDs")
 
 	# (c) Stage 2's Warden vanishes and the run launches without a bay visit.
 	run.add_cogs(55)

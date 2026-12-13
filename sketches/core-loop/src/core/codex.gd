@@ -113,6 +113,18 @@ func discovered_this_run() -> Array:
 	return _run_seen.keys()
 
 
+func run_marks() -> Dictionary:
+	return {"seen": _run_seen.keys(), "found": _run_found.keys()}
+
+
+# Prior stages already paid for these. Leave this attempt's lists empty for Retry.
+func resume_marks(marks: Dictionary) -> void:
+	for id in marks.seen:
+		_run_seen[id] = true
+	for text in marks.found:
+		_run_found[text] = true
+
+
 func name_of(id: String) -> String:
 	if _entries.has(id):
 		return _entries[id]["name"]
