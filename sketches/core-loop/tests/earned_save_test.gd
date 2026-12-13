@@ -157,6 +157,9 @@ func _run() -> void:
 		await _quarantined_spend(legacy)
 		_clean()
 		await _unreadable_spend(legacy)
+		_clean()
+		await _blocked_end(legacy)
+	_end_after_peer_save()
 	_clean()
 	await _quarantined_spend(true, true)
 	for swap in ["same", "at title", "in play"]:
@@ -164,6 +167,40 @@ func _run() -> void:
 	_clean()
 	DirAccess.remove_absolute(DIR)
 	quit(_t.verdict())
+
+
+func _blocked_end(legacy: bool) -> void:
+	await _resume_with_spare(legacy)
+	_game.run.damage(9999.0, "test")
+	var tmp := SafeStore.tmp_path(PATH)
+	_t.eq("Block the final write", DirAccess.make_dir_recursive_absolute(tmp), OK)
+	_game.run.damage(9999.0, "test")
+	_game.flow.show_title()
+	_t.check("The old bytes still exist while writes are blocked", not _disk().is_empty())
+	_t.check("A dead run cannot Continue while its ending is unsaved",
+		not _game.flow.continue_ready and not _game.flow.resume_run() and _game.flow.store.refusal == RunStore.REFUSED_ENDED)
+	_t.eq("Restore writes", DirAccess.remove_absolute(tmp), OK)
+	if legacy:
+		_game.flow.new_run()
+		await _frames(3)
+		_t.check("A new run cannot back up the dead one",
+			_disk().get("run_id") == _game.run.run_id and not FileAccess.file_exists(PATH + ".prev"))
+	else:
+		_t.check("Continue retries the failed ending before reading", not _game.flow.resume_run() and _disk().is_empty())
+	_game.free()
+
+
+func _end_after_peer_save() -> void:
+	_clean()
+	var slot := RunStore.new(PATH)
+	var peer := RunStore.new(PATH)
+	var tmp := SafeStore.tmp_path(PATH)
+	_t.check("Two processes share an entrance", slot.save({"run_id": "first", "stage": 1}) == "" and not peer.load().is_empty())
+	DirAccess.make_dir_recursive_absolute(tmp)
+	_t.check("A failed ending blocks a replacement too", not slot.end_run() and slot.replace({"run_id": "next"}) == RunStore.REFUSED_WRITE)
+	DirAccess.remove_absolute(tmp)
+	_t.check("The peer advances before the retry", peer.save({"run_id": "first", "stage": 2}) == "")
+	_t.check("A delayed ending cannot clear a newer entrance", slot.load().get("stage") == 2 and _disk().get("stage") == 2)
 
 
 func _legacy_spend(swap: String) -> void:

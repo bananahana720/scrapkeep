@@ -35,6 +35,8 @@ var _ended_id := ""
 var _legacy_bytes := PackedByteArray()
 var _backup_path := ""
 var _backup_bytes := PackedByteArray()
+var _end_owed := false
+var _clear_retry := ""
 
 
 func _init(file_path := "user://run.json") -> void:
@@ -54,7 +56,28 @@ func owns_run(run_id: String, legacy := PackedByteArray()) -> bool:
 	return _slot == "run" and _run_id(_doc) == run_id and (not run_id.is_empty() or _legacy_bytes == legacy)
 
 
+func end_owed() -> bool:
+	return _end_owed
+
+
+# Only a final game outcome should be retried. A manual clear is a single attempt.
+func end_run() -> bool:
+	_clear_retry = ""
+	var ended := clear()
+	_end_owed = not ended and _slot == "run" and not _clear_retry.is_empty()
+	return ended
+
+
+func flush_end() -> bool:
+	if _end_owed:
+		end_run()
+	return not _end_owed
+
+
 func load() -> Dictionary:
+	if not flush_end():
+		refusal = REFUSED_ENDED
+		return {}
 	var set_aside := refusal == REFUSED_CHANGED
 	var read := _read()
 	var state: String = read["state"]
@@ -115,7 +138,6 @@ func replace(doc: Dictionary) -> String:
 
 
 func _write_slot(doc: Dictionary, replacing: bool) -> String:
-	last_error = ""
 	if SAVE_BLOCKERS.has(refusal):
 		last_error = "not saving: %s" % _refusal_why
 		return refusal
@@ -124,6 +146,9 @@ func _write_slot(doc: Dictionary, replacing: bool) -> String:
 	if (replacing and doc_id.is_empty()) or not SafeStore.all_finite(next) or not _valid_run(next):
 		last_error = "not saving: invalid run document"
 		return REFUSED_WRITE
+	if not flush_end():
+		return _clear_retry
+	last_error = ""
 	var read := _read()
 	var state: String = read["state"]
 	if state == "newer":
@@ -206,6 +231,8 @@ func _write_slot(doc: Dictionary, replacing: bool) -> String:
 
 
 func restore_prev() -> bool:
+	if not flush_end():
+		return false
 	last_error = ""
 	var prev_path := path + ".prev"
 	var back := _read_prev()
@@ -268,14 +295,17 @@ func restore_prev() -> bool:
 
 
 func clear() -> bool:
+	_clear_retry = ""
 	var read := _read()
 	var state: String = read["state"]
 	if state == "ok":
 		var disk_gen: int = read["generation"]
 		if not _owns_disk_run(read) or disk_gen > _generation:
 			last_error = "not clearing: another run now owns %s" % path
+			_end_owed = false
 			return false
 		if not _can_increment(_generation):
+			_end_owed = false
 			return false
 		var generation_after := _generation + 1
 		var own_id := _run_id(_doc)
@@ -285,16 +315,22 @@ func clear() -> bool:
 		var wrote := SafeStore.write_atomic(path, JSON.stringify(tomb, "  ", true, true))
 		if wrote != OK:
 			last_error = "could not write %s: %s" % [path, error_string(wrote)]
+			_clear_retry = REFUSED_WRITE
 			return false
 		_bind("tombstone", generation_after, {}, own_id)
 		_drop_stale_prev(own_id, read["bytes"])
 	elif state == "tombstone":
 		last_error = "not clearing: the run in %s is already ended" % path
+		_end_owed = false
 		return false
 	else:
 		# Only an explicit clear after a refusal may set a future save aside.
 		if state != "missing" and (state != "newer" or refusal != REFUSED_NEWER or SafeStore.quarantine(path).is_empty()):
 			last_error = "not clearing: %s" % read["why"]
+			if state == "io_error" and _slot == "run":
+				_clear_retry = REFUSED_READ
+			else:
+				_end_owed = false
 			return false
 		_bind("empty", 0)
 	refusal = ""
@@ -340,6 +376,7 @@ func _bind(slot: String, gen: int, doc := {}, ended_id := "", bytes := PackedByt
 	_doc = doc
 	_ended_id = ended_id
 	_legacy_bytes = bytes if slot == "run" and _run_id(doc).is_empty() else PackedByteArray()
+	_end_owed = false
 
 
 func _bind_live(generation: int, run: Dictionary, encoded: String) -> void:

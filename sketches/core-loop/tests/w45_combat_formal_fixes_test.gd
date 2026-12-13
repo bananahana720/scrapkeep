@@ -32,6 +32,16 @@ class SpendRefusal extends RunStore:
 		return super(doc)
 
 
+class ClearRefusal extends RunStore:
+	var block_clear := false
+
+	func clear() -> bool:
+		if block_clear:
+			last_error = "clear refused"
+			return false
+		return super.clear()
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -259,9 +269,15 @@ func _test_es1_owed_death_save_spend() -> void:
 	DirAccess.remove_absolute(SAVE_DIR)
 
 
-# --- ES-2: Refused spend write then refused tombstone still flushes spend on exit ---
-
+# An earned save and the following death both need to survive a write outage.
 func _test_es2_refused_clear_keeps_save_spend() -> void:
+	for still_blocked in [false, true]:
+		await _exit_after_death(still_blocked)
+	_clean_save_dir()
+	DirAccess.remove_absolute(SAVE_DIR)
+
+
+func _exit_after_death(still_blocked: bool) -> void:
 	_clean_save_dir()
 	var tmp := SafeStore.tmp_path(SAVE_PATH)
 	var game := Game.new()
@@ -271,6 +287,8 @@ func _test_es2_refused_clear_keeps_save_spend() -> void:
 	await process_frame
 	game.ctx.calm = true
 	game.player.source = Intent.Scripted.new()
+	var slot := ClearRefusal.new(SAVE_PATH)
+	game.flow.store = slot
 	game.flow.press_start()
 	game.flow.choose_class(1)
 	for i in 5:
@@ -293,32 +311,32 @@ func _test_es2_refused_clear_keeps_save_spend() -> void:
 		and game.flow.store_error == "clear_failed" and game.flow._save_spend_owed
 		and not RunStore.new(SAVE_PATH).load().is_empty())
 
-	# Disk recovers before clean exit: _exit_tree flushes the held spend to disk.
 	DirAccess.remove_absolute(tmp)
+	slot.block_clear = still_blocked
 	game.free()
 	await process_frame
-	_t.check("ES-2: exit after refused clear flushes death_save_spent to disk",
-		bool(RunStore.new(SAVE_PATH).load().get("death_save_spent", false)))
-
-	# Fresh launch Continue loads the dead run with its earned save already spent.
-	var game2 := Game.new()
-	game2.test_mode = true
-	game2.run_store_path = SAVE_PATH
-	root.add_child(game2)
+	var disk := RunStore.new(SAVE_PATH)
+	var saved := disk.load()
+	var next := Game.new()
+	next.test_mode = true
+	next.run_store_path = SAVE_PATH
+	root.add_child(next)
 	await process_frame
-	game2.ctx.calm = true
-	game2.player.source = Intent.Scripted.new()
-	var resumed: bool = game2.flow.resume_run()
-	game2.build.recompute()
-	_t.check("ES-2: Continue in new process sees death_save_spent == true",
-		resumed and game2.run.death_save_spent and game2.run.parts.has("spare_frame"))
-	game2.run.damage(99999.0, "test")
-	_t.check("ES-2: killing hit after Continue ends run (no second free life)",
-		not game2.run.alive() and game2.flow.state_name() == "summary" and game2.run.over)
-	game2.free()
+	next.ctx.calm = true
+	next.player.source = Intent.Scripted.new()
+	if still_blocked:
+		_t.check("ES-2: if only the spend is writable, exit records it", bool(saved.get("death_save_spent", false)))
+		var resumed: bool = next.flow.resume_run()
+		next.build.recompute()
+		_t.check("ES-2: Continue keeps the frame spent", resumed and next.run.death_save_spent and next.run.parts.has("spare_frame"))
+		next.run.damage(99999.0, "test")
+		_t.check("ES-2: the next killing hit ends the run",
+			not next.run.alive() and next.flow.state_name() == "summary" and next.run.over)
+	else:
+		_t.check("ES-2: recovery before exit records the death", saved.is_empty() and disk.refusal == RunStore.REFUSED_ENDED)
+		_t.check("ES-2: the next launch cannot Continue the ended run", not next.flow.continue_ready and not next.flow.resume_run())
+	next.free()
 	await process_frame
-	_clean_save_dir()
-	DirAccess.remove_absolute(SAVE_DIR)
 
 
 # --- ES-3: Refused spend write then refused restart keeps spend owed without poisoning the new run ---

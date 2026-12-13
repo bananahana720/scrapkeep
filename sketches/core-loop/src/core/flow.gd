@@ -177,11 +177,11 @@ func _scene_boss() -> Node:
 # Settle threaded boss loads before teardown; unsettled loader threads abort Godot on quit (exit 134).
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
-		_flush_save_spend()
+		_flush_pending()
 
 
 func _exit_tree() -> void:
-	_flush_save_spend()
+	_flush_pending()
 	for path in _boss_reads:
 		var script = _boss_reads[path]
 		if script == null and ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_INVALID_RESOURCE:
@@ -304,7 +304,7 @@ func _is_bot() -> bool:
 
 func show_title() -> void:
 	_pending_replace = ""
-	_flush_save_spend()
+	_flush_pending()
 	_drop_lap()
 	ctx.player.set_frozen(true)
 	state = TITLE
@@ -424,7 +424,7 @@ func choose_run_tier(value: int, check_unlock := true) -> bool:
 func _begin_run(chosen: Resource) -> void:
 	_untake()
 	_pending_replace = ""
-	_flush_save_spend()
+	_flush_pending()
 	if store == null:
 		_owed_entrance = {}
 	in_arena = false
@@ -476,7 +476,7 @@ func saved_run() -> Dictionary:
 	var doc: Dictionary = store.load()
 	if doc.is_empty():
 		# A read error may pass. Losing the slot must also end its claim on a spare frame.
-		if store.refusal != RunStore.REFUSED_READ:
+		if store.refusal != RunStore.REFUSED_READ and not _store_end_owed():
 			_owed_entrance = {}
 		if store.refusal == RunStore.REFUSED_CHANGED or (store.refusal == "" and store.last_error != ""):
 			saved_run_cause = "unreadable"
@@ -542,7 +542,7 @@ func resume_run() -> bool:
 		_entrance = doc
 		if _save_spend_owed:
 			_owed_entrance = doc.duplicate(true)
-		_flush_save_spend()
+		_flush_pending()
 		if ctx.run.extra.has(BOSS_WON_KEY):
 			_resume_after_boss(Vector3(p[0], p[1], p[2]))
 		else:
@@ -601,7 +601,16 @@ func _owns_run(run_id: String) -> bool:
 	return not store is RunStore or store.owns_run(run_id, _legacy_owner)
 
 
-func _flush_save_spend() -> void:
+func _store_end_owed() -> bool:
+	return store is RunStore and store.end_owed()
+
+
+func _flush_pending() -> void:
+	if _store_end_owed():
+		if not store.flush_end():
+			return
+		if store_error == "clear_failed":
+			store_error = ""
 	if not _save_spend_owed or store == null:
 		return
 	# A spend can update an entrance, never recreate a lost or abandoned one.
@@ -659,7 +668,7 @@ func _save(doc: Dictionary) -> void:
 			doc["death_save_spent"] = true
 		elif replacing:
 			# A displaced run must already include its spent life when it becomes the backup.
-			_flush_save_spend()
+			_flush_pending()
 			if _save_spend_owed:
 				return
 	persist_companion()
@@ -726,7 +735,7 @@ func run_key() -> int:
 func retry_stage() -> void:
 	if not ctx.run.has_snapshot() or state == TITLE or state == CLASS_SELECT or state == SUMMARY or state == VICTORY or state == LAP:
 		return
-	_flush_save_spend()
+	_flush_pending()
 	if in_arena:
 		_retry_arena()
 		return
@@ -1156,6 +1165,7 @@ func _close_lap() -> void:
 	if is_instance_valid(lap):
 		lap_stats = lap.stats()
 	ctx.player.set_frozen(true)
+	_flush_pending()
 	_set_state(SUMMARY)
 	_roll_ending()
 
@@ -1184,16 +1194,19 @@ func _record_end(won: bool) -> void:
 	_pending_replace = ""
 	ctx.run.end_ride()
 	persist_companion()
-	if store != null and store.refusal in ["", RunStore.REFUSED_READ]:
+	if store != null and store.refusal in ["", RunStore.REFUSED_READ, RunStore.REFUSED_ENDED]:
 		if _owns_run(ctx.run.run_id):
-			if store.clear():
+			var cleared: bool = store.end_run() if store is RunStore else store.clear()
+			if cleared:
 				_owed_entrance = {}
+				store_error = ""
 			else:
 				push_warning("flow: run save not cleared: %s" % store.last_error)
-				_flush_save_spend()
+				if not _store_end_owed():
+					_flush_pending()
 				store_error = "clear_failed"
-		elif _save_spend_owed:
-			_flush_save_spend()
+		else:
+			_flush_pending()
 	else:
 		_owed_entrance = {}
 
