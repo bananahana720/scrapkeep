@@ -205,6 +205,9 @@ func _run() -> void:
 	game.free()
 
 	await _test_session()
+	await process_frame
+	await _test_boot_dev_console(true)
+	await _test_boot_dev_console(false)
 	quit(_t.verdict())
 
 
@@ -332,6 +335,97 @@ func _test_session() -> void:
 	var ok_res: Dictionary = session.assert_ok("assert finite")
 	_t.check("DevSession.assert_ok succeeds", ok_res.ok, str(ok_res))
 	session.close()
+
+
+func _test_boot_dev_console(use_card: bool) -> void:
+	var label := "card boot" if use_card else "sync boot"
+	var tmp_dir := "user://dev_boot_%s_%d" % ["card" if use_card else "sync", OS.get_process_id()]
+	var g_tmp := ProjectSettings.globalize_path(tmp_dir)
+	DirAccess.make_dir_recursive_absolute(g_tmp)
+	var state := {
+		"game": null,
+		"hook_count": 0,
+		"title_events": 0,
+		"title_events_at_hook": -1,
+		"handed_off": false,
+		"handed_off_on_deferred": false,
+		"can_process_on_deferred": false,
+		"current_on_deferred": false,
+		"flow_on_deferred": "",
+		"done": false,
+		"receipt": {},
+	}
+	var on_added := func(node: Node):
+		if node.name == "Game" and node.get_parent() == root and state["game"] == null:
+			var boot_node = node
+			state["game"] = boot_node
+			boot_node.dev = true
+			boot_node.storage_dir = tmp_dir
+			boot_node.run_store_path = tmp_dir.path_join("run.json")
+			boot_node.child_entered_tree.connect(func(child: Node):
+				if child.name == "GameEvents":
+					var events_node = child
+					events_node.flow_changed.connect(func(flow_state: String):
+						if flow_state == "title":
+							state["title_events"] = int(state["title_events"]) + 1)
+				elif child.get_script() == DevConsole:
+					state["hook_count"] = int(state["hook_count"]) + 1
+					state["title_events_at_hook"] = int(state["title_events"])
+					_run_boot_scenario.call_deferred(boot_node, child, state, use_card))
+	node_added.connect(on_added)
+	var boot = load("res://src/boot/boot.tscn").instantiate()
+	boot.force_card = use_card
+	boot.force_sync = not use_card
+	boot.handed_off.connect(func(_handed: Node): state["handed_off"] = true)
+	root.add_child(boot)
+	for i in 4000:
+		if bool(state["done"]):
+			break
+		await process_frame
+	node_added.disconnect(on_added)
+	var boot_game = state["game"]
+	var receipt: Dictionary = state["receipt"]
+	var want_stage := 2 if use_card else 1
+	_t.check("%s hands off the game and hooks DevConsole once" % label,
+		boot_game != null and int(state["hook_count"]) == 1,
+		"game=%s hooks=%d" % [boot_game != null, int(state["hook_count"])])
+	_t.eq("%s hooks DevConsole only after show_title" % label, int(state["title_events_at_hook"]), 1)
+	_t.check("%s runs deferred console script after boot hand-off with game live" % label,
+		bool(state["handed_off_on_deferred"]) and bool(state["can_process_on_deferred"]) and bool(state["current_on_deferred"]) and String(state["flow_on_deferred"]) == "title",
+		"handed_off=%s can_process=%s current=%s flow=%s" % [state["handed_off_on_deferred"], state["can_process_on_deferred"], state["current_on_deferred"], state["flow_on_deferred"]])
+	_t.check("%s deferred script survives through run and pick without title reset" % label,
+		bool(state["done"]) and bool(receipt.get("ok", false)) and boot_game != null and boot_game.flow.in_play() and int(boot_game.run.stage) == want_stage and int(state["title_events"]) == 1,
+		"done=%s ok=%s flow=%s stage=%s title_events=%d receipt=%s" % [
+			state["done"], receipt.get("ok", false),
+			boot_game.flow.state_name() if boot_game != null else "null",
+			boot_game.run.stage if boot_game != null else -1,
+			int(state["title_events"]), str(receipt)])
+	Engine.time_scale = 1.0
+	paused = false
+	if is_instance_valid(boot):
+		boot.free()
+	if boot_game != null and is_instance_valid(boot_game):
+		var boot_console = boot_game.get_node_or_null("DevConsole")
+		if boot_console != null and is_instance_valid(boot_console):
+			boot_console.free()
+		boot_game.free()
+	await process_frame
+	_rm_dir_recursive(g_tmp)
+
+
+func _run_boot_scenario(boot_game, console_node, state: Dictionary, check_stage_jump: bool) -> void:
+	state["handed_off_on_deferred"] = bool(state["handed_off"])
+	state["can_process_on_deferred"] = boot_game.can_process()
+	state["current_on_deferred"] = current_scene == boot_game
+	state["flow_on_deferred"] = boot_game.flow.state_name()
+	var steps: Array = ["calm on", "god on", "run 1", "wait 3", "pick 1"]
+	if check_stage_jump:
+		steps.append_array(["stage flume", "assert stage 2"])
+	else:
+		steps.append("assert stage 1")
+	steps.append("assert finite")
+	state["receipt"] = await console_node.agent.run_scenario(steps, {"reset_assertions": true})
+	state["done"] = true
 
 
 static func _rm_dir_recursive(dir_path: String) -> void:

@@ -387,8 +387,6 @@ func _prepare_controls() -> void:
 	var auto_pause: Node = load("res://src/ui/auto_pause.gd").new()
 	add_child(auto_pause)
 	auto_pause.setup(self)
-	if dev and not test_mode:
-		load("res://src/dev/dev_console.gd").hook(self)
 	if test_mode:
 		menu_modules()
 	else:
@@ -424,6 +422,8 @@ func _prepare_title() -> void:
 		add_child(sitting_notes)
 	if FrameLog.wanted() and not test_mode:
 		add_child(FrameLog.new())
+	if dev and not test_mode:
+		load("res://src/dev/dev_console.gd").hook(self)
 	if _launch_flag("--boot-profile"):
 		_profile_first_frames()
 
