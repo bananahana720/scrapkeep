@@ -168,7 +168,7 @@ func _pilots() -> void:
 			off.append(speaker)
 	t.check("a pilot talks in the notes of their own motif, and chirps its first and last", off.is_empty(), "off their motif: %s" % [off])
 	var voices: Array = Harmony.CLASS_MOTIFS.map(func(speaker: String): return Bank._caller_voice(speaker))
-	t.eq("each pilot on an instrument of their own", voices, ["bell", "clav", "tom", "fbass", "keys", "chime"])
+	t.eq("each pilot on an instrument of their own", voices, ["bell", "clav", "tom", "fbass", "keys", "chime", "mallet"])
 	var bends: Array = Harmony.CLASS_MOTIFS.map(func(speaker: String): return Bank._say_plan(speaker, LINE)[0].filter(func(blip: Array): return float(blip[4]) != 0.0).size())
 	t.check("the crew bend their notes", bends.min() > 5, "bent letters per pilot %s" % [bends])
 	var gaps: Array = ["rivet", "kest"].map(func(speaker: String):

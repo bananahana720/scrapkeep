@@ -264,7 +264,7 @@ const CALLERS := {
 	"tarn": {"motif": "tarn", "voice": "fbass", "lift": 12, "pace": 1.3, "bend": 0.7, "mouth": 1.2, "db": 2.0},
 	"tally": {"motif": "tally", "lift": 12, "bend": 0.5, "loose": 0.0, "mouth": 1.35, "drop": -12, "db": 4.0},
 	"cannon": {"motif": "cannon", "lift": 12, "bend": 1.5},
-	"patch": {"motif": "patch", "voice": "clav", "lift": 12, "pace": 0.9, "bend": 1.2, "mouth": 1.25, "drop": -12, "db": 2.5},
+	"patch": {"motif": "patch", "voice": "mallet", "lift": 12, "pace": 0.9, "bend": 1.2, "mouth": 1.25, "drop": -12, "db": 2.5},
 	"pump_crew": {"root": 62, "voice": "mallet", "bend": 1.0, "second": -3, "mouth": 1.2, "db": 7.0},
 	"flume_crew": {"root": 64, "voice": "mallet", "bend": 1.0, "second": -3, "mouth": 1.25, "db": 5.5},
 	"signal_crew": {"root": 67, "voice": "mallet", "bend": 1.0, "second": -3, "mouth": 1.3, "db": 5.0},
@@ -524,7 +524,6 @@ static func pilot_quote_id(class_id: String) -> String:
 	return PILOT_QUOTE + class_id
 
 
-const EXTRA_MOTIFS := {}
 const PILOT_ALIASES := {"line_splicer": "patch", "unsigned": "patch"}
 
 
@@ -549,32 +548,11 @@ static func _pilot_key(class_id: String) -> String:
 
 
 static func _motif_row(id: String) -> Dictionary:
-	var key := _pilot_key(id)
-	if EXTRA_MOTIFS.has(key):
-		return EXTRA_MOTIFS[key]
-	return Harmony.motif_or_first(key)
+	return Harmony.motif_or_first(_pilot_key(id))
 
 
 static func _motif_cells(id: String) -> Array:
-	var key := _pilot_key(id)
-	if EXTRA_MOTIFS.has(key):
-		return EXTRA_MOTIFS[key].get("cells", [])
-	return Harmony.motif(key).get("cells", [])
-
-
-static func _mind_quote_cells(class_id: String) -> Array:
-	var key := _pilot_key(class_id)
-	if not EXTRA_MOTIFS.has(key):
-		return Harmony.mind_quote(key)
-	var cells: Array = EXTRA_MOTIFS[key].get("cells", [])
-	if cells.is_empty():
-		return []
-	var pivot: int = int(cells[0][1])
-	var quote: Array = []
-	for cell in cells:
-		quote.append([cell[0], 2 * pivot - int(cell[1]), cell[2]])
-	quote[quote.size() - 1][1] -= 1
-	return quote
+	return Harmony.motif(_pilot_key(id)).get("cells", [])
 
 
 static func pilot_quote_score(class_id: String) -> Array:
@@ -2355,13 +2333,13 @@ static func _swarm_scatter() -> PackedFloat32Array:
 
 static func _mind_quote(class_id: String) -> PackedFloat32Array:
 	var score: Array = []
-	for cell in _mind_quote_cells(class_id):
+	for cell in Harmony.mind_quote(_pilot_key(class_id)):
 		score.append([int(cell[0]), int(cell[1]) + 12, int(cell[2]) + 2, "chime", 0.7])
 	return Synth.render_score(score, 2.4)
 
 
 static func _mind_wrong(class_id: String) -> PackedFloat32Array:
-	var quote: Array = _mind_quote_cells(class_id)
+	var quote: Array = Harmony.mind_quote(_pilot_key(class_id))
 	var wrong: int = (int(quote[-1][1]) if not quote.is_empty() else 61) + 12
 	return _mix([[_cut(_n("bell", wrong), 1.6), 0, 0.8], [_fm(1.6, _hz(wrong - 6), 1.0, 0.4, 1.6, -1.0), 0, 0.5],
 		[_tone(1.2, _hz(wrong - 18), _hz(wrong - 19), "sine", 2.0), Synth.seconds(0.1), 0.6], [Synth.drum("crash"), 0, 0.25]])
@@ -3091,7 +3069,7 @@ static func _caller_notes(speaker: String) -> Array:
 static func _caller_voice(speaker: String) -> String:
 	var row := _caller(speaker)
 	var motif_id := String(row.get("motif", ""))
-	var fallback := String(EXTRA_MOTIFS[motif_id].get("voice", "")) if EXTRA_MOTIFS.has(motif_id) else String(Harmony.motif(motif_id).get("voice", ""))
+	var fallback := String(Harmony.motif(motif_id).get("voice", ""))
 	return row.get("voice", fallback)
 
 
@@ -3367,20 +3345,20 @@ static func _motif_cue_parts(id: String) -> Array:
 	for cue in MOTIF_CUES:
 		var raw := id.trim_prefix(String(cue) + "_")
 		var motif := _pilot_key(raw)
-		if id.begins_with(String(cue) + "_") and (motif in Harmony.CLASS_MOTIFS or Harmony.motif(motif).get("family", "") == "class" or EXTRA_MOTIFS.has(motif)):
+		if id.begins_with(String(cue) + "_") and motif in Harmony.CLASS_MOTIFS:
 			return [cue, motif]
 	return []
 
 
 static func motif_cue_notes(motif: String) -> Array:
 	var key := _pilot_key(motif)
-	var row: Dictionary = EXTRA_MOTIFS[key] if EXTRA_MOTIFS.has(key) else Harmony.MOTIFS.get(key, NEUTRAL_MOTIF)
+	var row: Dictionary = Harmony.MOTIFS.get(key, NEUTRAL_MOTIF)
 	return (row["cells"] as Array).map(func(cell): return int(cell[1]))
 
 
 static func _motif_cue(cue: String, motif: String) -> PackedFloat32Array:
 	var key := _pilot_key(motif)
-	var row: Dictionary = EXTRA_MOTIFS[key] if EXTRA_MOTIFS.has(key) else Harmony.MOTIFS.get(key, NEUTRAL_MOTIF)
+	var row: Dictionary = Harmony.MOTIFS.get(key, NEUTRAL_MOTIF)
 	var voice := String(row["voice"])
 	var notes := motif_cue_notes(motif)
 	var unique: Array = []

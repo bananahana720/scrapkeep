@@ -6,6 +6,7 @@ const Synth := preload("res://src/presentation/synth.gd")
 const Rows := preload("res://src/presentation/rows.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const MixRows := preload("res://src/presentation/mix_rows.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
 const Harmony := preload("res://src/presentation/harmony.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 
@@ -144,15 +145,18 @@ func _w46_own(tables: Dictionary, blip: int) -> void:
 # class row's in Harmony.MOTIFS, and no two classes' versions bake the same. The stinger lands on the beat: it
 # reaches within 10 dB of its peak no later than the special_fire it replaced does (or 10 ms, if that is later).
 func _motifs() -> void:
+	var pilots := ClassDef.all().map(func(pilot): return pilot.motif)
+	_t.eq("every pilot has a class motif in roster order", Harmony.CLASS_MOTIFS, pilots)
+	var ready := Audio._sound_ids()
 	var fire_attack := _attack_s(SfxBank.samples("special_fire"))
 	var looped := 0
 	for cue in MOTIF_STANDINS:
 		var bakes := {}
-		for motif in Harmony.CLASS_MOTIFS:
+		for motif in pilots:
 			looped += 1
 			var id := SfxBank.motif_cue_id(cue, motif)
 			_t.eq("%s resolves to %s" % [cue, id], Rows.resolve(cue, {"motif": motif}), id)
-			_t.check("%s is baked at startup, not on its first play" % id, id in Audio._sound_ids())
+			_t.check("%s is baked at startup, not on its first play" % id, id in ready)
 			var cells: Array = (Harmony.MOTIFS[motif]["cells"] as Array).map(func(c): return int(c[1]))
 			_t.eq("%s plays %s's own motif notes" % [id, motif], SfxBank.motif_cue_notes(motif), cells)
 			_t.check("%s has a recipe at %s's level" % [id, cue], SfxBank.has_recipe(id) and is_equal_approx(SfxBank.trim_db(id), SfxBank.trim_db(cue)))
@@ -166,7 +170,7 @@ func _motifs() -> void:
 				var attack := _attack_s(buf)
 				print("ATTACK %s %.1f ms, special_fire %.1f ms" % [id, attack * 1000.0, fire_attack * 1000.0])
 				_t.check("%s lands on the beat" % id, attack <= maxf(fire_attack, 0.01), "%.1f ms vs special_fire %.1f ms" % [attack * 1000.0, fire_attack * 1000.0])
-	_t.check("the motif loop ran over 3 cues x 6 classes", looped == 18, str(looped))
+	_t.eq("every playable pilot gets all three performance cues", looped, pilots.size() * 3)
 
 
 # The seconds until a bake first reaches within 10 dB of its peak.

@@ -105,7 +105,7 @@ const MOTIFS := {
 	"swarm": {"family": "ancient", "cells": [[0, 79, 16]], "chord": [74, 79, 84, 89], "voice": "buzz"},
 	"mind": {"family": "ancient", "cells": [], "voice": "chime"},
 }
-const CLASS_MOTIFS := ["sable", "rivet", "kest", "tarn", "tally", "cannon"]
+const CLASS_MOTIFS := ["sable", "rivet", "kest", "tarn", "tally", "cannon", "patch"]
 
 
 static func family_note(family: String) -> int:
