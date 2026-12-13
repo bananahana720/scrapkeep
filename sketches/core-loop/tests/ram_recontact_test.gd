@@ -61,6 +61,8 @@ func _pass(at: Vector3, heft: float, hz: int) -> float:
 	victim.hp = 1000.0
 	victim.max_hp = 1000.0
 	await _advance(0.1)
+	# Each pass starts with the full one-second hitstop budget.
+	_game.presentation.juice.reset_stops()
 	var origin := victim.global_position
 	var velocity := Vector3.RIGHT * 16.0
 	var point: Vector3 = terrain.drop_point(at.x - 7.0, at.z, 1.6) + Vector3.UP * 0.2

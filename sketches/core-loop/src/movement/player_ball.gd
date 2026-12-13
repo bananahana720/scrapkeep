@@ -1361,8 +1361,17 @@ func _build_bow() -> void:
 	_bow.body_entered.connect(_on_bow_entered)
 
 
+# Light pass-through uses the base cruise threshold even with faster gear.
+func _at_ram_speed(speed: float) -> bool:
+	return speed >= SpeedTier.MULTIPLES[SpeedTier.CRUISE] * tuning.tier_cruise()
+
+
+func _bow_ready() -> bool:
+	return state.tier >= SpeedTier.CRUISE or _at_ram_speed(state.planar_speed())
+
+
 func _on_bow_entered(body: Node3D) -> void:
-	if _frozen or state.tier < SpeedTier.CRUISE or body == null or not body.is_in_group("enemy"):
+	if _frozen or not _bow_ready() or body == null or not body.is_in_group("enemy"):
 		return
 	if _crushing.has(body.get_instance_id()):
 		return
@@ -1378,7 +1387,7 @@ func _flush_bow() -> void:
 
 func _recheck_bow() -> void:
 	# The overlap list still belongs to the previous position during a teleport.
-	if _bow == null or _rigid.placing or _frozen or state.tier < SpeedTier.CRUISE:
+	if _bow == null or _rigid.placing or _frozen or not _bow_ready():
 		return
 	var bodies := _bow.get_overlapping_bodies()
 	if bodies.size() > 1:
@@ -1397,9 +1406,11 @@ func _recheck_bow() -> void:
 
 
 func should_bowl_swarm(body: Node3D, speed: float) -> bool:
-	if body == null or not is_instance_valid(body) or not body.is_in_group("enemy"):
-		return false
-	if SpeedTier.of(speed, tuning.tier_cruise()) < SpeedTier.CRUISE:
+	return _at_ram_speed(speed) and _can_bowl(body)
+
+
+func _can_bowl(body: Node3D) -> bool:
+	if not is_instance_valid(body) or not body.is_in_group("enemy"):
 		return false
 	if _rebounds_off(body):
 		return false
@@ -1421,14 +1432,14 @@ func _step_crush_timers(delta: float) -> void:
 
 
 func _try_crush(body: Node3D) -> void:
-	if _frozen or not body.is_in_group("enemy") or state.tier < SpeedTier.CRUISE:
+	if _frozen or not body.is_in_group("enemy"):
 		return
 	var id := body.get_instance_id()
 	if _crushing.has(id):
 		return
 	var speed := planar_velocity().length()
 	var bowl := should_bowl_swarm(body, speed)
-	if not bowl and (not crush_check.is_valid() or not crush_check.call(body, RAM, speed)):
+	if not bowl and (state.tier < SpeedTier.CRUISE or not crush_check.is_valid() or not crush_check.call(body, RAM, speed)):
 		return
 	_crushing[id] = true
 	_crush_left[id] = CRUSH_PASS
@@ -2048,29 +2059,23 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		refresh_air()
 		kit.rewind_left = 0.0
 		state.impact = maxf(state.impact, -before.y)
-		if not _rigid.launched_clear(normal):
-			set_velocity_now(Vector3(before.x, tuning.f("jump_speed") * 0.95, before.z))
+		var out: Vector3 = _rigid.stomp_exit(before, tuning.f("jump_speed") * 0.95)
+		if not Augments.holding(kit) and not state.velocity.is_equal_approx(out):
+			set_velocity_now(out)
 		enemy.knock(away * 0.6 + Vector3.DOWN * 0.2, 7.0 * _landing_mult)
 		shockwave.emit(enemy.global_position, 0.6)
 		_strike_body(enemy, STOMP, -before.y, -before.y)
 		redline.spend(STOMP, ball_position(), _landing_force(STOMP, -before.y))
 	elif _rebounds_off(enemy) and before.dot(normal) < -Contact.MIN_CLOSING:
 		_rebound(enemy, normal, before, planar, away)
-	elif should_bowl_swarm(enemy, planar):
-		var eid := enemy.get_instance_id()
-		_crushing[eid] = true
-		_crush_left[eid] = CRUSH_PASS
-		exceptions.hold(enemy)
-		if not _rigid.launched_clear(normal):
-			_rigid.set_velocity_now(before)
-		var shove: float = Augments.RAM_KNOCK * _landing_mult if enemy.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, planar, heft(), _landing_mult)
-		enemy.knock(away + Vector3.UP * 0.35, shove)
-		enemy.flash()
-		shockwave.emit(enemy.global_position, 1.0)
-		_strike_body(enemy, RAM, planar, -before.dot(normal))
-		_bowl_if_killed(enemy, away, shove)
-		redline.spend(RAM, ball_position(), _landing_force(RAM, planar))
-	elif SpeedTier.of(planar, tuning.tier_cruise()) >= SpeedTier.CRUISE:
+	elif _at_ram_speed(planar):
+		if _can_bowl(enemy):
+			var eid := enemy.get_instance_id()
+			_crushing[eid] = true
+			_crush_left[eid] = CRUSH_PASS
+			exceptions.hold(enemy)
+			if not _rigid.launched_clear(normal):
+				_rigid.set_velocity_now(before)
 		var shove: float = Augments.RAM_KNOCK * _landing_mult if enemy.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, planar, heft(), _landing_mult)
 		enemy.knock(away + Vector3.UP * 0.35, shove)
 		enemy.flash()
@@ -2142,7 +2147,7 @@ func _rebound(enemy: Node3D, normal: Vector3, before: Vector3, planar: float, aw
 	enemy.knock(away + Vector3.UP * 0.2, 6.0 * _landing_mult)
 	enemy.flash()
 	shockwave.emit(enemy.global_position, 0.8)
-	if SpeedTier.of(planar, tuning.tier_cruise()) >= SpeedTier.CRUISE:
+	if _at_ram_speed(planar):
 		_strike_body(enemy, RAM, planar, -before.dot(normal))
 		_bowl_if_killed(enemy, away, Contact.ram_knock(Augments.RAM_KNOCK, planar, heft(), _landing_mult))
 		redline.spend(RAM, ball_position(), _landing_force(RAM, planar))

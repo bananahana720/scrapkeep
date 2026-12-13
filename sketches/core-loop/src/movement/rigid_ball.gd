@@ -229,6 +229,9 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 			body_state.apply_central_force(press * mass)
 	external_accel = Vector3.ZERO
 
+	# Passive drag isn't a change of heading chosen by a launch.
+	if not _launched:
+		_solved = body_state.linear_velocity
 	Augments.apply(kit, state, tuning, intent, drive_basis, body_state)
 	_launched = _launched or held or (kit != null and kit.line_state == Augments.LINE_SMASH)
 	if not body_state.linear_velocity.is_finite():
@@ -264,10 +267,23 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	_land_held(body_state)
 
 
+func _contact_launch() -> bool:
+	return _launched and contact_velocity.is_finite() and _submitted.is_finite()
+
+
+# A jump can add lift without choosing the direction Jolt deflected the ball.
+func stomp_exit(before: Vector3, lift: float) -> Vector3:
+	var out := Vector3(before.x, lift, before.z)
+	if _contact_launch():
+		if not is_equal_approx(_submitted.x, _solved.x) or not is_equal_approx(_submitted.z, _solved.z):
+			out = _submitted
+		out.y = maxf(_submitted.y, lift)
+	return out
+
+
 # A launch applied after Jolt solved the contact can already be carrying the ball clear.
 func launched_clear(normal: Vector3) -> bool:
-	return _launched and contact_velocity.is_finite() and _submitted.is_finite() \
-		and _submitted.dot(normal) > maxf(0.0, _solved.dot(normal))
+	return _contact_launch() and _submitted.dot(normal) > maxf(0.0, _solved.dot(normal))
 
 
 func _watch_bumps(body_state: PhysicsDirectBodyState3D, origin: Vector3, delta: float) -> void:

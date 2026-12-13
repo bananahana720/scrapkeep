@@ -57,6 +57,12 @@ func _run() -> void:
 		await _turn_on_contact(hz)
 		await _held_haul(hz)
 		await _shoulder_stomp(hz)
+		await _launch_stomp(hz, "surge", false)
+		for move in ["surge", "sprint", "jump"]:
+			await _launch_stomp(hz, move, true)
+		await _launch_stomp(hz, "sprint", true, 32.0)
+		for pilot in ["runner_gunner", "pylon_engineer", "tally", "tarn"]:
+			await _gear_bowl(hz, pilot)
 		await _live_push(hz)
 		await _instant_push(hz, false)
 		await _instant_push(hz, true)
@@ -179,6 +185,81 @@ func _held_haul(hz: int) -> void:
 	t.near("haul reports the bounce on contact at %d Hz" % hz, player.state.velocity.y, player.tuning.f("jump_speed") * 0.95, 0.001)
 	await physics_frame
 	t.near("held stomp keeps its bounce at %d Hz" % hz, player.body().linear_velocity.y, player.tuning.f("jump_speed") * 0.95, 0.001)
+	world.free()
+
+
+# Only Surge changes horizontal speed. An ordinary sprint and jump keep the roll.
+func _launch_stomp(hz: int, move: String, shoulder: bool, across := 0.0) -> void:
+	_start(Vector3(12, -8, across) if shoulder else Vector3(10, -10, 0), "tally" if move == "surge" else "runner_gunner")
+	var label := "%s on %s stomp at %d Hz" % [move, "shoulder" if shoulder else "top", hz]
+	if across > 0.0:
+		label += " with sideways speed"
+	var launches := []
+	if move == "jump":
+		player.events.jumped.connect(func(_air): launches.append(Engine.get_physics_frames()))
+	else:
+		player.events.dashed.connect(func(_dir): launches.append(Engine.get_physics_frames()))
+	await physics_frame
+	var dt := 1.0 / hz
+	var v: Vector3 = player.state.velocity
+	var travel: Vector3 = v * (2.0 * dt) + Vector3.DOWN * 2.0 * player.tuning.f("gravity") * dt * dt
+	var offset := Vector3(1.8, -0.78, 0.5 * v.z * dt) if shoulder else Vector3(2.0 * v.x * dt, -2.0 - 0.5 * v.y * dt, 0)
+	var post := Post.new(player.shown_position() + travel + offset)
+	world.add_child(post)
+	await physics_frame
+	await physics_frame
+	var incoming: Vector3 = player.state.velocity
+	if move == "jump":
+		player.source.press = {"jump_pressed": true}
+	else:
+		player.source.press = {"shift_pressed": true}
+		player.source.hold = {"shift_held": true}
+	await physics_frame
+	t.check(label + " coincides with contact", post.tick >= 0 and launches == [post.tick] and post.strike == "stomp", str(launches, post.tick, post.strike))
+	t.near(label + " scores the incoming fall", post.approach, -incoming.y, 0.001)
+	var roll := incoming.x
+	if move == "surge":
+		roll = player.body().linear_velocity.x
+		t.check(label + " produces a horizontal launch", absf(roll) > absf(v.x), str(roll))
+	var lift: float = player.tuning.f("jump_speed") * (1.0 if move == "jump" else 0.95)
+	t.near(label + " keeps the roll", player.state.velocity.x, roll, 0.001)
+	t.near(label + " keeps the lift", player.state.velocity.y, lift, 0.001)
+	if across > 0.0:
+		t.near(label + " keeps the tangent", player.state.velocity.z, incoming.z, 0.001)
+	await physics_frame
+	var exit: Vector3 = player.body().linear_velocity
+	t.check(label + " carries both through the next step", exit.x * signf(roll) > absf(roll) * 0.99 and exit.y > absf(v.y), str(exit))
+	world.free()
+
+
+# At 8 m/s Tread Plating still shows WALK, but the light pass-through is already earned.
+func _gear_bowl(hz: int, pilot: String) -> void:
+	_start(Vector3.RIGHT * 8.0, pilot)
+	player.tuning.set_mod("cruise", 1.08)
+	player.drive_basis = Basis.looking_at(Vector3.FORWARD, Vector3.UP)
+	await physics_frame
+	var post := Post.new(player.shown_position() + Vector3.RIGHT * (2.0 + 12.0 / hz))
+	post.weight = 0.4
+	world.add_child(post)
+	await physics_frame
+	await physics_frame
+	var label := "%s through a drone at %d Hz" % [pilot, hz]
+	t.check(label + " brushes it aside before impact", post.strike == "ram" and post.tick < 0)
+	if pilot == "runner_gunner":
+		player.source.press = {"jump_pressed": true}
+	else:
+		player.source.press = {"shift_pressed": true}
+		player.source.hold = {"shift_held": true}
+	await physics_frame
+	await physics_frame
+	var v: Vector3 = player.body().linear_velocity
+	match pilot:
+		"runner_gunner":
+			t.check(label + " jumps without reversing", v.x >= 7.99 and v.y > 12.0, str(v))
+		"tarn":
+			t.check(label + " turns toward aim", v.z < -20.0 and absf(v.x) < 0.01, str(v))
+		_:
+			t.check(label + " accelerates along the roll", v.x > 16.0 and absf(v.z) < 0.01, str(v))
 	world.free()
 
 
