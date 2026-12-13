@@ -23,8 +23,10 @@ signal teleporting
 var intent
 var kit
 var external_accel := Vector3.ZERO
-const VELOCITY_HISTORY := 4
-var recent_velocities: Array[Vector3] = []
+var _submitted := Vector3.INF
+var _incoming := Vector3.INF
+var _solved := Vector3.ZERO
+var contact_velocity := Vector3.INF
 
 var _probe: ShapeCast3D
 var _pending_position = null
@@ -110,7 +112,8 @@ func teleport(to: Vector3, new_velocity: Vector3) -> void:
 		push_warning("rigid_ball: teleport to a non-finite point refused")
 		return
 	_touching.clear()
-	recent_velocities.clear()
+	_submitted = Vector3.INF
+	_incoming = Vector3.INF
 	_pending_position = to
 	# A frozen RigidBody3D acts like a static body and reads linear_velocity as a conveyor speed.
 	# Deferred reset_physics_interpolation prevents a streak from the old spot before the next draw.
@@ -141,6 +144,8 @@ func _physics_process(_delta: float) -> void:
 
 func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	_note_enemies(body_state)
+	# Jolt has already resolved this step. All contacts it reports share the motion we handed it.
+	_incoming = _submitted
 	if _pending_position != null:
 		body_state.transform = Transform3D(body_state.transform.basis, _pending_position)
 		_pending_position = null
@@ -148,6 +153,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	if not body_state.linear_velocity.is_finite():
 		body_state.linear_velocity = Vector3.ZERO
 		body_state.angular_velocity = Vector3.ZERO
+	_solved = body_state.linear_velocity
 	if _pending_velocity != null:
 		body_state.linear_velocity = _pending_velocity
 		var axis := Rules.roll_axis(_pending_velocity, Vector3.UP)
@@ -212,7 +218,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	if Augments.holding(kit):
 		_last_fall_speed = 0.0
 		state.velocity = body_state.linear_velocity
-		_remember(state.velocity)
+		_submitted = state.velocity
 		return
 
 	var boost := Rules.boost(state, tuning, intent, wish, -drive_basis.z)
@@ -232,14 +238,20 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		landed.emit(_last_fall_speed)
 	_last_fall_speed = falling
 	state.velocity = body_state.linear_velocity
-	_remember(state.velocity)
+	_submitted = state.velocity
+
+
+# A launch applied after Jolt solved the contact can already be carrying the ball clear.
+func launched_clear(normal: Vector3) -> bool:
+	return contact_velocity.is_finite() and _submitted.is_finite() \
+		and _submitted.dot(normal) > maxf(0.0, _solved.dot(normal))
 
 
 func _watch_bumps(body_state: PhysicsDirectBodyState3D, origin: Vector3, delta: float) -> void:
 	_bump_wait = maxf(0.0, _bump_wait - delta)
-	if _bump_wait > 0.0 or recent_velocities.is_empty():
+	if _bump_wait > 0.0 or not _submitted.is_finite():
 		return
-	var handed: Vector3 = recent_velocities.back()
+	var handed := _submitted
 	var best := 0.0
 	var normal := Vector3.ZERO
 	var at := origin
@@ -267,12 +279,6 @@ func _track_carve(at: Vector3, delta: float) -> void:
 	_carve_s = 0.0
 
 
-func _remember(velocity: Vector3) -> void:
-	recent_velocities.append(velocity)
-	if recent_velocities.size() > VELOCITY_HISTORY:
-		recent_velocities.pop_front()
-
-
 func _publish_kit(body_state: PhysicsDirectBodyState3D) -> void:
 	if kit == null:
 		return
@@ -291,7 +297,7 @@ func _publish_kit(body_state: PhysicsDirectBodyState3D) -> void:
 		for fact in facts:
 			if fact[0] == "blink_used":
 				# On the far side, the old approach would score a hit as we leave.
-				recent_velocities.clear()
+				_incoming = Vector3.INF
 			kit_fact.emit(fact[0], fact[1])
 
 
@@ -335,12 +341,14 @@ func _land_held(body_state: PhysicsDirectBodyState3D) -> void:
 	var id := enemy.get_instance_id()
 	if _told.has(id):
 		return
-	_remember(body_state.linear_velocity)
+	contact_velocity = body_state.linear_velocity
 	_told[id] = true
 	enemy_touched.emit(enemy, Contact.normal_between(body_state.transform.origin, enemy.global_position))
+	contact_velocity = Vector3.INF
 
 
 func _on_body_entered(body: Node) -> void:
+	contact_velocity = _incoming if _incoming.is_finite() else state.velocity
 	var met := _met.duplicate()
 	_met.clear()
 	if not _told.has(body.get_instance_id()) and not met.has(body):
@@ -350,3 +358,4 @@ func _on_body_entered(body: Node) -> void:
 			continue
 		_told[enemy.get_instance_id()] = true
 		enemy_touched.emit(enemy, Contact.normal_between(global_position, enemy.global_position))
+	contact_velocity = Vector3.INF

@@ -294,10 +294,8 @@ func _order(set: Array, order: Array, mode: String) -> Dictionary:
 	for enemy in made:
 		if enemy != null:
 			_record_signals(enemy, "enemy", log)
-	ball.recent_velocities.clear()
-	ball.recent_velocities.append(Vector3(30.0, -1.0, 0.0))
-	ball.recent_velocities.append(Vector3(2.0, -20.0, 0.0))
-	player.state.velocity = Vector3(30.0, -1.0, 0.0)
+	# One diagonal approach can meet both a hull ahead and a body underfoot.
+	player.set_velocity_now(Vector3(30.0, -20.0 if "stomp" in set else -1.0, 0.0))
 	var touches := order.filter(func(slot): return set[slot] in TOUCHES)
 	var fake := FakeState.new()
 	fake.origin = ball.global_position

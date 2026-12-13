@@ -1,0 +1,190 @@
+extends SceneTree
+
+const PlayerBall := preload("res://src/movement/player_ball.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
+const Intent := preload("res://src/movement/intent.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
+const T := preload("res://tests/support/t.gd")
+const START := Vector3(0, 20, 0)
+
+
+class Post extends CharacterBody3D:
+	var weight := 5.0
+	var radius := 1.0
+	var tick := -1
+	var normal := Vector3.ZERO
+	var strike := ""
+	var approach := 0.0
+	var rebounded := false
+
+	func _init(at: Vector3) -> void:
+		position = at
+		collision_layer = 4
+		collision_mask = 0
+		add_to_group("enemy")
+		var shape := CollisionShape3D.new()
+		var sphere := SphereShape3D.new()
+		sphere.radius = radius
+		shape.shape = sphere
+		add_child(shape)
+
+	func knock(_direction: Vector3, _force: float) -> void:
+		pass
+
+	func flash() -> void:
+		pass
+
+
+var t := T.new("contact_approach_test")
+var world: Node3D
+var player
+
+
+func _initialize() -> void:
+	_run.call_deferred()
+
+
+func _run() -> void:
+	var original := Engine.physics_ticks_per_second
+	for hz in [60, 90, 120]:
+		Engine.physics_ticks_per_second = hz
+		await process_frame
+		await physics_frame
+		await _pair(hz)
+		await _turn_on_contact(hz)
+		for move in ["rebound", "stomp", "air_jump", "arena_wall", "tarn", "remembered_cannon", "pylon_engineer", "haul"]:
+			await _crossing(move, hz)
+	Engine.physics_ticks_per_second = original
+	quit(t.verdict())
+
+
+func _start(velocity: Vector3, pilot := "runner_gunner") -> void:
+	world = Node3D.new()
+	root.add_child(world)
+	var events := GameEvents.new()
+	world.add_child(events)
+	player = PlayerBall.new()
+	world.add_child(player)
+	player.setup(Tuning.new(), events, START)
+	player.source = Intent.Scripted.new()
+	player.fit_class(ClassDef.by_id(pilot))
+	player.reset_to(START, velocity)
+	player.struck.connect(func(post, kind, _force):
+		post.strike = kind
+		post.approach = player.contact_speed_for(post, kind))
+	player.body().enemy_touched.connect(func(post, normal):
+		post.tick = Engine.get_physics_frames()
+		post.normal = normal)
+	events.enemy_rebounded.connect(func(post, _speed): post.rebounded = true)
+
+
+# Two simultaneous bodies share the real incoming roll even after the first rebounds.
+func _pair(hz: int) -> void:
+	_start(Vector3(15, 1.8, 0))
+	var a := Post.new(START + Vector3(4, 0, 1.05))
+	var b := Post.new(START + Vector3(4, 0, -1.05))
+	world.add_child(a)
+	world.add_child(b)
+	var entering := Vector3.ZERO
+	for i in hz:
+		entering = player.state.velocity
+		await physics_frame
+		if a.tick >= 0 or b.tick >= 0:
+			break
+	t.near("physics step at %d Hz" % hz, player.get_physics_process_delta_time(), 1.0 / hz, 0.00001)
+	t.check("both posts met in one step at %d Hz" % hz, a.tick >= 0 and a.tick == b.tick, str(a.tick, " / ", b.tick))
+	t.check("both bodies rebounded at %d Hz" % hz, a.rebounded and b.rebounded)
+	for post in [a, b]:
+		t.near("paired ram keeps the incoming roll at %d Hz" % hz, post.approach, -entering.dot(post.normal), 0.001)
+	world.free()
+
+
+# The input and the collision report arrive together. The solver has already
+# spent the previous step rolling into the post, so that hit still counts.
+func _turn_on_contact(hz: int) -> void:
+	_start(Vector3.BACK * 15.0, "tarn")
+	for i in 7:
+		await physics_frame
+	var post := Post.new(player.ball_position() + Vector3.BACK * (2.0 + 3.0 / hz))
+	world.add_child(post)
+	await physics_frame
+	var entering: Vector3 = player.state.velocity
+	var dashes := []
+	player.events.dashed.connect(func(_dir): dashes.append(Engine.get_physics_frames()))
+	player.source.press = {"movement_pressed": true}
+	await physics_frame
+	t.check("turn and contact share a tick at %d Hz" % hz, post.tick >= 0 and dashes == [post.tick], str(post.tick, " / ", dashes))
+	t.near("the incoming roll paid for this contact at %d Hz" % hz, post.approach, -entering.dot(post.normal), 0.001)
+	var launched: Vector3 = player.body().linear_velocity
+	t.check("the claw keeps its exit speed at %d Hz" % hz, launched.z < -entering.z
+		and player.state.velocity.is_equal_approx(launched), str(player.state.velocity, " vs ", launched))
+	world.free()
+
+
+func _wall() -> void:
+	var face := StaticBody3D.new()
+	face.position = player.ball_position() + Vector3.RIGHT * 2.3
+	var shape := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = Vector3(1, 20, 20)
+	shape.shape = box
+	face.add_child(shape)
+	world.add_child(face)
+
+
+# A second enemy moves across the exit path. Only the enemy is closing.
+func _crossing(move: String, hz: int) -> void:
+	var label := "%s at %d Hz" % [move, hz]
+	var fall := move in ["stomp", "air_jump"]
+	var pilot := move if move in ["tarn", "remembered_cannon", "pylon_engineer"] else "runner_gunner"
+	var old := Vector3.DOWN if fall else Vector3.RIGHT
+	if move in ["tarn", "remembered_cannon", "haul"]:
+		old = Vector3.BACK
+	if move == "haul":
+		pilot = "pylon_engineer"
+	_start(Vector3(15, 1.8, 0) if move == "rebound" else old * 15.0, pilot)
+	if move in ["rebound", "stomp"]:
+		var first := Post.new(START + old * 4.0)
+		world.add_child(first)
+		for i in hz:
+			await physics_frame
+			if first.tick >= 0:
+				break
+		t.check(label + " scores on the first post", first.tick >= 0 and first.approach > 10.0 and (first.strike == "stomp" if fall else first.rebounded))
+	else:
+		for i in 7:
+			await physics_frame
+		if move == "haul":
+			var anchor := Post.new(player.ball_position() + Vector3.FORWARD * 16.0)
+			world.add_child(anchor)
+			player.grapple_to(anchor.global_position, Vector3.BACK, anchor)
+			player.source.hold = {"harpoon_held": true, "winch_held": true}
+		elif move == "arena_wall":
+			player.set_velocity_now(player.state.velocity.bounce(old), "arena_wall")
+		else:
+			if move == "pylon_engineer":
+				_wall()
+			player.source.press = {"jump_pressed": true} if move in ["air_jump", "pylon_engineer"] else {"movement_pressed": true}
+		await physics_frame
+	var launched: Vector3 = player.state.velocity
+	var step := Engine.get_physics_frames()
+	t.check(label + " reverses", launched.dot(old) < -5.0, str(launched))
+	# Start just outside the two radii, on the side of the new path.
+	var side := old.cross(launched).normalized()
+	if side == Vector3.ZERO:
+		side = Vector3.BACK if old == Vector3.RIGHT else Vector3.RIGHT
+	var next := Post.new(player.ball_position() + old * 0.78 + side * 1.89)
+	world.add_child(next)
+	for i in 8:
+		next.move_and_collide((-old * 11.0 - side * 12.0) / hz)
+		await physics_frame
+		if next.tick >= 0:
+			break
+	t.check(label + " meets a later post while moving away", next.tick > step and launched.dot(next.normal) > 0.0 and (not fall or next.normal.y > 0.3),
+		str(launched, " along normal ", next.normal, " after ", next.tick - step, " steps"))
+	t.check(label + " cannot spend the first approach again", not next.rebounded and next.strike != "stomp" and next.approach == 0.0,
+		str(next.strike, " at ", next.approach, " m/s"))
+	if move == "haul":
+		t.check(label + " keeps its line on the intended target", player.line_stands())
+	world.free()

@@ -2000,15 +2000,8 @@ func _push_enemies(at: Vector3, radius: float, force: float, kind: String, knock
 	return hits
 
 
-func pre_contact_velocity(toward: Vector3) -> Vector3:
-	var best: Vector3 = state.velocity
-	var closing := -INF
-	for velocity in _rigid.recent_velocities:
-		var c: float = velocity.dot(toward)
-		if c > closing:
-			closing = c
-			best = velocity
-	return best
+func pre_contact_velocity(_toward := Vector3.ZERO) -> Vector3:
+	return _rigid.contact_velocity if _rigid.contact_velocity.is_finite() else state.velocity
 
 
 # `body` is untyped on purpose: a typed Node3D argument errors at the call when the body is freed.
@@ -2047,7 +2040,7 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 	if landing:
 		smash_landing = enemy
 	var to_enemy := enemy.global_position - ball_position()
-	var before := pre_contact_velocity(to_enemy.normalized() if to_enemy.length() > 0.01 else Vector3.DOWN)
+	var before := pre_contact_velocity()
 	var planar := Vector2(before.x, before.z).length()
 	var away := Vector3(to_enemy.x, 0.0, to_enemy.z)
 	away = away.normalized() if away.length() > 0.01 else Vector3.FORWARD
@@ -2055,7 +2048,8 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		refresh_air()
 		kit.rewind_left = 0.0
 		state.impact = maxf(state.impact, -before.y)
-		set_velocity_now(Vector3(before.x, tuning.f("jump_speed") * 0.95, before.z))
+		if not _rigid.launched_clear(normal):
+			set_velocity_now(Vector3(before.x, tuning.f("jump_speed") * 0.95, before.z))
 		enemy.knock(away * 0.6 + Vector3.DOWN * 0.2, 7.0 * _landing_mult)
 		shockwave.emit(enemy.global_position, 0.6)
 		_strike_body(enemy, STOMP, -before.y, -before.y)
@@ -2067,7 +2061,8 @@ func _on_enemy_touched(enemy: Node3D, normal: Vector3) -> void:
 		_crushing[eid] = true
 		_crush_left[eid] = CRUSH_PASS
 		exceptions.hold(enemy)
-		_rigid.set_velocity_now(before)
+		if not _rigid.launched_clear(normal):
+			_rigid.set_velocity_now(before)
 		var shove: float = Augments.RAM_KNOCK * _landing_mult if enemy.get("swarm") != null else Contact.ram_knock(Augments.RAM_KNOCK, planar, heft(), _landing_mult)
 		enemy.knock(away + Vector3.UP * 0.35, shove)
 		enemy.flash()
@@ -2138,7 +2133,10 @@ func _rebounds_off(enemy: Node3D) -> bool:
 
 func _rebound(enemy: Node3D, normal: Vector3, before: Vector3, planar: float, away: Vector3) -> void:
 	var out := Contact.rebound_velocity(before, normal, tuning.f("jump_speed"))
-	set_velocity_now(out)
+	if _rigid.launched_clear(normal):
+		out = state.velocity
+	else:
+		set_velocity_now(out)
 	refresh_air()
 	state.impact = maxf(state.impact, -before.dot(normal))
 	enemy.knock(away + Vector3.UP * 0.2, 6.0 * _landing_mult)
