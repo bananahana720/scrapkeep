@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Intent := preload("res://src/movement/intent.gd")
+const SafeStore := preload("res://src/core/safe_store.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const Game := preload("res://src/game.gd")
 const Items := preload("res://src/build/items.gd")
@@ -151,9 +152,39 @@ func _run() -> void:
 		"%s" % [Ach.ROWS["clean_win"]])
 
 	_game.free()
+	for legacy in [false, true]:
+		_clean()
+		await _quarantined_spend(legacy)
 	_clean()
 	DirAccess.remove_absolute(DIR)
 	quit(_t.verdict())
+
+
+func _quarantined_spend(legacy: bool) -> void:
+	_game = _boot()
+	await _frames(2)
+	await _start_run()
+	_with_save(false)
+	_game.flow.enter_stage(1, Vector3.FORWARD, false)
+	_game.flow.show_title()
+	if legacy:
+		var file: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+		file.run.run_id = ""
+		_t.eq("Prepare a legacy run with no identifier", SafeStore.write_atomic(PATH, JSON.stringify(file)), OK)
+	_t.check("Continue restores the earned save", _game.flow.resume_run() and _game.run.parts.has("spare_frame"))
+	var tmp := SafeStore.tmp_path(PATH)
+	_t.eq("Block only the temporary file", DirAccess.make_dir_recursive_absolute(tmp), OK)
+	_game.run.damage(9999.0, "test")
+	_game.run.damage(9999.0, "test")
+	_t.check("The second hit ends the unsaved run", _game.run.death_save_spent and not _game.run.alive())
+	DirAccess.remove_absolute(tmp)
+	_t.eq("Simulate a damaged entrance", SafeStore.write_atomic(PATH, "{broken"), OK)
+	_game.flow.show_title()
+	_t.check("Title sets the damaged file aside", not _game.flow.continue_ready
+		and _game.flow.saved_run_cause == "unreadable" and not FileAccess.file_exists(PATH))
+	_game.free()
+	_t.check("Quitting cannot revive the lost run (legacy %s)" % legacy,
+		not FileAccess.file_exists(PATH) and FileAccess.get_file_as_string(PATH + ".bad") == "{broken")
 
 
 # The same two-hit check on a run already begun (a new_run, not press_start).

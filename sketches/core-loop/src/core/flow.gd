@@ -588,12 +588,16 @@ func _on_death_saved() -> void:
 	_save(_entrance)
 
 
+func _replacing_run(run_id: String) -> bool:
+	return not run_id.is_empty() and run_id == _pending_replace
+
+
 func _flush_save_spend() -> void:
 	if not _save_spend_owed or store == null:
 		return
 	# A spend can update an entrance, never recreate a lost or abandoned one.
 	var run_id := String(_owed_entrance.get("run_id", ""))
-	if store.has_method("owns_run") and not store.owns_run(run_id) and run_id != _pending_replace:
+	if store.has_method("owns_run") and not store.owns_run(run_id) and not _replacing_run(run_id):
 		_owed_entrance = {}
 		return
 	_save(_owed_entrance)
@@ -636,7 +640,7 @@ func _save_profile(warn_id: String) -> void:
 
 func _save(doc: Dictionary) -> void:
 	var doc_id := String(doc.get("run_id", ""))
-	var replacing := not _pending_replace.is_empty() and doc_id == _pending_replace
+	var replacing := _replacing_run(doc_id)
 	if _save_spend_owed:
 		if _owed_entrance.get("run_id", "") == doc_id:
 			doc["death_save_spent"] = true
