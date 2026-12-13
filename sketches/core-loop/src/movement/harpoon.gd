@@ -39,18 +39,22 @@ static func _lock(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array,
 	var ball_cone := maxf(cone * 2.5, deg_to_rad(PARALLAX_MIN_CONE_DEG))
 	var held = kit.lock_body
 	var found: Array = []
-	for enemy in enemies:
-		if not Augments.hookable_body(enemy):
+	for candidate in enemies:
+		var enemy := candidate as CollisionObject3D
+		if enemy == null:
 			continue
-		var centre: Vector3 = enemy.global_position
+		var centre := enemy.global_position
 		var from_ball := centre - ball
 		var gap := from_ball.length()
 		if gap > reach or from_ball.dot(forward) <= 0.0:
 			continue
-		var cam_angle := forward.angle_to(centre - from)
-		var ball_angle := forward.angle_to(from_ball) if gap > 0.05 else 0.0
 		var stick := STICKY if enemy == held else 1.0
-		if cam_angle <= cone * stick and ball_angle <= ball_cone * stick:
+		var cam_angle := forward.angle_to(centre - from)
+		if cam_angle > cone * stick:
+			continue
+		if gap > 0.05 and forward.angle_to(from_ball) > ball_cone * stick:
+			continue
+		if Augments.hookable_body(enemy):
 			found.append([cam_angle, enemy])
 	found.sort_custom(func(a, b): return a[0] < b[0])
 	var cam_to_ball := from.distance_to(ball)

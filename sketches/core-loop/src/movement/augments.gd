@@ -418,7 +418,7 @@ static func _world_aim(state: int, hit: Dictionary) -> Dictionary:
 
 
 static func hookable_body(body) -> bool:
-	return body is CollisionObject3D and body.is_in_group("enemy") and (body.collision_layer & ENEMY_MASK) != 0 \
+	return body is CollisionObject3D and not body.is_queued_for_deletion() and body.is_in_group("enemy") and (body.collision_layer & ENEMY_MASK) != 0 \
 		and not (body.has_method("is_dead") and body.is_dead())
 
 

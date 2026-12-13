@@ -879,11 +879,8 @@ func restart_hold_fraction() -> float:
 
 
 func aim_along(from: Vector3, forward: Vector3) -> Dictionary:
-	var candidates: Array = combat.spatial_hash.query_radius(player.ball_position(), player.grapple_range(), 0.0) \
-		if combat != null and combat.spatial_hash.size() > combat.HORDE_NEAR_CAP \
-		else get_tree().get_nodes_in_group("enemy")
 	player.kit.aim = Harpoon.target(player.kit, tuning, get_world_3d().direct_space_state,
-		candidates, from, forward, player.ball_position())
+		get_tree().get_nodes_in_group("enemy"), from, forward, player.ball_position())
 	Grip.mark(player.kit.aim, player.heft(), tuning.pole_flail())
 	return player.kit.aim
 

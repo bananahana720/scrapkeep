@@ -29,6 +29,8 @@ class FakeBoss:
 		pass
 	func take_damage(_t, a, _f, _p) -> float:
 		return a
+	func fight(_t) -> String:
+		return "plating"
 	func charging() -> bool:
 		return false
 	func staggered() -> bool:
@@ -137,6 +139,16 @@ func _crowd_lock(target: Node3D) -> void:
 	target.global_position = ball + Vector3.FORWARD * (reach + 1.0)
 	aimed = _game.aim_along(eye, off_centre)
 	_check("the extra metre is out of reach", aimed.get("body") != target, str(aimed))
+
+	var hull := Target.new()
+	hull.setup(FakeBoss.new(), "hull", "bow", Vector3.ONE, Vector2(0.5, 0.5))
+	root.add_child(hull)
+	hull.global_position = ball + Vector3.FORWARD * 24.0
+	aimed = _game.aim_along(eye, off_centre)
+	_check("the boss hull still locks among a crowd", aimed.get("body") == hull, str(aimed))
+	hull.queue_free()
+	aimed = _game.aim_along(eye, off_centre)
+	_check("a departing hull releases its lock immediately", aimed.get("body") != hull and not Augments.hookable_body(hull), str(aimed))
 
 	var camera = _game.camera
 	camera.set_process(false)
