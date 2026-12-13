@@ -235,7 +235,7 @@ func _live(_delta: float) -> bool:
 		var frac := clampf(_t / maxf(SWOOP_LIVE, 0.05), 0.0, 1.0)
 		var pos := _swoop_from.lerp(_swoop_to, frac)
 		pos.y -= sin(frac * PI) * 2.5
-		global_position = _short_of_ball(global_position, pos)
+		global_position = flight_endpoint(global_position, pos)
 		var player = _player()
 		var ball := _real_ball()
 		if not _swoop_hit and player != null and player.state.grounded \
@@ -245,10 +245,10 @@ func _live(_delta: float) -> bool:
 			hit_player.emit(SWOOP_DAMAGE, _swoop_dir * 4.0 + Vector3.UP * 5.0)
 		return _t < SWOOP_LIVE
 	if _t < DIVE:
-		global_position = _short_of_ball(global_position, _dive_from.lerp(_dive_goal(ring), _t / DIVE))
+		global_position = flight_endpoint(global_position, _dive_from.lerp(_dive_goal(ring), _t / DIVE))
 		return true
 	if not _landed:
-		global_position = _short_of_ball(global_position, _dive_goal(ring))
+		global_position = flight_endpoint(global_position, _dive_goal(ring))
 		_landed = true
 		var ball := _real_ball()
 		if ring.contains(ball):
@@ -340,28 +340,28 @@ func _exit_tree() -> void:
 	super._exit_tree()
 
 
-func _short_of_ball(from: Vector3, to: Vector3) -> Vector3:
+# Stop at the first contact along a committed dive or swoop.
+func flight_endpoint(from: Vector3, to: Vector3) -> Vector3:
 	var ball := _real_ball()
-	if _touching(to, ball):
-		if _touching(from, ball):
-			return from
-		var clear := 0.0
-		var steps := 32
-		var blocked := 1.0
-		for i in range(1, steps + 1):
-			var s := float(i) / steps
-			if _touching(from.lerp(to, s), ball):
-				blocked = s
-				break
-			clear = s
-		for i in 10:
-			var mid := (clear + blocked) * 0.5
-			if _touching(from.lerp(to, mid), ball):
-				blocked = mid
-			else:
-				clear = mid
-		return from.lerp(to, clear)
-	return to
+	var spine := Vector3.UP * maxf(half_height - radius, 0.0)
+	var nearest := Geometry3D.get_closest_point_to_segment(from, ball - spine, ball + spine)
+	if (to - from).dot(from - nearest) >= 0.0:
+		return to
+	# A blocked dive can have a clear destination on the far side of the ball.
+	var pair := Geometry3D.get_closest_points_between_segments(from, to, ball - spine, ball + spine)
+	if not _touching(pair[0], ball):
+		return to
+	if _touching(from, ball):
+		return from
+	var clear := 0.0
+	var blocked := 1.0
+	for i in 15:
+		var mid := (clear + blocked) * 0.5
+		if _touching(from.lerp(pair[0], mid), ball):
+			blocked = mid
+		else:
+			clear = mid
+	return from.lerp(pair[0], clear)
 
 
 func _touching(at: Vector3, ball: Vector3) -> bool:
@@ -369,7 +369,8 @@ func _touching(at: Vector3, ball: Vector3) -> bool:
 	var offset := ball - at
 	var along := clampf(offset.y, -spine, spine)
 	var gap := Vector3(offset.x, offset.y - along, offset.z).length()
-	return gap < Tuning.RADIUS + radius
+	var reach := Tuning.RADIUS + radius
+	return gap < reach and not is_equal_approx(gap, reach)
 
 
 func _dive_goal(ring: Node3D) -> Vector3:
