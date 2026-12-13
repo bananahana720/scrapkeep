@@ -385,7 +385,7 @@ func paint(root: Node, tints: Dictionary) -> void:
 	var stack: Array[Node] = [root]
 	while not stack.is_empty():
 		var node: Node = stack.pop_back()
-		if node != root and node.name == "CraftCockpitRig":
+		if node != root and (node.name == "CraftCockpitRig" or node.name == BallLooks.PILOT_NODE):
 			continue
 		stack.append_array(node.get_children())
 		if node is MeshInstance3D:
@@ -2003,7 +2003,7 @@ func fit_pilot_into(pod: Node3D, class_id: String, class_color: Color) -> Dictio
 	var pilot := _scene(ModelVariants.path(pilot_path)) as Node3D
 	if pilot == null:
 		return {}
-	pilot.name = "AnimatedPilot"
+	pilot.name = BallLooks.PILOT_NODE
 	var placeholder := pod.find_child("Pilot", true, false) as GeometryInstance3D
 	if placeholder != null:
 		hide_placeholder(placeholder)

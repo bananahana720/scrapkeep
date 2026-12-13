@@ -467,10 +467,7 @@ func refresh_preview(animate := true) -> void:
 			_intro_left = STEP_SECONDS
 	else:
 		_rec["tints"] = tints
-		_painter.paint(_rec.core, tints)
-		_painter.paint(_rec.pod, tints)
-		if _rec.get("pilot") != null:
-			_painter.paint(_rec.pilot, {"class": def.color})
+		_painter.repaint_shell({"core": _rec.core, "pod": _rec.pod, "pilot": pilot}, tints)
 	if _rec.get("pilot") != null:
 		_painter.fit_outfit(_rec.pilot, look("outfit"), tints)
 	_decal_view._apply_decal(_rec, resolver.resolve(look("decal"), assets) if look("decal") != "" and not Cosmetics.is_pending(look("decal")) else {})

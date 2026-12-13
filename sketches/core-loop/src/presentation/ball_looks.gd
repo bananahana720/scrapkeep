@@ -10,6 +10,7 @@ const LOOKS := {
 const PLATED := ["cutaway"]
 const COCKPIT := "res://assets/models/world_one/ball_look_cutaway_cockpit.glb"
 const COCKPIT_NODE := "Cockpit"
+const PILOT_NODE := "AnimatedPilot"
 const WINDOW := 0.76
 const WINDOW_INK := 0.035
 const WINDOW_FRINGE := 0.11
@@ -309,7 +310,11 @@ const LOW_SEAT_BACK := {"runner_gunner": -0.24}
 static func _cut_kit(pod: Node, pilot: String) -> void:
 	var cuts := {}
 	var dome := pod.find_child("Dome", true, false)
+	var occupant := pod.get_node_or_null(PILOT_NODE)
 	for view in _views(pod):
+		# Repainting a mounted shell must leave the pilot and everything held or worn intact.
+		if occupant != null and (view == occupant or occupant.is_ancestor_of(view)):
+			continue
 		if dome != null and dome.is_ancestor_of(view):
 			continue
 		var centre := _centre_in(view, pod)

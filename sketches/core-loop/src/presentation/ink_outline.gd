@@ -475,6 +475,8 @@ static func _sheltered(view: Node, root: Node) -> bool:
 				return true
 		if node == root:
 			break
+		if node.name == BallLooks.PILOT_NODE:
+			return true
 		node = node.get_parent()
 	return false
 

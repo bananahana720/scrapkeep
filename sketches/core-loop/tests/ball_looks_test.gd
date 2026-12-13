@@ -19,7 +19,7 @@ const T := preload("res://tests/support/t.gd")
 # window and the ink line.
 
 const CORE_LIMIT := 0.985
-const PILOTS: Array = ["pylon_engineer", "runner_gunner", "demolitions_caster", "tarn", "tally", "remembered_cannon"]
+var _pilot_ids := HeroAssets.SHELLS.keys()
 
 var t := T.new("ball_looks_test")
 
@@ -34,8 +34,8 @@ func _run_all() -> void:
 	t.eq("cutaway shader is decoupled under assets/shaders", BallLooks.CUTAWAY_SHADER_RES.resource_path, "res://assets/shaders/actor_ball_cutaway.gdshader")
 	t.eq("canopy shader is decoupled under assets/shaders", BallLooks.CANOPY_SHADER_RES.resource_path, "res://assets/shaders/actor_ball_canopy.gdshader")
 	t.eq("every look is an option of the switch", tuning.options_of(Tuning.BALL_LOOK_KEY), BallLooks.ids())
-	t.eq("today swaps no shell", BallLooks.asset_paths(BallLooks.TODAY, PILOTS), {})
-	t.eq("an unknown look swaps no shell", BallLooks.asset_paths("bogus", PILOTS), {})
+	t.eq("today swaps no shell", BallLooks.asset_paths(BallLooks.TODAY, _pilot_ids), {})
+	t.eq("an unknown look swaps no shell", BallLooks.asset_paths("bogus", _pilot_ids), {})
 	var preview := HeroAssets.previewing()
 	root.add_child(preview)
 	t.eq("a preview's painter draws the default look", preview.ball_look(), tuning.option(Tuning.BALL_LOOK_KEY))
@@ -74,9 +74,9 @@ func _unchanged(label: String, tuning) -> void:
 	var painter := _painter(tuning)
 	var ball := Node3D.new()
 	root.add_child(ball)
-	var want: Dictionary = plain.fit_shell_into(ball, PILOTS[0], "", 5, {"class": Color.WHITE})
-	var shell: Dictionary = painter.fit_shell_into(ball, PILOTS[0], "", 5, {"class": Color.WHITE})
-	var swapped: Array = PILOTS.filter(func(pilot): return painter.shell_assets.has(pilot))
+	var want: Dictionary = plain.fit_shell_into(ball, _pilot_ids[0], "", 5, {"class": Color.WHITE})
+	var shell: Dictionary = painter.fit_shell_into(ball, _pilot_ids[0], "", 5, {"class": Color.WHITE})
+	var swapped: Array = _pilot_ids.filter(func(pilot): return painter.shell_assets.has(pilot))
 	t.eq("%s: no pilot's shell is swapped" % label, swapped, [])
 	t.eq("%s: every mesh is the pilot's own and draws as it did" % label, _drawn(shell), _drawn(want))
 	t.check("%s: no cockpit is added" % label, not (shell.pod as Node).has_node(BallLooks.COCKPIT_NODE))
@@ -104,6 +104,14 @@ func _backlit(pilot: Node) -> int:
 	return count
 
 
+func _pilot_surfaces(pilot: Node) -> Array:
+	var out: Array = []
+	for view in _views(pilot):
+		for i in view.mesh.get_surface_count():
+			out.append(view.get_active_material(i))
+	return out
+
+
 func _drawn(shell: Dictionary) -> Array:
 	var out: Array = []
 	for view in _views(shell.core) + _views(shell.pod):
@@ -114,13 +122,13 @@ func _drawn(shell: Dictionary) -> Array:
 func _look(look: String) -> void:
 	var painter := _painter(_tuning(look))
 	t.eq("%s: the painter reads the look from the tuning" % look, painter.ball_look(), look)
-	for pilot in PILOTS:
+	for pilot in _pilot_ids:
 		var ball := Node3D.new()
 		root.add_child(ball)
 		var shell: Dictionary = painter.fit_shell_into(ball, pilot, "", 1, {"class": Color.WHITE})
 		t.check("%s: fits %s through the game's loader" % [look, pilot], not shell.is_empty())
 		t.eq("%s: %s wears the look's shell" % [look, pilot], painter.shell_assets.get(pilot, ""), BallLooks.LOOKS[look])
-		if not shell.is_empty() and pilot == PILOTS[0]:
+		if not shell.is_empty() and pilot == _pilot_ids[0]:
 			_shape(look, shell)
 		ball.free()
 	painter.free()
@@ -131,9 +139,9 @@ func _plated(look: String) -> void:
 	var plain := _painter(null)
 	var painter := _painter(_tuning(look))
 	t.eq("%s: the painter reads the look from the tuning" % look, painter.ball_look(), look)
-	t.eq("%s: no pilot's whole shell is swapped" % look, BallLooks.asset_paths(look, PILOTS), {})
+	t.eq("%s: no pilot's whole shell is swapped" % look, BallLooks.asset_paths(look, _pilot_ids), {})
 	var paint := Color(0.85, 0.3, 0.55)
-	for pilot in PILOTS:
+	for pilot in _pilot_ids:
 		var ball := Node3D.new()
 		root.add_child(ball)
 		var own: Dictionary = plain.fit_shell_into(ball, pilot, "", 5, {"class": Color.WHITE})
@@ -213,6 +221,13 @@ func _plated(look: String) -> void:
 		var outfits: Array = Cosmetics.ROWS.keys().filter(func(id): return Cosmetics.ROWS[id].get("slot", "") == "outfit" and Cosmetics.ROWS[id].get("pilot", "") == pilot)
 		if not seated.is_empty() and not outfits.is_empty():
 			t.check("%s: %s's outfit %s mounts on the pilot behind the window" % [look, pilot, outfits[0]], not painter.fit_outfit(seated.pilot, outfits[0], {"class": Color.WHITE}).is_empty())
+		if not seated.is_empty():
+			var surfaces := _pilot_surfaces(seated.pilot)
+			BallLooks.dress(look, shell)
+			t.eq("%s: dressing leaves %s and held gear intact" % [look, pilot], _pilot_surfaces(seated.pilot), surfaces)
+			painter.repaint_shell(shell, {"class": Color.WHITE, "paint": Color.SEA_GREEN})
+			t.eq("%s: repaint preserves %s's backlight and ink" % [look, pilot], _pilot_surfaces(seated.pilot), surfaces)
+			t.check("%s: repaint keeps %s's shell window" % [look, pilot], _is_window((core as MeshInstance3D).get_active_material(0)))
 		var accents := 0
 		for view in _views(core) + _views(pod):
 			for i in view.mesh.get_surface_count():
@@ -398,8 +413,8 @@ func _glance() -> void:
 	var painter := _painter(_tuning("cutaway"))
 	var ball := Node3D.new()
 	root.add_child(ball)
-	var shell: Dictionary = painter.fit_shell_into(ball, PILOTS[0], "", 1, {"class": Color.WHITE})
-	var seated: Dictionary = painter.fit_pilot_into(shell.pod, PILOTS[0], Color.WHITE)
+	var shell: Dictionary = painter.fit_shell_into(ball, _pilot_ids[0], "", 1, {"class": Color.WHITE})
+	var seated: Dictionary = painter.fit_pilot_into(shell.pod, _pilot_ids[0], Color.WHITE)
 	var glance = PilotGlance.seat(seated.pilot)
 	t.check("glance: seats on the pilot's skeleton", glance != null and glance.get_parent() is Skeleton3D)
 	if glance == null:
@@ -444,8 +459,8 @@ func _glance() -> void:
 	t.eq("glance: no glance at a camera in front", glance.turn, 0.0)
 	var plain := _painter(null)
 	for case in [[painter, true], [plain, false]]:
-		var rec: Dictionary = case[0].fit_shell_into(ball, PILOTS[0], "", 1, {"class": Color.WHITE})
-		rec["class"] = PILOTS[0]
+		var rec: Dictionary = case[0].fit_shell_into(ball, _pilot_ids[0], "", 1, {"class": Color.WHITE})
+		rec["class"] = _pilot_ids[0]
 		rec["player"] = _Rider.new()
 		case[0]._fit_pilot(rec)
 		t.eq("glance: the game seats one under %s: %s" % [case[0].ball_look(), case[1]], rec.get("glance") != null, case[1])

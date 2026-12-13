@@ -409,8 +409,6 @@ func _paint_shell() -> void:
 	else:
 		_painter.paint(_core, tints)
 		_painter.paint(_pod, tints)
-	if _pilot != null:
-		_painter.paint(_pilot, {"class": def.color})
 
 
 func _build_props() -> void:
