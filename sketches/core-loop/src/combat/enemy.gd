@@ -1183,6 +1183,9 @@ func _move(delta: float, desired: Vector3) -> void:
 
 
 func _move_body(delta: float, desired: Vector3) -> void:
+	if lod_tier != LodTier.NEAR and _knock == Vector3.ZERO and _rally_left <= 0.0:
+		_move_distant(delta, desired + _lod_separation if accepts_crowd_steering else Vector3.ZERO)
+		return
 	if _knocked_speed() >= RALLY_INTERRUPT_KNOCK:
 		_rally_left = 0.0
 	var horizontal := Vector3(_knock.x, 0.0, _knock.z)
@@ -1193,31 +1196,18 @@ func _move_body(delta: float, desired: Vector3) -> void:
 			horizontal = Vector3.ZERO
 	elif _rally_left > 0.0:
 		_rally_left = maxf(0.0, _rally_left - delta)
-	velocity.x = horizontal.x
-	velocity.z = horizontal.z
 	if _knock.y > 0.0:
 		velocity.y = _knock.y
 		_knock.y = 0.0
-	var stationary_on_floor := _lod_horde_active and lod_tier == LodTier.NEAR and horizontal == Vector3.ZERO and _knock.length_squared() < 0.0025 and velocity.y <= 0.0 and is_on_floor()
+	if lod_tier != LodTier.NEAR:
+		_move_distant(delta, horizontal)
+		_knock = _knock.move_toward(Vector3.ZERO, KNOCK_DECAY * delta)
+		return
+	velocity.x = horizontal.x
+	velocity.z = horizontal.z
+	var stationary_on_floor := _lod_horde_active and horizontal == Vector3.ZERO and _knock.length_squared() < 0.0025 and velocity.y <= 0.0 and is_on_floor()
 	if stationary_on_floor:
 		_knock = Vector3.ZERO
-		return
-	if lod_tier != LodTier.NEAR:
-		var pos := global_position
-		pos.x += velocity.x * delta
-		pos.z += velocity.z * delta
-		var floor_y: float = terrain.height(pos.x, pos.z) + half_height if terrain != null else pos.y
-		if velocity.y > 0.0 or pos.y > floor_y + 0.05:
-			velocity.y -= GRAVITY * delta
-			pos.y += velocity.y * delta
-			if pos.y <= floor_y:
-				pos.y = floor_y
-				velocity.y = 0.0
-		else:
-			pos.y = floor_y
-			velocity.y = 0.0
-		global_position = pos
-		_knock = _knock.move_toward(Vector3.ZERO, KNOCK_DECAY * delta)
 		return
 	velocity.y -= GRAVITY * delta
 	var grounded := is_on_floor()
@@ -1229,6 +1219,25 @@ func _move_body(delta: float, desired: Vector3) -> void:
 	if _rings_out(grounded):
 		return
 	_rescue()
+
+
+func _move_distant(delta: float, horizontal: Vector3) -> void:
+	var pos := global_position
+	var next_velocity := Vector3(horizontal.x, velocity.y, horizontal.z)
+	pos.x += next_velocity.x * delta
+	pos.z += next_velocity.z * delta
+	var floor_y: float = terrain.height(pos.x, pos.z) + half_height if terrain != null else pos.y
+	if next_velocity.y > 0.0 or pos.y > floor_y + 0.05:
+		next_velocity.y -= GRAVITY * delta
+		pos.y += next_velocity.y * delta
+		if pos.y <= floor_y:
+			pos.y = floor_y
+			next_velocity.y = 0.0
+	else:
+		pos.y = floor_y
+		next_velocity.y = 0.0
+	velocity = next_velocity
+	global_position = pos
 
 
 static var _knocked_watch: Array = []
