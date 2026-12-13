@@ -796,7 +796,19 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 		ctx.root.add_child(enemy)
 	if ctx.flow != null and ctx.flow.in_arena:
 		_boss_add_ids[enemy.get_instance_id()] = true
-	var target = Sight.new(ctx.player, self, enemy, kind) if Sight.REACH.has(kind) or fleet.makes(kind) else ctx.player
+	var want_sight: bool = Sight.REACH.has(kind) or fleet.makes(kind)
+	var target
+	if want_sight:
+		if reused_from_pool and enemy is EnemyBase and (enemy as EnemyBase).target is Sight:
+			var old_sight := (enemy as EnemyBase).target as Sight
+			old_sight.player = ctx.player
+			old_sight.combat = self
+			old_sight.reach = Sight.REACH.get(kind, Sight.DEFAULT_REACH)
+			target = old_sight
+		else:
+			target = Sight.new(ctx.player, self, enemy, kind)
+	else:
+		target = ctx.player
 	var health := _threat()
 	var enemy_spec: Dictionary = fleet.dress(kind, _spec_for(kind))
 	if kind == "lobber" and ctx.flow.in_stage():
@@ -2125,15 +2137,18 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 				else:
 					next_tier = EnemyBase.LodTier.MID
 					mid_used += 1
-			eb.set_lod_tier(next_tier)
+			var tier_changed := next_tier != prev
+			if tier_changed:
+				eb.set_lod_tier(next_tier)
 			if next_tier != EnemyBase.LodTier.NEAR and not horde_pool.has_dressing(eb.kind):
 				eb.set_proxy_rendered(false)
-			eb.set_lod_horde_context(rank_now, horde_on)
+			eb.set_lod_horde_context(rank_now, horde_on, tier_changed)
 			if next_tier == EnemyBase.LodTier.NEAR:
-				eb.set_lod_separation(Vector3.ZERO)
+				if tier_changed:
+					eb.set_lod_separation(Vector3.ZERO)
 			elif next_tier == EnemyBase.LodTier.MID:
 				_lod_mid_list.append(eb)
-			else:
+			elif tier_changed:
 				eb.clear_lod_separation()
 	for eb_var in _lod_mid_list:
 		if not is_instance_valid(eb_var):
@@ -4228,6 +4243,8 @@ func _cannon_expose(enemy: Node3D, window: float, verb: String) -> void:
 		mark.name = "CannonExposure"
 		mark.mesh = _exposure_mesh
 		enemy.add_child(mark)
+	if enemy is EnemyBase:
+		(enemy as EnemyBase).has_combat_mark = true
 	mark.set_instance_shader_parameter("left", 1.0)
 	_exposed[id] = {"until": _clock + window, "verb": verb, "window": window, "mark": mark}
 
@@ -4265,6 +4282,8 @@ func _arc_mark(enemy: Node3D) -> void:
 		enemy.add_child(mark)
 	else:
 		mark.visible = true
+	if enemy is EnemyBase:
+		(enemy as EnemyBase).has_combat_mark = true
 	var parent_scale: Vector3 = enemy.global_basis.get_scale()
 	mark.scale = Vector3(radius / maxf(parent_scale.x, 0.0001), 1.0, radius / maxf(parent_scale.z, 0.0001))
 	mark.set_instance_shader_parameter("left", 1.0)

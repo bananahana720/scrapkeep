@@ -237,14 +237,14 @@ func set_progress(value: float) -> void:
 	var skip_repaint := _painter != null and _last_painted_progress >= 0.0 \
 		and not (armed and progress >= 1.0) and progress > 0.0 and progress < 1.0
 	if skip_repaint:
-		var horde_on := _horde_active()
 		if type == Threat.Type.WAVE:
-			var wave_gap := 0.095 if horde_on else 0.045
-			if _last_painted_age >= 0.0 and age >= _last_painted_age and (age - _last_painted_age) < wave_gap:
-				return
+			if _last_painted_age >= 0.0 and age >= _last_painted_age:
+				var age_diff := age - _last_painted_age
+				if age_diff < 0.045 or (age_diff < 0.095 and _horde_active()):
+					return
 		else:
-			var prog_gap := (0.050 if _driven else 0.085) if horde_on else 0.032
-			if absf(progress - _last_painted_progress) < prog_gap:
+			var prog_diff := absf(progress - _last_painted_progress)
+			if prog_diff < 0.032 or (prog_diff < (0.050 if _driven else 0.085) and _horde_active()):
 				return
 	_repaint()
 	if armed and progress >= 1.0:
@@ -273,12 +273,25 @@ func descriptor() -> Dictionary:
 		d["fine_lines"] = true
 	match shape:
 		Shape.RING:
-			d.merge({"form": "radial", "r_in": 0.0, "r_out": radius, "a0": 0.0, "a1": TAU})
+			d["form"] = "radial"
+			d["r_in"] = 0.0
+			d["r_out"] = radius
+			d["a0"] = 0.0
+			d["a1"] = TAU
 		Shape.WEDGE:
 			var mid := atan2(dir.z, dir.x)
-			d.merge({"form": "radial", "r_in": 0.0, "r_out": radius, "a0": mid - half_angle, "a1": mid + half_angle, "pull": true})
+			d["form"] = "radial"
+			d["r_in"] = 0.0
+			d["r_out"] = radius
+			d["a0"] = mid - half_angle
+			d["a1"] = mid + half_angle
+			d["pull"] = true
 		Shape.LANE:
-			d.merge({"form": "lane", "dir": dir, "back": 0.0, "length": length, "half_width": width * 0.5})
+			d["form"] = "lane"
+			d["dir"] = dir
+			d["back"] = 0.0
+			d["length"] = length
+			d["half_width"] = width * 0.5
 			if _body_reach >= 0.0:
 				d["body_m"] = _body_m
 				d["body_reach"] = _body_reach
@@ -381,7 +394,7 @@ func _repaint() -> void:
 	else:
 		_painter.paint(Threat.marks(d, true), Threat.MOTION_LAYERS)
 		_bound_stale = _bound_stale or _bound.size != Vector3.ZERO
-	var fill := Threat.fill_tint(d)
+	var fill := Threat.fill_tint(d) if (type == Threat.Type.INSTANT and progress >= 1.0) else Color(0.0, 0.0, 0.0, 0.0)
 	if fill != _fill_tint and (_painter.has_layer("fill") or (not _driven and type == Threat.Type.INSTANT)):
 		_fill_tint = fill
 		_painter.tint("fill", fill)

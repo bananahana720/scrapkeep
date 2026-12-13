@@ -571,6 +571,8 @@ func _clutter_batch(label: String, mesh: Mesh, buffer: PackedFloat32Array) -> Mu
 	return view
 
 var _sd_idle_accum := 0.0
+var _sd_last_pframe := -1
+var _sd_since_refresh := 0
 
 
 func _process(delta: float) -> void:
@@ -600,7 +602,16 @@ func _work(delta: float) -> void:
 	_clock += delta
 	for material in _air_materials:
 		material.set_shader_parameter("effect_clock", _clock)
-	sync_camera(_active_camera(), Engine.get_process_frames() % 3 == 0)
+	var pf := Engine.get_physics_frames()
+	var ran_phys := pf != _sd_last_pframe
+	_sd_last_pframe = pf
+	_sd_since_refresh += 1
+	var tree := get_tree() if is_inside_tree() else null
+	var horde_on := tree != null and tree.root != null and bool(tree.root.get_meta("horde_active", false))
+	var do_refresh := ((not ran_phys and _sd_since_refresh >= 3) or _sd_since_refresh >= 6) if horde_on else (Engine.get_process_frames() % 3 == 0)
+	if do_refresh:
+		_sd_since_refresh = 0
+	sync_camera(_active_camera(), do_refresh)
 
 func _active_camera() -> Camera3D:
 	var camera := get_viewport().get_camera_3d()

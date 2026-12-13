@@ -7,6 +7,7 @@ const Roster := preload("res://src/combat/roster.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const SpecialCues := preload("res://src/combat/special_cues.gd")
+const EnemyBase := preload("res://src/combat/enemy.gd")
 const ScreenRegions := preload("res://src/ui/screen_regions.gd")
 const FlashGuard := preload("res://src/presentation/flash_guard.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
@@ -688,13 +689,18 @@ func _sample_stuns() -> void:
 	for node in pool:
 		if not is_instance_valid(node) or not (node is Node3D):
 			continue
+		if node is EnemyBase:
+			var eb := node as EnemyBase
+			if eb.is_dead() or (horde and eb.is_proxy_rendered()) or not eb.is_inside_tree() or eb.is_queued_for_deletion():
+				continue
 		var enemy := node as Node3D
-		if not enemy.is_inside_tree() or enemy.is_queued_for_deletion():
-			continue
-		if horde and enemy.has_method("is_proxy_rendered") and enemy.is_proxy_rendered():
-			continue
-		if enemy.has_method("is_dead") and enemy.is_dead():
-			continue
+		if not (node is EnemyBase):
+			if not enemy.is_inside_tree() or enemy.is_queued_for_deletion():
+				continue
+			if horde and enemy.has_method("is_proxy_rendered") and enemy.is_proxy_rendered():
+				continue
+			if enemy.has_method("is_dead") and enemy.is_dead():
+				continue
 		var stun = enemy.get("stun_left")
 		if stun == null or float(stun) <= 0.0:
 			continue
@@ -718,15 +724,22 @@ func _sample_statuses() -> void:
 	var pool: Array = _enemy_pool()
 	var horde := pool.size() > 24
 	for node in pool:
-		if not is_instance_valid(node) or not (node is Node3D) or not node.has_method("diegetic_status_active"):
+		if not is_instance_valid(node) or not (node is Node3D):
+			continue
+		if node is EnemyBase:
+			var eb := node as EnemyBase
+			if eb.is_dead() or (horde and eb.is_proxy_rendered()) or not eb.is_inside_tree() or eb.is_queued_for_deletion():
+				continue
+		elif not node.has_method("diegetic_status_active"):
 			continue
 		var enemy := node as Node3D
-		if horde and enemy.has_method("is_proxy_rendered") and enemy.is_proxy_rendered():
-			continue
-		if not enemy.is_inside_tree() or enemy.is_queued_for_deletion():
-			continue
-		if enemy.has_method("is_dead") and enemy.is_dead():
-			continue
+		if not (node is EnemyBase):
+			if horde and enemy.has_method("is_proxy_rendered") and enemy.is_proxy_rendered():
+				continue
+			if not enemy.is_inside_tree() or enemy.is_queued_for_deletion():
+				continue
+			if enemy.has_method("is_dead") and enemy.is_dead():
+				continue
 		var id := enemy.get_instance_id()
 		seen[id] = true
 		var want := {}
@@ -990,6 +1003,7 @@ func _run_queue() -> void:
 var _sample_phase := 0
 var _mfx_horde_accum := 0.0
 var _mfx_last_pframe := 0
+var _fx_sweep_step := 0
 
 
 func _process(delta: float) -> void:
@@ -1003,7 +1017,7 @@ func _process(delta: float) -> void:
 		var pframe := Engine.get_physics_frames()
 		var ran_phys := pframe != _mfx_last_pframe
 		_mfx_last_pframe = pframe
-		if _mfx_horde_accum < (0.048 if ran_phys else 0.032):
+		if _mfx_horde_accum < (0.088 if ran_phys else 0.032):
 			return
 		step_delta = _mfx_horde_accum
 		_mfx_horde_accum = 0.0
@@ -1035,7 +1049,8 @@ func _process(delta: float) -> void:
 		p.global_transform = Transform3D(Basis(Vector3.UP, spin), node.global_position + Vector3.UP * float(f["lift"]))
 		kept.append(f)
 	_follows = kept
-	if Engine.get_process_frames() % 12 == 0:
+	_fx_sweep_step = (_fx_sweep_step + 1) & 3
+	if _fx_sweep_step == 0:
 		for id in _fx:
 			for p: GPUParticles3D in _fx[id]:
 				if p.visible and not p.emitting and not _busy.has(p):

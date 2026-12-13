@@ -155,6 +155,7 @@ var _output_delay := 0
 var queue_target := AceSequencer.QUEUE_TARGET
 var _skips_seen := 0
 var _ace_pumped_usec := 0
+var _last_pump_usec := 0
 var _ace_gap_usec := 0
 var _park_held := false
 const UNMUTE_RAMP := AceSequencer.STOP_RAMP
@@ -1001,18 +1002,20 @@ func _process(delta: float) -> void:
 		_request_band_bakes(_BAND_FULL)
 	_poll_band_bakes()
 	# A confirm or cancel can close the last menu before this frame is drawn.
-	if is_inside_tree():
-		_step_menu_sounds()
 	var pframe_poll := Engine.get_physics_frames()
 	var ran_phys_poll := pframe_poll != _au_poll_pframe
 	_au_poll_pframe = pframe_poll
+	var tree := get_tree() if is_inside_tree() else null
+	var paused := tree != null and tree.paused
+	if is_inside_tree() and not (_horde_on_cached and ran_phys_poll and _flow_state == "stage" and not paused):
+		_step_menu_sounds()
 	if not _warm_grid_pending.is_empty() and (not _horde_on_cached or not ran_phys_poll):
 		engine.warm_stinger(String(_warm_grid_pending.pop_back()), engine.clock)
 	var step_dt := delta
-	if _horde_on_cached and not _launch_armed and _cannon_queue.is_empty() and _ace_ahead.is_empty() and (ace == null or not ace.active()):
+	if _horde_on_cached and not _launch_armed and _cannon_queue.is_empty() and _ace_ahead.is_empty():
 		_au_horde_accum += delta
-		if _notes.is_empty() and _au_horde_accum < 0.045 and (ran_phys_poll or _au_horde_accum < 0.014):
-			if live_output:
+		if paused == _au_last_paused and _notes.is_empty() and _flow_queue.is_empty() and not hum_on and not (_line_was in HUM_STATES) and _au_horde_accum < 0.045 and (ran_phys_poll or _au_horde_accum < 0.014):
+			if live_output and not (ran_phys_poll and _can_defer_horde_pump()):
 				_pump()
 			return
 		step_dt = _au_horde_accum
@@ -1028,8 +1031,6 @@ func _process(delta: float) -> void:
 		_au_poll_accum = 0.0
 	_ear_accum += step_dt
 	_mix_accum += step_dt / maxf(Engine.time_scale, 0.05)
-	var tree := get_tree() if is_inside_tree() else null
-	var paused := tree != null and tree.paused
 	if paused != _au_last_paused:
 		_au_last_paused = paused
 		engine.pause_gain = 0.45 if paused else 1.0
@@ -1075,6 +1076,23 @@ func _process(delta: float) -> void:
 	_pump()
 	if _overlay != null and _overlay.visible and Time.get_ticks_msec() > _overlay_until:
 		_overlay.visible = false
+
+
+func _can_defer_horde_pump() -> bool:
+	if not live_output or _music_pb == null or _stinger_pb == null or _park_held:
+		return false
+	if _ace_arrival_stage > 0 or _summary_due >= 0 or _handover_at >= 0:
+		return false
+	if ace != null and ace.lead_returned:
+		return false
+	var min_queued := maxi(1920, queue_target - 1024)
+	if (_ring_capacity - _music_pb.get_frames_available()) < min_queued:
+		return false
+	if (_ring_capacity - _stinger_pb.get_frames_available()) < min_queued:
+		return false
+	if _last_pump_usec == 0 or (Time.get_ticks_usec() - _last_pump_usec) >= 20000:
+		return false
+	return true
 
 
 func music_lead_frames() -> int:
@@ -1141,6 +1159,7 @@ func _pump(virtual_frames := -1) -> void:
 		_music_pb.push_buffer(out_music)
 		_stinger_pb.push_buffer(engine.out_stinger)
 	_park_held = frames < wanted and (_ring_capacity - _music_pb.get_frames_available()) * 2 < queue_target
+	_last_pump_usec = Time.get_ticks_usec()
 	if settle:
 		_skips_seen = _music_pb.get_skips()
 

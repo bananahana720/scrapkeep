@@ -1827,7 +1827,7 @@ func collect_pickups(ball: Vector3, speed: float, delta: float) -> void:
 		_pending_rod_shots = 0
 	elif _rod_budget >= 1.0 and (not taken.is_empty() or _pending_rod_shots > 0):
 		_pending_rod_shots = mini(_pending_rod_shots + taken.size(), int(ROD_PER_SECOND))
-		if not (horde_now and _horde_tick_load() >= 2):
+		if not (horde_now and _horde_tick_load() >= 1):
 			var targets := enemies_near(ball, ROD_REACH, 1)
 			if targets.is_empty():
 				_pending_rod_shots = 0

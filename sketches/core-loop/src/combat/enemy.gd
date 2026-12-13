@@ -216,6 +216,7 @@ const SPATIAL_UNSET := 0x7FFFFFFF
 
 var lod_tier := LodTier.NEAR
 var pooled_archetype := false
+var has_combat_mark := false
 var is_swarm := false
 var _is_priority := false
 var _movement_index: RefCounted
@@ -1048,12 +1049,14 @@ func reset_for_pool() -> void:
 	for meta_key in LIFE_TAGS:
 		if has_meta(meta_key):
 			remove_meta(meta_key)
-	for mark_name in ["CannonExposure", "ArcMark"]:
-		for parent_node in [self, _visual_parent()]:
-			if is_instance_valid(parent_node):
-				var mark: Node = (parent_node as Node).get_node_or_null(mark_name)
-				if is_instance_valid(mark):
-					mark.free()
+	if has_combat_mark:
+		has_combat_mark = false
+		for mark_name in ["CannonExposure", "ArcMark"]:
+			for parent_node in [self, _visual_parent()]:
+				if is_instance_valid(parent_node):
+					var mark: Node = (parent_node as Node).get_node_or_null(mark_name)
+					if is_instance_valid(mark):
+						mark.free()
 	set_proxy_rendered(false)
 	clear_spatial_cell()
 	_lod_physics_paused = false
@@ -1884,7 +1887,9 @@ func _finish_lod_wake(frame: int) -> void:
 		notification(NOTIFICATION_PHYSICS_PROCESS)
 
 
-func set_lod_horde_context(rank: int, horde_active: bool) -> void:
+func set_lod_horde_context(rank: int, horde_active: bool, force := false) -> void:
+	if not force and _lod_horde_rank == rank and _lod_horde_active == horde_active:
+		return
 	_lod_horde_rank = rank
 	_lod_horde_active = horde_active
 	_status_dense = horde_active
