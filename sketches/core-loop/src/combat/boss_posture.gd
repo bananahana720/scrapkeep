@@ -112,6 +112,8 @@ func judge(hit: Dictionary) -> Dictionary:
 			"gain": 0.0, "glance": glance, "shatter": false, "crack": false, "contact": contact}
 	if staggered:
 		if contact and frame > stagger_frame:
+			if hit.get("body_contact", false) and not hit.get("smash", false) and float(hit["speed_ratio"]) <= 0.0:
+				return result
 			result["part"] = String(hit.get("point", "core"))
 			_judge_core(result, hit)
 		return result

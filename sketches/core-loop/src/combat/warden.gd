@@ -1156,6 +1156,7 @@ func judge_hit(hit_kind: String, punch: float, smash: bool, tier: int, part := "
 	_posture.set_monster(monster_build())
 	var result := _posture.judge({"kind": hit_kind, "punch": punch, "plating": plating_for(hit_kind, part), "smash": smash, "tier": tier,
 			"charging": _charging, "frame": Engine.get_physics_frames(), "hp": hp, "max_hp": max_hp, "point": family_point(),
+			"body_contact": target != null and target.has_method("resolving_contact") and target.resolving_contact(self, hit_kind),
 			"heft": pilot_heft(), "speed_ratio": _ball_speed_ratio(hit_kind), "mount": family if mount_driver != null else ""})
 	if hit_kind == "guard_rack":
 		result["gain"] = GUARD_RACK_POSTURE if not staggered() and Engine.get_physics_frames() != _posture.shatter_frame else 0.0

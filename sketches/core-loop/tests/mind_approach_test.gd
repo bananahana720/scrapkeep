@@ -42,6 +42,8 @@ func _run() -> void:
 		await process_frame
 		await _blink_contact(game, false, rate)
 		await _blink_contact(game, true, rate)
+		await _blink_contact(game, false, rate, true)
+		await _blink_contact(game, true, rate, true)
 	Engine.physics_ticks_per_second = hz
 	game.free()
 	quit(t.verdict())
@@ -75,7 +77,7 @@ func _check(game, kind: String, incoming: Vector3, normal: Vector3, approach: fl
 
 
 # Start rolling away. On the far side of a blink, that old velocity points into the hull.
-func _blink_contact(game, near_side: bool, hz: int) -> void:
+func _blink_contact(game, near_side: bool, hz: int, open_core := false) -> void:
 	game.flow.enter_stage(5, Vector3.ZERO, false)
 	var w = game.flow.warden
 	w.set_harpoon_anchor(true)
@@ -107,6 +109,10 @@ func _blink_contact(game, near_side: bool, hz: int) -> void:
 	var label := "%s side at %d Hz" % ["near" if near_side else "far", hz]
 	t.near(label + " used that physics step", p.get_physics_process_delta_time(), 1.0 / hz, 0.00001)
 	t.check(label + " started in reverse", p.state.velocity.z > 5.0)
+	if open_core:
+		label += " at the open core"
+		w.apply_posture_hit({"gain": 100.0})
+		t.check(label + " starts open and intact", w.staggered() and not w.chunk_cracked())
 	input.press = {"movement_pressed": true}
 	for i in 9:
 		await physics_frame
@@ -119,7 +125,10 @@ func _blink_contact(game, near_side: bool, hz: int) -> void:
 	if hit.is_empty() or not landed:
 		return
 	t.check(label + " contacted within two ticks", hit.step >= blink.step and hit.step <= blink.step + 2)
-	if near_side:
+	if open_core:
+		t.eq(label + " only the inward ram cracks the core", w.chunk_cracked(), near_side)
+		t.eq(label + " no chunk lost on a first ordinary ram", w.chunks_left(), 4)
+	elif near_side:
 		t.check(label + " struck and rebounded", hit.exit.z > 0.0, str(hit))
 		t.near(label + " opened the guard", hit.gain, 100.0, 0.001)
 	else:
