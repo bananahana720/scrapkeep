@@ -225,20 +225,17 @@ func _rebuild_live_index(held: Array) -> void:
 		var part_id := String(raw_id)
 		if part_id in ["load_dividend", "debt_collector", "cracked_plating", "thin_pickings", "slack_coil"]:
 			_live_burden_count += 1
-		if _live_parts_set.has(part_id):
-			continue
 		_live_parts_set[part_id] = true
+	for key in _live_parts_set:
+		var part_id := String(key)
 		if Parts.MICRO_MUTATIONS.has(part_id) or Parts.FLAT_MICRO_MUTATIONS.has(part_id):
 			_live_micro_set[part_id] = true
+		if not Synergies.evolution_live(part_id, _live_parts_set):
+			continue
 		var d: Resource = Parts.def(part_id)
 		var tags: Array = d.tags if d != null else []
 		var bits: int = int(d.bits) if d != null else 0
-		for sys in Synergies.CROSS_SYSTEM_NAMES:
-			if Synergies.part_matches_system(sys, part_id, tags, bits):
-				var n := int(_live_sys_count.get(sys, 0)) + 1
-				_live_sys_count[sys] = n
-				if n == 1:
-					_live_sys_only[sys] = part_id
+		Synergies.add_part_systems(part_id, tags, bits, _live_sys_count, _live_sys_only)
 
 
 func sync_held(held: Array) -> void:
@@ -272,15 +269,7 @@ func evolved_live_for(part_id: String, held: Array) -> bool:
 	sync_held(held)
 	if _live_evolved.has(part_id):
 		return bool(_live_evolved[part_id])
-	var ok := false
-	if _live_parts_set.has(part_id):
-		var pair := Synergies.evolution_pair(part_id)
-		if not pair.is_empty():
-			ok = true
-			for need in pair:
-				if not _live_parts_set.has(String(need)):
-					ok = false
-					break
+	var ok := Synergies.evolved_live(part_id, _live_parts_set)
 	_live_evolved[part_id] = ok
 	return ok
 

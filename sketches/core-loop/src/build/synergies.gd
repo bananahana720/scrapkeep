@@ -257,12 +257,12 @@ static func evolution_pair(part_id: String) -> Array:
 	return []
 
 
-static func evolution_live(part_id: String, held: Array) -> bool:
+static func evolution_live(part_id: String, held) -> bool:
 	var pair := evolution_pair(part_id)
 	return pair.is_empty() or _holds_all(held, pair)
 
 
-static func evolved_live(part_id: String, held: Array) -> bool:
+static func evolved_live(part_id: String, held) -> bool:
 	var pair := evolution_pair(part_id)
 	return not pair.is_empty() and part_id in held and _holds_all(held, pair)
 
@@ -301,7 +301,7 @@ static func evolution_problems(table: Dictionary, grew_from: Dictionary, known: 
 	return found
 
 
-static func _holds_all(held: Array, parts: Array) -> bool:
+static func _holds_all(held, parts: Array) -> bool:
 	for part_id in parts:
 		if not part_id in held:
 			return false
@@ -472,14 +472,32 @@ static func system_uses_context(system: String) -> bool:
 	return system in ["mass", "pull", "consumable", "active", "husk", "burden"]
 
 
-static func pair_uses_context(id: String) -> bool:
+static func _cross_pair(id: String) -> Array:
 	var row := cross_system_row_read(id)
 	if row.is_empty():
-		return false
+		return []
 	var systems: Array = row.get("systems", [])
-	if systems.size() != 2:
-		return false
-	return system_uses_context(String(systems[0])) or system_uses_context(String(systems[1]))
+	return systems if systems.size() == 2 else []
+
+
+static func _pair_counts_awake(ctx_a: bool, ctx_b: bool, count_a: int, only_a: String, count_b: int, only_b: String) -> bool:
+	if (ctx_a and ctx_b) or (ctx_a and count_b > 0) or (ctx_b and count_a > 0):
+		return true
+	return count_a > 0 and count_b > 0 and (count_a >= 2 or count_b >= 2 or only_a != only_b)
+
+
+static func pair_uses_context(id: String) -> bool:
+	var systems := _cross_pair(id)
+	return not systems.is_empty() and (system_uses_context(String(systems[0])) or system_uses_context(String(systems[1])))
+
+
+static func add_part_systems(part_id: String, tags: Array, bits: int, sys_count: Dictionary, sys_only: Dictionary) -> void:
+	for sys in CROSS_SYSTEM_NAMES:
+		if part_matches_system(sys, part_id, tags, bits):
+			var n := int(sys_count.get(sys, 0)) + 1
+			sys_count[sys] = n
+			if n == 1:
+				sys_only[sys] = part_id
 
 
 static func index_part_systems(held: Array, part_info: Callable) -> Dictionary:
@@ -487,44 +505,27 @@ static func index_part_systems(held: Array, part_info: Callable) -> Dictionary:
 	var sys_only := {}
 	var seen := {}
 	for raw_id in held:
-		var part_id := String(raw_id)
-		if seen.has(part_id):
+		seen[String(raw_id)] = true
+	for key in seen:
+		var part_id := String(key)
+		if not evolution_live(part_id, seen):
 			continue
-		seen[part_id] = true
 		var info: Dictionary = part_info.call(part_id) if part_info.is_valid() else {}
 		var tags: Array = info.get("tags", [])
-		var bits: int = int(info.get("bits", 0))
-		for sys in CROSS_SYSTEM_NAMES:
-			if part_matches_system(sys, part_id, tags, bits):
-				var n := int(sys_count.get(sys, 0)) + 1
-				sys_count[sys] = n
-				if n == 1:
-					sys_only[sys] = part_id
+		add_part_systems(part_id, tags, int(info.get("bits", 0)), sys_count, sys_only)
 	return {"count": sys_count, "only": sys_only}
 
 
 static func pair_awake_indexed(id: String, sys_count: Dictionary, sys_only: Dictionary, context := {}) -> bool:
-	var row := cross_system_row_read(id)
-	if row.is_empty():
-		return false
-	var systems: Array = row.get("systems", [])
-	if systems.size() != 2:
+	var systems := _cross_pair(id)
+	if systems.is_empty():
 		return false
 	var sys_a := String(systems[0])
 	var sys_b := String(systems[1])
-	var ctx_a := _context_has_system(sys_a, context)
-	var ctx_b := _context_has_system(sys_b, context)
-	if ctx_a and ctx_b:
-		return true
-	var count_a := int(sys_count.get(sys_a, 0))
-	var count_b := int(sys_count.get(sys_b, 0))
-	if ctx_a and count_b > 0:
-		return true
-	if ctx_b and count_a > 0:
-		return true
-	if count_a == 0 or count_b == 0:
-		return false
-	return count_a >= 2 or count_b >= 2 or String(sys_only.get(sys_a, "")) != String(sys_only.get(sys_b, ""))
+	return _pair_counts_awake(
+		_context_has_system(sys_a, context), _context_has_system(sys_b, context),
+		int(sys_count.get(sys_a, 0)), String(sys_only.get(sys_a, "")),
+		int(sys_count.get(sys_b, 0)), String(sys_only.get(sys_b, "")))
 
 
 static func cross_system_active(held: Array, part_info: Callable, context := {}) -> Array:
@@ -539,13 +540,42 @@ static func cross_system_active(held: Array, part_info: Callable, context := {})
 
 
 static func cross_system_awake(id: String, held: Array, part_info: Callable, context := {}) -> bool:
-	var row: Dictionary = cross_system_row_read(id)
-	if row.is_empty():
+	var systems := _cross_pair(id)
+	if systems.is_empty():
 		return false
-	var systems: Array = row.get("systems", [])
-	if systems.size() != 2:
+	var sys_a := String(systems[0])
+	var sys_b := String(systems[1])
+	var ctx_a := _context_has_system(sys_a, context)
+	var ctx_b := _context_has_system(sys_b, context)
+	if ctx_a and ctx_b:
+		return true
+	if held.is_empty():
 		return false
-	return _pair_awake(String(systems[0]), String(systems[1]), held, part_info, context)
+	var seen := {}
+	for raw_id in held:
+		seen[String(raw_id)] = true
+	var count_a := 0
+	var only_a := ""
+	var count_b := 0
+	var only_b := ""
+	for key in seen:
+		var part_id := String(key)
+		if not evolution_live(part_id, seen):
+			continue
+		var info: Dictionary = part_info.call(part_id) if part_info.is_valid() else {}
+		var tags: Array = info.get("tags", [])
+		var bits: int = int(info.get("bits", 0))
+		if not ctx_a and part_matches_system(sys_a, part_id, tags, bits):
+			count_a += 1
+			if count_a == 1:
+				only_a = part_id
+		if not ctx_b and part_matches_system(sys_b, part_id, tags, bits):
+			count_b += 1
+			if count_b == 1:
+				only_b = part_id
+		if _pair_counts_awake(ctx_a, ctx_b, count_a, only_a, count_b, only_b):
+			return true
+	return false
 
 
 static func cross_system_declarations(include_w50 := false) -> Array:
@@ -593,37 +623,6 @@ static func cross_system_problems() -> Array:
 		if String(row.get("text", "")).strip_edges().is_empty():
 			found.append("%s has empty text" % id)
 	return found
-
-
-static func _pair_awake(sys_a: String, sys_b: String, held: Array, part_info: Callable, context: Dictionary) -> bool:
-	var ctx_a := _context_has_system(sys_a, context)
-	var ctx_b := _context_has_system(sys_b, context)
-	if ctx_a and ctx_b:
-		return true
-	var parts_a := {}
-	var parts_b := {}
-	var seen := {}
-	for raw_id in held:
-		var part_id := String(raw_id)
-		if seen.has(part_id):
-			continue
-		seen[part_id] = true
-		var info: Dictionary = part_info.call(part_id) if part_info.is_valid() else {}
-		var tags: Array = info.get("tags", [])
-		var bits: int = int(info.get("bits", 0))
-		if part_matches_system(sys_a, part_id, tags, bits):
-			parts_a[part_id] = true
-		if part_matches_system(sys_b, part_id, tags, bits):
-			parts_b[part_id] = true
-	if ctx_a and not parts_b.is_empty():
-		return true
-	if ctx_b and not parts_a.is_empty():
-		return true
-	for pa in parts_a:
-		for pb in parts_b:
-			if pa != pb:
-				return true
-	return false
 
 
 static func part_matches_system(system: String, part_id: String, tags: Array, bits: int) -> bool:
