@@ -155,6 +155,8 @@ func _run() -> void:
 	for legacy in [false, true]:
 		_clean()
 		await _quarantined_spend(legacy)
+		_clean()
+		await _unreadable_spend(legacy)
 	_clean()
 	await _quarantined_spend(true, true)
 	for swap in ["same", "at title", "in play"]:
@@ -166,17 +168,7 @@ func _run() -> void:
 
 func _legacy_spend(swap: String) -> void:
 	_clean()
-	_game = _boot()
-	await _frames(2)
-	await _start_run()
-	_with_save(false)
-	_game.flow.enter_stage(1, Vector3.FORWARD, false)
-	_game.flow.show_title()
-	var file: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
-	file.run.run_id = ""
-	_t.eq("Load an entrance without a run ID", SafeStore.write_atomic(PATH, JSON.stringify(file)), OK)
-	_t.check("Continue the legacy entrance", _game.flow.resume_run())
-	_game.build.recompute()
+	await _resume_with_spare(true)
 	var tmp := SafeStore.tmp_path(PATH)
 	_t.eq("Keep the spent frame in memory", DirAccess.make_dir_recursive_absolute(tmp), OK)
 	_game.run.damage(9999.0, "test")
@@ -186,7 +178,7 @@ func _legacy_spend(swap: String) -> void:
 	DirAccess.remove_absolute(tmp)
 	if swap != "same":
 		# The backup even has the same seed. It owns its own life.
-		_t.eq("Park a second legacy entrance", SafeStore.write_atomic(PATH + ".prev", JSON.stringify(file)), OK)
+		_t.eq("Park a second legacy entrance", SafeStore.write_atomic(PATH + ".prev", FileAccess.get_file_as_string(PATH)), OK)
 		_t.check("Swap entrances", _game.flow.store.restore_prev())
 	if swap == "in play":
 		_game.run.damage(9999.0, "test")
@@ -199,7 +191,7 @@ func _legacy_spend(swap: String) -> void:
 	_game.free()
 
 
-func _quarantined_spend(legacy: bool, recover_backup := false) -> void:
+func _resume_with_spare(legacy: bool) -> void:
 	_game = _boot()
 	await _frames(2)
 	await _start_run()
@@ -211,6 +203,37 @@ func _quarantined_spend(legacy: bool, recover_backup := false) -> void:
 		file.run.run_id = ""
 		_t.eq("Prepare a legacy run with no identifier", SafeStore.write_atomic(PATH, JSON.stringify(file)), OK)
 	_t.check("Continue restores the earned save", _game.flow.resume_run() and _game.run.parts.has("spare_frame"))
+	_game.build.recompute()
+
+
+func _unreadable_spend(legacy: bool) -> void:
+	await _resume_with_spare(legacy)
+	var mode := FileAccess.get_unix_permissions(PATH)
+	if FileAccess.set_unix_permissions(PATH, 0) != OK:
+		_game.free()
+		return
+	if FileAccess.open(PATH, FileAccess.READ) == null:
+		_game.run.damage(9999.0, "test")
+		_t.check("The spare fired while the entrance was inaccessible", _game.run.alive() and _game.run.death_save_spent)
+		_game.flow.show_title()
+		_t.eq("Title distinguishes a temporary read failure", _game.flow.store.refusal, RunStore.REFUSED_READ)
+		_game.flow.new_run()
+		await _frames(3)
+		_t.eq("The next run starts without replacing the inaccessible entrance", _game.flow.state_name(), "stage")
+		_t.eq("Restore access to the original entrance", FileAccess.set_unix_permissions(PATH, mode), OK)
+		_game.run.damage(9999.0, "test")
+		await _frames(1)
+		_t.eq("The new run ends", _game.flow.state_name(), "summary")
+		_game.flow.show_title()
+		_t.check("Losing the unsaved run cannot refund the original frame (legacy %s)" % legacy,
+			_game.flow.resume_run() and _game.run.death_save_spent and _disk().get("death_save_spent", false))
+	else:
+		FileAccess.set_unix_permissions(PATH, mode)
+	_game.free()
+
+
+func _quarantined_spend(legacy: bool, recover_backup := false) -> void:
+	await _resume_with_spare(legacy)
 	if recover_backup:
 		var backup: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
 		backup.run.seed = int(backup.run.seed) + 1

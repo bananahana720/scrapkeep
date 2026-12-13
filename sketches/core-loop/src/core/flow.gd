@@ -1184,7 +1184,7 @@ func _record_end(won: bool) -> void:
 	_pending_replace = ""
 	ctx.run.end_ride()
 	persist_companion()
-	if store != null and store.refusal == "":
+	if store != null and store.refusal in ["", RunStore.REFUSED_READ]:
 		if _owns_run(ctx.run.run_id):
 			if store.clear():
 				_owed_entrance = {}
