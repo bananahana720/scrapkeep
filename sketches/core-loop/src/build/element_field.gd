@@ -1,5 +1,6 @@
 extends Node3D
 
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Elements := preload("res://src/build/elements.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -137,13 +138,9 @@ static func warm_views() -> Array[Node3D]:
 	arc.material_override = _arc_zone_mat
 	arc.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	out.append(arc)
-	if _steam_vent_mat == null:
-		_steam_vent_mat = Palette.unshaded(Color(STEAM.r, STEAM.g, STEAM.b, 0.55))
-		_steam_vent_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_steam_vent_mat.vertex_color_use_as_albedo = true
 	var steam := MeshInstance3D.new()
 	steam.mesh = build_steam_vent_mesh(float(Elements.all_rows().get("heat:water", {}).get("radius", 5.5)))
-	steam.material_override = _steam_vent_mat
+	steam.material_override = _steam_material()
 	steam.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	out.append(steam)
 	return out
@@ -350,25 +347,48 @@ static func build_arc_zone_mesh(radius: float) -> ArrayMesh:
 	return built
 
 
+static func _steam_material() -> StandardMaterial3D:
+	if _steam_vent_mat == null:
+		_steam_vent_mat = Palette.unshaded(Color(STEAM, 0.55))
+		_steam_vent_mat.vertex_color_use_as_albedo = true
+		# Fade the near side of the vent before it crosses the pilot in the chase view.
+		_steam_vent_mat.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_ALPHA
+		_steam_vent_mat.distance_fade_min_distance = 4.5
+		_steam_vent_mat.distance_fade_max_distance = 7.5
+	return _steam_vent_mat
+
+
 static func build_steam_vent_mesh(radius: float) -> ArrayMesh:
 	var key := "%.3f" % radius
 	if _steam_vent_meshes.has(key):
 		return _steam_vent_meshes[key]
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var segs := 16
-	for layer in 3:
-		var ly := 0.08 + float(layer) * 0.34
-		var r_out := radius * (1.0 - float(layer) * 0.14)
-		var r_in := r_out * 0.72
-		var col := Color(STEAM, 0.52 - float(layer) * 0.12)
-		for i in segs:
-			var a0 := TAU * float(i) / float(segs) + float(layer) * 0.25
-			var a1 := TAU * float(i + 1) / float(segs) + float(layer) * 0.25
-			var d0 := Vector3(cos(a0), 0.0, sin(a0))
-			var d1 := Vector3(cos(a1), 0.0, sin(a1))
-			_st_quad(st, d0 * r_in + Vector3(0.0, ly, 0.0), d1 * r_in + Vector3(0.0, ly, 0.0),
-				d1 * r_out + Vector3(0.0, ly + 0.12, 0.0), d0 * r_out + Vector3(0.0, ly + 0.12, 0.0), col)
+	# A narrow footprint stays on the ground. Winding steam leaves the centre open.
+	var rim := Color(STEAM.lerp(HEAT, 0.33), 0.58)
+	for i in 24:
+		var a := TAU * i / 24.0
+		var b := TAU * (i + 1) / 24.0
+		var u := Vector3(cos(a), 0.0, sin(a)) * radius
+		var v := Vector3(cos(b), 0.0, sin(b)) * radius
+		_st_quad(st, u, v, v * 0.94, u * 0.94, rim)
+	for wisp in 8:
+		var phase := TAU * wisp / 8.0
+		var height := 4.8 + 1.1 * sin(phase * 3.0)
+		var left := Vector3.ZERO
+		var right := Vector3.ZERO
+		for i in 17:
+			var t := i / 16.0
+			var bend := sin(TAU * t) * 0.16 + 0.22 * t
+			var a := phase + bend * (1.0 if wisp % 2 else -1.0)
+			var out := Vector3(cos(a), 0.0, sin(a))
+			var point := out * radius * (0.72 - 0.12 * sin(PI * t)) + Vector3.UP * height * t
+			var wing := Vector3.UP.cross(out) * (0.1 * (1.0 - t) + 0.22 * sin(PI * t))
+			if i > 0:
+				var ink := Color(STEAM.lerp(HEAT, 0.4 * (1.0 - t)), 0.74 - 0.56 * t)
+				_st_quad(st, left, right, point + wing, point - wing, ink)
+			left = point - wing
+			right = point + wing
 	st.generate_normals()
 	var built := st.commit()
 	_steam_vent_meshes[key] = built
@@ -863,11 +883,9 @@ func _steam_cloud(row: Dictionary, result: Dictionary) -> void:
 	node.name = "SteamCloud"
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	node.mesh = build_steam_vent_mesh(radius)
-	if _steam_vent_mat == null:
-		_steam_vent_mat = Palette.unshaded(Color(STEAM.r, STEAM.g, STEAM.b, 0.55))
-		_steam_vent_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-		_steam_vent_mat.vertex_color_use_as_albedo = true
-	node.material_override = _steam_vent_mat
+	if not MotionPrefs.reduced_motion:
+		node.scale.y = 0.12
+	node.material_override = _steam_material()
 	add_child(node)
 	node.global_position = at + Vector3.UP * 0.08
 	flash_ring(at + Vector3.UP * 0.12, radius, HEAT.lerp(STEAM, 0.5))
@@ -1780,6 +1798,12 @@ func step(delta: float) -> void:
 	while i >= 0:
 		var cloud: Dictionary = _steam_clouds[i]
 		cloud["left"] -= env_dt
+		var vent := cloud["node"] as MeshInstance3D
+		if is_instance_valid(vent):
+			if vent.scale.y < 1.0:
+				vent.scale.y = 1.0 if MotionPrefs.reduced_motion else minf(1.0, vent.scale.y + 2.0 * env_dt)
+			if not MotionPrefs.reduced_motion:
+				vent.rotate_y(0.32 * env_dt)
 		if ctx != null and ctx.player != null:
 			var ball: Vector3 = ctx.player.ball_position()
 			var at: Vector3 = cloud["at"]

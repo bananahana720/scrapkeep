@@ -14,6 +14,7 @@ const LIFT := Vector2(0.0, -24.0)
 const AVOID_GAP := 4.0
 
 var avoid := Rect2()
+var beside_tool := false
 
 var text := ""
 var left := 0.0
@@ -32,6 +33,7 @@ static func name_of(part_id: String) -> String:
 
 
 func show_part(part_id: String) -> void:
+	beside_tool = false
 	text = name_of(part_id)
 	left = SHOW_SECONDS
 	visible = true
@@ -43,9 +45,16 @@ func step(delta: float) -> void:
 		return
 	left = maxf(0.0, left - delta)
 	if left == 0.0:
-		text = ""
-		visible = false
-	queue_redraw()
+		clear()
+	else:
+		queue_redraw()
+
+
+func clear() -> void:
+	left = 0.0
+	text = ""
+	beside_tool = false
+	visible = false
 
 
 func follow(ball_top: Vector2) -> void:

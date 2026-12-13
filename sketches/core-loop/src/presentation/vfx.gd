@@ -1,5 +1,6 @@
 extends Node
 
+const FieldTools := preload("res://src/core/field_tools.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const IconShapes := preload("res://src/core/icon_shapes.gd")
 const Rows := preload("res://src/presentation/rows.gd")
@@ -237,6 +238,7 @@ func setup(ctx_ref) -> void:
 
 func wire_optional() -> void:
 	var events = ctx.events
+	SignalWire.listen(events, "field_tool", _on_tool)
 	SignalWire.listen(events, "beacon_unsealed", _on_unsealed)
 	SignalWire.listen(events, "heft_class_changed", _on_heft_class)
 	SignalWire.listen(events, "world_fact", _on_world_fact_fx)
@@ -272,6 +274,11 @@ func wire_optional() -> void:
 		_fusion_wired = true
 		SignalWire.listen(field, "fused", _on_fusion_result)
 		SignalWire.listen(field, "extended_fused", _on_fusion_result)
+
+
+func _on_tool(id: String, phase: String, at: Vector3) -> void:
+	if id == FieldTools.REEL and phase == "active":
+		glyph("field_tool", at, 1.54, 1.54, 0.44, Vector3.ZERO, Rows.shape("jumped"))
 
 
 func _on_interact_armed(family: String, _id: String, at: Vector3) -> void:
@@ -750,7 +757,9 @@ func glyph(kind: String, at: Vector3, size_from: float, size_to: float, life: fl
 		if kind in MOOK_GLYPH_KINDS:
 			_bucket_mook_glyphs += 1
 	var node: MeshInstance3D = slot["node"]
-	var mark := kind == "cause_fired" or (kind == "cause_armed" and facing == Vector3.ZERO)
+	var refill := kind == "field_tool" and silhouette == Rows.shape("jumped")
+	slot["bank"] = player.state.air_actions if refill else 0
+	var mark := refill or kind == "cause_fired" or (kind == "cause_armed" and facing == Vector3.ZERO)
 	node.mesh = _mark if mark else _meshes.get(silhouette, _meshes["flash"])
 	node.global_position = at
 	slot["basis"] = _facing_basis("" if mark else silhouette, facing)
@@ -809,6 +818,14 @@ func _draw_glyph(slot: Dictionary) -> void:
 	var grow := ease(t, 0.35)
 	var size: float = lerpf(slot["from"], slot["to"], grow)
 	var base: Basis = slot.get("basis", Basis.IDENTITY)
+	if slot["bank"] > 0:
+		# Keep the spare jump under the moving cage until spent.
+		if player.state.grounded or player.state.air_actions < slot["bank"]:
+			slot["t"] = 1.0
+			node.visible = false
+			return
+		base = _facing_basis("", Vector3.ZERO)
+		node.global_position = player.shown_position() - base.y * 1.42
 	if slot.get("spin", 0.0) > 0.0:
 		base = base * Basis(Vector3.BACK, slot["spin"] * t)
 	node.basis = base.scaled(Vector3.ONE * size)

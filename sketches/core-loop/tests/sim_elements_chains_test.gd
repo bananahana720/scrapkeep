@@ -4,6 +4,8 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Elements := preload("res://src/build/elements.gd")
 const ElementField := preload("res://src/build/element_field.gd")
+const Tools := preload("res://src/core/field_tools.gd")
+const MotionPrefs := preload("res://src/core/motion_prefs.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
 const T := preload("res://tests/support/t.gd")
 
@@ -95,6 +97,7 @@ func _run() -> void:
 	_field = _game.build.field
 
 	await _check_molten_slag_fusion()
+	_check_vent_motion()
 	await _check_steam_cross_reactions()
 
 	_field.clear()
@@ -232,6 +235,28 @@ func _spawn_dummy_exact(spot: Vector3, elite := false) -> Node3D:
 	if elite:
 		e.set_meta("elite_pack", true)
 	return e
+
+
+func _check_vent_motion() -> void:
+	var reduced := MotionPrefs.reduced_motion
+	for hz in [60, 90, 120]:
+		for still in [false, true]:
+			MotionPrefs.reduced_motion = still
+			_field.clear()
+			var cloud: Dictionary = _field.vent_steam(Vector3(4, 5, 6), Tools.BELLOWS).cloud
+			var vent := cloud.node as MeshInstance3D
+			var initial := vent.global_transform
+			for tick in roundi(0.4 * hz):
+				_field.step(1.0 / hz)
+			var rises := vent.scale.y > initial.basis.y.length()
+			var turns := not vent.basis.x.is_equal_approx(initial.basis.x)
+			var at_rest := vent.global_transform
+			_field.step(0.0)
+			_t.check("steam marks the same launch circle at %d Hz, reduced motion %s" % [hz, still],
+				rises != still and turns != still and vent.global_position.is_equal_approx(initial.origin)
+				and is_equal_approx(vent.scale.x, 1.0) and is_equal_approx(vent.scale.z, 1.0)
+				and vent.global_transform.is_equal_approx(at_rest))
+	MotionPrefs.reduced_motion = reduced
 
 
 func _check_steam_cross_reactions() -> void:

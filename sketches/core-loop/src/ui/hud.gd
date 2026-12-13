@@ -591,6 +591,9 @@ func setup(game_ref) -> void:
 	game.events.event_announced.connect(_on_event_announced)
 	game.events.stage_content_cleared.connect(func(_reason: String): _waiting_incoming.clear())
 	game.events.part_gained.connect(func(part_id: String, _source: String): part_name.show_part(part_id))
+	game.events.field_tool.connect(func(_id: String, phase: String, _at: Vector3):
+		if phase == "fit" and part_name.visible:
+			part_name.beside_tool = true)
 	game.events.warden_engaged.connect(func(_stage: int): _begin_engagement(true))
 	game.events.boss_arena_entered.connect(_seat_boss_plate)
 	game.world.rogue_changed.connect(_on_rogue_changed)
@@ -623,6 +626,7 @@ func setup(game_ref) -> void:
 		_threat = 0
 		_begin_engagement(false)
 		_armor_peak = ARMOR_PEAK_FLOOR
+		part_name.clear()
 		_health.clear()
 		_armor.clear())
 	_hud_setup = true
@@ -1191,6 +1195,7 @@ func _on_launched(_velocity: Vector3) -> void:
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
+	part_name.clear()
 	_threat = 0
 	_waiting_incoming.clear()
 	_sync_called_shot_cue(false)
@@ -1964,6 +1969,11 @@ func _process(delta: float) -> void:
 		if not cam.is_position_behind(top):
 			var over: Vector2 = cam.unproject_position(top)
 			danger_mark.follow(over)
+			if part_name.beside_tool and part_name.visible:
+				# The hardware settles on top of the cage. Keep the other prize beside it.
+				var edge := cam.unproject_position(top + cam.global_basis.x * Tuning.RADIUS * 2.25)
+				var width: float = part_name.rect().size.x
+				over.x = clampf(edge.x + width * 0.5, MARGIN + width * 0.5, size.x - MARGIN - width * 0.5)
 			part_name.follow(Vector2(over.x, danger_mark.rect().position.y) if danger_mark.visible else over)
 		else:
 			danger_mark.visible = false

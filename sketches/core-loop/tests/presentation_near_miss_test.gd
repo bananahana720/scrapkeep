@@ -205,6 +205,16 @@ func _process(_delta: float) -> bool:
 	hud._process(0.0)
 	_check("a part's name stands on the mark", hud.part_name.rect().size.x > 0.0 and hud.part_name.rect().end.y <= mark.position.y,
 		"name %s, mark %s" % [hud.part_name.rect(), mark])
+	_game.events.field_tool.emit("mooring_reel", "fit", ball)
+	hud._process(0.0)
+	var fitted: Rect2 = hud.part_name.rect()
+	var right := cam.unproject_position(_game.player.shown_position() + cam.global_basis.x).x
+	_check("a joint pickup leaves the tool and the reward card clear", fitted.position.x > right
+		and fitted.end.x <= cam.get_viewport().get_visible_rect().size.x and not fitted.intersects(mark), "name %s, cage right %.1f" % [fitted, right])
+	hud.part_name.show_part("boost_coil")
+	hud._process(0.0)
+	_check("a later part returns to the cage", hud.part_name.rect().position.x < right,
+		"name %s, cage right %.1f" % [hud.part_name.rect(), right])
 	over.free()
 	_game.combat.near_miss.step(1.0 / 60.0)
 	hud._process(0.0)
