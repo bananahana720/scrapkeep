@@ -1,6 +1,9 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const Harmony := preload("res://src/presentation/harmony.gd")
+const MusicEngine := preload("res://src/presentation/music_engine.gd")
+const Synth := preload("res://src/presentation/synth.gd")
 const Audio := preload("res://src/presentation/audio.gd")
 const SfxBank := preload("res://src/presentation/sfx_bank.gd")
 const T := preload("res://tests/support/t.gd")
@@ -74,9 +77,28 @@ func _process(_delta: float) -> bool:
 			audio.bake_now()
 			var missing := _missing()
 			_t.check("FX-1 survivor completes", missing.is_empty() and audio.sound_ready and Audio._baked, "every id baked, sound_ready %s, missing %s" % [audio.sound_ready, missing])
+			_check_playback_upgrade(audio)
 			root.remove_child(_game)
 			_game.free()
 			_game = null
 			_step = 4
 			quit(_t.verdict())
 	return false
+
+
+func _check_playback_upgrade(audio) -> void:
+	if audio.bakes_ahead:
+		return
+	var absent := SfxBank.STINGER_BEATS.keys().filter(func(id): return not SfxBank.cached_at(id, Harmony.BOSS_STEP))
+	_t.check("boss cues ready before playback", absent.is_empty(), "missing cues %s" % [absent])
+	# A completed sound bank can outlive its score. The first pump fills a whole bar.
+	Synth.clear_note_cache()
+	audio.bakes_ahead = true
+	audio.bake_now()
+	Audio.reset_band_tasks()
+	var warm := Synth.cached_note_keys()
+	var engine := MusicEngine.new()
+	engine.render(Audio.PLAY_AHEAD)
+	engine.render(Harmony.BAR - Audio.PLAY_AHEAD)
+	var cold := Synth.cached_note_keys().filter(func(key): return key not in warm)
+	_t.check("starting playback with cached sounds has a warm first bar", cold.is_empty(), "cold notes %s" % [cold])

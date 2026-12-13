@@ -425,6 +425,14 @@ static func _event_wave(id: String) -> AudioStreamWAV:
 	if _cache_has(_event_waves, id):
 		return _cache_get(_event_waves, id)
 	var path := event_path(id)
+	var info := _riff_info(path)
+	if not info.is_empty():
+		var raw_wav := AudioStreamWAV.new()
+		raw_wav.format = AudioStreamWAV.FORMAT_16_BITS
+		raw_wav.mix_rate = int(info["mix_rate"])
+		raw_wav.stereo = bool(info["stereo"])
+		raw_wav.data = info["data"] as PackedByteArray
+		return _cache_put(_event_waves, id, raw_wav)
 	if not ResourceLoader.exists(path):
 		return null
 	# A second uncached load on a worker can return null before the main thread polls.
@@ -628,26 +636,51 @@ static func file_exists(id: String) -> bool:
 	return ResourceLoader.exists(path) or FileAccess.file_exists(path)
 
 
-# Headless Godot runs without an import cache, falling back to raw 16-bit RIFF.
+static func _riff_info(path: String) -> Dictionary:
+	if path == "" or not FileAccess.file_exists(path):
+		return {}
+	var bytes := FileAccess.get_file_as_bytes(path)
+	if bytes.size() < 44 or bytes.slice(0, 4).get_string_from_ascii() != "RIFF" or bytes.slice(8, 12).get_string_from_ascii() != "WAVE":
+		return {}
+	var channels := 1
+	var mix_rate := RATE
+	var pcm16 := false
+	var at := 12
+	while at + 8 <= bytes.size():
+		var chunk := bytes.slice(at, at + 4).get_string_from_ascii()
+		var size := bytes.decode_u32(at + 4)
+		var body := at + 8
+		if size > bytes.size() - body:
+			return {}
+		if chunk == "fmt " and size >= 16:
+			var audio_fmt := bytes.decode_u16(body)
+			channels = bytes.decode_u16(body + 2)
+			mix_rate = bytes.decode_u32(body + 4)
+			var bits := bytes.decode_u16(body + 14)
+			pcm16 = audio_fmt == 1 and bits == 16 and (channels == 1 or channels == 2) and mix_rate > 0
+		elif chunk == "data" and pcm16:
+			var frame_bytes := 4 if channels == 2 else 2
+			if size >= frame_bytes and size % frame_bytes == 0:
+				return {"data": bytes.slice(body, body + size), "stereo": channels == 2, "mix_rate": mix_rate}
+			return {}
+		at = body + size + (size & 1)
+	return {}
+
+
+# Prefer PCM bytes for mixing. An export may include only imported resources.
 static func file_samples(id: String, shift := 0) -> PackedFloat32Array:
 	if not FILE_SOUNDS.has(id) and not id.begins_with(STINGER_PREFIX):
 		return _event_samples(id, shift)
 	var path := file_path(id)
-	var out := PackedFloat32Array()
-	# Uncached on worker: Godot cached loads on a worker leave resources alive at exit.
+	var info := _riff_info(path)
+	if not info.is_empty():
+		return _pcm16(info["data"] as PackedByteArray, bool(info["stereo"]))
 	var res: Resource = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) if ResourceLoader.exists(path) else null
 	if res is AudioStreamWAV:
 		var wav := res as AudioStreamWAV
 		if wav.format == AudioStreamWAV.FORMAT_16_BITS:
 			return _pcm16(wav.data, wav.stereo)
-	var bytes := FileAccess.get_file_as_bytes(path)
-	var at := 12
-	while at + 8 <= bytes.size():
-		var size := bytes.decode_u32(at + 4)
-		if bytes.slice(at, at + 4).get_string_from_ascii() == "data":
-			return _pcm16(bytes.slice(at + 8, at + 8 + size), false)
-		at += 8 + size + (size & 1)
-	return out
+	return PackedFloat32Array()
 
 
 static func _pcm16(data: PackedByteArray, stereo: bool) -> PackedFloat32Array:
@@ -690,6 +723,10 @@ static func hum_stream() -> AudioStreamWAV:
 static func samples(id: String) -> PackedFloat32Array:
 	if _cache_has(_samples, id):
 		return _cache_get(_samples, id)
+	if id in EVENT_CUES and not FILE_SOUNDS.has(id) and not id.begins_with(STINGER_PREFIX):
+		var shared := "%s@file@0" % id
+		if _cache_has(_samples, shared) and _event_wave(id) != null:
+			return _cache_put(_samples, id, _cache_get(_samples, shared))
 	var prev_sfx: Variant = _push_bake_ctx(Harmony.STEP, 0, 0)
 	var prev_synth: Variant = Synth.push_score_ctx(Harmony.STEP, 0)
 	var buf := Synth.normalize(_bake(id), 0.9)
@@ -704,8 +741,12 @@ static func samples_at(id: String, step: int, shift := 0, theme := 0) -> PackedF
 	var key := _key_at(id, step, shift, theme)
 	if _cache_has(_samples, key):
 		return _cache_get(_samples, key)
+	if (FILE_SOUNDS.has(id) or id.begins_with(STINGER_PREFIX)) and shift == 0:
+		return _cache_put(_samples, key, samples(id))
 	if id in EVENT_CUES and not FILE_SOUNDS.has(id) and not id.begins_with(STINGER_PREFIX):
 		var shared := "%s@file@%d" % [id, shift]
+		if shift == 0 and not _cache_has(_samples, shared) and _cache_has(_samples, id) and _event_wave(id) != null:
+			_cache_put(_samples, shared, _cache_get(_samples, id))
 		if not _cache_has(_samples, shared):
 			var recorded := file_samples(id, shift)
 			if not recorded.is_empty():
@@ -769,12 +810,20 @@ static func file_backed(id: String) -> bool:
 
 
 static func bake_jobs(ids: Array) -> Array[Callable]:
-	load_events()
+	for id in EVENT_CUES:
+		if not _cache_has(_event_waves, id) and not FileAccess.file_exists(event_path(id)):
+			_event_wave(id)
 	var jobs: Array[Callable] = []
+	var seen := {}
 	for id in ids:
-		jobs.append(stream.bind(id))
+		var key := String(id)
+		if seen.has(key) or _cache_has(_streams, key):
+			continue
+		seen[key] = true
+		jobs.append(stream.bind(key))
 	for id in STINGER_BEATS:
-		jobs.append(samples_at.bind(id, Harmony.BOSS_STEP))
+		if not cached_at(id, Harmony.BOSS_STEP):
+			jobs.append(samples_at.bind(id, Harmony.BOSS_STEP))
 	return jobs
 
 
@@ -3078,7 +3127,7 @@ static func say_seconds(speaker: String, text: String, step := Harmony.STEP) -> 
 	if clip != "":
 		var info := _read_wav_info(clip)
 		if not info.is_empty():
-			return float(int(info["frames"])) / float(Harmony.RATE)
+			return float(info["data"].size()) / (2.0 * Harmony.RATE)
 	return float(_say_plan(speaker, text, step)[1]) + 0.3
 
 
@@ -3128,46 +3177,17 @@ static func voice_clip_path(speaker: String, text: String) -> String:
 
 
 static func _read_wav_info(path: String) -> Dictionary:
-	if path == "" or not FileAccess.file_exists(path):
+	var info := _riff_info(path)
+	if info.is_empty() or info["stereo"] or info["mix_rate"] != RATE:
 		return {}
-	var bytes := FileAccess.get_file_as_bytes(path)
-	if bytes.size() < 44:
-		return {}
-	if bytes.slice(0, 4).get_string_from_ascii() != "RIFF" or bytes.slice(8, 12).get_string_from_ascii() != "WAVE":
-		return {}
-	var audio_format := 0
-	var channels := 0
-	var sample_rate := 0
-	var bits_per_sample := 0
-	var data_offset := -1
-	var data_size := 0
-	var at := 12
-	while at + 8 <= bytes.size():
-		var chunk_id := bytes.slice(at, at + 4).get_string_from_ascii()
-		var size := bytes.decode_u32(at + 4)
-		var body := at + 8
-		if chunk_id == "fmt " and size >= 16 and body + 16 <= bytes.size():
-			audio_format = bytes.decode_u16(body)
-			channels = bytes.decode_u16(body + 2)
-			sample_rate = bytes.decode_u32(body + 4)
-			bits_per_sample = bytes.decode_u16(body + 14)
-		elif chunk_id == "data" and body <= bytes.size():
-			data_offset = body
-			data_size = mini(int(size), bytes.size() - body)
-		at = body + int(size) + (int(size) & 1)
-	if audio_format != 1 or channels != 1 or bits_per_sample != 16 or sample_rate != RATE or data_offset < 0 or data_size < 2:
-		return {}
-	return {"bytes": bytes, "offset": data_offset, "size": data_size, "frames": data_size / 2}
+	return info
 
 
 static func load_voice_wav(path: String) -> PackedFloat32Array:
 	var info := _read_wav_info(path)
 	if info.is_empty():
 		return PackedFloat32Array()
-	var bytes: PackedByteArray = info["bytes"]
-	var offset: int = int(info["offset"])
-	var size: int = int(info["size"])
-	return Synth.declick(_pcm16(bytes.slice(offset, offset + size), false), 16, 600)
+	return Synth.declick(_pcm16(info["data"], false), 16, 600)
 
 
 static func _say_plan(speaker: String, text: String, step := Harmony.STEP) -> Array:

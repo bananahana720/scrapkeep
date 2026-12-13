@@ -299,6 +299,7 @@ const _BAND_STAGE := 1
 const _BAND_FULL := 2
 
 static var _bake_task := -1
+static var _bake_workers := 0
 static var _baked := false
 static var _rest_task := -1
 static var _opening_task := -1
@@ -309,6 +310,7 @@ static var _band_want := _BAND_NONE
 static func reset_for_tests() -> void:
 	_reset_bakes()
 	_baked = false
+	_bake_workers = 0
 	_band_scope = _BAND_NONE
 	_band_want = _BAND_NONE
 	_cannon_streams.clear()
@@ -437,26 +439,41 @@ static func _landing_ids(rung: int, tones: Array) -> Array:
 	return ids
 
 
-static func _bake_one(index: int, jobs: Array[Callable]) -> void:
-	if not SfxBank.bake_cancel:
+static func _bake_one(index: int, jobs: Array[Callable], is_bank := false) -> void:
+	if not SfxBank.bake_cancel and (not is_bank or _bake_workers > 0):
 		jobs[index].call()
 
 
-func _start_bake() -> void:
-	if _baked or _bake_task >= 0:
-		return
-	var jobs := SfxBank.bake_jobs(_sound_ids())
-	jobs.push_front(MusicEngine.prepare)
-	_bake_task = WorkerThreadPool.add_group_task(_bake_one.bind(jobs), jobs.size(), 4 if bakes_ahead else 1, true, "sound bank")
+func _start_bake(force_parallel := false) -> void:
+	var workers := 4 if bakes_ahead or force_parallel else 1
+	if _bake_task >= 0 and _bake_workers < workers:
+		_reset_bank_task(true)
+	if _bake_task < 0 and not _bank_ready():
+		var jobs: Array[Callable] = []
+		if bakes_ahead:
+			jobs = MusicEngine.prepare_jobs()
+		jobs.append_array(SfxBank.bake_jobs(_sound_ids()))
+		_baked = jobs.is_empty()
+		if not _baked:
+			_bake_workers = workers
+			_bake_task = WorkerThreadPool.add_group_task(_bake_one.bind(jobs, true), jobs.size(), workers, true, "sound bank")
 	if bakes_ahead and not ace_verified():
-		_start_opening()
+		_start_opening(2)
 
 
-static func _reset_bank_task() -> void:
+# A prompt Play can replace a background bank job. Other music workers stay live.
+static func _reset_bank_task(cancel := false) -> void:
 	if _bake_task >= 0:
+		if cancel:
+			_bake_workers = 0
 		WorkerThreadPool.wait_for_group_task_completion(_bake_task)
 		_bake_task = -1
-		_baked = not SfxBank.bake_cancel
+		_bake_workers = 0
+		_baked = not SfxBank.bake_cancel and not cancel
+
+
+func _bank_ready() -> bool:
+	return _poll_bake() and (not bakes_ahead or MusicEngine.is_prepared())
 
 
 static func _poll_bake() -> bool:
@@ -656,7 +673,7 @@ func _ensure_full_band_bakes() -> void:
 
 
 func bake_now() -> void:
-	_start_bake()
+	_start_bake(true)
 	_reset_bank_task()
 	_on_ready()
 
@@ -974,11 +991,11 @@ func _process(delta: float) -> void:
 	if not _ace_ahead.is_empty():
 		_settle_ace_ahead()
 	if not sound_ready:
-		if _poll_bake():
-			_on_ready()
-		else:
+		if not _bank_ready():
 			_start_bake()
-			return
+			if not _baked:
+				return
+		_on_ready()
 	if _band_want < _BAND_FULL and bakes_ahead and not ace_wanted():
 		_request_band_bakes(_BAND_FULL)
 	_poll_band_bakes()

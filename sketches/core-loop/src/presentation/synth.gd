@@ -47,6 +47,13 @@ static func cached_note_keys() -> Array:
 	return keys
 
 
+static func has_note(key: String) -> bool:
+	_lock.lock()
+	var hit := _notes.has(key)
+	_lock.unlock()
+	return hit
+
+
 static func clear_note_cache() -> void:
 	_lock.lock()
 	_notes.clear()

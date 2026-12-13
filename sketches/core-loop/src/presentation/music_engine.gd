@@ -302,18 +302,62 @@ func _init() -> void:
 
 
 static func prepare() -> void:
-	_prepare_chords(Harmony.PROGRESSION + Harmony.CADENCE + [Harmony.MINOR_OF["G13"], Harmony.MINOR_OF["Cmaj9"], Harmony.MINOR_OF["Bbmaj9"]], ["lead"], 0)
-	for drum in Synth.DRUMS:
+	for job in prepare_jobs():
 		if SfxBank.bake_cancel:
 			return
-		Synth.drum(drum)
+		job.call()
+
+
+# Keep each chord family on one worker so shared voices are built once.
+static func _bake_voicings(play: Callable, voicings: Array) -> void:
+	for voicing in voicings:
+		if SfxBank.bake_cancel:
+			return
+		play.call(voicing)
+
+
+static func prepare_jobs() -> Array[Callable]:
+	var notes := {"bell": {}, "reese": {}, "sub": {}, "lead": {}}
+	var chords := {}
+	var pads := {}
+	for chord in Harmony.PROGRESSION + Harmony.CADENCE + [Harmony.MINOR_OF["G13"], Harmony.MINOR_OF["Cmaj9"], Harmony.MINOR_OF["Bbmaj9"]]:
+		var root := int(chord["root"])
+		notes.sub[root] = true
+		notes.reese[root + 12] = true
+		var voicing := _shift(chord["voicing"], 0)
+		var key := str(voicing)
+		if not Synth.has_note("pad:" + key):
+			pads[key] = voicing
+		if not Synth.has_note("chord:" + key):
+			chords[key] = voicing
+		for midi in voicing:
+			notes.bell[midi + 12] = true
+			notes.bell[midi + 24] = true
 	for chord in Harmony.PROGRESSION:
-		if SfxBank.bake_cancel:
-			return
-		Synth.note("reese", chord["root"] + 19)
+		notes.reese[int(chord["root"]) + 19] = true
+	for midi in range(60, 87):
+		notes.lead[midi] = true
+	var jobs: Array[Callable] = []
+	if not pads.is_empty():
+		jobs.append(_bake_voicings.bind(Synth.pad_chord, pads.values()))
+	if not chords.is_empty():
+		jobs.append(_bake_voicings.bind(Synth.chord, chords.values()))
+	for voice in notes:
+		for midi in notes[voice]:
+			if not Synth.has_note("%s:%d" % [voice, midi]):
+				jobs.append(Synth.note.bind(voice, midi))
+	for drum in Synth.DRUMS:
+		if not Synth.has_note("drum:" + drum):
+			jobs.append(Synth.drum.bind(drum))
+	return jobs
+
+
+static func is_prepared() -> bool:
+	return prepare_jobs().is_empty()
 
 
 static func prepare_opening() -> void:
+	prepare()
 	for job in opening_jobs():
 		if SfxBank.bake_cancel:
 			return
@@ -322,12 +366,14 @@ static func prepare_opening() -> void:
 
 static func opening_jobs() -> Array[Callable]:
 	var jobs: Array[Callable] = []
+	jobs.append(_prepare_chords.bind(Harmony.PROGRESSION, [], 1))
 	for shift in [0, 1]:
-		var leads := ["brass", "talk"] if shift == 0 else ["lead", "brass", "talk"]
-		jobs.append(_prepare_chords.bind(Harmony.PROGRESSION, leads, shift))
 		var offsets := [12, 19, 22, 24] if shift == 0 else [12, 18, 19, 22]
 		jobs.append(_prepare_club.bind(Harmony.PROGRESSION, shift, offsets))
 		jobs.append(_prepare_club.bind(Harmony.SINISTER + [Harmony.DOMINANT, Harmony.TRITONE], shift, [12, 18, 19, 22]))
+	jobs.append(Synth.note.bind("lead", 87))
+	for midi in range(60, 88):
+		jobs.append(Synth.note.bind("brass", midi))
 	for midi in range(58, 88):
 		for voice in ["choir_ah", "choir_oo", "keys", "talk", "tom", "beep"]:
 			jobs.append(Synth.note.bind(voice, midi))
