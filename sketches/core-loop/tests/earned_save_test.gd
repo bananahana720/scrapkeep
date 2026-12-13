@@ -157,9 +157,46 @@ func _run() -> void:
 		await _quarantined_spend(legacy)
 	_clean()
 	await _quarantined_spend(true, true)
+	for swap in ["same", "at title", "in play"]:
+		await _legacy_spend(swap)
 	_clean()
 	DirAccess.remove_absolute(DIR)
 	quit(_t.verdict())
+
+
+func _legacy_spend(swap: String) -> void:
+	_clean()
+	_game = _boot()
+	await _frames(2)
+	await _start_run()
+	_with_save(false)
+	_game.flow.enter_stage(1, Vector3.FORWARD, false)
+	_game.flow.show_title()
+	var file: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+	file.run.run_id = ""
+	_t.eq("Load an entrance without a run ID", SafeStore.write_atomic(PATH, JSON.stringify(file)), OK)
+	_t.check("Continue the legacy entrance", _game.flow.resume_run())
+	_game.build.recompute()
+	var tmp := SafeStore.tmp_path(PATH)
+	_t.eq("Keep the spent frame in memory", DirAccess.make_dir_recursive_absolute(tmp), OK)
+	_game.run.damage(9999.0, "test")
+	_t.check("The current run spent its frame", _game.run.alive() and _game.run.death_save_spent)
+	if swap != "in play":
+		_game.flow.show_title()
+	DirAccess.remove_absolute(tmp)
+	if swap != "same":
+		# The backup even has the same seed. It owns its own life.
+		_t.eq("Park a second legacy entrance", SafeStore.write_atomic(PATH + ".prev", JSON.stringify(file)), OK)
+		_t.check("Swap entrances", _game.flow.store.restore_prev())
+	if swap == "in play":
+		_game.run.damage(9999.0, "test")
+		_t.check("A displaced death leaves the other run playable", _game.run.over
+			and _disk().has("seed") and not _disk().death_save_spent)
+	else:
+		var spent := swap == "same"
+		_t.check("Only the resumed entrance pays for its life (%s)" % swap, _game.flow.resume_run()
+			and _game.run.death_save_spent == spent and _disk().death_save_spent == spent)
+	_game.free()
 
 
 func _quarantined_spend(legacy: bool, recover_backup := false) -> void:

@@ -45,8 +45,13 @@ func generation() -> int:
 	return _generation
 
 
-func owns_run(run_id: String) -> bool:
-	return _slot == "run" and _run_id(_doc) == run_id
+# Anonymous saves have no stable ID. Only the exact entrance we resumed can own a retry.
+func legacy_snapshot() -> PackedByteArray:
+	return _legacy_bytes.duplicate()
+
+
+func owns_run(run_id: String, legacy := PackedByteArray()) -> bool:
+	return _slot == "run" and _run_id(_doc) == run_id and (not run_id.is_empty() or _legacy_bytes == legacy)
 
 
 func load() -> Dictionary:

@@ -92,6 +92,7 @@ var lap: Node3D = null
 var lap_stats := {}
 var _entrance := {}
 var _owed_entrance := {}
+var _legacy_owner := PackedByteArray()
 var _save_spend_owed: bool:
 	get: return not _owed_entrance.is_empty()
 var _pending_replace := ""
@@ -483,7 +484,8 @@ func saved_run() -> Dictionary:
 			saved_run_cause = store.refusal
 		saved_run_why = store.last_error
 		return {}
-	if _save_spend_owed and doc.get("run_id") != _owed_entrance.get("run_id"):
+	if _save_spend_owed and (doc.get("run_id") != _owed_entrance.get("run_id") \
+			or not _owns_run(String(_owed_entrance.get("run_id", "")))):
 		_owed_entrance = {}
 	var why := RunState.validate_entrance_doc(doc)
 	if why == "" and ClassDef.by_id(String(doc["class_id"])) == null:
@@ -524,6 +526,8 @@ func resume_run() -> bool:
 	_taken_part = ""
 	ctx.events.run_started.emit(chosen.id)
 	ctx.run.from_entrance_doc(doc)
+	if store is RunStore:
+		_legacy_owner = store.legacy_snapshot()
 	if _save_spend_owed:
 		doc["death_save_spent"] = true
 		ctx.run.death_save_spent = true
@@ -593,12 +597,16 @@ func _replacing_run(run_id: String) -> bool:
 	return not run_id.is_empty() and run_id == _pending_replace
 
 
+func _owns_run(run_id: String) -> bool:
+	return not store is RunStore or store.owns_run(run_id, _legacy_owner)
+
+
 func _flush_save_spend() -> void:
 	if not _save_spend_owed or store == null:
 		return
 	# A spend can update an entrance, never recreate a lost or abandoned one.
 	var run_id := String(_owed_entrance.get("run_id", ""))
-	if store.has_method("owns_run") and not store.owns_run(run_id) and not _replacing_run(run_id):
+	if not _owns_run(run_id) and not _replacing_run(run_id):
 		_owed_entrance = {}
 		return
 	_save(_owed_entrance)
@@ -642,6 +650,10 @@ func _save_profile(warn_id: String) -> void:
 func _save(doc: Dictionary) -> void:
 	var doc_id := String(doc.get("run_id", ""))
 	var replacing := _replacing_run(doc_id)
+	if doc_id.is_empty() and not _owns_run(doc_id):
+		store_error = RunStore.REFUSED_ENDED
+		_owed_entrance = {}
+		return
 	if _save_spend_owed:
 		if _owed_entrance.get("run_id", "") == doc_id:
 			doc["death_save_spent"] = true
@@ -652,8 +664,11 @@ func _save(doc: Dictionary) -> void:
 				return
 	persist_companion()
 	store_error = store.replace(doc) if replacing and store.has_method("replace") else store.save(doc)
-	if replacing and store_error == "":
-		_pending_replace = ""
+	if store_error == "":
+		if replacing:
+			_pending_replace = ""
+		if store is RunStore and (doc_id.is_empty() or replacing):
+			_legacy_owner = store.legacy_snapshot()
 	if bool(doc.get("death_save_spent", false)):
 		if store_error == "" or store_error == RunStore.REFUSED_ENDED:
 			_owed_entrance = {}
@@ -1170,7 +1185,7 @@ func _record_end(won: bool) -> void:
 	ctx.run.end_ride()
 	persist_companion()
 	if store != null and store.refusal == "":
-		if not store.has_method("owns_run") or store.owns_run(ctx.run.run_id):
+		if _owns_run(ctx.run.run_id):
 			if store.clear():
 				_owed_entrance = {}
 			else:
