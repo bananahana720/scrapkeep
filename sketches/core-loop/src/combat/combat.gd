@@ -1554,8 +1554,8 @@ func delivered_damage() -> Dictionary:
 	return _ledger
 
 
-func pending_item_hit() -> bool:
-	return _pending.get("source") == "item_proc"
+func pending_strike_source() -> String:
+	return _pending.get("source", "")
 
 
 func pending_strike_result(enemy: Node3D) -> Dictionary:

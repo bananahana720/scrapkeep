@@ -7,6 +7,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const UltimateMeter := preload("res://src/core/ultimate_meter.gd")
+const Weapons := preload("res://src/combat/weapons.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const Bindings := preload("res://src/core/bindings.gd")
 const T := preload("res://tests/support/t.gd")
@@ -157,9 +158,15 @@ func _run() -> void:
 	_t.check("03 a contact after 0.5 s pays only the refilled contact budget",
 		absf(_ult.meter.value - expected) < 0.6 and is_equal_approx(contact_paid, contact_expected),
 		"meter %.4f expected %.4f; contact %.4f expected %.4f over %.4f s" % [_ult.meter.value, expected, contact_paid, contact_expected, elapsed])
-	_ult.meter.reset()
-	ev.enemy_struck.emit(a, _player.abilities.id_of(AbilityState.WEAPON), 12.0)
-	_t.near("04 a weapon hit pays 0.25", _ult.meter.value, 0.25)
+	for weapon in Weapons.ALL:
+		var target := _enemy("chaser", 14.0, 6.0)
+		var kind := Weapons.strike_kind(weapon)
+		_ult.meter.reset()
+		for source in ["item_proc", "special", "weapon"]:
+			_combat.strike(target, kind, 1.0, "", source)
+			_t.near("04 %s from %s pays only for a direct shot" % [kind, source],
+				_ult.meter.value, 0.25 if source == "weapon" else 0.0)
+		target.queue_free()
 	_ult.meter.reset()
 	# The handler the stage_entered connection calls; emitting the bus fact would restart the stage.
 	_ult._on_stage_entered(_game.ctx.run.stage, false)

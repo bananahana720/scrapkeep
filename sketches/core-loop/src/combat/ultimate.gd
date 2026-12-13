@@ -296,7 +296,7 @@ func _on_struck(enemy: Node3D, kind: String, _force: float) -> void:
 			return
 		_contact_at[id] = _clock
 		_feed("contact")
-	elif Weapons.BASE.has(kind):
+	elif combat.pending_strike_source() == "weapon":
 		_feed("weapon")
 
 

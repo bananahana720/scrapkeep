@@ -507,7 +507,7 @@ func post_trigger(kind: int, source: String, proc: float, at: Vector3, enemy: No
 	if kind == Triggers.Kind.ON_HIT:
 		if reaction == null and _charged_hit == null:
 			return
-		if source == SYNERGY_KIND or source == "fusion" or (_combat != null and _combat.pending_item_hit()):
+		if source == SYNERGY_KIND or source == "fusion" or (_combat != null and _combat.pending_strike_source() == "item_proc"):
 			return
 		if _charged_hit != null:
 			_hit_count += 1
