@@ -1,7 +1,10 @@
 extends Node3D
 
 const Gear := preload("res://src/core/field_tools.gd")
+const MotionSettings := preload("res://src/core/motion_prefs.gd")
 const TOOL_REACH := 58.0
+const PULL_SECONDS := 0.36
+const SEAT_SECONDS := 0.12
 const Interactables := preload("res://src/world/interactables.gd")
 const Glyphs := preload("res://src/ui/glyphs.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
@@ -141,10 +144,22 @@ func display_tool(socket: Vector3, size: float) -> void:
 	prompt.detail_range = 24.0
 
 
-func dismiss_tool() -> void:
+func dismiss_tool(taken := false) -> void:
 	if _display != null:
-		_display.hide()
-		_display.queue_free()
+		var camera := get_viewport().get_camera_3d()
+		if taken and not MotionSettings.reduced_motion and camera != null and camera.is_position_in_frustum(_display.global_position):
+			# Keep the painted part in the moving ball's frame so it catches up through a turn.
+			_display.reparent(ctx.player.visual_root())
+			tree_exiting.connect(_display.queue_free, CONNECT_ONE_SHOT)
+			var pull := _display.create_tween().set_parallel().set_pause_mode(Tween.TWEEN_PAUSE_STOP)
+			pull.tween_property(_display, "position", Vector3.UP * 1.08, PULL_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			pull.tween_property(_display, "scale", Vector3.ONE * 0.68, PULL_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+			pull.chain().tween_property(_display, "position", Vector3.UP * 0.6, SEAT_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+			pull.parallel().tween_property(_display, "scale", Vector3.ONE * 0.2, SEAT_SECONDS)
+			pull.chain().tween_callback(_display.queue_free)
+		else:
+			_display.hide()
+			_display.queue_free()
 		_display = null
 	_tool_id = ""
 	prompt.reach = Interactables.GLYPH_REACH
@@ -181,10 +196,15 @@ func show_prompt(targeted: bool) -> void:
 				_prompt_anchor.global_position = at + Vector3.UP * (_display.scale.y * 1.33 + 0.52)
 	if targeted:
 		prompt.set_interact(icon, words(), Glyphs.of("interact"), -1.0, detail)
-	elif ctx != null and ctx.player != null and near(ctx.player.ball_position()) and refusal_reason(ctx.player.ball_position()) != "":
-		prompt.set_interact(icon, refusal_label(), "", -1.0)
+	elif ctx != null and ctx.player != null and _show_refusal(ctx.player.ball_position()):
+		prompt.set_interact(icon, refusal_label(), "", -1.0, title)
 	else:
 		prompt.set_interact(icon, title, "", gauge() if not ready_now() else -1.0, detail)
+
+
+func _show_refusal(ball: Vector3) -> bool:
+	var in_range := holds_lock(ball) if spec.has("risk") else near(ball)
+	return in_range and refusal_reason(ball) != ""
 
 
 func stand_down() -> void:

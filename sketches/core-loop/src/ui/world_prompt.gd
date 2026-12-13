@@ -264,12 +264,8 @@ func _draw() -> void:
 	var row_h := maxf(ICON, font.get_height(title_size()))
 	var keeper_fill := UiTokens.hand_fill(UiTokens.Hand.KEEPER)
 	var ink := UiTokens.lift_contrast(color, keeper_fill, 4.5)
-	if extent.y <= 34.0:
-		var pill_rect := Rect2(Vector2(-8.0, -4.0), extent + Vector2(16.0, 8.0))
-		UiDraw.pill(self, pill_rect, keeper_fill, UiTokens.hand_edge(UiTokens.Hand.KEEPER))
-	else:
-		var plate := Rect2(Vector2(-12.0, -8.0), extent + Vector2(24.0, 16.0))
-		UiDraw.hand_plate(self, plate, UiTokens.Hand.KEEPER)
+	var panel := Rect2(Vector2(-10.0, -6.0), extent + Vector2(20.0, 12.0))
+	UiDraw.pill(self, panel, keeper_fill, UiTokens.hand_edge(UiTokens.Hand.KEEPER))
 	var x := (extent.x - float(rows[0]["width"])) * 0.5
 	if keycap != "":
 		var cap := Keycap.size_of(keycap, ICON)

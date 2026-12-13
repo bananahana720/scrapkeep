@@ -384,7 +384,7 @@ func commit_risk(device: Node3D) -> void:
 	if FieldTools.fit(ctx.run, id):
 		for site in _owned:
 			if is_instance_valid(site) and (site == device or site.spec.has("risk")):
-				site.dismiss_tool()
+				site.dismiss_tool(site == device)
 		ctx.events.field_tool.emit(id, "fit", at)
 
 

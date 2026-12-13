@@ -149,6 +149,10 @@ static func _pick_part(tier: int, run, rng: RandomNumberGenerator) -> String:
 	return String(pool[rng.randi_range(0, pool.size() - 1)]) if not pool.is_empty() else ""
 
 
+static func required_hp(o: Dictionary) -> int:
+	return int(o["cost"]) + int(o["floor"])
+
+
 static func can_take(o: Dictionary, run) -> bool:
 	if o.is_empty() or not run.alive():
 		return false
@@ -159,7 +163,7 @@ static func can_take(o: Dictionary, run) -> bool:
 	var cost: int = o["cost"]
 	match String(o["cost_kind"]):
 		"hp":
-			return run.hp - float(cost) >= float(o["floor"]) and float(o["floor"]) > 0.0
+			return run.hp >= required_hp(o) and float(o["floor"]) > 0.0
 		"cogs":
 			return run.cogs >= cost
 		"cores":
@@ -177,7 +181,7 @@ static func paid_share(o: Dictionary, run) -> float:
 	var cost := maxf(float(o["cost"]), 1.0)
 	match String(o["cost_kind"]):
 		"hp":
-			return clampf(run.hp / (cost + float(o["floor"])), 0.0, 1.0)
+			return clampf(run.hp / maxf(1.0, required_hp(o)), 0.0, 1.0)
 		"cogs":
 			return clampf(float(run.cogs) / cost, 0.0, 1.0)
 		"cores":
@@ -266,7 +270,7 @@ func build() -> void:
 			_solid_box(Vector3(1.6, 2.4, 1.6), Vector3.UP * 1.2)
 			var basin := _dress(PropMeshes.stake_shrine_basin(), PropMeshes.weathered_material(Palette.HAZARD.darkened(0.24), 0.72, 0.22, 0.16, "shrine_basin", true, 1.8), "ShrineBasin")
 			basin.position = Vector3.UP * 2.55
-			display_tool(Vector3.UP * 2.71, 1.42)
+			display_tool(Vector3.UP * 2.71, float(spec.get("risk", {}).get("tool_scale", 1.42)))
 		"healing_ward":
 			_dress(PropMeshes.stake_ward_pillar(), PropMeshes.weathered_material(Palette.BRASS.darkened(0.18), 0.50, 0.50, 0.0, "ward_pillar", true, 2.2), "WardPillar")
 			var lantern := _dress(PropMeshes.stake_ward_lantern(), PropMeshes.weathered_material(Palette.ARC.darkened(0.36), 0.94, 0.0, 0.28, "ward_lantern", true, 2.0), "WardLantern")
@@ -321,7 +325,7 @@ func reward_words() -> String:
 
 func words() -> String:
 	if spec.has("risk"):
-		return "Hold · %d HP +curse" % offer.cost
+		return "Hold −%d HP, +1 curse" % offer.cost
 	if kind == CHALLENGE_DEVICE:
 		return "Raise stake: +1 Warden roll"
 	return offer_words(offer)
@@ -332,13 +336,17 @@ func sign_words() -> String:
 
 
 func refusal_reason(_ball: Vector3) -> String:
-	if not spent and nothing_to_mend(offer, ctx.run):
+	if spent:
+		return ""
+	if nothing_to_mend(offer, ctx.run):
 		return "full_hull"
+	if offer.get("cost_kind") == "hp" and ctx.run.hp < required_hp(offer):
+		return "low_hp"
 	return ""
 
 
 func refusal_label() -> String:
-	return "Full hull"
+	return "Full hull" if nothing_to_mend(offer, ctx.run) else "Need %d HP" % required_hp(offer)
 
 
 func fire() -> bool:

@@ -118,13 +118,25 @@ func _run() -> void:
 			_t.eq("Hearing a signal alone never pays " + origin, run.bonus_cores, cores)
 			_t.eq("No gear before a decision at " + origin, Gear.active(run), gear_before)
 			if payload.kind == "cursed_altar":
-				run.hp = 1.0
+				game.player.reset_to(device.reach_point() + front * (Interactables.LOCK_REACH - 1.0))
+				var need := int(device.offer.cost) + int(device.offer.floor)
+				run.hp = need - 0.01
+				device.show_prompt(interact.find_target() == device)
+				_t.eq("At the altar the pilot sees how much hull is needed", device.prompt.parts().title, "Need %d HP" % need)
+				_t.eq("No key offered below the hull limit", device.prompt.keycap, "")
 				interact.fire(device)
 				_t.check("Refusing a fatal price leaves the altar intact", not device.spent and run.bonus_cores == cores)
+				game.player.reset_to(device.reach_point() + front)
+				run.hp = need
+				device.show_prompt(interact.find_target() == device)
+				_t.check("At the exact minimum the hold is offered again", device.prompt.keycap != "" and device.ready_now())
 				run.hp = run.max_hp
 				var curses := int(run.curse_stacks())
-				_approach(game, device, 3.0)
-				await _press(game, device)
+				if stage == 1:
+					await _ride_apron(game, device)
+				else:
+					_approach(game, device, 3.0)
+					await _press(game, device)
 				_t.check("The altar was paid for", device.spent and run.hp < run.max_hp)
 				_t.eq("The curse lands once", run.curse_stacks(), curses + 1)
 			else:
@@ -192,6 +204,29 @@ func _run() -> void:
 	game.free()
 	await process_frame
 	quit(_t.verdict())
+
+
+# Approach between the pool and east wall, independent of where the altar is placed.
+func _ride_apron(game, device) -> void:
+	var player = game.player
+	var hz := Engine.physics_ticks_per_second
+	player.reset_to(game.ctx.terrain.drop_point(38, 440, 1.07), Vector3.BACK * 26.0)
+	game.camera.snap(Vector3.BACK)
+	player.source.hold = {"move": Vector2.DOWN}
+	var press := -1
+	for tick in 3 * hz:
+		await physics_frame
+		if press < 0 and game.world.interact.target == device:
+			press = tick + ceili(0.30 * hz)
+		if tick == press:
+			player.source.press = {"mount_pressed": true}
+			player.source.hold.mount_held = true
+		if player.shown_position().z >= 490.0:
+			break
+	player.source.hold.clear()
+	_t.check("A moving hold fits the relay and clears the apron at speed",
+		device.spent and player.shown_position().z >= 490.0 and player.planar_velocity().z > 18.0,
+		"press %d, at %s, velocity %s" % [press, player.shown_position(), player.planar_velocity()])
 
 
 func _through(game, device) -> void:
