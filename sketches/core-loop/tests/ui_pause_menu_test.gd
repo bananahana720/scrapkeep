@@ -197,6 +197,14 @@ func _process(delta: float) -> bool:
 			Push.key(root, KEY_TAB)
 			var tab_pinned: bool = _menu.notes_pinned() and _game.notes_held() and paused
 			_report("Tab pins notes from pause menu", tab_pinned, "Tab press+release pinned %s held %s paused %s" % [_menu.notes_pinned(), _game.notes_held(), paused])
+			Push.key(root, KEY_TAB)
+			_report("Tab returns to pause", not _menu.notes_pinned() and _menu.is_open() and paused, _game.notes.current_page())
+			Push.pad(root, JOY_BUTTON_BACK)
+			_report("Back pins notes from pause", _menu.notes_pinned() and _game.notes_held() and paused, _game.notes.current_page())
+			Push.pad(root, JOY_BUTTON_DPAD_RIGHT)
+			_report("D-pad turns the pinned page", _menu.notes_pinned() and _game.notes.current_page() == "hurts", _game.notes.current_page())
+			Push.pad(root, JOY_BUTTON_BACK)
+			_report("Back returns to pause", not _menu.notes_pinned() and not _game.notes_held() and _menu.is_open() and paused, _game.notes.current_page())
 			if _menu.notes_pinned():
 				_click_at(Vector2(20.0, 20.0))
 			_next("resume")

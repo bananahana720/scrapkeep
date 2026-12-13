@@ -30,7 +30,6 @@ const ROWS := [
 	{"id": "quit", "key": "key_x", "words": "Quit"},
 ]
 const VALUE_ROWS := ["radio", "breath"]
-const NOTES_KEYS := [KEY_Q, KEY_E, KEY_TAB]
 const QUIT_KEY := KEY_X
 const QUIT_HOLD := 0.6
 const ARM_WORDS := {"restart": "Scrap this run? Press again", "quit": "Quit to desktop? Press again"}
@@ -51,7 +50,6 @@ var _in_settings := false
 var _rows := {}
 var _order: Array = []
 var _open := false
-var _notes_pinned := false
 var _tween: Tween
 var _quit_down := false
 var _quit_held := 0.0
@@ -155,7 +153,7 @@ func is_open() -> bool:
 
 
 func notes_pinned() -> bool:
-	return _notes_pinned
+	return _open and game.notes_held()
 
 
 func note(text: String) -> void:
@@ -254,8 +252,8 @@ func close() -> void:
 	_disarm()
 	note("")
 	_leave_settings(false)
-	if _notes_pinned:
-		_unpin_notes()
+	if game.notes_held():
+		game.hold_notes(false)
 	if game.pause_toggled():
 		game.toggle_pause()
 	var workshop = game.get_node_or_null("Workshop")
@@ -294,7 +292,6 @@ func confirm(id: String) -> void:
 			close()
 			game.flow.new_run()
 		"notes":
-			_notes_pinned = true
 			game.hold_notes(true)
 			game.notes.show_page(0)
 		"settings":
@@ -436,9 +433,9 @@ func _show_radio() -> void:
 func _input(event: InputEvent) -> void:
 	if game == null:
 		return
-	if _open and game.notes_held():
-		if _notes_pinned and _unpins(event):
-			_unpin_notes()
+	if notes_pinned():
+		if _toggles(event) or event.is_action_pressed("ui_cancel") or game.notes.dismisses(event):
+			game.hold_notes(false)
 			get_viewport().set_input_as_handled()
 		return
 	if _open and _in_settings:
@@ -521,15 +518,10 @@ func _toggles(event: InputEvent) -> bool:
 	return false
 
 
-func _unpins(event: InputEvent) -> bool:
-	if event is InputEventKey:
-		return event.pressed and not event.echo and not event.physical_keycode in NOTES_KEYS
-	if event is InputEventMouseButton or event is InputEventJoypadButton:
-		return event.pressed
-	return false
-
-
 func _menu_key(event: InputEvent) -> bool:
+	if event.is_pressed() and game.notes.shortcut(event):
+		press("notes")
+		return true
 	if event is InputEventKey and event.pressed:
 		var repeatable := {KEY_W: -1, KEY_UP: -1, KEY_S: 1, KEY_DOWN: 1}
 		var code: int = event.physical_keycode
@@ -539,9 +531,6 @@ func _menu_key(event: InputEvent) -> bool:
 		if event.echo:
 			return false
 		match code:
-			KEY_TAB:
-				press("notes")
-				return true
 			KEY_N:
 				press("restart")
 				return true
@@ -583,11 +572,6 @@ func _accept() -> void:
 	var id := focused_id()
 	if id != "":
 		press(id)
-
-
-func _unpin_notes() -> void:
-	_notes_pinned = false
-	game.hold_notes(false)
 
 
 func _audio():
@@ -635,6 +619,4 @@ func _process(delta: float) -> void:
 	sync_glyphs()
 	step_quit(delta)
 	step_arm(delta)
-	if _notes_pinned and not game.notes_held():
-		_notes_pinned = false
 	_root.visible = not game.notes_held()

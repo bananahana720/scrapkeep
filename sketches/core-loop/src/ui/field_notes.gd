@@ -403,14 +403,28 @@ func _render_found(codex) -> int:
 	return codex.found().size()
 
 
+func shortcut(event: InputEvent) -> bool:
+	if event is InputEventKey:
+		return not event.echo and event.physical_keycode == KEY_TAB
+	return event is InputEventJoypadButton and event.button_index == JOY_BUTTON_BACK
+
+
+func dismisses(event: InputEvent) -> bool:
+	if not event.is_pressed():
+		return false
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		return not _tabs.get_parent().get_global_rect().has_point(event.position)
+	return shortcut(event)
+
+
 func _input(event: InputEvent) -> void:
 	if game == null:
 		return
 	var key := event as InputEventKey
 	var pad := event as InputEventJoypadButton
-	if (key and not key.echo and key.physical_keycode == KEY_TAB) or (pad and pad.button_index == JOY_BUTTON_BACK):
+	if shortcut(event):
 		var menu = game.get_node_or_null("PauseMenu")
-		if event.is_pressed() and menu != null and menu.is_open():
+		if menu != null and menu.is_open():
 			return
 		game.hold_notes(event.is_pressed())
 		if event.is_pressed():
