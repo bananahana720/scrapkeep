@@ -74,7 +74,7 @@ func ram(enemy: Node3D) -> void:
 	if not Gear.fitted(_ctx.run, Gear.RELAY) or not _ctx.flow.in_play() or not _pending.is_empty():
 		return
 	var now: float = _ctx.run.stage_time
-	if now + 0.000001 < _relay_ready:
+	if now + 0.000001 < _relay_ready or _ctx.spawner.pending_strike_source() == "disc_punt":
 		return
 	var hit: Dictionary = _ctx.spawner.pending_strike_result(enemy)
 	if hit.get("guarded", false) or (hit.get("contact", false) and float(hit.get("gain", 0.0)) <= 0.0):

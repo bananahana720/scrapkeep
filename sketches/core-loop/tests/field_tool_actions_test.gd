@@ -81,13 +81,19 @@ func _relay(game) -> void:
 	await physics_frame
 	_t.eq("A plain ram has no relay", _hits.size(), 0)
 	Gear.fit(game.run, Gear.RELAY)
-	game.events.enemy_struck.emit(pack[0], "ram", 30.0)
-	game.events.enemy_struck.emit(pack[0], "ram", 30.0)
+	var hp_before: float = pack[0].hp
+	game.combat.strike(pack[0], "ram", 30.0, "", "disc_punt")
+	_t.check("A punted disc hurts the machine without arming the relay",
+		pack[0].hp < hp_before and game.build.field_rig.relay_armed_left() == 0.0)
+	game.combat.strike(pack[0], "ram", 30.0)
+	game.combat.strike(pack[0], "ram", 30.0)
+	game.combat.strike(pack[1], "ram", 30.0, "", "disc_punt")
+	_t.check("A remote splash cannot spend the first ram", game.build.field_rig.relay_armed_left() > 0.0)
 	await physics_frame
 	_t.eq("Repeated contact on one hull cannot close a circuit", _hits.size(), 0)
 	var hp: float = pack[2].hp
 	var velocity: Vector3 = game.player.state.velocity
-	game.events.enemy_struck.emit(pack[1], "ram", 30.0)
+	game.combat.strike(pack[1], "ram", 30.0, "", "special")
 	_t.eq("The relay leaves the ball alone", game.player.state.velocity, velocity)
 	for tick in 2:
 		await physics_frame
