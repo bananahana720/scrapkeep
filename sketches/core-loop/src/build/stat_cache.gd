@@ -38,15 +38,13 @@ func sync(held: Array) -> RefCounted:
 	var counted := BuildSheet.counted_defs(held)
 	var makers := Parts.maker_counts(held)
 	var live := Synergies.active(makers)
-	var extra := Synergies.active_w52(makers)
-	var rows_changed := live != _sheet.synergies or extra != _sheet.w52_synergies
-	var rows: Array = (live + extra).map(Synergies.row_any)
+	var rows_changed := live != _sheet.synergies
+	var rows: Array = live.map(Synergies.row)
 	for category in CATEGORIES:
 		var changed: bool = rules_changed or inputs.get(category) != _inputs.get(category)
 		if category == "synergy":
 			if changed or rows_changed:
 				_sheet.synergies = live
-				_sheet.w52_synergies = extra
 				_sheet.transformers = []
 				_sheet.dials = {}
 				for row in rows:

@@ -513,7 +513,7 @@ func _seat_contacts() -> void:
 	finish.vertex_color_use_as_albedo = true
 	finish.roughness = 0.52
 	finish.metallic = 0.3
-	var rows := Synergies.all_rows()
+	var rows := Synergies.ROWS
 	for key in rows:
 		var tag: String = rows[key]["tags"][0]
 		var teeth := 3 if tag in ["arc", "chain", "speed"] else 2 if tag in ["frost", "anchor", "split"] else 1

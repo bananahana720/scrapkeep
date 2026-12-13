@@ -398,13 +398,13 @@ func offer_mark(part_id: String) -> String:
 	var held: Array = ctx.run.parts
 	var completes := Parts.completed_by(part_id, held)
 	if completes != "":
-		return "* completes %s *" % String(Synergies.row_any(completes).get("name", completes))
+		return "* completes %s *" % String(Synergies.row(completes).get("name", completes))
 	var level := Parts.level_of(part_id, held)
 	if level > 0 and level < LEVEL_NAMES.size():
 		return "* level %s *" % LEVEL_NAMES[level]
 	var starts := Parts.started_by(part_id, held) if has_perk("lens") else ""
 	if starts != "":
-		return "* starts %s *" % String(Synergies.row_any(starts).get("name", starts))
+		return "* starts %s *" % String(Synergies.row(starts).get("name", starts))
 	return ""
 
 
@@ -1019,8 +1019,7 @@ func _redraw(immediate := false) -> void:
 
 
 func _show_shell() -> void:
-	var contacts: Array = sheet.synergies if sheet.w52_synergies.is_empty() else sheet.synergies + sheet.w52_synergies
-	accretion.show_build(ctx.run.mass, ctx.run.parts, contacts, ctx.run.heft_class())
+	accretion.show_build(ctx.run.mass, ctx.run.parts, sheet.synergies, ctx.run.heft_class())
 	panel_shell.show_panels(ctx.run.panels, ctx.run.run_seed)
 
 
@@ -1064,7 +1063,7 @@ func _on_synergy_live(synergy_id: String) -> void:
 	ctx.events.cause_armed.emit(synergy_id)
 
 
-func _fire(synergy_id: String, body: Node3D, at: Vector3) -> void:
+func fire_synergy(synergy_id: String, body: Node3D, at: Vector3) -> void:
 	ctx.events.cause_fired.emit(synergy_id, body, at)
 	if _fired.has(synergy_id):
 		return
@@ -1088,7 +1087,7 @@ func _on_element_resolved(result: Dictionary) -> void:
 	ctx.events.element_resolved.emit(result["element"], result["material"], result["behaviour"], result["at"])
 	var key: String = result.get("key", "")
 	if key == "arc:ice" and result.get("source", "") == "slam" and has_transformer("thermal_shock") and result.get("shattered", 0) > 0:
-		_fire("thermal_shock", null, ctx.player.ball_position())
+		fire_synergy("thermal_shock", null, ctx.player.ball_position())
 	var row := Elements.all_rows().get(key, {}) as Dictionary
 	if row.has("found"):
 		_note_found("element:" + key, row["found"])
@@ -1118,7 +1117,7 @@ func set_element(trick_id: String) -> String:
 func _on_part_gained(part_id: String, source: String) -> void:
 	recompute()
 	for trick_id in _sets_fresh.duplicate():
-		var row: Dictionary = Synergies.row_any(trick_id)
+		var row: Dictionary = Synergies.row(trick_id)
 		if not row.is_empty():
 			set_completed.emit(trick_id, row["name"], row["text"], row["color"])
 	_grant_evolutions()
@@ -1663,11 +1662,11 @@ func _on_enemy_struck(enemy: Node3D, kind: String, _force: float) -> void:
 
 func _on_shot_fired(_weapon_id: String, _from: Vector3, to: Vector3) -> void:
 	if has_transformer("storm_lattice"):
-		_fire("storm_lattice", null, ctx.player.ball_position())
+		fire_synergy("storm_lattice", null, ctx.player.ball_position())
 	if not sheet.elements_for("shot").is_empty():
 		_shots.append(to)
 	if has_transformer("linked_spiral"):
-		_note_found("trick:linked_spiral", String(Synergies.row_any("linked_spiral").get("found", "")))
+		_note_found("trick:linked_spiral", String(Synergies.row("linked_spiral").get("found", "")))
 
 
 func _heading() -> Vector3:
@@ -1971,7 +1970,7 @@ func _grant_evolutions() -> void:
 
 func synergy_read() -> Array:
 	return sheet.synergies.map(func(key):
-		var row := Synergies.row_any(String(key))
+		var row := Synergies.row(String(key))
 		return {"id": key, "name": row.get("name", key), "maker": row.get("maker", "")})
 
 
@@ -1999,7 +1998,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 			var syn_id := String(job[3])
 			if syn_id == "tesla_pylon":
 				_strike(target, String(job[1]), float(job[2]))
-				_fire(syn_id, target, target.global_position)
+				fire_synergy(syn_id, target, target.global_position)
 				field.zap_line(ball, target.global_position)
 			elif syn_id == "arc_burst":
 				_strike(target, String(job[1]), float(job[2]))
@@ -2026,7 +2025,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 						struck += 1
 					hits += 1
 			if not wrecked:
-				_fire("wrecking_ball", null, at)
+				fire_synergy("wrecking_ball", null, at)
 	if not _kills.is_empty():
 		if _shrapnel_budget >= 1.0:
 			var kill_budget := mini(HORDE_KILL_BUDGET, _kills.size()) if horde else _kills.size()
@@ -2046,7 +2045,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 						struck += 1
 					hits += 1
 				if burst_targets.is_empty():
-					_fire("shrapnel_bloom", null, at)
+					fire_synergy("shrapnel_bloom", null, at)
 			if _shrapnel_budget < 1.0:
 				_kills.clear()
 		else:
@@ -2066,7 +2065,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 					struck += 1
 				hits += 1
 			if ring_targets.is_empty():
-				_fire("glacier_hull", null, ball)
+				fire_synergy("glacier_hull", null, ball)
 		_frost_ring(ball)
 	if has_transformer("tesla_pylon") and (ctx.player.kit.mounted or ctx.player.kit.hooked):
 		_tesla_clock -= delta
@@ -2081,7 +2080,7 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 					_pending_synergy_strikes.append([enemy, "arc", arc_dmg, "tesla_pylon"])
 				else:
 					_strike(enemy, "arc", arc_dmg)
-					_fire("tesla_pylon", enemy, enemy.global_position)
+					fire_synergy("tesla_pylon", enemy, enemy.global_position)
 					field.zap_line(ball, enemy.global_position)
 					struck += 1
 				hits += 1
@@ -2130,7 +2129,7 @@ func _lightning_rod_hit(ball: Vector3, target: Node3D) -> void:
 	_rod_budget -= 1.0
 	field.zap_line(ball, target.global_position)
 	_strike(target, "arc", ROD_DAMAGE * sheet.mod("weapon_damage") * damage_mult())
-	_fire("lightning_rod", target, target.global_position)
+	fire_synergy("lightning_rod", target, target.global_position)
 
 
 func _strike(enemy: Node3D, kind: String, force: float) -> void:
@@ -2143,7 +2142,7 @@ func _synergy_hit(enemy: Node3D, force: float, synergy_id: String) -> void:
 	if not is_instance_valid(enemy) or (enemy.has_method("is_dead") and enemy.is_dead()):
 		return
 	_strike(enemy, SYNERGY_KIND, force * SYNERGY_PUNCH * ctx.run.heft())
-	_fire(synergy_id, enemy, enemy.global_position)
+	fire_synergy(synergy_id, enemy, enemy.global_position)
 
 
 var _relic_fx := {}

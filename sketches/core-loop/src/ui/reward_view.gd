@@ -234,7 +234,7 @@ static func partner_wire(card_data: Dictionary) -> Dictionary:
 		before.remove_at(idx)
 	var trick := Parts.completed_by(part_id, before)
 	if trick != "":
-		var row := Synergies.row_any(trick)
+		var row := Synergies.row(trick)
 		var maker := String(row.get("maker", ""))
 		var partner := _first_maker_partner(part_id, maker, before)
 		return {
@@ -287,7 +287,7 @@ static func partner_wire(card_data: Dictionary) -> Dictionary:
 					return {"link": "hint", "partner_icon": Parts.icon_of(String(other)), "shape": "square", "label": String(bond.get("name", ""))}
 	var started := Parts.started_by(part_id, before)
 	if started != "":
-		return {"link": "hint", "partner_icon": "", "shape": "diamond", "label": String(Synergies.row_any(started).get("name", ""))}
+		return {"link": "hint", "partner_icon": "", "shape": "diamond", "label": String(Synergies.row(started).get("name", ""))}
 	return {"link": ""}
 
 

@@ -54,11 +54,11 @@ func _tricks() -> void:
 		_t.check("%s is in the alpha table" % key, AlphaDefs.synergy_in_play(key) and Synergies.in_play(key), "")
 		_t.check("%s wakes on two alpha pieces of %s" % [key, maker], pieces.size() >= 2 and key in Synergies.active(Parts.maker_counts(pieces.slice(0, 2)))
 			and not key in Synergies.active(Parts.maker_counts(pieces.slice(0, 1))), "pieces %s" % [pieces])
-	_t.eq("all fourteen tricks are live on the alpha table", Synergies.ROWS.keys().all(func(k): return AlphaDefs.synergy_in_play(k)), true)
+	_t.eq("all maker tricks are live on the alpha table", Synergies.ROWS.keys().all(func(k): return AlphaDefs.synergy_in_play(k)), true)
 	Synergies.table = ParkDefs
 	for key in ["glacier_hull", "storm_lattice", "thermal_shock", "linked_spiral"]:
 		_t.check("%s is live on the park launch table" % key, ParkDefs.synergy_in_play(key) and Synergies.in_play(key), "")
-	_t.eq("all fourteen tricks are live on the park launch table", Synergies.ROWS.keys().all(func(k): return ParkDefs.synergy_in_play(k)), true)
+	_t.eq("all maker tricks are live on the park launch table", Synergies.ROWS.keys().all(func(k): return ParkDefs.synergy_in_play(k)), true)
 	Synergies.table = null
 
 

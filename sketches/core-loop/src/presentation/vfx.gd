@@ -339,7 +339,7 @@ const ARMED_SECONDS := 0.6
 
 
 func _on_cause_armed(id: String) -> void:
-	var row: Dictionary = Synergies.row_any(id)
+	var row: Dictionary = Synergies.row(id)
 	var shapes: Array = EventKinds.cause_glyphs(row["tags"]) if row.has("tags") else []
 	if shapes.is_empty() or EventKinds.cause_row(id).is_empty():
 		return

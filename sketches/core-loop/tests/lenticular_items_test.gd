@@ -128,16 +128,10 @@ func _initialize() -> void:
 	if cross_dict.has("pendulum_tesla"):
 		var wire_cross := RewardView.partner_wire({"part": "live_line", "held": ["static_burr"]})
 		t.check("RewardView partner_wire detects cross-system synergy", wire_cross.get("link") == "lit", str(wire_cross))
-	var w52_keys := Synergies.ROWS_W52.keys()
-	if not w52_keys.is_empty():
-		var w52_maker := String(Synergies.ROWS_W52[w52_keys[0]]["maker"])
-		var m_parts: Array = []
-		for pid in Parts.CATALOGUE:
-			if Parts.maker_of(pid) == w52_maker:
-				m_parts.append(pid)
-		if m_parts.size() >= 2:
-			var wire_w52 := RewardView.partner_wire({"part": m_parts[1], "held": [m_parts[0]]})
-			t.check("RewardView partner_wire supports W52 / maker completion", wire_w52.get("link") == "lit", str(wire_w52))
+	for key in ["slag_vent", "pack_relay"]:
+		var pair := Synergies.callout(key)
+		var wire := RewardView.partner_wire({"part": pair.b, "held": [pair.a]})
+		t.check("the second part of %s lights up" % key, wire.get("link") == "lit", str(wire))
 
 	# 6. C8 PickupLines canonical MakerSets slogans + caption size.
 	var missing_slogans: Array = []

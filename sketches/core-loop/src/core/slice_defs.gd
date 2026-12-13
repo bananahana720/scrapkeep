@@ -6,7 +6,7 @@ const BOSS := ""
 const COUNT := 1
 
 const SYNERGIES := ["wrecking_ball", "tesla_pylon", "pinwheel", "shrapnel_bloom", "lightning_rod",
-	"ballast_rig", "shatter_crew", "live_wire", "hair_trigger", "storm_front"]
+	"live_wire", "hair_trigger", "slag_vent"]
 
 const PARTS := [
 	"double_feed", "hot_rivets", "focus_lens", "live_line", "loose_trigger", "long_barrel",

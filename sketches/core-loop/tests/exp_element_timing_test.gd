@@ -207,12 +207,12 @@ func _check_parts_and_stat_words() -> void:
 
 
 func _check_synergies_and_why_callout() -> void:
-	var all_syns := Synergies.all_rows()
-	_t.check("Synergies.all_rows() includes W52 rows", all_syns.has("slag_vent") and all_syns.has("pack_relay"))
+	var all_syns := Synergies.ROWS
+	_t.check("Synergies.ROWS includes W52 rows", all_syns.has("slag_vent") and all_syns.has("pack_relay"))
 	var profile := MockProfile.new()
 	for id in all_syns:
-		var row := Synergies.row_any(String(id))
-		_t.check("Synergies.row_any(%s) returns non-empty row with name" % id,
+		var row := Synergies.row(String(id))
+		_t.check("Synergies.row(%s) returns non-empty row with name" % id,
 			not row.is_empty() and String(row.get("name", "")) != "")
 		if row.has("callout"):
 			var icons := WhyCallout.callout_icons(String(id))
@@ -220,7 +220,7 @@ func _check_synergies_and_why_callout() -> void:
 		var key := WhyCallout.USE_PREFIX + String(id)
 		var resolved := ""
 		if profile.uses(key) < WhyCallout.NAME_USES:
-			var syn_row := Synergies.row_any(String(id))
+			var syn_row := Synergies.row(String(id))
 			resolved = String(syn_row.get("name", "")) if not syn_row.is_empty() else String(Synergies.callout(String(id)).get("words", ""))
 			profile.add_use(key)
 		_t.eq("WhyCallout label for %s resolves to row name" % id, resolved, String(row.get("name", "")))
@@ -231,7 +231,7 @@ func _check_synergies_and_why_callout() -> void:
 	why.setup(mock_game, profile)
 	for id in ["slag_vent", "pack_relay", "nonexistent_synergy_id"]:
 		mock_game.events.cause_fired.emit(id, null, Vector3.ZERO)
-	var fallback_row := Synergies.row_any("nonexistent_synergy_id")
-	_t.check("Synergies.row_any unknown id returns empty Dictionary safely", fallback_row.is_empty())
+	var fallback_row := Synergies.row("nonexistent_synergy_id")
+	_t.check("Synergies.row unknown id returns empty Dictionary safely", fallback_row.is_empty())
 	why.clear()
 	why.free()

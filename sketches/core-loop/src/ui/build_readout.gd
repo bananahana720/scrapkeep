@@ -409,8 +409,8 @@ static func describe(held: Array, extra := {}) -> Dictionary:
 			"summary": "%s (%s)" % [String(info.get("name", mid)), String(info.get("bonus_name", bonus_id))],
 		})
 	var active_synergies: Array = []
-	for tid in Synergies.active(maker_counts) + Synergies.active_w52(maker_counts):
-		var srow := Synergies.row_any(String(tid))
+	for tid in Synergies.active(maker_counts):
+		var srow := Synergies.row(String(tid))
 		var sname := String(srow.get("name", tid))
 		if sname != "" and not sname in active_synergies:
 			active_synergies.append(sname)

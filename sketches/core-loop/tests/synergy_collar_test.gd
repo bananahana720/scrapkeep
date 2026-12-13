@@ -14,7 +14,7 @@ func _run() -> void:
 	var acc := Accretion.new()
 	acc.setup()
 	root.add_child(acc)
-	var all := Synergies.all_rows().keys()
+	var all := Synergies.ROWS.keys()
 	var parts := ["spiral_wave", "cross_split"]
 	acc.show_build(200.0, parts, all, 3)
 	var max_radius := 0.0

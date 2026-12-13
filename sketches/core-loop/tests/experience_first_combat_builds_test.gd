@@ -26,7 +26,7 @@ var _index := 0
 
 func _initialize() -> void:
 	_check_synergies_and_partner_bait()
-	_check_stat_cache_w52_folding()
+	_check_stat_cache_folding()
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -102,14 +102,13 @@ func _maker_label(maker: String) -> String:
 func _check_synergies_and_partner_bait() -> void:
 	var saved_table = Synergies.table
 	Synergies.table = null
-	_t.eq("Synergies.ROWS size pinned at 14", Synergies.ROWS.size(), 14)
+	_t.eq("all sixteen maker sets", Synergies.ROWS.size(), 16)
 	_t.eq("Synergies.all_evolutions size pinned at 10", Synergies.all_evolutions().size(), 10)
 	_t.eq("Synergies.all_evolutions_w52 size is 12", Synergies.all_evolutions_w52().size(), 12)
-	var base_decls := Synergies.declarations(_maker_label)
-	var all_decls := Synergies.declarations_all(_maker_label)
+	var all_decls := Synergies.declarations(_maker_label)
 	var all_ids := all_decls.map(func(c): return String(c["id"]))
-	_t.eq("declarations keeps 14 base cards", base_decls.size(), 14)
-	_t.check("declarations_all includes slag_vent and pack_relay",
+	_t.eq("every set declares exactly one card", all_ids, Synergies.ROWS.keys())
+	_t.check("the journal includes Slag Vent and Pack Relay",
 		all_decls.size() == 16 and "slag_vent" in all_ids and "pack_relay" in all_ids,
 		"size=%d ids=%s" % [all_decls.size(), all_ids])
 	for trick_id in ["slag_vent", "pack_relay"]:
@@ -133,36 +132,36 @@ func _check_synergies_and_partner_bait() -> void:
 	Synergies.table = saved_table
 
 
-func _check_stat_cache_w52_folding() -> void:
+func _check_stat_cache_folding() -> void:
 	var cache := StatCache.new()
 	var slag_held := ["slag_furnace", "barbed_reel", "furnace_core"]
 	var slag_sheet := cache.sync(slag_held)
 	var slag_ref := BuildSheet.from_parts(slag_held)
-	_t.check("StatCache folds slag_vent transformers, dials, and w52_synergies",
-		slag_sheet.has_w52_synergy("slag_vent")
+	_t.check("StatCache folds slag_vent transformers, dials, and synergies",
+		slag_sheet.synergies.has("slag_vent")
 		and "slag_vent" in slag_sheet.transformers
 		and is_equal_approx(slag_sheet.dial("redline_shatter"), 1.75)
-		and var_to_str(slag_sheet.w52_synergies) == var_to_str(slag_ref.w52_synergies)
+		and var_to_str(slag_sheet.synergies) == var_to_str(slag_ref.synergies)
 		and var_to_str(slag_sheet.transformers) == var_to_str(slag_ref.transformers)
 		and var_to_str(slag_sheet.dials) == var_to_str(slag_ref.dials),
-		"w52=%s trans=%s dials=%s" % [slag_sheet.w52_synergies, slag_sheet.transformers, slag_sheet.dials])
+		"synergies=%s trans=%s dials=%s" % [slag_sheet.synergies, slag_sheet.transformers, slag_sheet.dials])
 	var dropped_slag := cache.sync(["slag_furnace", "furnace_core"])
 	_t.check("StatCache drops slag_vent and furnace_core when ingredient leaves",
-		not dropped_slag.has_w52_synergy("slag_vent")
+		not dropped_slag.synergies.has("slag_vent")
 		and not "slag_vent" in dropped_slag.transformers
-		and not dropped_slag.has_w52_evolution("furnace_core"),
-		"w52=%s trans=%s" % [dropped_slag.w52_synergies, dropped_slag.transformers])
+		and not Synergies.evolved_live("furnace_core", dropped_slag.parts),
+		"synergies=%s trans=%s" % [dropped_slag.synergies, dropped_slag.transformers])
 	var relay_held := ["cap_relay", "overcharge_coil", "command_grid"]
 	var relay_sheet := cache.sync(relay_held)
 	var relay_ref := BuildSheet.from_parts(relay_held)
-	_t.check("StatCache folds pack_relay transformers, dials, and w52_synergies",
-		relay_sheet.has_w52_synergy("pack_relay")
+	_t.check("StatCache folds pack_relay transformers, dials, and synergies",
+		relay_sheet.synergies.has("pack_relay")
 		and "pack_relay" in relay_sheet.transformers
 		and is_equal_approx(relay_sheet.dial("relay_tether_mult"), 1.65)
 		and is_equal_approx(relay_sheet.dial("relay_overclock_s"), 3.0)
-		and var_to_str(relay_sheet.w52_synergies) == var_to_str(relay_ref.w52_synergies)
+		and var_to_str(relay_sheet.synergies) == var_to_str(relay_ref.synergies)
 		and var_to_str(relay_sheet.dials) == var_to_str(relay_ref.dials),
-		"w52=%s dials=%s" % [relay_sheet.w52_synergies, relay_sheet.dials])
+		"synergies=%s dials=%s" % [relay_sheet.synergies, relay_sheet.dials])
 
 
 func _check_pack_relay_nixie_buff() -> void:

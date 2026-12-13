@@ -97,7 +97,7 @@ func _check_table_and_activation() -> void:
 	var problems := Synergies.cross_system_problems()
 	_t.check("cross_system_problems", problems.is_empty(), "problems=%s" % [problems])
 	_t.check("cross_system_count", Synergies.CROSS_SYSTEM.size() == 6, "size=%d" % Synergies.CROSS_SYSTEM.size())
-	_t.check("maker_rows_untouched", Synergies.ROWS.size() == 14, "maker_rows=%d" % Synergies.ROWS.size())
+	_t.check("all maker combinations", Synergies.ROWS.size() == 16, "maker_rows=%d" % Synergies.ROWS.size())
 	for id in SIX:
 		_t.check("has_row_%s" % id, not Synergies.cross_system_row(id).is_empty(), id)
 	var info := Callable(self, "_part_info")

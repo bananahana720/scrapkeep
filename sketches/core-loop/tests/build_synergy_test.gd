@@ -200,7 +200,7 @@ func _check_cards() -> void:
 		if card["category"] != "build":
 			bad.append("%s category %s" % [card["id"], card["category"]])
 	for card in cards:
-		if card["hint"] != "Two %s parts" % MakerSets.SETS[card["maker"]]["name"]:
+		if card["hint"] != "Two different %s parts" % MakerSets.SETS[card["maker"]]["name"]:
 			bad.append("%s hint '%s'" % [card["id"], card["hint"]])
 	var storm: Dictionary = cards.filter(func(c): return c["id"] == "storm_lattice")[0]
 	_report("codex trick cards", bad.is_empty() and cards.size() == Synergies.ROWS.size() and callbacks.size() == 4,

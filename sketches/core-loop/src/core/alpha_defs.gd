@@ -16,7 +16,8 @@ const STATION_NAMES := {
 
 const SYNERGIES := ["wrecking_ball", "tesla_pylon", "pinwheel", "shrapnel_bloom", "lightning_rod",
 	"ballast_rig", "shatter_crew", "live_wire", "hair_trigger", "storm_front",
-	"glacier_hull", "storm_lattice", "thermal_shock", "linked_spiral"]
+	"glacier_hull", "storm_lattice", "thermal_shock", "linked_spiral",
+	"slag_vent", "pack_relay"]
 
 # Curated 71-part drop-pool whitelist (`alpha_defs.gd` sits in `src/core/`, so `L11b` forbids importing
 # `src/build/parts.gd`). Excludes `BURDEN_PARTS`, `EXPANSION_PARTS`, `ParkDefs.EARNED_PARTS`,

@@ -26,6 +26,7 @@ var _source := Intent.Scripted.new()
 var _booted := false
 var _steps := []
 var _index := 0
+var _discoveries: Array = []
 
 
 func _initialize() -> void:
@@ -57,6 +58,9 @@ func _boot() -> void:
 	_game.ctx.calm = true
 	_player = _game.player
 	_player.source = _source
+	_game.events.synergy_discovered.connect(func(id, category, _first):
+		if category == "build":
+			_discoveries.append(id))
 	_game.flow.press_start()
 	_game.flow.choose_class(1)
 	_combat = _game.ctx.spawner
@@ -145,10 +149,10 @@ func _check_pillar1_pure() -> void:
 
 
 func _check_tables_words_and_registry() -> void:
-	_t.eq("base Synergies.ROWS untouched at 14", Synergies.ROWS.size(), 14)
+	_t.eq("every maker set has a single definition", Synergies.ROWS.size(), 16)
 	_t.eq("base Synergies.EVOLUTIONS_W50 untouched at 3", Synergies.EVOLUTIONS_W50.size(), 3)
 	_t.eq("base Synergies.all_evolutions untouched at 10", Synergies.all_evolutions().size(), 10)
-	_t.eq("Synergies.ROWS_W52 adds 2 maker synergies", Synergies.ROWS_W52.size(), 2)
+	_t.check("both late maker sets in the journal", Synergies.ROWS.has_all(["slag_vent", "pack_relay"]))
 	_t.eq("Synergies.EVOLUTIONS_W52 adds 2 evolutions", Synergies.EVOLUTIONS_W52.size(), 2)
 	_t.eq("Synergies.all_evolutions_w52 totals 12", Synergies.all_evolutions_w52().size(), 12)
 	var evo_probs := Synergies.evolution_problems(Synergies.all_evolutions_w52(), Synergies.all_evolved_from_w52(), Parts.has)
@@ -157,8 +161,8 @@ func _check_tables_words_and_registry() -> void:
 	bad_evos["dup_evo"] = ["slag_furnace", "cap_relay"]
 	_t.check("planted negative control: duplicate evolution ingredient caught",
 		not Synergies.evolution_problems(bad_evos, Synergies.all_evolved_from_w52(), Parts.has).is_empty(), "")
-	for key in Synergies.ROWS_W52:
-		var row: Dictionary = Synergies.ROWS_W52[key]
+	for key in ["slag_vent", "pack_relay"]:
+		var row: Dictionary = Synergies.ROWS[key]
 		var name_w := WordBudget.words_in(String(row["name"]))
 		var text_w := WordBudget.words_in(String(row["text"]))
 		var col: Color = row["color"]
@@ -172,7 +176,7 @@ func _check_tables_words_and_registry() -> void:
 		_t.check("W52 evolution part exists: %s" % evo_id, Parts.has(evo_id), evo_id)
 		var ed: Resource = Parts.def(evo_id)
 		var syn_id := Synergies.evolution_of(evo_id)
-		var syn_name := String(Synergies.row_any(syn_id).get("name", ""))
+		var syn_name := String(Synergies.row(syn_id).get("name", ""))
 		_t.check("W52 evolution %s word caps and origin line" % evo_id,
 			ed != null and WordBudget.words_in(Parts.display_name(evo_id)) <= 3
 			and WordBudget.words_in(String(ed.verb)) <= 6 and WordBudget.words_in(String(ed.text)) <= 18
@@ -181,13 +185,13 @@ func _check_tables_words_and_registry() -> void:
 	_t.eq("furnace_core ready on pair", Synergies.evolutions_ready(["slag_furnace", "barbed_reel"]), ["furnace_core"])
 	_t.eq("command_grid ready on pair", Synergies.evolutions_ready(["cap_relay", "overcharge_coil"]), ["command_grid"])
 	_t.eq("planted control: single part wakes neither W52 synergy",
-		Synergies.active_w52(Parts.maker_counts(["slag_furnace"])), [])
+		Synergies.active(Parts.maker_counts(["slag_furnace"])), [])
 	_t.eq("planted control: single part readies no evolution",
 		Synergies.evolutions_ready(["cap_relay"]), [])
 	var sheet: RefCounted = BuildSheet.from_parts(["slag_furnace", "barbed_reel", "furnace_core"])
 	_t.check("BuildSheet folds W52 synergies and evolutions",
-		sheet.has_w52_synergy("slag_vent") and sheet.has_w52_evolution("furnace_core")
-		and "slag_vent" in sheet.transformers, str(sheet.w52_synergies))
+		sheet.synergies.has("slag_vent") and Synergies.evolved_live("furnace_core", sheet.parts)
+		and "slag_vent" in sheet.transformers, str(sheet.synergies))
 	# Structural/reference/reachability validation across all tables; GOLDEN_HASHES are pinned by fold_registry.
 	var reg_issues := ContentRegistry.validate(ContentRegistry.snapshot(), false)
 	_t.eq("ContentRegistry.validate reports 0 issues", reg_issues, [])
@@ -254,9 +258,11 @@ func _check_archetype_overheat_risk_reward() -> void:
 	_set_parts([])
 	_game.ctx.run.add_part("slag_furnace", "gate")
 	_game.ctx.run.add_part("barbed_reel", "gate")
+	_t.eq("Slag Vent has one named build entry", _game.codex.entries("build").filter(func(c): return c["id"] == "slag_vent" and c["name"] == "Slag Vent").size(), 1)
+	_t.check("Slag Vent waits for its first use", not _game.codex.known("slag_vent"), str(_game.codex.discovered()))
 	_t.check("furnace_core auto-granted when slag_furnace + barbed_reel acquired",
-		"furnace_core" in _game.ctx.run.parts and _combat.has_w52_synergy("slag_vent")
-		and _combat.has_w52_evolution("furnace_core"), str(_game.ctx.run.parts))
+		"furnace_core" in _game.ctx.run.parts and _game.build.has_transformer("slag_vent")
+		and Synergies.evolved_live("furnace_core", _game.ctx.run.parts), str(_game.ctx.run.parts))
 
 	_combat.reset_w52_telemetry()
 	_combat._slag_vent_ready_at = -INF
@@ -272,6 +278,7 @@ func _check_archetype_overheat_risk_reward() -> void:
 	_player.redline.value = Redline.MAX
 	_player.redline.spend("ram", e1.global_position, 30.0)
 	_combat._step_deferred_procs()
+	_t.eq("Slag Vent discovered once by combat", _discoveries.count("slag_vent"), 1)
 	var overheat_dealt: float = hp_oh0 - (float(e1.hp) + float(e2.hp) + float(e3.hp))
 	var ratio: float = overheat_dealt / maxf(1.0, baseline_dealt)
 	_t.check("Archetype 2 Overheat/Risk-Reward >= 1.5x compound output + boost recovery",
@@ -305,9 +312,11 @@ func _check_archetype_summon_trap() -> void:
 	_set_parts([])
 	_game.ctx.run.add_part("cap_relay", "gate")
 	_game.ctx.run.add_part("overcharge_coil", "gate")
+	_t.eq("Pack Relay has one named build entry", _game.codex.entries("build").filter(func(c): return c["id"] == "pack_relay" and c["name"] == "Pack Relay").size(), 1)
+	_t.check("Pack Relay waits for its first use", not _game.codex.known("pack_relay"), str(_game.codex.discovered()))
 	_t.check("command_grid auto-granted when cap_relay + overcharge_coil acquired",
-		"command_grid" in _game.ctx.run.parts and _combat.has_w52_synergy("pack_relay")
-		and _combat.has_w52_evolution("command_grid"), str(_game.ctx.run.parts))
+		"command_grid" in _game.ctx.run.parts and _game.build.has_transformer("pack_relay")
+		and Synergies.evolved_live("command_grid", _game.ctx.run.parts), str(_game.ctx.run.parts))
 
 	_game.ctx.run.companion = {"id": "spil9", "sockets": ["primer_coil"]}
 	_combat._sentry = {"at": centre + Vector3(1.5, 0.0, -2.0), "left": 8.0, "next": 2.0, "id": 1}
@@ -322,6 +331,7 @@ func _check_archetype_summon_trap() -> void:
 	_combat.sticky.charges.erase(sticky_charge)
 	_combat._detonate(sticky_charge)
 	_combat._step_deferred_procs()
+	_t.eq("Pack Relay discovered once by combat", _discoveries.count("pack_relay"), 1)
 	var summon_dealt: float = hp_sum0 - (float(e1.hp) + float(e2.hp))
 	var ratio: float = summon_dealt / maxf(1.0, baseline_dealt)
 	_t.check("Archetype 3 Summon/Trap >= 1.5x compound output + shared overclock",

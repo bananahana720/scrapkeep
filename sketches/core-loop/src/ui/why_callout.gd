@@ -146,7 +146,7 @@ func _on_fired(id: String, target: Node3D, at: Vector3) -> void:
 	piece.at = at
 	var key := USE_PREFIX + id
 	if profile != null and profile.uses(key) < NAME_USES:
-		var syn_row := Synergies.row_any(id)
+		var syn_row := Synergies.row(id)
 		piece.label = String(syn_row.get("name", "")) if not syn_row.is_empty() else String(Synergies.callout(id).get("words", ""))
 		profile.add_use(key)
 	else:

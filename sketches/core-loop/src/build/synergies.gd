@@ -93,6 +93,20 @@ const ROWS := {
 		"transformers": ["lightning_rod"],
 		"callout": {"a": "arc_coil", "b": "drop_weight", "words": "Scrap sparks back"},
 	},
+	"slag_vent": {
+		"name": "Slag Vent", "maker": "redjaw", "tags": ["kinetic", "mass"], "color": Palette.COPPER,
+		"text": "Hot rams vent molten blasts and detonations shatter slagged machines.",
+		"transformers": ["slag_vent"],
+		"dials": {"redline_shatter": 1.75, "slag_vent_boost_refund": 0.45},
+		"callout": {"a": "slag_furnace", "b": "barbed_reel", "words": "Heat vents slag"},
+	},
+	"pack_relay": {
+		"name": "Pack Relay", "maker": "spillway_works", "tags": ["anchor", "arc"], "color": Palette.AMBER,
+		"text": "Companions, pylons, stickies, and husks share overclock bursts and fire arc tethers.",
+		"transformers": ["pack_relay"],
+		"dials": {"relay_tether_mult": 1.65, "relay_overclock_s": 3.0},
+		"callout": {"a": "cap_relay", "b": "overcharge_coil", "words": "Pack shares voltage"},
+	},
 }
 
 const EVOLUTIONS := {
@@ -125,23 +139,6 @@ const EVOLVED_FROM_W50 := {
 	"whiplash_spool": "lightning_rod",
 }
 
-const ROWS_W52 := {
-	"slag_vent": {
-		"name": "Slag Vent", "maker": "redjaw", "tags": ["kinetic", "mass"], "color": Palette.COPPER,
-		"text": "Hot rams vent molten blasts and detonations shatter slagged machines.",
-		"transformers": ["slag_vent"],
-		"dials": {"redline_shatter": 1.75, "slag_vent_boost_refund": 0.45},
-		"callout": {"a": "slag_furnace", "b": "barbed_reel", "words": "Heat vents slag"},
-	},
-	"pack_relay": {
-		"name": "Pack Relay", "maker": "spillway_works", "tags": ["anchor", "arc"], "color": Palette.AMBER,
-		"text": "Companions, pylons, stickies, and husks share overclock bursts and fire arc tethers.",
-		"transformers": ["pack_relay"],
-		"dials": {"relay_tether_mult": 1.65, "relay_overclock_s": 3.0},
-		"callout": {"a": "cap_relay", "b": "overcharge_coil", "words": "Pack shares voltage"},
-	},
-}
-
 const EVOLUTIONS_W52 := {
 	"furnace_core": ["slag_furnace", "barbed_reel"],
 	"command_grid": ["cap_relay", "overcharge_coil"],
@@ -152,21 +149,8 @@ const EVOLVED_FROM_W52 := {
 }
 
 
-static func all_rows() -> Dictionary:
-	var out := ROWS.duplicate(true)
-	for key in ROWS_W52:
-		out[key] = (ROWS_W52[key] as Dictionary).duplicate(true)
-	return out
-
-
-static func row_any(trick_id: String) -> Dictionary:
-	if ROWS.has(trick_id):
-		return ROWS[trick_id]
-	return ROWS_W52.get(trick_id, {})
-
-
-static func active_w52(counted: Dictionary) -> Array:
-	return ROWS_W52.keys().filter(func(key): return int(counted.get(ROWS_W52[key]["maker"], 0)) >= AT)
+static func row(trick_id: String) -> Dictionary:
+	return ROWS.get(trick_id, {})
 
 
 static func all_evolutions() -> Dictionary:
@@ -236,7 +220,7 @@ static func element(trick_id: String) -> String:
 
 
 static func callout(trick_id: String) -> Dictionary:
-	return row_any(trick_id).get("callout", {})
+	return row(trick_id).get("callout", {})
 
 
 static func declarations(maker_name: Callable) -> Array:
@@ -249,24 +233,7 @@ static func declarations(maker_name: Callable) -> Array:
 			"id": key,
 			"category": CATEGORY,
 			"name": row["name"],
-			"hint": "Two %s parts" % maker_name.call(row["maker"]),
-			"clue": "Another %s part" % maker_name.call(row["maker"]),
-			"text": row["text"],
-			"maker": row["maker"],
-			"tags": row["tags"],
-		})
-	return cards
-
-
-static func declarations_all(maker_name: Callable) -> Array:
-	var cards := declarations(maker_name)
-	for key in ROWS_W52:
-		var row: Dictionary = ROWS_W52[key]
-		cards.append({
-			"id": key,
-			"category": CATEGORY,
-			"name": row["name"],
-			"hint": "Two %s parts" % maker_name.call(row["maker"]),
+			"hint": "Two different %s parts" % maker_name.call(row["maker"]),
 			"clue": "Another %s part" % maker_name.call(row["maker"]),
 			"text": row["text"],
 			"maker": row["maker"],
@@ -329,7 +296,7 @@ static func evolution_problems(table: Dictionary, grew_from: Dictionary, known: 
 				found.append("%s shares the ingredient %s with %s" % [into, part_id, owner[part_id]])
 			owner[part_id] = into
 		var origin := String(grew_from.get(into, ""))
-		if not ROWS.has(origin) and not ROWS_W52.has(origin):
+		if not ROWS.has(origin):
 			found.append("%s names no trick it grew out of" % into)
 	return found
 

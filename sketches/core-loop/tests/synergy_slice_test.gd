@@ -6,20 +6,14 @@ const Parts := preload("res://src/build/parts.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 
-# The slice table keeps ten maker tricks (the five named synergies and the five former
-# three-part sets); a trick outside it is never live, offered, haloed or carded. Every trick
-# with a transformer announces itself when armed and publishes cause_fired
-# from the one place its effect resolves; the first firing of an activation is its
-# discovery. FIRING_SITES is the table of row id to the function that emits for it, and
-# each row is driven through its real trigger with the table filter off (the default table is
-# the alpha ruleset since 2026-10-04): a row with no case
-# here, or whose trigger never produces cause_fired, fails.
-
+# Every listed trick has to be attainable in this pool and fire from its actual trigger.
 const KEPT := ["wrecking_ball", "tesla_pylon", "pinwheel", "shrapnel_bloom", "lightning_rod",
-	"ballast_rig", "shatter_crew", "live_wire", "hair_trigger", "storm_front"]
+	"live_wire", "hair_trigger", "slag_vent"]
 # Linked Spiral logs a find on each shot instead of cause_fired (build_behaviour_test drives it).
 const FIND_ONLY := ["linked_spiral"]
 const FIRING_SITES := {
+	"slag_vent": "redline detonation",
+	"pack_relay": "companion overclock",
 	"storm_lattice": "build.gd _on_shot_fired",
 	"thermal_shock": "build.gd _on_element_resolved",
 	"lightning_rod": "build.gd _lightning_rod",
@@ -94,8 +88,6 @@ func _physics_process(_delta: float) -> bool:
 			_slice_cuts()
 			_queue = KEPT.filter(func(id): return FIRING_SITES.has(id))
 		else:
-			# 2026-10-04: the default table now takes the alpha ruleset (it keeps five synergies), so the
-			# control for "every row fires" runs with the synergy filter off, the unfiltered rule.
 			Synergies.table = null  # the codex cards were declared under the alpha filter, so only the live rule is checked
 			_default_cuts()
 			_queue = FIRING_SITES.keys()
@@ -199,6 +191,10 @@ func _begin(id: String) -> void:
 	_case = {"id": id, "found_before": _discovered.count(id), "live": id in _build.active_synergies()}
 	var ball: Vector3 = _game.player.ball_position()
 	match id:
+		"slag_vent":
+			_game.player.redline.detonated.emit(ball, 30.0)
+		"pack_relay":
+			_game.combat.trigger_pack_relay(ball)
 		"wrecking_ball":
 			var rammed := _spawn(ball + Vector3(4, 0, 0))
 			_spawn(ball + Vector3(7, 0, 0))
@@ -259,7 +255,7 @@ func _finish(id: String, hits: Array) -> void:
 	if body != null and is_instance_valid(body):
 		anchor = body.global_position
 	var near: bool = not first.is_empty() and (first["at"] as Vector3).distance_to(anchor) <= NEAR
-	var no_body := id in ["storm_lattice", "thermal_shock"]
+	var no_body := id in ["storm_lattice", "thermal_shock", "slag_vent", "pack_relay"]
 	_report("%s fires" % id, _case["live"] and not first.is_empty() and near and (body == null) == no_body,
 		"live %s, cause_fired %s at %s against %s (anchor %s), site %s" % [_case["live"], not first.is_empty(), first.get("at"), body, anchor, FIRING_SITES.get(id, "NONE")])
 	_report("%s armed, then discovered at its first firing" % id, _armed.count(id) == 1 and _case["found_before"] == 0 and _discovered.count(id) == 1,

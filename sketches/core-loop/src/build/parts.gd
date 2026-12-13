@@ -1605,42 +1605,21 @@ static func maker_counts(held: Array) -> Dictionary:
 static func completed_by(part_id: String, held: Array) -> String:
 	if part_id in held:
 		return ""
-	var counted := maker_counts(held)
-	var maker := maker_of(part_id)
-	var base := Synergies.completed_by(counted, maker)
-	if base != "":
-		return base
-	if maker != "" and int(counted.get(maker, 0)) == Synergies.AT - 1:
-		var all := Synergies.all_rows()
-		for tid in all:
-			if String(all[tid].get("maker", "")) == maker:
-				return String(tid)
-	return ""
+	return Synergies.completed_by(maker_counts(held), maker_of(part_id))
 
 
 static func started_by(part_id: String, held: Array) -> String:
 	if part_id in held:
 		return ""
-	var counted := maker_counts(held)
-	var maker := maker_of(part_id)
-	var base := Synergies.started_by(counted, maker)
-	if base != "":
-		return base
-	if maker != "" and int(counted.get(maker, 0)) == 0:
-		var all := Synergies.all_rows()
-		for tid in all:
-			if String(all[tid].get("maker", "")) == maker:
-				return String(tid)
-	return ""
+	return Synergies.started_by(maker_counts(held), maker_of(part_id))
 
 
 static func completing_part(held: Array, pool: Array) -> String:
 	var counted := maker_counts(held)
 	var wanted := {}
-	var all := Synergies.all_rows()
-	for trick_id in all:
+	for trick_id in Synergies.ROWS:
 		var call := Synergies.callout(trick_id)
-		if call.is_empty() or not Synergies.in_play(trick_id) or int(counted.get(all[trick_id]["maker"], 0)) != Synergies.AT - 1:
+		if call.is_empty() or not Synergies.in_play(trick_id) or int(counted.get(Synergies.ROWS[trick_id]["maker"], 0)) != Synergies.AT - 1:
 			continue
 		if call["a"] in held and not call["b"] in held:
 			wanted[call["b"]] = true

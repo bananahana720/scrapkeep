@@ -134,5 +134,5 @@ func _list() -> void:
 	for pilot in ClassDef.all():
 		var pool: Array = Parts.offer_pool(pilot.id, ["common", "rare", "relic"])
 		var awake: Array = Synergies.active(Parts.maker_counts(pool))
-		for synergy in SliceDefs.SYNERGIES.filter(func(id): return not Synergies.told_on_wake(id)):
+		for synergy in SliceDefs.SYNERGIES:
 			_t.check("%s completes for %s" % [synergy, pilot.id], synergy in awake, "pool of %d for this pilot wakes %s" % [pool.size(), awake])
