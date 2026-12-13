@@ -1014,7 +1014,11 @@ func _process(delta: float) -> void:
 	var step_dt := delta
 	if _horde_on_cached and not _launch_armed and _cannon_queue.is_empty() and _ace_ahead.is_empty():
 		_au_horde_accum += delta
-		if paused == _au_last_paused and _notes.is_empty() and _flow_queue.is_empty() and not hum_on and not (_line_was in HUM_STATES) and _au_horde_accum < 0.045 and (ran_phys_poll or _au_horde_accum < 0.014):
+		if paused == _au_last_paused and _flow_queue.is_empty() and _au_horde_accum < (0.095 if ran_phys_poll else 0.014):
+			if not _notes.is_empty():
+				_play_due_notes()
+			if hum_on or _line_was in HUM_STATES:
+				_tend_hum()
 			if live_output and not (ran_phys_poll and _can_defer_horde_pump()):
 				_pump()
 			return
@@ -1023,7 +1027,7 @@ func _process(delta: float) -> void:
 	else:
 		_au_horde_accum = 0.0
 	_au_poll_accum += step_dt
-	var allow_poll := not _horde_on_cached or (not ran_phys_poll and _au_poll_accum >= 0.020) or _au_poll_accum >= 0.12
+	var allow_poll := not _horde_on_cached or (not ran_phys_poll and _au_poll_accum >= 0.020) or _au_poll_accum >= 0.14
 	var mid_poll := allow_poll and (_poll_step % (8 if _horde_on_cached else 4)) == 0
 	var slow_poll := allow_poll and (_poll_step % (24 if _horde_on_cached else 8)) == (4 if _horde_on_cached else 0)
 	if allow_poll:
@@ -1073,7 +1077,8 @@ func _process(delta: float) -> void:
 		_tend_babble()
 	if _launch_armed and _landing_theme >= 0 and SimClock.msec() - _entered_ms > LANDING_FALLBACK_MS:
 		_land_drop()
-	_pump()
+	if not (live_output and _horde_on_cached and ran_phys_poll and not _launch_armed and _can_defer_horde_pump()):
+		_pump()
 	if _overlay != null and _overlay.visible and Time.get_ticks_msec() > _overlay_until:
 		_overlay.visible = false
 
