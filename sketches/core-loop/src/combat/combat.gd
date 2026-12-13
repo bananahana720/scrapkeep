@@ -861,8 +861,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 	if reused_from_pool and enemy is EnemyBase:
 		var old_eb := enemy as EnemyBase
 		var old_slot := old_eb.lod_slot_id()
-		(_lod_near_buckets[old_slot % 5] as Array).erase(old_eb)
-		(_lod_near_outer_buckets[old_slot % 10] as Array).erase(old_eb)
+		_lod_near_list.erase(old_eb)
 		(_lod_mid_buckets[old_slot % 16] as Array).erase(old_eb)
 		(_lod_far_buckets[old_slot % 30] as Array).erase(old_eb)
 		_lod_mid_list.erase(old_eb)
@@ -1960,8 +1959,7 @@ var _lod_rank_at := Vector3.INF
 var _horde_mid_cache: Array = []
 var _horde_mid_enemy_count := -1
 var _horde_mid_radius := 0.0
-var _lod_near_buckets: Array = [[], [], [], [], []]
-var _lod_near_outer_buckets: Array = [[], [], [], [], [], [], [], [], [], []]
+var _lod_near_list: Array[EnemyBase] = []
 var _lod_mid_buckets: Array = [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []]
 var _lod_far_buckets: Array = [[], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []]
 var _lod_candidates: Array[EnemyBase] = []
@@ -1971,9 +1969,10 @@ var _lod_keys := PackedInt64Array()
 
 func _clear_lod_roster() -> void:
 	_lod_candidates.clear()
+	_lod_near_list.clear()
 	_lod_mid_list.clear()
 	_plated_enemies.clear()
-	for buckets in [_lod_near_buckets, _lod_near_outer_buckets, _lod_mid_buckets, _lod_far_buckets]:
+	for buckets in [_lod_mid_buckets, _lod_far_buckets]:
 		for group in buckets:
 			group.clear()
 
@@ -1993,13 +1992,8 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 		return
 	var tick := Engine.get_physics_frames()
 	if enemies.size() > HORDE_NEAR_CAP:
-		var near_now: Array = _lod_near_buckets[tick % 5]
-		for eb in near_now:
-			if is_instance_valid(eb) and not eb.is_dead():
-				eb.step_near_due(delta, tick)
-		var near_outer_now: Array = _lod_near_outer_buckets[(tick + 1) % 10]
-		for eb in near_outer_now:
-			if is_instance_valid(eb) and not eb.is_dead():
+		for eb in _lod_near_list:
+			if is_instance_valid(eb):
 				eb.step_near_due(delta, tick)
 	_step_distant_buckets(delta, tick, enemies.size() > HORDE_NEAR_CAP)
 	var count_changed := enemies.size() != _lod_last_count
@@ -2084,10 +2078,7 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 			if next_tier == EnemyBase.LodTier.NEAR:
 				eb.set_lod_separation(Vector3.ZERO)
 				if horde_on and (rank_now >= 3 or not eb.is_physics_processing()):
-					if rank_now >= 8:
-						(_lod_near_outer_buckets[eb.lod_slot_id() % 10] as Array).append(eb)
-					else:
-						(_lod_near_buckets[eb.lod_slot_id() % 5] as Array).append(eb)
+					_lod_near_list.append(eb)
 			else:
 				var slot := eb.lod_slot_id()
 				if next_tier == EnemyBase.LodTier.MID:

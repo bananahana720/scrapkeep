@@ -213,6 +213,7 @@ var is_swarm := false
 var _is_priority := false
 var _movement_index: RefCounted
 var _lod_manual_tick := false
+var _lod_steer := Vector3.ZERO
 var _has_phys_proc := false
 var _lod_geo_cached := false
 var _lod_geos: Array[GeometryInstance3D] = []
@@ -529,6 +530,7 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	set_physics_process(true)
 	lod_tier = LodTier.NEAR
 	_lod_manual_tick = false
+	_lod_steer = Vector3.ZERO
 	_has_phys_proc = has_method("_physics_process")
 	_lod_separation = Vector3.ZERO
 	target = target_ref
@@ -1059,6 +1061,7 @@ func reset_for_pool() -> void:
 	_ring_from = INF
 	last_damage_source = ""
 	_lod_manual_tick = false
+	_lod_steer = Vector3.ZERO
 	_has_phys_proc = has_method("_physics_process")
 	_lod_separation = Vector3.ZERO
 	_lod_horde_rank = 0
@@ -1163,6 +1166,11 @@ func _rally_velocity(delta: float, desired: Vector3) -> Vector3:
 
 
 func _move(delta: float, desired: Vector3) -> void:
+	if lod_tier == LodTier.NEAR:
+		_lod_steer = desired
+		# A steering decision can span several ticks. move_and_slide advances one.
+		if _lod_manual_tick:
+			delta = get_physics_process_delta_time()
 	if _knocked_speed() >= RALLY_INTERRUPT_KNOCK:
 		_rally_left = 0.0
 	var horizontal := Vector3(_knock.x, 0.0, _knock.z)
@@ -1179,8 +1187,7 @@ func _move(delta: float, desired: Vector3) -> void:
 	if stationary_on_floor:
 		_knock = Vector3.ZERO
 		return
-	var glide_tick := lod_tier != LodTier.NEAR or (_lod_horde_active and _lod_horde_rank >= 8 and not _is_priority and not is_telegraphing() and is_on_floor() and _knocked_speed() < 1.0 and _flat_to_ball().length_squared() > (64.0 if _lod_horde_rank >= 10 else 144.0))
-	if glide_tick:
+	if lod_tier != LodTier.NEAR:
 		var pos := global_position
 		pos.x += velocity.x * delta
 		pos.z += velocity.z * delta
@@ -1600,7 +1607,7 @@ func _lod_base_step(dt: float) -> void:
 		if is_telegraphing() or kind == "lobber":
 			_facts_poll()
 		return
-	if _lod_horde_active and lod_tier == LodTier.NEAR and not _is_priority and _react_row.is_empty() and _line_lean == 0.0 and not is_telegraphing():
+	if _lod_horde_active and not _lod_physics_paused and lod_tier == LodTier.NEAR and not _is_priority and _react_row.is_empty() and _line_lean == 0.0 and not is_telegraphing():
 		var stride := 6 if _lod_horde_rank >= 6 else 3
 		var slot := (Engine.get_physics_frames() + _unit_serial) % stride
 		if slot == 0:
@@ -1782,8 +1789,14 @@ func set_lod_horde_context(rank: int, horde_active: bool) -> void:
 func step_near_due(tick_dt: float, slot_tick: int) -> void:
 	if _dead or _hitstop_frozen or lod_tier != LodTier.NEAR:
 		return
+	var due := (slot_tick + 1) % 10 == _unit_serial % 10 if _lod_horde_rank >= 8 else slot_tick % 5 == _unit_serial % 5
+	if not due and is_on_floor() and not is_telegraphing():
+		if _lod_physics_paused:
+			_move(tick_dt, _lod_steer)
+		return
 	_sync_step_rate()
 	if _lod_physics_paused:
+		_lod_steer = Vector3.ZERO
 		_step_scheduled(tick_dt, slot_tick, 0.15)
 
 
