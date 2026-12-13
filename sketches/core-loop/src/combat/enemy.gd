@@ -1166,7 +1166,7 @@ func _rally_velocity(delta: float, desired: Vector3) -> Vector3:
 
 
 func _move(delta: float, desired: Vector3) -> void:
-	if lod_tier == LodTier.NEAR:
+	if lod_tier != LodTier.FAR:
 		_lod_steer = desired
 		# A steering decision can span several ticks. move_and_slide advances one.
 		if _lod_manual_tick:
@@ -1805,8 +1805,13 @@ func step_lod_due(tick_dt: float, slot_tick: int) -> void:
 		return
 	if is_telegraphing() or is_physics_processing():
 		_sync_step_rate()
-	if _lod_physics_paused:
-		_step_scheduled(tick_dt, slot_tick, 0.70 if lod_tier == LodTier.FAR else 0.25)
+	if not _lod_physics_paused:
+		return
+	if lod_tier == LodTier.MID and (slot_tick + 2) % 16 != _unit_serial % 16:
+		_move(tick_dt, _lod_steer)
+		return
+	_lod_steer = Vector3.ZERO
+	_step_scheduled(tick_dt, slot_tick, 0.70 if lod_tier == LodTier.FAR else 0.3)
 
 
 func _step_scheduled(tick_dt: float, slot_tick: int, limit: float) -> void:

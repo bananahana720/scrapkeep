@@ -84,6 +84,27 @@ func _run() -> void:
 			await physics_frame
 			crowd.step(dt, runners)
 		t.check("all near bodies stop against the wall at %d Hz" % hz, near.all(func(runner): return absf(runner.position.x - 5.5) < 0.01))
+		for i in runners.size():
+			runners[i].position = Vector3(0, 0.51, 70 + 2 * i if i < 14 else 210 + i)
+		for tick in 72:
+			await physics_frame
+			crowd.step(dt, runners)
+		var last := PackedVector3Array(runners.map(func(runner): return runner.position))
+		var mid_error := 0.0
+		var far_error := 0.0
+		for tick in hz:
+			await physics_frame
+			crowd.step(dt, runners)
+			for i in runners.size():
+				var pos := runners[i].position
+				var travel := Vector2(pos.x - last[i].x, pos.z - last[i].z)
+				if i < 14:
+					mid_error = maxf(mid_error, travel.distance_to(Vector2(3, 0) * dt))
+				else:
+					far_error = maxf(far_error, travel.distance_to(Vector2(0, -4.5) * dt))
+				last[i] = pos
+		t.check("all mid runners advance every tick at %d Hz" % hz, mid_error < 0.001, "peak step error %.4f m" % mid_error)
+		t.check("all far runners close smoothly at %d Hz" % hz, far_error < 0.001, "peak step error %.4f m" % far_error)
 		for runner in runners:
 			runner.free()
 		crowd.free()
