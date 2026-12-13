@@ -739,15 +739,18 @@ func _step_loot(delta: float) -> void:
 		post_trigger(Triggers.Kind.ON_SPEED_TIER_UP, "speed", Triggers.DISCRETE_PROC, ctx.player.ball_position(), null, tier)
 	_speed_tier = tier
 	var horde_now := horde_active()
+	var pending_n: int = bus.pending.size()
 	var used_load: int = _horde_tick_load() if horde_now else 0
-	var busy_tick: bool = horde_now and used_load >= 3
-	if horde_now and ((bus.pending.is_empty() and (Engine.get_physics_frames() & 1) == 0) or (busy_tick and bus.pending.size() < 24 and _horde_loot_accum < 0.035)):
+	var busy_tick: bool = horde_now and used_load >= 3 and pending_n < HORDE_BUS_ROOT_BUDGET
+	if horde_now and ((pending_n == 0 and (Engine.get_physics_frames() & 1) == 0) or (busy_tick and _horde_loot_accum < 0.035)):
 		_horde_loot_accum += delta
 		return
 	var step_dt := delta + _horde_loot_accum
 	_horde_loot_accum = 0.0
 	effects.tick(step_dt, bus)
-	var root_budget := maxi(2, mini(HORDE_BUS_ROOT_BUDGET, (HORDE_TICK_STRIKE_BUDGET + 2 - used_load) * 2)) if horde_now else 0
+	var root_budget := 0
+	if horde_now:
+		root_budget = HORDE_BUS_ROOT_BUDGET if pending_n >= HORDE_BUS_ROOT_BUDGET else maxi(2, mini(HORDE_BUS_ROOT_BUDGET, (HORDE_TICK_STRIKE_BUDGET + 2 - used_load) * 2))
 	bus.run(resolve_commitment, loot_rng, root_budget)
 
 
@@ -2021,16 +2024,19 @@ func _step_synergies(ball: Vector3, delta: float) -> void:
 	var horde := horde_active()
 	var struck := 0
 	var hit_cap := 9999
+	var backlog_floor := 0
 	if horde:
 		var used_load: int = _horde_tick_load()
-		var room := maxi(1 if _pending_synergy_strikes.size() >= 12 else 0, HORDE_TICK_STRIKE_BUDGET - used_load)
+		var pend_n: int = _pending_synergy_strikes.size()
+		if pend_n >= 6 or (pend_n > 0 and not (_rams.is_empty() and _kills.is_empty() and _landings.is_empty() and _slams.is_empty())):
+			backlog_floor = mini(HORDE_SYNERGY_STRIKE_BUDGET, ceili(float(pend_n) * 0.5))
+		var room := maxi(backlog_floor, HORDE_TICK_STRIKE_BUDGET - used_load)
 		hit_cap = mini(room, HORDE_SYNERGY_STRIKE_BUDGET)
 	if not _pending_synergy_strikes.is_empty():
-		var force_one: bool = horde and _pending_synergy_strikes.size() >= 12
 		var drain_budget := hit_cap if horde else _pending_synergy_strikes.size()
 		var si := 0
 		var n := _pending_synergy_strikes.size()
-		while si < n and struck < drain_budget and (not horde or (force_one and struck == 0) or _horde_tick_load() < HORDE_TICK_STRIKE_BUDGET):
+		while si < n and struck < drain_budget and (not horde or struck < backlog_floor or _horde_tick_load() < HORDE_TICK_STRIKE_BUDGET):
 			var job: Array = _pending_synergy_strikes[si]
 			si += 1
 			if not is_instance_valid(job[0]):

@@ -62,6 +62,7 @@ func _run() -> void:
 	_clear_enemies()
 	await process_frame
 	await _test_pool_resets()
+	await _test_custom_move_far_lod_and_yaw_reset(ball)
 	await _test_lod_bands()
 	await _test_new_formation(ball)
 	await _test_emplacements()
@@ -702,3 +703,50 @@ func _test_pool_resets() -> void:
 	_t.check("enemy: reset_for_pool clears _juice_number_key metadata",
 		had_key_before and not pooled_e.has_meta("_juice_number_key"))
 	pooled_e.free()
+
+
+func _test_custom_move_far_lod_and_yaw_reset(ball: Vector3) -> void:
+	var floor_y: float = _game.ctx.terrain.height(ball.x + 140.0, ball.z)
+	var perch := Vector3(ball.x + 140.0, floor_y + 8.0, ball.z)
+	var disp: Node3D = _game.combat.spawn_enemy("dispatcher", perch, "", perch)
+	var hover := Vector3(ball.x + 140.0, _game.ctx.terrain.height(ball.x + 140.0, ball.z + 12.0) + 7.0, ball.z + 12.0)
+	var drone: Node3D = _game.combat.spawn_enemy("winch_drone", hover)
+	disp.set_lod_tier(EnemyBase.LodTier.FAR)
+	drone.set_lod_tier(EnemyBase.LodTier.FAR)
+	var batch: Array = [disp, drone]
+	var tick0 := Engine.get_physics_frames() + 10
+	for step_i in 18:
+		EnemyBase.step_lod_batch_fast(batch, 1.0 / 90.0, tick0 + step_i, true, _game.player, ball, Callable(_game.flow, "in_play"), true, true, _game.combat.ground)
+	_t.check("far lod batch preserves perched dispatcher height without grounding",
+		disp.global_position.y >= perch.y - 0.5,
+		"disp_y=%.3f perch_y=%.3f" % [disp.global_position.y, perch.y])
+	_t.check("far lod batch preserves hovering winch_drone flight without grounding",
+		drone.global_position.y >= floor_y + 3.5,
+		"drone_y=%.3f floor_y=%.3f" % [drone.global_position.y, floor_y])
+	disp.free()
+	drone.free()
+
+	var chaser_at := Vector3(ball.x, _game.ctx.terrain.height(ball.x, ball.z + 140.0) + 1.0, ball.z + 140.0)
+	var chaser: Node3D = _game.combat.spawn_enemy("chaser", chaser_at)
+	_game.player.reset_to(ball)
+	chaser.set_lod_tier(EnemyBase.LodTier.FAR)
+	var cbatch: Array = [chaser]
+	var t_far1 := Engine.get_physics_frames() + 40
+	EnemyBase.step_lod_batch_fast(cbatch, 1.0 / 90.0, t_far1, true, _game.player, ball, Callable(_game.flow, "in_play"), true, true, _game.combat.ground)
+	chaser.set_lod_tier(EnemyBase.LodTier.NEAR)
+	var behind_chaser := chaser.global_position + Vector3(0.0, 0.0, 20.0)
+	_game.player.reset_to(behind_chaser)
+	for _i in 24:
+		await physics_frame
+	var slight_offset_ball := Vector3(chaser.global_position.x + 1.4, ball.y, ball.z)
+	_game.player.reset_to(slight_offset_ball)
+	chaser.set_lod_tier(EnemyBase.LodTier.FAR)
+	var t_far2 := Engine.get_physics_frames() + 80
+	EnemyBase.step_lod_batch_fast(cbatch, 1.0 / 90.0, t_far2, true, _game.player, slight_offset_ball, Callable(_game.flow, "in_play"), true, true, _game.combat.ground)
+	var fwd: Vector3 = -chaser.proxy_transform().basis.z
+	var want_dir: Vector3 = Vector3(slight_offset_ball.x - chaser.global_position.x, 0.0, slight_offset_ball.z - chaser.global_position.z).normalized()
+	_t.check("chaser returning from NEAR to FAR refreshes proxy yaw immediately within 0.025 rad window",
+		Vector3(fwd.x, 0.0, fwd.z).normalized().dot(want_dir) > 0.98,
+		"fwd=%s want=%s" % [str(fwd), str(want_dir)])
+	_game.player.reset_to(ball)
+	chaser.free()
