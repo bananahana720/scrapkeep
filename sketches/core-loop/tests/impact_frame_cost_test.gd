@@ -69,8 +69,12 @@ func _inactive() -> void:
 	t.eq("inactive: no shapes are built", frame.shape_calls, 0)
 	t.eq("inactive: no uniform is written (a planted value survives)", (frame.material.get_shader_parameter("rects") as PackedVector4Array)[0], marker)
 
+	var pipelines := Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_CANVAS)
 	frame.fire(Vector2(900.0, 500.0), 1.0, 7, 0.9)
 	await _frames(PlayerFx.FRAME_FRAMES + 3)
+	if RenderingServer.get_rendering_device() != null:
+		t.eq("first impact reuses the warmed canvas pipeline",
+			Performance.get_monitor(Performance.PIPELINE_COMPILATIONS_CANVAS), pipelines)
 	t.check("fired: the frame spent its frames", not frame.active() and not frame.visible)
 	t.eq("fired: the rect source is called once per live frame", polled[0] - base_polled, PlayerFx.FRAME_FRAMES)
 	t.eq("fired: one refresh per live frame is counted", frame.rect_calls, PlayerFx.FRAME_FRAMES)
@@ -149,7 +153,7 @@ func _overflow() -> void:
 	t.check("overflow: a fitting refresh shows the frame", frame.visible and frame.active())
 	count[0] = PlayerFx.ImpactFrame.MAX_RECTS + 1
 	frame._refresh_rects()
-	t.check("overflow: an overflowing refresh hides the live frame", not frame.visible)
+	t.check("overflow: an overflowing refresh hides the live frame", not frame.visible and frame.drawn == 0)
 	count[0] = 3
 	frame._refresh_rects()
 	t.check("overflow: a fitting refresh shows it again", frame.visible)

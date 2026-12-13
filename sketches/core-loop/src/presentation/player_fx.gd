@@ -1326,7 +1326,6 @@ void fragment() {
 		_ensure_material()
 		if not AppShell.headless():
 			_warm_left = maxi(_warm_left, 4)
-			modulate.a = 0.004
 			size = Vector2(4.0, 4.0)
 			visible = true
 			queue_redraw()
@@ -1352,7 +1351,6 @@ void fragment() {
 
 	func fire(focus: Vector2, strength: float, seed_value: int, heat_value := 0.0) -> void:
 		_warm_left = 0
-		modulate.a = 1.0
 		_focus = focus
 		_strength = strength
 		_heat = heat_value
@@ -1374,10 +1372,8 @@ void fragment() {
 	func _process(_delta: float) -> void:
 		if _warm_left > 0:
 			_warm_left -= 1
-			if _warm_left == 0:
-				modulate.a = 1.0
-				if _left <= 0:
-					visible = false
+			if _warm_left == 0 and _left <= 0:
+				visible = false
 		if _left <= 0:
 			return
 		_left -= 1
@@ -1402,6 +1398,7 @@ void fragment() {
 		var was_overflowed := _overflowed
 		_overflowed = found.size() > MAX_RECTS
 		if _overflowed:
+			drawn = 0
 			overflow_hides += 1
 			_rects = []
 			_material.set_shader_parameter("rect_count", 0)
@@ -1431,14 +1428,13 @@ void fragment() {
 			return
 		var began := Time.get_ticks_usec()
 		_drawn_size = get_viewport_rect().size
-		if _warm_left > 0 and _left <= 0:
-			_warmed = true
-			drawn = 1
-			var tri := PackedVector2Array([Vector2.ZERO, Vector2(2.0, 0.0), Vector2(0.0, 2.0)])
-			draw_colored_polygon(tri, Color(1.0, 1.0, 1.0, 0.01))
-			draw_polygon(tri, PackedColorArray([Color(1.0, 1.0, 1.0, 0.01), Color(1.0, 1.0, 1.0, 0.01), Color(1.0, 1.0, 1.0, 0.01)]))
-			return
 		_warmed = true
+		if _warm_left > 0 and _left <= 0:
+			var tri := PackedVector2Array([Vector2.ZERO, Vector2(2.0, 0.0), Vector2(0.0, 2.0)])
+			# A faded CanvasItem can be culled before its shader sees either vertex format.
+			draw_colored_polygon(tri, Color.TRANSPARENT)
+			draw_polygon(tri, PackedColorArray([Color.TRANSPARENT, Color.TRANSPARENT, Color.TRANSPARENT]))
+			return
 		for shape in _shapes(_drawn_size):
 			drawn += 1
 			if shape.has("colors"):
