@@ -576,9 +576,10 @@ var _sd_idle_accum := 0.0
 func _process(delta: float) -> void:
 	var tree := get_tree() if is_inside_tree() else null
 	var root := tree.root if tree != null else null
-	if (_prot_hidden or not visible) and _prep.is_empty() and root != null and bool(root.get_meta("horde_active", false)):
+	# The next park keeps its plan until entry. Only a pending build here needs every frame.
+	if (_prot_hidden or not visible) and not _dress_when_planned and root != null and bool(root.get_meta("horde_active", false)):
 		_sd_idle_accum += delta
-		if _sd_idle_accum < 0.10:
+		if _sd_idle_accum + 1.0e-8 < 0.10:
 			return
 		delta = _sd_idle_accum
 		_sd_idle_accum = 0.0
@@ -625,7 +626,6 @@ func _update_protection(camera: Camera3D) -> void:
 	var inv_m00 := 1.0 / maxf(absf(cam_proj[0][0]), 0.001)
 	var inv_m11 := 1.0 / maxf(absf(cam_proj[1][1]), 0.001)
 	var eye := camera.global_position
-	var cam_fwd := -camera.global_basis.z
 	var rects: Array[Vector4] = []
 	_add_rect(rects, cam_proj, cam_inv, inv_m00, inv_m11, ctx.player.body())
 	for group in ["enemy", "telegraph"]:
@@ -752,40 +752,6 @@ static func _protection_rect_proj(cam_proj: Projection, cam_inv: Transform3D, in
 				var pt := Vector2(0.5 + 0.5 * cp.x * inv_w, 0.5 - 0.5 * cp.y * inv_w)
 				low = low.min(pt)
 				high = high.max(pt)
-	low -= Vector2(0.015, 0.015)
-	high += Vector2(0.015, 0.015)
-	if high.x < 0.0 or high.y < 0.0 or low.x > 1.0 or low.y > 1.0:
-		return Vector4(-1.0, -1.0, -1.0, -1.0)
-	if straddles:
-		return Vector4(maxf(low.x, 0.0), maxf(low.y, 0.0), minf(high.x, 1.0), minf(high.y, 1.0))
-	return Vector4(low.x, low.y, high.x, high.y)
-
-static func _protection_rect_fast(camera: Camera3D, at: Vector3, reach: float, inv_vp: Vector2, cam_inv: Transform3D, eye: Vector3, cam_fwd: Vector3) -> Vector4:
-	if (at - eye).dot(cam_fwd) <= 0.0:
-		return Vector4(-1.0, -1.0, -1.0, -1.0)
-	var low := camera.unproject_position(at) * inv_vp
-	var high := low
-	var straddles := false
-	var y_top := reach * 2.0
-	for sx in [-reach, reach]:
-		for sy in [-0.5, y_top]:
-			for sz in [-reach, reach]:
-				var corner := Vector3(at.x + sx, at.y + sy, at.z + sz)
-				if (corner - eye).dot(cam_fwd) <= 0.0:
-					var side := cam_inv * corner
-					straddles = true
-					if side.x < 0.0:
-						low.x = 0.0
-					else:
-						high.x = 1.0
-					if side.y > 0.0:
-						low.y = 0.0
-					else:
-						high.y = 1.0
-					continue
-				var point := camera.unproject_position(corner) * inv_vp
-				low = low.min(point)
-				high = high.max(point)
 	low -= Vector2(0.015, 0.015)
 	high += Vector2(0.015, 0.015)
 	if high.x < 0.0 or high.y < 0.0 or low.x > 1.0 or low.y > 1.0:

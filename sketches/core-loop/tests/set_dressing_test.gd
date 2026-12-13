@@ -155,13 +155,24 @@ func _run() -> void:
 	for i in 65:
 		var actor := Node3D.new()
 		game.add_child(actor)
-		actor.global_position = enemy.global_position
 		actor.add_to_group("enemy")
 		crowd.append(actor)
-	dressing.sync_camera(cam)
-	check(not dressing.visible, "protection overflow hides all dressing and air")
-	for actor in crowd:
-		actor.global_position = cam.global_position + cam.global_basis.z * 20.0
+	var prior = root.get_meta("horde_active") if root.has_meta("horde_active") else null
+	root.set_meta("horde_active", true)
+	for hz in [60, 90, 120]:
+		for actor in crowd:
+			actor.global_position = enemy.global_position
+		dressing._process(0.1)
+		dressing.sync_camera(cam)
+		check(not dressing.visible, "protection overflow hides all dressing and air")
+		for actor in crowd:
+			actor.global_position = cam.global_position + cam.global_basis.z * 20.0
+		for i in range(1, int(hz * 0.1)):
+			dressing._process(1.0 / hz)
+		check(not dressing.visible, "hidden dressing skips projection while the next park waits at %d Hz" % hz)
+		dressing._process(1.0 / hz)
+		check(dressing.visible, "clearing the crowd restores scenery within a tenth of a second at %d Hz" % hz)
+	root.set_meta("horde_active", prior)
 	dressing.sync_camera(cam)
 	check(dressing.visible, "a crowd behind the camera does not erase the park")
 	for actor in crowd:
