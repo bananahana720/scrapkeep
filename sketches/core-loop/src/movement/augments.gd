@@ -672,7 +672,10 @@ static func _pin(body_state, at: Vector3) -> void:
 
 static func _keep_body_line(kit, tuning, body_state) -> void:
 	if kit.hooked and kit.on_body and kit.on(GRAPPLE):
-		_follow(kit, tuning, body_state.transform.origin)
+		var origin: Vector3 = body_state.transform.origin
+		if _follow(kit, tuning, origin):
+			# A planted ball cannot follow a moving anchor. Pay out that distance while pinned.
+			kit.rope = maxf(kit.rope, origin.distance_to(kit.anchor))
 
 
 static func _grapple(kit, tuning, intent, body_state, step: float) -> void:

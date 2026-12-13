@@ -1,5 +1,6 @@
 extends RefCounted
 
+const Augments := preload("res://src/movement/augments.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Run := preload("res://src/core/run_state.gd")
@@ -350,7 +351,8 @@ func _ride(warden, delta: float) -> void:
 	if mounted and target.has_method("body") and target.body().has_method("set_velocity_now"):
 		var held: Vector3 = planar.normalized() * maxf(speed, _entry_speed)
 		target.body().set_velocity_now(Vector3(held.x, maxf(v.y, want_vy), held.z))
-	else:
+	elif Augments.landing_body(target.get("kit")) == null:
+		# A committed haul redirects all speed down the line, including any new lift.
 		target.add_external_accel(Vector3(push.x, maxf(up, 0.0), push.z))
 
 
