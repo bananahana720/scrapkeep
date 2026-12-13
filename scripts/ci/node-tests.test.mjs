@@ -1,6 +1,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -141,6 +150,107 @@ test("N1 zero orphaned tests: package.json test script covers every non-legacy r
       "scripts/a.test.mjs",
       "scripts/sub/orphan.test.mjs",
     ]);
+  } finally {
+    rmSync(tmp, { recursive: true, force: true });
+  }
+});
+
+test("buildNodeTestArgs returns null for empty shards, fails closed on empty inventory, and rejects empty shard strings", () => {
+  const pair = ["a.test.mjs", "b.test.mjs"];
+  assert.deepEqual(buildNodeTestArgs(pair, { shard: "1/4" }), ["--test", "a.test.mjs"]);
+  assert.equal(buildNodeTestArgs(pair, { shard: "3/4" }), null);
+  assert.equal(buildNodeTestArgs(pair, { shard: "3/4", shuffle: true, seed: 42 }), null);
+  assert.throws(
+    () => buildNodeTestArgs(pair, { shard: "3/4", shuffle: true, seed: null }),
+    /requires an explicit --seed/,
+  );
+  assert.throws(() => buildNodeTestArgs(pair, { shard: "" }), /INDEX\/TOTAL/);
+  assert.throws(() => selectShardFiles(pair, { shard: "" }), /INDEX\/TOTAL/);
+  assert.throws(() => buildNodeTestArgs([]), /no test files/i);
+  assert.throws(() => buildNodeTestArgs([], { shard: "1/2" }), /no test files/i);
+  assert.throws(() => buildNodeTestArgs([], { shard: "bad" }), /INDEX\/TOTAL/);
+});
+
+test("CLI skips empty shards without running bare node --test and fails closed on empty inventory", () => {
+  const tmp = mkdtempSync(path.join(os.tmpdir(), "scrapkeep-node-tests-cli-"));
+  try {
+    for (const rel of [
+      "scripts/ci/node-tests.mjs",
+      "scripts/ensure-node-modules.mjs",
+      "scripts/lib/cli.mjs",
+      "scripts/lib/fs-walk.mjs",
+    ]) {
+      const dst = path.join(tmp, rel);
+      mkdirSync(path.dirname(dst), { recursive: true });
+      copyFileSync(path.join(root, rel), dst);
+    }
+    const cli = path.join(tmp, "scripts/ci/node-tests.mjs");
+    const env = Object.fromEntries(
+      Object.entries(process.env).filter(([key]) => key !== "NODE_TEST_CONTEXT"),
+    );
+    const run = (args) =>
+      spawnSync(process.execPath, [cli, ...args], { cwd: tmp, env, encoding: "utf8" });
+
+    mkdirSync(path.join(tmp, "node_modules"), { recursive: true });
+    mkdirSync(path.join(tmp, "tests"), { recursive: true });
+    writeFileSync(
+      path.join(tmp, "package.json"),
+      JSON.stringify({ type: "module", scripts: { test: "node --test tests/*.test.mjs" } }),
+    );
+    writeFileSync(
+      path.join(tmp, "tests/ok.test.mjs"),
+      'import { writeFileSync } from "node:fs";\nimport test from "node:test";\ntest("ok", () => writeFileSync("ran.txt", "ok"));\n',
+    );
+    writeFileSync(
+      path.join(tmp, "decoy.test.mjs"),
+      'import assert from "node:assert/strict";\nimport test from "node:test";\ntest("decoy", () => assert.fail("bare node --test ran"));\n',
+    );
+
+    const ranPath = path.join(tmp, "ran.txt");
+    const active = run(["--shard", "1/2"]);
+    assert.equal(active.status, 0, active.stderr);
+    assert.equal(existsSync(ranPath), true);
+    rmSync(ranPath);
+
+    const empty = run(["--shard", "2/2"]);
+    assert.equal(empty.status, 0, empty.stderr);
+    assert.equal(existsSync(ranPath), false);
+    assert.match(empty.stdout, /selected 0\/1 files; skipping/);
+
+    const emptyDry = run(["--shard", "2/2", "--shuffle", "--seed", "7", "--dry-run"]);
+    assert.equal(emptyDry.status, 0, emptyDry.stderr);
+    assert.deepEqual(JSON.parse(emptyDry.stdout.trim().split("\n").at(-1)), {
+      totalFiles: 1,
+      selectedFiles: 0,
+      shard: "2/2",
+      shuffle: true,
+      seed: 7,
+      firstFiles: [],
+      skipped: true,
+    });
+
+    const activeDry = run(["--shard", "1/2", "--dry-run"]);
+    assert.equal(activeDry.status, 0, activeDry.stderr);
+    assert.deepEqual(JSON.parse(activeDry.stdout.trim().split("\n").at(-1)), {
+      totalFiles: 1,
+      selectedFiles: 1,
+      shard: "1/2",
+      shuffle: false,
+      seed: null,
+      firstFiles: ["tests/ok.test.mjs"],
+      skipped: false,
+    });
+
+    const emptyShardFlag = run(["--shard", ""]);
+    assert.equal(emptyShardFlag.status, 2);
+    assert.match(emptyShardFlag.stderr, /INDEX\/TOTAL/);
+
+    rmSync(path.join(tmp, "tests/ok.test.mjs"));
+    for (const args of [[], ["--shard", "1/2"], ["--shard", "1/2", "--dry-run"]]) {
+      const noFiles = run(args);
+      assert.equal(noFiles.status, 2, `expected exit 2 for ${args.join(" ")}`);
+      assert.match(noFiles.stderr, /no test files/i);
+    }
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }

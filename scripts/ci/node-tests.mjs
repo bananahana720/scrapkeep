@@ -168,12 +168,12 @@ export function selectShardFiles(
   files,
   { shard = null, shuffle = false, seed = null, hints = DURATION_HINTS_MS } = {},
 ) {
-  if (shard && shuffle && seed === null) {
+  if (shard != null && shuffle && seed === null) {
     throw new Error(
       "--shard with --shuffle requires an explicit --seed so all shards partition identically",
     );
   }
-  if (!shard) {
+  if (shard == null) {
     return shuffle ? shuffleFiles(files, seed ?? 1) : [...files];
   }
   const { index, total } = parseShardSpec(shard);
@@ -183,8 +183,15 @@ export function selectShardFiles(
   return shuffleFiles(shardFiles, shardSeed);
 }
 
-export function buildNodeTestArgs(files, { shard = null, shuffle = false, seed = null } = {}) {
-  const selected = selectShardFiles(files, { shard, shuffle, seed });
+export function buildNodeTestArgs(
+  files,
+  { shard = null, shuffle = false, seed = null, hints = DURATION_HINTS_MS } = {},
+) {
+  const selected = selectShardFiles(files, { shard, shuffle, seed, hints });
+  if (files.length === 0) {
+    throw new Error("no test files resolved to run");
+  }
+  if (selected.length === 0) return null;
   return ["--test", ...selected];
 }
 
@@ -216,30 +223,34 @@ function parseArgs(argv) {
 if (isMain(import.meta.url)) {
   try {
     const opts = parseArgs(process.argv.slice(2));
-    if (opts.shard && opts.shuffle && opts.seed === null) {
+    if (opts.shard != null && opts.shuffle && opts.seed === null) {
       throw new Error("--shard with --shuffle requires an explicit --seed");
     }
     const seed = opts.shuffle ? (opts.seed ?? (Date.now() & 0xffffffff) >>> 0) : null;
     const pkg = JSON.parse(readFileSync(path.join(root, "package.json"), "utf8"));
     const files = resolveTestFiles(pkg.scripts?.test ?? "", root);
     const args = buildNodeTestArgs(files, { shard: opts.shard, shuffle: opts.shuffle, seed });
-    const selectedCount = args.length - 1;
+    const selected = args ? args.slice(1) : [];
     if (opts.shuffle) {
       console.log(
-        `node-tests: selected ${selectedCount}/${files.length} files shuffled with seed=${seed}`,
+        `node-tests: selected ${selected.length}/${files.length} files shuffled with seed=${seed}`,
       );
     }
     if (opts.dryRun) {
       console.log(
         JSON.stringify({
           totalFiles: files.length,
-          selectedFiles: selectedCount,
+          selectedFiles: selected.length,
           shard: opts.shard,
           shuffle: opts.shuffle,
           seed,
-          firstFiles: args.slice(1, 5),
+          firstFiles: selected.slice(0, 4),
+          skipped: args === null,
         }),
       );
+      process.exitCode = 0;
+    } else if (!args) {
+      console.log(`node-tests: shard ${opts.shard} selected 0/${files.length} files; skipping`);
       process.exitCode = 0;
     } else {
       ensureNodeModules(root);
