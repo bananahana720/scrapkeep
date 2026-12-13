@@ -119,6 +119,10 @@ func _init() -> void:
 	_reach_specs()
 
 
+func ground_inputs() -> Array:
+	return [_dive_floor.duplicate()]
+
+
 func sample(x: float, z: float) -> Array:
 	var kept := marble_path
 	marble_path = []

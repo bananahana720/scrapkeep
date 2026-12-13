@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Terrain := preload("res://src/world/terrain.gd")
 const Game := preload("res://src/game.gd")
 const Launch := preload("res://src/world/launch.gd")
 
@@ -24,6 +25,7 @@ var _grids := {}
 
 
 func _initialize() -> void:
+	_check_rebuilds()
 	_game = Game.new()
 	_game.test_mode = true
 	root.add_child(_game)
@@ -180,3 +182,34 @@ func _report(label: String, ok: bool, detail: String) -> void:
 	if not ok:
 		_failures += 1
 	print("[%s] %s -> %s" % [label, detail, "PASS" if ok else "FAIL"])
+
+func _check_rebuilds() -> void:
+	var first := _surfaces()
+	var second := _surfaces()
+	for i in [1, 2]:
+		var a: Dictionary = first[i]
+		var b: Dictionary = second[i]
+		_report("stage %d rebuild" % i,
+			not is_same(a.grid, b.grid) and a.mesh != b.mesh and a.shape != b.shape
+			and a.grid == b.grid and a.mesh.surface_get_arrays(0) == b.mesh.surface_get_arrays(0)
+			and a.shape.get_faces() == b.shape.get_faces(), "same ground, independent resources")
+	var moved := _surfaces(true)
+	_report("the plinth moves with its site", first[1].grid != moved[1].grid
+		and first[1].shape.get_faces() != moved[1].shape.get_faces()
+		and first[2].grid == moved[2].grid, "only the edited stage changes")
+
+
+func _surfaces(move_vault := false) -> Dictionary:
+	var terrain := Terrain.new()
+	if move_vault:
+		terrain.map_for(1).vault = Vector2(43.0, -130.0)
+	var holder := Node3D.new()
+	terrain.build(holder)
+	var surfaces := {}
+	for i in [1, 2]:
+		var body := holder.get_node("Stage%d/Ground" % i)
+		var view := body.find_children("*", "MeshInstance3D", false, false)[0] as MeshInstance3D
+		var shape := body.find_children("*", "CollisionShape3D", false, false)[0] as CollisionShape3D
+		surfaces[i] = {"grid": terrain.stage_floor_parts(i).heights, "mesh": view.mesh, "shape": shape.shape}
+	holder.free()
+	return surfaces

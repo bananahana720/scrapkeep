@@ -86,6 +86,10 @@ func _init() -> void:
 	rescue_sites = [{"id": "rivet_cage", "quest": "rivet", "prompt": "free the runner", "at": Vector2(60.0, -150.0), "face": Vector2(-1.0, 0.0)}]
 
 
+func ground_inputs() -> Array:
+	return [vault, beacon_floor]
+
+
 func sample(x: float, z: float) -> Array:
 	var h := _shelf(z) + _bowl(x, z)
 	var by := _bypass(x, z)

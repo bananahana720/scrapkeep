@@ -207,12 +207,15 @@ static func worker_builds() -> bool:
 
 static var threaded_in_bot_runs := false
 static var _registered_fields: Array = []
+# A stage reuses its sampled hills, with independent resources for each world.
+static var _ground_templates := {}
 var _owner_key := ""
 
 
 static func reset_for_tests() -> void:
 	threaded_in_bot_runs = false
 	_registered_fields.clear()
+	_ground_templates.clear()
 
 
 func _build_stage(i: int) -> void:
@@ -1015,6 +1018,42 @@ static func _relief_noise(row: Dictionary) -> FastNoiseLite:
 
 
 func _build_ground(parent: Node3D, m: RefCounted) -> PackedFloat32Array:
+	var scatter: Dictionary = m.get("scatter") if m.get("scatter") is Dictionary else {}
+	var relief: Dictionary = scatter.get("relief", {})
+	var baked := _ground_data(m, relief)
+	var view := MeshInstance3D.new()
+	view.mesh = baked.view
+	view.material_override = Palette.ground_material()
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	preload("res://src/presentation/graphics_preset.gd").register_ground(view)
+	var body := StaticBody3D.new()
+	body.name = "Ground"
+	var shape := CollisionShape3D.new()
+	shape.shape = baked.collision
+	body.add_child(shape)
+	body.add_child(view)
+	parent.add_child(body)
+	return baked.heights
+
+
+static func _ground_data(m: RefCounted, relief: Dictionary) -> Dictionary:
+	var script := m.get_script() as Script
+	if not m.has_method("ground_inputs") or MAPS.find_key(script) == null:
+		return _bake_ground(m, relief)
+	var inputs := [m.ground_inputs(), relief]
+	var baked: Dictionary = _ground_templates.get(script, {})
+	if baked.get("inputs") != inputs:
+		baked = _bake_ground(m, relief)
+		baked["inputs"] = inputs.duplicate(true)
+		_ground_templates[script] = baked
+	return {
+		"view": baked.view.duplicate(),
+		"collision": baked.collision.duplicate(),
+		"heights": baked.heights.duplicate(),
+	}
+
+
+static func _bake_ground(m: RefCounted, relief: Dictionary) -> Dictionary:
 	var heights := PackedFloat32Array()
 	heights.resize(SIDE * SIDE)
 	var verts := PackedVector3Array()
@@ -1077,21 +1116,11 @@ func _build_ground(parent: Node3D, m: RefCounted) -> PackedFloat32Array:
 	var mesh := ArrayMesh.new()
 	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 
-	var scatter: Dictionary = m.get("scatter") if m.get("scatter") is Dictionary else {}
-	var relief: Dictionary = scatter.get("relief", {})
-	var view := MeshInstance3D.new()
-	view.mesh = _relief_mesh(relief, heights, colors) if not relief.is_empty() else mesh
-	view.material_override = Palette.ground_material()
-	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	preload("res://src/presentation/graphics_preset.gd").register_ground(view)
-	var body := StaticBody3D.new()
-	body.name = "Ground"
-	var shape := CollisionShape3D.new()
-	shape.shape = mesh.create_trimesh_shape()
-	body.add_child(shape)
-	body.add_child(view)
-	parent.add_child(body)
-	return heights
+	return {
+		"view": _relief_mesh(relief, heights, colors) if not relief.is_empty() else mesh,
+		"collision": mesh.create_trimesh_shape(),
+		"heights": heights,
+	}
 
 
 static func _relief_mesh(row: Dictionary, heights: PackedFloat32Array, coarse: PackedColorArray) -> ArrayMesh:
