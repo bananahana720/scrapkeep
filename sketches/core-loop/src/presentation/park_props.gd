@@ -1,6 +1,5 @@
 extends Node3D
 
-const AppShell := preload("res://src/core/app_shell.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 const SetDressing := preload("res://src/presentation/set_dressing.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
@@ -69,7 +68,6 @@ static var file_overrides := {}
 # Main thread only: Godot headless Dummy rasterizer mesh RIDs are not thread-safe.
 static var _meshes := {}
 static var _cache_owner := ""
-static var _requested := {}
 static var _far_sources := {}
 static var far_reads := 0
 static var _material: StandardMaterial3D
@@ -1474,8 +1472,7 @@ static func _mesh(path: String) -> Mesh:
 	if _meshes.has(path):
 		return _meshes[path]
 	var mesh: Mesh = null
-	var packed = ResourceLoader.load_threaded_get(_requested[path]) if _requested.has(path) else load(ModelVariants.path(path))
-	_requested.erase(path)
+	var packed = load(ModelVariants.path(path))
 	if packed is PackedScene:
 		var scene: Node = (packed as PackedScene).instantiate()
 		var view: MeshInstance3D = scene as MeshInstance3D
@@ -1519,9 +1516,6 @@ static func _vertex_material() -> StandardMaterial3D:
 
 
 static func release_shared() -> void:
-	for path: String in _requested:
-		ResourceLoader.load_threaded_get(_requested[path])
-	_requested.clear()
 	_meshes.clear()
 	_far_sources.clear()
 	_material = null
@@ -1695,26 +1689,15 @@ func _take() -> void:
 	_reads = _uncached(out["paths"])
 
 
-# Godot headless Dummy rasterizer mesh RIDs are not thread-safe; load on main thread when headless.
 static func _uncached(paths: Array) -> Array:
-	var out := paths.filter(func(path: String): return not _meshes.has(path))
-	if not AppShell.headless():
-		for path: String in out:
-			var source := ModelVariants.path(path)
-			if not _requested.has(path) and ResourceLoader.load_threaded_request(source) == OK:
-				_requested[path] = source
-	return out
+	return paths.filter(func(path: String): return not _meshes.has(path))
 
 
 func _read_meshes(budget_usec: int) -> void:
 	var started := Time.get_ticks_usec()
 	while not _reads.is_empty():
-		var path: String = _reads[0]
-		if _requested.has(path) and ResourceLoader.load_threaded_get_status(_requested[path]) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			return
-		_reads.pop_front()
 		var read_started := Time.get_ticks_usec()
-		_mesh(path)
+		_mesh(_reads.pop_front())
 		last_steps.append("mesh %.1f" % ((Time.get_ticks_usec() - read_started) / 1000.0))
 		if Time.get_ticks_usec() - started >= budget_usec:
 			return
@@ -1743,9 +1726,6 @@ func _prepare_next() -> void:
 		_next_meshes = []
 		_next_reads = []
 	if not _next_meshes.is_empty():
-		var path: String = _next_meshes[0]
-		if _requested.has(path) and ResourceLoader.load_threaded_get_status(_requested[path]) == ResourceLoader.THREAD_LOAD_IN_PROGRESS:
-			return
 		var started := Time.get_ticks_usec()
 		_mesh(_next_meshes.pop_front())
 		last_steps.append("mesh %.1f" % ((Time.get_ticks_usec() - started) / 1000.0))
