@@ -102,6 +102,7 @@ func _process(_delta: float) -> bool:
 			_game.bot_driven = false
 			_game.ctx.calm = true
 			_game.player.source = Intent.Scripted.new()
+			_game.run.run_seed_override = 0
 			_game.flow.press_start()
 			_game.flow.choose_class(0)
 			_next("first")
@@ -124,6 +125,7 @@ func _process(_delta: float) -> bool:
 				_report("a2 kit named once after the pick is gone", not _ws.pick.visible and toasts == [_name + " taken"], "toast %s for %s, pick visible %s" % [toasts, _name, _ws.pick.visible])
 				Push.key(root, KEY_D)
 				Push.key(root, KEY_ENTER)
+				_report("the core applies with the starting kit", _game.run.start_pick.get("taken") == "core" and _game.run.bonus_cores == 1, str(_game.run.start_pick))
 				_next("stage_card")
 		"stage_card":
 			if _game.hud.launch_card.showing() and _wait < 1500:

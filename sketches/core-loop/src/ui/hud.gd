@@ -1,6 +1,7 @@
 extends CanvasLayer
 
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const StartPicks := preload("res://src/core/start_picks.gd")
 const UiTokens := preload("res://src/ui/ui_tokens.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -976,7 +977,9 @@ func _on_fact(kind: String) -> void:
 	toast_kind(kind)
 
 
-func _on_core_gained(_source: String, _at: Vector3, count: int) -> void:
+func _on_core_gained(source: String, _at: Vector3, count: int) -> void:
+	if source == StartPicks.SOURCE:
+		return
 	toast(core_words(count), EventKinds.color("core_gained"), EventKinds.row("core_gained").get("shape", "none"), mini(EventKinds.priority("core_gained"), 3))
 
 
