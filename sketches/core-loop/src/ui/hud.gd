@@ -1807,7 +1807,8 @@ func _process(delta: float) -> void:
 		_step_toast(delta)
 		return
 	var pf := Engine.get_physics_frames()
-	var ran_phys := pf != _hud_last_pframe
+	var phys_ticks := pf - _hud_last_pframe if _hud_last_pframe >= 0 else 1
+	var ran_phys := phys_ticks != 0
 	_hud_last_pframe = pf
 	var horde_on: bool = game.combat != null and game.combat.spatial_hash.size() > game.combat.HORDE_NEAR_CAP
 	var flow = game.flow
@@ -1817,7 +1818,8 @@ func _process(delta: float) -> void:
 	var step_dt := delta
 	if horde_on and playing and _hud_poll_tick > 0 and delta > 0.0:
 		_hud_fast_accum += delta
-		if _hud_fast_accum < HUD_MAX_WAIT_S and (ran_phys or _hud_fast_accum < HUD_FAST_WAIT_S):
+		var max_wait := 0.095 if (phys_ticks >= 2 and AudioServer.get_driver_name() != "Dummy") else HUD_MAX_WAIT_S
+		if _hud_fast_accum < max_wait and (ran_phys or _hud_fast_accum < HUD_FAST_WAIT_S):
 			return
 		step_dt = _hud_fast_accum
 		_hud_fast_accum = 0.0

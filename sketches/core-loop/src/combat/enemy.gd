@@ -244,6 +244,9 @@ var _hitstop_frozen := false
 var _proxy: InstanceBuffer
 var proxy_slot := -1
 var _has_proxy_transform_method := false
+var _flat_parent := false
+var _lod_cached_y := 0.0
+var _far_yaw_cached := INF
 static var _batch_eb: Array = []
 static var _batch_xz := PackedVector2Array()
 var _shader_instances: Array[GeometryInstance3D] = []
@@ -1020,6 +1023,7 @@ func reset_for_pool() -> void:
 	_dead = true
 	_lod_shadow_state = -1
 	_status_dense = false
+	_far_yaw_cached = INF
 	visible = false
 	set_physics_process(false)
 	set_process(false)
@@ -1648,15 +1652,21 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_LOCAL_TRANSFORM_CHANGED:
 		if is_inside_tree():
 			if _movement_index != null and _spatial_cx != SPATIAL_UNSET:
-				var gp := global_position
+				var gp := position if _flat_parent else global_position
 				if floori(gp.x * _spatial_inv_cell) != _spatial_cx or floori(gp.z * _spatial_inv_cell) != _spatial_cz:
 					_movement_index.relocate(self)
 			if is_instance_valid(_proxy):
 				if proxy_slot >= 0 and (_steers_far_mesh != null or not _has_proxy_transform_method):
-					var xf := (global_transform * _steers_far_mesh.transform) if (_steers_far_mesh != null and is_instance_valid(_steers_far_mesh)) else global_transform
+					var base_xf := transform if _flat_parent else global_transform
+					var xf := (base_xf * _steers_far_mesh.transform) if (_steers_far_mesh != null and is_instance_valid(_steers_far_mesh)) else base_xf
 					_proxy.follow_slot(proxy_slot, xf)
 				else:
 					_proxy.follow(self)
+	elif what == NOTIFICATION_ENTER_TREE or what == NOTIFICATION_PARENTED:
+		var p := get_parent()
+		_flat_parent = p != null and not (p is Node3D)
+	elif what == NOTIFICATION_EXIT_TREE:
+		_flat_parent = false
 	elif what == NOTIFICATION_READY:
 		_dress_bake.call_deferred()
 	elif what == NOTIFICATION_PHYSICS_PROCESS:
@@ -1972,7 +1982,8 @@ func _step_lod_fast_prep(tick_dt: float, slot_tick: int, horde_on: bool, player_
 		_bait_clock += elapsed
 		if _soaked_left > 0.0:
 			_soaked_left = maxf(0.0, _soaked_left - elapsed)
-		var pos := global_position
+		var pos := position if _flat_parent else global_position
+		_lod_cached_y = pos.y
 		var desired := Vector3.ZERO
 		var move_dt := elapsed
 		if is_far:
@@ -1986,10 +1997,13 @@ func _step_lod_fast_prep(tick_dt: float, slot_tick: int, horde_on: bool, player_
 					if d2 > 1.0:
 						var scale_d := 4.5 / sqrt(d2)
 						desired = Vector3(dx * scale_d, 0.0, dz * scale_d)
-			if _steers_far_mesh != null and desired != Vector3.ZERO and is_instance_valid(_steers_far_mesh):
-				var local := global_basis.transposed() * desired
+			if _steers_far_mesh != null and desired != Vector3.ZERO and (_far_yaw_cached == INF or ((slot_tick + _unit_serial) & 3) == 0) and is_instance_valid(_steers_far_mesh):
+				var local := (basis.transposed() * desired) if _flat_parent else (global_basis.transposed() * desired)
 				var yaw := atan2(-local.x, -local.z)
-				if absf(angle_difference(_steers_far_mesh.rotation.y, yaw)) > 0.005:
+				if _far_yaw_cached == INF:
+					_far_yaw_cached = _steers_far_mesh.rotation.y
+				if absf(angle_difference(_far_yaw_cached, yaw)) > 0.025:
+					_far_yaw_cached = yaw
 					_steers_far_mesh.rotation.y = yaw
 		else:
 			_lod_pending_dt += elapsed
@@ -2012,7 +2026,7 @@ func _step_lod_fast_prep(tick_dt: float, slot_tick: int, horde_on: bool, player_
 func _step_lod_fast_finish(nx: float, nz: float, ground_y: float, has_ground_y: bool) -> void:
 	var move_dt := _lod_motion_dt
 	_lod_motion_dt = 0.0
-	var pos_y := global_position.y
+	var pos_y := _lod_cached_y
 	var vy := velocity.y
 	var floor_y: float = (ground_y + half_height) if has_ground_y else ((terrain.height(nx, nz) + half_height) if terrain != null else pos_y)
 	if vy > 0.0 or pos_y > floor_y + 0.05:
@@ -2025,7 +2039,10 @@ func _step_lod_fast_finish(nx: float, nz: float, ground_y: float, has_ground_y: 
 		pos_y = floor_y
 		vy = 0.0
 	velocity.y = vy
-	global_position = Vector3(nx, pos_y, nz)
+	if _flat_parent:
+		position = Vector3(nx, pos_y, nz)
+	else:
+		global_position = Vector3(nx, pos_y, nz)
 
 
 func step_lod_due_fast(tick_dt: float, slot_tick: int, player_ref, ball_pos: Vector3,

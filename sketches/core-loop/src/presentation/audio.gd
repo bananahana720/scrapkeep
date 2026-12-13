@@ -1119,12 +1119,14 @@ func _can_defer_horde_pump() -> bool:
 		return false
 	if ace != null and ace.lead_returned:
 		return false
-	var min_queued := maxi(1920, queue_target - 1024)
+	var two_tick := _au_phys_ticks >= 2
+	var min_queued := 1280 if two_tick else maxi(1664, queue_target - 1408)
 	if (_ring_capacity - _music_pb.get_frames_available()) < min_queued:
 		return false
 	if (_ring_capacity - _stinger_pb.get_frames_available()) < min_queued:
 		return false
-	if _last_pump_usec == 0 or (Time.get_ticks_usec() - _last_pump_usec) >= 20000:
+	var max_gap := 28000 if two_tick else 20000
+	if _last_pump_usec == 0 or (Time.get_ticks_usec() - _last_pump_usec) >= max_gap:
 		return false
 	return true
 

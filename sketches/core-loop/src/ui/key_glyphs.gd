@@ -506,10 +506,12 @@ func _process(_delta: float) -> void:
 	if shown.is_empty() and _placed.is_empty():
 		return
 	var pf := Engine.get_physics_frames()
-	var ran_phys := pf != _kg_last_pframe
+	var phys_ticks := pf - _kg_last_pframe
+	var ran_phys := phys_ticks != 0
 	_kg_last_pframe = pf
 	var horde_on: bool = game != null and game.get("combat") != null and game.combat.spatial_hash.size() > 24
-	if horde_on and ran_phys and _kg_skip_streak < 1 and not _placed.is_empty() and shown.size() == _placed.size() and shown[0]["verb"] == _placed[0]["verb"]:
+	var skip_cap := 2 if phys_ticks >= 2 else 1
+	if horde_on and ran_phys and _kg_skip_streak < skip_cap and not _placed.is_empty() and shown.size() == _placed.size() and shown[0]["verb"] == _placed[0]["verb"]:
 		_kg_skip_streak += 1
 		return
 	_kg_skip_streak = 0
