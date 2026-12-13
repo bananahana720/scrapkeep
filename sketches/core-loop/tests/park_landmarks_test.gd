@@ -4,7 +4,7 @@ extends SceneTree
 # landmark once, after its rows, as Landmark_<id> under ParkRows, at its y datum: dam, tower and sinkhole 0, the
 # headframe on the pit floor (-100), the spire on the bowl floor (-12) and the isle's pivot (200) PIVOT_HEIGHT above
 # its tip, with the hand hanging under the tip. Until a landmark's GLB lands it stands in as a visual-only proxy: no
-# collider of any kind, so no route, line or posture band moves. Five stages (all but the pit) carry one ancient beam:
+# collider of any kind, so no route, line or posture band moves. Each row marked for an ancient beam must keep it:
 # unshaded uranium green, fog off, no shadow, its bottom at least CLEAR_ABOVE_M over the Warden's anchor, its top over
 # sight_top; past 80% of the far plane it draws as its impostor, scaled about the eye so it projects the same. The
 # proxy headframe's legs reach the baked ground and keep out of the hive well, and the proxy spire keeps its 30 m waist
@@ -44,24 +44,24 @@ func _run() -> void:
 		var park: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://src/world/park/%s.json" % map_id))
 		var bake := ParkGraphTool.load_bake("res://assets/park/" + map_id)
 		var ground := Terrain._park_floor_at.bind(bake["ground"], bake["holes"], bake["under"])
-		var mark: Dictionary = park["landmark"]
-		var node: Node3D = _recipes.place_landmark(park, parent, ground)
-		if not t.check("%s places its landmark" % map_id, node != null):
-			continue
-		t.eq("%s landmark is named for its id" % map_id, String(node.name), "Landmark_" + String(mark["id"]))
-		t.near("%s landmark stands on its datum" % map_id, node.position.y, DATUM[map_id], 0.001)
-		_proxy(map_id, mark, node)
-		_beam(map_id, mark, node)
-		if map_id == "park_pit" and node.get_meta("landmark_proxy", false):
-			_headframe(node, ground)
-		elif map_id == "park_islands":
-			var tip := node.position.y - WardenMind.PIVOT_HEIGHT
-			t.check("park_islands hand hangs under the tip", tip >= float(mark["warden"]["anchor"][1]), "tip %.1f" % tip)
-		elif map_id == "park_crown" and node.get_meta("landmark_proxy", false):
-			var lower := node.get_node_or_null("LowerShaft") as MeshInstance3D
-			t.check("park_crown spire keeps its 30 m waist to y 60", lower != null and (lower.mesh as CylinderMesh).top_radius <= 15.0
-				and lower.position.y + (lower.mesh as CylinderMesh).height * 0.5 >= 60.0)
-		node.free()
+		var fallback: Dictionary = park.landmark.duplicate()
+		fallback.recipe = "missing_landmark"
+		for mark: Dictionary in [park.landmark, fallback]:
+			var node: Node3D = _recipes.place_landmark({"landmark": mark}, parent, ground)
+			if not t.check("%s places its landmark" % map_id, node != null):
+				continue
+			t.eq("%s landmark is named for its id" % map_id, String(node.name), "Landmark_" + String(mark["id"]))
+			t.near("%s landmark stands on its datum" % map_id, node.position.y, DATUM[map_id], 0.001)
+			_proxy(map_id, mark, node)
+			_beam(map_id, mark, node)
+			if map_id == "park_pit" and node.get_meta("landmark_proxy", false):
+				_headframe(node, ground)
+			elif map_id == "park_islands":
+				var tip := node.position.y - WardenMind.PIVOT_HEIGHT
+				t.check("park_islands hand hangs under the tip", tip >= float(mark["warden"]["anchor"][1]), "tip %.1f" % tip)
+			elif map_id == "park_crown" and node.get_meta("landmark_proxy", false):
+				_spire(node)
+			node.free()
 	_impostor()
 	_placer(parent)
 	quit(t.verdict())
@@ -87,6 +87,12 @@ func _beam(map_id: String, mark: Dictionary, node: Node3D) -> void:
 	var anchor_y := float(mark["warden"]["anchor"][1])
 	t.check("%s beam starts clear of the fight" % map_id, beam.bottom.y >= anchor_y + beam.CLEAR_ABOVE_M - 0.001, "bottom %.1f, anchor %.1f" % [beam.bottom.y, anchor_y])
 	t.check("%s beam rises past sight_top" % map_id, beam.top_y > float(mark["sight_top"][1]))
+	if map_id == "park_pit":
+		var top := float(mark.sight_top[1])
+		if node.has_meta("landmark_proxy"):
+			var wheel := node.get_node("Sheave") as MeshInstance3D
+			top = node.position.y + (wheel.transform * wheel.get_aabb()).end.y
+		t.near("headframe beam clears the wheels", beam.bottom.y, top, 0.01)
 	var core := beam.get_node("Column/Core") as MeshInstance3D
 	var material := core.material_override as ShaderMaterial
 	var tint: Color = material.get_shader_parameter("tint")
@@ -95,13 +101,25 @@ func _beam(map_id: String, mark: Dictionary, node: Node3D) -> void:
 		and tint.is_equal_approx(Palette.ANCIENT))
 
 
+func _spire(node: Node3D) -> void:
+	var lower := node.get_node_or_null("LowerShaft") as MeshInstance3D
+	if not t.check("spire has a lower shaft", lower != null):
+		return
+	var radius := 0.0
+	for v: Vector3 in lower.mesh.get_faces():
+		if v.y > 26.0:
+			radius = maxf(radius, Vector2(v.x, v.z).length())
+	t.check("spire keeps its 30 m waist to y 60", is_equal_approx(radius, 15.0)
+		and lower.position.y + lower.get_aabb().end.y >= 60.0)
+
+
 func _headframe(node: Node3D, ground: Callable) -> void:
 	var legs := node.find_children("*Leg*", "MeshInstance3D", false, false)
 	t.eq("park_pit headframe has four front and two back legs", legs.size(), 6)
 	var worst_foot := 0.0
 	var in_well := 0
 	for leg: MeshInstance3D in legs:
-		var half := (leg.mesh as BoxMesh).size.y * 0.5
+		var half := leg.get_aabb().size.y * 0.5
 		var axis := leg.basis.y.normalized()
 		var foot := node.transform * (leg.position - axis * half)
 		worst_foot = maxf(worst_foot, absf(foot.y - float(ground.call(foot.x, foot.z))))

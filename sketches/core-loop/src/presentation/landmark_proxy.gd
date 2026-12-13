@@ -10,9 +10,13 @@ const BASALT := Color("3b3532")
 const PINE := Color("4a5a3a")
 const CAPROCK := Color("4a3a33")
 
+const AXLE_Y := 117.0
+const SHEAVE_RADIUS := 7.0
+
 const BEAM_ROOT := {
 	"dam": Vector3(0, 22, 30),
 	"penstock_tower": Vector3(0, 90, 58.3),
+	"headframe": Vector3(0, AXLE_Y + SHEAVE_RADIUS, 0),
 	"sinkhole": Vector3(0, -99, 38),
 	"sky_island": Vector3(0, 200, 0),
 	"spire": Vector3(0, 342, 0),
@@ -181,7 +185,7 @@ static func _headframe(node: Node3D, to_world: Transform3D, ground: Callable) ->
 	)
 	_view(node, "SheaveDeck", deck_mesh, Vector3(0.0, 110.0, 0.0), IRON)
 	var sheave_mesh := _cached_mesh("proxy_headframe_sheave", func(st: SurfaceTool) -> void:
-		_bevel_ring(st, Vector3.ZERO, 5.6, 7.0, 1.2, 16, 0.16, 0.18)
+		_bevel_ring(st, Vector3.ZERO, 5.6, SHEAVE_RADIUS, 1.2, 16, 0.16, 0.18)
 		CraftPropMeshes.bevel_cyl(st, Vector3.ZERO, 1.8, 1.8, 1.6, 12, 0.16, 0.2)
 		for k in 4:
 			var a := k * PI * 0.25
@@ -189,7 +193,7 @@ static func _headframe(node: Node3D, to_world: Transform3D, ground: Callable) ->
 			CraftPropMeshes.bevel_box(st, Vector3.ZERO, Vector3(11.4, 0.65, 0.85), 0.1, 0.2, xf)
 	)
 	for sz in [-1.0, 1.0]:
-		var wheel := _view(node, "Sheave", sheave_mesh, Vector3(0.0, 117.0, 4.0 * sz), IRON)
+		var wheel := _view(node, "Sheave", sheave_mesh, Vector3(0.0, AXLE_Y, 4.0 * sz), IRON)
 		wheel.rotation.x = PI * 0.5
 
 
