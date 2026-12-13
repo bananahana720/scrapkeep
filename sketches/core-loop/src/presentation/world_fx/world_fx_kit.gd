@@ -304,11 +304,13 @@ void fragment() {
 }
 """
 
+static var _shaders: Dictionary[bool, Shader] = {}
 static var _materials := {}
 static var _quad_meshes := {}
 
 
 static func reset_for_tests() -> void:
+	_shaders.clear()
 	_materials.clear()
 	_quad_meshes.clear()
 	reduced_motion = false
@@ -353,10 +355,13 @@ static func material(shape: String, blend: String, ambient := false, ink := 0.0,
 	var key := "%s|%s|%s|%.2f|%.1f|%d" % [shape, blend, ambient, ink, near_m, style]
 	if _materials.has(key):
 		return _materials[key]
-	var shader := Shader.new()
-	shader.code = _SHADER % ("blend_add, depth_draw_never" if blend == "add" else "blend_mix, depth_draw_never")
+	var additive := blend == "add"
+	if not _shaders.has(additive):
+		var shader := Shader.new()
+		shader.code = _SHADER % ("blend_add, depth_draw_never" if additive else "blend_mix, depth_draw_never")
+		_shaders[additive] = shader
 	var mat := ShaderMaterial.new()
-	mat.shader = shader
+	mat.shader = _shaders[additive]
 	mat.set_shader_parameter("shape", SHAPES.find(shape))
 	mat.set_shader_parameter("facing", facing_of(shape))
 	mat.set_shader_parameter("style", style)
@@ -373,7 +378,7 @@ static func material(shape: String, blend: String, ambient := false, ink := 0.0,
 	var wind := FxLibrary.wind_ribbon()
 	if wind != null:
 		mat.set_shader_parameter("wind_mask", wind)
-	mat.render_priority = 1 if blend == "add" else 0
+	mat.render_priority = int(additive)
 	_materials[key] = mat
 	return mat
 

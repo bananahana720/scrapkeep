@@ -35,6 +35,7 @@ func _table() -> void:
 	var all_sets := Specs.all_sets()
 	var world_sets := Specs.world_sets()
 	var used := {}
+	var programs := {}
 	for set_id in all_sets:
 		for id in all_sets[set_id]:
 			t.check("set %s names a spec: %s" % [set_id, id], Specs.SPECS.has(id))
@@ -58,12 +59,19 @@ func _table() -> void:
 			t.check("%s colour %s resolves" % [id, c], Specs.KIT.has(c) or (load("res://src/core/palette.gd") as Script).get_script_constant_map().has(c))
 		var e := Kit.build(id)
 		root.add_child(e)
+		var blend: String = s.get("blend", "mix")
+		var mat := e.draw_pass_1.material as ShaderMaterial
+		programs.get_or_add(blend, {})[mat.shader] = true
+		t.eq("%s keeps its own shape" % id, mat.get_shader_parameter("shape"), Kit.SHAPES.find(s.shape))
 		t.check("%s built from its spec" % id, e.amount == int(s["max"]) and is_equal_approx(e.lifetime, s["life"])
 			and e.use_fixed_seed and e.seed == Kit.SEED and not e.emitting)
 		t.check("%s one-shot exactly when it is a burst" % id, e.one_shot == (s["attach"] == "burst"))
 		t.check("%s casts no shadow and owns no light" % id, e.cast_shadow == GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			and e.find_children("*", "Light3D", true, false).is_empty())
 		e.free()
+	for blend in programs:
+		t.eq("one world particle program for %s blending" % blend, programs[blend].size(), 1)
+	t.check("additive highlights keep their own program", programs.add.keys() != programs.mix.keys())
 
 
 # Air never reads as play: every following effect joins the clear zone, stays translucent and wears
