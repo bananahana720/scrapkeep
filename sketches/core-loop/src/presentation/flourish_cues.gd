@@ -50,7 +50,10 @@ func setup(ctx_ref, player_ref) -> void:
 		_after_fight.clear()
 		_after_clear = ""
 		_drop_clear()
-		_chain.clear())
+		_chain.clear()
+		_end_slow()
+		if player != null:
+			player.stop_all())
 	events.boss_arena_entered.connect(_on_arena_entered)
 	events.boss_phase_changed.connect(_on_phase)
 	events.boss_defeated.connect(_on_boss_defeated)

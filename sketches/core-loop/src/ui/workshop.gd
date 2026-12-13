@@ -114,7 +114,7 @@ func setup(game_ref) -> void:
 	counter.pick_wanted.connect(open_pick)
 	counter.leave_wanted.connect(close_counter)
 	if game.ctx.get("screen_busy") != null:
-		game.ctx.screen_busy.add_source(func() -> bool: return pick.is_open() or briefing())
+		game.ctx.screen_busy.add_source(pausing)
 	brief = ColorRect.new()
 	brief.color = Color(Palette.CHARCOAL, 0.72)
 	brief.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -146,6 +146,7 @@ func setup(game_ref) -> void:
 	game.events.tree_picked.connect(func(_c: String, _n: String, _d: int): _offer_later())
 	game.events.bay_entered.connect(func(_banked: float): _speak_world_bark("shop_entered"))
 	game.events.bay_left.connect(func(_v: Vector3): _on_bay_left())
+	game.events.run_started.connect(func(_c: String): close_all())
 	game.events.stage_entered.connect(func(_i: int, retry: bool):
 		if retry:
 			close_all()
@@ -157,7 +158,8 @@ func setup(game_ref) -> void:
 		else:
 			companion_panel.close()
 			if _held:
-				_enforce_hold()
+				game.sync_holds()
+				game.capture_mouse(false)
 		sync_start_card_pointer())
 
 
@@ -173,12 +175,13 @@ func _start_card_wants_pointer() -> bool:
 
 func sync_start_card_pointer() -> void:
 	if _start_card_wants_pointer():
-		_start_pointer_held = true
-		game.set_menu_held(true)
+		if not _start_pointer_held:
+			_start_pointer_held = true
+			game.sync_holds()
 		game.capture_mouse(false)
 	elif _start_pointer_held:
 		_start_pointer_held = false
-		game.set_menu_held(_held)
+		game.sync_holds()
 		game.recapture_mouse()
 
 
@@ -321,6 +324,10 @@ func held() -> bool:
 	return _held
 
 
+func pointer_held() -> bool:
+	return _start_pointer_held
+
+
 func card_holds_only() -> bool:
 	return _start_pointer_held and not _held and not get_tree().paused
 
@@ -339,26 +346,14 @@ func _apply_hold() -> void:
 		return
 	_held = held_now
 	_paused = pause
-	game.set_menu_held(held_now)
-	get_tree().paused = pause or game.pause_toggled() or game.notes_held()
+	game.sync_holds()
 	if held_now:
-		_enforce_hold()
+		game.capture_mouse(false)
 		return
-	if game.keyboard != null:
-		game.keyboard.enabled = game.flow.in_play()
 	if _start_card_wants_pointer():
 		sync_start_card_pointer()
 		return
-	game.capture_mouse(game.flow.in_play())
-
-
-func _enforce_hold() -> void:
-	if game.keyboard != null:
-		game.keyboard.enabled = false
-	if game.mouse_captured():
-		game.capture_mouse(false)
-	if _paused and not get_tree().paused:
-		get_tree().paused = true
+	game.recapture_mouse()
 
 
 func _hold_quiet(on: bool) -> void:
@@ -371,6 +366,11 @@ func _hold_quiet(on: bool) -> void:
 
 func _exit_tree() -> void:
 	_hold_quiet(false)
+	_held = false
+	_paused = false
+	_start_pointer_held = false
+	if game != null and is_instance_valid(game) and game.is_inside_tree() and game.has_method("sync_holds"):
+		game.sync_holds()
 
 
 func quiet(on: bool) -> void:
@@ -514,14 +514,15 @@ func _process(_delta: float) -> void:
 		_ws_accum = 0.0
 	sync_start_card_pointer()
 	_apply_hold()
-	if _held:
-		_enforce_hold()
+	if _held and game.mouse_captured():
+		game.capture_mouse(false)
 	var s = shop()
 	var inside: bool = armed and s != null and s.inside and game.flow.in_play()
 	var near := inside and _near_moss()
 	if not near and not counter.is_open():
 		_counter_ready = true
-	if not pick.is_open() and should_open_counter(inside, near, game.player.state.velocity.length() if game.player != null else 99.0):
+	if near and not get_tree().paused and not game.menu_held() \
+			and should_open_counter(inside, near, game.player.state.velocity.length()):
 		open_counter()
 	_update_talk(inside and (near or counter.is_open()))
 
@@ -536,6 +537,12 @@ func _update_talk(shown: bool) -> void:
 
 
 func _input(event: InputEvent) -> void:
+	if game != null:
+		if game.notes_held():
+			return
+		var menu = game.get_node_or_null("PauseMenu")
+		if menu != null and menu.is_open():
+			return
 	if briefing():
 		if _notes_key(event):
 			get_viewport().set_input_as_handled()

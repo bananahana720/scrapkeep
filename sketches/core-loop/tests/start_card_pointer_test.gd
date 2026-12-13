@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Intent := preload("res://src/movement/intent.gd")
 const Game := preload("res://src/game.gd")
 const Profile := preload("res://src/core/profile.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
@@ -60,6 +61,10 @@ func _run() -> void:
 	await _hush()
 	await _rung()
 	await _summary()
+	game.keyboard = Intent.Keyboard.new()
+	game.keyboard.tuning = game.tuning
+	game.player.source = game.keyboard
+	await _stacked()
 	await _freed_briefed()
 	game.free()
 	quit(t.verdict())
@@ -174,6 +179,16 @@ func _counter() -> void:
 		t.check("counter: it opens (%s)" % leave[0], ws.counter.is_open())
 		await _send(_key(KEY_P))
 		t.check("counter: P opens no pause menu (%s)" % leave[0], not menu.is_open() and ws.counter.is_open())
+		var notes := _key(KEY_TAB)
+		await _send(notes)
+		var before: String = ws.bubble.text
+		await _send(_key(KEY_ESCAPE))
+		await _send(_key(KEY_T))
+		t.check("The counter ignores commands behind Field Notes", ws.counter.is_open() and game.notes_held()
+			and paused and ws.bubble.text == before)
+		notes.pressed = false
+		await _send(notes)
+		t.check("Notes leave the counter open in real time", not paused and game.menu_held() and ws.counter.is_open())
 		await _send(leave[1])
 		t.check("counter: %s leaves it" % leave[0], not ws.counter.is_open())
 		t.eq("counter: %s quits nothing" % leave[0], game.quits, 0)
@@ -217,6 +232,37 @@ func _hush() -> void:
 
 # A workshop that leaves the tree while briefed gives its hold back. Last, since the game needs
 # its workshop.
+func _stacked() -> void:
+	await _begin(false)
+	game.flow.take_start_pick(0)
+	var ws = game.get_node("Workshop")
+	ws.armed = true
+	for press in [_key(KEY_TAB), _pad(JOY_BUTTON_BACK)]:
+		await _send(press)
+		t.check("Holding notes pauses the run", game.notes_held() and paused)
+		if press is InputEventKey:
+			game.player.tree.open_checkpoint()
+		else:
+			ws.open_pick()
+		await _frames(3)
+		t.check("A pick can arrive under held notes", ws.pick.is_open() and game.notes_held())
+		var release: InputEvent = press.duplicate()
+		release.pressed = false
+		await _send(release)
+		t.check("Releasing notes leaves the pick in control", not game.notes_held() and ws.pick.is_open()
+			and paused and game.menu_held() and not game.keyboard.enabled)
+		await _send(_key(KEY_ESCAPE))
+		t.check("Leaving the last screen gives control back", not ws.pick.is_open() and not paused
+			and not game.menu_held() and game.keyboard.enabled and game.captured)
+	game.freeze_for_dev(true)
+	ws.open_pick()
+	await _send(_key(KEY_ESCAPE))
+	t.check("Closing a pick keeps a frozen run paused", not ws.pick.is_open() and paused)
+	game.freeze_for_dev(false)
+	ws.armed = false
+	game.test_mode = true
+
+
 func _freed_briefed() -> void:
 	await _begin(false)
 	var ws = game.get_node("Workshop")
@@ -227,6 +273,7 @@ func _freed_briefed() -> void:
 	ws.queue_free()
 	await _frames(3)
 	t.check("b3 a workshop freed while briefed leaves the HUD not quiet", not hud._quiet, "quiet %s" % hud._quiet)
+	t.check("Removing the last open workshop restores control", not paused and not game.menu_held() and game.keyboard.enabled)
 
 
 func get_root_paused() -> bool:

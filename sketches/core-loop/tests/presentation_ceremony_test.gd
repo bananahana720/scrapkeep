@@ -193,13 +193,13 @@ func _physics_process(_delta: float) -> bool:
 				var body: RigidBody3D = _game.player.body()
 				_report("paused mid-build", paused and _ceremony.phase() == "build" and body.linear_velocity == _v0,
 					"paused %s, phase %s, velocity %s (held %s)" % [paused, _ceremony.phase(), body.linear_velocity, _v0])
-				Push.key(root, KEY_X)
-				_report("skip to the reveal", _ceremony.phase() == "reveal" and _revealed == "gatling_heart" and paused,
-					"a key in the build: phase %s, revealed %s, still paused %s" % [_ceremony.phase(), _revealed, paused])
-				Push.key(root, KEY_X)
+				Push.key(root, KEY_TAB)
+				_report("skip to the reveal", _ceremony.phase() == "reveal" and _revealed == "gatling_heart" and paused and not _game.notes_held(),
+					"press and release Tab in the build: phase %s, revealed %s, still paused %s" % [_ceremony.phase(), _revealed, paused])
+				Push.pad(root, JOY_BUTTON_BACK)
 				var v1: Vector3 = body.linear_velocity
 				var s1: Vector3 = _game.player.state.velocity
-				_report("closes", not paused and _ceremony.phase() == "out", "a second key: paused %s, phase %s" % [paused, _ceremony.phase()])
+				_report("closes", not paused and _ceremony.phase() == "out", "press and release Back: paused %s, phase %s" % [paused, _ceremony.phase()])
 				_card_after = true
 				_report("velocity kept", v1 == _v0 and s1 == _s0 and _v0.length() > 0.5,
 					"body %s -> %s, state %s -> %s" % [_v0, v1, _s0, s1])

@@ -67,7 +67,7 @@ func busy() -> bool:
 	if fighting():
 		return true
 	for source in _sources:
-		if source.call():
+		if source.is_valid() and source.call():
 			return true
 	return false
 

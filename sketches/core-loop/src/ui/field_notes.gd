@@ -397,14 +397,20 @@ func _input(event: InputEvent) -> void:
 		var menu = game.get_node_or_null("PauseMenu")
 		if menu != null and menu.is_open():
 			return
-		game.hold_notes(event.is_pressed())
 		if event.is_pressed():
+			if game.has_method("notes_blocked") and game.notes_blocked():
+				return
+			game.hold_notes(true)
 			if game.hud != null and game.hud.lore_pulse_visible():
 				show_page(pages().find("notes"))
 				game.hud.dismiss_lore()
 			else:
 				show_page(_page)
-		get_viewport().set_input_as_handled()
+			get_viewport().set_input_as_handled()
+			return
+		if game.notes_held():
+			game.hold_notes(false)
+			get_viewport().set_input_as_handled()
 		return
 	if not game.notes_held() or not event.is_pressed():
 		return

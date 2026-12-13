@@ -388,7 +388,7 @@ func start_pick_at_yard() -> bool:
 func _start_card_covered() -> bool:
 	var game = ctx.root
 	var menu = game.get_node_or_null("PauseMenu")
-	return menu != null and menu.is_open()
+	return (menu != null and menu.is_open()) or (game.has_method("notes_held") and game.notes_held())
 
 
 func take_start_pick(index: int) -> bool:

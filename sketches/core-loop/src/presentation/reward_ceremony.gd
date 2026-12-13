@@ -399,6 +399,10 @@ func active() -> bool:
 	return not _active.is_empty()
 
 
+func holding() -> bool:
+	return _holding
+
+
 func phase() -> String:
 	return String(_active.get("phase", ""))
 
@@ -491,8 +495,6 @@ func _begin(find: Dictionary) -> void:
 
 
 func _step_ceremony(now: int) -> void:
-	if _holding and not get_tree().paused:
-		get_tree().paused = true
 	match String(_active["phase"]):
 		"build":
 			if now >= int(_active["burst"]):
@@ -560,30 +562,29 @@ func _input(event: InputEvent) -> void:
 
 
 func _hold(on: bool) -> void:
-	var game = ctx.root
+	if _holding == on:
+		return
+	_holding = on
 	var body: RigidBody3D = ctx.player.body()
 	if on:
-		_holding = true
 		_held_velocity = body.linear_velocity
 		_held_state_velocity = ctx.player.state.velocity
-		get_tree().paused = true
-		if game != null:
-			game.set_menu_held(true)
-			if game.get("keyboard") != null:
-				game.keyboard.enabled = false
-		return
+	var game = ctx.root
+	if game != null and game.has_method("sync_holds"):
+		game.sync_holds()
+	else:
+		get_tree().paused = on
+	if not on and (body.linear_velocity != _held_velocity or ctx.player.state.velocity != _held_state_velocity):
+		ctx.player.set_velocity_now(_held_velocity)
+
+
+func _exit_tree() -> void:
 	if not _holding:
 		return
 	_holding = false
-	if game != null:
-		game.set_menu_held(false)
-		get_tree().paused = game.pause_toggled() or game.notes_held() if game.has_method("pause_toggled") else false
-		if game.get("keyboard") != null:
-			game.keyboard.enabled = ctx.flow.in_play()
-	else:
-		get_tree().paused = false
-	if body.linear_velocity != _held_velocity or ctx.player.state.velocity != _held_state_velocity:
-		ctx.player.set_velocity_now(_held_velocity)
+	var game = ctx.root if ctx != null else null
+	if game != null and is_instance_valid(game) and game.is_inside_tree() and game.has_method("sync_holds"):
+		game.sync_holds()
 
 
 func held_velocity() -> Vector3:

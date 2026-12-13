@@ -1016,12 +1016,12 @@ func dump_tuning() -> String:
 
 func toggle_pause() -> void:
 	_pause_toggled = not _pause_toggled
-	_apply_pause()
+	sync_holds()
 
 
 func hold_notes(held: bool) -> void:
 	_notes_held = held
-	_apply_pause()
+	sync_holds()
 
 
 func pause_toggled() -> bool:
@@ -1042,18 +1042,34 @@ func notes_held() -> bool:
 	return _notes_held
 
 
-func _apply_pause() -> void:
-	get_tree().paused = _pause_toggled or _notes_held or _dev_frozen
+func _ceremony_holding() -> bool:
+	var ceremony = presentation.get("ceremony") if is_instance_valid(presentation) else null
+	return is_instance_valid(ceremony) and ceremony.holding()
+
+
+func notes_blocked() -> bool:
+	var shop := get_node_or_null("Workshop")
+	return (shop != null and shop.pausing()) or _ceremony_holding()
 
 
 func pause_wanted() -> bool:
+	return _pause_toggled or _notes_held or notes_blocked()
+
+
+# A counter takes controls without stopping time. A start card can take just the pointer.
+func sync_holds() -> void:
+	if is_inside_tree():
+		get_tree().paused = _dev_frozen or pause_wanted()
 	var shop := get_node_or_null("Workshop")
-	return _pause_toggled or _notes_held or (shop != null and shop.pausing())
+	var controls: bool = (shop != null and shop.held()) or _ceremony_holding()
+	set_meta("menu_held", _menu_held or controls or (shop != null and shop.pointer_held()))
+	if keyboard != null and not keyboard.walk:
+		keyboard.enabled = flow != null and flow.in_play() and not controls
 
 
 func freeze_for_dev(on: bool) -> void:
 	_dev_frozen = on
-	get_tree().paused = on or pause_wanted()
+	sync_holds()
 
 
 func hold_for_dev(on: bool) -> void:
@@ -1069,9 +1085,9 @@ func hold_for_dev(on: bool) -> void:
 func _on_flow_changed(_state: String) -> void:
 	var playing: bool = flow.in_play()
 	if keyboard != null:
-		keyboard.enabled = playing
 		keyboard.walk = false
-	capture_mouse(playing)
+	sync_holds()
+	capture_mouse(playing and not menu_held() and not pause_wanted())
 	if playing:
 		var holder := get_viewport().gui_get_focus_owner()
 		if holder != null:
@@ -1414,16 +1430,16 @@ func mouse_captured() -> bool:
 
 
 func menu_held() -> bool:
-	return _dev_held or _menu_held
+	return _dev_held or bool(get_meta("menu_held", false))
 
 
 func set_menu_held(held: bool) -> void:
 	_menu_held = held
-	set_meta("menu_held", held)
+	sync_holds()
 
 
 func recapture_mouse() -> void:
-	capture_mouse(flow.in_play() and not menu_held())
+	capture_mouse(flow.in_play() and not menu_held() and not pause_wanted())
 
 
 func _input(event: InputEvent) -> void:
@@ -1434,7 +1450,7 @@ func _input(event: InputEvent) -> void:
 		camera.look(event.relative)
 		return
 	if event is InputEventMouseButton:
-		if not mouse_captured() and event.pressed and (flow.in_play() or screens.walk_live()) and not panel.visible and not menu_held():
+		if not mouse_captured() and event.pressed and (flow.in_play() or screens.walk_live()) and not panel.visible and not menu_held() and not pause_wanted():
 			capture_mouse(true)
 		return
 	if event is InputEventJoypadButton:
