@@ -19,10 +19,9 @@
     {
       "set": "spill_falls",
       "rows": [
-        "weir_deck"
+        "weir_intake"
       ],
-      "lift": 0.0,
-      "foot": true
+      "lift": 0.0
     },
     {
       "set": "landmark_penstock_tower",
