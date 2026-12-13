@@ -239,6 +239,7 @@ func _process(delta: float) -> bool:
 					quit(2)
 					return false
 				_driver.class_index = index
+			_game.run.run_seed_override = RIVET_SEED
 			_driver.start()
 			if _view != "fight":
 				_game.ctx.calm = true
@@ -1152,6 +1153,7 @@ func _finish() -> void:
 		"adapter": RenderingServer.get_video_adapter_name(),
 		"size": [root.get_texture().get_width(), root.get_texture().get_height()],
 		"physics_hz": Engine.physics_ticks_per_second, "seed": RIVET_SEED,
+		"run_seed": _game.run.run_seed, "stage_key": _game.flow.run_key(),
 		"warm_frames": _warm_frames, "warm_seconds": _warm_seconds, "record_frames": _samples.size(), "warden": _warden_note,
 		"stills_taken": _game.run_moments.shots_taken if _game != null and _game.run_moments != null else -1,
 		"sound_ready_at_s": snappedf(_sound_ready_s, 0.01), "parts_granted": _granted.size(), "telegraphs_committed": _threats.size(),
