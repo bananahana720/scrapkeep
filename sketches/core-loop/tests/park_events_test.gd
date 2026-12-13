@@ -675,6 +675,8 @@ func _corridors() -> void:
 				"park_rows": [{"id": "site", "at": [0, 0], "y": 0, "size": [100, 2, 100], "yaw_deg": fixture[1]}],
 				"routes": [{"id": "main", "from": "drop_in", "to": "landmark"}, {"id": "bypass", "from": "drop_in", "to": "landmark"}]}
 			var d = Director.new(891, {}, map, 14.0, func(_x, _z): return 0.0)
+			var arrival: Dictionary = d.park_states().front()
+			var cue_clear: bool = d.park_clear_for_cue(arrival, FAR, Vector3.ZERO)
 			var land := []
 			d.register_family(spec[1], func(action, _r, _ctx):
 				if action == "land":
@@ -688,7 +690,11 @@ func _corridors() -> void:
 					announced += int(f.kind == "announced")
 					started += int(f.kind == "started")
 					landing_world += int(f.kind == "world" and f.get("phase") == "land")
+				if i == 0:
+					cue_clear = cue_clear and d.park_clear_for_cue(arrival, FAR, Vector3.ZERO) == fixture[4]
 			var expected := int(fixture[4])
+			var safe_now: bool = d.park_clear_for_cue(arrival, FAR, Vector3.ZERO)
+			_check("arrival warning follows the active pilot corridor", cue_clear and safe_now == bool(expected), str(fixture))
 			_check("pilot corridor %s %s" % [spec[1], fixture[0]], announced == 1 and started == expected
 				and landing_world == expected and land.size() == expected,
 				"yaw=%s line z=%s announced=%d started=%d landing_world=%d land_hooks=%d expected=%d" % [fixture[1], fixture[2], announced, started, landing_world, land.size(), expected])
@@ -847,6 +853,8 @@ func _ending_safety() -> void:
 	var connected := true
 	var completed := false
 	var closure_seen := false
+	var cue_agrees := true
+	var closure: Dictionary = d.park_states()[1]
 	for i in 800:
 		for f in _step(d, H, FAR, Vector3.ZERO, {"clock_tier": 1 if i < 75 else 2}):
 			if f.kind == "started":
@@ -856,6 +864,8 @@ func _ending_safety() -> void:
 				live.erase(f.id)
 				completed = completed or f.id == "open"
 			connected = connected and (not live.has("close") or live.has("open"))
+		cue_agrees = cue_agrees and d.park_clear_for_cue(closure, FAR, Vector3.ZERO) == live.has("open")
+	_check("the closure warning requires a live bypass", cue_agrees, "before, during and after the opening")
 	_check("restoration keeps a route", connected and completed and closure_seen and live.is_empty(), "opening held until the independent main closure expires")
 
 

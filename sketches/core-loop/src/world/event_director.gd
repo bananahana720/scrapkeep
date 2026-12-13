@@ -504,7 +504,7 @@ func _park_capacity(candidate: Dictionary) -> bool:
 	var ground := int(not candidate.weather and _park_ground(candidate.row))
 	var family := 1
 	for state in _park_states:
-		if state == candidate or state.phase != LIVE:
+		if state.phase != LIVE or is_same(state, candidate):
 			continue
 		if candidate.weather:
 			if state.weather and state.row.kind != "clear" and candidate.row.kind != "clear":
@@ -676,29 +676,48 @@ func _park_clear(state: Dictionary, ball: Vector3, velocity: Vector3, context: D
 	var margin := maxf(0.0, float(state.row.hold_clear_m))
 	if ParkMap.footprint_contains(site, point, margin, end, half):
 		return false
-	if state.row.family in ParkSchema.ARRIVAL_FAMILIES and state.row.route_change.opens.is_empty():
-		for line in context.get("pilot_lines", _park_pilot_lines):
-			for i in range(1, line.size()):
-				if ParkMap.footprint_contains(site, line[i - 1], PARK_CORRIDOR_M, line[i], half):
-					return false
+	if state.row.family not in ParkSchema.ARRIVAL_FAMILIES or not state.row.route_change.opens.is_empty():
+		return true
+	if context.has("pilot_lines"):
+		return _clear_of_lines(site, half, context.pilot_lines)
+	# Authored corridors and landing sites are fixed for the life of the park.
+	if not state.has("corridor_clear"):
+		state.corridor_clear = _clear_of_lines(site, half, _park_pilot_lines)
+	return state.corridor_clear
+
+
+static func _clear_of_lines(site: Dictionary, half: Vector2, lines: Array) -> bool:
+	for line in lines:
+		for i in range(1, line.size()):
+			if ParkMap.footprint_contains(site, line[i - 1], PARK_CORRIDOR_M, line[i], half):
+				return false
 	return true
 
 
 func route_open(route_id: String) -> bool:
-	return bool(_park_routes_open().get(route_id, false))
+	return bool(_park_routes_open(_route_changes({}, false)).get(route_id, false))
 
 
-func _park_routes_open(proposed: Dictionary = {}, withdrawing := false) -> Dictionary:
+func _route_changes(proposed: Dictionary, withdrawing: bool) -> Array:
+	var changes := []
+	for state in _park_states:
+		if state.weather:
+			continue
+		var active: bool = not withdrawing if is_same(state, proposed) else state.phase == LIVE
+		if active:
+			var change: Dictionary = state.row.route_change
+			if not change.opens.is_empty() or not change.closes.is_empty():
+				changes.append(change)
+	return changes
+
+
+func _park_routes_open(changes: Array) -> Dictionary:
 	var open := {}
 	for route in _park.get("routes", []):
 		open[route.id] = true
 	for row in _park.get("event_rows", []):
 		for id in row.route_change.opens:
 			open[id] = false
-	var changes := []
-	for state in _park_states:
-		if not state.weather and (state.phase == LIVE or state == proposed) and not (withdrawing and state == proposed):
-			changes.append(state.row.route_change)
 	for change in changes:
 		for id in change.opens:
 			open[id] = true
@@ -709,16 +728,25 @@ func _park_routes_open(proposed: Dictionary = {}, withdrawing := false) -> Dicti
 
 
 func _park_route_safe(proposed: Dictionary, withdrawing := false) -> bool:
-	var open := _park_routes_open(proposed, withdrawing)
+	var changes := _route_changes(proposed, withdrawing)
+	if not proposed.has("route_inputs") or changes != proposed.route_inputs:
+		proposed.route_inputs = changes
+		proposed.route_clear = _landmark_reachable(_park_routes_open(changes))
+	return proposed.route_clear
+
+
+func _landmark_reachable(open: Dictionary) -> bool:
 	var reached := {"drop_in": true}
 	var pending := ["drop_in"]
 	while not pending.is_empty():
 		var node: String = pending.pop_back()
 		for route in _park.get("routes", []):
-			if open[route.id] and route.from == node and not reached.has(route.to):
+			if route.from == node and open[route.id] and not reached.has(route.to):
+				if route.to == "landmark":
+					return true
 				reached[route.to] = true
 				pending.append(route.to)
-	return reached.has("landmark")
+	return false
 
 
 func _park_read_lines() -> void:
