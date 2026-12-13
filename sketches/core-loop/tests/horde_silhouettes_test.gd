@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const HordePool := preload("res://src/combat/horde_pool.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Intent := preload("res://src/movement/intent.gd")
@@ -16,6 +17,7 @@ func _initialize() -> void:
 
 
 func _run() -> void:
+	await _test_scatter_restart()
 	if DisplayServer.get_name() != "headless":
 		await _test_reassigned_slot()
 	_game = Game.new()
@@ -270,3 +272,35 @@ func _varied(colors: PackedColorArray) -> bool:
 		if color != colors[0]:
 			return true
 	return false
+
+func _test_scatter_restart() -> void:
+	var pool := HordePool.new()
+	var stage := Node3D.new()
+	root.add_child(stage)
+	pool.setup(stage)
+	for hz: int in [60, 90, 120]:
+		var dt := 1.0 / hz
+		while Engine.get_physics_frames() % 3 != 1:
+			await physics_frame
+		pool.spawn_death_scatter(Vector3.ZERO, Vector3.RIGHT, 6, 1.0, "pop", Callable())
+		pool.step_scatter(dt)
+		pool.clear()
+		await physics_frame
+		pool.spawn_death_scatter(Vector3.ZERO, Vector3.RIGHT, 6, dt * 2.5, "pop", Callable(), Color.RED)
+		pool.step_scatter(dt)
+		await physics_frame
+		pool.spawn_death_scatter(Vector3.UP, Vector3.LEFT, 2, dt * 8.0, "collapse", Callable(), Color.BLUE)
+		pool.step_scatter(dt)
+		var debris := stage.get_child(-1) as MultiMeshInstance3D
+		var batch := debris.multimesh
+		_t.eq("Fresh debris gets its full lifetime after a stage change at %d Hz" % hz, batch.visible_instance_count, 8)
+		for tick in 3:
+			await physics_frame
+			pool.step_scatter(dt)
+		_t.eq("Only the later fragments remain at %d Hz" % hz, batch.visible_instance_count, 2)
+		if DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw
+			var tint := batch.get_instance_color(0)
+			_t.check("The first frame after compaction keeps the surviving fragment’s colour", tint.is_equal_approx(Color.BLUE), str(tint))
+		pool.clear()
+	stage.free()

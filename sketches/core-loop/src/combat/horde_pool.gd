@@ -36,6 +36,22 @@ const POOLABLE_KINDS := {
 	"catch_trap": true,
 }
 
+class Shard:
+	var pos: Vector3
+	var vel: Vector3
+	var spin: Vector3
+	var turn: Basis
+	var t: float
+	var life: float
+	var seconds: float
+	var spin_down: bool
+	var ground: Callable
+	var has_ground: bool
+	var landed: bool
+	var color: Color
+	var slot: int
+
+
 var _root: Node3D
 var _enemy_pools := {}
 var _last_unit_slot := 0
@@ -43,8 +59,8 @@ var _status_rig_pool: Array = []
 
 var _scatter_mmi: MultiMeshInstance3D
 var _scatter_mm: MultiMesh
-var _scatter_shards: Array = []
-var _scatter_free: Array = []
+var _scatter_shards: Array[Shard] = []
+var _scatter_free: Array[Shard] = []
 var _scatter_mesh: ArrayMesh
 var _scatter_mat: StandardMaterial3D
 
@@ -138,37 +154,32 @@ func spawn_death_scatter(at: Vector3, direction: Vector3, count: int, seconds: f
 	var seed_hash := absi(hash(Vector3i(at.round())))
 	var has_ground := land.is_valid()
 	for i in shard_count:
-		var rec: Dictionary
+		var rec: Shard
 		if _scatter_shards.size() >= MAX_SCATTER_SHARDS:
-			rec = _scatter_shards.pop_front() as Dictionary
+			rec = _scatter_shards.pop_front()
 		elif not _scatter_free.is_empty():
-			rec = _scatter_free.pop_back() as Dictionary
+			rec = _scatter_free.pop_back()
 		else:
-			rec = {}
+			rec = Shard.new()
 		var angle := TAU * (float(i) + float((seed_hash >> (i % 16)) % 7) / 14.0) / float(shard_count)
 		var ca := cos(angle)
 		var sa := sin(angle)
 		var out := Vector3(ca, 0.0, sa)
 		var shard_scale := 1.0 - 0.07 * float(i % 4)
 		var turn := Basis(Vector3(ca * shard_scale, 0.0, -sa * shard_scale), Vector3(0.0, shard_scale, 0.0), Vector3(sa * shard_scale, 0.0, ca * shard_scale))
-		var pos := at + out * 0.4 + Vector3.UP * 0.6
-		var vel := _throw_vel(style, out, throw)
-		var spin := _spin_vel(style, out)
-		var life := seconds + (SCATTER_LAND_REST if has_ground else 0.0)
-		rec["pos"] = pos
-		rec["vel"] = vel
-		rec["spin"] = spin
-		rec["turn"] = turn
-		rec["t"] = 0.0
-		rec["life"] = life
-		rec["seconds"] = seconds
-		rec["style"] = style
-		rec["ground"] = land
-		rec["has_ground"] = has_ground
-		rec["landed"] = false
-		rec["color"] = tint
-		rec["size"] = 1.0
-		rec["slot"] = -1
+		rec.pos = at + out * 0.4 + Vector3.UP * 0.6
+		rec.vel = _throw_vel(style, out, throw)
+		rec.spin = _spin_vel(style, out)
+		rec.turn = turn
+		rec.t = 0.0
+		rec.life = seconds + (SCATTER_LAND_REST if has_ground else 0.0)
+		rec.seconds = seconds
+		rec.spin_down = style == "spin_down"
+		rec.ground = land
+		rec.has_ground = has_ground
+		rec.landed = false
+		rec.color = tint
+		rec.slot = -1
 		_scatter_shards.append(rec)
 
 
@@ -192,59 +203,54 @@ func step_scatter(delta: float) -> void:
 		_scatter_accum = 0.0
 	var write := 0
 	for i in _scatter_shards.size():
-		var shard: Dictionary = _scatter_shards[i]
-		var t := float(shard["t"]) + delta
-		var life := float(shard["life"])
+		var shard := _scatter_shards[i]
+		var t := shard.t + delta
+		var life := shard.life
 		if t >= life:
 			if _scatter_free.size() < MAX_SCATTER_SHARDS:
 				_scatter_free.append(shard)
 			continue
-		shard["t"] = t
-		var has_ground: bool = bool(shard["has_ground"])
-		var seconds: float = float(shard["seconds"])
+		shard.t = t
+		var has_ground: bool = shard.has_ground
+		var seconds: float = shard.seconds
 		var size := clampf((1.0 - t / life) / SCATTER_SHRINK, SCATTER_SPECK, 1.0) if not has_ground \
 			else clampf((life - t) / (seconds * SCATTER_SHRINK), SCATTER_SPECK, 1.0)
-		var turn: Basis = shard["turn"]
-		if not bool(shard["landed"]):
-			var spin_mult := 3.0 if String(shard["style"]) == "spin_down" else 1.0
-			var spin: Vector3 = (shard["spin"] as Vector3) * spin_mult
+		var turn: Basis = shard.turn
+		if not shard.landed:
+			var spin_mult := 3.0 if shard.spin_down else 1.0
+			var spin: Vector3 = shard.spin * spin_mult
 			if spin.length_squared() > 0.0:
 				turn = turn.rotated(spin.normalized(), spin.length() * delta)
-				shard["turn"] = turn
-			var v: Vector3 = shard["vel"]
+				shard.turn = turn
+			var v: Vector3 = shard.vel
 			v.y -= SCATTER_GRAVITY * delta
-			var pos: Vector3 = (shard["pos"] as Vector3) + v * delta
+			var pos: Vector3 = shard.pos + v * delta
 			if has_ground and v.y <= 0.0:
-				var ground_cb: Callable = shard["ground"]
-				var floor_y := float(ground_cb.call(pos.x, pos.z)) + 0.08
+				var floor_y := float(shard.ground.call(pos.x, pos.z)) + 0.08
 				if pos.y < floor_y:
 					pos.y = floor_y
 					v.y = -v.y * SCATTER_BOUNCE if v.y < -SCATTER_SETTLE_SPEED else 0.0
 					v.x *= SCATTER_SKID
 					v.z *= SCATTER_SKID
-					var next_spin: Vector3 = (shard["spin"] as Vector3) * SCATTER_SKID
-					shard["spin"] = next_spin if next_spin.length() > SCATTER_SPIN_STILL else Vector3.ZERO
-					if v.y == 0.0 and v.x * v.x + v.z * v.z < 0.02 and shard["spin"] == Vector3.ZERO:
+					var next_spin: Vector3 = shard.spin * SCATTER_SKID
+					shard.spin = next_spin if next_spin.length() > SCATTER_SPIN_STILL else Vector3.ZERO
+					if v.y == 0.0 and v.x * v.x + v.z * v.z < 0.02 and shard.spin == Vector3.ZERO:
 						v = Vector3.ZERO
-						shard["landed"] = true
-			shard["pos"] = pos
-			shard["vel"] = v
-		shard["size"] = size
-		_scatter_shards[write] = shard
+						shard.landed = true
+			shard.pos = pos
+			shard.vel = v
+		_scatter_mm.set_instance_transform(write, Transform3D(turn * size, shard.pos))
+		if shard.slot != write:
+			_scatter_mm.set_instance_color(write, shard.color)
+			_scatter_mm.reset_instance_physics_interpolation(write)
+			shard.slot = write
+		if i != write:
+			_scatter_shards[write] = shard
 		write += 1
 	_scatter_shards.resize(write)
-	var visible_n := mini(_scatter_shards.size(), MAX_SCATTER_SHARDS)
-	_scatter_mm.visible_instance_count = visible_n
+	_scatter_mm.visible_instance_count = write
 	if _scatter_mmi != null:
-		_scatter_mmi.visible = visible_n > 0
-	for i in visible_n:
-		var shard: Dictionary = _scatter_shards[i]
-		var xf := Transform3D((shard["turn"] as Basis) * float(shard.get("size", 1.0)), shard["pos"])
-		_scatter_mm.set_instance_transform(i, xf)
-		_scatter_mm.set_instance_color(i, shard["color"])
-		if shard["slot"] != i:
-			_scatter_mm.reset_instance_physics_interpolation(i)
-			shard["slot"] = i
+		_scatter_mmi.visible = write > 0
 
 
 func cache_dressing(kind: String, pivot: Node3D) -> void:
@@ -300,6 +306,7 @@ func clear() -> void:
 			elif not rig_node.is_queued_for_deletion():
 				rig_node.queue_free()
 	_status_rig_pool.clear()
+	_scatter_accum = 0.0
 	_scatter_shards.clear()
 	_scatter_free.clear()
 	if is_instance_valid(_scatter_mmi):
