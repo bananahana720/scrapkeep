@@ -133,17 +133,18 @@ const EVOLUTIONS_W50 := {
 	"arc_prism": ["prism_splitter", "galvanic_rounds"],
 	"whiplash_spool": ["boomerang_spool", "long_leash"],
 }
-const EVOLVED_FROM_W50 := {
-	"gyro_foundry": "storm_front",
-	"arc_prism": "live_wire",
-	"whiplash_spool": "lightning_rod",
-}
 
 const EVOLUTIONS_W52 := {
 	"furnace_core": ["slag_furnace", "barbed_reel"],
 	"command_grid": ["cap_relay", "overcharge_coil"],
 }
-const EVOLVED_FROM_W52 := {
+
+const _EVOLUTION_TABLES := [EVOLUTIONS, EVOLUTIONS_W50, EVOLUTIONS_W52]
+
+const _EVOLVED_FROM_EXPANSION := {
+	"gyro_foundry": "storm_front",
+	"arc_prism": "live_wire",
+	"whiplash_spool": "lightning_rod",
 	"furnace_core": "slag_vent",
 	"command_grid": "pack_relay",
 }
@@ -153,31 +154,32 @@ static func row(trick_id: String) -> Dictionary:
 	return ROWS.get(trick_id, {})
 
 
-static func all_evolutions() -> Dictionary:
-	var out := EVOLUTIONS.duplicate(true)
-	for into in EVOLUTIONS_W50:
-		out[into] = (EVOLUTIONS_W50[into] as Array).duplicate()
+static func _collect_evolutions(tables: Array) -> Dictionary:
+	var out := {}
+	for evo_table in tables:
+		for into in evo_table:
+			out[into] = (evo_table[into] as Array).duplicate()
 	return out
+
+
+static func all_evolutions() -> Dictionary:
+	return _collect_evolutions([EVOLUTIONS, EVOLUTIONS_W50])
 
 
 static func all_evolutions_w52() -> Dictionary:
-	var out := all_evolutions()
-	for into in EVOLUTIONS_W52:
-		out[into] = (EVOLUTIONS_W52[into] as Array).duplicate()
-	return out
+	return _collect_evolutions(_EVOLUTION_TABLES)
 
 
 static func all_evolved_from() -> Dictionary:
 	var out := EVOLVED_FROM.duplicate(true)
-	for into in EVOLVED_FROM_W50:
-		out[into] = EVOLVED_FROM_W50[into]
+	for into in EVOLUTIONS_W50:
+		out[into] = _EVOLVED_FROM_EXPANSION[into]
 	return out
 
 
 static func all_evolved_from_w52() -> Dictionary:
-	var out := all_evolved_from()
-	for into in EVOLVED_FROM_W52:
-		out[into] = EVOLVED_FROM_W52[into]
+	var out := EVOLVED_FROM.duplicate(true)
+	out.merge(_EVOLVED_FROM_EXPANSION)
 	return out
 
 
@@ -243,17 +245,33 @@ static func declarations(maker_name: Callable) -> Array:
 
 
 static func evolutions_ready(held: Array) -> Array:
-	var all := all_evolutions_w52()
-	return all.keys().filter(func(into): return not into in held and _holds_all(held, all[into]))
+	var ready: Array = []
+	for evo_table in _EVOLUTION_TABLES:
+		for into in evo_table:
+			if not into in held and _holds_all(held, evo_table[into]):
+				ready.append(into)
+	return ready
+
+
+static func completing_evolution(held: Array, pool: Array) -> String:
+	for evo_table in _EVOLUTION_TABLES:
+		for into in evo_table:
+			if into in held:
+				continue
+			var pair: Array = evo_table[into]
+			if pair.size() != 2:
+				continue
+			if pair[0] in held and not pair[1] in held and pair[1] in pool:
+				return String(pair[1])
+			if pair[1] in held and not pair[0] in held and pair[0] in pool:
+				return String(pair[0])
+	return ""
 
 
 static func evolution_pair(part_id: String) -> Array:
-	if EVOLUTIONS.has(part_id):
-		return EVOLUTIONS[part_id]
-	if EVOLUTIONS_W50.has(part_id):
-		return EVOLUTIONS_W50[part_id]
-	if EVOLUTIONS_W52.has(part_id):
-		return EVOLUTIONS_W52[part_id]
+	for evo_table in _EVOLUTION_TABLES:
+		if evo_table.has(part_id):
+			return evo_table[part_id]
 	return []
 
 
@@ -270,14 +288,17 @@ static func evolved_live(part_id: String, held) -> bool:
 static func evolution_of(part_id: String) -> String:
 	if EVOLVED_FROM.has(part_id):
 		return EVOLVED_FROM[part_id]
-	if EVOLVED_FROM_W50.has(part_id):
-		return EVOLVED_FROM_W50[part_id]
-	return EVOLVED_FROM_W52.get(part_id, "")
+	return String(_EVOLVED_FROM_EXPANSION.get(part_id, ""))
 
 
 static func in_evolution(part_id: String) -> bool:
-	var all := all_evolutions_w52()
-	return all.has(part_id) or all.values().any(func(pair): return part_id in pair)
+	for evo_table in _EVOLUTION_TABLES:
+		if evo_table.has(part_id):
+			return true
+		for into in evo_table:
+			if part_id in evo_table[into]:
+				return true
+	return false
 
 
 static func evolution_problems(table: Dictionary, grew_from: Dictionary, known: Callable) -> Array:

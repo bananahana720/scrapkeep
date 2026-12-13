@@ -1142,23 +1142,18 @@ const EXPANSION_PARTS := {
 	},
 }
 
-const EVOLVED_W50 := {
+const EXPANSION_EVOLVED := {
 	"gyro_foundry": {"name": "Gyro Foundry", "verb": "Satellites ring seismic shocks on hit", "text": "Orbital hits ring seismic shocks. From Storm Front.",
 		"rarity": "evolved", "tier": 3, "family": "weapon", "tags": ["spiral", "mass"], "bits": []},
 	"arc_prism": {"name": "Arc Prism", "verb": "Prism rays fire unplated and arc", "text": "Prism rays chain arc once. From Live Wire.",
 		"rarity": "evolved", "tier": 3, "family": "weapon", "tags": ["arc", "split"], "bits": []},
 	"whiplash_spool": {"name": "Whiplash Spool", "verb": "Returning bolts pull light machines inward", "text": "Boomerang return drags light machines. From Lightning Rod.",
 		"rarity": "evolved", "tier": 3, "family": "weapon", "tags": ["anchor", "split"], "bits": []},
-}
-const VERB_EVOLVED_W50 := ["gyro_foundry", "arc_prism", "whiplash_spool"]
-
-const EVOLVED_W52 := {
 	"furnace_core": {"name": "Furnace Core", "verb": "Hot hits vent slag and shatter", "text": "Redline blasts shatter slagged machines. From Slag Vent.",
 		"rarity": "evolved", "tier": 3, "family": "weapon", "tags": ["kinetic", "mass"], "bits": []},
 	"command_grid": {"name": "Command Grid", "verb": "Overclocked units link high-voltage arc tethers", "text": "All deployed units fire paired arc tethers. From Pack Relay.",
 		"rarity": "evolved", "tier": 3, "family": "weapon", "tags": ["anchor", "arc"], "bits": []},
 }
-const VERB_EVOLVED_W52 := ["furnace_core", "command_grid"]
 
 static var _defs := {}
 static var _run_ref: WeakRef
@@ -1254,15 +1249,9 @@ static func expansion_ids() -> Array:
 
 static func all_evolved() -> Dictionary:
 	var out := EVOLVED.duplicate(true)
-	for key in EVOLVED_W50:
-		out[key] = EVOLVED_W50[key]
-	for key in EVOLVED_W52:
-		out[key] = EVOLVED_W52[key]
+	for key in EXPANSION_EVOLVED:
+		out[key] = (EXPANSION_EVOLVED[key] as Dictionary).duplicate(true)
 	return out
-
-
-static func all_verb_evolved() -> Array:
-	return VERB_EVOLVED + VERB_EVOLVED_W50 + VERB_EVOLVED_W52
 
 
 static func _settled(spec: Dictionary) -> Dictionary:
@@ -1287,21 +1276,11 @@ static func _base_row(part_id: String) -> Dictionary:
 	var authored: Dictionary = all_rows().get(part_id, {})
 	if not authored.is_empty():
 		return authored
+	# Evolved rewards already carry their final rarity, including combat-only verbs.
 	if EVOLVED.has(part_id):
-		var evolved := _settled(EVOLVED[part_id])
-		if part_id in VERB_EVOLVED:
-			evolved["rarity"] = String(EVOLVED[part_id]["rarity"])
-		return evolved
-	if EVOLVED_W50.has(part_id):
-		var evolved_w50 := _settled(EVOLVED_W50[part_id])
-		if part_id in VERB_EVOLVED_W50:
-			evolved_w50["rarity"] = String(EVOLVED_W50[part_id]["rarity"])
-		return evolved_w50
-	if EVOLVED_W52.has(part_id):
-		var evolved_w52 := _settled(EVOLVED_W52[part_id])
-		if part_id in VERB_EVOLVED_W52:
-			evolved_w52["rarity"] = String(EVOLVED_W52[part_id]["rarity"])
-		return evolved_w52
+		return EVOLVED[part_id].duplicate(true)
+	if EXPANSION_EVOLVED.has(part_id):
+		return EXPANSION_EVOLVED[part_id].duplicate(true)
 	if is_burden(part_id):
 		return _settled(_burden_spec(part_id))
 	if Relics.is_relic(part_id):
@@ -1418,7 +1397,7 @@ static func def(part_id: String) -> Resource:
 
 
 static func has(part_id: String) -> bool:
-	return all_rows().has(part_id) or EVOLVED.has(part_id) or EVOLVED_W50.has(part_id) or EVOLVED_W52.has(part_id) or HOTWIRED.has(part_id) or Relics.is_relic(part_id) \
+	return all_rows().has(part_id) or EVOLVED.has(part_id) or EXPANSION_EVOLVED.has(part_id) or HOTWIRED.has(part_id) or Relics.is_relic(part_id) \
 		or is_grapple_mutation_part(part_id) \
 		or (ItemGen.is_generated(part_id) and not ItemGen.parse(part_id).is_empty())
 
@@ -2193,17 +2172,9 @@ static func completing_archetype_part(held: Array, pool: Array) -> String:
 	var base := completing_part(held, pool)
 	if base != "":
 		return base
-	var evos := Synergies.all_evolutions_w52()
-	for evo_id in evos:
-		if evo_id in held:
-			continue
-		var pair: Array = evos[evo_id]
-		if pair.size() != 2:
-			continue
-		if pair[0] in held and not pair[1] in held and pair[1] in pool:
-			return String(pair[1])
-		if pair[1] in held and not pair[0] in held and pair[0] in pool:
-			return String(pair[0])
+	var evo := Synergies.completing_evolution(held, pool)
+	if evo != "":
+		return evo
 	var counted := maker_counts(held)
 	for maker in MAKER_SET_PIECES:
 		var need := int(MAKER_SET_PIECES[maker])
