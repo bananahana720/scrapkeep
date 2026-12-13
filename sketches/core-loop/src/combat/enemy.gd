@@ -241,6 +241,10 @@ var _lod_motion_dt := 0.0
 var _lod_physics_paused := false
 var _hitstop_frozen := false
 var _proxy: InstanceBuffer
+var proxy_slot := -1
+var _has_proxy_transform_method := false
+static var _batch_eb: Array = []
+static var _batch_xz := PackedVector2Array()
 var _shader_instances: Array[GeometryInstance3D] = []
 var _last_inst_flash := Vector4(-1.0, -1.0, -1.0, -1.0)
 var _last_inst_emit := Color(-1.0, -1.0, -1.0, -1.0)
@@ -552,6 +556,7 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	_lod_motion_dt = 0.0
 	_lod_steer = Vector3.ZERO
 	_has_phys_proc = has_method("_physics_process")
+	_has_proxy_transform_method = has_method("proxy_transform")
 	_standard_far_move = _is_standard_far_script(get_script())
 	_lod_separation = Vector3.ZERO
 	target = target_ref
@@ -1084,6 +1089,7 @@ func reset_for_pool() -> void:
 	_lod_motion_dt = 0.0
 	_lod_steer = Vector3.ZERO
 	_has_phys_proc = has_method("_physics_process")
+	_has_proxy_transform_method = has_method("proxy_transform")
 	_standard_far_move = _is_standard_far_script(get_script())
 	_lod_separation = Vector3.ZERO
 	_lod_horde_rank = 0
@@ -1643,7 +1649,11 @@ func _notification(what: int) -> void:
 				if floori(gp.x * _spatial_inv_cell) != _spatial_cx or floori(gp.z * _spatial_inv_cell) != _spatial_cz:
 					_movement_index.relocate(self)
 			if is_instance_valid(_proxy):
-				_proxy.follow(self)
+				if proxy_slot >= 0 and (_steers_far_mesh != null or not _has_proxy_transform_method):
+					var xf := (global_transform * _steers_far_mesh.transform) if (_steers_far_mesh != null and is_instance_valid(_steers_far_mesh)) else global_transform
+					_proxy.follow_slot(proxy_slot, xf)
+				else:
+					_proxy.follow(self)
 	elif what == NOTIFICATION_READY:
 		_dress_bake.call_deferred()
 	elif what == NOTIFICATION_PHYSICS_PROCESS:
@@ -1907,6 +1917,112 @@ func step_lod_due(tick_dt: float, slot_tick: int) -> void:
 		_step_scheduled(tick_dt, slot_tick, due)
 
 
+static func step_lod_batch_fast(candidates: Array, tick_dt: float, slot_tick: int,
+		horde_on: bool, player_ref, ball_pos: Vector3, flow_cb: Callable, flow_live: bool,
+		uncloaked: bool, ground_ref) -> void:
+	_batch_eb.clear()
+	_batch_xz.clear()
+	for idx in candidates.size():
+		var eb = candidates[idx]
+		if is_instance_valid(eb):
+			eb._step_lod_fast_prep(tick_dt, slot_tick, horde_on, player_ref, ball_pos, flow_cb, flow_live, uncloaked)
+	var n_fast := _batch_eb.size()
+	if n_fast == 0:
+		return
+	var ys: PackedFloat64Array = ground_ref.heights(_batch_xz) if ground_ref != null and ground_ref.has_method("heights") else PackedFloat64Array()
+	if ys.size() == n_fast:
+		for k in n_fast:
+			var xz := _batch_xz[k]
+			_batch_eb[k]._step_lod_fast_finish(xz.x, xz.y, float(ys[k]), true)
+	else:
+		for k in n_fast:
+			var xz := _batch_xz[k]
+			_batch_eb[k]._step_lod_fast_finish(xz.x, xz.y, 0.0, false)
+	_batch_eb.clear()
+
+
+func _step_lod_fast_prep(tick_dt: float, slot_tick: int, horde_on: bool, player_ref,
+		ball_pos: Vector3, flow_cb: Callable, flow_live: bool, uncloaked: bool) -> void:
+	if lod_tier == LodTier.NEAR:
+		if horde_on:
+			step_near_due(tick_dt, slot_tick)
+		return
+	if _dead or _hitstop_frozen or _is_priority:
+		return
+	if (_telegraph != null and is_instance_valid(_telegraph)) or not _atk.is_empty() or is_physics_processing():
+		_sync_step_rate()
+	if not _lod_physics_paused:
+		return
+	if slot_tick == _lod_last_step_tick or slot_tick == _lod_manual_frame:
+		return
+	var is_far := lod_tier == LodTier.FAR
+	var due := is_far or (slot_tick + 2) % 16 == _unit_serial % 16
+	if _lod_last_step_tick < 0:
+		due = true
+	if _standard_far_move and _clips_tried and _knock == Vector3.ZERO and _rally_left <= 0.0 and (is_far or not due):
+		var ticks := maxi(1, slot_tick - _lod_last_step_tick) if _lod_last_step_tick >= 0 else 1
+		_lod_last_step_tick = slot_tick
+		_lod_manual_frame = slot_tick
+		var elapsed := minf(float(ticks) * tick_dt, 0.70 if is_far else 0.30)
+		_bait_clock += elapsed
+		if _soaked_left > 0.0:
+			_soaked_left = maxf(0.0, _soaked_left - elapsed)
+		var pos := global_position
+		var desired := Vector3.ZERO
+		var move_dt := elapsed
+		if is_far:
+			if target != null:
+				var in_play_now: bool = flow_live if live == flow_cb else (not live.is_valid() or bool(live.call()))
+				if in_play_now:
+					var bpos: Vector3 = ball_pos if (target == player_ref or (uncloaked and target is _Sight and target.player == player_ref)) else target.ball_position()
+					var dx := bpos.x - pos.x
+					var dz := bpos.z - pos.z
+					var d2 := dx * dx + dz * dz
+					if d2 > 1.0:
+						var scale_d := 4.5 / sqrt(d2)
+						desired = Vector3(dx * scale_d, 0.0, dz * scale_d)
+			if _steers_far_mesh != null and desired != Vector3.ZERO and is_instance_valid(_steers_far_mesh):
+				var local := global_basis.transposed() * desired
+				var yaw := atan2(-local.x, -local.z)
+				if absf(angle_difference(_steers_far_mesh.rotation.y, yaw)) > 0.005:
+					_steers_far_mesh.rotation.y = yaw
+		else:
+			_lod_pending_dt += elapsed
+			move_dt = tick_dt
+			var in_play_mid: bool = flow_live if live == flow_cb else (not live.is_valid() or bool(live.call()))
+			if in_play_mid:
+				desired = _lod_steer
+			else:
+				_lod_steer = Vector3.ZERO
+		var horiz := desired + _lod_separation if accepts_crowd_steering else Vector3.ZERO
+		_lod_motion_dt = move_dt
+		velocity.x = horiz.x
+		velocity.z = horiz.z
+		_batch_eb.append(self)
+		_batch_xz.append(Vector2(pos.x + horiz.x * move_dt, pos.z + horiz.z * move_dt))
+		return
+	_step_scheduled(tick_dt, slot_tick, due)
+
+
+func _step_lod_fast_finish(nx: float, nz: float, ground_y: float, has_ground_y: bool) -> void:
+	var move_dt := _lod_motion_dt
+	_lod_motion_dt = 0.0
+	var pos_y := global_position.y
+	var vy := velocity.y
+	var floor_y: float = (ground_y + half_height) if has_ground_y else ((terrain.height(nx, nz) + half_height) if terrain != null else pos_y)
+	if vy > 0.0 or pos_y > floor_y + 0.05:
+		vy -= GRAVITY * move_dt
+		pos_y += vy * move_dt
+		if pos_y <= floor_y:
+			pos_y = floor_y
+			vy = 0.0
+	else:
+		pos_y = floor_y
+		vy = 0.0
+	velocity.y = vy
+	global_position = Vector3(nx, pos_y, nz)
+
+
 func step_lod_due_fast(tick_dt: float, slot_tick: int, player_ref, ball_pos: Vector3,
 		flow_cb: Callable, flow_live: bool, uncloaked: bool) -> void:
 	if _dead or _hitstop_frozen or lod_tier == LodTier.NEAR or _is_priority:
@@ -2049,6 +2165,7 @@ func set_proxy_rendered(proxied: bool) -> void:
 	else:
 		_proxy.detach(self)
 		_proxy = null
+		proxy_slot = -1
 	var want_vis := not proxied
 	if reaction_pivot != null and is_instance_valid(reaction_pivot):
 		if reaction_pivot.visible != want_vis:
@@ -2924,6 +3041,8 @@ static func reset_for_tests() -> void:
 	_variables_by_script.clear()
 	_standard_far_by_script.clear()
 	_facts_row_cache.clear()
+	_batch_eb.clear()
+	_batch_xz.clear()
 	_plate_shaders.clear()
 	_status_mats.clear()
 	_frame_mask = null

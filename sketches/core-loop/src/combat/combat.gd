@@ -2051,13 +2051,7 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 	var flow_cb := Callable(flow_ref, "in_play") if flow_ref != null else Callable()
 	var flow_live: bool = flow_ref == null or bool(flow_ref.in_play())
 	var uncloaked: bool = cloak_left <= 0.0
-	for eb in _lod_candidates:
-		if not is_instance_valid(eb):
-			continue
-		if eb.lod_tier != EnemyBase.LodTier.NEAR:
-			eb.step_lod_due_fast(delta, tick, player_ref, ball, flow_cb, flow_live, uncloaked)
-		elif horde_on:
-			eb.step_near_due(delta, tick)
+	EnemyBase.step_lod_batch_fast(_lod_candidates, delta, tick, horde_on, player_ref, ball, flow_cb, flow_live, uncloaked, ground)
 	var count_changed := enemies.size() != _lod_last_count
 	var elapsed := tick - _lod_last_rank_tick
 	var do_rank := _lod_candidates.is_empty() or elapsed >= 10 or _lod_rank_at.distance_squared_to(ball) > 25.0 \

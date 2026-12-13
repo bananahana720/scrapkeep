@@ -34,6 +34,8 @@ func attach(body: Node3D) -> void:
 			multimesh.set_instance_transform(i, _poses[i])
 		multimesh.reset_instances_physics_interpolation()
 	_slots[body] = slot
+	if "proxy_slot" in body:
+		body.proxy_slot = slot
 	_bodies.append(body)
 	_poses.append(transform_for(body))
 	multimesh.set_instance_transform(slot, _poses[slot])
@@ -52,15 +54,25 @@ func follow(body: Node3D) -> void:
 	multimesh.set_instance_transform(slot, xf)
 
 
+func follow_slot(slot: int, xf: Transform3D) -> void:
+	_poses[slot] = xf
+	multimesh.set_instance_transform(slot, xf)
+
+
 func detach(body: Node3D) -> void:
 	var slot: int = _slots.get(body, -1)
 	if slot < 0:
 		return
 	_slots.erase(body)
+	if "proxy_slot" in body:
+		body.proxy_slot = -1
 	var last := _bodies.size() - 1
 	if slot != last:
-		_bodies[slot] = _bodies[last]
-		_slots[_bodies[slot]] = slot
+		var moved := _bodies[last]
+		_bodies[slot] = moved
+		_slots[moved] = slot
+		if "proxy_slot" in moved:
+			moved.proxy_slot = slot
 		_poses[slot] = _poses[last]
 		multimesh.set_instance_transform(slot, _poses[slot])
 		multimesh.reset_instance_physics_interpolation(slot)

@@ -519,9 +519,43 @@ func heights(points: PackedVector2Array) -> PackedFloat64Array:
 					continue
 			ids.append(id)
 	var has_ids := not ids.is_empty()
+	if not _sample_roofs:
+		var half := HALF
+		var cells := CELLS
+		var side := SIDE
+		if _sample_grid.size() == PARK_SIDE * PARK_SIDE:
+			half = PARK_HALF
+			cells = PARK_CELLS
+			side = PARK_SIDE
+		var max_cell := cells - 0.001
+		var has_holes := not _sample_holes.is_empty()
+		for k in points.size():
+			var p := points[k]
+			var gx := clampf((p.x + half) * INV_STEP, 0.0, max_cell)
+			var gz := clampf((p.y + half) * INV_STEP, 0.0, max_cell)
+			var gi := int(gx)
+			var gj := int(gz)
+			var ground: float
+			if has_holes and _sample_holes[gj * cells + gi] == 1:
+				ground = _sample_under[gj * cells + gi]
+			else:
+				var fx := gx - gi
+				var fz := gz - gj
+				var base := gj * side + gi
+				var a := _sample_grid[base]
+				var b := _sample_grid[base + 1]
+				var c := _sample_grid[base + side]
+				var d := _sample_grid[base + side + 1]
+				ground = a + (b - a) * fx + (c - a) * fz if fx + fz <= 1.0 else d + (c - d) * (1.0 - fx) + (b - d) * (1.0 - fz)
+			var h := ground
+			if has_ids:
+				for id in ids:
+					h = maxf(h, m.overlay_height(id, p.x, p.y, ground))
+			out[k] = h
+		return out
 	for k in points.size():
 		var p := points[k]
-		var ground := _floor(_sample_stage - 1, p.x, p.y) if _sample_roofs else grid_height(_sample_grid, p.x, p.y, _sample_holes, _sample_under)
+		var ground := _floor(_sample_stage - 1, p.x, p.y)
 		var h := ground
 		if has_ids:
 			for id in ids:
