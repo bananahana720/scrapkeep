@@ -630,7 +630,7 @@ func _process(delta: float) -> void:
 			_anim_stagger_wait = 0.0
 		elif _anim_stagger_due:
 			_anim_stagger_wait += delta
-			if not ran_phys or _anim_stagger_wait >= 0.095:
+			if not ran_phys or _anim_stagger_wait >= 0.064:
 				run_steps = true
 				step_dt = _anim_stagger_dt
 				_anim_stagger_due = false

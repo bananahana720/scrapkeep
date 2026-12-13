@@ -4,6 +4,7 @@ const EventKinds := preload("res://src/core/event_kinds.gd")
 const ElementField := preload("res://src/build/element_field.gd")
 const PlayerFx := preload("res://src/presentation/player_fx.gd")
 const Density := preload("res://src/presentation/density.gd")
+const EnemyBase := preload("res://src/combat/enemy.gd")
 
 
 const SHOWN_SECONDS := 0.55
@@ -55,19 +56,27 @@ func _sync_horde_slice() -> void:
 	if not is_inside_tree():
 		_sync_left = SYNC_INTERVAL
 		return
-	var nodes := get_tree().get_nodes_in_group("enemy")
+	_refresh_ctx_refs()
+	var sh = _cached_combat.get("spatial_hash") if _cached_combat != null and is_instance_valid(_cached_combat) else null
+	var nodes: Array = sh.all() if (sh != null and sh.size() > 24) else get_tree().get_nodes_in_group("enemy")
 	if nodes.size() <= 24:
 		_sync_left = SYNC_INTERVAL
 		_slice_idx = 0
 		sync_all()
 		return
 	_sync_left = SYNC_INTERVAL * 0.25
-	_refresh_ctx_refs()
 	var slice := _slice_idx % 4
 	_slice_idx = (_slice_idx + 1) % 4
 	for i in range(slice, nodes.size(), 4):
 		var node = nodes[i]
-		if node is Node3D and is_instance_valid(node):
+		if not is_instance_valid(node):
+			continue
+		if node is EnemyBase:
+			var eb := node as EnemyBase
+			if eb.lod_tier == EnemyBase.LodTier.FAR or (eb.lod_tier != EnemyBase.LodTier.NEAR and eb.is_proxy_rendered()):
+				continue
+			sync_enemy(eb)
+		elif node is Node3D:
 			var enemy := node as Node3D
 			if "lod_tier" in enemy and int(enemy.lod_tier) == 2:
 				continue

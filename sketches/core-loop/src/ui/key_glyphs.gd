@@ -498,9 +498,21 @@ func _placements() -> Array:
 	return out
 
 
+var _kg_last_pframe := -1
+var _kg_skip_streak := 0
+
+
 func _process(_delta: float) -> void:
 	if shown.is_empty() and _placed.is_empty():
 		return
+	var pf := Engine.get_physics_frames()
+	var ran_phys := pf != _kg_last_pframe
+	_kg_last_pframe = pf
+	var horde_on: bool = game != null and game.get("combat") != null and game.combat.spatial_hash.size() > 24
+	if horde_on and ran_phys and _kg_skip_streak < 1 and not _placed.is_empty() and shown.size() == _placed.size() and shown[0]["verb"] == _placed[0]["verb"]:
+		_kg_skip_streak += 1
+		return
+	_kg_skip_streak = 0
 	var previous := _placed
 	_placed = _placements()
 	for i in _labels.size():

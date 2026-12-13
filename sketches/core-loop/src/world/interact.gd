@@ -315,10 +315,13 @@ func _physics_process(delta: float) -> void:
 		if refused != null:
 			ctx.events.verb_failed.emit("interact", refused.refusal_reason(ball), refused.reach_point())
 	_step_hold(delta, intent.mount_held)
-	for device in devices.duplicate():
+	var di := 0
+	while di < devices.size():
+		var device = devices[di]
 		if not is_instance_valid(device):
-			devices.erase(device)
+			devices.remove_at(di)
 			continue
+		di += 1
 		if not live(device):
 			continue
 		if device.roll != null and device.roll.step(_last_ball, ball):
