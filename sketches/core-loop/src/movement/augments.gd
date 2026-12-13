@@ -111,7 +111,6 @@ static func apply(kit, state, tuning, intent, aim: Basis, body_state) -> void:
 		if kit.on(SPRINT):
 			kit.abilities.slot(AbilityState.MOVEMENT).active = false
 			state.cruise_boost = 1.0
-		_keep_body_line(kit, tuning, body_state)
 		return
 	if _hold_plant(kit, state, intent, body_state, step):
 		if kit.on(SPRINT) and kit.sprinting:
@@ -566,6 +565,8 @@ static func _hold_plant(kit, state, intent, body_state, step: float) -> bool:
 
 static func _mount(kit, state, tuning, intent, aim: Basis, body_state, step: float) -> bool:
 	if kit.mounted:
+		# The anchor already moved while we were pinned, including on the release tick.
+		_keep_body_line(kit, tuning, body_state)
 		var gauge = kit.slingshot
 		if not kit.on(PYLON):
 			kit.mounted = false
@@ -674,7 +675,6 @@ static func _keep_body_line(kit, tuning, body_state) -> void:
 	if kit.hooked and kit.on_body and kit.on(GRAPPLE):
 		var origin: Vector3 = body_state.transform.origin
 		if _follow(kit, tuning, origin):
-			# A planted ball cannot follow a moving anchor. Pay out that distance while pinned.
 			kit.rope = maxf(kit.rope, origin.distance_to(kit.anchor))
 
 

@@ -312,16 +312,16 @@ func _ride(warden, delta: float) -> void:
 	var closing := -planar.dot(sheet_dir)
 	var core: float = warden.family_point_at().y
 	var mounted: bool = _is_dam(warden)
-	if mounted and in_sheet(warden, ball) and closing >= RIDE_MIN_SPEED and ball.y < core:
+	if not in_sheet(warden, ball) or closing < RIDE_MIN_SPEED:
+		riding = false
+		return
+	if mounted and ball.y < core:
 		entered_sheet_cycle = gates_opened
-	if mounted:
-		var point: Vector3 = warden.family_point_at()
-		var touching: bool = in_sheet(warden, ball) and closing >= RIDE_MIN_SPEED \
-				and ball.distance_to(point) <= warden.FAMILY_POINT_RADIUS + Tuning.RADIUS
-		if touching:
-			riding = false
-			return
-	if not in_sheet(warden, ball) or closing < RIDE_MIN_SPEED or ball.y >= core:
+	# A committed haul would turn each new lift into more speed down the line.
+	if ball.y >= core or Augments.landing_body(target.get("kit")) != null:
+		riding = false
+		return
+	if mounted and ball.distance_to(warden.family_point_at()) <= warden.FAMILY_POINT_RADIUS + Tuning.RADIUS:
 		riding = false
 		return
 	if not riding:
@@ -351,8 +351,7 @@ func _ride(warden, delta: float) -> void:
 	if mounted and target.has_method("body") and target.body().has_method("set_velocity_now"):
 		var held: Vector3 = planar.normalized() * maxf(speed, _entry_speed)
 		target.body().set_velocity_now(Vector3(held.x, maxf(v.y, want_vy), held.z))
-	elif Augments.landing_body(target.get("kit")) == null:
-		# A committed haul redirects all speed down the line, including any new lift.
+	else:
 		target.add_external_accel(Vector3(push.x, maxf(up, 0.0), push.z))
 
 

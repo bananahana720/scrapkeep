@@ -32,8 +32,10 @@ class HoldClock extends "res://src/game.gd":
 # Release during a real tree pass, before the Warden's normal physics slot.
 class ReleaseArena extends Node3D:
 	var clock := HoldClock.new()
+	var ticks := 0
 
 	func _physics_process(dt: float) -> void:
+		ticks += 1
 		clock.step_holds(dt)
 
 
@@ -84,12 +86,14 @@ func _run() -> void:
 		await physics_frame
 		_pulse_edges(hz)
 		await _handoff(hz)
-		await _tree_release(hz)
+		for landmark in [false, true]:
+			for open_core in [false, true]:
+				await _tree_release(hz, landmark, open_core)
 	Engine.physics_ticks_per_second = original
 	_t.eq("Every warning edge was exercised", _pulse_cases, 9)
 	_t.eq("All rates and hold lengths completed", _handoffs, 9)
 	_t.eq("Every hold and release tick was observed", _samples, 3 * (75 + 113 + 150))
-	_t.eq("All live Warden releases completed", _releases, RATES.size() * 2)
+	_t.eq("All live Warden releases completed", _releases, RATES.size() * 2 * 2 * 2)
 	quit(_t.verdict())
 
 
@@ -174,7 +178,7 @@ func _handoff(hz: int) -> void:
 	clock.free()
 
 
-func _tree_release(hz: int) -> void:
+func _tree_release(hz: int, landmark: bool, open_core: bool) -> void:
 	for seconds in [0.02, 0.09]:
 		var arena := ReleaseArena.new()
 		arena.clock.flow = Target.new()
@@ -182,22 +186,30 @@ func _tree_release(hz: int) -> void:
 		var hand := WardenClock.new()
 		arena.add_child(hand)
 		hand.prepare_clock(arena, arena.clock.flow)
-		hand.charge()
+		hand.spec = {"park_landmark": landmark}
+		if open_core:
+			hand.release_hoist()
+		else:
+			hand.charge()
 		hand.set_physics_process(true)
 		arena.clock.localized_hit_stop(seconds, [hand])
-		var scale := hz * WardenClock.pulse_telegraph(hand.stage)
-		var held := hand.is_hitstop_frozen()
-		for tick in hz:
+		var label := "landmark=%s open=%s %d Hz hold=%s" % [landmark, open_core, hz, seconds]
+		var ok := hand.is_hitstop_frozen()
+		var released := -1
+		var detail := ""
+		for step in hz:
 			await physics_frame
-			if not hand.is_hitstop_frozen():
+			if released < 0 and not hand.is_hitstop_frozen():
+				released = arena.ticks
+			var observed := (4.0 - hand.stagger_left()) * hz if open_core else hand.charge_fraction() * hz * WardenClock.pulse_telegraph(hand.stage)
+			var expected := arena.ticks if landmark or open_core else (arena.ticks - released + 1 if released >= 0 else 0)
+			if absf(observed - expected) > 0.0001:
+				ok = false
+				detail = "tick %d: expected %d, observed %.4f" % [arena.ticks, expected, observed]
 				break
-			held = held and hand.charge_fraction() == 0.0
-		var first := hand.charge_fraction() * scale
-		await physics_frame
-		var second := hand.charge_fraction() * scale
-		_t.check("A closed Warden charges once on release at %d Hz, hold %s" % [hz, seconds],
-			held and absf(first - 1.0) < 0.0001 and absf(second - 2.0) < 0.0001,
-			"charge ticks on release %.3f and next %.3f" % [first, second])
+			if released >= 0 and arena.ticks > released:
+				break
+		_t.check("Exactly one encounter tick across release " + label, ok and released > 0 and arena.ticks > released, detail)
 		_releases += 1
 		arena.clock.free()
 		arena.free()
