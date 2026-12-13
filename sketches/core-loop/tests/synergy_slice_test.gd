@@ -9,9 +9,8 @@ const SpawnerDouble := preload("res://tests/doubles/spine_spawner_double.gd")
 # Every listed trick has to be attainable in this pool and fire from its actual trigger.
 const KEPT := ["wrecking_ball", "tesla_pylon", "pinwheel", "shrapnel_bloom", "lightning_rod",
 	"live_wire", "hair_trigger", "slag_vent"]
-# Linked Spiral logs a find on each shot instead of cause_fired (build_behaviour_test drives it).
-const FIND_ONLY := ["linked_spiral"]
 const FIRING_SITES := {
+	"linked_spiral": "combat.gd _chain",
 	"slag_vent": "redline detonation",
 	"pack_relay": "companion overclock",
 	"storm_lattice": "build.gd _on_shot_fired",
@@ -186,11 +185,23 @@ func _begin(id: String) -> void:
 	_enemies.clear()
 	_fired.clear()
 	_game.player.kit.mounted = false
-	_hold(_hand(id))
+	if id == "linked_spiral":
+		_hold(["brace_frame"])
+		_game.run.add_part("spiral_wave", "test")
+	else:
+		_hold(_hand(id))
 	_waited = 0
 	_case = {"id": id, "found_before": _discovered.count(id), "live": id in _build.active_synergies()}
 	var ball: Vector3 = _game.player.ball_position()
 	match id:
+		"linked_spiral":
+			var first: Node3D = _game.combat.spawn_enemy("chaser", ball + Vector3(4.0, 0.0, 0.0))
+			_enemies.append(first)
+			_enemies.append(_game.combat.spawn_enemy("chaser", ball + Vector3(7.0, 0.0, 0.0)))
+			var bolt: Dictionary = _game.combat.spawn_bolt("rapid_laser", {
+				"entry": {"centre": false, "phase": 0.0, "dir": Vector3.RIGHT},
+				"muzzle": ball, "damage": 8.0, "reach": 24.0, "source": "weapon"})
+			_game.combat.chain_from(first, first.global_position, bolt)
 		"slag_vent":
 			_game.player.redline.detonated.emit(ball, 30.0)
 		"pack_relay":
@@ -291,7 +302,7 @@ func _next_game() -> bool:
 		_start_game("")
 		return false
 	var missing: Array = []
-	var firing: Array = Synergies.ROWS.keys().filter(func(id): return not Synergies.told_on_wake(id) and not id in FIND_ONLY)
+	var firing: Array = Synergies.ROWS.keys().filter(func(id): return not Synergies.told_on_wake(id))
 	for id in firing:
 		if not FIRING_SITES.has(id):
 			missing.append(id)

@@ -83,9 +83,9 @@ const ROWS := {
 	},
 	"linked_spiral": {
 		"name": "Linked Spiral", "maker": "waking", "tags": ["spiral", "chain"],
-		"text": "A spiral carrying chain links its arcs into a ring.",
+		"text": "Corkscrew shots jump to a neighbour and arc back to the first target.",
 		"transformers": ["linked_spiral"], "found": "A spiral carrying chain links its arcs into a ring.",
-		"callout": {"a": "spiral_wave", "b": "brace_frame", "words": "Spirals link up"},
+		"callout": {"a": "spiral_wave", "b": "brace_frame", "words": "Arcs swing back"},
 	},
 	"lightning_rod": {
 		"name": "Lightning Rod", "maker": "moss", "tags": ["arc", "mass"],

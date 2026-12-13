@@ -4,15 +4,7 @@ const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Synergies := preload("res://src/build/synergies.gd")
 
-# Every maker trick (two parts of one maker) that build runs does something you can count, live, through the
-# real bus and spawner: Shrapnel Bloom, Wrecking Ball, Lightning Rod, Tesla Pylon,
-# Pinwheel and Glacier Hull each land strikes on nearby enemies. Shrapnel stays under
-# its per-second cap however many kills arrive at once. Accidental interactions are
-# found once, with a plain description: a slam on your own ice shatters it (frost then
-# kinetic), and a spiral carrying chain links its arcs on the first shot. Storm
-# Lattice is combat's to draw; Thermal Shock is covered by build_synergy_test.
-
-# 2026-10-04: the default table is the alpha ruleset (twelve parts, five synergies, class pick on); this test checks the full catalogue so it runs on the legacy FirstWorld table.
+# Keep the full catalogue even when a smaller set is on the start screen.
 class LegacyGame extends "res://src/game.gd":
 	func _chosen_table():
 		return preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -240,15 +232,42 @@ func _check_kinetic() -> void:
 
 
 func _set_spiral() -> void:
+	var circled: Array = []
+	_game.events.cause_fired.connect(func(id, body, _where):
+		if id == "linked_spiral":
+			circled.append(body))
 	_game.events.shot_fired.emit("rapid_laser", _ball(), _ball() + Vector3(0.0, 0.0, 20.0))
-	_game.events.shot_fired.emit("rapid_laser", _ball(), _ball() + Vector3(0.0, 0.0, 20.0))
+	var first := _spawn(Vector3(18.0, 0.0, 0.0))
+	var combat = _game.ctx.spawner
+	var spec := {"entry": {"centre": false, "phase": 0.0, "dir": Vector3.FORWARD},
+		"muzzle": _ball(), "damage": 8.0, "reach": 24.0, "source": "weapon"}
+	var bolt: Dictionary = combat.spawn_bolt("rapid_laser", spec)
+	_report("the spiral arm can jump", bolt.chain_jumps == 1 and bolt.wave_amp > 0.0, str(bolt))
+	combat.chain_from(first, first.global_position, bolt)
+	_report("a spiral needs a neighbour", circled.is_empty() and not _build.is_known("linked_spiral")
+		and not _build.found().any(func(line): return "spiral" in String(line).to_lower()), str(_build.found()))
+	var second := _spawn(Vector3(20.5, 0.0, 0.0))
+	var hp_before: float = first.hp
+	spec.entry.centre = true
+	var straight: Dictionary = combat.spawn_bolt("rapid_laser", spec)
+	straight.chain_jumps = 1
+	straight.chain_range = 5.0
+	var jump = combat.chain_from(first, first.global_position, straight)
+	_report("straight chain stays open", jump == second and circled.is_empty() and first.hp == hp_before,
+		"original %.1f after %.1f" % [hp_before, first.hp])
+	var other_before: float = second.hp
+	for attempt in 2:
+		combat.chain_from(first, first.global_position, bolt)
+	_report("one return per spiral", circled == [first, first] and first.hp < hp_before and second.hp < other_before
+		and _synergy_hits() == 2 and _build.is_known("linked_spiral"),
+		"first lost %.2f, neighbour lost %.2f, returns %d" % [hp_before - first.hp, other_before - second.hp, circled.size()])
 
 
 func _check_spiral() -> void:
 	var found: Array = _build.found()
 	var linked := found.filter(func(line): return String(line).begins_with("A spiral carrying chain"))
 	_report("spiral carrying chain", _build.has_transformer("linked_spiral") and linked.size() == 1,
-		"Spiral Wave + Echo Locator (Waking): two shots logged the unnamed find once: %s" % [linked])
+		"Two loops with Spiral Wave and Echo Locator left one entry %s" % [linked])
 
 
 func _finish() -> bool:

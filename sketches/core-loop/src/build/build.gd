@@ -1069,6 +1069,9 @@ func fire_synergy(synergy_id: String, body: Node3D, at: Vector3) -> void:
 		return
 	_fired[synergy_id] = true
 	_discovered[synergy_id] = true
+	var entry := Synergies.row(synergy_id)
+	if entry.has("found"):
+		_note_found("trick:" + synergy_id, entry.found)
 	var codex = _codex()
 	if codex != null:
 		if not _declared:
@@ -1665,8 +1668,6 @@ func _on_shot_fired(_weapon_id: String, _from: Vector3, to: Vector3) -> void:
 		fire_synergy("storm_lattice", null, ctx.player.ball_position())
 	if not sheet.elements_for("shot").is_empty():
 		_shots.append(to)
-	if has_transformer("linked_spiral"):
-		_note_found("trick:linked_spiral", String(Synergies.row("linked_spiral").get("found", "")))
 
 
 func _heading() -> Vector3:

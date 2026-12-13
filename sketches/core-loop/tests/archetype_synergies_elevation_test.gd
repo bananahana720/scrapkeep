@@ -69,6 +69,7 @@ func _boot() -> void:
 		_check_archetype_kinetic_momentum,
 		_check_archetype_overheat_risk_reward,
 		_check_archetype_summon_trap,
+		_check_journal_reload,
 		_check_environment_baited_kill,
 		_check_proc_depth_and_resets,
 		_check_dense_proc_tick_budget,
@@ -338,6 +339,16 @@ func _check_archetype_summon_trap() -> void:
 		ratio >= 1.5 and overclocked_after and sticky_boosted
 		and _combat.w52_proc_count("command_grid") >= 1,
 		"baseline=%.1f summon=%.1f ratio=%.2fx overclock=%s sticky=%s" % [baseline_dealt, summon_dealt, ratio, overclocked_after, sticky_boosted])
+
+
+func _check_journal_reload() -> void:
+	_game.codex.flush_pending_io()
+	var reader := preload("res://src/core/codex.gd").new()
+	reader.setup(_game.events, _game.run, _game.flow, _game.storage_dir)
+	for id in ["slag_vent", "pack_relay"]:
+		_t.eq("%s saved once after first use" % id, reader.discovered().count(id), 1)
+	_t.check("no unrelated discovery on reload", not reader.known("linked_spiral"), str(reader.discovered()))
+	reader.free()
 
 
 func _check_environment_baited_kill() -> void:

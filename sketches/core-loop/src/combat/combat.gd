@@ -2725,6 +2725,11 @@ func _bolt_record(weapon: String, p: Resource, entry: Dictionary, muzzle: Vector
 		"source": source,
 		"bits": bits,
 	}
+	if source == "weapon" and record.wave_amp > 0.0 and _synergy_live("linked_spiral"):
+		record.linked_spiral = true
+		if record.chain_jumps == 0:
+			record.chain_jumps = 1
+			record.chain_range = Pattern.TRANSFORMERS.chain_arc.min.chain_range
 	_evolve_record(record, p)
 	if orbitals != null:
 		orbitals.stamp_bolt(record, p)
@@ -3292,10 +3297,10 @@ func _chain(first: Node3D, from: Vector3, bolt: Dictionary, knock_scale := 0.5) 
 		var falloff: float = bolt["chain_falloff"]
 		if jump == int(bolt["chain_jumps"]) - 1 and float(bolt.get("lattice_chain_falloff", 0.0)) > 0.0:
 			falloff = bolt["lattice_chain_falloff"]
-		damage *= falloff
 		var next := nearest_enemy(at, bolt["chain_range"], visited)
 		if next == null:
-			return first_jump
+			break
+		damage *= falloff
 		if first_jump == null:
 			first_jump = next
 		visited.append(next)
@@ -3303,6 +3308,11 @@ func _chain(first: Node3D, from: Vector3, bolt: Dictionary, knock_scale := 0.5) 
 		effects.arc(at, to, bolt["color"])
 		_hit(next, bolt["kind"], damage, to - at, bolt["knock"] * knock_scale, "", bolt.get("source", "weapon"))
 		at = to
+	if first_jump != null and bolt.get("linked_spiral", false) and not DamageDoor.dead(first):
+		var home := first.global_position
+		effects.arc(at, home, bolt.color)
+		deal_proc_hit(first, SYNERGY, damage * bolt.chain_falloff, home - at, 0.0)
+		ctx.build.fire_synergy("linked_spiral", first, home)
 	return first_jump
 
 
