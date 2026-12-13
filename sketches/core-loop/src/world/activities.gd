@@ -229,6 +229,7 @@ class Site extends Node3D:
 	var brute
 	var wall: Node3D
 	var pedestal := Vector3.ZERO
+	var pending_drop := Vector3.INF
 	var pickup: Node3D
 	var pickup_part := ""
 	var pickup_parts: Array = []
@@ -1376,7 +1377,9 @@ func _physics_process(delta: float) -> void:
 			step_pocket(s, delta, ball)
 			_watch_pickup(s, ball)
 			continue
-		if not s.done:
+		if s.pending_drop != Vector3.INF:
+			_finish_on_surface(s, s.pending_drop)
+		elif not s.done:
 			match String(s.rule["finishes"]):
 				"relay":
 					_watch_relay(s, delta, ball)
@@ -1920,9 +1923,7 @@ func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 		s.stake_post.spent = true
 		ctx.events.event_ended.emit(s.id, "won")
 		ctx.events.relay_stake_paid.emit(int(relay.stakes))
-		var at := s.global_position + Vector3(0.0, 0.0, 6.0)
-		var seat: Dictionary = ctx.terrain.top_surface(at.x, at.z)
-		_finish(s, seat.get("point", at))
+		_finish_on_surface(s, s.global_position + Vector3(0.0, 0.0, 6.0))
 	elif outcome == "lost":
 		ctx.events.event_ended.emit(s.id, "lost")
 		s.started = false
@@ -2353,7 +2354,21 @@ func _bounty_died(s: Site, where: Vector3) -> void:
 	if not is_instance_valid(s) or s.done:
 		return
 	s.brute = null
-	_finish(s, Vector3(where.x, ctx.terrain.height(where.x, where.z), where.z))
+	_finish_on_surface(s, where)
+
+
+func _finish_on_surface(s: Site, at: Vector3) -> void:
+	var seat: Dictionary = ctx.terrain.top_surface(at.x, at.z)
+	if seat.is_empty():
+		# The collision rows are still settling. Keep the winning position until the floor is ready.
+		s.pending_drop = at
+		return
+	s.pending_drop = Vector3.INF
+	var point: Vector3 = seat.point
+	if s.rule.pay.where == "fall" and point.y > at.y:
+		# A roof over a carrier isn't where its crate fell.
+		point = ctx.terrain.drop_point(at.x, at.z, 0.0)
+	_finish(s, point)
 
 
 func pay_table(s: Site) -> Dictionary:

@@ -16,7 +16,8 @@ const Activities := preload("res://src/world/activities.gd")
 #     never stands more than its attacker budget and keeps every two arrivals pack_gap_s apart;
 # (d) both wins leave one pickup on the solid riding surface. Rolling across it adds 1 + k parts;
 # (e) the islands' relay at k = 4, killing nothing, fills its budget and never passes it, and a
-#     loss with the ball still in the ring does not restart it inside retry_s.
+#     loss with the ball still in the ring does not restart it inside retry_s;
+# (f) the Crown Hauler drops its prize on the kicker where its charge ends.
 
 const Cards := preload("res://src/world/director_cards.gd")
 
@@ -25,7 +26,7 @@ const STAKE := 3
 const CHARGE_SECONDS := 25.0
 const PICKUP_S := 1.0
 const FILL_SECONDS := 9.0
-const EXPECTED_CHECKS := 21
+const EXPECTED_CHECKS := 25
 
 var _game
 var _t := preload("res://tests/support/t.gd").new("relay_park_test")
@@ -70,6 +71,9 @@ func _run() -> void:
 	_game.flow.enter_stage(5, Vector3.ZERO, false)
 	await _frames(4)
 	await _islands()
+	_game.flow.enter_stage(6, Vector3.ZERO, false)
+	await _frames(4)
+	await _crown()
 	_t.eq("expected check count", _t.checks + 1, EXPECTED_CHECKS)
 	_game.free()
 	await _frames(2)
@@ -131,7 +135,7 @@ func _dam() -> void:
 	var budget: int = _game.world.activities.relay_budget(s)
 	_t.check("never past the attacker budget, arrivals pack_gap_s apart", peak <= budget and gap_ok,
 		"peak %d budget %d arrivals %s" % [peak, budget, arrivals])
-	await _collect(s, "dam")
+	await _collect(s, "dam relay", 1 + s.relay.stakes)
 	for enemy in s.minibosses:
 		if is_instance_valid(enemy):
 			enemy.queue_free()
@@ -167,12 +171,26 @@ func _islands() -> void:
 	s.relay_cooldown = 0.0
 	await _frames(2)
 	s.relay.held = float(s.relay.rule["T"]) - 0.001
-	await _frames(2)
-	_t.check("a second hold wins the islands relay", s.done and _ended.back() == "won", str(_ended))
-	await _collect(s, "islands")
+	_game.ctx.terrain.surface_moved()
+	await _frames(4)
+	_t.check("the islands charge wins once while the deck settles", s.done and _ended == ["won", "lost", "won"], str(_ended))
+	await _collect(s, "islands relay", 1 + s.relay.stakes)
 	for enemy in s.pack + s.minibosses:
 		if is_instance_valid(enemy):
 			enemy.queue_free()
+
+
+func _crown() -> void:
+	var s = _game.world.activities.site("hauler_bounty")
+	# The last metre of a charge up the kicker stands over two metres above the base terrain.
+	var lip := _floor_at(s.global_position + Vector3(1.5, 0.0, 15.9)) if s != null else Vector3.INF
+	if not _t.check("the Crown has a Hauler and a raised charge lane", lip.is_finite() and is_instance_valid(s.brute)
+			and lip.y > _game.ctx.terrain.height(lip.x, lip.z) + 2.0, str(lip)):
+		return
+	s.brute.global_position = lip + Vector3.UP * s.brute.half_height
+	s.brute.take_damage(100000.0)
+	await _frames(3)
+	await _collect(s, "Crown bounty", 1)
 
 
 func _floor_at(at: Vector3) -> Vector3:
@@ -181,20 +199,20 @@ func _floor_at(at: Vector3) -> Vector3:
 	return space.intersect_ray(query).get("position", Vector3.INF)
 
 
-func _collect(s, park: String) -> void:
-	if not _t.check("%s relay exposes a reward" % park, is_instance_valid(s.pickup)):
+func _collect(s, site: String, expected: int) -> void:
+	if not _t.check("%s exposes a reward" % site, is_instance_valid(s.pickup)):
 		return
 	var gem: Vector3 = s.pickup.global_position
 	var floor_point := _floor_at(gem)
 	var start := _floor_at(gem + Vector3.RIGHT * 4.0)
-	if not _t.check("%s relay prize rests on the ridden surface" % park,
+	if not _t.check("%s prize rests on the ridden surface" % site,
 			start.is_finite() and floor_point.distance_to(gem) < 0.1, "prize %s, floor %s" % [gem, floor_point]):
 		return
 	var pay_source: String = s.rule.pay.source
-	var relay_parts := [0]
+	var parts := [0]
 	var on_part := func(_part_id: String, source: String):
 		if source == pay_source:
-			relay_parts[0] += 1
+			parts[0] += 1
 	_game.events.part_gained.connect(on_part)
 	_game.player.reset_to(start + Vector3.UP * 1.1, Vector3.LEFT * 12.0)
 	for frame in int(PICKUP_S * Engine.physics_ticks_per_second):
@@ -202,4 +220,4 @@ func _collect(s, park: String) -> void:
 		if s.pickup_taken:
 			break
 	_game.events.part_gained.disconnect(on_part)
-	_t.eq("%s roll collects 1 + k relay parts" % park, relay_parts[0], 1 + s.relay.stakes)
+	_t.eq("%s roll collects the promised parts" % site, parts[0], expected)
