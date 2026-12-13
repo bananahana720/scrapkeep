@@ -62,6 +62,7 @@ const POSE_RECOVERY := 0.28
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
 	_setup_common(target_ref, terrain_ref, root_ref, live_ref, spec_ref)
 	kind = "lobber"
+	accepts_crowd_steering = false
 	_set_health(HP * threat)
 	scrap_value = SCRAP
 	weight = 3.0

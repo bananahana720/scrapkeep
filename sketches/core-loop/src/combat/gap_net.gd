@@ -130,6 +130,7 @@ func _configure(threat: float) -> void:
 	scrap_value = 5
 	weight = 1.6
 	walk_speed = 0.0
+	accepts_crowd_steering = false
 	warn_seconds = PRIMARY_WARN
 	live_seconds = PRIMARY_LIVE
 	rest_seconds = 2.0

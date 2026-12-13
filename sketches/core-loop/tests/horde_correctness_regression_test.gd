@@ -64,6 +64,7 @@ func _run() -> void:
 	await _test_pool_resets()
 	await _test_lod_bands()
 	await _test_new_formation(ball)
+	await _test_emplacements()
 
 	_game.free()
 	quit(_t.verdict())
@@ -79,6 +80,42 @@ func _clear_enemies() -> void:
 	if _game.combat != null:
 		_game.combat.horde_pool.clear()
 		_game.combat.spatial_hash.clear()
+
+
+func _test_emplacements() -> void:
+	_clear_enemies()
+	await physics_frame
+	var ball: Vector3 = _game.player.shown_position()
+	var posts := []
+	for kind in ["gap_net", "lobber", "foreman"]:
+		var at := ball + Vector3(15.0 * posts.size(), 0.0, -85.0)
+		posts.append(_game.combat.spawn_enemy(kind, _game.ctx.terrain.drop_point(at.x, at.z, 2.0)))
+	for tick in 6:
+		await physics_frame
+	var net = posts[0]
+	if not _t.check("A gap net has a panel to guard", not net.nets.is_empty()):
+		return
+	var panel := net.nets[0].mesh as Node3D
+	var fixed_at := panel.global_position
+	for body in posts:
+		var start: Vector3 = body.global_position
+		for tier in [EnemyBase.LodTier.MID, EnemyBase.LodTier.FAR]:
+			body.set_lod_horde_context(40, true)
+			body.set_lod_tier(tier)
+			body.set_lod_separation(Vector3.RIGHT * 0.4 if tier == EnemyBase.LodTier.MID else Vector3.ZERO)
+			for tick in range(1, 31):
+				body.step_lod_due(1.0 / 90.0, Engine.get_physics_frames() + tick)
+			var moved: Vector3 = body.global_position - start
+			moved.y = 0.0
+			_t.check("%s stays put in crowd tier %d" % [body.kind, tier], body.is_proxy_rendered() and moved.length() < 0.001)
+		body.set_lod_tier(EnemyBase.LodTier.NEAR)
+		_t.check("%s returns with its rig visible" % body.kind, body.visual_root().is_visible_in_tree())
+	_t.check("The net remains strung at its original crossing", panel.global_position.is_equal_approx(fixed_at))
+	var before: Vector3 = net.global_position
+	net.set_lod_tier(EnemyBase.LodTier.FAR)
+	net.knock(Vector3.RIGHT, 20.0)
+	net.step_lod_due(1.0 / 90.0, Engine.get_physics_frames() + 1)
+	_t.check("An impact can still dislodge the far post", net.global_position.x > before.x + 0.01)
 
 
 func _test_new_formation(ball: Vector3) -> void:

@@ -92,6 +92,7 @@ var last_damage_source := ""
 var ringed_out := false
 var _ring_from := INF
 var weight := 1.0
+var accepts_crowd_steering := true
 var threat_level := 1.0
 
 
@@ -1179,7 +1180,10 @@ func _move_body(delta: float, desired: Vector3) -> void:
 		_rally_left = 0.0
 	var horizontal := Vector3(_knock.x, 0.0, _knock.z)
 	if horizontal.length() < 1.0:
-		horizontal = _rally_velocity(delta, desired) + _lod_separation
+		if accepts_crowd_steering or lod_tier == LodTier.NEAR:
+			horizontal = _rally_velocity(delta, desired) + _lod_separation
+		else:
+			horizontal = Vector3.ZERO
 	elif _rally_left > 0.0:
 		_rally_left = maxf(0.0, _rally_left - delta)
 	velocity.x = horizontal.x

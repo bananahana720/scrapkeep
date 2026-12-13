@@ -127,6 +127,7 @@ static func _build_mend_bead_mesh() -> ArrayMesh:
 func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float, spec_ref := {}) -> void:
 	_setup_common(target_ref, terrain_ref, root_ref, live_ref, spec_ref)
 	kind = "foreman"
+	accepts_crowd_steering = false
 	_set_health(HP * threat)
 	plating = 0.0
 	scrap_value = SCRAP
