@@ -21,6 +21,8 @@ const HazardHits := preload("res://src/world/events/hazard_hits.gd")
 const StormSeek := preload("res://src/world/events/storm_seek.gd")
 const SiltBoil := preload("res://src/combat/silt_boil.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
+const Crest := preload("res://src/world/events/ground_mark.gdshader")
+const FOAM := preload("res://assets/textures/fx/nb3_fx_wind_ribbon.png")
 const FOAM_SET := "spill_flood"
 const FOAM_PARKS := ["park_dam", "park_flume"]
 const FOAM_PIECE_M := 30.0
@@ -693,21 +695,38 @@ func _mark(row: Dictionary, geometry: Dictionary, landed := false) -> Node3D:
 	if surfaces.has("CrawlingCrack"):
 		var crack := MeshInstance3D.new()
 		crack.name = "CrawlingCrack"
+		crack.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		crack.mesh = surfaces.CrawlingCrack.mesh
 		crack.material_override = Palette.unshaded(spec.color)
 		mark.add_child(crack)
 	mesh.mesh = surfaces.Style.mesh
-	mesh.material_override = Palette.unshaded(spec.color)
+	mesh.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	mesh.material_override = _ink(spec, geometry)
 	mark.add_child(mesh)
 	if surfaces.has("Footprint"):
 		var boundary := Node3D.new()
 		boundary.name = "Footprint"
 		mark.add_child(boundary)
 		var outline := MeshInstance3D.new()
+		outline.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 		outline.mesh = surfaces.Footprint.mesh
 		outline.material_override = Palette.unshaded(spec.color)
 		boundary.add_child(outline)
 	return mark
+
+
+static func _ink(spec: Dictionary, geometry: Dictionary) -> Material:
+	if spec.shape not in ["wave", "burst"]:
+		return Palette.unshaded(spec.color)
+	var ink := ShaderMaterial.new()
+	ink.shader = Crest
+	ink.set_shader_parameter("tone", spec.color)
+	ink.set_shader_parameter("centre", Vector2(geometry.at.x, geometry.at.z))
+	ink.set_shader_parameter("axis", Vector2.RIGHT.rotated(-geometry.yaw))
+	ink.set_shader_parameter("burst", spec.shape == "burst")
+	ink.set_shader_parameter("spacing_m", minf(6.0, geometry.half.y * 0.5))
+	ink.set_shader_parameter("foam", FOAM)
+	return ink
 
 
 func _ground_as_planned(surfaces: Dictionary, own := "") -> bool:

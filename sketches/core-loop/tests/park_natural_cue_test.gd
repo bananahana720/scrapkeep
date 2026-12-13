@@ -83,8 +83,15 @@ func _check_mark(label: String, mark: Node3D, spec: Dictionary, row: Dictionary,
 		half = Vector2.ONE * float(row.effect.strike_m)
 		yaw = 0.0
 	for mesh: MeshInstance3D in meshes:
-		var material := mesh.material_override as StandardMaterial3D
-		color_ok = color_ok and material != null and material.albedo_color == spec.color
+		if spec.shape in ["wave", "burst"]:
+			var ink := mesh.material_override as ShaderMaterial
+			color_ok = color_ok and ink != null and ink.get_shader_parameter("tone") == spec.color
+			t.check(label + " breaks the solid fill into crests", ink != null and ink.get_shader_parameter("foam") is Texture2D
+				and ink.get_shader_parameter("burst") == (spec.shape == "burst"))
+			t.eq(label + " casts no false shadow", mesh.cast_shadow, GeometryInstance3D.SHADOW_CASTING_SETTING_OFF)
+		else:
+			var material := mesh.material_override as StandardMaterial3D
+			color_ok = color_ok and material != null and material.albedo_color == spec.color
 		shape_ok = shape_ok and mesh.mesh is ArrayMesh
 		var vertices: PackedVector3Array = mesh.mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
 		var low := INF
