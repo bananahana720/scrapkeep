@@ -988,10 +988,9 @@ func _cut_listeners(owner: Object) -> int:
 func _listeners_of(owner: Object) -> int:
 	var count := 0
 	var events: Object = _game.events
-	for info in events.get_signal_list():
-		for connection in events.get_signal_connection_list(info["name"]):
-			if (connection["callable"] as Callable).get_object() == owner:
-				count += 1
+	for connection in owner.get_incoming_connections():
+		if (connection["signal"] as Signal).get_object() == events:
+			count += 1
 	return count
 
 
