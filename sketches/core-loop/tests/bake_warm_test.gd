@@ -14,6 +14,7 @@ const Context := preload("res://src/core/context.gd")
 const SimClock := preload("res://src/core/sim_clock.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const Director := preload("res://src/world/director.gd")
+const Terrain := preload("res://src/world/terrain.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 
 # The dam's and the flume's own packs and elite on a bare table: stage 3 is the flume, entered
@@ -199,10 +200,45 @@ func _run() -> void:
 	EnemyMotion.headless_idle = false
 	BakeWarm.reset_for_tests()
 
+	await _event_enemies(ctx, node)
+	BakeWarm.reset_for_tests()
 	holder.queue_free()
 	events.queue_free()
 	await process_frame
 	quit(t.verdict())
+
+
+func _event_enemies(ctx: Context, warmer: BakeWarm) -> void:
+	ctx.stages = ParkDefs
+	ctx.terrain = Terrain.new(ParkDefs)
+	var drawn := {}
+	var seen := {}
+	for stage in range(1, ParkDefs.COUNT + 1):
+		var expected := []
+		for event in ctx.terrain.map_for(stage).park.event_rows:
+			if event.kind == "machine_eruption" and event.effect.has("miniboss"):
+				expected.append(event.effect.miniboss)
+		ctx.events.stage_entered.emit(stage, false)
+		for frame in 200:
+			await process_frame
+			for view in warmer.find_children("*", "Node3D", true, false):
+				if not view.has_meta("spawn_warm") or view.get_child_count() == 0:
+					continue
+				var body := view.get_child(0)
+				var id := body.get_instance_id()
+				if not body is CharacterBody3D or seen.has(id):
+					continue
+				seen[id] = true
+				var kind := BakeWarm.kind_of(body.get_script())
+				drawn[kind] = drawn.get(kind, 0) + 1
+			if warmer.is_warmed():
+				break
+		var ready := not expected.is_empty() and warmer.is_warmed()
+		for kind in expected:
+			ready = ready and drawn.get(kind, 0) == 1
+		t.check("stage %d prepares its eruption enemies once before the event" % stage,
+			ready, "%s needed from %s" % [expected, drawn.keys()])
+	ctx.terrain = null
 
 
 # The pieces of the break-up (EnemyMotion.scatter) in the warm spawn standing under the node now.

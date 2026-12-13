@@ -162,7 +162,7 @@ static var _stage_kept: Array[Material] = []
 var ctx
 var _queue: Array = []
 var _to_stand: Array = []
-var _standing := ""
+var _standing: Array[String] = []
 var _first_queue: Array = []
 var _shown: Node3D
 
@@ -194,8 +194,7 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	for row in ctx.stages.DEFS:
 		if row["stage"] == stage:
 			var world := int(row.get("world", 0))
-			_to_stand = Director.kinds_sent(row, ctx.stages).filter(func(kind) -> bool: return not _stood.has(kind))
-			_to_stand.erase(_standing)
+			_to_stand = _stage_kinds(row).filter(func(kind) -> bool: return not _stood.has(kind) and kind not in _standing)
 			for item in WORLD_KITS.get(world, []) + (WORLD_RIGS.get(world, []) if EnemyMotion.active() else []):
 				var owed: bool = not _warm.has(item) or (item is Script and kind_of(item) in _to_stand)
 				if owed and not _queue.has(item):
@@ -207,17 +206,30 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 				warm_mind_shaders()
 				if not _first_queue.has(world_shader) and not _warm.has(world_shader):
 					_first_queue.push_front(world_shader)
+			for kind_name in _to_stand:
+				var sp := "res://src/combat/%s.gd" % String(kind_name)
+				if ResourceLoader.exists(sp):
+					var kit = load(sp)
+					if kit is Script and not _queue.has(kit):
+						_queue.append(kit)
 			if not AppShell.headless() and not SimClock.ticks:
-				for kind_name in _to_stand:
-					var sp := "res://src/combat/%s.gd" % String(kind_name)
-					if ResourceLoader.exists(sp):
-						var kit = load(sp)
-						if kit is Script and not _queue.has(kit):
-							_queue.append(kit)
 				_warm_stage_extras()
 			if not is_warmed():
 				set_process(true)
 			return
+
+
+func _stage_kinds(row: Dictionary) -> Array:
+	var kinds := Director.kinds_sent(row, ctx.stages)
+	if not ctx.terrain is Terrain:
+		return kinds
+	var park = ctx.terrain.map_for(row.stage).get("park")
+	if park is Dictionary:
+		for event in park.event_rows:
+			var kind := String(event.effect.get("miniboss", ""))
+			if kind != "" and kind not in kinds:
+				kinds.append(kind)
+	return kinds
 
 
 func _warm_stage_extras() -> void:
@@ -441,7 +453,13 @@ func _warm_stage_extras() -> void:
 			if pfx != null and pfx.has_method("warm_canvas"):
 				pfx.warm_canvas()
 	_uncull(holder)
-	_drop_stage_extra_later(holder)
+	var roster := []
+	for item in _queue:
+		if item is Script and kind_of(item) in _to_stand:
+			roster.append(item)
+			_standing.append(kind_of(item))
+	_to_stand.clear()
+	_drop_stage_extra_later(holder, roster)
 
 
 static func warm_wave_shaders(holder: Node3D) -> int:
@@ -501,23 +519,39 @@ static func warm_wave_shaders(holder: Node3D) -> int:
 	return count
 
 
-func _drop_stage_extra_later(holder: Node3D) -> void:
+func _drop_stage_extra_later(holder: Node3D, roster: Array) -> void:
 	var tree := get_tree()
 	if tree == null:
 		return
 	var drawn := 0
+	var models: Array[Node3D] = []
 	for _i in 12:
-		if is_instance_valid(holder) and holder.is_inside_tree():
-			var vp := get_viewport()
-			var cam := vp.get_camera_3d() if vp != null else null
-			if cam != null and cam.is_inside_tree():
-				holder.global_position = cam.global_position - cam.global_basis.z * 8.0
-				holder.scale = Vector3.ONE * 0.001
+		if not is_instance_valid(holder) or not holder.is_inside_tree():
+			break
+		var vp := get_viewport()
+		var cam := vp.get_camera_3d() if vp != null else null
+		var active := cam != null and cam.is_inside_tree()
+		if active:
+			holder.global_position = cam.global_position - cam.global_basis.z * 8.0
+			holder.scale = Vector3.ONE * 0.001
 		await tree.process_frame
-		if Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME) > 0:
+		if active and Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME) > 0:
 			drawn += 1
-			if drawn >= 3:
+			# Submit the stage's enemy materials together, then their hit flashes and debris.
+			if not is_instance_valid(holder) or not holder.is_inside_tree():
 				break
+			if drawn == 1:
+				for kit in roster:
+					models.append(spawn_view(kit, holder, ctx.player, ctx.spawner.get("ground") if ctx.spawner != null else null))
+			elif drawn == 2:
+				for model in models:
+					glow_warm(model)
+			elif drawn >= 3:
+				for kit in roster:
+					_stood[kind_of(kit)] = true
+				break
+	for kit in roster:
+		_standing.erase(kind_of(kit))
 	if is_instance_valid(holder):
 		holder.queue_free()
 
@@ -560,17 +594,18 @@ func _process(_delta: float) -> void:
 			_shown.set_meta("debris_warm", true)
 			glow_warm(_shown)
 			return
-		if _standing != "":
-			_stood[_standing] = true
-			_standing = ""
+		if _shown.has_meta("spawn_warm"):
+			var kind := kind_of(_shown.get_child(0).get_script())
+			_stood[kind] = true
+			_standing.erase(kind)
 		_shown.queue_free()
 		_shown = null
 	if not _queue.is_empty():
 		var item = _queue.pop_front()
 		warm(item)
 		if item is Script and kind_of(item) in _to_stand:
-			_standing = kind_of(item)
-			_to_stand.erase(_standing)
+			_standing.append(kind_of(item))
+			_to_stand.erase(kind_of(item))
 			_shown = spawn_holder(self)
 			spawn_into(item, _shown, ctx.player, ctx.spawner.get("ground") if ctx.spawner != null else null)
 	elif not _first_queue.is_empty():
@@ -615,9 +650,11 @@ static func first_view(first: String, parent: Node) -> Node3D:
 			_warm["mind_shaders"] = true
 			warm_mind_shaders()
 			var panel := MindDress.build_takeover_panel()
-			var hand := Node3D.new()
-			spawn_into(MindHand, hand, null, null)
-			views = [panel, hand]
+			views = [panel]
+			if not _stood.has(kind_of(MindHand)):
+				var hand := Node3D.new()
+				spawn_into(MindHand, hand, null, null)
+				views.append(hand)
 			views.append_array(WaveCross.warm_views())
 			views.append_array(Accretion.warm_views())
 		"hero_chunks":
@@ -766,7 +803,7 @@ func queue_items() -> Array:
 
 
 func is_warmed() -> bool:
-	return _queue.is_empty() and _first_queue.is_empty() and _standing == "" and _loading.is_empty() and _shown == null
+	return _queue.is_empty() and _first_queue.is_empty() and _standing.is_empty() and _loading.is_empty() and _shown == null
 
 
 static func unready_kit_meshes(kits: Array) -> Array:
