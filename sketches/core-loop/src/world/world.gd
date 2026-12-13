@@ -224,7 +224,11 @@ func _on_stage_freed(stage: int) -> void:
 func _on_stage_built(stage: int) -> void:
 	if not terrain.built_threaded(stage) or contraptions.has(stage) or _building.has(stage):
 		return
-	if terrain.geometry_root(stage).visible:
+	var root: Node3D = terrain.geometry_root(stage)
+	var rows: Node = terrain.park_rows(stage)
+	if rows != null and not root.visible and not ctx.calm and ctx.flow != null:
+		rows.can_place = ctx.flow.can_prepare_stage
+	if root.visible:
 		if ctx.flow == null or not ctx.flow.can_prepare_stage():
 			return
 		EventFamilies.prepare(terrain, stage)
@@ -232,7 +236,7 @@ func _on_stage_built(stage: int) -> void:
 	if not "contraptions" in m or m.contraptions.is_empty():
 		return
 	var c := Contraptions.new()
-	terrain.geometry_root(stage).add_child(c)
+	root.add_child(c)
 	c.begin(m, terrain.ground_callable(stage), ctx.tuning.f("cruise"), ctx.tuning.f("gravity"))
 	_building[stage] = c
 

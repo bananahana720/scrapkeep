@@ -1760,6 +1760,9 @@ class Placer extends Node3D:
 	const Self := preload("res://src/world/park/park_recipes.gd")
 	const Slots := preload("res://src/presentation/material_slots.gd")
 	const BUILD_BUDGET_USEC := 4000
+	const REQUEST_BUDGET_USEC := 340
+
+	var can_place: Callable
 
 	enum Phase { IDLE, LOADING, BUILDING, READY }
 
@@ -1783,7 +1786,8 @@ class Placer extends Node3D:
 	var _ridden: Callable
 	var _pending: Array = []
 	var _held: Array = []
-	var _main_loads: Array = []
+	var _requests: Array = []
+	var _headless := false
 	var main_load_usec_max := 0
 	var _next := 0
 	var _threaded := false
@@ -1798,7 +1802,6 @@ class Placer extends Node3D:
 		var t0 := Time.get_ticks_usec()
 		_rows = Self.placed_rows(park)
 		_layers = Self.layer_rows(park)
-		_zones = Self.clear_zones(park)
 		_ground = ground
 		_publish = publish
 		_ridden = ridden
@@ -1806,10 +1809,10 @@ class Placer extends Node3D:
 		_landmark = Self.landmark_row(park)
 		_park = park
 		if threaded:
-			_queue_models()
-			_task = WorkerThreadPool.add_task(_work_posts, false, "park anchor posts")
+			_headless = AppShell.headless()
+			_task = WorkerThreadPool.add_task(_prepare_rows, false, "park layout and model paths")
 		else:
-			_work_posts()
+			_prepare_rows()
 		phase = Phase.LOADING
 		start_usec = Time.get_ticks_usec() - t0
 		_meter(start_usec, "START")
@@ -1818,48 +1821,40 @@ class Placer extends Node3D:
 		else:
 			finish()
 
-	func _queue_models() -> void:
+	func _collect_paths() -> void:
 		var wanted := {}
 		for row: Dictionary in _rows + ([_landmark] if not _landmark.is_empty() else []):
 			for path: String in Self.row_paths(row):
 				wanted[path] = true
 		if wanted.is_empty():
 			return
-		var headless := AppShell.headless()
 		for slot: Dictionary in Slots.SLOTS.values():
 			if slot.kind != "resource" or not ResourceLoader.exists(slot.path):
 				continue
 			# The dummy renderer owns mesh RIDs on the main thread. Split multi-texture
 			# materials there too, so a single load cannot decode a whole atlas in one tick.
-			if headless:
-				if ResourceLoader.has_cached(slot.path):
-					_held.append(load(slot.path))
-					continue
+			if _headless:
 				for dep in ResourceLoader.get_dependencies(slot.path):
 					wanted[dep.rsplit("::", true, 1)[-1]] = true
 			wanted[slot.path] = true
-		if headless:
-			_main_loads = wanted.keys()
-			return
-		for path: String in wanted:
-			if ResourceLoader.load_threaded_request(path) == OK:
-				_pending.append(path)
-				threaded_loads += 1
+		_requests = wanted.keys()
 
-
-	func _work_posts() -> void:
+	func _prepare_rows() -> void:
+		if _threaded:
+			_collect_paths()
+		_zones = Self.clear_zones(_park)
 		_posts = Self.field_posts(_rows, _zones)
 		_lifts = Self.surface_lifts(_rows)
 
-	func _wait_posts() -> void:
+	func _wait_for_rows() -> void:
 		if _task != -1:
 			WorkerThreadPool.wait_for_task_completion(_task)
 			_task = -1
 
 	func finish() -> void:
+		_wait_for_rows()
 		while phase == Phase.LOADING:
 			_poll_loading(true)
-		_wait_posts()
 		while phase == Phase.BUILDING:
 			_build_step(-1)
 
@@ -1867,11 +1862,11 @@ class Placer extends Node3D:
 		set_process(phase == Phase.LOADING or phase == Phase.BUILDING)
 
 	func _exit_tree() -> void:
-		_wait_posts()
+		_wait_for_rows()
 		for path: String in _pending:
 			ResourceLoader.load_threaded_get(path)
 		_pending.clear()
-		_main_loads.clear()
+		_requests.clear()
 		_held.clear()
 
 	func _process(_delta: float) -> void:
@@ -1880,13 +1875,16 @@ class Placer extends Node3D:
 			frame_usec_max = maxi(frame_usec_max, t0 - _last_frame_usec)
 		_last_frame_usec = t0
 		var was := phase
-		var main_load := not _main_loads.is_empty()
+		if _task != -1:
+			if not WorkerThreadPool.is_task_completed(_task):
+				return
+			_wait_for_rows()
+		var main_load := _headless and not _requests.is_empty()
 		match phase:
 			Phase.LOADING:
 				_poll_loading(false)
 			Phase.BUILDING:
-				if _task == -1 or WorkerThreadPool.is_task_completed(_task):
-					_wait_posts()
+				if is_visible_in_tree() or not can_place.is_valid() or can_place.call():
 					_build_step(t0 + BUILD_BUDGET_USEC)
 		if main_load:
 			main_load_usec_max = maxi(main_load_usec_max, Time.get_ticks_usec() - t0)
@@ -1899,11 +1897,17 @@ class Placer extends Node3D:
 			slowest_step = step
 
 	func _poll_loading(block: bool) -> void:
-		while not _main_loads.is_empty():
-			var loaded := load(String(_main_loads.pop_front()))
-			if loaded != null:
-				_held.append(loaded)
-			if not block and not _main_loads.is_empty():
+		var deadline := Time.get_ticks_usec() + REQUEST_BUDGET_USEC
+		while not _requests.is_empty():
+			var path: String = _requests.pop_front()
+			if _headless:
+				var loaded := load(path)
+				if loaded != null:
+					_held.append(loaded)
+			elif ResourceLoader.load_threaded_request(path) == OK:
+				_pending.append(path)
+				threaded_loads += 1
+			if not block and (_headless or Time.get_ticks_usec() >= deadline):
 				return
 		var still := []
 		for path: String in _pending:

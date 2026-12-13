@@ -103,6 +103,15 @@ func _run() -> void:
 		world._process(0.0)
 	t.check("they wait while the stage is not calm (the Warden fight)", ahead != null
 		and ahead._unbuilt.size() == ahead.map.contraptions.size())
+	var rows = terrain.park_rows(2)
+	for frame in BUILD_FRAMES_MAX:
+		if rows == null or rows.phase != rows.Phase.LOADING:
+			break
+		await process_frame
+	for frame in 8:
+		await process_frame
+	t.check("the next park loads during combat without placing its scenery in the fight", rows != null
+		and rows.phase == rows.Phase.BUILDING and rows.get_child_count() == 0)
 	flow.state = Flow.GATES
 	var calls := 0
 	while world._building.has(2) and calls < 100:
@@ -110,6 +119,13 @@ func _run() -> void:
 		calls += 1
 	t.check("stage 2's contraptions add a device a frame, then join the cache",
 		ahead != null and world.contraptions.get(2) == ahead and calls == ahead.map.contraptions.size() + 1, "%d frames" % calls)
+
+	for frame in BUILD_FRAMES_MAX:
+		if terrain.rows_ready(2):
+			break
+		await process_frame
+	t.check("the loaded scenery joins the park when the gates open", terrain.rows_ready(2)
+		and rows.get_child_count() > 0 and rows == terrain.park_rows(2))
 
 	# The launch lands on stage 2: the ground already built is the one used, and no build of
 	# stage 3 starts on the landing.
