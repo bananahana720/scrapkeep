@@ -905,8 +905,8 @@
     },
     {
       "path": "outfits/outfit_tarn_steady_cap.glb",
-      "bytes": 11996,
-      "sha256": "c9f489303fb0d65fcb1f76b79474abaa0b47e9493d785156d951daab8e2629e2"
+      "bytes": 42220,
+      "sha256": "ffb9fb61240448a37622112315d2f96f446ab4f47acf17b30b7e3cc8eb2625ac"
     },
     {
       "path": "paints/companion_paint_dusk.tres",
