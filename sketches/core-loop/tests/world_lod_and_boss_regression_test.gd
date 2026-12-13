@@ -197,7 +197,30 @@ func _check_mind_replay(game) -> void:
 		"replayed %s visible %s" % [replayed, stage_root.visible if stage_root != null else null])
 
 
+func _check_field_grid() -> void:
+	var posts := []
+	for x in range(-60, 61, 15):
+		for z in range(-195, 196, 15):
+			posts.append(Transform3D(Basis.IDENTITY, Vector3(x, 0, z)))
+	var groups := ParkRecipes.anchor_post_cells(posts)
+	var worst := 0.0
+	var kept := []
+	for batch in groups.values():
+		var low := Vector2.INF
+		var high := -low
+		for xf: Transform3D in batch:
+			var p := Vector2(xf.origin.x, xf.origin.z)
+			low = low.min(p)
+			high = high.max(p)
+			kept.append(p)
+		worst = maxf(worst, (high - low).length() * 0.5)
+	t.check("a long narrow field fits three near and far pairs", groups.size() <= 3, str(groups.size()))
+	t.check("each group fits the draw radius", worst <= ParkRecipes.ANCHOR_BATCH_RADIUS_M, str(worst))
+	t.check("grouping preserves every post", kept.size() == posts.size() and posts.all(func(xf): return Vector2(xf.origin.x, xf.origin.z) in kept))
+
+
 func _run() -> void:
+	_check_field_grid()
 	_check_post_batches("res://src/world/park/park_dam.json", "hoodoo_13")
 	_check_post_batches("res://src/world/park/park_sinkhole.json", "spatter_field")
 	var game := Game.new()

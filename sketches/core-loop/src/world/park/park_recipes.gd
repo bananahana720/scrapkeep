@@ -126,7 +126,6 @@ const ANCHOR_PITCH_M := 20.0
 const ANCHOR_POST_M := 8.0
 const ANCHOR_NEAR_END_M := 420.0
 const ANCHOR_LOD_MARGIN_M := 24.0
-const ANCHOR_CELL_M := 64.0
 const ANCHOR_BATCH_RADIUS_M := 96.0
 const SURFACE_LAYER_M := 0.015
 const SURFACE_MARGIN_M := 2.0
@@ -1350,8 +1349,9 @@ static func place_anchor_field(row: Dictionary, parent: Node3D, ground := Callab
 		post_material = material
 	var dense_field := kit and xfs.size() > 24
 	var cells := anchor_post_cells(xfs) if dense_field else {Vector2i.ZERO: xfs}
-	for cell: Vector2i in cells:
-		var suffix := "" if cell == cells.keys()[0] else "_%d_%d" % [cell.x, cell.y]
+	var keys := cells.keys()
+	for cell: Vector2i in keys:
+		var suffix := "" if cell == keys[0] else "_%d_%d" % [cell.x, cell.y]
 		var near_view := _post_view("Posts" + suffix, post_mesh, post_material, cells[cell])
 		near_view.visibility_range_end = ANCHOR_NEAR_END_M if dense_field else 260.0
 		near_view.visibility_range_end_margin = ANCHOR_LOD_MARGIN_M if dense_field else 20.0
@@ -1386,8 +1386,9 @@ static func anchor_post_cells(xfs: Array) -> Dictionary:
 	if (high - low).length() * 0.5 <= ANCHOR_BATCH_RADIUS_M:
 		cells[Vector2i.ZERO] = xfs
 		return cells
+	var side := ANCHOR_BATCH_RADIUS_M * sqrt(2.0)
 	for xf: Transform3D in xfs:
-		var key := Vector2i(floori(xf.origin.x / ANCHOR_CELL_M), floori(xf.origin.z / ANCHOR_CELL_M))
+		var key := Vector2i((Vector2(xf.origin.x, xf.origin.z) - low) / side)
 		if not cells.has(key):
 			cells[key] = []
 		cells[key].append(xf)
