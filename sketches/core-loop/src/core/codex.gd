@@ -10,6 +10,8 @@ const CATEGORIES := ["build", "world", "enemy", "npc", "coop"]
 const STATE_FILE := "codex.json"
 const LOG_FILE := "codex-log.ndjson"
 const STATUSES := ["none", "unencountered", "new", "available"]
+const SCHEMA := 1
+const STATE_SHAPE := {"discovered": SafeStore.STRINGS, "found": SafeStore.STRINGS, "found_categories": SafeStore.STRING_MAP}
 
 signal lore_found(id: String)
 
@@ -40,6 +42,7 @@ var _margin_fn := Callable()
 var _pending_save := false
 var _pending_logs: Array = []
 var _pending_idle := 0.0
+var _save_wait := 0.0
 
 
 func setup(events_ref, run_ref, flow_ref, dir: String) -> void:
@@ -384,49 +387,56 @@ func _process(delta: float) -> void:
 	if not _pending_save and _pending_logs.is_empty():
 		return
 	var in_play: bool = flow != null and flow.has_method("in_play") and flow.in_play()
-	if not in_play:
-		flush_pending_io()
-		return
-	var flow_ctx = flow.get("ctx") if flow != null else null
-	var root_node = flow_ctx.get("root") if flow_ctx != null else (flow.get("root") if flow != null else null)
-	if root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false)):
+	if in_play and _horde_active():
 		_pending_idle = 0.0
 		return
-	_pending_idle += delta
-	if _pending_idle >= 2.0:
-		flush_pending_io()
+	_pending_idle += maxf(0.0, delta)
+	if not _pending_logs.is_empty() and (not in_play or _pending_idle >= 2.0):
+		_flush_logs()
+	if _pending_save and _pending_idle >= (maxf(2.0, _save_wait) if in_play else _save_wait):
+		_pending_idle = 0.0
+		_write_save_now()
 
 
 func _exit_tree() -> void:
 	flush_pending_io()
 
 
-func _should_defer_io() -> bool:
-	if not Engine.is_in_physics_frame() or flow == null or not flow.has_method("in_play") or not flow.in_play():
+func _horde_active() -> bool:
+	if flow == null:
 		return false
 	var flow_ctx = flow.get("ctx")
 	var root_node = flow_ctx.get("root") if flow_ctx != null else flow.get("root")
 	return root_node != null and is_instance_valid(root_node) and bool(root_node.get_meta("horde_active", false))
 
 
+func _should_defer_io() -> bool:
+	return Engine.is_in_physics_frame() and flow != null and flow.has_method("in_play") and flow.in_play() and _horde_active()
+
+
 func flush_pending_io() -> void:
 	_pending_idle = 0.0
 	if _pending_save:
-		_pending_save = false
 		_write_save_now()
 	if not _pending_logs.is_empty():
-		var queued := _pending_logs.duplicate()
-		_pending_logs.clear()
-		for row in queued:
-			_append_line_now(String(row[0]), String(row[1]))
+		_flush_logs()
+
+
+func _flush_logs() -> void:
+	var queued := _pending_logs
+	_pending_logs = []
+	for row in queued:
+		_append_line_now(String(row[0]), String(row[1]))
 
 
 func append_line(path: String, text: String) -> bool:
 	if _should_defer_io():
-		_pending_logs.append([path, text])
 		_pending_idle = 0.0
-		return true
-	return _append_line_now(path, text)
+	elif _pending_logs.is_empty():
+		return _append_line_now(path, text)
+	# New discoveries must not overtake entries waiting for a quiet frame.
+	_pending_logs.append([path, text])
+	return true
 
 
 func _append_line_now(path: String, text: String) -> bool:
@@ -437,27 +447,72 @@ func _append_line_now(path: String, text: String) -> bool:
 	return true
 
 
+func _read_disk(path: String) -> Dictionary:
+	if not FileAccess.file_exists(path):
+		return {"state": "missing"}
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		var err := FileAccess.get_open_error()
+		return {"state": "io_error", "error": int(err) if err != OK else int(FAILED)}
+	var parsed = SafeStore.parse(file.get_as_text(), TYPE_DICTIONARY)
+	file.close()
+	if parsed == null:
+		return {"state": "unreadable"}
+	if parsed.has("schema"):
+		var s = parsed["schema"]
+		if not SafeStore.is_count(s):
+			return {"state": "unreadable"}
+		if int(s) > SCHEMA:
+			return {"state": "newer", "version": int(s)}
+	return {"state": "ok", "doc": parsed} if SafeStore.shape_ok(parsed, STATE_SHAPE) else {"state": "unreadable"}
+
+
+func _block_save(reason: String) -> void:
+	_save_blocked = true
+	_pending_save = false
+	_save_wait = 0.0
+	last_error = reason
+
+
+func _merge_doc(doc: Dictionary, disc: Dictionary, fnd: Array[String], cats: Dictionary) -> void:
+	for id in doc.get("discovered", []):
+		disc[String(id)] = true
+	for text in doc.get("found", []):
+		if not String(text) in fnd:
+			fnd.append(String(text))
+	for key in doc.get("found_categories", {}):
+		if not cats.has(String(key)):
+			cats[String(key)] = String(doc["found_categories"][key])
+
+
 func _load() -> void:
 	var path := storage_dir.path_join(STATE_FILE)
-	if not FileAccess.file_exists(path):
+	var read := _read_disk(path)
+	var state: String = read["state"]
+	if state == "missing":
 		return
-	var parsed = SafeStore.parse(FileAccess.get_file_as_string(path), TYPE_DICTIONARY, {"discovered": SafeStore.STRINGS, "found": SafeStore.STRINGS, "found_categories": SafeStore.STRING_MAP})
-	if parsed == null:
+	if state == "newer":
+		_block_save("not saving: %s is schema %d, written by a newer build; this build reads up to %d" % [path, int(read["version"]), SCHEMA])
+		return
+	if state == "io_error":
+		_block_save("codex file unreadable (%s); not saving this session" % error_string(int(read["error"])))
+		return
+	if state != "ok":
 		var kept := SafeStore.quarantine(path)
 		if kept.is_empty():
-			_save_blocked = true
-			last_error = "codex file unreadable and could not be moved aside; not saving this session"
-		else:
-			last_error = "codex file unreadable; kept as %s; starting empty" % kept
-		return
+			_block_save("codex file unreadable and could not be moved aside; not saving this session")
+			return
+		last_error = "codex file unreadable; kept as %s; starting empty" % kept
+	else:
+		last_error = ""
 	_save_blocked = false
+	_pending_save = false
+	_save_wait = 0.0
 	_discovered = {}
 	_found = []
-	for id in parsed.get("discovered", []):
-		_discovered[String(id)] = true
-	for text in parsed.get("found", []):
-		_found.append(String(text))
-	_found_category = parsed.get("found_categories", {})
+	_found_category = {}
+	if state == "ok":
+		_merge_doc(read["doc"], _discovered, _found, _found_category)
 
 
 func _save() -> void:
@@ -472,8 +527,33 @@ func _save() -> void:
 
 func _write_save_now() -> void:
 	if _save_blocked:
+		_pending_save = false
+		_save_wait = 0.0
 		return
 	var path := storage_dir.path_join(STATE_FILE)
-	var err := SafeStore.write_atomic(path, JSON.stringify({"discovered": _discovered.keys(), "found": _found, "found_categories": _found_category}, "  "))
+	var read := _read_disk(path)
+	var state: String = read["state"]
+	if state == "newer" or state == "unreadable":
+		var why := "was replaced by a newer build since it was loaded" if state == "newer" else "changed since it was loaded and cannot be read"
+		_block_save("not saving: %s %s" % [path, why])
+		return
+	var err: int = int(read["error"]) if state == "io_error" else int(OK)
+	var disc := _discovered.duplicate()
+	var fnd: Array[String] = _found.duplicate()
+	var cats := _found_category.duplicate()
+	if err == OK:
+		if state == "ok":
+			_merge_doc(read["doc"], disc, fnd, cats)
+		err = int(SafeStore.write_atomic(path, JSON.stringify({"schema": SCHEMA, "discovered": disc.keys(), "found": fnd, "found_categories": cats}, "  ")))
 	if err != OK:
+		_pending_save = true
+		_pending_idle = 0.0
+		_save_wait = 2.0 if _save_wait <= 0.0 else minf(_save_wait * 2.0, 30.0)
 		last_error = "cannot save %s: %s" % [path, error_string(err)]
+		return
+	_discovered = disc
+	_found = fnd
+	_found_category = cats
+	_pending_save = false
+	_save_wait = 0.0
+	last_error = ""
