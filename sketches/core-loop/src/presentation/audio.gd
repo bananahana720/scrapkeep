@@ -144,6 +144,8 @@ var _ace_from := ""
 var _render_from := -1
 var ace_missing := ""
 var _ace_failed := false
+var _ace_verified_key := ""
+var _ace_verified_ok := false
 var _ace_task := -1
 var _ace_slot: Array = []
 var _ace_loaded_from := ""
@@ -292,15 +294,23 @@ var _radio_respin_due := false
 var radio_finale := false
 var _radio_boss := []
 
+const _BAND_NONE := 0
+const _BAND_STAGE := 1
+const _BAND_FULL := 2
+
 static var _bake_task := -1
 static var _baked := false
 static var _rest_task := -1
 static var _opening_task := -1
+static var _band_scope := _BAND_NONE
+static var _band_want := _BAND_NONE
 
 
 static func reset_for_tests() -> void:
 	_reset_bakes()
 	_baked = false
+	_band_scope = _BAND_NONE
+	_band_want = _BAND_NONE
 	_cannon_streams.clear()
 	SfxBank.reset_voice_sidecar()
 
@@ -361,9 +371,9 @@ func setup(ctx_ref) -> void:
 	_configure_voice_from_args()
 	_connect_all(ctx.events)
 	_wire_rail()
-	_start_bake()
 	ace_manifest = MusicRows.resolve(title_now())["ace_manifest"]
 	_ace_row_manifest = ace_manifest
+	_start_bake()
 	_start_ace_load()
 	read_ace_ahead(_music_row(1)["ace_manifest"])
 	_flow_queue.append(["idle"])
@@ -438,7 +448,7 @@ func _start_bake() -> void:
 	var jobs := SfxBank.bake_jobs(_sound_ids())
 	jobs.push_front(MusicEngine.prepare)
 	_bake_task = WorkerThreadPool.add_group_task(_bake_one.bind(jobs), jobs.size(), 4 if bakes_ahead else 1, true, "sound bank")
-	if bakes_ahead:
+	if bakes_ahead and not ace_verified():
 		_start_opening()
 
 
@@ -528,14 +538,15 @@ func _ready_for_run() -> void:
 		return
 	if not sound_ready:
 		bake_now()
-	_reset_opening_task()
+	if not ace_verified():
+		_reset_opening_task()
 
 
-static func _start_opening() -> void:
+static func _start_opening(tasks := 3) -> void:
 	if _opening_task >= 0:
 		return
 	var jobs := MusicEngine.opening_jobs()
-	_opening_task = WorkerThreadPool.add_group_task(_bake_one.bind(jobs), jobs.size(), 3, true, "opening music")
+	_opening_task = WorkerThreadPool.add_group_task(_bake_one.bind(jobs), jobs.size(), tasks, true, "opening music")
 
 
 static func _reset_opening_task() -> void:
@@ -553,7 +564,7 @@ static func _shift_voicing(voicing: Array, by: int) -> Array:
 	return out
 
 
-static func warm_band_gaps() -> void:
+static func warm_band_gaps(include_weir := true) -> void:
 	for midi in range(46, 62):
 		if SfxBank.bake_cancel:
 			return
@@ -567,7 +578,7 @@ static func warm_band_gaps() -> void:
 		if SfxBank.bake_cancel:
 			return
 		Synth.note("sub", midi)
-	var lists: Array = [Harmony.PROGRESSION, Harmony.CADENCE, Harmony.SLUICE, Harmony.WEIR]
+	var lists: Array = [Harmony.PROGRESSION, Harmony.CADENCE, Harmony.SLUICE, Harmony.WEIR] if include_weir else [Harmony.PROGRESSION, Harmony.CADENCE, Harmony.SLUICE]
 	for list in lists:
 		for chord in list:
 			for shift in [0, 1]:
@@ -585,15 +596,63 @@ static func warm_band_gaps() -> void:
 			Synth.pad_chord(v)
 
 
+static func _bake_stage_and_gaps() -> void:
+	MusicEngine.prepare_stage_band()
+	warm_band_gaps(false)
+
+
 static func _bake_rest_and_gaps() -> void:
 	MusicEngine.prepare_rest()
 	warm_band_gaps()
 
 
-static func _start_band_bakes() -> void:
-	_start_opening()
-	if _rest_task < 0:
+static func _poll_band_bakes() -> void:
+	if _band_want <= _band_scope:
+		return
+	if _rest_task >= 0:
+		if not WorkerThreadPool.is_task_completed(_rest_task):
+			return
+		WorkerThreadPool.wait_for_task_completion(_rest_task)
+		_rest_task = -1
+	if SfxBank.bake_cancel:
+		return
+	_band_scope = _band_want
+	if _band_scope == _BAND_STAGE:
+		_rest_task = WorkerThreadPool.add_task(_bake_stage_and_gaps, false, "presentation stage band bake")
+	else:
 		_rest_task = WorkerThreadPool.add_task(_bake_rest_and_gaps, true, "presentation band bake")
+
+
+static func _request_band_bakes(scope: int) -> void:
+	_band_want = maxi(_band_want, scope)
+	if _band_scope == _BAND_NONE:
+		_start_opening(2 if _band_want == _BAND_STAGE else 3)
+	_poll_band_bakes()
+
+
+static func _start_band_bakes() -> void:
+	_request_band_bakes(_BAND_FULL)
+
+
+func _needs_full_band_for_stage(stage: int) -> bool:
+	if _stage_theme(stage) == 2:
+		return true
+	var stages = _music_stages()
+	if not stages.is_last(stage) and _stage_theme(stage + 1) == 2:
+		return true
+	return stages.is_world_last(stage) and String(stages.BOSS) != ""
+
+
+func _start_initial_band_bakes() -> void:
+	if ace_verified() and not _needs_full_band_for_stage(1):
+		_request_band_bakes(_BAND_STAGE)
+	else:
+		_start_band_bakes()
+
+
+func _ensure_full_band_bakes() -> void:
+	if bakes_ahead and _band_want < _BAND_FULL:
+		_request_band_bakes(_BAND_FULL)
 
 
 func bake_now() -> void:
@@ -630,15 +689,20 @@ func _exit_tree() -> void:
 
 static func reset_band_tasks() -> void:
 	_reset_opening_task()
-	if _rest_task >= 0:
-		WorkerThreadPool.wait_for_task_completion(_rest_task)
-		_rest_task = -1
+	while _rest_task >= 0 or (not SfxBank.bake_cancel and _band_scope < _band_want):
+		if _rest_task >= 0:
+			WorkerThreadPool.wait_for_task_completion(_rest_task)
+			_rest_task = -1
+		if not SfxBank.bake_cancel and _band_scope < _band_want:
+			_poll_band_bakes()
 
 
 static func _reset_bakes() -> void:
 	SfxBank.bake_cancel = true
 	_reset_bank_task()
 	reset_band_tasks()
+	_band_scope = _BAND_NONE
+	_band_want = _BAND_NONE
 	SfxBank.bake_cancel = false
 
 
@@ -659,7 +723,7 @@ func _on_ready() -> void:
 		return
 	sound_ready = true
 	if bakes_ahead:
-		_start_band_bakes()
+		_start_initial_band_bakes()
 	_virtual_usec = _transport_usec()
 	if not live_output:
 		return
@@ -915,6 +979,9 @@ func _process(delta: float) -> void:
 		else:
 			_start_bake()
 			return
+	if _band_want < _BAND_FULL and bakes_ahead and not ace_wanted():
+		_request_band_bakes(_BAND_FULL)
+	_poll_band_bakes()
 	# A confirm or cancel can close the last menu before this frame is drawn.
 	if is_inside_tree():
 		_step_menu_sounds()
@@ -1195,13 +1262,28 @@ func ace_wanted() -> bool:
 	return tuning != null and tuning.option(Tuning.MUSIC_KEY) == "ace"
 
 
+func ace_verified() -> bool:
+	if ctx == null or _ace_failed or not ace_wanted():
+		return false
+	var active_manifest := ace_manifest
+	var stage_manifest := String(_music_row(1)["ace_manifest"])
+	if active_manifest == "" or stage_manifest == "":
+		return false
+	var cache_key := "%s|%s|%s" % [active_manifest, stage_manifest, MusicRows.stem_dir]
+	if cache_key != _ace_verified_key:
+		_ace_verified_key = cache_key
+		_ace_verified_ok = MusicRows.pack_on_disk(active_manifest) and MusicRows.pack_on_disk(stage_manifest)
+	return _ace_verified_ok
+
+
 func ace_ready() -> bool:
 	if ace_manifest == "":
 		return false
+	if _ace_failed or not ace_wanted():
+		_ensure_full_band_bakes()
+		return false
 	if ace != null and _ace_from == ace_manifest:
 		return true
-	if _ace_failed or not ace_wanted():
-		return false
 	var loaded: AceSequencer = null
 	if _ace_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_ace_task)
@@ -1215,6 +1297,7 @@ func ace_ready() -> bool:
 	if not loaded.ready():
 		_ace_failed = true
 		ace_missing = loaded.missing
+		_ensure_full_band_bakes()
 		push_warning("ACE music: missing %s; playing the synth engine instead" % ace_missing)
 		return false
 	if ace != null:
@@ -1329,6 +1412,7 @@ func _ace_stage(stage: int, at: int, fight := false) -> void:
 		return
 	if _ace_flight and ace_playing():
 		return
+	_ensure_full_band_bakes()
 	_ace_end(ace.grid_beat if ace_playing() else AceSequencer.STOP_RAMP)
 
 
@@ -1389,12 +1473,16 @@ func spin(id: String, live := false, row: Dictionary = {}) -> bool:
 		_ace_named(source["pack"], engine.clock, false, won)
 		return true
 	if kind == "boss" or (kind == "pack" and source.has("boss")):
+		_ensure_full_band_bakes()
 		var boss := String(source["boss"])
 		engine.force_track(boss, MusicRows.stage_theme(boss), "1", true)
 		_ace_named(String(source.get("pack", boss)), engine.clock, true)
 		return true
 	var zone := String(source["zone"])
-	engine.force_track({"warden": "warden", "miniboss": "miniboss"}.get(kind, "level"), MusicRows.stage_theme(zone))
+	var zone_theme := MusicRows.stage_theme(zone)
+	if kind == "miniboss" or zone_theme == 2:
+		_ensure_full_band_bakes()
+	engine.force_track({"warden": "warden", "miniboss": "miniboss"}.get(kind, "level"), zone_theme)
 	if kind == "miniboss":
 		_ace_end()
 		return true
@@ -1611,6 +1699,7 @@ func _ace_named(id: String, at: int, boss := false, won := true) -> void:
 			ace.start_menu(at, won)
 		engine.grid = ace
 		return
+	_ensure_full_band_bakes()
 	_ace_end(ace.grid_beat if ace_playing() else AceSequencer.STOP_RAMP)
 
 
@@ -2050,10 +2139,12 @@ func babble_state(text: String, beat: int) -> String:
 
 
 static func band_bakes() -> Dictionary:
-	var held := _opening_task >= 0 or _rest_task >= 0
+	var pending := _band_scope < _band_want
+	var held := _opening_task >= 0 or _rest_task >= 0 or pending
 	var running := (_opening_task >= 0 and not WorkerThreadPool.is_group_task_completed(_opening_task)) \
-		or (_rest_task >= 0 and not WorkerThreadPool.is_task_completed(_rest_task))
-	return {"held": held, "running": running}
+		or (_rest_task >= 0 and not WorkerThreadPool.is_task_completed(_rest_task)) \
+		or pending
+	return {"held": held, "running": running, "scope": _band_scope, "want": _band_want}
 
 
 func _next_babble() -> void:
@@ -3141,6 +3232,8 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	engine.set_reactor_pedal(false)
 	_event_id = ""
 	_flow_queue.append(["stage", stage, retry])
+	if _needs_full_band_for_stage(stage):
+		_ensure_full_band_bakes()
 	_warm_park_risers.call_deferred(stage)
 
 
@@ -3341,6 +3434,7 @@ func _begin_boss(kind: String, music: String) -> void:
 		_synth_form_state = "closed"
 	if music in MusicEngine.BOSS_TRACKS:
 		_boss_arena_track = music
+		_ensure_full_band_bakes()
 	if radio_hold != "":
 		if radio_pinned:
 			on_beat(kind, 0.0, true)
@@ -3650,6 +3744,7 @@ static func _argc(events: Object, signal_name: String) -> int:
 
 
 func _on_boss_defeated() -> void:
+	_ensure_full_band_bakes()
 	_radio_drop("victory")
 	radio_finale = false
 	_boss_arena_track = ""

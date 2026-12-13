@@ -40,6 +40,19 @@ static func voice_cache_counts() -> Dictionary:
 	return counts
 
 
+static func cached_note_keys() -> Array:
+	_lock.lock()
+	var keys: Array = _notes.keys()
+	_lock.unlock()
+	return keys
+
+
+static func clear_note_cache() -> void:
+	_lock.lock()
+	_notes.clear()
+	_lock.unlock()
+
+
 static func push_score_ctx(step: int, transpose: int) -> Variant:
 	var tid := OS.get_thread_caller_id()
 	_lock.lock()

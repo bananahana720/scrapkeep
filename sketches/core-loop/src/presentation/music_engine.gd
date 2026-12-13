@@ -368,48 +368,34 @@ static func _prepare_club(chords: Array, shift: int, reese_offsets: Array) -> vo
 static var _rest_lock := Mutex.new()
 
 
-static func prepare_rest() -> void:
+static func prepare_stage_band() -> void:
 	_rest_lock.lock()
-	_bake_rest()
+	_bake_stage_band()
 	_rest_lock.unlock()
 
 
-static func _bake_rest() -> void:
-	var chords: Array = []
-	for list in [Harmony.SLUICE, Harmony.WEIR, Harmony.BRINDLE, Harmony.VICTORY, Harmony.MINOR_OF.values(), Harmony.BRINDLE_PHRYGIAN]:
-		chords.append_array(list)
-	_prepare_chords(chords, ["brass", "talk"], 0)
-	_prepare_chords(Harmony.BRINDLE_PHRYGIAN, ["brass"], 1)
-	_prepare_chords(Harmony.BRINDLE, ["brass"], 2)
-	for list in [Harmony.WEIR, Harmony.BRINDLE, Harmony.MINOR_OF.values(), Harmony.BRINDLE_PHRYGIAN]:
-		for chord in list:
-			if SfxBank.bake_cancel:
-				return
-			Synth.organ_chord(chord["voicing"])
-	for pair in [[Harmony.BRINDLE_PHRYGIAN, 1], [Harmony.BRINDLE, 1], [Harmony.BRINDLE, 2]]:
-		for chord in pair[0]:
-			if SfxBank.bake_cancel:
-				return
-			Synth.organ_chord(_shift(chord["voicing"], pair[1]))
-	for pair in [[Harmony.SLUICE, 0], [Harmony.WEIR, 0], [Harmony.VICTORY, 0], [Harmony.BRINDLE, 0],
-			[Harmony.BRINDLE_PHRYGIAN, 1], [Harmony.BRINDLE, 1], [Harmony.BRINDLE, 2]]:
-		_prepare_club(pair[0], pair[1], [12, 19, 22, 24])
-	var lifted: Array = Harmony.PROGRESSION + Harmony.SLUICE + Harmony.WEIR + Harmony.SINISTER + [Harmony.DOMINANT, Harmony.TRITONE]
-	_prepare_chords(lifted, ["lead", "brass", "talk"], 1)
-	_prepare_chords(Harmony.SINISTER + [Harmony.DOMINANT, Harmony.TRITONE], [], 0)
+static func _bake_stage_band() -> void:
+	var stage_minor: Array = [Harmony.MINOR_OF["G13"], Harmony.MINOR_OF["Cmaj9"], Harmony.MINOR_OF["Bbmaj9"]]
+	var stage_chords: Array = Harmony.SLUICE + Harmony.SINISTER + [Harmony.DOMINANT, Harmony.TRITONE] + stage_minor
+	var stage_club: Array = Harmony.SLUICE + [Harmony.MINOR_OF["G13"], Harmony.MINOR_OF["Bbmaj9"]]
 	for shift in [0, 1]:
-		for chord in lifted:
+		_prepare_chords(stage_chords, [], shift)
+		_prepare_club(stage_club, shift, [12, 18, 19, 22, 24])
+	for held in [[55, 57, 62, 64], [55, 57, 62, 64, 58]]:
+		for shift in [0, 1]:
 			if SfxBank.bake_cancel:
 				return
-			var voicing := _shift(chord["voicing"], shift)
+			var voicing := _shift(held, shift)
 			Synth.stab_chord(voicing, false)
 			Synth.stab_chord(voicing, true)
-			for offset in [0, 7, 10, 12]:
-				Synth.note("fbass", int(chord["root"]) + shift + offset)
-			if SfxBank.bake_cancel:
-				return
-			for offset in [12, 18, 19, 22]:
-				Synth.note("reese", int(chord["root"]) + shift + offset)
+	if not SfxBank.bake_cancel:
+		Synth.note("fbass", 33)
+		for voice in ["keys", "choir_oo", "bell"]:
+			Synth.note(voice, 57)
+	_bake_stingers()
+
+
+static func _bake_stingers() -> void:
 	for shift in [0, 1, 2, 3]:
 		for level in 3:
 			if SfxBank.bake_cancel:
@@ -427,8 +413,65 @@ static func _bake_rest() -> void:
 		if SfxBank.bake_cancel:
 			return
 		if SfxBank.file_backed(id):
-			for shift in [0, 1, 2, 3] if id == "stinger_boss_defeated" else [0]:
+			for shift in ([0, 1, 2, 3] if id == "stinger_boss_defeated" else [0]):
 				SfxBank.samples_at(id, Harmony.BOSS_STEP, shift)
+	for step in [Harmony.BOSS_STEP, PHASE3_STEP]:
+		if SfxBank.bake_cancel:
+			return
+		SfxBank.samples_at("build_riser", step)
+
+
+static func prepare_rest() -> void:
+	_rest_lock.lock()
+	_bake_rest()
+	_rest_lock.unlock()
+
+
+static func _bake_rest() -> void:
+	_bake_stage_band()
+	if SfxBank.bake_cancel:
+		return
+	var chords: Array = []
+	for list in [Harmony.SLUICE, Harmony.WEIR, Harmony.BRINDLE, Harmony.VICTORY, Harmony.MINOR_OF.values(), Harmony.BRINDLE_PHRYGIAN]:
+		chords.append_array(list)
+	_prepare_chords(chords, ["brass", "talk"], 0)
+	_prepare_chords(Harmony.BRINDLE_PHRYGIAN, ["brass"], 1)
+	_prepare_chords(Harmony.BRINDLE, ["brass"], 2)
+	var weir_chords: Array = Harmony.WEIR + Harmony.minor_progression(2)
+	for shift in [0, 1]:
+		for chord in weir_chords:
+			if SfxBank.bake_cancel:
+				return
+			Synth.organ_chord(_shift(chord["voicing"], shift))
+	for shift in [0, 1, 2]:
+		for chord in Harmony.BRINDLE_PHRYGIAN:
+			if SfxBank.bake_cancel:
+				return
+			Synth.organ_chord(_shift(chord["voicing"], shift))
+	for shift in [0, 1, 2, 3]:
+		for chord in Harmony.BRINDLE + [Harmony.DOMINANT, Harmony.TRITONE]:
+			if SfxBank.bake_cancel:
+				return
+			Synth.organ_chord(_shift(chord["voicing"], shift))
+	for pair in [[Harmony.SLUICE, 0], [Harmony.WEIR, 0], [Harmony.VICTORY, 0], [Harmony.BRINDLE, 0],
+			[Harmony.BRINDLE_PHRYGIAN, 1], [Harmony.BRINDLE, 1], [Harmony.BRINDLE, 2]]:
+		_prepare_club(pair[0], pair[1], [12, 19, 22, 24])
+	var lifted: Array = Harmony.PROGRESSION + Harmony.SLUICE + Harmony.WEIR + Harmony.SINISTER + Harmony.MINOR_OF.values() + [Harmony.DOMINANT, Harmony.TRITONE]
+	_prepare_chords(lifted, ["lead", "brass", "talk"], 1)
+	_prepare_chords(Harmony.SINISTER + [Harmony.DOMINANT, Harmony.TRITONE], [], 0)
+	for shift in [0, 1]:
+		for chord in lifted:
+			if SfxBank.bake_cancel:
+				return
+			var voicing := _shift(chord["voicing"], shift)
+			Synth.stab_chord(voicing, false)
+			Synth.stab_chord(voicing, true)
+			for offset in [0, 7, 10, 12]:
+				Synth.note("fbass", int(chord["root"]) + shift + offset)
+			if SfxBank.bake_cancel:
+				return
+			for offset in [12, 18, 19, 22]:
+				Synth.note("reese", int(chord["root"]) + shift + offset)
 	_prepare_wobble(Harmony.PROGRESSION + Harmony.SLUICE + Harmony.WEIR + Harmony.BRINDLE, [0], [Harmony.BOSS_STEP], ["wub"])
 	_prepare_wobble(Harmony.BRINDLE_PHRYGIAN, [1], [Harmony.BOSS_STEP], ["wub"])
 	_prepare_wobble(Harmony.BRINDLE, [2], [PHASE3_STEP], ["wub"])
@@ -440,7 +483,6 @@ static func _bake_rest() -> void:
 				return
 			var voicing := _shift(chord["voicing"], shift)
 			Synth.pad_chord(voicing)
-			Synth.organ_chord(voicing)
 			if SfxBank.bake_cancel:
 				return
 			Synth.stab_chord(voicing, false)
@@ -459,10 +501,6 @@ static func _bake_rest() -> void:
 		Synth.note("reese", root + 12)
 		Synth.note("fbass", root)
 		Synth.note("fbass", root + 12)
-	for step in [Harmony.BOSS_STEP, PHASE3_STEP]:
-		if SfxBank.bake_cancel:
-			return
-		SfxBank.samples_at("build_riser", step)
 
 
 static func prepare_all() -> void:
@@ -1546,10 +1584,12 @@ func _on_step() -> void:
 	_bar_step += 1
 	if _gap:
 		return
-	var chord := _chord(bar)
 	if _targets[LANDMARK_HUM] > 0.0 and s % Harmony.STEPS_PER_BEAT == 0:
 		var hum := SfxBank.samples(landmark_hum_sound)
 		_start(hum, hum.size(), LANDMARK_HUM, db_to_linear(SfxBank.trim_db(landmark_hum_sound)), 0.0, false)
+	if band_muted:
+		return
+	var chord := _chord(bar)
 	if fleet_ticks > 0 and _targets[FLEET] > 0.0 and track == "level" and _cadence_bar < 0 and not _lounge_live():
 		_fleet_layer(s, chord)
 	if not _drop.is_empty():
@@ -1619,11 +1659,14 @@ func _run(action: Dictionary) -> void:
 				park_cue_log.pop_front()
 		"stinger":
 			var music: bool = action.get("music", false)
+			if music and band_muted:
+				stinger_starts.append([action["id"], clock])
+				return
 			var live_key: int = key if grid == null else grid.key_at(clock)
 			var made_for := int(action.get("step", 0))
 			var buf := SfxBank.samples_at(action["id"], made_for if made_for > 0 else step_len, 0 if music or action.get("home", false) else live_key, theme)
 			var gain := db_to_linear(SfxBank.trim_db(action["id"]) + float(action["db"]))
-			var voice := _start(buf, buf.size(), -1, gain, 0.0, not action["music"])
+			var voice := _start(buf, buf.size(), -1, gain, 0.0, not music)
 			if voice != null:
 				voice.stinger = action["id"]
 			stinger_starts.append([action["id"], clock])
@@ -1712,15 +1755,17 @@ func _run(action: Dictionary) -> void:
 			_pulse_until = int(action["until"])
 			events_log.append(["pulse", clock, _pulse_until])
 		"hit":
-			for drum in action["drums"]:
-				var layer := KICK if drum == "kick" else HATS
-				_start(Synth.drum(drum), Synth.drum(drum).size(), -1, LEVELS[layer] * (0.8 if drum == "crash" else 1.0), 0.0, false)
-			if action.has("bass"):
-				var bass := Synth.note("reese", int(action["bass"]) + 12 + key)
-				_start(bass, mini(bass.size(), bar_len() / 3), -1, LEVELS[REESE] * 1.1, 0.0, false)
+			if not band_muted:
+				for drum in action["drums"]:
+					var layer := KICK if drum == "kick" else HATS
+					_start(Synth.drum(drum), Synth.drum(drum).size(), -1, LEVELS[layer] * (0.8 if drum == "crash" else 1.0), 0.0, false)
+				if action.has("bass"):
+					var bass := Synth.note("reese", int(action["bass"]) + 12 + key)
+					_start(bass, mini(bass.size(), bar_len() / 3), -1, LEVELS[REESE] * 1.1, 0.0, false)
 			events_log.append(["hit", clock, action["drums"]])
 		"echo":
-			_start_note(action["voice"], int(action["midi"]), 1, ECHO, 0.9, float(action["pan"]))
+			if not band_muted:
+				_start_note(action["voice"], int(action["midi"]), 1, ECHO, 0.9, float(action["pan"]))
 		"fleet":
 			if parameter_source.is_valid():
 				_parameter_fleet_pending = int(action["ticks"])
@@ -1733,10 +1778,12 @@ func _run(action: Dictionary) -> void:
 			_new_phrase()
 			_retarget()
 		"roll":
-			_start(Synth.drum("snare"), Synth.drum("snare").size(), DRY, LEVELS[SNARE] * float(action["gain"]), 0.0, false)
+			if not band_muted:
+				_start(Synth.drum("snare"), Synth.drum("snare").size(), DRY, LEVELS[SNARE] * float(action["gain"]), 0.0, false)
 		"wob":
-			var buf := Synth.wob(int(action["midi"]), int(action["period"]), action["vowel"])
-			_start(buf, mini(buf.size(), int(action["len"])), WOB, LEVELS[WOB] * float(action["gain"]), 0.0, false)
+			if not band_muted:
+				var buf := Synth.wob(int(action["midi"]), int(action["period"]), action["vowel"])
+				_start(buf, mini(buf.size(), int(action["len"])), WOB, LEVELS[WOB] * float(action["gain"]), 0.0, false)
 		"gap":
 			_gap = true
 			if _build_riser != null:
@@ -2669,13 +2716,15 @@ func build_level() -> float:
 
 
 func _start_riser() -> void:
-	if _build_riser != null:
+	if band_muted or _build_riser != null:
 		return
 	var buf := SfxBank.samples_at("build_riser", step_len)
 	_build_riser = _start(buf, buf.size(), DRY, db_to_linear(SfxBank.trim_db("build_riser")), 0.0, false)
 
 
 func _start_note(instrument: String, midi: int, steps: int, layer: int, gain: float, pan: float) -> void:
+	if band_muted:
+		return
 	if _dominant_mask_live() and layer in [LEAD, ECHO, COUNTER, ARP, CHOIR]:
 		midi = Harmony.nearest_tone(midi, _held_chord()["tones"])
 	var buf := Synth.note(instrument, midi + _chord_key())
@@ -2683,6 +2732,8 @@ func _start_note(instrument: String, midi: int, steps: int, layer: int, gain: fl
 
 
 func _hit(instrument: String, layer: int, gain: float, pan: float) -> void:
+	if band_muted:
+		return
 	if (layer == KICK or layer == SNARE) and clock >= _pulse_from and clock < _pulse_until:
 		return
 	var buf := Synth.drum(instrument)
