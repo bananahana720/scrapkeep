@@ -129,7 +129,7 @@ func _write_slot(doc: Dictionary, replacing: bool, keep_backup: bool) -> String:
 		replacing = false
 		keep_backup = false
 	if replacing:
-		if (_slot == "cleared" and doc_id == _ended_id) or (_slot == "run" and doc_id == _run_id(_doc)) \
+		if (_slot == "run" and doc_id == _run_id(_doc)) \
 				or (state == "tombstone" and doc_id == String(read.get("ended_id", ""))) \
 				or (_slot == "tombstone" and doc_id == _ended_id):
 			last_error = "not saving: the run in %s was already ended" % path
@@ -146,12 +146,9 @@ func _write_slot(doc: Dictionary, replacing: bool, keep_backup: bool) -> String:
 				last_error = "could not keep the old run as %s.prev: path is a directory" % path
 				return REFUSED_BACKUP
 	elif state == "missing":
-		if _slot == "cleared" or _slot == "tombstone" or (_slot == "run" and doc_id != _run_id(_doc)) \
-				or (_slot != "run" and _prev_holds_run(doc_id)):
+		if _slot == "tombstone" or _slot == "run" or _prev_holds_run(doc_id):
 			last_error = "not saving: the run in %s was already ended" % path
 			return REFUSED_ENDED
-		if _slot == "run" and not _doc.is_empty():
-			next = _merge_fields(next, _doc)
 	elif state == "tombstone":
 		last_error = "not saving: the run in %s was ended at generation %d; this store holds %d" % [path, int(read["generation"]), _generation]
 		return REFUSED_ENDED
@@ -225,7 +222,7 @@ func restore_prev() -> bool:
 			last_error = "cannot restore %s.prev: run %s is already active in %s" % [path, back_id, path]
 			return false
 		if (current["state"] == "tombstone" and back_id == String(current.get("ended_id", ""))) \
-				or (_slot == "cleared" and back_id == _ended_id):
+				or (_slot == "tombstone" and back_id == _ended_id):
 			last_error = "cannot restore %s.prev: run %s has already ended" % [path, back_id]
 			return false
 	var newest := maxi(_generation, maxi(int(back["generation"]), int(current.get("generation", 0))))
@@ -286,7 +283,7 @@ func clear() -> bool:
 		if wrote != OK:
 			last_error = "could not write %s: %s" % [path, error_string(wrote)]
 			return false
-		_bind("cleared", generation_after, {}, own_id)
+		_bind("tombstone", generation_after, {}, own_id)
 		_drop_stale_prev(own_id, read["bytes"])
 	elif state == "tombstone":
 		last_error = "not clearing: the run in %s is already ended" % path
@@ -531,7 +528,7 @@ static func _valid_run(run: Dictionary) -> bool:
 
 
 static func _is_nonneg_key(key: Variant) -> bool:
-	if SafeStore.is_count(key):
+	if key is int and SafeStore.is_count(key):
 		return true
 	if not (key is String):
 		return false

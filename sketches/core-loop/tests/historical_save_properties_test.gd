@@ -570,7 +570,8 @@ func _check_spent(ever: Dictionary, id: String, run: Dictionary) -> bool:
 
 func _reject_unsafe_updates() -> void:
 	var prior := _file_text(1, 2, {"run_id": "A", "stage": 1})
-	var broken := [{"run_id": "A", "stage": INF}, {"run_id": "A", "retries_spent": {"1": 0.5}},
+	var broken := [{"run_id": "A", "retries_spent": {1.0: 1}},
+		{"run_id": "A", "stage": INF}, {"run_id": "A", "retries_spent": {"1": 0.5}},
 		{"run_id": "A", "worlds_cleared": [1, "bad"]}, {"run_id": "A", "death_save_spent": "yes"},
 		{"run_id": "A", "retries_spent": {"1": -1}}, {"run_id": "A", "worlds_cleared": [-1]},
 		{"run_id": "A", "retries_spent": {"9".repeat(32): 1}}, {"run_id": "A", "retries_spent": {"-1": 0}}]
@@ -620,7 +621,28 @@ func _restart_ownership() -> void:
 		var legacy := fresh.load()
 		_case(legacy.get("stage") == 1 and legacy.get("parts") == ["spare_frame"]
 			and not legacy.has("run_id"), "foreign legacy slot at generation %s" % generation)
-	_finish("After restart only a deliberate new run replaces a tombstone, and legacy saves keep their identity", 6)
+		var stale := RunStore.new(path)
+		var active := RunStore.new(path)
+		_write(path, _file_text(1, generation, {"run_id": "mine"}))
+		stale.load()
+		active.load()
+		var spent := active.save(current) == "" and active.replace({"run_id": "second"}) == ""
+		var backup := _bytes_raw(path + ".prev")
+		_write(path, "{truncated")
+		active.load()
+		_case(spent and stale.save({"run_id": "mine"}) == RunStore.REFUSED_ENDED
+			and not FileAccess.file_exists(path) and backup == _bytes_raw(path + ".prev"),
+			"quarantine cannot refund the old run at generation %s" % generation)
+		_write(path, _file_text(1, generation, current))
+		active.load()
+		active.clear()
+		var restarted := RunStore.new(path)
+		restarted.load()
+		_write(path, _file_text(1, generation + 2, {"run_id": "other"}))
+		_write(path + ".prev", _file_text(1, generation, current))
+		_case(not restarted.restore_prev() and RunStore.new(path).load().get("run_id") == "other",
+			"a loaded tombstone rejects its backup at generation %s" % generation)
+	_finish("After restart only a deliberate new run replaces a tombstone, and legacy saves keep their identity", 12)
 
 
 func _generated_sequences() -> void:

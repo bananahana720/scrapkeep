@@ -422,6 +422,7 @@ func choose_run_tier(value: int, check_unlock := true) -> bool:
 
 func _begin_run(chosen: Resource) -> void:
 	_untake()
+	_pending_replace = ""
 	_flush_save_spend()
 	if store == null:
 		_owed_entrance = {}
@@ -588,8 +589,14 @@ func _on_death_saved() -> void:
 
 
 func _flush_save_spend() -> void:
-	if _save_spend_owed and store != null:
-		_save(_owed_entrance)
+	if not _save_spend_owed or store == null:
+		return
+	# A spend can update an entrance, never recreate a lost or abandoned one.
+	var run_id := String(_owed_entrance.get("run_id", ""))
+	if store.has_method("owns_run") and not store.owns_run(run_id) and run_id != _pending_replace:
+		_owed_entrance = {}
+		return
+	_save(_owed_entrance)
 
 
 func _seed_companion() -> void:

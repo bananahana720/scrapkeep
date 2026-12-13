@@ -405,8 +405,36 @@ func _test_es3_refused_restart_keeps_save_spend() -> void:
 	_t.check("ES-3b: new run's own earned save still fires once",
 		game.run.alive() and game.run.death_save_spent)
 
+	# Skip a run whose very first entrance never made it to disk.
+	var saved := String(game.run.run_id)
+	DirAccess.make_dir_recursive_absolute(tmp)
+	game.flow.new_run()
+	game.run.add_part("spare_frame", "test")
+	game.build.recompute()
+	game.run.damage(99999.0, "test")
+	var spent: bool = game.run.death_save_spent
+	DirAccess.remove_absolute(tmp)
+	game.flow.new_run()
+	_t.check("Restart keeps the last saved run when an unsaved run spent its spare frame",
+		spent and RunStore.new(SAVE_PATH).load().get("run_id") == game.run.run_id
+		and RunStore.new(SAVE_PATH + ".prev").load().get("run_id") == saved)
+
+	game.run.add_part("spare_frame", "test")
+	game.build.recompute()
+	game.flow.enter_stage(1, Vector3(0.0, 0.0, 14.0), false)
+	DirAccess.make_dir_recursive_absolute(tmp)
+	game.run.damage(99999.0, "test")
+	game.run.damage(99999.0, "test")
+	DirAccess.remove_absolute(tmp)
+	var broken := FileAccess.open(SAVE_PATH, FileAccess.WRITE)
+	broken.store_string("{truncated")
+	broken.close()
+	game.flow.show_title()
+	var damaged: bool = game.run.over and not game.flow.continue_ready and game.flow.saved_run_cause == "unreadable"
 	game.free()
 	await process_frame
+	_t.check("An exit after quarantine cannot revive a lost run to settle its spend",
+		damaged and not FileAccess.file_exists(SAVE_PATH))
 	_clean_save_dir()
 	DirAccess.remove_absolute(SAVE_DIR)
 
