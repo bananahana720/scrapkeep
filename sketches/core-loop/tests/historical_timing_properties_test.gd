@@ -29,6 +29,14 @@ class HoldClock extends "res://src/game.gd":
 		_step_frozen_targets(dt)
 
 
+# Release during a real tree pass, before the Warden's normal physics slot.
+class ReleaseArena extends Node3D:
+	var clock := HoldClock.new()
+
+	func _physics_process(dt: float) -> void:
+		clock.step_holds(dt)
+
+
 class CounterClock extends "res://src/combat/counter.gd":
 	func step_live(dt: float) -> void:
 		_step_timers(dt)
@@ -62,6 +70,7 @@ var _t := T.new("historical_timing_properties_test")
 var _pulse_cases := 0
 var _handoffs := 0
 var _samples := 0
+var _releases := 0
 
 
 func _initialize() -> void:
@@ -75,10 +84,12 @@ func _run() -> void:
 		await physics_frame
 		_pulse_edges(hz)
 		await _handoff(hz)
+		await _tree_release(hz)
 	Engine.physics_ticks_per_second = original
 	_t.eq("Every warning edge was exercised", _pulse_cases, 9)
 	_t.eq("All rates and hold lengths completed", _handoffs, 9)
 	_t.eq("Every hold and release tick was observed", _samples, 3 * (75 + 113 + 150))
+	_t.eq("All live Warden releases completed", _releases, RATES.size() * 2)
 	quit(_t.verdict())
 
 
@@ -161,3 +172,32 @@ func _handoff(hz: int) -> void:
 		_handoffs += 1
 	arena.free()
 	clock.free()
+
+
+func _tree_release(hz: int) -> void:
+	for seconds in [0.02, 0.09]:
+		var arena := ReleaseArena.new()
+		arena.clock.flow = Target.new()
+		root.add_child(arena)
+		var hand := WardenClock.new()
+		arena.add_child(hand)
+		hand.prepare_clock(arena, arena.clock.flow)
+		hand.charge()
+		hand.set_physics_process(true)
+		arena.clock.localized_hit_stop(seconds, [hand])
+		var scale := hz * WardenClock.pulse_telegraph(hand.stage)
+		var held := hand.is_hitstop_frozen()
+		for tick in hz:
+			await physics_frame
+			if not hand.is_hitstop_frozen():
+				break
+			held = held and hand.charge_fraction() == 0.0
+		var first := hand.charge_fraction() * scale
+		await physics_frame
+		var second := hand.charge_fraction() * scale
+		_t.check("A closed Warden charges once on release at %d Hz, hold %s" % [hz, seconds],
+			held and absf(first - 1.0) < 0.0001 and absf(second - 2.0) < 0.0001,
+			"charge ticks on release %.3f and next %.3f" % [first, second])
+		_releases += 1
+		arena.clock.free()
+		arena.free()
