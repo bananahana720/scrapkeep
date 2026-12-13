@@ -28,9 +28,11 @@ func _initialize() -> void:
 
 
 func _run() -> void:
-	await physics_frame
+	await process_frame
+	_t.check("Immediate saves run outside physics", not Engine.is_in_physics_frame())
 	_test_recovery_and_backoff()
 	_test_guards_and_merge()
+	await physics_frame
 	_test_sequences()
 	_test_horde_physics()
 	root.remove_meta("horde_active")
@@ -126,10 +128,10 @@ func _fail_disc(e: Dictionary, id: String, hold_s := 0.0, hz := 90) -> void:
 
 func _wait_retry(e: Dictionary, id: String, hz: int, hold_s: float, hold_hz: int, early_s: float, pass_s: float) -> bool:
 	_fail_disc(e, id, hold_s, hold_hz)
-	var ok := true
+	var ok: bool = e.codex.last_error.contains(Codex.STATE_FILE)
 	if bool(root.get_meta("horde_active", false)):
 		_step(e.codex, 5.0, hz)
-		ok = not FileAccess.file_exists(e.path)
+		ok = ok and not FileAccess.file_exists(e.path)
 		root.set_meta("horde_active", false)
 	_step(e.codex, early_s, hz)
 	ok = ok and not (FileAccess.file_exists(e.path) if hold_s == 0.0 else _reload(e.dir).disc.has(id))
@@ -265,14 +267,16 @@ func _test_horde_physics() -> void:
 	_t.check("horde blocked flush drains journal once, stays gated, and recovers on boundary",
 		ok and e.codex.last_error == "" and _log_rows(e.dir) == want_log
 		and st1.disc == ["horde_trick"] and st1.found == ["slag melts armor"], e.codex.last_error)
+	e.ev.run_started.emit("kest")
 	e.codex.mark_discovered("horde_calm")
 	root.set_meta("horde_active", false)
+	e.codex.mark_discovered("horde_trick")
 	_step(e.codex, 1.5, 90)
 	ok = not _reload(e.dir).disc.has("horde_calm") and _log_rows(e.dir) == want_log
 	_step(e.codex, 0.7, 90)
 	_t.check("horde deferred state and journal flush after 2s calm window",
 		ok and e.codex.last_error == "" and _reload(e.dir).disc == ["horde_calm", "horde_trick"]
-		and _log_rows(e.dir) == want_log + ["discovered:horde_calm"], e.codex.last_error)
+		and _log_rows(e.dir) == want_log + ["discovered:horde_calm", "discovered:horde_trick"], e.codex.last_error)
 	_close(e)
 
 
