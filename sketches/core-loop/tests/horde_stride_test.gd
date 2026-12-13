@@ -2,11 +2,17 @@ extends SceneTree
 
 const T := preload("res://tests/support/t.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
+const Counter := preload("res://src/combat/counter.gd")
 const Combat := preload("res://src/combat/combat.gd")
 
 
 class Runner:
 	extends Enemy
+	var decision_s := 0.0
+
+	func end_attack() -> void:
+		_clear_telegraph()
+
 	func start(player, stand: Node3D) -> void:
 		var shape := CollisionShape3D.new()
 		shape.shape = SphereShape3D.new()
@@ -15,7 +21,20 @@ class Runner:
 	func _physics_process(delta: float) -> void:
 		var dt := should_step_lod(delta)
 		if dt > 0.0:
+			decision_s += dt
 			_move(dt, Vector3.RIGHT * 3.0)
+
+
+class Walker:
+	extends Counter
+
+	func start(player, stand: Node3D) -> void:
+		var shape := CollisionShape3D.new()
+		shape.shape = SphereShape3D.new()
+		add_child(shape)
+		_setup_common(player, null, stand, func(): return true)
+		keep_far = 1.0
+		attack_range = 0.0
 
 
 class Flyer:
@@ -78,6 +97,7 @@ func _run() -> void:
 		var near := runners.filter(func(runner): return runner.lod_tier == Enemy.LodTier.NEAR)
 		t.eq("all close bodies are present at %d Hz" % hz, near.size(), 24)
 		var start := near.map(func(runner): return runner.position.x)
+		var clocks := near.map(func(runner): return runner.decision_s)
 		for runner in near:
 			runner.soak(0.5)
 		var error := 0.0
@@ -89,6 +109,10 @@ func _run() -> void:
 			if tick == int(hz / 3):
 				t.check("every runner shows the active frost at %d Hz" % hz, near.all(func(runner): return runner.diegetic_status_active("frost")))
 		t.check("all frost clears at %d Hz" % hz, near.all(func(runner): return not runner.diegetic_status_active("frost")))
+		var clock_error := 0.0
+		for i in near.size():
+			clock_error = maxf(clock_error, absf(near[i].decision_s - clocks[i] - 1.0))
+		t.near("one second of steering at %d Hz" % hz, clock_error, 0.0)
 		t.check("all near runners hold 3 m/s every tick at %d Hz" % hz, error < 0.002, "peak position error %.4f m" % error)
 		for tick in hz:
 			await physics_frame
@@ -123,6 +147,106 @@ func _run() -> void:
 		for runner in runners:
 			runner.free()
 		crowd.free()
+		await _test_handoffs(stand, hz, t)
 	Engine.physics_ticks_per_second = old_hz
 	stand.free()
 	quit(t.verdict())
+
+
+func _test_handoffs(stand: Node3D, hz: int, t: T) -> void:
+	var dt := 1.0 / float(hz)
+	var runner := Runner.new()
+	runner.position = Vector3(-12.0, 0.51, 0.0)
+	runner.start(self, stand)
+	stand.add_child(runner)
+	for tick in 10:
+		await physics_frame
+	runner.set_lod_horde_context(12, true)
+	var first := runner.decision_s
+	for tick in 10:
+		runner.step_near_due(dt, Engine.get_physics_frames())
+		if runner.decision_s > first:
+			break
+		await physics_frame
+	var mark := runner.decision_s
+	runner.note_player_bait()
+	var pending := 0.0
+	for tick in 6:
+		await physics_frame
+		var step := 1.0 / float([60, 120, 90][tick % 3])
+		pending += step
+		runner.step_near_due(step, Engine.get_physics_frames())
+	t.check("six skipped decisions at %d Hz" % hz, mark > first and runner.decision_s == mark)
+	var before := runner.position.x
+	runner.set_lod_horde_context(0, true)
+	# physics_frame fires before native updates. The wake frame already moved manually.
+	await physics_frame
+	t.near("no second movement on wake at %d Hz" % hz, runner.position.x, before)
+	await physics_frame
+	t.near("wake consumes exactly seven ticks at %d Hz" % hz, runner.decision_s - mark, pending + dt)
+	t.near("bait age agrees on wake at %d Hz" % hz, runner.player_bait_age(), pending + dt)
+	runner.set_lod_tier(Enemy.LodTier.MID)
+	var slot := Engine.get_physics_frames()
+	while (slot + 2) % 16 != runner.lod_slot_id() % 16:
+		runner.step_lod_due(dt, slot)
+		slot += 1
+	runner.step_lod_due(dt, slot)
+	mark = runner.decision_s
+	before = runner.position.x
+	var elapsed := 0.0
+	for i in 16:
+		var step := 1.0 / float([60, 120, 90][i % 3])
+		elapsed += step
+		runner.step_lod_due(step, slot + i + 1)
+	t.near("mid decisions sum mixed ticks at %d Hz" % hz, runner.decision_s - mark, elapsed)
+	t.near("mid moves once per mixed tick at %d Hz" % hz, runner.position.x - before, 3.0 * elapsed)
+	runner.end_attack()
+	before = runner.position.x
+	runner.step_lod_due(dt, slot + 17)
+	t.near("attack motion ends before the next decision at %d Hz" % hz, runner.position.x, before)
+	runner.set_lod_tier(Enemy.LodTier.FAR)
+	var origin := runner.position
+	runner.step_lod_due(dt, Engine.get_physics_frames() + 10)
+	t.near("far jump covers ten slots at %d Hz" % hz, runner.position.distance_to(origin), 45.0 * dt)
+	runner.set_lod_tier(Enemy.LodTier.MID)
+	before = runner.position.x
+	runner.step_lod_due(dt, Engine.get_physics_frames() + 11)
+	t.near("mid sets a heading on return at %d Hz" % hz, runner.position.x - before, 3.0 * dt)
+	runner.free()
+
+	for mid in [false, true]:
+		var walker := Walker.new()
+		walker.position = Vector3(0.0, 0.51, 20.0)
+		walker.start(self, stand)
+		stand.add_child(walker)
+		for tick in 20:
+			await physics_frame
+		walker.set_lod_horde_context(12, true)
+		if mid:
+			walker.set_lod_tier(Enemy.LodTier.MID)
+			walker.stun_left = Counter.STAGGER_WINDOW
+		else:
+			walker.stagger()
+		var hold := walker.position.z
+		for tick in 5:
+			await physics_frame
+			if mid:
+				walker.step_lod_due(dt, Engine.get_physics_frames())
+			else:
+				walker.step_near_due(dt, Engine.get_physics_frames())
+		var label := "%d Hz, mid=%s" % [hz, mid]
+		t.check("a moving counter holds its ground at " + label, hold < 19.9 and absf(walker.position.z - hold) < 0.0001)
+		t.near("stun starts on contact at " + label, walker.stun_left, Counter.STAGGER_WINDOW - 4.0 * dt)
+		walker.set_lod_tier(Enemy.LodTier.NEAR)
+		walker.set_lod_horde_context(0, true)
+		walker.stun_left = dt
+		walker.recover_left = 0.5
+		walker.note_player_bait()
+		walker.set_hitstop_frozen(true)
+		await physics_frame
+		walker.advance_frozen_time(dt)
+		walker.set_hitstop_frozen(false)
+		await physics_frame
+		t.near("stun expiry and release tick recovery once at " + label, walker.recover_left, 0.5 - dt)
+		t.near("the release tick advances the body clock at " + label, walker.player_bait_age(), dt)
+		walker.free()

@@ -65,7 +65,15 @@ var rest_seconds := 3.0
 var first_rest := 1.5
 var interruptible := true
 var impact_resist := 1.0
-var stun_left := 0.0
+var stun_left := 0.0:
+	set(value):
+		var starting := value > 0.0 and stun_left <= 0.0
+		stun_left = value
+		if starting:
+			_stun_tick = Engine.get_physics_frames()
+			_stride = Vector3.ZERO
+			_lod_steer = Vector3.ZERO
+			_sync_step_rate()
 var _stun_tick := -1
 var staggers := 0
 var recovery_seconds := TelegraphRecord.RECOVERY
@@ -183,6 +191,10 @@ func stunned() -> bool:
 	return stun_left > 0.0
 
 
+func _needs_active_physics() -> bool:
+	return stunned()
+
+
 func recovering() -> bool:
 	return recover_left > 0.0
 
@@ -263,10 +275,10 @@ func advance_frozen_time(delta: float) -> void:
 
 
 func _step_timers(delta: float) -> void:
+	var tick := Engine.get_physics_frames()
+	if tick == _stun_tick:
+		return
 	if stun_left > 0.0:
-		var tick := Engine.get_physics_frames()
-		if tick == _stun_tick:
-			return
 		_stun_tick = tick
 		stun_left -= delta
 		if stun_left < 0.000001:
@@ -277,19 +289,26 @@ func _step_timers(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
+	var tick_dt := delta
+	delta = should_step_lod(delta)
+	if delta <= 0.0:
+		return
 	_update_flash(delta)
 	if not _in_play() or target == null:
 		_idle(delta)
 		return
 	_t += delta
 	var open := recovering()
-	_step_timers(delta)
+	_step_timers(tick_dt if stunned() else delta)
 	var to_ball := _flat_to_ball()
 	match phase:
 		Phase.ROAM:
 			var seek := _seek(to_ball)
-			_move(delta, _ramp(delta, Vector3.ZERO if stunned() or open else _roam(seek)))
-			_strode()
+			if stunned():
+				_move(delta, Vector3.ZERO)
+			else:
+				_move(delta, _ramp(delta, Vector3.ZERO if open else _roam(seek)))
+				_strode()
 			if _gait != null and not stunned() and _knocked_speed() < 1.0 and seek.length() > 0.5:
 				_gait.aim(_facing_yaw(seek))
 			if not stunned() and not open and _rest <= 0.0 and _knocked_speed() < 1.0 and _wants_attack(seek):
