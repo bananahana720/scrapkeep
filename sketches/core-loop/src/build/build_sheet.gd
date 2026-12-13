@@ -161,21 +161,36 @@ func lattice_chain_jumps() -> int:
 	return Synergies.ROWS["storm_lattice"]["patterns"]["chain_arc"]
 
 
+static func _chain_multiplier(pattern: Resource, linked: bool) -> float:
+	var jumps := mini(maxi(pattern.chain_jumps, 1 if linked else 0), POWER_CONTRACT["neighbours"])
+	var falloff: float = pattern.chain_falloff if pattern.chain_jumps > 0 else pattern.linked_spiral_falloff()
+	var multiplier := 1.0
+	for jump in jumps:
+		multiplier += pow(falloff, jump + 1)
+	if linked and jumps > 0:
+		multiplier += pow(falloff, jumps) * pattern.linked_spiral_falloff()
+	return multiplier
+
+
 func power() -> float:
 	var ids: Array = parts.duplicate()
 	for _jump in lattice_chain_jumps():
 		ids.append("chain_arc")
 	var base: Resource = Weapons.base(POWER_CONTRACT["weapon"])
 	var pattern: Resource = base.transformed(ids)
-	var chain := 1.0
-	for jump in mini(pattern.chain_jumps, POWER_CONTRACT["neighbours"]):
-		chain += pow(pattern.chain_falloff, jump + 1)
+	var chain := _chain_multiplier(pattern, false)
+	var volley: float = pattern.volley_size() * chain
+	if "linked_spiral" in transformers and pattern.wave_amp > 0.0:
+		var extra := _chain_multiplier(pattern, true) - chain
+		for bolt in pattern.layout(Vector3.FORWARD, 0):
+			if not bolt["centre"]:
+				volley += extra
 	var rate: float = clampf(pattern.rate * mod("weapon_rate"), Pattern.MIN_RATE, Pattern.MAX_RATE) / base.rate
-	var bolt_power: float = pattern.damage / base.damage * mod("weapon_damage") * rate * pattern.volley_size() * chain
+	var bolt_power: float = pattern.damage / base.damage * mod("weapon_damage") * rate * volley
 	var vent_power := 0.0
 	if "gatling_heart" in ids:
 		var grow: Dictionary = Parts.micro_mutation("gatling_heart")
 		if float(POWER_CONTRACT["distance_m"]) <= float(grow.get("radius_m", 5.5)):
 			var every := float(maxi(1, int(grow.get("every_shots", 12))))
-			vent_power = (rate / every) * (float(grow.get("damage_base", 18.0)) * mod("weapon_damage") / base.damage)
+			vent_power = (rate * pattern.volley_size() / every) * (float(grow.get("damage_base", 18.0)) * mod("weapon_damage") / base.damage)
 	return bolt_power + vent_power

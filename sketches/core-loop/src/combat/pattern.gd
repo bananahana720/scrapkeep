@@ -301,6 +301,10 @@ func _clamp() -> void:
 	max_live = clampi(max_live, 0, MAX_LIVE_CAP)
 
 
+func linked_spiral_falloff() -> float:
+	return chain_falloff * 0.5
+
+
 func volley_size() -> int:
 	var raw := count if arms <= 1 else 1 + arms * count
 	return mini(raw, MAX_VOLLEY)

@@ -242,7 +242,9 @@ func _set_spiral() -> void:
 	var spec := {"entry": {"centre": false, "phase": 0.0, "dir": Vector3.FORWARD},
 		"muzzle": _ball(), "damage": 8.0, "reach": 24.0, "source": "weapon"}
 	var bolt: Dictionary = combat.spawn_bolt("rapid_laser", spec)
-	_report("the spiral arm can jump", bolt.chain_jumps == 1 and bolt.wave_amp > 0.0, str(bolt))
+	var full_hop: float = combat.pattern("rapid_laser").chain_falloff
+	_report("the spiral arm grants a lighter jump", bolt.chain_jumps == 1 and bolt.wave_amp > 0.0
+		and is_equal_approx(bolt.chain_falloff, full_hop * 0.5), str(bolt))
 	combat.chain_from(first, first.global_position, bolt)
 	_report("a spiral needs a neighbour", circled.is_empty() and not _build.is_known("linked_spiral")
 		and not _build.found().any(func(line): return "spiral" in String(line).to_lower()), str(_build.found()))

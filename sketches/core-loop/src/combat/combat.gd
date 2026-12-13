@@ -2682,10 +2682,11 @@ func _bolt_record(weapon: String, p: Resource, entry: Dictionary, muzzle: Vector
 		"bits": bits,
 	}
 	if source == "weapon" and record.wave_amp > 0.0 and _synergy_live("linked_spiral"):
-		record.linked_spiral = true
+		record.spiral_falloff = p.linked_spiral_falloff()
 		if record.chain_jumps == 0:
 			record.chain_jumps = 1
 			record.chain_range = Pattern.TRANSFORMERS.chain_arc.min.chain_range
+			record.chain_falloff = record.spiral_falloff
 	_evolve_record(record, p)
 	if orbitals != null:
 		orbitals.stamp_bolt(record, p)
@@ -3264,10 +3265,11 @@ func _chain(first: Node3D, from: Vector3, bolt: Dictionary, knock_scale := 0.5) 
 		effects.arc(at, to, bolt["color"])
 		_hit(next, bolt["kind"], damage, to - at, bolt["knock"] * knock_scale, "", bolt.get("source", "weapon"))
 		at = to
-	if first_jump != null and bolt.get("linked_spiral", false) and not DamageDoor.dead(first):
+	var spiral_falloff := float(bolt.get("spiral_falloff", 0.0))
+	if first_jump != null and spiral_falloff > 0.0 and not DamageDoor.dead(first):
 		var home := first.global_position
 		effects.arc(at, home, bolt.color)
-		deal_proc_hit(first, SYNERGY, damage * bolt.chain_falloff, home - at, 0.0)
+		deal_proc_hit(first, SYNERGY, damage * spiral_falloff, home - at, 0.0)
 		ctx.build.fire_synergy("linked_spiral", first, home)
 	return first_jump
 

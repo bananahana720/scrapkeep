@@ -39,6 +39,7 @@ class FakeEnemy extends Node3D:
 func _initialize() -> void:
 	_tricks()
 	_patterns()
+	_pattern_power()
 	_compositions()
 	_admission()
 	await process_frame
@@ -94,6 +95,24 @@ func _patterns() -> void:
 	var helix_power: float = BuildSheet.from_parts(["helix_drill"]).power()
 	_t.near("fan_spread one-copy power matches C7 discipline (5 * 0.65 = 3.25)", fan_power, 3.25, 0.05)
 	_t.near("helix_drill one-copy raw power stays bounded (3 * 0.75 = 2.25)", helix_power, 2.25, 0.05)
+
+
+func _pattern_power() -> void:
+	var falloff: float = Weapons.base(Weapons.RAPID_LASER).chain_falloff
+	var spiral_hop := falloff * 0.5
+	var pair := ["spiral_wave", "echo_locator"]
+	var spiral: float = BuildSheet.from_parts(["spiral_wave"]).power()
+	var linked: float = BuildSheet.from_parts(pair).power()
+	var chained: float = BuildSheet.from_parts(pair + ["chain_arc"]).power()
+	_t.near("only the two corkscrews gain a first hop and return", linked - spiral, 2.0 * (spiral_hop + spiral_hop * spiral_hop))
+	_t.near("Chain Arc keeps three full jumps and two lighter returns", chained,
+		spiral * (1.0 + falloff) + 2.0 * falloff * spiral_hop)
+	var doubles: float = BuildSheet.from_parts(pair + ["chain_arc", "chain_arc"]).power()
+	var open: float = BuildSheet.from_parts(["spiral_wave", "chain_arc", "chain_arc"]).power()
+	_t.near("each corkscrew returns once after its last jump", doubles - open, 2.0 * falloff * falloff * spiral_hop)
+	var gatling: float = BuildSheet.from_parts(["gatling_heart"]).power()
+	var volley: float = BuildSheet.from_parts(["spiral_wave", "gatling_heart"]).power()
+	_t.near("each emitted bolt advances Spool Vent", volley, spiral * gatling)
 
 
 func _compositions() -> void:
