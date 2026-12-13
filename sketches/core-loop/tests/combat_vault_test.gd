@@ -2,6 +2,7 @@ extends SceneTree
 
 # Legacy plating/third-stage rule: use the multiworld double, not the alpha route.
 
+const Enemy := preload("res://src/combat/enemy.gd")
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const StageDefs := preload("res://tests/doubles/two_world_defs.gd").FirstWorld
@@ -61,6 +62,7 @@ func _physics_process(delta: float) -> bool:
 				_report("static", _drift < 0.001 and _hits == 0,
 					"over %.0f s with the ball parked against it: moved %.4f m, player_hit %d" % [HOLD, _drift, _hits])
 				_plating_rule()
+				_crowd_anchor()
 				_plating_by_stage()
 				return _finish()
 	return false
@@ -119,6 +121,26 @@ func _plating_rule() -> void:
 	while not _vault.is_dead():
 		_combat.strike(_vault, "runner", 400.0)
 	_report("kill", _kills == ["vault"], "breaking it published enemy_killed %s" % [_kills])
+
+
+func _crowd_anchor() -> void:
+	for hz in [60, 90, 120]:
+		var cache = _combat.spawn_enemy("vault", _home + Vector3.RIGHT * 140.0)
+		var marker: Vector3 = cache.global_position
+		var drift := 0.0
+		var swaps := true
+		for tier in [Enemy.LodTier.MID, Enemy.LodTier.FAR, Enemy.LodTier.MID, Enemy.LodTier.NEAR]:
+			var close: bool = tier == Enemy.LodTier.NEAR
+			cache.set_lod_horde_context(0 if close else 40, true)
+			cache.set_lod_tier(tier)
+			cache.set_lod_separation(Vector3.RIGHT * 0.4 if tier == Enemy.LodTier.MID else Vector3.ZERO)
+			swaps = swaps and cache.is_proxy_rendered() == (not close) and cache.visual_root().visible == close
+			for tick in hz:
+				cache.step_lod_due(1.0 / float(hz), Engine.get_physics_frames() + tick + 1)
+				drift = maxf(drift, cache.global_position.distance_to(marker))
+		_report("crowd anchor", drift < 0.001 and swaps and cache.get_collision_mask_value(1),
+			"%d Hz through middle, far, middle and close: drift %.4f m, display swaps %s" % [hz, drift, swaps])
+		cache.free()
 
 
 func _plating_by_stage() -> void:

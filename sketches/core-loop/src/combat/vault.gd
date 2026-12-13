@@ -203,6 +203,11 @@ static func _asset_warning() -> void:
 		push_warning("vault: missing or malformed model; using cache fallback")
 
 
+# A cache stays on its marker even when the crowd steers or separates.
+func _move(_delta: float, _desired: Vector3) -> void:
+	pass
+
+
 func knock(_direction: Vector3, _force: float) -> void:
 	pass
 
