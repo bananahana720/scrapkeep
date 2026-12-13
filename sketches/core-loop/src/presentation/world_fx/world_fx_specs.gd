@@ -4,10 +4,12 @@ const Palette := preload("res://src/core/palette.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
 
 static var _park_fx := {}
+static var _sets := {}
 
 
 static func reset_for_tests() -> void:
 	_park_fx.clear()
+	_sets = {}
 
 
 const KIT := {
@@ -77,7 +79,7 @@ const SPECS := {
 		"lod_m": 160.0, "low": 0.5, "aabb": AABB(Vector3(-80, -6, -80), Vector3(160, 12, 160))},
 	"spill_flood_flecks": {"attach": "anchor", "shape": "dot", "blend": "mix", "level": true, "fit": true,
 		"max": 20, "life": 1.6, "speed": [0.3, 1.2], "dir": Vector3.UP, "spread": 60.0, "gravity": -3.0,
-		"size": [0.25, 0.6], "emit": {"box": Vector3(4, 0.05, 4)}, "colour": ["FOAM", "SPRAY"], "pick": "random",
+		"size": [0.25, 0.6], "emit": {"box": Vector3(4, 0.05, 4)}, "colour": "FOAM",
 		"alpha": 0.8, "lod_m": 120.0, "low": 0.5, "aabb": AABB(Vector3(-80, -6, -80), Vector3(160, 12, 160))},
 
 	"dig_haze": {"attach": "camera", "shape": "dot", "blend": "mix", "ambient": true,
@@ -442,12 +444,18 @@ static func world_sets() -> Dictionary:
 
 
 static func all_sets() -> Dictionary:
+	if not _sets.is_empty():
+		return _sets
 	var out := SETS.duplicate(true)
 	for row in ParkDefs.DEFS:
 		var park_sets: Dictionary = for_park(String(row["map"])).get("sets", {})
 		for set_id in park_sets:
 			out[set_id] = park_sets[set_id]
-	return out
+	for emitters in out.values():
+		emitters.make_read_only()
+	out.make_read_only()
+	_sets = out
+	return _sets
 
 
 static func spill_places() -> Array:

@@ -65,7 +65,7 @@ func handle(action: String, row: Dictionary, ctx: Dictionary) -> void:
 			return
 	match action:
 		"telegraph":
-			active[row.id] = {"mark": _vessel(row)}
+			active[row.id] = _vessel(row)
 		"land":
 			if not active.has(row.id):
 				return
@@ -82,7 +82,7 @@ func _footprint(row: Dictionary) -> Dictionary:
 		"half": Vector2(size[0], size[1]) * 0.5}
 
 
-func _vessel(row: Dictionary) -> Node3D:
+func _vessel(row: Dictionary) -> Dictionary:
 	var surface: EventGround.Surface = EventGround.planned_overlay(world, _plan, row.id).get("surface")
 	if surface == null:
 		surface = EventGround.overlay_surface(world, row.kind, _footprint(row))
@@ -94,27 +94,30 @@ func _vessel(row: Dictionary) -> Node3D:
 	mesh.material_override = Palette.unshaded(Palette.HAZARD)
 	mark.add_child(mesh)
 	add_child(mark)
-	return mark
+	return {"mark": mark, "floor_vertices": surface.vertices}
 
 
 func _set_down(row: Dictionary) -> void:
 	var state: Dictionary = active[row.id]
 	var mesh: MeshInstance3D = state.mark.get_node("Vessel")
-	mesh.mesh = _hull(mesh.mesh)
+	mesh.mesh = _hull(state.floor_vertices)
 	mesh.material_override = CraftPropMeshes.weathered_material(Palette.SLATE, 0.72, 0.36, 0.0, "fleet_vessel")
 
 
-func _hull(floor_mesh: ArrayMesh) -> ArrayMesh:
-	var floor_vertices: PackedVector3Array = floor_mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX]
+func _hull(floor_vertices: PackedVector3Array) -> ArrayMesh:
 	var vertices := PackedVector3Array()
 	var up := Vector3.UP * HULL_HEIGHT_M
 	for k in range(0, floor_vertices.size(), 3):
 		var a := floor_vertices[k]
 		var b := floor_vertices[k + 1]
 		var c := floor_vertices[k + 2]
-		vertices.append_array([c, b, a, a + up, b + up, c + up])
-		for edge in [[a, b], [b, c], [c, a]]:
-			vertices.append_array([edge[0], edge[1], edge[1] + up, edge[0], edge[1] + up, edge[0] + up])
+		var top_a := a + up
+		var top_b := b + up
+		var top_c := c + up
+		vertices.append_array([c, b, a, top_a, top_b, top_c,
+			a, b, top_b, a, top_b, top_a,
+			b, c, top_c, b, top_c, top_b,
+			c, a, top_a, c, top_a, top_c])
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = vertices
@@ -133,7 +136,7 @@ func _end(row: Dictionary) -> void:
 func _lift(action: String, row: Dictionary, _ctx: Dictionary) -> void:
 	match action:
 		"telegraph":
-			var mark := _vessel(row)
+			var mark: Node3D = _vessel(row).mark
 			var site: Dictionary = _sites[row.site]
 			var cage := _cage(row, world.terrain.height(site.at[0], site.at[1]))
 			cage.position = Vector3.DOWN * (CAGE_HEIGHT_M + SHAFT_DEPTH_M)
@@ -241,7 +244,7 @@ func footprint_has(row: Dictionary, point: Vector2) -> bool:
 func _zipline(action: String, row: Dictionary, _ctx: Dictionary) -> void:
 	match action:
 		"telegraph":
-			var mark := _vessel(row)
+			var mark: Node3D = _vessel(row).mark
 			var ends := zip_ends(row)
 			var line := _cable(ends[0], ends[1])
 			mark.add_child(line)

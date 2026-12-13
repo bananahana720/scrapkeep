@@ -12,7 +12,7 @@ const GameDirector := preload("res://src/world/director.gd")
 const FLEET_PATH := "res://src/world/events/fleet.gd"
 const FIXTURE := "res://tests/fixtures/park_events_fleet_rows.json"
 const EXPECTED_ENTRIES := 6
-const EXPECTED_CHECKS := 76
+const EXPECTED_CHECKS := 82
 const EXPECTED_ROUTE_OPENS := 3
 const SEED := 813
 const H := 0.05
@@ -123,6 +123,7 @@ func _run(entry: Dictionary) -> Dictionary:
 	var yaw := deg_to_rad(float(site.yaw_deg))
 	var done := false
 	var after_land := 0
+	var floor_count := 0
 	for step in 4000:
 		# No pilot lines: the test's ball is parked far away, so corridor clearance is not under test.
 		var ctx := {"clock_tier": 4, "grounded": true, "bar_s": BAR, "bar_origin_s": 0.0, "pilot_lines": []}
@@ -132,13 +133,21 @@ func _run(entry: Dictionary) -> Dictionary:
 				out.home_telegraph = game.home_live(home.id)
 				out.mark_telegraph = handler.active.has(row.id) and is_instance_valid(handler.active[row.id].mark)
 				if out.mark_telegraph:
-					out.telegraph_ground = _vessel_stats(handler.active[row.id].mark, world.terrain, centre, yaw).error
+					var warning: Node3D = handler.active[row.id].mark
+					var floor_stats := _vessel_stats(warning, world.terrain, centre, yaw)
+					out.telegraph_ground = floor_stats.error
+					floor_count = floor_stats.count
+					# The warning is disposable. Landing geometry belongs to the planned floor.
+					var proxy := ArrayMesh.new()
+					proxy.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, BoxMesh.new().get_mesh_arrays())
+					warning.get_node("Vessel").mesh = proxy
 				out.opens_telegraph_open = _open_count(events, row.route_change.opens)
 			elif fact.kind == "started" and not out.started:
 				out.started = true
 				out.home_land = game.home_live(home.id)
 				var mark: Node3D = handler.active[row.id].mark
 				var stats := _vessel_stats(mark, world.terrain, centre, yaw)
+				t.eq("%s lands a closed hull on the entire planned floor" % row.id, stats.count, floor_count * 8)
 				out.span = stats.span
 				out.thickness = stats.thickness
 				out.closes_live = _open_count(events, row.route_change.closes)

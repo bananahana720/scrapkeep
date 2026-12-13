@@ -33,6 +33,8 @@ func _run() -> void:
 
 func _table() -> void:
 	var all_sets := Specs.all_sets()
+	t.check("Shared effect sets protect their emitter lists", all_sets.is_read_only()
+		and all_sets.values().all(func(ids: Array): return ids.is_read_only()))
 	var world_sets := Specs.world_sets()
 	var used := {}
 	var programs := {}
@@ -59,6 +61,11 @@ func _table() -> void:
 			t.check("%s colour %s resolves" % [id, c], Specs.KIT.has(c) or (load("res://src/core/palette.gd") as Script).get_script_constant_map().has(c))
 		var e := Kit.build(id)
 		root.add_child(e)
+		if id == "spill_mist" or id in all_sets.spill_flood:
+			var process := e.process_material as ParticleProcessMaterial
+			t.check("%s uses the same box emitter without a colour ramp on first flood" % id,
+				process.emission_shape == ParticleProcessMaterial.EMISSION_SHAPE_BOX
+				and process.color_initial_ramp == null and process.color_ramp == null)
 		var blend: String = s.get("blend", "mix")
 		var mat := e.draw_pass_1.material as ShaderMaterial
 		programs.get_or_add(blend, {})[mat.shader] = true
