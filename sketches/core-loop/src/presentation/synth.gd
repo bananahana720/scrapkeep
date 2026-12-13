@@ -6,18 +6,38 @@ const Harmony := preload("res://src/presentation/harmony.gd")
 const RATE := Harmony.RATE
 const INV_RATE := 1.0 / Harmony.RATE
 
-static var _notes := {}
+const PAD_VOICE_LIMIT := 32
+const STAB_VOICE_LIMIT := 64
+
+static var _notes: Dictionary[String, PackedFloat32Array] = {}
 static var _lock := Mutex.new()
 static var score_step := Harmony.STEP
 static var score_transpose := 0
 static var _score_ctx := {}
+static var _chord_tables: Dictionary[String, PackedFloat64Array] = {}
+static var _pad_voices: Dictionary[int, PackedFloat64Array] = {}
+static var _stab_voices: Dictionary[int, PackedFloat64Array] = {}
 const HOLD := 90000
 
 
 static func reset_score_ctx() -> void:
 	_lock.lock()
 	_score_ctx.clear()
+	_chord_tables.clear()
+	_pad_voices.clear()
+	_stab_voices.clear()
 	_lock.unlock()
+
+
+static func voice_cache_counts() -> Dictionary:
+	_lock.lock()
+	var counts := {
+		"tables": _chord_tables.size(),
+		"pad_voices": _pad_voices.size(),
+		"stab_voices": _stab_voices.size(),
+	}
+	_lock.unlock()
+	return counts
 
 
 static func push_score_ctx(step: int, transpose: int) -> Variant:
@@ -48,9 +68,9 @@ static func _ctx_score() -> Array:
 	return [score_step, score_transpose]
 
 
-static func _cached(key: String) -> Variant:
+static func _cached(key: Variant, bank: Dictionary = _notes) -> Variant:
 	_lock.lock()
-	var hit: Variant = _notes.get(key)
+	var hit: Variant = bank.get(key)
 	_lock.unlock()
 	return hit
 
@@ -59,6 +79,14 @@ static func _store(key: String, buf: PackedFloat32Array) -> void:
 	_lock.lock()
 	_notes[key] = buf
 	_lock.unlock()
+
+
+static func _remember(bank: Dictionary, key: Variant, wave: PackedFloat64Array, limit: int = 0) -> PackedFloat64Array:
+	_lock.lock()
+	if limit == 0 or bank.size() < limit:
+		bank[key] = wave
+	_lock.unlock()
+	return wave
 
 
 static func buffer(samples: int) -> PackedFloat32Array:
@@ -333,16 +361,21 @@ const _LUT_QUARTER := 1024
 const _LUT_SCALE := float(_LUT_SIZE) / TAU
 
 
-static func _pad_lut() -> PackedFloat32Array:
-	var hit: Variant = _cached("_pad_lut")
+static func _pad_wave() -> PackedFloat64Array:
+	var hit: Variant = _cached("pad_wave", _chord_tables)
 	if hit != null:
 		return hit
 	var lut := PackedFloat32Array()
 	lut.resize(_LUT_SIZE)
 	for k in _LUT_SIZE:
 		lut[k] = sin(float(k) * TAU / float(_LUT_SIZE))
-	_store("_pad_lut", lut)
-	return lut
+	var wave := PackedFloat64Array()
+	wave.resize(_LUT_SIZE)
+	for k in _LUT_SIZE:
+		var s := lut[k]
+		var c := lut[(k + _LUT_QUARTER) & _LUT_MASK]
+		wave[k] = s + 0.68 * s * c + 0.14 * s * (3.0 - 4.0 * s * s)
+	return _remember(_chord_tables, "pad_wave", wave)
 
 
 static func _pad_swell_table() -> PackedFloat32Array:
@@ -358,33 +391,38 @@ static func _pad_swell_table() -> PackedFloat32Array:
 	return swell
 
 
+static func _pad_voice(midi: int, wave: PackedFloat64Array, swell_arr: PackedFloat32Array) -> PackedFloat64Array:
+	var hit: Variant = _cached(midi, _pad_voices)
+	if hit != null:
+		return hit
+	var n := HOLD
+	var voice := PackedFloat64Array()
+	voice.resize(n)
+	var f := Harmony.hz(midi - 12)
+	var inc1 := f * 0.9974 * INV_RATE * float(_LUT_SIZE)
+	var inc2 := f * 1.0026 * INV_RATE * float(_LUT_SIZE)
+	var p1 := float(midi % 7) * 0.41 * _LUT_SCALE
+	var p2 := float(midi % 5) * 0.67 * _LUT_SCALE
+	for i in n:
+		p1 += inc1
+		p2 += inc2
+		voice[i] = (wave[int(p1) & _LUT_MASK] + wave[int(p2) & _LUT_MASK]) * swell_arr[i]
+	return _remember(_pad_voices, midi, voice, PAD_VOICE_LIMIT)
+
+
 static func pad_chord(voicing: Array) -> PackedFloat32Array:
 	var key := "pad:%s" % str(voicing)
 	var hit: Variant = _cached(key)
 	if hit != null:
 		return hit
-	var lut := _pad_lut()
+	var wave := _pad_wave()
 	var swell_arr := _pad_swell_table()
 	var n := HOLD
 	var buf := buffer(n)
 	for midi in voicing:
-		var f := Harmony.hz(midi - 12)
-		var inc1 := f * 0.9974 * INV_RATE * float(_LUT_SIZE)
-		var inc2 := f * 1.0026 * INV_RATE * float(_LUT_SIZE)
-		var p1 := float(midi % 7) * 0.41 * _LUT_SCALE
-		var p2 := float(midi % 5) * 0.67 * _LUT_SCALE
+		var voice := _pad_voice(int(midi), wave, swell_arr)
 		for i in n:
-			p1 += inc1
-			p2 += inc2
-			var i1 := int(p1) & _LUT_MASK
-			var i2 := int(p2) & _LUT_MASK
-			var s1 := lut[i1]
-			var c1 := lut[(i1 + _LUT_QUARTER) & _LUT_MASK]
-			var v1 := s1 + 0.68 * s1 * c1 + 0.14 * s1 * (3.0 - 4.0 * s1 * s1)
-			var s2 := lut[i2]
-			var c2 := lut[(i2 + _LUT_QUARTER) & _LUT_MASK]
-			var v2 := s2 + 0.68 * s2 * c2 + 0.14 * s2 * (3.0 - 4.0 * s2 * s2)
-			buf[i] += (v1 + v2) * swell_arr[i]
+			buf[i] += voice[i]
 	var low := 0.0
 	var a := 1.0 - exp(-TAU * 1500.0 * INV_RATE)
 	for i in n:
@@ -679,32 +717,77 @@ static func organ_chord(voicing: Array) -> PackedFloat32Array:
 	return buf
 
 
+static func _stab_g(bright: bool) -> PackedFloat64Array:
+	var key := "stab_g_B" if bright else "stab_g_D"
+	var hit: Variant = _cached(key, _chord_tables)
+	if hit != null:
+		return hit
+	var n := seconds(0.6)
+	var g_arr := PackedFloat64Array()
+	g_arr.resize(n)
+	var top := 3400.0 if bright else 1050.0
+	for i in n:
+		var t := i * INV_RATE
+		var cutoff := 280.0 + top * exp(-t * 8.5)
+		g_arr[i] = 2.0 * sin(PI * cutoff * INV_RATE)
+	return _remember(_chord_tables, key, g_arr)
+
+
+static func _stab_env() -> PackedFloat64Array:
+	var hit: Variant = _cached("stab_env", _chord_tables)
+	if hit != null:
+		return hit
+	var n := seconds(0.6)
+	var env_arr := PackedFloat64Array()
+	env_arr.resize(n)
+	for i in n:
+		var t := i * INV_RATE
+		env_arr[i] = exp(-t * 3.8)
+	return _remember(_chord_tables, "stab_env", env_arr)
+
+
+static func _stab_voice(midi: int, bright: bool, g_arr: PackedFloat64Array, env_arr: PackedFloat64Array) -> PackedFloat64Array:
+	var key := midi * 2 + (1 if bright else 0)
+	var hit: Variant = _cached(key, _stab_voices)
+	if hit != null:
+		return hit
+	var n := g_arr.size()
+	var voice := PackedFloat64Array()
+	voice.resize(n)
+	var f := Harmony.hz(midi + 12)
+	var inc1 := f * 1.0042 * INV_RATE
+	var inc2 := f * 0.9958 * INV_RATE
+	var inc_sub := TAU * f * 0.5 * INV_RATE
+	var p1 := float(midi % 5) * 0.19
+	var p2 := float(midi % 7) * 0.31
+	var psub := 0.0
+	var low := 0.0
+	var band := 0.0
+	for i in n:
+		p1 = fposmod(p1 + inc1, 1.0)
+		p2 = fposmod(p2 + inc2, 1.0)
+		psub += inc_sub
+		var raw := ((2.0 * p1 - 1.0) + (2.0 * p2 - 1.0)) * 0.55
+		var g := g_arr[i]
+		low += g * band
+		band += g * (raw - low - 0.45 * band)
+		voice[i] = (low + sin(psub) * 0.2) * 0.24 * env_arr[i]
+	return _remember(_stab_voices, key, voice, STAB_VOICE_LIMIT)
+
+
 static func stab_chord(voicing: Array, bright: bool) -> PackedFloat32Array:
 	var key := "stab%s:%s" % ["B" if bright else "D", str(voicing)]
 	var hit: Variant = _cached(key)
 	if hit != null:
 		return hit
-	var n := seconds(0.6)
+	var g_arr := _stab_g(bright)
+	var env_arr := _stab_env()
+	var n := g_arr.size()
 	var buf := buffer(n)
-	var top := 3400.0 if bright else 1050.0
 	for midi in voicing:
-		var f := Harmony.hz(midi + 12)
-		var p1 := float(midi % 5) * 0.19
-		var p2 := float(midi % 7) * 0.31
-		var psub := 0.0
-		var low := 0.0
-		var band := 0.0
+		var voice := _stab_voice(int(midi), bright, g_arr, env_arr)
 		for i in n:
-			var t := i * INV_RATE
-			p1 = fposmod(p1 + f * 1.0042 * INV_RATE, 1.0)
-			p2 = fposmod(p2 + f * 0.9958 * INV_RATE, 1.0)
-			psub += TAU * f * 0.5 * INV_RATE
-			var raw := ((2.0 * p1 - 1.0) + (2.0 * p2 - 1.0)) * 0.55
-			var cutoff := 280.0 + top * exp(-t * 8.5)
-			var g := 2.0 * sin(PI * cutoff * INV_RATE)
-			low += g * band
-			band += g * (raw - low - 0.45 * band)
-			buf[i] += (low + sin(psub) * 0.2) * 0.24 * exp(-t * 3.8)
+			buf[i] += voice[i]
 	for i in n:
 		buf[i] = tanh(buf[i] * 1.15)
 	declick(normalize(buf, 0.6), 16, 800)
