@@ -233,6 +233,7 @@ var _calling := ""
 var _streak_landed_ms := -100000
 var _summary_due := -1
 var _grid_key := ""
+var _warm_grid_pending: Array[String] = []
 var _hum_voice := -1
 var _gates := {}
 var _fired_this_run := {}
@@ -1005,6 +1006,8 @@ func _process(delta: float) -> void:
 	var pframe_poll := Engine.get_physics_frames()
 	var ran_phys_poll := pframe_poll != _au_poll_pframe
 	_au_poll_pframe = pframe_poll
+	if not _warm_grid_pending.is_empty() and (not _horde_on_cached or not ran_phys_poll):
+		engine.warm_stinger(String(_warm_grid_pending.pop_back()), engine.clock)
 	var step_dt := delta
 	if _horde_on_cached and not _launch_armed and _cannon_queue.is_empty() and _ace_ahead.is_empty() and (ace == null or not ace.active()):
 		_au_horde_accum += delta
@@ -1017,7 +1020,7 @@ func _process(delta: float) -> void:
 	else:
 		_au_horde_accum = 0.0
 	_au_poll_accum += step_dt
-	var allow_poll := not _horde_on_cached or (not ran_phys_poll and _au_poll_accum >= 0.020) or _au_poll_accum >= 0.055
+	var allow_poll := not _horde_on_cached or (not ran_phys_poll and _au_poll_accum >= 0.020) or _au_poll_accum >= 0.12
 	var mid_poll := allow_poll and (_poll_step % (8 if _horde_on_cached else 4)) == 0
 	var slow_poll := allow_poll and (_poll_step % (24 if _horde_on_cached else 8)) == (4 if _horde_on_cached else 0)
 	if allow_poll:
@@ -2438,6 +2441,8 @@ func _connect_all(events) -> void:
 		else:
 			_play_site_flip("activity:%s:%d,%d" % [id, roundi(at.x), roundi(at.z)]))
 	events.synergy_discovered.connect(func(id: String, _category: String, _first: bool):
+		if TuneMoments.find_tune(id) == "":
+			return
 		if Engine.is_in_physics_frame() and is_inside_tree() and get_tree().root != null and bool(get_tree().root.get_meta("horde_active", false)):
 			call_deferred("tune_found", id)
 		else:
@@ -3942,15 +3947,20 @@ func _warm_grid_key() -> void:
 		return
 	_grid_key = now
 	var whip := SfxBank.whip_notes(motif)
-	for id in [SfxBank.grid_note_id(whip[0], whip[1]), SfxBank.grid_note_id(whip[0], whip[2]),
-			SfxBank.grid_note_id(DUNK_VOICE, DUNK_STORED_MIDI), SfxBank.grid_note_id(DUNK_VOICE, DUNK_SPENT_MIDI)]:
-		engine.warm_stinger(id, engine.clock)
+	var ids: Array[String] = [SfxBank.grid_note_id(whip[0], whip[1]), SfxBank.grid_note_id(whip[0], whip[2]),
+		SfxBank.grid_note_id(DUNK_VOICE, DUNK_STORED_MIDI), SfxBank.grid_note_id(DUNK_VOICE, DUNK_SPENT_MIDI)]
 	var row := Harmony.motif_or_first(motif)
 	for cell in row["cells"]:
-		engine.warm_stinger(SfxBank.grid_note_id(String(row["voice"]), int(cell[1])), engine.clock)
+		ids.append(SfxBank.grid_note_id(String(row["voice"]), int(cell[1])))
 	if row.has("band") and not row["cells"].is_empty():
 		var last: Array = row["cells"][row["cells"].size() - 1]
-		engine.warm_stinger(SfxBank.grid_note_id(String(row["band"]), int(last[1]) + int(row.get("band_octave", 0))), engine.clock)
+		ids.append(SfxBank.grid_note_id(String(row["band"]), int(last[1]) + int(row.get("band_octave", 0))))
+	if _horde_on_cached:
+		_warm_grid_pending = ids
+		return
+	_warm_grid_pending.clear()
+	for id in ids:
+		engine.warm_stinger(id, engine.clock)
 
 
 func _tend_kill_streak() -> void:

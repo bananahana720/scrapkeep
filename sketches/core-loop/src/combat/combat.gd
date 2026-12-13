@@ -435,6 +435,7 @@ func setup(ctx_ref) -> void:
 	if is_inside_tree() and get_tree() != null and get_tree().root != null:
 		get_tree().root.set_meta("horde_active", false)
 	horde_pool.setup(ctx.root)
+	_arc_ring()
 	AttackBudget.set_spatial_query(_query_spatial_units)
 	ground = Ground.new(ctx)
 	fleet = Fleet.new()
@@ -666,6 +667,9 @@ func setup(ctx_ref) -> void:
 		_clear_lod_roster()
 		_reaction_lean_target = null
 		_sim_tick = 0
+		_tick_counter_frame = -1
+		_tick_strikes = 0
+		_tick_kills = 0
 		_rebuild_patterns())
 	ctx.events.beacon_unsealed.connect(func(stage: int):
 		_ledger["warden_slam_hits"][str(stage)] = _warden_slam_hits
@@ -720,6 +724,7 @@ func _exit_tree() -> void:
 	spatial_hash.clear()
 	_enemy_group_dirty = true
 	_enemy_group_count = -1
+	_tick_counter_frame = -1
 	_tick_strikes = 0
 	_tick_kills = 0
 	horde_pool.clear()
@@ -832,6 +837,7 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 	if enemy.has_signal("counter_hit"):
 		enemy.counter_hit.connect(_on_player_hit.bind("warden_counter"))
 	enemy.died.connect(func(where: Vector3, scrap: int):
+		_sync_tick_counters()
 		_tick_kills += 1
 		var eb := enemy as EnemyBase
 		var source: String = eb.last_damage_source if eb != null else (String(enemy.get("last_damage_source")) if "last_damage_source" in enemy else "")
@@ -951,6 +957,7 @@ func strike(enemy: Node3D, kind: String, force: float, part := "", source := "",
 		reel = has_kit and is_reel_impact(kind, player_node.smash_landing == enemy)
 		if has_kit and (dunk > 0.0 or reel):
 			enemy.set_meta(REEL_MARK, _clock)
+	_sync_tick_counters()
 	_tick_strikes += 1
 	var hit := door.pass_hit({"enemy": enemy, "kind": kind, "force": force, "part": part, "source": source,
 		"impact": impact, "dunk": dunk, "chip": chip})
@@ -1787,21 +1794,31 @@ func discharge_preview(speed: float) -> Dictionary:
 	return burst
 
 
+var _tick_counter_frame := -1
 var _tick_strikes := 0
 var _tick_kills := 0
 
 
+func _sync_tick_counters() -> void:
+	var f := Engine.get_physics_frames()
+	if f != _tick_counter_frame:
+		_tick_counter_frame = f
+		_tick_strikes = 0
+		_tick_kills = 0
+
+
 func tick_strike_count() -> int:
+	_sync_tick_counters()
 	return _tick_strikes
 
 
 func tick_kill_count() -> int:
+	_sync_tick_counters()
 	return _tick_kills
 
 
 func _physics_process(delta: float) -> void:
-	_tick_strikes = 0
-	_tick_kills = 0
+	_sync_tick_counters()
 	if ctx == null:
 		return
 	var playing: bool = ctx.flow.in_play()
@@ -5762,6 +5779,7 @@ func _clear_fight() -> void:
 	spatial_hash.clear()
 	_enemy_group_dirty = true
 	_enemy_group_count = -1
+	_tick_counter_frame = -1
 	_tick_strikes = 0
 	_tick_kills = 0
 	horde_pool.clear()
