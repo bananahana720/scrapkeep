@@ -6,6 +6,8 @@ const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
 const ParkSites := preload("res://src/presentation/park_sites.gd")
 const Palette := preload("res://src/core/palette.gd")
+const ParkDefs := preload("res://src/core/park_defs.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const EnemyBossCraft := preload("res://src/presentation/craft/enemy_boss_craft.gd")
 
 
@@ -191,6 +193,9 @@ func _park_step() -> bool:
 		1:
 			_park_carts(_batches, _sites, _rng)
 			_park_valley_canon(_batches, _sites, _landmark_kind)
+			var floor_patch: Dictionary = ParkDefs.FLOOR_PATCHES.get(_sites.map.title, {})
+			if floor_patch.has("cartway"):
+				_build_bank_hoist(_scenery, _sites, floor_patch.cartway)
 			_phase = 2
 		2:
 			_flush(_scenery, _batches)
@@ -799,6 +804,138 @@ func _park_valley_canon(batches: Dictionary, sites: ParkSites, landmark_kind: St
 			[Vector2(-10.0, 18.0), Vector2(-58.0, 95.0), Vector2(-12.0, 148.0), Vector2(62.0, 196.0),
 				Vector2(44.0, 272.0), Vector2(12.0, 310.0)],
 		])
+
+
+# The ridge hides the relay until the rider has already turned. A quarry hoist
+# carries its coil over the high bank. The downhill chute stays open on the right.
+func _build_bank_hoist(scenery: Node3D, sites: ParkSites, cartway: Dictionary) -> void:
+	var foot: Vector2 = cartway.foot
+	if not sites.clear(foot, 1.0):
+		return
+	var hoist := MeshInstance3D.new()
+	hoist.name = "RidgeHoist"
+	var rig := RidgeHoist.new()
+	hoist.mesh = PropMeshes.cached_mesh("ridge_hoist", rig.build)
+	hoist.position = Vector3(foot.x, sites.height(foot) - 0.45, foot.y)
+	hoist.rotation.y = deg_to_rad(cartway.yaw_deg)
+	scenery.add_child(hoist)
+	GraphicsPreset.register_scenery(hoist)
+	_bank_ruts(scenery, sites, cartway.bends)
+
+
+# Wheel wear follows the cut between the two basalt piers, then fades on the bench.
+func _bank_ruts(scenery: Node3D, sites: ParkSites, bends: Array) -> void:
+	var path := Curve3D.new()
+	for i in bends.size():
+		var tangent: Vector3 = (bends[mini(i + 1, bends.size() - 1)] - bends[maxi(0, i - 1)]) / 6.0
+		path.add_point(bends[i], -tangent, tangent)
+	path.bake_interval = 0.5
+	var length := path.get_baked_length()
+	var mesh := SurfaceTool.new()
+	mesh.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var cursor := 0
+	for side in [-1.0, 1.0]:
+		var previous := -1
+		for sample in range(ceili(length) + 1):
+			var d := minf(float(sample), length)
+			var mid := path.sample_baked(d)
+			var along := (path.sample_baked(minf(d + 0.5, length)) - path.sample_baked(maxf(0.0, d - 0.5))).normalized()
+			var normal := along.cross(Vector3.UP).normalized()
+			var fade := smoothstep(0.0, 13.0, d) * smoothstep(0.0, 18.0, length - d)
+			var rubbed := fade * (0.39 + 0.13 * sin(d * 0.57 + side) + 0.1 * cos(d * 1.39 + 2.0 * side) + 0.08 * cos(d * 2.69))
+			var first := cursor
+			cursor += 5
+			for band in range(5):
+				var shift: float = float(side) * (1.28 + 0.14 * sin(d * 0.32)) + [-0.87, -0.43, -0.08, 0.31, 0.74][band]
+				var point := mid + normal * shift
+				var p := Vector2(point.x, point.z)
+				point.y += sites.height(p)
+				var tint := Color("eab271") if band != 2 else Color("bd8151")
+				tint.a = rubbed * [0.0, 0.86, 0.55, 1.0, 0.0][band]
+				mesh.set_color(tint)
+				mesh.set_normal(Vector3.UP)
+				mesh.set_uv(p / 9.0)
+				mesh.add_vertex(point)
+			if previous >= 0:
+				for j in 4:
+					for vertex in [previous + j, first + j, first + j + 1, previous + j, first + j + 1, previous + j + 1]:
+						mesh.add_index(vertex)
+			previous = first
+	var mat := StandardMaterial3D.new()
+	mat.vertex_color_use_as_albedo = true
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
+	mat.albedo_texture = load("res://assets/textures/pbr/nb3_w2_cinder_slag_albedo.png")
+	mat.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	# Keep the polished ore dust distinct where the cliff shadows the bench.
+	mat.emission_enabled = true
+	mat.emission = Color("946236")
+	mat.emission_texture = mat.albedo_texture
+	var view := MeshInstance3D.new()
+	view.name = "RidgeCartWear"
+	view.mesh = mesh.commit()
+	view.material_override = mat
+	view.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	scenery.add_child(view)
+	GraphicsPreset.register_scenery(view)
+
+
+class RidgeHoist extends RefCounted:
+	enum {IRON, PAINT, BRASS, TRIM, COIL}
+	var layers: Array[SurfaceTool] = []
+
+	func build() -> ArrayMesh:
+		var finishes := [
+			PropMeshes.weathered_material(Palette.CHARCOAL, 0.74, 0.35, 0.0, "hoist_iron"),
+			PropMeshes.weathered_material(Color("48827e"), 0.68, 0.25, 0.10, "hoist_enamel"),
+			PropMeshes.weathered_material(Color("de8b47"), 0.64, 0.36, 0.14, "hoist_brass"),
+			PropMeshes.weathered_material(Color("f7d693"), 0.77, 0.2, 0.36, "hoist_trim"),
+			PropMeshes.weathered_material(Palette.ARC, 0.82, 0.1, 1.5, "hoist_coil", false),
+		]
+		for finish in finishes:
+			var surface := SurfaceTool.new()
+			surface.begin(Mesh.PRIMITIVE_TRIANGLES)
+			surface.set_material(finish)
+			layers.append(surface)
+		# Flared feet, X braces, a counterweight and a stayed boom.
+		for side in [-1.0, 1.0]:
+			var x: float = side * 1.5
+			box(IRON, Vector3(x, 0.50, 0), Vector3(1.42, 1.55, 2.55))
+			box(TRIM, Vector3(x, 1.18, 0), Vector3(1.52, 0.28, 2.65))
+			for face in [-0.77, 0.77]:
+				beam(PAINT, Vector3(x, 1.1, face), Vector3(side * 0.74, 6.38, face), 0.58, 0.52)
+				beam(BRASS, Vector3(x, 1.6, face), Vector3(-side * 0.95, 5.96, face), 0.19, 0.26)
+			beam(IRON, Vector3(-2.55, 6.41, side * 0.47), Vector3(0, 9.84, side * 0.47), 0.16, 0.16)
+			beam(IRON, Vector3(0, 9.84, side * 0.47), Vector3(6.52, 8.0, side * 0.47), 0.14, 0.14)
+		box(IRON, Vector3(0, 5.97, 0), Vector3(3.55, 0.56, 2.5))
+		box(BRASS, Vector3(0, 7.9, 0), Vector3(0.63, 4.42, 1.22))
+		box(PAINT, Vector3(-2.25, 5.8, 0), Vector3(1.4, 1.64, 2.1))
+		beam(BRASS, Vector3(-3.05, 6.42, 0), Vector3(6.94, 8.08, 0), 0.89, 1.52)
+		beam(TRIM, Vector3(-3.03, 6.86, 0), Vector3(6.95, 8.52, 0), 0.18, 1.62)
+		var pulley := PropMeshes.sluice_wheel()
+		for side in [-1.0, 1.0]:
+			var front := Basis(Vector3.RIGHT, side * PI * 0.5)
+			layers[TRIM].append_from(pulley, 0, Transform3D(front, Vector3(0, 6.6, side * 1.32)))
+			layers[IRON].append_from(pulley, 0, Transform3D(front.scaled(Vector3.ONE * 0.67), Vector3(6.35, 8.08, side * 0.86)))
+			box(IRON, Vector3(6.05 + side * 0.56, 7.11, 0), Vector3(0.13, 2.15, 0.13))
+		var ring := PropMeshes.relay_beacon_collar()
+		box(IRON, Vector3(6.05, 5.4, 0), Vector3(1.75, 1.87, 1.75))
+		for i in 5:
+			var metal := i == 0 or i == 4
+			var scale := 0.94 if metal else 0.85
+			var at := Vector3(6.05, 4.49 + float(i) * 0.455, 0)
+			layers[BRASS if metal else COIL].append_from(ring, 0, Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * scale), at))
+		var mesh := ArrayMesh.new()
+		for layer in layers:
+			layer.commit(mesh)
+		return mesh
+
+	func box(slot: int, at: Vector3, size: Vector3, basis := Basis.IDENTITY) -> void:
+		layers[slot].append_from(PropMeshes.bevel_prop_box(size), 0, Transform3D(basis, at))
+
+	func beam(slot: int, start: Vector3, end: Vector3, width: float, depth: float) -> void:
+		var axis := end - start
+		box(slot, (start + end) * 0.5, Vector3(width, axis.length(), depth), Basis(Quaternion(Vector3.UP, axis.normalized())))
 
 
 func _place_moab_arches(batches: Dictionary, sites: ParkSites) -> void:

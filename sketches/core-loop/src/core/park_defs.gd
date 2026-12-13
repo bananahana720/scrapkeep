@@ -63,6 +63,17 @@ const PRESSURE := [
 ]
 
 const QUARRY_GROUND := {"maps": ["w2_cinder_slag", "w2_basalt_strata"], "metres": [10.0, 8.0], "tint": Color(0.63, 0.88, 1.0)}
+const SINKHOLE_GROUND := {"maps": QUARRY_GROUND.maps, "metres": QUARRY_GROUND.metres, "tint": Color(1.0, 0.94, 0.88)}
+# Heights are surface offsets. The raised channel skin gives way to bare rock at the bend.
+const SINKHOLE_CARTWAY := {
+	"foot": Vector2(-520, -606), "yaw_deg": -78.0,
+	"bends": [
+		Vector3(-583, 0.26, -668), Vector3(-569, 0.26, -649), Vector3(-553, 0.26, -623),
+		Vector3(-543, 0.26, -606), Vector3(-534, 0.26, -596), Vector3(-525, 0.26, -593),
+		Vector3(-516, 0.26, -596), Vector3(-505, 0.12, -603), Vector3(-492, 0.12, -605),
+		Vector3(-476, 0.12, -603), Vector3(-462, 0.12, -598),
+	],
+}
 const SKY_GROUND := {"deck_lanes": true, "maps": ["w3_aerial_deck", "w3_cloud_stone"], "metres": [24.0, 12.0], "tint": Color(0.88, 0.94, 1.0)}
 # Broad, straight plates at the lookout, tapering into the haul ruts by the lip.
 const LOOKOUT_DECK := [
@@ -73,7 +84,7 @@ const FLOOR_PATCHES := {
 	"park_dam": {"scour": Color(0.72, 0.64, 0.57), "stain": Color(0.88, 0.76, 0.64), "scour_scale": 0.05, "stain_scale": 0.11},
 	"park_flume": {"scour": Color(0.74, 0.66, 0.58), "stain": Color(0.89, 0.78, 0.66), "scour_scale": 0.05, "stain_scale": 0.10},
 	"park_pit": {"ground": QUARRY_GROUND, "scour": Color(0.52, 0.60, 0.69), "stain": Color(0.71, 0.76, 0.83), "scour_scale": 0.045, "stain_scale": 0.095},
-	"park_sinkhole": {"ground": QUARRY_GROUND, "scour": Color(0.52, 0.60, 0.69), "stain": Color(0.71, 0.76, 0.83), "scour_scale": 0.048, "stain_scale": 0.10},
+	"park_sinkhole": {"ground": SINKHOLE_GROUND, "cartway": SINKHOLE_CARTWAY, "scour": Color(0.61, 0.62, 0.66), "stain": Color(0.82, 0.80, 0.76), "scour_scale": 0.048, "stain_scale": 0.10},
 	"park_islands": {"ground": SKY_GROUND, "aprons": LOOKOUT_DECK, "scour": Color(0.61, 0.71, 0.78), "stain": Color(0.81, 0.87, 0.96), "scour_scale": 0.05, "stain_scale": 0.11},
 	"park_crown": {"ground": SKY_GROUND, "scour": Color(0.61, 0.71, 0.78), "stain": Color(0.81, 0.87, 0.96), "scour_scale": 0.052, "stain_scale": 0.115},
 }

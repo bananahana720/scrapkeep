@@ -1670,7 +1670,7 @@ static func _anchor_mesh(path: String) -> Array:
 		var original := source.mesh.surface_get_material(0)
 		var slot := String(original.resource_name) if original != null else ""
 		if RecipeProps.is_slot_role(slot):
-			out[1] = RecipeProps.slot_material(slot)
+			out[1] = RecipeProps.slot_material(slot, String(source.name))
 		break
 	scene.free()
 	_anchor_meshes[path] = out

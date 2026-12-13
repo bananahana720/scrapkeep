@@ -279,7 +279,8 @@ static func dress_floor(render: Node3D, id: String) -> void:
 	var ground: Dictionary = row.get("ground", {})
 	var base: Dictionary = MaterialSlots.row("ground")
 	var ids: Array = ground.get("maps", [base.textures.floor_map, base.textures.strata_map])
-	if render.assets.get_texture_count() == 0 or render.assets.get_texture(0).name != ids[0]:
+	if render.assets.get_texture_count() == 0 or render.assets.get_texture(0).name != ids[0] \
+			or (not ground.is_empty() and not render.assets.get_texture(0).albedo_color.is_equal_approx(ground.tint)):
 		var metres: Array = ground.get("metres", [GROUND_FLOOR_METRES, float(base.triplanar_scale)])
 		render.assets = ground_assets(ids, metres, ground)
 	var material: Object = render.material
