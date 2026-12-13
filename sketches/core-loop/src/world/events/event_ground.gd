@@ -83,7 +83,24 @@ class OverlayMap:
 		if not profiles.has(id):
 			return source.overlay_height(id, x, z, ground)
 		var p: Dictionary = profiles[id]
-		if not ParkMap.footprint_contains(p.site, Vector2(x, z)):
+		if not p.has("_cx"):
+			var site: Dictionary = p.site
+			var half := ParkMap.footprint_half_extents(site)
+			var yaw := deg_to_rad(float(site["yaw_deg"]))
+			p["_cx"] = float(site["at"][0])
+			p["_cz"] = float(site["at"][1])
+			p["_hx"] = half.x
+			p["_hz"] = half.y
+			p["_r2"] = half.length_squared() + 0.01
+			p["_cos"] = cos(yaw)
+			p["_sin"] = sin(yaw)
+		var dx := x - float(p["_cx"])
+		var dz := z - float(p["_cz"])
+		if dx * dx + dz * dz > float(p["_r2"]):
+			return -INF
+		var c := float(p["_cos"])
+		var s := float(p["_sin"])
+		if absf(dx * c - dz * s) > float(p["_hx"]) or absf(dx * s + dz * c) > float(p["_hz"]):
 			return -INF
 		return p.surface.height(Vector2(x, z))
 

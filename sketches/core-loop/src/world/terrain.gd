@@ -490,7 +490,7 @@ func height(x: float, z: float) -> float:
 	if overlays.is_empty():
 		return h
 	var ground := h
-	var m = map()
+	var m = maps[_sample_stage - 1]
 	for id in overlays:
 		h = maxf(h, m.overlay_height(id, x, z, ground))
 	return h

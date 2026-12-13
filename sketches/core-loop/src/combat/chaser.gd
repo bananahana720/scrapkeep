@@ -110,6 +110,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	_parts_off_rest = false
 	_base_color = Palette.RUST
 	if _mesh != null and is_instance_valid(_mesh):
+		_steers_far_mesh = _mesh
 		_mesh.rotation = Vector3.ZERO
 		for part_name in _pose_parts:
 			var part: Dictionary = _pose_parts[part_name]
@@ -127,6 +128,7 @@ func setup(target_ref, terrain_ref, root_ref, live_ref: Callable, threat: float,
 	add_child(col_shape)
 	_mesh = Node3D.new()
 	_mesh.name = "ChaserBody"
+	_steers_far_mesh = _mesh
 	_visual_parent().add_child(_mesh)
 	var arch_body := EnemyModelKit.shared_archetype_material("chaser_body", {
 		"use_vertex_color": true,
@@ -166,6 +168,7 @@ func reset_for_pool() -> void:
 	air_parries = 0
 	landed_attack = ""
 	if _mesh != null and is_instance_valid(_mesh):
+		_steers_far_mesh = _mesh
 		_mesh.rotation = Vector3.ZERO
 		for part_name in _pose_parts:
 			var part: Dictionary = _pose_parts[part_name]
@@ -627,7 +630,9 @@ func _move(delta: float, desired: Vector3) -> void:
 	# Moving the hull submits its proxy immediately, including scheduled FAR steps.
 	if lod_tier != LodTier.NEAR and desired != Vector3.ZERO and desired != _lod_steer and is_instance_valid(_mesh):
 		var local := global_basis.transposed() * desired
-		_mesh.rotation.y = atan2(-local.x, -local.z)
+		var yaw := atan2(-local.x, -local.z)
+		if absf(angle_difference(_mesh.rotation.y, yaw)) > 0.005:
+			_mesh.rotation.y = yaw
 	super._move(delta, desired)
 
 

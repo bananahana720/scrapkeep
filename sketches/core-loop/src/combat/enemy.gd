@@ -18,6 +18,7 @@ const WindupPoses := preload("res://src/presentation/windup_poses.gd")
 const EnemyGait := preload("res://src/presentation/enemy_gait.gd")
 const InstanceBuffer := preload("res://src/core/instance_buffer.gd")
 const HordePool := preload("res://src/combat/horde_pool.gd")
+const _Sight := preload("res://src/combat/sight.gd")
 const _Roster := preload("res://src/combat/roster.gd")
 const _EliteAffixes := preload("res://src/combat/elite_affixes.gd")
 
@@ -69,6 +70,7 @@ const PHASE_CANCELLED := _TelegraphRecord.PHASE_CANCELLED
 const FACTS_UNMAPPED := {}
 static var _attack_serial := 0
 static var _variables_by_script := {}
+static var _standard_far_by_script := {}
 static var _arrival_los_cache := {}
 static var _crack_mat: StandardMaterial3D = null
 static var _ink_70m: ShaderMaterial = null
@@ -209,11 +211,18 @@ var _arrival_seen_s := 0.0
 var _arrival_was_visible := false
 var _arrival_points := PackedVector3Array()
 
+const SPATIAL_UNSET := 0x7FFFFFFF
+
 var lod_tier := LodTier.NEAR
 var pooled_archetype := false
 var is_swarm := false
 var _is_priority := false
 var _movement_index: RefCounted
+var _spatial_cx := SPATIAL_UNSET
+var _spatial_cz := SPATIAL_UNSET
+var _spatial_inv_cell := 0.125
+var _standard_far_move := true
+var _steers_far_mesh: Node3D = null
 var _lod_manual_tick := false
 var _lod_steer := Vector3.ZERO
 var _has_phys_proc := false
@@ -542,6 +551,7 @@ func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_r
 	_lod_motion_dt = 0.0
 	_lod_steer = Vector3.ZERO
 	_has_phys_proc = has_method("_physics_process")
+	_standard_far_move = _is_standard_far_script(get_script())
 	_lod_separation = Vector3.ZERO
 	target = target_ref
 	terrain = terrain_ref
@@ -1039,6 +1049,7 @@ func reset_for_pool() -> void:
 				if is_instance_valid(mark):
 					mark.free()
 	set_proxy_rendered(false)
+	clear_spatial_cell()
 	_lod_physics_paused = false
 	_hitstop_frozen = false
 	_knock = Vector3.ZERO
@@ -1072,6 +1083,7 @@ func reset_for_pool() -> void:
 	_lod_motion_dt = 0.0
 	_lod_steer = Vector3.ZERO
 	_has_phys_proc = has_method("_physics_process")
+	_standard_far_move = _is_standard_far_script(get_script())
 	_lod_separation = Vector3.ZERO
 	_lod_horde_rank = 0
 	_lod_horde_active = false
@@ -1595,15 +1607,40 @@ func _add_crack(parent: Node3D, at: Vector3, size := 0.9) -> Node3D:
 	return glyph
 
 
+func is_tracking_movement(index: RefCounted) -> bool:
+	return _movement_index == index
+
+
+func set_spatial_cell(cx: int, cz: int) -> void:
+	_spatial_cx = cx
+	_spatial_cz = cz
+
+
+func clear_spatial_cell() -> void:
+	_spatial_cx = SPATIAL_UNSET
+	_spatial_cz = SPATIAL_UNSET
+
+
 func track_movement(index: RefCounted) -> void:
 	_movement_index = index
-	set_notify_local_transform(index != null)
+	if index != null:
+		_spatial_inv_cell = 1.0 / float(index.cell_size)
+		if index.has_method("sync_tracked_cell"):
+			index.sync_tracked_cell(self)
+		else:
+			clear_spatial_cell()
+	else:
+		clear_spatial_cell()
+	set_notify_local_transform(index != null or is_instance_valid(_proxy))
 
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_LOCAL_TRANSFORM_CHANGED:
-		if _movement_index != null and is_inside_tree():
-			_movement_index.relocate(self)
+		if is_inside_tree():
+			if _movement_index != null and _spatial_cx != SPATIAL_UNSET:
+				var gp := global_position
+				if floori(gp.x * _spatial_inv_cell) != _spatial_cx or floori(gp.z * _spatial_inv_cell) != _spatial_cz:
+					_movement_index.relocate(self)
 			if is_instance_valid(_proxy):
 				_proxy.follow(self)
 	elif what == NOTIFICATION_READY:
@@ -1869,6 +1906,62 @@ func step_lod_due(tick_dt: float, slot_tick: int) -> void:
 		_step_scheduled(tick_dt, slot_tick, due)
 
 
+func step_lod_due_fast(tick_dt: float, slot_tick: int, player_ref, ball_pos: Vector3,
+		flow_cb: Callable, flow_live: bool, uncloaked: bool) -> void:
+	if _dead or _hitstop_frozen or lod_tier == LodTier.NEAR or _is_priority:
+		return
+	if (_telegraph != null and is_instance_valid(_telegraph)) or not _atk.is_empty() or is_physics_processing():
+		_sync_step_rate()
+	if not _lod_physics_paused:
+		return
+	if slot_tick == _lod_last_step_tick or slot_tick == _lod_manual_frame:
+		return
+	if lod_tier == LodTier.FAR and _standard_far_move and _clips_tried and _knock == Vector3.ZERO and _rally_left <= 0.0:
+		var ticks := maxi(1, slot_tick - _lod_last_step_tick) if _lod_last_step_tick >= 0 else 1
+		_lod_last_step_tick = slot_tick
+		_lod_manual_frame = slot_tick
+		var elapsed := minf(float(ticks) * tick_dt, 0.70)
+		_bait_clock += elapsed
+		if _soaked_left > 0.0:
+			_soaked_left = maxf(0.0, _soaked_left - elapsed)
+		var pos := global_position
+		var desired := Vector3.ZERO
+		if target != null:
+			var in_play_now: bool = flow_live if live == flow_cb else (not live.is_valid() or bool(live.call()))
+			if in_play_now:
+				var bpos: Vector3 = ball_pos if (target == player_ref or (uncloaked and target is _Sight and target.player == player_ref)) else target.ball_position()
+				var dx := bpos.x - pos.x
+				var dz := bpos.z - pos.z
+				var d2 := dx * dx + dz * dz
+				if d2 > 1.0:
+					var scale_d := 4.5 / sqrt(d2)
+					desired = Vector3(dx * scale_d, 0.0, dz * scale_d)
+		if _steers_far_mesh != null and desired != Vector3.ZERO and is_instance_valid(_steers_far_mesh):
+			var local := global_basis.transposed() * desired
+			var yaw := atan2(-local.x, -local.z)
+			if absf(angle_difference(_steers_far_mesh.rotation.y, yaw)) > 0.005:
+				_steers_far_mesh.rotation.y = yaw
+		var horiz := desired + _lod_separation if accepts_crowd_steering else Vector3.ZERO
+		var vy := velocity.y
+		pos.x += horiz.x * elapsed
+		pos.z += horiz.z * elapsed
+		var floor_y: float = terrain.height(pos.x, pos.z) + half_height if terrain != null else pos.y
+		if vy > 0.0 or pos.y > floor_y + 0.05:
+			vy -= GRAVITY * elapsed
+			pos.y += vy * elapsed
+			if pos.y <= floor_y:
+				pos.y = floor_y
+				vy = 0.0
+		else:
+			pos.y = floor_y
+			vy = 0.0
+		velocity = Vector3(horiz.x, vy, horiz.z)
+		global_position = pos
+		return
+	var due := lod_tier == LodTier.FAR or (slot_tick + 2) % 16 == _unit_serial % 16
+	_step_scheduled(tick_dt, slot_tick, due)
+
+
 func _step_scheduled(tick_dt: float, slot_tick: int, due: bool) -> void:
 	if slot_tick == _lod_last_step_tick or slot_tick == _lod_manual_frame:
 		return
@@ -1953,6 +2046,28 @@ func set_proxy_rendered(proxied: bool) -> void:
 		_status_rig.visible = false
 	if is_instance_valid(_elite_cue) and _elite_cue.visible != want_vis:
 		_elite_cue.visible = want_vis
+	set_notify_local_transform(_movement_index != null or is_instance_valid(_proxy))
+
+
+static func _is_standard_far_script(script: Script) -> bool:
+	if script == null:
+		return true
+	if _standard_far_by_script.has(script):
+		return bool(_standard_far_by_script[script])
+	var standard := true
+	var cur := script
+	while cur != null and cur.resource_path != "res://src/combat/enemy.gd":
+		if cur.resource_path != "res://src/combat/chaser.gd":
+			for m in cur.get_script_method_list():
+				var mname := String(m["name"])
+				if mname == "_move" or mname == "_move_body" or mname == "_move_distant":
+					standard = false
+					break
+		if not standard:
+			break
+		cur = cur.get_base_script()
+	_standard_far_by_script[script] = standard
+	return standard
 
 
 func is_proxy_rendered() -> bool:
@@ -2788,6 +2903,7 @@ static func reset_for_tests() -> void:
 	_heat_wisp_mesh_cache = null
 	_attack_serial = 0
 	_variables_by_script.clear()
+	_standard_far_by_script.clear()
 	_plate_shaders.clear()
 	_status_mats.clear()
 	_frame_mask = null

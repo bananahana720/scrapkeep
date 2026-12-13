@@ -17,6 +17,9 @@ func _init(p_cell_size := DEFAULT_CELL_SIZE) -> void:
 
 
 func clear() -> void:
+	for node in _all:
+		if is_instance_valid(node) and node is EnemyBase and (node as EnemyBase).is_tracking_movement(self):
+			(node as EnemyBase).clear_spatial_cell()
 	_cells.clear()
 	_all.clear()
 	_all_idx.clear()
@@ -67,6 +70,8 @@ func _enter_cell(node: Node3D, id: int, cell: Vector2i) -> void:
 		(_cells[cell] as Array).append(node)
 	else:
 		_cells[cell] = [node]
+	if node is EnemyBase and (node as EnemyBase).is_tracking_movement(self):
+		(node as EnemyBase).set_spatial_cell(cell.x, cell.y)
 
 
 func _leave_cell(node: Node3D, cell: Vector2i) -> void:
@@ -85,6 +90,8 @@ func remove(enemy) -> void:
 	var cell: Vector2i = _node_cell[id]
 	_node_cell.erase(id)
 	_leave_cell(enemy, cell)
+	if enemy is EnemyBase and (enemy as EnemyBase).is_tracking_movement(self):
+		(enemy as EnemyBase).clear_spatial_cell()
 	if _all_idx.has(id):
 		var idx: int = _all_idx[id]
 		_all_idx.erase(id)
@@ -103,6 +110,15 @@ func all() -> Array:
 
 func size() -> int:
 	return _all.size()
+
+
+func sync_tracked_cell(enemy: EnemyBase) -> void:
+	var cell = _node_cell.get(enemy.get_instance_id())
+	if cell != null:
+		var c: Vector2i = cell
+		enemy.set_spatial_cell(c.x, c.y)
+	else:
+		enemy.clear_spatial_cell()
 
 
 func separation_for(pos: Vector3, radius: float, pad: float, exclude: Node3D) -> Vector3:

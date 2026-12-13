@@ -2010,16 +2010,21 @@ func _step_horde_lod(delta: float, enemies: Array) -> void:
 		return
 	var tick := Engine.get_physics_frames()
 	var horde_on := enemies.size() > HORDE_NEAR_CAP
+	var player_ref = ctx.get("player") if ctx != null else null
+	var ball: Vector3 = player_ref.ball_position() if player_ref != null else Vector3.ZERO
+	var flow_ref = ctx.get("flow") if ctx != null else null
+	var flow_cb := Callable(flow_ref, "in_play") if flow_ref != null else Callable()
+	var flow_live: bool = flow_ref == null or bool(flow_ref.in_play())
+	var uncloaked: bool = cloak_left <= 0.0
 	for eb in _lod_candidates:
 		if not is_instance_valid(eb):
 			continue
 		if eb.lod_tier != EnemyBase.LodTier.NEAR:
-			eb.step_lod_due(delta, tick)
+			eb.step_lod_due_fast(delta, tick, player_ref, ball, flow_cb, flow_live, uncloaked)
 		elif horde_on:
 			eb.step_near_due(delta, tick)
 	var count_changed := enemies.size() != _lod_last_count
 	var elapsed := tick - _lod_last_rank_tick
-	var ball: Vector3 = ctx.player.ball_position()
 	var do_rank := _lod_candidates.is_empty() or elapsed >= 10 or _lod_rank_at.distance_squared_to(ball) > 25.0 \
 		or (count_changed and (elapsed >= 4 or enemies.size() <= HORDE_NEAR_CAP))
 	if do_rank:
