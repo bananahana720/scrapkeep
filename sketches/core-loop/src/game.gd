@@ -109,6 +109,7 @@ var bot_driven := false:
 			run.bot_driven = value
 var table := ""
 var ground_behind_menu := false
+var _park_covered := false
 var dev := false:
 	set(value):
 		dev = value
@@ -181,8 +182,21 @@ var experimental_override := false
 
 func _ready() -> void:
 	# With the card up, Boot drives the same setup over several frames.
-	if not has_meta(&"intro_hold"):
+	if has_meta(&"intro_hold"):
+		cover_park(true)
+	else:
 		prepare()
+
+
+# The card and title deck cover the chase camera. Only undo our own change.
+func cover_park(covered: bool) -> void:
+	if covered == _park_covered:
+		return
+	var view := get_viewport()
+	if covered and view.disable_3d:
+		return
+	_park_covered = covered
+	view.disable_3d = covered
 
 
 func prepare(report := Callable()) -> void:
@@ -791,6 +805,7 @@ func pilot_unlocked(def) -> bool:
 
 
 func _exit_tree() -> void:
+	cover_park(false)
 	slow_motion(1.0)
 	_unfreeze_frozen_targets()
 	_end_hit_stop()
@@ -1117,6 +1132,7 @@ func stamp_launch_take(part_id: String) -> void:
 
 
 func pick_pilot(index: int) -> void:
+	cover_park(false)
 	launch_take.live = _take_live()
 	launch_take.play(func():
 		if flow.state_name() == "class_select":

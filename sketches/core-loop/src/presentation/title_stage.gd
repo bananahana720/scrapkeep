@@ -162,6 +162,7 @@ func show_flow(state: String) -> void:
 	active = state in ["title", "class_select"] and not camp_walk
 	_layer.visible = active
 	stage.visible = active
+	_ctx.root.cover_park(active)
 	if state != "title" and intro_playing():
 		intro.skip()
 	_sync_dressing()

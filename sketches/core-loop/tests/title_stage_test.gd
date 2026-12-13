@@ -21,6 +21,8 @@ func _run() -> void:
 			return
 		root.size = Vector2i(1600, 900)
 		DirAccess.make_dir_recursive_absolute(_capture_dir)
+	var was_disabled := root.disable_3d
+	root.disable_3d = false
 	var game := Game.new()
 	game.test_mode = true
 	game.table = "alpha"
@@ -31,9 +33,20 @@ func _run() -> void:
 	var display = game.presentation.get_node_or_null("TitleStage")
 	if not _t.check("title stage exists", display != null):
 		game.free()
+		root.disable_3d = was_disabled
 		quit(_t.verdict())
 		return
 	_t.check("title stage is shown", display.active and display.stage.visible and display._layer.visible)
+	_t.check("the full-screen deck alone renders while the park builds", root.disable_3d and not display.viewport.disable_3d)
+	display.set_camp_walk(true)
+	_t.check("walking in camp restores the main view", not root.disable_3d)
+	root.disable_3d = true
+	display.set_camp_walk(false)
+	display.set_camp_walk(true)
+	_t.check("the title leaves an already disabled viewport alone", root.disable_3d)
+	root.disable_3d = false
+	display.set_camp_walk(false)
+	_t.check("returning to the menu covers the park again", root.disable_3d)
 	_t.eq("baseline alpha title body count preserved", _bodies(root), 61)
 	_t.eq("stage has no collision objects", _colliders(display), 0)
 	# W1-47: the deck is the game's finished models, never shapes built in code (the audit counted 20).
@@ -79,11 +92,13 @@ func _run() -> void:
 	game.flow.press_start()
 	_t.eq("opens class select", game.flow.state_name(), "class_select")
 	_t.check("class select retains title stage", display.active and display.stage.visible and display._layer.visible)
+	_t.check("pilot select still draws only the deck", root.disable_3d)
 	await _capture(game, "class-select")
 	game.flow.choose_class(0)
 	_t.check("class choice starts a run", game.flow.in_play())
 	_t.check("play hides stage and backdrop", not display.active and not display.stage.visible and not display._layer.visible)
 	_t.check("play disables stage render and motion", not display.is_processing() and display.viewport.render_target_update_mode == SubViewport.UPDATE_DISABLED)
+	_t.check("play draws the chase camera", not root.disable_3d)
 	_t.eq("play keeps chase camera", game.camera.cam.get_instance_id(), main_camera)
 	game.flow.show_title()
 	_t.check("return to title restores stage", display.active and display.stage.visible and display._layer.visible)
@@ -100,6 +115,8 @@ func _run() -> void:
 		_t.check(def.id + " faces the camera even between glances", -actor.basis.z.normalized().dot(toward_camera) >= 0.8)
 		_t.check(def.id + " leaves the menu side free", display.camera.unproject_position(actor.global_position).x > display.viewport.size.x * 0.55)
 	game.free()
+	_t.check("closing from the menu restores the main view", not root.disable_3d)
+	root.disable_3d = was_disabled
 	await process_frame
 	quit(_t.verdict())
 
