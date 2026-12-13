@@ -1,4 +1,3 @@
-# 2026-10-12 (PC-SABLE round 7): Pin 50 checks, adding a closed-guard hold across cast and Q reads.
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
@@ -6,8 +5,23 @@ const BotDriver := preload("res://tools/bot_driver.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const T := preload("res://tests/support/t.gd")
-const EXPECTED_CHECKS := 50
+const EXPECTED_CHECKS := 55
 const DT := 1.0 / 90.0
+
+class AnchorDriver extends BotDriver:
+	func latch(guard: Node3D) -> void:
+		_anchor_bite(guard, game.player.ball_position())
+		_cast_hands()
+		source.hold["harpoon_held"] = true
+
+	func try_bank() -> bool:
+		_line_hands()
+		return _cast_phase != ""
+
+	func play_cast() -> void:
+		_line_hands()
+		_cast_hands()
+
 
 var _t := T.new("sable_bot_hands_test")
 var _game
@@ -42,7 +56,7 @@ func _fresh(line_id: String) -> void:
 	_player.state.grounded = true
 	_game.combat._line_load = {}
 	_game.combat._bite_pending = false
-	_driver = BotDriver.new(_game, "skipper", 0)
+	_driver = AnchorDriver.new(_game, "skipper", 0)
 	_driver._off_line = BotDriver.DROP_MEMORY + DT
 	_player.source = _driver.source
 	_casts.clear()
@@ -59,8 +73,18 @@ func _hand(target: Node3D) -> void:
 	if _driver._harpoon_commit:
 		_driver.source.hold["winch_held"] = true
 	_driver._cast_hands()
+	_poll_slots()
+
+
+func _poll_slots() -> void:
 	_driver.source.poll(_player.intent)
 	_player._route_slots(DT)
+
+
+func _set_guard(guard: Node3D, open: bool) -> void:
+	var model = guard.posture_model()
+	model.staggered = open
+	model.stagger_left = 3.0 if open else 0.0
 
 
 func _consume() -> void:
@@ -124,8 +148,7 @@ func _run() -> void:
 	_fresh("bank_shot")
 	guard.live = _never
 	guard.harpoon_anchor = false
-	guard._posture.staggered = false
-	guard._posture.stagger_left = 0.0
+	_set_guard(guard, false)
 	_player.grapple_to(guard.global_position, Vector3.LEFT, guard)
 	_hand(guard)
 	_consume()
@@ -134,8 +157,7 @@ func _run() -> void:
 	_t.check("closed guard haul keeps Bank Shot in hand", not _player.intent.line_pressed and _driver._harpoon_held)
 	_consume()
 	_t.eq("closed guard did not spend Bank Shot", _casts, [])
-	guard._posture.staggered = true
-	guard._posture.stagger_left = 3.0
+	_set_guard(guard, true)
 	_hand(guard)
 	_t.check("open core permits Bank Shot on the committed haul", _player.intent.line_pressed)
 	_consume()
@@ -154,15 +176,39 @@ func _run() -> void:
 		_t.check("%s still loads slot 3 on its planned bite" % id, _player.intent.line_pressed and _player.intent.harpoon_pressed)
 	_closed_guard_hold(guard)
 	_retarget_casts(target, guard)
+	_anchor_bank(guard)
 	_t.eq("expected check count", _t.checks + 1, EXPECTED_CHECKS)
 	quit(_t.verdict())
+
+
+func _anchor_bank(guard: Node3D) -> void:
+	_fresh("bank_shot")
+	guard.set_harpoon_anchor(true)
+	guard.global_position = _player.ball_position() + Vector3.RIGHT * 9.0
+	_set_guard(guard, false)
+	_player.kit.aim = {"state": Augments.AIM_BODY, "body": guard, "point": guard.global_position, "normal": Vector3.LEFT}
+	_driver.latch(guard)
+	_poll_slots()
+	_t.check("an anchor bite leaves Bank Shot for the haul", _player.intent.harpoon_pressed and not _player.intent.line_pressed)
+	_consume()
+	_t.check("the new anchor line survives its first tick", _player.kit.hooked and _player.kit.anchor_body == guard)
+	_fresh("bank_shot")
+	_player.grapple_to(guard.global_position, Vector3.LEFT, guard)
+	_t.check("a closed anchor ride leaves room for other casts", not _driver.try_bank())
+	_set_guard(guard, true)
+	_t.check("the open core still waits for a committed haul", not _driver.try_bank())
+	Augments.commit_smash(_player.kit, _player.tuning, _player.state.velocity)
+	_driver.play_cast()
+	_poll_slots()
+	_consume()
+	_t.check("a committed anchor haul can bank", _casts == [Augments.LINE_SMASH] and _player.kit.hooked,
+		"line %s, fired %s" % [_player.kit.line_state, _casts])
 
 
 func _retarget(body: Node3D, guard: Node3D) -> void:
 	_fresh("bank_shot")
 	guard.harpoon_anchor = true
-	guard._posture.staggered = false
-	guard._posture.stagger_left = 0.0
+	_set_guard(guard, false)
 	_player.grapple_to(body.global_position, Vector3.LEFT, body)
 	_hand(body)
 	_t.check("retarget fixture leaves the body haul outside LINE_SMASH", _player.kit.hooked and _player.kit.on_body and _player.kit.line_state != Augments.LINE_SMASH)
@@ -178,15 +224,13 @@ func _retarget_casts(body: Node3D, guard: Node3D) -> void:
 	_player.kit.rewind_left = 0.0
 	_player.grapple_to(guard.global_position, Vector3.LEFT, guard)
 	Augments.commit_smash(_player.kit, _player.tuning, _player.state.velocity)
-	guard._posture.staggered = true
-	guard._posture.stagger_left = 3.0
+	_set_guard(guard, true)
 	_hand(guard)
 	_t.check("later open-core smash permits slot 3 after retarget", _player.intent.line_pressed)
 	_consume()
 	_t.eq("retarget Bank Shot casts on the later smash", _casts, [Augments.LINE_SMASH])
 	_retarget(body, guard)
-	guard._posture.staggered = true
-	guard._posture.stagger_left = 3.0
+	_set_guard(guard, true)
 	_player.abilities.meter.value = _player.abilities.meter.CAP
 	_player.abilities.meter.locked = false
 	_driver._ultimate_hands(guard)
@@ -196,8 +240,7 @@ func _retarget_casts(body: Node3D, guard: Node3D) -> void:
 func _closed_guard_hold(guard: Node3D) -> void:
 	_fresh("bank_shot")
 	guard.harpoon_anchor = false
-	guard._posture.staggered = false
-	guard._posture.stagger_left = 0.0
+	_set_guard(guard, false)
 	_player.grapple_to(guard.global_position, Vector3.LEFT, guard)
 	Augments.commit_smash(_player.kit, _player.tuning, _player.state.velocity)
 	_driver._fight_target = guard
@@ -210,8 +253,7 @@ func _closed_guard_hold(guard: Node3D) -> void:
 		_driver._ultimate_hands(guard)
 		_t.check("closed-guard tick %d keeps await_smash and refuses Q" % tick,
 			_driver._cast_phase == "await_smash" and not _driver.source.press.get("ultimate_pressed", false))
-	guard._posture.staggered = true
-	guard._posture.stagger_left = 3.0
+	_set_guard(guard, true)
 	_hand(guard)
 	_t.check("stagger casts Bank Shot on the next harpoon tick", _player.intent.line_pressed)
 	_consume()

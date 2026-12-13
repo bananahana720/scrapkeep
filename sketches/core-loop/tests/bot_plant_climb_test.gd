@@ -21,6 +21,10 @@ class FakeKit:
 class FakePlayer:
 	var kit := FakeKit.new()
 	var abilities := AbilityState.new()
+	var in_reach := false
+
+	func mount_ready() -> bool:
+		return in_reach
 
 	func ball_position() -> Vector3:
 		return Vector3(20.0, 17.0, -42.0)
@@ -58,6 +62,17 @@ class Probe extends BotDriver:
 	func _drive(steer: Vector3, _aim, _delta: float) -> void:
 		steered = steer
 
+	func check_mount(t, target: Node3D, delta: float) -> void:
+		_plant_state = "seek"
+		_plant_face = game.player.ball_position() + Vector3.FORWARD * 2.0
+		for _tick in 3:
+			super._plant(target, delta)
+		t.check("a nearby face outside mount reach gets no presses", not source.press.has("mount_pressed"))
+		game.player.in_reach = true
+		var face := _plant_face
+		t.eq("the bot keeps steering toward the face", super._plant(target, delta), face)
+		t.check("the first usable mount gets the press", source.press.get("mount_pressed", false))
+
 
 var _done := false
 
@@ -90,6 +105,7 @@ func _process(_delta: float) -> bool:
 	t.check("level: the plant face replaces the steer", level.steered == FACE, str(level.steered))
 	t.eq("level: the plant cycle runs", level.plants, 1)
 
+	Probe.new(FakeGame.new()).check_mount(t, fight, 1.0 / 90.0)
 	fight.free()
 	quit(t.verdict())
 	return false

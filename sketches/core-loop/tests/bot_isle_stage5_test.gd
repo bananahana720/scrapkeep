@@ -13,10 +13,39 @@ const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const T := preload("res://tests/support/t.gd")
 const STAGE := 5
 const SEED := 36003
+const BotDriver := preload("res://tools/bot_driver.gd")
+
+
+class Isle extends "res://src/world/map_highdraft.gd":
+	func map():
+		return self
+
+
+class FirstClimb extends BotDriver:
+	func _init() -> void:
+		super({"bot_driven": false, "ctx": {"terrain": Isle.new()}}, "skipper", 1)
+		_note["stage"] = STAGE
+
+	# On the west entry the diagonal crosses the skirt, then the ramp runs north.
+	func entry() -> AStar2D:
+		var half := PackedFloat32Array()
+		for z in [-8.0, -6.0, -4.0]:
+			for x in [-16.0, -14.0, -12.0]:
+				half.append(game.ctx.terrain.sample(x, z)[0])
+		var grid := {"lo": Vector2(-16.0, -8.0), "nx": 2, "nz": 2, "hx": 3, "half": half, "kickers": []}
+		return _build_climb_graph(Vector3.ZERO, Vector3.ZERO, grid, [CLIMB_SLOPE])["graph"]
+
+
+func _check_skirt(t) -> void:
+	var graph := FirstClimb.new().entry()
+	t.check("the first route avoids the steep half of the skirt", not graph.are_points_connected(0, 3, false))
+	t.check("the descent to the net remains open", graph.are_points_connected(3, 0, false))
+	t.check("the lane up the ramp stays open", graph.are_points_connected(3, 1, false))
 
 
 func _initialize() -> void:
 	var t := T.new("bot_isle_stage5_test")
+	_check_skirt(t)
 	var folder := OS.get_user_data_dir().path_join("bot-isle-stage5-%d" % OS.get_process_id())
 	var args := ["--out=" + folder, "--policy=completionist", "--seeds=%d" % SEED, "--pilot=tarn", "--late-offer=take", "--stages=%d" % STAGE]
 	var result: Dictionary = ChildRuns.run([{"script": "res://tools/bot_run.gd", "home": folder, "args": args}], 1080.0)[0]

@@ -147,8 +147,6 @@ const TURRET_SECONDS := 3.5
 const FACE_TILT := 0.866
 const SLING_STEP := 0.05
 const SLING_FLIGHT := 4.0
-const MIND_STAGE := 5
-const MIND_CLIMB_GIVE_UP := 45.0
 const CROWD := 2
 const CROWD_RADIUS := 12.0
 const CLOSE_FIGHT := 14.0
@@ -321,9 +319,6 @@ var _climb_for := ""
 var _route: Array[Vector3] = []
 var _fight_climb: Array[Vector3] = []
 var _fight_climb_clock := 0.0
-var _fight_climb_held := 0.0
-var _fight_climb_tick := -1
-var _mind_slope_spent := false
 var _climb_cache := {}
 var _route_lips: Array[Vector3] = []
 var _plate_hand := {}
@@ -877,9 +872,6 @@ func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_route.clear()
 	_fight_climb = []
 	_fight_climb_clock = 0.0
-	_fight_climb_held = 0.0
-	_fight_climb_tick = -1
-	_mind_slope_spent = false
 	_climb_cache.clear()
 	_wander_clock = 0.0
 	_committed = policy == "skipper"
@@ -1920,21 +1912,9 @@ func _climb_grid(from: Vector3, to: Vector3) -> Dictionary:
 	return {"lo": lo, "hi": hi, "nx": nx, "nz": nz, "hx": hx, "half": half, "kickers": kickers}
 
 
-static func _edge_unlock_tier(up: float, down: float, legacy: bool, slopes: Array) -> Vector2i:
+static func _edge_unlock_tier(up: float, down: float, slopes: Array) -> Vector2i:
 	var t_ab := -1
 	var t_ba := -1
-	if legacy:
-		for ti in slopes.size():
-			var s := float(slopes[ti])
-			if absf(up) <= s or up <= 0.0:
-				t_ab = ti
-				break
-		for ti in slopes.size():
-			var s := float(slopes[ti])
-			if absf(up) <= s or up > 0.0:
-				t_ba = ti
-				break
-		return Vector2i(t_ab, t_ba)
 	for ti in slopes.size():
 		var lim := float(slopes[ti]) + SLOPE_SLACK
 		if up <= lim:
@@ -2008,7 +1988,6 @@ func _build_climb_graph(from: Vector3, to: Vector3, g: Dictionary, slopes: Array
 	var hx: int = g["hx"]
 	var half: PackedFloat32Array = g["half"]
 	var kickers: Array = g["kickers"]
-	var legacy := _mind_slope()
 	var graph := AStar2D.new()
 	graph.reserve_space(nx * nz)
 	var weights := PackedFloat32Array()
@@ -2049,9 +2028,9 @@ func _build_climb_graph(from: Vector3, to: Vector3, g: Dictionary, slopes: Array
 				var w := 1.0 + drop
 				if w > weights[high]:
 					weights[high] = w
-				var up := (hb - ha) / (run * 2.0) if legacy else maxf(hm - ha, hb - hm) / run
-				var down := 0.0 if legacy else maxf(ha - hm, hm - hb) / run
-				var unlock := _edge_unlock_tier(up, down, legacy, slopes)
+				var up := maxf(hm - ha, hb - hm) / run
+				var down := maxf(ha - hm, hm - hb) / run
+				var unlock := _edge_unlock_tier(up, down, slopes)
 				if unlock.x == 0:
 					graph.connect_points(a, b, false)
 				elif unlock.x > 0:
@@ -2151,10 +2130,9 @@ func _warm_climb_cache() -> void:
 
 func _ensure_climb_cache(from: Vector3, to: Vector3) -> Dictionary:
 	var map = game.ctx.terrain.map()
-	var legacy := _mind_slope()
 	var lo_need := Vector2(minf(from.x, to.x), minf(from.z, to.z))
 	var hi_need := Vector2(maxf(from.x, to.x), maxf(from.z, to.z))
-	if not _climb_cache.is_empty() and _climb_cache["map"] == map and bool(_climb_cache["legacy"]) == legacy:
+	if not _climb_cache.is_empty() and _climb_cache["map"] == map:
 		var clo: Vector2 = _climb_cache["lo"]
 		var chi: Vector2 = _climb_cache["hi"]
 		if lo_need.x >= clo.x + 8.0 and lo_need.y >= clo.y + 8.0 and hi_need.x <= chi.x - 8.0 and hi_need.y <= chi.y - 8.0:
@@ -2168,7 +2146,6 @@ func _ensure_climb_cache(from: Vector3, to: Vector3) -> Dictionary:
 		tiers.append(_build_climb_graph(from, to, g, [float(s)]))
 	_climb_cache = {
 		"map": map,
-		"legacy": legacy,
 		"lo": g["lo"],
 		"hi": g["hi"],
 		"grid": g,
@@ -2758,7 +2735,8 @@ func _anchor_bite(target: Node3D, ball: Vector3) -> void:
 		swallowed = true
 	if swallowed or kit.rewind_left > 0.0 or kit.aim.get("body") != target or ball.distance_to(target.global_position) > LATCH_REACH:
 		return
-	if not (not _is_flume_warden(target) and target.has_method("staggered") and target.staggered()):
+	var open_core: bool = target.has_method("staggered") and target.staggered()
+	if game.player.abilities.id_of(AbilityState.LINE) != "bank_shot" and (_is_flume_warden(target) or not open_core):
 		_cast(3)
 	source.press["harpoon_pressed"] = true
 	_harpoon_held = true
@@ -3239,12 +3217,6 @@ func _dips(ball: Vector3, at: Vector3) -> bool:
 
 
 func _fight_way_up(ball: Vector3, at: Vector3, delta: float) -> Vector3:
-	if _fight_climb_tick != ticks:
-		_fight_climb_held = _fight_climb_held + delta if _fight_climb_tick == ticks - 1 else delta
-		_fight_climb_tick = ticks
-	if _fight_climb_held > MIND_CLIMB_GIVE_UP and _in_mind_stage() and not _mind_slope_spent:
-		_mind_slope_spent = true
-		_fight_climb_clock = 0.0
 	_fight_climb_clock -= delta
 	if _fight_climb_clock <= 0.0:
 		_fight_climb = _climb_route_any(ball, at)
@@ -4545,7 +4517,7 @@ func _plant(fight: Node3D, delta: float) -> Vector3:
 				_plant_state = "idle"
 				_plant_cool = PLANT_EVERY
 				return Vector3.INF
-			if ball.distance_to(_plant_face) < PLANT_REACH:
+			if ball.distance_to(_plant_face) < PLANT_REACH and game.player.mount_ready():
 				source.press["mount_pressed"] = true
 			return _plant_face
 	return Vector3.INF
@@ -4571,14 +4543,6 @@ func _turret(aim, delta: float) -> void:
 			source.press["jump_pressed"] = true
 		_plant_state = "idle"
 		_plant_cool = PLANT_EVERY
-
-
-func _in_mind_stage() -> bool:
-	return int(_note.get("stage", 0)) == MIND_STAGE
-
-
-func _mind_slope() -> bool:
-	return _in_mind_stage() and not _mind_slope_spent
 
 
 func _sling_lands_low() -> bool:
@@ -4696,7 +4660,11 @@ func _line_hands() -> void:
 	var body: Node3D = kit.anchor_body
 	if not body.is_in_group("enemy") or body.get("kind") == "mind_hand":
 		return
-	if not _is_flume_warden(body) and body.has_method("staggered") and body.staggered():
+	# Banking before a committed smash releases the very line we are riding.
+	if game.player.abilities.id_of(AbilityState.LINE) == "bank_shot":
+		if _smash_pending():
+			return
+	elif not _is_flume_warden(body) and body.has_method("staggered") and body.staggered():
 		return
 	if game.player.ball_position().distance_to(body.global_position) <= LINE_CAST_REACH:
 		_cast(3)
@@ -4712,13 +4680,20 @@ func _set_piece_up() -> bool:
 	return combat != null and combat.get("ultimate") != null and combat.ultimate.phase() != "idle"
 
 
+# Starting an ultimate cuts the line. Let a deliberate body haul land first.
+func _ultimate_ready() -> bool:
+	if _ult_wait > 0.0 or _set_piece_up() or _cast_phase != "":
+		return false
+	var kit = game.player.kit
+	if kit.hooked and kit.on_body and not source.press.get("harpoon_released", false) \
+			and (kit.line_state == Augments.LINE_SMASH or (_harpoon_commit and game.player.verb_ready("winch"))):
+		return false
+	return String(game.player.abilities.ultimate().get("state", "")) == AbilityState.READY
+
+
 func _ultimate_hands(fight: Node3D) -> void:
 	if _cast_phase == "await_smash": _await_smash_holds()
-	if not _kit("ultimate"):
-		return
-	if _ult_wait > 0.0 or _set_piece_up() or _cast_phase != "":
-		return
-	if String(game.player.abilities.ultimate().get("state", "")) != AbilityState.READY:
+	if not _kit("ultimate") or not _ultimate_ready():
 		return
 	var ball: Vector3 = game.player.ball_position()
 	var want := false
@@ -4881,6 +4856,10 @@ func _drive(steer: Vector3, aim, delta: float) -> void:
 		if _cruise_hold and change.length() < 0.5:
 			hold["move"] = Vector2.ZERO
 		var lined: float = v.normalized().dot(dir) if v.length() > 0.5 else 1.0
+		# These bursts follow the camera. A shot at the target can point away from the ramp.
+		if not _fight_climb.is_empty() and steer == _fight_climb[0] \
+				and (player.kit.on(Augments.BLINK) or player.kit.on(Augments.CLAW_PULL) or player.kit.on(Augments.RECOIL)):
+			lined = minf(lined, forward.dot(dir))
 		var to_look := Vector3(look_at.x - ball.x, 0.0, look_at.z - ball.z)
 		var waking_aim_dash: bool = game.flow != null and game.flow.state_name() == "boss" and _boss() != null and String(_boss().name) == "WakingBoss" and (player.kit.on("recoil") or player.kit.on("blink"))
 		var pull_back: bool = (player.kit.on("claw_pull") or waking_aim_dash) and aiming and to_look.length() > 0.5 and to_look.normalized().dot(dir) < 0.5
@@ -5191,9 +5170,7 @@ func _tally_gather_hands() -> void:
 
 func _tally_plate_hands() -> void:
 	var combat = game.get("combat")
-	if combat == null or _ult_wait > 0.0 or _set_piece_up() or _cast_phase != "":
-		return
-	if String(game.player.abilities.ultimate().get("state", "")) != AbilityState.READY:
+	if combat == null or not _ultimate_ready():
 		return
 	var plate: Dictionary = combat.get("plate") if combat.get("plate") != null else {}
 	if plate.is_empty() or game.player.ball_position().distance_to(plate["at"]) > TALLY_PLATE_REACH:

@@ -49,6 +49,17 @@ const CAMPER_TICKS := 16650
 const PARALLEL := 16
 const DT := 1.0 / 90.0
 
+class HandDriver extends BotDriver:
+	func climb_toward(point: Vector3, delta: float) -> void:
+		_ignore_walls = true
+		_fight_climb.assign([point])
+		_drive(point, {"at": point}, delta)
+
+	func consider_ultimate(winching := false) -> void:
+		_harpoon_commit = winching
+		_ultimate_hands(null)
+
+
 var _t := T.new("bot_skill_bar_test")
 var _game
 var _driver
@@ -148,7 +159,7 @@ func _scan_source() -> void:
 # --- hand cases ---------------------------------------------------------------------------
 
 func _fresh(policy: String):
-	var driver := BotDriver.new(_game, policy, 1)
+	var driver := HandDriver.new(_game, policy, 1)
 	driver.game.player.source = driver.source
 	return driver
 
@@ -228,6 +239,7 @@ func _hand_cases() -> void:
 	_traversal_cases()
 	_cadence_fire_cases()
 	_chain_fire_cases()
+	_climb_burst_cases()
 	_ultimate_cases()
 
 
@@ -332,6 +344,36 @@ func _chain_fire_cases() -> void:
 	abilities.snap_back("test")
 
 
+func _climb_burst_cases() -> void:
+	var player = _game.player
+	var original: String = player.abilities.id_of(AbilityState.MOVEMENT)
+	var yaw: float = _game.camera.yaw
+	player.abilities.swap(AbilityState.MOVEMENT, "smoke_blink")
+	player.kit.fit("smoke_blink", player.kit.smash_id)
+	player.reset_to(player.ball_position())
+	player.state.grounded = true
+	player.state.velocity = Vector3.FORWARD * 10.0
+	var point: Vector3 = player.ball_position() + Vector3.FORWARD * 12.0
+	var bot = _fresh("skipper")
+	_game.camera.yaw = PI
+	bot.climb_toward(point, DT)
+	_t.check("turning toward a climb keeps moving without a backward Blink", player.verb_ready("boost")
+		and bot.source.hold.has("move") and not bot.source.press.has("shift_pressed"))
+	bot.source.press = {}
+	_game.camera.yaw = 0.0
+	bot.climb_toward(point, DT)
+	_t.check("a lined-up climb permits Blink immediately", bot.source.press.has("shift_pressed"))
+	for _i in player.abilities.slot(AbilityState.MOVEMENT).max_charges:
+		player.abilities.spend(AbilityState.MOVEMENT)
+	bot = _fresh("skipper")
+	bot.climb_toward(point, DT)
+	_t.check("a spent Blink stays off even with a fresh bot clock", not player.verb_ready("boost")
+		and not bot.source.press.has("shift_pressed"))
+	_game.camera.yaw = yaw
+	player.abilities.swap(AbilityState.MOVEMENT, original)
+	player.kit.fit(original, player.kit.smash_id)
+
+
 func _ultimate_cases() -> void:
 	var player = _game.player
 	var ult = _game.combat.ultimate
@@ -363,10 +405,17 @@ func _ultimate_cases() -> void:
 	# One of the crowd outside the radius: one fewer than ULT_CROWD.
 	near[0].global_position = ball + Vector3(float(_const("ULT_CROWD_RADIUS", 20.0)) + 5.0, 0.0, 0.0)
 	driver.source.press = {}
-	driver._ultimate_hands(null)
+	driver.consider_ultimate()
 	var short_crowd: bool = driver.source.press.has("ultimate_pressed")
 	near[0].global_position = ball + Vector3(4.0, 0.0, 0.0)
-	driver._ultimate_hands(null)
+	player.grapple_to(near[0].global_position, Vector3.LEFT, near[0])
+	driver.consider_ultimate(true)
+	_t.check("the ultimate waits for the winch press", player.verb_ready("winch") and not driver.source.press.has("ultimate_pressed"))
+	Augments.commit_smash(player.kit, player.tuning, player.state.velocity)
+	driver.consider_ultimate()
+	_t.check("the ultimate leaves the haul intact", player.kit.line_state == Augments.LINE_SMASH and not driver.source.press.has("ultimate_pressed"))
+	player.release_grapple()
+	driver.consider_ultimate()
 	_t.check("12 Q goes at a full meter with ULT_CROWD enemies near, not with one fewer",
 		not short_crowd and driver.source.press.get("ultimate_pressed", false), "state %s, short crowd %s, press %s" % [
 			player.abilities.ultimate()["state"], short_crowd, driver.source.press])
@@ -376,7 +425,7 @@ func _ultimate_cases() -> void:
 	driver._set_piece_hands()
 	var cast_in_flight: bool = driver._cast(2)
 	driver._ult_wait = 0.0
-	driver._ultimate_hands(null)
+	driver.consider_ultimate()
 	_t.check("13 while the set piece runs the hands send neither Space nor Q and cast nothing",
 		ult.phase() != "idle" and driver.source.press.is_empty() and not cast_in_flight, "Q refusal '%s', phase %s, press %s, cast %s" % [
 			refusal, ult.phase(), driver.source.press, cast_in_flight])
