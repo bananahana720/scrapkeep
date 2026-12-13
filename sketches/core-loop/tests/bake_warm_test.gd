@@ -15,7 +15,6 @@ const SimClock := preload("res://src/core/sim_clock.gd")
 const EnemyMotion := preload("res://src/presentation/enemy_motion.gd")
 const Director := preload("res://src/world/director.gd")
 const ParkDefs := preload("res://src/core/park_defs.gd")
-const EnemyModelKit := preload("res://src/combat/enemy_model_kit.gd")
 
 # The dam's and the flume's own packs and elite on a bare table: stage 3 is the flume, entered
 # after the dam, so only the kinds the dam cannot send are new to it.
@@ -75,41 +74,24 @@ func _run() -> void:
 	t.check("a retry queues no kit twice", node._queue.size() == kits.size())
 	var sizes := []
 	var spawns := []
-	# What each drawn frame held: process_frame comes before any node's _process, so the tree read
-	# here is the one the frame before was drawn with. -1 with no warm spawn standing, else the
-	# debris boxes in it.
-	var boxes := []
+	# process_frame sees what was in the tree for the preceding draw.
 	var pieces := []
 	while (not node._queue.is_empty() or _spawn_warms(node) > 0) and sizes.size() < 200:
 		await process_frame
 		sizes.append(node._queue.size())
 		spawns.append(_spawn_warms(node))
-		boxes.append(_debris_boxes(node))
 		pieces.append(_debris_pieces(node))
 	t.check("the kinds stage 1 can send each stand out of sight for two drawn frames, one at a time, and leave",
 		spawns.count(1) == sent.size() * 2 and spawns.max() == 1 and _spawn_warms(node) == 0, str(spawns))
-	# The renderer only learns of a node that is in the tree when a frame is drawn, so the debris
-	# boxes death_warm adds must be there for one: each kind's first frame is its body alone, its
-	# second has the boxes. Freed in the call that added them, they were never drawn (the dam's
-	# first deaths on the 4080, 10 November 2026).
-	var bodies := 0
-	var twinned := 0
-	for i in boxes.size():
-		if boxes[i] == 0 and i + 1 < boxes.size() and boxes[i + 1] > 0:
-			bodies += 1
-		if boxes[i] > 0:
-			twinned += 1
-	var expected_twinned := sent.size() - (1 if EnemyModelKit.single_pass_outline_enabled and sent.has("chaser") else 0)
-	t.check("each kind's debris boxes stand through a drawn frame, the frame after its body alone",
-		bodies == expected_twinned and twinned == expected_twinned, "%s (expected_twinned=%d)" % [boxes, expected_twinned])
-	var thrown := true
-	var scattered := 0
-	for i in boxes.size():
-		if pieces[i] >= EnemyMotion.PARTS_MIN:
-			scattered += 1
-		if boxes[i] > 0 and pieces[i] < EnemyMotion.PARTS_MIN:
-			thrown = false
-	t.check("with them stands the body's break-up, built as a death builds it", thrown and scattered == sent.size(), str(pieces))
+	var previewed := 0
+	var body_only := 0
+	for i in pieces.size():
+		if spawns[i] == 1 and pieces[i] == 0:
+			body_only += 1
+		if i > 0 and spawns[i - 1] == 1 and pieces[i - 1] == 0 and pieces[i] >= EnemyMotion.PARTS_MIN:
+			previewed += 1
+	t.check("each kind stands alone for its first draw", body_only == sent.size(), str(pieces))
+	t.check("the next draw shows the same break-up as a live death", previewed == sent.size(), str(pieces))
 	var steady := true
 	for i in range(1, sizes.size()):
 		steady = steady and sizes[i - 1] - sizes[i] <= 1
@@ -144,7 +126,7 @@ func _run() -> void:
 	late.sort()
 	t.check("the flume's entry queues only the kinds the dam could not send", late == ["dispatcher", "foreman"] and node._to_stand.size() == 2, "%s; to stand %s" % [late, node._to_stand])
 	# A game switched off stops its warm: a test that freezes the game reads a tree with nothing of
-	# the warm's standing in it (dress_material_test counted the debris boxes, 10 November 2026).
+	# the warm's standing in it.
 	holder.process_mode = Node.PROCESS_MODE_DISABLED
 	var idle := 0
 	for i in 4:
@@ -221,14 +203,6 @@ func _run() -> void:
 	events.queue_free()
 	await process_frame
 	quit(t.verdict())
-
-
-# The debris boxes (death_warm's) in the warm spawn standing under the node now, -1 with none standing.
-func _debris_boxes(node: Node) -> int:
-	for child in node.get_children():
-		if child.has_meta("spawn_warm") and not child.is_queued_for_deletion():
-			return child.get_children().filter(func(view): return view is MeshInstance3D and view.mesh is BoxMesh and view.get_parent() == child).size()
-	return -1
 
 
 # The pieces of the break-up (EnemyMotion.scatter) in the warm spawn standing under the node now.

@@ -1,15 +1,7 @@
 extends SceneTree
 
-# A kind's death debris boxes (a body of fewer than two parts throws boxes) draw with BakeLook.unbaked twins of its body's materials, and on the
-# 4080 the first use of a twin compiled its look's shader in the death frame (about 11 ms each for
-# the first chaser and lobber at dam f3870, #587 comment 6509692838). BakeWarm.death_warm, run on a
-# spawn warm once its kit is dressed, makes and uses those twins ahead; a later death of the kind
-# draws its boxes with twins of the looks the warm made (a body paint the kit owns per enemy gets a
-# twin of its own, the same look, so its shader is the one already compiled), at rest or killed mid
-# hit-flash, when the paint glows. A look here is every
-# switch and texture slot of the material, the settings Godot builds a material's shader from.
-# Every kind the warm stands: the ones world 1's stages can send (Director.kinds_sent).
-
+# Warm the same surfaces that a death draws at rest and during a hit flash.
+const LookCensus := preload("res://tools/look_census.gd")
 const T := preload("res://tests/support/t.gd")
 const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const Director := preload("res://src/world/director.gd")
@@ -33,32 +25,29 @@ func _run() -> void:
 		var kind := BakeWarm.kind_of(kit)
 		var warm := BakeWarm.spawn_view(kit, world, null, null)
 		await process_frame
-		var made := BakeWarm.death_warm(warm)
-		var warmed := {}
-		for view in warm.get_children():
-			if view is MeshInstance3D and view.mesh is BoxMesh:
-				warmed[_look(view.material_override)] = true
+		var census := LookCensus.new()
+		census.absorb(warm)
+		BakeWarm.glow_warm(warm)
+		census.absorb(warm)
+		var standins := warm.get_children().filter(func(child): return child is MeshInstance3D)
+		_t.check("%s: the preview draws only the body and its own break-up" % kind, standins.is_empty() and warm.has_node("DeathScatter"))
 		warm.free()
-		# A live one of the kind, dressed the same way, dies later.
-		var live := BakeWarm.spawn_view(kit, world, null, null)
-		await process_frame
-		var enemy: Node3D = live.get_child(0)
-		var found := _found(enemy, kind, warmed)
-		# A body of two or more parts throws its own parts (again, smaller, once they run out) and no
-		# boxes at all: nothing new to compile.
-		if found.y > 0:
-			_t.check("%s: the warm made its body's debris twins" % kind, made > 0 and warmed.size() > 0, "%d made, %d looks" % [made, warmed.size()])
-		_t.check("%s: a death at rest draws its boxes with warmed looks" % kind, found.x == found.y, "%d of %d boxes" % [found.x, found.y])
-		live.free()
-		# Another one killed mid hit-flash: its owned body paint glows, and its twin is copied glowing.
-		var lit := BakeWarm.spawn_view(kit, world, null, null)
-		await process_frame
-		var hit: Node3D = lit.get_child(0)
-		hit.flash()
-		hit._update_flash(0.016)
-		found = _found(hit, kind, warmed)
-		_t.check("%s: a death mid hit-flash draws its boxes with warmed looks" % kind, found.x == found.y, "%d of %d boxes" % [found.x, found.y])
-		lit.free()
+		for flash in [false, true]:
+			var live := BakeWarm.spawn_view(kit, world, null, null)
+			await process_frame
+			var enemy: Node3D = live.get_child(0)
+			if flash:
+				enemy.flash()
+				live.process_mode = Node.PROCESS_MODE_INHERIT
+				await physics_frame
+				await physics_frame
+				_t.check("%s: the hit flash actually advanced" % kind, enemy.flash_amount() > 0.0 and enemy.flash_amount() < 1.0)
+			var debris := EnemyMotion.scatter(enemy, kind, Vector3.FORWARD)
+			var missing: Array = census.scan(debris, 0) if debris != null else []
+			_t.check("%s: death surfaces warmed (flash %s)" % [kind, flash],
+				debris != null and debris.get_child_count() >= EnemyMotion.PARTS_MIN and missing.is_empty(), str(missing.slice(0, 3)))
+			live.free()
+	world.free()
 	quit(_t.verdict())
 
 
@@ -72,35 +61,3 @@ func _sent() -> Array:
 				if not out.has(kind):
 					out.append(kind)
 	return out
-
-
-# Of the debris boxes a death of `enemy` throws: how many draw something already drawn (x) and how
-# many there are (y). A box is drawn already when it is a twin look the warm put on a box, or when
-# it is one of the body's own box parts thrown with the material the standing body drew it with (a
-# kit built of boxes, the dispatcher).
-func _found(enemy: Node3D, kind: String, warmed: Dictionary) -> Vector2i:
-	var own := {}
-	for part: MeshInstance3D in enemy.find_children("*", "MeshInstance3D", true, false):
-		own[[part.mesh, part.material_override]] = true
-	var debris := EnemyMotion.scatter(enemy, kind, Vector3.FORWARD)
-	var out := Vector2i.ZERO
-	for piece in debris.get_children() if debris != null else []:
-		if piece is MeshInstance3D and piece.mesh is BoxMesh:
-			out.y += 1
-			if own.has([piece.mesh, piece.material_override]) or (piece.material_override != null and warmed.has(_look(piece.material_override))):
-				out.x += 1
-	return out
-
-
-# The material's switches (bools and enums, not its render priority) and which texture slots it fills.
-func _look(mat: Material) -> String:
-	var parts := PackedStringArray()
-	for property in mat.get_property_list():
-		if not int(property.usage) & PROPERTY_USAGE_STORAGE or property.name == "render_priority" or String(property.name).begins_with("resource_"):
-			continue
-		var value = mat.get(property.name)
-		if value is bool or value is int:
-			parts.append("%s=%s" % [property.name, value])
-		elif property.type == TYPE_OBJECT and String(property.hint_string).contains("Texture"):
-			parts.append("%s=%s" % [property.name, value != null])
-	return ",".join(parts)

@@ -631,6 +631,16 @@ func _check_warm_up() -> void:
 	var listed := true
 	for key in keys:
 		listed = listed and cache.has(Threat.Painter.mark_key(key[0], key[1], key[2], key[3]))
+	var matches := true
+	for key in keys:
+		if Threat.FILL_STENCIL.has(key[0]):
+			matches = matches and key[1] == Threat.striped()
+	if holder != null:
+		for view: MeshInstance3D in holder.get_children():
+			var mat := view.material_override as ShaderMaterial
+			if mat != null and mat.shader.code.contains("stencil_mode"):
+				matches = matches and view.mesh is ArrayMesh and ((view.mesh as ArrayMesh).surface_get_format(0) & Mesh.ARRAY_FORMAT_CUSTOM0) != 0
+	_report("stencilled warm marks match the active stripes and driven vertex format", matches, str(keys.size()))
 	var warmed_size := cache.size()
 	var built := Threat.Painter.materials_built
 	var nodes: Array = [

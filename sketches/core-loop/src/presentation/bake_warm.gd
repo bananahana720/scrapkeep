@@ -697,27 +697,11 @@ static func spawn_into(kit: Script, holder: Node3D, target, ground) -> void:
 	_uncull(holder)
 
 
-static func death_warm(holder: Node3D) -> int:
-	var twins := {}
-	for view: MeshInstance3D in holder.find_children("*", "MeshInstance3D", true, false):
-		var mat: Material = view.material_override if view.material_override != null else view.get_active_material(0)
-		var twin := BakeLook.unbaked(mat)
-		if twin == null or twin == mat or twins.has(twin):
-			continue
-		twins[twin] = true
-		var glow := twin.duplicate() as StandardMaterial3D
-		glow.emission_enabled = not glow.emission_enabled
-		_glows.append(glow)
-		for look in [twin, glow]:
-			var box := MeshInstance3D.new()
-			box.mesh = BoxMesh.new()
-			box.material_override = look
-			holder.add_child(box)
+static func death_warm(holder: Node3D) -> void:
 	var body := holder.get_child(0) as Node3D if holder.get_child_count() > 0 else null
 	if body != null and body.get("kind") is String:
 		EnemyMotion.scatter(body, body.kind, Vector3.FORWARD)
 	_uncull(holder)
-	return twins.size()
 
 
 static func glow_warm(holder: Node3D) -> int:

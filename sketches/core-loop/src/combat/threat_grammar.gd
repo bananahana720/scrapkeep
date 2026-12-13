@@ -1386,11 +1386,11 @@ class Painter:
 
 	static func warm_keys() -> Array:
 		var keys := []
-		var stripe_modes := [false, true] if striped_on() else [false]
+		# Only driven stripe layers use a fill stencil. Their texture follows the active look.
+		var stripes := striped_on()
 		for fill_class in FILL_STENCIL:
 			for governed in [false, true]:
-				for s in stripe_modes:
-					keys.append([fill_class, s, LIVE_PRIORITY if fill_class == "live" else PRIORITY, governed])
+				keys.append([fill_class, stripes, LIVE_PRIORITY if fill_class == "live" else PRIORITY, governed])
 		keys.append(["", false, LINE_UNDER_PRIORITY, false])
 		keys.append(["", false, LINE_PRIORITY, false])
 		if soft_on():
@@ -1473,6 +1473,8 @@ class Painter:
 		var out := []
 		for key in keys:
 			for custom in formats:
+				if not custom and FILL_STENCIL.has(key[0]):
+					continue
 				out.append([key, custom])
 		return out
 
