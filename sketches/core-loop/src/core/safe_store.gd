@@ -39,6 +39,8 @@ static func parse(text: String, type: int, shape := {}) -> Variant:
 		return null
 	if typeof(json.data) != type:
 		return null
+	if not all_finite(json.data):
+		return null
 	if not shape.is_empty() and (not (json.data is Dictionary) or not shape_ok(json.data, shape)):
 		return null
 	return json.data
@@ -69,7 +71,7 @@ static func _shape_ok(value: Variant, kind: String) -> bool:
 	if kind == STRING_MAP:
 		return value is Dictionary and _all(value.values(), TYPE_STRING)
 	if kind == DICT:
-		return value is Dictionary
+		return value is Dictionary and all_finite(value)
 	return false
 
 
@@ -79,6 +81,20 @@ static func _all(items: Array, type: int, alt := -1) -> bool:
 			return false
 		if item is float and not is_finite(item):
 			return false
+	return true
+
+
+static func all_finite(value: Variant) -> bool:
+	if value is float:
+		return is_finite(value)
+	if value is Array:
+		for item in value:
+			if not all_finite(item):
+				return false
+	elif value is Dictionary:
+		for key in value:
+			if not all_finite(key) or not all_finite(value[key]):
+				return false
 	return true
 
 
