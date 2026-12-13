@@ -6,6 +6,7 @@ const Tuning := preload("res://src/movement/tuning.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
+const UpgradeTree := preload("res://src/core/upgrade_tree.gd")
 const T := preload("res://tests/support/t.gd")
 const START := Vector3(0, 20, 0)
 
@@ -55,6 +56,8 @@ func _run() -> void:
 		await _pair(hz)
 		await _turn_on_contact(hz)
 		await _held_haul(hz)
+		await _shoulder_stomp(hz)
+		await _live_push(hz)
 		await _instant_push(hz, false)
 		await _instant_push(hz, true)
 		for move in ["rebound", "stomp", "air_jump", "arena_wall", "tarn", "remembered_cannon", "pylon_engineer", "haul"]:
@@ -173,8 +176,50 @@ func _held_haul(hz: int) -> void:
 	await physics_frame
 	player.source.hold = {}
 	t.check("held haul lands once at %d Hz" % hz, smashes.size() == 1 and post.tick == Engine.get_physics_frames(), str(smashes))
+	t.near("haul reports the bounce on contact at %d Hz" % hz, player.state.velocity.y, player.tuning.f("jump_speed") * 0.95, 0.001)
 	await physics_frame
 	t.near("held stomp keeps its bounce at %d Hz" % hz, player.body().linear_velocity.y, player.tuning.f("jump_speed") * 0.95, 0.001)
+	world.free()
+
+
+# Skyline softens gravity throughout a sprint, even on a glancing stomp.
+func _shoulder_stomp(hz: int) -> void:
+	_start(Vector3(12, -8, 0))
+	player.tree.allowed = UpgradeTree.DEPTHS
+	for id in UpgradeTree.path_to("runner_gunner", "r_skyline"):
+		player.tree.pick(id)
+	player.source.press = {"movement_pressed": true}
+	player.source.hold = {"movement_held": true}
+	await physics_frame
+	player.source.press = {}
+	var time := 0.15
+	var g: float = player.tuning.f("gravity") * (1.0 - player.kit.knob("sprint_float"))
+	var impact: Vector3 = player.shown_position() + player.state.velocity * time + Vector3.DOWN * (0.5 * g * time * time)
+	var post := Post.new(impact + Vector3(1.85, -0.76, 0))
+	world.add_child(post)
+	for i in hz:
+		await physics_frame
+		if post.tick >= 0:
+			break
+	t.check("airborne shoulder stomp at %d Hz" % hz, post.strike == "stomp" and not player.state.grounded
+		and post.normal.y > 0.3 and post.normal.y <= Tuning.MAX_SLOPE_DOT, str(post.strike, " ", post.normal))
+	t.near("sprint float keeps the stomp bounce at %d Hz" % hz, player.state.velocity.y, player.tuning.f("jump_speed") * 0.95, 0.001)
+	world.free()
+
+
+func _live_push(hz: int) -> void:
+	_start(Vector3.ZERO)
+	await physics_frame
+	player.set_velocity_now(Vector3.LEFT * 20.0)
+	player.body().set_live_velocity(Vector3.RIGHT * 24.0)
+	t.check("a live launch updates the player at %d Hz" % hz, player.state.velocity == Vector3.RIGHT * 24.0)
+	await physics_frame
+	t.check("the last launch wins at %d Hz" % hz, player.body().linear_velocity.x > 20.0, str(player.body().linear_velocity))
+	var before: Vector3 = player.state.velocity
+	player.add_velocity(Vector3.INF)
+	player.body().add_velocity(Vector3(NAN, 0, 0))
+	t.check("invalid impulses leave the roll intact at %d Hz" % hz, player.state.velocity == before
+		and player.body().linear_velocity.is_finite() and player.body().angular_velocity.is_finite())
 	world.free()
 
 

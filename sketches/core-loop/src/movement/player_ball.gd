@@ -807,7 +807,7 @@ func _bank_push(planar: Vector3, dv: float) -> void:
 
 
 func add_velocity(push: Vector3) -> void:
-	if _frozen:
+	if _frozen or not push.is_finite():
 		return
 	_rigid.add_velocity(push)
 	var axis := Rules.roll_axis(push, state.contact_normal if state.grounded else Vector3.UP)

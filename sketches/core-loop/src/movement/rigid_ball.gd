@@ -26,6 +26,7 @@ var external_accel := Vector3.ZERO
 var _submitted := Vector3.INF
 var _incoming := Vector3.INF
 var _solved := Vector3.ZERO
+var _launched := false
 var contact_velocity := Vector3.INF
 
 var _probe: ShapeCast3D
@@ -96,6 +97,8 @@ static func _finite(v: Vector3) -> Vector3:
 
 # An impulse reaches the solver immediately, unlike a queued velocity replacement.
 func add_velocity(push: Vector3) -> void:
+	if not push.is_finite():
+		return
 	apply_central_impulse(push * mass)
 	if _submitted.is_finite():
 		_submitted += push
@@ -103,6 +106,8 @@ func add_velocity(push: Vector3) -> void:
 
 func set_live_velocity(new_velocity: Vector3) -> void:
 	linear_velocity = _finite(new_velocity)
+	state.velocity = linear_velocity
+	_pending_velocity = null
 	if _submitted.is_finite():
 		_submitted = linear_velocity
 
@@ -167,6 +172,7 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		body_state.linear_velocity = Vector3.ZERO
 		body_state.angular_velocity = Vector3.ZERO
 	_solved = body_state.linear_velocity
+	_launched = _pending_velocity != null
 	if _pending_velocity != null:
 		body_state.linear_velocity = _pending_velocity
 		var axis := Rules.roll_axis(_pending_velocity, Vector3.UP)
@@ -198,7 +204,8 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 		body_state.angular_velocity = spin
 
 	var wish := Vector3.ZERO
-	if not Augments.holding(kit):
+	var held: bool = Augments.holding(kit)
+	if not held:
 		wish = Rules.wish_direction(intent, drive_basis, state)
 		if wish != Vector3.ZERO:
 			var head := Rules.drive_head(state, tuning, wish) * Rules.drive_scale(state, tuning, intent)
@@ -223,10 +230,10 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	external_accel = Vector3.ZERO
 
 	Augments.apply(kit, state, tuning, intent, drive_basis, body_state)
+	_launched = _launched or held or (kit != null and kit.line_state == Augments.LINE_SMASH)
 	if not body_state.linear_velocity.is_finite():
 		body_state.linear_velocity = Vector3.ZERO
 	_publish_kit(body_state)
-	_land_held(body_state)
 
 	if Augments.holding(kit):
 		_last_fall_speed = 0.0
@@ -237,12 +244,14 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	var boost := Rules.boost(state, tuning, intent, wish, -drive_basis.z)
 	if boost != Vector3.ZERO:
 		body_state.apply_central_impulse(boost * mass)
+		_launched = true
 		boosted.emit(boost.normalized())
 
 	var was_grounded: bool = state.grounded or state.coyote > 0.0
 	var jump := Rules.jump(state, tuning)
 	if jump != Vector3.ZERO:
 		body_state.apply_central_impulse(jump * mass)
+		_launched = true
 		jumped.emit(not was_grounded)
 
 	var falling := maxf(0.0, -body_state.linear_velocity.y)
@@ -252,11 +261,12 @@ func _integrate_forces(body_state: PhysicsDirectBodyState3D) -> void:
 	_last_fall_speed = falling
 	state.velocity = body_state.linear_velocity
 	_submitted = state.velocity
+	_land_held(body_state)
 
 
 # A launch applied after Jolt solved the contact can already be carrying the ball clear.
 func launched_clear(normal: Vector3) -> bool:
-	return contact_velocity.is_finite() and _submitted.is_finite() \
+	return _launched and contact_velocity.is_finite() and _submitted.is_finite() \
 		and _submitted.dot(normal) > maxf(0.0, _solved.dot(normal))
 
 
@@ -308,6 +318,8 @@ func _publish_kit(body_state: PhysicsDirectBodyState3D) -> void:
 		var facts: Array = kit.facts.duplicate()
 		kit.facts.clear()
 		for fact in facts:
+			if fact[0] == "dashed":
+				_launched = true
 			if fact[0] == "blink_used":
 				# On the far side, the old approach would score a hit as we leave.
 				_incoming = Vector3.INF
@@ -354,8 +366,6 @@ func _land_held(body_state: PhysicsDirectBodyState3D) -> void:
 	var id := enemy.get_instance_id()
 	if _told.has(id):
 		return
-	# The held haul has just set the approach. Last step's roll is no longer an exit.
-	_submitted = body_state.linear_velocity
 	contact_velocity = _submitted
 	_told[id] = true
 	enemy_touched.emit(enemy, Contact.normal_between(body_state.transform.origin, enemy.global_position))
