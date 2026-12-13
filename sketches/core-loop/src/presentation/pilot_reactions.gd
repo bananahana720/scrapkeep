@@ -351,9 +351,10 @@ func step(delta: float) -> Dictionary:
 	var dt := clampf(delta, 0.0, 0.1)
 	if dt > 0.0:
 		_substep_accum += dt
+		var has_iris := _has_iris_cached if not _cached_morph_targets.is_empty() else has_morph_key(_pilot_node(), MORPH_APERTURE)
 		while _substep_accum >= MORPH_SUBSTEP - 1e-6:
 			_substep_accum = maxf(_substep_accum - MORPH_SUBSTEP, 0.0)
-			_step_fixed(MORPH_SUBSTEP)
+			_step_fixed(has_iris)
 	if not _cached_morph_targets.is_empty():
 		var dirty := _last_applied_weights.is_empty()
 		if not dirty:
@@ -411,9 +412,9 @@ func _pilot_node() -> Node:
 	return node if node != null and is_instance_valid(node) else null
 
 
-func _step_fixed(h: float) -> void:
+func _step_fixed(has_iris: bool) -> void:
 	if _active_left_s > 0.0:
-		_active_left_s = maxf(_active_left_s - h, 0.0)
+		_active_left_s = maxf(_active_left_s - MORPH_SUBSTEP, 0.0)
 		if _active_left_s <= 0.0:
 			_active_event = ""
 			_active_priority = -1
@@ -421,8 +422,8 @@ func _step_fixed(h: float) -> void:
 
 	var blink_target := 0.0
 	if not _reduced_motion:
-		_blink_timer = fmod(_blink_timer + h, BLINK_INTERVAL_S)
-		_quirk_phase = fmod(_quirk_phase + h * TAU * 0.35, TAU)
+		_blink_timer = fmod(_blink_timer + MORPH_SUBSTEP, BLINK_INTERVAL_S)
+		_quirk_phase = fmod(_quirk_phase + MORPH_SUBSTEP * TAU * 0.35, TAU)
 		if _blink_timer < BLINK_CLOSE_S:
 			blink_target = _blink_timer / BLINK_CLOSE_S
 		elif _blink_timer < BLINK_CLOSE_S + BLINK_HOLD_S:
@@ -431,32 +432,24 @@ func _step_fixed(h: float) -> void:
 			blink_target = 1.0 - (_blink_timer - BLINK_CLOSE_S - BLINK_HOLD_S) / BLINK_OPEN_S
 
 	var quirk_idle := 0.0 if _reduced_motion else maxf(0.0, sin(_quirk_phase)) * 0.14
-	var has_iris := _has_iris_cached if not _cached_morph_targets.is_empty() else has_morph_key(_pilot_node(), MORPH_APERTURE)
 	var aperture_idle := 0.08 if (has_iris and not _reduced_motion and _blink_timer < BLINK_TOTAL_S) else 0.0
 
-	var targets := {}
+	const ATTACK := 1.0 - exp(-28.0 * MORPH_SUBSTEP)
+	const RELEASE := 1.0 - exp(-14.0 * MORPH_SUBSTEP)
 	for k in STANDARD_MORPHS:
 		var ks := String(k)
-		var v := 0.0
-		if _active_left_s > 0.0 and _active_targets.has(ks):
-			v = float(_active_targets[ks])
-		if ks == String(MORPH_BLINK):
+		var v := float(_active_targets.get(ks, 0.0)) if _active_left_s > 0.0 else 0.0
+		if k == MORPH_BLINK:
 			v = maxf(v, blink_target)
-		elif ks == String(MORPH_QUIRK):
+		elif k == MORPH_QUIRK:
 			v = maxf(v, quirk_idle)
-		elif ks == String(MORPH_APERTURE):
+		elif k == MORPH_APERTURE:
 			v = maxf(v, aperture_idle)
 		if _manual_weights.has(ks):
 			v = float(_manual_weights[ks])
-		targets[ks] = clampf(v, 0.0, 1.0)
-
-	var attack_k := 1.0 - exp(-28.0 * h)
-	var release_k := 1.0 - exp(-14.0 * h)
-	for k in STANDARD_MORPHS:
-		var ks := String(k)
+		var tgt := clampf(v, 0.0, 1.0)
 		var cur := float(_weights.get(ks, 0.0))
-		var tgt := float(targets[ks])
-		var blend_k := attack_k if tgt > cur else release_k
+		var blend_k := ATTACK if tgt > cur else RELEASE
 		var next := lerpf(cur, tgt, blend_k)
 		if absf(next - tgt) < 0.0005:
 			next = tgt
