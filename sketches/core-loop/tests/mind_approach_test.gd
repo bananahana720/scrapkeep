@@ -64,7 +64,10 @@ func _check(game, kind: String, incoming: Vector3, normal: Vector3, approach: fl
 	var outgoing := Contact.rebound_velocity(incoming, normal, jump)
 	if kind == "stomp":
 		outgoing = Vector3(incoming.x, jump * 0.95, incoming.z)
-	t.check(label + " earns guard damage on approach", expected.gain > 0.0)
+	if approach > 0.0:
+		t.check(label + " earns guard damage on approach", expected.gain > 0.0)
+	else:
+		t.near(label + " earns no guard damage on a tangent", expected.gain, 0.0, 0.001)
 	player.touch_body(w, normal)
 	t.check(label + " keeps the outgoing velocity", player.state.velocity.is_equal_approx(outgoing), str(player.state.velocity))
 	t.near(label + " credits approach only", w.posture(), expected.gain, 0.001)
@@ -120,7 +123,7 @@ func _blink_contact(game, near_side: bool, hz: int) -> void:
 		t.check(label + " struck and rebounded", hit.exit.z > 0.0, str(hit))
 		t.near(label + " opened the guard", hit.gain, 100.0, 0.001)
 	else:
-		t.near(label + " earned only a skim", hit.gain, 15.0, 0.001)
+		t.near(label + " cannot earn guard damage on the way out", hit.gain, 0.0, 0.001)
 		t.check(label + " kept the exit speed", hit.body.z < 0.0 and hit.exit.is_equal_approx(hit.body), str(hit))
 	var reset_velocity := Vector3.RIGHT * 4.0
 	p.reset_to(w.home + Vector3.UP * 12.0, reset_velocity)
