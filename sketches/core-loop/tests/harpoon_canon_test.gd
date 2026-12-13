@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const KeyGlyphs := preload("res://src/ui/key_glyphs.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -232,6 +233,7 @@ func _run() -> void:
 	await _prompt_verbs()
 	await _device_claim()
 	await _rope_anchor()
+	await _ultimate_prompts()
 	await _death_cuts()
 	_all_rows()
 
@@ -857,6 +859,51 @@ func _rope_anchor() -> void:
 		_drop_wall()
 		_player.tree._knobs["winch_mount"] = false
 		await _sim(0.2)
+
+
+func _ultimate_prompts() -> void:
+	_pilot("kest")
+	var piece = _game.combat.ultimate
+	piece.meter.reset()
+	var glyphs = _game.hud.key_glyphs
+	_game.hud.profile.glyph_uses = {"roll": 3}
+	glyphs.new_run()
+	var here := _point(0, 0, 1.4)
+	var target := _spawn("chaser", _point(0, -22, 1.5))
+	_place(here, Vector3.FORWARD * 24.0)
+	_look(here, target.global_position)
+	await _sim(0.12)
+	var before: Array = glyphs.shown_glyphs()
+	piece.meter.refund(100.0)
+	_source.press = {"ultimate_pressed": true}
+	await _sim(0.09)
+	var during: Array = glyphs.shown_glyphs()
+	var winding: bool = piece.phase() == "windup"
+	_check("Windhover offers only the recall button during windup", winding and during == [KeyGlyphs.glyph_of("ultimate")]
+			and "CANCEL" in glyphs.drawn_words(), str(glyphs.drawn_words()))
+	var charges: int = _player.abilities.slot(AbilityState.MOVEMENT).charges
+	_source.press = {"shift_pressed": true, "harpoon_pressed": true}
+	await _sim(0.05)
+	var spared: bool = _player.abilities.slot(AbilityState.MOVEMENT).charges == charges and not _player.kit.hooked
+	_source.press = {"ultimate_pressed": true}
+	await _sim(0.09)
+	var after: Array = glyphs.shown_glyphs()
+	for verb in ["boost", "harpoon"]:
+		var key := KeyGlyphs.glyph_of(verb)
+		_check("Windhover hides %s until recall" % verb, winding and not piece.active() and spared and charges > 0
+				and key in before and key not in during and key in after, "glyphs %s, %s, %s" % [before, during, after])
+	var refunded: bool = piece.meter.full()
+	_source.press = {"ultimate_pressed": true}
+	await _sim(piece.windup_seconds() + 0.06)
+	var flying: bool = piece.phase() == "flight"
+	var bail: Array = glyphs.shown_glyphs()
+	var bail_words: PackedStringArray = glyphs.drawn_words()
+	_source.press = {"jump_pressed": true}
+	await _sim(0.09)
+	_check("Jump leaves the flight and spends the refunded charge", refunded and flying and not piece.active()
+			and not piece.meter.full() and bail == [KeyGlyphs.glyph_of("jump")] and "BAIL OUT" in bail_words,
+			"flying %s, bail %s, now %s" % [flying, bail_words, piece.phase()])
+	target.queue_free()
 
 
 # Every row of LINE_ROWS was published across the three pilots.

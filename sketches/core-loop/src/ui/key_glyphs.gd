@@ -18,7 +18,11 @@ const BOOST_WAIT_MAX := 20.0
 
 const PROMPT_VERBS := ["winch", "interact", "jump", "harpoon", "boost", "ultimate"]
 const BALL_VERBS := ["boost", "interact", "jump"]
-const RETICLE_VERBS := ["ultimate"]
+const RETICLE_VERBS := ["ultimate", "recall", "bail"]
+const ULTIMATE_EXITS := {
+	"windup": {"verb": "recall", "word": "CANCEL"},
+	"flight": {"verb": "bail", "word": "BAIL OUT"},
+}
 const LETGO := "letgo"
 const LETGO_WORD := "LET GO"
 const READ_AS := {"interact": "mount", "go": "boost", "bite": "hook"}
@@ -309,7 +313,11 @@ static func _order(verb: String) -> int:
 
 
 static func glyph_of(verb: String) -> String:
-	return Glyphs.of("harpoon" if verb == LETGO else verb)
+	match verb:
+		LETGO: return Glyphs.of("harpoon")
+		"recall": return Glyphs.of("ultimate")
+		"bail": return Glyphs.of("jump")
+	return Glyphs.of(verb)
 
 
 func _drawn(prompt: Dictionary) -> bool:
@@ -343,7 +351,7 @@ func shown_prompts() -> Array[String]:
 func shown_verbs() -> Array[String]:
 	var out: Array[String] = []
 	for prompt in shown:
-		if prompt["verb"] != LETGO:
+		if prompt["verb"] in PROMPT_VERBS:
 			out.append(prompt["verb"])
 	return out
 
@@ -435,6 +443,13 @@ func _physics_process(delta: float) -> void:
 	if not game.flow.in_play():
 		shown = []
 		_phys_accum = 0.0
+		return
+	if game.player.in_set_piece():
+		shown.clear()
+		_was_drawn.clear()
+		var phase: String = game.combat.ultimate.phase()
+		if phase in ULTIMATE_EXITS and profile.uses("ultimate") <= RETIRE_AFTER["ultimate"]:
+			shown.append(ULTIMATE_EXITS[phase])
 		return
 	var horde_on: bool = game.get("combat") != null and game.combat.spatial_hash.size() > 24
 	if horde_on:
