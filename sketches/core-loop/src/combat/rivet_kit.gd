@@ -1,5 +1,6 @@
 extends Node
 
+const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const Ultimate := preload("res://src/combat/ultimate.gd")
@@ -169,17 +170,20 @@ var last_punch := {}
 var beam_shapes: Array = []
 var selected_shapes: Array = []
 var terrain := TerrainFaces.new()
-const STATIC_CELL := 64.0
-var _pending_colliders: Array = []
-var _moving_colliders: Array = []
-var _static_grid := {}
-var _compiled_by_id := {}
-var _bodies_by_shape := {}
-var _statics_seeded := false
-var _statics_tree: SceneTree = null
 var _warm_volume: Node3D = null
-var _shape_aabbs := {}
-var _shape_watched := {}
+var _bodies: Dictionary[PhysicsBody3D, Geometry] = {}
+var _space: SceneTree
+
+
+class Geometry:
+	var pose: Transform3D
+	var bounds := AABB()
+	var shapes: Array = []
+	var moving: bool
+	var dirty := false
+
+	func invalidate() -> void:
+		dirty = true
 
 
 static func shape_paths() -> Array:
@@ -235,9 +239,10 @@ func setup(owner) -> void:
 		_punches = 0
 		_cards.clear()
 		_clear()
-		call_deferred("_warm_static_index"))
+		_stop_watching()
+		_prepare_ground.call_deferred())
 	ctx.events.stage_content_cleared.connect(func(_reason: String):
-		_disconnect_statics()
+		_stop_watching()
 		_clear())
 	ctx.events.player_died.connect(_clear)
 	ctx.events.ultimate_started.connect(func(id: String, _path: String, _from: Vector3, _to: Vector3, _seconds: float):
@@ -623,7 +628,7 @@ func _terrain_near(origin: Vector3, cells: Array) -> Dictionary:
 	var faces: Array = []
 	var merged: Array = []
 	var query := bounds.grow(0.0001)
-	for item in _world_shapes_in(bounds, false):
+	for item in world_shapes_in(bounds, false):
 		var shape := item[0] as Shape3D
 		var xf := item[1] as Transform3D
 		var moving: bool = (item as Array).size() > 2 and bool((item as Array)[2])
@@ -1115,16 +1120,7 @@ func _exit_tree() -> void:
 	_drop_warm_volume()
 	_drop_late()
 	_drop_cuts()
-	_disconnect_statics()
-	for id in _shape_watched:
-		var wr: WeakRef = _shape_watched[id]
-		var s = wr.get_ref() if wr != null else null
-		if s is Shape3D:
-			var cb := _forget_shape_aabb.bind(int(id))
-			if (s as Shape3D).changed.is_connected(cb):
-				(s as Shape3D).changed.disconnect(cb)
-	_shape_aabbs.clear()
-	_shape_watched.clear()
+	_stop_watching()
 	terrain.finish()
 
 
@@ -1139,33 +1135,13 @@ func _drop_warm_volume() -> void:
 	_warm_volume = null
 
 
-func _prune_shape_caches() -> void:
-	var dead: Array = []
-	for id in _shape_watched:
-		var wr: WeakRef = _shape_watched[id]
-		if wr == null or wr.get_ref() == null:
-			dead.append(id)
-	for id in dead:
-		_shape_watched.erase(id)
-		_shape_aabbs.erase(id)
-
-
-func _disconnect_statics() -> void:
-	if _statics_tree != null and is_instance_valid(_statics_tree) and _statics_tree.node_added.is_connected(_on_tree_node_added):
-		_statics_tree.node_added.disconnect(_on_tree_node_added)
-	_statics_tree = null
-	_statics_seeded = false
-	_pending_colliders.clear()
-	_moving_colliders.clear()
-	_static_grid.clear()
-	_compiled_by_id.clear()
-	_bodies_by_shape.clear()
-	_prune_shape_caches()
-
-
-func _warm_static_index() -> void:
-	_seed_statics()
-	_drain_pending_colliders()
+func _prepare_ground() -> void:
+	if ctx == null or ctx.root == null or not ctx.root.is_inside_tree():
+		return
+	_watch_geometry()
+	for body: PhysicsBody3D in _bodies:
+		if _bodies[body] == null and body.collision_layer & Hitscan.WORLD:
+			_bodies[body] = _geometry(body)
 	_warm_volume_materials()
 
 
@@ -1213,241 +1189,80 @@ func _drop_warm_volume_later(holder: Node3D) -> void:
 		_warm_volume = null
 
 
-func _seed_statics() -> void:
-	if _statics_seeded or ctx == null or ctx.root == null or not ctx.root.is_inside_tree():
+func _watch_geometry() -> void:
+	if _space != null or ctx.root == null or not ctx.root.is_inside_tree():
 		return
-	_statics_seeded = true
-	_pending_colliders.clear()
-	_moving_colliders.clear()
-	_static_grid.clear()
-	_compiled_by_id.clear()
-	_bodies_by_shape.clear()
-	var stack: Array[Node] = [ctx.root]
-	while not stack.is_empty():
-		var cur: Node = stack.pop_back()
-		if cur is PhysicsBody3D:
-			_pending_colliders.append(cur as PhysicsBody3D)
-		for child in cur.get_children():
-			stack.append(child)
-	_statics_tree = ctx.root.get_tree()
-	if _statics_tree != null and not _statics_tree.node_added.is_connected(_on_tree_node_added):
-		_statics_tree.node_added.connect(_on_tree_node_added)
+	_space = ctx.root.get_tree()
+	_space.node_added.connect(_added)
+	_space.node_removed.connect(_removed)
+	for body in ctx.root.find_children("*", "PhysicsBody3D", true, false):
+		_added(body)
 
 
-func _on_tree_node_added(node: Node) -> void:
+func _added(node: Node) -> void:
 	if node is PhysicsBody3D:
-		_pending_colliders.append(node)
-	elif node is CollisionShape3D and node.get_parent() is PhysicsBody3D:
-		_pending_colliders.append(node.get_parent())
+		if not ctx.root.is_ancestor_of(node):
+			return
+		var ground = ctx.get("terrain")
+		if ground != null and ground.has_method("is_parked") and ground.is_parked(node):
+			return
+		_bodies[node as PhysicsBody3D] = null
+	elif node is CollisionShape3D and node.get_parent() is PhysicsBody3D and _bodies.has(node.get_parent()):
+		_bodies[node.get_parent() as PhysicsBody3D] = null
 
 
-func _shape_local_aabb(shape: Shape3D, watch := true) -> AABB:
-	var id := shape.get_instance_id()
-	if watch and _shape_aabbs.has(id):
-		return _shape_aabbs[id]
-	if watch and not _shape_watched.has(id):
-		_shape_watched[id] = weakref(shape)
-		var cb := _forget_shape_aabb.bind(id)
-		if not shape.changed.is_connected(cb):
-			shape.changed.connect(cb)
-	var box := AABB()
-	if shape is BoxShape3D:
-		var s: Vector3 = (shape as BoxShape3D).size
-		box = AABB(-s * 0.5, s)
-	elif shape is CylinderShape3D:
-		var cyl := shape as CylinderShape3D
-		box = AABB(Vector3(-cyl.radius, -cyl.height * 0.5, -cyl.radius), Vector3(cyl.radius * 2.0, cyl.height, cyl.radius * 2.0))
-	elif shape is SphereShape3D:
-		var r: float = (shape as SphereShape3D).radius
-		box = AABB(Vector3(-r, -r, -r), Vector3.ONE * (r * 2.0))
-	elif shape is ConvexPolygonShape3D:
-		var pts: PackedVector3Array = (shape as ConvexPolygonShape3D).points
-		if not pts.is_empty():
-			box = AABB(pts[0], Vector3.ZERO)
-			for p in pts:
-				box = box.expand(p)
-	elif shape is ConcavePolygonShape3D:
-		var faces: PackedVector3Array = (shape as ConcavePolygonShape3D).get_faces()
-		if not faces.is_empty():
-			box = AABB(faces[0], Vector3.ZERO)
-			for p in faces:
-				box = box.expand(p)
-	if watch:
-		_shape_aabbs[id] = box
-	return box
+func _removed(node: Node) -> void:
+	if node is PhysicsBody3D:
+		_bodies.erase(node)
+	elif node is CollisionShape3D and node.get_parent() is PhysicsBody3D and _bodies.has(node.get_parent()):
+		_bodies[node.get_parent() as PhysicsBody3D] = null
 
 
-func _collider_shape_world_aabb(collider: CollisionObject3D, shape: Shape3D, world_xf: Transform3D, watch := true) -> AABB:
-	if shape is ConcavePolygonShape3D:
-		var parent := collider.get_parent()
-		if parent is VisualInstance3D:
-			var vb := (parent as VisualInstance3D).get_aabb()
-			if vb.size != Vector3.ZERO:
-				return (parent as VisualInstance3D).global_transform * vb
-	return world_xf * _shape_local_aabb(shape, watch)
+func _stop_watching() -> void:
+	if is_instance_valid(_space):
+		_space.node_added.disconnect(_added)
+		_space.node_removed.disconnect(_removed)
+	_space = null
+	_bodies.clear()
 
 
-func _forget_shape_aabb(id: int) -> void:
-	_shape_aabbs.erase(id)
-	var users: Dictionary = _bodies_by_shape.get(id, {})
-	if users.is_empty():
-		return
-	for body_id in users.keys():
-		var rec = _compiled_by_id.get(body_id)
-		if rec == null:
-			continue
-		var body = rec["body"]
-		_remove_static_rec(rec as Dictionary)
-		if is_instance_valid(body):
-			_pending_colliders.append(body)
-
-
-func _remove_static_rec(rec: Dictionary) -> void:
-	var id: int = rec["id"]
-	for sid in rec.get("shape_ids", []):
-		var users: Dictionary = _bodies_by_shape.get(sid, {})
-		users.erase(id)
-		if users.is_empty():
-			_bodies_by_shape.erase(sid)
-	for cell in rec["cells"]:
-		var bucket: Array = _static_grid.get(cell, [])
-		bucket.erase(rec)
-		if bucket.is_empty():
-			_static_grid.erase(cell)
-	_compiled_by_id.erase(id)
-
-
-func _compile_static_body(body: StaticBody3D) -> Dictionary:
-	var id := body.get_instance_id()
-	if _compiled_by_id.has(id):
-		_remove_static_rec(_compiled_by_id[id] as Dictionary)
-	var body_xf := body.global_transform
-	var owners: Array = []
-	var shape_ids: Array[int] = []
-	var merged := AABB()
-	var has_box := false
+func _geometry(body: PhysicsBody3D) -> Geometry:
+	var record := Geometry.new()
+	record.pose = body.global_transform
+	record.moving = body.get_class() != "StaticBody3D" or _moves(body)
+	var boxes := {}
 	for owner in body.get_shape_owners():
-		var owner_xf := body_xf * body.shape_owner_get_transform(owner)
-		var shapes: Array = []
+		var placement := record.pose * body.shape_owner_get_transform(owner)
 		for i in body.shape_owner_get_shape_count(owner):
 			var shape := body.shape_owner_get_shape(owner, i)
 			if shape == null:
 				continue
-			var sid := shape.get_instance_id()
-			if not shape_ids.has(sid):
-				shape_ids.append(sid)
-			var wa := _collider_shape_world_aabb(body, shape, owner_xf, true)
-			shapes.append([shape, owner_xf, wa])
-			merged = merged.merge(wa) if has_box else wa
-			has_box = true
-		if not shapes.is_empty():
-			owners.append({"owner": owner, "shapes": shapes})
-	var cells: Array[Vector2i] = []
-	if has_box:
-		var x0 := floori(merged.position.x / STATIC_CELL)
-		var x1 := floori(merged.end.x / STATIC_CELL)
-		var z0 := floori(merged.position.z / STATIC_CELL)
-		var z1 := floori(merged.end.z / STATIC_CELL)
-		for cx in range(x0, x1 + 1):
-			for cz in range(z0, z1 + 1):
-				cells.append(Vector2i(cx, cz))
-	var rec := {"id": id, "body": body, "body_xf": body_xf, "owners": owners, "cells": cells, "shape_ids": shape_ids}
-	_compiled_by_id[id] = rec
-	for sid in shape_ids:
-		if not _bodies_by_shape.has(sid):
-			_bodies_by_shape[sid] = {}
-		(_bodies_by_shape[sid] as Dictionary)[id] = true
-	for cell in cells:
-		if not _static_grid.has(cell):
-			_static_grid[cell] = []
-		(_static_grid[cell] as Array).append(rec)
-	return rec
+			if not boxes.has(shape):
+				boxes[shape] = ShapeBounds.of(shape)
+				shape.changed.connect(record.invalidate)
+			var box: AABB = placement * (boxes[shape] as AABB)
+			record.bounds = box if record.shapes.is_empty() else record.bounds.merge(box)
+			record.shapes.append([owner, shape, placement, box])
+	return record
 
 
-func _drain_pending_colliders() -> void:
-	if _pending_colliders.is_empty():
-		return
-	var deferred: Array = []
-	for col in _pending_colliders:
-		if not is_instance_valid(col):
-			continue
-		if not col.is_inside_tree():
-			deferred.append(col)
-			continue
-		if col.get_class() == "StaticBody3D" and not _moves(col):
-			_compile_static_body(col as StaticBody3D)
-		elif not _moving_colliders.has(col):
-			_moving_colliders.append(col)
-	_pending_colliders = deferred
-
-
-func _world_shapes_in(box: AABB, static_only: bool) -> Array:
-	_seed_statics()
-	_drain_pending_colliders()
-	var out: Array = []
-	var seen := {}
-	var x0 := floori(box.position.x / STATIC_CELL)
-	var x1 := floori(box.end.x / STATIC_CELL)
-	var z0 := floori(box.position.z / STATIC_CELL)
-	var z1 := floori(box.end.z / STATIC_CELL)
-	var stale: Array = []
-	var recompile: Array = []
-	for cx in range(x0, x1 + 1):
-		for cz in range(z0, z1 + 1):
-			var bucket: Array = _static_grid.get(Vector2i(cx, cz), [])
-			for rec in bucket:
-				var id: int = rec["id"]
-				if seen.has(id):
-					continue
-				seen[id] = true
-				var body = rec["body"]
-				if not is_instance_valid(body):
-					stale.append(rec)
-					continue
-				if not body.is_inside_tree() or (body.collision_layer & Hitscan.WORLD) == 0:
-					continue
-				if not body.global_transform.is_equal_approx(rec["body_xf"]):
-					recompile.append(body)
-					continue
-				for o in rec["owners"]:
-					if body.is_shape_owner_disabled(int(o["owner"])):
-						continue
-					for s in o["shapes"]:
-						if box.intersects(s[2] as AABB):
-							out.append([s[0], s[1]])
-	for rec in stale:
-		_remove_static_rec(rec as Dictionary)
-	for body in recompile:
-		var fresh := _compile_static_body(body as StaticBody3D)
+func world_shapes_in(box: AABB, static_only: bool) -> Array:
+	_watch_geometry()
+	var out := []
+	for body: PhysicsBody3D in _bodies:
 		if (body.collision_layer & Hitscan.WORLD) == 0:
 			continue
-		for o in fresh["owners"]:
-			if body.is_shape_owner_disabled(int(o["owner"])):
-				continue
-			for s in o["shapes"]:
-				if box.intersects(s[2] as AABB):
-					out.append([s[0], s[1]])
-	if not static_only:
-		var keep := 0
-		for idx in _moving_colliders.size():
-			var col = _moving_colliders[idx]
-			if not is_instance_valid(col):
-				continue
-			_moving_colliders[keep] = col
-			keep += 1
-			if not col.is_inside_tree() or (col.collision_layer & Hitscan.WORLD) == 0:
-				continue
-			var col_obj := col as CollisionObject3D
-			for owner in col_obj.get_shape_owners():
-				if col_obj.is_shape_owner_disabled(owner):
-					continue
-				var xf := col_obj.global_transform * col_obj.shape_owner_get_transform(owner)
-				for i in col_obj.shape_owner_get_shape_count(owner):
-					var shape := col_obj.shape_owner_get_shape(owner, i)
-					if shape != null and box.intersects(_collider_shape_world_aabb(col_obj, shape, xf, false)):
-						out.append([shape, xf, true])
-		if keep < _moving_colliders.size():
-			_moving_colliders.resize(keep)
+		var record := _bodies[body]
+		if record != null and static_only and record.moving:
+			continue
+		if record == null or record.dirty or record.moving or body.global_transform != record.pose:
+			record = _geometry(body)
+			_bodies[body] = record
+		if (static_only and record.moving) or not box.intersects(record.bounds):
+			continue
+		for part in record.shapes:
+			if box.intersects(part[3]) and not body.is_shape_owner_disabled(part[0]):
+				out.append([part[1], part[2], record.moving])
 	return out
 
 
@@ -1476,7 +1291,7 @@ func warm_cycle() -> void:
 	terrain.prune()
 	var center: Vector3 = ctx.player.ball_position()
 	var warm_box := AABB(center - Vector3.ONE * WARM_REACH, Vector3.ONE * (WARM_REACH * 2.0))
-	for item in _world_shapes_in(warm_box, true):
+	for item in world_shapes_in(warm_box, true):
 		_terrain_entry(item[0] as Shape3D, item[1] as Transform3D)
 
 

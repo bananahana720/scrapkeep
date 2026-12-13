@@ -10,6 +10,7 @@ extends "res://tests/rivet_kit_test.gd"
 # 2026-11-13 (board #934): a wedge not searched yet is searched on the terrain worker. On the main
 # thread the warm-up meeting a stage's new wedges held one tick for 400 to 900 ms on the 4080.
 
+const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const PLACEMENTS := 24
 const SectorCarver := preload("res://src/combat/sector_carver.gd")
 const CYCLES := 10
@@ -19,7 +20,7 @@ const MISSES_PER_CYCLE_MAX := 1
 
 func _initialize() -> void:
 	_t = T.new("rivet_warm_hitch_test")
-	_expected_checks = 20
+	_expected_checks = 30
 	super._initialize()
 
 
@@ -75,11 +76,12 @@ func _run() -> void:
 	old.finish()
 	_wedge_faces()
 	_new_wedge_off_main()
-	await _spatial_index_guards()
+	await _shape_queries()
+	await _live_colliders()
 	_finish()
 
 
-func _spatial_index_guards() -> void:
+func _shape_queries() -> void:
 	var centre: Vector3 = _player.ball_position()
 	var area := Area3D.new()
 	area.collision_layer = 1
@@ -109,10 +111,10 @@ func _spatial_index_guards() -> void:
 	container.add_child(conc_body)
 	_game.add_child(container)
 	await physics_frame
-	var area_shapes: Array = _kit._world_shapes_in(AABB(centre - Vector3.ONE * 4.0, Vector3.ONE * 8.0), false)
+	var area_shapes: Array = _kit.world_shapes_in(AABB(centre - Vector3.ONE * 4.0, Vector3.ONE * 8.0), false)
 	var area_hit := area_shapes.any(func(item): return item[0] == sphere)
-	_t.check("Area3D on layer 1 is excluded from _world_shapes_in", not area_hit)
-	var conc_shapes: Array = _kit._world_shapes_in(AABB(Vector3(-45.0, -5.0, -45.0), Vector3.ONE * 10.0), true)
+	_t.check("the cut ignores areas on the world layer", not area_hit)
+	var conc_shapes: Array = _kit.world_shapes_in(AABB(Vector3(-45.0, -5.0, -45.0), Vector3.ONE * 10.0), true)
 	var conc_hit := conc_shapes.any(func(item): return item[0] == conc)
 	_t.check("ConcavePolygonShape3D under multi-mesh container indexes by own faces", conc_hit)
 	var anim := AnimatableBody3D.new()
@@ -125,9 +127,11 @@ func _spatial_index_guards() -> void:
 	_game.add_child(anim)
 	anim.global_position = centre
 	await physics_frame
-	_kit._world_shapes_in(AABB(centre - Vector3.ONE * 4.0, Vector3.ONE * 8.0), false)
+	_kit.world_shapes_in(AABB(centre - Vector3.ONE * 4.0, Vector3.ONE * 8.0), false)
 	anim_box.size = Vector3(5.0, 2.0, 5.0)
-	_t.check("resizing a moving AnimatableBody3D BoxShape3D does not clear _static_grid", not _kit._static_grid.is_empty())
+	await physics_frame
+	var after: Array = _kit.world_shapes_in(AABB(Vector3(-45.0, -5.0, -45.0), Vector3.ONE * 10.0), true)
+	_t.check("resizing a moving box keeps the static triangles available", after.any(func(item): return item[0] == conc))
 	var char_parent := CharacterBody3D.new()
 	var child_static := StaticBody3D.new()
 	char_parent.add_child(child_static)
@@ -135,9 +139,11 @@ func _spatial_index_guards() -> void:
 	char_parent.free()
 	anim.queue_free()
 	_game.ctx.events.stage_content_cleared.emit("test")
-	_t.check("stage_content_cleared clears static spatial index", _kit._static_grid.is_empty() and _kit._compiled_by_id.is_empty())
 	area.queue_free()
 	container.queue_free()
+	await physics_frame
+	var cleared: Array = _kit.world_shapes_in(AABB(Vector3(-45.0, -5.0, -45.0), Vector3.ONE * 10.0), true)
+	_t.check("stage change drops the old terrain", not cleared.any(func(item): return item[0] == conc))
 
 
 # A ring of 16 points: a new wedge, searched on a worker once however many placements meet it.
@@ -182,3 +188,59 @@ func _wedge_faces() -> void:
 	var second: Array = SectorCarver.convex_faces(other)
 	_t.check("another wedge gets its own faces", not is_same(first, second)
 		and var_to_str(second) == var_to_str(SectorCarver.convex_faces_uncached(other)) and var_to_str(second) != var_to_str(first))
+
+
+func _live_colliders() -> void:
+	var base := Vector3(0, 1440, 0)
+	var box := AABB(base - Vector3.ONE * 8.0, Vector3.ONE * 16.0)
+	var group := Node3D.new()
+	_game.add_child(group)
+	group.position = base
+	var shared := BoxShape3D.new()
+	var mover := StaticBody3D.new()
+	var owner := mover.create_shape_owner(mover)
+	mover.shape_owner_add_shape(owner, shared)
+	mover.position.x = 320.0
+	group.add_child(mover)
+	var far := mover.create_shape_owner(mover)
+	mover.shape_owner_set_transform(far, Transform3D(Basis.IDENTITY, Vector3.RIGHT * 160.0))
+	mover.shape_owner_add_shape(far, shared)
+	await physics_frame
+	_t.eq("distant shapes start outside the cut", _kit.world_shapes_in(box, true).size(), 0)
+	mover.position.x = 0.0
+	await physics_frame
+	_t.eq("a moving wall crosses into the cut without its far child", _kit.world_shapes_in(box, true).size(), 1)
+	mover.shape_owner_set_disabled(owner, true)
+	await physics_frame
+	_t.eq("a disabled wall leaves the cut", _kit.world_shapes_in(box, true).size(), 0)
+	mover.shape_owner_set_disabled(owner, false)
+	for i in 144:
+		var body := StaticBody3D.new()
+		body.shape_owner_add_shape(body.create_shape_owner(body), shared)
+		body.position = Vector3(i % 12 - 6, 0, i / 12 - 6)
+		group.add_child(body)
+	await physics_frame
+	_t.eq("one cut sees all 145 placements", _kit.world_shapes_in(box, true).size(), 145)
+	var slab := StaticBody3D.new()
+	var mesh := ConcavePolygonShape3D.new()
+	var triangles := PackedVector3Array()
+	for i in 144:
+		var v := Vector3(i % 12 - 6, -1.0, i / 12 - 6)
+		triangles.append_array(PackedVector3Array([v, v + Vector3.RIGHT, v + Vector3.BACK]))
+	mesh.set_faces(triangles)
+	slab.shape_owner_add_shape(slab.create_shape_owner(slab), mesh)
+	group.add_child(slab)
+	await physics_frame
+	var with_slab: Array = _kit.world_shapes_in(box, true)
+	_t.eq("a dense tile counts once", with_slab.filter(func(row): return row[0] == mesh).size(), 1)
+	_t.eq("tile triangles cannot hide the other shapes", with_slab.size(), 146)
+	ShapeBounds.remember(mesh, ShapeBounds.vertices(triangles))
+	var away := Transform3D(Basis.IDENTITY, Vector3.RIGHT * 80.0) * triangles
+	mesh.set_faces(away)
+	_t.eq("a changed tile loses its baked bounds", ShapeBounds.of(mesh), ShapeBounds.vertices(away))
+	_t.eq("the next cut sees the reshaped terrain", _kit.world_shapes_in(box, true).size(), 145)
+	var edge := AABB(base + Vector3(9.0, -1.0, -8.0), Vector3(2.0, 2.0, 16.0))
+	_t.eq("the pile starts outside the next cut", _kit.world_shapes_in(edge, true).size(), 0)
+	shared.size.x = 10.0
+	_t.eq("a shared shape invalidates every affected body", _kit.world_shapes_in(edge, true).size(), 12)
+	group.queue_free()

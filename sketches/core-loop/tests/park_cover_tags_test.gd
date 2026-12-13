@@ -35,6 +35,7 @@ extends SceneTree
 #   3. scatter_body_on_cover: a body put on COVER_MASK under GroundScatter increments soft_cover_bodies > 0 (plus a
 #      check that a body put on COVER_MASK under a tagged soft park row does the same).
 
+const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const ParkRecipes := preload("res://src/world/park/park_recipes.gd")
@@ -189,7 +190,7 @@ static func cast_row_cover(space: PhysicsDirectSpaceState3D, row_node: Node3D) -
 				candidates.append([entry[1], -(entry[2] as Vector3), RAY_LEAD_M, RAY_TRAIL_M, RAY_DROP_M])
 				candidates.append([entry[1], Vector3.BACK, RAY_LEAD_M, RAY_TRAIL_M, RAY_DROP_M])
 		else:
-			var box: AABB = xf * ParkRecipes.shape_aabb(sh)
+			var box: AABB = xf * ShapeBounds.of(sh)
 			var c := box.get_center()
 			var rx := maxf(box.size.x * 0.5, 0.5)
 			var rz := maxf(box.size.z * 0.5, 0.5)

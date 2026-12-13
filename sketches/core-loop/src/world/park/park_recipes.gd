@@ -1,6 +1,7 @@
 extends RefCounted
 
 
+const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const AppShell := preload("res://src/core/app_shell.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 const RecipeProps := preload("res://src/presentation/recipe_props.gd")
@@ -1238,29 +1239,6 @@ static func _chain(node: Node) -> Transform3D:
 	return out
 
 
-static func shape_aabb(shape: Shape3D) -> AABB:
-	if shape is BoxShape3D:
-		var sz := (shape as BoxShape3D).size
-		return AABB(-sz * 0.5, sz)
-	if shape is ConvexPolygonShape3D:
-		var pts := (shape as ConvexPolygonShape3D).points
-		if pts.is_empty():
-			return AABB()
-		var box := AABB(pts[0], Vector3.ZERO)
-		for p in pts:
-			box = box.expand(p)
-		return box
-	if shape is ConcavePolygonShape3D:
-		var faces := (shape as ConcavePolygonShape3D).get_faces()
-		if faces.is_empty():
-			return AABB()
-		var box := AABB(faces[0], Vector3.ZERO)
-		for v in faces:
-			box = box.expand(v)
-		return box
-	return shape.get_debug_mesh().get_aabb()
-
-
 static func cover_height(node: Node3D, layer_mask := 1 << (WORLD_LAYER - 1), stop_at := 0.0) -> float:
 	var lo := INF
 	var hi := -INF
@@ -1277,7 +1255,7 @@ static func cover_height(node: Node3D, layer_mask := 1 << (WORLD_LAYER - 1), sto
 		if local_boxes.has(sid):
 			local_box = local_boxes[sid]
 		else:
-			local_box = shape_aabb(shape)
+			local_box = ShapeBounds.of(shape)
 			local_boxes[sid] = local_box
 		var world_box: AABB = (entry["global_transform"] as Transform3D) * local_box
 		lo = minf(lo, world_box.position.y)

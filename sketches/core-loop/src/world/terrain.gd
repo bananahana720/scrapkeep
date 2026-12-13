@@ -41,7 +41,11 @@ var overlays: Array[String] = []
 var range_errors := {}
 var error_sink: Callable
 
-var _roots: Array = []
+class StageRoot extends Node3D:
+	pass
+
+
+var _roots: Array[StageRoot] = []
 var _heights: Array[PackedFloat32Array] = []
 var _worlds: Array[int] = []
 var _parent: Node3D
@@ -205,7 +209,7 @@ func _build_stage(i: int) -> void:
 		_build_park_stage(i, false)
 		return
 	var m = maps[i]
-	var holder := Node3D.new()
+	var holder := StageRoot.new()
 	holder.name = _hold_name(i)
 	var heights := _build_ground(holder, m)
 	m.build_props(holder, _ground_at.bind(heights))
@@ -227,7 +231,7 @@ func _hold_name(i: int) -> String:
 
 func _build_park_stage(i: int, threaded: bool) -> void:
 	var m = maps[i]
-	var holder := Node3D.new()
+	var holder := StageRoot.new()
 	holder.name = _hold_name(i)
 	_roots[i] = holder
 	_parent.add_child(holder)
@@ -356,6 +360,14 @@ func _free_stage(i: int) -> void:
 	_holes[i] = PackedByteArray()
 	_under[i] = PackedFloat32Array()
 	stage_freed.emit(i + 1)
+
+
+func is_parked(node: Node) -> bool:
+	while node != null and node != _parent:
+		if node is StageRoot:
+			return _arena or node != _roots[stage - 1]
+		node = node.get_parent()
+	return false
 
 
 func park_all() -> void:

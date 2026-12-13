@@ -9,6 +9,8 @@ extends SceneTree
 # Fixture: a three-stage table of park_test (park_swap_test's), a World node wired to the
 # terrain and a real event bus without the rest of the game. No check here is timed.
 
+const RivetKit := preload("res://src/combat/rivet_kit.gd")
+const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const T := preload("res://tests/support/t.gd")
 const Terrain := preload("res://src/world/terrain.gd")
 const World := preload("res://src/world/world.gd")
@@ -63,6 +65,12 @@ func _run() -> void:
 	if t.check("world.gd wires the terrain's prepare and free hooks", world.has_method("_wire_terrain") and terrain.has_signal("stage_freed")):
 		world._wire_terrain()
 
+	ctx.root = holder
+	var probe := RivetKit.new()
+	probe.ctx = ctx
+	holder.add_child(probe)
+	probe.set_physics_process(false)
+
 	# Landing on stage 1 builds nothing for stage 2 yet.
 	ctx.run.stage = 1
 	terrain.use(1)
@@ -72,6 +80,10 @@ func _run() -> void:
 	t.check("landing on stage 1 does not start stage 2's build", terrain.park_ground(2) == null)
 
 	# The Warden wakes on stage 1: stage 2's build starts at that moment.
+	var around := AABB(Vector3(-900, -900, -900), Vector3.ONE * 1800)
+	var first_shape: Shape3D = terrain.park_ground(1).tiles[0].get_child(0).shape
+	var live: Array = probe.world_shapes_in(around, true)
+	t.check("Rivet can see the first park", live.any(func(item): return item[0] == first_shape))
 	events.warden_engaged.emit(1)
 	var second_ground = terrain.park_ground(2)
 	t.check("warden_engaged on stage 1 starts stage 2's build", second_ground != null and holder.get_node_or_null("Stage2") != null)
@@ -80,6 +92,9 @@ func _run() -> void:
 	t.check("a second engage starts no second build", terrain.park_ground(2) == second_ground)
 	await _wait_ready(terrain, 2)
 	t.check("stage 2 finished before the launch", terrain.is_ready(2))
+	var pending_area := AABB(around.position + second_ground.global_position, around.size)
+	t.check("Rivet ignores the park building below the fight", probe.world_shapes_in(pending_area, true).is_empty())
+	probe.free()
 	# Built ahead on worker threads, its contraptions follow the ground a device a frame
 	# (world._process), so none of them lands in the entry frame.
 	t.check("stage 2's contraptions start once its ground is built", world._building.has(2) and not world.contraptions.has(2))
@@ -100,6 +115,16 @@ func _run() -> void:
 	# stage 3 starts on the landing.
 	ctx.run.stage = 2
 	terrain.use(2)
+	probe = RivetKit.new()
+	probe.ctx = ctx
+	holder.add_child(probe)
+	probe.set_physics_process(false)
+	var after: Array = probe.world_shapes_in(around, true)
+	var next_shape: ConcavePolygonShape3D = second_ground.tiles[0].get_child(0).shape
+	t.check("Rivet can see the new ground", after.any(func(item): return item[0] == next_shape))
+	t.check("Rivet ignores the old ground while it unloads", not after.any(func(item): return item[0] == first_shape))
+	t.eq("tile bounds match the collision faces", ShapeBounds.of(next_shape), ShapeBounds.vertices(next_shape.get_faces()))
+	probe.free()
 	t.check("landing on stage 2 uses the ground built at the engage", terrain.park_ground(2) == second_ground)
 	t.check("landing on stage 2 starts no build of stage 3", terrain.park_ground(3) == null)
 	t.check("stage 1 left memory", terrain.park_ground(1) == null)

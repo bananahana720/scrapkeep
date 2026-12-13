@@ -5,6 +5,7 @@ signal built
 
 static var draw_regions := true
 
+const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const MaterialSlots := preload("res://src/presentation/material_slots.gd")
 const Palette := preload("res://src/core/palette.gd")
 const PylonBite := preload("res://src/world/pylon_bite.gd")
@@ -94,6 +95,7 @@ var _tints: Image
 var _deck: Dictionary
 var _regions: Array = []
 var _faces: Array = []
+var _tile_bounds: Array[AABB] = []
 var _task := -1
 var _group := -1
 var _lock := Mutex.new()
@@ -316,6 +318,7 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 	name = "Ground"
 	_regions.resize(REGION_COUNT)
 	_faces.resize(TILE_COUNT)
+	_tile_bounds.resize(TILE_COUNT)
 	if threaded:
 		phase = Phase.LOADING
 		_task = WorkerThreadPool.add_task(_load, false, "park_terrain load %s" % id)
@@ -657,7 +660,10 @@ func _build_piece(p: int) -> void:
 		if draw_regions:
 			_regions[p] = _build_region(REGIONS[p])
 	else:
-		_faces[p - REGION_COUNT] = _build_tile(p - REGION_COUNT)
+		var index := p - REGION_COUNT
+		var faces := _build_tile(index)
+		_faces[index] = faces
+		_tile_bounds[index] = ShapeBounds.vertices(faces)
 	if OS.get_thread_caller_id() != OS.get_main_thread_id():
 		_lock.lock()
 		worker_pieces += 1
@@ -927,6 +933,7 @@ func _add_tile(t: int) -> void:
 	if t < _holders.size():
 		_holders[t] = null
 	var body := StaticBody3D.new()
+	ShapeBounds.remember(holder.shape, _tile_bounds[t])
 	body.name = "Tile%d_%d" % [t % TILES_PER_SIDE, t / TILES_PER_SIDE]
 	body.add_child(holder)
 	_tiles_root.add_child(body)
