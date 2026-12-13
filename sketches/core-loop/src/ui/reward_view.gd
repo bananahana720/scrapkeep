@@ -251,7 +251,8 @@ static func partner_wire(card_data: Dictionary) -> Dictionary:
 					return {"link": "lit", "partner_icon": Parts.icon_of(String(other)), "shape": "hex", "label": Parts.display_name(String(evo))}
 				elif String(other) != part_id:
 					return {"link": "hint", "partner_icon": Parts.icon_of(String(other)), "shape": "hex", "label": Parts.display_name(String(evo))}
-	var all_cross := Synergies.all_cross_system()
+	var after := before + [part_id]
+	var all_cross: Dictionary = Synergies.all_cross_system() if Synergies.evolution_live(part_id, after) else {}
 	var part_def = Parts.def(part_id)
 	var part_tags: Array = part_def.tags if part_def != null else []
 	var part_bits: int = int(part_def.bits) if part_def != null else 0
@@ -269,7 +270,7 @@ static func partner_wire(card_data: Dictionary) -> Dictionary:
 		var want_sys := sys_b if match_a else sys_a
 		for other_raw in before:
 			var other := String(other_raw)
-			if other == part_id:
+			if other == part_id or not Synergies.evolution_live(other, after):
 				continue
 			var od = Parts.def(other)
 			var otags: Array = od.tags if od != null else []

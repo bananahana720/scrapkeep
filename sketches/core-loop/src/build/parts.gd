@@ -964,8 +964,9 @@ static func active_grapple_mutations(held: Array, maker_muts: Array = []) -> Dic
 			var row: Dictionary = GRAPPLE_MUTATIONS[mid]
 			by_slot[String(row["swaps"])] = row.duplicate(true)
 	for raw_id in held:
-		var mid := grapple_mutation_id_of(String(raw_id))
-		if mid != "":
+		var part_id := String(raw_id)
+		var mid := grapple_mutation_id_of(part_id)
+		if mid != "" and Synergies.evolution_live(part_id, held):
 			var row: Dictionary = GRAPPLE_MUTATIONS[mid]
 			by_slot[String(row["swaps"])] = row.duplicate(true)
 	return by_slot

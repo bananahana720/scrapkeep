@@ -24,6 +24,9 @@ const GrappleRig := preload("res://src/presentation/grapple_rig.gd")
 const Palette := preload("res://src/core/palette.gd")
 const Parts := preload("res://src/build/parts.gd")
 const Items := preload("res://src/build/items.gd")
+const Fabricators := preload("res://src/build/fabricators.gd")
+const Synergies := preload("res://src/build/synergies.gd")
+const BuildReadout := preload("res://src/ui/build_readout.gd")
 const MakerSets := preload("res://src/build/maker_sets.gd")
 const Consumables := preload("res://src/build/consumables.gd")
 const Destructibles := preload("res://src/world/destructibles.gd")
@@ -144,6 +147,20 @@ func _check_tables_and_palette_contracts() -> void:
 	# 2 Moss pieces wake dragnet_siphon via Maker Set.
 	var moss_live := MakerSets.live_grapple_mutations(["fast_hands", "cell_weapon"])
 	_t.check("2 Moss's Spares pieces wake dragnet_siphon via MakerSets", "dragnet_siphon" in moss_live, str(moss_live))
+
+	# Dormant evolved parts must not grant or contest grapple mutations until both ingredients are held.
+	var evo_live := Parts.active_grapple_mutations(["focus_lens", "live_line", "storm_mast"])
+	var evo_dormant := Parts.active_grapple_mutations(["live_line", "storm_mast"])
+	var evo_both_missing := Parts.active_grapple_mutations(["storm_mast"])
+	var evo_dup_dormant := Parts.active_grapple_mutations(["live_line", "storm_mast", "storm_mast"])
+	var evo_contested_fallback := Parts.active_grapple_mutations(["cache_key", "live_line", "storm_mast"])
+	var evo_revived_sn := Parts.active_grapple_mutations([&"storm_mast", &"focus_lens", &"live_line"])
+	_t.check("dormant evolved parts stay invisible to active_grapple_mutations and restore when live",
+		String((evo_live.get("head", {}) as Dictionary).get("id", "")) == "live_bus"
+		and evo_dormant.is_empty() and evo_both_missing.is_empty() and evo_dup_dormant.is_empty()
+		and String((evo_contested_fallback.get("head", {}) as Dictionary).get("id", "")) == "dragnet_siphon"
+		and String((evo_revived_sn.get("head", {}) as Dictionary).get("id", "")) == "live_bus",
+		"live=%s dorm=%s fb=%s rev=%s" % [evo_live, evo_dormant, evo_contested_fallback, evo_revived_sn])
 
 
 func _check_rig_swaps_materials_and_actuators() -> void:
@@ -355,6 +372,7 @@ func _run_live() -> void:
 	await _check_tether_slam_gameplay()
 	await _check_wrecking_flail_gameplay()
 	await _check_attempt_reset_hygiene()
+	await _check_dormant_evolution_grapple_mutations()
 
 	Consumables._reset()
 	GrappleRig._reset()
@@ -673,6 +691,147 @@ func _check_attempt_reset_hygiene() -> void:
 	await _sim(2)
 	_t.check("attempt boundary clears pending det_cord queue and live_bus charge (DeferredEffects.tla)",
 		had_pending and _combat.det_cord_pending() == 0 and not _combat.live_bus_charged())
+
+
+func _check_dormant_evolution_grapple_mutations() -> void:
+	var run = _game.ctx.run
+	run.parts.clear()
+	run.clear_consumables()
+	_build.makers.reset()
+	Fabricators.reset_ingots(run)
+	_build.recompute(true)
+
+	# Normal evolution path: focus_lens + live_line -> storm_mast -> live_bus (head).
+	run.add_part("focus_lens", "gate")
+	run.add_part("live_line", "gate")
+	var live_slots: Dictionary = _combat.active_grapple_mutations()
+	var live_readout: Array = BuildReadout.describe(run.parts).get("grapple_mutations", [])
+	_t.check("live storm_mast activates live_bus across effects, combat, chain, and readout",
+		"storm_mast" in run.parts
+		and String((live_slots.get("head", {}) as Dictionary).get("id", "")) == "live_bus"
+		and _combat.has_grapple_mutation("live_bus")
+		and _build.effects.has_grapple_mutation("live_bus")
+		and String(_player.chain.active_mutations().get("head", "")) == "live_bus"
+		and live_readout.any(func(gm): return String(gm.get("id", "")) == "live_bus"),
+		"parts=%s slots=%s chain=%s" % [run.parts, live_slots, _player.chain.active_mutations()])
+
+	# Normal scrap of first ingredient puts storm_mast dormant and removes live_bus everywhere.
+	var scrap1 := Fabricators.scrap_part(run, "focus_lens", _build)
+	var dorm1_slots: Dictionary = _combat.active_grapple_mutations()
+	var dorm1_readout: Array = BuildReadout.describe(run.parts).get("grapple_mutations", [])
+	var ball_at: Vector3 = _player.ball_position()
+	var valve := StaticBody3D.new()
+	valve.name = "DormantTestSluiceValve"
+	valve.add_to_group("sluice_valve_bite")
+	valve.add_to_group(Augments.WORLD_ANCHOR_GROUP)
+	_game.ctx.root.add_child(valve)
+	valve.global_position = ball_at + Vector3(0.0, 3.0, -8.0)
+	Augments.attach(_player.kit, ball_at, valve.global_position, Vector3.BACK, valve)
+	_game.ctx.events.grapple_fired.emit(valve.global_position)
+	await _sim(2)
+	var dorm1_charged: bool = _combat.live_bus_charged()
+	_player.kit.drop_line("let_go")
+	_game.ctx.events.grapple_released.emit()
+	await _sim(1)
+	_t.check("scrapping focus_lens puts storm_mast dormant and drops live_bus on all live paths",
+		bool(scrap1.get("ok", false)) and "storm_mast" in run.parts
+		and Parts.active_grapple_mutations(run.parts).is_empty()
+		and not _build.effects.has_grapple_mutation("live_bus")
+		and dorm1_slots.is_empty() and not _combat.has_grapple_mutation("live_bus")
+		and _player.chain.active_mutations().is_empty()
+		and dorm1_readout.is_empty() and not dorm1_charged,
+		"parts=%s slots=%s chain=%s charged=%s" % [run.parts, dorm1_slots, _player.chain.active_mutations(), dorm1_charged])
+
+	# Scrap second ingredient too, then restore only the first: stays dormant while second is missing.
+	var scrap2 := Fabricators.scrap_part(run, "live_line", _build)
+	var dorm2_slots: Dictionary = _combat.active_grapple_mutations()
+	run.add_part("focus_lens", "shop")
+	var partial_slots: Dictionary = _combat.active_grapple_mutations()
+	_t.check("second missing ingredient keeps storm_mast dormant through single-ingredient restoration",
+		bool(scrap2.get("ok", false)) and dorm2_slots.is_empty()
+		and Array(run.parts) == ["storm_mast", "focus_lens"]
+		and partial_slots.is_empty() and not _build.effects.has_grapple_mutation("live_bus")
+		and _player.chain.active_mutations().is_empty(),
+		"parts=%s dorm2=%s partial=%s" % [run.parts, dorm2_slots, partial_slots])
+
+	# Restore the second missing ingredient: revives storm_mast once and restores live_bus charging.
+	run.add_part("live_line", "shop")
+	var restored_slots: Dictionary = _combat.active_grapple_mutations()
+	ball_at = _player.ball_position()
+	valve.global_position = ball_at + Vector3(0.0, 3.0, -8.0)
+	Augments.attach(_player.kit, ball_at, valve.global_position, Vector3.BACK, valve)
+	_game.ctx.events.grapple_fired.emit(valve.global_position)
+	await _sim(2)
+	var restored_charged: bool = _combat.live_bus_charged()
+	_player.kit.drop_line("reset")
+	valve.queue_free()
+	await _sim(2)
+	_t.check("restoring both missing ingredients revives storm_mast once and restores live_bus",
+		run.parts.count("storm_mast") == 1
+		and String((restored_slots.get("head", {}) as Dictionary).get("id", "")) == "live_bus"
+		and _build.effects.has_grapple_mutation("live_bus")
+		and String(_player.chain.active_mutations().get("head", "")) == "live_bus"
+		and restored_charged,
+		"parts=%s slots=%s charged=%s" % [run.parts, restored_slots, restored_charged])
+
+	# Contested slot via normal shop sell falls back to live cache_key and restores on reacquire.
+	run.parts.clear()
+	_build.makers.reset()
+	_build.recompute(true)
+	run.add_part("cache_key", "gate")
+	run.add_part("focus_lens", "gate")
+	run.add_part("live_line", "gate")
+	var contested_before: String = String((_combat.active_grapple_mutations().get("head", {}) as Dictionary).get("id", ""))
+	_build.shop.enter()
+	var sold: Dictionary = _build.shop.sell("focus_lens")
+	var contested_fallback: String = String((_combat.active_grapple_mutations().get("head", {}) as Dictionary).get("id", ""))
+	var chain_fallback: String = String(_player.chain.active_mutations().get("head", ""))
+	run.add_part("focus_lens", "shop")
+	var contested_restored: String = String((_combat.active_grapple_mutations().get("head", {}) as Dictionary).get("id", ""))
+	_build.shop.leave()
+	_t.check("shop sell puts storm_mast dormant, falls back to cache_key dragnet_siphon, and restores on reacquire",
+		bool(sold.get("ok", false)) and contested_before == "live_bus"
+		and contested_fallback == "dragnet_siphon" and chain_fallback == "dragnet_siphon"
+		and contested_restored == "live_bus",
+		"before=%s fallback=%s chain=%s restored=%s" % [contested_before, contested_fallback, chain_fallback, contested_restored])
+
+	# Sweep every reachable scrappable ingredient across all 7 grapple-mutating evolutions.
+	var checked := 0
+	var bad: Array = []
+	var all_evos := Synergies.all_evolutions_w52()
+	for raw_evo in all_evos:
+		var evo := String(raw_evo)
+		var mid := Parts.grapple_mutation_id_of(evo)
+		if mid == "":
+			continue
+		var slot := String(Parts.grapple_mutation(mid).get("swaps", ""))
+		var pair: Array = all_evos[evo]
+		run.parts.clear()
+		_build.makers.reset()
+		Fabricators.reset_ingots(run)
+		_build.recompute(true)
+		run.add_part(String(pair[0]), "gate")
+		run.add_part(String(pair[1]), "gate")
+		if String((_combat.active_grapple_mutations().get(slot, {}) as Dictionary).get("id", "")) != mid:
+			bad.append([evo, "not_live", _combat.active_grapple_mutations()])
+			continue
+		for raw_ing in pair:
+			var ing := String(raw_ing)
+			if not Fabricators.can_scrap(ing, run):
+				continue
+			checked += 1
+			var res := Fabricators.scrap_part(run, ing, _build)
+			var after_scrap: Dictionary = _combat.active_grapple_mutations()
+			if not bool(res.get("ok", false)) or not (evo in run.parts) or not after_scrap.is_empty() \
+					or _build.effects.has_grapple_mutation(mid) or not _player.chain.active_mutations().is_empty():
+				bad.append([evo, ing, "dormant_leak", after_scrap])
+			run.add_part(ing, "shop")
+			var after_restore: Dictionary = _combat.active_grapple_mutations()
+			if run.parts.count(evo) != 1 or String((after_restore.get(slot, {}) as Dictionary).get("id", "")) != mid \
+					or String(_player.chain.active_mutations().get(slot, "")) != mid:
+				bad.append([evo, ing, "restore_miss", after_restore])
+	_t.check("all 7 grapple-mutating evolutions drop mutations across all 12 reachable scrap paths and restore cleanly",
+		checked == 12 and bad.is_empty(), "checked=%d bad=%s" % [checked, bad.slice(0, 4)])
 
 
 static func _class_by_id(id: String) -> Resource:
