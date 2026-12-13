@@ -36,6 +36,7 @@ func _initialize() -> void:
 	_concurrent_distinct_and_same_run_stamps()
 	_stale_conflicts_and_lock_refusal()
 	_bogus_meta_and_closed_tally_bound()
+	_mid_session_permanent_stops_polling()
 
 
 func _physics_process(_delta: float) -> bool:
@@ -43,7 +44,7 @@ func _physics_process(_delta: float) -> bool:
 		return true
 	_done = true
 	_horde_tick_zero_io()
-	_t.eq("all replay cases ran", _completed, 9)
+	_t.eq("all replay cases ran", _completed, 10)
 	_clean_dir(_dir)
 	quit(_t.verdict())
 	return true
@@ -424,6 +425,126 @@ func _bogus_meta_and_closed_tally_bound() -> void:
 	_completed += 1
 
 
+func _mid_session_permanent_stops_polling() -> void:
+	var pilot: Resource = ClassDef.by_id("runner_gunner")
+	var cases := {
+		"newer": '{"schema": %d, "generation": 9}' % (Profile.SCHEMA + 1),
+		"corrupt": "{corrupt",
+		"bogus_gen": '{"schema": %d, "generation": 1e309}' % Profile.SCHEMA,
+		"max_gen": '{"schema": %d, "generation": %d}' % [Profile.SCHEMA, Profile.MAX_GENERATION],
+	}
+	for tag in cases:
+		var path := _dir.path_join("perm_%s.json" % tag)
+		var profile := Profile.new(path)
+		_t.check("seed permanent %s" % tag, profile.load_profile() and Orders.pin(profile, ORDER) and profile.save())
+		var ctx := _ctx(profile, 960)
+		_start_run(ctx, pilot)
+		var progress: Progress = ctx["progress"]
+		SafeStore.write_atomic(path, String(cases[tag]))
+		(ctx["events"] as GameEvents).trade_taken.emit("trade_risk", Vector3.ZERO)
+		var first_warnings := progress.warnings
+		for _i in 8:
+			progress._process(1.5)
+		(ctx["events"] as GameEvents).stage_cleared.emit(1)
+		(ctx["events"] as GameEvents).run_ended.emit(true)
+		_t.check("mid-session %s stops polling and leaves bytes untouched" % tag,
+			not profile.can_save and not progress.has_pending_io() and not progress.is_processing()
+			and first_warnings == 1 and progress.warnings == 1
+			and FileAccess.get_file_as_string(path) == String(cases[tag])
+			and not FileAccess.file_exists(path + ".bad"),
+			"can_save=%s pending=%s proc=%s warnings=%d err=%s" % [
+				profile.can_save, progress.has_pending_io(), progress.is_processing(), progress.warnings, profile.last_error])
+		_free_ctx(ctx)
+
+	# Old-schema file already at MAX_GENERATION refuses without writing a spurious .v3 backup.
+	var v3_max_path := _dir.path_join("v3_max.json")
+	var v3_max_text := '{"schema": 3, "generation": %d}' % Profile.MAX_GENERATION
+	SafeStore.write_atomic(v3_max_path, v3_max_text)
+	var v3_max := Profile.new(v3_max_path)
+	_t.check("v3 MAX_GENERATION refuses cleanly without creating .v3 backup",
+		v3_max.load_profile() and not v3_max.save() and not v3_max.can_save
+		and FileAccess.get_file_as_string(v3_max_path) == v3_max_text
+		and not FileAccess.file_exists(v3_max_path + ".v3"), v3_max.last_error)
+
+	# Lock refusal stays retryable until lock releases, then permanent newer disarms polling.
+	var lock_path := _dir.path_join("lock_to_newer.json")
+	var lp := Profile.new(lock_path)
+	lp.load_profile()
+	Orders.pin(lp, ORDER)
+	lp.save()
+	var lctx := _ctx(lp, 970)
+	_start_run(lctx, pilot)
+	var lprog: Progress = lctx["progress"]
+	var ldir := lock_path + ".lock"
+	lp.lock_stale_s = 60.0
+	DirAccess.make_dir_absolute(ldir)
+	(lctx["events"] as GameEvents).trade_taken.emit("trade_risk", Vector3.ZERO)
+	_t.check("lock refusal remains retryable before release", lp.can_save and lprog.has_pending_io() and lprog.is_processing())
+	var future_text := '{"schema": %d, "generation": 5}' % (Profile.SCHEMA + 1)
+	SafeStore.write_atomic(lock_path, future_text)
+	DirAccess.remove_absolute(ldir)
+	lprog._process(1.5)
+	var after_refusal_warnings := lprog.warnings
+	for _i in 6:
+		lprog._process(1.5)
+	_t.check("post-lock retry disarms cleanly on mid-session newer",
+		not lp.can_save and not lprog.has_pending_io() and not lprog.is_processing()
+		and lprog.warnings == after_refusal_warnings and FileAccess.get_file_as_string(lock_path) == future_text)
+	_free_ctx(lctx)
+
+	# External can_save = false disarms pending retry immediately on next _process tick.
+	var ext_path := _dir.path_join("ext_refuse.json")
+	var ep := Profile.new(ext_path)
+	ep.load_profile()
+	Orders.pin(ep, ORDER)
+	ep.save()
+	var ectx := _ctx(ep, 975)
+	_start_run(ectx, pilot)
+	var eprog: Progress = ectx["progress"]
+	var eblocker := SafeStore.tmp_path(ext_path)
+	DirAccess.make_dir_absolute(eblocker)
+	(ectx["events"] as GameEvents).trade_taken.emit("trade_risk", Vector3.ZERO)
+	DirAccess.remove_absolute(eblocker)
+	var ext_w := eprog.warnings
+	ep.refuse_saving("external permanent guard")
+	_t.check("external refusal immediately clears has_pending_io", not eprog.has_pending_io())
+	eprog._process(0.016)
+	_t.check("external refusal disarms _process without warning", not eprog.is_processing() and eprog.warnings == ext_w)
+	_free_ctx(ectx)
+
+	# Persistent transient failure backs off on automatic _process retries and recovers when unblocked.
+	for hz in [60, 90, 120]:
+		var bpath := _dir.path_join("backoff_%d.json" % hz)
+		var bp := Profile.new(bpath)
+		bp.load_profile()
+		Orders.pin(bp, ORDER)
+		bp.save()
+		var bctx := _ctx(bp, 980 + hz)
+		_start_run(bctx, pilot)
+		var bprog: Progress = bctx["progress"]
+		var bblocker := SafeStore.tmp_path(bpath)
+		DirAccess.make_dir_absolute(bblocker)
+		(bctx["events"] as GameEvents).trade_taken.emit("trade_risk", Vector3.ZERO)
+		var dt := 1.0 / float(hz)
+		for _i in int(round(1.6 * float(hz))):
+			bprog._process(dt)
+		var w_after_1 := bprog.warnings
+		for _i in int(round(2.5 * float(hz))):
+			bprog._process(dt)
+		var w_mid_2 := bprog.warnings
+		DirAccess.remove_absolute(bblocker)
+		for _i in int(round(0.7 * float(hz))):
+			bprog._process(dt)
+		var bdisk := Profile.new(bpath)
+		_t.check("transient auto-retry backs off 1.5s->3.0s and recovers at %d Hz" % hz,
+			w_after_1 == 2 and w_mid_2 == 2 and bprog.warnings == 2
+			and not bprog.has_pending_io() and not bprog.is_processing()
+			and bdisk.load_profile() and bdisk.stat(STAMPS) == 1.0,
+			"w1=%d w2=%d w3=%d pending=%s" % [w_after_1, w_mid_2, bprog.warnings, bprog.has_pending_io()])
+		_free_ctx(bctx)
+	_completed += 1
+
+
 func _horde_tick_zero_io() -> void:
 	_t.check("horde check runs inside real physics frame", Engine.is_in_physics_frame())
 	var path := _dir.path_join("horde_zero_io.json")
@@ -460,4 +581,29 @@ func _horde_tick_zero_io() -> void:
 	_t.check("flushed horde payout merges cleanly with disk",
 		disk.load_profile() and disk.has_cosmetic("paint_other") and disk.has_cosmetic(REWARD_PAINT) and disk.stat(STAMPS) == 1.0)
 	_free_ctx(ctx)
+
+	# Horde silence also holds when disk turned newer mid-session; flush after horde refuses once and stops.
+	var hnew_path := _dir.path_join("horde_newer.json")
+	var hp := Profile.new(hnew_path)
+	hp.load_profile()
+	Orders.pin(hp, ORDER)
+	hp.save()
+	var hctx := _ctx(hp, 995)
+	var hprog: Progress = hctx["progress"]
+	_start_run(hctx, ClassDef.by_id("runner_gunner"))
+	root.add_child(hprog)
+	var hfuture := '{"schema": %d, "generation": 7}' % (Profile.SCHEMA + 1)
+	SafeStore.write_atomic(hnew_path, hfuture)
+	root.set_meta("horde_active", true)
+	(hctx["events"] as GameEvents).trade_taken.emit("trade_risk", Vector3.ZERO)
+	_t.check("horde tick stays silent even when disk is newer",
+		hp.can_save and hprog.warnings == 0 and hprog.has_pending_io() and FileAccess.get_file_as_string(hnew_path) == hfuture)
+	root.set_meta("horde_active", false)
+	(hctx["events"] as GameEvents).stage_cleared.emit(1)
+	for _i in 6:
+		hprog._process(1.5)
+	_t.check("post-horde flush refuses newer once and disarms polling",
+		not hp.can_save and hprog.warnings == 1 and not hprog.has_pending_io() and not hprog.is_processing()
+		and FileAccess.get_file_as_string(hnew_path) == hfuture)
+	_free_ctx(hctx)
 	_completed += 1

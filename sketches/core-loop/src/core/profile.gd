@@ -187,11 +187,9 @@ func _save_locked() -> bool:
 	var backup_path := _backup_path
 	var backup_bytes := _backup_bytes
 	if read["state"] == "newer":
-		last_error = "not saving: %s was replaced by a newer build since it was loaded" % path
-		return false
+		return refuse_saving("%s was replaced by a newer build since it was loaded" % path)
 	if read["state"] != "missing" and read["state"] != "ok":
-		last_error = "not saving: %s changed since it was loaded and cannot be read (%s)" % [path, read["why"]]
-		return false
+		return refuse_saving("%s changed since it was loaded and cannot be read (%s)" % [path, read["why"]])
 	if _newer_on_disk(read):
 		_discard_compacted_tallies(next["stats"], read["doc"]["stats"])
 		next = merge(next, read["doc"])
@@ -199,6 +197,8 @@ func _save_locked() -> bool:
 		if backup_path.is_empty() and read["from_version"] < SCHEMA:
 			backup_path = "%s.v%d" % [path, read["from_version"]]
 			backup_bytes = read["bytes"]
+	if int(next["generation"]) >= MAX_GENERATION:
+		return refuse_saving("%s generation reached its limit" % path)
 	if not backup_path.is_empty():
 		var kept := _keep_backup(backup_path, backup_bytes)
 		if kept != OK:
@@ -208,9 +208,6 @@ func _save_locked() -> bool:
 		_backup_bytes = PackedByteArray()
 	_compact_run_tallies(next["stats"])
 	_trim_closed_tallies(next["stats"])
-	if int(next["generation"]) >= MAX_GENERATION:
-		last_error = "not saving: %s generation reached its limit" % path
-		return false
 	next["generation"] = int(next["generation"]) + 1
 	var err := SafeStore.write_atomic(path, JSON.stringify(next, "  ", true, true))
 	if err != OK:

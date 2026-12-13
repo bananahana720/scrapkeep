@@ -19,6 +19,8 @@ const LEDGER_WORLDS := 3
 const LEDGER_FOUND := "ledger.found.%d"
 const LEDGER_RETURNED := "ledger.returned.%d"
 const LEDGER_FACT := "ledger_returned"
+const SAVE_IDLE_S := 1.5
+const SAVE_RETRY_MAX_S := 30.0
 
 var rows: Dictionary = Achievements.ROWS
 
@@ -42,6 +44,7 @@ var _killed_by_kind := {}
 var _killed_any: Array = []
 var _pending_profile_save := false
 var _pending_save_idle := 0.0
+var _pending_save_wait := SAVE_IDLE_S
 
 
 func take_camp_story() -> Dictionary:
@@ -685,25 +688,31 @@ func _should_defer_save() -> bool:
 
 
 func has_pending_io() -> bool:
-	return _pending_profile_save
+	return _pending_profile_save and _profile != null and _profile.can_save
 
 
-func _set_pending_save(pending: bool) -> void:
+func _set_pending_save(pending: bool, wait_s := SAVE_IDLE_S) -> void:
 	_pending_profile_save = pending
 	_pending_save_idle = 0.0
+	_pending_save_wait = wait_s if pending else SAVE_IDLE_S
 	set_process(pending)
 
 
 func _save_now_or_defer(warn_prefix: String, require_can_save := true) -> void:
+	if _profile == null:
+		_set_pending_save(false)
+		return
 	if _should_defer_save():
 		_set_pending_save(_profile.can_save)
 	elif _profile.can_save or not require_can_save:
 		_write_profile(warn_prefix)
+	elif _pending_profile_save:
+		_set_pending_save(false)
 
 
-func _write_profile(warn_prefix: String) -> void:
+func _write_profile(warn_prefix: String, next_wait := SAVE_IDLE_S) -> void:
 	var saved: bool = _profile.save()
-	_set_pending_save(not saved and _profile.can_save)
+	_set_pending_save(not saved and _profile.can_save, next_wait)
 	if not saved:
 		warnings += 1
 		push_warning("%s: %s" % [warn_prefix, _profile.last_error])
@@ -719,15 +728,16 @@ func flush_pending_io() -> void:
 
 
 func _process(delta: float) -> void:
-	if not _pending_profile_save:
+	if not _pending_profile_save or _profile == null or not _profile.can_save:
+		_set_pending_save(false)
 		return
 	var root_node = get_tree().root if is_inside_tree() and get_tree() != null else null
 	if root_node != null and bool(root_node.get_meta("horde_active", false)):
 		_pending_save_idle = 0.0
 		return
-	_pending_save_idle += delta
-	if _pending_save_idle >= 1.5:
-		flush_pending_io()
+	_pending_save_idle += maxf(0.0, delta)
+	if _pending_save_idle >= _pending_save_wait:
+		_write_profile("progress: deferred save failed", minf(_pending_save_wait * 2.0, SAVE_RETRY_MAX_S))
 
 
 func _exit_tree() -> void:
