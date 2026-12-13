@@ -14,6 +14,11 @@ const NearMiss := preload("res://src/combat/near_miss.gd")
 # furthest warning the ball stands in, and the HUD's danger mark (ui/danger_mark.gd) shows it
 # over the ball.
 
+class RaisedFloor:
+	func height(x: float, _z: float) -> float:
+		return 12.0 if x > 2.0 else 0.0
+
+
 var _game
 var _watch
 var _failures := 0
@@ -231,10 +236,52 @@ func _process(_delta: float) -> bool:
 	var answered: bool = refused and not froze and juice.hook_log.has(["punch_fov", "near_miss"])
 	_check("juice answers", answered and watch_on_bus and _game.presentation.vfx.spawned.get("near_miss", 0) >= 2,
 		"combat runs its own watch %s; a near_miss asks for no time freeze (refused %s, froze %s), gets the zoom-in and the chevron and ring (%d glyphs)" % [watch_on_bus, refused, froze, _game.presentation.vfx.spawned.get("near_miss", 0)])
+	_replaced_warnings()
 	print("presentation_near_miss_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	_game.free()
 	quit(0 if _failures == 0 else 1)
 	return true
+
+
+func _replaced_warnings() -> void:
+	var floor_data := RaisedFloor.new()
+	for hz in [60, 90, 120]:
+		var dt := 1.0 / float(hz)
+		for withdraw in [false, true]:
+			var before: int = _watch.fired
+			var old := _ring(floor_data, Vector3.ZERO)
+			_at(old, 0.0)
+			_tick(dt)
+			if withdraw:
+				old.remove_from_group(Threat.GROUP)
+			else:
+				old.free()
+			var next := _ring(floor_data, Vector3.FORWARD * 20.0)
+			next.set_progress(0.75)
+			_at(next, 0.0)
+			_tick(dt)
+			var marked: bool = is_equal_approx(_watch.standing_in(), 0.75)
+			_at(next, 9.0)
+			next.set_progress(1.0)
+			_tick(dt)
+			var on_landing: bool = _watch.fired == before + 1
+			_tick(dt)
+			_check("a replacement warning marks and pays once", marked and on_landing and _watch.fired == before + 1,
+				"%d Hz, previous warning %s, marked %s, paid %d" % [hz, "withdrawn" if withdraw else "freed", marked, _watch.fired - before])
+			next.free()
+			if is_instance_valid(old):
+				old.free()
+			_tick(dt)
+	var high := _ring(floor_data, Vector3.ZERO)
+	high.set_progress(0.25)
+	_at(high, 2.9)
+	_tick()
+	var covered: bool = high.contains(_point) and is_equal_approx(_watch.standing_in(), 0.25)
+	_point.y += 5.0
+	_tick()
+	_check("raised ground uses the same warning footprint as the hit",
+		covered and not high.contains(_point) and _watch.standing_in() < 0.0, "inside on the upper ledge, then above the warning")
+	high.free()
 
 
 func _ring(terrain, at: Vector3) -> Node3D:

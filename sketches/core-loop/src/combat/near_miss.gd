@@ -3,14 +3,22 @@ extends Node
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
 
+
+class Watch:
+	var node: Node
+	var entered_at := INF
+	var resolved := -1.0
+	var done := false
+	var has_run_body := false
+	var is_wave := false
+
+
 var events
 var ball: Callable
 var grace := float(EventKinds.juice("near_miss").get("grace_ms", 250)) / 1000.0
 var fired := 0
 
-var _watch := {}
-var _active_ids: Array[int] = []
-var _last_group_count := -1
+var _watch: Dictionary[Node, Watch] = {}
 var _clock := 0.0
 var _last_hit := -INF
 var _hit_pending := false
@@ -92,19 +100,6 @@ static func way_out_reach(d: Dictionary, at: Vector3) -> Dictionary:
 	return {"dir": way.normalized(), "metres": maxf(best, 0.0)}
 
 
-static func _watch_reach_sq(d: Dictionary, is_wave: bool) -> float:
-	if is_wave:
-		return 2500.0
-	var form := String(d.get("form", ""))
-	if form == "radial":
-		var r := float(d.get("r_out", 0.0)) + 4.0
-		return r * r if r > 4.0 else 2500.0
-	if form == "lane":
-		var span := maxf(float(d.get("length", 0.0)), float(d.get("back", 0.0))) + float(d.get("half_width", 0.0)) + 4.0
-		return span * span if span > 4.0 else 2500.0
-	return 2500.0
-
-
 var _horde_accum := 0.0
 
 
@@ -129,54 +124,35 @@ func step(delta: float) -> void:
 	_standing = -1.0
 	_escape = {}
 	var at: Vector3 = ball.call()
-	var group_count := get_tree().get_node_count_in_group(Threat.GROUP)
-	if group_count != _last_group_count or (Engine.get_physics_frames() % 24) == 0:
-		_last_group_count = group_count
-		for node in get_tree().get_nodes_in_group(Threat.GROUP):
-			var id := node.get_instance_id()
-			if not _watch.has(id) and node.has_method("contains") and node.has_method("descriptor"):
-				var wd: Dictionary = node.descriptor()
-				var is_w := _front_wave(node, wd)
-				var offset := Vector3.ZERO
-				if node is Node3D:
-					var c = wd.get("centre", null)
-					if c is Vector3:
-						offset = (c as Vector3) - (node as Node3D).global_position
-				_watch[id] = {"node": node, "entered": false, "resolved": -1.0, "done": false, "has_run_body": node.has_method("run_body"), "is_wave": is_w, "max_r2": _watch_reach_sq(wd, is_w), "offset": offset}
-				_active_ids.append(id)
-				node.tree_exiting.connect(_on_exiting.bind(id), CONNECT_ONE_SHOT)
-	var write := 0
-	for idx in _active_ids.size():
-		var id: int = _active_ids[idx]
-		var w = _watch.get(id)
-		if w == null:
-			continue
-		var node: Node = w["node"]
+	# One warning can replace another between ticks without changing the count.
+	for node in get_tree().get_nodes_in_group(Threat.GROUP):
 		if not is_instance_valid(node):
-			_watch.erase(id)
 			continue
-		var w_done: bool = w["done"]
-		var w_run_body: bool = w["has_run_body"]
-		if w_done and not w_run_body:
-			continue
-		_active_ids[write] = id
-		write += 1
-		if node is Node3D and ((node as Node3D).global_position + (w["offset"] as Vector3)).distance_squared_to(at) > float(w.get("max_r2", 2500.0)) and not w["entered"]:
+		var w: Watch = _watch.get(node)
+		if w == null:
+			if not node.has_method("contains") or not node.has_method("descriptor"):
+				continue
+			w = Watch.new()
+			w.node = node
+			var descriptor: Dictionary = node.descriptor()
+			w.is_wave = _front_wave(node, descriptor)
+			w.has_run_body = descriptor.get("form") == "lane" and node.has_method("run_body")
+			_watch[node] = w
+			node.tree_exiting.connect(_on_exiting.bind(w), CONNECT_ONE_SHOT)
+		if w.done and not w.has_run_body:
 			continue
 		var inside: bool = node.contains(at)
-		var is_wave: bool = w["is_wave"]
-		if not w_done and not w["entered"] and not inside and not is_wave:
+		if w.entered_at == INF and not inside and not w.is_wave:
 			continue
 		var d := {}
-		if not w_done:
-			if w["resolved"] < 0.0:
+		if not w.done:
+			if w.resolved < 0.0:
 				d = node.descriptor()
 				if _landed(node, at, d):
-					_resolve(id, inside, at)
+					_resolve(w, inside, at)
 				elif inside or _ahead_of_front(node, at, d):
-					if not w["entered"]:
-						w["entered_at"] = _clock
-					w["entered"] = true
+					if w.entered_at == INF:
+						w.entered_at = _clock
 					if not bool(d.get("air", false)):
 						var ran := _run_of(node, at, d)
 						if ran >= _standing:
@@ -184,13 +160,13 @@ func step(delta: float) -> void:
 							_escape = way_out_reach(d, at)
 							_escape["run"] = ran
 							_escape["source"] = source_of(d)
-			elif _last_hit >= w["resolved"]:
-				w["done"] = true
+			elif _last_hit >= w.resolved:
+				w.done = true
 			elif not inside:
-				_fire(id, at)
-			elif _clock - w["resolved"] > grace:
-				w["done"] = true
-		if inside and w_run_body:
+				_fire(w, at)
+			elif _clock - w.resolved > grace:
+				w.done = true
+		if inside and w.has_run_body:
 			if d.is_empty():
 				d = node.descriptor()
 			if d.has("body_m") and bool(d.get("live", false)) and not _body_arrived(at, d):
@@ -198,24 +174,6 @@ func step(delta: float) -> void:
 				_escape = way_out_reach(d, at)
 				_escape["run"] = 1.0
 				_escape["source"] = source_of(d)
-	if write < _active_ids.size():
-		_active_ids.resize(write)
-
-
-func _hold_body_runs(at: Vector3) -> void:
-	for id in _watch.keys():
-		var node: Node = _watch[id]["node"]
-		if not is_instance_valid(node) or not node.has_method("run_body"):
-			continue
-		var d: Dictionary = node.descriptor()
-		if not (d.has("body_m") and bool(d.get("live", false))) or not node.contains(at):
-			continue
-		if _body_arrived(at, d):
-			continue
-		_standing = maxf(_standing, 1.0)
-		_escape = way_out_reach(d, at)
-		_escape["run"] = 1.0
-		_escape["source"] = source_of(d)
 
 
 static func _body_arrived(at: Vector3, d: Dictionary) -> bool:
@@ -285,34 +243,30 @@ static func _ahead_of_front(node: Node, at: Vector3, d := {}) -> bool:
 	return above <= float(d.get("reach", 0.0)) and above >= -2.0
 
 
-func _resolve(id: int, inside: bool, at: Vector3) -> void:
-	var w: Dictionary = _watch[id]
-	if not w["entered"]:
-		w["done"] = true
+func _resolve(w: Watch, inside: bool, at: Vector3) -> void:
+	if w.entered_at == INF:
+		w.done = true
 		return
-	if _runs_front(w["node"]) and _last_hit >= float(w.get("entered_at", INF)):
-		w["done"] = true
+	if _runs_front(w.node) and _last_hit >= w.entered_at:
+		w.done = true
 		return
-	w["resolved"] = _clock
+	w.resolved = _clock
 	if not inside:
-		_fire(id, at)
+		_fire(w, at)
 
 
-func _on_exiting(id: int) -> void:
-	if not _watch.has(id):
-		return
-	var w: Dictionary = _watch[id]
-	var node: Node = w["node"]
-	if not w["done"] and w["resolved"] < 0.0 and w["entered"] and is_instance_valid(node) and ball.is_valid() \
-			and _landed(node, ball.call()):
+func _on_exiting(w: Watch) -> void:
+	var node := w.node
+	_watch.erase(node)
+	if not w.done and w.resolved < 0.0 and w.entered_at < INF and node.is_in_group(Threat.GROUP) and ball.is_valid():
 		var at: Vector3 = ball.call()
-		_resolve(id, node.contains(at), at)
-	_watch.erase(id)
+		if _landed(node, at):
+			_resolve(w, node.contains(at), at)
 
 
-func _fire(id: int, at: Vector3) -> void:
-	var node: Node = _watch[id]["node"]
+func _fire(w: Watch, at: Vector3) -> void:
+	var node := w.node
 	var kind: String = node.threat_kind() if is_instance_valid(node) and node.has_method("threat_kind") else "threat_instant"
-	_watch[id]["done"] = true
+	w.done = true
 	fired += 1
 	events.near_miss.emit(kind, at)

@@ -161,10 +161,14 @@ static func ground_under(terrain_ref, point: Vector3) -> float:
 
 
 func contains(point: Vector3) -> bool:
+	if not _covers(point):
+		return false
 	var ground: float = center.y if aerial else (ground_under(terrain, point) if terrain != null else center.y)
 	var above := point.y - ground
-	if above > reach_up or above < (0.0 if aerial else -2.0):
-		return false
+	return above <= reach_up and above >= (0.0 if aerial else -2.0)
+
+
+func _covers(point: Vector3) -> bool:
 	var flat := Vector3(point.x - center.x, 0.0, point.z - center.z)
 	if shape == Shape.RING:
 		if type == Threat.Type.WAVE:
