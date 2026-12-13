@@ -126,7 +126,7 @@ func judge(hit: Dictionary) -> Dictionary:
 	if heft > 0.0 and (mount == Roster.MIND or (contact and mount == Roster.REACTOR)):
 		var growth := minf(1.0, heft / Run.HEFT_CLASS_AT[2])
 		if contact and mount == Roster.MIND and contact_gain_floor > 0.0:
-			var speed := clampf(float(hit.get("speed_ratio", 1.0)), ranged_speed_floor, 1.0)
+			var speed := clampf(float(hit.get("speed_ratio", 1.0)), 0.0, 1.0)
 			gain = FULL * pow(clampf(ratio / contact_gain_floor, 0.0, 1.0), curve) * speed
 		gain *= pow(growth, curve)
 	elif contact and contact_gain_scale > 0.0:

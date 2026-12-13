@@ -96,6 +96,13 @@ func _mounted_hits(t) -> void:
 	t.check("just under the opening a ram still moves the bar", below < full and below >= full * 0.95)
 	hit.punch = PLATING * 0.56
 	t.near("overmatch cannot bank a second opening", rule.judge(hit).gain, full)
+	for kind in ["ram", "stomp"]:
+		hit.kind = kind
+		for speed in [-0.3, 0.0, 0.01, 0.05, 0.15, 0.8, 1.2]:
+			hit.speed_ratio = speed
+			t.near("Mind %s pays only for inward speed at %.2f cruise" % [kind, speed],
+				rule.judge(hit).gain, full * clampf(speed, 0.0, 1.0))
+	hit.kind = "ram"
 	hit.speed_ratio = 0.5
 	t.near("a slower approach still pays half", rule.judge(hit).gain, full / 2.0)
 	hit.heft = 1.1
