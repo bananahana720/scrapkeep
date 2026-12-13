@@ -72,6 +72,43 @@ class Kite:
 		super._watch_air_ram()
 
 
+class Layer:
+	extends "res://src/combat/jolt_layer.gd"
+
+	func start(player, stand: Node3D) -> void:
+		_setup_common(player, null, stand, func(): return true)
+		attack_range = 0.0
+		_rest = 2.0
+		_boost_grace = 2.0
+
+	func timers() -> Vector2:
+		return Vector2(2.0 - _boost_grace, 2.0 - _rest)
+
+
+# Like Combat, wake the body while the tree is already visiting physics callbacks.
+class WakeDriver:
+	extends Node
+	var actors: Array[Enemy]
+	var mode: String
+	var elapsed := 0.0
+	var ticks := 0
+
+	func _physics_process(delta: float) -> void:
+		ticks += 1
+		elapsed += delta
+		for body in actors:
+			if ticks == 8:
+				if mode == "shrink":
+					body.set_lod_tier(Enemy.LodTier.NEAR)
+					body.set_lod_horde_context(0, false)
+					continue
+				if mode == "after":
+					body.step_lod_due(delta, Engine.get_physics_frames())
+				body.set_windup_fact_progress(0.25)
+			if body.lod_tier == Enemy.LodTier.MID:
+				body.step_lod_due(delta, Engine.get_physics_frames())
+
+
 class Crowd:
 	extends Combat
 	func step(delta: float, runners: Array) -> void:
@@ -175,9 +212,40 @@ func _run() -> void:
 		crowd.free()
 		await _test_handoffs(stand, hz, t)
 		await _test_hover(stand, hz, t)
+		await _wake_during_tick(stand, hz, t)
 	Engine.physics_ticks_per_second = old_hz
 	stand.free()
 	quit(t.verdict())
+
+
+func _wake_during_tick(stand: Node3D, hz: int, t: T) -> void:
+	for mode in ["before", "after", "shrink"]:
+		var driver := WakeDriver.new()
+		driver.mode = mode
+		driver.process_physics_priority = -1
+		stand.add_child(driver)
+		var runner := Runner.new()
+		var crew := Layer.new()
+		runner.start(self, stand)
+		crew.start(self, stand)
+		driver.actors = [runner, crew]
+		for body in driver.actors:
+			stand.add_child(body)
+			body.position = Vector3(0.0, 5.0, 80.0)
+			body.set_lod_tier(Enemy.LodTier.MID)
+			body.set_lod_horde_context(30, true)
+			body.note_player_bait()
+		while driver.ticks < 13:
+			await physics_frame
+		var want := driver.elapsed
+		var tag := "%s at %d Hz" % [mode, hz]
+		t.near("wake keeps the whole steering interval " + tag, runner.decision_s, want)
+		t.near("wake moves once each tick " + tag, runner.position.x, want * 3.0)
+		t.near("wake keeps the bait clock " + tag, runner.player_bait_age(), want)
+		t.near("wake aligns crew and attack timers " + tag, crew.timers().distance_to(Vector2.ONE * want), 0.0)
+		runner.free()
+		crew.free()
+		driver.free()
 
 
 func _test_handoffs(stand: Node3D, hz: int, t: T) -> void:

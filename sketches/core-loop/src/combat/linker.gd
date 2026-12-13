@@ -78,8 +78,8 @@ func seat() -> Vector3:
 	return partner.global_position + from_ball.normalized() * BOOM
 
 
-func _physics_process(delta: float) -> void:
-	super._physics_process(delta)
+func _step_counter(delta: float, tick_dt: float) -> void:
+	super(delta, tick_dt)
 	if _dead or cut or not _in_play() or target == null:
 		return
 	if not _alive(partner):

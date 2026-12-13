@@ -135,9 +135,9 @@ func _commit(to_ball: Vector3) -> Node3D:
 	return _telegraph
 
 
-func _physics_process(delta: float) -> void:
+func _step_counter(delta: float, tick_dt: float) -> void:
 	_sky_primed = maxf(0.0, _sky_primed - delta)
-	super._physics_process(delta)
+	super(delta, tick_dt)
 
 
 func _on_player_jumped(_air: bool) -> void:

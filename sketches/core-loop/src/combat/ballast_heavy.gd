@@ -108,9 +108,9 @@ func _build_tool() -> void:
 		_box(Vector3(0.5, 0.7, 0.5), Palette.RUST.darkened(0.3), Vector3(side * 0.75, 0.35 - CREW_HALF + 0.35, 0.0), 0.0, _visual_parent())
 
 
-func _physics_process(delta: float) -> void:
+func _step_counter(delta: float, tick_dt: float) -> void:
 	weight = BRACE_WEIGHT if phase == Phase.WARN or stunned() else PLANT_WEIGHT
-	super(delta)
+	super(delta, tick_dt)
 	if _dead or not _in_play() or target == null:
 		return
 	_scan -= delta

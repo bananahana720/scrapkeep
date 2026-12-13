@@ -337,11 +337,11 @@ func _apply_knock(direction: Vector3, force: float) -> void:
 		_knock = push
 
 
-func _physics_process(delta: float) -> void:
+func _step_counter(delta: float, tick_dt: float) -> void:
 	if not _dead and _in_play() and target != null and not is_instance_valid(_return_pod):
 		if _flat_to_ball().length() <= attack_range:
 			ignored_seconds += delta
-	super(delta)
+	super(delta, tick_dt)
 	if not _dead and _flush_active and phase == Phase.WARN and _t >= FLUSH_SIREN and not _pod_returned and is_instance_valid(_pod):
 		_check_cargo_ram()
 

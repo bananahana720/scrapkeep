@@ -106,11 +106,11 @@ static func _parts() -> Array:
 	return _shared
 
 
-func _physics_process(delta: float) -> void:
+func _step_counter(delta: float, tick_dt: float) -> void:
 	_boost_grace = maxf(0.0, _boost_grace - delta)
 	if _whip_primed and phase == Phase.ROAM and not recovering() and not stunned():
 		_rest = minf(_rest, 1.0)
-	super._physics_process(delta)
+	super(delta, tick_dt)
 
 
 func _on_boost_action(_dir: Vector3) -> void:

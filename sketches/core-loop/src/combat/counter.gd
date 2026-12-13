@@ -289,10 +289,12 @@ func _step_timers(delta: float) -> void:
 
 
 func _physics_process(delta: float) -> void:
-	var tick_dt := delta
-	delta = should_step_lod(delta)
-	if delta <= 0.0:
-		return
+	var elapsed := should_step_lod(delta)
+	if elapsed > 0.0:
+		_step_counter(elapsed, _lod_motion_dt if _lod_motion_dt > 0.0 else delta)
+
+
+func _step_counter(delta: float, tick_dt: float) -> void:
 	_update_flash(delta)
 	if not _in_play() or target == null:
 		_idle(delta)

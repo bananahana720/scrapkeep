@@ -133,8 +133,8 @@ func _wants_attack(to_ball: Vector3) -> bool:
 	return not spent and super(to_ball)
 
 
-func _physics_process(delta: float) -> void:
-	super(delta)
+func _step_counter(delta: float, tick_dt: float) -> void:
+	super(delta, tick_dt)
 	if not spent or _dead or phase != Phase.ROAM or recovering():
 		return
 	_crumble += delta

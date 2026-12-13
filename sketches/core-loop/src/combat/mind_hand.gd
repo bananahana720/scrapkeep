@@ -133,8 +133,8 @@ func weak_points() -> Array:
 	return out
 
 
-func _physics_process(delta: float) -> void:
-	super(delta)
+func _step_counter(delta: float, tick_dt: float) -> void:
+	super(delta, tick_dt)
 	if _dead or not _in_play():
 		return
 	_takeover_cd = maxf(0.0, _takeover_cd - delta)

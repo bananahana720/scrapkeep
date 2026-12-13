@@ -692,8 +692,7 @@ func knock(direction: Vector3, force: float) -> void:
 	knocks += 1
 	_apply_knock(direction, force)
 	if _lod_physics_paused and lod_tier == LodTier.NEAR and not _hitstop_frozen and not is_physics_processing():
-		_lod_physics_paused = false
-		set_physics_process(true)
+		_resume_lod_physics()
 
 
 func _apply_knock(direction: Vector3, force: float) -> void:
@@ -909,8 +908,7 @@ func take_damage(amount: float) -> float:
 	if hp <= 0.0:
 		_die()
 	elif _lod_physics_paused and lod_tier == LodTier.NEAR and not _hitstop_frozen and not is_physics_processing():
-		_lod_physics_paused = false
-		set_physics_process(true)
+		_resume_lod_physics()
 	return removed
 
 
@@ -1804,8 +1802,27 @@ func _sync_step_rate(resume := false) -> void:
 	if not resume and not _lod_physics_paused and not is_physics_processing():
 		return
 	if is_physics_processing() != full_rate or resume:
-		_lod_physics_paused = not full_rate
-		set_physics_process(full_rate)
+		if full_rate:
+			_resume_lod_physics()
+		else:
+			_lod_physics_paused = true
+			set_physics_process(false)
+
+
+func _resume_lod_physics() -> void:
+	_lod_physics_paused = false
+	set_physics_process(true)
+	var frame := Engine.get_physics_frames()
+	if Engine.is_in_physics_frame() and _lod_last_step_tick != frame and _lod_manual_frame != frame:
+		_finish_lod_wake.call_deferred(frame)
+
+
+func _finish_lod_wake(frame: int) -> void:
+	# Enabling a node while the tree visits its physics list can miss the current pass.
+	if _dead or _hitstop_frozen or not is_inside_tree() or not is_physics_processing():
+		return
+	if Engine.get_physics_frames() == frame and _lod_last_step_tick != frame and _lod_manual_frame != frame:
+		notification(NOTIFICATION_PHYSICS_PROCESS)
 
 
 func set_lod_horde_context(rank: int, horde_active: bool) -> void:

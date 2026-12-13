@@ -380,11 +380,9 @@ func _diving() -> bool:
 	return phase == Phase.LIVE and not _landed
 
 
-func _physics_process(delta: float) -> void:
-	if not _lod_manual_tick and _lod_manual_frame == Engine.get_physics_frames():
-		return
-	super(delta)
-	_step_slipstream(delta)
+func _step_counter(delta: float, tick_dt: float) -> void:
+	super(delta, tick_dt)
+	_step_slipstream(tick_dt)
 	if _dead or not _in_play() or target == null:
 		return
 	if _retarget <= 0.0:

@@ -324,6 +324,9 @@ func mend_bead_count() -> int:
 
 
 func _physics_process(delta: float) -> void:
+	delta = should_step_lod(delta)
+	if delta <= 0.0:
+		return
 	_update_flash(delta)
 	_move(delta, Vector3.ZERO)
 	if not _claimed:

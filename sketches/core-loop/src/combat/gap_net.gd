@@ -176,10 +176,10 @@ func _build_tool() -> void:
 	_visual_parent().add_child(fallback_post)
 
 
-func _physics_process(delta: float) -> void:
+func _step_counter(delta: float, tick_dt: float) -> void:
 	if not _strung and terrain != null and world_root != null:
 		_string()
-	super(delta)
+	super(delta, tick_dt)
 	if _dead:
 		return
 	if global_position.y < _post_y - POST_FALL:

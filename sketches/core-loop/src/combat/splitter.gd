@@ -60,8 +60,8 @@ func _wants_attack(_to_ball: Vector3) -> bool:
 	return false
 
 
-func _physics_process(delta: float) -> void:
-	super(delta)
+func _step_counter(delta: float, tick_dt: float) -> void:
+	super(delta, tick_dt)
 	if _dead or not _in_play() or target == null:
 		return
 	_pods = _pods.filter(func(pod): return is_instance_valid(pod) and not pod.is_dead())
