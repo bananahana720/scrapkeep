@@ -22,6 +22,16 @@ const SAVE_PATH := SAVE_DIR + "run.json"
 var _t := T.new("w45_combat_formal_fixes_test")
 
 
+class SpendRefusal extends RunStore:
+	var refused_id := ""
+
+	func save(doc: Dictionary) -> String:
+		if not refused_id.is_empty() and doc.get("run_id") == refused_id:
+			last_error = "unavailable"
+			return REFUSED_WRITE
+		return super(doc)
+
+
 func _initialize() -> void:
 	_run.call_deferred()
 
@@ -323,6 +333,8 @@ func _test_es3_refused_restart_keeps_save_spend() -> void:
 	await process_frame
 	game.ctx.calm = true
 	game.player.source = Intent.Scripted.new()
+	var slot := SpendRefusal.new(SAVE_PATH)
+	game.flow.store = slot
 	game.flow.press_start()
 	game.flow.choose_class(1)
 	for i in 5:
@@ -369,17 +381,26 @@ func _test_es3_refused_restart_keeps_save_spend() -> void:
 	game.run.add_part("spare_frame", "test")
 	game.build.recompute()
 	game.flow.enter_stage(1, Vector3(0.0, 0.0, 14.0), false)
+	slot.refused_id = game.run.run_id
 	DirAccess.make_dir_recursive_absolute(tmp)
 	game.run.damage(99999.0, "test")
 	game.flow.new_run()
 	await process_frame
 	DirAccess.remove_absolute(tmp)
+	game.flow.enter_stage(1, Vector3(0.0, 0.0, 14.0), false)
+	_t.check("The old spend must succeed even if the replacement itself is writable",
+		game.flow.store_error == RunStore.REFUSED_WRITE and RunStore.new(SAVE_PATH).load().get("run_id") == slot.refused_id)
+	var original := slot.refused_id
+	slot.refused_id = ""
 	game.run.add_part("spare_frame", "test")
 	game.build.recompute()
 	game.flow.enter_stage(2, Vector3(0.0, 0.0, 14.0), false)
 	_t.check("ES-3b: new run's landed entrance clears old debt without poisoning new run",
 		not game.flow._save_spend_owed and not game.run.death_save_spent
 		and not bool(RunStore.new(SAVE_PATH).load().get("death_save_spent", false)))
+	var backup := RunStore.new(SAVE_PATH + ".prev").load()
+	_t.check("Restoring the displaced entrance cannot refund a spent life",
+		backup.get("run_id") == original and bool(backup.get("death_save_spent", false)))
 	game.run.damage(99999.0, "test")
 	_t.check("ES-3b: new run's own earned save still fires once",
 		game.run.alive() and game.run.death_save_spent)

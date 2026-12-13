@@ -89,7 +89,10 @@ func _round_trip() -> void:
 	_check(back.world == 2 and back.stage == 4 and back.retries_spent == {1: 2, 2: 1}, "RunState fields back")
 	_check(t.clear() and FileAccess.file_exists(p), "clear leaves a tombstone")
 	_check(t.load().is_empty(), "no run after clear")
-	_check(t.save(doc) == "" and not RunStore.new(p).load().is_empty(), "a new run saves over the tombstone")
+	_check(t.save(doc) == RunStore.REFUSED_ENDED, "ended run cannot save over its tombstone")
+	var fresh := doc.duplicate(true)
+	fresh["run_id"] = "1760000000-004243"
+	_check(t.replace(fresh) == "" and not RunStore.new(p).load().is_empty(), "a new run saves over the tombstone")
 
 
 # A second store holding an older generation cannot resurrect an ended run.
@@ -208,7 +211,7 @@ func _merge_case() -> void:
 	var held := c.load()
 	held["retries_spent"] = {"1": 9, "2": 0}
 	c.save(held)
-	var stale := JSON.stringify({"schema": 1, "generation": 1, "run": {"retries_spent": {"1": 1, "2": 7}, "ended": true}})
+	var stale := JSON.stringify({"schema": 1, "generation": 1, "run": {"run_id": held["run_id"], "retries_spent": {"1": 1, "2": 7}, "ended": true}})
 	_write(p, stale.to_utf8_buffer())
 	var merged := c.load()
 	_check(merged["retries_spent"] == {"1": 9, "2": 7} and merged["ended"] == true, "load merges a lower generation: %s" % [merged])

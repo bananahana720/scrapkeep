@@ -91,8 +91,10 @@ var victory_lap := true
 var lap: Node3D = null
 var lap_stats := {}
 var _entrance := {}
-var _save_spend_owed := false
 var _owed_entrance := {}
+var _save_spend_owed: bool:
+	get: return not _owed_entrance.is_empty()
+var _pending_replace := ""
 
 
 func setup(ctx_ref, beacon_ref) -> void:
@@ -300,6 +302,7 @@ func _is_bot() -> bool:
 
 
 func show_title() -> void:
+	_pending_replace = ""
 	_flush_save_spend()
 	_drop_lap()
 	ctx.player.set_frozen(true)
@@ -421,7 +424,7 @@ func _begin_run(chosen: Resource) -> void:
 	_untake()
 	_flush_save_spend()
 	if store == null:
-		_clear_save_spend()
+		_owed_entrance = {}
 	in_arena = false
 	boss_active = false
 	lap_stats = {}
@@ -446,8 +449,7 @@ func _begin_run(chosen: Resource) -> void:
 	_seed_companion()
 	_taken_part = ""
 	ctx.events.run_started.emit(chosen.id)
-	if store != null and not store.keep_prev(ctx.run.run_id):
-		warn_once("run_prev_backup", "flow: could not keep the old run: %s" % store.last_error)
+	_pending_replace = ctx.run.run_id if store != null else ""
 	var heading: Vector3 = ctx.terrain.entry_heading(1)
 	enter_stage(1, heading * ctx.tuning.f("cruise") * FIRST_DROP_SPEED, false)
 	show_start_card()
@@ -471,12 +473,16 @@ func saved_run() -> Dictionary:
 		return {}
 	var doc: Dictionary = store.load()
 	if doc.is_empty():
+		if store.refusal == RunStore.REFUSED_ENDED:
+			_owed_entrance = {}
 		if store.refusal == RunStore.REFUSED_CHANGED or (store.refusal == "" and store.last_error != ""):
 			saved_run_cause = "unreadable"
 		elif store.refusal != RunStore.REFUSED_ENDED:
 			saved_run_cause = store.refusal
 		saved_run_why = store.last_error
 		return {}
+	if _save_spend_owed and doc.get("run_id") != _owed_entrance.get("run_id"):
+		_owed_entrance = {}
 	var why := RunState.validate_entrance_doc(doc)
 	if why == "" and ClassDef.by_id(String(doc["class_id"])) == null:
 		why = "unknown pilot %s" % doc["class_id"]
@@ -504,6 +510,7 @@ func resume_run() -> bool:
 	var doc := saved_run()
 	if doc.is_empty():
 		return false
+	_pending_replace = ""
 	var chosen: Resource = ClassDef.by_id(String(doc["class_id"]))
 	in_arena = false
 	boss_active = false
@@ -574,29 +581,15 @@ func _apply_tree_picks() -> void:
 
 
 func _on_death_saved() -> void:
-	if store == null:
-		return
-	_save_spend_owed = true
-	if _entrance.is_empty():
+	if store == null or _entrance.is_empty():
 		return
 	_entrance["death_save_spent"] = true
-	_owed_entrance = _entrance.duplicate(true)
 	_save(_entrance)
 
 
 func _flush_save_spend() -> void:
-	if not _save_spend_owed or store == null:
-		return
-	var doc: Dictionary = _owed_entrance if not _owed_entrance.is_empty() else _entrance
-	if doc.is_empty():
-		return
-	doc["death_save_spent"] = true
-	_save(doc)
-
-
-func _clear_save_spend() -> void:
-	_save_spend_owed = false
-	_owed_entrance = {}
+	if _save_spend_owed and store != null:
+		_save(_owed_entrance)
 
 
 func _seed_companion() -> void:
@@ -635,14 +628,25 @@ func _save_profile(warn_id: String) -> void:
 
 
 func _save(doc: Dictionary) -> void:
-	if _save_spend_owed and ctx != null and ctx.run != null and ctx.run.death_save_spent:
-		doc["death_save_spent"] = true
+	var doc_id := String(doc.get("run_id", ""))
+	var replacing := not _pending_replace.is_empty() and doc_id == _pending_replace
+	if _save_spend_owed:
+		if _owed_entrance.get("run_id", "") == doc_id:
+			doc["death_save_spent"] = true
+		elif replacing:
+			# A displaced run must already include its spent life when it becomes the backup.
+			_flush_save_spend()
+			if _save_spend_owed:
+				return
 	persist_companion()
-	store_error = store.save(doc)
-	if store_error == "" and _save_spend_owed:
-		_clear_save_spend()
-	elif store_error != "" and _save_spend_owed and bool(doc.get("death_save_spent", false)):
-		_owed_entrance = doc.duplicate(true)
+	store_error = store.replace(doc) if replacing and store.has_method("replace") else store.save(doc)
+	if replacing and store_error == "":
+		_pending_replace = ""
+	if bool(doc.get("death_save_spent", false)):
+		if store_error == "" or store_error == RunStore.REFUSED_ENDED:
+			_owed_entrance = {}
+		else:
+			_owed_entrance = doc.duplicate(true)
 	if store_error != "":
 		warn_once("run_save_" + store_error, "flow: run not saved (%s): %s" % [store_error, store.last_error])
 
@@ -1150,17 +1154,21 @@ func _record_end(won: bool) -> void:
 		_save_profile("profile_ladder_save")
 	ctx.player.set_frozen(true)
 	_entrance = {}
+	_pending_replace = ""
 	ctx.run.end_ride()
 	persist_companion()
 	if store != null and store.refusal == "":
-		if store.clear():
-			_clear_save_spend()
-		else:
-			push_warning("flow: run save not cleared: %s" % store.last_error)
+		if not store.has_method("owns_run") or store.owns_run(ctx.run.run_id):
+			if store.clear():
+				_owed_entrance = {}
+			else:
+				push_warning("flow: run save not cleared: %s" % store.last_error)
+				_flush_save_spend()
+				store_error = "clear_failed"
+		elif _save_spend_owed:
 			_flush_save_spend()
-			store_error = "clear_failed"
 	else:
-		_clear_save_spend()
+		_owed_entrance = {}
 
 
 func _on_reward_chosen(part_id: String) -> void:

@@ -28,6 +28,7 @@ func _initialize() -> void:
 	_spent_lives_and_unloaded()
 	_legacy_and_nonfinite()
 	_reject_unsafe_updates()
+	_restart_ownership()
 	_generated_sequences()
 	for name in DirAccess.get_files_at(_dir):
 		_tidy(_dir + name)
@@ -130,7 +131,7 @@ func _late_writer() -> void:
 			var tomb := FileAccess.get_file_as_string(path)
 			ok = old.save({"run_id": "prior"}) == RunStore.REFUSED_ENDED and ok
 			ok = ok and _bytes_equal(path, tomb) and RunStore.new(path).load().is_empty()
-			ok = active.save({"run_id": "next"}) == "" and ok
+			ok = active.save({"run_id": "next"}) == RunStore.REFUSED_ENDED and active.replace({"run_id": "next"}) == "" and ok
 			ok = ok and RunStore.new(path).load().get("run_id") == "next" and active.generation() == writes + extra + 2
 			var successor := FileAccess.get_file_as_string(path)
 			ok = old.save({"run_id": "prior", "death_save_spent": true}) == RunStore.REFUSED_ENDED and ok
@@ -291,7 +292,7 @@ func _stale_clear_and_restore() -> void:
 	steal_ok = steal_ok and not old.clear() and _bytes_equal(sp, live_b) and old.generation() == 1 and active.clear()
 	var tomb_b := FileAccess.get_file_as_string(sp)
 	steal_ok = steal_ok and not old.clear() and old.save({"run_id": "prior"}) == RunStore.REFUSED_ENDED and _bytes_equal(sp, tomb_b)
-	_case(steal_ok and active.save({"run_id": "next"}) == "" and RunStore.new(sp).load().get("run_id") == "next", "stale clear cannot kill active save or steal tombstone")
+	_case(steal_ok and active.save({"run_id": "next"}) == RunStore.REFUSED_ENDED and active.replace({"run_id": "next"}) == "" and RunStore.new(sp).load().get("run_id") == "next", "stale clear cannot kill active save or steal tombstone")
 	for tomb_gen in [0, 1, 2, 5]:
 		var path := _dir + "live_tomb_%d" % tomb_gen
 		var s := RunStore.new(path)
@@ -351,10 +352,9 @@ func _new_run_and_callbacks() -> void:
 		_write(path, prior)
 		var s := RunStore.new(path)
 		var ok: bool = s.keep_prev() and _bytes_equal(path + ".prev", prior) and s.save({"run_id": "next"}) == RunStore.REFUSED_ENDED and _bytes_equal(path, prior)
-		for bad_doc in [{"run_id": "prior", "death_save_spent": false}, {"run_id": "rogue"}, {"stage": 1}]:
-			ok = ok and s.keep_prev("next") and s.save(bad_doc) == RunStore.REFUSED_ENDED and s.save({"run_id": "next"}) == RunStore.REFUSED_ENDED and _bytes_equal(path, prior)
-		ok = ok and s.keep_prev("next") and not s.clear() and s.save({"run_id": "next"}) == RunStore.REFUSED_ENDED
-		ok = ok and s.keep_prev("next") and s.save({"run_id": "next", "stage": 1}) == ""
+		ok = ok and s.replace({"run_id": "prior", "death_save_spent": false}) == RunStore.REFUSED_ENDED and s.replace({"stage": 1}) == RunStore.REFUSED_WRITE and s.save({"run_id": "rogue"}) == RunStore.REFUSED_ENDED and _bytes_equal(path, prior)
+		ok = ok and not s.clear() and s.save({"run_id": "next"}) == RunStore.REFUSED_ENDED
+		ok = ok and s.replace({"run_id": "next", "stage": 1}) == "" and _bytes_equal(path + ".prev", prior)
 		var loaded := RunStore.new(path).load()
 		ok = ok and loaded.get("run_id") == "next" and not bool(loaded.get("death_save_spent", false)) and loaded.get("retries_spent", {}).is_empty() and s.generation() == disk_gen + 1
 		var third := _file_text(RunStore.SCHEMA, 0, {"run_id": "third"})
@@ -365,44 +365,50 @@ func _new_run_and_callbacks() -> void:
 		var tomb := _tomb_text(RunStore.SCHEMA, tomb_gen)
 		_write(path, tomb)
 		var s := RunStore.new(path)
-		var ok: bool = s.keep_prev("next") and s.save({"run_id": "rogue"}) == RunStore.REFUSED_ENDED and _bytes_equal(path, tomb)
-		_case(ok and s.keep_prev("next") and s.save({"run_id": "next", "stage": 1}) == "" and s.generation() == tomb_gen + 1 and RunStore.new(path).load().get("run_id") == "next", "bound new run over tomb gen=%d" % tomb_gen)
+		var ok: bool = s.save({"run_id": "rogue"}) == RunStore.REFUSED_ENDED and _bytes_equal(path, tomb)
+		_case(ok and s.replace({"run_id": "next", "stage": 1}) == "" and s.generation() == tomb_gen + 1 and RunStore.new(path).load().get("run_id") == "next", "bound new run over tomb gen=%d" % tomb_gen)
 	var sp := _dir + "stale_cb"
 	var s := RunStore.new(sp)
-	var sok: bool = s.save({"run_id": "run_a"}) == "" and s.clear() and s.save({"run_id": "run_b"}) == ""
+	var sok: bool = s.save({"run_id": "run_a"}) == "" and s.clear() and s.save({"run_id": "run_b"}) == RunStore.REFUSED_ENDED and s.replace({"run_id": "run_b"}) == ""
 	var b_bytes := FileAccess.get_file_as_string(sp)
 	sok = sok and s.save({"run_id": "run_a"}) == RunStore.REFUSED_ENDED and s.save({"run_id": "rogue"}) == RunStore.REFUSED_ENDED and _bytes_equal(sp, b_bytes)
 	var run_c := _file_text(RunStore.SCHEMA, 5, {"run_id": "run_c", "death_save_spent": true})
 	_write(sp, run_c)
 	for stale_id in ["run_a", "run_b", "run_c", "rogue"]:
-		sok = sok and s.keep_prev("run_d") and s.save({"run_id": stale_id, "death_save_spent": false}) == RunStore.REFUSED_ENDED and _bytes_equal(sp, run_c)
-	sok = sok and s.keep_prev("run_d") and not s.clear() and s.keep_prev("run_d") and s.save({"run_id": "run_d", "stage": 1}) == "" and s.generation() == 6
+		sok = sok and s.save({"run_id": stale_id, "death_save_spent": false}) == RunStore.REFUSED_ENDED and _bytes_equal(sp, run_c)
+	sok = sok and s.replace({"run_id": "run_b", "death_save_spent": false}) == RunStore.REFUSED_ENDED and s.replace({"run_id": "run_c", "death_save_spent": false}) == RunStore.REFUSED_ENDED and _bytes_equal(sp, run_c)
+	sok = sok and not s.clear() and s.replace({"run_id": "run_d", "stage": 1}) == "" and s.generation() == 6 and _bytes_equal(sp + ".prev", run_c)
 	var got_d := RunStore.new(sp).load()
 	_case(sok and got_d.get("run_id") == "run_d" and not bool(got_d.get("death_save_spent", false)), "stale callbacks refused without seen-id tracking")
 	for change in ["advance", "replace", "tombstone"]:
 		var path := _dir + "new_race_%s" % change
 		_write(path, _file_text(RunStore.SCHEMA, 2, {"run_id": "prior"}))
 		var rs := RunStore.new(path)
-		var ok: bool = rs.keep_prev("next")
+		var ok: bool = rs.load().get("run_id") == "prior"
 		var after := _tomb_text(RunStore.SCHEMA, 3) if change == "tombstone" else _file_text(RunStore.SCHEMA, 3 if change == "advance" else 2, {"run_id": "prior" if change == "advance" else "other"})
 		_write(path, after)
-		_case(ok and rs.save({"run_id": "next"}) == RunStore.REFUSED_ENDED and _bytes_equal(path, after), "bound new run invalidated by %s" % change)
+		ok = ok and rs.save({"run_id": "next"}) == RunStore.REFUSED_ENDED and _bytes_equal(path, after)
+		if change != "advance":
+			ok = ok and rs.save({"run_id": "prior"}) == RunStore.REFUSED_ENDED and rs.replace({"run_id": "prior"}) == RunStore.REFUSED_ENDED and _bytes_equal(path, after)
+		_case(ok, "concurrent slot change refuses stale save %s" % change)
 	for mode in ["retry", "changed", "flush_old"]:
 		var path := _dir + "new_fail_%s" % mode
+		var prev_z := _file_text(RunStore.SCHEMA, 1, {"run_id": "prev_z", "stage": 4})
 		var rs := RunStore.new(path)
 		var ok: bool = rs.save({"run_id": "prior", "death_save_spent": false}) == ""
 		var prior := FileAccess.get_file_as_string(path)
+		_write(path + ".prev", prev_z)
 		var blocked := SafeStore.tmp_path(path)
-		ok = ok and rs.keep_prev("next") and DirAccess.make_dir_absolute(blocked) == OK and rs.save({"run_id": "next"}) == RunStore.REFUSED_WRITE and _bytes_equal(path, prior)
+		ok = ok and DirAccess.make_dir_absolute(blocked) == OK and rs.replace({"run_id": "next"}) == RunStore.REFUSED_WRITE and _bytes_equal(path, prior) and _bytes_equal(path + ".prev", prev_z)
 		_tidy(blocked)
 		if mode == "retry":
-			ok = ok and rs.save({"run_id": "next", "stage": 2}) == "" and rs.generation() == 2 and RunStore.new(path).load().get("run_id") == "next"
+			ok = ok and rs.replace({"run_id": "next", "stage": 2}) == "" and rs.generation() == 2 and RunStore.new(path).load().get("run_id") == "next" and _bytes_equal(path + ".prev", prior)
 		elif mode == "changed":
 			var other := _file_text(RunStore.SCHEMA, 4, {"run_id": "other"})
 			_write(path, other)
-			ok = ok and rs.save({"run_id": "next"}) == RunStore.REFUSED_ENDED and _bytes_equal(path, other)
+			ok = ok and rs.save({"run_id": "next"}) == RunStore.REFUSED_ENDED and rs.save({"run_id": "prior"}) == RunStore.REFUSED_ENDED and _bytes_equal(path, other) and _bytes_equal(path + ".prev", prev_z)
 		else:
-			ok = ok and rs.save({"run_id": "prior", "death_save_spent": true}) == "" and bool(RunStore.new(path).load().get("death_save_spent", false)) and rs.save({"run_id": "next"}) == RunStore.REFUSED_ENDED
+			ok = ok and rs.save({"run_id": "prior", "death_save_spent": true}) == "" and bool(RunStore.new(path).load().get("death_save_spent", false)) and _bytes_equal(path + ".prev", prev_z) and rs.save({"run_id": "next"}) == RunStore.REFUSED_ENDED
 		_case(ok, "failed new run write mode=%s" % mode)
 	for fail_kind in ["newer_prev", "blocked_prev", "blocked_v0"]:
 		var path := _dir + "bak_%s" % fail_kind
@@ -426,7 +432,7 @@ func _new_run_and_callbacks() -> void:
 			else:
 				ok = DirAccess.make_dir_absolute(blk) == OK
 			var bs := RunStore.new(path)
-			ok = ok and not bs.keep_prev("next") and bs.save({"run_id": "next"}) == RunStore.REFUSED_ENDED and _bytes_equal(path, prior)
+			ok = ok and bs.replace({"run_id": "next"}) == RunStore.REFUSED_BACKUP and bs.save({"run_id": "next"}) == RunStore.REFUSED_ENDED and _bytes_equal(path, prior)
 			if fail_kind == "newer_prev":
 				ok = ok and _bytes_equal(path + ".prev", prev_text)
 			else:
@@ -452,7 +458,7 @@ func _spent_lives_and_unloaded() -> void:
 		ok = ok and s.save({"run_id": "same", "retries_spent": {"1": 2}, "death_save_spent": false, "worlds_cleared": [1]}) == ""
 		var after := RunStore.new(path).load()
 		ok = ok and s.generation() == maxi(2, disk_gen) + 1 and bool(after.get("death_save_spent", false)) and after.get("retries_spent") == {"1": 4, "2": 2} and (after.get("worlds_cleared", []) as Array).has(1) and (after.get("worlds_cleared", []) as Array).has(2)
-		ok = ok and s.keep_prev("same") and s.save({"run_id": "same", "retries_spent": {"1": 0}, "death_save_spent": false}) == ""
+		ok = ok and s.replace({"run_id": "same", "retries_spent": {"1": 0}, "death_save_spent": false}) == ""
 		var after2 := RunStore.new(path).load()
 		_case(ok and bool(after2.get("death_save_spent", false)) and after2.get("retries_spent") == {"1": 4, "2": 2}, "same-run lives gen=%d" % disk_gen)
 	_finish("Unloaded handles never clobber slots and same-run spent lives never regress", 13)
@@ -488,13 +494,13 @@ func _legacy_and_nonfinite() -> void:
 	var spent_leg := _file_text(RunStore.SCHEMA, 3, {"stage": 4, "death_save_spent": true, "retries_spent": {"1": 6}})
 	_write(lnp, spent_leg)
 	var fresh := RunStore.new(lnp)
-	lok = lok and fresh.keep_prev("next") and _bytes_equal(lnp + ".prev", spent_leg) and fresh.save({"run_id": "next", "stage": 1}) == ""
+	lok = lok and fresh.replace({"run_id": "next", "stage": 1}) == "" and _bytes_equal(lnp + ".prev", spent_leg)
 	var after_leg := RunStore.new(lnp).load()
 	lok = lok and after_leg.get("run_id") == "next" and not bool(after_leg.get("death_save_spent", false)) and after_leg.get("retries_spent", {}).is_empty() and fresh.generation() == 4
 	var lcp := _dir + "leg_clr"
 	_write(lcp, _file_text(RunStore.SCHEMA, 1, {"stage": 2}))
 	var lc := RunStore.new(lcp)
-	lok = lok and int(lc.load().get("stage", 0)) == 2 and lc.clear() and not lc.clear() and lc.save({"stage": 3}) == RunStore.REFUSED_ENDED and lc.save({"run_id": "next", "stage": 1}) == "" and lc.generation() == 3
+	lok = lok and int(lc.load().get("stage", 0)) == 2 and lc.clear() and not lc.clear() and lc.save({"stage": 3}) == RunStore.REFUSED_ENDED and lc.save({"run_id": "next", "stage": 1}) == RunStore.REFUSED_ENDED and lc.replace({"run_id": "next", "stage": 1}) == "" and lc.generation() == 3
 	_case(lok, "legacy lifecycle and explicit new run")
 	var v0p := _dir + "v0_sparse"
 	_write(v0p, '{"schema":0,"run":{"stage":3,"retries_spent":[[1,2],[2,1]]}}')
@@ -523,7 +529,7 @@ func _legacy_and_nonfinite() -> void:
 		_write(path, raw)
 		var st := RunStore.new(path)
 		var ok: bool = st.save({"run_id": "next"}) == RunStore.REFUSED_CHANGED and not st.clear() and _bytes_equal(path, raw)
-		ok = ok and st.keep_prev("next") and st.save({"run_id": "next"}) == RunStore.REFUSED_CHANGED and _bytes_equal(path, raw)
+		ok = ok and st.replace({"run_id": "next"}) == RunStore.REFUSED_CHANGED and _bytes_equal(path, raw)
 		_case(ok and st.load().is_empty() and st.refusal == RunStore.REFUSED_CHANGED and not FileAccess.file_exists(path) and _bytes_equal(path + ".bad", raw), "corrupt[%d]=%s" % [idx, raw])
 	var dshape := {"camp": SafeStore.DICT}
 	var nf_ok: bool = SafeStore.parse('{"camp":{"skee_best":1e309}}', TYPE_DICTIONARY, dshape) == null and SafeStore.parse('{"camp":{"nested":[-1e310]}}', TYPE_DICTIONARY, dshape) == null
@@ -565,7 +571,9 @@ func _check_spent(ever: Dictionary, id: String, run: Dictionary) -> bool:
 func _reject_unsafe_updates() -> void:
 	var prior := _file_text(1, 2, {"run_id": "A", "stage": 1})
 	var broken := [{"run_id": "A", "stage": INF}, {"run_id": "A", "retries_spent": {"1": 0.5}},
-		{"run_id": "A", "worlds_cleared": [1, "bad"]}, {"run_id": "A", "death_save_spent": "yes"}]
+		{"run_id": "A", "worlds_cleared": [1, "bad"]}, {"run_id": "A", "death_save_spent": "yes"},
+		{"run_id": "A", "retries_spent": {"1": -1}}, {"run_id": "A", "worlds_cleared": [-1]},
+		{"run_id": "A", "retries_spent": {"9".repeat(32): 1}}, {"run_id": "A", "retries_spent": {"-1": 0}}]
 	for i in broken.size():
 		var path := _dir + "invalid_update_%d" % i
 		_write(path, prior)
@@ -594,6 +602,25 @@ func _reject_unsafe_updates() -> void:
 	_write(path, replacement)
 	_case(old.save({"stage": 2}) == RunStore.REFUSED_ENDED and _bytes_equal(path, replacement), "different ID-less run")
 	_finish("A refused update preserves both saves down to the last byte", broken.size() + 4)
+
+
+func _restart_ownership() -> void:
+	var current := {"run_id": "mine", "stage": 3, "death_save_spent": true}
+	for generation in [0, 1, 9]:
+		var path := _dir + "restart_%s" % generation
+		_write(path, _file_text(1, generation, current))
+		var owner := RunStore.new(path)
+		var ready := not owner.load().is_empty() and owner.clear()
+		var ended := _bytes_raw(path)
+		var fresh := RunStore.new(path)
+		_case(ready and fresh.load().is_empty() and fresh.save(current) == RunStore.REFUSED_ENDED
+			and fresh.replace(current) == RunStore.REFUSED_ENDED and ended == _bytes_raw(path)
+			and fresh.replace({"run_id": "new"}) == "", "ended at generation %s" % generation)
+		_write(path, _file_text(1, 0, {"stage": 1, "parts": ["spare_frame"]}))
+		var legacy := fresh.load()
+		_case(legacy.get("stage") == 1 and legacy.get("parts") == ["spare_frame"]
+			and not legacy.has("run_id"), "foreign legacy slot at generation %s" % generation)
+	_finish("After restart only a deliberate new run replaces a tombstone, and legacy saves keep their identity", 6)
 
 
 func _generated_sequences() -> void:
@@ -640,26 +667,27 @@ func _generated_sequences() -> void:
 			elif op == 3:
 				seq += 1
 				var fresh_id := "r%d_%d" % [seed_i, seq]
-				var kept := w.keep_prev(fresh_id)
-				var err := w.save({"run_id": fresh_id, "stage": 1, "death_save_spent": false, "retries_spent": {"1": 0}})
+				var err := w.replace({"run_id": fresh_id, "stage": 1, "death_save_spent": false, "retries_spent": {"1": 0}})
 				trace.append("w%d.new(%s)=%s" % [wi, fresh_id, err])
 				var now := _probe_disk(path)
-				ok = ok and kept and err == "" and now["id"] == fresh_id and not bool((now["run"] as Dictionary).get("death_save_spent", false))
+				ok = ok and err == "" and now["id"] == fresh_id and not bool((now["run"] as Dictionary).get("death_save_spent", false))
 				if err == "":
 					mutated = true
 					w_kind[wi] = "run"
 					w_id[wi] = fresh_id
 			elif op == 4:
 				seq += 1
-				var kept := w.keep_prev("r%d_%d" % [seed_i, seq])
 				var wrong_id := String(before["id"]) if (rng.randf() < 0.5 and not String(before["id"]).is_empty()) else "rogue_%d" % seq
 				var err := w.save({"run_id": wrong_id, "stage": 1, "death_save_spent": false})
 				trace.append("w%d.stale(%s)=%s" % [wi, wrong_id, err])
 				var owns_same: bool = before["state"] == "ok" and w_kind[wi] == "run" and w_id[wi] == String(before["id"]) and w_id[wi] == wrong_id
-				if not owns_same:
-					ok = ok and kept and err == RunStore.REFUSED_ENDED and _probe_disk(path)["bytes"] == before["bytes"]
+				var can_claim_empty: bool = before["state"] == "missing" and w_kind[wi] in ["unloaded", "empty"]
+				if not (owns_same or can_claim_empty):
+					ok = ok and err == RunStore.REFUSED_ENDED and _probe_disk(path)["bytes"] == before["bytes"]
 				elif err == "":
 					mutated = true
+					w_kind[wi] = "run"
+					w_id[wi] = wrong_id
 			elif op == 5:
 				var cleared := w.clear()
 				trace.append("w%d.clear=%s" % [wi, str(cleared)])
@@ -683,8 +711,6 @@ func _generated_sequences() -> void:
 					mutated = true
 					w_kind[wi] = "run"
 					w_id[wi] = String(prev_info["id"])
-					cleared_ids.erase(w_id[wi])
-					ever_spent.erase(w_id[wi])
 				else:
 					ok = ok and _probe_disk(path)["bytes"] == before["bytes"]
 			elif op == 7:

@@ -1,6 +1,19 @@
 extends RefCounted
 
 
+# JSON numbers round-trip exactly through Godot only up to this integer.
+const MAX_SAFE_INT := 9007199254740991
+
+
+static func is_count(value: Variant) -> bool:
+	if value is int:
+		return value >= 0 and value <= MAX_SAFE_INT
+	if value is float:
+		var number: float = value
+		return number >= 0.0 and number <= float(MAX_SAFE_INT) and floorf(number) == number
+	return false
+
+
 static func tmp_path(path: String) -> String:
 	return "%s.%d.tmp" % [path, OS.get_process_id()]
 

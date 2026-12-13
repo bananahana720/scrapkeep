@@ -4,7 +4,7 @@ extends RefCounted
 const SafeStore := preload("res://src/core/safe_store.gd")
 
 const SCHEMA := 4
-const MAX_GENERATION := 9007199254740991
+const MAX_GENERATION := SafeStore.MAX_SAFE_INT
 const RUN_TALLY_KEYS := ["stages_cleared", "time", "kills", "deaths", "wardens_seen"]
 const RUN_TALLY_PREFIX := "run_tallies."
 const RUN_TALLY_BASE := "run_tally_base."
@@ -280,8 +280,8 @@ static func merge(ours: Dictionary, theirs: Dictionary) -> Dictionary:
 	var ours_gen: Variant = ours.get("generation", 0)
 	var theirs_gen: Variant = theirs.get("generation", 0)
 	out["generation"] = maxi(
-		int(ours_gen) if _valid_generation(ours_gen) else 0,
-		int(theirs_gen) if _valid_generation(theirs_gen) else 0
+		int(ours_gen) if SafeStore.is_count(ours_gen) else 0,
+		int(theirs_gen) if SafeStore.is_count(theirs_gen) else 0
 	)
 	return out
 
@@ -679,13 +679,9 @@ func _read() -> Dictionary:
 		return {"state": "unreadable", "why": "unreadable %s" % path}
 	var version := 0
 	if parsed.has("schema"):
-		var raw_schema: Variant = parsed["schema"]
-		if not (typeof(raw_schema) in [TYPE_INT, TYPE_FLOAT]) or not is_finite(float(raw_schema)):
-			return {"state": "bad_schema", "why": "%s has a schema that is not a number" % path}
-		var schema_num := float(raw_schema)
-		if floorf(schema_num) != schema_num or schema_num < 0.0 or schema_num > float(MAX_GENERATION):
-			return {"state": "bad_schema", "why": "%s has schema %s" % [path, str(raw_schema)]}
-		version = int(schema_num)
+		if not SafeStore.is_count(parsed["schema"]):
+			return {"state": "bad_schema", "why": "%s has schema %s" % [path, str(parsed["schema"])]}
+		version = int(parsed["schema"])
 	if version > SCHEMA:
 		return {"state": "newer", "why": "%s is schema %d, written by a newer build; this build reads up to %d" % [path, version, SCHEMA]}
 	var from_version := version
@@ -752,20 +748,11 @@ func _shape_ok(doc: Dictionary) -> bool:
 		return false
 	if doc.has("last_pilot") and typeof(doc["last_pilot"]) != TYPE_STRING:
 		return false
-	if doc.has("generation") and not _valid_generation(doc["generation"]):
+	if doc.has("generation") and not SafeStore.is_count(doc["generation"]):
 		return false
 	if doc.has("rewards_settled") and typeof(doc["rewards_settled"]) != TYPE_BOOL:
 		return false
 	return true
-
-
-static func _valid_generation(value: Variant) -> bool:
-	if typeof(value) == TYPE_INT:
-		return int(value) >= 0 and int(value) <= MAX_GENERATION
-	if typeof(value) == TYPE_FLOAT:
-		var num := float(value)
-		return is_finite(num) and num >= 0.0 and num <= float(MAX_GENERATION) and floorf(num) == num
-	return false
 
 
 func _defaults() -> Dictionary:
