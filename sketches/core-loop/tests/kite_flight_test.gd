@@ -42,9 +42,11 @@ func _run() -> void:
 	for hz in RATES:
 		Engine.physics_ticks_per_second = hz
 		for trial in CASES:
-			await _dive(trial, hz)
+			await _flight(trial, hz)
+	Engine.physics_ticks_per_second = 90
+	await _flight("swoop", 90)
 	Engine.physics_ticks_per_second = original
-	_t.eq("all live dives completed", _completed, RATES.size() * CASES.size())
+	_t.eq("all live flights completed", _completed, RATES.size() * CASES.size() + 1)
 	_game.free()
 	quit(_t.verdict())
 
@@ -59,23 +61,32 @@ func _geometry(kite) -> void:
 	var tangent := Vector3.FORWARD * reach
 	var first: Vector3 = kite.flight_endpoint(outside, far_side)
 	_t.check("a clear endpoint beyond the ball stops at the near surface", first.distance_to(edge) < 0.001, str(first))
+	var small_step: Vector3 = kite.flight_endpoint(edge + Vector3.RIGHT * 0.001, edge - Vector3.RIGHT * 0.001)
+	_t.check("a millimetre-scale step stops at the surface", small_step.distance_to(edge) < 0.0001, str(small_step))
+	var skim := centre + Vector3.RIGHT * (reach - 0.001)
+	var dx := skim.x - centre.x
+	var chord := sqrt(reach * reach - dx * dx)
+	var hit: Vector3 = kite.flight_endpoint(skim - tangent, skim + tangent)
+	_t.check("a skim stops at the near chord", hit.distance_to(skim - Vector3.FORWARD * chord) < 0.00025, str(hit))
 	_t.eq("moving away stays free", kite.flight_endpoint(edge, outside), outside)
 	_t.eq("a tangent path stays free", kite.flight_endpoint(edge - tangent, edge + tangent), edge + tangent)
 	_t.eq("an overlapping kite can leave", kite.flight_endpoint(inside, outside), outside)
 	_t.eq("an overlapping kite cannot cross through the ball", kite.flight_endpoint(inside, far_side), inside)
 
 
-func _dive(trial: String, hz: int) -> void:
+func _flight(trial: String, hz: int) -> void:
 	var player = _game.player
-	player.reset_to(_ball)
+	# Give the airborne trajectories room above the platform beside the stage entrance.
+	var entry := _ball + Vector3.UP * 6.0 if trial in ["moving", "swoop"] else _ball
+	player.reset_to(entry)
 	_game.combat.last_player_hit = {}
-	var kite = _game.combat.spawn_enemy("kite_drone", _ball + Vector3(12.0, 6.0, 0.0))
-	kite.next_attack = "dive"
+	var kite = _game.combat.spawn_enemy("kite_drone", entry + Vector3(12.0, 6.0, 0.0))
+	kite.next_attack = "slipstream" if trial == "swoop" else "dive"
 	kite.hp = 100000.0
 	var start := Vector3.ZERO
 	var goal := Vector3.ZERO
 	for i in 6 * hz:
-		player.reset_to(_ball)
+		player.reset_to(entry)
 		await physics_frame
 		if not is_instance_valid(kite):
 			break
@@ -84,14 +95,20 @@ func _dive(trial: String, hz: int) -> void:
 			goal = kite.telegraph().center + Vector3.UP * 0.5
 		if kite.state_name() == "live":
 			break
-	var label := "%s at %d Hz" % [trial, hz]
 	if not is_instance_valid(kite) or start == Vector3.ZERO or kite.state_name() != "live":
-		_t.check("kite commits a dive " + label, false)
-		if is_instance_valid(kite):
-			kite.free()
-		return
-	if _completed == 0:
-		_geometry(kite)
+		_t.check("kite commits %s at %d Hz" % [trial, hz], false)
+	elif trial == "swoop":
+		await _swoop(kite, hz)
+	else:
+		if _completed == 0:
+			_geometry(kite)
+		await _dive(kite, trial, hz, start, goal)
+	if is_instance_valid(kite):
+		kite.free()
+
+
+func _dive(kite, trial: String, hz: int, start: Vector3, goal: Vector3) -> void:
+	var player = _game.player
 	var duration: float = kite.DIVE
 	var ticks := ceili(duration * hz)
 	var step := start.distance_to(goal) / (duration * hz)
@@ -105,6 +122,8 @@ func _dive(trial: String, hz: int) -> void:
 	var longest := 0.0
 	var last := -1
 	var travel := 0.0
+	var clear := true
+	var launch_at := Vector3.ZERO
 	var launch := roundi(0.2 * ticks)
 	for i in ticks + 3:
 		if trial == "blocked" and i <= 0.52 * duration * hz:
@@ -112,12 +131,18 @@ func _dive(trial: String, hz: int) -> void:
 		elif trial == "moving" and i == launch:
 			# One release. The ball crosses the flight path under its own momentum.
 			var time := 0.55 * duration - float(i) / hz
-			player.reset_to(contact - across * speed * time, across * speed + Vector3.UP * gravity * time * 0.5)
+			launch_at = contact - across * speed * time
+			player.reset_to(launch_at, across * speed + Vector3.UP * gravity * time * 0.5)
 		await physics_frame
 		var velocity: Vector3 = player.state.velocity
 		peak = maxf(peak, velocity.length())
 		if trial == "moving" and i > launch:
-			travel += velocity.dot(across) / hz
+			var at: Vector3 = player.ball_position()
+			travel = (at - launch_at).dot(across)
+			if not met:
+				for body in player.body().get_colliding_bodies():
+					if body is StaticBody3D:
+						clear = false
 		if not is_instance_valid(kite):
 			continue
 		last = i
@@ -131,14 +156,43 @@ func _dive(trial: String, hz: int) -> void:
 			met = met or here.distance_to(contact) <= near
 		previous = here
 	var detail := "last %d/%d, step %.3f/%.3f, peak %.3f, travel %.3f" % [last, ticks, longest, step, peak, travel]
-	_t.check("kite reaches the crossing " + label, met and last >= ceili(0.8 * ticks), detail)
+	_t.check("kite reaches the crossing for %s at %d Hz" % [trial, hz], met and last >= ceili(0.8 * ticks), detail)
 	if trial == "ring":
-		_t.eq("the ring still deals damage " + label, _game.combat.last_player_hit.get("source", ""), "kite_drone")
+		_t.eq("the ring still deals damage at %d Hz" % hz, _game.combat.last_player_hit.get("source", ""), "kite_drone")
 	elif trial == "blocked":
-		_t.check("a blocked dive cannot skip through the ball " + label, longest <= step + 0.01, detail)
-		_t.check("the resting ball falls without a launch " + label, peak <= gravity * duration, detail)
+		_t.check("a blocked dive cannot skip through the ball at %d Hz" % hz, longest <= step + 0.01, detail)
+		_t.check("the resting ball avoids a launch at %d Hz" % hz, peak <= gravity * duration, detail)
 	else:
-		_t.check("the moving ball keeps crossing without a launch " + label, travel > speed * duration * 0.3 and peak <= speed + gravity * duration, detail)
-	if is_instance_valid(kite):
-		kite.free()
+		_t.check("the free flight reaches the kite without hitting the stage at %d Hz" % hz, clear, detail)
+		_t.check("the ball keeps crossing without a launch at %d Hz" % hz, travel > speed * duration * 0.3 and peak <= speed + gravity * duration, detail)
+	_completed += 1
+
+
+func _swoop(kite, hz: int) -> void:
+	var player = _game.player
+	var duration: float = kite.SWOOP_LIVE
+	var ticks := roundi(duration * hz)
+	var launch := roundi(0.2 * ticks)
+	var gravity: float = player.tuning.f("gravity")
+	var mid: Vector3 = kite.slipstream_origin + kite.slipstream_dir * kite.SWOOP_LENGTH * 0.5 - Vector3.UP * 2.5
+	var direction: Vector3 = kite.slipstream_dir
+	var nearest := INF
+	var peak := 0.0
+	var furthest := -INF
+	var wake: bool = kite.slipstream_active and kite.swoops == 1
+	# A single jump meets the low point. By 70% of its flight the kite aims past the ball.
+	for i in roundi(0.7 * ticks):
+		if i == launch:
+			var rise := duration * 0.5 - float(i) / hz
+			player.reset_to(mid - Vector3.UP * gravity * rise * rise * 0.5, Vector3.UP * gravity * rise)
+		await physics_frame
+		if i <= launch or not is_instance_valid(kite):
+			continue
+		var offset: Vector3 = kite.global_position - player.ball_position()
+		nearest = minf(nearest, offset.length())
+		furthest = maxf(furthest, offset.dot(direction))
+		peak = maxf(peak, player.state.velocity.length())
+	var detail := "gap %.3f m, beyond %.3f m, peak %.3f m/s" % [nearest, furthest, peak]
+	_t.check("a jumping ball meets a live swoop with its wake", wake and is_instance_valid(kite) and nearest <= 2.25, detail)
+	_t.check("the swoop stays on the approach side of the ball", furthest < 0.0 and peak < gravity * duration, detail)
 	_completed += 1

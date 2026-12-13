@@ -348,20 +348,25 @@ func flight_endpoint(from: Vector3, to: Vector3) -> Vector3:
 	if (to - from).dot(from - nearest) >= 0.0:
 		return to
 	# A blocked dive can have a clear destination on the far side of the ball.
-	var pair := Geometry3D.get_closest_points_between_segments(from, to, ball - spine, ball + spine)
-	if not _touching(pair[0], ball):
-		return to
+	var stop := to
+	if not _touching(stop, ball):
+		var pair := Geometry3D.get_closest_points_between_segments(from - ball, to - ball, -spine, spine)
+		var gap := pair[0].distance_to(pair[1])
+		var reach := Tuning.RADIUS + radius
+		if gap >= reach or is_equal_approx(gap, reach):
+			return to
+		stop = ball + pair[0]
 	if _touching(from, ball):
 		return from
 	var clear := 0.0
 	var blocked := 1.0
 	for i in 15:
 		var mid := (clear + blocked) * 0.5
-		if _touching(from.lerp(pair[0], mid), ball):
+		if _touching(from.lerp(stop, mid), ball):
 			blocked = mid
 		else:
 			clear = mid
-	return from.lerp(pair[0], clear)
+	return from.lerp(stop, clear)
 
 
 func _touching(at: Vector3, ball: Vector3) -> bool:
@@ -369,8 +374,7 @@ func _touching(at: Vector3, ball: Vector3) -> bool:
 	var offset := ball - at
 	var along := clampf(offset.y, -spine, spine)
 	var gap := Vector3(offset.x, offset.y - along, offset.z).length()
-	var reach := Tuning.RADIUS + radius
-	return gap < reach and not is_equal_approx(gap, reach)
+	return gap < Tuning.RADIUS + radius
 
 
 func _dive_goal(ring: Node3D) -> Vector3:
