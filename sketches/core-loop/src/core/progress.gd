@@ -62,6 +62,7 @@ func setup(events, run, profile, now := Callable(), codex = null) -> void:
 	_now = now if now.is_valid() else Callable(Time, "get_unix_time_from_system")
 	_board_before = ShiftBoard.stamped_ids(profile)
 	_wo_tracker = {}
+	_set_pending_save(false)
 	_active_rows = Achievements.all_rows() if rows == Achievements.ROWS else rows
 	_rows_on.clear()
 	_killed_by_kind.clear()
@@ -81,7 +82,7 @@ func setup(events, run, profile, now := Callable(), codex = null) -> void:
 				(_killed_by_kind[wk] as Array).append(id)
 			else:
 				_killed_any.append(id)
-	var wanted := {"world_entered": true, "run_started": true, "boss_defeated": true, "trade_taken": true}
+	var wanted := {"world_entered": true, "run_started": true, "stage_cleared": true, "boss_defeated": true, "trade_taken": true}
 	for on in _rows_on:
 		wanted[on] = true
 	for on in WorkOrders.all_signals():
@@ -97,14 +98,13 @@ func setup(events, run, profile, now := Callable(), codex = null) -> void:
 	for signal_name in wanted:
 		if arg_names.has(signal_name):
 			_connect(signal_name, arg_names[signal_name])
-	if arg_names.has("field_tool"):
+	if arg_names.has("field_tool") and not events.field_tool.is_connected(_on_field_tool):
 		events.field_tool.connect(_on_field_tool)
 	backfill_rewards()
 	backfill_discoveries()
 	backfill_secrets()
-	if open_met_pilots() > 0 and _profile.can_save and not _profile.save():
-		warnings += 1
-		push_warning("progress: earned pilots opened but not saved: %s" % _profile.last_error)
+	if open_met_pilots() > 0:
+		_save_now_or_defer("progress: earned pilots opened but not saved")
 
 
 func backfill_rewards() -> int:
@@ -122,7 +122,7 @@ func backfill_rewards() -> int:
 				owed.append([id, String(kind), String(reward[kind])])
 	if owed.is_empty():
 		return 0
-	return int(_profile.transact(_backfill_now.bind(owed)))
+	return int(_transact(_backfill_now.bind(owed)))
 
 
 func _backfill_now(owed: Array) -> int:
@@ -136,7 +136,7 @@ func _backfill_now(owed: Array) -> int:
 func _grant_reward(id: String, kind: String, target: String) -> bool:
 	if _paid_in_memory(id, kind, target):
 		return _grant_reward_now(id, kind, target)
-	return bool(_profile.transact(_grant_reward_now.bind(id, kind, target)))
+	return bool(_transact(_grant_reward_now.bind(id, kind, target)))
 
 
 func _paid_in_memory(id: String, kind: String, target: String) -> bool:
@@ -218,19 +218,15 @@ func settle(id: String, save := true) -> bool:
 		if not _profile.settle(id):
 			fresh = false
 		elif fresh and save:
-			if _should_defer_save():
-				_pending_profile_save = true
-				_pending_save_idle = 0.0
-				set_process(true)
-			elif _profile.can_save and not _profile.save():
-				warnings += 1
-				push_warning("progress: %s settled but not saved: %s" % [id, _profile.last_error])
+			_save_now_or_defer("progress: %s settled but not saved" % id)
 	return fresh
 
 
 func reconcile_settled() -> void:
 	if _run == null or _profile == null:
 		return
+	if _pending_profile_save:
+		flush_pending_io()
 	for id in _profile.settled_ids():
 		if String(id).begins_with(SHIFT_RECEIPT):
 			continue
@@ -243,14 +239,37 @@ func reconcile_settled() -> void:
 			continue
 		if _profile.settle(id):
 			added = true
-	if added and _profile.can_save:
-		_profile.save()
+	if added:
+		_save_now_or_defer("progress: restored rewards could not be saved")
 	if not _is_bot_driven() and "extra" in _run and _run.extra is Dictionary:
 		var saved_wo = _run.extra.get(WorkOrders.RUN_KEY)
 		if saved_wo is Dictionary and not (saved_wo as Dictionary).is_empty():
 			_wo_tracker = saved_wo
 		elif not _wo_tracker.is_empty():
 			_run.extra[WorkOrders.RUN_KEY] = _wo_tracker
+	_reconcile_shift_orders()
+
+
+func _reconcile_shift_orders() -> void:
+	if _run == null or _profile == null:
+		return
+	var run_id := _run_id_of(_run)
+	if run_id.is_empty():
+		return
+	var pinned: Array = _wo_tracker["pinned"] if _wo_tracker.get("pinned") is Array else []
+	var done_list: Array = _wo_tracker["completed"] if _wo_tracker.get("completed") is Array else []
+	for sid in WorkOrders.SHIFT_ORDERS:
+		var order_id := String(sid)
+		var settle_key := WorkOrders.SETTLE_ORDER_PREFIX + order_id
+		if _profile.is_settled(SHIFT_RECEIPT + order_id + ":" + run_id):
+			if not _run.settled.has(settle_key):
+				_run.settled.append(settle_key)
+			if pinned.has(order_id) and not done_list.has(order_id):
+				done_list.append(order_id)
+		elif done_list.has(order_id) and not _run.settled.has(settle_key):
+			done_list.erase(order_id)
+	if not _wo_tracker.is_empty():
+		_wo_tracker["completed"] = done_list
 
 
 func grant_once(id: String, kind: String, target: String) -> bool:
@@ -267,13 +286,7 @@ func grant_once(id: String, kind: String, target: String) -> bool:
 			_profile.unlock_world(target)
 		"item":
 			pass
-	if _should_defer_save():
-		_pending_profile_save = true
-		_pending_save_idle = 0.0
-		set_process(true)
-	elif _profile.can_save and not _profile.save():
-		warnings += 1
-		push_warning("progress: %s granted but not saved: %s" % [id, _profile.last_error])
+	_save_now_or_defer("progress: %s granted but not saved" % id)
 	return true
 
 
@@ -309,9 +322,7 @@ func return_leaves(at: Vector3) -> Array:
 			returned.append(w)
 	if returned.is_empty():
 		return returned
-	if _profile.can_save and not _profile.save():
-		warnings += 1
-		push_warning("progress: ledger leaves %s returned but not saved: %s" % [returned, _profile.last_error])
+	_save_now_or_defer("progress: ledger leaves %s returned but not saved" % [returned])
 	for w in returned:
 		_events.world_fact.emit(LEDGER_FACT, at)
 	return returned
@@ -389,6 +400,8 @@ func _fact(signal_name: String, names: Array, values: Array) -> void:
 	if signal_name == "world_entered":
 		_world = int(fact.get("world", 0))
 	elif signal_name == "run_started":
+		if _pending_profile_save:
+			flush_pending_io()
 		_won = false
 		_board_before = ShiftBoard.stamped_ids(_profile)
 		board_line = ""
@@ -435,6 +448,8 @@ func _fact(signal_name: String, names: Array, values: Array) -> void:
 		var done_orders := WorkOrders.eval_fact(_wo_tracker, signal_name, fact, ctx)
 		for order_id in done_orders:
 			_complete_work_order(order_id)
+	if signal_name == "stage_cleared" and _pending_profile_save:
+		flush_pending_io()
 	if signal_name == "run_ended":
 		_record_run_habits()
 		WorkOrders.close_run(_run, _profile, _wo_tracker, is_bot, _is_sitting())
@@ -444,8 +459,8 @@ func _fact(signal_name: String, names: Array, values: Array) -> void:
 	if SAVE_POINTS.has(signal_name):
 		if _pending_profile_save:
 			flush_pending_io()
-		elif _profile.can_save:
-			_profile.save()
+		elif _profile != null and _profile.can_save:
+			_write_profile("progress: could not save at " + signal_name)
 	if signal_name == "run_ended":
 		_won = false
 
@@ -474,10 +489,16 @@ func _record_run_habits() -> void:
 			_profile.add_stat("habit.runs_cursed", 1.0)
 
 
+func _run_id_of(run_obj) -> String:
+	if run_obj == null or not ("run_id" in run_obj):
+		return ""
+	return str(run_obj.run_id)
+
+
 func _complete_work_order(order_id: String) -> void:
 	if _profile == null:
 		return
-	var result: Variant = _profile.transact(_complete_work_order_now.bind(order_id))
+	var result: Variant = _transact(_complete_work_order_now.bind(order_id))
 	if result is Dictionary and not (result as Dictionary).is_empty():
 		_camp_story.order_done = [order_id]
 		if not result.new_license_tiers.is_empty():
@@ -498,8 +519,12 @@ func _complete_work_order_now(order_id: String) -> Dictionary:
 		if _run == null or _run.settled.has(settle_key):
 			return {}
 		# Continue can restore an entrance written before the profile paid this shift.
-		var run_id := str(_run.run_id) if "run_id" in _run else ""
-		if not run_id.is_empty() and not _profile.settle(SHIFT_RECEIPT + order_id + ":" + run_id):
+		var run_id := _run_id_of(_run)
+		var receipt := SHIFT_RECEIPT + order_id + ":" + run_id if not run_id.is_empty() else ""
+		var stat_key := WorkOrders.LICENSE_SHIFT_STAT_PREFIX + maker if maker != "" else ""
+		if not _profile.record_shift_stamp(receipt, stat_key):
+			if not _run.settled.has(settle_key):
+				_run.settled.append(settle_key)
 			return {}
 		_run.settled.append(settle_key)
 	else:
@@ -514,21 +539,13 @@ func _complete_work_order_now(order_id: String) -> Dictionary:
 				_profile.open_option(target)
 			"tune":
 				_profile.hear_tune(target)
-	if is_shift and maker != "":
-		_profile.add_stat(WorkOrders.LICENSE_SHIFT_STAT_PREFIX + maker, 1.0)
 	var tier_after := WorkOrders.license_tier(maker, _profile)
 	var new_tiers: Array[int] = []
 	for t in range(maxi(1, tier_before + 1), tier_after + 1):
 		var lic_key := "%s%s:%d" % [WorkOrders.SETTLE_LICENSE_PREFIX, maker, t]
 		if settle(lic_key, false):
 			new_tiers.append(t)
-	if _should_defer_save():
-		_pending_profile_save = true
-		_pending_save_idle = 0.0
-		set_process(true)
-	elif _profile.can_save and not _profile.save():
-		warnings += 1
-		push_warning("progress: work order %s completed but not saved: %s" % [order_id, _profile.last_error])
+	_save_now_or_defer("progress: work order %s completed but not saved" % order_id)
 	return {
 		"order_id": order_id,
 		"maker": maker,
@@ -630,7 +647,7 @@ func _need_met(row: Dictionary) -> bool:
 
 func _earn(id: String, row: Dictionary) -> void:
 	var silent: bool = Secrets.PAINT_ROWS.values().has(id)
-	if not bool(_profile.transact(_earn_now.bind(id, row))):
+	if not bool(_transact(_earn_now.bind(id, row))):
 		return
 	if id == "patch_spliced":
 		_camp_story.patch_wires_all = true
@@ -651,13 +668,13 @@ func _earn_now(id: String, row: Dictionary) -> bool:
 
 
 func _save_earned(id: String) -> void:
+	_save_now_or_defer("progress: %s earned but not saved" % id, false)
+
+
+func _transact(change: Callable) -> Variant:
 	if _should_defer_save():
-		_pending_profile_save = true
-		_pending_save_idle = 0.0
-		set_process(true)
-	elif not _profile.save():
-		warnings += 1
-		push_warning("progress: %s earned but not saved: %s" % [id, _profile.last_error])
+		return change.call()
+	return _profile.transact(change)
 
 
 func _should_defer_save() -> bool:
@@ -667,18 +684,42 @@ func _should_defer_save() -> bool:
 	return root_node != null and bool(root_node.get_meta("horde_active", false))
 
 
-func flush_pending_io() -> void:
+func has_pending_io() -> bool:
+	return _pending_profile_save
+
+
+func _set_pending_save(pending: bool) -> void:
+	_pending_profile_save = pending
 	_pending_save_idle = 0.0
-	if _pending_profile_save and _profile != null:
-		_pending_profile_save = false
-		if _profile.can_save and not _profile.save():
-			warnings += 1
-			push_warning("progress: deferred save failed: %s" % _profile.last_error)
+	set_process(pending)
+
+
+func _save_now_or_defer(warn_prefix: String, require_can_save := true) -> void:
+	if _should_defer_save():
+		_set_pending_save(_profile.can_save)
+	elif _profile.can_save or not require_can_save:
+		_write_profile(warn_prefix)
+
+
+func _write_profile(warn_prefix: String) -> void:
+	var saved: bool = _profile.save()
+	_set_pending_save(not saved and _profile.can_save)
+	if not saved:
+		warnings += 1
+		push_warning("%s: %s" % [warn_prefix, _profile.last_error])
+
+
+func flush_pending_io() -> void:
+	if not _pending_profile_save:
+		return
+	if _profile != null and _profile.can_save:
+		_write_profile("progress: deferred save failed")
+	else:
+		_set_pending_save(false)
 
 
 func _process(delta: float) -> void:
 	if not _pending_profile_save:
-		set_process(false)
 		return
 	var root_node = get_tree().root if is_inside_tree() and get_tree() != null else null
 	if root_node != null and bool(root_node.get_meta("horde_active", false)):
@@ -687,7 +728,6 @@ func _process(delta: float) -> void:
 	_pending_save_idle += delta
 	if _pending_save_idle >= 1.5:
 		flush_pending_io()
-		set_process(false)
 
 
 func _exit_tree() -> void:

@@ -4,30 +4,102 @@ const T := preload("res://tests/support/t.gd")
 const Profile := preload("res://src/core/profile.gd")
 const Progress := preload("res://src/core/progress.gd")
 const RunState := preload("res://src/core/run_state.gd")
+const SafeStore := preload("res://src/core/safe_store.gd")
 const ClassDef := preload("res://src/core/class_def.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Orders := preload("res://src/core/work_orders.gd")
 const ORDER := "so_w1_moss_gamble"
 const STAMPS := "license.shift.moss"
+const REWARD_ROW := "replay_guard_row"
+const REWARD_PAINT := "paint_replay_guard"
+const REWARD_ROWS := {
+	REWARD_ROW: {"name": "Replay", "on": "beacon_unsealed", "count": 1, "reward": {"cosmetic": REWARD_PAINT}},
+}
 const TOTALS := {"stages_cleared": 0, "time": 0.0, "kills": 1, "deaths": 0, "wardens_seen": 0}
 var _t := T.new("replay_guard_test")
 var _dir := ""
 var _completed := 0
+var _done := false
 
 
 func _initialize() -> void:
 	_dir = "user://replay_guard_%d_%d" % [OS.get_process_id(), get_instance_id()]
 	if not _t.check("isolated test directory", DirAccess.make_dir_absolute(_dir) == OK):
+		_done = true
 		quit(_t.verdict())
 		return
 	for terminal in [false, true]:
 		_stale_writer(terminal)
 	_shift_replay()
-	_t.eq("all replay cases ran", _completed, 3)
-	for file in DirAccess.get_files_at(_dir):
-		DirAccess.remove_absolute(_dir.path_join(file))
-	DirAccess.remove_absolute(_dir)
+	_failed_write_retains_retries()
+	_restored_paid_shifts_and_legacy_saves()
+	_concurrent_distinct_and_same_run_stamps()
+	_stale_conflicts_and_lock_refusal()
+	_bogus_meta_and_closed_tally_bound()
+
+
+func _physics_process(_delta: float) -> bool:
+	if _done:
+		return true
+	_done = true
+	_horde_tick_zero_io()
+	_t.eq("all replay cases ran", _completed, 9)
+	_clean_dir(_dir)
 	quit(_t.verdict())
+	return true
+
+
+func _clean_dir(dir_path: String) -> void:
+	if not DirAccess.dir_exists_absolute(dir_path):
+		return
+	for sub in DirAccess.get_directories_at(dir_path):
+		DirAccess.remove_absolute(dir_path.path_join(sub))
+	for file in DirAccess.get_files_at(dir_path):
+		DirAccess.remove_absolute(dir_path.path_join(file))
+	DirAccess.remove_absolute(dir_path)
+
+
+func _ctx(profile: Profile, seed_id: int, rows := {}) -> Dictionary:
+	var events := GameEvents.new()
+	var run := RunState.new(events, seed_id)
+	var progress := Progress.new()
+	progress.rows = rows
+	progress.setup(events, run, profile, func(): return 1000.0)
+	return {"events": events, "run": run, "progress": progress}
+
+
+func _start_run(ctx: Dictionary, pilot: Resource) -> void:
+	(ctx["run"] as RunState).begin(pilot)
+	(ctx["events"] as GameEvents).run_started.emit(pilot.id)
+
+
+func _restore_run(ctx: Dictionary, pilot: Resource, entrance: Dictionary) -> bool:
+	_start_run(ctx, pilot)
+	var ok := (ctx["run"] as RunState).from_entrance_doc(entrance.duplicate(true))
+	(ctx["progress"] as Progress).reconcile_settled()
+	return ok
+
+
+func _free_ctx(ctx: Dictionary) -> void:
+	var progress: Node = ctx["progress"]
+	if progress.get_parent() != null:
+		progress.get_parent().remove_child(progress)
+	progress.free()
+	(ctx["events"] as Node).free()
+
+
+func _make_entrance(pilot: Resource, seed_id: int, profile: Profile, strip_optional: bool) -> Dictionary:
+	var ctx := _ctx(profile, seed_id)
+	_start_run(ctx, pilot)
+	var run: RunState = ctx["run"]
+	run.world = 1
+	run.snapshot(Vector3.ZERO, Vector3.ZERO, 0.0)
+	var doc: Dictionary = JSON.parse_string(JSON.stringify(run.to_entrance_doc()))
+	if strip_optional:
+		for key in ["settled", "work_orders", "run_tallies"]:
+			doc.erase(key)
+	_free_ctx(ctx)
+	return doc
 
 
 func _stale_writer(terminal: bool) -> void:
@@ -90,4 +162,302 @@ func _shift_replay() -> void:
 	_t.eq("restored slot has no second announcement", notices.count(ORDER), 2)
 	progress.free()
 	events.free()
+	_completed += 1
+
+
+func _failed_write_retains_retries() -> void:
+	var path := _dir.path_join("retry_keep.json")
+	var profile := Profile.new(path)
+	_t.check("seed retry profile", profile.load_profile() and Orders.pin(profile, ORDER) and profile.save())
+	var ctx := _ctx(profile, 401)
+	_start_run(ctx, ClassDef.by_id("runner_gunner"))
+	var progress: Progress = ctx["progress"]
+	var blocker := SafeStore.tmp_path(path)
+	_t.check("block atomic temp path", DirAccess.make_dir_absolute(blocker) == OK)
+	(ctx["events"] as GameEvents).trade_taken.emit("trade_risk", Vector3.ZERO)
+	_t.check("failed initial save arms retry", progress.warnings == 1 and progress.has_pending_io() and progress.is_processing())
+	progress._process(0.1)
+	_t.eq("no per-frame retry before 1.5s idle", progress.warnings, 1)
+	progress.flush_pending_io()
+	_t.check("failed flush keeps retry armed", progress.warnings == 2 and progress.has_pending_io() and progress.is_processing())
+	progress._process(0.1)
+	_t.eq("failed flush resets idle timer", progress.warnings, 2)
+	_t.check("unblock temp path", DirAccess.remove_absolute(blocker) == OK)
+	progress._process(1.5)
+	_t.check("idle retry flushes and stops _process", progress.warnings == 2 and not progress.has_pending_io() and not progress.is_processing())
+	var disk := Profile.new(path)
+	_t.check("retried stamp reaches disk", disk.load_profile() and disk.stat(STAMPS) == 1.0)
+	_free_ctx(ctx)
+	_completed += 1
+
+
+func _restored_paid_shifts_and_legacy_saves() -> void:
+	var pilot: Resource = ClassDef.by_id("runner_gunner")
+	var cases := 0
+	for strip_optional in [false, true]:
+		for mode in ["fresh", "legacy_scalar", "legacy_receipt"]:
+			var path := _dir.path_join("restore_%s_%s.json" % [strip_optional, mode])
+			var seed := Profile.new(path)
+			seed.load_profile()
+			Orders.pin(seed, ORDER)
+			seed.save()
+			var entrance := _make_entrance(pilot, 510 + cases * 13, seed, strip_optional)
+			var start_stamps := 0.0
+			if mode == "legacy_scalar":
+				SafeStore.write_atomic(path, JSON.stringify({"schema": Profile.SCHEMA, "stats": {STAMPS: 2.0}, "camp": {"work_orders": {"pinned": [ORDER]}}}))
+				start_stamps = 2.0
+			elif mode == "legacy_receipt":
+				SafeStore.write_atomic(path, JSON.stringify({
+					"schema": Profile.SCHEMA, "generation": 2,
+					"settled": [Progress.SHIFT_RECEIPT + ORDER + ":" + String(entrance["run_id"])],
+					"stats": {STAMPS: 1.0}, "camp": {"work_orders": {"pinned": [ORDER]}},
+				}))
+				start_stamps = 1.0
+			var profile := Profile.new(path)
+			_t.check("load restore fixture (%s/%s)" % [strip_optional, mode], profile.load_profile(), profile.last_error)
+			var ctx := _ctx(profile, 610 + cases * 17)
+			var notices: Array = []
+			(ctx["progress"] as Progress).work_order_changed.connect(func(id, _p, _s): notices.append(id))
+			var expect_stamps := start_stamps if mode == "legacy_receipt" else start_stamps + 1.0
+			var expect_notices := 0 if mode == "legacy_receipt" else 1
+			for attempt in 2:
+				profile.load_profile()
+				_t.check("restore entrance %d (%s/%s)" % [attempt, strip_optional, mode], _restore_run(ctx, pilot, entrance))
+				var run: RunState = ctx["run"]
+				if attempt == 1 or mode == "legacy_receipt":
+					var wo: Dictionary = run.extra.get(Orders.RUN_KEY, {})
+					_t.check("reconcile marks paid shift settled & completed (%s/%s)" % [strip_optional, mode],
+						run.settled.has(Orders.SETTLE_ORDER_PREFIX + ORDER) and (wo.get("completed", []) as Array).has(ORDER))
+				_t.check("no shift receipt leaked (%s/%s)" % [strip_optional, mode],
+					run.settled.all(func(id): return not String(id).begins_with(Progress.SHIFT_RECEIPT)))
+				(ctx["events"] as GameEvents).trade_taken.emit("trade_risk", Vector3.ZERO)
+				_t.eq("same run stamps (%s/%s/%d)" % [strip_optional, mode, attempt], profile.stat(STAMPS), expect_stamps)
+				_t.eq("same run notices (%s/%s/%d)" % [strip_optional, mode, attempt], notices.count(ORDER), expect_notices)
+			Orders.pin(profile, ORDER)
+			_start_run(ctx, pilot)
+			(ctx["events"] as GameEvents).trade_taken.emit("trade_risk", Vector3.ZERO)
+			_t.eq("distinct run pays (%s/%s)" % [strip_optional, mode], profile.stat(STAMPS), expect_stamps + 1.0)
+			if strip_optional:
+				var unpaid_ent := _make_entrance(pilot, 790 + cases, profile, true)
+				_t.check("restore unpaid stripped entrance", (ctx["run"] as RunState).from_entrance_doc(unpaid_ent))
+				(ctx["progress"] as Progress).reconcile_settled()
+				var unpaid_wo: Dictionary = (ctx["run"] as RunState).extra.get(Orders.RUN_KEY, {})
+				_t.check("stale completion cleared on unpaid stripped entrance", not (unpaid_wo.get("completed", []) as Array).has(ORDER))
+			_free_ctx(ctx)
+			cases += 1
+	_t.eq("all restore x legacy modes ran", cases, 6)
+	_completed += 1
+
+
+func _concurrent_distinct_and_same_run_stamps() -> void:
+	var pilot: Resource = ClassDef.by_id("runner_gunner")
+	var dist_path := _dir.path_join("two_distinct.json")
+	SafeStore.write_atomic(dist_path, JSON.stringify({
+		"schema": Profile.SCHEMA, "generation": 1,
+		"stats": {STAMPS: 2.0}, "camp": {"work_orders": {"pinned": [ORDER]}},
+	}))
+	var pa := Profile.new(dist_path)
+	var pb := Profile.new(dist_path)
+	_t.check("distinct writers load legacy scalar", pa.load_profile() and pb.load_profile())
+	var a := _ctx(pa, 811)
+	var b := _ctx(pb, 822)
+	_start_run(a, pilot)
+	_start_run(b, pilot)
+	var blocker := SafeStore.tmp_path(dist_path)
+	_t.check("block writer A", DirAccess.make_dir_absolute(blocker) == OK)
+	(a["events"] as GameEvents).trade_taken.emit("trade_risk", Vector3.ZERO)
+	_t.check("writer A keeps retry armed", (a["progress"] as Progress).has_pending_io())
+	_t.check("unblock for writer B", DirAccess.remove_absolute(blocker) == OK)
+	(b["events"] as GameEvents).trade_taken.emit("trade_risk", Vector3.ZERO)
+	(a["progress"] as Progress).flush_pending_io()
+	var disk := Profile.new(dist_path)
+	_t.check("distinct concurrent runs preserve legacy 2 plus both stamps", disk.load_profile() and disk.stat(STAMPS) == 4.0, "stamps=%s" % disk.stat(STAMPS))
+	var raw: Dictionary = SafeStore.parse(FileAccess.get_file_as_string(dist_path), TYPE_DICTIONARY)
+	var has_base: bool = (raw["stats"] as Dictionary).keys().any(func(k): return String(k).begins_with("license.shift_base."))
+	var receipts: Array = (raw["settled"] as Array).filter(func(id): return String(id).begins_with(Progress.SHIFT_RECEIPT))
+	var ra := Progress.SHIFT_RECEIPT + ORDER + ":" + (a["run"] as RunState).run_id
+	var rb := Progress.SHIFT_RECEIPT + ORDER + ":" + (b["run"] as RunState).run_id
+	_t.check("no shift_base fields and only existing receipt format written",
+		not has_base and receipts.size() == 2 and receipts.has(ra) and receipts.has(rb), "stats=%s settled=%s" % [raw["stats"], raw["settled"]])
+	_free_ctx(a)
+	_free_ctx(b)
+
+	var same_path := _dir.path_join("two_same.json")
+	var seed := Profile.new(same_path)
+	seed.load_profile()
+	Orders.pin(seed, ORDER)
+	seed.save()
+	var ent := _make_entrance(pilot, 850, seed, false)
+	var sa := Profile.new(same_path)
+	var sb := Profile.new(same_path)
+	sa.load_profile()
+	sb.load_profile()
+	var ca := _ctx(sa, 851)
+	var cb := _ctx(sb, 852)
+	_restore_run(ca, pilot, ent)
+	_restore_run(cb, pilot, ent)
+	var same_blocker := SafeStore.tmp_path(same_path)
+	DirAccess.make_dir_absolute(same_blocker)
+	(ca["events"] as GameEvents).trade_taken.emit("trade_risk", Vector3.ZERO)
+	DirAccess.remove_absolute(same_blocker)
+	(cb["events"] as GameEvents).trade_taken.emit("trade_risk", Vector3.ZERO)
+	(ca["progress"] as Progress).flush_pending_io()
+	var same_disk := Profile.new(same_path)
+	_t.check("same-run concurrent failed/retry save pays once", same_disk.load_profile() and same_disk.stat(STAMPS) == 1.0, "stamps=%s" % same_disk.stat(STAMPS))
+	_free_ctx(ca)
+	_free_ctx(cb)
+	_completed += 1
+
+
+func _stale_conflicts_and_lock_refusal() -> void:
+	var pilot: Resource = ClassDef.by_id("runner_gunner")
+	var path := _dir.path_join("lock_stale.json")
+	var seed := Profile.new(path)
+	seed.load_profile()
+	Orders.pin(seed, ORDER)
+	seed.save()
+	var ent := _make_entrance(pilot, 910, seed, false)
+	var pa := Profile.new(path)
+	var pb := Profile.new(path)
+	pa.load_profile()
+	pb.load_profile()
+	var ca := _ctx(pa, 911, REWARD_ROWS)
+	var cb := _ctx(pb, 912, REWARD_ROWS)
+	var notices_b := [0, 0]
+	(cb["progress"] as Progress).work_order_changed.connect(func(_id, _p, _s): notices_b[0] += 1)
+	(cb["events"] as GameEvents).achievement_earned.connect(func(_id): notices_b[1] += 1)
+	_restore_run(ca, pilot, ent)
+	_restore_run(cb, pilot, ent)
+	(ca["events"] as GameEvents).trade_taken.emit("trade_risk", Vector3.ZERO)
+	(ca["events"] as GameEvents).beacon_unsealed.emit(1)
+	var lock := path + ".lock"
+	pb.lock_stale_s = 60.0
+	DirAccess.make_dir_absolute(lock)
+	(cb["events"] as GameEvents).trade_taken.emit("trade_risk", Vector3.ZERO)
+	(cb["events"] as GameEvents).beacon_unsealed.emit(1)
+	_t.check("lock-refused stale writer absorbs committed disk and leaves lock alone",
+		notices_b == [0, 0] and DirAccess.dir_exists_absolute(lock), str(notices_b))
+	DirAccess.remove_absolute(lock)
+	_free_ctx(ca)
+	_free_ctx(cb)
+
+	# A busy profile keeps the payout in memory until it can be written.
+	var uncom := _dir.path_join("lock_uncommitted.json")
+	var pu := Profile.new(uncom)
+	pu.load_profile()
+	Orders.pin(pu, ORDER)
+	pu.save()
+	var cu := _ctx(pu, 930, REWARD_ROWS)
+	_start_run(cu, pilot)
+	var ulock := uncom + ".lock"
+	pu.lock_stale_s = 60.0
+	DirAccess.make_dir_absolute(ulock)
+	(cu["events"] as GameEvents).trade_taken.emit("trade_risk", Vector3.ZERO)
+	(cu["events"] as GameEvents).beacon_unsealed.emit(1)
+	_t.check("lock refusal preserves uncommitted payout in memory and arms retry",
+		pu.stat(STAMPS) == 1.0 and pu.has_cosmetic(REWARD_PAINT) and DirAccess.dir_exists_absolute(ulock)
+		and (cu["progress"] as Progress).has_pending_io() and pu.last_error.contains("another game"), pu.last_error)
+	DirAccess.remove_absolute(ulock)
+	(cu["progress"] as Progress).flush_pending_io()
+	var disk_u := Profile.new(uncom)
+	_t.check("retried payout persists after lock release",
+		disk_u.load_profile() and disk_u.stat(STAMPS) == 1.0 and disk_u.has_cosmetic(REWARD_PAINT) and not (cu["progress"] as Progress).has_pending_io())
+	_free_ctx(cu)
+	_completed += 1
+
+
+func _bogus_meta_and_closed_tally_bound() -> void:
+	var bogus := ["-1", "1.5", "1e309", "9007199254740992", "\"two\"", "null", "true"]
+	var rejected := 0
+	for i in bogus.size():
+		var path := _dir.path_join("bogus_gen_%d.json" % i)
+		SafeStore.write_atomic(path, '{"schema": 4, "generation": %s, "stats": {"kills": 5}}' % bogus[i])
+		var p := Profile.new(path)
+		if not p.load_profile() and p.can_save and not FileAccess.file_exists(path) and FileAccess.file_exists(path + ".bad"):
+			rejected += 1
+	_t.eq("bogus generations rejected and quarantined", rejected, bogus.size())
+
+	var bad_schemas := ["1e309", "-1", "1.5"]
+	var schema_rejected := 0
+	for i in bad_schemas.size():
+		var path := _dir.path_join("bogus_schema_%d.json" % i)
+		SafeStore.write_atomic(path, '{"schema": %s, "generation": 1}' % bad_schemas[i])
+		var p := Profile.new(path)
+		if not p.load_profile() and p.can_save and FileAccess.file_exists(path + ".bad"):
+			schema_rejected += 1
+	_t.eq("bogus schemas quarantined rather than treated as newer", schema_rejected, bad_schemas.size())
+
+	var max_path := _dir.path_join("max_gen.json")
+	var max_text := '{"schema": 4, "generation": %d}' % Profile.MAX_GENERATION
+	SafeStore.write_atomic(max_path, max_text)
+	var at_max := Profile.new(max_path)
+	_t.check("MAX_GENERATION loads and refuses overflow increment",
+		at_max.load_profile() and at_max.generation() == Profile.MAX_GENERATION and not at_max.save()
+		and FileAccess.get_file_as_string(max_path) == max_text, at_max.last_error)
+
+	var live_path := _dir.path_join("bogus_live.json")
+	var live := Profile.new(live_path)
+	live.load_profile()
+	live.save()
+	var corrupt_text := '{"schema": 4, "generation": 1e309}'
+	SafeStore.write_atomic(live_path, corrupt_text)
+	live.add_stat("kills", 1.0)
+	_t.check("live save refuses to overwrite bogus disk generation",
+		not live.save() and FileAccess.get_file_as_string(live_path) == corrupt_text and not FileAccess.file_exists(live_path + ".bad"), live.last_error)
+
+	var keep_path := _dir.path_join("tally_keep.json")
+	var writer := Profile.new(keep_path)
+	writer.load_profile()
+	var stale := Profile.new(keep_path)
+	for i in range(1, Profile.CLOSED_KEEP + 2):
+		var rid := "run_%02d" % i
+		writer.record_run_tallies(rid, TOTALS)
+		writer.settle_run_tallies(rid)
+		writer.save()
+		if i == Profile.CLOSED_KEEP:
+			stale.load_profile()
+	stale.add_stat("unrelated", 1.0)
+	_t.check("stale unrelated save trims closed markers to CLOSED_KEEP", stale.save(), stale.last_error)
+	var parsed: Dictionary = SafeStore.parse(FileAccess.get_file_as_string(keep_path), TYPE_DICTIONARY)
+	var closed_count := (parsed.get("stats", {}) as Dictionary).keys().filter(func(k): return String(k).begins_with(Profile.RUN_TALLY_CLOSED)).size()
+	_t.eq("closed marker count stays bounded at CLOSED_KEEP", closed_count, Profile.CLOSED_KEEP)
+	_completed += 1
+
+
+func _horde_tick_zero_io() -> void:
+	_t.check("horde check runs inside real physics frame", Engine.is_in_physics_frame())
+	var path := _dir.path_join("horde_zero_io.json")
+	var seed := Profile.new(path)
+	seed.load_profile()
+	Orders.pin(seed, ORDER)
+	seed.save()
+	var profile := Profile.new(path)
+	profile.load_profile()
+	var other := Profile.new(path)
+	other.load_profile()
+	other.unlock_cosmetic("paint_other")
+	other.save()
+	var ctx := _ctx(profile, 990, REWARD_ROWS)
+	var progress: Progress = ctx["progress"]
+	_start_run(ctx, ClassDef.by_id("runner_gunner"))
+	root.add_child(progress)
+	root.set_meta("horde_active", true)
+	var lock := path + ".lock"
+	profile.lock_stale_s = 60.0
+	DirAccess.make_dir_absolute(lock)
+	(ctx["events"] as GameEvents).beacon_unsealed.emit(1)
+	(ctx["events"] as GameEvents).trade_taken.emit("trade_risk", Vector3.ZERO)
+	_t.check("horde tick touches neither lock nor disk and applies payout in memory immediately",
+		profile.last_error.is_empty() and not profile.has_cosmetic("paint_other")
+		and profile.earned(REWARD_ROW) and profile.has_cosmetic(REWARD_PAINT) and profile.stat(STAMPS) == 1.0
+		and progress.has_pending_io() and progress.is_processing() and progress.warnings == 0, profile.last_error)
+	root.set_meta("horde_active", false)
+	DirAccess.remove_absolute(lock)
+	(ctx["events"] as GameEvents).stage_cleared.emit(1)
+	_t.check("stage_cleared flushes deferred horde payout and stops _process",
+		not progress.has_pending_io() and not progress.is_processing() and progress.warnings == 0)
+	var disk := Profile.new(path)
+	_t.check("flushed horde payout merges cleanly with disk",
+		disk.load_profile() and disk.has_cosmetic("paint_other") and disk.has_cosmetic(REWARD_PAINT) and disk.stat(STAMPS) == 1.0)
+	_free_ctx(ctx)
 	_completed += 1

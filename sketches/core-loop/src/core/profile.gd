@@ -4,6 +4,7 @@ extends RefCounted
 const SafeStore := preload("res://src/core/safe_store.gd")
 
 const SCHEMA := 4
+const MAX_GENERATION := 9007199254740991
 const RUN_TALLY_KEYS := ["stages_cleared", "time", "kills", "deaths", "wardens_seen"]
 const RUN_TALLY_PREFIX := "run_tallies."
 const RUN_TALLY_BASE := "run_tally_base."
@@ -48,6 +49,7 @@ var _backup_path := ""
 var _backup_bytes := PackedByteArray()
 var _loaded_tally_prefixes := {}
 var _pending_tally_settlements := {}
+var _pending_shift_stamps := {}
 var _last_closed_tally_run := ""
 var _lock_depth := 0
 var _lock_refused := 0
@@ -71,6 +73,7 @@ func load_profile() -> bool:
 	_backup_bytes = PackedByteArray()
 	_loaded_tally_prefixes = {}
 	_pending_tally_settlements = {}
+	_pending_shift_stamps = {}
 	_last_closed_tally_run = ""
 	var read := _read()
 	if read["state"] == "missing":
@@ -108,24 +111,34 @@ func transact(change: Callable) -> Variant:
 	var locked := _lock()
 	if locked != OK:
 		last_error = _lock_message(locked)
+		_take_in_disk(_read())
 		_lock_refused += 1
 		_lock_error = locked
 		var unlocked = change.call()
 		_lock_refused -= 1
 		return unlocked
-	var read := _read()
-	if _newer_on_disk(read):
-		_discard_compacted_tallies(_doc["stats"], read["doc"]["stats"])
-		_doc = merge(_doc, read["doc"])
-		_on_disk = true
-		_loaded_generation = int(read["doc"]["generation"])
-		_remember_run_tallies()
-		if _backup_path.is_empty() and read["from_version"] < SCHEMA:
-			_backup_path = "%s.v%d" % [path, read["from_version"]]
-			_backup_bytes = read["bytes"]
+	_take_in_disk(_read())
 	var result = change.call()
 	_unlock()
 	return result
+
+
+func _take_in_disk(read: Dictionary) -> void:
+	if not _newer_on_disk(read):
+		return
+	var disk_doc: Dictionary = read["doc"]
+	_discard_compacted_tallies(_doc["stats"], disk_doc["stats"])
+	_doc = merge(_doc, disk_doc)
+	_reconcile_pending_shift_stamps(_doc, disk_doc, true)
+	_on_disk = true
+	_loaded_generation = int(disk_doc["generation"])
+	_remember_run_tallies()
+	for run_id in _pending_tally_settlements.keys():
+		if tallies_closed(String(run_id)):
+			_pending_tally_settlements.erase(run_id)
+	if _backup_path.is_empty() and read["from_version"] < SCHEMA:
+		_backup_path = "%s.v%d" % [path, read["from_version"]]
+		_backup_bytes = read["bytes"]
 
 
 func _lock() -> Error:
@@ -182,6 +195,7 @@ func _save_locked() -> bool:
 	if _newer_on_disk(read):
 		_discard_compacted_tallies(next["stats"], read["doc"]["stats"])
 		next = merge(next, read["doc"])
+		_reconcile_pending_shift_stamps(next, read["doc"], false)
 		if backup_path.is_empty() and read["from_version"] < SCHEMA:
 			backup_path = "%s.v%d" % [path, read["from_version"]]
 			backup_bytes = read["bytes"]
@@ -193,6 +207,10 @@ func _save_locked() -> bool:
 		_backup_path = ""
 		_backup_bytes = PackedByteArray()
 	_compact_run_tallies(next["stats"])
+	_trim_closed_tallies(next["stats"])
+	if int(next["generation"]) >= MAX_GENERATION:
+		last_error = "not saving: %s generation reached its limit" % path
+		return false
 	next["generation"] = int(next["generation"]) + 1
 	var err := SafeStore.write_atomic(path, JSON.stringify(next, "  ", true, true))
 	if err != OK:
@@ -205,6 +223,7 @@ func _save_locked() -> bool:
 	if not _pending_tally_settlements.is_empty():
 		_last_closed_tally_run = _pending_tally_settlements.keys().back()
 		_pending_tally_settlements.clear()
+	_pending_shift_stamps.clear()
 	last_error = ""
 	return true
 
@@ -258,7 +277,12 @@ static func merge(ours: Dictionary, theirs: Dictionary) -> Dictionary:
 	for key in theirs:
 		if not out.has(key):
 			out[key] = theirs[key]
-	out["generation"] = maxi(int(ours.get("generation", 0)), int(theirs.get("generation", 0)))
+	var ours_gen: Variant = ours.get("generation", 0)
+	var theirs_gen: Variant = theirs.get("generation", 0)
+	out["generation"] = maxi(
+		int(ours_gen) if _valid_generation(ours_gen) else 0,
+		int(theirs_gen) if _valid_generation(theirs_gen) else 0
+	)
 	return out
 
 
@@ -385,12 +409,17 @@ func settle_run_tallies(run_id: String) -> bool:
 
 
 func settle_previous_run_tallies() -> bool:
-	var changed := false
+	var run_ids: Array[String] = []
 	for stat_name in _doc["stats"]:
 		var key := String(stat_name)
 		if key.begins_with(RUN_TALLY_PREFIX):
 			var run_id := key.substr(RUN_TALLY_PREFIX.length(), key.rfind(".") - RUN_TALLY_PREFIX.length())
-			changed = settle_run_tallies(run_id) or changed
+			if not run_ids.has(run_id):
+				run_ids.append(run_id)
+	run_ids.sort()
+	var changed := false
+	for run_id in run_ids:
+		changed = settle_run_tallies(run_id) or changed
 	return changed
 
 
@@ -433,8 +462,17 @@ func _compact_run_tallies(stats: Dictionary) -> void:
 	for key in RUN_TALLY_KEYS:
 		if stats.has(RUN_TALLY_BASE + key):
 			stats[key] = float(stats[RUN_TALLY_BASE + key]) + _run_contributions(stats, key)
+	_trim_closed_tallies(stats)
+
+
+static func _trim_closed_tallies(stats: Dictionary) -> void:
 	var closed := stats.keys().filter(func(k): return String(k).begins_with(RUN_TALLY_CLOSED))
-	closed.sort_custom(func(a, b): return float(stats[a]) > float(stats[b]))
+	if closed.size() <= CLOSED_KEEP:
+		return
+	closed.sort_custom(func(a, b):
+		var oa := float(stats[a])
+		var ob := float(stats[b])
+		return oa > ob if oa != ob else String(a) > String(b))
 	for stale in closed.slice(CLOSED_KEEP):
 		stats.erase(stale)
 
@@ -487,6 +525,35 @@ func settle(id: String) -> bool:
 
 func settled_ids() -> Array:
 	return _doc["settled"].duplicate()
+
+
+func record_shift_stamp(receipt: String, stat_name: String) -> bool:
+	if not receipt.is_empty() and not settle(receipt):
+		return false
+	if not stat_name.is_empty():
+		add_stat(stat_name, 1.0)
+		if can_save and not receipt.is_empty():
+			_pending_shift_stamps[receipt] = stat_name
+	return true
+
+
+func _reconcile_pending_shift_stamps(target: Dictionary, disk_doc: Dictionary, prune: bool) -> void:
+	if _pending_shift_stamps.is_empty():
+		return
+	var disk_settled: Array = disk_doc.get("settled", [])
+	var disk_stats: Dictionary = disk_doc.get("stats", {})
+	var unseen := {}
+	for receipt in _pending_shift_stamps.keys():
+		if disk_settled.has(receipt):
+			if prune:
+				_pending_shift_stamps.erase(receipt)
+			continue
+		var stat_name := String(_pending_shift_stamps[receipt])
+		unseen[stat_name] = int(unseen.get(stat_name, 0)) + 1
+	for stat_name in unseen:
+		var merged_val := float(target["stats"].get(stat_name, 0.0))
+		var disk_val := float(disk_stats.get(stat_name, 0.0))
+		target["stats"][stat_name] = maxf(merged_val, disk_val + float(unseen[stat_name]))
 
 
 func is_seen(id: String) -> bool:
@@ -612,13 +679,15 @@ func _read() -> Dictionary:
 		return {"state": "unreadable", "why": "unreadable %s" % path}
 	var version := 0
 	if parsed.has("schema"):
-		if not (typeof(parsed["schema"]) in [TYPE_INT, TYPE_FLOAT]):
+		var raw_schema: Variant = parsed["schema"]
+		if not (typeof(raw_schema) in [TYPE_INT, TYPE_FLOAT]) or not is_finite(float(raw_schema)):
 			return {"state": "bad_schema", "why": "%s has a schema that is not a number" % path}
-		version = int(parsed["schema"])
+		var schema_num := float(raw_schema)
+		if floorf(schema_num) != schema_num or schema_num < 0.0 or schema_num > float(MAX_GENERATION):
+			return {"state": "bad_schema", "why": "%s has schema %s" % [path, str(raw_schema)]}
+		version = int(schema_num)
 	if version > SCHEMA:
 		return {"state": "newer", "why": "%s is schema %d, written by a newer build; this build reads up to %d" % [path, version, SCHEMA]}
-	if version < 0:
-		return {"state": "bad_schema", "why": "%s has schema %d" % [path, version]}
 	var from_version := version
 	while version < SCHEMA:
 		parsed = call(MIGRATIONS[version], parsed)
@@ -683,11 +752,20 @@ func _shape_ok(doc: Dictionary) -> bool:
 		return false
 	if doc.has("last_pilot") and typeof(doc["last_pilot"]) != TYPE_STRING:
 		return false
-	if doc.has("generation") and not (typeof(doc["generation"]) in [TYPE_INT, TYPE_FLOAT]):
+	if doc.has("generation") and not _valid_generation(doc["generation"]):
 		return false
 	if doc.has("rewards_settled") and typeof(doc["rewards_settled"]) != TYPE_BOOL:
 		return false
 	return true
+
+
+static func _valid_generation(value: Variant) -> bool:
+	if typeof(value) == TYPE_INT:
+		return int(value) >= 0 and int(value) <= MAX_GENERATION
+	if typeof(value) == TYPE_FLOAT:
+		var num := float(value)
+		return is_finite(num) and num >= 0.0 and num <= float(MAX_GENERATION) and floorf(num) == num
+	return false
 
 
 func _defaults() -> Dictionary:
