@@ -159,7 +159,7 @@ func pack_centre() -> Vector3:
 	return sum / count if count > 0 else global_position
 
 
-func _move(delta: float, desired: Vector3) -> void:
+func _move_body(delta: float, desired: Vector3) -> void:
 	var horizontal := Vector3(_knock.x, 0.0, _knock.z)
 	if horizontal.length() < 1.0:
 		horizontal = desired

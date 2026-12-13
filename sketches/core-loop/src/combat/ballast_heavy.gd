@@ -195,7 +195,7 @@ func _roam(to_ball: Vector3) -> Vector3:
 	return to.normalized() * walk_speed
 
 
-func _move(delta: float, desired: Vector3) -> void:
+func _move_body(delta: float, desired: Vector3) -> void:
 	if desired.length_squared() > 0.0 and IslandEdge.falls_ahead(terrain, global_position, desired, EDGE_GUARD, RING_DROP * 0.5):
 		desired = Vector3.ZERO
 	super(delta, desired)

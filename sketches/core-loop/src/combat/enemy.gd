@@ -1171,6 +1171,10 @@ func _move(delta: float, desired: Vector3) -> void:
 		# A steering decision can span several ticks. move_and_slide advances one.
 		if _lod_manual_tick:
 			delta = get_physics_process_delta_time()
+	_move_body(delta, desired)
+
+
+func _move_body(delta: float, desired: Vector3) -> void:
 	if _knocked_speed() >= RALLY_INTERRUPT_KNOCK:
 		_rally_left = 0.0
 	var horizontal := Vector3(_knock.x, 0.0, _knock.z)

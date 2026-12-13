@@ -346,7 +346,7 @@ func _physics_process(delta: float) -> void:
 		_check_cargo_ram()
 
 
-func _move(delta: float, _desired: Vector3) -> void:
+func _move_body(delta: float, _desired: Vector3) -> void:
 	velocity = Vector3.ZERO
 	_knock = _knock.move_toward(Vector3.ZERO, KNOCK_DECAY * delta)
 

@@ -18,6 +18,16 @@ class Runner:
 			_move(dt, Vector3.RIGHT * 3.0)
 
 
+class Flyer:
+	extends "res://src/combat/winch_drone.gd"
+	func start(player, stand: Node3D) -> void:
+		_setup_common(player, null, stand, func(): return true)
+	func _physics_process(delta: float) -> void:
+		var dt := should_step_lod(delta)
+		if dt > 0.0:
+			_move(dt, Vector3.RIGHT * 3.0)
+
+
 class Crowd:
 	extends Combat
 	func step(delta: float, runners: Array) -> void:
@@ -54,7 +64,7 @@ func _run() -> void:
 		Engine.physics_ticks_per_second = hz
 		var crowd := Crowd.new()
 		crowd.ctx = {"player": self}
-		var runners: Array[Runner] = []
+		var runners: Array[Enemy] = []
 		for i in 26:
 			var runner := Runner.new()
 			runner.position = Vector3(0, 0.51, i * 0.75)
@@ -84,6 +94,11 @@ func _run() -> void:
 			await physics_frame
 			crowd.step(dt, runners)
 		t.check("all near bodies stop against the wall at %d Hz" % hz, near.all(func(runner): return absf(runner.position.x - 5.5) < 0.01))
+		runners[0].free()
+		var flyer := Flyer.new()
+		flyer.start(self, stand)
+		stand.add_child(flyer)
+		runners[0] = flyer
 		for i in runners.size():
 			runners[i].position = Vector3(0, 0.51, 70 + 2 * i if i < 14 else 210 + i)
 		for tick in 72:
@@ -103,7 +118,7 @@ func _run() -> void:
 				else:
 					far_error = maxf(far_error, travel.distance_to(Vector2(0, -4.5) * dt))
 				last[i] = pos
-		t.check("all mid runners advance every tick at %d Hz" % hz, mid_error < 0.001, "peak step error %.4f m" % mid_error)
+		t.check("ground and flying units both advance every tick at %d Hz" % hz, mid_error < 0.001, "peak step error %.4f m" % mid_error)
 		t.check("all far runners close smoothly at %d Hz" % hz, far_error < 0.001, "peak step error %.4f m" % far_error)
 		for runner in runners:
 			runner.free()
