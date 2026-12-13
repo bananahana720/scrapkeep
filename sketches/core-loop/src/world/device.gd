@@ -141,7 +141,8 @@ func display_tool(socket: Vector3, size: float) -> void:
 	_display.position = socket
 	_display.scale = Vector3.ONE * size
 	prompt.reach = TOOL_REACH
-	prompt.detail_range = 24.0
+	# Hooking a high vault opens it before the rider reaches the shelf.
+	prompt.detail_range = TOOL_REACH if spec.has("hook") else 24.0
 
 
 func dismiss_tool(taken := false) -> void:

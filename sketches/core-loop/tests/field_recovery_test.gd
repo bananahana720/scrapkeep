@@ -318,6 +318,11 @@ func _open(game, device, payload: Dictionary) -> void:
 		if not _t.check("%s has a clear shot up to the latch" % device.id, player.kit.aim.get("body") == buoy,
 				"pitch %.1f° from %s to %s, saw %s" % [rad_to_deg(camera.pitch), camera.aim_origin(), buoy.global_position, player.kit.aim.get("body")]):
 			return
+		var tool := Gear.for_world(game.run.world)
+		if not Gear.fitted(game.run, tool):
+			game.hud.place_prompts(root.get_visible_rect().size, true)
+			var lines: PackedStringArray = device.prompt.drawn_words()
+			_t.check("Read the move before hooking " + device.id, Gear.ROWS[tool].action in lines, str(lines))
 		player.source.press["harpoon_pressed"] = true
 		player.source.hold["harpoon_held"] = true
 		for tick in 4:

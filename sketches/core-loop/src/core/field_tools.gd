@@ -13,7 +13,7 @@ const ROWS := {
 	},
 	BELLOWS: {
 		"world": 2, "name": "Quarry Bellows", "shape": "burst", "icon": BELLOWS,
-		"action": "Slam to leave a steam lift.",
+		"action": "Slam. Jump higher in steam.",
 		"story": "Miners rode these vents home when the cage broke.",
 	},
 	REEL: {
