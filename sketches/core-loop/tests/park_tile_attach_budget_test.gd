@@ -9,6 +9,7 @@ extends SceneTree
 # still adds every tile.
 
 const T := preload("res://tests/support/t.gd")
+const ShapeBounds := preload("res://src/core/shape_bounds.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 
 var t := T.new("park_tile_attach_budget_test")
@@ -61,7 +62,11 @@ func _run() -> void:
 	t.check("frame by frame, the step drains every tile and reports the ground built a frame later",
 		ground.phase == ParkTerrain.Phase.READY and ground.tiles.size() == ParkTerrain.TILE_COUNT and tile_steps == ceili(float(ParkTerrain.TILE_COUNT) / ParkTerrain.TILES_PER_FRAME) + 1,
 		"%d steps, %d tiles" % [tile_steps, ground.tiles.size()])
+	if ground.tiles.is_empty():
+		quit(t.verdict())
+		return
 	var first: CollisionShape3D = ground.tiles[0].get_child(0)
+	t.eq("the collider stores the bounds of the baked triangles", first.shape.get_meta(ShapeBounds.BOUNDS, AABB()), ShapeBounds.vertices(_full_tile(0)))
 	t.check("a prebuilt tile carries its faces as built", (first.shape as ConcavePolygonShape3D).get_faces() == _full_tile(0) and ground._holders.all(func(h): return h == null))
 
 	# The prebuilt tile collides as a cold one: rays down on the wave and across cell diagonals hit the same point and normal.
@@ -154,9 +159,9 @@ func _ground() -> Node3D:
 	ground._next_region = ground._regions.size()
 	ground._next_map = ParkTerrain.MAP_TYPES.size()
 	ground.phase = ParkTerrain.Phase.ATTACHING
-	ground._faces.resize(ParkTerrain.TILE_COUNT)
 	for i in ParkTerrain.TILE_COUNT:
-		ground._faces[i] = _full_tile(i) if i < 2 else PackedVector3Array([Vector3(i, 0, 0), Vector3(i + 1, 0, 0), Vector3(i, 0, 1)])
+		var faces := _full_tile(i) if i < 2 else PackedVector3Array([Vector3(i, 0, 0), Vector3(i + 1, 0, 0), Vector3(i, 0, 1)])
+		ground._collision_tiles.append(ParkTerrain.CollisionTile.new(faces))
 	return ground
 
 

@@ -854,7 +854,7 @@
     "sketches/core-loop/tests/park_surface_layers_test.gd": 3,
     "sketches/core-loop/tests/park_swap_test.gd": 9,
     "sketches/core-loop/tests/park_table_test.gd": 3,
-    "sketches/core-loop/tests/park_tile_attach_budget_test.gd": 35,
+    "sketches/core-loop/tests/park_tile_attach_budget_test.gd": 34,
     "sketches/core-loop/tests/park_tile_test.gd": 3,
     "sketches/core-loop/tests/park_trestle_under_rescue_test.gd": 1,
     "sketches/core-loop/tests/park_warden_hardpoints_test.gd": 1,

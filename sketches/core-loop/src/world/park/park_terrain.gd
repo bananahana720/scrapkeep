@@ -94,8 +94,7 @@ var _hole_cells := PackedInt32Array()
 var _tints: Image
 var _deck: Dictionary
 var _regions: Array = []
-var _faces: Array = []
-var _tile_bounds: Array[AABB] = []
+var _collision_tiles: Array[CollisionTile] = []
 var _task := -1
 var _group := -1
 var _lock := Mutex.new()
@@ -317,8 +316,7 @@ func start(id: String, map: RefCounted, threaded: bool, render: Node3D = null) -
 	baked = has_bake(id)
 	name = "Ground"
 	_regions.resize(REGION_COUNT)
-	_faces.resize(TILE_COUNT)
-	_tile_bounds.resize(TILE_COUNT)
+	_collision_tiles.resize(TILE_COUNT)
 	if threaded:
 		phase = Phase.LOADING
 		_task = WorkerThreadPool.add_task(_load, false, "park_terrain load %s" % id)
@@ -659,15 +657,22 @@ static func _read_zstd(path: String, size: int) -> PackedByteArray:
 	return bytes
 
 
+class CollisionTile:
+	var faces: PackedVector3Array
+	var bounds: AABB
+
+	func _init(triangles: PackedVector3Array) -> void:
+		faces = triangles
+		bounds = ShapeBounds.vertices(triangles)
+
+
 func _build_piece(p: int) -> void:
 	if p < REGION_COUNT:
 		if draw_regions:
 			_regions[p] = _build_region(REGIONS[p])
 	else:
 		var index := p - REGION_COUNT
-		var faces := _build_tile(index)
-		_faces[index] = faces
-		_tile_bounds[index] = ShapeBounds.vertices(faces)
+		_collision_tiles[index] = CollisionTile.new(_build_tile(index))
 	if OS.get_thread_caller_id() != OS.get_main_thread_id():
 		_lock.lock()
 		worker_pieces += 1
@@ -864,7 +869,7 @@ func _attach_step(deadline: int) -> void:
 			return
 		_add_tile(_next_tile)
 		_tile_usec = Time.get_ticks_usec() - now
-		_faces[_next_tile] = null
+		_collision_tiles[_next_tile] = null
 		_next_tile += 1
 		added += 1
 	if added > 0 and deadline >= 0:
@@ -890,9 +895,9 @@ func _shapes_ahead(deadline: int) -> bool:
 			var now := Time.get_ticks_usec()
 			if not tile_fits(made, now, end, last):
 				return false
-			_holders[_next_shape] = _holder(_faces[_next_shape])
+			_holders[_next_shape] = _holder(_collision_tiles[_next_shape].faces)
 			# Jolt's _build returns null for empty shapes (all-hole tiles), and intersect_shape errors on invalid RIDs.
-			if not (_faces[_next_shape] as PackedVector3Array).is_empty():
+			if not _collision_tiles[_next_shape].faces.is_empty():
 				_shape_rids[_next_shape] = (_holders[_next_shape] as CollisionShape3D).shape.get_rid()
 			last = Time.get_ticks_usec() - now
 			_next_shape += 1
@@ -933,11 +938,11 @@ static func _holder(faces: PackedVector3Array) -> CollisionShape3D:
 
 
 func _add_tile(t: int) -> void:
-	var holder: CollisionShape3D = _holders[t] if t < _holders.size() and _holders[t] != null else _holder(_faces[t])
+	var holder: CollisionShape3D = _holders[t] if t < _holders.size() and _holders[t] != null else _holder(_collision_tiles[t].faces)
 	if t < _holders.size():
 		_holders[t] = null
 	var body := StaticBody3D.new()
-	ShapeBounds.remember(holder.shape, _tile_bounds[t])
+	ShapeBounds.remember(holder.shape, _collision_tiles[t].bounds)
 	body.name = "Tile%d_%d" % [t % TILES_PER_SIDE, t / TILES_PER_SIDE]
 	body.add_child(holder)
 	_tiles_root.add_child(body)
