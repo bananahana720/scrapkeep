@@ -13,6 +13,7 @@ var discoveries_seen: Array = []
 var last_error := ""
 var _save_blocked := false
 var _pending_save := false
+var _retry_load := false
 
 
 func _init(storage_dir := "user://") -> void:
@@ -63,7 +64,9 @@ func mark_discovered(discovery_id: String) -> void:
 func _merge_disk(loading := false) -> bool:
 	var read := SafeStore.load_or_quarantine(path, SHAPE)
 	last_error = read.get("why", "")
-	_save_blocked = read.state == "blocked" and (loading or not read.get("retryable", false))
+	var first_read := loading or _retry_load
+	_retry_load = first_read and read.get("retryable", false)
+	_save_blocked = read.state == "blocked" and not read.get("retryable", false)
 	if read.state != "ok":
 		return read.state != "blocked"
 	for id in read.doc.get("callouts_seen", []):
@@ -74,7 +77,10 @@ func _merge_disk(loading := false) -> bool:
 			discoveries_seen.append(String(id))
 	var uses: Dictionary = read.doc.get("glyph_uses", {})
 	for action in uses:
-		glyph_uses[String(action)] = maxi(int(uses[action]), int(glyph_uses.get(String(action), 0)))
+		# Until the first successful read, local counts contain only new uses.
+		var local := int(glyph_uses.get(action, 0))
+		var saved := int(uses[action])
+		glyph_uses[action] = saved + local if first_read else maxi(saved, local)
 	return true
 
 
@@ -82,6 +88,8 @@ func save() -> void:
 	if _save_blocked:
 		return
 	_pending_save = true
+	if _retry_load:
+		return
 	var loop := Engine.get_main_loop()
 	if loop is SceneTree and (loop as SceneTree).root != null and bool((loop as SceneTree).root.get_meta("horde_active", false)):
 		return
@@ -89,7 +97,9 @@ func save() -> void:
 
 
 func flush_pending() -> void:
-	if not _pending_save or _save_blocked or not _merge_disk():
+	if _save_blocked or not (_pending_save or _retry_load):
+		return
+	if not _merge_disk() or not _pending_save:
 		return
 	var err := SafeStore.write_atomic(path, JSON.stringify({"glyph_uses": glyph_uses, "callouts_seen": callouts_seen, "discoveries_seen": discoveries_seen}, "  "))
 	_pending_save = err != OK

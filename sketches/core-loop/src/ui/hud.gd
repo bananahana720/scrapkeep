@@ -1043,6 +1043,8 @@ func arena_phases():
 
 
 func _exit_tree() -> void:
+	if profile != null and profile.has_method("flush_pending"):
+		profile.flush_pending()
 	if boss_plate != null and boss_plate.get_parent() == null:
 		boss_plate.free()
 		boss_plate = null
@@ -1198,6 +1200,8 @@ func _on_launched(_velocity: Vector3) -> void:
 
 
 func _on_stage_entered(stage: int, retry: bool) -> void:
+	if profile != null and profile.has_method("flush_pending"):
+		profile.flush_pending()
 	part_name.clear()
 	_threat = 0
 	_waiting_incoming.clear()

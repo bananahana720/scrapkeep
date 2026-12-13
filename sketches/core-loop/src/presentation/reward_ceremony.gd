@@ -42,6 +42,8 @@ var _seen := {}
 var _seen_path := ""
 var last_error := ""
 var _save_blocked := false
+var _pending_seen := false
+var _retry_load := false
 var _queue: Array = []
 var _cards: Array = []
 var _slot := ""
@@ -81,6 +83,7 @@ func setup(ctx_ref, audio_ref, juice_ref, vfx_ref) -> void:
 	events.run_started.connect(func(_class_id: String): _reset(true))
 	events.player_died.connect(func(): _reset(false))
 	events.stage_entered.connect(func(_stage: int, retry: bool):
+		flush_pending()
 		if retry:
 			_reset(false))
 	events.flow_changed.connect(func(state: String):
@@ -579,6 +582,7 @@ func _hold(on: bool) -> void:
 
 
 func _exit_tree() -> void:
+	flush_pending()
 	if not _holding:
 		return
 	_holding = false
@@ -657,23 +661,36 @@ func _pay(armed: Dictionary, fact: String) -> void:
 
 func _load_seen() -> void:
 	_seen = {}
+	_pending_seen = false
+	_merge_seen(true)
+
+
+func _merge_seen(loading := false) -> bool:
 	var read := SafeStore.load_or_quarantine(_seen_path, SafeStore.STRINGS)
-	_save_blocked = read.state == "blocked"
+	_retry_load = (loading or _retry_load) and read.get("retryable", false)
+	_save_blocked = read.state == "blocked" and not read.get("retryable", false)
 	last_error = read.get("why", "")
-	if read.state != "ok":
-		return
-	var parsed: Array = read.doc
-	for id in parsed:
+	for id in read.get("doc", []):
 		_seen[String(id)] = true
+	return read.state != "blocked"
 
 
 func _mark_seen(part_id: String) -> void:
 	if _seen.has(part_id):
 		return
 	_seen[part_id] = true
-	if _save_blocked:
+	_pending_seen = true
+	if not _retry_load:
+		flush_pending()
+
+
+func flush_pending() -> void:
+	if _save_blocked or not (_pending_seen or _retry_load):
+		return
+	if not _merge_seen() or not _pending_seen:
 		return
 	var err := SafeStore.write_atomic(_seen_path, JSON.stringify(_seen.keys()))
+	_pending_seen = err != OK
 	last_error = "" if err == OK else "cannot save %s: %s" % [_seen_path, error_string(err)]
 
 

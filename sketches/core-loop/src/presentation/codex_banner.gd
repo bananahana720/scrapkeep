@@ -170,6 +170,8 @@ func watch(events) -> void:
 	_events = events
 	if events.has_signal("stage_entered"):
 		events.stage_entered.connect(func(_stage: int, retry: bool):
+			if profile != null and profile.has_method("flush_pending"):
+				profile.flush_pending()
 			dismiss(retry or not cards))
 
 

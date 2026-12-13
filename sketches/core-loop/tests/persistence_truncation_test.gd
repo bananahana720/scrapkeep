@@ -293,6 +293,25 @@ func _write_recovery_clears_error() -> void:
 	_check(profile.last_error.is_empty() and UiProfile.new(udir).discovered("x"),
 		"ui_profile: recovered flush persists and clears last_error")
 
+	for c in _store_cases():
+		if c.label != "reward_ceremony":
+			continue
+		var dir := _fresh_dir(c.file, '["a"]')
+		var path := dir.path_join(c.file)
+		var tmp := SafeStore.tmp_path(path)
+		var ceremony = c.make.call(dir)
+		DirAccess.make_dir_recursive_absolute(tmp)
+		c.save.call(ceremony)
+		_check(ceremony.seen("x") and not ceremony.last_error.is_empty() and FileAccess.get_file_as_string(path) == '["a"]',
+			"A blocked reward write still remembers the reveal in play")
+		DirAccess.remove_absolute(tmp)
+		_write(path, '["a","b"]')
+		ceremony.flush_pending()
+		var saved = JSON.parse_string(FileAccess.get_file_as_string(path))
+		_check(ceremony.last_error.is_empty() and saved is Array and saved.size() == 3 and saved.has("x") and saved.has("a") and saved.has("b"),
+			"Retry preserves another writer's reward and saves the missed reveal exactly once")
+		c.free.call(ceremony)
+
 
 func _blocked_save_after_merge() -> void:
 	var dir := "user://persist-trunc-%d-merge-block" % OS.get_process_id()
@@ -449,6 +468,24 @@ func _temporary_read_failure() -> void:
 			if penforced:
 				c.save.call(pbox[0])
 				_check(FileAccess.get_file_as_string(ppath) == h.healthy, h.label + ": denied-parent startup refusal keeps good save after restore without reload")
+				if h.label in ["ui_profile", "reward_ceremony"]:
+					if h.label == "ui_profile":
+						_write(ppath, '{"glyph_uses":{"jump":7},"callouts_seen":["a"]}')
+						pbox[0].add_use("jump")
+					var tmp := SafeStore.tmp_path(ppath)
+					DirAccess.make_dir_recursive_absolute(tmp)
+					pbox[0].flush_pending()
+					_check(not String(c.error.call(pbox[0])).is_empty(), h.label + " retries the read while writes remain blocked")
+					DirAccess.remove_absolute(tmp)
+					pbox[0].flush_pending()
+					var reopened = c.make.call(pdir)
+					if h.label == "ui_profile":
+						_check(reopened.seen("a") and reopened.discovered("x") and reopened.uses("jump") == 8,
+							"Count actions during the outage once even when the first write fails")
+					else:
+						_check(reopened.seen("a") and reopened.seen("x"), "Reward history merges the outage and the original save without a reload")
+					c.free.call(reopened)
+					_write(ppath, h.healthy)
 				h.reload.call(pbox[0])
 				c.save.call(pbox[0])
 				_check(FileAccess.get_file_as_string(ppath).contains(h.marker) and String(c.error.call(pbox[0])).is_empty(),
