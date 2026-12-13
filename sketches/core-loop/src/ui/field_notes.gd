@@ -81,7 +81,6 @@ const SHAPE_GLYPHS := {
 	"diamond": "◆", "wave": "≈", "burst": "*", "square": "■", "chevron": "›", "star": "★",
 	"ring": "○", "arrow": "»", "bar": "=", "cross": "×", "core": "◆", "none": "",
 }
-const CARD_COLUMNS := 3
 const MOUSE_STEPS := {MOUSE_BUTTON_LEFT: 1, MOUSE_BUTTON_WHEEL_DOWN: 1, MOUSE_BUTTON_RIGHT: -1, MOUSE_BUTTON_WHEEL_UP: -1}
 const PICTURE_PAGES := {
 	"keys": {"label": "Keys", "icon": "key_lmb"},
@@ -95,7 +94,7 @@ var _notes: Control
 var _tabs
 var _diagram
 var _pictures := {}
-var _codex_page: VBoxContainer
+var _codex_page: RichTextLabel
 var _page := 0
 var _glyph_device := ""
 
@@ -129,9 +128,7 @@ func setup(game_ref) -> void:
 	_tabs.notes = self
 	box.add_child(_tabs)
 
-	_codex_page = VBoxContainer.new()
-	_codex_page.add_theme_constant_override("separation", 12)
-	_codex_page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_codex_page = _reader()
 	_codex_page.visible = false
 	box.add_child(_codex_page)
 
@@ -279,9 +276,7 @@ class TabStrip:
 
 
 func render_page(page: String) -> int:
-	for child in _codex_page.get_children():
-		_codex_page.remove_child(child)
-		child.queue_free()
+	_codex_page.get_v_scroll_bar().value = 0.0
 	if page == "notes":
 		return _render_notes()
 	var codex = _codex()
@@ -291,24 +286,24 @@ func render_page(page: String) -> int:
 		return _render_found(codex)
 	var style: Dictionary = EventKinds.category(page)
 	var listed: Array = codex.entries(page)
-	var head := Label.new()
-	head.add_theme_font_size_override("font_size", UiTokens.BODY)
-	head.add_theme_color_override("font_color", style["color"])
-	head.text = "%s %s, %d of %d found" % [SHAPE_GLYPHS.get(style["shape"], ""), style["label"],
-		listed.filter(func(e): return e["known"]).size(), listed.size()]
-	_codex_page.add_child(head)
-	if listed.is_empty():
-		var none := Label.new()
-		none.text = "Nothing recorded here yet."
-		_codex_page.add_child(none)
-		return 0
-	var grid := GridContainer.new()
-	grid.columns = CARD_COLUMNS
-	grid.add_theme_constant_override("h_separation", 12)
-	grid.add_theme_constant_override("v_separation", 12)
-	_codex_page.add_child(grid)
+	var glyph: String = SHAPE_GLYPHS.get(style.shape, "")
+	var accent := (style.color as Color).lerp(Palette.SAND, 0.3).to_html(false)
+	var lines := PackedStringArray()
+	var clues := {}
 	for entry in listed:
-		grid.add_child(_card(entry, style))
+		if entry.known:
+			lines.append("[color=#%s][b]%s %s[/b][/color]\n%s" % [accent, glyph, entry.name, codex.entry_detail(entry.id)])
+		elif entry.hint != "" or entry.clue != "":
+			var clue := hint_card_text(glyph, entry.hint, entry.clue)
+			clues[clue] = int(clues.get(clue, 0)) + 1
+	if not clues.is_empty():
+		lines.append("[color=#%s][b]Clues[/b][/color]" % accent)
+		for clue: String in clues:
+			var pair := clue.split("\n", false, 1)
+			var copies := "     [font_size=%d]%d to find[/font_size]" % [UiTokens.BODY, clues[clue]] if clues[clue] > 1 else ""
+			var more := "\n[font_size=%d]%s[/font_size]" % [UiTokens.BODY, pair[1]] if pair.size() > 1 else ""
+			lines.append("[b]%s[/b]%s%s" % [pair[0], copies, more])
+	_codex_page.text = "\n\n".join(lines) if not lines.is_empty() else "Nothing recorded here yet."
 	return listed.size()
 
 
@@ -338,12 +333,11 @@ func _reader() -> RichTextLabel:
 	list.add_theme_color_override("default_color", Palette.SAND)
 	list.add_theme_font_override("bold_font", UiFonts.face(UiTokens.Hand.KEEPER))
 	list.add_theme_constant_override("line_separation", UiTokens.GAP_XS)
-	_codex_page.add_child(list)
 	return list
 
 
 func _render_notes() -> int:
-	var list := _reader()
+	var list := _codex_page
 	var entries := note_entries()
 	if entries.is_empty():
 		list.text = "Roll over a glowing brass plate to read what the crew left behind."
@@ -361,38 +355,15 @@ func _render_notes() -> int:
 	return entries.size()
 
 
-func _card(entry: Dictionary, style: Dictionary) -> Control:
-	var card := PanelContainer.new()
-	card.custom_minimum_size = Vector2(420.0, 96.0)
-	PageShell.dress_hand_panel(card, UiTokens.Hand.KEEPER, UiTokens.GAP_M, UiTokens.GAP_M,
-		Color(1.15, 1.12, 1.04, 1.0) if entry["known"] else Color(0.85, 0.85, 0.88, 0.92))
-	var text := Label.new()
-	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	text.add_theme_font_size_override("font_size", UiTokens.CAPTION)
-	var glyph: String = SHAPE_GLYPHS.get(style["shape"], "")
-	if entry["known"]:
-		var codex = _codex()
-		var body_words: String = codex.entry_detail(String(entry["id"])) if codex != null and codex.has_method("entry_detail") else String(entry["text"])
-		text.text = "%s %s\n%s" % [glyph, entry["name"], body_words]
-		text.add_theme_color_override("font_color", style["color"])
-	else:
-		text.text = hint_card_text(glyph, entry["hint"], entry["clue"])
-		text.add_theme_color_override("font_color", Color(0.75, 0.76, 0.78))
-	card.add_child(text)
-	return card
-
-
 static func hint_card_text(glyph: String, hint: String, clue: String) -> String:
-	var lines := PackedStringArray(["%s ???" % glyph])
-	if hint != "":
-		lines.append(hint)
+	var lines := PackedStringArray([("%s %s" % [glyph, hint]).strip_edges()])
 	if clue != "" and not hint.contains(clue):
 		lines.append(clue if clue.begins_with("+") else "Try " + clue)
 	return "\n".join(lines)
 
 
 func _render_found(codex) -> int:
-	var list := _reader()
+	var list := _codex_page
 	var lines := PackedStringArray(["Found by accident, no name yet"])
 	for text in codex.found():
 		var style: Dictionary = EventKinds.category(codex.found_category(text))
@@ -437,12 +408,13 @@ func _input(event: InputEvent) -> void:
 		return
 	if not game.notes_held() or not event.is_pressed():
 		return
-	if current_page() in ["notes", "found"]:
+	if _codex_page.visible:
 		if event is InputEventMouseButton:
 			return
 		if event.is_action_pressed("ui_up", true) or event.is_action_pressed("ui_down", true):
-			var bar := (_codex_page.get_child(0) as RichTextLabel).get_v_scroll_bar()
-			bar.value += (1 if event.is_action_pressed("ui_down", true) else -1) * UiTokens.GAP_XXXL
+			var bar := _codex_page.get_v_scroll_bar()
+			var distance := maxf(UiTokens.GAP_XXXL, bar.page * 0.75) if pad else float(UiTokens.GAP_XXXL)
+			bar.value += (1 if event.is_action_pressed("ui_down", true) else -1) * distance
 			get_viewport().set_input_as_handled()
 			return
 	if key and not key.echo and key.physical_keycode in [KEY_Q, KEY_E]:

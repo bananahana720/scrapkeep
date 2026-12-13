@@ -78,7 +78,7 @@ func _check_words() -> void:
 			% [title.replace("\n", " / "), notes.contains("Brindle"), notes.contains("T replays that world's last stage"), keys])
 	var build_card := FieldNotes.hint_card_text("◆", "Chain Arc + something that splits", "something that splits")
 	var enemy_card := FieldNotes.hint_card_text("×", "Lobbers hate their own mail.", "a lobber's shell + a bat")
-	_report("clue printed once", build_card.count("something that splits") == 1 and enemy_card.split("\n").size() == 3,
+	_report("clue printed once", build_card.count("something that splits") == 1 and enemy_card == "× Lobbers hate their own mail.\nTry a lobber's shell + a bat",
 		"build card \"%s\"; enemy card \"%s\"" % [build_card.replace("\n", " / "), enemy_card.replace("\n", " / ")])
 	var hint: String = StageDefs.of(3)["warden_hint"]
 	_report("stage 3 hint", hint.contains("smash the core"), "stage 3's Warden hint reads \"%s\"" % hint)

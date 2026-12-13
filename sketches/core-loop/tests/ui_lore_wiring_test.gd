@@ -193,6 +193,22 @@ func _check_notes() -> void:
 		if not page.contains(parts[0].to_lower()) or not page.contains(parts[1].to_lower()):
 			missing.append(row.id)
 	_report("all collected notes retain their full text", missing.is_empty(), str(missing))
+	var enemies: Array = _game.codex.entries("enemy")
+	var last_enemy: Dictionary = enemies.back()
+	_game.codex.mark_known(last_enemy.id)
+	notes.show_page(notes.pages().find("enemy"))
+	page = _page_text(notes)
+	_report("the last enemy is readable before the unsolved clues", page.contains(last_enemy.name)
+			and page.contains(_game.codex.entry_detail(last_enemy.id)) and page.find(last_enemy.name) < page.find(enemies[0].hint), page.left(150))
+	missing.clear()
+	for enemy in enemies:
+		if not enemy.known and enemy.id != last_enemy.id and not page.contains(enemy.hint):
+			missing.append(enemy.id)
+	_report("clues reach the last page without exposing hidden answers", missing.is_empty() and not page.contains(enemies[0].name), str(missing))
+	notes.show_page(notes.pages().find("build"))
+	var hint: String = _game.codex.entries("build")[0].hint
+	page = _page_text(notes)
+	_report("identical clues print once", page.count(hint) == 1 and not page.contains("???"), page.left(180))
 	_game.hold_notes(false)
 
 
