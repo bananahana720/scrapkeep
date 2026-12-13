@@ -62,6 +62,12 @@ func _run() -> void:
 						and data.get_control_overlay_id(point) == 0 and data.get_control_blend(point) > 0.8:
 					decks += 1
 			t.check("stage %d wears a deck into each haul lane" % stage, decks == lanes.size() and decks > 0, str(decks))
+			if stage == 5:
+				t.check("the approach carries a deck under both sides of the ball",
+					data.get_control_blend(Vector3(-5, 0, -702)) > 0.8 and data.get_control_blend(Vector3(5, 0, -702)) > 0.8)
+				t.check("the west sweep separates from the straight launch across bare stone",
+					data.get_control_blend(Vector3(-23, 0, -670)) > 0.8 and data.get_control_blend(Vector3(-11, 0, -670)) == 0.0
+					and data.get_control_blend(Vector3(5, 0, -670)) > 0.8)
 			t.check("stage %d leaves the shoulder clear" % stage, data.get_control_base_id(Vector3(530.0, 0.0, 430.0)) == 1 and data.get_control_blend(Vector3(530.0, 0.0, 430.0)) == 0.0)
 		for node in nodes:
 			var world: int = loaded.get(node, 1)

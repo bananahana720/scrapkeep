@@ -471,8 +471,9 @@ func _load_tints(path: String) -> void:
 	var image := Image.create_from_data(CELLS, CELLS, false, Image.FORMAT_RGBA8, pixels)
 	_tints = feather(image)
 	if _map != null and "park" in _map:
-		var wear := paint_wear(_tints, _map.park.get("wear_rows", []))
-		if draw_regions and FLOOR_PATCHES.get(map_id, {}).get("ground", {}).get("deck_lanes", false):
+		var patch: Dictionary = FLOOR_PATCHES.get(map_id, {})
+		var wear := paint_wear(_tints, _map.park.get("wear_rows", []) + patch.get("aprons", []))
+		if draw_regions and patch.get("ground", {}).get("deck_lanes", false):
 			_deck = wear
 
 
@@ -490,7 +491,10 @@ static func paint_wear(tints: Image, rows: Array) -> Dictionary:
 		if length <= 0.0:
 			continue
 		var half_mean: float = float(row["width_m"]) * 0.5
-		var reach := half_mean * (1.0 + WEAR_RIPPLE)
+		var plated: bool = row.get("plated", false)
+		var ripple := 0.0 if plated else WEAR_RIPPLE
+		var core := 0.8 if plated else WEAR_CORE
+		var reach := half_mean * (1.0 + ripple)
 		var fade := minf(2.0 * half_mean, length * 0.5)
 		var base := 0.0
 		for i in range(1, line.size()):
@@ -506,8 +510,8 @@ static func paint_wear(tints: Image, rows: Array) -> Dictionary:
 					var at := Vector2(x, z)
 					var along := clampf((at - a).dot(seg) / (seg_len * seg_len), 0.0, 1.0)
 					var arc := base + along * seg_len
-					var half := half_mean * (1.0 + WEAR_RIPPLE * sin(arc * WEAR_RIPPLE_PER_M))
-					var edge := 1.0 - smoothstep(WEAR_CORE, 1.0, at.distance_to(a + seg * along) / half)
+					var half := half_mean * (1.0 + ripple * sin(arc * WEAR_RIPPLE_PER_M))
+					var edge := 1.0 - smoothstep(core, 1.0, at.distance_to(a + seg * along) / half)
 					if edge <= 0.0:
 						continue
 					var depth := smoothstep(0.0, fade, minf(arc, length - arc))
