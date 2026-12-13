@@ -9,6 +9,7 @@ const Gorge := preload("res://src/world/map_gorge.gd")
 
 class Surface:
 	extends RefCounted
+	const CORNERS := [Vector2i.ZERO, Vector2i.LEFT, Vector2i.UP, Vector2i(-1, -1)]
 	var mesh: ArrayMesh
 	var vertices := PackedVector3Array()
 	var normals := PackedVector3Array()
@@ -29,21 +30,22 @@ class Surface:
 		return out
 	func height(point: Vector2) -> float:
 		var cell := Vector2i(floori(point.x / ParkTerrain.STEP), floori(point.y / ParkTerrain.STEP))
-		var faces: Array = []
-		for delta in [Vector2i.ZERO, Vector2i.LEFT, Vector2i.UP, Vector2i(-1, -1)]:
-			faces.append_array(cells.get(cell + delta, []))
-		for k in faces:
-			var a := vertices[k]
-			var b := Vector2(vertices[k + 1].x - a.x, vertices[k + 1].z - a.z)
-			var c := Vector2(vertices[k + 2].x - a.x, vertices[k + 2].z - a.z)
-			var d := point - Vector2(a.x, a.z)
-			var determinant := b.cross(c)
-			if absf(determinant) < 0.0000001:
+		for delta in CORNERS:
+			var faces = cells.get(cell + delta)
+			if faces == null:
 				continue
-			var u := d.cross(c) / determinant
-			var v := b.cross(d) / determinant
-			if u >= -0.00001 and v >= -0.00001 and u + v <= 1.00001:
-				return a.y + u * (vertices[k + 1].y - a.y) + v * (vertices[k + 2].y - a.y)
+			for k in faces:
+				var a := vertices[k]
+				var b := Vector2(vertices[k + 1].x - a.x, vertices[k + 1].z - a.z)
+				var c := Vector2(vertices[k + 2].x - a.x, vertices[k + 2].z - a.z)
+				var d := point - Vector2(a.x, a.z)
+				var determinant := b.cross(c)
+				if absf(determinant) < 0.0000001:
+					continue
+				var u := d.cross(c) / determinant
+				var v := b.cross(d) / determinant
+				if u >= -0.00001 and v >= -0.00001 and u + v <= 1.00001:
+					return a.y + u * (vertices[k + 1].y - a.y) + v * (vertices[k + 2].y - a.y)
 		return -INF
 
 

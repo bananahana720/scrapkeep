@@ -444,7 +444,7 @@ func geometry_root(index: int) -> Node3D:
 
 
 func height(x: float, z: float) -> float:
-	var h := _floor(_ensure(stage), x, z)
+	var h := floor_height(x, z)
 	if overlays.is_empty():
 		return h
 	var ground := h
@@ -462,87 +462,40 @@ func heights(points: PackedVector2Array) -> PackedFloat64Array:
 	var i := _ensure(stage)
 	var m = map()
 	var ids: Array[String] = []
-	var bounds := Rect2(points[0], Vector2.ZERO)
-	for p in points:
-		bounds = bounds.expand(p)
-	for id in overlays:
-		if m is EventGround.OverlayMap and m.profiles.has(id):
-			var site: Dictionary = m.profiles[id].site
-			var centre := ParkMap._v2(site.at)
-			var nearest := centre.clamp(bounds.position, bounds.end)
-			if centre.distance_to(nearest) > ParkMap.footprint_half_extents(site).length() + 0.01:
-				continue
-		ids.append(id)
-	var roof_map: Dictionary = _cave_roofs.get(i, {})
-	var roofs := roof_map.values()
-	var has_roofs := not roofs.is_empty()
-	var is_park: bool = _is_park[i]
-	var h_arr: PackedFloat32Array = _heights[i]
-	var holes_arr: PackedByteArray = _holes[i]
-	var under_arr: PackedFloat32Array = _under[i]
+	if not overlays.is_empty():
+		var bounds := Rect2(points[0], Vector2.ZERO)
+		for p in points:
+			bounds = bounds.expand(p)
+		for id in overlays:
+			if m is EventGround.OverlayMap and m.profiles.has(id):
+				var site: Dictionary = m.profiles[id].site
+				var centre := ParkMap._v2(site.at)
+				var nearest := centre.clamp(bounds.position, bounds.end)
+				if centre.distance_to(nearest) > ParkMap.footprint_half_extents(site).length() + 0.01:
+					continue
+			ids.append(id)
+	var roofs = _cave_roofs.get(i)
+	var roofs_on: bool = roofs != null and not roofs.is_empty()
 	var has_ids := not ids.is_empty()
-	var gh_half := HALF
-	var gh_cells := CELLS
-	var gh_side := SIDE
-	if h_arr.size() == ParkTerrain.SIDE * ParkTerrain.SIDE:
-		gh_half = ParkTerrain.HALF
-		gh_cells = ParkTerrain.CELLS
-		gh_side = ParkTerrain.SIDE
-	var has_holes := not holes_arr.is_empty()
-	var gh_inv_step := 1.0 / STEP
-	var gh_max := float(gh_cells) - 0.001
-	var p_cells := ParkTerrain.CELLS
-	var p_half := ParkTerrain.HALF
+	var heights_now: PackedFloat32Array = _heights[i]
+	var holes: PackedByteArray = _holes[i]
+	var under: PackedFloat32Array = _under[i]
 	for k in points.size():
 		var p := points[k]
-		var px := p.x
-		var pz := p.y
-		var ground: float
-		if has_roofs:
-			var roof_y := -INF
-			for roof in roofs:
-				roof_y = maxf(roof_y, roof.surface.height(p))
-			if roof_y > -INF:
-				ground = maxf(roof_y, retained_park_height(h_arr, holes_arr, px, pz))
-			elif is_park:
-				ground = park_height(h_arr, holes_arr, under_arr, px, pz)
-			else:
-				ground = grid_height(h_arr, px, pz)
-		else:
-			var got_hole := false
-			if is_park and has_holes:
-				var hi := clampi(int(floorf((px + p_half) * gh_inv_step)), 0, p_cells - 1)
-				var hj := clampi(int(floorf((pz + p_half) * gh_inv_step)), 0, p_cells - 1)
-				var hk := hj * p_cells + hi
-				if holes_arr[hk] == 1:
-					ground = under_arr[hk]
-					got_hole = true
-			if not got_hole:
-				var gx := clampf((px + gh_half) * gh_inv_step, 0.0, gh_max)
-				var gz := clampf((pz + gh_half) * gh_inv_step, 0.0, gh_max)
-				var gi := int(gx)
-				var gj := int(gz)
-				var fx := gx - gi
-				var fz := gz - gj
-				var base := gj * gh_side + gi
-				var a := h_arr[base]
-				var b := h_arr[base + 1]
-				var c := h_arr[base + gh_side]
-				var dd := h_arr[base + gh_side + 1]
-				if fx + fz <= 1.0:
-					ground = a + (b - a) * fx + (c - a) * fz
-				else:
-					ground = dd + (c - dd) * (1.0 - fx) + (b - dd) * (1.0 - fz)
+		var ground := _floor(i, p.x, p.y) if roofs_on else grid_height(heights_now, p.x, p.y, holes, under)
 		var h := ground
 		if has_ids:
 			for id in ids:
-				h = maxf(h, m.overlay_height(id, px, pz, ground))
+				h = maxf(h, m.overlay_height(id, p.x, p.y, ground))
 		out[k] = h
 	return out
 
 
 func floor_height(x: float, z: float) -> float:
-	return _floor(_ensure(stage), x, z)
+	var i := stage - 1
+	if i < 0 or i >= _heights.size() or i >= _holes.size() or _heights[i].is_empty():
+		i = _ensure(stage)
+	return _floor(i, x, z)
 
 
 func drop_point(x: float, z: float, clearance := 1.8) -> Vector3:
@@ -903,18 +856,18 @@ static func floor_from_parts(parts: Dictionary, x: float, z: float) -> float:
 		roof_y = maxf(roof_y, roof.height(Vector2(x, z)))
 	if roof_y > -INF:
 		return maxf(roof_y, retained_park_height(parts.heights, parts.holes, x, z))
-	return park_height(parts.heights, parts.holes, parts.under, x, z)
+	return grid_height(parts.heights, x, z, parts.holes, parts.under)
 
 
 func _floor(i: int, x: float, z: float) -> float:
-	var roof_y := -INF
-	for roof in _cave_roofs.get(i, {}).values():
-		roof_y = maxf(roof_y, roof.surface.height(Vector2(x, z)))
-	if roof_y > -INF:
-		return maxf(roof_y, retained_park_height(_heights[i], _holes[i], x, z))
-	if _is_park[i]:
-		return park_height(_heights[i], _holes[i], _under[i], x, z)
-	return grid_height(_heights[i], x, z)
+	var roofs = _cave_roofs.get(i)
+	if roofs != null and not roofs.is_empty():
+		var roof_y := -INF
+		for id in roofs:
+			roof_y = maxf(roof_y, roofs[id].surface.height(Vector2(x, z)))
+		if roof_y > -INF:
+			return maxf(roof_y, retained_park_height(_heights[i], _holes[i], x, z))
+	return grid_height(_heights[i], x, z, _holes[i], _under[i])
 
 
 static func retained_park_height(heights: PackedFloat32Array, holes: PackedByteArray, x: float, z: float) -> float:
@@ -940,18 +893,13 @@ static func retained_park_height(heights: PackedFloat32Array, holes: PackedByteA
 	return result
 
 
-static func park_height(heights: PackedFloat32Array, holes: PackedByteArray, under: PackedFloat32Array, x: float, z: float) -> float:
-	var floor_y := ParkTerrain.hole_floor(holes, under, x, z)
-	return grid_height(heights, x, z) if is_nan(floor_y) else floor_y
-
-
 static func park_ground_callable(heights: PackedFloat32Array, holes: PackedByteArray, under: PackedFloat32Array) -> Callable:
 	return func(x: float, z: float, clearance: float) -> Vector3:
-		return Vector3(x, park_height(heights, holes, under, x, z) + clearance, z)
+		return Vector3(x, grid_height(heights, x, z, holes, under) + clearance, z)
 
 
 static func _park_floor_at(x: float, z: float, heights: PackedFloat32Array, holes: PackedByteArray, under: PackedFloat32Array) -> float:
-	return park_height(heights, holes, under, x, z)
+	return grid_height(heights, x, z, holes, under)
 
 
 func vault_point(index: int) -> Vector3:
@@ -985,7 +933,7 @@ func _range_error(index: int) -> void:
 		push_error(text)
 
 
-static func grid_height(heights: PackedFloat32Array, x: float, z: float) -> float:
+static func grid_height(heights: PackedFloat32Array, x: float, z: float, holes := PackedByteArray(), under := PackedFloat32Array()) -> float:
 	var half := HALF
 	var cells := CELLS
 	var side := SIDE
@@ -997,12 +945,17 @@ static func grid_height(heights: PackedFloat32Array, x: float, z: float) -> floa
 	var gz := clampf((z + half) / STEP, 0.0, cells - 0.001)
 	var i := int(gx)
 	var j := int(gz)
+	if not holes.is_empty():
+		var cell := j * cells + i
+		if holes[cell] == 1:
+			return under[cell]
 	var fx := gx - i
 	var fz := gz - j
-	var a := heights[j * side + i]
-	var b := heights[j * side + i + 1]
-	var c := heights[(j + 1) * side + i]
-	var d := heights[(j + 1) * side + i + 1]
+	var base := j * side + i
+	var a := heights[base]
+	var b := heights[base + 1]
+	var c := heights[base + side]
+	var d := heights[base + side + 1]
 	if fx + fz <= 1.0:
 		return a + (b - a) * fx + (c - a) * fz
 	return d + (c - d) * (1.0 - fx) + (b - d) * (1.0 - fz)
