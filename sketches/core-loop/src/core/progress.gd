@@ -691,10 +691,11 @@ func has_pending_io() -> bool:
 	return _pending_profile_save and _profile != null and _profile.can_save
 
 
-func _set_pending_save(pending: bool, wait_s := SAVE_IDLE_S) -> void:
+func _set_pending_save(pending: bool) -> void:
 	_pending_profile_save = pending
 	_pending_save_idle = 0.0
-	_pending_save_wait = wait_s if pending else SAVE_IDLE_S
+	if not pending:
+		_pending_save_wait = SAVE_IDLE_S
 	set_process(pending)
 
 
@@ -704,15 +705,17 @@ func _save_now_or_defer(warn_prefix: String, require_can_save := true) -> void:
 		return
 	if _should_defer_save():
 		_set_pending_save(_profile.can_save)
+	elif _pending_save_wait > SAVE_IDLE_S and _profile.can_save:
+		return
 	elif _profile.can_save or not require_can_save:
 		_write_profile(warn_prefix)
 	elif _pending_profile_save:
 		_set_pending_save(false)
 
 
-func _write_profile(warn_prefix: String, next_wait := SAVE_IDLE_S) -> void:
+func _write_profile(warn_prefix: String) -> void:
 	var saved: bool = _profile.save()
-	_set_pending_save(not saved and _profile.can_save, next_wait)
+	_set_pending_save(not saved and _profile.can_save)
 	if not saved:
 		warnings += 1
 		push_warning("%s: %s" % [warn_prefix, _profile.last_error])
@@ -737,7 +740,8 @@ func _process(delta: float) -> void:
 		return
 	_pending_save_idle += maxf(0.0, delta)
 	if _pending_save_idle >= _pending_save_wait:
-		_write_profile("progress: deferred save failed", minf(_pending_save_wait * 2.0, SAVE_RETRY_MAX_S))
+		_pending_save_wait = minf(_pending_save_wait * 2.0, SAVE_RETRY_MAX_S)
+		flush_pending_io()
 
 
 func _exit_tree() -> void:

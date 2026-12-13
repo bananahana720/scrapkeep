@@ -44,7 +44,8 @@ func _physics_process(_delta: float) -> bool:
 		return true
 	_done = true
 	_horde_tick_zero_io()
-	_t.eq("all replay cases ran", _completed, 10)
+	_retry_during_play()
+	_t.eq("all replay cases ran", _completed, 11)
 	_clean_dir(_dir)
 	quit(_t.verdict())
 	return true
@@ -545,6 +546,56 @@ func _mid_session_permanent_stops_polling() -> void:
 	_completed += 1
 
 
+func _step_hz(progress: Progress, seconds: float, hz: int) -> void:
+	var dt := 1.0 / float(hz)
+	for _i in int(round(seconds * float(hz))):
+		progress._process(dt)
+
+
+func _retry_during_play() -> void:
+	for hz in [60, 90, 120]:
+		for horde in [false, true]:
+			var scenario := "%d Hz, horde %s" % [hz, horde]
+			var path := _dir.path_join("during_play_%d_%s.json" % [hz, horde])
+			var profile := Profile.new(path)
+			profile.load_profile()
+			Orders.pin(profile, ORDER)
+			profile.save()
+			var ctx := _ctx(profile, 1200 + hz, REWARD_ROWS)
+			_start_run(ctx, ClassDef.by_id("runner_gunner"))
+			var progress: Progress = ctx["progress"]
+			var events: GameEvents = ctx["events"]
+			root.add_child(progress)
+			var notices := []
+			events.achievement_earned.connect(func(id: String): notices.append(id))
+			var blocker := SafeStore.tmp_path(path)
+			DirAccess.make_dir_absolute(blocker)
+			events.trade_taken.emit("trade_risk", Vector3.ZERO)
+			_step_hz(progress, 1.6, hz)
+			root.set_meta("horde_active", horde)
+			events.beacon_unsealed.emit(1)
+			events.world_entered.emit(1)
+			events.boss_defeated.emit()
+			root.set_meta("horde_active", false)
+			_step_hz(progress, 2.5, hz)
+			_t.eq("earnings wait for the next retry at " + scenario, progress.warnings, 2)
+			_step_hz(progress, 0.7, hz)
+			_t.eq("retry after three seconds at " + scenario, progress.warnings, 3)
+			events.stage_cleared.emit(1)
+			_t.eq("leaving a stage tries immediately at " + scenario, progress.warnings, 4)
+			_step_hz(progress, 5.5, hz)
+			_t.eq("failed flush keeps the six-second delay at " + scenario, progress.warnings, 4)
+			DirAccess.remove_absolute(blocker)
+			_step_hz(progress, 0.7, hz)
+			var disk := Profile.new(path)
+			_t.check("one notice and both rewards saved after recovery at " + scenario,
+				not progress.has_pending_io() and not progress.is_processing() and notices == [REWARD_ROW]
+				and disk.load_profile() and disk.stat(STAMPS) == 1.0 and disk.earned(REWARD_ROW)
+				and disk.has_cosmetic(REWARD_PAINT) and disk.is_settled("ledger.found.1"))
+			_free_ctx(ctx)
+	_completed += 1
+
+
 func _horde_tick_zero_io() -> void:
 	_t.check("horde check runs inside real physics frame", Engine.is_in_physics_frame())
 	var path := _dir.path_join("horde_zero_io.json")
@@ -606,4 +657,5 @@ func _horde_tick_zero_io() -> void:
 		not hp.can_save and hprog.warnings == 1 and not hprog.has_pending_io() and not hprog.is_processing()
 		and FileAccess.get_file_as_string(hnew_path) == hfuture)
 	_free_ctx(hctx)
+
 	_completed += 1
