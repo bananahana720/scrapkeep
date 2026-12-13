@@ -284,6 +284,8 @@ func _prepare_run() -> void:
 		var settings := storage_dir.path_join(SettingsStore.FILE)
 		if not FileAccess.file_exists(settings) and FileAccess.file_exists("user://".path_join(SettingsStore.FILE)):
 			DirAccess.copy_absolute("user://".path_join(SettingsStore.FILE), settings)
+	if launches_fullscreen(settings_store(true).fullscreen(), Array(AppShell.cli_args())):
+		set_fullscreen(true)
 	apply_saved_bindings()
 	camera.apply_look_settings(settings_store())
 	codex = Codex.new()
@@ -1376,7 +1378,9 @@ func _smooth(on: bool) -> void:
 func set_fullscreen(on: bool) -> void:
 	if not _windowed():
 		return
-	DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED)
+	var mode := DisplayServer.WINDOW_MODE_FULLSCREEN if on else DisplayServer.WINDOW_MODE_WINDOWED
+	if DisplayServer.window_get_mode() != mode:
+		DisplayServer.window_set_mode(mode)
 
 
 # Godot consumes --windowed before user args reach GDScript, so --fullscreen=0 overrides the saved setting.

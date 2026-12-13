@@ -685,6 +685,8 @@ func _enter_tree() -> void:
 		get_tree().node_added.connect(_on_node_added)
 	if not get_viewport().gui_focus_changed.is_connected(_on_focus_changed):
 		get_viewport().gui_focus_changed.connect(_on_focus_changed)
+	if sound_ready:
+		_start_keepalive()
 
 
 func _exit_tree() -> void:
@@ -692,6 +694,7 @@ func _exit_tree() -> void:
 		get_tree().node_added.disconnect(_on_node_added)
 	if get_viewport().gui_focus_changed.is_connected(_on_focus_changed):
 		get_viewport().gui_focus_changed.disconnect(_on_focus_changed)
+	_stop_keepalive()
 	_settle_workers()
 	for child in get_children():
 		if child is AudioStreamPlayer:
@@ -727,6 +730,7 @@ static func _reset_bakes() -> void:
 
 func _settle_workers() -> void:
 	var started := Time.get_ticks_msec()
+	_stop_keepalive()
 	_reset_bakes()
 	if _ace_task >= 0:
 		WorkerThreadPool.wait_for_task_completion(_ace_task)
@@ -754,6 +758,7 @@ func _on_ready() -> void:
 	if ace_wanted():
 		print("ACE music: generator ring %d frames, queue target %d" % [_ring_capacity, queue_target])
 	_pump()
+	_start_keepalive()
 
 
 func _start_rings() -> void:
@@ -985,10 +990,29 @@ var _au_phys_ticks := 0
 var _au_horde_accum := 0.0
 var _au_poll_accum := 0.0
 var _au_last_paused := false
+const STALL_LEAD_FRAMES := 16384
+const STAGE_WARM_PUMP_FRAMES := 8
+const KEEPALIVE_SLEEP_MS := 20
+const KEEPALIVE_STALL_USEC := 36000
+const PRE_DRAW_STALL_USEC := 36000
+const NODE_ADD_STALL_USEC := 36000
+var _pump_mutex := Mutex.new()
+var _keepalive_thread: Thread
+var _keepalive_stop := false
+var _draw_window_open := false
+var _on_keepalive_thread := false
+var _stage_warm_pumps := 0
+var _node_add_ticks := 0
+var _cached_run_parameters := {}
+var _deferred_landmark_approach := -1.0
 
 
 func _process(delta: float) -> void:
 	clock += delta
+	if _deferred_landmark_approach >= 0.0:
+		var deferred_approach := _deferred_landmark_approach
+		_deferred_landmark_approach = -1.0
+		landmark_moment(_landmark_id(), deferred_approach)
 	if not _cannon_queue.is_empty():
 		_step_cannon_cues()
 	if not _ace_ahead.is_empty():
@@ -1108,9 +1132,123 @@ func _can_defer_horde_pump() -> bool:
 func music_lead_frames() -> int:
 	if _flow_state in ["title", "class_select"]:
 		return Harmony.BAR
-	if is_inside_tree() and get_tree().paused:
+	var paused_now := _au_last_paused if _on_keepalive_thread else (is_inside_tree() and get_tree().paused)
+	if paused_now:
 		return Harmony.BEAT * 2
 	return PLAY_AHEAD if _launch_armed else queue_target
+
+
+func _start_keepalive() -> void:
+	if not live_output or SimClock.ticks or _keepalive_thread != null or not is_inside_tree():
+		return
+	if not AppShell.headless():
+		if not RenderingServer.frame_pre_draw.is_connected(begin_render_draw_window):
+			RenderingServer.frame_pre_draw.connect(begin_render_draw_window)
+		if not RenderingServer.frame_post_draw.is_connected(end_render_draw_window):
+			RenderingServer.frame_post_draw.connect(end_render_draw_window)
+	_keepalive_stop = false
+	_draw_window_open = false
+	_keepalive_thread = Thread.new()
+	_keepalive_thread.start(_keepalive_loop)
+
+
+func _stop_keepalive() -> void:
+	_pump_mutex.lock()
+	_keepalive_stop = true
+	_draw_window_open = false
+	_pump_mutex.unlock()
+	if not AppShell.headless():
+		if RenderingServer.frame_pre_draw.is_connected(begin_render_draw_window):
+			RenderingServer.frame_pre_draw.disconnect(begin_render_draw_window)
+		if RenderingServer.frame_post_draw.is_connected(end_render_draw_window):
+			RenderingServer.frame_post_draw.disconnect(end_render_draw_window)
+	if _keepalive_thread != null:
+		if _keepalive_thread.is_started():
+			_keepalive_thread.wait_to_finish()
+		_keepalive_thread = null
+
+
+func begin_render_draw_window() -> void:
+	if _horde_on_cached or not live_output or not sound_ready or SimClock.ticks or _keepalive_stop:
+		return
+	if not _flow_queue.is_empty():
+		_flush_flow()
+	if _last_pump_usec > 0 and ((Time.get_ticks_usec() - _last_pump_usec) >= PRE_DRAW_STALL_USEC or _stage_warm_pumps > 0):
+		_pump_stall_cushion()
+	_pump_mutex.lock()
+	if not _keepalive_stop:
+		_draw_window_open = true
+	_pump_mutex.unlock()
+
+
+func end_render_draw_window() -> void:
+	if not _draw_window_open:
+		return
+	_pump_mutex.lock()
+	_draw_window_open = false
+	_pump_mutex.unlock()
+
+
+func _keepalive_loop() -> void:
+	while not _keepalive_stop:
+		OS.delay_msec(KEEPALIVE_SLEEP_MS)
+		if _keepalive_stop or _horde_on_cached or not _draw_window_open or not live_output or not sound_ready:
+			continue
+		var last := _last_pump_usec
+		if last <= 0 or (Time.get_ticks_usec() - last) < KEEPALIVE_STALL_USEC:
+			continue
+		if not _pump_mutex.try_lock():
+			continue
+		if not _keepalive_stop and not _horde_on_cached and _draw_window_open and live_output and sound_ready:
+			_on_keepalive_thread = true
+			_pump_stall_cushion()
+			_on_keepalive_thread = false
+		_pump_mutex.unlock()
+
+
+func _pump_stall_cushion() -> void:
+	if not live_output or not sound_ready or SimClock.ticks or _music_pb == null or _stinger_pb == null:
+		return
+	var ace_live := ace != null and ace.active()
+	if ace != null and (ace_live or ace.lead_returned):
+		if ace_live:
+			ace.set_fight_floor(_ace_fight_floor())
+		_answer_release()
+	_hand_over_band()
+	_release_grid()
+	var settle := false
+	if not ace_live:
+		_skips_seen = _music_pb.get_skips()
+		_ace_pumped_usec = 0
+	else:
+		var now := Time.get_ticks_usec()
+		var gap := now - _ace_pumped_usec
+		if _ace_pumped_usec == 0:
+			settle = true
+		elif _gap_is_stall(gap):
+			_note_stall(gap)
+			settle = true
+		elif _park_held:
+			_note_park_hold(gap)
+			settle = true
+		else:
+			_ace_gap_usec = gap
+			_deepen_on_skip()
+		_ace_pumped_usec = now
+	var target := maxi(music_lead_frames(), STALL_LEAD_FRAMES)
+	for _slice in 8:
+		var wanted := mini(AceSequencer.frames_to_pump(_music_pb, _ring_capacity, target), _stinger_pb.get_frames_available())
+		var frames := wanted if _on_keepalive_thread else _park_render_limit(wanted)
+		if frames <= 0:
+			break
+		_render_music(frames, ace_live)
+		_music_pb.push_buffer(out_music)
+		_stinger_pb.push_buffer(engine.out_stinger)
+		if frames < wanted:
+			break
+	_last_pump_usec = Time.get_ticks_usec()
+	if settle:
+		_skips_seen = _music_pb.get_skips()
 
 
 func _pump(virtual_frames := -1) -> void:
@@ -1162,14 +1300,25 @@ func _pump(virtual_frames := -1) -> void:
 			_deepen_on_skip()
 		_ace_pumped_usec = now
 	var target := music_lead_frames()
-	if live_output and _horde_on_cached and _au_phys_ticks >= 2 and not _launch_armed and target == queue_target:
+	var max_slices := 1
+	if live_output and _stage_warm_pumps > 0:
+		_stage_warm_pumps -= 1
+		target = maxi(target, STALL_LEAD_FRAMES)
+		max_slices = 8
+	elif live_output and _horde_on_cached and _au_phys_ticks >= 2 and not _launch_armed and target == queue_target:
 		target = maxi(1920, queue_target - 1024)
-	var wanted := mini(AceSequencer.frames_to_pump(_music_pb, _ring_capacity, target), _stinger_pb.get_frames_available())
-	var frames := _park_render_limit(wanted)
-	if frames > 0:
+	var wanted := 0
+	var frames := 0
+	for _slice in max_slices:
+		wanted = mini(AceSequencer.frames_to_pump(_music_pb, _ring_capacity, target), _stinger_pb.get_frames_available())
+		frames = _park_render_limit(wanted)
+		if frames <= 0:
+			break
 		_render_music(frames, ace_live)
 		_music_pb.push_buffer(out_music)
 		_stinger_pb.push_buffer(engine.out_stinger)
+		if frames < wanted:
+			break
 	_park_held = frames < wanted and (_ring_capacity - _music_pb.get_frames_available()) * 2 < queue_target
 	_last_pump_usec = Time.get_ticks_usec()
 	if settle:
@@ -1205,7 +1354,11 @@ func _commit_band_parameters(at: int, values: Dictionary, released: bool, lift: 
 	if ace != null:
 		ace.commit_parameters(at, values, released and not _release_answered, lift, reason, {"phrase_step": engine._bar_step, "phrase": engine._parameter_phrase_due})
 	if values.has("approach"):
-		landmark_moment(_landmark_id(), float(values["approach"]))
+		if _on_keepalive_thread:
+			_deferred_landmark_approach = float(values["approach"])
+		else:
+			_deferred_landmark_approach = -1.0
+			landmark_moment(_landmark_id(), float(values["approach"]))
 
 
 func _hand_over_band() -> void:
@@ -2359,6 +2512,10 @@ func stop(sound: String) -> void:
 
 
 func _on_node_added(node: Node) -> void:
+	_node_add_ticks += 1
+	if not _horde_on_cached and live_output and sound_ready and not SimClock.ticks and (_node_add_ticks & 15) == 0 and _last_pump_usec > 0:
+		if (Time.get_ticks_usec() - _last_pump_usec) >= NODE_ADD_STALL_USEC:
+			_pump_stall_cushion()
 	if not (node is Node3D) or node is MeshInstance3D or node is MultiMeshInstance3D or node is CPUParticles3D or node is GPUParticles3D or node is CollisionShape3D:
 		return
 	if (node is CharacterBody3D or node.is_in_group("enemy")) and node.has_signal("attack_phase") and not node.is_connected("attack_phase", _on_enemy_attack_phase):
@@ -3149,6 +3306,8 @@ func _guard_park_bookings() -> void:
 
 
 func _park_render_limit(frames: int) -> int:
+	if _park_cues.is_empty() or _on_keepalive_thread:
+		return frames
 	var director = _park_director()
 	if director == null or _park_stage_suspended():
 		return frames
@@ -3285,6 +3444,10 @@ func _on_stage_entered(stage: int, retry: bool) -> void:
 	engine.set_reactor_pedal(false)
 	_event_id = ""
 	_flow_queue.append(["stage", stage, retry])
+	if live_output and not SimClock.ticks:
+		_stage_warm_pumps = STAGE_WARM_PUMP_FRAMES
+		if sound_ready and _last_pump_usec > 0 and (Time.get_ticks_usec() - _last_pump_usec) >= PRE_DRAW_STALL_USEC:
+			_pump_stall_cushion()
 	if _needs_full_band_for_stage(stage):
 		_ensure_full_band_bakes()
 	_warm_park_risers.call_deferred(stage)
@@ -4771,7 +4934,10 @@ func _on_synergy(_id: String, _category: String, first_time: bool) -> void:
 
 
 func sample_run_parameters() -> Dictionary:
+	if _on_keepalive_thread:
+		return _cached_run_parameters
 	if ctx.run == null or ctx.player == null or ctx.flow == null or not ctx.flow.in_play():
+		_cached_run_parameters = {}
 		return {}
 	var at: Vector3 = ctx.player.shown_position()
 	var forward: Vector3 = ctx.aim_forward()
@@ -4802,6 +4968,7 @@ func sample_run_parameters() -> Dictionary:
 	if ctx.run.armor_mode:
 		_parameter_armour_peak = maxf(_parameter_armour_peak, ctx.run.mass)
 		values["armour"] = ctx.run.mass / _parameter_armour_peak
+	_cached_run_parameters = values
 	return values
 
 
