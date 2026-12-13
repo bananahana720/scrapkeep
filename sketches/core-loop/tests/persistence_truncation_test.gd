@@ -238,11 +238,13 @@ func _healthy_reload_cases() -> Array:
 	]
 
 
-func _healthy_reload_unblocks() -> void:
+func _reload_unblocks(missing: bool) -> void:
 	var stores := {}
 	for c in _store_cases():
 		stores[c["label"]] = c
 	for h in _healthy_reload_cases():
+		if missing and h["label"] == "codex":
+			continue
 		var c: Dictionary = stores[h["label"]]
 		var dir := _fresh_dir(h["file"], "{corrupt")
 		var path := dir.path_join(h["file"])
@@ -250,11 +252,46 @@ func _healthy_reload_unblocks() -> void:
 		_lock_dir(real)
 		var store = c["make"].call(dir)
 		_unlock_dir(real)
-		_write(path, h["healthy"])
-		h["reload"].call(store)
 		c["save"].call(store)
-		_check(FileAccess.get_file_as_string(path).contains(h["marker"]), "%s: a load that reads a healthy file lifts the save block" % h["label"])
+		_check(FileAccess.get_file_as_string(path) == "{corrupt", "%s: blocked store keeps bad file until reload" % h["label"])
+		if missing:
+			DirAccess.remove_absolute(path)
+		else:
+			_write(path, h["healthy"])
+		h["reload"].call(store)
+		_check(String(c["error"].call(store)).is_empty(), "%s: reload clears last_error (got \"%s\")" % [h["label"], String(c["error"].call(store))])
+		c["save"].call(store)
+		_check(FileAccess.file_exists(path) and FileAccess.get_file_as_string(path).contains(h["marker"]) and String(c["error"].call(store)).is_empty(),
+			"%s: reload lifts the save block" % h["label"])
 		c["free"].call(store)
+
+
+func _write_recovery_clears_error() -> void:
+	var sdir := _fresh_dir("settings.json", '{"volumes": {"music": 0.2}, "comfort": {}}')
+	var spath := sdir.path_join("settings.json")
+	var stmp := SafeStore.tmp_path(spath)
+	var settings := SettingsStore.new(sdir)
+	DirAccess.make_dir_recursive_absolute(stmp)
+	settings.set_volume("music", 0.5)
+	_check(not settings.last_error.is_empty() and FileAccess.get_file_as_string(spath).contains("0.2"),
+		"settings_store: blocked tmp keeps saved file and records write error")
+	DirAccess.remove_absolute(stmp)
+	settings.save()
+	_check(settings.last_error.is_empty() and FileAccess.get_file_as_string(spath).contains("0.5"),
+		"settings_store: recovered write persists and clears last_error")
+
+	var udir := _fresh_dir("ui-profile.json", '{"glyph_uses": {}, "callouts_seen": ["a"], "discoveries_seen": []}')
+	var upath := udir.path_join("ui-profile.json")
+	var utmp := SafeStore.tmp_path(upath)
+	var profile := UiProfile.new(udir)
+	DirAccess.make_dir_recursive_absolute(utmp)
+	profile.mark_discovered("x")
+	_check(not profile.last_error.is_empty() and not FileAccess.get_file_as_string(upath).contains("\"x\""),
+		"ui_profile: blocked tmp keeps saved file and records write error")
+	DirAccess.remove_absolute(utmp)
+	profile.flush_pending()
+	_check(profile.last_error.is_empty() and UiProfile.new(udir).discovered("x"),
+		"ui_profile: recovered flush persists and clears last_error")
 
 
 func _blocked_save_after_merge() -> void:
@@ -341,16 +378,34 @@ func _reload_replaces() -> void:
 
 # A failed read says nothing about the bytes on disk. Exercise real permission
 # errors where they are enforced (a privileged process may still read the file).
-func _without_read_access(path: String, attempt: Callable) -> void:
+func _without_read_access(path: String, attempt: Callable) -> bool:
 	var mode := FileAccess.get_unix_permissions(path)
 	var original := FileAccess.get_file_as_bytes(path)
 	if FileAccess.set_unix_permissions(path, 0) != OK:
-		return
-	if FileAccess.open(path, FileAccess.READ) == null:
+		return false
+	var enforced := FileAccess.open(path, FileAccess.READ) == null
+	if enforced:
 		attempt.call()
 		_check(_bad_copies(path.get_base_dir(), path.get_file()).is_empty(), path + " was never quarantined")
 	_check(FileAccess.set_unix_permissions(path, mode) == OK, "Restore access to " + path)
 	_check(FileAccess.file_exists(path) and FileAccess.get_file_as_bytes(path) == original, "Keep the exact bytes at " + path)
+	return enforced
+
+
+func _without_dir_access(dir: String, file_path: String, attempt: Callable) -> bool:
+	var real := ProjectSettings.globalize_path(dir)
+	var mode := FileAccess.get_unix_permissions(real)
+	var original := FileAccess.get_file_as_bytes(file_path)
+	if FileAccess.set_unix_permissions(real, 0) != OK:
+		return false
+	var enforced := FileAccess.open(file_path, FileAccess.READ) == null
+	if enforced:
+		attempt.call()
+	_check(FileAccess.set_unix_permissions(real, mode) == OK, "Restore dir access to " + dir)
+	if enforced:
+		_check(_bad_copies(dir, file_path.get_file()).is_empty(), file_path + " was never quarantined under denied parent")
+	_check(FileAccess.file_exists(file_path) and FileAccess.get_file_as_bytes(file_path) == original, "Keep the exact bytes under denied parent at " + file_path)
+	return enforced
 
 
 func _temporary_read_failure() -> void:
@@ -362,11 +417,67 @@ func _temporary_read_failure() -> void:
 	for h in _healthy_reload_cases():
 		var c: Dictionary = cases[h.label]
 		var dir := _fresh_dir(h.file, h.healthy)
-		_without_read_access(dir.path_join(h.file), func() -> void:
-			var handle = c.make.call(dir)
-			c.save.call(handle)
-			_check(not String(c.error.call(handle)).is_empty(), h.label + " reports the read failure")
-			c.free.call(handle))
+		var fpath := dir.path_join(h.file)
+		var box := [null]
+		var enforced := _without_read_access(fpath, func() -> void:
+			box[0] = c.make.call(dir)
+			c.save.call(box[0])
+			_check(not String(c.error.call(box[0])).is_empty(), h.label + " reports the read failure")
+			if h.label != "codex":
+				h.reload.call(box[0]))
+		if box[0] != null:
+			if enforced and h.label != "codex":
+				c.save.call(box[0])
+				_check(FileAccess.get_file_as_string(fpath) == h.healthy, h.label + ": startup refusal keeps good save intact after access returns without reload")
+				DirAccess.remove_absolute(fpath)
+				h.reload.call(box[0])
+				c.save.call(box[0])
+				_check(FileAccess.file_exists(fpath) and FileAccess.get_file_as_string(fpath).contains(h.marker) and String(c.error.call(box[0])).is_empty(),
+					h.label + ": explicit reload to missing after read refusal lifts block")
+			c.free.call(box[0])
+		if h.label == "codex":
+			continue
+		var pdir := _fresh_dir(h.file, h.healthy)
+		var ppath := pdir.path_join(h.file)
+		var pbox := [null]
+		var penforced := _without_dir_access(pdir, ppath, func() -> void:
+			pbox[0] = c.make.call(pdir)
+			_check(not String(c.error.call(pbox[0])).is_empty(), h.label + ": denied parent reports read failure")
+			h.reload.call(pbox[0])
+			_check(not String(c.error.call(pbox[0])).is_empty(), h.label + ": reload under denied parent stays blocked, not missing"))
+		if pbox[0] != null:
+			if penforced:
+				c.save.call(pbox[0])
+				_check(FileAccess.get_file_as_string(ppath) == h.healthy, h.label + ": denied-parent startup refusal keeps good save after restore without reload")
+				h.reload.call(pbox[0])
+				c.save.call(pbox[0])
+				_check(FileAccess.get_file_as_string(ppath).contains(h.marker) and String(c.error.call(pbox[0])).is_empty(),
+					h.label + ": explicit reload after denied parent restores saving")
+			c.free.call(pbox[0])
+
+	var udir := _fresh_dir("ui-profile.json", '{"glyph_uses": {"jump": 2}, "callouts_seen": ["a"], "discoveries_seen": ["d0"]}')
+	var upath := udir.path_join("ui-profile.json")
+	var ui := UiProfile.new(udir)
+	var other := UiProfile.new(udir)
+	other.mark_seen("b")
+	var ui_file_denied := _without_read_access(upath, func() -> void:
+		ui.mark_discovered("d1")
+		_check(not ui.last_error.is_empty(), "ui_profile: mid-session read failure records error"))
+	if ui_file_denied:
+		ui.flush_pending()
+		var after_file := UiProfile.new(udir)
+		_check(ui.last_error.is_empty() and after_file.seen("a") and after_file.seen("b") and after_file.discovered("d0")
+			and after_file.discovered("d1") and after_file.uses("jump") == 2,
+			"ui_profile: mid-session file read denial recovers on flush and merges concurrent owner")
+	var ui_dir_denied := _without_dir_access(udir, upath, func() -> void:
+		ui.add_use("dash")
+		_check(not ui.last_error.is_empty(), "ui_profile: mid-session denied parent records error"))
+	if ui_dir_denied:
+		ui.mark_discovered("d2")
+		var after_dir := UiProfile.new(udir)
+		_check(ui.last_error.is_empty() and after_dir.uses("dash") == 1 and after_dir.discovered("d1")
+			and after_dir.discovered("d2") and after_dir.seen("b"),
+			"ui_profile: mid-session denied parent recovers on next save")
 	var profile_path := _fresh_dir("profile.json", "{}").path_join("profile.json")
 	var profile := Profile.new(profile_path)
 	profile.load_profile()
@@ -446,7 +557,9 @@ func _initialize() -> void:
 	_write_stays_atomic()
 	_directory_at_bad()
 	_unmovable_file_survives()
-	_healthy_reload_unblocks()
+	_reload_unblocks(false)
+	_reload_unblocks(true)
+	_write_recovery_clears_error()
 	_temporary_read_failure()
 	_blocked_save_after_merge()
 	_save_error_survives_log_error()

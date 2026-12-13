@@ -4,6 +4,7 @@ extends RefCounted
 const SafeStore := preload("res://src/core/safe_store.gd")
 
 const FILE := "ui-profile.json"
+const SHAPE := {"glyph_uses": SafeStore.NUMBERS, "callouts_seen": SafeStore.STRINGS, "discoveries_seen": SafeStore.STRINGS}
 
 var path := ""
 var glyph_uses := {}
@@ -23,25 +24,8 @@ func load_saved() -> void:
 	glyph_uses = {}
 	callouts_seen = []
 	discoveries_seen = []
-	var parsed = _read_disk()
-	if parsed == null:
-		return
-	var uses: Dictionary = parsed.get("glyph_uses", {})
-	for action in uses:
-		glyph_uses[String(action)] = int(uses[action])
-	for id in parsed.get("callouts_seen", []):
-		callouts_seen.append(String(id))
-	for id in parsed.get("discoveries_seen", []):
-		discoveries_seen.append(String(id))
-
-
-func _read_disk() -> Variant:
-	var read := SafeStore.load_or_quarantine(path, {"glyph_uses": SafeStore.NUMBERS, "callouts_seen": SafeStore.STRINGS, "discoveries_seen": SafeStore.STRINGS})
-	if read.state == "missing":
-		return null
-	_save_blocked = read.state == "blocked"
-	last_error = read.get("why", "")
-	return read.get("doc")
+	_pending_save = false
+	_merge_disk(true)
 
 
 func uses(action: String) -> int:
@@ -76,19 +60,22 @@ func mark_discovered(discovery_id: String) -> void:
 	save()
 
 
-func _merge_disk() -> void:
-	var parsed = _read_disk()
-	if parsed == null:
-		return
-	for id in parsed.get("callouts_seen", []):
+func _merge_disk(loading := false) -> bool:
+	var read := SafeStore.load_or_quarantine(path, SHAPE)
+	last_error = read.get("why", "")
+	_save_blocked = read.state == "blocked" and (loading or not read.get("retryable", false))
+	if read.state != "ok":
+		return read.state != "blocked"
+	for id in read.doc.get("callouts_seen", []):
 		if not String(id) in callouts_seen:
 			callouts_seen.append(String(id))
-	for id in parsed.get("discoveries_seen", []):
+	for id in read.doc.get("discoveries_seen", []):
 		if not String(id) in discoveries_seen:
 			discoveries_seen.append(String(id))
-	var uses: Dictionary = parsed.get("glyph_uses", {})
+	var uses: Dictionary = read.doc.get("glyph_uses", {})
 	for action in uses:
 		glyph_uses[String(action)] = maxi(int(uses[action]), int(glyph_uses.get(String(action), 0)))
+	return true
 
 
 func save() -> void:
@@ -102,12 +89,8 @@ func save() -> void:
 
 
 func flush_pending() -> void:
-	if not _pending_save or _save_blocked:
-		return
-	_merge_disk()
-	if _save_blocked:
+	if not _pending_save or _save_blocked or not _merge_disk():
 		return
 	var err := SafeStore.write_atomic(path, JSON.stringify({"glyph_uses": glyph_uses, "callouts_seen": callouts_seen, "discoveries_seen": discoveries_seen}, "  "))
 	_pending_save = err != OK
-	if _pending_save:
-		last_error = error_string(err)
+	last_error = error_string(err) if _pending_save else ""

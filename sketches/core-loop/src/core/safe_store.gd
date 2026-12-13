@@ -85,7 +85,7 @@ static func load_or_quarantine(path: String, shape: Variant) -> Dictionary:
 	if read.state == "missing":
 		return read
 	if read.state == "io_error":
-		return {"state": "blocked", "why": "cannot read %s: %s" % [path, error_string(read.error)]}
+		return {"state": "blocked", "retryable": true, "why": "cannot read %s: %s" % [path, error_string(read.error)]}
 	if read.state == "ok":
 		var valid := shape_ok(read.doc, shape) if shape is Dictionary else _shape_ok(read.doc, shape)
 		if valid:

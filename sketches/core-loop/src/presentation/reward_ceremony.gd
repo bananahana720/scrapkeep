@@ -658,8 +658,6 @@ func _pay(armed: Dictionary, fact: String) -> void:
 func _load_seen() -> void:
 	_seen = {}
 	var read := SafeStore.load_or_quarantine(_seen_path, SafeStore.STRINGS)
-	if read.state == "missing":
-		return
 	_save_blocked = read.state == "blocked"
 	last_error = read.get("why", "")
 	if read.state != "ok":
@@ -676,8 +674,7 @@ func _mark_seen(part_id: String) -> void:
 	if _save_blocked:
 		return
 	var err := SafeStore.write_atomic(_seen_path, JSON.stringify(_seen.keys()))
-	if err != OK:
-		last_error = "cannot save %s: %s" % [_seen_path, error_string(err)]
+	last_error = "" if err == OK else "cannot save %s: %s" % [_seen_path, error_string(err)]
 
 
 func seen(part_id: String) -> bool:

@@ -58,8 +58,6 @@ func load_saved() -> void:
 	look = {}
 	bindings = {}
 	var read := SafeStore.load_or_quarantine(path, {"volumes": SafeStore.NUMBERS, "comfort": SafeStore.NUMBERS, "look": SafeStore.NUMBERS, "bindings": SafeStore.STRING_MAP})
-	if read.state == "missing":
-		return
 	_save_blocked = read.state == "blocked"
 	last_error = read.get("why", "")
 	if read.state != "ok":
@@ -211,5 +209,4 @@ func save() -> void:
 	if not bindings.is_empty():
 		data["bindings"] = bindings
 	var err := SafeStore.write_atomic(path, JSON.stringify(data, "  "))
-	if err != OK:
-		last_error = error_string(err)
+	last_error = "" if err == OK else error_string(err)
