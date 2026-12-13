@@ -676,6 +676,11 @@ static func anchor_from(spec_in: Dictionary) -> bool:
 	return value is bool and value
 
 
+# The authored body keeps its sockets when a line can latch or release.
+func uses_anchor_body() -> bool:
+	return anchor_from(spec)
+
+
 func set_harpoon_anchor(on: bool) -> void:
 	harpoon_anchor = on
 	if on:

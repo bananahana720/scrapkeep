@@ -188,8 +188,8 @@ func point_offset() -> Vector3:
 
 
 func mind_body() -> bool:
-	return family == Roster.MIND and warden != null and bool(warden.get("harpoon_anchor")) \
-			and MIND_BODY_POINTS.has(String(warden.get("mounting")))
+	return family == Roster.MIND and warden != null and MIND_BODY_POINTS.has(String(warden.get("mounting"))) \
+			and warden.uses_anchor_body()
 
 
 func update(delta: float) -> void:

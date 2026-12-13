@@ -2710,7 +2710,7 @@ void fragment() {
 # Godot glTF importer keys rest tracks on every channel; persistent poses apply after mixer_applied.
 
 func _wears_body(warden) -> bool:
-	return WARDEN_BODIES.has(warden.family) and bool(warden.get("harpoon_anchor"))
+	return WARDEN_BODIES.has(warden.family) and warden.uses_anchor_body()
 
 
 func _body_scene(path: String) -> Node3D:
@@ -2834,12 +2834,15 @@ func _rig_mind_body(warden, rec: Dictionary) -> void:
 	rec.lens = skel.find_bone("Lens") if skel != null else -1
 	if rec.weak.get_parent() is BoneAttachment3D:
 		rec.weak.position = Vector3.ZERO
-	if warden.mounting == "spires":
+	var player: AnimationPlayer = rec.players[0]
+	if warden.mounting == "under_island" and skel != null and player.has_animation("grip_falter"):
+		rec.stalk = _clip_end_pose(player.get_animation("grip_falter"), skel, ["Stalk1", "Stalk2", "LensMount"])
+		rec.seen.staggered = false
+	elif warden.mounting == "spires":
 		var perch := body.find_child("PosePerch", true, false) as Node3D
 		if perch != null and rec.pose != null:
 			rec.pose.transform = perch.transform
 			rec.pose_base = perch.transform
-		var player: AnimationPlayer = rec.players[0]
 		if player.has_animation("perch"):
 			rec.perch_pose = _clip_end_pose(player.get_animation("perch"), skel, MIND_LENS_BONES, true)
 		else:
@@ -2904,7 +2907,7 @@ func _body_clip_finished(clip: StringName, id: int) -> void:
 	if not rec.queue.is_empty():
 		_start_body_clip(rec, String(rec.queue.pop_front()))
 		return
-	if rec.final or (String(clip) == "grip_falter" and rec.warden.staggered() and rec.players[0].get_playing_speed() > 0.0):
+	if rec.final or (String(clip) == "grip_falter" and rec.warden.staggered()):
 		return
 	_start_body_clip(rec, "idle")
 
@@ -3087,6 +3090,13 @@ func _hold_mind(rec: Dictionary, current: String, falling: int) -> void:
 	var skel: Skeleton3D = rec.skeleton
 	if skel == null:
 		return
+	# The palm stays on its tether. The three telescoping joints share the driver's
+	# travel even when a lost finger's clip interrupts the opening or return.
+	if rec.has("stalk"):
+		var drop := maxf(0.0, rec.body.position.y + warden.HALF_HEIGHT)
+		for bone in rec.stalk:
+			var rest := skel.get_bone_rest(bone).origin
+			skel.set_bone_pose_position(bone, rest.move_toward(rec.stalk[bone].position, drop / rec.stalk.size()))
 	var moving: Dictionary = rec.lost[falling].get("pose", {}) if falling >= 0 else {}
 	if not rec.perch_pose.is_empty() and not current in MIND_FLIGHT_CLIPS:
 		for bone in rec.perch_pose:

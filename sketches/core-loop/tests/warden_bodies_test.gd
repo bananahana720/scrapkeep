@@ -96,6 +96,8 @@ func _run() -> void:
 	for case in CASES:
 		await _case(case)
 	await _clamp_stays()
+	await _clamp_stays(true)
+	await _moving_lens()
 	_finish()
 
 
@@ -190,6 +192,10 @@ func _case(case: Dictionary) -> void:
 	await _frames(_ticks(0.3))
 	_check_point(label, case, warden, rec)
 	if case.family == "mind":
+		warden.set_harpoon_anchor(false)
+		_t.check(label + " keeps its lens when latching is disabled",
+			rec.weak.global_position.distance_to(warden.family_point_at()) <= 0.05)
+		warden.set_harpoon_anchor(true)
 		_check_mind_pose(label, case, warden, rec)
 	if case.get("fight", false) or case.get("pulse_only", false):
 		await _pulse(label, case, warden)
@@ -443,13 +449,59 @@ func _check_unlost(label: String, rec: Dictionary, lost: int) -> void:
 
 
 # A Warden that is no harpoon anchor keeps the clamp base and kit.
-func _clamp_stays() -> void:
+func _clamp_stays(early_latch := false) -> void:
 	var warden := _spawn({"family": "mind", "stage": 5, "mounting": "under_island"}, false)
+	if early_latch:
+		warden.set_harpoon_anchor(true)
 	await _frames(3)
 	var rec: Dictionary = _hook.warden_of(warden)
 	var base = rec.get("base")
 	_t.check("an authored (non-anchor) Warden keeps the clamp", not rec.is_empty() and rec.get("body") == null and base != null
 			and base.find_child("Tower", true, false) != null and rec.get("kit") != null, "")
 	_t.check("an authored mind keeps the kit's point", (warden.family_point_at() - warden.global_position).is_equal_approx(Vector3.UP * (WardenKit.DECK + 5.4)), "")
+	if not early_latch:
+		warden.set_harpoon_anchor(true)
+	var weak := rec.get("weak") as Node3D
+	_t.check("a latchable clamp keeps its visible lens, early=%s" % early_latch,
+		warden.harpoon_anchor and weak != null and weak.global_position.distance_to(warden.family_point_at()) <= 0.05,
+		"shown %s, target %s" % [weak.global_position if weak != null else Vector3.INF, warden.family_point_at()])
 	warden.queue_free()
+	await _frames(2)
+
+
+# Register an already-opening hand. The driver moves the target, and the pose must
+# follow it through a full window and a shatter partway through the next descent.
+func _moving_lens() -> void:
+	var w := _spawn({"family": "mind", "stage": 5, "mounting": "under_island"})
+	w.home += Vector3.UP * 20.0
+	w.global_position = w.home
+	w.mount_driver.mount_offset(w, 0.0)
+	w.apply_posture_hit({"gain": 100.0})
+	await _frames(3)
+	var rec: Dictionary = _hook.warden_of(w)
+	if not _t.check("the opening hand has a lens", rec.get("weak") != null):
+		w.queue_free()
+		return
+	for cut in [false, true]:
+		if cut:
+			w.apply_posture_hit({"gain": 100.0})
+		var active := _ticks(0.2 if cut else w.stagger_left())
+		var gap := 0.0
+		var travel := 0.0
+		for i in active + _ticks(0.8):
+			await physics_frame
+			gap = maxf(gap, rec.weak.global_position.distance_to(w.family_point_at()))
+			travel = maxf(travel, w.home.y - w.global_position.y)
+			if not cut and i == _ticks(2.0):
+				_t.eq("the open grip holds after the clip", String(rec.players[0].assigned_animation), "grip_falter")
+				_t.near("the hand stays on its tether", rec.body.global_position.y, w.home.y - w.HALF_HEIGHT, 0.05)
+			if cut and i + 1 == active:
+				w.apply_posture_hit({"shatter": true, "dealt": 0.0})
+		var label := "early shatter" if cut else "full stagger"
+		_t.check(label + " moved and returned", travel > 0.0 and not w.staggered() and absf(w.home.y - w.global_position.y) < 0.05)
+		_t.check(label + " keeps the visible lens on its target throughout", gap <= 0.05, "peak %.3f m" % gap)
+		if not cut:
+			_t.near("the lens descends the full stroke", travel, 10.0, 0.05)
+	_t.eq("the interrupted opening lost a chunk", w.chunks_left(), 3)
+	w.queue_free()
 	await _frames(2)
