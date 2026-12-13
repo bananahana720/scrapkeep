@@ -242,6 +242,12 @@ static func merge(ours: Dictionary, theirs: Dictionary) -> Dictionary:
 	for stat_name in stats:
 		if not out["stats"].has(stat_name) or stats[stat_name] > out["stats"][stat_name]:
 			out["stats"][stat_name] = stats[stat_name]
+	# A second writer can record its first kill after the run has already closed.
+	for stat_name in out["stats"].keys():
+		if String(stat_name).begins_with(RUN_TALLY_CLOSED):
+			var prefix := RUN_TALLY_PREFIX + String(stat_name).trim_prefix(RUN_TALLY_CLOSED) + "."
+			for key in RUN_TALLY_KEYS:
+				out["stats"].erase(prefix + key)
 	for key in RUN_TALLY_KEYS:
 		if out["stats"].has(RUN_TALLY_BASE + key):
 			out["stats"][key] = float(out["stats"][RUN_TALLY_BASE + key]) + _run_contributions(out["stats"], key)
@@ -413,6 +419,8 @@ func _compact_run_tallies(stats: Dictionary) -> void:
 		if String(stat_name).begins_with(RUN_TALLY_CLOSED):
 			order = maxf(order, float(stats[stat_name]))
 	for run_id in _pending_tally_settlements:
+		if stats.has(RUN_TALLY_CLOSED + run_id):
+			continue
 		order += 1.0
 		stats[RUN_TALLY_CLOSED + run_id] = order
 		var prefix: String = RUN_TALLY_PREFIX + run_id + "."

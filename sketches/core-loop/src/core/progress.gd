@@ -13,6 +13,7 @@ signal work_order_changed(order_id: String, phase: String, summary: Dictionary)
 signal story_chapter_punched(cast_id: String, chapter: int, chapter_id: String)
 
 const STAT_PREFIX := "ach."
+const SHIFT_RECEIPT := "shift_paid:"
 const SAVE_POINTS := ["player_died", "run_ended"]
 const LEDGER_WORLDS := 3
 const LEDGER_FOUND := "ledger.found.%d"
@@ -36,7 +37,6 @@ var _codex
 var _board_before: Array = []
 var _camp_story := {}
 var _wo_tracker := {}
-var _wo_shift_paid := {}
 var _story_chapter_hook := Callable()
 var _killed_by_kind := {}
 var _killed_any: Array = []
@@ -62,7 +62,6 @@ func setup(events, run, profile, now := Callable(), codex = null) -> void:
 	_now = now if now.is_valid() else Callable(Time, "get_unix_time_from_system")
 	_board_before = ShiftBoard.stamped_ids(profile)
 	_wo_tracker = {}
-	_wo_shift_paid = {}
 	_active_rows = Achievements.all_rows() if rows == Achievements.ROWS else rows
 	_rows_on.clear()
 	_killed_by_kind.clear()
@@ -233,6 +232,8 @@ func reconcile_settled() -> void:
 	if _run == null or _profile == null:
 		return
 	for id in _profile.settled_ids():
+		if String(id).begins_with(SHIFT_RECEIPT):
+			continue
 		if not _run.settled.has(id):
 			_run.settled.append(id)
 	var added := false
@@ -392,7 +393,6 @@ func _fact(signal_name: String, names: Array, values: Array) -> void:
 		_board_before = ShiftBoard.stamped_ids(_profile)
 		board_line = ""
 		_camp_story.clear()
-		_wo_shift_paid.clear()
 		if _run != null:
 			for sid in WorkOrders.SHIFT_ORDERS:
 				_run.settled.erase(WorkOrders.SETTLE_ORDER_PREFIX + String(sid))
@@ -495,11 +495,13 @@ func _complete_work_order_now(order_id: String) -> Dictionary:
 	var maker := String(row.get("maker", ""))
 	var tier_before := WorkOrders.license_tier(maker, _profile)
 	if is_shift:
-		if _wo_shift_paid.has(order_id) or (_run != null and _run.settled.has(settle_key)):
+		if _run == null or _run.settled.has(settle_key):
 			return {}
-		_wo_shift_paid[order_id] = true
-		if _run != null and not _run.settled.has(settle_key):
-			_run.settled.append(settle_key)
+		# Continue can restore an entrance written before the profile paid this shift.
+		var run_id := str(_run.run_id) if "run_id" in _run else ""
+		if not run_id.is_empty() and not _profile.settle(SHIFT_RECEIPT + order_id + ":" + run_id):
+			return {}
+		_run.settled.append(settle_key)
 	else:
 		if _is_settled(settle_key):
 			return {}
