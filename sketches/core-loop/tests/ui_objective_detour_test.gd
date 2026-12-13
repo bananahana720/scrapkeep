@@ -1,6 +1,7 @@
 extends SceneTree
 
 const Game := preload("res://src/game.gd")
+const Gear := preload("res://src/core/field_tools.gd")
 const Objectives := preload("res://src/core/objectives.gd")
 const Interactables := preload("res://src/world/interactables.gd")
 const RescueSites := preload("res://src/world/rescue_site.gd")
@@ -31,7 +32,7 @@ func _side_arrows() -> Array:
 	cam.global_transform = Transform3D(Basis(Vector3.RIGHT, PI / 2.0), _game.player.shown_position() + Vector3.UP * 8.0)
 	var arrows: Array = _game.hud.edge_markers.markers(root.get_visible_rect().size)
 	cam.global_transform = was
-	return arrows.filter(func(a): return a.get("icon") in [Objectives.glyph("find_activity"), Interactables.row("ally")["icon"]])
+	return arrows.filter(func(a): return a.get("icon") in [Objectives.glyph("find_activity"), Interactables.row("ally")["icon"], Gear.RELAY])
 
 
 func _run() -> void:
@@ -121,6 +122,24 @@ func _run() -> void:
 	_t.eq("a nearer site behind us never pulls the route backwards",
 		hud.detour_reading(hud.objective_reading()).get("at", Vector3.INF), next_at)
 	first.global_position = place
+
+	# From the approach the closest optional stop is beyond local prompt range.
+	_game.player.reset_to(_game.ctx.terrain.drop_point(0.0, 410.0, 1.0), Vector3.ZERO)
+	await _frames(4)
+	hud._process(0.0)
+	var tool: Dictionary = hud.detour_reading(hud.objective_reading())
+	_t.check("On the apron the row names the machine before its prompt appears",
+		tool.get("what") == Gear.RELAY and tool.get("distance", 0) > 58 and tool.get("words") == Gear.ROWS[Gear.RELAY].name, str(tool))
+	choices = _side_arrows()
+	var doors: int = hud.edge_markers.targets().filter(func(mark): return mark.kind == "pocket_door").size()
+	_t.check("One arrow points to the named machine alongside discovered doors",
+		choices.size() == doors + 1 and choices.filter(func(mark): return mark.icon == Gear.RELAY).size() == 1, str(choices))
+	for device in _game.world.interact.devices:
+		if is_instance_valid(device) and device.has_method("displayed_tool") and device.displayed_tool() == Gear.RELAY:
+			device.dismiss_tool()
+	hud._process(0.0)
+	_t.check("An empty socket loses its marker and name",
+		not _side_arrows().any(func(mark): return mark.icon == Gear.RELAY) and hud.detour_reading(hud.objective_reading()).get("what") != Gear.RELAY)
 
 	# Engaged: the fight reads alone.
 	hud._engaged = true

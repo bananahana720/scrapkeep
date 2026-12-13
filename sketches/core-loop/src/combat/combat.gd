@@ -3278,7 +3278,9 @@ func _hit(enemy: Node3D, kind: String, damage: float, direction: Vector3, knock:
 
 
 func _chain(first: Node3D, from: Vector3, bolt: Dictionary, knock_scale := 0.5) -> Node3D:
-	var visited := [first]
+	var visited: Array = [first] if first != null else []
+	if bolt.has("exclude"):
+		visited.append_array(bolt["exclude"])
 	var damage: float = bolt["damage"]
 	var at := from
 	var first_jump: Node3D = null

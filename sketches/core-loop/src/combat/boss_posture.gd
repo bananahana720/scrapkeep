@@ -17,6 +17,7 @@ const CHUNKS := 4
 const HEAVY_CHUNKS := 2
 const SHATTER_TIER := 2
 const FULL := 100.0
+const HOLD_CAP := FULL - 0.5
 
 var base := BASE.duplicate()
 var smash_base := SMASH_BASE
@@ -101,12 +102,18 @@ func judge(hit: Dictionary) -> Dictionary:
 	var plating := float(hit.get("plating", 0.0))
 	var frame := int(hit.get("frame", 0))
 	var contact := base.has(kind)
+	var circuit := bool(hit.get("circuit", false))
 	var effective_punch := punch
-	if not contact and ranged_heft_scale > 0.0 and plating > 0.0 and (hit.has("speed_ratio") or hit.has("heft")):
+	if circuit:
+		# Two impacts power the arc. It can load the guard, never finish the fight.
+		effective_punch *= 2.0 * maxf(1.0, float(hit.get("heft", 1.0)))
+	elif not contact and ranged_heft_scale > 0.0 and plating > 0.0 and (hit.has("speed_ratio") or hit.has("heft")):
 		var hit_heft := maxf(1.0, float(hit.get("heft", 1.0)))
 		var speed_ratio := clampf(float(hit.get("speed_ratio", ranged_speed_floor)), ranged_speed_floor, 2.5)
 		effective_punch = punch * hit_heft * speed_ratio * ranged_heft_scale
 	var ratio := effective_punch / plating if plating > 0.0 else mult_max
+	if circuit:
+		ratio = minf(1.0, ratio)
 	var glance := ratio <= mult_min
 	var result := {"kind": kind, "punch": punch, "plating": plating, "full": not glance, "dealt": 0.0, "part": "", "shred": false,
 			"gain": 0.0, "glance": glance, "shatter": false, "crack": false, "contact": contact}
@@ -117,11 +124,15 @@ func judge(hit: Dictionary) -> Dictionary:
 			result["part"] = String(hit.get("point", "core"))
 			_judge_core(result, hit)
 		return result
-	if contact and frame == shatter_frame:
+	if circuit and punch <= 0.0:
+		return result
+	if (contact or circuit) and frame == shatter_frame:
 		return result
 	var hit_base := other_base_charging if bool(hit.get("charging", false)) else other_base
 	if contact:
 		hit_base = smash_base if bool(hit.get("smash", false)) else float(base[kind])
+	elif circuit:
+		hit_base = smash_base
 	var gain := hit_base * pow(clampf(ratio, mult_min, mult_max), curve)
 	var mount := String(hit.get("mount", ""))
 	var heft := float(hit.get("heft", 0.0))
@@ -135,6 +146,8 @@ func judge(hit: Dictionary) -> Dictionary:
 		gain *= 1.0 + contact_gain_scale * maxf(0.0, clampf(ratio, mult_min, mult_max) - contact_gain_floor)
 	if hit_cap < FULL:
 		gain = minf(gain, cap_for(ratio))
+	if circuit:
+		gain = minf(gain, clampf(HOLD_CAP - posture, 0.0, float(base["ram"])))
 	if contact and frame == gain_frame:
 		gain = maxf(0.0, gain - gain_in_frame)
 	result["gain"] = gain

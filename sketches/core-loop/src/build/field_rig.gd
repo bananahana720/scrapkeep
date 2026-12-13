@@ -16,8 +16,7 @@ const RELAY_BOLT := {
 var _ctx
 var _charged_until := -1.0
 var _relay_ready := 0.0
-var _first_hull := 0
-var _origin := Vector3.ZERO
+var _first := {}
 var _pending := {}
 var _vent_ready := 0.0
 var _reeled := false
@@ -31,10 +30,44 @@ func setup(ctx) -> void:
 func reset() -> void:
 	_charged_until = -1.0
 	_relay_ready = 0.0
-	_first_hull = 0
+	_first.clear()
 	_pending.clear()
 	_vent_ready = 0.0
 	_reeled = false
+
+
+func relay_armed_left() -> float:
+	if _ctx == null or _ctx.run == null or _charged_until < 0.0 or not _ctx.flow.in_play() or not Gear.fitted(_ctx.run, Gear.RELAY):
+		return 0.0
+	return maxf(0.0, _charged_until - float(_ctx.run.stage_time))
+
+
+func armed_buff_row() -> Dictionary:
+	var armed := relay_armed_left()
+	if armed <= 0.0:
+		return {}
+	var row: Dictionary = Gear.ROWS[Gear.RELAY]
+	return {
+		"id": Gear.RELAY, "icon": row["icon"], "tone": Palette.ARC, "shape": "spark",
+		"filament": "chain", "kind": "timer", "duration_s": PAIR_SECONDS, "left_s": armed,
+		"frac": clampf(armed / PAIR_SECONDS, 0.0, 1.0), "rail_min_s": 0.25, "label": row["name"],
+	}
+
+
+# The horde can reissue the same node between impacts.
+static func _hull(enemy: Node3D) -> Dictionary:
+	return {"body": enemy, "epoch": enemy.get("spawn_epoch"), "at": enemy.global_position}
+
+
+static func _live(hull: Dictionary) -> Node3D:
+	if not is_instance_valid(hull.body):
+		return null
+	var body: Node3D = hull.body
+	if not body.is_inside_tree() or body.is_queued_for_deletion() or body.get("spawn_epoch") != hull.epoch:
+		return null
+	if body.has_method("is_dead") and body.is_dead():
+		return null
+	return body
 
 
 func ram(enemy: Node3D) -> void:
@@ -43,13 +76,16 @@ func ram(enemy: Node3D) -> void:
 	var now: float = _ctx.run.stage_time
 	if now + 0.000001 < _relay_ready:
 		return
+	var hit: Dictionary = _ctx.spawner.pending_strike_result(enemy)
+	if hit.get("guarded", false) or (hit.get("contact", false) and float(hit.get("gain", 0.0)) <= 0.0):
+		return
 	if now > _charged_until + 0.000001:
 		_charged_until = now + PAIR_SECONDS
-		_origin = enemy.global_position
-		_first_hull = enemy.get_instance_id()
-		_ctx.events.field_tool.emit(Gear.RELAY, "armed", _origin)
-	elif _first_hull != enemy.get_instance_id():
-		_pending = {"enemy": enemy, "at": enemy.global_position}
+		_first = _hull(enemy)
+		_ctx.spawner.effects.spark(_first.at + Vector3.UP * 0.5, Palette.ARC)
+		_ctx.events.field_tool.emit(Gear.RELAY, "armed", _first.at)
+	elif not is_instance_valid(_first.body) or _first.body != enemy or _first.epoch != enemy.get("spawn_epoch"):
+		_pending = _hull(enemy)
 		_relay_ready = now + RESET_SECONDS
 		_charged_until = -1.0
 
@@ -57,11 +93,29 @@ func ram(enemy: Node3D) -> void:
 func discharge() -> void:
 	if _pending.is_empty():
 		return
-	var at: Vector3 = _pending.at
-	var enemy: Node3D = _pending.enemy if is_instance_valid(_pending.enemy) else null
-	_pending.clear()
-	_ctx.spawner.effects.arc(_origin, at, Palette.ARC)
-	_ctx.spawner.chain_from(enemy, at, RELAY_BOLT)
+	var pair := [_pending, _first]
+	_first = {}
+	var at: Vector3 = pair[0].at
+	var line: Vector3 = at - pair[1].at
+	var spawner = _ctx.spawner
+	spawner.effects.arc(pair[1].at, at, Palette.ARC)
+	var struck := []
+	for hull in pair:
+		var enemy := _live(hull)
+		if enemy != null:
+			struck.append(enemy)
+			spawner.apply_kit_hit(enemy, RELAY_BOLT.kind, RELAY_BOLT.damage, line,
+				{"knock": RELAY_BOLT.knock * 0.5, "part": Gear.RELAY, "source": RELAY_BOLT.source})
+			if _pending.is_empty():
+				return
+		line = -line
+	var bolt := RELAY_BOLT.duplicate()
+	bolt.chain_jumps -= struck.size()
+	bolt.exclude = struck
+	spawner.chain_from(null, at, bolt)
+	if _pending.is_empty():
+		return
+	_pending = {}
 	_ctx.build.apply_element("arc", at, Gear.RELAY)
 	_ctx.events.field_tool.emit(Gear.RELAY, "active", at)
 

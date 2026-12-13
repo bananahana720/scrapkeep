@@ -30,6 +30,7 @@ const EdgeMarkers := preload("res://src/ui/edge_markers.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
 const WorldPrompt := preload("res://src/ui/world_prompt.gd")
 const WhyCallout := preload("res://src/ui/why_callout.gd")
+const FieldTools := preload("res://src/core/field_tools.gd")
 const PartName := preload("res://src/ui/part_name.gd")
 const DangerMark := preload("res://src/ui/danger_mark.gd")
 const BossPlate := preload("res://src/ui/boss_plate.gd")
@@ -591,8 +592,10 @@ func setup(game_ref) -> void:
 	game.events.event_announced.connect(_on_event_announced)
 	game.events.stage_content_cleared.connect(func(_reason: String): _waiting_incoming.clear())
 	game.events.part_gained.connect(func(part_id: String, _source: String): part_name.show_part(part_id))
-	game.events.field_tool.connect(func(_id: String, phase: String, _at: Vector3):
-		if phase == "fit" and part_name.visible:
+	game.events.field_tool.connect(func(id: String, phase: String, _at: Vector3):
+		if phase == "fit":
+			if not part_name.visible:
+				part_name.show_part(id)
 			part_name.beside_tool = true)
 	game.events.warden_engaged.connect(func(_stage: int): _begin_engagement(true))
 	game.events.boss_arena_entered.connect(_seat_boss_plate)
@@ -1424,6 +1427,13 @@ func buff_rows() -> Array:
 				if not entry.has("rail_min_s"):
 					entry["rail_min_s"] = 0.25
 				rows.append(entry)
+	if rows.size() < NixieRail.MAX_TUBES:
+		var build = game.get("build")
+		var rig = build.get("field_rig") if build != null else null
+		if rig != null:
+			var armed: Dictionary = rig.armed_buff_row()
+			if not armed.is_empty():
+				rows.append(armed)
 	return rows
 
 
@@ -1611,6 +1621,24 @@ func detour_reading(goal: Dictionary) -> Dictionary:
 		var to_kept: Vector3 = _detour_site.global_position - ball
 		if _detour_site.surge_live or Vector2(to_kept.x, to_kept.z).length() <= game.world.activities.LET_GO_M:
 			return _site_row(_detour_site, int(to_kept.length()))
+	var interact = game.world.get("interact")
+	if interact != null:
+		for device in interact.devices:
+			if not is_instance_valid(device) or not device.has_method("displayed_tool"):
+				continue
+			var id: String = device.displayed_tool()
+			if id.is_empty():
+				continue
+			var at: Vector3 = device.global_position
+			var kept: bool = edge_markers.detour_at == at
+			var metres := ball.distance_to(at)
+			if warden != null and not _ahead_of(ball, at, warden.global_position) and metres > EdgeMarkers.NEAR + (5.0 if kept else 0.0):
+				continue
+			if metres < best_m + (5.0 if kept else 0.0):
+				_detour_site = null
+				var tool: Dictionary = FieldTools.ROWS[id]
+				return {"what": id, "at": at, "icon": tool.icon, "color": EventKinds.color("field_tool"),
+					"words": tool.name, "distance": int(metres)}
 	_detour_site = best
 	if best == null:
 		return {}
@@ -1890,6 +1918,7 @@ func _process(delta: float) -> void:
 		edge_markers.objective_id = goal["id"]
 		edge_markers.objective_icon = goal["icon"]
 		edge_markers.detour_at = _site.global_position if goal["id"] == "find_activity" else detour.get("at", Vector3.INF)
+		edge_markers.tool_icon = detour.icon if FieldTools.ROWS.has(detour.get("what", "")) else ""
 		edge_markers.engaged = _engaged
 		edge_markers.yard_locked = reading["id"] == "break_yard_crew"
 		edge_markers.keep_clear = _ball_readouts()

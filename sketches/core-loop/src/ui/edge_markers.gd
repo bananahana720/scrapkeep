@@ -50,6 +50,7 @@ var game
 var objective_id := ""
 var objective_icon := ""
 var detour_at := Vector3.INF
+var tool_icon := ""
 var engaged := false
 var yard_locked := false
 var gate_points: Array[Vector3] = []
@@ -173,6 +174,8 @@ func targets() -> Array[Dictionary]:
 				for site in unfinished_sites():
 					out.append({"at": site.global_position, "kind": site.id, "activity": String(site.rule.get("cue", {}).get("view", site.id)), "icon": Objectives.glyph("find_activity")})
 				out.append_array(cage_targets())
+				if tool_icon != "" and detour_at.is_finite():
+					out.append({"at": detour_at, "kind": "field_tool", "icon": tool_icon})
 				out.append_array(_pocket_targets_now())
 		"gates":
 			for at in gate_points:

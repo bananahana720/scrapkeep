@@ -1,5 +1,6 @@
 extends SceneTree
 
+const BossPosture := preload("res://src/combat/boss_posture.gd")
 const BuildRead := preload("res://src/ui/build_read.gd")
 const Foley := preload("res://src/presentation/foley_audio.gd")
 const Bank := preload("res://src/presentation/sfx_bank.gd")
@@ -97,9 +98,98 @@ func _relay(game) -> void:
 	await physics_frame
 	_t.eq("A crowd produces one bounded burst", _hits.size(), 3)
 	_clocks(game, pack)
+	await _partners(game, pack)
+	_guard_pressure()
 	for foe in pack:
 		foe.queue_free()
 	await physics_frame
+
+
+func _partners(game, pack: Array) -> void:
+	var rig = game.build.field_rig
+	var a = pack[0]
+	var b = pack[1]
+	b.global_position = a.global_position + Vector3.RIGHT * 18.0
+	for pair in [[a, b], [b, a]]:
+		rig.reset()
+		_hits.clear()
+		for body in pair:
+			game.events.enemy_struck.emit(body, "ram", 30.0)
+		rig.discharge()
+		var partners := _hits.has(a.get_instance_id()) and _hits.has(b.get_instance_id())
+		_t.check("Both rammed hulls conduct beyond ordinary chain reach", partners and _hits.size() <= 3, str(_hits))
+
+	rig.reset()
+	_hits.clear()
+	var cancel := func(_enemy, kind, _force):
+		if kind == "arc":
+			rig.reset()
+	game.events.enemy_struck.connect(cancel)
+	rig.ram(a)
+	rig.ram(b)
+	rig.discharge()
+	game.events.enemy_struck.disconnect(cancel)
+	_t.eq("A reset during the first strike stops the remaining arcs", _hits.size(), 1)
+
+	# The horde can reuse a single body between two rams.
+	var world = game.ctx.root
+	var crowded: bool = world.get_meta("horde_active", false)
+	var at: Vector3 = a.global_position + Vector3.BACK * 55.0
+	var foe = game.combat.spawn_enemy("lobber", at)
+	for return_to_pair in [true, false]:
+		rig.reset()
+		_hits.clear()
+		var hull: int = foe.get_instance_id()
+		rig.ram(foe)
+		world.set_meta("horde_active", true)
+		foe.take_damage(foe.hp + 1.0)
+		world.set_meta("horde_active", crowded)
+		await process_frame
+		await physics_frame
+		foe = game.combat.spawn_enemy("lobber", at)
+		foe.max_hp = 100.0
+		foe.hp = foe.max_hp
+		foe.set_physics_process(false)
+		_t.eq("The pool reissued the same body", foe.get_instance_id(), hull)
+		rig.ram(foe if return_to_pair else a)
+		rig.discharge()
+		if return_to_pair:
+			_t.eq("A fresh machine closes the pair and gets one hit", _hits.count(hull), 1)
+		else:
+			_t.check("A replacement out of range inherits no strike", _hits.has(a.get_instance_id()) and not _hits.has(hull))
+	foe.queue_free()
+	rig.reset()
+
+
+func _guard_pressure() -> void:
+	var guard := BossPosture.new({"curve": 2.0})
+	var hit := {"kind": "arc", "punch": 24.0, "plating": 105.0, "heft": 1.0, "frame": 5}
+	var plain: float = guard.judge(hit).gain
+	hit.circuit = true
+	hit.punch = 0.0
+	_t.eq("An unpowered arc adds no guard pressure", guard.judge(hit).gain, 0.0)
+	hit.punch = 24.0
+	var charged: float = guard.judge(hit).gain
+	_t.check("Closing a circuit loads a guard more than a stray arc", charged > plain and charged < guard.base.ram)
+	for plating in [80.0, 105.0, 160.0, 320.0]:
+		hit.plating = plating
+		var last := 0.0
+		for heft in [1.0, 1.5, 2.2, 4.0, 14.0]:
+			hit.heft = heft
+			var charge := guard.judge(hit)
+			_t.check("Carried mass raises pressure up to one ram", charge.gain >= last and charge.gain <= guard.base.ram)
+			last = charge.gain
+	guard.posture = 98.0
+	guard.apply(guard.judge(hit), 5)
+	_t.check("A circuit cannot open the core", guard.posture > 98.0 and guard.posture < guard.FULL and not guard.staggered)
+	guard.staggered = true
+	guard.stagger_frame = 4
+	var open := guard.judge(hit)
+	_t.check("An open core still needs a finishing blow", not open.crack and not open.shatter and open.dealt == 0.0)
+	guard.staggered = false
+	guard.posture = 0.0
+	guard.shatter_frame = 5
+	_t.eq("A circuit cannot pay again as a core breaks", guard.judge(hit).gain, 0.0)
 
 
 func _clocks(game, pack: Array) -> void:
@@ -117,10 +207,12 @@ func _clocks(game, pack: Array) -> void:
 		rig.reset()
 		pulses.clear()
 		rig.ram(pack[0])
+		_t.check("The rail shows the two-second window" + label, game.hud.buff_rows().any(func(row): return row.id == Gear.RELAY and is_equal_approx(row.left_s, 2.0)))
 		for tick in 2 * hz:
 			run.advance(step)
 		rig.ram(pack[1])
 		rig.discharge()
+		_t.check("The window closes on discharge" + label, not game.hud.buff_rows().any(func(row): return row.id == Gear.RELAY))
 		_t.eq("Closed at the two-second boundary" + label, pulses, [[Gear.RELAY, "armed"], [Gear.RELAY, "active"]])
 		for tick in int(1.5 * hz) - 1:
 			run.advance(step)

@@ -7,6 +7,7 @@ const WardenLook := preload("res://src/combat/warden_look.gd")
 const WardenKit := preload("res://src/combat/warden_kit.gd")
 const Roster := preload("res://src/combat/roster.gd")
 const Habits := preload("res://src/combat/habits.gd")
+const FieldTools := preload("res://src/core/field_tools.gd")
 const BossPosture := preload("res://src/combat/boss_posture.gd")
 const SpeedTier := preload("res://src/movement/speed_tier.gd")
 const Augments := preload("res://src/movement/augments.gd")
@@ -28,7 +29,7 @@ const LIFT_REACH_UP := 8.0
 const GUARD_RESPAWN := 10.0
 const GUARD_OFFSET := 9.0
 const GUARD_RACK_POSTURE := 25.0
-const HOLD_CAP := BossPosture.FULL - 0.5
+const HOLD_CAP := BossPosture.HOLD_CAP
 const FAMILY_POINT_RADIUS := 1.3
 const FAMILY_REACH := 3.2
 const FAMILY_POINTS := {Roster.REACTOR: "core", Roster.SWARM: "queen", Roster.MIND: "lens"}
@@ -1156,6 +1157,7 @@ func judge_hit(hit_kind: String, punch: float, smash: bool, tier: int, part := "
 	_posture.set_monster(monster_build())
 	var result := _posture.judge({"kind": hit_kind, "punch": punch, "plating": plating_for(hit_kind, part), "smash": smash, "tier": tier,
 			"charging": _charging, "frame": Engine.get_physics_frames(), "hp": hp, "max_hp": max_hp, "point": family_point(),
+			"circuit": hit_kind == "arc" and part == FieldTools.RELAY,
 			"body_contact": target != null and target.has_method("resolving_contact") and target.resolving_contact(self, hit_kind),
 			"heft": pilot_heft(), "speed_ratio": _ball_speed_ratio(hit_kind), "mount": family if mount_driver != null else ""})
 	if hit_kind == "guard_rack":

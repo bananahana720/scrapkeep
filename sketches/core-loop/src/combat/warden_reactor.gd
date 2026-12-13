@@ -59,7 +59,7 @@ class FlumePosture extends "res://src/combat/boss_posture.gd":
 	func judge(hit: Dictionary) -> Dictionary:
 		var result := super.judge(hit)
 		var w = mounted_warden.get_ref()
-		if w != null and line_held and not staggered and not result.get("contact", false):
+		if w != null and line_held and not staggered and not result.get("contact", false) and not hit.get("circuit", false):
 			w.mount_driver.judge_line_bolt(w, self, hit, result)
 		return result
 

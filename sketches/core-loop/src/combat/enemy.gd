@@ -76,6 +76,7 @@ static var _horde_tag_frame := -1
 static var _next_unit_serial := 0
 
 var _unit_serial := 0
+var spawn_epoch := 0
 
 var kind := "chaser"
 var faction := "fleet"
@@ -527,6 +528,7 @@ static func _claim_slot(root: Node) -> int:
 func _setup_common(target_ref, terrain_ref, root_ref, live_ref: Callable, spec_ref := {}) -> void:
 	if _unit_serial == 0 or world_root != root_ref:
 		_unit_serial = _claim_slot(root_ref)
+	spawn_epoch += 1
 	_dead = false
 	_hitstop_frozen = false
 	_lod_physics_paused = false
