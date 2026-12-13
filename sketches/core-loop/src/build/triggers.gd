@@ -116,11 +116,14 @@ class Bus:
 	var _kinds_by_part: Dictionary[String, int] = {}
 	var _active_depth := 0
 	var _pass_events := 0
+	var _cancelled := false
 
 	func _available(part: String, kind: int) -> bool:
 		return (int(_kinds_by_part.get(part, 0)) & (1 << kind)) == 0
 
 	func claim(part: String, kind: int) -> bool:
+		if _cancelled:
+			return false
 		if part == "" or not in_pass:
 			return true
 		var bit := 1 << kind
@@ -136,6 +139,8 @@ class Bus:
 		return false
 
 	func _reserve(c: Commitment) -> bool:
+		if _cancelled or c == null:
+			return false
 		var next_depth := maxi(c.depth, _active_depth + 1)
 		if next_depth > max_chain_depth:
 			refused += 1
@@ -153,6 +158,8 @@ class Bus:
 		return true
 
 	func post(c: Commitment) -> bool:
+		if c == null:
+			return false
 		if not in_pass:
 			pending.append(c)
 			return true
@@ -162,6 +169,8 @@ class Bus:
 		return true
 
 	func _accept(c: Commitment) -> bool:
+		if _cancelled:
+			return false
 		if not claim(c.part_id, c.kind):
 			return _refuse_duplicate()
 		_active_depth = c.depth
@@ -174,11 +183,11 @@ class Bus:
 		if not in_pass or not _reserve(c) or not _accept(c):
 			return false
 		body.call(c.base_proc)
-		_active_depth = parent_depth
+		_active_depth = 0 if _cancelled else parent_depth
 		return true
 
 	func run_one(root: Commitment, resolver: Callable, rng: RandomNumberGenerator) -> void:
-		if root == null:
+		if root == null or in_pass:
 			return
 		if root.depth > max_chain_depth:
 			refused += 1
@@ -202,27 +211,37 @@ class Bus:
 		_clear_pass()
 
 	func run(resolver: Callable, rng: RandomNumberGenerator, max_roots := 0) -> void:
+		if in_pass:
+			return
 		var n := mini(max_roots, pending.size()) if max_roots > 0 else pending.size()
 		for i in n:
+			if i >= pending.size():
+				break
 			run_one(pending[i], resolver, rng)
-		if n == pending.size():
+		if n >= pending.size():
 			pending.clear()
 		elif n > 0:
 			pending = pending.slice(n)
 
 	func leaked() -> bool:
-		return not in_pass and (not _kinds_by_part.is_empty() or not _queue.is_empty())
+		return not in_pass and (not _kinds_by_part.is_empty() or not _queue.is_empty()
+				or _cancelled or _pass_events != 0 or _active_depth != 0)
 
-	func _clear_pass() -> void:
+	func is_cancelled() -> bool:
+		return _cancelled
+
+	func _clear_pass(cancelling := false) -> void:
 		_queue.clear()
 		_kinds_by_part.clear()
 		_active_depth = 0
 		_pass_events = 0
-		in_pass = false
+		in_pass = cancelling
+		_cancelled = cancelling
 
 	func clear() -> void:
 		pending.clear()
-		_clear_pass()
+		# A callback that clears the pass must unwind before a new root can start.
+		_clear_pass(in_pass)
 
 	func reset_stats() -> void:
 		clear()

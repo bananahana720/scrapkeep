@@ -713,6 +713,8 @@ func resolve_commitment(c: Triggers.Commitment, draw: float) -> void:
 			if effects.is_part_ready(part_id) and bus.claim(part_id, c.kind):
 				_eligible_scratch.append(entry)
 		for entry in _eligible_scratch:
+			if bus.is_cancelled():
+				break
 			effects.resolve_entry(entry, c, draw)
 		_eligible_scratch.clear()
 		return
