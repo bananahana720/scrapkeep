@@ -1,5 +1,6 @@
 extends SceneTree
 
+const Palette := preload("res://src/core/palette.gd")
 const Game := preload("res://src/game.gd")
 const Launch := preload("res://src/world/launch.gd")
 
@@ -88,6 +89,8 @@ func _sample() -> bool:
 	if _times[-1] < last_ring + dt:
 		return false
 	_report_case(_cases[_case]["label"])
+	for part in ["Trail", "SpeedLines"]:
+		_check_layering(_game.player.juice_node().get_node(part))
 	_game.world.launch.stop()
 	_firing = false
 	_case += 1
@@ -120,6 +123,21 @@ func _report_case(label: String) -> void:
 		if gap > NEAR:
 			_fail("%s: ring %d is %.3f m from the real ball at its time" % [label, i, gap])
 	print("  worst %.3f m (bound %.3f m)" % [worst, NEAR])
+
+
+# The launch draws both transparent effects. Their ink must sort behind every fill.
+func _check_layering(view: MeshInstance3D) -> void:
+	var ink := -INF
+	var fill := INF
+	for i in view.mesh.get_surface_count():
+		var colors: PackedColorArray = view.mesh.surface_get_arrays(i)[Mesh.ARRAY_COLOR]
+		var priority := view.get_active_material(i).render_priority
+		if Color(colors[0], 1.0).is_equal_approx(Palette.CHARCOAL):
+			ink = maxf(ink, priority)
+		else:
+			fill = minf(fill, priority)
+	if not is_finite(ink) or not is_finite(fill) or ink >= fill:
+		_fail("%s needs ink behind its fill, got priorities %s and %s" % [view.name, ink, fill])
 
 
 func _finish() -> bool:

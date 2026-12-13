@@ -26,9 +26,10 @@ const INK_SHAPES := ["burst", "star", "cross", "arc"]
 const POP_SHAPES := ["flash", "star", "burst"]
 const SPARKLE_POOL := 6
 const TRAIL_SECONDS := [0.0, 0.14, 0.26, 0.40]
-const TRAIL_WIDTH := [0.0, 0.22, 0.34, 0.42]
+const TRAIL_WIDTH := [0.0, 0.075, 0.105, 0.135]
+const TRAIL_REACH := 4.0
 const TRAIL_NEAR := Vector2(0.32, 0.62)
-const LINES_PER_TIER := [0, 0, 8, 12]
+const LINES_PER_TIER := [0, 0, 4, 6]
 const BURSTS := {
 	"debris": {"pool": 6, "max": 12, "life": 0.7, "speed": [4.0, 9.0], "spread": 55.0, "gravity": -26.0, "size": Vector3.ONE * 0.24},
 	"dust": {"pool": 4, "max": 14, "life": 0.5, "speed": [2.0, 5.0], "spread": 85.0, "gravity": 1.5, "size": Vector3.ONE * 0.4, "soft": true},
@@ -71,6 +72,10 @@ var _sparkle_next := 0
 var _scrap_sparkle_frame := -1
 var _scrap_sparkle_in_frame := 0
 var _trail: MeshInstance3D
+# Transparent passes need explicit order even when they share a mesh.
+var _trail_ink := _trail_material(TRAIL_PRIORITY - 2)
+var _trail_fill := _trail_material(TRAIL_PRIORITY - 1)
+var _trail_shine := _trail_material()
 var _trail_points: Array = []
 var _lines: MeshInstance3D
 var _streaks: Array = []
@@ -952,7 +957,7 @@ func _on_scrap(amount: int, at: Vector3, _total: int) -> void:
 	p.emitting = true
 
 
-static func _trail_material() -> StandardMaterial3D:
+static func _trail_material(priority := TRAIL_PRIORITY) -> StandardMaterial3D:
 	var mat := StandardMaterial3D.new()
 	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	mat.vertex_color_use_as_albedo = true
@@ -961,24 +966,21 @@ static func _trail_material() -> StandardMaterial3D:
 	mat.blend_mode = BaseMaterial3D.BLEND_MODE_MIX
 	mat.depth_draw_mode = BaseMaterial3D.DEPTH_DRAW_DISABLED
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED
-	mat.render_priority = TRAIL_PRIORITY
+	mat.render_priority = priority
 	return mat
 
 
 func _build_trail() -> void:
-	var mat := _trail_material()
 	var juice: Node3D = player.juice_node()
 	_trail = MeshInstance3D.new()
 	_trail.name = "Trail"
 	_trail.mesh = ImmediateMesh.new()
-	_trail.material_override = mat
 	_trail.top_level = true
 	_trail.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	juice.add_child(_trail)
 	_lines = MeshInstance3D.new()
 	_lines.name = "SpeedLines"
 	_lines.mesh = ImmediateMesh.new()
-	_lines.material_override = mat
 	_lines.top_level = true
 	_lines.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	juice.add_child(_lines)
@@ -1045,7 +1047,7 @@ static func trail_near(point_m: float, ball_m: float) -> float:
 	return smoothstep(ball_m * TRAIL_NEAR.x, ball_m * TRAIL_NEAR.y, point_m)
 
 
-func _sample_trail_polyline(start_dist: float, samples: int, max_dist := 10.5) -> Array[Vector3]:
+func _sample_trail_polyline(start_dist: float, samples: int, ball_dist: float) -> Array[Vector3]:
 	var out: Array[Vector3] = []
 	if _trail_points.size() < 2:
 		return out
@@ -1054,7 +1056,7 @@ func _sample_trail_polyline(start_dist: float, samples: int, max_dist := 10.5) -
 	for i in range(1, _trail_points.size()):
 		total += (_trail_points[i][0] as Vector3).distance_to(_trail_points[i - 1][0] as Vector3)
 		cum.append(total)
-	var end_dist := minf(total, max_dist)
+	var end_dist := minf(total, minf(ball_dist * 0.42, TRAIL_REACH))
 	if end_dist <= start_dist + 0.35:
 		return out
 	var span := end_dist - start_dist
@@ -1089,33 +1091,33 @@ func _draw_trail(tier: int, horde_on := false) -> void:
 	var width: float = TRAIL_WIDTH[tier] * (0.45 if reduced else 1.0)
 	var tier_color: Color = SpeedTier.COLORS[tier]
 	var ball_dist := eye.distance_to(at)
-	var pts := _sample_trail_polyline(1.22, 22, minf(ball_dist * 0.72, 10.5))
+	var pts := _sample_trail_polyline(1.22, 22, ball_dist)
 	if pts.size() < 4:
 		return
 	_trail_had_surfaces = true
 	if reduced:
-		_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, width, tier_color, 0.30, 0.0, 0.0, false, false)
+		_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, width, tier_color, 0.30, 0.0, 0.0, false, _trail_fill)
 		return
 	var class_col: Color = player.class_color() if player != null and player.has_method("class_color") else Palette.AMBER
 	var cyan_col := Palette.ARC.lerp(class_col, 0.20)
 	var warm_col := Palette.AMBER.lerp(Palette.LEDGER_CREAM, 0.40)
-	var ink_border := 0.072 + 0.008 * float(tier)
+	var ink_border := 0.025
 	var sub_w := width * 0.64
-	# Two separated concentric arcs (upper warm gold-amber, lower turquoise/cream) with clean gap & balanced solid ink borders.
-	var off_cyan := -0.42
-	var off_gold := 0.56
-	_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, width + ink_border, Palette.CHARCOAL, 0.98, -0.014, off_cyan, true, true)
+	# Keep the two highlights on opposite sides of the shell.
+	var off_cyan := -0.72
+	var off_gold := 0.72
+	_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, width + ink_border, Palette.CHARCOAL, FlashGuard.alpha(0.78), -0.014, off_cyan, true, _trail_ink)
 	if not horde_on:
-		_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, sub_w + ink_border * 0.92, Palette.CHARCOAL, 0.98, -0.014, off_gold, true, true)
-	_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, width, cyan_col, FlashGuard.alpha(0.96), 0.012, off_cyan, true, false)
+		_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, sub_w + ink_border * 0.92, Palette.CHARCOAL, FlashGuard.alpha(0.78), -0.014, off_gold, true, _trail_ink)
+	_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, width, cyan_col, FlashGuard.alpha(0.96), 0.012, off_cyan, true, _trail_fill)
 	if not horde_on:
-		_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, width * 0.34, Palette.LEDGER_CREAM, FlashGuard.alpha(0.94), 0.022, off_cyan, true, false)
-	_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, sub_w, warm_col, FlashGuard.alpha(0.96), 0.012, off_gold, true, false)
+		_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, width * 0.34, Palette.LEDGER_CREAM, FlashGuard.alpha(0.94), 0.022, off_cyan, true, _trail_shine)
+	_emit_ribbon(mesh, pts, eye, cam_up, ball_dist, sub_w, warm_col, FlashGuard.alpha(0.96), 0.012, off_gold, true, _trail_fill)
 
 
-func _emit_ribbon(mesh: ImmediateMesh, pts: Array[Vector3], eye: Vector3, cam_up: Vector3, ball_dist: float, width: float, color: Color, peak_alpha: float, bias_toward_eye: float, perp_offset: float, crisp: bool, is_ink: bool) -> void:
+func _emit_ribbon(mesh: ImmediateMesh, pts: Array[Vector3], eye: Vector3, cam_up: Vector3, ball_dist: float, width: float, color: Color, peak_alpha: float, bias_toward_eye: float, perp_offset: float, crisp: bool, material: StandardMaterial3D) -> void:
 	var count := pts.size()
-	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP)
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLE_STRIP, material)
 	for i in count:
 		var p: Vector3 = pts[i]
 		var ahead_p: Vector3 = pts[maxi(i - 1, 0)]
@@ -1131,20 +1133,17 @@ func _emit_ribbon(mesh: ImmediateMesh, pts: Array[Vector3], eye: Vector3, cam_up
 		var u := 1.0 - float(i) / float(maxi(count - 1, 1))
 		var near_k := trail_near(dist, ball_dist)
 		var nose_taper := sin(clampf((1.0 - u) / 0.26, 0.0, 1.0) * (PI * 0.5)) if crisp else 1.0
-		var tail_taper := pow(u, 0.52 if is_ink else 0.72)
-		var near_w := (0.28 + 0.72 * near_k) if is_ink else (0.20 + 0.80 * near_k)
-		var width_taper := nose_taper * tail_taper * near_w
+		var width_taper := nose_taper * pow(u, 0.72) * (0.20 + 0.80 * near_k)
 		var side_vec := along.cross(eye_dir)
 		if side_vec.length_squared() < 0.000001:
 			side_vec = cam_up
 		var perp := side_vec.normalized()
 		if perp.dot(cam_up) < 0.0:
 			perp = -perp
-		var offset_world := perp * (perp_offset * (0.45 + 0.55 * u)) + Vector3.UP * 0.38
+		var offset_world := perp * (perp_offset * (0.76 + 0.24 * u)) + Vector3.UP * 0.38
 		var half_w := perp * (width * width_taper)
 		var base := p + offset_world + eye_dir * bias_toward_eye
-		var near_alpha := smoothstep(0.0, 0.24, near_k) if crisp else near_k
-		var fade := (peak_alpha * near_alpha) if crisp else (u * sqrt(u) * peak_alpha * near_k)
+		var fade := peak_alpha * near_k * (smoothstep(0.0, 0.55, u) if crisp else u * sqrt(u))
 		mesh.surface_set_color(Color(color.r, color.g, color.b, fade))
 		mesh.surface_add_vertex(base + half_w)
 		mesh.surface_set_color(Color(color.r, color.g, color.b, fade))
@@ -1166,7 +1165,7 @@ func _draw_lines(tier: int, delta: float) -> void:
 	var eye: Vector3 = camera.cam.global_position
 	var cam_up: Vector3 = camera.cam.global_basis.y
 	var ball_dist := eye.distance_to(at)
-	var wake_pts := _sample_trail_polyline(1.12, 20, minf(ball_dist * 0.68, 9.6))
+	var wake_pts := _sample_trail_polyline(1.12, 20, ball_dist)
 	if wake_pts.size() < 6:
 		return
 	while _streaks.size() < wanted:
@@ -1174,7 +1173,7 @@ func _draw_lines(tier: int, delta: float) -> void:
 		var upper := slot_idx % 2 == 0
 		var perp_dist := _rng.randf_range(0.84, 1.20) if upper else -_rng.randf_range(0.88, 1.24)
 		_streaks.append({"u": float(slot_idx) / float(maxi(wanted, 1)) * 0.56 + 0.06, "perp": perp_dist,
-			"span": _rng.randf_range(0.16, 0.24), "width": _rng.randf_range(0.042, 0.068), "accent": upper})
+			"span": _rng.randf_range(0.16, 0.24), "width": _rng.randf_range(0.025, 0.04), "accent": upper})
 	while _streaks.size() > wanted:
 		_streaks.pop_back()
 	var tier_color: Color = SpeedTier.COLORS[tier]
@@ -1223,18 +1222,17 @@ func _draw_lines(tier: int, delta: float) -> void:
 			"near_a": smoothstep(0.0, 0.26, near_k), "col": cyan_col if bool(streak["accent"]) else cream_col})
 	if shards.is_empty():
 		return
-	# Pass 1: crisp opaque comic ink contour behind every wake-aligned speed shard.
-	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _trail_ink)
 	for s in shards:
 		var eye_dir: Vector3 = s["eye_dir"]
 		var side_dir: Vector3 = s["side"]
 		var sdir: Vector3 = s["dir"]
-		var ink_w := (float(s["w"]) + 0.052) * side_dir
+		var ink_w := (float(s["w"]) + 0.015) * side_dir
 		var bias := -eye_dir * 0.015
-		var h: Vector3 = (s["head"] as Vector3) + sdir * 0.11 + bias
+		var h: Vector3 = (s["head"] as Vector3) + sdir * 0.04 + bias
 		var m: Vector3 = (s["mid"] as Vector3) + bias
-		var tl: Vector3 = (s["tail"] as Vector3) - sdir * 0.14 + bias
-		var ic := Color(Palette.CHARCOAL.r, Palette.CHARCOAL.g, Palette.CHARCOAL.b, 0.98 * float(s["near_a"]))
+		var tl: Vector3 = (s["tail"] as Vector3) - sdir * 0.05 + bias
+		var ic := Color(Palette.CHARCOAL.r, Palette.CHARCOAL.g, Palette.CHARCOAL.b, FlashGuard.alpha(0.78) * float(s["near_a"]))
 		mesh.surface_set_color(ic)
 		mesh.surface_add_vertex(h)
 		mesh.surface_set_color(ic)
@@ -1248,8 +1246,7 @@ func _draw_lines(tier: int, delta: float) -> void:
 		mesh.surface_set_color(ic)
 		mesh.surface_add_vertex(m - ink_w)
 	mesh.surface_end()
-	# Pass 2: vibrant inner turquoise/cream tapered dart fill inside the ink border.
-	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES, _trail_fill)
 	for s in shards:
 		var eye_dir: Vector3 = s["eye_dir"]
 		var side_dir: Vector3 = s["side"]
