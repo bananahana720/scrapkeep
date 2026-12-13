@@ -106,9 +106,9 @@ func size() -> int:
 
 
 func separation_for(pos: Vector3, radius: float, pad: float, exclude: Node3D) -> Vector3:
-	if _cells.is_empty():
+	if radius <= 0.0 or not is_finite(radius) or not is_finite(pad) or _cells.is_empty():
 		return Vector3.ZERO
-	var reach := radius + pad
+	var reach := radius + maxf(0.0, pad)
 	var r_sq := radius * radius
 	var min_cx := floori((pos.x - reach) * _inv_cell)
 	var max_cx := floori((pos.x + reach) * _inv_cell)
@@ -140,6 +140,11 @@ func separation_for(pos: Vector3, radius: float, pad: float, exclude: Node3D) ->
 
 
 func _candidates(left: float, top: float, right: float, bottom: float) -> Array:
+	if _all.is_empty() or not (left <= right and top <= bottom):
+		return []
+	var max_span := float(_all.size() + 1) * cell_size
+	if not (right - left <= max_span and bottom - top <= max_span):
+		return _all
 	var x0 := floori(left * _inv_cell)
 	var x1 := floori(right * _inv_cell)
 	var z0 := floori(top * _inv_cell)
@@ -165,36 +170,66 @@ static func _available(node: Node3D, include_dead := false) -> bool:
 	return not node.has_method("is_dead") or not node.is_dead()
 
 
+static func _before(a: Node3D, b: Node3D) -> bool:
+	var pa := a.global_position
+	var pb := b.global_position
+	if pa != pb:
+		return pa < pb
+	return a.get_instance_id() < b.get_instance_id()
+
+
 func query_radius(center: Vector3, radius: float, pad := 2.5, exclude: Object = null, include_dead := false) -> Array:
 	var out: Array = []
-	var r := maxf(0.0, radius) + maxf(0.0, pad)
+	if not (radius >= 0.0) or _cells.is_empty():
+		return out
+	var r := radius + maxf(0.0, pad)
 	var r2 := r * r
-	for node: Node3D in _candidates(center.x - r, center.z - r, center.x + r, center.z + r):
-		if node == exclude or not is_instance_valid(node):
+	var cx := center.x
+	var cz := center.z
+	for item in _candidates(cx - r, cz - r, cx + r, cz + r):
+		if item == exclude or not is_instance_valid(item):
 			continue
-		var d := node.global_position - center
-		if d.x * d.x + d.z * d.z <= r2 and _available(node, include_dead):
+		var node := item as Node3D
+		var p := node.global_position
+		var dx := p.x - cx
+		var dz := p.z - cz
+		if dx * dx + dz * dz <= r2 and _available(node, include_dead):
 			out.append(node)
 	return out
 
 
 func query_nearest_k(center: Vector3, radius: float, count: int, exclude: Array = []) -> Array[Node3D]:
-	if count <= 0 or _cells.is_empty():
+	if count <= 0 or not (radius >= 0.0) or _cells.is_empty():
 		return []
 	return nearest_in(_candidates(center.x - radius, center.z - radius, center.x + radius, center.z + radius), center, radius, count, exclude)
 
 
-static func nearest_in(candidates: Array, center: Vector3, radius: float, count: int, exclude: Array) -> Array[Node3D]:
+static func nearest_in(candidates: Array, center: Vector3, radius: float, count: int, exclude: Array = []) -> Array[Node3D]:
 	var near: Array[Node3D] = []
-	if count <= 0:
+	if count <= 0 or not (radius >= 0.0):
 		return near
 	var ds: Array[float] = []
 	var limit := radius * radius
-	for node: Node3D in candidates:
-		if not is_instance_valid(node):
+	var cx := center.x
+	var cy := center.y
+	var cz := center.z
+	for item in candidates:
+		if not is_instance_valid(item):
 			continue
-		var d := node.global_position.distance_squared_to(center)
-		if d > limit or not _available(node) or node in exclude:
+		var node := item as Node3D
+		if node == null:
+			continue
+		var p := node.global_position
+		# Cull clear misses at vector precision. Rank close calls using the same precision as cell bounds.
+		if p.distance_squared_to(center) > limit * 2.0:
+			continue
+		var dx := p.x - cx
+		var dy := p.y - cy
+		var dz := p.z - cz
+		var d := dx * dx + dy * dy + dz * dz
+		if not (d <= limit) or not _available(node) or node in exclude:
+			continue
+		if d == limit and near.size() == count and not _before(node, near[-1]):
 			continue
 		if count == 1:
 			if near.is_empty():
@@ -203,27 +238,33 @@ static func nearest_in(candidates: Array, center: Vector3, radius: float, count:
 				near[0] = node
 			limit = d
 			continue
-		var at := ds.bsearch(d, false)
-		if at < count:
-			near.insert(at, node)
-			ds.insert(at, d)
-			if near.size() > count:
-				near.pop_back()
-				ds.pop_back()
-			if near.size() == count:
-				limit = ds[-1]
+		var at := ds.bsearch(d, true)
+		while at < ds.size() and ds[at] == d and _before(near[at], node):
+			at += 1
+		if at >= count or (at < near.size() and near[at] == node):
+			continue
+		near.insert(at, node)
+		ds.insert(at, d)
+		if near.size() > count:
+			near.pop_back()
+			ds.pop_back()
+		if near.size() == count:
+			limit = ds[-1]
 	return near
 
 
 func query_aabb_xz(min_x: float, min_z: float, max_x: float, max_z: float, pad := 2.5, include_dead := false) -> Array:
 	var out: Array = []
+	if _cells.is_empty():
+		return out
 	var lo_x := minf(min_x, max_x) - pad
 	var hi_x := maxf(min_x, max_x) + pad
 	var lo_z := minf(min_z, max_z) - pad
 	var hi_z := maxf(min_z, max_z) + pad
-	for node: Node3D in _candidates(lo_x, lo_z, hi_x, hi_z):
-		if not is_instance_valid(node):
+	for item in _candidates(lo_x, lo_z, hi_x, hi_z):
+		if not is_instance_valid(item):
 			continue
+		var node := item as Node3D
 		var p := node.global_position
 		if p.x >= lo_x and p.x <= hi_x and p.z >= lo_z and p.z <= hi_z and _available(node, include_dead):
 			out.append(node)
