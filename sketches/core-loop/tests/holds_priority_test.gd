@@ -1,5 +1,6 @@
 extends SceneTree
 
+const BakeWarm := preload("res://src/presentation/bake_warm.gd")
 const Holds := preload("res://src/combat/holds.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
@@ -36,8 +37,21 @@ func _initialize() -> void:
 	var ctx := _Ctx.new()
 	ctx.events = GameEvents.new()
 	holds.setup(ctx)
-	var actual := [holds._lines.material_override.render_priority, holds._bracket_material.render_priority]
+	var actual := []
+	for line in holds.get_children():
+		actual.append(line.material_override.render_priority)
 	_check("materials use it", actual == [mine, mine], "line and bracket materials draw at %s" % [actual])
+	var holder := Node3D.new()
+	root.add_child(holder)
+	BakeWarm.warm_wave_shaders(holder)
+	var ready := false
+	for view in holder.get_children():
+		if view is MeshInstance3D and view.mesh is ImmediateMesh and view.mesh.get_surface_count() > 0:
+			var mat := view.material_override as StandardMaterial3D
+			if mat and mat.no_depth_test and mat.render_priority == mine and mat.shading_mode == BaseMaterial3D.SHADING_MODE_UNSHADED:
+				ready = true
+	_check("binding lines warm with the encounter", ready, "visible line mesh with the live material settings")
+	holder.free()
 	holds.free()
 	ctx.events.free()
 	print("holds_priority_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))

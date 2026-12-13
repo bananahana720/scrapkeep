@@ -168,10 +168,16 @@ func check_family() -> void:
 		check("queen hatch exposes core while open", rec.queen_hatch != null and is_equal_approx(rec.queen_hatch.rotation.z, -PI * 0.5))
 		check("other queen hatch stays closed", is_zero_approx(second.queen_hatch.rotation.z))
 	check("other stays closed", second.weak.scale.is_equal_approx(Vector3.ONE) and is_equal_approx(second.materials.ancient_light.emission_energy_multiplier, other._kit.SEAM_DIM))
+	var enamel: StandardMaterial3D = rec.materials.ancient_enamel
+	var other_enamel: StandardMaterial3D = second.materials.ancient_enamel
+	check("enamel ready but dark before damage", enamel.emission_enabled and is_zero_approx(enamel.emission_energy_multiplier))
 	warden.flash()
-	warden._update_flash(0.01)
-	hook._update_warden(rec)
-	check("damage flash isolated", rec.materials.ancient_enamel.emission_enabled and not second.materials.ancient_enamel.emission_enabled)
+	for dt in [0.01, 0.5]:
+		warden._update_flash(dt)
+		hook._update_warden(rec)
+		var power := enamel.emission_energy_multiplier
+		check("damage flash isolated", other_enamel.emission_enabled and is_zero_approx(other_enamel.emission_energy_multiplier))
+		check("enamel keeps its shader as the flash fades", enamel.emission_enabled and (power > 0.0 if dt < 0.1 else is_zero_approx(power)))
 	var point: Vector3 = warden.family_point_at()
 	check("open weak point hit contract", warden.plating_for("runner", warden.family_point()) == 0.0 and warden.weak_points().any(func(p): return p.id == warden.family_point() and p.at == point))
 	warden._posture.staggered = false

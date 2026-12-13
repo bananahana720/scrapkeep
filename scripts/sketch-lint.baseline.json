@@ -699,7 +699,6 @@
     "sketches/core-loop/tests/highdraft_tone_test.gd": 2,
     "sketches/core-loop/tests/highdraft_warden_bot_test.gd": 1,
     "sketches/core-loop/tests/hit_stop_ticks_test.gd": 1,
-    "sketches/core-loop/tests/holds_priority_test.gd": 2,
     "sketches/core-loop/tests/hook_chain_test.gd": 18,
     "sketches/core-loop/tests/hotwire_cue_test.gd": 4,
     "sketches/core-loop/tests/hotwire_k5_test.gd": 13,

@@ -40,6 +40,7 @@ const HighdraftFx := preload("res://src/presentation/highdraft_fx.gd")
 const PocketFog := preload("res://src/world/events/pocket_fog.gd")
 const CaveIns := preload("res://src/world/events/cave_ins.gd")
 const Flood := preload("res://src/world/flood.gd")
+const Holds := preload("res://src/combat/holds.gd")
 const Enemy := preload("res://src/combat/enemy.gd")
 const Effects := preload("res://src/combat/effects.gd")
 const ElementField := preload("res://src/build/element_field.gd")
@@ -488,7 +489,8 @@ static func warm_wave_shaders(holder: Node3D) -> int:
 	mats.append_array(PocketFog.warm_materials())
 	mats.append_array(CaveIns.warm_materials())
 	mats.append_array(Flood.warm_materials())
-	var count := 0
+	holder.add_child(Holds.warm_view())
+	var count := 1
 	for mat in mats:
 		if mat == null:
 			continue

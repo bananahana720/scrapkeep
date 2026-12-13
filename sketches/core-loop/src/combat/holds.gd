@@ -60,21 +60,31 @@ func setup(ctx_ref) -> void:
 	events.ultimate_started.connect(func(_id: String, _path: String, _from: Vector3, _to: Vector3, _seconds: float):
 		break_all("ultimate"))
 	events.stage_content_cleared.connect(func(_reason: String): clear())
-	_lines = MeshInstance3D.new()
-	_lines.mesh = ImmediateMesh.new()
-	var line_material := Palette.unshaded(Palette.HAZARD)
-	line_material.no_depth_test = true
-	line_material.render_priority = DRAW_PRIORITY
-	_lines.material_override = line_material
+	_lines = _stroke(Palette.HAZARD)
 	add_child(_lines)
-	_bracket = MeshInstance3D.new()
-	_bracket.mesh = ImmediateMesh.new()
-	_bracket_material = Palette.unshaded(Palette.ARC)
-	_bracket_material.no_depth_test = true
-	_bracket_material.render_priority = DRAW_PRIORITY
-	_bracket.material_override = _bracket_material
+	_bracket = _stroke(Palette.ARC)
+	_bracket_material = _bracket.material_override
 	_bracket.visible = false
 	add_child(_bracket)
+
+
+static func _stroke(color: Color) -> MeshInstance3D:
+	var view := MeshInstance3D.new()
+	var mat := Palette.unshaded(color)
+	mat.no_depth_test = true
+	mat.render_priority = DRAW_PRIORITY
+	view.mesh = ImmediateMesh.new()
+	view.material_override = mat
+	return view
+
+
+static func warm_view() -> MeshInstance3D:
+	var view := _stroke(Palette.HAZARD)
+	var mesh := view.mesh as ImmediateMesh
+	mesh.surface_begin(Mesh.PRIMITIVE_LINES)
+	_stripes(mesh, Vector3.ZERO, Vector3.RIGHT)
+	mesh.surface_end()
+	return view
 
 
 func immune() -> bool:

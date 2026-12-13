@@ -364,11 +364,6 @@ void fragment() {
 	_materials[key] = mat
 	if slot.begins_with("ancient_light") or slot == "ancient_enamel":
 		mat.get_rid()
-	if slot == "ancient_enamel" and not mat.emission_enabled:
-		var lit: StandardMaterial3D = mat.duplicate()
-		lit.emission_enabled = true
-		lit.get_rid()
-		_materials[key + ":lit"] = lit
 	return mat
 
 
@@ -3412,7 +3407,12 @@ func _paint_warden(root: Node, rec: Dictionary, kit := false) -> void:
 				if root.name != "HeartSurface":
 					key += "_jaw" if String(root.name).begins_with("Jaw") or String(root.name).begins_with("ArmourSegment") else "_base"
 			if not rec.materials.has(key):
-				rec.materials[key] = material(slot).duplicate() if slot in ["ancient_light", "ancient_enamel"] else material(slot)
+				var finish := material(slot).duplicate() as StandardMaterial3D if slot in ["ancient_light", "ancient_enamel"] else material(slot)
+				if slot == "ancient_enamel":
+					# Keep the same shader on first impact and at rest.
+					finish.emission_enabled = true
+					finish.emission_energy_multiplier = 0.0
+				rec.materials[key] = finish
 			Palette.override_surface(root, i, rec.materials[key])
 		if not String(root.name) in ["Housing", "Tower", "JawL", "JawR", "Body"]:
 			root.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
@@ -3463,9 +3463,8 @@ func _update_warden(rec: Dictionary) -> void:
 		rec["last_body_em"] = body_em
 		rec["last_body_em_e"] = body_em_e
 		enamel.albedo_color = Color.WHITE.lerp(body_mat.albedo_color, flash)
-		enamel.emission_enabled = flash > 0.0
 		enamel.emission = EventKinds.role_color("neutral") if not rec.jaws.is_empty() else body_em
-		enamel.emission_energy_multiplier = body_em_e
+		enamel.emission_energy_multiplier = body_em_e if flash > 0.0 else 0.0
 	var rim: StandardMaterial3D = rec.materials.ancient_light_jaw
 	var plate: StandardMaterial3D = look_node.plate_material
 	var cued: bool = warden.tint_state != ""
