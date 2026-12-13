@@ -2,6 +2,8 @@ extends SceneTree
 
 const Measurement := preload("res://tools/pattern_dps.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
+const Synergies := preload("res://src/build/synergies.gd")
+const Fabricators := preload("res://src/build/fabricators.gd")
 const Bolts := preload("res://src/combat/bolts.gd")
 const Combat := preload("res://src/combat/combat.gd")
 const Parts := preload("res://src/build/parts.gd")
@@ -50,7 +52,7 @@ const BUILD_SIZE := 6
 const SEED := 45
 # The runtime aborts a check function on a script error without failing the run, so every
 # check must report: fewer than this many verdicts is itself a failure.
-const EXPECTED_REPORTS := 45
+const EXPECTED_REPORTS := 46
 # The pilot heft the pull checks hold (combat.heft_override): a chaser (crawler, 1.4) is
 # lighter, a plated brute (heavy, 4.0) heavier.
 const PILOT_HEFT := 2.0
@@ -105,6 +107,7 @@ func _physics_process(_delta: float) -> bool:
 	_done = true
 	_check_default_mask()
 	_check_build_matches_shot()
+	_check_dormant_evolutions()
 	_check_drop_and_readout()
 	_check_carry()
 	_check_no_bolt_weapons()
@@ -142,6 +145,29 @@ func _hold(parts: Array, live_mask: int) -> void:
 	_game.tuning.set_value("shot_bits_live", live_mask)
 	_game.run.parts.assign(parts)
 	_build().recompute()
+
+
+func _check_dormant_evolutions() -> void:
+	var failures: Array = []
+	var checked := 0
+	var all := Synergies.all_evolutions_w52()
+	for into in all:
+		var pair: Array = all[into]
+		for missing in 2:
+			_hold([pair[0], pair[1], into], ShotBits.ALL)
+			if not Fabricators.can_scrap(pair[missing], _game.run):
+				continue
+			var result := Fabricators.scrap_part(_game.run, pair[missing], _build())
+			var remaining := [pair[1 - missing]]
+			for live in range(ShotBits.ALL + 1):
+				_game.tuning.set_value("shot_bits_live", live)
+				var expected := ShotBits.shot(_live_masks(remaining, live))
+				if not result.ok or into not in _game.run.parts or _build().shot_bits() != expected.bits \
+						or _build().dropped_shot_bits() != ShotBits.names(expected.dropped):
+					failures.append([into, pair[missing], live, _build().shot_bits(), expected.bits])
+				checked += 1
+	_report("scrapping an ingredient removes the evolved shot bits", checked >= 22 * (ShotBits.ALL + 1) and failures.is_empty(),
+		"%d scrap and mask pairs, first mismatches %s" % [checked, failures.slice(0, 5)])
 
 
 func _masks(parts: Array) -> Array:

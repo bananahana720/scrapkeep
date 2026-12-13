@@ -334,6 +334,8 @@ func _weapon_fires_bolts() -> bool:
 func _fold_shot_masks() -> void:
 	_shot_masks = []
 	for part_id in ctx.run.parts:
+		if not Synergies.evolution_live(part_id, ctx.run.parts):
+			continue
 		var d: Resource = Parts.def(part_id)
 		if d != null:
 			_shot_masks.append(int(d.bits))
