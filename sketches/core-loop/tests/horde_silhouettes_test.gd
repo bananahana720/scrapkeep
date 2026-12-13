@@ -95,6 +95,21 @@ func _run() -> void:
 	for tick in 6:
 		await physics_frame
 	_t.check("A moving proxy keeps its heading and position", _at(moved, steering) and not _at(old))
+	for i in 2:
+		var chaser = far[i]
+		var start: Vector3 = chaser.global_position
+		chaser.set_hitstop_frozen(false)
+		for tick in 36:
+			await physics_frame
+		chaser.set_hitstop_frozen(true)
+		var rig := chaser.visual_root().get_node("ChaserBody") as Node3D
+		var travel: Vector3 = chaser.global_position - start
+		travel.y = 0.0
+		var tier := Enemy.LodTier.MID if i == 0 else Enemy.LodTier.FAR
+		_t.check("A moving chaser faces its path at distance tier %d" % tier,
+			chaser.lod_tier == tier and travel.length() > 0.05 and -rig.global_basis.z.dot(travel.normalized()) > 0.99
+			and _at(chaser.global_position, rig))
+	moved = far[0].global_position
 	far[0].global_position = here + Vector3.RIGHT * 3.0
 	for tick in 12:
 		await physics_frame

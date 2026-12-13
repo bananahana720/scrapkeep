@@ -623,8 +623,17 @@ func _end_attack(next: int) -> void:
 	AttackBudget.release(self)
 
 
+func _move(delta: float, desired: Vector3) -> void:
+	# Moving the hull submits its proxy immediately, including scheduled FAR steps.
+	if lod_tier != LodTier.NEAR and desired != Vector3.ZERO and desired != _lod_steer and is_instance_valid(_mesh):
+		var local := global_basis.transposed() * desired
+		_mesh.rotation.y = atan2(-local.x, -local.z)
+	super._move(delta, desired)
+
+
 func proxy_transform() -> Transform3D:
-	return global_transform * _mesh.transform
+	# ReactionPivot only animates up close. Leave its last bob and recoil there.
+	return global_transform * _mesh.transform if is_instance_valid(_mesh) else global_transform
 
 
 func _pose() -> void:
