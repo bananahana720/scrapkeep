@@ -15,7 +15,10 @@ func height_at(point: Vector3) -> float:
 
 
 func height(x: float, z: float) -> float:
-	return height_at(Vector3(x, 0.0, z))
+	var flow = ctx.flow
+	if flow != null and flow.in_arena:
+		return height_at(Vector3(x, 0.0, z))
+	return ctx.terrain.height(x, z)
 
 
 func heights(points: PackedVector2Array) -> PackedFloat64Array:

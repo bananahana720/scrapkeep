@@ -28,6 +28,10 @@ const HALF := 200.0
 const STEP := 2.0
 const CELLS := int(2.0 * HALF / STEP)
 const SIDE := CELLS + 1
+const PARK_CELLS := ParkTerrain.CELLS
+const PARK_HALF := ParkTerrain.HALF
+const PARK_SIDE := ParkTerrain.SIDE
+const INV_STEP := 1.0 / STEP
 const PYLON_FACE := PylonBite.FACE
 const PARK_DEPTH := 5000.0
 
@@ -58,6 +62,13 @@ var _holes: Array[PackedByteArray] = []
 var _under: Array[PackedFloat32Array] = []
 var _cave_roofs := {}
 var _placement_holes := {}
+
+# Bind the current surface once. Distant movement and telegraphs read it every tick.
+var _sample_stage := 0
+var _sample_grid := PackedFloat32Array()
+var _sample_holes := PackedByteArray()
+var _sample_under := PackedFloat32Array()
+var _sample_roofs := false
 var _render: Array[Node3D] = []
 var _render_owner: Array[int] = []
 var last_use_usec := 0
@@ -340,6 +351,11 @@ func _show_render() -> void:
 
 
 func _free_stage(i: int) -> void:
+	if _sample_stage == i + 1:
+		_sample_stage = 0
+		_sample_grid = PackedFloat32Array()
+		_sample_holes = PackedByteArray()
+		_sample_under = PackedFloat32Array()
 	var slot := _render_owner.find(i)
 	if slot >= 0:
 		_render_owner[slot] = -1
@@ -459,10 +475,12 @@ func heights(points: PackedVector2Array) -> PackedFloat64Array:
 	out.resize(points.size())
 	if points.is_empty():
 		return out
-	var i := _ensure(stage)
-	var m = map()
+	if _sample_stage != stage or _sample_grid.is_empty():
+		_bind_samples()
+	var m = null
 	var ids: Array[String] = []
 	if not overlays.is_empty():
+		m = map()
 		var bounds := Rect2(points[0], Vector2.ZERO)
 		for p in points:
 			bounds = bounds.expand(p)
@@ -474,15 +492,10 @@ func heights(points: PackedVector2Array) -> PackedFloat64Array:
 				if centre.distance_to(nearest) > ParkMap.footprint_half_extents(site).length() + 0.01:
 					continue
 			ids.append(id)
-	var roofs = _cave_roofs.get(i)
-	var roofs_on: bool = roofs != null and not roofs.is_empty()
 	var has_ids := not ids.is_empty()
-	var heights_now: PackedFloat32Array = _heights[i]
-	var holes: PackedByteArray = _holes[i]
-	var under: PackedFloat32Array = _under[i]
 	for k in points.size():
 		var p := points[k]
-		var ground := _floor(i, p.x, p.y) if roofs_on else grid_height(heights_now, p.x, p.y, holes, under)
+		var ground := _floor(_sample_stage - 1, p.x, p.y) if _sample_roofs else grid_height(_sample_grid, p.x, p.y, _sample_holes, _sample_under)
 		var h := ground
 		if has_ids:
 			for id in ids:
@@ -491,11 +504,24 @@ func heights(points: PackedVector2Array) -> PackedFloat64Array:
 	return out
 
 
-func floor_height(x: float, z: float) -> float:
+func _bind_samples() -> void:
 	var i := stage - 1
 	if i < 0 or i >= _heights.size() or i >= _holes.size() or _heights[i].is_empty():
 		i = _ensure(stage)
-	return _floor(i, x, z)
+	_sample_stage = i + 1
+	_sample_grid = _heights[i]
+	_sample_holes = _holes[i] if _holes[i].has(1) else PackedByteArray()
+	_sample_under = _under[i]
+	var roofs = _cave_roofs.get(i)
+	_sample_roofs = roofs != null and not roofs.is_empty()
+
+
+func floor_height(x: float, z: float) -> float:
+	if _sample_stage != stage or _sample_grid.is_empty():
+		_bind_samples()
+	if _sample_roofs:
+		return _floor(_sample_stage - 1, x, z)
+	return grid_height(_sample_grid, x, z, _sample_holes, _sample_under)
 
 
 func drop_point(x: float, z: float, clearance := 1.8) -> Vector3:
@@ -937,12 +963,12 @@ static func grid_height(heights: PackedFloat32Array, x: float, z: float, holes :
 	var half := HALF
 	var cells := CELLS
 	var side := SIDE
-	if heights.size() == ParkTerrain.SIDE * ParkTerrain.SIDE:
-		half = ParkTerrain.HALF
-		cells = ParkTerrain.CELLS
-		side = ParkTerrain.SIDE
-	var gx := clampf((x + half) / STEP, 0.0, cells - 0.001)
-	var gz := clampf((z + half) / STEP, 0.0, cells - 0.001)
+	if heights.size() == PARK_SIDE * PARK_SIDE:
+		half = PARK_HALF
+		cells = PARK_CELLS
+		side = PARK_SIDE
+	var gx := clampf((x + half) * INV_STEP, 0.0, cells - 0.001)
+	var gz := clampf((z + half) * INV_STEP, 0.0, cells - 0.001)
 	var i := int(gx)
 	var j := int(gz)
 	if not holes.is_empty():

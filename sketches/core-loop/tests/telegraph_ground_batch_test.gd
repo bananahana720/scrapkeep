@@ -15,7 +15,8 @@ const EventGround := preload("res://src/world/events/event_ground.gd")
 # ring painted through it must be the ring painted point by point. In the arena the boss floor reads
 # each point, so the batch stays out.
 
-const TABLE := {"DEFS": [{"stage": 1, "world": 1, "map": "park_flume"}]}
+const TABLE := {"DEFS": [{"stage": 1, "world": 1, "map": "park_flume"},
+	{"stage": 2, "world": 2, "map": "spillway"}]}
 
 var _t := T.new("telegraph_ground_batch_test")
 
@@ -102,7 +103,29 @@ func _run() -> void:
 	_t.check("in the arena the batch stays out", ground.heights(points).is_empty())
 	var arena_ring = Telegraph.ring(world, ground, Threat.Type.INSTANT, at, 9.0)
 	_same_paint(arena_ring, "arena")
+	_check_stage_change(terrain)
 	quit(_t.verdict())
+
+
+func _check_stage_change(terrain) -> void:
+	terrain.overlays.clear()
+	var points := PackedVector2Array([Vector2.ZERO, Vector2(10.5, 21.25), Vector2(-42.5, 118.75)])
+	var initial: PackedFloat64Array = terrain.heights(points)
+	terrain.geometry_root(2)
+	for stage in [2, 1]:
+		terrain.stage = stage
+		var parts: Dictionary = terrain.stage_floor_parts(stage)
+		var expected := PackedFloat64Array()
+		for p in points:
+			expected.append(Terrain.floor_from_parts(parts, p.x, p.y))
+		_t.check("stage %d has its own floor" % stage, (initial == expected) == (stage == 1))
+		if stage == 2:
+			_t.eq("a new ring reads the next stage", terrain.heights(points), expected)
+		var marks := PackedFloat64Array()
+		for p in points:
+			marks.append(terrain.height(p.x, p.y))
+		_t.eq("single marks use stage %d's floor" % stage, marks, expected)
+		_t.eq("rings follow the same surface", terrain.heights(points), marks)
 
 
 # heights() against height() point by point; answers how many points an overlay raised.
