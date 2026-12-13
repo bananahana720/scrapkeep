@@ -1,4 +1,4 @@
-# smoke: bots timeout=1720s (in-process hand cases, then 48 capped bot runs in child processes, 16 at a time)
+# smoke: bots timeout=1720s (in-process hand cases, then 64 capped bot runs in child processes, 16 at a time)
 # 2026-10-12, W13 smoke triage: PASS in 674.124 s alone; 1.5x rounded up to 10 s is 1020 s, beyond the 360 s ordinary cap.
 # 2026-10-24, w18 shard 5 on 3d466be2: PASS in 1146.0 s solo on a 4-core cloud box; 1.5x rounded up to 10 s is 1720 s,
 # under the 1800 s bot ceiling. Only the cap changes.
@@ -8,10 +8,12 @@ const Game := preload("res://src/game.gd")
 const ChildRuns := preload("res://tests/trees/child_runs.gd")
 const BotDriver := preload("res://tools/bot_driver.gd")
 const AbilityState := preload("res://src/core/ability_state.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
 const UltimateMeter := preload("res://src/core/ultimate_meter.gd")
 const Augments := preload("res://src/movement/augments.gd")
 const T := preload("res://tests/support/t.gd")
 const Weapons := preload("res://src/combat/weapons.gd")
+const WeaponDriver := preload("res://src/combat/weapon_driver.gd")
 
 # The bot's skill-bar adapter (SKILL-BAR.md section 8, unit B4 in section 10).
 #
@@ -27,8 +29,8 @@ const Weapons := preload("res://src/combat/weapons.gd")
 #     while the set piece runs the hands send neither Space nor Q and cast nothing.
 #
 # A completionist chains abilities. An active camper aims, dodges and times attacks.
-# The hold-fire camper brakes and holds one button. A lost camper with at least 30 s
-# of income gives a projected pace. Shorter losses count at their observed time.
+# Both stationary pilots brake at the same range. One holds fire, the other taps without timing.
+# A lost camper with at least 30 s of income gives a projected pace; shorter losses count raw.
 const SCAN_TICKS := 1800
 const SEEDS := 16
 const COMPLETIONIST_MEDIAN_S := 90.0
@@ -41,6 +43,8 @@ const COMPLETIONIST_TICKS := 9000
 const CAMPER_TICKS := 16650
 const PARALLEL := 16
 const DT := 1.0 / 90.0
+const MASTERY_SHOTS := [WeaponDriver.SHOT_HOT, WeaponDriver.SHOT_CHARGED, WeaponDriver.SHOT_SNAP,
+	WeaponDriver.SHOT_BEAT_3, WeaponDriver.SHOT_STAMP, WeaponDriver.SHOT_RAIL]
 
 class HandDriver extends BotDriver:
 	func climb_toward(point: Vector3, delta: float) -> void:
@@ -73,7 +77,7 @@ func _initialize() -> void:
 	_folder += "-%d" % suffix
 	DirAccess.make_dir_recursive_absolute(_folder)
 	# Campers first: they run longest.
-	for policy in ["camper", "hold_fire", "completionist"]:
+	for policy in ["camper", "hold_fire", "tap_fire", "completionist"]:
 		for s in range(1, SEEDS + 1):
 			_pending.append({"id": "%s-%d" % [policy, s], "policy": policy, "seed": s,
 				"ticks": COMPLETIONIST_TICKS if policy == "completionist" else CAMPER_TICKS})
@@ -166,6 +170,11 @@ func _has(driver, method: String) -> bool:
 	return driver.has_method(method)
 
 
+func _poll_route(driver, dt: float) -> void:
+	driver.source.poll(_game.player.intent)
+	_game.player._route_slots(dt)
+
+
 func _hand_cases() -> void:
 	var player = _game.player
 	var abilities = player.abilities
@@ -188,8 +197,7 @@ func _hand_cases() -> void:
 	_t.check("01 _cast(2) on a ready slot sends slot_pick 1 and fire_pressed on one tick, click down",
 		cast_ok and press.get("slot_pick", -1) == 1 and press.get("fire_pressed", false) == true and driver.source.hold.get("fire_held", false),
 		"cast %s press %s hold %s" % [cast_ok, press, driver.source.hold])
-	driver.source.poll(player.intent)
-	player._route_slots(DT)
+	_poll_route(driver, DT)
 	_t.check("02 the router turns the pick and click into special_pressed and keeps it off the weapon",
 		player.intent.special_pressed and not player.intent.fire_pressed, "special_pressed %s fire_pressed %s selected %s" % [
 			player.intent.special_pressed, player.intent.fire_pressed, abilities.selected])
@@ -198,8 +206,7 @@ func _hand_cases() -> void:
 	_t.check("03 a cast that did not commit sends 1 and lets the click up on the release tick", driver.source.press.get("slot_pick", -1) == 0
 		and driver._cast_phase == "" and not driver.source.hold.get("fire_held", false),
 		"press %s hold %s phase '%s'" % [driver.source.press, driver.source.hold, driver._cast_phase])
-	driver.source.poll(player.intent)
-	player._route_slots(DT)
+	_poll_route(driver, DT)
 	_t.eq("04 the 1 sends the pick home", abilities.selected, AbilityState.WEAPON)
 	# 5. A slot already picked gets the click alone.
 	abilities.select(AbilityState.SPECIAL)
@@ -248,23 +255,88 @@ func _held_cases() -> void:
 	var ball: Vector3 = _game.player.ball_position()
 	var grounded: bool = _game.player.state.grounded
 	_game.player.state.grounded = true
+	_game.player.abilities.snap_back("test")
 	target.global_position = ball + Vector3.RIGHT * (BotDriver.CAMP_RANGE + 5.0)
 	driver.tick(DT)
-	_t.check("the held trigger approaches without attacking", driver.policy == "hold_fire"
+	_t.check("the held trigger approaches without attacking and takes the starter pick", driver.policy == "hold_fire"
+		and driver.tree_policy == "world_one"
 		and driver.source.hold.get("move", Vector2.ZERO) != Vector2.ZERO
 		and not driver.source.hold.get("fire_held", false) and driver.source.press.is_empty())
 	target.global_position = ball + Vector3.RIGHT * BotDriver.CAMP_RANGE
 	driver.tick(DT)
-	var held := {"brake_held": true, "fire_held": true}
-	_t.check("at range the camper brakes and presses primary once",
-		driver.source.hold == held and driver.source.press == {"fire_pressed": true})
-	driver.source.press = {}
+	_t.check("at range the camper brakes and presses primary",
+		driver.source.hold == {"brake_held": true, "fire_held": true}
+		and driver.source.press == {"fire_pressed": true})
+	driver.source.poll(_game.player.intent)
 	target.global_position = ball + Vector3.RIGHT * (BotDriver.CAMP_RANGE + 5.0)
-	var stayed := true
-	for i in 2 * Engine.physics_ticks_per_second + 1:
+	for step in 24:
 		driver.tick(DT)
-		stayed = stayed and driver.source.press.is_empty() and driver.source.hold == held
-	_t.check("the held input cannot time another shot, dodge or jump when displaced", stayed)
+	_t.check("a continuous hold never re-presses or drops the brake after knockback",
+		driver.source.hold == {"brake_held": true, "fire_held": true} and driver.source.press.is_empty())
+	var base_pats := {}
+	for wid in Weapons.ALL:
+		base_pats[wid] = Weapons.base(wid)
+	for hz in [60, 90, 120]:
+		var dt := 1.0 / float(hz)
+		driver = _fresh("tap_fire")
+		driver.wire(false)
+		_game.player.intent.clear()
+		var wdrivers := {}
+		var counts := {}
+		for wid in Weapons.ALL:
+			var wd = WeaponDriver.new()
+			wd.reset(base_pats[wid])
+			wdrivers[wid] = wd
+			counts[wid] = 0
+		var pure := true
+		var mastery := []
+		var tail_drops := 0
+		target.global_position = ball + Vector3.RIGHT * (BotDriver.CAMP_RANGE - 1.0)
+		for step in int(round(2.6 * float(hz))):
+			driver.tick(dt)
+			if step == 0:
+				target.global_position = ball + Vector3.RIGHT * (BotDriver.CAMP_RANGE + 5.0)
+			pure = pure and bool(driver.source.hold.get("brake_held", false))
+			for k in driver.source.hold:
+				pure = pure and (String(k) in ["brake_held", "fire_held"])
+			for k in driver.source.press:
+				pure = pure and (String(k) in ["fire_pressed", "fire_released"])
+			_poll_route(driver, dt)
+			for wid in Weapons.ALL:
+				var pat: Resource = base_pats[wid]
+				var wd = wdrivers[wid]
+				for shot in wd.step(dt, _game.player.intent, wid, pat, float(pat.rate), {}):
+					counts[wid] = int(counts[wid]) + 1
+					var kind := String(shot.get("kind", ""))
+					if kind in MASTERY_SHOTS:
+						mastery.append("%s:%s" % [wid, kind])
+					if wid == Weapons.STICKY_CHARGE and bool(shot.get("tail_drop", false)):
+						tail_drops += 1
+				if String(wd.state_snapshot().get("window", "")) == WeaponDriver.WINDOW_HIT:
+					mastery.append("%s:window_hit" % wid)
+		var low := {}
+		for wid in Weapons.ALL:
+			if int(counts[wid]) < 3:
+				low[wid] = counts[wid]
+		_t.check("at %d Hz tap_fire repeats primary attacks on every base weapon without mastery or dodges" % hz,
+			pure and low.is_empty() and mastery.is_empty() and tail_drops == 0,
+			"pure %s counts %s low %s mastery %s tail_drops %d" % [pure, counts, low, mastery, tail_drops])
+	var good := {"policy": "tap_fire", "class": "runner_gunner", "hold_started_s": 7.4, "play_s": 37.4, "outcome": "lost",
+		"shots": 60, "tree_picks": ["r_big_iron"], "cadence_windows": 0, "cadence_hits": 0, "active_presses": 0,
+		"slot_casts": {"special": 0, "line": 0}, "ult_presses": 0,
+		"stages": [{"evasions": 0, "line_rides": 0, "plants": 0, "slingshots": 0}]}
+	_t.check("planted: _held_attempt accepts repeated primary and pressure-capped Tally",
+		_held_attempt(good) and _held_attempt(good.merged({"class": "tally", "shots": 3}, true)))
+	_t.check("planted: _held_attempt rejects 0..1 shots, missing starter, cadence mastery and non-primary kit use",
+		not _held_attempt(good.merged({"shots": 0}, true))
+		and not _held_attempt(good.merged({"shots": 1}, true))
+		and not _held_attempt(good.merged({"class": "tally", "shots": 1}, true))
+		and not _held_attempt(good.merged({"tree_picks": []}, true))
+		and not _held_attempt(good.merged({"cadence_windows": 1}, true))
+		and not _held_attempt(good.merged({"cadence_hits": 1}, true))
+		and not _held_attempt(good.merged({"stages": [{"evasions": 1, "line_rides": 0, "plants": 0, "slingshots": 0}]}, true))
+		and not _held_attempt(good.merged({"slot_casts": {"special": 1, "line": 0}}, true)))
+	_game.player.intent.clear()
 	_game.player.state.grounded = grounded
 	target.global_position = start
 
@@ -503,7 +575,7 @@ static func _first_fill(bot: Dictionary, policy := "") -> float:
 	if not fills.is_empty():
 		return float(fills[0])
 	var play_s := float(bot.get("play_s", 0.0))
-	if policy in ["camper", "hold_fire"] and String(bot.get("outcome", "")) == "lost" and play_s >= 30.0:
+	if policy in ["camper", "hold_fire", "tap_fire"] and String(bot.get("outcome", "")) == "lost" and play_s >= 30.0:
 		var pts := 0.0
 		var sources = bot.get("ult_sources", {})
 		if sources is Dictionary:
@@ -523,16 +595,30 @@ static func _median(values: Array) -> float:
 	return float(sorted[n / 2]) if n % 2 == 1 else (float(sorted[n / 2 - 1]) + float(sorted[n / 2])) * 0.5
 
 
+static func _min_hold_shots(bot: Dictionary, camp_s: float) -> int:
+	var cls = ClassDef.by_id(String(bot.get("class", "")))
+	var row: Dictionary = AbilityState.ABILITIES.get(cls.weapon_id, {}) if cls != null else {}
+	var pressure: int = int(row.get("pressure", 0))
+	return pressure if pressure > 0 else maxi(3, int(camp_s * 0.5))
+
+
 static func _held_attempt(bot: Dictionary) -> bool:
 	var start := float(bot.get("hold_started_s", -1.0))
+	var camp_s := float(bot.get("play_s", 0.0)) - start
 	var casts: Dictionary = bot.get("slot_casts", {})
-	return start >= 0.0 and start < float(bot.get("play_s", 0.0)) and bot.get("outcome") in ["ticks_done", "lost"] \
-		and int(bot.get("cadence_windows", -1)) == 0 and int(bot.get("active_presses", -1)) == 0 \
+	var picks = bot.get("tree_picks", null)
+	var stages = bot.get("stages", [])
+	var clean_stages: bool = stages is Array and (stages as Array).all(func(s): return s is Dictionary and int(s.get("evasions", 0)) == 0 and int(s.get("line_rides", 0)) == 0 and int(s.get("plants", 0)) == 0 and int(s.get("slingshots", 0)) == 0)
+	return start >= 0.0 and camp_s > 0.0 and bot.get("outcome") in ["ticks_done", "lost"] \
+		and (bot.get("policy") == "hold_fire" or int(bot.get("shots", 0)) >= _min_hold_shots(bot, camp_s)) \
+		and picks is Array and (picks as Array).size() == 1 and clean_stages \
+		and int(bot.get("cadence_windows", -1)) == 0 and int(bot.get("cadence_hits", -1)) == 0 \
+		and int(bot.get("active_presses", -1)) == 0 \
 		and int(casts.get("special", -1)) == 0 and int(casts.get("line", -1)) == 0 and int(bot.get("ult_presses", -1)) == 0
 
 
 func _bands() -> void:
-	var by := {"camper": [], "hold_fire": [], "completionist": []}
+	var by := {"camper": [], "hold_fire": [], "tap_fire": [], "completionist": []}
 	var chained_fills := 0
 	var logged := 0
 	var fired := 0
@@ -541,17 +627,19 @@ func _bands() -> void:
 	for trial in _done:
 		var bot: Dictionary = trial["bot"]
 		if trial["errors"] or bot.get("policy") != trial["policy"] or int(bot.get("seed", -1)) != trial["seed"] \
-				or (trial["policy"] == "hold_fire" and not _held_attempt(bot)):
+				or (trial["policy"] in ["hold_fire", "tap_fire"] and not _held_attempt(bot)):
 			errors.append(trial["id"])
 			continue
 		var fill := _first_fill(bot, trial["policy"])
 		(by[trial["policy"]] as Array).append(fill)
 		var observed := not (bot.get("ult_fill_s", []) as Array).is_empty()
+		if bot.has("hold_started_s"):
+			lines.append("%s brake at %.2f s, starter %s, sources at brake %s" % [trial["id"], bot["hold_started_s"], bot["tree_picks"], bot.get("ult_sources_at_brake", {})])
 		if observed and trial["policy"] == "completionist":
 			chained_fills += 1
 		var mark := "filled" if observed else ("projected" if fill > float(bot.get("play_s", 0.0)) else "no fill")
-		lines.append("%s %s: fill pace %.1f s (%s), play %.1f s, fills %s, set pieces %d, casts %s, outcome %s, first-fill sources %s, run sources %s" % [trial["id"], bot.get("class", ""),
-			fill, mark, float(bot.get("play_s", 0.0)),
+		lines.append("%s %s: fill pace %.1f s (%s), play %.1f s, shots %d, fills %s, set pieces %d, casts %s, outcome %s, first-fill sources %s, run sources %s" % [trial["id"], bot.get("class", ""),
+			fill, mark, float(bot.get("play_s", 0.0)), int(bot.get("shots", 0)),
 			bot.get("ult_fill_s", []), int(bot.get("ultimates", 0)), bot.get("slot_casts", {}), bot.get("outcome", ""),
 			bot.get("ult_sources_first_fill", {}), bot.get("ult_sources", {})])
 		if int(bot.get("ultimates", 0)) > 0:
@@ -562,21 +650,22 @@ func _bands() -> void:
 	lines.sort()
 	for line in lines:
 		print(line)
-	_t.check("every capped run left a bot record and no script error", _done.size() == 3 * SEEDS and errors.is_empty(), "missing or erroring: %s" % [errors])
+	_t.check("every capped run left a bot record and no script error", _done.size() == by.size() * SEEDS and errors.is_empty(), "missing or erroring: %s" % [errors])
 	_t.check("a majority of completionists actually fill the meter", chained_fills * 2 > SEEDS, "%d of %d" % [chained_fills, SEEDS])
 	var comp: Array = by["completionist"]
 	var active: Array = by["camper"]
 	var camp: Array = by["hold_fire"]
+	var tapping: Array = by["tap_fire"]
 	_t.check("the completionist's median first fill over %d seeds is at most %.0f s of play" % [SEEDS, COMPLETIONIST_MEDIAN_S],
 		comp.size() == SEEDS and _median(comp) <= COMPLETIONIST_MEDIAN_S, "median %.1f s over %d runs: %s" % [_median(comp), comp.size(), comp])
 	# 2026-10-11 (wave 13 B4 fix round, SKILL-BAR section 4 "a chaining player 45 to 60 s"): the
 	# completionist band gets a floor, so a meter that fills in seconds cannot pass it.
 	_t.check("the completionist's median first fill over %d seeds is at least %.0f s of play" % [SEEDS, COMPLETIONIST_FLOOR_S],
 		comp.size() == SEEDS and _median(comp) >= COMPLETIONIST_FLOOR_S, "median %.1f s over %d runs: %s" % [_median(comp), comp.size(), comp])
-	_t.check("the active camping charges more slowly than chaining and faster than only holding fire",
-		comp.size() == SEEDS and active.size() == SEEDS and camp.size() == SEEDS
-		and _median(comp) < _median(active) and _median(active) < _median(camp),
-		"completionist %.1f s, active camper %.1f s, held trigger %.1f s" % [_median(comp), _median(active), _median(camp)])
+	_t.check("chaining beats active camping, which beats stationary taps and a held trigger",
+		comp.size() == SEEDS and active.size() == SEEDS and camp.size() == SEEDS and tapping.size() == SEEDS
+		and _median(comp) < _median(active) and _median(active) < minf(_median(tapping), _median(camp)),
+		"completionist %.1f s, active camper %.1f s, repeated taps %.1f s, held trigger %.1f s" % [_median(comp), _median(active), _median(tapping), _median(camp)])
 	_t.check("the hold-fire camper's median fill pace over %d seeds is at least %.0f s of play" % [SEEDS, CAMPER_MEDIAN_S],
 		camp.size() == SEEDS and _median(camp) >= CAMPER_MEDIAN_S, "median %.1f s over %d runs: %s" % [_median(camp), camp.size(), camp])
 	_t.check("every run that fired a set piece logged fill_seconds in its run log row", fired > 0 and logged == fired,

@@ -20,11 +20,13 @@ const BotFairness := preload("res://tools/bot_fairness.gd")
 const BotLoops := preload("res://tools/bot_loops.gd")
 
 
-const POLICIES := ["skipper", "completionist", "random", "camper", "hold_fire", "traversal", "orbit", "terrain"]
+const POLICIES := ["skipper", "completionist", "random", "camper", "hold_fire", "tap_fire", "traversal", "orbit", "terrain"]
 const GATE_HUNT := 140.0
 const PROFILES := {"brawler": "completionist", "camper": "camper", "skipper": "skipper"}
 const CAMP_RANGE := 30.0
 const CAMP_NEAR := 12.0
+const CAMP_TAP_MS := 200
+const CAMP_DOWN_MS := 150
 const TRAVERSE_REACTION := 0.15
 const TRAVERSE_PRESS_GAP := 0.4
 const TRAVERSE_REACHED := 12.0
@@ -302,6 +304,7 @@ var _note := {}
 var _goal := ""
 var _camp_backing := false
 var _hold_started_s := -1.0
+var _at_brake := {}
 var _activity := ""
 var _caches_seen := {}
 var _rib_spot := {}
@@ -807,6 +810,7 @@ func _end(why: String) -> void:
 
 func _on_stage_entered(stage: int, _retry: bool) -> void:
 	_hold_started_s = -1.0
+	_at_brake = {}
 	_plate_hand = {}
 	_clear_chain_hand()
 	_active_wait = 0.0
@@ -1303,7 +1307,7 @@ static func _along(line: Array, spawn: Vector3, axis: Vector2) -> float:
 
 
 func _roam(delta: float) -> void:
-	if policy == "hold_fire":
+	if policy in ["hold_fire", "tap_fire"]:
 		_hold_fire(game.flow.warden, delta)
 		return
 	if policy == "completionist" and _chain_phase != "":
@@ -1522,7 +1526,7 @@ func _gate_presses() -> void:
 	press_ticks.append(ticks)
 
 
-# Hold the trigger at the first firing position, even when a hit knocks us away.
+# Stay on the brake at the first firing position, even when knocked away.
 func _hold_fire(target: Node3D, delta: float) -> void:
 	if not is_instance_valid(target):
 		source.hold = {}
@@ -1536,8 +1540,15 @@ func _hold_fire(target: Node3D, delta: float) -> void:
 			source.hold = {"move": _world_to_stick(_around_walls(ball, toward).normalized())}
 			return
 		_hold_started_s = _play_clock
+		_at_brake = _meter_sources()
+	var was_down: bool = bool(source.hold.get("fire_held", false))
+	var elapsed := _play_clock - _hold_started_s
+	var down := policy == "hold_fire" or roundi(elapsed * 1000.0) % CAMP_TAP_MS < CAMP_DOWN_MS
+	if down and not was_down:
 		source.press["fire_pressed"] = true
-	source.hold = {"fire_held": true, "brake_held": true}
+	elif was_down and not down:
+		source.press["fire_released"] = true
+	source.hold = {"brake_held": true, "fire_held": true} if down else {"brake_held": true}
 
 
 func _camper(target: Node3D, delta: float) -> void:
@@ -5431,8 +5442,9 @@ func record(wall_seconds: float) -> Dictionary:
 		"ult_fill_s": _fills, "play_s": snappedf(_play_clock, 0.01),
 		"ult_sources": _meter_sources(), "ult_sources_first_fill": _first_fill_sources,
 	}
-	if policy == "hold_fire":
+	if policy in ["hold_fire", "tap_fire"]:
 		row["hold_started_s"] = _hold_started_s
+		row["ult_sources_at_brake"] = _at_brake
 	if late_offer_policy != "":
 		row["late_offer"] = {"policy": late_offer_policy, "tree_picks": tree_picks.size()}
 		row["late_offer"].merge(late_offer_counts)
