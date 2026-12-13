@@ -110,6 +110,7 @@ func teleport(to: Vector3, new_velocity: Vector3) -> void:
 		push_warning("rigid_ball: teleport to a non-finite point refused")
 		return
 	_touching.clear()
+	recent_velocities.clear()
 	_pending_position = to
 	# A frozen RigidBody3D acts like a static body and reads linear_velocity as a conveyor speed.
 	# Deferred reset_physics_interpolation prevents a streak from the old spot before the next draw.
@@ -288,6 +289,9 @@ func _publish_kit(body_state: PhysicsDirectBodyState3D) -> void:
 		var facts: Array = kit.facts.duplicate()
 		kit.facts.clear()
 		for fact in facts:
+			if fact[0] == "blink_used":
+				# On the far side, the old approach would score a hit as we leave.
+				recent_velocities.clear()
 			kit_fact.emit(fact[0], fact[1])
 
 
