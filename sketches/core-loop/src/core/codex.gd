@@ -448,16 +448,13 @@ func _append_line_now(path: String, text: String) -> bool:
 
 
 func _read_disk(path: String) -> Dictionary:
-	if not FileAccess.file_exists(path):
-		return {"state": "missing"}
-	var file := FileAccess.open(path, FileAccess.READ)
-	if file == null:
-		var err := FileAccess.get_open_error()
-		return {"state": "io_error", "error": int(err) if err != OK else int(FAILED)}
-	var parsed = SafeStore.parse(file.get_as_text(), TYPE_DICTIONARY)
-	file.close()
-	if parsed == null:
+	var read := SafeStore.read_json(path)
+	var state: String = read["state"]
+	if state == "missing" or state == "io_error":
+		return read
+	if state != "ok":
 		return {"state": "unreadable"}
+	var parsed: Dictionary = read["doc"]
 	if parsed.has("schema"):
 		var s = parsed["schema"]
 		if not SafeStore.is_count(s):

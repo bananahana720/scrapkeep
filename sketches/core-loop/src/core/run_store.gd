@@ -10,6 +10,7 @@ const MAX_SAFE_INT := SafeStore.MAX_SAFE_INT
 const REFUSED_NEWER := "newer_schema"
 const REFUSED_QUARANTINE := "quarantine_failed"
 const REFUSED_CHANGED := "changed_on_disk"
+const REFUSED_READ := "read_failed"
 const REFUSED_BACKUP := "backup_failed"
 const REFUSED_WRITE := "write_failed"
 const REFUSED_ENDED := "run_ended"
@@ -18,6 +19,7 @@ const SENTENCES := {
 	REFUSED_NEWER: "This run was saved by a newer version of the game; update it to continue.",
 	REFUSED_QUARANTINE: "The saved run is damaged and could not be set aside, so nothing will be saved until it is removed.",
 	REFUSED_CHANGED: "The saved run was damaged, so it was set aside and cannot be continued.",
+	REFUSED_READ: "Can't read the saved run right now. Try again.",
 	REFUSED_ENDED: "Your last run is over; start a new one.",
 }
 
@@ -49,12 +51,17 @@ func owns_run(run_id: String) -> bool:
 
 func load() -> Dictionary:
 	var set_aside := refusal == REFUSED_CHANGED
-	last_error = ""
-	refusal = ""
-	_backup_path = ""
-	_backup_bytes = PackedByteArray()
 	var read := _read()
 	var state: String = read["state"]
+	last_error = ""
+	refusal = ""
+	if state == "io_error":
+		refusal = REFUSED_READ
+		_refusal_why = read["why"]
+		last_error = read["why"]
+		return {}
+	_backup_path = ""
+	_backup_bytes = PackedByteArray()
 	if state == "missing":
 		_bind("empty", 0)
 		if set_aside:
@@ -95,14 +102,14 @@ func load() -> Dictionary:
 
 
 func save(doc: Dictionary) -> String:
-	return _write_slot(doc, false, false)
+	return _write_slot(doc, false)
 
 
-func replace(doc: Dictionary, keep_backup := true) -> String:
-	return _write_slot(doc, true, keep_backup)
+func replace(doc: Dictionary) -> String:
+	return _write_slot(doc, true)
 
 
-func _write_slot(doc: Dictionary, replacing: bool, keep_backup: bool) -> String:
+func _write_slot(doc: Dictionary, replacing: bool) -> String:
 	last_error = ""
 	if SAVE_BLOCKERS.has(refusal):
 		last_error = "not saving: %s" % _refusal_why
@@ -117,6 +124,9 @@ func _write_slot(doc: Dictionary, replacing: bool, keep_backup: bool) -> String:
 	if state == "newer":
 		_refuse(REFUSED_NEWER, read["why"])
 		return REFUSED_NEWER
+	if state == "io_error":
+		last_error = "not saving: %s" % read["why"]
+		return REFUSED_READ
 	if state != "missing" and state != "ok" and state != "tombstone":
 		last_error = "not saving: %s changed since it was loaded (%s)" % [path, read["why"]]
 		return REFUSED_CHANGED
@@ -127,26 +137,14 @@ func _write_slot(doc: Dictionary, replacing: bool, keep_backup: bool) -> String:
 			last_error = "not saving: another run now owns %s" % path
 			return REFUSED_ENDED
 		replacing = false
-		keep_backup = false
 	if replacing:
 		if (_slot == "run" and doc_id == _run_id(_doc)) \
 				or (state == "tombstone" and doc_id == String(read.get("ended_id", ""))) \
 				or (_slot == "tombstone" and doc_id == _ended_id):
 			last_error = "not saving: the run in %s was already ended" % path
 			return REFUSED_ENDED
-		var held := _read_prev()
-		if held["state"] == "ok" and _run_id(held["run"]) == doc_id:
-			last_error = "not saving: run %s is kept in %s.prev" % [doc_id, path]
-			return REFUSED_ENDED
-		if keep_backup and state == "ok":
-			if held["state"] == "newer":
-				last_error = "kept the newer-schema %s.prev: %s" % [path, held["why"]]
-				return REFUSED_BACKUP
-			if DirAccess.dir_exists_absolute(prev_path):
-				last_error = "could not keep the old run as %s.prev: path is a directory" % path
-				return REFUSED_BACKUP
 	elif state == "missing":
-		if _slot == "tombstone" or _slot == "run" or _prev_holds_run(doc_id):
+		if _slot == "tombstone" or _slot == "run":
 			last_error = "not saving: the run in %s was already ended" % path
 			return REFUSED_ENDED
 	elif state == "tombstone":
@@ -159,14 +157,29 @@ func _write_slot(doc: Dictionary, replacing: bool, keep_backup: bool) -> String:
 		next = _merge_fields(next, read["run"])
 		if not _doc.is_empty():
 			next = _merge_fields(next, _doc)
+	if replacing or (state == "missing" and not doc_id.is_empty()):
+		var held := _read_prev()
+		if held["state"] == "io_error":
+			last_error = "not saving: %s" % held["why"]
+			return REFUSED_READ
+		if held["state"] == "ok" and _run_id(held["run"]) == doc_id:
+			last_error = "not saving: run %s is kept in %s.prev" % [doc_id, path]
+			return REFUSED_ENDED
+		if state == "ok":
+			if held["state"] == "newer":
+				last_error = "kept the newer-schema %s.prev: %s" % [path, held["why"]]
+				return REFUSED_BACKUP
+			if DirAccess.dir_exists_absolute(prev_path):
+				last_error = "could not keep the old run as %s.prev: path is a directory" % path
+				return REFUSED_BACKUP
 	var generation_now := maxi(_generation, int(read.get("generation", 0)))
 	if not _can_increment(generation_now):
 		return REFUSED_WRITE
 	if not _keep_version_backup(read, not replacing):
 		return REFUSED_BACKUP
-	if keep_backup and state == "ok":
+	if replacing and state == "ok":
 		prev_tmp = SafeStore.tmp_path(prev_path)
-		var staged := SafeStore.write_atomic(prev_tmp, read["bytes"].get_string_from_utf8())
+		var staged := SafeStore.stage_bytes(prev_path, read["bytes"])
 		if staged != OK:
 			last_error = "could not keep the old run as %s.prev: %s" % [path, error_string(staged)]
 			return REFUSED_BACKUP
@@ -187,24 +200,6 @@ func _write_slot(doc: Dictionary, replacing: bool, keep_backup: bool) -> String:
 	return ""
 
 
-func keep_prev() -> bool:
-	last_error = ""
-	if SAVE_BLOCKERS.has(refusal):
-		return true
-	var read := _read()
-	if read["state"] != "ok":
-		return true
-	var held := _read_prev()
-	if held["state"] == "newer":
-		last_error = "kept the newer-schema %s.prev: %s" % [path, held["why"]]
-		return false
-	var err := SafeStore.write_atomic(path + ".prev", read["bytes"].get_string_from_utf8())
-	if err != OK:
-		last_error = "could not keep the old run as %s.prev: %s" % [path, error_string(err)]
-		return false
-	return true
-
-
 func restore_prev() -> bool:
 	last_error = ""
 	var prev_path := path + ".prev"
@@ -215,6 +210,9 @@ func restore_prev() -> bool:
 	var current := _read()
 	if current["state"] == "newer":
 		last_error = "kept the newer-schema run: %s" % current["why"]
+		return false
+	if current["state"] == "io_error":
+		last_error = "kept %s: %s" % [path, current["why"]]
 		return false
 	var back_id := _run_id(back["run"])
 	if not back_id.is_empty():
@@ -236,15 +234,15 @@ func restore_prev() -> bool:
 			return false
 	var generation := newest + 1
 	var encoded := JSON.stringify({"schema": SCHEMA, "generation": generation, "run": back["run"]}, "  ", true, true)
-	var tmp := path + ".prev.tmp"
+	var tmp := SafeStore.tmp_path(prev_path)
 	if current["state"] == "ok":
-		var held := SafeStore.write_atomic(tmp, current["bytes"].get_string_from_utf8())
+		var held := SafeStore.stage_bytes(prev_path, current["bytes"])
 		if held != OK:
 			last_error = "could not keep the replaced run as %s: %s" % [tmp, error_string(held)]
 			return false
 	var err := SafeStore.write_atomic(path, encoded)
 	if err != OK:
-		if FileAccess.file_exists(tmp):
+		if current["state"] == "ok":
 			DirAccess.remove_absolute(tmp)
 		if not bad.is_empty():
 			DirAccess.rename_absolute(bad, path)
@@ -309,11 +307,10 @@ func _keep_version_backup(read: Dictionary, use_held: bool) -> bool:
 		backup_bytes = read["bytes"]
 	if backup_path.is_empty():
 		return true
-	if not FileAccess.file_exists(backup_path):
-		var kept := SafeStore.write_atomic(backup_path, backup_bytes.get_string_from_utf8())
-		if kept != OK:
-			last_error = "could not keep the old run as %s: %s" % [backup_path, error_string(kept)]
-			return false
+	var kept := SafeStore.keep_backup(backup_path, backup_bytes)
+	if kept != OK:
+		last_error = "could not keep the old run as %s: %s" % [backup_path, error_string(kept)]
+		return false
 	if use_held:
 		_backup_path = ""
 		_backup_bytes = PackedByteArray()
@@ -353,7 +350,7 @@ func _rollback_restored_slot(current: Dictionary, bad: String) -> bool:
 	if not bad.is_empty():
 		return DirAccess.rename_absolute(bad, path) == OK
 	if current["state"] == "tombstone":
-		return SafeStore.write_atomic(path, current["bytes"].get_string_from_utf8()) == OK
+		return SafeStore.write_bytes_atomic(path, current["bytes"]) == OK
 	return false
 
 
@@ -361,22 +358,13 @@ func _read_prev() -> Dictionary:
 	return get_script().new(path + ".prev")._read()
 
 
-func _prev_holds_run(run_id: String) -> bool:
-	if run_id.is_empty() or not FileAccess.file_exists(path + ".prev"):
-		return false
-	var held := _read_prev()
-	return held["state"] == "ok" and _run_id(held["run"]) == run_id
-
-
 func _drop_stale_prev(run_id: String, raw_bytes := PackedByteArray()) -> void:
 	var prev_path := path + ".prev"
-	if not FileAccess.file_exists(prev_path):
+	var held := _read_prev()
+	if held["state"] != "ok":
 		return
-	if not run_id.is_empty():
-		var held := _read_prev()
-		if held["state"] == "ok" and _run_id(held["run"]) == run_id:
-			DirAccess.remove_absolute(prev_path)
-	elif not raw_bytes.is_empty() and FileAccess.get_file_as_bytes(prev_path) == raw_bytes:
+	if (not run_id.is_empty() and _run_id(held["run"]) == run_id) \
+			or (run_id.is_empty() and not raw_bytes.is_empty() and (held["bytes"] as PackedByteArray) == raw_bytes):
 		DirAccess.remove_absolute(prev_path)
 
 
@@ -445,12 +433,16 @@ func _refuse(cause: String, why: String) -> Dictionary:
 
 
 func _read() -> Dictionary:
-	if not FileAccess.file_exists(path):
+	var raw := SafeStore.read_json(path)
+	var raw_state: String = raw["state"]
+	if raw_state == "missing":
 		return {"state": "missing"}
-	var bytes := FileAccess.get_file_as_bytes(path)
-	var parsed = SafeStore.parse(bytes.get_string_from_utf8(), TYPE_DICTIONARY)
-	if parsed == null:
+	if raw_state == "io_error":
+		return {"state": "io_error", "error": raw["error"], "why": "could not read %s: %s" % [path, error_string(int(raw["error"]))]}
+	if raw_state != "ok":
 		return {"state": "unreadable", "why": "unreadable %s" % path}
+	var bytes: PackedByteArray = raw["bytes"]
+	var parsed: Dictionary = raw["doc"]
 	var version := 0
 	if parsed.has("schema"):
 		if not SafeStore.is_count(parsed["schema"]):

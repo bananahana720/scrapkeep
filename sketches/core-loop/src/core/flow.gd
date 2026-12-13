@@ -474,7 +474,8 @@ func saved_run() -> Dictionary:
 		return {}
 	var doc: Dictionary = store.load()
 	if doc.is_empty():
-		if store.refusal == RunStore.REFUSED_ENDED:
+		# A read error may pass. Losing the slot must also end its claim on a spare frame.
+		if store.refusal != RunStore.REFUSED_READ:
 			_owed_entrance = {}
 		if store.refusal == RunStore.REFUSED_CHANGED or (store.refusal == "" and store.last_error != ""):
 			saved_run_cause = "unreadable"

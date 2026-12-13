@@ -156,11 +156,13 @@ func _run() -> void:
 		_clean()
 		await _quarantined_spend(legacy)
 	_clean()
+	await _quarantined_spend(true, true)
+	_clean()
 	DirAccess.remove_absolute(DIR)
 	quit(_t.verdict())
 
 
-func _quarantined_spend(legacy: bool) -> void:
+func _quarantined_spend(legacy: bool, recover_backup := false) -> void:
 	_game = _boot()
 	await _frames(2)
 	await _start_run()
@@ -172,6 +174,10 @@ func _quarantined_spend(legacy: bool) -> void:
 		file.run.run_id = ""
 		_t.eq("Prepare a legacy run with no identifier", SafeStore.write_atomic(PATH, JSON.stringify(file)), OK)
 	_t.check("Continue restores the earned save", _game.flow.resume_run() and _game.run.parts.has("spare_frame"))
+	if recover_backup:
+		var backup: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(PATH))
+		backup.run.seed = int(backup.run.seed) + 1
+		_t.eq("Keep a different old run with its own spare frame", SafeStore.write_atomic(PATH + ".prev", JSON.stringify(backup)), OK)
 	var tmp := SafeStore.tmp_path(PATH)
 	_t.eq("Block only the temporary file", DirAccess.make_dir_recursive_absolute(tmp), OK)
 	_game.run.damage(9999.0, "test")
@@ -182,6 +188,12 @@ func _quarantined_spend(legacy: bool) -> void:
 	_game.flow.show_title()
 	_t.check("Title sets the damaged file aside", not _game.flow.continue_ready
 		and _game.flow.saved_run_cause == "unreadable" and not FileAccess.file_exists(PATH))
+	if recover_backup:
+		_t.check("The previous run can still be restored", _game.flow.store.restore_prev() and _game.flow.resume_run())
+		_t.check("A spent frame cannot follow a damaged save into a different legacy run",
+			not _game.run.death_save_spent and not _disk().get("death_save_spent", false))
+		_game.free()
+		return
 	_game.free()
 	_t.check("Quitting cannot revive the lost run (legacy %s)" % legacy,
 		not FileAccess.file_exists(PATH) and FileAccess.get_file_as_string(PATH + ".bad") == "{broken")

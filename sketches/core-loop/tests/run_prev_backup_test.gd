@@ -1,5 +1,6 @@
 extends SceneTree
 
+const SafeStore := preload("res://src/core/safe_store.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const RunStore := preload("res://src/core/run_store.gd")
 const T := preload("res://tests/support/t.gd")
@@ -134,28 +135,32 @@ func _probes() -> void:
 	_wipe()
 	_put(PATH, _doc_text(1, 5, "live"))
 	_put(PATH + ".prev", _doc_text(1, 3, "old"))
+	var tmp := SafeStore.tmp_path(PATH + ".prev")
+	_put(PATH + ".prev.tmp", "another writer")
 	store = RunStore.new(PATH)
 	ok = store.restore_prev()
+	t.check("A restore leaves a different writer's pending swap intact",
+		FileAccess.file_exists(PATH + ".prev.tmp") and FileAccess.get_file_as_string(PATH + ".prev.tmp") == "another writer")
 	t.check("P4) restore_prev swaps both runs, none lost, no temp left, generation up",
-		ok and _run_id(PATH) == "old" and _run_id(PATH + ".prev") == "live" and not FileAccess.file_exists(PATH + ".prev.tmp") and _gen(PATH) == 6,
+		ok and _run_id(PATH) == "old" and _run_id(PATH + ".prev") == "live" and not FileAccess.file_exists(tmp) and _gen(PATH) == 6,
 		"ok %s file %s prev %s gen %d err %s" % [ok, _run_id(PATH), _run_id(PATH + ".prev"), _gen(PATH), store.last_error])
 	_wipe()
 	_put(PATH, _doc_text(1, 5, "live"))
 	_put(PATH + ".prev", _doc_text(1, 3, "old"))
-	DirAccess.make_dir_recursive_absolute(PATH + ".prev.tmp")
+	DirAccess.make_dir_recursive_absolute(tmp)
 	store = RunStore.new(PATH)
 	ok = store.restore_prev()
 	t.check("P4) a failed first write returns false with nothing changed",
 		not ok and _run_id(PATH) == "live" and _run_id(PATH + ".prev") == "old",
 		"ok %s file %s prev %s" % [ok, _run_id(PATH), _run_id(PATH + ".prev")])
-	DirAccess.remove_absolute(PATH + ".prev.tmp")
+	DirAccess.remove_absolute(tmp)
 
 	_wipe()
 	var newer_prev := _doc_text(99, 4, "newer-prev")
 	_put(PATH, _doc_text(1, 2, "live"))
 	_put(PATH + ".prev", newer_prev)
 	store = RunStore.new(PATH)
-	ok = store.keep_prev()
-	t.check("P5) keep_prev does not overwrite a newer-schema .prev",
-		not ok and FileAccess.get_file_as_string(PATH + ".prev") == newer_prev and store.last_error != "",
+	ok = store.replace({"run_id": "next"}) == RunStore.REFUSED_BACKUP
+	t.check("P5) New run preserves both slots when the backup has a newer schema",
+		ok and _run_id(PATH) == "live" and FileAccess.get_file_as_string(PATH + ".prev") == newer_prev and store.last_error != "",
 		"ok %s prev %s err %s" % [ok, FileAccess.get_file_as_string(PATH + ".prev"), store.last_error])

@@ -23,8 +23,6 @@ func load_saved() -> void:
 	glyph_uses = {}
 	callouts_seen = []
 	discoveries_seen = []
-	if not FileAccess.file_exists(path):
-		return
 	var parsed = _read_disk()
 	if parsed == null:
 		return
@@ -38,17 +36,12 @@ func load_saved() -> void:
 
 
 func _read_disk() -> Variant:
-	var parsed = SafeStore.parse(FileAccess.get_file_as_string(path), TYPE_DICTIONARY, {"glyph_uses": SafeStore.NUMBERS, "callouts_seen": SafeStore.STRINGS, "discoveries_seen": SafeStore.STRINGS})
-	if parsed == null:
-		var kept := SafeStore.quarantine(path)
-		if kept.is_empty():
-			_save_blocked = true
-			last_error = "unreadable %s and could not be moved aside; not saving this session" % path
-		else:
-			last_error = "unreadable %s; kept as %s" % [path, kept]
-	else:
-		_save_blocked = false
-	return parsed
+	var read := SafeStore.load_or_quarantine(path, {"glyph_uses": SafeStore.NUMBERS, "callouts_seen": SafeStore.STRINGS, "discoveries_seen": SafeStore.STRINGS})
+	if read.state == "missing":
+		return null
+	_save_blocked = read.state == "blocked"
+	last_error = read.get("why", "")
+	return read.get("doc")
 
 
 func uses(action: String) -> int:
@@ -84,8 +77,6 @@ func mark_discovered(discovery_id: String) -> void:
 
 
 func _merge_disk() -> void:
-	if not FileAccess.file_exists(path):
-		return
 	var parsed = _read_disk()
 	if parsed == null:
 		return
@@ -103,26 +94,20 @@ func _merge_disk() -> void:
 func save() -> void:
 	if _save_blocked:
 		return
+	_pending_save = true
 	var loop := Engine.get_main_loop()
 	if loop is SceneTree and (loop as SceneTree).root != null and bool((loop as SceneTree).root.get_meta("horde_active", false)):
-		_pending_save = true
 		return
-	_pending_save = false
-	_merge_disk()
-	if _save_blocked:
-		return
-	var err := SafeStore.write_atomic(path, JSON.stringify({"glyph_uses": glyph_uses, "callouts_seen": callouts_seen, "discoveries_seen": discoveries_seen}, "  "))
-	if err != OK:
-		last_error = error_string(err)
+	flush_pending()
 
 
 func flush_pending() -> void:
 	if not _pending_save or _save_blocked:
 		return
-	_pending_save = false
 	_merge_disk()
 	if _save_blocked:
 		return
 	var err := SafeStore.write_atomic(path, JSON.stringify({"glyph_uses": glyph_uses, "callouts_seen": callouts_seen, "discoveries_seen": discoveries_seen}, "  "))
-	if err != OK:
+	_pending_save = err != OK
+	if _pending_save:
 		last_error = error_string(err)

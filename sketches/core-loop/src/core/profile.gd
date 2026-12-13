@@ -78,7 +78,7 @@ func load_profile() -> bool:
 	var read := _read()
 	if read["state"] == "missing":
 		return true
-	if read["state"] == "newer":
+	if read["state"] == "newer" or read["state"] == "io_error":
 		return refuse_saving("%s; playing without saving" % read["why"])
 	if read["state"] != "ok":
 		return _reject(read["why"])
@@ -188,6 +188,9 @@ func _save_locked() -> bool:
 	var backup_bytes := _backup_bytes
 	if read["state"] == "newer":
 		return refuse_saving("%s was replaced by a newer build since it was loaded" % path)
+	if read["state"] == "io_error":
+		last_error = "not saving: %s" % read["why"]
+		return false
 	if read["state"] != "missing" and read["state"] != "ok":
 		return refuse_saving("%s changed since it was loaded and cannot be read (%s)" % [path, read["why"]])
 	if _newer_on_disk(read):
@@ -200,7 +203,7 @@ func _save_locked() -> bool:
 	if int(next["generation"]) >= MAX_GENERATION:
 		return refuse_saving("%s generation reached its limit" % path)
 	if not backup_path.is_empty():
-		var kept := _keep_backup(backup_path, backup_bytes)
+		var kept := SafeStore.keep_backup(backup_path, backup_bytes)
 		if kept != OK:
 			last_error = "could not keep the old save as %s: %s" % [backup_path, error_string(kept)]
 			return false
@@ -656,24 +659,17 @@ func _reject(why: String) -> bool:
 	return false
 
 
-func _keep_backup(base: String, bytes: PackedByteArray) -> Error:
-	var target := base
-	var n := 1
-	while FileAccess.file_exists(target):
-		if FileAccess.get_file_as_bytes(target) == bytes:
-			return OK
-		target = "%s.%d" % [base, n]
-		n += 1
-	return SafeStore.write_atomic(target, bytes.get_string_from_utf8())
-
-
 func _read() -> Dictionary:
-	if not FileAccess.file_exists(path):
+	var raw := SafeStore.read_json(path)
+	var raw_state: String = raw["state"]
+	if raw_state == "missing":
 		return {"state": "missing"}
-	var bytes := FileAccess.get_file_as_bytes(path)
-	var parsed = SafeStore.parse(bytes.get_string_from_utf8(), TYPE_DICTIONARY)
-	if parsed == null:
+	if raw_state == "io_error":
+		return {"state": "io_error", "error": raw["error"], "why": "could not read %s: %s" % [path, error_string(int(raw["error"]))]}
+	if raw_state != "ok":
 		return {"state": "unreadable", "why": "unreadable %s" % path}
+	var bytes: PackedByteArray = raw["bytes"]
+	var parsed: Dictionary = raw["doc"]
 	var version := 0
 	if parsed.has("schema"):
 		if not SafeStore.is_count(parsed["schema"]):

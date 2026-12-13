@@ -57,18 +57,14 @@ func load_saved() -> void:
 	comfort = {}
 	look = {}
 	bindings = {}
-	if not FileAccess.file_exists(path):
+	var read := SafeStore.load_or_quarantine(path, {"volumes": SafeStore.NUMBERS, "comfort": SafeStore.NUMBERS, "look": SafeStore.NUMBERS, "bindings": SafeStore.STRING_MAP})
+	if read.state == "missing":
 		return
-	var parsed = SafeStore.parse(FileAccess.get_file_as_string(path), TYPE_DICTIONARY, {"volumes": SafeStore.NUMBERS, "comfort": SafeStore.NUMBERS, "look": SafeStore.NUMBERS, "bindings": SafeStore.STRING_MAP})
-	if parsed == null:
-		var kept := SafeStore.quarantine(path)
-		if kept.is_empty():
-			_save_blocked = true
-			last_error = "unreadable %s and could not be moved aside; not saving this session" % path
-		else:
-			last_error = "unreadable %s; kept as %s" % [path, kept]
+	_save_blocked = read.state == "blocked"
+	last_error = read.get("why", "")
+	if read.state != "ok":
 		return
-	_save_blocked = false
+	var parsed: Dictionary = read.doc
 	var saved: Dictionary = parsed.get("volumes", {})
 	for bus in saved:
 		volumes[String(bus)] = clampf(float(saved[bus]), 0.0, 1.0)

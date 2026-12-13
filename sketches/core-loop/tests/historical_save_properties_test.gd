@@ -195,13 +195,13 @@ func _backup() -> void:
 					ok = not result and _bytes_equal(path, live) and _bytes_equal(prev, old)
 					_write(path, old)
 					_write(prev, live)
-					ok = not store.keep_prev() and ok and _bytes_equal(path, old) and _bytes_equal(prev, live)
+					ok = store.replace({"run_id": "new"}) == RunStore.REFUSED_BACKUP and ok and _bytes_equal(path, old) and _bytes_equal(prev, live)
 				else:
 					ok = result and store.load().get("run_id") == "prior" and _bytes_equal(prev, live)
 					ok = ok and store.generation() == maxi(live_gen, old_gen) + 1
 					ok = store.restore_prev() and ok and store.load().get("run_id") == "current"
 					ok = ok and store.generation() == maxi(live_gen, old_gen) + 2
-				_case(ok and not FileAccess.file_exists(prev + ".tmp"), path)
+				_case(ok and not FileAccess.file_exists(SafeStore.tmp_path(prev)), path)
 	_finish("Backups swap monotonically and both directions protect newer schemas", 27)
 
 
@@ -242,14 +242,14 @@ func _interruption() -> void:
 			_write(prev, old)
 			var store := RunStore.new(path)
 			var ok: bool = store.load().get("run_id") == "current"
-			var blocked := SafeStore.tmp_path(prev + ".tmp" if operation == "swap_backup" else path)
+			var blocked := SafeStore.tmp_path(prev if operation == "swap_backup" else path)
 			ok = DirAccess.make_dir_absolute(blocked) == OK and ok
 			if operation == "save":
 				ok = store.save({"run_id": "current", "stage": 2}) == RunStore.REFUSED_WRITE and ok
 			else:
 				ok = not store.restore_prev() and ok
 			ok = ok and _bytes_equal(path, live) and _bytes_equal(prev, old) and store.generation() == generation
-			ok = ok and not FileAccess.file_exists(prev + ".tmp")
+			ok = ok and not FileAccess.file_exists(SafeStore.tmp_path(prev))
 			_tidy(blocked)
 			ok = store.restore_prev() and ok and store.load().get("run_id") == "prior" and _bytes_equal(prev, live)
 			_case(ok, path)
@@ -351,7 +351,7 @@ func _new_run_and_callbacks() -> void:
 		var prior := _file_text(RunStore.SCHEMA, disk_gen, {"run_id": "prior", "death_save_spent": true, "retries_spent": {"1": 4}})
 		_write(path, prior)
 		var s := RunStore.new(path)
-		var ok: bool = s.keep_prev() and _bytes_equal(path + ".prev", prior) and s.save({"run_id": "next"}) == RunStore.REFUSED_ENDED and _bytes_equal(path, prior)
+		var ok: bool = not FileAccess.file_exists(path + ".prev") and s.save({"run_id": "next"}) == RunStore.REFUSED_ENDED and _bytes_equal(path, prior)
 		ok = ok and s.replace({"run_id": "prior", "death_save_spent": false}) == RunStore.REFUSED_ENDED and s.replace({"stage": 1}) == RunStore.REFUSED_WRITE and s.save({"run_id": "rogue"}) == RunStore.REFUSED_ENDED and _bytes_equal(path, prior)
 		ok = ok and not s.clear() and s.save({"run_id": "next"}) == RunStore.REFUSED_ENDED
 		ok = ok and s.replace({"run_id": "next", "stage": 1}) == "" and _bytes_equal(path + ".prev", prior)
@@ -390,7 +390,9 @@ func _new_run_and_callbacks() -> void:
 		ok = ok and rs.save({"run_id": "next"}) == RunStore.REFUSED_ENDED and _bytes_equal(path, after)
 		if change != "advance":
 			ok = ok and rs.save({"run_id": "prior"}) == RunStore.REFUSED_ENDED and rs.replace({"run_id": "prior"}) == RunStore.REFUSED_ENDED and _bytes_equal(path, after)
-		_case(ok, "concurrent slot change refuses stale save %s" % change)
+		ok = ok and rs.replace({"run_id": "fresh"}) == "" and rs.load().get("run_id") == "fresh"
+		ok = ok and (not FileAccess.file_exists(path + ".prev") if change == "tombstone" else _bytes_equal(path + ".prev", after))
+		_case(ok, "Only a deliberate new run can replace a changed slot (%s)" % change)
 	for mode in ["retry", "changed", "flush_old"]:
 		var path := _dir + "new_fail_%s" % mode
 		var prev_z := _file_text(RunStore.SCHEMA, 1, {"run_id": "prev_z", "stage": 4})
@@ -407,6 +409,7 @@ func _new_run_and_callbacks() -> void:
 			var other := _file_text(RunStore.SCHEMA, 4, {"run_id": "other"})
 			_write(path, other)
 			ok = ok and rs.save({"run_id": "next"}) == RunStore.REFUSED_ENDED and rs.save({"run_id": "prior"}) == RunStore.REFUSED_ENDED and _bytes_equal(path, other) and _bytes_equal(path + ".prev", prev_z)
+			ok = ok and rs.replace({"run_id": "next"}) == "" and rs.generation() == 5 and _bytes_equal(path + ".prev", other)
 		else:
 			ok = ok and rs.save({"run_id": "prior", "death_save_spent": true}) == "" and bool(RunStore.new(path).load().get("death_save_spent", false)) and _bytes_equal(path + ".prev", prev_z) and rs.save({"run_id": "next"}) == RunStore.REFUSED_ENDED
 		_case(ok, "failed new run write mode=%s" % mode)
@@ -761,7 +764,7 @@ func _generated_sequences() -> void:
 				ok = ok and (ext or (not cleared_ids.has(after["id"]) and _check_spent(ever_spent, String(after["id"]), after["run"])))
 				if ext:
 					_check_spent(ever_spent, String(after["id"]), after["run"])
-			ok = ok and not FileAccess.file_exists(path + ".prev.tmp") and not FileAccess.file_exists(SafeStore.tmp_path(path))
+			ok = ok and not FileAccess.file_exists(SafeStore.tmp_path(path + ".prev")) and not FileAccess.file_exists(SafeStore.tmp_path(path))
 			if not ok:
 				break
 		_case(ok, "seed=%d trace=%s" % [seed_i, " -> ".join(trace)])

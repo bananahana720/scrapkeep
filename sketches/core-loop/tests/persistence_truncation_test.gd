@@ -3,6 +3,8 @@ extends SceneTree
 # A user file cut short mid-save must never be replaced by an empty store: the loader
 # keeps the unreadable file as a .bad copy, and saves go through a temp file and rename.
 
+const Profile := preload("res://src/core/profile.gd")
+const RunStore := preload("res://src/core/run_store.gd")
 const Codex := preload("res://src/core/codex.gd")
 const GameEvents := preload("res://src/core/game_events.gd")
 const UiProfile := preload("res://src/ui/ui_profile.gd")
@@ -78,6 +80,7 @@ func _wrong_typed() -> void:
 		var events = GameEvents.new()
 		var codex = Codex.new()
 		codex.setup(events, null, null, dir)
+		codex.declare({"id": "parting_shot", "category": "build"})
 		codex.mark_discovered("parting_shot")
 		_expect_kept(dir, "codex.json", codex_cases[i], "codex wrong-typed %d" % i)
 		events.free()
@@ -125,6 +128,7 @@ func _well_formed_kept() -> void:
 	var events = GameEvents.new()
 	var codex = Codex.new()
 	codex.setup(events, null, null, dir)
+	codex.declare({"id": "parting_shot", "category": "build"})
 	_check(codex._found == ["x"] and codex._discovered.has("a"), "codex: a well-formed file loads")
 	codex.mark_discovered("parting_shot")
 	_check(_bad_copies(dir, "codex.json").is_empty(), "codex: a well-formed file is not quarantined")
@@ -171,6 +175,7 @@ func _store_cases() -> Array:
 			var events = GameEvents.new()
 			var codex = Codex.new()
 			codex.setup(events, null, null, dir)
+			codex.declare({"id": "parting_shot", "category": "build"})
 			return [codex, events],
 		"save": func(store: Variant) -> void: store[0].mark_discovered("parting_shot"),
 		"error": func(store: Variant) -> String: return store[0].last_error,
@@ -271,6 +276,7 @@ func _save_error_survives_log_error() -> void:
 	var events = GameEvents.new()
 	var codex = Codex.new()
 	codex.setup(events, null, null, dir)
+	codex.declare({"id": "parting_shot", "category": "build"})
 	codex.mark_discovered("parting_shot")
 	_check(codex.last_error.contains("codex.json"), "codex: the save failure stays in last_error after the log append fails (got \"%s\")" % codex.last_error)
 	_check(str(codex.get("log_error")).contains("codex-log.ndjson"), "codex: the log failure is kept as well")
@@ -285,6 +291,7 @@ func _reload_replaces() -> void:
 			var events = GameEvents.new()
 			var codex = Codex.new()
 			codex.setup(events, null, null, dir)
+			codex.declare({"id": "parting_shot", "category": "build"})
 			return [codex, events],
 		"reload": func(store: Variant) -> void: store[0]._load(),
 		"state": func(store: Variant) -> Array: return [store[0].found(), store[0].discovered()],
@@ -332,6 +339,59 @@ func _reload_replaces() -> void:
 	cases[0]["free"].call(store)
 
 
+# A failed read says nothing about the bytes on disk. Exercise real permission
+# errors where they are enforced (a privileged process may still read the file).
+func _without_read_access(path: String, attempt: Callable) -> void:
+	var mode := FileAccess.get_unix_permissions(path)
+	var original := FileAccess.get_file_as_bytes(path)
+	if FileAccess.set_unix_permissions(path, 0) != OK:
+		return
+	if FileAccess.open(path, FileAccess.READ) == null:
+		attempt.call()
+		_check(_bad_copies(path.get_base_dir(), path.get_file()).is_empty(), path + " was never quarantined")
+	_check(FileAccess.set_unix_permissions(path, mode) == OK, "Restore access to " + path)
+	_check(FileAccess.file_exists(path) and FileAccess.get_file_as_bytes(path) == original, "Keep the exact bytes at " + path)
+
+
+func _temporary_read_failure() -> void:
+	if OS.get_name() not in ["Linux", "macOS", "FreeBSD"]:
+		return
+	var cases := {}
+	for c in _store_cases():
+		cases[c.label] = c
+	for h in _healthy_reload_cases():
+		var c: Dictionary = cases[h.label]
+		var dir := _fresh_dir(h.file, h.healthy)
+		_without_read_access(dir.path_join(h.file), func() -> void:
+			var handle = c.make.call(dir)
+			c.save.call(handle)
+			_check(not String(c.error.call(handle)).is_empty(), h.label + " reports the read failure")
+			c.free.call(handle))
+	var profile_path := _fresh_dir("profile.json", "{}").path_join("profile.json")
+	var profile := Profile.new(profile_path)
+	profile.load_profile()
+	profile.add_stat("kills", 3.0)
+	_check(profile.save(), "Seed the profile")
+	profile.add_stat("kills", 2.0)
+	_without_read_access(profile_path, func() -> void:
+		var fresh := Profile.new(profile_path)
+		_check(not fresh.load_profile() and not fresh.can_save, "A new profile cannot overwrite an inaccessible one")
+		_check(not profile.save() and profile.can_save, "An in-game read failure leaves progress retryable"))
+	var reloaded := Profile.new(profile_path)
+	_check(profile.save() and reloaded.load_profile() and reloaded.stat("kills") == 5.0, "Recovered profile includes both earnings")
+	var path := profile_path.get_base_dir().path_join("run.json")
+	var store := RunStore.new(path)
+	_check(store.save({"run_id": "first"}) == "" and store.replace({"run_id": "second"}) == "", "Seed both run slots")
+	_without_read_access(path, func() -> void:
+		var fresh := RunStore.new(path)
+		_check(fresh.load().is_empty() and fresh.refusal == RunStore.REFUSED_READ, "Continue reports a temporary read error")
+		_check(not store.restore_prev() and not store.clear(), "An inaccessible slot cannot be replaced or ended"))
+	_without_read_access(path + ".prev", func() -> void:
+		_check(store.replace({"run_id": "third"}) == RunStore.REFUSED_READ, "A new run must preserve an unreadable backup"))
+	_check(store.load().get("run_id") == "second" and store.restore_prev() and store.load().get("run_id") == "first",
+		"Both runs survive restored access")
+
+
 func _rm_tree(path: String) -> void:
 	for sub in DirAccess.get_directories_at(path):
 		_rm_tree(path.path_join(sub))
@@ -357,6 +417,7 @@ func _initialize() -> void:
 	var events = GameEvents.new()
 	var codex = Codex.new()
 	codex.setup(events, null, null, cdir)
+	codex.declare({"id": "parting_shot", "category": "build"})
 	codex.mark_discovered("parting_shot")
 	_expect_kept(cdir, "codex.json", cases["codex.json"], "codex")
 	events.free()
@@ -386,6 +447,7 @@ func _initialize() -> void:
 	_directory_at_bad()
 	_unmovable_file_survives()
 	_healthy_reload_unblocks()
+	_temporary_read_failure()
 	_blocked_save_after_merge()
 	_save_error_survives_log_error()
 	_reload_replaces()

@@ -656,20 +656,14 @@ func _pay(armed: Dictionary, fact: String) -> void:
 
 func _load_seen() -> void:
 	_seen = {}
-	if not FileAccess.file_exists(_seen_path):
+	var read := SafeStore.load_or_quarantine(_seen_path, SafeStore.STRINGS)
+	if read.state == "missing":
 		return
-	var parsed = SafeStore.parse(FileAccess.get_file_as_string(_seen_path), TYPE_ARRAY)
-	if parsed != null and not SafeStore.is_strings(parsed):
-		parsed = null
-	if parsed == null:
-		var kept := SafeStore.quarantine(_seen_path)
-		if kept.is_empty():
-			_save_blocked = true
-			last_error = "unreadable %s and could not be moved aside; not saving this session" % _seen_path
-		else:
-			last_error = "unreadable %s; kept as %s" % [_seen_path, kept]
+	_save_blocked = read.state == "blocked"
+	last_error = read.get("why", "")
+	if read.state != "ok":
 		return
-	_save_blocked = false
+	var parsed: Array = read.doc
 	for id in parsed:
 		_seen[String(id)] = true
 

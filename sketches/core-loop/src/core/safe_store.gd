@@ -19,20 +19,32 @@ static func tmp_path(path: String) -> String:
 
 
 static func write_atomic(path: String, text: String) -> Error:
+	return write_bytes_atomic(path, text.to_utf8_buffer())
+
+
+static func write_bytes_atomic(path: String, bytes: PackedByteArray) -> Error:
+	var err := stage_bytes(path, bytes)
+	if err == OK:
+		var tmp := tmp_path(path)
+		err = DirAccess.rename_absolute(tmp, path)
+		if err != OK:
+			DirAccess.remove_absolute(tmp)
+	return err
+
+
+# The caller publishes tmp_path(path) or removes it after a failed swap.
+static func stage_bytes(path: String, bytes: PackedByteArray) -> Error:
 	var tmp := tmp_path(path)
 	var file := FileAccess.open(tmp, FileAccess.WRITE)
 	if file == null:
 		return FileAccess.get_open_error()
-	var stored := file.store_string(text)
+	var stored := file.store_buffer(bytes)
 	var write_err := file.get_error()
 	file.close()
 	if not stored or write_err != OK:
 		DirAccess.remove_absolute(tmp)
 		return write_err if write_err != OK else FAILED
-	var err := DirAccess.rename_absolute(tmp, path)
-	if err != OK:
-		DirAccess.remove_absolute(tmp)
-	return err
+	return OK
 
 
 static func append_line(path: String, line: String) -> Error:
@@ -44,6 +56,56 @@ static func append_line(path: String, line: String) -> Error:
 	var err := file.get_error()
 	file.close()
 	return err if err != OK else (OK if stored else FAILED)
+
+
+static func read_json(path: String, type := TYPE_DICTIONARY) -> Dictionary:
+	if path.is_empty() or DirAccess.dir_exists_absolute(path):
+		return {"state": "missing"}
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		var err := FileAccess.get_open_error()
+		if err == ERR_FILE_NOT_FOUND:
+			return {"state": "missing"}
+		return {"state": "io_error", "error": int(err) if err != OK else int(ERR_FILE_CANT_OPEN)}
+	var length := file.get_length()
+	var bytes := file.get_buffer(length) if length > 0 else PackedByteArray()
+	var read_err := file.get_error()
+	file.close()
+	if bytes.size() != length or (read_err != OK and read_err != ERR_FILE_EOF):
+		return {"state": "io_error", "error": int(read_err) if read_err != OK and read_err != ERR_FILE_EOF else int(ERR_FILE_CANT_READ)}
+	var parsed = parse(bytes.get_string_from_utf8(), type)
+	if parsed == null:
+		return {"state": "corrupt", "bytes": bytes}
+	return {"state": "ok", "doc": parsed, "bytes": bytes}
+
+
+# For unversioned files, keep a bad copy only after a complete read.
+static func load_or_quarantine(path: String, shape: Variant) -> Dictionary:
+	var read := read_json(path, TYPE_DICTIONARY if shape is Dictionary else TYPE_ARRAY)
+	if read.state == "missing":
+		return read
+	if read.state == "io_error":
+		return {"state": "blocked", "why": "cannot read %s: %s" % [path, error_string(read.error)]}
+	if read.state == "ok":
+		var valid := shape_ok(read.doc, shape) if shape is Dictionary else _shape_ok(read.doc, shape)
+		if valid:
+			return read
+	var kept := quarantine(path)
+	if kept.is_empty():
+		return {"state": "blocked", "why": "unreadable %s and could not be moved aside" % path}
+	return {"state": "kept", "why": "unreadable %s kept as %s" % [path, kept]}
+
+
+static func keep_backup(base: String, bytes: PackedByteArray) -> Error:
+	var target := base
+	var n := 1
+	while FileAccess.file_exists(target) or DirAccess.dir_exists_absolute(target):
+		var existing := read_json(target)
+		if existing["state"] == "ok" and (existing["bytes"] as PackedByteArray) == bytes:
+			return OK
+		target = "%s.%d" % [base, n]
+		n += 1
+	return write_bytes_atomic(target, bytes)
 
 
 static func parse(text: String, type: int, shape := {}) -> Variant:
