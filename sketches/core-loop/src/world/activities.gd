@@ -1920,7 +1920,9 @@ func _watch_relay(s: Site, delta: float, ball: Vector3) -> void:
 		s.stake_post.spent = true
 		ctx.events.event_ended.emit(s.id, "won")
 		ctx.events.relay_stake_paid.emit(int(relay.stakes))
-		_finish(s, s.global_position + Vector3(0.0, 0.0, 6.0))
+		var at := s.global_position + Vector3(0.0, 0.0, 6.0)
+		var seat: Dictionary = ctx.terrain.top_surface(at.x, at.z)
+		_finish(s, seat.get("point", at))
 	elif outcome == "lost":
 		ctx.events.event_ended.emit(s.id, "lost")
 		s.started = false

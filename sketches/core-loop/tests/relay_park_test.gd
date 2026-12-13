@@ -14,7 +14,7 @@ const Activities := preload("res://src/world/activities.gd")
 # (c) on the dam at k = 3, killing what arrives: rolling into the ring starts the event, the
 #     charge completes, the relay buys exactly waves x (1 + k) packs, sends 1 + k minibosses,
 #     never stands more than its attacker budget and keeps every two arrivals pack_gap_s apart;
-# (d) the win leaves one pickup that adds exactly 1 + k parts;
+# (d) both wins leave one pickup on the solid riding surface. Rolling across it adds 1 + k parts;
 # (e) the islands' relay at k = 4, killing nothing, fills its budget and never passes it, and a
 #     loss with the ball still in the ring does not restart it inside retry_s.
 
@@ -23,9 +23,9 @@ const Cards := preload("res://src/world/director_cards.gd")
 const SEED := 23
 const STAKE := 3
 const CHARGE_SECONDS := 25.0
-const PICKUP_FRAMES := 40
+const PICKUP_S := 1.0
 const FILL_SECONDS := 9.0
-const EXPECTED_CHECKS := 15
+const EXPECTED_CHECKS := 21
 
 var _game
 var _t := preload("res://tests/support/t.gd").new("relay_park_test")
@@ -131,22 +131,7 @@ func _dam() -> void:
 	var budget: int = _game.world.activities.relay_budget(s)
 	_t.check("never past the attacker budget, arrivals pack_gap_s apart", peak <= budget and gap_ok,
 		"peak %d budget %d arrivals %s" % [peak, budget, arrivals])
-	var pay_source: String = String(s.rule.pay.source)
-	var relay_parts := [0]
-	var on_part := func(_part_id: String, source: String):
-		if source == pay_source:
-			relay_parts[0] += 1
-	_game.events.part_gained.connect(on_part)
-	var pickup_at: Vector3 = s.pickup.global_position if s.pickup != null else Vector3.INF
-	_game.player.reset_to(pickup_at + Vector3(4.0, 1.05, 0.0), Vector3.ZERO)
-	await physics_frame
-	for frame in PICKUP_FRAMES:
-		_game.player.reset_to(pickup_at + Vector3(0.0, 1.05, 0.0), Vector3.ZERO)
-		await physics_frame
-		if s.pickup_taken:
-			break
-	_game.events.part_gained.disconnect(on_part)
-	_t.eq("the pickup adds 1 + k parts", relay_parts[0], 1 + STAKE)
+	await _collect(s, "dam")
 	for enemy in s.minibosses:
 		if is_instance_valid(enemy):
 			enemy.queue_free()
@@ -178,6 +163,43 @@ func _islands() -> void:
 		await physics_frame
 	_t.check("a loss frees the stake and waits retry_s before a restart", _ended.back() == "lost" and not s.started
 		and not s.relay.charging() and _started == starts_before and s.relay_cooldown > 0.0, "ended %s started %s" % [_ended, s.started])
+	# Skip the wait, then let the next occupied physics tick close a fresh charge.
+	s.relay_cooldown = 0.0
+	await _frames(2)
+	s.relay.held = float(s.relay.rule["T"]) - 0.001
+	await _frames(2)
+	_t.check("a second hold wins the islands relay", s.done and _ended.back() == "won", str(_ended))
+	await _collect(s, "islands")
 	for enemy in s.pack + s.minibosses:
 		if is_instance_valid(enemy):
 			enemy.queue_free()
+
+
+func _floor_at(at: Vector3) -> Vector3:
+	var space: PhysicsDirectSpaceState3D = _game.get_world_3d().direct_space_state
+	var query := PhysicsRayQueryParameters3D.create(at + Vector3.UP * 24.0, at + Vector3.DOWN * 24.0, 1)
+	return space.intersect_ray(query).get("position", Vector3.INF)
+
+
+func _collect(s, park: String) -> void:
+	if not _t.check("%s relay exposes a reward" % park, is_instance_valid(s.pickup)):
+		return
+	var gem: Vector3 = s.pickup.global_position
+	var floor_point := _floor_at(gem)
+	var start := _floor_at(gem + Vector3.RIGHT * 4.0)
+	if not _t.check("%s relay prize rests on the ridden surface" % park,
+			start.is_finite() and floor_point.distance_to(gem) < 0.1, "prize %s, floor %s" % [gem, floor_point]):
+		return
+	var pay_source: String = s.rule.pay.source
+	var relay_parts := [0]
+	var on_part := func(_part_id: String, source: String):
+		if source == pay_source:
+			relay_parts[0] += 1
+	_game.events.part_gained.connect(on_part)
+	_game.player.reset_to(start + Vector3.UP * 1.1, Vector3.LEFT * 12.0)
+	for frame in int(PICKUP_S * Engine.physics_ticks_per_second):
+		await physics_frame
+		if s.pickup_taken:
+			break
+	_game.events.part_gained.disconnect(on_part)
+	_t.eq("%s roll collects 1 + k relay parts" % park, relay_parts[0], 1 + s.relay.stakes)
