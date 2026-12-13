@@ -1,6 +1,7 @@
 extends MultiMeshInstance3D
 
 var _bodies: Array[Node3D] = []
+var _slots: Dictionary[Node3D, int] = {}
 var _poses: Array[Transform3D] = []
 
 
@@ -23,12 +24,16 @@ func refresh() -> void:
 
 
 func attach(body: Node3D) -> void:
+	if _slots.has(body):
+		follow(body)
+		return
 	var slot := _bodies.size()
 	if slot == multimesh.instance_count:
 		reserve(multimesh, maxi(1, slot * 2))
 		for i in slot:
 			multimesh.set_instance_transform(i, _poses[i])
 		multimesh.reset_instances_physics_interpolation()
+	_slots[body] = slot
 	_bodies.append(body)
 	_poses.append(transform_for(body))
 	multimesh.set_instance_transform(slot, _poses[slot])
@@ -39,20 +44,23 @@ func attach(body: Node3D) -> void:
 
 
 func follow(body: Node3D) -> void:
-	var slot := _bodies.find(body)
+	var slot: int = _slots.get(body, -1)
 	if slot < 0:
 		return
-	_poses[slot] = transform_for(body)
-	multimesh.set_instance_transform(slot, _poses[slot])
+	var xf := transform_for(body)
+	_poses[slot] = xf
+	multimesh.set_instance_transform(slot, xf)
 
 
 func detach(body: Node3D) -> void:
-	var slot := _bodies.find(body)
+	var slot: int = _slots.get(body, -1)
 	if slot < 0:
 		return
+	_slots.erase(body)
 	var last := _bodies.size() - 1
 	if slot != last:
 		_bodies[slot] = _bodies[last]
+		_slots[_bodies[slot]] = slot
 		_poses[slot] = _poses[last]
 		multimesh.set_instance_transform(slot, _poses[slot])
 		multimesh.reset_instance_physics_interpolation(slot)

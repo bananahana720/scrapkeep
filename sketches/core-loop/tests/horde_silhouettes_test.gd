@@ -219,6 +219,21 @@ func _overflow(pool) -> void:
 		for i in range(extras.size(), batch.multimesh.instance_count):
 			spare_ok = spare_ok and batch.multimesh.get_instance_transform(i).is_equal_approx(Transform3D.IDENTITY)
 		_t.check("Spare transforms cannot spoil the pack's bounds", spare_ok and batch.get_aabb().is_finite())
+	var retired := extras[17]
+	var swapped := extras.back() as Node3D
+	batch.detach(retired)
+	batch.detach(retired)
+	retired.position.x += 0.125
+	batch.follow(retired)
+	swapped.position.x += 0.125
+	batch.follow(swapped)
+	_t.check("A moved survivor takes the vacated slot after the batch grows",
+		batch.multimesh.visible_instance_count == extras.size() - 1 and batch.pose(17) == swapped.global_transform)
+	batch.attach(retired)
+	retired.rotation.y += 0.125
+	batch.attach(retired)
+	_t.check("A second attachment updates the heading without adding another copy",
+		batch.multimesh.visible_instance_count == extras.size() and batch.pose(extras.size() - 1) == retired.global_transform)
 	for body in extras:
 		batch.detach(body)
 		body.free()
