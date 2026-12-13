@@ -60,6 +60,9 @@ func _initialize() -> void:
 	root.add_child(_world)
 	_box(Vector3(600.0, 2.0, 600.0), Vector3(0.0, -1.0, 0.0))
 	_box(Vector3(20.0, 20.0, 2.0), RAY_BALL + Vector3(0.0, 0.0, -20.0))
+	# Different depths on opposite spokes of the first aim-assist ring.
+	for offset in [Vector3(2.14, 40.0, -18.0), Vector3(-1.43, 40.0, -8.0)]:
+		_box(Vector3(0.4, 0.4, 0.4), RAY_BALL + offset)
 	for i in 3:
 		_posts.append(_post(RAY_BALL + Vector3(0.0, 0.0, 3.0 * (i + 1))))
 	_events = GameEvents.new()
@@ -254,11 +257,19 @@ func _hook_ray_behind() -> void:
 	var space: PhysicsDirectSpaceState3D = _world.get_world_3d().direct_space_state
 	var dir := Vector3(0.0, 0.0, -1.0)
 	var from := RAY_BALL + Vector3(0.0, 0.0, 12.0)
-	var hit: Dictionary = Augments._hook_ray(space, from, dir, RAY_BALL, 60.0, Augments.WORLD_MASK | Augments.ENEMY_MASK, false)
-	var behind := not hit.is_empty() and ((hit["position"] as Vector3) - RAY_BALL).dot(dir) <= 0.0
-	var collider = hit.get("collider")
-	_report("5 hook ray skips enemies behind the ball", not behind and not _posts.has(collider),
-		"three enemies behind the ball on the ray: hit %s at %s" % [collider, hit.get("position", "-")])
+	var mask := Augments.WORLD_MASK | Augments.ENEMY_MASK
+	var hit := Augments.grapple_target(space, from, dir, RAY_BALL, 60.0, 0.0, mask, false)
+	_report("5 hook ray skips enemies behind the ball",
+		hit.state == Augments.AIM_NONE or (hit.state == Augments.AIM_REACH and (hit.point - RAY_BALL).dot(dir) > 0.0), str(hit))
+	var assisted := Augments.grapple_target(space, from, dir, RAY_BALL, 60.0, 12.0, mask, false)
+	_report("Assisted shots clear the same three enemies and find the wall",
+		assisted.state == Augments.AIM_ASSIST and absf(assisted.point.z - (RAY_BALL.z - 19.0)) < 0.01, str(assisted))
+	var ball := RAY_BALL + Vector3.UP * 40.0
+	from += Vector3.UP * 40.0
+	var nearest := Augments.grapple_target(space, from, dir, ball, 25.0, 12.0, mask, false)
+	var short := Augments.grapple_target(space, from, dir, ball, 7.0, 12.0, mask, false)
+	_report("The first ring picks the closer post even when the far post comes first",
+		nearest.state == Augments.AIM_ASSIST and nearest.point.x < 0.0 and short.state == Augments.AIM_NONE, str([nearest, short]))
 
 
 # Finding 7: a committed smash whose first contact is a bow crush holds smash_landing on the

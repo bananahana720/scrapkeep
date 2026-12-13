@@ -41,7 +41,7 @@ static func _lock(kit, tuning, space: PhysicsDirectSpaceState3D, enemies: Array,
 	var found: Array = []
 	for candidate in enemies:
 		var enemy := candidate as CollisionObject3D
-		if enemy == null:
+		if enemy == null or (enemy.collision_layer & Augments.ENEMY_MASK) == 0:
 			continue
 		var centre := enemy.global_position
 		var from_ball := centre - ball

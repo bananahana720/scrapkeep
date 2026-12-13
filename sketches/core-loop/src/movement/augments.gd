@@ -389,6 +389,7 @@ static func grapple_target(space: PhysicsDirectSpaceState3D, from: Vector3, forw
 		side = forward.cross(Vector3.RIGHT)
 	side = side.normalized()
 	var up := side.cross(forward).normalized()
+	var sweep := PhysicsRayQueryParameters3D.create(from, from, WORLD_MASK)
 	for ring in ASSIST_RINGS:
 		var spread := tan(deg_to_rad(assist_deg * float(ring)))
 		var best := {}
@@ -396,11 +397,12 @@ static func grapple_target(space: PhysicsDirectSpaceState3D, from: Vector3, forw
 		for i in ASSIST_SPOKES:
 			var spin := TAU * float(i) / float(ASSIST_SPOKES)
 			var dir := (forward + (side * cos(spin) + up * sin(spin)) * spread).normalized()
-			var hit := _hook_ray(space, from, dir, ball, reach, WORLD_MASK, walkable)
+			sweep.to = from + dir * AIM_CAST
+			var hit := space.intersect_ray(sweep)
 			if hit.is_empty():
 				continue
 			var gap: float = (hit["position"] as Vector3).distance_to(ball)
-			if gap < nearest:
+			if gap <= reach and gap < nearest and _can_hook(hit, walkable):
 				nearest = gap
 				best = hit
 		if not best.is_empty():
@@ -438,11 +440,14 @@ static func _hook_ray(space: PhysicsDirectSpaceState3D, from: Vector3, dir: Vect
 		hit = {}
 	if hit.is_empty() or (hit["position"] as Vector3).distance_to(ball) > reach:
 		return {}
-	if hit["collider"] is Node3D and (hit["collider"] as Node3D).is_in_group("enemy"):
-		return hit if hookable_body(hit["collider"]) else {}
-	if not walkable and (hit["normal"] as Vector3).y > WALKABLE_Y and not (hit["collider"] as Node3D).is_in_group(STAKE_GROUP):
-		return {}
-	return hit
+	return hit if _can_hook(hit, walkable) else {}
+
+
+static func _can_hook(hit: Dictionary, walkable: bool) -> bool:
+	var body := hit["collider"] as Node3D
+	if body != null and body.is_in_group("enemy"):
+		return hookable_body(body)
+	return walkable or (hit["normal"] as Vector3).y <= WALKABLE_Y or (body != null and body.is_in_group(STAKE_GROUP))
 
 
 static func _glide(kit, state, tuning, intent, aim: Basis, body_state, step: float) -> void:
