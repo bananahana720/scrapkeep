@@ -412,6 +412,7 @@ var horde_lod_threshold := HORDE_NEAR_CAP
 var _lod_mid_list: Array[EnemyBase] = []
 var _plated_enemies: Array = []
 var _enemy_group_dirty := true
+var _enemy_group_count := -1
 var _reaction_lean_target: Node3D = null
 
 
@@ -660,6 +661,8 @@ func setup(ctx_ref) -> void:
 		_horde_mid_enemy_count = -1
 		_horde_mid_radius = 0.0
 		_horde_mid_cache.clear()
+		_enemy_group_dirty = true
+		_enemy_group_count = -1
 		_clear_lod_roster()
 		_reaction_lean_target = null
 		_sim_tick = 0
@@ -667,7 +670,13 @@ func setup(ctx_ref) -> void:
 	ctx.events.beacon_unsealed.connect(func(stage: int):
 		_ledger["warden_slam_hits"][str(stage)] = _warden_slam_hits
 		_warden_slam_hits = 0)
-	ctx.events.boss_defeated.connect(func(): _record_retirement("boss"))
+	if ctx.events.has_signal("boss_arena_entered"):
+		ctx.events.boss_arena_entered.connect(_rebuild_enemy_hash)
+	if ctx.events.has_signal("boss_phase_changed"):
+		ctx.events.boss_phase_changed.connect(func(_phase: int, _name: String): _rebuild_enemy_hash())
+	ctx.events.boss_defeated.connect(func():
+		_record_retirement("boss")
+		_rebuild_enemy_hash())
 	ctx.events.dismounted.connect(func(v: Vector3):
 		_mounted_boost_left = 0.0
 		weapon_driver.interrupt(WeaponDriver.INTERRUPT_MOUNT)
@@ -709,6 +718,8 @@ func _exit_tree() -> void:
 	if is_inside_tree() and get_tree() != null and get_tree().root != null and get_tree().root.has_meta("horde_active"):
 		get_tree().root.remove_meta("horde_active")
 	spatial_hash.clear()
+	_enemy_group_dirty = true
+	_enemy_group_count = -1
 	horde_pool.clear()
 	for mark in _arc_mark_pool:
 		if is_instance_valid(mark):
@@ -832,7 +843,10 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 		if enemy is EnemyBase:
 			enemy.track_movement(null)
 		spatial_hash.remove(enemy)
-		_enemy_group_dirty = true
+		if not enemy.is_in_group("enemy") and _enemy_group_count > 0:
+			_enemy_group_count -= 1
+		else:
+			_enemy_group_dirty = true
 		consumables.erase_frozen(id)
 		if not _primed.is_empty(): _primed.erase(id)
 		if not _prow_until.is_empty(): _prow_until.erase(id)
@@ -857,7 +871,10 @@ func spawn_enemy(kind: String, at: Vector3, affix_id := "", perch := Vector3.INF
 	spatial_hash.insert(enemy)
 	if enemy is EnemyBase:
 		enemy.track_movement(spatial_hash)
-	_enemy_group_dirty = true
+	if enemy.is_in_group("enemy") and _enemy_group_count >= 0:
+		_enemy_group_count += 1
+	else:
+		_enemy_group_dirty = true
 	if reused_from_pool and enemy is EnemyBase:
 		var old_eb := enemy as EnemyBase
 		_lod_candidates.erase(old_eb)
@@ -1796,11 +1813,10 @@ func _physics_process(delta: float) -> void:
 	_step_escape_lane()
 	var tick := _sim_tick
 	_sim_tick += 1
+	var group_count := get_tree().get_node_count_in_group("enemy")
 	var rebuild_stride := 64 if spatial_hash.size() > HORDE_NEAR_CAP else 2
-	if tick % rebuild_stride == 0 or (spatial_hash.size() <= HORDE_NEAR_CAP and _enemy_group_dirty):
-		var enemies_raw := get_tree().get_nodes_in_group("enemy")
-		spatial_hash.rebuild(enemies_raw)
-		_enemy_group_dirty = false
+	if tick % rebuild_stride == 0 or group_count != _enemy_group_count or (spatial_hash.size() <= HORDE_NEAR_CAP and _enemy_group_dirty):
+		_rebuild_enemy_hash()
 	var enemies_pre := spatial_hash.all()
 	var horde_active := enemies_pre.size() > HORDE_NEAR_CAP
 	if ctx != null and is_instance_valid(ctx.root):
@@ -1854,7 +1870,7 @@ func _physics_process(delta: float) -> void:
 	if horde_active:
 		var mid_mask := 15 if enemies.size() > 60 else (7 if enemies.size() > 40 else 3)
 		var mid_target := 5 if enemies.size() > 60 else (3 if enemies.size() > 40 else 1)
-		var mid_radius := 44.0 if is_cards else (38.0 if int(bolts.live()) > 0 else 24.0)
+		var mid_radius := 44.0 if is_cards else 24.0
 		if (tick & mid_mask) == mid_target or _horde_mid_cache.is_empty() or _horde_mid_enemy_count != enemies.size() or mid_radius > _horde_mid_radius:
 			_horde_mid_cache = spatial_hash.query_radius(ball_now, mid_radius)
 			_horde_mid_enemy_count = enemies.size()
@@ -1865,7 +1881,6 @@ func _physics_process(delta: float) -> void:
 		_horde_mid_enemy_count = -1
 		_horde_mid_radius = 0.0
 		mid_range = local_enemies
-	var bolt_range := (mid_range if bolts.live() > 0 else []) if horde_active else enemies
 	var ball_near: Array = []
 	if need_ball_near:
 		if not horde_active:
@@ -1888,7 +1903,7 @@ func _physics_process(delta: float) -> void:
 	if has_bolts or has_sticky:
 		var space: PhysicsDirectSpaceState3D = ctx.root.get_world_3d().direct_space_state
 		if has_bolts:
-			bolts.step(delta, space, bolt_range, shells)
+			bolts.step(delta, space, spatial_hash if horde_active else enemies, shells)
 		if has_sticky:
 			for charge in sticky.step(delta, space, enemies):
 				_detonate(charge)
@@ -1943,6 +1958,23 @@ func _enemies_pool() -> Array:
 	if spatial_hash.size() > 0:
 		return spatial_hash.all()
 	return get_tree().get_nodes_in_group("enemy")
+
+
+func _rebuild_enemy_hash() -> void:
+	if not is_inside_tree() or get_tree() == null:
+		_enemy_group_dirty = true
+		return
+	var enemies_raw := get_tree().get_nodes_in_group("enemy")
+	spatial_hash.rebuild(enemies_raw)
+	for enemy in enemies_raw:
+		if not is_instance_valid(enemy) or enemy.is_queued_for_deletion():
+			continue
+		if enemy is EnemyBase:
+			(enemy as EnemyBase).track_movement(null if (enemy as EnemyBase).is_dead() else spatial_hash)
+		elif enemy.has_method("track_movement"):
+			enemy.track_movement(spatial_hash)
+	_enemy_group_dirty = false
+	_enemy_group_count = enemies_raw.size()
 
 
 var _lod_last_count := -1
@@ -5703,6 +5735,8 @@ func _clear_fight() -> void:
 			node.process_mode = Node.PROCESS_MODE_DISABLED
 			node.queue_free()
 	spatial_hash.clear()
+	_enemy_group_dirty = true
+	_enemy_group_count = -1
 	horde_pool.clear()
 	if ctx != null and ctx.root != null:
 		horde_pool.setup(ctx.root)

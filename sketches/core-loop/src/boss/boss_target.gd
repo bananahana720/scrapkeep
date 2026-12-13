@@ -34,6 +34,7 @@ var _rest_energy := 0.0
 var _struck_seen := false
 var _last_full := true
 var _last_part := ""
+var _movement_index: RefCounted
 
 
 func setup(boss_ref, role_name: String, id: String, body_size: Vector3, capsule: Vector2) -> void:
@@ -67,6 +68,40 @@ func screen_bound_boxes() -> Array:
 func set_solid(on: bool, as_world := false) -> void:
 	set_collision_layer_value(3, on and not as_world)
 	set_collision_layer_value(1, on and as_world)
+	_sync_movement_index()
+
+
+func _exit_tree() -> void:
+	if _movement_index != null:
+		_movement_index.remove(self)
+	_movement_index = null
+
+
+func track_movement(index: RefCounted) -> void:
+	_movement_index = index
+
+
+# AnimatableBody3D owns local notifications and uses them to rewind the pose.
+# Publish the actual transform now so a second hit this tick sees the new cell.
+func move_to(at: Vector3, facing: Basis = global_basis) -> void:
+	global_transform = Transform3D(facing, at)
+	force_update_transform()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSFORM_CHANGED:
+		_sync_movement_index()
+
+
+func _sync_movement_index() -> void:
+	if _movement_index == null:
+		return
+	if not is_inside_tree() or not is_in_group("enemy") or is_queued_for_deletion() \
+			or boss == null or not is_instance_valid(boss) or is_dead():
+		_movement_index.remove(self)
+		return
+	_movement_index.insert(self)
+	_movement_index.relocate(self)
 
 
 func tint_with(material: StandardMaterial3D) -> void:

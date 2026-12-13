@@ -5,6 +5,7 @@ const Density := preload("res://src/presentation/density.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
 const Palette := preload("res://src/core/palette.gd")
 const CraftedGear := preload("res://src/build/crafted_ball_gear.gd")
+const SpatialHash := preload("res://src/combat/spatial_hash.gd")
 const BOLT_SHADER := preload("res://assets/shaders/bolt_projectile.gdshader")
 
 const MAX_LIVE := 64
@@ -32,6 +33,8 @@ const BOOMERANG_MAX_DAMAGE_MULT := 2.0
 const BOOMERANG_MAX_WIDTH_MULT := 2.25
 const BOOMERANG_RETURN_PIERCE := 4
 const RAILGUN_MAX_BOOSTS := 2
+const QUERY_PAD := 6.25
+const BOUND_SLACK := 0.01
 
 static var reduce_flashes := false
 
@@ -266,12 +269,12 @@ static func drawn_width(bolt: Dictionary) -> float:
 	return width(bolt)
 
 
-func step(delta: float, space: PhysicsDirectSpaceState3D, enemies: Array, shells: Array = []) -> void:
+func step(delta: float, space: PhysicsDirectSpaceState3D, enemies, shells: Array = []) -> void:
 	if _bolts.is_empty():
 		return
 	var survivors: Array = []
 	var spawned: Array = []
-	var snapshot: Array = _snapshot(enemies)
+	var index: SpatialHash = enemies if enemies is SpatialHash else null
 	for bolt in _bolts:
 		if float(bolt.get("boomerang_pause", 0.0)) > 0.0:
 			bolt["age"] += delta
@@ -294,8 +297,10 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies: Array, shells
 				end = wall["position"]
 				normal = wall.get("normal", Vector3.ZERO)
 				blocked = true
-		var target := _first_enemy(from, end, bolt["radius"], snapshot, bolt["exclude"])
-		var shell := _first_shell(from, end, bolt["radius"], shells)
+		var bolt_radius: float = float(bolt["radius"])
+		var candidates: Array = index.query_segment(from, end, bolt_radius, QUERY_PAD) if index != null else enemies
+		var target := _first_enemy(from, end, bolt_radius, candidates, bolt["exclude"])
+		var shell := _first_shell(from, end, bolt_radius, shells)
 		if not shell.is_empty() and (target.is_empty() or shell["along"] < target["along"]):
 			if on_shell.is_valid() and on_shell.call(bolt, shell["shell"]):
 				continue
@@ -313,7 +318,6 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies: Array, shells
 			if on_hit.is_valid():
 				on_hit.call(bolt, target["enemy"], target["point"], target["part"])
 			bolt["acts"] = 0
-			_refresh_entry(target["entry"])
 			if ShotBits.has(acts, ShotBits.bit("split")):
 				spawned.append_array(split_children(bolt, target["point"], hit_id, hit_used))
 				bolt["spent"] = ShotBits.union(int(bolt["spent"]), ShotBits.bit("split"))
@@ -326,13 +330,15 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies: Array, shells
 				flown = target["point"]
 				break
 			(bolt["exclude"] as Array).append(hit_id)
-			target = _first_enemy(from, end, bolt["radius"], snapshot, bolt["exclude"])
+			if index != null:
+				candidates = index.query_segment(from, end, bolt_radius, QUERY_PAD)
+			target = _first_enemy(from, end, bolt_radius, candidates, bolt["exclude"])
 		if on_flight.is_valid():
 			on_flight.call(bolt, from, flown)
 		if stopped:
 			continue
 		if blocked:
-			if _glance(bolt, end, normal, before + from.distance_to(end), snapshot):
+			if _glance(bolt, end, normal, before + from.distance_to(end), enemies):
 				survivors.append(bolt)
 				continue
 			if on_stop.is_valid():
@@ -351,7 +357,7 @@ func step(delta: float, space: PhysicsDirectSpaceState3D, enemies: Array, shells
 		fire(kid)
 
 
-func _glance(bolt: Dictionary, at: Vector3, normal: Vector3, used: float, snapshot: Array = []) -> bool:
+func _glance(bolt: Dictionary, at: Vector3, normal: Vector3, used: float, targets = []) -> bool:
 	var left := float(bolt["max_dist"]) - used
 	var bounce_ready := bit_ready(bolt, "bounce")
 	var extra := clampi(int(bolt.get("extra_bounces", 0)), 0, MAX_EXTRA_BOUNCES)
@@ -364,13 +370,15 @@ func _glance(bolt: Dictionary, at: Vector3, normal: Vector3, used: float, snapsh
 	else:
 		bolt["extra_bounces"] = extra - 1
 	var lift_origin := at + n * BOUNCE_LIFT
-	if bool(bolt.get("ricochet_home", false)) and not snapshot.is_empty():
-		var curved := _ricochet_curve(dir, lift_origin, snapshot, bolt.get("exclude", []),
-			float(bolt.get("ricochet_home_reach", RICOCHET_HOME_REACH)),
-			float(bolt.get("ricochet_home_turn", RICOCHET_HOME_TURN)))
-		if not curved.is_equal_approx(dir):
-			dir = curved
-			bolt["ricochet_curved"] = true
+	if bool(bolt.get("ricochet_home", false)):
+		var home_reach := float(bolt.get("ricochet_home_reach", RICOCHET_HOME_REACH))
+		var ricochet_pool: Array = targets.query_radius(lift_origin, home_reach, 0.0) if targets is SpatialHash else targets
+		if not ricochet_pool.is_empty():
+			var curved := _ricochet_curve(dir, lift_origin, ricochet_pool, bolt.get("exclude", []),
+				home_reach, float(bolt.get("ricochet_home_turn", RICOCHET_HOME_TURN)))
+			if not curved.is_equal_approx(dir):
+				dir = curved
+				bolt["ricochet_curved"] = true
 	bolt["bounces"] = int(bolt.get("bounces", 0)) + 1
 	bolt["origin"] = lift_origin
 	bolt["dir"] = dir
@@ -435,22 +443,23 @@ func _flip_boomerang(bolt: Dictionary) -> void:
 	bolt["up"] = (bolt["right"] as Vector3).cross(back_dir).normalized()
 
 
-static func _ricochet_curve(reflected: Vector3, origin: Vector3, snapshot: Array, exclude: Array,
+static func _ricochet_curve(reflected: Vector3, origin: Vector3, candidates: Array, exclude: Array,
 		reach: float, turn: float) -> Vector3:
 	var best_dir := Vector3.ZERO
-	var best_d2 := reach * reach
-	for entry in snapshot:
-		if entry["dead"]:
+	var limit_d2 := reach * reach
+	var best_d2 := limit_d2
+	var best: Node3D
+	for enemy in candidates:
+		if not is_instance_valid(enemy) or enemy.is_dead() or (not exclude.is_empty() and enemy.get_instance_id() in exclude):
 			continue
-		var enemy = entry["enemy"]
-		if not is_instance_valid(enemy) or enemy.is_dead():
-			continue
-		if not exclude.is_empty() and int(entry["id"]) in exclude:
-			continue
-		var to: Vector3 = (entry["centre"] as Vector3) - origin
+		var centre: Vector3 = enemy.global_position
+		var to: Vector3 = centre - origin
 		var d2 := to.length_squared()
-		if d2 > 0.0001 and d2 < best_d2:
+		if not is_finite(d2) or d2 <= 0.0001 or d2 >= limit_d2:
+			continue
+		if d2 < best_d2 or (d2 == best_d2 and SpatialHash.target_before(enemy, best)):
 			best_d2 = d2
+			best = enemy
 			best_dir = to.normalized()
 	if best_dir == Vector3.ZERO:
 		return reflected
@@ -468,84 +477,66 @@ func _position(bolt: Dictionary) -> Vector3:
 	return along + ((bolt["right"] as Vector3) * cos(angle) + (bolt["up"] as Vector3) * sin(angle)) * amp * ramp
 
 
-func _first_enemy(from: Vector3, to: Vector3, bolt_radius: float, snapshot: Array, exclude := []) -> Dictionary:
+static func _is_better_hit(best: Dictionary, along: float, perp_d2: float, part: String, enemy: Node3D) -> bool:
+	if best.is_empty():
+		return true
+	var best_along: float = best["along"]
+	var best_perp_d2: float = best["perp_d2"]
+	var best_part: String = best["part"]
+	if along != best_along:
+		return along < best_along
+	if perp_d2 != best_perp_d2:
+		return perp_d2 < best_perp_d2
+	if part != best_part:
+		if best_part == "":
+			return true
+		if part == "":
+			return false
+		return part < best_part
+	return SpatialHash.target_before(enemy, best["enemy"])
+
+
+func _first_enemy(from: Vector3, to: Vector3, bolt_radius: float, candidates: Array, exclude := []) -> Dictionary:
 	var best := {}
-	var best_along := INF
-	var span := from.distance_to(to)
-	for entry in snapshot:
-		if entry["dead"]:
+	var mid := (from + to) * 0.5
+	var half_span := from.distance_to(to) * 0.5
+	for enemy in candidates:
+		if not is_instance_valid(enemy) or enemy.is_dead() or (not exclude.is_empty() and enemy.get_instance_id() in exclude):
 			continue
-		if not exclude.is_empty() and int(entry["id"]) in exclude:
-			continue
-		var centre: Vector3 = entry["centre"]
-		var bound_reach: float = float(entry["bound"]) + bolt_radius + span
-		if centre.distance_squared_to(from) > bound_reach * bound_reach:
-			continue
-		var enemy = entry["enemy"]
-		if not is_instance_valid(enemy) or enemy.is_dead():
-			entry["dead"] = true
-			continue
-		if enemy.global_position.distance_squared_to(centre) > 0.04:
-			_refresh_entry(entry)
-			if entry["dead"]:
-				continue
-			centre = entry["centre"]
-			bound_reach = float(entry["bound"]) + bolt_radius + span
-			if centre.distance_squared_to(from) > bound_reach * bound_reach:
-				continue
-		for weak in entry["weak"]:
+		var centre: Vector3 = enemy.global_position
+		var weak_list: Array = enemy.weak_points()
+		for weak in weak_list:
 			var at: Vector3 = weak["at"]
+			var w_reach: float = float(weak["radius"]) + bolt_radius
+			var w_bound := half_span + w_reach + BOUND_SLACK
+			if at.distance_squared_to(mid) > w_bound * w_bound:
+				continue
 			var near := Geometry3D.get_closest_point_to_segment(at, from, to)
-			if near.distance_to(at) <= weak["radius"] + bolt_radius:
+			var perp_d2 := near.distance_squared_to(at)
+			if perp_d2 <= w_reach * w_reach:
 				var weak_along := from.distance_to(near) - 0.01
-				if weak_along < best_along:
-					best_along = weak_along
-					best = {"enemy": enemy, "entry": entry, "point": near, "part": weak["id"], "along": weak_along}
-		var inner: float = entry["inner"]
-		var reach: float = entry["radius"] + bolt_radius
-		var cap_reach := span + reach + inner + 0.5
-		if centre.distance_squared_to(from) > cap_reach * cap_reach:
+				if not is_finite(weak_along) or not is_finite(perp_d2):
+					continue
+				var part_id: String = String(weak["id"])
+				if _is_better_hit(best, weak_along, perp_d2, part_id, enemy):
+					best = {"enemy": enemy, "point": near, "part": part_id, "along": weak_along, "perp_d2": perp_d2}
+		var rad: float = float(enemy.radius)
+		var inner: float = maxf(0.0, float(enemy.half_height) - rad)
+		var reach: float = rad + bolt_radius
+		var cap_reach := half_span + reach + inner + BOUND_SLACK
+		if centre.distance_squared_to(mid) > cap_reach * cap_reach:
 			continue
 		var points := Geometry3D.get_closest_points_between_segments(from, to,
 			centre - Vector3.UP * inner, centre + Vector3.UP * inner)
-		if points[0].distance_to(points[1]) > reach:
+		var body_perp_d2: float = points[0].distance_squared_to(points[1])
+		if body_perp_d2 > reach * reach:
 			continue
 		var along := from.distance_to(points[0])
-		if along < best_along:
-			best_along = along
-			best = {"enemy": enemy, "entry": entry, "point": points[0], "part": "", "along": along}
-	return best
-
-
-func _snapshot(enemies: Array) -> Array:
-	var out: Array = []
-	for enemy in enemies:
-		if not is_instance_valid(enemy) or enemy.is_dead():
+		if not is_finite(along) or not is_finite(body_perp_d2):
 			continue
-		var entry := {"enemy": enemy, "id": enemy.get_instance_id(), "dead": false}
-		_refresh_entry(entry)
-		if not entry["dead"]:
-			out.append(entry)
-	return out
-
-
-func _refresh_entry(entry: Dictionary) -> void:
-	var enemy = entry["enemy"]
-	if not is_instance_valid(enemy) or enemy.is_dead():
-		entry["dead"] = true
-		return
-	var centre: Vector3 = enemy.global_position
-	var inner: float = maxf(0.0, enemy.half_height - enemy.radius)
-	var weak_list: Array = enemy.weak_points()
-	var bound: float = enemy.radius + inner + 0.5
-	for weak in weak_list:
-		var w_at: Vector3 = weak["at"]
-		bound = maxf(bound, centre.distance_to(w_at) + float(weak["radius"]) + 0.5)
-	entry["weak"] = weak_list
-	entry["centre"] = centre
-	entry["inner"] = inner
-	entry["radius"] = enemy.radius
-	entry["bound"] = bound
+		if _is_better_hit(best, along, body_perp_d2, "", enemy):
+			best = {"enemy": enemy, "point": points[0], "part": "", "along": along, "perp_d2": body_perp_d2}
+	return best
 
 
 func _first_shell(from: Vector3, to: Vector3, bolt_radius: float, shells: Array) -> Dictionary:

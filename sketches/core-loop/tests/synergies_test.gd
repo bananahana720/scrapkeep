@@ -223,14 +223,13 @@ func _check_ricochet_canyon() -> void:
 	# Verify Bolts._glance: 1 base bounce + 2 canyon-wall bounces = 3 glances, 4th wall stops (bounded!).
 	# Also verify bounced shard curves toward nearest live enemy.
 	var target: Node3D = _combat.spawn_enemy("chaser", Vector3(6.0, 0.0, 6.0))
-	var snap := [{"enemy": target, "id": target.get_instance_id(), "centre": target.global_position, "dead": false}]
 	var test_bolt := {
 		"origin": Vector3.ZERO, "dir": Vector3(0.0, 0.0, 1.0), "speed": 50.0, "max_dist": 100.0,
 		"damage": 10.0, "color": Color.WHITE, "bits": ShotBits.bit("bounce") | ShotBits.bit("split"), "spent": 0,
 		"extra_bounces": 2, "ricochet_home": true, "ricochet_home_reach": 26.0, "ricochet_home_turn": 0.75,
 		"exclude": [],
 	}
-	var b1: bool = _combat.bolts._glance(test_bolt, Vector3(0.0, 0.0, 10.0), Vector3(0.0, 0.0, -1.0), 10.0, snap)
+	var b1: bool = _combat.bolts._glance(test_bolt, Vector3(0.0, 0.0, 10.0), Vector3(0.0, 0.0, -1.0), 10.0, [target])
 	var curved_after_b1: bool = bool(test_bolt.get("ricochet_curved", false))
 	var dir_to_target := (target.global_position - Vector3(0.0, 0.0, 9.95)).normalized()
 	var aligned: float = (test_bolt["dir"] as Vector3).dot(dir_to_target)

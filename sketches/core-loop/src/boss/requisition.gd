@@ -464,6 +464,12 @@ func move_to(at: Vector3, dir: Vector3) -> void:
 	if flat.length() > 0.01:
 		heading = flat.normalized()
 	global_transform = Transform3D(Basis.looking_at(heading, Vector3.UP), at)
+	if is_instance_valid(hull):
+		hull.force_update_transform()
+	for cap in caps:
+		cap.force_update_transform()
+	for magnet in magnets:
+		magnet.force_update_transform()
 
 
 func pivot(i: int) -> Vector3:
@@ -477,7 +483,7 @@ func magnet_rest(i: int) -> Vector3:
 
 
 func set_magnet(i: int, at: Vector3, glow: float) -> void:
-	magnets[i].global_position = at
+	magnets[i].move_to(at)
 	var mat: StandardMaterial3D = _magnet_mats[i]
 	mat.emission_enabled = true
 	mat.emission = Palette.HAZARD

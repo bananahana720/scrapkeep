@@ -1422,7 +1422,7 @@ func _begin_eject() -> void:
 	var ball: Vector3 = ctx.player.ball_position()
 	var land: float = arena.angle_of(ball) + PI
 	var from: Vector3 = ship.to_global(Vector3(0.0, Requisition.DECK + 1.5, 4.8))
-	scooter.global_position = from
+	scooter.move_to(from)
 	_eject = {"t": 0.0, "from": from, "angle": land, "landed": false, "dir": 1.0, "slow_until": -1.0}
 	_commit_eject_mark(land)
 	_publish("boss_phase_changed", [CHASE_PHASE, CHASE_NAME])
@@ -1467,7 +1467,7 @@ func _step_scooter(delta: float) -> void:
 		var f := clampf(_eject["t"] / Rules.EJECT_FLIGHT, 0.0, 1.0)
 		var to: Vector3 = arena.point_at(_eject["angle"], Rules.SCOOTER_RING, 0.7)
 		var at: Vector3 = (_eject["from"] as Vector3).lerp(to, f) + Vector3.UP * 14.0 * 4.0 * f * (1.0 - f)
-		scooter.global_position = at
+		scooter.move_to(at)
 		if f >= 1.0:
 			_eject["landed"] = true
 			_eject["puff_t"] = 0.0
@@ -1487,7 +1487,7 @@ func _step_scooter(delta: float) -> void:
 	var ahead: Vector3 = Arena.tangent(_eject["angle"]) * _eject["dir"]
 	var slowed: bool = clock < float(_eject.get("slow_until", -1.0))
 	var roll := sin(clock * 24.0) * 0.14 * EnemyMotion.motion_scale if slowed else 0.0
-	scooter.global_transform = Transform3D(Basis.looking_at(ahead, Vector3.UP) * Basis(Vector3.FORWARD, roll), at)
+	scooter.move_to(at, Basis.looking_at(ahead, Vector3.UP) * Basis(Vector3.FORWARD, roll))
 	_eject["puff_t"] = float(_eject.get("puff_t", 0.0)) + delta
 	if float(_eject["puff_t"]) >= 0.22 and is_instance_valid(arena):
 		_eject["puff_t"] = 0.0
