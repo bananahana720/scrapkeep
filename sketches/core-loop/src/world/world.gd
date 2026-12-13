@@ -151,6 +151,7 @@ func setup(ctx_ref) -> void:
 	ctx.events.line_state_changed.connect(_on_line_state_changed)
 	ctx.events.slammed.connect(_on_slammed)
 	ctx.events.jumped.connect(_on_jumped)
+	ctx.events.landed.connect(func(_impact: float): launch.clear_landing())
 	ctx.events.element_resolved.connect(_on_element_resolved)
 	ctx.events.reward_offered.connect(_on_reward_offered)
 	ctx.events.flow_changed.connect(_on_flow_changed)
@@ -538,25 +539,16 @@ func _mark_landing(stage: int, retry: bool) -> void:
 	launch.gravity = ctx.tuning.f("gravity")
 	var next: Vector3 = ctx.flow.arrival_heading_after(stage) if ctx.flow != null and ctx.flow.has_method("arrival_heading_after") else Vector3.ZERO
 	launch.aim(next, ctx.camera)
-	var entry: Vector3
-	var velocity: Vector3
-	if retry:
-		entry = ctx.run.snapshot_value("entry_position")
-		velocity = ctx.run.snapshot_value("entry_velocity")
-	elif stage > 1:
-		var carried: Vector3 = ctx.player.state.velocity
-		var flat := Vector2(carried.x, carried.z).length()
-		entry = terrain.spawn_point(stage) + Vector3.UP * 14.0
-		velocity = terrain.entry_heading(stage) * flat + Vector3.UP * carried.y
-	else:
+	if (not retry and stage == 1) or ctx.run.snapshot_value("stage") != stage:
 		return
-	launch.mark_landing(entry, velocity, Callable(terrain, "height"))
+	var entry: Vector3 = ctx.run.snapshot_value("entry_position") if retry else terrain.spawn_point(stage) + Vector3.UP * 14.0
+	launch.mark_landing(entry, ctx.run.snapshot_value("entry_velocity"), Callable(terrain, "height"), ctx.tuning)
 
 
 func mark_arrival(entry: Vector3, velocity: Vector3, height: Callable) -> void:
 	launch.clear_landing()
 	launch.gravity = ctx.tuning.f("gravity")
-	launch.mark_landing(entry, velocity, height)
+	launch.mark_landing(entry, velocity, height, ctx.tuning)
 
 
 func _physics_process(delta: float) -> void:

@@ -657,13 +657,13 @@ func enter_stage(index: int, carried: Vector3, retry: bool) -> void:
 	_launched = false
 	_flight = 0.0
 	_last_percent = -1
-	ctx.run.snapshot(Vector3.ZERO, Vector3.ZERO, ctx.camera.yaw)
-	var doc: Dictionary = ctx.run.to_entrance_doc(_tree()) if store != null else {}
-	seed_stage_stream(index)
-	ctx.events.stage_entered.emit(index, retry)
 	var heading: Vector3 = ctx.terrain.entry_heading(index)
 	var flat := Vector2(carried.x, carried.z).length()
 	var velocity := heading * flat + Vector3.UP * carried.y
+	ctx.run.snapshot(Vector3.ZERO, velocity, ctx.camera.yaw)
+	var doc: Dictionary = ctx.run.to_entrance_doc(_tree()) if store != null else {}
+	seed_stage_stream(index)
+	ctx.events.stage_entered.emit(index, retry)
 	var at: Vector3 = ctx.terrain.spawn_point(index) + Vector3.UP * ENTRY_LIFT
 	_place_ball(at, velocity, heading)
 	_place_beacon()

@@ -3,6 +3,7 @@ extends SceneTree
 const Game := preload("res://src/game.gd")
 const Intent := preload("res://src/movement/intent.gd")
 const Launch := preload("res://src/world/launch.gd")
+const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 # The stage exit through the real flow, once: roll through a gate, ride the launch
 # rail, enter the next stage from above and land on its hill. The ball's horizontal
@@ -169,6 +170,37 @@ static func _no_loss(reference: float, value: float) -> bool:
 	return reference > 0.1 and value >= reference * (1.0 - TOLERANCE)
 
 
+func _check_drop(stage: int) -> void:
+	var launch = _game.world.launch
+	var pad: MeshInstance3D
+	for child in launch.get_children():
+		if child is MeshInstance3D and child.mesh == PropMeshes.launch_landing_pad(7.0):
+			pad = child
+	_report("landing pad clears on impact", pad != null and not pad.visible, "the ball has rolled on")
+	# A standing drop can follow a fast roll when loading a stage entrance.
+	_game.flow.enter_stage(stage, Vector3.ZERO, false)
+	var spawn: Vector3 = _game.ctx.terrain.spawn_point(stage)
+	var mark: Vector3 = launch.landing_point
+	var miss := Vector2(mark.x - spawn.x, mark.z - spawn.z).length()
+	_report("standing drop uses its own velocity", miss < 0.01, "mark %.2f m from the drop" % miss)
+	if pad == null:
+		return
+	var hill := func(x: float, z: float) -> float: return x * 0.1 - z * 0.2
+	var shoulder := func(_x: float, z: float) -> float: return -0.14 * z - 0.66 * clampf(0.5 * (z + 1.0), 0.0, 1.0)
+	_check_rim(pad, "hill", hill, 0.3)
+	_check_rim(pad, "change of grade", shoulder, 0.8)
+
+
+func _check_rim(pad: MeshInstance3D, label: String, height: Callable, max_gap: float) -> void:
+	_game.world.launch.mark_landing(Vector3.UP * 16.0, Vector3.ZERO, height)
+	var gap := Vector2(INF, -INF)
+	for i in 24:
+		var rim := pad.to_global(Vector3(6.3, 0.0, 0.0).rotated(Vector3.UP, TAU * i / 24.0))
+		var above: float = rim.y - height.call(rim.x, rim.z)
+		gap = Vector2(minf(gap.x, above), maxf(gap.y, above))
+	_report("the rim sits above the " + label, pad.visible and gap.x > 0.0 and gap.x < 0.3 and gap.y < max_gap, "rim clearance %s m" % gap)
+
+
 func _finish() -> bool:
 	_done = true
 	for r in _records:
@@ -192,6 +224,8 @@ func _finish() -> bool:
 			"%d rings marked the fall at the entry, %d still stood across the view at touchdown (each goes as the ball threads it)"
 				% [r.get("rings_up", -1), r.get("rings_down", -1)])
 	_report("launches measured", _records.size() == _launches_wanted(), "%d of %d same-world stage-to-stage launches measured (world one rows minus one)" % [_records.size(), _launches_wanted()])
+	if not _records.is_empty():
+		_check_drop(_records.back()["stage"])
 	print("world_launch_test: %s" % ("PASS" if _failures == 0 else "FAIL (%d)" % _failures))
 	_game.free()
 	quit(0 if _failures == 0 else 1)

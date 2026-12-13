@@ -2,6 +2,9 @@ extends Node3D
 
 const Palette := preload("res://src/core/palette.gd")
 const EventKinds := preload("res://src/core/event_kinds.gd")
+const BallRules := preload("res://src/movement/ball_rules.gd")
+const BallState := preload("res://src/movement/ball_state.gd")
+const Tuning := preload("res://src/movement/tuning.gd")
 const PropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 
 
@@ -12,7 +15,8 @@ const RING_RADIUS := 3.2
 const RING_FIRST := 0.08
 const RING_STEP := 0.075
 const LANDING_RINGS := 6
-const LANDING_STEP := 0.02
+const PAD_RADIUS := 7.0
+const LANDING_CLEARANCE := Tuning.RADIUS + Tuning.SKIN
 const LANDING_LIMIT := 4.0
 const THREADED := 0.05
 const TURN_TIME := 0.45
@@ -58,7 +62,7 @@ func setup() -> void:
 	for i in LANDING_RINGS:
 		_landing.append(_ring(land_mat, RING_RADIUS + 0.6))
 	_pad = MeshInstance3D.new()
-	_pad.mesh = PropMeshes.launch_landing_pad(7.0)
+	_pad.mesh = PropMeshes.launch_landing_pad(PAD_RADIUS)
 	_pad.material_override = Palette.unshaded(Color(Palette.AMBER.r, Palette.AMBER.g, Palette.AMBER.b, 0.5))
 	_pad.visible = false
 	add_child(_pad)
@@ -153,26 +157,54 @@ func flying() -> bool:
 	return _flying
 
 
-func mark_landing(entry: Vector3, velocity: Vector3, height: Callable) -> Vector3:
-	var t := 0.0
+func mark_landing(entry: Vector3, velocity: Vector3, height: Callable, tuning = null) -> Vector3:
+	# Forecast the unsteered rigid ball, applying its drag and gravity before each move.
+	var tick := 1.0 / Engine.physics_ticks_per_second
+	var ball := BallState.new()
+	ball.velocity = velocity
+	var path := PackedVector3Array([entry])
 	var at := entry
-	while t < LANDING_LIMIT:
-		t += LANDING_STEP
-		at = arc_point(entry, velocity, gravity, t)
-		if at.y <= float(height.call(at.x, at.z)) + 1.0:
+	var gap := at.y - float(height.call(at.x, at.z)) - LANDING_CLEARANCE
+	var flight := 0.0
+	while flight < LANDING_LIMIT:
+		if tuning != null:
+			ball.velocity += BallRules.over_speed_drag(ball, tuning, tick)
+		ball.velocity.y -= gravity * tick
+		at += ball.velocity * tick
+		path.append(at)
+		var next_gap := at.y - float(height.call(at.x, at.z)) - LANDING_CLEARANCE
+		if next_gap <= 0.0:
+			var share := gap / (gap - next_gap) if gap > 0.0 else 0.0
+			at = path[-2].lerp(at, share)
+			flight += tick * share
 			break
-	var flight := t
+		gap = next_gap
+		flight += tick
 	_fall = 0.0
 	_landing_due.clear()
 	for i in LANDING_RINGS:
 		var s := flight * float(i + 1) / float(LANDING_RINGS + 1)
+		var k := floori(s / tick)
+		var along := (path[k + 1] - path[k]) / tick
 		_landing_due.append(s)
-		_place_ring(_landing[i], arc_point(entry, velocity, gravity, s), velocity + Vector3.DOWN * gravity * s)
-	_pad.position = Vector3(at.x, float(height.call(at.x, at.z)) + 0.15, at.z)
+		_place_ring(_landing[i], path[k] + along * (s - k * tick), along)
+	_place_pad(at, height)
 	_pad.visible = true
 	_pad_time = flight + 1.5
 	landing_point = at
 	return at
+
+
+func _place_pad(at: Vector3, height: Callable) -> void:
+	var dx := float(height.call(at.x + PAD_RADIUS, at.z)) - float(height.call(at.x - PAD_RADIUS, at.z))
+	var dz := float(height.call(at.x, at.z + PAD_RADIUS)) - float(height.call(at.x, at.z - PAD_RADIUS))
+	_pad.basis = Basis(Quaternion(Vector3.UP, Vector3(-dx, 2.0 * PAD_RADIUS, -dz).normalized()))
+	# Where the grade changes, let the highest edge support the plate.
+	var support := float(height.call(at.x, at.z))
+	for i in 24:
+		var rim := _pad.basis * Vector3.RIGHT.rotated(Vector3.UP, TAU * i / 24.0) * PAD_RADIUS
+		support = maxf(support, float(height.call(at.x + rim.x, at.z + rim.z)) - rim.y)
+	_pad.position = Vector3(at.x, support + 0.15, at.z)
 
 
 func clear_landing() -> void:
