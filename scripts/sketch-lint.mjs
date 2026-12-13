@@ -972,8 +972,6 @@ export const L14_STATIC_VAR_BASELINE = new Set([
   "src/combat/prop_crew.gd:_shared",
   "src/combat/ramp_flipper.gd:_shared",
   "src/combat/ramp_flipper.gd:_warned_asset",
-  "src/combat/reactor_relic.gd:_shared",
-  "src/combat/reactor_relic.gd:_warned_asset",
   "src/combat/rivet_kit.gd:_cap_unit",
   "src/combat/rivet_kit.gd:_convex_cache",
   "src/combat/rivet_kit.gd:_convex_lock",

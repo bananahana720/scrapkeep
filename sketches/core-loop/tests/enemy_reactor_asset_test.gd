@@ -137,6 +137,9 @@ func _run() -> void:
 		return
 	_materials(enemy,body,vents)
 	_forms(body,vents)
+	var other: Node3D = _spawn(Vector3(10,30,0))
+	other.set_physics_process(false)
+	var other_vents := other.find_child("ReactorStacks",true,false) as MultiMeshInstance3D
 	var pose_ok := true
 	var envelope_ok := true
 	var footprint_ok := true
@@ -160,6 +163,7 @@ func _run() -> void:
 		for p in m.points:
 			footprint_ok = footprint_ok and Vector2(p.x,p.z).length() <= 1.2+0.001
 			envelope_ok = envelope_ok and p.y >= -1.6-0.001 and p.y <= 2.5+0.001
+		_check(is_zero_approx(other_vents.material_override.get_shader_parameter("charge")), "the second reactor stays dark at charge %s" % progress)
 		charge_ok = charge_ok and is_equal_approx(vents.material_override.get_shader_parameter("charge"),swell)
 	_check(pose_ok and vents.multimesh.instance_count == 3, "three vent pivots at .8m radius and 1.2x width / 1.5x height swell at rest, half, full and clamped charge")
 	_check(envelope_ok, "every point stays inside base moving envelope")
@@ -172,15 +176,14 @@ func _run() -> void:
 		enemy._pose()
 		recovery_ok = recovery_ok and (enemy._stacks[0] as Node3D).basis == Basis.IDENTITY and is_zero_approx(vents.material_override.get_shader_parameter("charge"))
 	_check(recovery_ok, "strike and recovery restore unswollen stacks and rest light")
-	var other: Node3D = _spawn(Vector3(10,30,0))
-	other.set_physics_process(false)
 	# Its deferred dress (the bake's look, then InkOutline's welded mesh) runs before the bodies compare.
 	await process_frame
 	var other_body := other.find_child("ReactorBody",true,false) as MeshInstance3D
-	var other_vents := other.find_child("ReactorStacks",true,false) as MultiMeshInstance3D
 	_check(body.mesh == other_body.mesh and vents.multimesh.mesh == other_vents.multimesh.mesh
 		and enemy._material != other._material and vents.material_override != other_vents.material_override,
 		"cached glb meshes shared, flash and vent charge materials private")
+	_check((vents.material_override as ShaderMaterial).shader == (other_vents.material_override as ShaderMaterial).shader,
+		"two reactors share the vent program")
 	print("enemy_reactor_asset_test: %s" % ("PASS" if failures == 0 else "FAIL"))
 	quit(0 if failures == 0 else 1)
 

@@ -36,13 +36,22 @@ func _configure(threat: float) -> void:
 # Mesh templates are shared; flash and vent charge materials stay per enemy.
 static var _warned_asset := false
 static var _shared: Array = []
+static var _vent_finish := _stack_material()
 var _vent_mesh: MultiMeshInstance3D
 var _vent_material: ShaderMaterial
+
+
+static func _stack_material() -> ShaderMaterial:
+	var finish := ShaderMaterial.new()
+	finish.shader = preload("res://src/combat/reactor_stack.gdshader")
+	finish.set_shader_parameter("ancient_light", Roster.ANCIENT_LIGHT)
+	return finish
 
 
 static func reset_for_tests() -> void:
 	_warned_asset = false
 	_shared.clear()
+	_vent_finish = _stack_material()
 
 
 static func _reactor_dome_mesh() -> ArrayMesh:
@@ -89,20 +98,7 @@ func _build_crew() -> void:
 			mm.instance_count = 3
 			mm.custom_aabb = AABB(Vector3(-1.19, 0.7, -1.19), Vector3(2.38, 1.8, 2.38))
 			_vent_mesh.multimesh = mm
-			var shader := Shader.new()
-			shader.code = """shader_type spatial;
-uniform float charge = 0.0;
-uniform vec4 ancient_light : source_color;
-void fragment() {
-	ALBEDO = COLOR.rgb;
-	ROUGHNESS = 0.72;
-	float blue = step(COLOR.r * 1.8, COLOR.b) * step(COLOR.g * 1.4, COLOR.b);
-	EMISSION = ancient_light.rgb * blue * (0.35 + 1.65 * charge);
-}
-"""
-			_vent_material = ShaderMaterial.new()
-			_vent_material.shader = shader
-			_vent_material.set_shader_parameter("ancient_light", Roster.ANCIENT_LIGHT)
+			_vent_material = _vent_finish.duplicate()
 			_vent_mesh.material_override = _vent_material
 			assembly.add_child(_vent_mesh)
 			for i in 3:
