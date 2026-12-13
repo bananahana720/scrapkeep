@@ -15,7 +15,7 @@ reads in hero_assets.gd _pilot_table). A GLB with only the seven kept clips pass
 `PASS <pilot> 7 clips` while that file is absent; with the file present it fails "seven clips,
 no pose table", and an 18-clip GLB fails while the file is absent.
 
---selftest builds a clean 18-clip GLB from shipped Sable, then seeds structure, endpoint,
+--selftest copies shipped Sable and seeds structure, endpoint,
 seam, kept-action, planted-hand and contact defects. Real Kest and Tally geometry fixtures
 test preen distance and ledger overlap. Every defect must FAIL and the clean copies PASS.
 
@@ -197,6 +197,8 @@ def check_structure(doc, binary, blob, base_doc, base_bin, data, pilot, has_tabl
     new = table_clips(data, table) if has_table else list(data['new'])
     if not names:
         raise Failure('check 1: the GLB has no clips')
+    if len(set(names)) != len(names):
+        raise Failure('check 1: duplicate clip names: %s' % sorted(n for n in set(names) if names.count(n) > 1))
     if 'RESET' in names:
         raise Failure('check 1: a RESET action is exported')
     if sorted(names) == sorted(kept):
@@ -568,36 +570,16 @@ def verify(pilot, glb, baseline, has_table=None, pose=True, quiet=False, table=N
         return False, 'PILOT_CLIPS: FAIL %s: %s' % (pilot, error), info
 
 
-def synthetic(base_glb, pilot, out):
-    """The clean self-test GLB: the base GLB plus every new roster clip keyed at the joints' rest
-    transforms, two linear keys each, at the pilot's end frames."""
-    data = roster()
-    doc, binary, _ = read_glb(base_glb)
-    joints = doc['skins'][0]['joints']
-    ends = data['end_frames'][pilot]
-    for clip in data['new']:
-        seconds = (ends[clip] - 1) / FPS
-        times = append_accessor(doc, binary, [(0.0,), (seconds,)], 'SCALAR')
-        samplers = []
-        channels = []
-        for joint in joints:
-            node = doc['nodes'][joint]
-            for path, kind, rest in (('translation', 'VEC3', node.get('translation', [0, 0, 0])),
-                                     ('rotation', 'VEC4', node.get('rotation', [0, 0, 0, 1])),
-                                     ('scale', 'VEC3', node.get('scale', [1, 1, 1]))):
-                output = append_accessor(doc, binary, [tuple(rest), tuple(rest)], kind)
-                samplers.append({'input': times, 'output': output, 'interpolation': 'LINEAR'})
-                channels.append({'sampler': len(samplers) - 1, 'target': {'node': joint, 'path': path}})
-        doc['animations'].append({'name': clip, 'samplers': samplers, 'channels': channels})
-    write_glb(out, doc, binary)
-    return out
-
-
 def seed(clean, out, defect):
     doc, binary, _ = read_glb(clean)
     anims = {a['name']: a for a in doc['animations']}
     if defect == 'missing':
         doc['animations'] = [a for a in doc['animations'] if a['name'] != 'cast_line']
+    elif defect == 'duplicate':
+        doc['animations'].append(anims['idle_loop'])
+    elif defect == 'expression':
+        mesh = next(m for m in doc['meshes'] if m.get('extras', {}).get('targetNames'))
+        mesh['weights'] = [1.0] + [0.0] * (len(mesh['extras']['targetNames']) - 1)
     elif defect == 'seam':
         anim = anims['idle_loop']
         sampler = next(anim['samplers'][c['sampler']] for c in anim['channels'] if c['target']['path'] == 'rotation')
@@ -625,15 +607,18 @@ def seed(clean, out, defect):
                        and doc['nodes'][c['target']['node']]['name'] == 'head')
         sampler = anim['samplers'][channel['sampler']]
         from mathutils import Quaternion
-        rest = values(doc, binary, sampler['output'])[0]
-        q = Quaternion((rest[3], *rest[:3])) @ Quaternion((1, 0, 0), math.radians(3))
-        sampler['output'] = append_accessor(doc, binary, [rest, (q.x, q.y, q.z, q.w)], 'VEC4')
+        rows = values(doc, binary, sampler['output'])
+        last = rows[-1]
+        q = Quaternion((last[3], *last[:3])) @ Quaternion((1, 0, 0), math.radians(3))
+        rows[-1] = (q.x, q.y, q.z, q.w)
+        sampler['output'] = append_accessor(doc, binary, rows, 'VEC4')
     elif defect == 'loop-name':
         anims['idle_loop']['name'] = 'idle'
     elif defect in ('planted', 'contact'):
         anim = anims['cast_special' if defect == 'planted' else 'cast_line']
+        hand = 'hand.L' if defect == 'planted' else 'hand.R'
         channel = next(c for c in anim['channels'] if c['target']['path'] == 'translation'
-                       and doc['nodes'][c['target']['node']]['name'] == 'hand.R')
+                       and doc['nodes'][c['target']['node']]['name'] == hand)
         sampler = anim['samplers'][channel['sampler']]
         rest = values(doc, binary, sampler['output'])[0]
         end = clip_span(doc, anim)[1]
@@ -649,21 +634,12 @@ def selftest():
     pilot = 'sable'
     base = SKETCH / roster()['pilots'][pilot]['glb']
     folder = Path(tempfile.mkdtemp(prefix='pilot-clips-selftest-'))
-    clean = synthetic(base, pilot, folder / 'clean.glb')
     ok = True
-    table = {'clips': {'cast_special': {'planted': ['R']},
-                       'cast_line': {'contact': {'frame': 6, 'hand': 'R', 'control': 'Grip.R'}}}}
-    original = pose_table
-    globals()['pose_table'] = lambda name: table if name == pilot else original(name)
-    for defect in ('missing', 'seam', 'kept', 'nonbone', 'endpoint', 'loop-name'):
-        glb = seed(clean, folder / ('%s.glb' % defect), defect)
-        passed, line, _ = verify(pilot, glb, base, has_table=True)
-        print(line.replace('PILOT_CLIPS: FAIL %s:' % pilot, 'PILOT_CLIPS: FAIL selftest-%s:' % defect)
-              if not passed else 'PILOT_CLIPS: SELFTEST MISSED %s (%s)' % (defect, line))
-        ok = ok and not passed
-    for defect, check in (('planted', 13), ('contact', 14)):
-        glb = seed(clean, folder / ('%s.glb' % defect), defect)
-        passed, line, _ = verify(pilot, glb, base, has_table=True)
+    faults = {'missing': 1, 'duplicate': 1, 'loop-name': 1, 'seam': 9, 'kept': 16,
+              'nonbone': 5, 'endpoint': 8, 'planted': 13, 'contact': 14, 'expression': 18}
+    for defect, check in faults.items():
+        glb = seed(base, folder / ('%s.glb' % defect), defect)
+        passed, line, _ = verify(pilot, glb, base)
         caught = not passed and 'check %d:' % check in line
         print('PILOT_CLIPS_SELFTEST %s: %s (%s)' % (defect, 'FAIL caught' if caught else 'MISSED', line))
         ok = ok and caught
@@ -730,10 +706,9 @@ def selftest():
     clean_ledger = ledger_overlaps(bpy, [fixture]) == 0
     print('PILOT_CLIPS_SELFTEST ledger-clear: %s' % ('PASS' if clean_ledger else 'FAIL'))
     ok = ok and clean_ledger
-    passed, line, info = verify(pilot, clean, base, has_table=True)
+    passed, line, info = verify(pilot, base, base)
     print(line.replace('PASS %s' % pilot, 'PASS selftest-clean'))
     ok = ok and passed
-    globals()['pose_table'] = original
     (folder / 'clean-verify.json').write_text(json.dumps(info, indent=2, default=str) + '\n')
     print('PILOT_CLIPS_SELFTEST: %s (%s)' % ('PASS' if ok else 'FAIL', folder))
     return ok
