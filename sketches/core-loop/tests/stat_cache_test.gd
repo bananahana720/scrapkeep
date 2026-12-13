@@ -82,7 +82,7 @@ func _physics_process(_delta: float) -> bool:
 	_check_driven_run()
 	_check_declared_touches()
 	_check_random_builds()
-	_check_w50_evolutions()
+	_check_evolutions()
 	return _finish()
 
 
@@ -377,11 +377,12 @@ func _allowed_dirty(before: Array, after: Array) -> Array:
 	return out
 
 
-func _check_w50_evolutions() -> void:
+func _check_evolutions() -> void:
 	var mismatches: Array = []
-	for evolved_id in Synergies.EVOLUTIONS_W50:
+	var recipes := Synergies.all_evolutions_w52()
+	for evolved_id in recipes:
 		var cache = _cache_script.new()
-		var reqs: Array = Synergies.EVOLUTIONS_W50[evolved_id]
+		var reqs: Array = recipes[evolved_id]
 		var live_held: Array = reqs + [evolved_id]
 		var live_sheet = cache.sync(live_held)
 		var live_diff := _sheet_diffs(live_sheet, BuildSheet.from_parts(live_held))
@@ -392,5 +393,11 @@ func _check_w50_evolutions() -> void:
 		var after_diff := _sheet_diffs(after_sheet, BuildSheet.from_parts(dropped))
 		if not after_diff.is_empty():
 			mismatches.append("%s dropped ingredient: %s" % [evolved_id, after_diff])
-	_report("W50 evolutions activate and deactivate cleanly in StatCache", mismatches.is_empty(),
-		"checked %s; mismatches %s" % [Synergies.EVOLUTIONS_W50.keys(), mismatches])
+		var changes := []
+		cache.recomputed.connect(func(categories: Array): changes.append(categories))
+		cache.sync([reqs[0]])
+		cache.sync([reqs[0]])
+		if changes.size() != 1 or "synergy" not in changes[0]:
+			mismatches.append("%s removing a dormant part must notify combat once: %s" % [evolved_id, changes])
+	_report("all evolutions activate, go dormant and leave the held list", mismatches.is_empty(),
+		"checked %s; mismatches %s" % [recipes.keys(), mismatches])
