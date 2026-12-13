@@ -311,8 +311,12 @@ func panel_punch() -> float:
 	return sheet.panel_punch
 
 
+func held_shot_bits() -> int:
+	return int(_shot_fold()["bits"])
+
+
 func shot_bits() -> int:
-	return int(_shot_fold()["bits"]) if _weapon_fires_bolts() else 0
+	return held_shot_bits() if _weapon_fires_bolts() else 0
 
 
 func dropped_shot_bits() -> Array:

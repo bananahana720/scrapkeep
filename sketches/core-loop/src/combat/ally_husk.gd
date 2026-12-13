@@ -153,7 +153,6 @@ class HuskUnit extends Node3D:
 	var overcharge_left := 0.0
 	var charge_left := 0.0
 	var charge_target := Vector3.ZERO
-	var shot_bits := 0
 
 	var takeover_active := false
 	var takeover_source: Node = null
@@ -479,8 +478,6 @@ func _raise_wreck(w: Dictionary) -> HuskUnit:
 	unit.half_height = float(w.get("half_height", prof["half_height"]))
 	unit.shift_left = SHIFT_SECONDS
 	unit.world_root = ctx.root
-	if combat != null and combat.has_method("ghost_shift_inherits_bits") and combat.ghost_shift_inherits_bits():
-		unit.shot_bits = int(combat.shot_bits())
 
 	var at: Vector3 = _ground_point(w["at"])
 	unit.position = at
@@ -594,13 +591,15 @@ func _begin_warn(h: HuskUnit, foe: Node3D) -> void:
 	h.zone.set_progress(0.0)
 
 
+func _live_shot_bits() -> int:
+	return int(combat.ghost_shift_shot_bits()) if combat != null and combat.has_method("ghost_shift_shot_bits") else 0
+
+
 func _resolve_husk_strike(h: HuskUnit, enemies: Array) -> void:
 	if h.zone == null or not is_instance_valid(h.zone) or combat == null:
 		return
 	var origin: Vector3 = h.zone.center
-	var bits := h.shot_bits
-	if bits == 0 and combat.has_method("ghost_shift_inherits_bits") and combat.ghost_shift_inherits_bits():
-		bits = int(combat.shot_bits())
+	var bits := _live_shot_bits()
 	for enemy in enemies:
 		if not is_instance_valid(enemy) or DamageDoor.dead(enemy):
 			continue
@@ -617,9 +616,7 @@ func _severance_blast(h: HuskUnit, enemies: Array, cause: String) -> void:
 		return
 	var at := h.global_position
 	var dmg := SEVERANCE_DAMAGE * float(combat.heft())
-	var bits := h.shot_bits
-	if bits == 0 and combat.has_method("ghost_shift_inherits_bits") and combat.ghost_shift_inherits_bits():
-		bits = int(combat.shot_bits())
+	var bits := _live_shot_bits()
 	var hits := 0
 	for enemy in enemies:
 		if not is_instance_valid(enemy) or DamageDoor.dead(enemy):

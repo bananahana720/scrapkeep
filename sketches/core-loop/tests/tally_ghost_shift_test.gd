@@ -11,6 +11,7 @@ const AllyHusk := preload("res://src/combat/ally_husk.gd")
 const AllyHuskLook := preload("res://src/presentation/ally_husk_look.gd")
 const AttackBudget := preload("res://src/combat/attack_budget.gd")
 const EnemyBase := preload("res://src/combat/enemy.gd")
+const Fabricators := preload("res://src/build/fabricators.gd")
 const ShotBits := preload("res://src/build/shot_bits.gd")
 const Threat := preload("res://src/combat/threat_grammar.gd")
 const Palette := preload("res://src/core/palette.gd")
@@ -101,8 +102,13 @@ func _fresh() -> void:
 	_player.abilities.fit(ClassDef.by_id("tally"))
 	_player.kit.drop_line("reset")
 	_player.chain.reset()
+	_combat.spatial_hash.clear()
 	_game.run.mass = 0.0
 	_game.run.parts.clear()
+	Fabricators.reset_ingots(_game.run)
+	_game.tuning.set_value("shot_bits_live", ShotBits.ALL)
+	if _game.build != null:
+		_game.build.recompute()
 	_game.run._heft_class = 1
 	_player.body().freeze = true
 	_player.reset_to(SHELF)
@@ -136,6 +142,84 @@ func _kill_enemy(enemy: Node3D) -> void:
 	enemy.take_damage(10.0)
 
 
+func _clear_enemies() -> void:
+	for enemy in _game.get_tree().get_nodes_in_group("enemy"):
+		if enemy is EnemyBase:
+			enemy.track_movement(null)
+		_combat.spatial_hash.remove(enemy)
+		enemy.remove_from_group("enemy")
+		enemy.queue_free()
+	_combat.spatial_hash.clear()
+
+
+func _spawn_at(kind: String, pos: Vector3, hp := 500.0) -> Node3D:
+	var enemy: Node3D = _combat.spawn_enemy(kind, pos)
+	enemy.global_position = pos
+	_combat.spatial_hash.relocate(enemy)
+	enemy.hp = hp
+	enemy.max_hp = hp
+	if enemy.get("live") != null:
+		enemy.live = func(): return false
+	enemy.set_physics_process(false)
+	return enemy
+
+
+func _raise_one_chaser(dx := 3.0) -> AllyHusk.HuskUnit:
+	var pt: Vector3 = _player.ball_position() + Vector3(dx, 0.0, 0.0)
+	_kill_enemy(_spawn("chaser", dx, 0.0))
+	_combat.tally.run_gather(pt, true)
+	return _husks.husks[-1] as AllyHusk.HuskUnit if not _husks.husks.is_empty() else null
+
+
+func _drive_strike_pair(h: AllyHusk.HuskUnit) -> Dictionary:
+	if h == null or not is_instance_valid(h):
+		return {"struck": false, "heated": false, "split": false, "a_hp": 500.0, "b_hp": 500.0}
+	_clear_enemies()
+	AttackBudget.reset_ally(_game.get_tree())
+	_husks.refresh_all_shifts()
+	var foe_a := _spawn_at("chaser", h.global_position + Vector3(3.0, 0.5, 0.0), 500.0)
+	var foe_b := _spawn_at("chaser", h.global_position + Vector3(3.0, 0.5, 3.2), 500.0)
+	var before: int = _husks.strikes_total
+	for _i in 30:
+		_husks.step(0.06, [foe_a, foe_b])
+		if _husks.strikes_total > before:
+			break
+	var result := {
+		"struck": _husks.strikes_total > before and foe_a.hp < 500.0,
+		"heated": _combat.heated(foe_a),
+		"split": foe_b.hp < 500.0,
+		"a_hp": foe_a.hp,
+		"b_hp": foe_b.hp,
+	}
+	_clear_enemies()
+	for _i in 30:
+		if not is_instance_valid(h) or (h.state == "chase" and h.rest_left <= 0.0):
+			break
+		_husks.step(0.08, [])
+	return result
+
+
+func _drive_expiry_pair(h: AllyHusk.HuskUnit) -> Dictionary:
+	if h == null or not is_instance_valid(h):
+		return {"severed": false, "hit": false, "heated": false, "split": false, "a_hp": 500.0, "b_hp": 500.0}
+	_clear_enemies()
+	var foe_a := _spawn_at("chaser", h.global_position + Vector3(3.0, 0.5, 0.0), 500.0)
+	var foe_b := _spawn_at("chaser", h.global_position + Vector3(7.0, 0.5, 0.0), 500.0)
+	var sev_before: int = _husks.severance_total
+	h.shift_left = 0.05
+	_husks.step(0.1, [foe_a, foe_b])
+	var result := {
+		"severed": _husks.severance_total > sev_before,
+		"hit": foe_a.hp < 500.0,
+		"heated": _combat.heated(foe_a),
+		"split": foe_b.hp < 500.0,
+		"a_hp": foe_a.hp,
+		"b_hp": foe_b.hp,
+	}
+	_clear_enemies()
+	return result
+
+
 func _run() -> void:
 	await _boot()
 	_check_tree_invariants()
@@ -143,6 +227,7 @@ func _run() -> void:
 	await _check_raise_caps_and_elites()
 	await _check_kit_synergies()
 	await _check_depth3_severance_and_shot_bits()
+	await _check_live_shot_bits_player_route()
 	await _check_ally_attack_budget_and_b6()
 	await _check_clean_reset()
 	_game.free()
@@ -365,6 +450,122 @@ func _check_depth3_severance_and_shot_bits() -> void:
 	_combat.ally_husk_hit(null, foe_a, 10.0, _player.ball_position(), bits)
 	_t.check("inherited heat bit lights target", _combat.heated(foe_a))
 	_t.check("inherited split bit arcs once to neighbor (depth 1)", foe_b.hp < 500.0, "foe_b hp=%.1f" % foe_b.hp)
+
+
+# --- 5b. Live ShotBits inheritance on real raised Tally crew across scrap, re-gain, perks off
+
+func _check_live_shot_bits_player_route() -> void:
+	await _fresh()
+	_t.eq("Tally uses native ledger_reader on live crew route", _player.abilities.id_of(AbilityState.WEAPON), "ledger_reader")
+	_draft(["tl_steam_bank", "tl_corner_plate", "tl_return_slip"])
+	_game.run.add_part("arc_coil", "gate")
+	_game.run.add_part("drop_weight", "gate")
+	_game.run.add_part("double_feed", "gate")
+	_t.check("arc_coil + drop_weight grants grounding_spike evolution", "grounding_spike" in _game.run.parts)
+	_t.eq("Tally ledger_reader keeps build.shot_bits() at 0 while parts carry bits", _game.build.shot_bits(), 0)
+
+	var h := _raise_one_chaser(3.0)
+	_t.check("raised one real Fleet chaser husk for live shot-bit route", h != null and _husks.active_count() == 1)
+
+	var s1 := _drive_strike_pair(h)
+	_t.check("real raised Tally husk strike inherits live heat and split",
+		s1["struck"] and s1["heated"] and s1["split"], str(s1))
+
+	var scrap_heat := Fabricators.scrap_part(_game.run, "arc_coil", _game.build)
+	_t.check("scrapping arc_coil leaves grounding_spike dormant in run parts",
+		bool(scrap_heat.get("ok", false)) and "grounding_spike" in _game.run.parts, str(scrap_heat))
+	var s2 := _drive_strike_pair(h)
+	_t.check("active husk drops heat immediately after arc_coil scrap while keeping split",
+		s2["struck"] and not s2["heated"] and s2["split"], str(s2))
+
+	_t.eq("Packed a Spare grants a second Double Feed", _game.run.parts.count("double_feed"), 2)
+	var spare := Fabricators.scrap_part(_game.run, "double_feed", _game.build)
+	var first := _drive_strike_pair(h)
+	_t.check("the crew still splits with one Double Feed left",
+		spare.get("ok", false) and _game.run.parts.count("double_feed") == 1 and first["struck"] and first["split"], str(first))
+	var scrap_split := Fabricators.scrap_part(_game.run, "double_feed", _game.build)
+	var s3 := _drive_strike_pair(h)
+	_t.check("active husk drops split when the last Double Feed is scrapped",
+		bool(scrap_split.get("ok", false)) and s3["struck"] and not s3["heated"] and not s3["split"], str(s3))
+
+	_game.run.add_part("arc_coil", "gate")
+	_game.run.add_part("double_feed", "gate")
+	var s4 := _drive_strike_pair(h)
+	_t.check("active husk regains heat and split immediately on re-acquisition",
+		s4["struck"] and s4["heated"] and s4["split"], str(s4))
+
+	_draft(["tl_steam_bank", "tl_corner_plate"])
+	var s5 := _drive_strike_pair(h)
+	_t.check("active husk drops inherited bits when depth-3 perk is turned off",
+		not _combat.ghost_shift_inherits_bits() and s5["struck"] and not s5["heated"] and not s5["split"], str(s5))
+
+	var e_off := _drive_expiry_pair(h)
+	_t.check("expiry with depth-3 perks off skips severance and inherited bits",
+		_husks.active_count() == 0 and not e_off["severed"] and not e_off["heated"] and not e_off["split"], str(e_off))
+
+	# Real expiry Severance Blast across live bits, post-scrap loss, and re-acquisition.
+	_draft(["tl_steam_bank", "tl_corner_plate", "tl_return_slip"])
+	var hx1 := _raise_one_chaser(3.0)
+	var ex1 := _drive_expiry_pair(hx1)
+	_t.check("expiry Severance Blast inherits live heat and split",
+		ex1["severed"] and ex1["hit"] and ex1["heated"] and ex1["split"], str(ex1))
+
+	var hx2 := _raise_one_chaser(3.0)
+	var sc_e1 := Fabricators.scrap_part(_game.run, "arc_coil", _game.build)
+	for copy in _game.run.parts.count("double_feed"):
+		var scrapped := Fabricators.scrap_part(_game.run, "double_feed", _game.build)
+		_t.check("scrap Double Feed before expiry", scrapped.get("ok", false), str(scrapped))
+	var ex2 := _drive_expiry_pair(hx2)
+	_t.check("expiry Severance Blast drops heat and split after scrapping on already-raised husk",
+		bool(sc_e1.get("ok", false)) and not "double_feed" in _game.run.parts
+		and ex2["severed"] and ex2["hit"] and not ex2["heated"] and not ex2["split"], str(ex2))
+
+	var hx3 := _raise_one_chaser(3.0)
+	_game.run.add_part("arc_coil", "gate")
+	_game.run.add_part("double_feed", "gate")
+	var ex3 := _drive_expiry_pair(hx3)
+	_t.check("expiry Severance Blast inherits heat and split gained after raise",
+		ex3["severed"] and ex3["hit"] and ex3["heated"] and ex3["split"], str(ex3))
+
+	# Depth-3 tl_plate_rack live strike + shot_bits_live mask.
+	await _fresh()
+	_draft(["tl_steam_bank", "tl_corner_plate", "tl_plate_rack"])
+	_game.run.add_part("arc_coil", "gate")
+	var hr := _raise_one_chaser(3.0)
+	var r1 := _drive_strike_pair(hr)
+	Fabricators.scrap_part(_game.run, "arc_coil", _game.build)
+	var r2 := _drive_strike_pair(hr)
+	_t.check("tl_plate_rack active husk heats before scrap and stops after scrap",
+		r1["struck"] and r1["heated"] and r2["struck"] and not r2["heated"],
+		"before=%s after=%s" % [str(r1), str(r2)])
+	_game.run.add_part("arc_coil", "gate")
+	_game.tuning.set_value("shot_bits_live", 0)
+	var r3 := _drive_strike_pair(hr)
+	_game.tuning.set_value("shot_bits_live", ShotBits.ALL)
+	_t.check("active husk respects live shot_bits_live mask",
+		r3["struck"] and not r3["heated"], str(r3))
+
+	# Direct nonzero combat.shot_bits() counterexample (bolt-firing weapon path):
+	# nonzero bits at raise must never stick on strike or expiry after scrap.
+	await _fresh()
+	_draft(["tl_steam_bank", "tl_corner_plate", "tl_return_slip"])
+	_player.abilities.swap(AbilityState.WEAPON, "arc_caster")
+	_game.run.add_part("arc_coil", "gate")
+	_t.check("bolt-weapon combat.shot_bits() is nonzero before raise",
+		ShotBits.has(_combat.shot_bits(), ShotBits.bit("heat")))
+	var hb := _raise_one_chaser(3.0)
+	Fabricators.scrap_part(_game.run, "arc_coil", _game.build)
+	_t.eq("bolt-weapon combat.shot_bits() clears to 0 after scrap", _combat.shot_bits(), 0)
+	var b_strike := _drive_strike_pair(hb)
+	_husks.reset()
+	_game.run.add_part("arc_coil", "gate")
+	var hb_exp := _raise_one_chaser(3.0)
+	Fabricators.scrap_part(_game.run, "arc_coil", _game.build)
+	var b_exp := _drive_expiry_pair(hb_exp)
+	_player.abilities.fit(ClassDef.by_id("tally"))
+	_t.check("nonzero combat.shot_bits() at raise never sticks after scrap on strike or expiry",
+		b_strike["struck"] and not b_strike["heated"] and b_exp["severed"] and b_exp["hit"] and not b_exp["heated"],
+		"strike=%s exp=%s" % [str(b_strike), str(b_exp)])
 
 
 # --- 6. Dedicated Ally Attack Budget & Mandatory B6 Readability Contract ------------------

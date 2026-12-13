@@ -6959,6 +6959,13 @@ func ghost_shift_inherits_bits() -> bool:
 	return ops.has("seat_and_bits") or ops.has("severance_and_bits")
 
 
+func ghost_shift_shot_bits() -> int:
+	if not ghost_shift_inherits_bits():
+		return 0
+	var build = ctx.build if ctx != null else null
+	return int(build.held_shot_bits()) if build != null and build.has_method("held_shot_bits") else _shot_bits()
+
+
 func ally_husk_hit(_husk: Node3D, enemy: Node3D, damage: float, origin: Vector3, shot_bits := 0) -> float:
 	if enemy == null or not is_instance_valid(enemy) or DamageDoor.dead(enemy):
 		return 0.0
