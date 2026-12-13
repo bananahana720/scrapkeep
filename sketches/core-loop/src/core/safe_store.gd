@@ -53,14 +53,17 @@ static func append_line(path: String, line: String) -> Error:
 	var offset := file.get_position()
 	var row := (line + "\n").to_utf8_buffer()
 	var err := _write(file, row, offset)
-	if err != OK:
-		# Roll back only a partial copy of our own row.
-		var end := file.get_length()
-		if end > offset and end < offset + row.size():
-			file.seek(offset)
-			if file.get_buffer(end - offset) == row.slice(0, end - offset) and file.get_length() == end:
-				file.resize(offset)
 	file.close()
+	if err != OK:
+		# Reopen with a clean stdio buffer so BSD fseeko can read and truncate partial bytes.
+		var clean := FileAccess.open(path, FileAccess.READ_WRITE)
+		if clean != null:
+			var end := clean.get_length()
+			if end > offset and end < offset + row.size():
+				clean.seek(offset)
+				if clean.get_buffer(end - offset) == row.slice(0, end - offset) and clean.get_length() == end:
+					clean.resize(offset)
+			clean.close()
 	return err
 
 
