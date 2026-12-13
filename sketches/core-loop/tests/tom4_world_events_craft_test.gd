@@ -233,11 +233,11 @@ func _build_showcase_scene(raw_control: bool) -> Node3D:
 	var fleet := Fleet.new()
 	stage.add_child(fleet)
 	fleet._sites["s"] = {"id": "s", "at": [0.0, 0.0], "yaw_deg": 18.0}
-	var cage := fleet._cage({"id": "c", "site": "s", "effect": {"footprint_m": [4.2, 4.2]}})
+	var cage := fleet._cage({"id": "c", "site": "s", "effect": {"footprint_m": [4.2, 4.2]}}, 0.0)
 	cage.position = Vector3(14.5, 0.0, -6.5)
 	stage.add_child(cage)
 
-	var zip := fleet._cable(Vector3(5.0, 12.5, -10.5), Vector3(17.5, 5.8, -1.5), 0.0)
+	var zip := fleet._cable(Vector3(5.0, 12.5, -10.5), Vector3(17.5, 5.8, -1.5))
 	var trolley := zip.get_node("Trolley") as Node3D
 	trolley.position = Vector3(10.8, 9.2, -6.2)
 	stage.add_child(zip)
@@ -423,12 +423,12 @@ func _check_fleet() -> void:
 	var fleet := Fleet.new()
 	fleet._sites["test_site"] = {"id": "test_site", "at": [0.0, 0.0], "yaw_deg": 0.0}
 	var row := {"id": "r1", "site": "test_site", "effect": {"footprint_m": [6.0, 6.0]}}
-	var cage := fleet._cage(row)
+	var cage := fleet._cage(row, 0.0)
 	_t.eq("fleet lift cage keeps Cage name", cage.name, "Cage")
 	_t.eq("fleet lift cage has zero raw BoxMesh primitives", _raw_greybox_meshes(cage), [])
 	cage.free()
 
-	var zip := fleet._cable(Vector3(-40.0, 28.0, 0.0), Vector3(0.0, 2.5, 0.0), 0.0)
+	var zip := fleet._cable(Vector3(-40.0, 28.0, 0.0), Vector3(0.0, 2.5, 0.0))
 	_t.check("zipline keeps Cable and Trolley child names", zip.get_node_or_null("Cable") != null and zip.get_node_or_null("Trolley") != null)
 	_t.eq("zipline cable & trolley have zero raw BoxMesh primitives", _raw_greybox_meshes(zip), [])
 	zip.free()

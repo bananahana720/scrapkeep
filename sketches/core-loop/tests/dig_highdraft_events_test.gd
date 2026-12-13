@@ -306,6 +306,12 @@ func _lift_cage() -> void:
 	# A slam outside the cage does nothing; one inside sends it down with its crew.
 	var at := Vector2(float(entry.site.at[0]), float(entry.site.at[1]))
 	var ground: float = Terrain.new().height(at.x, at.y)
+	var deck := cage.get_node("GantryTruss") as Node3D
+	var arrival := handler.find_child("Foley_lift_cage_arrive", true, false) as AudioStreamPlayer3D
+	var expected := Vector3(at.x, ground, at.y)
+	t.check("the lift's sound and deck meet at the mouth of the shaft", arrival != null
+		and deck.global_position.is_equal_approx(expected) and arrival.global_position.is_equal_approx(expected),
+		"expected %s, deck %s, cue %s" % [expected, deck.global_position, arrival.global_position if arrival != null else "missing"])
 	handler.on_slammed(Vector3(at.x + 40.0, ground, at.y))
 	t.eq("a slam outside the cage leaves it", handler.cages_dropped, 0)
 	handler.on_slammed(Vector3(at.x + 2.0, ground + 0.5, at.y - 1.0))

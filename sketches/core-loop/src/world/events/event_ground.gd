@@ -2,6 +2,7 @@ extends RefCounted
 
 const Palette := preload("res://src/core/palette.gd")
 const ParkMap := preload("res://src/world/park/park_map.gd")
+const ParkSchema := preload("res://src/world/park/park_schema.gd")
 const ParkTerrain := preload("res://src/world/park/park_terrain.gd")
 const Gorge := preload("res://src/world/map_gorge.gd")
 
@@ -524,6 +525,9 @@ static func prepare_overlay(world, owner: Node, row: Dictionary, record: Diction
 
 static func overlay_surface(world, kind: String, geometry: Dictionary, deferred := false) -> Surface:
 	var half: Vector2 = geometry.half
+	var shape := [_rectangle(-half, half)]
+	if kind == "collapse" or ParkSchema.EVENT_FAMILY.get(kind) == "fleet":
+		return project_surface(world, geometry, shape, Callable(), false, null, null, null, deferred)
 	var radius := minf(half.x, half.y)
 	var at: Vector3 = geometry.at
 	var yaw: float = geometry.yaw
@@ -534,8 +538,8 @@ static func overlay_surface(world, kind: String, geometry: Dictionary, deferred 
 		if kind == "impact":
 			return base + maxf(0.0, Gorge.crater_profile(Vector2(x, z).length() * Gorge.CRATER_OUT / radius))
 		return base + Gorge.rubble_profile(Vector2(x, z).length() * Gorge.RUBBLE_RADIUS / radius)
-	return project_surface(world, geometry, [_rectangle(-half, half)],
-		Callable() if kind == "collapse" else func(local, base): return float(height.call(local.x, local.y)) - base,
+	return project_surface(world, geometry, shape,
+		func(local, base): return float(height.call(local.x, local.y)) - base,
 		false, null, null, null, deferred)
 
 

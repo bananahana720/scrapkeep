@@ -7,7 +7,6 @@ const EventGround := preload("res://src/world/events/event_ground.gd")
 const CaveIns := preload("res://src/world/events/cave_ins.gd")
 const CraftPropMeshes := preload("res://src/core/craft_prop_meshes.gd")
 const HULL_HEIGHT_M := 2.0
-const KINDS := ["fleet_landing", "lift_cage", "zipline_drop"]
 const CAGE_HEIGHT_M := 3.6
 const SHAFT_DEPTH_M := 6.0
 const CAGE_DROP_S := 1.2
@@ -26,6 +25,7 @@ var cave_ins
 var cages_dropped := 0
 var lines_cut := 0
 var _sites := {}
+var _plan := {}
 
 
 static func reset_for_tests() -> void:
@@ -35,8 +35,14 @@ static func reset_for_tests() -> void:
 func setup(world_ref) -> void:
 	world = world_ref
 	name = "FleetEvents"
-	for site in world.terrain.map().park.park_rows:
+	var park: Dictionary = world.terrain.map().park
+	for site in park.park_rows:
 		_sites[site.id] = site
+	var items := []
+	for row in park.get("event_rows", []):
+		if row.get("family") == "fleet" and _sites.has(row.site):
+			items.append({"id": row.id, "kind": row.kind, "geometry": _footprint(row)})
+	_plan = EventGround.plan_overlays(world, items)
 	cave_ins = CaveIns.new()
 	add_child(cave_ins)
 	cave_ins.setup(world)
@@ -69,21 +75,22 @@ func handle(action: String, row: Dictionary, ctx: Dictionary) -> void:
 			_end(row)
 
 
-func _vessel(row: Dictionary) -> Node3D:
+func _footprint(row: Dictionary) -> Dictionary:
 	var site: Dictionary = _sites[row.site]
-	var at := Vector2(float(site.at[0]), float(site.at[1]))
-	var base: float = world.terrain.height(at.x, at.y)
-	var footprint: Array = row.effect.footprint_m
-	var half := Vector2(float(footprint[0]), float(footprint[1])) * 0.5
-	var geometry := {"at": Vector3(at.x, base, at.y), "yaw": deg_to_rad(float(site.yaw_deg)), "half": half}
-	var rectangle := [Vector2(-half.x, -half.y), Vector2(half.x, -half.y), half, Vector2(-half.x, half.y)]
-	var surface = EventGround.project_surface(world, geometry, [rectangle])
+	var size: Array = row.effect.footprint_m
+	return {"at": Vector3(site.at[0], 0.0, site.at[1]), "yaw": deg_to_rad(float(site.yaw_deg)),
+		"half": Vector2(size[0], size[1]) * 0.5}
+
+
+func _vessel(row: Dictionary) -> Node3D:
+	var surface: EventGround.Surface = EventGround.planned_overlay(world, _plan, row.id).get("surface")
+	if surface == null:
+		surface = EventGround.overlay_surface(world, row.kind, _footprint(row))
 	var mark := Node3D.new()
 	mark.set_meta("row_id", row.id)
-	mark.position = Vector3.UP * base
 	var mesh := MeshInstance3D.new()
 	mesh.name = "Vessel"
-	mesh.mesh = _lowered(surface.mesh, base)
+	mesh.mesh = surface.mesh
 	mesh.material_override = Palette.unshaded(Palette.HAZARD)
 	mark.add_child(mesh)
 	add_child(mark)
@@ -116,19 +123,6 @@ func _hull(floor_mesh: ArrayMesh) -> ArrayMesh:
 	return hull
 
 
-func _lowered(mesh: ArrayMesh, drop: float) -> ArrayMesh:
-	if mesh.get_surface_count() == 0:
-		return mesh
-	var arrays := mesh.surface_get_arrays(0)
-	var vertices: PackedVector3Array = arrays[Mesh.ARRAY_VERTEX]
-	for k in vertices.size():
-		vertices[k] = vertices[k] - Vector3.UP * drop
-	arrays[Mesh.ARRAY_VERTEX] = vertices
-	var lowered := ArrayMesh.new()
-	lowered.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
-	return lowered
-
-
 func _end(row: Dictionary) -> void:
 	if not active.has(row.id):
 		return
@@ -140,7 +134,8 @@ func _lift(action: String, row: Dictionary, _ctx: Dictionary) -> void:
 	match action:
 		"telegraph":
 			var mark := _vessel(row)
-			var cage := _cage(row)
+			var site: Dictionary = _sites[row.site]
+			var cage := _cage(row, world.terrain.height(site.at[0], site.at[1]))
 			cage.position = Vector3.DOWN * (CAGE_HEIGHT_M + SHAFT_DEPTH_M)
 			mark.add_child(cage)
 			active[row.id] = {"kind": row.kind, "mark": mark, "cage": cage, "row": row, "age": 0.0,
@@ -153,22 +148,22 @@ func _lift(action: String, row: Dictionary, _ctx: Dictionary) -> void:
 			state.cage.position = Vector3.ZERO
 			state.mark.get_node("Vessel").material_override = CraftPropMeshes.weathered_material(Palette.SLATE, 0.72, 0.36, 0.0, "fleet_vessel")
 			world.director.activate_home(row.effect.home)
-			FoleyAudio.one_shot("lift_cage_arrive", self, state.mark.global_position if state.mark.is_inside_tree() else Vector3.ZERO)
+			if is_inside_tree():
+				FoleyAudio.one_shot("lift_cage_arrive", self, state.cage.get_node("GantryTruss").global_position)
 		"end":
 			_end(row)
 
 
-func _cage(row: Dictionary) -> Node3D:
+func _cage(row: Dictionary, ground: float) -> Node3D:
 	var site: Dictionary = _sites[row.site]
 	var footprint: Array = row.effect.footprint_m
 	var half := Vector2(float(footprint[0]), float(footprint[1])) * 0.5
 	var cage := Node3D.new()
 	cage.name = "Cage"
 	var at := Vector2(float(site.at[0]), float(site.at[1]))
-	cage.set_meta("centre", at)
 	var holder := Node3D.new()
 	holder.name = "GantryTruss"
-	holder.position = Vector3(at.x, 0.0, at.y)
+	holder.position = Vector3(at.x, ground, at.y)
 	holder.rotation.y = deg_to_rad(float(site.yaw_deg))
 	cage.add_child(holder)
 
@@ -248,7 +243,7 @@ func _zipline(action: String, row: Dictionary, _ctx: Dictionary) -> void:
 		"telegraph":
 			var mark := _vessel(row)
 			var ends := zip_ends(row)
-			var line := _cable(ends[0], ends[1], mark.position.y)
+			var line := _cable(ends[0], ends[1])
 			mark.add_child(line)
 			active[row.id] = {"kind": row.kind, "mark": mark, "line": line, "row": row, "age": 0.0,
 				"lead": float(row.telegraph.lead_s), "from": ends[0], "to": ends[1], "cut": false, "landed": false, "knocked": 0}
@@ -259,7 +254,7 @@ func _zipline(action: String, row: Dictionary, _ctx: Dictionary) -> void:
 			state.landed = true
 			if state.cut:
 				return
-			state.line.get_node("Trolley").position = state.to - Vector3.UP * state.mark.position.y
+			state.line.get_node("Trolley").position = state.to
 			FoleyAudio.one_shot("zipline_snap", self, state.to)
 			state.mark.get_node("Vessel").material_override = CraftPropMeshes.weathered_material(Palette.SLATE, 0.72, 0.36, 0.0, "fleet_vessel")
 			world.director.activate_home(row.effect.home)
@@ -279,7 +274,7 @@ func zip_ends(row: Dictionary) -> Array:
 	return [from, to]
 
 
-func _cable(from: Vector3, to: Vector3, base: float) -> Node3D:
+func _cable(from: Vector3, to: Vector3) -> Node3D:
 	var line := Node3D.new()
 	line.name = "Zipline"
 	var span := to - from
@@ -291,12 +286,12 @@ func _cable(from: Vector3, to: Vector3, base: float) -> Node3D:
 	cable.name = "Cable"
 	cable.mesh = _zipline_cable_mesh(span.length())
 	cable.material_override = CraftPropMeshes.weathered_material(Palette.HAZARD.lerp(Palette.COPPER, 0.35), 0.56, 0.45, 0.4, "zipline_cable")
-	cable.position = (from + to) * 0.5 - Vector3.UP * base
+	cable.position = (from + to) * 0.5
 	cable.basis = line_basis
 	line.add_child(cable)
 
 	var trolley := build_trolley_rig()
-	trolley.position = from - Vector3.UP * base
+	trolley.position = from
 	trolley.basis = line_basis
 	line.add_child(trolley)
 	return line
@@ -339,7 +334,7 @@ func _step_line(state: Dictionary, delta: float) -> void:
 	var f := clampf(state.age / maxf(0.01, state.lead), 0.0, 1.0)
 	var trolley: Node3D = state.line.get_node("Trolley")
 	var rider: Vector3 = state.from.lerp(state.to, f * f)
-	trolley.position = rider - Vector3.UP * state.mark.position.y
+	trolley.position = rider
 	if not state.has("whine") and state.lead - state.age <= FoleyAudio.WHINE_LEAD:
 		state.whine = FoleyAudio.player("zipline_whine", trolley)
 		if state.whine != null:
@@ -391,7 +386,13 @@ func _impact(row: Dictionary, at: Vector3) -> int:
 	return knocked
 
 
+func _exit_tree() -> void:
+	EventGround.settle_overlays(_plan)
+
+
 func release() -> void:
+	EventGround.settle_overlays(_plan)
+	_plan = {}
 	for id in active.keys():
 		_end({"id": id, "kind": "fleet_landing"})
 	if cave_ins != null:
