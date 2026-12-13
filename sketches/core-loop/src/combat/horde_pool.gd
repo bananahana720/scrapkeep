@@ -346,12 +346,17 @@ func _ensure_scatter_multimesh() -> void:
 	_root.add_child(_scatter_mmi)
 
 
+class SteeredBatch extends InstanceBuffer:
+	func transform_for(body: Node3D) -> Transform3D:
+		return body.proxy_transform()
+
+
 func attach_proxy(kind: String, body: Node3D) -> InstanceBuffer:
 	if not _proxy_meshes.has(kind) or not is_instance_valid(_root):
 		return null
 	var batch := _far_proxies.get(kind) as InstanceBuffer
 	if not is_instance_valid(batch):
-		batch = _new_batch(_proxy_meshes[kind], INITIAL_BATCH_SIZE)
+		batch = _new_batch(_proxy_meshes[kind], INITIAL_BATCH_SIZE, body.has_method("proxy_transform"))
 		batch.name = "HordeFarProxy_" + kind
 		batch.visible = false
 		batch.top_level = true
@@ -361,12 +366,12 @@ func attach_proxy(kind: String, body: Node3D) -> InstanceBuffer:
 	return batch
 
 
-static func _new_batch(geometry: ArrayMesh, count: int) -> InstanceBuffer:
+static func _new_batch(geometry: ArrayMesh, count: int, steered := false) -> InstanceBuffer:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	InstanceBuffer.reserve(mm, count)
 	mm.mesh = geometry
-	var batch := InstanceBuffer.new()
+	var batch: InstanceBuffer = SteeredBatch.new() if steered else InstanceBuffer.new()
 	batch.multimesh = mm
 	batch.material_override = EnemyModelKit.shared_archetype_material("horde_paint", {
 		"use_vertex_color": true, "roughness": 0.72, "metallic": 0.1, "single_pass_outline": true,

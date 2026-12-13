@@ -623,6 +623,10 @@ func _end_attack(next: int) -> void:
 	AttackBudget.release(self)
 
 
+func proxy_transform() -> Transform3D:
+	return global_transform * _mesh.transform
+
+
 func _pose() -> void:
 	if _mesh == null:
 		return

@@ -78,8 +78,12 @@ func _run() -> void:
 	_t.check("Showing an articulated attack removes its silhouette immediately", not _at(moved) and _at(second))
 	far[1].global_position += Vector3.RIGHT
 	_t.check("The remaining machine still moves after its neighbour leaves", not _at(second) and _at(second + Vector3.RIGHT))
+	var steering := far[0].visual_root().get_node("ChaserBody") as Node3D
+	far[0].rotation_degrees.y = 29.0
+	steering.rotation_degrees.y = 82.0
 	far[0].set_proxy_rendered(true)
 	_t.check("Returning from an attack restores just that machine", _at(moved) and _at(second + Vector3.RIGHT))
+	_t.check("The chaser keeps its facing when the crowd takes over", _at(moved, steering))
 	var grid = combat.spatial_hash
 	_t.check("A knock across two cells is targetable on the same tick", grid.query_radius(moved, 0.25, 0.0).has(far[0]))
 	_t.check("A sweep covers a new cell before the next crowd sort", grid.query_segment(moved - Vector3.RIGHT, moved + Vector3.RIGHT, 0.4).has(far[0]))
@@ -90,7 +94,7 @@ func _run() -> void:
 	_t.eq("Cell changes keep the roster intact", grid.size(), bodies.size() + far.size())
 	for tick in 6:
 		await physics_frame
-	_t.check("A moving proxy keeps up with its hull", _at(moved) and not _at(old))
+	_t.check("A moving proxy keeps its heading and position", _at(moved, steering) and not _at(old))
 	far[0].global_position = here + Vector3.RIGHT * 3.0
 	for tick in 12:
 		await physics_frame
@@ -216,15 +220,16 @@ func _batches() -> Array:
 	return _game.find_children("HordeFarProxy*", "MultiMeshInstance3D", true, false).filter(func(node): return node.is_visible_in_tree())
 
 
-func _at(point: Vector3) -> bool:
+func _at(point: Vector3, steering: Node3D = null) -> bool:
 	for node in _batches():
 		var mm: MultiMesh = node.multimesh
 		for i in mm.visible_instance_count:
 			var pose: Transform3D = node.pose(i)
 			if DisplayServer.get_name() != "headless":
 				_t.check("Rendered hull matches its submitted transform", mm.get_instance_transform(i).is_equal_approx(pose))
-			if (node.global_transform * pose).origin.distance_to(point) < 0.01:
-				return true
+			var placed: Transform3D = node.global_transform * pose
+			if placed.origin.distance_to(point) < 0.01:
+				return steering == null or placed.basis.is_equal_approx(steering.global_basis)
 	return false
 
 
