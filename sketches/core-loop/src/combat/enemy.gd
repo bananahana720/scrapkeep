@@ -1916,39 +1916,54 @@ func step_lod_due_fast(tick_dt: float, slot_tick: int, player_ref, ball_pos: Vec
 		return
 	if slot_tick == _lod_last_step_tick or slot_tick == _lod_manual_frame:
 		return
-	if lod_tier == LodTier.FAR and _standard_far_move and _clips_tried and _knock == Vector3.ZERO and _rally_left <= 0.0:
+	var due := lod_tier == LodTier.FAR or (slot_tick + 2) % 16 == _unit_serial % 16
+	if _lod_last_step_tick < 0:
+		due = true
+	if _standard_far_move and _clips_tried and _knock == Vector3.ZERO and _rally_left <= 0.0 and (lod_tier == LodTier.FAR or not due):
 		var ticks := maxi(1, slot_tick - _lod_last_step_tick) if _lod_last_step_tick >= 0 else 1
 		_lod_last_step_tick = slot_tick
 		_lod_manual_frame = slot_tick
-		var elapsed := minf(float(ticks) * tick_dt, 0.70)
+		var is_far := lod_tier == LodTier.FAR
+		var elapsed := minf(float(ticks) * tick_dt, 0.70 if is_far else 0.30)
 		_bait_clock += elapsed
 		if _soaked_left > 0.0:
 			_soaked_left = maxf(0.0, _soaked_left - elapsed)
 		var pos := global_position
 		var desired := Vector3.ZERO
-		if target != null:
-			var in_play_now: bool = flow_live if live == flow_cb else (not live.is_valid() or bool(live.call()))
-			if in_play_now:
-				var bpos: Vector3 = ball_pos if (target == player_ref or (uncloaked and target is _Sight and target.player == player_ref)) else target.ball_position()
-				var dx := bpos.x - pos.x
-				var dz := bpos.z - pos.z
-				var d2 := dx * dx + dz * dz
-				if d2 > 1.0:
-					var scale_d := 4.5 / sqrt(d2)
-					desired = Vector3(dx * scale_d, 0.0, dz * scale_d)
-		if _steers_far_mesh != null and desired != Vector3.ZERO and is_instance_valid(_steers_far_mesh):
-			var local := global_basis.transposed() * desired
-			var yaw := atan2(-local.x, -local.z)
-			if absf(angle_difference(_steers_far_mesh.rotation.y, yaw)) > 0.005:
-				_steers_far_mesh.rotation.y = yaw
+		var move_dt := elapsed
+		if is_far:
+			if target != null:
+				var in_play_now: bool = flow_live if live == flow_cb else (not live.is_valid() or bool(live.call()))
+				if in_play_now:
+					var bpos: Vector3 = ball_pos if (target == player_ref or (uncloaked and target is _Sight and target.player == player_ref)) else target.ball_position()
+					var dx := bpos.x - pos.x
+					var dz := bpos.z - pos.z
+					var d2 := dx * dx + dz * dz
+					if d2 > 1.0:
+						var scale_d := 4.5 / sqrt(d2)
+						desired = Vector3(dx * scale_d, 0.0, dz * scale_d)
+			if _steers_far_mesh != null and desired != Vector3.ZERO and is_instance_valid(_steers_far_mesh):
+				var local := global_basis.transposed() * desired
+				var yaw := atan2(-local.x, -local.z)
+				if absf(angle_difference(_steers_far_mesh.rotation.y, yaw)) > 0.005:
+					_steers_far_mesh.rotation.y = yaw
+		else:
+			_lod_pending_dt += elapsed
+			_lod_motion_dt = 0.0
+			move_dt = tick_dt
+			var in_play_mid: bool = flow_live if live == flow_cb else (not live.is_valid() or bool(live.call()))
+			if in_play_mid:
+				desired = _lod_steer
+			else:
+				_lod_steer = Vector3.ZERO
 		var horiz := desired + _lod_separation if accepts_crowd_steering else Vector3.ZERO
 		var vy := velocity.y
-		pos.x += horiz.x * elapsed
-		pos.z += horiz.z * elapsed
+		pos.x += horiz.x * move_dt
+		pos.z += horiz.z * move_dt
 		var floor_y: float = terrain.height(pos.x, pos.z) + half_height if terrain != null else pos.y
 		if vy > 0.0 or pos.y > floor_y + 0.05:
-			vy -= GRAVITY * elapsed
-			pos.y += vy * elapsed
+			vy -= GRAVITY * move_dt
+			pos.y += vy * move_dt
 			if pos.y <= floor_y:
 				pos.y = floor_y
 				vy = 0.0
@@ -1958,7 +1973,6 @@ func step_lod_due_fast(tick_dt: float, slot_tick: int, player_ref, ball_pos: Vec
 		velocity = Vector3(horiz.x, vy, horiz.z)
 		global_position = pos
 		return
-	var due := lod_tier == LodTier.FAR or (slot_tick + 2) % 16 == _unit_serial % 16
 	_step_scheduled(tick_dt, slot_tick, due)
 
 
@@ -2058,13 +2072,10 @@ static func _is_standard_far_script(script: Script) -> bool:
 	var cur := script
 	while cur != null and cur.resource_path != "res://src/combat/enemy.gd":
 		if cur.resource_path != "res://src/combat/chaser.gd":
-			for m in cur.get_script_method_list():
-				var mname := String(m["name"])
-				if mname == "_move" or mname == "_move_body" or mname == "_move_distant":
-					standard = false
-					break
-		if not standard:
-			break
+			var src := cur.source_code
+			if src.contains("func _move(") or src.contains("func _move_body(") or src.contains("func _move_distant("):
+				standard = false
+				break
 		cur = cur.get_base_script()
 	_standard_far_by_script[script] = standard
 	return standard
