@@ -2,6 +2,7 @@ extends SceneTree
 
 const Parts := preload("res://src/build/parts.gd")
 const Items := preload("res://src/build/items.gd")
+const Triggers := preload("res://src/build/triggers.gd")
 const Panels := preload("res://src/build/panels.gd")
 const Attachments := preload("res://src/build/attachments.gd")
 const Relics := preload("res://src/build/relics.gd")
@@ -334,6 +335,7 @@ func _fight(t) -> void:
 	t.eq("the hull collected all 200 scrap", game.run.scrap - start_scrap, 200)
 	t.eq("Rivet Seam keeps the remainder and pays both welds from a large haul", welds, [0, 2, 6, 6, 8])
 	_check_dormant_partner_wire(t, game)
+	_check_panel_reactions(t, game)
 	game.free()
 	await process_frame
 
@@ -444,3 +446,39 @@ func _check_dormant_partner_wire(t, game) -> void:
 		"dorm=%s revive=%s rest=%s" % [bs_dormant_arc, bs_revive_trig, bs_restored_arc])
 
 	shop.leave()
+
+
+func _check_panel_reactions(t, game) -> void:
+	var run = game.run
+	var build = game.build
+	run.class_def = ClassDef.by_id("runner_gunner").duplicate()
+	run.parts.assign(["gatling_heart", "gatling_heart"])
+	run.panels.clear()
+	build.recompute()
+	var at: Vector3 = game.player.shown_position()
+	run.add_panel("vent_louvre", at, false)
+	run.add_panel("vent_louvre", at, false)
+	t.eq("Excess louvres convert to punch", build.panel_overflow, 2)
+	var stats: Dictionary = build.panel_effective.duplicate()
+	for owned in [0, 1, 2, 1, 0]:
+		run.panels.assign(["vent_louvre", "vent_louvre"])
+		for i in owned:
+			run.panels[1 - i] = "punch_rivet"
+		build.recompute()
+		if owned == 1:
+			t.eq("A real and a converted rivet give equal stats", build.panel_effective, stats)
+		build.bus.clear()
+		build.post_trigger(Triggers.Kind.ON_HIT, "ram", Triggers.DISCRETE_PROC, at)
+		var rivets := 0
+		for entry in build.bus.pending:
+			if entry.get("part_id") == "punch_rivet":
+				rivets += 1
+		t.eq("Only a fitted rivet triggers once on hit with %d fitted" % owned, rivets, int(owned > 0))
+	build.bus.clear()
+	run.class_def.weapon_id = "sticky_charge"
+	build.recompute()
+	t.eq("Changing weapon gives the louvres room again", build.panel_overflow, 0)
+	run.class_def.weapon_id = "rapid_laser"
+	run.parts.clear()
+	build.recompute()
+	t.eq("Removing rate parts also releases excess louvres", build.panel_overflow, 0)

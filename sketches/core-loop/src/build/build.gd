@@ -134,6 +134,9 @@ var _recompute_shot_mask := -1
 var _recompute_table = null
 var _recompute_player = null
 var _recompute_class_def = null
+var _recompute_panel_keys: Array = []
+var _recompute_weapon_id := ""
+var _recompute_weapon_rate := -1.0
 var _mass_hp := 0.0
 
 var _trail := 0.0
@@ -751,10 +754,12 @@ func recompute(immediate := false) -> void:
 	sheet = stat_cache.sync(ctx.run.parts)
 	if not same_parts:
 		_fold_shot_masks()
-	var previous_panels := panel_effective
-	_fold_panels()
-	if not same_parts or panel_effective != previous_panels:
+		_recompute_weapon_rate = -1.0
+	# Reactions depend on which panels were picked up, before any excess converts to stats.
+	var panel_keys := _fold_panels()
+	if not same_parts or panel_keys != _recompute_panel_keys:
 		_fit_reactions()
+		_recompute_panel_keys = panel_keys
 	if not same_parts:
 		effects.refresh(ctx.run.parts)
 	var mass_hp: float = effects.mass_health(ctx.run.mass)
@@ -798,18 +803,23 @@ func recompute(immediate := false) -> void:
 	_redraw(immediate)
 
 
-func _fold_panels() -> void:
+func _fold_panels() -> Array:
 	panel_overflow = 0
 	panel_effective = {}
 	if ctx.run.panels.is_empty():
-		return
+		return []
 	var weapon_id: String = ctx.run.class_def.weapon_id if ctx.run.class_def != null else ""
-	var rate := Panels.weapon_rate(weapon_id, ctx.run.parts)
+	if _recompute_weapon_rate < 0.0 or weapon_id != _recompute_weapon_id:
+		_recompute_weapon_id = weapon_id
+		_recompute_weapon_rate = Panels.weapon_rate(weapon_id, ctx.run.parts)
+	var rate := _recompute_weapon_rate
 	var room := Panels.louvre_room(rate, sheet.mod("weapon_rate")) if rate > 0.0 else -1
-	var eff: Dictionary = Panels.effective(ctx.run.panel_counts(), _class_id(), room)
+	var counts: Dictionary = ctx.run.panel_counts()
+	var eff: Dictionary = Panels.effective(counts, _class_id(), room)
 	panel_overflow = int(eff["converted"])
 	panel_effective = eff["counts"]
 	Panels.fold(sheet, eff["counts"])
+	return counts.keys()
 
 
 func shell_fitted() -> bool:
@@ -1212,6 +1222,9 @@ func _on_run_started(_class_id_value: String) -> void:
 	_recompute_table = null
 	_recompute_player = null
 	_recompute_class_def = null
+	_recompute_panel_keys.clear()
+	_recompute_weapon_id = ""
+	_recompute_weapon_rate = -1.0
 	_relic_fx.clear()
 	_live = []
 	_armed.clear()
