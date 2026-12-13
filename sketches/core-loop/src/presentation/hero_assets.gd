@@ -385,7 +385,7 @@ func paint(root: Node, tints: Dictionary) -> void:
 	var stack: Array[Node] = [root]
 	while not stack.is_empty():
 		var node: Node = stack.pop_back()
-		if node != root and (node.name == "CraftCockpitRig" or node.name == BallLooks.PILOT_NODE):
+		if node != root and BallLooks.is_occupant_root(node):
 			continue
 		stack.append_array(node.get_children())
 		if node is MeshInstance3D:
@@ -1460,10 +1460,6 @@ func fit_shell_into(ball: Node3D, pilot: String, variant: String, heft_class: in
 	BallLooks.dress(ball_look(), rec)
 	if BallLooks.PLATED.has(ball_look()):
 		PilotGearKit.mount_cockpit_rig(pod, tints.get("class", Palette.ARC))
-		var cockpit_rig := pod.get_node_or_null("CraftCockpitRig")
-		if cockpit_rig != null:
-			for csub in cockpit_rig.find_children("*", "MeshInstance3D", true, false):
-				csub.set_meta("no_ink", true)
 	for sub_name in ["Gyro", "GyroInner", "Cockpit", "Fairlead", "PodMount"]:
 		var sub := pod.find_child(sub_name, true, false)
 		if sub is GeometryInstance3D:
@@ -1941,7 +1937,7 @@ func _dress_live_pilot(rec: Dictionary) -> SkeletonModifier3D:
 	PilotGearKit.mount_pilot_wearables(rec.pilot, rec.player.class_color(), true)
 	var live: SkeletonModifier3D = rec.glance.liveliness()
 	var pod := rec.pod as Node3D
-	var rig := pod.get_node_or_null("CraftCockpitRig") if pod != null else null
+	var rig := pod.get_node_or_null(BallLooks.COCKPIT_RIG_NODE) if pod != null else null
 	if rig == null and pod != null and BallLooks.PLATED.has(ball_look()):
 		PilotGearKit.mount_cockpit_rig(pod, rec.player.class_color())
 	bind_cockpit(live, pod)
@@ -1956,7 +1952,7 @@ func _dress_live_pilot(rec: Dictionary) -> SkeletonModifier3D:
 static func bind_cockpit(live: SkeletonModifier3D, pod: Node3D) -> void:
 	if live == null or pod == null:
 		return
-	var rig := pod.get_node_or_null("CraftCockpitRig")
+	var rig := pod.get_node_or_null(BallLooks.COCKPIT_RIG_NODE)
 	if rig == null:
 		return
 	var controls := {}

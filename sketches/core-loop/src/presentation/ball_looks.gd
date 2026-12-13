@@ -11,6 +11,7 @@ const PLATED := ["cutaway"]
 const COCKPIT := "res://assets/models/world_one/ball_look_cutaway_cockpit.glb"
 const COCKPIT_NODE := "Cockpit"
 const PILOT_NODE := "AnimatedPilot"
+const COCKPIT_RIG_NODE := "CraftCockpitRig"
 const WINDOW := 0.76
 const WINDOW_INK := 0.035
 const WINDOW_FRINGE := 0.11
@@ -307,15 +308,23 @@ const KIT_KEEP_WITHIN := 0.93
 const PLATING_RADIUS := 0.965
 const LOW_SEAT_BACK := {"runner_gunner": -0.24}
 
+# Shell passes leave mounted gear alone. Painting or inking an occupant directly is still valid.
+static func is_occupant_root(node: Node) -> bool:
+	return node.name == PILOT_NODE or node.name == COCKPIT_RIG_NODE
+
+
 static func _cut_kit(pod: Node, pilot: String) -> void:
 	var cuts := {}
 	var dome := pod.find_child("Dome", true, false)
-	var occupant := pod.get_node_or_null(PILOT_NODE)
-	for view in _views(pod):
-		# Repainting a mounted shell must leave the pilot and everything held or worn intact.
-		if occupant != null and (view == occupant or occupant.is_ancestor_of(view)):
+	var stack: Array[Node] = [pod]
+	while not stack.is_empty():
+		var node: Node = stack.pop_back()
+		if node != pod and is_occupant_root(node):
 			continue
-		if dome != null and dome.is_ancestor_of(view):
+		if node != dome:
+			stack.append_array(node.get_children())
+		var view := node as MeshInstance3D
+		if view == null or view.mesh == null:
 			continue
 		var centre := _centre_in(view, pod)
 		for i in view.mesh.get_surface_count():

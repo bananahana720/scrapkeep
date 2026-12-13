@@ -2,6 +2,10 @@ extends SceneTree
 
 const BallLooks := preload("res://src/presentation/ball_looks.gd")
 const HeroAssets := preload("res://src/presentation/hero_assets.gd")
+const InkOutline := preload("res://src/presentation/ink_outline.gd")
+const ClassDef := preload("res://src/core/class_def.gd")
+const GameEvents := preload("res://src/core/game_events.gd")
+const PlayerBall := preload("res://src/movement/player_ball.gd")
 const PilotGlance := preload("res://src/presentation/pilot_glance.gd")
 const Cosmetics := preload("res://src/core/cosmetics.gd")
 const Tuning := preload("res://src/movement/tuning.gd")
@@ -47,6 +51,8 @@ func _run_all() -> void:
 			_plated(look)
 		else:
 			_look(look)
+	for pilot in _pilot_ids:
+		_mounted_cockpit(pilot)
 	_riders()
 	_kept()
 	_glance()
@@ -239,6 +245,45 @@ func _plated(look: String) -> void:
 		ball.free()
 	painter.free()
 	plain.free()
+
+
+func _mounted_cockpit(pilot: String) -> void:
+	var tuning := _tuning("cutaway")
+	var player := PlayerBall.new()
+	root.add_child(player)
+	var events := GameEvents.new()
+	player.add_child(events)
+	player.setup(tuning, events, Vector3.ZERO)
+	player.fit_class(ClassDef.by_id(pilot))
+	var painter := _painter(tuning)
+	painter.attach_player(player)
+	var rec := painter.shell_of(player)
+	var rig := player.pod_mount().get_node_or_null("HeroPod/CraftCockpitRig")
+	if t.check("%s seats a live pilot with cockpit controls" % pilot, rig != null and rec.get("liveliness") != null):
+		var bound := 0
+		for key in HeroAssets.COCKPIT_CONTROLS:
+			var control := rig.get_node_or_null(HeroAssets.COCKPIT_CONTROLS[key]) as MeshInstance3D
+			if control != null and control.mesh != null and control.mesh.get_surface_count() > 0 and rec.liveliness.cockpit_control(key) == control:
+				bound += 1
+		t.eq("%s binds all five control meshes" % pilot, bound, 5)
+		var controls := _pilot_surfaces(rig)
+		var worn := _pilot_surfaces(rec.pilot)
+		t.check("%s starts with opaque cockpit hardware" % pilot, not controls.is_empty() and controls.all(func(mat): return mat is BaseMaterial3D))
+		painter.repaint_shell(rec.shell, {"class": player.class_color(), "paint": Color.SEA_GREEN})
+		t.eq("%s repaint preserves the five controls' materials" % pilot, _pilot_surfaces(rig), controls)
+		t.eq("%s repaint preserves the live pilot and wearables" % pilot, _pilot_surfaces(rec.pilot), worn)
+		var core := rec.core as MeshInstance3D
+		var paint := _slot(core, "paint")
+		var mat := core.get_active_material(paint) if paint >= 0 else null
+		t.check("%s repaint changes the plating behind the window" % pilot,
+			_is_window(mat) and BallLooks.unwindowed(mat) == painter.material("paint", Color.SEA_GREEN))
+		BallLooks.dress("cutaway", rec.shell)
+		t.eq("%s re-dress preserves the five controls' materials" % pilot, _pilot_surfaces(rig), controls)
+		t.eq("%s re-dress preserves the live pilot and wearables" % pilot, _pilot_surfaces(rec.pilot), worn)
+		t.check("%s can ink the pilot directly" % pilot, InkOutline.apply(rec.pilot, "pilot") > 0)
+		t.check("%s can ink the rig directly" % pilot, InkOutline.apply(rig, "pilot") > 0)
+	painter.free()
+	player.free()
 
 
 # What rides the rolling ball takes the window under a plated look, and only then.
