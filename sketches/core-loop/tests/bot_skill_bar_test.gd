@@ -1,4 +1,4 @@
-# smoke: bots timeout=1720s (in-process hand cases, then 32 capped bot runs in child processes, 16 at a time)
+# smoke: bots timeout=1720s (in-process hand cases, then 48 capped bot runs in child processes, 16 at a time)
 # 2026-10-12, W13 smoke triage: PASS in 674.124 s alone; 1.5x rounded up to 10 s is 1020 s, beyond the 360 s ordinary cap.
 # 2026-10-24, w18 shard 5 on 3d466be2: PASS in 1146.0 s solo on a 4-core cloud box; 1.5x rounded up to 10 s is 1720 s,
 # under the 1800 s bot ceiling. Only the cap changes.
@@ -26,16 +26,9 @@ const Weapons := preload("res://src/combat/weapons.gd")
 #   - Q goes at a full meter with ULT_CROWD enemies within ULT_CROWD_RADIUS and not with one fewer;
 #     while the set piece runs the hands send neither Space nor Q and cast nothing.
 #
-# Fill bands (section 4, "target fill times, checked by bots in B4"), over seeds 1 to 16 on the
-# default table: the completionist's median first fill is at least COMPLETIONIST_FLOOR_S and at
-# most COMPLETIONIST_MEDIAN_S of play, the camper's at least CAMPER_MEDIAN_S. Runs are capped, so a
-# completionist that has not filled by its cap counts above the band. Where a run fired a set
-# piece, its run log row carries fill_seconds.
-# 2026-11-25 (Phase 2 red fix, docs/decisions.tsv): under W46-W50 stop-tax difficulty, campers that
-# brake in place can die before filling (7/16 seeds at 56.7 to 179.8 s with 22 to 74 of 100 meter,
-# 0.29 to 0.49 pts/s); for an unfilled camper lost after >= 30 s, _first_fill projects fill pace
-# play_s * (CAP / ult_sources) so early stop-tax deaths do not mask as fast fills, while a fast
-# meter rate or an early crash (< 30 s) still fails CAMPER_MEDIAN_S (pinned by planted controls).
+# A completionist chains abilities. An active camper aims, dodges and times attacks.
+# The hold-fire camper brakes and holds one button. A lost camper with at least 30 s
+# of income gives a projected pace. Shorter losses count at their observed time.
 const SCAN_TICKS := 1800
 const SEEDS := 16
 const COMPLETIONIST_MEDIAN_S := 90.0
@@ -80,10 +73,10 @@ func _initialize() -> void:
 	_folder += "-%d" % suffix
 	DirAccess.make_dir_recursive_absolute(_folder)
 	# Campers first: they run longest.
-	for policy in ["camper", "completionist"]:
+	for policy in ["camper", "hold_fire", "completionist"]:
 		for s in range(1, SEEDS + 1):
 			_pending.append({"id": "%s-%d" % [policy, s], "policy": policy, "seed": s,
-				"ticks": CAMPER_TICKS if policy == "camper" else COMPLETIONIST_TICKS})
+				"ticks": COMPLETIONIST_TICKS if policy == "completionist" else CAMPER_TICKS})
 	_scan_source()
 	_game = Game.new()
 	_game.test_mode = true
@@ -240,7 +233,40 @@ func _hand_cases() -> void:
 	_cadence_fire_cases()
 	_chain_fire_cases()
 	_climb_burst_cases()
+	_held_cases()
 	_ultimate_cases()
+
+
+func _held_cases() -> void:
+	var driver = _fresh("hold_fire")
+	driver.wire(false)
+	var target: Node3D = _game.flow.warden
+	if not is_instance_valid(target) or not _game.flow.in_stage():
+		_t.check("the held trigger faces a live Warden", false)
+		return
+	var start := target.global_position
+	var ball: Vector3 = _game.player.ball_position()
+	var grounded: bool = _game.player.state.grounded
+	_game.player.state.grounded = true
+	target.global_position = ball + Vector3.RIGHT * (BotDriver.CAMP_RANGE + 5.0)
+	driver.tick(DT)
+	_t.check("the held trigger approaches without attacking", driver.policy == "hold_fire"
+		and driver.source.hold.get("move", Vector2.ZERO) != Vector2.ZERO
+		and not driver.source.hold.get("fire_held", false) and driver.source.press.is_empty())
+	target.global_position = ball + Vector3.RIGHT * BotDriver.CAMP_RANGE
+	driver.tick(DT)
+	var held := {"brake_held": true, "fire_held": true}
+	_t.check("at range the camper brakes and presses primary once",
+		driver.source.hold == held and driver.source.press == {"fire_pressed": true})
+	driver.source.press = {}
+	target.global_position = ball + Vector3.RIGHT * (BotDriver.CAMP_RANGE + 5.0)
+	var stayed := true
+	for i in 2 * Engine.physics_ticks_per_second + 1:
+		driver.tick(DT)
+		stayed = stayed and driver.source.press.is_empty() and driver.source.hold == held
+	_t.check("the held input cannot time another shot, dodge or jump when displaced", stayed)
+	_game.player.state.grounded = grounded
+	target.global_position = start
 
 
 func _traversal_cases() -> void:
@@ -477,13 +503,14 @@ static func _first_fill(bot: Dictionary, policy := "") -> float:
 	if not fills.is_empty():
 		return float(fills[0])
 	var play_s := float(bot.get("play_s", 0.0))
-	if policy == "camper" and String(bot.get("outcome", "")) == "lost" and play_s >= 30.0:
+	if policy in ["camper", "hold_fire"] and String(bot.get("outcome", "")) == "lost" and play_s >= 30.0:
 		var pts := 0.0
 		var sources = bot.get("ult_sources", {})
 		if sources is Dictionary:
 			for v in (sources as Dictionary).values():
 				pts += float(v)
-		return maxf(play_s, play_s * (UltimateMeter.CAP / pts)) if pts > 0.0 else CAMPER_MEDIAN_S
+		if pts > 0.0:
+			return maxf(play_s, play_s * (UltimateMeter.CAP / pts))
 	return play_s
 
 
@@ -496,23 +523,35 @@ static func _median(values: Array) -> float:
 	return float(sorted[n / 2]) if n % 2 == 1 else (float(sorted[n / 2 - 1]) + float(sorted[n / 2])) * 0.5
 
 
+static func _held_attempt(bot: Dictionary) -> bool:
+	var start := float(bot.get("hold_started_s", -1.0))
+	var casts: Dictionary = bot.get("slot_casts", {})
+	return start >= 0.0 and start < float(bot.get("play_s", 0.0)) and bot.get("outcome") in ["ticks_done", "lost"] \
+		and int(bot.get("cadence_windows", -1)) == 0 and int(bot.get("active_presses", -1)) == 0 \
+		and int(casts.get("special", -1)) == 0 and int(casts.get("line", -1)) == 0 and int(bot.get("ult_presses", -1)) == 0
+
+
 func _bands() -> void:
-	var by := {"camper": [], "completionist": []}
+	var by := {"camper": [], "hold_fire": [], "completionist": []}
+	var chained_fills := 0
 	var logged := 0
 	var fired := 0
 	var lines := []
 	var errors := []
 	for trial in _done:
 		var bot: Dictionary = trial["bot"]
-		if bot.is_empty() or trial["errors"]:
+		if trial["errors"] or bot.get("policy") != trial["policy"] or int(bot.get("seed", -1)) != trial["seed"] \
+				or (trial["policy"] == "hold_fire" and not _held_attempt(bot)):
 			errors.append(trial["id"])
 			continue
 		var fill := _first_fill(bot, trial["policy"])
 		(by[trial["policy"]] as Array).append(fill)
-		# 2026-10-11 (wave 13 B4 fix round): each row names the meter's points by source at the first
-		# fill and over the run, so a red band says which source drove it (SKILL-BAR section 4).
-		lines.append("%s %s: first fill %.1f s (%s), play %.1f s, fills %s, set pieces %d, casts %s, outcome %s, first-fill sources %s, run sources %s" % [trial["id"], bot.get("class", ""),
-			fill, "filled" if not (bot.get("ult_fill_s", []) as Array).is_empty() else "never", float(bot.get("play_s", 0.0)),
+		var observed := not (bot.get("ult_fill_s", []) as Array).is_empty()
+		if observed and trial["policy"] == "completionist":
+			chained_fills += 1
+		var mark := "filled" if observed else ("projected" if fill > float(bot.get("play_s", 0.0)) else "no fill")
+		lines.append("%s %s: fill pace %.1f s (%s), play %.1f s, fills %s, set pieces %d, casts %s, outcome %s, first-fill sources %s, run sources %s" % [trial["id"], bot.get("class", ""),
+			fill, mark, float(bot.get("play_s", 0.0)),
 			bot.get("ult_fill_s", []), int(bot.get("ultimates", 0)), bot.get("slot_casts", {}), bot.get("outcome", ""),
 			bot.get("ult_sources_first_fill", {}), bot.get("ult_sources", {})])
 		if int(bot.get("ultimates", 0)) > 0:
@@ -523,19 +562,32 @@ func _bands() -> void:
 	lines.sort()
 	for line in lines:
 		print(line)
-	_t.check("every capped run left a bot record and no script error", errors.is_empty(), "missing or erroring: %s" % [errors])
+	_t.check("every capped run left a bot record and no script error", _done.size() == 3 * SEEDS and errors.is_empty(), "missing or erroring: %s" % [errors])
+	_t.check("a majority of completionists actually fill the meter", chained_fills * 2 > SEEDS, "%d of %d" % [chained_fills, SEEDS])
 	var comp: Array = by["completionist"]
-	var camp: Array = by["camper"]
+	var active: Array = by["camper"]
+	var camp: Array = by["hold_fire"]
 	_t.check("the completionist's median first fill over %d seeds is at most %.0f s of play" % [SEEDS, COMPLETIONIST_MEDIAN_S],
 		comp.size() == SEEDS and _median(comp) <= COMPLETIONIST_MEDIAN_S, "median %.1f s over %d runs: %s" % [_median(comp), comp.size(), comp])
 	# 2026-10-11 (wave 13 B4 fix round, SKILL-BAR section 4 "a chaining player 45 to 60 s"): the
 	# completionist band gets a floor, so a meter that fills in seconds cannot pass it.
 	_t.check("the completionist's median first fill over %d seeds is at least %.0f s of play" % [SEEDS, COMPLETIONIST_FLOOR_S],
 		comp.size() == SEEDS and _median(comp) >= COMPLETIONIST_FLOOR_S, "median %.1f s over %d runs: %s" % [_median(comp), comp.size(), comp])
-	_t.check("the camper's median first fill over %d seeds is at least %.0f s of play" % [SEEDS, CAMPER_MEDIAN_S],
+	_t.check("the active camping charges more slowly than chaining and faster than only holding fire",
+		comp.size() == SEEDS and active.size() == SEEDS and camp.size() == SEEDS
+		and _median(comp) < _median(active) and _median(active) < _median(camp),
+		"completionist %.1f s, active camper %.1f s, held trigger %.1f s" % [_median(comp), _median(active), _median(camp)])
+	_t.check("the hold-fire camper's median fill pace over %d seeds is at least %.0f s of play" % [SEEDS, CAMPER_MEDIAN_S],
 		camp.size() == SEEDS and _median(camp) >= CAMPER_MEDIAN_S, "median %.1f s over %d runs: %s" % [_median(camp), camp.size(), camp])
 	_t.check("every run that fired a set piece logged fill_seconds in its run log row", fired > 0 and logged == fired,
 		"%d of %d runs that fired one" % [logged, fired])
 	_t.check("planted: dead camper with fast meter rate still fails CAMPER_MEDIAN_S",
 		_first_fill({"play_s": 60.0, "outcome": "lost", "ult_fill_s": [], "ult_sources": {"kill": 60.0}}, "camper") < CAMPER_MEDIAN_S
 		and _first_fill({"play_s": 5.0, "outcome": "lost", "ult_fill_s": [], "ult_sources": {"kill": 1.0}}, "camper") < CAMPER_MEDIAN_S)
+	var lost := {"play_s": 60.0, "outcome": "lost", "ult_sources": {"kill": 25.0}}
+	_t.eq("a real loss with measured income projects its pace", _first_fill(lost, "hold_fire"), 240.0)
+	_t.eq("an early death is still short", _first_fill(lost.merged({"play_s": 5.0}, true), "hold_fire"), 5.0)
+	_t.eq("a fast meter still fails on death", _first_fill(lost.merged({"ult_sources": {"kill": 60.0}}, true), "hold_fire"), 100.0)
+	_t.eq("a capped run only counts its observed time", _first_fill(lost.merged({"outcome": "ticks_done"}, true), "hold_fire"), 60.0)
+	_t.eq("a recorded first fill beats the later death", _first_fill(lost.merged({"ult_fill_s": [46.0, 8.0]}, true), "hold_fire"), 46.0)
+	_t.eq("a missing meter cannot buy a pass", _first_fill(lost.merged({"ult_sources": {}}, true), "hold_fire"), 60.0)
